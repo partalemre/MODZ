@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { checksOf, isPrCreate, outputText, prRefOf, viewOf } from '../hooks/parse'
+import { checksOf, isPrCall, isPrCreate, mcpRefOf, outputText, prRefOf, selectorOf, viewOf } from '../hooks/parse'
 import { openPr } from './world'
 
 const viewWith = (over: Record<string, unknown>) => viewOf(JSON.stringify(openPr(over)))
@@ -9,6 +9,22 @@ test('only a real gh pr create counts', () => {
   expect(isPrCreate('git push && gh pr create --fill')).toBe(true)
   expect(isPrCreate('gh pr view 3')).toBe(false)
   expect(isPrCreate('echo ghpr create')).toBe(false)
+})
+
+test('every gh command on one PR counts, and the MCP PR tools', () => {
+  for (const command of ['gh pr merge 7 --squash', 'git push && gh pr checks', 'gh pr view https://github.com/a/b/pull/1']) expect(isPrCall('Bash', { command })).toBe(true)
+  for (const command of ['gh pr list', 'gh pr diff 3', 'gh issue view 3']) expect(isPrCall('Bash', { command })).toBe(false)
+  expect(isPrCall('mcp__github__merge_pull_request', {})).toBe(true)
+})
+
+test('a command names its PR by number, link or repo, or names the branch’s own', () => {
+  expect(selectorOf('gh pr merge 7 --squash')).toEqual(['7'])
+  expect(selectorOf('gh pr merge --squash -R acme/shop 7')).toEqual(['7', '--repo', 'acme/shop'])
+  expect(selectorOf('gh pr checks')).toEqual([])
+  expect(selectorOf('gh pr checks --watch && echo 5')).toEqual([])
+  expect(selectorOf('cd ../x && gh pr merge 7')).toBe(null)
+  expect(mcpRefOf({ owner: 'acme', repo: 'shop', pullNumber: 7 })?.url).toBe('https://github.com/acme/shop/pull/7')
+  expect(mcpRefOf({ owner: 'acme', repo: 'shop' })).toBe(null)
 })
 
 test('the last PR link in the output is the new one', () => {

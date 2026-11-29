@@ -1,11 +1,11 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, RenderElement, Register } from 'claude-code'
 
-import { biggestFirst, factsOf, noteOf, shortName, stateOf, withCi } from './card-facts'
+import { biggestFirst, factsOf, metaOf, noteOf, shortName, stateOf, withCi } from './card-facts'
 import { cardSvg } from './card-svg'
 import { setLang } from './kit/lang'
 import { pinned } from './kit/pin'
-import { VIEW_FIELDS, isPrCall, outputText, prRefOf, viewOf } from './parse'
+import { VIEW_FIELDS, isPrCall, isPrCreate, mcpRefOf, outputText, prRefOf, selectorOf, viewOf } from './parse'
 import type { PrRef } from './parse'
 import { words } from './words'
 import type { PrEntry, PrView, SharedCi } from '../types'
@@ -54,10 +54,36 @@ async function refresh($: EngineInterface, url: string): Promise<void> {
   }
 }
 
-async function track($: EngineInterface, ref: PrRef, callId: string | undefined): Promise<void> {
-  const entry: PrEntry = { ...ref, callId: callId ?? null, view: null, problem: null, checkedAt: null }
-  await update($, prsAtom, prs => (prs[ref.url] === undefined ? { ...prs, [ref.url]: entry } : prs))
-  await refresh($, ref.url)
+// The card follows the PR's latest call, so one PR worked on many times keeps one card, under the newest run.
+async function track($: EngineInterface, ref: PrRef, seen: { callId: string | undefined; view: PrView | null }): Promise<void> {
+  const { view } = seen
+  const read = view === null ? {} : { view, problem: null, checkedAt: await $.clock.now() }
+  await update($, prsAtom, prs => {
+    const was = prs[ref.url] ?? { ...ref, callId: null, view: null, problem: null, checkedAt: null }
+
+    return { ...prs, [ref.url]: { ...was, ...read, callId: seen.callId ?? was.callId } }
+  })
+  if (view === null) await refresh($, ref.url)
+}
+
+// A command that named its PR by number, or not at all, is answered by asking gh which PR that is.
+async function located($: EngineInterface, command: string): Promise<{ ref: PrRef; view: PrView } | null> {
+  const selector = selectorOf(command)
+  const run = selector === null ? null : await gh($, selector)
+  if (run === null || run.exitCode !== 0) return null
+  const view = viewOf(run.stdout)
+  const ref = prRefOf(run.stdout)
+
+  return view === null || ref === null ? null : { ref, view }
+}
+
+async function follow($: EngineInterface, e: { tool: unknown; command?: unknown; tool_use_id?: string }, output: string): Promise<void> {
+  const command = String(e.command ?? '')
+  const ref = prRefOf(output) ?? prRefOf(command) ?? mcpRefOf(e)
+  if (ref !== null) return track($, ref, { callId: e.tool_use_id, view: null })
+  // A create that printed no link failed: the branch's other PR is not the one it meant.
+  const found = e.tool === 'Bash' && !isPrCreate(command) ? await located($, command) : null
+  if (found !== null) await track($, found.ref, { callId: e.tool_use_id, view: found.view })
 }
 
 // The branch's open PR, at the start and on a resume: a run that opened it earlier draws its card again.
@@ -89,13 +115,21 @@ const PX_PER_COLUMN = 8
 const TERMINAL_FILES = 5
 type Site = { surface: string; viewport?: { columns?: number } }
 
-// A hook above may have changed a call's output, so the PR's link is read back from what is drawn.
-const urlsOf = (calls: readonly { tool: string; input: unknown; output?: unknown }[]): string[] =>
-  calls.flatMap(call => {
+type Call = { tool: string; input: unknown; output?: unknown; tool_use_id?: string }
+type Chooser = (entry: PrEntry) => boolean
+
+// A card stands under the run of its PR's latest call. One picked up at the start has no call yet: a hook above may
+// have changed a call's output, so its link is read back from what is drawn.
+function groupPick(calls: readonly Call[]): Chooser {
+  const ids = new Set(calls.map(call => call.tool_use_id).filter(Boolean))
+  const urls = new Set(calls.flatMap(call => {
     const ref = isPrCall(call.tool, call.input) ? prRefOf(outputText(call.output)) : null
 
     return ref === null ? [] : [ref.url]
-  })
+  }))
+
+  return entry => (entry.callId === null ? urls.has(entry.url) : ids.has(entry.callId))
+}
 
 const widthOf = (site: Site): number =>
   Math.max(CARD_MIN_PX, Math.min(CARD_MAX_PX, (site.viewport?.columns ?? CARD_MAX_PX) * PX_PER_COLUMN))
@@ -109,7 +143,8 @@ function terminalCard(Text: any, Box: any, entry: PrEntry, now: number): RenderE
   return (
     <Box key={`t-${entry.url}`} flexDirection="column">
       <Text bold>{state.text} {entry.repo} #{entry.number}{view === null ? '' : ` · ${view.title}`}</Text>
-      {view === null ? null : <Text dimColor>{factsOf(view).map(fact => `${fact.label}: ${fact.value}`).join(' · ')}</Text>}
+      {view === null || metaOf(view, now) === '' ? null : <Text dimColor>{metaOf(view, now)}</Text>}
+      {view === null || view.state !== 'open' ? null : <Text dimColor>{factsOf(view).map(fact => `${fact.label}: ${fact.value}`).join(' · ')}</Text>}
       {view === null || view.checks.failing.length === 0 ? null : <Text color="error">{words().failingLabel}: {view.checks.failing.join(' · ')}</Text>}
       {files.length === 0 || view === null ? null : <Text dimColor>{words().files(view.changedFiles)} +{view.additions} −{view.deletions}: {files.join(' · ')}</Text>}
       {note === null ? null : <Text dimColor>{note}</Text>}
@@ -117,12 +152,11 @@ function terminalCard(Text: any, Box: any, entry: PrEntry, now: number): RenderE
   )
 }
 
-// The desktop app's own PR pane already shows state, checks, review and merge: there a card is drawn only once
-// gh has told the files, the one thing that pane lacks.
-async function entriesOf($: EngineInterface, urls: string[], isDesktop: boolean): Promise<PrEntry[]> {
+// On the desktop a card is drawn only once gh has answered: one of blanks would tell less than the link does.
+async function entriesOf($: EngineInterface, pick: Chooser, isDesktop: boolean): Promise<PrEntry[]> {
   const prs = await read($, prsAtom)
   const ci = isDesktop ? null : await sharedCi($)
-  const known = urls.flatMap(url => (prs[url] === undefined ? [] : [withCi(prs[url], ci)]))
+  const known = Object.values(prs).filter(pick).map(entry => withCi(entry, ci))
 
   return isDesktop ? known.filter(entry => entry.view !== null) : known
 }
@@ -141,9 +175,9 @@ function desktopCard(ui: any, $: EngineInterface, card: { entry: PrEntry & { vie
   )
 }
 
-async function drawn($: any, e: any, urls: string[], under: RenderElement): Promise<RenderElement> {
+async function drawn($: any, e: any, pick: Chooser, under: RenderElement): Promise<RenderElement> {
   const isDesktop = e.surface === 'desktop'
-  const entries = await entriesOf($, urls, isDesktop)
+  const entries = await entriesOf($, pick, isDesktop)
   if (entries.length === 0) return under
   const ui = $.ui.resolve(e)
   const now = await $.clock.now()
@@ -172,8 +206,7 @@ export const register: Register = on => {
   on('tool.call', async ($, e, next) => {
     const result = await next(e)
     if (result.deny !== undefined || result.isError === true || !isPrCall(String(e.tool), e)) return result
-    const ref = prRefOf(`${result.text ?? ''}\n${outputText(result.result)}`)
-    if (ref !== null) void track($, ref, e.tool_use_id).catch(error => debug($, `could not read the PR (${String(error)})`))
+    void follow($, e, `${result.text ?? ''}\n${outputText(result.result)}`).catch(error => debug($, `could not read the PR (${String(error)})`))
 
     return result
   }).catch(($, e, next) => next(e))
@@ -181,17 +214,14 @@ export const register: Register = on => {
   // Beside whatever the group draws beneath this hook (the engine's fold, a skin's row), never instead of it.
   on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
     const under = await next(e)
-    const urls = urlsOf(e.props.calls)
-
-    return urls.length === 0 ? under : drawn($, e, urls, under)
+    return drawn($, e, groupPick(e.props.calls), under)
   })
 
   // A run of one call may stand alone, with no group around it.
   on('ui.render', { component: 'ToolResult' }, async ($, e, next) => {
     const under = await next(e)
-    const prs = await read($, prsAtom)
-    const url = Object.values(prs).find(entry => entry.callId !== null && entry.callId === e.props.tool_use_id)?.url
+    const id = e.props.tool_use_id
 
-    return url === undefined ? under : drawn($, e, [url], under)
+    return drawn($, e, entry => entry.callId !== null && entry.callId === id, under)
   })
 }

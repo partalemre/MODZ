@@ -1,5 +1,5 @@
 // Built by `bin/modz build` from the files beside it. Never edited by hand.
-import { atom, read, update } from 'claude-code';
+import { atom, update, read } from 'claude-code';
 
 let current = "en";
 const langOf = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
@@ -9,6 +9,7 @@ function setLang(value) {
 }
 const pick = (table) => table[current];
 
+const DAY_MIN = 24 * 60;
 const EN = {
   state: { open: "Open", merged: "Merged", closed: "Closed" },
   draft: "Draft",
@@ -28,7 +29,8 @@ const EN = {
   noGh: "The GitHub tool (gh) isn't installed, so only the link is known",
   failed1: "Couldn't read this change request from GitHub",
   stale: (ago) => `Could not refresh · last read ${ago}`,
-  ago: (minutes) => minutes < 1 ? "just now" : minutes < 60 ? `${minutes} min ago` : `${Math.floor(minutes / 60)} h ago`,
+  ago: (minutes) => minutes < 1 ? "just now" : minutes < 60 ? `${minutes} min ago` : minutes < DAY_MIN ? `${Math.floor(minutes / 60)} h ago` : `${Math.floor(minutes / DAY_MIN)} d ago`,
+  when: { opened: (ago) => `opened ${ago}`, merged: (ago) => `merged ${ago}`, closed: (ago) => `closed ${ago}` },
   refresh: "Refresh"
 };
 const TR = {
@@ -50,7 +52,8 @@ const TR = {
   noGh: "GitHub aracı (gh) kurulu değil; yalnızca bağlantı biliniyor",
   failed1: "Bu değişiklik isteği GitHub’dan okunamadı",
   stale: (ago) => `Yenilenemedi · son okuma ${ago}`,
-  ago: (minutes) => minutes < 1 ? "az önce" : minutes < 60 ? `${minutes} dk önce` : `${Math.floor(minutes / 60)} sa önce`,
+  ago: (minutes) => minutes < 1 ? "az önce" : minutes < 60 ? `${minutes} dk önce` : minutes < DAY_MIN ? `${Math.floor(minutes / 60)} sa önce` : `${Math.floor(minutes / DAY_MIN)} gün önce`,
+  when: { opened: (ago) => `${ago} açıldı`, merged: (ago) => `${ago} birleşti`, closed: (ago) => `${ago} kapandı` },
   refresh: "Yenile"
 };
 const words = () => pick({ en: EN, tr: TR });
@@ -94,6 +97,15 @@ function noteOf(entry, now) {
   }
   return entry.view === null ? said.loading : null;
 }
+const WHEN = { open: "opened", merged: "merged", closed: "closed" };
+function metaOf(view, now) {
+  const { at } = view;
+  const said = words();
+  const kind = WHEN[view.state];
+  const time = at[kind];
+  const when = time === null ? "" : said.when[kind](said.ago(Math.max(0, Math.floor((now - time) / MINUTE_MS))));
+  return [view.author, when].filter(Boolean).join(" · ");
+}
 const shortName = (path) => path.split("/").at(-1) ?? path;
 const biggestFirst = (view) => [...view.files].sort((a, b) => b.additions + b.deletions - (a.additions + a.deletions));
 const MAX_FAILING$1 = 5;
@@ -108,6 +120,40 @@ function withCi(entry, ci) {
   const checks = { passed: count("pass"), failed: count("fail"), pending: count("pending"), skipped: count("skipped"), failing };
   return { ...entry, view: { ...view, checks, state: LEFT[ci.phase] ?? view.state } };
 }
+
+const ICON_GRID = 24;
+const PATHS = {
+  trash: "M4 6.5h16M9.5 6.5V5A1.5 1.5 0 0 1 11 3.5h2A1.5 1.5 0 0 1 14.5 5v1.5M6 6.5l.9 12.1a2 2 0 0 0 2 1.9h6.2a2 2 0 0 0 2-1.9L18 6.5M10 10.5v6M14 10.5v6",
+  shield: "M12 3.5l7 2.6v5.3c0 4.4-2.9 7.6-7 9.1-4.1-1.5-7-4.7-7-9.1V6.1zM9 12l2.2 2.2L15.2 10",
+  key: "M12 15a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM8 15h.01M10.9 12.1l8.6-8.6M16.5 6.5l2.2 2.2M13.9 9.1l1.7 1.7",
+  eye: "M3 12c2-3.8 5.1-6 9-6s7 2.2 9 6c-2 3.8-5.1 6-9 6s-7-2.2-9-6zM14.75 12a2.75 2.75 0 1 1-5.5 0 2.75 2.75 0 0 1 5.5 0z",
+  pencil: "M4.5 19.5l1-4.2L15.9 4.9a2.1 2.1 0 0 1 3 0l.2.2a2.1 2.1 0 0 1 0 3L8.7 18.5zM14 6.8l3.2 3.2",
+  check: "M5 12.5l4.5 4.5L19 7.5",
+  x: "M6.5 6.5l11 11M17.5 6.5l-11 11",
+  clock: "M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0zM12 7.5V12l3 2",
+  cube: "M12 3.5l7.5 4.2v8.6L12 20.5l-7.5-4.2V7.7zM4.5 7.7L12 12l7.5-4.3M12 12v8.5",
+  bookmark: "M7.5 3.5h9a1.5 1.5 0 0 1 1.5 1.5v15.5l-6-4-6 4V5a1.5 1.5 0 0 1 1.5-1.5zM12 7.5v5M9.5 10h5",
+  bulb: "M8.6 14.3a6 6 0 1 1 6.8 0c-.6.5-.9 1.1-.9 1.9v1.3h-5v-1.3c0-.8-.3-1.4-.9-1.9zM10 20.5h4",
+  play: "M8.5 5.5v13l10-6.5z",
+  pause: "M9 5.5v13M15 5.5v13",
+  folder: "M3.5 7.5a2 2 0 0 1 2-2h3.8l2.2 2.5h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM3.5 10.5h17",
+  file: "M6.5 3.5h7l4.5 4.5v10.5a2 2 0 0 1-2 2h-9.5a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM13.5 3.5v4.5H18M8.5 12.5h7M8.5 16h4.5",
+  branch: "M9 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM9 18a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM19 7.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM7 8v8M17 9.5c0 3.6-2.6 5-6 5.5-1.2.2-2 .7-2.5 1.6",
+  terminal: "M3.5 6.5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM7.5 9.5l3 2.5-3 2.5M12.5 15h4",
+  bell: "M5.5 17h13l-1.5-2.2V11a5 5 0 0 0-10 0v3.8zM10.2 19.8a2 2 0 0 0 3.6 0M12 3.5V6",
+  sparkle: "M11 5.5c.6 4 3 6.4 7 7-4 .6-6.4 3-7 7-.6-4-3-6.4-7-7 4-.6 6.4-3 7-7zM18.5 3.5v3M17 5h3",
+  list: "M9.5 7h10M9.5 12h10M9.5 17h10M5 7h.01M5 12h.01M5 17h.01",
+  flag: "M5.5 20.5v-16M5.5 4.5h11.5l-2.5 4 2.5 4H5.5",
+  bolt: "M13.5 3.5L5.5 13.5h6l-1 7 8-10h-6z",
+  gauge: "M5.6 18.4a9 9 0 1 1 12.8 0M12 13.5l3.5-4.5M13 13.5a1 1 0 1 1-2 0 1 1 0 0 1 2 0z",
+  rewind: "M11.5 6.5v11L4 12zM20 6.5v11L12.5 12z",
+  plug: "M9 3.5v4M15 3.5v4M6.5 7.5h11v3a5.5 5.5 0 0 1-11 0zM12 16v4.5",
+  layers: "M12 3.5l8.5 4.5L12 12.5 3.5 8zM3.5 12l8.5 4.5 8.5-4.5M3.5 16l8.5 4.5 8.5-4.5",
+  search: "M16.5 10.5a6 6 0 1 1-12 0 6 6 0 0 1 12 0zM15 15l5.5 5.5",
+  globe: "M20.5 12a8.5 8.5 0 1 1-17 0 8.5 8.5 0 0 1 17 0zM3.5 12h17M12 3.5c2.4 2.6 3.6 5.4 3.6 8.5s-1.2 5.9-3.6 8.5c-2.4-2.6-3.6-5.4-3.6-8.5s1.2-5.9 3.6-8.5z",
+  star: "M12 3.5l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 17l-5.4 3 1.2-6-4.5-4.2 6.1-.7z"
+};
+const icon = (name) => `<path d="${PATHS[name]}"${name === "check" ? ' data-m-done=""' : ""}/>`;
 
 const CHARS = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" + "çğıİöşüÇĞÖŞÜâîû·…—–≈−×’“”‘€₺°→←↑↓✓✕•";
 const REGULAR = [
@@ -565,8 +611,10 @@ function svgStyle(body) {
   ].join("");
 }
 
+const STROKE = 1.75;
 const CAP_EM = 0.7;
 const DECIMALS = 100;
+const SCALE_DIGITS = 4;
 const TYPE = {
   display: { size: 24, weight: 650 },
   headline: { size: 17, weight: 620, line: 22 },
@@ -601,6 +649,14 @@ function textEl(t) {
   ].join("");
   return `<text ${attrs}>${escapeXml(t.text)}</text>`;
 }
+function iconEl(s) {
+  const scale = s.size / ICON_GRID;
+  return [
+    `<g transform="translate(${num(s.x)} ${num(s.y)}) scale(${scale.toFixed(SCALE_DIGITS)})"`,
+    ` class="s-${s.paint}" fill="none" stroke-width="${num(STROKE / scale)}" stroke-linecap="round" stroke-linejoin="round">`,
+    `${icon(s.name)}</g>`
+  ].join("");
+}
 const rectEl = (r, extra = "") => `<rect x="${num(r.x)}" y="${num(r.y)}" width="${num(Math.max(0, r.width))}" height="${num(r.height)}"${r.radius ? ` rx="${num(r.radius)}"` : ""} class="f-${r.paint}${r.className ? ` ${r.className}` : ""}"${extra}/>`;
 const outlineEl = (r, opacity = 1) => `<rect x="${num(r.x + 0.5)}" y="${num(r.y + 0.5)}" width="${num(r.width - 1)}" height="${num(r.height - 1)}"${r.radius ? ` rx="${num(r.radius - 0.5)}"` : ""} fill="none" class="s-${r.paint}"${opacity < 1 ? ` stroke-opacity="${opacity}"` : ""}/>`;
 
@@ -622,33 +678,87 @@ const PAD = 14;
 const RADIUS = 10;
 const META = 12;
 const LINE_H = 18;
-const HEAD_H = 20;
+const HEAD_H = 22;
+const TITLE_H = 20;
 const FILE_H = 20;
-const GAP = 10;
+const GAP = 8;
 const BADGE_W = 26;
 const CHIP_GAP = 14;
 const COUNT_SIZE = 11.5;
+const PILL = { height: 22, pad: 9, icon: 12, iconGap: 5, size: 11.5, weight: 600 };
+const FACT_GAP = 18;
+const BAR = { width: 56, height: 6 };
 const ALT_FILES = 5;
+const STATE_ICON = { open: "branch", merged: "branch", closed: "x", draft: "pencil" };
 const fit = (text, max, size, weight) => fitText(text, max, sans(size, weight));
+const roleOf = (tone) => tone === "mid" ? "lo" : tone;
+const stateKey = (view) => view.state === "open" && view.isDraft ? "draft" : view.state;
 function headRow(entry, view, width) {
-  const tail = words().files(view.changedFiles);
+  const state = stateOf(view);
+  const paint = roleOf(state.tone);
+  const pillW = PILL.pad * 2 + PILL.icon + PILL.iconGap + sans(PILL.size, PILL.weight)(state.text);
+  const tint = paint === "lo" ? "track" : `${paint}-tint`;
+  return {
+    height: HEAD_H,
+    draw: (y) => [
+      rectEl({ x: PAD, y, width: pillW, height: PILL.height, radius: PILL.height / 2, paint: tint }),
+      iconEl({ name: STATE_ICON[stateKey(view)] ?? "branch", x: PAD + PILL.pad, y: y + (PILL.height - PILL.icon) / 2, size: PILL.icon, paint }),
+      textEl({ x: PAD + PILL.pad + PILL.icon + PILL.iconGap, y: baseline(y, PILL.height, PILL.size), text: state.text, size: PILL.size, weight: PILL.weight, paint }),
+      textEl({ x: PAD + pillW + 10, y: baseline(y, HEAD_H, META), text: fit(`${entry.repo} #${entry.number}`, width - PAD * 2 - pillW - 10, META, TYPE.eyebrow.weight), size: META, weight: TYPE.eyebrow.weight, paint: "mid" })
+    ].join("")
+  };
+}
+function titleRow(view, width) {
+  const { size, weight } = TYPE.title;
+  return { height: TITLE_H, draw: (y) => textEl({ x: PAD, y: baseline(y, TITLE_H, size), text: fit(view.title, width - PAD * 2, size, weight), size, weight, paint: "hi" }) };
+}
+function lineRow(text, width) {
+  return {
+    height: LINE_H,
+    draw: (y) => textEl({ x: PAD, y: baseline(y, LINE_H, META), text: fit(text, width - PAD * 2, META), size: META, paint: "lo" })
+  };
+}
+function factsRow(view, width) {
+  const measure = sans(META);
+  return {
+    height: LINE_H,
+    draw: (y) => {
+      const line = baseline(y, LINE_H, META);
+      let x = PAD;
+      const parts = [];
+      for (const fact of factsOf(view)) {
+        const used = measure(fact.label) + 5 + measure(fact.value);
+        if (x + used > width - PAD)
+          break;
+        parts.push(textEl({ x, y: line, text: fact.label, size: META, paint: "lo" }));
+        parts.push(textEl({ x: x + measure(fact.label) + 5, y: line, text: fact.value, size: META, weight: 600, paint: roleOf(fact.tone) }));
+        x += used + FACT_GAP;
+      }
+      return parts.join("");
+    }
+  };
+}
+function statsRow(view, width) {
+  const files = words().files(view.changedFiles);
   const plus = `+${view.additions}`;
   const minus = `−${view.deletions}`;
   const stats = mono(COUNT_SIZE);
-  const minusW = stats(minus);
-  const plusW = stats(plus);
-  const tailW = sans(META)(tail);
-  const right = width - PAD;
-  const repoMax = right - tailW - plusW - minusW - 24 - PAD;
+  const total = view.additions + view.deletions;
+  const added = total === 0 ? 0 : Math.round(BAR.width * view.additions / total);
+  const barX = width - PAD - BAR.width;
   return {
-    height: HEAD_H,
+    height: LINE_H,
     draw: (y) => {
-      const line = baseline(y, HEAD_H, META);
+      const line = baseline(y, LINE_H, META);
+      const plusX = PAD + sans(META)(files) + 10;
+      const barY = y + (LINE_H - BAR.height) / 2;
+      const bar = { y: barY, height: BAR.height, radius: BAR.height / 2 };
       return [
-        textEl({ x: PAD, y: line, text: fit(`${entry.repo} #${entry.number}`, repoMax, META, TYPE.eyebrow.weight), size: META, weight: TYPE.eyebrow.weight, paint: "mid" }),
-        textEl({ x: right, y: line, text: minus, size: COUNT_SIZE, paint: "mid", anchor: "end", isMono: true }),
-        textEl({ x: right - minusW - 6, y: line, text: plus, size: COUNT_SIZE, paint: "mid", anchor: "end", isMono: true }),
-        textEl({ x: right - minusW - plusW - 18, y: line, text: tail, size: META, paint: "lo", anchor: "end" })
+        textEl({ x: PAD, y: line, text: files, size: META, paint: "mid" }),
+        textEl({ x: plusX, y: line, text: plus, size: COUNT_SIZE, paint: "ok", isMono: true }),
+        textEl({ x: plusX + stats(plus) + 6, y: line, text: minus, size: COUNT_SIZE, paint: "danger", isMono: true }),
+        rectEl({ ...bar, x: barX, width: BAR.width, paint: total === 0 ? "track" : "danger" }),
+        added === 0 ? "" : rectEl({ ...bar, x: barX, width: added, paint: "ok" })
       ].join("");
     }
   };
@@ -680,25 +790,28 @@ function filesRow(view, width) {
     }
   };
 }
-function noteRow(text, width) {
-  return {
-    height: LINE_H,
-    draw: (y) => textEl({ x: PAD, y: baseline(y, LINE_H, META), text: fit(text, width - PAD * 2, META), size: META, paint: "lo" })
-  };
-}
 function rowsOf(entry, view, opts) {
-  const note = noteOf(entry, opts.now);
-  const rows = [headRow(entry, view, opts.width)];
+  const { width, now } = opts;
+  const note = noteOf(entry, now);
+  const meta = metaOf(view, now);
+  const rows = [headRow(entry, view, width), titleRow(view, width)];
+  if (meta !== "")
+    rows.push(lineRow(meta, width));
+  if (view.state === "open")
+    rows.push(factsRow(view, width));
+  rows.push(statsRow(view, width));
   if (view.files.length > 0)
-    rows.push(filesRow(view, opts.width));
+    rows.push(filesRow(view, width));
   if (note !== null)
-    rows.push(noteRow(note, opts.width));
+    rows.push(lineRow(note, width));
   return rows;
 }
 function altOf(entry, view, now) {
+  const facts = view.state === "open" ? factsOf(view).map((fact) => `${fact.label}: ${fact.value}`) : [];
   const counts = `${words().files(view.changedFiles)} +${view.additions} −${view.deletions}`;
   const names = biggestFirst(view).slice(0, ALT_FILES).map((file) => shortName(file.path));
-  return [`${entry.repo} #${entry.number}`, counts, ...names, noteOf(entry, now)].filter(Boolean).join(" · ");
+  const head = `${stateOf(view).text} ${entry.repo} #${entry.number}`;
+  return [head, view.title, metaOf(view, now), ...facts, counts, ...names, noteOf(entry, now)].filter(Boolean).join(" · ");
 }
 function cardSvg(entry, opts) {
   const { width, now } = opts;
@@ -759,7 +872,11 @@ function pinned(site, tree) {
 
 const PR_URL = /https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/;
 const PR_CREATE = /(^|[\s;&|(])gh\s+pr\s+create\b/;
-const MCP_CREATE = /(^|__)create_pull_request$/;
+const PR_COMMAND = /(^|[\s;&|(])gh\s+pr\s+(create|merge|view|checks|ready|edit|close|reopen|review|comment|checkout)\b/;
+const PR_SELECTOR = /\bgh\s+pr\s+\w+\s+(?:(?:-R|--repo)\s+\S+\s+|--?[\w-]+(?:=\S+)?\s+)*(\d+|https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+)(?=[\s;&|)]|$)/;
+const REPO_FLAG = /(?:\s-R|--repo)[=\s]+([\w.-]+\/[\w.-]+)/;
+const CD_FIRST = /(^|[;&|(]\s*)cd\s/;
+const MCP_PR = /(^|__)(create_pull_request|merge_pull_request|update_pull_request|pull_request_read|get_pull_request)$/;
 const STATES = { OPEN: "open", MERGED: "merged", CLOSED: "closed" };
 const REVIEWS = { APPROVED: "approved", CHANGES_REQUESTED: "changes", REVIEW_REQUIRED: "required" };
 const MERGE_STATES = {
@@ -776,10 +893,27 @@ const SKIPPED = new Set(["NEUTRAL", "SKIPPED", "STALE"]);
 const MAX_NAME = 80;
 const MAX_FAILING = 5;
 const MAX_FILES = 100;
-const VIEW_FIELDS = "url,title,state,isDraft,additions,deletions,changedFiles,files,statusCheckRollup,reviewDecision,mergeable,mergeStateStatus";
+const VIEW_FIELDS = "url,title,author,createdAt,mergedAt,closedAt,state,isDraft,additions,deletions,changedFiles,files,statusCheckRollup,reviewDecision,mergeable,mergeStateStatus";
 const isPrCreate = (command) => PR_CREATE.test(command);
 const commandOf = (input) => String(input?.command ?? "");
-const isPrCall = (tool, input) => tool === "Bash" && isPrCreate(commandOf(input)) || MCP_CREATE.test(tool);
+const isPrCommand = (command) => PR_COMMAND.test(command);
+const isPrCall = (tool, input) => tool === "Bash" && isPrCommand(commandOf(input)) || MCP_PR.test(tool);
+function selectorOf(command) {
+  if (CD_FIRST.test(command))
+    return null;
+  const selector = PR_SELECTOR.exec(command)?.[1];
+  const repo = REPO_FLAG.exec(command)?.[1];
+  return [...selector === undefined ? [] : [selector], ...repo === undefined ? [] : ["--repo", repo]];
+}
+function mcpRefOf(input) {
+  if (!isRecord(input))
+    return null;
+  const number = Number(input.pullNumber ?? input.pull_number);
+  if (typeof input.owner !== "string" || typeof input.repo !== "string" || !Number.isInteger(number) || number <= 0)
+    return null;
+  const repo = `${input.owner}/${input.repo}`;
+  return { url: `https://github.com/${repo}/pull/${number}`, repo, number };
+}
 function prRefOf(output) {
   const found = output.split(`
 `).map((line) => PR_URL.exec(line)).filter((match) => match !== null);
@@ -795,6 +929,10 @@ function outputText(output) {
   return typeof stdout === "string" ? stdout : JSON.stringify(output);
 }
 const isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+const timeOf = (value) => {
+  const at = typeof value === "string" ? Date.parse(value) : Number.NaN;
+  return Number.isFinite(at) ? at : null;
+};
 const count = (value) => typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : 0;
 const listOf = (value) => Array.isArray(value) ? value : [];
 function fileOf(item) {
@@ -842,6 +980,8 @@ function viewOf(text) {
   const files = listOf(json.files).slice(0, MAX_FILES).map(fileOf).filter((file) => file !== null);
   return {
     title: typeof json.title === "string" ? json.title : "",
+    author: isRecord(json.author) && typeof json.author.login === "string" ? json.author.login : "",
+    at: { opened: timeOf(json.createdAt), merged: timeOf(json.mergedAt), closed: timeOf(json.closedAt) },
     state,
     isDraft: json.isDraft === true,
     additions: count(json.additions),
@@ -888,10 +1028,33 @@ async function refresh($, url) {
     live.asking.delete(url);
   }
 }
-async function track($, ref, callId) {
-  const entry = { ...ref, callId: callId ?? null, view: null, problem: null, checkedAt: null };
-  await update($, prsAtom, (prs) => prs[ref.url] === undefined ? { ...prs, [ref.url]: entry } : prs);
-  await refresh($, ref.url);
+async function track($, ref, seen) {
+  const { view } = seen;
+  const read = view === null ? {} : { view, problem: null, checkedAt: await $.clock.now() };
+  await update($, prsAtom, (prs) => {
+    const was = prs[ref.url] ?? { ...ref, callId: null, view: null, problem: null, checkedAt: null };
+    return { ...prs, [ref.url]: { ...was, ...read, callId: seen.callId ?? was.callId } };
+  });
+  if (view === null)
+    await refresh($, ref.url);
+}
+async function located($, command) {
+  const selector = selectorOf(command);
+  const run = selector === null ? null : await gh($, selector);
+  if (run === null || run.exitCode !== 0)
+    return null;
+  const view = viewOf(run.stdout);
+  const ref = prRefOf(run.stdout);
+  return view === null || ref === null ? null : { ref, view };
+}
+async function follow($, e, output) {
+  const command = String(e.command ?? "");
+  const ref = prRefOf(output) ?? prRefOf(command) ?? mcpRefOf(e);
+  if (ref !== null)
+    return track($, ref, { callId: e.tool_use_id, view: null });
+  const found = e.tool === "Bash" && !isPrCreate(command) ? await located($, command) : null;
+  if (found !== null)
+    await track($, found.ref, { callId: e.tool_use_id, view: found.view });
 }
 async function pickUp($) {
   const run = await gh($, []);
@@ -916,10 +1079,14 @@ const CARD_MAX_PX = 560;
 const CARD_MIN_PX = 320;
 const PX_PER_COLUMN = 8;
 const TERMINAL_FILES = 5;
-const urlsOf = (calls) => calls.flatMap((call) => {
-  const ref = isPrCall(call.tool, call.input) ? prRefOf(outputText(call.output)) : null;
-  return ref === null ? [] : [ref.url];
-});
+function groupPick(calls) {
+  const ids = new Set(calls.map((call) => call.tool_use_id).filter(Boolean));
+  const urls = new Set(calls.flatMap((call) => {
+    const ref = isPrCall(call.tool, call.input) ? prRefOf(outputText(call.output)) : null;
+    return ref === null ? [] : [ref.url];
+  }));
+  return (entry) => entry.callId === null ? urls.has(entry.url) : ids.has(entry.callId);
+}
 const widthOf = (site) => Math.max(CARD_MIN_PX, Math.min(CARD_MAX_PX, (site.viewport?.columns ?? CARD_MAX_PX) * PX_PER_COLUMN));
 function terminalCard(Text, Box, entry, now) {
   const state = stateOf(entry.view);
@@ -931,7 +1098,9 @@ function terminalCard(Text, Box, entry, now) {
     flexDirection: "column"
   }, h(Text, {
     bold: true
-  }, state.text, " ", entry.repo, " #", entry.number, view === null ? "" : ` · ${view.title}`), view === null ? null : h(Text, {
+  }, state.text, " ", entry.repo, " #", entry.number, view === null ? "" : ` · ${view.title}`), view === null || metaOf(view, now) === "" ? null : h(Text, {
+    dimColor: true
+  }, metaOf(view, now)), view === null || view.state !== "open" ? null : h(Text, {
     dimColor: true
   }, factsOf(view).map((fact) => `${fact.label}: ${fact.value}`).join(" · ")), view === null || view.checks.failing.length === 0 ? null : h(Text, {
     color: "error"
@@ -941,10 +1110,10 @@ function terminalCard(Text, Box, entry, now) {
     dimColor: true
   }, note));
 }
-async function entriesOf($, urls, isDesktop) {
+async function entriesOf($, pick, isDesktop) {
   const prs = await read($, prsAtom);
   const ci = isDesktop ? null : await sharedCi($);
-  const known = urls.flatMap((url) => prs[url] === undefined ? [] : [withCi(prs[url], ci)]);
+  const known = Object.values(prs).filter(pick).map((entry) => withCi(entry, ci));
   return isDesktop ? known.filter((entry) => entry.view !== null) : known;
 }
 function desktopCard(ui, $, card) {
@@ -967,9 +1136,9 @@ function desktopCard(ui, $, card) {
     onPress: () => void refresh($, entry.url)
   })));
 }
-async function drawn($, e, urls, under) {
+async function drawn($, e, pick, under) {
   const isDesktop = e.surface === "desktop";
-  const entries = await entriesOf($, urls, isDesktop);
+  const entries = await entriesOf($, pick, isDesktop);
   if (entries.length === 0)
     return under;
   const ui = $.ui.resolve(e);
@@ -996,22 +1165,18 @@ const register = (on) => {
     const result = await next(e);
     if (result.deny !== undefined || result.isError === true || !isPrCall(String(e.tool), e))
       return result;
-    const ref = prRefOf(`${result.text ?? ""}
-${outputText(result.result)}`);
-    if (ref !== null)
-      track($, ref, e.tool_use_id).catch((error) => debug($, `could not read the PR (${String(error)})`));
+    follow($, e, `${result.text ?? ""}
+${outputText(result.result)}`).catch((error) => debug($, `could not read the PR (${String(error)})`));
     return result;
   }).catch(($, e, next) => next(e));
   on("ui.render", { component: "ToolGroup" }, async ($, e, next) => {
     const under = await next(e);
-    const urls = urlsOf(e.props.calls);
-    return urls.length === 0 ? under : drawn($, e, urls, under);
+    return drawn($, e, groupPick(e.props.calls), under);
   });
   on("ui.render", { component: "ToolResult" }, async ($, e, next) => {
     const under = await next(e);
-    const prs = await read($, prsAtom);
-    const url = Object.values(prs).find((entry) => entry.callId !== null && entry.callId === e.props.tool_use_id)?.url;
-    return url === undefined ? under : drawn($, e, [url], under);
+    const id = e.props.tool_use_id;
+    return drawn($, e, (entry) => entry.callId !== null && entry.callId === id, under);
   });
 };
 

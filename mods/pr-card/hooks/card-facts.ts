@@ -51,6 +51,19 @@ export function noteOf(entry: PrEntry, now: number): string | null {
   return entry.view === null ? said.loading : null
 }
 
+const WHEN = { open: 'opened', merged: 'merged', closed: 'closed' } as const
+
+// Who opened it and when it last changed state, as GitHub tells it: `partal · merged 3 min ago`.
+export function metaOf(view: PrView, now: number): string {
+  const { at } = view
+  const said = words()
+  const kind = WHEN[view.state]
+  const time = at[kind]
+  const when = time === null ? '' : said.when[kind](said.ago(Math.max(0, Math.floor((now - time) / MINUTE_MS))))
+
+  return [view.author, when].filter(Boolean).join(' · ')
+}
+
 export const shortName = (path: string): string => path.split('/').at(-1) ?? path
 
 // The largest changes first: the ones a reader wants to see in a row that cannot hold them all.

@@ -43,7 +43,8 @@ export async function setup($: any, on: any, spec: { gh: Gh; surface?: string; l
   on('process.run', async (_: any, e: any) => {
     gh.calls.push([...e.argv])
     if (!gh.hasGh) return { deny: 'gh: not found' }
-    const namesPr = e.argv.some((arg: string) => arg.startsWith('https://'))
+    // `gh pr view --json …` names no PR: gh answers with the branch's own.
+    const namesPr = e.argv[3] !== '--json'
     if (!namesPr && !gh.onBranch) return { value: { exitCode: 1, stdout: '', stderr: 'no pull requests found for branch' } }
 
     return { value: { exitCode: gh.exitCode, stdout: JSON.stringify(gh.answer), stderr: '' } }
@@ -54,17 +55,17 @@ export async function setup($: any, on: any, spec: { gh: Gh; surface?: string; l
   return clock
 }
 
-export async function openThePr($: any, clock: any, command = 'git push && gh pr create --fill') {
-  await $.tool.call({ tool: 'Bash', command, tool_use_id: CALL_ID })
+export async function openThePr($: any, clock: any, command = 'git push && gh pr create --fill', id = CALL_ID) {
+  await $.tool.call({ tool: 'Bash', command, tool_use_id: id })
   await clock.settle()
 }
 
-export const groupOf = (surface: string, output: unknown = `${PR_URL}\n`, command = 'gh pr create --fill') => ({
+export const groupOf = (surface: string, output: unknown = `${PR_URL}\n`, command = 'gh pr create --fill', id = CALL_ID) => ({
   plugin: 'pr-card',
   surface,
   component: 'ToolGroup' as const,
   requestId: 'g1',
-  props: { calls: [{ tool_use_id: CALL_ID, tool: 'Bash', input: { command }, isRunning: false, isErrored: false, isInterrupted: false, output }], isActive: false, isExpanded: false },
+  props: { calls: [{ tool_use_id: id, tool: 'Bash', input: { command }, isRunning: false, isErrored: false, isInterrupted: false, output }], isActive: false, isExpanded: false },
 })
 
 export const altOf = async (ui: any): Promise<string> => (await ui.find({ type: 'Svg' }))?.props?.alt ?? ''

@@ -23,7 +23,7 @@ const plans = [
 const RECAP = 'All seven pull requests were squash-merged into main in order and none is left open. The chained branches had been opened on top of each other, so each was brought up to date with an ordinary merge, without any force-push. Before every merge the analyzer came back clean and the whole test suite passed, 1127 tests at the last step. The one conflict came from a file both branches had added; the two sides were combined and the default hint colour was chosen to clear the contrast threshold on a black ground. What remains is to run the merged main end to end on the simulator and then finish the TestFlight steps.'
 
 const project = (over: Partial<Project>): Project => ({
-  root: '/home/me/Work/client-projects/ideas/campus-hub-app', name: 'campus-hub-app', isGit: true, isLive: false, lastAt: ago(744), sessions: 41,
+  root: '/home/me/Work/client-projects/ideas/campus-hub-app', name: 'campus-hub-app', isGit: true, isLive: false, lastAt: ago(744), sessions: 41, chats: [],
   tokens: { input: 900, cacheWrite: 26_000_000, cacheRead: 410_000_000, output: 1_100_000 },
   byModel: { 'claude-opus': { input: 800, cacheWrite: 24_000_000, cacheRead: 400_000_000, output: 1_000_000 }, 'claude-haiku': { input: 100, cacheWrite: 2_000_000, cacheRead: 10_000_000, output: 100_000 } },
   week: 0,

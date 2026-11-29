@@ -25,6 +25,9 @@ window.BOARD_WORDS = {
     spentWord: 'harcandı', spentHow: 'Harcanan: yeni girdi, hazır tutulan sohbete (önbellek) yazılan ve Claude\'un yazdığı toplamı. Hazır tutulan sohbetten yeniden okunan çok daha büyük olduğu için ayrı gösterilir.',
     input: 'Yeni girdi', cacheW: 'Hazır tutulana yazılan', output: 'Claude\'un yazdığı', cacheR: 'Yeniden kullanılan (önbellek)', weekSpent: 'Son 7 günde', sessions: 'Oturum', models: 'Modele göre',
     agents: 'Yardımcı ajanlar', noAgents: 'Bu projede yardımcı ajan çalışmadı.', kind: 'Tür', runsHead: 'Çalışma', took: 'Süre', recent: 'Son çalışmalar', tools: n => `${n} işlem`,
+    chats: 'Sohbetler', noChats: 'Bu projede iş yapılan bir sohbet henüz yok.', untitled: 'Adsız sohbet', openChat: 'Sohbeti masaüstü uygulamasında aç', noSteps: 'adım listesi yok', earlierList: 'Önceki liste',
+    chatsSum: (c, d, t) => `${c} sohbet · ${t} adım, ${d} tamam`, chatsHow: 'Her sohbetin tuttuğu adım listesinden (masaüstü planı ya da görev listesi) sayılır, önceki listeler dahil. Proje yüzdesi değildir.',
+    openSteps: n => `Sohbetlerde açık kalan adımlar (${n})`, underWay: 'sürüyor', leftOpen: 'açık kaldı',
     live: 'canlı', ago: { now: 'az önce', m: n => `${n} dk önce`, h: n => `${n} sa önce`, d: n => `${n} gün önce` }, units: { s: 'sn', m: 'dk', h: 'sa' },
   },
   en: {
@@ -49,6 +52,9 @@ window.BOARD_WORDS = {
     spentWord: 'spent', spentHow: 'Spent adds fresh input, what went into the chat kept ready (cache) and what Claude wrote. Rereads of that kept chat run far larger, so they are shown apart.',
     input: 'Fresh input', cacheW: 'Kept ready (cache)', output: 'Written by Claude', cacheR: 'Reused (cache)', weekSpent: 'Last 7 days', sessions: 'Sessions', models: 'By model',
     agents: 'Helper agents', noAgents: 'No helper agent ran on this project.', kind: 'Type', runsHead: 'Runs', took: 'Time', recent: 'Latest runs', tools: n => `${boardMany(n, 'action', 'actions')}`,
+    chats: 'Chats', noChats: 'No chat in this project did work yet.', untitled: 'Untitled chat', openChat: 'Open the chat in the desktop app', noSteps: 'no step list', earlierList: 'Earlier list',
+    chatsSum: (c, d, t) => `${boardMany(c, 'chat', 'chats')} · ${d} of ${boardMany(t, 'step', 'steps')} done`, chatsHow: 'Counted from the step list each chat kept (the desktop plan or its task list), earlier lists included. It is not the project percent.',
+    openSteps: n => `Still open across chats (${n})`, underWay: 'under way', leftOpen: 'left open',
     live: 'live', ago: { now: 'just now', m: n => `${n} min ago`, h: n => `${n} h ago`, d: n => `${n} d ago` }, units: { s: 's', m: 'min', h: 'h' },
   },
 }

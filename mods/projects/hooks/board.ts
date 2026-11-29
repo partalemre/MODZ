@@ -17,6 +17,12 @@ export async function writeData(io: Io, own: string, snapshot: Snapshot): Promis
   await io.write(`${own}/data.js`, dataScript(snapshot, lang()))
 }
 
+// Hands the link to the system, which passes it to the desktop app.
+export async function openLink(io: Io, spec: { link: string; platform: string }): Promise<void> {
+  const opener = OPENERS[spec.platform] ?? OPENERS.linux ?? []
+  await io.run([...opener, spec.link], OPEN_MS)
+}
+
 export async function openBoard(io: Io, spec: { own: string; pluginRoot: string; platform: string }): Promise<void> {
   for (const name of PAGE_FILES) await io.write(`${spec.own}/${name}`, await io.read(`${spec.pluginRoot}/page/${name}`))
   const opener = OPENERS[spec.platform] ?? OPENERS.linux ?? []

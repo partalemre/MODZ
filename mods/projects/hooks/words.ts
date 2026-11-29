@@ -67,6 +67,20 @@ const EN = {
   mapAlt: 'Each column is a project; the fill is its percent.',
   noPercentShort: 'no number',
   failed: (why: string) => `Read failed: ${why}`,
+  chats: (count: number) => `Chats (${count})`,
+  chatsSum: (chats: number, done: number, steps: number) => `${many(chats, 'chat', 'chats')} · ${done} of ${many(steps, 'step', 'steps')} done`,
+  chatsHow: 'Counted from the step list each chat kept (the desktop plan or its task list), earlier lists included. It is not the project percent.',
+  noChats: 'No chat in this project did work yet.',
+  openSteps: (count: number) => `Still open across chats (${count})`,
+  allOpen: (count: number) => `Show all ${count}`,
+  underWay: 'under way',
+  leftOpen: 'left open',
+  earlierList: 'Earlier list',
+  noSteps: 'no step list',
+  untitled: 'Untitled chat',
+  chatsPress: 'Press a chat to open it; the arrow shows its steps here.',
+  allChats: (count: number) => `Show all ${count} chats`,
+  fewerChats: 'Show fewer',
 }
 
 type Words = typeof EN
@@ -133,6 +147,20 @@ const TR: Words = {
   mapAlt: 'Her sütun bir proje; doluluk yüzdesi.',
   noPercentShort: 'sayı yok',
   failed: why => `Okunamadı: ${why}`,
+  chats: count => `Sohbetler (${count})`,
+  chatsSum: (chats, done, steps) => `${chats} sohbet · ${steps} adım, ${done} tamam`,
+  chatsHow: 'Her sohbetin tuttuğu adım listesinden (masaüstü planı ya da görev listesi) sayılır, önceki listeler dahil. Proje yüzdesi değildir.',
+  noChats: 'Bu projede iş yapılan bir sohbet henüz yok.',
+  openSteps: count => `Sohbetlerde açık kalan adımlar (${count})`,
+  allOpen: count => `${count} adımın tümünü göster`,
+  underWay: 'sürüyor',
+  leftOpen: 'açık kaldı',
+  earlierList: 'Önceki liste',
+  noSteps: 'adım listesi yok',
+  untitled: 'Adsız sohbet',
+  chatsPress: 'Sohbete basınca o sohbet açılır; yanındaki ok adımlarını burada gösterir.',
+  allChats: count => `${count} sohbetin tümünü göster`,
+  fewerChats: 'Daha az göster',
 }
 
 export const words = (): Words => pick({ en: EN, tr: TR })

@@ -17,6 +17,10 @@ const dataScript = (snapshot, language) => `window.BOARD=${JSON.stringify({ ...s
 async function writeData(io, own, snapshot) {
   await io.write(`${own}/data.js`, dataScript(snapshot, lang()));
 }
+async function openLink(io, spec) {
+  const opener = OPENERS[spec.platform] ?? OPENERS.linux ?? [];
+  await io.run([...opener, spec.link], OPEN_MS);
+}
 async function openBoard(io, spec) {
   for (const name of PAGE_FILES)
     await io.write(`${spec.own}/${name}`, await io.read(`${spec.pluginRoot}/page/${name}`));
@@ -89,7 +93,7 @@ function plainRows(path, text) {
 }
 
 const JSONL = ".jsonl";
-const BATCH = 200;
+const BATCH$1 = 200;
 const TAB = "\t";
 const SYNTHETIC = "<synthetic>";
 const AWK = String.raw`
@@ -224,8 +228,8 @@ async function scanFiles(io, root, kept) {
     else
       changed.push(file);
   }
-  for (let index = 0;index < changed.length; index += BATCH) {
-    const batch = changed.slice(index, index + BATCH);
+  for (let index = 0;index < changed.length; index += BATCH$1) {
+    const batch = changed.slice(index, index + BATCH$1);
     const sums = parseOutput(await readBatch(io, batch.map((file) => file.path)));
     for (const file of batch) {
       const sum = sums.get(file.path);
@@ -366,6 +370,7 @@ function joinTwo(lead, other) {
     kinds: joinKinds(a.kinds, b.kinds),
     runs: runs.slice(0, MAX_RUNS$1),
     newest: isNewer ? b.newest : a.newest,
+    chatFiles: [...a.chatFiles, ...b.chatFiles],
     also: [...a.also ?? [], b.root, ...b.also ?? []]
   };
   return { grown, plans: lead.plans.length > 0 ? lead.plans : other.plans, firstCommit: lead.firstCommit };
@@ -402,7 +407,8 @@ const fresh = (root, isGit) => ({
   week: 0,
   kinds: [],
   runs: [],
-  newest: null
+  newest: null,
+  chatFiles: []
 });
 function runOf(file, nowMs) {
   return {
@@ -453,6 +459,8 @@ function growProjects(files, ctx) {
       allRuns.set(info.root, [...allRuns.get(info.root) ?? [], runOf(file, nowMs)]);
     } else {
       project.sessions += 1;
+      if (isWork(file))
+        project.chatFiles.push(file);
       if (isWork(file) && (project.newest === null || msOf(file.last) > msOf(project.newest.last)))
         project.newest = file;
     }
@@ -524,6 +532,8 @@ function applyTool(tasks, block) {
   const input = block.input ?? {};
   if (block.name === LIST_TOOLS.desk)
     return deskPlan(tasks, input);
+  if (block.name === LIST_TOOLS.wrap)
+    return tasks.map((task) => ({ ...task, status: "completed" }));
   if (block.name === LIST_TOOLS.todo && Array.isArray(input.todos))
     return input.todos.map((todo) => ({ subject: String(todo.content ?? ""), status: statusOf(todo.status) }));
   if (block.name === LIST_TOOLS.create)
@@ -534,6 +544,29 @@ function applyTool(tasks, block) {
   }
   return tasks;
 }
+const isNewList = (tasks, block) => block.name === LIST_TOOLS.desk && Array.isArray(block.input?.items) && tasks.length > 0 && (block.input?.scope === "new_task" || tasks.every((task) => task.status === "completed"));
+const toolUses = (text) => text.split(`
+`).flatMap((line) => {
+  try {
+    const row = JSON.parse(line);
+    const content = row.message?.content;
+    return row.type === "assistant" && row.isSidechain !== true && Array.isArray(content) ? content.filter((block) => block.type === "tool_use") : [];
+  } catch {
+    return [];
+  }
+});
+function chatPlanOf(text) {
+  const out = { tasks: [], earlier: [], recap: "" };
+  for (const block of toolUses(text)) {
+    if (isNewList(out.tasks, block))
+      out.earlier.push(out.tasks);
+    out.tasks = applyTool(out.tasks, block);
+    if (block.name === LIST_TOOLS.wrap && typeof block.input?.recap === "string")
+      out.recap = clip$1(plainOf(block.input.recap), MAX_REPLY);
+  }
+  return out;
+}
+const LIST_TOOL_NAMES = Object.values(LIST_TOOLS);
 const isOwnPrompt = (text) => {
   const start = text.trimStart();
   return start !== "" && !start.startsWith("<") && !start.startsWith("[Request interrupted");
@@ -575,6 +608,69 @@ function leftOffOf(text, title) {
   }
   return out;
 }
+
+const MAX_CHATS = 60;
+const BATCH = 20;
+const GREP_MS = 120000;
+const GREP_ANSWERED = new Set([0, 1, 2]);
+const CALLS = LIST_TOOL_NAMES.map((name) => `"name":"${name}","input"`);
+const mentions = (line) => CALLS.some((call) => line.includes(call));
+function splitGrep(stdout, paths) {
+  const byPath = new Map(paths.map((path) => [path, []]));
+  for (const line of stdout.split(`
+`)) {
+    const path = paths.find((one) => line.startsWith(`${one}:`));
+    if (path !== undefined)
+      byPath.get(path)?.push(line.slice(path.length + 1));
+  }
+  return byPath;
+}
+async function linesOf(io, paths) {
+  const argv = ["env", "LC_ALL=C", "grep", "-F", "-H", ...CALLS.flatMap((call) => ["-e", call]), "--", ...paths];
+  const done = await io.run(argv, GREP_MS).catch(() => ({ exitCode: -1, stdout: "" }));
+  if (GREP_ANSWERED.has(done.exitCode))
+    return splitGrep(done.stdout, paths);
+  const byPath = new Map;
+  for (const path of paths)
+    byPath.set(path, (await io.read(path).catch(() => "")).split(`
+`).filter(mentions));
+  return byPath;
+}
+const newestFirst = (a, b) => (Date.parse(b.last) || 0) - (Date.parse(a.last) || 0);
+async function readChats(io, files, ctx) {
+  const shown = [...files].sort(newestFirst).slice(0, MAX_CHATS);
+  const stale = shown.filter((file) => ctx.kept[file.path]?.stamp !== leftOffStamp(file)).map((file) => file.path);
+  for (let index = 0;index < stale.length; index += BATCH) {
+    for (const [path, lines] of await linesOf(io, stale.slice(index, index + BATCH))) {
+      const file = shown.find((one) => one.path === path);
+      if (file !== undefined)
+        ctx.kept[path] = { stamp: leftOffStamp(file), plan: chatPlanOf(lines.join(`
+`)) };
+    }
+  }
+  return shown.map((file) => {
+    const held = ctx.kept[file.path] ?? { stamp: "", plan: { tasks: [], earlier: [], recap: "" } };
+    ctx.next[file.path] = held;
+    return {
+      id: sessionOf(file.path),
+      title: file.title,
+      first: file.first,
+      last: file.last,
+      isLive: ctx.nowMs - file.mtimeMs < LIVE_MS$1,
+      tokens: spent(sumOf(file)),
+      ...held.plan
+    };
+  });
+}
+const CHAT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const chatLink = (id) => CHAT_ID.test(id) ? `claude://resume?session=${id}` : null;
+function chatTotals(chats) {
+  const lists = chats.flatMap((chat) => [...chat.earlier, chat.tasks]);
+  const steps = lists.flat();
+  const done = steps.filter((step) => step.status === "completed").length;
+  return { chats: chats.length, withSteps: chats.filter((chat) => chat.tasks.length > 0).length, steps: steps.length, done, open: steps.length - done };
+}
+const openSteps = (chats) => chats.flatMap((chat) => chat.tasks.filter((task) => task.status !== "completed").map((task) => ({ chat, subject: task.subject, isUnderWay: chat.isLive && task.status === "in_progress" })));
 
 const PERCENT = 100;
 const JSON_BLOCK = /\{[\s\S]*\}/;
@@ -807,14 +903,16 @@ async function firstCommitOf(io, grown) {
 async function complete(io, grown, spec) {
   const git = grown.isGit ? await readGit(io, grown.root).catch(() => null) : null;
   const estimate = bestEstimate(grown, spec.estimates);
-  const { newest: _newest, ...rest } = grown;
+  const { newest: _newest, chatFiles, ...rest } = grown;
+  const chats = await readChats(io, chatFiles, { kept: spec.cache.chats ?? {}, next: spec.chats, nowMs: spec.nowMs }).catch(() => []);
   return {
     ...rest,
     git,
     plans: spec.plans,
     estimate,
     percent: percentOf(spec.plans, estimate ?? undefined, git?.head ?? ""),
-    leftOff: await readLeftOff(io, grown, spec.cache).catch(() => null)
+    leftOff: await readLeftOff(io, grown, spec.cache).catch(() => null),
+    chats
   };
 }
 async function collect(io, paths, onStep) {
@@ -835,16 +933,18 @@ async function collect(io, paths, onStep) {
   let otherFolders = 0;
   let otherTokens = 0;
   const found = [];
+  const chats = {};
   for (const one of grown.values())
     found.push({ grown: one, plans: await readPlans(one.root, io), firstCommit: await firstCommitOf(io, one) });
   for (const { grown: one, plans } of joinCopies(found)) {
     if (isShown(one, { home: paths.home, hidden, hasPlans: plans.length > 0 })) {
-      projects.push(await complete(io, one, { plans, estimates, cache }));
+      projects.push(await complete(io, one, { plans, estimates, cache, chats, nowMs }));
     } else {
       otherFolders += 1;
       otherTokens += spent(one.tokens);
     }
   }
+  cache.chats = chats;
   const nextCache = JSON.stringify(cache);
   if (nextCache !== cacheText)
     await io.write(cachePath, nextCache);
@@ -1645,7 +1745,21 @@ const EN = {
   mapHint: "Hover a column for details",
   mapAlt: "Each column is a project; the fill is its percent.",
   noPercentShort: "no number",
-  failed: (why) => `Read failed: ${why}`
+  failed: (why) => `Read failed: ${why}`,
+  chats: (count) => `Chats (${count})`,
+  chatsSum: (chats, done, steps) => `${many(chats, "chat", "chats")} · ${done} of ${many(steps, "step", "steps")} done`,
+  chatsHow: "Counted from the step list each chat kept (the desktop plan or its task list), earlier lists included. It is not the project percent.",
+  noChats: "No chat in this project did work yet.",
+  openSteps: (count) => `Still open across chats (${count})`,
+  allOpen: (count) => `Show all ${count}`,
+  underWay: "under way",
+  leftOpen: "left open",
+  earlierList: "Earlier list",
+  noSteps: "no step list",
+  untitled: "Untitled chat",
+  chatsPress: "Press a chat to open it; the arrow shows its steps here.",
+  allChats: (count) => `Show all ${count} chats`,
+  fewerChats: "Show fewer"
 };
 const TR = {
   title: "Projeler",
@@ -1708,7 +1822,21 @@ const TR = {
   mapHint: "Ayrıntı için bir sütunun üstüne gel",
   mapAlt: "Her sütun bir proje; doluluk yüzdesi.",
   noPercentShort: "sayı yok",
-  failed: (why) => `Okunamadı: ${why}`
+  failed: (why) => `Okunamadı: ${why}`,
+  chats: (count) => `Sohbetler (${count})`,
+  chatsSum: (chats, done, steps) => `${chats} sohbet · ${steps} adım, ${done} tamam`,
+  chatsHow: "Her sohbetin tuttuğu adım listesinden (masaüstü planı ya da görev listesi) sayılır, önceki listeler dahil. Proje yüzdesi değildir.",
+  noChats: "Bu projede iş yapılan bir sohbet henüz yok.",
+  openSteps: (count) => `Sohbetlerde açık kalan adımlar (${count})`,
+  allOpen: (count) => `${count} adımın tümünü göster`,
+  underWay: "sürüyor",
+  leftOpen: "açık kaldı",
+  earlierList: "Önceki liste",
+  noSteps: "adım listesi yok",
+  untitled: "Adsız sohbet",
+  chatsPress: "Sohbete basınca o sohbet açılır; yanındaki ok adımlarını burada gösterir.",
+  allChats: (count) => `${count} sohbetin tümünü göster`,
+  fewerChats: "Daha az göster"
 };
 const words = () => pick({ en: EN, tr: TR });
 
@@ -1791,6 +1919,161 @@ function foldText(text, chars) {
     return { text, isCut: false };
   const space = text.lastIndexOf(" ", chars);
   return { text: `${text.slice(0, space > 0 ? space : chars).trimEnd()}…`, isCut: true };
+}
+
+const PX_PER_COLUMN = 9;
+const WIDTH_MIN = 240;
+const WIDTH_MAX = 640;
+const rowWidth = (columns) => Math.max(WIDTH_MIN, Math.min(WIDTH_MAX, (columns - 1) * PX_PER_COLUMN));
+const busyText = (busy) => {
+  const say = words();
+  return busy.label === "estimate" ? say.estimating(busy.done, busy.total) : say.scanning;
+};
+const flush = (ui, key, button) => {
+  const { Box } = ui;
+  return h(Box, {
+    key,
+    flexDirection: "row"
+  }, button);
+};
+const groupLabel = (ui, view, text) => {
+  const { Svg, Text } = ui;
+  if (view.isText)
+    return h(Text, {
+      key: "label",
+      bold: true
+    }, text);
+  return h(Svg, {
+    key: "label",
+    ...view.motion.pic(`label:${text}`, eyebrow({ text, width: rowWidth(view.columns) }))
+  });
+};
+
+const CHATS_SHOWN = 6;
+const OPEN_SHOWN = 8;
+const FOLD$1 = { chats: "chats", open: "chats-open" };
+const chatKey = (chat) => `chat:${chat.id}`;
+const mark = (status) => status === "completed" ? "✓" : status === "in_progress" ? "●" : "○";
+const titleOf = (chat) => chat.title || words().untitled;
+const fold = (ui, view, spec) => {
+  const { Button } = ui;
+  const isOpen = view.unfolded.includes(spec.name);
+  return flush(ui, `fold:${spec.name}:row`, h(Button, {
+    key: `fold:${spec.name}`,
+    label: isOpen ? spec.open : spec.closed,
+    plain: true,
+    dimColor: true,
+    onPress: () => view.acts.toggleFold(spec.name)
+  }));
+};
+const stepLines = (ui, key, tasks) => {
+  const { Text } = ui;
+  return tasks.map((task, index) => h(Text, {
+    key: `${key}:${index}`,
+    dimColor: task.status === "completed"
+  }, mark(task.status), " ", task.subject));
+};
+function chatRow(ui, view, chat) {
+  const { Box, Button, Text } = ui;
+  const say = words();
+  const key = chatKey(chat);
+  const isOpen = view.openPlan === key;
+  const done = chat.tasks.filter((task) => task.status === "completed").length;
+  const count = chat.tasks.length > 0 ? `${done}/${chat.tasks.length}` : say.noSteps;
+  const age = chat.isLive ? say.live : agoText(Date.parse(chat.last) || 0, view.nowMs);
+  return h(Box, {
+    key,
+    flexDirection: "column",
+    alignItems: "flex-start"
+  }, h(Box, {
+    key: `${key}:row`,
+    flexDirection: "row",
+    gap: 1
+  }, h(Button, {
+    key: `${key}:steps`,
+    label: isOpen ? "▾" : "▸",
+    plain: true,
+    dimColor: true,
+    onPress: () => view.acts.togglePlan(key)
+  }), h(Button, {
+    key: `${key}:b`,
+    label: `${titleOf(chat)} · ${count} · ${age}`,
+    plain: true,
+    onPress: () => view.acts.openChat(chat.id)
+  })), isOpen ? chat.earlier.map((list, index) => h(Box, {
+    key: `${key}:e${index}`,
+    flexDirection: "column"
+  }, h(Text, {
+    key: "label",
+    dimColor: true
+  }, say.earlierList), stepLines(ui, `${key}:e${index}`, list))) : null, isOpen ? stepLines(ui, `${key}:now`, chat.tasks) : null, isOpen && chat.recap !== "" ? h(Text, {
+    key: `${key}:recap`,
+    dimColor: true
+  }, chat.recap) : null);
+}
+function openBlock(ui, view, chats) {
+  const { Box, Text } = ui;
+  const say = words();
+  const open = openSteps(chats);
+  if (open.length === 0)
+    return null;
+  const isAll = view.unfolded.includes(FOLD$1.open);
+  const shown = isAll ? open : open.slice(0, OPEN_SHOWN);
+  return h(Box, {
+    key: "open",
+    flexDirection: "column",
+    alignItems: "flex-start"
+  }, h(Text, {
+    key: "label",
+    bold: true
+  }, say.openSteps(open.length)), shown.map((step, index) => h(Text, {
+    key: `o${index}`,
+    color: step.isUnderWay ? "claude" : undefined
+  }, step.isUnderWay ? "●" : "○", " ", step.subject, " ", h(Text, {
+    dimColor: true
+  }, "· ", titleOf(step.chat), " · ", step.isUnderWay ? say.underWay : say.leftOpen))), open.length > OPEN_SHOWN ? fold(ui, view, { name: FOLD$1.open, closed: say.allOpen(open.length), open: say.fewerChats }) : null);
+}
+function chatsBlock(ui, view, project) {
+  const { Box, Text } = ui;
+  const say = words();
+  const chats = project.chats ?? [];
+  const totals = chatTotals(chats);
+  const isAll = view.unfolded.includes(FOLD$1.chats);
+  const shown = isAll ? chats : chats.slice(0, CHATS_SHOWN);
+  const body = chats.length === 0 ? [h(Text, {
+    key: "none",
+    dimColor: true
+  }, say.noChats)] : [
+    h(Box, {
+      key: "sum",
+      flexDirection: "column"
+    }, h(Text, {
+      key: "line"
+    }, say.chatsSum(totals.chats, totals.done, totals.steps)), h(Text, {
+      key: "how",
+      dimColor: true
+    }, say.chatsHow), h(Text, {
+      key: "press",
+      dimColor: true
+    }, say.chatsPress)),
+    openBlock(ui, view, chats),
+    h(Box, {
+      key: "rows",
+      flexDirection: "column",
+      alignItems: "flex-start"
+    }, shown.map((chat) => chatRow(ui, view, chat))),
+    chats.length > CHATS_SHOWN ? fold(ui, view, { name: FOLD$1.chats, closed: say.allChats(chats.length), open: say.fewerChats }) : null
+  ];
+  return h(Box, {
+    key: "chats",
+    flexDirection: "column",
+    gap: 1
+  }, groupLabel(ui, view, say.chats(chats.length)), h(Box, {
+    key: "body",
+    flexDirection: "column",
+    gap: 1,
+    alignItems: "flex-start"
+  }, body));
 }
 
 const BLANK = "ㅤ";
@@ -2042,34 +2325,6 @@ function statsPic(stats, width) {
   ].join("")).join("");
   return toPic({ body, width, height: STAT_H, alt: stats.map((stat) => `${stat.label} ${stat.value}`).join(", ") });
 }
-
-const PX_PER_COLUMN = 9;
-const WIDTH_MIN = 240;
-const WIDTH_MAX = 640;
-const rowWidth = (columns) => Math.max(WIDTH_MIN, Math.min(WIDTH_MAX, (columns - 1) * PX_PER_COLUMN));
-const busyText = (busy) => {
-  const say = words();
-  return busy.label === "estimate" ? say.estimating(busy.done, busy.total) : say.scanning;
-};
-const flush = (ui, key, button) => {
-  const { Box } = ui;
-  return h(Box, {
-    key,
-    flexDirection: "row"
-  }, button);
-};
-const groupLabel = (ui, view, text) => {
-  const { Svg, Text } = ui;
-  if (view.isText)
-    return h(Text, {
-      key: "label",
-      bold: true
-    }, text);
-  return h(Svg, {
-    key: "label",
-    ...view.motion.pic(`label:${text}`, eyebrow({ text, width: rowWidth(view.columns) }))
-  });
-};
 
 const MAX_RUNS = 8;
 const PLANS_SHOWN = 5;
@@ -2341,7 +2596,7 @@ function detailPane(ui, view, project) {
     plain: true,
     dimColor: true,
     onPress: () => view.acts.select("")
-  })), headBlock(ui, view, project), nextBlock(ui, view, project), leftOffBlock(ui, view, project), plansBlock(ui, view, project), usageBlock(ui, view, project), flush(ui, "hide-row", h(Button, {
+  })), headBlock(ui, view, project), nextBlock(ui, view, project), leftOffBlock(ui, view, project), chatsBlock(ui, view, project), plansBlock(ui, view, project), usageBlock(ui, view, project), flush(ui, "hide-row", h(Button, {
     key: "hide",
     label: say.hide,
     plain: true,
@@ -2588,6 +2843,11 @@ function actionsOf($, snapshot) {
       update($, unfoldedAtom, () => []).then(() => update($, selectedAtom, () => root));
     },
     togglePlan: (path) => void update($, openPlanAtom, (open) => open === path ? "" : path),
+    openChat: (id) => {
+      const link = chatLink(id);
+      if (link !== null)
+        openLink(ioOf($), { link, platform: kept.platform }).catch((error) => update($, errorAtom, () => why(error)));
+    },
     toggleFold: (name) => void update($, unfoldedAtom, (open) => open.includes(name) ? open.filter((one) => one !== name) : [...open, name]),
     openBoard: () => {
       if (kept.paths === null || snapshot === null)

@@ -25,7 +25,7 @@ const add = (a: Tokens, b: Tokens): Tokens => ({
   input: a.input + b.input, cacheWrite: a.cacheWrite + b.cacheWrite, cacheRead: a.cacheRead + b.cacheRead, output: a.output + b.output,
 })
 
-const sumOf = (file: FileSum): Tokens => Object.values(file.models).reduce<Tokens>((all, model) => add(all, model), NO_TOKENS)
+export const sumOf = (file: FileSum): Tokens => Object.values(file.models).reduce<Tokens>((all, model) => add(all, model), NO_TOKENS)
 
 const msOf = (iso: string): number => {
   const ms = Date.parse(iso)
@@ -37,7 +37,7 @@ const isWork = (file: FileSum): boolean => file.tools >= WORK_TOOLS || sumOf(fil
 
 const later = (a: string, b: string): string => (msOf(a) >= msOf(b) ? a : b)
 
-export type Grown = Omit<Project, 'git' | 'plans' | 'percent' | 'estimate' | 'leftOff'> & { newest: FileSum | null }
+export type Grown = Omit<Project, 'git' | 'plans' | 'percent' | 'estimate' | 'leftOff' | 'chats'> & { newest: FileSum | null; chatFiles: FileSum[] }
 
 // One project per piece of work: a clone or a plain copy of a project is another folder of it, never a second row.
 export type Found = { grown: Grown; plans: PlanRow[]; firstCommit: string }
@@ -81,6 +81,7 @@ function joinTwo(lead: Found, other: Found): Found {
     kinds: joinKinds(a.kinds, b.kinds),
     runs: runs.slice(0, MAX_RUNS),
     newest: isNewer ? b.newest : a.newest,
+    chatFiles: [...a.chatFiles, ...b.chatFiles],
     also: [...(a.also ?? []), b.root, ...(b.also ?? [])],
   }
 
@@ -111,7 +112,7 @@ export function joinCopies(found: readonly Found[]): Found[] {
 }
 
 const fresh = (root: string, isGit: boolean): Grown => ({
-  root, name: baseOf(root), isGit, isLive: false, lastAt: '', sessions: 0, tokens: NO_TOKENS, byModel: {}, week: 0, kinds: [], runs: [], newest: null,
+  root, name: baseOf(root), isGit, isLive: false, lastAt: '', sessions: 0, tokens: NO_TOKENS, byModel: {}, week: 0, kinds: [], runs: [], newest: null, chatFiles: [],
 })
 
 function runOf(file: FileSum, nowMs: number): AgentRun {
@@ -163,6 +164,7 @@ export function growProjects(files: readonly FileSum[], ctx: { roots: ReadonlyMa
       allRuns.set(info.root, [...(allRuns.get(info.root) ?? []), runOf(file, nowMs)])
     } else {
       project.sessions += 1
+      if (isWork(file)) project.chatFiles.push(file)
       if (isWork(file) && (project.newest === null || msOf(file.last) > msOf(project.newest.last))) project.newest = file
     }
   }

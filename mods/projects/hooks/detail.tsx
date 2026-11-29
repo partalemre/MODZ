@@ -1,4 +1,5 @@
 import { spent } from './build'
+import { chatsBlock } from './chats-block'
 import { agoText, foldText, isFaded, percentText, shortPath, spanText, tokensText } from './format'
 import { PressRow } from './kit/press'
 import { headerPic, isPlanTitleCut, nextPic, planPic, statsPic } from './svg-detail'
@@ -213,6 +214,7 @@ export function detailPane(ui: Ui, view: PaneView, project: Project) {
       {headBlock(ui, view, project)}
       {nextBlock(ui, view, project)}
       {leftOffBlock(ui, view, project)}
+      {chatsBlock(ui, view, project)}
       {plansBlock(ui, view, project)}
       {usageBlock(ui, view, project)}
       {flush(ui, 'hide-row', <Button key="hide" label={say.hide} plain dimColor onPress={() => view.acts.hide(project.root)} />)}

@@ -90,7 +90,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     for (const part of ['Earlier list', 'Old step', 'Draft docs', 'Half the docs.']) expect(chat).toContain(part)
     await pane.press({ key: 'chat:0b8e13f9-283a-45cc-bd75-c920612e4ed8:b' })
     await pane.drawn()
-    expect(ran).toContain('open claude://claude.ai/resume?session=0b8e13f9-283a-45cc-bd75-c920612e4ed8')
+    expect(ran).toContain('open claude://resume?session=0b8e13f9-283a-45cc-bd75-c920612e4ed8')
     await pane.press({ key: 'fold:details' })
     const details = JSON.stringify(await pane.drawn())
     for (const part of ['Explore', 'Look around', 'Reused (cache)']) expect(details).toContain(part)

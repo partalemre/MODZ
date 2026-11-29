@@ -79,7 +79,7 @@ export async function readChats(io: ChatIo, files: readonly FileSum[], ctx: { ke
 
 // The desktop app's own link to a chat: it opens the chat it already has, or takes the transcript in as a new one.
 const CHAT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-export const chatLink = (id: string): string | null => (CHAT_ID.test(id) ? `claude://claude.ai/resume?session=${id}` : null)
+export const chatLink = (id: string): string | null => (CHAT_ID.test(id) ? `claude://resume?session=${id}` : null)
 
 export type ChatTotals = { chats: number; withSteps: number; steps: number; done: number; open: number }
 

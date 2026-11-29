@@ -663,7 +663,7 @@ async function readChats(io, files, ctx) {
   });
 }
 const CHAT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const chatLink = (id) => CHAT_ID.test(id) ? `claude://claude.ai/resume?session=${id}` : null;
+const chatLink = (id) => CHAT_ID.test(id) ? `claude://resume?session=${id}` : null;
 function chatTotals(chats) {
   const lists = chats.flatMap((chat) => [...chat.earlier, chat.tasks]);
   const steps = lists.flat();

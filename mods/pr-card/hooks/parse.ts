@@ -6,8 +6,15 @@ export type PrRef = { url: string; repo: string; number: number }
 
 const PR_URL = /https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/
 const PR_CREATE = /(^|[\s;&|(])gh\s+pr\s+create\b/
-// The GitHub MCP server's tool, under whatever name the session mounted the server.
-const MCP_CREATE = /(^|__)create_pull_request$/
+// Every gh command that works on one PR; `list`, `diff` and `status` are left out: they name many or none.
+const PR_COMMAND = /(^|[\s;&|(])gh\s+pr\s+(create|merge|view|checks|ready|edit|close|reopen|review|comment|checkout)\b/
+// The first word after the subcommand that is not a flag; a flag that takes a value after a space is not told
+// apart, except the repo flag.
+const PR_SELECTOR = /\bgh\s+pr\s+\w+\s+(?:(?:-R|--repo)\s+\S+\s+|--?[\w-]+(?:=\S+)?\s+)*(\d+|https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+)(?=[\s;&|)]|$)/
+const REPO_FLAG = /(?:\s-R|--repo)[=\s]+([\w.-]+\/[\w.-]+)/
+const CD_FIRST = /(^|[;&|(]\s*)cd\s/
+// The GitHub MCP server's PR tools, under whatever name the session mounted the server.
+const MCP_PR = /(^|__)(create_pull_request|merge_pull_request|update_pull_request|pull_request_read|get_pull_request)$/
 const STATES: Record<string, PrState> = { OPEN: 'open', MERGED: 'merged', CLOSED: 'closed' }
 const REVIEWS: Record<string, Review> = { APPROVED: 'approved', CHANGES_REQUESTED: 'changes', REVIEW_REQUIRED: 'required' }
 const MERGE_STATES: Record<string, Merge> = {
@@ -25,14 +32,37 @@ const MAX_NAME = 80
 const MAX_FAILING = 5
 const MAX_FILES = 100
 
-export const VIEW_FIELDS = 'url,title,state,isDraft,additions,deletions,changedFiles,files,statusCheckRollup,reviewDecision,mergeable,mergeStateStatus'
+export const VIEW_FIELDS = 'url,title,author,createdAt,mergedAt,closedAt,state,isDraft,additions,deletions,changedFiles,files,statusCheckRollup,reviewDecision,mergeable,mergeStateStatus'
 
 export const isPrCreate = (command: string): boolean => PR_CREATE.test(command)
 
 const commandOf = (input: unknown): string => String((input as { command?: unknown } | null | undefined)?.command ?? '')
 
-// A call that opens a PR: `gh pr create` in Bash, or the GitHub MCP tool.
-export const isPrCall = (tool: string, input: unknown): boolean => (tool === 'Bash' && isPrCreate(commandOf(input))) || MCP_CREATE.test(tool)
+export const isPrCommand = (command: string): boolean => PR_COMMAND.test(command)
+
+// A call that works on one PR: a gh pr command in Bash, or one of the GitHub MCP server's PR tools.
+export const isPrCall = (tool: string, input: unknown): boolean => (tool === 'Bash' && isPrCommand(commandOf(input))) || MCP_PR.test(tool)
+
+// What `gh pr view` needs to find the PR a command named without its link: its number and repo, or the branch's
+// own PR when it named none. Null when the command first moved to another folder, where the session's folder
+// would find another repo's PR.
+export function selectorOf(command: string): string[] | null {
+  if (CD_FIRST.test(command)) return null
+  const selector = PR_SELECTOR.exec(command)?.[1]
+  const repo = REPO_FLAG.exec(command)?.[1]
+
+  return [...(selector === undefined ? [] : [selector]), ...(repo === undefined ? [] : ['--repo', repo])]
+}
+
+// The MCP tools take the PR as owner, repo and number.
+export function mcpRefOf(input: unknown): PrRef | null {
+  if (!isRecord(input)) return null
+  const number = Number(input.pullNumber ?? input.pull_number)
+  if (typeof input.owner !== 'string' || typeof input.repo !== 'string' || !Number.isInteger(number) || number <= 0) return null
+  const repo = `${input.owner}/${input.repo}`
+
+  return { url: `https://github.com/${repo}/pull/${number}`, repo, number }
+}
 
 // The last PR link in the output: gh prints the new PR's URL last, after any warnings that may hold others.
 export function prRefOf(output: string): PrRef | null {
@@ -53,6 +83,11 @@ export function outputText(output: unknown): string {
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+const timeOf = (value: unknown): number | null => {
+  const at = typeof value === 'string' ? Date.parse(value) : Number.NaN
+
+  return Number.isFinite(at) ? at : null
+}
 const count = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : 0)
 const listOf = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
 
@@ -106,6 +141,8 @@ export function viewOf(text: string): PrView | null {
 
   return {
     title: typeof json.title === 'string' ? json.title : '',
+    author: isRecord(json.author) && typeof json.author.login === 'string' ? json.author.login : '',
+    at: { opened: timeOf(json.createdAt), merged: timeOf(json.mergedAt), closed: timeOf(json.closedAt) },
     state,
     isDraft: json.isDraft === true,
     additions: count(json.additions),

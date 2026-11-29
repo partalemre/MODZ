@@ -11,17 +11,50 @@ const failingCi = (checkedAt: number) => ({
   checks: [{ name: 'build', state: 'pass', link: null }, { name: 'unit tests', state: 'fail', link: null }],
 })
 
-test('desktop: only what the app’s own PR pane lacks, the largest changes first', async ($: any, on: any) => {
+test('desktop: the state, title, who and when, the facts, then the largest changes first', async ($: any, on: any) => {
   const gh = newGh()
   const clock = await setup($, on, { gh })
+  gh.answer = openPr({ author: { login: 'partal' }, createdAt: new Date(clock.now() - 3 * MINUTE).toISOString() })
   await openThePr($, clock)
   const ui = await $.ui.mount(groupOf('desktop'))
 
-  expect(await altOf(ui)).toBe('acme/shop #7 · 2 files +120 −8 · checkout.tsx · a.ts')
+  expect(await altOf(ui)).toBe('Open acme/shop #7 · Add the checkout page · partal · opened 3 min ago · Checks: 2/2 passed · Review: Approved · Merge: Ready · 2 files +120 −8 · checkout.tsx · a.ts')
   const source = await sourceOf(ui)
-  for (const word of ['Checks', 'Review', 'Merge', 'Open']) expect(source).not.toContain(word)
+  expect(source).toContain('f-ok-tint')
   expect(source.indexOf('checkout.tsx')).toBeLessThan(source.indexOf('>a.ts<'))
   expect(ghViews(gh)[0]).toContain(PR_URL)
+})
+
+test('a PR merged by its number gets its card, read through gh, merged and coloured so', async ($: any, on: any) => {
+  const gh = newGh({ bashOut: '✓ Squashed and merged pull request acme/shop#7 (Add the checkout page)\n' })
+  const clock = await setup($, on, { gh })
+  gh.answer = openPr({ state: 'MERGED', mergedAt: new Date(clock.now() - 2 * MINUTE).toISOString() })
+  await openThePr($, clock, 'gh pr merge 7 --squash --delete-branch')
+  const ui = await $.ui.mount(groupOf('desktop', gh.bashOut, 'gh pr merge 7 --squash --delete-branch'))
+
+  expect(gh.calls.at(-1)?.slice(0, 4)).toEqual(['gh', 'pr', 'view', '7'])
+  expect(await altOf(ui)).toBe('Merged acme/shop #7 · Add the checkout page · merged 2 min ago · 2 files +120 −8 · checkout.tsx · a.ts')
+  expect(await sourceOf(ui)).toContain('f-run-tint')
+})
+
+test('one PR keeps one card, under its latest call', async ($: any, on: any) => {
+  const gh = newGh()
+  const clock = await setup($, on, { gh })
+  await openThePr($, clock)
+  await openThePr($, clock, `gh pr merge ${PR_URL} --squash`, 'call-2')
+
+  expect(await (await $.ui.mount(groupOf('desktop'))).find({ type: 'Svg' })).toBeFalsy()
+  const latest = { ...groupOf('desktop', 'merged', `gh pr merge ${PR_URL}`, 'call-2'), requestId: 'g2' }
+  expect(await altOf(await $.ui.mount(latest))).toContain('acme/shop #7')
+})
+
+test('a command that first moved to another folder is not guessed at', async ($: any, on: any) => {
+  const gh = newGh({ bashOut: 'merged' })
+  const clock = await setup($, on, { gh })
+  const asked = gh.calls.length
+  await openThePr($, clock, 'cd ../other && gh pr merge 7')
+
+  expect(gh.calls).toHaveLength(asked)
 })
 
 test('desktop: with nothing the app lacks to show, nothing is drawn', async ($: any, on: any) => {
@@ -99,7 +132,7 @@ test('a group or a result that opened no PR is left to what lies beneath', async
   const clock = await setup($, on, { gh })
   await openThePr($, clock)
 
-  const other = await $.ui.mount(groupOf('desktop', 'ok', 'ls'))
+  const other = await $.ui.mount(groupOf('desktop', 'ok', 'ls', 'call-other'))
   expect(await other.find({ type: 'Svg' })).toBeFalsy()
   const mention = await $.ui.mount({ plugin: 'pr-card', surface: 'desktop', component: 'ToolResult', requestId: 'r2', props: { tool_use_id: 'other', tool: 'Bash', output: PR_URL, isErrored: false } })
   expect(await mention.find({ type: 'Svg' })).toBeFalsy()
@@ -125,7 +158,7 @@ test('Turkish with MODZ_LANG=tr, and no Turkish without it', async ($: any, on: 
   expect(text).toContain('Açık acme/shop #7 · Add the checkout page')
   expect(text).toContain('Kontroller: 2/2 geçti · İnceleme: Bekliyor · Birleştirme: Güncel değil')
   const desk = await $.ui.mount(groupOf('desktop'))
-  expect(await altOf(desk)).toBe('acme/shop #7 · 2 dosya +120 −8 · checkout.tsx · a.ts')
+  expect(await altOf(desk)).toBe('Açık acme/shop #7 · Add the checkout page · Kontroller: 2/2 geçti · İnceleme: Bekliyor · Birleştirme: Güncel değil · 2 dosya +120 −8 · checkout.tsx · a.ts')
   expect((await desk.find({ key: `r-${PR_URL}` })).props.label).toBe('Yenile')
 })
 

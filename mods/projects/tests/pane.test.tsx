@@ -6,6 +6,7 @@ const TURKISH = /[çğıöşüİ]/
 
 const project = (over: Partial<Project>): Project => ({
   root: '/w/app', name: 'app', isGit: true, isLive: false, lastAt: '2026-11-04T10:00:00.000Z', sessions: 3,
+  chats: [{ id: 's1', title: 'Docs chat', first: '', last: '2026-11-04T10:00:00.000Z', isLive: false, tokens: 9, recap: 'Half the docs.', earlier: [[{ subject: 'Old step', status: 'completed' }]], tasks: [{ subject: 'Draft docs', status: 'completed' }, { subject: 'Proofread docs', status: 'in_progress' }] }],
   tokens: { input: 10, cacheWrite: 1_200_000, cacheRead: 9_000_000, output: 40_000 },
   byModel: { opus: { input: 10, cacheWrite: 1_200_000, cacheRead: 9_000_000, output: 40_000 } },
   week: 500_000,
@@ -80,6 +81,11 @@ for (const surface of ['terminal', 'desktop'] as const) {
     const drawn = JSON.stringify(await pane.drawn())
     expect(drawn).not.toMatch(TURKISH)
     for (const part of ['~72%', "Claude's estimate", 'New saved versions since', 'Docs are half done.', 'Write the docs', 'on main, 2 not saved yet', 'Ship plan', '1/2', '1.2M']) expect(drawn).toContain(part)
+    for (const part of ['Chats (1)', '1 chat · 2 of 3 steps done', 'Still open across chats (1)', 'Proofread docs', 'left open', 'Docs chat · 1/2']) expect(drawn).toContain(part)
+    expect(drawn).not.toContain('Old step')
+    await pane.press({ key: 'chat:s1:b' })
+    const chat = JSON.stringify(await pane.drawn())
+    for (const part of ['Earlier list', 'Old step', 'Draft docs', 'Half the docs.']) expect(chat).toContain(part)
     await pane.press({ key: 'fold:details' })
     const details = JSON.stringify(await pane.drawn())
     for (const part of ['Explore', 'Look around', 'Reused (cache)']) expect(details).toContain(part)

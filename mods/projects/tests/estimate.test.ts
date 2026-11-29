@@ -9,7 +9,7 @@ const NOW = Date.parse('2026-11-10T12:00:00Z')
 const DAY_MS = 86_400_000
 
 const projectOf = (estimatedAt: number): Project => ({
-  root: '/w/app', name: 'app', isGit: true, isLive: false, lastAt: new Date(NOW - DAY_MS).toISOString(), sessions: 1,
+  root: '/w/app', name: 'app', isGit: true, isLive: false, lastAt: new Date(NOW - DAY_MS).toISOString(), sessions: 1, chats: [],
   tokens: { input: 0, cacheWrite: 0, cacheRead: 0, output: 0 }, byModel: {}, week: 0, git: null, plans: [],
   percent: { kind: 'estimate', value: 62, at: estimatedAt, isStale: false, basis: '' }, estimate: null,
   leftOff: null, kinds: [], runs: [],

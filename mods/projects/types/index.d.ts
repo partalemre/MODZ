@@ -21,6 +21,10 @@ export type TaskStatus = 'pending' | 'in_progress' | 'completed'
 export type TaskItem = { subject: string; status: TaskStatus }
 export type LeftOff = { title: string; prompt: string; reply: string; recap: string; tasks: TaskItem[]; at: string }
 
+// One chat (a main session) of a project and the step lists its calls built: `tasks` is the latest, `earlier` the ones
+// it finished or left for another task.
+export type Chat = { id: string; title: string; first: string; last: string; isLive: boolean; tokens: number; tasks: TaskItem[]; earlier: TaskItem[][]; recap: string }
+
 export type Estimate = { percent: number; done: string; next: string; basis: string; at: number; head: string }
 
 export type Percent = { kind: 'estimate' | 'ticks' | 'none'; value: number | null; at: number; isStale: boolean; basis: string }
@@ -49,6 +53,8 @@ export type Project = {
   percent: Percent
   estimate: Estimate | null
   leftOff: LeftOff | null
+  // Newest first; chats that did no work are left out.
+  chats: Chat[]
   kinds: AgentKind[]
   runs: AgentRun[]
 }

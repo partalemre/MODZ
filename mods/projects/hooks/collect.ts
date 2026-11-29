@@ -1,5 +1,7 @@
 import { byRecent, growProjects, joinCopies, withClearNames, isLeftOffEmpty, isShown, leftOffStamp, spent } from './build'
 import type { Found, Grown } from './build'
+import { readChats } from './chats'
+import type { ChatCache } from './chats'
 import { lang } from './kit/lang'
 import { leftOffOf } from './leftoff'
 import { ESTIMATE_SYSTEM, estimatePrompt, parseEstimate, percentOf } from './percent'
@@ -45,7 +47,7 @@ export type Io = ScanIo & {
   complete: (request: { system: string; prompt: string; maxTokens: number; timeoutMs: number }) => Promise<string | null>
 }
 
-type Cache = { files: Record<string, FileSum>; leftOff: Record<string, { stamp: string; left: LeftOff }> }
+type Cache = { files: Record<string, FileSum>; leftOff: Record<string, { stamp: string; left: LeftOff }>; chats?: ChatCache }
 
 function parseJson<T>(text: string, empty: T): T {
   try {
@@ -133,10 +135,13 @@ async function firstCommitOf(io: Io, grown: Grown): Promise<string> {
   return grown.isGit ? ((await factsOf(io, grown.root))?.firstCommit ?? '') : ''
 }
 
-async function complete(io: Io, grown: Grown, spec: { plans: PlanRow[]; estimates: Record<string, Estimate>; cache: Cache }): Promise<Project> {
+type Spec = { plans: PlanRow[]; estimates: Record<string, Estimate>; cache: Cache; chats: ChatCache; nowMs: number }
+
+async function complete(io: Io, grown: Grown, spec: Spec): Promise<Project> {
   const git = grown.isGit ? await readGit(io, grown.root).catch(() => null) : null
   const estimate = bestEstimate(grown, spec.estimates)
-  const { newest: _newest, ...rest } = grown
+  const { newest: _newest, chatFiles, ...rest } = grown
+  const chats = await readChats(io, chatFiles, { kept: spec.cache.chats ?? {}, next: spec.chats, nowMs: spec.nowMs }).catch(() => [])
 
   return {
     ...rest,
@@ -145,6 +150,7 @@ async function complete(io: Io, grown: Grown, spec: { plans: PlanRow[]; estimate
     estimate,
     percent: percentOf(spec.plans, estimate ?? undefined, git?.head ?? ''),
     leftOff: await readLeftOff(io, grown, spec.cache).catch(() => null),
+    chats,
   }
 }
 
@@ -169,15 +175,17 @@ export async function collect(io: Io, paths: Paths, onStep: (label: 'scan' | 'bu
   let otherFolders = 0
   let otherTokens = 0
   const found: Found[] = []
+  const chats: ChatCache = {}
   for (const one of grown.values()) found.push({ grown: one, plans: await readPlans(one.root, io), firstCommit: await firstCommitOf(io, one) })
   for (const { grown: one, plans } of joinCopies(found)) {
     if (isShown(one, { home: paths.home, hidden, hasPlans: plans.length > 0 })) {
-      projects.push(await complete(io, one, { plans, estimates, cache }))
+      projects.push(await complete(io, one, { plans, estimates, cache, chats, nowMs }))
     } else {
       otherFolders += 1
       otherTokens += spent(one.tokens)
     }
   }
+  cache.chats = chats
   // The cache is over a megabyte; most timed reads leave it as it was.
   const nextCache = JSON.stringify(cache)
   if (nextCache !== cacheText) await io.write(cachePath, nextCache)

@@ -5,7 +5,8 @@ import { rowWidth } from '../hooks/view'
 import { headerPic, nextPic, planPic, statsPic } from '../hooks/svg-detail'
 import { mapPic, rowPic } from '../hooks/svg-rows'
 import { sans } from '../hooks/kit/svg-core'
-import { leftOffOf, plainOf } from '../hooks/leftoff'
+import { chatPlanOf, leftOffOf, plainOf } from '../hooks/leftoff'
+import { chatTotals, openSteps, readChats } from '../hooks/chats'
 import { parseEstimate, percentOf } from '../hooks/percent'
 import { parseCeo, parseMarkdown } from '../hooks/plans'
 import { cutWorktree, isMachinery, mergeMoved, resolveRoots } from '../hooks/roots'
@@ -116,7 +117,7 @@ test('a folder without a repo or a plan gets no row', () => {
   expect(isShown(project, { home: '/h', hidden: new Set(['/h/notes']), hasPlans: true })).toBe(false)
 })
 
-test('left off: last words, closing recap and the task list as its calls left it', () => {
+test('left off: last words, closing recap and the task list as its calls left it, the wrap-up ticking it off', () => {
   const line = (row: unknown) => JSON.stringify(row)
   const tool = (name: string, input: unknown) => line({ type: 'assistant', timestamp: 't2', message: { content: [{ type: 'tool_use', name, input }] } })
   const text = [
@@ -131,7 +132,7 @@ test('left off: last words, closing recap and the task list as its calls left it
   ].join('\n')
   expect(leftOffOf(text, 'T')).toEqual({
     title: 'T', prompt: 'ship it', reply: 'all done', recap: 'Shipped a.', at: 't3',
-    tasks: [{ subject: 'a', status: 'completed' }, { subject: 'b', status: 'in_progress' }],
+    tasks: [{ subject: 'a', status: 'completed' }, { subject: 'b', status: 'completed' }],
   })
 })
 
@@ -169,7 +170,7 @@ test('a transcript gone between listing and reading costs only that file', async
 })
 
 const rowProject = (over: Partial<Project>): Project => ({
-  root: '/w/app', name: 'app', isGit: true, isLive: false, lastAt: new Date(NOW - 30 * 86_400_000).toISOString(), sessions: 1,
+  root: '/w/app', name: 'app', isGit: true, isLive: false, lastAt: new Date(NOW - 30 * 86_400_000).toISOString(), sessions: 1, chats: [],
   tokens: { input: 0, cacheWrite: 26_900_000, cacheRead: 0, output: 0 }, byModel: {}, week: 0, git: null, plans: [],
   percent: { kind: 'estimate', value: 62, at: 0, isStale: false, basis: '' }, estimate: null,
   leftOff: { title: '', prompt: '', reply: '', recap: 'Birleşik maini simülatörde uçtan uca QA etmek için cihazı hazırla ve akışları tek tek dene', tasks: [], at: '' },
@@ -235,7 +236,7 @@ test('every colour a drawing names is one it declares, so nothing paints as noth
 })
 
 const foundOf = (root: string, over: { isGit?: boolean; lastAt?: string; firstCommit?: string; plans?: PlanRow[]; sessions?: number } = {}): Found => ({
-  grown: { root, name: root.split('/').at(-1) ?? '', isGit: over.isGit ?? true, isLive: false, lastAt: over.lastAt ?? '2026-11-01T00:00:00.000Z', sessions: over.sessions ?? 1, tokens: { input: 1, cacheWrite: 2, cacheRead: 3, output: 4 }, byModel: {}, week: 5, kinds: [], runs: [], newest: null },
+  grown: { root, name: root.split('/').at(-1) ?? '', isGit: over.isGit ?? true, isLive: false, lastAt: over.lastAt ?? '2026-11-01T00:00:00.000Z', sessions: over.sessions ?? 1, tokens: { input: 1, cacheWrite: 2, cacheRead: 3, output: 4 }, byModel: {}, week: 5, kinds: [], runs: [], newest: null, chatFiles: [] },
   plans: over.plans ?? [],
   firstCommit: over.firstCommit ?? '',
 })
@@ -272,4 +273,40 @@ test('a same-named folder with no shared plan is a project of its own', () => {
 
 test('folders with no repo and no copy keep their own rows', () => {
   expect(joinCopies([foundOf('/a/one', { isGit: false }), foundOf('/a/two', { isGit: false })]).length).toBe(2)
+})
+
+test('a chat keeps every list it built: a new task or a finished list moves aside, a refined one is replaced', () => {
+  const tool = (name: string, input: unknown) => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name, input }] } })
+  const plan = (items: string[], scope?: string) => tool('mcp__ccd_turn__update_plan', { items: items.map(content => ({ content, status: 'pending' })), scope })
+  const text = [
+    plan(['a']), plan(['a', 'b']), tool('mcp__ccd_turn__wrap_up', { recap: 'one' }),
+    plan(['c']), plan(['d'], 'new_task'), tool('mcp__ccd_turn__update_plan', { start: 1 }),
+  ].join('\n')
+  const got = chatPlanOf(text)
+  expect(got.earlier).toEqual([[{ subject: 'a', status: 'completed' }, { subject: 'b', status: 'completed' }], [{ subject: 'c', status: 'pending' }]])
+  expect(got.tasks).toEqual([{ subject: 'd', status: 'in_progress' }])
+  expect(got.recap).toBe('one')
+})
+
+test('chats: only moved files are read, by grep; totals and open steps count every list', async () => {
+  const file = sum({ path: '/c/projects/x/s9.jsonl', title: 'Ship', mtimeMs: 5 })
+  const line = JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'mcp__ccd_turn__update_plan', input: { items: [{ content: 'a', status: 'completed' }, { content: 'b', status: 'in_progress' }] } }] } })
+  const listing = JSON.stringify({ attachment: { tools: [{ name: 'mcp__ccd_turn__update_plan', description: 'x' }] } })
+  expect(chatPlanOf(listing).tasks).toEqual([])
+  let runs = 0
+  const io = { run: async () => { runs += 1; return { exitCode: 0, stdout: `${file.path}:${line}\n` } }, read: async () => '' }
+  const kept = {}
+  const chats = await readChats(io, [file], { kept, next: {}, nowMs: NOW })
+  expect(chats[0]).toMatchObject({ id: 's9', title: 'Ship', isLive: false })
+  expect(chatTotals(chats)).toEqual({ chats: 1, withSteps: 1, steps: 2, done: 1, open: 1 })
+  expect(openSteps(chats).map(step => [step.subject, step.isUnderWay])).toEqual([['b', false]])
+  await readChats(io, [file], { kept, next: {}, nowMs: NOW })
+  expect(runs).toBe(1)
+})
+
+test('working chats join their project, and copies bring theirs', () => {
+  const roots = new Map([['/w/app', { root: '/w/app', isGit: true, isOnDisk: true }]])
+  const work = sum({ path: '/c/projects/x/work.jsonl', tools: 5 })
+  const ping = sum({ path: '/c/projects/x/ping.jsonl', tools: 0 })
+  expect(growProjects([work, ping], { roots, nowMs: NOW }).get('/w/app')?.chatFiles.map(f => f.path)).toEqual([work.path])
 })

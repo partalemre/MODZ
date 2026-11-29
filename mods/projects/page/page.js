@@ -111,6 +111,24 @@ function stoppedHtml(p) {
     ${p.estimate ? `<p class="next"><b>${s.next}:</b> ${esc(p.estimate.next)}</p>` : ''}
     <dl class="pairs">${facts.join('')}</dl>${tasksHtml(l?.tasks ?? [])}</section>`
 }
+// Every chat of the project with its step lists, and the steps no chat finished. Counts only; not the percent.
+function chatsHtml(p) {
+  const s = say(), chats = p.chats ?? []
+  if (!chats.length) return `<section class="sec"><h3>${s.chats}</h3><p class="meta">${s.noChats}</p></section>`
+  const steps = chats.flatMap(c => [...c.earlier, c.tasks]).flat(), done = steps.filter(x => x.status === 'completed').length
+  const open = chats.flatMap(c => c.tasks.filter(x => x.status !== 'completed').map(x => ({ c, x, isUnderWay: c.isLive && x.status === 'in_progress' })))
+  const name = c => esc(c.title || s.untitled)
+  const openRows = open.map(o => `<li class="task ${o.isUnderWay ? 'is-in_progress' : 'is-pending'}">${o.isUnderWay ? MARKS.in_progress : MARKS.pending}<span>${esc(o.x.subject)} <span class="meta">· ${name(o.c)} · ${o.isUnderWay ? s.underWay : s.leftOpen}</span></span></li>`).join('')
+  const list = tasks => `<ul class="steps">${tasks.map(x => `<li class="task is-${x.status}">${MARKS[x.status] ?? MARKS.pending}<span>${esc(x.subject)}</span></li>`).join('')}</ul>`
+  const chat = c => {
+    const d = c.tasks.filter(x => x.status === 'completed').length, count = c.tasks.length ? `${d}/${c.tasks.length}` : s.noSteps
+    const earlier = c.earlier.map(l => `<p class="sub">${s.earlierList}</p>${list(l)}`).join('')
+    return `<details><summary data-plan="chat:${esc(c.id)}">${CHEVRON}<span class="p-title">${c.isLive ? '<span class="live-dot"></span>' : ''}${name(c)}</span><span class="count">${count} · ${c.isLive ? s.live : ago(Date.parse(c.last))}</span></summary>${earlier}${list(c.tasks)}${c.recap ? `<p class="meta">${esc(c.recap)}</p>` : ''}</details>`
+  }
+  return `<section class="sec"><h3>${s.chats} <span class="h-count">${chats.length}</span></h3>
+    <p class="body">${s.chatsSum(chats.length, done, steps.length)}</p><p class="meta">${s.chatsHow}</p>
+    ${open.length ? `<p class="sub">${s.openSteps(open.length)}</p><ul>${openRows}</ul>` : ''}${chats.map(chat).join('')}</section>`
+}
 function planHtml(plan) {
   const s = say(), marked = plan.done > 0
   const steps = plan.steps.map(st => `<li class="task ${st.isDone ? 'is-completed' : 'is-pending'}">${st.isDone ? MARKS.completed : MARKS.pending}<span>${esc(st.title)}</span></li>`).join('')
@@ -151,7 +169,7 @@ function drawDetail() {
   if (!p) { box.innerHTML = ''; return }
   const open = new Set([...box.querySelectorAll('details[open] summary')].map(x => x.dataset.plan)), top = box.scrollTop
   box.innerHTML = `<h2 class="d-name">${p.isLive ? '<span class="live-dot"></span>' : ''}${esc(p.name)}</h2><p class="d-path">${esc(p.root)}</p>
-    ${progressHtml(p)}${stoppedHtml(p)}${plansHtml(p)}${tokensHtml(p)}${agentsHtml(p)}`
+    ${progressHtml(p)}${stoppedHtml(p)}${chatsHtml(p)}${plansHtml(p)}${tokensHtml(p)}${agentsHtml(p)}`
   for (const d of box.querySelectorAll('details')) if (open.has(d.querySelector('summary').dataset.plan)) d.open = true
   box.scrollTop = top
 }

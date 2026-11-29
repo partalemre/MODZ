@@ -37,11 +37,13 @@ function chatRow(ui: Ui, view: PaneView, chat: Chat) {
   const done = chat.tasks.filter(task => task.status === 'completed').length
   const count = chat.tasks.length > 0 ? `${done}/${chat.tasks.length}` : say.noSteps
   const age = chat.isLive ? say.live : agoText(Date.parse(chat.last) || 0, view.nowMs)
-  const label = `${isOpen ? '▾' : '▸'} ${titleOf(chat)} · ${count} · ${age}`
-
+  // The title opens the chat itself; the arrow beside it unfolds its steps here.
   return (
     <Box key={key} flexDirection="column" alignItems="flex-start">
-      {flush(ui, `${key}:row`, <Button key={`${key}:b`} label={label} plain onPress={() => view.acts.togglePlan(key)} />)}
+      <Box key={`${key}:row`} flexDirection="row" gap={1}>
+        <Button key={`${key}:steps`} label={isOpen ? '▾' : '▸'} plain dimColor onPress={() => view.acts.togglePlan(key)} />
+        <Button key={`${key}:b`} label={`${titleOf(chat)} · ${count} · ${age}`} plain onPress={() => view.acts.openChat(chat.id)} />
+      </Box>
       {isOpen ? chat.earlier.map((list, index) => (
         <Box key={`${key}:e${index}`} flexDirection="column">
           <Text key="label" dimColor>{say.earlierList}</Text>
@@ -88,6 +90,7 @@ export function chatsBlock(ui: Ui, view: PaneView, project: Project) {
         <Box key="sum" flexDirection="column">
           <Text key="line">{say.chatsSum(totals.chats, totals.done, totals.steps)}</Text>
           <Text key="how" dimColor>{say.chatsHow}</Text>
+          <Text key="press" dimColor>{say.chatsPress}</Text>
         </Box>,
         openBlock(ui, view, chats),
         <Box key="rows" flexDirection="column" alignItems="flex-start">{shown.map(chat => chatRow(ui, view, chat))}</Box>,

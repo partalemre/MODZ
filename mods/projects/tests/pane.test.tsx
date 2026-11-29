@@ -6,7 +6,7 @@ const TURKISH = /[çğıöşüİ]/
 
 const project = (over: Partial<Project>): Project => ({
   root: '/w/app', name: 'app', isGit: true, isLive: false, lastAt: '2026-11-04T10:00:00.000Z', sessions: 3,
-  chats: [{ id: 's1', title: 'Docs chat', first: '', last: '2026-11-04T10:00:00.000Z', isLive: false, tokens: 9, recap: 'Half the docs.', earlier: [[{ subject: 'Old step', status: 'completed' }]], tasks: [{ subject: 'Draft docs', status: 'completed' }, { subject: 'Proofread docs', status: 'in_progress' }] }],
+  chats: [{ id: '0b8e13f9-283a-45cc-bd75-c920612e4ed8', title: 'Docs chat', first: '', last: '2026-11-04T10:00:00.000Z', isLive: false, tokens: 9, recap: 'Half the docs.', earlier: [[{ subject: 'Old step', status: 'completed' }]], tasks: [{ subject: 'Draft docs', status: 'completed' }, { subject: 'Proofread docs', status: 'in_progress' }] }],
   tokens: { input: 10, cacheWrite: 1_200_000, cacheRead: 9_000_000, output: 40_000 },
   byModel: { opus: { input: 10, cacheWrite: 1_200_000, cacheRead: 9_000_000, output: 40_000 } },
   week: 500_000,
@@ -48,6 +48,8 @@ const hub = {
   },
 }
 
+const ran: string[] = []
+
 async function setup($: any, on: any) {
   mock.clock(on)
   mock.env(on, {})
@@ -55,7 +57,7 @@ async function setup($: any, on: any) {
   on('session.start', () => ({ cwd: '/w' }))
   on('ui.render', () => ({ type: 'engine', ref: 1 }))
   on('classic.SessionStart', () => ({}))
-  on('process.run', () => ({ value: { exitCode: 0, stdout: 'Darwin', stderr: '' } }))
+  on('process.run', (_: any, e: any) => { ran.push((e.argv ?? []).join(' ')); return { value: { exitCode: 0, stdout: 'Darwin', stderr: '' } } })
   // The last snapshot on disk: what a session draws before its first read.
   on('fs.read', (_: any, e: any) => ({ value: String(e.path).endsWith('snapshot.json') ? JSON.stringify(SNAPSHOT) : '' }))
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/w' })
@@ -81,11 +83,14 @@ for (const surface of ['terminal', 'desktop'] as const) {
     const drawn = JSON.stringify(await pane.drawn())
     expect(drawn).not.toMatch(TURKISH)
     for (const part of ['~72%', "Claude's estimate", 'New saved versions since', 'Docs are half done.', 'Write the docs', 'on main, 2 not saved yet', 'Ship plan', '1/2', '1.2M']) expect(drawn).toContain(part)
-    for (const part of ['Chats (1)', '1 chat · 2 of 3 steps done', 'Still open across chats (1)', 'Proofread docs', 'left open', 'Docs chat · 1/2']) expect(drawn).toContain(part)
+    for (const part of ['Chats (1)', '1 chat · 2 of 3 steps done', 'Still open across chats (1)', 'Proofread docs', 'left open', 'Docs chat · 1/2', 'Press a chat to open it']) expect(drawn).toContain(part)
     expect(drawn).not.toContain('Old step')
-    await pane.press({ key: 'chat:s1:b' })
+    await pane.press({ key: 'chat:0b8e13f9-283a-45cc-bd75-c920612e4ed8:steps' })
     const chat = JSON.stringify(await pane.drawn())
     for (const part of ['Earlier list', 'Old step', 'Draft docs', 'Half the docs.']) expect(chat).toContain(part)
+    await pane.press({ key: 'chat:0b8e13f9-283a-45cc-bd75-c920612e4ed8:b' })
+    await pane.drawn()
+    expect(ran).toContain('open claude://claude.ai/resume?session=0b8e13f9-283a-45cc-bd75-c920612e4ed8')
     await pane.press({ key: 'fold:details' })
     const details = JSON.stringify(await pane.drawn())
     for (const part of ['Explore', 'Look around', 'Reused (cache)']) expect(details).toContain(part)

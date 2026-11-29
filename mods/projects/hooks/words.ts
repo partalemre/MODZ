@@ -78,6 +78,7 @@ const EN = {
   earlierList: 'Earlier list',
   noSteps: 'no step list',
   untitled: 'Untitled chat',
+  chatsPress: 'Press a chat to open it; the arrow shows its steps here.',
   allChats: (count: number) => `Show all ${count} chats`,
   fewerChats: 'Show fewer',
 }
@@ -157,6 +158,7 @@ const TR: Words = {
   earlierList: 'Önceki liste',
   noSteps: 'adım listesi yok',
   untitled: 'Adsız sohbet',
+  chatsPress: 'Sohbete basınca o sohbet açılır; yanındaki ok adımlarını burada gösterir.',
   allChats: count => `${count} sohbetin tümünü göster`,
   fewerChats: 'Daha az göster',
 }

@@ -1,7 +1,8 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import { openBoard, writeData } from './board'
+import { openBoard, openLink, writeData } from './board'
+import { chatLink } from './chats'
 import { withLiveNow } from './build'
 import { collect, estimateOne, hiddenOf, needsEstimate, pathsOf, saveEstimate, setHidden } from './collect'
 import type { Io, Paths } from './collect'
@@ -149,6 +150,10 @@ function actionsOf($: EngineInterface, snapshot: Snapshot | null): PaneActions {
       void update($, unfoldedAtom, () => []).then(() => update($, selectedAtom, () => root))
     },
     togglePlan: path => void update($, openPlanAtom, open => (open === path ? '' : path)),
+    openChat: id => {
+      const link = chatLink(id)
+      if (link !== null) void openLink(ioOf($), { link, platform: kept.platform }).catch((error: unknown) => update($, errorAtom, () => why(error)))
+    },
     toggleFold: name => void update($, unfoldedAtom, open => (open.includes(name) ? open.filter(one => one !== name) : [...open, name])),
     openBoard: () => {
       if (kept.paths === null || snapshot === null) return

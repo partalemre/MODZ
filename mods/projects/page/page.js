@@ -123,7 +123,8 @@ function chatsHtml(p) {
   const chat = c => {
     const d = c.tasks.filter(x => x.status === 'completed').length, count = c.tasks.length ? `${d}/${c.tasks.length}` : s.noSteps
     const earlier = c.earlier.map(l => `<p class="sub">${s.earlierList}</p>${list(l)}`).join('')
-    return `<details><summary data-plan="chat:${esc(c.id)}">${CHEVRON}<span class="p-title">${c.isLive ? '<span class="live-dot"></span>' : ''}${name(c)}</span><span class="count">${count} · ${c.isLive ? s.live : ago(Date.parse(c.last))}</span></summary>${earlier}${list(c.tasks)}${c.recap ? `<p class="meta">${esc(c.recap)}</p>` : ''}</details>`
+    const link = /^[0-9a-f-]{36}$/i.test(c.id) ? `<p><a class="open-chat" href="claude://claude.ai/resume?session=${c.id}">${s.openChat}</a></p>` : ''
+    return `<details><summary data-plan="chat:${esc(c.id)}">${CHEVRON}<span class="p-title">${c.isLive ? '<span class="live-dot"></span>' : ''}${name(c)}</span><span class="count">${count} · ${c.isLive ? s.live : ago(Date.parse(c.last))}</span></summary>${link}${earlier}${list(c.tasks)}${c.recap ? `<p class="meta">${esc(c.recap)}</p>` : ''}</details>`
   }
   return `<section class="sec"><h3>${s.chats} <span class="h-count">${chats.length}</span></h3>
     <p class="body">${s.chatsSum(chats.length, done, steps.length)}</p><p class="meta">${s.chatsHow}</p>

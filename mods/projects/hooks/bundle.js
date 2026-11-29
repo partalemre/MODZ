@@ -17,6 +17,10 @@ const dataScript = (snapshot, language) => `window.BOARD=${JSON.stringify({ ...s
 async function writeData(io, own, snapshot) {
   await io.write(`${own}/data.js`, dataScript(snapshot, lang()));
 }
+async function openLink(io, spec) {
+  const opener = OPENERS[spec.platform] ?? OPENERS.linux ?? [];
+  await io.run([...opener, spec.link], OPEN_MS);
+}
 async function openBoard(io, spec) {
   for (const name of PAGE_FILES)
     await io.write(`${spec.own}/${name}`, await io.read(`${spec.pluginRoot}/page/${name}`));
@@ -658,6 +662,8 @@ async function readChats(io, files, ctx) {
     };
   });
 }
+const CHAT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const chatLink = (id) => CHAT_ID.test(id) ? `claude://claude.ai/resume?session=${id}` : null;
 function chatTotals(chats) {
   const lists = chats.flatMap((chat) => [...chat.earlier, chat.tasks]);
   const steps = lists.flat();
@@ -1751,6 +1757,7 @@ const EN = {
   earlierList: "Earlier list",
   noSteps: "no step list",
   untitled: "Untitled chat",
+  chatsPress: "Press a chat to open it; the arrow shows its steps here.",
   allChats: (count) => `Show all ${count} chats`,
   fewerChats: "Show fewer"
 };
@@ -1827,6 +1834,7 @@ const TR = {
   earlierList: "Önceki liste",
   noSteps: "adım listesi yok",
   untitled: "Adsız sohbet",
+  chatsPress: "Sohbete basınca o sohbet açılır; yanındaki ok adımlarını burada gösterir.",
   allChats: (count) => `${count} sohbetin tümünü göster`,
   fewerChats: "Daha az göster"
 };
@@ -1973,16 +1981,25 @@ function chatRow(ui, view, chat) {
   const done = chat.tasks.filter((task) => task.status === "completed").length;
   const count = chat.tasks.length > 0 ? `${done}/${chat.tasks.length}` : say.noSteps;
   const age = chat.isLive ? say.live : agoText(Date.parse(chat.last) || 0, view.nowMs);
-  const label = `${isOpen ? "▾" : "▸"} ${titleOf(chat)} · ${count} · ${age}`;
   return h(Box, {
     key,
     flexDirection: "column",
     alignItems: "flex-start"
-  }, flush(ui, `${key}:row`, h(Button, {
-    key: `${key}:b`,
-    label,
+  }, h(Box, {
+    key: `${key}:row`,
+    flexDirection: "row",
+    gap: 1
+  }, h(Button, {
+    key: `${key}:steps`,
+    label: isOpen ? "▾" : "▸",
     plain: true,
+    dimColor: true,
     onPress: () => view.acts.togglePlan(key)
+  }), h(Button, {
+    key: `${key}:b`,
+    label: `${titleOf(chat)} · ${count} · ${age}`,
+    plain: true,
+    onPress: () => view.acts.openChat(chat.id)
   })), isOpen ? chat.earlier.map((list, index) => h(Box, {
     key: `${key}:e${index}`,
     flexDirection: "column"
@@ -2035,7 +2052,10 @@ function chatsBlock(ui, view, project) {
     }, say.chatsSum(totals.chats, totals.done, totals.steps)), h(Text, {
       key: "how",
       dimColor: true
-    }, say.chatsHow)),
+    }, say.chatsHow), h(Text, {
+      key: "press",
+      dimColor: true
+    }, say.chatsPress)),
     openBlock(ui, view, chats),
     h(Box, {
       key: "rows",
@@ -2823,6 +2843,11 @@ function actionsOf($, snapshot) {
       update($, unfoldedAtom, () => []).then(() => update($, selectedAtom, () => root));
     },
     togglePlan: (path) => void update($, openPlanAtom, (open) => open === path ? "" : path),
+    openChat: (id) => {
+      const link = chatLink(id);
+      if (link !== null)
+        openLink(ioOf($), { link, platform: kept.platform }).catch((error) => update($, errorAtom, () => why(error)));
+    },
     toggleFold: (name) => void update($, unfoldedAtom, (open) => open.includes(name) ? open.filter((one) => one !== name) : [...open, name]),
     openBoard: () => {
       if (kept.paths === null || snapshot === null)

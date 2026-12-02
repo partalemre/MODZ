@@ -118,7 +118,9 @@ export const endRun = (a: AgentRun, facts: EndFacts): AgentRun => {
   const usage = a.steps === 0 ? facts.usage : undefined
   const model = usage?.model || a.model
   const answer = facts.answer?.trim() ? clip(facts.answer.trim(), ANSWER_MAX) : undefined
-  const told = isAnswered && answer ? withTurn(a, { from: 'agent', text: answer, at: facts.at }) : a
+  // A turn's last step and its `turn.complete` both end it: the answer is told once.
+  const isTold = a.thread?.at(-1)?.text === answer
+  const told = isAnswered && answer && !isTold ? withTurn(a, { from: 'agent', text: answer, at: facts.at }) : a
   return {
     ...told,
     status: isAnswered ? 'done' : 'failed',

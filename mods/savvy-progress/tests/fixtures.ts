@@ -39,6 +39,8 @@ export type World = {
   spawns: Record<string, unknown>[]
   /** What `$.agent.list()` answers; a test may change it. */
   roster: Record<string, unknown>[]
+  /** How the next model steps stop: a step mid-run calls tools; `end_turn` with none ends the turn. */
+  stepStop?: string
   /** The plugin's store, shared as every session on the machine shares it; a test may write the others' keys. */
   store: Map<string, unknown>
 }
@@ -123,7 +125,7 @@ export async function setup($: any, on: any, opts: SetupOptions = {}) {
   on('session.end', (_: any, e: any) => ({ sessionId: e.sessionId }))
   if (opts.ask) on('tool.check', (_: any, e: any) => ({ decision: opts.ask?.includes(e.tool) ? 'ask' : 'allow' }))
   on('turn.step', async function* (_: any, e: any) {
-    return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: 'end_turn', usage: { ...USAGE, model: e.model } }
+    return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: world.stepStop ?? 'tool_use', usage: { ...USAGE, model: e.model } }
   })
   on('turn.complete', (_: any, e: any) => ({ text: e.answer }))
   on('prompt.submit', (_: any, e: any) => ({ text: e.text }))

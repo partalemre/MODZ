@@ -35,3 +35,17 @@ test('a model request that ended leaves none in flight', WITH_READER, async ($, 
   await modelStep($, 'a1')
   expect((await agentsOf($))[0]?.stepAt).toBeUndefined()
 })
+
+test('a helper woken by a background notice ends with its reply, though no turn.complete comes', WITH_READER, async ($, on) => {
+  const { world } = await setup($, on)
+  await spawn($, 'Work')
+  await modelStep($, 'a1')
+  expect((await agentsOf($))[0]?.status).toBe('running')
+  world.stepStop = 'end_turn'
+  await modelStep($, 'a1')
+  expect((await agentsOf($))[0]?.status).toBe('done')
+  // Woken again: a step that calls tools reopens it.
+  world.stepStop = 'tool_use'
+  await modelStep($, 'a1')
+  expect((await agentsOf($))[0]?.status).toBe('running')
+})

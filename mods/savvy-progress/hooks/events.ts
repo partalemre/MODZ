@@ -224,6 +224,11 @@ function onSteps(on: On): void {
     const wrote = e.agentId ? '' : textKey(result.answer)
     if (wrote !== '' && (await read($, agents)).some(a => a.isMain !== true && isRunning(a))) await update($, crewRow, () => wrote)
     await update($, agents, list => patchRun(list, agentId, a => heard({ ...withReason(facts ? stepUsage(reopen(a), facts) : a, step), stepAt: undefined }, at)))
+    // A helper's reply with no calls ends its turn. A turn a background task's notice woke brings no
+    // `turn.complete`, so without this the helper stood as at work long after its answer.
+    if (e.agentId && result.stopReason === 'end_turn' && result.toolUses.length === 0) {
+      await update($, agents, list => patchRun(list, agentId, a => endRun(a, { reason: 'answer', at, answer: result.answer })))
+    }
     return result
   })
 

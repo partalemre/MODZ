@@ -1569,7 +1569,8 @@ const endRun = (a, facts) => {
   const usage = a.steps === 0 ? facts.usage : undefined;
   const model = usage?.model || a.model;
   const answer = facts.answer?.trim() ? clip$2(facts.answer.trim(), ANSWER_MAX) : undefined;
-  const told = isAnswered && answer ? withTurn(a, { from: "agent", text: answer, at: facts.at }) : a;
+  const isTold = a.thread?.at(-1)?.text === answer;
+  const told = isAnswered && answer && !isTold ? withTurn(a, { from: "agent", text: answer, at: facts.at }) : a;
   return {
     ...told,
     status: isAnswered ? "done" : "failed",
@@ -4343,6 +4344,9 @@ function onSteps(on) {
     if (wrote !== "" && (await read($, agents$4)).some((a) => a.isMain !== true && isRunning(a)))
       await update($, crewRow$1, () => wrote);
     await update($, agents$4, (list) => patchRun(list, agentId, (a) => heard({ ...withReason(facts ? stepUsage(reopen(a), facts) : a, step), stepAt: undefined }, at)));
+    if (e.agentId && result.stopReason === "end_turn" && result.toolUses.length === 0) {
+      await update($, agents$4, (list) => patchRun(list, agentId, (a) => endRun(a, { reason: "answer", at, answer: result.answer })));
+    }
     return result;
   });
   on("turn.complete", async ($, e, next) => {

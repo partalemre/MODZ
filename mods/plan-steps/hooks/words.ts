@@ -50,6 +50,9 @@ export type Words = {
   stepHead: (at: number, of: number) => string
   stepsHead: (count: number, of: number) => string
   nextHead: (at: number, of: number) => string
+  // A plan gone quiet: the step it stopped at, and (beside the source) when it last moved.
+  waitHead: (at: number, of: number) => string
+  quietSince: (duration: string) => string
   // A courier's worker outside Claude, as savvy-progress recognised it: the product that does the work.
   outsideBadges: Record<'chatgpt' | 'gemini', string>
   // Under a done step: when it finished, or that the plan ticked it without the work being seen.
@@ -103,6 +106,8 @@ const EN: Words = {
   stepHead: (at, of) => `Step ${at} of ${of} under way`,
   stepsHead: (count, of) => `${count} of ${of} steps under way at once`,
   nextHead: (at, of) => `Next up: step ${at} of ${of}`,
+  waitHead: (at, of) => `Waiting at step ${at} of ${of}`,
+  quietSince: duration => `last moved ${duration} ago`,
   outsideBadges: { chatgpt: 'ChatGPT', gemini: 'Gemini' },
   doneAgo: span => `done ${span} ago`,
   helperOn: task => `A helper agent is on it: ${task}`,
@@ -150,6 +155,8 @@ const TR: Words = {
   stepHead: (at, of) => `Adım ${at}/${of} sürüyor`,
   stepsHead: (count, of) => `${of} adımdan ${count} tanesi aynı anda sürüyor`,
   nextHead: (at, of) => `Sıradaki: adım ${at}/${of}`,
+  waitHead: (at, of) => `Adım ${at}/${of} bekliyor`,
+  quietSince: duration => `son hareket ${duration} önce`,
   outsideBadges: { chatgpt: 'ChatGPT', gemini: 'Gemini' },
   doneAgo: span => `${span} önce bitti`,
   helperOn: task => `Bir yardımcı ajan bu adımda çalışıyor: ${task}`,

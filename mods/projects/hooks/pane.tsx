@@ -77,7 +77,7 @@ export function listPane(ui: Ui, view: PaneView) {
       <Box flexDirection="column" gap={1}>
         {view.home as never}
         <Text>{say.scanning}</Text>
-        <Text dimColor>{view.error === '' ? say.scanningFirst : say.failed(view.error)}</Text>
+        <Text dimColor>{view.error === '' ? say.scanningFirst : view.error}</Text>
       </Box>
     )
   }
@@ -86,7 +86,7 @@ export function listPane(ui: Ui, view: PaneView) {
   return (
     <Box flexDirection="column" gap={1}>
       {listHead(ui, view)}
-      {view.error === '' ? null : <Text key="err" color="error">{say.failed(view.error)}</Text>}
+      {view.error === '' ? null : <Text key="err" color="error">{view.error}</Text>}
       {projects.length === 0 ? <Text key="none" dimColor>{say.empty}</Text> : null}
       {!view.isText && projects.length > 1 ? <Svg key="map" {...view.motion.pic('map', mapPic(projects, width))} /> : null}
       <Box key="rows" flexDirection="column">{projects.slice(0, MAX_ROWS).map(project => rowOf(ui, view, project, width))}</Box>

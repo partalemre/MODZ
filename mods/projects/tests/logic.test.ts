@@ -8,7 +8,9 @@ import { sans } from '../hooks/kit/svg-core'
 import { chatPlanOf, leftOffOf, plainOf } from '../hooks/leftoff'
 import { chatTotals, openSteps, readChats } from '../hooks/chats'
 import { parseEstimate, percentOf } from '../hooks/percent'
-import { parseCeo, parseMarkdown } from '../hooks/plans'
+import { parseCeo, parseMarkdown, readPlans } from '../hooks/plans'
+import { spanText } from '../hooks/format'
+import { setLang } from '../hooks/kit/lang'
 import { cutWorktree, isMachinery, mergeMoved, resolveRoots } from '../hooks/roots'
 import { parseOutput, scanFiles, sessionOf } from '../hooks/scan'
 import type { ScanIo } from '../hooks/scan'
@@ -51,6 +53,24 @@ test('markdown plans: boxes win over headings, headings alone are unmarked', () 
   expect(boxes).toMatchObject({ title: 'Ship', done: 1, total: 2 })
   const headings = parseMarkdown('## Task 1: first\n### Step 2: second\n', 'f.md')
   expect(headings).toMatchObject({ title: 'f.md', done: 0, total: 2 })
+})
+
+test('one plan folder seen under two cases (a Mac disk) counts once', async () => {
+  const io = {
+    list: async (dir: string) => (/^\/p\/plans$/i.test(dir) ? [{ name: 'a.md', kind: 'file', mtimeMs: 1 }] : []),
+    read: async () => '# A\n- [x] one\n- [ ] two',
+  }
+  const rows = await readPlans('/p', io)
+
+  expect(rows.length).toBe(1)
+  expect(rows[0]?.done).toBe(1)
+})
+
+test('a helper run\'s length is said in the interface language', () => {
+  setLang('tr')
+  expect(spanText(90_000)).toBe('2 dk')
+  setLang('en')
+  expect(spanText(90_000)).toBe('2 min')
 })
 
 test('a CEO Mode plan counts tasks by status', () => {

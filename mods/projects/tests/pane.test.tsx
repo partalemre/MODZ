@@ -108,7 +108,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(JSON.stringify(await pane.drawn())).toContain('‹ modz')
     await pane.press({ key: 'row:/w/app:b' })
     const drawn = JSON.stringify(await pane.drawn())
-    expect(drawn).toContain('← Projects')
+    expect(drawn).toContain('‹ Projects')
     expect(drawn).not.toContain('‹ modz')
   })
 
@@ -186,7 +186,7 @@ test('Estimate shows the model\'s failure instead of passing in silence', async 
   const pane = await $.ui.mount(paneOf('desktop'))
   await pane.press({ key: 'row:/w/bare:b' })
   await pane.press({ key: 'one' })
-  expect(JSON.stringify(await pane.drawn())).toContain('bare: model: authentication_failed')
+  expect(JSON.stringify(await pane.drawn())).toContain('Could not estimate: bare (model: authentication_failed)')
 })
 
 test('the language is known when the start hook writes the hub line, even if it runs first', async ($: any, on: any) => {

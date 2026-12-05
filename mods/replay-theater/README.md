@@ -70,7 +70,7 @@ When the session has no local transcript (its `transcript_path` is empty), the l
 
 ## Language
 
-The interface is English. Set `MODZ_LANG=tr` in the `env` block of `~/.claude/settings.json` for Turkish. The model-written step lines come back in English.
+The interface is English. Set `MODZ_LANG=tr` in the `env` block of `~/.claude/settings.json` for Turkish. The model-written step lines come back in the same language.
 
 ## Credits
 

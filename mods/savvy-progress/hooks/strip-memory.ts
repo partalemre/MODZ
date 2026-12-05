@@ -13,10 +13,13 @@ const worked = new Map<string, Map<string, { name: string; shell: string }>>()
 export function withCrew(steps: readonly Step[], crew: readonly AgentRun[]): Step[] {
   const current = steps.find(step => step.status === 'in_progress')
   for (const subject of worked.keys()) if (!steps.some(step => step.subject === subject)) worked.delete(subject)
-  if (current !== undefined) {
-    const seen = worked.get(current.subject) ?? new Map<string, { name: string; shell: string }>()
-    for (const a of crew) if (a.isMain !== true) seen.set(a.id, { name: lookOf(a).name, shell: lookOf(a).shell })
-    worked.set(current.subject, seen)
+  // A helper counts for the step it was sent out for; one sent for an earlier step still at work is not the new one's.
+  for (const a of crew) {
+    const subject = a.planStep?.subject ?? current?.subject
+    if (a.isMain === true || subject === undefined) continue
+    const seen = worked.get(subject) ?? new Map<string, { name: string; shell: string }>()
+    seen.set(a.id, { name: lookOf(a).name, shell: lookOf(a).shell })
+    worked.set(subject, seen)
   }
 
   return steps.map(step => ({ ...step, crew: [...(worked.get(step.subject)?.values() ?? [])] }))

@@ -424,8 +424,7 @@ const METER = { width: 72, height: 6, gap: 12, scale: 1.25 };
 const ICON_GRID = 24;
 const ICON_STROKE = 1.5;
 const GLYPHS = {
-  gauge: '<path d="M4.6 16.8a8 8 0 1 1 14.8 0"/><path d="M12 14.2l3.6-4.2"/><circle cx="12" cy="14.6" r="1.1"/>',
-  x: '<path d="M7 7l10 10M17 7L7 17"/>'
+  gauge: '<path d="M4.6 16.8a8 8 0 1 1 14.8 0"/><path d="M12 14.2l3.6-4.2"/><circle cx="12" cy="14.6" r="1.1"/>'
 };
 function mark(m) {
   const scale = m.size / ICON_GRID;
@@ -473,7 +472,7 @@ function stoppedRowSvg(spend, room) {
   const hint = words().raiseHint;
   const parts = [...spend === "" ? [] : [{ text: spend, isMono: true }], { text: hint, isKept: true }];
   const title = words().stoppedTitle;
-  return rowDoc({ ink: "danger", icon: "x", title, parts, room, alt: `${title} · ${spend} · ${hint}` });
+  return rowDoc({ ink: "danger", icon: "gauge", title, parts, room, alt: `${title} · ${spend} · ${hint}` });
 }
 const CARD = { padX: 17, padTop: 9, padBottom: 12, radius: 10, glyph: 16, textX: 26 };
 const CARD_Y = { icon: 7, headline: 20, body: 42, step: 18 };
@@ -592,7 +591,7 @@ function stoppedRow(ui, spec) {
     columnGap: 1
   }, h(Text, {
     color: "error"
-  }, "✕"), h(Text, {
+  }, "■"), h(Text, {
     color: "error",
     wrap: "truncate"
   }, spec.text));

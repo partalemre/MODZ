@@ -1,4 +1,4 @@
-import type { AgentRun, AgentType, Flow, HomeCrab, LimitTrack, OtherChat, OutsideWorker, Panel } from '../types'
+import type { AgentRun, AgentType, Flow, HomeCrab, LimitTrack, OtherChat, OutsideWorker, Panel, PlanStep } from '../types'
 import { isRunning, totals } from './agents'
 import type { Planned } from './flow'
 import { plannedOf } from './flow'
@@ -86,12 +86,14 @@ const spentOf = (d: PaneData, crew: AgentRun[]): string => {
   const sum = totals(whose, d.at)
   // With no priced model among them there is no cost to say, and so no share of the allowance (pricing.ts).
   const isPricedSum = whose.some(a => isPriced(a.model))
+  // One with no price that used tokens adds nothing to the sum, so the sum and its share are the least they can be.
+  const least = (text: string) => (whose.some(a => !isPriced(a.model) && a.tokens > 0) ? s.atLeast(text) : text)
   const share = isPricedSum ? shareOf(sum.cost, d.limit) : null
   const parts = [
     `${s.time.toLocaleLowerCase()} ${fmtTime(sum.time)}`,
-    isPricedSum ? `${s.cost.toLocaleLowerCase()} ≈${fmtCost(sum.cost)}` : '',
+    isPricedSum ? `${s.cost.toLocaleLowerCase()} ${least(`≈${fmtCost(sum.cost)}`)}` : '',
     `${fmtTokens(sum.tokens)} ${s.tokensWord}`,
-    share === null ? '' : s.shareUsed(`≈${s.pct(shareNumber(share))}`),
+    share === null ? '' : s.shareUsed(least(`≈${s.pct(shareNumber(share))}`)),
   ]
   return `${s.spentBy(crew.length > 0)}: ${parts.filter(Boolean).join(' · ')}`
 }
@@ -113,8 +115,12 @@ const handedOf = (crew: AgentRun[]): { handed?: string } => {
 }
 
 // The plan step the helpers at work serve, said once for them all; none when they serve no step or several.
-const whyOf = (d: PaneData): { why?: string } => {
+export const headStepOf = (d: Pick<PaneData, 'running'>): PlanStep | undefined => {
   const steps = new Set(d.running.filter(a => a.isMain !== true).map(a => a.planStep?.subject))
   const step = d.running.find(a => a.isMain !== true && a.planStep !== undefined)?.planStep
-  return step !== undefined && steps.size === 1 ? { why: t().headerWhy(step.at, step.of, step.subject) } : {}
+  return steps.size === 1 ? step : undefined
+}
+const whyOf = (d: PaneData): { why?: string } => {
+  const step = headStepOf(d)
+  return step !== undefined ? { why: t().headerWhy(step.at, step.of, step.subject) } : {}
 }

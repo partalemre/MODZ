@@ -35,7 +35,7 @@ function stone(step: Step, i: number, lay: Layout, isTicked: boolean): string {
   // One small square per helper that worked on the step, in its shell's colour, under the stone.
   const pips = crew.map((a, k) => `<rect x="${((k - (crew.length - 1) / 2) * PIPS.step - PIPS.size / 2).toFixed(1)}" y="${PIPS.y}" width="${PIPS.size}" height="${PIPS.size}" rx=".6" fill="${a.shell}"/>`).join('')
 
-  return `<g transform="translate(${x.toFixed(1)},${stoneY(x).toFixed(1)})">${markOf(step, i === lay.standIndex, isTicked)}${pips}</g>`
+  return `<g transform="translate(${x.toFixed(1)},${stoneY(x).toFixed(1)})">${markOf(step, i === lay.standIndex && step.status === 'in_progress', isTicked)}${pips}</g>`
 }
 
 function stateOf(step: Step, i: number, lay: Layout): { text: string; tone?: string } {
@@ -85,5 +85,5 @@ export function trackSvg(steps: readonly Step[], lay: Layout, ticked: readonly n
   const isReached = steps.every(isDone)
   const stones = steps.length > STONES_MAX ? '' : steps.map((step, i) => stone(step, i, lay, ticked.includes(i))).join('')
 
-  return line('i-m', lay.x1, ' opacity=".4"') + (isReached || lay.stand > lay.x0 ? line('i-ok', isReached ? lay.x1 : lay.stand) : '') + stones + goal(lay.x1 + EDGE + 2, isReached)
+  return line('i-m', lay.x1, ' opacity=".4"') + (isReached || lay.standIndex > 0 ? line('i-ok', isReached ? lay.x1 : lay.stand) : '') + stones + goal(lay.x1 + EDGE + 2, isReached)
 }

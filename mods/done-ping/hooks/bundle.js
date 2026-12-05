@@ -767,7 +767,7 @@ async function deliver($, ping, spec) {
     session.lastPingAt = spec.before;
   if (rung === "failed")
     await showNotice($, ping);
-  if (rung !== "quiet")
+  if (rung === "system" || rung === "failed")
     await playPack($, ping, spec.config);
 }
 async function later($, ping, spec) {

@@ -56,6 +56,8 @@ export type OutsideWords = {
   runsIn: (app: string, model: string | undefined) => string
   /** Under a courier's stop: stopping it leaves a worker that runs by itself at work. */
   stopNote: (app: string) => string
+  /** The courier's own Claude model, named as the helper's so it is not read as the outside worker's. */
+  helperModel: (model: string) => string
   /** The Agents page's second line: how many helpers handed their work to whom ([count, worker], in order). */
   handed: (counts: Array<[number, OutsideWorker]>) => string
 }
@@ -254,6 +256,8 @@ export type Strings = {
   spentBy: (isCrew: boolean) => string
   /** The helpers' share of the 5-hour allowance, said as theirs. */
   shareUsed: (pct: string) => string
+  /** A sum that leaves out a helper whose model has no price: the least it can be. */
+  atLeast: (sum: string) => string
   /** One agent's own share of the 5-hour allowance, in its open card. */
   agentShare: (pct: string) => string
   /** Leads an agent's one sentence: what it does now, what it found, why it stopped. */

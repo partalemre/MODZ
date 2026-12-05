@@ -1,4 +1,4 @@
-import { textWidth, xml } from './format'
+import { fitText, textWidth, xml } from './format'
 import { FONT } from './theme'
 
 // The scene's hover cards: what a stone or a crab means, said in words big enough to read, inside the scene's own box.
@@ -26,7 +26,8 @@ export type Box = { width: number; height: number }
 export function wrap(text: string, maxW: number, max: number): string[] {
   const lines: string[] = []
   let line = ''
-  for (const word of text.split(/\s+/).filter(Boolean)) {
+  // A word wider than the card alone (a file path) is cut, or it would run out of the card.
+  for (const word of text.split(/\s+/).filter(Boolean).map(one => fitText(one, SIZE, maxW))) {
     const next = line === '' ? word : `${line} ${word}`
     if (textWidth(next, SIZE) <= maxW || line === '') line = next
     else {
@@ -37,7 +38,7 @@ export function wrap(text: string, maxW: number, max: number): string[] {
   if (line !== '') lines.push(line)
   if (lines.length <= max) return lines
   const kept = lines.slice(0, max)
-  kept[max - 1] = `${kept[max - 1]}…`
+  kept[max - 1] = fitText(`${kept[max - 1]}…`, SIZE, maxW)
 
   return kept
 }

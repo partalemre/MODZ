@@ -129,6 +129,8 @@ export type AgentRun = {
   tradeTrail?: Trade[]
   /** The part of the plan it was sent out for. */
   planStep?: PlanStep
+  /** Its step while a new plan has none under way: kept to re-home it, never shown (agents.ts `movedOn`). */
+  heldStep?: PlanStep
   lastTarget?: string
   /** What the agent wrote before its latest step's calls, and how many of those calls have yet to open. */
   reason?: { text: string; left: number }

@@ -58,7 +58,7 @@ const TR: typeof EN = {
     (times === null ? ['sohbet hazırken'] : [`sohbet hazırken · ${times} kat ucuz`, `${times} kat ucuz`]),
   tokens: (tokens: string): string => `~${tokens} token`,
   rewritten: (rate: string): string[] => [`baştan okunur · ${rate}`, 'baştan okunur'],
-  keep: (auto: string): string => `Bir kez öde, keepwarm sohbeti ${auto} hazır tutsun.`,
+  keep: (auto: string): string => `Bir kez öde, /keepwarm sohbeti ${auto} hazır tutsun.`,
   pay: { label: 'Öde ve gönder', hotkey: 'o' },
   fresh: { label: 'Yeni başla', hotkey: 'y' },
   status: { label: 'Durumu göster', hotkey: 'd' },
@@ -82,7 +82,7 @@ const TR: typeof EN = {
   gone: (g: { read: string; wrote: string; usd: string }): string =>
     `tazeleme ${g.read} token okudu, ${g.wrote} tokenı baştan okumak zorunda kaldı (${g.usd}); sohbetin süresi zaten dolmuştu`,
   section: 'Hazır sohbet',
-  sectionEmpty: 'Henüz yanıt yok. Claude her yanıttan sonra sohbeti bir saat hazır tutar (cache), sonraki mesaj daha ucuza gelir; ilk yanıt gelince burada hâlâ hazır mı, kalan süre, hazır değilken bir mesajın kaça geleceği ve keepwarm görünür.',
+  sectionEmpty: 'Henüz yanıt yok. Claude her yanıttan sonra sohbeti bir saat hazır tutar (cache), sonraki mesaj daha ucuza gelir; ilk yanıt gelince burada hâlâ hazır mı, kalan süre, hazır değilken bir mesajın kaça geleceği ve /keepwarm durumu görünür.',
   listPrice: '$ tutarları liste fiyatıyla tahmindir; abonelikte asıl ölçü kullanım hakkından alınan paydır.',
 }
 

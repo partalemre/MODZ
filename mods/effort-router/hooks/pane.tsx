@@ -38,8 +38,8 @@ function headlineOf(turns: readonly TurnRow[]): string {
 
 // A panel this wide lists each turn on one line in columns; a narrower one gives it two lines.
 const WIDE_COLUMNS = 72
-// Column widths in cells: "26 min", "normal", "düşük çok yüksek yerine" (the longest), "sonnet-4-5".
-const CELLS = { ago: 7, cls: 7, effort: 23, model: 10 }
+// Column widths in cells: "26 min", "Göründü", "en derin düşünme yerine" (the longest line), "sonnet-4-5".
+const CELLS = { ago: 7, cls: 7, effort: 24, model: 10 }
 
 type RowCtx = { draw: DrawCtx; now: number; isWide: boolean; hasClass: boolean }
 
@@ -50,20 +50,38 @@ function rowFacts(ctx: RowCtx, row: TurnRow) {
     ago: said.ago(Math.max(0, ctx.now - row.at)),
     snippet: row.snippet === '' ? said.continuation : row.snippet,
     cls: row.cls === null ? said.unjudged : said.className[row.cls],
-    from: isLowered(row) ? ` ${said.lowered(effortText(row.asked))}` : '',
+    from: isLowered(row) ? said.lowered(effortText(row.asked)) : '',
     model: row.model === '' ? '—' : shortModel(row.model),
   }
 }
 
+// The level it went at; the one it was lowered from under it, so a long pair never runs into the model's column.
 function effortCell(ctx: RowCtx, o: { row: TurnRow; from: string }) {
-  const { Text } = ctx.draw.ui
+  const { Box, Text } = ctx.draw.ui
   const tones = tonesOf(ctx.draw)
 
   return (
-    <Text wrap="truncate">
-      <Text {...tones.hi} bold>{effortText(o.row.sent)}</Text>
-      <Text {...tones.lo}>{o.from}</Text>
-    </Text>
+    <Box flexDirection="column">
+      <Text {...tones.hi} bold wrap="truncate">{effortText(o.row.sent)}</Text>
+      {o.from === '' ? null : <Text {...tones.lo} wrap="truncate">{o.from}</Text>}
+    </Box>
+  )
+}
+
+// The wide list's column headings: without them "zor" or "—" beside a message says nothing.
+function headRow(ctx: RowCtx) {
+  const { Box, Text } = ctx.draw.ui
+  const tones = tonesOf(ctx.draw)
+  const said = words()
+
+  return (
+    <Box key="er-row-head" flexDirection="row" columnGap={2}>
+      <Box width={CELLS.ago} flexShrink={0} />
+      <Box flexGrow={1} flexShrink={1}><Text {...tones.lo}>{said.messageHead}</Text></Box>
+      {ctx.hasClass ? <Box width={CELLS.cls} flexShrink={0}><Text {...tones.lo}>{said.classHead}</Text></Box> : null}
+      <Box width={CELLS.effort} flexShrink={0}><Text {...tones.lo}>{said.levelHead}</Text></Box>
+      <Box width={CELLS.model} flexShrink={0}><Text {...tones.lo}>{said.modelHead}</Text></Box>
+    </Box>
   )
 }
 
@@ -87,7 +105,7 @@ function stackedRow(ctx: RowCtx, o: { row: TurnRow; index: number }) {
   const { Box, Text } = ctx.draw.ui
   const tones = tonesOf(ctx.draw)
   const facts = rowFacts(ctx, o.row)
-  const rest = [ctx.hasClass ? facts.cls : '', facts.model].filter(part => part !== '').join(' · ')
+  const rest = [facts.from, ctx.hasClass && o.row.cls !== null ? words().looked(facts.cls) : '', facts.model].filter(part => part !== '').join(' · ')
 
   return (
     <Box key={`er-row-${o.index}`} flexDirection="column">
@@ -97,7 +115,7 @@ function stackedRow(ctx: RowCtx, o: { row: TurnRow; index: number }) {
       </Box>
       <Text wrap="truncate">
         <Text {...tones.hi} bold>{effortText(o.row.sent)}</Text>
-        <Text {...tones.lo}>{`${facts.from} · ${rest}`}</Text>
+        <Text {...tones.lo}>{` · ${rest}`}</Text>
       </Text>
     </Box>
   )
@@ -169,7 +187,10 @@ function turnsBlock(draw: DrawCtx, o: { view: PaneView; width: number; columns: 
   return (
     <Box flexDirection="column" rowGap={1}>
       {head}
-      <Box flexDirection="column" rowGap={ctx.isWide ? 0 : 1}>{turns.map((row, index) => rowOf(ctx, { row, index }))}</Box>
+      <Box flexDirection="column" rowGap={ctx.isWide ? 0 : 1}>
+        {ctx.isWide ? headRow(ctx) : null}
+        {turns.map((row, index) => rowOf(ctx, { row, index }))}
+      </Box>
     </Box>
   )
 }

@@ -1,4 +1,5 @@
 import { listedChats } from './chats'
+import { headStepOf } from './pane-data'
 import { crewTree, quietTree, waitingTree } from './chats-tree'
 import { draftTree } from './dispatch'
 import { t } from './i18n'
@@ -25,7 +26,7 @@ function listTree(ui: Ui, view: PaneView) {
   const { d, layout, on } = view
   const s = t()
   // The desktop's rows have no frame: they take the pane's whole width.
-  const ctx: RowContext = { ...on, at: d.at, isDesktop: layout.isDesktop, inner: layout.isDesktop ? layout.W : layout.inner, limit: d.limit, selected: d.panel.selected, briefOpen: d.panel.briefOpen, reportOpen: d.panel.reportOpen, logOpen: d.panel.logOpen }
+  const ctx: RowContext = { ...on, at: d.at, isDesktop: layout.isDesktop, inner: layout.isDesktop ? layout.W : layout.inner, limit: d.limit, selected: d.panel.selected, briefOpen: d.panel.briefOpen, reportOpen: d.panel.reportOpen, logOpen: d.panel.logOpen, planSaid: headStepOf(d)?.subject }
   const running = d.running.slice(0, ROWS_MAX)
   const finished = d.finished.slice(0, ROWS_MAX - running.length)
   const planned = d.planned.slice(0, ROWS_MAX - running.length - finished.length)

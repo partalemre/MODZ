@@ -1,5 +1,5 @@
-// The hold card's two drawings: the header (the bare cube, headline, why it is cold) and the inset
-// comparison of sending now against a warm turn, as prices over proportional bars. Colour is kept for
+// The hold card's two drawings: the header (the bare cube, headline, why it is cold) and the comparison
+// of sending now against a warm turn, straight on the card (no box inside the card, DESIGN.md §0.7), as prices over proportional bars. Colour is kept for
 // state: the cold price is the warning (Amber); everything else is ink.
 
 import { cube } from './cube'
@@ -52,10 +52,8 @@ export function headerSvg(width: number, view: HoldView, p: Palette): string {
   return doc({ width, height: HEADER_H }, body.join(''))
 }
 
-export const COMPARE_H = 112
-const PAD = 16
+export const COMPARE_H = 88
 const GUTTER = 20
-const RADIUS = 10
 const BAR_H = 6
 /** The warm bar never shrinks below a visible sliver. */
 const MIN_BAR = 6
@@ -66,7 +64,7 @@ const CAPTION_GAP = 6
 /** Digits run wider than the average glyph: the count gets this much room over its measure, so the rate never overlaps it. */
 const DIGIT_SLACK = 1.1
 /** Baselines and tops in a comparison column, top to bottom. */
-const CY = { label: 26, price: 56, bar: 68, caption: 94 }
+const CY = { label: 14, price: 44, bar: 56, caption: 82 }
 
 type Column = { x: number; w: number; label: string; usd: number | null; share: number | null; ink: string }
 
@@ -94,15 +92,14 @@ function coldCaption({ x, w }: { x: number; w: number }, view: HoldView, p: Pale
 }
 
 export function compareSvg(width: number, view: HoldView, p: Palette): string {
-  const w = (width - 2 * PAD - GUTTER) / 2
-  const right = PAD + w + GUTTER
+  const w = (width - GUTTER) / 2
+  const right = w + GUTTER
   const share = view.coldUsd && view.warmUsd !== null ? Math.min(1, view.warmUsd / view.coldUsd) : null
   const body = [
-    `<rect width="${width}" height="${COMPARE_H}" rx="${RADIUS}" fill="${p.inset}"/>`,
     // One colour per card: the price being asked is the warning, the warm turn it is weighed against is ink.
-    column({ x: PAD, w, label: bandWords().sendNow, usd: view.coldUsd, share: view.coldUsd === null ? null : 1, ink: p.role.warn.fg }, p),
+    column({ x: 0, w, label: bandWords().sendNow, usd: view.coldUsd, share: view.coldUsd === null ? null : 1, ink: p.role.warn.fg }, p),
     column({ x: right, w, label: bandWords().warmTurn, usd: view.warmUsd, share, ink: p.hi }, p),
-    coldCaption({ x: PAD, w }, view, p),
+    coldCaption({ x: 0, w }, view, p),
     text({ ...CAPTION, x: right, y: CY.caption, fill: p.lo, text: warmCaptions(view).find(said => measure(said, CAPTION) <= w) ?? '' }),
   ]
   return doc({ width, height: COMPARE_H }, body.join(''))

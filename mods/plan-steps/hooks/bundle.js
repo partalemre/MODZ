@@ -57,7 +57,7 @@ const EN = {
   from: (source) => `Source: ${source}`
 };
 const TR = {
-  units: { second: "sn", minute: "dk", hour: "sa" },
+  units: { second: " sn", minute: " dk", hour: " sa" },
   left: (duration) => `tahmini kalan süre ~${duration}`,
   headline: (done, total) => `${done}/${total} adım`,
   drawnCount: (done, total) => done === total ? `${total} adımın hepsi bitti` : `${done}/${total} adım bitti`,

@@ -73,10 +73,10 @@ test('ETA ignores finished steps whose start was never seen', () => {
 })
 
 test('durations read short and Turkish', () => {
-  expect(formatDuration(12_000)).toBe('12sn')
-  expect(formatDuration(12 * MIN)).toBe('12dk')
-  expect(formatDuration(60 * MIN)).toBe('1sa')
-  expect(formatDuration(95 * MIN)).toBe('1sa 35dk')
+  expect(formatDuration(12_000)).toBe('12 sn')
+  expect(formatDuration(12 * MIN)).toBe('12 dk')
+  expect(formatDuration(60 * MIN)).toBe('1 sa')
+  expect(formatDuration(95 * MIN)).toBe('1 sa 35 dk')
 })
 
 test('the current step is the one begun last; the anchor falls back to the next open step', () => {

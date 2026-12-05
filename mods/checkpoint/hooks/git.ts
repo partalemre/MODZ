@@ -123,17 +123,21 @@ export async function writeTree(run: Run, repo: Repo): Promise<{ tree: string; i
   const index = `${repo.gitDir}/checkpoint-${Math.random().toString(RADIX).slice(2)}.index`
   const env = { GIT_INDEX_FILE: index }
   await run(['rm', '-f', index], { cwd: repo.root })
-  const copied = repo.isShadow ? null : await run(['cp', `${repo.gitDir}/index`, index], { cwd: repo.root })
-  const staged = copied?.exitCode === 0 ? await run(argvOf(repo, ['write-tree']), { cwd: repo.root, env }) : null
-  const big = await bigFiles(run, repo, env)
-  await gitWith(run, repo, { args: ['add', '-A', '--', '.', ...big.map(path => `:(exclude,literal)${path}`)], init: { env } })
-  for (const part of chunks(big)) {
-    await gitWith(run, repo, { args: ['rm', '--cached', '-q', '--ignore-unmatch', '--', ...part.map(literal)], init: { env } })
-  }
-  const tree = await gitWith(run, repo, { args: ['write-tree'], init: { env } })
-  await run(['rm', '-f', index], { cwd: repo.root })
+  // Removed whether the save works or not: each failure would otherwise leave a full copy of the index in .git.
+  try {
+    const copied = repo.isShadow ? null : await run(['cp', `${repo.gitDir}/index`, index], { cwd: repo.root })
+    const staged = copied?.exitCode === 0 ? await run(argvOf(repo, ['write-tree']), { cwd: repo.root, env }) : null
+    const big = await bigFiles(run, repo, env)
+    await gitWith(run, repo, { args: ['add', '-A', '--', '.', ...big.map(path => `:(exclude,literal)${path}`)], init: { env } })
+    for (const part of chunks(big)) {
+      await gitWith(run, repo, { args: ['rm', '--cached', '-q', '--ignore-unmatch', '--', ...part.map(literal)], init: { env } })
+    }
+    const tree = await gitWith(run, repo, { args: ['write-tree'], init: { env } })
 
-  return { tree, index: staged?.exitCode === 0 ? staged.stdout.trim() : null }
+    return { tree, index: staged?.exitCode === 0 ? staged.stdout.trim() : null }
+  } finally {
+    await run(['rm', '-f', index], { cwd: repo.root })
+  }
 }
 
 // The staging area rides along as a second parent (so gc keeps it); trailers say which parent is which.

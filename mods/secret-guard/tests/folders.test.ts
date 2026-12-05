@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { english, start } from './setup'
+import { english, fresh, start } from './setup'
 
 // Where a git step runs when the line itself moves, makes or names the folder: never a refusal for a folder an
 // earlier step may make, never a silent scan of the wrong one.
@@ -8,39 +8,73 @@ import { english, start } from './setup'
 const call = async ($: any, command: string) => $.tool.call({ tool: 'Bash', command })
 const contextOf = (ran: any): string => (ran.context ?? []).join(' ')
 
-test('a folder an earlier command on the line makes is never a reason to refuse', async ($, on) => {
-  const setup = { ...english('Allow once'), missing: ['/wt', '/work/app', '/work/site', '/work/a/b'], gitDirs: [] as string[] }
+test('a folder an earlier command on the line makes is never a reason to refuse an add or a commit', async ($, on) => {
+  const setup = { ...english('Allow once'), missing: ['/wt', '/work/app', '/work/site', '/work/a/b', '/work/x'], gitDirs: [] as string[] }
   await start($, on, setup)
 
   for (const command of [
     'git worktree add -b feat ../wt && cd ../wt && git add .',
     'git init -b main app && cd app && git add .',
-    'git clone --depth 1 https://x/y/site.git && cd site && git add . && git push',
+    'git clone --depth 1 https://x/y/site.git && cd site && git add . && git commit -m x',
     'cp -R tpl app && cd app && git init && git add .',
     'mkdir -p a/b && cd a/b && git add .',
-    'mkdir -p ./app/ && cd app && git push',
+    'mkdir -p ./app/ && cd app && git commit -m x',
   ]) {
     const ran: any = await call($, command)
     expect([command, ran.deny]).toEqual([command, undefined])
     expect([command, contextOf(ran)]).toEqual([command, expect.stringContaining('did not scan')])
+    // Only what is true: the commit stays here, and a push of its own is the one that is scanned.
+    expect([command, contextOf(ran)]).toEqual([command, expect.stringContaining('git push as its own command')])
+    expect([command, contextOf(ran)]).not.toEqual([command, expect.stringContaining('will be scanned')])
   }
   // The folder is surely the new one: the session's is never scanned in its place.
   expect(setup.gitDirs).not.toContain('/work')
+})
+
+test('a push into a folder the same line makes is refused: its files could not be checked before they leave', async ($, on) => {
+  const setup = { ...english('Allow once'), missing: ['/work/x', '/work/site', '/work/app', '/work/repo'] }
+  await start($, on, setup)
+
+  for (const command of [
+    'mkdir x && cd x && git init && cp ../.env . && git add . && git commit -m x && git push',
+    'git clone --depth 1 https://x/y/site.git && cd site && git add . && git push',
+    'git clone https://x/y/repo && cd repo && echo KEY=1 > .env && git add -A && git commit -m x && git push',
+    'mkdir -p ./app/ && cd app && git push',
+    'cd $(mktemp -d) && git init && git add . && git commit -m x && git push',
+  ]) {
+    const ran: any = await call($, command)
+    expect([command, ran.deny]).toEqual([command, expect.stringContaining('before they would leave the computer')])
+    expect([command, ran.deny]).toEqual([command, expect.stringContaining('git push as its own command')])
+  }
 })
 
 test('a folder some other earlier command may make is scanned where git would land, and Claude is told', async ($, on) => {
   const setup = { ...english('Allow once'), missing: ['/work/site-1.0', '/work/out'], gitDirs: [] as string[] }
   await start($, on, setup)
 
-  const unpacked: any = await call($, 'tar xzf site.tgz && cd site-1.0 && git push')
-  const scripted: any = await call($, './setup.sh; cd out; git push')
+  const unpacked: any = await call($, 'tar xzf site.tgz && cd site-1.0 && git add . && git commit -m x')
+  const scripted: any = await call($, './setup.sh; cd out; git add .')
 
   for (const ran of [unpacked, scripted]) {
     expect(ran.deny).toBeUndefined()
     expect(contextOf(ran)).toContain('may make')
+    expect(contextOf(ran)).toContain('git push as its own command')
   }
   // If the folder is never made, `cd` fails and git runs where the line was: that folder is the one scanned.
   expect(setup.gitDirs).toContain('/work')
+  // A push there is refused all the same: it would send what the folder holds once made, never read.
+  for (const command of ['tar xzf site.tgz && cd site-1.0 && git push', './setup.sh; cd out; git push', './build.sh && cd out && git add . && git commit -m x && git push']) {
+    const ran: any = await call($, command)
+    expect([command, ran.deny]).toEqual([command, expect.stringContaining('before they would leave the computer')])
+  }
+})
+
+test('the refusal of an unscanned push speaks Turkish too', async ($, on) => {
+  const setup = { ...fresh('Bir kez izin ver'), missing: ['/work/x'] }
+  await start($, on, setup)
+
+  const ran: any = await call($, 'mkdir x && cd x && git init && git add . && git commit -m x && git push')
+  expect(ran.deny).toContain('bilgisayardan çıkmadan önce')
 })
 
 test('a folder only a cd or a command that makes nothing names is still refused when it is not there', async ($, on) => {

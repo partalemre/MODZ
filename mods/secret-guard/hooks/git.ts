@@ -32,6 +32,8 @@ const COMMIT_VALUED_LONG = new Set(['--message', '--file', '--reuse-message', '-
 // The starts of the errors a folder git can't run in raises; findings.ts gives each its own refusal.
 export const UNKNOWN_FOLDER = 'unknown folder: '
 export const MISSING_FOLDER = 'missing folder: '
+export const UNSCANNED_PUSH = 'unscanned push: '
+const PUSH_ALONE = 'A commit stays on this computer; run git push as its own command, and that push scans every commit not pushed yet.'
 // A folder only the shell knows when it runs: a variable, a substitution, `cd -` or another user's `~name`.
 const UNKNOWN_DIR = /[$`]|^-(?:\/|$)|^~[^/]/
 // A folder a command substitution prints: only known when the line runs.
@@ -241,13 +243,17 @@ export async function scanStep(host: GitHost, step: GitStep, found: GitFound): P
     const isUnknown = message.startsWith(UNKNOWN_FOLDER)
     // A folder this same line makes is not there yet when the hook runs, so nothing in it can be read now.
     // Only a mktemp folder is forgiven for being unknown: any other variable could name a real repository.
-    if (step.isFolderMade === true && (isMissing || (isUnknown && cwd.includes('mktemp')))) {
-      found.notes?.push(`secret-guard did not scan ${cwd || 'the folder'} for secrets: this command makes that folder, so it was not there yet to read. A later git add, commit or push there will be scanned.`)
+    const isMade = step.isFolderMade === true && (isMissing || (isUnknown && cwd.includes('mktemp')))
+    // An add or a commit stays on this computer, and a push of its own scans every unpushed commit. A push here
+    // would send what the folder holds once made, which nothing has read: it is refused before it leaves.
+    if (step.kind === 'push' && (isMade || (isMissing && step.ifMissing !== undefined))) throw new Error(`${UNSCANNED_PUSH}${cwd}`)
+    if (isMade) {
+      found.notes?.push(`secret-guard did not scan ${cwd || 'the folder'} for secrets: this command makes that folder, so it was not there yet to read. ${PUSH_ALONE}`)
       return
     }
     if (isMissing && step.ifMissing !== undefined) {
       const scan = step.ifMissing.scan
-      found.notes?.push(`secret-guard could not find ${cwd}: an earlier command on this line may make it, so it was not refused. It scanned ${scan ?? 'the session folder'} instead, where git runs if that folder is never made.`)
+      found.notes?.push(`secret-guard could not find ${cwd}: an earlier command on this line may make it, so it was not refused. It scanned ${scan ?? 'the session folder'} instead, where git runs if that folder is never made; what git takes there if it is made was not scanned. ${PUSH_ALONE}`)
       // That folder may be one the line makes too: then nothing there can be read yet either.
       return scanStep(host, { ...step, cwd: scan, ifMissing: undefined, isFolderMade: true }, found)
     }

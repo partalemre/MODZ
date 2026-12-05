@@ -115,15 +115,23 @@ export function cardDesktop(ui: Elements['desktop'], c: CardInput, look: Look): 
 export function savedDesktop(ui: Elements['desktop'], s: JustSaved, look: Look): RenderElement {
   const p = palette(look.isLight)
   const width = contentWidth(look.columns)
-  const title = s.isNew ? words().savedTitle[s.scope] : words().alreadySaved
-  const art = savedSvg(width, { title, rule: s.rule, path: s.path, isNew: s.isNew }, p)
-  return shell(ui, p, [ui.Svg({ source: art.source, alt: `${title}: “${s.rule}”, ${s.path}`, width, height: art.height })])
+  const says = words()
+  const title = s.isNew ? says.savedTitle[s.scope] : says.alreadySaved
+  const art = savedSvg(width, title, p)
+  return shell(ui, p, [
+    ui.Svg({ source: art.source, alt: title, width, height: art.height }),
+    ui.Box({ flexDirection: 'column', minWidth: 0, children: [
+      ui.Text({ wrap: 'wrap', color: p.mid, children: [`“${s.rule}”`] }),
+      ui.Text({ wrap: 'wrap', color: p.lo, children: [`${s.isNew ? says.addedTo : says.alreadyIn}: `, ui.Text({ bold: true, color: p.hi, children: [s.path] })] }),
+      ui.Text({ wrap: 'wrap', color: p.lo, children: [says.followsNext] }),
+    ] }),
+  ])
 }
 
 function destText(ui: TextUi, c: CardInput, scope: Scope): RenderElement {
   const isPicked = c.picked === scope
   return ui.Box({ flexDirection: 'row', gap: 1, children: [
-    ui.Text({ color: isPicked ? TERMINAL.ok : undefined, children: [isPicked ? '▸' : ' '] }),
+    ui.Text({ children: [isPicked ? '✓' : ' '] }),
     ui.Button({ key: `pick-${scope}:${c.l.id}`, label: words().rowLabel[scope], plain: true, hotkey: HOTKEY[scope], dimColor: !isPicked, onPress: () => c.on.pick(scope) }),
     ui.Text({ dimColor: !isPicked, children: [c.paths[scope]] }),
   ] })
@@ -151,8 +159,7 @@ export function savedText(ui: TextUi, s: JustSaved): RenderElement {
   const says = words()
   const title = s.isNew ? says.savedTitle[s.scope] : says.alreadySaved
   return Box({ key: 'reflect:card', flexDirection: 'column', paddingX: 1, borderStyle: 'round', borderDimColor: true, children: [
-    Text({ bold: true, color: TERMINAL.ok, children: [`✓ ${says.saved}`] }),
-    Text({ bold: true, children: [title] }),
+    Text({ bold: true, children: [Text({ color: TERMINAL.ok, children: ['✓'] }), ` ${title}`] }),
     Text({ wrap: 'wrap', children: [`“${s.rule}”`] }),
     Text({ dimColor: true, children: [`${s.isNew ? says.addedTo : says.alreadyIn}: ${s.path}`] }),
   ] })

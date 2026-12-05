@@ -85,6 +85,7 @@ test('when the browser program dies the pane says so, and the next /browser star
   await clock.advance(2_000)
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
 
+  console.log(`@@TREE@@pane-stopped@@${JSON.stringify(await ui.drawn())}`)
   const text = await shown(ui)
   expect(text).toContain('Tarayıcı programı (terminal-browser) durdu')
   expect(text).toContain('/browser ile yeniden dene')

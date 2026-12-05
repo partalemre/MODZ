@@ -4,6 +4,7 @@ import { cardText, fileLabel, projectLabels, rowsOf, standalone } from '../hooks
 import { projectKindOf, projectKinds } from '../hooks/kinds'
 import { setLang } from '../hooks/kit/lang'
 import { modelSlide } from '../hooks/story-b'
+import { compact } from '../hooks/words'
 import { concatList, FPS, frameAt, frameCount, holdsOf } from '../hooks/film'
 import { scoreFor } from '../hooks/score'
 import { postUrl } from '../hooks/share'
@@ -133,6 +134,15 @@ test('a model\u2019s share is of every reply, not only of the models listed, and
   expect(page).toContain('40% of all replies')
   expect(page).toContain('Opus 5.5 · 40%')
   expect(modelSlide({ w: { ...w, modelReplies: undefined }, t: 5 } as any)).toContain('80% of all replies')
+})
+
+test('a count takes its unit after rounding, with the decimal mark of the language', () => {
+  setLang('en')
+  expect(compact(999_600)).toBe('1M')
+  expect(compact(1_500)).toBe('1.5k')
+  setLang('tr')
+  expect(compact(1_500)).toBe('1,5k')
+  setLang('en')
 })
 
 test('a saved reading from before the new figures is refused, so it is read again', () => {

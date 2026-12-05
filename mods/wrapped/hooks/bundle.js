@@ -498,6 +498,7 @@ function setLang(value) {
   current = langOf(value);
   return current;
 }
+const lang = () => current;
 const pick = (table) => table[current];
 
 const DECIMALS = 100;
@@ -653,13 +654,14 @@ function agentCrab(type, rank, o) {
 
 const THOUSAND = 1000;
 const MILLION = 1e6;
+const tenths = (value) => value.toFixed(1).replace(/\.0$/, "").replace(".", lang() === "tr" ? "," : ".");
 function compact(value) {
-  if (value >= MILLION)
-    return `${(value / MILLION).toFixed(1).replace(/\.0$/, "")}M`;
+  if (value >= MILLION - THOUSAND / 2)
+    return `${tenths(value / MILLION)}M`;
   if (value >= 10 * THOUSAND)
     return `${Math.round(value / THOUSAND)}k`;
   if (value >= THOUSAND)
-    return `${(value / THOUSAND).toFixed(1).replace(/\.0$/, "")}k`;
+    return `${tenths(value / THOUSAND)}k`;
   return String(Math.round(value));
 }
 const some = (value, one, other) => `${compact(value)} ${Math.round(value) === 1 ? one : other}`;

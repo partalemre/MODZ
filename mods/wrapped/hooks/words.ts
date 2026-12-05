@@ -1,4 +1,4 @@
-import { pick } from './kit/lang'
+import { lang, pick } from './kit/lang'
 import type { FileLook } from './kinds'
 import type { Persona, ProjectKind, Wrapped } from '../types'
 
@@ -7,10 +7,14 @@ import type { Persona, ProjectKind, Wrapped } from '../types'
 const THOUSAND = 1000
 const MILLION = 1_000_000
 
+// One decimal, with the comma Turkish writes for it ("1,5k"; "1.5k" reads as fifteen hundred there).
+const tenths = (value: number): string => value.toFixed(1).replace(/\.0$/, '').replace('.', lang() === 'tr' ? ',' : '.')
+
+// The unit is picked after rounding, so 999,600 reads "1M", never "1000k".
 export function compact(value: number): string {
-  if (value >= MILLION) return `${(value / MILLION).toFixed(1).replace(/\.0$/, '')}M`
+  if (value >= MILLION - THOUSAND / 2) return `${tenths(value / MILLION)}M`
   if (value >= 10 * THOUSAND) return `${Math.round(value / THOUSAND)}k`
-  if (value >= THOUSAND) return `${(value / THOUSAND).toFixed(1).replace(/\.0$/, '')}k`
+  if (value >= THOUSAND) return `${tenths(value / THOUSAND)}k`
 
   return String(Math.round(value))
 }

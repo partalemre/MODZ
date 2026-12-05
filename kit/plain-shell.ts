@@ -11,8 +11,16 @@ const NAME_MAX = 40
 
 // Words that only wrap the real command.
 const WRAPPERS = new Set(['sudo', 'time', 'command', 'exec', 'nohup', 'env', 'timeout', 'nice', 'then', 'do', 'else', 'if', 'while', 'until', '!'])
-// A wrapper's options that take the next word (`sudo -u root rm`), and what `timeout 200` or `nice -n 5` waits on.
-const WRAPPER_VALUES = new Set(['-u', '-g', '-U', '-C', '-h', '-p', '-S', '-P', '-n', '-s', '-k'])
+// Each wrapper's options that take the next word (`sudo -u root rm`); `sudo -n rm` takes none, so one set for all
+// would swallow the command. `timeout 200` and `nice 5`'s number is dropped apart (DURATION).
+const NO_VALUES: ReadonlySet<string> = new Set()
+const WRAPPER_VALUES: Readonly<Record<string, ReadonlySet<string>>> = {
+  sudo: new Set(['-u', '-g', '-U', '-C', '-h', '-p', '-r', '-t', '-D', '-R', '-T']),
+  env: new Set(['-u', '-C', '-S', '-P']),
+  nice: new Set(['-n']),
+  timeout: new Set(['-s', '-k']),
+  exec: new Set(['-a']),
+}
 const DURATION = /^\d+(\.\d+)?[smhd]?$/
 // A step that changes nothing a person needs told: moving folders, setting a variable, a loop's frame.
 const SILENT = new Set(['cd', 'export', 'set', 'unset', 'source', '.', 'for', 'done', 'fi', 'true', 'false', ':', '[', '[[', 'test', 'local', 'shift', 'wait', 'break', 'continue'])
@@ -125,7 +133,8 @@ function splitRedirects(words: string[]): { kept: string[]; out: string } {
   return { kept, out }
 }
 
-const GLUE = new Set(['', '!', 'if', 'then', 'else', 'elif', 'do', 'while', 'until', 'time'])
+// `time` is not glue but a wrapper: its options (`time -p make`) come off with it.
+const GLUE = new Set(['', '!', 'if', 'then', 'else', 'elif', 'do', 'while', 'until'])
 
 // `(cd x && rm y)`: the group's marks are not part of its first or last word.
 const ungroup = (word: string): string => {
@@ -145,7 +154,7 @@ function unwrap(words: string[]): void {
     const wrapper = words.shift() ?? ''
     // `command -v x` asks whether x is installed; it does not run x.
     if (wrapper === 'command' && /^-[vV]$/.test(words[0] ?? '')) words.splice(0, 1, 'which')
-    if (WRAPPERS.has(wrapper)) dropOptions(words, WRAPPER_VALUES)
+    if (WRAPPERS.has(wrapper)) dropOptions(words, own(WRAPPER_VALUES, wrapper) ?? NO_VALUES)
     if ((wrapper === 'timeout' || wrapper === 'nice') && DURATION.test(words[0] ?? '')) words.shift()
   }
 }
@@ -253,7 +262,8 @@ export function callSay(call: Call, lang: Lang): string | null {
 function leadOf(pipe: string[]): Call | null {
   const calls = pipe.map(callOf).filter((call): call is Call => call !== null)
 
-  return calls.find(call => !FILTERS.has(base(call.name)) && !SILENT.has(base(call.name))) ?? calls[0] ?? null
+  // `echo pw | sudo -S rm x`: a printed line fed into a pipe is not its work either.
+  return calls.find(call => !FILTERS.has(base(call.name)) && !SILENT.has(base(call.name)) && !(calls.length > 1 && isWait(call))) ?? calls[0] ?? null
 }
 
 // A pause between two steps (`sleep 5; gh pr merge`) is not something the line does; neither is a line printed
@@ -261,6 +271,9 @@ function leadOf(pipe: string[]): Call | null {
 const WAITS = new Set(['sleep'])
 const MARKERS = new Set(['echo', 'printf'])
 const isWait = (call: Call): boolean => WAITS.has(base(call.name)) || (MARKERS.has(base(call.name)) && call.out === '')
+
+/** Whether a command only frames the line (`cd`, `export`, a loop's `for`): it says nothing and does no work. */
+export const isSilent = (call: Call): boolean => SILENT.has(base(call.name))
 
 /** The commands of a line that do its work, one per step; a wait or a printed marker is left out when the line does anything else. */
 export function leadsOf(command: string): Call[] {

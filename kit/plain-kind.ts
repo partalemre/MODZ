@@ -2,7 +2,7 @@
 // saving a version. Worked out by rules from the call's own input, as plain.ts works out its sentence.
 import type { IconName } from './icons'
 import type { Lang } from './lang'
-import { leadsOf } from './plain-shell'
+import { isSilent, leadsOf } from './plain-shell'
 import type { Call } from './plain-shell'
 import { own } from './plain-words'
 
@@ -29,7 +29,7 @@ const TOOL_KIND: Readonly<Record<string, Kind>> = {
   Write: 'edit', Edit: 'edit', MultiEdit: 'edit', NotebookEdit: 'edit',
   WebSearch: 'web', WebFetch: 'web', Artifact: 'web',
   Agent: 'agent', Task: 'agent', SendMessage: 'agent', SubagentHandback: 'agent',
-  TodoWrite: 'plan', TaskCreate: 'plan', TaskUpdate: 'plan', TaskList: 'plan', TaskGet: 'plan', EnterPlanMode: 'plan', ExitPlanMode: 'plan',
+  TodoWrite: 'plan', TaskCreate: 'plan', TaskUpdate: 'plan', TaskList: 'plan', TaskGet: 'plan', update_plan: 'plan', EnterPlanMode: 'plan', ExitPlanMode: 'plan',
   AskUserQuestion: 'ask', ScheduleWakeup: 'wait', CronCreate: 'wait',
 }
 
@@ -67,7 +67,10 @@ export function commandKind(call: Call): Kind {
 }
 
 function shellKind(command: string): Kind {
-  const kinds = leadsOf(command).map(commandKind)
+  // `cd x && sed -n …`: moving folders is no work of its own, so it never outweighs the look after it.
+  const leads = leadsOf(command)
+  const kinds = leads.filter(call => !isSilent(call)).map(commandKind)
+  if (kinds.length === 0) return leads.length > 0 ? 'read' : 'run'
 
   return kinds.reduce<Kind>((top, kind) => (WEIGHT.indexOf(kind) > WEIGHT.indexOf(top) ? kind : top), kinds[0] ?? 'run')
 }
@@ -91,6 +94,9 @@ const fieldOf = (input: unknown, name: string): string => {
  */
 export function kindOf(tool: string, input: unknown): Kind {
   if (tool === 'Bash' || tool === 'PowerShell') return shellKind(fieldOf(input, 'command'))
+  // `mcp__ccd_turn__update_plan` is the plan tool reached through the app, as plain.ts says it.
+  const reached = tool.startsWith('mcp__') ? own(TOOL_KIND, tool.split('__').slice(2).join('__')) : undefined
+  if (reached !== undefined) return reached
   if (tool.startsWith('mcp__')) return serviceKind(tool)
 
   return own(TOOL_KIND, tool) ?? 'service'

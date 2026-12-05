@@ -2093,7 +2093,7 @@ function buttons(ui, model, on) {
 const MAX_DIFF_LINES = 12;
 const CODE_SIZE = 12.5;
 const CHAR = CODE_SIZE * MONO_EM;
-const ROW_H$1 = 20;
+const ROW_H = 20;
 const PAD_Y = 6;
 const SIGN_X = 12;
 const CODE_X = 28;
@@ -2119,7 +2119,7 @@ function wordRect(line, y, maxChars) {
   const end = Math.min(line.span.end, maxChars);
   if (end <= start)
     return "";
-  return `<rect x="${CODE_X + start * CHAR - 1}" y="${y + 2}" width="${(end - start) * CHAR + 2}" height="${ROW_H$1 - 4}" rx="3" fill="${WORD[line.op]}"/>`;
+  return `<rect x="${CODE_X + start * CHAR - 1}" y="${y + 2}" width="${(end - start) * CHAR + 2}" height="${ROW_H - 4}" rx="3" fill="${WORD[line.op]}"/>`;
 }
 function diffRow$1(line, y, inner) {
   if (line.op === "~")
@@ -2128,7 +2128,7 @@ function diffRow$1(line, y, inner) {
   const code = `<text x="${CODE_X}" y="${y + 14.5}" class="mono ${line.op === " " ? "lo" : "hi"}" font-size="${CODE_SIZE}" xml:space="preserve">${escape(shown)}</text>`;
   if (line.op === " ")
     return code;
-  const tint = `<rect x="1" y="${y}" width="${inner.width - 2}" height="${ROW_H$1}" fill="${TINT[line.op]}"/>`;
+  const tint = `<rect x="1" y="${y}" width="${inner.width - 2}" height="${ROW_H}" fill="${TINT[line.op]}"/>`;
   const sign = `<text x="${SIGN_X}" y="${y + 14.5}" class="mono ${SIGN_CLS[line.op]}" font-size="${CODE_SIZE}">${SIGN[line.op]}</text>`;
   return `${tint}${wordRect(line, y, inner.maxChars)}${sign}${code}`;
 }
@@ -2169,12 +2169,12 @@ function diffSvg(model) {
   const shown = model.lines.slice(0, MAX_DIFF_LINES);
   const hidden = model.lines.length - shown.length;
   const extra = hidden > 0 || shown.length === 0 ? 1 : 0;
-  const boxH = PAD_Y * 2 + (shown.length + extra) * ROW_H$1;
+  const boxH = PAD_Y * 2 + (shown.length + extra) * ROW_H;
   const longest = Math.min(LINE_CHARS_MAX, Math.max(0, ...shown.map(charsOf)));
   const contentWidth = Math.max(model.width, Math.ceil(CODE_X + longest * CHAR + CODE_PAD_RIGHT));
   const inner = { width: contentWidth, maxChars: Math.floor((contentWidth - CODE_X - CODE_PAD_RIGHT) / CHAR) };
-  const rows = shown.map((line, n) => diffRow$1(line, PAD_Y + n * ROW_H$1, inner));
-  const tail = PAD_Y + shown.length * ROW_H$1 + 14;
+  const rows = shown.map((line, n) => diffRow$1(line, PAD_Y + n * ROW_H, inner));
+  const tail = PAD_Y + shown.length * ROW_H + 14;
   const note = noteOf$1(shown.length, hidden);
   const noteSvg = note === "" ? "" : `<text x="${CODE_X}" y="${tail}" class="lo" font-size="11.5">${note}</text>`;
   const box = `<rect x="0.5" y="0.5" width="${contentWidth - 1}" height="${boxH - 1}" rx="8" fill="var(--inset)" stroke="var(--line)"/>`;
@@ -2693,15 +2693,11 @@ function dateText(at) {
   return w.date(w.months[day.getMonth()] ?? "", day.getDate(), `${twoDigits(day.getHours())}:${twoDigits(day.getMinutes())}`);
 }
 
-const ROW_H = 48;
-const ROW_X = 12;
-const CHEVRON_ROOM = 28;
 const TITLE_SIZE = 13;
 const META_SIZE = 12;
 const LINE_H = 18;
 const NOTE_SIZE = 13;
 const NOTE_LINES_MAX = 3;
-const CHEVRON_CSS = ".chev{transition:transform .16s cubic-bezier(.2,.8,.2,1)}svg:hover .chev{transform:translateX(2px)}";
 function headSvg(head) {
   const metaWidth = head.meta === "" ? 0 : measure(head.meta, META_SIZE) + 12;
   const quote = head.quote === undefined || head.quote === "" ? "" : `<text x="0" y="42" class="mid" font-size="12.5" font-style="italic">${escape(fit(`“${head.quote}”`, head.width, 12.5))}</text>`;
@@ -2724,23 +2720,8 @@ function noteSvg(note) {
   const height = 22 + rest.length * LINE_H;
   return { source: svgDoc({ width: note.width, height, theme: note.theme }, lead + lines.join("")), height, alt: [note.lead, note.rest].filter(Boolean).join(". ") };
 }
-const chevron = (x, y) => `<g class="chev"><path d="M${x} ${y - 4.5}l4.5 4.5-4.5 4.5" fill="none" stroke="var(--lo)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></g>`;
-function rowSvg(spec) {
-  const tag = spec.tag === undefined ? "" : `<tspan class="mid" font-weight="600">${escape(spec.tag)}</tspan><tspan class="lo"> · </tspan>`;
-  const tagWidth = spec.tag === undefined ? 0 : measure(`${spec.tag} · `, META_SIZE);
-  const room = spec.width - ROW_X - (spec.isPressable ? CHEVRON_ROOM : ROW_X);
-  const title = `<text x="${ROW_X}" y="21" class="title hi">${escape(fit(spec.title, room, TITLE_SIZE))}</text>`;
-  const meta = `<text x="${ROW_X}" y="37" class="label">${tag}<tspan class="lo">${escape(fit(spec.meta, room - tagWidth, META_SIZE))}</tspan></text>`;
-  const body = `${title}${meta}${spec.isPressable ? chevron(spec.width - 18, ROW_H / 2) : ""}`;
-  return svgDoc({ width: spec.width, height: ROW_H, theme: spec.theme }, body, spec.isPressable ? CHEVRON_CSS : "");
-}
 const turnTitle = (row) => row.ask === "" ? words().untitled : `“${row.ask}”`;
 const turnMeta = (row, now) => [words().turnN(row.n), words().editsAndFiles(row.edits, row.files), ageText(row.at, now)].filter(Boolean).join(" · ");
-function turnRowSvg(row, look) {
-  const title = turnTitle(row);
-  const meta = turnMeta(row, look.now);
-  return { source: rowSvg({ width: look.width, theme: look.theme, title, meta, isPressable: true }), height: ROW_H, alt: `${title}. ${meta}` };
-}
 function sessionFacts(row) {
   const w = words();
   if (row.isUnreadable === true)
@@ -2750,44 +2731,38 @@ function sessionFacts(row) {
   const facts = row.edits === 0 ? `${w.turnCount(row.turns)} · ${w.noEdits}` : w.turnsAndEdits(row.turns, row.edits);
   return row.isCut ? `${facts} · ${w.cut}` : facts;
 }
-function sessionRowSvg(row, look) {
-  const w = words();
-  const title = row.title === "" ? w.untitled : row.title;
-  const meta = [dateText(row.at), sessionFacts(row)].filter(Boolean).join(" · ");
-  const tag = row.isCurrent ? w.thisSession : undefined;
-  const source = rowSvg({ ...look, title, meta, ...tag === undefined ? {} : { tag } });
-  return { source, height: ROW_H, alt: [tag, title, meta].filter(Boolean).join(". ") };
-}
 
-const STILL = "<style>*{animation:none!important;transition:none!important}</style>";
-const stillSource = (source) => source.replace(/<\/svg>\s*$/, `${STILL}</svg>`);
-function still(ui, drawing) {
-  if (drawing.type !== "Svg")
-    return drawing;
-  const { Svg } = ui;
-  const { key, source, alt, width, height } = drawing.props;
-  return h(Svg, {
-    key,
-    source: stillSource(source),
-    alt,
-    width,
-    height
-  });
-}
-function PictureRow(ui, o) {
+function ActionRow(ui, o) {
   const { Box, Button } = ui;
   const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
   return h(Box, {
     key: o.box,
+    flexDirection: "row",
+    columnGap: 1,
+    paddingBottom: o.spaceBelow ?? 0
+  }, o.mark ?? null, h(Box, {
     flexDirection: "column",
-    alignItems: "flex-start"
-  }, still(ui, o.drawing), h(Button, {
+    flexGrow: 1,
+    flexShrink: 1
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    flexWrap: "wrap",
+    flexGrow: 1,
+    flexShrink: 1
+  }, o.head), h(Box, {
+    flexShrink: 0
+  }, h(Button, {
     key: o.key,
     label: o.label,
-    plain: true,
+    variant: "secondary",
     ...hotkey,
     onPress: o.onPress
-  }));
+  }))), o.body ?? null));
 }
 
 const HOTKEYS = 9;
@@ -2803,12 +2778,9 @@ function noteOf(status, notes) {
 }
 function turnsBody(turns, view) {
   const w = words();
-  const look = { width: view.site.width, theme: view.site.theme, now: view.now };
   const rows = turns.rows.slice(0, view.shown).map((row) => {
-    const drawing = () => turnRowSvg(row, look);
     const text = { title: turnTitle(row), meta: turnMeta(row, view.now) };
-    const { now, ...still } = look;
-    return { key: `rt-turn-${row.n}`, drawing, shows: { row, look: still }, text, button: { label: w.watchTurn, onPress: () => view.site.on.onTurn(row.n) } };
+    return { key: `rt-turn-${row.n}`, text, button: { label: w.watchTurn, onPress: () => view.site.on.onTurn(row.n) } };
   });
   const edits = turns.rows.reduce((sum, row) => sum + row.edits, 0);
   const facts = [turns.status === "ready" ? w.turnsAndEdits(turns.prompts, edits) : "", turns.isCut ? w.cut : ""].filter(Boolean);
@@ -2819,13 +2791,11 @@ function turnsBody(turns, view) {
 }
 function sessionsBody(sessions, view) {
   const w = words();
-  const look = { width: view.site.width, theme: view.site.theme };
   const rows = sessions.rows.slice(0, view.shown).map((row) => {
     const hasEdits = row.edits === null || row.edits > 0;
-    const drawing = () => sessionRowSvg(row, { ...look, isPressable: hasEdits });
     const button = hasEdits ? { label: w.openSession, onPress: () => view.site.on.onSession(row.id) } : null;
     const meta = [row.isCurrent ? w.thisSession : "", dateText(row.at), sessionFacts(row)].filter(Boolean).join(" · ");
-    return { key: `rt-session-${row.id}`, drawing, text: { title: row.title === "" ? w.untitled : row.title, meta }, button };
+    return { key: `rt-session-${row.id}`, text: { title: row.title === "" ? w.untitled : row.title, meta }, button };
   });
   const lines = [w.sessionsSub(sessions.rows.length + sessions.older), sessions.older > 0 ? w.older(sessions.older) : ""].filter(Boolean);
   const head = { width: view.site.width, theme: view.site.theme, title: w.sessionsTitle, meta: "", lines };
@@ -2869,16 +2839,24 @@ function bottomRow(ui, body, on) {
   }));
 }
 const hotkeyOf = (k) => k < HOTKEYS ? { hotkey: String(k + 1) } : {};
-function desktopRow(ui, row, at) {
-  const { Box } = ui;
-  const isPressable = row.button !== null;
-  const drawing = at.draw(row.drawing(), `${row.key}-svg`, { isRow: isPressable, shows: row.shows });
+function desktopRow(ui, row) {
+  const { Box, Text } = ui;
+  const head = [h(Text, {
+    key: "title",
+    weight: "semibold"
+  }, row.text.title)];
+  const body = [h(Text, {
+    key: "meta",
+    dimColor: true,
+    size: "footnote"
+  }, row.text.meta)];
   if (row.button === null)
     return h(Box, {
       key: row.key,
-      alignSelf: "flex-start"
-    }, drawing);
-  return PictureRow(ui, { box: row.key, key: `${row.key}-open`, label: row.button.label, onPress: row.button.onPress, drawing });
+      flexDirection: "column",
+      paddingBottom: 1
+    }, head, body);
+  return ActionRow(ui, { box: row.key, key: `${row.key}-open`, label: row.button.label, head, body, spaceBelow: 1, onPress: row.button.onPress });
 }
 function desktopList(ui, body, site) {
   const { Box, Svg } = ui;
@@ -2900,7 +2878,7 @@ function desktopList(ui, body, site) {
   }, draw(head, "rt-list-head"), note !== null && draw(note, "rt-list-note"), body.rows.length > 0 && h(Box, {
     key: "rt-list-rows",
     flexDirection: "column"
-  }, body.rows.map((row) => desktopRow(ui, row, { draw }))), bottomRow(ui, body, site.on));
+  }, body.rows.map((row) => desktopRow(ui, row))), bottomRow(ui, body, site.on));
 }
 function terminalRow(ui, row, k) {
   const { Box, Text, Button } = ui;

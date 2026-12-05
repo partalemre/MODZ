@@ -4,14 +4,13 @@ import type { Mode } from './tidemark'
 import type { CheckpointMeta, PendingUndo, UndoFile } from '../types'
 import { words } from './words'
 
-// The pane's vector parts: the header, one timeline row (a step dot on the rail), and the
-// confirm card's heading and diffstat. A narrow panel stacks what a wide one puts side by side,
-// so nothing has to be cut. Colour is kept for state: the newest checkpoint's dot, the diff's
-// counts and a file the undo deletes; the rest is ink.
+// The pane's vector parts: the header, a timeline row's mark (its dot on the rail) and tool chips, and the confirm
+// card's heading and diffstat. A row's words are text (pane.tsx). Colour is kept for state: the newest checkpoint's
+// dot, the diff's counts and a file the undo deletes; the rest is ink.
 
 export type Drawing = { source: string; width: number; height: number; alt: string }
 export type Frame = { width: number; mode: Mode }
-export type RowSpec = { title: string; when: string; label: string; meta: CheckpointMeta; isNewest: boolean; isFirst: boolean; isLast: boolean }
+export type RowSpec = { meta: CheckpointMeta; isNewest: boolean; isFirst: boolean; isLast: boolean }
 // `label` names the drawing for a reader only: the pane's own title already says it to the eye.
 export type HeadSpec = { label: string; meta: string; lead: string; rest: string; joiner?: string }
 
@@ -20,27 +19,7 @@ const HEAD_PAD_BOTTOM = 6
 const SUB_LINE_H = 18
 const LEAD: Font = { size: 16, weight: 600 }
 const SUB: Font = { size: 12 }
-const ROW_MIN_H = 48
-const ROW_PAD_BOTTOM = 10
-const DOT_X = 8
-const DOT_Y = 15
-const TEXT_X = 26
-const TITLE_Y = 19
-const LABEL_Y = 38
-const LABEL_LINE_H = 17
 const LABEL_LINES = 2
-const CHIP = 16
-const CHIP_GAP = 4
-const RIGHT_GAP = 12
-const FILES_GAP = 10
-const TITLE: Font = { size: 13, weight: 560 }
-const WHEN: Font = { size: 13 }
-const LABEL: Font = { size: 12 }
-const META: Font = { size: 11, isMono: true }
-const STRIKE_FIT = 0.95
-// The room on a row's right edge for the chevron that says the row opens its undo.
-const CHEVRON_ROOM = 28
-const CHEVRON_INSET = 18
 
 const drawing = (frame: Frame, spec: { height: number; body: string; alt: string }): Drawing =>
   ({ source: svgDoc({ width: frame.width, height: spec.height, mode: frame.mode, body: spec.body }), width: frame.width, height: spec.height, alt: spec.alt })
@@ -70,6 +49,15 @@ export function headSvg(frame: Frame, spec: HeadSpec): Drawing {
   return drawing(frame, { height, body, alt: `${spec.label}: ${spec.lead}${rest}${meta}` })
 }
 
+// A row's mark: its dot on the rail, the dot on the row's first line (the button's height), the rail drawn tall and
+// clipped by the row's box so it reaches the next row whatever the words' height.
+const DOT_X = 8
+const DOT_Y = 15
+export const RAIL_W = 16
+export const RAIL_H = 400
+const CHIP = 16
+const CHIP_GAP = 4
+
 function dotOf(spec: RowSpec): string {
   const { meta } = spec
   // A safety snapshot is a kind, not a state: its shape tells it apart, not a colour.
@@ -80,76 +68,31 @@ function dotOf(spec: RowSpec): string {
   return `<circle cx="${DOT_X}" cy="${DOT_Y}" r="4" style="fill:var(--strong)"/>`
 }
 
-function railOf(spec: RowSpec, height: number): string {
+function railOf(spec: RowSpec): string {
   const top = spec.isFirst ? DOT_Y : 0
-  const bottom = spec.isLast ? DOT_Y : height
+  const bottom = spec.isLast ? DOT_Y : RAIL_H
 
   return top === bottom ? '' : line({ x1: DOT_X, y1: top, x2: DOT_X, y2: bottom, ink: 'line' })
 }
 
-const filesText = (meta: CheckpointMeta): string => (meta.files === undefined || meta.files === 0 ? '' : words().files(meta.files))
+/** The files count beside the chips, as text: "+3 files". */
+export const filesText = (meta: CheckpointMeta): string => (meta.files === undefined || meta.files === 0 ? '' : words().files(meta.files))
 
-// Tool monograms and "+3 files" as one strip starting at `x`, top at `y`; answers the drawing and its width.
-// Beside the title the count leads so the chips sit flush right; stacked under the label the chips lead.
-function factsOf(meta: CheckpointMeta, at: { x: number; y: number; isCountFirst: boolean }): { svg: string; width: number } {
+// The row's mark: its dot on the rail; the words beside it are text (pane.tsx).
+export function railSvg(frame: Frame, spec: RowSpec): Drawing {
+  return drawing({ ...frame, width: RAIL_W }, { height: RAIL_H, body: railOf(spec) + dotOf(spec), alt: spec.meta.isUndone === true ? words().undone : '' })
+}
+
+// The tools a turn used, as monogram chips; null when it used none.
+export function chipsSvg(frame: Frame, meta: CheckpointMeta): Drawing | null {
   const tools = meta.tools ?? []
-  const chipsW = tools.length === 0 ? 0 : tools.length * (CHIP + CHIP_GAP) - CHIP_GAP
-  const files = filesText(meta)
-  const filesW = files === '' ? 0 : measure(files, META)
-  const gap = chipsW > 0 && filesW > 0 ? FILES_GAP : 0
-  const chipsX = at.isCountFirst ? at.x + filesW + gap : at.x
-  const filesX = at.isCountFirst ? at.x : at.x + chipsW + gap
-  const chips = tools.map((glyph, index) => monogram({ x: chipsX + index * (CHIP + CHIP_GAP), y: at.y, glyph }))
-  const label = files === '' ? '' : text({ ...META, x: filesX, y: at.y + 12, text: files, ink: meta.isUndone === true ? 'lo' : 'mid' })
+  if (tools.length === 0) return null
+  const width = tools.length * (CHIP + CHIP_GAP) - CHIP_GAP
 
-  return { svg: chips.join('') + label, width: chipsW + gap + filesW }
+  return drawing({ ...frame, width }, { height: CHIP, body: tools.map((glyph, index) => monogram({ x: index * (CHIP + CHIP_GAP), y: 0, glyph })).join(''), alt: words().tools(tools) })
 }
 
-const factsWidth = (meta: CheckpointMeta): number => factsOf(meta, { x: 0, y: 0, isCountFirst: false }).width
-const headWidth = (spec: RowSpec): number => measure(spec.title, TITLE) + measure(`  ${spec.when}`, WHEN)
-
-// Whether the title line has room for the facts on its right; otherwise every row stacks them below.
-export function rowFits(frame: Frame, spec: RowSpec): boolean {
-  const facts = factsWidth(spec.meta)
-
-  return facts === 0 || TEXT_X + headWidth(spec) + RIGHT_GAP + facts + CHEVRON_ROOM <= frame.width
-}
-
-function struck(spec: { x: number; y: number; text: string; font: Font }): string {
-  // Glyph widths are estimated a touch wide; the rule hugs the text a little tighter.
-  const width = measure(spec.text, spec.font) * STRIKE_FIT
-  const y = spec.y - spec.font.size * 0.32
-
-  return line({ x1: spec.x - 1, y1: y, x2: spec.x + width + 1, y2: y, ink: 'lo' })
-}
-
-const titleInkOf = (meta: CheckpointMeta): Ink => (meta.isUndone === true ? 'lo' : 'hi')
-
-const chevron = (x: number, y: number): string =>
-  `<path d="M${x} ${y - 4.5}l4.5 4.5-4.5 4.5" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--lo)"/>`
-
-export function rowSvg(frame: Frame, spec: RowSpec & { isStacked: boolean }): Drawing {
-  const { meta } = spec
-  const isUndone = meta.isUndone === true
-  const titleInk = titleInkOf(meta)
-  const head = runs({ x: TEXT_X, y: TITLE_Y, size: TITLE.size, parts: [{ text: spec.title, ink: titleInk, weight: TITLE.weight }, { text: `  ${spec.when}`, ink: 'lo', weight: 400 }] })
-  const labels = wrap(spec.label, frame.width - TEXT_X - CHEVRON_ROOM, { font: LABEL, maxLines: LABEL_LINES })
-  const labelY = (index: number) => LABEL_Y + index * LABEL_LINE_H
-  const body = labels.map((part, index) => text({ ...LABEL, x: TEXT_X, y: labelY(index), text: part, ink: isUndone ? 'lo' : 'mid' })).join('')
-  const lastY = labelY(Math.max(0, labels.length - 1))
-  const hasFacts = factsWidth(meta) > 0
-  const factsTop = spec.isStacked ? lastY + ROW_PAD_BOTTOM - 2 : TITLE_Y - 15
-  const facts = factsOf(meta, { x: spec.isStacked ? TEXT_X : frame.width - CHEVRON_ROOM - factsWidth(meta), y: factsTop, isCountFirst: !spec.isStacked })
-  const bottom = spec.isStacked && hasFacts ? factsTop + CHIP : lastY
-  const height = Math.max(ROW_MIN_H, Math.ceil(bottom + ROW_PAD_BOTTOM))
-  const strikes = isUndone ? [struck({ x: TEXT_X, y: TITLE_Y, text: spec.title, font: TITLE }), ...labels.map((part, index) => struck({ x: TEXT_X, y: labelY(index), text: part, font: LABEL }))].join('') : ''
-  const all = railOf(spec, height) + dotOf(spec) + head + facts.svg + body + strikes + chevron(frame.width - CHEVRON_INSET, height / 2)
-  const files = filesText(meta)
-
-  // The cover over the row has no name of its own, so the alt says what pressing it does.
-  return drawing(frame, { height, body: all, alt: `${words().undo}: ${spec.title}, ${spec.when}${isUndone ? `, ${words().undone}` : ''}${files === '' ? '' : `, ${files}`}: ${spec.label}` })
-}
-
+const META: Font = { size: 11, isMono: true }
 const STAT_LINE_Y = 17
 const STAT_NOTE_Y = 37
 const STAT_BAR_W = 60

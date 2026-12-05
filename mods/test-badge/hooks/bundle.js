@@ -708,6 +708,16 @@ function spanOf(failure) {
     return failure.line === null ? "—" : `:${failure.line}`;
   return failure.line === null ? name : `${name}:${failure.line}`;
 }
+const HASH_SEED = 5381;
+const HASH_MUL = 33;
+const ID_RADIX = 36;
+function failureId(failure) {
+  const words = `${failure.suite}:${failure.file ?? "-"}:${failure.line ?? "-"}:${failure.name}:${failure.message}`;
+  let hash = HASH_SEED;
+  for (const char of words)
+    hash = hash * HASH_MUL + char.charCodeAt(0) >>> 0;
+  return hash.toString(ID_RADIX);
+}
 
 const AUTO = { mode: "auto", isLight: false };
 const NEUTRALS = ["card", "inset", "line", "strong", "track", "hi", "mid", "lo"];
@@ -1492,7 +1502,7 @@ function picture(ui, drawing, key, opts) {
 }
 
 const WIDTH$1 = { min: 300, max: 880 };
-const ROW_WIDTH$1 = { min: 220, max: 860, reserve: 8 };
+const ROW_WIDTH = { min: 220, max: 860, reserve: 8 };
 const CARD_WIDTH = { min: 260, max: 1200, reserve: 8 };
 const GLYPH = { pending: "◐", pass: "✓", fail: "✕", skipped: "–" };
 const look = (role) => role === "lo" ? { dimColor: true } : { color: THEME_KEY[role] };
@@ -1518,7 +1528,7 @@ const headShows = (ci, frame) => ({ frame, number: ci.number, title: ci.title, p
 function richSection(ui, view) {
   const { Box, Link } = ui;
   const frame = { width: svgWidth(view.columns, WIDTH$1), mode: view.theme.mode };
-  const rowFrame = { width: svgWidth(view.columns, ROW_WIDTH$1), mode: view.theme.mode };
+  const rowFrame = { width: svgWidth(view.columns, ROW_WIDTH), mode: view.theme.mode };
   const { checks } = view.ci;
   return h(Box, {
     key: "tb-ci",
@@ -2611,24 +2621,10 @@ const WRAP_SLACK = 12;
 const NOTE_GAP = 18;
 const BOTTOM = 6;
 const TITLE = { size: 13, weight: 560 };
-const SPAN = { size: 11.5, isMono: true };
-const MESSAGE = { size: 11.5, isMono: true };
 const META = { size: 12 };
 const PATH = { size: 13, weight: 560 };
 const FILE_H = 26;
-const ROW_BASE = 17;
-const NAME_LINE = 18;
-const MESSAGE_GAP = 19;
-const MESSAGE_LINE = 16;
-const ROW_PAD = 9;
-const ROW_TOP = 4;
-const TEXT_INDENT = 16;
-const SPAN_GAP = 10;
-const CHEVRON = 14;
-const CHEVRON_ROOM = 24;
 const EDGE = 8;
-const NAME_LINES = 4;
-const MESSAGE_LINES = 8;
 const inkOf = (tone) => tone === "neutral" ? "hi" : tone;
 function verdictSvg(frame, verdict) {
   const lines = wrapText(verdict.sentence, { width: frame.width, font: VERDICT, maxLines: VERDICT_LINES });
@@ -2664,66 +2660,50 @@ function localPartSvg(frame, part) {
 }
 function fileHeadSvg(frame, spec) {
   const count = words().errorCount(spec.count);
-  const room = frame.width - 34 - measure(count, META) - CHEVRON_ROOM;
+  const room = frame.width - 34 - measure(count, META) - EDGE;
   const path = spec.file ?? words().noFile;
   const cut = path.lastIndexOf("/");
   const name = fit(path.slice(cut + 1), room, PATH);
   const dir = fitStart(path.slice(0, cut + 1), Math.max(0, room - measure(name, PATH)), { size: PATH.size });
-  const body = fileBadge({ x: 0, y: 5, path }) + runs({ x: 34, y: 17.5, size: PATH.size, parts: [{ text: dir === "…" ? "" : dir, ink: "lo", weight: 500 }, { text: name, ink: "hi", weight: PATH.weight }] }) + text({ ...META, x: frame.width - CHEVRON_ROOM, y: 17.5, text: count, ink: "lo", anchor: "end" });
+  const body = fileBadge({ x: 0, y: 5, path }) + runs({ x: 34, y: 17.5, size: PATH.size, parts: [{ text: dir === "…" ? "" : dir, ink: "lo", weight: 500 }, { text: name, ink: "hi", weight: PATH.weight }] }) + text({ ...META, x: frame.width - EDGE, y: 17.5, text: count, ink: "lo", anchor: "end" });
   return { source: svgDoc({ width: frame.width, height: FILE_H, mode: frame.mode, body }), width: frame.width, height: FILE_H, alt: `${path}: ${count}` };
-}
-function rowSvg(frame, failure, isPressable) {
-  const right = frame.width - (isPressable ? CHEVRON_ROOM : EDGE);
-  const base = ROW_TOP + ROW_BASE;
-  const place = text({ ...SPAN, x: TEXT_INDENT, y: base, text: spanOf(failure), ink: "lo" });
-  const meta = [suiteTag(failure.suite), durationText(failure.durationMs)].filter((part) => part !== "").join(" · ");
-  const titleX = TEXT_INDENT + measure(spanOf(failure), SPAN) + SPAN_GAP;
-  const isInline = measure(failure.name, TITLE) <= right - titleX - measure(meta, META) - 14;
-  const names = isInline ? [failure.name] : wrapText(failure.name, { width: right - TEXT_INDENT * 2, font: TITLE, maxLines: NAME_LINES });
-  const title = names.map((line, n) => text({ ...TITLE, x: isInline ? titleX : TEXT_INDENT, y: base + (isInline ? 0 : (n + 1) * NAME_LINE), text: line, ink: "hi" }));
-  const metaText = text({ ...META, x: right, y: base, text: meta, ink: "lo", anchor: "end" });
-  const nameBottom = base + (isInline ? 0 : names.length * NAME_LINE);
-  const messages = failure.message === "" ? [] : wrapText(failure.message, { width: right - TEXT_INDENT * 2, font: MESSAGE, maxLines: MESSAGE_LINES });
-  const message = messages.map((line, n) => text({ ...MESSAGE, x: TEXT_INDENT, y: nameBottom + MESSAGE_GAP + n * MESSAGE_LINE, text: line, ink: "mid" }));
-  const height = (messages.length === 0 ? nameBottom : nameBottom + MESSAGE_GAP + (messages.length - 1) * MESSAGE_LINE) + ROW_PAD;
-  const chevron = isPressable ? icon("chevron", { x: frame.width - CHEVRON - 4, y: (height - CHEVRON) / 2, size: CHEVRON, ink: "lo", stroke: 1.5 }) : "";
-  const source = svgDoc({ width: frame.width, height, mode: frame.mode, body: place + title.join("") + metaText + message.join("") + chevron });
-  return { source, width: frame.width, height, alt: `${spanOf(failure)} ${failure.name}${failure.message === "" ? "" : `: ${failure.message}`}` };
 }
 function tailHeadSvg(frame, title) {
   const body = icon("x", { x: 0, y: 5, size: 16, ink: "flare", stroke: 1.5 }) + text({ ...TITLE, x: 24, y: 16.5, text: fit(title, frame.width - 24, TITLE), ink: "hi" });
   return { source: svgDoc({ width: frame.width, height: FILE_H, mode: frame.mode, body }), width: frame.width, height: FILE_H, alt: title };
 }
 
-const STILL = "<style>*{animation:none!important;transition:none!important}</style>";
-const stillSource = (source) => source.replace(/<\/svg>\s*$/, `${STILL}</svg>`);
-function still(ui, drawing) {
-  if (drawing.type !== "Svg")
-    return drawing;
-  const { Svg } = ui;
-  const { key, source, alt, width, height } = drawing.props;
-  return h(Svg, {
-    key,
-    source: stillSource(source),
-    alt,
-    width,
-    height
-  });
-}
-function PictureRow(ui, o) {
+function ActionRow(ui, o) {
   const { Box, Button } = ui;
   const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
   return h(Box, {
     key: o.box,
+    flexDirection: "row",
+    columnGap: 1,
+    paddingBottom: o.spaceBelow ?? 0
+  }, o.mark ?? null, h(Box, {
     flexDirection: "column",
-    alignItems: "flex-start"
-  }, still(ui, o.drawing), h(Button, {
+    flexGrow: 1,
+    flexShrink: 1
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    flexWrap: "wrap",
+    flexGrow: 1,
+    flexShrink: 1
+  }, o.head), h(Box, {
+    flexShrink: 0
+  }, h(Button, {
     key: o.key,
     label: o.label,
-    plain: true,
+    variant: "secondary",
     ...hotkey,
     onPress: o.onPress
-  }));
+  }))), o.body ?? null));
 }
 
 const LINE_WIDTH = 4;
@@ -2786,19 +2766,19 @@ function barText(ui, view) {
 }
 function rowText(ui, view, failure) {
   const { Box, Text, Button } = ui;
-  const index = failuresOf(view.badge).indexOf(failure);
+  const id = failureId(failure);
   const line = failure.line === null ? "" : String(failure.line);
   const meta = [suiteTag(failure.suite), durationText(failure.durationMs)].filter((part) => part !== "").join(" · ");
   const label = clip(`${ROW_GLYPH}${line.padStart(LINE_WIDTH)}${NAME_GAP}${failure.name}`, view.columns - ROW_INDENT$1 - meta.length - 2);
   return h(Box, {
-    key: `tb-row-${index}`,
+    key: `tb-row-${id}`,
     flexDirection: "column",
     paddingLeft: ROW_INDENT$1
   }, h(Box, {
     flexDirection: "row",
     columnGap: 1
   }, failure.file === null ? h(Text, null, label) : h(Button, {
-    key: `tb-open-${index}`,
+    key: `tb-open-${id}`,
     plain: true,
     label,
     onPress: () => view.onOpen(failure)
@@ -2887,33 +2867,57 @@ function textPane(ui, view) {
 
 const ROW_INDENT = 2;
 const WIDTH = { min: 300, max: 880 };
-const ROW_WIDTH = { min: 220, max: 880, reserve: ROW_INDENT };
-const failureKey = (failure) => `${failure.suite}:${failure.file ?? "-"}:${failure.line ?? "-"}:${failure.name}:${failure.message}`;
-function failureRow(ui, view, spec) {
-  const { failure, index } = spec;
-  const isPressable = failure.file !== null;
-  const frame = { width: spec.width, mode: view.theme.mode };
-  const drawing = picture(ui, rowSvg(frame, failure, isPressable), `tb-svg-${failureKey(failure)}`, { isRow: isPressable });
-  if (!isPressable)
-    return drawing;
-  return PictureRow(ui, { box: `tb-press-${index}`, key: `tb-open-${index}`, label: words().openAt, drawing, onPress: () => view.onOpen(failure) });
+function failureRow(ui, view, failure) {
+  const { Box, Text } = ui;
+  const meta = [suiteTag(failure.suite), durationText(failure.durationMs)].filter((part) => part !== "").join(" · ");
+  const head = [
+    h(Text, {
+      key: "name"
+    }, h(Text, {
+      mono: true,
+      dimColor: true,
+      size: "footnote"
+    }, `${spanOf(failure)}  `), h(Text, {
+      weight: "semibold"
+    }, failure.name))
+  ];
+  const body = [
+    meta === "" ? null : h(Text, {
+      key: "meta",
+      dimColor: true,
+      size: "footnote"
+    }, meta),
+    failure.message === "" ? null : h(Text, {
+      key: "message",
+      mono: true,
+      dimColor: true,
+      size: "footnote"
+    }, failure.message)
+  ];
+  const id = failureId(failure);
+  if (failure.file === null)
+    return h(Box, {
+      key: `tb-press-${id}`,
+      flexDirection: "column"
+    }, h(Box, {
+      flexDirection: "row",
+      columnGap: 1,
+      flexWrap: "wrap"
+    }, head), body);
+  return ActionRow(ui, { box: `tb-press-${id}`, key: `tb-open-${id}`, label: words().openAt, head, body, onPress: () => view.onOpen(failure) });
 }
 function groupTree(ui, view, group) {
   const { Box } = ui;
-  const all = failuresOf(view.badge);
-  const width = svgWidth(view.columns, ROW_WIDTH);
   const head = fileHeadSvg({ width: svgWidth(view.columns, WIDTH), mode: view.theme.mode }, { file: group.file, count: group.failures.length });
   return h(Box, {
     key: `tb-file-${group.file ?? "-"}`,
     flexDirection: "column"
-  }, picture(ui, head, `tb-head-${group.file ?? "-"}`), group.failures.map((failure) => {
-    const index = all.indexOf(failure);
-    return h(Box, {
-      key: `tb-row-${index}`,
-      flexDirection: "row",
-      paddingLeft: ROW_INDENT
-    }, failureRow(ui, view, { failure, index, width }));
-  }));
+  }, picture(ui, head, `tb-head-${group.file ?? "-"}`), group.failures.map((failure) => h(Box, {
+    key: `tb-row-${failureId(failure)}`,
+    flexDirection: "column",
+    paddingLeft: ROW_INDENT,
+    paddingBottom: 1
+  }, failureRow(ui, view, failure))));
 }
 function tailTree(ui, view, spec) {
   const { Box, Text } = ui;

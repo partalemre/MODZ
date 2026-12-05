@@ -2,8 +2,7 @@
 import { detailPane } from './detail'
 import { spent } from './build'
 import { percentText, tokensText } from './format'
-import { PictureRow } from './kit/press'
-import { headPic, mapPic, rowPic, stoppedAt } from './svg-rows'
+import { WIDE_ROW, dotPic, factsPic, headPic, mapPic, stoppedAt } from './svg-rows'
 import { busyText, rowWidth } from './view'
 import type { PaneView, Ui } from './view'
 import { words } from './words'
@@ -58,7 +57,14 @@ function rowOf(ui: Ui, view: PaneView, project: Project, width: number) {
     )
   }
 
-  return PictureRow(ui as never, { box: key, key: `${key}:b`, label: words().openProject, drawing: <Svg key={`${key}:s`} {...rowPic(project, { width, nowMs: view.nowMs })} />, onPress: press })
+  // The project's own name is its button: it is what the row opens, and it never changes on a redraw.
+  return (
+    <Box key={key} flexDirection="row" columnGap={1} alignItems="center">
+      <Svg key={`${key}:dot`} {...view.motion.pic(`${key}:dot`, dotPic(project))} />
+      <Box flexDirection="row" flexGrow={1} flexShrink={1}><Button key={`${key}:b`} label={project.name} plain onPress={press} /></Box>
+      <Svg key={`${key}:s`} {...view.motion.pic(`${key}:s`, factsPic(project, { isWide: width >= WIDE_ROW, nowMs: view.nowMs }))} />
+    </Box>
+  )
 }
 
 export function listPane(ui: Ui, view: PaneView) {

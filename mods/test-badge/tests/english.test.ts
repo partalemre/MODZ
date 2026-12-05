@@ -20,7 +20,7 @@ function alts(tree: any): string[] {
 }
 
 const shown = async (ui: any, surface: string): Promise<string> =>
-  surface === 'desktop' ? alts(await ui.drawn()).join('\n') : (await ui.findAll({ type: 'Text' })).map((t: any) => t.text).join('\n')
+  [...(surface === 'desktop' ? alts(await ui.drawn()) : []), ...(await ui.findAll({ type: 'Text' })).map((t: any) => t.text)].join('\n')
 const drawnText = async (ui: any): Promise<string> => JSON.stringify(await ui.drawn())
 
 for (const surface of SURFACES) {
@@ -69,7 +69,8 @@ test('the command answers and the copy toast read in English', async ($: any, on
   expect(await $.command.run({ command: 'test-badge', args: 'off' })).toMatchObject({ text: 'test-badge off' })
 
   const pane = await $.ui.mount(paneOf('terminal'))
-  await pane.press({ key: 'tb-open-1' })
+  const keys = (await pane.findAll({ type: 'Button' })).map((b: any) => String(b.props.key ?? b.key ?? '')).filter((key: string) => key.startsWith('tb-open-'))
+  await pane.press({ key: keys[1] })
   expect(world.toasts).toEqual(["Couldn't open it, so copied src/api/user.ts:3"])
 })
 

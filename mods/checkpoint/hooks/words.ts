@@ -26,6 +26,8 @@ export type Words = {
   cancel: { label: string; hotkey: string }
   redo: string
   files: (count: number) => string
+  // The tool chips' name for a reader: their monograms in a row.
+  tools: (glyphs: string[]) => string
   undone: string
   willDelete: string
   moreFiles: (count: number) => string
@@ -96,6 +98,7 @@ const EN: Words = {
   cancel: { label: 'Cancel', hotkey: 'c' },
   redo: 'Redo',
   files: count => `+${plural(count, 'file', 'files')}`,
+  tools: glyphs => `tools ${glyphs.join(' ')}`,
   undone: 'undone',
   willDelete: 'will be deleted',
   moreFiles: count => `+ ${plural(count, 'more file', 'more files')}`,
@@ -140,6 +143,7 @@ const TR: Words = {
   cancel: { label: 'Vazgeç', hotkey: 'v' },
   redo: 'Yinele',
   files: count => `+${count} dosya`,
+  tools: glyphs => `araçlar ${glyphs.join(' ')}`,
   undone: 'geri alındı',
   willDelete: 'silinecek',
   moreFiles: count => `+${count} dosya daha`,

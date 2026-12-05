@@ -78,7 +78,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect((await wordsOf(pane)).texts).toContain('✓ In the card above your message box')
     const band = await $.ui.mount({ plugin: 'reflect-mod', surface, ...BAND })
     const keys = (await band.findAll({ type: 'Button' })).map(b => b.key ?? '')
-    expect(keys.some(k => k.startsWith('pick-global:'))).toBe(true)
+    expect(keys.some(k => k.startsWith('pick-global:'))).toBe(surface === 'terminal')
     await band.press({ key: keys.find(k => k.startsWith('save-project:')) ?? '' })
     expect(w.files['/repo/CLAUDE.md']).toContain(`- ${RULE}`)
     expect((await wordsOf(pane)).texts).toContain('✓ Saved to CLAUDE.md')

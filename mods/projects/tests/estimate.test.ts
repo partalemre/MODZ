@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { rowPic } from '../hooks/svg-rows'
+import { factsPic } from '../hooks/svg-rows'
 import { words } from '../hooks/words'
 import type { Project } from '../types'
 
@@ -18,8 +18,8 @@ const projectOf = (estimatedAt: number): Project => ({
 const percentClass = (source: string): string => /class="([^"]*)"[^>]*>~62%</.exec(source)?.[1] ?? ''
 
 test('an estimate weeks old is faded and says its age; a fresh one is not', () => {
-  const old = rowPic(projectOf(NOW - 30 * DAY_MS), { width: 414, nowMs: NOW })
-  const fresh = rowPic(projectOf(NOW - 3_600_000), { width: 414, nowMs: NOW })
+  const old = factsPic(projectOf(NOW - 30 * DAY_MS), { isWide: false, nowMs: NOW })
+  const fresh = factsPic(projectOf(NOW - 3_600_000), { isWide: false, nowMs: NOW })
 
   expect(percentClass(old.source)).toContain('f-lo')
   expect(percentClass(fresh.source)).toContain('f-hi')

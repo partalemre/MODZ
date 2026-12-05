@@ -1712,8 +1712,7 @@ const EN = {
   basisOld: "Over a week old; estimate again to refresh.",
   basisTicks: (basis) => `${basis} ticked plan steps`,
   leftOff: "Where it stopped",
-  readMore: "Read more",
-  readLess: "Show less",
+  fullText: "Full text",
   lastAsked: "Last asked",
   lastSaid: "Last said",
   taskList: (done, total) => `Last task list ${done}/${total}`,
@@ -1723,15 +1722,11 @@ const EN = {
   lastCommit: "Last saved version",
   plans: (count) => `Plans (${count})`,
   noPlans: "No plan file found in this project.",
-  allPlans: "Show all",
-  fewerPlans: "Show fewer",
+  allPlans: "All plans",
   unmarked: "not ticked",
   usage: "Usage and helper agents",
   agentRuns: "Helper agent runs",
-  moreDetails: "Show details",
-  openProject: "Open this project",
-  planPress: "Steps of this plan",
-  lessDetails: "Hide details",
+  moreDetails: "Details",
   tokens: "Tokens",
   spent: "Spent",
   output: "Written",
@@ -1793,8 +1788,7 @@ const TR = {
   basisOld: "Bir haftadan eski; güncellemek için yeniden hesapla.",
   basisTicks: (basis) => `işaretli plan adımı: ${basis}`,
   leftOff: "Nerede kalındı",
-  readMore: "Devamını oku",
-  readLess: "Daha az göster",
+  fullText: "Tamamı",
   lastAsked: "Son istek",
   lastSaid: "Son cevap",
   taskList: (done, total) => `Son görev listesi ${done}/${total}`,
@@ -1804,15 +1798,11 @@ const TR = {
   lastCommit: "Son kayıt",
   plans: (count) => `Planlar (${count})`,
   noPlans: "Bu projede plan dosyası bulunamadı.",
-  allPlans: "Tümünü göster",
-  fewerPlans: "Daha az göster",
+  allPlans: "Tüm planlar",
   unmarked: "işaretlenmemiş",
   usage: "Kullanım ve yardımcı ajanlar",
   agentRuns: "Yardımcı ajan işi",
-  moreDetails: "Ayrıntıları göster",
-  openProject: "Bu projeyi aç",
-  planPress: "Bu planın adımları",
-  lessDetails: "Ayrıntıları gizle",
+  moreDetails: "Ayrıntılar",
   tokens: "Token",
   spent: "Harcanan",
   output: "Yazılan",
@@ -2088,47 +2078,14 @@ function chatsBlock(ui, view, project) {
   }, body));
 }
 
-const STILL = "<style>*{animation:none!important;transition:none!important}</style>";
-const stillSource = (source) => source.replace(/<\/svg>\s*$/, `${STILL}</svg>`);
-function still(ui, drawing) {
-  if (drawing.type !== "Svg")
-    return drawing;
-  const { Svg } = ui;
-  const { key, source, alt, width, height } = drawing.props;
-  return h(Svg, {
-    key,
-    source: stillSource(source),
-    alt,
-    width,
-    height
-  });
-}
-function PictureRow(ui, o) {
-  const { Box, Button } = ui;
-  const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
-  return h(Box, {
-    key: o.box,
-    flexDirection: "column",
-    alignItems: "flex-start"
-  }, still(ui, o.drawing), h(Button, {
-    key: o.key,
-    label: o.label,
-    plain: true,
-    ...hotkey,
-    onPress: o.onPress
-  }));
-}
-
 const ROW_H = 28;
 const NAME_Y$1 = 18;
 const DOT_R = 3;
-const NAME_X = 14;
 const PERCENT_W = 40;
 const METER_W = 40;
 const METER_H = 4;
 const METER_MID = 14;
 const COLUMN_GAP = 12;
-const TEXT_GAP = 12;
 const WIDE_ROW = 480;
 const FULL = 100;
 const paintOf = (project) => {
@@ -2162,24 +2119,26 @@ function rowMeter(project, x) {
     return `<line x1="${x}" x2="${x + METER_W}" y1="${METER_MID}" y2="${METER_MID}" class="s-line" stroke-width="1" stroke-dasharray="3 4"/>`;
   return meterOf(value / FULL, { x, y, width: METER_W, height: METER_H, paint: paintOf(project) });
 }
-function rowPic(project, spec) {
-  const { width, nowMs } = spec;
+function dotPic(project) {
+  const body = `<circle cx="${DOT_R}" cy="${METER_MID}" r="${DOT_R}" class="f-${project.isLive ? "edit" : project.percent.value === FULL ? "ok" : "track"}"/>`;
+  return toPic({ body, width: DOT_R * 2, height: ROW_H, alt: project.isLive ? words().live : "" });
+}
+function factsPic(project, spec) {
+  const { nowMs } = spec;
   const say = words();
   const age = project.isLive ? say.live : agoShortText(Date.parse(project.lastAt) || 0, nowMs);
-  const meta = width >= WIDE_ROW ? `${tokensText(spent(project.tokens))} · ${age}` : age;
+  const meta = spec.isWide ? `${tokensText(spent(project.tokens))} · ${age}` : age;
   const shown = percentText(project.percent);
-  const meterX = width - PERCENT_W - METER_W;
-  const metaX = meterX - COLUMN_GAP;
-  const name = fitText(project.name, metaX - sans(12)(meta) - NAME_X - TEXT_GAP, sans(13, 560));
+  const metaW = sans(12)(meta);
+  const width = metaW + COLUMN_GAP + METER_W + PERCENT_W;
+  const meterX = metaW + COLUMN_GAP;
   const body = [
-    `<circle cx="${DOT_R}" cy="${METER_MID}" r="${DOT_R}" class="f-${project.isLive ? "edit" : project.percent.value === FULL ? "ok" : "track"}"/>`,
-    textEl({ x: NAME_X, y: NAME_Y$1, text: name, size: 13, weight: 560, paint: "hi" }),
-    textEl({ x: metaX, y: NAME_Y$1, text: meta, size: 12, paint: "lo", anchor: "end" }),
+    textEl({ x: metaW, y: NAME_Y$1, text: meta, size: 12, paint: "lo", anchor: "end" }),
     rowMeter(project, meterX),
     textEl({ x: width, y: NAME_Y$1, text: shown, size: 12, weight: 500, paint: project.percent.value === null || isFaded(project.percent, nowMs) ? "lo" : "hi", anchor: "end", isMono: true })
   ].join("");
   const judged = project.percent.kind === "estimate" && project.percent.at > 0 ? ` (${say.estimatedAgo(agoText(project.percent.at, nowMs))})` : "";
-  return toPic({ body, width, height: ROW_H, alt: `${project.name}, ${shown}${judged}, ${stoppedAt(project)}` });
+  return toPic({ body, width, height: ROW_H, alt: `${shown}${judged}, ${age}, ${stoppedAt(project)}` });
 }
 const HEAD_H$1 = 28;
 const HEAD_Y = 18;
@@ -2267,33 +2226,11 @@ function nextPic(text, width) {
 }
 const PLAN_H = 28;
 const PLAN_Y = 18;
-const CHEVRON_W = 14;
-const PLAN_GAP = 12;
-const PLAN_SIZE = 13;
-const PLAN_WEIGHT = 500;
 const PLAN_METER_W = 36;
 const PLAN_METER_H = 4;
-const METER_GAP = 8;
-const COUNT_W = 40;
-const CHEVRON = { closed: "M2 9.5 L6 13.5 L2 17.5", open: "M0 11.5 L4 15.5 L8 11.5" };
-const planCount = (plan) => plan.done > 0 ? `${plan.done}/${plan.total}` : `${plan.total} · ${words().unmarked}`;
-const planCountW = (plan) => Math.max(plan.done > 0 ? COUNT_W : 0, sans(12)(planCount(plan)));
-const planTitleRoom = (plan, width) => {
-  const meter = plan.done > 0 ? PLAN_METER_W + METER_GAP : 0;
-  return width - CHEVRON_W - PLAN_GAP - meter - planCountW(plan);
-};
-const isPlanTitleCut = (plan, width) => fitText(plan.title, planTitleRoom(plan, width), sans(PLAN_SIZE, PLAN_WEIGHT)) !== plan.title;
-function planPic(plan, spec) {
-  const { width, isOpen } = spec;
-  const count = planCount(plan);
-  const meter = plan.done > 0 ? meterOf(plan.done / plan.total, { x: width - planCountW(plan) - METER_GAP - PLAN_METER_W, y: PLAN_Y - 8, width: PLAN_METER_W, height: PLAN_METER_H, paint: plan.done === plan.total ? "ok" : "mid" }) : "";
-  const body = [
-    `<path d="${isOpen ? CHEVRON.open : CHEVRON.closed}" fill="none" class="s-lo" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`,
-    textEl({ x: CHEVRON_W, y: PLAN_Y, text: fitText(plan.title, planTitleRoom(plan, width), sans(PLAN_SIZE, PLAN_WEIGHT)), size: PLAN_SIZE, weight: PLAN_WEIGHT, paint: "hi" }),
-    meter,
-    textEl({ x: width, y: PLAN_Y, text: count, size: 12, paint: "lo", anchor: "end" })
-  ].join("");
-  return toPic({ body, width, height: PLAN_H, alt: `${plan.title}, ${count}` });
+function planMeterPic(plan) {
+  const body = meterOf(plan.done / Math.max(1, plan.total), { x: 0, y: PLAN_Y - 8, width: PLAN_METER_W, height: PLAN_METER_H, paint: plan.done === plan.total ? "ok" : "mid" });
+  return toPic({ body, width: PLAN_METER_W, height: PLAN_H, alt: `${plan.done}/${plan.total}` });
 }
 const STAT_H = 40;
 const STAT_LABEL_Y = 12;
@@ -2314,15 +2251,22 @@ const STORY_LINES = 4;
 const CHARS_PER_COLUMN = 1.2;
 const FOLD = { story: "story", plans: "plans", details: "details" };
 const foldButton = (ui, view, spec) => {
-  const { Button } = ui;
+  const { Box, Button, Text } = ui;
   const isOpen = view.unfolded.includes(spec.name);
-  return flush(ui, `fold:${spec.name}:row`, h(Button, {
+  return h(Box, {
+    key: `fold:${spec.name}:row`,
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Button, {
     key: `fold:${spec.name}`,
-    label: isOpen ? spec.open : spec.closed,
+    label: spec.label,
     plain: true,
     dimColor: true,
     onPress: () => view.acts.toggleFold(spec.name)
-  }));
+  }), h(Text, {
+    dimColor: true
+  }, isOpen ? "▾" : "▸"));
 };
 const section = (ui, view, spec, children) => {
   const { Box } = ui;
@@ -2455,32 +2399,47 @@ function leftOffBlock(ui, view, project) {
       key: `task${index}`,
       dimColor: task.status !== "in_progress"
     }, taskMark(task.status), " ", task.subject))),
-    canFold ? foldButton(ui, view, { name: FOLD.story, closed: say.readMore, open: say.readLess }) : null
+    canFold ? foldButton(ui, view, { name: FOLD.story, label: say.fullText }) : null
   ]);
 }
 function planRow(ui, view, plan) {
   const { Box, Button, Svg, Text } = ui;
   const say = words();
-  const width = rowWidth(view.columns);
   const isOpen = view.openPlan === plan.path;
   const press = () => view.acts.togglePlan(plan.path);
   const count = plan.done > 0 ? `${plan.done}/${plan.total}` : `${plan.total} · ${say.unmarked}`;
+  const meter = view.isText || plan.done === 0 ? null : h(Svg, {
+    key: `${plan.path}:m`,
+    ...view.motion.pic(`${plan.path}:m`, planMeterPic(plan))
+  });
   const row = view.isText ? flush(ui, `${plan.path}:row`, h(Button, {
     key: `${plan.path}:b`,
     label: `${isOpen ? "▾" : "▸"} ${plan.title} (${count})`,
     plain: true,
     onPress: press
-  })) : PictureRow(ui, { box: `${plan.path}:row`, key: `${plan.path}:b`, label: say.planPress, drawing: h(Svg, {
-    key: `${plan.path}:s`,
-    ...planPic(plan, { width, isOpen })
-  }), onPress: press });
+  })) : h(Box, {
+    key: `${plan.path}:row`,
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Text, {
+    dimColor: true
+  }, isOpen ? "▾" : "▸"), h(Box, {
+    flexDirection: "row",
+    flexShrink: 1
+  }, h(Button, {
+    key: `${plan.path}:b`,
+    label: plan.title,
+    plain: true,
+    onPress: press
+  })), meter, h(Text, {
+    dimColor: true
+  }, count));
   return h(Box, {
     key: plan.path,
     flexDirection: "column",
     alignItems: "flex-start"
-  }, row, isOpen && !view.isText && isPlanTitleCut(plan, width) ? h(Text, {
-    key: "title"
-  }, plan.title) : null, isOpen ? plan.steps.map((step, index) => h(Text, {
+  }, row, isOpen ? plan.steps.map((step, index) => h(Text, {
     key: `${plan.path}:${index}`,
     dimColor: step.isDone
   }, plan.done > 0 ? step.isDone ? "✓ " : "○ " : "· ", step.title)) : null);
@@ -2502,7 +2461,7 @@ function plansBlock(ui, view, project) {
       flexDirection: "column",
       alignItems: "flex-start"
     }, shown.map((plan) => planRow(ui, view, plan))),
-    plans.length > PLANS_SHOWN ? foldButton(ui, view, { name: FOLD.plans, closed: say.allPlans, open: say.fewerPlans }) : null
+    plans.length > PLANS_SHOWN ? foldButton(ui, view, { name: FOLD.plans, label: say.allPlans }) : null
   ]);
 }
 function detailsBlock(ui, project) {
@@ -2559,7 +2518,7 @@ function usageBlock(ui, view, project) {
       ...view.motion.pic(`stats:${project.root}`, statsPic(stats, rowWidth(view.columns)))
     }),
     view.unfolded.includes(FOLD.details) ? detailsBlock(ui, project) : null,
-    foldButton(ui, view, { name: FOLD.details, closed: say.moreDetails, open: say.lessDetails })
+    foldButton(ui, view, { name: FOLD.details, label: say.moreDetails })
   ]);
 }
 function detailPane(ui, view, project) {
@@ -2656,10 +2615,27 @@ function rowOf(ui, view, project, width) {
       dimColor: true
     }, `       ${tokensText(spent(project.tokens))} · ${stoppedAt(project).slice(0, 60)}`));
   }
-  return PictureRow(ui, { box: key, key: `${key}:b`, label: words().openProject, drawing: h(Svg, {
+  return h(Box, {
+    key,
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Svg, {
+    key: `${key}:dot`,
+    ...view.motion.pic(`${key}:dot`, dotPic(project))
+  }), h(Box, {
+    flexDirection: "row",
+    flexGrow: 1,
+    flexShrink: 1
+  }, h(Button, {
+    key: `${key}:b`,
+    label: project.name,
+    plain: true,
+    onPress: press
+  })), h(Svg, {
     key: `${key}:s`,
-    ...rowPic(project, { width, nowMs: view.nowMs })
-  }), onPress: press });
+    ...view.motion.pic(`${key}:s`, factsPic(project, { isWide: width >= WIDE_ROW, nowMs: view.nowMs }))
+  }));
 }
 function listPane(ui, view) {
   const { Box, Text, Svg, Button } = ui;

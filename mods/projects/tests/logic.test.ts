@@ -2,8 +2,8 @@ import { expect, test } from 'claude-code/testing'
 
 import { growProjects, isShown, joinCopies, LIVE_MS, spent, withClearNames, withLiveNow } from '../hooks/build'
 import { rowWidth } from '../hooks/view'
-import { headerPic, nextPic, planPic, statsPic } from '../hooks/svg-detail'
-import { mapPic, rowPic } from '../hooks/svg-rows'
+import { headerPic, nextPic, planMeterPic, statsPic } from '../hooks/svg-detail'
+import { dotPic, factsPic, mapPic } from '../hooks/svg-rows'
 import { sans } from '../hooks/kit/svg-core'
 import { chatPlanOf, leftOffOf, plainOf } from '../hooks/leftoff'
 import { chatTotals, openSteps, readChats } from '../hooks/chats'
@@ -187,28 +187,21 @@ const textsOf = (source: string): { x: number; anchor: string; size: number; tex
 test('a row keeps its age whole, and its token count where there is room', () => {
   for (const days of [3, 30, 365]) {
     const project = rowProject({ lastAt: new Date(NOW - days * 86_400_000).toISOString() })
-    const { source } = rowPic(project, { width: 414, nowMs: NOW })
-    expect(source).toContain(`>${days} d<`)
-    const wide = rowPic(project, { width: 549, nowMs: NOW }).source
-    expect(wide).toContain(`26.9M · ${days} d<`)
+    expect(factsPic(project, { isWide: false, nowMs: NOW }).source).toContain(`>${days} d<`)
+    expect(factsPic(project, { isWide: true, nowMs: NOW }).source).toContain(`26.9M · ${days} d<`)
   }
 })
 
-test('a row is one control tall, so one button lights all of it', () => {
-  expect(rowPic(rowProject({}), { width: 414, nowMs: NOW }).height).toBe(28)
-})
-
-test('a long name stops short of the facts on its right', () => {
-  const width = 300
-  const { source } = rowPic(rowProject({ name: 'a-very-long-project-folder-name-that-would-run-into-the-number', isLive: true }), { width, nowMs: NOW })
-  const [name, meta] = textsOf(source)
-  expect(name?.text.endsWith('…')).toBe(true)
-  expect((name?.x ?? 0) + sans(13, 560)(name?.text ?? '')).toBeLessThanOrEqual((meta?.x ?? 0) - sans(12)(meta?.text ?? ''))
+test("a row's drawings are one control tall, level with its button, and never draw the name the button says", () => {
+  const project = rowProject({ name: 'a-very-long-project-folder-name' })
+  expect(factsPic(project, { isWide: false, nowMs: NOW }).height).toBe(28)
+  expect(dotPic(project).height).toBe(28)
+  expect(factsPic(project, { isWide: true, nowMs: NOW }).source).not.toContain(project.name)
 })
 
 test('a stale estimate reads dim, a fresh one bright', () => {
-  const stale = rowPic(rowProject({ percent: { kind: 'estimate', value: 62, at: 0, isStale: true, basis: '' } }), { width: 414, nowMs: NOW }).source
-  const fresh = rowPic(rowProject({}), { width: 414, nowMs: NOW }).source
+  const stale = factsPic(rowProject({ percent: { kind: 'estimate', value: 62, at: 0, isStale: true, basis: '' } }), { isWide: false, nowMs: NOW }).source
+  const fresh = factsPic(rowProject({}), { isWide: false, nowMs: NOW }).source
   expect(stale).not.toBe(fresh)
 })
 
@@ -228,7 +221,7 @@ const NO_NUMBER = { kind: 'none', value: null, at: 0, isStale: false, basis: '' 
 
 test('every colour a drawing names is one it declares, so nothing paints as nothing', () => {
   const live = rowProject({ isLive: true, percent: NO_NUMBER })
-  const sources = [rowPic(live, { width: 414, nowMs: NOW }), rowPic(rowProject({}), { width: 414, nowMs: NOW }), headerPic(live, { width: 414, path: '~/w' }), headerPic(rowProject({}), { width: 414, path: '~/w' }), nextPic('Write the docs', 414), planPic(plan(1, 2), { width: 414, isOpen: true }), planPic(plan(0, 2), { width: 414, isOpen: false }), statsPic([{ label: 'Spent', value: '1M' }], 414), mapPic([live, rowProject({})], 414), mapPic([live], 414)].map(pic => pic.source)
+  const sources = [factsPic(live, { isWide: false, nowMs: NOW }), factsPic(rowProject({}), { isWide: true, nowMs: NOW }), dotPic(live), dotPic(rowProject({})), headerPic(live, { width: 414, path: '~/w' }), headerPic(rowProject({}), { width: 414, path: '~/w' }), nextPic('Write the docs', 414), planMeterPic(plan(1, 2)), planMeterPic(plan(2, 2)), statsPic([{ label: 'Spent', value: '1M' }], 414), mapPic([live, rowProject({})], 414), mapPic([live], 414)].map(pic => pic.source)
   for (const source of sources) {
     for (const [, name] of source.matchAll(/var\(--([\w-]+)\)/g)) expect(source).toContain(`--${name}:`)
     for (const [, paint] of source.matchAll(/class="[^"]*\b[fs]-(\w+)/g)) expect(source).toContain(`--${paint}:`)

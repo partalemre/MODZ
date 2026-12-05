@@ -45,16 +45,22 @@ test('a Turkish correction: the card shows the rule, its confidence and the word
   expect(await buttons($)).toEqual(['Sadece bu proje', 'Tüm projelerin', '*Bu projeye kaydet', 'Tüm projelere kaydet', 'Yeniden yaz', 'Kaydetme'])
 })
 
-for (const surface of ['terminal', 'desktop'] as const) {
-  test(`the card has one primary button, the save the picked row asks for (${surface})`, async ($, on) => {
-    const w = world(on, { verdicts: { [TR]: PNPM_TR } })
-    await start($)
-    await say($, w, TR)
-    expect((await buttons($, surface)).filter(label => label.startsWith('*'))).toEqual(['*Bu projeye kaydet'])
-    await pressKey($, 'pick-global:', surface)
-    expect((await buttons($, surface)).filter(label => label.startsWith('*'))).toEqual(['*Tüm projelere kaydet'])
-  })
-}
+test('the card has one primary button, the save the picked row asks for (terminal)', async ($, on) => {
+  const w = world(on, { verdicts: { [TR]: PNPM_TR } })
+  await start($)
+  await say($, w, TR)
+  expect((await buttons($, 'terminal')).filter(label => label.startsWith('*'))).toEqual(['*Bu projeye kaydet'])
+  await pressKey($, 'pick-global:', 'terminal')
+  expect((await buttons($, 'terminal')).filter(label => label.startsWith('*'))).toEqual(['*Tüm projelere kaydet'])
+})
+
+// The desktop names each place on its own save button, so its rows only show where the files are: no pick press.
+test('desktop: one primary save, and no row press beside the two saves', async ($, on) => {
+  const w = world(on, { verdicts: { [TR]: PNPM_TR } })
+  await start($)
+  await say($, w, TR)
+  expect(await buttons($, 'desktop')).toEqual(['*Bu projeye kaydet', 'Tüm projelere kaydet', 'Yeniden yaz', 'Kaydetme'])
+})
 
 test('picking the global row moves the recommended button, and saving writes the global file', async ($, on) => {
   const w = world(on, { verdicts: { [TR]: PNPM_TR }, files: { '/home/u/.claude/CLAUDE.md': '# Me\n' } })
@@ -78,9 +84,7 @@ test('a rule either CLAUDE.md already holds is never proposed', async ($, on) =>
   expect(await rows($)).toEqual([])
 })
 
-const STILL = '<style>*{animation:none!important;transition:none!important}</style></svg>'
-
-test('desktop draws the card in Svg; each destination is one drawing pressed whole, the picked one on a wash', async ($, on) => {
+test('desktop draws the card in Svg; each destination is a plain drawing of its place and file, none washed or pressed', async ($, on) => {
   const w = world(on, { verdicts: { [TR]: PNPM_TR } })
   await start($)
   await say($, w, TR)
@@ -88,17 +92,11 @@ test('desktop draws the card in Svg; each destination is one drawing pressed who
   const head = String((await ui.find({ type: 'Svg' }))?.props.source)
   for (const part of ['Kural olarak kaydedilsin mi?', '%95 emin', 'Söylediğin: ', 'Nereye', 'pnpm kullan.”']) expect(head).toContain(part)
   expect(head).not.toMatch(/letter-spacing|<rect[^>]*rx="10"/)
-  const dest = async () => (await ui.findAll({ type: 'Box' })).filter(b => b.key?.startsWith('dest-'))
-  const washed = async () => (await ui.findAll({ type: 'Svg' })).map(svg => String(svg.props.source).includes('opacity="0.55"'))
-  expect((await dest()).map(b => b.props.borderStyle)).toEqual([undefined, undefined])
-  expect((await washed()).slice(1)).toEqual([true, false])
-  await ui.press({ key: (await ui.findAll({ type: 'Button' })).find(b => b.key?.startsWith('pick-global:'))?.key ?? '' })
-  expect((await washed()).slice(1)).toEqual([false, true])
-  const picks = (await ui.findAll({ type: 'Button' })).filter(b => b.key?.startsWith('pick-'))
+  const washed = (await ui.findAll({ type: 'Svg' })).slice(1).map(svg => String(svg.props.source).includes('opacity="0.55"'))
+  expect(washed).toEqual([false, false])
   // No press relies on a blank label: a blank one is a 28 px box at the row's edge in the app (kit/press.tsx).
   for (const b of await ui.findAll({ type: 'Button' })) expect(String(b.props.label)).not.toMatch(/^[\sㅤ⠀]*$/)
-  expect(picks.map(b => [b.props.plain, b.props.label])).toEqual([[true, 'Sadece bu proje'], [true, 'Tüm projelerin']])
-  expect((await ui.findAll({ type: 'Svg' })).slice(1).every(svg => svg.props.isInteractive !== true && String(svg.props.source).endsWith(STILL))).toBe(true)
+  expect((await ui.findAll({ type: 'Button' })).some(b => b.key?.startsWith('pick-'))).toBe(false)
   expect((await ui.findAll({ type: 'Svg' })).slice(1).map(svg => svg.props.alt)).toEqual(['Sadece bu proje: repo/CLAUDE.md', 'Tüm projelerin: ~/.claude/CLAUDE.md'])
   await ui.unmount()
 })
@@ -114,7 +112,7 @@ test('on a narrow desktop band both destinations stack their path the same way',
 })
 
 // A desktop replays a press after waking only onto a button of that key whose label did not change
-// (kit/press.tsx): each save keeps its key and label whichever row is picked; only its weight moves.
+// (kit/press.tsx): each save keeps its key and label whichever row is picked (on the terminal); only its weight moves.
 test('desktop: each save keeps its key and label whichever row is picked', async ($, on) => {
   const w = world(on, { verdicts: { [TR]: PNPM_TR } })
   await start($)
@@ -126,6 +124,6 @@ test('desktop: each save keeps its key and label whichever row is picked', async
     return Object.fromEntries(found.map(([key, label, variant]) => [key, { label, variant }]))
   }
   expect(await saves()).toEqual({ 'save-project': { label: 'Bu projeye kaydet', variant: 'primary' }, 'save-global': { label: 'Tüm projelere kaydet', variant: 'secondary' } })
-  await pressKey($, 'pick-global:', 'desktop')
+  await pressKey($, 'pick-global:', 'terminal')
   expect(await saves()).toEqual({ 'save-project': { label: 'Bu projeye kaydet', variant: 'secondary' }, 'save-global': { label: 'Tüm projelere kaydet', variant: 'primary' } })
 })

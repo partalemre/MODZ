@@ -21,8 +21,12 @@ v3 (2026-10-29) v2'nin şablon görünümünü söktü: renkli ikon kutuları, b
 5. **Her basış gerçek sözlü bir düğmedir.** Boş etiketli kaplama yoktur: uygulama 18.35363.2'den beri Hangul dolgu
    harfini (U+3164) genişliksiz çiziyor; boş etiketli düğme satırın solunda 28 px'lik bir kutuya küçülüyor ve tıklama
    yalnız oraya düşüyordu (2026-12-05 ölçümü, basış kaydında hiçbir hub satırı basışı yok). Bu yüzden: satırın adı
-   (ya da yaptığı iş: "Geri al", "Bu projeyi aç") `plain` bir `Button`'dır; resim kardeş `Svg`, değişen söz kardeş
-   `Text`. Resimli satırlar `kit/press.tsx` `PictureRow` ile çizilir: resim üstte, sözlü düğme altında. `bin/modz
+   (ya da yaptığı iş: "Geri al", "İzle") bir `Button`'dır; resim kardeş `Svg`, değişen söz kardeş `Text`. Liste
+   satırının sözleri `Text`'tir, tek işi ilk satırın sonundaki gerçek düğmedir ve satırın kendi adı (başlık, zaman)
+   düğmenin hemen yanında durur: on satırda aynı "Geri al" yazsa da her biri neye döndüğünü söyler (`kit/press.tsx`
+   `ActionRow`). Satırdaki resim yalnız soldaki küçük işarettir (nokta, ikon); ok (chevron) ya da üzerine gelince
+   yıkanan satır resmi çizilmez: basılmayan bir resim basılır gibi görünmez. Satıra özgü kalıcı bir ad varsa (proje,
+   plan adı) düğmenin sözü o ad olabilir. `bin/modz
    check` kaynakta U+3164 görürse düşer; her dokunulan modun testi masaüstünde boş etiketli düğme olmadığını denetler.
 5b. **Düğme etiketi her çizimde aynıdır.** Açık/kapalı sözü, sayı, süre düğmenin içine girmez; durum yanındaki
    `Text`'te durur (`▸`/`▾`, "12"). Uyuyan motoru uyandıran basış, yalnız aynı anahtar ve aynı etiketli düğmede
@@ -117,7 +121,7 @@ Text ile: başlık = bold text.hi · gövde = text.mid · meta = text.lo · vurg
 - **Numaralı adım dairesi** (replay): 22px daire; şimdiki = rol dolgu + beyaz sayı, biten = gri ✓, gelecek = halka. Plan ekranı numara kullanmaz: ince çizgi üstünde ✓, nefes alan nokta, boş halka. Plan sayfasında her adımın işareti ayrı küçük bir Svg'dir; adım sözleri yanında `Text`. Çizgi
   adımdan uzun çizilir, satır kendi boyuna kırpar (`plan-rail.ts`): sözler kaç satıra sarılırsa sarılsın yol kopmaz.
 - **Dosya rozeti:** Svg 26×16 rx 4, nötr track zemin + text.lo 9.5/700 mono ("TS", "PDF"); okuma/düzenleme anında rengi.
-- **Basılabilir satır:** Svg satır + altında sözlü `plain` düğme (`kit/press.tsx` `PictureRow`, §0.5).
+- **Basılabilir satır:** `Text` sözler + ilk satırın sonunda `secondary` düğme, solda küçük işaret (`kit/press.tsx` `ActionRow`, §0.5).
 - **Boyut çubuğu:** 96×6 rx 3, toplam üzerinden oran (en büyük satır değil).
 - **Highlight span:** Text `backgroundColor=role.tint`, `color=role.fg`, bold değil.
 - **Düğme sırası:** en fazla bir `primary` (önerilen yol), sonra `secondary`, en sonda `plain dimColor` ("Şimdi değil").

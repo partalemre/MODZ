@@ -256,7 +256,7 @@ for (const world of WORLDS) {
 
     await pane.press({ key: 'back' })
     await pane.press({ key: 'row:/w/long:b' })
-    expect(await labelOf('fold:plans')).toBe('Show all')
+    expect(await labelOf('fold:plans')).toBe('All plans')
     expect(await labelOf('one')).toBe('Estimate')
     expect(await labelOf('one-again')).toBeUndefined()
   })

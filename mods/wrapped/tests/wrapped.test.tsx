@@ -272,6 +272,8 @@ test('desktop: the read shows progress, then pages that name only kinds; next mo
   for (let tick = 0; tick < 5; tick += 1) await clock.advance(1)
   expect(runs[0]?.[0]).toBe('awk')
   expect(runs[0]).toContain('YEAR=2026')
+  // The local month edges go with it, so awk cuts the year where the person's calendar does.
+  expect(runs[0]?.some(arg => arg.startsWith('BOUNDS=') && arg.split(',').length === 13)).toBe(true)
   expect(isWrapped(store.get('wrapped.2026'))).toBe(true)
   const first = (await ui.find({ type: 'Svg' }))?.props
   // A frame's own margin would push the page out past its edge.

@@ -59,7 +59,7 @@ export const storyWords = () =>
         chats: (count: number): string => noun(count, 'chat', 'chats'),
         days: (count: number): string => noun(count, 'active day', 'active days'),
         streak: (_count: number): string => 'day streak',
-        lines: (_count: number): string => 'lines added',
+        lines: (count: number): string => noun(count, 'line added', 'lines added'),
         agents: (count: number): string => noun(count, 'helper agent', 'helper agents'),
       },
     },

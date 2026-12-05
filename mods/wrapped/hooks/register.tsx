@@ -268,7 +268,6 @@ export const register: Register = on => {
     const year = asked === '' ? yearOf(await $.clock.now()) : Number(asked)
     const current = await read($, viewAtom)
     await openPane($, year)
-
     // One reading at a time: the pane shows the one under way, and the person learns why theirs did not start.
     return { text: current.status === 'reading' && current.year !== year ? words().busy(current.year) : words().opened }
   })

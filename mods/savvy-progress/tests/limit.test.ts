@@ -58,8 +58,17 @@ test('a sum that leaves out a helper with no price says it is the least, its sha
   const limit = trackLimit(trackLimit(null, at(20, 0)), at(23.5, 1))
   const head = (list: unknown[]) => headOf({ list, running: [], at: 2000, limit } as never).spent
   const mixed = head([run('claude-opus-5-5', 0.5), run('some-unpriced-model', 0)])
-  expect(mixed).toContain('maliyet en az ≈$0,50')
-  expect(mixed).toContain('5 saatlik haktan en az ≈%')
+  // One hedge, said once: "at least", never "at least about".
+  expect(mixed).toContain('maliyet en az $0,50')
+  expect(mixed).toContain('5 saatlik haktan en az %')
+  expect(mixed).not.toContain('en az ≈')
+  for (const [lang, said] of [['en', 'at least $0.50'], ['ru', 'не менее $0,50']] as const) {
+    setLang(lang)
+    const spent = head([run('claude-opus-5-5', 0.5), run('some-unpriced-model', 0)])
+    expect(spent).toContain(said)
+    expect(spent).not.toMatch(/(at least|не менее) ≈/)
+  }
+  setLang('tr')
   expect(head([run('claude-opus-5-5', 0.5)])).toContain('maliyet ≈$0,50')
   // A helper not yet answered (no model, nothing used) leaves the sum whole.
   const fresh = { ...run('', 0), tokens: 0 }

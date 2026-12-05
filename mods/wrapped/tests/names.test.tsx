@@ -77,3 +77,10 @@ test('the names button keeps its label; whether names show is said beside it', a
   expect((await ui.find({ key: 'names' }))?.props.label).toBe(before)
   expect(await ui.find({ type: 'Text', text: 'shown' })).toBeDefined()
 })
+
+test('the summary ranks its top lists with a dot, so "1 Bash" is not read as one call', () => {
+  setLang('en')
+  const source = summaryPic({ wrapped: ownYear(), isNamed: false }).source
+  expect(source).toContain('>1. Bash<')
+  expect(source).not.toContain('>1  Bash<')
+})

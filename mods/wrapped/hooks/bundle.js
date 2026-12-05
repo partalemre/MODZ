@@ -231,10 +231,6 @@ function projectNamer(places) {
   }
   return (path) => best.get(foldName(baseName(path)))?.name ?? baseName(path);
 }
-function namedFrom(table, isKept) {
-  const top = topOf(Object.fromEntries(Object.entries(table).filter(([path]) => isKept(path))));
-  return top === null ? null : { ...top, name: baseName(top.name) };
-}
 function longestStreak(days) {
   const sorted = days.map((day) => Date.parse(`${day}T12:00:00Z`)).sort((a, b) => a - b);
   let best = 0;
@@ -295,7 +291,7 @@ function weekdaysOf(days) {
   return week;
 }
 function modelLabel(id) {
-  const parts = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?/.exec(id);
+  const parts = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2})(?!\d))?(?:-\d{8})?/.exec(id);
   if (parts === null)
     return id;
   const family = parts[1] ?? "";
@@ -331,6 +327,7 @@ function wrappedOf(raw, spec) {
   const agentCalls = sumOf(Object.entries(raw.tools).filter(([name]) => AGENT_TOOLS.has(name)).map(([, count]) => count));
   const nightShare = night / prompts;
   const peak = Math.max(...hours);
+  const files = topRows(Object.fromEntries(Object.entries(raw.files).filter(([path]) => !SCRATCH.test(path))), baseName);
   return {
     ...spec,
     firstDay: dayNames[0],
@@ -349,7 +346,6 @@ function wrappedOf(raw, spec) {
     toolCalls: sumOf(Object.values(raw.tools)),
     agentCalls,
     topTool: topOf(raw.tools),
-    topFile: namedFrom(raw.files, (path) => !SCRATCH.test(path)),
     topProject: topRows(raw.places, projectNamer(raw.places))[0] ?? null,
     longestChat: Math.max(0, ...raw.chats),
     linesAdded: raw.linesAdded,
@@ -359,8 +355,10 @@ function wrappedOf(raw, spec) {
     weekdays: weekdaysOf(days),
     projects: topRows(raw.places, projectNamer(raw.places)),
     tools: topRows(raw.tools),
-    files: topRows(Object.fromEntries(Object.entries(raw.files).filter(([path]) => !SCRATCH.test(path))), baseName),
+    files,
+    topFile: files[0] ?? null,
     models: topRows(raw.models, modelLabel),
+    modelReplies: sumOf(Object.values(raw.models)),
     agentRuns: sumOf(raw.agents.map((agent) => agent.runs)),
     agentTools: sumOf(raw.agents.map((agent) => agent.tools)),
     agentTokens: sumOf(raw.agents.map((agent) => agent.tokens)),
@@ -374,268 +372,6 @@ function wrappedOf(raw, spec) {
 function isWrapped(value) {
   const w = value;
   return typeof w === "object" && w !== null && typeof w.year === "number" && typeof w.prompts === "number" && typeof w.persona === "string" && typeof w.days === "object" && w.days !== null && Array.isArray(w.agents) && Array.isArray(w.months) && Array.isArray(w.projects) && Array.isArray(w.hours) && Array.isArray(w.models) && typeof w.projectKinds === "object" && w.projectKinds !== null;
-}
-
-let current = "en";
-const langOf = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
-function setLang(value) {
-  current = langOf(value);
-  return current;
-}
-const pick = (table) => table[current];
-
-const THOUSAND = 1000;
-const MILLION = 1e6;
-function compact(value) {
-  if (value >= MILLION)
-    return `${(value / MILLION).toFixed(1).replace(/\.0$/, "")}M`;
-  if (value >= 10 * THOUSAND)
-    return `${Math.round(value / THOUSAND)}k`;
-  if (value >= THOUSAND)
-    return `${(value / THOUSAND).toFixed(1).replace(/\.0$/, "")}k`;
-  return String(Math.round(value));
-}
-const some = (value, one, other) => `${compact(value)} ${Math.round(value) === 1 ? one : other}`;
-const MONTHS = {
-  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
-  tr: ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"]
-};
-function shortDay(day) {
-  const [, month, date] = day.split("-");
-  const name = pick(MONTHS)[Number(month) - 1] ?? "";
-  return pick({ en: `${name} ${Number(date)}`, tr: `${Number(date)} ${name}` });
-}
-const PERSONAS = {
-  commander: {
-    en: ["The Commander", "I rarely go alone. I send agents."],
-    tr: ["Komutan", "Tek başıma gitmiyorum. Ajan gönderiyorum."]
-  },
-  owl: {
-    en: ["The Night Owl", "My best work starts after midnight."],
-    tr: ["Gece Kuşu", "En iyi işlerim gece yarısından sonra başlıyor."]
-  },
-  marathoner: {
-    en: ["The Marathoner", "I stay in one chat until it is done."],
-    tr: ["Maratoncu", "Bir sohbete girince iş bitmeden çıkmıyorum."]
-  },
-  director: {
-    en: ["The Director", "Cut. Again. My hand stays on the stop button."],
-    tr: ["Yönetmen", "Kestik, baştan. Elim hep durdur düğmesinde."]
-  },
-  sprinter: {
-    en: ["The Sprinter", "Ask, get it, close the chat. Next."],
-    tr: ["Sprinter", "Sor, al, sohbeti kapat. Sıradaki."]
-  },
-  builder: {
-    en: ["The Builder", "Steady chats, steady work. Things get shipped."],
-    tr: ["Yapıcı", "Düzenli sohbet, düzenli iş. Bir şeyler çıkıyor."]
-  }
-};
-const personaName = (persona) => pick(PERSONAS[persona])[0];
-const personaLine = (persona) => pick(PERSONAS[persona])[1];
-const hourText = (hour) => `${String(hour).padStart(2, "0")}:00`;
-const longMonths = {
-  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
-  tr: ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
-};
-const monthName = (month) => pick(longMonths)[Number(month.split("-")[1]) - 1] ?? month;
-const shortMonth = (month) => pick(MONTHS)[Number(month.split("-")[1]) - 1] ?? month;
-const words = () => pick({
-  en: {
-    agentsTitle: "Agents",
-    agentsLine: (runs, tools) => `${some(runs, "run", "runs")}, ${some(tools, "tool call", "tool calls")}`,
-    agentRun: (runs) => `${some(runs, "run", "runs")}`,
-    agentMeta: (tools, tokens) => `${some(tools, "tool", "tools")} · ${some(tokens, "token", "tokens")}`,
-    monthsTitle: "Month by month",
-    monthMeta: (prompts, runs) => `${some(prompts, "prompt", "prompts")} · ${some(runs, "agent", "agents")}`,
-    projectKind: (kind) => ({ claude: "Claude tool", game: "Game", mobile: "Mobile app", web: "Web app", tool: "Code tool", writing: "Research", other: "Project" })[kind],
-    fileKind: ({ kind, language }) => language !== null ? `${language} file` : { test: "Test file", agent: "Agent instructions", doc: "Document", config: "Settings file", style: "Stylesheet", data: "Data file", script: "Shell script", code: "Code file" }[kind],
-    filmMake: "Make the video",
-    filmMaking: (made, total) => `Making the video: ${made}/${total} frames…`,
-    filmReady: (path) => `Video saved: ${path}`,
-    filmFailed: (reason) => `No video: ${reason}`,
-    filmNoFfmpeg: "ffmpeg is needed (brew install ffmpeg); macOS draws the frames.",
-    paneTitle: "Wrapped",
-    commandHelp: "Your year with Claude Code: a card and a video. /wrapped 2025 picks a year",
-    hubHint: "Your year with Claude Code on one card",
-    hubDetail: (w) => `${w.year}: ${personaName(w.persona)}, ${some(w.prompts, "prompt", "prompts")}`,
-    opened: "Wrapped pane opened.",
-    badYear: "Give a year like 2026, or nothing for this one.",
-    reading: (year) => `Reading your ${year} transcripts…`,
-    readingHint: "A few minutes at most on a big archive. You can keep working.",
-    idle: "Nothing read yet.",
-    empty: (year) => `No prompts from ${year} in the transcripts on this machine.`,
-    emptyHint: "Claude Code removes old transcripts after 30 days unless cleanupPeriodDays in settings keeps them.",
-    failed: "The transcripts could not be read",
-    noRoot: "Their folder is not known yet: send a prompt, then try again.",
-    title: (year) => `My ${year} with Claude Code`,
-    range: (w) => `${shortDay(w.firstDay)} to ${shortDay(w.lastDay)}, from the transcripts on my machine`,
-    prompts: "prompts",
-    sessions: "chats",
-    activeDays: "active days",
-    streak: "day streak",
-    linesAdded: "lines added",
-    apiValue: "at API prices",
-    rightRow: "Claude said I was right",
-    rightValue: (count) => `${some(count, "time", "times")}`,
-    stopsRow: "I stopped Claude",
-    stopsValue: (count) => `${some(count, "time", "times")}`,
-    hourRow: "Busiest hour",
-    hourValue: hourText,
-    nightRow: "Prompts after midnight",
-    percent: (value) => `${value}%`,
-    toolRow: "Favorite tool",
-    toolValue: (name, count) => `${name}, ${some(count, "time", "times")}`,
-    novelsRow: "Claude wrote about",
-    novelsValue: (count) => `${some(count, "novel", "novels")}`,
-    fileRow: "Most-edited file",
-    fileValue: (name, count) => `${name}, ${some(count, "edit", "edits")}`,
-    projectRow: "Top project",
-    projectValue: (name, count) => `${name}, ${some(count, "prompt", "prompts")}`,
-    chatRow: "Longest chat",
-    chatValue: (count) => `${some(count, "prompt", "prompts")}`,
-    made: "made with MODZ",
-    showNames: "Show real names",
-    hideNames: "Back to categories",
-    readAgain: "Read again",
-    readAt: (when) => `Read on ${when}.`
-  },
-  tr: {
-    agentsTitle: "Ajanlar",
-    agentsLine: (runs, tools) => `${compact(runs)} çalıştırma, ${compact(tools)} araç çağrısı`,
-    agentRun: (runs) => `${compact(runs)} görev`,
-    agentMeta: (tools, tokens) => `${compact(tools)} araç · ${compact(tokens)} token`,
-    monthsTitle: "Ay ay",
-    monthMeta: (prompts, runs) => `${compact(prompts)} mesaj · ${compact(runs)} ajan`,
-    projectKind: (kind) => ({ claude: "Claude aracı", game: "Oyun", mobile: "Mobil uygulama", web: "Web uygulaması", tool: "Kod aracı", writing: "Araştırma", other: "Proje" })[kind],
-    fileKind: ({ kind, language }) => language !== null ? `${language} dosyası` : { test: "Test dosyası", agent: "Ajan talimatı", doc: "Doküman", config: "Ayar dosyası", style: "Stil dosyası", data: "Veri dosyası", script: "Kabuk betiği", code: "Kod dosyası" }[kind],
-    filmMake: "Video yap",
-    filmMaking: (made, total) => `Video yapılıyor: ${made}/${total} kare…`,
-    filmReady: (path) => `Video kaydedildi: ${path}`,
-    filmFailed: (reason) => `Video yok: ${reason}`,
-    filmNoFfmpeg: "ffmpeg gerekiyor (brew install ffmpeg); kareleri macOS çiziyor.",
-    paneTitle: "Wrapped",
-    commandHelp: "Claude Code ile yılın: kart ve video. /wrapped 2025 başka bir yılı seçer",
-    hubHint: "Claude Code ile yılın tek kartta",
-    hubDetail: (w) => `${w.year}: ${personaName(w.persona)}, ${compact(w.prompts)} mesaj`,
-    opened: "Wrapped paneli açıldı.",
-    badYear: "Yılı 2026 gibi yaz; bu yıl için boş bırak.",
-    reading: (year) => `${year} kayıtların okunuyor…`,
-    readingHint: "Büyük arşivde en fazla birkaç dakika sürer. Çalışmaya devam edebilirsin.",
-    idle: "Henüz okunmadı.",
-    empty: (year) => `Bu makinedeki kayıtlarda ${year} yılına ait mesaj yok.`,
-    emptyHint: "Claude Code eski kayıtları 30 gün sonra siler; ayarlardaki cleanupPeriodDays bunu uzatır.",
-    failed: "Kayıtlar okunamadı",
-    noRoot: "Klasörleri henüz bilinmiyor: bir mesaj gönderip yeniden dene.",
-    title: (year) => `Claude Code ile ${year} yılım`,
-    range: (w) => `${shortDay(w.firstDay)} – ${shortDay(w.lastDay)}, makinemdeki kayıtlardan`,
-    prompts: "mesaj",
-    sessions: "sohbet",
-    activeDays: "aktif gün",
-    streak: "gün üst üste",
-    linesAdded: "satır eklendi",
-    apiValue: "API fiyatıyla",
-    rightRow: "Claude bana hak verdi",
-    rightValue: (count) => `${compact(count)} kez`,
-    stopsRow: "Claude'u durdurdum",
-    stopsValue: (count) => `${compact(count)} kez`,
-    hourRow: "En yoğun saat",
-    hourValue: hourText,
-    nightRow: "Gece yarısından sonra",
-    percent: (value) => `%${value}`,
-    toolRow: "En sevilen araç",
-    toolValue: (name, count) => `${name}, ${compact(count)} kez`,
-    novelsRow: "Claude şu kadar yazdı",
-    novelsValue: (count) => `${compact(count)} roman`,
-    fileRow: "En çok düzenlenen dosya",
-    fileValue: (name, count) => `${name}, ${compact(count)} düzenleme`,
-    projectRow: "Başlıca proje",
-    projectValue: (name, count) => `${name}, ${compact(count)} mesaj`,
-    chatRow: "En uzun sohbet",
-    chatValue: (count) => `${compact(count)} mesaj`,
-    made: "MODZ ile yapıldı",
-    showNames: "Gerçek adları göster",
-    hideNames: "Kategorilere dön",
-    readAgain: "Yeniden oku",
-    readAt: (when) => `${when} tarihinde okundu.`
-  }
-});
-
-const PERCENT = 100;
-const CARD_AGENTS = 4;
-function namedRows(spec) {
-  const { wrapped: w, isNamed } = spec;
-  const t = words();
-  const file = w.topFile;
-  const project = w.topProject;
-  const rows = [];
-  if (file !== null)
-    rows.push({ label: t.fileRow, value: t.fileValue(fileLabel(file.name, isNamed), file.count) });
-  if (project !== null)
-    rows.push({ label: t.projectRow, value: t.projectValue(projectLabels(w, isNamed).get(project.name) ?? project.name, project.count) });
-  return rows;
-}
-function rowsOf(spec) {
-  const { wrapped: w } = spec;
-  const t = words();
-  const rows = [
-    { label: t.rightRow, value: t.rightValue(w.rightCount) },
-    { label: t.stopsRow, value: t.stopsValue(w.stops) }
-  ];
-  if (w.topHour !== null)
-    rows.push({ label: t.hourRow, value: t.hourValue(w.topHour) });
-  rows.push({ label: t.nightRow, value: t.percent(Math.round(w.nightShare * PERCENT)) });
-  if (w.topTool !== null)
-    rows.push({ label: t.toolRow, value: t.toolValue(w.topTool.name, w.topTool.count) });
-  if (w.outputTokens > 0)
-    rows.push({ label: t.novelsRow, value: `~${t.novelsValue(Math.max(1, Math.round(w.outputTokens / NOVEL_TOKENS)))}` });
-  rows.push({ label: t.chatRow, value: t.chatValue(w.longestChat) }, ...namedRows(spec));
-  return rows;
-}
-function statsOf(w) {
-  const t = words();
-  const stats = [
-    { value: compact(w.prompts), label: t.prompts },
-    { value: compact(w.sessions), label: t.sessions },
-    { value: String(w.activeDays), label: t.activeDays },
-    { value: String(w.streak), label: t.streak }
-  ];
-  if (w.linesAdded > 0)
-    stats.push({ value: compact(w.linesAdded), label: t.linesAdded });
-  if (w.costUsd > 0)
-    stats.push({ value: `~$${compact(w.costUsd)}`, label: t.apiValue });
-  return stats;
-}
-const fileLabel = (name, isNamed) => isNamed ? name : words().fileKind(fileKindOf(name));
-function projectLabels(w, isNamed) {
-  const labels = new Map;
-  const seen = new Map;
-  for (const name of [w.topProject?.name ?? null, ...w.projects.map((row) => row.name), ...w.months.map((month) => month.project)]) {
-    if (name === null || labels.has(name))
-      continue;
-    const kind = words().projectKind(w.projectKinds[name] ?? "other");
-    const nth = (seen.get(kind) ?? 0) + 1;
-    seen.set(kind, nth);
-    labels.set(name, isNamed ? name : nth === 1 ? kind : `${kind} ${nth}`);
-  }
-  return labels;
-}
-function standalone(pic) {
-  const vars = paintVars(false);
-  const noStyle = pic.source.replace(/<style>[\s\S]*?<\/style>/, "").replace("<svg ", `<svg font-family="${FONT.replaceAll("'", "")}" `);
-  return noStyle.replace(/class="f-([a-z-]+)( mono)?"/g, (whole, name) => vars[name] === undefined ? whole : `fill="${vars[name]}"`);
-}
-function cardText(spec) {
-  const { wrapped: w } = spec;
-  const t = words();
-  const stats = statsOf(w).map((stat) => `${stat.value} ${stat.label}`).join(" · ");
-  const rows = rowsOf(spec).map((row) => `${row.label}: ${row.value}`);
-  const agents = w.agents.slice(0, CARD_AGENTS).map((row) => `${row.type}: ${t.agentRun(row.runs)}, ${t.agentMeta(row.tools, row.tokens)}`);
-  const labels = projectLabels(w, spec.isNamed);
-  const months = w.months.map((month) => `${monthName(month.month)}: ${month.project === null ? "—" : labels.get(month.project) ?? "—"}, ${t.monthMeta(month.prompts, month.runs)}`);
-  const crew = w.agentRuns === 0 ? [] : [`${t.agentsTitle}: ${t.agentsLine(w.agentRuns, w.agentTools)}`, ...agents, ""];
-  return [t.title(w.year), `${personaName(w.persona)}: ${personaLine(w.persona)}`, "", stats, "", ...rows, "", ...crew, t.monthsTitle, ...months, "", t.range(w)].join(`
-`);
 }
 
 const SHELLS = ["#D97757", "#4FA3C7", "#6BB26F", "#B07CC6", "#E07A9A", "#7C93B8", "#4DB6A0", "#B8977A"];
@@ -755,6 +491,15 @@ function crab(x, y, o) {
 
 const CHARS = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" + "çğıİöşüÇĞÖŞÜâîû·…—–≈−×’“”‘€₺°→←↑↓✓✕•";
 new Map([...CHARS].map((char, i) => [char, i]));
+
+let current = "en";
+const langOf = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
+function setLang(value) {
+  current = langOf(value);
+  return current;
+}
+const lang = () => current;
+const pick = (table) => table[current];
 
 const DECIMALS = 100;
 const num = (value) => String(Math.round(value * DECIMALS) / DECIMALS);
@@ -907,337 +652,183 @@ function agentCrab(type, rank, o) {
   return crab(o.x, o.y, { costume: costumeFor(type, rank), look: lookAt(rank), scale: o.scale, step: o.step });
 }
 
-const RATE = 44100;
-const TAU = 2 * Math.PI;
-const ECHO_S = 0.375;
-const ECHO_BACK = 0.34;
-const DUCK = { depth: 0.42, fall: 9 };
-const DRIVE = 0.9;
-const CEILING = 0.89;
-const FADE_S = 1.6;
-const BLOCK = 32;
-function bus(seconds) {
-  const count = Math.ceil(seconds * RATE);
-  return { l: new Float32Array(count), r: new Float32Array(count) };
+const THOUSAND = 1000;
+const MILLION = 1e6;
+const tenths = (value) => value.toFixed(1).replace(/\.0$/, "").replace(".", lang() === "tr" ? "," : ".");
+function compact(value) {
+  if (value >= MILLION - THOUSAND / 2)
+    return `${tenths(value / MILLION)}M`;
+  if (value >= 10 * THOUSAND)
+    return `${Math.round(value / THOUSAND)}k`;
+  if (value >= THOUSAND)
+    return `${tenths(value / THOUSAND)}k`;
+  return String(Math.round(value));
 }
-const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
-function blep(phase, step) {
-  if (phase < step) {
-    const x = phase / step;
-    return x + x - x * x - 1;
-  }
-  if (phase > 1 - step) {
-    const x = (phase - 1) / step;
-    return x * x + x + x + 1;
-  }
-  return 0;
-}
-function osc(wave, phase, step) {
-  if (wave === "sine")
-    return Math.sin(TAU * phase);
-  if (wave === "tri")
-    return 1 - 4 * Math.abs(phase - 0.5);
-  if (wave === "saw")
-    return 2 * phase - 1 - blep(phase, step);
-  return (phase < 0.5 ? 1 : -1) + blep(phase, step) - blep((phase + 0.5) % 1, step);
-}
-const sides = (gain, pan = 0) => ({ left: gain * Math.cos((pan + 1) * Math.PI / 4), right: gain * Math.sin((pan + 1) * Math.PI / 4) });
-function play(out, n) {
-  const start = Math.round(n.at * RATE);
-  const attack = n.attack ?? 0.004;
-  const release = n.release ?? 0.06;
-  const count = Math.min(out.l.length - start, Math.round((n.len + release) * RATE));
-  const voices = n.detune === undefined ? [0] : [-n.detune, n.detune];
-  const { left, right } = sides(n.gain / voices.length, n.pan);
-  for (const cents of voices) {
-    const step = hz(n.midi + cents / 100) / RATE;
-    let phase = cents > 0 ? 0.37 : 0;
-    let low = 0;
-    let mix = 1;
-    const fall = n.decay === undefined ? 1 : Math.exp(-n.decay / RATE);
-    let faded = 1;
-    for (let i = 0;i < count; i += 1) {
-      const t = i / RATE;
-      if (n.cutoff !== undefined && i % BLOCK === 0)
-        mix = 1 - Math.exp(-TAU * n.cutoff * (1 + (n.sweep ?? 0) * Math.exp(-t * 14)) / RATE);
-      const env = Math.min(1, t / attack) * (t > n.len ? Math.max(0, 1 - (t - n.len) / release) : 1) * faded;
-      faded *= fall;
-      low += (osc(n.wave, phase, step) - low) * mix;
-      phase += step;
-      if (phase >= 1)
-        phase -= 1;
-      out.l[start + i] = out.l[start + i] + low * env * left;
-      out.r[start + i] = out.r[start + i] + low * env * right;
-    }
-  }
-}
-function hiss(out, n) {
-  const start = Math.round(n.at * RATE);
-  const count = Math.min(out.l.length - start, Math.round(n.len * RATE));
-  const { left, right } = sides(n.gain, n.pan);
-  const lowMix = 1 - Math.exp(-TAU * (n.low ?? 16000) / RATE);
-  const highMix = 1 - Math.exp(-TAU * (n.high ?? 20) / RATE);
-  let seed = start * 2654435761 >>> 0 || 1;
-  let low = 0;
-  let under = 0;
-  for (let i = 0;i < count; i += 1) {
-    seed ^= seed << 13;
-    seed ^= seed >>> 17;
-    seed ^= seed << 5;
-    seed >>>= 0;
-    low += (seed / 2147483648 - 1 - low) * lowMix;
-    under += (low - under) * highMix;
-    const share = i / count;
-    const env = n.isRising === true ? share * share : Math.exp(-(i / RATE) * (n.decay ?? 0)) * Math.min(1, (1 - share) * 20);
-    out.l[start + i] = out.l[start + i] + (low - under) * env * left;
-    out.r[start + i] = out.r[start + i] + (low - under) * env * right;
-  }
-}
-function kick(out, at, gain) {
-  const start = Math.round(at * RATE);
-  const count = Math.min(out.l.length - start, Math.round(0.34 * RATE));
-  let phase = 0;
-  for (let i = 0;i < count; i += 1) {
-    const t = i / RATE;
-    phase += (46 + 120 * Math.exp(-t * 36)) / RATE;
-    const sample = Math.sin(TAU * phase) * Math.exp(-t * 9) * Math.min(1, (count - i) / 400) * gain;
-    out.l[start + i] = out.l[start + i] + sample;
-    out.r[start + i] = out.r[start + i] + sample;
-  }
-}
-function echo(wet) {
-  const gap = Math.round(ECHO_S * RATE);
-  for (let i = gap;i < wet.l.length; i += 1) {
-    wet.l[i] = wet.l[i] + wet.r[i - gap] * ECHO_BACK;
-    wet.r[i] = wet.r[i] + wet.l[i - gap] * ECHO_BACK;
-  }
-}
-function ducking(length, kicks) {
-  const gain = new Float32Array(length).fill(1);
-  for (const at of kicks) {
-    const start = Math.round(at * RATE);
-    const count = Math.min(length - start, Math.round(0.4 * RATE));
-    for (let i = 0;i < count; i += 1)
-      gain[start + i] = Math.min(gain[start + i], 1 - DUCK.depth * Math.exp(-i / RATE * DUCK.fall));
-  }
-  return gain;
-}
-function mixdown(m) {
-  echo(m.wet);
-  const length = m.music.l.length;
-  const duck = ducking(length, m.kicks);
-  const out = { l: new Float32Array(length), r: new Float32Array(length) };
-  let peak = 0;
-  for (const side of ["l", "r"]) {
-    for (let i = 0;i < length; i += 1) {
-      const sample = Math.tanh(((m.music[side][i] + m.wet[side][i]) * duck[i] + m.drums[side][i]) * DRIVE);
-      out[side][i] = sample;
-      peak = Math.max(peak, Math.abs(sample));
-    }
-  }
-  const fade = Math.round(FADE_S * RATE);
-  for (const side of ["l", "r"]) {
-    for (let i = 0;i < length; i += 1)
-      out[side][i] = out[side][i] * CEILING * Math.min(1, (length - i) / fade) / Math.max(peak, 0.000001);
-  }
-  return out;
-}
-const CHUNK = 24000;
-function wavBase64(track) {
-  const frames = track.l.length;
-  const bytes = new Uint8Array(44 + frames * 4);
-  const view = new DataView(bytes.buffer);
-  const tag = (at, text) => [...text].forEach((char, index) => view.setUint8(at + index, char.charCodeAt(0)));
-  tag(0, "RIFF");
-  view.setUint32(4, 36 + frames * 4, true);
-  tag(8, "WAVEfmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 2, true);
-  view.setUint32(24, RATE, true);
-  view.setUint32(28, RATE * 4, true);
-  view.setUint16(32, 4, true);
-  view.setUint16(34, 16, true);
-  tag(36, "data");
-  view.setUint32(40, frames * 4, true);
-  for (let i = 0;i < frames; i += 1) {
-    view.setInt16(44 + i * 4, Math.round(track.l[i] * 32767), true);
-    view.setInt16(46 + i * 4, Math.round(track.r[i] * 32767), true);
-  }
-  let text = "";
-  for (let at = 0;at < bytes.length; at += CHUNK)
-    text += btoa(String.fromCharCode(...bytes.subarray(at, at + CHUNK)));
-  return text;
-}
-
-const BAR = BEAT_S * 4;
-const STEP = BAR / 16;
-const BAR_STEPS = 16;
-const COUNT_STEPS = { from: 2, to: 12 };
-const ARP_GAIN = 1.7;
-const LEAD_GAIN = 1.6;
-const AM = { bass: 33, tones: [57, 60, 64, 67] };
-const F = { bass: 29, tones: [53, 57, 60, 64] };
-const C = { bass: 36, tones: [55, 60, 64, 67] };
-const G = { bass: 31, tones: [55, 59, 62, 67] };
-const HOOK = [[0, 76, 2], [2, 79, 2], [4, 81, 3], [7, 79, 1], [8, 76, 4], [12, 74, 2], [14, 72, 2], [16, 74, 2], [18, 76, 2], [20, 79, 4], [24, 76, 6]];
-const ANSWER = [[0, 81, 2], [2, 79, 2], [4, 76, 4], [8, 79, 2], [10, 81, 2], [12, 84, 4], [16, 81, 2], [18, 79, 2], [20, 76, 2], [22, 74, 2], [24, 72, 8]];
-const PENTA = [72, 74, 76, 79, 81, 84, 86, 88, 91, 93];
-const FOUR = "x...x...x...x...";
-const BACK = "....x.......x...";
-const OFF = "..x...x...x...x.";
-const OPEN = "..o...o...o...o.";
-const EIGHT = "x.x.x.x.x.x.x.x.";
-const SIXTEEN = "xxxxxxxxxxxxxxxx";
-const BOUNCE = "x.o.x.o.x.o.x.o.";
-const PUSH = "x..x..x...x..x..";
-const UP = [0, 1, 2, 3];
-const UP_DOWN = [0, 1, 2, 3, 2, 1];
-const CLIMB = [0, 1, 2, 3, 4, 5, 6, 7];
-const STYLES = {
-  intro: { pad: 2, keys: 1.4, arp: { order: UP, span: 2, lift: 12, wave: "tri", gain: 0.3 }, end: "riser" },
-  prompts: { kick: FOUR, hat: OFF, bass: EIGHT, pad: 0.6, arp: { order: UP_DOWN, lift: 12, wave: "saw", gain: 0.11 }, hasCount: true },
-  day: { kick: FOUR, clap: BACK, hat: OFF, bass: EIGHT, pad: 0.7, arp: { order: [0, 2, 1, 3], span: 2, lift: 12, wave: "saw", gain: 0.09 }, lead: { tune: HOOK, wave: "tri", lift: 0, gain: 0.21 } },
-  weekday: { kick: FOUR, clap: BACK, hat: SIXTEEN, bass: "x..x..x.x..x..x.", stab: "..x..x....x..x..", pad: 0.5 },
-  hour: { kick: "x.........x.....", snare: "........x.......", hat: BACK, pad: 1, keys: 1, lead: { tune: ANSWER, wave: "sine", lift: -12, gain: 0.24 }, tone: 0.45 },
-  projects: { kick: FOUR, clap: BACK, hat: OPEN, bass: BOUNCE, pad: 0.6, arp: { order: UP, lift: 24, wave: "saw", gain: 0.07 }, lead: { tune: HOOK, wave: "saw", lift: 0, gain: 0.12 } },
-  months: { kick: FOUR, hat: EIGHT, bass: EIGHT, pad: 0.7, arp: { order: CLIMB, lift: 12, wave: "saw", gain: 0.1 }, end: "roll" },
-  tools: { kick: PUSH, clap: BACK, hat: SIXTEEN, bass: PUSH, stab: "..x...x.....x.x.", pad: 0.4 },
-  code: { kick: FOUR, hat: SIXTEEN, bass: EIGHT, arp: { order: [0, 4, 2, 5, 1, 4, 3, 6], lift: 12, wave: "square", gain: 0.07 }, hasCount: true },
-  crew: { kick: FOUR, snare: "....x..x....x.xx", bass: BOUNCE, bassWave: "square", arp: { order: UP_DOWN, span: 2, lift: 12, wave: "square", gain: 0.06 }, lead: { tune: HOOK, wave: "square", lift: 0, gain: 0.11 }, hasCount: true },
-  hardest: { kick: FOUR, clap: BACK, hat: OFF, bass: "xxx.xxx.xxx.xxo.", lead: { tune: ANSWER, wave: "saw", lift: -12, gain: 0.13 }, tone: 0.7, hasCount: true },
-  model: { kick: "x.......x.......", hat: EIGHT, bass: "x.......x.......", pad: 1, keys: 1, lead: { tune: ANSWER, wave: "tri", lift: 0, gain: 0.19 } },
-  fun: { kick: FOUR, clap: BACK, hat: "x.xxx.xxx.xxx.xx", bass: BOUNCE, stab: OFF, lead: { tune: ANSWER, wave: "square", lift: 0, gain: 0.1 } },
-  persona: { from: 1, kick: FOUR, clap: BACK, hat: OPEN, bass: EIGHT, pad: 1.4, keys: 1, arp: { order: UP, lift: 24, wave: "saw", gain: 0.07 }, lead: { tune: HOOK, wave: "saw", lift: 0, gain: 0.13 } },
-  summary: { kick: FOUR, clap: BACK, hat: OPEN, bass: BOUNCE, pad: 1, arp: { order: UP_DOWN, lift: 12, wave: "saw", gain: 0.09 }, lead: { tune: HOOK, wave: "tri", lift: 0, gain: 0.2 }, hasRing: true }
+const some = (value, one, other) => `${compact(value)} ${Math.round(value) === 1 ? one : other}`;
+const MONTHS = {
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  tr: ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"]
 };
-function chordsOf(key, index, bars) {
-  const pair = key === "intro" ? [F, G] : key === "persona" ? [F, G, AM] : key === "summary" ? [F, G, C] : index % 2 === 1 ? [AM, F] : [C, G];
-  return Array.from({ length: bars }, (_, bar) => pair[Math.min(bar, pair.length - 1)]);
+function shortDay(day) {
+  const [, month, date] = day.split("-");
+  const name = pick(MONTHS)[Number(month) - 1] ?? "";
+  return pick({ en: `${name} ${Number(date)}`, tr: `${Number(date)} ${name}` });
 }
-const hits = (pattern, mark) => [...pattern ?? ""].flatMap((char, step) => char === mark ? [step] : []);
-function drumBar(b, { at, style }) {
-  for (const step of hits(style.kick, "x")) {
-    kick(b.drums, at + step * STEP, 0.7);
-    b.kicks.push(at + step * STEP);
+const PERSONAS = {
+  commander: {
+    en: ["The Commander", "I rarely go alone. I send agents."],
+    tr: ["Komutan", "Tek başıma gitmiyorum. Ajan gönderiyorum."]
+  },
+  owl: {
+    en: ["The Night Owl", "My best work starts after midnight."],
+    tr: ["Gece Kuşu", "En iyi işlerim gece yarısından sonra başlıyor."]
+  },
+  marathoner: {
+    en: ["The Marathoner", "I stay in one chat until it is done."],
+    tr: ["Maratoncu", "Bir sohbete girince iş bitmeden çıkmıyorum."]
+  },
+  director: {
+    en: ["The Director", "Cut. Again. My hand stays on the stop button."],
+    tr: ["Yönetmen", "Kestik, baştan. Elim hep durdur düğmesinde."]
+  },
+  sprinter: {
+    en: ["The Sprinter", "Ask, get it, close the chat. Next."],
+    tr: ["Sprinter", "Sor, al, sohbeti kapat. Sıradaki."]
+  },
+  builder: {
+    en: ["The Builder", "Steady chats, steady work. Things get shipped."],
+    tr: ["Yapıcı", "Düzenli sohbet, düzenli iş. Bir şeyler çıkıyor."]
   }
-  for (const step of hits(style.snare, "x")) {
-    hiss(b.drums, { at: at + step * STEP, len: 0.2, gain: 0.3, high: 1400, decay: 20 });
-    play(b.drums, { at: at + step * STEP, len: 0.05, midi: 55, wave: "tri", gain: 0.22, decay: 30 });
+};
+const personaName = (persona) => pick(PERSONAS[persona])[0];
+const personaLine = (persona) => pick(PERSONAS[persona])[1];
+const hourText = (hour) => `${String(hour).padStart(2, "0")}:00`;
+const longMonths = {
+  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+  tr: ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
+};
+const monthName = (month) => pick(longMonths)[Number(month.split("-")[1]) - 1] ?? month;
+const shortMonth = (month) => pick(MONTHS)[Number(month.split("-")[1]) - 1] ?? month;
+const words = () => pick({
+  en: {
+    agentsTitle: "Agents",
+    agentsLine: (runs, tools) => `${some(runs, "run", "runs")}, ${some(tools, "tool call", "tool calls")}`,
+    agentRun: (runs) => `${some(runs, "run", "runs")}`,
+    agentMeta: (tools, tokens) => `${some(tools, "tool", "tools")} · ${some(tokens, "token", "tokens")}`,
+    monthsTitle: "Month by month",
+    monthMeta: (prompts, runs) => `${some(prompts, "prompt", "prompts")} · ${some(runs, "agent", "agents")}`,
+    projectKind: (kind) => ({ claude: "Claude tool", game: "Game", mobile: "Mobile app", web: "Web app", tool: "Code tool", writing: "Research", other: "Project" })[kind],
+    fileKind: ({ kind, language }) => language !== null ? `${language} file` : { test: "Test file", agent: "Agent instructions", doc: "Document", config: "Settings file", style: "Stylesheet", data: "Data file", script: "Shell script", code: "Code file" }[kind],
+    filmMake: "Make the video",
+    filmMaking: (made, total) => `Making the video: ${made}/${total} frames…`,
+    filmReady: (path) => `Video saved: ${path}`,
+    filmFailed: (reason) => `No video: ${reason}`,
+    filmNoFfmpeg: "ffmpeg is needed (brew install ffmpeg); macOS draws the frames.",
+    paneTitle: "Wrapped",
+    commandHelp: "Your year with Claude Code: a card and a video. /wrapped 2025 picks a year",
+    hubHint: "Your year with Claude Code on one card",
+    hubDetail: (w) => `${w.year}: ${personaName(w.persona)}, ${some(w.prompts, "prompt", "prompts")}`,
+    opened: "Wrapped pane opened.",
+    badYear: "Give a year like 2026, or nothing for this one.",
+    reading: (year) => `Reading your ${year} transcripts…`,
+    readingHint: "A few minutes at most on a big archive. You can keep working.",
+    idle: "Nothing read yet.",
+    empty: (year) => `No prompts from ${year} in the transcripts on this machine.`,
+    emptyHint: "Claude Code removes old transcripts after 30 days unless cleanupPeriodDays in settings keeps them.",
+    failed: "The transcripts could not be read",
+    noRoot: "Their folder is not known yet: send a prompt, then try again.",
+    title: (year) => `My ${year} with Claude Code`,
+    range: (w) => `${shortDay(w.firstDay)} to ${shortDay(w.lastDay)}, from the transcripts on my machine`,
+    prompts: "prompts",
+    sessions: "chats",
+    activeDays: "active days",
+    streak: "day streak",
+    linesAdded: "lines added",
+    apiValue: "at API prices",
+    rightRow: "Claude said I was right",
+    rightValue: (count) => `${some(count, "time", "times")}`,
+    stopsRow: "I stopped Claude",
+    stopsValue: (count) => `${some(count, "time", "times")}`,
+    hourRow: "Busiest hour",
+    hourValue: hourText,
+    nightRow: "Prompts after midnight",
+    percent: (value) => `${value}%`,
+    toolRow: "Favorite tool",
+    toolValue: (name, count) => `${name}, ${some(count, "time", "times")}`,
+    novelsRow: "Claude wrote about",
+    novelsValue: (count) => `${some(count, "novel", "novels")}`,
+    fileRow: "Most-edited file",
+    fileValue: (name, count) => `${name}, ${some(count, "edit", "edits")}`,
+    projectRow: "Top project",
+    projectValue: (name, count) => `${name}, ${some(count, "prompt", "prompts")}`,
+    chatRow: "Longest chat",
+    chatValue: (count) => `${some(count, "prompt", "prompts")}`,
+    made: "made with MODZ",
+    showNames: "Show real names",
+    hideNames: "Back to categories",
+    readAgain: "Read again",
+    readAt: (when) => `Read on ${when}.`
+  },
+  tr: {
+    agentsTitle: "Ajanlar",
+    agentsLine: (runs, tools) => `${compact(runs)} çalıştırma, ${compact(tools)} araç çağrısı`,
+    agentRun: (runs) => `${compact(runs)} görev`,
+    agentMeta: (tools, tokens) => `${compact(tools)} araç · ${compact(tokens)} token`,
+    monthsTitle: "Ay ay",
+    monthMeta: (prompts, runs) => `${compact(prompts)} mesaj · ${compact(runs)} ajan`,
+    projectKind: (kind) => ({ claude: "Claude aracı", game: "Oyun", mobile: "Mobil uygulama", web: "Web uygulaması", tool: "Kod aracı", writing: "Araştırma", other: "Proje" })[kind],
+    fileKind: ({ kind, language }) => language !== null ? `${language} dosyası` : { test: "Test dosyası", agent: "Ajan talimatı", doc: "Doküman", config: "Ayar dosyası", style: "Stil dosyası", data: "Veri dosyası", script: "Kabuk betiği", code: "Kod dosyası" }[kind],
+    filmMake: "Video yap",
+    filmMaking: (made, total) => `Video yapılıyor: ${made}/${total} kare…`,
+    filmReady: (path) => `Video kaydedildi: ${path}`,
+    filmFailed: (reason) => `Video yok: ${reason}`,
+    filmNoFfmpeg: "ffmpeg gerekiyor (brew install ffmpeg); kareleri macOS çiziyor.",
+    paneTitle: "Wrapped",
+    commandHelp: "Claude Code ile yılın: kart ve video. /wrapped 2025 başka bir yılı seçer",
+    hubHint: "Claude Code ile yılın tek kartta",
+    hubDetail: (w) => `${w.year}: ${personaName(w.persona)}, ${compact(w.prompts)} mesaj`,
+    opened: "Wrapped paneli açıldı.",
+    badYear: "Yılı 2026 gibi yaz; bu yıl için boş bırak.",
+    reading: (year) => `${year} yılının kayıtları okunuyor…`,
+    readingHint: "Büyük arşivde en fazla birkaç dakika sürer. Çalışmaya devam edebilirsin.",
+    idle: "Henüz okunmadı.",
+    empty: (year) => `Bu makinedeki kayıtlarda ${year} yılına ait mesaj yok.`,
+    emptyHint: "Claude Code eski kayıtları 30 gün sonra siler; ayarlardaki cleanupPeriodDays bunu uzatır.",
+    failed: "Kayıtlar okunamadı",
+    noRoot: "Klasörleri henüz bilinmiyor: bir mesaj gönderip yeniden dene.",
+    title: (year) => `Claude Code ile ${year} yılım`,
+    range: (w) => `${shortDay(w.firstDay)} – ${shortDay(w.lastDay)}, makinemdeki kayıtlardan`,
+    prompts: "mesaj",
+    sessions: "sohbet",
+    activeDays: "aktif gün",
+    streak: "gün üst üste",
+    linesAdded: "satır eklendi",
+    apiValue: "API fiyatıyla",
+    rightRow: "Claude bana hak verdi",
+    rightValue: (count) => `${compact(count)} kez`,
+    stopsRow: "Claude'u durdurdum",
+    stopsValue: (count) => `${compact(count)} kez`,
+    hourRow: "En yoğun saat",
+    hourValue: hourText,
+    nightRow: "Gece yarısından sonra",
+    percent: (value) => `%${value}`,
+    toolRow: "En sevilen araç",
+    toolValue: (name, count) => `${name}, ${compact(count)} kez`,
+    novelsRow: "Claude şu kadar yazdı",
+    novelsValue: (count) => `${compact(count)} roman`,
+    fileRow: "En çok düzenlenen dosya",
+    fileValue: (name, count) => `${name}, ${compact(count)} düzenleme`,
+    projectRow: "Başlıca proje",
+    projectValue: (name, count) => `${name}, ${compact(count)} mesaj`,
+    chatRow: "En uzun sohbet",
+    chatValue: (count) => `${compact(count)} mesaj`,
+    made: "MODZ ile yapıldı",
+    showNames: "Gerçek adları göster",
+    hideNames: "Kategorilere dön",
+    readAgain: "Yeniden oku",
+    readAt: (when) => `${when} tarihinde okundu.`
   }
-  for (const step of hits(style.clap, "x"))
-    hiss(b.drums, { at: at + step * STEP, len: 0.22, gain: 0.34, high: 900, low: 5000, decay: 24 });
-  for (const step of hits(style.hat, "x"))
-    hiss(b.drums, { at: at + step * STEP, len: 0.05, gain: step % 4 === 0 ? 0.26 : 0.18, high: 7000, decay: 70, pan: 0.25 });
-  for (const step of hits(style.hat, "o"))
-    hiss(b.drums, { at: at + step * STEP, len: 0.22, gain: 0.18, high: 6000, decay: 13, pan: -0.25 });
-}
-function bassBar(b, { at, chord, style, tone }) {
-  for (const mark of ["x", "o"]) {
-    for (const step of hits(style.bass, mark)) {
-      const midi = chord.bass + (mark === "o" ? 12 : 0);
-      play(b.music, { at: at + step * STEP, len: STEP * 1.5, midi: midi + 12, wave: style.bassWave ?? "saw", gain: 0.26, cutoff: 750 * tone, sweep: 2.5 });
-      play(b.music, { at: at + step * STEP, len: STEP * 1.5, midi, wave: "sine", gain: 0.2 });
-    }
-  }
-}
-function chordBar(b, { at, chord, style, tone }) {
-  chord.tones.forEach((midi, index) => {
-    const pan = (index - 1.5) * 0.4;
-    if (style.pad !== undefined)
-      play(b.music, { at, len: BAR, midi, wave: "saw", gain: style.pad * 0.13, pan, attack: 0.25, release: 0.5, cutoff: 2600 * tone, detune: 9 });
-    for (const step of style.keys === undefined ? [] : [0, 6, 10])
-      play(b.wet, { at: at + step * STEP, len: 0.5, midi, wave: "tri", gain: (style.keys ?? 0) * 0.13, pan: -pan, decay: 4, cutoff: 3200 * tone });
-    for (const step of hits(style.stab, "x"))
-      play(b.wet, { at: at + step * STEP, len: 0.12, midi: midi + 12, wave: "saw", gain: 0.15, pan: -pan, decay: 12, cutoff: 3000 * tone, sweep: 3 });
-  });
-}
-function arpBar(b, { at, chord, tone }, o) {
-  const span = o.arp.span ?? 1;
-  for (let step = 0;step < BAR_STEPS; step += span) {
-    const turn = (o.bar * BAR_STEPS + step) / span;
-    const place = o.arp.order[turn % o.arp.order.length];
-    const midi = chord.tones[place % chord.tones.length] + 12 * Math.floor(place / chord.tones.length) + o.arp.lift;
-    play(b.wet, { at: at + step * STEP, len: STEP * span * 0.9, midi, wave: o.arp.wave, gain: o.arp.gain * ARP_GAIN, pan: turn % 2 === 0 ? -0.35 : 0.35, decay: 9 / span, cutoff: 2800 * tone, sweep: 4 });
-  }
-}
-function leadFrom(b, o) {
-  for (let loop = 0;loop * 2 * BAR_STEPS < o.steps; loop += 1) {
-    for (const [step, midi, length] of o.lead.tune) {
-      const place = loop * 2 * BAR_STEPS + step;
-      if (place < o.steps)
-        play(b.wet, { at: o.at + place * STEP, len: Math.min(length, o.steps - place) * STEP * 0.92, midi: midi + o.lead.lift, wave: o.lead.wave, gain: o.lead.gain * LEAD_GAIN, attack: 0.012, release: 0.09, cutoff: 4800 * o.tone });
-    }
-  }
-}
-function countUp(b, at) {
-  for (let step = COUNT_STEPS.from;step < COUNT_STEPS.to; step += 1)
-    play(b.wet, { at: at + step * STEP, len: 0.05, midi: PENTA[step - COUNT_STEPS.from], wave: "square", gain: 0.06 + step * 0.005, decay: 26, cutoff: 5000 });
-  for (const midi of [84, 91])
-    play(b.wet, { at: at + COUNT_STEPS.to * STEP, len: 0.7, midi, wave: "sine", gain: 0.13, decay: 5 });
-}
-function roll(b, at, steps) {
-  for (let step = 0;step < steps; step += 1)
-    hiss(b.drums, { at: at + step * STEP, len: 0.11, gain: 0.07 + 0.24 * (step / steps), high: 1400, decay: 26 });
-}
-function landing(b, at, gain) {
-  hiss(b.drums, { at, len: 1.1, gain, high: 4500, decay: 5 });
-}
-function ring(b, at, chord) {
-  kick(b.drums, at, 0.9);
-  b.kicks.push(at);
-  landing(b, at, 0.3);
-  play(b.music, { at, len: BAR, midi: chord.bass, wave: "sine", gain: 0.34, release: 0.4 });
-  chord.tones.forEach((midi, index) => {
-    play(b.music, { at, len: BAR, midi, wave: "saw", gain: 0.1, pan: (index - 1.5) * 0.4, attack: 0.01, release: 0.3, cutoff: 2200, sweep: 2, detune: 9 });
-    play(b.wet, { at: at + index * BEAT_S * 0.5, len: 1, midi: midi + 24, wave: "sine", gain: 0.14, decay: 3.5 });
-  });
-}
-function pageInto(b, page, o) {
-  const style = STYLES[page.key] ?? STYLES["day"];
-  const steps = Math.round(page.dur / STEP);
-  const bars = Math.ceil(steps / BAR_STEPS);
-  const chords = chordsOf(page.key, o.index, bars);
-  const from = style.from ?? 0;
-  const tone = style.tone ?? 1;
-  chords.forEach((chord, bar) => {
-    const part = { at: o.at + bar * BAR, chord, style, tone };
-    if (style.hasRing === true && bar === bars - 1)
-      return ring(b, part.at, chord);
-    chordBar(b, part);
-    if (bar < from)
-      return;
-    drumBar(b, part);
-    bassBar(b, part);
-    if (style.arp !== undefined)
-      arpBar(b, part, { arp: style.arp, bar });
-  });
-  if (o.index > 0)
-    landing(b, o.at, 0.13);
-  if (style.lead !== undefined)
-    leadFrom(b, { at: o.at + from * BAR, steps: (bars - from - (style.hasRing === true ? 1 : 0)) * BAR_STEPS, lead: style.lead, tone });
-  if (style.hasCount === true)
-    countUp(b, o.at);
-  if (from > 0) {
-    hiss(b.drums, { at: o.at, len: from * BAR, gain: 0.2, high: 1800, isRising: true });
-    roll(b, o.at + from * BAR - BAR / 2, BAR_STEPS / 2);
-    landing(b, o.at + from * BAR, 0.3);
-  }
-  if (style.end === "riser")
-    hiss(b.drums, { at: o.at + page.dur - BAR, len: BAR, gain: 0.2, high: 1800, isRising: true });
-  if (style.end === "roll")
-    roll(b, o.at + page.dur - BAR / 2, BAR_STEPS / 2);
-}
-function scoreFor(pages) {
-  const total = pages.reduce((sum, page) => sum + page.dur, 0);
-  const b = { music: bus(total), wet: bus(total), drums: bus(total), kicks: [] };
-  let at = 0;
-  pages.forEach((page, index) => {
-    pageInto(b, page, { at, index });
-    at += page.dur;
-  });
-  return wavBase64(mixdown(b));
-}
+});
 
 const WEEKDAYS = {
   en: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
@@ -1620,7 +1211,7 @@ function hardestSlide({ w, t, step, isNamed }) {
 }
 function modelSlide({ w, t }) {
   const s = storyWords();
-  const total = Math.max(1, w.models.reduce((sum, row) => sum + row.count, 0));
+  const total = Math.max(1, w.modelReplies ?? 0, w.models.reduce((sum, row) => sum + row.count, 0));
   const top = w.models[0];
   const share = Math.round((top?.count ?? 0) / total * 100);
   const paints = [C$1.ink, C$1.clay, C$1.violet, C$1.moss, C$1.sky];
@@ -1631,7 +1222,7 @@ function modelSlide({ w, t }) {
     x += width;
     return part;
   });
-  const rows = w.models.slice(0, 4).map((row, index) => txt(`${row.name} · %${Math.round(row.count / total * 100)}`, { x: PAD, y: 625 + index * 44, size: 26, fill: C$1.ink }));
+  const rows = w.models.slice(0, 4).map((row, index) => txt(`${row.name} · ${words().percent(Math.round(row.count / total * 100))}`, { x: PAD, y: 625 + index * 44, size: 26, fill: C$1.ink }));
   return [
     sheet(C$1.cream),
     circle(W, 0, 180 + pulse(t) * 16, C$1.violet, 0.9),
@@ -1642,6 +1233,415 @@ function modelSlide({ w, t }) {
     stack.join(""),
     rise(rows.join(""), ease(t, 1.3))
   ].join("");
+}
+
+const PERCENT = 100;
+const CARD_AGENTS = 4;
+function namedRows(spec) {
+  const { wrapped: w, isNamed } = spec;
+  const t = words();
+  const file = w.topFile;
+  const project = w.topProject;
+  const rows = [];
+  if (file !== null)
+    rows.push({ label: t.fileRow, value: t.fileValue(fileLabel(file.name, isNamed), file.count) });
+  if (project !== null)
+    rows.push({ label: t.projectRow, value: t.projectValue(projectLabels(w, isNamed).get(project.name) ?? project.name, project.count) });
+  return rows;
+}
+function rowsOf(spec) {
+  const { wrapped: w } = spec;
+  const t = words();
+  const rows = [
+    { label: t.rightRow, value: t.rightValue(w.rightCount) },
+    { label: t.stopsRow, value: t.stopsValue(w.stops) }
+  ];
+  if (w.topHour !== null)
+    rows.push({ label: t.hourRow, value: t.hourValue(w.topHour) });
+  rows.push({ label: t.nightRow, value: t.percent(Math.round(w.nightShare * PERCENT)) });
+  if (w.topTool !== null)
+    rows.push({ label: t.toolRow, value: t.toolValue(toolName(w.topTool.name), w.topTool.count) });
+  if (w.outputTokens > 0)
+    rows.push({ label: t.novelsRow, value: `~${t.novelsValue(Math.max(1, Math.round(w.outputTokens / NOVEL_TOKENS)))}` });
+  rows.push({ label: t.chatRow, value: t.chatValue(w.longestChat) }, ...namedRows(spec));
+  return rows;
+}
+function statsOf(w) {
+  const t = words();
+  const stats = [
+    { value: compact(w.prompts), label: t.prompts },
+    { value: compact(w.sessions), label: t.sessions },
+    { value: String(w.activeDays), label: t.activeDays },
+    { value: String(w.streak), label: t.streak }
+  ];
+  if (w.linesAdded > 0)
+    stats.push({ value: compact(w.linesAdded), label: t.linesAdded });
+  if (w.costUsd > 0)
+    stats.push({ value: `~$${compact(w.costUsd)}`, label: t.apiValue });
+  return stats;
+}
+const fileLabel = (name, isNamed) => isNamed ? name : words().fileKind(fileKindOf(name));
+function projectLabels(w, isNamed) {
+  const labels = new Map;
+  const seen = new Map;
+  for (const name of [w.topProject?.name ?? null, ...w.projects.map((row) => row.name), ...w.months.map((month) => month.project)]) {
+    if (name === null || labels.has(name))
+      continue;
+    const kind = words().projectKind(w.projectKinds[name] ?? "other");
+    const nth = (seen.get(kind) ?? 0) + 1;
+    seen.set(kind, nth);
+    labels.set(name, isNamed ? name : nth === 1 ? kind : `${kind} ${nth}`);
+  }
+  return labels;
+}
+function standalone(pic) {
+  const vars = paintVars(false);
+  const noStyle = pic.source.replace(/<style>[\s\S]*?<\/style>/, "").replace("<svg ", `<svg font-family="${FONT.replaceAll("'", "")}" `);
+  return noStyle.replace(/class="f-([a-z-]+)( mono)?"/g, (whole, name) => vars[name] === undefined ? whole : `fill="${vars[name]}"`);
+}
+function cardText(spec) {
+  const { wrapped: w } = spec;
+  const t = words();
+  const stats = statsOf(w).map((stat) => `${stat.value} ${stat.label}`).join(" · ");
+  const rows = rowsOf(spec).map((row) => `${row.label}: ${row.value}`);
+  const agents = w.agents.slice(0, CARD_AGENTS).map((row) => `${row.type}: ${t.agentRun(row.runs)}, ${t.agentMeta(row.tools, row.tokens)}`);
+  const labels = projectLabels(w, spec.isNamed);
+  const months = w.months.map((month) => `${monthName(month.month)}: ${month.project === null ? "—" : labels.get(month.project) ?? "—"}, ${t.monthMeta(month.prompts, month.runs)}`);
+  const crew = w.agentRuns === 0 ? [] : [`${t.agentsTitle}: ${t.agentsLine(w.agentRuns, w.agentTools)}`, ...agents, ""];
+  return [t.title(w.year), `${personaName(w.persona)}: ${personaLine(w.persona)}`, "", stats, "", ...rows, "", ...crew, t.monthsTitle, ...months, "", t.range(w)].join(`
+`);
+}
+
+const RATE = 44100;
+const TAU = 2 * Math.PI;
+const ECHO_S = 0.375;
+const ECHO_BACK = 0.34;
+const DUCK = { depth: 0.42, fall: 9 };
+const DRIVE = 0.9;
+const CEILING = 0.89;
+const FADE_S = 1.6;
+const BLOCK = 32;
+function bus(seconds) {
+  const count = Math.ceil(seconds * RATE);
+  return { l: new Float32Array(count), r: new Float32Array(count) };
+}
+const hz = (midi) => 440 * 2 ** ((midi - 69) / 12);
+function blep(phase, step) {
+  if (phase < step) {
+    const x = phase / step;
+    return x + x - x * x - 1;
+  }
+  if (phase > 1 - step) {
+    const x = (phase - 1) / step;
+    return x * x + x + x + 1;
+  }
+  return 0;
+}
+function osc(wave, phase, step) {
+  if (wave === "sine")
+    return Math.sin(TAU * phase);
+  if (wave === "tri")
+    return 1 - 4 * Math.abs(phase - 0.5);
+  if (wave === "saw")
+    return 2 * phase - 1 - blep(phase, step);
+  return (phase < 0.5 ? 1 : -1) + blep(phase, step) - blep((phase + 0.5) % 1, step);
+}
+const sides = (gain, pan = 0) => ({ left: gain * Math.cos((pan + 1) * Math.PI / 4), right: gain * Math.sin((pan + 1) * Math.PI / 4) });
+function play(out, n) {
+  const start = Math.round(n.at * RATE);
+  const attack = n.attack ?? 0.004;
+  const release = n.release ?? 0.06;
+  const count = Math.min(out.l.length - start, Math.round((n.len + release) * RATE));
+  const voices = n.detune === undefined ? [0] : [-n.detune, n.detune];
+  const { left, right } = sides(n.gain / voices.length, n.pan);
+  for (const cents of voices) {
+    const step = hz(n.midi + cents / 100) / RATE;
+    let phase = cents > 0 ? 0.37 : 0;
+    let low = 0;
+    let mix = 1;
+    const fall = n.decay === undefined ? 1 : Math.exp(-n.decay / RATE);
+    let faded = 1;
+    for (let i = 0;i < count; i += 1) {
+      const t = i / RATE;
+      if (n.cutoff !== undefined && i % BLOCK === 0)
+        mix = 1 - Math.exp(-TAU * n.cutoff * (1 + (n.sweep ?? 0) * Math.exp(-t * 14)) / RATE);
+      const env = Math.min(1, t / attack) * (t > n.len ? Math.max(0, 1 - (t - n.len) / release) : 1) * faded;
+      faded *= fall;
+      low += (osc(n.wave, phase, step) - low) * mix;
+      phase += step;
+      if (phase >= 1)
+        phase -= 1;
+      out.l[start + i] = out.l[start + i] + low * env * left;
+      out.r[start + i] = out.r[start + i] + low * env * right;
+    }
+  }
+}
+function hiss(out, n) {
+  const start = Math.round(n.at * RATE);
+  const count = Math.min(out.l.length - start, Math.round(n.len * RATE));
+  const { left, right } = sides(n.gain, n.pan);
+  const lowMix = 1 - Math.exp(-TAU * (n.low ?? 16000) / RATE);
+  const highMix = 1 - Math.exp(-TAU * (n.high ?? 20) / RATE);
+  let seed = start * 2654435761 >>> 0 || 1;
+  let low = 0;
+  let under = 0;
+  for (let i = 0;i < count; i += 1) {
+    seed ^= seed << 13;
+    seed ^= seed >>> 17;
+    seed ^= seed << 5;
+    seed >>>= 0;
+    low += (seed / 2147483648 - 1 - low) * lowMix;
+    under += (low - under) * highMix;
+    const share = i / count;
+    const env = n.isRising === true ? share * share : Math.exp(-(i / RATE) * (n.decay ?? 0)) * Math.min(1, (1 - share) * 20);
+    out.l[start + i] = out.l[start + i] + (low - under) * env * left;
+    out.r[start + i] = out.r[start + i] + (low - under) * env * right;
+  }
+}
+function kick(out, at, gain) {
+  const start = Math.round(at * RATE);
+  const count = Math.min(out.l.length - start, Math.round(0.34 * RATE));
+  let phase = 0;
+  for (let i = 0;i < count; i += 1) {
+    const t = i / RATE;
+    phase += (46 + 120 * Math.exp(-t * 36)) / RATE;
+    const sample = Math.sin(TAU * phase) * Math.exp(-t * 9) * Math.min(1, (count - i) / 400) * gain;
+    out.l[start + i] = out.l[start + i] + sample;
+    out.r[start + i] = out.r[start + i] + sample;
+  }
+}
+function echo(wet) {
+  const gap = Math.round(ECHO_S * RATE);
+  for (let i = gap;i < wet.l.length; i += 1) {
+    wet.l[i] = wet.l[i] + wet.r[i - gap] * ECHO_BACK;
+    wet.r[i] = wet.r[i] + wet.l[i - gap] * ECHO_BACK;
+  }
+}
+function ducking(length, kicks) {
+  const gain = new Float32Array(length).fill(1);
+  for (const at of kicks) {
+    const start = Math.round(at * RATE);
+    const count = Math.min(length - start, Math.round(0.4 * RATE));
+    for (let i = 0;i < count; i += 1)
+      gain[start + i] = Math.min(gain[start + i], 1 - DUCK.depth * Math.exp(-i / RATE * DUCK.fall));
+  }
+  return gain;
+}
+function mixdown(m) {
+  echo(m.wet);
+  const length = m.music.l.length;
+  const duck = ducking(length, m.kicks);
+  const out = { l: new Float32Array(length), r: new Float32Array(length) };
+  let peak = 0;
+  for (const side of ["l", "r"]) {
+    for (let i = 0;i < length; i += 1) {
+      const sample = Math.tanh(((m.music[side][i] + m.wet[side][i]) * duck[i] + m.drums[side][i]) * DRIVE);
+      out[side][i] = sample;
+      peak = Math.max(peak, Math.abs(sample));
+    }
+  }
+  const fade = Math.round(FADE_S * RATE);
+  for (const side of ["l", "r"]) {
+    for (let i = 0;i < length; i += 1)
+      out[side][i] = out[side][i] * CEILING * Math.min(1, (length - i) / fade) / Math.max(peak, 0.000001);
+  }
+  return out;
+}
+const CHUNK = 24000;
+function wavBase64(track) {
+  const frames = track.l.length;
+  const bytes = new Uint8Array(44 + frames * 4);
+  const view = new DataView(bytes.buffer);
+  const tag = (at, text) => [...text].forEach((char, index) => view.setUint8(at + index, char.charCodeAt(0)));
+  tag(0, "RIFF");
+  view.setUint32(4, 36 + frames * 4, true);
+  tag(8, "WAVEfmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 2, true);
+  view.setUint32(24, RATE, true);
+  view.setUint32(28, RATE * 4, true);
+  view.setUint16(32, 4, true);
+  view.setUint16(34, 16, true);
+  tag(36, "data");
+  view.setUint32(40, frames * 4, true);
+  for (let i = 0;i < frames; i += 1) {
+    view.setInt16(44 + i * 4, Math.round(track.l[i] * 32767), true);
+    view.setInt16(46 + i * 4, Math.round(track.r[i] * 32767), true);
+  }
+  let text = "";
+  for (let at = 0;at < bytes.length; at += CHUNK)
+    text += btoa(String.fromCharCode(...bytes.subarray(at, at + CHUNK)));
+  return text;
+}
+
+const BAR = BEAT_S * 4;
+const STEP = BAR / 16;
+const BAR_STEPS = 16;
+const COUNT_STEPS = { from: 2, to: 12 };
+const ARP_GAIN = 1.7;
+const LEAD_GAIN = 1.6;
+const AM = { bass: 33, tones: [57, 60, 64, 67] };
+const F = { bass: 29, tones: [53, 57, 60, 64] };
+const C = { bass: 36, tones: [55, 60, 64, 67] };
+const G = { bass: 31, tones: [55, 59, 62, 67] };
+const HOOK = [[0, 76, 2], [2, 79, 2], [4, 81, 3], [7, 79, 1], [8, 76, 4], [12, 74, 2], [14, 72, 2], [16, 74, 2], [18, 76, 2], [20, 79, 4], [24, 76, 6]];
+const ANSWER = [[0, 81, 2], [2, 79, 2], [4, 76, 4], [8, 79, 2], [10, 81, 2], [12, 84, 4], [16, 81, 2], [18, 79, 2], [20, 76, 2], [22, 74, 2], [24, 72, 8]];
+const PENTA = [72, 74, 76, 79, 81, 84, 86, 88, 91, 93];
+const FOUR = "x...x...x...x...";
+const BACK = "....x.......x...";
+const OFF = "..x...x...x...x.";
+const OPEN = "..o...o...o...o.";
+const EIGHT = "x.x.x.x.x.x.x.x.";
+const SIXTEEN = "xxxxxxxxxxxxxxxx";
+const BOUNCE = "x.o.x.o.x.o.x.o.";
+const PUSH = "x..x..x...x..x..";
+const UP = [0, 1, 2, 3];
+const UP_DOWN = [0, 1, 2, 3, 2, 1];
+const CLIMB = [0, 1, 2, 3, 4, 5, 6, 7];
+const STYLES = {
+  intro: { pad: 2, keys: 1.4, arp: { order: UP, span: 2, lift: 12, wave: "tri", gain: 0.3 }, end: "riser" },
+  prompts: { kick: FOUR, hat: OFF, bass: EIGHT, pad: 0.6, arp: { order: UP_DOWN, lift: 12, wave: "saw", gain: 0.11 }, hasCount: true },
+  day: { kick: FOUR, clap: BACK, hat: OFF, bass: EIGHT, pad: 0.7, arp: { order: [0, 2, 1, 3], span: 2, lift: 12, wave: "saw", gain: 0.09 }, lead: { tune: HOOK, wave: "tri", lift: 0, gain: 0.21 } },
+  weekday: { kick: FOUR, clap: BACK, hat: SIXTEEN, bass: "x..x..x.x..x..x.", stab: "..x..x....x..x..", pad: 0.5 },
+  hour: { kick: "x.........x.....", snare: "........x.......", hat: BACK, pad: 1, keys: 1, lead: { tune: ANSWER, wave: "sine", lift: -12, gain: 0.24 }, tone: 0.45 },
+  projects: { kick: FOUR, clap: BACK, hat: OPEN, bass: BOUNCE, pad: 0.6, arp: { order: UP, lift: 24, wave: "saw", gain: 0.07 }, lead: { tune: HOOK, wave: "saw", lift: 0, gain: 0.12 } },
+  months: { kick: FOUR, hat: EIGHT, bass: EIGHT, pad: 0.7, arp: { order: CLIMB, lift: 12, wave: "saw", gain: 0.1 }, end: "roll" },
+  tools: { kick: PUSH, clap: BACK, hat: SIXTEEN, bass: PUSH, stab: "..x...x.....x.x.", pad: 0.4 },
+  code: { kick: FOUR, hat: SIXTEEN, bass: EIGHT, arp: { order: [0, 4, 2, 5, 1, 4, 3, 6], lift: 12, wave: "square", gain: 0.07 }, hasCount: true },
+  crew: { kick: FOUR, snare: "....x..x....x.xx", bass: BOUNCE, bassWave: "square", arp: { order: UP_DOWN, span: 2, lift: 12, wave: "square", gain: 0.06 }, lead: { tune: HOOK, wave: "square", lift: 0, gain: 0.11 }, hasCount: true },
+  hardest: { kick: FOUR, clap: BACK, hat: OFF, bass: "xxx.xxx.xxx.xxo.", lead: { tune: ANSWER, wave: "saw", lift: -12, gain: 0.13 }, tone: 0.7, hasCount: true },
+  model: { kick: "x.......x.......", hat: EIGHT, bass: "x.......x.......", pad: 1, keys: 1, lead: { tune: ANSWER, wave: "tri", lift: 0, gain: 0.19 } },
+  fun: { kick: FOUR, clap: BACK, hat: "x.xxx.xxx.xxx.xx", bass: BOUNCE, stab: OFF, lead: { tune: ANSWER, wave: "square", lift: 0, gain: 0.1 } },
+  persona: { from: 1, kick: FOUR, clap: BACK, hat: OPEN, bass: EIGHT, pad: 1.4, keys: 1, arp: { order: UP, lift: 24, wave: "saw", gain: 0.07 }, lead: { tune: HOOK, wave: "saw", lift: 0, gain: 0.13 } },
+  summary: { kick: FOUR, clap: BACK, hat: OPEN, bass: BOUNCE, pad: 1, arp: { order: UP_DOWN, lift: 12, wave: "saw", gain: 0.09 }, lead: { tune: HOOK, wave: "tri", lift: 0, gain: 0.2 }, hasRing: true }
+};
+function chordsOf(key, index, bars) {
+  const pair = key === "intro" ? [F, G] : key === "persona" ? [F, G, AM] : key === "summary" ? [F, G, C] : index % 2 === 1 ? [AM, F] : [C, G];
+  return Array.from({ length: bars }, (_, bar) => pair[Math.min(bar, pair.length - 1)]);
+}
+const hits = (pattern, mark) => [...pattern ?? ""].flatMap((char, step) => char === mark ? [step] : []);
+function drumBar(b, { at, style }) {
+  for (const step of hits(style.kick, "x")) {
+    kick(b.drums, at + step * STEP, 0.7);
+    b.kicks.push(at + step * STEP);
+  }
+  for (const step of hits(style.snare, "x")) {
+    hiss(b.drums, { at: at + step * STEP, len: 0.2, gain: 0.3, high: 1400, decay: 20 });
+    play(b.drums, { at: at + step * STEP, len: 0.05, midi: 55, wave: "tri", gain: 0.22, decay: 30 });
+  }
+  for (const step of hits(style.clap, "x"))
+    hiss(b.drums, { at: at + step * STEP, len: 0.22, gain: 0.34, high: 900, low: 5000, decay: 24 });
+  for (const step of hits(style.hat, "x"))
+    hiss(b.drums, { at: at + step * STEP, len: 0.05, gain: step % 4 === 0 ? 0.26 : 0.18, high: 7000, decay: 70, pan: 0.25 });
+  for (const step of hits(style.hat, "o"))
+    hiss(b.drums, { at: at + step * STEP, len: 0.22, gain: 0.18, high: 6000, decay: 13, pan: -0.25 });
+}
+function bassBar(b, { at, chord, style, tone }) {
+  for (const mark of ["x", "o"]) {
+    for (const step of hits(style.bass, mark)) {
+      const midi = chord.bass + (mark === "o" ? 12 : 0);
+      play(b.music, { at: at + step * STEP, len: STEP * 1.5, midi: midi + 12, wave: style.bassWave ?? "saw", gain: 0.26, cutoff: 750 * tone, sweep: 2.5 });
+      play(b.music, { at: at + step * STEP, len: STEP * 1.5, midi, wave: "sine", gain: 0.2 });
+    }
+  }
+}
+function chordBar(b, { at, chord, style, tone }) {
+  chord.tones.forEach((midi, index) => {
+    const pan = (index - 1.5) * 0.4;
+    if (style.pad !== undefined)
+      play(b.music, { at, len: BAR, midi, wave: "saw", gain: style.pad * 0.13, pan, attack: 0.25, release: 0.5, cutoff: 2600 * tone, detune: 9 });
+    for (const step of style.keys === undefined ? [] : [0, 6, 10])
+      play(b.wet, { at: at + step * STEP, len: 0.5, midi, wave: "tri", gain: (style.keys ?? 0) * 0.13, pan: -pan, decay: 4, cutoff: 3200 * tone });
+    for (const step of hits(style.stab, "x"))
+      play(b.wet, { at: at + step * STEP, len: 0.12, midi: midi + 12, wave: "saw", gain: 0.15, pan: -pan, decay: 12, cutoff: 3000 * tone, sweep: 3 });
+  });
+}
+function arpBar(b, { at, chord, tone }, o) {
+  const span = o.arp.span ?? 1;
+  for (let step = 0;step < BAR_STEPS; step += span) {
+    const turn = (o.bar * BAR_STEPS + step) / span;
+    const place = o.arp.order[turn % o.arp.order.length];
+    const midi = chord.tones[place % chord.tones.length] + 12 * Math.floor(place / chord.tones.length) + o.arp.lift;
+    play(b.wet, { at: at + step * STEP, len: STEP * span * 0.9, midi, wave: o.arp.wave, gain: o.arp.gain * ARP_GAIN, pan: turn % 2 === 0 ? -0.35 : 0.35, decay: 9 / span, cutoff: 2800 * tone, sweep: 4 });
+  }
+}
+function leadFrom(b, o) {
+  for (let loop = 0;loop * 2 * BAR_STEPS < o.steps; loop += 1) {
+    for (const [step, midi, length] of o.lead.tune) {
+      const place = loop * 2 * BAR_STEPS + step;
+      if (place < o.steps)
+        play(b.wet, { at: o.at + place * STEP, len: Math.min(length, o.steps - place) * STEP * 0.92, midi: midi + o.lead.lift, wave: o.lead.wave, gain: o.lead.gain * LEAD_GAIN, attack: 0.012, release: 0.09, cutoff: 4800 * o.tone });
+    }
+  }
+}
+function countUp(b, at) {
+  for (let step = COUNT_STEPS.from;step < COUNT_STEPS.to; step += 1)
+    play(b.wet, { at: at + step * STEP, len: 0.05, midi: PENTA[step - COUNT_STEPS.from], wave: "square", gain: 0.06 + step * 0.005, decay: 26, cutoff: 5000 });
+  for (const midi of [84, 91])
+    play(b.wet, { at: at + COUNT_STEPS.to * STEP, len: 0.7, midi, wave: "sine", gain: 0.13, decay: 5 });
+}
+function roll(b, at, steps) {
+  for (let step = 0;step < steps; step += 1)
+    hiss(b.drums, { at: at + step * STEP, len: 0.11, gain: 0.07 + 0.24 * (step / steps), high: 1400, decay: 26 });
+}
+function landing(b, at, gain) {
+  hiss(b.drums, { at, len: 1.1, gain, high: 4500, decay: 5 });
+}
+function ring(b, at, chord) {
+  kick(b.drums, at, 0.9);
+  b.kicks.push(at);
+  landing(b, at, 0.3);
+  play(b.music, { at, len: BAR, midi: chord.bass, wave: "sine", gain: 0.34, release: 0.4 });
+  chord.tones.forEach((midi, index) => {
+    play(b.music, { at, len: BAR, midi, wave: "saw", gain: 0.1, pan: (index - 1.5) * 0.4, attack: 0.01, release: 0.3, cutoff: 2200, sweep: 2, detune: 9 });
+    play(b.wet, { at: at + index * BEAT_S * 0.5, len: 1, midi: midi + 24, wave: "sine", gain: 0.14, decay: 3.5 });
+  });
+}
+function pageInto(b, page, o) {
+  const style = STYLES[page.key] ?? STYLES["day"];
+  const steps = Math.round(page.dur / STEP);
+  const bars = Math.ceil(steps / BAR_STEPS);
+  const chords = chordsOf(page.key, o.index, bars);
+  const from = style.from ?? 0;
+  const tone = style.tone ?? 1;
+  chords.forEach((chord, bar) => {
+    const part = { at: o.at + bar * BAR, chord, style, tone };
+    if (style.hasRing === true && bar === bars - 1)
+      return ring(b, part.at, chord);
+    chordBar(b, part);
+    if (bar < from)
+      return;
+    drumBar(b, part);
+    bassBar(b, part);
+    if (style.arp !== undefined)
+      arpBar(b, part, { arp: style.arp, bar });
+  });
+  if (o.index > 0)
+    landing(b, o.at, 0.13);
+  if (style.lead !== undefined)
+    leadFrom(b, { at: o.at + from * BAR, steps: (bars - from - (style.hasRing === true ? 1 : 0)) * BAR_STEPS, lead: style.lead, tone });
+  if (style.hasCount === true)
+    countUp(b, o.at);
+  if (from > 0) {
+    hiss(b.drums, { at: o.at, len: from * BAR, gain: 0.2, high: 1800, isRising: true });
+    roll(b, o.at + from * BAR - BAR / 2, BAR_STEPS / 2);
+    landing(b, o.at + from * BAR, 0.3);
+  }
+  if (style.end === "riser")
+    hiss(b.drums, { at: o.at + page.dur - BAR, len: BAR, gain: 0.2, high: 1800, isRising: true });
+  if (style.end === "roll")
+    roll(b, o.at + page.dur - BAR / 2, BAR_STEPS / 2);
+}
+function scoreFor(pages) {
+  const total = pages.reduce((sum, page) => sum + page.dur, 0);
+  const b = { music: bus(total), wet: bus(total), drums: bus(total), kicks: [] };
+  let at = 0;
+  pages.forEach((page, index) => {
+    pageInto(b, page, { at, index });
+    at += page.dur;
+  });
+  return wavBase64(mixdown(b));
 }
 
 const MID = W / 2;
@@ -1684,7 +1684,7 @@ function statGrid(w, y) {
     { value: compact(w.sessions), label: s.chats },
     { value: String(w.activeDays), label: s.days },
     { value: String(w.streak), label: s.streak },
-    { value: compact(w.linesAdded), label: s.lines },
+    { value: w.linesAdded > 0 ? compact(w.linesAdded) : "—", label: s.lines },
     { value: compact(w.agentRuns), label: s.agents }
   ];
   return stats.map((stat, index) => {
@@ -2013,7 +2013,7 @@ async function shareOnX(io, spec) {
   if (copied.kind === "failed")
     return copied;
   const ran = await io.run(["open", postUrl(spec)], TIMEOUT_MS).catch(() => null);
-  return ran?.exitCode === 0 ? { kind: "posted", path: copied.path } : copied;
+  return ran?.exitCode === 0 && copied.kind === "copied" ? { kind: "posted", path: copied.path } : copied;
 }
 function sharedLine(shared) {
   const t = panelWords();
@@ -2064,7 +2064,7 @@ index($0, "\"type\":\"assistant\"") {
   isActive[FILENAME] = 1
   id = value(grab("\"id\":\"msg_[A-Za-z0-9]+\"", $0))
   if (id != "" && !seen[id]++) { replies[h]++; m = value(grab("\"model\":\"claude-[^\"]*\"", $0)); if (m != "") models[m]++; k = value(grab("\"output_tokens\":[0-9]+", $0)) + 0; out += k; if (inAgent) workTokens[FILENAME] += k }
-  if (index($0, "\"content\":[{\"type\":\"text\",\"text\":\"") && isRight($0) && !said[id]++) right++
+  if (index($0, "\"content\":[{\"type\":\"text\",\"text\":\"") && !inAgent && isRight($0) && !said[id]++) right++
   rest = $0
   while (match(rest, /"type":"tool_use","id":"toolu_[A-Za-z0-9_-]+","name":"[^"]+"/)) {
     use = substr(rest, RSTART, RLENGTH); rest = substr(rest, RSTART + RLENGTH)

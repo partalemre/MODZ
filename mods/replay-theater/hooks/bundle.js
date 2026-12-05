@@ -22,9 +22,16 @@ function lcsTable(a, b) {
   }
   return dp;
 }
-function diffLines(oldText, newText, around = 1) {
-  const a = splitLines(oldText);
-  const b = splitLines(newText);
+function sharedEnds(a, b) {
+  let head = 0;
+  while (head < a.length && head < b.length && a[head] === b[head])
+    head++;
+  let tail = 0;
+  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail])
+    tail++;
+  return { head, tail };
+}
+function middleDiff(a, b) {
   if (a.length > MAX_LCS_LINES || b.length > MAX_LCS_LINES) {
     return [...a.map((t) => ({ op: "-", t })), ...b.map((t) => ({ op: "+", t }))];
   }
@@ -46,6 +53,18 @@ function diffLines(oldText, newText, around = 1) {
     out.push({ op: "-", t: a[i++] });
   while (j < b.length)
     out.push({ op: "+", t: b[j++] });
+  return out;
+}
+function diffLines(oldText, newText, around = 1) {
+  const a = splitLines(oldText);
+  const b = splitLines(newText);
+  const { head, tail } = sharedEnds(a, b);
+  const same = (t) => ({ op: " ", t });
+  const out = [
+    ...a.slice(0, head).map(same),
+    ...middleDiff(a.slice(head, a.length - tail), b.slice(head, b.length - tail)),
+    ...a.slice(a.length - tail).map(same)
+  ];
   return withSpans(trimContext(out, around));
 }
 const isChange = (line) => line !== undefined && line.op !== " ";
@@ -130,7 +149,7 @@ const pick = (table) => table[current];
 const upper = (text) => text.toLocaleUpperCase(current);
 
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const EN = {
+const EN$1 = {
   title: "Replay",
   command: 'Replay: step through the file edits of the last turn; "turns" or "sessions" to go back further',
   commandCount: (n) => `Replay: ${count(n, "edit", "edits")}`,
@@ -144,7 +163,7 @@ const EN = {
   finish: "Finish",
   close: "Close",
   unknownFile: "(unknown file)",
-  replaceAll: "replace all",
+  replaceAll: "replaced everywhere",
   editOf: (k, total) => `edit ${k}/${total}`,
   newFile: "new file",
   rewrite: "rewrite",
@@ -203,7 +222,7 @@ const EN = {
   explainAsk: "Say what each file change does in one English sentence of at most 10 words.",
   explainForm: 'Write only "<number>: <explanation>" lines and nothing else.'
 };
-const TR = {
+const TR$1 = {
   title: "Tekrar",
   command: 'Tekrar: son turdaki dosya düzenlemelerini adım adım izle; daha gerisi için "turns" ya da "sessions"',
   commandCount: (n) => `Tekrar: ${n} düzenleme`,
@@ -217,7 +236,7 @@ const TR = {
   finish: "Bitir",
   close: "Kapat",
   unknownFile: "(bilinmeyen dosya)",
-  replaceAll: "tümünü değiştir",
+  replaceAll: "her yerde değiştirildi",
   editOf: (k, total) => `düzenleme ${k}/${total}`,
   newFile: "yeni dosya",
   rewrite: "yeniden yazım",
@@ -228,7 +247,7 @@ const TR = {
   diffAlt: "Değişiklik: silinen ve eklenen satırlar",
   editsAndFiles: (edits, files) => `${edits} düzenleme · ${files} dosya`,
   hubLastTurn: (facts) => `son tur: ${facts}`,
-  byCommands: (n) => `Bu turda ${n} komut dosyaları değiştirmiş olabilir; bu değişiklikler tekrar oynatılamaz.`,
+  byCommands: (n) => `Bu turda çalışan ${n} komut dosyalarda değişiklik yapmış olabilir; bu değişiklikler tekrar oynatılamaz.`,
   explaining: "açıklanıyor",
   planStep: (index, total) => `Plan adımı ${index}/${total}`,
   projectRoot: "proje ana klasörü",
@@ -276,7 +295,7 @@ const TR = {
   explainAsk: "Her dosya değişikliğinin ne işe yaradığını Türkçe, en fazla 10 kelimelik tek bir cümleyle yaz.",
   explainForm: 'Yalnızca "<numara>: <açıklama>" satırları yaz, başka hiçbir şey yazma.'
 };
-const words = () => pick({ en: EN, tr: TR });
+const words = () => pick({ en: EN$1, tr: TR$1 });
 
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 function relPath(cwd, path) {
@@ -548,12 +567,14 @@ const INTERRUPTED = "[Request interrupted";
 const newReader = (agent) => ({ agent, wanted: new Set, lastAt: "", skipped: 0 });
 const isFields = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 const textOf$1 = (value) => typeof value === "string" ? value : "";
+const ENGINE_TEXT = /^<(command-|local-command|system-reminder|bash-|task-notification|user-prompt-submit-hook)/;
+const WRAPPED = /^<([a-z][\w-]*)\b[^>]*>[\s\S]*<\/\1>$/;
 function promptText(raw) {
   const text = raw.trim();
   const command = text.match(COMMAND);
   if (command !== null)
     return [command[1], text.match(COMMAND_ARGS)?.[1] ?? ""].join(" ").trim();
-  if (text.startsWith("<") || text.startsWith(INTERRUPTED))
+  if (ENGINE_TEXT.test(text) || WRAPPED.test(text) || text.startsWith(INTERRUPTED))
     return "";
   return text;
 }
@@ -1593,6 +1614,144 @@ function plainShell(command, lang) {
   return shown.join(textOf(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
 }
 
+const TR = {
+  alıyor: "aldı",
+  arıyor: "aradı",
+  ayarlıyor: "ayarladı",
+  açıyor: "açtı",
+  bakıyor: "baktı",
+  bağlanıyor: "bağlandı",
+  başlatıyor: "başlattı",
+  başlıyor: "başladı",
+  bekliyor: "bekledi",
+  birleştiriyor: "birleştirdi",
+  denetliyor: "denetledi",
+  derliyor: "derledi",
+  değiştiriyor: "değiştirdi",
+  durduruyor: "durdurdu",
+  döndürüyor: "döndürdü",
+  düzeltiyor: "düzeltti",
+  düzenliyor: "düzenledi",
+  düşünüyor: "düşündü",
+  ediyor: "etti",
+  getiriyor: "getirdi",
+  geçiyor: "geçti",
+  gönderiyor: "gönderdi",
+  güncelliyor: "güncelledi",
+  inceliyor: "inceledi",
+  indiriyor: "indirdi",
+  işliyor: "işledi",
+  kaldırıyor: "kaldırdı",
+  karşılaştırıyor: "karşılaştırdı",
+  kaydediyor: "kaydetti",
+  kopyalıyor: "kopyaladı",
+  koyuyor: "koydu",
+  kullanıyor: "kullandı",
+  kuruyor: "kurdu",
+  listeliyor: "listeledi",
+  okuyor: "okudu",
+  oluşturuyor: "oluşturdu",
+  paketliyor: "paketledi",
+  sayıyor: "saydı",
+  seçiyor: "seçti",
+  siliyor: "sildi",
+  sorguluyor: "sorguladı",
+  soruyor: "sordu",
+  sunuyor: "sundu",
+  taşıyor: "taşıdı",
+  temizliyor: "temizledi",
+  tıklıyor: "tıkladı",
+  veriyor: "verdi",
+  yapıyor: "yaptı",
+  yayımlıyor: "yayımladı",
+  yazdırıyor: "yazdırdı",
+  yazıyor: "yazdı",
+  yönetiyor: "yönetti",
+  yüklüyor: "yükledi",
+  çalıştırıyor: "çalıştırdı",
+  çalışıyor: "çalıştı",
+  çekiyor: "çekti"
+};
+const EN = {
+  asking: "asked",
+  bringing: "brought",
+  building: "built",
+  changing: "changed",
+  checking: "checked",
+  clearing: "cleared",
+  clicking: "clicked",
+  comparing: "compared",
+  connecting: "connected",
+  copying: "copied",
+  counting: "counted",
+  deleting: "deleted",
+  downloading: "downloaded",
+  driving: "drove",
+  fetching: "fetched",
+  finding: "found",
+  handing: "handed",
+  installing: "installed",
+  joining: "joined",
+  listing: "listed",
+  loading: "loaded",
+  looking: "looked",
+  making: "made",
+  merging: "merged",
+  moving: "moved",
+  naming: "named",
+  opening: "opened",
+  overwriting: "overwrote",
+  packing: "packed",
+  picking: "picked",
+  printing: "printed",
+  processing: "processed",
+  publishing: "published",
+  putting: "put",
+  querying: "queried",
+  reading: "read",
+  removing: "removed",
+  renaming: "renamed",
+  running: "ran",
+  saving: "saved",
+  searching: "searched",
+  sending: "sent",
+  setting: "set",
+  showing: "showed",
+  starting: "started",
+  stopping: "stopped",
+  switching: "switched",
+  taking: "took",
+  thinking: "thought",
+  throwing: "threw",
+  tidying: "tidied",
+  typing: "typed",
+  undoing: "undid",
+  updating: "updated",
+  using: "used",
+  waiting: "waited",
+  working: "worked",
+  writing: "wrote"
+};
+const EN_LEAD = /(^|, then |\bor |\band )([A-Za-z]+ing)\b/g;
+const TR_VERB = /[\p{L}]+yor(?![\p{L}])/gu;
+const NAMED = /(“[^”]*”|"[^"]*"|: .*?(?=, then |, sonra |$))/;
+const withCase = (word, past) => word[0] === word[0]?.toUpperCase() ? past[0]?.toUpperCase() + past.slice(1) : past;
+function pastOfPart(text, lang) {
+  if (lang === "tr")
+    return text.replace(TR_VERB, (word) => TR[word.toLocaleLowerCase("tr")] === undefined ? word : withCase(word, TR[word.toLocaleLowerCase("tr")]));
+  return text.replace(EN_LEAD, (all, lead, word) => {
+    const past = EN[word.toLowerCase()];
+    return past === undefined ? all : lead + withCase(word, past);
+  });
+}
+function doneOf(sentence, lang) {
+  const at = sentence.search(NAMED);
+  if (at < 0)
+    return pastOfPart(sentence, lang);
+  const named = NAMED.exec(sentence.slice(at))?.[0] ?? "";
+  return pastOfPart(sentence.slice(0, at), lang) + named + doneOf(sentence.slice(at + named.length), lang);
+}
+
 const NAME_MAX = 48;
 const EDIT = [["Changing the file {x}", "{x} dosyasını değiştiriyor"], "file_path", "file"];
 const TASKS = [["Updating its to-do list", "Yapılacaklar listesini güncelliyor"]];
@@ -2016,11 +2175,11 @@ function planPill(model, step, top) {
   const label = `<text x="28" y="${top + 16}" font-size="11.5"><tspan class="hi" font-weight="600">${escape(lead)}</tspan>${title === "" ? "" : `<tspan class="mid"> · ${escape(title)}</tspan>`}</text>`;
   return { svg: `<rect x="0.5" y="${top + 0.5}" width="${width - 1}" height="${PILL_H - 1}" rx="${PILL_H / 2}" fill="var(--track)"/>${flag}${label}`, height: PILL_H + 12 };
 }
-const doingOf = (step) => plainCall(step.tool, { file_path: step.file, notebook_path: step.file }, lang());
+const doingOf = (step) => doneOf(plainCall(step.tool, { file_path: step.file, notebook_path: step.file }, lang()), lang());
 function detailSvg(model) {
   const step = model.steps[model.index];
   const { add, del } = countChanges(step.diff);
-  const meta = [doingOf(step), step.file, step.note, step.tool].filter(Boolean).join(" · ");
+  const meta = [doingOf(step), folderOf(step.file) || words().projectRoot, step.note, step.tool].filter(Boolean).join(" · ");
   const metaLines = wrap(meta, { width: model.width, size: 12, maxLines: 2 });
   const head = [
     `<text x="0" y="22" class="group lo">${escape(words().editNumber(model.index + 1, model.steps.length))}</text>`,
@@ -2170,7 +2329,7 @@ function noteOf$1(shownCount, hidden) {
 }
 function diffSvg(model) {
   const shown = model.lines.slice(0, MAX_DIFF_LINES);
-  const hidden = model.lines.length - shown.length;
+  const hidden = model.lines.slice(MAX_DIFF_LINES).filter((line) => line.op !== "~").length;
   const extra = hidden > 0 || shown.length === 0 ? 1 : 0;
   const boxH = PAD_Y * 2 + (shown.length + extra) * ROW_H;
   const longest = Math.min(LINE_CHARS_MAX, Math.max(0, ...shown.map(charsOf)));
@@ -2441,6 +2600,7 @@ function terminalView(ui, model, site) {
   const shown = windowOf(model.steps.length, model.index);
   const maxDiff = site.isCompact ? Math.max(MIN_DIFF_ROWS, Math.min(MAX_DIFF_LINES, site.maxRows - BAND_CHROME_ROWS)) : MAX_DIFF_LINES;
   const lines = step.diff.slice(0, maxDiff);
+  const hidden = step.diff.slice(maxDiff).filter((line) => line.op !== "~").length;
   const w = words();
   const meta = [doingOf(step), folderOf(step.file) || w.projectRoot, step.note, step.tool].filter(Boolean).join(" · ");
   return h(Box, {
@@ -2465,10 +2625,10 @@ function terminalView(ui, model, site) {
   }, meta)), contextRows(ui, step, model.explain === "pending"), h(Box, {
     key: "rt-diff",
     flexDirection: "column"
-  }, lines.map((line, n) => diffRow(ui, line, `rt-d${n}`)), step.diff.length > maxDiff && h(Text, {
+  }, lines.map((line, n) => diffRow(ui, line, `rt-d${n}`)), hidden > 0 && h(Text, {
     key: "rt-more",
     dimColor: true
-  }, `  ${w.moreLines(step.diff.length - maxDiff)}`), step.diff.length === 0 && h(Text, {
+  }, `  ${w.moreLines(hidden)}`), step.diff.length === 0 && h(Text, {
     key: "rt-empty",
     dimColor: true
   }, `  (${w.noLineChanges})`)), buttons(ui, model, site.on));

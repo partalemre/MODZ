@@ -1206,6 +1206,7 @@ function setLang(value) {
   return current;
 }
 const pick$1 = (table) => table[current];
+const upper = (text) => text.toLocaleUpperCase(current);
 
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const EN$1 = {
@@ -1237,6 +1238,10 @@ const EN$1 = {
   moreLines: (n) => `${count(n, "more line", "more lines")}`,
   lineAt: (n) => `line ${n}`,
   code: "code",
+  lines: (n) => count(n, "line", "lines"),
+  linesHidden: (n) => `… ${count(n, "line", "lines")} hidden`,
+  inPlace: (what, where) => `${what} in ${where}`,
+  kinds: { read: "Read", write: "Edit", run: "Run", search: "Search", web: "Web", mcp: "MCP", other: "Other" },
   newFile: "new file",
   output: "Output",
   noOutput: "no output",
@@ -1298,6 +1303,10 @@ const TR$1 = {
   moreLines: (n) => `${n} satır daha`,
   lineAt: (n) => `satır ${n}`,
   code: "kod",
+  lines: (n) => `${n} satır`,
+  linesHidden: (n) => `… ${n} satır gizlendi`,
+  inPlace: (what, where) => `${what} (${where} içinde)`,
+  kinds: { read: "Okuma", write: "Değişiklik", run: "Komut", search: "Arama", web: "İnternet", mcp: "Servis", other: "Diğer" },
   newFile: "yeni dosya",
   output: "Çıktı",
   noOutput: "çıktı yok",
@@ -1306,7 +1315,7 @@ const TR$1 = {
   failed: "hata",
   ok: "tamam",
   context: "hafıza",
-  fiveHour: "5s",
+  fiveHour: "5sa",
   sevenDay: "hafta",
   percent: (n) => `%${n}`,
   contextFull: (n) => `Sohbet hafızası %${n} dolu`,
@@ -2422,7 +2431,7 @@ function codeSvg(code, lang, { palette, width, hasControl = false }) {
   const height = HEADER_H$3 + 8 + lines.length * LINE_H$3 + (hidden > 0 ? 28 : 10);
   const header = [
     `<text x="16" y="${HEADER_MID + 4}" font-size="12" style="fill:${palette.muted};font-weight:600">${escape(lang || say().code)}</text>`,
-    `<text x="${width - 16 - (hasControl ? CONTROL_SLOT : 0)}" y="${HEADER_MID + 4}" text-anchor="end" font-size="11" style="fill:${palette.muted}">${all.length} line${all.length === 1 ? "" : "s"}</text>`,
+    `<text x="${width - 16 - (hasControl ? CONTROL_SLOT : 0)}" y="${HEADER_MID + 4}" text-anchor="end" font-size="11" style="fill:${palette.muted}">${escape(say().lines(all.length))}</text>`,
     `<line x1="0" y1="${HEADER_H$3 - 0.5}" x2="${width}" y2="${HEADER_H$3 - 0.5}" stroke="${palette.muted}" stroke-opacity=".3"/>`,
     `<g transform="translate(0 ${HEADER_H$3})">${tint(palette, { y: 0, width: gutter - 4, height: height - HEADER_H$3, opacity: 0.04 })}</g>`
   ].join("");
@@ -2623,7 +2632,7 @@ function clipLines(text, head, tail) {
   }
   return [
     ...lines.slice(0, head),
-    `… ${hidden} lines hidden`,
+    say().linesHidden(hidden),
     ...lines.slice(lines.length - tail)
   ].join(`
 `);
@@ -3175,13 +3184,13 @@ function cellWidths(cell) {
 function naturalWidths(table) {
   return table.header.map((header, col) => {
     const cells = table.rows.map((row) => cellWidths(row[col] ?? "").natural);
-    return Math.max(MIN_COL, Math.ceil(Math.max(measureHead(header.toUpperCase()), ...cells)));
+    return Math.max(MIN_COL, Math.ceil(Math.max(measureHead(upper(header)), ...cells)));
   });
 }
 function leastWidths(table) {
   return table.header.map((header, col) => {
     const cells = table.rows.map((row) => cellWidths(row[col] ?? "").least);
-    return Math.max(MIN_COL, Math.ceil(Math.max(longestWord(header.toUpperCase(), measureHead), ...cells)));
+    return Math.max(MIN_COL, Math.ceil(Math.max(longestWord(upper(header), measureHead), ...cells)));
   });
 }
 function fitColumns(natural, width, { reserve = 0, least = [] } = {}) {
@@ -3253,7 +3262,7 @@ function tableSvg(table, { palette, width, hasControl = false }) {
   const reserve = hasControl ? CONTROL_SLOT : 0;
   const widths = fitColumns(naturalWidths(table), cardWidth, { reserve, least: leastWidths(table) });
   const lefts = widths.map((_, i) => PAD_X + widths.slice(0, i).reduce((sum, w) => sum + w + COL_GAP, 0));
-  const labels = table.header.map((cell, i) => wrapLines(cell.toUpperCase(), widths[i] ?? MIN_COL, { measure: measureHead }));
+  const labels = table.header.map((cell, i) => wrapLines(upper(cell), widths[i] ?? MIN_COL, { measure: measureHead }));
   const headerH = HEADER_H$1 + (Math.max(1, ...labels.map((lines) => lines.length)) - 1) * HEAD_LINE_H;
   const grid = { widths, lefts, align: (i) => table.align[i] ?? "left", labels, headerH };
   const { rows, height } = rowsMarkup(table, grid, { palette, width: cardWidth });
@@ -3536,7 +3545,7 @@ function summarize(tool, input, cwd) {
         return textOf(fields.pattern);
       case "Grep": {
         const where = textOf(fields.path);
-        return where === "" ? textOf(fields.pattern) : `${textOf(fields.pattern)} in ${shortenPath(where, cwd)}`;
+        return where === "" ? textOf(fields.pattern) : say().inPlace(textOf(fields.pattern), shortenPath(where, cwd));
       }
       case "WebFetch":
         return textOf(fields.url).replace(/^https?:\/\//, "");
@@ -3549,15 +3558,6 @@ function summarize(tool, input, cwd) {
   return oneLine(summary).slice(0, MAX_TARGET);
 }
 
-const KIND_LABEL = {
-  read: "Read",
-  write: "Edit",
-  run: "Run",
-  search: "Search",
-  web: "Web",
-  mcp: "MCP",
-  other: "Other"
-};
 function status({ skin, icons }, calls) {
   if (calls.some((call) => call.isInterrupted)) {
     return { glyph: icons.interrupted, color: skin.palette.warn };
@@ -3688,7 +3688,7 @@ function groupRow(look, calls) {
   const counts = new Map;
   for (const call of calls) {
     const kind = groupKindOf(call.tool);
-    const label = kind === "mcp" ? `${KIND_LABEL.mcp} ${mcpServer(call.tool)}` : KIND_LABEL[kind];
+    const label = kind === "mcp" ? `${say().kinds.mcp} ${mcpServer(call.tool)}` : say().kinds[kind];
     const seen = counts.get(label);
     counts.set(label, { kind, count: (seen?.count ?? 0) + 1 });
   }
@@ -3703,12 +3703,6 @@ function groupRow(look, calls) {
       color: palette.muted
     }, ` ${count}`)
   ]);
-  if (look.svg !== undefined) {
-    const lead = [...counts.values()].sort((a, b) => b.count - a.count)[0]?.kind ?? "other";
-    return iconRow(look, { Svg: look.svg, kind: lead, calls, line: h(Text, {
-      wrap: "truncate-end"
-    }, parts) });
-  }
   return stack(look, h(Text, {
     wrap: "truncate-end"
   }, node(look, calls), parts));
@@ -3727,8 +3721,10 @@ const EN = {
   code: "Code block card",
   codeNote: "Desktop only; the terminal keeps Claude Code’s own formatting (markdown).",
   table: "Table",
+  tableHeader: ["Look", "Accent", "Time"],
   spinner: "Busy words (spinner)",
   spinnerModes: "Busy words: thinking, running a tool, writing, waiting",
+  busy: { thinking: "Thinking", tool: "Running pnpm test", responding: "Writing the reply", requesting: "Waiting for the model" },
   band: "Band above your message box: normal, then a nudge to summarize the chat",
   ask: "Band above a question",
   footer: "Line under each turn (terminal)"
@@ -3746,8 +3742,10 @@ const TR = {
   code: "Kod bloğu kartı",
   codeNote: "Yalnızca masaüstü; terminal Claude Code'un kendi biçimlendirmesini (markdown) korur.",
   table: "Tablo",
+  tableHeader: ["Görünüm", "Vurgu", "Süre"],
   spinner: "Meşgul sözcükleri (spinner)",
   spinnerModes: "Meşgul sözcükleri: düşünüyor, araç çalışıyor, yazıyor, bekliyor",
+  busy: { thinking: "Düşünüyor", tool: "pnpm test çalışıyor", responding: "Yanıtı yazıyor", requesting: "Modeli bekliyor" },
   band: "Mesaj kutusu üstü bant: normal, sonra sohbeti özetleme önerisi",
   ask: "Soru üstü bant",
   footer: "Tur altı satırı (terminal)"
@@ -3755,16 +3753,16 @@ const TR = {
 const galleryWords = () => pick$1({ en: EN, tr: TR });
 
 const done$1 = { isRunning: false, isErrored: false, isInterrupted: false };
-const TABLE = {
+const table = () => ({
   kind: "table",
-  header: ["Skin", "Accent", "Time"],
+  header: galleryWords().tableHeader,
   align: ["left", "left", "right"],
   rows: [
     ["noir", "#f5f5f5", "41s"],
     ["tokyo-night", "#7aa2f7", "2.1s"],
     ["dracula", "#bd93f9", "340ms"]
   ]
-};
+});
 const CODE = ["// Rate limit per route, keyed by user", "export function limit(route: string, perMinute = 60) {", "  return (used: number) => used < perMinute", "}"].join(`
 `);
 const DIFF = {
@@ -3782,7 +3780,7 @@ function rowSections(look) {
       toolRow(look, { call: { tool: "Read", input: {}, ...done$1, isRunning: true }, kind: "read", target: "docs/protocols.md", meta: {} }),
       toolRow(look, { call: { tool: "Edit", input: {}, ...done$1, isErrored: true }, kind: "write", target: "apps/hub/src/server.ts", meta: {} })
     ],
-    [words.group, groupRow(look, [{ tool: "Read", input: {}, ...done$1 }, { tool: "Read", input: {}, ...done$1 }, { tool: "Grep", input: {}, ...done$1 }])]
+    ...look.svg === undefined ? [[words.group, groupRow(look, [{ tool: "Read", input: {}, ...done$1 }, { tool: "Read", input: {}, ...done$1 }, { tool: "Grep", input: {}, ...done$1 }])]] : []
   ];
 }
 function terminalSections(look, width) {
@@ -3799,7 +3797,7 @@ function terminalSections(look, width) {
     [words.code, h(Text, {
       color: palette.muted
     }, words.codeNote)],
-    [words.table, replyRows(look, { segments: [TABLE], maxWidth: width })],
+    [words.table, replyRows(look, { segments: [table()], maxWidth: width })],
     [words.spinner, spinnerRow(look, { word: look.skin.spinner[0] ?? "Working", frame: 3, elapsedMs: 12000 })]
   ];
 }
@@ -3814,13 +3812,13 @@ function desktopSections(look, svg, width) {
       terminalCard(look, { Svg: svg, output: { stdout: "", stderr: "error TS2322: Type string is not assignable to number", interrupted: false }, isErrored: true, columns: width })
     ],
     [words.code, codeCard(look, { lang: "ts", code: CODE, Svg: svg, columns: width })],
-    [words.table, replyRows(look, { segments: [TABLE], maxWidth: width, Svg: svg })],
+    [words.table, replyRows(look, { segments: [table()], maxWidth: width, Svg: svg })],
     [
       words.spinnerModes,
-      desktopSpinnerRow(look, { Svg: svg, mode: "thinking", text: "Thinking" }),
-      desktopSpinnerRow(look, { Svg: svg, mode: "tool-use", text: "Running pnpm test" }),
-      desktopSpinnerRow(look, { Svg: svg, mode: "responding", text: "Writing the reply" }),
-      desktopSpinnerRow(look, { Svg: svg, mode: "requesting", text: "Waiting for the model" })
+      desktopSpinnerRow(look, { Svg: svg, mode: "thinking", text: words.busy.thinking }),
+      desktopSpinnerRow(look, { Svg: svg, mode: "tool-use", text: words.busy.tool }),
+      desktopSpinnerRow(look, { Svg: svg, mode: "responding", text: words.busy.responding }),
+      desktopSpinnerRow(look, { Svg: svg, mode: "requesting", text: words.busy.requesting })
     ]
   ];
 }
@@ -4049,11 +4047,11 @@ function preview(look, width) {
     kind: "write",
     target: "src/server.ts",
     meta: { ms: 380, added: 18, removed: 3 }
-  }), groupRow(look, [
+  }), look.svg === undefined ? groupRow(look, [
     { tool: "Read", input: {}, ...done },
     { tool: "Read", input: {}, ...done },
     { tool: "Grep", input: {}, ...done }
-  ]), tableRows(look, sample(), { maxWidth: Math.max(20, width - 4) }), footerRow(look, { word, durationMs: 41000, stats: { tools: 6, added: 18, removed: 3 } }));
+  ]) : null, tableRows(look, sample(), { maxWidth: Math.max(20, width - 4) }), footerRow(look, { word, durationMs: 41000, stats: { tools: 6, added: 18, removed: 3 } }));
 }
 const OFF = "off";
 const HOTKEYS = 9;

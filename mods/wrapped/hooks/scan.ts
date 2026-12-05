@@ -71,7 +71,7 @@ index($0, "\"type\":\"assistant\"") {
   isActive[FILENAME] = 1
   id = value(grab("\"id\":\"msg_[A-Za-z0-9]+\"", $0))
   if (id != "" && !seen[id]++) { replies[h]++; m = value(grab("\"model\":\"claude-[^\"]*\"", $0)); if (m != "") models[m]++; k = value(grab("\"output_tokens\":[0-9]+", $0)) + 0; out += k; if (inAgent) workTokens[FILENAME] += k }
-  if (index($0, "\"content\":[{\"type\":\"text\",\"text\":\"") && isRight($0) && !said[id]++) right++
+  if (index($0, "\"content\":[{\"type\":\"text\",\"text\":\"") && !inAgent && isRight($0) && !said[id]++) right++
   rest = $0
   while (match(rest, /"type":"tool_use","id":"toolu_[A-Za-z0-9_-]+","name":"[^"]+"/)) {
     use = substr(rest, RSTART, RLENGTH); rest = substr(rest, RSTART + RLENGTH)

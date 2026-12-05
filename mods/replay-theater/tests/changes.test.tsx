@@ -29,7 +29,7 @@ for (const surface of SURFACES) {
     await $.turn.complete(done('t1'))
     await replayCommand($, clock, '')
 
-    expect(await shown(await $.ui.mount(paneOf(surface)), surface)).toContain('Bu turda 1 komut dosyaları değiştirmiş olabilir; bu değişiklikler tekrar oynatılamaz.')
+    expect(await shown(await $.ui.mount(paneOf(surface)), surface)).toContain('Bu turda çalışan 1 komut dosyalarda değişiklik yapmış olabilir; bu değişiklikler tekrar oynatılamaz.')
   })
 }
 

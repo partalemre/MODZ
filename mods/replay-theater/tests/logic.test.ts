@@ -15,6 +15,22 @@ test('an Edit diff keeps one line of context and marks the skipped run', () => {
   expect(countChanges(lines)).toEqual({ add: 2, del: 2 })
 })
 
+test('one changed line in a long file counts one line, not the whole file', () => {
+  const before = Array.from({ length: 500 }, (_, n) => `line ${n}`)
+  const after = before.map((line, n) => (n === 250 ? 'changed' : line))
+  const lines = diffLines(before.join('\n'), after.join('\n'))
+
+  expect(countChanges(lines)).toEqual({ add: 1, del: 1 })
+  expect(lines.map(line => line.t)).toEqual(['line 249', 'line 250', 'changed', 'line 251'])
+})
+
+test('the more-lines note counts lines of the file, never the gap markers', () => {
+  const lines = Array.from({ length: 60 }, (_, n) => ({ op: n % 2 === 0 ? ('~' as const) : ('+' as const), t: 'x' }))
+  const drawn = diffSvg({ lines, width: 400 } as any)
+
+  expect(JSON.stringify(drawn)).toMatch(/24 (more lines|satır daha)/)
+})
+
 test('a renamed token is the changed span, widened to the whole word', () => {
   expect(changedSpans('greet(name)', 'welcome(name)')).toEqual({ before: { start: 0, end: 5 }, after: { start: 0, end: 7 } })
   const imports = changedSpans("import { greet } from './greet.js';", "import { greeting } from './greet.js';")

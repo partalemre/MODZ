@@ -66,7 +66,8 @@ export async function shareOnX(io: ShareIo, spec: CardSpec): Promise<Shared> {
   if (copied.kind === 'failed') return copied
   const ran = await io.run(['open', postUrl(spec)], TIMEOUT_MS).catch(() => null)
 
-  return ran?.exitCode === 0 ? { kind: 'posted', path: copied.path } : copied
+  // "Posted" tells the person to paste the image: only true when it really is on the clipboard.
+  return ran?.exitCode === 0 && copied.kind === 'copied' ? { kind: 'posted', path: copied.path } : copied
 }
 
 export function sharedLine(shared: Shared): string {

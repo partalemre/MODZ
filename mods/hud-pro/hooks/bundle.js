@@ -21,7 +21,7 @@ const pick = (table) => table[current];
 
 const SHORT = {
   en: { five_hour: "5h", seven_day: "week", spend_limit: "spend", context: "memory" },
-  tr: { five_hour: "5s", seven_day: "hafta", spend_limit: "harcama", context: "hafıza" }
+  tr: { five_hour: "5sa", seven_day: "hafta", spend_limit: "harcama", context: "hafıza" }
 };
 const LONG = {
   en: { five_hour: "5-hour allowance", seven_day: "weekly allowance", spend_limit: "spend limit", context: "chat memory" },
@@ -74,6 +74,7 @@ const EN$1 = {
   commandDescription: 'Show or hide the usage line above your message box; "/hud full" opens the details; "/hud band auto|always|alerts" picks when it shows',
   bandSet: (mode) => `Usage line: ${mode}${mode === "auto" ? " (only warnings in the desktop app, which shows your allowances itself; the full line in the terminal)" : ""}.`,
   bandUsage: "Write one of: /hud band auto | always | alerts",
+  hudUsage: "Write one of: /hud (show or hide the line) | /hud full | /hud band auto | always | alerts",
   timeToCompact: "worth summarizing now",
   readings: (count) => plural(count, "reading", "readings"),
   sessionAt: (cost) => `session ${cost}`,
@@ -128,6 +129,7 @@ const TR$1 = {
   commandDescription: 'Mesaj kutusunun üstündeki kullanım satırını aç/kapat; "/hud full" ayrıntıları açar; "/hud band auto|always|alerts" ne zaman görüneceğini seçer',
   bandSet: (mode) => `Kullanım satırı: ${mode}${mode === "auto" ? " (masaüstü uygulamasında yalnızca uyarılar, kullanım haklarını uygulama zaten gösteriyor; terminalde tam satır)" : ""}.`,
   bandUsage: "Şunlardan biri: /hud band auto | always | alerts",
+  hudUsage: "Şunlardan biri: /hud (satırı göster ya da gizle) | /hud full | /hud band auto | always | alerts",
   timeToCompact: "özetlemek iyi olur",
   readings: (count) => `${count} ölçüm`,
   sessionAt: (cost) => `oturum ${cost}`,
@@ -153,7 +155,7 @@ const TR$1 = {
   compactedFrom: (spec) => `Özetlendi: ${spec.before} → ${spec.after}`,
   estimate: (used, total) => `~${used} / ${total}`,
   fullAt: (time) => `~${time} civarında dolar`,
-  fullAtShort: (time) => `~dolar ${time}`,
+  fullAtShort: (time) => `~dolu ${time}`,
   turnsLeft: (count) => `~${count} tur kaldı`,
   turnsShort: (count) => `~${count} tur`,
   lastTurns: (count) => `son ${count} tur`,
@@ -218,11 +220,12 @@ const RESET_MARK = "↻";
 const resetText = (reset) => `${RESET_MARK} ${reset}`;
 const costText = (usd) => `≈$${decimal(usd, 2)}`;
 function compact(count) {
-  if (count >= BILLION)
+  const tenths = (unit) => Math.round(count / unit * 10) / 10;
+  if (tenths(MILLION) >= THOUSAND)
     return `${short(count / BILLION)}${units().billion}`;
-  if (count >= MILLION)
+  if (tenths(THOUSAND) >= THOUSAND)
     return `${short(count / MILLION)}M`;
-  if (count >= THOUSAND)
+  if (Math.round(count) >= THOUSAND)
     return `${short(count / THOUSAND)}k`;
   return String(Math.round(count));
 }
@@ -274,7 +277,10 @@ function hubTone(fivePercent) {
 }
 function hubOf(usage) {
   const gauges = HUB_GAUGES.flatMap((id) => usage?.gauges.filter((gauge) => gauge.id === id) ?? []);
-  const detail = gauges.map((gauge) => `${longLabels()[gauge.id] ?? gauge.id.replace(/_/g, " ")} ${valueText(gauge.percent)} ${usedWord()}`).join(" · ");
+  const detail = gauges.map((gauge) => {
+    const label = longLabels()[gauge.id] ?? gauge.id.replace(/_/g, " ");
+    return isFull(gauge.percent) ? words().limitFull(label) : `${label} ${percentText(gauge.percent)} ${usedWord()}`;
+  }).join(" · ");
   const five = gauges.find((gauge) => gauge.id === FIVE_HOUR)?.percent ?? 0;
   return { detail, tone: hubTone(five) };
 }
@@ -480,8 +486,10 @@ async function runCommand($, args) {
   const arg = args.trim().toLowerCase();
   if (arg.startsWith("band"))
     return setBand($, args);
-  if (arg !== "full")
+  if (arg === "")
     return toggle($);
+  if (arg !== "full")
+    return { text: words().hudUsage };
   await openPane($);
   return {};
 }

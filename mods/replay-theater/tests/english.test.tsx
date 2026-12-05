@@ -124,7 +124,7 @@ test('the session list and a past turn speak English', async ($: any, on: any) =
   for (const b of await pane.findAll({ type: 'Button' })) expect(String(b.props.label)).not.toMatch(/^[\s\u3164\u2800]*$/)
   await pane.press({ key: 'rt-turn-2-open' })
   await settle(clock)
-  expect(await everything(pane)).toContain('Writing the file CHANGELOG.md · main project folder · new file · Write')
+  expect(await everything(pane)).toContain('Wrote the file CHANGELOG.md · main project folder · new file · Write')
   await pane.press({ key: 'rt-next' })
   await pane.press({ key: 'rt-next' })
   const turn = await everything(pane)

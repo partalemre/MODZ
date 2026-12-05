@@ -2,6 +2,7 @@ import { paintVars, FONT } from './kit/tokens'
 import type { SvgPic } from './kit/svg'
 import { fileKindOf } from './kinds'
 import { NOVEL_TOKENS } from './stats'
+import { toolName } from './story-b'
 import { compact, monthName, personaLine, personaName, words } from './words'
 import type { Wrapped } from '../types'
 
@@ -35,7 +36,7 @@ export function rowsOf(spec: CardSpec): Row[] {
   ]
   if (w.topHour !== null) rows.push({ label: t.hourRow, value: t.hourValue(w.topHour) })
   rows.push({ label: t.nightRow, value: t.percent(Math.round(w.nightShare * PERCENT)) })
-  if (w.topTool !== null) rows.push({ label: t.toolRow, value: t.toolValue(w.topTool.name, w.topTool.count) })
+  if (w.topTool !== null) rows.push({ label: t.toolRow, value: t.toolValue(toolName(w.topTool.name), w.topTool.count) })
   if (w.outputTokens > 0) rows.push({ label: t.novelsRow, value: `~${t.novelsValue(Math.max(1, Math.round(w.outputTokens / NOVEL_TOKENS)))}` })
   rows.push({ label: t.chatRow, value: t.chatValue(w.longestChat) }, ...namedRows(spec))
 

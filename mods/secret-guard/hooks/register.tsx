@@ -34,8 +34,9 @@ const recordingAtom = atom({ plugin: 'secret-guard', key: 'isRecording' } as con
 // `isEnabled` mirrors the atom for the fail-closed handler, which may run where `$` calls reject.
 const session = { cwd: '', isLight: false, isEnabled: true }
 
-async function inspect($: EngineInterface, input: Record<string, unknown>): Promise<Found | null> {
-  const found: Found = { secrets: [], envFiles: [], path: null, command: String(input.command ?? '') }
+// `notes`: what the scan left out, told to Claude when the call runs.
+async function inspect($: EngineInterface, input: Record<string, unknown>, notes: string[]): Promise<Found | null> {
+  const found: Found = { secrets: [], envFiles: [], path: null, command: String(input.command ?? ''), notes }
   // The desktop starts a session in a parked folder and moves it to its project later, with no session.start: the
   // folder is asked for now, or git is started in one that is gone and every commit is refused.
   session.cwd = (await $.session.cwd().catch(() => '')) || session.cwd
@@ -172,12 +173,17 @@ function hookCommand(on: On): void {
   })
 }
 
+// What the scan left out, told to Claude with the call's result.
+const withNotes = <R extends { deny?: unknown; context?: readonly string[] }>(notes: string[], ran: R): R =>
+  ran.deny === undefined && notes.length > 0 ? { ...ran, context: [...(ran.context ?? []), ...notes] } : ran
+
 function hookCall(on: On): void {
   on('tool.call', async ($, e, next) => {
     if (!(await read($, enabledAtom))) return next(e)
     const input = e as unknown as Record<string, unknown>
-    const found = await inspect($, input)
-    if (found === null) return withTokenNote(input, await next(e))
+    const notes: string[] = []
+    const found = await inspect($, input, notes)
+    if (found === null) return withNotes(notes, withTokenNote(input, await next(e)))
     if (await isUnattended($, e)) {
       // A placeholder alone puts no secret in the file, and only the card could offer to move the value behind it.
       if (found.envFiles.length > 0 || found.secrets.some(secret => secret.token === undefined)) return { deny: unattendedDeny(found) }

@@ -1,5 +1,6 @@
 import type { EngineInterface } from 'claude-code'
 
+import { MISSING_FOLDER } from './git'
 import type { GitHost } from './git'
 
 const FILE_MAX_BYTES = 1_000_000
@@ -20,11 +21,9 @@ async function scanFile($: EngineInterface, path: string): Promise<string> {
 export function gitHost($: EngineInterface, place: { cwd: string; home: string }): GitHost {
   const git = async (argv: string[], dir: string) => {
     const ran = await $.process.run(['git', ...argv], { cwd: dir }).catch(async (cause: unknown) => {
-      // A folder the command makes before its cd (`mkdir app && cd app && git add .`) is not there yet: the
-      // session's folder is scanned instead, as for any git command whose folder can't be placed.
+      // A folder that is not there is said so: scanning the session's folder instead would check the wrong one.
       if (dir === place.cwd || (await $.fs.exists(dir).catch(() => true))) throw cause
-
-      return $.process.run(['git', ...argv], { cwd: place.cwd })
+      throw new Error(`${MISSING_FOLDER}${dir}`, { cause })
     })
     if (ran.isStdoutTruncated) throw new Error(`git ${argv[0] ?? ''} printed more than secret-guard can read`)
 

@@ -166,6 +166,86 @@ function findSecrets(text, path = "") {
   });
 }
 
+const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+const REDIRECT_ALONE = /^(?:\d*|&)(?:>>?|<|>\|)$/;
+const REDIRECT_GLUED = /^(?:\d*|&)(?:>>?|<)/;
+const WRAPPERS = {
+  sudo: ["-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-T", "-U"],
+  doas: ["-u", "-C"],
+  env: ["-u", "-C", "--unset", "--chdir"],
+  nice: ["-n", "--adjustment"],
+  timeout: ["-s", "-k", "--signal", "--kill-after"],
+  exec: ["-a"],
+  nohup: [],
+  time: [],
+  command: [],
+  builtin: []
+};
+const KEYWORDS = new Set(["then", "do", "else", "!", "if", "elif", "while", "until"]);
+function words$1(segment) {
+  const found = [];
+  for (const match of segment.matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+)/g)) {
+    if (match[3]?.startsWith("#"))
+      break;
+    found.push(match[1] ?? match[2] ?? match[3] ?? "");
+  }
+  return found;
+}
+function dropRedirects(tokens) {
+  const kept = [];
+  for (let i = 0;i < tokens.length; i += 1) {
+    const word = tokens[i] ?? "";
+    if (REDIRECT_ALONE.test(word))
+      i += 1;
+    else if (!REDIRECT_GLUED.test(word))
+      kept.push(word);
+  }
+  return kept;
+}
+function commandStart(tokens) {
+  let at = 0;
+  while (at < tokens.length) {
+    const word = tokens[at] ?? "";
+    const valued = Object.hasOwn(WRAPPERS, word) ? WRAPPERS[word] : undefined;
+    if (!ASSIGNMENT.test(word) && !KEYWORDS.has(word) && valued === undefined)
+      break;
+    at += 1;
+    if (word === "timeout")
+      at = skipOptions(tokens, at, valued ?? []) + 1;
+    else if (valued !== undefined)
+      at = skipOptions(tokens, at, valued);
+  }
+  return at;
+}
+function skipOptions(tokens, from, valued) {
+  let at = from;
+  while ((tokens[at] ?? "").startsWith("-") && tokens[at] !== "-") {
+    const option = tokens[at] ?? "";
+    at += 1;
+    if (option === "--")
+      break;
+    if (valued.includes(option))
+      at += 1;
+  }
+  return at;
+}
+function readAssignments(tokens, vars) {
+  const list = tokens[0] === "export" ? tokens.slice(1) : tokens;
+  if (list.length === 0 || !list.every((word) => ASSIGNMENT.test(word)))
+    return;
+  for (const word of list) {
+    const at = word.indexOf("=");
+    const value = expandVars(word.slice(at + 1).replace(/["']/g, ""), vars);
+    if (/[$`]/.test(value))
+      vars.delete(word.slice(0, at));
+    else
+      vars.set(word.slice(0, at), value);
+  }
+}
+function expandVars(text, vars) {
+  return text.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g, (whole, braced, bare) => vars.get(braced ?? bare ?? "") ?? whole);
+}
+
 const SEPARATOR$1 = /[;&|\n]/;
 const HEREDOC$1 = /^<<-?[ \t]*(['"]?)([A-Za-z0-9_.-]+)\1/;
 const HEREDOC_SCAN = 256;
@@ -292,28 +372,17 @@ const UNPUSHED = ["HEAD", "--not", "--remotes", "--max-count=200"];
 const ENV_FILE = /^\.env(\..+)?$/;
 const ENV_TEMPLATE = /\.(example|sample|template|dist)$/i;
 const GIT_VALUE_OPTIONS = ["-C", "-c", "--git-dir", "--work-tree", "--namespace"];
-const PREFIXES = new Set(["env", "sudo", "command", "nohup", "time", "exec", "nice"]);
-const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const COMMIT_VALUED = /^-[a-zA-Z]*[mFCct]$/;
 const COMMIT_VALUED_LONG = new Set(["--message", "--file", "--reuse-message", "--reedit-message", "--author", "--date", "--template", "--fixup", "--squash", "--trailer", "--cleanup"]);
 const UNKNOWN_FOLDER = "unknown folder: ";
-const UNKNOWN_DIR = /[$`]|^-(?:\/|$)/;
-function words$1(segment) {
-  const found = [];
-  for (const match of segment.matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+)/g)) {
-    if (match[3]?.startsWith("#"))
-      break;
-    found.push(match[1] ?? match[2] ?? match[3] ?? "");
-  }
-  return found;
-}
+const MISSING_FOLDER = "missing folder: ";
+const UNKNOWN_DIR = /[$`]|^-(?:\/|$)|^~[^/]/;
+const CD_OPTION = /^-[LPe@]+$/;
+const MAKES_FOLDER = /^(?:mkdir|mktemp)$|^git (?:init|clone|worktree)$/;
 function stepOf(tokens) {
-  let at = 0;
-  while (at < tokens.length && (ASSIGNMENT.test(tokens[at] ?? "") || PREFIXES.has(tokens[at] ?? "")))
-    at += 1;
-  if (baseName(tokens[at] ?? "") !== "git")
+  if (baseName(tokens[0] ?? "") !== "git")
     return null;
-  at += 1;
+  let at = 1;
   let cwd = null;
   while (at < tokens.length && (tokens[at] ?? "").startsWith("-")) {
     const option = tokens[at] ?? "";
@@ -347,36 +416,48 @@ function commitPaths(rest) {
 const ROOTED = /^(?:\/|~|\$HOME\b|\$\{HOME\}|\$\(git rev-parse --show-toplevel\))/;
 const HOME_WORD = /^(?:~|\$HOME\b|\$\{HOME\})(?=\/|$)/;
 const TOPLEVEL_WORD = /^\$\(git rev-parse --show-toplevel\)(?=\/|$)/;
-function movedTo(dir, arg) {
+function movedTo(dir, arg, vars) {
   if (arg === undefined)
     return "~";
-  if (ROOTED.test(arg) || dir === null)
-    return arg;
-  return `${dir}/${arg}`;
+  const path = expandVars(arg, vars);
+  if (ROOTED.test(path) || dir === null)
+    return path;
+  return `${dir}/${path}`;
+}
+function cdTarget(args) {
+  let at = 0;
+  while (CD_OPTION.test(args[at] ?? ""))
+    at += 1;
+  return args[args[at] === "--" ? at + 1 : at];
+}
+function readSegment(segment, line) {
+  const text = segment.replace(/\\\n/g, " ").trim();
+  const opens = /^[({\s]*/.exec(text)?.[0] ?? "";
+  const body = text.slice(opens.length);
+  const trailing = /[)}\s]*$/.exec(body)?.[0] ?? "";
+  for (const bracket of opens)
+    if (bracket === "(")
+      line.scopes.push(line.dir);
+  const tokens = dropRedirects(words$1(body.slice(0, body.length - trailing.length)));
+  readAssignments(tokens, line.vars);
+  const command = tokens.slice(commandStart(tokens));
+  line.isFolderMade ||= MAKES_FOLDER.test(command.slice(0, command[0] === "git" ? 2 : 1).join(" ")) || text.includes("mktemp");
+  if (command[0] === "cd")
+    line.dir = movedTo(line.dir, cdTarget(command.slice(1)), line.vars);
+  const step = command[0] === "cd" ? null : stepOf(command);
+  const bare = body.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, "").replace(/(?:^|\s)#[^\n]*/g, "");
+  const closes = (bare.match(/\)/g)?.length ?? 0) - (bare.match(/\(/g)?.length ?? 0);
+  const dir = line.dir;
+  for (let k = 0;k < closes && line.scopes.length > 0; k += 1)
+    line.dir = line.scopes.pop() ?? null;
+  if (step === null)
+    return null;
+  const made = line.isFolderMade ? { isFolderMade: true } : {};
+  return { ...step, cwd: step.cwd === null ? dir : movedTo(dir, step.cwd, line.vars), ...made };
 }
 function gitSteps(command) {
-  const steps = [];
-  const scopes = [];
-  let dir = null;
-  for (const segment of segments(command)) {
-    const text = segment.replace(/\\\n/g, " ").trim();
-    const opens = /^[({\s]*/.exec(text)?.[0] ?? "";
-    const body = text.slice(opens.length);
-    const trailing = /[)}\s]*$/.exec(body)?.[0] ?? "";
-    for (const bracket of opens)
-      if (bracket === "(")
-        scopes.push(dir);
-    const tokens = words$1(body.slice(0, body.length - trailing.length));
-    if (tokens[0] === "cd")
-      dir = movedTo(dir, tokens[1]);
-    const step = tokens[0] === "cd" ? null : stepOf(tokens);
-    if (step !== null)
-      steps.push({ ...step, cwd: step.cwd === null ? dir : movedTo(dir, step.cwd) });
-    const closes = (body.match(/\)/g)?.length ?? 0) - (body.match(/\(/g)?.length ?? 0);
-    for (let k = 0;k < closes && scopes.length > 0; k += 1)
-      dir = scopes.pop() ?? null;
-  }
-  return steps;
+  const line = { dir: null, scopes: [], vars: new Map, isFolderMade: false };
+  return segments(command).flatMap((segment) => readSegment(segment, line) ?? []);
 }
 function baseName(path) {
   const parts = path.split("/");
@@ -435,6 +516,17 @@ async function scanPush(host, dir, found) {
   }
 }
 async function scanStep(host, step, found) {
+  try {
+    await scanIn(host, step, found);
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : "";
+    const isFolderError = message.startsWith(MISSING_FOLDER) || message.startsWith(UNKNOWN_FOLDER);
+    if (step.isFolderMade !== true || !isFolderError)
+      throw cause;
+    found.notes?.push(`secret-guard did not scan ${step.cwd ?? "the folder"} for secrets: this command makes that folder, so it was not there yet to read. A later git add, commit or push there will be scanned.`);
+  }
+}
+async function scanIn(host, step, found) {
   if (step.kind === "add")
     return scanAdd(host, step, found);
   const dir = await stepDir(host, step.cwd);
@@ -1022,6 +1114,10 @@ function failedDeny(why) {
   if (folder !== undefined) {
     return `secret-guard could not tell which folder this git command runs in (cd ${folder}), so it could not check it for secrets and blocked it. Run it again as git -C with the folder's full path.`;
   }
+  const missing = why.split(MISSING_FOLDER)[1];
+  if (missing !== undefined) {
+    return `secret-guard could not check this git command for secrets: the folder it runs in (${missing}) is not there, so it was blocked rather than scanning another folder. Check the folder's name; if it is right, run the command again as git -C with the folder's full path.`;
+  }
   return `secret-guard could not check this call for secrets (${why}), so it was blocked to keep a key from leaking. Retry it; if this keeps happening, the user can turn the scan off with /secret-guard.`;
 }
 
@@ -1041,7 +1137,7 @@ function gitHost($, place) {
     const ran = await $.process.run(["git", ...argv], { cwd: dir }).catch(async (cause) => {
       if (dir === place.cwd || await $.fs.exists(dir).catch(() => true))
         throw cause;
-      return $.process.run(["git", ...argv], { cwd: place.cwd });
+      throw new Error(`${MISSING_FOLDER}${dir}`, { cause });
     });
     if (ran.isStdoutTruncated)
       throw new Error(`git ${argv[0] ?? ""} printed more than secret-guard can read`);
@@ -1330,8 +1426,8 @@ const pendingAtom = atom({ plugin: "secret-guard", key: "pending" }, null);
 const enabledAtom = atom({ plugin: "secret-guard", key: "isEnabled" }, true);
 const recordingAtom = atom({ plugin: "secret-guard", key: "isRecording" }, false);
 const session = { cwd: "", isLight: false, isEnabled: true };
-async function inspect($, input) {
-  const found = { secrets: [], envFiles: [], path: null, command: String(input.command ?? "") };
+async function inspect($, input, notes) {
+  const found = { secrets: [], envFiles: [], path: null, command: String(input.command ?? ""), notes };
   session.cwd = await $.session.cwd().catch(() => "") || session.cwd;
   if (isFileTool(input)) {
     const path = pathOf(input);
@@ -1453,14 +1549,16 @@ function hookCommand(on) {
     return { text: words().recToggled(isOn) };
   });
 }
+const withNotes = (notes, ran) => ran.deny === undefined && notes.length > 0 ? { ...ran, context: [...ran.context ?? [], ...notes] } : ran;
 function hookCall(on) {
   on("tool.call", async ($, e, next) => {
     if (!await read($, enabledAtom))
       return next(e);
     const input = e;
-    const found = await inspect($, input);
+    const notes = [];
+    const found = await inspect($, input, notes);
     if (found === null)
-      return withTokenNote(input, await next(e));
+      return withNotes(notes, withTokenNote(input, await next(e)));
     if (await isUnattended($, e)) {
       if (found.envFiles.length > 0 || found.secrets.some((secret) => secret.token === undefined))
         return { deny: unattendedDeny(found) };

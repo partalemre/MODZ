@@ -1,17 +1,19 @@
 import { findSecrets } from './detect'
 import type { Secret } from './detect'
+import { commandStart, dropRedirects, expandVars, readAssignments, words } from './shell-words'
 import { segments } from './split'
 import { resolvePath } from './tools'
 
 export type GitStep =
-  | { kind: 'add'; cwd: string | null; args: string[] }
+  | { kind: 'add'; cwd: string | null; args: string[]; isFolderMade?: true }
   // `paths`: what `git commit -- paths` commits from the work tree, staged or not.
-  | { kind: 'commit'; cwd: string | null; isAll: boolean; paths: string[] }
-  | { kind: 'push'; cwd: string | null }
+  | { kind: 'commit'; cwd: string | null; isAll: boolean; paths: string[]; isFolderMade?: true }
+  | { kind: 'push'; cwd: string | null; isFolderMade?: true }
 
 // What a scan reaches the repository through: register.tsx makes these calls on `$`.
 export type GitHost = { cwd: string; home: string; git: (argv: string[], cwd: string) => Promise<string>; read: (path: string) => Promise<string> }
-export type GitFound = { secrets: (Secret & { where: string })[]; envFiles: string[] }
+// `notes`: what the scan left out and why, said to Claude after the call.
+export type GitFound = { secrets: (Secret & { where: string })[]; envFiles: string[]; notes?: string[] }
 
 const FILES_MAX = 300
 // A push sends every commit no remote has yet: each one's own patch, so a key added and then removed still counts.
@@ -20,33 +22,23 @@ const ENV_FILE = /^\.env(\..+)?$/
 const ENV_TEMPLATE = /\.(example|sample|template|dist)$/i
 // git's own options that take a value as the next word.
 const GIT_VALUE_OPTIONS = ['-C', '-c', '--git-dir', '--work-tree', '--namespace']
-// Words that only change how the next command runs: `sudo git push` is still a push.
-const PREFIXES = new Set(['env', 'sudo', 'command', 'nohup', 'time', 'exec', 'nice'])
-const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/
 // commit's options that take the next word as their value (`-am msg` too): the value is no path.
 const COMMIT_VALUED = /^-[a-zA-Z]*[mFCct]$/
 const COMMIT_VALUED_LONG = new Set(['--message', '--file', '--reuse-message', '--reedit-message', '--author', '--date', '--template', '--fixup', '--squash', '--trailer', '--cleanup'])
-// The start of the error a folder only the shell knows raises; findings.ts gives it its own refusal.
+// The starts of the errors a folder git can't run in raises; findings.ts gives each its own refusal.
 export const UNKNOWN_FOLDER = 'unknown folder: '
-// A folder only the shell knows when it runs: a variable, a substitution, or `cd -`.
-const UNKNOWN_DIR = /[$`]|^-(?:\/|$)/
+export const MISSING_FOLDER = 'missing folder: '
+// A folder only the shell knows when it runs: a variable, a substitution, `cd -` or another user's `~name`.
+const UNKNOWN_DIR = /[$`]|^-(?:\/|$)|^~[^/]/
+// `cd`'s own options, before the folder.
+const CD_OPTION = /^-[LPe@]+$/
+// Commands that make a folder: one a later cd names may not be there yet when the hook runs.
+const MAKES_FOLDER = /^(?:mkdir|mktemp)$|^git (?:init|clone|worktree)$/
 
-// Shell words, quotes stripped; enough for reading git's arguments, not a full shell parser.
-export function words(segment: string): string[] {
-  const found: string[] = []
-  for (const match of segment.matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+)/g)) {
-    if (match[3]?.startsWith('#')) break // a comment to the line's end
-    found.push(match[1] ?? match[2] ?? match[3] ?? '')
-  }
-
-  return found
-}
-
+/** The git step of one command's words, from where the command itself starts. */
 function stepOf(tokens: string[]): GitStep | null {
-  let at = 0
-  while (at < tokens.length && (ASSIGNMENT.test(tokens[at] ?? '') || PREFIXES.has(tokens[at] ?? ''))) at += 1
-  if (baseName(tokens[at] ?? '') !== 'git') return null
-  at += 1
+  if (baseName(tokens[0] ?? '') !== 'git') return null
+  let at = 1
   let cwd: string | null = null
   while (at < tokens.length && (tokens[at] ?? '').startsWith('-')) {
     const option = tokens[at] ?? ''
@@ -81,34 +73,52 @@ const HOME_WORD = /^(?:~|\$HOME\b|\$\{HOME\})(?=\/|$)/
 const TOPLEVEL_WORD = /^\$\(git rev-parse --show-toplevel\)(?=\/|$)/
 
 /** The folder a `cd` leaves the line in, from where it was (null: the session's folder). */
-function movedTo(dir: string | null, arg: string | undefined): string {
+function movedTo(dir: string | null, arg: string | undefined, vars: Map<string, string>): string {
   if (arg === undefined) return '~'
-  if (ROOTED.test(arg) || dir === null) return arg
+  const path = expandVars(arg, vars)
+  if (ROOTED.test(path) || dir === null) return path
 
-  return `${dir}/${arg}`
+  return `${dir}/${path}`
+}
+
+function cdTarget(args: string[]): string | undefined {
+  let at = 0
+  while (CD_OPTION.test(args[at] ?? '')) at += 1
+
+  return args[args[at] === '--' ? at + 1 : at]
+}
+
+// What the line has done so far: where git would run, the variables it set, whether it made a folder.
+type Line = { dir: string | null; scopes: (string | null)[]; vars: Map<string, string>; isFolderMade: boolean }
+
+function readSegment(segment: string, line: Line): GitStep | null {
+  // A backslash before a newline joins the two lines into one command.
+  const text = segment.replace(/\\\n/g, ' ').trim()
+  const opens = /^[({\s]*/.exec(text)?.[0] ?? ''
+  const body = text.slice(opens.length)
+  const trailing = /[)}\s]*$/.exec(body)?.[0] ?? ''
+  for (const bracket of opens) if (bracket === '(') line.scopes.push(line.dir)
+  const tokens = dropRedirects(words(body.slice(0, body.length - trailing.length)))
+  readAssignments(tokens, line.vars)
+  const command = tokens.slice(commandStart(tokens))
+  line.isFolderMade ||= MAKES_FOLDER.test(command.slice(0, command[0] === 'git' ? 2 : 1).join(' ')) || text.includes('mktemp')
+  if (command[0] === 'cd') line.dir = movedTo(line.dir, cdTarget(command.slice(1)), line.vars)
+  const step = command[0] === 'cd' ? null : stepOf(command)
+  // A cd inside ( … ) ends with it; one inside { … } does not. Quoted text and a `$( … )` of its own close nothing.
+  const bare = body.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '').replace(/(?:^|\s)#[^\n]*/g, '')
+  const closes = (bare.match(/\)/g)?.length ?? 0) - (bare.match(/\(/g)?.length ?? 0)
+  const dir = line.dir
+  for (let k = 0; k < closes && line.scopes.length > 0; k += 1) line.dir = line.scopes.pop() ?? null
+  if (step === null) return null
+  const made = line.isFolderMade ? { isFolderMade: true as const } : {}
+
+  return { ...step, cwd: step.cwd === null ? dir : movedTo(dir, step.cwd, line.vars), ...made }
 }
 
 export function gitSteps(command: string): GitStep[] {
-  const steps: GitStep[] = []
-  const scopes: (string | null)[] = [] // where to go back to when a ( subshell ) closes
-  let dir: string | null = null
-  for (const segment of segments(command)) {
-    // A backslash before a newline joins the two lines into one command.
-    const text = segment.replace(/\\\n/g, ' ').trim()
-    const opens = /^[({\s]*/.exec(text)?.[0] ?? ''
-    const body = text.slice(opens.length)
-    const trailing = /[)}\s]*$/.exec(body)?.[0] ?? ''
-    for (const bracket of opens) if (bracket === '(') scopes.push(dir)
-    const tokens = words(body.slice(0, body.length - trailing.length))
-    if (tokens[0] === 'cd') dir = movedTo(dir, tokens[1])
-    const step = tokens[0] === 'cd' ? null : stepOf(tokens)
-    if (step !== null) steps.push({ ...step, cwd: step.cwd === null ? dir : movedTo(dir, step.cwd) })
-    // A cd inside ( … ) ends with it; one inside { … } does not. A `$( … )` of the segment's own closes nothing.
-    const closes = (body.match(/\)/g)?.length ?? 0) - (body.match(/\(/g)?.length ?? 0)
-    for (let k = 0; k < closes && scopes.length > 0; k += 1) dir = scopes.pop() ?? null
-  }
+  const line: Line = { dir: null, scopes: [], vars: new Map(), isFolderMade: false }
 
-  return steps
+  return segments(command).flatMap(segment => readSegment(segment, line) ?? [])
 }
 
 export function baseName(path: string): string {
@@ -181,6 +191,18 @@ async function scanPush(host: GitHost, dir: string, found: GitFound): Promise<vo
 // `git add` scans the files it would stage; `git commit` the added lines of the staged diff (and the unstaged one
 // for -a); `git push` the added lines of every commit it would send.
 export async function scanStep(host: GitHost, step: GitStep, found: GitFound): Promise<void> {
+  try {
+    await scanIn(host, step, found)
+  } catch (cause) {
+    // A folder this same line makes is not there yet when the hook runs, so nothing in it can be read now.
+    const message = cause instanceof Error ? cause.message : ''
+    const isFolderError = message.startsWith(MISSING_FOLDER) || message.startsWith(UNKNOWN_FOLDER)
+    if (step.isFolderMade !== true || !isFolderError) throw cause
+    found.notes?.push(`secret-guard did not scan ${step.cwd ?? 'the folder'} for secrets: this command makes that folder, so it was not there yet to read. A later git add, commit or push there will be scanned.`)
+  }
+}
+
+async function scanIn(host: GitHost, step: GitStep, found: GitFound): Promise<void> {
   if (step.kind === 'add') return scanAdd(host, step, found)
   const dir = await stepDir(host, step.cwd)
   if (step.kind === 'push') return scanPush(host, dir, found)

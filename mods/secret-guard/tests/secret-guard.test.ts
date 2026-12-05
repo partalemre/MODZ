@@ -85,6 +85,27 @@ test('git commands are read for add and commit steps', () => {
   expect(gitSteps('echo hi # a "quote\ngit push').map(step => step.kind)).toEqual(['push'])
   expect(gitSteps("git commit -m x a.ts # it's done")).toEqual([{ kind: 'commit', cwd: null, isAll: false, paths: ['a.ts'] }])
   expect(gitSteps('echo a#b; git push').map(step => step.kind)).toEqual(['push'])
+})
+
+test('where git runs and what it is given are read the way the shell reads them', () => {
+  // A redirect is no path: the named-path scan must not be emptied by `> /dev/null`.
+  expect(gitSteps('git commit -m x src/a.ts > /dev/null')).toEqual([{ kind: 'commit', cwd: null, isAll: false, paths: ['src/a.ts'] }])
+  expect(gitSteps('git add -A 2>&1')).toEqual([{ kind: 'add', cwd: null, args: ['-A'] }])
+  // A `)` inside quotes closes no ( subshell ).
+  expect(gitSteps('(cd x; git commit -m "ok :)"; git push)').map(step => step.cwd)).toEqual(['x', 'x'])
+  // cd's own options are no folder; a folder set earlier on the line is filled in, one the shell fills in is not.
+  expect(gitSteps('cd -- app && git push')).toEqual([{ kind: 'push', cwd: 'app' }])
+  expect(gitSteps('cd -P app && git push')).toEqual([{ kind: 'push', cwd: 'app' }])
+  expect(gitSteps('D=/abs; cd $D && git push')).toEqual([{ kind: 'push', cwd: '/abs' }])
+  expect(gitSteps('export S=/s; git -C "${S}/repo" push')).toEqual([{ kind: 'push', cwd: '/s/repo' }])
+  expect(gitSteps('S="/s"; F="$S/x"; cd "$F" && git push')).toEqual([{ kind: 'push', cwd: '/s/x' }])
+  expect(gitSteps('X=$(pwd); cd $X && git push')).toEqual([{ kind: 'push', cwd: '$X' }])
+  // Options that take a value, and shell keywords, are not the command.
+  for (const prefixed of ['sudo -u ben git push', 'sudo -u ben -- git push', 'timeout 5 git push', 'if true; then git push; fi', '! git push']) {
+    expect([prefixed, gitSteps(prefixed)]).toEqual([prefixed, [{ kind: 'push', cwd: null }]])
+  }
+  // After a mkdir, git init or mktemp the folder may not be there yet: the step says so.
+  expect(gitSteps('mkdir app && cd app && git init && git add .')).toEqual([{ kind: 'add', cwd: 'app', args: ['.'], isFolderMade: true }])
   expect(isEnvFile('.env')).toBe(true)
   expect(isEnvFile('config/.env.local')).toBe(true)
   expect(isEnvFile('.env.example')).toBe(false)

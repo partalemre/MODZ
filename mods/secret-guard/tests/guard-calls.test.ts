@@ -60,19 +60,28 @@ test('a commit of named paths scans what the work tree holds there, staged or no
   expect(setup.ran).toHaveLength(0)
 })
 
-test('a folder the cd names by a variable is refused, a folder the command makes first is not', async ($, on) => {
-  const setup = { ...english('Allow once'), missing: ['/work/app'], gitDirs: [] as string[] }
+test('a folder the cd names by a variable or that is not there is refused, a folder the command makes first is not', async ($, on) => {
+  const setup = { ...english('Allow once'), missing: ['/work/app', '/work/nope', '/tmp/x'], gitDirs: [] as string[] }
   await start($, on, setup)
 
   const unknown: any = await ($ as any).tool.call({ tool: 'Bash', command: 'cd "$REPO" && git push' })
+  const missing: any = await ($ as any).tool.call({ tool: 'Bash', command: 'cd nope; git push' })
   const made: any = await ($ as any).tool.call({ tool: 'Bash', command: 'mkdir app && cd app && git init && git add .' })
+  const temp: any = await ($ as any).tool.call({ tool: 'Bash', command: 'cd "$(mktemp -d)" && git init && git add .' })
+  const assigned: any = await ($ as any).tool.call({ tool: 'Bash', command: 'T=/tmp/x && mkdir -p $T && cd $T && git init && git add .' })
 
   expect(unknown.deny).toMatch(/could not tell which folder/)
   expect(unknown.deny).toContain('git -C')
   expect(unknown.deny).not.toContain('Retry it')
-  // Not there yet: the session's folder is scanned, as for any git command it can't place.
-  expect(made.deny).toBeUndefined()
-  expect(setup.gitDirs).toContain('/work')
+  // Never the wrong folder: one that is not there is refused, not swapped for the session's.
+  expect(missing.deny).toMatch(/is not there/)
+  expect(missing.deny).toContain('git -C')
+  // The line makes it: nothing in it can be scanned yet, and Claude is told so.
+  for (const ran of [made, temp, assigned]) {
+    expect(ran.deny).toBeUndefined()
+    expect((ran.context ?? []).join(' ')).toContain('did not scan')
+  }
+  expect(setup.gitDirs).not.toContain('/work')
 })
 
 test('a failed guard still lets a call that writes nothing run', async ($, on) => {

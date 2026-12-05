@@ -25,7 +25,7 @@ for (const [id, args] of OPENERS) {
     const svgs = await pane.findAll({ type: 'Svg' })
     const first = await sources(pane)
 
-    expect(svgs.length).toBeGreaterThan(2)
+    expect(svgs.length).toBeGreaterThanOrEqual(2)
     expect(svgs.every((svg: any) => svg.props.isInteractive === true && svg.props.width > 0 && svg.props.height > 0)).toBe(true)
     expect(first.every(source => source.includes(':root{color-scheme:light dark}') && source.includes('class="m-in"'))).toBe(true)
 

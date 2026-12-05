@@ -69,11 +69,13 @@ function preview(look: Look, width: number) {
         target: 'src/server.ts',
         meta: { ms: 380, added: 18, removed: 3 },
       })}
-      {groupRow(look, [
-        { tool: 'Read', input: {}, ...done },
-        { tool: 'Read', input: {}, ...done },
-        { tool: 'Grep', input: {}, ...done },
-      ])}
+      {look.svg === undefined
+        ? groupRow(look, [
+            { tool: 'Read', input: {}, ...done },
+            { tool: 'Read', input: {}, ...done },
+            { tool: 'Grep', input: {}, ...done },
+          ])
+        : null}
       {tableRows(look, sample(), { maxWidth: Math.max(20, width - 4) })}
       {footerRow(look, { word, durationMs: 41_000, stats: { tools: 6, added: 18, removed: 3 } })}
     </Box>

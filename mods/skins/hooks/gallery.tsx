@@ -47,7 +47,10 @@ function rowSections(look: Look): Section[] {
       toolRow(look, { call: { tool: 'Read', input: {}, ...done, isRunning: true }, kind: 'read', target: 'docs/protocols.md', meta: {} }),
       toolRow(look, { call: { tool: 'Edit', input: {}, ...done, isErrored: true }, kind: 'write', target: 'apps/hub/src/server.ts', meta: {} }),
     ],
-    [words.group, groupRow(look, [{ tool: 'Read', input: {}, ...done }, { tool: 'Read', input: {}, ...done }, { tool: 'Grep', input: {}, ...done }])],
+    // The desktop keeps its own fold line for a run of calls, so the skin's group row is the terminal's alone.
+    ...(look.svg === undefined
+      ? [[words.group, groupRow(look, [{ tool: 'Read', input: {}, ...done }, { tool: 'Read', input: {}, ...done }, { tool: 'Grep', input: {}, ...done }])] as Section]
+      : []),
   ]
 }
 
@@ -80,10 +83,10 @@ function desktopSections(look: Look, svg: SvgElement, width: number): Section[] 
     [words.table, replyRows(look, { segments: [TABLE], maxWidth: width, Svg: svg })],
     [
       words.spinnerModes,
-      desktopSpinnerRow(look, { Svg: svg, mode: 'thinking', text: 'Thinking' }),
-      desktopSpinnerRow(look, { Svg: svg, mode: 'tool-use', text: 'Running pnpm test' }),
-      desktopSpinnerRow(look, { Svg: svg, mode: 'responding', text: 'Writing the reply' }),
-      desktopSpinnerRow(look, { Svg: svg, mode: 'requesting', text: 'Waiting for the model' }),
+      desktopSpinnerRow(look, { Svg: svg, mode: 'thinking', text: words.busy.thinking }),
+      desktopSpinnerRow(look, { Svg: svg, mode: 'tool-use', text: words.busy.tool }),
+      desktopSpinnerRow(look, { Svg: svg, mode: 'responding', text: words.busy.responding }),
+      desktopSpinnerRow(look, { Svg: svg, mode: 'requesting', text: words.busy.requesting }),
     ],
   ]
 }

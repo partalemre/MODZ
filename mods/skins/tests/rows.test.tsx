@@ -638,7 +638,11 @@ test('/skin gallery opens a pane with every element, numbered, on both surfaces'
     const ui = await $.ui.mount({ ...PANE, requestId: 'skins-gallery', surface })
 
     expect(await ui.find({ type: 'Text', text: /^1  Senin mesajın/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /^11  Tur altı satırı/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: surface === 'desktop' ? /^10  Tur altı satırı/ : /^11  Tur altı satırı/ })).toBeDefined()
+    // The desktop keeps its own fold line for a run of calls, so its gallery shows no group row.
+    const group = await ui.find({ type: 'Text', text: /Okuma 2 · Arama 1/ })
+    if (surface === 'desktop') expect(group).toBeUndefined()
+    else expect(group).toBeDefined()
     await ui.unmount()
   }
 })

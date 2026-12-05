@@ -1,5 +1,6 @@
 import type { Align, Table } from './markdown'
 import { wrapLines } from './markdown'
+import { upper } from './lang'
 import type { Palette } from './skin'
 import { CONTROL_SLOT, escape, HEADER_MID, measure as measureAt, MONO, svgCard } from './svg-kit'
 import type { CardFrame } from './svg-kit'
@@ -83,7 +84,7 @@ function naturalWidths(table: Table): number[] {
   return table.header.map((header, col) => {
     const cells = table.rows.map(row => cellWidths(row[col] ?? '').natural)
 
-    return Math.max(MIN_COL, Math.ceil(Math.max(measureHead(header.toUpperCase()), ...cells)))
+    return Math.max(MIN_COL, Math.ceil(Math.max(measureHead(upper(header)), ...cells)))
   })
 }
 
@@ -91,7 +92,7 @@ function leastWidths(table: Table): number[] {
   return table.header.map((header, col) => {
     const cells = table.rows.map(row => cellWidths(row[col] ?? '').least)
 
-    return Math.max(MIN_COL, Math.ceil(Math.max(longestWord(header.toUpperCase(), measureHead), ...cells)))
+    return Math.max(MIN_COL, Math.ceil(Math.max(longestWord(upper(header), measureHead), ...cells)))
   })
 }
 
@@ -223,7 +224,7 @@ export function tableSvg(table: Table, { palette, width, hasControl = false }: C
   const reserve = hasControl ? CONTROL_SLOT : 0
   const widths = fitColumns(naturalWidths(table), cardWidth, { reserve, least: leastWidths(table) })
   const lefts = widths.map((_, i) => PAD_X + widths.slice(0, i).reduce((sum, w) => sum + w + COL_GAP, 0))
-  const labels = table.header.map((cell, i) => wrapLines(cell.toUpperCase(), widths[i] ?? MIN_COL, { measure: measureHead }))
+  const labels = table.header.map((cell, i) => wrapLines(upper(cell), widths[i] ?? MIN_COL, { measure: measureHead }))
   const headerH = HEADER_H + (Math.max(1, ...labels.map(lines => lines.length)) - 1) * HEAD_LINE_H
   const grid: Grid = { widths, lefts, align: (i: number): Align => table.align[i] ?? 'left', labels, headerH }
   const { rows, height } = rowsMarkup(table, grid, { palette, width: cardWidth })

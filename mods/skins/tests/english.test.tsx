@@ -87,7 +87,9 @@ for (const surface of SURFACES) {
 
     expect(world.opened[0]?.title).toBe('Look gallery')
     expect(await ui.find({ type: 'Text', text: /^1 {2}Your message$/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /^11 {2}Line under each turn \(terminal\)$/ })).toBeDefined()
+    // The desktop has no folded-group sample (it keeps its own fold line), so its list is one shorter.
+    const last = surface === 'desktop' ? 10 : 11
+    expect(await ui.find({ type: 'Text', text: new RegExp(`^${last} {2}Line under each turn \\(terminal\\)$`) })).toBeDefined()
     expect(JSON.stringify(await ui.drawn())).not.toMatch(TURKISH_ONLY)
   })
 

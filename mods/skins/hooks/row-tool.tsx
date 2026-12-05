@@ -5,16 +5,6 @@ import { formatMs } from './format'
 import { groupKindOf, mcpServer, toolLabel } from './tools'
 import { say } from './words'
 
-const KIND_LABEL: Readonly<Record<Kind, string>> = {
-  read: 'Read',
-  write: 'Edit',
-  run: 'Run',
-  search: 'Search',
-  web: 'Web',
-  mcp: 'MCP',
-  other: 'Other',
-}
-
 // The worst thing that happened to any of the calls, else how far along they are.
 function status({ skin, icons }: Look, calls: readonly Call[]) {
   if (calls.some(call => call.isInterrupted)) {
@@ -171,7 +161,7 @@ export function toolRow(look: Look, { call, kind, target, meta }: ToolLine) {
   return stack(look, withMeta(look, main, meta))
 }
 
-// A run of reads and searches on one node: `●─ Read 3 · Search 2`.
+// A run of reads and searches on one node: `●─ Read 3 · Search 2`. Terminal only: the desktop keeps its own fold line.
 export function groupRow(look: Look, calls: readonly Call[]) {
   const { Text } = look.ui
   const { palette } = look.skin
@@ -180,7 +170,7 @@ export function groupRow(look: Look, calls: readonly Call[]) {
 
   for (const call of calls) {
     const kind = groupKindOf(call.tool)
-    const label = kind === 'mcp' ? `${KIND_LABEL.mcp} ${mcpServer(call.tool)}` : KIND_LABEL[kind]
+    const label = kind === 'mcp' ? `${say().kinds.mcp} ${mcpServer(call.tool)}` : say().kinds[kind]
     const seen = counts.get(label)
     counts.set(label, { kind, count: (seen?.count ?? 0) + 1 })
   }
@@ -190,12 +180,6 @@ export function groupRow(look: Look, calls: readonly Call[]) {
     <Text color={palette[kind]}>{label}</Text>,
     <Text color={palette.muted}>{` ${count}`}</Text>,
   ])
-
-  if (look.svg !== undefined) {
-    const lead = [...counts.values()].sort((a, b) => b.count - a.count)[0]?.kind ?? 'other'
-
-    return iconRow(look, { Svg: look.svg, kind: lead, calls, line: <Text wrap="truncate-end">{parts}</Text> })
-  }
 
   return stack(
     look,

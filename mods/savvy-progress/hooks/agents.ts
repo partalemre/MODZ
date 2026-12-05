@@ -45,25 +45,36 @@ export function planStepOf(plan: unknown): PlanStep | undefined {
 // Helpers the main loop sends out just before it moves the plan on (it often moves it in its next message) serve the
 // step it moved to. Only a move within MOVE_GRACE_MS of the launch counts: a step ticked off later was the helper's own.
 // A plan that no longer holds a helper's step was replaced by a new one: launched just before, the helper serves the
-// new plan's step under way; launched long before, it serves no step of this plan, and saying the old one ("Adım 2/7"
-// beside a plan of four) contradicted the plan on screen. The same list when nothing moves.
+// new plan's step under way (until one is under way it keeps its own, so the next update can re-home it); launched
+// long before, it serves no step of this plan, and saying the old one ("Adım 2/7" beside a plan of four) contradicted
+// the plan on screen. A kept step is renumbered where the plan now holds it. The same list when nothing moves.
 export const MOVE_GRACE_MS = 2 * 60_000
+
+type PlanRow = { subject?: unknown; status?: unknown }
+
+type PlanNow = { steps: readonly PlanRow[]; current: PlanStep | undefined; now: number }
+
+function servedStep(run: AgentRun, { steps, current, now }: PlanNow): PlanStep | undefined {
+  const own = run.planStep
+  if (run.status !== 'running' || own === undefined) return own
+  const isEarly = now - run.startedAt <= MOVE_GRACE_MS
+  const index = steps.findIndex(one => one?.subject === own.subject)
+  if (index === -1) {
+    if (!isEarly || steps.length === 0) return undefined
+    return current ?? own
+  }
+  if (steps[index]?.status === 'completed' && isEarly && current !== undefined) return current
+
+  return own.at === index + 1 && own.of === steps.length ? own : { subject: own.subject, at: index + 1, of: steps.length }
+}
 
 export function movedOn(list: AgentRun[], plan: unknown, now: number): AgentRun[] {
   const current = planStepOf(plan)
-  const steps = Array.isArray(plan) ? (plan as { subject?: unknown; status?: unknown }[]) : []
-  const isEarly = (run: AgentRun): boolean => now - run.startedAt <= MOVE_GRACE_MS
-  const served = (run: AgentRun): PlanStep | undefined => {
-    const own = run.planStep
-    if (run.status !== 'running' || own === undefined) return own
-    const kept = steps.find(one => one?.subject === own.subject)
-    if (kept === undefined) return isEarly(run) ? current : undefined
+  const steps: readonly PlanRow[] = Array.isArray(plan) ? plan : []
+  const next = list.map(run => servedStep(run, { steps, current, now }))
+  if (next.every((step, i) => step === list[i]?.planStep)) return list
 
-    return kept.status === 'completed' && isEarly(run) && current !== undefined ? current : own
-  }
-  if (list.every(run => served(run) === run.planStep)) return list
-
-  return list.map(run => (served(run) === run.planStep ? run : { ...run, planStep: served(run) }))
+  return list.map((run, i) => (next[i] === run.planStep ? run : { ...run, planStep: next[i] }))
 }
 
 export function addRun(list: AgentRun[], spawn: Spawn): AgentRun[] {

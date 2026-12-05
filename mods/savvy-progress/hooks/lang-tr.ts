@@ -142,7 +142,7 @@ export const tr: Strings = {
   stripUsed: n => `%${n} kullanıldı`,
   stripHelpers: n => `${n} yardımcı ajan çalışıyor`,
   andMore: (first, n) => `${first} ve ${n} iş daha`,
-  stripPanel: 'modz',
+  stripPanel: 'Paneli aç',
   stripTeamPress: 'Ekip mesajları',
   stripDays: ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'],
   stripResting: { sleeping: 'uyuyor', working: 'çalışıyor', happy: 'keyifli', worried: 'tedirgin' },

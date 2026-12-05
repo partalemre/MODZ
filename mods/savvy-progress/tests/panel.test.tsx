@@ -8,6 +8,16 @@ import { test, PANE, SECOND, SURFACES, finish, measure, setup, spawn, threeRunni
 const MINUTE = 60 * SECOND
 const TASKS = [1, 2, 3, 4].map(n => ({ title: `Task ${n}`, tier: 'medium' }))
 
+// Every write of the agent list keeps a2 as the roster adopts a run the spawn gave no agent id: the row keeps the
+// tool call's id, the agent id stays its own.
+const ADOPTER = {
+  name: 'adopter',
+  register(on: any) {
+    on('state.set', { plugin: 'savvy-progress', key: 'agents' }, async (_: any, e: any, next: any) =>
+      next({ ...e, value: (e.value as { id: string }[]).map(a => (a.id === 'a2' ? { ...a, id: 'toolu-a2' } : a)) }))
+  },
+}
+
 for (const surface of SURFACES) {
   const mount = ($: any) => $.ui.mount({ ...PANE, surface })
   // Every word the person can read: native text and labels, on both surfaces (the drawings carry none).
@@ -31,7 +41,7 @@ for (const surface of SURFACES) {
     expect((await ui.find({ key: 'new-task' }))?.props?.label).toBe('＋ Yeni görev')
     // Only crabs are drawn (the two agents', the two planned tasks' dim ones), the running one's live dot and the
     // finished one's tick beside its result, never a header picture.
-    if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' })).map((d: any) => d.props.alt).sort()).toEqual(['Mako · genel iş', 'Pip · genel iş', 'bitti', 'genel iş · medium', 'genel iş · medium', 'çalışıyor'])
+    if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' })).map((d: any) => d.props.alt).sort()).toEqual(['Mako · genel iş', 'Pip · genel iş', 'bitti', 'genel iş', 'genel iş', 'çalışıyor'])
     else expect(await ui.findAll({ type: 'Svg' })).toHaveLength(0)
   })
 
@@ -59,7 +69,9 @@ for (const surface of SURFACES) {
     expect(seen).not.toContain('xhigh')
     // The open card does not say them a second time.
     await ui.press({ key: 'open-a1' })
-    expect((await words(ui)).match(/Opus 5\.5 · çok derin düşünme\n/g)?.length).toBe(seen.match(/Opus 5\.5 · çok derin düşünme\n/g)?.length)
+    const said = (text: string): number => text.split('Opus 5.5 · çok derin düşünme').length - 1
+    expect(said(seen)).toBeGreaterThan(0)
+    expect(said(await words(ui))).toBe(said(seen))
   })
 
   test(`${surface}: an open running card sends a message to that agent and adds it to the conversation`, async ($, on) => {
@@ -97,6 +109,16 @@ for (const surface of SURFACES) {
     expect(world.calls.find(call => call.tool === 'TaskStop')).toMatchObject({ task_id: 'a2' })
     expect(world.toasts).toContain('Durdurma istendi')
   })
+
+  test(`${surface}: a run adopted under its spawn's id is stopped by its agent id`, { plugins: [ADOPTER] }, async ($, on) => {
+    const { world } = await setup($, on)
+    await threeRunning($)
+    const ui = await mount($)
+    await ui.press({ key: 'open-toolu-a2' })
+    await ui.press({ key: 'stop-toolu-a2' })
+    expect(world.calls.find(call => call.tool === 'TaskStop')).toMatchObject({ task_id: 'a2' })
+  })
+
 
   test(`${surface}: a refused stop says so; a finished row's card has no stop but takes a follow-up`, async ($, on) => {
     const { world } = await setup($, on, { refuse: ['TaskStop'] })

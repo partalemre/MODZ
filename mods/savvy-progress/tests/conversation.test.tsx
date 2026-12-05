@@ -2,6 +2,7 @@ import { expect } from 'claude-code/testing'
 
 import { setLang } from '../hooks/i18n'
 import { modelLine } from '../hooks/pane-svg'
+import { factsOf, metaOf } from '../hooks/rows'
 import type { AgentRun } from '../types'
 import { test, PANE, SECOND, SURFACES, pageText, setup, spawn, tool } from './fixtures'
 
@@ -100,4 +101,9 @@ test('a model the spawn did not name is left out, never drawn as "—"', () => {
   expect(modelLine(run({ model: 'inherit' }))).toBe('')
   expect(modelLine(run({ effort: 'high' }))).toBe('derin düşünme')
   expect(modelLine(run({ model: 'claude-opus-5-5', effort: 'high', round: 2 }))).toBe('Opus 5.5 · derin düşünme · tur 2')
+})
+
+test('the row names a model only once it is known, and the terminal line says it last', () => {
+  expect(factsOf(run({ effort: 'high', round: 2 }), 0).map(([label]) => label)).not.toContain('model')
+  expect(metaOf(run({ model: 'claude-opus-5-5', effort: 'high' }), 0)).toBe('süre 0:00 · maliyet ≈$0,00 · model Opus 5.5 · derin düşünme')
 })

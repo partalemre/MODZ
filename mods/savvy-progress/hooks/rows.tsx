@@ -12,7 +12,7 @@ import { stuckOf } from './insight'
 import type { Stuck } from './insight'
 import { costText } from './pricing'
 import { picture } from './pane-motion'
-import { CARD_CRAB, CRAB, OUTCOME, PULSE, cardCrabSvg, crabSvg, modelLine, outcomeSvg, plannedLine, pulseSvg, stepsOf } from './pane-svg'
+import { CARD_CRAB, CRAB, OUTCOME, PULSE, cardCrabSvg, crabSvg, hasModelName, modelLine, outcomeSvg, plannedLine, pulseSvg, stepsOf } from './pane-svg'
 import { doneOf } from './kit/plain'
 import { jobWord, plainLang, t, tradeWord } from './i18n'
 import { dressOf, plannedTierOf } from './tiers'
@@ -86,12 +86,13 @@ const courierSay = (a: AgentRun): ReturnType<typeof sayOf> | null => (a.status =
 /**
  * Its model with its thinking level, its time, cost and steps, each a quiet label with its value:
  * [["model", "Opus 5.5 · orta düşünme"], ["süre", "3:28"], ["maliyet", "≈$0,08"], ["adım", "12"]]. A courier's own
- * model is not its outside worker's (the line under its name says that one), so it has none here.
+ * model is not its outside worker's (the line under its name says that one), so it has none here. Until the model
+ * is named the fact waits: "model derin düşünme" would read as a model called that.
  */
 export function factsOf(a: AgentRun, at: number): [label: string, value: string][] {
   const s = t()
   const cost = costText(a)
-  const model = a.outside ? '' : modelLine(a)
+  const model = a.outside || !hasModelName(a) ? '' : modelLine(a)
   const facts: [string, string][] = model ? [[s.modelWord, model]] : []
   facts.push([s.time.toLocaleLowerCase(), fmtTime(elapsed(a, at))])
   if (cost) facts.push([s.cost.toLocaleLowerCase(), cost])
@@ -99,8 +100,15 @@ export function factsOf(a: AgentRun, at: number): [label: string, value: string]
   return facts
 }
 
-/** The facts as one line of words, for a surface that reads them aloud or a test: "süre 3:28 · maliyet ≈$0,08". */
-export const metaOf = (a: AgentRun, at: number): string => factsOf(a, at).map(f => f.join(' ')).join(' · ')
+/**
+ * The facts as one line of words for the terminal's single cut line: "süre 3:28 · maliyet ≈$0,08 · model Opus 5.5".
+ * The model goes last there, so a narrow pane cuts it rather than the time and cost.
+ */
+export const metaOf = (a: AgentRun, at: number): string => {
+  const facts = factsOf(a, at)
+  const [first, ...rest] = facts
+  return (first?.[0] === t().modelWord ? [...rest, first] : facts).map(f => f.join(' ')).join(' · ')
+}
 
 // The facts side by side, each label quiet and its value plain; on a narrow pane they wrap as whole items.
 function factsTree(ui: Ui, a: AgentRun, ctx: RowContext) {
@@ -202,13 +210,13 @@ export function plannedRow(ui: Ui, p: Planned, ctx: Pick<RowContext, 'isDesktop'
   const tier = plannedTierOf(p.tier)
   // A planned task waits in the costume it will work in.
   const trade = tradeOfTask({ type: '', description: p.title })
-  const crab = { source: crabSvg({ ...dressOf({ type: `savvy-${tier}`, trade }), isDim: true }), alt: `${t().trades[trade]} · ${tier}`, width: CRAB.w, height: CRAB.h }
+  const crab = { source: crabSvg({ ...dressOf({ type: `savvy-${tier}`, trade }), isDim: true }), alt: t().trades[trade], width: CRAB.w, height: CRAB.h }
   return (
     <Box key={`plan-${p.n}`} flexDirection="row" columnGap={ctx.isDesktop ? 2 : 1}>
       {ctx.isDesktop ? picture(ui, { key: 'crab', at: `plan-crab-${p.n}`, pic: crab }) : <Text dimColor>○</Text>}
       <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
         <Text dimColor>{`${p.n}. ${p.title}`}</Text>
-        <Text dimColor>{[tier, plannedLine(p)].filter(Boolean).join(' · ')}</Text>
+        {plannedLine(p) === '' ? null : <Text dimColor>{plannedLine(p)}</Text>}
       </Box>
     </Box>
   )

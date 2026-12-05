@@ -1,4 +1,5 @@
 import { t } from './i18n'
+import { BRAND_W, PANEL } from './strip-brand'
 import { buttonW, chipWidth, FACT_GAP } from './strip-chips'
 import type { Chip } from './strip-chips'
 import type { Drawing, TeamArt, Tier } from './strip-team'
@@ -8,9 +9,10 @@ import type { Drawing, TeamArt, Tier } from './strip-team'
 
 /**
  * `rank` 0 never leaves the row; when it is tight the highest rank leaves first. `isNoteKept`: the note is the point.
- * `art`: a fact that draws itself (the teammate), at the width `tier` names.
+ * `art`: a fact that draws itself (the teammate), at the width `tier` names. `isMarked`: the way to the panel has room
+ * for the pixel wordmark beside its button.
  */
-export type Slot = { chip: Chip; rank: number; isNoteKept?: boolean; press: () => unknown; art?: TeamArt; tier?: Tier }
+export type Slot = { chip: Chip; rank: number; isNoteKept?: boolean; press: () => unknown; art?: TeamArt; tier?: Tier; isMarked?: boolean }
 
 const withoutNote = (slot: Slot): Slot => {
   const { note: _dropped, ...chip } = slot.chip
@@ -59,5 +61,17 @@ function withTeam(slots: readonly Slot[], width: number): Slot[] {
   return slots.flatMap(slot => (slot === team ? [{ ...team, tier }] : row.filter(kept => kept.chip.id === slot.chip.id)))
 }
 
-/** The facts that fit `width` px, in order: the teammate in the room left, side notes, then whole facts by rank. */
-export const fitRow = (slots: readonly Slot[], width: number): Slot[] => withTeam(slots, width)
+const shapeOf = (row: readonly Slot[]): string => row.map(slot => `${slot.chip.id}:${slot.tier ?? ''}:${slot.chip.note ?? ''}`).join()
+
+/**
+ * The facts that fit `width` px, in order: the teammate in the room left, side notes, then whole facts by rank. The
+ * wordmark beside the way to the panel is identity, the facts are information: it shows only when it takes nothing.
+ */
+export function fitRow(slots: readonly Slot[], width: number): Slot[] {
+  const bare = withTeam(slots, width)
+  if (!slots.some(slot => slot.chip.id === PANEL)) return bare
+  const marked = withTeam(slots, width - BRAND_W)
+  if (shapeOf(marked) !== shapeOf(bare)) return bare
+
+  return marked.map(slot => (slot.chip.id === PANEL ? { ...slot, isMarked: true } : slot))
+}

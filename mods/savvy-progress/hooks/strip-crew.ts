@@ -4,6 +4,8 @@ import { fmtCost, modelName } from './format'
 import { jobWord, t } from './i18n'
 import { lookOf } from './identity'
 import { outsideWords } from './outside'
+import { hasModelName } from './pane-svg'
+import { isPriced } from './pricing'
 import { thoughtOf } from './row-acts'
 import { cardSvg, hoverPair } from './strip-card'
 import type { Box, CardLine, Target } from './strip-card'
@@ -89,15 +91,19 @@ export function minutesText(ms: number): string {
 }
 
 // Cost in tenths of a dollar: a helper's cost grows with every answer, the card's words only now and then.
+// Under a tenth it is "<$0.10", never "$0.00" for a helper that is spending.
 const TENTHS = 10
-export const roughCost = (usd: number): string => fmtCost(Math.round(usd * TENTHS) / TENTHS)
+export const roughCost = (usd: number): string => {
+  const rounded = Math.round(usd * TENTHS) / TENTHS
+  return usd > 0 && rounded === 0 ? `<${fmtCost(1 / TENTHS)}` : fmtCost(rounded)
+}
 
 function linesOf(h: Helper, now: number): CardLine[] {
   const { run } = h
   const words = outsideWords(run, t())
   const card = t().stripCard
   // An outside worker's name already says who it is ("ChatGPT"); a Claude helper's adds its model and effort.
-  const head = words === undefined ? [lookOf(run).name, modelName(run.model), run.effort === undefined ? '' : effortWord(run.effort)].filter(Boolean).join(' · ') : lookOf(run).name
+  const head = words === undefined ? [lookOf(run).name, hasModelName(run) ? modelName(run.model) : '', run.effort === undefined ? '' : effortWord(run.effort)].filter(Boolean).join(' · ') : lookOf(run).name
   // One the person stopped did not fail (pane-data.ts counts them apart too).
   const leaving = run.status !== 'failed' ? card.ended : run.endReason === 'aborted' ? card.stopped : card.failed
   const doing = isLeaving(h) ? leaving : (words?.state ?? t().rowDoing[run.lastKind ?? 'other'])
@@ -111,7 +117,8 @@ function linesOf(h: Helper, now: number): CardLine[] {
     { label: card.task, text: run.outside?.task ?? run.description, max: CARD.task },
     { label: card.doing, text: doing, max: CARD.doing },
     { label: card.time, text: minutesText((run.endedAt ?? now) - run.startedAt) },
-    { label: card.cost, text: roughCost(run.costUsd) },
+    // A model with no price has no cost to say (pricing.ts).
+    ...(isPriced(run.model) ? [{ label: card.cost, text: roughCost(run.costUsd) }] : []),
   ]
 }
 

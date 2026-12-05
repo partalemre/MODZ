@@ -1,5 +1,5 @@
 import type { AgentRun, Flow, Job, TrackedTask } from '../types'
-import { plannedOf } from './flow'
+import { plannedOf, UNTITLED } from './flow'
 import { norm } from './format'
 import { t } from './i18n'
 import { crewCountOf } from './pane-data'
@@ -66,6 +66,8 @@ const ratioOf = ({ done, credit, total, isFinished }: Progress): number | null =
   return ratio > 0 ? ratio : null
 }
 
+const helpersOf = (list: AgentRun[]): AgentRun[] => list.filter(a => a.isMain !== true)
+
 export const jobAgents = (input: JobInput): AgentRun[] => {
   const { job } = input
   if (!job || job.isHidden) return []
@@ -99,7 +101,8 @@ function reportView(f: Flow, list: AgentRun[], input: JobInput): JobView {
   const done = f.isFinished ? f.total : Math.min(f.done, f.total)
   return {
     source: 'report',
-    title: f.title,
+    // A report that never named its job is titled by its helpers, never by the flow's internal name.
+    title: f.title === UNTITLED ? agentsTitle(list, input.job?.asked) : f.title,
     label: reportLabel(f, running.length),
     ratio: ratioOf({ done: f.done, credit, total: f.total, isFinished: f.isFinished }),
     isEstimate: credit.isEstimate && !f.isFinished,
@@ -109,7 +112,8 @@ function reportView(f: Flow, list: AgentRun[], input: JobInput): JobView {
     active: f.isFinished ? 0 : Math.max(0, Math.round(launched * f.total) - done),
     isFinished: f.isFinished,
     isWorking: running.length > 0,
-    crew: input.agents.length + plannedOf(f, input.agents).length,
+    // This job's helpers (every one known when no job tracks them), never the main loop's own row or earlier jobs'.
+    crew: helpersOf(input.job ? list : input.agents).length + plannedOf(f, input.agents).length,
     failed: 0,
   }
 }

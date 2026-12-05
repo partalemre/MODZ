@@ -39,6 +39,8 @@ test('desktop: Neon’s open card says where it runs, and that stopping leaves A
   const seen = await pageText(ui)
   expect(seen).toContain('Çalıştığı yer: Antigravity · model pro')
   expect(seen).toContain('Durdurursan yalnız Claude yardımcısı durur; Antigravity penceresindeki iş sürer')
+  // Its row names only the outside worker, so the card's quiet foot says its own Claude model.
+  expect(seen).toMatch(/Opus 5\.5 · [^\n]*hafıza/)
 })
 
 // Reads this mod's hub card, as the hub does.

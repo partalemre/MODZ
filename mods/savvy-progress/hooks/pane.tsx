@@ -63,9 +63,11 @@ async function requestStop($: StopNoun, agentId: string): Promise<boolean> {
   return ran.deny === undefined
 }
 
-async function stopAgent($: EngineInterface, agentId: string): Promise<void> {
+// The row's id is the spawn's tool call for a run the roster adopted later; TaskStop needs the agent's own id.
+async function stopAgent($: EngineInterface, id: string): Promise<void> {
   try {
-    const isStopped = await requestStop($ as unknown as StopNoun, agentId)
+    const run = (await read($, agents)).find(a => a.id === id)
+    const isStopped = await requestStop($ as unknown as StopNoun, run?.agentId ?? id)
     $.ui.toast(isStopped ? t().stopAsked : t().stopRefused)
   } catch (error) {
     $.ui.log(`savvy-progress: stop failed (${String(error)})`, { to: 'debug' })

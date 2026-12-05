@@ -8,6 +8,7 @@ import { attentionOf } from './insight'
 import type { Attention } from './insight'
 import { shareNumber, shareOf } from './limit'
 import { crewOf, isMain } from './main-run'
+import { isPriced } from './pricing'
 import type { HomeMark } from './mood-svg'
 import type { CrewCount } from './strings'
 
@@ -83,10 +84,12 @@ const spentOf = (d: PaneData, crew: AgentRun[]): string => {
   const whose = crew.length > 0 ? crew : d.list
   if (whose.length === 0) return ''
   const sum = totals(whose, d.at)
-  const share = shareOf(sum.cost, d.limit)
+  // With no priced model among them there is no cost to say, and so no share of the allowance (pricing.ts).
+  const isPricedSum = whose.some(a => isPriced(a.model))
+  const share = isPricedSum ? shareOf(sum.cost, d.limit) : null
   const parts = [
     `${s.time.toLocaleLowerCase()} ${fmtTime(sum.time)}`,
-    `${s.cost.toLocaleLowerCase()} ≈${fmtCost(sum.cost)}`,
+    isPricedSum ? `${s.cost.toLocaleLowerCase()} ≈${fmtCost(sum.cost)}` : '',
     `${fmtTokens(sum.tokens)} ${s.tokensWord}`,
     share === null ? '' : s.shareUsed(`≈${s.pct(shareNumber(share))}`),
   ]

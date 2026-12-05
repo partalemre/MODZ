@@ -3,6 +3,7 @@ import { test } from './fixtures'
 
 import { setLang } from '../hooks/i18n'
 import { readingOf, shareNumber, shareOf, trackLimit } from '../hooks/limit'
+import { headOf } from '../hooks/pane-data'
 
 // These words are the Turkish ones (MODZ_LANG=tr).
 setLang('tr')
@@ -17,6 +18,12 @@ test('no share until the window moved half a point on real spend', () => {
 test('an agent gets the session rate times its own dollars', () => {
   const track = trackLimit(trackLimit(null, at(20, 0)), at(23.5, 1))
   expect(shareOf(0.56, track)?.toFixed(2)).toBe('1.96')
+})
+
+test('a share past the whole window is no share: the rate was wrong', () => {
+  const track = trackLimit(trackLimit(null, at(20, 0)), at(23.5, 1))
+  expect(shareOf(28, track)?.toFixed(0)).toBe('98')
+  expect(shareOf(30, track)).toBe(null)
 })
 
 test('a reset window starts a new base and keeps the rate it learned', () => {
@@ -37,4 +44,11 @@ test('shares read as <0.1, one decimal under 10, whole points above', () => {
   expect(shareNumber(0.04)).toBe('<0,1')
   expect(shareNumber(3.44)).toBe('3,4')
   expect(shareNumber(12.6)).toBe('13')
+})
+
+test('the Agents head says no cost and no share when no helper has a priced model', () => {
+  const run = (model: string) => ({ id: model, agentId: model, type: 'general-purpose', description: 'x', model, status: 'done', startedAt: 0, endedAt: 1000, contextTokens: 0, contextMax: 1, tokens: 5, costUsd: 0, steps: 1, round: 1, toolCount: 1 })
+  const head = (model: string) => headOf({ list: [run(model)], running: [], at: 2000, limit: null } as never).spent
+  expect(head('some-unpriced-model')).not.toContain('$')
+  expect(head('claude-opus-5-5')).toContain('$')
 })

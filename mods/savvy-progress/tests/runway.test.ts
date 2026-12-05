@@ -1,7 +1,7 @@
 import { expect } from 'claude-code/testing'
 
 import { runwayOf } from '../hooks/runway'
-import { fitRow } from '../hooks/strip'
+import { fitRow, withPace } from '../hooks/strip'
 import { test } from './fixtures'
 
 const HOUR = 3_600_000
@@ -31,4 +31,21 @@ test('strip: a tight row drops side notes, then whole facts by rank; the way to 
   const tight = fitRow(slots, 300)
   expect(tight.map(one => one.chip.id)).toEqual(['cost', 'modz'])
   expect(tight[0]?.chip.note).toBeUndefined()
+})
+
+test('strip: the wordmark beside the way to the panel gives way before any fact or note', async () => {
+  const slots = [{ chip: { id: 'cost', label: 'cost', value: '12345', note: 'last turn' }, rank: 1, press: () => undefined }, { chip: { id: 'modz', label: 'Open panel', value: '' }, rank: 0, press: () => undefined }]
+  const roomy = fitRow(slots, 2000)
+  expect(roomy.find(one => one.chip.id === 'modz')?.isMarked).toBe(true)
+  // The narrowest row that still says the note has no room left for the mark.
+  const narrowest = [...Array(2000).keys()].find(width => fitRow(slots, width)[0]?.chip.note === 'last turn') ?? 0
+  const tight = fitRow(slots, narrowest)
+  expect(tight[0]?.chip.note).toBe('last turn')
+  expect(tight.find(one => one.chip.id === 'modz')?.isMarked).toBeUndefined()
+})
+
+test('strip: a measured run-out moment counts only before the allowance resets', () => {
+  const run = { kind: 'five_hour', percent: 60, resetsAt: 1000, endsAt: null }
+  expect(withPace([run], { window: 'five_hour', fullAt: 900 })[0]?.endsAt).toBe(900)
+  expect(withPace([run], { window: 'five_hour', fullAt: 1100 })[0]?.endsAt).toBe(null)
 })

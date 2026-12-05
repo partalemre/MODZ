@@ -3,7 +3,7 @@ import type { EngineInterface, On, Register } from 'claude-code'
 
 import { hasRunningAgent, isShown, planState, STALE_MS } from './freshness'
 import { withoutRestored } from './carry'
-import { wireCarry } from './carry-hooks'
+import { leavePlan, wireCarry } from './carry-hooks'
 import { wireFinish } from './finish-hooks'
 import { HUB_PANE, hubOf, isShowing } from './hub'
 import type { CurrentStep, HubShown } from './hub'
@@ -135,7 +135,9 @@ async function afterFile($: EngineInterface, call: Call): Promise<void> {
   const path = call.file_path ?? call.notebook_path
   if (typeof path !== 'string') return
   if (EDIT_TOOLS.includes(call.tool)) await onCurrent($, track => addFile(track, relative(path)))
-  if (!mayHoldPlan(path)) return
+  // A helper reading a plan (another chat's, one it reviews) does not make it this chat's plan; one it writes does.
+  const isHelperRead = call.agentId !== undefined && !EDIT_TOOLS.includes(call.tool)
+  if (isHelperRead || !mayHoldPlan(path)) return
   try {
     await offerDoc($, fileDoc(path, await $.fs.read(path)))
   } catch (error) {
@@ -241,6 +243,7 @@ function lifecycle(on: On): void {
 
   on('session.end', async ($, e, next) => {
     if (e.reason === 'clear') await reset($)
+    else await leavePlan($, e.sessionId)
 
     return next(e)
   }).catch(($, e, next) => next(e))

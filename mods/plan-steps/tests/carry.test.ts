@@ -1,15 +1,16 @@
 import { expect, test } from 'claude-code/testing'
 
-import { ALL_DONE, carried, clear, compact, HOUR, hub, kept, MIN, modz, seen, START, todos, UNDER_WAY, world } from './world'
+import { ALL_DONE, carried, clear, compact, exit, HOUR, hub, kept, MIN, modz, seen, START, todos, UNDER_WAY, world } from './world'
 import type { Status } from './world'
 
-test('an open plan is kept per project with its steps, and dropped once every step is done', { plugins: [modz] }, async ($: any, on: any) => {
+test('an open plan is kept per session with its project and steps, and dropped once every step is done', { plugins: [modz] }, async ($: any, on: any) => {
   await world($, on)
   await $.tool.call(UNDER_WAY)
   expect(kept()).toEqual({
     title: 'task list',
     steps: [{ title: 'Write the types', status: 'completed' }, { title: 'Draw the band', status: 'in_progress' }, { title: 'Write the README', status: 'pending' }],
     at: START,
+    root: '/w',
   })
 
   await seen.clock.advance(5 * MIN)
@@ -79,6 +80,17 @@ test('a /clear keeps how far a plan with its own document had got', { plugins: [
   expect(await hub($)).toBe('1 of 3 steps')
 })
 
+test('a helper reading a plan file does not make it this chat\'s plan', { plugins: [modz] }, async ($: any, on: any) => {
+  on('fs.read', () => ({ value: '# Plan\n### Task 1: Parse\n### Task 2: Draw\n### Task 3: Ship\n### Task 4: Tell\n' }))
+  await world($, on)
+  await $.tool.call({ tool: 'Read', file_path: '/w/docs/plans/other.md', agentId: 'helper-1' })
+  expect(await hub($)).toBe('')
+  expect(kept()).toBeUndefined()
+
+  await $.tool.call({ tool: 'Read', file_path: '/w/docs/plans/other.md' })
+  expect(await hub($)).toBe('4 steps · not started')
+})
+
 test('a /clear with the plan finished brings nothing back', { plugins: [modz] }, async ($: any, on: any) => {
   await world($, on)
   await $.tool.call(ALL_DONE)
@@ -87,16 +99,52 @@ test('a /clear with the plan finished brings nothing back', { plugins: [modz] },
   expect(await carried($)).toBeUndefined()
 })
 
-const seeded = (at: number, status: Status = 'pending') => ({
-  plans: { '/w': { title: 'PLAN.md', steps: [{ title: 'Parse', status: 'completed' }, { title: 'Draw', status }], at } },
+const PARSE_DRAW = (status: Status) => [{ title: 'Parse', status: 'completed' }, { title: 'Draw', status }]
+// `isOpenElsewhere`: the session that made the plan still runs, in another chat.
+const seeded = (at: number, status: Status = 'pending', isOpenElsewhere = false) => ({
+  plans: { old: { title: 'PLAN.md', steps: PARSE_DRAW(status), at, root: '/w', ...(isOpenElsewhere ? {} : { endedAt: at }) } },
 })
 
-test('a new session in the project gets a young open plan back', { plugins: [modz] }, async ($: any, on: any) => {
+test('a new session in the project gets the young open plan of a session that ended', { plugins: [modz] }, async ($: any, on: any) => {
   await world($, on, { store: seeded(START - 2 * HOUR) })
   const { text } = await carried($)
   expect(text).toContain('earlier session')
   expect(text).toContain('Plan: PLAN.md, 1 of 2 steps done')
   expect(await hub($)).toBe('1 of 2 steps · waiting')
+  expect(Object.keys(seen.store.plans as object)).toEqual(['s1'])
+  expect(kept()).toMatchObject({ at: START - 2 * HOUR, root: '/w' })
+  expect(kept().endedAt).toBeUndefined()
+})
+
+test('another chat still open in the same project keeps its plan to itself', { plugins: [modz] }, async ($: any, on: any) => {
+  // Its plan as the store holds it now, and as it held it before plans had owners (by project alone).
+  const live = seeded(START - 2 * HOUR, 'pending', true).plans.old
+  await world($, on, { store: { plans: { old: live, '/w': live } } })
+  expect(await carried($)).toBeUndefined()
+  expect(await hub($)).toBe('')
+
+  await $.tool.call(UNDER_WAY)
+  // The other chat moves its plan meanwhile; written under the project alone, as the store once was, too.
+  const other = { title: 'PLAN.md', steps: PARSE_DRAW('in_progress'), at: START, root: '/w' }
+  const plans = seen.store.plans as Record<string, unknown>
+  seen.store.plans = { ...plans, old: other, '/w': other }
+  await clear($)
+  expect(await hub($)).toBe('1 of 3 steps')
+  expect((seen.store.plans as any).old).toEqual(other)
+})
+
+test('a plan kept by project alone, before plans had owners, is nobody\'s to take', { plugins: [modz] }, async ($: any, on: any) => {
+  await world($, on, { store: { plans: { '/w': { title: 'PLAN.md', steps: PARSE_DRAW('pending'), at: START - HOUR } } } })
+  expect(await carried($)).toBeUndefined()
+})
+
+test('a session that ends leaves its open plan for the next one in the project', { plugins: [modz] }, async ($: any, on: any) => {
+  await world($, on)
+  await $.tool.call(UNDER_WAY)
+  expect(kept().endedAt).toBeUndefined()
+  await seen.clock.advance(MIN)
+  await exit($)
+  expect(kept().endedAt).toBe(START + MIN)
 })
 
 test('a plan older than a day stays out', { plugins: [modz] }, async ($: any, on: any) => {
@@ -116,9 +164,9 @@ test('a resumed conversation already holds its plan, so nothing comes back', { p
 })
 
 test('another project\'s plan older than a day is pruned when this one is kept', { plugins: [modz] }, async ($: any, on: any) => {
-  await world($, on, { store: { plans: { '/old': { title: 'PLAN.md', steps: [{ title: 'Parse', status: 'pending' }], at: START - 25 * HOUR } } } })
+  await world($, on, { store: { plans: { old: { title: 'PLAN.md', steps: [{ title: 'Parse', status: 'pending' }], at: START - 25 * HOUR, root: '/old' } } } })
   await $.tool.call(UNDER_WAY)
-  expect(Object.keys(seen.store.plans as object)).toEqual(['/w'])
+  expect(Object.keys(seen.store.plans as object)).toEqual(['s1'])
 })
 
 test('the model\'s first new task replaces a task list brought back from disk', { plugins: [modz] }, async ($: any, on: any) => {

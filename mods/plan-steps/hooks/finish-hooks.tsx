@@ -120,9 +120,9 @@ async function markDone($: EngineInterface, signature: string): Promise<void> {
   await update($, dismissedAtom, () => signature)
   if ((await read($, carriedAtom)) !== null) await update($, carriedAtom, () => null)
   try {
-    const root = await $.session.root()
+    const session = await $.session.id()
     const plans = plansOf(await $.store.get(STORE_KEY))
-    if (plans[root] !== undefined) await $.store.set(STORE_KEY, withoutPlan(plans, root))
+    if (plans[session] !== undefined) await $.store.set(STORE_KEY, withoutPlan(plans, session))
   } catch (error) {
     $.ui.log(`plan-steps: could not drop the kept plan (${reason(error)})`, { to: 'debug' })
   }

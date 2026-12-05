@@ -70,13 +70,13 @@ No card for a subagent's turn, an interrupted turn, a turn that did not touch th
 
 ## Keeping the plan across /clear and compaction
 
-An open plan is saved on disk (the plugin's own store), one per project folder, with its steps and their status. It is removed once every step is done or you mark it done, and it is not brought back once it is older than 24 hours (the time of its last change).
+An open plan is saved on disk (the plugin's own store), one per session, with its project folder, its steps and their status. Two chats open in the same project each keep their own plan and never take the other's. It is removed once every step is done or you mark it done, and it is not brought back once it is older than 24 hours (the time of its last change).
 
 When the conversation no longer holds the plan, it gets one short section in the system prompt with the plan's name, how many steps are done, and the open steps:
 
 - after a compaction (`/compact` or automatic) of the main conversation,
 - after `/clear`,
-- in a new session in the same project, before anything was said.
+- in a new session in the same project, before anything was said, once the session that made the plan has ended (you closed it or it exited). A session that crashed never says it ended, so its plan is not passed on.
 
 After `/clear` or in a new session the plan also comes back to the pane, the status line and the MODZ panel. The section is written once per such event and stays the same on each request after it, so the prompt cache keeps working. It is dropped when the plan is finished, marked done, or replaced by a different plan. It is never added for a finished plan. A worktree counts as its own project, so parallel worktrees keep separate plans.
 
@@ -86,7 +86,7 @@ The mod watches tool calls and reads no model output.
 
 - **Task list:** `TodoWrite`, or `TaskCreate` and `TaskUpdate`, with each item's pending, in-progress or completed status. A subagent's own `TodoWrite` is ignored. On the desktop app's Code tab Claude keeps the list with the app's own tool (`update_plan`) instead; that list counts the same way, and the app's wrap-up checks it off.
 - **Approved plan:** the plan text that `ExitPlanMode` returns once you approve it.
-- **Plan file:** a markdown file Claude reads or writes. `docs/**/plans/*.md`, `PLAN.md` and `*.plan.md` always count. Any other `.md` counts only if it has `### Task N:` or `## Step N` headings or at least 3 checkboxes, and it never replaces a named plan file or an approved plan. When the file is edited it is parsed again, so ticked boxes show up.
+- **Plan file:** a markdown file Claude reads or writes (a helper agent's read does not count: it may be reviewing another chat's plan). `docs/**/plans/*.md`, `PLAN.md` and `*.plan.md` always count. Any other `.md` counts only if it has `### Task N:` or `## Step N` headings or at least 3 checkboxes, and it never replaces a named plan file or an approved plan. When the file is edited it is parsed again, so ticked boxes show up.
 
 If both a plan document and a task list exist, the document's steps lead and the tasks give their status, matched by number (`Task 3: ...`) or by shared words. If the tasks match fewer than half of the steps, the task list is shown instead, since that is the live work.
 

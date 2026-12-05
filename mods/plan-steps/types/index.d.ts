@@ -44,10 +44,11 @@ export type StepTrack = {
   agents: AgentRun[]
 }
 
-// A plan kept on disk ($.store, key `plans`, one entry per project root) so it outlives /clear, a
+// A plan kept on disk ($.store, key `plans`, one entry per session id) so it outlives /clear, a
 // compaction or the session; `at` is when its steps last changed.
 export type StoredStep = { title: string; status: StepStatus }
-export type StoredPlan = { title: string; steps: StoredStep[]; at: number }
+// `root` is the session's project; `endedAt` is set once that session ended, and only then may another take it.
+export type StoredPlan = { title: string; steps: StoredStep[]; at: number; root: string; endedAt?: number }
 
 // The system prompt section that carries an open plan into a conversation that no longer holds it,
 // frozen when it was armed so the prompt cache stays warm; `signature` names the plan it speaks for.

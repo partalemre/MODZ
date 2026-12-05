@@ -26,7 +26,7 @@ for (const surface of SURFACES) {
     await tool($, { tool: 'mcp__savvy-progress__progress', done: 1 })
     const ui = await mount($)
     const seen = await words(ui)
-    for (const part of ["2 ajandan 1'i çalışıyor, 1'i bitti", 'Bu ajanlar: süre ', ' · maliyet ≈$', ' token', 'Planlı', 'Task 3', 'Task 4']) expect(seen).toContain(part)
+    for (const part of ["2 yardımcı ajandan 1'i çalışıyor, 1'i bitti", 'Bu ajanlar: süre ', ' · maliyet ≈$', ' token', 'Planlı', 'Task 3', 'Task 4']) expect(seen).toContain(part)
     for (const gone of ['%25', '1 çalışıyor · 1 bitti', 'Sv ']) expect(seen).not.toContain(gone)
     expect((await ui.find({ key: 'new-task' }))?.props?.label).toBe('＋ Yeni görev')
     // Only crabs are drawn (the two agents', the two planned tasks' dim ones) and the running one's live dot, never a header picture.
@@ -41,9 +41,9 @@ for (const surface of SURFACES) {
     const before = await words(ui)
     expect(before).not.toContain('—')
     expect(before).not.toMatch(/[^~]%0\b/)
-    expect(before).not.toContain('5 saatlik kullanım hakkından')
+    expect(before).not.toContain('5 saatlik haktan')
     await measure($, 23, 1)
-    expect(await words(ui)).toMatch(/5 saatlik kullanım hakkından ≈%\d/)
+    expect(await words(ui)).toMatch(/5 saatlik haktan ≈%\d/)
   })
 
   test(`${surface}: each row names its crab and its status; the open card its model and thinking`, async ($, on) => {

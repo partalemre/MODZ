@@ -77,7 +77,7 @@ for (const surface of SURFACES) {
     expect(seen).toContain('Design the graphics')
     expect(seen).toContain('süre 1:01')
     expect(await hasText(ui, 'durduruldu')).toBe(true)
-    expect(await hasText(ui, "3 ajandan 1'i çalışıyor, 1'i bitti, 1'i durdu")).toBe(true)
+    expect(await hasText(ui, "3 yardımcı ajandan 1'i çalışıyor, 1'i bitti, 1'i durdu")).toBe(true)
   })
 
   test(`${surface}: planned tasks wait under Planlı with their dependencies`, async ($, on) => {
@@ -99,7 +99,7 @@ for (const surface of SURFACES) {
     await setup($, on)
     await threeRunning($)
     const ui = await mount($)
-    expect(await hasText(ui, '3 ajanın hepsi çalışıyor')).toBe(true)
+    expect(await hasText(ui, '3 yardımcı ajanın hepsi çalışıyor')).toBe(true)
     expect(await ui.find({ type: 'Text', text: /^Bu ajanlar: süre \d+:\d\d · maliyet ≈\$\d+,\d\d · \d+k token$/ })).toBeDefined()
     expect((await ui.find({ key: 'new-task' }))?.props?.label).toBe('＋ Yeni görev')
     // No tiles, no compact strip and its toggle, no level.
@@ -155,7 +155,7 @@ for (const surface of SURFACES) {
     const pane = await mount($)
     expect(await text(pane)).not.toContain('5 saatlik')
     await measure($, 23.5, 1)
-    expect(await text(pane)).toContain('5 saatlik kullanım hakkından ≈%5,9')
+    expect(await text(pane)).toContain('5 saatlik haktan ≈%5,9')
     expect(await text(pane)).not.toContain('5 saatlik hak ≈')
     await pane.press({ key: 'open-a1' })
     expect(await text(pane)).toContain('bu ajanın 5 saatlik haktan payı ≈%2,0')

@@ -3,6 +3,7 @@ import type { Register } from 'claude-code'
 
 import type { AgentRun } from '../types'
 import { isNewestWords, isRunning, textKey } from './agents'
+import { outsideMark, outsideTree } from './outside-view'
 import { pinned } from './pin'
 import { agentCard } from './row-crab'
 import type { AgentCard, CardLine } from './row-crab'
@@ -66,21 +67,24 @@ const lineOf = (ui: Ui, line: CardLine, key: string) => {
   )
 }
 
-// One agent: the crab beside its words, which are text, so they wrap to the column and can be copied.
-const cardOf = (ui: Ui, card: AgentCard, key: string) => {
+// One agent: the crab beside its words, which are text, so they wrap to the column and can be copied. A courier
+// adds its outside worker: the mark beside its name, then the worker's state, tokens and report.
+const cardOf = (ui: Ui, card: AgentCard, run: AgentRun) => {
   const { Box, Svg, Text } = ui
 
   return (
-    <Box key={key} flexDirection="row" columnGap={1} alignItems="flex-start">
+    <Box key={`agent-${run.id}`} flexDirection="row" columnGap={1} alignItems="flex-start">
       <Svg source={card.crab.source} alt={card.crab.alt} width={card.crab.width} height={card.crab.height} isInteractive />
       <Box flexDirection="column" flexShrink={1} flexGrow={1}>
         <Text>
           <Text weight="semibold">{card.name}</Text>
           {card.task === '' ? null : <Text dimColor>{` · ${card.task}`}</Text>}
         </Text>
+        {outsideMark(ui, run)}
         {card.lines.map((line, i) => lineOf(ui, line, `line-${i}`))}
         {card.why === '' ? null : <Text dimColor size="footnote">{`↳ ${card.why}`}</Text>}
         {card.result === '' ? null : <Text color={card.isFailed ? 'error' : undefined}>{card.isFailed ? `✗ ${card.result}` : `→ ${card.result}`}</Text>}
+        {outsideTree(ui, run, `outside-${run.id}`)}
       </Box>
     </Box>
   )
@@ -92,7 +96,7 @@ const crewOf = (ui: Ui, workers: readonly AgentRun[], row = '') => {
   const atWork = workers.filter(isRunning)
   const cards = [...atWork, ...workers.filter(worker => !isRunning(worker))]
 
-  return cards.map((worker, i) => cardOf(ui, agentCard(worker, { isPlanSaid: isRunning(worker) && isSameStep(worker, atWork[i - 1]), isTaskSaid: row !== '' && worker.toolUseId === row }), `agent-${worker.id}`))
+  return cards.map((worker, i) => cardOf(ui, agentCard(worker, { isPlanSaid: isRunning(worker) && isSameStep(worker, atWork[i - 1]), isTaskSaid: row !== '' && worker.toolUseId === row }), worker))
 }
 
 const nothing = (ui: Ui) => {

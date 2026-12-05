@@ -155,9 +155,10 @@ test('now: an open call is what it does, a closed one means thinking, an ended r
   expect(nowOf(closed, 61_000)).toMatchObject({ state: 'thinking', verb: 'Düşünüyor', span: '1 dk önce' })
   expect(nowOf({ ...closed, status: 'done' }, 61_000)).toMatchObject({ state: 'done', verb: 'tamamlandı', tool: 'Edit' })
   expect(nowOf(run(), 5000)).toMatchObject({ state: 'starting', tool: '', span: '' })
-  // Between calls the line under the verb is the last step's sentence, not the tool's name and raw target.
+  // Between calls the line under the verb is the last step's sentence, said as done, not the tool's name and raw target.
   const said = run({ ...open, history: [{ tool: 'Edit', target: 'src/hero.tsx', plain: 'hero.tsx dosyasını değiştiriyor', at: 1000, endAt: 2000 }] })
-  expect(nowOf(said, 61_000)).toMatchObject({ state: 'thinking', tool: 'hero.tsx dosyasını değiştiriyor', target: '', isPath: false })
+  expect(nowOf(said, 61_000)).toMatchObject({ state: 'thinking', tool: 'hero.tsx dosyasını değiştirdi', target: '', isPath: false })
+  expect(nowOf({ ...said, status: 'failed' }, 61_000)).toMatchObject({ state: 'failed', tool: 'hero.tsx dosyasını değiştirdi' })
   // The agent's own words for a call lead over the rule-made sentence, while it runs and after.
   const why = { tool: 'Bash', target: 'gh pr merge 70', plain: 'Bir değişiklik isteğini (PR) ana koda birleştiriyor', why: "70 numaralı isteği main'e birleştir", at: 1000 }
   expect(nowOf(run({ ...open, lastTool: 'Bash', history: [why] }), 13_000)).toMatchObject({ state: 'call', verb: "70 numaralı isteği main'e birleştir" })

@@ -64,6 +64,8 @@ export type SetupOptions = {
   ask?: string[]
   /** What `session.usage` answers: cost and the usage allowances, in place of the 5-hour window at 20%. */
   usage?: { cost: { usd: number }; rateLimits: { kind: string; percentUsed: number; resetsAt?: string }[] }
+  /** What a call gives back, where it is more than "ok": a courier's Bash output, read for its worker's state. */
+  output?: (call: Record<string, unknown>) => unknown
 }
 
 // Folders are found by the end of their path, so a relative `.claude/agents` matches wherever the test runs.
@@ -108,7 +110,7 @@ export async function setup($: any, on: any, opts: SetupOptions = {}) {
   on('tool.call', (_: any, e: any) => {
     world.calls.push(e)
     if (opts.refuse?.includes(e.tool)) return { deny: 'not allowed here' }
-    return e.tool === 'TaskCreate' ? { result: { task: { id: `t${++created}`, subject: e.subject } } } : { result: 'ok' }
+    return e.tool === 'TaskCreate' ? { result: { task: { id: `t${++created}`, subject: e.subject } } } : { result: opts.output?.(e) ?? 'ok' }
   })
   on('ui.toast', (_: any, e: any) => (world.toasts.push(e.text), { value: undefined }))
   on('session.send', (_: any, e: any) => {

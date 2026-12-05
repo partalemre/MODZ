@@ -161,7 +161,7 @@ function busyCards(lang: string, isLong: boolean): Record<string, unknown> {
   return {
     'say-plan': { pane: 'plan', detail: tr ? '6 adımdan 1’i bitti' : '1 of 6 steps done', tone: 'live', at: 4, live: { lines: [{ label: tr ? `Adım 2: ${step}` : `Step 2: ${step}`, since: ago(7) }] } },
     'say-agents': { pane: 'agents', detail: tr ? '2 ajan çalışıyor · 1 bitti · 1 hata' : '2 agents working · 1 done · 1 failed', tone: 'live', at: 5, live: { lines: agentLines } },
-    'say-blast': { pane: 'blast-radius', detail: tr ? 'rm -rf build için izin bekliyor' : 'rm -rf build waits for your yes', tone: 'warn', at: 6, title: 'Blast Radius', icon: 'shield', section: 'safety' },
+    'say-blast': { pane: 'blast-radius', detail: tr ? 'rm -rf build için izin bekliyor' : 'rm -rf build waits for your yes', tone: 'warn', at: 6, title: tr ? 'Riskli komut kontrolü' : 'Risky command check', icon: 'shield', section: 'safety' },
     'say-tests': { pane: 'tests', detail: tr ? (isLong ? '41/42 geçti · yazım kuralları: 2 hata · GitHub 3/4 · 1 sürüyor' : '41/42 geçti · yazım kuralları: 2 hata') : '41/42 passed · lint: 2 errors', tone: 'bad', at: 1 },
     'say-files': { pane: 'files', detail: tr ? 'bu turda 4 dosya değişti' : '4 files changed this turn', tone: 'live', at: 2 },
     'say-checkpoints': { pane: 'checkpoints', detail: tr ? '12 geri dönüş noktası' : '12 restore points', tone: 'ok', at: 1 },

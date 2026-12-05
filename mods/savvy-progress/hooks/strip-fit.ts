@@ -1,3 +1,4 @@
+import { t } from './i18n'
 import { buttonW, chipWidth, FACT_GAP } from './strip-chips'
 import type { Chip } from './strip-chips'
 import type { Drawing, TeamArt, Tier } from './strip-team'
@@ -19,7 +20,13 @@ const withoutNote = (slot: Slot): Slot => {
 
 export const drawingOf = (slot: Slot): Drawing | undefined => slot.art?.[slot.tier ?? 'full']
 
-const fitW = (slot: Slot): number => drawingOf(slot)?.width ?? (slot.chip.value === '' ? buttonW(slot.chip.label) : chipWidth(slot.chip))
+// The teammate is its picture and its named button (strip-row.tsx), side by side.
+const artW = (drawn: Drawing): number => drawn.width + buttonW(t().stripTeamPress)
+const fitW = (slot: Slot): number => {
+  const drawn = drawingOf(slot)
+  if (drawn !== undefined) return artW(drawn)
+  return slot.chip.value === '' ? buttonW(slot.chip.label) : chipWidth(slot.chip)
+}
 
 const rowW = (row: readonly Slot[]): number => row.reduce((sum, slot) => sum + fitW(slot), 0) + FACT_GAP * Math.max(0, row.length - 1)
 

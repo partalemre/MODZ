@@ -88,10 +88,10 @@ test('a reported flow reads "Görevler 3/4 · 2 ajan" while two agents run, then
   await spawn($, 'Task 3')
   await spawn($, 'Task 4')
   await tool($, { tool: 'mcp__savvy-progress__progress', done: 2 })
-  expect(await card($)).toMatchObject({ detail: 'Görevler 2/4 · 2 ajan çalışıyor', tone: 'live' })
+  expect(await card($)).toMatchObject({ detail: 'Görevler 2/4 · 2 yardımcı ajan çalışıyor', tone: 'live' })
   await finish($, 'a1')
   await tool($, { tool: 'mcp__savvy-progress__progress', done: 3 })
-  expect(await card($)).toMatchObject({ detail: 'Görevler 3/4 · 1 ajan çalışıyor', tone: 'live' })
+  expect(await card($)).toMatchObject({ detail: 'Görevler 3/4 · 1 yardımcı ajan çalışıyor', tone: 'live' })
   await finish($, 'a2')
   await tool($, { tool: 'mcp__savvy-progress__progress', done: 4, finished: true })
   expect(await card($)).toMatchObject({ detail: 'Bitti', tone: 'ok' })
@@ -188,7 +188,7 @@ test('beside a job the waiting chats keep their words, every part said once and 
   await spawn($, 'Task 4')
   await tool($, { tool: 'mcp__savvy-progress__progress', done: 2 })
   const { detail } = await card($)
-  expect(detail).toBe('Görevler 2/4 · 2 ajan çalışıyor · 2 sohbet bekliyor')
+  expect(detail).toBe('Görevler 2/4 · 2 yardımcı ajan çalışıyor · 2 sohbet bekliyor')
 })
 
 test('only a request naming "agents" is ours', () => {
@@ -200,8 +200,8 @@ test('only a request naming "agents" is ours', () => {
 
 test('agents on their own say each number once, with its verb: running, done, failed', () => {
   setLang('tr')
-  const view = { source: 'agents', isFinished: false, label: '2/3 ajan bitti', done: 2, failed: 1, active: 1 } as unknown as JobView
-  expect(hubDetailOf(view, 1)).toBe('1 ajan çalışıyor · 1 bitti · 1 hata')
-  expect(hubDetailOf({ ...view, failed: 0 }, 1)).toBe('1 ajan çalışıyor · 2 bitti')
-  expect(hubDetailOf({ ...view, done: 0, failed: 0, active: 3 }, 3)).toBe('3 ajan çalışıyor')
+  const view = { source: 'agents', isFinished: false, label: "3 yardımcı ajandan 1'i çalışıyor, 1'i bitti, 1'i durdu", done: 2, failed: 1, active: 1 } as unknown as JobView
+  expect(hubDetailOf(view, 1)).toBe('1 yardımcı ajan çalışıyor · 1 bitti · 1 hata')
+  expect(hubDetailOf({ ...view, failed: 0 }, 1)).toBe('1 yardımcı ajan çalışıyor · 2 bitti')
+  expect(hubDetailOf({ ...view, done: 0, failed: 0, active: 3 }, 3)).toBe('3 yardımcı ajan çalışıyor')
 })

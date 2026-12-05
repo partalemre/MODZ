@@ -110,9 +110,9 @@ test("the courier's end: Codex ended with it, Antigravity last seen at work is n
 
 test('the words: badge, plain state with its honest limits, and the report', () => {
   const run = { ...courier('Neon: x'), outside: { worker: 'gemini', task: 'x', state: 'maybe-waiting', reportPath: '/p/r.md' } } as AgentRun
-  expect(outsideWords(run, tr)).toEqual({ badge: 'Gemini · Neon', state: 'izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: Antigravity penceresine bak', report: '/p/r.md' })
+  expect(outsideWords(run, tr)).toMatchObject({ badge: 'Gemini · Neon', app: 'Antigravity', tone: 'wait', state: 'izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: Antigravity penceresine bak', report: '/p/r.md' })
   expect(outsideWords({ ...run, status: 'done' }, tr)?.state).toBe('Claude yardımcısı ayrıldı; Antigravity son görüldüğünde hâlâ çalışıyordu')
-  expect(outsideWords(courier('Sol: x'), en)).toEqual({ badge: 'ChatGPT · Sol', state: 'starting', report: undefined })
+  expect(outsideWords(courier('Sol: x'), en)).toMatchObject({ badge: 'ChatGPT · Sol', app: 'Codex', tone: 'work', state: 'starting', report: undefined })
   expect(outsideWords({ ...courier('Sol: x'), outside: { worker: 'chatgpt', task: 'x', state: 'failed' } }, tr)?.state).toBe('başarısız')
   expect(outsideWords(courier('Plain helper'), tr)).toBe(undefined)
 })

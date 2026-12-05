@@ -49,7 +49,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect((await ui.find({ key: 'open-a1' }))?.props?.label).toBe('Detay')
     const drawn = JSON.stringify(await ui.drawn())
     expect(drawn).toContain('auth akışını incele')
-    expect(drawn).toContain('1 ajan çalışıyor')
+    expect(drawn).toContain('1 yardımcı ajan çalışıyor')
 
     await ui.press({ key: 'open-a1' })
     const acts = JSON.parse((await $.command.run({ command: 'acts', args: '' })).text)

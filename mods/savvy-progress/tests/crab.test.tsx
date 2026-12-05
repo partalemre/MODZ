@@ -83,7 +83,7 @@ for (const surface of SURFACES) {
     await mainEnd($)
     const ui = await mount($)
     const all = await seen(ui)
-    expect(all).toContain('1 ajan bitti')
+    expect(all).toContain('1 yardımcı ajan bitti')
     expect(all).not.toMatch(/Sv \d|Lv \d|\(\^_\^\)/)
     // Each drawing is a row's crab, named for its agent; none is the home crab's mood.
     for (const d of await ui.findAll({ type: 'Svg' })) expect(d.props.alt).not.toMatch(/^Pip, /)

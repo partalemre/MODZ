@@ -1,4 +1,4 @@
-import type { AgentRun, AgentType, Flow, HomeCrab, LimitTrack, OtherChat, Panel } from '../types'
+import type { AgentRun, AgentType, Flow, HomeCrab, LimitTrack, OtherChat, OutsideWorker, Panel } from '../types'
 import { isRunning, totals } from './agents'
 import type { Planned } from './flow'
 import { plannedOf } from './flow'
@@ -66,7 +66,7 @@ export function paneDataOf(state: PaneState): PaneData {
   }
 }
 
-export type Head = { title: string; why?: string; spent: string }
+export type Head = { title: string; handed?: string; why?: string; spent: string }
 
 /** The helpers by state: the session's own loop is Claude itself, never counted as one. */
 export const crewCountOf = (crew: AgentRun[]): CrewCount => ({
@@ -97,7 +97,15 @@ export function headOf(d: PaneData): Head {
   const s = t()
   const crew = crewOf(d.list)
   const title = crew.length > 0 ? s.crewSay(crewCountOf(crew)) : s.soloSay(d.running.length > 0)
-  return { title, ...whyOf(d), spent: spentOf(d, crew) }
+  return { title, ...handedOf(crew), ...whyOf(d), spent: spentOf(d, crew) }
+}
+
+const WORKERS: OutsideWorker[] = ['chatgpt', 'gemini']
+
+// Who among the helpers handed the work outside Claude, counted by worker: "Bunlardan 1'i işi ChatGPT'ye verdi".
+const handedOf = (crew: AgentRun[]): { handed?: string } => {
+  const counts = WORKERS.map((worker): [number, OutsideWorker] => [crew.filter(a => a.outside?.worker === worker).length, worker]).filter(([n]) => n > 0)
+  return counts.length > 0 ? { handed: t().outside.handed(counts) } : {}
 }
 
 // The plan step the helpers at work serve, said once for them all; none when they serve no step or several.

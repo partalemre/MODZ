@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
+import { helperTask } from '../hooks/plan-page'
 
 // The desktop Plan page's words: who works on the step under way, the first line between two steps, and what a done
 // step says when it was ticked without its work being seen.
@@ -61,4 +62,10 @@ test('a step ticked with others, never seen under way, says so instead of a time
   await $.tool.call(todos([['Metni yaz', 'completed'], ['Yayına al', 'in_progress']]))
 
   expect(await textOf($, 'step-metni-yaz')).toBe('Metni yazbaşka adımlarla birlikte bitti diye işaretlendi; ne zaman yapıldığı görülmedi')
+})
+
+test('a courier on the step is named by its outside worker, never as a plain helper', async () => {
+  expect(helperTask('Sol: köprü betiğini incele')).toBe('↗ ChatGPT · Sol: köprü betiğini incele')
+  expect(helperTask('neon:belgeyi gözden geçir')).toBe('↗ Gemini · Neon: belgeyi gözden geçir')
+  expect(helperTask('Solve the login bug')).toBe('Solve the login bug')
 })

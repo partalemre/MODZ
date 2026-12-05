@@ -38,6 +38,20 @@ export type OutsideWords = {
   maybeWaiting: (app: string) => string
   /** The courier ended while the worker was last seen at work: only that much is known. */
   left: (app: string) => string
+  /** Beside a courier's name: it is no Claude helper. */
+  mark: string
+  /** Before its state sentence on a row. */
+  lead: string
+  /** Before the link to the report it wrote. */
+  report: string
+  /** The tokens the outside worker itself used, said as its own (never the helpers' total). */
+  tokens: (app: string, n: string) => string
+  /** Where it runs and on which model the courier asked for. */
+  runsIn: (app: string, model: string | undefined) => string
+  /** Under a courier's stop: stopping it leaves a worker that runs by itself at work. */
+  stopNote: (app: string) => string
+  /** The Agents page's second line: how many helpers handed their work to whom ([count, worker], in order). */
+  handed: (counts: Array<[number, OutsideWorker]>) => string
 }
 
 /** The home crab: a word for each mood (the drawing's alt and the terminal). */
@@ -150,7 +164,6 @@ export type Strings = {
   errors: (n: number) => string
   crew: (n: number) => string
   crewAtWork: (n: number) => string
-  agentsEnded: (ended: number, total: number) => string
   /** The session strip above the prompt: its three measures and what sits under each. */
   stripCost: string
   stripTokens: string
@@ -179,7 +192,10 @@ export type Strings = {
   stripPlanAt: (at: number, total: number) => string
   stripWeek: string
   stripFive: string
+  /** The forecast: at the pace so far, the allowance is used up by then (before it resets). */
   stripRunsOut: (when: string) => string
+  /** When the allowance starts over. */
+  stripResets: (when: string) => string
   stripFull: string
   /** How much of an allowance is used, said with its percent. */
   stripUsed: (percent: number) => string
@@ -187,6 +203,8 @@ export type Strings = {
   stripHelpers: (n: number) => string
   /** The strip's way to the modz panel: one label whether the panel is open or not. */
   stripPanel: string
+  /** The teammate chip's press: opens the team room. */
+  stripTeamPress: string
   /** Short weekday names, Sunday first. */
   stripDays: string[]
   stripResting: Record<'sleeping' | 'working' | 'happy' | 'worried', string>

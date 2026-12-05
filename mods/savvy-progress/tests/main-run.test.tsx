@@ -93,7 +93,7 @@ test('a subagent keeps its own row beside the main loop, and its calls stay its 
   const ui = await mount($)
   const seen = await text(ui)
   // Two rows run, one helper is counted: the session's own loop is Claude itself.
-  expect(seen).toContain('1 ajan çalışıyor')
+  expect(seen).toContain('1 yardımcı ajan çalışıyor')
   expect(seen).toContain('Şimdi: Dosyaların içinde “launch” arıyor')
   // The main loop's row comes first, each row with its own press.
   expect(seen.indexOf('Ship it')).toBeLessThan(seen.indexOf('Survey the tests'))

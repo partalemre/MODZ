@@ -69,6 +69,12 @@ function doneLine(track: StepTrack | undefined, now: number): string {
   return track?.finishedAt ? words().doneAgo(formatDuration(Math.max(0, now - track.finishedAt))) : ''
 }
 
+// A courier hands its task to a worker outside Claude, named by its prefix ("Sol: …"); the page names that worker
+// the way the Agents page does (savvy-progress hooks/outside.ts), so it never reads as a Claude helper.
+const BADGES: Record<string, string> = { sol: 'ChatGPT · Sol', neon: 'Gemini · Neon' }
+export const helperTask = (description: string): string =>
+  description.replace(/^\s*(Sol|Neon)\s*:\s*/i, (_, prefix: string) => `↗ ${BADGES[prefix.toLowerCase()]}: `)
+
 // Who works on the step: one helper in one sentence, several under one line, else Claude itself while it is live.
 function whoOf(helpers: string[], isLive: boolean): string[] {
   const say = words()
@@ -85,7 +91,7 @@ function currentLines(ui: Ui, step: Step, view: DeskView) {
   const running = (track?.agents ?? []).filter(agent => agent.isRunning)
   const done = (track?.agents ?? []).length - running.length
   const elapsed = durationOf(track, view.now)
-  const who = whoOf(running.map(agent => agent.description), view.note === '')
+  const who = whoOf(running.map(agent => helperTask(agent.description)), view.note === '')
   const meta = [
     step.checksTotal > 0 ? say.checks(step.checksDone, step.checksTotal) : '',
     elapsed === null ? '' : say.runningFor(formatDuration(elapsed)),

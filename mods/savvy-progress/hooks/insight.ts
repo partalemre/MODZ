@@ -31,6 +31,8 @@ export const roughSpan = (ms: number): string => {
 export function stuckOf(a: AgentRun, at: number): Stuck | null {
   // The session's own loop waits on the person's answers: quiet there is not trouble.
   if (a.status !== 'running' || a.isMain === true) return null
+  // A courier sits in one long call by design; its worker's own state (hooks/outside.ts) says whether it waits.
+  if (a.outside) return null
   const open = (a.history ?? []).find(e => e.endAt === undefined)
   if (open) return at - open.at >= LONG_TOOL_MS ? { reason: t().longTool(open.tool, roughSpan(at - open.at)), since: open.at } : null
   // A model request still streaming is work, not quiet, until it has run as long as a long tool call.

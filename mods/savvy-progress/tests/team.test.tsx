@@ -2,7 +2,7 @@ import { expect } from 'claude-code/testing'
 
 import { setLang } from '../hooks/i18n'
 import { fitRow } from '../hooks/strip'
-import { chipWidth, FACT_GAP } from '../hooks/strip-chips'
+import { buttonW, chipWidth, FACT_GAP } from '../hooks/strip-chips'
 import { TEAM_W, teamArt, teamFrom } from '../hooks/strip-team'
 import { test, BAND, setup, threeRunning } from './fixtures'
 
@@ -117,13 +117,15 @@ test('team: a tight row takes the side value, then the notes, then the face, bef
   const used = [cost, tokens, modz].reduce((sum, one) => sum + chipWidth(one.chip), 0) + 3 * FACT_GAP
   const row = (width: number) => fitRow([cost, tokens, mate, modz], width)
   const teamIn = (width: number) => row(width).find(one => one.chip.id === 'team')
-  expect(teamIn(used + TEAM_W.full)?.tier).toBe('full')
-  expect(teamIn(used + TEAM_W.bare)?.tier).toBe('bare')
-  expect(teamIn(used + TEAM_W.face)?.tier).toBe('face')
-  expect(row(used + TEAM_W.face)[0]?.chip.note).toBeUndefined()
+  // The teammate is its picture and its named button beside it.
+  const press = buttonW('Team room')
+  expect(teamIn(used + TEAM_W.full + press)?.tier).toBe('full')
+  expect(teamIn(used + TEAM_W.bare + press)?.tier).toBe('bare')
+  expect(teamIn(used + TEAM_W.face + press)?.tier).toBe('face')
+  expect(row(used + TEAM_W.face + press)[0]?.chip.note).toBeUndefined()
   const quietUsed = [{ chip: { id: 'cost', label: 'cost', value: '12345' } }, tokens, modz].reduce((sum, one) => sum + chipWidth(one.chip), 0) + 3 * FACT_GAP
-  expect(teamIn(quietUsed + TEAM_W.face - 1)).toBeUndefined()
-  expect(row(quietUsed + TEAM_W.face - 1).map(one => one.chip.id)).toEqual(['cost', 'tokens', 'modz'])
+  expect(teamIn(quietUsed + TEAM_W.face + press - 1)).toBeUndefined()
+  expect(row(quietUsed + TEAM_W.face + press - 1).map(one => one.chip.id)).toEqual(['cost', 'tokens', 'modz'])
 })
 
 test('team: only the 5-hour allowance makes way for the face when nothing else is left', async () => {
@@ -131,8 +133,8 @@ test('team: only the 5-hour allowance makes way for the face when nothing else i
   const slot = (id: string, rank: number) => ({ chip: { id, label: id, value: '12345' }, rank, press: () => undefined })
   const mate = { chip: { id: 'team', label: '', value: '' }, rank: 5, press: () => undefined, art: teamArt(teamFrom(team())!, NOW) }
   const [cost, five, modz] = [slot('cost', 1), slot('five_hour', 5), slot('modz', 0)]
-  const used = [cost, five, modz].reduce((sum, one) => sum + chipWidth(one.chip), 0) + 2 * FACT_GAP
-  expect(fitRow([cost, five, mate, modz], used + 1).map(one => one.chip.id)).toEqual(['cost', 'team', 'modz'])
+  const room = chipWidth(cost.chip) + chipWidth(modz.chip) + TEAM_W.face + buttonW('Team room') + 2 * FACT_GAP
+  expect(fitRow([cost, five, mate, modz], room).map(one => one.chip.id)).toEqual(['cost', 'team', 'modz'])
   const tight = chipWidth(cost.chip) + chipWidth(modz.chip) + FACT_GAP + 1
   expect(fitRow([cost, five, mate, modz], tight).map(one => one.chip.id)).toEqual(['cost', 'modz'])
 })
@@ -153,6 +155,9 @@ test('team: pressing the chip asks the hub to open the Transceiver panel', PLUGI
   const ui = await $.ui.mount(DESK)
   const alts = (await ui.findAll({ type: 'Svg' })).map((n: any) => n.props.alt)
   expect(alts).toContain('Ayla wrote: Tests pass on my side, merging after lunch')
+  // No press relies on a blank label: a blank one is a 28 px box at the row's edge in the app (kit/press.tsx).
+  for (const b of await ui.findAll({ type: 'Button' })) expect(String(b.props.label)).not.toMatch(/^[\sㅤ⠀]*$/)
+  expect((await ui.find({ key: 'savvy-chip-press-team' }))?.props?.label).toBe('Team room')
   await ui.press({ key: 'savvy-chip-press-team' })
   const heard = await $.command.run({ command: 'heard-home', args: '' } as never)
   expect(JSON.parse((heard as { text: string }).text)).toContainEqual({ from: 'savvy-progress', value: expect.objectContaining({ pane: 'transceiver' }) })

@@ -144,7 +144,8 @@ function agentsView(list: AgentRun[], asked?: string): JobView {
   return {
     source: 'agents',
     title: agentsTitle(list, asked),
-    label: isFinished ? done : s.agentsEnded(ended, list.length),
+    // The same sentence as the Agents page's first line, so the band and the page count the helpers alike.
+    label: isFinished ? done : s.crewSay({ total: list.length, running: running.length, done: ended - failed, failed }),
     ratio: ratioOf({ done: ended, credit, total: list.length, isFinished }),
     isEstimate: credit.isEstimate && !isFinished,
     launched: 1,

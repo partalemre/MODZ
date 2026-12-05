@@ -126,10 +126,14 @@ function limitSlot(run: Runway, facts: Facts, presses: Presses): Slot {
   // The week's allowance is what a person most needs to see; the 5-hour one ranks with the teammate.
   const rank = isWeek ? 1 : TEAM_RANK
   const press = presses.open(USAGE_PANE)
-  if (run.percent >= FULL) return { chip: { ...base, note: t().stripFull }, rank, isNoteKept: true, press }
-  if (run.endsAt === null) return { chip: base, rank, press }
+  // When it starts over; a used-up allowance or a forecast run-out keeps its note, a plain reset time goes first.
+  const resets = run.resetsAt === null ? '' : t().stripResets(whenText(run.resetsAt, facts.now))
+  // "%100 kullanıldı" already says it is used up: what is left to say is when it comes back.
+  // On a tight row the note leaves before the fact: the percent alone still says it is used up.
+  if (run.percent >= FULL) return { chip: { ...base, note: resets || t().stripFull }, rank, isNoteKept: resets === '', press }
+  if (run.endsAt !== null) return { chip: { ...base, note: t().stripRunsOut(whenText(run.endsAt, facts.now)) }, rank, isNoteKept: true, press }
 
-  return { chip: { ...base, note: t().stripRunsOut(whenText(run.endsAt, facts.now)) }, rank, isNoteKept: true, press }
+  return resets === '' ? { chip: base, rank, press } : { chip: { ...base, note: resets }, rank, press }
 }
 
 // The longest reading each live value can show: its fact is that wide from the start, so the row holds still.

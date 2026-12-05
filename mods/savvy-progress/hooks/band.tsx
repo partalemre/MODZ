@@ -168,8 +168,9 @@ async function dismiss($: EngineInterface): Promise<void> {
 function buttons(ui: Ui, $: EngineInterface, view: JobView) {
   const { Button, Text } = ui
   // The count changes as agents start, so it is the Text beside the button; the label stays the same (kit/press.tsx).
+  // A job of agents alone already counts them in its state: the count beside the button would say it twice.
   return [
-    <Text key="savvy-agents-count" dimColor>{t().crew(view.crew)}</Text>,
+    view.source === 'agents' ? null : <Text key="savvy-agents-count" dimColor>{t().crew(view.crew)}</Text>,
     <Button key="savvy-agents" label={t().pane} plain onPress={() => void togglePane($)} />,
     <Button key="savvy-dismiss" label="✕" plain role="dismiss" onPress={() => dismiss($)} />,
   ]

@@ -6,6 +6,7 @@ import { t } from './i18n'
 import { deriveJob } from './job'
 import type { JobView } from './job'
 import { crewOf, isMain } from './main-run'
+import { outsideWords } from './outside'
 import { isSame } from './same'
 import { HUB_PANE } from './state'
 
@@ -55,8 +56,20 @@ export type HubSources = { flow: Flow | null; agents: AgentRun[]; job: Job | nul
 // How many running agents the hub lists by name before it counts the rest, and how long a name may be.
 const LIVE_LINES = 3
 const LABEL_MAX = 160
+// The least of a courier's task kept after its badge and state.
+const LABEL_MIN = 40
 // A cost under half a cent would read "$0.00": it is left out until there is one to show.
 const COST_MIN = 0.005
+
+// A courier's line names its outside worker first, and says so when the worker may be waiting on the person:
+// the hub's value beside a line is too short for either. The task is what gets cut, never the badge or the state.
+const lineLabel = (a: AgentRun): string => {
+  const task = (isMain(a) && a.lastPlain) || a.description || a.type
+  const view = outsideWords(a, t())
+  if (view === undefined) return clip(task, LABEL_MAX)
+  const head = view.tone === 'wait' ? `↗ ${view.badge} · ${view.state}: ` : `↗ ${view.badge}: `
+  return `${head}${clip(task, Math.max(LABEL_MIN, LABEL_MAX - head.length))}`
+}
 
 /**
  * The running agents as the hub lists them (DESIGN.md §9): what each works on, when it started (the hub tells the
@@ -68,7 +81,7 @@ export const hubLiveOf = (agents: AgentRun[]): HubLive | undefined => {
   if (running.length === 0) return undefined
   const lines = running.slice(0, LIVE_LINES).map(a => ({
     // The main loop's line says what it does now, in plain words; an agent's line, the task it was handed.
-    label: clip((isMain(a) && a.lastPlain) || a.description || a.type, LABEL_MAX),
+    label: lineLabel(a),
     since: a.startedAt,
     ...(a.costUsd >= COST_MIN ? { value: fmtCost(a.costUsd) } : {}),
   }))

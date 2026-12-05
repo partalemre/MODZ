@@ -1,14 +1,14 @@
-import { en } from './lang-en'
+import { BRAND, en } from './lang-en'
 import type { CrewCount, Strings } from './strings'
 
 // Russian: every word its own; English underneath only for the percent's form ("5%").
 const STATES = [['running', 'работает', 'работают'], ['done', 'закончил', 'закончили'], ['failed', 'остановлен', 'остановлены']] as const
 
-// "1 агент работает", "Все агенты (3) закончили", "Из 3 агентов: работает 1, закончили 2".
+// "1 агент-помощник работает", "Все агенты-помощники (3) закончили", "Из 3 агентов-помощников: работает 1, закончили 2".
 const crewSay = (c: CrewCount): string => {
   const parts = STATES.filter(([key]) => c[key] > 0)
-  if (parts.length === 1) return c.total === 1 ? `1 агент ${parts[0]![1]}` : `Все агенты (${c.total}) ${parts[0]![2]}`
-  return `Из ${c.total} агентов: ${parts.map(([key, one, many]) => `${c[key] === 1 ? one : many} ${c[key]}`).join(', ')}`
+  if (parts.length === 1) return c.total === 1 ? `1 агент-помощник ${parts[0]![1]}` : `Все агенты-помощники (${c.total}) ${parts[0]![2]}`
+  return `Из ${c.total} агентов-помощников: ${parts.map(([key, one, many]) => `${c[key] === 1 ? one : many} ${c[key]}`).join(', ')}`
 }
 
 export const ru: Strings = {
@@ -87,9 +87,8 @@ export const ru: Strings = {
   after: list => `после ${list}`,
   tools: n => `шагов: ${n}`,
   errors: n => `ошибок: ${n}`,
-  crew: n => `агентов: ${n}`,
+  crew: n => `агентов-помощников: ${n}`,
   crewAtWork: n => `работают: ${n}`,
-  agentsEnded: (ended, total) => `готово агентов: ${ended}/${total}`,
   stripCost: 'стоимость',
   stripTokens: 'токены',
   stripTime: 'время работы',
@@ -99,9 +98,9 @@ export const ru: Strings = {
   stripDoing: { read: 'читает', edit: 'пишет', run: 'команда', agent: 'ведёт агентов', other: 'думает' },
   rowDoing: { read: 'читает', search: 'ищет', edit: 'пишет', run: 'выполняет команду', test: 'проверяет', save: 'сохраняет версию', web: 'в интернете', message: 'передаёт сообщение', agent: 'ведёт агентов', wait: 'ждёт', other: 'думает' },
   rowStep: (done, total) => `шаг ${done}/${total}`,
-  rowPlan: (at, of, subject) => `шаг плана ${at}/${of}: ${subject}`,
+  rowPlan: (at, of, subject) => `Шаг ${at} из ${of}: ${subject}`,
   aboutWhy: 'Зачем',
-  headerWhy: (at, of, subject) => `Работают над шагом плана ${at}/${of}: ${subject}`,
+  headerWhy: (at, of, subject) => `Работают над шагом ${at} из ${of}: ${subject}`,
   aboutForRequest: 'для задачи из этого чата',
   aboutLog: 'Запись',
   aboutLogText: 'на вашем компьютере, в этом файле',
@@ -114,11 +113,13 @@ export const ru: Strings = {
   stripPlanAt: (at, total) => `Шаг ${at} из ${total}`,
   stripWeek: 'недельный лимит',
   stripFive: 'лимит на 5 часов',
-  stripRunsOut: when => `кончится ${when}`,
+  stripRunsOut: when => `при таком темпе кончится ${when}`,
+  stripResets: when => `обновится ${when}`,
   stripFull: 'исчерпан',
   stripUsed: n => `использовано ${n}%`,
   stripHelpers: n => `помощников за работой: ${n}`,
   stripPanel: 'панель modz',
+  stripTeamPress: 'Комната команды',
   stripDays: ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'],
   stripResting: { sleeping: 'спит', working: 'работает', happy: 'доволен', worried: 'встревожен' },
   stripStep: (n, subject) => `Шаг ${n}: ${subject}`,
@@ -133,7 +134,7 @@ export const ru: Strings = {
     wrote: name => `${name} написал(а)`,
     aiWrote: name => `ИИ пользователя ${name} написал`,
   },
-  hubCrew: (running, ended) => `работает агентов: ${running}${ended > 0 ? ` · готово: ${ended}` : ''}`,
+  hubCrew: (running, ended) => `работает агентов-помощников: ${running}${ended > 0 ? ` · готово: ${ended}` : ''}`,
   minutes: n => `${n} мин`,
   seconds: n => `${n} с`,
   hours: n => `${n} ч`,
@@ -153,7 +154,7 @@ export const ru: Strings = {
   shareUsed: pct => `${pct} от 5-часового лимита`,
   saysNow: 'Сейчас',
   saysFound: 'Итог',
-  saysStopped: 'Остановился на',
+  saysStopped: 'Последний шаг',
   agentShare: pct => `доля этого агента в 5-часовом лимите ${pct}`,
   message: 'Сообщение',
   send: 'отправить',
@@ -181,6 +182,13 @@ export const ru: Strings = {
     states: { starting: 'запускается', running: 'работает', done: 'готово', failed: 'не удалось' },
     maybeWaiting: app => `возможно, ждёт вашего разрешения или выполняет одну долгую команду: загляните в окно ${app}`,
     left: app => `помощник Claude завершился; ${app} при последней проверке ещё работал`,
+    mark: 'вне Claude',
+    lead: 'Состояние',
+    report: 'Отчёт',
+    tokens: (app, n) => `${app}: израсходовано токенов ${n}`,
+    runsIn: (app, model) => `Работает в ${app}${model ? ` · модель ${model}` : ''}`,
+    stopNote: app => `Остановка завершит только помощника Claude; работа в ${app} продолжится`,
+    handed: counts => `Передали работу: ${counts.map(([n, worker]) => `в ${BRAND[worker]} — ${n}`).join(', ')}`,
   },
   crab: {
     moods: { sleeping: 'спит', working: 'работает', happy: 'доволен', worried: 'волнуется' },

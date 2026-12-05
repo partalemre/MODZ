@@ -53,6 +53,7 @@ export function headTree(ui: Ui, view: PaneView) {
         <Box flexShrink={1}><Text size="heading" weight="semibold">{head.title}</Text></Box>
         <Box flexShrink={0}><Button key="new-task" plain dimColor={isDrafting} label={`＋ ${t().newTask}`} onPress={on.onNewTask} /></Box>
       </Box>
+      {head.handed ? <Text>{head.handed}</Text> : null}
       {head.why ? <Text>{head.why}</Text> : null}
       {head.spent ? <Text dimColor>{head.spent}</Text> : null}
     </Box>

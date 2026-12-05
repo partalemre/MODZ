@@ -32,7 +32,7 @@ for (const surface of SURFACES) {
     await finish($, 'a1')
     await progress($, { done: 1 })
     const seen = await words(await pane($))
-    expectAll(seen, ['Of 2 agents, 1 working, 1 done', 'These agents: time ', ' · cost ≈$', ' tokens', 'Planned', '＋ New task'])
+    expectAll(seen, ['Of 2 helper agents, 1 working, 1 done', 'These agents: time ', ' · cost ≈$', ' tokens', 'Planned', '＋ New task'])
     expect(seen).not.toContain('25%')
   })
 
@@ -68,7 +68,7 @@ for (const surface of SURFACES) {
     expect(world.toasts.some(text => text.endsWith(' got to work'))).toBe(true)
   })
 
-  test(`${surface}: the band reads 0/3 agents done, then Done with its failures`, async ($, on) => {
+  test(`${surface}: the band reads all 3 helper agents working, then Done with its failures`, async ($, on) => {
     await setup($, on, EN)
     await threeRunning($)
     const band = async () => {
@@ -78,7 +78,7 @@ for (const surface of SURFACES) {
       await ui.unmount()
       return seen
     }
-    expectAll(await band(), ['0/3 agents done'])
+    expectAll(await band(), ['All 3 helper agents working'])
     await finish($, 'a1')
     await finish($, 'a2')
     await finish($, 'a3', 'error')
@@ -100,5 +100,5 @@ test('the hub card reads the job and how many agents run', { plugins: [HUB_STAND
   await threeRunning($)
   const out = await $.command.run({ command: 'hub-card', args: '' } as never)
   const card = JSON.parse(out.text ?? '')
-  expect(card.value.detail).toBe('3 agents working')
+  expect(card.value.detail).toBe('3 helper agents working')
 })

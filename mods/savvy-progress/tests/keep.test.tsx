@@ -138,5 +138,5 @@ test('finished agents stay listed while others run, and the rows drawn are cappe
   await ui.redraw(PANE.props)
   expect((await opens()).length).toBe(12)
   expect(await drawnText(ui)).toContain('+4 ajan daha')
-  expect(await ui.find({ type: 'Text', text: '16 ajanın hepsi bitti' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '16 yardımcı ajanın hepsi bitti' })).toBeDefined()
 })

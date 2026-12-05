@@ -107,6 +107,7 @@ export const TR: Words = {
   fullCommand: command => `tam komut: ${command}`,
   kept: 'Tutuldu. Hiçbir şey kaybolmadı.',
   hubWaiting: command => `Cevabını bekliyor: ${command}`,
+  hubTitle: 'Riskli komut kontrolü',
   cancelWhy: 'the user pressed Vazgeç (cancel)',
   context: ({ where, folder }) => `${where === null ? '' : `${where} · `}${folder === '' ? '' : `${folder} içinde`}`,
   size: trSize,

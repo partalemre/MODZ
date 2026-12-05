@@ -184,7 +184,7 @@ const HUB = {
     },
     firstRun: "Only this panel is installed so far. Every mod you install adds a row here.",
     addMods: "See the mods to install",
-    toggle: "modz panel",
+    panel: "modz panel",
     helpTitle: "modz: commands and settings",
     helpHub: "/modz opens the hub · /modz help prints this list",
     helpNone: "No installed mod has a command or an option.",
@@ -224,7 +224,7 @@ const HUB = {
     },
     firstRun: "Şimdilik yalnız bu panel kurulu. Kurduğun her mod buraya bir satır ekler.",
     addMods: "Kurulacak modları gör",
-    toggle: "modz paneli",
+    panel: "modz paneli",
     helpTitle: "modz: komutlar ve ayarlar",
     helpHub: "/modz ana paneli açar · /modz help bu listeyi yazar",
     helpNone: "Kurulu hiçbir modun komutu ya da seçeneği yok.",
@@ -1557,7 +1557,7 @@ function wireCards(on) {
   }).catch(($, e, next) => next(e));
 }
 
-const TOGGLE_KEY = "modz-toggle";
+const PANEL_KEY = "modz-panel";
 const JOINT = " & ";
 const HUB_PANES = new Set([HUB_PANE, MODS_PANE, HOLD_PANE, ...SIDE_PANES]);
 function footerTree(ui, view) {
@@ -1570,13 +1570,15 @@ function footerTree(ui, view) {
     alignItems: "center",
     gap: 1
   }, ...labels, h(Button, {
-    key: TOGGLE_KEY,
-    label: hubWords().toggle,
+    key: PANEL_KEY,
+    label: hubWords().panel,
     plain: true,
     dimColor: true,
     onPress: view.onPress
   }));
 }
+const STRIP_MOD = "savvy-progress";
+const hasStripPanel = (commands) => commands.some((c) => c.plugin?.split("@")[0] === STRIP_MOD);
 const isHubShown = (panes) => panes.some((pane) => pane.isShown && HUB_PANES.has(pane.id));
 
 const PROBE_MODEL = "haiku";
@@ -4830,7 +4832,7 @@ const fieldOf = (input, name) => {
   const value = typeof input === "object" && input !== null ? input[name] : undefined;
   return typeof value === "string" ? value.trim() : "";
 };
-function kindOf$1(tool, input) {
+function kindOf$2(tool, input) {
   if (tool === "Bash" || tool === "PowerShell")
     return shellKind(fieldOf(input, "command"));
   if (tool.startsWith("mcp__"))
@@ -5661,12 +5663,13 @@ function setLang$4(value) {
 const upper$2 = (text) => text.toLocaleUpperCase(current$3);
 
 const plural$4 = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const BRAND = { chatgpt: "ChatGPT", gemini: "Gemini" };
 const STATES$2 = [["running", "working"], ["done", "done"], ["failed", "stopped"]];
 const crewSay$2 = (c) => {
   const parts = STATES$2.filter(([key]) => c[key] > 0);
   if (parts.length === 1)
-    return c.total === 1 ? `1 agent ${parts[0][1]}` : `All ${c.total} agents ${parts[0][1]}`;
-  return `Of ${c.total} agents, ${parts.map(([key, word]) => `${c[key]} ${word}`).join(", ")}`;
+    return c.total === 1 ? `1 helper agent ${parts[0][1]}` : `All ${c.total} helper agents ${parts[0][1]}`;
+  return `Of ${c.total} helper agents, ${parts.map(([key, word]) => `${c[key]} ${word}`).join(", ")}`;
 };
 const en = {
   pane: "Agents",
@@ -5743,9 +5746,8 @@ const en = {
   after: (list) => `after ${list}`,
   tools: (n) => plural$4(n, "step", "steps"),
   errors: (n) => `${n} failed`,
-  crew: (n) => plural$4(n, "agent", "agents"),
+  crew: (n) => plural$4(n, "helper agent", "helper agents"),
   crewAtWork: (n) => `${n} at work`,
-  agentsEnded: (ended, total) => `${ended}/${total} agents done`,
   stripCost: "cost",
   stripTokens: "tokens",
   stripTime: "working time",
@@ -5755,9 +5757,9 @@ const en = {
   stripDoing: { read: "reading", edit: "writing", run: "command", agent: "leading agents", other: "thinking" },
   rowDoing: { read: "reading", search: "searching", edit: "writing", run: "running a command", test: "checking", save: "saving a version", web: "on the internet", message: "sending word", agent: "leading agents", wait: "waiting", other: "thinking" },
   rowStep: (done, total) => `step ${done}/${total}`,
-  rowPlan: (at, of, subject) => `plan step ${at}/${of}: ${subject}`,
+  rowPlan: (at, of, subject) => `Step ${at} of ${of}: ${subject}`,
   aboutWhy: "Why",
-  headerWhy: (at, of, subject) => `Working on plan step ${at}/${of}: ${subject}`,
+  headerWhy: (at, of, subject) => `Working on step ${at} of ${of}: ${subject}`,
   aboutForRequest: "for the task you gave in this chat",
   aboutLog: "Its record",
   aboutLogText: "on your computer, in this file",
@@ -5769,11 +5771,13 @@ const en = {
   stripPlanAt: (at, total) => `Step ${at} of ${total}`,
   stripWeek: "weekly allowance",
   stripFive: "5-hour allowance",
-  stripRunsOut: (when) => `runs out ${when}`,
+  stripRunsOut: (when) => `at this pace runs out ${when}`,
+  stripResets: (when) => `resets ${when}`,
   stripFull: "used up",
   stripUsed: (n) => `${n}% used`,
   stripHelpers: (n) => `${plural$4(n, "helper agent", "helper agents")} working`,
   stripPanel: "modz panel",
+  stripTeamPress: "Team room",
   stripDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   stripResting: { sleeping: "asleep", working: "working", happy: "pleased", worried: "uneasy" },
   stripStep: (n, subject) => `Step ${n}: ${subject}`,
@@ -5788,7 +5792,7 @@ const en = {
     wrote: (name) => `${name} wrote`,
     aiWrote: (name) => `${name}'s AI wrote`
   },
-  hubCrew: (running, ended) => `${running} ${running === 1 ? "agent" : "agents"} working${ended > 0 ? ` · ${ended} done` : ""}`,
+  hubCrew: (running, ended) => `${running} ${running === 1 ? "helper agent" : "helper agents"} working${ended > 0 ? ` · ${ended} done` : ""}`,
   pct: (n) => `${n}%`,
   minutes: (n) => `${n} min`,
   seconds: (n) => `${n}s`,
@@ -5809,7 +5813,7 @@ const en = {
   shareUsed: (pct) => `${pct} of the 5-hour allowance`,
   saysNow: "Now",
   saysFound: "Result",
-  saysStopped: "Stopped at",
+  saysStopped: "Last step",
   agentShare: (pct) => `this agent's share of the 5-hour allowance ${pct}`,
   message: "Message",
   send: "send",
@@ -5836,7 +5840,14 @@ const en = {
     badges: { chatgpt: "ChatGPT · Sol", gemini: "Gemini · Neon" },
     states: { starting: "starting", running: "working", done: "done", failed: "failed" },
     maybeWaiting: (app) => `may be waiting for your permission, or running one long command: look at the ${app} window`,
-    left: (app) => `the Claude helper left; ${app} was still working when last seen`
+    left: (app) => `the Claude helper left; ${app} was still working when last seen`,
+    mark: "outside Claude",
+    lead: "State",
+    report: "Report",
+    tokens: (app, n) => `${app} used ${n} tokens`,
+    runsIn: (app, model) => `Runs in ${app}${model ? ` · model ${model}` : ""}`,
+    stopNote: (app) => `Stopping ends only the Claude helper; the work in ${app} goes on`,
+    handed: (counts) => counts.map(([n, worker], i) => i === 0 ? `${n} of them handed the work to ${BRAND[worker]}` : `${n} to ${BRAND[worker]}`).join(", ")
   },
   crab: {
     moods: { sleeping: "napping", working: "working", happy: "happy", worried: "worried" }
@@ -5847,8 +5858,8 @@ const STATES$1 = [["running", "работает", "работают"], ["done", 
 const crewSay$1 = (c) => {
   const parts = STATES$1.filter(([key]) => c[key] > 0);
   if (parts.length === 1)
-    return c.total === 1 ? `1 агент ${parts[0][1]}` : `Все агенты (${c.total}) ${parts[0][2]}`;
-  return `Из ${c.total} агентов: ${parts.map(([key, one, many]) => `${c[key] === 1 ? one : many} ${c[key]}`).join(", ")}`;
+    return c.total === 1 ? `1 агент-помощник ${parts[0][1]}` : `Все агенты-помощники (${c.total}) ${parts[0][2]}`;
+  return `Из ${c.total} агентов-помощников: ${parts.map(([key, one, many]) => `${c[key] === 1 ? one : many} ${c[key]}`).join(", ")}`;
 };
 const ru = {
   ...en,
@@ -5926,9 +5937,8 @@ const ru = {
   after: (list) => `после ${list}`,
   tools: (n) => `шагов: ${n}`,
   errors: (n) => `ошибок: ${n}`,
-  crew: (n) => `агентов: ${n}`,
+  crew: (n) => `агентов-помощников: ${n}`,
   crewAtWork: (n) => `работают: ${n}`,
-  agentsEnded: (ended, total) => `готово агентов: ${ended}/${total}`,
   stripCost: "стоимость",
   stripTokens: "токены",
   stripTime: "время работы",
@@ -5938,9 +5948,9 @@ const ru = {
   stripDoing: { read: "читает", edit: "пишет", run: "команда", agent: "ведёт агентов", other: "думает" },
   rowDoing: { read: "читает", search: "ищет", edit: "пишет", run: "выполняет команду", test: "проверяет", save: "сохраняет версию", web: "в интернете", message: "передаёт сообщение", agent: "ведёт агентов", wait: "ждёт", other: "думает" },
   rowStep: (done, total) => `шаг ${done}/${total}`,
-  rowPlan: (at, of, subject) => `шаг плана ${at}/${of}: ${subject}`,
+  rowPlan: (at, of, subject) => `Шаг ${at} из ${of}: ${subject}`,
   aboutWhy: "Зачем",
-  headerWhy: (at, of, subject) => `Работают над шагом плана ${at}/${of}: ${subject}`,
+  headerWhy: (at, of, subject) => `Работают над шагом ${at} из ${of}: ${subject}`,
   aboutForRequest: "для задачи из этого чата",
   aboutLog: "Запись",
   aboutLogText: "на вашем компьютере, в этом файле",
@@ -5952,11 +5962,13 @@ const ru = {
   stripPlanAt: (at, total) => `Шаг ${at} из ${total}`,
   stripWeek: "недельный лимит",
   stripFive: "лимит на 5 часов",
-  stripRunsOut: (when) => `кончится ${when}`,
+  stripRunsOut: (when) => `при таком темпе кончится ${when}`,
+  stripResets: (when) => `обновится ${when}`,
   stripFull: "исчерпан",
   stripUsed: (n) => `использовано ${n}%`,
   stripHelpers: (n) => `помощников за работой: ${n}`,
   stripPanel: "панель modz",
+  stripTeamPress: "Комната команды",
   stripDays: ["вс", "пн", "вт", "ср", "чт", "пт", "сб"],
   stripResting: { sleeping: "спит", working: "работает", happy: "доволен", worried: "встревожен" },
   stripStep: (n, subject) => `Шаг ${n}: ${subject}`,
@@ -5971,7 +5983,7 @@ const ru = {
     wrote: (name) => `${name} написал(а)`,
     aiWrote: (name) => `ИИ пользователя ${name} написал`
   },
-  hubCrew: (running, ended) => `работает агентов: ${running}${ended > 0 ? ` · готово: ${ended}` : ""}`,
+  hubCrew: (running, ended) => `работает агентов-помощников: ${running}${ended > 0 ? ` · готово: ${ended}` : ""}`,
   minutes: (n) => `${n} мин`,
   seconds: (n) => `${n} с`,
   hours: (n) => `${n} ч`,
@@ -5991,7 +6003,7 @@ const ru = {
   shareUsed: (pct) => `${pct} от 5-часового лимита`,
   saysNow: "Сейчас",
   saysFound: "Итог",
-  saysStopped: "Остановился на",
+  saysStopped: "Последний шаг",
   agentShare: (pct) => `доля этого агента в 5-часовом лимите ${pct}`,
   message: "Сообщение",
   send: "отправить",
@@ -6018,7 +6030,14 @@ const ru = {
     badges: { chatgpt: "ChatGPT · Sol", gemini: "Gemini · Neon" },
     states: { starting: "запускается", running: "работает", done: "готово", failed: "не удалось" },
     maybeWaiting: (app) => `возможно, ждёт вашего разрешения или выполняет одну долгую команду: загляните в окно ${app}`,
-    left: (app) => `помощник Claude завершился; ${app} при последней проверке ещё работал`
+    left: (app) => `помощник Claude завершился; ${app} при последней проверке ещё работал`,
+    mark: "вне Claude",
+    lead: "Состояние",
+    report: "Отчёт",
+    tokens: (app, n) => `${app}: израсходовано токенов ${n}`,
+    runsIn: (app, model) => `Работает в ${app}${model ? ` · модель ${model}` : ""}`,
+    stopNote: (app) => `Остановка завершит только помощника Claude; работа в ${app} продолжится`,
+    handed: (counts) => `Передали работу: ${counts.map(([n, worker]) => `в ${BRAND[worker]} — ${n}`).join(", ")}`
   },
   crab: {
     moods: { sleeping: "спит", working: "работает", happy: "доволен", worried: "волнуется" }
@@ -6044,12 +6063,13 @@ const ofThem = (n) => {
   const suffix = n % TEN ? ONES[n % TEN] : n % HUNDRED ? TENS[Math.floor(n % HUNDRED / TEN)] : "ü";
   return `${n}'${suffix}`;
 };
+const TO = { chatgpt: "ChatGPT'ye", gemini: "Gemini'ye" };
 const STATES = [["running", "çalışıyor"], ["done", "bitti"], ["failed", "durdu"]];
 const crewSay = (c) => {
   const parts = STATES.filter(([key]) => c[key] > 0);
   if (parts.length === 1)
-    return c.total === 1 ? `1 ajan ${parts[0][1]}` : `${c.total} ajanın hepsi ${parts[0][1]}`;
-  return `${c.total} ajandan ${parts.map(([key, word]) => `${ofThem(c[key])} ${word}`).join(", ")}`;
+    return c.total === 1 ? `1 yardımcı ajan ${parts[0][1]}` : `${c.total} yardımcı ajanın hepsi ${parts[0][1]}`;
+  return `${c.total} yardımcı ajandan ${parts.map(([key, word]) => `${ofThem(c[key])} ${word}`).join(", ")}`;
 };
 const tr = {
   pane: "Ajanlar",
@@ -6118,7 +6138,7 @@ const tr = {
   spawnFailed: "Ajan başlatılamadı",
   builtins: { "general-purpose": "Araştırma, arama ve çok adımlı iş", Explore: "Kodu hızlıca tarar, hiçbir şeyi değiştirmez", Plan: "İşin nasıl yapılacağını planlar" },
   sources: { "built-in": "yerleşik", plugin: "eklenti", project: "proje", user: "kullanıcı" },
-  shareOf: (share) => `5 saatlik kullanım hakkının ≈%${share} kadarı`,
+  shareOf: (share) => `5 saatlik hakkın ≈%${share} kadarı`,
   earlier: (n) => `${n} önceki adım gizli`,
   logOpen: "Tüm adımlar",
   log: "Adım adım kayıt",
@@ -6126,9 +6146,8 @@ const tr = {
   after: (list) => `${list} sonrası`,
   tools: (n) => `${n} adım`,
   errors: (n) => `${n} hata`,
-  crew: (n) => `${n} ajan`,
+  crew: (n) => `${n} yardımcı ajan`,
   crewAtWork: (n) => `${n} ajan çalışıyor`,
-  agentsEnded: (ended, total) => `${ended}/${total} ajan bitti`,
   stripCost: "maliyet",
   stripTokens: "token",
   stripTime: "çalışma süresi",
@@ -6138,9 +6157,9 @@ const tr = {
   stripDoing: { read: "okuyor", edit: "yazıyor", run: "komut", agent: "ajan yönetiyor", other: "düşünüyor" },
   rowDoing: { read: "okuyor", search: "arıyor", edit: "yazıyor", run: "komut çalıştırıyor", test: "kontrol ediyor", save: "sürüm kaydediyor", web: "internette", message: "haber gönderiyor", agent: "ajan yönetiyor", wait: "bekliyor", other: "düşünüyor" },
   rowStep: (done, total) => `adım ${done}/${total}`,
-  rowPlan: (at, of, subject) => `planın ${at}/${of}. adımı: ${subject}`,
+  rowPlan: (at, of, subject) => `Adım ${at}/${of}: ${subject}`,
   aboutWhy: "Neden",
-  headerWhy: (at, of, subject) => `Planın ${at}/${of}. adımı için çalışıyorlar: ${subject}`,
+  headerWhy: (at, of, subject) => `Adım ${at}/${of} için çalışıyorlar: ${subject}`,
   aboutForRequest: "bu sohbette verdiğin iş için",
   aboutLog: "Kaydı",
   aboutLogText: "bilgisayarında, bu dosyada",
@@ -6152,11 +6171,13 @@ const tr = {
   stripPlanAt: (at, total) => `Adım ${at}/${total}`,
   stripWeek: "haftalık hak",
   stripFive: "5 saatlik hak",
-  stripRunsOut: (when) => `${when} biter`,
+  stripRunsOut: (when) => `bu hızla ${when} biter`,
+  stripResets: (when) => `${when} yenilenir`,
   stripFull: "doldu",
   stripUsed: (n) => `%${n} kullanıldı`,
   stripHelpers: (n) => `${n} yardımcı ajan çalışıyor`,
   stripPanel: "modz paneli",
+  stripTeamPress: "Ekip odası",
   stripDays: ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"],
   stripResting: { sleeping: "uyuyor", working: "çalışıyor", happy: "keyifli", worried: "tedirgin" },
   stripStep: (n, subject) => `${n}. adım: ${subject}`,
@@ -6171,7 +6192,7 @@ const tr = {
     wrote: (name) => `${name} yazdı`,
     aiWrote: (name) => `${name} adlı kişinin yapay zekâsı yazdı`
   },
-  hubCrew: (running, ended) => `${running} ajan çalışıyor${ended > 0 ? ` · ${ended} bitti` : ""}`,
+  hubCrew: (running, ended) => `${running} yardımcı ajan çalışıyor${ended > 0 ? ` · ${ended} bitti` : ""}`,
   pct: (n) => `%${n}`,
   minutes: (n) => `${n} dk`,
   seconds: (n) => `${n} sn`,
@@ -6189,10 +6210,10 @@ const tr = {
   crewSay,
   soloSay: (isRunning) => isRunning ? "Claude bu işi kendisi yapıyor, yardımcı ajan yok" : "Bu sohbette yardımcı ajan yok",
   spentBy: (isCrew) => isCrew ? "Bu ajanlar" : "Bu sohbet",
-  shareUsed: (pct) => `5 saatlik kullanım hakkından ${pct}`,
+  shareUsed: (pct) => `5 saatlik haktan ${pct}`,
   saysNow: "Şimdi",
   saysFound: "Sonuç",
-  saysStopped: "Kaldığı adım",
+  saysStopped: "Son adımı",
   agentShare: (pct) => `bu ajanın 5 saatlik haktan payı ${pct}`,
   message: "Mesaj",
   send: "gönder",
@@ -6219,7 +6240,14 @@ const tr = {
     badges: { chatgpt: "ChatGPT · Sol", gemini: "Gemini · Neon" },
     states: { starting: "başlıyor", running: "çalışıyor", done: "bitti", failed: "başarısız" },
     maybeWaiting: (app) => `izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: ${app} penceresine bak`,
-    left: (app) => `Claude yardımcısı ayrıldı; ${app} son görüldüğünde hâlâ çalışıyordu`
+    left: (app) => `Claude yardımcısı ayrıldı; ${app} son görüldüğünde hâlâ çalışıyordu`,
+    mark: "Claude dışında",
+    lead: "Durum",
+    report: "Rapor",
+    tokens: (app, n) => `${app} ${n} token kullandı`,
+    runsIn: (app, model) => `Çalıştığı yer: ${app}${model ? ` · model ${model}` : ""}`,
+    stopNote: (app) => `Durdurursan yalnız Claude yardımcısı durur; ${app} penceresindeki iş sürer`,
+    handed: (counts) => `Bunlardan ${counts.map(([n, worker], i) => `${ofThem(n)} ${i === 0 ? "işi " : ""}${TO[worker]}`).join(", ")} verdi`
   },
   crab: {
     moods: { sleeping: "uyuyor", working: "çalışıyor", happy: "mutlu", worried: "endişeli" }
@@ -6233,6 +6261,7 @@ const setLang$3 = (next) => {
   lang = next;
   setLang$4(next);
 };
+const plainLang = () => lang === "tr" ? "tr" : "en";
 const langOf$3 = (value) => {
   if (typeof value !== "string" || !value.trim())
     return null;
@@ -6319,6 +6348,92 @@ const lookOf$1 = (a) => {
   return a.isMain === true ? { ...look, name: t().mainName } : look;
 };
 
+const QUIET_MS$1 = 45000;
+const CODEX = /(?:^|[\s;&|(])(?:\S*\/)?codex\s+exec\b/;
+const AGY = /(?:^|[\s;&|(])(?:\S*\/)?agy\s+(?:is|new-conversation|api)\b/;
+const AGY_TASK = /(?:^|[\s;&|(])(?:\S*\/)?agy\s+(?:is|new-conversation)\b/;
+const TOKENS = /tokens used\s*:?\s*(\d[\d.,]*)/i;
+const CODEX_FAILED = /^\s*ERROR\b|\berror:|usage limit|rate.?limit/im;
+const CONVERSATION = /conversationId\\?"\s*:\s*\\?"([0-9a-f][0-9a-f-]{7,})/g;
+const RUN_STATE = /"runState"\s*:\s*"RUN_STATE_([A-Z_]+)"/g;
+const UPDATE_TIME = /"updateTime"\s*:\s*"([^"]+)"/g;
+const REPORT = /(?:^|[\s"'`(:=])(\/[^\s"'`)]+?\.md)(?=$|[\s"'`),;:]|\.(?:\s|$))/;
+const OUTSIDE = [
+  { worker: "chatgpt", prefix: "Sol", app: "Codex", isCommand: (c) => CODEX.test(c), read: readCodex },
+  { worker: "gemini", prefix: "Neon", app: "Antigravity", isCommand: (c) => AGY.test(c), read: readAgy }
+];
+const kindOf$1 = (worker) => OUTSIDE.find((k) => k.worker === worker);
+function argOf(command, flags) {
+  const m = new RegExp(`(?:^|\\s)(?:${flags})(?:=|\\s+)(?:"([^"]*)"|'([^']*)'|([^\\s;&|]+))`).exec(command);
+  return m ? m[1] ?? m[2] ?? m[3] : undefined;
+}
+const cdOf = (command) => /(?:^|[;&]\s*)cd\s+(?:"([^"]*)"|'([^']*)'|(\S+))\s*&&/.exec(command)?.slice(1).find(Boolean);
+const resolve = (path, dir) => path.startsWith("/") || !dir ? path : `${dir.replace(/\/+$/, "")}/${path.replace(/^\.\//, "")}`;
+const lastOf = (text, pattern) => [...text.matchAll(pattern)].at(-1)?.[1];
+const tokensUsed = (output) => {
+  const figure = TOKENS.exec(output)?.[1];
+  return figure ? Number(figure.replace(/\D/g, "")) : undefined;
+};
+function readCodex(o, { command, output, at }) {
+  const report = argOf(command, "-o|--output-last-message");
+  const seen = {
+    ...o,
+    reportPath: report ? resolve(report, argOf(command, "-C|--cd") ?? cdOf(command)) : o.reportPath,
+    model: argOf(command, "-m|--model") ?? o.model,
+    updatedAt: at
+  };
+  if (output === undefined)
+    return { ...seen, state: "running" };
+  const tokens = tokensUsed(output);
+  if (tokens !== undefined)
+    return { ...seen, tokens, state: "done" };
+  return CODEX_FAILED.test(output) ? { ...seen, state: "failed" } : seen;
+}
+function polled(o, output, at) {
+  const runState = lastOf(output, RUN_STATE);
+  const stamp = lastOf(output, UPDATE_TIME);
+  const updated = stamp === undefined ? undefined : Date.parse(stamp);
+  const updatedAt = updated !== undefined && Number.isFinite(updated) ? updated : o.updatedAt;
+  if (runState === "IDLE")
+    return { ...o, state: "done", updatedAt };
+  if (runState && /ERROR|FAIL|CANCEL/.test(runState))
+    return { ...o, state: "failed", updatedAt };
+  if (runState !== "RUNNING")
+    return { ...o, updatedAt };
+  const isFrozen = updated !== undefined && updated === o.updatedAt && at - updated >= QUIET_MS$1;
+  return { ...o, state: isFrozen ? "maybe-waiting" : "running", updatedAt };
+}
+function readAgy(o, { command, output, at }) {
+  const isTask = AGY_TASK.test(command);
+  const conversationId = lastOf(`${command}
+${output ?? ""}`, CONVERSATION) ?? o.conversationId;
+  const seen = {
+    ...o,
+    conversationId,
+    reportPath: (isTask ? REPORT.exec(command)?.[1] : undefined) ?? o.reportPath,
+    model: (isTask ? argOf(command, "--model") : undefined) ?? o.model
+  };
+  if (output === undefined)
+    return seen;
+  const isStarted = conversationId !== undefined && seen.state === "starting";
+  return polled(isStarted ? { ...seen, state: "running", updatedAt: at } : seen, output, at);
+}
+const TONE = { starting: "work", running: "work", done: "done", failed: "failed" };
+function outsideWords(run, t) {
+  const o = run.outside;
+  const kind = o && kindOf$1(o.worker);
+  if (!o || !kind)
+    return;
+  const words = t.outside;
+  const view = { badge: words.badges[o.worker], app: kind.app, report: o.reportPath, tokens: o.tokens, model: o.model };
+  const isAtWork = o.state === "running" || o.state === "maybe-waiting";
+  if (run.status !== "running" && isAtWork)
+    return { ...view, state: words.left(kind.app), tone: "left" };
+  if (o.state === "maybe-waiting")
+    return { ...view, state: words.maybeWaiting(kind.app), tone: "wait" };
+  return { ...view, state: words.states[o.state], tone: TONE[o.state] };
+}
+
 const PRICES_5 = {
   "fable-5-2": [8, 40, 0.2, 16],
   "mythos-5-2": [8, 40, 0.2, 16],
@@ -6399,6 +6514,8 @@ const roughSpan = (ms) => {
 };
 function stuckOf(a, at) {
   if (a.status !== "running" || a.isMain === true)
+    return null;
+  if (a.outside)
     return null;
   const open = (a.history ?? []).find((e) => e.endAt === undefined);
   if (open)
@@ -6493,8 +6610,13 @@ function headOf$1(d) {
   const s = t();
   const crew = crewOf(d.list);
   const title = crew.length > 0 ? s.crewSay(crewCountOf(crew)) : s.soloSay(d.running.length > 0);
-  return { title, ...whyOf(d), spent: spentOf(d, crew) };
+  return { title, ...handedOf(crew), ...whyOf(d), spent: spentOf(d, crew) };
 }
+const WORKERS = ["chatgpt", "gemini"];
+const handedOf = (crew) => {
+  const counts = WORKERS.map((worker) => [crew.filter((a) => a.outside?.worker === worker).length, worker]).filter(([n]) => n > 0);
+  return counts.length > 0 ? { handed: t().outside.handed(counts) } : {};
+};
 const whyOf = (d) => {
   const steps = new Set(d.running.filter((a) => a.isMain !== true).map((a) => a.planStep?.subject));
   const step = d.running.find((a) => a.isMain !== true && a.planStep !== undefined)?.planStep;
@@ -6817,7 +6939,7 @@ function headTree(ui, view) {
     dimColor: isDrafting,
     label: `＋ ${t().newTask}`,
     onPress: on.onNewTask
-  }))), head.why ? h(Text, null, head.why) : null, head.spent ? h(Text, {
+  }))), head.handed ? h(Text, null, head.handed) : null, head.why ? h(Text, null, head.why) : null, head.spent ? h(Text, {
     dimColor: true
   }, head.spent) : null);
 }
@@ -7115,14 +7237,14 @@ function conversationTree(ui, a, ctx) {
 
 const READ = ["Read", "Grep", "Glob", "LS", "WebFetch", "WebSearch", "NotebookRead"];
 const EDIT = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
-const RUN$1 = ["Bash", "BashOutput", "KillShell", "Monitor"];
+const RUN = ["Bash", "BashOutput", "KillShell", "Monitor"];
 const AGENT = ["Agent", "Task", "SendMessage"];
 const kindOf = (tool) => {
   if (READ.includes(tool))
     return "read";
   if (EDIT.includes(tool))
     return "edit";
-  if (RUN$1.includes(tool))
+  if (RUN.includes(tool))
     return "run";
   return AGENT.includes(tool) ? "agent" : "other";
 };
@@ -7236,7 +7358,7 @@ function nowOf$1(a, at) {
   if (!last)
     return { state, kind, verb, tool: "", target: "", isPath: false, span: "" };
   const span = state === "call" ? roughSpan(at - last.at) : agoOf(at - last.at);
-  const said = state === "call" ? undefined : last.why ?? last.plain;
+  const said = state === "call" ? undefined : last.why ?? (last.plain && doneOf(last.plain, plainLang()));
   if (said)
     return { state, kind, verb, tool: said, target: "", isPath: false, span };
   return { state, kind, verb, tool: last.tool, target, isPath: PATH$1.test(target), span };
@@ -7455,12 +7577,13 @@ function actionsTree(ui, a, ctx) {
       key: `actions-${a.id}`,
       flexDirection: "column"
     }, field) : null;
-  const stop = h(Button, {
+  const button = h(Button, {
     key: `stop-${a.id}`,
     variant: "secondary",
     label: s.stopWho(name),
     onPress: () => ctx.onStop(a.id)
   });
+  const stop = stopWithNote(ui, a, button);
   if (!ctx.isDesktop || ctx.inner < SIDE_BY_SIDE_PX) {
     return h(Box, {
       key: `actions-${a.id}`,
@@ -7482,6 +7605,27 @@ function actionsTree(ui, a, ctx) {
     flexShrink: 1
   }, field), stop);
 }
+function stopWithNote(ui, a, button) {
+  const { Box, Text } = ui;
+  const view = a.outside?.worker === "gemini" ? outsideWords(a, t()) : undefined;
+  if (view === undefined)
+    return button;
+  return h(Box, {
+    flexDirection: "column",
+    alignItems: "flex-end",
+    flexShrink: 1
+  }, button, h(Text, {
+    dimColor: true
+  }, t().outside.stopNote(view.app)));
+}
+function outsideAbout(ui, a) {
+  const { Text } = ui;
+  const view = outsideWords(a, t());
+  return view === undefined ? null : h(Text, {
+    key: `runs-in-${a.id}`,
+    dimColor: true
+  }, t().outside.runsIn(view.app, view.model));
+}
 function detailTree(ui, a, ctx) {
   const { Box } = ui;
   const hasWork = (a.history?.length ?? 0) > 0;
@@ -7490,7 +7634,7 @@ function detailTree(ui, a, ctx) {
     flexDirection: "column",
     rowGap: 1,
     marginTop: 1
-  }, conversationTree(ui, a, ctx), actionsTree(ui, a, ctx), hasWork && nowTree(ui, a, ctx), hasWork && historyTree(ui, a, ctx), filesTree(ui, a, ctx), aboutTree(ui, a), metricsTree(ui, a, ctx));
+  }, outsideAbout(ui, a), conversationTree(ui, a, ctx), actionsTree(ui, a, ctx), hasWork && nowTree(ui, a, ctx), hasWork && historyTree(ui, a, ctx), filesTree(ui, a, ctx), aboutTree(ui, a), metricsTree(ui, a, ctx));
 }
 
 const SENTENCES = 2;
@@ -7512,6 +7656,52 @@ function findingOf(answer) {
   const ends = [...text.matchAll(SENTENCE_END)].map((m) => (m.index ?? 0) + 1);
   const end = ends[SENTENCES - 1] ?? text.length;
   return atWord(text.slice(0, end), MAX_CHARS);
+}
+
+const TONE_KEY = { wait: "warning", failed: "error" };
+function outsideMark(ui, a) {
+  const { Text } = ui;
+  if (!a.outside)
+    return null;
+  return h(Text, {
+    key: "outside-mark",
+    dimColor: true
+  }, `↗ ${t().outside.mark}`);
+}
+function reportTree(ui, view, key) {
+  const { Text } = ui;
+  if (view.report === undefined)
+    return null;
+  const words = t().outside;
+  const link = filesMarkdown([view.report]);
+  if (ui.Markdown && link !== "")
+    return h(ui.Markdown, {
+      key,
+      dimColor: true,
+      text: `${words.report}: ${link}`
+    });
+  return h(Text, {
+    key,
+    dimColor: true
+  }, `${words.report}: ${view.report}`);
+}
+function outsideTree(ui, a, key) {
+  const { Box, Text } = ui;
+  const view = outsideWords(a, t());
+  if (view === undefined)
+    return null;
+  const words = t().outside;
+  const tone = TONE_KEY[view.tone];
+  return h(Box, {
+    key,
+    flexDirection: "column"
+  }, h(Text, null, h(Text, {
+    dimColor: true
+  }, `${words.lead}: `), h(Text, {
+    ...tone === undefined ? {} : { color: tone }
+  }, view.state)), view.tokens === undefined ? null : h(Text, {
+    dimColor: true
+  }, words.tokens(view.app, fmtTokens(view.tokens))), reportTree(ui, view, `${key}-report`));
 }
 
 const FRAME_PX = 34;
@@ -7541,8 +7731,9 @@ function sayOf(a) {
     return { lead: s.saysNow, text: doingOf(a) };
   if (a.status === "done")
     return { lead: s.saysFound, text: findingOf(a.answer) || stepsOf(a) || s.completed };
-  return { lead: s.saysStopped, text: a.lastPlain ?? a.lastTool ?? statusWord(a, null) };
+  return { lead: s.saysStopped, text: a.lastPlain ? doneOf(a.lastPlain, plainLang()) : a.lastTool ?? statusWord(a, null) };
 }
+const courierSay = (a) => a.status === "done" && findingOf(a.answer) ? sayOf(a) : null;
 function metaOf$3(a, at) {
   const s = t();
   const cost = costText$1(a);
@@ -7575,14 +7766,14 @@ function nameLine(ui, a, ctx, stuck) {
     flexShrink: 1
   }, h(Text, {
     bold: true
-  }, lookOf$1(a).name), isLive && picture$2(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), h(Text, {
+  }, lookOf$1(a).name), outsideMark(ui, a), isLive && picture$2(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), h(Text, {
     color: statusKey(a, stuck)
   }, statusWord(a, stuck))), toggleTree(ui, { key: `open-${a.id}`, label: t().details, isOpen: ctx.selected === a.id, onPress: () => ctx.onToggle(a.id) }));
 }
 function rowBody(ui, a, ctx) {
   const { Box, Text } = ui;
   const stuck = stuckOf(a, ctx.at);
-  const say = sayOf(a);
+  const say = a.outside ? courierSay(a) : sayOf(a);
   return h(Box, {
     key: "row",
     flexDirection: "row",
@@ -7591,7 +7782,7 @@ function rowBody(ui, a, ctx) {
     flexDirection: "column",
     flexGrow: 1,
     flexShrink: 1
-  }, nameLine(ui, a, ctx, stuck), h(Text, null, a.description || a.type), h(Text, null, h(Text, {
+  }, nameLine(ui, a, ctx, stuck), h(Text, null, a.description || a.type), outsideTree(ui, a, `outside-${a.id}`), say === null ? null : h(Text, null, h(Text, {
     dimColor: true
   }, `${say.lead}: `), h(Text, {
     dimColor: a.status === "done"
@@ -7732,41 +7923,9 @@ function setLang$2(value) {
 const pick$2 = (table) => table[current$2];
 const upper$1 = (text) => text.toLocaleUpperCase(current$2);
 
-const BLANK = "ㅤ";
-const BUTTON_PX = 28;
-const RUN_CELLS = 220;
-const RUN = BLANK.repeat(RUN_CELLS);
-const LINE_COLS = 320;
-function PressCover(ui, o) {
-  const { Box, Button } = ui;
-  const lines = Math.max(1, Math.floor(o.height / (BUTTON_PX * 2)));
-  const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
-  return h(Box, {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: "column",
-    justifyContent: "center",
-    overflow: "hidden"
-  }, Array.from({ length: lines }, (_, i) => h(Box, {
-    key: `${o.key}~line${i}`,
-    flexDirection: "row",
-    width: LINE_COLS,
-    marginLeft: -1,
-    flexShrink: 0
-  }, h(Button, {
-    key: i === 0 ? o.key : `${o.key}~${i}`,
-    label: RUN,
-    plain: true,
-    ...i === 0 ? hotkey : {},
-    onPress: o.onPress
-  }))));
-}
 const STILL = "<style>*{animation:none!important;transition:none!important}</style>";
 const stillSource = (source) => source.replace(/<\/svg>\s*$/, `${STILL}</svg>`);
-function stillSvg(ui, drawing) {
+function still(ui, drawing) {
   if (drawing.type !== "Svg")
     return drawing;
   const { Svg } = ui;
@@ -7779,17 +7938,20 @@ function stillSvg(ui, drawing) {
     height
   });
 }
-const FALLBACK_PX = 52;
-const FALLBACK_WIDTH_PX = 360;
-function PressRow(ui, o) {
-  const { Box } = ui;
-  const props = o.drawing.type === "Svg" ? o.drawing.props : {};
-  const width = props.width ?? FALLBACK_WIDTH_PX;
-  const height = props.height ?? FALLBACK_PX;
+function PictureRow(ui, o) {
+  const { Box, Button } = ui;
+  const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
   return h(Box, {
     key: o.box,
-    alignSelf: "flex-start"
-  }, stillSvg(ui, o.drawing), PressCover(ui, { key: o.key, width, height, hotkey: o.hotkey, onPress: o.onPress }));
+    flexDirection: "column",
+    alignItems: "flex-start"
+  }, still(ui, o.drawing), h(Button, {
+    key: o.key,
+    label: o.label,
+    plain: true,
+    ...hotkey,
+    onPress: o.onPress
+  }));
 }
 
 const AUTO$1 = { mode: "auto", isLight: false };
@@ -8447,7 +8609,7 @@ function timeline(ui, view, opts) {
   }, view.entries.map((entry, index) => {
     const spec = specs[index];
     const drawing = rowPicture(ui, { frame, spec, isStacked, ref: entry.ref });
-    return PressRow(ui, { box: `cp-row-${entry.ref}`, key: `cp-undo-${entry.ref}`, drawing, onPress: () => opts.actions.onUndo(entry) });
+    return PictureRow(ui, { box: `cp-row-${entry.ref}`, key: `cp-undo-${entry.ref}`, label: words$3().undo, drawing, onPress: () => opts.actions.onUndo(entry) });
   }));
 }
 const STATUS_LOOK = {
@@ -8956,6 +9118,8 @@ function doneLine(track, now) {
     return words$2().tickedAtOnce;
   return track?.finishedAt ? words$2().doneAgo(formatDuration(Math.max(0, now - track.finishedAt))) : "";
 }
+const BADGES = { sol: "ChatGPT · Sol", neon: "Gemini · Neon" };
+const helperTask = (description) => description.replace(/^\s*(Sol|Neon)\s*:\s*/i, (_, prefix) => `↗ ${BADGES[prefix.toLowerCase()]}: `);
 function whoOf(helpers, isLive) {
   const say = words$2();
   if (helpers.length === 1)
@@ -8971,7 +9135,7 @@ function currentLines(ui, step, view) {
   const running = (track?.agents ?? []).filter((agent) => agent.isRunning);
   const done = (track?.agents ?? []).length - running.length;
   const elapsed = durationOf(track, view.now);
-  const who = whoOf(running.map((agent) => agent.description), view.note === "");
+  const who = whoOf(running.map((agent) => helperTask(agent.description)), view.note === "");
   const meta = [
     step.checksTotal > 0 ? say.checks(step.checksDone, step.checksTotal) : "",
     elapsed === null ? "" : say.runningFor(formatDuration(elapsed)),
@@ -9394,6 +9558,7 @@ const TR$2 = {
   whyNotStarted: "başlatılamadı",
   whyUnread: "kaldı; hata yeri okunamadı",
   noFile: "dosya belirtilmemiş",
+  openAt: "Hatanın yerini aç",
   errorCount: (count) => `${count} hata`,
   details: "Ayrıntı",
   compileError: "kod derlenemedi",
@@ -9526,6 +9691,7 @@ const EN$2 = {
   whyNotStarted: "couldn't start",
   whyUnread: "failed; couldn't tell where",
   noFile: "no file given",
+  openAt: "Open where it failed",
   errorCount: (count) => plural$1(count, "error", "errors"),
   details: "Details",
   compileError: "code wouldn't build",
@@ -10423,7 +10589,7 @@ function failureRow(ui, view, spec) {
   const drawing = picture(ui, rowSvg(frame, failure, isPressable), `tb-svg-${failureKey(failure)}`, { isRow: isPressable });
   if (!isPressable)
     return drawing;
-  return PressRow(ui, { box: `tb-press-${index}`, key: `tb-open-${index}`, drawing, onPress: () => view.onOpen(failure) });
+  return PictureRow(ui, { box: `tb-press-${index}`, key: `tb-open-${index}`, label: words$1().openAt, drawing, onPress: () => view.onOpen(failure) });
 }
 function groupTree(ui, view, group) {
   const { Box } = ui;
@@ -12072,7 +12238,7 @@ function fileOf$1(input) {
   return { name: path.split("/").filter(Boolean).at(-1) ?? path, path };
 }
 const toldOf = (call, lang, isWhole) => ({
-  kind: kindOf$1(call.tool, call.input),
+  kind: kindOf$2(call.tool, call.input),
   why: purposeOf(call.input),
   said: plainCall(call.tool, call.input, lang),
   name: nameOf(call.input, isWhole),
@@ -12131,7 +12297,7 @@ function endOf(state) {
 }
 function stepOfCall(call) {
   const file = fileOf$1(call.input);
-  return { kind: kindOf$1(call.tool, call.input), text: plainCall(call.tool, call.input, lang$1()), note: "", count: 1, state: stateOf(call), files: file === undefined ? [] : [file] };
+  return { kind: kindOf$2(call.tool, call.input), text: plainCall(call.tool, call.input, lang$1()), note: "", count: 1, state: stateOf(call), files: file === undefined ? [] : [file] };
 }
 function iconOf(draw, step) {
   const { Svg, Text } = draw.ui;
@@ -12380,13 +12546,7 @@ async function openPane(io, pane) {
   if (isHeld)
     await io.close(HOLD_PANE);
 }
-async function toggleHub(io) {
-  if (!isHubShown(await io.panes()))
-    return io.show(HUB_PANE, false);
-  await io.close(HUB_PANE);
-  await io.close(MODS_PANE);
-  await closeSides(io);
-}
+const showHub = (io) => io.show(HUB_PANE, false);
 
 function metaOf(market, hasUpdate) {
   if (market.mods.length === 0)
@@ -12598,9 +12758,9 @@ async function catalogPage($, e) {
 }
 function footerHooks(on) {
   on("ui.render", { component: "SessionMode" }, async ($, e, next) => {
-    if (e.surface !== "desktop")
+    if (e.surface !== "desktop" || hasStripPanel(await $.command.list().catch(() => [])))
       return next(e);
-    const onPress = () => void toggleHub(swapOf($)).catch((cause) => $.ui.log(`modz: the footer toggle failed: ${String(cause)}`, { to: "debug" }));
+    const onPress = () => void showHub(swapOf($)).catch((cause) => $.ui.log(`modz: the footer's panel button failed: ${String(cause)}`, { to: "debug" }));
     return pinned(e, footerTree($.ui.resolve(e), { modes: e.props.modes, onPress }));
   });
 }

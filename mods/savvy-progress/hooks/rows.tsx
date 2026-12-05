@@ -6,13 +6,15 @@ import { detailTree } from './detail'
 import { findingOf } from './finding'
 import type { Planned } from './flow'
 import { fmtTime } from './format'
-import { t } from './i18n'
 import { lookOf } from './identity'
+import { outsideMark, outsideTree } from './outside-view'
 import { stuckOf } from './insight'
 import type { Stuck } from './insight'
 import { costText } from './pricing'
 import { picture } from './pane-motion'
 import { CARD_CRAB, CRAB, PULSE, cardCrabSvg, crabSvg, plannedLine, pulseSvg, stepsOf } from './pane-svg'
+import { doneOf } from './kit/plain'
+import { plainLang, t } from './i18n'
 import { costumeOf, plannedTierOf } from './tiers'
 import { toggleTree } from './toggle'
 
@@ -66,13 +68,16 @@ const doingOf = (a: AgentRun): string => {
   return [stepsOf(a), said ?? call].filter(Boolean).join(' · ')
 }
 
-/** The row's one sentence: present while it runs, its result once done, the call it stopped on after a failure. */
+/** The row's one sentence: present while it runs, its result once done, its last step (said as done) after a stop. */
 export function sayOf(a: AgentRun): { lead: string; text: string } {
   const s = t()
   if (a.status === 'running') return { lead: s.saysNow, text: doingOf(a) }
   if (a.status === 'done') return { lead: s.saysFound, text: findingOf(a.answer) || stepsOf(a) || s.completed }
-  return { lead: s.saysStopped, text: a.lastPlain ?? a.lastTool ?? statusWord(a, null) }
+  return { lead: s.saysStopped, text: a.lastPlain ? doneOf(a.lastPlain, plainLang()) : (a.lastTool ?? statusWord(a, null)) }
 }
+
+// A courier's own calls only hand work over and poll: its state sentence says more. Its result stays once it has one.
+const courierSay = (a: AgentRun): ReturnType<typeof sayOf> | null => (a.status === 'done' && findingOf(a.answer) ? sayOf(a) : null)
 
 /** Its time, cost and steps, each with its word: "süre 3 dk · maliyet ≈$0,08 · 12 adım". */
 export function metaOf(a: AgentRun, at: number): string {
@@ -100,6 +105,7 @@ function nameLine(ui: Ui, a: AgentRun, ctx: RowContext, stuck: Stuck | null) {
     <Box flexDirection="row" justifyContent="space-between" alignItems="center" columnGap={1}>
       <Box flexDirection="row" alignItems="center" columnGap={1} flexShrink={1}>
         <Text bold>{lookOf(a).name}</Text>
+        {outsideMark(ui, a)}
         {isLive && picture(ui, { key: 'live', at: `live-${a.id}`, pic: pulse })}
         <Text color={statusKey(a, stuck)}>{statusWord(a, stuck)}</Text>
       </Box>
@@ -112,17 +118,20 @@ function nameLine(ui: Ui, a: AgentRun, ctx: RowContext, stuck: Stuck | null) {
 function rowBody(ui: Ui, a: AgentRun, ctx: RowContext) {
   const { Box, Text } = ui
   const stuck = stuckOf(a, ctx.at)
-  const say = sayOf(a)
+  const say = a.outside ? courierSay(a) : sayOf(a)
   return (
     <Box key="row" flexDirection="row" columnGap={ctx.isDesktop ? 2 : 1}>
       {markOf(ui, a, ctx, stuck)}
       <Box flexDirection="column" flexGrow={1} flexShrink={1}>
         {nameLine(ui, a, ctx, stuck)}
         <Text>{a.description || a.type}</Text>
-        <Text>
-          <Text dimColor>{`${say.lead}: `}</Text>
-          <Text dimColor={a.status === 'done'}>{say.text}</Text>
-        </Text>
+        {outsideTree(ui, a, `outside-${a.id}`)}
+        {say === null ? null : (
+          <Text>
+            <Text dimColor>{`${say.lead}: `}</Text>
+            <Text dimColor={a.status === 'done'}>{say.text}</Text>
+          </Text>
+        )}
         <Text dimColor>{metaOf(a, ctx.at)}</Text>
         {ctx.selected === a.id && detailTree(ui, a, ctx)}
       </Box>

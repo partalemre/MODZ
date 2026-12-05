@@ -28,18 +28,16 @@ const INK: Readonly<Record<Tone, string>> = { ok: 'success', warn: 'warning', da
 const cellsOf = (px: number): number => Math.ceil(px / PX_PER_CELL)
 
 // A fact: its name a plain button that never changes, its live value the Text beside it, in a box as wide as the
-// value's widest reading. The teammate is a picture under a button of fixed blank cells, as before (kit/press.tsx).
+// value's widest reading. The teammate is its picture with a named button beside it (kit/press.tsx).
 function factOf(ui: Ui, slot: Slot) {
   const { Box, Button, Svg, Text } = ui
   const { id, label, tone } = slot.chip
   const drawing = drawingOf(slot)
   if (drawing !== undefined) {
     return (
-      <Box key={`savvy-chip-${id}`} flexShrink={0}>
+      <Box key={`savvy-chip-${id}`} flexDirection="row" alignItems="center" flexShrink={0}>
         <Svg key={`savvy-chip-pic-${id}`} source={drawing.source} alt={drawing.alt} width={drawing.width} height={CHIP_H} />
-        <Box position="absolute" top={0} bottom={0} left={0} right={0} flexDirection="row" alignItems="center" justifyContent="center">
-          <Button key={`savvy-chip-press-${id}`} label={BLANK.repeat(TEAM_CELLS)} plain onPress={slot.press} />
-        </Box>
+        <Button key={`savvy-chip-press-${id}`} label={t().stripTeamPress} plain dimColor onPress={slot.press} />
       </Box>
     )
   }
@@ -54,10 +52,6 @@ function factOf(ui: Ui, slot: Slot) {
   )
 }
 
-// A blank that a button paints as nothing at any weight (kit/press.tsx), and how many the teammate's button carries:
-// a fixed count, never its drawn width, so a press replayed on a woken engine finds the same label.
-const BLANK = 'ㅤ'
-const TEAM_CELLS = 3
 
 // The plan in words under the scene: where it is, then the step's own words, wrapping to the column, never cut.
 export function planLine(ui: Ui, steps: readonly Step[], onPress: () => unknown) {
@@ -71,7 +65,7 @@ export function planLine(ui: Ui, steps: readonly Step[], onPress: () => unknown)
       <Box flexGrow={1} flexShrink={1} minWidth={0}>
         <Text>
           <Text weight="semibold" {...(plan.subject === '' ? { color: INK.ok } : {})}>{plan.at}</Text>
-          {plan.subject === '' ? '' : ` · ${plan.subject}`}
+          {plan.subject === '' ? '' : `: ${plan.subject}`}
         </Text>
       </Box>
     </Box>

@@ -104,6 +104,7 @@ export const EN: Words = {
   fullCommand: command => `full command: ${command}`,
   kept: 'Kept. Nothing was thrown away.',
   hubWaiting: command => `Waiting for your answer: ${command}`,
+  hubTitle: 'Risky command check',
   cancelWhy: 'the user pressed Keep my work',
   context: ({ where }) => `${where === null ? '' : `${where} · `}Waiting for you`,
   size: enSize,

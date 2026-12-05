@@ -5,6 +5,7 @@ import { filesTree, historyTree, nowTree } from './detail-work'
 import { t } from './i18n'
 import { lookOf } from './identity'
 import { metricsLine } from './metrics'
+import { outsideWords } from './outside'
 import { modelLine } from './pane-svg'
 import type { RowContext, Ui } from './rows'
 
@@ -36,7 +37,8 @@ function actionsTree(ui: Ui, a: AgentRun, ctx: RowContext) {
     <Input key={`send-${a.id}`} label={s.message} placeholder={isRunning ? s.messageTo(name) : s.followUp(name)} value="" submitLabel={s.send} onSubmit={(text: string) => ctx.onSend(a.id, text)} />
   )
   if (!isRunning) return field ? <Box key={`actions-${a.id}`} flexDirection="column">{field}</Box> : null
-  const stop = <Button key={`stop-${a.id}`} variant="secondary" label={s.stopWho(name)} onPress={() => ctx.onStop(a.id)} />
+  const button = <Button key={`stop-${a.id}`} variant="secondary" label={s.stopWho(name)} onPress={() => ctx.onStop(a.id)} />
+  const stop = stopWithNote(ui, a, button)
   // A narrow card stacks them, so neither the field nor the button has to wrap.
   if (!ctx.isDesktop || ctx.inner < SIDE_BY_SIDE_PX) {
     return (
@@ -54,12 +56,33 @@ function actionsTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   )
 }
 
+// A worker that goes on by itself (Antigravity) outlives its courier: the stop says only the courier ends.
+function stopWithNote(ui: Ui, a: AgentRun, button: unknown) {
+  const { Box, Text } = ui
+  const view = a.outside?.worker === 'gemini' ? outsideWords(a, t()) : undefined
+  if (view === undefined) return button
+  return (
+    <Box flexDirection="column" alignItems="flex-end" flexShrink={1}>
+      {button}
+      <Text dimColor>{t().outside.stopNote(view.app)}</Text>
+    </Box>
+  )
+}
+
+// A courier's card says where its work runs and on which model it was asked for (its state is on the row above).
+function outsideAbout(ui: Ui, a: AgentRun) {
+  const { Text } = ui
+  const view = outsideWords(a, t())
+  return view === undefined ? null : <Text key={`runs-in-${a.id}`} dimColor>{t().outside.runsIn(view.app, view.model)}</Text>
+}
+
 export function detailTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const { Box } = ui
   // An agent that only answered has no work to show: no empty "now" box, no empty history.
   const hasWork = (a.history?.length ?? 0) > 0
   return (
     <Box key={`detail-${a.id}`} flexDirection="column" rowGap={1} marginTop={1}>
+      {outsideAbout(ui, a)}
       {conversationTree(ui, a, ctx)}
       {actionsTree(ui, a, ctx)}
       {hasWork && nowTree(ui, a, ctx)}

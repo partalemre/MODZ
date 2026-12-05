@@ -2241,6 +2241,8 @@ function doneLine(track, now) {
     return words().tickedAtOnce;
   return track?.finishedAt ? words().doneAgo(formatDuration(Math.max(0, now - track.finishedAt))) : "";
 }
+const BADGES = { sol: "ChatGPT · Sol", neon: "Gemini · Neon" };
+const helperTask = (description) => description.replace(/^\s*(Sol|Neon)\s*:\s*/i, (_, prefix) => `↗ ${BADGES[prefix.toLowerCase()]}: `);
 function whoOf(helpers, isLive) {
   const say = words();
   if (helpers.length === 1)
@@ -2256,7 +2258,7 @@ function currentLines(ui, step, view) {
   const running = (track?.agents ?? []).filter((agent) => agent.isRunning);
   const done = (track?.agents ?? []).length - running.length;
   const elapsed = durationOf(track, view.now);
-  const who = whoOf(running.map((agent) => agent.description), view.note === "");
+  const who = whoOf(running.map((agent) => helperTask(agent.description)), view.note === "");
   const meta = [
     step.checksTotal > 0 ? say.checks(step.checksDone, step.checksTotal) : "",
     elapsed === null ? "" : say.runningFor(formatDuration(elapsed)),

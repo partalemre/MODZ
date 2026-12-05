@@ -13,6 +13,8 @@ const KEPT = 300
 // A key may carry a person's words (an idea's text, a note's path): only its start is kept.
 const KEY_MAX = 48
 const ID_SHOWN = 8
+// A failure's message is kept to its start, as a key is.
+const ERROR_MAX = 200
 const FILE = 'modz-presses.log'
 // Lines not yet on disk: the engine's start waits here for the first press, so a session nobody clicks in writes nothing.
 const waiting: string[] = []
@@ -64,7 +66,7 @@ export function wirePressLog(on: On): void {
 
       return pressed
     } catch (cause) {
-      void line(`failed: ${String(cause).slice(0, 200)}`)
+      void line(`failed: ${String(cause).slice(0, ERROR_MAX)}`)
       throw cause
     }
   })

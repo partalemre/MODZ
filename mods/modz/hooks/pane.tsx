@@ -1,5 +1,5 @@
-// The catalog pane: the lines that install what is missing (the core set first), then every mod in the marketplace, grouped,
-// with its version, surfaces, source and health, and under it what it can be asked and set (guide.ts).
+// The catalog pane: the lines that install what is missing (the core set first), then every mod in the marketplace,
+// grouped, with its version, surfaces, source and health, and under it what it can be asked and set (guide.ts).
 import type { Market, ModInfo } from './catalog'
 import { headline, healthOf } from './catalog'
 import { groupSvg, headSvg, labelSvg, rowSvg } from './draw'

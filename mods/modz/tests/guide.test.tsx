@@ -1,4 +1,4 @@
-// One index of what a person can run, set and install: `/modz help` and the catalog pane's first sections.
+// One index of what a person can run, set and install: `/modz help` and the catalog pane.
 import { expect } from 'claude-code/testing'
 import { test } from './budget'
 

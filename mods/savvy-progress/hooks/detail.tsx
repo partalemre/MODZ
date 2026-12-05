@@ -105,7 +105,7 @@ function footTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const { Box } = ui
   return (
     <Box key={`foot-${a.id}`} flexDirection="column" rowGap={0}>
-      {aboutTree(ui, a)}
+      {aboutTree(ui, a, ctx.planSaid)}
       {metricsTree(ui, a, ctx)}
     </Box>
   )

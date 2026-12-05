@@ -5,6 +5,7 @@ import type { AgentRun } from '../types'
 import { textWidth } from '../hooks/format'
 import { setLang } from '../hooks/i18n'
 import { wrap } from '../hooks/strip-card'
+import { aboutTree } from '../hooks/about'
 import { stepsTree } from '../hooks/detail-work'
 import { crewSvg } from '../hooks/strip-crew'
 import { SCENE_H } from '../hooks/strip-land'
@@ -72,4 +73,14 @@ test("a step keeps its key when the full history drops its oldest step", () => {
   }
   // The newest step (call-5) sat at place 4 and, once call-1 was dropped, at place 3: its key must not follow the place.
   expect(keysOf(1)[0]).toBe(keysOf(2)[1])
+})
+
+test("a working helper's card does not repeat the plan step the page's head already names", () => {
+  setLang('tr')
+  const ui = { Box: 'Box', Text: 'Text' }
+  const helper = run({ planStep: { subject: 'Formu bağla', at: 2, of: 6 } })
+  const text = (planSaid?: string) => JSON.stringify(aboutTree(ui, helper, planSaid))
+  expect(text('Formu bağla')).not.toContain('Formu bağla')
+  expect(text(undefined)).toContain('Formu bağla')
+  expect(JSON.stringify(aboutTree(ui, { ...helper, status: 'done' }, 'Formu bağla'))).toContain('Formu bağla')
 })

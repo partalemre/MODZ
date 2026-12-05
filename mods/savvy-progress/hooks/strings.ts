@@ -169,11 +169,19 @@ export type Strings = {
   rowEnded: { done: string; failed: string }
   /** The strip's plan and plan-window chips, and what the resting crab is said to do. */
   stripPlan: string
-  stripPlanDone: string
+  stripPlanDone: (total: number) => string
+  /** Where the plan is, beside the step's own words. */
+  stripPlanAt: (at: number, total: number) => string
   stripWeek: string
   stripFive: string
   stripRunsOut: (when: string) => string
   stripFull: string
+  /** How much of an allowance is used, said with its percent. */
+  stripUsed: (percent: number) => string
+  /** Helper agents at work, beside the working time. */
+  stripHelpers: (n: number) => string
+  /** The strip's way to the modz panel: one label whether the panel is open or not. */
+  stripPanel: string
   /** Short weekday names, Sunday first. */
   stripDays: string[]
   stripResting: Record<'sleeping' | 'working' | 'happy' | 'worried', string>

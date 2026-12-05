@@ -74,7 +74,8 @@ for (const surface of SURFACES) {
     await threeRunning($)
     const band = async () => {
       const ui = await $.ui.mount({ ...BAND, surface })
-      const seen = surface === 'desktop' ? await svgOf(ui) : await words(ui)
+      // The desktop says the job in words too.
+      const seen = await words(ui)
       await ui.unmount()
       return seen
     }
@@ -82,7 +83,8 @@ for (const surface of SURFACES) {
     await finish($, 'a1')
     await finish($, 'a2')
     await finish($, 'a3', 'error')
-    expectAll(await band(), ['Done · 1 failed', '100%'])
+    // A finished job's state already says so on the desktop: no 100% beside it.
+    expectAll(await band(), surface === 'terminal' ? ['Done · 1 failed', '100%'] : ['Done · 1 failed'])
   })
 }
 

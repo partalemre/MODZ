@@ -268,6 +268,7 @@ const EN = {
   cancel: { label: "Cancel", hotkey: "c" },
   redo: "Redo",
   files: (count) => `+${plural(count, "file", "files")}`,
+  tools: (glyphs) => `tools ${glyphs.join(" ")}`,
   undone: "undone",
   willDelete: "will be deleted",
   moreFiles: (count) => `+ ${plural(count, "more file", "more files")}`,
@@ -311,6 +312,7 @@ const TR = {
   cancel: { label: "Vazgeç", hotkey: "v" },
   redo: "Yinele",
   files: (count) => `+${count} dosya`,
+  tools: (glyphs) => `araçlar ${glyphs.join(" ")}`,
   undone: "geri alındı",
   willDelete: "silinecek",
   moreFiles: (count) => `+${count} dosya daha`,
@@ -526,35 +528,37 @@ function paneMotion() {
   };
 }
 
-const STILL = "<style>*{animation:none!important;transition:none!important}</style>";
-const stillSource = (source) => source.replace(/<\/svg>\s*$/, `${STILL}</svg>`);
-function still(ui, drawing) {
-  if (drawing.type !== "Svg")
-    return drawing;
-  const { Svg } = ui;
-  const { key, source, alt, width, height } = drawing.props;
-  return h(Svg, {
-    key,
-    source: stillSource(source),
-    alt,
-    width,
-    height
-  });
-}
-function PictureRow(ui, o) {
+function ActionRow(ui, o) {
   const { Box, Button } = ui;
   const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
   return h(Box, {
     key: o.box,
+    flexDirection: "row",
+    columnGap: 1,
+    paddingBottom: o.spaceBelow ?? 0
+  }, o.mark ?? null, h(Box, {
     flexDirection: "column",
-    alignItems: "flex-start"
-  }, still(ui, o.drawing), h(Button, {
+    flexGrow: 1,
+    flexShrink: 1
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    flexWrap: "wrap",
+    flexGrow: 1,
+    flexShrink: 1
+  }, o.head), h(Box, {
+    flexShrink: 0
+  }, h(Button, {
     key: o.key,
     label: o.label,
-    plain: true,
+    variant: "secondary",
     ...hotkey,
     onPress: o.onPress
-  }));
+  }))), o.body ?? null));
 }
 
 const AUTO = { mode: "auto", isLight: false };
@@ -750,26 +754,7 @@ const HEAD_PAD_BOTTOM = 6;
 const SUB_LINE_H = 18;
 const LEAD = { size: 16, weight: 600 };
 const SUB = { size: 12 };
-const ROW_MIN_H = 48;
-const ROW_PAD_BOTTOM = 10;
-const DOT_X = 8;
-const DOT_Y = 15;
-const TEXT_X = 26;
-const TITLE_Y = 19;
-const LABEL_Y = 38;
-const LABEL_LINE_H = 17;
 const LABEL_LINES = 2;
-const CHIP = 16;
-const CHIP_GAP = 4;
-const RIGHT_GAP = 12;
-const FILES_GAP = 10;
-const TITLE = { size: 13, weight: 560 };
-const WHEN = { size: 13 };
-const LABEL = { size: 12 };
-const META = { size: 11, isMono: true };
-const STRIKE_FIT = 0.95;
-const CHEVRON_ROOM = 28;
-const CHEVRON_INSET = 18;
 const drawing = (frame, spec) => ({ source: svgDoc({ width: frame.width, height: spec.height, mode: frame.mode, body: spec.body }), width: frame.width, height: spec.height, alt: spec.alt });
 function headLines(room, spec) {
   const joiner = spec.joiner ?? " ";
@@ -789,6 +774,12 @@ function headSvg(frame, spec) {
   const rest = spec.rest === "" ? "" : `${spec.joiner ?? " "}${spec.rest}`;
   return drawing(frame, { height, body, alt: `${spec.label}: ${spec.lead}${rest}${meta}` });
 }
+const DOT_X = 8;
+const DOT_Y = 15;
+const RAIL_W = 16;
+const RAIL_H = 400;
+const CHIP = 16;
+const CHIP_GAP = 4;
 function dotOf(spec) {
   const { meta } = spec;
   if (meta.isSafety === true)
@@ -799,56 +790,23 @@ function dotOf(spec) {
     return `<circle cx="${DOT_X}" cy="${DOT_Y}" r="4" style="fill:var(--kiln)"/>`;
   return `<circle cx="${DOT_X}" cy="${DOT_Y}" r="4" style="fill:var(--strong)"/>`;
 }
-function railOf(spec, height) {
+function railOf(spec) {
   const top = spec.isFirst ? DOT_Y : 0;
-  const bottom = spec.isLast ? DOT_Y : height;
+  const bottom = spec.isLast ? DOT_Y : RAIL_H;
   return top === bottom ? "" : line({ x1: DOT_X, y1: top, x2: DOT_X, y2: bottom, ink: "line" });
 }
 const filesText = (meta) => meta.files === undefined || meta.files === 0 ? "" : words().files(meta.files);
-function factsOf(meta, at) {
+function railSvg(frame, spec) {
+  return drawing({ ...frame, width: RAIL_W }, { height: RAIL_H, body: railOf(spec) + dotOf(spec), alt: spec.meta.isUndone === true ? words().undone : "" });
+}
+function chipsSvg(frame, meta) {
   const tools = meta.tools ?? [];
-  const chipsW = tools.length === 0 ? 0 : tools.length * (CHIP + CHIP_GAP) - CHIP_GAP;
-  const files = filesText(meta);
-  const filesW = files === "" ? 0 : measure(files, META);
-  const gap = chipsW > 0 && filesW > 0 ? FILES_GAP : 0;
-  const chipsX = at.isCountFirst ? at.x + filesW + gap : at.x;
-  const filesX = at.isCountFirst ? at.x : at.x + chipsW + gap;
-  const chips = tools.map((glyph, index) => monogram({ x: chipsX + index * (CHIP + CHIP_GAP), y: at.y, glyph }));
-  const label = files === "" ? "" : text({ ...META, x: filesX, y: at.y + 12, text: files, ink: meta.isUndone === true ? "lo" : "mid" });
-  return { svg: chips.join("") + label, width: chipsW + gap + filesW };
+  if (tools.length === 0)
+    return null;
+  const width = tools.length * (CHIP + CHIP_GAP) - CHIP_GAP;
+  return drawing({ ...frame, width }, { height: CHIP, body: tools.map((glyph, index) => monogram({ x: index * (CHIP + CHIP_GAP), y: 0, glyph })).join(""), alt: words().tools(tools) });
 }
-const factsWidth = (meta) => factsOf(meta, { x: 0, y: 0, isCountFirst: false }).width;
-const headWidth = (spec) => measure(spec.title, TITLE) + measure(`  ${spec.when}`, WHEN);
-function rowFits(frame, spec) {
-  const facts = factsWidth(spec.meta);
-  return facts === 0 || TEXT_X + headWidth(spec) + RIGHT_GAP + facts + CHEVRON_ROOM <= frame.width;
-}
-function struck(spec) {
-  const width = measure(spec.text, spec.font) * STRIKE_FIT;
-  const y = spec.y - spec.font.size * 0.32;
-  return line({ x1: spec.x - 1, y1: y, x2: spec.x + width + 1, y2: y, ink: "lo" });
-}
-const titleInkOf = (meta) => meta.isUndone === true ? "lo" : "hi";
-const chevron = (x, y) => `<path d="M${x} ${y - 4.5}l4.5 4.5-4.5 4.5" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--lo)"/>`;
-function rowSvg(frame, spec) {
-  const { meta } = spec;
-  const isUndone = meta.isUndone === true;
-  const titleInk = titleInkOf(meta);
-  const head = runs({ x: TEXT_X, y: TITLE_Y, size: TITLE.size, parts: [{ text: spec.title, ink: titleInk, weight: TITLE.weight }, { text: `  ${spec.when}`, ink: "lo", weight: 400 }] });
-  const labels = wrap(spec.label, frame.width - TEXT_X - CHEVRON_ROOM, { font: LABEL, maxLines: LABEL_LINES });
-  const labelY = (index) => LABEL_Y + index * LABEL_LINE_H;
-  const body = labels.map((part, index) => text({ ...LABEL, x: TEXT_X, y: labelY(index), text: part, ink: isUndone ? "lo" : "mid" })).join("");
-  const lastY = labelY(Math.max(0, labels.length - 1));
-  const hasFacts = factsWidth(meta) > 0;
-  const factsTop = spec.isStacked ? lastY + ROW_PAD_BOTTOM - 2 : TITLE_Y - 15;
-  const facts = factsOf(meta, { x: spec.isStacked ? TEXT_X : frame.width - CHEVRON_ROOM - factsWidth(meta), y: factsTop, isCountFirst: !spec.isStacked });
-  const bottom = spec.isStacked && hasFacts ? factsTop + CHIP : lastY;
-  const height = Math.max(ROW_MIN_H, Math.ceil(bottom + ROW_PAD_BOTTOM));
-  const strikes = isUndone ? [struck({ x: TEXT_X, y: TITLE_Y, text: spec.title, font: TITLE }), ...labels.map((part, index) => struck({ x: TEXT_X, y: labelY(index), text: part, font: LABEL }))].join("") : "";
-  const all = railOf(spec, height) + dotOf(spec) + head + facts.svg + body + strikes + chevron(frame.width - CHEVRON_INSET, height / 2);
-  const files = filesText(meta);
-  return drawing(frame, { height, body: all, alt: `${words().undo}: ${spec.title}, ${spec.when}${isUndone ? `, ${words().undone}` : ""}${files === "" ? "" : `, ${files}`}: ${spec.label}` });
-}
+const META = { size: 11, isMono: true };
 const STAT_LINE_Y = 17;
 const STAT_NOTE_Y = 37;
 const STAT_BAR_W = 60;
@@ -1015,6 +973,7 @@ function textPane(ui, view, opts) {
   }, emptyText()), view.pending === null && view.entries.map((_, index) => rowText(ui, view, { index, opts })));
 }
 
+const RAIL_COLS = 2;
 const LABEL_MAX = 60;
 const WIDTH = { min: 240, max: 860 };
 const CARD_RESERVE = 6;
@@ -1083,32 +1042,77 @@ function confirmCard(ui, pending, opts) {
     onPress: opts.actions.onCancel
   })));
 }
-function rowSpecs(view, opts) {
-  const last = view.entries.length - 1;
-  return view.entries.map((entry, index) => ({
-    ...titleOf(entry, opts.meta),
-    when: ago(opts.now - entry.at),
-    meta: opts.meta[entry.ref] ?? {},
-    isNewest: index === 0,
-    isFirst: index === 0,
-    isLast: index === last
-  }));
+function railMark(ui, spec, at) {
+  const { Box, Svg } = ui;
+  const rail = railSvg({ width: RAIL_W, mode: at.mode }, spec);
+  return h(Box, {
+    key: "mark",
+    width: RAIL_COLS
+  }, h(Box, {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: RAIL_COLS,
+    overflow: "hidden"
+  }, h(Svg, {
+    key: "rail",
+    ...motion.pic(`cp-rail-${at.ref}`, { ...rail, height: RAIL_H }, { shows: spec })
+  })));
 }
-function rowPicture(ui, row) {
-  const { when, ...shows } = row.spec;
-  return picture(ui, rowSvg(row.frame, { ...row.spec, isStacked: row.isStacked }), `cp-svg-${row.ref}`, { isRow: true, shows: { ...shows, isStacked: row.isStacked, frame: row.frame, isAged: when !== "" } });
+function factsLine(ui, entry, opts) {
+  const { Box, Text } = ui;
+  const meta = opts.meta[entry.ref] ?? {};
+  const chips = chipsSvg({ width: 0, mode: opts.look.theme.mode }, meta);
+  const files = filesText(meta);
+  if (chips === null && files === "")
+    return null;
+  return h(Box, {
+    key: "facts",
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, chips === null ? null : picture(ui, chips, `cp-chips-${entry.ref}`), files === "" ? null : h(Text, {
+    dimColor: true,
+    size: "footnote"
+  }, files));
+}
+function checkpointRow(ui, entry, opts) {
+  const space = opts.spec.isLast ? 0 : 1;
+  const { Text } = ui;
+  const { title, label } = titleOf(entry, opts.meta);
+  const isUndone = opts.spec.meta.isUndone === true;
+  const struck = isUndone ? { strikethrough: true, dimColor: true } : {};
+  const head = [
+    h(Text, {
+      key: "title",
+      weight: "semibold",
+      ...struck
+    }, title),
+    h(Text, {
+      key: "when",
+      dimColor: true
+    }, ago(opts.now - entry.at)),
+    isUndone ? h(Text, {
+      key: "undone",
+      dimColor: true
+    }, `· ${words().undone}`) : null
+  ];
+  const body = [h(Text, {
+    key: "label",
+    dimColor: !isUndone,
+    ...struck
+  }, label), factsLine(ui, entry, opts)];
+  return ActionRow(ui, { box: `cp-row-${entry.ref}`, key: `cp-undo-${entry.ref}`, label: words().undo, mark: railMark(ui, opts.spec, { ref: entry.ref, mode: opts.look.theme.mode }), head, body, spaceBelow: space, onPress: () => opts.actions.onUndo(entry) });
 }
 function timeline(ui, view, opts) {
   const { Box } = ui;
-  const frame = { width: svgWidth(opts.look.columns, WIDTH), mode: opts.look.theme.mode };
-  const specs = rowSpecs(view, opts);
-  const isStacked = specs.some((spec) => !rowFits(frame, spec));
+  const last = view.entries.length - 1;
   return h(Box, {
     flexDirection: "column"
   }, view.entries.map((entry, index) => {
-    const spec = specs[index];
-    const drawing = rowPicture(ui, { frame, spec, isStacked, ref: entry.ref });
-    return PictureRow(ui, { box: `cp-row-${entry.ref}`, key: `cp-undo-${entry.ref}`, label: words().undo, drawing, onPress: () => opts.actions.onUndo(entry) });
+    const spec = { meta: opts.meta[entry.ref] ?? {}, isNewest: index === 0, isFirst: index === 0, isLast: index === last };
+    return checkpointRow(ui, entry, { ...opts, spec });
   }));
 }
 const STATUS_LOOK = {
@@ -1157,19 +1161,22 @@ function paneTree(ui, view, opts) {
   }, picture(ui, head, "cp-head", { shows: { lead, turns, count, frame } }), statusRow(ui, view, opts.actions), view.pending !== null && confirmCard(ui, view.pending, opts), view.pending === null && count > 0 && timeline(ui, view, opts));
 }
 
-const HOME_LABEL = "← modz";
-function HomeButton(ui, onPress) {
-  const { Box, Button } = ui;
+const HOME_LABEL = "‹ modz";
+function HomeButton(ui, onPress, title) {
+  const { Box, Button, Text } = ui;
   return h(Box, {
     key: "modz-home-row",
-    flexDirection: "row"
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1
   }, h(Button, {
     key: "modz-home",
     label: HOME_LABEL,
     plain: true,
     dimColor: true,
     onPress
-  }));
+  }), null );
 }
 function withHome(ui, tree, onHome) {
   if (onHome === null)
@@ -1612,9 +1619,9 @@ const register = (on) => {
   }).catch(($, e, next) => next(e));
   on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
     const actions = {
-      onUndo: (entry) => void ask($, entry),
-      onConfirm: () => void confirm($),
-      onCancel: () => void setView($, { pending: null, status: null })
+      onUndo: (entry) => ask($, entry),
+      onConfirm: () => confirm($),
+      onCancel: () => setView($, { pending: null, status: null })
     };
     const look = { theme: await read($, themeAtom), columns: e.props.bodyColumns, isRich: e.surface !== "terminal" };
     const isHubOn = (await $.state.get({ plugin: "modz", key: "isOn" })).value === true;

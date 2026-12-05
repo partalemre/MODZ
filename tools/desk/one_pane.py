@@ -1,6 +1,6 @@
 """The one panel, measured on the desktop engine: a hub row of a mod that draws inside the hub's pane must leave
 exactly one pane listed at every moment (no second tab, no stand-in), draw that mod's page, take its presses, and
-"← modz" must bring the hub back in the same pane.
+"‹ modz" must bring the hub back in the same pane.
 Usage: python3 -I tools/desk/one_pane.py [repo] [row ...]   (exit 1 on any failure)
 """
 import os
@@ -47,19 +47,25 @@ def check_row(engine, desk, row):
         problems.append(f'{row}: more than one pane listed on the way: {lists}')
     if any(ids and ids != [HUB] for ids in lists):
         problems.append(f'{row}: a pane other than the hub opened: {lists}')
+    # The tab names the page beside the hub (own-panes.ts titleOf): a retitle of the one pane, never a second tab.
+    titles = [p.get('title') for p in engine.panes()]
+    if not (len(titles) == 1 and str(titles[0]).startswith(f'{HUB} · ')):
+        problems.append(f'{row}: the tab reads {titles}, not "{HUB} · <page>"')
     page = desk.render(HUB)
     if row in keys(page):
         problems.append(f'{row}: the pane still draws the hub')
     if 'modz-home' not in keys(page):
-        problems.append(f'{row}: the page has no ← modz ({keys(page)[:8]})')
+        problems.append(f'{row}: the page has no ‹ modz ({keys(page)[:8]})')
         return problems
     if not desk.press('modz-home', tree=page).get('handled'):
-        problems.append(f'{row}: ← modz was dropped')
+        problems.append(f'{row}: ‹ modz was dropped')
     back = wait(lambda: row in keys(desk.render(HUB)))
     if not back:
-        problems.append(f'{row}: ← modz did not bring the hub back')
+        problems.append(f'{row}: ‹ modz did not bring the hub back')
     if [p['id'] for p in engine.panes()] != [HUB]:
-        problems.append(f'{row}: after ← modz the panel holds {[p["id"] for p in engine.panes()]}')
+        problems.append(f'{row}: after ‹ modz the panel holds {[p["id"] for p in engine.panes()]}')
+    if [p.get('title') for p in engine.panes()] != [HUB]:
+        problems.append(f'{row}: after ‹ modz the tab reads {[p.get("title") for p in engine.panes()]}')
     return problems
 
 

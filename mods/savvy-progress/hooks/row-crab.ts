@@ -6,7 +6,7 @@ import { lookOf } from './identity'
 import { doneOf } from './kit/plain'
 import { ROW_CSS, thoughtOf } from './row-acts'
 import { SCENE_CSS } from './strip-motion'
-import { bubble } from './strip-scene'
+import { bubble } from './strip-thought'
 import { paneSvg } from './theme'
 import { costumeOf } from './tiers'
 
@@ -100,8 +100,10 @@ export function firstSentences(report: string): string {
 function resultOf(run: AgentRun): string {
   if (run.status === 'done') return run.answer ? firstSentences(run.answer) : t().rowEnded.done
   if (run.status !== 'failed') return ''
-  // A code word ("error", "max_turns") is the engine's, not the person's: only a stop or a sentence is said.
-  const reason = run.endReason === 'aborted' ? t().aborted : CODE_WORD.test(run.endReason ?? '') ? '' : run.endReason
+  // The person's stop is no failure (the Agents page counts them apart). A code word ("error", "max_turns") is the
+  // engine's, not the person's: only a sentence is said after "failed".
+  if (run.endReason === 'aborted') return t().rowEnded.stopped
+  const reason = CODE_WORD.test(run.endReason ?? '') ? '' : run.endReason
 
   return reason ? `${t().rowEnded.failed}: ${reason}` : t().rowEnded.failed
 }
@@ -132,7 +134,8 @@ export function crabPic(run: AgentRun): CrabPic {
   const isNew = (run.history ?? []).length <= 1
   const stand: Stand = isAtWork ? { thought: thoughtOf(kind), kind, arrival: isNew ? 'born' : 'hop' } : { thought: '', arrival: '' }
   const body = `<g class="who"><rect width="${CRAB.w}" height="${CRAB.h}" fill="transparent"/>${crabAt(run, stand)}</g>`
-  const said = isAtWork ? t().rowDoing[kind] : run.status === 'failed' ? t().rowEnded.failed : t().rowEnded.done
+  const ended = run.status !== 'failed' ? t().rowEnded.done : run.endReason === 'aborted' ? t().rowEnded.stopped : t().rowEnded.failed
+  const said = isAtWork ? t().rowDoing[kind] : ended
 
   return { source: paneSvg(CRAB.w, CRAB.h, SCENE_CSS + ROW_CSS + body), alt: `${lookOf(run).name} · ${said}`, width: CRAB.w, height: CRAB.h }
 }

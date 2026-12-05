@@ -15,6 +15,8 @@ const EYES: Eyes[] = ['dot', 'tall', 'wide', 'wink']
 const NAMES = ['Pip', 'Mako', 'Nori', 'Kiko', 'Kelp', 'Fenn', 'Coral', 'Rio', 'Zuzu', 'Moss', 'Dune', 'Juno', 'Otto', 'Lumi', 'Skip', 'Nemo']
 
 export const CLAY = SHELLS[0] ?? '#D97757'
+// An outside worker's courier wears its maker's colour everywhere it is drawn (plan-steps plan-hero.ts too).
+const OUTSIDE_SHELL = { chatgpt: '#10A37F', gemini: '#5B8DEF' } as const
 
 const hashOf = (id: string): number => [...id].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) >>> 0, 7)
 
@@ -28,7 +30,7 @@ export const lookAt = (slot: number): Look => ({
 // The session's own loop is no crab with a pet name: it is called what it is. So is a courier: by the worker it serves.
 export const lookOf = (a: Pick<AgentRun, 'id' | 'look' | 'isMain' | 'outside'>): Look => {
   const look = lookAt(a.look ?? hashOf(a.id))
-  if (a.outside) return { ...look, name: t().outside.badges[a.outside.worker] }
+  if (a.outside) return { ...look, shell: OUTSIDE_SHELL[a.outside.worker], name: t().outside.badges[a.outside.worker] }
 
   return a.isMain === true ? { ...look, name: t().mainName } : look
 }

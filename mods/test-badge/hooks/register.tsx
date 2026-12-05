@@ -152,9 +152,9 @@ function hookPane(on: On, overrides: Overrides): void {
     const tree = paneTree(ui, {
       badge, now: await $.clock.now(), columns: e.props.bodyColumns, filter: await read($, filterAtom),
       theme: await read($, themeAtom), isRich: e.surface !== 'terminal',
-      onOpen: failure => void openFailure($, failure, where),
-      onRerun: () => void update($, rerunAtom, count => count + 1),
-      onFilter: filter => void update($, filterAtom, () => filter),
+      onOpen: failure => openFailure($, failure, where),
+      onRerun: () => update($, rerunAtom, count => count + 1),
+      onFilter: filter => update($, filterAtom, () => filter),
       ci: await read($, ciAtom),
       commands: await read($, commandsAtom),
     })

@@ -73,7 +73,8 @@ export const crewCountOf = (crew: AgentRun[]): CrewCount => ({
   total: crew.length,
   running: crew.filter(isRunning).length,
   done: crew.filter(a => a.status === 'done').length,
-  failed: crew.filter(a => a.status === 'failed').length,
+  failed: crew.filter(a => a.status === 'failed' && a.endReason !== 'aborted').length,
+  stopped: crew.filter(a => a.status === 'failed' && a.endReason === 'aborted').length,
 })
 
 // What the helpers used, each number with its word; with no helper, what this chat's own loop used.

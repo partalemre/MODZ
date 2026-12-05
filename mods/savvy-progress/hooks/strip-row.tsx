@@ -1,5 +1,5 @@
 import { t } from './i18n'
-import { CHIP_H, FACT_GAP_CELLS, PX_PER_CELL, valueText, valueW } from './strip-chips'
+import { CHIP_H, FACT_GAP_CELLS, valueText } from './strip-chips'
 import type { Tone } from './strip-chips'
 import { drawingOf } from './strip-fit'
 import type { Slot } from './strip-fit'
@@ -25,10 +25,9 @@ export function planWords(steps: readonly Step[]): { at: string; subject: string
 }
 
 const INK: Readonly<Record<Tone, string>> = { ok: 'success', warn: 'warning', danger: 'error' }
-const cellsOf = (px: number): number => Math.ceil(px / PX_PER_CELL)
 
-// A fact: its name a plain button that never changes, its live value the Text beside it, in a box as wide as the
-// value's widest reading. The teammate is its picture with a named button beside it (kit/press.tsx).
+// A fact: its name a plain button that never changes, its live value the Text beside it at its own width, in
+// tabular digits, so a ticking number moves nothing but itself. The teammate is its picture with a named button.
 function factOf(ui: Ui, slot: Slot) {
   const { Box, Button, Svg, Text } = ui
   const { id, label, tone } = slot.chip
@@ -45,13 +44,10 @@ function factOf(ui: Ui, slot: Slot) {
   return (
     <Box key={`savvy-chip-${id}`} flexDirection="row" alignItems="center" flexShrink={0}>
       <Button key={`savvy-chip-press-${id}`} label={label} plain dimColor onPress={slot.press} />
-      <Box minWidth={cellsOf(valueW(slot.chip))} flexShrink={0}>
-        <Text tabular {...(tone === undefined ? {} : { color: INK[tone] })}>{valueText(slot.chip)}</Text>
-      </Box>
+      <Text tabular weight="medium" {...(tone === undefined ? {} : { color: INK[tone] })}>{valueText(slot.chip)}</Text>
     </Box>
   )
 }
-
 
 // The plan in words under the scene: where it is, then the step's own words, wrapping to the column, never cut.
 export function planLine(ui: Ui, steps: readonly Step[], onPress: () => unknown) {
@@ -72,6 +68,18 @@ export function planLine(ui: Ui, steps: readonly Step[], onPress: () => unknown)
   )
 }
 
+// The way to the modz panel, as the row's end mark: the wordmark's own word, lowercase, in its clay and weight.
+// The child never changes, so the press survives a sleeping engine; the label names the control for a reader.
+function brandMark(ui: Ui, panel: Slot) {
+  const { Button, Text } = ui
+
+  return (
+    <Button key="savvy-panel" label={panel.chip.label} plain onPress={panel.press}>
+      <Text color="claude" weight="bold">{panel.chip.label}</Text>
+    </Button>
+  )
+}
+
 // The facts at the row's left, the teammate and the way to the panel at its right end; a spring between them.
 export function factsRow(ui: Ui, row: readonly Slot[]) {
   const { Box, Button } = ui
@@ -84,7 +92,7 @@ export function factsRow(ui: Ui, row: readonly Slot[]) {
       {left.map(slot => factOf(ui, slot))}
       <Box key="savvy-facts-spring" flexGrow={1} />
       {right.map(slot => factOf(ui, slot))}
-      {panel === undefined ? null : <Button key="savvy-panel" label={panel.chip.label} plain onPress={panel.press} />}
+      {panel === undefined ? null : brandMark(ui, panel)}
     </Box>
   )
 }

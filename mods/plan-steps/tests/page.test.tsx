@@ -1,5 +1,7 @@
 import { expect, mock, test } from 'claude-code/testing'
-import { helperTask } from '../hooks/plan-page'
+import { helperTask, outsideOfAgents } from '../hooks/plan-page'
+import { planPane } from '../hooks/pane'
+import { words } from '../hooks/words'
 
 // The desktop Plan page's words: who works on the step under way, the first line between two steps, and what a done
 // step says when it was ticked without its work being seen.
@@ -53,7 +55,7 @@ test('between two steps the first line names the next one and its place', async 
   await setup($, on)
   await $.tool.call(todos([['Metni yaz', 'completed'], ['Görselleri hazırla', 'pending'], ['Yayına al', 'pending']]))
 
-  expect(await textOf($, 'head')).toBe('Sıradaki adım 2/3: Görselleri hazırlaKaynak: görev listesi')
+  expect(await textOf($, 'head')).toBe('Sıradaki: adım 2/3Kaynak: görev listesi · 1/3 adım bitti')
 })
 
 test('a step ticked with others, never seen under way, says so instead of a time', async ($: any, on: any) => {
@@ -61,11 +63,51 @@ test('a step ticked with others, never seen under way, says so instead of a time
   await $.tool.call(todos([['Metni yaz', 'pending'], ['Yayına al', 'pending']]))
   await $.tool.call(todos([['Metni yaz', 'completed'], ['Yayına al', 'in_progress']]))
 
-  expect(await textOf($, 'step-metni-yaz')).toBe('Metni yazbaşka adımlarla birlikte bitti diye işaretlendi; ne zaman yapıldığı görülmedi')
+  expect(await textOf($, 'step-metni-yaz')).toBe('Metni yaztoplu işaretlendi')
 })
 
-test('a courier on the step is named by its outside worker, never as a plain helper', async () => {
-  expect(helperTask('Sol: köprü betiğini incele')).toBe('↗ ChatGPT · Sol: köprü betiğini incele')
-  expect(helperTask('neon:belgeyi gözden geçir')).toBe('↗ Gemini · Neon: belgeyi gözden geçir')
-  expect(helperTask('Solve the login bug')).toBe('Solve the login bug')
+test('several steps ticked together say so once, under the last of them', async ($: any, on: any) => {
+  await setup($, on)
+  await $.tool.call(todos([['Bir', 'pending'], ['İki', 'pending'], ['Üç', 'pending'], ['Dört', 'pending']]))
+  await $.tool.call(todos([['Bir', 'completed'], ['İki', 'completed'], ['Üç', 'completed'], ['Dört', 'in_progress']]))
+
+  expect(await textOf($, 'step-bir')).toBe('Bir')
+  expect(await textOf($, 'step-iki')).toBe('İki')
+  expect(await textOf($, 'step-uc')).toBe('ÜçBu 3 adım birlikte bitti diye işaretlendi; ne zaman yapıldıkları görülmedi')
+})
+
+test('two steps in progress at once both read as under way, and the first line counts them', async ($: any, on: any) => {
+  await setup($, on)
+  await $.tool.call(todos([['Metni yaz', 'in_progress'], ['Görselleri hazırla', 'in_progress'], ['Yayına al', 'pending']]))
+  await $.command.run({ command: 'steps', args: '' })
+  const pane = await $.ui.mount(paneOf)
+  const head = String((await pane.find({ type: 'Box', key: 'head' }))?.text ?? '')
+  const titles = (await pane.findAll({ type: 'Text' })).filter((t: any) => t.props.weight === 'semibold').map((t: any) => t.text)
+  await pane.unmount()
+
+  expect(head.startsWith('3 adımdan 2 tanesi aynı anda sürüyor')).toBe(true)
+  expect(titles).toContain('Metni yaz')
+  expect(titles).toContain('Görselleri hazırla')
+})
+
+test("where the plan's last move is unknown (the hub's page) no wait is told, nor that Claude works on it", () => {
+  const steps = [{ key: 'a', title: 'Metni yaz', status: 'in_progress', checksDone: 0, checksTotal: 0 }, { key: 'b', title: 'Yayına al', status: 'pending', checksDone: 0, checksTotal: 0 }]
+  const ui = { Box: 'Box', Text: 'Text', Svg: 'Svg' }
+  const tree = JSON.stringify(planPane(ui, { plan: { source: 'görev listesi', steps } as never, tracks: {}, now: 1e12, theme: 'auto', touchedAt: null }, { surface: 'desktop', columns: 52 } as never))
+
+  expect(tree.includes(words().waiting)).toBe(false)
+  expect(tree.includes(words().claudeOn)).toBe(false)
+})
+
+test('a courier savvy-progress recognised is named by its outside worker; a prefix alone names nothing', async () => {
+  const outside = outsideOfAgents([
+    { toolUseId: 'tu-1', outside: { worker: 'chatgpt', task: 'köprü betiğini incele' } },
+    { toolUseId: 'tu-2', outside: { worker: 'gemini', task: 'belgeyi gözden geçir' } },
+    { toolUseId: 'tu-3' },
+    null,
+  ])
+  expect(helperTask({ key: 'tu-1', description: 'Sol: köprü betiğini incele' }, outside)).toBe('↗ ChatGPT: köprü betiğini incele')
+  expect(helperTask({ key: 'tu-2', description: 'neon:belgeyi gözden geçir' }, outside)).toBe('↗ Gemini: belgeyi gözden geçir')
+  expect(helperTask({ key: 'tu-3', description: 'Sol: menüyü düzelt' }, outside)).toBe('Sol: menüyü düzelt')
+  expect(outsideOfAgents(undefined)).toEqual({})
 })

@@ -1,11 +1,11 @@
 import { ciPart } from './ci-view'
 import { failuresOf, isFailing } from './parse'
 import { picture } from './pane-pic'
-import { fileHeadSvg, localPartSvg, rowSvg, tailHeadSvg, verdictSvg } from './pane-svg'
-import { groupsOf, runMeta } from './summary'
+import { fileHeadSvg, localPartSvg, tailHeadSvg, verdictSvg } from './pane-svg'
+import { durationText, failureId, groupsOf, runMeta, spanOf, suiteTag } from './summary'
 import { svgWidth } from './svg'
 import type { Theme } from './tidemark'
-import { PictureRow } from './kit/press'
+import { ActionRow } from './kit/press'
 import { chipRow, rerunRow, textPane, unplacedOf } from './view-text'
 import type { CheckName } from './view-text'
 import { localRowsOf, verdictOf } from './verdict'
@@ -33,44 +33,44 @@ export type PaneView = {
   commands: Commands | null
 }
 
-// Columns a failure row is indented by under its file, and so narrower than the pane.
+// Columns a failure row is indented by under its file.
 const ROW_INDENT = 2
 const WIDTH = { min: 300, max: 880 }
-const ROW_WIDTH = { min: 220, max: 880, reserve: ROW_INDENT }
 
-// A failure row moves with its failure, not its place, so a fix above it leaves it still.
-const failureKey = (failure: Failure): string => `${failure.suite}:${failure.file ?? '-'}:${failure.line ?? '-'}:${failure.name}:${failure.message}`
+// One failure: its place and the test's name beside "Open where it failed" (said once per row, each row naming its
+// own test), its suite and time, then the error, wrapped. One with no file to open has no button.
+function failureRow(ui: Ui, view: PaneView, failure: Failure) {
+  const { Box, Text } = ui
+  const meta = [suiteTag(failure.suite), durationText(failure.durationMs)].filter(part => part !== '').join(' · ')
+  // One paragraph, so a long name wraps as words do, its place leading in mono.
+  const head = [
+    <Text key="name">
+      <Text mono dimColor size="footnote">{`${spanOf(failure)}  `}</Text>
+      <Text weight="semibold">{failure.name}</Text>
+    </Text>,
+  ]
+  const body = [
+    meta === '' ? null : <Text key="meta" dimColor size="footnote">{meta}</Text>,
+    failure.message === '' ? null : <Text key="message" mono dimColor size="footnote">{failure.message}</Text>,
+  ]
+  const id = failureId(failure)
+  if (failure.file === null) return <Box key={`tb-press-${id}`} flexDirection="column"><Box flexDirection="row" columnGap={1} flexWrap="wrap">{head}</Box>{body}</Box>
 
-// A failure with a file is pressed as a whole (DESIGN.md §0.5): its drawing ends in a chevron, a clear button
-// lies over it. One with no file to open is a plain drawing.
-function failureRow(ui: Ui, view: PaneView, spec: { failure: Failure; index: number; width: number }) {
-  const { failure, index } = spec
-  const isPressable = failure.file !== null
-  const frame = { width: spec.width, mode: view.theme.mode }
-  const drawing = picture(ui, rowSvg(frame, failure, isPressable), `tb-svg-${failureKey(failure)}`, { isRow: isPressable })
-  if (!isPressable) return drawing
-
-  return PictureRow(ui, { box: `tb-press-${index}`, key: `tb-open-${index}`, label: words().openAt, drawing, onPress: () => view.onOpen(failure) })
+  return ActionRow(ui, { box: `tb-press-${id}`, key: `tb-open-${id}`, label: words().openAt, head, body, onPress: () => view.onOpen(failure) })
 }
 
 function groupTree(ui: Ui, view: PaneView, group: { file: string | null; failures: Failure[] }) {
   const { Box } = ui
-  const all = failuresOf(view.badge)
-  const width = svgWidth(view.columns, ROW_WIDTH)
   const head = fileHeadSvg({ width: svgWidth(view.columns, WIDTH), mode: view.theme.mode }, { file: group.file, count: group.failures.length })
 
   return (
     <Box key={`tb-file-${group.file ?? '-'}`} flexDirection="column">
       {picture(ui, head, `tb-head-${group.file ?? '-'}`)}
-      {group.failures.map(failure => {
-        const index = all.indexOf(failure)
-
-        return (
-          <Box key={`tb-row-${index}`} flexDirection="row" paddingLeft={ROW_INDENT}>
-            {failureRow(ui, view, { failure, index, width })}
-          </Box>
-        )
-      })}
+      {group.failures.map(failure => (
+        <Box key={`tb-row-${failureId(failure)}`} flexDirection="column" paddingLeft={ROW_INDENT} paddingBottom={1}>
+          {failureRow(ui, view, failure)}
+        </Box>
+      ))}
     </Box>
   )
 }

@@ -101,7 +101,7 @@ test('a job that ended with a failure turns the card amber', WITH_HUB, async ($,
   await setup($, on)
   await spawn($, 'One')
   await finish($, 'a1', 'error')
-  expect(await card($)).toMatchObject({ detail: 'Bitti · 1 hata', tone: 'warn' })
+  expect(await card($)).toMatchObject({ detail: 'Bitti · 1 başarısız', tone: 'warn' })
 })
 
 test('the card is not written again while what it says holds', WITH_HUB, async ($, on) => {
@@ -200,8 +200,8 @@ test('only a request naming "agents" is ours', () => {
 
 test('agents on their own say each number once, with its verb: running, done, failed', () => {
   setLang('tr')
-  const view = { source: 'agents', isFinished: false, label: "3 yardımcı ajandan 1'i çalışıyor, 1'i bitti, 1'i durdu", done: 2, failed: 1, active: 1 } as unknown as JobView
-  expect(hubDetailOf(view, 1)).toBe('1 yardımcı ajan çalışıyor · 1 bitti · 1 hata')
+  const view = { source: 'agents', isFinished: false, label: "3 yardımcı ajandan 1'i çalışıyor, 1'i bitti, 1'i başarısız", done: 2, failed: 1, active: 1 } as unknown as JobView
+  expect(hubDetailOf(view, 1)).toBe('1 yardımcı ajan çalışıyor · 1 bitti · 1 başarısız')
   expect(hubDetailOf({ ...view, failed: 0 }, 1)).toBe('1 yardımcı ajan çalışıyor · 2 bitti')
   expect(hubDetailOf({ ...view, done: 0, failed: 0, active: 3 }, 3)).toBe('3 yardımcı ajan çalışıyor')
 })

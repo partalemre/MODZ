@@ -2,13 +2,13 @@ import { BRAND, en } from './lang-en'
 import type { CrewCount, Strings } from './strings'
 
 // Russian: every word its own; English underneath only for the percent's form ("5%").
-const STATES = [['running', 'работает', 'работают'], ['done', 'закончил', 'закончили'], ['failed', 'остановлен', 'остановлены']] as const
+const STATES = [['running', 'работает', 'работают'], ['done', 'закончил', 'закончили'], ['failed', 'не справился', 'не справились'], ['stopped', 'остановлен', 'остановлены']] as const
 
 // "1 агент-помощник работает", "Все агенты-помощники (3) закончили", "Из 3 агентов-помощников: работает 1, закончили 2".
 const crewSay = (c: CrewCount): string => {
-  const parts = STATES.filter(([key]) => c[key] > 0)
+  const parts = STATES.filter(([key]) => (c[key] ?? 0) > 0)
   if (parts.length === 1) return c.total === 1 ? `1 агент-помощник ${parts[0]![1]}` : `Все агенты-помощники (${c.total}) ${parts[0]![2]}`
-  return `Из ${c.total} агентов-помощников: ${parts.map(([key, one, many]) => `${c[key] === 1 ? one : many} ${c[key]}`).join(', ')}`
+  return `Из ${c.total} агентов-помощников: ${parts.map(([key, one, many]) => `${c[key] === 1 ? one : many} ${c[key] ?? 0}`).join(', ')}`
 }
 
 export const ru: Strings = {
@@ -26,12 +26,11 @@ export const ru: Strings = {
   moreAgents: n => `ещё агентов: ${n}`,
   empty: 'Дай задачу, и краб возьмётся за дело: статус, прогресс и стоимость появятся здесь.',
   round: 'раунд',
-  failed: 'ошибка',
+  failed: 'не справился',
   aborted: 'остановлен',
   tokensWord: 'токенов',
   isRunning: 'работает',
   isFinished: 'завершён',
-  isPlanned: 'запланирована',
   opened: 'Панель агентов открыта.',
   closed: 'Панель агентов закрыта.',
   done: 'Готово',
@@ -49,25 +48,23 @@ export const ru: Strings = {
   mainTask: 'Работа в этом чате',
   dismiss: 'Закрыть',
   brief: 'Задача',
-  history: 'История работы',
+  history: 'Шаги',
   context: 'память',
-  current: 'Сейчас',
   thinking: 'Думает',
-  lastStep: 'Последний шаг',
   doing: { read: 'Читает', edit: 'Правит', run: 'Выполняет команду', agent: 'Работает с агентом', other: 'Использует инструмент' },
-  files: 'Затронутые файлы',
+  files: 'Файлы',
   moreFiles: n => `ещё файлов: ${n}`,
-  showAll: 'Задача целиком',
+  showAll: 'Показать всё',
+  stepsWord: 'шаги',
+  saysEnded: 'Чем закончилось',
   ago: span => `${span} назад`,
-  kinds: { read: 'чтение', edit: 'правка', run: 'команда', agent: 'агент', other: 'другое' },
   efforts: { low: 'лёгкое обдумывание', medium: 'среднее обдумывание', high: 'глубокое обдумывание', xhigh: 'очень глубокое обдумывание', max: 'самое глубокое обдумывание' },
   cheerFailed: '(×_×) не вышло',
   show: 'Показать',
-  hide: 'Скрыть',
   details: 'Подробнее',
   now: 'сейчас',
   look: 'Открыть',
-  failedNow: 'упал с ошибкой',
+  failedNow: 'не справился',
   newTask: 'Новая задача',
   agentLabel: 'Агент',
   taskLabel: 'Задача',
@@ -80,22 +77,14 @@ export const ru: Strings = {
   builtins: { 'general-purpose': 'Исследование, поиск и многошаговая работа', Explore: 'Быстрый поиск по коду, только чтение', Plan: 'Составляет план реализации' },
   sources: { 'built-in': 'встроенный', plugin: 'плагин', project: 'проект', user: 'пользователь' },
   shareOf: share => `≈${share}% лимита 5ч`,
-  earlier: n => `скрыто ранних шагов: ${n}`,
   logOpen: 'Все шаги',
-  log: 'Пошаговый журнал',
-  because: 'Зачем',
   after: list => `после ${list}`,
   tools: n => `шагов: ${n}`,
-  errors: n => `ошибок: ${n}`,
+  errors: n => `не справились: ${n}`,
   crew: n => `агентов-помощников: ${n}`,
-  crewAtWork: n => `работают: ${n}`,
   stripCost: 'стоимость',
   stripTokens: 'токены',
   stripTime: 'время работы',
-  stripLast: cost => `последний ход ${cost}`,
-  stripTurns: n => `ходов: ${n}`,
-  stripPerTurn: span => `${span} за ход`,
-  stripDoing: { read: 'читает', edit: 'пишет', run: 'команда', agent: 'ведёт агентов', other: 'думает' },
   rowDoing: { read: 'читает', search: 'ищет', edit: 'пишет', run: 'выполняет команду', test: 'проверяет', save: 'сохраняет версию', web: 'в интернете', message: 'передаёт сообщение', agent: 'ведёт агентов', wait: 'ждёт', other: 'думает' },
   rowStep: (done, total) => `шаг ${done}/${total}`,
   rowPlan: (at, of, subject) => `Шаг ${at} из ${of}: ${subject}`,
@@ -107,7 +96,7 @@ export const ru: Strings = {
   aboutLearns: 'Учится ли он',
   aboutLearnsText: written =>
     `помнит в этом чате; в другие чаты само ничего не переходит. Остаются его файлы${written > 0 ? ` (${written})` : ''}.`,
-  rowEnded: { done: 'закончил', failed: 'не закончил' },
+  rowEnded: { done: 'закончил', failed: 'не справился', stopped: 'остановлен' },
   stripPlan: 'План',
   stripPlanDone: total => `все шаги готовы (${total})`,
   stripPlanAt: (at, total) => `Шаг ${at} из ${total}`,
@@ -118,11 +107,12 @@ export const ru: Strings = {
   stripFull: 'исчерпан',
   stripUsed: n => `использовано ${n}%`,
   stripHelpers: n => `помощников за работой: ${n}`,
-  stripPanel: 'панель modz',
-  stripTeamPress: 'Комната команды',
+  andMore: (first, n) => `${first} и ещё задач: ${n}`,
+  stripPanel: 'modz',
+  stripTeamPress: 'Сообщения команды',
   stripDays: ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'],
   stripResting: { sleeping: 'спит', working: 'работает', happy: 'доволен', worried: 'встревожен' },
-  stripStep: (n, subject) => `Шаг ${n}: ${subject}`,
+  stripCard: { done: 'готово', now: 'идёт сейчас', next: 'следующий', by: 'Работали', task: 'Задача', doing: 'Сейчас', time: 'Время', cost: 'Стоимость', main: 'Claude, сам этот чат', ended: 'закончил, уходит', failed: 'не справился, уходит', stopped: 'остановлен, уходит' },
   stripTeam: {
     fresh: n => `новых: ${n}`,
     away: name => `${name} сейчас не работает`,
@@ -163,7 +153,6 @@ export const ru: Strings = {
   stopAsked: 'Остановка запрошена',
   stopRefused: 'Остановка отклонена',
   stopFailed: 'Не удалось остановить агента',
-  allDone: 'Всё готово',
   notDelivered: reason => `Не доставлено: ${reason}`,
   chats: {
     title: 'Другие чаты',
@@ -178,13 +167,16 @@ export const ru: Strings = {
     hubWorks: n => `чатов в работе: ${n}`,
   },
   outside: {
-    badges: { chatgpt: 'ChatGPT · Sol', gemini: 'Gemini · Neon' },
-    states: { starting: 'запускается', running: 'работает', done: 'готово', failed: 'не удалось' },
+    badges: { chatgpt: 'ChatGPT', gemini: 'Gemini' },
+    states: { starting: 'запускается', running: 'работает', done: 'готово', failed: 'не справился' },
     maybeWaiting: app => `возможно, ждёт вашего разрешения или выполняет одну долгую команду: загляните в окно ${app}`,
     left: app => `помощник Claude завершился; ${app} при последней проверке ещё работал`,
+    short: { wait: 'возможно, ждёт', left: 'при последней проверке работал' },
+    hint: { wait: app => `Ждёт разрешения или выполняет долгую команду? Загляните в окно ${app}`, left: app => `помощник Claude завершился; ${app} может работать дальше сам` },
     mark: 'вне Claude',
     lead: 'Состояние',
     report: 'Отчёт',
+    lastMessage: 'Последнее сообщение Codex',
     tokens: (app, n) => `${app}: израсходовано токенов ${n}`,
     runsIn: (app, model) => `Работает в ${app}${model ? ` · модель ${model}` : ''}`,
     stopNote: app => `Остановка завершит только помощника Claude; работа в ${app} продолжится`,

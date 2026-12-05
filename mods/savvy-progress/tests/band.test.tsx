@@ -19,7 +19,7 @@ for (const surface of SURFACES) {
     const ui = await mount($)
     await shows(ui, '3 yardımcı ajanın hepsi çalışıyor')
     if (surface === 'terminal') await shows(ui, '—')
-    await shows(ui, 'Research competitors +2')
+    await shows(ui, 'Research competitors ve 2 iş daha')
     expect(await ui.find({ type: 'Text', text: /%0\b/ })).toBeUndefined()
     // The state already counts the agents: no second count beside the button, whose label stays the same.
     expect(await ui.find({ key: 'savvy-agents-count' })).toBeUndefined()
@@ -31,11 +31,12 @@ for (const surface of SURFACES) {
     await setup($, on)
     await threeRunning($)
     await finish($, 'a1')
-    await shows(await mount($), "3 yardımcı ajandan 2'si çalışıyor, 1'i bitti")
+    // The desktop's one short status counts those at work; the terminal's line says the finished ones too.
+    await shows(await mount($), surface === 'terminal' ? "3 yardımcı ajandan 2'si çalışıyor, 1'i bitti" : "3 yardımcı ajandan 2'si çalışıyor")
     await finish($, 'a2')
     await finish($, 'a3', 'error')
     const ui = await mount($)
-    await shows(ui, 'Bitti · 1 hata')
+    await shows(ui, 'Bitti · 1 başarısız')
     if (surface === 'terminal') await shows(ui, '%100')
   })
 
@@ -63,7 +64,9 @@ for (const surface of SURFACES) {
     const ui = await mount($)
     await shows(ui, 'Launch kit')
     await shows(ui, 'Görevler 2/4')
-    await shows(ui, '%50')
+    // The desktop says the count in words only: no bare percent beside it.
+    if (surface === 'terminal') await shows(ui, '%50')
+    else expect(await ui.find({ type: 'Text', text: '%50' })).toBeUndefined()
     await tool($, { tool: 'mcp__savvy-progress__progress', phase: 'review', done: 3 })
     await shows(await mount($), 'Gözden geçirme 3/4')
   })
@@ -74,7 +77,8 @@ for (const surface of SURFACES) {
     await spawn($, 'One')
     await spawn($, 'Two')
     await tool($, { tool: 'mcp__savvy-progress__step', done: 1, total: 2, note: 'Hero', agentId: 'a1' })
-    await shows(await mount($), '~%25')
+    if (surface === 'terminal') await shows(await mount($), '~%25')
+    else await shows(await mount($), "2 yardımcı ajanın hepsi çalışıyor")
   })
 
   test(`${surface}: the main task list counts when present`, async ($, on) => {
@@ -112,5 +116,9 @@ for (const surface of SURFACES) {
     await modelStep($, 'a1')
     await (await mount($)).press({ key: 'savvy-agents' })
     expect(world.opened).toEqual(['savvy-agents'])
+    // Pressed again while the engine lists it open (the side panel may be folded): it opens again, never closes.
+    await (await mount($)).press({ key: 'savvy-agents' })
+    expect(world.opened).toEqual(['savvy-agents', 'savvy-agents'])
+    expect(world.closed ?? []).toEqual([])
   })
 }

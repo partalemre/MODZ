@@ -54,6 +54,16 @@ export const pulseSvg = (): string => {
   return paneSvg(PULSE, PULSE, `<circle class="f-edit live" cx="${c}" cy="${c}" r="${PULSE_CORE}"/>`)
 }
 
+export const OUTCOME = 12
+
+// How an agent ended, beside its result line: a quiet tick that draws itself once (kit/motion `m-draw`), or a red
+// cross (colour is for what needs a look, DESIGN.md §0). It
+// is drawn the first time the agent has ended, so it arrives with the result; under reduced motion it rests whole.
+export const outcomeSvg = (isOk: boolean): string => {
+  const path = isOk ? 'M2.5 6.4 5 8.8 9.6 3.4' : 'M3 3 9 9M9 3 3 9'
+  return paneSvg(OUTCOME, OUTCOME, `<path class="${isOk ? 'i-m' : 'i-danger'} m-draw" d="${path}" pathLength="1" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`)
+}
+
 export const plannedLine = (p: Planned): string => {
   const tier = plannedTierOf(p.tier)
   const parts = [TIER_MODEL[tier] ?? '']

@@ -35,7 +35,7 @@ export async function agentsPage($: EngineInterface, ui: Ui, site: PageSite, act
     flow: ((await $.state.get(FLOW)).value ?? null) as Kept['flow'],
     // The hub's own clock: savvy-progress moves its `now` only while agents run.
     now: await $.clock.now(),
-    panel: ((await $.state.get(PANEL)).value ?? { isCompact: false }) as Kept['panel'],
+    panel: ((await $.state.get(PANEL)).value ?? {}) as Kept['panel'],
     limit: ((await $.state.get(LIMIT)).value ?? null) as Kept['limit'],
     types: ((await $.state.get(TYPES)).value ?? BUILTIN_TYPES) as Kept['types'],
     crab: ((await $.state.get(CRAB)).value ?? restingCrab(0)) as Kept['crab'],

@@ -167,7 +167,7 @@ export const withHosted = (presence: (mod: string) => Presence, isHosting: boole
 const isSilentBand = (card: HubCard): boolean => card.isBandOnly === true && card.detail === ''
 
 // The terminal's row hotkeys: the digits in keyboard order, so a tenth row still gets one.
-const HOTKEYS = '1234567890'
+export const HOTKEYS = '1234567890'
 
 // A pane belongs to one mod, so only that mod's own card fills its row: a card left behind by a
 // removed mod (or another mod claiming the pane) is never drawn. The catalog is always offered; a

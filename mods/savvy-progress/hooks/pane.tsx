@@ -30,8 +30,8 @@ import type { StopNoun } from './steer'
 // State refs live in each file that reads them: the scan follows literals, not imports.
 const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
 const flow = atom({ plugin: 'savvy-progress', key: 'flow' } as const, null)
-const now = atom({ plugin: 'savvy-progress', key: 'now' } as const, 0)
-const panel = atom({ plugin: 'savvy-progress', key: 'panel' } as const, { isCompact: false })
+const minute = atom({ plugin: 'savvy-progress', key: 'minute' } as const, 0)
+const panel = atom({ plugin: 'savvy-progress', key: 'panel' } as const, {} as Panel)
 const limit = atom({ plugin: 'savvy-progress', key: 'limit' } as const, null)
 const types = atom({ plugin: 'savvy-progress', key: 'types' } as const, BUILTIN_TYPES)
 const crab = atom({ plugin: 'savvy-progress', key: 'crab' } as const, restingCrab(0))
@@ -73,12 +73,13 @@ async function stopAgent($: EngineInterface, agentId: string): Promise<void> {
   }
 }
 
-// Every value the panel draws from; each read subscribes the pane to it.
+// Every value the panel draws from; each read subscribes the pane to it. The running clock is followed by the
+// minute, never the second: an agent's time moves on each of its steps and at least once a minute, at no redraw a second.
 async function paneData($: EngineInterface): Promise<PaneData> {
   return paneDataOf({
     list: await read($, agents),
     flow: await read($, flow),
-    now: await read($, now),
+    now: Math.max(await read($, minute), await $.clock.now()),
     panel: await read($, panel),
     limit: await read($, limit),
     types: await read($, types),
@@ -120,21 +121,22 @@ async function startTask($: EngineInterface, type: string, text: string): Promis
 }
 
 const draftHandlers = ($: EngineInterface, view: Omit<DraftView, 'layout'>): Pick<PaneHandlers, 'onNewTask' | 'onCancelTask' | 'onPickType' | 'onStartTask'> => ({
-  onNewTask: () => void patchDraft($, { isOpen: !draftOf(view.draft).isOpen, notice: undefined }),
-  onCancelTask: () => void patchDraft($, { isOpen: false, notice: undefined }),
-  onPickType: name => void patchDraft($, { type: name, notice: undefined }),
-  onStartTask: text => void startTask($, chosenOf(view.types, view.draft)?.name ?? DEFAULT_TYPE, text),
+  onNewTask: () => patchDraft($, { isOpen: !draftOf(view.draft).isOpen, notice: undefined }),
+  onCancelTask: () => patchDraft($, { isOpen: false, notice: undefined }),
+  onPickType: name => patchDraft($, { type: name, notice: undefined }),
+  onStartTask: text => startTask($, chosenOf(view.types, view.draft)?.name ?? DEFAULT_TYPE, text),
 })
 
 function handlersOf($: EngineInterface, d: PaneData): PaneHandlers {
-  const flip = (fn: (prev: Panel) => Panel) => () => void update($, panel, fn)
+  const flip = (fn: (prev: Panel) => Panel) => () => update($, panel, fn)
   return {
-    onToggle: id => void update($, panel, prev => ({ ...prev, selected: prev.selected === id ? undefined : id })),
-    onLook: id => void update($, panel, prev => ({ ...prev, selected: id, isCompact: false })),
-    onBrief: id => void update($, panel, prev => ({ ...prev, briefOpen: prev.briefOpen === id ? undefined : id })),
-    onSend: (id, text) => void sendTo($, id, text),
-    onStop: id => void stopAgent($, id),
-    onLog: id => void update($, panel, prev => ({ ...prev, logOpen: prev.logOpen === id ? undefined : id })),
+    onToggle: id => update($, panel, prev => ({ ...prev, selected: prev.selected === id ? undefined : id })),
+    onLook: id => update($, panel, prev => ({ ...prev, selected: id })),
+    onBrief: id => update($, panel, prev => ({ ...prev, briefOpen: prev.briefOpen === id ? undefined : id })),
+    onReport: id => update($, panel, prev => ({ ...prev, reportOpen: prev.reportOpen === id ? undefined : id })),
+    onSend: (id, text) => sendTo($, id, text),
+    onStop: id => stopAgent($, id),
+    onLog: id => update($, panel, prev => ({ ...prev, logOpen: prev.logOpen === id ? undefined : id })),
     onChats: flip(prev => ({ ...prev, isChatsOpen: prev.isChatsOpen !== true })),
     ...draftHandlers($, { draft: d.panel.draft, types: d.types }),
   }

@@ -1,7 +1,7 @@
 import type { AgentRun } from '../types'
 import { aboutTree } from './about'
-import { conversationTree } from './conversation'
-import { filesTree, historyTree, nowTree } from './detail-work'
+import { answersTree, briefTree, sectionTree } from './conversation'
+import { filesTree, nowTree, stepsTree } from './detail-work'
 import { t } from './i18n'
 import { lookOf } from './identity'
 import { metricsLine } from './metrics'
@@ -9,14 +9,15 @@ import { outsideWords } from './outside'
 import { modelLine } from './pane-svg'
 import type { RowContext, Ui } from './rows'
 
-// The open card reads from the top as a conversation (the task, its answers, the follow-ups), the field to ask it
-// more and its stop while it runs, then its work: what it does this moment, its latest calls, the files it touched;
-// then three short lines (why it runs, where its record is, whether it learns) and what it used (time, tokens, ≈$).
+// The open card reads from the top in sections, each a quiet heading with air between them: the task, what came back
+// (what it does now while it runs, its report once done, how it ended after a stop), its steps as a timeline, the
+// files it touched, then the field to ask it more and its stop. A quiet foot says why it runs, where its record is,
+// and what else it used. No section repeats another or the row above (its time and cost are on the row).
 
 // The room a card needs to set the message field and the stop button side by side.
 const SIDE_BY_SIDE_PX = 480
 
-// Its model and thinking level, then what it used (time, tokens, ≈$), each with its word, as one line of text.
+// Its model and thinking level, then what else it used, each with its word, as one line of text.
 function metricsTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const { Text } = ui
   const line = [modelLine(a), metricsLine(a, { limit: ctx.limit, at: ctx.at })].filter(Boolean).join(' · ')
@@ -33,7 +34,8 @@ function actionsTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const s = t()
   const name = lookOf(a).name
   const isRunning = a.status === 'running'
-  const field = Input && (
+  // A courier's messages reach the Claude helper, never ChatGPT or Gemini, and only after its long call ends: no field.
+  const field = a.outside === undefined && Input && (
     <Input key={`send-${a.id}`} label={s.message} placeholder={isRunning ? s.messageTo(name) : s.followUp(name)} value="" submitLabel={s.send} onSubmit={(text: string) => ctx.onSend(a.id, text)} />
   )
   if (!isRunning) return field ? <Box key={`actions-${a.id}`} flexDirection="column">{field}</Box> : null
@@ -76,20 +78,52 @@ function outsideAbout(ui: Ui, a: AgentRun) {
   return view === undefined ? null : <Text key={`runs-in-${a.id}`} dimColor>{t().outside.runsIn(view.app, view.model)}</Text>
 }
 
-export function detailTree(ui: Ui, a: AgentRun, ctx: RowContext) {
+// What came back, under the heading its state names: now while it runs, the result once done, how it ended.
+function resultTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const { Box } = ui
-  // An agent that only answered has no work to show: no empty "now" box, no empty history.
+  const s = t()
   const hasWork = (a.history?.length ?? 0) > 0
+  // A courier's state is its worker's, said on its row (outside-view.tsx); the Claude helper's own "thinking" would
+  // contradict it.
+  const isNowShown = hasWork && a.outside === undefined && (a.status !== 'done' || !a.answer)
+  const answers = answersTree(ui, a, { ...ctx, isNowShown })
+  if (!isNowShown && answers.length === 0) return null
+  const title = a.status === 'running' ? s.saysNow : a.status === 'done' ? s.saysFound : s.saysEnded
+  const body = (
+    <Box flexDirection="column" rowGap={1}>
+      {isNowShown && nowTree(ui, a, ctx)}
+      {answers}
+    </Box>
+  )
+  return sectionTree(ui, { key: `result-${a.id}`, title, body })
+}
+
+// The quiet foot: why it runs, where its record is, whether it learns, and what else it used.
+function footTree(ui: Ui, a: AgentRun, ctx: RowContext) {
+  const { Box } = ui
   return (
-    <Box key={`detail-${a.id}`} flexDirection="column" rowGap={1} marginTop={1}>
-      {outsideAbout(ui, a)}
-      {conversationTree(ui, a, ctx)}
-      {actionsTree(ui, a, ctx)}
-      {hasWork && nowTree(ui, a, ctx)}
-      {hasWork && historyTree(ui, a, ctx)}
-      {filesTree(ui, a, ctx)}
+    <Box key={`foot-${a.id}`} flexDirection="column" rowGap={0}>
       {aboutTree(ui, a)}
       {metricsTree(ui, a, ctx)}
+    </Box>
+  )
+}
+
+export function detailTree(ui: Ui, a: AgentRun, ctx: RowContext) {
+  const { Box } = ui
+  const s = t()
+  const files = filesTree(ui, a, ctx)
+  // An agent that only answered has no steps to show: no empty timeline.
+  const hasWork = (a.history?.length ?? 0) > 0
+  return (
+    <Box key={`detail-${a.id}`} flexDirection="column" rowGap={ctx.isDesktop ? 2 : 1} marginTop={1}>
+      {outsideAbout(ui, a)}
+      {briefTree(ui, a, ctx)}
+      {resultTree(ui, a, ctx)}
+      {hasWork && sectionTree(ui, { key: `steps-box-${a.id}`, title: s.history, body: stepsTree(ui, a, ctx) })}
+      {files && sectionTree(ui, { key: `files-box-${a.id}`, title: s.files, body: files })}
+      {actionsTree(ui, a, ctx)}
+      {footTree(ui, a, ctx)}
     </Box>
   )
 }

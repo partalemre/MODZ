@@ -5,7 +5,6 @@ import type { Elements, RenderElement } from 'claude-code'
 
 import type { JustSaved, Learning } from '../types'
 import { destSvg, isStackedAt, proposalSvg, savedSvg } from './card-svg'
-import { PictureRow } from './kit/press'
 import { ICONS } from './icons'
 import { TERMINAL, palette } from './theme'
 import type { Palette } from './theme'
@@ -83,15 +82,17 @@ type Dest = { scope: Scope; p: Palette; width: number; isStacked: boolean }
 const stacksAt = (c: CardInput, width: number): boolean =>
   isStackedAt((['project', 'global'] as const).map(scope => ({ label: words().rowLabel[scope], path: c.paths[scope] })), width)
 
-// The drawing shows the picked row on a wash; the button under it, named for the place, takes the press (kit/press.tsx). A desktop paints no hotkey on that cover, so the digit keys are the terminal's.
+// Where the rule would go, one row per place with its file. On the desktop the rows are only shown: each place has
+// its own save button under them ("Save to this project", "Save to all projects"), so no row promises a press, and no
+// row is washed as picked. The terminal keeps its pick rows and digit keys (destText).
 function destDesktop(ui: Elements['desktop'], c: CardInput, d: Dest): RenderElement {
   const { scope } = d
   const label = words().rowLabel[scope]
-  const art = destSvg(d.width, { icon: ROW_ICONS[scope], label, path: c.paths[scope], isPicked: c.picked === scope, isStacked: d.isStacked }, d.p)
-  const drawing = ui.Svg({ source: art.source, alt: `${label}: ${c.paths[scope]}`, width: d.width, height: art.height })
+  const art = destSvg(d.width, { icon: ROW_ICONS[scope], label, path: c.paths[scope], isPicked: false, isStacked: d.isStacked }, d.p)
 
-  return PictureRow(ui, { box: `dest-${scope}:${c.l.id}`, key: `pick-${scope}:${c.l.id}`, label, drawing, onPress: () => c.on.pick(scope) })
+  return ui.Box({ key: `dest-${scope}:${c.l.id}`, children: [ui.Svg({ source: art.source, alt: `${label}: ${c.paths[scope]}`, width: d.width, height: art.height })] })
 }
+
 
 const shell = (ui: Elements['desktop'], p: Palette, children: RenderElement[]): RenderElement =>
   ui.Box({ key: 'reflect:card', flexDirection: 'column', alignSelf: 'flex-start', gap: 1, paddingX: 2, paddingY: 1,

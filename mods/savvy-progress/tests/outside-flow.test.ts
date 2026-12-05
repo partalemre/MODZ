@@ -23,6 +23,17 @@ test('a Sol courier: its card task drops the prefix, its codex call names the re
   expect((await agentsOf($))[0].outside.state).toBe('done')
 })
 
+test('a helper named "Sol: …" that never runs codex ends as an ordinary helper, done, not a failed courier', WITH_READER, async ($, on) => {
+  await setup($, on)
+  await spawn($, 'Sol: menüyü düzelt')
+  await tool($, { tool: 'Edit', file_path: '/w/menu.tsx', old_string: 'a', new_string: 'b', agentId: 'a1' })
+  expect((await agentsOf($))[0].outside).toMatchObject({ worker: 'chatgpt', state: 'starting' })
+  await finish($, 'a1')
+  const [run] = await agentsOf($)
+  expect(run.status).toBe('done')
+  expect(run.outside).toBe(undefined)
+})
+
 test('a Neon courier that leaves while the conversation runs keeps it running, not done', WITH_READER, async ($, on) => {
   await setup($, on)
   await spawn($, 'Neon: köprü betiğini incele')

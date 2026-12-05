@@ -71,8 +71,15 @@ test("the agent's own words for a call lead on the terminal; on the desktop, who
 })
 
 test("desktop: an agent's call has no line of its own and no step in a run: its card under the row says it", async ($, on) => {
-  await start($, on)
   const agent = call('Agent', { description: 'Testleri gözden geçir', prompt: 'x' }, { isRunning: true })
+  const savvy = { agents: [] as { toolUseId: string }[] }
+  on('state.get', { plugin: 'savvy-progress', key: 'agents' }, () => ({ value: { value: savvy.agents, version: 1 } }))
+  await start($, on)
+  // Without savvy-progress' card for it, the line stays: nothing else would say what the agent was sent to do.
+  const bare = await $.ui.mount(row(agent, 'desktop'))
+  expect(await said(bare)).toContain('Testleri gözden geçir')
+  await bare.unmount()
+  savvy.agents = [{ toolUseId: agent.tool_use_id }]
   expect(await said(await $.ui.mount(row(agent, 'desktop')))).toBe('engine row')
   expect(await said(await $.ui.mount(row({ ...agent, tool_use_id: 't-term' }, 'terminal')))).toContain('Testleri gözden geçir')
   const run = await $.ui.mount(group([agent, call('Read', { file_path: '/w/a.ts' })]))

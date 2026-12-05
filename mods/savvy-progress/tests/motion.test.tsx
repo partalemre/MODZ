@@ -19,7 +19,7 @@ test('desktop: the drawings cascade in as frames, live work moves, and the one-s
   const svgs = await ui.findAll({ type: 'Svg' })
   const drawn = await sources(ui)
 
-  // Three crabs and three live dots; the open card adds no drawing.
+  // Three crabs and three live dots; the open card adds no drawing (its one step is still open: no tick yet).
   expect(svgs.map((svg: any) => svg.props.alt).sort()).toEqual(['Mako', 'Nori', 'Pip', 'çalışıyor', 'çalışıyor', 'çalışıyor'])
   expect(svgs.every((svg: any) => svg.props.isInteractive === true && svg.props.width > 0 && svg.props.height > 0)).toBe(true)
   expect(drawn.every(source => source.includes(':root{color-scheme:light dark}') && source.includes('class="m-in"'))).toBe(true)
@@ -29,9 +29,11 @@ test('desktop: the drawings cascade in as frames, live work moves, and the one-s
   // The crabs stand still: none of them moves its legs.
   expect(drawn.some(source => source.includes('class="c-') && /class="c-[^"]*\brun\b/.test(source))).toBe(false)
 
-  // The clocks count on in native text; no drawing is rebuilt for them.
+  // The clocks count on in native text, by the minute (no redraw a second); no drawing is rebuilt for them.
   await clock.advance(3 * SECOND)
-  expect(await texts(ui)).toContain('0:03')
+  expect(await texts(ui)).not.toContain('0:03')
+  await clock.advance(57 * SECOND)
+  expect(await texts(ui)).toContain('1:00')
   expect(await sources(ui)).toEqual(drawn)
   // A new call changes the words, not the drawings.
   await tool($, { tool: 'Read', file_path: '/w/site/README.md', agentId: 'a1' })

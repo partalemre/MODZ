@@ -14,7 +14,11 @@ function alts(tree: any): string[] {
 }
 
 const shown = async (ui: any, surface: string): Promise<string> =>
-  surface === 'desktop' ? alts(await ui.drawn()).join('\n') : (await ui.findAll({ type: 'Text' })).map((t: any) => t.text).join('\n')
+  [...(surface === 'desktop' ? alts(await ui.drawn()) : []), ...(await ui.findAll({ type: 'Text' })).map((t: any) => t.text)].join('\n')
+
+// The failure rows' open buttons, in the order they are drawn.
+const openKeys = async (pane: any): Promise<string[]> =>
+  (await pane.findAll({ type: 'Button' })).map((b: any) => String(b.props.key ?? b.key ?? '')).filter((key: string) => key.startsWith('tb-open-'))
 
 test('a turn that edited source runs tests then lint, niced, 5s after it ends', async ($: any, on: any) => {
   const world = newWorld()
@@ -61,12 +65,16 @@ for (const surface of SURFACES) {
     expect((await pane.find({ key: 'tb-filter-lint' }))?.text).toBe('Yazım kuralları 2')
     expect(await pane.find({ key: 'tb-filter-e2e' })).toBeUndefined()
     expect(await pane.find({ key: 'tb-filter-typecheck' })).toBeUndefined()
-    expect(await pane.find({ key: 'tb-open-0' })).toBeDefined()
+    const all = await openKeys(pane)
+    expect(all.length).toBeGreaterThan(1)
     // No press relies on a blank label: a blank one is a 28 px box at the row's edge in the app (kit/press.tsx).
-    for (const b of await pane.findAll({ type: 'Button' })) expect(String(b.props.label)).not.toMatch(/^[\sㅤ⠀]*$/)
+    for (const b of await pane.findAll({ type: 'Button' })) expect(String(b.props.label)).not.toMatch(/^[\s\u3164\u2800]*$/)
     await pane.press({ key: 'tb-filter-lint' })
-    expect(await pane.find({ key: 'tb-open-0' })).toBeUndefined()
-    expect(await pane.find({ key: 'tb-open-1' })).toBeDefined()
+    // A row's key is its failure's, not its place: the lint rows left keep the keys they had in the full list.
+    const lint = await openKeys(pane)
+    expect(lint.length).toBeGreaterThan(0)
+    expect(lint.length).toBeLessThan(all.length)
+    expect(lint.every(key => all.includes(key))).toBe(true)
   })
 
   test(`${surface}: the shared notice gives way to a live reflect notice, and an expired one does not hold the line`, async ($: any, on: any) => {
@@ -99,10 +107,11 @@ for (const surface of SURFACES) {
     await editAndRun($, await setup($, on, world))
     const pane = await $.ui.mount(paneOf(surface))
 
-    await pane.press({ key: 'tb-open-1' })
+    const keys = await openKeys(pane)
+    await pane.press({ key: keys[1] })
     expect(world.runs.at(-1)).toEqual(['code', '-g', '/w/src/api/user.ts:3'])
     world.canOpen = false
-    await pane.press({ key: 'tb-open-2' })
+    await pane.press({ key: keys[2] })
     expect(world.copied).toEqual(['src/api/user.ts:9'])
     expect(world.toasts).toEqual(['Açılamadı, kopyalandı: src/api/user.ts:9'])
   })

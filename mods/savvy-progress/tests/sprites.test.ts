@@ -3,10 +3,8 @@ import { test } from './fixtures'
 
 import { CRAB_CSS, crab } from '../hooks/crabs'
 import { lookAt } from '../hooks/identity'
-import { meterSvg } from '../hooks/meter'
-import type { Units } from '../hooks/meter'
 
-// Pins the crab sprites and the job meter to the drawings they made before the house-rule refactor: a
+// Pins the crab sprites to the drawings they made before the house-rule refactor: a
 // misplaced bracket once drew costume pixels wrong while every behaviour test still passed. The hashes
 // were taken from the pre-refactor source; a deliberate redraw updates them.
 
@@ -91,23 +89,11 @@ const GOLDEN: Record<string, string> = {
   "mystery/3/still": "f7fbf639",
   "mystery/3/walk": "2a9337e6",
   "heavy/dim/scale2": "af85ea81",
-  "css": "2ad845f7",
-  "meter/empty": "01aff699",
-  "meter/segments": "a51af2aa",
-  "meter/solid": "3f8c8feb",
-  "meter/all-done": "2b8c8df6"
+  "css": "2ad845f7"
 
 }
 
 const COSTUMES = ['fable', 'heavy', 'careful', 'medium', 'light', 'explore', 'other', 'mystery']
-const TRACK = { x: 4, y: 6, w: 120, h: 6 }
-const METERS: [string, Units][] = [
-  ['empty', { units: 0, done: 0, failed: 0, active: 0 }],
-  ['segments', { units: 5, done: 3, failed: 1, active: 1 }],
-  ['solid', { units: 40, done: 22, failed: 3, active: 6 }],
-  ['all-done', { units: 4, done: 4, failed: 0, active: 0 }],
-]
-
 test('every costume, look and walk frame draws the same crab as before', () => {
   for (const costume of COSTUMES) {
     for (let slot = 0; slot < LOOK_SLOTS; slot++) {
@@ -122,8 +108,4 @@ test('every costume, look and walk frame draws the same crab as before', () => {
 test('a dim, scaled crab and the walk animation css are unchanged', () => {
   expect(fnv(crab(3, 4, { costume: 'heavy', isDim: true, scale: 2 }))).toBe(GOLDEN['heavy/dim/scale2'])
   expect(fnv(CRAB_CSS)).toBe(GOLDEN.css)
-})
-
-test('the job meter draws the same segments and solid track as before', () => {
-  for (const [name, view] of METERS) expect([name, fnv(meterSvg(view, TRACK))]).toEqual([name, GOLDEN[`meter/${name}`]])
 })

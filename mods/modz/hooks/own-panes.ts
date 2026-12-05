@@ -6,9 +6,13 @@ import type { Drawing } from './draw'
 import { MODS_PANE, SIDE_PANES } from './hub'
 import { HUB_PANE, paneOf } from './kit/stage'
 import { stableDrawings } from './kit/stable'
-import { catalogWords } from './words'
+import { catalogWords, paneWords } from './words'
 
 const TITLE = 'modz'
+
+// The tab's words after the app's own "Plugin" and page icon (which a mod cannot change): the hub's name, and the
+// page in view beside it. An open of the open pane only retitles it, never a second tab (PaneOpenArgs.id).
+export const titleOf = (pane: string | null): string => (pane === null || pane === HUB_PANE ? TITLE : `${TITLE} · ${paneWords(pane).title}`)
 // State refs live in each file that reads them: the engine follows literals, not imports.
 const STAGE = { plugin: 'modz', key: 'stage' } as const
 
@@ -36,7 +40,7 @@ export async function show($: EngineInterface, pane: string, isFocused = true): 
   // there the stage already says the hub (or nothing, which draws the hub).
   const staged = paneOf((await $.state.get(STAGE)).value)
   if (staged !== pane && !(pane === HUB_PANE && staged === null)) await $.state.set(STAGE, { pane, at: Date.now() })
-  await $.ui.open(isFocused ? { id: HUB_PANE, title: TITLE, focus: true } : { id: HUB_PANE, title: TITLE })
+  await $.ui.open(isFocused ? { id: HUB_PANE, title: titleOf(pane), focus: true } : { id: HUB_PANE, title: titleOf(pane) })
   // A pane that cannot be listed has none to close.
   const up = new Set((await $.ui.panes().catch(() => [])).map(each => each.id))
   for (const own of [MODS_PANE, ...SIDE_PANES]) if (up.has(own)) await closeQuietly($, own)

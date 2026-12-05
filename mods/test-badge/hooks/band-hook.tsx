@@ -94,7 +94,7 @@ export function hookBand(on: On): void {
     if (card !== null && !(await isOutranked($))) {
       const title = (await read($, ciAtom))?.title ?? ''
 
-      return pinned(e, ciCardTree(ui, { ...view, card, title, onAsk: () => void askFix($, card), onDismiss: () => void clearCard($) }, theirs))
+      return pinned(e, ciCardTree(ui, { ...view, card, title, onAsk: () => askFix($, card), onDismiss: () => clearCard($) }, theirs))
     }
     const now = await $.clock.now()
     const shown = await bandOf($, now)
@@ -104,7 +104,7 @@ export function hookBand(on: On): void {
     return pinned(e, bandTree(ui, {
       ...view, badge, now,
       hasDetails: !badge.isRunning && isFailing(badge),
-      onDetails: () => void openDetails($).catch(error => $.ui.log(`test-badge: the details could not open (${String(error)})`, { to: 'debug' })),
+      onDetails: () => openDetails($).catch(error => $.ui.log(`test-badge: the details could not open (${String(error)})`, { to: 'debug' })),
       onDismiss: badge.isRunning || !isNotice ? undefined : () => void update($, noticeAtom, () => null),
     }, theirs))
   })

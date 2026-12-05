@@ -1,0 +1,88 @@
+import { expect } from 'claude-code/testing'
+import { test } from './fixtures'
+
+import type { AgentRun } from '../types'
+import { setLang } from '../hooks/i18n'
+import { helpersOf, tickedOf } from '../hooks/strip-memory'
+import { SCENE_H, sceneSvg } from '../hooks/strip-scene'
+import type { SceneSpec } from '../hooks/strip-scene'
+
+// The strip's scene with its helpers and hover cards: its source holds still while only per-call words, tokens or
+// seconds change (the frame reloads on every change), it stays under the engine's size cap, and every card stays
+// inside the scene's box.
+
+const NOW = 10 * 3_600_000
+const MINUTE = 60_000
+const SOURCE_MAX = 131_072
+const COLS = { narrow: 60, wide: 140 }
+const PX_PER_COL = 8.8
+
+const run = (o: Partial<AgentRun> & { id: string }): AgentRun =>
+  ({ type: 'general-purpose', description: 'Run the tests on both engines', model: 'claude-opus-5-5', status: 'running', startedAt: NOW - 12 * MINUTE, contextTokens: 0, contextMax: 1, tokens: 0, costUsd: 0.42, steps: 1, round: 1, toolCount: 1, lastKind: 'read', ...o }) as AgentRun
+
+const steps = (n: number, at: number) => Array.from({ length: n }, (_, i) => ({ subject: `Step ${i + 1} with a fairly long description of what it does`, status: i < at ? 'completed' : i === at ? 'in_progress' : 'pending' }))
+
+function spec(cols: number, more: Partial<SceneSpec> = {}): SceneSpec {
+  const plan = steps(8, 5)
+  const step = { subject: plan[5]?.subject ?? '', at: 6, of: 8 }
+  const helpers = ['a1', 'a2', 'a3'].map((id, i) => ({ run: run({ id, look: i + 1, planStep: step }), motion: '' as const }))
+
+  return { width: Math.floor(cols * PX_PER_COL), crew: [run({ id: 'main', isMain: true })], mood: 'working', steps: plan, sky: { phase: 'day', at: 0.5 }, helpers, lead: { busyMs: 37 * MINUTE, cost: 4.2 }, now: NOW, ...more }
+}
+
+test('the scene keeps its source when only per-call words, tokens or seconds change', () => {
+  setLang('en')
+  const one = spec(COLS.wide)
+  const busy = { ...one, crew: [run({ id: 'main', isMain: true, lastPlain: 'Reading strip.tsx', tokens: 999 })], lead: { busyMs: 37 * MINUTE + 41_000, cost: 4.21 } }
+  expect(sceneSvg(busy).source).toBe(sceneSvg(one).source)
+})
+
+test('the busiest scene stays under the engine cap', () => {
+  setLang('tr')
+  const many = Array.from({ length: 9 }, (_, i) => ({ run: run({ id: `h${i}`, look: i, description: 'x '.repeat(200) }), motion: '' as const }))
+  const source = sceneSvg(spec(COLS.wide, { steps: steps(24, 12), helpers: many, sky: { phase: 'night', at: 0.4, weather: 'storm' } })).source
+  expect(source.length < SOURCE_MAX).toBe(true)
+})
+
+test('every card stays inside the scene, at 60 and at 140 columns', () => {
+  setLang('tr')
+  for (const cols of [COLS.narrow, COLS.wide]) {
+    const width = Math.floor(cols * PX_PER_COL)
+    const source = sceneSvg(spec(cols)).source
+    const cards = [...source.matchAll(/class="cd cd-[\w-]+" transform="translate\(([\d.-]+),([\d.-]+)\)"><rect class="cbg" width="(\d+)" height="(\d+)"/g)]
+    expect(cards.length > 8).toBe(true)
+    for (const [, x, y, w, h] of cards) {
+      expect(Number(x) >= 0 && Number(x) + Number(w) <= width).toBe(true)
+      expect(Number(y) >= 0 && Number(y) + Number(h) <= SCENE_H).toBe(true)
+    }
+  }
+})
+
+test('a helper hops in when it starts and leaves once it ends; the old ones are gone', () => {
+  const fresh = run({ id: 'n', startedAt: NOW - 500 })
+  const ended = run({ id: 'e', status: 'done', endedAt: NOW - 1000 })
+  const long = run({ id: 'o', status: 'done', endedAt: NOW - 10 * MINUTE })
+  expect(helpersOf([fresh, ended, long, run({ id: 'w' }), run({ id: 'm', isMain: true })], NOW).map(h => [h.run.id, h.motion])).toEqual([
+    ['n', 'arrive'],
+    ['e', 'leave'],
+    ['w', ''],
+  ])
+})
+
+test('a step ticks once when it is seen done, never when it was done before the strip looked', () => {
+  const plan = [{ subject: 'tick-a', status: 'completed' }, { subject: 'tick-b', status: 'in_progress' }]
+  expect(tickedOf(plan, NOW)).toEqual([])
+  const moved = [{ subject: 'tick-a', status: 'completed' }, { subject: 'tick-b', status: 'completed' }]
+  expect(tickedOf(moved, NOW + 100)).toEqual([1])
+  expect(tickedOf(moved, NOW + 10_000)).toEqual([])
+})
+
+test('a leaving helper the person stopped says stopped, one that ended on an error says failed', () => {
+  setLang('tr')
+  const leaving = (o: Partial<AgentRun>) => ({ run: run({ id: 'x', status: 'failed', endedAt: NOW - 1000, ...o }), motion: 'leave' as const })
+  const failed = sceneSvg(spec(COLS.wide, { helpers: [leaving({})] })).source
+  const stopped = sceneSvg(spec(COLS.wide, { helpers: [leaving({ endReason: 'aborted' })] })).source
+  expect(failed.includes('başarısız, ayrılıyor')).toBe(true)
+  expect(stopped.includes('durduruldu, ayrılıyor')).toBe(true)
+  expect(stopped.includes('başarısız')).toBe(false)
+})

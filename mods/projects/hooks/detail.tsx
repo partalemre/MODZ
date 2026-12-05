@@ -1,8 +1,7 @@
 import { spent } from './build'
 import { chatsBlock } from './chats-block'
 import { agoText, foldText, isFaded, percentText, shortPath, spanText, tokensText } from './format'
-import { PictureRow } from './kit/press'
-import { headerPic, isPlanTitleCut, nextPic, planPic, statsPic } from './svg-detail'
+import { headerPic, nextPic, planMeterPic, statsPic } from './svg-detail'
 import { busyText, flush, groupLabel, rowWidth } from './view'
 import type { PaneView, Ui } from './view'
 import { words } from './words'
@@ -18,11 +17,18 @@ const STORY_LINES = 4
 const CHARS_PER_COLUMN = 1.2
 const FOLD = { story: 'story', plans: 'plans', details: 'details' }
 
-const foldButton = (ui: Ui, view: PaneView, spec: { name: string; closed: string; open: string }) => {
-  const { Button } = ui
+// One label whether open or shut (a desktop replays a press after waking only onto an unchanged label); the state is
+// the arrow beside it.
+const foldButton = (ui: Ui, view: PaneView, spec: { name: string; label: string }) => {
+  const { Box, Button, Text } = ui
   const isOpen = view.unfolded.includes(spec.name)
 
-  return flush(ui, `fold:${spec.name}:row`, <Button key={`fold:${spec.name}`} label={isOpen ? spec.open : spec.closed} plain dimColor onPress={() => view.acts.toggleFold(spec.name)} />)
+  return (
+    <Box key={`fold:${spec.name}:row`} flexDirection="row" columnGap={1} alignItems="center">
+      <Button key={`fold:${spec.name}`} label={spec.label} plain dimColor onPress={() => view.acts.toggleFold(spec.name)} />
+      <Text dimColor>{isOpen ? '▾' : '▸'}</Text>
+    </Box>
+  )
 }
 
 const section = (ui: Ui, view: PaneView, spec: { key: string; title: string }, children: unknown) => {
@@ -119,25 +125,32 @@ function leftOffBlock(ui: Ui, view: PaneView, project: Project) {
       {tasks.length === 0 ? null : <Text key="tasks" dimColor>{say.taskList(done, tasks.length)}</Text>}
       {shownTasks.map((task, index) => <Text key={`task${index}`} dimColor={task.status !== 'in_progress'}>{taskMark(task.status)} {task.subject}</Text>)}
     </Box>,
-    canFold ? foldButton(ui, view, { name: FOLD.story, closed: say.readMore, open: say.readLess }) : null,
+    canFold ? foldButton(ui, view, { name: FOLD.story, label: say.fullText }) : null,
   ])
 }
 
 function planRow(ui: Ui, view: PaneView, plan: PlanRow) {
   const { Box, Button, Svg, Text } = ui
   const say = words()
-  const width = rowWidth(view.columns)
   const isOpen = view.openPlan === plan.path
   const press = () => view.acts.togglePlan(plan.path)
   const count = plan.done > 0 ? `${plan.done}/${plan.total}` : `${plan.total} · ${say.unmarked}`
+  // The plan's own title is its button (it never changes); open or shut is the arrow, the count and meter beside it.
+  const meter = view.isText || plan.done === 0 ? null : <Svg key={`${plan.path}:m`} {...view.motion.pic(`${plan.path}:m`, planMeterPic(plan))} />
   const row = view.isText
     ? flush(ui, `${plan.path}:row`, <Button key={`${plan.path}:b`} label={`${isOpen ? '▾' : '▸'} ${plan.title} (${count})`} plain onPress={press} />)
-    : PictureRow(ui as never, { box: `${plan.path}:row`, key: `${plan.path}:b`, label: say.planPress, drawing: <Svg key={`${plan.path}:s`} {...planPic(plan, { width, isOpen })} />, onPress: press })
+    : (
+      <Box key={`${plan.path}:row`} flexDirection="row" columnGap={1} alignItems="center">
+        <Text dimColor>{isOpen ? '▾' : '▸'}</Text>
+        <Box flexDirection="row" flexShrink={1}><Button key={`${plan.path}:b`} label={plan.title} plain onPress={press} /></Box>
+        {meter}
+        <Text dimColor>{count}</Text>
+      </Box>
+    )
 
   return (
     <Box key={plan.path} flexDirection="column" alignItems="flex-start">
       {row}
-      {isOpen && !view.isText && isPlanTitleCut(plan, width) ? <Text key="title">{plan.title}</Text> : null}
       {isOpen ? plan.steps.map((step, index) => <Text key={`${plan.path}:${index}`} dimColor={step.isDone}>{plan.done > 0 ? (step.isDone ? '✓ ' : '○ ') : '· '}{step.title}</Text>) : null}
     </Box>
   )
@@ -153,7 +166,7 @@ function plansBlock(ui: Ui, view: PaneView, project: Project) {
 
   return section(ui, view, { key: 'plans', title: say.plans(plans.length) }, [
     <Box key="rows" flexDirection="column" alignItems="flex-start">{shown.map(plan => planRow(ui, view, plan))}</Box>,
-    plans.length > PLANS_SHOWN ? foldButton(ui, view, { name: FOLD.plans, closed: say.allPlans, open: say.fewerPlans }) : null,
+    plans.length > PLANS_SHOWN ? foldButton(ui, view, { name: FOLD.plans, label: say.allPlans }) : null,
   ])
 }
 
@@ -200,7 +213,7 @@ function usageBlock(ui: Ui, view: PaneView, project: Project) {
       ? <Text key="stats">{stats.map(stat => `${stat.label} ${stat.value}`).join(' · ')}</Text>
       : <Svg key="stats" {...view.motion.pic(`stats:${project.root}`, statsPic(stats, rowWidth(view.columns)))} />,
     view.unfolded.includes(FOLD.details) ? detailsBlock(ui, project) : null,
-    foldButton(ui, view, { name: FOLD.details, closed: say.moreDetails, open: say.lessDetails }),
+    foldButton(ui, view, { name: FOLD.details, label: say.moreDetails }),
   ])
 }
 

@@ -29,8 +29,9 @@ for (const surface of SURFACES) {
     for (const part of ["2 yardımcı ajandan 1'i çalışıyor, 1'i bitti", 'Bu ajanlar: süre ', ' · maliyet ≈$', ' token', 'Planlı', 'Task 3', 'Task 4']) expect(seen).toContain(part)
     for (const gone of ['%25', '1 çalışıyor · 1 bitti', 'Sv ']) expect(seen).not.toContain(gone)
     expect((await ui.find({ key: 'new-task' }))?.props?.label).toBe('＋ Yeni görev')
-    // Only crabs are drawn (the two agents', the two planned tasks' dim ones) and the running one's live dot, never a header picture.
-    if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' })).map((d: any) => d.props.alt).sort()).toEqual(['Mako', 'Pip', 'medium', 'medium', 'çalışıyor'])
+    // Only crabs are drawn (the two agents', the two planned tasks' dim ones), the running one's live dot and the
+    // finished one's tick beside its result, never a header picture.
+    if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' })).map((d: any) => d.props.alt).sort()).toEqual(['Mako', 'Pip', 'bitti', 'medium', 'medium', 'çalışıyor'])
     else expect(await ui.findAll({ type: 'Svg' })).toHaveLength(0)
   })
 
@@ -127,8 +128,8 @@ for (const surface of SURFACES) {
     expect((await ui.findAll({ type: 'Text' })).find((t: any) => t.text === 'sessiz 2 dk')?.props?.color).toBe('warning')
     // The live dot breathes beside Mako and Nori only.
     if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' })).filter((d: any) => d.props.alt === 'çalışıyor')).toHaveLength(2)
-    expect((await ui.find({ key: 'look' }))?.props?.label).toBe('Bak')
-    await ui.press({ key: 'look' })
+    expect((await ui.find({ key: 'look-a1' }))?.props?.label).toBe('Bak')
+    await ui.press({ key: 'look-a1' })
     expect(await ui.find({ key: 'stop-a1' })).toBeDefined()
   })
 
@@ -139,6 +140,6 @@ for (const surface of SURFACES) {
     const ui = await mount($)
     expect(await words(ui)).not.toContain('hata verdi')
     await finish($, 'a2', 'error')
-    expect(await words(ui)).toContain('Mako hata verdi')
+    expect(await words(ui)).toContain('Mako başarısız')
   })
 }

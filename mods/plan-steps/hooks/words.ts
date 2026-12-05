@@ -24,7 +24,10 @@ export type Words = {
   notStarted: string
   waitingSince: (duration: string) => string
   waiting: string
+  // Beside a done step on the terminal, and under one on the desktop, that the plan ticked without its work being
+  // seen; `tickedTogether` under the last of several such steps in a row, said once for the group.
   tickedAtOnce: string
+  tickedTogether: Count
   allDone: string
   // Above the plain list, when the pane's drawing failed.
   paneFailed: string
@@ -43,8 +46,12 @@ export type Words = {
   finishNotNow: string
   continuePrompt: (title: string) => string
   // The page's first line: the step under way, or the next one to do, with its place in the plan.
-  stepHead: (at: number, of: number, title: string) => string
-  nextHead: (at: number, of: number, title: string) => string
+  // Without the step's title: the list right under it names the step (said once).
+  stepHead: (at: number, of: number) => string
+  stepsHead: (count: number, of: number) => string
+  nextHead: (at: number, of: number) => string
+  // A courier's worker outside Claude, as savvy-progress recognised it: the product that does the work.
+  outsideBadges: Record<'chatgpt' | 'gemini', string>
   // Under a done step: when it finished, or that the plan ticked it without the work being seen.
   doneAgo: (span: string) => string
   // Under the step under way: who works on it, in one sentence each.
@@ -75,11 +82,12 @@ const EN: Words = {
   notStarted: 'not started',
   waitingSince: duration => `waiting · ${duration} ago`,
   waiting: 'waiting',
-  tickedAtOnce: 'marked done together with others; when it was done was not seen',
+  tickedAtOnce: 'ticked at once',
+  tickedTogether: n => `These ${n} steps were marked done together; when each was done was not seen`,
   allDone: 'done',
   paneFailed: 'The plan could not be drawn; here is the plain list.',
   emptyLead: 'No plan yet',
-  emptyHow: 'steps show up here once a task list or an approved plan arrives',
+  emptyHow: 'Steps show up here once a task list or an approved plan arrives.',
   tasksLabel: 'task list',
   approvedLabel: 'approved plan',
   subagent: 'helper agent',
@@ -92,8 +100,10 @@ const EN: Words = {
   finishMarkDone: 'Mark plan done',
   finishNotNow: 'Not now',
   continuePrompt: title => `Continue the plan with the next open step: ${title}. Keep the task list current as you go.`,
-  stepHead: (at, of, title) => `Step ${at} of ${of}: ${title}`,
-  nextHead: (at, of, title) => `Next, step ${at} of ${of}: ${title}`,
+  stepHead: (at, of) => `Step ${at} of ${of} under way`,
+  stepsHead: (count, of) => `${count} of ${of} steps under way at once`,
+  nextHead: (at, of) => `Next up: step ${at} of ${of}`,
+  outsideBadges: { chatgpt: 'ChatGPT', gemini: 'Gemini' },
   doneAgo: span => `done ${span} ago`,
   helperOn: task => `A helper agent is on it: ${task}`,
   helpersOn: n => `${n} helper agents are on it:`,
@@ -119,11 +129,12 @@ const TR: Words = {
   notStarted: 'başlamadı',
   waitingSince: duration => `bekliyor · ${duration} önce`,
   waiting: 'bekliyor',
-  tickedAtOnce: 'başka adımlarla birlikte bitti diye işaretlendi; ne zaman yapıldığı görülmedi',
+  tickedAtOnce: 'toplu işaretlendi',
+  tickedTogether: n => `Bu ${n} adım birlikte bitti diye işaretlendi; ne zaman yapıldıkları görülmedi`,
   allDone: 'tamam',
   paneFailed: 'Plan çizilemedi, düz liste gösteriliyor.',
   emptyLead: 'Henüz plan yok',
-  emptyHow: 'görev listesi ya da onaylı bir plan gelince adımlar burada belirir',
+  emptyHow: 'Görev listesi ya da onaylı bir plan gelince adımlar burada belirir.',
   tasksLabel: 'görev listesi',
   approvedLabel: 'onaylı plan',
   subagent: 'yardımcı ajan',
@@ -136,8 +147,10 @@ const TR: Words = {
   finishMarkDone: 'Planı bitti say',
   finishNotNow: 'Şimdi değil',
   continuePrompt: title => `Plana sıradaki açık adımla devam et: ${title}. Görev listesini ilerledikçe güncel tut.`,
-  stepHead: (at, of, title) => `Adım ${at}/${of}: ${title}`,
-  nextHead: (at, of, title) => `Sıradaki adım ${at}/${of}: ${title}`,
+  stepHead: (at, of) => `Adım ${at}/${of} sürüyor`,
+  stepsHead: (count, of) => `${of} adımdan ${count} tanesi aynı anda sürüyor`,
+  nextHead: (at, of) => `Sıradaki: adım ${at}/${of}`,
+  outsideBadges: { chatgpt: 'ChatGPT', gemini: 'Gemini' },
   doneAgo: span => `${span} önce bitti`,
   helperOn: task => `Bir yardımcı ajan bu adımda çalışıyor: ${task}`,
   helpersOn: n => `${n} yardımcı ajan bu adımda çalışıyor:`,

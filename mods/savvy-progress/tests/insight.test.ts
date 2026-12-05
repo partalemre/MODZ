@@ -49,7 +49,7 @@ test('the attention line picks the longest stuck, then the latest fresh failure,
     run('a3', { status: 'failed', endReason: 'error', endedAt: at - 2 * MINUTE }),
     run('a4', { status: 'done', endedAt: at }),
   ]
-  expect(attentionOf(ended, at)).toMatchObject({ agentId: 'a3', reason: 'hata verdi', role: 'danger' })
+  expect(attentionOf(ended, at)).toMatchObject({ agentId: 'a3', reason: 'başarısız', role: 'danger' })
   expect(attentionOf(ended.slice(0, 2), at)).toBeNull()
 })
 

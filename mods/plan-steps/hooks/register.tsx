@@ -224,13 +224,11 @@ function lifecycle(on: On): void {
     setLang(await $.env.get('MODZ_LANG').catch(() => undefined))
     flags.cwd = e.cwd.replace(/\/$/, '')
     flags.status = null
-    // A resumed or restarted session holds its desktop list only in the transcript.
+    // A resumed or restarted session holds its desktop list only in the transcript. When it last moved is unknown,
+    // so it is not said to run (a days-old plan would read live); the next move of the step brings it back.
     if ((await read($, tasksAtom)).length === 0 && (await $.session.turns().catch(() => 0)) > 0) {
       const rebuilt = await deskTasks($)
-      if (rebuilt.length > 0) {
-        await update($, tasksAtom, () => rebuilt)
-        await touch($)
-      }
+      if (rebuilt.length > 0) await update($, tasksAtom, () => rebuilt)
     }
     const plan = await currentPlan($)
     const state = planState(plan, { now: await $.clock.now(), touchedAt: flags.touchedAt })

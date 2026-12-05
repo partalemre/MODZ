@@ -182,6 +182,14 @@ test('a resumed conversation already holds its plan, so nothing comes back', { p
   expect(await hub($)).toBe('')
 })
 
+test('a resumed desktop plan rebuilt from the transcript is not said to run until it moves', { plugins: [modz] }, async ($: any, on: any) => {
+  const items = [{ content: 'Parse', status: 'completed' }, { content: 'Draw', status: 'in_progress' }]
+  const uses = [{ tool: 'mcp__ccd_turn__update_plan', tool_use_id: 'u1', input: { items } }]
+  on('session.messages', () => ({ value: [{ role: 'assistant', text: '', toolUses: uses }] }))
+  await world($, on, { turns: 4 })
+  expect(await hub($)).toBe('1 of 2 steps · waiting')
+})
+
 test('another project\'s plan older than a day is pruned when this one is kept', { plugins: [modz] }, async ($: any, on: any) => {
   await world($, on, { store: { plans: { old: { title: 'PLAN.md', steps: [{ title: 'Parse', status: 'pending' }], at: START - 25 * HOUR, root: '/old' } } } })
   await $.tool.call(UNDER_WAY)

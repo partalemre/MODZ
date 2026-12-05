@@ -84,13 +84,15 @@ function sessionsBody(sessions: ReplaySessions, view: { shown: number; site: Lis
 }
 
 function bottomRow(ui: Ui, body: ListBody, on: ListHandlers) {
-  const { Box, Button } = ui
+  const { Box, Button, Text } = ui
   const w = words()
 
   return (
     <Box key="rt-list-buttons" flexDirection="row" columnGap={2} alignItems="center">
       <Button key={body.other.key} variant="secondary" hotkey={body.other.hotkey} label={body.other.label} onPress={body.other.onPress} />
-      {body.more > 0 && <Button key="rt-more" plain dimColor hotkey="m" label={`${w.more} (${body.more})`} onPress={on.onMore} />}
+      {/* The count stands beside More: a desktop replays a press after waking only onto an unchanged label (kit/press.tsx). */}
+      {body.more > 0 && <Button key="rt-more" plain dimColor hotkey="m" label={w.more} onPress={on.onMore} />}
+      {body.more > 0 && <Text key="rt-more-count" dimColor>{`(${body.more})`}</Text>}
       <Box flexGrow={1} />
       <Button key="rt-close" plain dimColor hotkey="c" label={w.close} onPress={on.onClose} />
     </Box>

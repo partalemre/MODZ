@@ -2823,7 +2823,7 @@ function sessionsBody(sessions, view) {
   return { head, note, rows, more: Math.max(0, sessions.rows.length - view.shown), other };
 }
 function bottomRow(ui, body, on) {
-  const { Box, Button } = ui;
+  const { Box, Button, Text } = ui;
   const w = words();
   return h(Box, {
     key: "rt-list-buttons",
@@ -2841,9 +2841,12 @@ function bottomRow(ui, body, on) {
     plain: true,
     dimColor: true,
     hotkey: "m",
-    label: `${w.more} (${body.more})`,
+    label: w.more,
     onPress: on.onMore
-  }), h(Box, {
+  }), body.more > 0 && h(Text, {
+    key: "rt-more-count",
+    dimColor: true
+  }, `(${body.more})`), h(Box, {
     flexGrow: 1
   }), h(Button, {
     key: "rt-close",

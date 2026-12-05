@@ -282,3 +282,11 @@ for (const world of WORLDS) {
     expect(await labelOf('one-again')).toBeUndefined()
   })
 }
+
+test('a list longer than the pane shows says how many more the full board has', async ($: any, on: any) => {
+  const many = Array.from({ length: 43 }, (_, index) => project({ root: `/w/p${index}`, name: `p${index}` }))
+  await setup($, on, { ...SNAPSHOT, projects: many })
+  const pane = await $.ui.mount(paneOf('desktop'))
+
+  expect(JSON.stringify(await pane.drawn())).toContain('3 more projects on the full board')
+})

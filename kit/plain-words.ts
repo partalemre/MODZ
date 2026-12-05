@@ -14,6 +14,9 @@ export type Family = { readonly sub: Readonly<Record<string, Entry>>; readonly r
 
 export const textOf = (entry: Entry, lang: Lang): string => entry[lang === 'tr' ? 1 : 0]
 
+/** A table's own entry: a command or tool named `constructor` must not find the object's built-in one. */
+export const own = <T>(table: Readonly<Record<string, T>>, key: string): T | undefined => (Object.hasOwn(table, key) ? table[key] : undefined)
+
 export function fill(template: string, x = ''): string {
   const named = x.trim()
 

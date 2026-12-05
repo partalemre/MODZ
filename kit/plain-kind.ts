@@ -4,6 +4,7 @@ import type { IconName } from './icons'
 import type { Lang } from './lang'
 import { leadsOf } from './plain-shell'
 import type { Call } from './plain-shell'
+import { own } from './plain-words'
 
 export type Kind = 'read' | 'search' | 'edit' | 'run' | 'test' | 'save' | 'github' | 'install' | 'delete' | 'web' | 'agent' | 'wait' | 'ask' | 'plan' | 'service'
 
@@ -11,7 +12,7 @@ export const KIND_ICON: Record<Kind, IconName> = {
   read: 'eye', search: 'search', edit: 'pencil', run: 'terminal', test: 'shield', save: 'bookmark', github: 'branch', install: 'cube',
   delete: 'trash', web: 'globe', agent: 'sparkle', wait: 'clock', ask: 'bell', plan: 'list', service: 'plug',
 }
-
+// The kind's name: what its icon is called for someone who cannot see the picture.
 // The kind's name: beside its icon in the picture of a run's order, and the icon's name for someone who cannot see it.
 const WORDS: Record<Kind, readonly [en: string, tr: string]> = {
   read: ['look', 'inceleme'], search: ['search', 'arama'], edit: ['change', 'değişiklik'], run: ['command', 'komut'],
@@ -40,7 +41,9 @@ const INSTALL_VERBS = new Set(['install', 'add', 'i', 'ci', 'get', 'upgrade'])
 const CHECK_WORD = /^(tests?|check|validate|lint|tsc|jest|vitest|pytest|typecheck|analyze)$/
 
 // A line of several steps is the kind of its weightiest one: `ls && git commit` saves a version.
-const WEIGHT: readonly Kind[] = ['wait', 'read', 'search', 'run', 'web', 'test', 'install', 'github', 'save', 'delete']
+const WEIGHT: readonly Kind[] = ['wait', 'read', 'search', 'run', 'edit', 'web', 'test', 'install', 'github', 'save', 'delete']
+// Commands whose output into a file is the work, as plain-shell.ts says it ("Writing into a file").
+const WRITERS = new Set(['echo', 'printf', 'cat'])
 
 const last = (path: string): string => path.split('/').filter(Boolean).at(-1) ?? path
 
@@ -50,14 +53,17 @@ export function commandKind(call: Call): Kind {
   const verb = call.args.find(arg => !arg.startsWith('-')) ?? ''
   if (name === 'sleep') return 'wait'
   if (name === 'gh') return 'github'
+  if (name === 'git' && verb === 'branch' && call.args.some(arg => arg === '--delete' || /^-[a-zA-Z]*[dD]/.test(arg))) return 'delete'
   if (name === 'git') return GIT_LOOKS.has(verb) ? 'read' : 'save'
   if (name === 'rm' || name === 'rmdir' || (name === 'find' && call.args.includes('-delete'))) return 'delete'
   if (name === 'curl' || name === 'wget') return 'web'
-  if ([name, ...call.args].some(word => CHECK_WORD.test(last(word)))) return 'test'
-  if (INSTALLERS.has(name) && call.args.some(arg => INSTALL_VERBS.has(arg))) return 'install'
+  if ((WRITERS.has(name) && call.out !== '') || (name === 'sed' && call.args.some(arg => arg.startsWith('-i') || arg === '--in-place'))) return 'edit'
+  // A look or a search is one whatever it looks for: `ls tests` and `grep check` are not checks.
   if (SEARCHES.has(name)) return 'search'
+  if (LOOKS.has(name) || name === 'sed') return 'read'
+  if ([name, ...call.args].some(word => CHECK_WORD.test(last(word)))) return 'test'
 
-  return LOOKS.has(name) ? 'read' : 'run'
+  return INSTALLERS.has(name) && call.args.some(arg => INSTALL_VERBS.has(arg)) ? 'install' : 'run'
 }
 
 function shellKind(command: string): Kind {
@@ -87,7 +93,7 @@ export function kindOf(tool: string, input: unknown): Kind {
   if (tool === 'Bash' || tool === 'PowerShell') return shellKind(fieldOf(input, 'command'))
   if (tool.startsWith('mcp__')) return serviceKind(tool)
 
-  return TOOL_KIND[tool] ?? 'service'
+  return own(TOOL_KIND, tool) ?? 'service'
 }
 
 const PURPOSE_MAX = 96

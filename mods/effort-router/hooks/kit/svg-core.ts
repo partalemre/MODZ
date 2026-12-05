@@ -29,8 +29,12 @@ export const TYPE = {
 
 export const num = (value: number): string => String(Math.round(value * DECIMALS) / DECIMALS)
 
+// A control character (a terminal's colour code) or half of an emoji is not allowed in XML at all: one would blank the
+// whole picture, so it is dropped.
+const NOT_XML = /[\x00-\x08\x0B\x0C\x0E-\x1F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g
+
 export const escapeXml = (text: string): string =>
-  text.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char)
+  text.replace(NOT_XML, '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char)
 
 // Capitals in the interface language (Turkish keeps its dotted İ; English never gets one).
 export { upper as upperTr } from './lang'
@@ -106,6 +110,6 @@ export const rectEl = (r: RectSpec, extra = ''): string =>
 
 // A 1 px hairline inside a rect's edge, so it lands on whole device pixels.
 export const outlineEl = (r: RectSpec, opacity = 1): string =>
-  `<rect x="${num(r.x + 0.5)}" y="${num(r.y + 0.5)}" width="${num(r.width - 1)}" height="${num(r.height - 1)}"${
-    r.radius ? ` rx="${num(r.radius - 0.5)}"` : ''
+  `<rect x="${num(r.x + 0.5)}" y="${num(r.y + 0.5)}" width="${num(Math.max(0, r.width - 1))}" height="${num(Math.max(0, r.height - 1))}"${
+    r.radius ? ` rx="${num(Math.max(0, r.radius - 0.5))}"` : ''
   } fill="none" class="s-${r.paint}"${opacity < 1 ? ` stroke-opacity="${opacity}"` : ''}/>`

@@ -1057,7 +1057,7 @@ function textWidth(text, size, weight = WEIGHT_LOW) {
   return Math.max(0, (advance + chars.length * trackingAt(size)) * size);
 }
 function fitText(text, max, measure) {
-  if (measure(text) <= max)
+  if (Number.isNaN(max) || measure(text) <= max)
     return text;
   const chars = [...text];
   while (chars.length > 0 && measure(`${chars.join("").trimEnd()}…`) > max)
@@ -1065,7 +1065,8 @@ function fitText(text, max, measure) {
   return chars.length === 0 ? "" : `${chars.join("").trimEnd()}…`;
 }
 function wrapText(text, o) {
-  const { max, maxLines, measure } = o;
+  const { max, measure } = o;
+  const maxLines = Math.max(1, o.maxLines);
   const words = text.split(/\s+/).filter(Boolean);
   const lines = [];
   let line = "";
@@ -1077,7 +1078,7 @@ function wrapText(text, o) {
     }
     if (lines.length === maxLines - 1)
       return [...lines, fitText(`${line} ${words.slice(i).join(" ")}`, max, measure)];
-    lines.push(line);
+    lines.push(fitText(line, max, measure));
     line = word;
   }
   return line ? [...lines, fitText(line, max, measure)] : lines;
@@ -1217,7 +1218,8 @@ const TYPE = {
   micro: { size: 10.5, weight: 500 }
 };
 const num = (value) => String(Math.round(value * DECIMALS) / DECIMALS);
-const escapeXml = (text) => text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
+const NOT_XML = /[\x00-\x08\x0B\x0C\x0E-\x1F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const escapeXml = (text) => text.replace(NOT_XML, "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
 const sans = (size, weight) => (text) => textWidth(text, size, weight);
 const baseline = (top, height, size) => Math.round(top + height / 2 + size * CAP_EM / 2);
 const SCHEME$1 = ":root{color-scheme:light dark}";
@@ -1280,10 +1282,12 @@ function markSpans(lines, text, mark) {
   const end = start + (mark?.trim().length ?? 0);
   let offset = 0;
   return lines.map((line) => {
-    const visible = line.endsWith("…") ? line.length - 1 : line.length;
-    const from = Math.max(start, offset) - offset;
-    const to = Math.min(end, offset + visible) - offset;
-    offset += line.length + 1;
+    const shown = line.endsWith("…") ? line.slice(0, -1) : line;
+    const found = flat.indexOf(shown, offset);
+    const at = found < 0 ? offset : found;
+    const from = Math.max(start, at) - at;
+    const to = Math.min(end, at + shown.length) - at;
+    offset = at + shown.length;
     return start >= 0 && to > from ? { from, to } : null;
   });
 }
@@ -1321,6 +1325,7 @@ const bodyPart = (o) => linesPart({ size: TYPE.body.size, weight: TYPE.body.weig
 const AHEAD_OF_PACE = 0.1;
 const NEAR_FULL = 0.95;
 const PERCENT$1 = 100;
+const LABEL_GAP = 8;
 const fullText = () => pick({ en: "full", tr: "dolu" });
 function meterTone(ratio, pace, role) {
   if (ratio >= NEAR_FULL)
@@ -1333,7 +1338,7 @@ const clampRatio = (value, max = 1) => max > 0 && !Number.isNaN(value) ? Math.ma
 function percentText(value, max = 1) {
   if (max > 0 && value >= max)
     return fullText();
-  const percent = Math.round(clampRatio(value, max) * PERCENT$1);
+  const percent = Math.min(PERCENT$1 - 1, Math.round(clampRatio(value, max) * PERCENT$1));
   return pick({ en: `${percent}%`, tr: `%${percent}` });
 }
 const TRACK_H = 4;
@@ -1348,7 +1353,7 @@ function meterGeometry(o) {
   const ratio = clampRatio(o.value, o.max);
   const height = o.isHero ? HERO_H : TRACK_H;
   const fill = ratio > 0 ? Math.min(o.width, Math.max(height, Math.round(o.width * ratio))) : 0;
-  const pace = o.pace === undefined ? null : Math.max(0, Math.min(1, o.pace));
+  const pace = o.pace === undefined || !Number.isFinite(o.pace) ? null : Math.max(0, Math.min(1, o.pace));
   const paceX = pace === null ? null : Math.round(Math.min(o.width - 1, pace * o.width));
   return { ratio, fill, track: o.width, height, paceX, tone: meterTone(ratio, o.pace, o.role) };
 }
@@ -1368,8 +1373,9 @@ function meterPart(o) {
   const isLabelled = o.label !== undefined || o.valueText !== undefined;
   const height = isLabelled ? LABELLED_H : BAR_ONLY_H;
   const y = baseline(0, LABEL_BOX, TYPE.label.size);
+  const labelRoom = o.width - sans(TYPE.label.size, 600)(shown) - LABEL_GAP;
   const texts = isLabelled ? [
-    o.label ? textEl({ x: 0, y, text: o.label, paint: "mid", ...TYPE.label }) : "",
+    o.label ? textEl({ x: 0, y, text: fitText(o.label, labelRoom, sans(TYPE.label.size, TYPE.label.weight)), paint: "mid", ...TYPE.label }) : "",
     textEl({ x: o.width, y, text: shown, paint: g.ratio >= NEAR_FULL ? "danger" : "hi", size: TYPE.label.size, weight: 600, anchor: "end", isMono: true })
   ].join("") : "";
   const bar = meterBar(o, g, isLabelled ? BAR_CENTER_LABELLED : BAR_ONLY_H / 2);

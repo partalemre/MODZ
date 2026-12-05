@@ -36,6 +36,11 @@ const SHAPE: Entry = ['Tidying a command’s output', 'Bir komutun çıktısın�
 const PROCESSES: Entry = ['Looking at the running programs', 'Çalışan programlara bakıyor']
 const DATABASE: Entry = ['Querying the database', 'Veritabanını sorguluyor']
 const ARCHIVE: Entry = ['Working with an archive file', 'Arşiv (sıkıştırılmış) dosyasıyla çalışıyor']
+export const VERSION: Entry = ['Checking which version is installed', 'Kurulu sürüme bakıyor']
+const VENV: Entry = ['Making a separate place for the project’s Python packages', 'Projenin Python paketleri için ayrı bir ortam oluşturuyor']
+const MACHINE: Entry = ['Checking how this computer is doing', 'Bu bilgisayarın durumuna bakıyor']
+const SCAN: Entry = ['Checking the code for security holes', 'Kodda güvenlik açığı arıyor']
+const CLEAN: Entry = ['Clearing the old build files', 'Eski derleme dosyalarını temizliyor']
 export const SERVICE: Entry = ['Working with the {x} service', '{x} servisiyle çalışıyor']
 
 /** One-word commands. */
@@ -93,13 +98,27 @@ export const COMMANDS: Readonly<Record<string, Entry>> = {
   osascript: ['Driving a Mac app with a script', 'Bir Mac uygulamasını betikle yönetiyor'],
   tsc: TYPES, eslint: LINT, biome: LINT, ruff: LINT, prettier: FORMAT,
   jest: TESTS, vitest: TESTS, pytest: TESTS, mocha: TESTS, playwright: TESTS,
-  python: SCRIPT, python3: SCRIPT, node: SCRIPT, deno: SCRIPT, ruby: SCRIPT, bash: SCRIPT, sh: SCRIPT, zsh: SCRIPT, swift: SCRIPT,
-  pip: INSTALL, pip3: INSTALL, uv: INSTALL, poetry: INSTALL, pod: INSTALL, gem: INSTALL,
-  brew: ['Installing or updating a tool on this Mac', 'Bu Mac’e bir araç kuruyor ya da güncelliyor'],
-  make: BUILD, xcodebuild: BUILD, gradle: BUILD, gradlew: BUILD,
+  python: SCRIPT, python3: SCRIPT, node: SCRIPT, deno: SCRIPT, ruby: SCRIPT, perl: SCRIPT, bash: SCRIPT, sh: SCRIPT, zsh: SCRIPT,
+  pip: INSTALL, pip3: INSTALL, poetry: INSTALL, pod: INSTALL, gem: INSTALL,
+  gradle: BUILD, gradlew: BUILD,
+  venv: VENV,
+  'http.server': ['Starting a small web server on this computer', 'Bu bilgisayarda küçük bir web sunucusu başlatıyor'],
+  uptime: MACHINE, sysctl: MACHINE, vm_stat: MACHINE, memory_pressure: MACHINE, sw_vers: MACHINE, system_profiler: MACHINE,
+  sips: ['Resizing or converting a picture', 'Bir resmi boyutlandırıyor ya da dönüştürüyor'],
+  ffprobe: ['Looking at a video or sound file’s details', 'Bir video ya da ses dosyasının bilgilerine bakıyor'],
+  strings: ['Looking at the words inside a file', 'Bir dosyanın içindeki yazılara bakıyor'],
+  readlink: ['Looking at a file’s details', 'Bir dosyanın bilgilerine bakıyor'],
+  realpath: ['Looking at a file’s details', 'Bir dosyanın bilgilerine bakıyor'],
+  paste: SHAPE, basename: SHAPE, dirname: SHAPE,
+  diskutil: ['Looking at the disks', 'Disklere bakıyor'],
+  gitleaks: SCAN, 'osv-scanner': SCAN, trivy: SCAN, semgrep: SCAN,
   kubectl: ['Working with the servers the app runs on', 'Uygulamanın çalıştığı sunucularla çalışıyor'],
   supabase: SERVICE, vercel: SERVICE, wrangler: SERVICE, firebase: SERVICE, netlify: SERVICE, aws: SERVICE, gcloud: SERVICE,
 }
+
+export const UNSTAGE: Entry = ['Taking back the changes picked for saving', 'Kayıt için seçilen değişiklikleri geri çekiyor']
+// The bracket's state turns with the verb in the done form (plain-done.ts): "… silindi)".
+export const DISCARD: Entry = ['Putting files back as they were (unsaved edits are lost)', 'Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)']
 
 const GIT: Family = {
   rest: ['Working with the project’s saved history (git)', 'Projenin kayıtlı geçmişiyle (git) çalışıyor'],
@@ -121,8 +140,8 @@ const GIT: Family = {
     rebase: ['Moving its saved versions onto the newest code', 'Kendi kayıtlarını en güncel kodun üstüne taşıyor'],
     'cherry-pick': ['Copying one saved change onto this branch', 'Kaydedilmiş tek bir değişikliği bu dala kopyalıyor'],
     stash: ['Setting unfinished changes aside', 'Yarım kalan değişiklikleri kenara koyuyor'],
-    reset: ['Taking back the changes picked for saving', 'Kayıt için seçilen değişiklikleri geri çekiyor'],
-    restore: ['Putting files back as they were (unsaved edits are lost)', 'Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)'],
+    reset: UNSTAGE,
+    restore: DISCARD,
     revert: ['Undoing an earlier saved version', 'Daha önce kaydedilmiş bir sürümü geri alıyor'],
     clean: ['Deleting files that were never saved', 'Hiç kaydedilmemiş dosyaları siliyor'],
     clone: ['Downloading a project', 'Bir projeyi indiriyor'],
@@ -130,6 +149,15 @@ const GIT: Family = {
     worktree: ['Working with a separate copy of the project', 'Projenin ayrı bir çalışma kopyasıyla çalışıyor'],
     tag: ['Naming a saved version', 'Kaydedilmiş bir sürüme ad veriyor'],
     remote: ['Looking at where the shared copy lives', 'Ortak kopyanın nerede durduğuna bakıyor'],
+
+    mv: ['Moving or renaming files', 'Dosya taşıyor ya da adını değiştiriyor'],
+    'rev-parse': ['Looking up where the project’s history stands', 'Projenin kayıt bilgisine bakıyor'],
+    'ls-files': ['Listing the files the project keeps', 'Projede kayıtlı dosyaları listeliyor'],
+    config: ['Looking at or changing git’s settings', 'Git ayarlarına bakıyor ya da onları değiştiriyor'],
+    reflog: ['Looking at the record of recent moves', 'Son hareketlerin kaydına bakıyor'],
+    'ls-remote': ['Checking what the shared copy holds', 'Ortak kopyada neler olduğuna bakıyor'],
+    'for-each-ref': ['Looking at the lines of work (branches)', 'Çalışma dallarına (branch) bakıyor'],
+    bisect: ['Hunting for the version that broke something', 'Bir şeyi bozan sürümü arıyor'],
   },
 }
 
@@ -143,6 +171,7 @@ const GH: Family = {
     api: ['Asking GitHub for information', 'GitHub’dan bilgi alıyor'],
     repo: ['Looking at a project on GitHub', 'GitHub’daki bir projeye bakıyor'],
     release: ['Working with a published version on GitHub', 'GitHub’da yayımlanmış bir sürümle çalışıyor'],
+    auth: ['Checking its sign-in to GitHub', 'GitHub oturumuna bakıyor'],
   },
 }
 
@@ -150,7 +179,9 @@ const GH: Family = {
 const PACKAGE: Family = {
   rest: ['Running one of the project’s own jobs[: {x}]', 'Projenin hazır işlerinden birini çalıştırıyor[: {x}]'],
   sub: {
-    install: INSTALL, i: INSTALL, add: INSTALL, ci: INSTALL, update: INSTALL, upgrade: INSTALL,
+    // Bare `yarn` installs.
+    '': INSTALL, install: INSTALL, i: INSTALL, add: INSTALL, ci: INSTALL, update: INSTALL, upgrade: INSTALL,
+    version: ['Raising the package’s version number', 'Paketin sürüm numarasını artırıyor'],
     uninstall: ['Removing a package', 'Bir paketi kaldırıyor'],
     remove: ['Removing a package', 'Bir paketi kaldırıyor'],
     test: TESTS, t: TESTS,
@@ -160,6 +191,9 @@ const PACKAGE: Family = {
     serve: ['Starting the app', 'Uygulamayı başlatıyor'],
     lint: LINT, typecheck: TYPES, 'type-check': TYPES, check: LINT, format: FORMAT,
     publish: ['Publishing the package for everyone', 'Paketi herkesin kullanımına yayımlıyor'],
+    audit: ['Checking the packages for known security holes', 'Paketlerde bilinen güvenlik açığı arıyor'],
+    outdated: ['Looking for packages with newer versions', 'Yeni sürümü çıkmış paketlere bakıyor'],
+    ls: ['Looking at the installed packages', 'Kurulu paketlere bakıyor'], list: ['Looking at the installed packages', 'Kurulu paketlere bakıyor'],
   },
 }
 
@@ -171,6 +205,12 @@ const DOCKER: Family = {
     ps: ['Looking at the running containers', 'Çalışan kapsayıcılara bakıyor'],
     logs: ['Reading a container’s log', 'Bir kapsayıcının kayıtlarını okuyor'],
     compose: ['Starting or stopping the app’s containers', 'Uygulamanın kapsayıcılarını başlatıyor ya da durduruyor'],
+    exec: ['Running a command inside a container', 'Bir kapsayıcının içinde komut çalıştırıyor'],
+    stop: ['Stopping a container', 'Bir kapsayıcıyı durduruyor'],
+    rm: ['Deleting a container', 'Bir kapsayıcıyı siliyor'],
+    rmi: ['Deleting a container image', 'Bir kapsayıcı kalıbını siliyor'],
+    images: ['Looking at the container images', 'Kapsayıcı kalıplarına bakıyor'],
+    info: ['Checking how Docker is doing', 'Docker’ın durumuna bakıyor'],
   },
 }
 
@@ -189,36 +229,51 @@ const FLUTTER: Family = {
   sub: {
     run: ['Starting the app on a phone or simulator', 'Uygulamayı telefonda ya da simülatörde başlatıyor'],
     build: BUILD, test: TESTS, analyze: LINT, format: FORMAT,
-    pub: INSTALL, clean: ['Clearing the old build files', 'Eski derleme dosyalarını temizliyor'],
+    pub: INSTALL, clean: CLEAN,
+    doctor: ['Checking the Flutter setup', 'Flutter kurulumunu denetliyor'],
+    devices: ['Looking at the phones and simulators it can use', 'Kullanabileceği telefonlara ve simülatörlere bakıyor'],
+  },
+}
+
+// `dart run build_runner build` runs a code generator, not the app.
+const DART: Family = {
+  rest: ['Running a Dart command', 'Bir Dart komutu çalıştırıyor'],
+  sub: {
+    format: FORMAT, fix: FORMAT, analyze: LINT, test: TESTS, pub: INSTALL, compile: BUILD,
+    build_runner: ['Generating code from the project’s rules', 'Projenin kurallarından kod üretiyor'],
   },
 }
 
 const TOOLCHAIN: Family = { rest: BUILD, sub: { test: TESTS, run: SCRIPT, install: INSTALL, fmt: FORMAT, clippy: LINT, vet: LINT } }
+// `swift build` builds; `swift x.swift` runs a script.
+const SWIFT: Family = { rest: SCRIPT, sub: { build: BUILD, test: TESTS, run: ['Starting the app', 'Uygulamayı başlatıyor'], package: INSTALL } }
+// `make` alone builds; `make deploy` runs the project's own job of that name.
+const MAKE: Family = {
+  rest: ['Running one of the project’s own jobs[: {x}]', 'Projenin hazır işlerinden birini çalıştırıyor[: {x}]'],
+  sub: { '': BUILD, all: BUILD, build: BUILD, test: TESTS, check: TESTS, lint: LINT, install: INSTALL, clean: CLEAN },
+}
+// `uv run main.py` runs a script; `uv pip install` and `uv add` install.
+const UV: Family = { rest: INSTALL, sub: { run: SCRIPT, venv: VENV, pip: INSTALL, add: INSTALL, sync: INSTALL } }
+const XCODE: Family = {
+  rest: BUILD,
+  sub: { build: BUILD, test: TESTS, clean: CLEAN, archive: ['Packing the app for the App Store', 'Uygulamayı App Store için paketliyor'] },
+}
+const BREW_LOOK: Entry = ['Looking at the tools on this Mac', 'Bu Mac’teki araçlara bakıyor']
+const BREW_GET: Entry = ['Installing or updating a tool on this Mac', 'Bu Mac’e bir araç kuruyor ya da güncelliyor']
+const BREW_DROP: Entry = ['Removing a tool from this Mac', 'Bu Mac’ten bir aracı kaldırıyor']
+const BREW: Family = {
+  rest: BREW_GET,
+  sub: {
+    install: BREW_GET, reinstall: BREW_GET, upgrade: BREW_GET, update: BREW_GET, tap: BREW_GET,
+    uninstall: BREW_DROP, remove: BREW_DROP, rm: BREW_DROP,
+    list: BREW_LOOK, ls: BREW_LOOK, info: BREW_LOOK, search: BREW_LOOK, outdated: BREW_LOOK, doctor: BREW_LOOK, config: BREW_LOOK, '--version': BREW_LOOK,
+    services: ['Starting or stopping a service in the background', 'Arka planda çalışan bir servisi başlatıyor ya da durduruyor'],
+    cleanup: ['Clearing old downloads of tools', 'Araçların eski indirmelerini temizliyor'],
+  },
+}
 
 export const FAMILIES: Readonly<Record<string, Family>> = {
   git: GIT, gh: GH, npm: PACKAGE, pnpm: PACKAGE, yarn: PACKAGE, bun: PACKAGE,
-  docker: DOCKER, 'docker-compose': DOCKER, claude: CLAUDE, flutter: FLUTTER, dart: FLUTTER, cargo: TOOLCHAIN, go: TOOLCHAIN,
+  docker: DOCKER, 'docker-compose': DOCKER, claude: CLAUDE, flutter: FLUTTER, dart: DART, cargo: TOOLCHAIN, go: TOOLCHAIN,
+  swift: SWIFT, make: MAKE, brew: BREW, uv: UV, xcodebuild: XCODE,
 }
-
-/** What the special cases of plain-shell.ts say. */
-export const SHELL = {
-  newBranch: ['Starting a new line of work (branch)[: {x}]', 'Yeni bir çalışma dalı (branch) açıyor[: {x}]'],
-  hardReset: ['Throwing away the changes not saved yet', 'Henüz kaydedilmemiş değişiklikleri siliyor'],
-  discard: ['Putting files back as they were (unsaved edits are lost)', 'Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)'],
-  dropStash: ['Throwing away the changes that were set aside', 'Kenara konmuş değişiklikleri siliyor'],
-  deleteBranch: ['Deleting a line of work (branch)[: {x}]', 'Bir çalışma dalını (branch) siliyor[: {x}]'],
-  forcePush: ['Overwriting the shared copy with its own versions', 'Ortak kopyanın üzerine kendi kayıtlarını yazıyor'],
-  prCreate: ['Opening a change request (PR) on GitHub', 'GitHub’da bir değişiklik isteği (PR) açıyor'],
-  prMerge: ['Merging a change request (PR) into the main code', 'Bir değişiklik isteğini (PR) ana koda birleştiriyor'],
-  deleteFolder: ['Deleting a folder and everything in it[: {x}]', 'Bir klasörü içindekilerle birlikte siliyor[: {x}]'],
-  findDelete: ['Finding files and deleting them', 'Dosyaları bulup siliyor'],
-  editInPlace: ['Changing a file by a rule[: {x}]', 'Bir dosyayı kurala göre değiştiriyor[: {x}]'],
-  writeFile: ['Writing into a file[: {x}]', 'Bir dosyaya yazıyor[: {x}]'],
-  inlineScript: ['Running a short script it just wrote', 'O an yazdığı kısa bir betiği çalıştırıyor'],
-  ownScript: ['Running the project’s own script[: {x}]', 'Projenin kendi betiğini çalıştırıyor[: {x}]'],
-  fetchedTool: ['Running the “{x}” tool', '“{x}” aracını çalıştırıyor'],
-  unknown: ['Running the “{x}” command', '“{x}” komutunu çalıştırıyor'],
-  any: ['Running a terminal command', 'Bir terminal komutu çalıştırıyor'],
-  then: [', then ', ', sonra '],
-  more: [' (+{x} more)', ' (+{x} adım daha)'],
-} as const satisfies Record<string, Entry>

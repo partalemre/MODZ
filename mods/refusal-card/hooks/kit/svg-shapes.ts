@@ -4,7 +4,7 @@ import type { Part, SvgPic } from './svg-core'
 import type { IconName } from './icons'
 import { fitText } from './svg-metrics'
 import { eyebrowPart } from './svg-text'
-import { sparklinePart } from './svg-meters'
+import { percentText, sparklinePart } from './svg-meters'
 import { fileType } from './tokens'
 import type { Role } from './tokens'
 import { pick } from './lang'
@@ -125,7 +125,8 @@ const BADGE_TEXT = { size: 9.5, weight: 700 }
 
 export function fileBadgePart(o: FileBadgeOpts): Part {
   const type = fileType(o.name)
-  const paints = o.activity ? { fg: o.activity, tint: `${o.activity}-tint` } : { fg: 'lo', tint: 'track' }
+  // text.lo misses 4.5:1 on the track in both themes; text.mid reads.
+  const paints = o.activity ? { fg: o.activity, tint: `${o.activity}-tint` } : { fg: 'mid', tint: 'track' }
   const body = [
     rectEl({ x: 0, y: 0, width: BADGE_W, height: BADGE_H, radius: BADGE_RADIUS, paint: paints.tint }),
     textEl({ x: BADGE_W / 2, y: baseline(0, BADGE_H, BADGE_TEXT.size), text: type.label, paint: paints.fg, ...BADGE_TEXT, anchor: 'middle', isMono: true }),
@@ -154,7 +155,7 @@ export function sizeBarPart(o: SizeBarOpts): Part {
     fill > 0 ? rectEl({ ...bar, width: fill, paint: o.isStrong ? 'mid' : 'lo' }) : '',
   ]
 
-  return { body: body.join(''), width, height: SIZE_H, alt: `%${Math.round(ratio * 100)}` }
+  return { body: body.join(''), width, height: SIZE_H, alt: percentText(ratio) }
 }
 
 export const sizeBar = (o: SizeBarOpts): SvgPic => toPic(sizeBarPart(o))
@@ -170,7 +171,7 @@ const SKELETON_WIDTHS = [1, 0.82, 0.6]
 const SKELETON_STAGGER_MS = 160
 
 export function skeletonPart(o: SkeletonOpts): Part {
-  const lines = o.lines ?? SKELETON_WIDTHS.length
+  const lines = Math.max(1, o.lines ?? SKELETON_WIDTHS.length)
   const bars = Array.from({ length: lines }, (_, i) => {
     const share = SKELETON_WIDTHS[i % SKELETON_WIDTHS.length] ?? 1
     const style = ` style="animation-delay:${i * SKELETON_STAGGER_MS}ms"`

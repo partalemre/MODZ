@@ -2,10 +2,11 @@
 // follows ("Dosyaların içinde “login” arıyor"), worked out from the call's own name and input by rules. No model
 // is asked and nothing is run, so it costs no tokens and can be drawn on every row. The language is passed in.
 import type { Lang } from './lang'
-import { commandKind, kindOf } from './plain-kind'
+import { commandKind, kindOf, leadsOf } from './plain-kind'
 import type { Kind } from './plain-kind'
-import { callSay, leadsOf, plainShell } from './plain-shell'
-import { COMMANDS, FAMILIES, SHELL, fill, own, textOf } from './plain-words'
+import { callSay, plainShell } from './plain-shell'
+import { SHELL } from './plain-special'
+import { COMMANDS, FAMILIES, VERSION, fill, own, textOf } from './plain-words'
 import type { Entry } from './plain-words'
 
 const NAME_MAX = 48
@@ -190,7 +191,7 @@ export function partsOf(tool: string, input: unknown, lang: Lang): Part[] {
 /** Every sentence the layer can say, for the test that checks each has a done form (plain-done.ts). */
 export const SENTENCES: readonly Entry[] = [
   ...Object.values(TOOLS).map(([entry]) => entry), ...SERVERS.map(([, entry]) => entry), ...BROWSER_ACTS.map(([, entry]) => entry),
-  ...Object.values(AIMED), ...Object.values(OTHER), ...Object.values(COMMANDS), ...Object.values(FAMILIES).flatMap(family => [family.rest, ...Object.values(family.sub)]),
+  ...Object.values(AIMED), ...Object.values(OTHER), VERSION, ...Object.values(COMMANDS), ...Object.values(FAMILIES).flatMap(family => [family.rest, ...Object.values(family.sub)]),
   ...Object.entries(SHELL).filter(([name]) => name !== 'then' && name !== 'more').map(([, entry]) => entry),
 ]
 

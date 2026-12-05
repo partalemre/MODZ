@@ -464,7 +464,7 @@ function textWidth(text, size, weight = WEIGHT_LOW) {
 }
 const monoWidth = (text, size) => [...text].length * size * MONO_EM;
 function fitText(text, max, measure) {
-  if (measure(text) <= max)
+  if (Number.isNaN(max) || measure(text) <= max)
     return text;
   const chars = [...text];
   while (chars.length > 0 && measure(`${chars.join("").trimEnd()}…`) > max)
@@ -557,7 +557,7 @@ function fileType(name) {
   const ext = (dot >= 0 ? base.slice(dot + 1) : base).toLowerCase();
   const isGit = base.toLowerCase().startsWith(".git");
   const kind = isGit ? "misc" : EXT_KIND[ext] ?? "misc";
-  const label = isGit ? "GIT" : EXT_LABEL[ext] ?? ext.slice(0, BADGE_CHARS).toUpperCase();
+  const label = isGit ? "GIT" : EXT_LABEL[ext] ?? [...ext].slice(0, BADGE_CHARS).join("").toUpperCase();
   return { kind, label: label || "·" };
 }
 const MOTION = {
@@ -625,7 +625,8 @@ const TYPE = {
   micro: { size: 10.5, weight: 500 }
 };
 const num = (value) => String(Math.round(value * DECIMALS) / DECIMALS);
-const escapeXml = (text) => text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
+const NOT_XML = /[\x00-\x08\x0B\x0C\x0E-\x1F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const escapeXml = (text) => text.replace(NOT_XML, "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
 const sans = (size, weight) => (text) => textWidth(text, size, weight);
 const mono = (size) => (text) => monoWidth(text, size);
 const baseline = (top, height, size) => Math.round(top + height / 2 + size * CAP_EM / 2);
@@ -658,7 +659,7 @@ function iconEl(s) {
   ].join("");
 }
 const rectEl = (r, extra = "") => `<rect x="${num(r.x)}" y="${num(r.y)}" width="${num(Math.max(0, r.width))}" height="${num(r.height)}"${r.radius ? ` rx="${num(r.radius)}"` : ""} class="f-${r.paint}${r.className ? ` ${r.className}` : ""}"${extra}/>`;
-const outlineEl = (r, opacity = 1) => `<rect x="${num(r.x + 0.5)}" y="${num(r.y + 0.5)}" width="${num(r.width - 1)}" height="${num(r.height - 1)}"${r.radius ? ` rx="${num(r.radius - 0.5)}"` : ""} fill="none" class="s-${r.paint}"${opacity < 1 ? ` stroke-opacity="${opacity}"` : ""}/>`;
+const outlineEl = (r, opacity = 1) => `<rect x="${num(r.x + 0.5)}" y="${num(r.y + 0.5)}" width="${num(Math.max(0, r.width - 1))}" height="${num(Math.max(0, r.height - 1))}"${r.radius ? ` rx="${num(Math.max(0, r.radius - 0.5))}"` : ""} fill="none" class="s-${r.paint}"${opacity < 1 ? ` stroke-opacity="${opacity}"` : ""}/>`;
 
 const BADGE_W$1 = 26;
 const BADGE_H = 16;
@@ -666,7 +667,7 @@ const BADGE_RADIUS = 4;
 const BADGE_TEXT = { size: 9.5, weight: 700 };
 function fileBadgePart(o) {
   const type = fileType(o.name);
-  const paints = o.activity ? { fg: o.activity, tint: `${o.activity}-tint` } : { fg: "lo", tint: "track" };
+  const paints = o.activity ? { fg: o.activity, tint: `${o.activity}-tint` } : { fg: "mid", tint: "track" };
   const body = [
     rectEl({ x: 0, y: 0, width: BADGE_W$1, height: BADGE_H, radius: BADGE_RADIUS, paint: paints.tint }),
     textEl({ x: BADGE_W$1 / 2, y: baseline(0, BADGE_H, BADGE_TEXT.size), text: type.label, paint: paints.fg, ...BADGE_TEXT, anchor: "middle", isMono: true })

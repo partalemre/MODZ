@@ -1,6 +1,7 @@
 // MODZ kit — measures: the meter with its pace tick, the segmented 270° arc, the sparkline.
 // The fill never passes 100 %; past it the value reads "full" ("dolu" in Turkish).
-import { baseline, num, rectEl, TYPE, textEl, toPic, upperTr } from './svg-core'
+import { baseline, num, rectEl, sans, TYPE, textEl, toPic, upperTr } from './svg-core'
+import { fitText } from './svg-metrics'
 import type { Part, SvgPic } from './svg-core'
 import type { Role } from './tokens'
 import { pick } from './lang'
@@ -8,6 +9,8 @@ import { pick } from './lang'
 const AHEAD_OF_PACE = 0.1
 const NEAR_FULL = 0.95
 const PERCENT = 100
+// Room kept between a meter's label and its value, so a long label is cut before it reaches the number.
+const LABEL_GAP = 8
 export const fullText = (): string => pick({ en: 'full', tr: 'dolu' })
 
 // The fill's paint: neutral (text.mid, or the role) on pace, Amber when more than 10 points
@@ -25,7 +28,8 @@ export const clampRatio = (value: number, max = 1): number =>
 // "42%" ("%42" in Turkish, which puts % first), or "full" once the value reaches its max.
 export function percentText(value: number, max = 1): string {
   if (max > 0 && value >= max) return fullText()
-  const percent = Math.round(clampRatio(value, max) * PERCENT)
+  // 99.6% is not full yet, so it never reads "100%".
+  const percent = Math.min(PERCENT - 1, Math.round(clampRatio(value, max) * PERCENT))
 
   return pick({ en: `${percent}%`, tr: `%${percent}` })
 }
@@ -59,7 +63,7 @@ export function meterGeometry(o: MeterOpts): MeterGeometry {
   const ratio = clampRatio(o.value, o.max)
   const height = o.isHero ? HERO_H : TRACK_H
   const fill = ratio > 0 ? Math.min(o.width, Math.max(height, Math.round(o.width * ratio))) : 0
-  const pace = o.pace === undefined ? null : Math.max(0, Math.min(1, o.pace))
+  const pace = o.pace === undefined || !Number.isFinite(o.pace) ? null : Math.max(0, Math.min(1, o.pace))
   const paceX = pace === null ? null : Math.round(Math.min(o.width - 1, pace * o.width))
 
   return { ratio, fill, track: o.width, height, paceX, tone: meterTone(ratio, o.pace, o.role) }
@@ -87,9 +91,10 @@ export function meterPart(o: MeterOpts): Part {
   const isLabelled = o.label !== undefined || o.valueText !== undefined
   const height = isLabelled ? LABELLED_H : BAR_ONLY_H
   const y = baseline(0, LABEL_BOX, TYPE.label.size)
+  const labelRoom = o.width - sans(TYPE.label.size, 600)(shown) - LABEL_GAP
   const texts = isLabelled
     ? [
-        o.label ? textEl({ x: 0, y, text: o.label, paint: 'mid', ...TYPE.label }) : '',
+        o.label ? textEl({ x: 0, y, text: fitText(o.label, labelRoom, sans(TYPE.label.size, TYPE.label.weight)), paint: 'mid', ...TYPE.label }) : '',
         textEl({ x: o.width, y, text: shown, paint: g.ratio >= NEAR_FULL ? 'danger' : 'hi', size: TYPE.label.size, weight: 600, anchor: 'end', isMono: true }),
       ].join('')
     : ''
@@ -170,7 +175,8 @@ const DOT_R = 2.5
 export function sparklinePart(o: SparklineOpts): Part {
   const width = o.width ?? SPARK_W
   const height = o.height ?? SPARK_H
-  const values = o.values.length > 1 ? o.values : [o.values[0] ?? 0, o.values[0] ?? 0]
+  const finite = o.values.filter(Number.isFinite)
+  const values = finite.length > 1 ? finite : [finite[0] ?? 0, finite[0] ?? 0]
   const low = Math.min(...values)
   const span = Math.max(...values) - low
   const x = (i: number): number => SPARK_PAD + (i * (width - SPARK_PAD * 2)) / (values.length - 1)

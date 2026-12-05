@@ -1072,7 +1072,7 @@ function textWidth(text, size, weight = WEIGHT_LOW) {
   return Math.max(0, (advance + chars.length * trackingAt(size)) * size);
 }
 function fitText(text, max, measure) {
-  if (measure(text) <= max)
+  if (Number.isNaN(max) || measure(text) <= max)
     return text;
   const chars = [...text];
   while (chars.length > 0 && measure(`${chars.join("").trimEnd()}…`) > max)
@@ -1080,7 +1080,8 @@ function fitText(text, max, measure) {
   return chars.length === 0 ? "" : `${chars.join("").trimEnd()}…`;
 }
 function wrapText(text, o) {
-  const { max, maxLines, measure } = o;
+  const { max, measure } = o;
+  const maxLines = Math.max(1, o.maxLines);
   const words = text.split(/\s+/).filter(Boolean);
   const lines = [];
   let line = "";
@@ -1092,7 +1093,7 @@ function wrapText(text, o) {
     }
     if (lines.length === maxLines - 1)
       return [...lines, fitText(`${line} ${words.slice(i).join(" ")}`, max, measure)];
-    lines.push(line);
+    lines.push(fitText(line, max, measure));
     line = word;
   }
   return line ? [...lines, fitText(line, max, measure)] : lines;
@@ -1232,7 +1233,8 @@ const TYPE$1 = {
   micro: { size: 10.5, weight: 500 }
 };
 const num = (value) => String(Math.round(value * DECIMALS) / DECIMALS);
-const escapeXml = (text) => text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
+const NOT_XML = /[\x00-\x08\x0B\x0C\x0E-\x1F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const escapeXml = (text) => text.replace(NOT_XML, "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
 const sans = (size, weight) => (text) => textWidth(text, size, weight);
 const baseline = (top, height, size) => Math.round(top + height / 2 + size * CAP_EM / 2);
 const SCHEME$1 = ":root{color-scheme:light dark}";
@@ -1295,10 +1297,12 @@ function markSpans(lines, text, mark) {
   const end = start + (mark?.trim().length ?? 0);
   let offset = 0;
   return lines.map((line) => {
-    const visible = line.endsWith("…") ? line.length - 1 : line.length;
-    const from = Math.max(start, offset) - offset;
-    const to = Math.min(end, offset + visible) - offset;
-    offset += line.length + 1;
+    const shown = line.endsWith("…") ? line.slice(0, -1) : line;
+    const found = flat.indexOf(shown, offset);
+    const at = found < 0 ? offset : found;
+    const from = Math.max(start, at) - at;
+    const to = Math.min(end, at + shown.length) - at;
+    offset = at + shown.length;
     return start >= 0 && to > from ? { from, to } : null;
   });
 }

@@ -1752,7 +1752,7 @@ function pixelWord(word, o) {
     x += sizeOf(grid, o.pitch, o.cell).width + o.gap;
     return svg;
   });
-  return { svg: parts.join(""), width: x - o.gap - o.x };
+  return { svg: parts.join(""), width: Math.max(0, x - o.gap - o.x) };
 }
 
 const DARK$5 = {
@@ -2548,9 +2548,9 @@ const upper$2 = (text) => text.toLocaleUpperCase(current$4);
 
 const plural$4 = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const BRAND = { chatgpt: "ChatGPT", gemini: "Gemini" };
-const STATES$2 = [["running", "working"], ["done", "done"], ["failed", "failed"], ["stopped", "stopped"]];
+const STATES$3 = [["running", "working"], ["done", "done"], ["failed", "failed"], ["stopped", "stopped"]];
 const crewSay$2 = (c) => {
-  const parts = STATES$2.filter(([key]) => (c[key] ?? 0) > 0);
+  const parts = STATES$3.filter(([key]) => (c[key] ?? 0) > 0);
   if (parts.length === 1)
     return c.total === 1 ? `1 helper agent ${parts[0][1]}` : `All ${c.total} helper agents ${parts[0][1]}`;
   return `Of ${c.total} helper agents, ${parts.map(([key, word]) => `${c[key] ?? 0} ${word}`).join(", ")}`;
@@ -2687,6 +2687,7 @@ const en = {
   soloSay: (isRunning) => isRunning ? "Claude is doing this itself, with no helper agents" : "No helper agents in this chat",
   spentBy: (isCrew) => isCrew ? "These agents" : "This chat",
   shareUsed: (pct) => `${pct} of the 5-hour allowance`,
+  atLeast: (sum) => `at least ${sum}`,
   saysNow: "Now",
   saysFound: "Result",
   saysStopped: "Last step",
@@ -2724,6 +2725,7 @@ const en = {
     lastMessage: "Codex's last message",
     tokens: (app, n) => `${app} used ${n} tokens`,
     runsIn: (app, model) => `Runs in ${app}${model ? ` · model ${model}` : ""}`,
+    helperModel: (model) => `Claude helper: ${model}`,
     stopNote: (app) => `Stopping ends only the Claude helper; the work in ${app} goes on`,
     handed: (counts) => counts.map(([n, worker], i) => i === 0 ? `${n} of them handed the work to ${BRAND[worker]}` : `${n} to ${BRAND[worker]}`).join(", ")
   },
@@ -2732,9 +2734,9 @@ const en = {
   }
 };
 
-const STATES$1 = [["running", "работает", "работают"], ["done", "закончил", "закончили"], ["failed", "не справился", "не справились"], ["stopped", "остановлен", "остановлены"]];
+const STATES$2 = [["running", "работает", "работают"], ["done", "закончил", "закончили"], ["failed", "не справился", "не справились"], ["stopped", "остановлен", "остановлены"]];
 const crewSay$1 = (c) => {
-  const parts = STATES$1.filter(([key]) => (c[key] ?? 0) > 0);
+  const parts = STATES$2.filter(([key]) => (c[key] ?? 0) > 0);
   if (parts.length === 1)
     return c.total === 1 ? `1 агент-помощник ${parts[0][1]}` : `Все агенты-помощники (${c.total}) ${parts[0][2]}`;
   return `Из ${c.total} агентов-помощников: ${parts.map(([key, one, many]) => `${c[key] === 1 ? one : many} ${c[key] ?? 0}`).join(", ")}`;
@@ -2871,6 +2873,7 @@ const ru = {
   soloSay: (isRunning) => isRunning ? "Claude делает это сам, без агентов-помощников" : "В этом чате нет агентов-помощников",
   spentBy: (isCrew) => isCrew ? "Эти агенты" : "Этот чат",
   shareUsed: (pct) => `${pct} от 5-часового лимита`,
+  atLeast: (sum) => `не менее ${sum}`,
   saysNow: "Сейчас",
   saysFound: "Итог",
   saysStopped: "Последний шаг",
@@ -2908,6 +2911,7 @@ const ru = {
     lastMessage: "Последнее сообщение Codex",
     tokens: (app, n) => `${app}: израсходовано токенов ${n}`,
     runsIn: (app, model) => `Работает в ${app}${model ? ` · модель ${model}` : ""}`,
+    helperModel: (model) => `Помощник Claude: ${model}`,
     stopNote: (app) => `Остановка завершит только помощника Claude; работа в ${app} продолжится`,
     handed: (counts) => `Передали работу: ${counts.map(([n, worker]) => `в ${BRAND[worker]} — ${n}`).join(", ")}`
   },
@@ -2937,9 +2941,9 @@ const ofThem = (n) => {
   return `${n}'${suffix}`;
 };
 const TO = { chatgpt: "ChatGPT'ye", gemini: "Gemini'ye" };
-const STATES = [["running", "çalışıyor"], ["done", "bitti"], ["failed", "başarısız"], ["stopped", "durduruldu"]];
+const STATES$1 = [["running", "çalışıyor"], ["done", "bitti"], ["failed", "başarısız"], ["stopped", "durduruldu"]];
 const crewSay = (c) => {
-  const parts = STATES.filter(([key]) => (c[key] ?? 0) > 0);
+  const parts = STATES$1.filter(([key]) => (c[key] ?? 0) > 0);
   if (parts.length === 1)
     return c.total === 1 ? `1 yardımcı ajan ${parts[0][1]}` : `${c.total} yardımcı ajanın hepsi ${parts[0][1]}`;
   return `${c.total} yardımcı ajandan ${parts.map(([key, word]) => `${ofThem(c[key] ?? 0)} ${word}`).join(", ")}`;
@@ -3076,6 +3080,7 @@ const tr = {
   soloSay: (isRunning) => isRunning ? "Claude bu işi kendisi yapıyor, yardımcı ajan yok" : "Bu sohbette yardımcı ajan yok",
   spentBy: (isCrew) => isCrew ? "Bu ajanlar" : "Bu sohbet",
   shareUsed: (pct) => `5 saatlik haktan ${pct}`,
+  atLeast: (sum) => `en az ${sum}`,
   saysNow: "Şimdi",
   saysFound: "Sonuç",
   saysStopped: "Son adımı",
@@ -3113,6 +3118,7 @@ const tr = {
     lastMessage: "Codex'in son mesajı",
     tokens: (app, n) => `${app} ${n} token kullandı`,
     runsIn: (app, model) => `Çalıştığı yer: ${app}${model ? ` · model ${model}` : ""}`,
+    helperModel: (model) => `Claude yardımcısı: ${model}`,
     stopNote: (app) => `Durdurursan yalnız Claude yardımcısı durur; ${app} penceresindeki iş sürer`,
     handed: (counts) => `Bunlardan ${counts.map(([n, worker], i) => `${ofThem(n)} ${i === 0 ? "işi " : ""}${TO[worker]}`).join(", ")} verdi`
   },
@@ -3199,18 +3205,18 @@ function pageHandlers(act) {
   return { ...bare, ...one, onSend: (id, text) => act(SEND, JSON.stringify([id, text])) };
 }
 
-const SHELLS$1 = ["#D97757", "#4FA3C7", "#6BB26F", "#B07CC6", "#E07A9A", "#7C93B8", "#4DB6A0", "#B8977A"];
+const SHELLS$2 = ["#D97757", "#4FA3C7", "#6BB26F", "#B07CC6", "#E07A9A", "#7C93B8", "#4DB6A0", "#B8977A"];
 const EYES = ["dot", "tall", "wide", "wink"];
 const NAMES$1 = ["Pip", "Mako", "Nori", "Kiko", "Kelp", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
-const CLAY$1 = SHELLS$1[0] ?? "#D97757";
+const CLAY$1 = SHELLS$2[0] ?? "#D97757";
 const OUTSIDE_SHELL = { chatgpt: "#10A37F", gemini: "#5B8DEF" };
 const hashOf = (id) => [...id].reduce((sum, ch) => sum * 31 + ch.charCodeAt(0) >>> 0, 7);
 const lookAt = (slot) => ({
-  shell: SHELLS$1[slot % SHELLS$1.length] ?? CLAY$1,
-  eyes: EYES[Math.floor(slot / SHELLS$1.length) % EYES.length] ?? "dot",
+  shell: SHELLS$2[slot % SHELLS$2.length] ?? CLAY$1,
+  eyes: EYES[Math.floor(slot / SHELLS$2.length) % EYES.length] ?? "dot",
   name: NAMES$1[slot % NAMES$1.length] ?? "Pip"
 });
-const lookOf$1 = (a) => {
+const lookOf$2 = (a) => {
   const look = lookAt(a.look ?? hashOf(a.id));
   if (a.outside)
     return { ...look, shell: OUTSIDE_SHELL[a.outside.worker], name: t().outside.badges[a.outside.worker] };
@@ -3236,6 +3242,11 @@ const SHAPE = ["Tidying a command’s output", "Bir komutun çıktısını düze
 const PROCESSES = ["Looking at the running programs", "Çalışan programlara bakıyor"];
 const DATABASE = ["Querying the database", "Veritabanını sorguluyor"];
 const ARCHIVE = ["Working with an archive file", "Arşiv (sıkıştırılmış) dosyasıyla çalışıyor"];
+const VERSION = ["Checking which version is installed", "Kurulu sürüme bakıyor"];
+const VENV = ["Making a separate place for the project’s Python packages", "Projenin Python paketleri için ayrı bir ortam oluşturuyor"];
+const MACHINE = ["Checking how this computer is doing", "Bu bilgisayarın durumuna bakıyor"];
+const SCAN = ["Checking the code for security holes", "Kodda güvenlik açığı arıyor"];
+const CLEAN = ["Clearing the old build files", "Eski derleme dosyalarını temizliyor"];
 const SERVICE = ["Working with the {x} service", "{x} servisiyle çalışıyor"];
 const COMMANDS$1 = {
   cat: READ$1,
@@ -3328,21 +3339,38 @@ const COMMANDS$1 = {
   node: SCRIPT,
   deno: SCRIPT,
   ruby: SCRIPT,
+  perl: SCRIPT,
   bash: SCRIPT,
   sh: SCRIPT,
   zsh: SCRIPT,
-  swift: SCRIPT,
   pip: INSTALL,
   pip3: INSTALL,
-  uv: INSTALL,
   poetry: INSTALL,
   pod: INSTALL,
   gem: INSTALL,
-  brew: ["Installing or updating a tool on this Mac", "Bu Mac’e bir araç kuruyor ya da güncelliyor"],
-  make: BUILD,
-  xcodebuild: BUILD,
   gradle: BUILD,
   gradlew: BUILD,
+  venv: VENV,
+  "http.server": ["Starting a small web server on this computer", "Bu bilgisayarda küçük bir web sunucusu başlatıyor"],
+  uptime: MACHINE,
+  sysctl: MACHINE,
+  vm_stat: MACHINE,
+  memory_pressure: MACHINE,
+  sw_vers: MACHINE,
+  system_profiler: MACHINE,
+  sips: ["Resizing or converting a picture", "Bir resmi boyutlandırıyor ya da dönüştürüyor"],
+  ffprobe: ["Looking at a video or sound file’s details", "Bir video ya da ses dosyasının bilgilerine bakıyor"],
+  strings: ["Looking at the words inside a file", "Bir dosyanın içindeki yazılara bakıyor"],
+  readlink: ["Looking at a file’s details", "Bir dosyanın bilgilerine bakıyor"],
+  realpath: ["Looking at a file’s details", "Bir dosyanın bilgilerine bakıyor"],
+  paste: SHAPE,
+  basename: SHAPE,
+  dirname: SHAPE,
+  diskutil: ["Looking at the disks", "Disklere bakıyor"],
+  gitleaks: SCAN,
+  "osv-scanner": SCAN,
+  trivy: SCAN,
+  semgrep: SCAN,
   kubectl: ["Working with the servers the app runs on", "Uygulamanın çalıştığı sunucularla çalışıyor"],
   supabase: SERVICE,
   vercel: SERVICE,
@@ -3352,6 +3380,8 @@ const COMMANDS$1 = {
   aws: SERVICE,
   gcloud: SERVICE
 };
+const UNSTAGE = ["Taking back the changes picked for saving", "Kayıt için seçilen değişiklikleri geri çekiyor"];
+const DISCARD = ["Putting files back as they were (unsaved edits are lost)", "Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)"];
 const GIT = {
   rest: ["Working with the project’s saved history (git)", "Projenin kayıtlı geçmişiyle (git) çalışıyor"],
   sub: {
@@ -3372,15 +3402,23 @@ const GIT = {
     rebase: ["Moving its saved versions onto the newest code", "Kendi kayıtlarını en güncel kodun üstüne taşıyor"],
     "cherry-pick": ["Copying one saved change onto this branch", "Kaydedilmiş tek bir değişikliği bu dala kopyalıyor"],
     stash: ["Setting unfinished changes aside", "Yarım kalan değişiklikleri kenara koyuyor"],
-    reset: ["Taking back the changes picked for saving", "Kayıt için seçilen değişiklikleri geri çekiyor"],
-    restore: ["Putting files back as they were (unsaved edits are lost)", "Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)"],
+    reset: UNSTAGE,
+    restore: DISCARD,
     revert: ["Undoing an earlier saved version", "Daha önce kaydedilmiş bir sürümü geri alıyor"],
     clean: ["Deleting files that were never saved", "Hiç kaydedilmemiş dosyaları siliyor"],
     clone: ["Downloading a project", "Bir projeyi indiriyor"],
     init: ["Starting to keep this folder’s history", "Bu klasörün geçmişini tutmaya başlıyor"],
     worktree: ["Working with a separate copy of the project", "Projenin ayrı bir çalışma kopyasıyla çalışıyor"],
     tag: ["Naming a saved version", "Kaydedilmiş bir sürüme ad veriyor"],
-    remote: ["Looking at where the shared copy lives", "Ortak kopyanın nerede durduğuna bakıyor"]
+    remote: ["Looking at where the shared copy lives", "Ortak kopyanın nerede durduğuna bakıyor"],
+    mv: ["Moving or renaming files", "Dosya taşıyor ya da adını değiştiriyor"],
+    "rev-parse": ["Looking up where the project’s history stands", "Projenin kayıt bilgisine bakıyor"],
+    "ls-files": ["Listing the files the project keeps", "Projede kayıtlı dosyaları listeliyor"],
+    config: ["Looking at or changing git’s settings", "Git ayarlarına bakıyor ya da onları değiştiriyor"],
+    reflog: ["Looking at the record of recent moves", "Son hareketlerin kaydına bakıyor"],
+    "ls-remote": ["Checking what the shared copy holds", "Ortak kopyada neler olduğuna bakıyor"],
+    "for-each-ref": ["Looking at the lines of work (branches)", "Çalışma dallarına (branch) bakıyor"],
+    bisect: ["Hunting for the version that broke something", "Bir şeyi bozan sürümü arıyor"]
   }
 };
 const GH = {
@@ -3392,18 +3430,21 @@ const GH = {
     workflow: ["Checking GitHub’s automatic checks", "GitHub’daki otomatik kontrollerin sonucuna bakıyor"],
     api: ["Asking GitHub for information", "GitHub’dan bilgi alıyor"],
     repo: ["Looking at a project on GitHub", "GitHub’daki bir projeye bakıyor"],
-    release: ["Working with a published version on GitHub", "GitHub’da yayımlanmış bir sürümle çalışıyor"]
+    release: ["Working with a published version on GitHub", "GitHub’da yayımlanmış bir sürümle çalışıyor"],
+    auth: ["Checking its sign-in to GitHub", "GitHub oturumuna bakıyor"]
   }
 };
 const PACKAGE = {
   rest: ["Running one of the project’s own jobs[: {x}]", "Projenin hazır işlerinden birini çalıştırıyor[: {x}]"],
   sub: {
+    "": INSTALL,
     install: INSTALL,
     i: INSTALL,
     add: INSTALL,
     ci: INSTALL,
     update: INSTALL,
     upgrade: INSTALL,
+    version: ["Raising the package’s version number", "Paketin sürüm numarasını artırıyor"],
     uninstall: ["Removing a package", "Bir paketi kaldırıyor"],
     remove: ["Removing a package", "Bir paketi kaldırıyor"],
     test: TESTS,
@@ -3417,7 +3458,11 @@ const PACKAGE = {
     "type-check": TYPES$2,
     check: LINT,
     format: FORMAT,
-    publish: ["Publishing the package for everyone", "Paketi herkesin kullanımına yayımlıyor"]
+    publish: ["Publishing the package for everyone", "Paketi herkesin kullanımına yayımlıyor"],
+    audit: ["Checking the packages for known security holes", "Paketlerde bilinen güvenlik açığı arıyor"],
+    outdated: ["Looking for packages with newer versions", "Yeni sürümü çıkmış paketlere bakıyor"],
+    ls: ["Looking at the installed packages", "Kurulu paketlere bakıyor"],
+    list: ["Looking at the installed packages", "Kurulu paketlere bakıyor"]
   }
 };
 const DOCKER = {
@@ -3427,7 +3472,13 @@ const DOCKER = {
     run: ["Starting a container (a boxed-up app)", "Bir kapsayıcıyı (kutulanmış uygulama) başlatıyor"],
     ps: ["Looking at the running containers", "Çalışan kapsayıcılara bakıyor"],
     logs: ["Reading a container’s log", "Bir kapsayıcının kayıtlarını okuyor"],
-    compose: ["Starting or stopping the app’s containers", "Uygulamanın kapsayıcılarını başlatıyor ya da durduruyor"]
+    compose: ["Starting or stopping the app’s containers", "Uygulamanın kapsayıcılarını başlatıyor ya da durduruyor"],
+    exec: ["Running a command inside a container", "Bir kapsayıcının içinde komut çalıştırıyor"],
+    stop: ["Stopping a container", "Bir kapsayıcıyı durduruyor"],
+    rm: ["Deleting a container", "Bir kapsayıcıyı siliyor"],
+    rmi: ["Deleting a container image", "Bir kapsayıcı kalıbını siliyor"],
+    images: ["Looking at the container images", "Kapsayıcı kalıplarına bakıyor"],
+    info: ["Checking how Docker is doing", "Docker’ın durumuna bakıyor"]
   }
 };
 const CLAUDE = {
@@ -3448,10 +3499,60 @@ const FLUTTER = {
     analyze: LINT,
     format: FORMAT,
     pub: INSTALL,
-    clean: ["Clearing the old build files", "Eski derleme dosyalarını temizliyor"]
+    clean: CLEAN,
+    doctor: ["Checking the Flutter setup", "Flutter kurulumunu denetliyor"],
+    devices: ["Looking at the phones and simulators it can use", "Kullanabileceği telefonlara ve simülatörlere bakıyor"]
+  }
+};
+const DART = {
+  rest: ["Running a Dart command", "Bir Dart komutu çalıştırıyor"],
+  sub: {
+    format: FORMAT,
+    fix: FORMAT,
+    analyze: LINT,
+    test: TESTS,
+    pub: INSTALL,
+    compile: BUILD,
+    build_runner: ["Generating code from the project’s rules", "Projenin kurallarından kod üretiyor"]
   }
 };
 const TOOLCHAIN = { rest: BUILD, sub: { test: TESTS, run: SCRIPT, install: INSTALL, fmt: FORMAT, clippy: LINT, vet: LINT } };
+const SWIFT = { rest: SCRIPT, sub: { build: BUILD, test: TESTS, run: ["Starting the app", "Uygulamayı başlatıyor"], package: INSTALL } };
+const MAKE = {
+  rest: ["Running one of the project’s own jobs[: {x}]", "Projenin hazır işlerinden birini çalıştırıyor[: {x}]"],
+  sub: { "": BUILD, all: BUILD, build: BUILD, test: TESTS, check: TESTS, lint: LINT, install: INSTALL, clean: CLEAN }
+};
+const UV = { rest: INSTALL, sub: { run: SCRIPT, venv: VENV, pip: INSTALL, add: INSTALL, sync: INSTALL } };
+const XCODE = {
+  rest: BUILD,
+  sub: { build: BUILD, test: TESTS, clean: CLEAN, archive: ["Packing the app for the App Store", "Uygulamayı App Store için paketliyor"] }
+};
+const BREW_LOOK = ["Looking at the tools on this Mac", "Bu Mac’teki araçlara bakıyor"];
+const BREW_GET = ["Installing or updating a tool on this Mac", "Bu Mac’e bir araç kuruyor ya da güncelliyor"];
+const BREW_DROP = ["Removing a tool from this Mac", "Bu Mac’ten bir aracı kaldırıyor"];
+const BREW = {
+  rest: BREW_GET,
+  sub: {
+    install: BREW_GET,
+    reinstall: BREW_GET,
+    upgrade: BREW_GET,
+    update: BREW_GET,
+    tap: BREW_GET,
+    uninstall: BREW_DROP,
+    remove: BREW_DROP,
+    rm: BREW_DROP,
+    list: BREW_LOOK,
+    ls: BREW_LOOK,
+    info: BREW_LOOK,
+    search: BREW_LOOK,
+    outdated: BREW_LOOK,
+    doctor: BREW_LOOK,
+    config: BREW_LOOK,
+    "--version": BREW_LOOK,
+    services: ["Starting or stopping a service in the background", "Arka planda çalışan bir servisi başlatıyor ya da durduruyor"],
+    cleanup: ["Clearing old downloads of tools", "Araçların eski indirmelerini temizliyor"]
+  }
+};
 const FAMILIES = {
   git: GIT,
   gh: GH,
@@ -3463,34 +3564,16 @@ const FAMILIES = {
   "docker-compose": DOCKER,
   claude: CLAUDE,
   flutter: FLUTTER,
-  dart: FLUTTER,
+  dart: DART,
   cargo: TOOLCHAIN,
-  go: TOOLCHAIN
-};
-const SHELL = {
-  newBranch: ["Starting a new line of work (branch)[: {x}]", "Yeni bir çalışma dalı (branch) açıyor[: {x}]"],
-  hardReset: ["Throwing away the changes not saved yet", "Henüz kaydedilmemiş değişiklikleri siliyor"],
-  discard: ["Putting files back as they were (unsaved edits are lost)", "Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)"],
-  dropStash: ["Throwing away the changes that were set aside", "Kenara konmuş değişiklikleri siliyor"],
-  deleteBranch: ["Deleting a line of work (branch)[: {x}]", "Bir çalışma dalını (branch) siliyor[: {x}]"],
-  forcePush: ["Overwriting the shared copy with its own versions", "Ortak kopyanın üzerine kendi kayıtlarını yazıyor"],
-  prCreate: ["Opening a change request (PR) on GitHub", "GitHub’da bir değişiklik isteği (PR) açıyor"],
-  prMerge: ["Merging a change request (PR) into the main code", "Bir değişiklik isteğini (PR) ana koda birleştiriyor"],
-  deleteFolder: ["Deleting a folder and everything in it[: {x}]", "Bir klasörü içindekilerle birlikte siliyor[: {x}]"],
-  findDelete: ["Finding files and deleting them", "Dosyaları bulup siliyor"],
-  editInPlace: ["Changing a file by a rule[: {x}]", "Bir dosyayı kurala göre değiştiriyor[: {x}]"],
-  writeFile: ["Writing into a file[: {x}]", "Bir dosyaya yazıyor[: {x}]"],
-  inlineScript: ["Running a short script it just wrote", "O an yazdığı kısa bir betiği çalıştırıyor"],
-  ownScript: ["Running the project’s own script[: {x}]", "Projenin kendi betiğini çalıştırıyor[: {x}]"],
-  fetchedTool: ["Running the “{x}” tool", "“{x}” aracını çalıştırıyor"],
-  unknown: ["Running the “{x}” command", "“{x}” komutunu çalıştırıyor"],
-  any: ["Running a terminal command", "Bir terminal komutu çalıştırıyor"],
-  then: [", then ", ", sonra "],
-  more: [" (+{x} more)", " (+{x} adım daha)"]
+  go: TOOLCHAIN,
+  swift: SWIFT,
+  make: MAKE,
+  brew: BREW,
+  uv: UV,
+  xcodebuild: XCODE
 };
 
-const STEPS_SHOWN$2 = 2;
-const NAME_MAX$2 = 40;
 const WRAPPERS = new Set(["sudo", "time", "command", "exec", "nohup", "env", "timeout", "nice", "then", "do", "else", "if", "while", "until", "!"]);
 const NO_VALUES = new Set;
 const WRAPPER_VALUES = {
@@ -3501,17 +3584,9 @@ const WRAPPER_VALUES = {
   exec: new Set(["-a"])
 };
 const DURATION = /^\d+(\.\d+)?[smhd]?$/;
-const SILENT = new Set(["cd", "export", "set", "unset", "source", ".", "for", "done", "fi", "true", "false", ":", "[", "[[", "test", "local", "shift", "wait", "break", "continue"]);
-const FILTERS = new Set(["grep", "rg", "sed", "awk", "head", "tail", "sort", "uniq", "wc", "cut", "tr", "tee", "xargs", "jq", "column", "less", "cat"]);
-const FETCHERS = new Set(["npx", "bunx", "uvx", "pipx"]);
-const FETCH_VALUES = new Set(["-p", "--package", "--from"]);
 const XARGS_VALUES = new Set(["-I", "-n", "-P", "-L", "-s", "-d", "-E"]);
 const GIT_VALUES = new Set(["-C", "-c"]);
-const PASS_ON = new Set(["run", "run-script", "exec", "x", "dlx", "-m", "plugin"]);
-const INLINE = new Set(["-c", "-e", "-"]);
-const PROPER = /^(GitHub|Git\b|Docker|Claude|Flutter|JSON|Python|iOS|Mac)/;
 const base = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
-const clip$3 = (text) => text.length > NAME_MAX$2 ? `${text.slice(0, NAME_MAX$2 - 1)}…` : text;
 const isFlag = (word) => word.startsWith("-");
 const withoutHeredocs = (command) => command.replace(/\\\n/g, " ").replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2(?=\s|$)/g, "<<");
 const isEscaped = (line, i) => {
@@ -3521,8 +3596,14 @@ const isEscaped = (line, i) => {
   return count % 2 === 1;
 };
 const isKept = (line, i) => /[$<>=)]\s*$/.test(line.slice(0, i));
+const isInKept = (scan) => scan.groups.some((group) => group.isKept);
 function isOpenAt(scan, line, i) {
   const ch = line[i] ?? "";
+  if (scan.quote === '"' && ch === "(" && line[i - 1] === "$") {
+    scan.groups.push({ isKept: true, quote: '"' });
+    scan.quote = "";
+    return false;
+  }
   if (scan.quote !== "") {
     if (ch === scan.quote && (ch === "'" || !isEscaped(line, i)))
       scan.quote = "";
@@ -3531,10 +3612,10 @@ function isOpenAt(scan, line, i) {
   if ((ch === '"' || ch === "'" || ch === "`") && !isEscaped(line, i))
     scan.quote = ch;
   else if (ch === "(" || ch === "{")
-    scan.groups.push(isKept(line, i) || scan.groups.includes(true));
+    scan.groups.push({ isKept: isKept(line, i) || isInKept(scan), quote: "" });
   else if (ch === ")" || ch === "}")
-    scan.groups.pop();
-  return scan.quote === "" && !scan.groups.includes(true);
+    scan.quote = scan.groups.pop()?.quote ?? "";
+  return scan.quote === "" && !isInKept(scan);
 }
 function stepsOf$1(command) {
   const line = withoutHeredocs(command);
@@ -3571,8 +3652,23 @@ function stepsOf$1(command) {
   close(false);
   return steps.map((pipe) => pipe.filter(Boolean)).filter((pipe) => pipe.length > 0);
 }
-const rawWordsOf = (command) => command.match(/(?:\$\([^)]*\)|"(?:\\.|[^"\\])*"|'[^']*'|\S)+/g) ?? [];
+function rawWordsOf(command) {
+  const scan = { quote: "", groups: [] };
+  const words = [];
+  let word = "";
+  for (let i = 0;i < command.length; i += 1) {
+    const ch = command[i] ?? "";
+    if (!isOpenAt(scan, command, i) || !/\s/.test(ch))
+      word += ch;
+    else if (word !== "") {
+      words.push(word);
+      word = "";
+    }
+  }
+  return word === "" ? words : [...words, word];
+}
 const unquote = (word) => word.replace(/^(['"])([\s\S]*)\1$/, "$2");
+const hostOf = (args) => /^[a-z]+:\/\/([^/?#]+)/i.exec(args.find((arg) => arg.includes("://")) ?? "")?.[1] ?? "";
 function splitRedirects(words) {
   const kept = [];
   let out = "";
@@ -3580,7 +3676,9 @@ function splitRedirects(words) {
     const word = words[i] ?? "";
     const match = /^\d?>>?(.*)$/.exec(word);
     if (match === null || word.includes(">&")) {
-      if (!/^\d?[<>]/.test(word))
+      if (/^\d?<$/.test(word))
+        i += 1;
+      else if (!/^\d?[<>](?!\()/.test(word))
         kept.push(word);
       continue;
     }
@@ -3611,15 +3709,33 @@ function unwrap(words) {
       words.shift();
   }
 }
+const EXEC = new Set(["-exec", "-execdir", "-ok", "-okdir"]);
+const FOUND = new Set(["{}", "+", ";", "\\;"]);
 function realOf(name, args) {
   const rest = [...args];
   if (base(name) === "git")
     dropOptions(rest, GIT_VALUES);
-  if (base(name) !== "xargs")
+  const at = base(name) === "find" ? rest.findIndex((arg) => EXEC.has(arg)) + 1 : 0;
+  if (base(name) === "xargs")
+    dropOptions(rest, XARGS_VALUES);
+  else if (at === 0)
     return { name, args: rest };
-  dropOptions(rest, XARGS_VALUES);
-  const [run, ...runArgs] = rest;
-  return run === undefined ? { name, args } : { name: run, args: runArgs };
+  const [run, ...runArgs] = rest.slice(at);
+  return run === undefined ? { name, args } : { name: run, args: runArgs.filter((arg) => !FOUND.has(arg)) };
+}
+const SHELLS$1 = new Set(["bash", "sh", "zsh"]);
+const FETCHED = /^[$<]\(\s*((?:curl|wget)\s[^)]*)\)$/;
+function inlineOf(call) {
+  if (base(call.name) === "eval")
+    return call.args.length > 0 ? call.args.join(" ") : null;
+  if (!SHELLS$1.has(base(call.name)))
+    return null;
+  const at = call.args.findIndex((arg) => /^-[a-z]*c$/.test(arg));
+  const script = at >= 0 ? call.args.slice(at + 1).find((arg) => arg !== "--") : call.args[0];
+  const fetched = FETCHED.exec(script ?? "")?.[1];
+  if (fetched !== undefined)
+    return `${fetched} | ${base(call.name)}`;
+  return at >= 0 && script !== undefined ? script : null;
 }
 function callOf(command) {
   const { kept, out } = splitRedirects(rawWordsOf(command));
@@ -3628,113 +3744,207 @@ function callOf(command) {
     words.shift();
   unwrap(words);
   const [first, ...args] = words;
+  if (first === undefined && out !== "")
+    return { name: "echo", args: [], out: unquote(ungroup(out)) };
   return first === undefined || first.startsWith("#") ? null : { ...realOf(first, args), out: unquote(ungroup(out)) };
 }
-const namedOf$1 = (kind, args) => {
-  const plain = args.filter((arg) => !isFlag(arg) && !/^\d+$/.test(arg));
-  if (kind === "first")
-    return clip$3(base(plain[0] ?? ""));
-  if (kind === "host")
-    return /^[a-z]+:\/\/([^/?#]+)/i.exec(plain.find((arg) => arg.includes("://")) ?? "")?.[1] ?? "";
-  if (kind === "file")
-    return clip$3(base(plain.at(-1) ?? ""));
-  return kind === "arg" ? clip$3(plain[0] ?? "") : "";
+
+const SHELL = {
+  newBranch: ["Starting a new line of work (branch)[: {x}]", "Yeni bir çalışma dalı (branch) açıyor[: {x}]"],
+  hardReset: ["Throwing away the changes not saved yet", "Henüz kaydedilmemiş değişiklikleri siliyor"],
+  discard: DISCARD,
+  unstage: UNSTAGE,
+  undoCommit: ["Taking back the last saved version, keeping its changes", "Son kaydı geri alıyor, değişiklikler duruyor"],
+  dropStash: ["Throwing away the changes that were set aside", "Kenara konmuş değişiklikleri siliyor"],
+  stashBack: ["Bringing back the changes set aside", "Kenara konan değişiklikleri geri getiriyor"],
+  stashList: ["Looking at the changes set aside", "Kenara konan değişikliklere bakıyor"],
+  deleteBranch: ["Deleting a line of work (branch)[: {x}]", "Bir çalışma dalını (branch) siliyor[: {x}]"],
+  renameBranch: ["Renaming a line of work (branch)", "Bir çalışma dalının (branch) adını değiştiriyor"],
+  deleteRemoteBranch: ["Deleting a line of work (branch) from the shared copy[: {x}]", "Ortak kopyadan bir çalışma dalını (branch) siliyor[: {x}]"],
+  forcePush: ["Overwriting the shared copy with its own versions", "Ortak kopyanın üzerine kendi kayıtlarını yazıyor"],
+  deleteTag: ["Deleting a version’s name (tag)[: {x}]", "Bir sürümün adını (tag) siliyor[: {x}]"],
+  listTags: ["Looking at the names of saved versions (tags)", "Kaydedilmiş sürümlerin adlarına (tag) bakıyor"],
+  cleanDry: ["Looking at which unsaved files would be deleted", "Hangi kaydedilmemiş dosyaların silineceğine bakıyor"],
+  gitRm: ["Deleting a file from the project[: {x}]", "Projeden bir dosyayı siliyor[: {x}]"],
+  untrack: ["Stopping keeping a file’s history[: {x}]", "Bir dosyanın geçmişini tutmayı bırakıyor[: {x}]"],
+  worktreeAdd: ["Making a separate copy of the project to work in", "Çalışmak için projenin ayrı bir kopyasını açıyor"],
+  worktreeRemove: ["Deleting a separate copy of the project[: {x}]", "Projenin ayrı bir çalışma kopyasını siliyor[: {x}]"],
+  worktreeList: ["Looking at the separate copies of the project", "Projenin ayrı çalışma kopyalarına bakıyor"],
+  worktreePrune: ["Forgetting separate copies that are gone", "Artık olmayan çalışma kopyalarının kaydını temizliyor"],
+  prCreate: ["Opening a change request (PR) on GitHub", "GitHub’da bir değişiklik isteği (PR) açıyor"],
+  prMerge: ["Merging a change request (PR) into the main code", "Bir değişiklik isteğini (PR) ana koda birleştiriyor"],
+  prClose: ["Closing a change request (PR)", "Bir değişiklik isteğini (PR) kapatıyor"],
+  prReopen: ["Reopening a change request (PR)", "Bir değişiklik isteğini (PR) yeniden açıyor"],
+  prComment: ["Writing a comment on a change request (PR)", "Bir değişiklik isteğine (PR) yorum yazıyor"],
+  prReview: ["Writing a review of a change request (PR)", "Bir değişiklik isteğine (PR) görüş yazıyor"],
+  prApprove: ["Approving a change request (PR)", "Bir değişiklik isteğini (PR) onaylıyor"],
+  prRequestChanges: ["Asking for changes to a change request (PR)", "Bir değişiklik isteğinden (PR) düzeltme istiyor"],
+  prEdit: ["Changing a change request’s (PR’s) details", "Bir değişiklik isteğinin (PR) bilgilerini değiştiriyor"],
+  prCheckout: ["Switching to a change request’s (PR’s) code", "Bir değişiklik isteğinin (PR) koduna geçiyor"],
+  prChecks: ["Checking a change request’s (PR’s) automatic checks", "Bir değişiklik isteğinin (PR) otomatik kontrollerine bakıyor"],
+  prDiff: ["Looking over a change request’s (PR’s) changes", "Bir değişiklik isteğindeki (PR) değişiklikleri inceliyor"],
+  prReady: ["Marking a change request (PR) ready for review", "Bir değişiklik isteğini (PR) incelemeye hazır diye işaretliyor"],
+  issueCreate: ["Opening a new note (issue) on GitHub", "GitHub’da yeni bir kayıt (issue) açıyor"],
+  issueClose: ["Closing a note (issue) on GitHub", "GitHub’daki bir kaydı (issue) kapatıyor"],
+  issueComment: ["Writing a comment on a note (issue)", "Bir kayda (issue) yorum yazıyor"],
+  runWatch: ["Waiting for GitHub’s automatic checks to finish", "GitHub’daki otomatik kontrollerin bitmesini bekliyor"],
+  runRerun: ["Starting GitHub’s automatic checks again", "GitHub’daki otomatik kontrolleri yeniden başlatıyor"],
+  releaseCreate: ["Publishing a new version on GitHub", "GitHub’da yeni bir sürüm yayımlıyor"],
+  releaseDelete: ["Deleting a published version on GitHub", "GitHub’da yayımlanmış bir sürümü siliyor"],
+  repoCreate: ["Making a new project on GitHub", "GitHub’da yeni bir proje oluşturuyor"],
+  repoDelete: ["Deleting a project on GitHub", "GitHub’daki bir projeyi siliyor"],
+  repoClone: ["Downloading a project", "Bir projeyi indiriyor"],
+  apiChange: ["Changing something on GitHub", "GitHub’da bir şeyi değiştiriyor"],
+  apiDelete: ["Deleting something on GitHub", "GitHub’da bir şeyi siliyor"],
+  dockerPrune: ["Deleting the containers and images not in use", "Kullanılmayan kapsayıcıları ve kalıpları siliyor"],
+  remoteSet: ["Setting where the shared copy lives", "Ortak kopyanın adresini ayarlıyor"],
+  remoteDrop: ["Forgetting where a shared copy lives", "Bir ortak kopyanın adresini kaldırıyor"],
+  abortMerge: ["Calling off the merge or rebase it had started", "Yarım kalan birleştirme ya da taşıma işini geri alıyor"],
+  continueMerge: ["Carrying on with the merge or rebase it had started", "Yarım kalan birleştirme ya da taşıma işine devam ediyor"],
+  ghWork: ["Working with GitHub", "GitHub ile çalışıyor"],
+  claudeInstall: ["Installing or updating Claude Code itself", "Claude Code’un kendisini kuruyor ya da güncelliyor"],
+  runFetched: ["Running a script downloaded from the internet[: {x}]", "İnternetten indirdiği bir betiği çalıştırıyor[: {x}]"],
+  deleteFolder: ["Deleting a folder and everything in it[: {x}]", "Bir klasörü içindekilerle birlikte siliyor[: {x}]"],
+  findDelete: ["Finding files and deleting them", "Dosyaları bulup siliyor"],
+  editInPlace: ["Changing a file by a rule[: {x}]", "Bir dosyayı kurala göre değiştiriyor[: {x}]"],
+  writeFile: ["Writing into a file[: {x}]", "Bir dosyaya yazıyor[: {x}]"],
+  inlineScript: ["Running a short script it just wrote", "O an yazdığı kısa bir betiği çalıştırıyor"],
+  ownScript: ["Running the project’s own script[: {x}]", "Projenin kendi betiğini çalıştırıyor[: {x}]"],
+  fetchedTool: ["Running the “{x}” tool", "“{x}” aracını çalıştırıyor"],
+  unknown: ["Running the “{x}” command", "“{x}” komutunu çalıştırıyor"],
+  any: ["Running a terminal command", "Bir terminal komutu çalıştırıyor"],
+  then: [", then ", ", sonra "],
+  more: [" (+{x} more)", " (+{x} adım daha)"]
 };
-const say = (entry, lang, x = "") => fill(textOf$1(entry, lang), x);
-function familySay(family, args, lang) {
-  const words = args.filter((arg) => !isFlag(arg) || arg === "-m");
-  const at = words.findIndex((word) => !PASS_ON.has(word));
-  const sub = words[at] ?? words[0] ?? "";
-  const entry = own(family.sub, sub) ?? own(family.sub, words[0] ?? "") ?? family.rest;
-  return say(entry, lang, entry === family.rest ? clip$3(sub) : namedOf$1(entry[2], words.slice(at + 1)));
+const GIT_ACTS = {
+  "stash pop": ["stashBack", "save"],
+  "stash apply": ["stashBack", "save"],
+  "stash drop": ["dropStash", "delete"],
+  "stash clear": ["dropStash", "delete"],
+  "stash list": ["stashList", "read"],
+  "stash show": ["stashList", "read"],
+  "remote add": ["remoteSet", "save"],
+  "remote set-url": ["remoteSet", "save"],
+  "remote remove": ["remoteDrop", "save"],
+  "remote rm": ["remoteDrop", "save"],
+  "worktree add": ["worktreeAdd", "save"],
+  "worktree remove": ["worktreeRemove", "delete"],
+  "worktree list": ["worktreeList", "read"],
+  "worktree prune": ["worktreePrune", "save"]
+};
+const GH_ACTS = {
+  "pr create": ["prCreate", "github"],
+  "pr merge": ["prMerge", "github"],
+  "pr close": ["prClose", "github"],
+  "pr reopen": ["prReopen", "github"],
+  "pr comment": ["prComment", "github"],
+  "pr review": ["prReview", "github"],
+  "pr edit": ["prEdit", "github"],
+  "pr checkout": ["prCheckout", "github"],
+  "pr checks": ["prChecks", "github"],
+  "pr diff": ["prDiff", "github"],
+  "pr ready": ["prReady", "github"],
+  "issue create": ["issueCreate", "github"],
+  "issue close": ["issueClose", "github"],
+  "issue comment": ["issueComment", "github"],
+  "run watch": ["runWatch", "github"],
+  "run rerun": ["runRerun", "github"],
+  "release create": ["releaseCreate", "github"],
+  "release delete": ["releaseDelete", "delete"],
+  "repo create": ["repoCreate", "github"],
+  "repo delete": ["repoDelete", "delete"],
+  "repo clone": ["repoClone", "github"]
+};
+const STOPPED = new Set(["merge", "rebase", "cherry-pick", "revert", "am"]);
+const GH_NOUNS = new Set(["pr", "issue", "run", "workflow", "release", "repo"]);
+const GH_LOOKS = new Set(["", "list", "view", "status", "checks", "diff"]);
+const WRITERS = new Set(["echo", "printf", "cat"]);
+const lookOf$1 = (args) => ({
+  verb: args[0] ?? "",
+  plain: args.filter((arg) => arg !== "" && !isFlag(arg)),
+  has: (...flags) => args.some((arg) => flags.includes(arg)),
+  letter: (letter) => args.some((arg) => /^-[a-zA-Z]+$/.test(arg) && arg.includes(letter))
+});
+const fileOf$2 = (plain) => base(plain.filter((arg) => !/^\d+$/.test(arg)).at(-1) ?? "");
+function gitSpecial({ verb, plain, has, letter }) {
+  const act = own(GIT_ACTS, `${verb} ${plain[1] ?? ""}`);
+  if (act !== undefined)
+    return { say: act[0], kind: act[1], x: base(plain[2] ?? "") };
+  if ((verb === "checkout" || verb === "switch") && has("-b", "-B", "-c", "-C"))
+    return { say: "newBranch", kind: "save", x: plain[1] ?? "" };
+  if (STOPPED.has(verb) && has("--abort", "--quit"))
+    return { say: "abortMerge", kind: "save" };
+  if (STOPPED.has(verb) && has("--continue", "--skip"))
+    return { say: "continueMerge", kind: "save" };
+  if (verb === "reset" && has("--hard", "--merge", "--keep"))
+    return { say: "hardReset", kind: "delete" };
+  if (verb === "reset" && (has("--soft") || plain.some((arg) => /^HEAD[~^]/.test(arg))))
+    return { say: "undoCommit", kind: "save" };
+  if (verb === "checkout" && has("--", ".", "-f", "--force") || verb === "restore" && !has("--staged", "-S"))
+    return { say: "discard", kind: "delete" };
+  if (verb === "restore")
+    return { say: "unstage", kind: "save" };
+  if (verb === "clean")
+    return has("--dry-run") || letter("n") ? { say: "cleanDry", kind: "read" } : { kind: "delete" };
+  if (verb === "branch" && (has("--delete") || letter("d") || letter("D")))
+    return { say: "deleteBranch", kind: "delete", x: plain[1] ?? "" };
+  if (verb === "branch" && (has("--move") || letter("m") || letter("M")))
+    return { say: "renameBranch", kind: "save" };
+  if (verb === "push" && (has("--delete", "-d") || plain.slice(2).some((arg) => arg.startsWith(":"))))
+    return { say: "deleteRemoteBranch", kind: "delete", x: (plain.at(-1) ?? "").replace(/^:/, "") };
+  if (verb === "push" && (has("--force", "--force-with-lease") || letter("f")))
+    return { say: "forcePush", kind: "save" };
+  if (verb === "tag" && has("-d", "--delete"))
+    return { say: "deleteTag", kind: "delete", x: plain[1] ?? "" };
+  if (verb === "tag" && (plain.length === 1 || has("-l", "--list")))
+    return { say: "listTags", kind: "read" };
+  if (verb === "rm" && has("--cached"))
+    return { say: "untrack", kind: "save", x: fileOf$2(plain.slice(1)) };
+  return verb === "rm" ? { say: "gitRm", kind: "delete", x: fileOf$2(plain.slice(1)) } : null;
 }
-function specialSay(call, lang) {
-  const { name, args } = call;
-  const has = (...flags) => args.some((arg) => flags.includes(arg));
-  const combined = (letter) => args.some((arg) => /^-[a-zA-Z]+$/.test(arg) && arg.includes(letter));
-  const second = args.filter((arg) => !isFlag(arg))[1] ?? "";
-  if (name === "git" && (args[0] === "checkout" || args[0] === "switch") && has("-b", "-B", "-c"))
-    return say(SHELL.newBranch, lang, clip$3(args.filter((arg) => !isFlag(arg))[1] ?? ""));
-  if (name === "git" && args[0] === "reset" && has("--hard", "--merge", "--keep"))
-    return say(SHELL.hardReset, lang);
-  if (name === "git" && args[0] === "checkout" && (has("--", ".") || has("-f", "--force")))
-    return say(SHELL.discard, lang);
-  if (name === "git" && args[0] === "stash" && (second === "drop" || second === "clear"))
-    return say(SHELL.dropStash, lang);
-  if (name === "git" && args[0] === "branch" && (has("-D", "--delete") || combined("d")))
-    return say(SHELL.deleteBranch, lang, clip$3(args.filter((arg) => !isFlag(arg))[1] ?? ""));
-  if (name === "git" && args[0] === "push" && (has("--force", "--force-with-lease") || combined("f")))
-    return say(SHELL.forcePush, lang);
-  if (name === "gh" && args[0] === "pr" && second === "create")
-    return say(SHELL.prCreate, lang);
-  if (name === "gh" && args[0] === "pr" && second === "merge")
-    return say(SHELL.prMerge, lang);
-  if (name === "rm" && (combined("r") || combined("R") || has("--recursive")))
-    return say(SHELL.deleteFolder, lang, namedOf$1("file", args));
-  if (name === "find" && has("-delete"))
-    return say(SHELL.findDelete, lang);
-  if (name === "sed" && (has("-i", "--in-place") || args.some((arg) => arg.startsWith("-i"))))
-    return say(SHELL.editInPlace, lang, namedOf$1("file", args));
-  if (call.out !== "" && (name === "echo" || name === "printf" || name === "cat"))
-    return say(SHELL.writeFile, lang, clip$3(base(call.out)));
-  return null;
+function apiSpecial(args) {
+  const line = args.join(" ");
+  const sends = /(^|\s)(-f|-F|--field|--raw-field|--input)(\s|=)/.test(line) ? "POST" : "GET";
+  const method = (/(^|\s)(-X\s*|--method[=\s])(\w+)/.exec(line)?.[3] ?? sends).toUpperCase();
+  if (method === "DELETE")
+    return { say: "apiDelete", kind: "delete" };
+  return method === "GET" ? null : { say: "apiChange", kind: "github" };
 }
-function scriptSay(call, lang) {
-  const first = call.args[0] ?? "";
-  const isRunner = own(COMMANDS$1, call.name) === SCRIPT;
-  if (isRunner && (call.args.length === 0 || INLINE.has(first) || first === "<<"))
-    return say(SHELL.inlineScript, lang);
-  if (isRunner && first === "-m")
-    return callSay({ ...call, name: call.args[1] ?? "", args: call.args.slice(2) }, lang);
-  if (FETCHERS.has(call.name)) {
-    const rest = [...call.args];
-    dropOptions(rest, FETCH_VALUES);
-    const [tool = "", ...args] = rest;
-    const known = callSay({ name: tool, args, out: "" }, lang);
-    return known === say(SHELL.unknown, lang, clip$3(base(tool))) ? say(SHELL.fetchedTool, lang, clip$3(tool)) : known;
-  }
-  return null;
+function ghSpecial(look, args) {
+  const isReview = look.verb === "pr" && look.plain[1] === "review";
+  if (isReview && look.has("--approve", "-a"))
+    return { say: "prApprove", kind: "github" };
+  if (isReview && look.has("--request-changes", "-r"))
+    return { say: "prRequestChanges", kind: "github" };
+  if (look.verb === "api")
+    return apiSpecial(args);
+  const act = own(GH_ACTS, `${look.verb} ${look.plain[1] ?? ""}`);
+  if (act !== undefined)
+    return { say: act[0], kind: act[1] };
+  return GH_NOUNS.has(look.verb) && !GH_LOOKS.has(look.plain[1] ?? "") ? { say: "ghWork", kind: "github" } : null;
 }
-function callSay(call, lang) {
+function specialOf(call) {
   const name = base(call.name);
-  if (SILENT.has(name))
-    return null;
-  const special = specialSay({ ...call, name }, lang) ?? scriptSay({ ...call, name }, lang);
-  if (special !== null)
-    return special;
-  const family = own(FAMILIES, name);
-  if (family !== undefined)
-    return familySay(family, call.args, lang);
-  const entry = own(COMMANDS$1, name);
-  if (entry !== undefined)
-    return say(entry, lang, entry === SERVICE ? name : namedOf$1(entry[2], call.args));
-  if (call.name.includes("/"))
-    return say(SHELL.ownScript, lang, clip$3([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
-  return name.startsWith("$") ? say(SHELL.any, lang) : say(SHELL.unknown, lang, clip$3(name));
-}
-function leadOf(pipe) {
-  const calls = pipe.map(callOf).filter((call) => call !== null);
-  return calls.find((call) => !FILTERS.has(base(call.name)) && !SILENT.has(base(call.name)) && !(calls.length > 1 && isWait(call))) ?? calls[0] ?? null;
-}
-const WAITS = new Set(["sleep"]);
-const MARKERS$1 = new Set(["echo", "printf"]);
-const isWait = (call) => WAITS.has(base(call.name)) || MARKERS$1.has(base(call.name)) && call.out === "";
-const isSilent = (call) => SILENT.has(base(call.name));
-function leadsOf(command) {
-  const leads = stepsOf$1(command).map((pipe) => leadOf(pipe)).filter((call) => call !== null);
-  const hasWork = leads.some((call) => !isWait(call) && !SILENT.has(base(call.name)));
-  return hasWork ? leads.filter((call) => !isWait(call)) : leads;
-}
-const lowerFirst = (text, lang) => PROPER.test(text) ? text : text.charAt(0).toLocaleLowerCase(lang) + text.slice(1);
-function plainShell(command, lang) {
-  const steps = stepsOf$1(command);
-  const said = leadsOf(command).map((call) => callSay(call, lang) ?? "");
-  const unique = said.filter((text, i) => text !== "" && said.indexOf(text) === i);
-  if (unique.length === 0)
-    return say(steps.some((pipe) => pipe.some((c) => /^cd\b/.test(c))) ? COMMANDS$1.cd : SHELL.any, lang);
-  const shown = unique.slice(0, STEPS_SHOWN$2).map((text, i) => i === 0 ? text : lowerFirst(text, lang));
-  const more = unique.length - shown.length;
-  return shown.join(textOf$1(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
+  const look = lookOf$1(call.args);
+  if (call.fetched !== undefined)
+    return { say: "runFetched", kind: "run", x: call.fetched };
+  if (name === "git")
+    return gitSpecial(look);
+  if (name === "gh")
+    return ghSpecial(look, call.args);
+  if (name === "claude" && (look.verb === "install" || look.verb === "update"))
+    return { say: "claudeInstall", kind: "install" };
+  if (name === "rm" && (look.letter("r") || look.letter("R") || look.has("--recursive")))
+    return { say: "deleteFolder", kind: "delete", x: fileOf$2(look.plain) };
+  if (name === "docker" && look.plain.includes("prune"))
+    return { say: "dockerPrune", kind: "delete" };
+  if (name === "docker" && (look.verb === "rm" || look.verb === "rmi"))
+    return { kind: "delete" };
+  if (name === "find" && look.has("-delete"))
+    return { say: "findDelete", kind: "delete" };
+  if (name === "sed" && call.args.some((arg) => arg === "--in-place" || arg.startsWith("-i")))
+    return { say: "editInPlace", kind: "edit", x: look.plain.length > 1 ? fileOf$2(look.plain) : "" };
+  return call.out !== "" && WRITERS.has(name) ? { say: "writeFile", kind: "edit", x: base(call.out) } : null;
 }
 
 const KIND_ICON = {
@@ -3808,43 +4018,75 @@ const TOOL_KIND = {
 };
 const LOOKS = new Set(["cat", "head", "tail", "less", "ls", "wc", "stat", "file", "tree", "du", "which", "pwd", "echo", "diff"]);
 const SEARCHES = new Set(["grep", "rg", "find", "fd", "ag"]);
-const GIT_LOOKS = new Set(["status", "log", "diff", "show", "branch", "ls-files", "remote", "blame", "worktree", "rev-parse", "fetch"]);
-const INSTALLERS = new Set(["npm", "pnpm", "yarn", "bun", "pip", "pip3", "brew", "cargo", "gem", "apt", "apt-get", "flutter", "dart"]);
-const INSTALL_VERBS = new Set(["install", "add", "i", "ci", "get", "upgrade"]);
+const GIT_LOOKS = new Set(["status", "log", "diff", "show", "branch", "ls-files", "remote", "blame", "worktree", "rev-parse", "fetch", "reflog", "config", "ls-remote", "for-each-ref"]);
+const INSTALLERS = new Set(["npm", "pnpm", "yarn", "bun", "pip", "pip3", "uv", "brew", "cargo", "gem", "apt", "apt-get", "flutter", "dart", "claude"]);
+const INSTALL_VERBS = new Set(["install", "add", "i", "ci", "get", "upgrade", "update", "reinstall", "uninstall", "remove", "rm"]);
 const CHECK_WORD = /^(tests?|check|validate|lint|tsc|jest|vitest|pytest|typecheck|analyze)$/;
 const WEIGHT = ["wait", "read", "search", "run", "edit", "web", "test", "install", "github", "save", "delete"];
-const WRITERS = new Set(["echo", "printf", "cat"]);
-const last = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
 function commandKind(call) {
-  const name = last(call.name);
+  const special = specialOf(call);
+  if (special !== null)
+    return special.kind;
+  const name = base(call.name);
   const verb = call.args.find((arg) => !arg.startsWith("-")) ?? "";
   if (name === "sleep")
     return "wait";
   if (name === "gh")
     return "github";
-  if (name === "git" && verb === "branch" && call.args.some((arg) => arg === "--delete" || /^-[a-zA-Z]*[dD]/.test(arg)))
-    return "delete";
   if (name === "git")
     return GIT_LOOKS.has(verb) ? "read" : "save";
-  if (name === "rm" || name === "rmdir" || name === "find" && call.args.includes("-delete"))
+  if (name === "rm" || name === "rmdir")
     return "delete";
   if (name === "curl" || name === "wget")
     return "web";
-  if (WRITERS.has(name) && call.out !== "" || name === "sed" && call.args.some((arg) => arg.startsWith("-i") || arg === "--in-place"))
-    return "edit";
   if (SEARCHES.has(name))
     return "search";
   if (LOOKS.has(name) || name === "sed")
     return "read";
-  if ([name, ...call.args].some((word) => CHECK_WORD.test(last(word))))
+  if ([name, ...call.args].some((word) => CHECK_WORD.test(base(word))))
     return "test";
-  return INSTALLERS.has(name) && call.args.some((arg) => INSTALL_VERBS.has(arg)) ? "install" : "run";
+  const isInstall = call.args.some((arg) => INSTALL_VERBS.has(arg)) || name === "yarn" && call.args.length === 0;
+  return INSTALLERS.has(name) && isInstall ? "install" : "run";
+}
+const SILENT = new Set(["cd", "export", "set", "unset", "source", ".", "for", "done", "fi", "case", "esac", "true", "false", ":", "[", "[[", "test", "local", "shift", "wait", "break", "continue"]);
+const FILTERS = new Set(["grep", "rg", "sed", "awk", "head", "tail", "sort", "uniq", "wc", "cut", "tr", "tee", "xargs", "jq", "column", "less", "cat"]);
+const WAITS = new Set(["sleep"]);
+const MARKERS$1 = new Set(["echo", "printf"]);
+const isWait = (call) => WAITS.has(base(call.name)) || MARKERS$1.has(base(call.name)) && call.out === "";
+const HEAVY = new Set(["edit", "delete"]);
+const FETCHES = new Set(["curl", "wget"]);
+const INLINE_DEPTH = 3;
+const isSilent = (call) => SILENT.has(base(call.name));
+function fedOf(call, before) {
+  const from = before.find((other) => FETCHES.has(base(other.name)));
+  const isFed = own(COMMANDS$1, base(call.name)) === SCRIPT && call.args.every((arg) => arg.startsWith("-"));
+  return from !== undefined && isFed ? { ...call, fetched: hostOf(from.args) } : call;
+}
+const isShaping = (call) => FILTERS.has(base(call.name)) && !HEAVY.has(commandKind(call));
+const weightOf = (call) => WEIGHT.indexOf(commandKind(call));
+function leadOf(pipe) {
+  const plain = pipe.map(callOf).filter((call) => call !== null);
+  const calls = plain.map((call, i) => fedOf(call, plain.slice(0, i)));
+  const working = calls.filter((call) => !isShaping(call) && !isSilent(call) && !(calls.length > 1 && isWait(call)));
+  const heavy = working.filter((call) => call.fetched !== undefined || HEAVY.has(commandKind(call)));
+  const heaviest = heavy.reduce((top, call) => top === undefined || weightOf(call) > weightOf(top) ? call : top, undefined);
+  return heaviest ?? working[0] ?? calls[0] ?? null;
+}
+function leadsOf(command, depth = 0) {
+  const leads = stepsOf$1(command).map((pipe) => leadOf(pipe)).filter((call) => call !== null).flatMap((call) => {
+    const inline = depth < INLINE_DEPTH ? inlineOf(call) : null;
+    return inline === null ? [call] : leadsOf(inline, depth + 1);
+  });
+  const hasWork = leads.some((call) => !isWait(call) && !isSilent(call));
+  return hasWork ? leads.filter((call) => !isWait(call)) : leads;
 }
 function shellKind(command) {
   const leads = leadsOf(command);
   const kinds = leads.filter((call) => !isSilent(call)).map(commandKind);
   if (kinds.length === 0)
     return leads.length > 0 ? "read" : "run";
+  if (leads.some((call) => call.fetched !== undefined) && !kinds.includes("delete"))
+    return "run";
   return kinds.reduce((top, kind) => WEIGHT.indexOf(kind) > WEIGHT.indexOf(top) ? kind : top, kinds[0] ?? "run");
 }
 function serviceKind(tool) {
@@ -3871,6 +4113,96 @@ function purposeOf(input) {
   const text = (fieldOf(input, "description") || fieldOf(input, "action_summary")).split(`
 `)[0]?.trim() ?? "";
   return text.length > PURPOSE_MAX ? `${text.slice(0, PURPOSE_MAX - 1)}…` : text;
+}
+
+const STEPS_SHOWN$2 = 2;
+const NAME_MAX$2 = 40;
+const FETCHERS = new Set(["npx", "bunx", "uvx", "pipx"]);
+const FETCH_VALUES = new Set(["-p", "--package", "--from"]);
+const MANAGERS = new Set(["npm", "pnpm", "yarn", "bun"]);
+const MANAGER_FETCH = new Set(["x", "dlx", "exec"]);
+const PASS_ON = new Set(["run", "run-script", "exec", "x", "dlx", "-m", "plugin"]);
+const INLINE = new Set(["-c", "-e", "-"]);
+const SCRIPT_FILE = /\.(m?[jt]sx?|cjs|py|sh|swift|dart|go|rb)$/;
+const PROPER = /^(GitHub|Git\b|Docker|Claude|Flutter|Dart|JSON|Python|iOS|Mac)/;
+const clip$3 = (text) => text.length > NAME_MAX$2 ? `${text.slice(0, NAME_MAX$2 - 1)}…` : text;
+const namedOf$1 = (kind, args) => {
+  const plain = args.filter((arg) => !isFlag(arg) && !/^\d+$/.test(arg));
+  if (kind === "first")
+    return clip$3(base(plain[0] ?? ""));
+  if (kind === "host")
+    return hostOf(plain);
+  if (kind === "file")
+    return clip$3(base(plain.at(-1) ?? ""));
+  return kind === "arg" ? clip$3(plain[0] ?? "") : "";
+};
+const say = (entry, lang, x = "") => fill(textOf$1(entry, lang), x);
+function familySay(family, args, lang) {
+  const words = args.filter((arg) => !isFlag(arg) || arg === "-m");
+  const at = words.findIndex((word) => !PASS_ON.has(word));
+  if (words.length === 0 && args.some((arg) => /^(--version|-v|-V)$/.test(arg)))
+    return say(VERSION, lang);
+  const sub = words[at] ?? words[0] ?? (args.length === 0 ? "" : "-");
+  if (SCRIPT_FILE.test(sub))
+    return say(SCRIPT, lang, clip$3(base(sub)));
+  const known = own(family.sub, sub) ?? own(family.sub, words[0] ?? "") ?? words.map((word) => own(family.sub, word)).find(Boolean);
+  const entry = known ?? family.rest;
+  return say(entry, lang, entry === family.rest ? clip$3(sub) : namedOf$1(entry[2], words.slice(at + 1)));
+}
+function scriptSay(call, lang) {
+  const first = call.args[0] ?? "";
+  const isRunner = own(COMMANDS$1, call.name) === SCRIPT;
+  const isInline = call.args.length === 0 || INLINE.has(first) || first === "<<" || call.args.some((arg) => /^-[a-zA-Z]*[ce]$/.test(arg));
+  if (isRunner && isInline)
+    return say(SHELL.inlineScript, lang);
+  if (isRunner && first === "-m")
+    return callSay({ ...call, name: call.args[1] ?? "", args: call.args.slice(2) }, lang);
+  const isFetched = FETCHERS.has(call.name) || MANAGERS.has(call.name) && MANAGER_FETCH.has(first);
+  if (isFetched) {
+    const rest = FETCHERS.has(call.name) ? [...call.args] : call.args.slice(1);
+    dropOptions(rest, FETCH_VALUES);
+    const [tool = "", ...args] = rest;
+    const known = callSay({ name: tool, args, out: "" }, lang);
+    return known === say(SHELL.unknown, lang, clip$3(base(tool))) ? say(SHELL.fetchedTool, lang, clip$3(tool)) : known;
+  }
+  return null;
+}
+function callSay(call, lang) {
+  const name = base(call.name);
+  if (isSilent(call))
+    return null;
+  const special = specialOf(call);
+  if (special?.say !== undefined)
+    return say(SHELL[special.say], lang, clip$3(special.x ?? ""));
+  const script = scriptSay({ ...call, name }, lang);
+  if (script !== null)
+    return script;
+  const family = own(FAMILIES, name);
+  if (family !== undefined)
+    return familySay(family, call.args, lang);
+  const entry = own(COMMANDS$1, name);
+  if (entry !== undefined)
+    return say(entry, lang, entry === SERVICE ? name : namedOf$1(entry[2], call.args));
+  if (call.name.includes("/"))
+    return say(SHELL.ownScript, lang, clip$3([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
+  return name.startsWith("$") ? say(SHELL.any, lang) : say(SHELL.unknown, lang, clip$3(name));
+}
+const lowerFirst = (text, lang) => PROPER.test(text) ? text : text.charAt(0).toLocaleLowerCase(lang) + text.slice(1);
+function plainShell(command, lang) {
+  const steps = stepsOf$1(command);
+  const leads = leadsOf(command);
+  const said = leads.map((call) => callSay(call, lang) ?? "");
+  const unique = said.filter((text, i) => text !== "" && said.indexOf(text) === i);
+  if (unique.length === 0)
+    return say(steps.some((pipe) => pipe.some((c) => /^cd\b/.test(c))) ? COMMANDS$1.cd : SHELL.any, lang);
+  const isWeighty = (call) => call.fetched !== undefined || commandKind(call) === "delete";
+  const deletes = said.filter((text, i) => text !== "" && isWeighty(leads[i]));
+  const first = unique.slice(0, STEPS_SHOWN$2);
+  const hidden = first.some((text) => deletes.includes(text)) ? undefined : deletes[0];
+  const picked = hidden === undefined || first.length < STEPS_SHOWN$2 ? first : [...first.slice(0, -1), hidden];
+  const shown = picked.map((text, i) => i === 0 ? text : lowerFirst(text, lang));
+  const more = unique.length - shown.length;
+  return shown.join(textOf$1(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
 }
 
 const TR$6 = {
@@ -3901,6 +4233,12 @@ const TR$6 = {
   indiriyor: "indirdi",
   işliyor: "işledi",
   kaldırıyor: "kaldırdı",
+  artırıyor: "artırdı",
+  üretiyor: "üretti",
+  kapatıyor: "kapattı",
+  bırakıyor: "bıraktı",
+  boyutlandırıyor: "boyutlandırdı",
+  dönüştürüyor: "dönüştürdü",
   karşılaştırıyor: "karşılaştırdı",
   kaydediyor: "kaydetti",
   kopyalıyor: "kopyaladı",
@@ -3909,6 +4247,10 @@ const TR$6 = {
   kuruyor: "kurdu",
   listeliyor: "listeledi",
   okuyor: "okudu",
+  onaylıyor: "onayladı",
+  istiyor: "istedi",
+  işaretliyor: "işaretledi",
+  duruyor: "kaldı",
   oluşturuyor: "oluşturdu",
   paketliyor: "paketledi",
   sayıyor: "saydı",
@@ -3939,6 +4281,18 @@ const EN$6 = {
   checking: "checked",
   clearing: "cleared",
   clicking: "clicked",
+  converting: "converted",
+  generating: "generated",
+  raising: "raised",
+  calling: "called",
+  carrying: "carried",
+  closing: "closed",
+  reopening: "reopened",
+  approving: "approved",
+  marking: "marked",
+  hunting: "hunted",
+  forgetting: "forgot",
+  resizing: "resized",
   comparing: "compared",
   connecting: "connected",
   copying: "copied",
@@ -3995,10 +4349,12 @@ const EN_LEAD = /(^|, then |\bor |\band )([A-Za-z]+ing)(?=$|[\s,)])/g;
 const TR_VERB = /(?<![\p{L}\p{N}._/-])[\p{L}]+yor(?=$|[\s,)])/gu;
 const NAMED = /(“[^”]*”|"[^"]*"|: .*?(?=, then |, sonra |$))/;
 const withCase = (word, past) => word[0] === word[0]?.toUpperCase() ? past[0]?.toUpperCase() + past.slice(1) : past;
+const STATES = { tr: [/\bsilinir\)/g, "silindi)"], en: [/\bare lost\)/g, "were lost)"] };
 function pastOfPart(text, lang) {
+  const [state, past] = STATES[lang];
   if (lang === "tr")
-    return text.replace(TR_VERB, (word) => TR$6[word.toLocaleLowerCase("tr")] === undefined ? word : withCase(word, TR$6[word.toLocaleLowerCase("tr")]));
-  return text.replace(EN_LEAD, (all, lead, word) => {
+    return text.replace(TR_VERB, (word) => TR$6[word.toLocaleLowerCase("tr")] === undefined ? word : withCase(word, TR$6[word.toLocaleLowerCase("tr")])).replace(state, past);
+  return text.replace(state, past).replace(EN_LEAD, (all, lead, word) => {
     const past = EN$6[word.toLowerCase()];
     return past === undefined ? all : lead + withCase(word, past);
   });
@@ -4157,6 +4513,7 @@ function plainCall(tool, input, lang) {
   ...BROWSER_ACTS.map(([, entry]) => entry),
   ...Object.values(AIMED),
   ...Object.values(OTHER),
+  VERSION,
   ...Object.values(COMMANDS$1),
   ...Object.values(FAMILIES).flatMap((family) => [family.rest, ...Object.values(family.sub)]),
   ...Object.entries(SHELL).filter(([name]) => name !== "then" && name !== "more").map(([, entry]) => entry)
@@ -4461,7 +4818,7 @@ function stuckOf(a, at) {
 }
 const attention = (a, reason, role) => ({
   agentId: a.id,
-  name: lookOf$1(a).name,
+  name: lookOf$2(a).name,
   title: a.description || a.type,
   reason,
   role
@@ -4535,12 +4892,13 @@ const spentOf = (d, crew) => {
     return "";
   const sum = totals(whose, d.at);
   const isPricedSum = whose.some((a) => isPriced(a.model));
+  const least = (text) => whose.some((a) => !isPriced(a.model) && a.tokens > 0) ? s.atLeast(text) : text;
   const share = isPricedSum ? shareOf(sum.cost, d.limit) : null;
   const parts = [
     `${s.time.toLocaleLowerCase()} ${fmtTime(sum.time)}`,
-    isPricedSum ? `${s.cost.toLocaleLowerCase()} ≈${fmtCost(sum.cost)}` : "",
+    isPricedSum ? `${s.cost.toLocaleLowerCase()} ${least(`≈${fmtCost(sum.cost)}`)}` : "",
     `${fmtTokens(sum.tokens)} ${s.tokensWord}`,
-    share === null ? "" : s.shareUsed(`≈${s.pct(shareNumber(share))}`)
+    share === null ? "" : s.shareUsed(least(`≈${s.pct(shareNumber(share))}`))
   ];
   return `${s.spentBy(crew.length > 0)}: ${parts.filter(Boolean).join(" · ")}`;
 };
@@ -4555,10 +4913,14 @@ const handedOf = (crew) => {
   const counts = WORKERS.map((worker) => [crew.filter((a) => a.outside?.worker === worker).length, worker]).filter(([n]) => n > 0);
   return counts.length > 0 ? { handed: t().outside.handed(counts) } : {};
 };
-const whyOf = (d) => {
+const headStepOf = (d) => {
   const steps = new Set(d.running.filter((a) => a.isMain !== true).map((a) => a.planStep?.subject));
   const step = d.running.find((a) => a.isMain !== true && a.planStep !== undefined)?.planStep;
-  return step !== undefined && steps.size === 1 ? { why: t().headerWhy(step.at, step.of, step.subject) } : {};
+  return steps.size === 1 ? step : undefined;
+};
+const whyOf = (d) => {
+  const step = headStepOf(d);
+  return step !== undefined ? { why: t().headerWhy(step.at, step.of, step.subject) } : {};
 };
 
 const waitingOf = (chats) => chats.filter((chat) => chat.state === "waiting");
@@ -5216,7 +5578,7 @@ let mainTranscript = "";
 const agentLogPath = (transcript, agentId) => transcript.endsWith(".jsonl") && agentId ? `${transcript.slice(0, -".jsonl".length)}/subagents/agent-${agentId}.jsonl` : "";
 const linkOf$1 = (path) => `[${path.split("/").at(-1) ?? path}](<file://${encodeURI(path)}>)`;
 const writtenOf = (a) => (a.files ?? []).filter((file) => file.edits > 0).length;
-function aboutTree(ui, a) {
+function aboutTree(ui, a, planSaid) {
   const { Box, Text, Markdown } = ui;
   if (a.isMain === true)
     return null;
@@ -5234,7 +5596,7 @@ function aboutTree(ui, a) {
     key: `about-${a.id}`,
     flexDirection: "column",
     rowGap: 0
-  }, line(s.aboutWhy, why), path !== "" && Markdown ? h(Markdown, {
+  }, a.status === "running" && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why), path !== "" && Markdown ? h(Markdown, {
     key: `about-log-${a.id}`,
     dimColor: true,
     text: `**${s.aboutLog}:** ${s.aboutLogText}: ${linkOf$1(path)}`
@@ -5365,7 +5727,7 @@ function turnTree(ui, a, o) {
       key,
       flexDirection: "column"
     }, answer);
-  const who = o.turn.from === "you" ? t().you : lookOf$1(a).name;
+  const who = o.turn.from === "you" ? t().you : lookOf$2(a).name;
   return h(Box, {
     key,
     flexDirection: "column"
@@ -5382,7 +5744,7 @@ function tailTree$1(ui, a, o) {
     return h(Text, {
       key: "tail",
       color: "claude"
-    }, `● ${s.answering(lookOf$1(a).name)}`);
+    }, `● ${s.answering(lookOf$2(a).name)}`);
   if (a.status !== "failed" || isNowShown)
     return null;
   return h(Text, {
@@ -5505,11 +5867,12 @@ function stepTree(ui, e, ctx) {
   const said = e.why ?? plain ?? [e.tool, e.target].filter(Boolean).join(" ");
   const isOpen = e.endAt === undefined && ctx.isLive && ctx.isDesktop;
   const pulse = { source: pulseSvg(), alt: t().isRunning, width: PULSE, height: PULSE };
-  const end = isOpen ? picture$2(ui, { key: "live", at: `live-${ctx.id}-${ctx.index}`, pic: pulse }) : h(Text, {
+  const key = e.id ?? String(ctx.index);
+  const end = isOpen ? picture$2(ui, { key: "live", at: `live-${ctx.id}-${key}`, pic: pulse }) : h(Text, {
     color: outcome.key
   }, outcome.glyph);
   return h(Box, {
-    key: `ev-${ctx.index}`,
+    key: `ev-${key}`,
     flexDirection: "row",
     alignItems: "flex-start",
     columnGap: 1
@@ -5590,7 +5953,8 @@ const metricsLine = (a, facts) => {
 const SIDE_BY_SIDE_PX = 480;
 function metricsTree(ui, a, ctx) {
   const { Text } = ui;
-  const line = [a.outside ? modelLine(a) : "", metricsLine(a, { limit: ctx.limit, at: ctx.at })].filter(Boolean).join(" · ");
+  const helper = a.outside && modelLine(a) !== "" ? t().outside.helperModel(modelLine(a)) : "";
+  const line = [helper, metricsLine(a, { limit: ctx.limit, at: ctx.at })].filter(Boolean).join(" · ");
   return h(Text, {
     dimColor: true,
     wrap: ctx.isDesktop ? "wrap" : "truncate-end"
@@ -5601,7 +5965,7 @@ function actionsTree(ui, a, ctx) {
   if (a.isMain === true)
     return null;
   const s = t();
-  const name = lookOf$1(a).name;
+  const name = lookOf$2(a).name;
   const isRunning = a.status === "running";
   const field = a.outside === undefined && Input && h(Input, {
     key: `send-${a.id}`,
@@ -5686,7 +6050,7 @@ function footTree(ui, a, ctx) {
     key: `foot-${a.id}`,
     flexDirection: "column",
     rowGap: 0
-  }, aboutTree(ui, a), metricsTree(ui, a, ctx));
+  }, aboutTree(ui, a, ctx.planSaid), metricsTree(ui, a, ctx));
 }
 function detailTree(ui, a, ctx) {
   const { Box } = ui;
@@ -5824,8 +6188,8 @@ function markOf$1(ui, a, ctx, stuck) {
     return h(Text, {
       color: statusKey(a, stuck)
     }, GLYPH$1[a.status] ?? "●");
-  const crab = cardCrabSvg({ ...dressOf(a), look: lookOf$1(a) });
-  const alt = [lookOf$1(a).name, tradeWord(a)].filter(Boolean).join(" · ");
+  const crab = cardCrabSvg({ ...dressOf(a), look: lookOf$2(a) });
+  const alt = [lookOf$2(a).name, tradeWord(a)].filter(Boolean).join(" · ");
   return h(Box, {
     flexShrink: 0
   }, picture$2(ui, { key: "crab", at: `crab-${a.id}`, pic: { source: crab, alt, width: CARD_CRAB.w, height: CARD_CRAB.h } }));
@@ -5848,7 +6212,7 @@ function nameLine(ui, a, ctx, stuck) {
     minWidth: 0
   }, h(Text, {
     bold: true
-  }, lookOf$1(a).name), a.outside || jobWord(a) === "" ? null : h(Text, {
+  }, lookOf$2(a).name), a.outside || jobWord(a) === "" ? null : h(Text, {
     dimColor: true
   }, `· ${jobWord(a)} ·`), isLive && picture$2(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), a.outside ? outsideState(ui, a) : h(Text, {
     color: statusKey(a, stuck)
@@ -5942,7 +6306,7 @@ function listTree(ui, view) {
   const { Box, Text } = ui;
   const { d, layout, on } = view;
   const s = t();
-  const ctx = { ...on, at: d.at, isDesktop: layout.isDesktop, inner: layout.isDesktop ? layout.W : layout.inner, limit: d.limit, selected: d.panel.selected, briefOpen: d.panel.briefOpen, reportOpen: d.panel.reportOpen, logOpen: d.panel.logOpen };
+  const ctx = { ...on, at: d.at, isDesktop: layout.isDesktop, inner: layout.isDesktop ? layout.W : layout.inner, limit: d.limit, selected: d.panel.selected, briefOpen: d.panel.briefOpen, reportOpen: d.panel.reportOpen, logOpen: d.panel.logOpen, planSaid: headStepOf(d)?.subject };
   const running = d.running.slice(0, ROWS_MAX);
   const finished = d.finished.slice(0, ROWS_MAX - running.length);
   const planned = d.planned.slice(0, ROWS_MAX - running.length - finished.length);
@@ -6306,6 +6670,8 @@ const EN$5 = {
   noRepo: "This folder has no version history (git).",
   alreadyThere: "The files already match this restore point.",
   failed: "Couldn't undo; the reason is in Claude Code's log (debug log).",
+  planChanged: "The files changed after you were asked, so nothing was undone. Check the new count below and press again.",
+  failedHalfway: "The undo stopped partway, so some files may already be back. The state before it was saved first: press Redo to return to it.",
   commitsKept: (count) => `${plural$3(count, "saved version", "saved versions")} (commits) made since this point stay in the history; the undo shows up as new changes on top.`,
   indexBack: "Files marked for the next saved version (staged) go back as they were too.",
   ignoredKept: "Files git is told to skip (such as the secrets file .env) are not covered and stay as they are.",
@@ -6350,6 +6716,8 @@ const TR$5 = {
   noRepo: "Bu klasörün sürüm geçmişi (git) yok.",
   alreadyThere: "Dosyalar zaten bu noktadaki gibi.",
   failed: "Geri alınamadı; nedeni Claude Code günlüğünde (debug log).",
+  planChanged: "Dosyalar size sorulduktan sonra değişti, bu yüzden hiçbir şey geri alınmadı. Aşağıdaki yeni sayıya bakıp yeniden basın.",
+  failedHalfway: "Geri alma yarıda kaldı, bazı dosyalar geri dönmüş olabilir. Önceki durum önceden kaydedildi: ona dönmek için Yinele'ye basın.",
   commitsKept: (count) => `Bu noktadan sonraki ${count} kayıt (commit) geçmişte kalır; geri alma bunların üstüne yeni değişiklik olarak görünür.`,
   indexBack: "Sonraki kayda hazırlanan (staged) dosyalar da eski haline döner.",
   ignoredKept: "Git'in atladığı dosyalar (gizli ayar dosyası .env gibi) kapsanmaz, olduğu gibi kalır.",
@@ -6534,7 +6902,7 @@ function rowText$1(ui, view, spec) {
   if (entry === undefined)
     return null;
   const meta = spec.opts.meta[entry.ref] ?? {};
-  const named = titleOf(entry, spec.opts.meta);
+  const named = rowWords(entry, spec.opts.meta);
   const isUndone = meta.isUndone === true;
   const glyph = glyphOf$3(meta);
   const facts = [ago$1(spec.opts.now - entry.at), meta.files ? words$4().files(meta.files) : "", (meta.tools ?? []).join(" ")].filter((part) => part !== "");
@@ -6553,14 +6921,15 @@ function rowText$1(ui, view, spec) {
   }, h(Text, {
     bold: !isUndone,
     dimColor: isUndone,
-    strikethrough: isUndone
-  }, named.title), h(Text, {
+    strikethrough: isUndone,
+    wrap: "truncate"
+  }, named.lead), h(Text, {
     dimColor: true
-  }, facts.join(" · "))), h(Text, {
+  }, facts.join(" · "))), named.kind === null ? null : h(Text, {
     wrap: "truncate",
-    dimColor: isUndone,
+    dimColor: true,
     strikethrough: isUndone
-  }, named.label)), h(Button, {
+  }, named.kind)), h(Button, {
     key: `cp-undo-${entry.ref}`,
     variant: "secondary",
     dimColor: view.isBusy,
@@ -6610,6 +6979,13 @@ function titleOf(entry, meta) {
   if (own.isSafety === true || prefix !== undefined)
     return { title: words$4().beforeUndo, label: entry.label.slice((prefix ?? words$4().safetyPrefix).length) };
   return { title: own.turn === undefined ? words$4().saved : words$4().turn(own.turn), label: entry.label };
+}
+function rowWords(entry, meta) {
+  const { title, label } = titleOf(entry, meta);
+  const isBare = label.trim() === "";
+  if (isBare || title === words$4().beforeUndo)
+    return { lead: title, kind: isBare ? null : label };
+  return { lead: label, kind: title };
 }
 const headerMeta = (view, now) => view.entries[0] === undefined ? "" : words$4().headerMeta(view.entries.length, ago$1(now - view.entries[0].at));
 const motion$3 = paneMotion();
@@ -6693,7 +7069,7 @@ function factsLine(ui, entry, opts) {
 function checkpointRow(ui, entry, opts) {
   const space = opts.spec.isLast ? 0 : 1;
   const { Text } = ui;
-  const { title, label } = titleOf(entry, opts.meta);
+  const { lead, kind } = rowWords(entry, opts.meta);
   const isUndone = opts.spec.meta.isUndone === true;
   const struck = isUndone ? { strikethrough: true, dimColor: true } : {};
   const head = [
@@ -6701,7 +7077,7 @@ function checkpointRow(ui, entry, opts) {
       key: "title",
       weight: "semibold",
       ...struck
-    }, title),
+    }, lead),
     h(Text, {
       key: "when",
       dimColor: true
@@ -6711,11 +7087,11 @@ function checkpointRow(ui, entry, opts) {
       dimColor: true
     }, `· ${words$4().undone}`) : null
   ];
-  const body = [h(Text, {
+  const body = [kind === null ? null : h(Text, {
     key: "label",
-    dimColor: !isUndone,
+    dimColor: true,
     ...struck
-  }, label), factsLine(ui, entry, opts)];
+  }, kind), factsLine(ui, entry, opts)];
   return ActionRow(ui, { box: `cp-row-${entry.ref}`, key: `cp-undo-${entry.ref}`, label: words$4().undo, mark: railMark(ui, opts.spec, { ref: entry.ref, mode: opts.look.theme.mode }), head, body, spaceBelow: space, onPress: () => opts.actions.onUndo(entry) });
 }
 function timeline(ui, view, opts) {
@@ -6979,6 +7355,8 @@ const EN$4 = {
   emptyFolder: "empty folder",
   changes: (n) => count$1(n, "change", "changes"),
   cleanNoChanges: "all saved, no changes",
+  notSent: (n, upstream) => `${count$1(n, "saved version", "saved versions")} not sent to the shared copy (${upstream}) yet`,
+  notHere: (n) => `${count$1(n, "new saved version", "new saved versions")} in the shared copy, not brought in yet`,
   clean: "all saved",
   touchedTitle: (n) => `Touched by Claude · ${files(n)}`,
   noTouchThisTurn: "No files touched this turn yet.",
@@ -7009,7 +7387,7 @@ const EN$4 = {
   dayOfYear: (dayText, year) => `${dayText}, ${year}`,
   decimal: ".",
   thousands: ",",
-  tokUnit: "tok",
+  tokUnit: "tokens",
   costTurn: ["", " tokens read this turn"],
   costNone: "No reads counted this turn",
   costSession: (n) => `session ${n}`,
@@ -7060,6 +7438,8 @@ const TR$4 = {
   emptyFolder: "boş klasör",
   changes: (n) => `${n} değişiklik`,
   cleanNoChanges: "hepsi kayıtlı, değişiklik yok",
+  notSent: (n, upstream) => `${n} kayıt henüz ortak kopyaya (${upstream}) gönderilmedi`,
+  notHere: (n) => `ortak kopyada henüz alınmamış ${n} yeni kayıt var`,
   clean: "hepsi kayıtlı",
   touchedTitle: (n) => `Claude'un dokundukları · ${n} dosya`,
   noTouchThisTurn: "Bu turda henüz dosyaya dokunmadı.",
@@ -7141,12 +7521,17 @@ function spans(parts, width, size) {
   }
   return out.join("");
 }
-function titleLine(hero, { x, y, width }) {
-  const { lead, name, tail } = hero.title;
-  const room = width - measure$3(lead + tail, TITLE$2, true);
-  const fitted = name ? fitMiddle(name, Math.max(TITLE$2 * 3, room), { size: TITLE$2, isBold: true }) : "";
-  const full = fitEnd(`${lead}${fitted}${tail}`, width, { size: TITLE$2, isBold: true });
-  return `<text x="${x}" y="${y}" font-size="${TITLE$2}" font-weight="600" class="hi">${escape$1(full)}</text>`;
+function titleRows(hero, width) {
+  const font = { size: TITLE$2, isBold: true };
+  const rows = [];
+  for (const word of `${hero.title.lead}${hero.title.name}${hero.title.tail}`.split(" ").filter(Boolean)) {
+    const last = rows.at(-1);
+    if (last !== undefined && measure$3(`${last} ${word}`, TITLE$2, true) <= width)
+      rows[rows.length - 1] = `${last} ${word}`;
+    else
+      rows.push(measure$3(word, TITLE$2, true) <= width ? word : fitMiddle(word, width, font));
+  }
+  return rows;
 }
 function gitLine(git, y, w) {
   const said = words$3();
@@ -7157,12 +7542,9 @@ function gitLine(git, y, w) {
     { text: said.changes(git.changed), cls: "f-warn" }
   ] : [{ text: said.cleanNoChanges, cls: "mid" }];
   const statusW = status.reduce((s, p) => s + measure$3(p.text, ROW$1, p.isBold), 0);
-  const moves = `${git.ahead ? ` ↑${git.ahead}` : ""}${git.behind ? ` ↓${git.behind}` : ""}`;
-  const nameRoom = w - 2 * PAD$4 - ICON_INDENT - statusW - measure$3(moves, ROW$1, true) - GAP$1;
+  const nameRoom = w - 2 * PAD$4 - ICON_INDENT - statusW - GAP$1;
   const name = fitMiddle(git.branch, Math.max(40, nameRoom), { size: ROW$1, isBold: true });
-  const upRoom = nameRoom - measure$3(name, ROW$1, true) - 10;
-  const upstream = git.upstream && measure$3(git.upstream, 12) <= upRoom ? `<tspan dx="8" font-size="12" class="lo">${escape$1(git.upstream)}</tspan>` : "";
-  const branch = `<text x="${PAD$4 + ICON_INDENT}" y="${y}" font-size="${ROW$1}"><tspan font-weight="560" class="hi">${escape$1(name)}</tspan>${git.ahead ? `<tspan font-weight="650" class="mid"> ↑${git.ahead}</tspan>` : ""}${git.behind ? `<tspan font-weight="650" class="f-warn"> ↓${git.behind}</tspan>` : ""}${upstream}</text>`;
+  const branch = `<text x="${PAD$4 + ICON_INDENT}" y="${y}" font-size="${ROW$1}"><tspan font-weight="560" class="hi">${escape$1(name)}</tspan></text>`;
   const right = `<text x="${w - PAD$4}" y="${y}" text-anchor="end" font-size="${ROW$1}">${spans(status, statusW + 4, ROW$1)}</text>`;
   return `${icon$1("branch", { x: PAD$4, y: y - ICON_LIFT, size: ICON$2 })}${branch}${right}`;
 }
@@ -7194,16 +7576,18 @@ const leadDot = (hero) => `<circle cx="${PAD$4 + ICON$2 / 2}" cy="${TITLE_Y - 4.
 function nowLine$1(hero, w) {
   const x = PAD$4 + ICON_INDENT;
   const width = w - x - PAD$4;
-  const head = titleLine(hero, { x, y: TITLE_Y, width });
-  const said = `${hero.title.lead}${hero.title.name}${hero.title.tail}`;
-  const used = measure$3(said, TITLE$2, true) + 8;
+  const rows = titleRows(hero, width);
+  const head = rows.map((row, i) => `<text x="${x}" y="${TITLE_Y + i * LINE}" font-size="${TITLE$2}" font-weight="600" class="hi">${escape$1(row)}</text>`).join("");
+  const lastY = TITLE_Y + (rows.length - 1) * LINE;
+  const used = measure$3(rows.at(-1) ?? "", TITLE$2, true) + 8;
   const room = width - used;
-  const sub = hero.sub.length && room >= MIN_SUB ? `<text x="${x + used}" y="${TITLE_Y}" font-size="${SUB}">${spans(hero.sub, room, SUB)}</text>` : "";
-  return head + sub;
+  const sub = hero.sub.length && room >= MIN_SUB ? `<text x="${x + used}" y="${lastY}" font-size="${SUB}">${spans(hero.sub, room, SUB)}</text>` : "";
+  return { svg: head + sub, lines: rows.length };
 }
 function heroCard(hero, { git, cost, legend }, { look, w }) {
   const rows = [];
-  let y = LINES_TOP;
+  const now = nowLine$1(hero, w);
+  let y = LINES_TOP + (now.lines - 1) * LINE;
   if (git)
     rows.push(gitLine(git, y += LINE, w));
   if (cost)
@@ -7214,7 +7598,7 @@ function heroCard(hero, { git, cost, legend }, { look, w }) {
   const [lead = "", tail = ""] = words$3().costTurn;
   const costAlt = cost?.turn ? ` · ${lead}${cost.turn}${tail}` : "";
   const alt = `${hero.label}: ${hero.title.lead}${hero.title.name}${hero.title.tail}. ${hero.sub.map((p) => p.text).join("")}${costAlt}`;
-  return { source: svgDoc$3({ width: w, height: h }, look, leadDot(hero) + nowLine$1(hero, w) + rows.join("")), width: w, height: h, alt };
+  return { source: svgDoc$3({ width: w, height: h }, look, leadDot(hero) + now.svg + rows.join("")), width: w, height: h, alt };
 }
 const ROW_H$1 = 24;
 const HEAD_H = 22;
@@ -7441,7 +7825,8 @@ function shortPath(path) {
 const relOrShort = (t, id) => id !== t.root && inside(t.root, id) ? id.slice(t.root.endsWith("/") ? t.root.length : t.root.length + 1) : shortPath(id);
 function activityChip(ui, a, look) {
   const { Box, Text } = ui;
-  const color = look.colorOf(a.state === "failed" ? "red" : a.tone);
+  const state = { failed: "red", running: "orange", done: a.tone };
+  const color = look.colorOf(state[a.state]);
   const hash = a.state === "done" && a.kind === "git commit" ? a.detail.split(" ")[0] ?? "" : "";
   return h(Box, {
     flexDirection: "row",
@@ -8139,6 +8524,19 @@ function gitRowOf(t) {
   const changed = (t.counts[t.root] ?? [0, 0, 0]).reduce((a, b) => a + b, 0);
   return { branch: t.branch.head, upstream: t.branch.upstream, ahead: t.branch.ahead, behind: t.branch.behind, changed, add, del };
 }
+function syncNote(ui, t, color) {
+  const b = t.top ? t.branch : null;
+  if (!b || b.ahead === 0 && b.behind === 0)
+    return null;
+  const said = words$3();
+  const parts = [b.ahead > 0 ? said.notSent(b.ahead, b.upstream) : "", b.behind > 0 ? said.notHere(b.behind) : ""];
+  return h(ui.Text, {
+    key: "ft-sync",
+    color,
+    wrap: "wrap"
+  }, parts.filter(Boolean).join(" · "));
+}
+const syncRows = (t) => t.top && t.branch && (t.branch.ahead > 0 || t.branch.behind > 0) ? 3 : 0;
 function costRowOf(s) {
   const total = s.readTotal;
   if (!total || total.reads === 0)
@@ -8148,7 +8546,7 @@ function costRowOf(s) {
 }
 function legendOf(s, git) {
   const tones = s.t.flashOn ? Object.values(s.t.flashTones).map(roleOfTone) : [];
-  const has = (role) => s.turn.touches.some((x) => x.role === role) || tones.includes(role);
+  const has = (role) => tones.includes(role) || s.turn.isRunning && s.turn.touches.some((x) => x.role === role);
   const { legend } = words$3();
   return [
     ...has("read") ? [{ role: "read", label: legend.read }] : [],
@@ -8180,7 +8578,7 @@ function drawDesktop(ui, frame, act) {
   const { hero, touched, section } = cardsOf(s, Math.max(MIN_SVG_W, Math.min(MAX_SVG_W, room.width * PX_PER_COL$1)));
   const lines = (px) => Math.ceil(px / ROW_PX) + 1;
   const toolRows = t.showTools ? TOOLBAR_OPEN_ROWS : TOOLBAR_ROWS;
-  const fixed = lines(hero.drawn.height) + (touched ? lines(touched.drawn.height) : 0) + lines(section.drawn.height) + toolRows + FOOTER_ROWS;
+  const fixed = lines(hero.drawn.height) + syncRows(t) + (touched ? lines(touched.drawn.height) : 0) + lines(section.drawn.height) + toolRows + FOOTER_ROWS;
   const ctx = rowCtx(s, room.width - 1, true);
   const win = treeWindow(s, Math.max(MIN_BODY$1, room.bodyRows - fixed), { toSpec: (r) => desktopRow(ctx, r), colors: { thumb: pal.lineStrong, track: pal.line, note: pal.lo } });
   const bar = win.bar ? { ...win.bar, isOverlay: true } : null;
@@ -8198,7 +8596,7 @@ function drawDesktop(ui, frame, act) {
     flexDirection: "column",
     gap: 1,
     minHeight: Math.max(1, room.bodyRows)
-  }, home, svg("ft-hero", hero), drawFind(ui, tools), touched ? svg("ft-touched", touched) : null, h(Box, {
+  }, home, svg("ft-hero", hero), syncNote(ui, t, pal.mid), drawFind(ui, tools), touched ? svg("ft-touched", touched) : null, h(Box, {
     flexDirection: "column"
   }, h(Box, {
     flexDirection: "row",
@@ -8332,7 +8730,7 @@ function headRow(ui, at) {
   }), h(Box, {
     flexDirection: "row",
     gap: 2
-  }, icon("up", { plain: "↑", nerd: "\uDB80\uDC5D" }), icon("cwd", { plain: "⌂", nerd: "\uDB80\uDEDC" }, !at.isFollowing), icon("refresh", { plain: "↻", nerd: "\uDB81\uDC50" }), icon("hidden", t.showHidden ? { plain: "◉", nerd: "\uDB80\uDE08" } : { plain: "○", nerd: "\uDB80\uDE09" }, !t.showHidden), icon("size", { plain: "Σ", nerd: "\uDB80\uDECA" }, !t.showSize), icon("collapse", { plain: "⊟", nerd: "" }), t.selected ? icon("unselect", { plain: "⊘", nerd: "\uDB81\uDF77" }, false) : null, h(Text, null, " ")));
+  }, icon("up", { plain: "↑", nerd: "\uDB80\uDC5D" }), icon("cwd", { plain: "⌂", nerd: "\uDB80\uDEDC" }, !at.isFollowing), icon("refresh", { plain: "↻", nerd: "\uDB81\uDC50" }), icon("hidden", { plain: "◉", nerd: "\uDB80\uDE08" }, !t.showHidden), icon("size", { plain: "Σ", nerd: "\uDB80\uDECA" }, !t.showSize), icon("collapse", { plain: "⊟", nerd: "" }), t.selected ? icon("unselect", { plain: "⊘", nerd: "\uDB81\uDF77" }, false) : null, h(Text, null, " ")));
 }
 function costLabel(s, width) {
   const turn = turnCost(s.turn);
@@ -9550,28 +9948,30 @@ const TR$2 = {
   testsTimeout: "testler çok uzun sürdü",
   testsNotStarted: "testler başlamadı",
   testsPassed: "testler geçti",
-  testsFailed: "testler kaldı",
+  testsFailed: "testler başarısız",
+  testsNone: "hiç test çalışmadı",
   testsRunning: "testler çalışıyor…",
   runningTail: "çalışıyor…",
   running: "çalışıyor",
   testTimeout: "test çok uzun sürdü",
   testNotStarted: "test başlamadı",
   testPassed: "test geçti",
-  testFailed: "test kaldı",
+  testFailed: "testler başarısız",
   testRunning: "test çalışıyor",
   passedOf: (passed, total) => `${passed}/${total} geçti`,
-  failedOf: (failed, total) => `${failed}/${total} kaldı`,
+  failedOf: (failed, total) => `${failed}/${total} başarısız`,
   lintTimeout: "yazım kuralları çok uzun sürdü",
   lintNotStarted: "yazım kuralları başlamadı",
   lintClean: "yazım kuralları tamam",
   lintErrors: (errors) => `yazım kuralları: ${errors} hata`,
-  lintFailed: "yazım kuralları kaldı",
+  lintFailed: "yazım kuralları sorun buldu",
   verdict: {
     running: "Testler çalışıyor…",
     notRun: "Henüz test çalıştırılmadı",
     noCommand: "Test komutu bulunamadı",
     everything: "Her şey yolunda",
     passHere: "Bu bilgisayarda tüm testler geçti",
+    noneRan: "Hiç test çalışmadı: test komutu çalıştırılacak test bulamadı",
     passGithubBusy: "Testler geçti, GitHub hâlâ kontrol ediyor",
     lintClean: "Yazım kuralları denetimi temiz",
     failing: (n) => `${n} test başarısız`,
@@ -9595,6 +9995,7 @@ const TR$2 = {
     nPassed: (n) => `${n} test geçti`,
     nFailed: (failed, total) => `${failed}/${total} başarısız`,
     failed: "başarısız",
+    noneRan: "hiç test çalışmadı",
     failedYet: (passed) => `başarısız · ${passed} geçti`,
     clean: "temiz",
     problems: (n) => `${n} sorun`,
@@ -9628,10 +10029,11 @@ const TR$2 = {
   checkNames: { tests: "testler", lint: "yazım kuralları denetimi" },
   whyTimeout: "zaman aşımına uğradı",
   whyNotStarted: "başlatılamadı",
-  whyUnread: "kaldı; hata yeri okunamadı",
+  whyUnread: "başarısız; hatanın yeri okunamadı",
   noFile: "dosya belirtilmemiş",
   openAt: "Hatanın yerini aç",
-  errorCount: (count) => `${count} hata`,
+  testCount: (count) => `${count} test başarısız`,
+  problemCount: (count) => `${count} sorun`,
   details: "Ayrıntı",
   compileError: "kod derlenemedi",
   paneTitle: "Testler",
@@ -9649,7 +10051,7 @@ ${commands.join(`
     yes: "Evet, çalıştır",
     no: "Hayır"
   },
-  fixSuggestion: "test-badge’in bulduğu kalan testleri düzelt",
+  fixSuggestion: "test-badge’in bulduğu başarısız testleri düzelt",
   fixContext: (command, root) => `test-badge, ${root} içinde \`${command}\` çalıştırdı ve kaldı. Çıktı:`,
   ci: {
     eyebrow: "GitHub",
@@ -9684,6 +10086,7 @@ const EN$2 = {
   testsNotStarted: "tests didn't start",
   testsPassed: "tests passed",
   testsFailed: "tests failed",
+  testsNone: "no tests ran",
   testsRunning: "tests running…",
   runningTail: "running…",
   running: "running",
@@ -9705,6 +10108,7 @@ const EN$2 = {
     noCommand: "No test command found",
     everything: "Everything passes",
     passHere: "All tests pass on this computer",
+    noneRan: "No tests ran: the test command found no tests to run",
     passGithubBusy: "Tests pass, GitHub is still checking",
     lintClean: "The style-rule check is clean",
     failing: (n) => plural$1(n, "test", "tests") + " failing",
@@ -9728,6 +10132,7 @@ const EN$2 = {
     nPassed: (n) => `${plural$1(n, "test", "tests")} passed`,
     nFailed: (failed, total) => `${failed} of ${total} failed`,
     failed: "failed",
+    noneRan: "no tests ran",
     failedYet: (passed) => `failed · ${passed} passed`,
     clean: "clean",
     problems: (n) => plural$1(n, "problem", "problems"),
@@ -9764,7 +10169,8 @@ const EN$2 = {
   whyUnread: "failed; couldn't tell where",
   noFile: "no file given",
   openAt: "Open where it failed",
-  errorCount: (count) => plural$1(count, "error", "errors"),
+  testCount: (count) => `${plural$1(count, "test", "tests")} failed`,
+  problemCount: (count) => plural$1(count, "problem", "problems"),
   details: "Details",
   compileError: "code wouldn't build",
   paneTitle: "Tests",
@@ -9813,6 +10219,7 @@ const words$1 = () => pick$1({ en: EN$2, tr: TR$2 });
 const SECOND$1 = 1000;
 const MINUTE = 60 * SECOND$1;
 const HOUR = 60 * MINUTE;
+const ranNone = (outcome) => outcome.status === "pass" && outcome.total === 0;
 function ago(ms) {
   const { ago: says } = words$1();
   if (ms < MINUTE)
@@ -10076,6 +10483,10 @@ function groupsOf$1(badge, filter) {
   const files = [...new Set(sorted.map((item) => item.file))];
   return files.map((file) => ({ file, failures: sorted.filter((item) => item.file === file) }));
 }
+function failureCount(failures) {
+  const says = words$1();
+  return failures.every((item) => item.suite === "unit" || item.suite === "e2e") ? says.testCount(failures.length) : says.problemCount(failures.length);
+}
 function durationText(ms) {
   if (ms === null || ms === undefined)
     return "";
@@ -10128,6 +10539,8 @@ function localTrouble({ tests, lint }) {
 }
 function passing({ badge, ci }) {
   const says = words$1().verdict;
+  if (badge.tests !== null && ranNone(badge.tests))
+    return { sentence: says.noneRan, tone: "amber" };
   if (ci !== null && (ci.phase === "passed" || ci.phase === "merged"))
     return { sentence: says.everything, tone: "moss" };
   if (ci !== null && countsOf(ci.checks).pending > 0)
@@ -10155,6 +10568,8 @@ function testsResult(outcome) {
     return { result: says.tooLong, state: "fail", role: "amber" };
   if (outcome.status === "error")
     return { result: says.noStart, state: "fail", role: "amber" };
+  if (ranNone(outcome))
+    return { result: says.noneRan, state: "skipped", role: "amber" };
   if (outcome.status === "pass")
     return { result: outcome.total === null ? says.passed : says.nPassed(outcome.total), state: "pass", role: "moss" };
   const failed = failedOf(outcome);
@@ -10455,7 +10870,7 @@ function localPartSvg(frame, part) {
   return { source: svgDoc$1({ width: frame.width, height, mode: frame.mode, body }), width: frame.width, height, alt: [part.title, ...said, part.note].join(". ") };
 }
 function fileHeadSvg(frame, spec) {
-  const count = words$1().errorCount(spec.count);
+  const { count } = spec;
   const room = frame.width - 34 - measure$2(count, META) - EDGE;
   const path = spec.file ?? words$1().noFile;
   const cut = path.lastIndexOf("/");
@@ -10567,7 +10982,7 @@ function failuresText(ui, view) {
     wrap: "truncate-start"
   }, `  ${group.file ?? words$1().noFile}`), h(Text, {
     dimColor: true
-  }, `· ${words$1().errorCount(group.failures.length)}`)), group.failures.map((failure) => rowText(ui, view, failure))));
+  }, `· ${failureCount(group.failures)}`)), group.failures.map((failure) => rowText(ui, view, failure))));
 }
 function tailText(ui, spec) {
   const { Box, Text } = ui;
@@ -10671,7 +11086,7 @@ function failureRow(ui, view, failure) {
 }
 function groupTree(ui, view, group) {
   const { Box } = ui;
-  const head = fileHeadSvg({ width: svgWidth(view.columns, WIDTH), mode: view.theme.mode }, { file: group.file, count: group.failures.length });
+  const head = fileHeadSvg({ width: svgWidth(view.columns, WIDTH), mode: view.theme.mode }, { file: group.file, count: failureCount(group.failures) });
   return h(Box, {
     key: `tb-file-${group.file ?? "-"}`,
     flexDirection: "column"
@@ -10707,7 +11122,7 @@ function failuresTree(ui, view) {
   }, chipRow(ui, view), groupsOf$1(view.badge, view.filter).map((group) => groupTree(ui, view, group)), view.filter === "all" && tailTree(ui, view, { name: "tests", outcome: view.badge.tests }), view.filter === "all" && tailTree(ui, view, { name: "lint", outcome: view.badge.lint }));
 }
 function meterOf({ tests, ...badge }) {
-  if (badge.isRunning || tests === null || tests.total === null || tests.passed === null)
+  if (badge.isRunning || tests === null || tests.total === null || tests.passed === null || tests.total === 0)
     return null;
   return { passed: tests.passed, total: tests.total };
 }
@@ -10786,7 +11201,8 @@ const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const nouns = (count, one) => count === 1 ? one : `${one}s`;
 const EN$1 = {
   paneTitle: "Usage",
-  limits: "Limits",
+  limits: "Current usage",
+  refilled: "refilled",
   compact: "Summarize",
   session: "session",
   sessionCost: "session cost",
@@ -10805,7 +11221,6 @@ const EN$1 = {
   range: (low, high) => `range ${low}–${high}`,
   ahead: (points) => `${plural(points, "point", "points")} ahead of an even pace`,
   pace: (percent) => `even pace ${percent}`,
-  free: (spec) => `room for ${spec.tokens} more ${nouns(spec.count, "token")}`,
   lastTurnTokens: (spec) => `last turn ${spec.tokens} ${nouns(spec.count, "token")}`,
   turn: (spec) => `last turn: read ${spec.input} · wrote ${spec.output} · ${spec.cache} reused · ${plural(spec.requests, "model call", "model calls")}`,
   resetsIn: (reset) => `refills in ${reset}`,
@@ -10841,7 +11256,8 @@ const EN$1 = {
 };
 const TR$1 = {
   paneTitle: "Kullanım",
-  limits: "Limitler",
+  limits: "Şu anki kullanım",
+  refilled: "sıfırlandı",
   compact: "Özetle",
   session: "oturum",
   sessionCost: "oturum maliyeti",
@@ -10860,7 +11276,6 @@ const TR$1 = {
   range: (low, high) => `aralık ${low}–${high}`,
   ahead: (points) => `eşit hızdan ${points} puan önde`,
   pace: (percent) => `eşit hızda ${percent}`,
-  free: (spec) => `${spec.tokens} token daha sığar`,
   lastTurnTokens: (spec) => `son tur ${spec.tokens} token`,
   turn: (spec) => `son tur: okunan ${spec.input} · yazılan ${spec.output} · ${spec.cache} hazır sohbetten · ${spec.requests} model çağrısı`,
   resetsIn: (reset) => `yenilenme ${reset}`,
@@ -10878,8 +11293,8 @@ const TR$1 = {
   compacted: "Özetlendi",
   compactedFrom: (spec) => `Özetlendi: ${spec.before} → ${spec.after}`,
   estimate: (used, total) => `~${used} / ${total}`,
-  fullAt: (time) => `~${time} civarında dolar`,
-  fullAtShort: (time) => `~dolu ${time}`,
+  fullAt: (time) => `~${time} civarında tükenir`,
+  fullAtShort: (time) => `~${time} biter`,
   turnsLeft: (count) => `~${count} tur kaldı`,
   turnsShort: (count) => `~${count} tur`,
   lastTurns: (count) => `son ${count} tur`,
@@ -11087,6 +11502,8 @@ function paceOf(spec) {
   const gauge = paceWindow(spec.usage);
   if (gauge === null)
     return null;
+  if (gauge.resetsAt !== null && Date.parse(gauge.resetsAt) <= spec.nowMs)
+    return { gauge, readings: 0, perHour: null, fullAt: null };
   const burn = { points: pointsOf(spec.history, gauge.id), nowMs: spec.nowMs, lookbackMs: LOOKBACK_MS[gauge.id] ?? HOUR_MS };
   const readings = recentOf(burn).length;
   if (gauge.id === SEVEN_DAY)
@@ -11106,11 +11523,13 @@ const EN = {
   fills: (time, reset) => `At this pace it runs out ${time}, before it refills at ${reset}`,
   lasts: (reset) => `At this pace it lasts until it refills at ${reset}`,
   tooFew: (count, needed, minutes) => `Not enough measurements to tell the pace yet: ${count} of ${needed}, over at least ${minutes} min. It shows after a few turns.`,
+  tooShort: (minutes) => `The measurements so far span less than ${minutes} min, too short to tell the pace. It shows once they span ${minutes} min.`,
+  weekNew: (percent) => `The week has only just begun; its pace shows once ${percent} of it has passed.`,
   lastTurn: (share, window) => `Last turn used ${share} of the ${window}`,
   before: (shares) => `Turns before, newest first: ${shares}`,
   sharesNote: "A share is how much of the allowance went while the turn ran; your other chats on the account count too.",
   noTurns: "How much each turn used shows here once a turn ends.",
-  noWindow: "This account has no 5-hour or weekly allowance, so there is no pace to show. Cost shows under Limits.",
+  noWindow: "This account has no 5-hour or weekly allowance, so there is no pace to show. Cost shows under Current usage.",
   listPrice: "estimate at list prices"
 };
 const TR = {
@@ -11119,11 +11538,13 @@ const TR = {
   fills: (time, reset) => `Bu hızla ${time} biter; yenilenme ${reset}`,
   lasts: (reset) => `Bu hızla yenilenmeye (${reset}) kadar yeter`,
   tooFew: (count, needed, minutes) => `Hızı söylemek için ölçüm az: ${needed} ölçümden ${count}, en az ${minutes} dk içinde. Birkaç turdan sonra görünür.`,
+  tooShort: (minutes) => `Ölçümler henüz ${minutes} dakikayı bulmadı; hız için kısa. Ölçümler ${minutes} dakikayı geçince görünür.`,
+  weekNew: (percent) => `Hafta yeni başladı; hızı, haftanın ${percent} kadarı geçince görünür.`,
   lastTurn: (share, window) => `Son tur ${window}tan ${share} kullandı`,
   before: (shares) => `Önceki turlar, yeniden eskiye: ${shares}`,
   sharesNote: "Pay, tur sürerken kullanım hakkından ne kadar gittiğidir; hesaptaki öbür sohbetlerin de sayılır.",
   noTurns: "Bir tur bitince her turun ne kadar kullandığı burada görünür.",
-  noWindow: "Bu hesapta 5 saatlik ya da haftalık kullanım hakkı yok; gösterilecek hız yok. Maliyet Limitler altında.",
+  noWindow: "Bu hesapta 5 saatlik ya da haftalık kullanım hakkı yok; gösterilecek hız yok. Maliyet Şu anki kullanım altında.",
   listPrice: "liste fiyatıyla tahmin"
 };
 const usageWords = () => pick({ en: EN, tr: TR });
@@ -11137,10 +11558,19 @@ function rateText(perHour) {
     return percentText(rate);
   return units().percent(Math.round(rate * TENTHS) / TENTHS).replace(".", units().decimalMark);
 }
+function whyNoPace(pace) {
+  const says = usageWords();
+  const minutes = PACE_MIN_SPAN_MS / MINUTE_MS;
+  if (pace.gauge.id !== FIVE_HOUR && pace.gauge.resetsAt !== null)
+    return says.weekNew(percentText(WEEK_MIN_EVEN_PERCENT));
+  if (pace.gauge.id !== FIVE_HOUR || pace.readings < PACE_MIN_SAMPLES)
+    return says.tooFew(pace.readings, PACE_MIN_SAMPLES, minutes);
+  return says.tooShort(minutes);
+}
 function rateLines(pace, nowMs) {
   const says = usageWords();
   if (pace.perHour === null)
-    return [says.tooFew(pace.readings, PACE_MIN_SAMPLES, PACE_MIN_SPAN_MS / MINUTE_MS)];
+    return [whyNoPace(pace)];
   const head = says.rate(longLabelOf(pace.gauge.id), percentText(pace.gauge.percent), rateText(pace.perHour));
   const resetMs = pace.gauge.resetsAt === null ? Number.NaN : Date.parse(pace.gauge.resetsAt);
   if (Number.isNaN(resetMs))
@@ -11510,21 +11940,25 @@ function estimateOf(gauge, nowMs, forecasts) {
   const time = clockText(fullAt, nowMs);
   return { forecast: words().fullAt(time), alert: fullAt - nowMs <= FULL_WARN_MS ? words().fullAtShort(time) : "" };
 }
+const isPastReset = (gauge, nowMs) => gauge.resetsAt !== null && Date.parse(gauge.resetsAt) <= nowMs;
 function gaugeViews(usage, nowMs, forecasts) {
   return usage.gauges.map((gauge) => {
+    const head = { id: gauge.id, short: labelOf(gauge.id), long: longLabelOf(gauge.id) };
+    if (isPastReset(gauge, nowMs))
+      return { ...head, percent: 0, pace: null, tone: "neutral", reset: "", ...NO_ESTIMATE, isReset: true };
     const pace = paceOf$1(gauge, nowMs);
     return {
-      id: gauge.id,
-      short: labelOf(gauge.id),
-      long: longLabelOf(gauge.id),
+      ...head,
       percent: gauge.percent,
       pace,
       tone: toneOf({ id: gauge.id, percent: gauge.percent, pace }),
       reset: untilReset(gauge.resetsAt, nowMs),
-      ...forecasts === undefined ? NO_ESTIMATE : estimateOf(gauge, nowMs, forecasts)
+      ...forecasts === undefined ? NO_ESTIMATE : estimateOf(gauge, nowMs, forecasts),
+      isReset: false
     };
   });
 }
+const gaugeValue = (gauge) => gauge.isReset ? words().refilled : valueText(gauge.percent);
 
 const BAR$1 = "━";
 const TRACK = "─";
@@ -11810,11 +12244,7 @@ function rangeText(series) {
     return "";
   return words().range(percentText(Math.min(...series)), percentText(Math.max(...series)));
 }
-function freeText(context) {
-  const count = Math.max(0, context.window - context.tokens);
-  return words().free({ tokens: compact(count), count });
-}
-function noteOf(gauge, context) {
+function noteOf(gauge) {
   if (gauge.id !== CONTEXT && gauge.forecast !== "")
     return { note: gauge.forecast, noteTone: gauge.tone };
   if (gauge.pace !== null) {
@@ -11825,8 +12255,6 @@ function noteOf(gauge, context) {
   }
   if (gauge.id === CONTEXT && gauge.tone !== "neutral")
     return { note: words().timeToCompact, noteTone: gauge.tone };
-  if (gauge.id === CONTEXT && context !== null)
-    return { note: freeText(context), noteTone: "neutral" };
   return { note: "", noteTone: "neutral" };
 }
 function gaugeTile(gauge, view) {
@@ -11837,8 +12265,8 @@ function gaugeTile(gauge, view) {
   return {
     label: gauge.long,
     meta,
-    value: valueText(gauge.percent),
-    ...noteOf(gauge, context),
+    value: gaugeValue(gauge),
+    ...noteOf(gauge),
     tone: gauge.tone,
     arc: { percent: gauge.percent, pace: gauge.pace === null ? null : Math.round(gauge.pace) },
     series,
@@ -11869,8 +12297,8 @@ function stillTile(tile, gauge) {
   const isPaceNote = gauge !== undefined && gauge.pace !== null && tile.note !== gauge.forecast;
   return { ...tile, meta: isCountdown ? "" : tile.meta, note: isPaceNote ? "" : tile.note, arc: tile.arc?.percent ?? null };
 }
-function summaryText(view) {
-  const cost = view.usage?.costUsd ?? null;
+function summaryText(view, hasCostTile) {
+  const cost = hasCostTile ? null : view.usage?.costUsd ?? null;
   return [words().readings(view.history.length), cost === null ? "" : words().sessionAt(costText(cost))].filter((part) => part !== "").join(" · ");
 }
 function turnText(turn) {
@@ -11888,7 +12316,7 @@ function terminalRow$1(ui, gauge, view) {
     columnGap: 1
   }, h(Text, {
     dimColor: true
-  }, gauge.short.padEnd(LABEL_WIDTH)), barTree(ui, { gauge, width }), toneText(ui, { text: valueText(gauge.percent), tone: gauge.tone }), extras.length > 0 && h(Text, {
+  }, gauge.short.padEnd(LABEL_WIDTH)), barTree(ui, { gauge, width }), toneText(ui, { text: gaugeValue(gauge), tone: gauge.tone }), extras.length > 0 && h(Text, {
     dimColor: true
   }, `· ${extras.join(" · ")}`), series.length > 1 && h(Text, {
     dimColor: true
@@ -11915,7 +12343,7 @@ function terminalBody(ui, view, gauges) {
     bold: true
   }, words().limits), h(Text, {
     dimColor: true
-  }, summaryText(view))), h(Box, {
+  }, summaryText(view, false))), h(Box, {
     flexDirection: "column",
     marginTop: 1
   }, gauges.map((gauge) => terminalRow$1(ui, gauge, view))), sectionsTree(ui, restOf(view)), contextCard(ui, cardOf$1(view, gauges)), view.past !== null && pastCard(ui, view.past));
@@ -11926,7 +12354,7 @@ function body(ui, view, usage) {
   if (view.svg === undefined)
     return terminalBody(ui, view, gauges);
   const tiles = [...gauges.map((gauge) => gaugeTile(gauge, view)), ...usage.costUsd === null ? [] : [costTile(usage.costUsd, view)]];
-  const spec = { title: words().limits, meta: summaryText(view), tiles, maxWidth: view.columns * PX_PER_COLUMN$1 };
+  const spec = { title: words().limits, meta: summaryText(view, usage.costUsd !== null), tiles, maxWidth: view.columns * PX_PER_COLUMN$1 };
   const drawn = tilesSvg({ ...spec, isLive: view.isLive });
   const shows = { ...spec, tiles: tiles.map((tile, index) => stillTile(tile, gauges[index])) };
   const Svg = view.svg;
@@ -11939,11 +12367,12 @@ function body(ui, view, usage) {
 }
 const ledOf = (view) => view.sections.sections.find((section) => section.id === view.focus);
 const restOf = (view) => ({ ...view.sections, sections: ordered(view.sections.sections).filter((section) => section !== ledOf(view)) });
+const isUnreadOf = (usage) => usage === null || usage.gauges.length === 0 && usage.costUsd === null;
 function paneTree(ui, view) {
   const { Box, Text } = ui;
   const usage = view.usage;
   const led = ledOf(view);
-  const isUnread = usage === null || usage.gauges.length === 0 && usage.costUsd === null;
+  const isUnread = isUnreadOf(usage);
   return h(Box, {
     flexDirection: "column"
   }, led !== undefined && sectionTree(ui, led, view.sections.press), isUnread || usage === null ? h(Text, {
@@ -12859,7 +13288,8 @@ function svgStyle(body) {
   ].join("");
 }
 
-const escapeXml = (text) => text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
+const NOT_XML = /[\x00-\x08\x0B\x0C\x0E-\x1F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const escapeXml = (text) => text.replace(NOT_XML, "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
 const SCHEME = ":root{color-scheme:light dark}";
 function toPic(part) {
   const { width, height } = part;

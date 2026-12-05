@@ -929,7 +929,7 @@ function rowText(ui, view, spec) {
   if (entry === undefined)
     return null;
   const meta = spec.opts.meta[entry.ref] ?? {};
-  const named = titleOf(entry, spec.opts.meta);
+  const named = rowWords(entry, spec.opts.meta);
   const isUndone = meta.isUndone === true;
   const glyph = glyphOf(meta);
   const facts = [ago(spec.opts.now - entry.at), meta.files ? words().files(meta.files) : "", (meta.tools ?? []).join(" ")].filter((part) => part !== "");
@@ -948,14 +948,15 @@ function rowText(ui, view, spec) {
   }, h(Text, {
     bold: !isUndone,
     dimColor: isUndone,
-    strikethrough: isUndone
-  }, named.title), h(Text, {
+    strikethrough: isUndone,
+    wrap: "truncate"
+  }, named.lead), h(Text, {
     dimColor: true
-  }, facts.join(" · "))), h(Text, {
+  }, facts.join(" · "))), named.kind === null ? null : h(Text, {
     wrap: "truncate",
-    dimColor: isUndone,
+    dimColor: true,
     strikethrough: isUndone
-  }, named.label)), h(Button, {
+  }, named.kind)), h(Button, {
     key: `cp-undo-${entry.ref}`,
     variant: "secondary",
     dimColor: view.isBusy,
@@ -1005,6 +1006,13 @@ function titleOf(entry, meta) {
   if (own.isSafety === true || prefix !== undefined)
     return { title: words().beforeUndo, label: entry.label.slice((prefix ?? words().safetyPrefix).length) };
   return { title: own.turn === undefined ? words().saved : words().turn(own.turn), label: entry.label };
+}
+function rowWords(entry, meta) {
+  const { title, label } = titleOf(entry, meta);
+  const isBare = label.trim() === "";
+  if (isBare || title === words().beforeUndo)
+    return { lead: title, kind: isBare ? null : label };
+  return { lead: label, kind: title };
 }
 const headerMeta = (view, now) => view.entries[0] === undefined ? "" : words().headerMeta(view.entries.length, ago(now - view.entries[0].at));
 const motion = paneMotion();
@@ -1088,7 +1096,7 @@ function factsLine(ui, entry, opts) {
 function checkpointRow(ui, entry, opts) {
   const space = opts.spec.isLast ? 0 : 1;
   const { Text } = ui;
-  const { title, label } = titleOf(entry, opts.meta);
+  const { lead, kind } = rowWords(entry, opts.meta);
   const isUndone = opts.spec.meta.isUndone === true;
   const struck = isUndone ? { strikethrough: true, dimColor: true } : {};
   const head = [
@@ -1096,7 +1104,7 @@ function checkpointRow(ui, entry, opts) {
       key: "title",
       weight: "semibold",
       ...struck
-    }, title),
+    }, lead),
     h(Text, {
       key: "when",
       dimColor: true
@@ -1106,11 +1114,11 @@ function checkpointRow(ui, entry, opts) {
       dimColor: true
     }, `· ${words().undone}`) : null
   ];
-  const body = [h(Text, {
+  const body = [kind === null ? null : h(Text, {
     key: "label",
-    dimColor: !isUndone,
+    dimColor: true,
     ...struck
-  }, label), factsLine(ui, entry, opts)];
+  }, kind), factsLine(ui, entry, opts)];
   return ActionRow(ui, { box: `cp-row-${entry.ref}`, key: `cp-undo-${entry.ref}`, label: words().undo, mark: railMark(ui, opts.spec, { ref: entry.ref, mode: opts.look.theme.mode }), head, body, spaceBelow: space, onPress: () => opts.actions.onUndo(entry) });
 }
 function timeline(ui, view, opts) {

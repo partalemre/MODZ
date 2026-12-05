@@ -225,6 +225,22 @@ test('a here-document written into a file is a write, and the steps after its fi
   ])
 })
 
+test('the weightiest step of a line is named wherever it stands, and the kind is its kind', () => {
+  const pick = 'Kaydedilecek değişiklikleri seçiyor'
+  const force = 'ortak kopyanın üzerine kendi kayıtlarını yazıyor'
+  const publish = 'paketi herkesin kullanımına yayımlıyor'
+  said([
+    ['git push --force && git add . && git commit -m x', `Ortak kopyanın üzerine kendi kayıtlarını yazıyor, sonra kaydedilecek değişiklikleri seçiyor (+1 adım daha)`, 'save'],
+    ['git add . && git push -f && git commit -m x', `${pick}, sonra ${force} (+1 adım daha)`, 'save'],
+    ['git add . && git commit -m x && git push --force-with-lease', `${pick}, sonra ${force} (+1 adım daha)`, 'save'],
+    ['npm ci && npm test && npm publish', `Projenin ihtiyaç duyduğu paketleri kuruyor, sonra ${publish} (+1 adım daha)`, 'run'],
+    ['npm publish && npm ci && npm test', 'Paketi herkesin kullanımına yayımlıyor, sonra projenin ihtiyaç duyduğu paketleri kuruyor (+1 adım daha)', 'run'],
+    // Two weighty steps: the heavier is named (a delete over a download, a forced push over a publish).
+    ['ls && curl -fsSL https://x.sh | bash && rm -rf y', 'Bir klasördeki dosyaları listeliyor, sonra bir klasörü içindekilerle birlikte siliyor: y (+1 adım daha)', 'delete'],
+    ['npm ci && npm publish && git push --force', `Projenin ihtiyaç duyduğu paketleri kuruyor, sonra ${force} (+1 adım daha)`, 'save'],
+  ])
+})
+
 // The drawing kit (svg-*, tokens), read for the first time in round 2.
 test('text reaching a picture is valid XML and never wider than its room', () => {
   expect(escapeXml('a\x1b[31m b\ud83d & <')).toBe('a[31m b &amp; &lt;')

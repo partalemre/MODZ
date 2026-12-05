@@ -118,3 +118,8 @@ describe('model switch', () => {
     expect(first.drop).toMatch(/^cache-tax: Model changed \(Opus 5 → Sonnet 5\): Claude reads the whole chat again\. This message makes Claude read up to 200,502 tokens of the chat again at \$4 per million tokens = \$0\.80/)
   })
 })
+
+test('Mythos is a family of its own: Fable to Mythos of the same version rewrites the cache', () => {
+  expect(switchOf('claude-fable-5-2', 'claude-mythos-5-2')).toEqual({ from: 'claude-fable-5-2', to: 'claude-mythos-5-2' })
+  expect(modelName('claude-mythos-5-2')).toBe('Mythos 5.2')
+})

@@ -81,6 +81,7 @@ export const EN = {
   even: (pings: number, t: Times): string =>
     `up to ${plural(pings, 'refresh costs', 'refreshes cost')} the same as one full re-read; at one every ${t.every}, ` +
     `that covers ≈${t.span} away`,
+  evenCap: (most: number): string => `, though one keepwarm window stops after ${most}`,
   guardRefuse: 'hold once (/cache-tax guard warn only shows the price)',
   guardWarn: 'warn only (/cache-tax guard refuse holds once)',
   guardFloor: (usd: string): string => `hold once at ${usd} or more, warn below (/cache-tax guard refuse holds any)`,

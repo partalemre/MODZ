@@ -9,9 +9,10 @@ const WATCH_RETRY_MS = 250
 const DENIED_REDRAW_MS = 500
 const DENIALS_BEFORE_LOGGING = 3
 const TITLE_MAX_CHARS = 40
-// A dead program's port refuses at once; a read that fails only after a long wait is a slow bridge, not a dead one.
-const MISSES_BEFORE_GONE = 3
+// A dead program's port refuses at once, read after read. The program is gone only when it has refused like that for
+// a whole window: a read that fails only after a long wait (a busy machine), or any answer at all, starts it again.
 const QUICK_FAIL_MS = 2_000
+const GONE_AFTER_MS = 5_000
 
 type Denials = { count: number; lastRedraw: number }
 
@@ -52,18 +53,29 @@ function lostBridge(host: Host): void {
   host.redraw()
 }
 
+type Read = { fresh: unknown; began: number; ended: number }
+
+// When the port began refusing at once, or null while the program answers.
+function refusingSince(since: number | null, read: Read): number | null {
+  const isQuickRefusal = read.fresh === UNREACHABLE && read.ended - read.began < QUICK_FAIL_MS
+  if (!isQuickRefusal) return null
+
+  return since ?? read.began
+}
+
 export async function watchBridge(host: Host): Promise<void> {
   const watcher = ++state.watcher
   const live = () => state.watcher === watcher && state.port !== null
   let version = -1
   const denials: Denials = { count: 0, lastRedraw: 0 }
-  let misses = 0
+  let refused: number | null = null
   while (live()) {
-    const began = Date.now()
+    const began = await host.now()
     const fresh = await fetchState(host, version)
     if (!live()) return
-    misses = fresh === UNREACHABLE ? misses + (Date.now() - began < QUICK_FAIL_MS ? 1 : 0) : 0
-    if (misses >= MISSES_BEFORE_GONE) return lostBridge(host)
+    const ended = await host.now()
+    refused = refusingSince(refused, { fresh, began, ended })
+    if (refused !== null && ended - refused >= GONE_AFTER_MS) return lostBridge(host)
     if (!fresh || fresh === UNREACHABLE) {
       await host.sleep(WATCH_RETRY_MS)
       continue

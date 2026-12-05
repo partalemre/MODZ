@@ -31,6 +31,7 @@ function hostOf($: EngineInterface): Host {
     run: (argv, init) => $.process.run(argv, init),
     fetch: (url, init) => $.http.fetch(url, init),
     sleep: ms => $.clock.sleep(ms),
+    now: () => $.clock.now(),
     log: (text, init) => $.ui.log(text, init),
     redraw: () => $.ui.invalidate('ui.render'),
     open: request => $.ui.open(request),

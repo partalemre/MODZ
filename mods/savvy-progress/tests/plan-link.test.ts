@@ -40,6 +40,26 @@ test('a new plan takes a helper launched just before it, and frees one launched 
   expect(late[1]?.planStep).toEqual({ subject: 'step 1', at: 1, of: 3 })
 })
 
+test('a kept step is renumbered where the shrunk or reordered plan now holds it', () => {
+  const list = [run({ id: 'a', planStep: { subject: 'fix tests', at: 2, of: 7 } })]
+  const shrunk = [{ subject: 'a', status: 'completed' }, { subject: 'b', status: 'completed' }, { subject: 'fix tests', status: 'in_progress' }, { subject: 'd', status: 'pending' }]
+  expect(movedOn(list, shrunk, 60 * 60_000)[0]?.planStep).toEqual({ subject: 'fix tests', at: 3, of: 4 })
+})
+
+test('a helper sent just before a new plan keeps its step until a step of the new plan is under way', () => {
+  const waiting = [{ subject: 'new 1', status: 'pending' }, { subject: 'new 2', status: 'pending' }]
+  const held = movedOn([run({ id: 'a' })], waiting, 60_000)
+  expect(held[0]?.planStep).toEqual({ subject: 'step 1', at: 1, of: 3 })
+  const started = movedOn(held, [{ subject: 'new 1', status: 'in_progress' }, waiting[1]], 70_000)
+  expect(started[0]?.planStep).toEqual({ subject: 'new 1', at: 1, of: 2 })
+})
+
+test('a cleared plan frees every running helper from its step', () => {
+  const list = [run({ id: 'a' }), run({ id: 'b', startedAt: -60 * 60_000 }), run({ id: 'c', status: 'done' })]
+  const cleared = movedOn(list, [], 60_000)
+  expect(cleared.map(one => one.planStep)).toEqual([undefined, undefined, { subject: 'step 1', at: 1, of: 3 }])
+})
+
 test("a helper's record is found beside the session's own transcript", () => {
   expect(agentLogPath('/h/.claude/projects/-p/abc.jsonl', 'a1')).toBe('/h/.claude/projects/-p/abc/subagents/agent-a1.jsonl')
   expect(agentLogPath('', 'a1')).toBe('')

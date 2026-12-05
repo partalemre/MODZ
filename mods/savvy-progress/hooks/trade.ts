@@ -26,8 +26,8 @@ const WORDS: readonly (readonly [Trade, RegExp, RegExp, RegExp])[] = [
   ['guard', stems('secur', 'güvenli', 'vulnerab', 'secret', 'leak', 'sızıntı', 'sızdır', 'cve$', 'xss$', 'csrf$', 'sql injection', 'prompt injection',
     'pentest', 'exploit', 'безопас', 'уязвим'), stems(), stems('permission', 'izin', 'auth$', 'gizli')],
   ['review', stems('review', 'denetle', 'critique', 'eleştir', 'değerlendir', 'assess', 'рецензи', 'ревью'),
-    stems('denetim', 'audit', 'verdict', 'second opinion', 'аудит'), stems('incele', 'look over')],
-  ['test', stems('verif', 'doğrula', 'validat', 'sına', 'провер'), stems('test', 'qa$', 'e2e$', 'smoke', 'тест'),
+    stems('denetim', 'incele', 'audit', 'verdict', 'second opinion', 'аудит'), stems('look over')],
+  ['test', stems('verif', 'doğrula', 'validat', 'sına(?!v)', 'провер'), stems('test', 'qa$', 'e2e$', 'smoke', 'тест'),
     stems('check$', 'checks$', 'checking$', 'kontrol', 'lint$', 'typecheck')],
   ['design', stems('design', 'redesign', 'restyle', 'tasarla', 'дизайн'), stems('tasarım', 'ui$', 'ux$', 'css$', 'style', 'svg$', 'icon', 'ikon', 'layout', 'animat',
     'animasyon', 'hareket', 'motion', 'görsel', 'visual', 'logo', 'mockup', 'figma', 'arayüz', 'renk', 'colou?r', 'font', 'çerçeve'),
@@ -35,8 +35,8 @@ const WORDS: readonly (readonly [Trade, RegExp, RegExp, RegExp])[] = [
   ['web', stems('browse', 'web$', 'internet', 'online', 'website', 'tarayıcı', 'интернет'), stems('google', 'reddit', 'youtube', 'сайт'),
     stems('fetch', 'url$', 'site$')],
   ['ship', stems('commit', 'publish', 'yayınla', 'merge', 'ship$', 'teslim et', 'опублик', 'коммит'),
-    stems('pull request', 'pr$', 'release', 'sürüm', 'deploy', 'деплой', 'релиз'), stems('push')],
-  ['radio', stems('notify', 'bildir(?!im)', 'reply', 'yanıtla', 'cevapla', 'relay', 'haber ver', 'ilet', 'сообщи'),
+    stems('pull request', 'pr$', 'release(?! notes)', 'sürüm(?! not)', 'deploy', 'деплой', 'релиз'), stems('push')],
+  ['radio', stems('notify', 'bildir(?!im)', 'reply', 'yanıtla', 'cevapla', 'relay', 'haber ver', 'ilet(?!iş)', 'сообщи'),
     stems('message', 'mesaj', 'mail', 'e-posta', 'eposta', 'slack', 'courier', 'kurye', 'сообщ'), stems('send', 'gönder', 'tell$', 'söyle')],
   ['lead', stems('coordinat', 'koordin', 'orchestrat', 'delegat', 'devret', 'координ'), stems(), stems()],
   ['plan', stems('planla', 'спланир'), stems('architect', 'mimari', 'spec$', 'specification', 'roadmap', 'yol harita', 'görev listesi', 'task list',
@@ -51,7 +51,7 @@ const WORDS: readonly (readonly [Trade, RegExp, RegExp, RegExp])[] = [
     stems('incele', 'look at', 'bak$')],
   ['run', stems('execute', 'install', 'kurulum', 'compile', 'derle', 'запуст', 'установ'), stems('command', 'komut', 'script'),
     stems('run$', 'running$', 'çalıştır', 'kur$', 'kurun')],
-  ['build', stems('implement', 'fix', 'refactor', 'düzelt', 'onar', 'uygula(?!ma)', 'geliştir', 'kodla', 'bağla', 'wire$', 'hook up', 'исправ', 'реализ'), stems(),
+  ['build', stems('implement', 'fix', 'refactor', 'düzelt', 'onar', 'uygula(?!ma)', 'geliştir', 'kodla', 'bağla(?![mn])', 'wire$', 'hook up', 'исправ', 'реализ'), stems(),
     stems('build$', 'building$', 'add$', 'adds$', 'ekle', 'update', 'güncelle', 'change', 'değiştir', 'create', 'oluştur', 'make$', 'yap(?!ay)',
       'remove', 'delete', 'migrat', 'upgrade', 'kaldır', 'sil$', 'silin', 'silme', 'rename', 'taşı', 'move$', 'connect', 'добав', 'удал')],
 ]
@@ -139,7 +139,7 @@ const FILES: readonly (readonly [Trade, RegExp])[] = [
 const SHELL: readonly (readonly [Trade, Kind[], RegExp])[] = [
   ['guard', ['read', 'search', 'run', 'test', 'install', 'web'], /(^|[\s/;&|])(gitleaks|semgrep|trivy|osv-scanner|bandit|snyk)\b|\b(npm|pnpm|yarn) audit\b|guvenlik\/tara/],
   // `cd x && git diff` is a plain command to the kit; the look for `-p` is bounded, so a long line costs nothing.
-  ['review', ['read', 'github', 'run'], /\bgit(?: -C \S+)? (diff|show)\b|\bgit log\b[^|;&\n]{0,200}\s-p\b|\bgh pr (diff|view|checks)\b/],
+  ['review', ['read', 'github', 'run'], /\bgit(?: -C \S+)? (diff|show)\b|\bgit log\b[^|;&\n]{0,200}\s(-p|--patch)\b|\bgh pr (diff|view|checks)\b/],
 ]
 
 // Agent types that stand in for a tool: a page fetched through a helper is still a look at the web, not leading.

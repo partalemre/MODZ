@@ -146,8 +146,12 @@ test('found in review: the machine\'s own tools are no web, a publish ships, a l
   expect(tradeOfCall('ToolSearch', { query: 'select:SendMessage' })).toBe(null)
   expect(tradeOfCall('mcp__claude-artifacts__publish_version', { content: '<!DOCTYPE html>' })).toBe('ship')
   expect(tradeOfCall('Bash', { command: 'cd /p && git diff --stat' })).toBe('review')
+  expect(tradeOfCall('Bash', { command: 'git log --patch -3' })).toBe('review')
   for (const [description, trade] of [
     ['ELITI uygulamasını incele', 'review'], ['Summarize the findings', 'read'], ['Analyze the crash report', 'search'],
     ['Sürüm notlarını yaz', 'write'], ['Migrate the store to atoms', 'build'],
+    // Found in the second review: a stem that also opens another word, and a look that lost to the thing looked at.
+    ['Release notes for v2', 'write'], ['Sürüm notları', 'write'], ['Bağlantıları listele', 'cook'], ['Bağlam dosyasını oku', 'read'],
+    ['İletişim formunu düzelt', 'build'], ['Sınav takvimini araştır', 'search'], ["PR'ı incele", 'review'], ['Kıyafeti mesleğe bağla', 'build'],
   ] as const) expect([description, tradeOfTask({ type: 'general-purpose', description })]).toEqual([description, trade])
 })

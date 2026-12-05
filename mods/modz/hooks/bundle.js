@@ -6349,12 +6349,12 @@ const WORDS$4 = [
   [
     "review",
     stems("review", "denetle", "critique", "eleştir", "değerlendir", "assess", "рецензи", "ревью"),
-    stems("denetim", "audit", "verdict", "second opinion", "аудит"),
-    stems("incele", "look over")
+    stems("denetim", "incele", "audit", "verdict", "second opinion", "аудит"),
+    stems("look over")
   ],
   [
     "test",
-    stems("verif", "doğrula", "validat", "sına", "провер"),
+    stems("verif", "doğrula", "validat", "sına(?!v)", "провер"),
     stems("test", "qa$", "e2e$", "smoke", "тест"),
     stems("check$", "checks$", "checking$", "kontrol", "lint$", "typecheck")
   ],
@@ -6373,12 +6373,12 @@ const WORDS$4 = [
   [
     "ship",
     stems("commit", "publish", "yayınla", "merge", "ship$", "teslim et", "опублик", "коммит"),
-    stems("pull request", "pr$", "release", "sürüm", "deploy", "деплой", "релиз"),
+    stems("pull request", "pr$", "release(?! notes)", "sürüm(?! not)", "deploy", "деплой", "релиз"),
     stems("push")
   ],
   [
     "radio",
-    stems("notify", "bildir(?!im)", "reply", "yanıtla", "cevapla", "relay", "haber ver", "ilet", "сообщи"),
+    stems("notify", "bildir(?!im)", "reply", "yanıtla", "cevapla", "relay", "haber ver", "ilet(?!iş)", "сообщи"),
     stems("message", "mesaj", "mail", "e-posta", "eposta", "slack", "courier", "kurye", "сообщ"),
     stems("send", "gönder", "tell$", "söyle")
   ],
@@ -6406,7 +6406,7 @@ const WORDS$4 = [
   ],
   [
     "build",
-    stems("implement", "fix", "refactor", "düzelt", "onar", "uygula(?!ma)", "geliştir", "kodla", "bağla", "wire$", "hook up", "исправ", "реализ"),
+    stems("implement", "fix", "refactor", "düzelt", "onar", "uygula(?!ma)", "geliştir", "kodla", "bağla(?![mn])", "wire$", "hook up", "исправ", "реализ"),
     stems(),
     stems("build$", "building$", "add$", "adds$", "ekle", "update", "güncelle", "change", "değiştir", "create", "oluştur", "make$", "yap(?!ay)", "remove", "delete", "migrat", "upgrade", "kaldır", "sil$", "silin", "silme", "rename", "taşı", "move$", "connect", "добав", "удал")
   ]

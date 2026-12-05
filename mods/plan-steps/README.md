@@ -76,7 +76,7 @@ When the conversation no longer holds the plan, it gets one short section in the
 
 - after a compaction (`/compact` or automatic) of the main conversation,
 - after `/clear`,
-- in a new session in the same project, before anything was said, once the session that made the plan has ended (you closed it or it exited). A session that crashed never says it ended, so its plan is not passed on.
+- in a new session in the same project, before anything was said, once the session that made the plan has ended (you closed it or it exited). A session that crashed never says it ended, so its plan is not passed on. A chat you bring back (`claude --resume` or `/resume`) is open again and keeps its plan. A plan saved by an older version, by project folder alone, comes back only on a `/clear` in that project.
 
 After `/clear` or in a new session the plan also comes back to the pane, the status line and the MODZ panel. The section is written once per such event and stays the same on each request after it, so the prompt cache keeps working. It is dropped when the plan is finished, marked done, or replaced by a different plan. It is never added for a finished plan. A worktree counts as its own project, so parallel worktrees keep separate plans.
 

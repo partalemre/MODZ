@@ -137,7 +137,8 @@ function outcomeWord(look: Look, call: Call) {
   return null
 }
 
-export type ToolLine = { call: Call; kind: Kind; target: string; meta: Meta }
+// `linked`: the call's sentence as markdown with its files as links, taken from the line beneath (beneath.tsx).
+export type ToolLine = { call: Call; kind: Kind; target: string; meta: Meta; linked?: string | null }
 
 // The tool's own name and target stand behind the sentence for whoever wants them, cut short: a command can run
 // to many lines, and the sentence already says what it does.
@@ -159,9 +160,34 @@ function detailOf(call: Call, target: string): string {
   return detail.length > DETAIL_MAX ? `${detail.slice(0, DETAIL_MAX - 1)}…` : detail
 }
 
-export function toolRow(look: Look, { call, kind, target, meta }: ToolLine) {
+// The sentence with its files as links: the desktop opens a file only from markdown, which no Text may hold, so the
+// sentence takes a line of its own and the tool, its target and the facts stand quiet under it.
+function linkedLine(look: Look, { call, target, meta, linked }: ToolLine & { linked: string }) {
+  const { Box, Markdown, Text } = look.ui
+  const outcome = outcomeWord(look, call)
+  const rest = (
+    <Text wrap="wrap">
+      {outcome}
+      <Text color={look.skin.palette.muted}>{`${outcome === null ? '' : '   '}${detailOf(call, target)}`}</Text>
+    </Text>
+  )
+
+  return (
+    <Box flexDirection="column">
+      <Markdown text={`**${linked}**`} />
+      {withMeta(look, rest, meta)}
+    </Box>
+  )
+}
+
+export function toolRow(look: Look, tool: ToolLine) {
+  const { call, kind, target, meta } = tool
   const { Text } = look.ui
   const { palette } = look.skin
+
+  if (look.svg !== undefined && typeof tool.linked === 'string') {
+    return iconRow(look, { Svg: look.svg, kind, calls: [call], line: linkedLine(look, { ...tool, linked: tool.linked }) })
+  }
 
   if (look.svg !== undefined) {
     const line = (

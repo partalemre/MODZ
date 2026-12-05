@@ -3426,6 +3426,7 @@ function replyRows(look, { segments, maxWidth, Svg }) {
   }));
 }
 
+const SAID_KEY = "plain-0";
 const isEngine = (node) => typeof node === "object" && node !== null && node.type === "engine";
 function ownOf(beneath) {
   if (isEngine(beneath))
@@ -3436,12 +3437,38 @@ function ownOf(beneath) {
   const kept = node.children.filter((child) => !isEngine(child));
   return kept.length === 0 ? null : { ...beneath, children: kept };
 }
-const SAID_ABOVE = "plain-0";
-function withoutSaid(beneath) {
+function firstWords(node) {
+  if (typeof node === "string")
+    return node.trim() === "" ? null : { words: node, markdown: null };
+  const el = node;
+  if (el?.type === "Markdown" && typeof el.props?.text === "string") {
+    const words = el.props.text.replace(/\[((?:\\.|[^\]\\])*)\]\(<[^>]*>\)/g, "$1").replace(/\\(.)/g, "$1");
+    return { words, markdown: el.props.text };
+  }
+  for (const child of el?.children ?? []) {
+    const found = firstWords(child);
+    if (found !== null)
+      return found;
+  }
+  return null;
+}
+const squeezed = (text) => text.replace(/\s+/g, " ").trim();
+const isSaid = (words, lead) => words === lead || words.startsWith(`${lead} · `);
+function saidBeneath(beneath, lead) {
   const node = beneath;
   if (node.type !== "Box" || !Array.isArray(node.children) || !node.children.some(isEngine))
-    return beneath;
-  return { ...beneath, children: node.children.filter((child) => child?.props?.key !== SAID_ABOVE) };
+    return { beneath, linked: null };
+  let linked = null;
+  const kept = node.children.filter((child) => {
+    if (isEngine(child) || linked !== null || child?.props?.key !== SAID_KEY)
+      return true;
+    const said = firstWords(child);
+    if (said === null || !isSaid(squeezed(said.words), squeezed(lead)))
+      return true;
+    linked = said.markdown;
+    return false;
+  });
+  return { beneath: { ...beneath, children: kept }, linked };
 }
 function withBeneath(look, row, beneath) {
   const { Box } = look.ui;
@@ -4887,9 +4914,27 @@ function detailOf(call, target) {
   const detail = target === "" ? toolLabel(call.tool) : `${toolLabel(call.tool)} · ${target}`;
   return detail.length > DETAIL_MAX ? `${detail.slice(0, DETAIL_MAX - 1)}…` : detail;
 }
-function toolRow(look, { call, kind, target, meta }) {
+function linkedLine(look, { call, target, meta, linked }) {
+  const { Box, Markdown, Text } = look.ui;
+  const outcome = outcomeWord(look, call);
+  const rest = h(Text, {
+    wrap: "wrap"
+  }, outcome, h(Text, {
+    color: look.skin.palette.muted
+  }, `${outcome === null ? "" : "   "}${detailOf(call, target)}`));
+  return h(Box, {
+    flexDirection: "column"
+  }, h(Markdown, {
+    text: `**${linked}**`
+  }), withMeta(look, rest, meta));
+}
+function toolRow(look, tool) {
+  const { call, kind, target, meta } = tool;
   const { Text } = look.ui;
   const { palette } = look.skin;
+  if (look.svg !== undefined && typeof tool.linked === "string") {
+    return iconRow(look, { Svg: look.svg, kind, calls: [call], line: linkedLine(look, { ...tool, linked: tool.linked }) });
+  }
   if (look.svg !== undefined) {
     const line = h(Text, {
       wrap: "wrap"
@@ -5533,7 +5578,11 @@ async function toolUseView({ view, e, pass }) {
   const target = summarize(e.props.tool, e.props.input, await view.cwd());
   const look = view.look(active);
   const beneath = await pass(e);
-  return withBeneath(look, toolRow(look, { call: e.props, kind, target, meta: metaOf(e.props, ms) }), look.svg === undefined ? beneath : withoutSaid(beneath));
+  const line = { call: e.props, kind, target, meta: metaOf(e.props, ms) };
+  if (look.svg === undefined)
+    return withBeneath(look, toolRow(look, line), beneath);
+  const said = saidBeneath(beneath, leadOf(e.props));
+  return withBeneath(look, toolRow(look, { ...line, linked: said.linked }), said.beneath);
 }
 async function toolGroupView({ view, e, pass }) {
   const active = await view.active();

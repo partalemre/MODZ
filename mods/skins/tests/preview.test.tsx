@@ -2,6 +2,8 @@ import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
+import { modzRow } from './modz-beneath'
+
 /** The test runner's console: bin/preview reads the trees it prints. */
 declare const console: { log: (text: string) => void }
 
@@ -112,35 +114,39 @@ async function previewAll($: Engine, theme: Theme) {
   await logTree(`${theme}-tidemark-band`, ui)
 }
 
-// modz's plain-words line under each row, as mods/modz/hooks/plain-rows.tsx draws it on the desktop: the engine's
-// row, the call's sentence in a Box keyed plain-0 (a stand-in here), and the output's first line. The owner read the pair as one row.
+// modz's real plain-words line under each row (modz-rows.ts, captured from mods/modz/hooks/plain-rows.tsx on the
+// desktop), handed to the stand-in with the call: an inline plugin reaches nothing outside its hooks.
 const MODZ_BENEATH = {
-  name: 'modz-beneath',
+  name: 'modz',
   register(hook: any) {
-    hook('ui.render', { component: 'ToolUse' }, async (_$: unknown, e: any) => {
-      // The hook runs in a plugin of its own, with no imports: its sentence stands in for modz's.
-      const said = `modz: ${e.props.tool} cümlesi`
-      const result = e.props.tool === 'Bash' ? [{ type: 'Text', props: { dimColor: true }, children: [e.props.isErrored ? 'error TS2304: Cannot find name' : '12 passed (2.1s)'] }] : []
-
-      return { type: 'Box', props: { flexDirection: 'column' }, children: [{ type: 'engine', ref: 7 }, { type: 'Box', props: { key: 'plain-0', flexDirection: 'row', columnGap: 1 }, children: [{ type: 'Text', props: {}, children: [said] }] }, ...result] }
-    })
+    hook('ui.render', { component: 'ToolUse' }, async (_$: unknown, e: any) => e.props.modzDrawn ?? { type: 'engine', ref: 7 })
   },
 }
 
-const DESCRIBED = call('described', 'Bash', { command: 'git log --oneline -5', description: 'Son beş kaydı göster' })
-const LONG = call('long', 'Bash', {
+const MODZ_STATES = [
+  ['plain', call('plain', 'Bash', { command: 'pnpm test --filter hub' })],
+  ['described', call('described', 'Bash', { command: 'git push --force', description: 'Push the fix' })],
+  ['one-file', call('read', 'Read', { file_path: '/work/src/app.ts' })],
+  ['described-file', call('describedread', 'Read', { file_path: '/work/src/app.ts', description: 'Look at the app entry' })],
+  ['two-files', call('shelltwo', 'Bash', { command: 'cat /work/src/a.ts /work/src/b.ts' })],
+  ['failed', call('failed', 'Bash', { command: 'pnpm build' }, { isErrored: true })],
+  ['running', call('running', 'Bash', { command: 'pnpm test --filter hub' }, { isRunning: true })],
+] as const
+const LONG = call('longdescribed', 'Bash', {
   command: 'cd /work/apps/hub && pnpm install --frozen-lockfile && pnpm build && pnpm test --filter hub -- --reporter=verbose',
   description: 'Hub uygulamasının bağımlılıklarını kur, derle ve bütün testlerini ayrıntılı çıktıyla çalıştır',
 })
 
+const withModz = <T extends { tool_use_id: string }>(props: T): T => ({ ...props, modzDrawn: modzRow(props.tool_use_id) })
+
 test('preview: tool rows with modz\u2019s plain line beneath', { plugins: [MODZ_BENEATH] }, async ($, on) => {
   stubEngine(on, 'dark')
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
-  for (const [name, props] of [...ROWS, ['described', DESCRIBED] as const]) {
-    await logTree(`dark-modz-rows-${name}`, await $.ui.mount({ ...SITE, component: 'ToolUse', requestId: props.tool_use_id, props }))
+  for (const [name, props] of MODZ_STATES) {
+    await logTree(`dark-modz-rows-${name}`, await $.ui.mount({ ...SITE, component: 'ToolUse', requestId: props.tool_use_id, props: withModz(props) }))
   }
-  // A long sentence in a narrow chat column: it wraps under itself, the icon stays by its first line.
-  await logTree('dark-modz-rows-long-narrow', await $.ui.mount({ ...SITE, viewport: { columns: 48, rows: 30 }, component: 'ToolUse', requestId: LONG.tool_use_id, props: LONG }))
+  // A long described call in a narrow chat column: the most crowded row.
+  await logTree('dark-modz-rows-long-narrow', await $.ui.mount({ ...SITE, viewport: { columns: 48, rows: 30 }, component: 'ToolUse', requestId: LONG.tool_use_id, props: withModz(LONG) }))
 })
 
 test('preview: Tidemark on a dark theme', async ($, on) => {

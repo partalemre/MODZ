@@ -72,15 +72,23 @@ async function arm($: EngineInterface, plan: { title: string; steps: readonly St
   await update($, carriedAtom, () => carried)
 }
 
-// The plan this conversation may take up: after a /clear its own (kept under the id that just ended), in a new
-// session the newest one of the project whose session has ended.
+// The plan this conversation may take up: after a /clear its own (kept under the id that just ended, else the
+// project's entry from before plans had owners, most likely this chat's), in a new session the newest one of the
+// project whose session has ended.
 async function planToTake($: EngineInterface, owner: Owner, from: string | null): Promise<{ session: string; plan: StoredPlan } | null> {
   const plans = await readPlans($)
   const now = await $.clock.now()
   if (from === null) return freshPlan(plans, { root: owner.root, now })
-  const plan = ownPlan(plans, { session: from, now })
+  const at = [from, owner.root].find(session => ownPlan(plans, { session, now }) !== null)
 
-  return plan === null ? null : { session: from, plan }
+  return at === undefined ? null : { session: at, plan: plans[at] as StoredPlan }
+}
+
+// A chat come back (resumed, or picked with /resume) is alive again: its kept plan loses its end stamp, so no
+// new chat in the project takes it from under it.
+async function wake($: EngineInterface): Promise<void> {
+  const owner = await ownerOf($)
+  if (owner !== null) await changePlans($, plans => movedPlan(plans, { from: owner.session, to: owner.session }))
 }
 
 // An empty conversation gets its plan back, as the task list and as the section. The plan moves under this
@@ -140,6 +148,15 @@ function bringingBack(on: On): void {
   on('session.start', { isInteractive: true }, async ($, e, next) => {
     const done = await next(e)
     if (await isEmptyConversation($)) await restore($, 'fresh')
+    else await wake($)
+
+    return done
+  }).catch(($, e, next) => next(e))
+
+  // The register file emptied the left chat's plan before `next`; the process goes on as the picked chat.
+  on('session.end', { reason: 'resume' }, async ($, e, next) => {
+    const done = await next(e)
+    await wake($)
 
     return done
   }).catch(($, e, next) => next(e))

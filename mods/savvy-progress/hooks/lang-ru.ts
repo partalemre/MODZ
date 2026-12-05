@@ -1,16 +1,23 @@
 import { en } from './lang-en'
-import type { Strings } from './strings'
+import type { CrewCount, Strings } from './strings'
 
 // Russian: every word its own; English underneath only for the percent's form ("5%").
+const STATES = [['running', 'работает', 'работают'], ['done', 'закончил', 'закончили'], ['failed', 'остановлен', 'остановлены']] as const
+
+// "1 агент работает", "Все агенты (3) закончили", "Из 3 агентов: работает 1, закончили 2".
+const crewSay = (c: CrewCount): string => {
+  const parts = STATES.filter(([key]) => c[key] > 0)
+  if (parts.length === 1) return c.total === 1 ? `1 агент ${parts[0]![1]}` : `Все агенты (${c.total}) ${parts[0]![2]}`
+  return `Из ${c.total} агентов: ${parts.map(([key, one, many]) => `${c[key] === 1 ? one : many} ${c[key]}`).join(', ')}`
+}
+
 export const ru: Strings = {
   ...en,
   pane: 'Агенты',
-  command: 'Открыть или закрыть панель агентов: работающие, завершённые и запланированные субагенты; прогресс, стоимость, хронология, предупреждение о молчащем агенте; сообщение, остановка и новая задача',
+  command: 'Открыть или закрыть панель агентов: кто что делает и что нашли завершённые; время и стоимость, предупреждение о молчащем агенте; сообщение, остановка и новая задача',
   cost: 'Стоимость',
   tokens: 'Токены',
   time: 'Время',
-  collapse: 'Свернуть',
-  expand: 'Развернуть',
   running: 'Работают',
   finished: 'Завершены',
   planned: 'Запланированы',
@@ -22,7 +29,6 @@ export const ru: Strings = {
   failed: 'ошибка',
   aborted: 'остановлен',
   tokensWord: 'токенов',
-  agentsCount: 'агентов',
   isRunning: 'работает',
   isFinished: 'завершён',
   isPlanned: 'запланирована',
@@ -45,16 +51,13 @@ export const ru: Strings = {
   brief: 'Задача',
   history: 'История работы',
   context: 'память',
-  limit: '5ч',
-  limitTile: 'доля 5ч',
   current: 'Сейчас',
   thinking: 'Думает',
   lastStep: 'Последний шаг',
   doing: { read: 'Читает', edit: 'Правит', run: 'Выполняет команду', agent: 'Работает с агентом', other: 'Использует инструмент' },
   files: 'Затронутые файлы',
   moreFiles: n => `ещё файлов: ${n}`,
-  showAll: 'Показать целиком',
-  showLess: 'Свернуть',
+  showAll: 'Задача целиком',
   ago: span => `${span} назад`,
   kinds: { read: 'чтение', edit: 'правка', run: 'команда', agent: 'агент', other: 'другое' },
   efforts: { low: 'лёгкое обдумывание', medium: 'среднее обдумывание', high: 'глубокое обдумывание', xhigh: 'очень глубокое обдумывание', max: 'самое глубокое обдумывание' },
@@ -62,7 +65,6 @@ export const ru: Strings = {
   show: 'Показать',
   hide: 'Скрыть',
   details: 'Подробнее',
-  timeline: 'Хронология',
   now: 'сейчас',
   look: 'Открыть',
   failedNow: 'упал с ошибкой',
@@ -79,8 +81,7 @@ export const ru: Strings = {
   sources: { 'built-in': 'встроенный', plugin: 'плагин', project: 'проект', user: 'пользователь' },
   shareOf: share => `≈${share}% лимита 5ч`,
   earlier: n => `скрыто ранних шагов: ${n}`,
-  logOpen: n => `Показать все шаги (${n})`,
-  logClose: 'Закрыть журнал',
+  logOpen: 'Все шаги',
   log: 'Пошаговый журнал',
   because: 'Зачем',
   after: list => `после ${list}`,
@@ -146,6 +147,14 @@ export const ru: Strings = {
   launched: name => `${name} взялся за дело`,
   denied: reason => `Отклонено: ${reason}`,
   decimal: ',',
+  crewSay,
+  soloSay: isRunning => (isRunning ? 'Claude делает это сам, без агентов-помощников' : 'В этом чате нет агентов-помощников'),
+  spentBy: isCrew => (isCrew ? 'Эти агенты' : 'Этот чат'),
+  shareUsed: pct => `${pct} от 5-часового лимита`,
+  saysNow: 'Сейчас',
+  saysFound: 'Итог',
+  saysStopped: 'Остановился на',
+  agentShare: pct => `доля этого агента в 5-часовом лимите ${pct}`,
   message: 'Сообщение',
   send: 'отправить',
   stop: 'Остановить',
@@ -154,9 +163,6 @@ export const ru: Strings = {
   stopRefused: 'Остановка отклонена',
   stopFailed: 'Не удалось остановить агента',
   allDone: 'Всё готово',
-  liveCount: n => `работают: ${n}`,
-  endedCount: n => `завершено: ${n}`,
-  plannedCount: n => `в плане: ${n}`,
   notDelivered: reason => `Не доставлено: ${reason}`,
   chats: {
     title: 'Другие чаты',
@@ -178,6 +184,5 @@ export const ru: Strings = {
   },
   crab: {
     moods: { sleeping: 'спит', working: 'работает', happy: 'доволен', worried: 'волнуется' },
-    level: n => `Ур ${n}`,
   },
 }

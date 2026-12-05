@@ -40,11 +40,13 @@ export type OutsideWords = {
   left: (app: string) => string
 }
 
-/** The home crab: a word for each mood (the drawing's alt and the terminal), and its level pill. */
+/** The home crab: a word for each mood (the drawing's alt and the terminal). */
 export type CrabWords = {
   moods: Record<CrabMood, string>
-  level: (n: number) => string
 }
+
+/** The helpers counted by state, the session's own loop left out. */
+export type CrewCount = { total: number; running: number; done: number; failed: number }
 
 export type Strings = {
   pane: string
@@ -53,8 +55,6 @@ export type Strings = {
   cost: string
   tokens: string
   time: string
-  collapse: string
-  expand: string
   running: string
   finished: string
   planned: string
@@ -68,7 +68,6 @@ export type Strings = {
   failed: string
   aborted: string
   tokensWord: string
-  agentsCount: string
   isRunning: string
   isFinished: string
   isPlanned: string
@@ -100,8 +99,6 @@ export type Strings = {
   stopFailed: string
   allDone: string
   context: string
-  limit: string
-  limitTile: string
   kinds: Kinds
   /** The thinking level an agent runs at, by the engine's word for it. */
   efforts: Readonly<Record<string, string>>
@@ -119,13 +116,11 @@ export type Strings = {
   /** The files its calls read or changed, and how many more than shown. */
   files: string
   moreFiles: (n: number) => string
-  /** The task text cut short, or whole. */
+  /** The press that shows the task text whole or cut short again: one label for both, its state beside it. */
   showAll: string
-  showLess: string
   /** A moment in the past: "12 sn önce". */
   ago: (span: string) => string
-  /** The timeline: its title and the "now" mark at its right edge. */
-  timeline: string
+  /** "now", the moment a span ends at. */
   now: string
   /** The attention line's button: opens the agent it names. */
   look: string
@@ -145,9 +140,8 @@ export type Strings = {
   builtins: Record<string, string>
   shareOf: (share: string) => string
   earlier: (n: number) => string
-  /** The buttons that open and fold an agent's whole step-by-step log, and the log's heading. */
-  logOpen: (n: number) => string
-  logClose: string
+  /** The press that opens and folds an agent's whole step-by-step log (one label for both), and the log's heading. */
+  logOpen: string
   log: string
   /** Leads the sentence the agent wrote before a step: "Neden: …". */
   because: string
@@ -236,6 +230,20 @@ export type Strings = {
   chats: ChatWords
   crab: CrabWords
   outside: OutsideWords
+  /** The Agents page's first line: how many helpers there are and what each group is doing, said once. */
+  crewSay: (c: CrewCount) => string
+  /** The first line with no helper at all: Claude works alone, or nothing runs. */
+  soloSay: (isRunning: boolean) => string
+  /** Whose time and cost the totals line adds up: the helpers, or the chat itself when there are none. */
+  spentBy: (isCrew: boolean) => string
+  /** The helpers' share of the 5-hour allowance, said as theirs. */
+  shareUsed: (pct: string) => string
+  /** One agent's own share of the 5-hour allowance, in its open card. */
+  agentShare: (pct: string) => string
+  /** Leads an agent's one sentence: what it does now, what it found, why it stopped. */
+  saysNow: string
+  saysFound: string
+  saysStopped: string
   // The decimal mark numbers are written with: "1,68" in Turkish and Russian, "1.68" in English.
   decimal: string
 }

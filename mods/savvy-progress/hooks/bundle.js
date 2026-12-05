@@ -10,14 +10,19 @@ function setLang$1(value) {
 const upper = (text) => text.toLocaleUpperCase(current);
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const STATES$3 = [["running", "working"], ["done", "done"], ["failed", "stopped"]];
+const crewSay$2 = (c) => {
+  const parts = STATES$3.filter(([key]) => c[key] > 0);
+  if (parts.length === 1)
+    return c.total === 1 ? `1 agent ${parts[0][1]}` : `All ${c.total} agents ${parts[0][1]}`;
+  return `Of ${c.total} agents, ${parts.map(([key, word]) => `${c[key]} ${word}`).join(", ")}`;
+};
 const en = {
   pane: "Agents",
-  command: "Open or close the Agents panel: running, done and planned helper agents; progress, cost, timeline, quiet-agent warning; message, stop and new task",
+  command: "Open or close the Agents panel: who is doing what, what the finished ones found; time and cost, quiet-agent warning; message, stop and new task",
   cost: "Cost",
   tokens: "Tokens",
   time: "Time",
-  collapse: "Collapse",
-  expand: "Expand",
   running: "Running",
   finished: "Finished",
   planned: "Planned",
@@ -29,7 +34,6 @@ const en = {
   failed: "failed",
   aborted: "stopped",
   tokensWord: "tokens",
-  agentsCount: "agents",
   isRunning: "running",
   isFinished: "done",
   isPlanned: "planned",
@@ -52,8 +56,6 @@ const en = {
   brief: "Task",
   history: "Work history",
   context: "memory",
-  limit: "5h allowance",
-  limitTile: "of 5h allowance",
   kinds: { read: "read", edit: "edit", run: "run", agent: "agent", other: "other" },
   efforts: { low: "light thinking", medium: "medium thinking", high: "deep thinking", xhigh: "very deep thinking", max: "deepest thinking" },
   cheerFailed: "(×_×) did not finish",
@@ -66,10 +68,8 @@ const en = {
   doing: { read: "Reading", edit: "Editing", run: "Running a command", agent: "Working with an agent", other: "Using a tool" },
   files: "Files touched",
   moreFiles: (n) => `+${plural(n, "more file", "more files")}`,
-  showAll: "Show all",
-  showLess: "Show less",
+  showAll: "Whole task",
   ago: (span) => `${span} ago`,
-  timeline: "Timeline",
   now: "now",
   look: "Look",
   failedNow: "failed",
@@ -86,8 +86,7 @@ const en = {
   sources: { "built-in": "built-in", plugin: "plugin", project: "project", user: "user" },
   shareOf: (share) => `≈${share}% of the 5-hour usage allowance`,
   earlier: (n) => `${plural(n, "earlier step", "earlier steps")} hidden`,
-  logOpen: (n) => `Show every step (${n})`,
-  logClose: "Close the log",
+  logOpen: "Every step",
   log: "Step-by-step log",
   because: "Why",
   after: (list) => `after ${list}`,
@@ -153,6 +152,14 @@ const en = {
   launched: (name) => `${name} got to work`,
   denied: (reason) => `Refused: ${reason}`,
   decimal: ".",
+  crewSay: crewSay$2,
+  soloSay: (isRunning) => isRunning ? "Claude is doing this itself, with no helper agents" : "No helper agents in this chat",
+  spentBy: (isCrew) => isCrew ? "These agents" : "This chat",
+  shareUsed: (pct) => `${pct} of the 5-hour allowance`,
+  saysNow: "Now",
+  saysFound: "Result",
+  saysStopped: "Stopped at",
+  agentShare: (pct) => `this agent's share of the 5-hour allowance ${pct}`,
   message: "Message",
   send: "send",
   stop: "Stop",
@@ -161,9 +168,6 @@ const en = {
   stopRefused: "Stop refused",
   stopFailed: "Could not stop this agent",
   allDone: "All done",
-  liveCount: (n) => `${n} running`,
-  endedCount: (n) => `${n} done`,
-  plannedCount: (n) => `${n} planned`,
   notDelivered: (reason) => `Not delivered: ${reason}`,
   chats: {
     title: "Other chats",
@@ -184,20 +188,24 @@ const en = {
     left: (app) => `the Claude helper left; ${app} was still working when last seen`
   },
   crab: {
-    moods: { sleeping: "napping", working: "working", happy: "happy", worried: "worried" },
-    level: (n) => `Lv ${n}`
+    moods: { sleeping: "napping", working: "working", happy: "happy", worried: "worried" }
   }
 };
 
+const STATES$2 = [["running", "работает", "работают"], ["done", "закончил", "закончили"], ["failed", "остановлен", "остановлены"]];
+const crewSay$1 = (c) => {
+  const parts = STATES$2.filter(([key]) => c[key] > 0);
+  if (parts.length === 1)
+    return c.total === 1 ? `1 агент ${parts[0][1]}` : `Все агенты (${c.total}) ${parts[0][2]}`;
+  return `Из ${c.total} агентов: ${parts.map(([key, one, many]) => `${c[key] === 1 ? one : many} ${c[key]}`).join(", ")}`;
+};
 const ru = {
   ...en,
   pane: "Агенты",
-  command: "Открыть или закрыть панель агентов: работающие, завершённые и запланированные субагенты; прогресс, стоимость, хронология, предупреждение о молчащем агенте; сообщение, остановка и новая задача",
+  command: "Открыть или закрыть панель агентов: кто что делает и что нашли завершённые; время и стоимость, предупреждение о молчащем агенте; сообщение, остановка и новая задача",
   cost: "Стоимость",
   tokens: "Токены",
   time: "Время",
-  collapse: "Свернуть",
-  expand: "Развернуть",
   running: "Работают",
   finished: "Завершены",
   planned: "Запланированы",
@@ -209,7 +217,6 @@ const ru = {
   failed: "ошибка",
   aborted: "остановлен",
   tokensWord: "токенов",
-  agentsCount: "агентов",
   isRunning: "работает",
   isFinished: "завершён",
   isPlanned: "запланирована",
@@ -232,16 +239,13 @@ const ru = {
   brief: "Задача",
   history: "История работы",
   context: "память",
-  limit: "5ч",
-  limitTile: "доля 5ч",
   current: "Сейчас",
   thinking: "Думает",
   lastStep: "Последний шаг",
   doing: { read: "Читает", edit: "Правит", run: "Выполняет команду", agent: "Работает с агентом", other: "Использует инструмент" },
   files: "Затронутые файлы",
   moreFiles: (n) => `ещё файлов: ${n}`,
-  showAll: "Показать целиком",
-  showLess: "Свернуть",
+  showAll: "Задача целиком",
   ago: (span) => `${span} назад`,
   kinds: { read: "чтение", edit: "правка", run: "команда", agent: "агент", other: "другое" },
   efforts: { low: "лёгкое обдумывание", medium: "среднее обдумывание", high: "глубокое обдумывание", xhigh: "очень глубокое обдумывание", max: "самое глубокое обдумывание" },
@@ -249,7 +253,6 @@ const ru = {
   show: "Показать",
   hide: "Скрыть",
   details: "Подробнее",
-  timeline: "Хронология",
   now: "сейчас",
   look: "Открыть",
   failedNow: "упал с ошибкой",
@@ -266,8 +269,7 @@ const ru = {
   sources: { "built-in": "встроенный", plugin: "плагин", project: "проект", user: "пользователь" },
   shareOf: (share) => `≈${share}% лимита 5ч`,
   earlier: (n) => `скрыто ранних шагов: ${n}`,
-  logOpen: (n) => `Показать все шаги (${n})`,
-  logClose: "Закрыть журнал",
+  logOpen: "Все шаги",
   log: "Пошаговый журнал",
   because: "Зачем",
   after: (list) => `после ${list}`,
@@ -332,6 +334,14 @@ const ru = {
   launched: (name) => `${name} взялся за дело`,
   denied: (reason) => `Отклонено: ${reason}`,
   decimal: ",",
+  crewSay: crewSay$1,
+  soloSay: (isRunning) => isRunning ? "Claude делает это сам, без агентов-помощников" : "В этом чате нет агентов-помощников",
+  spentBy: (isCrew) => isCrew ? "Эти агенты" : "Этот чат",
+  shareUsed: (pct) => `${pct} от 5-часового лимита`,
+  saysNow: "Сейчас",
+  saysFound: "Итог",
+  saysStopped: "Остановился на",
+  agentShare: (pct) => `доля этого агента в 5-часовом лимите ${pct}`,
   message: "Сообщение",
   send: "отправить",
   stop: "Остановить",
@@ -340,9 +350,6 @@ const ru = {
   stopRefused: "Остановка отклонена",
   stopFailed: "Не удалось остановить агента",
   allDone: "Всё готово",
-  liveCount: (n) => `работают: ${n}`,
-  endedCount: (n) => `завершено: ${n}`,
-  plannedCount: (n) => `в плане: ${n}`,
   notDelivered: (reason) => `Не доставлено: ${reason}`,
   chats: {
     title: "Другие чаты",
@@ -363,8 +370,7 @@ const ru = {
     left: (app) => `помощник Claude завершился; ${app} при последней проверке ещё работал`
   },
   crab: {
-    moods: { sleeping: "спит", working: "работает", happy: "доволен", worried: "волнуется" },
-    level: (n) => `Ур ${n}`
+    moods: { sleeping: "спит", working: "работает", happy: "доволен", worried: "волнуется" }
   }
 };
 
@@ -379,14 +385,27 @@ const suffixed = (name, pick) => {
 };
 const accusative = (name) => suffixed(name, (vowel) => HARMONY[vowel] ?? "i");
 const dative = (name) => suffixed(name, (vowel) => BACK.includes(vowel) ? "a" : "e");
+const ONES = ["", "i", "si", "ü", "ü", "i", "sı", "si", "i", "u"];
+const TENS = ["", "u", "si", "u", "ı", "si", "ı", "i", "i", "ı"];
+const HUNDRED = 100;
+const TEN = 10;
+const ofThem = (n) => {
+  const suffix = n % TEN ? ONES[n % TEN] : n % HUNDRED ? TENS[Math.floor(n % HUNDRED / TEN)] : "ü";
+  return `${n}'${suffix}`;
+};
+const STATES$1 = [["running", "çalışıyor"], ["done", "bitti"], ["failed", "durdu"]];
+const crewSay = (c) => {
+  const parts = STATES$1.filter(([key]) => c[key] > 0);
+  if (parts.length === 1)
+    return c.total === 1 ? `1 ajan ${parts[0][1]}` : `${c.total} ajanın hepsi ${parts[0][1]}`;
+  return `${c.total} ajandan ${parts.map(([key, word]) => `${ofThem(c[key])} ${word}`).join(", ")}`;
+};
 const tr = {
   pane: "Ajanlar",
-  command: "Ajanlar panelini aç/kapat: çalışan, biten ve planlı yardımcı ajanlar; ilerleme, maliyet, zaman çizelgesi, sessiz ajan uyarısı; mesaj, durdur ve yeni görev",
+  command: "Ajanlar panelini aç/kapat: kim ne yapıyor, bitenler ne buldu; süre ve maliyet, sessiz ajan uyarısı; mesaj, durdur ve yeni görev",
   cost: "Maliyet",
   tokens: "Token",
   time: "Süre",
-  collapse: "Daralt",
-  expand: "Genişlet",
   running: "Çalışıyor",
   finished: "Bitti",
   planned: "Planlı",
@@ -398,7 +417,6 @@ const tr = {
   failed: "hata",
   aborted: "durduruldu",
   tokensWord: "token",
-  agentsCount: "ajan",
   isRunning: "çalışıyor",
   isFinished: "bitti",
   isPlanned: "planlı",
@@ -421,8 +439,6 @@ const tr = {
   brief: "Görev",
   history: "İş geçmişi",
   context: "hafıza",
-  limit: "5 saatlik hak",
-  limitTile: "5 saatlik haktan",
   kinds: { read: "okuma", edit: "düzenleme", run: "komut", agent: "ajan", other: "diğer" },
   efforts: { low: "az düşünme", medium: "orta düşünme", high: "derin düşünme", xhigh: "çok derin düşünme", max: "en derin düşünme" },
   cheerFailed: "(×_×) olmadı",
@@ -435,10 +451,8 @@ const tr = {
   doing: { read: "Okuyor", edit: "Düzenliyor", run: "Komut çalıştırıyor", agent: "Ajanla çalışıyor", other: "Araç kullanıyor" },
   files: "Dokunduğu dosyalar",
   moreFiles: (n) => `+${n} dosya daha`,
-  showAll: "Tamamını göster",
-  showLess: "Kısalt",
+  showAll: "Görevin tamamı",
   ago: (span) => `${span} önce`,
-  timeline: "Zaman çizelgesi",
   now: "şimdi",
   look: "Bak",
   failedNow: "hata verdi",
@@ -455,8 +469,7 @@ const tr = {
   sources: { "built-in": "yerleşik", plugin: "eklenti", project: "proje", user: "kullanıcı" },
   shareOf: (share) => `5 saatlik kullanım hakkının ≈%${share} kadarı`,
   earlier: (n) => `${n} önceki adım gizli`,
-  logOpen: (n) => `Tüm adımları göster (${n})`,
-  logClose: "Kaydı kapat",
+  logOpen: "Tüm adımlar",
   log: "Adım adım kayıt",
   because: "Neden",
   after: (list) => `${list} sonrası`,
@@ -522,6 +535,14 @@ const tr = {
   launched: (name) => `${name} işe koyuldu`,
   denied: (reason) => `Reddedildi: ${reason}`,
   decimal: ",",
+  crewSay,
+  soloSay: (isRunning) => isRunning ? "Claude bu işi kendisi yapıyor, yardımcı ajan yok" : "Bu sohbette yardımcı ajan yok",
+  spentBy: (isCrew) => isCrew ? "Bu ajanlar" : "Bu sohbet",
+  shareUsed: (pct) => `5 saatlik kullanım hakkından ${pct}`,
+  saysNow: "Şimdi",
+  saysFound: "Sonuç",
+  saysStopped: "Kaldığı adım",
+  agentShare: (pct) => `bu ajanın 5 saatlik haktan payı ${pct}`,
   message: "Mesaj",
   send: "gönder",
   stop: "Durdur",
@@ -530,9 +551,6 @@ const tr = {
   stopRefused: "Durdurma reddedildi",
   stopFailed: "Bu ajan durdurulamadı",
   allDone: "Hepsi bitti",
-  liveCount: (n) => `${n} çalışıyor`,
-  endedCount: (n) => `${n} bitti`,
-  plannedCount: (n) => `${n} planlı`,
   notDelivered: (reason) => `İletilemedi: ${reason}`,
   chats: {
     title: "Diğer sohbetler",
@@ -553,8 +571,7 @@ const tr = {
     left: (app) => `Claude yardımcısı ayrıldı; ${app} son görüldüğünde hâlâ çalışıyordu`
   },
   crab: {
-    moods: { sleeping: "uyuyor", working: "çalışıyor", happy: "mutlu", worried: "endişeli" },
-    level: (n) => `Sv ${n}`
+    moods: { sleeping: "uyuyor", working: "çalışıyor", happy: "mutlu", worried: "endişeli" }
   }
 };
 
@@ -582,7 +599,7 @@ const TARGET_MAX = 40;
 const KILO = 1000;
 const MEGA = 1e6;
 const COST_WIDE = 10;
-const SECOND$5 = 1000;
+const SECOND$4 = 1000;
 const MINUTE_S = 60;
 const HOUR_S = 3600;
 const EM_NARROW = 0.3;
@@ -613,25 +630,6 @@ const fitText = (s, size, maxW) => {
   }
   return out + "…";
 };
-const fitStart = (s, size, maxW) => {
-  if (textWidth(s, size) <= maxW)
-    return s;
-  const chars = [...s];
-  while (chars.length && textWidth("…" + chars.join(""), size) > maxW)
-    chars.shift();
-  return chars.length ? "…" + chars.join("") : "";
-};
-const MONO_EM$1 = 0.62;
-const monoWidth = (s, size) => [...s].length * MONO_EM$1 * size;
-const fitMono = (s, opts) => {
-  const room = Math.floor(opts.maxW / (MONO_EM$1 * opts.size));
-  const chars = [...s];
-  if (chars.length <= room)
-    return s;
-  if (room < 2)
-    return "";
-  return opts.isFromStart ? "…" + chars.slice(-(room - 1)).join("") : chars.slice(0, room - 1).join("") + "…";
-};
 const fixed = (n, digits) => n.toFixed(digits).replace(".", t().decimal);
 const fmtTokens = (n) => {
   if (n >= MEGA)
@@ -642,7 +640,7 @@ const fmtTokens = (n) => {
 };
 const fmtCost = (usd) => `$${usd < COST_WIDE ? fixed(usd, 2) : fixed(usd, 1)}`;
 const fmtTime = (ms) => {
-  const s = Math.max(0, Math.round(ms / SECOND$5));
+  const s = Math.max(0, Math.round(ms / SECOND$4));
   const h = Math.floor(s / HOUR_S);
   const m = Math.floor(s % HOUR_S / MINUTE_S);
   const ss = String(s % MINUTE_S).padStart(2, "0");
@@ -2034,7 +2032,6 @@ const effortTierOf = (effort = "") => Object.hasOwn(EFFORT_TIER, effort) ? EFFOR
 const tierOf = (a) => savvyTierOf(a.type) ?? effortTierOf(a.effort) ?? "other";
 const costumeOf = (a) => savvyTierOf(a.type) ?? (a.type === "Explore" ? "explore" : tierOf(a));
 const effortWord = (effort = "") => t().efforts[effort] ?? effort;
-const tierWordOf = (a) => savvyTierOf(a.type) ?? (effortTierOf(a.effort) ? effortWord(a.effort) : a.type);
 const plannedTierOf = (tier) => Object.hasOwn(TIER_MODEL, tier) ? tier : "other";
 
 const INK$1 = "#1F1E1D";
@@ -2185,7 +2182,6 @@ const crab$4 = (x, y, opts) => {
 };
 
 const FONT = "-apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,system-ui,sans-serif";
-const MONO = "ui-monospace,'SF Mono',Menlo,monospace";
 const NEUTRALS = {
   t: ["#1C1B19", "#F0EEE8"],
   s: ["#4F4B44", "#C2BEB4"],
@@ -2233,21 +2229,13 @@ const snoozeSvg = (x, y, scale) => {
   return z(SNOOZE$1.x1, SNOOZE$1.y1, big) + z(SNOOZE$1.x2, SNOOZE$1.y2, small);
 };
 const homeCrab = (x, y, opts) => {
-  const { mood, isMoving } = opts.home;
-  const body = crab$4(x, y, { costume: "other", look: HOME_LOOK, mood, isWalking: isMoving && mood === "working", scale: opts.scale });
+  const { mood } = opts.home;
+  const body = crab$4(x, y, { costume: "other", look: HOME_LOOK, mood, scale: opts.scale });
   return mood === "sleeping" ? body + snoozeSvg(x, y, opts.scale) : body;
-};
-const LEVEL_PILL = { h: 16, padX: 7, size: 10 };
-const BOLD$6 = 1.06;
-const levelWidth = (text) => Math.ceil(textWidth(text, LEVEL_PILL.size) * BOLD$6 + LEVEL_PILL.padX * 2);
-const levelPill = (text, x, y) => {
-  const w = levelWidth(text);
-  const r = (LEVEL_PILL.h - 1) / 2;
-  return `<rect class="chip ln" x="${x + 0.5}" y="${y + 0.5}" width="${w - 1}" height="${LEVEL_PILL.h - 1}" rx="${r}" stroke-width="1"/><text class="s" x="${x + w / 2}" y="${y + LEVEL_PILL.h / 2 + LEVEL_PILL.size * 0.35}" text-anchor="middle" font-family="${FONT}" font-size="${LEVEL_PILL.size}" font-weight="600" font-variant-numeric="tabular-nums">${xml(text)}</text>`;
 };
 const FACES = { sleeping: "(-_-) zz", working: "(•_•)", happy: "(^_^)", worried: "(°_°;)" };
 
-const GAP$2 = 3;
+const GAP$1 = 3;
 const MIN_SEG = 6;
 const classOf = (view, i) => {
   const ok = view.done - view.failed;
@@ -2274,23 +2262,23 @@ const meterSvg = (view, track) => {
   const units = view.units;
   if (units < 1)
     return rect(track, { x: track.x, w: track.w, cls: "k" });
-  const seg = (track.w - GAP$2 * (units - 1)) / units;
+  const seg = (track.w - GAP$1 * (units - 1)) / units;
   if (seg < MIN_SEG)
     return solid(view, track);
   return Array.from({ length: units }, (_, i) => {
-    const x = track.x + i * (seg + GAP$2);
+    const x = track.x + i * (seg + GAP$1);
     const cls = classOf(view, i);
     return cls === "f-edit" ? running(track, x, seg) : rect(track, { x, w: seg, cls });
   }).join("");
 };
 
 const BAND_H = 26;
-const METER$1 = { w: 96, h: 6, boxH: 10 };
+const METER = { w: 96, h: 6, boxH: 10 };
 const CRAB$3 = { w: 24, y: 2, scale: 0.8 };
 const bandMeterSvg = (view) => ({
-  source: paneSvg(METER$1.w, METER$1.boxH, meterSvg(view, { x: 0, y: (METER$1.boxH - METER$1.h) / 2, w: METER$1.w, h: METER$1.h })),
-  width: METER$1.w,
-  height: METER$1.boxH
+  source: paneSvg(METER.w, METER.boxH, meterSvg(view, { x: 0, y: (METER.boxH - METER.h) / 2, w: METER.w, h: METER.h })),
+  width: METER.w,
+  height: METER.boxH
 });
 const bandCrabSvg = (mood) => ({
   source: paneSvg(CRAB$3.w, BAND_H, crab$4(0, CRAB$3.y, { costume: "other", look: HOME_LOOK, mood, scale: CRAB$3.scale })),
@@ -2298,11 +2286,11 @@ const bandCrabSvg = (mood) => ({
   height: BAND_H
 });
 
-const SECOND$4 = 1000;
-const MINUTE$4 = 60 * SECOND$4;
-const HEARTBEAT_MS = 30 * SECOND$4;
-const SCAN_MS = 5 * SECOND$4;
-const STALE_MS = 2 * MINUTE$4;
+const SECOND$3 = 1000;
+const MINUTE$3 = 60 * SECOND$3;
+const HEARTBEAT_MS = 30 * SECOND$3;
+const SCAN_MS = 5 * SECOND$3;
+const STALE_MS = 2 * MINUTE$3;
 const KEY_PREFIX = "sessions/";
 const TITLE_MAX = 40;
 const SECRET_LIKE = /\b(?=[A-Za-z0-9_\-]*\d)(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{20,}\b/g;
@@ -2362,7 +2350,7 @@ const agentsIn = (value, now) => (Array.isArray(value) ? value.filter(isShared) 
   id: a.id,
   name: a.name,
   title: a.title,
-  minutes: Math.max(0, Math.floor((now - a.startedAt) / MINUTE$4)),
+  minutes: Math.max(0, Math.floor((now - a.startedAt) / MINUTE$3)),
   costUsd: Number.isFinite(a.costUsd) ? Number(a.costUsd) : 0
 }));
 const isStale = (beat, now) => now - beat.at > STALE_MS;
@@ -2376,7 +2364,7 @@ function scanOf(entries, own, now) {
       gone.push(key);
       continue;
     }
-    const minutes = Math.max(0, Math.floor((now - value.since) / MINUTE$4));
+    const minutes = Math.max(0, Math.floor((now - value.since) / MINUTE$3));
     const agents = agentsIn(value.agents, now);
     chats.push({ id: key.slice(KEY_PREFIX.length), project: value.project, title: value.title, state: value.state, minutes, ...agents.length > 0 ? { agents } : {} });
   }
@@ -2439,7 +2427,7 @@ const plannedOf = (f, list) => {
 };
 
 const NEAR_DONE = 0.99;
-const PERCENT$2 = 100;
+const PERCENT = 100;
 const partialOf = (a) => {
   if (a.status !== "running")
     return null;
@@ -2565,7 +2553,7 @@ function deriveJob(input) {
 const percentText = (view) => {
   if (view.ratio === null)
     return "—";
-  const n = Math.max(1, Math.round(view.ratio * PERCENT$2));
+  const n = Math.max(1, Math.round(view.ratio * PERCENT));
   return `${view.isEstimate ? "~" : ""}${t().pct(n)}`;
 };
 const joinJob = (prev, id, at, asked) => {
@@ -2597,7 +2585,7 @@ function isSame(a, b) {
 
 const SEP = " · ";
 const isOwnOpen = (value) => typeof value === "object" && value !== null && value.pane === HUB_PANE;
-const toneOf$1 = (view) => {
+const toneOf = (view) => {
   if (!view)
     return "idle";
   if (!view.isFinished)
@@ -2621,14 +2609,14 @@ function jobWords(view, running) {
   return `${t().hubCrew(view.active, ended)}${failed}`;
 }
 const LIVE_LINES = 3;
-const LABEL_MAX$1 = 160;
+const LABEL_MAX = 160;
 const COST_MIN = 0.005;
 const hubLiveOf = (agents) => {
   const running = [...agents.filter((a) => isRunning(a) && isMain(a)), ...crewOf$1(agents).filter(isRunning)];
   if (running.length === 0)
     return;
   const lines = running.slice(0, LIVE_LINES).map((a) => ({
-    label: clip$2(isMain(a) && a.lastPlain || a.description || a.type, LABEL_MAX$1),
+    label: clip$2(isMain(a) && a.lastPlain || a.description || a.type, LABEL_MAX),
     since: a.startedAt,
     ...a.costUsd >= COST_MIN ? { value: fmtCost(a.costUsd) } : {}
   }));
@@ -2638,7 +2626,7 @@ const hubCardOf = (src) => {
   const view = deriveJob({ flow: src.flow, agents: src.agents, job: src.job, tasks: src.tasks });
   const others = { waiting: waitingOf(src.chats).length, working: quietOf(src.chats).filter((chat) => chat.state === "working").length };
   const live = hubLiveOf(src.agents);
-  const tone = !view && (others.working > 0 || live !== undefined) ? "live" : toneOf$1(view);
+  const tone = !view && (others.working > 0 || live !== undefined) ? "live" : toneOf(view);
   return { detail: hubDetailOf(view, crewOf$1(src.agents).filter(isRunning).length, others), tone, ...live ? { live } : {} };
 };
 const isShowing = (card, shown) => card.detail === shown.detail && card.tone === shown.tone && isSame(card.live, shown.live);
@@ -2734,12 +2722,10 @@ function isOffStage(value, pane) {
 }
 const shownOf = (pane, at) => ({ pane, at });
 
-const MINUTE$3 = 60 * 1000;
-const REST_MS = 10 * MINUTE$3;
-const LEVELS = [10, 50, 200, 1000];
+const MINUTE$2 = 60 * 1000;
+const REST_MS = 10 * MINUTE$2;
 const TURNS_KEY = "crab/turns";
 const restingCrab = (turns) => ({ mood: "sleeping", turns, endedAt: 0 });
-const levelOf = (turns) => 1 + LEVELS.filter((threshold) => turns >= threshold).length;
 const started = (crab) => ({ ...crab, mood: "working" });
 const ended = (crab, end) => {
   const isAnswer = end.reason === "answer";
@@ -2752,7 +2738,7 @@ const rested = (crab, now) => {
 const isIdleMood = (mood) => mood !== "working";
 const turnsFrom = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
 
-const FILL$1 = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
+const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
 const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
 const HAS_DONE = /\bdata-m-done\b/;
 const WIDTH = /\swidth="([\d.]+)"/;
@@ -2766,11 +2752,11 @@ function withClass(tag, name, extra = "") {
   return tagged.replace(/\s*\/?>$/, `${extra}$&`);
 }
 function slideFills(before, now) {
-  const old = before.match(FILL$1) ?? [];
-  if (old.length !== (now.match(FILL$1) ?? []).length)
+  const old = before.match(FILL) ?? [];
+  if (old.length !== (now.match(FILL) ?? []).length)
     return now;
   let index = 0;
-  return now.replace(FILL$1, (tag) => {
+  return now.replace(FILL, (tag) => {
     const was = old[index++];
     const from = was === undefined ? 0 : widthOf$1(was);
     const to = widthOf$1(tag);
@@ -2987,14 +2973,14 @@ const wordsW = (s) => Math.ceil(textWidth(s, TYPE_PX) * SLACK);
 const buttonW = (label) => wordsW(label) + BUTTON_PAD;
 const valueText = (chip) => [chip.value, chip.note ?? ""].filter(Boolean).join(" · ");
 const valueW = (chip) => Math.max(wordsW(valueText(chip)), wordsW(valueText({ ...chip, value: chip.widest ?? chip.value })));
-const chipWidth$1 = (chip) => buttonW(chip.label) + valueW(chip);
+const chipWidth = (chip) => buttonW(chip.label) + valueW(chip);
 
 const withoutNote = (slot) => {
   const { note: _dropped, ...chip } = slot.chip;
   return slot.isNoteKept === true ? slot : { ...slot, chip };
 };
 const drawingOf = (slot) => slot.art?.[slot.tier ?? "full"];
-const fitW = (slot) => drawingOf(slot)?.width ?? (slot.chip.value === "" ? buttonW(slot.chip.label) : chipWidth$1(slot.chip));
+const fitW = (slot) => drawingOf(slot)?.width ?? (slot.chip.value === "" ? buttonW(slot.chip.label) : chipWidth(slot.chip));
 const rowW = (row) => row.reduce((sum, slot) => sum + fitW(slot), 0) + FACT_GAP * Math.max(0, row.length - 1);
 function trimmed(slots, width) {
   let row = rowW(slots) > width ? slots.map(withoutNote) : [...slots];
@@ -3058,7 +3044,7 @@ function factOf(ui, slot) {
       justifyContent: "center"
     }, h(Button, {
       key: `savvy-chip-press-${id}`,
-      label: BLANK$1.repeat(TEAM_CELLS),
+      label: BLANK.repeat(TEAM_CELLS),
       plain: true,
       onPress: slot.press
     })));
@@ -3082,7 +3068,7 @@ function factOf(ui, slot) {
     ...tone === undefined ? {} : { color: INK[tone] }
   }, valueText(slot.chip))));
 }
-const BLANK$1 = "ㅤ";
+const BLANK = "ㅤ";
 const TEAM_CELLS = 3;
 function planLine(ui, steps, onPress) {
   const plan = planWords(steps);
@@ -3132,14 +3118,14 @@ function factsRow(ui, row) {
 const HISTORY_MAX = 150;
 const READ = ["Read", "Grep", "Glob", "LS", "WebFetch", "WebSearch", "NotebookRead"];
 const EDIT = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
-const RUN$1 = ["Bash", "BashOutput", "KillShell", "Monitor"];
+const RUN = ["Bash", "BashOutput", "KillShell", "Monitor"];
 const AGENT = ["Agent", "Task", "SendMessage"];
 const kindOf = (tool) => {
   if (READ.includes(tool))
     return "read";
   if (EDIT.includes(tool))
     return "edit";
-  if (RUN$1.includes(tool))
+  if (RUN.includes(tool))
     return "run";
   return AGENT.includes(tool) ? "agent" : "other";
 };
@@ -3177,7 +3163,7 @@ const closeEvent = (a, facts) => {
 const SCENE_H = 84;
 const BASE = 60;
 const STEP = 8;
-const RADIUS$1 = 12;
+const RADIUS = 12;
 const FADE_END = 8;
 const groundY = (x) => BASE + 4 * Math.sin(x / 61 + 1.3) + 2.2 * Math.sin(x / 23 + 0.4);
 const hillY = (x) => BASE - 12 + 6 * Math.sin(x / 97 + 0.2) + 3 * Math.sin(x / 41 + 2);
@@ -3319,25 +3305,25 @@ function landOf(width, sky) {
   const { phase } = sky;
   const under = (y) => `${curve(y, 0, width)}L${width} ${SCENE_H}L0 ${SCENE_H}Z`;
   const fadeOut = `<stop offset="0" stop-color="#fff"/><stop offset=".66" stop-color="#fff" stop-opacity=".6"/><stop offset=".9" stop-color="#fff" stop-opacity="0"/>`;
-  const defs = `<defs><clipPath id="win"><rect width="${width}" height="${SCENE_H}" rx="${RADIUS$1}"/></clipPath><linearGradient id="skf" x1="0" y1="0" x2="0" y2="1">${fadeOut}</linearGradient><mask id="skm"><rect width="${width}" height="${SCENE_H}" fill="url(#skf)"/></mask><linearGradient id="skc" x1="0" y1="0" x2="0" y2="1"><stop class="s0" offset="0"/><stop class="s1" offset=".72"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="currentColor" stop-opacity=".5"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient><linearGradient id="fogg" x1="0" y1="0" x2="0" y2="1"><stop class="fg" offset="0" stop-opacity="0"/><stop class="fg" offset=".55"/><stop class="fg" offset="1" stop-opacity="0"/></linearGradient><linearGradient id="sof" gradientUnits="userSpaceOnUse" x1="0" y1="${BASE - 6}" x2="0" y2="${SCENE_H - FADE_END}"><stop class="sg" offset="0"/><stop class="sg" offset="1" stop-opacity="0"/></linearGradient></defs>`;
+  const defs = `<defs><clipPath id="win"><rect width="${width}" height="${SCENE_H}" rx="${RADIUS}"/></clipPath><linearGradient id="skf" x1="0" y1="0" x2="0" y2="1">${fadeOut}</linearGradient><mask id="skm"><rect width="${width}" height="${SCENE_H}" fill="url(#skf)"/></mask><linearGradient id="skc" x1="0" y1="0" x2="0" y2="1"><stop class="s0" offset="0"/><stop class="s1" offset=".72"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="currentColor" stop-opacity=".5"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient><linearGradient id="fogg" x1="0" y1="0" x2="0" y2="1"><stop class="fg" offset="0" stop-opacity="0"/><stop class="fg" offset=".55"/><stop class="fg" offset="1" stop-opacity="0"/></linearGradient><linearGradient id="sof" gradientUnits="userSpaceOnUse" x1="0" y1="${BASE - 6}" x2="0" y2="${SCENE_H - FADE_END}"><stop class="sg" offset="0"/><stop class="sg" offset="1" stop-opacity="0"/></linearGradient></defs>`;
   const decor = decorOf(width);
   const air = `<g mask="url(#skm)"><rect class="sky" width="${width}" height="${SCENE_H}" fill="url(#skc)"/>${heavens(sky, width)}<path class="hill" d="${under(farY)}"/><path class="hill2" d="${under(hillY)}"/>${pines(width)}</g>`;
   const ground = `<path d="${under(groundY)}" fill="url(#sof)"/>${specks(width)}<path class="turf" d="${curve(groundY, 0, width)}" fill="none" stroke-width="1.5" stroke-linecap="round"/>`;
   return { open: `${landCss(phase)}${defs}<g clip-path="url(#win)">${air}${ground}`, back: decor.back, front: decor.front + (sky.weather === "fog" ? fog(width) : "") + falling(sky.weather, width), close: "</g>" };
 }
 
-const SECOND$3 = 1000;
-const MINUTE$2 = 60 * SECOND$3;
-const HOUR$1 = 60 * MINUTE$2;
-const QUIET_MS = 2 * MINUTE$2;
-const LONG_TOOL_MS = 15 * MINUTE$2;
-const FAILURE_FRESH_MS = 10 * MINUTE$2;
+const SECOND$2 = 1000;
+const MINUTE$1 = 60 * SECOND$2;
+const HOUR$1 = 60 * MINUTE$1;
+const QUIET_MS = 2 * MINUTE$1;
+const LONG_TOOL_MS = 15 * MINUTE$1;
+const FAILURE_FRESH_MS = 10 * MINUTE$1;
 const roughSpan = (ms) => {
   const s = t();
-  if (ms < MINUTE$2)
-    return s.seconds(Math.floor(ms / SECOND$3));
+  if (ms < MINUTE$1)
+    return s.seconds(Math.floor(ms / SECOND$2));
   if (ms < HOUR$1)
-    return s.minutes(Math.floor(ms / MINUTE$2));
+    return s.minutes(Math.floor(ms / MINUTE$1));
   return s.hours(Math.floor(ms / HOUR$1));
 };
 function stuckOf(a, at) {
@@ -3369,13 +3355,13 @@ function attentionOf(list, at) {
 
 const WORKING_MS = 10 * 60000;
 const TEAM_W = { full: 208, bare: 112, face: 40 };
-const PAD$2 = 12;
-const GAP$1 = 6;
+const PAD$1 = 12;
+const GAP = 6;
 const BASELINE = 18.5;
-const NAME_SIZE$1 = 13;
+const NAME_SIZE = 13;
 const SIDE_SIZE = 11.5;
 const NAME_MAX = 64;
-const BOLD$5 = 1.14;
+const BOLD$1 = 1.14;
 const FACE = { r: 7.5, size: 9.5 };
 const DOT = { r: 2.75, off: 5.5 };
 const CRAB$2 = ["X.....X", "XX...XX", ".XXXXX.", "XXXXXXX", ".X.X.X."];
@@ -3409,7 +3395,7 @@ function teamFrom(value) {
 }
 const put = (ink, svg, w) => {
   ink.out.push(svg);
-  ink.x += w + GAP$1;
+  ink.x += w + GAP;
 };
 const text = (o, x) => `<text class="${o.cls}" x="${x.toFixed(1)}" y="${BASELINE}" font-family="${FONT}" font-size="${o.size}"${o.isBold === true ? ' font-weight="600"' : ""}>${xml(o.s)}</text>`;
 function face(ink, o) {
@@ -3421,8 +3407,8 @@ function face(ink, o) {
   put(ink, disc + letter + dot, FACE.r * 2);
 }
 function name(ink, o) {
-  const s = fitText(o.s, NAME_SIZE$1, NAME_MAX / BOLD$5);
-  put(ink, text({ cls: o.cls, s, size: NAME_SIZE$1, isBold: true }, ink.x), Math.ceil(textWidth(s, NAME_SIZE$1) * BOLD$5));
+  const s = fitText(o.s, NAME_SIZE, NAME_MAX / BOLD$1);
+  put(ink, text({ cls: o.cls, s, size: NAME_SIZE, isBold: true }, ink.x), Math.ceil(textWidth(s, NAME_SIZE) * BOLD$1));
 }
 function crab$3(ink) {
   const top = (CHIP_H - CRAB$2.length * PIXEL.pitch) / 2;
@@ -3431,7 +3417,7 @@ function crab$3(ink) {
 }
 const SIDE_MIN = 24;
 function side(ink, o) {
-  const room = o.width - PAD$2 - ink.x;
+  const room = o.width - PAD$1 - ink.x;
   if (room < SIDE_MIN)
     return;
   put(ink, text({ cls: o.cls, s: fitText(o.s, SIDE_SIZE, room), size: SIDE_SIZE }, ink.x), room);
@@ -3445,7 +3431,7 @@ function talkOf(team, now) {
 }
 function presence(team, o) {
   const [mate, ...others] = team.mates;
-  const ink = { x: PAD$2, out: [] };
+  const ink = { x: PAD$1, out: [] };
   const working = isWorking(mate.at, o.now);
   const ago = t().ago(roughSpan(Math.max(0, o.now - mate.at)));
   face(ink, { name: mate.name, isWorking: working });
@@ -3453,7 +3439,7 @@ function presence(team, o) {
     name(ink, { s: mate.name, cls: "t" });
   const more = `+${others.length}`;
   if (o.tier !== "face" && others.length > 0)
-    put(ink, text({ cls: "s", s: more, size: SIDE_SIZE, isBold: true }, ink.x), Math.ceil(textWidth(more, SIDE_SIZE) * BOLD$5) + GAP$1);
+    put(ink, text({ cls: "s", s: more, size: SIDE_SIZE, isBold: true }, ink.x), Math.ceil(textWidth(more, SIDE_SIZE) * BOLD$1) + GAP);
   if (o.tier === "full")
     side(ink, { s: working ? mate.branch ?? t().stripTeam.working : ago, cls: "m", width: TEAM_W.full });
   const said = working ? t().stripTeam.isWorking(mate.name) : t().stripTeam.worked(mate.name, ago);
@@ -3462,7 +3448,7 @@ function presence(team, o) {
 }
 function message(last, o) {
   const { tier } = o;
-  const ink = { x: PAD$2, out: [] };
+  const ink = { x: PAD$1, out: [] };
   face(ink, { name: last.name, isNew: tier !== "full" });
   if (tier !== "face")
     name(ink, { s: last.name, cls: tier === "full" ? "t" : "f-edit" });
@@ -3488,7 +3474,7 @@ const MATE_LOOK = { shell: "#A8A29A", eyes: "dot", name: "" };
 const MATE_W = 30;
 const FEET = 26;
 const SPEECH = { h: 16, size: 10, pad: 6, gap: 4, max: 240, min: 72, tail: 12, lift: 3 };
-const BOLD$4 = 1.14;
+const BOLD = 1.14;
 const EDGE$1 = 4;
 function mateX(g) {
   const gaps = g.at.slice(1).map((x, i) => (x + (g.at[i] ?? x)) / 2);
@@ -3498,15 +3484,15 @@ function mateX(g) {
 const mark = (x) => CRAB$2.flatMap((row, r) => [...row].flatMap((c, i) => c === "X" ? [`<rect class="f-edit" x="${(x + i * PIXEL.pitch).toFixed(1)}" y="${(4 + r * PIXEL.pitch).toFixed(1)}" width="${PIXEL.cell}" height="${PIXEL.cell}"/>`] : [])).join("");
 const MARK_W = Math.max(...CRAB$2.map((row) => row.length)) * PIXEL.pitch;
 const widthOf = (said, maxW) => {
-  const lead = said.name === "" ? 0 : textWidth(said.name, SPEECH.size) * BOLD$4 + SPEECH.gap;
+  const lead = said.name === "" ? 0 : textWidth(said.name, SPEECH.size) * BOLD + SPEECH.gap;
   const want = SPEECH.pad * 2 + lead + (said.isAgent ? MARK_W + SPEECH.gap : 0) + textWidth(said.text, SPEECH.size);
   const w = Math.ceil(Math.min(SPEECH.max, maxW, want));
   return w < SPEECH.min ? 0 : w;
 };
 function words(said, w) {
   const y = SPEECH.h / 2 + SPEECH.size * 0.36;
-  const name = said.name === "" ? "" : fitText(said.name, SPEECH.size, w / 3 / BOLD$4);
-  const nameW = name === "" ? 0 : textWidth(name, SPEECH.size) * BOLD$4 + SPEECH.gap;
+  const name = said.name === "" ? "" : fitText(said.name, SPEECH.size, w / 3 / BOLD);
+  const nameW = name === "" ? 0 : textWidth(name, SPEECH.size) * BOLD + SPEECH.gap;
   const markAt = SPEECH.pad + nameW;
   const textAt = markAt + (said.isAgent ? MARK_W + SPEECH.gap : 0);
   const text = fitText(said.text, SPEECH.size, w - textAt - SPEECH.pad);
@@ -3581,7 +3567,7 @@ const SCENE_CSS = `<style>
 @keyframes wave{50%{transform:skewY(-9deg) scaleX(.88)}}
 </style>`;
 
-const PAD$1 = 14;
+const PAD = 14;
 const EDGE = 36;
 const PATH_LIFT = 8;
 const GRID$1 = { w: 30, feet: 26 };
@@ -3599,15 +3585,15 @@ const standIndexOf = (steps) => {
   return next >= 0 ? next : steps.length - 1;
 };
 function layoutOf$1(spec) {
-  const x0 = PAD$1 + EDGE;
-  const x1 = Math.max(x0, spec.width - PAD$1 - EDGE);
+  const x0 = PAD + EDGE;
+  const x1 = Math.max(x0, spec.width - PAD - EDGE);
   const last = spec.steps.length - 1;
   const at = spec.steps.map((_, i) => last <= 0 ? (x0 + x1) / 2 : x0 + (x1 - x0) * i / last);
   const standIndex = standIndexOf(spec.steps);
   return { x0, x1, at, stand: Math.round(at[standIndex] ?? x0), standIndex };
 }
 const titled = (title, body) => `<title>${xml(title)}</title>${body}`;
-const markOf = (step, isCurrent) => {
+const markOf$1 = (step, isCurrent) => {
   if (isDone(step))
     return '<circle class="f-ok" r="3.5"/>';
   if (isCurrent)
@@ -3620,7 +3606,7 @@ const stone = (step, i, lay) => {
   const pips = crew.map((a, k) => `<rect x="${((k - (crew.length - 1) / 2) * PIPS.step - PIPS.size / 2).toFixed(1)}" y="${PIPS.y}" width="${PIPS.size}" height="${PIPS.size}" rx=".6" fill="${a.shell}"/>`).join("");
   const names = (step.crew ?? []).map((a) => a.name).join(", ");
   const said = names === "" ? t().stripStep(i + 1, step.subject) : `${t().stripStep(i + 1, step.subject)} · ${names}`;
-  const body = `<circle r="9" fill="transparent"/>${markOf(step, i === lay.standIndex)}${pips}`;
+  const body = `<circle r="9" fill="transparent"/>${markOf$1(step, i === lay.standIndex)}${pips}`;
   return `<g transform="translate(${x.toFixed(1)},${(groundY(x) + PATH_LIFT).toFixed(1)})"><g class="st">${titled(said, body)}</g></g>`;
 };
 const goal = (x, isReached) => `<g transform="translate(${x.toFixed(1)},${groundY(x).toFixed(1)})" shape-rendering="crispEdges"><rect class="m" x="0" y="-17" width="1.5" height="17"/><g class="wave"><rect class="${isReached ? "f-ok" : "m"}" x="1.5" y="-17" width="8" height="5.5"/></g></g>`;
@@ -3693,16 +3679,16 @@ function sceneSvg(spec) {
 }
 
 const NO_TALLY = { tokens: 0, busyMs: 0, turns: 0, lastCost: 0, costBefore: 0 };
-const SECOND$2 = 1000;
-const MINUTE$1 = 60;
-const HOUR = 60 * MINUTE$1;
+const SECOND$1 = 1000;
+const MINUTE = 60;
+const HOUR = 60 * MINUTE;
 const spanText = (ms) => {
-  const s = Math.round(ms / SECOND$2);
+  const s = Math.round(ms / SECOND$1);
   const words = t();
   if (s >= HOUR)
-    return `${words.hours(Math.floor(s / HOUR))} ${words.minutes(Math.floor(s % HOUR / MINUTE$1))}`;
-  if (s >= MINUTE$1)
-    return `${words.minutes(Math.floor(s / MINUTE$1))} ${words.seconds(s % MINUTE$1)}`;
+    return `${words.hours(Math.floor(s / HOUR))} ${words.minutes(Math.floor(s % HOUR / MINUTE))}`;
+  if (s >= MINUTE)
+    return `${words.minutes(Math.floor(s / MINUTE))} ${words.seconds(s % MINUTE)}`;
   return words.seconds(s);
 };
 
@@ -3964,16 +3950,16 @@ function weatherOfText(text) {
 
 const agents$5 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$4 = atom({ plugin: "savvy-progress", key: "flow" }, null);
-const job$4 = atom({ plugin: "savvy-progress", key: "job" }, null);
-const tasks$4 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
+const job$3 = atom({ plugin: "savvy-progress", key: "job" }, null);
+const tasks$3 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
 const now$3 = atom({ plugin: "savvy-progress", key: "now" }, 0);
 const crab$2 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
 const tally$1 = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
-const HOME$1 = { plugin: "savvy-progress", key: "home" };
+const HOME = { plugin: "savvy-progress", key: "home" };
 const TEAM_SHOWN = { plugin: "savvy-progress", key: "teamShown" };
 const DEFAULT_COLS$1 = 100;
 const METER_MIN_COLS = 80;
-const UNKNOWN$1 = "—";
+const UNKNOWN = "—";
 const TERM = { dot: 2, buttons: 20, gaps: 6, titleMin: 8, meterMin: 8, meterMax: 40, segMin: 3 };
 const CELL = {
   ok: { key: "subtle", glyph: "━" },
@@ -4053,7 +4039,7 @@ async function isHubDrawn($) {
   return Array.isArray(drawn) && drawn.includes(HUB_PANE);
 }
 async function askHub($) {
-  await $.state.set(HOME$1, { pane: HUB_PANE, at: await $.clock.now() });
+  await $.state.set(HOME, { pane: HUB_PANE, at: await $.clock.now() });
 }
 async function togglePane($) {
   if (await isHubDrawn($)) {
@@ -4071,7 +4057,7 @@ async function togglePane($) {
 }
 async function dismiss($) {
   await update($, flow$4, () => null);
-  await update($, job$4, (prev) => prev ? { ...prev, isSealed: true, isHidden: true } : prev);
+  await update($, job$3, (prev) => prev ? { ...prev, isSealed: true, isHidden: true } : prev);
 }
 function buttons(ui, $, view) {
   const { Button, Text } = ui;
@@ -4098,7 +4084,7 @@ function buttons(ui, $, view) {
 function desktopBand(ui, $, { view, cols, mood }) {
   const { Box, Svg, Text } = ui;
   const percent = percentText(view);
-  const isPercentShown = percent !== UNKNOWN$1 && !view.isFinished;
+  const isPercentShown = percent !== UNKNOWN && !view.isFinished;
   const meter = (cols || DEFAULT_COLS$1) >= METER_MIN_COLS ? bandMeterSvg(view) : null;
   const face = mood === undefined ? null : bandCrabSvg(mood);
   return h(Box, {
@@ -4202,7 +4188,7 @@ function terminalBand(ui, $, { view, cols, mood }) {
   }, face), buttons(ui, $, view));
 }
 async function viewOf($) {
-  return deriveJob({ flow: await read($, flow$4), agents: await read($, agents$5), job: await read($, job$4), tasks: await read($, tasks$4) });
+  return deriveJob({ flow: await read($, flow$4), agents: await read($, agents$5), job: await read($, job$3), tasks: await read($, tasks$3) });
 }
 function onOpen(on) {
   on("command.run", { command: "agents-info" }, async ($) => {
@@ -4281,7 +4267,7 @@ const stripIo = ($) => ({
   tally: () => read($, tally$1),
   agents: () => read($, agents$5),
   mood: async () => (await read($, crab$2)).mood,
-  home: (value) => $.state.set(HOME$1, value),
+  home: (value) => $.state.set(HOME, value),
   teamShown: {
     read: async () => (await $.state.get(TEAM_SHOWN)).value,
     write: (value) => {
@@ -4386,15 +4372,13 @@ const filesShown = (files) => {
   const latest = [...files].sort((x, y) => y.at - x.at);
   return [...latest.filter((f) => f.edits > 0), ...latest.filter((f) => f.edits === 0)];
 };
-const EXT = /\.([a-z0-9]{1,5})$/i;
-const extOf = (path) => (EXT.exec(path)?.[1] ?? "").toUpperCase();
 
 const tally = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
 const agents$4 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$3 = atom({ plugin: "savvy-progress", key: "flow" }, null);
-const job$3 = atom({ plugin: "savvy-progress", key: "job" }, null);
+const job$2 = atom({ plugin: "savvy-progress", key: "job" }, null);
 const now$2 = atom({ plugin: "savvy-progress", key: "now" }, 0);
-const tasks$3 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
+const tasks$2 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
 const crewRow$1 = atom({ plugin: "savvy-progress", key: "crewRow" }, "");
 const NO_ROW = /^mcp__(ccd_|savvy-progress__)/;
 const limit$2 = atom({ plugin: "savvy-progress", key: "limit" }, null);
@@ -4469,7 +4453,7 @@ function onLaunches(on) {
     if (!e.parentAgentId) {
       const main = (await read($, agents$4)).find((a) => a.isMain === true && a.status === "running")?.description;
       const asked = main === t().mainTask ? undefined : main;
-      await update($, job$3, (prev) => joinJob(prev, id, at, asked));
+      await update($, job$2, (prev) => joinJob(prev, id, at, asked));
     }
     return started;
   });
@@ -4487,11 +4471,11 @@ function onLaunches(on) {
       return result;
     asked = titleOf$1(e.text);
     const list = await read($, agents$4);
-    const before = await read($, job$3);
-    const kept = isSame(sealJob(before, list), before) ? before : await update($, job$3, (prev) => sealJob(prev, list));
-    const open = await read($, tasks$3);
+    const before = await read($, job$2);
+    const kept = isSame(sealJob(before, list), before) ? before : await update($, job$2, (prev) => sealJob(prev, list));
+    const open = await read($, tasks$2);
     if ((!kept || kept.isSealed) && !isSame(openTasks(open), open))
-      await update($, tasks$3, openTasks);
+      await update($, tasks$2, openTasks);
     if ((await read($, flow$3))?.isFinished)
       await update($, flow$3, (f) => f?.isFinished ? null : f);
     return result;
@@ -4525,7 +4509,7 @@ function onActivity(on) {
     if (agentId)
       await update($, agents$4, (list) => patchRun(list, agentId, (a) => ownTasks(a, call, result.result)));
     else
-      await update($, tasks$3, (list) => applyTaskTool(list, call, result.result));
+      await update($, tasks$2, (list) => applyTaskTool(list, call, result.result));
     return result;
   }).catch(($, e, next) => next(e));
 }
@@ -4612,19 +4596,10 @@ function HomeButton(ui, onPress) {
   }));
 }
 
-const crewView = (list) => deriveJob({ flow: null, agents: list, job: { agentIds: list.map((a) => a.id), startedAt: 0, isSealed: true, isHidden: false }, tasks: [] });
-const homeOf = (crab, running) => ({
-  mood: crab.mood,
-  level: t().crab.level(levelOf(crab.turns)),
-  isMoving: running.length === 0
-});
-const DRAWN_STEP_MS = 1e4;
-const lastEventOf = (a) => Math.max(a.startedAt, a.endedAt ?? 0, ...(a.history ?? []).map((e) => Math.max(e.at, e.endAt ?? 0)));
-const drawnClockOf = (list, at) => Math.max(Math.floor(at / DRAWN_STEP_MS) * DRAWN_STEP_MS, ...list.map(lastEventOf));
+const homeOf = (crab) => ({ mood: crab.mood });
 function paneDataOf(state) {
   const { list } = state;
   const at = Math.max(state.now, ...list.map((a) => a.startedAt), 0);
-  const view = deriveJob({ flow: state.flow, agents: list, job: state.job, tasks: state.tasks }) ?? crewView(list);
   const ended = (a) => a.endedAt ?? a.startedAt;
   const live = list.filter(isRunning).reverse();
   const running = [...live.filter(isMain), ...live.filter((a) => !isMain(a))];
@@ -4633,330 +4608,48 @@ function paneDataOf(state) {
     running,
     finished: list.filter((a) => !isRunning(a)).sort((a, b) => ended(b) - ended(a)),
     planned: plannedOf(state.flow, list),
-    sum: totals(list, at),
-    view,
     at,
-    drawnAt: drawnClockOf(list, at),
     panel: state.panel,
     limit: state.limit,
     attention: attentionOf(list, at),
     types: state.types,
-    home: homeOf(state.crab, running),
+    home: homeOf(state.crab),
     chats: state.chats
   };
 }
-const summaryOf = (sum) => `≈${fmtCost(sum.cost)} · ${fmtTokens(sum.tokens)} ${t().tokensWord} · ${fmtTime(sum.time)}`;
-const toneOf = (d) => {
-  if (d.running.length)
-    return "run";
-  if (!d.list.length)
-    return "idle";
-  return d.view && d.view.failed > 0 ? "warn" : "ok";
-};
-const countsOf$1 = (d) => {
+const crewCountOf = (crew) => ({
+  total: crew.length,
+  running: crew.filter(isRunning).length,
+  done: crew.filter((a) => a.status === "done").length,
+  failed: crew.filter((a) => a.status === "failed").length
+});
+const spentOf = (d, crew) => {
   const s = t();
-  const ended = d.list.length - d.running.length;
-  return [d.running.length && s.liveCount(d.running.length), ended && s.endedCount(ended), d.planned.length && s.plannedCount(d.planned.length)].filter(Boolean).join(" · ");
+  const whose = crew.length > 0 ? crew : d.list;
+  if (whose.length === 0)
+    return "";
+  const sum = totals(whose, d.at);
+  const share = shareOf(sum.cost, d.limit);
+  const parts = [
+    `${s.time.toLocaleLowerCase()} ${fmtTime(sum.time)}`,
+    `${s.cost.toLocaleLowerCase()} ≈${fmtCost(sum.cost)}`,
+    `${fmtTokens(sum.tokens)} ${s.tokensWord}`,
+    share === null ? "" : s.shareUsed(`≈${s.pct(shareNumber(share))}`)
+  ];
+  return `${s.spentBy(crew.length > 0)}: ${parts.filter(Boolean).join(" · ")}`;
 };
-function headerOf(d) {
+function headOf(d) {
   const s = t();
-  const share = shareOf(d.sum.cost, d.limit);
-  const view = d.view;
-  return {
-    eyebrow: s.pane,
-    counts: countsOf$1(d),
-    headline: view?.title || s.crew(d.list.length),
-    percent: view ? percentText(view) : "—",
-    tone: toneOf(d),
-    meter: view,
-    stats: [
-      { label: s.cost, value: `≈${fmtCost(d.sum.cost)}` },
-      { label: s.tokens, value: fmtTokens(d.sum.tokens) },
-      { label: s.time, value: fmtTime(d.sum.time) },
-      ...share === null ? [] : [{ label: s.limitTile, value: `≈${s.pct(shareNumber(share))}` }]
-    ],
-    home: d.home,
-    ...whyOf$1(d)
-  };
+  const crew = crewOf$1(d.list);
+  const title = crew.length > 0 ? s.crewSay(crewCountOf(crew)) : s.soloSay(d.running.length > 0);
+  return { title, ...whyOf$1(d), spent: spentOf(d, crew) };
 }
 const whyOf$1 = (d) => {
   const steps = new Set(d.running.filter((a) => a.isMain !== true).map((a) => a.planStep?.subject));
   const step = d.running.find((a) => a.isMain !== true && a.planStep !== undefined)?.planStep;
   return step !== undefined && steps.size === 1 ? { why: t().headerWhy(step.at, step.of, step.subject) } : {};
 };
-const drawnHeaderOf = (d) => headerOf({ ...d, sum: totals(d.list, d.drawnAt) });
-const totalsLineOf = (data) => data.stats.map((stat) => `${stat.label} ${stat.value}`).join(" · ");
 
-const CARD = { padX: 14, rx: 10, labelY: 24, firstRowY: 48, rowH: 22, bottom: 14 };
-const LABEL$3 = { size: 12, weight: 600 };
-const ROW$1 = { size: 13, waitSize: 12, gap: 10 };
-const BOLD$3 = 1.06;
-const rowSvg = (row, y, W) => {
-  const right = W - CARD.padX;
-  const waitW = Math.ceil(textWidth(row.wait, ROW$1.waitSize) * BOLD$3);
-  const room = right - waitW - ROW$1.gap - CARD.padX;
-  const project = fitText(row.project, ROW$1.size * BOLD$3, room);
-  const titleRoom = room - textWidth(project, ROW$1.size) * BOLD$3;
-  const title = row.title ? fitText(` · ${row.title}`, ROW$1.size, titleRoom) : "";
-  const titleSpan = title && title !== "…" ? `<tspan class="s" font-weight="400">${xml(title)}</tspan>` : "";
-  return [
-    `<text x="${CARD.padX}" y="${y}" font-family="${FONT}" font-size="${ROW$1.size}" font-weight="560"><tspan class="t">${xml(project)}</tspan>${titleSpan}</text>`,
-    `<text class="f-warn" x="${right}" y="${y}" text-anchor="end" font-family="${FONT}" font-size="${ROW$1.waitSize}" font-weight="600">${xml(row.wait)}</text>`
-  ].join("");
-};
-const chatsCardSvg = (W, card) => {
-  const lines = card.rows.length + (card.more ? 1 : 0);
-  const height = CARD.firstRowY + (lines - 1) * CARD.rowH + CARD.bottom;
-  const rows = card.rows.map((row, i) => rowSvg(row, CARD.firstRowY + i * CARD.rowH, W));
-  const moreY = CARD.firstRowY + card.rows.length * CARD.rowH;
-  const more = card.more ? `<text class="m" x="${CARD.padX}" y="${moreY}" font-family="${FONT}" font-size="${ROW$1.waitSize}">${xml(card.more)}</text>` : "";
-  const body = [
-    `<rect class="card ln" x="0.5" y="0.5" width="${W - 1}" height="${height - 1}" rx="${CARD.rx}" stroke-width="1"/>`,
-    `<text class="m" x="${CARD.padX}" y="${CARD.labelY}" font-family="${FONT}" font-size="${LABEL$3.size}" font-weight="${LABEL$3.weight}">${xml(fitText(card.title, LABEL$3.size * BOLD$3, W - CARD.padX * 2))}</text>`,
-    ...rows,
-    more
-  ];
-  const alt = [card.title, ...card.rows.map((row) => [row.project, row.title, row.wait].filter(Boolean).join(" · ")), card.more].filter(Boolean).join(", ");
-  return { source: paneSvg(W, height, body.join("")), height, alt };
-};
-const LIST = { rowH: 24, size: 13, sizeSmall: 12, dot: 3, indent: 13, chipGap: 10 };
-const lineSvg = (line, y, W) => {
-  const base = y + LIST.rowH / 2 + LIST.size * 0.35;
-  const x = line.kind === "agent" ? LIST.indent : LIST.dot * 2 + 7;
-  const size = line.kind === "agent" ? LIST.sizeSmall : LIST.size;
-  const endW = line.end ? Math.ceil(textWidth(line.end, LIST.sizeSmall)) + LIST.chipGap : 0;
-  const room = W - x - endW;
-  const lead = fitText(line.lead, size * BOLD$3, room);
-  const rest = fitText(` · ${line.text}`, size, room - textWidth(lead, size) * BOLD$3);
-  const dot = line.kind === "chat" ? `<circle class="${line.isLive ? "f-edit live" : "m"}" cx="${LIST.dot}" cy="${y + LIST.rowH / 2}" r="${LIST.dot}"/>` : "";
-  const end = line.end ? `<text class="m" x="${W}" y="${base}" text-anchor="end" font-family="${FONT}" font-size="${LIST.sizeSmall}" font-variant-numeric="tabular-nums">${xml(line.end)}</text>` : "";
-  const restSpan = line.text && rest !== "…" ? `<tspan class="m">${xml(rest)}</tspan>` : "";
-  return `${dot}<text x="${x}" y="${base}" font-family="${FONT}" font-size="${size}"><tspan class="${line.kind === "chat" ? "t" : "s"}" font-weight="560">${xml(lead)}</tspan>${restSpan}</text>${end}`;
-};
-const chatLinesSvg = (W, lines) => {
-  const height = lines.length * LIST.rowH;
-  const alt = lines.map((line) => [line.lead, line.text, line.end].filter(Boolean).join(" · ")).join(", ");
-  return { source: paneSvg(W, height, lines.map((line, i) => lineSvg(line, i * LIST.rowH, W)).join("")), height, alt };
-};
-
-const PILL = { h: 20, padX: 9, size: 11, dot: 3, dotGap: 6 };
-const BOLD$2 = 1.06;
-const LABEL$2 = { size: 12, weight: 600 };
-const HEAD = { h: 28, size: 13.5, gap: 10, nameGap: 7 };
-const CHEVRON_ROOM = 22;
-const CHEVRON = 4.5;
-const STROKE$1 = 1.5;
-const SECTION_H = 18;
-const HEAD_H = HEAD.h;
-const PILL_INK = {
-  run: { dot: "f-edit live", text: "f-edit" },
-  ok: { dot: "m", text: "s" },
-  warn: { dot: "f-warn", text: "f-warn" },
-  danger: { dot: "f-danger", text: "f-danger" }
-};
-const pillPart = (pill, x, y) => {
-  const width = Math.ceil(textWidth(pill.text, PILL.size) * BOLD$2 + PILL.padX * 2 + PILL.dot * 2 + PILL.dotGap);
-  const mid = y + PILL.h / 2;
-  const ink = PILL_INK[pill.role];
-  const body = [
-    `<rect class="k" x="${x}" y="${y}" width="${width}" height="${PILL.h}" rx="${PILL.h / 2}"/>`,
-    `<circle class="${ink.dot}" cx="${x + PILL.padX + PILL.dot}" cy="${mid}" r="${PILL.dot}"/>`,
-    `<text class="${ink.text}" x="${x + PILL.padX + PILL.dot * 2 + PILL.dotGap}" y="${mid + PILL.size * 0.35}" font-family="${FONT}" font-size="${PILL.size}" font-weight="600">${xml(pill.text)}</text>`
-  ];
-  return { body: body.join(""), width };
-};
-const chevronSvg = (x, y) => `<g class="chev"><path d="M${x} ${y - CHEVRON}l${CHEVRON} ${CHEVRON}-${CHEVRON} ${CHEVRON}" fill="none" stroke-width="${STROKE$1}" stroke-linecap="round" stroke-linejoin="round" class="i-m"/></g>`;
-const cardHeadSvg = (W, head, inset = 0) => {
-  const right = W - CHEVRON_ROOM;
-  const probe = pillPart(head.pill, 0, 0);
-  const pill = pillPart(head.pill, right - probe.width, (HEAD.h - PILL.h) / 2);
-  const nameW = textWidth(head.name, HEAD.size) * BOLD$2;
-  const title = fitText(head.title, HEAD.size, right - probe.width - HEAD.gap - nameW - HEAD.nameGap - inset);
-  const titleSpan = title === "…" ? "" : `<tspan class="s" dx="${HEAD.nameGap}">${xml(title)}</tspan>`;
-  const y = HEAD.h / 2 + HEAD.size * 0.35;
-  const body = [
-    `<text x="${inset}" y="${y}" font-family="${FONT}" font-size="${HEAD.size}"><tspan class="t" font-weight="620">${xml(head.name)}</tspan>${titleSpan}</text>`,
-    pill.body,
-    chevronSvg(W - CHEVRON_ROOM / 2 - CHEVRON / 2, HEAD.h / 2)
-  ];
-  return paneSvg(W, HEAD.h, body.join(""));
-};
-const sectionSvg = (W, section) => {
-  const label = `<text class="m" x="0" y="${SECTION_H / 2 + LABEL$2.size * 0.36}" font-family="${FONT}" font-size="${LABEL$2.size}" font-weight="${LABEL$2.weight}">${xml(fitText(section.label, LABEL$2.size * BOLD$2, W))}</text>`;
-  return paneSvg(W, SECTION_H, label);
-};
-const SECTION_SVG_H = SECTION_H;
-const NOTICE = { h: 32, padX: 8, dot: 3, gap: 9, size: 13 };
-const noticeSvg = (W, notice) => {
-  const mid = NOTICE.h / 2;
-  const x = NOTICE.padX + NOTICE.dot * 2 + NOTICE.gap;
-  const lead = `${notice.name} `;
-  const reason = notice.reason;
-  const used = textWidth(lead, NOTICE.size) * BOLD$2 + textWidth(reason, NOTICE.size) * BOLD$2;
-  const title = fitText(` · ${notice.title}`, NOTICE.size, Math.max(0, W - x - CHEVRON_ROOM - used));
-  const body = [
-    `<circle class="f-${notice.role}" cx="${NOTICE.padX + NOTICE.dot}" cy="${mid}" r="${NOTICE.dot}"/>`,
-    `<text x="${x}" y="${mid + NOTICE.size * 0.35}" font-family="${FONT}" font-size="${NOTICE.size}" font-weight="560"><tspan class="t">${xml(lead)}</tspan><tspan class="f-${notice.role}">${xml(reason)}</tspan><tspan class="s" font-weight="400">${xml(title === "…" ? "" : title)}</tspan></text>`,
-    chevronSvg(W - CHEVRON_ROOM / 2 - CHEVRON / 2, mid)
-  ];
-  return paneSvg(W, NOTICE.h, body.join(""));
-};
-const NOTICE_H = NOTICE.h;
-
-const PAD = 16;
-const RADIUS = 10;
-const LABEL$1 = { size: 12, weight: 600, y: 27 };
-const HEADLINE = { size: 17, y: 56 };
-const PERCENT$1 = { size: 26, y: 58 };
-const MONO_EM = 0.6;
-const METER = { y: 70, h: 6 };
-const DIVIDER_Y = 92;
-const WHY = { size: 12.5, y: 93, room: 22, line: 17 };
-const whyLines = (text, width) => {
-  if (textWidth(text, WHY.size) <= width)
-    return [text];
-  const words = text.split(" ");
-  let cut = words.length - 1;
-  while (cut > 1 && textWidth(words.slice(0, cut).join(" "), WHY.size) > width)
-    cut -= 1;
-  return [words.slice(0, cut).join(" "), fitText(words.slice(cut).join(" "), WHY.size, width)];
-};
-const STATS = { top: 104, label: 11, value: 31, valueSize: 15, labelSize: 12, rule: 34, pitch: 46 };
-const BOLD$1 = 1.06;
-const DOT_R$1 = 3;
-const GAP = 12;
-const HOME = { y: 11, scale: 1.5, room: 58 };
-const PILL_GAP = 8;
-const PILL_DROP = 4;
-const PERCENT_CLASS = { run: "t", ok: "t", warn: "f-warn", idle: "m" };
-const UNKNOWN = "—";
-const needOf = (stat) => Math.max(textWidth(stat.label, STATS.labelSize), textWidth(stat.value, STATS.valueSize) * BOLD$1) + GAP * 2;
-const columnsOf = (inner, stats) => {
-  const need = Math.max(0, ...stats.map(needOf));
-  const fits = (cols) => inner / cols >= need;
-  if (fits(stats.length))
-    return stats.length;
-  return fits(2) ? 2 : 1;
-};
-const statSvg = (stat, { x, y, w }) => `<text class="m" x="${x}" y="${y + STATS.label}" font-family="${FONT}" font-size="${STATS.labelSize}">${xml(fitText(stat.label, STATS.labelSize, w))}</text>
-<text class="t" x="${x}" y="${y + STATS.value}" font-family="${FONT}" font-size="${STATS.valueSize}" font-weight="650" font-variant-numeric="tabular-nums">${xml(fitText(stat.value, STATS.valueSize, w))}</text>`;
-const statsSvg = (stats, inner, dy) => {
-  const cols = columnsOf(inner, stats);
-  const rows = Math.ceil(stats.length / cols);
-  const colW = inner / cols;
-  const parts = stats.map((stat, i) => {
-    const col = i % cols;
-    const y = dy + STATS.top + Math.floor(i / cols) * STATS.pitch;
-    const x = PAD + col * colW;
-    return statSvg(stat, { x, y, w: colW - GAP });
-  });
-  return { body: parts.join(`
-`), height: dy + STATS.top + (rows - 1) * STATS.pitch + STATS.rule + PAD };
-};
-const homeParts = (data, eyebrowEnd) => {
-  if (!data.home)
-    return { body: "", room: 0 };
-  const crab = homeCrab(PAD, HOME.y, { home: data.home, scale: HOME.scale });
-  const pill = levelPill(data.home.level, eyebrowEnd + PILL_GAP, LABEL$1.y - LEVEL_PILL.h + PILL_DROP);
-  return { body: crab + pill, room: PILL_GAP + levelWidth(data.home.level) };
-};
-const headerSvg = (W, data) => {
-  const inner = W - PAD * 2;
-  const left = PAD + (data.home ? HOME.room : 0);
-  const isLive = data.tone === "run";
-  const eyebrowX = left + (isLive ? DOT_R$1 * 2 + 7 : 0);
-  const eyebrowEnd = eyebrowX + textWidth(data.eyebrow, LABEL$1.size) * BOLD$1;
-  const home = homeParts(data, eyebrowEnd);
-  const isKnown = data.percent !== UNKNOWN;
-  const percentW = isKnown ? Math.ceil(data.percent.length * PERCENT$1.size * MONO_EM) : 0;
-  const isCountShown = textWidth(data.counts, LABEL$1.size) <= W - PAD - eyebrowEnd - home.room - GAP;
-  const headline = fitText(data.headline, HEADLINE.size * 1.06, W - PAD - left - percentW - (isKnown ? GAP : 0));
-  const lines = data.why ? whyLines(data.why, inner) : [];
-  const dy = lines.length === 0 ? 0 : WHY.room + (lines.length - 1) * WHY.line;
-  const stats = statsSvg(data.stats, inner, dy);
-  const why = lines.map((line, i) => `<text class="s" x="${PAD}" y="${WHY.y + i * WHY.line}" font-family="${FONT}" font-size="${WHY.size}">${xml(line)}</text>`).join("");
-  const dot = isLive ? `<circle class="f-edit live" cx="${left + DOT_R$1}" cy="${LABEL$1.y - 4}" r="${DOT_R$1}"/>` : "";
-  const body = [
-    `<rect class="card ln" x="0.5" y="0.5" width="${W - 1}" height="${stats.height - 1}" rx="${RADIUS}" stroke-width="1"/>`,
-    home.body,
-    dot,
-    `<text class="m" x="${eyebrowX}" y="${LABEL$1.y}" font-family="${FONT}" font-size="${LABEL$1.size}" font-weight="${LABEL$1.weight}">${xml(data.eyebrow)}</text>`,
-    isCountShown ? `<text class="m" x="${W - PAD}" y="${LABEL$1.y}" text-anchor="end" font-family="${FONT}" font-size="${LABEL$1.size}" font-variant-numeric="tabular-nums">${xml(data.counts)}</text>` : "",
-    `<text class="t" x="${left}" y="${HEADLINE.y}" font-family="${FONT}" font-size="${HEADLINE.size}" font-weight="620">${xml(headline)}</text>`,
-    isKnown ? `<text class="${PERCENT_CLASS[data.tone]}" x="${W - PAD}" y="${PERCENT$1.y}" text-anchor="end" font-family="${MONO}" font-size="${PERCENT$1.size}" font-weight="650">${xml(data.percent)}</text>` : "",
-    meterSvg(data.meter ?? { units: 0, done: 0, failed: 0, active: 0 }, { x: PAD, y: METER.y, w: inner, h: METER.h }),
-    why,
-    `<line class="ln" x1="${PAD}" x2="${W - PAD}" y1="${DIVIDER_Y + dy}" y2="${DIVIDER_Y + dy}" stroke-width="1"/>`,
-    stats.body
-  ];
-  return { source: paneSvg(W, stats.height, body.join(`
-`)), height: stats.height };
-};
-
-const BLANK = "ㅤ";
-const BUTTON_PX$1 = 28;
-const RUN_CELLS = 220;
-const RUN = BLANK.repeat(RUN_CELLS);
-const LINE_COLS = 320;
-function PressCover(ui, o) {
-  const { Box, Button } = ui;
-  const lines = Math.max(1, Math.floor(o.height / (BUTTON_PX$1 * 2)));
-  const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
-  return h(Box, {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: "column",
-    justifyContent: "center",
-    overflow: "hidden"
-  }, Array.from({ length: lines }, (_, i) => h(Box, {
-    key: `${o.key}~line${i}`,
-    flexDirection: "row",
-    width: LINE_COLS,
-    marginLeft: -1,
-    flexShrink: 0
-  }, h(Button, {
-    key: i === 0 ? o.key : `${o.key}~${i}`,
-    label: RUN,
-    plain: true,
-    ...i === 0 ? hotkey : {},
-    onPress: o.onPress
-  }))));
-}
-const STILL = "<style>*{animation:none!important;transition:none!important}</style>";
-const stillSource = (source) => source.replace(/<\/svg>\s*$/, `${STILL}</svg>`);
-function stillSvg(ui, drawing) {
-  if (drawing.type !== "Svg")
-    return drawing;
-  const { Svg } = ui;
-  const { key, source, alt, width, height } = drawing.props;
-  return h(Svg, {
-    key,
-    source: stillSource(source),
-    alt,
-    width,
-    height
-  });
-}
-const FALLBACK_PX = 52;
-const FALLBACK_WIDTH_PX = 360;
-function PressRow(ui, o) {
-  const { Box } = ui;
-  const props = o.drawing.type === "Svg" ? o.drawing.props : {};
-  const width = props.width ?? FALLBACK_WIDTH_PX;
-  const height = props.height ?? FALLBACK_PX;
-  return h(Box, {
-    key: o.box,
-    alignSelf: "flex-start"
-  }, stillSvg(ui, o.drawing), PressCover(ui, { key: o.key, width, height, hotkey: o.hotkey, onPress: o.onPress }));
-}
-
-const COMPACT_H = 32;
-const CRAB_PITCH = 36;
-const MORE_ROOM = 40;
-const LIVE_DOT = { x: 32, y: 4, r: 3 };
 const CRAB$1 = { w: 36, h: 32 };
 const PULSE = 12;
 const PULSE_CORE = 3;
@@ -4969,36 +4662,17 @@ const stepsOf = (a) => {
   const active = (a.todos ?? []).find((task) => task.status === "in_progress");
   return `${own.done}/${own.total}${active && a.status === "running" ? " · " + active.title : ""}`;
 };
-const activityOf = (a) => {
-  const s = t();
-  const steps = stepsOf(a);
-  if (a.status === "failed")
-    return [steps, a.endReason === "aborted" ? s.aborted : s.failed].filter(Boolean).join(" · ");
-  if (a.status === "done")
-    return steps || s.completed;
-  const tool = a.lastTool ? `› ${a.lastPlain ?? `${a.lastTool}${a.lastTarget ? " " + a.lastTarget : ""}`}` : s.starting;
-  return steps ? `${steps}  ${tool}` : tool;
-};
 const UNNAMED = ["", "inherit"];
 const modelLine = (a) => {
   const round = a.round > 1 ? `${t().round} ${a.round}` : "";
   const model = UNNAMED.includes(a.model) ? "" : modelName(a.model);
   return [model, effortWord(a.effort), round].filter(Boolean).join(" · ");
 };
-const clockOf = (a, at) => {
-  const time = fmtTime(elapsed(a, at));
-  return a.status === "running" ? time : `${t().total} ${time}`;
-};
 const crabSvg = (opts) => paneSvg(CRAB$1.w, CRAB$1.h, crab$4(1, 0, opts));
 const CARD_CRAB = { w: 30, h: 28, scale: 0.92 };
 const cardCrabSvg = (opts) => paneSvg(CARD_CRAB.w, CARD_CRAB.h, crab$4(1, 0, { ...opts, scale: CARD_CRAB.scale }));
-const HERO_CRAB = { w: 76, h: 88, scale: 2.3, crabH: 66, pillGap: 4 };
-const GRID_MID = 15;
-const heroCrabSvg = (home) => {
-  const pillX = Math.max(0, Math.round(GRID_MID * HERO_CRAB.scale - levelWidth(home.level) / 2));
-  const pill = levelPill(home.level, pillX, HERO_CRAB.crabH + HERO_CRAB.pillGap);
-  return paneSvg(HERO_CRAB.w, HERO_CRAB.h, homeCrab(0, 2, { home, scale: HERO_CRAB.scale }) + pill);
-};
+const HERO_CRAB = { w: 70, h: 66, scale: 2.3 };
+const heroCrabSvg = (home) => paneSvg(HERO_CRAB.w, HERO_CRAB.h, homeCrab(0, 2, { home, scale: HERO_CRAB.scale }));
 const pulseSvg = () => {
   const c = PULSE / 2;
   return paneSvg(PULSE, PULSE, `<circle class="f-edit live" cx="${c}" cy="${c}" r="${PULSE_CORE}"/>`);
@@ -5010,338 +4684,72 @@ const plannedLine = (p) => {
     parts.push(t().after(p.after.join(", ")));
   return parts.filter(Boolean).join(" · ");
 };
-const compactSvg = (W, icons) => {
-  const fit = Math.max(1, Math.floor((W - MORE_ROOM) / CRAB_PITCH));
-  const shown = icons.slice(0, fit);
-  const more = icons.length - shown.length;
-  const body = shown.map((ic, i) => crab$4(i * CRAB_PITCH, 0, { costume: ic.costume, look: ic.look, isDim: ic.isDim, isWalking: ic.isRunning }) + (ic.isRunning ? `<circle class="f-edit live" cx="${i * CRAB_PITCH + LIVE_DOT.x}" cy="${LIVE_DOT.y}" r="${LIVE_DOT.r}"/>` : "")).join("");
-  const plus = more ? `<text class="s" x="${shown.length * CRAB_PITCH + 4}" y="21" font-family="${FONT}" font-size="12">+${more}</text>` : "";
-  return paneSvg(W, COMPACT_H, body + plus);
-};
 
-const LANES_MAX = 8;
-const MIN_SPAN_MS = 30000;
-const laneOf = (a, at) => {
-  const isLive = a.status === "running";
-  const end = isLive ? at : a.endedAt ?? a.startedAt;
-  const look = lookOf(a);
-  return {
-    id: a.id,
-    name: look.name,
-    shell: look.shell,
-    title: a.description || a.type,
-    status: a.status,
-    isStuck: stuckOf(a, at) !== null,
-    start: a.startedAt,
-    end: Math.max(end, a.startedAt),
-    segments: (a.history ?? []).map((e) => ({ from: e.at, to: e.endAt ?? (isLive ? at : e.at), kind: kindOf(e.tool) }))
-  };
-};
-function timelineOf(list, at) {
-  const lanes = [...list].sort((a, b) => a.startedAt - b.startedAt).slice(-LANES_MAX).map((a) => laneOf(a, at));
-  if (lanes.length === 0)
-    return null;
-  const t0 = Math.min(...lanes.map((lane) => lane.start));
-  const t1 = Math.max(...lanes.map((lane) => lane.end));
-  return { lanes, t0, t1, span: Math.max(MIN_SPAN_MS, t1 - t0), isLive: lanes.some((lane) => lane.status === "running") };
-}
-const cellOf = (lane, from, to) => {
-  if (to <= lane.start || from > lane.end)
-    return { kind: "none" };
-  let best = null;
-  let most = 0;
-  for (const seg of lane.segments) {
-    const overlap = Math.min(to, Math.max(seg.to, seg.from + 1)) - Math.max(from, seg.from);
-    if (overlap > most)
-      [best, most] = [seg.kind, overlap];
-  }
-  return { kind: best ?? "idle" };
-};
-const laneCells = (lane, tl, width) => {
-  const slice = tl.span / Math.max(1, width);
-  return Array.from({ length: width }, (_, i) => cellOf(lane, tl.t0 + i * slice, tl.t0 + (i + 1) * slice));
-};
-const runsOf = (cells) => {
-  const runs = [];
-  for (const cell of cells) {
-    const last = runs.at(-1);
-    if (last && last.kind === cell.kind)
-      last.length += 1;
-    else
-      runs.push({ kind: cell.kind, length: 1 });
-  }
-  return runs;
-};
-
-const TOP = 6;
-const LANE_H = 24;
-const AXIS_H = 20;
-const LABEL_MIN = 74;
-const LABEL_MAX = 116;
-const RIGHT_PAD = 10;
-const NOW_ROOM = 44;
-const SEG_H = 10;
-const SEG_MIN = 3;
-const TRACK_H$1 = 2;
-const DOT_R = 4;
-const CAP_R = 3.5;
-const NAME_SIZE = 12;
-const MICRO = 10.5;
-const TICKS_MAX = 4;
-const SECOND$1 = 1000;
-const MINUTE = 60 * SECOND$1;
-const STEPS_MS = [10 * SECOND$1, 30 * SECOND$1, MINUTE, 2 * MINUTE, 5 * MINUTE, 10 * MINUTE, 15 * MINUTE, 30 * MINUTE, 60 * MINUTE];
-const CAP = { running: "f-edit", done: "m", failed: "f-danger" };
-const ENDED_OPACITY = 0.6;
-const xOf = (scale, ms) => scale.x0 + (ms - scale.t0) / scale.span * (scale.x1 - scale.x0);
-const n1 = (v) => v.toFixed(1);
-function laneSvg(lane, y, scale) {
-  const labelW = scale.x0;
-  const cy = y + LANE_H / 2;
-  const isLive = lane.status === "running";
-  const start = xOf(scale, lane.start);
-  const end = Math.max(start + SEG_MIN, xOf(scale, lane.end));
-  const label = `<circle cx="${DOT_R + 1}" cy="${cy}" r="${DOT_R}" fill="${lane.shell}"/><text class="${isLive ? "t" : "s"}" x="${DOT_R * 2 + 8}" y="${cy + 4}" font-family="${FONT}" font-size="${NAME_SIZE}" font-weight="600">${xml(fitText(lane.name, NAME_SIZE, labelW - DOT_R * 2 - 12))}</text>`;
-  const track = `<rect class="k" x="${n1(start)}" y="${cy - TRACK_H$1 / 2}" width="${n1(end - start)}" height="${TRACK_H$1}" rx="1"/>`;
-  const segs = lane.segments.map((seg) => {
-    const x = xOf(scale, seg.from);
-    const w = Math.max(SEG_MIN, xOf(scale, seg.to) - x);
-    return `<rect class="s" x="${n1(x)}" y="${cy - SEG_H / 2}" width="${n1(w)}" height="${SEG_H}" rx="2.5"/>`;
-  }).join("");
-  const cap = `<circle class="${lane.isStuck ? "f-warn" : CAP[lane.status] ?? "f-edit"}" cx="${n1(end)}" cy="${cy}" r="${CAP_R}"/>`;
-  const notch = lane.isStuck ? `<rect class="f-warn" x="${n1(end + CAP_R + 3)}" y="${cy - SEG_H / 2 - 2}" width="3" height="${SEG_H + 4}" rx="1.5"/>` : "";
-  return `<g>${label}<g opacity="${isLive ? 1 : ENDED_OPACITY}">${track}${segs}</g>${cap}${notch}</g>`;
-}
-function axisSvg(scale, top, nowX) {
-  const step = STEPS_MS.find((ms) => scale.span / ms <= TICKS_MAX) ?? STEPS_MS.at(-1) ?? MINUTE;
-  const ticks = [];
-  for (let ms = 0;ms <= scale.span; ms += step) {
-    const x = xOf(scale, scale.t0 + ms);
-    if (nowX !== null && Math.abs(x - nowX) < NOW_ROOM && ms > 0)
-      continue;
-    const anchor = ms === 0 ? "start" : "middle";
-    ticks.push(`<rect class="k" x="${n1(x)}" y="${top}" width="1" height="4"/><text class="m" x="${n1(x)}" y="${top + 16}" text-anchor="${anchor}" font-family="${MONO}" font-size="${MICRO}">${fmtTime(ms)}</text>`);
-  }
-  return `<rect class="k" x="${scale.x0}" y="${top}" width="${n1(scale.x1 - scale.x0)}" height="1"/>${ticks.join("")}`;
-}
-const nowSvg$1 = (scale, at, rows) => {
-  const x = xOf(scale, at);
-  const anchor = x > scale.x1 - NOW_ROOM / 2 ? "end" : "middle";
-  return `<rect class="s" x="${n1(x)}" y="${rows.top - 4}" width="1" height="${rows.bottom - rows.top + 8}" opacity=".55"/>` + `<text class="s" x="${n1(anchor === "end" ? scale.x1 : x)}" y="${rows.bottom + 18}" text-anchor="${anchor}" font-family="${FONT}" font-size="${MICRO}" font-weight="600">${xml(t().now)}</text>`;
-};
-const altOf = (tl) => {
-  const s = t();
-  const words = { running: s.isRunning, done: s.isFinished, failed: s.failed };
-  return `${s.timeline}: ${tl.lanes.map((lane) => `${lane.name} ${fmtTime(lane.end - lane.start)} ${words[lane.status] ?? ""}`.trim()).join(", ")}`;
-};
-function timelineSvg(W, tl) {
-  const named = Math.max(0, ...tl.lanes.map((lane) => textWidth(lane.name, NAME_SIZE))) + DOT_R * 2 + 14;
-  const scale = { x0: Math.round(Math.min(LABEL_MAX, Math.max(LABEL_MIN, named))), x1: W - RIGHT_PAD, t0: tl.t0, span: tl.span };
-  const bottom = TOP + tl.lanes.length * LANE_H;
-  const height = bottom + AXIS_H + 4;
-  const lanes = tl.lanes.map((lane, i) => laneSvg(lane, TOP + i * LANE_H, scale)).join("");
-  const nowX = tl.isLive ? xOf(scale, tl.t1) : null;
-  const body = lanes + axisSvg(scale, bottom + 2, nowX) + (tl.isLive ? nowSvg$1(scale, tl.t1, { top: TOP, bottom }) : "");
-  return { source: paneSvg(W, height, body), height, alt: altOf(tl) };
-}
-
-const BUTTON_PX = 76;
-const TERM_NAME = 6;
-const TERM_CLOCK = 2;
-const TIMELINE_MIN_AGENTS = 2;
-const homeAlt = (home) => `${HOME_LOOK.name}, ${t().crab.moods[home.mood]}, ${home.level}`;
-function deskHead$1(ui, d, layout) {
-  const data = drawnHeaderOf(d);
-  const { stats, ...shows } = data;
-  const head = headerSvg(layout.W, data);
-  const alt = [data.headline, data.percent, data.counts, totalsLineOf(data), homeAlt(d.home)].filter(Boolean).join(", ");
-  return picture(ui, { key: "head", at: "head", pic: { source: head.source, alt, width: layout.W, height: head.height }, opts: { shows: { ...shows, labels: stats.map((stat) => stat.label) } } });
-}
-function headTree(ui, d, layout) {
-  const { Box, Text } = ui;
-  if (layout.isDesktop)
-    return deskHead$1(ui, d, layout);
-  const data = headerOf(d);
-  const line = totalsLineOf(data);
-  return h(Box, {
-    flexDirection: "column"
-  }, h(Text, {
-    wrap: "truncate-end"
-  }, h(Text, {
-    dimColor: true
-  }, `${FACES[d.home.mood]} `), h(Text, {
-    bold: true
-  }, data.headline), h(Text, {
-    bold: true,
-    dimColor: data.tone === "idle"
-  }, `  ${data.percent}`)), h(Text, {
-    dimColor: true
-  }, [d.home.level, data.counts].filter(Boolean).join(" · ")), h(Text, {
-    dimColor: true
-  }, line));
-}
-function toolbarTree(ui, d, on) {
-  const { Box, Button } = ui;
-  const s = t();
+const homeAlt = (home) => `${HOME_LOOK.name}, ${t().crab.moods[home.mood]}`;
+function headTree(ui, view) {
+  const { Box, Button, Text } = ui;
+  const { d, on } = view;
+  const head = headOf(d);
   const isDrafting = d.panel.draft?.isOpen === true;
   return h(Box, {
-    key: "toolbar",
+    key: "head",
+    flexDirection: "column",
+    rowGap: view.layout.isDesktop ? 1 : 0
+  }, h(Box, {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center"
+    alignItems: "flex-start",
+    columnGap: 2
+  }, h(Box, {
+    flexShrink: 1
+  }, h(Text, {
+    size: "heading",
+    weight: "semibold"
+  }, head.title)), h(Box, {
+    flexShrink: 0
   }, h(Button, {
     key: "new-task",
     plain: true,
     dimColor: isDrafting,
-    label: `＋ ${s.newTask}`,
+    label: `＋ ${t().newTask}`,
     onPress: on.onNewTask
-  }), h(Button, {
-    key: "compact",
-    label: d.panel.isCompact ? s.expand : s.collapse,
-    plain: true,
-    dimColor: true,
-    onPress: on.onCompact
-  }));
+  }))), head.why ? h(Text, null, head.why) : null, head.spent ? h(Text, {
+    dimColor: true
+  }, head.spent) : null);
 }
 function attentionTree(ui, view) {
   const { Box, Button, Text } = ui;
-  const { layout, on } = view;
   const att = view.d.attention;
   if (!att)
     return null;
-  const onPress = () => on.onLook(att.agentId);
-  if (!layout.isDesktop) {
-    return h(Box, {
-      key: "attention",
-      flexDirection: "row",
-      columnGap: 1
-    }, h(Text, {
-      color: att.role === "warn" ? "warning" : "error",
-      wrap: "truncate-end"
-    }, `! ${att.name} ${att.reason}`, h(Text, {
-      dimColor: true
-    }, ` · ${att.title}`)), h(Button, {
-      key: "look",
-      plain: true,
-      label: t().look,
-      onPress
-    }));
-  }
-  const pic = { source: noticeSvg(layout.W, att), alt: `${att.name} ${att.reason}: ${att.title} (${t().look})`, width: layout.W, height: NOTICE_H };
-  const drawing = picture(ui, { key: "notice", at: "attention", pic, opts: { isRow: true } });
-  return PressRow(ui, { box: "attention", key: "look", drawing, onPress });
-}
-function sectionHead(ui, layout, head) {
-  const { Box, Button, Text } = ui;
-  const s = t();
-  const toggle = head.toggle;
-  if (!layout.isDesktop) {
-    if (!toggle)
-      return h(Text, {
-        key: `h-${head.label}`,
-        bold: true
-      }, head.label);
-    return h(Box, {
-      key: `h-${toggle.key}`,
-      flexDirection: "row"
-    }, h(Button, {
-      key: toggle.key,
-      plain: true,
-      label: `${toggle.isOpen ? "▾" : "▸"} ${head.label}`,
-      onPress: toggle.onPress
-    }));
-  }
-  const width = toggle ? layout.W - BUTTON_PX : layout.W;
-  const svg = picture(ui, { key: "eyebrow", at: `eyebrow-${head.id}`, pic: { source: sectionSvg(width, head), alt: head.label, width, height: SECTION_SVG_H } });
-  if (!toggle)
-    return h(Box, {
-      key: `h-${head.label}`,
-      flexDirection: "row"
-    }, svg);
   return h(Box, {
-    key: `h-${toggle.key}`,
+    key: "attention",
     flexDirection: "row",
-    alignItems: "center",
     justifyContent: "space-between",
-    columnGap: 1
-  }, svg, h(Button, {
-    key: toggle.key,
-    plain: true,
-    dimColor: true,
-    label: toggle.isOpen ? s.hide : s.show,
-    onPress: toggle.onPress
-  }));
-}
-const RUN_GLYPH = { none: " ", idle: "─" };
-function termLane(ui, runs, label) {
-  const { Text } = ui;
-  return h(Text, {
-    key: `lane-${label.name}`,
-    wrap: "truncate-end"
-  }, h(Text, {
-    bold: true
-  }, label.name.padEnd(TERM_NAME)), runs.map((run, i) => h(Text, {
-    key: `r${i}`,
-    dimColor: run.kind === "idle"
-  }, (RUN_GLYPH[run.kind] ?? "━").repeat(run.length))), h(Text, {
-    color: label.key
-  }, ` ${label.end}`));
-}
-const END_GLYPH = { running: "●", done: "✓", failed: "✗", stuck: "!" };
-const END_KEY = { running: "claude", done: "subtle", failed: "error", stuck: "warning" };
-function termTimeline(ui, tl, layout) {
-  const { Box } = ui;
-  const width = Math.max(TERM_NAME, layout.cols - TERM_NAME - TERM_CLOCK - 1);
-  return h(Box, {
-    key: "timeline",
-    flexDirection: "column"
-  }, tl.lanes.map((lane) => {
-    const end = lane.isStuck ? "stuck" : lane.status;
-    return termLane(ui, runsOf(laneCells(lane, tl, width)), { name: lane.name, end: END_GLYPH[end] ?? "●", key: END_KEY[end] ?? "subtle" });
-  }));
-}
-function deskTimeline(ui, tl, layout) {
-  const drawing = timelineSvg(layout.W, tl);
-  const shows = { lanes: tl.lanes.map((lane) => [lane.id, lane.status, lane.isStuck]), isLive: tl.isLive };
-  return picture(ui, { key: "timeline", at: "timeline", pic: { ...drawing, width: layout.W }, opts: { shows } });
-}
-function timelineTree(ui, view) {
-  const { Box } = ui;
-  const { d, layout, on } = view;
-  const tl = d.list.length >= TIMELINE_MIN_AGENTS ? timelineOf(d.list, layout.isDesktop ? d.drawnAt : d.at) : null;
-  if (!tl)
-    return null;
-  const isOpen = d.panel.isTimelineHidden !== true;
-  const head = sectionHead(ui, layout, { id: "timeline", label: t().timeline, toggle: { key: "timeline", isOpen, onPress: on.onTimeline } });
-  return h(Box, {
-    key: "timeline-section",
-    flexDirection: "column",
-    rowGap: layout.isDesktop ? 1 : 0
-  }, head, isOpen && layout.isDesktop && deskTimeline(ui, tl, layout), isOpen && !layout.isDesktop && termTimeline(ui, tl, layout));
-}
-const glyphKeyOf = (a) => {
-  if (a.status === "failed")
-    return "error";
-  return a.status === "done" ? "subtle" : "claude";
-};
-const iconsOf = (d) => [
-  ...[...d.running, ...d.finished].map((a) => ({ costume: costumeOf(a), look: lookOf(a), isRunning: a.status === "running" && !stuckOf(a, d.at), isDim: false })),
-  ...d.planned.map((p, i) => ({ costume: plannedTierOf(p.tier), look: lookAt(i), isRunning: false, isDim: true }))
-];
-function compactTree(ui, d, layout) {
-  const { Text } = ui;
-  if (layout.isDesktop) {
-    return picture(ui, { key: "compact-icons", at: "compact", pic: { source: compactSvg(layout.W, iconsOf(d)), alt: `${d.list.length} ${t().agentsCount}, ${summaryOf(d.sum)}`, width: layout.W, height: COMPACT_H } });
-  }
-  const glyphs = [...d.running, ...d.finished].map((a) => h(Text, {
-    key: a.id,
-    color: glyphKeyOf(a)
-  }, `${a.status === "done" ? "✓" : "●"} `));
-  return h(Text, {
-    wrap: "truncate-end"
-  }, glyphs, d.planned.length ? h(Text, {
+    alignItems: "flex-start",
+    columnGap: 2
+  }, h(Box, {
+    flexShrink: 1
+  }, h(Text, null, h(Text, {
+    color: att.role === "warn" ? "warning" : "error"
+  }, `! ${att.name} ${att.reason}`), h(Text, {
     dimColor: true
-  }, "○ ".repeat(d.planned.length)) : null);
+  }, ` · ${att.title}`))), h(Box, {
+    flexShrink: 0
+  }, h(Button, {
+    key: "look",
+    plain: true,
+    label: t().look,
+    onPress: () => view.on.onLook(att.agentId)
+  })));
+}
+function sectionHead(ui, label) {
+  const { Text } = ui;
+  return h(Text, {
+    key: `h-${label}`,
+    dimColor: true,
+    weight: "semibold"
+  }, label);
 }
 function emptyTree(ui, view) {
   const { Box, Button, Text } = ui;
@@ -5358,10 +4766,9 @@ function emptyTree(ui, view) {
     flexDirection: "column",
     rowGap: 1,
     flexShrink: 1
-  }, !layout.isDesktop && h(Text, {
-    dimColor: true
-  }, `${FACES[home.mood]} · ${home.level}`), h(Text, {
-    bold: true
+  }, h(Text, {
+    size: "heading",
+    weight: "semibold"
   }, crewedOf(view.d.chats).length > 0 ? s.chats.emptyHere : s.emptyTitle), h(Text, {
     dimColor: true
   }, s.empty), h(Box, {
@@ -5374,6 +4781,25 @@ function emptyTree(ui, view) {
   }))));
 }
 
+function toggleTree(ui, o) {
+  const { Box, Button, Text } = ui;
+  const state = [o.isOpen ? "▾" : "▸", o.note].filter(Boolean).join(" ");
+  return h(Box, {
+    key: `${o.key}-row`,
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1
+  }, h(Button, {
+    key: o.key,
+    plain: true,
+    dimColor: true,
+    label: o.label,
+    onPress: o.onPress
+  }), h(Text, {
+    dimColor: true
+  }, state));
+}
+
 const MAX_WAITING_ROWS = 3;
 const MINUTES_PER_HOUR = 60;
 const spanOf = (minutes) => {
@@ -5382,61 +4808,31 @@ const spanOf = (minutes) => {
     return s.hours(Math.floor(minutes / MINUTES_PER_HOUR));
   return minutes >= 1 ? s.minutes(minutes) : "";
 };
-const rowOf = (chat) => ({
-  project: chat.project,
-  title: chat.title || t().chats.untitled,
-  wait: t().chats.waiting(spanOf(chat.minutes))
-});
+const wrapOf$1 = (layout) => layout.isDesktop ? "wrap" : "truncate-end";
 function waitingTree(ui, chats, layout) {
   const { Box, Text } = ui;
   const s = t().chats;
   const waiting = waitingOf(chats);
   if (!waiting.length)
     return null;
-  const rows = waiting.slice(0, MAX_WAITING_ROWS).map(rowOf);
-  const rest = waiting.length - rows.length;
-  const more = rest > 0 ? s.more(rest) : "";
-  if (layout.isDesktop) {
-    const card = chatsCardSvg(layout.W, { title: s.waitingTitle, rows, more });
-    return picture(ui, { key: "chats-waiting", at: "chats-waiting", pic: { ...card, width: layout.W } });
-  }
+  const shown = waiting.slice(0, MAX_WAITING_ROWS);
+  const rest = waiting.length - shown.length;
   return h(Box, {
     key: "chats-waiting",
     flexDirection: "column"
-  }, h(Text, {
-    bold: true,
-    dimColor: true
-  }, s.waitingTitle), rows.map((row, i) => h(Text, {
-    key: `wait-${i}`,
-    wrap: "truncate-end"
+  }, sectionHead(ui, s.waitingTitle), shown.map((chat) => h(Text, {
+    key: `wait-${chat.id}`,
+    wrap: wrapOf$1(layout)
   }, h(Text, {
     bold: true
-  }, row.project), h(Text, {
+  }, chat.project), h(Text, {
     dimColor: true
-  }, ` · ${row.title}  `), h(Text, {
+  }, ` · ${chat.title || s.untitled} · `), h(Text, {
     color: "warning"
-  }, row.wait))), more !== "" && h(Text, {
+  }, s.waiting(spanOf(chat.minutes))))), rest > 0 && h(Text, {
     dimColor: true
-  }, more));
+  }, s.more(rest)));
 }
-const linesPicture = (ui, at, lines, W) => {
-  const drawn = chatLinesSvg(W, lines);
-  return picture(ui, { key: at, at, pic: { source: drawn.source, alt: drawn.alt, width: W, height: drawn.height } });
-};
-const chatLine = (chat) => ({
-  kind: "chat",
-  lead: chat.project,
-  text: chat.title || t().chats.untitled,
-  end: chat.state === "working" ? spanOf(chat.minutes) : t().chats.states.idle,
-  isLive: chat.state === "working"
-});
-const agentChatLine = (agent) => ({
-  kind: "agent",
-  lead: agent.name,
-  text: agent.title,
-  end: [spanOf(agent.minutes), agent.costUsd > 0 ? `≈${fmtCost(agent.costUsd)}` : ""].filter(Boolean).join(" · "),
-  isLive: true
-});
 const agentLine = (agent) => [agent.name, agent.title, spanOf(agent.minutes), agent.costUsd > 0 ? `≈${fmtCost(agent.costUsd)}` : ""].filter(Boolean).join(" · ");
 function crewTree(ui, chats, layout) {
   const { Box, Text } = ui;
@@ -5444,16 +4840,14 @@ function crewTree(ui, chats, layout) {
   const crewed = crewedOf(chats);
   if (!crewed.length)
     return null;
-  const count = crewed.reduce((sum, chat) => sum + (chat.agents?.length ?? 0), 0);
   return h(Box, {
     key: "chats-crew",
-    flexDirection: "column",
-    rowGap: 0
-  }, sectionHead(ui, layout, { id: "chats-crew", label: `${s.agentsTitle} · ${count}` }), layout.isDesktop && linesPicture(ui, "chats-crew-lines", crewed.flatMap((chat) => [chatLine(chat), ...(chat.agents ?? []).map(agentChatLine)]), layout.W), !layout.isDesktop && crewed.map((chat) => h(Box, {
+    flexDirection: "column"
+  }, sectionHead(ui, s.agentsTitle), crewed.map((chat) => h(Box, {
     key: `crew-${chat.id}`,
     flexDirection: "column"
   }, h(Text, {
-    wrap: "truncate-end"
+    wrap: wrapOf$1(layout)
   }, h(Text, {
     bold: true
   }, chat.project), h(Text, {
@@ -5461,7 +4855,7 @@ function crewTree(ui, chats, layout) {
   }, ` · ${chat.title || s.untitled}`)), chat.agents?.map((agent) => h(Text, {
     key: `crew-${chat.id}-${agent.id}`,
     dimColor: true,
-    wrap: "truncate-end"
+    wrap: wrapOf$1(layout)
   }, `  ${agentLine(agent)}`)))));
 }
 function quietTree(ui, view) {
@@ -5471,31 +4865,20 @@ function quietTree(ui, view) {
   if (!quiet.length)
     return null;
   const shown = view.isOpen ? quiet : quiet.filter((chat) => chat.state === "working");
-  const head = sectionHead(ui, view.layout, { id: "chats", label: `${s.title} · ${quiet.length}`, toggle: { key: "chats", isOpen: view.isOpen, onPress: view.onToggle } });
   return h(Box, {
     key: "chats-quiet",
-    flexDirection: "column",
-    rowGap: 0
-  }, head, view.layout.isDesktop && shown.length > 0 && linesPicture(ui, "chats-quiet-lines", shown.map(chatLine), view.layout.W), !view.layout.isDesktop && shown.map((chat) => h(Text, {
+    flexDirection: "column"
+  }, toggleTree(ui, { key: "chats", label: s.title, isOpen: view.isOpen, note: String(quiet.length), onPress: view.onToggle }), shown.map((chat) => h(Text, {
     key: `chat-${chat.id}`,
-    wrap: "truncate-end"
+    wrap: wrapOf$1(view.layout)
   }, h(Text, {
     bold: true
   }, chat.project), h(Text, {
     dimColor: true
-  }, ` · ${chat.title || s.untitled} · ${s.states[chat.state === "working" ? "working" : "idle"]}`))));
+  }, ` · ${chat.title || s.untitled} · ${chat.state === "working" ? spanOf(chat.minutes) || s.states.working : s.states.idle}`))));
 }
 
-function draftHead(ui, layout) {
-  const { Text } = ui;
-  const label = t().newTask;
-  if (!layout.isDesktop)
-    return h(Text, {
-      bold: true,
-      dimColor: true
-    }, label);
-  return picture(ui, { key: "draft-head", at: "draft-head", pic: { source: sectionSvg(layout.inner, { label }), alt: label, width: layout.inner, height: SECTION_SVG_H } });
-}
+const draftHead = (ui) => sectionHead(ui, t().newTask);
 function draftTree(ui, view, on) {
   const { Box, Button, Input, Select, Text } = ui;
   const s = t();
@@ -5506,7 +4889,7 @@ function draftTree(ui, view, on) {
     flexDirection: "column",
     rowGap: 1,
     ...frame
-  }, draftHead(ui, view.layout), !chosen && h(Text, {
+  }, draftHead(ui), !chosen && h(Text, {
     dimColor: true
   }, s.noTypes), chosen && Select && h(Select, {
     key: "dispatch-type",
@@ -5582,10 +4965,13 @@ function saidTree(ui, said) {
     borderStyle: "round",
     borderDimColor: true,
     paddingX: 1
-  }, h(Text, null, said.text)));
+  }, said.isReport && ui.Markdown ? h(ui.Markdown, {
+    key: `${said.key}-md`,
+    text: said.text
+  }) : h(Text, null, said.text)));
 }
 function briefTree(ui, a, ctx) {
-  const { Box, Button } = ui;
+  const { Box } = ui;
   if (!a.brief)
     return null;
   const s = t();
@@ -5598,16 +4984,10 @@ function briefTree(ui, a, ctx) {
   }, saidTree(ui, { key: "asked", who: a.isAsked ? s.you : s.brief, text }), isLong && h(Box, {
     flexDirection: "row",
     justifyContent: "flex-end"
-  }, h(Button, {
-    key: `brief-${a.id}`,
-    plain: true,
-    dimColor: true,
-    label: isWhole ? s.showLess : s.showAll,
-    onPress: () => ctx.onBrief(a.id)
-  })));
+  }, toggleTree(ui, { key: `brief-${a.id}`, label: s.showAll, isOpen: isWhole, onPress: () => ctx.onBrief(a.id) })));
 }
 const turnsOf = (a) => a.thread ?? (a.answer && a.status === "done" ? [{ from: "agent", text: a.answer, at: a.endedAt ?? a.startedAt }] : []);
-const turnTree = (ui, a, turn, i) => turn.from === "you" ? saidTree(ui, { key: `turn-${i}`, who: t().you, text: turn.text }) : saidTree(ui, { key: `turn-${i}`, who: lookOf(a).name, text: clip$2(turn.text, ANSWER_SHOWN) });
+const turnTree = (ui, a, turn, i) => turn.from === "you" ? saidTree(ui, { key: `turn-${i}`, who: t().you, text: turn.text }) : saidTree(ui, { key: `turn-${i}`, who: lookOf(a).name, text: clip$2(turn.text, ANSWER_SHOWN), isReport: true });
 const isAwaited = (a, turns) => a.status === "running" || a.status === "done" && turns.at(-1)?.from === "you";
 function tailTree(ui, a, turns) {
   const { Text } = ui;
@@ -5631,89 +5011,6 @@ function conversationTree(ui, a, ctx) {
     rowGap: 1
   }, briefTree(ui, a, ctx), turns.map((turn, i) => turnTree(ui, a, turn, i)), tailTree(ui, a, turns));
 }
-
-const ICON = {
-  read: '<circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4L14 14"/>',
-  edit: '<path d="M3 13l.8-3.2L10.6 3l2.4 2.4-6.8 6.8z"/><path d="M9.2 4.4l2.4 2.4"/>',
-  run: '<path d="M3 4.5L6.5 8 3 11.5"/><path d="M8.5 12h5"/>',
-  agent: '<path d="M8 2.5L13.5 8 8 13.5 2.5 8z"/>',
-  other: '<circle cx="8" cy="8" r="5"/>',
-  thinking: '<circle cx="3.5" cy="8" r=".9"/><circle cx="8" cy="8" r=".9"/><circle cx="12.5" cy="8" r=".9"/>',
-  done: '<path d="M3 8.5l3.2 3.2L13 4.8"/>',
-  failed: '<path d="M4 4l8 8M12 4l-8 8"/>'
-};
-const ICON_SIZE = 16;
-const STROKE = 1.5;
-const iconAt = (icon, opts) => `<g class="${opts.cls}" transform="translate(${opts.x} ${opts.y}) scale(${opts.scale ?? 1})" fill="none" stroke-width="${STROKE}" stroke-linecap="round" stroke-linejoin="round">${ICON[icon]}</g>`;
-const NOW = { h: 42, textX: 26, iconY: 3, label: 12, labelY: 15, lineY: 34, line2: 13.5, mono: 12.5 };
-const BOLD = 1.06;
-const MID_BASELINE = 0.36;
-const lookOfNow = (now) => {
-  if (now.state === "done")
-    return { ink: "m", icon: "done" };
-  if (now.state === "failed")
-    return { ink: "f-danger", icon: "failed" };
-  if (now.state === "call")
-    return { ink: "f-edit", icon: now.kind };
-  return { ink: "f-edit", icon: "thinking" };
-};
-const capital$1 = (s) => upper(s.charAt(0)) + s.slice(1);
-const callLine = (now, x, room) => {
-  const tool = now.tool ? `${fitText(now.tool, NOW.line2 * BOLD, room)} ` : "";
-  const used = textWidth(tool, NOW.line2) * BOLD;
-  const shown = fitMono(now.target, { size: NOW.mono, maxW: Math.max(0, room - used), isFromStart: now.isPath });
-  return `<text x="${x}" y="${NOW.lineY}" font-family="${FONT}" font-size="${NOW.line2}" font-weight="620"><tspan class="t">${xml(tool)}</tspan><tspan class="s" font-family="${MONO}" font-size="${NOW.mono}" font-weight="450">${xml(shown)}</tspan></text>`;
-};
-const nowSvg = (W, now) => {
-  const look = lookOfNow(now);
-  const x = NOW.textX;
-  const verb = fitText(capital$1(now.verb), NOW.label * BOLD, W - x);
-  const body = [
-    iconAt(look.icon, { x: 0, y: NOW.iconY, cls: "i-s" }),
-    `<text class="${look.ink}" x="${x}" y="${NOW.labelY}" font-family="${FONT}" font-size="${NOW.label}" font-weight="600">${xml(verb)}</text>`,
-    now.tool ? callLine(now, x, W - x) : ""
-  ];
-  return paneSvg(W, NOW.h, body.join(""));
-};
-const NOW_H = NOW.h;
-const ROW = { h: 26, badgeW: 34, badgeH: 17, badgeRx: 4, badge: 9, gap: 10, path: 12.5, count: 11.5, icon: 0.72, iconGap: 3, countGap: 10 };
-const BADGE_MAX = 4;
-const badgeOf = (path, y) => {
-  const ext = extOf(path).slice(0, BADGE_MAX);
-  const mid = y + ROW.h / 2;
-  return `<rect class="k" x="0" y="${mid - ROW.badgeH / 2}" width="${ROW.badgeW}" height="${ROW.badgeH}" rx="${ROW.badgeRx}"/>` + `<text class="m" x="${ROW.badgeW / 2}" y="${mid + ROW.badge * MID_BASELINE}" text-anchor="middle" font-family="${MONO}" font-size="${ROW.badge}" font-weight="600">${xml(ext || "·")}</text>`;
-};
-const countsOf = (f) => [{ n: f.edits, icon: "edit", ink: "s" }, { n: f.reads, icon: "read", ink: "m" }].filter((c) => c.n > 0);
-const countW = (c) => ICON_SIZE * ROW.icon + ROW.iconGap + monoWidth(String(c.n), ROW.count);
-const countsSvg = (counts, opts) => {
-  let x = opts.right;
-  const mid = opts.y + ROW.h / 2;
-  const parts = [...counts].reverse().map((c) => {
-    x -= countW(c);
-    const part = iconAt(c.icon, { x, y: mid - ICON_SIZE * ROW.icon / 2, cls: `i-${c.ink}`, scale: ROW.icon }) + `<text class="${c.ink}" x="${x + ICON_SIZE * ROW.icon + ROW.iconGap}" y="${mid + ROW.count * MID_BASELINE}" font-family="${MONO}" font-size="${ROW.count}" font-weight="600">${c.n}</text>`;
-    x -= ROW.countGap;
-    return part;
-  });
-  return { body: parts.join(""), width: opts.right - x };
-};
-const pathSvg = (path, opts) => {
-  const short = shortPath(path);
-  const cut = short.lastIndexOf("/") + 1;
-  const name = fitText(short.slice(cut), ROW.path * BOLD, opts.room);
-  const dir = fitStart(short.slice(0, cut), ROW.path, opts.room - textWidth(name, ROW.path) * BOLD);
-  const y = opts.y + ROW.h / 2 + ROW.path * MID_BASELINE;
-  return `<text x="${ROW.badgeW + ROW.gap}" y="${y}" font-family="${FONT}" font-size="${ROW.path}"><tspan class="m">${xml(dir)}</tspan><tspan class="t" font-weight="560">${xml(name)}</tspan></text>`;
-};
-const filesSvg = (W, files) => {
-  const rows = files.map((f, i) => {
-    const y = i * ROW.h;
-    const counts = countsSvg(countsOf(f), { right: W, y });
-    const room = W - ROW.badgeW - ROW.gap - counts.width - ROW.gap;
-    return badgeOf(f.path, y) + pathSvg(f.path, { y, room }) + counts.body;
-  });
-  const height = Math.max(ROW.h, files.length * ROW.h);
-  return { source: paneSvg(W, height, rows.join("")), height };
-};
 
 const pad = (n) => String(n).padStart(2, "0");
 const timeOf = (at) => {
@@ -5786,89 +5083,9 @@ function logTree(ui, a) {
   }, list.map((e, index) => stepTree(ui, e, { isLive, index, prev: list[index - 1] })));
 }
 function logButton(ui, a, ctx) {
-  const { Box, Button } = ui;
-  const s = t();
-  const label = ctx.logOpen === a.id ? s.logClose : s.logOpen(a.history?.length ?? 0);
-  return h(Box, {
-    flexDirection: "row"
-  }, h(Button, {
-    key: `log-${a.id}`,
-    variant: "secondary",
-    label,
-    onPress: () => ctx.onLog(a.id)
-  }));
+  const isOpen = ctx.logOpen === a.id;
+  return toggleTree(ui, { key: `log-${a.id}`, label: t().logOpen, isOpen, note: isOpen ? "" : String(a.history?.length ?? 0), onPress: () => ctx.onLog(a.id) });
 }
-
-const BAR_H = 18;
-const CHIPS_H = 22;
-const MIX_H = 8;
-const TRACK_H = 8;
-const PCT_GAP = 8;
-const PCT_W = 46;
-const PCT_SIZE = 12.5;
-const CHIP_GAP = 6;
-const CHIP_PAD = 9;
-const CHIP_TEXT = 11.5;
-const RING_R = 5.5;
-const RING_W = 2.2;
-const RING_SLOT = 17;
-const MIX_GAP = 2;
-const FILL = { running: "f-edit", done: "m", failed: "f-danger" };
-const LABEL = { running: "s", done: "m", failed: "f-danger" };
-const progressBarSvg = (W, a, opts) => {
-  const y = (BAR_H - TRACK_H) / 2;
-  const barW = Math.max(TRACK_H, W - PCT_W - PCT_GAP);
-  const isUnmeasured = a.status === "running" && opts.progress.isEstimate;
-  const filled = isUnmeasured ? 0 : Math.max(TRACK_H, Math.round(barW * opts.progress.value));
-  const uid = a.id.replace(/\W/g, "");
-  const track = `<rect class="k" x="0" y="${y}" width="${barW}" height="${TRACK_H}" rx="${TRACK_H / 2}"/>`;
-  const clip = `<clipPath id="cl${uid}"><rect x="0" y="${y}" width="${filled}" height="${TRACK_H}" rx="${TRACK_H / 2}"/></clipPath>`;
-  const bar = `<rect data-m-fill="" class="${FILL[a.status] ?? "f-edit"}" x="0" y="${y}" width="${filled}" height="${TRACK_H}"/>`;
-  const label = `<text class="${LABEL[a.status] ?? "s"}" x="${barW + PCT_GAP}" y="${BAR_H / 2 + PCT_SIZE * 0.34}" font-family="${MONO}" font-size="${PCT_SIZE}" font-weight="650">${xml(opts.label)}</text>`;
-  return paneSvg(W, BAR_H, `${track}<defs>${clip}</defs><g clip-path="url(#cl${uid})">${bar}</g>${label}`);
-};
-const ringOf = (x, ring) => {
-  const c = 2 * Math.PI * RING_R;
-  const dash = Math.max(0.6, Math.min(1, ring.ratio) * c);
-  const cx = x + CHIP_PAD + RING_R - 1;
-  const cy = CHIPS_H / 2;
-  return `<circle cx="${cx}" cy="${cy}" r="${RING_R}" fill="none" class="rk" stroke-width="${RING_W}"/>` + `<circle cx="${cx}" cy="${cy}" r="${RING_R}" fill="none" class="i-s" stroke-width="${RING_W}" stroke-linecap="round" stroke-dasharray="${dash.toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>`;
-};
-const chipWidth = (chip) => Math.ceil(textWidth(chip.text, CHIP_TEXT)) + CHIP_PAD * 2 + (chip.ring ? RING_SLOT : 0);
-const chipsSvg = (W, chips) => {
-  let x = 0;
-  let y = 0;
-  const parts = [];
-  for (const chip of chips) {
-    const w = Math.min(W, chipWidth(chip));
-    if (x > 0 && x + w > W) {
-      x = 0;
-      y += CHIPS_H + CHIP_GAP;
-    }
-    const tx = x + CHIP_PAD + (chip.ring ? RING_SLOT : 0);
-    parts.push(`<rect class="chip" x="${x}" y="${y}" width="${w}" height="${CHIPS_H}" rx="${CHIPS_H / 2}"/>`);
-    if (chip.ring)
-      parts.push(`<g transform="translate(0,${y})">${ringOf(x, chip.ring)}</g>`);
-    parts.push(`<text class="s" x="${tx}" y="${y + CHIPS_H / 2 + 4}" font-family="${FONT}" font-size="${CHIP_TEXT}" font-weight="500" font-variant-numeric="tabular-nums">${xml(chip.text)}</text>`);
-    x += w + CHIP_GAP;
-  }
-  const height = y + CHIPS_H;
-  return { source: paneSvg(W, height, parts.join("")), height };
-};
-const mixSvg = (W, parts) => {
-  const total = parts.reduce((sum, p) => sum + p.count, 0);
-  if (!total)
-    return paneSvg(W, MIX_H, `<rect class="k" width="${W}" height="${MIX_H}" rx="${MIX_H / 2}"/>`);
-  const room = W - MIX_GAP * (parts.length - 1);
-  let x = 0;
-  const segs = parts.map((p) => {
-    const w = Math.max(MIX_H, room * p.count / total);
-    const seg = `<rect class="m" x="${x.toFixed(1)}" width="${w.toFixed(1)}" height="${MIX_H}" rx="${MIX_H / 2}"/>`;
-    x += w + MIX_GAP;
-    return seg;
-  });
-  return paneSvg(W, MIX_H, segs.join(""));
-};
 
 const SECOND = 1000;
 const PATH = /^[~.]?\//;
@@ -5914,14 +5131,15 @@ const FILES_SHOWN = 6;
 const KIND_ORDER = ["read", "edit", "run", "agent", "other"];
 const NOW_KEY = { call: "claude", thinking: "claude", starting: "claude", done: "subtle", failed: "error" };
 const capital = (s) => upper(s.charAt(0)) + s.slice(1);
-function nowText(ui, now) {
+const wrapOf = (ctx) => ctx.isDesktop ? "wrap" : "truncate-end";
+function nowText(ui, now, ctx) {
   const { Box, Text } = ui;
   const key = NOW_KEY[now.state];
   const glyph = now.state === "call" ? KIND_GLYPH[now.kind] : "●";
   return h(Box, {
     flexDirection: "column"
   }, h(Text, {
-    wrap: "truncate-end"
+    wrap: wrapOf(ctx)
   }, h(Text, {
     color: key
   }, `${glyph} `), h(Text, {
@@ -5939,12 +5157,8 @@ function nowText(ui, now) {
     flexShrink: 1
   }, h(Text, {
     dimColor: true,
-    wrap: now.isPath ? "truncate-start" : "truncate-end"
+    wrap: ctx.isDesktop ? "wrap" : now.isPath ? "truncate-start" : "truncate-end"
   }, now.target))) : null);
-}
-function deskNow(ui, a, now, ctx) {
-  const alt = [now.verb, now.span, now.tool, now.target].filter(Boolean).join(" · ");
-  return picture(ui, { key: "now", at: `now-${a.id}`, pic: { source: nowSvg(ctx.inner, now), alt, width: ctx.inner, height: NOW_H } });
 }
 function nowTree(ui, a, ctx) {
   const { Box, Text } = ui;
@@ -5957,15 +5171,9 @@ function nowTree(ui, a, ctx) {
   return h(Box, {
     flexDirection: "column",
     rowGap: ctx.isDesktop ? 1 : 0
-  }, ctx.isDesktop && now.span ? h(Box, {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    columnGap: 1
-  }, heading, h(Text, {
-    dimColor: true
-  }, now.span)) : heading, ctx.isDesktop ? deskNow(ui, a, now, ctx) : nowText(ui, now), steps ? h(Text, {
+  }, heading, nowText(ui, now, ctx), steps ? h(Text, {
     dimColor: true,
-    wrap: "truncate-end"
+    wrap: wrapOf(ctx)
   }, `${s.tasks} ${steps}`) : null);
 }
 const outcomeOf = (e, isLive) => {
@@ -5994,7 +5202,7 @@ function eventTree(ui, e, ctx) {
     flexGrow: 1,
     flexShrink: 1
   }, h(Text, {
-    wrap: "truncate-end"
+    wrap: wrapOf(ctx)
   }, said ? h(Text, null, said) : h(Text, {
     bold: true
   }, e.tool), fine ? h(Text, {
@@ -6014,7 +5222,6 @@ function mixTree(ui, parts, ctx) {
   if (!parts.length)
     return null;
   const s = t();
-  const words = parts.map((p) => `${s.kinds[p.kind]} ${p.count}`).join(" · ");
   const legend = parts.map((p, i) => h(Text, {
     key: `k-${p.kind}`
   }, h(Text, {
@@ -6025,8 +5232,8 @@ function mixTree(ui, parts, ctx) {
   return h(Box, {
     flexDirection: "column",
     rowGap: ctx.isDesktop ? 1 : 0
-  }, ctx.isDesktop && picture(ui, { key: "mix", at: `mix-${ctx.id}`, pic: { source: mixSvg(ctx.inner, parts), alt: words, width: ctx.inner, height: MIX_H } }), h(Text, {
-    wrap: "truncate-end"
+  }, h(Text, {
+    wrap: wrapOf(ctx)
   }, legend));
 }
 function historyTree(ui, a, ctx) {
@@ -6048,17 +5255,13 @@ function historyTree(ui, a, ctx) {
     dimColor: true
   }, s.earlier(hidden)), shown.map((e, i) => eventTree(ui, e, { ...ctx, id: a.id, isLive, index: hidden + i }))), logButton(ui, a, ctx));
 }
-const fileWords = (f) => {
-  const s = t();
-  return [f.edits ? `${s.kinds.edit} ${f.edits}` : "", f.reads ? `${s.kinds.read} ${f.reads}` : ""].filter(Boolean).join(" · ");
-};
-function fileText(ui, f) {
+function fileText(ui, f, ctx) {
   const { Text } = ui;
   const kind = f.edits ? "edit" : "read";
   const counts = [f.edits ? `${KIND_GLYPH.edit}${f.edits}` : "", f.reads ? `${KIND_GLYPH.read}${f.reads}` : ""].filter(Boolean).join(" ");
   return h(Text, {
     key: `file-${f.path}`,
-    wrap: "truncate-middle"
+    wrap: ctx.isDesktop ? "wrap" : "truncate-middle"
   }, h(Text, {
     dimColor: true
   }, `${KIND_GLYPH[kind]} `), h(Text, null, shortPath(f.path)), h(Text, {
@@ -6073,15 +5276,13 @@ function filesTree(ui, a, ctx) {
   const s = t();
   const shown = all.slice(0, FILES_SHOWN);
   const more = all.length - shown.length;
-  const drawn = ctx.isDesktop ? filesSvg(ctx.inner, shown) : null;
-  const alt = shown.map((f) => `${f.path} (${fileWords(f)})`).join(", ");
   const links = filesMarkdown(shown.map((f) => f.path));
   return h(Box, {
     flexDirection: "column",
     rowGap: ctx.isDesktop ? 1 : 0
   }, h(Text, {
     bold: true
-  }, `${s.files} · ${all.length}`), drawn ? picture(ui, { key: "files", at: `files-${a.id}`, pic: { source: drawn.source, alt, width: ctx.inner, height: drawn.height } }) : shown.map((f) => fileText(ui, f)), ui.Markdown && links ? h(ui.Markdown, {
+  }, `${s.files} · ${all.length}`), shown.map((f) => fileText(ui, f, ctx)), ui.Markdown && links ? h(ui.Markdown, {
     key: `file-links-${a.id}`,
     dimColor: true,
     text: links
@@ -6090,39 +5291,28 @@ function filesTree(ui, a, ctx) {
   }, s.moreFiles(more)));
 }
 
-const PERCENT = 100;
 const limitShareOf = (a, limit) => shareOf(a.costUsd, limit);
-const usageChipsOf = (a, limit) => {
+const metricsLine = (a, facts) => {
   const s = t();
-  const ctx = ctxOf(a);
   const cost = costText(a);
-  const share = cost === "" ? null : limitShareOf(a, limit);
-  const chips = [
-    { text: `${s.context} ${s.pct(ctx)}`, ring: { ratio: ctx / PERCENT } },
-    { text: `${fmtTokens(a.tokens)} ${s.tokensWord}` },
-    ...cost === "" ? [] : [{ text: cost }]
-  ];
-  if (share !== null)
-    chips.push({ text: `${s.limit} ≈${s.pct(shareNumber(share))}`, ring: { ratio: share / PERCENT } });
-  return chips;
+  const share = cost === "" ? null : limitShareOf(a, facts.limit);
+  return [
+    `${s.time.toLocaleLowerCase()} ${fmtTime(elapsed(a, facts.at))}`,
+    `${s.context} ${s.pct(ctxOf(a))}`,
+    `${fmtTokens(a.tokens)} ${s.tokensWord}`,
+    cost && `${s.cost.toLocaleLowerCase()} ${cost}`,
+    share === null ? "" : s.agentShare(`≈${s.pct(shareNumber(share))}`)
+  ].filter(Boolean).join(" · ");
 };
-const chipsOf = (a, facts) => [{ text: `${t().time} ${fmtTime(elapsed(a, facts.at))}` }, ...usageChipsOf(a, facts.limit)];
-const metricsLine = (a, facts) => chipsOf(a, facts).map((chip) => chip.text).join(" · ");
-const progressLabel = (p) => `${p.isEstimate ? "~" : ""}${t().pct(Math.round(p.value * PERCENT))}`;
 
 const SIDE_BY_SIDE_PX = 480;
 function metricsTree(ui, a, ctx) {
   const { Text } = ui;
-  const facts = { limit: ctx.limit, at: ctx.at };
-  const line = metricsLine(a, facts);
-  if (!ctx.isDesktop)
-    return h(Text, {
-      dimColor: true,
-      wrap: "truncate-end"
-    }, line);
-  const width = ctx.inner;
-  const chips = chipsSvg(width, a.status === "running" ? usageChipsOf(a, ctx.limit) : chipsOf(a, facts));
-  return picture(ui, { key: "chips", at: `chips-${a.id}`, pic: { source: chips.source, alt: line, width, height: chips.height } });
+  const line = [modelLine(a), metricsLine(a, { limit: ctx.limit, at: ctx.at })].filter(Boolean).join(" · ");
+  return h(Text, {
+    dimColor: true,
+    wrap: ctx.isDesktop ? "wrap" : "truncate-end"
+  }, line);
 }
 function actionsTree(ui, a, ctx) {
   const { Box, Button, Input } = ui;
@@ -6182,189 +5372,123 @@ function detailTree(ui, a, ctx) {
   }, conversationTree(ui, a, ctx), actionsTree(ui, a, ctx), hasWork && nowTree(ui, a, ctx), hasWork && historyTree(ui, a, ctx), filesTree(ui, a, ctx), aboutTree(ui, a), metricsTree(ui, a, ctx));
 }
 
-const AT_WORK = { value: 0, isEstimate: true };
-const agentProgress = (a) => {
-  if (a.status !== "running")
-    return { value: 1, isEstimate: false };
-  const measured = partialOf(a);
-  return measured === null ? AT_WORK : { value: measured, isEstimate: false };
+const SENTENCES = 2;
+const MAX_CHARS = 280;
+const SENTENCE_END = /[.!?…](?=\s|$)/g;
+const plainOf$1 = (text) => text.split(`
+`).filter((line) => !/^\s*#{1,6}\s/.test(line)).map((line) => line.replace(/^\s*(>\s*|[-*+]\s+|\d+[.)]\s+)/, "").trim()).filter((line) => line !== "" && !/^(```|---|\|)/.test(line)).join(" ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "").replace(/\s+/g, " ").trim();
+const atWord = (text, max) => {
+  if (text.length <= max)
+    return text;
+  const cut = text.slice(0, max);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > 0 ? cut.slice(0, space) : cut).replace(/[,;:]$/, "")}…`;
 };
+function findingOf(answer) {
+  const text = plainOf$1(answer ?? "");
+  if (text === "")
+    return "";
+  const ends = [...text.matchAll(SENTENCE_END)].map((m) => (m.index ?? 0) + 1);
+  const end = ends[SENTENCES - 1] ?? text.length;
+  return atWord(text.slice(0, end), MAX_CHARS);
+}
 
 const FRAME_PX = 34;
 const FRAME_COLS = 4;
-const GAP_PX = 8;
-const TERM_BAR_MAX = 24;
-const PCT_COLS = 6;
-const COST_COLS = 8;
-const ANSWER_LINE = 120;
-const BODY_PX = 14;
 const GLYPH = { running: "●", done: "✓", failed: "✗" };
 const STATUS_KEY = { running: "claude", done: "subtle", failed: "error" };
-const whoLine = (a) => {
-  const tier = tierWordOf(a);
-  return [tier, ...modelLine(a).split(" · ").filter((part) => part !== tier)].join(" · ");
-};
-const statusWord = (a) => {
+const statusWord = (a, stuck) => {
   const s = t();
+  if (stuck)
+    return stuck.reason;
   if (a.status === "running")
     return s.isRunning;
   if (a.status === "done")
     return s.isFinished;
-  return a.endReason === "aborted" ? s.aborted : s.failed;
+  return a.endReason === "aborted" ? s.aborted : s.failedNow;
 };
-const pillOf = (a, stuck) => {
-  if (stuck)
-    return { text: stuck.reason, role: "warn" };
+const statusKey = (a, stuck) => stuck ? "warning" : STATUS_KEY[a.status] ?? "subtle";
+const doingOf = (a) => {
+  const said = a.reason?.text.split(`
+`).find((line) => line.trim())?.trim();
+  const call = a.lastPlain ?? (a.lastTool ? [a.lastTool, a.lastTarget].filter(Boolean).join(" ") : t().starting);
+  return [stepsOf(a), said ?? call].filter(Boolean).join(" · ");
+};
+function sayOf(a) {
+  const s = t();
   if (a.status === "running")
-    return { text: statusWord(a), role: "run" };
+    return { lead: s.saysNow, text: doingOf(a) };
   if (a.status === "done")
-    return { text: statusWord(a), role: "ok" };
-  return { text: statusWord(a), role: a.endReason === "aborted" ? "warn" : "danger" };
-};
-const headOf = (a, stuck) => ({
-  name: lookOf(a).name,
-  title: a.description || a.type,
-  pill: pillOf(a, stuck)
-});
-const nowLine = (a, isOpen) => {
-  const answer = a.status === "done" && !isOpen ? a.answer?.split(`
-`).find((line) => line.trim()) : undefined;
-  if (answer)
-    return clip$2(answer.trim(), ANSWER_LINE);
-  if (a.status === "failed" && a.lastTool)
-    return `› ${a.lastPlain ?? `${a.lastTool}${a.lastTarget ? " " + a.lastTarget : ""}`}`;
-  return activityOf(a);
-};
-const barLabel = (a, progress) => {
-  if (a.status === "failed")
-    return "✗";
-  return progress.isEstimate ? "" : progressLabel(progress);
-};
-const termBar = (p, width) => {
-  const filled = Math.round(width * p.value);
-  return (p.isEstimate ? "╍" : "━").repeat(filled) + "─".repeat(Math.max(0, width - filled));
-};
-function termBarTree(ui, a, ctx) {
+    return { lead: s.saysFound, text: findingOf(a.answer) || stepsOf(a) || s.completed };
+  return { lead: s.saysStopped, text: a.lastPlain ?? a.lastTool ?? statusWord(a, null) };
+}
+function metaOf(a, at) {
+  const s = t();
+  const cost = costText(a);
+  return [`${s.time.toLocaleLowerCase()} ${fmtTime(elapsed(a, at))}`, cost && `${s.cost.toLocaleLowerCase()} ${cost}`, a.toolCount ? s.tools(a.toolCount) : ""].filter(Boolean).join(" · ");
+}
+function markOf(ui, a, ctx, stuck) {
   const { Box, Text } = ui;
-  const progress = agentProgress(a);
-  const width = Math.max(6, Math.min(TERM_BAR_MAX, ctx.inner - PCT_COLS - COST_COLS));
-  const key = STATUS_KEY[a.status] ?? "claude";
+  if (!ctx.isDesktop)
+    return h(Text, {
+      color: statusKey(a, stuck)
+    }, GLYPH[a.status] ?? "●");
+  const crab = cardCrabSvg({ costume: costumeOf(a), look: lookOf(a) });
+  return h(Box, {
+    flexShrink: 0
+  }, picture(ui, { key: "crab", at: `crab-${a.id}`, pic: { source: crab, alt: lookOf(a).name, width: CARD_CRAB.w, height: CARD_CRAB.h } }));
+}
+function nameLine(ui, a, ctx, stuck) {
+  const { Box, Text } = ui;
+  const isLive = ctx.isDesktop && a.status === "running" && !stuck;
+  const pulse = { source: pulseSvg(), alt: t().isRunning, width: PULSE, height: PULSE };
   return h(Box, {
     flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     columnGap: 1
+  }, h(Box, {
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1,
+    flexShrink: 1
   }, h(Text, {
-    color: key,
-    dimColor: progress.isEstimate
-  }, termBar(progress, width)), h(Text, {
-    bold: true,
-    color: key
-  }, barLabel(a, progress)), h(Text, null, costText(a)));
+    bold: true
+  }, lookOf(a).name), isLive && picture(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), h(Text, {
+    color: statusKey(a, stuck)
+  }, statusWord(a, stuck))), toggleTree(ui, { key: `open-${a.id}`, label: t().details, isOpen: ctx.selected === a.id, onPress: () => ctx.onToggle(a.id) }));
 }
-function termStatus(ui, a, stuck) {
-  const { Text } = ui;
-  if (stuck)
-    return h(Text, {
-      color: "warning"
-    }, `! ${stuck.reason}`);
-  return h(Text, {
-    color: STATUS_KEY[a.status] ?? "subtle"
-  }, `${GLYPH[a.status] ?? "●"} ${statusWord(a)}`);
-}
-function termSummary(ui, a, ctx) {
-  const { Box, Text, Button } = ui;
-  const isOpen = ctx.selected === a.id;
+function rowBody(ui, a, ctx) {
+  const { Box, Text } = ui;
+  const stuck = stuckOf(a, ctx.at);
+  const say = sayOf(a);
   return h(Box, {
+    key: "row",
+    flexDirection: "row",
+    columnGap: ctx.isDesktop ? 2 : 1
+  }, markOf(ui, a, ctx, stuck), h(Box, {
     flexDirection: "column",
     flexGrow: 1,
     flexShrink: 1
-  }, h(Box, {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    columnGap: 1
-  }, h(Button, {
-    key: `open-${a.id}`,
-    plain: true,
-    label: `${isOpen ? "▾" : "▸"} ${a.description || a.type}`,
-    hover: { color: "claude" },
-    onPress: () => ctx.onToggle(a.id)
-  }), termStatus(ui, a, stuckOf(a, ctx.at))), termBarTree(ui, a, ctx), h(Box, {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    columnGap: 1
-  }, h(Text, {
-    wrap: "truncate-end"
-  }, h(Text, {
-    bold: true
-  }, lookOf(a).name), h(Text, {
+  }, nameLine(ui, a, ctx, stuck), h(Text, null, a.description || a.type), h(Text, null, h(Text, {
     dimColor: true
-  }, ` · ${[whoLine(a), t().tools(a.toolCount || 0)].filter(Boolean).join(" · ")}`)), h(Text, {
+  }, `${say.lead}: `), h(Text, {
+    dimColor: a.status === "done"
+  }, say.text)), h(Text, {
     dimColor: true
-  }, clockOf(a, ctx.at))), a.status !== "done" && h(Text, {
-    wrap: "truncate-end",
-    dimColor: a.status !== "running"
-  }, activityOf(a)));
+  }, metaOf(a, ctx.at)), ctx.selected === a.id && detailTree(ui, a, ctx)));
 }
-function termCard(ui, a, ctx) {
+function agentRow(ui, a, ctx) {
   const { Box } = ui;
   const isOpen = ctx.selected === a.id;
-  const frame = isOpen ? { borderStyle: "round", paddingX: 1 } : {};
+  const frame = isOpen && !ctx.isDesktop ? { borderStyle: "round", paddingX: 1 } : {};
+  const inner = isOpen && !ctx.isDesktop ? ctx.inner - FRAME_COLS : ctx.inner;
   return h(Box, {
     key: a.id,
     flexDirection: "column",
     ...frame
-  }, termSummary(ui, a, isOpen ? { ...ctx, inner: ctx.inner - FRAME_COLS } : ctx), isOpen && detailTree(ui, a, { ...ctx, inner: ctx.inner - FRAME_COLS }));
+  }, rowBody(ui, a, { ...ctx, inner }));
 }
-function deskHead(ui, a, ctx) {
-  const { Box } = ui;
-  const look = lookOf(a);
-  const stuck = stuckOf(a, ctx.at);
-  const isOpen = ctx.selected === a.id;
-  const head = headOf(a, stuck);
-  const headW = ctx.inner - CARD_CRAB.w;
-  const crab = cardCrabSvg({ costume: costumeOf(a), look, isWalking: a.status === "running" && !stuck });
-  const alt = `${head.title}: ${head.name} · ${whoLine(a)} · ${head.pill.text} (${isOpen ? t().hide : t().details})`;
-  return h(Box, {
-    flexDirection: "row",
-    alignItems: "center"
-  }, picture(ui, { key: "crab", at: `crab-${a.id}`, pic: { source: crab, alt: `${look.name}, ${tierWordOf(a)}`, width: CARD_CRAB.w, height: CARD_CRAB.h } }), picture(ui, { key: "head", at: `head-${a.id}`, pic: { source: cardHeadSvg(headW, head, GAP_PX), alt, width: headW, height: HEAD_H } }));
-}
-function deskFoot(ui, a, ctx) {
-  const { Box, Text } = ui;
-  const isOpen = ctx.selected === a.id;
-  const meta = [t().tools(a.toolCount || 0), clockOf(a, ctx.at), costText(a), whoLine(a)].filter(Boolean).join(" · ");
-  return h(Box, {
-    key: "foot",
-    flexDirection: "column"
-  }, h(Text, {
-    wrap: "truncate-end",
-    dimColor: a.status !== "running"
-  }, fitText(nowLine(a, isOpen), BODY_PX, ctx.inner)), h(Text, {
-    wrap: "truncate-end",
-    dimColor: true
-  }, fitText(meta, BODY_PX, ctx.inner)));
-}
-function deskBar(ui, a, ctx) {
-  const progress = agentProgress(a);
-  const label = barLabel(a, progress);
-  const pic = { source: progressBarSvg(ctx.inner, a, { progress, label }), alt: label || (a.toolCount ? t().isRunning : t().starting), width: ctx.inner, height: BAR_H };
-  return picture(ui, { key: "bar", at: `bar-${a.id}`, pic, opts: { shows: { status: a.status, isEstimate: progress.isEstimate } } });
-}
-function deskCard(ui, a, ctx) {
-  const { Box } = ui;
-  const isOpen = ctx.selected === a.id;
-  return h(Box, {
-    key: a.id,
-    flexDirection: "column"
-  }, h(Box, {
-    key: "row",
-    flexDirection: "column",
-    alignSelf: "flex-start"
-  }, h(Box, {
-    key: "head-row",
-    alignSelf: "flex-start"
-  }, deskHead(ui, a, ctx), PressCover(ui, { key: `open-${a.id}`, width: ctx.inner, height: HEAD_H, onPress: () => ctx.onToggle(a.id) })), deskBar(ui, a, ctx), deskFoot(ui, a, ctx)), isOpen && detailTree(ui, a, ctx));
-}
-const agentRow = (ui, a, ctx) => ctx.isDesktop ? deskCard(ui, a, ctx) : termCard(ui, a, ctx);
 function plannedRow(ui, p, ctx) {
   const { Box, Text } = ui;
   const tier = plannedTierOf(p.tier);
@@ -6372,43 +5496,44 @@ function plannedRow(ui, p, ctx) {
   return h(Box, {
     key: `plan-${p.n}`,
     flexDirection: "row",
-    columnGap: 1,
-    alignItems: "center"
+    columnGap: ctx.isDesktop ? 2 : 1
   }, ctx.isDesktop ? picture(ui, { key: "crab", at: `plan-crab-${p.n}`, pic: crab }) : h(Text, {
     dimColor: true
   }, "○"), h(Box, {
     flexDirection: "column",
-    flexGrow: 1
-  }, h(Text, {
-    dimColor: true,
-    wrap: "truncate-end"
-  }, `${p.n}. ${p.title}`), h(Text, {
-    wrap: "truncate-end"
+    flexGrow: 1,
+    flexShrink: 1
   }, h(Text, {
     dimColor: true
-  }, [tier, plannedLine(p)].filter(Boolean).join(" · ")))));
+  }, `${p.n}. ${p.title}`), h(Text, {
+    dimColor: true
+  }, [tier, plannedLine(p)].filter(Boolean).join(" · "))));
 }
 
 const MIN_W = 240;
 const MAX_W = 900;
 const PX_PER_COL = 9;
 const ROWS_MAX = 12;
-const isDoneOpenIn = (shown, d) => shown.isDoneOpen ?? d.running.length === 0;
 function listTree(ui, view) {
   const { Box, Text } = ui;
   const { d, layout, on } = view;
   const s = t();
   const ctx = { ...on, at: d.at, isDesktop: layout.isDesktop, inner: layout.isDesktop ? layout.W : layout.inner, limit: d.limit, selected: d.panel.selected, briefOpen: d.panel.briefOpen, logOpen: d.panel.logOpen };
-  const isDoneOpen = isDoneOpenIn(d.panel, d);
   const running = d.running.slice(0, ROWS_MAX);
-  const finished = isDoneOpen ? d.finished.slice(0, ROWS_MAX - running.length) : [];
+  const finished = d.finished.slice(0, ROWS_MAX - running.length);
   const planned = d.planned.slice(0, ROWS_MAX - running.length - finished.length);
-  const more = d.running.length + (isDoneOpen ? d.finished.length : 0) + d.planned.length - running.length - finished.length - planned.length;
+  const more = d.running.length + d.finished.length + d.planned.length - running.length - finished.length - planned.length;
+  const gap = layout.isDesktop ? 2 : 1;
+  const group = (id, label, rows) => rows.length > 0 && h(Box, {
+    key: `g-${id}`,
+    flexDirection: "column",
+    rowGap: gap
+  }, sectionHead(ui, label), rows);
   return h(Box, {
     key: "list",
     flexDirection: "column",
-    rowGap: 1
-  }, d.running.length > 0 && sectionHead(ui, layout, { id: "running", label: `${s.running} · ${d.running.length}` }), running.map((a) => agentRow(ui, a, ctx)), d.finished.length > 0 && sectionHead(ui, layout, { id: "finished", label: `${s.finished} · ${d.finished.length}`, toggle: { key: "done", isOpen: isDoneOpen, onPress: on.onDone } }), finished.map((a) => agentRow(ui, a, ctx)), d.planned.length > 0 && sectionHead(ui, layout, { id: "planned", label: `${s.planned} · ${d.planned.length}` }), planned.map((p) => plannedRow(ui, p, ctx)), more > 0 && h(Text, {
+    rowGap: gap + 1
+  }, group("running", s.running, running.map((a) => agentRow(ui, a, ctx))), group("finished", s.finished, finished.map((a) => agentRow(ui, a, ctx))), group("planned", s.planned, planned.map((p) => plannedRow(ui, p, ctx))), more > 0 && h(Text, {
     key: "more",
     dimColor: true
   }, s.moreAgents(more)));
@@ -6426,8 +5551,8 @@ function paneTree(ui, view) {
   }
   return h(Box, {
     flexDirection: "column",
-    rowGap: 1
-  }, headTree(ui, d, layout), toolbarTree(ui, d, on), attentionTree(ui, view), form, d.panel.isCompact ? compactTree(ui, d, layout) : timelineTree(ui, view), !d.panel.isCompact && listTree(ui, view));
+    rowGap: layout.isDesktop ? 2 : 1
+  }, headTree(ui, view), attentionTree(ui, view), form, listTree(ui, view));
 }
 function agentsTree(ui, view) {
   const { Box, Text } = ui;
@@ -6450,7 +5575,7 @@ const layoutOf = (isDesktop, columns) => {
 };
 
 const PAGE = "agents";
-const BARE = ["onCompact", "onDone", "onTimeline", "onChats", "onNewTask", "onCancelTask"];
+const BARE = ["onChats", "onNewTask", "onCancelTask"];
 const ONE = ["onToggle", "onLook", "onBrief", "onStop", "onLog", "onPickType", "onStartTask"];
 const SEND = "onSend";
 const isOf = (list, action) => list.includes(action);
@@ -6490,10 +5615,8 @@ const deliveryText = (result) => result.isDelivered ? t().delivered : t().notDel
 
 const agents$3 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$2 = atom({ plugin: "savvy-progress", key: "flow" }, null);
-const job$2 = atom({ plugin: "savvy-progress", key: "job" }, null);
 const now$1 = atom({ plugin: "savvy-progress", key: "now" }, 0);
 const panel = atom({ plugin: "savvy-progress", key: "panel" }, { isCompact: false });
-const tasks$2 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
 const limit$1 = atom({ plugin: "savvy-progress", key: "limit" }, null);
 const types$1 = atom({ plugin: "savvy-progress", key: "types" }, BUILTIN_TYPES);
 const crab$1 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
@@ -6530,8 +5653,6 @@ async function paneData($) {
   return paneDataOf({
     list: await read($, agents$3),
     flow: await read($, flow$2),
-    job: await read($, job$2),
-    tasks: await read($, tasks$2),
     now: await read($, now$1),
     panel: await read($, panel),
     limit: await read($, limit$1),
@@ -6582,9 +5703,6 @@ function handlersOf($, d) {
     onSend: (id, text) => void sendTo($, id, text),
     onStop: (id) => void stopAgent($, id),
     onLog: (id) => void update($, panel, (prev) => ({ ...prev, logOpen: prev.logOpen === id ? undefined : id })),
-    onCompact: flip((prev) => ({ ...prev, isCompact: !prev.isCompact })),
-    onDone: flip((prev) => ({ ...prev, isDoneOpen: !isDoneOpenIn(prev, d) })),
-    onTimeline: flip((prev) => ({ ...prev, isTimelineHidden: prev.isTimelineHidden !== true })),
     onChats: flip((prev) => ({ ...prev, isChatsOpen: prev.isChatsOpen !== true })),
     ...draftHandlers($, { draft: d.panel.draft, types: d.types })
   };

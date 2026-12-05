@@ -1,15 +1,22 @@
-import type { Strings } from './strings'
+import type { CrewCount, Strings } from './strings'
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
+const STATES = [['running', 'working'], ['done', 'done'], ['failed', 'stopped']] as const
+
+// "1 agent working", "All 3 agents done", "Of 3 agents, 1 working, 2 done".
+const crewSay = (c: CrewCount): string => {
+  const parts = STATES.filter(([key]) => c[key] > 0)
+  if (parts.length === 1) return c.total === 1 ? `1 agent ${parts[0]![1]}` : `All ${c.total} agents ${parts[0]![1]}`
+  return `Of ${c.total} agents, ${parts.map(([key, word]) => `${c[key]} ${word}`).join(', ')}`
+}
+
 export const en: Strings = {
   pane: 'Agents',
-  command: 'Open or close the Agents panel: running, done and planned helper agents; progress, cost, timeline, quiet-agent warning; message, stop and new task',
+  command: 'Open or close the Agents panel: who is doing what, what the finished ones found; time and cost, quiet-agent warning; message, stop and new task',
   cost: 'Cost',
   tokens: 'Tokens',
   time: 'Time',
-  collapse: 'Collapse',
-  expand: 'Expand',
   running: 'Running',
   finished: 'Finished',
   planned: 'Planned',
@@ -21,7 +28,6 @@ export const en: Strings = {
   failed: 'failed',
   aborted: 'stopped',
   tokensWord: 'tokens',
-  agentsCount: 'agents',
   isRunning: 'running',
   isFinished: 'done',
   isPlanned: 'planned',
@@ -44,8 +50,6 @@ export const en: Strings = {
   brief: 'Task',
   history: 'Work history',
   context: 'memory',
-  limit: '5h allowance',
-  limitTile: 'of 5h allowance',
   kinds: { read: 'read', edit: 'edit', run: 'run', agent: 'agent', other: 'other' },
   efforts: { low: 'light thinking', medium: 'medium thinking', high: 'deep thinking', xhigh: 'very deep thinking', max: 'deepest thinking' },
   cheerFailed: '(×_×) did not finish',
@@ -58,10 +62,8 @@ export const en: Strings = {
   doing: { read: 'Reading', edit: 'Editing', run: 'Running a command', agent: 'Working with an agent', other: 'Using a tool' },
   files: 'Files touched',
   moreFiles: n => `+${plural(n, 'more file', 'more files')}`,
-  showAll: 'Show all',
-  showLess: 'Show less',
+  showAll: 'Whole task',
   ago: span => `${span} ago`,
-  timeline: 'Timeline',
   now: 'now',
   look: 'Look',
   failedNow: 'failed',
@@ -78,8 +80,7 @@ export const en: Strings = {
   sources: { 'built-in': 'built-in', plugin: 'plugin', project: 'project', user: 'user' },
   shareOf: share => `≈${share}% of the 5-hour usage allowance`,
   earlier: n => `${plural(n, 'earlier step', 'earlier steps')} hidden`,
-  logOpen: n => `Show every step (${n})`,
-  logClose: 'Close the log',
+  logOpen: 'Every step',
   log: 'Step-by-step log',
   because: 'Why',
   after: list => `after ${list}`,
@@ -146,6 +147,14 @@ export const en: Strings = {
   launched: name => `${name} got to work`,
   denied: reason => `Refused: ${reason}`,
   decimal: '.',
+  crewSay,
+  soloSay: isRunning => (isRunning ? 'Claude is doing this itself, with no helper agents' : 'No helper agents in this chat'),
+  spentBy: isCrew => (isCrew ? 'These agents' : 'This chat'),
+  shareUsed: pct => `${pct} of the 5-hour allowance`,
+  saysNow: 'Now',
+  saysFound: 'Result',
+  saysStopped: 'Stopped at',
+  agentShare: pct => `this agent's share of the 5-hour allowance ${pct}`,
   message: 'Message',
   send: 'send',
   stop: 'Stop',
@@ -154,9 +163,6 @@ export const en: Strings = {
   stopRefused: 'Stop refused',
   stopFailed: 'Could not stop this agent',
   allDone: 'All done',
-  liveCount: n => `${n} running`,
-  endedCount: n => `${n} done`,
-  plannedCount: n => `${n} planned`,
   notDelivered: reason => `Not delivered: ${reason}`,
   chats: {
     title: 'Other chats',
@@ -178,6 +184,5 @@ export const en: Strings = {
   },
   crab: {
     moods: { sleeping: 'napping', working: 'working', happy: 'happy', worried: 'worried' },
-    level: n => `Lv ${n}`,
   },
 }

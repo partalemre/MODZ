@@ -1,6 +1,5 @@
 import { expect } from 'claude-code/testing'
 
-import { noticeSvg } from '../hooks/card-svg'
 import { HEARTBEAT_MS, SCAN_MS, STALE_MS, TITLE_MAX, isHeartbeat, scanOf, titleOf } from '../hooks/chats'
 import { test, SECOND, finish, mainEnd, mainStart, setup, spawn, tool } from './fixtures'
 
@@ -162,9 +161,4 @@ test('another session\'s new agent is read within a quick look', WITH_READER, as
   world.store.set('sessions/X', beat({ agents: [{ id: 'a', name: 'Pip', title: 'Lines', startedAt: 0 }] }))
   await clock.advance(SCAN_MS)
   expect((await chatsOf($))[0].agents).toEqual([{ id: 'a', name: 'Pip', title: 'Lines', minutes: 0, costUsd: 0 }])
-})
-
-test('every chevron drawing is well formed: an attribute closes before the next starts', () => {
-  const source = noticeSvg(320, { name: 'Pip', reason: 'quiet 2 min', title: 'Lines', role: 'warn' })
-  expect(source).not.toMatch(/="[^"]*"[^\s/>?]/)
 })

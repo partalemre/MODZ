@@ -121,16 +121,22 @@ test('the heartbeat names the folder the session works in now, not the one it st
   expect((world.store.get('sessions/S1') as any).project).toBe('Shop')
 })
 
-test('finished agents fold away while others run, open by themselves once all are done, and the rows drawn are capped', async ($: any, on: any) => {
+test('finished agents stay listed while others run, and the rows drawn are capped with a line for the rest', async ($: any, on: any) => {
   await setup($, on)
   for (let i = 1; i <= 16; i++) await spawn($, `Task ${i}`)
-  await finish($, 'a1')
+  for (let i = 1; i <= 5; i++) await finish($, `a${i}`)
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect((await ui.find({ key: 'done' }))?.props?.label).toBe('▸ Bitti · 1')
-  expect((await ui.findAll({ type: 'Button' })).filter((b: any) => String(b.props?.key).startsWith('open-')).length).toBe(12)
-  expect(await drawnText(ui)).toContain('+3 ajan daha')
+  const opens = async () => (await ui.findAll({ type: 'Button' })).filter((b: any) => String(b.props?.key).startsWith('open-')).map((b: any) => b.props.key)
+  expect(await ui.find({ key: 'done' })).toBeUndefined()
+  // Twelve rows: the eleven at work, then a finished one, never folded away; the other four are counted.
+  expect((await opens()).length).toBe(12)
+  expect((await opens()).filter((key: string) => ['open-a1', 'open-a2', 'open-a3', 'open-a4', 'open-a5'].includes(key)).length).toBe(1)
+  expect(await ui.find({ type: 'Text', text: 'Bitti' })).toBeDefined()
+  expect(await drawnText(ui)).toContain('+4 ajan daha')
 
-  for (let i = 2; i <= 16; i++) await finish($, `a${i}`)
+  for (let i = 6; i <= 16; i++) await finish($, `a${i}`)
   await ui.redraw(PANE.props)
-  expect((await ui.find({ key: 'done' }))?.props?.label).toBe('▾ Bitti · 16')
+  expect((await opens()).length).toBe(12)
+  expect(await drawnText(ui)).toContain('+4 ajan daha')
+  expect(await ui.find({ type: 'Text', text: '16 ajanın hepsi bitti' })).toBeDefined()
 })

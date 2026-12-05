@@ -1,14 +1,18 @@
 import { expect } from 'claude-code/testing'
 
 import { toolDetail } from '../hooks/format'
+import { KIND_GLYPH } from '../hooks/history'
 import { setLang } from '../hooks/i18n'
 import { nowOf } from '../hooks/now'
 import { filesShown, touchFile } from '../hooks/touched'
 import type { AgentRun } from '../types'
-import { test, PANE, SECOND, SURFACES, finish, setup, spawn, svgOf, tool } from './fixtures'
+import { test, PANE, SECOND, SURFACES, drawnByKey, finish, pageText as text, setup, spawn, toggleState as stateOf, tool } from './fixtures'
 
 // The pure checks below read the Turkish words (MODZ_LANG=tr), as the mounted ones do.
 setLang('tr')
+
+
+
 
 // The open card opens from a labelled button and reads top to bottom as a conversation (the task
 // and its answer), the controls, then the work: now, latest calls, files and usage.
@@ -24,12 +28,6 @@ const run = (patch: Partial<AgentRun> = {}): AgentRun => ({
 
 for (const surface of SURFACES) {
   const mount = ($: any) => $.ui.mount({ ...PANE, surface })
-  const text = async (ui: any) => {
-    const words = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text ?? '')
-    const labels = (await ui.findAll({ type: 'Button' })).map((b: any) => b.props?.label ?? '')
-    return [...words, ...labels].join('\n')
-  }
-  const seen = async (ui: any) => (surface === 'terminal' ? text(ui) : `${await text(ui)}\n${await svgOf(ui)}`)
 
   test(`${surface}: the row opens from a keyboard-pressable button and closes again`, async ($, on) => {
     await setup($, on)
@@ -37,14 +35,18 @@ for (const surface of SURFACES) {
     const ui = await mount($)
     const closed = await ui.find({ key: 'open-a1' })
     expect(closed?.type).toBe('Button')
-    // The terminal's button is the title; the desktop's lies over the whole row, its drawing naming what it does.
-    if (surface === 'terminal') expect(closed?.props?.label).toBe('▸ Build the landing page')
-    else expect(await svgOf(ui)).toContain('(Detay)')
+    // The same label on every draw, open or folded; the arrow beside it says which.
+    expect(closed?.props?.label).toBe('Detay')
+    expect(await stateOf(ui, 'open-a1')).toBe('▸')
+    expect(await text(ui)).not.toContain('Pip yanıtlıyor…')
     await ui.press({ key: 'open-a1' })
-    if (surface === 'terminal') expect((await ui.find({ key: 'open-a1' }))?.props?.label).toBe('▾ Build the landing page')
-    else expect(await svgOf(ui)).toContain('(Gizle)')
+    expect((await ui.find({ key: 'open-a1' }))?.props?.label).toBe('Detay')
+    expect(await stateOf(ui, 'open-a1')).toBe('▾')
     expect(await text(ui)).toContain('Pip yanıtlıyor…')
+    // The card opens inside the row, under its words.
+    expect(drawnByKey(drawnByKey(await ui.drawn(), 'a1'), 'detail-a1')).toBeDefined()
     await ui.press({ key: 'open-a1' })
+    expect(await stateOf(ui, 'open-a1')).toBe('▸')
     expect(await text(ui)).not.toContain('Pip yanıtlıyor…')
   })
 
@@ -58,11 +60,10 @@ for (const surface of SURFACES) {
     const ui = await mount($)
     await ui.press({ key: 'open-a1' })
     const all = await text(ui)
-    const order = ['Görev', 'Pip\nok', 'Son adım', 'İş geçmişi · 2 adım', 'Dokunduğu dosyalar · 1'].map(word => all.indexOf(word))
+    const order = ['Görev\ndo it', 'Pip\nok', 'Son adım', 'İş geçmişi · 2 adım', 'Dokunduğu dosyalar · 1', 'Opus 5.5 · süre 0:12 · hafıza %'].map(word => all.indexOf(word))
     expect(order.every(at => at >= 0)).toBe(true)
     expect([...order].sort((x, y) => x - y)).toEqual(order)
     expect(all).toContain('12 sn önce')
-    expect(await seen(ui)).toContain('Süre 0:12 · hafıza')
   })
 
   test(`${surface}: between calls a running agent is thinking, with its latest call and how long ago`, async ($, on) => {
@@ -72,23 +73,27 @@ for (const surface of SURFACES) {
     await clock.advance(40 * SECOND)
     const ui = await mount($)
     await ui.press({ key: 'open-a1' })
-    const all = await seen(ui)
+    const all = await text(ui)
     expect(all).toContain('Düşünüyor')
     expect(all).toContain('npm test -- --runInBand')
     expect(all).not.toContain('echo done')
     expect(all).toContain('40 sn önce')
   })
 
-  test(`${surface}: a long task is cut short until "Tamamını göster" shows it whole`, async ($, on) => {
+  test(`${surface}: a long task is cut short until "Görevin tamamı" shows it whole, and folds it again`, async ($, on) => {
     await setup($, on)
     await spawnLong($, 'Hero')
     const ui = await mount($)
     await ui.press({ key: 'open-a1' })
     expect(await text(ui)).not.toContain('End of brief.')
-    expect((await ui.find({ key: 'brief-a1' }))?.props?.label).toBe('Tamamını göster')
+    expect((await ui.find({ key: 'brief-a1' }))?.props?.label).toBe('Görevin tamamı')
+    expect(await stateOf(ui, 'brief-a1')).toBe('▸')
     await ui.press({ key: 'brief-a1' })
     expect(await text(ui)).toContain('End of brief.')
-    expect((await ui.find({ key: 'brief-a1' }))?.props?.label).toBe('Kısalt')
+    expect((await ui.find({ key: 'brief-a1' }))?.props?.label).toBe('Görevin tamamı')
+    expect(await stateOf(ui, 'brief-a1')).toBe('▾')
+    await ui.press({ key: 'brief-a1' })
+    expect(await text(ui)).not.toContain('End of brief.')
   })
 
   test(`${surface}: files touched list the changed ones first and fold the rest`, async ($, on) => {
@@ -102,12 +107,13 @@ for (const surface of SURFACES) {
     await tool($, { tool: 'Grep', pattern: 'x', path: '/w/src', agentId: 'a1' })
     const ui = await mount($)
     await ui.press({ key: 'open-a1' })
-    const all = await seen(ui)
+    const all = await text(ui)
     expect(all).toContain('Dokunduğu dosyalar · 7')
     expect(all).toContain('+1 dosya daha')
     expect(all).not.toContain('/w/src (')
-    if (surface === 'desktop') expect(all).toContain('/w/src/a.ts (düzenleme 1 · okuma 1)')
-    else expect(all.indexOf('/w/src/a.ts')).toBeLessThan(all.indexOf('/w/src/g.ts'))
+    // The changed file first, with what it did to it: one edit, one read.
+    expect(all).toContain(`${KIND_GLYPH.edit} /w/src/a.ts  ${KIND_GLYPH.edit}1 ${KIND_GLYPH.read}1`)
+    expect(all.indexOf('/w/src/a.ts')).toBeLessThan(all.indexOf('/w/src/g.ts'))
   })
 
   test(`${surface}: the recent list keeps the latest eight calls`, async ($, on) => {
@@ -123,27 +129,23 @@ for (const surface of SURFACES) {
   })
 }
 
-// The hover styles ride on the drawn element itself, beside its props.
-const drawnByKey = (node: any, key: string): any => {
-  if (!node || typeof node !== 'object') return undefined
-  if (node.props?.key === key) return node
-  for (const child of node.children ?? []) {
-    const found = drawnByKey(child, key)
-    if (found) return found
-  }
-  return undefined
-}
+const svgsIn = (node: any): any[] => (!node || typeof node !== 'object' ? [] : node.type === 'Svg' ? [node] : (node.children ?? []).flatMap(svgsIn))
 
-test('desktop: the head is one plain press, one control tall, with a chevron', async ($, on) => {
+test('desktop: the row rests on spacing, its press is plain, and its only drawings are its crab and live dot', async ($, on) => {
   await setup($, on)
   await spawn($, 'Build the landing page')
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  const tree = await ui.drawn()
-  expect(drawnByKey(tree, 'a1')?.borderStyle).toBeUndefined()
-  expect((await ui.find({ key: 'open-a1' }))?.props?.plain).toBe(true)
-  const head = (await ui.findAll({ type: 'Svg' })).find((s: any) => String(s.props.alt).startsWith('Build the landing page: Pip'))
-  expect(head?.props?.height).toBe(28)
-  expect(head?.props?.source).toContain('class="chev"')
+  for (const isOpen of [false, true]) {
+    const row = drawnByKey(await ui.drawn(), 'a1')
+    expect(row?.props?.borderStyle).toBeUndefined()
+    expect((await ui.find({ key: 'open-a1' }))?.props?.plain).toBe(true)
+    expect(await stateOf(ui, 'open-a1')).toBe(isOpen ? '▾' : '▸')
+    expect(svgsIn(drawnByKey(row, 'row')?.children?.[0]).map(s => s.props.alt)).toEqual(['Pip'])
+    expect(svgsIn(drawnByKey(row, 'open-a1-row'))).toEqual([])
+    if (!isOpen) await ui.press({ key: 'open-a1' })
+  }
+  const head = drawnByKey(drawnByKey(await ui.drawn(), 'a1'), 'row')?.children?.[1]?.children?.[0]
+  expect(svgsIn(head).map(s => s.props.alt)).toEqual(['çalışıyor'])
 })
 
 test('now: an open call is what it does, a closed one means thinking, an ended run shows its last step', () => {

@@ -1,7 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { Plan, Step } from '../hooks/match'
-import { detailLines, filesText, headline } from '../hooks/pane'
+import { detailLines, headline } from '../hooks/pane'
+import { filesText } from '../hooks/plan-files'
 import { statusText } from '../hooks/plan'
 import { anchorIndex, currentIndex, durationOf, etaOf, formatDuration, observe, progressOf, windowOf } from '../hooks/progress'
 import type { Tracks } from '../hooks/progress'

@@ -10,9 +10,9 @@ const TR: Readonly<Record<string, string>> = {
   başlatıyor: 'başlattı', başlıyor: 'başladı', bekliyor: 'bekledi', birleştiriyor: 'birleştirdi', denetliyor: 'denetledi',
   derliyor: 'derledi', değiştiriyor: 'değiştirdi', durduruyor: 'durdurdu', döndürüyor: 'döndürdü', düzeltiyor: 'düzeltti',
   düzenliyor: 'düzenledi', düşünüyor: 'düşündü', ediyor: 'etti', getiriyor: 'getirdi', geçiyor: 'geçti', gönderiyor: 'gönderdi',
-  güncelliyor: 'güncelledi', inceliyor: 'inceledi', indiriyor: 'indirdi', işliyor: 'işledi', kaldırıyor: 'kaldırdı',
+  güncelliyor: 'güncelledi', inceliyor: 'inceledi', indiriyor: 'indirdi', işliyor: 'işledi', kaldırıyor: 'kaldırdı', artırıyor: 'artırdı', üretiyor: 'üretti', kapatıyor: 'kapattı', bırakıyor: 'bıraktı', boyutlandırıyor: 'boyutlandırdı', dönüştürüyor: 'dönüştürdü',
   karşılaştırıyor: 'karşılaştırdı', kaydediyor: 'kaydetti', kopyalıyor: 'kopyaladı', koyuyor: 'koydu', kullanıyor: 'kullandı',
-  kuruyor: 'kurdu', listeliyor: 'listeledi', okuyor: 'okudu', oluşturuyor: 'oluşturdu', paketliyor: 'paketledi', sayıyor: 'saydı',
+  kuruyor: 'kurdu', listeliyor: 'listeledi', okuyor: 'okudu', onaylıyor: 'onayladı', istiyor: 'istedi', işaretliyor: 'işaretledi', duruyor: 'kaldı', oluşturuyor: 'oluşturdu', paketliyor: 'paketledi', sayıyor: 'saydı',
   seçiyor: 'seçti', siliyor: 'sildi', sorguluyor: 'sorguladı', soruyor: 'sordu', sunuyor: 'sundu', taşıyor: 'taşıdı',
   temizliyor: 'temizledi', tıklıyor: 'tıkladı', veriyor: 'verdi', yapıyor: 'yaptı', yayımlıyor: 'yayımladı', yazdırıyor: 'yazdırdı',
   yazıyor: 'yazdı', yönetiyor: 'yönetti', yüklüyor: 'yükledi', çalıştırıyor: 'çalıştırdı', çalışıyor: 'çalıştı', çekiyor: 'çekti',
@@ -20,7 +20,7 @@ const TR: Readonly<Record<string, string>> = {
 
 const EN: Readonly<Record<string, string>> = {
   asking: 'asked', bringing: 'brought', building: 'built', changing: 'changed', checking: 'checked', clearing: 'cleared',
-  clicking: 'clicked', comparing: 'compared', connecting: 'connected', copying: 'copied', counting: 'counted', deleting: 'deleted',
+  clicking: 'clicked', converting: 'converted', generating: 'generated', raising: 'raised', calling: 'called', carrying: 'carried', closing: 'closed', reopening: 'reopened', approving: 'approved', marking: 'marked', hunting: 'hunted', forgetting: 'forgot', resizing: 'resized', comparing: 'compared', connecting: 'connected', copying: 'copied', counting: 'counted', deleting: 'deleted',
   downloading: 'downloaded', driving: 'drove', fetching: 'fetched', finding: 'found', handing: 'handed', installing: 'installed',
   joining: 'joined', listing: 'listed', loading: 'loaded', looking: 'looked', making: 'made', merging: 'merged', moving: 'moved',
   naming: 'named', opening: 'opened', overwriting: 'overwrote', packing: 'packed', picking: 'picked', printing: 'printed',
@@ -41,10 +41,14 @@ const NAMED = /(“[^”]*”|"[^"]*"|: .*?(?=, then |, sonra |$))/
 
 const withCase = (word: string, past: string): string => (word[0] === word[0]?.toUpperCase() ? past[0]?.toUpperCase() + past.slice(1) : past)
 
-function pastOfPart(text: string, lang: Lang): string {
-  if (lang === 'tr') return text.replace(TR_VERB, word => TR[word.toLocaleLowerCase('tr')] === undefined ? word : withCase(word, TR[word.toLocaleLowerCase('tr')] as string))
+// A state said in brackets after the verb ("(kaydedilmemiş değişiklikler silinir)") is over too once the work is.
+const STATES: Readonly<Record<Lang, readonly [RegExp, string]>> = { tr: [/\bsilinir\)/g, 'silindi)'], en: [/\bare lost\)/g, 'were lost)'] }
 
-  return text.replace(EN_LEAD, (all, lead: string, word: string) => {
+function pastOfPart(text: string, lang: Lang): string {
+  const [state, past] = STATES[lang]
+  if (lang === 'tr') return text.replace(TR_VERB, word => TR[word.toLocaleLowerCase('tr')] === undefined ? word : withCase(word, TR[word.toLocaleLowerCase('tr')] as string)).replace(state, past)
+
+  return text.replace(state, past).replace(EN_LEAD, (all, lead: string, word: string) => {
     const past = EN[word.toLowerCase()]
 
     return past === undefined ? all : lead + withCase(word, past)

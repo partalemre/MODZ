@@ -11,11 +11,11 @@ Shows the effort and model each turn was actually sent with. Optionally, sends a
 
 Or in one step: `/plugin install effort-router --marketplace partalemre/MODZ`.
 
-The MODZ panel (`modz`) gives it a row, "Effort", in the meter section: the latest turn's effort and a count over the last five turns, such as `high · last 5: 3 high, 2 low`.
+The MODZ panel (`modz`) gives it a row, "Effort", in the meter section: the latest turn's thinking level and how many of the last five turns went at it, such as `deep thinking · 3 of the last 5`. Levels are said in the words every MODZ mod uses: light, medium, deep, very deep and deepest thinking (`low` … `max`).
 
 ## What you see
 
-The Effort pane opens only when you ask for it: from its MODZ row or with `/effort-router`. It lists the last 8 turns, newest first. Each row shows how long ago the turn started, the first line of your prompt (cut to 40 characters, with keys and `NAME=value` pairs masked), the class the router gave it (in route mode), the effort the request went out with, and the model. When the router lowered the effort, the row says what it was lowered from ("low from high"). The head shows the latest turn and what the current mode does. Under it is the mode picker.
+The Effort pane opens only when you ask for it: from its MODZ row or with `/effort-router`. It lists the last 8 turns, newest first. Each row shows how long ago the turn started, the first line of your prompt (cut to 40 characters, with keys and `NAME=value` pairs masked), how the router judged it (in route mode: simple, usual or hard, under the heading "Looked"), the thinking level the request went out with, and the model. When the router lowered it, the row says your own level under it ("yours: deep thinking"). The head shows the latest turn and what the current mode does. Under it is the mode picker.
 
 Only the main conversation's turns are listed. Subagent requests are never changed or counted.
 

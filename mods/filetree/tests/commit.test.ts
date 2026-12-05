@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { commitOutcome, commitReason, gitDirOf, placeOf } from '../hooks/commit'
+import { gitActions, readTargets } from '../hooks/git'
 import { hubOf, isOpenFor, isSameCard } from '../hooks/hub'
 import { setLang } from '../hooks/lang'
 
@@ -66,4 +67,18 @@ test('an open request matches this pane only', () => {
   expect(isOpenFor({ pane: 'files', at: 1 }, 'files')).toBe(true)
   expect(isOpenFor({ pane: 'agents', at: 1 }, 'files')).toBe(false)
   expect(isOpenFor(null, 'files')).toBe(false)
+})
+
+test('head -n 5 and tail -c 100 read the file, not a file called "5" or "100"; grep -n takes no value', () => {
+  const at = { cwd: '/r', stdout: '' }
+  expect(readTargets('head -n 5 a.ts', at)).toEqual(['/r/a.ts'])
+  expect(readTargets('tail -c 100 b.log', at)).toEqual(['/r/b.log'])
+  expect(readTargets('grep -n foo c.ts', at)).toEqual(['/r/c.ts'])
+})
+
+// DESIGN.md §0.1: no colour per kind of git action; a finished one is its result, one that throws work away is red.
+test('git actions take a state colour, never one per kind', () => {
+  const tones = (command: string) => gitActions(command).map(a => a.tone)
+  for (const command of ['git push', 'git pull', 'git merge main', 'git checkout -b x', 'git stash', 'gh pr create', 'git tag v1']) expect(tones(command)).toEqual(['green'])
+  expect(tones('git reset --hard')).toEqual(['red'])
 })

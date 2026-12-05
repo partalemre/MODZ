@@ -35,6 +35,18 @@ function gitRowOf(t: FileTree): GitRow | null {
   return { branch: t.branch.head, upstream: t.branch.upstream, ahead: t.branch.ahead, behind: t.branch.behind, changed, add, del }
 }
 
+// Saved versions not yet sent to the shared copy, or there and not yet brought in: a sentence, not "↑1".
+function syncNote(ui: Ui, t: FileTree, color: string) {
+  const b = t.top ? t.branch : null
+  if (!b || (b.ahead === 0 && b.behind === 0)) return null
+  const said = words()
+  const parts = [b.ahead > 0 ? said.notSent(b.ahead, b.upstream) : '', b.behind > 0 ? said.notHere(b.behind) : '']
+  return <ui.Text key="ft-sync" color={color} wrap="wrap">{parts.filter(Boolean).join(' · ')}</ui.Text>
+}
+
+// The note's rows and the gap above it, kept off the tree's room; a narrow pane may wrap it to a second line.
+const syncRows = (t: FileTree): number => (t.top && t.branch && (t.branch.ahead > 0 || t.branch.behind > 0) ? 3 : 0)
+
 // Shown once the session has read: this turn's count, and the session's when earlier turns read too.
 function costRowOf(s: Scene): CostRow | null {
   const total = s.readTotal
@@ -46,7 +58,8 @@ function costRowOf(s: Scene): CostRow | null {
 // Only the colors the view shows right now get a legend entry.
 function legendOf(s: Scene, git: GitRow | null): LegendItem[] {
   const tones = s.t.flashOn ? Object.values(s.t.flashTones).map(roleOfTone) : []
-  const has = (role: 'read' | 'edit') => s.turn.touches.some(x => x.role === role) || tones.includes(role)
+  // A read or edit the turn made earlier is no longer coloured on screen: only a row lit now gets its colour named.
+  const has = (role: 'read' | 'edit') => tones.includes(role)
   const { legend } = words()
   return [
     ...(has('read') ? [{ role: 'read' as const, label: legend.read }] : []),
@@ -91,7 +104,7 @@ export function drawDesktop(ui: Ui, frame: { s: Scene; room: Room; home: JSX.Ele
   const { hero, touched, section } = cardsOf(s, Math.max(MIN_SVG_W, Math.min(MAX_SVG_W, room.width * PX_PER_COL)))
   const lines = (px: number) => Math.ceil(px / ROW_PX) + 1
   const toolRows = t.showTools ? TOOLBAR_OPEN_ROWS : TOOLBAR_ROWS
-  const fixed = lines(hero.drawn.height) + (touched ? lines(touched.drawn.height) : 0) + lines(section.drawn.height) + toolRows + FOOTER_ROWS
+  const fixed = lines(hero.drawn.height) + syncRows(t) + (touched ? lines(touched.drawn.height) : 0) + lines(section.drawn.height) + toolRows + FOOTER_ROWS
   const ctx = rowCtx(s, room.width - 1, true)
   const win = treeWindow(s, Math.max(MIN_BODY, room.bodyRows - fixed), { toSpec: r => desktopRow(ctx, r), colors: { thumb: pal.lineStrong, track: pal.line, note: pal.lo } })
   const bar = win.bar ? { ...win.bar, isOverlay: true } : null
@@ -107,7 +120,7 @@ export function drawDesktop(ui: Ui, frame: { s: Scene; room: Room; home: JSX.Ele
   return (
     <Box flexDirection="column" gap={1} minHeight={Math.max(1, room.bodyRows)}>
       {home}
-      {svg('ft-hero', hero)}
+      {svg('ft-hero', hero)}{syncNote(ui, t, pal.mid)}
       {drawFind(ui, tools)}
       {touched ? svg('ft-touched', touched) : null}
       <Box flexDirection="column">

@@ -33,9 +33,9 @@ test('### Task N headings become steps with their sub-checkbox counts', () => {
 
   expect(parsed?.isStructured).toBe(true)
   expect(parsed?.steps).toEqual([
-    { title: 'Schema and types', number: 1, isChecked: false, checksDone: 2, checksTotal: 2 },
-    { title: 'Parser for ### Task N headings', number: 2, isChecked: false, checksDone: 1, checksTotal: 3 },
-    { title: 'Adım 3', number: 3, isChecked: false, checksDone: 0, checksTotal: 0 },
+    { title: 'Schema and types', number: 1, marker: 'task', isChecked: false, checksDone: 2, checksTotal: 2 },
+    { title: 'Parser for ### Task N headings', number: 2, marker: 'task', isChecked: false, checksDone: 1, checksTotal: 3 },
+    { title: 'Adım 3', number: 3, marker: 'task', isChecked: false, checksDone: 0, checksTotal: 0 },
   ])
 })
 
@@ -84,6 +84,15 @@ test('a weaker doc never replaces a stronger one, but the same file always refre
   expect(isReplacing(strong, { ...strong, steps: [] })).toBe(true)
 })
 
+test('an approved plan gives way to a plan file written, not to an old one merely read', () => {
+  const approved = { kind: 'approved' as const, label: 'onaylı plan', path: null, strength: 2, steps: [] }
+  const old = fileDoc('/w/docs/plans/old.md', '## Step 1 a\n## Step 2 b')
+  if (old === null) throw new Error('fixture did not parse')
+
+  expect(isReplacing(approved, old, true)).toBe(false)
+  expect(isReplacing(approved, old)).toBe(true)
+})
+
 test('cleanTitle strips markdown and trailing colons', () => {
   expect(cleanTitle('**Write** the [docs](x.md):')).toBe('Write the docs')
 })
@@ -98,6 +107,23 @@ test('TodoWrite lists replace the task list; TaskCreate/TaskUpdate edit it', () 
   tasks = updateTask(tasks, { taskId: '7', status: 'in_progress', subject: 'A2' })
   expect(tasks[0]).toEqual({ id: '7', subject: 'A2', status: 'in_progress' })
   expect(updateTask(tasks, { taskId: '2', status: 'deleted' }).map(task => task.id)).toEqual(['7'])
+})
+
+test('a document whose headings are numbered sections is no plan unless its file is named one', () => {
+  const design = '# Design\n## 1. Overview\ntext\n## 2. Architecture\ntext\n## 3. Risks\n'
+  expect(fileDoc('/w/docs/design.md', design)).toBeNull()
+  expect(fileDoc('/w/docs/plans/design.md', design)?.steps.map(step => step.title)).toEqual(['Overview', 'Architecture', 'Risks'])
+  expect(fileDoc('/w/notes.md', '## Görev 1: Kur\n## Görev 2: Test et\n')?.steps.length).toBe(2)
+})
+
+test('a number speaks for a step only under the same word, so a new list does not take an old document\'s steps', () => {
+  const doc = parsePlan('### Task 1: Rewrite parser\n### Task 2: Draw pane\n')?.steps ?? []
+  const fresh = [{ id: '1', subject: 'Step 1: rename the flag', status: 'in_progress' as const }, { id: '2', subject: 'Step 2: ship', status: 'pending' as const }]
+  expect(matchTasks(doc, fresh).size).toBe(0)
+  expect(matchTasks(doc, [{ id: '1', subject: 'Görev 2: bitir', status: 'pending' }]).get(1)?.id).toBe('1')
+  const bare = parsePlan('## Plan\n1. Tipleri yaz\n2. Paneli çiz\n')?.steps ?? []
+  expect(matchTasks(bare, [{ id: '1', subject: 'Step 1: rename the flag', status: 'pending' }]).size).toBe(0)
+  expect(matchTasks(bare, [{ id: '1', subject: 'Step 2: paneli düzelt', status: 'pending' }]).get(1)?.id).toBe('1')
 })
 
 test('fuzzy matching pairs tasks to steps by words or by number', () => {

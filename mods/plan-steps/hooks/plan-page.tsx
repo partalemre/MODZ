@@ -22,8 +22,9 @@ export type Ui = Record<string, any>
 // A courier's worker as savvy-progress recognised it, by the Agent call's tool_use_id: `task` is its description
 // without the "Sol:"/"Neon:" prefix. Read from its published `agents`; without that mod there are none.
 export type OutsideMap = Record<string, { worker: 'chatgpt' | 'gemini'; task: string }>
-// `note`: a quiet plan's state, or '' (also when that is unknown); `isLive`: the plan is known to be under way.
-export type DeskView = { plan: Plan; tracks: Tracks; now: number; theme: Theme; note: string; isLive: boolean; outside: OutsideMap; columns: number }
+// `note`: a quiet plan's state, or '' (also when that is unknown); `isLive`: the plan is known to be under way;
+// `isWaiting`: known to have gone quiet. Neither: unknown, and then nothing claims either (no live colour, no "waiting").
+export type DeskView = { plan: Plan; tracks: Tracks; now: number; theme: Theme; note: string; isLive: boolean; isWaiting?: boolean; outside: OutsideMap; columns: number }
 
 // The journey's cues (hero-cues.ts), forgotten as the pane opens: it is shown settled, then moves on changes.
 const heroCues = cueKeeper()
@@ -60,12 +61,14 @@ function entriesOf(view: DeskView): Entry[] {
   return [...above, ...rows, ...below]
 }
 
-/** The first line: the step under way (or how many are), else the next one to do, else that every step is done. */
-export function headOf(plan: Plan, tracks: Tracks): string {
+/** The first line: the step under way (or how many are), or where a quiet plan waits, else the next one to do, else
+ * that every step is done. */
+export function headOf(plan: Plan, tracks: Tracks, isWaiting = false): string {
   const say = words()
   const { steps } = plan
   const current = currentIndex(steps, tracks)
   const underWay = steps.filter(step => step.status === 'in_progress').length
+  if (current >= 0 && isWaiting) return say.waitHead(current + 1, steps.length)
   if (underWay > 1) return say.stepsHead(underWay, steps.length)
   if (current >= 0) return say.stepHead(current + 1, steps.length)
   const next = steps.findIndex(step => step.status !== 'completed')
@@ -144,7 +147,7 @@ function currentLines(ui: Ui, step: Step, view: DeskView) {
   const who = whoOf(running.map(agent => helperTask(agent, view.outside)), view.isLive)
   const meta = [
     step.checksTotal > 0 ? say.checks(step.checksDone, step.checksTotal) : '',
-    elapsed === null ? '' : say.runningFor(formatDuration(elapsed)),
+    elapsed === null || view.isWaiting === true ? '' : say.runningFor(formatDuration(elapsed)),
     done > 0 ? say.agentsDone(done) : '',
   ].filter(Boolean)
   const files = filesText(track?.files ?? [])
@@ -169,8 +172,9 @@ function wordsOf(ui: Ui, entry: Entry, view: DeskView) {
 function markOf(ui: Ui, entry: Entry, view: DeskView) {
   const { Box, Svg } = ui
   if (entry.more !== undefined) return <Box key="mark" width={MARK_COLS} flexShrink={0} />
-  // The step under way: one clay dot, still; its ring moves in the journey above.
-  const dot = entry.state === 'current' ? `<circle cx="${MARK.cx}" cy="${MARK.cy}" r="3.5" class="f-edit"/>` : stepDot({ cx: MARK.cx, cy: MARK.cy, state: entry.state })
+  // The step under way: one clay dot, still, while it is known to run (its ring moves in the journey above); else grey.
+  const isClay = entry.state === 'current' && view.isLive
+  const dot = isClay ? `<circle cx="${MARK.cx}" cy="${MARK.cy}" r="3.5" class="f-edit"/>` : stepDot({ cx: MARK.cx, cy: MARK.cy, state: entry.state, isLive: false })
   const source = svgDoc({ width: MARK.w, height: MARK.h, theme: view.theme }, dot)
   return (
     <Box key="mark" width={MARK_COLS} flexShrink={0}>
@@ -216,7 +220,7 @@ function heroOf(ui: Ui, view: DeskView) {
   const { isLive } = view
   const sig = JSON.stringify([width, view.theme, isLive, steps.map(step => [step.title, step.status]), helpers])
   const say = words()
-  const spec = { width, steps: steps.map((step, i) => ({ title: step.title, isDone: done[i] === true })), stand, isLive, helpers, theme: view.theme, alt: headOf(view.plan, view.tracks), tip: (at: number, title: string) => `${say.stepTitle(at)}: ${title}` }
+  const spec = { width, steps: steps.map((step, i) => ({ title: step.title, isDone: done[i] === true })), stand, isLive, helpers, theme: view.theme, alt: headOf(view.plan, view.tracks, view.isWaiting), tip: (at: number, title: string) => `${say.stepTitle(at)}: ${title}` }
   const hero = heroSvg(spec, heroCues.cuesOf(sig, seen))
   return <Svg key="journey" source={hero.source} alt={hero.alt} width={hero.width} height={hero.height} isInteractive />
 }
@@ -229,7 +233,7 @@ export function deskPlan(ui: Ui, view: DeskView) {
     <Box flexDirection="column" paddingX={PAGE_PAD} paddingBottom={1} rowGap={2}>
       <Box key="hero" flexDirection="column">{heroOf(ui, view)}</Box>
       <Box key="head" flexDirection="column" rowGap={1}>
-        <Text size="heading" weight="semibold">{headOf(view.plan, view.tracks)}</Text>
+        <Text size="heading" weight="semibold">{headOf(view.plan, view.tracks, view.isWaiting)}</Text>
         {meta !== '' && <Text dimColor>{meta}</Text>}
       </Box>
       <Box key="path" flexDirection="column" rowGap={1}>

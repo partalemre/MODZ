@@ -1,6 +1,6 @@
 // What a page is drawn into, and how a press on it reaches the mod that owns the page (pages/index.tsx).
 
-// The room the page has, below the hub's "← modz" row.
+// The room the page has, below the hub's "‹ modz" row.
 export type PageSite = { columns: number; rows: number; surface: string }
 
 /**

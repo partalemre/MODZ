@@ -253,10 +253,14 @@ for (const surface of SURFACES) {
     expect(await hubOf($)).toMatchObject({ detail: '1/3 adım · bekliyor', tone: 'idle' })
     const pane = await $.ui.mount(paneOf(surface))
     if (surface === 'desktop') {
-      expect(await rowText(pane, 'head')).toBe('Adım 2/3 sürüyorKaynak: görev listesi · 1/3 adım bitti · bekliyor · 31 dk önce')
-      // A quiet plan does not breathe, and nobody is said to work on it.
+      // One state, said once: the head says it waits, the meta only when it last moved.
+      expect(await rowText(pane, 'head')).toBe('Adım 2/3 bekliyorKaynak: görev listesi · 1/3 adım bitti · son hareket 31 dk önce')
+      // A quiet plan does not breathe, nobody is said to work on it, and nothing wears the live colour.
       expect(await journeyOf(pane)).not.toContain('class="ring"')
+      expect(await journeyOf(pane)).not.toContain('stroke="var(--edit)"')
       expect(await rowText(pane, 'step-ayristirici')).not.toContain('çalışıyor')
+      expect(await rowText(pane, 'step-ayristirici')).not.toContain('sürüyor')
+      expect(JSON.stringify(await pane.drawn())).not.toContain('class=\\"f-edit')
     } else {
       expect(await rowText(pane, 'head')).toBe('Plan · 1/3 adımgörev listesi · bekliyor · 31 dk önce')
     }

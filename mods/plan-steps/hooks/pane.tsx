@@ -3,6 +3,7 @@ import { anchorIndex, currentIndex, durationOf, etaOf, formatDuration, isTickedU
 import type { Tracks } from './progress'
 import type { StepTrack } from '../types'
 import { hasRunningAgent, planState, stateNote } from './freshness'
+import type { PlanState } from './freshness'
 import { deskPlan, helperTask, motion } from './plan-page'
 import type { OutsideMap } from './plan-page'
 import { filesText } from './plan-files'
@@ -60,14 +61,17 @@ function checksText(step: Step): string {
   return step.checksTotal > 0 ? `${step.checksDone}/${step.checksTotal}` : ''
 }
 
-function lookOf(step: Step, context: { track: StepTrack | undefined; now: number; isCurrent: boolean }): RowLook {
+// `isLive`: the plan is known to run; only then does the step under way take the live colour (DESIGN.md §0.1).
+function lookOf(step: Step, context: { track: StepTrack | undefined; now: number; isCurrent: boolean; isLive: boolean }): RowLook {
   const elapsed = durationOf(context.track, context.now)
   const time = elapsed === null ? '' : formatDuration(elapsed)
   if (step.status === 'completed') return { glyph: '✓', isDim: true, isBold: false, right: isTickedUnseen(context.track) ? words().tickedAtOnce : time }
   if (step.status === 'in_progress') {
     const right = context.isCurrent ? time : [checksText(step), time].filter(Boolean).join(' · ')
 
-    return { glyph: '◐', glyphColor: 'claude', isDim: !context.isCurrent, isBold: context.isCurrent, right, rightColor: context.isCurrent ? 'claude' : undefined }
+    const live = context.isLive ? 'claude' : undefined
+
+    return { glyph: '◐', glyphColor: live, isDim: !context.isCurrent, isBold: context.isCurrent, right, rightColor: context.isCurrent ? live : undefined }
   }
 
   return { glyph: '○', isDim: false, isBold: false, right: checksText(step) }
@@ -139,6 +143,7 @@ function detailCount(lines: { summary: string; agents: string[] }): number {
 
 function stepList(ui: Ui, view: PaneView & { plan: Plan }, rows: number) {
   const { steps } = view.plan
+  const isLive = isLiveView(view)
   const current = currentIndex(steps, view.tracks)
   const currentStep = steps[current]
   const lines = currentStep === undefined ? { summary: '', agents: [] } : detailLines(currentStep, view.tracks[currentStep.key], view.outside)
@@ -148,7 +153,7 @@ function stepList(ui: Ui, view: PaneView & { plan: Plan }, rows: number) {
   if (shown.start > 0) out.push(more(ui, 'more-above', `✓ ${words().moreSteps(shown.start)}`))
   steps.slice(shown.start, shown.end).forEach((step, offset) => {
     const isCurrent = shown.start + offset === current
-    out.push(stepRow(ui, step, lookOf(step, { track: view.tracks[step.key], now: view.now, isCurrent })))
+    out.push(stepRow(ui, step, lookOf(step, { track: view.tracks[step.key], now: view.now, isCurrent, isLive })))
     if (isCurrent) out.push(...details(ui, lines))
   })
   if (shown.end < steps.length) out.push(more(ui, 'more-below', `+${words().moreSteps(steps.length - shown.end)}`))
@@ -194,10 +199,29 @@ function desktopPane(ui: Ui, view: PaneView, columns: number) {
   const plan = view.plan
   if (plan === null || plan.steps.length === 0) return deskEmpty(ui)
 
-  const isLive = view.touchedAt !== null && planState(plan, { now: view.now, touchedAt: view.touchedAt, isBusy: hasRunningAgent(view.tracks) }) === 'live'
+  const state = stateOf({ ...view, plan })
+  const isWaiting = state === 'stale'
+  const shown = { plan, tracks: view.tracks, now: view.now, theme: view.theme, outside: view.outside ?? {}, columns }
 
-  return deskPlan(ui, { plan, tracks: view.tracks, now: view.now, theme: view.theme, note: noteOf(view), isLive, outside: view.outside ?? {}, columns })
+  return deskPlan(ui, { ...shown, note: isWaiting ? quietNote(view) : noteOf(view), isLive: state === 'live', isWaiting })
 }
+
+// Beside the source of a quiet plan whose head already says it waits: only when it last moved, if that is known.
+function quietNote(view: PaneView): string {
+  const touchedAt = view.touchedAt ?? -1
+
+  return touchedAt < 0 ? '' : words().quietSince(formatDuration(view.now - touchedAt))
+}
+
+// How alive the plan is, null when that cannot be known here; a helper still at work is known to run anywhere.
+function stateOf(view: PaneView & { plan: Plan }): PlanState | null {
+  const isBusy = hasRunningAgent(view.tracks)
+  if (view.touchedAt === null && !isBusy) return null
+
+  return planState(view.plan, { now: view.now, touchedAt: view.touchedAt ?? view.now, isBusy })
+}
+
+const isLiveView = (view: PaneView & { plan: Plan }): boolean => stateOf(view) === 'live'
 
 // "not started" or "waiting · 45m ago" for a plan that is not under way, else nothing (also when that is unknown).
 function noteOf(view: PaneView): string {

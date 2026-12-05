@@ -5,7 +5,7 @@
 import type { Focus, HubRow, Section } from './hub'
 import { FOLDED_SECTION, SECTIONS } from './hub'
 import { desktopTree } from './hub-desk'
-import { firstRun } from './first-run'
+import { firstRun, isFirstRun } from './first-run'
 import { GLYPH } from './kit/icons'
 import type { NowRow } from './now'
 import { detailText, GLYPH_COLOR, nowTerminal } from './now-pane'
@@ -148,7 +148,7 @@ function terminalFold(ui: Ui, view: HubView, group: Group) {
   return (
     <Box flexDirection="row" columnGap={1}>
       <Button key={`fold-${group.key}`} label={group.label} plain dimColor onPress={() => view.actions.onFold(!view.isUpkeepOpen)} />
-      <Text dimColor>{isOpen ? '▾' : hubWords().folded(group.rows.length)}</Text>
+      <Text dimColor>{isOpen ? '▾' : hubWords().folded(group.rows.map(row => row.entry.title))}</Text>
     </Box>
   )
 }
@@ -165,7 +165,7 @@ function terminalTree(ui: Ui, view: HubView) {
     <Box flexDirection="column" rowGap={1}>
       <Box flexDirection="row" columnGap={2}>
         <Text color="claude" bold>modz</Text>
-        {focus === null ? <Text dimColor>{words.idleTitle}</Text> : null}
+        {focus === null && !isFirstRun(view) ? <Text dimColor>{words.idleTitle}</Text> : null}
         {said === null ? null : <Text dimColor>{`${words.now} · ${said.row.entry.title}`}</Text>}
         {said === null ? null : detailText(ui, said.tone, said.row.card?.detail ?? '')}
         <Box flexGrow={1} />
@@ -173,6 +173,7 @@ function terminalTree(ui: Ui, view: HubView) {
       </Box>
       {focus === null || view.isEditing ? null : <Button key={`open-focus-${focus.row.entry.pane}`} label={words.openPane(focus.row.entry.title)} variant="primary" onPress={() => view.actions.onOpen(focus.row.entry.pane)} />}
       {nowTerminal(ui, now, row => terminalButtons(ui, view, { row, panes: [] }))}
+      {firstRun(ui, view)}
       {groupsOf(view).map(group => {
         const panes = group.isHiddenGroup ? null : group.rows.map(row => row.entry.pane)
         const isShut = group.key === FOLDED_SECTION && !view.isUpkeepOpen && !view.isEditing
@@ -184,7 +185,6 @@ function terminalTree(ui: Ui, view: HubView) {
           </Box>
         )
       })}
-      {firstRun(ui, view)}
       {editBar(ui, view)}
     </Box>
   )

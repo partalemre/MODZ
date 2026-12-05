@@ -6,7 +6,7 @@ import type { Snapshot } from '../types'
 // `data.js` by a script tag, which a file:// page may do, so it follows every new snapshot by itself.
 
 const OPEN_MS = 8000
-const PAGE_FILES = ['index.html', 'page.css', 'words.js', 'page.js']
+const PAGE_FILES = ['index.html', 'page.css', 'words.js', 'live.js', 'page.js']
 const OPENERS: Record<string, readonly string[]> = { darwin: ['open'], win32: ['cmd', '/c', 'start', ''], linux: ['xdg-open'] }
 
 // `</` could close a script tag in the odd case a prompt holds one; this file is only ever read as a script.

@@ -25,7 +25,6 @@ function panes(on: any): Panes {
   on('ui.invalidate', () => ((state.redraws += 1), { value: undefined }))
   on('store.keys', () => ({ value: Object.keys(seen.store) }))
   on('store.delete', (_: any, e: any) => (delete seen.store[e.key], { value: undefined }))
-  on('session.id', () => ({ value: 'S1' }))
   on('session.attach', (_: any, e: any) => ({ clientId: e.clientId }))
   return state
 }
@@ -76,11 +75,11 @@ test('a tab kept from before a restart opens the pane again, after the draw and 
 
 test('a desktop that comes back finds the pane it left open, and gets a fresh drawing', async ($: any, on: any) => {
   const state = panes(on)
-  await world($, on, { store: { 'pane-open/S1': 1, 'pane-open/gone': true } })
+  await world($, on, { store: { 'pane-open/s1': 1, 'pane-open/gone': true } })
   await $.session.attach(DESKTOP)
   expect(state.up).toEqual(['plan-steps'])
   expect(state.redraws).toBeGreaterThan(0)
-  expect(Object.keys(seen.store).filter(key => key.startsWith('pane-open/'))).toEqual(['pane-open/S1'])
+  expect(Object.keys(seen.store).filter(key => key.startsWith('pane-open/'))).toEqual(['pane-open/s1'])
 })
 
 test('a pane the person closed is noted closed, so the next desktop does not bring it back', async ($: any, on: any) => {
@@ -89,11 +88,11 @@ test('a pane the person closed is noted closed, so the next desktop does not bri
   await $.session.attach(DESKTOP)
   await $.command.run({ command: 'steps', args: '' })
   await seen.clock.advance(WATCH_MS)
-  expect(typeof seen.store['pane-open/S1']).toBe('number')
+  expect(typeof seen.store['pane-open/s1']).toBe('number')
 
   state.up = []
   await seen.clock.advance(WATCH_MS)
-  expect(seen.store['pane-open/S1']).toBeUndefined()
+  expect(seen.store['pane-open/s1']).toBeUndefined()
 })
 
 test('strict mode waits while a background agent still runs, and goes on once it is done', { options: { holdFinish: true } }, async ($: any, on: any) => {

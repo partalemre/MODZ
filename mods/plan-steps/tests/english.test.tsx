@@ -115,7 +115,8 @@ for (const surface of SURFACES) {
     const pane = await $.ui.mount(paneOf(surface, 12))
     const text = await drawnText(pane)
     expect(text).not.toMatch(TURKISH)
-    for (const part of ['more steps', 'waiting · 31m ago']) expect(text).toContain(part)
+    const said = surface === 'terminal' ? ['more steps', 'waiting · 31m ago'] : ['more steps', 'Waiting at step 21 of 30', 'last moved 31m ago']
+    for (const part of said) expect(text).toContain(part)
     if (surface === 'terminal') expect(await rowText(pane, 'more-below')).toBe('  +4 more steps')
   })
 }

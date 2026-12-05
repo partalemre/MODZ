@@ -4,7 +4,7 @@ import type { Plan, Step } from '../hooks/match'
 import { detailLines, headline } from '../hooks/pane'
 import { filesText } from '../hooks/plan-files'
 import { statusText } from '../hooks/plan'
-import { anchorIndex, currentIndex, durationOf, etaOf, formatDuration, observe, progressOf, windowOf } from '../hooks/progress'
+import { anchorIndex, currentIndex, durationOf, etaOf, formatDuration, freshTracks, isNewList, observe, progressOf, windowOf } from '../hooks/progress'
 import type { Tracks } from '../hooks/progress'
 import type { StepStatus } from '../types'
 import { setLang } from '../hooks/kit/lang'
@@ -44,14 +44,27 @@ test('re-entering in progress keeps the first start', () => {
   expect(tracks.s1?.startedAt).toBe(MIN)
 })
 
-test('a new plan\'s step that shares a done step\'s title starts fresh: no old time, files or agents', () => {
-  let tracks = observe({}, planOf(['in_progress']).steps, 0)
-  tracks = { s1: { ...tracks.s1!, files: ['old.ts'] } }
-  tracks = observe(tracks, planOf(['completed']).steps, 40 * MIN)
-  tracks = observe(tracks, planOf(['in_progress']).steps, 50 * MIN)
+test('a step reopened in the same plan keeps its first start, its files and its helpers', () => {
+  let tracks = observe({}, planOf(['in_progress', 'pending']).steps, 0)
+  tracks = { ...tracks, s1: { ...tracks.s1!, files: ['old.ts'] } }
+  tracks = observe(tracks, planOf(['completed', 'pending']).steps, 40 * MIN)
+  tracks = observe(tracks, planOf(['in_progress', 'pending']).steps, 50 * MIN)
 
-  expect(tracks.s1).toMatchObject({ status: 'in_progress', startedAt: 50 * MIN, finishedAt: null, files: [] })
-  expect(durationOf(tracks.s1, 52 * MIN)).toBe(2 * MIN)
+  expect(tracks.s1).toMatchObject({ status: 'in_progress', startedAt: 0, finishedAt: null, files: ['old.ts'] })
+})
+
+test('a list is new when the old one was done or fewer than half of its titles are left; a helper at work keeps its step', () => {
+  const list = (...subjects: string[]) => subjects.map(subject => ({ subject, status: 'pending' as const }))
+  const done = (...subjects: string[]) => subjects.map(subject => ({ subject, status: 'completed' as const }))
+  expect(isNewList(done('Parse', 'Draw'), list('Draw', 'Rename the flag'))).toBe(true)
+  expect(isNewList(done('Parse', 'Draw'), [...list('Parse'), ...done('Draw')])).toBe(false)
+  expect(isNewList(list('Parse', 'Draw', 'Ship'), list('Parse', 'Draw', 'Ship', 'Tell'))).toBe(false)
+  expect(isNewList(list('Parse', 'Draw'), list('Draw', 'Rename the flag'))).toBe(false)
+  expect(isNewList(list('Parse', 'Draw', 'Ship'), list('Ship', 'Rename the flag', 'Write docs'))).toBe(true)
+  expect(isNewList([], list('Parse'))).toBe(false)
+  const idle = { status: 'completed' as const, startedAt: 0, finishedAt: 1, files: ['a.ts'], agents: [] }
+  const busy = { ...idle, agents: [{ key: 'k', description: 'd', isRunning: true, agentId: 'a' }] }
+  expect(Object.keys(freshTracks({ idle, busy }))).toEqual(['busy'])
 })
 
 test('progress counts done steps only: a running step without a checklist adds nothing', () => {

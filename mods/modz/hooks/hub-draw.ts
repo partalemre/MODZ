@@ -15,6 +15,9 @@ const MARK_PAD = 2
 const ICON = { box: 16, cell: 2, pitch: 2.5 }
 const ICON_PAD = 2
 const ICON_PX = ICON.box + ICON_PAD * 2
+// The name beside the mark is a native button about this tall on the desktop (DESIGN.md §0.6b): the mark is drawn
+// as tall and centred in it, so the glyph sits on the name's line, not above it.
+const NAME_PX = 28
 
 export function hubMarkSvg(theme: Theme): Drawing & { width: number } {
   const height = Math.round(MARK_ROWS * MARK.pitch + MARK_PAD * 2)
@@ -33,10 +36,9 @@ function glyphInk(card: HubCard | null): string {
   return INK[card.tone] ?? 'f-mid'
 }
 
-export function hubIconSvg(spec: { icon: string; card: HubCard | null; theme: Theme }): Drawing {
-  const size = ICON_PX
-  const body = pixelGlyph(spec.icon, { x: ICON_PAD, y: ICON_PAD, ...ICON, className: glyphInk(spec.card) })
+export function hubIconSvg(spec: { icon: string; card: HubCard | null; theme: Theme }): Drawing & { width: number } {
+  const body = pixelGlyph(spec.icon, { x: ICON_PAD, y: (NAME_PX - ICON.box) / 2, ...ICON, className: glyphInk(spec.card) })
 
-  return { source: svgDoc({ width: size, height: size, theme: spec.theme, body }), alt: '', height: size }
+  return { source: svgDoc({ width: ICON_PX, height: NAME_PX, theme: spec.theme, body }), alt: '', width: ICON_PX, height: NAME_PX }
 }
 

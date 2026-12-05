@@ -209,7 +209,7 @@ class Tour:
             self.fail(where, 'the hub row press was dropped')
             return
         # One pane in the panel: the row's own, or the hub itself drawing the row's page (hooks/pages/: a page
-        # carries the "← modz" button, the hub's own list never does).
+        # carries the "‹ modz" button, the hub's own list never does).
         if not wait(lambda: len(self.ids()) == 1 and (self.ids() != [HUB] or self.is_page()), OPEN_WAIT_S):
             self.fail(where, f'the panel holds {self.ids()}, want the row\'s page or pane alone')
             return

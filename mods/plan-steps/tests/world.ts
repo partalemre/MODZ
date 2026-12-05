@@ -20,7 +20,8 @@ export const UNDER_WAY = todos([['Write the types', 'completed'], ['Draw the ban
 export const ALL_DONE = todos([['Write the types', 'completed'], ['Draw the band', 'completed'], ['Write the README', 'completed']])
 export const UNSTARTED = todos([['Write the types', 'pending'], ['Draw the band', 'pending'], ['Write the README', 'pending']])
 
-export type Seed = { store?: Record<string, unknown>; turns?: number; theme?: string; lang?: string }
+// `isAgentAsync`: a helper launched in the background stays running on the step it started on.
+export type Seed = { store?: Record<string, unknown>; turns?: number; theme?: string; lang?: string; isAgentAsync?: boolean }
 
 function answerStore(on: any): void {
   on('store.get', (_: any, e: any) => ({ value: seen.store[e.key] }))
@@ -54,7 +55,8 @@ export async function world($: any, on: any, seed: Seed = {}) {
   })
   on('turn.start', (_: any, e: any) => ({ turnId: e.turnId }))
   on('turn.complete', () => ({ text: '' }))
-  on('tool.call', () => ({ result: 'ok' }))
+  let agents = 0
+  on('tool.call', (_: any, e: any) => (seed.isAgentAsync === true && e.tool === 'Agent' ? { result: { status: 'async_launched', agentId: `ag-${++agents}`, content: [] } } : { result: 'ok' }))
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/w' })
 }
 

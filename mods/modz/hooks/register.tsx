@@ -20,7 +20,7 @@ import type { HubLayout } from './layout'
 import { setLang } from './kit/lang'
 import { HUB_PANE, paneOf } from './kit/stage'
 import { pinned } from './kit/pin'
-import { catalogDrawings, closeQuietly, copy, hubDrawings, hubKept, openHub, show } from './own-panes'
+import { catalogDrawings, closeQuietly, copy, hubDrawings, hubKept, openHub, show, titleOf } from './own-panes'
 import { modzTree } from './pane'
 import { wireFilesPage } from './pages/files'
 import { HUB_DRAWN, pageTree } from './pages/index'
@@ -89,7 +89,7 @@ async function saveLayout($: EngineInterface, change: (layout: HubLayout) => Hub
 async function showPage($: EngineInterface, page: string): Promise<void> {
   hubKept.isHeld = true
   await $.state.set(STAGE, { pane: page, at: Date.now() })
-  await $.ui.open({ id: PANE, title: TITLE, focus: true })
+  await $.ui.open({ id: PANE, title: titleOf(page), focus: true })
   const up = new Set((await $.ui.panes().catch(() => [])).map(each => each.id))
   for (const own of OWN_PANES) if (own !== PANE && up.has(own)) await closeQuietly($, own)
 }
@@ -155,7 +155,8 @@ function startHooks(on: On, options: Options): void {
     if (options.openOnStart === true) {
       hubDrawings.reset()
       hubKept.isHeld = true
-      await $.ui.open({ id: PANE, title: TITLE })
+      const staged = paneOf((await $.state.get(STAGE)).value)
+      await $.ui.open({ id: PANE, title: titleOf(staged !== null && HUB_DRAWN.includes(staged) ? staged : null) })
     }
     if (options.keepUpdated === true) {
       void keepUpdated(diskOf($)).catch(cause => $.ui.log(`modz: auto-update could not be turned on: ${String(cause)}`, { to: 'debug' }))

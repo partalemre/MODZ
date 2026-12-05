@@ -16,7 +16,11 @@ import { words } from './words'
 // small drawing per step, and only a step whose state changed moves (its tick draws itself once).
 
 export type Ui = Record<string, any>
-export type DeskView = { plan: Plan; tracks: Tracks; now: number; theme: Theme; note: string }
+// A courier's worker as savvy-progress recognised it, by the Agent call's tool_use_id: `task` is its description
+// without the "Sol:"/"Neon:" prefix. Read from its published `agents`; without that mod there are none.
+export type OutsideMap = Record<string, { worker: 'chatgpt' | 'gemini'; task: string }>
+// `note`: a quiet plan's state, or '' (also when that is unknown); `isLive`: the plan is known to be under way.
+export type DeskView = { plan: Plan; tracks: Tracks; now: number; theme: Theme; note: string; isLive: boolean; outside: OutsideMap }
 
 // The pane's drawings on the desktop (kit/moving.ts): reset as the pane opens, so they enter each time.
 export const motion = paneMotion()
@@ -32,8 +36,9 @@ function entriesOf(view: DeskView): Entry[] {
   const { steps } = view.plan
   const current = currentIndex(steps, view.tracks)
   const shown = windowOf(steps.length, anchorIndex(steps, view.tracks), ROOM_STEPS)
+  // Every step in progress is under way now (helpers work several at once), not only the latest one started.
   const stateOf = (step: Step, index: number): DotState => {
-    if (index === current) return 'current'
+    if (index === current || step.status === 'in_progress') return 'current'
     return step.status === 'completed' ? 'done' : 'next'
   }
   const rows: Entry[] = steps.slice(shown.start, shown.end).map((step, offset) => {
@@ -45,35 +50,70 @@ function entriesOf(view: DeskView): Entry[] {
   return [...above, ...rows, ...below]
 }
 
-/** The first line: the step under way, else the next one to do, else that every step is done. */
+/** The first line: the step under way (or how many are), else the next one to do, else that every step is done. */
 export function headOf(plan: Plan, tracks: Tracks): string {
   const say = words()
   const { steps } = plan
   const current = currentIndex(steps, tracks)
-  if (current >= 0) return say.stepHead(current + 1, steps.length, steps[current]?.title ?? '')
+  const underWay = steps.filter(step => step.status === 'in_progress').length
+  if (underWay > 1) return say.stepsHead(underWay, steps.length)
+  if (current >= 0) return say.stepHead(current + 1, steps.length)
   const next = steps.findIndex(step => step.status !== 'completed')
   if (next < 0) return say.drawnCount(steps.length, steps.length)
-  return say.nextHead(next + 1, steps.length, steps[next]?.title ?? '')
+  return say.nextHead(next + 1, steps.length)
 }
 
 // Where the plan comes from, and a quiet plan's state or an honest estimate of the time left.
 function metaOf(view: DeskView): string {
   const eta = etaOf(view.plan, view.tracks)
   const right = view.note !== '' ? view.note : eta === null ? '' : words().left(formatDuration(eta))
-  return [words().from(view.plan.source), right].filter(Boolean).join(' · ')
+  const { steps } = view.plan
+  const done = steps.filter(step => step.status === 'completed').length
+  const count = done > 0 && done < steps.length ? words().drawnCount(done, steps.length) : ''
+  return [words().from(view.plan.source), count, right].filter(Boolean).join(' · ')
 }
 
-// Under a done step: when it finished, or that it was ticked with others and its work never seen.
-function doneLine(track: StepTrack | undefined, now: number): string {
-  if (isTickedUnseen(track)) return words().tickedAtOnce
-  return track?.finishedAt ? words().doneAgo(formatDuration(Math.max(0, now - track.finishedAt))) : ''
+// How many done steps ticked unseen run in a row through each step, counted at the last of the run (else 0), so the
+// note is said once under the group and not under every step of it.
+function tickedRuns(steps: Step[], tracks: Tracks): Map<string, number> {
+  const runs = new Map<string, number>()
+  let run = 0
+  steps.forEach((step, index) => {
+    run = step.status === 'completed' && isTickedUnseen(tracks[step.key]) ? run + 1 : 0
+    const isLast = run > 0 && !(steps[index + 1]?.status === 'completed' && isTickedUnseen(tracks[steps[index + 1]?.key ?? '']))
+    if (isLast) runs.set(step.key, run)
+  })
+  return runs
 }
 
-// A courier hands its task to a worker outside Claude, named by its prefix ("Sol: …"); the page names that worker
-// the way the Agents page does (savvy-progress hooks/outside.ts), so it never reads as a Claude helper.
-const BADGES: Record<string, string> = { sol: 'ChatGPT · Sol', neon: 'Gemini · Neon' }
-export const helperTask = (description: string): string =>
-  description.replace(/^\s*(Sol|Neon)\s*:\s*/i, (_, prefix: string) => `↗ ${BADGES[prefix.toLowerCase()]}: `)
+// Under a done step: when it finished, or (under the last of them) that it was ticked with others, work unseen.
+function doneLine(step: Step, view: DeskView): string {
+  const track = view.tracks[step.key]
+  if (isTickedUnseen(track)) {
+    const run = tickedRuns(view.plan.steps, view.tracks).get(step.key) ?? 0
+    if (run === 0) return ''
+    return run === 1 ? words().tickedAtOnce : words().tickedTogether(run)
+  }
+  return track?.finishedAt ? words().doneAgo(formatDuration(Math.max(0, view.now - track.finishedAt))) : ''
+}
+
+/** savvy-progress' published `agents`, read for the couriers it recognised (hooks/outside.ts there). */
+export function outsideOfAgents(agents: unknown): OutsideMap {
+  const map: OutsideMap = {}
+  for (const run of Array.isArray(agents) ? agents : []) {
+    const o = (run as { toolUseId?: unknown; outside?: { worker?: unknown; task?: unknown } } | null)
+    const worker = o?.outside?.worker
+    if (typeof o?.toolUseId === 'string' && (worker === 'chatgpt' || worker === 'gemini')) map[o.toolUseId] = { worker, task: String(o.outside?.task ?? '') }
+  }
+  return map
+}
+
+// A courier hands its task to a worker outside Claude; the page names that worker the way the Agents page does, so
+// it never reads as a Claude helper. Only what savvy-progress recognised counts, never a prefix by itself.
+export function helperTask(agent: { key: string; description: string }, outside: OutsideMap): string {
+  const o = outside[agent.key]
+  return o === undefined ? agent.description : `↗ ${words().outsideBadges[o.worker]}: ${o.task || agent.description}`
+}
 
 // Who works on the step: one helper in one sentence, several under one line, else Claude itself while it is live.
 function whoOf(helpers: string[], isLive: boolean): string[] {
@@ -91,7 +131,7 @@ function currentLines(ui: Ui, step: Step, view: DeskView) {
   const running = (track?.agents ?? []).filter(agent => agent.isRunning)
   const done = (track?.agents ?? []).length - running.length
   const elapsed = durationOf(track, view.now)
-  const who = whoOf(running.map(agent => helperTask(agent.description)), view.note === '')
+  const who = whoOf(running.map(agent => helperTask(agent, view.outside)), view.isLive)
   const meta = [
     step.checksTotal > 0 ? say.checks(step.checksDone, step.checksTotal) : '',
     elapsed === null ? '' : say.runningFor(formatDuration(elapsed)),
@@ -111,7 +151,7 @@ function wordsOf(ui: Ui, entry: Entry, view: DeskView) {
   const step = entry.step as Step
   if (entry.state === 'current') return [<Text key="title" weight="semibold">{step.title}</Text>, ...currentLines(ui, step, view)]
   if (entry.state === 'next') return [<Text key="title">{step.title}</Text>]
-  const when = doneLine(view.tracks[step.key], view.now)
+  const when = doneLine(step, view)
   return [<Text key="title" dimColor>{step.title}</Text>, when !== '' ? <Text key="when" dimColor size="footnote">{when}</Text> : null]
 }
 
@@ -122,7 +162,7 @@ function rowOf(ui: Ui, entries: Entry[], index: number, view: DeskView) {
   const isLast = index === entries.length - 1
   const piece: RailPiece = {
     state: entry.state,
-    isLive: view.note === '',
+    isLive: view.isLive,
     hasAbove: index > 0,
     hasBelow: !isLast,
     isAboveWalked: entries[index - 1]?.isDone === true,

@@ -3,7 +3,8 @@ import { anchorIndex, currentIndex, durationOf, etaOf, formatDuration, isTickedU
 import type { Tracks } from './progress'
 import type { StepTrack } from '../types'
 import { hasRunningAgent, planState, stateNote } from './freshness'
-import { deskPlan, motion } from './plan-page'
+import { deskPlan, helperTask, motion } from './plan-page'
+import type { OutsideMap } from './plan-page'
 import { filesText } from './plan-files'
 import type { Theme } from './ui/theme'
 import { words } from './words'
@@ -11,7 +12,9 @@ import { words } from './words'
 // The resolved element table of the surface that draws the pane.
 export type Ui = Record<string, any>
 
-export type PaneView = { plan: Plan | null; tracks: Tracks; now: number; theme: Theme; touchedAt: number }
+// `touchedAt`: when this process last saw the plan move, below 0 if never, null where it cannot be known (the hub's
+// page, another plugin): then no note and no claim that the plan is under way. `outside`: plan-page.tsx OutsideMap.
+export type PaneView = { plan: Plan | null; tracks: Tracks; now: number; theme: Theme; touchedAt: number | null; outside?: OutsideMap }
 export type Layout = { columns: number; rows: number; surface: string }
 
 
@@ -60,7 +63,7 @@ function checksText(step: Step): string {
 function lookOf(step: Step, context: { track: StepTrack | undefined; now: number; isCurrent: boolean }): RowLook {
   const elapsed = durationOf(context.track, context.now)
   const time = elapsed === null ? '' : formatDuration(elapsed)
-  if (step.status === 'completed') return { glyph: '✓', isDim: true, isBold: false, right: isTickedUnseen(context.track) ? '' : time }
+  if (step.status === 'completed') return { glyph: '✓', isDim: true, isBold: false, right: isTickedUnseen(context.track) ? words().tickedAtOnce : time }
   if (step.status === 'in_progress') {
     const right = context.isCurrent ? time : [checksText(step), time].filter(Boolean).join(' · ')
 
@@ -90,14 +93,14 @@ function stepRow(ui: Ui, step: Step, look: RowLook) {
   )
 }
 
-export function detailLines(step: Step, track: StepTrack | undefined): { summary: string; agents: string[] } {
+export function detailLines(step: Step, track: StepTrack | undefined, outside: OutsideMap = {}): { summary: string; agents: string[] } {
   const done = track?.agents.filter(agent => !agent.isRunning).length ?? 0
   const parts = [
     step.checksTotal > 0 ? words().checks(step.checksDone, step.checksTotal) : '',
     filesText(track?.files ?? []),
     done > 0 ? words().agentsDone(done) : '',
   ]
-  const running = (track?.agents ?? []).filter(agent => agent.isRunning).map(agent => agent.description)
+  const running = (track?.agents ?? []).filter(agent => agent.isRunning).map(agent => helperTask(agent, outside))
 
   return { summary: parts.filter(Boolean).join(' · '), agents: running.slice(0, AGENTS_SHOWN) }
 }
@@ -138,7 +141,7 @@ function stepList(ui: Ui, view: PaneView & { plan: Plan }, rows: number) {
   const { steps } = view.plan
   const current = currentIndex(steps, view.tracks)
   const currentStep = steps[current]
-  const lines = currentStep === undefined ? { summary: '', agents: [] } : detailLines(currentStep, view.tracks[currentStep.key])
+  const lines = currentStep === undefined ? { summary: '', agents: [] } : detailLines(currentStep, view.tracks[currentStep.key], view.outside)
   const room = Math.max(MIN_STEP_ROWS, rows - CHROME_ROWS - detailCount(lines))
   const shown = windowOf(steps.length, anchorIndex(steps, view.tracks), room)
   const out: unknown[] = []
@@ -191,11 +194,14 @@ function desktopPane(ui: Ui, view: PaneView) {
   const plan = view.plan
   if (plan === null || plan.steps.length === 0) return deskEmpty(ui)
 
-  return deskPlan(ui, { plan, tracks: view.tracks, now: view.now, theme: view.theme, note: noteOf(view) })
+  const isLive = view.touchedAt !== null && planState(plan, { now: view.now, touchedAt: view.touchedAt, isBusy: hasRunningAgent(view.tracks) }) === 'live'
+
+  return deskPlan(ui, { plan, tracks: view.tracks, now: view.now, theme: view.theme, note: noteOf(view), isLive, outside: view.outside ?? {} })
 }
 
-// "not started" or "waiting · 45m ago" for a plan that is not under way, else nothing.
+// "not started" or "waiting · 45m ago" for a plan that is not under way, else nothing (also when that is unknown).
 function noteOf(view: PaneView): string {
+  if (view.touchedAt === null) return ''
   const at = { now: view.now, touchedAt: view.touchedAt, isBusy: hasRunningAgent(view.tracks) }
 
   return stateNote(planState(view.plan, at), at)

@@ -104,10 +104,10 @@ test('desktop: the first line says where the plan is in each state, and never a 
     return { head, breathes }
   }
   const unstarted = await draw(['pending', 'pending', 'pending'])
-  expect(unstarted.head).toBe('Next, step 1 of 3: Job 0Source: task list · not started')
+  expect(unstarted.head).toBe('Next up: step 1 of 3Source: task list · not started')
 
   const running = await draw(['in_progress', 'pending', 'pending', 'pending'])
-  expect(running.head).toBe('Step 1 of 4: Job 0Source: task list')
+  expect(running.head).toBe('Step 1 of 4 under waySource: task list')
   expect(running.head).not.toContain('%')
   expect(running.breathes).toBe(true)
 

@@ -83,7 +83,7 @@ for (const surface of SURFACES) {
     const pane = await $.ui.mount(paneOf(surface))
     expect(await drawnText(pane)).not.toMatch(TURKISH)
     if (surface === 'desktop') {
-      expect(await rowText(pane, 'head')).toBe('Step 2 of 3: ParserSource: task list')
+      expect(await rowText(pane, 'head')).toBe('Step 2 of 3 under waySource: task list · 1 of 3 steps done')
       expect(await rowText(pane, 'step-write-types')).toBe('Write typesdone 3m ago')
       expect(await rowText(pane, 'step-parser')).toBe('ParserA helper agent is on it: Write testsunder way for 3m1 file: parse.ts')
 
@@ -98,7 +98,7 @@ for (const surface of SURFACES) {
     await setup($, on)
     const pane = await $.ui.mount(paneOf(surface))
     expect(await drawnText(pane)).not.toMatch(TURKISH)
-    const sentence = 'No plan yet · steps show up here once a task list or an approved plan arrives'
+    const sentence = 'No plan yet · Steps show up here once a task list or an approved plan arrives.'
     if (surface === 'desktop') {
       expect((await pane.findAll({ type: 'Text' })).map((text: any) => text.text).join(' · ')).toBe(sentence)
 

@@ -5837,13 +5837,14 @@ const en = {
     hubWorks: (n) => n === 1 ? "1 chat working" : `${n} chats working`
   },
   outside: {
-    badges: { chatgpt: "ChatGPT · Sol", gemini: "Gemini · Neon" },
+    badges: { chatgpt: "ChatGPT", gemini: "Gemini" },
     states: { starting: "starting", running: "working", done: "done", failed: "failed" },
     maybeWaiting: (app) => `may be waiting for your permission, or running one long command: look at the ${app} window`,
     left: (app) => `the Claude helper left; ${app} was still working when last seen`,
     mark: "outside Claude",
     lead: "State",
     report: "Report",
+    lastMessage: "Codex's last message",
     tokens: (app, n) => `${app} used ${n} tokens`,
     runsIn: (app, model) => `Runs in ${app}${model ? ` · model ${model}` : ""}`,
     stopNote: (app) => `Stopping ends only the Claude helper; the work in ${app} goes on`,
@@ -6027,13 +6028,14 @@ const ru = {
     hubWorks: (n) => `чатов в работе: ${n}`
   },
   outside: {
-    badges: { chatgpt: "ChatGPT · Sol", gemini: "Gemini · Neon" },
+    badges: { chatgpt: "ChatGPT", gemini: "Gemini" },
     states: { starting: "запускается", running: "работает", done: "готово", failed: "не удалось" },
     maybeWaiting: (app) => `возможно, ждёт вашего разрешения или выполняет одну долгую команду: загляните в окно ${app}`,
     left: (app) => `помощник Claude завершился; ${app} при последней проверке ещё работал`,
     mark: "вне Claude",
     lead: "Состояние",
     report: "Отчёт",
+    lastMessage: "Последнее сообщение Codex",
     tokens: (app, n) => `${app}: израсходовано токенов ${n}`,
     runsIn: (app, model) => `Работает в ${app}${model ? ` · модель ${model}` : ""}`,
     stopNote: (app) => `Остановка завершит только помощника Claude; работа в ${app} продолжится`,
@@ -6237,13 +6239,14 @@ const tr = {
     hubWorks: (n) => `${n} sohbet çalışıyor`
   },
   outside: {
-    badges: { chatgpt: "ChatGPT · Sol", gemini: "Gemini · Neon" },
+    badges: { chatgpt: "ChatGPT", gemini: "Gemini" },
     states: { starting: "başlıyor", running: "çalışıyor", done: "bitti", failed: "başarısız" },
     maybeWaiting: (app) => `izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: ${app} penceresine bak`,
     left: (app) => `Claude yardımcısı ayrıldı; ${app} son görüldüğünde hâlâ çalışıyordu`,
     mark: "Claude dışında",
     lead: "Durum",
     report: "Rapor",
+    lastMessage: "Codex'in son mesajı",
     tokens: (app, n) => `${app} ${n} token kullandı`,
     runsIn: (app, model) => `Çalıştığı yer: ${app}${model ? ` · model ${model}` : ""}`,
     stopNote: (app) => `Durdurursan yalnız Claude yardımcısı durur; ${app} penceresindeki iş sürer`,
@@ -6357,7 +6360,7 @@ const CODEX_FAILED = /^\s*ERROR\b|\berror:|usage limit|rate.?limit/im;
 const CONVERSATION = /conversationId\\?"\s*:\s*\\?"([0-9a-f][0-9a-f-]{7,})/g;
 const RUN_STATE = /"runState"\s*:\s*"RUN_STATE_([A-Z_]+)"/g;
 const UPDATE_TIME = /"updateTime"\s*:\s*"([^"]+)"/g;
-const REPORT = /(?:^|[\s"'`(:=])(\/[^\s"'`)]+?\.md)(?=$|[\s"'`),;:]|\.(?:\s|$))/;
+const REPORT = /(?<![\w./-])(?:rapor|report)[^\s/]*[^/\n]{0,80}?(\/[^\s"'`)]+?\.md)(?=$|[\s"'`),;:]|\.(?:[\s"'`]|$))/i;
 const OUTSIDE = [
   { worker: "chatgpt", prefix: "Sol", app: "Codex", isCommand: (c) => CODEX.test(c), read: readCodex },
   { worker: "gemini", prefix: "Neon", app: "Antigravity", isCommand: (c) => AGY.test(c), read: readAgy }
@@ -6425,7 +6428,8 @@ function outsideWords(run, t) {
   if (!o || !kind)
     return;
   const words = t.outside;
-  const view = { badge: words.badges[o.worker], app: kind.app, report: o.reportPath, tokens: o.tokens, model: o.model };
+  const reportLabel = o.worker === "chatgpt" ? words.lastMessage : words.report;
+  const view = { badge: words.badges[o.worker], app: kind.app, report: o.state === "done" ? o.reportPath : undefined, reportLabel, tokens: o.tokens, model: o.model };
   const isAtWork = o.state === "running" || o.state === "maybe-waiting";
   if (run.status !== "running" && isAtWork)
     return { ...view, state: words.left(kind.app), tone: "left" };
@@ -7564,7 +7568,7 @@ function actionsTree(ui, a, ctx) {
   const s = t();
   const name = lookOf$1(a).name;
   const isRunning = a.status === "running";
-  const field = Input && h(Input, {
+  const field = a.outside === undefined && Input && h(Input, {
     key: `send-${a.id}`,
     label: s.message,
     placeholder: isRunning ? s.messageTo(name) : s.followUp(name),
@@ -7663,20 +7667,30 @@ function reportTree(ui, view, key) {
   const { Text } = ui;
   if (view.report === undefined)
     return null;
-  const words = t().outside;
+  t().outside;
   const link = filesMarkdown([view.report]);
   if (ui.Markdown && link !== "")
     return h(ui.Markdown, {
       key,
       dimColor: true,
-      text: `${words.report}: ${link}`
+      text: `${view.reportLabel}: ${link}`
     });
   return h(Text, {
     key,
     dimColor: true
-  }, `${words.report}: ${view.report}`);
+  }, `${view.reportLabel}: ${view.report}`);
 }
-function outsideTree(ui, a, key) {
+function outsideState(ui, a) {
+  const { Text } = ui;
+  const view = outsideWords(a, t());
+  if (view === undefined)
+    return null;
+  const tone = TONE_KEY[view.tone];
+  return h(Text, {
+    ...tone === undefined ? {} : { color: tone }
+  }, view.state);
+}
+function outsideTree(ui, a, key, isStateSaid = false) {
   const { Box, Text } = ui;
   const view = outsideWords(a, t());
   if (view === undefined)
@@ -7688,7 +7702,7 @@ function outsideTree(ui, a, key) {
     flexDirection: "column"
   }, h(Text, {
     dimColor: true
-  }, `↗ ${words.mark} · ${view.app}`), h(Text, null, h(Text, {
+  }, `↗ ${words.mark} · ${view.app}`), isStateSaid ? null : h(Text, null, h(Text, {
     dimColor: true
   }, `${words.lead}: `), h(Text, {
     ...tone === undefined ? {} : { color: tone }
@@ -7759,7 +7773,7 @@ function nameLine(ui, a, ctx, stuck) {
     flexShrink: 1
   }, h(Text, {
     bold: true
-  }, lookOf$1(a).name), isLive && picture$2(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), h(Text, {
+  }, lookOf$1(a).name), isLive && picture$2(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), a.outside ? outsideState(ui, a) : h(Text, {
     color: statusKey(a, stuck)
   }, statusWord(a, stuck))), toggleTree(ui, { key: `open-${a.id}`, label: t().details, isOpen: ctx.selected === a.id, onPress: () => ctx.onToggle(a.id) }));
 }
@@ -7775,7 +7789,7 @@ function rowBody(ui, a, ctx) {
     flexDirection: "column",
     flexGrow: 1,
     flexShrink: 1
-  }, nameLine(ui, a, ctx, stuck), h(Text, null, a.description || a.type), outsideTree(ui, a, `outside-${a.id}`), say === null ? null : h(Text, null, h(Text, {
+  }, nameLine(ui, a, ctx, stuck), h(Text, null, a.description || a.type), outsideTree(ui, a, `outside-${a.id}`, true), say === null ? null : h(Text, null, h(Text, {
     dimColor: true
   }, `${say.lead}: `), h(Text, {
     dimColor: a.status === "done"
@@ -8687,11 +8701,12 @@ const EN$3 = {
   notStarted: "not started",
   waitingSince: (duration) => `waiting · ${duration} ago`,
   waiting: "waiting",
-  tickedAtOnce: "marked done together with others; when it was done was not seen",
+  tickedAtOnce: "ticked at once",
+  tickedTogether: (n) => `These ${n} steps were marked done together; when each was done was not seen`,
   allDone: "done",
   paneFailed: "The plan could not be drawn; here is the plain list.",
   emptyLead: "No plan yet",
-  emptyHow: "steps show up here once a task list or an approved plan arrives",
+  emptyHow: "Steps show up here once a task list or an approved plan arrives.",
   tasksLabel: "task list",
   approvedLabel: "approved plan",
   subagent: "helper agent",
@@ -8704,8 +8719,10 @@ const EN$3 = {
   finishMarkDone: "Mark plan done",
   finishNotNow: "Not now",
   continuePrompt: (title) => `Continue the plan with the next open step: ${title}. Keep the task list current as you go.`,
-  stepHead: (at, of, title) => `Step ${at} of ${of}: ${title}`,
-  nextHead: (at, of, title) => `Next, step ${at} of ${of}: ${title}`,
+  stepHead: (at, of) => `Step ${at} of ${of} under way`,
+  stepsHead: (count, of) => `${count} of ${of} steps under way at once`,
+  nextHead: (at, of) => `Next up: step ${at} of ${of}`,
+  outsideBadges: { chatgpt: "ChatGPT", gemini: "Gemini" },
   doneAgo: (span) => `done ${span} ago`,
   helperOn: (task) => `A helper agent is on it: ${task}`,
   helpersOn: (n) => `${n} helper agents are on it:`,
@@ -8730,11 +8747,12 @@ const TR$3 = {
   notStarted: "başlamadı",
   waitingSince: (duration) => `bekliyor · ${duration} önce`,
   waiting: "bekliyor",
-  tickedAtOnce: "başka adımlarla birlikte bitti diye işaretlendi; ne zaman yapıldığı görülmedi",
+  tickedAtOnce: "toplu işaretlendi",
+  tickedTogether: (n) => `Bu ${n} adım birlikte bitti diye işaretlendi; ne zaman yapıldıkları görülmedi`,
   allDone: "tamam",
   paneFailed: "Plan çizilemedi, düz liste gösteriliyor.",
   emptyLead: "Henüz plan yok",
-  emptyHow: "görev listesi ya da onaylı bir plan gelince adımlar burada belirir",
+  emptyHow: "Görev listesi ya da onaylı bir plan gelince adımlar burada belirir.",
   tasksLabel: "görev listesi",
   approvedLabel: "onaylı plan",
   subagent: "yardımcı ajan",
@@ -8747,8 +8765,10 @@ const TR$3 = {
   finishMarkDone: "Planı bitti say",
   finishNotNow: "Şimdi değil",
   continuePrompt: (title) => `Plana sıradaki açık adımla devam et: ${title}. Görev listesini ilerledikçe güncel tut.`,
-  stepHead: (at, of, title) => `Adım ${at}/${of}: ${title}`,
-  nextHead: (at, of, title) => `Sıradaki adım ${at}/${of}: ${title}`,
+  stepHead: (at, of) => `Adım ${at}/${of} sürüyor`,
+  stepsHead: (count, of) => `${of} adımdan ${count} tanesi aynı anda sürüyor`,
+  nextHead: (at, of) => `Sıradaki: adım ${at}/${of}`,
+  outsideBadges: { chatgpt: "ChatGPT", gemini: "Gemini" },
   doneAgo: (span) => `${span} önce bitti`,
   helperOn: (task) => `Bir yardımcı ajan bu adımda çalışıyor: ${task}`,
   helpersOn: (n) => `${n} yardımcı ajan bu adımda çalışıyor:`,
@@ -9078,7 +9098,7 @@ function entriesOf(view) {
   const current = currentIndex(steps, view.tracks);
   const shown = windowOf(steps.length, anchorIndex(steps, view.tracks), ROOM_STEPS);
   const stateOf = (step, index) => {
-    if (index === current)
+    if (index === current || step.status === "in_progress")
       return "current";
     return step.status === "completed" ? "done" : "next";
   };
@@ -9094,25 +9114,59 @@ function headOf(plan, tracks) {
   const say = words$2();
   const { steps } = plan;
   const current = currentIndex(steps, tracks);
+  const underWay = steps.filter((step) => step.status === "in_progress").length;
+  if (underWay > 1)
+    return say.stepsHead(underWay, steps.length);
   if (current >= 0)
-    return say.stepHead(current + 1, steps.length, steps[current]?.title ?? "");
+    return say.stepHead(current + 1, steps.length);
   const next = steps.findIndex((step) => step.status !== "completed");
   if (next < 0)
     return say.drawnCount(steps.length, steps.length);
-  return say.nextHead(next + 1, steps.length, steps[next]?.title ?? "");
+  return say.nextHead(next + 1, steps.length);
 }
 function metaOf$2(view) {
   const eta = etaOf(view.plan, view.tracks);
   const right = view.note !== "" ? view.note : eta === null ? "" : words$2().left(formatDuration(eta));
-  return [words$2().from(view.plan.source), right].filter(Boolean).join(" · ");
+  const { steps } = view.plan;
+  const done = steps.filter((step) => step.status === "completed").length;
+  const count = done > 0 && done < steps.length ? words$2().drawnCount(done, steps.length) : "";
+  return [words$2().from(view.plan.source), count, right].filter(Boolean).join(" · ");
 }
-function doneLine(track, now) {
-  if (isTickedUnseen(track))
-    return words$2().tickedAtOnce;
-  return track?.finishedAt ? words$2().doneAgo(formatDuration(Math.max(0, now - track.finishedAt))) : "";
+function tickedRuns(steps, tracks) {
+  const runs = new Map;
+  let run = 0;
+  steps.forEach((step, index) => {
+    run = step.status === "completed" && isTickedUnseen(tracks[step.key]) ? run + 1 : 0;
+    const isLast = run > 0 && !(steps[index + 1]?.status === "completed" && isTickedUnseen(tracks[steps[index + 1]?.key ?? ""]));
+    if (isLast)
+      runs.set(step.key, run);
+  });
+  return runs;
 }
-const BADGES = { sol: "ChatGPT · Sol", neon: "Gemini · Neon" };
-const helperTask = (description) => description.replace(/^\s*(Sol|Neon)\s*:\s*/i, (_, prefix) => `↗ ${BADGES[prefix.toLowerCase()]}: `);
+function doneLine(step, view) {
+  const track = view.tracks[step.key];
+  if (isTickedUnseen(track)) {
+    const run = tickedRuns(view.plan.steps, view.tracks).get(step.key) ?? 0;
+    if (run === 0)
+      return "";
+    return run === 1 ? words$2().tickedAtOnce : words$2().tickedTogether(run);
+  }
+  return track?.finishedAt ? words$2().doneAgo(formatDuration(Math.max(0, view.now - track.finishedAt))) : "";
+}
+function outsideOfAgents(agents) {
+  const map = {};
+  for (const run of Array.isArray(agents) ? agents : []) {
+    const o = run;
+    const worker = o?.outside?.worker;
+    if (typeof o?.toolUseId === "string" && (worker === "chatgpt" || worker === "gemini"))
+      map[o.toolUseId] = { worker, task: String(o.outside?.task ?? "") };
+  }
+  return map;
+}
+function helperTask(agent, outside) {
+  const o = outside[agent.key];
+  return o === undefined ? agent.description : `↗ ${words$2().outsideBadges[o.worker]}: ${o.task || agent.description}`;
+}
 function whoOf(helpers, isLive) {
   const say = words$2();
   if (helpers.length === 1)
@@ -9128,7 +9182,7 @@ function currentLines(ui, step, view) {
   const running = (track?.agents ?? []).filter((agent) => agent.isRunning);
   const done = (track?.agents ?? []).length - running.length;
   const elapsed = durationOf(track, view.now);
-  const who = whoOf(running.map((agent) => helperTask(agent.description)), view.note === "");
+  const who = whoOf(running.map((agent) => helperTask(agent, view.outside)), view.isLive);
   const meta = [
     step.checksTotal > 0 ? say.checks(step.checksDone, step.checksTotal) : "",
     elapsed === null ? "" : say.runningFor(formatDuration(elapsed)),
@@ -9166,7 +9220,7 @@ function wordsOf$1(ui, entry, view) {
     return [h(Text, {
       key: "title"
     }, step.title)];
-  const when = doneLine(view.tracks[step.key], view.now);
+  const when = doneLine(step, view);
   return [h(Text, {
     key: "title",
     dimColor: true
@@ -9182,7 +9236,7 @@ function rowOf(ui, entries, index, view) {
   const isLast = index === entries.length - 1;
   const piece = {
     state: entry.state,
-    isLive: view.note === "",
+    isLive: view.isLive,
     hasAbove: index > 0,
     hasBelow: !isLast,
     isAboveWalked: entries[index - 1]?.isDone === true,
@@ -9282,7 +9336,7 @@ function lookOf(step, context) {
   const elapsed = durationOf(context.track, context.now);
   const time = elapsed === null ? "" : formatDuration(elapsed);
   if (step.status === "completed")
-    return { glyph: "✓", isDim: true, isBold: false, right: isTickedUnseen(context.track) ? "" : time };
+    return { glyph: "✓", isDim: true, isBold: false, right: isTickedUnseen(context.track) ? words$2().tickedAtOnce : time };
   if (step.status === "in_progress") {
     const right = context.isCurrent ? time : [checksText(step), time].filter(Boolean).join(" · ");
     return { glyph: "◐", glyphColor: "claude", isDim: !context.isCurrent, isBold: context.isCurrent, right, rightColor: context.isCurrent ? "claude" : undefined };
@@ -9315,14 +9369,14 @@ function stepRow$1(ui, step, look) {
     dimColor: look.rightColor === undefined
   }, look.right)));
 }
-function detailLines(step, track) {
+function detailLines(step, track, outside = {}) {
   const done = track?.agents.filter((agent) => !agent.isRunning).length ?? 0;
   const parts = [
     step.checksTotal > 0 ? words$2().checks(step.checksDone, step.checksTotal) : "",
     filesText(track?.files ?? []),
     done > 0 ? words$2().agentsDone(done) : ""
   ];
-  const running = (track?.agents ?? []).filter((agent) => agent.isRunning).map((agent) => agent.description);
+  const running = (track?.agents ?? []).filter((agent) => agent.isRunning).map((agent) => helperTask(agent, outside));
   return { summary: parts.filter(Boolean).join(" · "), agents: running.slice(0, AGENTS_SHOWN) };
 }
 function details(ui, lines) {
@@ -9363,7 +9417,7 @@ function stepList(ui, view, rows) {
   const { steps } = view.plan;
   const current = currentIndex(steps, view.tracks);
   const currentStep = steps[current];
-  const lines = currentStep === undefined ? { summary: "", agents: [] } : detailLines(currentStep, view.tracks[currentStep.key]);
+  const lines = currentStep === undefined ? { summary: "", agents: [] } : detailLines(currentStep, view.tracks[currentStep.key], view.outside);
   const room = Math.max(MIN_STEP_ROWS, rows - CHROME_ROWS - detailCount(lines));
   const shown = windowOf(steps.length, anchorIndex(steps, view.tracks), room);
   const out = [];
@@ -9420,9 +9474,12 @@ function desktopPane(ui, view) {
   const plan = view.plan;
   if (plan === null || plan.steps.length === 0)
     return deskEmpty(ui);
-  return deskPlan(ui, { plan, tracks: view.tracks, now: view.now, theme: view.theme, note: noteOf$1(view) });
+  const isLive = view.touchedAt !== null && planState(plan, { now: view.now, touchedAt: view.touchedAt, isBusy: hasRunningAgent(view.tracks) }) === "live";
+  return deskPlan(ui, { plan, tracks: view.tracks, now: view.now, theme: view.theme, note: noteOf$1(view), isLive, outside: view.outside ?? {} });
 }
 function noteOf$1(view) {
+  if (view.touchedAt === null)
+    return "";
   const at = { now: view.now, touchedAt: view.touchedAt, isBusy: hasRunningAgent(view.tracks) };
   return stateNote(planState(view.plan, at), at);
 }
@@ -9443,11 +9500,13 @@ function planPane(ui, view, layout) {
 const PLAN_TASKS = { plugin: "plan-steps", key: "tasks" };
 const PLAN_DOC = { plugin: "plan-steps", key: "doc" };
 const PLAN_TRACKS = { plugin: "plan-steps", key: "tracks" };
+const SAVVY_AGENTS = { plugin: "savvy-progress", key: "agents" };
 async function planPage($, ui, site) {
   const tasks = (await $.state.get(PLAN_TASKS)).value ?? [];
   const doc = (await $.state.get(PLAN_DOC)).value ?? null;
   const tracks = (await $.state.get(PLAN_TRACKS)).value ?? {};
-  const view = { plan: resolvePlan(tasks, doc), tracks, now: await $.clock.now(), theme: "auto", touchedAt: 0 };
+  const outside = outsideOfAgents((await $.state.get(SAVVY_AGENTS)).value);
+  const view = { plan: resolvePlan(tasks, doc), tracks, now: await $.clock.now(), theme: "auto", touchedAt: null, outside };
   return planPane(ui, view, site);
 }
 

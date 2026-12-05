@@ -113,10 +113,11 @@ test('the pane says what the mod does and lists the notes with their age; Delete
   expect(await pane.find({ text: /Before the chat is summarized/ })).toBeDefined()
   expect(await pane.find({ text: /3 h ago/ })).toBeDefined()
   const [path] = Object.keys(world.files)
-  await pane.press({ key: 'handoff-drop-0' })
+  expect(buttonsOf(await pane.drawn())).toContain(`handoff-drop-${path}`)
+  await pane.press({ key: `handoff-drop-${path}` })
   expect(world.files[path!]).toBeUndefined()
   expect(world.store['notes:/w']).toEqual([])
-  expect(buttonsOf(await pane.drawn())).not.toContain('handoff-drop-0')
+  expect(buttonsOf(await pane.drawn())).not.toContain(`handoff-drop-${path}`)
 })
 
 test('notes older than seven days are pruned when a session starts', async ($: any, on: any) => {
@@ -137,4 +138,25 @@ test('Turkish: the after-compaction line speaks Turkish', async ($: any, on: any
   await compactBy($, 'auto')
   const band = await $.ui.mount(bandOf('terminal'))
   expect(await band.find({ type: 'Button', text: 'Çalışma notlarını geri yükle' })).toBeDefined()
+})
+
+// A desktop that wakes its engine on a press plays it again onto the button of that key (kit/press.tsx): a Delete
+// keyed by its note, not its place, still deletes that note once a newer one pushed it down the list.
+test('a note\'s Delete stays on that note when a newer note comes in above it', async ($: any, on: any) => {
+  const world = newWorld()
+  const clock = stub(on, world)
+  await start($, 'desktop')
+  await compactBy($, 'auto')
+  await clock.advance(10 * MINUTE)
+  await compactBy($, 'auto')
+  const pane = await $.ui.mount(paneOf('desktop'))
+  const [oldest] = Object.keys(world.files).sort()
+  expect(buttonsOf(await pane.drawn())).toContain(`handoff-drop-${oldest}`)
+
+  await clock.advance(10 * MINUTE)
+  await compactBy($, 'auto')
+  const kept = Object.keys(world.files).sort()[1]
+  await pane.press({ key: `handoff-drop-${oldest}` })
+  expect(world.files[oldest!]).toBeUndefined()
+  expect(world.files[kept!]).toBeDefined()
 })

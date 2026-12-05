@@ -255,13 +255,18 @@ test('macOS app: every header button and the search box work on the desktop surf
   const ui = await $.ui.mount({ plugin: 'filetree', surface: 'desktop', component: 'Pane', requestId: 'filetree', props: paneProps(60) })
   await clock.settle()
   expect(await texts(ui)).toContain('.env')
-  expect(await texts(ui)).not.toContain('Gizlileri gizle')
+  expect(await texts(ui)).not.toContain('Gizli dosyalar')
   await ui.press({ key: 'more' })
   await clock.settle()
-  expect(await texts(ui)).toContain('Gizlileri gizle')
+  expect(await texts(ui)).toContain('Gizli dosyalar')
+  // A desktop replays a press after waking only onto an unchanged label (kit/press.tsx): the switch keeps its noun
+  // and shows its state by its strength.
+  const hiddenOf = async () => ((await ui.find({ key: 'hidden' })) as any)?.props
+  expect(await hiddenOf()).toMatchObject({ label: 'Gizli dosyalar', dimColor: false })
   await ui.press({ key: 'hidden' })
   await clock.settle()
   expect(await texts(ui)).not.toContain('.env')
+  expect(await hiddenOf()).toMatchObject({ label: 'Gizli dosyalar', dimColor: true })
   await ui.press({ key: 'hidden' })
   await ui.input({ key: 'q', text: 'a.ts' })
   await clock.settle()

@@ -137,6 +137,9 @@ test('the model answer is parsed strictly; the counts are always the local ones'
   ])
   const many = JSON.stringify({ ideas: Array.from({ length: 9 }, (_, i) => ({ type: 'rule', text: `Rule ${i}`, why: 'w', from: 1 })) })
   expect(parseIdeas(many, CANDS)).toHaveLength(MAX_IDEAS)
+  // The text keys the idea's buttons in the pane, so a repeat is dropped.
+  const twice = JSON.stringify({ ideas: [{ type: 'rule', text: 'Rule', why: 'w', from: 1 }, { type: 'hook', text: 'Rule', why: 'again', from: 2 }] })
+  expect(parseIdeas(twice, CANDS)).toEqual([{ type: 'rule', text: 'Rule', why: 'w', count: 4, chats: 3 }])
   for (const garbage of ['no json', '{"ideas": "none"}', '{"ideas": [{"type": "wish"}]}', '{broken', '{"ideas": []}'])
     expect(parseIdeas(garbage, CANDS)).toBeUndefined()
 })

@@ -132,7 +132,7 @@ test('desktop toolbar: the tree header holds its actions, the rest under Daha fa
   await clock.settle()
   const shown = await texts(ui)
   for (const label of ['Daralt', 'Yenile', 'Daha fazla']) expect(shown).toContain(label)
-  for (const label of ['Boyutları göster', 'Üst klasör', 'Projeye dön', 'Gizlileri gizle']) expect(shown).not.toContain(label)
+  for (const label of ['Boyutlar', 'Üst klasör', 'Projeye dön', 'Gizli dosyalar']) expect(shown).not.toContain(label)
   expect(shown).toContain('.env')
   await ui.post({ key: '.' }, { in: 'rows' })
   await clock.settle()
@@ -140,7 +140,7 @@ test('desktop toolbar: the tree header holds its actions, the rest under Daha fa
   await ui.press({ key: 'more' })
   await clock.settle()
   const open = await texts(ui)
-  for (const label of ['Boyutları göster', 'Üst klasör', 'Projeye dön', 'Gizlileri göster', 'Daha az', 'Ağaç seçiliyken']) expect(open).toContain(label)
+  for (const label of ['Boyutlar', 'Üst klasör', 'Projeye dön', 'Gizli dosyalar', 'Daha fazla', 'Ağaç seçiliyken']) expect(open).toContain(label)
   await ui.unmount()
 })
 

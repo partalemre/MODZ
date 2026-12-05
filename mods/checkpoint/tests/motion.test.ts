@@ -27,7 +27,7 @@ test('desktop: the drawings cascade in as frames and keep their sources across a
   expect(first.every(source => source.includes(':root{color-scheme:light dark}') && source.includes('class="m-in"'))).toBe(true)
   expect(first.filter(source => source.includes('class="m-wash"'))).toHaveLength(2)
 
-  await pane.press({ key: 'cp-undo-0' })
+  await pane.press({ key: 'cp-undo-refs/checkpoints/s/2' })
   await pane.press({ key: 'cp-cancel' })
   expect(await sources(pane)).toEqual(first)
 

@@ -1748,7 +1748,7 @@ const fileName = (path) => path.slice(path.lastIndexOf("/") + 1);
 function noteButtons(view, note) {
   const says = words();
   const canToggle = note.consumedBy === null && !isTooOld(note, view.now);
-  const toggle = canToggle ? [{ key: "handoff-toggle", label: note.isInjectOn ? says.turnOff : says.turnOn, onPress: view.actions.onToggle }] : [];
+  const toggle = !canToggle ? [] : note.isInjectOn ? [{ key: "handoff-turn-off", label: says.turnOff, onPress: view.actions.onToggle }] : [{ key: "handoff-turn-on", label: says.turnOn, onPress: view.actions.onToggle }];
   return [
     ...toggle,
     { key: "handoff-write-now", label: says.writeNow, onPress: view.actions.onWrite },
@@ -1806,13 +1806,13 @@ function aboutCard(draw, view, width) {
     }, line))
   });
 }
-function noteRow(draw, view, entry, index) {
+function noteRow(draw, view, entry) {
   const says = words();
   const { Box, Text } = draw.ui;
   const kind = entry.kind === "compact" ? says.kindCompact(howOf(entry.trigger ?? "")) : says.kindHandoff;
-  const button = { key: `handoff-drop-${index}`, label: says.drop, variant: "plain", isDestructive: true, onPress: () => view.actions.onDrop(entry.path) };
+  const button = { key: `handoff-drop-${entry.path}`, label: says.drop, variant: "plain", isDestructive: true, onPress: () => view.actions.onDrop(entry.path) };
   return h(Box, {
-    key: `handoff-row-${index}`,
+    key: `handoff-row-${entry.path}`,
     flexDirection: "column"
   }, h(Text, {
     wrap: "truncate-middle"
@@ -1827,7 +1827,7 @@ function notesCard(draw, view, width) {
   const rows = others.length === 0 ? [h(Text, {
     key: "handoff-notes-empty",
     dimColor: true
-  }, words().notesEmpty)] : others.map((entry, index) => noteRow(draw, view, entry, index));
+  }, words().notesEmpty)] : others.map((entry) => noteRow(draw, view, entry));
   return Card(draw, { header: { icon: "flag", eyebrow: words().notesEyebrow, width }, children: rows });
 }
 function latestCard(draw, view, width) {

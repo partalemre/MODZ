@@ -120,7 +120,7 @@ Text ile: başlık = bold text.hi · gövde = text.mid · meta = text.lo · vurg
 - **Boyut çubuğu:** 96×6 rx 3, toplam üzerinden oran (en büyük satır değil).
 - **Highlight span:** Text `backgroundColor=role.tint`, `color=role.fg`, bold değil.
 - **Düğme sırası:** en fazla bir `primary` (önerilen yol), sonra `secondary`, en sonda `plain dimColor` ("Şimdi değil").
-  Tehlikede güvenli seçenek odakta (`autoFocus`), yıkıcı düğme fiil + nesne ("9 dosyayı sil") ve harf kısayolu.
+  Tehlikede güvenli seçenek odakta (`autoFocus`), yıkıcı düğme fiil + nesne ("Dosyaları sil"; sayı etikette değil başlıkta, `kit/press.tsx`) ve harf kısayolu.
 - **Maskot:** savvy-progress yengeçleri (asıl moddan) ajan kimliğidir; başka modda maskot yok, tehlike kartında asla.
 - **Durumlar:** boş = eyebrow + tek cümle + tek eylem · yükleniyor = 1.4s parıltılı iskelet (azaltılmış harekette sabit) ·
   hata = Flare kart, "HATA" eyebrow, tek satır neden, "Tekrar dene".

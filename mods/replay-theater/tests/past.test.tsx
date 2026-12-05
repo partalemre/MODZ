@@ -155,9 +155,27 @@ test('a long list shows its newest rows first, then More shows the rest', async 
   await replayCommand($, clock, 'sessions')
   const pane = await $.ui.mount(paneOf('terminal'))
 
-  expect((await pane.find({ key: 'rt-more' }))?.props?.label).toBe('Daha fazla (2)')
+  expect((await pane.find({ key: 'rt-more' }))?.props?.label).toBe('Daha fazla')
+  expect(await shownIn(pane)).toContain('(2)')
   expect(await shownIn(pane)).not.toContain('s-extra0')
   await pane.press({ key: 'rt-more' })
   expect(await pane.find({ key: 'rt-more' })).toBeUndefined()
   expect(await shownIn(pane)).toContain('Bu proje · 10 oturum')
 })
+
+// A desktop replays a press after waking only onto a button whose label did not change (kit/press.tsx): More keeps
+// its label however many rows it holds back, and the count stands beside it.
+for (const [extraRows, held] of [[6, 2], [8, 4]] as const) {
+  test(`More says the same with ${held} rows held back; the count stands beside it`, async ($: any, on: any) => {
+    const world = newWorld()
+    const clock = await startWithArchive($, on, world)
+    const extra = Array.from({ length: extraRows }, (_, k) => ({ name: `s-extra${k}.jsonl`, kind: 'file', size: 10, mtimeMs: 1_000 + k, isLink: false }))
+    world.dirs[DIR]!.push(...extra)
+    for (const entry of extra) world.files[`${DIR}/${entry.name}`] = '{"type":"user","message":{"content":"hi"}}'
+    await replayCommand($, clock, 'sessions')
+    const pane = await $.ui.mount(paneOf('desktop'))
+
+    expect((await pane.find({ key: 'rt-more' }))?.props?.label).toBe('Daha fazla')
+    expect(await shownIn(pane)).toContain(`(${held})`)
+  })
+}

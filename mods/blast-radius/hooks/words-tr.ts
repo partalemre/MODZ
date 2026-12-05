@@ -57,7 +57,8 @@ function headline(report: Report): { payload: string; tail: string } {
 
 function action(report: Report): View['action'] {
   if (report.count === 0) return { label: 'Yine de çalıştır', hotkey: 'c' }
-  if (report.kind === 'files') return { label: `${report.count} dosyayı sil`, hotkey: 's' }
+  // The count stays in the headline: a desktop replays a press after waking only onto an unchanged label (kit/press.tsx).
+  if (report.kind === 'files') return { label: 'Dosyaları sil', hotkey: 's' }
   if (report.kind === 'changes') return { label: 'Değişiklikleri sil', hotkey: 's' }
   if (report.kind === 'commits' && report.where?.includes('/')) return { label: 'Üstüne yazarak gönder', hotkey: 'z' }
   if (report.kind === 'migrations') return { label: 'Veritabanını değiştir', hotkey: 'u' }

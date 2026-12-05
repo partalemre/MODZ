@@ -57,7 +57,7 @@ test('a note switched off in the pane is not handed on', async ($: any, on: any)
   const world = newWorld()
   await written($, on, world)
   const pane = await $.ui.mount(paneOf('terminal'))
-  await pane.press({ key: 'handoff-toggle' })
+  await pane.press({ key: 'handoff-turn-off' })
   world.sessionId = 's2'
 
   expect(await idsOf($)).not.toContain(SECTION)

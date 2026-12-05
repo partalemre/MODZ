@@ -22,7 +22,7 @@ export type Words = {
   undoMeta: string
   question: (target: string) => string
   changed: (count: number) => string
-  confirm: (count: number) => { label: string; hotkey: string }
+  confirm: { label: string; hotkey: string }
   cancel: { label: string; hotkey: string }
   redo: string
   files: (count: number) => string
@@ -92,7 +92,7 @@ const EN: Words = {
   undoMeta: 'the current state is saved first',
   question: target => `Go back to before ${target}?`,
   changed: count => `${plural(count, 'file', 'files')} will change`,
-  confirm: count => ({ label: `Restore ${plural(count, 'file', 'files')}`, hotkey: 'r' }),
+  confirm: { label: 'Restore files', hotkey: 'r' },
   cancel: { label: 'Cancel', hotkey: 'c' },
   redo: 'Redo',
   files: count => `+${plural(count, 'file', 'files')}`,
@@ -136,7 +136,7 @@ const TR: Words = {
   undoMeta: 'şimdiki hal önce kaydedilir',
   question: target => `${target} öncesine dönülsün mü?`,
   changed: count => `${count} dosya değişecek`,
-  confirm: count => ({ label: `${count} dosyayı geri al`, hotkey: 'g' }),
+  confirm: { label: 'Dosyaları geri al', hotkey: 'g' },
   cancel: { label: 'Vazgeç', hotkey: 'v' },
   redo: 'Yinele',
   files: count => `+${count} dosya`,

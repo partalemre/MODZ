@@ -4,7 +4,7 @@ import { spent } from './build'
 import { percentText, tokensText } from './format'
 import { PressRow } from './kit/press'
 import { headPic, mapPic, rowPic, stoppedAt } from './svg-rows'
-import { busyText, flush, rowWidth } from './view'
+import { busyText, rowWidth } from './view'
 import type { PaneView, Ui } from './view'
 import { words } from './words'
 import type { Project } from '../types'
@@ -27,7 +27,7 @@ function headLine(ui: Ui, view: PaneView, text: string) {
 }
 
 function listHead(ui: Ui, view: PaneView) {
-  const { Box, Button } = ui
+  const { Box, Button, Text } = ui
   const say = words()
   const projects = view.snapshot?.projects ?? []
   const live = projects.filter(project => project.isLive).length
@@ -36,8 +36,9 @@ function listHead(ui: Ui, view: PaneView) {
   return (
     <Box flexDirection="column" gap={1} key="head">
       {headLine(ui, view, text)}
-      <Box flexDirection="row" flexWrap="wrap">
-        {view.missing > 0 && view.busy === null ? <Button key="estimate" label={say.estimateAll(view.missing)} plain onPress={view.acts.estimate} /> : null}
+      <Box flexDirection="row" flexWrap="wrap" alignItems="center">
+        {view.missing > 0 && view.busy === null ? <Button key="estimate" label={say.estimateAll} plain onPress={view.acts.estimate} /> : null}
+        {view.missing > 0 && view.busy === null ? <Text key="estimate-cost" dimColor>{say.estimateCost(view.missing)}</Text> : null}
         <Button key="board" label={say.openBoard} plain onPress={view.acts.openBoard} />
       </Box>
     </Box>
@@ -84,7 +85,12 @@ export function listPane(ui: Ui, view: PaneView) {
       {!view.isText && projects.length > 1 ? <Svg key="map" {...view.motion.pic('map', mapPic(projects, width))} /> : null}
       <Box key="rows" flexDirection="column">{projects.slice(0, MAX_ROWS).map(project => rowOf(ui, view, project, width))}</Box>
       {snapshot.other.folders > 0 ? <Text key="other" dimColor>{say.other(snapshot.other.folders, tokensText(snapshot.other.tokens))}</Text> : null}
-      {snapshot.hidden > 0 ? flush(ui, 'shown-row', <Button key="shown" label={say.showHidden(snapshot.hidden)} plain dimColor onPress={view.acts.showHidden} />) : null}
+      {snapshot.hidden > 0 ? (
+        <Box key="shown-row" flexDirection="row" gap={1} alignItems="center">
+          <Button key="shown" label={say.showHidden} plain dimColor onPress={view.acts.showHidden} />
+          <Text key="shown-count" dimColor>{say.hiddenCount(snapshot.hidden)}</Text>
+        </Box>
+      ) : null}
     </Box>
   )
 }

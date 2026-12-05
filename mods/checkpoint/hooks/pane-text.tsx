@@ -11,7 +11,7 @@ function confirmText(ui: Ui, pending: PendingUndo, opts: PaneOpts) {
   const { Box, Text, Button } = ui
   const more = pending.restore + pending.remove - pending.files.length
   const said = words()
-  const confirm = confirmOf(pending)
+  const confirm = confirmOf()
 
   return (
     <Box flexDirection="column" borderStyle="single" borderColor="warning" paddingX={1}>
@@ -51,7 +51,7 @@ function rowText(ui: Ui, view: CheckpointView, spec: { index: number; opts: Pane
   const facts = [ago(spec.opts.now - entry.at), meta.files ? words().files(meta.files) : '', (meta.tools ?? []).join(' ')].filter(part => part !== '')
 
   return (
-    <Box key={`cp-row-${spec.index}`} flexDirection="row" columnGap={1}>
+    <Box key={`cp-row-${entry.ref}`} flexDirection="row" columnGap={1}>
       <Text {...(spec.index === 0 && !isUndone ? { color: 'claude' } : { dimColor: true })}>{glyph}</Text>
       <Box flexDirection="column" flexGrow={1}>
         <Box flexDirection="row" columnGap={1}>
@@ -60,7 +60,7 @@ function rowText(ui: Ui, view: CheckpointView, spec: { index: number; opts: Pane
         </Box>
         <Text wrap="truncate" dimColor={isUndone} strikethrough={isUndone}>{named.label}</Text>
       </Box>
-      <Button key={`cp-undo-${spec.index}`} variant="secondary" dimColor={view.isBusy} label={words().undo} onPress={() => spec.opts.actions.onUndo(entry)} />
+      <Button key={`cp-undo-${entry.ref}`} variant="secondary" dimColor={view.isBusy} label={words().undo} onPress={() => spec.opts.actions.onUndo(entry)} />
     </Box>
   )
 }

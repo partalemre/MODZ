@@ -77,7 +77,8 @@ async function confirmUndo($: any, on: any, fake: Fake) {
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/w' })
   await $.command.run({ command: 'checkpoints', args: '' })
   const pane = await $.ui.mount(paneOf('terminal'))
-  await pane.press({ key: 'cp-undo-0' })
+  // The newest checkpoint: the first of the refs git lists.
+  await pane.press({ key: `cp-undo-${fake.refs.split('\t')[0]}` })
 
   return pane
 }

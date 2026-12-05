@@ -225,7 +225,7 @@ class Tour:
         if tree and 'modz-home' in dict(walk(tree, 'Button')):
             self.d.press('modz-home', tree=tree)
             if not wait(lambda: self.ids() == [HUB] and not self.is_page(), OPEN_WAIT_S):
-                self.fail(where, f'← MODZ left {self.ids()}')
+                self.fail(where, f'‹ modz left {self.ids()}')
         print(f'    {self.presses - before} presses')
 
     def close_by_hand(self):

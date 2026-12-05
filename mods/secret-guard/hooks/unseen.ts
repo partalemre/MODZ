@@ -28,8 +28,11 @@ const QUOTED = /"(?:[^"\\]|\\.)*"|'[^']*'/g
 // What echo and printf write holds nothing from outside the line: bash-writes.ts scans that text instead.
 const PRINTERS = new Set(['echo', 'printf'])
 const FROM_SHELL = /[$`]/
-// A command's one word that makes it print what it is or how to use it, and nothing else.
-const ONLY_PRINTS = /^(?:--version|-v|-V|--help|-h)$/
+// A command's one word that makes it print what it is or how to use it, and nothing else. A shell's or python's
+// short -v or -h runs what it is fed instead.
+const ONLY_PRINTS = /^(?:--version|--help)$/
+const ONLY_PRINTS_SHORT = /^-[vVh]$/
+const READS_INPUT = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'python', 'python3'])
 // Where curl saves files: output (`-o`, `-O`, in a cluster like `-sSLo` too), headers, cookies, traces.
 const CURL_SAVES = /^(?:-[a-zA-Z]*[oODc][a-zA-Z]*|--(?:output|output-dir|remote-name|remote-name-all|dump-header|cookie-jar|trace|trace-ascii|stderr|libcurl|etag-save|hsts|alt-svc)(?:=.*)?)$/
 // wget saves the file it fetches unless it prints it (`-O -`, `-qO-`) or only checks it (`--spider`); `-o`/`-a` keep a log.
@@ -71,15 +74,24 @@ function isPrintingDownload(name: string, args: string[]): boolean {
   return name === 'wget' && isToOutput && !args.some(word => WGET_LOGS.test(word))
 }
 
-/** Whether one command may write files whose content neither the line shows nor the scan sees; `text` is its segment. */
-export function writesUnseen(command: string[], text: string): boolean {
+const isOnlyPrinting = (name: string, args: string[]): boolean =>
+  args.length === 1 && (ONLY_PRINTS.test(args[0] ?? '') || (ONLY_PRINTS_SHORT.test(args[0] ?? '') && !READS_INPUT.has(name)))
+
+/**
+ * Whether one command may write files whose content neither the line shows nor the scan sees; `text` is its segment.
+ * `line.hasFetched` is set by a download that prints: a later command that redirects may be writing what it fetched.
+ */
+export function writesUnseen(command: string[], text: string, line: { hasFetched: boolean }): boolean {
   const name = (command[0] ?? '').split('/').pop() ?? ''
   const args = command.slice(1)
   // A bare number is the tail of a `2>&1` the line splitter cut at its `&`, no command.
   if (name === '' || /^\d+$/.test(name) || name === 'git') return false
   const isRedirected = REDIRECT.test(text.replace(QUOTED, ''))
   if (PRINTERS.has(name) && !FROM_SHELL.test(text)) return false
-  if (!isRedirected && ((args.length === 1 && ONLY_PRINTS.test(args[0] ?? '')) || isPrintingDownload(name, args))) return false
+  if (isRedirected && line.hasFetched) return true
+  const isDownload = !isRedirected && isPrintingDownload(name, args)
+  if (isDownload) line.hasFetched = true
+  if (isDownload || (!isRedirected && isOnlyPrinting(name, args))) return false
   const isFromOutside = args.some(word => !word.startsWith('-') && OUTSIDE.test(word))
   if (MAKE_NOTHING.has(name) || SEEN_WRITES.has(name)) return isFromOutside && isRedirected
   if (COPIERS.has(name)) return !TEMP.test(args.filter(word => !word.startsWith('-')).pop() ?? '') && args.slice(0, -1).some(word => !word.startsWith('-') && OUTSIDE.test(word))

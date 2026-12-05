@@ -64,8 +64,11 @@ export const moveYourselfDeny = (found: Found): string =>
 
 // Where to push from once the rest has run: the shell's folder is reset between calls, so the full path is named.
 // A mktemp folder has no name before the line runs.
-const pushFrom = (folder: string): string =>
-  folder.startsWith('/') ? `git -C ${folder} push` : pick({ en: `git -C <that folder's full path> push`, tr: `git -C <o klasörün tam yolu> push` })
+function pushFrom(folder: string): string {
+  if (!folder.startsWith('/')) return pick({ en: `git -C <that folder's full path> push`, tr: `git -C <o klasörün tam yolu> push` })
+
+  return `git -C ${/\s/.test(folder) ? `'${folder}'` : folder} push`
+}
 
 // A push of its own can be scanned; gh repo create pushes only with --push.
 const unscannedPushDeny = (folder: string): string =>

@@ -106,7 +106,7 @@ type Moved = { before: string | null; made: string[]; isDoubtful: boolean }
 // What the line has done so far: where git would run, the variables it set, the folders it makes, whether a
 // command may have made folders it does not name, and what it did with files written unseen: written, staged by a
 // later add, committed.
-type Line = { dir: string | null; moved: Moved; scopes: (string | null)[]; vars: Map<string, string>; made: string[]; isDoubtful: boolean; unseen: { hasWritten: boolean; hasStaged: boolean; hasCommitted: boolean } }
+type Line = { dir: string | null; moved: Moved; scopes: (string | null)[]; vars: Map<string, string>; made: string[]; isDoubtful: boolean; unseen: { hasWritten: boolean; hasStaged: boolean; hasCommitted: boolean; hasFetched: boolean } }
 
 // A folder not there yet when the hook runs, because the line makes it (or one inside it) first, or a mktemp one.
 const isMadeOnLine = (cwd: string | null, made: string[]): boolean =>
@@ -154,7 +154,7 @@ function readSegment(segment: string, line: Line): GitStep | null {
   const step = command[0] === 'cd' ? null : stepOf(command)
   // After `X=$(` the words are pieces of what the substitution runs, not a command of their own to judge.
   const isInSubstitution = tokens.slice(0, start).some(word => word.includes('$('))
-  noteUnseen(line.unseen, step, !isInSubstitution && writesUnseen(command, body))
+  noteUnseen(line.unseen, step, !isInSubstitution && writesUnseen(command, body, line.unseen))
   // A cd inside ( … ) ends with it; one inside { … } does not. Quoted text and a `$( … )` of its own close nothing.
   const bare = body.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '').replace(/(?:^|\s)#[^\n]*/g, '')
   const closes = (bare.match(/\)/g)?.length ?? 0) - (bare.match(/\(/g)?.length ?? 0)
@@ -176,7 +176,7 @@ function readSegment(segment: string, line: Line): GitStep | null {
 const LONG_BLANKS = /\s{64,}/g
 
 export function gitSteps(command: string): GitStep[] {
-  const line: Line = { dir: null, moved: { before: null, made: [], isDoubtful: false }, scopes: [], vars: new Map(), made: [], isDoubtful: false, unseen: { hasWritten: false, hasStaged: false, hasCommitted: false } }
+  const line: Line = { dir: null, moved: { before: null, made: [], isDoubtful: false }, scopes: [], vars: new Map(), made: [], isDoubtful: false, unseen: { hasWritten: false, hasStaged: false, hasCommitted: false, hasFetched: false } }
   const short = command.replace(LONG_BLANKS, run => (run.includes('\n') ? '\n' : ' '))
 
   return segments(short).flatMap(segment => readSegment(segment, line) ?? [])

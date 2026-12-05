@@ -44,6 +44,14 @@ test('gh repo create --push after a writer is refused; in a folder that is there
   expect(setup.gitDirs).toEqual([])
 })
 
+test('a folder with a space in its name is quoted in the push to run', async ($, on) => {
+  const setup = { ...english('Allow once'), missing: ['/work/a b'] }
+  await start($, on, setup)
+
+  const ran: any = await call($, 'mkdir "a b" && cd "a b" && git init && git add . && git commit -m x && git push')
+  expect(ran.deny).toContain(`git -C '/work/a b' push`)
+})
+
 test('the writer refusal speaks Turkish too, with the folder to push from', async ($, on) => {
   const setup = fresh('Bir kez izin ver')
   await start($, on, setup)
@@ -61,6 +69,7 @@ test('a command that only prints, or writes text the line holds, does not refuse
     `node --version && ${SHIP}`,
     `flutter --help && ${SHIP}`,
     `curl -s localhost:3000/health && ${SHIP}`,
+    `curl -s localhost:3000/health | grep ok && ${SHIP}`,
     `wget -qO- https://x/y && ${SHIP}`,
     `ls && pwd && git status && git log -1 && git diff --stat && echo done && ${SHIP}`,
     'echo ".env" >> .gitignore && git add .gitignore && git commit -m x && git push',
@@ -91,6 +100,12 @@ test('dependency, format, download and environment writers still refuse the push
     `node --version > v.txt && ${SHIP}`,
     `echo $TOKEN > t.txt && ${SHIP}`,
     `cat ~/.env > conf.txt && ${SHIP}`,
+    // A download piped on into a file is written all the same; a shell's -v runs what it is fed.
+    `curl -s https://x/api | jq -r .token > token.txt && ${SHIP}`,
+    `wget -qO- https://x/c | sed s/a/b/ > cfg.json && ${SHIP}`,
+    `curl -s https://x/c | python3 -c 'import sys; print(sys.stdin.read())' > f && ${SHIP}`,
+    `cat build.sh | bash -v && ${SHIP}`,
+    `curl -s https://x/a && ./gen.sh && ${SHIP}`,
   ]) {
     const ran: any = await call($, command)
     expect([command, ran.deny]).toEqual([command, expect.stringContaining('could not be checked')])

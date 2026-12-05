@@ -110,7 +110,7 @@ export function rowSvg(spec: { width: number; theme: Theme; mod: ModInfo; guide?
     edge === '' ? '' : `<text x="${right}" y="21" text-anchor="end" style="font-size:11.5px" class="num ${state?.ink ?? 'lo'}">${esc(edge)}</text>`,
     `<text x="${TEXT_X}" y="39" style="font-size:12px" class="${mod.isHealthy ? (isQuiet ? 'lo' : 'mid') : 'fg-danger'}">${esc(fit(mod.description, lineRoom, { size: 12 }))}</text>`,
     `<text x="${TEXT_X}" y="55" style="font-size:11px" class="lo">${esc(fit(placeLine(mod), lineRoom, { size: 11 }))}</text>`,
-    asked === '' ? '' : `<text x="${TEXT_X}" y="${55 + GUIDE_LINE}" style="font-size:11px" class="num mid">${esc(fit(asked, lineRoom, { size: 11 }))}</text>`,
+    asked === '' ? '' : `<text x="${TEXT_X}" y="${55 + GUIDE_LINE}" style="font-size:11px" class="mid">${esc(fit(asked, lineRoom, { size: 11 }))}</text>`,
   ].join('')
   const alt = [`${[mod.name, versionText].filter(Boolean).join(' ')} · ${placeLine(mod)} · ${stateLabel(mod)} · ${mod.description}`, asked].filter(Boolean).join(' · ')
 

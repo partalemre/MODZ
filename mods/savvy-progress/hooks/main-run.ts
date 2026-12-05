@@ -22,10 +22,14 @@ const TAG_LINE = /^<\/?[\w-]+(\s[^>]*)?>$/
 // What the app itself wraps around a prompt (a chat with no folder gets a note to Claude): never the person's words.
 const HARNESS = /<(system-reminder|ide_[\w-]+|local-command-[\w-]+)\b[^>]*>[\s\S]*?<\/\1>/gi
 
+// A chat started from another chat opens with that chat's background under the app's own heading, then "Task:" and
+// the request: the heading named the strip ("Background (from the session that started this one):", seen 2026-12-06).
+export const HANDED = /^\s*Background \(from the session that started this one\):[\s\S]*?\n\s*Task:[ \t]*\n/
+
 /** What the row is named after: the request's first line, cut short; a slash command names nothing. */
 export const titleOf = (prompt: string): string => {
   // A title is in the prompt's first lines; a huge paste is not searched whole.
-  const unwrapped = prompt.slice(0, HEAD_MAX).replace(HARNESS, '').replace(/^\s*<[\w-]+(\s[^>]*)?>/, '').replace(/<\/[\w-]+>\s*$/, '')
+  const unwrapped = prompt.slice(0, HEAD_MAX).replace(HARNESS, '').replace(HANDED, '').replace(/^\s*<[\w-]+(\s[^>]*)?>/, '').replace(/<\/[\w-]+>\s*$/, '')
   const line = unwrapped.split('\n').map(text => text.trim()).find(text => text !== '' && !TAG_LINE.test(text)) ?? ''
 
   return line.startsWith('/') ? '' : clip(line, TITLE_MAX)

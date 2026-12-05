@@ -2700,8 +2700,9 @@ const isMain = (a) => a.isMain === true;
 const crewOf$1 = (list) => list.filter((a) => !isMain(a));
 const TAG_LINE = /^<\/?[\w-]+(\s[^>]*)?>$/;
 const HARNESS = /<(system-reminder|ide_[\w-]+|local-command-[\w-]+)\b[^>]*>[\s\S]*?<\/\1>/gi;
+const HANDED = /^\s*Background \(from the session that started this one\):[\s\S]*?\n\s*Task:[ \t]*\n/;
 const titleOf$1 = (prompt) => {
-  const unwrapped = prompt.slice(0, HEAD_MAX).replace(HARNESS, "").replace(/^\s*<[\w-]+(\s[^>]*)?>/, "").replace(/<\/[\w-]+>\s*$/, "");
+  const unwrapped = prompt.slice(0, HEAD_MAX).replace(HARNESS, "").replace(HANDED, "").replace(/^\s*<[\w-]+(\s[^>]*)?>/, "").replace(/<\/[\w-]+>\s*$/, "");
   const line = unwrapped.split(`
 `).map((text) => text.trim()).find((text) => text !== "" && !TAG_LINE.test(text)) ?? "";
   return line.startsWith("/") ? "" : clip$2(line, TITLE_MAX$1);
@@ -3097,7 +3098,7 @@ const stateOf$2 = (self) => {
   return self.isWorking ? "working" : "idle";
 };
 const titleOf = (text) => {
-  const said = text.replace(WRAPPED, " ").replace(TAG, " ");
+  const said = text.replace(WRAPPED, " ").replace(HANDED, "").replace(TAG, " ");
   const line = said.split(`
 `).map((part) => part.trim()).find(Boolean) ?? "";
   return clip$2(line.replace(/\s+/g, " ").replace(SECRET_LIKE, MASK), TITLE_MAX);
@@ -5217,6 +5218,7 @@ const USAGE_PANE = "usage";
 const TEAM_PANE = "transceiver";
 const COMMAND = { [PLAN_PANE]: { command: "steps" }, [USAGE_PANE]: { command: "hud", args: "full" }, [TEAM_PANE]: { command: "transceiver" } };
 const TEAM_RANK = 5;
+const PANEL_RANK = 2.5;
 const MINUTE_MS$1 = 60000;
 const stepsFrom = (value) => Array.isArray(value) ? value.flatMap((one) => {
   const step = one;
@@ -5287,7 +5289,7 @@ function slotsOf(facts, presses, isCrewSaid) {
     { chip: { id: "tokens", label: t().stripTokens, value: fmtTokens(counted.tokens), widest: room.tokens }, rank: 4, press: usage },
     { chip: { id: "time", label: t().stripTime, value: spanText(busyOf(counted, facts.now)), widest: room.time, ...helpers > 0 ? { note: t().stripHelpers(helpers) } : {} }, rank: 3, press: presses.onAgents },
     ...facts.team === null ? [] : [{ chip: { id: "team", label: "", value: "" }, rank: TEAM_RANK, press: presses.open(TEAM_PANE), art: teamArt(facts.team, facts.now) }],
-    ...presses.onHub === null ? [] : [{ chip: { id: PANEL, label: t().stripPanel, value: "" }, rank: 0, press: presses.onHub }]
+    ...presses.onHub === null ? [] : [{ chip: { id: PANEL, label: t().stripPanel, value: "" }, rank: PANEL_RANK, press: presses.onHub }]
   ];
 }
 function pressesOf(io, facts) {

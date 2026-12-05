@@ -1,7 +1,7 @@
 import { byRecent, growProjects, joinCopies, withClearNames, isLeftOffEmpty, isShown, leftOffStamp, spent } from './build'
 import type { Found, Grown } from './build'
 import { readChats } from './chats'
-import { withoutCopies } from './copies'
+import { fitIds, withIds, withoutCopies, withoutIds } from './copies'
 import type { ChatCache } from './chats'
 import { lang } from './kit/lang'
 import { leftOffOf } from './leftoff'
@@ -15,6 +15,7 @@ import type { Chat, Estimate, FileSum, Git, LeftOff, PlanRow, Project, Snapshot 
 // Everything that touches the disk or a process to make the snapshot. Read only, but for this mod's own folder.
 
 const ESTIMATES_KEY = 'projects.estimates'
+const IDS_FILE = 'ids.json'
 const HIDDEN_KEY = 'projects.hidden'
 // The end of a session's transcript: enough for its last turns and, nearly always, its task list.
 const TAIL_BYTES = 2_000_000
@@ -25,6 +26,8 @@ const COMMITS_SHOWN = 15
 const ESTIMATE_TOKENS = 400
 const ESTIMATE_TIMEOUT_MS = 45_000
 const RUN_MS = 8000
+// The engine refuses a read or write over 4 MiB (4,194,304 bytes); a non-ASCII letter takes two bytes for one character.
+export const FILE_MAX_CHARS = 3_500_000
 
 export type Paths = { config: string; home: string; own: string }
 
@@ -40,6 +43,7 @@ export const pathsOf = (transcript: string, home: string): Paths | null => {
 export type Io = ScanIo & {
   now: () => Promise<number>
   write: (path: string, text: string) => Promise<void>
+  log?: (text: string) => void
   exists: (path: string) => Promise<boolean>
   isDir: (path: string) => Promise<boolean>
   run: (argv: readonly string[], timeoutMs: number) => Promise<{ exitCode: number; stdout: string }>
@@ -165,9 +169,10 @@ async function complete(io: Io, grown: Grown, spec: Spec): Promise<Project> {
 
 // One pass: changed transcripts, projects, then each shown project's plans, git and last words.
 export async function collect(io: Io, paths: Paths, onStep: (label: 'scan' | 'build') => void): Promise<Snapshot> {
-  const cachePath = `${paths.own}/cache.json`
-  const cacheText = await io.read(cachePath).catch(() => '')
+  const cacheText = await io.read(`${paths.own}/cache.json`).catch(() => '')
   const cache = parseJson<Cache>(cacheText, { files: {}, leftOff: {} })
+  const idsText = await io.read(`${paths.own}/${IDS_FILE}`).catch(() => '')
+  cache.files = withIds(cache.files, parseJson<Record<string, string>>(idsText, {}))
   onStep('scan')
   const files = await scanFiles(io, `${paths.config}/projects`, cache.files)
   cache.files = files
@@ -195,11 +200,23 @@ export async function collect(io: Io, paths: Paths, onStep: (label: 'scan' | 'bu
     }
   }
   cache.chats = chats
-  // The cache is over a megabyte; most timed reads leave it as it was.
-  const nextCache = JSON.stringify(cache)
-  if (nextCache !== cacheText) await io.write(cachePath, nextCache)
+  await saveCache(io, paths.own, { cache, before: [cacheText, idsText] })
 
   return { at: nowMs, projects: withClearNames(projects).sort(byRecent), other: { folders: otherFolders, tokens: otherTokens }, hidden: hidden.size }
+}
+
+// The cache is megabytes; most timed reads leave it as it was. One that cannot be written costs only speed: the next
+// read starts from the last one written, so it is said in the debug log, never thrown.
+async function saveCache(io: Io, own: string, spec: { cache: Cache; before: readonly [string, string] }): Promise<void> {
+  const ids = fitIds(spec.cache.files, FILE_MAX_CHARS)
+  if (ids.dropped > 0) io.log?.(`projects: answer ids of the ${ids.dropped} oldest transcripts left out to stay under 4 MiB`)
+  const text = JSON.stringify({ ...spec.cache, files: withoutIds(spec.cache.files) })
+  const writes: [string, string, string][] = [[`${own}/cache.json`, text, spec.before[0]], [`${own}/${IDS_FILE}`, ids.text, spec.before[1]]]
+  for (const [path, next, before] of writes) {
+    if (next === before) continue
+    if (next.length > FILE_MAX_CHARS) io.log?.(`projects: ${path} is over 4 MiB and was not written; the next read starts from the last one`)
+    else await io.write(path, next).catch((error: unknown) => io.log?.(`projects: ${path} not written (${error instanceof Error ? error.message : String(error)})`))
+  }
 }
 
 export const estimatesOf = async (io: Io): Promise<Record<string, Estimate>> => ((await io.storeGet(ESTIMATES_KEY).catch(() => undefined)) ?? {}) as Record<string, Estimate>

@@ -1,7 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 
 import { growProjects, spent } from '../hooks/build'
-import { withoutCopies } from '../hooks/copies'
+import { fitIds, withIds, withoutCopies, withoutIds } from '../hooks/copies'
+import { FILE_MAX_CHARS } from '../hooks/collect'
 import { parseOutput, scanFiles } from '../hooks/scan'
 import type { ScanEntry, ScanIo } from '../hooks/scan'
 import type { FileSum } from '../types'
@@ -27,7 +28,7 @@ test('the last 7 days count each answer by the hour it was written, not by the c
 test('an answer a resumed chat copied into its own file counts once, in the chat that wrote it', () => {
   const original = file({ ids: 'msg_one' })
   const copy = file({
-    path: '/c/projects/x/b.jsonl', mtimeMs: 5, ids: 'msg_one msg_two', shared: { msg_one: reply },
+    path: '/c/projects/x/b.jsonl', mtimeMs: 5, ids: 'msg_one msg_two', copied: { '/c/projects/x/a.jsonl': { msg_one: reply } },
     models: { opus: { input: 0, cacheWrite: 1500, cacheRead: 5, output: 150, replies: 2 } }, hours: { '2026-11-19T10': 1100, '2026-11-19T11': 550 },
   })
   const files = withoutCopies([copy, original])
@@ -36,6 +37,8 @@ test('an answer a resumed chat copied into its own file counts once, in the chat
   expect(project?.tokens.cacheRead).toBe(5)
   expect(project?.week).toBe(1650)
   expect(files.find(one => one.path.endsWith('b.jsonl'))?.models.opus).toEqual({ input: 0, cacheWrite: 500, cacheRead: 0, output: 50, replies: 1 })
+  // The engine cleared the older transcript: the copy is now the only one, and counts.
+  expect(withoutCopies([copy])[0]?.models.opus?.cacheWrite).toBe(1500)
 })
 
 test('the scan output gives each answer\'s hour and short id, and a cut row is left out', () => {
@@ -49,7 +52,7 @@ test('the scan output gives each answer\'s hour and short id, and a cut row is l
   const sum = parseOutput(rows).get('/a/s.jsonl')
   expect(sum?.models).toEqual({ opus: { input: 2, cacheWrite: 4, cacheRead: 6, output: 8, replies: 2 } })
   expect(sum?.hours).toEqual({ '2026-11-19T10': 7, '2026-11-19T11': 7 })
-  expect(sum?.ids).toBe('CDEFGHJK CDEFGHJX')
+  expect(sum?.ids).toBe('EFGHJK EFGHJX')
 })
 
 const entry = (name: string, kind: string, size = 1): ScanEntry => ({ name, kind, size, mtimeMs: 1 })
@@ -70,7 +73,44 @@ test('a summary kept from before answers were dated is read again, and a copy ke
   }
   const old = { path: '/r/p/a.jsonl', size: 1, mtimeMs: 1, cwd: '/w', title: '', first: '', last: '', tools: 0, models: {} }
   const sums = await scanFiles(io, '/r', { '/r/p/a.jsonl': old })
-  expect(sums['/r/p/a.jsonl']?.ids).toBe('msg_one')
-  expect(sums['/r/p/b.jsonl']?.shared).toEqual({ msg_one: reply })
-  expect(sums['/r/p/a.jsonl']?.shared).toEqual({ msg_one: reply })
+  expect(sums['/r/p/a.jsonl']?.ids).toBe('sg_one')
+  expect(sums['/r/p/b.jsonl']?.copied).toEqual({ '/r/p/a.jsonl': { sg_one: reply } })
+  expect(sums['/r/p/a.jsonl']?.copied).toBeUndefined()
+})
+
+// A history half again as long as a heavy user's today: 4500 transcripts of 60 answers, three hours each.
+const history = (): Record<string, FileSum> => Object.fromEntries(Array.from({ length: 4500 }, (_, index) => {
+  const path = `/Users/someone/.claude/projects/-Users-someone-Projects-some-project-${index % 40}/${String(index).padStart(8, '0')}-4d64-44ae-b55f-175174532557.jsonl`
+  const ids = Array.from({ length: 60 }, (_, at) => `${index}${at}`.padStart(6, 'x').slice(-6)).join(' ')
+  const model = { input: 12_345, cacheWrite: 1_234_567, cacheRead: 98_765_432, output: 123_456, replies: 60 }
+  const sum = file({ path, cwd: '/Users/someone/Projects/some-project', title: 'Fix the Windows reader and its tests', last: new Date(Date.UTC(2026, 0, 1) + index * 3_600_000).toISOString(), ids, models: { opus: model }, hours: { '2026-11-19T10': 1, '2026-11-19T11': 2, '2026-11-19T12': 3 } })
+
+  return [path, sum]
+}))
+
+const bytes = (text: string): number => new TextEncoder().encode(text).length
+const MIB4 = 4 * 1024 * 1024
+
+test('a long history\'s cache is kept in two files, each under the engine\'s 4 MiB limit', () => {
+  const files = history()
+  expect(bytes(JSON.stringify({ files, leftOff: {} }))).toBeGreaterThan(MIB4)
+  const ids = fitIds(files, FILE_MAX_CHARS)
+  expect(ids.dropped).toBe(0)
+  expect(bytes(ids.text)).toBeLessThan(MIB4)
+  expect(bytes(JSON.stringify({ files: withoutIds(files), leftOff: {} }))).toBeLessThan(MIB4)
+  expect(withIds(withoutIds(files), JSON.parse(ids.text) as Record<string, string>)).toEqual(files)
+})
+
+test('past the limit the oldest transcripts lose their ids, and are not read again for it', () => {
+  const files = history()
+  const ids = fitIds(files, 100_000)
+  expect(ids.text.length).toBeLessThanOrEqual(100_000)
+  expect(ids.dropped).toBeGreaterThan(0)
+  const back = withIds(withoutIds(files), JSON.parse(ids.text) as Record<string, string>)
+  const byAge = Object.values(back).sort((a, b) => Date.parse(a.last) - Date.parse(b.last))
+  expect(byAge[0]?.ids).toBe('')
+  expect(byAge.at(-1)?.ids).not.toBe('')
+  // A summary from before hours and ids were kept stays without ids, so the scan reads it again.
+  const { hours: _hours, ids: _ids, ...old } = file({})
+  expect(withIds({ [old.path]: old }, {})[old.path]?.ids).toBeUndefined()
 })

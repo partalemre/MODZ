@@ -1,4 +1,4 @@
-import { keepShared, shortId } from './copies'
+import { keepCopies, shortId } from './copies'
 import { plainRows } from './scan-plain'
 import type { FileSum, ModelSum, SharedReply } from '../types'
 
@@ -66,7 +66,7 @@ export function sessionOf(path: string): string {
 }
 
 // A summary as read, with each answer's counts until the scan has seen which ones another file shares.
-export type Parsed = Omit<FileSum, 'size' | 'mtimeMs' | 'agent' | 'shared' | 'hours' | 'ids'> & { hours: Record<string, number>; ids: string; replies: Map<string, SharedReply> }
+export type Parsed = Omit<FileSum, 'size' | 'mtimeMs' | 'agent' | 'copied' | 'hours' | 'ids'> & { hours: Record<string, number>; ids: string; replies: Map<string, SharedReply> }
 
 function addReply(sum: Parsed, id: string, reply: SharedReply): void {
   const held: ModelSum = sum.models[reply.model] ?? { input: 0, cacheWrite: 0, cacheRead: 0, output: 0, replies: 0 }
@@ -213,7 +213,7 @@ export async function scanFiles(io: ScanIo, root: string, kept: Readonly<Record<
       next[file.path] = { ...rest, size: file.size, mtimeMs: file.mtimeMs, ...(isAgentFile(file.path) ? { agent: await agentOf(io, file.path) } : {}) }
     }
   }
-  keepShared(next, fresh)
+  keepCopies(next, fresh, kept)
 
   return next
 }

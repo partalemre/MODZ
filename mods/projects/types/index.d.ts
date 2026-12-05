@@ -17,8 +17,8 @@ export type FileSum = {
   hours?: Record<string, number>
   // The answers' short ids, space-joined: a resumed chat or a helper copies earlier answers into its own file.
   ids?: string
-  // The counts of each answer another file also holds, so the copy can be taken off once.
-  shared?: Record<string, SharedReply>
+  // The counts of the answers this file copied from an earlier one, by that file's path and the answer's short id.
+  copied?: Record<string, Record<string, SharedReply>>
 }
 
 export type SharedReply = { model: string; hour: string; input: number; cacheWrite: number; cacheRead: number; output: number }

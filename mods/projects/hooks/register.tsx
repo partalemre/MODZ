@@ -42,6 +42,7 @@ function ioOf($: EngineInterface): Io {
     list: dir => $.fs.list(dir),
     read: path => $.fs.read(path),
     write: (path, text) => $.fs.write(path, text),
+    log: text => $.ui.log(text, { to: 'debug' }),
     exists: path => $.fs.exists(path),
     isDir: async path => (await $.fs.stat(path)).kind === 'dir',
     spawn: argv => $.process.spawn({ argv, env: { LC_ALL: 'C' } }),

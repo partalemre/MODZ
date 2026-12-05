@@ -232,7 +232,7 @@ const HUB = {
   }
 };
 const hubWords = () => pick$4(HUB);
-const badgeWord = () => pick$4({ en: "Beta", tr: "Beta" });
+const badgeWord = () => pick$4({ en: "Beta", tr: "Deneme" });
 const CATALOG = {
   en: {
     groups: { look: "Look", safety: "Safety", meter: "Meter", flow: "Flow", other: "Other" },
@@ -282,7 +282,7 @@ const CATALOG = {
     unreadable: "ayar dosyası (plugin.json) okunamadı",
     invalid: "mod listesindeki satırı bozuk",
     remote: "kendi projesinde tutuluyor",
-    entry: (n) => `kayıt ${n}`,
+    entry: (n) => `satır ${n}`,
     emptyTitle: "Mod listesi okunamadı",
     emptyLine: "Liste dosyası (marketplace.json) bulunamadı ya da içinde mod yok.",
     install: "Kurulu değil",
@@ -403,7 +403,13 @@ function candidates(cards, presence) {
     return entry.pane === MODS_PANE || state === "listed" || state === "unlisted" && own(entry) !== null;
   });
   const taken = new Set(entries().map((entry) => entry.pane));
-  const guests = Object.entries(cards).filter(([mod, card]) => mod !== "modz" && !KNOWN_MODS.has(mod) && presence(mod) !== "off" && !taken.has(card.pane) && !isSilentBand(card)).map(([mod, card]) => guestEntry(mod, card));
+  const guests = [];
+  for (const [mod, card] of Object.entries(cards)) {
+    if (mod === "modz" || KNOWN_MODS.has(mod) || presence(mod) === "off" || taken.has(card.pane) || isSilentBand(card))
+      continue;
+    taken.add(card.pane);
+    guests.push(guestEntry(mod, card));
+  }
   return [...known, ...guests].map((entry) => ({ entry, card: own(entry) }));
 }
 const panedOf = (rows) => rows.map((row) => ({ ...row, pane: row.entry.pane }));
@@ -614,6 +620,7 @@ const UPDATES = {
     failed: "Could not change the setting.",
     cardNew: "new version out",
     cardAuto: "automatic · up to date",
+    cardAutoNew: "new version · comes in at the next start",
     cardCurrent: "up to date"
   },
   tr: {
@@ -631,6 +638,7 @@ const UPDATES = {
     failed: "Ayar değiştirilemedi.",
     cardNew: "yeni sürüm var",
     cardAuto: "otomatik · güncel",
+    cardAutoNew: "yeni sürüm · bir sonraki açılışta gelir",
     cardCurrent: "güncel"
   }
 };
@@ -802,6 +810,8 @@ function installedFrom(installedText, market) {
 const updateCommands = (market, mods) => [`claude plugin marketplace update ${market}`, ...mods.map((mod) => `claude plugin update ${mod}@${market}`)].join(" && ");
 function updatesCard(updates, at) {
   const say = updateWords();
+  if (updates.hasNew && updates.isAuto)
+    return { pane: UPDATES_PANE, detail: say.cardAutoNew, tone: "idle", at };
   if (updates.hasNew)
     return { pane: UPDATES_PANE, detail: say.cardNew, tone: "warn", at };
   return { pane: UPDATES_PANE, detail: updates.isAuto ? say.cardAuto : say.cardCurrent, tone: "idle", at };
@@ -810,25 +820,25 @@ function updatesCard(updates, at) {
 const GROUPS = ["look", "safety", "meter", "flow", "other"];
 const BOTH = ["desktop", "terminal"];
 const META$2 = {
-  skins: { group: "look", summary: { en: "Themes the transcript; /skin switches it", tr: "Transkripti temalarla çizer; /skin ile değişir" } },
-  filetree: { group: "look", summary: { en: "Files Claude touches and their git status", tr: "Claude'un dokunduğu dosyalar ve git durumu" } },
-  "replay-theater": { group: "look", upstream: "anthropics/claude-code-playground", summary: { en: "Replays the last turn's edits step by step", tr: "Son turun düzenlemelerini adım adım oynatır" } },
+  skins: { group: "look", summary: { en: "Changes the chat's look; /skin switches it", tr: "Sohbetin görünümünü değiştirir; /skin ile seçilir" } },
+  filetree: { group: "look", summary: { en: "Files Claude touches and what changed in them", tr: "Claude'un dokunduğu dosyalar ve değişiklikleri" } },
+  "replay-theater": { group: "look", upstream: "anthropics/claude-code-playground", summary: { en: "Replays the last turn's edits step by step", tr: "Son turun değişikliklerini adım adım oynatır" } },
   wrapped: { group: "look", summary: { en: "Your year with Claude Code: a card and a video", tr: "Claude Code ile yılın: kart ve video" } },
   "terminal-browser": { group: "look", surfaces: ["terminal"], summary: { en: "A browser that runs in the terminal", tr: "Terminalde çalışan tarayıcı" } },
   modz: { group: "look", summary: { en: "This pane: the hub and a catalog of every mod", tr: "Bu panel: ana sayfa ve tüm modların kataloğu" } },
   "blast-radius": { group: "safety", upstream: "anthropics/claude-code-playground", summary: { en: "Holds risky commands, shows what they'd delete", tr: "Riskli komutları tutar, neyi sileceğini gösterir" } },
-  "secret-guard": { group: "safety", summary: { en: "Catches keys before they reach disk or git", tr: "Anahtarları diske ya da git'e düşmeden yakalar" } },
-  checkpoint: { group: "safety", summary: { en: "A quiet git snapshot before every turn", tr: "Her turdan önce sessiz git anlık görüntüsü" } },
+  "secret-guard": { group: "safety", summary: { en: "Catches secret keys before they reach disk", tr: "Gizli anahtarları diske düşmeden yakalar" } },
+  checkpoint: { group: "safety", summary: { en: "A quiet restore point before every turn", tr: "Her turdan önce sessizce bir geri dönüş noktası" } },
   "session-budget": { group: "safety", summary: { en: "Session budget: warns at 80%, asks at 100%", tr: "Oturum bütçesi: %80'de uyarır, %100'de sorar" } },
-  "cache-tax": { group: "safety", upstream: "karanb192/cache-tax", summary: { en: "Keeps the cache warm on breaks, shows the cost", tr: "Molada önbelleği sıcak tutar, bedeli gösterir" } },
-  "hud-pro": { group: "meter", summary: { en: "One line: 5h, 7d, context and cost", tr: "Tek satır: 5 saat, 7 gün, bağlam ve maliyet" } },
-  "effort-router": { group: "meter", summary: { en: "Each turn's effort; can lower it for light asks", tr: "Her turun eforu; hafif işte düşürebilir" } },
-  handoff: { group: "flow", summary: { en: "A handoff note before the context fills", tr: "Bağlam dolmadan bir devir notu" } },
-  "test-badge": { group: "meter", summary: { en: "Runs tests and lint when source changes", tr: "Kaynak değişince test ve lint çalıştırır" } },
-  "pr-card": { group: "meter", summary: { en: "A PR card with CI, review and merge state", tr: "CI, inceleme ve birleştirme durumlu PR kartı" } },
-  "savvy-progress": { group: "meter", summary: { en: "Task band and Agents pane: progress, cost", tr: "Görev bandı ve Ajanlar paneli: ilerleme, maliyet" } },
+  "cache-tax": { group: "safety", upstream: "karanb192/cache-tax", summary: { en: "Keeps the chat ready on breaks, shows the cost", tr: "Molada sohbeti hazır tutar, bedelini gösterir" } },
+  "hud-pro": { group: "meter", summary: { en: "One line: usage allowance, chat memory, cost", tr: "Tek satır: kullanım hakkı, hafıza, maliyet" } },
+  "effort-router": { group: "meter", summary: { en: "Each turn's thinking level; lower for light asks", tr: "Her turun düşünme düzeyi; hafif işte düşürür" } },
+  handoff: { group: "flow", summary: { en: "A note for the next chat before memory fills", tr: "Sohbetin hafızası dolmadan sonraki sohbete not" } },
+  "test-badge": { group: "meter", summary: { en: "Runs tests and style checks when code changes", tr: "Kod değişince testleri ve yazım denetimini koşar" } },
+  "pr-card": { group: "meter", summary: { en: "Change request card: checks, review, merge", tr: "Değişiklik isteği kartı: kontroller, inceleme" } },
+  "savvy-progress": { group: "meter", summary: { en: "Task strip and Agents pane: progress, cost", tr: "Görev şeridi ve Ajanlar paneli: ilerleme, maliyet" } },
   "savvy-flow": { group: "flow", summary: { en: "A planning model and five tiers of worker agents", tr: "Planlayan model ve beş katmanlı işçi ajan akışı" } },
-  projects: { group: "flow", summary: { en: "Every project: percent, plans, tokens, agents", tr: "Tüm projeler: yüzde, plan, token, ajan" } },
+  projects: { group: "flow", summary: { en: "Every project: percent, plans, usage, agents", tr: "Tüm projeler: yüzde, plan, kullanım, ajan" } },
   "plan-steps": { group: "flow", summary: { en: "The plan's steps and where the work is", tr: "Planın adımları ve işin nerede olduğu" } },
   "reflect-mod": { group: "flow", summary: { en: "Turns your corrections into CLAUDE.md rules", tr: "Düzeltmelerini CLAUDE.md kuralına çevirir" } },
   "refusal-card": { group: "flow", summary: { en: "Report a false safeguards flag in one press", tr: "Yanlış güvenlik uyarısını tek basışta bildir" } },
@@ -1970,7 +1980,7 @@ function paneMotion() {
   };
 }
 
-const isFirstRun = (view) => !view.isEditing && view.hidden.length === 0 && view.rows.every((row) => row.entry.pane === MODS_PANE);
+const isFirstRun = (view) => !view.isEditing && view.hidden.length === 0 && view.rows.every((row) => row.entry.pane === MODS_PANE || SIDE_PANES.includes(row.entry.pane));
 function firstRun(ui, view) {
   const { Box, Button, Text } = ui;
   if (!isFirstRun(view))
@@ -2095,12 +2105,12 @@ function nowArea(ui, view) {
     return null;
   const running = now.filter((item) => !item.needsYou);
   const waiting = now.filter((item) => item.needsYou);
-  const calm = running.length === 0 ? [h(Text, {
+  const calm = now.length === 0 ? [h(Text, {
     key: "calm",
     dimColor: true
   }, `${words.idleTitle}. ${words.idleLine}`)] : [];
   return [
-    h(Box, {
+    running.length === 0 && waiting.length > 0 ? null : h(Box, {
       key: "now",
       flexDirection: "column",
       rowGap: 1
@@ -4154,7 +4164,7 @@ function caretOf(r, unicode) {
     return (r.open ? "▾" : "▸") + " ";
   return (r.open ? CHEVRON_OPEN : CHEVRON_CLOSED) + " ";
 }
-function glyphOf$2(ctx, r) {
+function glyphOf$3(ctx, r) {
   const n = r.node;
   if (!ctx.unicode)
     return fileIcon(n, r.open, n.kind === "dir" && n.id === ctx.t.top);
@@ -4179,7 +4189,7 @@ function terminalRow$1(ctx, r) {
   const countsText = dirCounts.map((c) => c.t).join("");
   const cols = Math.max(4, ctx.width - r.depth * 2 - 6 - (meta ? meta.length + 1 : 0) - (cost ? cost.length + 1 : 0) - locText.length - badge.length - countsText.length);
   const caret = caretOf(r, unicode);
-  const glyph = glyphOf$2(ctx, r);
+  const glyph = glyphOf$3(ctx, r);
   const lit = isBright || isDim;
   const left = [
     { t: "  ".repeat(r.depth) },
@@ -8698,7 +8708,7 @@ function confirmText(ui, pending, opts) {
     onPress: opts.actions.onCancel
   })));
 }
-function glyphOf$1(meta) {
+function glyphOf$2(meta) {
   if (meta.isSafety === true)
     return "◆";
   return meta.isUndone === true ? "○" : "●";
@@ -8711,7 +8721,7 @@ function rowText$1(ui, view, spec) {
   const meta = spec.opts.meta[entry.ref] ?? {};
   const named = titleOf(entry, spec.opts.meta);
   const isUndone = meta.isUndone === true;
-  const glyph = glyphOf$1(meta);
+  const glyph = glyphOf$2(meta);
   const facts = [ago$1(spec.opts.now - entry.at), meta.files ? words$3().files(meta.files) : "", (meta.tools ?? []).join(" ")].filter((part) => part !== "");
   return h(Box, {
     key: `cp-row-${entry.ref}`,
@@ -9015,7 +9025,7 @@ const EN$3 = {
   from: (source) => `Source: ${source}`
 };
 const TR$3 = {
-  units: { second: "sn", minute: "dk", hour: "sa" },
+  units: { second: " sn", minute: " dk", hour: " sa" },
   left: (duration) => `tahmini kalan süre ~${duration}`,
   headline: (done, total) => `${done}/${total} adım`,
   drawnCount: (done, total) => done === total ? `${total} adımın hepsi bitti` : `${done}/${total} adım bitti`,
@@ -11840,7 +11850,7 @@ const USED_GLYPHS = ["█", "▓", "▒", "░"];
 const OTHER_GLYPH = "░";
 const FREE_GLYPH = "─";
 const RESERVE_GLYPH = "┄";
-function glyphOf(segment, rank) {
+function glyphOf$1(segment, rank) {
   if (segment.kind === "free")
     return FREE_GLYPH;
   if (segment.kind === "reserve")
@@ -11863,7 +11873,7 @@ function terminalBar(ui, view, columns) {
   return h(Box, {
     flexDirection: "row"
   }, view.segments.map((segment, rank) => {
-    const glyphs = glyphOf(segment, rank).repeat(cells[rank] ?? 0);
+    const glyphs = glyphOf$1(segment, rank).repeat(cells[rank] ?? 0);
     return isAccent(segment) ? h(Text, {
       key: `bar-${rank}`
     }, glyphs) : h(Text, {
@@ -11873,7 +11883,7 @@ function terminalBar(ui, view, columns) {
   }));
 }
 function legendLines(view) {
-  const entries = view.segments.map((segment, rank) => ({ segment, text: `${glyphOf(segment, rank)} ${segment.label} ${compact(segment.tokens)}` }));
+  const entries = view.segments.map((segment, rank) => ({ segment, text: `${glyphOf$1(segment, rank)} ${segment.label} ${compact(segment.tokens)}` }));
   const isFilled = (segment) => segment.kind === "used" || segment.kind === "other";
   return [entries.filter((entry) => isFilled(entry.segment)), entries.filter((entry) => !isFilled(entry.segment))].map((group) => group.map((entry) => entry.text).join(" · ")).filter((line) => line !== "");
 }
@@ -12517,6 +12527,7 @@ async function pageTree($, e, o) {
 const FILES_MAX = 4;
 const RESULT_MAX = 110;
 const FILE_WORD = /(?:~|\.{1,2})?\/?[\w@.-]+(?:\/[\w@.-]+)*\.(?:tsx?|jsx?|mjs|cjs|json|md|py|sh|html|css|ya?ml|toml|swift|dart|cs|go|rs|txt|svg|png)\b/g;
+const WEB_ADDRESS = /\b[a-z][\w+.-]*:\/\/\S+/gi;
 const LEADING_CD = /^\s*cd\s+("([^"]+)"|'([^']+)'|(\/\S+))/;
 const fieldsOf = (value) => typeof value === "object" && value !== null ? value : {};
 function folderOf(command) {
@@ -12529,7 +12540,7 @@ function commandFiles(input) {
   if (typeof command !== "string")
     return [];
   const folder = folderOf(command);
-  const files = (command.match(FILE_WORD) ?? []).flatMap((word) => {
+  const files = (command.replace(WEB_ADDRESS, " ").match(FILE_WORD) ?? []).flatMap((word) => {
     const path = word.startsWith("/") ? word : folder === undefined || word.startsWith("~") ? undefined : `${folder}/${word.replace(/^\.\//, "")}`;
     return path === undefined ? [] : [{ name: path.split("/").at(-1) ?? path, path }];
   });
@@ -12675,9 +12686,9 @@ function toPic(part) {
 const ICON = 16;
 const PAINT = { done: "mid", live: "edit", failed: "danger", stopped: "lo" };
 const CELLS = { cell: 2, pitch: 2 };
-const glyphAt = (kind, state, x, y) => pixelGlyph(KIND_ICON[kind], { x, y, box: ICON, ...CELLS, className: `f-${PAINT[state]}` });
+const glyphOf = (kind, state) => pixelGlyph(KIND_ICON[kind], { x: 0, y: 0, box: ICON, ...CELLS, className: `f-${PAINT[state]}` });
 function kindPic(kind, state) {
-  const body = glyphAt(kind, state, 0, 0);
+  const body = glyphOf(kind, state);
   return toPic({ body, width: ICON, height: ICON, alt: kindWord(kind, lang$1()) });
 }
 
@@ -13249,7 +13260,7 @@ function footerHooks(on) {
       return next(e);
     const onPress = () => showHub(swapOf($)).catch((cause) => $.ui.log(`modz: the footer's panel button failed: ${String(cause)}`, { to: "debug" }));
     return pinned(e, footerTree($.ui.resolve(e), { modes: e.props.modes, onPress }));
-  });
+  }).catch(($, e, next) => next(e));
 }
 const register = (on, options) => {
   startHooks(on, options);

@@ -140,7 +140,7 @@ const HUB = {
 export const hubWords = () => pick(HUB)
 
 // The word beside a row that is still being tried out.
-export const badgeWord = (): string => pick({ en: 'Beta', tr: 'Beta' })
+export const badgeWord = (): string => pick({ en: 'Beta', tr: 'Deneme' })
 
 const CATALOG = {
   en: {
@@ -191,7 +191,7 @@ const CATALOG = {
     unreadable: 'ayar dosyası (plugin.json) okunamadı',
     invalid: 'mod listesindeki satırı bozuk',
     remote: 'kendi projesinde tutuluyor',
-    entry: (n: number) => `kayıt ${n}`,
+    entry: (n: number) => `satır ${n}`,
     emptyTitle: 'Mod listesi okunamadı',
     emptyLine: 'Liste dosyası (marketplace.json) bulunamadı ya da içinde mod yok.',
     install: 'Kurulu değil',

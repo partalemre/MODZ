@@ -21,6 +21,9 @@ export const currentLang = (): Lang => lang
 /** The job an agent is dressed for, in words; empty while it has none. */
 export const tradeWord = (a: { trade?: Trade }): string => (a.trade === undefined ? '' : t().trades[a.trade])
 
+/** The job as it is said beside a name: general work is no news, so only a job with a name of its own. */
+export const jobWord = (a: { trade?: Trade }): string => (a.trade === 'cook' ? '' : tradeWord(a))
+
 // The kit's language follows, so its `upper` capitalises the way the words are written.
 export const setLang = (next: Lang): void => {
   lang = next

@@ -44,7 +44,9 @@ for (const surface of ['desktop', 'terminal'] as const) {
     expect(await ui.find({ key: 'open-tests' })).toBeUndefined()
 
     await ui.press({ key: 'tb-rerun' })
-    await ui.press({ key: 'tb-open-0' })
+    // A failure row's key is the failure's own (test-badge summary.ts failureId); the first row is failure 0.
+    const open = (await ui.findAll({ type: 'Button' })).map((b: any) => String(b.key ?? '')).find((key: string) => key.startsWith('tb-open-'))
+    await ui.press({ key: open ?? 'tb-open-?' })
     await ui.press({ key: 'tb-filter-unit' })
     const acts = JSON.parse((await $.command.run({ command: 'tb-acts', args: '' })).text)
     expect(acts).toEqual([

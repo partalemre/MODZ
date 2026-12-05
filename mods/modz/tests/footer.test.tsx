@@ -4,7 +4,6 @@ import { expect } from 'claude-code/testing'
 import { test } from './budget'
 
 import { stubWorld } from './world'
-import { hasStripPanel } from '../hooks/footer'
 
 const FOOTER = { plugin: 'modz', component: 'SessionMode', viewport: { columns: 100, rows: 40 }, props: { modes: ['focus', 'memory paused'] } } as const
 
@@ -84,17 +83,11 @@ test('the terminal footer is left to the engine', async ($: any, on: any) => {
   expect(panelOf(await ui.drawn())).toBeUndefined()
 })
 
-// The strip of savvy-progress shows its own "modz panel" button: one way in, not two with the same words.
-test('with the session strip’s mod loaded the footer draws no second panel button', async ($: any, on: any) => {
+// The footer's button is always there, the strip's mod loaded or not: the strip is not drawn during a survey or
+// before the hub says it is on, so the footer is the way to the panel that is always there.
+test('with the session strip’s mod loaded the footer still draws its panel button', async ($: any, on: any) => {
   on('command.list', () => ({ value: [{ name: 'agents-info', description: 'Agents', source: 'plugin', plugin: 'savvy-progress@modz' }] }))
   const { ui } = await desktop($, on)
-  const tree = await ui.drawn()
 
-  expect(panelOf(tree)).toBeUndefined()
-})
-
-test('the strip’s mod is known by its plugin, with or without its marketplace', async () => {
-  expect(hasStripPanel([{ plugin: 'savvy-progress@modz' }])).toBe(true)
-  expect(hasStripPanel([{ plugin: 'savvy-progress' }, { plugin: undefined }])).toBe(true)
-  expect(hasStripPanel([{ plugin: 'plan-steps@modz' }, {}])).toBe(false)
+  expect(panelOf(await ui.drawn())).toBeDefined()
 })

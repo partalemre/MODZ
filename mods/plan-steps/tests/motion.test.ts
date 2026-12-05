@@ -1,6 +1,7 @@
-// The pane in motion on the desktop (kit/moving.ts): each step's piece of the path is an interactive frame that
-// enters as the pane opens, the step under way breathes one live dot, and the 30-second tick rebuilds nothing: the
-// times are text. A step that finishes gets its tick drawn once; nothing else moves.
+// The Plan page in motion on the desktop: one picture on top, the plan as a journey (plan-hero.ts), in an
+// interactive frame whose source stays byte-identical while nothing changes. A step that finishes pops its stone in
+// and draws its tick, then the crab walks to the next stone; a helper who arrives hops in; the next change of any kind
+// drops those cues, so nothing plays twice. Each step's own mark is a still image.
 import { expect, test } from 'claude-code/testing'
 
 import { MIN, seen, todos, UNDER_WAY, world } from './world'
@@ -14,12 +15,14 @@ const paneOf = () => ({
   props: { title: 'Plan', isFocused: false, bodyColumns: 56, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} },
 }) as const
 
-const sources = async (pane: any) => (await pane.findAll({ type: 'Svg' })).map((svg: any) => svg.props.source as string)
+// The journey is the page's first drawing.
+const journey = async (pane: any): Promise<any> => (await pane.findAll({ type: 'Svg' }))[0]
+const sourceOf = async (pane: any): Promise<string> => String((await journey(pane))?.props.source ?? '')
 
 async function opened($: any, on: any) {
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('fs.read', () => ({ value: '' }))
-  await world($, on)
+  await world($, on, { isAgentAsync: true })
   await $.tool.call(UNDER_WAY)
   await seen.clock.advance(RUN)
   await $.command.run({ command: 'steps', args: '' })
@@ -27,57 +30,58 @@ async function opened($: any, on: any) {
   return $.ui.mount(paneOf())
 }
 
-test('desktop: each step enters as a frame, and only the step under way breathes', async ($: any, on: any) => {
+test('desktop: the journey is one interactive frame on top, settled as the pane opens; the marks are still images', async ($: any, on: any) => {
   const pane = await opened($, on)
+  const hero = await journey(pane)
   const svgs = await pane.findAll({ type: 'Svg' })
-  const [done, current, next] = await sources(pane)
 
-  expect(svgs).toHaveLength(3)
-  for (const svg of svgs) {
-    expect(svg.props.isInteractive).toBe(true)
-    expect(svg.props.width).toBeGreaterThan(0)
-    expect(svg.props.height).toBeGreaterThan(0)
-    expect(svg.props.source).toContain(':root{color-scheme:light dark}')
-    expect(svg.props.source).toContain('class="m-in"')
-  }
-  expect(done).toContain('data-m-done')
-  expect(current).toContain('class="f-edit breathe"')
-  expect(next).not.toContain('breathe')
-  expect(done).not.toContain('breathe')
+  expect(hero.props.isInteractive).toBe(true)
+  expect(hero.props.width).toBeGreaterThan(300)
+  expect(hero.props.width).toBeLessThan(56 * 9)
+  expect(hero.props.source).toContain(':root{color-scheme:light dark}')
+  expect(hero.props.source).toContain('prefers-reduced-motion')
+  expect(hero.props.source).toContain('class="ring"')
+  expect(hero.props.source).not.toContain('class="walkin"')
+  expect(hero.props.source).not.toContain('class="pop"')
+  expect(hero.props.alt).toContain('Step')
+  for (const mark of svgs.slice(1)) expect(mark.props.isInteractive).toBeUndefined()
 })
 
-test('desktop: the clock rebuilds no drawing; a finished step draws its tick once and the next one comes alive', async ($: any, on: any) => {
+test('desktop: the clock rebuilds nothing; a finished step pops and ticks, the crab walks on, once', async ($: any, on: any) => {
   const pane = await opened($, on)
-  const first = await sources(pane)
-
+  const first = await sourceOf(pane)
   await seen.clock.advance(TICK)
   await seen.clock.advance(TICK)
-  expect(await sources(pane)).toEqual(first)
+  expect(await sourceOf(pane)).toBe(first)
 
   await $.tool.call(todos([['Write the types', 'completed'], ['Draw the band', 'completed'], ['Write the README', 'in_progress']]))
-  const [, ticked, live] = await sources(pane)
-  expect(ticked).toContain('m-draw')
-  expect(ticked).toContain('m-flash')
-  expect(ticked).not.toContain('breathe')
-  expect(live).toContain('class="f-edit breathe"')
-  expect((await sources(pane))[0]).toBe(first[0])
+  const moved = await sourceOf(pane)
+  expect(moved).toContain('class="pop"')
+  expect(moved).toContain('class="tk"')
+  expect(moved).toContain('class="walkin"')
+  expect(moved).toContain('class="lit grow"')
+  await seen.clock.advance(TICK)
+  expect(await sourceOf(pane)).toBe(moved)
+
+  await $.tool.call({ tool: 'Agent', description: 'Proofread the README', prompt: 'p' })
+  const arrived = await sourceOf(pane)
+  expect(arrived).toContain('class="hop"')
+  expect(arrived).not.toContain('class="walkin"')
+  expect(arrived).not.toContain('class="pop"')
 })
 
-test('desktop: the plan enters again when the pane opens anew, and a quiet plan does not breathe', async ($: any, on: any) => {
+test('desktop: a pane opened anew shows the journey settled, and a quiet plan does not ring', { timeoutMs: 20_000 }, async ($: any, on: any) => {
   const pane = await opened($, on)
-  const first = await sources(pane)
-  await seen.clock.advance(2 * TICK)
-  // Nothing changed, so the frames are kept as they are: no second entrance.
-  expect(await sources(pane)).toEqual(first)
+  await $.tool.call(todos([['Write the types', 'completed'], ['Draw the band', 'completed'], ['Write the README', 'in_progress']]))
+  expect(await sourceOf(pane)).toContain('class="walkin"')
 
-  // The desktop mounts a pane anew as it opens.
   await pane.unmount()
   await $.command.run({ command: 'steps', args: '' })
   const again = await $.ui.mount(paneOf())
-  expect((await sources(again))[1]).toContain('class="m-in"')
+  expect(await sourceOf(again)).not.toContain('class="walkin"')
 
   await seen.clock.advance(45 * MIN)
-  expect((await sources(again))[1]).not.toContain('class="f-edit breathe"')
+  expect(await sourceOf(again)).not.toContain('class="ring"')
 })
 
 test('desktop: the empty pane is text alone', async ($: any, on: any) => {
@@ -98,20 +102,21 @@ test('desktop: the first line says where the plan is in each state, and never a 
     await $.tool.call({ tool: 'TodoWrite', todos: statuses.map((status, n) => ({ content: `Job ${n}`, activeForm: `Job ${n}`, status })) })
     const pane = await $.ui.mount(paneOf())
     const head = String((await pane.find({ type: 'Box', key: 'head' }))?.text ?? '')
-    const breathes = (await sources(pane)).some((source: string) => source.includes('breathe'))
+    const rings = (await sourceOf(pane)).includes('class="ring"')
     await pane.unmount()
 
-    return { head, breathes }
+    return { head, rings }
   }
   const unstarted = await draw(['pending', 'pending', 'pending'])
-  expect(unstarted.head).toBe('Next, step 1 of 3: Job 0Source: task list · not started')
+  expect(unstarted.head).toBe('Next up: step 1 of 3Source: task list · not started')
+  expect(unstarted.rings).toBe(false)
 
   const running = await draw(['in_progress', 'pending', 'pending', 'pending'])
-  expect(running.head).toBe('Step 1 of 4: Job 0Source: task list')
+  expect(running.head).toBe('Step 1 of 4 under waySource: task list')
   expect(running.head).not.toContain('%')
-  expect(running.breathes).toBe(true)
+  expect(running.rings).toBe(true)
 
   const done = await draw(['completed', 'completed'])
   expect(done.head).toBe('All 2 steps doneSource: task list')
-  expect(done.breathes).toBe(false)
+  expect(done.rings).toBe(false)
 })

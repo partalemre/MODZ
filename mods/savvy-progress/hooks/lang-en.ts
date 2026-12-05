@@ -5,13 +5,13 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n === 1
 // The outside workers by the names people know them by.
 export const BRAND = { chatgpt: 'ChatGPT', gemini: 'Gemini' } as const
 
-const STATES = [['running', 'working'], ['done', 'done'], ['failed', 'stopped']] as const
+const STATES = [['running', 'working'], ['done', 'done'], ['failed', 'failed'], ['stopped', 'stopped']] as const
 
 // "1 helper agent working", "All 3 helper agents done", "Of 3 helper agents, 1 working, 2 done".
 const crewSay = (c: CrewCount): string => {
-  const parts = STATES.filter(([key]) => c[key] > 0)
+  const parts = STATES.filter(([key]) => (c[key] ?? 0) > 0)
   if (parts.length === 1) return c.total === 1 ? `1 helper agent ${parts[0]![1]}` : `All ${c.total} helper agents ${parts[0]![1]}`
-  return `Of ${c.total} helper agents, ${parts.map(([key, word]) => `${c[key]} ${word}`).join(', ')}`
+  return `Of ${c.total} helper agents, ${parts.map(([key, word]) => `${c[key] ?? 0} ${word}`).join(', ')}`
 }
 
 export const en: Strings = {
@@ -33,7 +33,6 @@ export const en: Strings = {
   tokensWord: 'tokens',
   isRunning: 'running',
   isFinished: 'done',
-  isPlanned: 'planned',
   opened: 'Agents panel opened.',
   closed: 'Agents panel closed.',
   done: 'Done',
@@ -51,21 +50,19 @@ export const en: Strings = {
   mainTask: 'The work in this chat',
   dismiss: 'Close',
   brief: 'Task',
-  history: 'Work history',
+  history: 'Steps',
   context: 'memory',
-  kinds: { read: 'read', edit: 'edit', run: 'run', agent: 'agent', other: 'other' },
   efforts: { low: 'light thinking', medium: 'medium thinking', high: 'deep thinking', xhigh: 'very deep thinking', max: 'deepest thinking' },
   cheerFailed: '(×_×) did not finish',
   show: 'Show',
-  hide: 'Hide',
   details: 'Details',
-  current: 'Now',
   thinking: 'Thinking',
-  lastStep: 'Last step',
   doing: { read: 'Reading', edit: 'Editing', run: 'Running a command', agent: 'Working with an agent', other: 'Using a tool' },
-  files: 'Files touched',
+  files: 'Files',
   moreFiles: n => `+${plural(n, 'more file', 'more files')}`,
-  showAll: 'Whole task',
+  showAll: 'Show all',
+  stepsWord: 'steps',
+  saysEnded: 'How it ended',
   ago: span => `${span} ago`,
   now: 'now',
   look: 'Look',
@@ -82,22 +79,14 @@ export const en: Strings = {
   builtins: { 'general-purpose': 'Research, search and multi-step work', Explore: 'Scans the code fast, changes nothing', Plan: 'Plans how the work will be done' },
   sources: { 'built-in': 'built-in', plugin: 'plugin', project: 'project', user: 'user' },
   shareOf: share => `≈${share}% of the 5-hour usage allowance`,
-  earlier: n => `${plural(n, 'earlier step', 'earlier steps')} hidden`,
   logOpen: 'Every step',
-  log: 'Step-by-step log',
-  because: 'Why',
   after: list => `after ${list}`,
   tools: n => plural(n, 'step', 'steps'),
   errors: n => `${n} failed`,
   crew: n => plural(n, 'helper agent', 'helper agents'),
-  crewAtWork: n => `${n} at work`,
   stripCost: 'cost',
   stripTokens: 'tokens',
   stripTime: 'working time',
-  stripLast: cost => `last turn ${cost}`,
-  stripTurns: n => plural(n, 'turn', 'turns'),
-  stripPerTurn: span => `${span} per turn`,
-  stripDoing: { read: 'reading', edit: 'writing', run: 'command', agent: 'leading agents', other: 'thinking' },
   rowDoing: { read: 'reading', search: 'searching', edit: 'writing', run: 'running a command', test: 'checking', save: 'saving a version', web: 'on the internet', message: 'sending word', agent: 'leading agents', wait: 'waiting', other: 'thinking' },
   trades: { read: 'reading', write: 'writing', search: 'searching', scout: 'exploring', build: 'coding', run: 'commands', test: 'checking', ship: 'saving and sending', web: 'web research', radio: 'messaging', lead: 'team lead', plan: 'planning', review: 'review', design: 'design', guard: 'security', cook: 'general work' },
   rowStep: (done, total) => `step ${done}/${total}`,
@@ -110,7 +99,7 @@ export const en: Strings = {
   aboutLearns: 'Does it learn',
   aboutLearnsText: written =>
     `it remembers within this chat; nothing reaches other chats by itself. What stays is the files it wrote${written > 0 ? ` (${written})` : ''}.`,
-  rowEnded: { done: 'finished', failed: 'did not finish' },
+  rowEnded: { done: 'finished', failed: 'failed', stopped: 'stopped' },
   stripPlan: 'Plan',
   stripPlanDone: total => `all ${plural(total, 'step', 'steps')} done`,
   stripPlanAt: (at, total) => `Step ${at} of ${total}`,
@@ -121,11 +110,12 @@ export const en: Strings = {
   stripFull: 'used up',
   stripUsed: n => `${n}% used`,
   stripHelpers: n => `${plural(n, 'helper agent', 'helper agents')} working`,
-  stripPanel: 'modz panel',
-  stripTeamPress: 'Team room',
+  andMore: (first, n) => `${first} and ${plural(n, 'more task', 'more tasks')}`,
+  stripPanel: 'modz',
+  stripTeamPress: 'Team messages',
   stripDays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
   stripResting: { sleeping: 'asleep', working: 'working', happy: 'pleased', worried: 'uneasy' },
-  stripStep: (n, subject) => `Step ${n}: ${subject}`,
+  stripCard: { done: 'done', now: 'under way now', next: 'up next', by: 'Worked on by', task: 'Task', doing: 'Now', time: 'Time', cost: 'Cost', main: 'Claude, this chat itself', ended: 'finished, leaving', failed: 'failed, leaving', stopped: 'stopped, leaving' },
   stripTeam: {
     fresh: n => `${n} new`,
     away: name => `${name} is not working right now`,
@@ -167,7 +157,6 @@ export const en: Strings = {
   stopAsked: 'Stop requested',
   stopRefused: 'Stop refused',
   stopFailed: 'Could not stop this agent',
-  allDone: 'All done',
   notDelivered: reason => `Not delivered: ${reason}`,
   chats: {
     title: 'Other chats',
@@ -182,13 +171,16 @@ export const en: Strings = {
     hubWorks: n => (n === 1 ? '1 chat working' : `${n} chats working`),
   },
   outside: {
-    badges: { chatgpt: 'ChatGPT · Sol', gemini: 'Gemini · Neon' },
+    badges: { chatgpt: 'ChatGPT', gemini: 'Gemini' },
     states: { starting: 'starting', running: 'working', done: 'done', failed: 'failed' },
     maybeWaiting: app => `may be waiting for your permission, or running one long command: look at the ${app} window`,
     left: app => `the Claude helper left; ${app} was still working when last seen`,
+    short: { wait: 'may be waiting', left: 'last seen working' },
+    hint: { wait: app => `Waiting for your permission, or running one long command? Look at the ${app} window`, left: app => `the Claude helper left; ${app} may still be at work on its own` },
     mark: 'outside Claude',
     lead: 'State',
     report: 'Report',
+    lastMessage: "Codex's last message",
     tokens: (app, n) => `${app} used ${n} tokens`,
     runsIn: (app, model) => `Runs in ${app}${model ? ` · model ${model}` : ''}`,
     stopNote: app => `Stopping ends only the Claude helper; the work in ${app} goes on`,

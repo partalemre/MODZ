@@ -327,9 +327,9 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const actions = {
-      onUndo: (entry: CheckpointEntry) => void ask($, entry),
-      onConfirm: () => void confirm($),
-      onCancel: () => void setView($, { pending: null, status: null }),
+      onUndo: (entry: CheckpointEntry) => ask($, entry),
+      onConfirm: () => confirm($),
+      onCancel: () => setView($, { pending: null, status: null }),
     }
     const look = { theme: await read($, themeAtom), columns: e.props.bodyColumns, isRich: e.surface !== 'terminal' }
 

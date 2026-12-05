@@ -15,7 +15,7 @@ const PANES = {
     agents: { title: 'Agents', hint: 'Helper agents: who does what, and what they found' },
     files: { title: 'Files', hint: 'Files Claude read and changed' },
     plan: { title: 'Plan', hint: 'The plan: where we are, what comes next' },
-    transceiver: { title: 'Team rooms', hint: 'Chat rooms with your team (Transceiver)' },
+    transceiver: { title: 'Team messages', hint: 'Chat rooms with your team (Transceiver)' },
     tests: { title: 'Tests', hint: 'How the last test run went' },
     checkpoints: { title: 'Restore points', hint: 'Take back what a turn changed' },
     replay: { title: 'Watch last turn', hint: 'Step through what the last turn changed in your files' },
@@ -32,7 +32,7 @@ const PANES = {
     agents: { title: 'Ajanlar', hint: 'Yardımcı ajanlar: kim ne yapıyor, ne buldu' },
     files: { title: 'Dosyalar', hint: "Claude'un okuduğu ve değiştirdiği dosyalar" },
     plan: { title: 'Plan', hint: 'Plan: nerede kaldık, sırada ne var' },
-    transceiver: { title: 'Ekip odaları', hint: 'Ekibinle sohbet odaları (Transceiver)' },
+    transceiver: { title: 'Ekip mesajları', hint: 'Ekibinle sohbet odaları (Transceiver)' },
     tests: { title: 'Testler', hint: 'Testlerin son sonucu' },
     checkpoints: { title: 'Geri dönüş noktaları', hint: 'Bir turun yaptıklarını geri al' },
     replay: { title: 'Son turu izle', hint: 'Son turun dosyalarda değiştirdiklerini adım adım göster' },
@@ -56,7 +56,7 @@ export function paneWords(pane: string): PaneWords {
 
 const HUB = {
   en: {
-    sections: { work: 'Work', safety: 'Safety', meter: 'Usage & settings', upkeep: 'Upkeep' } as Record<Section, string>,
+    sections: { work: 'Work', safety: 'Safety', meter: 'Meters & settings', upkeep: 'Upkeep' } as Record<Section, string>,
     idleTitle: 'All quiet',
     idleLine: 'Agents, tests and plans show here when they move.',
     now: 'Now',
@@ -96,7 +96,7 @@ const HUB = {
     helpInstall: 'Not installed:',
   },
   tr: {
-    sections: { work: 'Çalışma', safety: 'Güvence', meter: 'Kullanım ve ayarlar', upkeep: 'Bakım' } as Record<Section, string>,
+    sections: { work: 'Çalışma', safety: 'Güvence', meter: 'Ölçüm ve ayarlar', upkeep: 'Bakım' } as Record<Section, string>,
     idleTitle: 'Sakin',
     idleLine: 'Ajan, test ya da plan hareketlenince burada görünür.',
     now: 'Şu an',

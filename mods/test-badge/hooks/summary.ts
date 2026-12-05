@@ -90,3 +90,18 @@ export function spanOf(failure: Failure): string {
 
   return failure.line === null ? name : `${name}:${failure.line}`
 }
+
+// A failure moves with itself, not its place: its words hashed to a short key, so a fix above it leaves its row's
+// key as it was and a press replayed after a wake lands on the same failure.
+// shortcut: two failures alike in suite, file, line, name and message share a key; none has been seen yet.
+const HASH_SEED = 5381
+const HASH_MUL = 33
+const ID_RADIX = 36
+
+export function failureId(failure: Failure): string {
+  const words = `${failure.suite}:${failure.file ?? '-'}:${failure.line ?? '-'}:${failure.name}:${failure.message}`
+  let hash = HASH_SEED
+  for (const char of words) hash = (hash * HASH_MUL + char.charCodeAt(0)) >>> 0
+
+  return hash.toString(ID_RADIX)
+}

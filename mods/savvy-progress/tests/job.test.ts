@@ -45,7 +45,7 @@ test('an agent own task list is a basis for credit too', () => {
 test('all ended: Bitti %100, failures named', () => {
   expect(view([run('a', { status: 'done' })])?.label).toBe('Bitti')
   const v = view([run('a', { status: 'done' }), run('b', { status: 'failed' })])
-  expect(v?.label).toBe('Bitti · 1 hata')
+  expect(v?.label).toBe('Bitti · 1 başarısız')
   expect(percentText(v!)).toBe('%100')
   expect(v?.failed).toBe(1)
 })
@@ -90,6 +90,6 @@ test('a job is named after the request it serves; without one, after its first h
   const two = [run('a', { description: 'Read the tests' }), run('b', { description: 'Read the hooks' })]
   const asked = { agentIds: ['a', 'b'], startedAt: 0, isSealed: false, isHidden: false, asked: 'Compare the two mods' }
   expect(deriveJob({ flow: null, agents: two, job: asked, tasks: [] })?.title).toBe('Compare the two mods')
-  expect(deriveJob({ flow: null, agents: two, job: { ...asked, asked: undefined }, tasks: [] })?.title).toBe('Read the tests +1')
+  expect(deriveJob({ flow: null, agents: two, job: { ...asked, asked: undefined }, tasks: [] })?.title).toBe('Read the tests ve 1 iş daha')
   expect(joinJob(null, 'a', 1, 'Compare the two mods').asked).toBe('Compare the two mods')
 })

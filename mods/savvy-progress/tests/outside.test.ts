@@ -49,7 +49,7 @@ test("a Sol courier's codex call gives the report's absolute path, the model ask
   expect(opened.outside?.state).toBe('running')
   const closed = bash(courier('Sol: incele'), SOL_COMMAND, { stdout: SOL_OUTPUT, stderr: '' }, 20)
   expect(closed.outside).toEqual({
-    worker: 'chatgpt', task: 'incele', state: 'done', tokens: 39275, model: 'gpt-6.1-sol', updatedAt: 20,
+    worker: 'chatgpt', task: 'incele', state: 'done', isSeen: true, tokens: 39275, model: 'gpt-6.1-sol', updatedAt: 20,
     reportPath: '/Users/partalle/Projects/AjanEkibi/kanit/deneme-1-sol-rapor.md',
   })
   expect(bash(courier('Sol: incele'), SOL_PROFILE, '', 5).outside?.reportPath).toBe('/p/AjanEkibi/kanit/x-sol-rapor.md')
@@ -72,10 +72,17 @@ test("other commands of the courier change nothing, nor does a Neon courier's co
 test("a Neon courier's new conversation gives the report path named in the task and the conversation id", () => {
   const started = bash(courier('Neon: incele'), NEON_COMMAND, { stdout: NEON_OUTPUT, stderr: '' }, 100)
   expect(started.outside).toEqual({
-    worker: 'gemini', task: 'incele', state: 'running', model: 'pro', updatedAt: 100,
+    worker: 'gemini', task: 'incele', state: 'running', isSeen: true, model: 'pro', updatedAt: 100,
     reportPath: '/Users/partalle/Projects/AjanEkibi/kanit/deneme-1-neon-rapor.md', conversationId: 'e7d581f1-e05a-4147-b0d4-7a075a12c78f',
   })
   expect(bash(courier('Neon: x'), 'agy is "Başlık" "Raporu /p/kanit/x-neon-rapor.md dosyasına yaz."', '', 1).outside?.reportPath).toBe('/p/kanit/x-neon-rapor.md')
+})
+
+test('the report is the path after the report instruction, never a brief named before it; no instruction, no path', () => {
+  const brief = 'agy is "Başlık" "/p/kanit/tasarim-brif.md oku, raporu /p/kanit/x-rapor.md\'ye yaz."'
+  expect(bash(courier('Neon: x'), brief, '', 1).outside?.reportPath).toBe('/p/kanit/x-rapor.md')
+  expect(bash(courier('Neon: x'), 'agy is "T" "Read /p/brief.md first. Write your report to /p/out.md."', '', 1).outside?.reportPath).toBe('/p/out.md')
+  expect(bash(courier('Neon: x'), 'agy is "T" "Read /p/kanit/x-rapor.md and fix it."', '', 1).outside?.reportPath).toBe(undefined)
 })
 
 test('Neon is maybe waiting only when two polls read the same updateTime 45 s or more after it', () => {
@@ -100,19 +107,31 @@ test('an idle conversation is done', () => {
 })
 
 test("the courier's end: Codex ended with it, Antigravity last seen at work is not called done", () => {
-  const working = (worker: Outside['worker'], state: Outside['state']): Outside => ({ worker, task: 't', state })
-  expect(outsideEnded(working('chatgpt', 'running'), true).state).toBe('done')
-  expect(outsideEnded(working('chatgpt', 'running'), false).state).toBe('failed')
-  expect(outsideEnded(working('gemini', 'starting'), true).state).toBe('failed')
-  expect(outsideEnded(working('gemini', 'maybe-waiting'), true).state).toBe('maybe-waiting')
-  expect(outsideEnded(working('gemini', 'done'), false).state).toBe('done')
+  const working = (worker: Outside['worker'], state: Outside['state']): Outside => ({ worker, task: 't', state, isSeen: true })
+  expect(outsideEnded(working('chatgpt', 'running'), true)?.state).toBe('done')
+  expect(outsideEnded(working('chatgpt', 'running'), false)?.state).toBe('failed')
+  expect(outsideEnded(working('gemini', 'starting'), true)?.state).toBe('failed')
+  expect(outsideEnded(working('gemini', 'maybe-waiting'), true)?.state).toBe('maybe-waiting')
+  expect(outsideEnded(working('gemini', 'done'), false)?.state).toBe('done')
+})
+
+test('a run whose prefix was never confirmed by a recognised command ends as an ordinary helper, never failed', () => {
+  expect(outsideEnded({ worker: 'chatgpt', task: 'menüyü düzelt', state: 'starting' }, true)).toBe(undefined)
+  expect(outsideEnded({ worker: 'gemini', task: 'x', state: 'starting' }, false)).toBe(undefined)
+  const run = bash(courier('Sol: menüyü düzelt'), 'ls -la && npm test', 'ok', 5)
+  expect(run.outside?.isSeen).toBe(undefined)
 })
 
 test('the words: badge, plain state with its honest limits, and the report', () => {
   const run = { ...courier('Neon: x'), outside: { worker: 'gemini', task: 'x', state: 'maybe-waiting', reportPath: '/p/r.md' } } as AgentRun
-  expect(outsideWords(run, tr)).toMatchObject({ badge: 'Gemini · Neon', app: 'Antigravity', tone: 'wait', state: 'izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: Antigravity penceresine bak', report: '/p/r.md' })
+  expect(outsideWords(run, tr)).toMatchObject({ badge: 'Gemini', app: 'Antigravity', tone: 'wait', state: 'izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: Antigravity penceresine bak', report: undefined })
+  // The file the command named shows once the work is done, under what it is: Codex's is its last message.
+  expect(outsideWords({ ...run, outside: { ...run.outside!, state: 'done' } }, tr)).toMatchObject({ report: '/p/r.md', reportLabel: 'Rapor' })
+  const sol = { ...courier('Sol: x'), outside: { worker: 'chatgpt', task: 'x', state: 'done', reportPath: '/p/s.md' } } as AgentRun
+  expect(outsideWords(sol, tr)).toMatchObject({ report: '/p/s.md', reportLabel: "Codex'in son mesajı" })
+  expect(outsideWords(sol, en)?.reportLabel).toBe("Codex's last message")
   expect(outsideWords({ ...run, status: 'done' }, tr)?.state).toBe('Claude yardımcısı ayrıldı; Antigravity son görüldüğünde hâlâ çalışıyordu')
-  expect(outsideWords(courier('Sol: x'), en)).toMatchObject({ badge: 'ChatGPT · Sol', app: 'Codex', tone: 'work', state: 'starting', report: undefined })
+  expect(outsideWords(courier('Sol: x'), en)).toMatchObject({ badge: 'ChatGPT', app: 'Codex', tone: 'work', state: 'starting', report: undefined })
   expect(outsideWords({ ...courier('Sol: x'), outside: { worker: 'chatgpt', task: 'x', state: 'failed' } }, tr)?.state).toBe('başarısız')
   expect(outsideWords(courier('Plain helper'), tr)).toBe(undefined)
 })
@@ -120,6 +139,6 @@ test('the words: badge, plain state with its honest limits, and the report', () 
 test('no Claude helper is named Sol or Neon; a courier is named by its worker', () => {
   const names = Array.from({ length: 64 }, (_, slot) => lookAt(slot).name)
   expect(names.some(name => name === 'Sol' || name === 'Neon')).toBe(false)
-  expect(lookOf(courier('Sol: x')).name).toBe('ChatGPT · Sol')
-  expect(lookOf(courier('Neon: x')).name).toBe('Gemini · Neon')
+  expect(lookOf(courier('Sol: x')).name).toBe('ChatGPT')
+  expect(lookOf(courier('Neon: x')).name).toBe('Gemini')
 })

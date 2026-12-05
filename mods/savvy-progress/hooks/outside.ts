@@ -2,8 +2,10 @@ import type { AgentRun, Outside, OutsideWorker } from '../types'
 import type { Strings } from './strings'
 
 // A courier is a Claude helper that hands its task to a worker outside Claude and waits for it. Its Agent description
-// starts with the worker's prefix ("Sol: …", "Neon: …"); everything else is read from the courier's own Bash calls and
-// their output. Commands are known by their shape, never by where the person keeps their scripts.
+// starting with the worker's prefix ("Sol: …", "Neon: …") only makes it a candidate; the first recognised command in
+// its own Bash calls (`codex exec`, a path ending `/agy`) confirms it, and a run that ends without one is an ordinary
+// helper again. Everything else is read from those calls and their output. Commands are known by their shape, never
+// by where the person keeps their scripts.
 
 /** Antigravity's updateTime frozen this long while it says RUNNING: a permission prompt, or one long command. */
 export const QUIET_MS = 45_000
@@ -31,7 +33,9 @@ const CODEX_FAILED = /^\s*ERROR\b|\berror:|usage limit|rate.?limit/im
 const CONVERSATION = /conversationId\\?"\s*:\s*\\?"([0-9a-f][0-9a-f-]{7,})/g
 const RUN_STATE = /"runState"\s*:\s*"RUN_STATE_([A-Z_]+)"/g
 const UPDATE_TIME = /"updateTime"\s*:\s*"([^"]+)"/g
-const REPORT = /(?:^|[\s"'`(:=])(\/[^\s"'`)]+?\.md)(?=$|[\s"'`),;:]|\.(?:\s|$))/
+// The report is the path the task names after its report instruction ("Raporu … şu dosyaya kaydet: /p/r.md",
+// "report to /p/r.md"); a path named before it (the brief to read) is not the report, and no instruction, no link.
+const REPORT = /(?<![\w./-])(?:rapor|report)[^\s/]*[^/\n]{0,80}?(\/[^\s"'`)]+?\.md)(?=$|[\s"'`),;:]|\.(?:[\s"'`]|$))/i
 
 /** The outside workers, one row each: another one is one more row. */
 export const OUTSIDE: Kind[] = [
@@ -136,14 +140,17 @@ export function outsideCall(a: AgentRun, { call, at, result, isClosed }: CallFac
   const command = typeof call.command === 'string' ? call.command : ''
   if (!a.outside || !kind || call.tool !== 'Bash' || !kind.isCommand(command)) return a
 
-  return { ...a, outside: kind.read(a.outside, { command, output: isClosed ? textOf(result) : undefined, at }) }
+  return { ...a, outside: kind.read({ ...a.outside, isSeen: true }, { command, output: isClosed ? textOf(result) : undefined, at }) }
 }
 
 /**
- * The courier ended. Codex runs inside the courier's call, so it ended too. Antigravity goes on by itself: a
- * conversation last seen at work stays so (the words say the courier left), never called done unseen.
+ * The courier ended. One that never ran a recognised command was no courier: it loses `outside` (undefined). Codex
+ * runs inside the courier's call, so it ended too: done unless a failure was seen or the courier failed. Antigravity
+ * goes on by itself: a conversation last seen at work stays so (the words say the courier left), never called done
+ * unseen; one whose command ran but never started a conversation failed to start.
  */
-export function outsideEnded(o: Outside, isAnswered: boolean): Outside {
+export function outsideEnded(o: Outside, isAnswered: boolean): Outside | undefined {
+  if (o.isSeen !== true) return undefined
   if (o.state === 'done' || o.state === 'failed') return o
   if (o.state === 'starting') return { ...o, state: 'failed' }
   if (o.worker === 'gemini') return o
@@ -152,7 +159,8 @@ export function outsideEnded(o: Outside, isAnswered: boolean): Outside {
 }
 
 /** `tone`: how the state reads at a glance (`wait`: the person may be needed, `left`: last seen at work, unwatched). */
-export type OutsideView = { badge: string; app: string; state: string; tone: 'work' | 'wait' | 'left' | 'done' | 'failed'; report: string | undefined; tokens: number | undefined; model: string | undefined }
+/** `report`: the file the command named as output, once the worker is done; `reportLabel` says what that file is. */
+export type OutsideView = { badge: string; app: string; state: string; short: string; hint: string; tone: 'work' | 'wait' | 'left' | 'done' | 'failed'; report: string | undefined; reportLabel: string; tokens: number | undefined; model: string | undefined }
 
 const TONE: Record<Exclude<Outside['state'], 'maybe-waiting'>, OutsideView['tone']> = { starting: 'work', running: 'work', done: 'done', failed: 'failed' }
 
@@ -162,10 +170,12 @@ export function outsideWords(run: AgentRun, t: Strings): OutsideView | undefined
   const kind = o && kindOf(o.worker)
   if (!o || !kind) return undefined
   const words = t.outside
-  const view = { badge: words.badges[o.worker], app: kind.app, report: o.reportPath, tokens: o.tokens, model: o.model }
+  // Codex's `-o` file is its last message, not a report the worker wrote; either exists only once the work is done.
+  const reportLabel = o.worker === 'chatgpt' ? words.lastMessage : words.report
+  const view = { badge: words.badges[o.worker], app: kind.app, report: o.state === 'done' ? o.reportPath : undefined, reportLabel, tokens: o.tokens, model: o.model }
   const isAtWork = o.state === 'running' || o.state === 'maybe-waiting'
-  if (run.status !== 'running' && isAtWork) return { ...view, state: words.left(kind.app), tone: 'left' }
-  if (o.state === 'maybe-waiting') return { ...view, state: words.maybeWaiting(kind.app), tone: 'wait' }
+  if (run.status !== 'running' && isAtWork) return { ...view, state: words.left(kind.app), short: words.short.left, hint: words.hint.left(kind.app), tone: 'left' }
+  if (o.state === 'maybe-waiting') return { ...view, state: words.maybeWaiting(kind.app), short: words.short.wait, hint: words.hint.wait(kind.app), tone: 'wait' }
 
-  return { ...view, state: words.states[o.state], tone: TONE[o.state] }
+  return { ...view, state: words.states[o.state], short: words.states[o.state], hint: '', tone: TONE[o.state] }
 }

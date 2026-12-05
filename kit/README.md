@@ -217,5 +217,4 @@ shrank to a 28 px box at the row's left edge (measured 2026-12-05). Every press 
 
 | Export | Example |
 |---|---|
-| `PictureRow(ui, o)` | `PictureRow(ui, { box: 'row-a', key: 'open-a', label: 'Open the file', drawing: <Svg … />, onPress })`: the drawing, the button under it |
-| `stillSource(source)` | an Svg source with its animations stopped |
+| `ActionRow(ui, o)` | `ActionRow(ui, { box: 'row-a', key: 'open-a', label: 'Undo', head: [<Text>Turn 3</Text>], body: [<Text>…</Text>], mark: <Svg … />, onPress })`: the row's words as Text, its one button at the end of its first line beside them, a small mark at its left |

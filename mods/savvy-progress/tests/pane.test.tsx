@@ -26,6 +26,8 @@ for (const surface of SURFACES) {
   const hasText = async (ui: any, words: string) => (await ui.find({ type: 'Text', text: words })) !== undefined
   // The row's "Detay" press keeps its label; the arrow beside it says whether its card is open.
   const arrows = async (ui: any, arrow: string) => (await ui.findAll({ type: 'Text' })).filter((t: any) => t.text === arrow).length
+  // The desktop's row says its one line bare (the state word and its tick say what it is); the terminal leads it.
+  const lead = (word: string) => (surface === 'desktop' ? '' : `${word}: `)
   const isShownOpen = async (ui: any, isOpen: boolean) =>
     (await ui.find({ key: 'open-a3' }))?.props?.label === 'Detay' && (await arrows(ui, '▾')) === (isOpen ? 1 : 0)
 
@@ -40,11 +42,12 @@ for (const surface of SURFACES) {
     expect(await hasText(ui, 'Nori')).toBe(true)
     expect(await hasText(ui, 'çalışıyor')).toBe(true)
     // What it does now is said in plain words, not as the tool's name.
-    expect(seen).toContain('Şimdi: hero.tsx dosyasını değiştiriyor')
-    expect(seen).not.toContain('Şimdi: Edit')
-    expect(seen).toMatch(/süre 2:36 · maliyet ≈\$0,\d\d · 1 adım/)
-    // Model, thinking level, context and tokens wait in the open card, so the row reads name, status, now and cost.
-    const usage = /Opus 5\.5 · çok derin düşünme · süre 2:36 · hafıza %13 · 129k token · maliyet ≈\$0,\d\d/
+    expect(seen).toContain(`${lead('Şimdi')}hero.tsx dosyasını değiştiriyor`)
+    expect(seen).not.toContain('Edit')
+    // Its facts, each a label with its value: time, cost, steps.
+    for (const fact of [/süre 2:36/, /maliyet ≈\$0,\d\d/, /adım 1/]) expect(seen).toMatch(fact)
+    // Model, thinking level, context and tokens wait in the open card's foot (its time and cost stay on the row).
+    const usage = /Opus 5\.5 · çok derin düşünme · hafıza %13 · 129k token/
     expect(seen).not.toMatch(usage)
     expect(seen).not.toContain('xhigh')
     await ui.press({ key: 'open-a1' })
@@ -78,7 +81,8 @@ for (const surface of SURFACES) {
     expect(seen).toContain('Design the graphics')
     expect(seen).toContain('süre 1:01')
     expect(await hasText(ui, 'durduruldu')).toBe(true)
-    expect(await hasText(ui, "3 yardımcı ajandan 1'i çalışıyor, 1'i bitti, 1'i durdu")).toBe(true)
+    // Stopped by the person, so "durduruldu", never counted as a failure.
+    expect(await hasText(ui, "3 yardımcı ajandan 1'i çalışıyor, 1'i bitti, 1'i durduruldu")).toBe(true)
   })
 
   test(`${surface}: planned tasks wait under Planlı with their dependencies`, async ($, on) => {
@@ -116,8 +120,8 @@ for (const surface of SURFACES) {
     await tool($, { tool: 'Read', file_path: '/w/site/src/a.ts', agentId: 'a3' })
     await finish($, 'a3')
     const ui = await mount($)
-    expect(await text(ui)).not.toContain('İş geçmişi')
-    expect(await text(ui)).toContain('Sonuç: ok')
+    expect(await text(ui)).not.toContain('Adımlar')
+    expect(await text(ui)).toContain(`${lead('Sonuç')}ok`)
     expect(await isShownOpen(ui, false)).toBe(true)
 
     await ui.press({ key: 'open-a3' })
@@ -125,16 +129,16 @@ for (const surface of SURFACES) {
     expect(await isShownOpen(ui, true)).toBe(true)
     expect(open).toContain('Görev')
     expect(open).toContain('do it')
-    expect(open).toContain('İş geçmişi · 2 adım')
-    // Each step leads with its plain sentence; the tool's own name and target follow it.
-    expect(open).toContain('a.ts dosyasını okuyor')
-    expect(open).toContain('Edit src/hero.tsx')
-    expect(open).toContain('Read src/a.ts')
-    expect(open).toContain('3 sn önce')
+    expect(open).toContain('Adımlar')
+    // Each step is its time of day and its plain sentence, the newest first; no tool name as fine print.
+    // A step that came back is said in the past.
+    expect(open.indexOf('a.ts dosyasını okudu')).toBeLessThan(open.indexOf('hero.tsx dosyasını değiştirdi'))
+    expect(open).toMatch(/\d\d:\d\d\na\.ts dosyasını okudu/)
+    expect(open).not.toContain('Read src/a.ts')
     expect(await hasReport(ui, 'ok')).toBe(true)
 
     await ui.press({ key: 'open-a3' })
-    expect(await text(ui)).not.toContain('İş geçmişi')
+    expect(await text(ui)).not.toContain('Adımlar')
     expect(await isShownOpen(ui, false)).toBe(true)
   })
 
@@ -144,7 +148,7 @@ for (const surface of SURFACES) {
     await tool($, { tool: 'mcp__savvy-progress__step', done: 3, total: 5, agentId: 'a2' })
     await finish($, 'a1')
     const seen = await text(await mount($))
-    expect(seen).toContain('Şimdi: 3/5')
+    expect(seen).toContain(`${lead('Şimdi')}3/5`)
     expect(seen).not.toContain('%60')
     expect(seen).not.toContain('%100')
     expect(seen).not.toMatch(/~%\d+/)
@@ -162,7 +166,7 @@ for (const surface of SURFACES) {
     expect(await text(pane)).toContain('bu ajanın 5 saatlik haktan payı ≈%2,0')
   })
 
-  test(`${surface}: an open finished row shows its work mix and its answer`, async ($, on) => {
+  test(`${surface}: an open finished row shows its answer and its steps, with no tally of kinds`, async ($, on) => {
     await setup($, on)
     await threeRunning($)
     await tool($, { tool: 'Read', file_path: '/w/site/src/a.ts', agentId: 'a3' })
@@ -170,7 +174,9 @@ for (const surface of SURFACES) {
     const pane = await mount($)
     await pane.press({ key: 'open-a3' })
     const open = await text(pane)
-    expect(open).toContain('◇ okuma 1   ✎ düzenleme 1')
+    expect(open).not.toContain('okuma 1')
+    expect(open).toContain('Sonuç')
+    expect(open).toContain('Adımlar')
     expect(await hasReport(pane, 'ok')).toBe(true)
   })
 

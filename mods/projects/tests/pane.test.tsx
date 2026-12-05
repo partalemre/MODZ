@@ -82,7 +82,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     const pane = await $.ui.mount(paneOf(surface))
     await pane.press({ key: 'row:/w/app:b' })
     // No press relies on a blank label: a blank one is a 28 px box at the row's edge in the app (kit/press.tsx).
-    for (const b of await pane.findAll({ type: 'Button' })) expect(String(b.props.label)).not.toMatch(/^[\sㅤ⠀]*$/)
+    for (const b of await pane.findAll({ type: 'Button' })) expect(String(b.props.label)).not.toMatch(/^[\s\u3164\u2800]*$/)
     const drawn = JSON.stringify(await pane.drawn())
     expect(drawn).not.toMatch(TURKISH)
     for (const part of ['~72%', "Claude's estimate", 'New saved versions since', 'Docs are half done.', 'Write the docs', 'on main, 2 not saved yet', 'Ship plan', '1/2', '1.2M']) expect(drawn).toContain(part)
@@ -105,11 +105,11 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await setup($, on)
     await $.command.run({ command: 'hub-on', args: '' })
     const pane = await $.ui.mount(paneOf(surface))
-    expect(JSON.stringify(await pane.drawn())).toContain('← modz')
+    expect(JSON.stringify(await pane.drawn())).toContain('‹ modz')
     await pane.press({ key: 'row:/w/app:b' })
     const drawn = JSON.stringify(await pane.drawn())
     expect(drawn).toContain('← Projects')
-    expect(drawn).not.toContain('← modz')
+    expect(drawn).not.toContain('‹ modz')
   })
 
   test(`${surface}: a long stop note folds, opens whole, and folds again; the next project starts folded`, async ($: any, on: any) => {
@@ -256,7 +256,7 @@ for (const world of WORLDS) {
 
     await pane.press({ key: 'back' })
     await pane.press({ key: 'row:/w/long:b' })
-    expect(await labelOf('fold:plans')).toBe('Show all')
+    expect(await labelOf('fold:plans')).toBe('All plans')
     expect(await labelOf('one')).toBe('Estimate')
     expect(await labelOf('one-again')).toBeUndefined()
   })

@@ -1,6 +1,7 @@
 import { mock, test } from 'claude-code/testing'
 
 import { failed, newGh, passed, pending, setupCi } from './ci-world'
+import { editAndRun, newWorld, paneOf as worldPane, setup as setupWorld } from './world'
 
 /** The test runner's console: bin/preview reads the trees it prints. */
 declare const console: { log: (text: string) => void }
@@ -134,6 +135,19 @@ for (const theme of ['dark', 'light']) {
       const clock = await setupCi($, on, { gh, surface: 'desktop', theme, lang, hasTests: true })
       for (let poll = 0; poll < 5; poll += 1) await clock.advance(60_000)
       await dumpPanes($, `pane-ci-none-${lang}-${theme}`)
+    })
+  }
+}
+
+// The failure rows from the flow tests' world (its run reaches a failure): each row's name beside its own "open"
+// button, in both languages and themes, at the narrow pane's width.
+for (const theme of ['dark', 'light']) {
+  for (const lang of ['tr', 'en']) {
+    test(`preview ${theme}: failure rows (${lang})`, async ($: any, on: any) => {
+      const world = newWorld({ surface: 'desktop', env: { MODZ_LANG: lang, MODZ_THEME: theme } })
+      await editAndRun($, await setupWorld($, on, world))
+      const pane = { ...worldPane('desktop'), props: { ...worldPane('desktop').props, bodyColumns: WIDTHS.narrow } }
+      await dump(`pane-rows-${lang}-${theme}`, await $.ui.mount(pane))
     })
   }
 }

@@ -1,8 +1,8 @@
 import { paneMotion } from './kit/moving'
-import { PictureRow } from './kit/press'
+import { ActionRow } from './kit/press'
 import type { MoveOpts } from './kit/moving'
 import type { MetaMap } from './meta'
-import { diffstatSvg, headSvg, rowFits, rowSvg } from './pane-svg'
+import { RAIL_H, RAIL_W, chipsSvg, diffstatSvg, filesText, headSvg, railSvg } from './pane-svg'
 import type { Drawing, Frame, RowSpec } from './pane-svg'
 import { svgWidth } from './svg'
 import { boxColor } from './tidemark'
@@ -23,6 +23,8 @@ export type PaneActions = {
 export type PaneLook = { theme: Theme; columns: number; isRich: boolean }
 export type PaneOpts = { now: number; meta: MetaMap; look: PaneLook; actions: PaneActions }
 
+// The columns a row's mark takes (about 9 px a column on the desktop), its dot centred in the first.
+const RAIL_COLS = 2
 const LABEL_MAX = 60
 const WIDTH = { min: 240, max: 860 }
 // Columns the confirm card's padding and border take.
@@ -100,37 +102,65 @@ function confirmCard(ui: Ui, pending: PendingUndo, opts: PaneOpts) {
   )
 }
 
-function rowSpecs(view: CheckpointView, opts: PaneOpts): RowSpec[] {
-  const last = view.entries.length - 1
+// A row's mark: its dot on the rail, drawn tall and clipped by the row so the rail reaches the next row.
+function railMark(ui: Ui, spec: RowSpec, at: { ref: string; mode: Frame['mode'] }) {
+  const { Box, Svg } = ui
+  const rail = railSvg({ width: RAIL_W, mode: at.mode }, spec)
 
-  return view.entries.map((entry, index) => ({
-    ...titleOf(entry, opts.meta), when: ago(opts.now - entry.at), meta: opts.meta[entry.ref] ?? {}, isNewest: index === 0, isFirst: index === 0, isLast: index === last,
-  }))
+  return (
+    <Box key="mark" width={RAIL_COLS}>
+      <Box position="absolute" top={0} bottom={0} left={0} width={RAIL_COLS} overflow="hidden">
+        <Svg key="rail" {...motion.pic(`cp-rail-${at.ref}`, { ...rail, height: RAIL_H }, { shows: spec })} />
+      </Box>
+    </Box>
+  )
 }
 
-// A row moves with its checkpoint, not its place, and its age ticking on is no change to sweep.
-function rowPicture(ui: Ui, row: { frame: Frame; spec: RowSpec; isStacked: boolean; ref: string }) {
-  const { when, ...shows } = row.spec
+// The row's facts: the tools it used as chips, and how many files it touched.
+function factsLine(ui: Ui, entry: CheckpointEntry, opts: PaneOpts) {
+  const { Box, Text } = ui
+  const meta = opts.meta[entry.ref] ?? {}
+  const chips = chipsSvg({ width: 0, mode: opts.look.theme.mode }, meta)
+  const files = filesText(meta)
+  if (chips === null && files === '') return null
 
-  return picture(ui, rowSvg(row.frame, { ...row.spec, isStacked: row.isStacked }), `cp-svg-${row.ref}`, { isRow: true, shows: { ...shows, isStacked: row.isStacked, frame: row.frame, isAged: when !== '' } })
+  return (
+    <Box key="facts" flexDirection="row" columnGap={1} alignItems="center">
+      {chips === null ? null : picture(ui, chips, `cp-chips-${entry.ref}`)}
+      {files === '' ? null : <Text dimColor size="footnote">{files}</Text>}
+    </Box>
+  )
 }
 
-// Every row stacks its facts under the label once one row has no room beside its title, so the rows stay alike.
-// The whole row is the press that asks to undo to it; its drawing ends in a chevron.
+// One checkpoint: its dot, its name and age beside its own "Undo" (so each row says what its button goes back to),
+// the prompt that made it, then its facts. An undone one is struck through and says so.
+function checkpointRow(ui: Ui, entry: CheckpointEntry, opts: PaneOpts & { spec: RowSpec }) {
+  const space = opts.spec.isLast ? 0 : 1
+  const { Text } = ui
+  const { title, label } = titleOf(entry, opts.meta)
+  const isUndone = opts.spec.meta.isUndone === true
+  const struck = isUndone ? { strikethrough: true, dimColor: true } : {}
+  const head = [
+    <Text key="title" weight="semibold" {...struck}>{title}</Text>,
+    <Text key="when" dimColor>{ago(opts.now - entry.at)}</Text>,
+    isUndone ? <Text key="undone" dimColor>{`· ${words().undone}`}</Text> : null,
+  ]
+  const body = [<Text key="label" dimColor={!isUndone} {...struck}>{label}</Text>, factsLine(ui, entry, opts)]
+
+  // Keyed by the checkpoint, not its place: a press played again after a wake lands on the same one.
+  return ActionRow(ui, { box: `cp-row-${entry.ref}`, key: `cp-undo-${entry.ref}`, label: words().undo, mark: railMark(ui, opts.spec, { ref: entry.ref, mode: opts.look.theme.mode }), head, body, spaceBelow: space, onPress: () => opts.actions.onUndo(entry) })
+}
+
 function timeline(ui: Ui, view: CheckpointView, opts: PaneOpts) {
   const { Box } = ui
-  const frame: Frame = { width: svgWidth(opts.look.columns, WIDTH), mode: opts.look.theme.mode }
-  const specs = rowSpecs(view, opts)
-  const isStacked = specs.some(spec => !rowFits(frame, spec))
+  const last = view.entries.length - 1
 
   return (
     <Box flexDirection="column">
       {view.entries.map((entry, index) => {
-        const spec = specs[index] as RowSpec
-        const drawing = rowPicture(ui, { frame, spec, isStacked, ref: entry.ref })
+        const spec: RowSpec = { meta: opts.meta[entry.ref] ?? {}, isNewest: index === 0, isFirst: index === 0, isLast: index === last }
 
-        // Keyed by the checkpoint, not its place: a press played again after a wake lands on the same one.
-        return PictureRow(ui, { box: `cp-row-${entry.ref}`, key: `cp-undo-${entry.ref}`, label: words().undo, drawing, onPress: () => opts.actions.onUndo(entry) })
+        return checkpointRow(ui, entry, { ...opts, spec })
       })}
     </Box>
   )

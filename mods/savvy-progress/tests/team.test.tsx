@@ -118,7 +118,7 @@ test('team: a tight row takes the side value, then the notes, then the face, bef
   const row = (width: number) => fitRow([cost, tokens, mate, modz], width)
   const teamIn = (width: number) => row(width).find(one => one.chip.id === 'team')
   // The teammate is its picture and its named button beside it.
-  const press = buttonW('Team room')
+  const press = buttonW('Team messages')
   expect(teamIn(used + TEAM_W.full + press)?.tier).toBe('full')
   expect(teamIn(used + TEAM_W.bare + press)?.tier).toBe('bare')
   expect(teamIn(used + TEAM_W.face + press)?.tier).toBe('face')
@@ -133,7 +133,7 @@ test('team: only the 5-hour allowance makes way for the face when nothing else i
   const slot = (id: string, rank: number) => ({ chip: { id, label: id, value: '12345' }, rank, press: () => undefined })
   const mate = { chip: { id: 'team', label: '', value: '' }, rank: 5, press: () => undefined, art: teamArt(teamFrom(team())!, NOW) }
   const [cost, five, modz] = [slot('cost', 1), slot('five_hour', 5), slot('modz', 0)]
-  const room = chipWidth(cost.chip) + chipWidth(modz.chip) + TEAM_W.face + buttonW('Team room') + 2 * FACT_GAP
+  const room = chipWidth(cost.chip) + chipWidth(modz.chip) + TEAM_W.face + buttonW('Team messages') + 2 * FACT_GAP
   expect(fitRow([cost, five, mate, modz], room).map(one => one.chip.id)).toEqual(['cost', 'team', 'modz'])
   const tight = chipWidth(cost.chip) + chipWidth(modz.chip) + FACT_GAP + 1
   expect(fitRow([cost, five, mate, modz], tight).map(one => one.chip.id)).toEqual(['cost', 'modz'])
@@ -156,8 +156,8 @@ test('team: pressing the chip asks the hub to open the Transceiver panel', PLUGI
   const alts = (await ui.findAll({ type: 'Svg' })).map((n: any) => n.props.alt)
   expect(alts).toContain('Ayla wrote: Tests pass on my side, merging after lunch')
   // No press relies on a blank label: a blank one is a 28 px box at the row's edge in the app (kit/press.tsx).
-  for (const b of await ui.findAll({ type: 'Button' })) expect(String(b.props.label)).not.toMatch(/^[\sㅤ⠀]*$/)
-  expect((await ui.find({ key: 'savvy-chip-press-team' }))?.props?.label).toBe('Team room')
+  for (const b of await ui.findAll({ type: 'Button' })) expect(String(b.props.label)).not.toMatch(/^[\s\u3164\u2800]*$/)
+  expect((await ui.find({ key: 'savvy-chip-press-team' }))?.props?.label).toBe('Team messages')
   await ui.press({ key: 'savvy-chip-press-team' })
   const heard = await $.command.run({ command: 'heard-home', args: '' } as never)
   expect(JSON.parse((heard as { text: string }).text)).toContainEqual({ from: 'savvy-progress', value: expect.objectContaining({ pane: 'transceiver' }) })
@@ -187,7 +187,7 @@ for (const cols of [93, 60]) {
     const ui = await $.ui.mount({ ...DESK, props: { ...DESK.props, bodyColumns: cols } })
     expect(await ui.find({ type: 'Text', text: /Giriş formunu bağla ve hataları açık açık göster 2$/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /…/ })).toBeUndefined()
-    expect((await ui.find({ key: 'savvy-panel' }))?.props?.label).toBe('modz paneli')
+    expect((await ui.find({ key: 'savvy-panel' }))?.props?.label).toBe('modz')
     expect(await ui.find({ key: 'savvy-chip-press-plan' })).toBeDefined()
     // The week's allowance is the last fact to leave.
     expect(await ui.find({ key: 'savvy-chip-press-seven_day' })).toBeDefined()

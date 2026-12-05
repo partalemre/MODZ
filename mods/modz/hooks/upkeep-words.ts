@@ -55,7 +55,7 @@ const WEIGHT = {
     none: 'No unused add-ons: everything installed gets used.',
     noneShort: 'everything gets used',
     unread: 'Not measured yet.',
-    count: (n: number, tokens: number) => `${n} plugins and skills unused · ~${short(tokens, '.', 'k')} tokens in every chat`,
+    count: (n: number, tokens: number) => `${n} ${n === 1 ? 'plugin or skill' : 'plugins and skills'} unused · ~${short(tokens, '.', 'k')} tokens in every chat`,
   },
   tr: {
     lead: (days: number) => `${days} gündür kullanmadığın eklentiler ve beceriler. Claude her sohbette hepsinin tanıtımını okur.`,

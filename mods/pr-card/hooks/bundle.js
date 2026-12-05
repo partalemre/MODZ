@@ -1133,7 +1133,7 @@ function desktopCard(ui, $, card) {
     label: words().refresh,
     plain: true,
     dimColor: true,
-    onPress: () => void refresh($, entry.url)
+    onPress: () => refresh($, entry.url)
   })));
 }
 async function drawn($, e, pick, under) {

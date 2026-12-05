@@ -9,22 +9,17 @@ import type { Project } from '../types'
 // The list's drawings. Colour only says state (DESIGN.md §0): live is the accent, a finished project Moss, every other
 // fill neutral; a project with no number has an empty, dashed track.
 
-// One control tall, so the row is one button and lights as one block (kit/press.tsx). Where it stopped is in the map's
-// caption and the project's own page.
+// One control tall, level with the row's button. Where it stopped is in the map's caption and the project's own page.
 const ROW_H = 28
 const NAME_Y = 18
-// Name, then the facts right-aligned in columns of their own, so rows read straight down.
 const DOT_R = 3
-const NAME_X = 14
 const PERCENT_W = 40
 const METER_W = 40
 const METER_H = 4
 const METER_MID = 14
 const COLUMN_GAP = 12
-// The least room kept between two texts of one line.
-const TEXT_GAP = 12
 // From here a row has room for the tokens as well.
-const WIDE_ROW = 480
+export const WIDE_ROW = 480
 const FULL = 100
 
 export const paintOf = (project: Project): string => {
@@ -65,26 +60,32 @@ function rowMeter(project: Project, x: number): string {
   return meterOf(value / FULL, { x, y, width: METER_W, height: METER_H, paint: paintOf(project) })
 }
 
-// One row, pressed as a whole by the caller: status dot, name, then tokens when there is room, age, meter and percent.
-export function rowPic(project: Project, spec: { width: number; nowMs: number }): SvgPic {
-  const { width, nowMs } = spec
+// A row's mark: its state dot, accent while live, Moss once finished.
+export function dotPic(project: Project): SvgPic {
+  const body = `<circle cx="${DOT_R}" cy="${METER_MID}" r="${DOT_R}" class="f-${project.isLive ? 'edit' : project.percent.value === FULL ? 'ok' : 'track'}"/>`
+
+  return toPic({ body, width: DOT_R * 2, height: ROW_H, alt: project.isLive ? words().live : '' })
+}
+
+// A row's facts at its right, in columns of their own so rows read straight down: tokens when there is room (`isWide`),
+// age, meter and percent. The name is the row's button (pane.tsx), never drawn here.
+export function factsPic(project: Project, spec: { isWide: boolean; nowMs: number }): SvgPic {
+  const { nowMs } = spec
   const say = words()
   const age = project.isLive ? say.live : agoShortText(Date.parse(project.lastAt) || 0, nowMs)
-  const meta = width >= WIDE_ROW ? `${tokensText(spent(project.tokens))} · ${age}` : age
+  const meta = spec.isWide ? `${tokensText(spent(project.tokens))} · ${age}` : age
   const shown = percentText(project.percent)
-  const meterX = width - PERCENT_W - METER_W
-  const metaX = meterX - COLUMN_GAP
-  const name = fitText(project.name, metaX - sans(12)(meta) - NAME_X - TEXT_GAP, sans(13, 560))
+  const metaW = sans(12)(meta)
+  const width = metaW + COLUMN_GAP + METER_W + PERCENT_W
+  const meterX = metaW + COLUMN_GAP
   const body = [
-    `<circle cx="${DOT_R}" cy="${METER_MID}" r="${DOT_R}" class="f-${project.isLive ? 'edit' : project.percent.value === FULL ? 'ok' : 'track'}"/>`,
-    textEl({ x: NAME_X, y: NAME_Y, text: name, size: 13, weight: 560, paint: 'hi' }),
-    textEl({ x: metaX, y: NAME_Y, text: meta, size: 12, paint: 'lo', anchor: 'end' }),
+    textEl({ x: metaW, y: NAME_Y, text: meta, size: 12, paint: 'lo', anchor: 'end' }),
     rowMeter(project, meterX),
     textEl({ x: width, y: NAME_Y, text: shown, size: 12, weight: 500, paint: project.percent.value === null || isFaded(project.percent, nowMs) ? 'lo' : 'hi', anchor: 'end', isMono: true }),
   ].join('')
   const judged = project.percent.kind === 'estimate' && project.percent.at > 0 ? ` (${say.estimatedAgo(agoText(project.percent.at, nowMs))})` : ''
 
-  return toPic({ body, width, height: ROW_H, alt: `${project.name}, ${shown}${judged}, ${stoppedAt(project)}` })
+  return toPic({ body, width, height: ROW_H, alt: `${shown}${judged}, ${age}, ${stoppedAt(project)}` })
 }
 
 const HEAD_H = 28

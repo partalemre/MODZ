@@ -16,11 +16,20 @@ export const chatKey = (chat: Chat): string => `chat:${chat.id}`
 const mark = (status: string): string => (status === 'completed' ? '✓' : status === 'in_progress' ? '●' : '○')
 const titleOf = (chat: Chat): string => chat.title || words().untitled
 
-const fold = (ui: Ui, view: PaneView, spec: { name: string; closed: string; open: string }) => {
-  const { Button } = ui
+// One label whether open or shut (a desktop replays a press after waking only onto an unchanged label); the state is
+// the arrow beside it, as in detail.tsx.
+const fold = (ui: Ui, view: PaneView, spec: { name: string; label: string }) => {
+  const { Box, Button, Text } = ui
   const isOpen = view.unfolded.includes(spec.name)
 
-  return flush(ui, `fold:${spec.name}:row`, <Button key={`fold:${spec.name}`} label={isOpen ? spec.open : spec.closed} plain dimColor onPress={() => view.acts.toggleFold(spec.name)} />)
+  return flush(
+    ui,
+    `fold:${spec.name}:row`,
+    <Box flexDirection="row" columnGap={1} alignItems="center">
+      <Button key={`fold:${spec.name}`} label={spec.label} plain dimColor onPress={() => view.acts.toggleFold(spec.name)} />
+      <Text dimColor>{isOpen ? '▾' : '▸'}</Text>
+    </Box>,
+  )
 }
 
 const stepLines = (ui: Ui, key: string, tasks: readonly TaskItem[]) => {
@@ -37,14 +46,15 @@ function chatRow(ui: Ui, view: PaneView, chat: Chat) {
   const done = chat.tasks.filter(task => task.status === 'completed').length
   const count = chat.tasks.length > 0 ? `${done}/${chat.tasks.length}` : say.noSteps
   const age = chat.isLive ? say.live : agoText(Date.parse(chat.last) || 0, view.nowMs)
-  // The title opens the chat itself; the arrow beside it unfolds its steps here. The count and age sit in a Text
-  // beside it: a desktop replays a press after waking only onto a button whose label did not change (kit/press.tsx).
+  // The title opens the chat itself; "Steps" unfolds them here, its arrow beside it. The count, age and arrow sit in
+  // Texts: a desktop replays a press after waking only onto a button whose label did not change (kit/press.tsx).
   return (
     <Box key={key} flexDirection="column" alignItems="flex-start">
       <Box key={`${key}:row`} flexDirection="row" gap={1} alignItems="center">
-        <Button key={`${key}:steps`} label={isOpen ? '▾' : '▸'} plain dimColor onPress={() => view.acts.togglePlan(key)} />
         <Button key={`${key}:b`} label={titleOf(chat)} plain onPress={() => view.acts.openChat(chat.id)} />
         <Text key={`${key}:meta`} dimColor>{`${count} · ${age}`}</Text>
+        <Button key={`${key}:steps`} label={say.steps} plain dimColor onPress={() => view.acts.togglePlan(key)} />
+        <Text key={`${key}:arrow`} dimColor>{isOpen ? '▾' : '▸'}</Text>
       </Box>
       {isOpen ? chat.earlier.map((list, index) => (
         <Box key={`${key}:e${index}`} flexDirection="column">
@@ -74,7 +84,7 @@ function openBlock(ui: Ui, view: PaneView, chats: readonly Chat[]) {
           {step.isUnderWay ? '●' : '○'} {step.subject} <Text dimColor>· {titleOf(step.chat)} · {step.isUnderWay ? say.underWay : say.leftOpen}</Text>
         </Text>
       ))}
-      {open.length > OPEN_SHOWN ? fold(ui, view, { name: FOLD.open, closed: say.allOpen, open: say.fewerChats }) : null}
+      {open.length > OPEN_SHOWN ? fold(ui, view, { name: FOLD.open, label: say.allOpen }) : null}
     </Box>
   )
 }
@@ -96,7 +106,7 @@ export function chatsBlock(ui: Ui, view: PaneView, project: Project) {
         </Box>,
         openBlock(ui, view, chats),
         <Box key="rows" flexDirection="column" alignItems="flex-start">{shown.map(chat => chatRow(ui, view, chat))}</Box>,
-        chats.length > CHATS_SHOWN ? fold(ui, view, { name: FOLD.chats, closed: say.allChats, open: say.fewerChats }) : null,
+        chats.length > CHATS_SHOWN ? fold(ui, view, { name: FOLD.chats, label: say.allChats }) : null,
       ]
 
   return (

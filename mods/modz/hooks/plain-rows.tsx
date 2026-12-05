@@ -159,12 +159,25 @@ function callTrail(draw: Draw, call: ToldCall): RenderElement[] {
   return [...told, ...(result === '' ? [] : [<Text key="plain-result" dimColor maxLines={draw.isText ? undefined : RESULT_ROWS}>{result}</Text>])]
 }
 
-// An agent's card stands under its call on the desktop (savvy-progress) and already says its task.
+// An agent's card stands under its call on the desktop (savvy-progress) and already says its task: only a call that
+// mod drew a card for goes without our line, so without it (or for an agent it never saw) the line stays.
 const isAgentCall = (tool: string): boolean => tool === 'Agent' || tool === 'Task'
+const SAVVY_AGENTS = { plugin: 'savvy-progress', key: 'agents' } as const
 
-function groupTrail(draw: Draw, calls: readonly ToldCall[]): RenderElement[] {
+// The Agent calls savvy-progress keeps a card for, by their tool_use_id; read only where an agent call is drawn.
+async function cardedOf($: any, calls: readonly { tool: string }[]): Promise<Set<string>> {
+  if (!calls.some(call => isAgentCall(call.tool))) return new Set()
+  const value: unknown = (await $.state.get(SAVVY_AGENTS)).value
+
+  return new Set((Array.isArray(value) ? value : []).flatMap(run => (typeof run?.toolUseId === 'string' ? [run.toolUseId as string] : [])))
+}
+
+const isCarded = (call: { tool: string; tool_use_id?: string }, carded: Set<string>): boolean =>
+  isAgentCall(call.tool) && call.tool_use_id !== undefined && carded.has(call.tool_use_id)
+
+function groupTrail(draw: Draw, calls: readonly (ToldCall & { tool_use_id?: string })[], carded: Set<string>): RenderElement[] {
   const { Svg, Text } = draw.ui
-  const told = draw.isText ? calls : calls.filter(call => !isAgentCall(call.tool))
+  const told = draw.isText ? calls : calls.filter(call => !isCarded(call, carded))
   const trail = trailOf(told, lang(), !draw.isText)
   const flow = draw.isText ? null : flowPic(trail.flow)
 
@@ -189,7 +202,8 @@ export function wirePlainRows(on: On, options: Options): void {
     const row = await next(e)
     const draw = drawOf($, e)
 
-    const trail = isTold(e.props.tool) && !(isAgentCall(e.props.tool) && !draw.isText) ? callTrail(draw, e.props) : []
+    const isCard = !draw.isText && isCarded(e.props, await cardedOf($, [e.props]))
+    const trail = isTold(e.props.tool) && !isCard ? callTrail(draw, e.props) : []
 
     return trail.length === 0 ? row : pinned(e, under(draw, row, trail))
   }).catch(($, e, next) => next(e))
@@ -198,7 +212,7 @@ export function wirePlainRows(on: On, options: Options): void {
   on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
     const row = await next(e)
     const draw = drawOf($, e)
-    const trail = e.props.isExpanded ? [] : groupTrail(draw, e.props.calls)
+    const trail = e.props.isExpanded ? [] : groupTrail(draw, e.props.calls, draw.isText ? new Set() : await cardedOf($, e.props.calls))
 
     return trail.length === 0 ? row : pinned(e, under(draw, row, trail))
   }).catch(($, e, next) => next(e))

@@ -33,11 +33,11 @@ for (const surface of SURFACES) {
     expect(shown).toContain('1 tur · düzenleme yok')
     expect(shown).toContain('Big refactor')
     expect(await pane.find({ key: `rt-session-${OLD_ID}-open` })).toBeDefined()
-    // The desktop row's press is a plain button with words under its drawing, never a blank cover.
+    // The desktop row's press is a real button with its own words, at the end of the row's title line.
     if (surface === 'desktop') {
       const press = (await pane.find({ key: `rt-session-${OLD_ID}-open` }))?.props
-      expect(press?.plain).toBe(true)
-      expect(String(press?.label)).not.toMatch(/^[\sㅤ⠀]*$/)
+      expect(press?.variant).toBe('secondary')
+      expect(String(press?.label)).not.toMatch(/^[\s\u3164\u2800]*$/)
     }
     expect(await pane.find({ key: 'rt-session-s-empty-open' })).toBeUndefined()
     expect(world.spawned).toEqual([['dd', `if=${DIR}/${BIG_ID}.jsonl`, `bs=${MIB}`, 'skip=0']])

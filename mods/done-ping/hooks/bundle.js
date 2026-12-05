@@ -912,7 +912,7 @@ function registerBand(on) {
       columns: e.props.bodyColumns,
       theme: await read($, themeAtom),
       isRich: e.surface !== "terminal",
-      onDismiss: () => void update($, noticeAtom, () => null)
+      onDismiss: () => update($, noticeAtom, () => null)
     };
     const ui = $.ui.resolve(e);
     return pinned(e, pingRow(ui, band, theirs));

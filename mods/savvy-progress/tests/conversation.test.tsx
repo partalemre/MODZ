@@ -36,7 +36,8 @@ for (const surface of SURFACES) {
 
     await answer($, 'a1', 'It installs the mods.')
     let seen = await words(ui)
-    expect(seen.indexOf('Pip\nIt installs the mods.')).toBeGreaterThan(seen.indexOf('Summarise the README'))
+    // The first answer sits under the "Sonuç" heading; its name would only repeat the row.
+    expect(seen.indexOf('Sonuç\nIt installs the mods.')).toBeGreaterThan(seen.indexOf('Summarise the README'))
     expect(seen).not.toContain('yanıtlıyor')
     const field = (await ui.findAll({ type: 'Input' })).find((input: any) => String(input.props.key).startsWith('send-'))
     expect(field?.props?.placeholder).toBe("Pip'e devam sorusu sor, Enter gönderir")
@@ -68,10 +69,9 @@ for (const surface of SURFACES) {
     await spawn($, 'Answer a question')
     const ui = await mount($)
     await ui.press({ key: 'open-a1' })
-    expect(await words(ui)).not.toContain('Şu an')
-    expect(await words(ui)).not.toContain('İş geçmişi')
+    expect(await words(ui)).not.toContain('Adımlar')
     await tool($, { tool: 'Read', file_path: '/w/README.md', agentId: 'a1' })
-    expect(await words(ui)).toContain('İş geçmişi · 1 adım')
+    expect(await words(ui)).toContain('Adımlar')
   })
 }
 
@@ -88,7 +88,7 @@ test('desktop: no percent is guessed, before or after the first tool call', asyn
   await spawn($, 'Answer a question')
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   const seen = () => pageText(ui)
-  expect(await seen()).toContain('Şimdi: başlıyor')
+  expect(await seen()).toContain('başlıyor')
   expect(await seen()).not.toMatch(/~%\d+/)
   await tool($, { tool: 'Read', file_path: '/w/README.md', agentId: 'a1' })
   expect(await seen()).not.toMatch(/~%\d+/)

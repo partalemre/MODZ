@@ -27,9 +27,6 @@ for (const [theme, size] of (['dark', 'light'] as const).flatMap(theme => SIZES.
     await say($, w, SAID)
     const ui = await draw($, `reflect-project-${theme}${size.tag}`, size.columns)
     const keyOf = async (prefix: string) => (await ui.findAll({ type: 'Button' })).find(b => b.key?.startsWith(prefix))?.key ?? ''
-    await ui.press({ key: await keyOf('pick-global:') })
-    console.log(`@@TREE@@reflect-global-${theme}${size.tag}@@` + JSON.stringify(await ui.drawn()))
-    await ui.press({ key: await keyOf('pick-project:') })
     await ui.press({ key: await keyOf('save-project:') })
     console.log(`@@TREE@@reflect-saved-${theme}${size.tag}@@` + JSON.stringify(await ui.drawn()))
   })

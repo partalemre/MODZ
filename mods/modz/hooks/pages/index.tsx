@@ -6,6 +6,7 @@
 import type { EngineInterface, RenderElement } from 'claude-code'
 
 import { HomeButton } from '../kit/home'
+import { paneWords } from '../words'
 import { agentsPage } from './agents'
 import { checkpointsPage } from './checkpoints'
 import { filesPage } from './files'
@@ -42,8 +43,8 @@ async function pageOf($: EngineInterface, o: { page: string; ui: Ui; site: PageS
 const BEAT = { plugin: 'modz', key: 'beat' } as const
 const ACT = { plugin: 'modz', key: 'act' } as const
 
-// The "← modz" row above the page.
-const HOME_ROWS = 1
+// The header above the page ("‹ modz" and the page's name) and the space under it.
+const HOME_ROWS = 2
 const DEFAULT_ROWS = 24
 
 /** The page the stage names, under the way back to the hub. */
@@ -59,8 +60,8 @@ export async function pageTree($: EngineInterface, e: { props: any; viewport?: {
   const { Box } = o.ui
 
   return (
-    <Box flexDirection="column">
-      {HomeButton(o.ui, o.onHome)}
+    <Box flexDirection="column" rowGap={1}>
+      {HomeButton(o.ui, o.onHome, paneWords(o.page).title)}
       {page}
     </Box>
   )

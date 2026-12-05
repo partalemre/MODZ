@@ -33,7 +33,7 @@ test('what the agent wrote before a step is the reason of its calls, whether the
 })
 
 test('a step is stamped with the time of day it was made', () => {
-  expect(timeOf(new Date(2026, 10, 13, 9, 5, 7).getTime())).toBe('09:05:07')
+  expect(timeOf(new Date(2026, 10, 13, 9, 5, 7).getTime())).toBe('09:05')
 })
 
 // One model request of the main loop that says why before it calls its tools.
@@ -52,7 +52,7 @@ const logState = async (ui: any) => ({
 for (const surface of SURFACES) {
   const text = pageText
 
-  test(`${surface}: the card's button opens the whole log, each step with its time, tool and file, and folds it again`, async ($, on) => {
+  test(`${surface}: the card's button opens every step, the newest first with its time, and folds them again`, async ($, on) => {
     await setup($, on)
     await prompt($, 'Ne kadar iş kaldı?')
     await mainStep($)
@@ -66,13 +66,13 @@ for (const surface of SURFACES) {
 
     await ui.press({ key: 'log-main' })
     const log = await text(ui)
-    expect(log).toContain('Adım adım kayıt · 11 adım')
     expect(log).toContain('Adım 0')
-    expect(log).toMatch(/\d\d:\d\d:\d\d/)
-    expect(log).toContain('RELEASE_PLAN.md dosyasını okuyor')
+    expect(log).toContain('RELEASE_PLAN.md dosyasını okudu')
+    expect(log.indexOf('RELEASE_PLAN.md dosyasını okudu')).toBeLessThan(log.indexOf('Adım 0'))
+    expect(log).toMatch(/\d\d:\d\d\nAdım 0/)
     expect(await logState(ui)).toEqual({ label: 'Tüm adımlar', state: '▾' })
-    // The file is a link that opens it, written as markdown: the desktop is sent no other link to a file.
-    expect((await ui.findAll({ type: 'Markdown' })).map((m: any) => m.props.text)).toContain('[RELEASE\\_PLAN.md](<file:///w/docs/RELEASE_PLAN.md>)')
+    // The file it read is a link that opens it, in the files section (markdown: the desktop opens a file no other way).
+    if (surface === 'desktop') expect((await ui.findAll({ type: 'Markdown' })).map((m: any) => m.props.text)).toContain('- [RELEASE\\_PLAN.md](<file:///w/docs/RELEASE_PLAN.md>)')
 
     await ui.press({ key: 'log-main' })
     expect(await text(ui)).not.toContain('Adım 0')

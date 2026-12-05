@@ -8,6 +8,7 @@ import { FOLDED_SECTION } from './hub'
 import type { Group, HubView } from './hub-pane'
 import { editBar, groupsOf, nowRows, rowControls } from './hub-pane'
 import { hubIconSvg, hubMarkSvg } from './hub-draw'
+import { paneMotion } from './kit/moving'
 import { firstRun } from './first-run'
 import type { NowLine, NowRow } from './now'
 import { hubWords } from './words'
@@ -35,7 +36,7 @@ function nameLine(ui: Ui, view: HubView, row: HubRow) {
     : <Button key={`open-${pane}`} label={title} plain hover={{ color: 'claude' }} onPress={() => view.actions.onOpen(pane)} />
 
   return (
-    <Box flexDirection="row" columnGap={1} alignItems="center">
+    <Box flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">
       {name}
       {badge === null ? null : <Text dimColor>{badge.toLocaleLowerCase()}</Text>}
     </Box>
@@ -51,7 +52,7 @@ function rowBox(ui: Ui, view: HubView, opts: { row: HubRow; under: unknown[]; co
 
   return (
     <Box key={`row-${pane}`} flexDirection="row" columnGap={1} alignItems="flex-start">
-      <Svg key={`icon-${pane}`} source={icon.source} alt={icon.alt} width={icon.height} height={icon.height} />
+      <Svg key={`icon-${pane}`} source={icon.source} alt={icon.alt} width={icon.width} height={icon.height} />
       <Box flexDirection="column" flexGrow={1} flexShrink={1}>
         {nameLine(ui, view, row)}
         {opts.under}
@@ -129,7 +130,9 @@ function nowArea(ui: Ui, view: HubView) {
 // The folded section's heading is its own button: one label whether open or shut, the state said beside it.
 function foldHeading(ui: Ui, view: HubView, group: Group) {
   const { Box, Button, Text } = ui
-  const isOpen = view.isUpkeepOpen || view.isEditing
+  // While customizing the section is held open: a fold press would do nothing, so it is a plain heading then.
+  if (view.isEditing) return heading(ui, { key: `eyebrow-${group.key}`, text: group.label })
+  const isOpen = view.isUpkeepOpen
 
   return (
     <Box key={`fold-row-${group.key}`} flexDirection="row" columnGap={1} alignItems="center">
@@ -154,14 +157,18 @@ function section(ui: Ui, view: HubView, group: Group) {
   )
 }
 
+// The wordmark is the hub's one framed drawing: it enters as the hub is drawn and keeps its frame on every redraw, so
+// the desktop never rebuilds it (kit/moving.ts). The row icons are still pictures beside their buttons.
+const motion = paneMotion()
+
 export function desktopTree(ui: Ui, view: HubView) {
   const { Box, Svg, Text } = ui
   const mark = hubMarkSvg(view.theme)
 
   return (
     <Box flexDirection="column" rowGap={2} paddingX={1}>
-      <Box key="head" flexDirection="row" columnGap={2} alignItems="center">
-        <Svg key="head" source={mark.source} alt={mark.alt} width={mark.width} height={mark.height} />
+      <Box key="head" flexDirection="row" flexWrap="wrap" columnGap={2} alignItems="center">
+        <Svg key="head" {...motion.pic('hub-mark', mark)} />
         {view.meta === '' ? null : <Text dimColor>{view.meta}</Text>}
       </Box>
       {nowArea(ui, view)}

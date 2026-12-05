@@ -169,7 +169,7 @@ function desktopCard(ui: any, $: EngineInterface, card: { entry: PrEntry & { vie
     <Box key={`c-${entry.url}`} flexDirection="column" gap={1}>
       <Svg key={`p-${entry.url}`} {...cardSvg(entry, { now: card.now, width: card.width })} />
       <Box flexDirection="row">
-        <Button key={`r-${entry.url}`} label={words().refresh} plain dimColor onPress={() => void refresh($, entry.url)} />
+        <Button key={`r-${entry.url}`} label={words().refresh} plain dimColor onPress={() => refresh($, entry.url)} />
       </Box>
     </Box>
   )

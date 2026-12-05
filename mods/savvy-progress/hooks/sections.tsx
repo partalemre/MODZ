@@ -20,6 +20,8 @@ export type PaneHandlers = {
   onLook: (id: string) => void
   /** Shows one agent's task text whole, or cut short again. */
   onBrief: (id: string) => void
+  /** Shows one agent's report whole, or folds it again. */
+  onReport: (id: string) => void
   onSend: (id: string, text: string) => void
   onStop: (id: string) => void
   /** Opens one agent's whole step-by-step log, or folds it back to its latest steps. */
@@ -49,7 +51,8 @@ export function headTree(ui: Ui, view: PaneView) {
   const isDrafting = d.panel.draft?.isOpen === true
   return (
     <Box key="head" flexDirection="column" rowGap={view.layout.isDesktop ? 1 : 0}>
-      <Box flexDirection="row" justifyContent="space-between" alignItems="flex-start" columnGap={2}>
+      {/* In a narrow pane "New task" wraps under the sentence rather than squeezing it into a thin column. */}
+      <Box flexDirection="row" flexWrap="wrap" justifyContent="space-between" alignItems="flex-start" columnGap={2} rowGap={1}>
         <Box flexShrink={1}><Text size="heading" weight="semibold">{head.title}</Text></Box>
         <Box flexShrink={0}><Button key="new-task" plain dimColor={isDrafting} label={`＋ ${t().newTask}`} onPress={on.onNewTask} /></Box>
       </Box>
@@ -73,7 +76,7 @@ export function attentionTree(ui: Ui, view: PaneView) {
           <Text dimColor>{` · ${att.title}`}</Text>
         </Text>
       </Box>
-      <Box flexShrink={0}><Button key="look" plain label={t().look} onPress={() => view.on.onLook(att.agentId)} /></Box>
+      <Box flexShrink={0}><Button key={`look-${att.agentId}`} plain label={t().look} onPress={() => view.on.onLook(att.agentId)} /></Box>
     </Box>
   )
 }

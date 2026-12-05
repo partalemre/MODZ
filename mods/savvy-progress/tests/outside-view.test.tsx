@@ -18,12 +18,16 @@ test('desktop: the Agents page names each courier’s worker, its state, its tok
   await busy($, on)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   const seen = await pageText(ui)
-  for (const part of ['Bunlardan 1\'i işi ChatGPT\'ye, 1\'i Gemini\'ye verdi', 'ChatGPT · Sol', 'Gemini · Neon', '↗ Claude dışında · Codex', '↗ Claude dışında · Antigravity', 'Codex 39k token kullandı', 'Durum: bitti']) expect(seen).toContain(part)
-  expect(seen).toContain('izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: Antigravity penceresine bak')
-  // The reports are links that open the files.
+  for (const part of ['Bunlardan 1\'i işi ChatGPT\'ye, 1\'i Gemini\'ye verdi', 'ChatGPT\nbitti', 'Gemini\nizin bekliyor', '↗ Claude dışında · Codex', '↗ Claude dışında · Antigravity', 'Codex 39k token kullandı']) expect(seen).toContain(part)
+  // The worker's state is said once, beside its name: no second "Durum:" line on the row.
+  expect(seen).not.toContain('Durum:')
+  // A few words beside the name, the rest of the sentence under it: said once, never squeezed beside the name.
+  expect(seen).toContain('Gemini\nizin bekliyor olabilir\n')
+  expect(seen).toContain('İzin mi bekliyor, uzun bir komut mu çalıştırıyor? Antigravity penceresine bak')
+  // The file a done worker's command named is a link that opens it, said for what it is; one still at work has none.
   const links = (await ui.findAll({ type: 'Markdown' })).map((m: any) => String(m.props.text))
-  expect(links.some(text => text.includes('kopru-sol-rapor.md') && text.includes(`file://${SOL_REPORT}`))).toBe(true)
-  expect(links.some(text => text.includes(`file://${NEON_REPORT}`))).toBe(true)
+  expect(links.some(text => text.startsWith("Codex'in son mesajı: ") && text.includes(`file://${SOL_REPORT}`))).toBe(true)
+  expect(links.some(text => text.includes(`file://${NEON_REPORT}`))).toBe(false)
   // A courier sits in one long call by design: no "quiet" warning for it.
   expect(seen).not.toContain('tek adım')
 })
@@ -49,7 +53,7 @@ test('the hub’s running lines lead with the worker, and say when it may be wai
   await busy($, on, 'en')
   const card = JSON.parse((await $.command.run({ command: 'read-hub', args: '' } as never) as { text: string }).text)
   const labels = (card.live?.lines ?? []).map((line: any) => line.label)
-  expect(labels).toContain(`↗ Gemini · Neon · may be waiting for your permission, or running one long command: look at the Antigravity window: ${TASKS[1]}`)
+  expect(labels).toContain(`↗ Gemini · may be waiting: ${TASKS[1]}`)
   expect(card.detail).toContain('helper agent')
 })
 
@@ -57,6 +61,6 @@ test('desktop: in the conversation each courier’s card says its worker, its st
   await busy($, on)
   const ui = await $.ui.mount({ plugin: 'savvy-progress', surface: 'desktop', component: 'ToolGroup', requestId: 'g-couriers', viewport: { columns: 90, rows: 40 }, props: { calls: COURIER_CALLS, isActive: true, isExpanded: false } } as any)
   const seen = await pageText(ui)
-  for (const part of ['ChatGPT · Sol', '↗ Claude dışında · Codex', '↗ Claude dışında · Antigravity', 'Durum: bitti', 'Codex 39k token kullandı', 'Durum: izin bekliyor olabilir']) expect(seen).toContain(part)
-  expect((await ui.findAll({ type: 'Markdown' })).some((m: any) => String(m.props.text).includes(`file://${NEON_REPORT}`))).toBe(true)
+  for (const part of ['ChatGPT · köprü', '↗ Claude dışında · Codex', '↗ Claude dışında · Antigravity', 'Durum: bitti', 'Codex 39k token kullandı', 'Durum: izin bekliyor olabilir']) expect(seen).toContain(part)
+  expect((await ui.findAll({ type: 'Markdown' })).some((m: any) => String(m.props.text).includes(`file://${SOL_REPORT}`))).toBe(true)
 })

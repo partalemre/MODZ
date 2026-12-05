@@ -313,7 +313,6 @@ const DEST_GAP = 16;
 const DEST_H = 34;
 const DEST_STACK_H = 54;
 const DEST_BASELINE = 22;
-const DEST_WASH_OPACITY = 0.55;
 const DEST_LABEL_X = DEST_PAD + DEST_ICON + 8;
 const DEST_LABEL = { size: 13, weight: 560 };
 const isStackedAt = (rows, width) => rows.some((row) => DEST_LABEL_X + measure(row.label, DEST_LABEL) + DEST_GAP + measure(row.path, PATH) + DEST_PAD > width);
@@ -322,43 +321,12 @@ function destSvg(width, d, p) {
   const room = width - DEST_LABEL_X - DEST_PAD;
   const pathSpec = d.isStacked ? { x: DEST_LABEL_X, y: DEST_BASELINE + 20 } : { x: width - DEST_PAD, y: DEST_BASELINE, anchor: "end" };
   const parts = [
-    d.isPicked ? `<rect x="0" y="0" width="${width}" height="${height}" rx="8" fill="${p.track}" opacity="${DEST_WASH_OPACITY}"/>` : "",
-    icon(d.icon, { x: DEST_PAD, y: (DEST_H - DEST_ICON) / 2, size: DEST_ICON, color: d.isPicked ? p.hi : p.lo }),
-    text({ ...DEST_LABEL, x: DEST_LABEL_X, y: DEST_BASELINE, fill: d.isPicked ? p.hi : p.mid, text: d.label }),
-    text({ ...PATH, ...pathSpec, fill: d.isPicked ? p.mid : p.lo, text: fit(d.path, room, PATH) })
+    "",
+    icon(d.icon, { x: DEST_PAD, y: (DEST_H - DEST_ICON) / 2, size: DEST_ICON, color: p.lo }),
+    text({ ...DEST_LABEL, x: DEST_LABEL_X, y: DEST_BASELINE, fill: p.mid, text: d.label }),
+    text({ ...PATH, ...pathSpec, fill: p.lo, text: fit(d.path, room, PATH) })
   ];
   return { source: doc({ width, height }, parts.join("")), height };
-}
-
-const STILL = "<style>*{animation:none!important;transition:none!important}</style>";
-const stillSource = (source) => source.replace(/<\/svg>\s*$/, `${STILL}</svg>`);
-function still(ui, drawing) {
-  if (drawing.type !== "Svg")
-    return drawing;
-  const { Svg } = ui;
-  const { key, source, alt, width, height } = drawing.props;
-  return h(Svg, {
-    key,
-    source: stillSource(source),
-    alt,
-    width,
-    height
-  });
-}
-function PictureRow(ui, o) {
-  const { Box, Button } = ui;
-  const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
-  return h(Box, {
-    key: o.box,
-    flexDirection: "column",
-    alignItems: "flex-start"
-  }, still(ui, o.drawing), h(Button, {
-    key: o.key,
-    label: o.label,
-    plain: true,
-    ...hotkey,
-    onPress: o.onPress
-  }));
 }
 
 const PX_PER_COLUMN$1 = 8;
@@ -398,9 +366,8 @@ const stacksAt = (c, width) => isStackedAt(["project", "global"].map((scope) => 
 function destDesktop(ui, c, d) {
   const { scope } = d;
   const label = words().rowLabel[scope];
-  const art = destSvg(d.width, { icon: ROW_ICONS[scope], label, path: c.paths[scope], isPicked: c.picked === scope, isStacked: d.isStacked }, d.p);
-  const drawing = ui.Svg({ source: art.source, alt: `${label}: ${c.paths[scope]}`, width: d.width, height: art.height });
-  return PictureRow(ui, { box: `dest-${scope}:${c.l.id}`, key: `pick-${scope}:${c.l.id}`, label, drawing, onPress: () => c.on.pick(scope) });
+  const art = destSvg(d.width, { icon: ROW_ICONS[scope], label, path: c.paths[scope], isPicked: false, isStacked: d.isStacked }, d.p);
+  return ui.Box({ key: `dest-${scope}:${c.l.id}`, children: [ui.Svg({ source: art.source, alt: `${label}: ${c.paths[scope]}`, width: d.width, height: art.height })] });
 }
 const shell = (ui, p, children) => ui.Box({
   key: "reflect:card",
@@ -754,19 +721,22 @@ function wireCommands(on, d) {
   });
 }
 
-const HOME_LABEL = "← modz";
-function HomeButton(ui, onPress) {
-  const { Box, Button } = ui;
+const HOME_LABEL = "‹ modz";
+function HomeButton(ui, onPress, title) {
+  const { Box, Button, Text } = ui;
   return h(Box, {
     key: "modz-home-row",
-    flexDirection: "row"
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1
   }, h(Button, {
     key: "modz-home",
     label: HOME_LABEL,
     plain: true,
     dimColor: true,
     onPress
-  }));
+  }), null );
 }
 function withHome(ui, tree, onHome) {
   if (onHome === null)

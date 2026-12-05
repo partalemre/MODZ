@@ -100,5 +100,7 @@ declare module 'claude-code' {
     }
     // The MODZ main panel's open request this mod listens for (DESIGN.md §9); modz owns and writes it.
     modz: { open: { pane: string; at: number }; isOn: boolean; stage: { pane: string; at: number }; drawn: readonly string[] }
+    // The agents savvy-progress keeps, read for the couriers it recognised (hooks/plan-page.tsx outsideOfAgents).
+    'savvy-progress': { agents: unknown }
   }
 }

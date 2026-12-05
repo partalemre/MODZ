@@ -32,7 +32,7 @@ for (const surface of SURFACES) {
     await start($)
     await say($, w, SAID)
     // Each destination's button carries its name on both surfaces: a blank label is no press any more (kit/press.tsx).
-    const picks = ['This project only', 'All your projects']
+    const picks = surface === 'terminal' ? ['This project only', 'All your projects'] : []
     expect(await buttons($, surface)).toEqual([...picks, '[s]Save to this project', 'Save to all projects', 'Rewrite', "Don't save"])
     const ui = await mountOn($, surface)
     const card = JSON.stringify(await ui.drawn())
@@ -40,7 +40,7 @@ for (const surface of SURFACES) {
     expect(card).not.toMatch(TURKISH)
     await ui.unmount()
 
-    await pressOn($, surface, 'pick-global:')
+    await pressOn($, 'terminal', 'pick-global:')
     expect((await buttons($, surface)).filter(label => label.startsWith('['))).toEqual(['[s]Save to all projects'])
     await pressOn($, surface, 'save-project:')
     const saved = JSON.stringify(await (await mountOn($, surface)).drawn())

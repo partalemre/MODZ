@@ -81,7 +81,12 @@ export type Outside = {
   /** The courier's description without its `Sol:`/`Neon:` prefix. */
   task: string
   state: OutsideState
-  /** Where the worker writes its report, as an absolute path when the command allowed one. */
+  /**
+   * A recognised command (`codex exec`, a path ending `/agy`) ran in the courier's own calls. Until then the prefix
+   * only makes it a candidate: a run that ends unseen loses `outside` and reads as an ordinary helper.
+   */
+  isSeen?: boolean
+  /** The path the command itself names as output: Codex's `-o` file (its last message), Antigravity's report. */
   reportPath?: string
   /** Antigravity's conversation id. */
   conversationId?: string
@@ -187,17 +192,17 @@ export type Draft = {
   notice?: string
 }
 
+// The Agents page's collapse bar, its timeline and its folded finished list were removed on purpose in the 2026-12
+// redesign (one list, every finished row kept in view): their fields went with them.
 export type Panel = {
-  isCompact: boolean
-  /** The person's own press on the finished list; unset, it is open only once nothing runs. */
-  isDoneOpen?: boolean
   /** The agent whose work history is open. */
   selected?: string
   /** The agent whose every step is listed, in place of its latest few. */
   logOpen?: string
   /** The agent whose task text is shown whole rather than cut short. */
   briefOpen?: string
-  isTimelineHidden?: boolean
+  /** The agent whose report is shown whole rather than folded at its first blocks. */
+  reportOpen?: string
   draft?: Draft
   /** The quiet list of other chats (working or idle) is folded until the person opens it. */
   isChatsOpen?: boolean
@@ -278,6 +283,8 @@ declare module 'claude-code' {
       crewRow: string
       panel: Panel
       now: number
+      // `now` moved only when its minute did: the Agents pane follows this, so a running clock redraws it once a minute.
+      minute: number
       job: Job | null
       tasks: TrackedTask[]
       limit: LimitTrack | null

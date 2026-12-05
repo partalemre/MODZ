@@ -15,16 +15,17 @@ import { say } from './words'
 
 const done = { isRunning: false, isErrored: false, isInterrupted: false }
 
-const TABLE: Table = {
+// Built when drawn, so its header speaks the session's language.
+const table = (): Table => ({
   kind: 'table',
-  header: ['Skin', 'Accent', 'Time'],
+  header: galleryWords().tableHeader,
   align: ['left', 'left', 'right'],
   rows: [
     ['noir', '#f5f5f5', '41s'],
     ['tokyo-night', '#7aa2f7', '2.1s'],
     ['dracula', '#bd93f9', '340ms'],
   ],
-}
+})
 
 const CODE = ['// Rate limit per route, keyed by user', 'export function limit(route: string, perMinute = 60) {', '  return (used: number) => used < perMinute', '}'].join('\n')
 
@@ -64,7 +65,7 @@ function terminalSections(look: Look, width: number): Section[] {
     [words.diff, <Text color={palette.muted}>{words.diffNote}</Text>],
     [words.shell, <Text color={palette.muted}>{words.shellNote}</Text>],
     [words.code, <Text color={palette.muted}>{words.codeNote}</Text>],
-    [words.table, replyRows(look, { segments: [TABLE], maxWidth: width })],
+    [words.table, replyRows(look, { segments: [table()], maxWidth: width })],
     [words.spinner, spinnerRow(look, { word: look.skin.spinner[0] ?? 'Working', frame: 3, elapsedMs: 12_000 })],
   ]
 }
@@ -80,7 +81,7 @@ function desktopSections(look: Look, svg: SvgElement, width: number): Section[] 
       terminalCard(look, { Svg: svg, output: { stdout: '', stderr: 'error TS2322: Type string is not assignable to number', interrupted: false }, isErrored: true, columns: width }),
     ],
     [words.code, codeCard(look, { lang: 'ts', code: CODE, Svg: svg, columns: width })],
-    [words.table, replyRows(look, { segments: [TABLE], maxWidth: width, Svg: svg })],
+    [words.table, replyRows(look, { segments: [table()], maxWidth: width, Svg: svg })],
     [
       words.spinnerModes,
       desktopSpinnerRow(look, { Svg: svg, mode: 'thinking', text: words.busy.thinking }),

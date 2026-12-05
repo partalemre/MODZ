@@ -3721,6 +3721,7 @@ const EN = {
   code: "Code block card",
   codeNote: "Desktop only; the terminal keeps Claude Code’s own formatting (markdown).",
   table: "Table",
+  tableHeader: ["Look", "Accent", "Time"],
   spinner: "Busy words (spinner)",
   spinnerModes: "Busy words: thinking, running a tool, writing, waiting",
   busy: { thinking: "Thinking", tool: "Running pnpm test", responding: "Writing the reply", requesting: "Waiting for the model" },
@@ -3741,6 +3742,7 @@ const TR = {
   code: "Kod bloğu kartı",
   codeNote: "Yalnızca masaüstü; terminal Claude Code'un kendi biçimlendirmesini (markdown) korur.",
   table: "Tablo",
+  tableHeader: ["Görünüm", "Vurgu", "Süre"],
   spinner: "Meşgul sözcükleri (spinner)",
   spinnerModes: "Meşgul sözcükleri: düşünüyor, araç çalışıyor, yazıyor, bekliyor",
   busy: { thinking: "Düşünüyor", tool: "pnpm test çalışıyor", responding: "Yanıtı yazıyor", requesting: "Modeli bekliyor" },
@@ -3751,16 +3753,16 @@ const TR = {
 const galleryWords = () => pick$1({ en: EN, tr: TR });
 
 const done$1 = { isRunning: false, isErrored: false, isInterrupted: false };
-const TABLE = {
+const table = () => ({
   kind: "table",
-  header: ["Skin", "Accent", "Time"],
+  header: galleryWords().tableHeader,
   align: ["left", "left", "right"],
   rows: [
     ["noir", "#f5f5f5", "41s"],
     ["tokyo-night", "#7aa2f7", "2.1s"],
     ["dracula", "#bd93f9", "340ms"]
   ]
-};
+});
 const CODE = ["// Rate limit per route, keyed by user", "export function limit(route: string, perMinute = 60) {", "  return (used: number) => used < perMinute", "}"].join(`
 `);
 const DIFF = {
@@ -3795,7 +3797,7 @@ function terminalSections(look, width) {
     [words.code, h(Text, {
       color: palette.muted
     }, words.codeNote)],
-    [words.table, replyRows(look, { segments: [TABLE], maxWidth: width })],
+    [words.table, replyRows(look, { segments: [table()], maxWidth: width })],
     [words.spinner, spinnerRow(look, { word: look.skin.spinner[0] ?? "Working", frame: 3, elapsedMs: 12000 })]
   ];
 }
@@ -3810,7 +3812,7 @@ function desktopSections(look, svg, width) {
       terminalCard(look, { Svg: svg, output: { stdout: "", stderr: "error TS2322: Type string is not assignable to number", interrupted: false }, isErrored: true, columns: width })
     ],
     [words.code, codeCard(look, { lang: "ts", code: CODE, Svg: svg, columns: width })],
-    [words.table, replyRows(look, { segments: [TABLE], maxWidth: width, Svg: svg })],
+    [words.table, replyRows(look, { segments: [table()], maxWidth: width, Svg: svg })],
     [
       words.spinnerModes,
       desktopSpinnerRow(look, { Svg: svg, mode: "thinking", text: words.busy.thinking }),

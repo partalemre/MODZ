@@ -1603,7 +1603,7 @@ const EN$7 = {
   allOk: "Everything answered. If a panel is still empty, send this text to the mod author.",
   someFailed: "The lines marked ✗ are why a panel shows 0 or stays quiet. Send this text to the mod author."
 };
-const WORDS$5 = {
+const WORDS$6 = {
   en: EN$7,
   tr: {
     title: "MODZ sınaması: Claude Code bu sohbette neye cevap veriyor",
@@ -1622,7 +1622,7 @@ const WORDS$5 = {
 };
 const line$2 = (label, probe) => `${probe.isOk ? "✓" : "✗"} ${label}: ${probe.said}`;
 function checkText(facts) {
-  const w = pick$4(WORDS$5);
+  const w = pick$4(WORDS$6);
   const probes = [line$2(w.version, facts.version), line$2(w.surfaces, facts.surfaces), line$2(w.cost, facts.cost), line$2(w.model, facts.model)];
   const isAllOk = [facts.version, facts.surfaces, facts.cost, facts.model].every((probe) => probe.isOk);
   return [w.title, "", ...probes, `  ${w.system}: ${facts.system}`, `  ${w.mods}: ${facts.mods.join(", ") || w.none}`, "", isAllOk ? w.allOk : w.someFailed].join(`
@@ -1636,7 +1636,7 @@ async function modelProbe($) {
   return { isOk: false, said: reply.reason === "api-error" ? `${reply.reason} ${reply.status ?? ""} ${reply.error ?? ""}`.trim() : reply.reason };
 }
 async function checkFacts($, mods) {
-  const w = pick$4(WORDS$5);
+  const w = pick$4(WORDS$6);
   const [version, surfaces, cost, model, os] = await Promise.all([
     $.session.version().then((v) => ({ isOk: true, said: v.version }), failed),
     $.session.surfaces().then((list) => list.length > 0 ? { isOk: true, said: list.join(", ") } : { isOk: false, said: w.noSurface }, failed),
@@ -4278,7 +4278,7 @@ const TESTS = ["Running the tests", "Testleri çalıştırıyor"];
 const BUILD = ["Building the project", "Projeyi derliyor (çalışır hale getiriyor)"];
 const INSTALL = ["Installing the packages the project needs", "Projenin ihtiyaç duyduğu paketleri kuruyor"];
 const LINT = ["Checking the code against the style rules", "Kodun yazım kurallarına uyduğunu denetliyor"];
-const TYPES$1 = ["Checking the code for type errors", "Kodda tip hatası var mı diye denetliyor"];
+const TYPES$2 = ["Checking the code for type errors", "Kodda tip hatası var mı diye denetliyor"];
 const FORMAT = ["Tidying the code’s layout", "Kodun biçimini düzeltiyor"];
 const SCRIPT = ["Running a script[: {x}]", "Bir betik (küçük program) çalıştırıyor[: {x}]", "first"];
 const SHAPE = ["Tidying a command’s output", "Bir komutun çıktısını düzenliyor"];
@@ -4362,7 +4362,7 @@ const COMMANDS$1 = {
   screencapture: ["Taking a screenshot", "Ekran görüntüsü alıyor"],
   ffmpeg: ["Processing a video or sound file", "Bir video ya da ses dosyasını işliyor"],
   osascript: ["Driving a Mac app with a script", "Bir Mac uygulamasını betikle yönetiyor"],
-  tsc: TYPES$1,
+  tsc: TYPES$2,
   eslint: LINT,
   biome: LINT,
   ruff: LINT,
@@ -4462,8 +4462,8 @@ const PACKAGE = {
     start: ["Starting the app", "Uygulamayı başlatıyor"],
     serve: ["Starting the app", "Uygulamayı başlatıyor"],
     lint: LINT,
-    typecheck: TYPES$1,
-    "type-check": TYPES$1,
+    typecheck: TYPES$2,
+    "type-check": TYPES$2,
     check: LINT,
     format: FORMAT,
     publish: ["Publishing the package for everyone", "Paketi herkesin kullanımına yayımlıyor"]
@@ -4751,7 +4751,7 @@ const KIND_ICON = {
   plan: "list",
   service: "plug"
 };
-const WORDS$4 = {
+const WORDS$5 = {
   read: ["look", "inceleme"],
   search: ["search", "arama"],
   edit: ["change", "değişiklik"],
@@ -4768,7 +4768,7 @@ const WORDS$4 = {
   plan: ["plan", "plan"],
   service: ["connected service", "bağlı servis"]
 };
-const kindWord = (kind, lang) => WORDS$4[kind][lang === "tr" ? 1 : 0];
+const kindWord = (kind, lang) => WORDS$5[kind][lang === "tr" ? 1 : 0];
 const TOOL_KIND = {
   Read: "read",
   NotebookRead: "read",
@@ -5757,6 +5757,7 @@ const en = {
   stripTokens: "tokens",
   stripTime: "working time",
   rowDoing: { read: "reading", search: "searching", edit: "writing", run: "running a command", test: "checking", save: "saving a version", web: "on the internet", message: "sending word", agent: "leading agents", wait: "waiting", other: "thinking" },
+  trades: { read: "reading", write: "writing", search: "searching", scout: "exploring", build: "coding", run: "commands", test: "checking", ship: "saving and sending", web: "web research", radio: "messaging", lead: "team lead", plan: "planning", review: "review", design: "design", guard: "security", cook: "general work" },
   rowStep: (done, total) => `step ${done}/${total}`,
   rowPlan: (at, of, subject) => `Step ${at} of ${of}: ${subject}`,
   aboutWhy: "Why",
@@ -5940,6 +5941,7 @@ const ru = {
   stripTokens: "токены",
   stripTime: "время работы",
   rowDoing: { read: "читает", search: "ищет", edit: "пишет", run: "выполняет команду", test: "проверяет", save: "сохраняет версию", web: "в интернете", message: "передаёт сообщение", agent: "ведёт агентов", wait: "ждёт", other: "думает" },
+  trades: { read: "чтение", write: "тексты", search: "поиск", scout: "разведка", build: "код", run: "команды", test: "проверка", ship: "сохранение и отправка", web: "поиск в интернете", radio: "связь", lead: "руководство", plan: "планирование", review: "разбор", design: "дизайн", guard: "безопасность", cook: "общая работа" },
   rowStep: (done, total) => `шаг ${done}/${total}`,
   rowPlan: (at, of, subject) => `Шаг ${at} из ${of}: ${subject}`,
   aboutWhy: "Зачем",
@@ -6142,6 +6144,7 @@ const tr = {
   stripTokens: "token",
   stripTime: "çalışma süresi",
   rowDoing: { read: "okuyor", search: "arıyor", edit: "yazıyor", run: "komut çalıştırıyor", test: "kontrol ediyor", save: "sürüm kaydediyor", web: "internette", message: "haber gönderiyor", agent: "ajan yönetiyor", wait: "bekliyor", other: "düşünüyor" },
+  trades: { read: "okuma", write: "belge yazımı", search: "arama", scout: "keşif", build: "kod yazımı", run: "komut çalıştırma", test: "kontrol", ship: "kaydetme ve gönderme", web: "internet araştırması", radio: "haberleşme", lead: "ekip yönetimi", plan: "planlama", review: "inceleme", design: "tasarım", guard: "güvenlik", cook: "genel iş" },
   rowStep: (done, total) => `adım ${done}/${total}`,
   rowPlan: (at, of, subject) => `Adım ${at}/${of}: ${subject}`,
   aboutWhy: "Neden",
@@ -6246,6 +6249,8 @@ const tr = {
 const STRINGS = { tr, en, ru };
 let lang = "en";
 const t = () => STRINGS[lang];
+const tradeWord = (a) => a.trade === undefined ? "" : t().trades[a.trade];
+const jobWord = (a) => a.trade === "cook" ? "" : tradeWord(a);
 const setLang$3 = (next) => {
   lang = next;
   setLang$4(next);
@@ -6336,6 +6341,125 @@ const lookOf$1 = (a) => {
     return { ...look, shell: OUTSIDE_SHELL[a.outside.worker], name: t().outside.badges[a.outside.worker] };
   return a.isMain === true ? { ...look, name: t().mainName } : look;
 };
+
+const fold = (text) => text.normalize("NFC").replace(/İ/g, "i").toLowerCase().replace(/ı/g, "i");
+const stems = (...list) => list.length === 0 ? /(?!)/ : new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.map((stem) => fold(stem).replace(/\$$/, "(?![\\p{L}\\p{N}])")).join("|")})`, "u");
+const WORDS$4 = [
+  ["guard", stems("secur", "güvenli", "vulnerab", "secret", "leak", "sızıntı", "sızdır", "cve$", "xss$", "csrf$", "sql injection", "prompt injection", "pentest", "exploit", "безопас", "уязвим"), stems(), stems("permission", "izin", "auth$", "gizli")],
+  [
+    "review",
+    stems("review", "denetle", "critique", "eleştir", "değerlendir", "assess", "рецензи", "ревью"),
+    stems("denetim", "audit", "verdict", "second opinion", "аудит"),
+    stems("incele", "look over")
+  ],
+  [
+    "test",
+    stems("verif", "doğrula", "validat", "sına", "провер"),
+    stems("test", "qa$", "e2e$", "smoke", "тест"),
+    stems("check$", "checks$", "checking$", "kontrol", "lint$", "typecheck")
+  ],
+  [
+    "design",
+    stems("design", "redesign", "restyle", "tasarla", "дизайн"),
+    stems("tasarım", "ui$", "ux$", "css$", "style", "svg$", "icon", "ikon", "layout", "animat", "animasyon", "hareket", "motion", "görsel", "visual", "logo", "mockup", "figma", "arayüz", "renk", "colou?r", "font", "çerçeve"),
+    stems("theme$", "tema$", "stil$", "card", "kart")
+  ],
+  [
+    "web",
+    stems("browse", "web$", "internet", "online", "website", "tarayıcı", "интернет"),
+    stems("google", "reddit", "youtube", "сайт"),
+    stems("fetch", "url$", "site$")
+  ],
+  [
+    "ship",
+    stems("commit", "publish", "yayınla", "merge", "ship$", "teslim et", "опублик", "коммит"),
+    stems("pull request", "pr$", "release", "sürüm", "deploy", "деплой", "релиз"),
+    stems("push")
+  ],
+  [
+    "radio",
+    stems("notify", "bildir(?!im)", "reply", "yanıtla", "cevapla", "relay", "haber ver", "ilet", "сообщи"),
+    stems("message", "mesaj", "mail", "e-posta", "eposta", "slack", "courier", "kurye", "сообщ"),
+    stems("send", "gönder", "tell$", "söyle")
+  ],
+  ["lead", stems("coordinat", "koordin", "orchestrat", "delegat", "devret", "координ"), stems(), stems()],
+  ["plan", stems("planla", "спланир"), stems("architect", "mimari", "spec$", "specification", "roadmap", "yol harita", "görev listesi", "task list", "breakdown", "strateg"), stems("plan", "план")],
+  ["write", stems("belgele"), stems("readme", "changelog", "release notes", "sürüm not", "docs$", "document", "belge", "rapor", "report", "makale", "article", "blog", "отчет", "отчёт", "документ"), stems("write", "yaz(?!ilim)", "draft", "taslak", "metin", "напиш")],
+  ["search", stems("find$", "finds$", "search", "analy[sz]", "analiz", "investigat", "debug", "research", "araştır", "исслед", "root cause", "kök neden", "bul$", "bulun", "bulup", "bulmak", "ara$", "arama", "hata ayıkla", "locate", "track down", "найд", "найт", "поиск", "отлад"), stems("bug$", "hata"), stems("why$", "neden$")],
+  [
+    "scout",
+    stems("explore", "exploration", "keşf", "keşif", "survey", "обзор"),
+    stems("map$", "overview", "genel bakış", "harita", "envanter", "inventory", "codebase", "kod taban"),
+    stems("repo$", "structure")
+  ],
+  [
+    "read",
+    stems("summar", "özetle", "expla", "açıkla", "объясн"),
+    stems("read$", "reading$", "oku", "özet", "study", "прочит", "читай"),
+    stems("incele", "look at", "bak$")
+  ],
+  [
+    "run",
+    stems("execute", "install", "kurulum", "compile", "derle", "запуст", "установ"),
+    stems("command", "komut", "script"),
+    stems("run$", "running$", "çalıştır", "kur$", "kurun")
+  ],
+  [
+    "build",
+    stems("implement", "fix", "refactor", "düzelt", "onar", "uygula(?!ma)", "geliştir", "kodla", "bağla", "wire$", "hook up", "исправ", "реализ"),
+    stems(),
+    stems("build$", "building$", "add$", "adds$", "ekle", "update", "güncelle", "change", "değiştir", "create", "oluştur", "make$", "yap(?!ay)", "remove", "delete", "migrat", "upgrade", "kaldır", "sil$", "silin", "silme", "rename", "taşı", "move$", "connect", "добав", "удал")
+  ]
+];
+const TIERS = [3, 2, 1];
+const TYPES$1 = [
+  ["review", /review|verifier/],
+  ["write", /documenter|writer/],
+  ["design", /^impeccable-|frontend-architect|ui-designer|ux-architect|designer/],
+  ["scout", /^explore$/],
+  ["plan", /^plan$|backend-architect|system-architect|planner/],
+  ["ship", /devops|deploy|release/],
+  ["guard", /secur/],
+  ["test", /quality-engineer|tester|^qa-/],
+  ["search", /root-cause|debugger/],
+  ["web", /research|web-fetch/],
+  ["lead", /coordinator|orchestrat/],
+  ["build", /builder/],
+  ["read", /^claude-code-guide$/]
+];
+const TYPE_POINTS = 100;
+const LABEL_SHARE = 2;
+const BRIEF_SHARE = 1 / (TIERS.reduce((sum, tier) => sum + tier, 0) + 1);
+const BRIEF_OPENING = 300;
+const LABEL$1 = /^\s*([^\s:]+(?:\s+[^\s:]+)?)\s*:\s*([\s\S]*)$/;
+function addWords(score, text, share) {
+  const folded = fold(text);
+  for (const [trade, ...tiers] of WORDS$4) {
+    const points = tiers.reduce((sum, words, i) => sum + (words.test(folded) ? TIERS[i] ?? 0 : 0), 0);
+    if (points)
+      score.set(trade, (score.get(trade) ?? 0) + points * share);
+  }
+}
+function tradeOfTask(who) {
+  const score = new Map;
+  const typed = TYPES$1.find(([, pattern]) => pattern.test(who.type.replace(/^.*:/, "").toLowerCase()))?.[0];
+  if (typed)
+    score.set(typed, TYPE_POINTS);
+  const [, label = "", rest = who.description] = LABEL$1.exec(who.description) ?? [];
+  addWords(score, label, LABEL_SHARE);
+  addWords(score, rest, 1);
+  addWords(score, (who.brief ?? "").slice(0, BRIEF_OPENING), BRIEF_SHARE);
+  return bestOf(score) ?? "cook";
+}
+function bestOf(score) {
+  let best;
+  let top = 0;
+  for (const [trade] of WORDS$4) {
+    if ((score.get(trade) ?? 0) > top)
+      [best, top] = [trade, score.get(trade) ?? 0];
+  }
+  return best;
+}
 
 const QUIET_MS$1 = 45000;
 const CODEX = /(?:^|[\s;&|(])(?:\S*\/)?codex\s+exec\b/;
@@ -6624,6 +6748,146 @@ function listedChats(chats) {
   return { chats: listed, more: chats.length - listed.length };
 }
 
+const INK$1 = "#1F1E1D";
+const stamp$1 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => [...row].forEach((ch, dx) => map[ch] && f([x + dx, y + dy, 1, 1], map[ch] ?? "", cls)));
+const eyesOf = (f, kind) => {
+  const isWide = kind === "wide";
+  const isTall = kind === "tall";
+  const y = isTall ? 11 : 12;
+  const h = isTall ? 3 : 2;
+  f([isWide ? 8 : 9, y, 2, h], INK$1);
+  if (kind === "wink")
+    f([19, 13, 3, 1], INK$1);
+  else
+    f([isWide ? 20 : 19, y, 2, h], INK$1);
+};
+const crabBody = (f, arm, look) => {
+  const c = look.shell;
+  f([7, 10, 16, 12], c);
+  f([3, 14, 4, 4], c);
+  f([23, 14 + (arm.front ?? 0), 4, 4], c, arm.cls);
+  if (arm.face)
+    arm.face.forEach((box) => f(box, INK$1));
+  else
+    eyesOf(f, look.eyes);
+  f([7, 22, 2, 4], c, "la");
+  f([17, 22, 2, 4], c, "la");
+  f([11, 22, 2, 4], c, "lb");
+  f([21, 22, 2, 4], c, "lb");
+};
+
+const WHITE = "#F4F3EE";
+const SHADE = "#D2D1C8";
+const EDGE$2 = "#B4B2A6";
+const WOOD = "#A0703F";
+const STEEL = { s: "#9AA1AB", h: "#D5DAE0", d: "#6E757F" };
+const GOWN = "#2B2A33";
+const BAND = "#70747D";
+const WORK_COLOR = {
+  read: "#7F77DD",
+  write: "#7F77DD",
+  test: "#1D9E75",
+  ship: "#D85A30",
+  radio: "#378ADD",
+  lead: "#2F4A7A",
+  plan: "#BA7517",
+  review: "#BA7517",
+  design: "#378ADD",
+  guard: "#3F6FB5"
+};
+const mortarboard = (f, t) => {
+  stamp$1(f, { x: 4, y: 3, rows: ["..........kk..........", ".....hhhhhhhhhhhh.....", "kkkkkkkkkkkkkkkkkkkkkk", "....kkkkkkkkkkkkkk....", "......dddddddddd......", ".....dddddddddddd.....", "....dddddddddddddd...."], map: { k: "#3D3B52", h: "#6A6890", d: "#2F2D40" } });
+  f([5, 6, 1, 2], t);
+  f([4, 8, 3, 2], t);
+};
+const WORK_COSTUMES = {
+  read: (f, t, look) => {
+    crabBody(f, {}, look);
+    mortarboard(f, t);
+    stamp$1(f, { x: 23, y: 8, rows: ["ttttttt", "twwtggt", "twgtggt", "twwtggt", "twgtggt", "ttttttt"], map: { t, w: WHITE, g: EDGE$2 } });
+    stamp$1(f, { x: 27, y: 9, rows: ["ww", "gw", "ww", "gw"], map: { w: WHITE, g: EDGE$2 }, cls: "pg" });
+  },
+  write: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    mortarboard(f, t);
+    stamp$1(f, { x: 23, y: 0, rows: [".....ww", "....www", "...wwwg", "...wwg.", "..wwg..", "..wg...", ".wg....", ".g.....", "k......", "k......"], map: { w: WHITE, g: EDGE$2, k: INK$1 }, cls: "it" });
+    stamp$1(f, { x: 0, y: 8, rows: ["ggggg", "gwwwg", "gwtwg", "gwwwg", "gwtwg", "ggggg"], map: { w: WHITE, g: EDGE$2, t } });
+  },
+  test: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$1(f, { x: 5, y: 3, rows: ["...o..oo...o..oo..o.", ".owwwwwwwwwwwwwwwwo.", "owwwowwwwwwwwwwowwwo", "owwwwwwwwwwwwwwwwwwo", "owowwwwwwwwwwwwwwowo", "owowwwwwwwwwwwwwwowo", "oo................oo", "o..................o"], map: { w: WHITE, o: EDGE$2 } });
+    stamp$1(f, { x: 7, y: 6, rows: [".ffffff..ffffff.", "kfccccfkkfccccfk", "kfccccfkkfccccfk", ".ffffff..ffffff."], map: { f: "#5B6470", c: "#A9D6F5", k: INK$1 } });
+    f([7, 18, 16, 4], WHITE);
+    f([7, 18, 1, 4], EDGE$2);
+    f([22, 18, 1, 4], EDGE$2);
+    f([14, 18, 2, 3], t);
+    stamp$1(f, { x: 23, y: 3, rows: ["..gg..", "..gg..", "..gg..", ".gllg.", "gllllg", "gllllg", "gggggg"], map: { g: "#B7C6D4", l: t }, cls: "it" });
+    f([25, 1, 1, 1], t, "bub");
+    f([27, 0, 1, 1], t, "bub");
+  },
+  ship: (f, t, look) => {
+    crabBody(f, { front: -4 }, look);
+    stamp$1(f, { x: 7, y: 1, rows: ["dddddddttddddddd", "bbbbbbbttbbbbbbb", "bbbbbbbttbbbbbbb", "bwwwwbbttbbbbbbb", "bwggwbbttbbbbbbb", "bwwwwbbttbbbbbbb", "bbbbbbbttbbbbbbb", "bbbbbbbttbbbbbbb", "dddddddddddddddd"], map: { b: "#D2A56C", d: "#A87B45", t, w: WHITE, g: SHADE }, cls: "box" });
+  },
+  radio: (f, t, look) => {
+    crabBody(f, {}, look);
+    stamp$1(f, { x: 5, y: 6, rows: [".....kkkkkkkkkk.....", "...kkk........kkk...", "..kk............kk..", ".kk..............kk.", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt"], map: { k: BAND, t } });
+    f([7, 14, 1, 2], BAND);
+    f([8, 16, 2, 1], BAND);
+    f([10, 15, 2, 2], t);
+    f([20, 2, 1, 4], "#8E929A");
+    f([19, 0, 3, 2], t, "ant");
+    stamp$1(f, { x: 23, y: 0, rows: ["s...", ".s..", ".s.s", "s..s", "...s"], map: { s: t }, cls: "sig" });
+  },
+  lead: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$1(f, { x: 5, y: 3, rows: ["....wwwwwwwwwwww....", "..wwwwwwwwwwwwwwww..", ".wwwwwwwwwwwwwwwwww.", ".wwwwwwwwyywwwwwwww.", "..nnnnnnnyynnnnnnn..", "..nnnnnnnnnnnnnnnn..", "kkkkkkkkkkkkkkkkkkkk"], map: { w: WHITE, n: t, y: "#F5C542", k: INK$1 } });
+    stamp$1(f, { x: 21, y: 3, rows: [".....ww", "...rrww", ".rrrrww", "krrrrww", "krrrrww", ".rrrrww", "...rrww", ".....ww"], map: { r: "#D8433B", w: WHITE, k: INK$1 }, cls: "it" });
+    stamp$1(f, { x: 28, y: 4, rows: ["s.", ".s", ".s", ".s", ".s", "s."], map: { s: "#D8433B" }, cls: "sig" });
+  },
+  plan: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$1(f, { x: 5, y: 5, rows: ["......gggggggggg....", "....gggggggggggggg..", "...ggghggghggghgggg.", "..ggggggggggggggggg.", "dddddddddddddddd...."], map: { g: "#8B8F98", h: "#B4B8C0", d: "#5E626B" } });
+    f([14, 4, 2, 1], t);
+    stamp$1(f, { x: 21, y: 2, rows: ["bbbbbbbbb", "bwwwwwbwb", "bwbbbwbwb", "bwbbbwwwb", "bwwwwwbbb", "bbbbbbbwb", "bbwwwwwwb", "bbbbbbbbb"], map: { b: "#2F6FD0", w: "#CFE3FF" }, cls: "it" });
+  },
+  review: (f, t, look) => {
+    crabBody(f, {}, look);
+    stamp$1(f, { x: 4, y: 4, rows: ["......oooooooooo......", "....oowwgwwgwwgwoo....", "...owgwwwgwwwwgwwgo...", "..owwwwwwwwwwwwwwwwo..", "..ogwwwwwwwwwwwwwwgo..", ".owwwwwwwwwwwwwwwwwwo.", ".ogw..............wgo.", ".oww..............wwo.", ".ogw..............wgo.", ".ooo..............ooo."], map: { w: WHITE, g: SHADE, o: EDGE$2 } });
+    f([7, 19, 16, 3], GOWN);
+    f([13, 18, 4, 2], WHITE);
+    f([14, 20, 2, 1], WHITE);
+    f([27, 8, 1, 7], WOOD, "it");
+    stamp$1(f, { x: 25, y: 5, rows: ["ddtdd", "ddtdd", "ddtdd"], map: { d: "#5A3519", t }, cls: "it" });
+  },
+  design: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$1(f, { x: 5, y: 2, rows: [".........d..........", ".........d..........", ".....rrrrrrrr.......", "..rrrrrrrrrrrrrr....", ".rrrrhhrrrrrrrrrrr..", "rrrrrrrrrrrrrrrrrrr.", "rrrrrrrrrrrrrrrrrr..", "..dddddddddddddddd.."], map: { r: "#C8455A", h: "#E57A8B", d: "#8E2C3D" } });
+    stamp$1(f, { x: 23, y: 0, rows: ["....tt.", "...ttt.", "...ss..", "...h...", "..hh...", "..h....", ".hh....", ".h.....", ".h.....", ".h....."], map: { t, s: "#C9CCD2", h: WOOD }, cls: "it" });
+    stamp$1(f, { x: 0, y: 9, rows: [".pppp.", "pypprp", "pp..pp", "pbpptp", ".pppp."], map: { p: "#D9B382", y: "#F5C542", r: "#D8433B", b: "#378ADD", t } });
+  },
+  guard: (f, t, look) => {
+    crabBody(f, {}, look);
+    stamp$1(f, { x: 6, y: 0, rows: ["........rrr.......", ".......rrrrr......", ".......rrrrrrr....", "....ssssrrrsss....", "..sshsssssssssss..", ".sshssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".yyyyyyyyyyyyyyyy.", "ss..............sd", "ss..............sd", "ss..............sd", "s................d"], map: { ...STEEL, r: t, y: "#F5C542" } });
+    stamp$1(f, { x: 0, y: 10, rows: ["ddddddd", "dtttttd", "dtwwwtd", "dtwwwtd", "dttwttd", "dttwttd", ".dtttd.", "..dtd..", "...d..."], map: { d: STEEL.d, t, w: WHITE }, cls: "sh" });
+  }
+};
+const WORK_CSS = `.c-read:is(.run,.act) .pg{transform-origin:0 50%;animation:leaf 1s ease-in-out infinite}
+@keyframes leaf{40%,60%{transform:scaleX(.15)}}
+.c-write:is(.run,.act) .it{transform-origin:15% 100%;animation:pen .5s ease-in-out infinite}
+@keyframes pen{50%{transform:rotate(-9deg)}}
+.c-test:is(.run,.act) .it{transform-origin:50% 100%;animation:pen 1s ease-in-out infinite}
+.c-test:is(.run,.act) .bub{animation:fizz 1s ease-out infinite}
+@keyframes fizz{0%{opacity:0;transform:translateY(2px)}40%{opacity:1}100%{opacity:0;transform:translateY(-2px)}}
+.c-ship:is(.run,.act) .box{animation:float 1s ease-in-out infinite}
+.c-radio:is(.run,.act) .ant{animation:blink 1s steps(1) infinite}
+:is(.c-radio,.c-lead):is(.run,.act) .sig{animation:blink .5s steps(1) infinite -.25s}
+:is(.c-lead,.c-plan):is(.run,.act) .it{transform-origin:0 100%;animation:tilt 1s ease-in-out infinite}
+.c-review:is(.run,.act) .it{transform-origin:50% 100%;animation:fence .5s ease-in-out infinite}
+.c-design:is(.run,.act) .it{transform-origin:15% 100%;animation:fence .5s ease-in-out infinite}
+.c-guard:is(.run,.act) .sh{animation:float 1s ease-in-out infinite}
+`;
+
 const TIER_COLOR = {
   fable: "#7F77DD",
   heavy: "#D85A30",
@@ -6654,61 +6918,40 @@ const savvyTierOf = (type) => {
 };
 const effortTierOf = (effort = "") => Object.hasOwn(EFFORT_TIER, effort) ? EFFORT_TIER[effort] ?? null : null;
 const tierOf = (a) => savvyTierOf(a.type) ?? effortTierOf(a.effort) ?? "other";
-const costumeOf = (a) => savvyTierOf(a.type) ?? (a.type === "Explore" ? "explore" : tierOf(a));
+const TRADE_COSTUME = { search: "heavy", scout: "explore", build: "careful", run: "light", web: "fable", cook: "medium" };
+const dressOf = (a) => {
+  if (a.trade === undefined)
+    return { costume: "other" };
+  const tier = tierOf(a);
+  return { costume: TRADE_COSTUME[a.trade] ?? a.trade, accent: tier === "other" ? undefined : colorOf$1(tier) };
+};
 const effortWord = (effort = "") => t().efforts[effort] ?? effort;
 const plannedTierOf = (tier) => Object.hasOwn(TIER_MODEL, tier) ? tier : "other";
 
-const INK$1 = "#1F1E1D";
-const stamp$1 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => [...row].forEach((ch, dx) => map[ch] && f([x + dx, y + dy, 1, 1], map[ch] ?? "", cls)));
-const eyesOf = (f, kind) => {
-  const isWide = kind === "wide";
-  const isTall = kind === "tall";
-  const y = isTall ? 11 : 12;
-  const h = isTall ? 3 : 2;
-  f([isWide ? 8 : 9, y, 2, h], INK$1);
-  if (kind === "wink")
-    f([19, 13, 3, 1], INK$1);
-  else
-    f([isWide ? 20 : 19, y, 2, h], INK$1);
-};
-const crabBody = (f, arm, look) => {
-  const c = look.shell;
-  f([7, 10, 16, 12], c);
-  f([3, 14, 4, 4], c);
-  f([23, 14 + (arm.front ?? 0), 4, 4], c, arm.cls);
-  if (arm.face)
-    arm.face.forEach((box) => f(box, INK$1));
-  else
-    eyesOf(f, look.eyes);
-  f([7, 22, 2, 4], c, "la");
-  f([17, 22, 2, 4], c, "la");
-  f([11, 22, 2, 4], c, "lb");
-  f([21, 22, 2, 4], c, "lb");
-};
 const CRAB_CSS = `<style>
 .run .la{animation:st .5s steps(1) infinite}.run .lb{animation:st .5s steps(1) infinite -.25s}
 .run .bd{animation:bob .5s steps(1) infinite -.125s}
-.run g{transform-box:fill-box}
+:is(.run,.act) g{transform-box:fill-box}
 @keyframes st{50%{transform:translateY(-1px)}}@keyframes bob{50%{transform:translateY(1px)}}
-.c-fable.run{animation:float 1s ease-in-out infinite}
+.c-fable:is(.run,.act){animation:float 1s ease-in-out infinite}
 .c-fable.run .la,.c-fable.run .lb,.c-fable.run .bd{animation:none}
-.c-fable.run .ant{animation:blink 1s steps(1) infinite}
-.c-fable.run .star{animation:blink .5s steps(1) infinite -.25s}
+.c-fable:is(.run,.act) .ant{animation:blink 1s steps(1) infinite}
+.c-fable:is(.run,.act) .star{animation:blink .5s steps(1) infinite -.25s}
 @keyframes float{50%{transform:translateY(-2px)}}@keyframes blink{50%{opacity:.15}}
-.c-heavy.run .it{animation:scan 1s steps(1) infinite}
-.c-heavy.run .gl{animation:blink 1s steps(1) infinite -.5s}
+.c-heavy:is(.run,.act) .it{animation:scan 1s steps(1) infinite}
+.c-heavy:is(.run,.act) .gl{animation:blink 1s steps(1) infinite -.5s}
 @keyframes scan{25%{transform:translate(-1px,1px)}50%{transform:translate(-2px,2px)}75%{transform:translate(-1px,1px)}}
-.c-careful.run .it{transform-origin:100% 100%;animation:twist .5s ease-in-out infinite}
+.c-careful:is(.run,.act) .it{transform-origin:100% 100%;animation:twist .5s ease-in-out infinite}
 @keyframes twist{50%{transform:rotate(-35deg)}}
-.c-medium.run .pan{transform-origin:0 50%;animation:tilt 1s ease-in-out infinite}
-.c-medium.run .egg{animation:flip 1s ease-in-out infinite}
+.c-medium:is(.run,.act) .pan{transform-origin:0 50%;animation:tilt 1s ease-in-out infinite}
+.c-medium:is(.run,.act) .egg{animation:flip 1s ease-in-out infinite}
 @keyframes tilt{20%,40%{transform:rotate(-12deg)}}@keyframes flip{30%{transform:translateY(-5px) scaleY(-1)}60%{transform:translateY(0)}}
 .c-light.run .la{animation-duration:.25s}.c-light.run .lb{animation-duration:.25s;animation-delay:-.125s}
-.c-light.run .flag{transform-origin:0 50%;animation:wave .25s steps(1) infinite}
+.c-light:is(.run,.act) .flag{transform-origin:0 50%;animation:wave .25s steps(1) infinite}
 @keyframes wave{50%{transform:skewY(-12deg) scaleX(.85)}}
-.c-explore.run .it{transform-origin:50% 100%;animation:fence .5s ease-in-out infinite}
+.c-explore:is(.run,.act) .it{transform-origin:50% 100%;animation:fence .5s ease-in-out infinite}
 @keyframes fence{50%{transform:rotate(25deg)}}
-@media (prefers-reduced-motion: reduce){.run,.run g{animation:none!important}}
+${WORK_CSS}@media (prefers-reduced-motion: reduce){.run,.run g,.act,.act g{animation:none!important}}
 </style>`;
 const COSTUMES = {
   fable: (f, t, look) => {
@@ -6792,16 +7035,16 @@ const crab = (x, y, opts) => {
     groups.get(cls)?.push(`<rect x="${cx}" y="${cy}" width="${w}" height="${h}" fill="${c}"/>`);
   };
   const look = opts.look ?? lookAt(0);
-  const draw = COSTUMES[opts.costume] ?? ((g, _t, l) => crabBody(g, {}, l));
+  const draw = COSTUMES[opts.costume] ?? WORK_COSTUMES[opts.costume] ?? ((g, _t, l) => crabBody(g, {}, l));
   const mood = opts.mood;
   if (mood)
     moodBody(f, look, mood);
   else
-    draw(f, colorOf$1(opts.costume), look);
+    draw(f, opts.accent ?? WORK_COLOR[opts.costume] ?? colorOf$1(opts.costume), look);
   const group = (cls) => `<g class="${cls}">${(groups.get(cls) ?? []).join("")}</g>`;
   const props = [...groups.keys()].filter((k) => k !== "bd" && k !== "la" && k !== "lb");
   const body = `<g class="bd">${(groups.get("bd") ?? []).join("")}${props.map(group).join("")}</g>`;
-  const walk = opts.isWalking ? " run" : "";
+  const walk = opts.isWalking ? " run" : opts.isBusy ? " act" : "";
   return `<g transform="translate(${x},${y}) scale(${opts.scale ?? CRAB_SCALE$1})" opacity="${opts.isDim ? 0.45 : 1}" shape-rendering="crispEdges"><g class="c-${opts.costume}${walk}">${body}${group("la")}${group("lb")}</g></g>`;
 };
 
@@ -7751,10 +7994,11 @@ function markOf$1(ui, a, ctx, stuck) {
     return h(Text, {
       color: statusKey(a, stuck)
     }, GLYPH$1[a.status] ?? "●");
-  const crab = cardCrabSvg({ costume: costumeOf(a), look: lookOf$1(a) });
+  const crab = cardCrabSvg({ ...dressOf(a), look: lookOf$1(a) });
+  const alt = [lookOf$1(a).name, tradeWord(a)].filter(Boolean).join(" · ");
   return h(Box, {
     flexShrink: 0
-  }, picture$2(ui, { key: "crab", at: `crab-${a.id}`, pic: { source: crab, alt: lookOf$1(a).name, width: CARD_CRAB.w, height: CARD_CRAB.h } }));
+  }, picture$2(ui, { key: "crab", at: `crab-${a.id}`, pic: { source: crab, alt, width: CARD_CRAB.w, height: CARD_CRAB.h } }));
 }
 function nameLine(ui, a, ctx, stuck) {
   const { Box, Text } = ui;
@@ -7774,7 +8018,9 @@ function nameLine(ui, a, ctx, stuck) {
     minWidth: 0
   }, h(Text, {
     bold: true
-  }, lookOf$1(a).name), isLive && picture$2(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), a.outside ? outsideState(ui, a) : h(Text, {
+  }, lookOf$1(a).name), a.outside || jobWord(a) === "" ? null : h(Text, {
+    dimColor: true
+  }, `· ${jobWord(a)} ·`), isLive && picture$2(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), a.outside ? outsideState(ui, a) : h(Text, {
     color: statusKey(a, stuck)
   }, statusWord(a, stuck))), h(Box, {
     flexShrink: 0
@@ -7838,7 +8084,8 @@ function agentRow(ui, a, ctx) {
 function plannedRow(ui, p, ctx) {
   const { Box, Text } = ui;
   const tier = plannedTierOf(p.tier);
-  const crab = { source: crabSvg$1({ costume: tier, isDim: true }), alt: tier, width: CRAB$1.w, height: CRAB$1.h };
+  const trade = tradeOfTask({ type: "", description: p.title });
+  const crab = { source: crabSvg$1({ ...dressOf({ type: `savvy-${tier}`, trade }), isDim: true }), alt: `${t().trades[trade]} · ${tier}`, width: CRAB$1.w, height: CRAB$1.h };
   return h(Box, {
     key: `plan-${p.n}`,
     flexDirection: "row",

@@ -27,7 +27,7 @@ const SUMMARY_MAX_TOKENS = 500;
 const SUMMARY_LINES = 12;
 const SUMMARY_TIMEOUT_MS = 30000;
 const PREVIEW_LINES = 24;
-const HUB_DETAIL_MAX = 40;
+const HUB_DETAIL_MAX = 120;
 const NOTICE_PRIORITY = 3;
 const NOTICE_FOREVER = 0;
 const LOUDER_WAIT_MS = 10 * 60000;
@@ -140,8 +140,8 @@ const EN = {
   summarized: "with summary",
   plain: "no summary",
   ago: { now: "just now", m: (n) => `${n} min ago`, h: (n) => `${n} h ago` },
-  hubContext: (n) => `Memory ${n}%`,
-  hubReady: "note ready",
+  hubContext: (n) => `chat memory ${n}% full`,
+  hubReady: "note for the next chat ready",
   noteTitle: (stamp) => `Handoff · ${stamp}`,
   compactTitle: (stamp) => `Working notes · ${stamp}`,
   noteRepo: "Project",
@@ -214,8 +214,8 @@ const TR = {
   summarized: "özetli",
   plain: "özetsiz",
   ago: { now: "az önce", m: (n) => `${n} dk önce`, h: (n) => `${n} sa önce` },
-  hubContext: (n) => `Hafıza %${n}`,
-  hubReady: "not hazır",
+  hubContext: (n) => `sohbet hafızası %${n} dolu`,
+  hubReady: "sonraki sohbete not hazır",
   noteTitle: (stamp) => `Devir · ${stamp}`,
   compactTitle: (stamp) => `Çalışma notları · ${stamp}`,
   noteRepo: "Proje",

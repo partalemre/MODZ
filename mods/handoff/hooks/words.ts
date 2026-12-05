@@ -63,8 +63,8 @@ const EN = {
   plain: 'no summary',
   ago: { now: 'just now', m: (n: number) => `${n} min ago`, h: (n: number) => `${n} h ago` },
   // The hub line.
-  hubContext: (n: number) => `Memory ${n}%`,
-  hubReady: 'note ready',
+  hubContext: (n: number) => `chat memory ${n}% full`,
+  hubReady: 'note for the next chat ready',
   // The note itself.
   noteTitle: (stamp: string) => `Handoff · ${stamp}`,
   compactTitle: (stamp: string) => `Working notes · ${stamp}`,
@@ -142,8 +142,8 @@ const TR: Words = {
   summarized: 'özetli',
   plain: 'özetsiz',
   ago: { now: 'az önce', m: n => `${n} dk önce`, h: n => `${n} sa önce` },
-  hubContext: n => `Hafıza %${n}`,
-  hubReady: 'not hazır',
+  hubContext: n => `sohbet hafızası %${n} dolu`,
+  hubReady: 'sonraki sohbete not hazır',
   noteTitle: stamp => `Devir · ${stamp}`,
   compactTitle: stamp => `Çalışma notları · ${stamp}`,
   noteRepo: 'Proje',

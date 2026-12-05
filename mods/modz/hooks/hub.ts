@@ -25,7 +25,10 @@ export type HubEntry = {
   isGuest: boolean
 }
 
-export const SECTIONS: Section[] = ['work', 'safety', 'meter']
+export const SECTIONS: Section[] = ['work', 'safety', 'meter', 'upkeep']
+
+// The section drawn folded until the person opens it: the hub's own upkeep, seldom needed.
+export const FOLDED_SECTION: Section = 'upkeep'
 
 // The catalog is this mod's own second pane, a tab beside the hub.
 export const MODS_PANE = 'modz-mods'
@@ -42,22 +45,23 @@ export const HOLD_PANE = 'modz-hold'
 
 type EntryBase = Omit<HubEntry, 'title' | 'hint' | 'badge' | 'isGuest'> & { isBeta?: true }
 
+// Daily things first: the work, then what keeps it safe, then usage and settings; the hub's own upkeep last, folded.
 const BASES: EntryBase[] = [
+  { pane: 'plan', mod: 'plan-steps', icon: 'list', role: 'plan', section: 'work' },
   { pane: 'agents', mod: 'savvy-progress', icon: 'sparkle', role: 'run', section: 'work' },
   { pane: 'files', mod: 'filetree', icon: 'folder', role: 'read', section: 'work' },
-  { pane: 'plan', mod: 'plan-steps', icon: 'list', role: 'plan', section: 'work' },
-  { pane: 'transceiver', mod: 'transceiver', icon: 'bell', role: 'read', section: 'work', isBeta: true },
   { pane: 'replay', mod: 'replay-theater', icon: 'rewind', role: 'plan', section: 'work' },
+  { pane: 'transceiver', mod: 'transceiver', icon: 'bell', role: 'read', section: 'work', isBeta: true },
   { pane: 'tests', mod: 'test-badge', icon: 'check', role: 'ok', section: 'safety' },
   { pane: 'checkpoints', mod: 'checkpoint', icon: 'bookmark', role: 'ok', section: 'safety' },
   { pane: 'usage', mod: 'hud-pro', icon: 'gauge', role: 'warn', section: 'meter' },
   { pane: 'effort', mod: 'effort-router', icon: 'bolt', role: 'run', section: 'meter' },
   { pane: 'handoff', mod: 'handoff', icon: 'flag', role: 'plan', section: 'meter' },
   { pane: 'skins', mod: 'skins', icon: 'eye', role: 'edit', section: 'meter' },
-  { pane: MODS_PANE, mod: 'modz', icon: 'cube', role: 'edit', section: 'meter' },
-  { pane: LINKS_PANE, mod: LINKS_PANE, icon: 'plug', role: 'read', section: 'meter' },
-  { pane: WEIGHT_PANE, mod: WEIGHT_PANE, icon: 'trash', role: 'warn', section: 'meter' },
-  { pane: UPDATES_PANE, mod: UPDATES_PANE, icon: 'layers', role: 'ok', section: 'meter' },
+  { pane: MODS_PANE, mod: 'modz', icon: 'cube', role: 'edit', section: 'upkeep' },
+  { pane: LINKS_PANE, mod: LINKS_PANE, icon: 'plug', role: 'read', section: 'upkeep' },
+  { pane: WEIGHT_PANE, mod: WEIGHT_PANE, icon: 'trash', role: 'warn', section: 'upkeep' },
+  { pane: UPDATES_PANE, mod: UPDATES_PANE, icon: 'layers', role: 'ok', section: 'upkeep' },
 ]
 
 // The hub's own rows with their title and hint in the interface language, read when drawn.
@@ -77,7 +81,8 @@ function guestEntry(mod: string, card: HubCard): HubEntry {
 export const modsTitle = (): string => paneWords(MODS_PANE).title
 
 const TONES: HubTone[] = ['idle', 'live', 'ok', 'warn', 'bad']
-const DETAIL_MAX = 60
+// Words are drawn whole and wrap (DESIGN.md §10.5); the cap only keeps a runaway card from filling the pane.
+const DETAIL_MAX = 200
 const TITLE_MAX = 32
 const BADGE_MAX = 12
 // What `$.ui.open` admits as a pane id, so a row's keys stay well formed.

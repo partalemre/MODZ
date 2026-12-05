@@ -190,8 +190,8 @@ export type Strings = {
     wrote: (name: string) => string
     aiWrote: (name: string) => string
   }
-  /** The hub card's running count: "2 ajan", "2 running". */
-  hubCrew: (n: number) => string
+  /** The hub card's agents, each number with its verb: "1 ajan çalışıyor · 2 bitti"; `ended` 0 leaves its part out. */
+  hubCrew: (running: number, ended: number) => string
   liveCount: (n: number) => string
   endedCount: (n: number) => string
   plannedCount: (n: number) => string

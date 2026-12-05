@@ -134,7 +134,7 @@ const en = {
     wrote: (name) => `${name} wrote`,
     aiWrote: (name) => `${name}'s AI wrote`
   },
-  hubCrew: (n) => `${n} running`,
+  hubCrew: (running, ended) => `${running} ${running === 1 ? "agent" : "agents"} working${ended > 0 ? ` · ${ended} done` : ""}`,
   pct: (n) => `${n}%`,
   minutes: (n) => `${n} min`,
   seconds: (n) => `${n}s`,
@@ -304,7 +304,7 @@ const ru = {
     wrote: (name) => `${name} написал(а)`,
     aiWrote: (name) => `ИИ пользователя ${name} написал`
   },
-  hubCrew: (n) => `агентов: ${n}`,
+  hubCrew: (running, ended) => `работает агентов: ${running}${ended > 0 ? ` · готово: ${ended}` : ""}`,
   minutes: (n) => `${n} мин`,
   seconds: (n) => `${n} с`,
   hours: (n) => `${n} ч`,
@@ -483,7 +483,7 @@ const tr = {
     wrote: (name) => `${name} yazdı`,
     aiWrote: (name) => `${name} adlı kişinin yapay zekâsı yazdı`
   },
-  hubCrew: (n) => `${n} ajan`,
+  hubCrew: (running, ended) => `${running} ajan çalışıyor${ended > 0 ? ` · ${ended} bitti` : ""}`,
   pct: (n) => `%${n}`,
   minutes: (n) => `${n} dk`,
   seconds: (n) => `${n} sn`,
@@ -629,7 +629,7 @@ const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const toolName = (tool) => tool.startsWith("mcp__") ? tool.split("__").at(-1) || tool : tool;
 const lastSegments = (path) => path.split("/").filter(Boolean).slice(-2).join("/");
 const TARGET_KEYS = ["command", "pattern", "query", "description", "subject", "skill", "prompt"];
-const DETAIL_MAX$1 = 160;
+const DETAIL_MAX = 160;
 const PATH_DEPTH = 3;
 const aimOf = (input) => {
   const str = (key) => typeof input[key] === "string" ? String(input[key]).trim() : "";
@@ -651,7 +651,7 @@ function toolTarget(input) {
 }
 const toolDetail = (input) => {
   const aim = aimOf(input);
-  return clip$2(aim.path || aim.url || aim.text, DETAIL_MAX$1);
+  return clip$2(aim.path || aim.url || aim.text, DETAIL_MAX);
 };
 const shortPath = (path, depth = PATH_DEPTH) => {
   const parts = path.split("/").filter(Boolean);
@@ -2321,7 +2321,6 @@ function isSame(a, b) {
   return keys.every((key) => Object.prototype.hasOwnProperty.call(right, key) && isSame(left[key], right[key]));
 }
 
-const DETAIL_MAX = 40;
 const SEP = " · ";
 const isOwnOpen = (value) => typeof value === "object" && value !== null && value.pane === HUB_PANE;
 const toneOf$1 = (view) => {
@@ -2333,20 +2332,22 @@ const toneOf$1 = (view) => {
 };
 const hubDetailOf = (view, running, others = {}) => {
   const { waiting = 0, working = 0 } = others;
-  const crew = running > 0 ? `${SEP}${t().hubCrew(running)}` : "";
-  const jobPart = view ? `${view.label}${crew}` : "";
+  const jobPart = view ? jobWords(view, running) : "";
   const works = working > 0 ? t().chats.hubWorks(working) : "";
   const waits = waiting > 0 ? t().chats.hubWaits(waiting) : works;
-  if (!waits)
-    return clip$2(jobPart, DETAIL_MAX);
-  if (!view)
-    return clip$2(waits, DETAIL_MAX);
-  const room = DETAIL_MAX - waits.length - SEP.length;
-  const lead = jobPart.length <= room ? jobPart : clip$2(view.label, room);
-  return `${lead}${SEP}${waits}`;
+  return [jobPart, waits].filter(Boolean).join(SEP);
 };
+function jobWords(view, running) {
+  if (view.isFinished)
+    return view.label;
+  if (view.source !== "agents")
+    return running > 0 ? `${view.label}${SEP}${t().hubCrew(running, 0)}` : view.label;
+  const ended = view.done - view.failed;
+  const failed = view.failed > 0 ? `${SEP}${t().errors(view.failed)}` : "";
+  return `${t().hubCrew(view.active, ended)}${failed}`;
+}
 const LIVE_LINES = 3;
-const LABEL_MAX$1 = 48;
+const LABEL_MAX$1 = 160;
 const COST_MIN = 0.005;
 const hubLiveOf = (agents) => {
   const running = [...agents.filter((a) => isRunning(a) && isMain(a)), ...crewOf$1(agents).filter(isRunning)];

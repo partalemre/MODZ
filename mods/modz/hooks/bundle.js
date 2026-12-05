@@ -112,37 +112,37 @@ const upper$3 = (text) => text.toLocaleUpperCase(current$5);
 const count$2 = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const PANES = {
   en: {
-    agents: { title: "Agents", hint: "Agent status, progress and cost" },
-    files: { title: "Files", hint: "Files Claude touched" },
-    plan: { title: "Plan", hint: "The plan's steps" },
-    transceiver: { title: "Transceiver", hint: "Chat rooms with your team" },
+    agents: { title: "Agents", hint: "Helper agents: who does what, and what they found" },
+    files: { title: "Files", hint: "Files Claude read and changed" },
+    plan: { title: "Plan", hint: "The plan: where we are, what comes next" },
+    transceiver: { title: "Team rooms", hint: "Chat rooms with your team (Transceiver)" },
     tests: { title: "Tests", hint: "How the last test run went" },
     checkpoints: { title: "Restore points", hint: "Take back what a turn changed" },
-    replay: { title: "Replay", hint: "Watch what the last turn changed" },
-    usage: { title: "Usage", hint: "Allowance used and what it cost" },
+    replay: { title: "Watch last turn", hint: "Step through what the last turn changed in your files" },
+    usage: { title: "Usage", hint: "How much of your allowance is used, and the cost" },
     effort: { title: "Thinking level", hint: "How hard Claude thinks each turn" },
-    handoff: { title: "Handoff", hint: "A note for your next fresh chat" },
-    skins: { title: "Look", hint: "Looks and colors" },
-    "modz-mods": { title: "Mods", hint: "Every mod and whether it works" },
-    "modz-links": { title: "Connections", hint: "Outside tools: working, waiting or broken" },
-    "modz-weight": { title: "Dead weight", hint: "Installed, but you never use it" },
+    handoff: { title: "Note for the next chat", hint: "A summary carried into a fresh chat when this one fills up" },
+    skins: { title: "Look", hint: "Theme and colors" },
+    "modz-mods": { title: "Mods", hint: "Installed mods and whether they work" },
+    "modz-links": { title: "Tool connections", hint: "Outside tools (MCP): working, waiting or broken" },
+    "modz-weight": { title: "Unused add-ons", hint: "Installed plugins and skills you never use" },
     "modz-updates": { title: "Updates", hint: "New MODZ versions, by hand or automatic" }
   },
   tr: {
-    agents: { title: "Ajanlar", hint: "Ajanlar: durum, ilerleme, maliyet" },
-    files: { title: "Dosyalar", hint: "Claude'un dokunduğu dosyalar" },
-    plan: { title: "Plan", hint: "Planın adımları" },
-    transceiver: { title: "Transceiver", hint: "Arkadaşlarla sohbet odaları" },
+    agents: { title: "Ajanlar", hint: "Yardımcı ajanlar: kim ne yapıyor, ne buldu" },
+    files: { title: "Dosyalar", hint: "Claude'un okuduğu ve değiştirdiği dosyalar" },
+    plan: { title: "Plan", hint: "Plan: nerede kaldık, sırada ne var" },
+    transceiver: { title: "Ekip odaları", hint: "Ekibinle sohbet odaları (Transceiver)" },
     tests: { title: "Testler", hint: "Testlerin son sonucu" },
     checkpoints: { title: "Geri dönüş noktaları", hint: "Bir turun yaptıklarını geri al" },
-    replay: { title: "Tekrar", hint: "Son turun değiştirdiklerini izle" },
-    usage: { title: "Kullanım", hint: "Harcanan kullanım hakkı ve maliyet" },
+    replay: { title: "Son turu izle", hint: "Son turun dosyalarda değiştirdiklerini adım adım göster" },
+    usage: { title: "Kullanım", hint: "Kullanım hakkının ne kadarı gitti, maliyet" },
     effort: { title: "Düşünme düzeyi", hint: "Claude her turda ne kadar derin düşünüyor" },
-    handoff: { title: "Devir", hint: "Bir sonraki temiz sohbet için not" },
-    skins: { title: "Görünüm", hint: "Görünüm ve renkler" },
-    "modz-mods": { title: "Modlar", hint: "Tüm modlar ve çalışıp çalışmadıkları" },
-    "modz-links": { title: "Bağlantılar", hint: "Dış araçlar: çalışan, bekleyen, bozuk" },
-    "modz-weight": { title: "Ölü ağırlık", hint: "Kurulu ama hiç kullanmadıkların" },
+    handoff: { title: "Sonraki sohbete not", hint: "Sohbet dolunca yeni sohbete taşınan özet" },
+    skins: { title: "Görünüm", hint: "Tema ve renkler" },
+    "modz-mods": { title: "Modlar", hint: "Kurulu modlar ve çalışıp çalışmadıkları" },
+    "modz-links": { title: "Araç bağlantıları", hint: "Dış araçlar (MCP): çalışan, bekleyen, bozuk" },
+    "modz-weight": { title: "Kullanılmayan eklentiler", hint: "Kurulu ama hiç kullanmadığın eklenti ve beceriler" },
     "modz-updates": { title: "Güncellemeler", hint: "Yeni MODZ sürümleri: elle ya da otomatik" }
   }
 };
@@ -152,13 +152,14 @@ function paneWords(pane) {
 }
 const HUB = {
   en: {
-    sections: { work: "Work", safety: "Safety", meter: "Meters & settings" },
+    sections: { work: "Work", safety: "Safety", meter: "Usage & settings", upkeep: "Upkeep" },
     idleTitle: "All quiet",
     idleLine: "Agents, tests and plans show here when they move.",
     now: "Now",
+    attention: "Needs you",
+    folded: (n) => `▸ ${count$2(n, "row", "rows")}`,
     open: "Open",
     openPane: (title) => `Open ${title}`,
-    modsOn: (n) => `${count$2(n, "mod", "mods")} on`,
     unreadable: "the mod list could not be read",
     updateReady: "update ready",
     updateToast: "A new MODZ is out. Open Updates in the modz panel to get it.",
@@ -182,21 +183,23 @@ const HUB = {
       minutes: (n) => `${n}m`,
       hours: (h, m) => `${h}h ${String(m).padStart(2, "0")}m`
     },
-    firstRun: "Only the hub is installed. Each mod adds a row here.",
-    addMods: "Add mods",
+    firstRun: "Only this panel is installed so far. Every mod you install adds a row here.",
+    addMods: "See the mods to install",
+    toggle: "modz panel",
     helpTitle: "modz: commands and settings",
     helpHub: "/modz opens the hub · /modz help prints this list",
     helpNone: "No installed mod has a command or an option.",
     helpInstall: "Not installed:"
   },
   tr: {
-    sections: { work: "Çalışma", safety: "Güvence", meter: "Ölçüm ve ayarlar" },
+    sections: { work: "Çalışma", safety: "Güvence", meter: "Kullanım ve ayarlar", upkeep: "Bakım" },
     idleTitle: "Sakin",
     idleLine: "Ajan, test ya da plan hareketlenince burada görünür.",
     now: "Şu an",
+    attention: "Seni bekleyenler",
+    folded: (n) => `▸ ${n} satır`,
     open: "Aç",
     openPane: (title) => `${title} panelini aç`,
-    modsOn: (n) => `${n} mod açık`,
     unreadable: "mod listesi okunamadı",
     updateReady: "güncelleme var",
     updateToast: "MODZ'un yeni sürümü çıktı. Almak için modz panelinde Güncellemeler'i aç.",
@@ -220,8 +223,9 @@ const HUB = {
       minutes: (n) => `${n} dk`,
       hours: (h, m) => `${h} sa ${String(m).padStart(2, "0")} dk`
     },
-    firstRun: "Yalnızca ana panel kurulu. Her mod buraya bir satır ekler.",
-    addMods: "Mod ekle",
+    firstRun: "Şimdilik yalnız bu panel kurulu. Kurduğun her mod buraya bir satır ekler.",
+    addMods: "Kurulacak modları gör",
+    toggle: "modz paneli",
     helpTitle: "modz: komutlar ve ayarlar",
     helpHub: "/modz ana paneli açar · /modz help bu listeyi yazar",
     helpNone: "Kurulu hiçbir modun komutu ya da seçeneği yok.",
@@ -299,7 +303,8 @@ function placeLine(mod) {
   return `${mod.surfaces.map((surface) => words.surfaces[surface]).join(" · ")} · ${source}`;
 }
 
-const SECTIONS = ["work", "safety", "meter"];
+const SECTIONS = ["work", "safety", "meter", "upkeep"];
+const FOLDED_SECTION = "upkeep";
 const MODS_PANE = "modz-mods";
 const LINKS_PANE = "modz-links";
 const WEIGHT_PANE = "modz-weight";
@@ -307,21 +312,21 @@ const UPDATES_PANE = "modz-updates";
 const SIDE_PANES = [LINKS_PANE, WEIGHT_PANE, UPDATES_PANE];
 const HOLD_PANE = "modz-hold";
 const BASES = [
+  { pane: "plan", mod: "plan-steps", icon: "list", role: "plan", section: "work" },
   { pane: "agents", mod: "savvy-progress", icon: "sparkle", role: "run", section: "work" },
   { pane: "files", mod: "filetree", icon: "folder", role: "read", section: "work" },
-  { pane: "plan", mod: "plan-steps", icon: "list", role: "plan", section: "work" },
-  { pane: "transceiver", mod: "transceiver", icon: "bell", role: "read", section: "work", isBeta: true },
   { pane: "replay", mod: "replay-theater", icon: "rewind", role: "plan", section: "work" },
+  { pane: "transceiver", mod: "transceiver", icon: "bell", role: "read", section: "work", isBeta: true },
   { pane: "tests", mod: "test-badge", icon: "check", role: "ok", section: "safety" },
   { pane: "checkpoints", mod: "checkpoint", icon: "bookmark", role: "ok", section: "safety" },
   { pane: "usage", mod: "hud-pro", icon: "gauge", role: "warn", section: "meter" },
   { pane: "effort", mod: "effort-router", icon: "bolt", role: "run", section: "meter" },
   { pane: "handoff", mod: "handoff", icon: "flag", role: "plan", section: "meter" },
   { pane: "skins", mod: "skins", icon: "eye", role: "edit", section: "meter" },
-  { pane: MODS_PANE, mod: "modz", icon: "cube", role: "edit", section: "meter" },
-  { pane: LINKS_PANE, mod: LINKS_PANE, icon: "plug", role: "read", section: "meter" },
-  { pane: WEIGHT_PANE, mod: WEIGHT_PANE, icon: "trash", role: "warn", section: "meter" },
-  { pane: UPDATES_PANE, mod: UPDATES_PANE, icon: "layers", role: "ok", section: "meter" }
+  { pane: MODS_PANE, mod: "modz", icon: "cube", role: "edit", section: "upkeep" },
+  { pane: LINKS_PANE, mod: LINKS_PANE, icon: "plug", role: "read", section: "upkeep" },
+  { pane: WEIGHT_PANE, mod: WEIGHT_PANE, icon: "trash", role: "warn", section: "upkeep" },
+  { pane: UPDATES_PANE, mod: UPDATES_PANE, icon: "layers", role: "ok", section: "upkeep" }
 ];
 const entries = () => BASES.map(({ isBeta, ...base }) => ({ ...base, ...paneWords(base.pane), badge: isBeta ? badgeWord() : null, isGuest: false }));
 const KNOWN_MODS = new Set(BASES.map((base) => base.mod));
@@ -331,7 +336,7 @@ function guestEntry(mod, card) {
   return { pane: card.pane, mod, title: card.title ?? mod, hint: card.hint ?? "", icon, role: "edit", section, badge: card.badge ?? null, isGuest: true };
 }
 const TONES$2 = ["idle", "live", "ok", "warn", "bad"];
-const DETAIL_MAX = 60;
+const DETAIL_MAX = 200;
 const TITLE_MAX$1 = 32;
 const BADGE_MAX$1 = 12;
 const PANE_ID = /^[\w-]{1,64}$/;
@@ -375,7 +380,6 @@ function cardOf$2(value) {
   const named = Object.fromEntries(Object.entries(own).filter(([, v]) => v !== undefined));
   return { pane: card.pane, detail: card.detail.slice(0, DETAIL_MAX), tone: card.tone, at: Number(card.at) || 0, ...named };
 }
-const ROLE_OF_TONE = { idle: null, live: "run", ok: "ok", warn: "warn", bad: "danger" };
 const RANK$3 = { bad: 4, warn: 3, live: 2, ok: 1, idle: 0 };
 function presenceOf(market) {
   const listed = new Map(market.mods.map((mod) => [mod.name, mod.isEnabled]));
@@ -443,7 +447,6 @@ const paneOf = (value) => {
   return typeof pane === "string" && pane !== "" ? pane : null;
 };
 
-const USAGE_PANE = "usage";
 const SECOND$8 = 1000;
 const MINUTE_S$1 = 60;
 const HOUR_M = 60;
@@ -458,20 +461,19 @@ function elapsedText(ms) {
   const minutes = Math.floor(seconds / MINUTE_S$1);
   return minutes < HOUR_M ? ago.minutes(minutes) : ago.hours(Math.floor(minutes / HOUR_M), minutes % HOUR_M);
 }
-const RANK_BAD = 4;
-const RANK_WARN = 3;
-const RANK_LIVE = 2;
-const RANK_USAGE = 1;
+const LIVE_FIRST = ["plan", "agents"];
+const RANK_BAD = 0;
+const RANK_WARN = 1;
+const RANK_OTHER_LIVE = LIVE_FIRST.length;
+const needsYou = (card) => card.tone === "bad" || card.tone === "warn";
+const isRunning$1 = (card) => card.tone === "live" || card.live !== undefined;
 function rankOf$1(card) {
-  if (card.tone === "bad")
-    return RANK_BAD;
-  if (card.tone === "warn")
-    return RANK_WARN;
-  if (card.live !== undefined)
-    return RANK_LIVE;
-  return card.pane === USAGE_PANE ? RANK_USAGE : 0;
+  if (needsYou(card))
+    return card.tone === "bad" ? RANK_BAD : RANK_WARN;
+  const at = LIVE_FIRST.indexOf(card.pane);
+  return at === -1 ? RANK_OTHER_LIVE : at;
 }
-const isNow = (card) => card !== null && (card.detail !== "" || card.live !== undefined) && rankOf$1(card) > 0;
+const isNow = (card) => card !== null && (card.detail !== "" || card.live !== undefined) && (needsYou(card) || isRunning$1(card));
 function linesOf$1(card, now) {
   return (card.live?.lines ?? []).map((line) => {
     const ran = line.since === undefined ? undefined : elapsedText(now - line.since);
@@ -479,7 +481,9 @@ function linesOf$1(card, now) {
   });
 }
 function nowOf$2(rows, now) {
-  return rows.flatMap((row) => isNow(row.card) ? [{ row, lines: linesOf$1(row.card, now), more: row.card.live?.more ?? 0, rank: rankOf$1(row.card) }] : []).sort((a, b) => b.rank - a.rank).map(({ row, lines, more }) => ({ row, lines, more }));
+  const items = rows.flatMap((row) => isNow(row.card) ? [{ row, card: row.card }] : []);
+  const of = (wantsYou) => items.filter((item) => needsYou(item.card) === wantsYou).sort((a, b) => rankOf$1(a.card) - rankOf$1(b.card));
+  return [...of(false), ...of(true)].map(({ row, card }) => ({ row, lines: linesOf$1(card, now), more: card.live?.more ?? 0, needsYou: needsYou(card) }));
 }
 const hasRunningClock = (cards) => Object.values(cards).some((card) => card.live?.lines.some((line) => line.since !== undefined) === true);
 
@@ -572,10 +576,10 @@ const WEIGHT$1 = {
     how: "Copy a line and paste it into the message box to switch that plugin off. Your own skills are folders under ~/.claude/skills.",
     copy: "Copy",
     more: (n) => `+${n} more`,
-    none: "No dead weight: everything installed gets used.",
+    none: "No unused add-ons: everything installed gets used.",
     noneShort: "everything gets used",
     unread: "Not measured yet.",
-    count: (n, tokens) => `${n} unused · ~${short$2(tokens, ".", "k")} tokens`
+    count: (n, tokens) => `${n} plugins and skills unused · ~${short$2(tokens, ".", "k")} tokens in every chat`
   },
   tr: {
     lead: (days) => `${days} gündür kullanmadığın eklentiler ve beceriler. Claude her sohbette hepsinin tanıtımını okur.`,
@@ -588,10 +592,10 @@ const WEIGHT$1 = {
     how: "Bir satırı kopyalayıp mesaj kutusuna yapıştır; o eklenti kapanır. Kendi becerilerin ~/.claude/skills altındaki klasörlerdir.",
     copy: "Kopyala",
     more: (n) => `+${n} tane daha`,
-    none: "Ölü ağırlık yok: kurulu her şey kullanılıyor.",
+    none: "Kullanılmayan eklenti yok: kurulu her şey kullanılıyor.",
     noneShort: "her şey kullanılıyor",
     unread: "Henüz ölçülmedi.",
-    count: (n, tokens) => `${n} kullanılmıyor · ~${short$2(tokens, ",", " bin")} token`
+    count: (n, tokens) => `${n} eklenti ve beceri kullanılmıyor · her sohbette ~${short$2(tokens, ",", " bin")} token`
   }
 };
 const weightWords = () => pick$4(WEIGHT$1);
@@ -1193,8 +1197,7 @@ function group(ui, look, lines) {
   }, `${look.title} · ${lines.length}`), look.note === undefined ? null : h(Text, {
     dimColor: true
   }, look.note), lines.map((line) => h(Text, {
-    key: `${look.key}-${line}`,
-    wrap: "truncate"
+    key: `${look.key}-${line}`
   }, line)));
 }
 function linksBody(ui, links) {
@@ -1323,11 +1326,16 @@ function updatesBody(ui, view, updates) {
       rowGap: 1
     }, h(Text, null, updates.isAuto ? say.autoOn : say.autoOff), h(Box, {
       flexDirection: "row"
-    }, h(Button, {
-      key: "updates-auto",
-      label: updates.isAuto ? say.turnOff : say.turnOn,
-      variant: updates.isAuto ? "secondary" : "primary",
-      onPress: () => view.onAuto(!updates.isAuto)
+    }, updates.isAuto ? h(Button, {
+      key: "updates-auto-off",
+      label: say.turnOff,
+      variant: "secondary",
+      onPress: () => view.onAuto(false)
+    }) : h(Button, {
+      key: "updates-auto-on",
+      label: say.turnOn,
+      variant: "primary",
+      onPress: () => view.onAuto(true)
     })), view.isFailed ? h(Text, {
       color: "error"
     }, say.failed) : null),
@@ -1345,9 +1353,7 @@ function updatesBody(ui, view, updates) {
       label: say.copy,
       variant: "secondary",
       onPress: (press) => view.onCopy(commands, press)
-    }), h(Text, {
-      wrap: "truncate"
-    }, commands))) : null
+    }), h(Text, null, commands))) : null
   ].filter((one) => one !== null);
 }
 function updatesTree(ui, view) {
@@ -1553,7 +1559,6 @@ function wireCards(on) {
 }
 
 const TOGGLE_KEY = "modz-toggle";
-const TOGGLE_LABEL = "modz";
 const JOINT = " & ";
 const HUB_PANES = new Set([HUB_PANE, MODS_PANE, HOLD_PANE, ...SIDE_PANES]);
 function footerTree(ui, view) {
@@ -1567,7 +1572,7 @@ function footerTree(ui, view) {
     gap: 1
   }, ...labels, h(Button, {
     key: TOGGLE_KEY,
-    label: TOGGLE_LABEL,
+    label: hubWords().toggle,
     plain: true,
     dimColor: true,
     onPress: view.onPress
@@ -1665,6 +1670,722 @@ function helpText(market, commands) {
   const rest = installs.length === 0 ? [] : ["", words.helpInstall, ...installs.map((install) => `  ${install.command}`)];
   return [words.helpTitle, words.helpHub, "", ...body, ...rest].join(`
 `);
+}
+
+const LETTERS = {
+  M: ["X...X", "XX.XX", "X.X.X", "X.X.X", "X...X", "X...X", "X...X"],
+  O: [".XXX.", "X...X", "X...X", "X...X", "X...X", "X...X", ".XXX."],
+  D: ["XXXX.", "X...X", "X...X", "X...X", "X...X", "X...X", "XXXX."],
+  Z: ["XXXXX", "....X", "...X.", "..X..", ".X...", "X....", "XXXXX"],
+  m: [".....", ".....", "XX.X.", "X.X.X", "X.X.X", "X.X.X", "X.X.X"],
+  o: [".....", ".....", ".XXX.", "X...X", "X...X", "X...X", ".XXX."],
+  d: ["....X", "....X", ".XXXX", "X...X", "X...X", "X...X", ".XXXX"],
+  z: [".....", ".....", "XXXXX", "...X.", "..X..", ".X...", "XXXXX"]
+};
+const PIXEL_GLYPHS = {
+  sparkle: ["X.....X", "X.X.X.X", ".XXXXX.", "XXXXXXX", ".X.X.X."],
+  folder: ["XXX....", "XXXXXXX", "X.....X", "X.....X", "XXXXXXX"],
+  list: ["X.XXXXX", ".......", "X.XXXXX", ".......", "X.XXX.."],
+  bell: ["X.....X", ".X...X.", "..X.X..", "...X...", "...X...", "..XXX.."],
+  check: [".....XX", "....XX.", "XX.XX..", ".XXX...", "..X...."],
+  bookmark: ["XXXXX", "XXXXX", "XXXXX", "XX.XX", "X...X"],
+  rewind: ["..X..X", ".XX.XX", "XXXXXX", ".XX.XX", "..X..X"],
+  gauge: ["....X..", "..X.X..", "..X.X.X", "X.X.X.X", "X.X.X.X"],
+  bolt: ["...XX", "..XX.", ".XXXX", "..XX.", ".XX.."],
+  flag: ["...X...", "....X..", "XXXXXX.", "....X..", "...X..."],
+  eye: ["..XXX..", ".X...X.", "X..X..X", ".X...X.", "..XXX.."],
+  cube: ["XX.XX", "XX.XX", ".....", "XX.XX", "XX.XX"],
+  layers: ["..XXXXX", ".......", ".XXXXX.", ".......", "XXXXX.."],
+  star: ["...X...", "...X...", "XXXXXXX", "..XXX..", ".XX.XX."],
+  search: [".XXX...", "X...X..", "X...X..", "X...X..", ".XXXX..", "....XX.", ".....XX"],
+  pencil: [".....XX", "....XXX", "...XXX.", "..XXX..", ".XXX...", "XX.....", "X......"],
+  terminal: ["X......", ".X.....", "..X....", ".X.....", "X..XXXX"],
+  shield: ["XXXXXXX", "XXXXX.X", "X.XX.XX", "XX..XXX", ".XXXXX.", "..XXX..", "...X..."],
+  branch: ["X....X.", "X....X.", "X....X.", "X...X..", "XXXX...", "X......", "X......"],
+  trash: ["..XXX..", "XXXXXXX", ".......", ".X.X.X.", ".X.X.X.", ".X.X.X.", ".XXXXX."],
+  globe: ["..XXX..", ".X.X.X.", "X..X..X", "XXXXXXX", "X..X..X", ".X.X.X.", "..XXX.."],
+  clock: ["..XXX..", ".X...X.", "X..X..X", "X..XX.X", "X.....X", ".X...X.", "..XXX.."],
+  plug: [".X.X.", ".X.X.", "XXXXX", "XXXXX", ".XXX.", "..X..", "..X.."]
+};
+const FALLBACK = PIXEL_GLYPHS.cube;
+const ROUND = 0.22;
+const num$1 = (value) => String(Math.round(value * 100) / 100);
+function cells(grid, o, index = 0) {
+  const rects = grid.flatMap((row, r) => [...row].map((c, col) => c === "X" ? `<rect x="${num$1(o.x + col * o.pitch)}" y="${num$1(o.y + r * o.pitch)}" width="${o.cell}" height="${o.cell}" rx="${num$1(o.cell * ROUND)}"${o.cellAttrs?.({ row: r, col, index }) ?? ""}/>` : ""));
+  return `<g class="${o.className}">${rects.join("")}</g>`;
+}
+const sizeOf = (grid, pitch, cell) => ({
+  width: Math.max(...grid.map((row) => row.length)) * pitch - (pitch - cell),
+  height: grid.length * pitch - (pitch - cell)
+});
+function pixelGlyph(name, o) {
+  const grid = PIXEL_GLYPHS[name] ?? FALLBACK;
+  const size = sizeOf(grid, o.pitch, o.cell);
+  return cells(grid, { ...o, x: o.x + (o.box - size.width) / 2, y: o.y + (o.box - size.height) / 2 });
+}
+function pixelWord(word, o) {
+  let x = o.x;
+  const parts = [...word].map((letter, index) => {
+    const grid = LETTERS[letter] ?? LETTERS[letter.toUpperCase()] ?? LETTERS.M;
+    const svg = cells(grid, { ...o, x }, index);
+    x += sizeOf(grid, o.pitch, o.cell).width + o.gap;
+    return svg;
+  });
+  return { svg: parts.join(""), width: x - o.gap - o.x };
+}
+
+const DARK$5 = {
+  sheet: "#191917",
+  card: "#1F1F1C",
+  inset: "#171715",
+  line: "#2E2E2A",
+  strong: "#45443F",
+  track: "#34332F",
+  hi: "#F0EEE8",
+  mid: "#C2BEB4",
+  lo: "#8E8A80",
+  roles: {
+    read: { fg: "#7FB6E8", tint: "#1E2B37", line: "#2F4A63" },
+    edit: { fg: "#E58A5F", tint: "#38251D", line: "#6A3E2D" },
+    run: { fg: "#B19CF3", tint: "#29243D", line: "#4A3F75" },
+    ok: { fg: "#6FC593", tint: "#1B2F25", line: "#2F5A42" },
+    warn: { fg: "#E9B949", tint: "#332D19", line: "#66552A" },
+    danger: { fg: "#F2727F", tint: "#3B2023", line: "#74343C" },
+    plan: { fg: "#E07BC0", tint: "#351F2E", line: "#6B3A5C" }
+  }
+};
+const LIGHT$5 = {
+  sheet: "#F4F2EC",
+  card: "#FFFFFF",
+  inset: "#F6F4EF",
+  line: "#E4E0D6",
+  strong: "#CFC9BC",
+  track: "#ECE8DF",
+  hi: "#1C1B19",
+  mid: "#4F4B44",
+  lo: "#77726A",
+  roles: {
+    read: { fg: "#2464A0", tint: "#E7F0F9", line: "#B9D3EC" },
+    edit: { fg: "#A94A26", tint: "#FBEDE6", line: "#EFC6B4" },
+    run: { fg: "#6243C4", tint: "#F0ECFC", line: "#CFC3F3" },
+    ok: { fg: "#1F6E43", tint: "#E4F4EA", line: "#B5DEC4" },
+    warn: { fg: "#8A6000", tint: "#FBF2D9", line: "#EBD48F" },
+    danger: { fg: "#C0263A", tint: "#FCE8EA", line: "#F1B9C0" },
+    plan: { fg: "#A8337F", tint: "#FBE9F4", line: "#EDBFDC" }
+  }
+};
+const ROLE_NAMES$2 = ["read", "edit", "run", "ok", "warn", "danger", "plan"];
+const FONT$5 = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif`;
+const MONO$6 = `ui-monospace, 'SF Mono', Menlo, monospace`;
+function varsOf$2(palette) {
+  const base = ["sheet", "card", "inset", "line", "strong", "track", "hi", "mid", "lo"];
+  const neutral = base.map((key) => `--${key}:${palette[key]}`);
+  const roles = ROLE_NAMES$2.flatMap((name) => {
+    const role = palette.roles[name];
+    return [`--${name}:${role.fg}`, `--${name}-t:${role.tint}`, `--${name}-l:${role.line}`];
+  });
+  return [...neutral, ...roles].join(";");
+}
+function roleClasses() {
+  return ROLE_NAMES$2.map((name) => `.fg-${name}{fill:var(--${name})}.bg-${name}{fill:var(--${name}-t)}.st-${name}{stroke:var(--${name})}.ln-${name}{stroke:var(--${name}-l)}`).join("");
+}
+const TYPE_CSS = [
+  `text{font-family:${FONT$5}}`,
+  `.num{font-family:${MONO$6};font-variant-numeric:tabular-nums}`,
+  ".hi{fill:var(--hi)}.mid{fill:var(--mid)}.lo{fill:var(--lo)}",
+  ".eb{font-size:10.5px;font-weight:700;letter-spacing:.1em}",
+  ".hl{font-size:17px;font-weight:620}.ti{font-size:13px;font-weight:600}",
+  ".lb{font-size:12px;font-weight:500}.mi{font-size:10.5px;font-weight:500}.dp{font-size:24px;font-weight:650}",
+  ".card{fill:var(--card)}.inset{fill:var(--inset)}.track{fill:var(--track)}.line{stroke:var(--line)}.strong{stroke:var(--strong)}",
+  ".f-line{fill:var(--line)}.f-strong{fill:var(--strong)}.f-mid{fill:var(--mid)}"
+].join("");
+const MOTION_CSS$1 = ".breathe{animation:breathe 1.8s ease-in-out infinite}@keyframes breathe{50%{opacity:.45}}";
+const REDUCED$2 = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+function styleOf() {
+  const dark = varsOf$2(DARK$5);
+  return `<style>svg{${varsOf$2(LIGHT$5)}}svg.t-dark{${dark}}@media (prefers-color-scheme: dark){svg.t-auto{${dark}}}${TYPE_CSS}${roleClasses()}${MOTION_CSS$1}${REDUCED$2}</style>`;
+}
+const SCHEME$2 = { light: "light", dark: "dark", auto: "light dark" };
+function svgDoc$5(doc) {
+  const width = Math.round(doc.width);
+  const scheme = `:root{color-scheme:${SCHEME$2[doc.theme]}}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="t-${doc.theme}" width="${width}" height="${doc.height}" viewBox="0 0 ${width} ${doc.height}">${styleOf()}<style>${scheme}${doc.css ?? ""}</style>${doc.body}</svg>`;
+}
+function themeOf(value) {
+  const name = String(value ?? "").toLowerCase();
+  if (name.includes("light"))
+    return "light";
+  return name.includes("dark") ? "dark" : "auto";
+}
+
+const MARK$2 = { cell: 2, pitch: 2.4, gap: 4 };
+const MARK_ROWS = 7;
+const MARK_PAD = 2;
+const ICON$4 = { box: 16, cell: 2, pitch: 2.5 };
+const ICON_PAD = 2;
+const ICON_PX = ICON$4.box + ICON_PAD * 2;
+function hubMarkSvg(theme) {
+  const height = Math.round(MARK_ROWS * MARK$2.pitch + MARK_PAD * 2);
+  const mark = pixelWord("modz", { x: MARK_PAD, y: MARK_PAD, ...MARK$2, className: "fg-edit" });
+  const width = Math.ceil(mark.width + MARK_PAD * 2);
+  return { source: svgDoc$5({ width, height, theme, body: mark.svg }), alt: "modz", width, height };
+}
+const INK$1 = { live: "fg-edit", warn: "fg-warn", bad: "fg-danger" };
+function glyphInk(card) {
+  if (card === null || card.detail === "" && card.live === undefined)
+    return "f-mid";
+  return INK$1[card.tone] ?? "f-mid";
+}
+function hubIconSvg(spec) {
+  const size = ICON_PX;
+  const body = pixelGlyph(spec.icon, { x: ICON_PAD, y: ICON_PAD, ...ICON$4, className: glyphInk(spec.card) });
+  return { source: svgDoc$5({ width: size, height: size, theme: spec.theme, body }), alt: "", height: size };
+}
+
+const isFirstRun = (view) => !view.isEditing && view.hidden.length === 0 && view.rows.every((row) => row.entry.pane === MODS_PANE);
+function firstRun(ui, view) {
+  const { Box, Button, Text } = ui;
+  if (!isFirstRun(view))
+    return null;
+  const words = hubWords();
+  return h(Box, {
+    key: "first-run",
+    flexDirection: "column",
+    rowGap: 1
+  }, h(Text, null, words.firstRun), h(Box, {
+    flexDirection: "row"
+  }, h(Button, {
+    key: "add-mods",
+    label: words.addMods,
+    variant: "primary",
+    onPress: () => view.actions.onOpen(MODS_PANE)
+  })));
+}
+
+const TONE_COLOR = { bad: "error", warn: "warning" };
+function valueText$1(ui, opts) {
+  const { Text } = ui;
+  const color = TONE_COLOR[opts.tone];
+  return color === undefined ? h(Text, {
+    key: opts.key
+  }, opts.text) : h(Text, {
+    key: opts.key,
+    color
+  }, opts.text);
+}
+function nameLine(ui, view, row) {
+  const { Box, Button, Text } = ui;
+  const { pane, title, badge } = row.entry;
+  const name = view.isEditing ? h(Text, {
+    bold: true
+  }, title) : h(Button, {
+    key: `open-${pane}`,
+    label: title,
+    plain: true,
+    hover: { color: "claude" },
+    onPress: () => view.actions.onOpen(pane)
+  });
+  return h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, name, badge === null ? null : h(Text, {
+    dimColor: true
+  }, badge.toLocaleLowerCase()));
+}
+function rowBox(ui, view, opts) {
+  const { Box, Svg } = ui;
+  const { row } = opts;
+  const pane = row.entry.pane;
+  const icon = hubIconSvg({ icon: row.entry.icon, card: row.card, theme: view.theme });
+  return h(Box, {
+    key: `row-${pane}`,
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "flex-start"
+  }, h(Svg, {
+    key: `icon-${pane}`,
+    source: icon.source,
+    alt: icon.alt,
+    width: icon.height,
+    height: icon.height
+  }), h(Box, {
+    flexDirection: "column",
+    flexGrow: 1,
+    flexShrink: 1
+  }, nameLine(ui, view, row), opts.under), opts.controls ?? null);
+}
+function listedRow(ui, view, opts) {
+  const { Text } = ui;
+  const { row } = opts;
+  const pane = row.entry.pane;
+  const card = row.card;
+  const hint = row.entry.hint === "" ? null : h(Text, {
+    key: `hint-${pane}`,
+    dimColor: true
+  }, row.entry.hint);
+  const value = card === null || card.detail === "" ? null : valueText$1(ui, { key: `value-${pane}`, tone: card.tone, text: card.detail });
+  const controls = view.isEditing ? rowControls(ui, view, opts) : undefined;
+  return rowBox(ui, view, { row, under: [hint, value], controls });
+}
+function lineText(ui, opts) {
+  const { Text } = ui;
+  const { line } = opts;
+  return h(Text, {
+    key: opts.key
+  }, line.label, line.value === "" ? "" : h(Text, {
+    dimColor: true
+  }, ` · ${line.value}`));
+}
+function nowRow(ui, view, item) {
+  const { Text } = ui;
+  const { row } = item;
+  const pane = row.entry.pane;
+  const card = row.card;
+  const value = card === null || card.detail === "" ? null : valueText$1(ui, { key: `value-${pane}`, tone: card.tone, text: card.detail });
+  const lines = item.lines.map((line, i) => lineText(ui, { key: `now-${pane}-${i}`, line }));
+  const more = item.more > 0 ? [h(Text, {
+    key: `now-${pane}-more`,
+    dimColor: true
+  }, hubWords().more(item.more))] : [];
+  return rowBox(ui, view, { row, under: [value, ...lines, ...more] });
+}
+function heading(ui, opts) {
+  const { Text } = ui;
+  return h(Text, {
+    key: opts.key,
+    bold: true,
+    dimColor: true
+  }, opts.text);
+}
+function nowArea(ui, view) {
+  const { Box, Text } = ui;
+  const words = hubWords();
+  const now = nowRows(view);
+  if (view.isEditing)
+    return null;
+  const running = now.filter((item) => !item.needsYou);
+  const waiting = now.filter((item) => item.needsYou);
+  const calm = running.length === 0 ? [h(Text, {
+    key: "calm",
+    dimColor: true
+  }, `${words.idleTitle}. ${words.idleLine}`)] : [];
+  return [
+    h(Box, {
+      key: "now",
+      flexDirection: "column",
+      rowGap: 1
+    }, heading(ui, { key: "eyebrow-now", text: words.now }), calm, running.map((item) => nowRow(ui, view, item))),
+    waiting.length === 0 ? null : h(Box, {
+      key: "needs-you",
+      flexDirection: "column",
+      rowGap: 1
+    }, heading(ui, { key: "eyebrow-needs-you", text: words.attention }), waiting.map((item) => nowRow(ui, view, item)))
+  ];
+}
+function foldHeading(ui, view, group) {
+  const { Box, Button, Text } = ui;
+  const isOpen = view.isUpkeepOpen || view.isEditing;
+  return h(Box, {
+    key: `fold-row-${group.key}`,
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Button, {
+    key: `fold-${group.key}`,
+    label: group.label,
+    plain: true,
+    dimColor: true,
+    onPress: () => view.actions.onFold(!view.isUpkeepOpen)
+  }), h(Text, {
+    dimColor: true
+  }, isOpen ? "▾" : hubWords().folded(group.rows.length)));
+}
+function section(ui, view, group) {
+  const { Box } = ui;
+  const panes = group.isHiddenGroup ? null : group.rows.map((row) => row.entry.pane);
+  const isFolded = group.key === FOLDED_SECTION;
+  const isShut = isFolded && !view.isUpkeepOpen && !view.isEditing;
+  const head = isFolded ? foldHeading(ui, view, group) : heading(ui, { key: `eyebrow-${group.key}`, text: group.label });
+  return h(Box, {
+    key: `section-${group.key}`,
+    flexDirection: "column",
+    rowGap: 1
+  }, head, isShut ? null : group.rows.map((row) => listedRow(ui, view, { row, panes })));
+}
+function desktopTree$1(ui, view) {
+  const { Box, Svg, Text } = ui;
+  const mark = hubMarkSvg(view.theme);
+  return h(Box, {
+    flexDirection: "column",
+    rowGap: 2,
+    paddingX: 1
+  }, h(Box, {
+    key: "head",
+    flexDirection: "row",
+    columnGap: 2,
+    alignItems: "center"
+  }, h(Svg, {
+    key: "head",
+    source: mark.source,
+    alt: mark.alt,
+    width: mark.width,
+    height: mark.height
+  }), view.meta === "" ? null : h(Text, {
+    dimColor: true
+  }, view.meta)), nowArea(ui, view), groupsOf$2(view).map((group) => section(ui, view, group)), firstRun(ui, view), editBar(ui, view));
+}
+
+const linesOf = (item) => item.more > 0 ? [...item.lines, { label: hubWords().more(item.more), value: "" }] : item.lines;
+const GLYPH_COLOR = { live: "claude", warn: "warning", bad: "error" };
+function detailText(ui, tone, detail) {
+  const { Text } = ui;
+  return tone === "bad" ? h(Text, {
+    color: "error",
+    wrap: "truncate"
+  }, detail) : h(Text, {
+    dimColor: true,
+    wrap: "truncate"
+  }, detail);
+}
+function terminalGroup(ui, item, button) {
+  const { Box, Text } = ui;
+  const { entry, card } = item.row;
+  const tone = card?.tone ?? "idle";
+  const color = GLYPH_COLOR[tone];
+  return h(Box, {
+    key: `row-${entry.pane}`,
+    flexDirection: "column"
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1
+  }, color === undefined ? h(Text, {
+    dimColor: true
+  }, GLYPH$2[entry.icon]) : h(Text, {
+    color
+  }, GLYPH$2[entry.icon]), h(Text, {
+    bold: true
+  }, entry.title), detailText(ui, tone, card?.detail ?? ""), h(Box, {
+    flexGrow: 1
+  }), button(item.row)), linesOf(item).map((line, i) => h(Box, {
+    key: `now-${entry.pane}-${i}`,
+    flexDirection: "row",
+    columnGap: 1,
+    paddingLeft: 2
+  }, h(Text, {
+    wrap: "truncate"
+  }, line.label), h(Box, {
+    flexGrow: 1
+  }), h(Text, {
+    dimColor: true
+  }, line.value))));
+}
+function nowTerminal(ui, now, button) {
+  if (now.length === 0)
+    return null;
+  const { Box, Text } = ui;
+  const running = now.filter((item) => !item.needsYou);
+  const waiting = now.filter((item) => item.needsYou);
+  return [
+    running.length === 0 ? null : h(Box, {
+      key: "now",
+      flexDirection: "column"
+    }, h(Text, {
+      bold: true,
+      dimColor: true
+    }, hubWords().now), running.map((item) => terminalGroup(ui, item, button))),
+    waiting.length === 0 ? null : h(Box, {
+      key: "needs-you",
+      flexDirection: "column"
+    }, h(Text, {
+      bold: true,
+      dimColor: true
+    }, hubWords().attention), waiting.map((item) => terminalGroup(ui, item, button)))
+  ];
+}
+
+const inSection = (rows, section) => rows.filter((row) => row.entry.section === section);
+function rowControls(ui, view, opts) {
+  const { Box, Button } = ui;
+  const { row, panes } = opts;
+  const pane = row.entry.pane;
+  const words = hubWords();
+  const edge = (controls) => h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    flexShrink: 0
+  }, controls);
+  if (panes === null)
+    return edge(h(Button, {
+      key: `show-${pane}`,
+      label: words.show,
+      variant: "secondary",
+      onPress: () => view.actions.onHide({ pane, isHidden: false })
+    }));
+  const up = panes.indexOf(pane) > 0 ? [h(Button, {
+    key: `up-${pane}`,
+    label: words.up,
+    variant: "secondary",
+    onPress: () => view.actions.onMove({ pane, panes })
+  })] : [];
+  return edge([...up, h(Button, {
+    key: `hide-${pane}`,
+    label: words.hide,
+    variant: "secondary",
+    onPress: () => view.actions.onHide({ pane, isHidden: true })
+  })]);
+}
+function editBar(ui, view) {
+  const { Box, Button, Text } = ui;
+  const words = hubWords();
+  if (!view.isEditing) {
+    return h(Box, {
+      key: "edit",
+      flexDirection: "row",
+      alignItems: "center",
+      columnGap: 2
+    }, h(Box, {
+      flexGrow: 1
+    }), h(Button, {
+      key: "customize",
+      label: words.customize,
+      plain: true,
+      dimColor: true,
+      onPress: () => view.actions.onEdit(true)
+    }));
+  }
+  return h(Box, {
+    key: "edit",
+    flexDirection: "column",
+    rowGap: 1
+  }, h(Text, {
+    key: "edit-line",
+    dimColor: true
+  }, words.editLine), h(Box, {
+    key: "edit-buttons",
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Button, {
+    key: "customize-done",
+    label: words.done,
+    variant: "primary",
+    onPress: () => view.actions.onEdit(false)
+  }), h(Button, {
+    key: "customize-reset",
+    label: words.reset,
+    variant: "secondary",
+    onPress: () => view.actions.onReset()
+  })));
+}
+const nowRows = (view) => view.isEditing ? [] : view.now;
+function sectionRows(view) {
+  const lifted = new Set(nowRows(view).map((item) => item.row.entry.pane));
+  return view.rows.filter((row) => !lifted.has(row.entry.pane));
+}
+function groupsOf$2(view) {
+  const words = hubWords();
+  const rows = sectionRows(view);
+  const sections = SECTIONS.map((section) => ({ key: section, label: words.sections[section], rows: inSection(rows, section), isHiddenGroup: false }));
+  const hidden = view.isEditing && view.hidden.length > 0 ? [{ key: "hidden", label: words.hidden, rows: view.hidden, isHiddenGroup: true }] : [];
+  return [...sections, ...hidden].filter((group) => group.rows.length > 0);
+}
+function terminalButtons(ui, view, opts) {
+  const { Button } = ui;
+  const { row, panes } = opts;
+  const pane = row.entry.pane;
+  const words = hubWords();
+  if (panes === null)
+    return h(Button, {
+      key: `show-${pane}`,
+      label: words.show,
+      variant: "secondary",
+      onPress: () => view.actions.onHide({ pane, isHidden: false })
+    });
+  if (!view.isEditing) {
+    const hotkey = row.hotkey === null ? {} : { hotkey: row.hotkey };
+    return h(Button, {
+      key: `open-${pane}`,
+      label: words.open,
+      variant: "secondary",
+      ...hotkey,
+      onPress: () => view.actions.onOpen(pane)
+    });
+  }
+  const up = panes.indexOf(pane) > 0 ? [h(Button, {
+    key: `up-${pane}`,
+    label: words.up,
+    variant: "secondary",
+    onPress: () => view.actions.onMove({ pane, panes })
+  })] : [];
+  return [...up, h(Button, {
+    key: `hide-${pane}`,
+    label: words.hide,
+    variant: "secondary",
+    onPress: () => view.actions.onHide({ pane, isHidden: true })
+  })];
+}
+function terminalRow$3(ui, view, opts) {
+  const { Box, Text } = ui;
+  const { row } = opts;
+  const card = row.card;
+  const hasDetail = card !== null && card.detail !== "";
+  const glyphColor = hasDetail ? GLYPH_COLOR[card.tone] : undefined;
+  return h(Box, {
+    key: `row-${row.entry.pane}`,
+    flexDirection: "row",
+    columnGap: 1
+  }, glyphColor === undefined ? h(Text, {
+    dimColor: true
+  }, GLYPH$2[row.entry.icon]) : h(Text, {
+    color: glyphColor
+  }, GLYPH$2[row.entry.icon]), h(Text, {
+    bold: true
+  }, row.entry.title), row.entry.badge === null ? null : h(Text, {
+    color: "permission"
+  }, row.entry.badge), hasDetail ? detailText(ui, card.tone, card.detail) : h(Text, {
+    dimColor: true,
+    wrap: "truncate"
+  }, row.entry.hint), h(Box, {
+    flexGrow: 1
+  }), terminalButtons(ui, view, opts));
+}
+function terminalFold(ui, view, group) {
+  const { Box, Button, Text } = ui;
+  const isOpen = view.isUpkeepOpen || view.isEditing;
+  return h(Box, {
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Button, {
+    key: `fold-${group.key}`,
+    label: group.label,
+    plain: true,
+    dimColor: true,
+    onPress: () => view.actions.onFold(!view.isUpkeepOpen)
+  }), h(Text, {
+    dimColor: true
+  }, isOpen ? "▾" : hubWords().folded(group.rows.length)));
+}
+function terminalTree$1(ui, view) {
+  const { Box, Button, Text } = ui;
+  const now = nowRows(view);
+  const focus = view.focus;
+  const said = now.length > 0 ? null : focus;
+  const words = hubWords();
+  return h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 2
+  }, h(Text, {
+    color: "claude",
+    bold: true
+  }, "modz"), focus === null ? h(Text, {
+    dimColor: true
+  }, words.idleTitle) : null, said === null ? null : h(Text, {
+    dimColor: true
+  }, `${words.now} · ${said.row.entry.title}`), said === null ? null : detailText(ui, said.tone, said.row.card?.detail ?? ""), h(Box, {
+    flexGrow: 1
+  }), h(Text, {
+    dimColor: true
+  }, view.meta)), focus === null || view.isEditing ? null : h(Button, {
+    key: `open-focus-${focus.row.entry.pane}`,
+    label: words.openPane(focus.row.entry.title),
+    variant: "primary",
+    onPress: () => view.actions.onOpen(focus.row.entry.pane)
+  }), nowTerminal(ui, now, (row) => terminalButtons(ui, view, { row, panes: [] })), groupsOf$2(view).map((group) => {
+    const panes = group.isHiddenGroup ? null : group.rows.map((row) => row.entry.pane);
+    const isShut = group.key === FOLDED_SECTION && !view.isUpkeepOpen && !view.isEditing;
+    return h(Box, {
+      key: `section-${group.key}`,
+      flexDirection: "column"
+    }, group.key === FOLDED_SECTION ? terminalFold(ui, view, group) : h(Text, {
+      bold: true,
+      dimColor: true
+    }, group.label), isShut ? null : group.rows.map((row) => terminalRow$3(ui, view, { row, panes })));
+  }), firstRun(ui, view), editBar(ui, view));
+}
+function hubTree(ui, view) {
+  return view.surface === "desktop" && "Svg" in ui ? desktopTree$1(ui, view) : terminalTree$1(ui, view);
+}
+
+const ENGLISH = {
+  words: new Set("the a an and of to is are was were be been it its that which you your we they there their has have had will would can could should not but on at by our this these those than".split(" "))
+};
+const TURKISH = {
+  words: new Set("ve bir bu şu o da de ki ile için gibi daha çok ama veya ya mi mı mu mü ne var yok olan olarak değil kadar sonra önce her en ben sen biz siz".split(" ")),
+  letters: /[çğıöşü]/
+};
+const NAMED = [
+  { pattern: /^(en|english|ingilizce)\b/i, target: undefined },
+  { pattern: /^(tr|turkish|türkçe|turkce)\b/i, target: { name: "Turkish", profile: TURKISH } }
+];
+const MIN_WORDS = 30;
+const SAMPLE_CHARS = 4000;
+const PROSE_SHARE = 0.2;
+function targetOf$1(opts) {
+  if (typeof opts.setting === "string" && opts.setting.trim() !== "") {
+    const name = opts.setting.trim();
+    const named = NAMED.find((entry) => entry.pattern.test(name));
+    return named ? named.target : { name };
+  }
+  return opts.uiLang === "tr" ? { name: "Turkish", profile: TURKISH } : undefined;
+}
+const wordsOf$2 = (text) => text.slice(0, SAMPLE_CHARS).toLowerCase().match(/\p{L}+/gu) ?? [];
+function shareOf$1(words, profile) {
+  const hits = words.filter((word) => profile.words.has(word) || profile.letters?.test(word) === true).length;
+  return hits / words.length;
+}
+function needsReminder(opts) {
+  const words = wordsOf$2(opts.text);
+  if (words.length < MIN_WORDS || shareOf$1(words, ENGLISH) < PROSE_SHARE)
+    return false;
+  return opts.target.profile === undefined || shareOf$1(words, opts.target.profile) < PROSE_SHARE;
+}
+const reminderOf = (target) => `Reply in ${target.name}, the user's language; keep code, paths and identifiers as they are. ` + `Write each tool call's description in ${target.name} too, in plain words.`;
+const whyReminderOf = (target) => {
+  const language = target === undefined ? "the user's language" : target.name;
+  return `The person follows your work step by step and has never coded. Before each tool call or batch of calls, write ` + `one short sentence in ${language} (at most 15 words, no sizes or file lists) saying what you are about to do and why, in everyday words. ` + `Write each tool call's description the same way: what it does and what for. ` + `End the turn with a short summary they take in at a glance: at most four lines, each one fact (what you did, ` + `the result, what is left or needs them). When the work had three or more parts or used helper agents, put a ` + `small text tree above the summary: the job, its parts with ✓ or ✗, and who did each part.`;
+};
+
+let armed;
+async function languageSetting($) {
+  try {
+    return (await $.settings.read()).language;
+  } catch (cause) {
+    $.ui.log(`modz: the language setting could not be read: ${String(cause)}`, { to: "debug" });
+    return;
+  }
+}
+const MAIN = "main";
+const unasked = new Set;
+function wireLanguageKeeper(on, options) {
+  const keepsLanguage = options.keepReplyLanguage !== false;
+  const asksWhy = options.sayWhy === true;
+  if (!keepsLanguage && !asksWhy)
+    return;
+  on("turn.start", async ($, e, next) => {
+    const agentId = e.agentId;
+    if (asksWhy)
+      unasked.add(agentId ?? MAIN);
+    if (agentId === undefined)
+      armed = targetOf$1({ setting: await languageSetting($), uiLang: lang$1() });
+    return next(e);
+  });
+  on("tool.call", async (_$, e, next) => {
+    const result = await next(e);
+    if (next.origin.plugin !== "engine")
+      return result;
+    const why = asksWhy && unasked.delete(e.agentId ?? MAIN) ? [whyReminderOf(armed)] : [];
+    const target = armed;
+    const needsLanguage = keepsLanguage && target !== undefined && e.agentId === undefined && typeof result.text === "string" && needsReminder({ text: result.text, target });
+    if (needsLanguage)
+      armed = undefined;
+    const added = [...why, ...needsLanguage && target !== undefined ? [reminderOf(target)] : []];
+    if (added.length === 0 || result.deny !== undefined)
+      return result;
+    return { ...result, context: [...result.context ?? [], ...added] };
+  });
 }
 
 const CHARS = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" + "çğıİöşüÇĞÖŞÜâîû·…—–≈−×’“”‘€₺°→←↑↓✓✕•";
@@ -1990,107 +2711,22 @@ const RULES = {
   "m-wash": `.m-wash{fill:#8E8A80;opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.12}`,
   "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .2s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
 };
-const REDUCED$2 = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+const REDUCED$1 = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
 function motionCss(body) {
   const used = Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body));
-  return used.length === 0 ? "" : `${used.map((name) => RULES[name]).join("")}${REDUCED$2}`;
+  return used.length === 0 ? "" : `${used.map((name) => RULES[name]).join("")}${REDUCED$1}`;
 }
-const MOTION_CSS$1 = Object.values(RULES).join("");
+const MOTION_CSS = Object.values(RULES).join("");
 const isEntering = (cue) => cue.phase === "enter";
 function entering(body, cue, kind = "in") {
   if (!isEntering(cue))
     return body;
   return `<g class="m-${kind}" style="animation-delay:${cue.order * STAGGER_MS}ms">${body}</g>`;
 }
-const delayOf = (cue, step) => `animation-delay:${cue.order * STAGGER_MS + step}ms`;
 const FLASH = `<rect x="0" y="0" width="100%" height="100%" rx="10" fill="${SHEEN}" fill-opacity=".22" class="m-flash"/>`;
 const WASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-wash"/>';
 
-const DARK$5 = {
-  sheet: "#191917",
-  card: "#1F1F1C",
-  inset: "#171715",
-  line: "#2E2E2A",
-  strong: "#45443F",
-  track: "#34332F",
-  hi: "#F0EEE8",
-  mid: "#C2BEB4",
-  lo: "#8E8A80",
-  roles: {
-    read: { fg: "#7FB6E8", tint: "#1E2B37", line: "#2F4A63" },
-    edit: { fg: "#E58A5F", tint: "#38251D", line: "#6A3E2D" },
-    run: { fg: "#B19CF3", tint: "#29243D", line: "#4A3F75" },
-    ok: { fg: "#6FC593", tint: "#1B2F25", line: "#2F5A42" },
-    warn: { fg: "#E9B949", tint: "#332D19", line: "#66552A" },
-    danger: { fg: "#F2727F", tint: "#3B2023", line: "#74343C" },
-    plan: { fg: "#E07BC0", tint: "#351F2E", line: "#6B3A5C" }
-  }
-};
-const LIGHT$5 = {
-  sheet: "#F4F2EC",
-  card: "#FFFFFF",
-  inset: "#F6F4EF",
-  line: "#E4E0D6",
-  strong: "#CFC9BC",
-  track: "#ECE8DF",
-  hi: "#1C1B19",
-  mid: "#4F4B44",
-  lo: "#77726A",
-  roles: {
-    read: { fg: "#2464A0", tint: "#E7F0F9", line: "#B9D3EC" },
-    edit: { fg: "#A94A26", tint: "#FBEDE6", line: "#EFC6B4" },
-    run: { fg: "#6243C4", tint: "#F0ECFC", line: "#CFC3F3" },
-    ok: { fg: "#1F6E43", tint: "#E4F4EA", line: "#B5DEC4" },
-    warn: { fg: "#8A6000", tint: "#FBF2D9", line: "#EBD48F" },
-    danger: { fg: "#C0263A", tint: "#FCE8EA", line: "#F1B9C0" },
-    plan: { fg: "#A8337F", tint: "#FBE9F4", line: "#EDBFDC" }
-  }
-};
-const ROLE_NAMES$2 = ["read", "edit", "run", "ok", "warn", "danger", "plan"];
-const FONT$5 = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif`;
-const MONO$6 = `ui-monospace, 'SF Mono', Menlo, monospace`;
-function varsOf$2(palette) {
-  const base = ["sheet", "card", "inset", "line", "strong", "track", "hi", "mid", "lo"];
-  const neutral = base.map((key) => `--${key}:${palette[key]}`);
-  const roles = ROLE_NAMES$2.flatMap((name) => {
-    const role = palette.roles[name];
-    return [`--${name}:${role.fg}`, `--${name}-t:${role.tint}`, `--${name}-l:${role.line}`];
-  });
-  return [...neutral, ...roles].join(";");
-}
-function roleClasses() {
-  return ROLE_NAMES$2.map((name) => `.fg-${name}{fill:var(--${name})}.bg-${name}{fill:var(--${name}-t)}.st-${name}{stroke:var(--${name})}.ln-${name}{stroke:var(--${name}-l)}`).join("");
-}
-const TYPE_CSS = [
-  `text{font-family:${FONT$5}}`,
-  `.num{font-family:${MONO$6};font-variant-numeric:tabular-nums}`,
-  ".hi{fill:var(--hi)}.mid{fill:var(--mid)}.lo{fill:var(--lo)}",
-  ".eb{font-size:10.5px;font-weight:700;letter-spacing:.1em}",
-  ".hl{font-size:17px;font-weight:620}.ti{font-size:13px;font-weight:600}",
-  ".lb{font-size:12px;font-weight:500}.mi{font-size:10.5px;font-weight:500}.dp{font-size:24px;font-weight:650}",
-  ".card{fill:var(--card)}.inset{fill:var(--inset)}.track{fill:var(--track)}.line{stroke:var(--line)}.strong{stroke:var(--strong)}",
-  ".f-line{fill:var(--line)}.f-strong{fill:var(--strong)}.f-mid{fill:var(--mid)}"
-].join("");
-const MOTION_CSS = ".breathe{animation:breathe 1.8s ease-in-out infinite}@keyframes breathe{50%{opacity:.45}}";
-const REDUCED$1 = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
-function styleOf() {
-  const dark = varsOf$2(DARK$5);
-  return `<style>svg{${varsOf$2(LIGHT$5)}}svg.t-dark{${dark}}@media (prefers-color-scheme: dark){svg.t-auto{${dark}}}${TYPE_CSS}${roleClasses()}${MOTION_CSS}${REDUCED$1}</style>`;
-}
-const SCHEME$2 = { light: "light", dark: "dark", auto: "light dark" };
-function svgDoc$5(doc) {
-  const width = Math.round(doc.width);
-  const scheme = `:root{color-scheme:${SCHEME$2[doc.theme]}}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="t-${doc.theme}" width="${width}" height="${doc.height}" viewBox="0 0 ${width} ${doc.height}">${styleOf()}<style>${scheme}${doc.css ?? ""}</style>${doc.body}</svg>`;
-}
-function themeOf(value) {
-  const name = String(value ?? "").toLowerCase();
-  if (name.includes("light"))
-    return "light";
-  return name.includes("dark") ? "dark" : "auto";
-}
-
-const settled = (spec) => spec.cue === undefined ? svgDoc$5(spec) : svgDoc$5({ width: spec.width, height: spec.height, theme: spec.theme, body: entering(spec.body, spec.cue), css: MOTION_CSS$1 });
+const settled = (spec) => spec.cue === undefined ? svgDoc$5(spec) : svgDoc$5({ width: spec.width, height: spec.height, theme: spec.theme, body: entering(spec.body, spec.cue), css: MOTION_CSS });
 const HEAD$1 = 44;
 const GROUP = 28;
 const ROW$4 = 62;
@@ -2179,731 +2815,6 @@ function rowSvg$4(spec) {
   ].join("");
   const alt = `${[mod.name, versionText].filter(Boolean).join(" ")} · ${placeLine(mod)} · ${stateLabel(mod)} · ${mod.description}`;
   return { source: settled({ width, height: ROW$4, theme: spec.theme, body, cue: spec.cue }), alt, height: ROW$4 };
-}
-
-const LETTERS = {
-  M: ["X...X", "XX.XX", "X.X.X", "X.X.X", "X...X", "X...X", "X...X"],
-  O: [".XXX.", "X...X", "X...X", "X...X", "X...X", "X...X", ".XXX."],
-  D: ["XXXX.", "X...X", "X...X", "X...X", "X...X", "X...X", "XXXX."],
-  Z: ["XXXXX", "....X", "...X.", "..X..", ".X...", "X....", "XXXXX"],
-  m: [".....", ".....", "XX.X.", "X.X.X", "X.X.X", "X.X.X", "X.X.X"],
-  o: [".....", ".....", ".XXX.", "X...X", "X...X", "X...X", ".XXX."],
-  d: ["....X", "....X", ".XXXX", "X...X", "X...X", "X...X", ".XXXX"],
-  z: [".....", ".....", "XXXXX", "...X.", "..X..", ".X...", "XXXXX"]
-};
-const PIXEL_GLYPHS = {
-  sparkle: ["X.....X", "X.X.X.X", ".XXXXX.", "XXXXXXX", ".X.X.X."],
-  folder: ["XXX....", "XXXXXXX", "X.....X", "X.....X", "XXXXXXX"],
-  list: ["X.XXXXX", ".......", "X.XXXXX", ".......", "X.XXX.."],
-  bell: ["X.....X", ".X...X.", "..X.X..", "...X...", "...X...", "..XXX.."],
-  check: [".....XX", "....XX.", "XX.XX..", ".XXX...", "..X...."],
-  bookmark: ["XXXXX", "XXXXX", "XXXXX", "XX.XX", "X...X"],
-  rewind: ["..X..X", ".XX.XX", "XXXXXX", ".XX.XX", "..X..X"],
-  gauge: ["....X..", "..X.X..", "..X.X.X", "X.X.X.X", "X.X.X.X"],
-  bolt: ["...XX", "..XX.", ".XXXX", "..XX.", ".XX.."],
-  flag: ["...X...", "....X..", "XXXXXX.", "....X..", "...X..."],
-  eye: ["..XXX..", ".X...X.", "X..X..X", ".X...X.", "..XXX.."],
-  cube: ["XX.XX", "XX.XX", ".....", "XX.XX", "XX.XX"],
-  layers: ["..XXXXX", ".......", ".XXXXX.", ".......", "XXXXX.."],
-  star: ["...X...", "...X...", "XXXXXXX", "..XXX..", ".XX.XX."],
-  search: [".XXX...", "X...X..", "X...X..", "X...X..", ".XXXX..", "....XX.", ".....XX"],
-  pencil: [".....XX", "....XXX", "...XXX.", "..XXX..", ".XXX...", "XX.....", "X......"],
-  terminal: ["X......", ".X.....", "..X....", ".X.....", "X..XXXX"],
-  shield: ["XXXXXXX", "XXXXX.X", "X.XX.XX", "XX..XXX", ".XXXXX.", "..XXX..", "...X..."],
-  branch: ["X....X.", "X....X.", "X....X.", "X...X..", "XXXX...", "X......", "X......"],
-  trash: ["..XXX..", "XXXXXXX", ".......", ".X.X.X.", ".X.X.X.", ".X.X.X.", ".XXXXX."],
-  globe: ["..XXX..", ".X.X.X.", "X..X..X", "XXXXXXX", "X..X..X", ".X.X.X.", "..XXX.."],
-  clock: ["..XXX..", ".X...X.", "X..X..X", "X..XX.X", "X.....X", ".X...X.", "..XXX.."],
-  plug: [".X.X.", ".X.X.", "XXXXX", "XXXXX", ".XXX.", "..X..", "..X.."]
-};
-const FALLBACK = PIXEL_GLYPHS.cube;
-const ROUND = 0.22;
-const num$1 = (value) => String(Math.round(value * 100) / 100);
-function cells(grid, o, index = 0) {
-  const rects = grid.flatMap((row, r) => [...row].map((c, col) => c === "X" ? `<rect x="${num$1(o.x + col * o.pitch)}" y="${num$1(o.y + r * o.pitch)}" width="${o.cell}" height="${o.cell}" rx="${num$1(o.cell * ROUND)}"${o.cellAttrs?.({ row: r, col, index }) ?? ""}/>` : ""));
-  return `<g class="${o.className}">${rects.join("")}</g>`;
-}
-const sizeOf = (grid, pitch, cell) => ({
-  width: Math.max(...grid.map((row) => row.length)) * pitch - (pitch - cell),
-  height: grid.length * pitch - (pitch - cell)
-});
-function pixelGlyph(name, o) {
-  const grid = PIXEL_GLYPHS[name] ?? FALLBACK;
-  const size = sizeOf(grid, o.pitch, o.cell);
-  return cells(grid, { ...o, x: o.x + (o.box - size.width) / 2, y: o.y + (o.box - size.height) / 2 });
-}
-function pixelWord(word, o) {
-  let x = o.x;
-  const parts = [...word].map((letter, index) => {
-    const grid = LETTERS[letter] ?? LETTERS[letter.toUpperCase()] ?? LETTERS.M;
-    const svg = cells(grid, { ...o, x }, index);
-    x += sizeOf(grid, o.pitch, o.cell).width + o.gap;
-    return svg;
-  });
-  return { svg: parts.join(""), width: x - o.gap - o.x };
-}
-
-const NARROW$2 = 280;
-const WIDE$3 = 520;
-const between = (k, from, to) => Math.round((from + (to - from) * k) * 10) / 10;
-function sizesOf(width) {
-  const k = Math.max(0, Math.min(1, (width - NARROW$2) / (WIDE$3 - NARROW$2)));
-  const row = Math.round(between(k, 30, 38));
-  const inset = between(k, 16, 22);
-  const icon = between(k, 16, 20);
-  const title = between(k, 13, 15);
-  return {
-    row,
-    line: Math.round(between(k, 24, 28)),
-    section: Math.round(between(k, 30, 38)),
-    head: Math.round(between(k, 46, 58)),
-    inset,
-    icon,
-    textX: inset + icon + between(k, 12, 14),
-    baseline: row / 2 + title * 0.35,
-    glyph: { cell: between(k, 2, 2.5), pitch: between(k, 2.5, 3.1) },
-    mark: { cell: between(k, 2.6, 3.3), pitch: between(k, 3.1, 3.9), gap: between(k, 5, 6.2) },
-    title: { size: title, weight: 500 },
-    value: { size: between(k, 12, 13.5), weight: 400 },
-    label: between(k, 11, 12),
-    meta: between(k, 11, 12.5)
-  };
-}
-const LETTER_MS = 70;
-const ROW_MS = 32;
-const COLUMN_MS = 8;
-const VALUE_GAP = 16;
-const BADGE_GAP = 6;
-const HUB_CSS = [
-  "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}"
-].join("");
-const doc = (spec) => svgDoc$5({ ...spec, css: motionCss(spec.body) || HUB_CSS });
-const LIVE_DOT$2 = { r: 3, gap: 9 };
-function valueOf(card) {
-  if (card === null || card.detail === "")
-    return null;
-  return { text: card.detail, ink: card.tone === "bad" ? "fg-danger" : "lo", isLive: card.tone === "live" };
-}
-function glyphInk(card) {
-  if (card === null || card.detail === "")
-    return "f-mid";
-  const role = card.tone === "live" ? "edit" : card.tone === "warn" || card.tone === "bad" ? ROLE_OF_TONE[card.tone] : null;
-  return role === null ? "f-mid" : `fg-${role}`;
-}
-function hubHeadSvg(spec) {
-  const isDropping = isEntering(spec.cue);
-  const cellAttrs = isDropping ? (at) => ` class="m-px" style="${delayOf(spec.cue, at.index * LETTER_MS + at.row * ROW_MS + at.col * COLUMN_MS)}"` : undefined;
-  const z = sizesOf(spec.width);
-  const mark = pixelWord("modz", { x: z.inset, y: (z.head - 7 * z.mark.pitch) / 2, ...z.mark, className: "fg-edit", cellAttrs });
-  const meta = `<text x="${spec.width - z.inset}" y="${z.head / 2 + 4}" text-anchor="end" style="font-size:${z.meta}px" class="num lo">${esc$2(spec.meta)}</text>`;
-  const body = mark.svg + entering(meta, { ...spec.cue, order: spec.cue.order + 4 }, "fade");
-  const css = HUB_CSS + motionCss(body);
-  return { source: svgDoc$5({ width: spec.width, height: z.head, theme: spec.theme, body, css }), alt: `modz · ${spec.meta}`, height: z.head };
-}
-function sectionSvg$1(spec) {
-  const z = sizesOf(spec.width);
-  const body = `<text x="${z.inset}" y="${z.section - 8}" style="font-size:${z.label}px;font-weight:600" class="lo">${esc$2(spec.label)}</text>`;
-  return { source: doc({ width: spec.width, height: z.section, theme: spec.theme, body: entering(body, spec.cue, "fade") }), alt: spec.label, height: z.section };
-}
-function rowIcon(row, z) {
-  const glyph = pixelGlyph(row.entry.icon, { x: z.inset, y: (z.row - z.icon) / 2, box: z.icon, ...z.glyph, className: glyphInk(row.card) });
-  return isLive(row.card) ? `<g class="m-breathe">${glyph}</g>` : glyph;
-}
-const isLive = (card) => card !== null && card.detail !== "" && card.tone === "live";
-function titleOf$1(row, z) {
-  const title = row.entry.title;
-  const titleEnd = z.textX + measure$5(title, z.title.size, z.title.weight);
-  const text = `<text x="${z.textX}" y="${z.baseline}" style="font-size:${z.title.size}px;font-weight:500" class="hi">${esc$2(title)}</text>`;
-  const badge = row.entry.badge;
-  if (badge === null)
-    return { svg: text, end: titleEnd };
-  const word = badge.toLocaleLowerCase();
-  const tag = `<text x="${titleEnd + BADGE_GAP}" y="${z.baseline}" style="font-size:${z.label}px;font-weight:500" class="lo">${esc$2(word)}</text>`;
-  return { svg: text + tag, end: titleEnd + BADGE_GAP + measure$5(word, z.label, 500) };
-}
-const NARROW_VALUE = { size: 12, weight: 400 };
-function shortValue(text, width, font = NARROW_VALUE) {
-  const fits = (candidate) => measure$5(candidate, font.size, font.weight) <= width;
-  if (fits(text))
-    return text;
-  const first = text.split(" · ")[0] ?? text;
-  const words = first.split(" ");
-  if (words.length === 1)
-    return fit$4(first, width, font);
-  for (let n = words.length;n >= 2; n--) {
-    const kept = words.slice(0, n).join(" ");
-    if (fits(kept))
-      return kept;
-  }
-  return "";
-}
-function valueSvg(value, room) {
-  if (value === null)
-    return "";
-  const text = shortValue(value.text, room.to - room.from, room.z.value);
-  if (text === "")
-    return "";
-  const words = `<text x="${room.to}" y="${room.z.baseline}" text-anchor="end" style="font-size:${room.z.value.size}px;font-variant-numeric:tabular-nums" class="${value.ink}">${esc$2(text)}</text>`;
-  if (!value.isLive)
-    return words;
-  const x = room.to - measure$5(text, room.z.value.size, room.z.value.weight) - LIVE_DOT$2.gap;
-  const y = room.z.row / 2;
-  const dot = (cls) => `<circle cx="${x}" cy="${y}" r="${LIVE_DOT$2.r}" class="fg-edit${cls}"/>`;
-  return dot(" m-ring") + dot("") + words;
-}
-function hubRowSvg(spec) {
-  const { width, row } = spec;
-  const z = sizesOf(width);
-  const title = titleOf$1(row, z);
-  const value = spec.buttonRoom > 0 ? null : valueOf(row.card);
-  const body = [
-    rowIcon(row, z),
-    title.svg,
-    valueSvg(value, { from: title.end + VALUE_GAP + (value?.isLive ? LIVE_DOT$2.gap + LIVE_DOT$2.r * 2 : 0), to: width - z.inset, z })
-  ].join("");
-  const alt = `${row.entry.title}${row.entry.badge === null ? "" : ` (${row.entry.badge})`}${value === null ? "" : `: ${value.text}`}`;
-  return { source: doc({ width, height: z.row, theme: spec.theme, body: entering(body, spec.cue) }), alt, height: z.row };
-}
-function hubLineSvg(spec) {
-  const z = sizesOf(spec.width);
-  const right = spec.width - z.inset;
-  const { value } = spec.line;
-  const room = right - z.textX - (value === "" ? 0 : measure$5(value, z.label, 400) + VALUE_GAP);
-  const label = fit$4(spec.line.label, room, { size: z.value.size, weight: 400 });
-  const y = z.line / 2 + z.value.size * 0.35;
-  const body = [
-    `<text x="${z.textX}" y="${y}" style="font-size:${z.value.size}px" class="mid">${esc$2(label)}</text>`,
-    value === "" ? "" : `<text x="${right}" y="${y}" text-anchor="end" style="font-size:${z.label}px;font-variant-numeric:tabular-nums" class="lo">${esc$2(value)}</text>`
-  ].join("");
-  return { source: doc({ width: spec.width, height: z.line, theme: spec.theme, body: entering(body, spec.cue) }), alt: [spec.line.label, value].filter(Boolean).join(": "), height: z.line };
-}
-
-const DESKTOP_FOOT$1 = { paddingX: 2, marginTop: 1 };
-const isFirstRun = (view) => !view.isEditing && view.hidden.length === 0 && view.rows.every((row) => row.entry.pane === MODS_PANE);
-function firstRun(ui, view) {
-  const { Box, Button, Text } = ui;
-  if (!isFirstRun(view))
-    return null;
-  const words = hubWords();
-  return h(Box, {
-    key: "first-run",
-    flexDirection: "column",
-    rowGap: 1
-  }, h(Text, {
-    dimColor: true
-  }, words.firstRun), h(Box, {
-    flexDirection: "row"
-  }, h(Button, {
-    key: "add-mods",
-    label: words.addMods,
-    variant: "primary",
-    onPress: () => view.actions.onOpen(MODS_PANE)
-  })));
-}
-function firstRunRow(ui, view, pen) {
-  const { Box, Text } = ui;
-  if (!isFirstRun(view))
-    return null;
-  const words = hubWords();
-  const { width, theme } = pen;
-  const row = { entry: { pane: MODS_PANE, mod: "modz", title: words.addMods, icon: "layers", role: "edit", section: "meter", hint: "", badge: null, isGuest: false }, card: null, hotkey: null };
-  const built = pen.keep("row-add-mods", { width, theme, title: words.addMods }, (cue) => hubRowSvg({ width, theme, row, buttonRoom: 0, cue }));
-  return h(Box, {
-    key: "first-run",
-    flexDirection: "column"
-  }, h(Box, {
-    ...DESKTOP_FOOT$1,
-    marginBottom: 1
-  }, h(Text, {
-    dimColor: true
-  }, words.firstRun)), pen.press({ box: "row-add-mods", key: "add-mods", drawing: built, pane: MODS_PANE }));
-}
-
-const BLANK = "ㅤ";
-const BUTTON_PX$1 = 28;
-const RUN_CELLS = 220;
-const RUN$1 = BLANK.repeat(RUN_CELLS);
-const LINE_COLS = 320;
-function PressCover(ui, o) {
-  const { Box, Button } = ui;
-  const lines = Math.max(1, Math.floor(o.height / (BUTTON_PX$1 * 2)));
-  const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
-  return h(Box, {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: "column",
-    justifyContent: "center",
-    overflow: "hidden"
-  }, Array.from({ length: lines }, (_, i) => h(Box, {
-    key: `${o.key}~line${i}`,
-    flexDirection: "row",
-    width: LINE_COLS,
-    marginLeft: -1,
-    flexShrink: 0
-  }, h(Button, {
-    key: i === 0 ? o.key : `${o.key}~${i}`,
-    label: RUN$1,
-    plain: true,
-    ...i === 0 ? hotkey : {},
-    onPress: o.onPress
-  }))));
-}
-const STILL = "<style>*{animation:none!important;transition:none!important}</style>";
-const stillSource = (source) => source.replace(/<\/svg>\s*$/, `${STILL}</svg>`);
-function stillSvg(ui, drawing) {
-  if (drawing.type !== "Svg")
-    return drawing;
-  const { Svg } = ui;
-  const { key, source, alt, width, height } = drawing.props;
-  return h(Svg, {
-    key,
-    source: stillSource(source),
-    alt,
-    width,
-    height
-  });
-}
-const FALLBACK_PX = 52;
-const FALLBACK_WIDTH_PX = 360;
-function PressRow(ui, o) {
-  const { Box } = ui;
-  const props = o.drawing.type === "Svg" ? o.drawing.props : {};
-  const width = props.width ?? FALLBACK_WIDTH_PX;
-  const height = props.height ?? FALLBACK_PX;
-  return h(Box, {
-    key: o.box,
-    alignSelf: "flex-start"
-  }, stillSvg(ui, o.drawing), PressCover(ui, { key: o.key, width, height, hotkey: o.hotkey, onPress: o.onPress }));
-}
-
-const linesOf = (item) => item.more > 0 ? [...item.lines, { label: hubWords().more(item.more), value: "" }] : item.lines;
-function desktopGroup$1(item, tools) {
-  const { width, theme, keep, press } = tools;
-  const { row } = item;
-  const pane = row.entry.pane;
-  const shows = { width, theme, entry: row.entry, detail: row.card?.detail, tone: row.card?.tone };
-  const head = keep(`row-${pane}`, shows, (cue) => hubRowSvg({ width, theme, row, buttonRoom: 0, cue }));
-  const lines = linesOf(item).map((line, i) => {
-    const drawing = keep(`now-line-${pane}-${i}`, { width, theme, line }, (cue) => hubLineSvg({ width, theme, line, cue }));
-    return press({ box: `now-${pane}-${i}`, key: `now-open-${pane}-${i}`, drawing, pane });
-  });
-  return [press({ box: `row-${pane}`, key: `open-${pane}`, drawing: head, pane }), ...lines];
-}
-function nowDesktop(ui, now, tools) {
-  if (now.length === 0)
-    return null;
-  const { Box } = ui;
-  const { width, theme } = tools;
-  const label = hubWords().now;
-  const eyebrow = tools.keep("eyebrow-now", { width, theme, label }, (cue) => sectionSvg$1({ width, theme, label, cue }));
-  return h(Box, {
-    key: "now",
-    flexDirection: "column"
-  }, tools.label(eyebrow, "eyebrow-now"), now.flatMap((item) => desktopGroup$1(item, tools)));
-}
-const GLYPH_COLOR = { live: "claude", warn: "warning", bad: "error" };
-function detailText(ui, tone, detail) {
-  const { Text } = ui;
-  return tone === "bad" ? h(Text, {
-    color: "error",
-    wrap: "truncate"
-  }, detail) : h(Text, {
-    dimColor: true,
-    wrap: "truncate"
-  }, detail);
-}
-function terminalGroup(ui, item, button) {
-  const { Box, Text } = ui;
-  const { entry, card } = item.row;
-  const tone = card?.tone ?? "idle";
-  const color = GLYPH_COLOR[tone];
-  return h(Box, {
-    key: `row-${entry.pane}`,
-    flexDirection: "column"
-  }, h(Box, {
-    flexDirection: "row",
-    columnGap: 1
-  }, color === undefined ? h(Text, {
-    dimColor: true
-  }, GLYPH$2[entry.icon]) : h(Text, {
-    color
-  }, GLYPH$2[entry.icon]), h(Text, {
-    bold: true
-  }, entry.title), detailText(ui, tone, card?.detail ?? ""), h(Box, {
-    flexGrow: 1
-  }), button(item.row)), linesOf(item).map((line, i) => h(Box, {
-    key: `now-${entry.pane}-${i}`,
-    flexDirection: "row",
-    columnGap: 1,
-    paddingLeft: 2
-  }, h(Text, {
-    wrap: "truncate"
-  }, line.label), h(Box, {
-    flexGrow: 1
-  }), h(Text, {
-    dimColor: true
-  }, line.value))));
-}
-function nowTerminal(ui, now, button) {
-  if (now.length === 0)
-    return null;
-  const { Box, Text } = ui;
-  return h(Box, {
-    key: "now",
-    flexDirection: "column"
-  }, h(Text, {
-    bold: true,
-    dimColor: true
-  }, hubWords().now), now.map((item) => terminalGroup(ui, item, button)));
-}
-
-const PX_PER_COLUMN$5 = 9;
-const WIDTH_MIN$1 = 240;
-const WIDTH_MAX$1 = 640;
-const EDIT_BUTTON_ROOM = 136;
-const INSET = 1;
-const hubWidth = (columns) => Math.max(WIDTH_MIN$1, Math.min(WIDTH_MAX$1, columns * PX_PER_COLUMN$5 - PX_PER_COLUMN$5));
-const inSection = (rows, section) => rows.filter((row) => row.entry.section === section);
-function rowControls(ui, view, opts) {
-  const { Box, Button } = ui;
-  const { row, panes } = opts;
-  const pane = row.entry.pane;
-  const words = hubWords();
-  const edge = (controls) => h(Box, {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    right: INSET,
-    alignItems: "center",
-    flexDirection: "row",
-    columnGap: 1
-  }, controls);
-  if (panes === null)
-    return edge(h(Button, {
-      key: `show-${pane}`,
-      label: words.show,
-      variant: "secondary",
-      onPress: () => view.actions.onHide({ pane, isHidden: false })
-    }));
-  const up = panes.indexOf(pane) > 0 ? [h(Button, {
-    key: `up-${pane}`,
-    label: words.up,
-    variant: "secondary",
-    onPress: () => view.actions.onMove({ pane, panes })
-  })] : [];
-  return edge([...up, h(Button, {
-    key: `hide-${pane}`,
-    label: words.hide,
-    variant: "secondary",
-    onPress: () => view.actions.onHide({ pane, isHidden: true })
-  })]);
-}
-const DESKTOP_FOOT = { paddingX: 2, marginTop: 1 };
-function editBar(ui, view) {
-  const { Box, Button, Text } = ui;
-  const words = hubWords();
-  if (!view.isEditing) {
-    return h(Box, {
-      key: "edit",
-      flexDirection: "row",
-      alignItems: "center",
-      columnGap: 2,
-      ...view.surface === "desktop" ? DESKTOP_FOOT : {}
-    }, h(Box, {
-      flexGrow: 1
-    }), h(Button, {
-      key: "customize",
-      label: words.customize,
-      plain: true,
-      dimColor: true,
-      onPress: () => view.actions.onEdit(true)
-    }));
-  }
-  return h(Box, {
-    key: "edit",
-    flexDirection: "column",
-    rowGap: 1
-  }, h(Text, {
-    key: "edit-line",
-    dimColor: true
-  }, words.editLine), h(Box, {
-    key: "edit-buttons",
-    flexDirection: "row",
-    columnGap: 1
-  }, h(Button, {
-    key: "customize-done",
-    label: words.done,
-    variant: "primary",
-    onPress: () => view.actions.onEdit(false)
-  }), h(Button, {
-    key: "customize-reset",
-    label: words.reset,
-    variant: "secondary",
-    onPress: () => view.actions.onReset()
-  })));
-}
-const nowRows = (view) => view.isEditing ? [] : view.now;
-function sectionRows(view) {
-  const lifted = new Set(nowRows(view).map((item) => item.row.entry.pane));
-  return view.rows.filter((row) => !lifted.has(row.entry.pane));
-}
-function groupsOf$2(view) {
-  const words = hubWords();
-  const rows = sectionRows(view);
-  const sections = SECTIONS.map((section) => ({ key: section, label: words.sections[section], rows: inSection(rows, section), isHiddenGroup: false }));
-  const hidden = view.isEditing && view.hidden.length > 0 ? [{ key: "hidden", label: words.hidden, rows: view.hidden, isHiddenGroup: true }] : [];
-  return [...sections, ...hidden].filter((group) => group.rows.length > 0);
-}
-function rowShows(row, look) {
-  const card = row.card === null ? null : { detail: row.card.detail, tone: row.card.tone };
-  return { ...look, entry: row.entry, card };
-}
-function overlaid(ui, opts) {
-  const { Box } = ui;
-  return h(Box, {
-    key: opts.key,
-    alignSelf: "flex-start"
-  }, opts.drawing, opts.controls);
-}
-function pressRow(ui, view, opts) {
-  const { Svg } = ui;
-  const { drawing, width, pane } = opts;
-  const svg = h(Svg, {
-    source: drawing.source,
-    alt: drawing.alt,
-    width,
-    height: drawing.height
-  });
-  return PressRow(ui, { box: opts.box, key: opts.key, drawing: svg, onPress: () => view.actions.onOpen(pane) });
-}
-function desktopGroup(ui, view, opts) {
-  const { Box } = ui;
-  const { group, pen } = opts;
-  const { width, theme } = pen;
-  const buttonRoom = view.isEditing ? EDIT_BUTTON_ROOM : 0;
-  const panes = group.isHiddenGroup ? null : group.rows.map((row) => row.entry.pane);
-  const eyebrow = pen.keep(`eyebrow-${group.key}`, { width, theme, label: group.label }, (cue) => sectionSvg$1({ width, theme, label: group.label, cue }));
-  return h(Box, {
-    key: `section-${group.key}`,
-    flexDirection: "column"
-  }, pen.label(eyebrow, `eyebrow-${group.key}`), group.rows.map((row) => {
-    const pane = row.entry.pane;
-    const built = pen.keep(`row-${pane}`, rowShows(row, { width, theme, buttonRoom }), (cue) => hubRowSvg({ width, theme, row, buttonRoom, cue }));
-    if (!view.isEditing && panes !== null)
-      return pen.press({ box: `row-${pane}`, key: `open-${pane}`, drawing: built, pane });
-    return overlaid(ui, { key: `row-${pane}`, drawing: pen.label(built, `svg-${pane}`), controls: rowControls(ui, view, { row, panes }) });
-  }));
-}
-function desktopTree$1(ui, view) {
-  const { Box, Svg } = ui;
-  const width = hubWidth(view.columns);
-  const { theme } = view;
-  let order = 0;
-  const pen = {
-    width,
-    theme,
-    keep: (key, what, build) => {
-      const at = order++;
-      return view.stable.draw(key, what, (phase) => build({ phase, order: at }));
-    },
-    label: (drawing, key) => h(Svg, {
-      key,
-      source: drawing.source,
-      alt: drawing.alt,
-      width,
-      height: drawing.height,
-      isInteractive: true
-    }),
-    press: (opts) => pressRow(ui, view, { ...opts, width })
-  };
-  const head = pen.keep("head", { width, theme, meta: view.meta }, (cue) => hubHeadSvg({ width, theme, meta: view.meta, cue }));
-  return h(Box, {
-    flexDirection: "column"
-  }, pen.label(head, "head"), nowDesktop(ui, nowRows(view), pen), groupsOf$2(view).map((group) => desktopGroup(ui, view, { group, pen })), firstRunRow(ui, view, pen), editBar(ui, view));
-}
-function terminalButtons(ui, view, opts) {
-  const { Button } = ui;
-  const { row, panes } = opts;
-  const pane = row.entry.pane;
-  const words = hubWords();
-  if (panes === null)
-    return h(Button, {
-      key: `show-${pane}`,
-      label: words.show,
-      variant: "secondary",
-      onPress: () => view.actions.onHide({ pane, isHidden: false })
-    });
-  if (!view.isEditing) {
-    const hotkey = row.hotkey === null ? {} : { hotkey: row.hotkey };
-    return h(Button, {
-      key: `open-${pane}`,
-      label: words.open,
-      variant: "secondary",
-      ...hotkey,
-      onPress: () => view.actions.onOpen(pane)
-    });
-  }
-  const up = panes.indexOf(pane) > 0 ? [h(Button, {
-    key: `up-${pane}`,
-    label: words.up,
-    variant: "secondary",
-    onPress: () => view.actions.onMove({ pane, panes })
-  })] : [];
-  return [...up, h(Button, {
-    key: `hide-${pane}`,
-    label: words.hide,
-    variant: "secondary",
-    onPress: () => view.actions.onHide({ pane, isHidden: true })
-  })];
-}
-function terminalRow$3(ui, view, opts) {
-  const { Box, Text } = ui;
-  const { row } = opts;
-  const card = row.card;
-  const hasDetail = card !== null && card.detail !== "";
-  const glyphColor = hasDetail ? GLYPH_COLOR[card.tone] : undefined;
-  return h(Box, {
-    key: `row-${row.entry.pane}`,
-    flexDirection: "row",
-    columnGap: 1
-  }, glyphColor === undefined ? h(Text, {
-    dimColor: true
-  }, GLYPH$2[row.entry.icon]) : h(Text, {
-    color: glyphColor
-  }, GLYPH$2[row.entry.icon]), h(Text, {
-    bold: true
-  }, row.entry.title), row.entry.badge === null ? null : h(Text, {
-    color: "permission"
-  }, row.entry.badge), hasDetail ? detailText(ui, card.tone, card.detail) : h(Text, {
-    dimColor: true,
-    wrap: "truncate"
-  }, row.entry.hint), h(Box, {
-    flexGrow: 1
-  }), terminalButtons(ui, view, opts));
-}
-function terminalTree$1(ui, view) {
-  const { Box, Button, Text } = ui;
-  const now = nowRows(view);
-  const focus = view.focus;
-  const said = now.length > 0 ? null : focus;
-  const words = hubWords();
-  return h(Box, {
-    flexDirection: "column",
-    rowGap: 1
-  }, h(Box, {
-    flexDirection: "row",
-    columnGap: 2
-  }, h(Text, {
-    color: "claude",
-    bold: true
-  }, "modz"), focus === null ? h(Text, {
-    dimColor: true
-  }, words.idleTitle) : null, said === null ? null : h(Text, {
-    dimColor: true
-  }, `${words.now} · ${said.row.entry.title}`), said === null ? null : detailText(ui, said.tone, said.row.card?.detail ?? ""), h(Box, {
-    flexGrow: 1
-  }), h(Text, {
-    dimColor: true
-  }, view.meta)), focus === null || view.isEditing ? null : h(Button, {
-    key: "open-focus",
-    label: words.openPane(focus.row.entry.title),
-    variant: "primary",
-    onPress: () => view.actions.onOpen(focus.row.entry.pane)
-  }), nowTerminal(ui, now, (row) => terminalButtons(ui, view, { row, panes: [] })), groupsOf$2(view).map((group) => {
-    const panes = group.isHiddenGroup ? null : group.rows.map((row) => row.entry.pane);
-    return h(Box, {
-      key: `section-${group.key}`,
-      flexDirection: "column"
-    }, h(Text, {
-      bold: true,
-      dimColor: true
-    }, group.label), group.rows.map((row) => terminalRow$3(ui, view, { row, panes })));
-  }), firstRun(ui, view), editBar(ui, view));
-}
-function hubTree(ui, view) {
-  return view.surface === "desktop" && "Svg" in ui ? desktopTree$1(ui, view) : terminalTree$1(ui, view);
-}
-
-const ENGLISH = {
-  words: new Set("the a an and of to is are was were be been it its that which you your we they there their has have had will would can could should not but on at by our this these those than".split(" "))
-};
-const TURKISH = {
-  words: new Set("ve bir bu şu o da de ki ile için gibi daha çok ama veya ya mi mı mu mü ne var yok olan olarak değil kadar sonra önce her en ben sen biz siz".split(" ")),
-  letters: /[çğıöşü]/
-};
-const NAMED = [
-  { pattern: /^(en|english|ingilizce)\b/i, target: undefined },
-  { pattern: /^(tr|turkish|türkçe|turkce)\b/i, target: { name: "Turkish", profile: TURKISH } }
-];
-const MIN_WORDS = 30;
-const SAMPLE_CHARS = 4000;
-const PROSE_SHARE = 0.2;
-function targetOf$1(opts) {
-  if (typeof opts.setting === "string" && opts.setting.trim() !== "") {
-    const name = opts.setting.trim();
-    const named = NAMED.find((entry) => entry.pattern.test(name));
-    return named ? named.target : { name };
-  }
-  return opts.uiLang === "tr" ? { name: "Turkish", profile: TURKISH } : undefined;
-}
-const wordsOf$2 = (text) => text.slice(0, SAMPLE_CHARS).toLowerCase().match(/\p{L}+/gu) ?? [];
-function shareOf$1(words, profile) {
-  const hits = words.filter((word) => profile.words.has(word) || profile.letters?.test(word) === true).length;
-  return hits / words.length;
-}
-function needsReminder(opts) {
-  const words = wordsOf$2(opts.text);
-  if (words.length < MIN_WORDS || shareOf$1(words, ENGLISH) < PROSE_SHARE)
-    return false;
-  return opts.target.profile === undefined || shareOf$1(words, opts.target.profile) < PROSE_SHARE;
-}
-const reminderOf = (target) => `Reply in ${target.name}, the user's language; keep code, paths and identifiers as they are. ` + `Write each tool call's description in ${target.name} too, in plain words.`;
-const whyReminderOf = (target) => {
-  const language = target === undefined ? "the user's language" : target.name;
-  return `The person follows your work step by step and has never coded. Before each tool call or batch of calls, write ` + `one short sentence in ${language} (at most 15 words, no sizes or file lists) saying what you are about to do and why, in everyday words. ` + `Write each tool call's description the same way: what it does and what for. ` + `End the turn with a short summary they take in at a glance: at most four lines, each one fact (what you did, ` + `the result, what is left or needs them). When the work had three or more parts or used helper agents, put a ` + `small text tree above the summary: the job, its parts with ✓ or ✗, and who did each part.`;
-};
-
-let armed;
-async function languageSetting($) {
-  try {
-    return (await $.settings.read()).language;
-  } catch (cause) {
-    $.ui.log(`modz: the language setting could not be read: ${String(cause)}`, { to: "debug" });
-    return;
-  }
-}
-const MAIN = "main";
-const unasked = new Set;
-function wireLanguageKeeper(on, options) {
-  const keepsLanguage = options.keepReplyLanguage !== false;
-  const asksWhy = options.sayWhy === true;
-  if (!keepsLanguage && !asksWhy)
-    return;
-  on("turn.start", async ($, e, next) => {
-    const agentId = e.agentId;
-    if (asksWhy)
-      unasked.add(agentId ?? MAIN);
-    if (agentId === undefined)
-      armed = targetOf$1({ setting: await languageSetting($), uiLang: lang$1() });
-    return next(e);
-  });
-  on("tool.call", async (_$, e, next) => {
-    const result = await next(e);
-    if (next.origin.plugin !== "engine")
-      return result;
-    const why = asksWhy && unasked.delete(e.agentId ?? MAIN) ? [whyReminderOf(armed)] : [];
-    const target = armed;
-    const needsLanguage = keepsLanguage && target !== undefined && e.agentId === undefined && typeof result.text === "string" && needsReminder({ text: result.text, target });
-    if (needsLanguage)
-      armed = undefined;
-    const added = [...why, ...needsLanguage && target !== undefined ? [reminderOf(target)] : []];
-    if (added.length === 0 || result.deny !== undefined)
-      return result;
-    return { ...result, context: [...result.context ?? [], ...added] };
-  });
 }
 
 const PX_PER_COLUMN$4 = 9;
@@ -3327,9 +3238,9 @@ const EN$5 = {
   costSession: (n) => `session ${n}`,
   hubLive: (touched, edited) => edited > 0 ? `${edited} changed this turn` : `${files(touched)} read this turn`,
   hubEditedLast: (n) => `${files(n)} edited last turn`,
-  hubNoRepo: "no version history",
+  hubNoRepo: "no file changed yet",
   hubUncommitted: (n) => `${count$1(n, "unsaved change", "unsaved changes")}`,
-  hubCommit: "new version saved · all saved",
+  hubCommit: "latest changes saved",
   hubClean: "all saved"
 };
 const TR$5 = {
@@ -3409,11 +3320,11 @@ const TR$5 = {
   costTurn: ["Bu turda okunanlar ", " token"],
   costNone: "Bu turda okuma yok",
   costSession: (n) => `oturum ${n}`,
-  hubLive: (touched, edited) => edited > 0 ? `${edited} dosya değişti` : `${touched} dosya okundu`,
-  hubEditedLast: (n) => `son tur ${n} dosya düzenlendi`,
-  hubNoRepo: "sürüm geçmişi yok",
+  hubLive: (touched, edited) => edited > 0 ? `bu turda ${edited} dosya değişti` : `bu turda ${touched} dosya okundu`,
+  hubEditedLast: (n) => `son turda ${n} dosya değişti`,
+  hubNoRepo: "henüz dosya değişmedi",
   hubUncommitted: (n) => `${n} değişiklik kaydedilmedi`,
-  hubCommit: "yeni sürüm kaydedildi · hepsi kayıtlı",
+  hubCommit: "son değişiklikler kaydedildi",
   hubClean: "hepsi kayıtlı"
 };
 const words$4 = () => pick$3({ en: EN$5, tr: TR$5 });
@@ -5712,7 +5623,7 @@ const en = {
     wrote: (name) => `${name} wrote`,
     aiWrote: (name) => `${name}'s AI wrote`
   },
-  hubCrew: (n) => `${n} running`,
+  hubCrew: (running, ended) => `${running} ${running === 1 ? "agent" : "agents"} working${ended > 0 ? ` · ${ended} done` : ""}`,
   pct: (n) => `${n}%`,
   minutes: (n) => `${n} min`,
   seconds: (n) => `${n}s`,
@@ -5882,7 +5793,7 @@ const ru = {
     wrote: (name) => `${name} написал(а)`,
     aiWrote: (name) => `ИИ пользователя ${name} написал`
   },
-  hubCrew: (n) => `агентов: ${n}`,
+  hubCrew: (running, ended) => `работает агентов: ${running}${ended > 0 ? ` · готово: ${ended}` : ""}`,
   minutes: (n) => `${n} мин`,
   seconds: (n) => `${n} с`,
   hours: (n) => `${n} ч`,
@@ -6061,7 +5972,7 @@ const tr = {
     wrote: (name) => `${name} yazdı`,
     aiWrote: (name) => `${name} adlı kişinin yapay zekâsı yazdı`
   },
-  hubCrew: (n) => `${n} ajan`,
+  hubCrew: (running, ended) => `${running} ajan çalışıyor${ended > 0 ? ` · ${ended} bitti` : ""}`,
   pct: (n) => `%${n}`,
   minutes: (n) => `${n} dk`,
   seconds: (n) => `${n} sn`,
@@ -7084,6 +6995,66 @@ const headerSvg$1 = (W, data) => {
   return { source: paneSvg(W, stats.height, body.join(`
 `)), height: stats.height };
 };
+
+const BLANK = "ㅤ";
+const BUTTON_PX$1 = 28;
+const RUN_CELLS = 220;
+const RUN$1 = BLANK.repeat(RUN_CELLS);
+const LINE_COLS = 320;
+function PressCover(ui, o) {
+  const { Box, Button } = ui;
+  const lines = Math.max(1, Math.floor(o.height / (BUTTON_PX$1 * 2)));
+  const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
+  return h(Box, {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    flexDirection: "column",
+    justifyContent: "center",
+    overflow: "hidden"
+  }, Array.from({ length: lines }, (_, i) => h(Box, {
+    key: `${o.key}~line${i}`,
+    flexDirection: "row",
+    width: LINE_COLS,
+    marginLeft: -1,
+    flexShrink: 0
+  }, h(Button, {
+    key: i === 0 ? o.key : `${o.key}~${i}`,
+    label: RUN$1,
+    plain: true,
+    ...i === 0 ? hotkey : {},
+    onPress: o.onPress
+  }))));
+}
+const STILL = "<style>*{animation:none!important;transition:none!important}</style>";
+const stillSource = (source) => source.replace(/<\/svg>\s*$/, `${STILL}</svg>`);
+function stillSvg(ui, drawing) {
+  if (drawing.type !== "Svg")
+    return drawing;
+  const { Svg } = ui;
+  const { key, source, alt, width, height } = drawing.props;
+  return h(Svg, {
+    key,
+    source: stillSource(source),
+    alt,
+    width,
+    height
+  });
+}
+const FALLBACK_PX = 52;
+const FALLBACK_WIDTH_PX = 360;
+function PressRow(ui, o) {
+  const { Box } = ui;
+  const props = o.drawing.type === "Svg" ? o.drawing.props : {};
+  const width = props.width ?? FALLBACK_WIDTH_PX;
+  const height = props.height ?? FALLBACK_PX;
+  return h(Box, {
+    key: o.box,
+    alignSelf: "flex-start"
+  }, stillSvg(ui, o.drawing), PressCover(ui, { key: o.key, width, height, hotkey: o.hotkey, onPress: o.onPress }));
+}
 
 const COMPACT_H = 32;
 const CRAB_PITCH = 36;
@@ -8847,7 +8818,7 @@ function agoTr(ms) {
 const EN$4 = {
   title: "Restore points",
   ago: agoEn,
-  hubDetail: (count) => `${count} saved`,
+  hubDetail: (count) => count === 1 ? "1 restore point" : `${count} restore points`,
   headerMeta: (count, ago) => `${count} saved · newest ${ago}`,
   newest: (ago) => `newest ${ago}`,
   emptyLead: "No restore points yet",
@@ -8890,7 +8861,7 @@ const EN$4 = {
 const TR$4 = {
   title: "Geri dönüş noktaları",
   ago: agoTr,
-  hubDetail: (count) => `${count} nokta`,
+  hubDetail: (count) => `${count} geri dönüş noktası`,
   headerMeta: (count, ago) => `${count} nokta · en yenisi ${ago}`,
   newest: (ago) => `en yenisi ${ago}`,
   emptyLead: "Henüz geri dönüş noktası yok",
@@ -13381,18 +13352,17 @@ async function toggleHub(io) {
 function metaOf(market, hasUpdate) {
   if (market.mods.length === 0)
     return hubWords().unreadable;
-  const on = hubWords().modsOn(market.mods.filter((mod) => mod.isEnabled === true).length);
-  return hasUpdate ? `${on} · ${hubWords().updateReady}` : on;
+  return hasUpdate ? hubWords().updateReady : "";
 }
 function viewOf(parts, frame) {
   const presence = withHosted(presenceOf(parts.market), parts.isUsageHosting);
   const rows = withUnanswered(rowsOf(parts.cards, presence, parts.layout), parts.unanswered, hubWords().noAnswer);
   const hidden = hiddenRowsOf(parts.cards, presence, parts.layout);
-  return { rows, hidden, focus: focusOf(rows), now: nowOf$2(rows, parts.now), meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, ...frame };
+  return { rows, hidden, focus: focusOf(rows), now: nowOf$2(rows, parts.now), meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, isUpkeepOpen: parts.isUpkeepOpen === true, ...frame };
 }
 function plainViewOf(parts, frame) {
   const rows = rowsOf(parts.cards, withHosted(presenceOf(parts.market), parts.isUsageHosting));
-  return { rows, hidden: [], focus: null, now: [], meta: hubWords().plain, isEditing: false, ...frame, surface: "plain", theme: "auto" };
+  return { rows, hidden: [], focus: null, now: [], meta: hubWords().plain, isEditing: false, isUpkeepOpen: true, ...frame, surface: "plain", theme: "auto" };
 }
 
 const PANE = HUB_PANE;
@@ -13403,6 +13373,7 @@ const OWN_PANES = [PANE, MODS_PANE, ...SIDE_PANES];
 const cardsAtom = atom({ plugin: "modz", key: "cards" }, {});
 const layoutAtom = atom({ plugin: "modz", key: "layout" }, EMPTY_LAYOUT);
 const editingAtom = atom({ plugin: "modz", key: "isEditing" }, false);
+const upkeepAtom = atom({ plugin: "modz", key: "isUpkeepOpen" }, false);
 const beatAtom = atom({ plugin: "modz", key: "beat" }, 0);
 const updatesAtom = atom({ plugin: "modz", key: "updates" }, null);
 const unansweredAtom = atom({ plugin: "modz", key: "unanswered" }, null);
@@ -13455,15 +13426,16 @@ function actionsOf($) {
     onEdit: (isEditing) => run("customizing", () => update($, editingAtom, () => isEditing)),
     onMove: (opts) => run("moving a row", () => saveLayout($, (layout) => moveUp(layout, opts))),
     onHide: (opts) => run("hiding a row", () => saveLayout($, (layout) => setHidden(layout, opts))),
-    onReset: () => run("resetting the hub", () => saveLayout($, () => EMPTY_LAYOUT))
+    onReset: () => run("resetting the hub", () => saveLayout($, () => EMPTY_LAYOUT)),
+    onFold: (isOpen) => run("folding upkeep", () => update($, upkeepAtom, () => isOpen))
   };
 }
-const frameOf = async ($, site) => ({ ...site, theme: await themeNow($), actions: actionsOf($), stable: hubDrawings });
+const frameOf = async ($, site) => ({ ...site, theme: await themeNow($), actions: actionsOf($) });
 async function partsOf($) {
   await read($, beatAtom);
   const [cards, layout, isEditing] = [await read($, cardsAtom), await read($, layoutAtom), await read($, editingAtom)];
   const host = await $.state.get({ plugin: "hud-pro", key: "host" }).catch(() => ({ value: false }));
-  return { market: await marketSoon(diskOf($)), cards, layout, isEditing, unanswered: await read($, unansweredAtom), now: await $.clock.now().catch(() => Date.now()), isUsageHosting: host.value === true, hasUpdate: (await read($, updatesAtom))?.hasNew === true };
+  return { market: await marketSoon(diskOf($)), cards, layout, isEditing, unanswered: await read($, unansweredAtom), now: await $.clock.now().catch(() => Date.now()), isUsageHosting: host.value === true, hasUpdate: (await read($, updatesAtom))?.hasNew === true, isUpkeepOpen: await read($, upkeepAtom) };
 }
 function startHooks(on, options) {
   on("session.start", async ($, e, next) => {

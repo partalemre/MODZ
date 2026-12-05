@@ -72,7 +72,7 @@ for (const surface of SURFACES) {
     await start($, surface)
     await $.session.measure(MEASURE)
 
-    expect(cards[0]?.detail).toBe('5-hour 32% · weekly 91%')
+    expect(cards[0]?.detail).toBe('5-hour allowance 32% used · weekly allowance 91% used')
     expect(toasts).toEqual(['weekly allowance: 91% used · ↻ 3d 22h'])
     expect((await $.command.run({ command: 'hud', args: '' } as any)).text).toBe('Usage line hidden.')
     expect((await $.command.run({ command: 'hud', args: '' } as any)).text).toBe('Usage line shown.')

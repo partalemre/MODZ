@@ -13,7 +13,6 @@ import { HUB_PANE } from './state'
 // pane, and what this mod's one-line card says. The hooks live where `$` is: band.tsx opens the
 // pane, register.tsx keeps the card.
 
-const DETAIL_MAX = 40
 const SEP = ' · '
 
 /** Whether a `modz.open` request names this mod's pane. */
@@ -27,22 +26,27 @@ export const toneOf = (view: JobView | null): HubTone => {
 }
 
 /**
- * "Görevler 3/4 · 2 ajan" ("Tasks 3/4 · 2 running") while agents run, the band's label alone otherwise, "" with no job;
- * "· 1 chat waits" after it while another chat on this machine waits on the person, else "· 2 chats working" while
- * others work (the desktop runs work in side sessions). The job's part gives way first.
+ * Each number once, with its verb: "1 ajan çalışıyor · 2 bitti · 1 hata" while agents run on their own, "Görevler 3/4 ·
+ * 2 ajan çalışıyor" under a task list or a report, the band's label alone once all are done, "" with no job; then
+ * "1 sohbet bekliyor" while another chat on this machine waits on the person, else "2 sohbet çalışıyor". The hub
+ * wraps the words, so nothing is cut.
  */
 export const hubDetailOf = (view: JobView | null, running: number, others: { waiting?: number; working?: number } = {}): string => {
   const { waiting = 0, working = 0 } = others
-  const crew = running > 0 ? `${SEP}${t().hubCrew(running)}` : ''
-  const jobPart = view ? `${view.label}${crew}` : ''
+  const jobPart = view ? jobWords(view, running) : ''
   const works = working > 0 ? t().chats.hubWorks(working) : ''
   const waits = waiting > 0 ? t().chats.hubWaits(waiting) : works
-  if (!waits) return clip(jobPart, DETAIL_MAX)
-  if (!view) return clip(waits, DETAIL_MAX)
-  const room = DETAIL_MAX - waits.length - SEP.length
-  // Too long whole, the crew count goes before the label is cut.
-  const lead = jobPart.length <= room ? jobPart : clip(view.label, room)
-  return `${lead}${SEP}${waits}`
+
+  return [jobPart, waits].filter(Boolean).join(SEP)
+}
+
+function jobWords(view: JobView, running: number): string {
+  if (view.isFinished) return view.label
+  if (view.source !== 'agents') return running > 0 ? `${view.label}${SEP}${t().hubCrew(running, 0)}` : view.label
+  const ended = view.done - view.failed
+  const failed = view.failed > 0 ? `${SEP}${t().errors(view.failed)}` : ''
+
+  return `${t().hubCrew(view.active, ended)}${failed}`
 }
 
 /** Everything the card is drawn from, as it is stored. */
@@ -50,7 +54,7 @@ export type HubSources = { flow: Flow | null; agents: AgentRun[]; job: Job | nul
 
 // How many running agents the hub lists by name before it counts the rest, and how long a name may be.
 const LIVE_LINES = 3
-const LABEL_MAX = 48
+const LABEL_MAX = 160
 // A cost under half a cent would read "$0.00": it is left out until there is one to show.
 const COST_MIN = 0.005
 

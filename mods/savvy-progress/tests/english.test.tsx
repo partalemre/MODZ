@@ -99,5 +99,5 @@ test('the hub card reads the job and how many agents run', { plugins: [HUB_STAND
   await threeRunning($)
   const out = await $.command.run({ command: 'hub-card', args: '' } as never)
   const card = JSON.parse(out.text ?? '')
-  expect(card.value.detail).toBe('0/3 agents done · 3 running')
+  expect(card.value.detail).toBe('3 agents working')
 })

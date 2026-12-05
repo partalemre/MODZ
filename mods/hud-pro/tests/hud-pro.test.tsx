@@ -234,14 +234,14 @@ test('the MODZ card reads both plan windows, the 5-hour one sets its tone, a sam
   const cards = watchHub(on)
   await start($, 'desktop')
 
-  expect(cards).toEqual([expect.objectContaining({ pane: 'usage', detail: '5 saatlik %32 · haftalık %91', tone: 'idle' })])
+  expect(cards).toEqual([expect.objectContaining({ pane: 'usage', detail: '5 saatlik hak %32 kullanıldı · haftalık hak %91 kullanıldı', tone: 'idle' })])
   await $.session.measure(MEASURE)
   expect(cards).toHaveLength(1)
   await $.session.measure(fiveAt(85))
   await $.session.measure(fiveAt(96))
   expect(cards.slice(1)).toEqual([
-    expect.objectContaining({ detail: '5 saatlik %85 · haftalık %91', tone: 'warn' }),
-    expect.objectContaining({ detail: '5 saatlik %96 · haftalık %91', tone: 'bad' }),
+    expect.objectContaining({ detail: '5 saatlik hak %85 kullanıldı · haftalık hak %91 kullanıldı', tone: 'warn' }),
+    expect.objectContaining({ detail: '5 saatlik hak %96 kullanıldı · haftalık hak %91 kullanıldı', tone: 'bad' }),
   ])
   expect(hubOf(null)).toEqual({ detail: '', tone: 'idle' })
 })

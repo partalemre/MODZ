@@ -79,9 +79,9 @@ const EN = {
   costSession: (n: string) => `session ${n}`,
   hubLive: (touched: number, edited: number) => (edited > 0 ? `${edited} changed this turn` : `${files(touched)} read this turn`),
   hubEditedLast: (n: number) => `${files(n)} edited last turn`,
-  hubNoRepo: 'no version history',
+  hubNoRepo: 'no file changed yet',
   hubUncommitted: (n: number) => `${count(n, 'unsaved change', 'unsaved changes')}`,
-  hubCommit: 'new version saved · all saved',
+  hubCommit: 'latest changes saved',
   hubClean: 'all saved',
 }
 
@@ -155,11 +155,11 @@ const TR: Words = {
   costTurn: ['Bu turda okunanlar ', ' token'],
   costNone: 'Bu turda okuma yok',
   costSession: n => `oturum ${n}`,
-  hubLive: (touched, edited) => (edited > 0 ? `${edited} dosya değişti` : `${touched} dosya okundu`),
-  hubEditedLast: n => `son tur ${n} dosya düzenlendi`,
-  hubNoRepo: 'sürüm geçmişi yok',
+  hubLive: (touched, edited) => (edited > 0 ? `bu turda ${edited} dosya değişti` : `bu turda ${touched} dosya okundu`),
+  hubEditedLast: n => `son turda ${n} dosya değişti`,
+  hubNoRepo: 'henüz dosya değişmedi',
   hubUncommitted: n => `${n} değişiklik kaydedilmedi`,
-  hubCommit: 'yeni sürüm kaydedildi · hepsi kayıtlı',
+  hubCommit: 'son değişiklikler kaydedildi',
   hubClean: 'hepsi kayıtlı',
 }
 

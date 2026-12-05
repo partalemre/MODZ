@@ -3,7 +3,6 @@ import { test } from './budget'
 
 import { cardOf, focusOf, presenceOf, rowsOf } from '../hooks/hub'
 import type { Presence } from '../hooks/hub'
-import { shortValue, sizesOf } from '../hooks/hub-draw'
 import type { HubCard } from '../types'
 import { stubWorld } from './world'
 
@@ -143,6 +142,8 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await $.command.run({ command: 'modz', args: '' })
     expect(staged).toEqual(['modz', 'replay', 'modz'])
     w.opened.length = 0
+    // The hub's own upkeep rows wait in a folded section.
+    await ui.press({ key: 'fold-upkeep' })
     await ui.press({ key: 'open-modz-mods' })
     // The catalog is a page of the hub's one pane: the pane comes forward, nothing else opens.
     expect(w.opened).toEqual(['modz'])
@@ -213,51 +214,32 @@ function beneath(element: any): any[] {
   return children.flatMap((child: any) => [child, ...beneath(child)])
 }
 
-test('on the desktop the whole row is the press: plain blank buttons over a still drawing, live work in the glyph', { plugins: [transceiverReporter] }, async ($: any, on: any) => {
+test('on the desktop a row is real text: its name a plain button labelled with the title, its words Text, live work in the mark', { plugins: [transceiverReporter] }, async ($: any, on: any) => {
   stubWorld(on)
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
   await $.command.run({ command: 'say', args: JSON.stringify(card('transceiver', { tone: 'live', detail: '2 okunmamış' })) })
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  const row = await ui.find({ type: 'Box', key: 'row-transceiver' })
-  const inside = beneath(row)
-  const drawing = inside.find(element => element.type === 'Svg')
-  const over = inside.find(element => element.type === 'Box' && element.props?.position === 'absolute')
-  // A frame would sit over the buttons and take the click, so the drawing is an image, held still. (The harness
-  // does not show a box's hover; the wash is checked on the desktop with bin/modz shot.)
-  expect(drawing?.props?.isInteractive).toBeUndefined()
-  expect(String(drawing?.props?.source)).toContain('animation:none!important')
-  const buttons = beneath(over).filter(element => element.type === 'Button')
-  expect(buttons.some(button => button.props?.key === 'open-transceiver')).toBe(true)
-  // A desktop paints a button's label: each is blank Hangul fillers, never cut to "…"; the drawing's alt names it.
-  expect(buttons.every(button => button.props?.plain === true && /^\u3164+$/.test(button.props?.label))).toBe(true)
-  expect(drawing?.props?.alt).toMatch(/^Transceiver.*2 okunmamış/)
-  // One length whatever the row's width: a desktop that wakes a sleeping engine plays a press again only on a
-  // button whose label did not change, and the pane's width is not known on the first draw after a wake.
-  const lengths = new Set(buttons.map(button => String(button.props?.label).length))
-  expect([...lengths]).toEqual([220])
-  expect(over?.props).toMatchObject({ top: 0, bottom: 0, left: 0, right: 0 })
-  // Live work lights the row's pixel glyph in clay; the value's words stay quiet.
-  expect(String(drawing?.props?.source)).toMatch(/<g class="fg-edit"><rect/)
-  expect(String(drawing?.props?.source)).not.toContain('chev')
+  const inside = beneath(await ui.find({ type: 'Box', key: 'row-transceiver' }))
+  const button = inside.find(element => element.type === 'Button')
+  const mark = inside.find(element => element.type === 'Svg')
+
+  // The label is the title alone, the same on every draw: a woken engine replays a press only on the same label.
+  expect(button?.props).toMatchObject({ key: 'open-transceiver', label: 'Ekip odaları', plain: true })
+  expect(await ui.find({ type: 'Text', text: /^2 okunmamış$/ })).toBeDefined()
+  // The only picture is the small pixel mark; live work lights it in clay.
+  expect(String(mark?.props?.source)).toMatch(/<g class="fg-edit"><rect/)
+  expect(String(mark?.props?.source)).not.toContain('<text')
 })
 
-test('on the desktop no card above the list repeats a row', { plugins: [transceiverReporter] }, async ($: any, on: any) => {
+test('on the desktop a quiet row says what it is for under its name, and no card above the list repeats a row', { plugins: [transceiverReporter] }, async ($: any, on: any) => {
   stubWorld(on)
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
   await $.command.run({ command: 'say', args: JSON.stringify(card('transceiver', { tone: 'live', detail: '2 okunmamış' })) })
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
 
-  expect(await ui.find({ type: 'Box', key: 'head-card' })).toBeUndefined()
-  expect(await ui.find({ key: 'open-focus' })).toBeUndefined()
-  expect((await ui.findAll({ type: 'Svg' })).filter((svg: any) => /2 okunmamış/.test(svg.props.alt))).toHaveLength(1)
-})
-
-test('a value too long for its row is shortened at a word, never mid-word', () => {
-  expect(shortValue('2 oda', 200)).toBe('2 oda')
-  expect(shortValue('30 nokta · son 6 sa önce', 80)).toBe('30 nokta')
-  expect(shortValue('257 değişiklik commit edilmedi', 110)).toBe('257 değişiklik')
-  expect(shortValue('30 nokta · son 6 sa önce', 30)).toBe('')
-  expect(shortValue('çokçokçokuzunbirkelime', 40).endsWith('…')).toBe(true)
+  expect(await ui.find({ type: 'Text', text: /^Bir turun yaptıklarını geri al$/ })).toBeDefined()
+  expect(await ui.findAll({ type: 'Text', text: /2 okunmamış/ })).toHaveLength(1)
+  expect(await ui.findAll({ type: 'Button', key: 'open-transceiver' })).toHaveLength(1)
 })
 
 test('a desktop that comes back with no hub gets it again; one that still has it gets no second', { options: { openOnStart: true } }, async ($: any, on: any) => {
@@ -277,16 +259,3 @@ test('a desktop that comes back with no hub gets it again; one that still has it
   expect(opens()).toBe(before + 1)
 })
 
-test('the hub grows with its pane: a wide one gets taller rows and larger type, a narrow one stays compact', () => {
-  const narrow = sizesOf(280)
-  const wide = sizesOf(640)
-  expect(narrow.row).toBe(30)
-  expect(wide.row).toBeGreaterThan(narrow.row)
-  expect(wide.title.size).toBeGreaterThan(narrow.title.size)
-  expect(sizesOf(520)).toEqual(wide)
-  // Every box between is whole pixels: a fraction of a pixel leaves the desktop pane blank.
-  for (let width = 240; width <= 700; width += 7) {
-    const z = sizesOf(width)
-    expect([z.row, z.section, z.head].every(Number.isInteger)).toBe(true)
-  }
-})

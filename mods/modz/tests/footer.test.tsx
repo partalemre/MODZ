@@ -25,12 +25,12 @@ async function desktop($: any, on: any) {
   return { w, ui: await $.ui.mount({ ...FOOTER, surface: 'desktop' }) }
 }
 
-test('the desktop footer keeps the engine’s labels and adds a dim MODZ control', async ($: any, on: any) => {
+test('the desktop footer keeps the engine’s labels and adds a dim control that says it is the modz panel', async ($: any, on: any) => {
   const { ui } = await desktop($, on)
   const tree = await ui.drawn()
 
   expect(textOf(tree)).toContain('focus & memory paused')
-  expect(toggleOf(tree)?.props).toMatchObject({ label: 'modz', plain: true, dimColor: true })
+  expect(toggleOf(tree)?.props).toMatchObject({ label: 'modz paneli', plain: true, dimColor: true })
 })
 
 test('with no labels the footer holds the control alone', async ($: any, on: any) => {

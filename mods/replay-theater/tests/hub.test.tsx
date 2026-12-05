@@ -45,7 +45,7 @@ test('the hub card is idle at start, counts the last turn\'s edits, and is rewri
 
   await editTurn($, 't1')
   const first = await hub($)
-  expect(first).toMatchObject({ pane: 'replay', detail: '2 düzenleme · 2 dosya', tone: 'ok', section: 'work' })
+  expect(first).toMatchObject({ pane: 'replay', detail: 'son tur: 2 düzenleme · 2 dosya', tone: 'ok', section: 'work' })
 
   await clock.advance(60_000)
   await $.turn.start({ text: 'sadece oku', turnId: 't2' })
@@ -93,7 +93,7 @@ test('the card and the open match are pure', () => {
   setLang('tr')
   expect(hubOf(null)).toEqual({ detail: '', tone: 'idle' })
   const step = { tool: 'Edit', file: 'a.ts', note: '', diff: [] }
-  expect(hubOf({ id: 't', steps: [step, step, { ...step, file: 'b.ts' }], explain: 'none', quote: '' })).toEqual({ detail: '3 düzenleme · 2 dosya', tone: 'ok' })
+  expect(hubOf({ id: 't', steps: [step, step, { ...step, file: 'b.ts' }], explain: 'none', quote: '' })).toEqual({ detail: 'son tur: 3 düzenleme · 2 dosya', tone: 'ok' })
   expect(isOpenFor({ pane: 'replay', at: 1 }, 'replay')).toBe(true)
   expect(isOpenFor({ pane: 'checkpoints' }, 'replay')).toBe(false)
   expect(isOpenFor(undefined, 'replay')).toBe(false)

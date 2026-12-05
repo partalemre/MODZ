@@ -1,0 +1,173 @@
+// The hub on the desktop. Every word is Text in the app's own font, wrapping to the column and selectable; the only
+// pictures are the small wordmark and each row's pixel mark. A row's name is a plain native Button with a label that
+// never changes (a woken engine replays a press only on the same label), its key `open-<pane>`; under it the mod's
+// one-line description, dim, then the mod's own value, whole. The top answers "what is happening now?" (now.ts).
+import type { HubTone } from '../types'
+import type { HubRow } from './hub'
+import { FOLDED_SECTION } from './hub'
+import type { Group, HubView } from './hub-pane'
+import { editBar, groupsOf, nowRows, rowControls } from './hub-pane'
+import { hubIconSvg, hubMarkSvg } from './hub-draw'
+import { firstRun } from './first-run'
+import type { NowLine, NowRow } from './now'
+import { hubWords } from './words'
+
+// The resolved element table of the surface that draws the pane.
+type Ui = Record<string, any>
+
+// The words are plain unless something fails or waits; the mark carries the rest of the state.
+const TONE_COLOR: Partial<Record<HubTone, string>> = { bad: 'error', warn: 'warning' }
+
+function valueText(ui: Ui, opts: { key: string; tone: HubTone; text: string }) {
+  const { Text } = ui
+  const color = TONE_COLOR[opts.tone]
+
+  return color === undefined ? <Text key={opts.key}>{opts.text}</Text> : <Text key={opts.key} color={color}>{opts.text}</Text>
+}
+
+// The name, pressed to open the mod's pane; it lights in the clay while the pointer is anywhere on the row. While
+// customizing it is only a name, so a press meant for Up or Hide never opens a pane.
+function nameLine(ui: Ui, view: HubView, row: HubRow) {
+  const { Box, Button, Text } = ui
+  const { pane, title, badge } = row.entry
+  const name = view.isEditing
+    ? <Text bold>{title}</Text>
+    : <Button key={`open-${pane}`} label={title} plain hover={{ color: 'claude' }} onPress={() => view.actions.onOpen(pane)} />
+
+  return (
+    <Box flexDirection="row" columnGap={1} alignItems="center">
+      {name}
+      {badge === null ? null : <Text dimColor>{badge.toLocaleLowerCase()}</Text>}
+    </Box>
+  )
+}
+
+// One row: its mark, then a column of the name and what is under it; while customizing, Up and Hide at the right.
+function rowBox(ui: Ui, view: HubView, opts: { row: HubRow; under: unknown[]; controls?: unknown }) {
+  const { Box, Svg } = ui
+  const { row } = opts
+  const pane = row.entry.pane
+  const icon = hubIconSvg({ icon: row.entry.icon, card: row.card, theme: view.theme })
+
+  return (
+    <Box key={`row-${pane}`} flexDirection="row" columnGap={1} alignItems="flex-start">
+      <Svg key={`icon-${pane}`} source={icon.source} alt={icon.alt} width={icon.height} height={icon.height} />
+      <Box flexDirection="column" flexGrow={1} flexShrink={1}>
+        {nameLine(ui, view, row)}
+        {opts.under}
+      </Box>
+      {opts.controls ?? null}
+    </Box>
+  )
+}
+
+// A listed row: the description, then the mod's value when it has one.
+function listedRow(ui: Ui, view: HubView, opts: { row: HubRow; panes: string[] | null }) {
+  const { Text } = ui
+  const { row } = opts
+  const pane = row.entry.pane
+  const card = row.card
+  const hint = row.entry.hint === '' ? null : <Text key={`hint-${pane}`} dimColor>{row.entry.hint}</Text>
+  const value = card === null || card.detail === '' ? null : valueText(ui, { key: `value-${pane}`, tone: card.tone, text: card.detail })
+  const controls = view.isEditing ? rowControls(ui, view, opts) : undefined
+
+  return rowBox(ui, view, { row, under: [hint, value], controls })
+}
+
+// A running line: what runs, then how long and what it cost, quieter.
+function lineText(ui: Ui, opts: { key: string; line: NowLine }) {
+  const { Text } = ui
+  const { line } = opts
+
+  return <Text key={opts.key}>{line.label}{line.value === '' ? '' : <Text dimColor>{` · ${line.value}`}</Text>}</Text>
+}
+
+// A row lifted to the top: the mod's value, then what it has running, one line each.
+function nowRow(ui: Ui, view: HubView, item: NowRow) {
+  const { Text } = ui
+  const { row } = item
+  const pane = row.entry.pane
+  const card = row.card
+  const value = card === null || card.detail === '' ? null : valueText(ui, { key: `value-${pane}`, tone: card.tone, text: card.detail })
+  const lines = item.lines.map((line, i) => lineText(ui, { key: `now-${pane}-${i}`, line }))
+  const more = item.more > 0 ? [<Text key={`now-${pane}-more`} dimColor>{hubWords().more(item.more)}</Text>] : []
+
+  return rowBox(ui, view, { row, under: [value, ...lines, ...more] })
+}
+
+function heading(ui: Ui, opts: { key: string; text: string }) {
+  const { Text } = ui
+
+  return <Text key={opts.key} bold dimColor>{opts.text}</Text>
+}
+
+// The top: what runs, then what needs the person under its own heading; with nothing, one quiet sentence says so.
+function nowArea(ui: Ui, view: HubView) {
+  const { Box, Text } = ui
+  const words = hubWords()
+  const now = nowRows(view)
+  if (view.isEditing) return null
+  const running = now.filter(item => !item.needsYou)
+  const waiting = now.filter(item => item.needsYou)
+  const calm = running.length === 0 ? [<Text key="calm" dimColor>{`${words.idleTitle}. ${words.idleLine}`}</Text>] : []
+
+  return [
+    <Box key="now" flexDirection="column" rowGap={1}>
+      {heading(ui, { key: 'eyebrow-now', text: words.now })}
+      {calm}
+      {running.map(item => nowRow(ui, view, item))}
+    </Box>,
+    waiting.length === 0 ? null : (
+      <Box key="needs-you" flexDirection="column" rowGap={1}>
+        {heading(ui, { key: 'eyebrow-needs-you', text: words.attention })}
+        {waiting.map(item => nowRow(ui, view, item))}
+      </Box>
+    ),
+  ]
+}
+
+// The folded section's heading is its own button: one label whether open or shut, the state said beside it.
+function foldHeading(ui: Ui, view: HubView, group: Group) {
+  const { Box, Button, Text } = ui
+  const isOpen = view.isUpkeepOpen || view.isEditing
+
+  return (
+    <Box key={`fold-row-${group.key}`} flexDirection="row" columnGap={1} alignItems="center">
+      <Button key={`fold-${group.key}`} label={group.label} plain dimColor onPress={() => view.actions.onFold(!view.isUpkeepOpen)} />
+      <Text dimColor>{isOpen ? '▾' : hubWords().folded(group.rows.length)}</Text>
+    </Box>
+  )
+}
+
+function section(ui: Ui, view: HubView, group: Group) {
+  const { Box } = ui
+  const panes = group.isHiddenGroup ? null : group.rows.map(row => row.entry.pane)
+  const isFolded = group.key === FOLDED_SECTION
+  const isShut = isFolded && !view.isUpkeepOpen && !view.isEditing
+  const head = isFolded ? foldHeading(ui, view, group) : heading(ui, { key: `eyebrow-${group.key}`, text: group.label })
+
+  return (
+    <Box key={`section-${group.key}`} flexDirection="column" rowGap={1}>
+      {head}
+      {isShut ? null : group.rows.map(row => listedRow(ui, view, { row, panes }))}
+    </Box>
+  )
+}
+
+export function desktopTree(ui: Ui, view: HubView) {
+  const { Box, Svg, Text } = ui
+  const mark = hubMarkSvg(view.theme)
+
+  return (
+    <Box flexDirection="column" rowGap={2} paddingX={1}>
+      <Box key="head" flexDirection="row" columnGap={2} alignItems="center">
+        <Svg key="head" source={mark.source} alt={mark.alt} width={mark.width} height={mark.height} />
+        {view.meta === '' ? null : <Text dimColor>{view.meta}</Text>}
+      </Box>
+      {nowArea(ui, view)}
+      {groupsOf(view).map(group => section(ui, view, group))}
+      {firstRun(ui, view)}
+      {editBar(ui, view)}
+    </Box>
+  )
+}

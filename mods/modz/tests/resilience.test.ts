@@ -86,8 +86,8 @@ for (const surface of ['terminal', 'desktop'] as const) {
 
     expect(await said(ui, /eski ajan kartı/)).toBe(false)
     // The terminal leads with the real card; the desktop has no head, and the row is there to press.
-    if (surface === 'terminal') expect((await ui.find({ key: 'open-focus' }))?.props).toMatchObject({ label: 'Testler panelini aç', variant: 'primary' })
-    await ui.press({ key: surface === 'terminal' ? 'open-focus' : 'open-tests' })
+    if (surface === 'terminal') expect((await ui.find({ key: 'open-focus-tests' }))?.props).toMatchObject({ label: 'Testler panelini aç', variant: 'primary' })
+    await ui.press({ key: surface === 'terminal' ? 'open-focus-tests' : 'open-tests' })
     expect(staged.at(-1)).toBe('tests')
   })
 

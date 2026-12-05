@@ -30,7 +30,8 @@ export function hookSkillShell(on: On): void {
     const command = skillGitCommand(e)
     if (command === null || !(await read($, enabledAtom))) return next(e)
     const found: Found = { secrets: [], envFiles: [], path: null, command }
-    const host = gitHost($, (await $.session.cwd().catch(() => '')) || '')
+    const cwd = (await $.session.cwd().catch(() => '')) || ''
+    const host = gitHost($, { cwd, home: (await $.env.get('HOME').catch(() => undefined)) ?? '' })
     for (const step of gitSteps(command)) await scanStep(host, step, found)
     if (found.secrets.length + found.envFiles.length === 0) return next(e)
 

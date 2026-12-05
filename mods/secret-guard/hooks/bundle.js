@@ -215,6 +215,11 @@ const SEPARATORS$1 = /&&|\|\||;|\n|\|/;
 const ENV_FILE = /^\.env(\..+)?$/;
 const ENV_TEMPLATE = /\.(example|sample|template|dist)$/i;
 const GIT_VALUE_OPTIONS = ["-C", "-c", "--git-dir", "--work-tree", "--namespace"];
+const PREFIXES = new Set(["env", "sudo", "command", "nohup", "time", "exec", "nice"]);
+const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+const COMMIT_VALUED = /^-[a-zA-Z]*[mFCct]$/;
+const COMMIT_VALUED_LONG = new Set(["--message", "--file", "--reuse-message", "--reedit-message", "--author", "--date", "--template", "--fixup", "--squash", "--trailer", "--cleanup"]);
+const UNKNOWN_DIR = /[$`]|^-(?:\/|$)/;
 function words$1(segment) {
   const found = [];
   for (const match of segment.matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+)/g)) {
@@ -224,9 +229,9 @@ function words$1(segment) {
 }
 function stepOf(tokens) {
   let at = 0;
-  while (at < tokens.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[at] ?? ""))
+  while (at < tokens.length && (ASSIGNMENT.test(tokens[at] ?? "") || PREFIXES.has(tokens[at] ?? "")))
     at += 1;
-  if (tokens[at] !== "git")
+  if (baseName(tokens[at] ?? "") !== "git")
     return null;
   at += 1;
   let cwd = null;
@@ -241,13 +246,43 @@ function stepOf(tokens) {
   if (verb === "add")
     return { kind: "add", cwd, args: rest };
   if (verb === "commit")
-    return { kind: "commit", cwd, isAll: rest.some((word) => word === "--all" || /^-[a-zA-Z]*a[a-zA-Z]*$/.test(word)) };
+    return { kind: "commit", cwd, isAll: rest.some((word) => word === "--all" || /^-[a-zA-Z]*a[a-zA-Z]*$/.test(word)), paths: commitPaths(rest) };
   if (verb === "push")
     return { kind: "push", cwd };
   return null;
 }
+function commitPaths(rest) {
+  const paths = [];
+  for (let i = 0;i < rest.length; i += 1) {
+    const word = rest[i] ?? "";
+    if (word === "--")
+      return [...paths, ...rest.slice(i + 1)];
+    if (!word.startsWith("-"))
+      paths.push(word);
+    else if (COMMIT_VALUED.test(word) || COMMIT_VALUED_LONG.has(word))
+      i += 1;
+  }
+  return paths;
+}
+function movedTo(dir, arg) {
+  if (arg === undefined)
+    return "~";
+  if (arg.startsWith("/") || arg.startsWith("~") || dir === null)
+    return arg;
+  return `${dir}/${arg}`;
+}
 function gitSteps(command) {
-  return command.split(SEPARATORS$1).map((segment) => stepOf(words$1(segment.trim()))).filter((step) => step !== null);
+  const steps = [];
+  let dir = null;
+  for (const segment of command.split(SEPARATORS$1)) {
+    const tokens = words$1(segment.trim().replace(/^[({]+\s*/, "").replace(/\s*[)}]+$/, ""));
+    if (tokens[0] === "cd")
+      dir = movedTo(dir, tokens[1]);
+    const step = tokens[0] === "cd" ? null : stepOf(tokens);
+    if (step !== null)
+      steps.push({ ...step, cwd: step.cwd === null ? dir : movedTo(dir, step.cwd) });
+  }
+  return steps;
 }
 function baseName(path) {
   const parts = path.split("/");
@@ -278,8 +313,17 @@ function addedByFile(diff) {
   }
   return files;
 }
+function stepDir(host, cwd) {
+  if (cwd === null)
+    return host.cwd;
+  if (UNKNOWN_DIR.test(cwd) || cwd.startsWith("~") && host.home === "") {
+    throw new Error(`secret-guard could not tell which folder "${cwd}" is; run git there with -C and the full path`);
+  }
+  const isHome = cwd === "~" || cwd.startsWith("~/");
+  return resolvePath(host.cwd, isHome ? `${host.home}${cwd.slice(1)}` : cwd);
+}
 async function scanAdd(host, step, found) {
-  const dir = step.cwd === null ? host.cwd : resolvePath(host.cwd, step.cwd);
+  const dir = stepDir(host, step.cwd);
   found.envFiles.push(...step.args.filter(isEnvFile));
   const paths = dryRunPaths(await host.git(["add", "-n", ...step.args], dir));
   found.envFiles.push(...paths.filter(isEnvFile));
@@ -299,15 +343,17 @@ async function scanPush(host, dir, found) {
 async function scanStep(host, step, found) {
   if (step.kind === "add")
     return scanAdd(host, step, found);
-  const dir = step.cwd === null ? host.cwd : resolvePath(host.cwd, step.cwd);
+  const dir = stepDir(host, step.cwd);
   if (step.kind === "push")
     return scanPush(host, dir, found);
-  const scopes = step.isAll ? [["--cached"], []] : [["--cached"]];
+  const named = step.paths.length > 0 ? ["--", ...step.paths] : [];
+  const scopes = step.isAll || named.length > 0 ? [["--cached"], []] : [["--cached"]];
   for (const scope of scopes) {
-    const names = (await host.git(["diff", ...scope, "--name-only"], dir)).split(`
+    const limit = scope.length === 0 ? named : [];
+    const names = (await host.git(["diff", ...scope, "--name-only", ...limit], dir)).split(`
 `).filter((name) => name !== "");
     found.envFiles.push(...names.filter(isEnvFile));
-    for (const [path, added] of addedByFile(await host.git(["diff", ...scope, "-U0", "--no-color"], dir))) {
+    for (const [path, added] of addedByFile(await host.git(["diff", ...scope, "-U0", "--no-color", ...limit], dir))) {
       found.secrets.push(...findSecrets(added, path).map((secret) => ({ ...secret, where: path })));
     }
   }
@@ -890,14 +936,20 @@ async function scanFile($, path) {
     return "";
   }
 }
-function gitHost($, cwd) {
+function gitHost($, place) {
   const git = async (argv, dir) => {
-    const ran = await $.process.run(["git", ...argv], { cwd: dir });
+    const ran = await $.process.run(["git", ...argv], { cwd: dir }).catch(async (cause) => {
+      if (dir !== place.cwd && !await $.fs.exists(dir).catch(() => true))
+        return null;
+      throw cause;
+    });
+    if (ran === null)
+      return "";
     if (ran.isStdoutTruncated)
       throw new Error(`git ${argv[0] ?? ""} printed more than secret-guard can read`);
     return ran.exitCode === 0 ? ran.stdout : "";
   };
-  return { cwd, git, read: (path) => scanFile($, path) };
+  return { ...place, git, read: (path) => scanFile($, path) };
 }
 
 const DOTS = "●●●●";
@@ -1142,7 +1194,10 @@ function hookSkillShell(on) {
     if (command === null || !await read($, enabledAtom$1))
       return next(e);
     const found = { secrets: [], envFiles: [], path: null, command };
-    const host = gitHost($, await $.session.cwd().catch(() => "") || "");
+    const cwd = await $.session.cwd().catch(() => "") || "";
+    const host = gitHost($, { cwd, home: await $.env.get("HOME").catch(() => {
+      return;
+    }) ?? "" });
     for (const step of gitSteps(command))
       await scanStep(host, step, found);
     if (found.secrets.length + found.envFiles.length === 0)
@@ -1188,8 +1243,11 @@ async function inspect($, input) {
     const text = fileText(input);
     found.secrets = [...findSecrets(text, path), ...tokenHits(sessionVault, text)].map((secret) => ({ ...secret, where: `${path}:${secret.line}` }));
   } else if (input.tool === "Bash" && typeof input.command === "string") {
+    const home = await $.env.get("HOME").catch(() => {
+      return;
+    }) ?? "";
     for (const step of gitSteps(input.command))
-      await scanStep(gitHost($, session.cwd), step, found);
+      await scanStep(gitHost($, { cwd: session.cwd, home }), step, found);
     found.secrets.push(...bashWriteHits(input.command, sessionVault));
   }
   found.envFiles = [...new Set(found.envFiles)];

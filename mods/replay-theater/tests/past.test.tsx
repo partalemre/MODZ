@@ -69,9 +69,9 @@ for (const surface of SURFACES) {
     expect(second).toContain('Düzenleme 2 / 2')
     expect(second).toContain('guide.md')
     expect(second).toContain('Updating the guide')
-    expect((await pane.find({ key: 'rt-next' }))?.props?.label).toBe('Bitir')
+    expect((await pane.find({ key: 'rt-finish' }))?.props?.label).toBe('Bitir')
 
-    await press(pane, clock, 'rt-next')
+    await press(pane, clock, 'rt-finish')
     expect(await pane.find({ key: 'rt-turn-2-open' })).toBeDefined()
     expect(world.closed).toEqual([])
     expect(world.modelCalls).toHaveLength(0)

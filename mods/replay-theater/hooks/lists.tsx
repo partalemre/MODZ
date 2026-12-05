@@ -16,7 +16,7 @@ import type { ReplaySession, ReplaySessions, ReplayTurnRow, ReplayTurns } from '
 // the terminal; under them the way to the other list, "More" and Close.
 
 export type ListHandlers = {
-  onTurn: (n: number) => void
+  onTurn: (id: string) => void
   onSession: (id: string) => void
   onSessions: () => void
   onThisSession: () => void
@@ -48,7 +48,7 @@ function turnsBody(turns: ReplayTurns, view: { shown: number; now: number; site:
   const rows = turns.rows.slice(0, view.shown).map((row: ReplayTurnRow): Row => {
     const text = { title: turnTitle(row), meta: turnMeta(row, view.now) }
 
-    return { key: `rt-turn-${row.n}`, text, button: { label: w.watchTurn, onPress: () => view.site.on.onTurn(row.n) } }
+    return { key: `rt-turn-${row.n}`, text, button: { label: w.watchTurn, onPress: () => view.site.on.onTurn(row.id) } }
   })
   const edits = turns.rows.reduce((sum, row) => sum + row.edits, 0)
   const facts = [turns.status === 'ready' ? w.turnsAndEdits(turns.prompts, edits) : '', turns.isCut ? w.cut : ''].filter(Boolean)

@@ -44,9 +44,9 @@ function rowSections(look: Look): Section[] {
     [words.prompt, promptRow(look, say().samplePrompt)],
     [
       words.tools,
-      toolRow(look, { call: { tool: 'Bash', input: {}, ...done }, kind: 'run', target: 'pnpm test --filter hub', meta: { ms: 2140 } }),
-      toolRow(look, { call: { tool: 'Read', input: {}, ...done, isRunning: true }, kind: 'read', target: 'docs/protocols.md', meta: {} }),
-      toolRow(look, { call: { tool: 'Edit', input: {}, ...done, isErrored: true }, kind: 'write', target: 'apps/hub/src/server.ts', meta: {} }),
+      toolRow(look, { call: { tool: 'Bash', input: { command: 'pnpm test --filter hub' }, ...done }, kind: 'run', target: 'pnpm test --filter hub', meta: { ms: 2140 } }),
+      toolRow(look, { call: { tool: 'Read', input: { file_path: '/work/docs/protocols.md' }, ...done, isRunning: true }, kind: 'read', target: 'docs/protocols.md', meta: {} }),
+      toolRow(look, { call: { tool: 'Edit', input: { file_path: '/work/apps/hub/src/server.ts' }, ...done, isErrored: true }, kind: 'write', target: 'apps/hub/src/server.ts', meta: {} }),
     ],
     // The desktop keeps its own fold line for a run of calls, so the skin's group row is the terminal's alone.
     ...(look.svg === undefined

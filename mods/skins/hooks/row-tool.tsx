@@ -2,6 +2,8 @@ import type { Kind } from './skin'
 import { toolIcon } from './icons'
 import type { Call, Look, Meta, SvgElement, Ui } from './look'
 import { formatMs } from './format'
+import { doneOf, plainCall, purposeOf } from './kit/plain'
+import { lang } from './lang'
 import { groupKindOf, mcpServer, toolLabel } from './tools'
 import { say } from './words'
 
@@ -69,9 +71,10 @@ function withMeta(look: Look, main: ReturnType<Ui['Text']>, meta: Meta) {
     return main
   }
 
+  // The desktop row leads with a sentence, which wraps rather than lose its end (DESIGN §10.5).
   if (look.surface !== 'terminal') {
     return (
-      <Text wrap="truncate-end">
+      <Text wrap="wrap">
         {main}
         {'   '}
         {spans}
@@ -114,9 +117,13 @@ function iconRow(look: Look, { Svg, kind, calls, line }: IconLine) {
   const source = toolIcon(kind, color, calls.some(call => call.isRunning))
 
   return (
-    <Box flexDirection="row" columnGap={1} alignItems="center">
+    // The sentence wraps: its box may shrink (else the desktop clips the row at the panel's edge, DESIGN §10.5), and
+    // the icon stays by its first line.
+    <Box flexDirection="row" columnGap={1} alignItems="flex-start">
       <Svg source={source} alt={kind} width={16} height={16} />
-      {line}
+      <Box flexShrink={1} minWidth={0}>
+        {line}
+      </Box>
     </Box>
   )
 }
@@ -132,18 +139,38 @@ function outcomeWord(look: Look, call: Call) {
 
 export type ToolLine = { call: Call; kind: Kind; target: string; meta: Meta }
 
+// The tool's own name and target stand behind the sentence for whoever wants them, cut short: a command can run
+// to many lines, and the sentence already says what it does.
+const DETAIL_MAX = 60
+
+/** What the call does, in words anyone follows: the agent's own description, else the kit's plain sentence, said
+ * as done once the call has ended well ("okuyor ✓" read as a contradiction to the owner). */
+export function leadOf(call: Call): string {
+  const why = purposeOf(call.input)
+  if (why !== '') return why
+  const sentence = plainCall(call.tool, call.input, lang())
+
+  return call.isRunning || call.isErrored || call.isInterrupted ? sentence : doneOf(sentence, lang())
+}
+
+function detailOf(call: Call, target: string): string {
+  const detail = target === '' ? toolLabel(call.tool) : `${toolLabel(call.tool)} · ${target}`
+
+  return detail.length > DETAIL_MAX ? `${detail.slice(0, DETAIL_MAX - 1)}…` : detail
+}
+
 export function toolRow(look: Look, { call, kind, target, meta }: ToolLine) {
   const { Text } = look.ui
   const { palette } = look.skin
 
   if (look.svg !== undefined) {
     const line = (
-      <Text wrap="truncate-end">
-        <Text color={palette[kind]} bold>
-          {toolLabel(call.tool)}
+      <Text wrap="wrap">
+        <Text color={palette.fg} bold>
+          {leadOf(call)}
         </Text>
-        <Text color={call.isErrored ? palette.err : palette.muted}>{`  ${target}`}</Text>
         {outcomeWord(look, call)}
+        <Text color={palette.muted}>{`   ${detailOf(call, target)}`}</Text>
       </Text>
     )
 

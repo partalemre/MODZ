@@ -116,7 +116,7 @@ test('a Bash call is a node on the terminal\u2019s rail and an icon row on the d
   const desktop = await $.ui.mount(toolUse(call('Bash', { command: 'pnpm test' }), 'desktop'))
   const icon = (await desktop.find({ type: 'Svg' })) as { props: { source: string } } | undefined
   expect(icon?.props.source).toContain('M5 7l5 5-5 5')
-  expect(await desktop.find({ type: 'Text', text: /Bash {2}pnpm test/ })).toBeDefined()
+  expect(await desktop.find({ type: 'Text', text: /Bash · pnpm test/ })).toBeDefined()
   expect(await desktop.find({ type: 'Text', text: '┃' })).toBeUndefined()
   await desktop.unmount()
 

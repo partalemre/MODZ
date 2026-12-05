@@ -62,7 +62,8 @@ const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const nouns = (count, one) => count === 1 ? one : `${one}s`;
 const EN$1 = {
   paneTitle: "Usage",
-  limits: "Limits",
+  limits: "Current usage",
+  refilled: "refilled",
   compact: "Summarize",
   session: "session",
   sessionCost: "session cost",
@@ -81,7 +82,6 @@ const EN$1 = {
   range: (low, high) => `range ${low}–${high}`,
   ahead: (points) => `${plural(points, "point", "points")} ahead of an even pace`,
   pace: (percent) => `even pace ${percent}`,
-  free: (spec) => `room for ${spec.tokens} more ${nouns(spec.count, "token")}`,
   lastTurnTokens: (spec) => `last turn ${spec.tokens} ${nouns(spec.count, "token")}`,
   turn: (spec) => `last turn: read ${spec.input} · wrote ${spec.output} · ${spec.cache} reused · ${plural(spec.requests, "model call", "model calls")}`,
   resetsIn: (reset) => `refills in ${reset}`,
@@ -117,7 +117,8 @@ const EN$1 = {
 };
 const TR$1 = {
   paneTitle: "Kullanım",
-  limits: "Limitler",
+  limits: "Şu anki kullanım",
+  refilled: "sıfırlandı",
   compact: "Özetle",
   session: "oturum",
   sessionCost: "oturum maliyeti",
@@ -136,7 +137,6 @@ const TR$1 = {
   range: (low, high) => `aralık ${low}–${high}`,
   ahead: (points) => `eşit hızdan ${points} puan önde`,
   pace: (percent) => `eşit hızda ${percent}`,
-  free: (spec) => `${spec.tokens} token daha sığar`,
   lastTurnTokens: (spec) => `son tur ${spec.tokens} token`,
   turn: (spec) => `son tur: okunan ${spec.input} · yazılan ${spec.output} · ${spec.cache} hazır sohbetten · ${spec.requests} model çağrısı`,
   resetsIn: (reset) => `yenilenme ${reset}`,
@@ -154,8 +154,8 @@ const TR$1 = {
   compacted: "Özetlendi",
   compactedFrom: (spec) => `Özetlendi: ${spec.before} → ${spec.after}`,
   estimate: (used, total) => `~${used} / ${total}`,
-  fullAt: (time) => `~${time} civarında dolar`,
-  fullAtShort: (time) => `~dolu ${time}`,
+  fullAt: (time) => `~${time} civarında tükenir`,
+  fullAtShort: (time) => `~${time} biter`,
   turnsLeft: (count) => `~${count} tur kaldı`,
   turnsShort: (count) => `~${count} tur`,
   lastTurns: (count) => `son ${count} tur`,
@@ -669,18 +669,21 @@ function estimateOf(gauge, nowMs, forecasts) {
   const time = clockText(fullAt, nowMs);
   return { forecast: words().fullAt(time), alert: fullAt - nowMs <= FULL_WARN_MS ? words().fullAtShort(time) : "" };
 }
+const isPastReset = (gauge, nowMs) => gauge.resetsAt !== null && Date.parse(gauge.resetsAt) <= nowMs;
 function gaugeViews(usage, nowMs, forecasts) {
   return usage.gauges.map((gauge) => {
+    const head = { id: gauge.id, short: labelOf(gauge.id), long: longLabelOf(gauge.id) };
+    if (isPastReset(gauge, nowMs))
+      return { ...head, percent: 0, pace: null, tone: "neutral", reset: "", ...NO_ESTIMATE, isReset: true };
     const pace = paceOf$1(gauge, nowMs);
     return {
-      id: gauge.id,
-      short: labelOf(gauge.id),
-      long: longLabelOf(gauge.id),
+      ...head,
       percent: gauge.percent,
       pace,
       tone: toneOf({ id: gauge.id, percent: gauge.percent, pace }),
       reset: untilReset(gauge.resetsAt, nowMs),
-      ...forecasts === undefined ? NO_ESTIMATE : estimateOf(gauge, nowMs, forecasts)
+      ...forecasts === undefined ? NO_ESTIMATE : estimateOf(gauge, nowMs, forecasts),
+      isReset: false
     };
   });
 }
@@ -692,6 +695,7 @@ function hasReset(gauge, resets) {
     return true;
   return resets === "five" && gauge.id === FIVE_HOUR;
 }
+const gaugeValue = (gauge) => gauge.isReset ? words().refilled : valueText(gauge.percent);
 
 const NEUTRALS = {
   sheet: { dark: "#191917", light: "#F4F2EC" },
@@ -798,7 +802,7 @@ function gaugeTree(ui, gauge, layout) {
     columnGap: 1
   }, h(Text, {
     dimColor: true
-  }, gauge.short), layout.barWidth > 0 && barTree(ui, { gauge, width: layout.barWidth }), toneText(ui, { text: valueText(gauge.percent), tone: gauge.tone }), layout.hasAlert && gauge.alert !== "" && h(Text, null, gauge.alert), showsReset && toneText(ui, { text: resetText(gauge.reset), tone: resetTone }));
+  }, gauge.short), layout.barWidth > 0 && barTree(ui, { gauge, width: layout.barWidth }), toneText(ui, { text: gaugeValue(gauge), tone: gauge.tone }), layout.hasAlert && gauge.alert !== "" && h(Text, null, gauge.alert), showsReset && toneText(ui, { text: resetText(gauge.reset), tone: resetTone }));
 }
 function lineTree(ui, input) {
   const { Box, Text } = ui;
@@ -846,6 +850,8 @@ function paceOf(spec) {
   const gauge = paceWindow(spec.usage);
   if (gauge === null)
     return null;
+  if (gauge.resetsAt !== null && Date.parse(gauge.resetsAt) <= spec.nowMs)
+    return { gauge, readings: 0, perHour: null, fullAt: null };
   const burn = { points: pointsOf(spec.history, gauge.id), nowMs: spec.nowMs, lookbackMs: LOOKBACK_MS[gauge.id] ?? HOUR_MS };
   const readings = recentOf(burn).length;
   if (gauge.id === SEVEN_DAY)
@@ -958,7 +964,7 @@ const meterPiece = (gauge, width) => ({
 function gaugePill(gauge, layout) {
   const isHot = isCritical(gauge);
   const label = text({ value: layout.isLong ? gauge.long : gauge.short, cls: isHot ? "f-hi" : "f-mid", size: LABEL_SIZE });
-  const value = text({ value: valueText(gauge.percent), cls: `${fillOf(gauge.tone)} tab`, size: VALUE_SIZE, weight: 650, slot: VALUE_SLOT });
+  const value = text({ value: gaugeValue(gauge), cls: `${fillOf(gauge.tone)} tab`, size: VALUE_SIZE, weight: 650, slot: VALUE_SLOT });
   const resetCls = isHot ? "f-danger tab" : "f-lo tab";
   const reset = hasReset(gauge, layout.resets) ? [text({ value: resetText(gauge.reset), cls: resetCls, size: LABEL_SIZE })] : [];
   const alert = layout.hasAlert && gauge.alert !== "" ? [text({ value: gauge.alert, cls: "f-mid tab", size: LABEL_SIZE })] : [];
@@ -998,7 +1004,7 @@ function pillsFor(spec, layout) {
   return layout.hasCost && spec.costUsd !== null ? [...gauges, costPill(spec.costUsd)] : gauges;
 }
 function altOf(spec) {
-  const gauges = spec.gauges.map((gauge) => [`${gauge.long} ${valueText(gauge.percent)}`, ...gauge.alert === "" ? [] : [gauge.alert], ...gauge.reset === "" ? [] : [words().resetsAfter(gauge.reset)]].join(", "));
+  const gauges = spec.gauges.map((gauge) => [`${gauge.long} ${gaugeValue(gauge)}`, ...gauge.alert === "" ? [] : [gauge.alert], ...gauge.reset === "" ? [] : [words().resetsAfter(gauge.reset)]].join(", "));
   return [...gauges, ...spec.costUsd === null ? [] : [words().sessionAt(costText(spec.costUsd))]].join(" · ");
 }
 function lineSvg(spec) {
@@ -1063,11 +1069,13 @@ const EN = {
   fills: (time, reset) => `At this pace it runs out ${time}, before it refills at ${reset}`,
   lasts: (reset) => `At this pace it lasts until it refills at ${reset}`,
   tooFew: (count, needed, minutes) => `Not enough measurements to tell the pace yet: ${count} of ${needed}, over at least ${minutes} min. It shows after a few turns.`,
+  tooShort: (minutes) => `The measurements so far span less than ${minutes} min, too short to tell the pace. It shows once they span ${minutes} min.`,
+  weekNew: (percent) => `The week has only just begun; its pace shows once ${percent} of it has passed.`,
   lastTurn: (share, window) => `Last turn used ${share} of the ${window}`,
   before: (shares) => `Turns before, newest first: ${shares}`,
   sharesNote: "A share is how much of the allowance went while the turn ran; your other chats on the account count too.",
   noTurns: "How much each turn used shows here once a turn ends.",
-  noWindow: "This account has no 5-hour or weekly allowance, so there is no pace to show. Cost shows under Limits.",
+  noWindow: "This account has no 5-hour or weekly allowance, so there is no pace to show. Cost shows under Current usage.",
   listPrice: "estimate at list prices"
 };
 const TR = {
@@ -1076,11 +1084,13 @@ const TR = {
   fills: (time, reset) => `Bu hızla ${time} biter; yenilenme ${reset}`,
   lasts: (reset) => `Bu hızla yenilenmeye (${reset}) kadar yeter`,
   tooFew: (count, needed, minutes) => `Hızı söylemek için ölçüm az: ${needed} ölçümden ${count}, en az ${minutes} dk içinde. Birkaç turdan sonra görünür.`,
+  tooShort: (minutes) => `Ölçümler henüz ${minutes} dakikayı bulmadı; hız için kısa. Ölçümler ${minutes} dakikayı geçince görünür.`,
+  weekNew: (percent) => `Hafta yeni başladı; hızı, haftanın ${percent} kadarı geçince görünür.`,
   lastTurn: (share, window) => `Son tur ${window}tan ${share} kullandı`,
   before: (shares) => `Önceki turlar, yeniden eskiye: ${shares}`,
   sharesNote: "Pay, tur sürerken kullanım hakkından ne kadar gittiğidir; hesaptaki öbür sohbetlerin de sayılır.",
   noTurns: "Bir tur bitince her turun ne kadar kullandığı burada görünür.",
-  noWindow: "Bu hesapta 5 saatlik ya da haftalık kullanım hakkı yok; gösterilecek hız yok. Maliyet Limitler altında.",
+  noWindow: "Bu hesapta 5 saatlik ya da haftalık kullanım hakkı yok; gösterilecek hız yok. Maliyet Şu anki kullanım altında.",
   listPrice: "liste fiyatıyla tahmin"
 };
 const usageWords = () => pick({ en: EN, tr: TR });
@@ -1094,10 +1104,19 @@ function rateText(perHour) {
     return percentText(rate);
   return units().percent(Math.round(rate * TENTHS) / TENTHS).replace(".", units().decimalMark);
 }
+function whyNoPace(pace) {
+  const says = usageWords();
+  const minutes = PACE_MIN_SPAN_MS / MINUTE_MS$1;
+  if (pace.gauge.id !== FIVE_HOUR && pace.gauge.resetsAt !== null)
+    return says.weekNew(percentText(WEEK_MIN_EVEN_PERCENT));
+  if (pace.gauge.id !== FIVE_HOUR || pace.readings < PACE_MIN_SAMPLES)
+    return says.tooFew(pace.readings, PACE_MIN_SAMPLES, minutes);
+  return says.tooShort(minutes);
+}
 function rateLines(pace, nowMs) {
   const says = usageWords();
   if (pace.perHour === null)
-    return [says.tooFew(pace.readings, PACE_MIN_SAMPLES, PACE_MIN_SPAN_MS / MINUTE_MS$1)];
+    return [whyNoPace(pace)];
   const head = says.rate(longLabelOf(pace.gauge.id), percentText(pace.gauge.percent), rateText(pace.perHour));
   const resetMs = pace.gauge.resetsAt === null ? Number.NaN : Date.parse(pace.gauge.resetsAt);
   if (Number.isNaN(resetMs))
@@ -1774,11 +1793,7 @@ function rangeText(series) {
     return "";
   return words().range(percentText(Math.min(...series)), percentText(Math.max(...series)));
 }
-function freeText(context) {
-  const count = Math.max(0, context.window - context.tokens);
-  return words().free({ tokens: compact(count), count });
-}
-function noteOf(gauge, context) {
+function noteOf(gauge) {
   if (gauge.id !== CONTEXT && gauge.forecast !== "")
     return { note: gauge.forecast, noteTone: gauge.tone };
   if (gauge.pace !== null) {
@@ -1789,8 +1804,6 @@ function noteOf(gauge, context) {
   }
   if (gauge.id === CONTEXT && gauge.tone !== "neutral")
     return { note: words().timeToCompact, noteTone: gauge.tone };
-  if (gauge.id === CONTEXT && context !== null)
-    return { note: freeText(context), noteTone: "neutral" };
   return { note: "", noteTone: "neutral" };
 }
 function gaugeTile(gauge, view) {
@@ -1801,8 +1814,8 @@ function gaugeTile(gauge, view) {
   return {
     label: gauge.long,
     meta,
-    value: valueText(gauge.percent),
-    ...noteOf(gauge, context),
+    value: gaugeValue(gauge),
+    ...noteOf(gauge),
     tone: gauge.tone,
     arc: { percent: gauge.percent, pace: gauge.pace === null ? null : Math.round(gauge.pace) },
     series,
@@ -1833,8 +1846,8 @@ function stillTile(tile, gauge) {
   const isPaceNote = gauge !== undefined && gauge.pace !== null && tile.note !== gauge.forecast;
   return { ...tile, meta: isCountdown ? "" : tile.meta, note: isPaceNote ? "" : tile.note, arc: tile.arc?.percent ?? null };
 }
-function summaryText(view) {
-  const cost = view.usage?.costUsd ?? null;
+function summaryText(view, hasCostTile) {
+  const cost = hasCostTile ? null : view.usage?.costUsd ?? null;
   return [words().readings(view.history.length), cost === null ? "" : words().sessionAt(costText(cost))].filter((part) => part !== "").join(" · ");
 }
 function turnText(turn) {
@@ -1852,7 +1865,7 @@ function terminalRow(ui, gauge, view) {
     columnGap: 1
   }, h(Text, {
     dimColor: true
-  }, gauge.short.padEnd(LABEL_WIDTH)), barTree(ui, { gauge, width }), toneText(ui, { text: valueText(gauge.percent), tone: gauge.tone }), extras.length > 0 && h(Text, {
+  }, gauge.short.padEnd(LABEL_WIDTH)), barTree(ui, { gauge, width }), toneText(ui, { text: gaugeValue(gauge), tone: gauge.tone }), extras.length > 0 && h(Text, {
     dimColor: true
   }, `· ${extras.join(" · ")}`), series.length > 1 && h(Text, {
     dimColor: true
@@ -1879,7 +1892,7 @@ function terminalBody(ui, view, gauges) {
     bold: true
   }, words().limits), h(Text, {
     dimColor: true
-  }, summaryText(view))), h(Box, {
+  }, summaryText(view, false))), h(Box, {
     flexDirection: "column",
     marginTop: 1
   }, gauges.map((gauge) => terminalRow(ui, gauge, view))), sectionsTree(ui, restOf(view)), contextCard(ui, cardOf(view, gauges)), view.past !== null && pastCard(ui, view.past));
@@ -1890,7 +1903,7 @@ function body(ui, view, usage) {
   if (view.svg === undefined)
     return terminalBody(ui, view, gauges);
   const tiles = [...gauges.map((gauge) => gaugeTile(gauge, view)), ...usage.costUsd === null ? [] : [costTile(usage.costUsd, view)]];
-  const spec = { title: words().limits, meta: summaryText(view), tiles, maxWidth: view.columns * PX_PER_COLUMN };
+  const spec = { title: words().limits, meta: summaryText(view, usage.costUsd !== null), tiles, maxWidth: view.columns * PX_PER_COLUMN };
   const drawn = tilesSvg({ ...spec, isLive: view.isLive });
   const shows = { ...spec, tiles: tiles.map((tile, index) => stillTile(tile, gauges[index])) };
   const Svg = view.svg;
@@ -1903,11 +1916,12 @@ function body(ui, view, usage) {
 }
 const ledOf = (view) => view.sections.sections.find((section) => section.id === view.focus);
 const restOf = (view) => ({ ...view.sections, sections: ordered(view.sections.sections).filter((section) => section !== ledOf(view)) });
+const isUnreadOf = (usage) => usage === null || usage.gauges.length === 0 && usage.costUsd === null;
 function paneTree(ui, view) {
   const { Box, Text } = ui;
   const usage = view.usage;
   const led = ledOf(view);
-  const isUnread = usage === null || usage.gauges.length === 0 && usage.costUsd === null;
+  const isUnread = isUnreadOf(usage);
   return h(Box, {
     flexDirection: "column"
   }, led !== undefined && sectionTree(ui, led, view.sections.press), isUnread || usage === null ? h(Text, {
@@ -2059,7 +2073,7 @@ async function sectionsOf($, usage) {
     (await $.state.get({ plugin: "effort-router", key: "section" })).value
   ];
   const pace = paceOf({ usage, history: await read($, historyAtom$1), nowMs });
-  const own = usage === null ? [] : [paceSection({ pace, shares: await read($, sharesAtom$1), nowMs })];
+  const own = isUnreadOf(usage) ? [] : [paceSection({ pace, shares: await read($, sharesAtom$1), nowMs })];
   return [...own, ...published.filter(isSection)];
 }
 async function pressSection($, section, action) {

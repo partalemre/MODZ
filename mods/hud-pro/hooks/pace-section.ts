@@ -1,5 +1,6 @@
 import { clockText, PACE_MIN_SAMPLES, PACE_MIN_SPAN_MS } from './forecast'
-import { longLabelOf, percentText } from './format'
+import { FIVE_HOUR, longLabelOf, percentText } from './format'
+import { WEEK_MIN_EVEN_PERCENT } from './pace'
 import type { Pace } from './pace'
 import { usageWords } from './usage-words'
 import { units } from './words'
@@ -19,9 +20,19 @@ function rateText(perHour: number): string {
   return units().percent(Math.round(rate * TENTHS) / TENTHS).replace('.', units().decimalMark)
 }
 
+// Why there is no pace yet, as it is: too few readings, readings too close together, or a week just begun.
+function whyNoPace(pace: Pace): string {
+  const says = usageWords()
+  const minutes = PACE_MIN_SPAN_MS / MINUTE_MS
+  if (pace.gauge.id !== FIVE_HOUR && pace.gauge.resetsAt !== null) return says.weekNew(percentText(WEEK_MIN_EVEN_PERCENT))
+  if (pace.gauge.id !== FIVE_HOUR || pace.readings < PACE_MIN_SAMPLES) return says.tooFew(pace.readings, PACE_MIN_SAMPLES, minutes)
+
+  return says.tooShort(minutes)
+}
+
 function rateLines(pace: Pace, nowMs: number): string[] {
   const says = usageWords()
-  if (pace.perHour === null) return [says.tooFew(pace.readings, PACE_MIN_SAMPLES, PACE_MIN_SPAN_MS / MINUTE_MS)]
+  if (pace.perHour === null) return [whyNoPace(pace)]
   const head = says.rate(longLabelOf(pace.gauge.id), percentText(pace.gauge.percent), rateText(pace.perHour))
   const resetMs = pace.gauge.resetsAt === null ? Number.NaN : Date.parse(pace.gauge.resetsAt)
   if (Number.isNaN(resetMs)) return [head]

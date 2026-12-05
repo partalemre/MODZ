@@ -73,6 +73,7 @@ type PastSpec = { active: number; range: number; sessions: number; tokens: strin
 type Words = {
   paneTitle: string
   limits: string
+  refilled: string
   compact: string
   session: string
   sessionCost: string
@@ -91,7 +92,6 @@ type Words = {
   range: (low: string, high: string) => string
   ahead: (points: number) => string
   pace: (percent: string) => string
-  free: (spec: FreeSpec) => string
   lastTurnTokens: (spec: FreeSpec) => string
   turn: (spec: TurnSpec) => string
   resetsIn: (reset: string) => string
@@ -129,7 +129,8 @@ type Words = {
 
 const EN: Words = {
   paneTitle: 'Usage',
-  limits: 'Limits',
+  limits: 'Current usage',
+  refilled: 'refilled',
   compact: 'Summarize',
   session: 'session',
   sessionCost: 'session cost',
@@ -148,7 +149,6 @@ const EN: Words = {
   range: (low, high) => `range ${low}–${high}`,
   ahead: points => `${plural(points, 'point', 'points')} ahead of an even pace`,
   pace: percent => `even pace ${percent}`,
-  free: spec => `room for ${spec.tokens} more ${nouns(spec.count, 'token')}`,
   lastTurnTokens: spec => `last turn ${spec.tokens} ${nouns(spec.count, 'token')}`,
   turn: spec =>
     `last turn: read ${spec.input} · wrote ${spec.output} · ${spec.cache} reused · ${plural(spec.requests, 'model call', 'model calls')}`,
@@ -189,7 +189,8 @@ const EN: Words = {
 
 const TR: Words = {
   paneTitle: 'Kullanım',
-  limits: 'Limitler',
+  limits: 'Şu anki kullanım',
+  refilled: 'sıfırlandı',
   compact: 'Özetle',
   session: 'oturum',
   sessionCost: 'oturum maliyeti',
@@ -208,7 +209,6 @@ const TR: Words = {
   range: (low, high) => `aralık ${low}–${high}`,
   ahead: points => `eşit hızdan ${points} puan önde`,
   pace: percent => `eşit hızda ${percent}`,
-  free: spec => `${spec.tokens} token daha sığar`,
   lastTurnTokens: spec => `son tur ${spec.tokens} token`,
   turn: spec => `son tur: okunan ${spec.input} · yazılan ${spec.output} · ${spec.cache} hazır sohbetten · ${spec.requests} model çağrısı`,
   resetsIn: reset => `yenilenme ${reset}`,
@@ -226,8 +226,8 @@ const TR: Words = {
   compacted: 'Özetlendi',
   compactedFrom: spec => `Özetlendi: ${spec.before} → ${spec.after}`,
   estimate: (used, total) => `~${used} / ${total}`,
-  fullAt: time => `~${time} civarında dolar`,
-  fullAtShort: time => `~dolu ${time}`,
+  fullAt: time => `~${time} civarında tükenir`,
+  fullAtShort: time => `~${time} biter`,
   turnsLeft: count => `~${count} tur kaldı`,
   turnsShort: count => `~${count} tur`,
   lastTurns: count => `son ${count} tur`,

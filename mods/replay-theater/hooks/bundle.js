@@ -173,7 +173,7 @@ const EN$1 = {
   nowOn: (k, name) => `now on edit ${k}: ${name}`,
   diffAlt: "Change: removed and added lines",
   editsAndFiles: (edits, files) => `${count(edits, "edit", "edits")} · ${count(files, "file", "files")}`,
-  hubLastTurn: (facts) => `last turn: ${facts}`,
+  hubLastTurn: (facts) => `last turn with edits: ${facts}`,
   byCommands: (n) => `${count(n, "command", "commands")} in this turn may have changed files; those changes cannot be replayed.`,
   explaining: "explaining",
   planStep: (index, total) => `Plan step ${index}/${total}`,
@@ -246,7 +246,7 @@ const TR$1 = {
   nowOn: (k, name) => `şu an ${k}. düzenleme: ${name}`,
   diffAlt: "Değişiklik: silinen ve eklenen satırlar",
   editsAndFiles: (edits, files) => `${edits} düzenleme · ${files} dosya`,
-  hubLastTurn: (facts) => `son tur: ${facts}`,
+  hubLastTurn: (facts) => `düzenleme yapan son tur: ${facts}`,
   byCommands: (n) => `Bu turda çalışan ${n} komut dosyalarda değişiklik yapmış olabilir; bu değişiklikler tekrar oynatılamaz.`,
   explaining: "açıklanıyor",
   planStep: (index, total) => `Plan adımı ${index}/${total}`,
@@ -713,8 +713,9 @@ function foldSession(events, owners) {
 }
 const filesOf = (turn) => new Set(turn.edits.map((edit) => stringOr(edit.input.file_path) ?? stringOr(edit.input.notebook_path) ?? "")).size;
 const editCount = (session) => session.turns.reduce((sum, turn) => sum + turn.edits.length, 0);
+const turnIdOf = (turn) => turn.edits[0]?.id ?? "";
 function turnRows(session) {
-  return session.turns.map((turn) => ({ n: turn.n, ask: turn.ask, at: turn.at, edits: turn.edits.length, files: filesOf(turn) })).reverse();
+  return session.turns.map((turn) => ({ n: turn.n, id: turnIdOf(turn), ask: turn.ask, at: turn.at, edits: turn.edits.length, files: filesOf(turn) })).reverse();
 }
 function spanNote(step) {
   if (step.tool !== "Edit" && step.tool !== "MultiEdit" || step.hasContext === true)
@@ -972,11 +973,11 @@ async function loadTurns(io, id) {
 }
 async function loadPast(io, ref) {
   const session = await readSession(io, ref.session);
-  const turn = session?.turns.find((one) => one.n === ref.turn);
+  const turn = session?.turns.find((one) => turnIdOf(one) === ref.turn);
   if (session === null || turn === undefined)
     return false;
   const steps = await stepsOfTurn(turn, io.where().cwd);
-  const origin = { session: ref.session, turn: ref.turn, title: session.title };
+  const origin = { session: ref.session, turn: turn.n, title: session.title };
   await io.past.set(() => ({ id: `${ref.session}:${ref.turn}`, steps, explain: "done", quote: "", ask: turn.ask, at: turn.at, origin }));
   await io.index.set(() => 0);
   return true;
@@ -1061,7 +1062,7 @@ function handlersOf(io, browse) {
     onSessions: () => openList(io, { mode: "sessions" }),
     onThisSession: () => openList(io, { mode: "turns", session: io.where().current }),
     onSession: (id) => openList(io, { mode: "turns", session: id }),
-    onTurn: (n) => watchTurn(io, n),
+    onTurn: (id) => watchTurn(io, id),
     onMore: () => io.browse.set((current) => ({ ...current, shown: current.shown + LIST_PAGE })),
     onClose: close
   };
@@ -2283,13 +2284,20 @@ function buttons(ui, model, on) {
     label: w.prev,
     dimColor: isFirst,
     onPress: on.onPrev
-  }), h(Button, {
+  }), isLast ? h(Button, {
+    key: "rt-finish",
+    variant: "primary",
+    hotkey: "n",
+    label: w.finish,
+    autoFocus: true,
+    onPress: on.onFinish
+  }) : h(Button, {
     key: "rt-next",
     variant: "primary",
     hotkey: "n",
-    label: isLast ? w.finish : w.next,
+    label: w.next,
     autoFocus: true,
-    onPress: isLast ? on.onFinish : on.onNext
+    onPress: on.onNext
   }), h(Button, {
     key: "rt-turns",
     variant: "secondary",
@@ -2999,7 +3007,7 @@ function turnsBody(turns, view) {
   const w = words();
   const rows = turns.rows.slice(0, view.shown).map((row) => {
     const text = { title: turnTitle(row), meta: turnMeta(row, view.now) };
-    return { key: `rt-turn-${row.n}`, text, button: { label: w.watchTurn, onPress: () => view.site.on.onTurn(row.n) } };
+    return { key: `rt-turn-${row.n}`, text, button: { label: w.watchTurn, onPress: () => view.site.on.onTurn(row.id) } };
   });
   const edits = turns.rows.reduce((sum, row) => sum + row.edits, 0);
   const facts = [turns.status === "ready" ? w.turnsAndEdits(turns.prompts, edits) : "", turns.isCut ? w.cut : ""].filter(Boolean);
@@ -3343,6 +3351,10 @@ function hookRecording(on) {
     const byCommands = await read($, commandsAtom);
     if (e.agentId !== undefined || pending.length === 0 && byCommands === 0)
       return r;
+    if (pending.length === 0 && ((await read($, replayAtom))?.steps.length ?? 0) > 0) {
+      await update($, commandsAtom, () => 0);
+      return r;
+    }
     const turn = { quote: shortLine(e.answer ?? ""), ask: shortLine(flags.ask), at: await $.clock.now(), ...byCommands > 0 ? { byCommands } : {} };
     await update($, replayAtom, () => ({ id: e.turnId, steps: pending, explain: "none", ...turn }));
     await update($, pendingAtom, () => []);

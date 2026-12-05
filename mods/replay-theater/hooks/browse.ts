@@ -1,14 +1,15 @@
 import { sessionFiles, sessionOf } from './archive'
 import type { SessionFile } from './archive'
 import { why } from './explainer'
-import { editCount, stepsOfTurn, turnRows } from './history'
+import { editCount, stepsOfTurn, turnIdOf, turnRows } from './history'
 import type { PaneIo } from './pane-io'
 import type { ReplaySession, ReplaySummary } from '../types'
 
 // Loading what the pane browses into the session's values: the session list, one session's turns, one turn's
 // replay. Reading happens here, never while drawing; each write redraws the pane.
 
-export type TurnRef = { session: string; turn: number }
+// A turn by its id (turnIdOf), never by its number: see turnIdOf.
+export type TurnRef = { session: string; turn: string }
 
 // The newest sessions listed; their list lines are kept in `$.store` (a few hundred bytes each).
 const SESSIONS_MAX = 20
@@ -117,10 +118,10 @@ export async function loadTurns(io: PaneIo, id: string): Promise<void> {
 // One turn's edits as the replay on screen; false when the transcript no longer has it.
 export async function loadPast(io: PaneIo, ref: TurnRef): Promise<boolean> {
   const session = await readSession(io, ref.session)
-  const turn = session?.turns.find(one => one.n === ref.turn)
+  const turn = session?.turns.find(one => turnIdOf(one) === ref.turn)
   if (session === null || turn === undefined) return false
   const steps = await stepsOfTurn(turn, io.where().cwd)
-  const origin = { session: ref.session, turn: ref.turn, title: session.title }
+  const origin = { session: ref.session, turn: turn.n, title: session.title }
   await io.past.set(() => ({ id: `${ref.session}:${ref.turn}`, steps, explain: 'done', quote: '', ask: turn.ask, at: turn.at, origin }))
   await io.index.set(() => 0)
 

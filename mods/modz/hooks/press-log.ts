@@ -13,6 +13,9 @@ const KEPT = 200
 const lines: string[] = []
 let file: Promise<string | undefined> | undefined
 
+// A test engine has no clock of its own.
+const nowOf = ($: EngineInterface): Promise<number> => $.clock.now().catch(() => Date.now())
+
 const stamp = (ms: number): string => new Date(ms).toISOString()
 
 async function fileOf($: EngineInterface): Promise<string | undefined> {
@@ -33,22 +36,18 @@ async function note($: EngineInterface, line: string): Promise<void> {
 
 const quiet = ($: EngineInterface) => (cause: unknown) => $.ui.log(`modz: the press record could not be written: ${String(cause)}`, { to: 'debug' })
 
+// When the engine came up: a press right after this line was one that woke it. Called from the hub's own
+// `session.start` hook, since a module may hook that event once.
+export const noteEngineUp = async ($: EngineInterface): Promise<void> => note($, `${stamp(await nowOf($))} engine up`).catch(quiet($))
+
 export function wirePressLog(on: On): void {
-  // When the engine came up: a press right after this line was one that woke it.
-  on('session.start', async ($, e, next) => {
-    const started = await next(e)
-    await note($, `${stamp(await $.clock.now())} engine up`).catch(quiet($))
-
-    return started
-  }).catch(($, e, next) => next(e))
-
   // Every plugin's presses, with how long the handler took and whether it failed.
   on('ui.press', { plugin: '*' }, async ($, e, next) => {
-    const at = await $.clock.now()
+    const at = await nowOf($)
     const line = (end: string) => note($, `${stamp(at)} ${e.plugin} ${e.element} @${e.component} ${end}`).catch(quiet($))
     try {
       const pressed = await next(e)
-      void line(`ok ${(await $.clock.now()) - at}ms`)
+      void line(`ok ${(await nowOf($)) - at}ms`)
 
       return pressed
     } catch (cause) {

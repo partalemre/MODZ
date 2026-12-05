@@ -114,7 +114,8 @@ function linesOf(h: Helper, now: number): CardLine[] {
   return [
     { text: head, isBold: true },
     ...(job === '' ? [] : [{ text: job }]),
-    { label: card.task, text: run.outside?.task ?? run.description, max: CARD.task },
+    // With a job line the task gets one line, so the card (at most six lines) stays inside the scene.
+    { label: card.task, text: run.outside?.task ?? run.description, max: job === '' ? CARD.task : 1 },
     { label: card.doing, text: doing, max: CARD.doing },
     { label: card.time, text: minutesText((run.endedAt ?? now) - run.startedAt) },
     // A model with no price has no cost to say (pricing.ts).

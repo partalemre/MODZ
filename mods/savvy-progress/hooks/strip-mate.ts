@@ -78,7 +78,7 @@ export function ownBubble(text: string, o: { from: number; top: number; maxW: nu
 
 /** How far right of the owner's crab his bubble may reach before it meets the teammate. */
 export const ownRoom = (o: { from: number; mate: number | undefined; width: number }): number =>
-  (o.mate === undefined ? o.width - EDGE : o.mate - MATE_W) - o.from
+  (o.mate === undefined || o.mate < o.from ? o.width - EDGE : o.mate - MATE_W) - o.from
 
 export type MateSpec = { talk: Talk; x: number; stand: number; width: number }
 

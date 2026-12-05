@@ -27,6 +27,15 @@ test('a chat resumed under a new id takes its plan over from the ended entry wit
   expect(freshPlan(plans, { root: '/w', now: START + 2 * HOUR })).toBeNull()
 })
 
+test('a chat with its own plan never removes the ended plan of another chat with the same steps', () => {
+  const B = { root: '/w', session: 'B' }
+  let plans = write(write({}, A, START), B, START + MIN)
+  plans = endedPlans(plans, { session: 'A', now: START + HOUR })
+  plans = write(plans, B, START + 2 * HOUR)
+  plans = movedPlan(plans, { from: 'A', to: 'A' })
+  expect(ownPlan(plans, { session: 'A', now: START + 2 * HOUR })).not.toBeNull()
+})
+
 test('a write never takes the entry of another chat still open, even with the same steps', () => {
   const plans = write(write({}, A, START), { root: '/w', session: 'B' }, START + MIN)
   expect(Object.keys(plans).sort()).toEqual(['A', 'B'])

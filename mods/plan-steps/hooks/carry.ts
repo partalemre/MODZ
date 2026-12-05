@@ -82,12 +82,15 @@ function withoutTwins(plans: Plans, owner: Owner, signature: string): Plans {
 
 // The store after the plan in view changed: kept under its own session while open, dropped once done or
 // marked done. An entry whose steps did not change keeps its time, so a carried plan still ages out. The
-// owner writing is alive, so its end stamp goes (a chat resumed under its own id), and so do its twins.
+// owner writing is alive, so its end stamp goes (a chat resumed under its own id).
 export function keptPlans(plans: Plans, seen: { owner: Owner; plan: Plan | null; dismissed: string | null; now: number }): Plans {
   const { plan, owner } = seen
   if (plan === null || plan.steps.length === 0) return pruned(plans, seen.now)
   const steps = stepsOf(plan)
-  const next = withoutTwins(pruned(plans, seen.now), owner, signatureOf(steps))
+  const young = pruned(plans, seen.now)
+  // Only a writer with no entry yet (a chat resumed under a new id) claims a twin: one with its own plan may share
+  // step titles with another chat's ended plan, which stays for that chat or the next one in the project.
+  const next = young[owner.session] === undefined ? withoutTwins(young, owner, signatureOf(steps)) : young
   const before = next[owner.session]
   if (seen.dismissed === signatureOf(steps) || !isOpen(steps)) return withoutPlan(next, owner.session)
   if (before !== undefined && sameSteps(before.steps, steps)) {

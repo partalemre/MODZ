@@ -64,6 +64,9 @@ test('with no growth to read, a read is guessed from its length, at the rate the
   expect(guess(3_000, { tokens: 2_000, chars: 4_000 })).toBe(1_500)
   const opaque: Added = { blocks: [{ id: 'a', chars: 10, isOpaque: false }, { id: 'i', chars: 0, isOpaque: true }], hasThinking: false }
   expect(attribute({ reads: [read('a', 10)], added: opaque, grown: 2_000 }, NO_RATE)[0]?.cost.kind).toBe('guess')
+  // A PDF or an image comes back with no text: no figure at all rather than a made-up "~1".
+  expect(attribute({ reads: [read('i', 0)], added: opaque, grown: 2_000 }, NO_RATE)).toEqual([])
+  expect(attribute({ reads: [read('p', 0)], added: null, grown: 0 }, NO_RATE)).toEqual([])
 })
 
 test('only a measured step that did not think teaches the rate', () => {

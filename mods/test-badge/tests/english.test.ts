@@ -1,8 +1,10 @@
 import { expect, test } from 'claude-code/testing'
 
+import { pillsSvg } from '../hooks/band'
 import { hubOf } from '../hooks/hub'
 import { setLang } from '../hooks/lang'
 import { badgeText } from '../hooks/parse'
+import { AUTO } from '../hooks/tidemark'
 import { bandOf, editAndRun, newWorld, paneOf, setup } from './world'
 
 // Without MODZ_LANG every word the mod shows is English, on both surfaces.
@@ -83,4 +85,28 @@ test('the hub card and the status line read like the film', () => {
   const failing = { ...badge, tests: outcome({ status: 'fail', passed: 41, total: 42 }), lint: outcome({ status: 'fail', errors: 1 }) }
   expect(hubOf(failing).detail).toBe('41/42 passed · style rules: 1 error')
   expect(badgeText(failing, 41 * 60_000 + 1000)).toBe('tests 41/42 · style rules: 1 error · 41m ago')
+})
+
+test('a narrow band leaves a pill out whole rather than cutting its words', () => {
+  setLang('en')
+  const outcome = (over: object) => ({ status: 'fail' as const, passed: null, total: null, errors: null, failures: [], tail: [], ...over })
+  const badge = { tests: outcome({ passed: 39, total: 42 }), lint: outcome({ errors: 2 }), root: '/w', finishedAt: 1000, durationMs: 3000, isRunning: false }
+  const view = { badge, now: 6000, theme: AUTO, isRich: true, hasDetails: true, onDetails: () => undefined }
+  expect(pillsSvg({ ...view, columns: 100 }).source).toContain('style rules: 2 errors')
+  const narrow = pillsSvg({ ...view, columns: 24 }).source
+  expect(narrow).toContain('3/42 failed')
+  expect(narrow).not.toContain('style rules')
+  expect(narrow).not.toContain('ago')
+  // Tests green and the style rules failing: the failure is the pill a narrow band keeps.
+  const green = { ...badge, tests: outcome({ status: 'pass', passed: 42, total: 42 }) }
+  const greenNarrow = pillsSvg({ ...view, badge: green, columns: 24 }).source
+  expect(greenNarrow).toContain('style rules: 2 errors')
+  expect(greenNarrow).not.toContain('42/42')
+  // A lone pill wider than the room (Turkish runs longer) is drawn whole, its svg as wide as the pill.
+  setLang('tr')
+  const slow = { ...badge, tests: null, lint: outcome({ status: 'timeout' }) }
+  const lone = pillsSvg({ ...view, badge: slow, columns: 4 })
+  expect(lone.source).toContain('yazım kuralları çok uzun sürdü')
+  expect(lone.width).toBeGreaterThan(160)
+  setLang('en')
 })

@@ -213,7 +213,7 @@ const EN$1 = {
   thousands: ",",
   tokUnit: "tok",
   costTurn: ["", " tokens read this turn"],
-  costNone: "No reads this turn",
+  costNone: "No reads counted this turn",
   costSession: (n) => `session ${n}`,
   hubLive: (touched, edited) => edited > 0 ? `${edited} changed this turn` : `${files(touched)} read this turn`,
   hubEditedLast: (n) => `${files(n)} edited last turn`,
@@ -271,7 +271,7 @@ const TR$1 = {
   allFiles: "Tüm dosyalar",
   noRepo: "burada sürüm geçmişi (git) yok · olunca değişiklikler görünür",
   find: "Dosya bul",
-  findGo: "git",
+  findGo: "Bul",
   findOpen: "Aç",
   clear: "Temizle",
   selected: "seçili: ",
@@ -294,7 +294,7 @@ const TR$1 = {
   thousands: ".",
   tokUnit: "token",
   costTurn: ["Bu turda okunanlar ", " token"],
-  costNone: "Bu turda okuma yok",
+  costNone: "Bu turda sayılan okuma yok",
   costSession: (n) => `oturum ${n}`,
   hubLive: (touched, edited) => edited > 0 ? `bu turda ${edited} dosya değişti` : `bu turda ${touched} dosya okundu`,
   hubEditedLast: (n) => `son turda ${n} dosya değişti`,
@@ -866,7 +866,7 @@ function guess(chars, rate) {
   const perChar = rate.chars >= RATE_MIN_CHARS ? rate.tokens / rate.chars : 1 / DEFAULT_CHARS_PER_TOKEN;
   return Math.max(1, Math.round(chars * perChar));
 }
-const guessed = (reads, rate) => reads.map((r) => ({ file: r.file, cost: { tokens: guess(r.chars, rate), kind: "guess", reads: 1 } }));
+const guessed = (reads, rate) => reads.filter((r) => r.chars > 0).map((r) => ({ file: r.file, cost: { tokens: guess(r.chars, rate), kind: "guess", reads: 1 } }));
 const ownChars = (r, b) => r.chars > 0 ? Math.min(r.chars, b.chars) : b.chars;
 function attribute(step, rate) {
   const { reads, added, grown } = step;
@@ -874,14 +874,14 @@ function attribute(step, rate) {
   if (!added || grown <= 0 || total <= 0 || added.blocks.some((b) => b.isOpaque))
     return guessed(reads, rate);
   const isAlone = reads.length === 1 && added.blocks.length === 1 && !added.hasThinking;
-  return reads.map((r) => {
+  return reads.flatMap((r) => {
     const b = added.blocks.find((x) => x.id === r.id);
     if (!b)
-      return guessed([r], rate)[0];
+      return guessed([r], rate);
     const own = ownChars(r, b);
     if (isAlone && own === b.chars)
-      return { file: r.file, cost: { tokens: grown, kind: "exact", reads: 1 } };
-    return { file: r.file, cost: { tokens: Math.max(1, Math.round(grown * own / total)), kind: "share", reads: 1 } };
+      return [{ file: r.file, cost: { tokens: grown, kind: "exact", reads: 1 } }];
+    return [{ file: r.file, cost: { tokens: Math.max(1, Math.round(grown * own / total)), kind: "share", reads: 1 } }];
   });
 }
 function rateAfter(rate, step) {
@@ -3065,7 +3065,7 @@ function gitLine(git, y, w) {
   const nameRoom = w - 2 * PAD - ICON_INDENT - statusW - measure$1(moves, ROW, true) - GAP;
   const name = fitMiddle(git.branch, Math.max(40, nameRoom), { size: ROW, isBold: true });
   const upRoom = nameRoom - measure$1(name, ROW, true) - 10;
-  const upstream = git.upstream && upRoom > 40 ? `<tspan dx="8" font-size="12" class="lo">${escape(fitMiddle(git.upstream, upRoom, { size: 12 }))}</tspan>` : "";
+  const upstream = git.upstream && measure$1(git.upstream, 12) <= upRoom ? `<tspan dx="8" font-size="12" class="lo">${escape(git.upstream)}</tspan>` : "";
   const branch = `<text x="${PAD + ICON_INDENT}" y="${y}" font-size="${ROW}"><tspan font-weight="560" class="hi">${escape(name)}</tspan>${git.ahead ? `<tspan font-weight="650" class="mid"> ↑${git.ahead}</tspan>` : ""}${git.behind ? `<tspan font-weight="650" class="f-warn"> ↓${git.behind}</tspan>` : ""}${upstream}</text>`;
   const right = `<text x="${w - PAD}" y="${y}" text-anchor="end" font-size="${ROW}">${spans(status, statusW + 4, ROW)}</text>`;
   return `${icon("branch", { x: PAD, y: y - ICON_LIFT, size: ICON })}${branch}${right}`;

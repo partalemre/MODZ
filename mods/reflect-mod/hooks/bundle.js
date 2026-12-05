@@ -1398,10 +1398,10 @@ function noteErrors(row, uses, out) {
       continue;
     const use = typeof b.tool_use_id === "string" ? uses.get(b.tool_use_id) : undefined;
     const text = textOf(b.content);
-    if (HELD.test(text))
-      out.holds.push(use?.tool ?? "?");
-    else if (use?.command !== undefined && FAILED_EXIT.test(text))
+    if (use?.command !== undefined && FAILED_EXIT.test(text))
       out.failures.push(commandKey(use.command));
+    else if (HELD.test(text))
+      out.holds.push(use?.tool ?? "?");
   }
 }
 function signalsOf(jsonl) {

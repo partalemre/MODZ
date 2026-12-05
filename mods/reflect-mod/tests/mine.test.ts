@@ -103,6 +103,12 @@ test('a chat reads down to typed prompts, held calls and failed commands; engine
   expect(a.holds).toEqual(['Bash'])
   expect(a.failures).toEqual(['npm test', 'npm test'])
   expect(signalsOf(CHAT_B).holds).toEqual(['Bash', 'Edit'])
+  // A command that ran and failed on a locked file is a failure, not a call the person held.
+  const locked = [
+    { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'x1', name: 'Bash', input: { command: 'cat /etc/sudoers' } }] } },
+    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'x1', is_error: true, content: 'Exit code 1\ncat: /etc/sudoers: Permission denied' }] } },
+  ].map(row => JSON.stringify(row)).join('\n')
+  expect(signalsOf(locked)).toMatchObject({ holds: [], failures: ['cat /etc/sudoers'] })
 })
 
 test('the prefilter ranks what repeats across chats, most seen first; one-offs, go-aheads and secrets stay out', () => {

@@ -41,7 +41,9 @@ async function setup($: any, on: any, spec: { theme: string; run: Run; isIdle?: 
   on('fs.list', () => ({ value: spec.hasNoTests === true ? [] : [{ name: 'package.json', kind: 'file', size: 10 }] }))
   on('fs.read', () => ({ value: pkg }))
   on('fs.exists', () => ({ value: false }))
-  on('tool.call', () => ({ result: 'ok' }))
+  // The one question before the first automatic run: answered yes, or nothing runs and every preview shows "not run".
+  const yes = (spec.lang ?? 'tr') === 'tr' ? 'Evet, çalıştır' : 'Yes, run them'
+  on('tool.call', (_: any, e: any) => (e.tool === 'AskUserQuestion' ? { result: { answers: { [e.questions[0].question]: yes } } } : { result: 'ok' }))
   on('turn.complete', (_: any, e: any) => ({ text: e.answer }))
   on('process.run', async (_: any, e: any) => {
     await spec.run.hold

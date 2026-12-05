@@ -55,6 +55,8 @@ test('rspec, XCTest, unittest, Deno and Maven counts are read', () => {
   expect(counts('Ran 5 tests in 0.002s\n\nOK')).toEqual([5, 5])
   expect(counts('ok | 6 passed | 1 failed (20ms)', 1)).toEqual([6, 7])
   expect(counts('[ERROR] Tests run: 10, Failures: 1, Errors: 1, Skipped: 2', 1)).toEqual([6, 8])
+  expect(counts('FAILURE: Build failed with an exception.\n\n42 tests completed, 1 failed, 2 skipped', 1)).toEqual([39, 40])
+  expect(counts('5 tests completed, 2 failed', 1)).toEqual([3, 5])
 })
 
 test('only source files count as edits', () => {
@@ -100,6 +102,8 @@ test('the badge reads like "testler 41/42 · yazım kuralları: 2 hata · 4 sn �
   expect(badgeText({ ...badge, isRunning: true }, 5000)).toBe('testler 41/42 · yazım kuralları: 2 hata · çalışıyor…')
   expect(badgeText({ ...badge, tests: null, lint: outcome({ status: 'timeout' }) }, 125_000)).toBe('yazım kuralları çok uzun sürdü · 2 dk önce')
   expect(badgeText({ ...badge, tests: outcome({}), lint: outcome({ errors: 0 }) }, 1000)).toBe('testler geçti · yazım kuralları tamam · 0 sn önce')
+  // A coverage gate fails a run whose every test passed: the status line says it failed, not 42/42.
+  expect(badgeText({ ...badge, tests: outcome({ status: 'fail', passed: 42, total: 42 }), lint: null }, 2000)).toBe('testler kaldı · 1 sn önce')
 })
 
 test('a failure row opens VS Code at the line, or the configured command, never through a shell', () => {

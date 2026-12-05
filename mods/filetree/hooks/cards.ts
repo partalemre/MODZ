@@ -78,7 +78,8 @@ function gitLine(git: GitRow, y: number, w: number): string {
   const nameRoom = w - 2 * PAD - ICON_INDENT - statusW - measure(moves, ROW, true) - GAP
   const name = fitMiddle(git.branch, Math.max(40, nameRoom), { size: ROW, isBold: true })
   const upRoom = nameRoom - measure(name, ROW, true) - 10
-  const upstream = git.upstream && upRoom > 40 ? `<tspan dx="8" font-size="12" class="lo">${escape(fitMiddle(git.upstream, upRoom, { size: 12 }))}</tspan>` : ''
+  // The shared copy's name is the first thing a short line leaves out, whole: "origi…main" says nothing (DESIGN §10.6).
+  const upstream = git.upstream && measure(git.upstream, 12) <= upRoom ? `<tspan dx="8" font-size="12" class="lo">${escape(git.upstream)}</tspan>` : ''
   const branch = `<text x="${PAD + ICON_INDENT}" y="${y}" font-size="${ROW}"><tspan font-weight="560" class="hi">${escape(name)}</tspan>${git.ahead ? `<tspan font-weight="650" class="mid"> ↑${git.ahead}</tspan>` : ''}${git.behind ? `<tspan font-weight="650" class="f-warn"> ↓${git.behind}</tspan>` : ''}${upstream}</text>`
   const right = `<text x="${w - PAD}" y="${y}" text-anchor="end" font-size="${ROW}">${spans(status, statusW + 4, ROW)}</text>`
   return `${icon('branch', { x: PAD, y: y - ICON_LIFT, size: ICON })}${branch}${right}`

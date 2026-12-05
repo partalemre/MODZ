@@ -462,7 +462,7 @@ const eslint = (lines, ctx) => {
     const entry = /^\s+(\d+):\d+\s+error\s+(.+?)(?:\s{2,}(\S+))?\s*$/.exec(row);
     if (entry !== null)
       out.push(failure({ file, line: lineNumber(entry[1]), name: entry[2] ?? "", message: entry[3] ?? "", suite: "lint" }, ctx));
-    else if (/^(?:[A-Za-z]:)?[\\/]?[^\s:]+\.\w+$/.test(row))
+    else if (/^(?:[A-Za-z]:)?[\\/]?[^\s:>][^:]*\.\w+$/.test(row))
       file = row;
   }
   return out;
@@ -560,7 +560,14 @@ const maven = (text) => {
   const failed = Number(line[2]) + Number(line[3]);
   return { passed: Number(line[1]) - failed - Number(line[4]), failed };
 };
-const EXTRACTORS = [cargo, jestLike, pytest, dart, mocha, tap, phpunit, rspec, xctest, unittest, deno, maven, goPackages];
+const gradle = (text) => {
+  const line = [...text.matchAll(/(\d+) tests? completed, (\d+) failed(?:, (\d+) skipped)?/g)].at(-1);
+  if (line === undefined)
+    return null;
+  const failed = Number(line[2]);
+  return { passed: Number(line[1]) - failed - Number(line[3] ?? 0), failed };
+};
+const EXTRACTORS = [cargo, jestLike, pytest, dart, mocha, tap, phpunit, rspec, xctest, unittest, deno, maven, gradle, goPackages];
 function tailOf(text, isFailing, failures) {
   if (!isFailing || failures.length > 0)
     return [];
@@ -605,8 +612,9 @@ function testsText(outcome) {
     return says.testsTimeout;
   if (outcome.status === "error")
     return says.testsNotStarted;
-  if (outcome.total !== null)
-    return says.testsCount(outcome.passed, outcome.total);
+  const isCounted = outcome.total !== null && !(outcome.status === "fail" && (outcome.passed ?? 0) >= outcome.total);
+  if (isCounted)
+    return says.testsCount(outcome.passed, outcome.total ?? 0);
   return outcome.status === "pass" ? says.testsPassed : says.testsFailed;
 }
 function lintText(outcome) {
@@ -972,21 +980,37 @@ function bandAlt(badge, now) {
   const parts = bandParts(badge, now);
   return [...parts.pills.map(pillText), parts.meta].filter((part) => part !== "").join(" · ");
 }
+const isGood = (part) => part.tone === "moss" || part.tone === "neutral";
+function keptPills(pills, room) {
+  const widthOf = (part) => pill({ x: 0, y: 0, label: part.label, role: part.tone, glyph: part.glyph }).width + PILL_GAP;
+  const byWeight = [...pills.filter((part) => !isGood(part)), ...pills.filter(isGood)];
+  const fits = new Set;
+  let used = 0;
+  for (const part of byWeight) {
+    if (fits.size > 0 && used + widthOf(part) - PILL_GAP > room)
+      continue;
+    fits.add(part);
+    used += widthOf(part);
+  }
+  return pills.filter((part) => fits.has(part));
+}
 function pillsSvg(view) {
   const parts = bandParts(view.badge, view.now);
+  const room = svgWidth(view.columns, { reserve: BUTTONS_RESERVE, min: 160, max: 1200, isBand: true });
+  const kept = keptPills(parts.pills, room);
   const body = [];
   let x = 0;
-  for (const part of parts.pills) {
+  for (const part of kept) {
     const drawn = pill({ x, y: 2, label: part.label, role: part.tone, glyph: part.glyph });
     body.push(drawn.svg);
     x += drawn.width + PILL_GAP;
   }
-  const room = svgWidth(view.columns, { reserve: BUTTONS_RESERVE, min: 160, max: 1200, isBand: true });
-  if (parts.meta !== "" && x + measure(parts.meta, META_FONT) + 4 <= room) {
+  const isWhole = kept.length === parts.pills.length;
+  if (isWhole && parts.meta !== "" && x + measure(parts.meta, META_FONT) + 4 <= room) {
     body.push(text({ ...META_FONT, x: x + 2, y: 16, text: parts.meta, ink: "lo" }));
     x += measure(parts.meta, META_FONT) + 4;
   }
-  const width = Math.min(Math.ceil(x), room);
+  const width = Math.ceil(x);
   return { source: svgDoc({ width, height: ROW_H$1, mode: view.theme.mode, body: body.join("") }), width };
 }
 function pillTexts(ui, view) {
@@ -1298,6 +1322,8 @@ const STATE_GAP = 12;
 const CARD_ICON = 16;
 const CARD_TEXT_X = 26;
 const CARD_H = 60;
+const HEADLINE_LINES = 3;
+const HEADLINE_STEP = 20;
 const prTag = (n) => `${words().ci.eyebrow} · #${n}`;
 const wrapped = (lines, spec) => lines.map((one, n) => text({ ...BODY, x: 0, y: spec.y + n * BODY_LINE, text: one, ink: spec.ink })).join("");
 function ciHeadSvg(frame, spec) {
@@ -1349,9 +1375,12 @@ function checkRowSvg(frame, spec) {
 function cardHeadSvg(frame, spec) {
   const headline = cardHeadline(spec.card);
   const room = frame.width - CARD_TEXT_X;
-  const body = icon("x", { x: 0, y: 13 - CARD_ICON + 3, size: CARD_ICON, ink: "flare", stroke: 1.5 }) + eyebrow({ x: CARD_TEXT_X, y: 13, width: room, label: prTag(spec.card.number) }) + text({ ...HEADLINE, x: CARD_TEXT_X, y: 36, text: fit(headline, room, HEADLINE), ink: "hi" }) + text({ ...CARD_SUB, x: CARD_TEXT_X, y: 54, text: fit(spec.title, room, CARD_SUB), ink: "lo" });
-  const source = svgDoc({ width: frame.width, height: CARD_H, mode: frame.mode, body });
-  return { source, width: frame.width, height: CARD_H, alt: `${prTag(spec.card.number)}: ${headline}` };
+  const lines = wrapText(headline, { width: room, font: HEADLINE, maxLines: HEADLINE_LINES });
+  const extra = (lines.length - 1) * HEADLINE_STEP;
+  const body = icon("x", { x: 0, y: 13 - CARD_ICON + 3, size: CARD_ICON, ink: "flare", stroke: 1.5 }) + eyebrow({ x: CARD_TEXT_X, y: 13, width: room, label: prTag(spec.card.number) }) + lines.map((one, index) => text({ ...HEADLINE, x: CARD_TEXT_X, y: 36 + index * HEADLINE_STEP, text: one, ink: "hi" })).join("") + text({ ...CARD_SUB, x: CARD_TEXT_X, y: 54 + extra, text: fit(spec.title, room, CARD_SUB), ink: "lo" });
+  const height = CARD_H + extra;
+  const source = svgDoc({ width: frame.width, height, mode: frame.mode, body });
+  return { source, width: frame.width, height, alt: `${prTag(spec.card.number)}: ${headline}` };
 }
 
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;

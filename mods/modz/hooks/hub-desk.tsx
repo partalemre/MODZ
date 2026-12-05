@@ -8,6 +8,7 @@ import { FOLDED_SECTION } from './hub'
 import type { Group, HubView } from './hub-pane'
 import { editBar, groupsOf, nowRows, rowControls } from './hub-pane'
 import { hubIconSvg, hubMarkSvg } from './hub-draw'
+import { paneMotion } from './kit/moving'
 import { firstRun } from './first-run'
 import type { NowLine, NowRow } from './now'
 import { hubWords } from './words'
@@ -156,6 +157,10 @@ function section(ui: Ui, view: HubView, group: Group) {
   )
 }
 
+// The wordmark is the hub's one framed drawing: it enters as the hub is drawn and keeps its frame on every redraw, so
+// the desktop never rebuilds it (kit/moving.ts). The row icons are still pictures beside their buttons.
+const motion = paneMotion()
+
 export function desktopTree(ui: Ui, view: HubView) {
   const { Box, Svg, Text } = ui
   const mark = hubMarkSvg(view.theme)
@@ -163,7 +168,7 @@ export function desktopTree(ui: Ui, view: HubView) {
   return (
     <Box flexDirection="column" rowGap={2} paddingX={1}>
       <Box key="head" flexDirection="row" columnGap={2} alignItems="center">
-        <Svg key="head" source={mark.source} alt={mark.alt} width={mark.width} height={mark.height} />
+        <Svg key="head" {...motion.pic('hub-mark', mark)} />
         {view.meta === '' ? null : <Text dimColor>{view.meta}</Text>}
       </Box>
       {nowArea(ui, view)}

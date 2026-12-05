@@ -78,40 +78,51 @@ def check_site(desk, inst, comp='Pane'):
     return None if handles(first) == handles(again) else f'{comp} {inst}: press handles changed on a redraw'
 
 
-# A pressed row's buttons wear a blank Hangul-filler label (kit/press.tsx): the drawing beneath them is a plain image.
+# A pressed row: a row box whose own drawing (an icon) stands beside the button that row presses (a hub row: the
+# icon, then its name as a button). That drawing is a plain still picture by design; every other drawing is held to
+# the frame rules. Only the row's direct Svg children count, never a drawing deeper in the tree under some button.
+ROW_BUTTON_DEPTH = 3
 
 
-def is_press_row(tree):
-    """A box holding a drawing and a button beside or under it (kit/press.tsx PictureRow, a hub row's icon and name):
-    the drawing is a plain still picture, the named button takes the press."""
-    return len(buttons(tree)) > 0
-
-
-def has_cover(tree):
-    """A box whose drawing lies under a control: kit/press.tsx's blank buttons, or a button in a box laid over it
-    (the "← MODZ" over a pane's head line). A frame there would take the click, so the drawing is a plain image."""
-    over = [c for c in tree.get('children') or [] if isinstance(c, dict) and c.get('type') == 'Box' and c.get('props', {}).get('position') == 'absolute']
-    return is_press_row(tree) or any(buttons(box) for box in over)
-
-
-def buttons(tree):
+def buttons(tree, depth=None):
+    """The Buttons in a tree, to `depth` levels below it when given."""
     if not isinstance(tree, dict):
         return []
     own = [tree] if tree.get('type') == 'Button' else []
-    return own + [b for child in tree.get('children') or [] for b in buttons(child)]
+    if depth == 0:
+        return own
+    deeper = None if depth is None else depth - 1
+    return own + [b for child in tree.get('children') or [] for b in buttons(child, deeper)]
+
+
+def is_press_row(tree):
+    """A row box holding a drawing of its own and, within a few levels, the button the row is pressed by."""
+    if not isinstance(tree, dict) or tree.get('type') != 'Box' or tree.get('props', {}).get('flexDirection') != 'row':
+        return False
+    kids = [c for c in tree.get('children') or [] if isinstance(c, dict)]
+    return any(c.get('type') == 'Svg' for c in kids) and len(buttons(tree, ROW_BUTTON_DEPTH)) > 0
+
+
+def has_cover(tree):
+    """A box whose drawing lies under a control laid over it (the "← MODZ" over a pane's head line). A frame there
+    would take the click, so the drawing is a plain image."""
+    over = [c for c in tree.get('children') or [] if isinstance(c, dict) and c.get('type') == 'Box' and c.get('props', {}).get('position') == 'absolute']
+    return any(buttons(box) for box in over)
 
 
 def svgs(tree, is_pressed=False):
-    """(alt, props, is_pressed) for every Svg in a tree, in document order; `is_pressed`: under a press row."""
+    """(alt, props, is_pressed) for every Svg in a tree, in document order; `is_pressed`: the direct drawing of a
+    pressed row, or under a control laid over it."""
     if not isinstance(tree, dict):
         return []
-    is_pressed = is_pressed or (tree.get('type') == 'Box' and has_cover(tree) and any(c.get('type') == 'Svg' for c in tree.get('children') or [] if isinstance(c, dict)))
     own = [(tree['props'].get('alt'), tree['props'], is_pressed)] if tree.get('type') == 'Svg' else []
-    return own + [svg for child in tree.get('children') or [] for svg in svgs(child, is_pressed)]
-
-
-# The tallest drawing still counted as a small mark (the hub's wordmark is 18 px).
-SMALL_PX = 32
+    is_row = tree.get('type') == 'Box' and is_press_row(tree)
+    is_covered = is_pressed or (tree.get('type') == 'Box' and has_cover(tree))
+    found = []
+    for child in tree.get('children') or []:
+        is_direct_svg = isinstance(child, dict) and child.get('type') == 'Svg'
+        found += svgs(child, is_covered or (is_row and is_direct_svg))
+    return own + found
 
 
 def check_motion(desk, inst):
@@ -121,8 +132,7 @@ def check_motion(desk, inst):
     first, again = svgs(desk.render(inst)), svgs(desk.render(inst))
     if not first:
         return None
-    # A small mark (the wordmark, an icon) is a still picture by design: motion only when a state changes.
-    framed = [(alt, props) for alt, props, is_pressed in first if not is_pressed and (props.get('height') or 0) > SMALL_PX]
+    framed = [(alt, props) for alt, props, is_pressed in first if not is_pressed]
     plain = [alt for alt, props in framed if not props.get('isInteractive')]
     if plain:
         return f'Pane {inst}: {len(plain)} Svg not interactive, e.g. {plain[0]!r}'
@@ -250,9 +260,7 @@ def check_footer(desk, engine):
         return 'footer: the hub could not be brought back first'
     tree = desk.render('session-mode', 'SessionMode', FOOTER_PROPS)
     if not isinstance(tree, dict) or tree.get('type') == 'engine':
-        # With the strip's mod loaded its "modz panel" button is the one way in: the footer is left to the engine.
-        band = desk.render('above-prompt', 'AbovePrompt')
-        return None if CHIP in [key for key, _ in walk(band, 'Button')] else 'footer: neither the footer nor the strip draws a panel button'
+        return 'footer: drew no tree of its own'
     if 'focus' not in ' '.join(words(tree)):
         return 'footer: the engine\'s labels were dropped'
     if handles(tree) != handles(desk.render('session-mode', 'SessionMode', FOOTER_PROPS)):

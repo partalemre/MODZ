@@ -6,7 +6,8 @@ import type { Register, RenderElement } from 'claude-code'
 
 import { GLYPH } from './kit/icons'
 import { lang, pick } from './kit/lang'
-import { KIND_ICON, kindOf, plainCall, purposeOf } from './kit/plain'
+import { pinned } from './kit/pin'
+import { KIND_ICON, doneOf, kindOf, plainCall, purposeOf } from './kit/plain'
 import { commandFiles, resultLine } from './plain-detail'
 import { flowPic, kindPic } from './plain-flow'
 import { fileOf, isTold, stateOf, trailOf } from './plain-trail'
@@ -114,9 +115,11 @@ function wordsOf(draw: Draw, step: Step, key: string): RenderElement {
 }
 
 // icon · the step in the agent's words · what that means, quiet · how many calls · how it ended. The ending sits
-// right after the words, not at the row's far edge, so the eye reads the step and its result together.
-function stepRow(draw: Draw, step: Step, key: string, hasEnd: boolean): RenderElement {
+// right after the words, not at the row's far edge, so the eye reads the step and its result together. A step that
+// is over is said as done ("okudu", "read"): "okuyor ✓" read as a contradiction to the owner.
+function stepRow(draw: Draw, said: Step, key: string, hasEnd: boolean): RenderElement {
   const { Box, Text } = draw.ui
+  const step = said.state === 'done' ? { ...said, text: doneOf(said.text, lang()) } : said
   const tail = [step.count > 1 ? `×${step.count}` : '', hasEnd ? endOf(step.state) : ''].filter(Boolean).join(' ')
 
   return (
@@ -134,24 +137,35 @@ function under(draw: Draw, row: RenderElement, trail: RenderElement[]): RenderEl
   return <Box flexDirection="column">{row}{trail}</Box>
 }
 
-// One line a call: the agent's own words for it when it gave some, else the plain sentence, with the files it
-// touches. A row says its ending itself, so the step adds one only when the call went wrong. The owner found the
-// numbered break-down of a command and a second, quieter sentence under each step too crowded (2026-11-23).
+// The output's first line is raw text, not a sentence: on the desktop it wraps, kept to a few rows.
+const RESULT_ROWS = 3
+
+// One line a call, with the files it touches. A row says its ending itself, so the step adds one only when the call
+// went wrong. The owner found the numbered break-down of a command and a second, quieter sentence under each step
+// too crowded (2026-11-23). On the desktop the row above already shows the agent's own words for the call, so the
+// line is the plain sentence instead, and nothing when that would only say the same again; the terminal's row shows
+// the command, so there the agent's words lead.
 function callTrail(draw: Draw, call: ToldCall): RenderElement[] {
   const { Text } = draw.ui
   const step = stepOfCall(call)
   const hasEnd = step.state === 'failed' || step.state === 'stopped'
   const why = purposeOf(call.input)
   const files = step.files.length > 0 ? step.files : commandFiles(call.input)
-  const told = stepRow(draw, { ...step, text: why === '' ? step.text : why, note: '', files }, 'plain-0', hasEnd)
-  const result = resultLine(call, lang())
+  const text = draw.isText && why !== '' ? why : step.text
+  const isSaidAbove = !draw.isText && text === why
+  const told = isSaidAbove && !hasEnd ? [] : [stepRow(draw, { ...step, text, note: '', files }, 'plain-0', hasEnd)]
+  const result = resultLine(call, lang(), { isWhole: !draw.isText })
 
-  return [told, ...(result === '' ? [] : [<Text key="plain-result" dimColor>{result}</Text>])]
+  return [...told, ...(result === '' ? [] : [<Text key="plain-result" dimColor maxLines={draw.isText ? undefined : RESULT_ROWS}>{result}</Text>])]
 }
+
+// An agent's card stands under its call on the desktop (savvy-progress) and already says its task.
+const isAgentCall = (tool: string): boolean => tool === 'Agent' || tool === 'Task'
 
 function groupTrail(draw: Draw, calls: readonly ToldCall[]): RenderElement[] {
   const { Svg, Text } = draw.ui
-  const trail = trailOf(calls, lang())
+  const told = draw.isText ? calls : calls.filter(call => !isAgentCall(call.tool))
+  const trail = trailOf(told, lang(), !draw.isText)
   const flow = draw.isText ? null : flowPic(trail.flow)
 
   return [
@@ -175,7 +189,9 @@ export function wirePlainRows(on: On, options: Options): void {
     const row = await next(e)
     const draw = drawOf($, e)
 
-    return isTold(e.props.tool) ? under(draw, row, callTrail(draw, e.props)) : row
+    const trail = isTold(e.props.tool) && !(isAgentCall(e.props.tool) && !draw.isText) ? callTrail(draw, e.props) : []
+
+    return trail.length === 0 ? row : pinned(e, under(draw, row, trail))
   }).catch(($, e, next) => next(e))
 
   // A run folded into one line tells its steps under it; unfolded, each row tells its own.
@@ -184,6 +200,6 @@ export function wirePlainRows(on: On, options: Options): void {
     const draw = drawOf($, e)
     const trail = e.props.isExpanded ? [] : groupTrail(draw, e.props.calls)
 
-    return trail.length === 0 ? row : under(draw, row, trail)
+    return trail.length === 0 ? row : pinned(e, under(draw, row, trail))
   }).catch(($, e, next) => next(e))
 }

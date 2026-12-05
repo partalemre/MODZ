@@ -7,7 +7,7 @@ import { HUB_PANE, hubDetail } from './hub'
 import { forTheme } from './light'
 import type { Active } from './look'
 import { say } from './words'
-import { BAND_OFF_KEY, bandOffWrites } from './migrate'
+import { BAND_OFF_KEY, TABLES_OFF_KEY, bandOffWrites, tablesOffWrites } from './migrate'
 
 // The engine's reach, bound in register.tsx: the engine follows `$` only into functions of
 // the hooks module's own file, so the prefs' load and save get this port instead.
@@ -48,17 +48,16 @@ function parseCustom(raw: unknown): Record<string, CustomSkin> {
   )
 }
 
-// Once: older versions stored the band on only because it was the default.
-async function migrateBandOff(host: PrefsHost): Promise<void> {
-  const writes = bandOffWrites(await host.storeGet(BAND_OFF_KEY), await host.storeGet('prefs'), await host.storeGet('folders'))
-
-  for (const [key, value] of writes) {
-    await host.storeSet(key, value)
+// Once each: older versions stored the band and the table cards on only because they were the default.
+async function migrateOff(host: PrefsHost): Promise<void> {
+  for (const [marker, writesOf] of [[BAND_OFF_KEY, bandOffWrites], [TABLES_OFF_KEY, tablesOffWrites]] as const) {
+    const writes = writesOf(await host.storeGet(marker), await host.storeGet('prefs'), await host.storeGet('folders'))
+    for (const [key, value] of writes) await host.storeSet(key, value)
   }
 }
 
 export async function load(host: PrefsHost): Promise<void> {
-  await migrateBandOff(host)
+  await migrateOff(host)
   const custom = parseCustom(await host.storeGet('custom'))
   const names = skinNames(custom)
   const folders = parseFolders(await host.storeGet('folders'), names)

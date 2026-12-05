@@ -5,6 +5,7 @@ import type { Lang } from './kit/lang'
 import type { StepFile } from './plain-trail'
 
 const FILES_MAX = 4
+// The terminal keeps the line to one row; the desktop wraps it whole.
 const RESULT_MAX = 110
 // A word that reads as a file: a path or name ending in an extension a project keeps its work in.
 const FILE_WORD = /(?:~|\.{1,2})?\/?[\w@.-]+(?:\/[\w@.-]+)*\.(?:tsx?|jsx?|mjs|cjs|json|md|py|sh|html|css|ya?ml|toml|swift|dart|cs|go|rs|txt|svg|png)\b/g
@@ -52,14 +53,14 @@ const WORDS = {
  * What came back from a command or a search, in one line: its first line and how much more there was. Empty
  * where there is nothing to tell (the call still runs, or it is a read or a change, whose row says it all).
  */
-export function resultLine(call: { tool: string; output?: unknown }, lang: Lang): string {
+export function resultLine(call: { tool: string; output?: unknown }, lang: Lang, opts: { isWhole?: boolean } = {}): string {
   const isSearch = call.tool === 'Grep' || call.tool === 'Glob'
   if ((call.tool !== 'Bash' && !isSearch) || call.output === undefined) return ''
   const words = WORDS[lang === 'tr' ? 'tr' : 'en']
   const lines = textOf(call.output).split('\n').map(line => line.trim()).filter(line => line !== '')
   const first = lines[0]
   if (first === undefined) return isSearch ? `→ ${words.none}` : ''
-  const shown = first.length > RESULT_MAX ? `${first.slice(0, RESULT_MAX - 1)}…` : first
+  const shown = opts.isWhole !== true && first.length > RESULT_MAX ? `${first.slice(0, RESULT_MAX - 1)}…` : first
 
   return `→ ${shown}${lines.length > 1 ? ` ${words.more(lines.length - 1)}` : ''}`
 }

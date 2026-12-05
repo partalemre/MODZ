@@ -178,7 +178,7 @@ const en = {
     maybeWaiting: (app) => `may be waiting for your permission, or running one long command: look at the ${app} window`,
     left: (app) => `the Claude helper left; ${app} was still working when last seen`,
     short: { wait: "may be waiting", left: "last seen working" },
-    hint: { wait: (app) => `for your permission, or running one long command: look at the ${app} window`, left: (app) => `the Claude helper left; ${app} may still be at work on its own` },
+    hint: { wait: (app) => `Waiting for your permission, or running one long command? Look at the ${app} window`, left: (app) => `the Claude helper left; ${app} may still be at work on its own` },
     mark: "outside Claude",
     lead: "State",
     report: "Report",
@@ -360,7 +360,7 @@ const ru = {
     maybeWaiting: (app) => `возможно, ждёт вашего разрешения или выполняет одну долгую команду: загляните в окно ${app}`,
     left: (app) => `помощник Claude завершился; ${app} при последней проверке ещё работал`,
     short: { wait: "возможно, ждёт", left: "при последней проверке работал" },
-    hint: { wait: (app) => `вашего разрешения или выполняет долгую команду: загляните в окно ${app}`, left: (app) => `помощник Claude завершился; ${app} может работать дальше сам` },
+    hint: { wait: (app) => `Ждёт разрешения или выполняет долгую команду? Загляните в окно ${app}`, left: (app) => `помощник Claude завершился; ${app} может работать дальше сам` },
     mark: "вне Claude",
     lead: "Состояние",
     report: "Отчёт",
@@ -563,7 +563,7 @@ const tr = {
     maybeWaiting: (app) => `izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: ${app} penceresine bak`,
     left: (app) => `Claude yardımcısı ayrıldı; ${app} son görüldüğünde hâlâ çalışıyordu`,
     short: { wait: "izin bekliyor olabilir", left: "son görüldüğünde çalışıyordu" },
-    hint: { wait: (app) => `ya da uzun bir komut çalıştırıyor: ${app} penceresine bak`, left: (app) => `Claude yardımcısı ayrıldı; ${app} kendi başına sürüyor olabilir` },
+    hint: { wait: (app) => `İzin mi bekliyor, uzun bir komut mu çalıştırıyor? ${app} penceresine bak`, left: (app) => `Claude yardımcısı ayrıldı; ${app} kendi başına sürüyor olabilir` },
     mark: "Claude dışında",
     lead: "Durum",
     report: "Rapor",
@@ -5375,7 +5375,7 @@ function turnTree(ui, a, o) {
     bold: true
   }, who), answer || h(Text, null, o.ctx.isDesktop ? breakable(o.turn.text) : o.turn.text));
 }
-const isAwaited = (a, turns, isNowShown) => turns.at(-1)?.from === "you" || a.status === "running" && !isNowShown;
+const isAwaited = (a, turns, isNowShown) => turns.at(-1)?.from === "you" || a.status === "running" && !isNowShown && a.outside === undefined;
 function tailTree(ui, a, o) {
   const { turns, isNowShown } = o;
   const { Text } = ui;

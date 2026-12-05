@@ -78,8 +78,9 @@ function turnTree(ui: Ui, a: AgentRun, o: { turn: ThreadTurn; i: number; isLast:
 
 // It is on it after a follow-up the engine has not picked up yet, and while it runs with no step to show (the "now"
 // says what it does once it has one).
+// A courier's worker answers outside Claude: its row says its state, never that the helper "is answering".
 const isAwaited = (a: AgentRun, turns: ThreadTurn[], isNowShown: boolean): boolean =>
-  turns.at(-1)?.from === 'you' || (a.status === 'running' && !isNowShown)
+  turns.at(-1)?.from === 'you' || (a.status === 'running' && !isNowShown && a.outside === undefined)
 
 function tailTree(ui: Ui, a: AgentRun, o: { turns: ThreadTurn[]; isNowShown: boolean }) {
   const { turns, isNowShown } = o

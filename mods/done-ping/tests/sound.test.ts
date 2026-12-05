@@ -61,6 +61,16 @@ describe('sound packs', () => {
     expect(spy.plays).toEqual([])
   })
 
+  test("no clip when the desktop app's own notification went out: it rings with the app's own sound", { options: { soundPack: 'chime' } }, async ($, on) => {
+    const spy = spyOf({ surface: 'desktop', push: { message: '', localSent: true }, isTestFailing: true })
+    await setup($, on, spy)
+
+    await turn($, spy, LONG_MS)
+
+    expect(spy.calls).toHaveLength(1)
+    expect(spy.plays).toEqual([])
+  })
+
   for (const surface of ['terminal', 'desktop'] as const) {
     test(`${surface}: a host that cannot play keeps the banner, draws nothing and writes one debug line`, { options: { soundPack: 'soft' } }, async ($, on) => {
       const spy = spyOf({ isPlayFailing: true, surface, files: new Set([NOTIFIER]), isTestFailing: surface === 'desktop' })

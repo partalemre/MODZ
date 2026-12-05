@@ -108,7 +108,8 @@ async function playPack($: EngineInterface, ping: Ping, config: PingConfig): Pro
 }
 
 // The app's notification or a macOS banner; where neither can show, the shared notice line says it.
-// The pack sounds with whatever showed, and stays quiet with it while you are looking.
+// The pack takes the banner's sound and sounds with the notice line; it stays quiet while you are looking, and beside
+// the desktop app's own notification, which rings with the app's own sound: one ping never rings twice.
 type Delivery = { config: PingConfig; isForced: boolean; at: number; before: number }
 
 async function deliver($: EngineInterface, ping: Ping, spec: Delivery): Promise<void> {
@@ -121,7 +122,7 @@ async function deliver($: EngineInterface, ping: Ping, spec: Delivery): Promise<
   // Nothing showed, so the gap this ping reserved goes back: the next real ping is not swallowed.
   if (rung === 'quiet' && session.lastPingAt === spec.at) session.lastPingAt = spec.before
   if (rung === 'failed') await showNotice($, ping)
-  if (rung !== 'quiet') await playPack($, ping, spec.config)
+  if (rung === 'system' || rung === 'failed') await playPack($, ping, spec.config)
 }
 
 // Rung after the hook's own dispatch so the notification never delays the turn.

@@ -1083,7 +1083,7 @@ function headlineOf(turns) {
   return latest === undefined ? words().noTurns : words().latest(effortText(latest.sent), shortModel(latest.model));
 }
 const WIDE_COLUMNS = 72;
-const CELLS = { ago: 7, cls: 7, effort: 17, model: 10 };
+const CELLS = { ago: 7, cls: 7, effort: 23, model: 10 };
 function rowFacts(ctx, row) {
   const said = words();
   return {

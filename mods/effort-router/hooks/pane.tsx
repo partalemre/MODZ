@@ -38,8 +38,8 @@ function headlineOf(turns: readonly TurnRow[]): string {
 
 // A panel this wide lists each turn on one line in columns; a narrower one gives it two lines.
 const WIDE_COLUMNS = 72
-// Column widths in cells: "26 min", "normal", "low xhigh yerine", "sonnet-4-5".
-const CELLS = { ago: 7, cls: 7, effort: 17, model: 10 }
+// Column widths in cells: "26 min", "normal", "düşük çok yüksek yerine" (the longest), "sonnet-4-5".
+const CELLS = { ago: 7, cls: 7, effort: 23, model: 10 }
 
 type RowCtx = { draw: DrawCtx; now: number; isWide: boolean; hasClass: boolean }
 

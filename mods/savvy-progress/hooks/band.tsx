@@ -44,7 +44,7 @@ const unitKind = (view: JobView, i: number): string => {
 
 const pillKey = (view: JobView): ThemeKey => {
   if (!view.isFinished) return 'claude'
-  return view.failed ? 'warning' : 'subtle'
+  return view.failed ? 'error' : 'subtle'
 }
 
 // Hides the band until the next request launches agents or reports progress.

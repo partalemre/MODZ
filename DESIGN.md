@@ -328,7 +328,8 @@ MODZ'un amacı: ajanın ne yaptığını, hiç kod yazmamış biri de net anlas�
 | pane | panel | panel |
 
 4. **Araç çağrıları.** Bir araç çağrısı gösterilen her yerde (satır, kart, geçmiş) `kit/plain.ts` `plainCall(tool, input, lang)`
-   cümlesi öne gelir; aracın kendi adı ve hedefi isteyen için arkasında, soluk durur. Kural tablosudur: model çağrısı yok.
+   cümlesi öne gelir; aracın kendi adı ve hedefi isteyen için arkasında, soluk durur (Ajanlar sayfasının adım listesinde
+   bu ince yazı da yoktur: yalnız saat, cümle, sonuç; 2026-12-05). Kural tablosudur: model çağrısı yok.
    Ajan çağrıyla birlikte kendi açıklamasını yazdıysa (`purposeOf(input)`: komutun `description` alanı) o söz öne
    geçer ve tek başına durur: altına ikinci bir kural cümlesi ya da birden çok işi yapan bir komut için numaralı döküm
    yazılmaz (sahibi 2026-11-23: "çok kalabalık"). Açıklama çağrının içinden okunur, token harcamaz.
@@ -337,11 +338,12 @@ MODZ'un amacı: ajanın ne yaptığını, hiç kod yazmamış biri de net anlas�
    çizimde verir ("inceleme ×2 — GitHub ×2"). Renk yine yalnızca durumdur (§0): süren adım vurgu, başarısız adım Flare.
    Tek tek az şey söyleyen çağrılar (dosya okuma, arama) sayısıyla tek adıma toplanır; iki adım arasındaki bekleme söylenmez.
    **Neden:** ajanın bir adımdan önce yazdığı cümle (`reasonOf(answer)`: `turn.step` yanıtının görünen metni) o adımın
-   çağrılarının nedenidir; Ajanlar panelindeki adım adım kayıtta "Neden: …" diye çağrıların üstünde durur. Ajan bunu
+   çağrılarının nedenidir; ajanın kendi sözü olarak adımın cümlesinin yerine geçer (`e.why`). Ajan bunu
    yazsın diye modz isteğe bağlı olarak her turda bir kez kısa bir istek ekler (`sayWhy`, varsayılan kapalı: aynı
    cümle üç yerde tekrarlanıyordu ve her adımda çıktı harcıyordu). İki çıktıyı ayırmak için ekrana basılan satır (`echo ---`) adım sayılmaz.
-   **Dosyalar açılır:** bir adımın adını andığı dosya, dosyayı açan bağlantıdır. Masaüstüne dosya bağlantısı yalnızca
-   `Markdown` içinde gider (`Link` orada düz yazı çizilir), bu yüzden dosyalı satır tek satırlık markdown yazılır.
+   **Dosyalar açılır:** ajanın dokunduğu dosyalar, açık kartın "Dosyalar" bölümünde dosyayı açan bağlantılardır.
+   Masaüstüne dosya bağlantısı yalnızca `Markdown` içinde gider (`Link` orada düz yazı çizilir), bu yüzden liste
+   markdown yazılır; aynı dosya adımların altında ikinci kez bağlanmaz.
 5. **Kısa kalır, ama kesilmez.** Sade olmak uzun olmak değildir. Okunacak cümle Svg'de değil `Text`'tedir: sütuna
    göre satır kaydırır, seçilip kopyalanır; masaüstünde "…" ile kesilmez. Kısaltma yalnızca terminalde (tek satırlık
    satır) ve Svg'deki küçük etiketlerde (§3) kalır. Biten iş geçmiş zamanla söylenir ("okudu", "read"): `kit/plain-done.ts`
@@ -349,6 +351,15 @@ MODZ'un amacı: ajanın ne yaptığını, hiç kod yazmamış biri de net anlas�
    servis (MCP) çağrısı girdisinden ne yaptığını söyler: açtığı sayfa (`url`, `page.goto(…)`) ya da aradığı söz (`query`).
    Aynı şeyi söyleyen iki satır alt alta durmaz: üstteki satırın (uygulamanın kendi satırı, ajan kartı) söylediği
    tekrarlanmaz, art arda aynı çağrılar "×N" ile tek satır olur.
+   Satıra sığmayan uzun, boşluksuz söz (dosya yolu, virgülle dizilmiş dosya listesi) sütunu taşırmaz: satırda dosya
+   adına kısalır (`finding.ts` `findingOf`), uzun metinde eğik çizgi ve virgülden sonra kırılır (`breakable`). Daralan
+   bir sütunun kutusu `minWidth={0}` taşır; yoksa masaüstü onu en uzun sözü kadar geniş tutar ve satırı panelin
+   kenarında keser (2026-12-05, Ajanlar sayfası).
+6. **Ajan kartı okuma düzeni (2026-12-05).** Satır: ad ve durum; görev başlık; tek satır şimdi/sonuç (raporun ilk
+   cümlesi, yollar dosya adıyla, işaretsiz); süre, maliyet, adım soluk etiketli ayrı öğeler. Açık kart başlıklı
+   bölümlerdir, aralarında boşluk: Görev (ilk satırlar + "Tamamını göster"), Şimdi/Sonuç (rapor `Markdown`, ilk
+   bloklarda katlı), Adımlar (saat · cümle · ✓/✗, en yenisi üstte, beşten sonrası katlı), Dosyalar (bağlantı listesi),
+   sonra mesaj kutusu ve durdur, en altta soluk ek bilgiler. Hiçbir bölüm bir başkasını ya da satırı tekrarlamaz.
    Bir satıra sığmayan bilgi (ör. prompt üstü şeridin olgu satırı) harf değil, önem sırasına göre bütün olarak düşer.
    Her sayı bir kez ve etiketiyle söylenir ("1 ajan çalışıyor · 2 bitti", "5 saatlik hak %44 kullanıldı").
-6. **Komut ve ayar adları değişmez.** `/hud`, `MODZ_LANG`, seçenek anahtarları oldukları gibi kalır; açıklamaları sadeleşir.
+7. **Komut ve ayar adları değişmez.** `/hud`, `MODZ_LANG`, seçenek anahtarları oldukları gibi kalır; açıklamaları sadeleşir.

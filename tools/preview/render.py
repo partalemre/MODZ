@@ -112,6 +112,8 @@ def text_style(props, theme):
         style.append(f"font-weight:{TEXT_WEIGHTS[props['weight']]}")
     if props.get("mono"):
         style.append("font-family:ui-monospace,Menlo")
+    if props.get("maxLines"):
+        style.append(f"display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:{props['maxLines']};overflow:hidden")
     if props.get("italic"):
         style.append("font-style:italic")
     deco = [name for name in ("underline", "strikethrough") if props.get(name)]
@@ -138,6 +140,37 @@ def button(props, theme, inner=""):
     return f"<button style='{style};border-radius:8px;padding:6px 14px;font:inherit;font-weight:500'>{label}{key}</button>"
 
 
+def md_inline(text):
+    """Bold, inline code and links of one markdown line, as the desktop's reply renderer shows them."""
+    out = html.escape(text)
+    out = re.sub(r"\[([^\]]*)\]\(&lt;?([^)]*?)&gt;?\)", r"<a style='color:#8ab4f8'>\1</a>", out)
+    out = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", out)
+    out = re.sub(r"`([^`]+)`", r"<code style='font:12.5px ui-monospace,Menlo;opacity:.85'>\1</code>", out)
+    return out.replace("\\_", "_")
+
+
+def markdown(source, theme):
+    """A small markdown subset (headings, lists, paragraphs, inline marks): enough to judge a report's reading."""
+    blocks, items = [], []
+    def flush():
+        if items:
+            blocks.append("<ul style='margin:2px 0 2px 18px;padding:0'>" + "".join(items) + "</ul>")
+            items.clear()
+    for line in source.split("\n"):
+        head = re.match(r"^(#{1,6})\s+(.*)", line)
+        item = re.match(r"^\s*(?:[-*+]|(\d+)[.)])\s+(.*)", line)
+        if item:
+            items.append(f"<li style='margin:1px 0'>{md_inline(item.group(2))}</li>")
+            continue
+        flush()
+        if head:
+            blocks.append(f"<div style='font-weight:600;margin:6px 0 2px'>{md_inline(head.group(2))}</div>")
+        elif line.strip():
+            blocks.append(f"<div style='margin:2px 0'>{md_inline(line)}</div>")
+    flush()
+    return f"<div style='overflow-wrap:anywhere;min-width:0'>{''.join(blocks)}</div>"
+
+
 def node(element, theme):
     if element is None or element is False:
         return ""
@@ -157,7 +190,10 @@ def node(element, theme):
     if kind == "Svg":
         dims = "".join(f"{k}:{props[k]}px;" for k in ("width", "height") if props.get(k))
         return f"<div style='{dims}display:inline-block;line-height:0'>{props.get('source', '')}</div>"
-    if kind in ("Code", "Markdown"):
+    if kind == "Markdown":
+        body = markdown(props.get("text") or "", theme)
+        return body.replace("<div style='", f"<div style='color:{THEMES[theme]['dim']};", 1) if props.get("dimColor") else body
+    if kind == "Code":
         source = html.escape(props.get("source") or props.get("text") or inner)
         return f"<pre style='margin:0;font:12.5px ui-monospace,Menlo;white-space:pre-wrap'>{source}</pre>"
     if kind in ("Input", "Select"):
@@ -186,7 +222,7 @@ def shoot(markup, out, width, theme="dark"):
         handle.write(markup)
     # MODZ_PREVIEW_SCALE=2 draws as a Retina desktop does: fine lines and pixel glyphs read as they will there.
     scale = os.environ.get("MODZ_PREVIEW_SCALE", "1")
-    subprocess.run([CHROME, "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", f"--window-size={width + 40},1400",
+    subprocess.run([CHROME, "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", f"--window-size={width + 40},{os.environ.get('MODZ_PREVIEW_HEIGHT', '1400')}",
                     f"--force-device-scale-factor={scale}",
                     f"--blink-settings=preferredColorScheme={SCHEME[theme]}", "--force-prefers-reduced-motion",
                     f"--screenshot={out}", f"file://{handle.name}"], capture_output=True, timeout=60, check=False)

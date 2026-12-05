@@ -10,7 +10,7 @@ export const PAGE = 'agents'
 export type PageAct = (action: string, arg?: string) => void
 
 const BARE = ['onChats', 'onNewTask', 'onCancelTask'] as const
-const ONE = ['onToggle', 'onLook', 'onBrief', 'onStop', 'onLog', 'onPickType', 'onStartTask'] as const
+const ONE = ['onToggle', 'onLook', 'onBrief', 'onReport', 'onStop', 'onLog', 'onPickType', 'onStartTask'] as const
 // `onSend` carries an agent and a text: both travel in `arg` as a JSON pair.
 const SEND = 'onSend'
 

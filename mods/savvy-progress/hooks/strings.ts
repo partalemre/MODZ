@@ -113,7 +113,6 @@ export type Strings = {
   stopFailed: string
   allDone: string
   context: string
-  kinds: Kinds
   /** The thinking level an agent runs at, by the engine's word for it. */
   efforts: Readonly<Record<string, string>>
   cheerFailed: string
@@ -121,10 +120,7 @@ export type Strings = {
   show: string
   hide: string
   details: string
-  /** The open card: what it does now, between calls, and once it ended. */
-  current: string
   thinking: string
-  lastStep: string
   /** "Komut çalıştırıyor": a call of each kind in progress. */
   doing: Kinds
   /** The files its calls read or changed, and how many more than shown. */
@@ -132,6 +128,10 @@ export type Strings = {
   moreFiles: (n: number) => string
   /** The press that shows the task text whole or cut short again: one label for both, its state beside it. */
   showAll: string
+  /** A quiet label before an agent's count of steps: "adım 12". */
+  stepsWord: string
+  /** The open card's heading over how a stopped or failed agent ended. */
+  saysEnded: string
   /** A moment in the past: "12 sn önce". */
   ago: (span: string) => string
   /** "now", the moment a span ends at. */
@@ -153,12 +153,8 @@ export type Strings = {
   /** The built-in agent types' own one-line descriptions. */
   builtins: Record<string, string>
   shareOf: (share: string) => string
-  earlier: (n: number) => string
   /** The press that opens and folds an agent's whole step-by-step log (one label for both), and the log's heading. */
   logOpen: string
-  log: string
-  /** Leads the sentence the agent wrote before a step: "Neden: …". */
-  because: string
   after: (list: string) => string
   tools: (n: number) => string
   errors: (n: number) => string

@@ -25,6 +25,7 @@ import { setMainTranscript } from './about'
 const transcriptAtom = atom({ plugin: 'savvy-progress', key: 'transcript' } as const, '')
 const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
 const now = atom({ plugin: 'savvy-progress', key: 'now' } as const, 0)
+const minute = atom({ plugin: 'savvy-progress', key: 'minute' } as const, 0)
 const limit = atom({ plugin: 'savvy-progress', key: 'limit' } as const, null)
 const flow = atom({ plugin: 'savvy-progress', key: 'flow' } as const, null)
 const job = atom({ plugin: 'savvy-progress', key: 'job' } as const, null)
@@ -36,6 +37,7 @@ const chats = atom({ plugin: 'savvy-progress', key: 'chats' } as const, [])
 type On = Parameters<Register>[0]
 
 const TICK_MS = 1000
+const MINUTE_MS = 60_000
 // With nothing running, the engine's roster is asked every this many beats: an agent this mod missed still shows within seconds.
 const IDLE_ROSTER_BEATS = 5
 // The project's agents folder (from the working directory), and the same folder under $HOME.
@@ -183,6 +185,8 @@ function startBeat($: EngineInterface): void {
       if (!list.some(isRunning)) return
       const at = await $.clock.now()
       await update($, now, () => at)
+      const whole = Math.floor(at / MINUTE_MS) * MINUTE_MS
+      if ((await read($, minute)) !== whole) await update($, minute, () => whole)
     })()
   })
 }

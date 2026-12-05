@@ -2,6 +2,11 @@ import { expect } from 'claude-code/testing'
 import { test } from './fixtures'
 
 import { doneOf, kindOf, plainCall } from '../hooks/kit/plain'
+import { escapeXml, outlineEl, sans } from '../hooks/kit/svg-core'
+import { fitText, wrapText } from '../hooks/kit/svg-metrics'
+import { meterPart, percentText } from '../hooks/kit/svg-meters'
+import { fileBadgePart } from '../hooks/kit/svg-shapes'
+import { fileType } from '../hooks/kit/tokens'
 
 // Regressions found by reading a few thousand real calls through the plain-language layer (kit audit, 2026-12-05).
 const bash = (command: string, lang: 'en' | 'tr' = 'tr') => plainCall('Bash', { command }, lang)
@@ -169,4 +174,25 @@ test('read through every command of the recent chats: what was wrong or named no
     ['git ls-remote origin x', 'Ortak kopyada neler olduğuna bakıyor', 'read'],
     ['python3 -m http.server 8791', 'Bu bilgisayarda küçük bir web sunucusu başlatıyor', 'run'],
   ])
+})
+
+// The drawing kit (svg-*, tokens), read for the first time in round 2.
+test('text reaching a picture is valid XML and never wider than its room', () => {
+  expect(escapeXml('a\x1b[31m b\ud83d & <')).toBe('a[31m b &amp; &lt;')
+  const measure = sans(13, 400)
+  const lines = wrapText('ok Supercalifragilisticexpialidocious-and-more yes no', { max: 80, maxLines: 3, measure })
+  for (const line of lines) expect([line, measure(line) <= 80]).toEqual([line, true])
+  expect(wrapText('a b c', { max: 80, maxLines: 0, measure })).toHaveLength(1)
+  expect(fitText('hello', Number.NaN, measure)).toBe('hello')
+  expect(fileType('x.😀😀').label).toBe('😀😀')
+  expect(meterPart({ value: 0.5, max: 1, width: 80, label: 'A very long label for a small meter' }).body).toContain('…')
+})
+
+test('a drawing never says full before it is, nor draws a negative or NaN size', () => {
+  expect(percentText(0.996)).toBe('99%')
+  expect(percentText(1)).not.toContain('%')
+  expect(outlineEl({ x: 0, y: 0, width: 0.5, height: 0.5, radius: 0.2, paint: 'line' })).not.toMatch(/="-/)
+  expect(meterPart({ value: 0.5, max: 1, width: 80, pace: Number.NaN }).body).not.toContain('NaN')
+  // A file badge with no activity reads in both themes: text.lo misses 4.5:1 on the track.
+  expect(fileBadgePart({ name: 'Makefile' }).body).toContain('class="f-mid mono"')
 })

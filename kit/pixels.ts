@@ -85,5 +85,5 @@ export function pixelWord(word: string, o: PixelOpts & { gap: number }): { svg: 
     return svg
   })
 
-  return { svg: parts.join(''), width: x - o.gap - o.x }
+  return { svg: parts.join(''), width: Math.max(0, x - o.gap - o.x) }
 }

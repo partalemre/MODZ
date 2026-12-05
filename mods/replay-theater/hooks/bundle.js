@@ -1633,7 +1633,7 @@ const TOOLS = {
 };
 const BROWSER = ["Using the browser", "Tarayıcıyı kullanıyor"];
 const SERVERS = [
-  [/browser|chrome|playwright/i, BROWSER],
+  [/brows|chrome|playwright/i, BROWSER],
   [/computer/i, ["Using the mouse and keyboard on this computer", "Bu bilgisayarda fareyi ve klavyeyi kullanıyor"]],
   [/github/i, ["Working on GitHub", "GitHub üzerinde çalışıyor"]],
   [/context7/i, ["Reading a library’s up-to-date manual", "Bir kütüphanenin güncel kılavuzunu okuyor"]],
@@ -1650,6 +1650,12 @@ const BROWSER_ACTS = [
   [/type|fill|form_input|select/, ["Typing into the page", "Sayfaya yazı yazıyor"]],
   [/console|network|javascript|evaluate/, ["Checking how the page runs", "Sayfanın nasıl çalıştığını denetliyor"]]
 ];
+const AIMED = {
+  browserOpen: ["Opening {x} in the browser", "Tarayıcıda {x} sayfasını açıyor"],
+  browserAsk: ["Searching for “{x}” in the browser", "Tarayıcıda “{x}” arıyor"],
+  serviceOpen: ["Opening {x} through the connected “{s}” service", "Bağlı “{s}” servisiyle {x} adresini açıyor"],
+  serviceAsk: ["Searching for “{x}” through the connected “{s}” service", "Bağlı “{s}” servisiyle “{x}” arıyor"]
+};
 const OTHER = {
   service: ["Using the connected “{x}” service", "Bağlı “{x}” servisini kullanıyor"],
   tool: ["Using the “{x}” tool", "“{x}” aracını kullanıyor"],
@@ -1669,15 +1675,37 @@ function namedOf(value, as) {
     return clip(text.replace(/^select:/, "").split(",").map((name) => (name.split("__").at(-1) ?? name).replace(/_+/g, " ").trim()).join(", "));
   return clip(text);
 }
-function serviceSay(tool, lang) {
+const URL_FIELDS = ["url", "uri", "href", "page_url"];
+const ASK_FIELDS = ["query", "q", "search", "search_query"];
+const GOTO = /\bgoto\(\s*['"`]([^'"`]+)/;
+const SQL = /^\s*(select|insert|update|delete|with|create|alter|drop)\b/i;
+function aimOf(fields) {
+  const texts = Object.values(fields).filter((value) => typeof value === "string");
+  const url = URL_FIELDS.map((key) => fields[key]).find((value) => typeof value === "string") ?? texts.map((text) => GOTO.exec(text)?.[1]).find(Boolean);
+  const host = namedOf(url, "host").replace(/^www\./, "");
+  if (host !== "")
+    return { open: host };
+  const ask = ASK_FIELDS.map((key) => fields[key]).find((value) => typeof value === "string" && value.trim() !== "" && !SQL.test(value));
+  return typeof ask === "string" ? { ask: namedOf(ask, undefined) } : undefined;
+}
+function aimedSay(aim, server, lang) {
+  const isBrowser = server === "";
+  const entry = "open" in aim ? isBrowser ? AIMED.browserOpen : AIMED.serviceOpen : isBrowser ? AIMED.browserAsk : AIMED.serviceAsk;
+  return fill(textOf(entry, lang).replace("{s}", server), "open" in aim ? aim.open : aim.ask);
+}
+function serviceSay(tool, fields, lang) {
   const [, server = "", ...rest] = tool.split("__");
   const name = rest.join(" ");
   const known = SERVERS.find(([pattern]) => pattern.test(server))?.[1];
+  const aim = aimOf(fields);
+  const act = BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1];
   if (known === BROWSER)
-    return textOf(BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1] ?? BROWSER, lang);
+    return aim !== undefined && (act === undefined || act === BROWSER_ACTS[0]?.[1]) ? aimedSay(aim, "", lang) : textOf(act ?? BROWSER, lang);
   if (known !== undefined)
     return textOf(known, lang);
   const isId = /^[0-9a-f-]{20,}$/i.test(server);
+  if (aim !== undefined)
+    return aimedSay(aim, (isId ? name : server).replace(/[_-]+/g, " "), lang);
   return fill(textOf(isId ? OTHER.tool : OTHER.service, lang), clip((isId ? name : server).replace(/[_-]+/g, " ")));
 }
 function plainCall(tool, input, lang) {
@@ -1687,7 +1715,7 @@ function plainCall(tool, input, lang) {
     return command.trim() === "" ? textOf(OTHER.command, lang) : plainShell(command, lang);
   }
   if (tool.startsWith("mcp__"))
-    return serviceSay(tool, lang);
+    return serviceSay(tool, fields, lang);
   const known = TOOLS[tool];
   if (known === undefined)
     return fill(textOf(OTHER.tool, lang), clip(tool));
@@ -1696,6 +1724,16 @@ function plainCall(tool, input, lang) {
   const template = textOf(entry, lang);
   return named === "" && /(^|[^[])\{x\}/.test(template.replace(/\[[^\]]*\]/g, "")) ? fill(textOf(OTHER.tool, lang), tool) : fill(template, named);
 }
+[
+  ...Object.values(TOOLS).map(([entry]) => entry),
+  ...SERVERS.map(([, entry]) => entry),
+  ...BROWSER_ACTS.map(([, entry]) => entry),
+  ...Object.values(AIMED),
+  ...Object.values(OTHER),
+  ...Object.values(COMMANDS),
+  ...Object.values(FAMILIES).flatMap((family) => [family.rest, ...Object.values(family.sub)]),
+  ...Object.entries(SHELL).filter(([name]) => name !== "then" && name !== "more").map(([, entry]) => entry)
+];
 
 const NARROW = "iljtf.,:;|!'` ()[]";
 const WIDE = "mwMW@%";

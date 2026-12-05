@@ -166,6 +166,9 @@ test('an agent that ended says what it found: the first sentences of its report;
   expect(failed.isFailed).toBe(true)
   expect(failed.result).toContain('durduruldu')
   expect(failed.lines).toEqual([{ text: 'testleri çalıştırdı', count: 1, state: 'failed' }])
+  // The engine's code word is not said; an error's own sentence is.
+  expect(agentCard(helper({ status: 'failed', endReason: 'error' })).result).toBe('işi yarıda kaldı')
+  expect(agentCard(helper({ status: 'failed', endReason: 'API isteği zaman aşımına uğradı' })).result).toBe('işi yarıda kaldı: API isteği zaman aşımına uğradı')
   setLang('en')
 })
 

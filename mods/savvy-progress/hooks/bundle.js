@@ -6841,6 +6841,7 @@ const GRID = { feet: 26 };
 const CRAB = { w: 66, h: 44, x: 24, feetPad: 3 };
 const THOUGHT_DROP = 7;
 const REPORT = { sentences: 2, enough: 120 };
+const CODE_WORD = /^[\w-]*$/;
 const wordsOf = (event) => event.why || event.plain || event.tool;
 function mergedLines(history) {
   const lines = [];
@@ -6891,7 +6892,7 @@ function resultOf(run) {
     return run.answer ? firstSentences(run.answer) : t().rowEnded.done;
   if (run.status !== "failed")
     return "";
-  const reason = run.endReason === "aborted" ? t().aborted : run.endReason;
+  const reason = run.endReason === "aborted" ? t().aborted : CODE_WORD.test(run.endReason ?? "") ? "" : run.endReason;
   return reason ? `${t().rowEnded.failed}: ${reason}` : t().rowEnded.failed;
 }
 function crabAt(run, stand) {

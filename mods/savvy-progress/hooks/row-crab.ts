@@ -21,6 +21,7 @@ const CRAB = { w: 66, h: 44, x: 24, feetPad: 3 }
 const THOUGHT_DROP = 7
 // The report's first sentences: one when it is already long, two at most.
 const REPORT = { sentences: 2, enough: 120 }
+const CODE_WORD = /^[\w-]*$/
 
 export type LineState = 'live' | 'done' | 'failed'
 
@@ -99,7 +100,8 @@ export function firstSentences(report: string): string {
 function resultOf(run: AgentRun): string {
   if (run.status === 'done') return run.answer ? firstSentences(run.answer) : t().rowEnded.done
   if (run.status !== 'failed') return ''
-  const reason = run.endReason === 'aborted' ? t().aborted : run.endReason
+  // A code word ("error", "max_turns") is the engine's, not the person's: only a stop or a sentence is said.
+  const reason = run.endReason === 'aborted' ? t().aborted : CODE_WORD.test(run.endReason ?? '') ? '' : run.endReason
 
   return reason ? `${t().rowEnded.failed}: ${reason}` : t().rowEnded.failed
 }

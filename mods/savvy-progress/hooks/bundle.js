@@ -1210,8 +1210,11 @@ function splitRedirects(words) {
     const word = words[i] ?? "";
     const match = /^\d?>>?(.*)$/.exec(word);
     if (match === null || word.includes(">&")) {
+      const attached = /^\d?<([^<(&].*)$/.exec(word)?.[1];
       if (/^\d?<$/.test(word))
         input = words[i += 1] ?? "";
+      else if (attached !== undefined)
+        input = attached;
       else if (!/^\d?[<>](?!\()/.test(word))
         kept.push(word);
       continue;
@@ -1289,6 +1292,7 @@ function callOf(command) {
 const SHELL$1 = {
   newBranch: ["Starting a new line of work (branch)[: {x}]", "Yeni bir çalışma dalı (branch) açıyor[: {x}]"],
   hardReset: ["Throwing away the changes not saved yet", "Henüz kaydedilmemiş değişiklikleri siliyor"],
+  hardResetBack: ["Throwing away the changes not saved yet and the last saved version(s)", "Henüz kaydedilmemiş değişiklikleri ve son kaydedilmiş sürüm(ler)i siliyor"],
   discard: DISCARD,
   unstage: UNSTAGE,
   undoCommit: ["Taking back the last saved version, keeping its changes", "Son kaydı geri alıyor, değişiklikler duruyor"],
@@ -1340,6 +1344,7 @@ const SHELL$1 = {
   continueMerge: ["Carrying on with the merge or rebase it had started", "Yarım kalan birleştirme ya da taşıma işine devam ediyor"],
   ghWork: ["Working with GitHub", "GitHub ile çalışıyor"],
   claudeInstall: ["Installing or updating Claude Code itself", "Claude Code’un kendisini kuruyor ya da güncelliyor"],
+  localFetch: ["Asking a program on this computer[: {x}]", "Bu bilgisayardaki bir programa soruyor[: {x}]"],
   runFetched: ["Running a script downloaded from the internet[: {x}]", "İnternetten indirdiği bir betiği çalıştırıyor[: {x}]"],
   deleteFolder: ["Deleting a folder and everything in it[: {x}]", "Bir klasörü içindekilerle birlikte siliyor[: {x}]"],
   findDelete: ["Finding files and deleting them", "Dosyaları bulup siliyor"],
@@ -1395,7 +1400,8 @@ const GH_ACTS = {
 const STOPPED = new Set(["merge", "rebase", "cherry-pick", "revert", "am"]);
 const GH_NOUNS = new Set(["pr", "issue", "run", "workflow", "release", "repo"]);
 const GH_LOOKS = new Set(["", "list", "view", "status", "checks", "diff"]);
-const WRITERS = new Set(["echo", "printf", "cat"]);
+const WRITERS = new Set(["echo", "printf", "cat", "tee"]);
+const LOCAL = /^(?:https?:\/\/)?((?:localhost|127(?:\.\d+){3}|0\.0\.0\.0|\[::1\])(?::\d+)?)(?:[/?#]|$)/i;
 const lookOf = (args) => ({
   verb: args[0] ?? "",
   plain: args.filter((arg) => arg !== "" && !isFlag(arg)),
@@ -1413,8 +1419,9 @@ function gitSpecial({ verb, plain, has, letter }) {
     return { say: "abortMerge", kind: "save" };
   if (STOPPED.has(verb) && has("--continue", "--skip"))
     return { say: "continueMerge", kind: "save" };
+  const isBack = plain[1] !== undefined && plain[1] !== "HEAD";
   if (verb === "reset" && has("--hard", "--merge", "--keep"))
-    return { say: "hardReset", kind: "delete" };
+    return { say: isBack ? "hardResetBack" : "hardReset", kind: "delete" };
   if (verb === "reset" && (has("--soft") || plain.some((arg) => /^HEAD[~^]/.test(arg))))
     return { say: "undoCommit", kind: "save" };
   if (verb === "checkout" && has("--", ".", "-f", "--force") || verb === "restore" && !has("--staged", "-S"))
@@ -1465,6 +1472,9 @@ function specialOf(call) {
   const look = lookOf(call.args);
   if (call.fetched !== undefined)
     return { say: "runFetched", kind: "run", x: call.fetched };
+  const local = name === "curl" || name === "wget" ? call.args.map((arg) => LOCAL.exec(arg)?.[1]).find(Boolean) : undefined;
+  if (local !== undefined)
+    return { say: "localFetch", kind: "read", x: local };
   if (name === "git")
     return gitSpecial(look);
   if (name === "gh")
@@ -1564,11 +1574,16 @@ function fedOf(call, before) {
   const isFed = own(COMMANDS, base(call.name)) === SCRIPT && call.args.every((arg) => arg.startsWith("-"));
   return from !== undefined && isFed ? { ...call, fetched: hostOf(from.args) } : call;
 }
+function teeOf(call, before) {
+  const file = call.args.filter((arg) => !arg.startsWith("-") && !arg.startsWith("/dev/")).at(-1);
+  const isFedText = before.every((other) => WRITERS.has(base(other.name)));
+  return base(call.name) === "tee" && file !== undefined && call.out === "" && isFedText ? { ...call, out: file } : call;
+}
 const isShaping = (call) => FILTERS.has(base(call.name)) && !HEAVY.has(commandKind(call));
 const weightOf = (call) => WEIGHT.indexOf(commandKind(call));
 function leadOf$1(pipe) {
   const plain = pipe.map(callOf).filter((call) => call !== null);
-  const calls = plain.map((call, i) => fedOf(call, plain.slice(0, i)));
+  const calls = plain.map((call, i) => teeOf(fedOf(call, plain.slice(0, i)), plain.slice(0, i)));
   const working = calls.filter((call) => !isShaping(call) && !isSilent(call) && !(calls.length > 1 && isWait(call)));
   const heavy = working.filter((call) => call.fetched !== undefined || HEAVY.has(commandKind(call)));
   const heaviest = heavy.reduce((top, call) => top === undefined || weightOf(call) > weightOf(top) ? call : top, undefined);

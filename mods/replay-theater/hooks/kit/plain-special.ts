@@ -11,6 +11,7 @@ import type { Entry } from './plain-words'
 export const SHELL = {
   newBranch: ['Starting a new line of work (branch)[: {x}]', 'Yeni bir çalışma dalı (branch) açıyor[: {x}]'],
   hardReset: ['Throwing away the changes not saved yet', 'Henüz kaydedilmemiş değişiklikleri siliyor'],
+  hardResetBack: ['Throwing away the changes not saved yet and the last saved version(s)', 'Henüz kaydedilmemiş değişiklikleri ve son kaydedilmiş sürüm(ler)i siliyor'],
   discard: DISCARD,
   unstage: UNSTAGE,
   undoCommit: ['Taking back the last saved version, keeping its changes', 'Son kaydı geri alıyor, değişiklikler duruyor'],
@@ -62,6 +63,7 @@ export const SHELL = {
   continueMerge: ['Carrying on with the merge or rebase it had started', 'Yarım kalan birleştirme ya da taşıma işine devam ediyor'],
   ghWork: ['Working with GitHub', 'GitHub ile çalışıyor'],
   claudeInstall: ['Installing or updating Claude Code itself', 'Claude Code’un kendisini kuruyor ya da güncelliyor'],
+  localFetch: ['Asking a program on this computer[: {x}]', 'Bu bilgisayardaki bir programa soruyor[: {x}]'],
   runFetched: ['Running a script downloaded from the internet[: {x}]', 'İnternetten indirdiği bir betiği çalıştırıyor[: {x}]'],
   deleteFolder: ['Deleting a folder and everything in it[: {x}]', 'Bir klasörü içindekilerle birlikte siliyor[: {x}]'],
   findDelete: ['Finding files and deleting them', 'Dosyaları bulup siliyor'],
@@ -102,8 +104,10 @@ const STOPPED = new Set(['merge', 'rebase', 'cherry-pick', 'revert', 'am'])
 // What gh's nouns do when the verb is only a look; any other verb of theirs changes something on GitHub.
 const GH_NOUNS = new Set(['pr', 'issue', 'run', 'workflow', 'release', 'repo'])
 const GH_LOOKS = new Set(['', 'list', 'view', 'status', 'checks', 'diff'])
-// Commands whose output into a file is the work ("Writing into a file").
-const WRITERS = new Set(['echo', 'printf', 'cat'])
+// Commands whose output into a file is the work ("Writing into a file"); tee's file is set by the pipe (plain-kind.ts).
+export const WRITERS = new Set(['echo', 'printf', 'cat', 'tee'])
+// An address on this computer (`localhost:3000/health`, `http://127.0.0.1:8080`): not the internet.
+const LOCAL = /^(?:https?:\/\/)?((?:localhost|127(?:\.\d+){3}|0\.0\.0\.0|\[::1\])(?::\d+)?)(?:[/?#]|$)/i
 
 type Look = { verb: string; plain: string[]; has: (...flags: string[]) => boolean; letter: (letter: string) => boolean }
 
@@ -122,7 +126,9 @@ function gitSpecial({ verb, plain, has, letter }: Look): Special | null {
   if ((verb === 'checkout' || verb === 'switch') && has('-b', '-B', '-c', '-C')) return { say: 'newBranch', kind: 'save', x: plain[1] ?? '' }
   if (STOPPED.has(verb) && has('--abort', '--quit')) return { say: 'abortMerge', kind: 'save' }
   if (STOPPED.has(verb) && has('--continue', '--skip')) return { say: 'continueMerge', kind: 'save' }
-  if (verb === 'reset' && has('--hard', '--merge', '--keep')) return { say: 'hardReset', kind: 'delete' }
+  // `git reset --hard HEAD~1` (or any other version) also drops the saved versions after it; bare or HEAD keeps them.
+  const isBack = plain[1] !== undefined && plain[1] !== 'HEAD'
+  if (verb === 'reset' && has('--hard', '--merge', '--keep')) return { say: isBack ? 'hardResetBack' : 'hardReset', kind: 'delete' }
   if (verb === 'reset' && (has('--soft') || plain.some(arg => /^HEAD[~^]/.test(arg)))) return { say: 'undoCommit', kind: 'save' }
   if ((verb === 'checkout' && has('--', '.', '-f', '--force')) || (verb === 'restore' && !has('--staged', '-S'))) return { say: 'discard', kind: 'delete' }
   if (verb === 'restore') return { say: 'unstage', kind: 'save' }
@@ -165,6 +171,8 @@ export function specialOf(call: Call): Special | null {
   const name = base(call.name)
   const look = lookOf(call.args)
   if (call.fetched !== undefined) return { say: 'runFetched', kind: 'run', x: call.fetched }
+  const local = name === 'curl' || name === 'wget' ? call.args.map(arg => LOCAL.exec(arg)?.[1]).find(Boolean) : undefined
+  if (local !== undefined) return { say: 'localFetch', kind: 'read', x: local }
   if (name === 'git') return gitSpecial(look)
   if (name === 'gh') return ghSpecial(look, call.args)
   // `claude install 2.1.3` and `claude update` change Claude Code itself; `claude plugin install` adds a mod.

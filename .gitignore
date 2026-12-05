@@ -10,3 +10,4 @@ __pycache__/
 .playwright-mcp/
 tools/film/src/assets.gen.js
 tools/film/out/
+.preview/

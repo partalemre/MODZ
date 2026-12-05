@@ -274,7 +274,12 @@ const decimal = (value, digits) => words().decimal(value.toFixed(digits));
 const trim = (value) => words().decimal(value.toFixed(1).replace(/\.0$/, ""));
 const amountOf = (budget, value) => budget.kind === "usd" ? `$${decimal(value, 2)}` : words().percent(trim(value));
 const stepText = (budget) => budget.kind === "usd" ? `+$${stepOf(budget)}` : `+${words().percent(String(stepOf(budget)))}`;
-const percentOf = (budget) => words().percent(String(Math.round(ratioOf(budget) * PERCENT)));
+const NOT_FULL_MAX = 99;
+function percentOf(budget) {
+  const ratio = ratioOf(budget);
+  const rounded = Math.round(ratio * PERCENT);
+  return words().percent(String(ratio < 1 ? Math.min(NOT_FULL_MAX, rounded) : rounded));
+}
 function spendText(budget) {
   const pair = `${amountOf(budget, spentOf(budget))} / ${amountOf(budget, budget.limit)}`;
   if (budget.kind === "usd")

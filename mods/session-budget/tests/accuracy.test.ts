@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { advance, raise, spentOf, spendText, startBudget } from '../hooks/budget'
+import { advance, percentOf, raise, spentOf, spendText, startBudget } from '../hooks/budget'
 import { setLang } from '../hooks/lang'
 
 // Accounts whose readings carry `seven_day` but never `five_hour`, notices that wait their turn,
@@ -129,4 +129,13 @@ test('on a subscription dollars are a list-price estimate; going on raises a sha
   expect(raise(subscribed).limit).toBe(25)
   const api = advance(startBudget('usd', 20, { percent: null, resetsAt: null, usd: 0 }), { percent: null, resetsAt: null, usd: 21 })
   expect(spendText(api)).toBe('$21.00 / $20.00')
+})
+
+test('a budget not yet full never reads 100%', () => {
+  setLang('en')
+  const usd = (spent: number) => advance(startBudget('usd', 100, { percent: null, resetsAt: null, usd: 0 }), { percent: null, resetsAt: null, usd: spent })
+  expect(percentOf(usd(99.6))).toBe('99%')
+  expect(percentOf(usd(29.4))).toBe('29%')
+  expect(percentOf(usd(100))).toBe('100%')
+  expect(percentOf(usd(102))).toBe('102%')
 })

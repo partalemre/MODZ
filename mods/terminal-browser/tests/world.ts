@@ -16,6 +16,8 @@ export type World = {
   tools: string[]
   // Programs that died: nothing listens on their port, so every read there throws at once.
   deadPorts: number[]
+  // Ports another program took over: it answers every request with this, and counts what it was sent.
+  foreign: { port: number; answer: { status: number; ok: boolean; text: string }; hits: number } | null
   // Reads the bridge answers with a broken body. Reads held open until the test lets them fail (a busy machine):
   // the held read's release, while one waits.
   garbled: number
@@ -29,7 +31,7 @@ export const FIRST_PORT = 7700
 
 export const CAPS = ['embedding', 'image-frames']
 
-export const newWorld = (): World => ({ installed: true, caps: CAPS, states: [], posts: [], opened: [], closed: [], registered: [], tools: [], deadPorts: [], garbled: 0, slowFails: 0, release: null, launches: 0 })
+export const newWorld = (): World => ({ installed: true, caps: CAPS, states: [], posts: [], opened: [], closed: [], registered: [], tools: [], deadPorts: [], foreign: null, garbled: 0, slowFails: 0, release: null, launches: 0 })
 
 export const PANE = {
   plugin: 'terminal-browser',
@@ -54,6 +56,11 @@ export function stubProcess(on: any, world: World) {
   on('http.fetch', async (_: unknown, e: { url: string; init?: { body?: string } }) => {
     const [, port = '', path = ''] = /^http:\/\/127\.0\.0\.1:(\d+)([^?]*)/.exec(e.url) ?? []
     if (world.deadPorts.includes(Number(port))) throw new Error(`connect ECONNREFUSED 127.0.0.1:${port}`)
+    if (world.foreign?.port === Number(port)) {
+      world.foreign.hits += 1
+
+      return { value: { headers: {}, ...world.foreign.answer } }
+    }
     if (path === '/state') {
       if (world.slowFails > 0) {
         world.slowFails -= 1

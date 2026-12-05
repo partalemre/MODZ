@@ -120,6 +120,8 @@ async function post(host, path, body) {
     return null;
   }
 }
+const FOREIGN = "foreign";
+const FOREIGN_STATUSES = [401, 403, 404];
 async function fetchState(host, version) {
   if (state.port === null)
     return null;
@@ -129,9 +131,13 @@ async function fetchState(host, version) {
   } catch {
     return UNREACHABLE;
   }
+  if (FOREIGN_STATUSES.includes(response.status))
+    return FOREIGN;
+  if (!response.ok)
+    return null;
   try {
-    const parsed = response.ok ? JSON.parse(response.text) : null;
-    return isBridgeState(parsed) ? parsed : null;
+    const parsed = JSON.parse(response.text);
+    return isBridgeState(parsed) ? parsed : FOREIGN;
   } catch {
     return null;
   }
@@ -207,14 +213,16 @@ async function drawFrame(host, frame, denials) {
     host.redraw();
   }
 }
-function lostBridge(host) {
+function lostBridge(host, isTaken) {
   host.log("terminal-browser: the browser program stopped answering", { to: "debug" });
   forgetBridge();
+  if (isTaken)
+    state.lost = null;
   host.redraw();
 }
 function refusingSince(since, read) {
   const isQuickRefusal = read.fresh === UNREACHABLE && read.ended - read.began < QUICK_FAIL_MS;
-  if (!isQuickRefusal)
+  if (!isQuickRefusal && read.fresh !== FOREIGN)
     return null;
   return since ?? read.began;
 }
@@ -232,8 +240,8 @@ async function watchBridge(host) {
     const ended = await host.now();
     refused = refusingSince(refused, { fresh, began, ended });
     if (refused !== null && ended - refused >= GONE_AFTER_MS)
-      return lostBridge(host);
-    if (!fresh || fresh === UNREACHABLE) {
+      return lostBridge(host, fresh === FOREIGN);
+    if (!fresh || fresh === UNREACHABLE || fresh === FOREIGN) {
       await host.sleep(WATCH_RETRY_MS);
       continue;
     }
@@ -317,7 +325,8 @@ async function tookBackLost(host) {
     return false;
   state.port = lost.port;
   state.token = lost.token;
-  const isRunning = await fetchState(host, -1) !== UNREACHABLE;
+  const read = await fetchState(host, -1);
+  const isRunning = read !== UNREACHABLE && read !== FOREIGN;
   state.port = null;
   state.token = null;
   if (isRunning)

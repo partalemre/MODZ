@@ -34,8 +34,13 @@ export async function post(host: Host, path: string, body: unknown): Promise<unk
   }
 }
 
-// Only a read nobody answered is UNREACHABLE: a refused status or a broken body still came from a running program.
-export async function fetchState(host: Host, version: number): Promise<BridgeState | null | typeof UNREACHABLE> {
+// An answer that cannot come from our bridge: no /state route, our key refused, or JSON of another shape.
+// Another program took the port, so ours is gone; a busy status (503) or a cut-off body still came from ours.
+export const FOREIGN = 'foreign'
+const FOREIGN_STATUSES = [401, 403, 404]
+
+// A read nobody answered is UNREACHABLE; one another program answered is FOREIGN; anything else came from ours.
+export async function fetchState(host: Host, version: number): Promise<BridgeState | null | typeof UNREACHABLE | typeof FOREIGN> {
   if (state.port === null) return null
   let response: Awaited<ReturnType<Host['fetch']>>
   try {
@@ -43,9 +48,11 @@ export async function fetchState(host: Host, version: number): Promise<BridgeSta
   } catch {
     return UNREACHABLE
   }
+  if (FOREIGN_STATUSES.includes(response.status)) return FOREIGN
+  if (!response.ok) return null
   try {
-    const parsed: unknown = response.ok ? JSON.parse(response.text) : null
-    return isBridgeState(parsed) ? parsed : null
+    const parsed: unknown = JSON.parse(response.text)
+    return isBridgeState(parsed) ? parsed : FOREIGN
   } catch {
     return null
   }

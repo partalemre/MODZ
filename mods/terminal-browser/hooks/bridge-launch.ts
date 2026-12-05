@@ -1,5 +1,5 @@
 import { isLaunchReport } from './bridge-protocol'
-import { fetchState, forgetBridge, UNREACHABLE } from './bridge-client'
+import { FOREIGN, fetchState, forgetBridge, UNREACHABLE } from './bridge-client'
 import type { Host } from './host'
 import { state } from './session'
 import { watchBridge } from './watch'
@@ -61,14 +61,15 @@ function watchProgram(host: Host, program: { port: number; token: string }): voi
 }
 
 // The program last forgotten may still run (the bridge offers no way to end it): one that answers is taken back,
-// so a new launch never leaves a second program behind it.
+// so a new launch never leaves a second program behind it. Another program now on that port is left alone.
 async function tookBackLost(host: Host): Promise<boolean> {
   const lost = state.lost
   state.lost = null
   if (lost === null) return false
   state.port = lost.port
   state.token = lost.token
-  const isRunning = (await fetchState(host, -1)) !== UNREACHABLE
+  const read = await fetchState(host, -1)
+  const isRunning = read !== UNREACHABLE && read !== FOREIGN
   state.port = null
   state.token = null
   if (isRunning) watchProgram(host, lost)

@@ -1,5 +1,5 @@
 import type { BridgeState, Frame } from './bridge-protocol'
-import { fetchState, forgetBridge, UNREACHABLE } from './bridge-client'
+import { FOREIGN, fetchState, forgetBridge, UNREACHABLE } from './bridge-client'
 import { fitsMounted, imageSource } from './frame'
 import type { Host } from './host'
 import { deliverAgentText } from './inbox'
@@ -9,8 +9,8 @@ const WATCH_RETRY_MS = 250
 const DENIED_REDRAW_MS = 500
 const DENIALS_BEFORE_LOGGING = 3
 const TITLE_MAX_CHARS = 40
-// A dead program's port refuses at once, read after read. The program is gone only when it has refused like that for
-// a whole window: a read that fails only after a long wait (a busy machine), or any answer at all, starts it again.
+// A dead program's port refuses at once, read after read, or another program on it answers. Ours is gone only when
+// that lasts a whole window: a read that fails only after a long wait (a busy machine), or any answer of ours, starts it again.
 const QUICK_FAIL_MS = 2_000
 const GONE_AFTER_MS = 5_000
 
@@ -47,18 +47,20 @@ async function drawFrame(host: Host, frame: Frame, denials: Denials): Promise<vo
 }
 
 // The program died: forget its port so the next /browser starts a new one, and say so in the pane.
-function lostBridge(host: Host): void {
+// When another program holds the port now, ours cannot be there: it is not kept to ask again.
+function lostBridge(host: Host, isTaken: boolean): void {
   host.log('terminal-browser: the browser program stopped answering', { to: 'debug' })
   forgetBridge()
+  if (isTaken) state.lost = null
   host.redraw()
 }
 
 type Read = { fresh: unknown; began: number; ended: number }
 
-// When the port began refusing at once, or null while the program answers.
+// When the port began refusing at once or answering for another program, or null while ours answers.
 function refusingSince(since: number | null, read: Read): number | null {
   const isQuickRefusal = read.fresh === UNREACHABLE && read.ended - read.began < QUICK_FAIL_MS
-  if (!isQuickRefusal) return null
+  if (!isQuickRefusal && read.fresh !== FOREIGN) return null
 
   return since ?? read.began
 }
@@ -75,8 +77,8 @@ export async function watchBridge(host: Host): Promise<void> {
     if (!live()) return
     const ended = await host.now()
     refused = refusingSince(refused, { fresh, began, ended })
-    if (refused !== null && ended - refused >= GONE_AFTER_MS) return lostBridge(host)
-    if (!fresh || fresh === UNREACHABLE) {
+    if (refused !== null && ended - refused >= GONE_AFTER_MS) return lostBridge(host, fresh === FOREIGN)
+    if (!fresh || fresh === UNREACHABLE || fresh === FOREIGN) {
       await host.sleep(WATCH_RETRY_MS)
       continue
     }

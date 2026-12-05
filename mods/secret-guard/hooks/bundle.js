@@ -448,7 +448,9 @@ const REDIRECT$1 = /(?:^|[^\d&>])>>?(?!&)\s*(?!\/dev\/)[^\s&|;]/;
 const QUOTED = /"(?:[^"\\]|\\.)*"|'[^']*'/g;
 const PRINTERS$1 = new Set(["echo", "printf"]);
 const FROM_SHELL = /[$`]/;
-const ONLY_PRINTS = /^(?:--version|-v|-V|--help|-h)$/;
+const ONLY_PRINTS = /^(?:--version|--help)$/;
+const ONLY_PRINTS_SHORT = /^-[vVh]$/;
+const READS_INPUT = new Set(["sh", "bash", "zsh", "dash", "ksh", "python", "python3"]);
 const CURL_SAVES = /^(?:-[a-zA-Z]*[oODc][a-zA-Z]*|--(?:output|output-dir|remote-name|remote-name-all|dump-header|cookie-jar|trace|trace-ascii|stderr|libcurl|etag-save|hsts|alt-svc)(?:=.*)?)$/;
 const DISCARDED = /^(?:\/dev\/null|-)$/;
 const WGET_PRINTS = /^(?:-[a-zA-Z]*O-|--output-document=-|--spider)$/;
@@ -481,7 +483,8 @@ function isPrintingDownload(name, args) {
   const isToOutput = args.some((word, at) => WGET_PRINTS.test(word) || /^-[a-zA-Z]*O$|^--output-document$/.test(word) && args[at + 1] === "-");
   return name === "wget" && isToOutput && !args.some((word) => WGET_LOGS.test(word));
 }
-function writesUnseen(command, text) {
+const isOnlyPrinting = (name, args) => args.length === 1 && (ONLY_PRINTS.test(args[0] ?? "") || ONLY_PRINTS_SHORT.test(args[0] ?? "") && !READS_INPUT.has(name));
+function writesUnseen(command, text, line) {
   const name = (command[0] ?? "").split("/").pop() ?? "";
   const args = command.slice(1);
   if (name === "" || /^\d+$/.test(name) || name === "git")
@@ -489,7 +492,12 @@ function writesUnseen(command, text) {
   const isRedirected = REDIRECT$1.test(text.replace(QUOTED, ""));
   if (PRINTERS$1.has(name) && !FROM_SHELL.test(text))
     return false;
-  if (!isRedirected && (args.length === 1 && ONLY_PRINTS.test(args[0] ?? "") || isPrintingDownload(name, args)))
+  if (isRedirected && line.hasFetched)
+    return true;
+  const isDownload = !isRedirected && isPrintingDownload(name, args);
+  if (isDownload)
+    line.hasFetched = true;
+  if (isDownload || !isRedirected && isOnlyPrinting(name, args))
     return false;
   const isFromOutside = args.some((word) => !word.startsWith("-") && OUTSIDE.test(word));
   if (MAKE_NOTHING.has(name) || SEEN_WRITES.has(name))
@@ -606,7 +614,7 @@ function readSegment(segment, line) {
   }
   const step = command[0] === "cd" ? null : stepOf(command);
   const isInSubstitution = tokens.slice(0, start).some((word) => word.includes("$("));
-  noteUnseen(line.unseen, step, !isInSubstitution && writesUnseen(command, body));
+  noteUnseen(line.unseen, step, !isInSubstitution && writesUnseen(command, body, line.unseen));
   const bare = body.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, "").replace(/(?:^|\s)#[^\n]*/g, "");
   const closes = (bare.match(/\)/g)?.length ?? 0) - (bare.match(/\(/g)?.length ?? 0);
   const dir = line.dir;
@@ -623,7 +631,7 @@ function readSegment(segment, line) {
 }
 const LONG_BLANKS = /\s{64,}/g;
 function gitSteps(command) {
-  const line = { dir: null, moved: { before: null, made: [], isDoubtful: false }, scopes: [], vars: new Map, made: [], isDoubtful: false, unseen: { hasWritten: false, hasStaged: false, hasCommitted: false } };
+  const line = { dir: null, moved: { before: null, made: [], isDoubtful: false }, scopes: [], vars: new Map, made: [], isDoubtful: false, unseen: { hasWritten: false, hasStaged: false, hasCommitted: false, hasFetched: false } };
   const short = command.replace(LONG_BLANKS, (run) => run.includes(`
 `) ? `
 ` : " ");
@@ -1296,7 +1304,11 @@ const exposed = (found) => summary(found) || found.envFiles.join(", ");
 const unattendedDeny = (found) => `secret-guard blocked this call: it would expose ${exposed(found)}, and nobody can answer its question here, so nothing was moved. Keep secrets in .env (git-ignored) and read them from the environment, or leave this change to the main conversation.`;
 const blockedDeny = (found) => `The user blocked this call: it would expose ${exposed(found)}. Keep secrets in .env (git-ignored) and read them from the environment.`;
 const moveYourselfDeny = (found) => `The user chose to move ${summary(found)} into .env. Move each secret into the project's .env (git-ignored), reference it from the environment, then retry.`;
-const pushFrom = (folder) => folder.startsWith("/") ? `git -C ${folder} push` : pick({ en: `git -C <that folder's full path> push`, tr: `git -C <o klasörün tam yolu> push` });
+function pushFrom(folder) {
+  if (!folder.startsWith("/"))
+    return pick({ en: `git -C <that folder's full path> push`, tr: `git -C <o klasörün tam yolu> push` });
+  return `git -C ${/\s/.test(folder) ? `'${folder}'` : folder} push`;
+}
 const unscannedPushDeny = (folder) => pick({
   en: `secret-guard blocked this push: this same line makes (or may make) the folder it runs in (${folder}), so the files there could not be checked for secrets before they would leave the computer. Nothing on this line ran. Run the rest of the line without the push (gh repo create without --push), then run ${pushFrom(folder)} as its own command: that push is scanned.`,
   tr: `secret-guard bu push'u durdurdu: çalıştığı klasörü (${folder}) bu satırın kendisi oluşturuyor (ya da oluşturuyor olabilir), bu yüzden oradaki dosyalar bilgisayardan çıkmadan önce gizli bilgi (anahtar, parola) için denetlenemedi. Bu satırdan hiçbir şey çalışmadı. Satırın geri kalanını push olmadan çalıştır (gh repo create'i --push olmadan), sonra ${pushFrom(folder)} komutunu tek başına çalıştır: o push taranır.`

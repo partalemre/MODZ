@@ -1,4 +1,5 @@
 import { t } from './i18n'
+import { BRAND_W, PANEL } from './strip-brand'
 import { buttonW, chipWidth, FACT_GAP } from './strip-chips'
 import type { Chip } from './strip-chips'
 import type { Drawing, TeamArt, Tier } from './strip-team'
@@ -22,10 +23,12 @@ export const drawingOf = (slot: Slot): Drawing | undefined => slot.art?.[slot.ti
 
 // The teammate is its picture and its named button (strip-row.tsx), side by side.
 const artW = (drawn: Drawing): number => drawn.width + buttonW(t().stripTeamPress)
+// The way to the panel is the pixel wordmark and its button (strip-row.tsx).
 const fitW = (slot: Slot): number => {
   const drawn = drawingOf(slot)
   if (drawn !== undefined) return artW(drawn)
-  return slot.chip.value === '' ? buttonW(slot.chip.label) : chipWidth(slot.chip)
+  if (slot.chip.value !== '') return chipWidth(slot.chip)
+  return buttonW(slot.chip.label) + (slot.chip.id === PANEL ? BRAND_W : 0)
 }
 
 const rowW = (row: readonly Slot[]): number => row.reduce((sum, slot) => sum + fitW(slot), 0) + FACT_GAP * Math.max(0, row.length - 1)

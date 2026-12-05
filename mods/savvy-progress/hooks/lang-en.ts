@@ -112,7 +112,7 @@ export const en: Strings = {
   stripUsed: n => `${n}% used`,
   stripHelpers: n => `${plural(n, 'helper agent', 'helper agents')} working`,
   andMore: (first, n) => `${first} and ${plural(n, 'more task', 'more tasks')}`,
-  stripPanel: 'modz',
+  stripPanel: 'Open panel',
   stripTeamPress: 'Team messages',
   stripDays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
   stripResting: { sleeping: 'asleep', working: 'working', happy: 'pleased', worried: 'uneasy' },

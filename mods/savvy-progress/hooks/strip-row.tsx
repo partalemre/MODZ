@@ -1,4 +1,5 @@
 import { t } from './i18n'
+import { BRAND_W, brandSvg, PANEL } from './strip-brand'
 import { CHIP_H, FACT_GAP_CELLS, valueText } from './strip-chips'
 import type { Tone } from './strip-chips'
 import { drawingOf } from './strip-fit'
@@ -10,8 +11,7 @@ import type { Step } from './strip-scene'
 
 type Ui = Record<string, any>
 
-// The way to the modz panel's id among the row's facts (strip.tsx).
-export const PANEL = 'modz'
+export { PANEL } from './strip-brand'
 
 /** Where the plan is ("Adım 2/6") and the step's own words; every step done, how many there were. */
 export function planWords(steps: readonly Step[]): { at: string; subject: string } | null {
@@ -68,15 +68,16 @@ export function planLine(ui: Ui, steps: readonly Step[], onPress: () => unknown)
   )
 }
 
-// The way to the modz panel, as the row's end mark: the wordmark's own word, lowercase, in its clay and weight.
-// The child never changes, so the press survives a sleeping engine; the label names the control for a reader.
+// The way to the modz panel, as the row's end: MODZ's pixel wordmark, then a quiet button whose words say what a press
+// does. The label never changes, so the press survives a sleeping engine.
 function brandMark(ui: Ui, panel: Slot) {
-  const { Button, Text } = ui
+  const { Box, Button, Svg } = ui
 
   return (
-    <Button key="savvy-panel" label={panel.chip.label} plain onPress={panel.press}>
-      <Text color="claude" weight="bold">{panel.chip.label}</Text>
-    </Button>
+    <Box key="savvy-brand" flexDirection="row" alignItems="center" flexShrink={0}>
+      <Svg key="savvy-brand-mark" source={brandSvg} alt="modz" width={BRAND_W} height={CHIP_H} />
+      <Button key="savvy-panel" label={panel.chip.label} plain dimColor onPress={panel.press} />
+    </Box>
   )
 }
 

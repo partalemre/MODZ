@@ -5,7 +5,7 @@ import type { Lang } from './lang'
 import { commandKind, kindOf } from './plain-kind'
 import type { Kind } from './plain-kind'
 import { callSay, leadsOf, plainShell } from './plain-shell'
-import { COMMANDS, FAMILIES, SHELL, fill, textOf } from './plain-words'
+import { COMMANDS, FAMILIES, SHELL, fill, own, textOf } from './plain-words'
 import type { Entry } from './plain-words'
 
 const NAME_MAX = 48
@@ -44,6 +44,7 @@ const TOOLS: Readonly<Record<string, Tool>> = {
   BashOutput: BACKGROUND, TaskOutput: BACKGROUND, Monitor: BACKGROUND,
   KillShell: STOP, TaskStop: STOP,
   Artifact: [['Publishing a page you can open', 'Açabileceğin bir sayfa yayımlıyor']],
+  SendUserFile: [['Sending you a file', 'Sana bir dosya gönderiyor']],
   ScheduleWakeup: TIMER, CronCreate: TIMER,
   EnterWorktree: [['Making a separate copy of the project to work in', 'Çalışmak için projenin ayrı bir kopyasını açıyor']],
 }
@@ -58,6 +59,7 @@ const SERVERS: ReadonlyArray<readonly [RegExp, Entry]> = [
   [/\brea\b/i, ['Taking an app apart to see how it works', 'Bir uygulamanın içini açıp nasıl çalıştığına bakıyor']],
   [/simulator/i, ['Using the iPhone simulator', 'iPhone simülatörünü kullanıyor']],
   [/terminal/i, ['Looking at your terminal', 'Terminaline bakıyor']],
+  [/ccd_(session|sidebar|window)/i, ['Working with your chats', 'Sohbetlerinle çalışıyor']],
   [/ccd_|savvy|modz|skins|transceiver/i, ['Updating what the app shows you', 'Uygulamanın sana gösterdiklerini güncelliyor']],
 ]
 
@@ -131,6 +133,8 @@ function aimedSay(aim: NonNullable<Aim>, server: string, lang: Lang): string {
 function serviceSay(tool: string, fields: Fields, lang: Lang): string {
   const [, server = '', ...rest] = tool.split('__')
   const name = rest.join(' ')
+  // A service's tool that is one of Claude's own under another name (`update_plan`) is said as that one.
+  if (own(TOOLS, rest.join('__')) !== undefined) return plainCall(rest.join('__'), fields, lang)
   const known = SERVERS.find(([pattern]) => pattern.test(server))?.[1]
   const aim = aimOf(fields)
   const act = BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1]
@@ -157,7 +161,7 @@ export function plainCall(tool: string, input: unknown, lang: Lang): string {
     return command.trim() === '' ? textOf(OTHER.command, lang) : plainShell(command, lang)
   }
   if (tool.startsWith('mcp__')) return serviceSay(tool, fields, lang)
-  const known = TOOLS[tool]
+  const known = own(TOOLS, tool)
   if (known === undefined) return fill(textOf(OTHER.tool, lang), clip(tool))
   const [entry, field, as] = known
   const named = field === undefined ? '' : namedOf(fields[field], as)

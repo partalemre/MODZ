@@ -66,7 +66,7 @@ PY
 cmd_new() {
   local name="${1:?a mod name is needed}" desc="${2:-A new mod}"
   [[ "$name" =~ ^[a-z0-9-]+$ ]] || { echo "a name holds only a-z, 0-9 and -" >&2; exit 1; }
-  [[ -e "$MODS/$name" ]] && { echo "$name zaten var" >&2; exit 1; }
+  [[ -e "$MODS/$name" ]] && { echo "$name already exists" >&2; exit 1; }
   cp -R "$ROOT/templates/blank" "$MODS/$name"
   NAME="$name" DESC="$desc" python3 - "$MODS/$name" <<'PY'
 import os, sys, pathlib
@@ -134,12 +134,29 @@ check_types() {
   return 1
 }
 
+# A committed bundle that the build changes while its sources are committed as they are: sessions would run
+# old code (CI's bundle-match fails the same way, but only after a push). A mod with uncommitted source edits is
+# skipped: its new bundle is expected to differ until both are committed.
+stale_bundles() {
+  local m bundle failed=0
+  for m in "$@"; do
+    bundle="mods/$m/hooks/bundle.js"
+    git -C "$ROOT" ls-files --error-unmatch "$bundle" >/dev/null 2>&1 || continue
+    git -C "$ROOT" diff --quiet HEAD -- "$bundle" && continue
+    git -C "$ROOT" diff --quiet HEAD -- "mods/$m/hooks" ":(exclude)$bundle" || continue
+    echo "✘ $bundle did not match its committed sources: commit the rebuilt bundle"
+    failed=1
+  done
+  return $failed
+}
+
 cmd_check() {
   local targets=("${1:-}") desktop
   [[ -z "${1:-}" ]] && targets=($(mod_names))
   desktop="$(desktop_engine)"
   local failed=0
   cmd_build "${targets[@]}" || return 1
+  stale_bundles "${targets[@]}" || failed=1
   # A pinned version freezes every user's copy until it is bumped; without one, each commit updates them.
   if grep -l '"version"' "$MODS"/*/.claude-plugin/plugin.json 2>/dev/null; then
     echo "✘ the files above pin a version; remove it so auto-update follows each commit"
@@ -226,16 +243,16 @@ cmd_cloud() {
     is_local_only "$m" && continue
     ln -sfn "../../mods/$m" "$PROJECT_SKILLS/$m"
   done
-  echo "cloud: $(find "$PROJECT_SKILLS" -maxdepth 1 -type l | wc -l | tr -d ' ') mod (yerel kalan:${LOCAL_ONLY% })"
+  echo "cloud: $(find "$PROJECT_SKILLS" -maxdepth 1 -type l | wc -l | tr -d ' ') mod (kept local:${LOCAL_ONLY% })"
 }
 
 link_one() {
   local m="$1" target="$SKILLS/$1"
-  [[ -d "$MODS/$m" ]] || { echo "$m yok" >&2; return 1; }
+  [[ -d "$MODS/$m" ]] || { echo "no mod named $m" >&2; return 1; }
   if [[ -L "$target" ]]; then ln -sfn "$MODS/$m" "$target"
   elif [[ -e "$target" ]]; then echo "$target is a real folder; first 'modz import $target'" >&2; return 1
   else ln -s "$MODS/$m" "$target"; fi
-  echo "aktif: $m"
+  echo "on: $m"
 }
 
 cmd_link() {

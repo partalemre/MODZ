@@ -52,3 +52,47 @@ test('the writer refusal speaks Turkish too, with the folder to push from', asyn
   expect(ran.deny).toContain('yazmış olabilir')
   expect(ran.deny).toContain('git -C /work push')
 })
+
+test('a command that only prints, or writes text the line holds, does not refuse the push', async ($, on) => {
+  const setup = english('Allow once')
+  await start($, on, setup)
+
+  for (const command of [
+    `node --version && ${SHIP}`,
+    `flutter --help && ${SHIP}`,
+    `curl -s localhost:3000/health && ${SHIP}`,
+    `wget -qO- https://x/y && ${SHIP}`,
+    `ls && pwd && git status && git log -1 && git diff --stat && echo done && ${SHIP}`,
+    'echo ".env" >> .gitignore && git add .gitignore && git commit -m x && git push',
+    "printf '.env*\\n/dist\\n' >> .gitignore && git add .gitignore && git commit -m x && git push",
+    "cat > src/x.ts <<'EOF'\nexport const a = '../x'\nEOF\ngit add -A && git commit -m x && git push",
+  ]) {
+    const ran: any = await call($, command)
+    expect([command, ran.deny]).toEqual([command, undefined])
+  }
+  // The literal text is scanned as what the line commits.
+  await call($, `echo "${GH}" > token.txt && git add token.txt && git commit -m x && git push`)
+  expect(setup.asked.length).toBe(1)
+})
+
+test('dependency, format, download and environment writers still refuse the push', async ($, on) => {
+  const setup = english('Allow once')
+  await start($, on, setup)
+
+  for (const command of [
+    'flutter pub get && git add pubspec.lock && git commit -m x && git push',
+    'go mod tidy && git add go.mod go.sum && git commit -m x && git push',
+    'uv sync && git add uv.lock && git commit -m x && git push',
+    'npm run format && git commit -am x && git push',
+    'cargo fmt && git commit -am x && git push',
+    `curl -sSLo cfg.json https://x/c && ${SHIP}`,
+    `curl https://x/c > cfg.json && ${SHIP}`,
+    `wget https://x/c.json && ${SHIP}`,
+    `node --version > v.txt && ${SHIP}`,
+    `echo $TOKEN > t.txt && ${SHIP}`,
+    `cat ~/.env > conf.txt && ${SHIP}`,
+  ]) {
+    const ran: any = await call($, command)
+    expect([command, ran.deny]).toEqual([command, expect.stringContaining('could not be checked')])
+  }
+})

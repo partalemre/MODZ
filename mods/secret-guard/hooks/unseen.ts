@@ -24,6 +24,18 @@ const OUTSIDE = /^(?:\/|~|\.\.(?:\/|$)|\$)|(?:^|\/)\.env(?:\.|$)/
 const TEMP = /^(?:\/tmp|\/private\/tmp|\/var\/folders)\//
 // `> file` or `>> file`, not `2>`, `>&2` or /dev/null, outside quotes.
 const REDIRECT = /(?:^|[^\d&>])>>?(?!&)\s*(?!\/dev\/)[^\s&|;]/
+const QUOTED = /"(?:[^"\\]|\\.)*"|'[^']*'/g
+// What echo and printf write holds nothing from outside the line: bash-writes.ts scans that text instead.
+const PRINTERS = new Set(['echo', 'printf'])
+const FROM_SHELL = /[$`]/
+// A command's one word that makes it print what it is or how to use it, and nothing else.
+const ONLY_PRINTS = /^(?:--version|-v|-V|--help|-h)$/
+// Where curl saves files: output (`-o`, `-O`, in a cluster like `-sSLo` too), headers, cookies, traces.
+const CURL_SAVES = /^(?:-[a-zA-Z]*[oODc][a-zA-Z]*|--(?:output|output-dir|remote-name|remote-name-all|dump-header|cookie-jar|trace|trace-ascii|stderr|libcurl|etag-save|hsts|alt-svc)(?:=.*)?)$/
+// wget saves the file it fetches unless it prints it (`-O -`, `-qO-`) or only checks it (`--spider`); `-o`/`-a` keep a log.
+const DISCARDED = /^(?:\/dev\/null|-)$/
+const WGET_PRINTS = /^(?:-[a-zA-Z]*O-|--output-document=-|--spider)$/
+const WGET_LOGS = /^(?:-[a-zA-Z]*[oa][a-zA-Z]*|--(?:output-file|append-output)(?:=.*)?)$/
 
 /** The interpreter's own options, up to its first operand (`-` is one: the code comes from the input). */
 function ownOptions(args: string[]): string[] {
@@ -51,14 +63,25 @@ function isSeenRun(name: string, args: string[]): boolean {
   return CHECKERS.has(run) || (run === 'tsc' && args.includes('--noEmit')) || (PACKAGERS.has(name) && INSTALLS.has(run))
 }
 
+/** Whether a download only prints what it fetches: curl saves nothing unless told, wget saves unless told not to. */
+function isPrintingDownload(name: string, args: string[]): boolean {
+  if (name === 'curl') return !args.some((word, at) => CURL_SAVES.test(word) && !DISCARDED.test(args[at + 1] ?? ''))
+  const isToOutput = args.some((word, at) => WGET_PRINTS.test(word) || (/^-[a-zA-Z]*O$|^--output-document$/.test(word) && args[at + 1] === '-'))
+
+  return name === 'wget' && isToOutput && !args.some(word => WGET_LOGS.test(word))
+}
+
 /** Whether one command may write files whose content neither the line shows nor the scan sees; `text` is its segment. */
 export function writesUnseen(command: string[], text: string): boolean {
   const name = (command[0] ?? '').split('/').pop() ?? ''
   const args = command.slice(1)
   // A bare number is the tail of a `2>&1` the line splitter cut at its `&`, no command.
   if (name === '' || /^\d+$/.test(name) || name === 'git') return false
+  const isRedirected = REDIRECT.test(text.replace(QUOTED, ''))
+  if (PRINTERS.has(name) && !FROM_SHELL.test(text)) return false
+  if (!isRedirected && ((args.length === 1 && ONLY_PRINTS.test(args[0] ?? '')) || isPrintingDownload(name, args))) return false
   const isFromOutside = args.some(word => !word.startsWith('-') && OUTSIDE.test(word))
-  if (MAKE_NOTHING.has(name) || SEEN_WRITES.has(name)) return isFromOutside && REDIRECT.test(text.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, ''))
+  if (MAKE_NOTHING.has(name) || SEEN_WRITES.has(name)) return isFromOutside && isRedirected
   if (COPIERS.has(name)) return !TEMP.test(args.filter(word => !word.startsWith('-')).pop() ?? '') && args.slice(0, -1).some(word => !word.startsWith('-') && OUTSIDE.test(word))
 
   return !isSeenRun(name, args)

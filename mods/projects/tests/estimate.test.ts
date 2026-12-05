@@ -27,5 +27,5 @@ test('an estimate weeks old is faded and says its age; a fresh one is not', () =
 })
 
 test('Estimate all says how many model calls it makes before it starts', () => {
-  expect(words().estimateAll(4)).toContain('4 model calls')
+  expect(words().estimateCost(4)).toContain('4 model calls')
 })

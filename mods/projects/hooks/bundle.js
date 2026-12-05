@@ -1691,7 +1691,8 @@ const EN = {
   hubHint: "Percent, plans, usage and helper agents of every project",
   hubDetail: (count, live) => `${many(count, "project", "projects")}${live > 0 ? ` · ${live} live` : ""}`,
   openBoard: "Open full board",
-  estimateAll: (count) => `Estimate ${many(count, "percent", "percents")} · ${many(count, "model call", "model calls")}`,
+  estimateAll: "Estimate the missing percents",
+  estimateCost: (count) => `${many(count, "percent", "percents")} · ${many(count, "model call", "model calls")}`,
   estimatedAgo: (when) => `estimated ${when}`,
   estimate: "Estimate",
   estimateAgain: "Estimate again",
@@ -1722,7 +1723,7 @@ const EN = {
   lastCommit: "Last saved version",
   plans: (count) => `Plans (${count})`,
   noPlans: "No plan file found in this project.",
-  allPlans: (count) => `Show all ${count}`,
+  allPlans: "Show all",
   fewerPlans: "Show fewer",
   unmarked: "not ticked",
   usage: "Usage and helper agents",
@@ -1740,7 +1741,8 @@ const EN = {
   agentLine: (runs, tokens, time) => `${many(runs, "run", "runs")} · ${tokens} · ${time}`,
   recent: "Latest runs",
   hide: "Hide from the list",
-  showHidden: (count) => `Show ${count} hidden`,
+  showHidden: "Show hidden",
+  hiddenCount: (count) => `${count} hidden`,
   other: (folders, tokens) => `${many(folders, "other folder", "other folders")}, ${tokens}: no version history or plan`,
   mapHint: "Hover a column for details",
   mapAlt: "Each column is a project; the fill is its percent.",
@@ -1751,14 +1753,14 @@ const EN = {
   chatsHow: "Counted from the step list each chat kept (the desktop plan or its task list), earlier lists included. It is not the project percent.",
   noChats: "No chat in this project did work yet.",
   openSteps: (count) => `Still open across chats (${count})`,
-  allOpen: (count) => `Show all ${count}`,
+  allOpen: "Show all",
   underWay: "under way",
   leftOpen: "left open",
   earlierList: "Earlier list",
   noSteps: "no step list",
   untitled: "Untitled chat",
   chatsPress: "Press a chat to open it; the arrow shows its steps here.",
-  allChats: (count) => `Show all ${count} chats`,
+  allChats: "Show all chats",
   fewerChats: "Show fewer"
 };
 const TR = {
@@ -1768,7 +1770,8 @@ const TR = {
   hubHint: "Her projenin yüzdesi, planları, kullanımı ve yardımcı ajanları",
   hubDetail: (count, live) => `${count} proje${live > 0 ? ` · ${live} canlı` : ""}`,
   openBoard: "Büyük ekranı aç",
-  estimateAll: (count) => `${count} yüzdeyi hesapla · ${count} model çağrısı`,
+  estimateAll: "Eksik yüzdeleri hesapla",
+  estimateCost: (count) => `${count} yüzde · ${count} model çağrısı`,
   estimatedAgo: (when) => `${when} hesaplandı`,
   estimate: "Hesapla",
   estimateAgain: "Yeniden hesapla",
@@ -1799,7 +1802,7 @@ const TR = {
   lastCommit: "Son kayıt",
   plans: (count) => `Planlar (${count})`,
   noPlans: "Bu projede plan dosyası bulunamadı.",
-  allPlans: (count) => `${count} planın tümünü göster`,
+  allPlans: "Tümünü göster",
   fewerPlans: "Daha az göster",
   unmarked: "işaretlenmemiş",
   usage: "Kullanım ve yardımcı ajanlar",
@@ -1817,7 +1820,8 @@ const TR = {
   agentLine: (runs, tokens, time) => `${runs} çalışma · ${tokens} · ${time}`,
   recent: "Son çalışmalar",
   hide: "Listeden çıkar",
-  showHidden: (count) => `${count} gizliyi göster`,
+  showHidden: "Gizlileri göster",
+  hiddenCount: (count) => `${count} gizli`,
   other: (folders, tokens) => `${folders} başka klasör, ${tokens}: sürüm geçmişi ya da plan yok`,
   mapHint: "Ayrıntı için bir sütunun üstüne gel",
   mapAlt: "Her sütun bir proje; doluluk yüzdesi.",
@@ -1828,14 +1832,14 @@ const TR = {
   chatsHow: "Her sohbetin tuttuğu adım listesinden (masaüstü planı ya da görev listesi) sayılır, önceki listeler dahil. Proje yüzdesi değildir.",
   noChats: "Bu projede iş yapılan bir sohbet henüz yok.",
   openSteps: (count) => `Sohbetlerde açık kalan adımlar (${count})`,
-  allOpen: (count) => `${count} adımın tümünü göster`,
+  allOpen: "Tümünü göster",
   underWay: "sürüyor",
   leftOpen: "açık kaldı",
   earlierList: "Önceki liste",
   noSteps: "adım listesi yok",
   untitled: "Adsız sohbet",
   chatsPress: "Sohbete basınca o sohbet açılır; yanındaki ok adımlarını burada gösterir.",
-  allChats: (count) => `${count} sohbetin tümünü göster`,
+  allChats: "Tüm sohbetleri göster",
   fewerChats: "Daha az göster"
 };
 const words = () => pick({ en: EN, tr: TR });
@@ -1988,7 +1992,8 @@ function chatRow(ui, view, chat) {
   }, h(Box, {
     key: `${key}:row`,
     flexDirection: "row",
-    gap: 1
+    gap: 1,
+    alignItems: "center"
   }, h(Button, {
     key: `${key}:steps`,
     label: isOpen ? "▾" : "▸",
@@ -1997,10 +2002,13 @@ function chatRow(ui, view, chat) {
     onPress: () => view.acts.togglePlan(key)
   }), h(Button, {
     key: `${key}:b`,
-    label: `${titleOf(chat)} · ${count} · ${age}`,
+    label: titleOf(chat),
     plain: true,
     onPress: () => view.acts.openChat(chat.id)
-  })), isOpen ? chat.earlier.map((list, index) => h(Box, {
+  }), h(Text, {
+    key: `${key}:meta`,
+    dimColor: true
+  }, `${count} · ${age}`)), isOpen ? chat.earlier.map((list, index) => h(Box, {
     key: `${key}:e${index}`,
     flexDirection: "column"
   }, h(Text, {
@@ -2031,7 +2039,7 @@ function openBlock(ui, view, chats) {
     color: step.isUnderWay ? "claude" : undefined
   }, step.isUnderWay ? "●" : "○", " ", step.subject, " ", h(Text, {
     dimColor: true
-  }, "· ", titleOf(step.chat), " · ", step.isUnderWay ? say.underWay : say.leftOpen))), open.length > OPEN_SHOWN ? fold(ui, view, { name: FOLD$1.open, closed: say.allOpen(open.length), open: say.fewerChats }) : null);
+  }, "· ", titleOf(step.chat), " · ", step.isUnderWay ? say.underWay : say.leftOpen))), open.length > OPEN_SHOWN ? fold(ui, view, { name: FOLD$1.open, closed: say.allOpen, open: say.fewerChats }) : null);
 }
 function chatsBlock(ui, view, project) {
   const { Box, Text } = ui;
@@ -2062,7 +2070,7 @@ function chatsBlock(ui, view, project) {
       flexDirection: "column",
       alignItems: "flex-start"
     }, shown.map((chat) => chatRow(ui, view, chat))),
-    chats.length > CHATS_SHOWN ? fold(ui, view, { name: FOLD$1.chats, closed: say.allChats(chats.length), open: say.fewerChats }) : null
+    chats.length > CHATS_SHOWN ? fold(ui, view, { name: FOLD$1.chats, closed: say.allChats, open: say.fewerChats }) : null
   ];
   return h(Box, {
     key: "chats",
@@ -2371,7 +2379,7 @@ function estimateControl(ui, view, project) {
       onPress: press
     });
   return flush(ui, "one-row", h(Button, {
-    key: "one",
+    key: "one-again",
     label: say.estimateAgain,
     plain: true,
     dimColor: true,
@@ -2519,7 +2527,7 @@ function plansBlock(ui, view, project) {
       flexDirection: "column",
       alignItems: "flex-start"
     }, shown.map((plan) => planRow(ui, view, plan))),
-    plans.length > PLANS_SHOWN ? foldButton(ui, view, { name: FOLD.plans, closed: say.allPlans(plans.length), open: say.fewerPlans }) : null
+    plans.length > PLANS_SHOWN ? foldButton(ui, view, { name: FOLD.plans, closed: say.allPlans, open: say.fewerPlans }) : null
   ]);
 }
 function detailsBlock(ui, project) {
@@ -2628,7 +2636,7 @@ function headLine(ui, view, text) {
   }, view.home));
 }
 function listHead(ui, view) {
-  const { Box, Button } = ui;
+  const { Box, Button, Text } = ui;
   const say = words();
   const projects = view.snapshot?.projects ?? [];
   const live = projects.filter((project) => project.isLive).length;
@@ -2639,13 +2647,17 @@ function listHead(ui, view) {
     key: "head"
   }, headLine(ui, view, text), h(Box, {
     flexDirection: "row",
-    flexWrap: "wrap"
+    flexWrap: "wrap",
+    alignItems: "center"
   }, view.missing > 0 && view.busy === null ? h(Button, {
     key: "estimate",
-    label: say.estimateAll(view.missing),
+    label: say.estimateAll,
     plain: true,
     onPress: view.acts.estimate
-  }) : null, h(Button, {
+  }) : null, view.missing > 0 && view.busy === null ? h(Text, {
+    key: "estimate-cost",
+    dimColor: true
+  }, say.estimateCost(view.missing)) : null, h(Button, {
     key: "board",
     label: say.openBoard,
     plain: true,
@@ -2706,13 +2718,21 @@ function listPane(ui, view) {
   }, projects.slice(0, MAX_ROWS).map((project) => rowOf(ui, view, project, width))), snapshot.other.folders > 0 ? h(Text, {
     key: "other",
     dimColor: true
-  }, say.other(snapshot.other.folders, tokensText(snapshot.other.tokens))) : null, snapshot.hidden > 0 ? flush(ui, "shown-row", h(Button, {
+  }, say.other(snapshot.other.folders, tokensText(snapshot.other.tokens))) : null, snapshot.hidden > 0 ? h(Box, {
+    key: "shown-row",
+    flexDirection: "row",
+    gap: 1,
+    alignItems: "center"
+  }, h(Button, {
     key: "shown",
-    label: say.showHidden(snapshot.hidden),
+    label: say.showHidden,
     plain: true,
     dimColor: true,
     onPress: view.acts.showHidden
-  })) : null);
+  }), h(Text, {
+    key: "shown-count",
+    dimColor: true
+  }, say.hiddenCount(snapshot.hidden))) : null);
 }
 function paneTree(ui, view) {
   const project = view.snapshot?.projects.find((one) => one.root === view.selected);

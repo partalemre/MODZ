@@ -50,7 +50,7 @@ const hub = {
 
 const ran: string[] = []
 
-async function setup($: any, on: any) {
+async function setup($: any, on: any, disk: Snapshot = SNAPSHOT) {
   mock.clock(on)
   mock.env(on, {})
   for (const name of ['command.register', 'ui.log', 'ui.status']) on(name, () => ({ value: undefined }))
@@ -59,7 +59,7 @@ async function setup($: any, on: any) {
   on('classic.SessionStart', () => ({}))
   on('process.run', (_: any, e: any) => { ran.push((e.argv ?? []).join(' ')); return { value: { exitCode: 0, stdout: 'Darwin', stderr: '' } } })
   // The last snapshot on disk: what a session draws before its first read.
-  on('fs.read', (_: any, e: any) => ({ value: String(e.path).endsWith('snapshot.json') ? JSON.stringify(SNAPSHOT) : '' }))
+  on('fs.read', (_: any, e: any) => ({ value: String(e.path).endsWith('snapshot.json') ? JSON.stringify(disk) : '' }))
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/w' })
   await $.classic.SessionStart({ transcript_path: '/c/projects/x/s.jsonl' })
 }
@@ -73,7 +73,8 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(drawn).toContain('~72%')
     expect(drawn).toContain('—')
     expect(drawn).toContain('Open full board')
-    expect(drawn).toContain('Estimate 3 percents')
+    expect(drawn).toContain('Estimate the missing percents')
+    expect(drawn).toContain('3 percents · 3 model calls')
   })
 
   test(`${surface}: one project shows its percent basis, stop point, plans, tokens and agents`, async ($: any, on: any) => {
@@ -83,7 +84,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     const drawn = JSON.stringify(await pane.drawn())
     expect(drawn).not.toMatch(TURKISH)
     for (const part of ['~72%', "Claude's estimate", 'New saved versions since', 'Docs are half done.', 'Write the docs', 'on main, 2 not saved yet', 'Ship plan', '1/2', '1.2M']) expect(drawn).toContain(part)
-    for (const part of ['Chats (1)', '1 chat · 2 of 3 steps done', 'Still open across chats (1)', 'Proofread docs', 'left open', 'Docs chat · 1/2', 'Press a chat to open it']) expect(drawn).toContain(part)
+    for (const part of ['Chats (1)', '1 chat · 2 of 3 steps done', 'Still open across chats (1)', 'Proofread docs', 'left open', 'Docs chat', '1/2 · ', 'Press a chat to open it']) expect(drawn).toContain(part)
     expect(drawn).not.toContain('Old step')
     await pane.press({ key: 'chat:0b8e13f9-283a-45cc-bd75-c920612e4ed8:steps' })
     const chat = JSON.stringify(await pane.drawn())
@@ -226,3 +227,35 @@ test('a person with no snapshot yet still gets a hub row: the pane is what does 
 
   expect(cards).toEqual([expect.objectContaining({ pane: 'projects' })])
 })
+
+// A desktop that wakes its engine on a press plays the press again only onto a button whose label did not change
+// (kit/press.tsx): every count and age stands beside its button, never in its label. Two worlds, the same labels.
+const morePlans = Array.from({ length: 9 }, (_, index) => ({ ...manyPlans[0]!, path: `q${index}.md` }))
+const liveChat = { ...project({}).chats![0]!, isLive: true, tasks: [] }
+const WORLDS = [
+  { name: 'fewer', snapshot: { ...SNAPSHOT, hidden: 2 }, counts: ['3 percents · 3 model calls', '2 hidden', '1/2 · '] },
+  { name: 'more', snapshot: { ...SNAPSHOT, hidden: 5, projects: [project({ chats: [liveChat] }), { ...long, plans: morePlans }] }, counts: ['2 percents · 2 model calls', '5 hidden', 'no step list · live'] },
+]
+
+for (const world of WORLDS) {
+  test(`desktop, ${world.name}: the buttons keep their labels whatever the counts and ages beside them`, async ($: any, on: any) => {
+    await setup($, on, world.snapshot)
+    const pane = await $.ui.mount(paneOf('desktop'))
+    const labelOf = async (key: string) => ((await pane.find({ key })) as any)?.props.label
+    const [cost, hidden, chat] = world.counts as [string, string, string]
+    expect(await labelOf('estimate')).toBe('Estimate the missing percents')
+    expect(await labelOf('shown')).toBe('Show hidden')
+    for (const count of [cost, hidden]) expect(JSON.stringify(await pane.drawn())).toContain(count)
+
+    await pane.press({ key: 'row:/w/app:b' })
+    expect(await labelOf('chat:0b8e13f9-283a-45cc-bd75-c920612e4ed8:b')).toBe('Docs chat')
+    expect(await labelOf('one-again')).toBe('Estimate again')
+    expect(JSON.stringify(await pane.drawn())).toContain(chat)
+
+    await pane.press({ key: 'back' })
+    await pane.press({ key: 'row:/w/long:b' })
+    expect(await labelOf('fold:plans')).toBe('Show all')
+    expect(await labelOf('one')).toBe('Estimate')
+    expect(await labelOf('one-again')).toBeUndefined()
+  })
+}

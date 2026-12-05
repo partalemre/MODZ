@@ -41,10 +41,11 @@ function estimateControl(ui: Ui, view: PaneView, project: Project) {
   const say = words()
   if (view.busy !== null) return <Text key="busy" dimColor>{busyText(view.busy)}</Text>
   const press = () => view.acts.estimateOne(project.root)
-  // With no number yet it is the one thing to do here; otherwise a quiet link.
+  // With no number yet it is the one thing to do here; otherwise a quiet link. Two labels, two keys: a desktop
+  // replays a press after waking only onto a button of that key whose label did not change (kit/press.tsx).
   if (project.percent.value === null) return <Button key="one" label={say.estimate} variant="secondary" onPress={press} />
 
-  return flush(ui, 'one-row', <Button key="one" label={say.estimateAgain} plain dimColor onPress={press} />)
+  return flush(ui, 'one-row', <Button key="one-again" label={say.estimateAgain} plain dimColor onPress={press} />)
 }
 
 function headBlock(ui: Ui, view: PaneView, project: Project) {
@@ -152,7 +153,7 @@ function plansBlock(ui: Ui, view: PaneView, project: Project) {
 
   return section(ui, view, { key: 'plans', title: say.plans(plans.length) }, [
     <Box key="rows" flexDirection="column" alignItems="flex-start">{shown.map(plan => planRow(ui, view, plan))}</Box>,
-    plans.length > PLANS_SHOWN ? foldButton(ui, view, { name: FOLD.plans, closed: say.allPlans(plans.length), open: say.fewerPlans }) : null,
+    plans.length > PLANS_SHOWN ? foldButton(ui, view, { name: FOLD.plans, closed: say.allPlans, open: say.fewerPlans }) : null,
   ])
 }
 

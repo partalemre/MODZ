@@ -231,7 +231,11 @@ def shoot(markup, out, width, theme="dark"):
 
 
 def trim(path):
-    from PIL import Image, ImageChops
+    # Pillow only crops the empty margin: without it the picture is whole, just not cropped.
+    try:
+        from PIL import Image, ImageChops
+    except ImportError:
+        return
     image = Image.open(path).convert("RGB")
     background = Image.new("RGB", image.size, image.getpixel((0, 0)))
     box = ImageChops.difference(image, background).getbbox()

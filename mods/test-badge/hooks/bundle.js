@@ -980,16 +980,31 @@ function bandAlt(badge, now) {
   const parts = bandParts(badge, now);
   return [...parts.pills.map(pillText), parts.meta].filter((part) => part !== "").join(" · ");
 }
+const isGood = (part) => part.tone === "moss" || part.tone === "neutral";
+function keptPills(pills, room) {
+  const widthOf = (part) => pill({ x: 0, y: 0, label: part.label, role: part.tone, glyph: part.glyph }).width + PILL_GAP;
+  const byWeight = [...pills.filter((part) => !isGood(part)), ...pills.filter(isGood)];
+  const fits = new Set;
+  let used = 0;
+  for (const part of byWeight) {
+    if (fits.size > 0 && used + widthOf(part) - PILL_GAP > room)
+      continue;
+    fits.add(part);
+    used += widthOf(part);
+  }
+  return pills.filter((part) => fits.has(part));
+}
 function pillsSvg(view) {
   const parts = bandParts(view.badge, view.now);
+  const room = svgWidth(view.columns, { reserve: BUTTONS_RESERVE, min: 160, max: 1200, isBand: true });
+  const kept = keptPills(parts.pills, room);
   const body = [];
   let x = 0;
-  for (const part of parts.pills) {
+  for (const part of kept) {
     const drawn = pill({ x, y: 2, label: part.label, role: part.tone, glyph: part.glyph });
     body.push(drawn.svg);
     x += drawn.width + PILL_GAP;
   }
-  const room = svgWidth(view.columns, { reserve: BUTTONS_RESERVE, min: 160, max: 1200, isBand: true });
   if (parts.meta !== "" && x + measure(parts.meta, META_FONT) + 4 <= room) {
     body.push(text({ ...META_FONT, x: x + 2, y: 16, text: parts.meta, ink: "lo" }));
     x += measure(parts.meta, META_FONT) + 4;

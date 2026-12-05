@@ -186,7 +186,8 @@ test('Estimate shows the model\'s failure instead of passing in silence', async 
   const pane = await $.ui.mount(paneOf('desktop'))
   await pane.press({ key: 'row:/w/bare:b' })
   await pane.press({ key: 'one' })
-  expect(JSON.stringify(await pane.drawn())).toContain('Could not estimate: bare (model: authentication_failed)')
+  expect(JSON.stringify(await pane.drawn())).toContain('Could not estimate: bare (sign-in refused)')
+  expect(JSON.stringify(await pane.drawn())).not.toContain('authentication_failed')
 })
 
 test('one failed estimate stays said after the next project\'s succeeds', async ($: any, on: any) => {
@@ -206,7 +207,7 @@ test('one failed estimate stays said after the next project\'s succeeds', async 
   const drawn = JSON.stringify(await pane.drawn())
 
   expect(calls).toBe(3)
-  expect(drawn).toContain('Could not estimate: app (model: overloaded). Try again later.')
+  expect(drawn).toContain('Could not estimate: app (Claude is busy). Try again later.')
 })
 
 test('the language is known when the start hook writes the hub line, even if it runs first', async ($: any, on: any) => {

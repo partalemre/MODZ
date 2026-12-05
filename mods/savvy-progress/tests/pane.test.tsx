@@ -43,7 +43,7 @@ for (const surface of SURFACES) {
     expect(seen).not.toContain('Şimdi: Edit')
     expect(seen).toMatch(/süre 2:36 · maliyet ≈\$0,\d\d · 1 adım/)
     // Model, thinking level, context and tokens wait in the open card, so the row reads name, status, now and cost.
-    const usage = /Opus 5\.5 · çok derin düşünme · süre 2:36 · hafıza %13 · 129k token · ≈\$0,\d\d/
+    const usage = /Opus 5\.5 · çok derin düşünme · süre 2:36 · hafıza %13 · 129k token · maliyet ≈\$0,\d\d/
     expect(seen).not.toMatch(usage)
     expect(seen).not.toContain('xhigh')
     await ui.press({ key: 'open-a1' })
@@ -158,7 +158,7 @@ for (const surface of SURFACES) {
     expect(await text(pane)).toContain('5 saatlik kullanım hakkından ≈%5,9')
     expect(await text(pane)).not.toContain('5 saatlik hak ≈')
     await pane.press({ key: 'open-a1' })
-    expect(await text(pane)).toContain('5 saatlik hak ≈%2,0')
+    expect(await text(pane)).toContain('bu ajanın 5 saatlik haktan payı ≈%2,0')
   })
 
   test(`${surface}: an open finished row shows its work mix and its answer`, async ($, on) => {

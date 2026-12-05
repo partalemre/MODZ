@@ -13,8 +13,6 @@ import type { PageAct, PageSite } from './site'
 // State refs live in each file that reads them: the engine follows literals, not imports.
 const AGENTS = { plugin: 'savvy-progress', key: 'agents' } as const
 const FLOW = { plugin: 'savvy-progress', key: 'flow' } as const
-const JOB = { plugin: 'savvy-progress', key: 'job' } as const
-const TASKS = { plugin: 'savvy-progress', key: 'tasks' } as const
 const PANEL = { plugin: 'savvy-progress', key: 'panel' } as const
 const LIMIT = { plugin: 'savvy-progress', key: 'limit' } as const
 const TYPES = { plugin: 'savvy-progress', key: 'types' } as const
@@ -35,8 +33,6 @@ export async function agentsPage($: EngineInterface, ui: Ui, site: PageSite, act
   const kept: Kept = {
     list: ((await $.state.get(AGENTS)).value ?? []) as Kept['list'],
     flow: ((await $.state.get(FLOW)).value ?? null) as Kept['flow'],
-    job: ((await $.state.get(JOB)).value ?? null) as Kept['job'],
-    tasks: ((await $.state.get(TASKS)).value ?? []) as Kept['tasks'],
     // The hub's own clock: savvy-progress moves its `now` only while agents run.
     now: await $.clock.now(),
     panel: ((await $.state.get(PANEL)).value ?? { isCompact: false }) as Kept['panel'],

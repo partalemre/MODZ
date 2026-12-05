@@ -30,10 +30,8 @@ import type { StopNoun } from './steer'
 // State refs live in each file that reads them: the scan follows literals, not imports.
 const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
 const flow = atom({ plugin: 'savvy-progress', key: 'flow' } as const, null)
-const job = atom({ plugin: 'savvy-progress', key: 'job' } as const, null)
 const now = atom({ plugin: 'savvy-progress', key: 'now' } as const, 0)
 const panel = atom({ plugin: 'savvy-progress', key: 'panel' } as const, { isCompact: false })
-const tasks = atom({ plugin: 'savvy-progress', key: 'tasks' } as const, [])
 const limit = atom({ plugin: 'savvy-progress', key: 'limit' } as const, null)
 const types = atom({ plugin: 'savvy-progress', key: 'types' } as const, BUILTIN_TYPES)
 const crab = atom({ plugin: 'savvy-progress', key: 'crab' } as const, restingCrab(0))
@@ -80,8 +78,6 @@ async function paneData($: EngineInterface): Promise<PaneData> {
   return paneDataOf({
     list: await read($, agents),
     flow: await read($, flow),
-    job: await read($, job),
-    tasks: await read($, tasks),
     now: await read($, now),
     panel: await read($, panel),
     limit: await read($, limit),

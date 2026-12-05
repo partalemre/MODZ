@@ -12,7 +12,6 @@ export type Words = {
   left: (duration: string) => string
   headline: Pair
   drawnCount: Pair
-  drawnPlanned: Count
   hubDone: Count
   hubUnstarted: Count
   hubWaiting: Pair
@@ -22,14 +21,11 @@ export type Words = {
   agentsDone: Count
   moreSteps: Count
   earlierSteps: Count
-  moreFiles: Count
   notStarted: string
   waitingSince: (duration: string) => string
   waiting: string
   tickedAtOnce: string
   allDone: string
-  now: string
-  running: string
   // Above the plain list, when the pane's drawing failed.
   paneFailed: string
   emptyLead: string
@@ -67,7 +63,6 @@ const EN: Words = {
   left: duration => `about ${duration} left (estimate)`,
   headline: (done, total) => `${done}/${plural(total, 'step', 'steps')}`,
   drawnCount: (done, total) => (done === total ? `All ${plural(total, 'step', 'steps')} done` : `${done} of ${plural(total, 'step', 'steps')} done`),
-  drawnPlanned: total => plural(total, 'step', 'steps'),
   hubDone: total => `${total} of ${total} done`,
   hubUnstarted: total => `${plural(total, 'step', 'steps')} · not started`,
   hubWaiting: (done, total) => `${done} of ${plural(total, 'step', 'steps')} · waiting`,
@@ -77,14 +72,11 @@ const EN: Words = {
   agentsDone: n => `${plural(n, 'helper agent', 'helper agents')} done`,
   moreSteps: n => plural(n, 'more step', 'more steps'),
   earlierSteps: n => plural(n, 'earlier step', 'earlier steps'),
-  moreFiles: n => `+${plural(n, 'more file', 'more files')}`,
   notStarted: 'not started',
   waitingSince: duration => `waiting · ${duration} ago`,
   waiting: 'waiting',
   tickedAtOnce: 'marked done together with others; when it was done was not seen',
   allDone: 'done',
-  now: 'now',
-  running: 'running',
   paneFailed: 'The plan could not be drawn; here is the plain list.',
   emptyLead: 'No plan yet',
   emptyHow: 'steps show up here once a task list or an approved plan arrives',
@@ -107,7 +99,7 @@ const EN: Words = {
   helpersOn: n => `${n} helper agents are on it:`,
   claudeOn: 'Claude is working on this step itself',
   runningFor: span => `under way for ${span}`,
-  from: source => `From the ${source}`,
+  from: source => `Source: ${source}`,
 }
 
 const TR: Words = {
@@ -115,7 +107,6 @@ const TR: Words = {
   left: duration => `tahmini kalan süre ~${duration}`,
   headline: (done, total) => `${done}/${total} adım`,
   drawnCount: (done, total) => (done === total ? `${total} adımın hepsi bitti` : `${done}/${total} adım bitti`),
-  drawnPlanned: total => `${total} adım`,
   hubDone: total => `${total}/${total} bitti`,
   hubUnstarted: total => `${total} adım · başlamadı`,
   hubWaiting: (done, total) => `${done}/${total} adım · bekliyor`,
@@ -125,14 +116,11 @@ const TR: Words = {
   agentsDone: n => `${n} yardımcı ajan bitti`,
   moreSteps: n => `${n} adım daha`,
   earlierSteps: n => `Önceki ${n} adım`,
-  moreFiles: n => `+${n} dosya daha`,
   notStarted: 'başlamadı',
   waitingSince: duration => `bekliyor · ${duration} önce`,
   waiting: 'bekliyor',
   tickedAtOnce: 'başka adımlarla birlikte bitti diye işaretlendi; ne zaman yapıldığı görülmedi',
   allDone: 'tamam',
-  now: 'şimdi',
-  running: 'çalışıyor',
   paneFailed: 'Plan çizilemedi, düz liste gösteriliyor.',
   emptyLead: 'Henüz plan yok',
   emptyHow: 'görev listesi ya da onaylı bir plan gelince adımlar burada belirir',

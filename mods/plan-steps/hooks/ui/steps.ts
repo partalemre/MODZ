@@ -9,8 +9,6 @@ const CHECK = { left: 4.5, low: 3.5, right: 5, rise: 3.5, dip: 1.5 }
 const SMALL_R = 3.5
 const LIVE_R = 3
 const RING_R = 6.5
-// The rail stops short of a glyph by this much, so a line never touches or shows through one.
-const RAIL_GAP = 9
 
 export function checkMark(cx: number, cy: number): string {
   const path = `M${cx - CHECK.left} ${cy + 0.25}L${cx - CHECK.dip} ${cy + CHECK.low}L${cx + CHECK.right} ${cy - CHECK.rise}`
@@ -30,13 +28,4 @@ export function stepDot(dot: Dot): string {
   if (dot.isLive === false) return `<circle cx="${cx}" cy="${cy}" r="${SMALL_R}" fill="var(--lo)"/>`
 
   return `<circle cx="${cx}" cy="${cy}" r="${RING_R}" fill="none" stroke="var(--edit-l)"/><circle cx="${cx}" cy="${cy}" r="${LIVE_R}" class="f-edit breathe"/>`
-}
-
-// The hairline joining two glyphs: firmer along the stretch already walked.
-export function stepRail(cx: number, span: { from: number; to: number; isWalked: boolean }): string {
-  const top = span.from + RAIL_GAP
-  const bottom = span.to - RAIL_GAP
-  if (bottom <= top) return ''
-
-  return `<line x1="${cx}" y1="${top}" x2="${cx}" y2="${bottom}" stroke="var(${span.isWalked ? '--line2' : '--line'})"/>`
 }

@@ -153,11 +153,6 @@ export function historyTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   )
 }
 
-const fileWords = (f: TouchedFile): string => {
-  const s = t()
-  return [f.edits ? `${s.kinds.edit} ${f.edits}` : '', f.reads ? `${s.kinds.read} ${f.reads}` : ''].filter(Boolean).join(' · ')
-}
-
 // The terminal's file row: the glyph of what it did most to it, the path, the counts.
 function fileText(ui: Ui, f: TouchedFile, ctx: RowContext) {
   const { Text } = ui

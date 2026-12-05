@@ -88,7 +88,6 @@ export type Strings = {
   stopFailed: string
   allDone: string
   context: string
-  limit: string
   kinds: Kinds
   /** The thinking level an agent runs at, by the engine's word for it. */
   efforts: Readonly<Record<string, string>>
@@ -216,6 +215,8 @@ export type Strings = {
   spentBy: (isCrew: boolean) => string
   /** The helpers' share of the 5-hour allowance, said as theirs. */
   shareUsed: (pct: string) => string
+  /** One agent's own share of the 5-hour allowance, in its open card. */
+  agentShare: (pct: string) => string
   /** Leads an agent's one sentence: what it does now, what it found, why it stopped. */
   saysNow: string
   saysFound: string

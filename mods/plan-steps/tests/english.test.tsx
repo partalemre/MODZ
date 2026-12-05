@@ -83,7 +83,7 @@ for (const surface of SURFACES) {
     const pane = await $.ui.mount(paneOf(surface))
     expect(await drawnText(pane)).not.toMatch(TURKISH)
     if (surface === 'desktop') {
-      expect(await rowText(pane, 'head')).toBe('Step 2 of 3: ParserFrom the task list')
+      expect(await rowText(pane, 'head')).toBe('Step 2 of 3: ParserSource: task list')
       expect(await rowText(pane, 'step-write-types')).toBe('Write typesdone 3m ago')
       expect(await rowText(pane, 'step-parser')).toBe('ParserA helper agent is on it: Write testsunder way for 3m1 file: parse.ts')
 

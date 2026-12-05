@@ -4941,7 +4941,7 @@ function purposeOf(input) {
 
 const NAME_MAX$1 = 48;
 const EDIT$1 = [["Changing the file {x}", "{x} dosyasını değiştiriyor"], "file_path", "file"];
-const TASKS$1 = [["Updating its to-do list", "Yapılacaklar listesini güncelliyor"]];
+const TASKS = [["Updating its to-do list", "Yapılacaklar listesini güncelliyor"]];
 const HELPER = [["Handing a job to a helper agent[: {x}]", "Bir yardımcı ajana iş veriyor[: {x}]"], "description"];
 const BACKGROUND = [["Checking on a command running in the background", "Arka planda çalışan komutun durumuna bakıyor"]];
 const STOP = [["Stopping a command running in the background", "Arka planda çalışan komutu durduruyor"]];
@@ -4961,12 +4961,12 @@ const TOOLS = {
   Task: HELPER,
   SubagentHandback: [["Handing its finished report back to the chat that started it", "Bitirdiği işin raporunu kendisini başlatan sohbete teslim ediyor"]],
   SendMessage: [["Sending a message to another agent", "Başka bir ajana mesaj gönderiyor"]],
-  TodoWrite: TASKS$1,
-  TaskCreate: TASKS$1,
-  TaskUpdate: TASKS$1,
-  TaskList: TASKS$1,
-  TaskGet: TASKS$1,
-  update_plan: TASKS$1,
+  TodoWrite: TASKS,
+  TaskCreate: TASKS,
+  TaskUpdate: TASKS,
+  TaskList: TASKS,
+  TaskGet: TASKS,
+  update_plan: TASKS,
   Skill: [["Loading a ready-made set of instructions[: {x}]", "Hazır bir talimat paketini (skill) yüklüyor[: {x}]"], "skill"],
   ToolSearch: [["Looking for a tool it needs[: {x}]", "İhtiyaç duyduğu aracı arıyor[: {x}]"], "query", "tools"],
   AskUserQuestion: [["Asking you a question", "Sana bir soru soruyor"]],
@@ -5633,7 +5633,6 @@ const en = {
   brief: "Task",
   history: "Work history",
   context: "memory",
-  limit: "5h allowance",
   kinds: { read: "read", edit: "edit", run: "run", agent: "agent", other: "other" },
   efforts: { low: "light thinking", medium: "medium thinking", high: "deep thinking", xhigh: "very deep thinking", max: "deepest thinking" },
   cheerFailed: "(×_×) did not finish",
@@ -5732,7 +5731,8 @@ const en = {
   shareUsed: (pct) => `${pct} of the 5-hour allowance`,
   saysNow: "Now",
   saysFound: "Result",
-  saysStopped: "Stopped",
+  saysStopped: "Stopped at",
+  agentShare: (pct) => `this agent's share of the 5-hour allowance ${pct}`,
   message: "Message",
   send: "send",
   stop: "Stop",
@@ -5806,7 +5806,6 @@ const ru = {
   brief: "Задача",
   history: "История работы",
   context: "память",
-  limit: "5ч",
   current: "Сейчас",
   thinking: "Думает",
   lastStep: "Последний шаг",
@@ -5904,7 +5903,8 @@ const ru = {
   shareUsed: (pct) => `${pct} от 5-часового лимита`,
   saysNow: "Сейчас",
   saysFound: "Итог",
-  saysStopped: "Остановлен",
+  saysStopped: "Остановился на",
+  agentShare: (pct) => `доля этого агента в 5-часовом лимите ${pct}`,
   message: "Сообщение",
   send: "отправить",
   stop: "Остановить",
@@ -5996,7 +5996,6 @@ const tr = {
   brief: "Görev",
   history: "İş geçmişi",
   context: "hafıza",
-  limit: "5 saatlik hak",
   kinds: { read: "okuma", edit: "düzenleme", run: "komut", agent: "ajan", other: "diğer" },
   efforts: { low: "az düşünme", medium: "orta düşünme", high: "derin düşünme", xhigh: "çok derin düşünme", max: "en derin düşünme" },
   cheerFailed: "(×_×) olmadı",
@@ -6095,7 +6094,8 @@ const tr = {
   shareUsed: (pct) => `5 saatlik kullanım hakkından ${pct}`,
   saysNow: "Şimdi",
   saysFound: "Sonuç",
-  saysStopped: "Durdu",
+  saysStopped: "Kaldığı adım",
+  agentShare: (pct) => `bu ajanın 5 saatlik haktan payı ${pct}`,
   message: "Mesaj",
   send: "gönder",
   stop: "Durdur",
@@ -6318,130 +6318,6 @@ function attentionOf(list, at) {
   return failed ? attention(failed, t().failedNow, "danger") : null;
 }
 
-const NEAR_DONE = 0.99;
-const partialOf = (a) => {
-  if (a.status !== "running")
-    return null;
-  if (a.stepTotal)
-    return Math.min(1, (a.stepDone ?? 0) / a.stepTotal);
-  const own = countTasks(a.todos ?? []);
-  return own.total ? own.done / own.total : null;
-};
-const creditOf$1 = (list) => {
-  const parts = list.map(partialOf).filter((p) => p !== null && p > 0);
-  return { sum: parts.reduce((sum, p) => sum + p, 0), isEstimate: parts.length > 0 };
-};
-const NO_CREDIT = { sum: 0, isEstimate: false };
-const ratioOf = ({ done, credit, total, isFinished }) => {
-  if (isFinished)
-    return 1;
-  if (!total)
-    return null;
-  const ratio = Math.min(NEAR_DONE, (done + credit.sum) / total);
-  return ratio > 0 ? ratio : null;
-};
-const jobAgents = (input) => {
-  const { job } = input;
-  if (!job || job.isHidden)
-    return [];
-  return input.agents.filter((a) => job.agentIds.includes(a.id));
-};
-const agentsTitle = (list, asked) => {
-  if (asked)
-    return asked;
-  const first = list[0];
-  const name = first ? first.description || first.type : t().agents;
-  return list.length > 1 ? `${name} +${list.length - 1}` : name;
-};
-const reportLabel = (f, running) => {
-  const s = t();
-  if (f.isFinished)
-    return s.done;
-  if (f.phase === "plan")
-    return s.plan;
-  if (f.phase === "design")
-    return s.design;
-  const word = f.phase === "review" ? s.review : s.tasks;
-  if (f.total)
-    return `${word} ${f.done}/${f.total}`;
-  return running ? `${word} · ${running} ${s.busy}` : word;
-};
-function reportView(f, list, input) {
-  const running = list.filter((a) => a.status === "running");
-  const credit = f.total ? creditOf$1(running) : NO_CREDIT;
-  const handed = new Set(list.map((a) => norm(a.description))).size;
-  const launched = f.total ? Math.min(f.total, Math.max(f.done + running.length, handed)) / f.total : 0;
-  const done = f.isFinished ? f.total : Math.min(f.done, f.total);
-  return {
-    source: "report",
-    title: f.title,
-    label: reportLabel(f, running.length),
-    ratio: ratioOf({ done: f.done, credit, total: f.total, isFinished: f.isFinished }),
-    isEstimate: credit.isEstimate && !f.isFinished,
-    launched: f.isFinished ? 1 : launched,
-    units: f.total,
-    done,
-    active: f.isFinished ? 0 : Math.max(0, Math.round(launched * f.total) - done),
-    isFinished: f.isFinished,
-    isWorking: running.length > 0,
-    crew: input.agents.length + plannedOf(f, input.agents).length,
-    failed: 0
-  };
-}
-function tasksView(tasks, list, asked) {
-  const count = countTasks(tasks);
-  const running = list.filter((a) => a.status === "running").length;
-  const isFinished = count.done === count.total && running === 0;
-  return {
-    source: "tasks",
-    title: agentsTitle(list, asked),
-    label: isFinished ? t().done : `${t().tasks} ${count.done}/${count.total}`,
-    ratio: ratioOf({ done: count.done, credit: NO_CREDIT, total: count.total, isFinished }),
-    isEstimate: false,
-    launched: isFinished ? 1 : (count.done + count.active) / count.total,
-    units: count.total,
-    done: count.done,
-    active: isFinished ? 0 : count.active,
-    isFinished,
-    isWorking: running > 0,
-    crew: list.length,
-    failed: 0
-  };
-}
-function agentsView(list, asked) {
-  const s = t();
-  const running = list.filter((a) => a.status === "running");
-  const ended = list.length - running.length;
-  const failed = list.filter((a) => a.status === "failed").length;
-  const isFinished = running.length === 0;
-  const credit = creditOf$1(running);
-  const done = failed ? `${s.done} · ${s.errors(failed)}` : s.done;
-  return {
-    source: "agents",
-    title: agentsTitle(list, asked),
-    label: isFinished ? done : s.agentsEnded(ended, list.length),
-    ratio: ratioOf({ done: ended, credit, total: list.length, isFinished }),
-    isEstimate: credit.isEstimate && !isFinished,
-    launched: 1,
-    units: list.length,
-    done: ended,
-    active: running.length,
-    isFinished,
-    isWorking: !isFinished,
-    crew: list.length,
-    failed
-  };
-}
-function deriveJob(input) {
-  const list = jobAgents(input);
-  if (input.flow)
-    return reportView(input.flow, list, input);
-  if (!list.length)
-    return null;
-  const asked = input.job?.asked;
-  return input.tasks.length ? tasksView(input.tasks, list, asked) : agentsView(list, asked);
-}
-
 const MIN_POINTS = 0.5;
 const MIN_USD = 0.05;
 const TENTH = 0.1;
@@ -6465,15 +6341,10 @@ const shareNumber = (points) => {
 const isMain = (a) => a.isMain === true;
 const crewOf = (list) => list.filter((a) => !isMain(a));
 
-const crewView = (list) => deriveJob({ flow: null, agents: list, job: { agentIds: list.map((a) => a.id), startedAt: 0, isSealed: true, isHidden: false }, tasks: [] });
 const homeOf = (crab) => ({ mood: crab.mood });
-const DRAWN_STEP_MS = 1e4;
-const lastEventOf = (a) => Math.max(a.startedAt, a.endedAt ?? 0, ...(a.history ?? []).map((e) => Math.max(e.at, e.endAt ?? 0)));
-const drawnClockOf = (list, at) => Math.max(Math.floor(at / DRAWN_STEP_MS) * DRAWN_STEP_MS, ...list.map(lastEventOf));
 function paneDataOf(state) {
   const { list } = state;
   const at = Math.max(state.now, ...list.map((a) => a.startedAt), 0);
-  const view = deriveJob({ flow: state.flow, agents: list, job: state.job, tasks: state.tasks }) ?? crewView(list);
   const ended = (a) => a.endedAt ?? a.startedAt;
   const live = list.filter(isRunning).reverse();
   const running = [...live.filter(isMain), ...live.filter((a) => !isMain(a))];
@@ -6482,10 +6353,7 @@ function paneDataOf(state) {
     running,
     finished: list.filter((a) => !isRunning(a)).sort((a, b) => ended(b) - ended(a)),
     planned: plannedOf(state.flow, list),
-    sum: totals(list, at),
-    view,
     at,
-    drawnAt: drawnClockOf(list, at),
     panel: state.panel,
     limit: state.limit,
     attention: attentionOf(list, at),
@@ -7447,8 +7315,8 @@ const metricsLine = (a, facts) => {
     `${s.time.toLocaleLowerCase()} ${fmtTime(elapsed(a, facts.at))}`,
     `${s.context} ${s.pct(ctxOf(a))}`,
     `${fmtTokens(a.tokens)} ${s.tokensWord}`,
-    cost,
-    share === null ? "" : `${s.limit} ≈${s.pct(shareNumber(share))}`
+    cost && `${s.cost.toLocaleLowerCase()} ${cost}`,
+    share === null ? "" : s.agentShare(`≈${s.pct(shareNumber(share))}`)
   ].filter(Boolean).join(" · ");
 };
 
@@ -7552,7 +7420,7 @@ const statusWord = (a, stuck) => {
     return s.isRunning;
   if (a.status === "done")
     return s.isFinished;
-  return a.endReason === "aborted" ? s.aborted : s.failed;
+  return a.endReason === "aborted" ? s.aborted : s.failedNow;
 };
 const statusKey = (a, stuck) => stuck ? "warning" : STATUS_KEY[a.status] ?? "subtle";
 const doingOf = (a) => {
@@ -7723,8 +7591,6 @@ const layoutOf = (isDesktop, columns) => {
 
 const AGENTS = { plugin: "savvy-progress", key: "agents" };
 const FLOW = { plugin: "savvy-progress", key: "flow" };
-const JOB = { plugin: "savvy-progress", key: "job" };
-const TASKS = { plugin: "savvy-progress", key: "tasks" };
 const PANEL = { plugin: "savvy-progress", key: "panel" };
 const LIMIT = { plugin: "savvy-progress", key: "limit" };
 const TYPES = { plugin: "savvy-progress", key: "types" };
@@ -7740,8 +7606,6 @@ async function agentsPage($, ui, site, act) {
   const kept = {
     list: (await $.state.get(AGENTS)).value ?? [],
     flow: (await $.state.get(FLOW)).value ?? null,
-    job: (await $.state.get(JOB)).value ?? null,
-    tasks: (await $.state.get(TASKS)).value ?? [],
     now: await $.clock.now(),
     panel: (await $.state.get(PANEL)).value ?? { isCompact: false },
     limit: (await $.state.get(LIMIT)).value ?? null,
@@ -8490,7 +8354,6 @@ const EN$3 = {
   left: (duration) => `about ${duration} left (estimate)`,
   headline: (done, total) => `${done}/${plural$2(total, "step", "steps")}`,
   drawnCount: (done, total) => done === total ? `All ${plural$2(total, "step", "steps")} done` : `${done} of ${plural$2(total, "step", "steps")} done`,
-  drawnPlanned: (total) => plural$2(total, "step", "steps"),
   hubDone: (total) => `${total} of ${total} done`,
   hubUnstarted: (total) => `${plural$2(total, "step", "steps")} · not started`,
   hubWaiting: (done, total) => `${done} of ${plural$2(total, "step", "steps")} · waiting`,
@@ -8500,14 +8363,11 @@ const EN$3 = {
   agentsDone: (n) => `${plural$2(n, "helper agent", "helper agents")} done`,
   moreSteps: (n) => plural$2(n, "more step", "more steps"),
   earlierSteps: (n) => plural$2(n, "earlier step", "earlier steps"),
-  moreFiles: (n) => `+${plural$2(n, "more file", "more files")}`,
   notStarted: "not started",
   waitingSince: (duration) => `waiting · ${duration} ago`,
   waiting: "waiting",
   tickedAtOnce: "marked done together with others; when it was done was not seen",
   allDone: "done",
-  now: "now",
-  running: "running",
   paneFailed: "The plan could not be drawn; here is the plain list.",
   emptyLead: "No plan yet",
   emptyHow: "steps show up here once a task list or an approved plan arrives",
@@ -8530,14 +8390,13 @@ const EN$3 = {
   helpersOn: (n) => `${n} helper agents are on it:`,
   claudeOn: "Claude is working on this step itself",
   runningFor: (span) => `under way for ${span}`,
-  from: (source) => `From the ${source}`
+  from: (source) => `Source: ${source}`
 };
 const TR$3 = {
   units: { second: "sn", minute: "dk", hour: "sa" },
   left: (duration) => `tahmini kalan süre ~${duration}`,
   headline: (done, total) => `${done}/${total} adım`,
   drawnCount: (done, total) => done === total ? `${total} adımın hepsi bitti` : `${done}/${total} adım bitti`,
-  drawnPlanned: (total) => `${total} adım`,
   hubDone: (total) => `${total}/${total} bitti`,
   hubUnstarted: (total) => `${total} adım · başlamadı`,
   hubWaiting: (done, total) => `${done}/${total} adım · bekliyor`,
@@ -8547,14 +8406,11 @@ const TR$3 = {
   agentsDone: (n) => `${n} yardımcı ajan bitti`,
   moreSteps: (n) => `${n} adım daha`,
   earlierSteps: (n) => `Önceki ${n} adım`,
-  moreFiles: (n) => `+${n} dosya daha`,
   notStarted: "başlamadı",
   waitingSince: (duration) => `bekliyor · ${duration} önce`,
   waiting: "bekliyor",
   tickedAtOnce: "başka adımlarla birlikte bitti diye işaretlendi; ne zaman yapıldığı görülmedi",
   allDone: "tamam",
-  now: "şimdi",
-  running: "çalışıyor",
   paneFailed: "Plan çizilemedi, düz liste gösteriliyor.",
   emptyLead: "Henüz plan yok",
   emptyHow: "görev listesi ya da onaylı bir plan gelince adımlar burada belirir",

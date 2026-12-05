@@ -22,8 +22,8 @@ export const metricsLine = (a: AgentRun, facts: MetricsFacts): string => {
     `${s.time.toLocaleLowerCase()} ${fmtTime(elapsed(a, facts.at))}`,
     `${s.context} ${s.pct(ctxOf(a))}`,
     `${fmtTokens(a.tokens)} ${s.tokensWord}`,
-    cost,
-    share === null ? '' : `${s.limit} ≈${s.pct(shareNumber(share))}`,
+    cost && `${s.cost.toLocaleLowerCase()} ${cost}`,
+    share === null ? '' : s.agentShare(`≈${s.pct(shareNumber(share))}`),
   ]
     .filter(Boolean)
     .join(' · ')

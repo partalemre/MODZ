@@ -54,7 +54,7 @@ const statusWord = (a: AgentRun, stuck: Stuck | null): string => {
   if (stuck) return stuck.reason
   if (a.status === 'running') return s.isRunning
   if (a.status === 'done') return s.isFinished
-  return a.endReason === 'aborted' ? s.aborted : s.failed
+  return a.endReason === 'aborted' ? s.aborted : s.failedNow
 }
 
 const statusKey = (a: AgentRun, stuck: Stuck | null): ThemeKey => (stuck ? 'warning' : (STATUS_KEY[a.status] ?? 'subtle'))

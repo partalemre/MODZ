@@ -56,7 +56,6 @@ const en = {
   brief: "Task",
   history: "Work history",
   context: "memory",
-  limit: "5h allowance",
   kinds: { read: "read", edit: "edit", run: "run", agent: "agent", other: "other" },
   efforts: { low: "light thinking", medium: "medium thinking", high: "deep thinking", xhigh: "very deep thinking", max: "deepest thinking" },
   cheerFailed: "(×_×) did not finish",
@@ -155,7 +154,8 @@ const en = {
   shareUsed: (pct) => `${pct} of the 5-hour allowance`,
   saysNow: "Now",
   saysFound: "Result",
-  saysStopped: "Stopped",
+  saysStopped: "Stopped at",
+  agentShare: (pct) => `this agent's share of the 5-hour allowance ${pct}`,
   message: "Message",
   send: "send",
   stop: "Stop",
@@ -229,7 +229,6 @@ const ru = {
   brief: "Задача",
   history: "История работы",
   context: "память",
-  limit: "5ч",
   current: "Сейчас",
   thinking: "Думает",
   lastStep: "Последний шаг",
@@ -327,7 +326,8 @@ const ru = {
   shareUsed: (pct) => `${pct} от 5-часового лимита`,
   saysNow: "Сейчас",
   saysFound: "Итог",
-  saysStopped: "Остановлен",
+  saysStopped: "Остановился на",
+  agentShare: (pct) => `доля этого агента в 5-часовом лимите ${pct}`,
   message: "Сообщение",
   send: "отправить",
   stop: "Остановить",
@@ -419,7 +419,6 @@ const tr = {
   brief: "Görev",
   history: "İş geçmişi",
   context: "hafıza",
-  limit: "5 saatlik hak",
   kinds: { read: "okuma", edit: "düzenleme", run: "komut", agent: "ajan", other: "diğer" },
   efforts: { low: "az düşünme", medium: "orta düşünme", high: "derin düşünme", xhigh: "çok derin düşünme", max: "en derin düşünme" },
   cheerFailed: "(×_×) olmadı",
@@ -518,7 +517,8 @@ const tr = {
   shareUsed: (pct) => `5 saatlik kullanım hakkından ${pct}`,
   saysNow: "Şimdi",
   saysFound: "Sonuç",
-  saysStopped: "Durdu",
+  saysStopped: "Kaldığı adım",
+  agentShare: (pct) => `bu ajanın 5 saatlik haktan payı ${pct}`,
   message: "Mesaj",
   send: "gönder",
   stop: "Durdur",
@@ -3767,8 +3767,8 @@ function weatherOfText(text) {
 
 const agents$5 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$4 = atom({ plugin: "savvy-progress", key: "flow" }, null);
-const job$4 = atom({ plugin: "savvy-progress", key: "job" }, null);
-const tasks$4 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
+const job$3 = atom({ plugin: "savvy-progress", key: "job" }, null);
+const tasks$3 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
 const now$3 = atom({ plugin: "savvy-progress", key: "now" }, 0);
 const crab$2 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
 const tally$1 = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
@@ -3874,7 +3874,7 @@ async function togglePane($) {
 }
 async function dismiss($) {
   await update($, flow$4, () => null);
-  await update($, job$4, (prev) => prev ? { ...prev, isSealed: true, isHidden: true } : prev);
+  await update($, job$3, (prev) => prev ? { ...prev, isSealed: true, isHidden: true } : prev);
 }
 function buttons(ui, $, view) {
   const { Button } = ui;
@@ -3972,7 +3972,7 @@ function terminalBand(ui, $, { view, cols, mood }) {
   }, face), buttons(ui, $, view));
 }
 async function viewOf($) {
-  return deriveJob({ flow: await read($, flow$4), agents: await read($, agents$5), job: await read($, job$4), tasks: await read($, tasks$4) });
+  return deriveJob({ flow: await read($, flow$4), agents: await read($, agents$5), job: await read($, job$3), tasks: await read($, tasks$3) });
 }
 function onOpen(on) {
   on("command.run", { command: "agents-info" }, async ($) => {
@@ -4160,9 +4160,9 @@ const filesShown = (files) => {
 const tally = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
 const agents$4 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$3 = atom({ plugin: "savvy-progress", key: "flow" }, null);
-const job$3 = atom({ plugin: "savvy-progress", key: "job" }, null);
+const job$2 = atom({ plugin: "savvy-progress", key: "job" }, null);
 const now$2 = atom({ plugin: "savvy-progress", key: "now" }, 0);
-const tasks$3 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
+const tasks$2 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
 const crewRow$1 = atom({ plugin: "savvy-progress", key: "crewRow" }, "");
 const NO_ROW = /^mcp__(ccd_|savvy-progress__)/;
 const limit$2 = atom({ plugin: "savvy-progress", key: "limit" }, null);
@@ -4237,7 +4237,7 @@ function onLaunches(on) {
     if (!e.parentAgentId) {
       const main = (await read($, agents$4)).find((a) => a.isMain === true && a.status === "running")?.description;
       const asked = main === t().mainTask ? undefined : main;
-      await update($, job$3, (prev) => joinJob(prev, id, at, asked));
+      await update($, job$2, (prev) => joinJob(prev, id, at, asked));
     }
     return started;
   });
@@ -4255,11 +4255,11 @@ function onLaunches(on) {
       return result;
     asked = titleOf$1(e.text);
     const list = await read($, agents$4);
-    const before = await read($, job$3);
-    const kept = isSame(sealJob(before, list), before) ? before : await update($, job$3, (prev) => sealJob(prev, list));
-    const open = await read($, tasks$3);
+    const before = await read($, job$2);
+    const kept = isSame(sealJob(before, list), before) ? before : await update($, job$2, (prev) => sealJob(prev, list));
+    const open = await read($, tasks$2);
     if ((!kept || kept.isSealed) && !isSame(openTasks(open), open))
-      await update($, tasks$3, openTasks);
+      await update($, tasks$2, openTasks);
     if ((await read($, flow$3))?.isFinished)
       await update($, flow$3, (f) => f?.isFinished ? null : f);
     return result;
@@ -4292,7 +4292,7 @@ function onActivity(on) {
     if (agentId)
       await update($, agents$4, (list) => patchRun(list, agentId, (a) => ownTasks(a, call, result.result)));
     else
-      await update($, tasks$3, (list) => applyTaskTool(list, call, result.result));
+      await update($, tasks$2, (list) => applyTaskTool(list, call, result.result));
     return result;
   }).catch(($, e, next) => next(e));
 }
@@ -4379,15 +4379,10 @@ function HomeButton(ui, onPress) {
   }));
 }
 
-const crewView = (list) => deriveJob({ flow: null, agents: list, job: { agentIds: list.map((a) => a.id), startedAt: 0, isSealed: true, isHidden: false }, tasks: [] });
 const homeOf = (crab) => ({ mood: crab.mood });
-const DRAWN_STEP_MS = 1e4;
-const lastEventOf = (a) => Math.max(a.startedAt, a.endedAt ?? 0, ...(a.history ?? []).map((e) => Math.max(e.at, e.endAt ?? 0)));
-const drawnClockOf = (list, at) => Math.max(Math.floor(at / DRAWN_STEP_MS) * DRAWN_STEP_MS, ...list.map(lastEventOf));
 function paneDataOf(state) {
   const { list } = state;
   const at = Math.max(state.now, ...list.map((a) => a.startedAt), 0);
-  const view = deriveJob({ flow: state.flow, agents: list, job: state.job, tasks: state.tasks }) ?? crewView(list);
   const ended = (a) => a.endedAt ?? a.startedAt;
   const live = list.filter(isRunning).reverse();
   const running = [...live.filter(isMain), ...live.filter((a) => !isMain(a))];
@@ -4396,10 +4391,7 @@ function paneDataOf(state) {
     running,
     finished: list.filter((a) => !isRunning(a)).sort((a, b) => ended(b) - ended(a)),
     planned: plannedOf(state.flow, list),
-    sum: totals(list, at),
-    view,
     at,
-    drawnAt: drawnClockOf(list, at),
     panel: state.panel,
     limit: state.limit,
     attention: attentionOf(list, at),
@@ -5091,8 +5083,8 @@ const metricsLine = (a, facts) => {
     `${s.time.toLocaleLowerCase()} ${fmtTime(elapsed(a, facts.at))}`,
     `${s.context} ${s.pct(ctxOf(a))}`,
     `${fmtTokens(a.tokens)} ${s.tokensWord}`,
-    cost,
-    share === null ? "" : `${s.limit} ≈${s.pct(shareNumber(share))}`
+    cost && `${s.cost.toLocaleLowerCase()} ${cost}`,
+    share === null ? "" : s.agentShare(`≈${s.pct(shareNumber(share))}`)
   ].filter(Boolean).join(" · ");
 };
 
@@ -5196,7 +5188,7 @@ const statusWord = (a, stuck) => {
     return s.isRunning;
   if (a.status === "done")
     return s.isFinished;
-  return a.endReason === "aborted" ? s.aborted : s.failed;
+  return a.endReason === "aborted" ? s.aborted : s.failedNow;
 };
 const statusKey = (a, stuck) => stuck ? "warning" : STATUS_KEY[a.status] ?? "subtle";
 const doingOf = (a) => {
@@ -5406,10 +5398,8 @@ const deliveryText = (result) => result.isDelivered ? t().delivered : t().notDel
 
 const agents$3 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$2 = atom({ plugin: "savvy-progress", key: "flow" }, null);
-const job$2 = atom({ plugin: "savvy-progress", key: "job" }, null);
 const now$1 = atom({ plugin: "savvy-progress", key: "now" }, 0);
 const panel = atom({ plugin: "savvy-progress", key: "panel" }, { isCompact: false });
-const tasks$2 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
 const limit$1 = atom({ plugin: "savvy-progress", key: "limit" }, null);
 const types$1 = atom({ plugin: "savvy-progress", key: "types" }, BUILTIN_TYPES);
 const crab$1 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
@@ -5446,8 +5436,6 @@ async function paneData($) {
   return paneDataOf({
     list: await read($, agents$3),
     flow: await read($, flow$2),
-    job: await read($, job$2),
-    tasks: await read($, tasks$2),
     now: await read($, now$1),
     panel: await read($, panel),
     limit: await read($, limit$1),

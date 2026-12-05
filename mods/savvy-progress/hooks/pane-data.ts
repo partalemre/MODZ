@@ -1,14 +1,11 @@
-import type { AgentRun, AgentType, Flow, HomeCrab, Job, LimitTrack, OtherChat, Panel, TrackedTask } from '../types'
+import type { AgentRun, AgentType, Flow, HomeCrab, LimitTrack, OtherChat, Panel } from '../types'
 import { isRunning, totals } from './agents'
-import type { Totals } from './agents'
 import type { Planned } from './flow'
 import { plannedOf } from './flow'
 import { fmtCost, fmtTime, fmtTokens } from './format'
 import { t } from './i18n'
 import { attentionOf } from './insight'
 import type { Attention } from './insight'
-import { deriveJob } from './job'
-import type { JobView } from './job'
 import { shareNumber, shareOf } from './limit'
 import { crewOf, isMain } from './main-run'
 import type { HomeMark } from './mood-svg'
@@ -22,11 +19,7 @@ export type PaneData = {
   running: AgentRun[]
   finished: AgentRun[]
   planned: Planned[]
-  sum: Totals
-  view: JobView | null
   at: number
-  /** The clock the desktop's drawings read (`drawnClockOf`). */
-  drawnAt: number
   panel: Panel
   limit: LimitTrack | null
   attention: Attention | null
@@ -36,16 +29,10 @@ export type PaneData = {
   chats: OtherChat[]
 }
 
-// With no job of its own (none yet, or dismissed), the header describes the crew as a whole.
-const crewView = (list: AgentRun[]): JobView | null =>
-  deriveJob({ flow: null, agents: list, job: { agentIds: list.map(a => a.id), startedAt: 0, isSealed: true, isHidden: false }, tasks: [] })
-
 /** The values pane.tsx read from state, as they are stored. */
 export type PaneState = {
   list: AgentRun[]
   flow: Flow | null
-  job: Job | null
-  tasks: TrackedTask[]
   now: number
   panel: Panel
   limit: LimitTrack | null
@@ -57,20 +44,9 @@ export type PaneState = {
 // The home crab stands still: it is the page's host, not a loop to watch.
 const homeOf = (crab: HomeCrab): HomeMark => ({ mood: crab.mood })
 
-// The desktop's drawings read the clock in steps, and at each start, call or end as it lands, so the once-a-second
-// tick does not rebuild their frames; the native text beside them keeps the seconds.
-const DRAWN_STEP_MS = 10_000
-
-const lastEventOf = (a: AgentRun): number =>
-  Math.max(a.startedAt, a.endedAt ?? 0, ...(a.history ?? []).map(e => Math.max(e.at, e.endAt ?? 0)))
-
-export const drawnClockOf = (list: AgentRun[], at: number): number =>
-  Math.max(Math.floor(at / DRAWN_STEP_MS) * DRAWN_STEP_MS, ...list.map(lastEventOf))
-
 export function paneDataOf(state: PaneState): PaneData {
   const { list } = state
   const at = Math.max(state.now, ...list.map(a => a.startedAt), 0)
-  const view = deriveJob({ flow: state.flow, agents: list, job: state.job, tasks: state.tasks }) ?? crewView(list)
   const ended = (a: AgentRun) => a.endedAt ?? a.startedAt
   // The newest first, under the session's own loop.
   const live = list.filter(isRunning).reverse()
@@ -80,10 +56,7 @@ export function paneDataOf(state: PaneState): PaneData {
     running,
     finished: list.filter(a => !isRunning(a)).sort((a, b) => ended(b) - ended(a)),
     planned: plannedOf(state.flow, list),
-    sum: totals(list, at),
-    view,
     at,
-    drawnAt: drawnClockOf(list, at),
     panel: state.panel,
     limit: state.limit,
     attention: attentionOf(list, at),

@@ -12,6 +12,9 @@ export type DocStep = {
   title: string
   // The step's own number when its heading names one (`### Task 3:`).
   number: number | null
+  // The word that numbers it, as a family: 'task' (Task, Görev), 'step' (Step, Adım), 'phase' (Phase, Aşama), '' for
+  // a bare number ("1."); absent in a document read before this was kept.
+  marker?: string
   // A step that is itself a checkbox (`- [x] Step`) and is ticked.
   isChecked: boolean
   checksDone: number

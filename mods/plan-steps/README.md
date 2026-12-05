@@ -86,9 +86,9 @@ The mod watches tool calls and reads no model output.
 
 - **Task list:** `TodoWrite`, or `TaskCreate` and `TaskUpdate`, with each item's pending, in-progress or completed status. A subagent's own `TodoWrite` is ignored. On the desktop app's Code tab Claude keeps the list with the app's own tool (`update_plan`) instead; that list counts the same way, and the app's wrap-up checks it off.
 - **Approved plan:** the plan text that `ExitPlanMode` returns once you approve it.
-- **Plan file:** a markdown file Claude reads or writes (a helper agent's read does not count: it may be reviewing another chat's plan). `docs/**/plans/*.md`, `PLAN.md` and `*.plan.md` always count. Any other `.md` counts only if it has `### Task N:` or `## Step N` headings or at least 3 checkboxes, and it never replaces a named plan file or an approved plan. When the file is edited it is parsed again, so ticked boxes show up.
+- **Plan file:** a markdown file Claude reads or writes (a helper agent's read does not count: it may be reviewing another chat's plan). `docs/**/plans/*.md`, `PLAN.md` and `*.plan.md` always count. Any other `.md` counts only if it has `### Task N:` or `## Step N` headings (bare numbered sections like `## 1. Overview` do not count) or at least 3 checkboxes, and it never replaces a named plan file or an approved plan. When the file is edited it is parsed again, so ticked boxes show up.
 
-If both a plan document and a task list exist, the document's steps lead and the tasks give their status, matched by number (`Task 3: ...`) or by shared words. If the tasks match fewer than half of the steps, the task list is shown instead, since that is the live work.
+If both a plan document and a task list exist, the document's steps lead and the tasks give their status, matched by number under the same word (`Task 3: ...` for `### Task 3`, not `Step 3`) or by shared words. If the tasks match fewer than half of the steps, the task list is shown instead, since that is the live work.
 
 ## Commands
 

@@ -1,4 +1,5 @@
 import type { DocStep, PlanDoc, PlanTask, StepStatus } from '../types'
+import { markerOf } from './parse'
 import { words } from './words'
 
 export type Step = {
@@ -16,7 +17,7 @@ export type Plan = { steps: Step[]; source: string }
 const MATCH_MIN = 0.6
 const MIN_WORD = 3
 const FOLD: Record<string, string> = { ç: 'c', ğ: 'g', ı: 'i', ö: 'o', ş: 's', ü: 'u', â: 'a', î: 'i', û: 'u' }
-const NUMBER_REF = /\b(?:task|step|adım|görev|phase|aşama)\s*(\d+)\b/i
+const NUMBER_REF = /\b(task|step|adım|görev|phase|aşama)\s*(\d+)\b/i
 const NUMBER_LEAD = /^\s*(\d+)[.):]\s/
 const RANK: Record<StepStatus, number> = { pending: 0, in_progress: 1, completed: 2 }
 
@@ -34,9 +35,16 @@ function wordSet(text: string): Set<string> {
 }
 
 export function numberOf(text: string): number | null {
-  const found = NUMBER_REF.exec(text) ?? NUMBER_LEAD.exec(text)
+  return numbered(text)?.number ?? null
+}
 
-  return found === null ? null : Number(found[1])
+// A task's number and the family of the word before it ('' for a bare "3."), as the document's steps keep it.
+function numbered(text: string): { number: number; marker: string } | null {
+  const ref = NUMBER_REF.exec(text)
+  if (ref !== null) return { number: Number(ref[2]), marker: markerOf(ref[1] ?? '') }
+  const lead = NUMBER_LEAD.exec(text)
+
+  return lead === null ? null : { number: Number(lead[1]), marker: '' }
 }
 
 // Overlap of the shorter title's words with the longer's: 1 when one title holds the other.
@@ -51,11 +59,16 @@ export function similarity(a: string, b: string): number {
   return shared / smaller
 }
 
+// A number speaks for a step only under the same word ("Task 3" for "### Task 3"), so a new "Step 1" list never takes
+// an old document's "Task 1"; a bare-numbered step ("1.") also needs a word in common. A step kept before markers
+// were (no `marker`) takes any number, as it always did.
 function score(step: DocStep, task: PlanTask): number {
-  const taskNumber = numberOf(task.subject)
-  if (step.number !== null && taskNumber === step.number) return 1
+  const found = numbered(task.subject)
+  const shared = similarity(step.title, task.subject)
+  const isSameNumber = step.number !== null && found?.number === step.number
+  const isSameWord = step.marker === undefined || (step.marker === '' ? shared > 0 : step.marker === found?.marker)
 
-  return similarity(step.title, task.subject)
+  return isSameNumber && isSameWord ? 1 : shared
 }
 
 // Greedy best-first pairing: each task speaks for at most one step.

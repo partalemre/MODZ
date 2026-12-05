@@ -16,7 +16,7 @@ Or in one step: `/plugin install reflect-mod --marketplace partalemre/MODZ`.
 When a prompt of yours looks like a correction or a standing preference, a card appears above the prompt:
 
 - **Save as a rule?**, with the rule itself as the headline, how sure the check was (`95% sure`), and a quote of what you said.
-- **Where** lists two rows: *This project only* (`<project>/CLAUDE.md`, key `1`) and *All your projects* (`~/.claude/CLAUDE.md`, key `2`). The row the check suggested is selected.
+- **Where** lists two rows: *This project only* (`<project>/CLAUDE.md`, key `1`) and *All your projects* (`~/.claude/CLAUDE.md`, key `2`). *This project only* is selected until you pick the other row.
 - **Save to this project** or **Save to all projects** (`s`) follows the selected row. **Rewrite** (`r`) opens a field in the card to reword the rule; where there is no field, the rule is put in an empty prompt box as `remember: <rule>`. **Don't save** skips it.
 - After saving, the card says where the rule was added for a few seconds. If more rules are waiting, it shows `+N more rules · /reflect-queue`.
 
@@ -53,6 +53,7 @@ Only your own prompts are looked at: not slash commands, not acknowledgements ("
 
 - `/reflect-queue` lists the rules found for this project and globally, with their status (waiting, saved, skipped) and how often each was seen.
 - `/reflect-pause` pauses or resumes checking your prompts.
+- `/reflect-undo` takes the last rule this mod saved back out of its CLAUDE.md (only inside the marked section).
 - `/mine` reads your recent chats and opens the Ideas pane (above).
 
 ## Settings

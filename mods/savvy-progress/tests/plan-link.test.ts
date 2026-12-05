@@ -42,3 +42,10 @@ test("a message from another session is titled by its words, not by the tag it a
   expect(titleOf('Plain request')).toBe('Plain request')
   expect(titleOf('/agents-info')).toBe('')
 })
+
+test("a note the app wraps around the prompt never becomes the title", () => {
+  const note = '<system-reminder>\nThe user started this session without choosing a project folder, so your work goes here.\n</system-reminder>'
+  expect(titleOf(`${note}\nModz'u düzelt`)).toBe("Modz'u düzelt")
+  expect(titleOf(`Modz'u düzelt\n${note}`)).toBe("Modz'u düzelt")
+  expect(titleOf(note)).toBe('')
+})

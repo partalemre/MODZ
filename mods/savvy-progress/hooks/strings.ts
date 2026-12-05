@@ -56,6 +56,8 @@ export type OutsideWords = {
   runsIn: (app: string, model: string | undefined) => string
   /** Under a courier's stop: stopping it leaves a worker that runs by itself at work. */
   stopNote: (app: string) => string
+  /** The courier's own Claude model, named as the helper's so it is not read as the outside worker's. */
+  helperModel: (model: string) => string
   /** The Agents page's second line: how many helpers handed their work to whom ([count, worker], in order). */
   handed: (counts: Array<[number, OutsideWorker]>) => string
 }

@@ -182,6 +182,7 @@ export const ru: Strings = {
     lastMessage: 'Последнее сообщение Codex',
     tokens: (app, n) => `${app}: израсходовано токенов ${n}`,
     runsIn: (app, model) => `Работает в ${app}${model ? ` · модель ${model}` : ''}`,
+    helperModel: model => `Помощник Claude: ${model}`,
     stopNote: app => `Остановка завершит только помощника Claude; работа в ${app} продолжится`,
     handed: counts => `Передали работу: ${counts.map(([n, worker]) => `в ${BRAND[worker]} — ${n}`).join(', ')}`,
   },

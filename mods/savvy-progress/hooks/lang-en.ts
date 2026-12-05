@@ -185,6 +185,7 @@ export const en: Strings = {
     lastMessage: "Codex's last message",
     tokens: (app, n) => `${app} used ${n} tokens`,
     runsIn: (app, model) => `Runs in ${app}${model ? ` · model ${model}` : ''}`,
+    helperModel: model => `Claude helper: ${model}`,
     stopNote: app => `Stopping ends only the Claude helper; the work in ${app} goes on`,
     handed: counts => counts.map(([n, worker], i) => (i === 0 ? `${n} of them handed the work to ${BRAND[worker]}` : `${n} to ${BRAND[worker]}`)).join(', '),
   },

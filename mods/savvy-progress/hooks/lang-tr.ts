@@ -215,6 +215,7 @@ export const tr: Strings = {
     lastMessage: "Codex'in son mesajı",
     tokens: (app, n) => `${app} ${n} token kullandı`,
     runsIn: (app, model) => `Çalıştığı yer: ${app}${model ? ` · model ${model}` : ''}`,
+    helperModel: model => `Claude yardımcısı: ${model}`,
     stopNote: app => `Durdurursan yalnız Claude yardımcısı durur; ${app} penceresindeki iş sürer`,
     handed: counts => `Bunlardan ${counts.map(([n, worker], i) => `${ofThem(n)} ${i === 0 ? 'işi ' : ''}${TO[worker]}`).join(', ')} verdi`,
   },

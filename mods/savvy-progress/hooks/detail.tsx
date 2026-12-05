@@ -21,7 +21,8 @@ const SIDE_BY_SIDE_PX = 480
 // courier's row names only its outside worker, so its own Claude model is said here.
 function metricsTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const { Text } = ui
-  const line = [a.outside ? modelLine(a) : '', metricsLine(a, { limit: ctx.limit, at: ctx.at })].filter(Boolean).join(' · ')
+  const helper = a.outside && modelLine(a) !== '' ? t().outside.helperModel(modelLine(a)) : ''
+  const line = [helper, metricsLine(a, { limit: ctx.limit, at: ctx.at })].filter(Boolean).join(' · ')
   return <Text dimColor wrap={ctx.isDesktop ? 'wrap' : 'truncate-end'}>{line}</Text>
 }
 

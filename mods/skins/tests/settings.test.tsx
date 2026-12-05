@@ -99,7 +99,8 @@ test('a failed call says so in a word on the desktop, where the row has no statu
   stubEngine(on)
   const failed = { tool_use_id: 'tu2', tool: 'Bash', input: { command: 'pnpm build' }, isRunning: false, isErrored: true, isInterrupted: false }
   const desktop = await $.ui.mount({ ...SITE, surface: 'desktop', component: 'ToolUse', requestId: 'tu2', props: failed })
-  expect(await desktop.find({ type: 'Text', text: /pnpm build {2}· error/ })).toBeDefined()
+  // The word follows the sentence, before the tool's own name and command.
+  expect(await desktop.find({ type: 'Text', text: / {2}· error {3}Bash · pnpm build/ })).toBeDefined()
 
   const stopped = await $.ui.mount({ ...SITE, surface: 'desktop', component: 'ToolUse', requestId: 'tu3', props: { ...failed, tool_use_id: 'tu3', isErrored: false, isInterrupted: true } })
   expect(await stopped.find({ type: 'Text', text: /· stopped/ })).toBeDefined()

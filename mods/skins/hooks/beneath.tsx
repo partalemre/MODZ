@@ -17,6 +17,18 @@ function ownOf(beneath: RenderElement): RenderElement | null {
   return kept.length === 0 ? null : ({ ...beneath, children: kept } as RenderElement)
 }
 
+// The plain-words line modz draws under a call (mods/modz/hooks/plain-rows.tsx, keyed `plain-0`) says the call's
+// sentence; the skin's desktop row now leads with that sentence, so the line would say it a second time. Its other
+// parts (the output's first line, `plain-result`) and any other mod's drawing stay.
+export const SAID_ABOVE = 'plain-0'
+
+export function withoutSaid(beneath: RenderElement): RenderElement {
+  const node = beneath as Node & { children?: readonly (Node & { props?: { key?: unknown } })[] }
+  if (node.type !== 'Box' || !Array.isArray(node.children) || !node.children.some(isEngine)) return beneath
+
+  return { ...beneath, children: node.children.filter(child => child?.props?.key !== SAID_ABOVE) } as RenderElement
+}
+
 // A skin redraws the engine's row, not another mod's: what a mod beneath it draws (a PR card) stays, under the row.
 export function withBeneath(look: Look, row: RenderElement, beneath: RenderElement): RenderElement {
   const { Box } = look.ui

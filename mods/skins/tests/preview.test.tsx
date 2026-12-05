@@ -112,6 +112,31 @@ async function previewAll($: Engine, theme: Theme) {
   await logTree(`${theme}-tidemark-band`, ui)
 }
 
+// modz's plain-words line under each row, as mods/modz/hooks/plain-rows.tsx draws it on the desktop: the engine's
+// row, the call's sentence in a Box keyed plain-0 (a stand-in here), and the output's first line. The owner read the pair as one row.
+const MODZ_BENEATH = {
+  name: 'modz-beneath',
+  register(hook: any) {
+    hook('ui.render', { component: 'ToolUse' }, async (_$: unknown, e: any) => {
+      // The hook runs in a plugin of its own, with no imports: its sentence stands in for modz's.
+      const said = `modz: ${e.props.tool} cümlesi`
+      const result = e.props.tool === 'Bash' ? [{ type: 'Text', props: { dimColor: true }, children: [e.props.isErrored ? 'error TS2304: Cannot find name' : '12 passed (2.1s)'] }] : []
+
+      return { type: 'Box', props: { flexDirection: 'column' }, children: [{ type: 'engine', ref: 7 }, { type: 'Box', props: { key: 'plain-0', flexDirection: 'row', columnGap: 1 }, children: [{ type: 'Text', props: {}, children: [said] }] }, ...result] }
+    })
+  },
+}
+
+const DESCRIBED = call('described', 'Bash', { command: 'git log --oneline -5', description: 'Son beş kaydı göster' })
+
+test('preview: tool rows with modz\u2019s plain line beneath', { plugins: [MODZ_BENEATH] }, async ($, on) => {
+  stubEngine(on, 'dark')
+  await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
+  for (const [name, props] of [...ROWS, ['described', DESCRIBED] as const]) {
+    await logTree(`dark-modz-rows-${name}`, await $.ui.mount({ ...SITE, component: 'ToolUse', requestId: props.tool_use_id, props }))
+  }
+})
+
 test('preview: Tidemark on a dark theme', async ($, on) => {
   stubEngine(on, 'dark')
   await previewAll($, 'dark')

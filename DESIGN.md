@@ -146,6 +146,10 @@ Sıra (yukarıdan aşağı):
    değerini okur; biri doluyken kendi kartını çizmez. Yeni bildirim modu bu listeye kendi yerinden girer.
 3. **İlerleme**: savvy-progress (yalnızca tur sürerken) → üstü.
 4. **Durum satırları**: cache-tax durum satırı, hud-pro (en altta, prompt'a bitişik) → `theirs`'in **altı**.
+savvy-progress şeridi (masaüstü): sahne (Svg çerçeve) → plan satırı ("Plan" düğmesi + "Adım 2/6 · adımın sözleri",
+kayan `Text`) → olgu satırı (her olgunun adı etiketi hiç değişmeyen `plain dimColor` düğme, canlı değeri yanında
+`Text`; en sağda "modz paneli" düğmesi). Sahnede yalnız bir şey anlatan hareket kalır: plan ilerleyince yengecin
+yürümesi, çalışırken nefesi ve düşünce balonu, süren adımın noktası, hava; gök, bitkiler ve boştaki yengeç durur.
 Kullanım bilgisi tek yerde: hud-pro. skins'in kullanım bandı varsayılan kapalı (`/skin` ayarından açılır).
 cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk içinde soğuyacak ya da soğuk.
 
@@ -316,5 +320,7 @@ MODZ'un amacı: ajanın ne yaptığını, hiç kod yazmamış biri de net anlas�
    cümle üç yerde tekrarlanıyordu ve her adımda çıktı harcıyordu). İki çıktıyı ayırmak için ekrana basılan satır (`echo ---`) adım sayılmaz.
    **Dosyalar açılır:** bir adımın adını andığı dosya, dosyayı açan bağlantıdır. Masaüstüne dosya bağlantısı yalnızca
    `Markdown` içinde gider (`Link` orada düz yazı çizilir), bu yüzden dosyalı satır tek satırlık markdown yazılır.
-5. **Kısa kalır.** Sade olmak uzun olmak değildir; Svg'de ölçülen yuvalara sığar (§3). Sığmıyorsa cümle kısalır, yuva büyümez.
+5. **Kısa kalır, kesilmez.** Sade olmak uzun olmak değildir. Masaüstünde cümle `Text`'tir ve sütuna göre alt satıra
+   kayar; "…" ile kesilmez. Bir satıra sığmayan bilgi (ör. prompt üstü şeridin olgu satırı) harf değil, önem sırasına
+   göre bütün olarak düşer. Kesmek yalnız terminalde ve Svg içindeki küçük etiketlerde olur.
 6. **Komut ve ayar adları değişmez.** `/hud`, `MODZ_LANG`, seçenek anahtarları oldukları gibi kalır; açıklamaları sadeleşir.

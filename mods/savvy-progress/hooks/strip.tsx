@@ -123,7 +123,8 @@ function limitSlot(run: Runway, facts: Facts, presses: Presses): Slot {
   const isWeek = run.kind === SEVEN_DAY
   const tone = limitTone(run)
   const base = { id: run.kind, label: isWeek ? t().stripWeek : t().stripFive, value: t().stripUsed(Math.round(run.percent)), widest: t().stripUsed(FULL), ...(tone === undefined ? {} : { tone }) }
-  const rank = isWeek ? 2 : 5
+  // The week's allowance is what a person most needs to see; the 5-hour one ranks with the teammate.
+  const rank = isWeek ? 1 : TEAM_RANK
   const press = presses.open(USAGE_PANE)
   if (run.percent >= FULL) return { chip: { ...base, note: t().stripFull }, rank, isNoteKept: true, press }
   if (run.endsAt === null) return { chip: base, rank, press }
@@ -142,10 +143,10 @@ function slotsOf(facts: Facts, presses: Presses): Slot[] {
   const room = widest()
 
   return [
-    { chip: { id: 'cost', label: t().stripCost, value: fmtCost(facts.cost), widest: room.cost }, rank: 1, press: usage },
-    { chip: { id: 'tokens', label: t().stripTokens, value: fmtTokens(counted.tokens), widest: room.tokens }, rank: 3, press: usage },
-    { chip: { id: 'time', label: t().stripTime, value: spanText(busyOf(counted, facts.now)), widest: room.time, ...(helpers > 0 ? { note: t().stripHelpers(helpers) } : {}) }, rank: 4, press: presses.onAgents },
     ...windows.map(run => limitSlot(run, facts, presses)),
+    { chip: { id: 'cost', label: t().stripCost, value: fmtCost(facts.cost), widest: room.cost }, rank: 2, press: usage },
+    { chip: { id: 'time', label: t().stripTime, value: spanText(busyOf(counted, facts.now)), widest: room.time, ...(helpers > 0 ? { note: t().stripHelpers(helpers) } : {}) }, rank: 3, press: presses.onAgents },
+    { chip: { id: 'tokens', label: t().stripTokens, value: fmtTokens(counted.tokens), widest: room.tokens }, rank: 4, press: usage },
     ...(facts.team === null ? [] : [{ chip: { id: 'team', label: '', value: '' }, rank: TEAM_RANK, press: presses.open(TEAM_PANE), art: teamArt(facts.team, facts.now) }]),
     ...(presses.onHub === null ? [] : [{ chip: { id: PANEL, label: t().stripPanel, value: '' }, rank: 0, press: presses.onHub }]),
   ]

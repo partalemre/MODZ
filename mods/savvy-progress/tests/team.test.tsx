@@ -184,7 +184,8 @@ for (const cols of [93, 60]) {
     expect(await ui.find({ type: 'Text', text: /…/ })).toBeUndefined()
     expect((await ui.find({ key: 'savvy-panel' }))?.props?.label).toBe('modz paneli')
     expect(await ui.find({ key: 'savvy-chip-press-plan' })).toBeDefined()
-    expect(await ui.find({ key: 'savvy-chip-press-cost' })).toBeDefined()
+    // The week's allowance is the last fact to leave.
+    expect(await ui.find({ key: 'savvy-chip-press-seven_day' })).toBeDefined()
   })
 }
 

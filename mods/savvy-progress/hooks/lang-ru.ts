@@ -132,7 +132,7 @@ export const ru: Strings = {
     wrote: name => `${name} написал(а)`,
     aiWrote: name => `ИИ пользователя ${name} написал`,
   },
-  hubCrew: n => `агентов: ${n}`,
+  hubCrew: (running, ended) => `работает агентов: ${running}${ended > 0 ? ` · готово: ${ended}` : ''}`,
   minutes: n => `${n} мин`,
   seconds: n => `${n} с`,
   hours: n => `${n} ч`,

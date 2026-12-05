@@ -16,15 +16,10 @@ const LONG: Readonly<Record<Lang, Labels>> = {
   tr: { five_hour: '5 saatlik hak', seven_day: 'haftalık hak', spend_limit: 'harcama sınırı', context: 'sohbet hafızası' },
 }
 
-// The MODZ card's one line: as short as the band's labels, but whole words.
-const CARD: Readonly<Record<Lang, Labels>> = {
-  en: { five_hour: '5-hour', seven_day: 'weekly', spend_limit: 'spend', context: 'memory' },
-  tr: { five_hour: '5 saatlik', seven_day: 'haftalık', spend_limit: 'harcama', context: 'hafıza' },
-}
-
 export const shortLabels = (): Labels => pick(SHORT)
-export const cardLabels = (): Labels => pick(CARD)
 export const longLabels = (): Labels => pick(LONG)
+// What a percent of an allowance counts, said after it on the hub's row.
+export const usedWord = (): string => pick({ en: 'used', tr: 'kullanıldı' })
 
 // How numbers read: the decimal mark, where the percent sign goes, a full window, the countdown units.
 export type Units = { decimalMark: string; percent: (rounded: number) => string; full: string; day: string; hour: string; minute: string; billion: string }

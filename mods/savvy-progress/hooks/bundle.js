@@ -134,7 +134,7 @@ const en = {
     wrote: (name) => `${name} wrote`,
     aiWrote: (name) => `${name}'s AI wrote`
   },
-  hubCrew: (n) => `${n} running`,
+  hubCrew: (running, ended) => `${running} ${running === 1 ? "agent" : "agents"} working${ended > 0 ? ` · ${ended} done` : ""}`,
   pct: (n) => `${n}%`,
   minutes: (n) => `${n} min`,
   seconds: (n) => `${n}s`,
@@ -304,7 +304,7 @@ const ru = {
     wrote: (name) => `${name} написал(а)`,
     aiWrote: (name) => `ИИ пользователя ${name} написал`
   },
-  hubCrew: (n) => `агентов: ${n}`,
+  hubCrew: (running, ended) => `работает агентов: ${running}${ended > 0 ? ` · готово: ${ended}` : ""}`,
   minutes: (n) => `${n} мин`,
   seconds: (n) => `${n} с`,
   hours: (n) => `${n} ч`,
@@ -483,7 +483,7 @@ const tr = {
     wrote: (name) => `${name} yazdı`,
     aiWrote: (name) => `${name} adlı kişinin yapay zekâsı yazdı`
   },
-  hubCrew: (n) => `${n} ajan`,
+  hubCrew: (running, ended) => `${running} ajan çalışıyor${ended > 0 ? ` · ${ended} bitti` : ""}`,
   pct: (n) => `%${n}`,
   minutes: (n) => `${n} dk`,
   seconds: (n) => `${n} sn`,
@@ -629,9 +629,9 @@ const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const toolName = (tool) => tool.startsWith("mcp__") ? tool.split("__").at(-1) || tool : tool;
 const lastSegments = (path) => path.split("/").filter(Boolean).slice(-2).join("/");
 const TARGET_KEYS = ["command", "pattern", "query", "description", "subject", "skill", "prompt"];
-const DETAIL_MAX$1 = 160;
+const DETAIL_MAX = 160;
 const PATH_DEPTH = 3;
-const aimOf$1 = (input) => {
+const aimOf = (input) => {
   const str = (key) => typeof input[key] === "string" ? String(input[key]).trim() : "";
   const key = TARGET_KEYS.find((k) => str(k));
   return {
@@ -642,7 +642,7 @@ const aimOf$1 = (input) => {
   };
 };
 function toolTarget(input) {
-  const aim = aimOf$1(input);
+  const aim = aimOf(input);
   if (aim.path)
     return clip$2(lastSegments(aim.path), TARGET_MAX);
   if (aim.url)
@@ -650,8 +650,8 @@ function toolTarget(input) {
   return clip$2(aim.text, TARGET_MAX);
 }
 const toolDetail = (input) => {
-  const aim = aimOf$1(input);
-  return clip$2(aim.path || aim.url || aim.text, DETAIL_MAX$1);
+  const aim = aimOf(input);
+  return clip$2(aim.path || aim.url || aim.text, DETAIL_MAX);
 };
 const shortPath = (path, depth = PATH_DEPTH) => {
   const parts = path.split("/").filter(Boolean);
@@ -1242,7 +1242,7 @@ function shellKind(command) {
   return kinds.reduce((top, kind) => WEIGHT.indexOf(kind) > WEIGHT.indexOf(top) ? kind : top, kinds[0] ?? "run");
 }
 function serviceKind(tool) {
-  if (/brows|chrome|playwright|web_|exa|fetch/i.test(tool))
+  if (/browser|chrome|playwright|web_|exa|fetch/i.test(tool))
     return "web";
   return /github/i.test(tool) ? "github" : "service";
 }
@@ -1269,144 +1269,6 @@ function reasonOf(answer) {
 `).map((part) => part.replace(/[*_`#>]+/g, "").trim()).filter((part) => part !== "").at(-1) ?? "";
   const text = line.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[:：]$/, "").trim();
   return text.length > REASON_MAX ? `${text.slice(0, REASON_MAX - 1)}…` : text;
-}
-
-const TR = {
-  alıyor: "aldı",
-  arıyor: "aradı",
-  ayarlıyor: "ayarladı",
-  açıyor: "açtı",
-  bakıyor: "baktı",
-  bağlanıyor: "bağlandı",
-  başlatıyor: "başlattı",
-  başlıyor: "başladı",
-  bekliyor: "bekledi",
-  birleştiriyor: "birleştirdi",
-  denetliyor: "denetledi",
-  derliyor: "derledi",
-  değiştiriyor: "değiştirdi",
-  durduruyor: "durdurdu",
-  döndürüyor: "döndürdü",
-  düzeltiyor: "düzeltti",
-  düzenliyor: "düzenledi",
-  düşünüyor: "düşündü",
-  ediyor: "etti",
-  getiriyor: "getirdi",
-  geçiyor: "geçti",
-  gönderiyor: "gönderdi",
-  güncelliyor: "güncelledi",
-  inceliyor: "inceledi",
-  indiriyor: "indirdi",
-  işliyor: "işledi",
-  kaldırıyor: "kaldırdı",
-  karşılaştırıyor: "karşılaştırdı",
-  kaydediyor: "kaydetti",
-  kopyalıyor: "kopyaladı",
-  koyuyor: "koydu",
-  kullanıyor: "kullandı",
-  kuruyor: "kurdu",
-  listeliyor: "listeledi",
-  okuyor: "okudu",
-  oluşturuyor: "oluşturdu",
-  paketliyor: "paketledi",
-  sayıyor: "saydı",
-  seçiyor: "seçti",
-  siliyor: "sildi",
-  sorguluyor: "sorguladı",
-  soruyor: "sordu",
-  sunuyor: "sundu",
-  taşıyor: "taşıdı",
-  temizliyor: "temizledi",
-  tıklıyor: "tıkladı",
-  veriyor: "verdi",
-  yapıyor: "yaptı",
-  yayımlıyor: "yayımladı",
-  yazdırıyor: "yazdırdı",
-  yazıyor: "yazdı",
-  yönetiyor: "yönetti",
-  yüklüyor: "yükledi",
-  çalıştırıyor: "çalıştırdı",
-  çalışıyor: "çalıştı",
-  çekiyor: "çekti"
-};
-const EN = {
-  asking: "asked",
-  bringing: "brought",
-  building: "built",
-  changing: "changed",
-  checking: "checked",
-  clearing: "cleared",
-  clicking: "clicked",
-  comparing: "compared",
-  connecting: "connected",
-  copying: "copied",
-  counting: "counted",
-  deleting: "deleted",
-  downloading: "downloaded",
-  driving: "drove",
-  fetching: "fetched",
-  finding: "found",
-  handing: "handed",
-  installing: "installed",
-  joining: "joined",
-  listing: "listed",
-  loading: "loaded",
-  looking: "looked",
-  making: "made",
-  merging: "merged",
-  moving: "moved",
-  naming: "named",
-  opening: "opened",
-  overwriting: "overwrote",
-  packing: "packed",
-  picking: "picked",
-  printing: "printed",
-  processing: "processed",
-  publishing: "published",
-  putting: "put",
-  querying: "queried",
-  reading: "read",
-  removing: "removed",
-  renaming: "renamed",
-  running: "ran",
-  saving: "saved",
-  searching: "searched",
-  sending: "sent",
-  setting: "set",
-  showing: "showed",
-  starting: "started",
-  stopping: "stopped",
-  switching: "switched",
-  taking: "took",
-  thinking: "thought",
-  throwing: "threw",
-  tidying: "tidied",
-  typing: "typed",
-  undoing: "undid",
-  updating: "updated",
-  using: "used",
-  waiting: "waited",
-  working: "worked",
-  writing: "wrote"
-};
-const EN_LEAD = /(^|, then |\bor |\band )([A-Za-z]+ing)\b/g;
-const TR_VERB = /[\p{L}]+yor(?![\p{L}])/gu;
-const NAMED = /(“[^”]*”|"[^"]*"|: .*?(?=, then |, sonra |$))/;
-const withCase = (word, past) => word[0] === word[0]?.toUpperCase() ? past[0]?.toUpperCase() + past.slice(1) : past;
-function pastOfPart(text, lang) {
-  if (lang === "tr")
-    return text.replace(TR_VERB, (word) => TR[word.toLocaleLowerCase("tr")] === undefined ? word : withCase(word, TR[word.toLocaleLowerCase("tr")]));
-  return text.replace(EN_LEAD, (all, lead, word) => {
-    const past = EN[word.toLowerCase()];
-    return past === undefined ? all : lead + withCase(word, past);
-  });
-}
-function doneOf(sentence, lang) {
-  const at = sentence.search(NAMED);
-  if (at < 0)
-    return pastOfPart(sentence, lang);
-  const named = NAMED.exec(sentence.slice(at))?.[0] ?? "";
-  return pastOfPart(sentence.slice(0, at), lang) + named + doneOf(sentence.slice(at + named.length), lang);
 }
 
 const NAME_MAX$1 = 48;
@@ -1454,7 +1316,7 @@ const TOOLS = {
 };
 const BROWSER = ["Using the browser", "Tarayıcıyı kullanıyor"];
 const SERVERS = [
-  [/brows|chrome|playwright/i, BROWSER],
+  [/browser|chrome|playwright/i, BROWSER],
   [/computer/i, ["Using the mouse and keyboard on this computer", "Bu bilgisayarda fareyi ve klavyeyi kullanıyor"]],
   [/github/i, ["Working on GitHub", "GitHub üzerinde çalışıyor"]],
   [/context7/i, ["Reading a library’s up-to-date manual", "Bir kütüphanenin güncel kılavuzunu okuyor"]],
@@ -1471,12 +1333,6 @@ const BROWSER_ACTS = [
   [/type|fill|form_input|select/, ["Typing into the page", "Sayfaya yazı yazıyor"]],
   [/console|network|javascript|evaluate/, ["Checking how the page runs", "Sayfanın nasıl çalıştığını denetliyor"]]
 ];
-const AIMED = {
-  browserOpen: ["Opening {x} in the browser", "Tarayıcıda {x} sayfasını açıyor"],
-  browserAsk: ["Searching for “{x}” in the browser", "Tarayıcıda “{x}” arıyor"],
-  serviceOpen: ["Opening {x} through the connected “{s}” service", "Bağlı “{s}” servisiyle {x} adresini açıyor"],
-  serviceAsk: ["Searching for “{x}” through the connected “{s}” service", "Bağlı “{s}” servisiyle “{x}” arıyor"]
-};
 const OTHER = {
   service: ["Using the connected “{x}” service", "Bağlı “{x}” servisini kullanıyor"],
   tool: ["Using the “{x}” tool", "“{x}” aracını kullanıyor"],
@@ -1496,37 +1352,15 @@ function namedOf(value, as) {
     return clip(text.replace(/^select:/, "").split(",").map((name) => (name.split("__").at(-1) ?? name).replace(/_+/g, " ").trim()).join(", "));
   return clip(text);
 }
-const URL_FIELDS = ["url", "uri", "href", "page_url"];
-const ASK_FIELDS = ["query", "q", "search", "search_query"];
-const GOTO = /\bgoto\(\s*['"`]([^'"`]+)/;
-const SQL = /^\s*(select|insert|update|delete|with|create|alter|drop)\b/i;
-function aimOf(fields) {
-  const texts = Object.values(fields).filter((value) => typeof value === "string");
-  const url = URL_FIELDS.map((key) => fields[key]).find((value) => typeof value === "string") ?? texts.map((text) => GOTO.exec(text)?.[1]).find(Boolean);
-  const host = namedOf(url, "host").replace(/^www\./, "");
-  if (host !== "")
-    return { open: host };
-  const ask = ASK_FIELDS.map((key) => fields[key]).find((value) => typeof value === "string" && value.trim() !== "" && !SQL.test(value));
-  return typeof ask === "string" ? { ask: namedOf(ask, undefined) } : undefined;
-}
-function aimedSay(aim, server, lang) {
-  const isBrowser = server === "";
-  const entry = "open" in aim ? isBrowser ? AIMED.browserOpen : AIMED.serviceOpen : isBrowser ? AIMED.browserAsk : AIMED.serviceAsk;
-  return fill(textOf(entry, lang).replace("{s}", server), "open" in aim ? aim.open : aim.ask);
-}
-function serviceSay(tool, fields, lang) {
+function serviceSay(tool, lang) {
   const [, server = "", ...rest] = tool.split("__");
   const name = rest.join(" ");
   const known = SERVERS.find(([pattern]) => pattern.test(server))?.[1];
-  const aim = aimOf(fields);
-  const act = BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1];
   if (known === BROWSER)
-    return aim !== undefined && (act === undefined || act === BROWSER_ACTS[0]?.[1]) ? aimedSay(aim, "", lang) : textOf(act ?? BROWSER, lang);
+    return textOf(BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1] ?? BROWSER, lang);
   if (known !== undefined)
     return textOf(known, lang);
   const isId = /^[0-9a-f-]{20,}$/i.test(server);
-  if (aim !== undefined)
-    return aimedSay(aim, (isId ? name : server).replace(/[_-]+/g, " "), lang);
   return fill(textOf(isId ? OTHER.tool : OTHER.service, lang), clip((isId ? name : server).replace(/[_-]+/g, " ")));
 }
 function plainCall(tool, input, lang) {
@@ -1536,7 +1370,7 @@ function plainCall(tool, input, lang) {
     return command.trim() === "" ? textOf(OTHER.command, lang) : plainShell(command, lang);
   }
   if (tool.startsWith("mcp__"))
-    return serviceSay(tool, fields, lang);
+    return serviceSay(tool, lang);
   const known = TOOLS[tool];
   if (known === undefined)
     return fill(textOf(OTHER.tool, lang), clip(tool));
@@ -1545,16 +1379,6 @@ function plainCall(tool, input, lang) {
   const template = textOf(entry, lang);
   return named === "" && /(^|[^[])\{x\}/.test(template.replace(/\[[^\]]*\]/g, "")) ? fill(textOf(OTHER.tool, lang), tool) : fill(template, named);
 }
-[
-  ...Object.values(TOOLS).map(([entry]) => entry),
-  ...SERVERS.map(([, entry]) => entry),
-  ...BROWSER_ACTS.map(([, entry]) => entry),
-  ...Object.values(AIMED),
-  ...Object.values(OTHER),
-  ...Object.values(COMMANDS),
-  ...Object.values(FAMILIES).flatMap((family) => [family.rest, ...Object.values(family.sub)]),
-  ...Object.entries(SHELL).filter(([name]) => name !== "then" && name !== "more").map(([, entry]) => entry)
-];
 
 const FROM = {
   read: "read",
@@ -2344,7 +2168,7 @@ const PILL$1 = { y: 3, h: 20, padX: 9, size: 11 };
 const METER$2 = { h: 6, min: 36, max: 360 };
 const PERCENT_SIZE = 12.5;
 const MONO_EM$1 = 0.6;
-const CRAB$3 = { w: 24, y: 2, scale: 0.8 };
+const CRAB$2 = { w: 24, y: 2, scale: 0.8 };
 const UNKNOWN$1 = "—";
 const pillRole = (view) => {
   if (!view.isFinished)
@@ -2357,7 +2181,7 @@ const pillSvg = ({ label, role, x, w }) => `<rect class="k" x="${x}" y="${PILL$1
 const planOf$1 = (view, maxW) => {
   const pillW = Math.ceil(textWidth(view.label, PILL$1.size) * BOLD$7 + PILL$1.padX * 2);
   const pctW = percentText(view) === UNKNOWN$1 || view.isFinished ? 0 : Math.ceil(percentText(view).length * PERCENT_SIZE * MONO_EM$1);
-  const avail = maxW - TITLE_X - pillW - pctW - CRAB$3.w - GAP$3 * 4;
+  const avail = maxW - TITLE_X - pillW - pctW - CRAB$2.w - GAP$3 * 4;
   const natural = Math.ceil(textWidth(view.title, TITLE_SIZE) * BOLD$7);
   if (avail - natural >= METER$2.min)
     return { title: view.title, titleW: natural, meterW: Math.min(METER$2.max, avail - natural), pillW, pctW };
@@ -2368,14 +2192,14 @@ const planOf$1 = (view, maxW) => {
   const title = fitText(view.title, TITLE_SIZE * BOLD$7, room);
   return { title, titleW: Math.min(room, Math.ceil(textWidth(title, TITLE_SIZE) * BOLD$7)), meterW: fits ? meterW : 0, pillW, pctW };
 };
-const bandCrab = (x, mood) => crab$4(x, CRAB$3.y, { costume: "other", look: HOME_LOOK, mood, scale: CRAB$3.scale });
+const bandCrab = (x, mood) => crab$4(x, CRAB$2.y, { costume: "other", look: HOME_LOOK, mood, scale: CRAB$2.scale });
 const bandSvg = (view, maxW, mood) => {
   const plan = planOf$1(view, maxW);
   const pillX = TITLE_X + plan.titleW + GAP$3;
   const meterX = pillX + plan.pillW + GAP$3;
   const pctX = meterX + (plan.meterW ? plan.meterW + GAP$3 : 0);
   const crabX = pctX + (plan.pctW ? plan.pctW + GAP$3 : 0);
-  const width = Math.ceil(mood ? crabX + CRAB$3.w : crabX - GAP$3);
+  const width = Math.ceil(mood ? crabX + CRAB$2.w : crabX - GAP$3);
   const body = [
     `<text class="t" x="${TITLE_X}" y="${BASELINE$2}" font-family="${FONT}" font-size="${TITLE_SIZE}" font-weight="600">${xml(plan.title)}</text>`,
     pillSvg({ label: view.label, role: pillRole(view), x: pillX, w: plan.pillW }),
@@ -2497,7 +2321,6 @@ function isSame(a, b) {
   return keys.every((key) => Object.prototype.hasOwnProperty.call(right, key) && isSame(left[key], right[key]));
 }
 
-const DETAIL_MAX = 40;
 const SEP = " · ";
 const isOwnOpen = (value) => typeof value === "object" && value !== null && value.pane === HUB_PANE;
 const toneOf$1 = (view) => {
@@ -2509,20 +2332,22 @@ const toneOf$1 = (view) => {
 };
 const hubDetailOf = (view, running, others = {}) => {
   const { waiting = 0, working = 0 } = others;
-  const crew = running > 0 ? `${SEP}${t().hubCrew(running)}` : "";
-  const jobPart = view ? `${view.label}${crew}` : "";
+  const jobPart = view ? jobWords(view, running) : "";
   const works = working > 0 ? t().chats.hubWorks(working) : "";
   const waits = waiting > 0 ? t().chats.hubWaits(waiting) : works;
-  if (!waits)
-    return clip$2(jobPart, DETAIL_MAX);
-  if (!view)
-    return clip$2(waits, DETAIL_MAX);
-  const room = DETAIL_MAX - waits.length - SEP.length;
-  const lead = jobPart.length <= room ? jobPart : clip$2(view.label, room);
-  return `${lead}${SEP}${waits}`;
+  return [jobPart, waits].filter(Boolean).join(SEP);
 };
+function jobWords(view, running) {
+  if (view.isFinished)
+    return view.label;
+  if (view.source !== "agents")
+    return running > 0 ? `${view.label}${SEP}${t().hubCrew(running, 0)}` : view.label;
+  const ended = view.done - view.failed;
+  const failed = view.failed > 0 ? `${SEP}${t().errors(view.failed)}` : "";
+  return `${t().hubCrew(view.active, ended)}${failed}`;
+}
 const LIVE_LINES = 3;
-const LABEL_MAX$1 = 48;
+const LABEL_MAX$1 = 160;
 const COST_MIN = 0.005;
 const hubLiveOf = (agents) => {
   const running = [...agents.filter((a) => isRunning(a) && isMain(a)), ...crewOf$1(agents).filter(isRunning)];
@@ -3261,7 +3086,7 @@ const NAME_MAX = 64;
 const BOLD$5 = 1.14;
 const FACE = { r: 7.5, size: 9.5 };
 const DOT = { r: 2.75, off: 5.5 };
-const CRAB$2 = ["X.....X", "XX...XX", ".XXXXX.", "XXXXXXX", ".X.X.X."];
+const CRAB$1 = ["X.....X", "XX...XX", ".XXXXX.", "XXXXXXX", ".X.X.X."];
 const PIXEL = { pitch: 1.9, cell: 1.6 };
 const isText = (v) => typeof v === "string" && v.trim() !== "";
 const mateFrom = (one) => {
@@ -3294,7 +3119,7 @@ const put = (ink, svg, w) => {
   ink.out.push(svg);
   ink.x += w + GAP$1;
 };
-const text = (o, x) => `<text class="${o.cls}" x="${x.toFixed(1)}" y="${BASELINE}" font-family="${FONT}" font-size="${o.size}"${o.isBold === true ? ' font-weight="600"' : ""}>${xml(o.s)}</text>`;
+const text$1 = (o, x) => `<text class="${o.cls}" x="${x.toFixed(1)}" y="${BASELINE}" font-family="${FONT}" font-size="${o.size}"${o.isBold === true ? ' font-weight="600"' : ""}>${xml(o.s)}</text>`;
 function face(ink, o) {
   const cx = ink.x + FACE.r;
   const initial = upper([...o.name][0] ?? "");
@@ -3305,19 +3130,19 @@ function face(ink, o) {
 }
 function name(ink, o) {
   const s = fitText(o.s, NAME_SIZE$1, NAME_MAX / BOLD$5);
-  put(ink, text({ cls: o.cls, s, size: NAME_SIZE$1, isBold: true }, ink.x), Math.ceil(textWidth(s, NAME_SIZE$1) * BOLD$5));
+  put(ink, text$1({ cls: o.cls, s, size: NAME_SIZE$1, isBold: true }, ink.x), Math.ceil(textWidth(s, NAME_SIZE$1) * BOLD$5));
 }
 function crab$3(ink) {
-  const top = (CHIP_H - CRAB$2.length * PIXEL.pitch) / 2;
-  const cells = CRAB$2.flatMap((row, r) => [...row].flatMap((c, i) => c === "X" ? [`<rect class="f-edit" x="${(ink.x + i * PIXEL.pitch).toFixed(1)}" y="${(top + r * PIXEL.pitch).toFixed(1)}" width="${PIXEL.cell}" height="${PIXEL.cell}"/>`] : []));
-  put(ink, cells.join(""), Math.max(...CRAB$2.map((row) => row.length)) * PIXEL.pitch);
+  const top = (CHIP_H - CRAB$1.length * PIXEL.pitch) / 2;
+  const cells = CRAB$1.flatMap((row, r) => [...row].flatMap((c, i) => c === "X" ? [`<rect class="f-edit" x="${(ink.x + i * PIXEL.pitch).toFixed(1)}" y="${(top + r * PIXEL.pitch).toFixed(1)}" width="${PIXEL.cell}" height="${PIXEL.cell}"/>`] : []));
+  put(ink, cells.join(""), Math.max(...CRAB$1.map((row) => row.length)) * PIXEL.pitch);
 }
 const SIDE_MIN = 24;
 function side(ink, o) {
   const room = o.width - PAD$2 - ink.x;
   if (room < SIDE_MIN)
     return;
-  put(ink, text({ cls: o.cls, s: fitText(o.s, SIDE_SIZE, room), size: SIDE_SIZE }, ink.x), room);
+  put(ink, text$1({ cls: o.cls, s: fitText(o.s, SIDE_SIZE, room), size: SIDE_SIZE }, ink.x), room);
 }
 const isWorking = (at, now) => now - at < WORKING_MS;
 function talkOf(team, now) {
@@ -3336,7 +3161,7 @@ function presence(team, o) {
     name(ink, { s: mate.name, cls: "t" });
   const more = `+${others.length}`;
   if (o.tier !== "face" && others.length > 0)
-    put(ink, text({ cls: "s", s: more, size: SIDE_SIZE, isBold: true }, ink.x), Math.ceil(textWidth(more, SIDE_SIZE) * BOLD$5) + GAP$1);
+    put(ink, text$1({ cls: "s", s: more, size: SIDE_SIZE, isBold: true }, ink.x), Math.ceil(textWidth(more, SIDE_SIZE) * BOLD$5) + GAP$1);
   if (o.tier === "full")
     side(ink, { s: working ? mate.branch ?? t().stripTeam.working : ago, cls: "m", width: TEAM_W.full });
   const said = working ? t().stripTeam.isWorking(mate.name) : t().stripTeam.worked(mate.name, ago);
@@ -3378,8 +3203,8 @@ function mateX(g) {
   const spots = g.at.length < 2 ? [g.x0, g.x1] : gaps;
   return spots.reduce((best, x) => Math.abs(x - g.stand) >= Math.abs(best - g.stand) ? x : best);
 }
-const mark = (x) => CRAB$2.flatMap((row, r) => [...row].flatMap((c, i) => c === "X" ? [`<rect class="f-edit" x="${(x + i * PIXEL.pitch).toFixed(1)}" y="${(4 + r * PIXEL.pitch).toFixed(1)}" width="${PIXEL.cell}" height="${PIXEL.cell}"/>`] : [])).join("");
-const MARK_W = Math.max(...CRAB$2.map((row) => row.length)) * PIXEL.pitch;
+const mark = (x) => CRAB$1.flatMap((row, r) => [...row].flatMap((c, i) => c === "X" ? [`<rect class="f-edit" x="${(x + i * PIXEL.pitch).toFixed(1)}" y="${(4 + r * PIXEL.pitch).toFixed(1)}" width="${PIXEL.cell}" height="${PIXEL.cell}"/>`] : [])).join("");
+const MARK_W = Math.max(...CRAB$1.map((row) => row.length)) * PIXEL.pitch;
 const widthOf = (said, maxW) => {
   const lead = said.name === "" ? 0 : textWidth(said.name, SPEECH.size) * BOLD$4 + SPEECH.gap;
   const want = SPEECH.pad * 2 + lead + (said.isAgent ? MARK_W + SPEECH.gap : 0) + textWidth(said.text, SPEECH.size);
@@ -4915,7 +4740,7 @@ const COMPACT_H = 32;
 const CRAB_PITCH = 36;
 const MORE_ROOM = 40;
 const LIVE_DOT = { x: 32, y: 4, r: 3 };
-const CRAB$1 = { w: 36, h: 32 };
+const CRAB = { w: 36, h: 32 };
 const PULSE = 12;
 const PULSE_CORE = 3;
 const stepsOf = (a) => {
@@ -4947,7 +4772,7 @@ const clockOf = (a, at) => {
   const time = fmtTime(elapsed(a, at));
   return a.status === "running" ? time : `${t().total} ${time}`;
 };
-const crabSvg = (opts) => paneSvg(CRAB$1.w, CRAB$1.h, crab$4(1, 0, opts));
+const crabSvg = (opts) => paneSvg(CRAB.w, CRAB.h, crab$4(1, 0, opts));
 const CARD_CRAB = { w: 30, h: 28, scale: 0.92 };
 const cardCrabSvg = (opts) => paneSvg(CARD_CRAB.w, CARD_CRAB.h, crab$4(1, 0, { ...opts, scale: CARD_CRAB.scale }));
 const HERO_CRAB = { w: 76, h: 88, scale: 2.3, crabH: 66, pillGap: 4 };
@@ -6326,7 +6151,7 @@ const agentRow = (ui, a, ctx) => ctx.isDesktop ? deskCard(ui, a, ctx) : termCard
 function plannedRow(ui, p, ctx) {
   const { Box, Text } = ui;
   const tier = plannedTierOf(p.tier);
-  const crab = { source: crabSvg({ costume: tier, isDim: true }), alt: tier, width: CRAB$1.w, height: CRAB$1.h };
+  const crab = { source: crabSvg({ costume: tier, isDim: true }), alt: tier, width: CRAB.w, height: CRAB.h };
   return h(Box, {
     key: `plan-${p.n}`,
     flexDirection: "row",
@@ -6808,16 +6633,44 @@ function onPresence(on) {
   onAsks(on);
 }
 
-const stroke = (cls, d, width = 1.3) => `<path class="${cls}" d="${d}" fill="none" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const stroke$1 = (cls, d, width = 1.3) => `<path class="${cls}" d="${d}" fill="none" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
 const MORE = {
-  search: `<g class="swp"><circle class="i-read" cx="10.5" cy="6.8" r="3.2" fill="none" stroke-width="1.4"/>${stroke("i-read", "M12.9 9.2l2.6 2.6", 1.6)}</g>`,
-  test: [4.5, 9.5, 14.5].map((x, i) => stroke(`i-ok ty${i + 1}`, `M${x} 7.6l1.6 1.6 3-3.4`, 1.5)).join(""),
+  search: `<g class="swp"><circle class="i-read" cx="10.5" cy="6.8" r="3.2" fill="none" stroke-width="1.4"/>${stroke$1("i-read", "M12.9 9.2l2.6 2.6", 1.6)}</g>`,
+  test: [4.5, 9.5, 14.5].map((x, i) => stroke$1(`i-ok ty${i + 1}`, `M${x} 7.6l1.6 1.6 3-3.4`, 1.5)).join(""),
   save: '<path class="f-warn drop" d="M9 2.8h6v9.6l-3-2.4-3 2.4z"/>',
-  web: `<circle class="i-read" cx="12" cy="7.5" r="4.6" fill="none" stroke-width="1.2"/>${stroke("i-read", "M7.4 7.5h9.2", 1)}<ellipse class="i-read spin" cx="12" cy="7.5" rx="2.2" ry="4.6" fill="none" stroke-width="1"/>`,
-  message: `${stroke("i-plan trail", "M3.2 6h2M2.6 9h2.6", 1)}<g class="fly"><rect class="i-plan" x="7" y="4" width="10" height="7" rx="1" fill="none" stroke-width="1.2"/>${stroke("i-plan", "M7.5 4.6l4.5 3.6 4.5-3.6", 1.2)}</g>`,
-  wait: `<circle class="i-m" cx="12" cy="7.5" r="4.6" fill="none" stroke-width="1.2"/>${stroke("i-m hand", "M12 7.5V4.4")}`
+  web: `<circle class="i-read" cx="12" cy="7.5" r="4.6" fill="none" stroke-width="1.2"/>${stroke$1("i-read", "M7.4 7.5h9.2", 1)}<ellipse class="i-read spin" cx="12" cy="7.5" rx="2.2" ry="4.6" fill="none" stroke-width="1"/>`,
+  message: `${stroke$1("i-plan trail", "M3.2 6h2M2.6 9h2.6", 1)}<g class="fly"><rect class="i-plan" x="7" y="4" width="10" height="7" rx="1" fill="none" stroke-width="1.2"/>${stroke$1("i-plan", "M7.5 4.6l4.5 3.6 4.5-3.6", 1.2)}</g>`,
+  wait: `<circle class="i-m" cx="12" cy="7.5" r="4.6" fill="none" stroke-width="1.2"/>${stroke$1("i-m hand", "M12 7.5V4.4")}`
 };
 const thoughtOf = (kind) => kind === "read" || kind === "edit" || kind === "run" || kind === "agent" || kind === "other" ? THOUGHT[kind] : MORE[kind];
+const along = (cls, line, lead, body) => `<g class="${cls}" style="--d:${Math.max(0, line.width - lead).toFixed(0)}px">${body}</g>`;
+const after = (line, body) => `<g transform="translate(${(line.x + line.width + 8).toFixed(1)},${line.y - 11})">${body}</g>`;
+const DOTS = [0, 6, 12].map((x, i) => `<circle class="s d${i + 1}" cx="${x + 2}" cy="7.5" r="1.6"/>`).join("");
+function lineAct(kind, line) {
+  const band = (cls, w) => `<rect class="${cls}" x="${line.x - 2}" y="${line.y - 12}" width="${w}" height="16" rx="4" opacity=".2"/>`;
+  switch (kind) {
+    case "read":
+      return along("go-read", line, 22, band("f-read", 26));
+    case "search":
+      return along("go-search", line, 8, `<g transform="translate(${line.x},${line.y - 11})"><circle class="i-read" cx="4" cy="5" r="3.6" fill="none" stroke-width="1.5"/>${stroke$1("i-read", "M6.8 7.8l3 3", 1.7)}</g>`);
+    case "web":
+      return along("go-read", line, 22, band("f-plan", 26));
+    case "edit":
+      return `<rect class="f-edit car" x="${(line.x + line.width + 3).toFixed(1)}" y="${line.y - 11}" width="1.8" height="13" rx=".9"/>`;
+    case "run":
+      return `<rect class="f-run" x="${line.x}" y="${line.y + 3.5}" width="${line.width.toFixed(0)}" height="1.6" rx=".8" opacity=".18"/>${along("go-run", line, 30, `<rect class="f-run" x="${line.x}" y="${line.y + 3.5}" width="30" height="1.6" rx=".8"/>`)}`;
+    case "test":
+      return after(line, [0, 10, 20].map((x, i) => stroke$1(`i-ok ty${i + 1}`, `M${x} 6.4l2 2 3.6-4.2`, 1.6)).join(""));
+    case "save":
+      return after(line, '<path class="f-warn drop" d="M1 1.5h7v11l-3.5-2.8L1 12.5z"/>');
+    case "message":
+      return after(line, `<g class="post"><rect class="i-plan" x="1" y="2" width="13" height="9" rx="1.2" fill="none" stroke-width="1.3"/>${stroke$1("i-plan", "M1.6 2.8l5.9 4.6 5.9-4.6")}</g>`);
+    case "wait":
+      return after(line, `<circle class="i-m" cx="6" cy="7" r="5" fill="none" stroke-width="1.3"/>${stroke$1("i-m hand", "M6 7V3.6")}`);
+    default:
+      return after(line, DOTS);
+  }
+}
 const ROW_CSS = `<style>
 .swp{animation:swp 1.8s ease-in-out infinite}@keyframes swp{0%,100%{transform:translateX(-2.5px)}50%{transform:translateX(3px)}}
 .drop{animation:drop 1.8s cubic-bezier(.3,1.4,.5,1) infinite}@keyframes drop{0%{transform:translateY(-5px);opacity:0}35%,100%{transform:translateY(0);opacity:1}}
@@ -6825,6 +6678,9 @@ const ROW_CSS = `<style>
 .fly{animation:fly 1.8s ease-in infinite}@keyframes fly{0%{transform:translateX(-3px);opacity:0}20%{opacity:1}70%{transform:translateX(2px);opacity:1}100%{transform:translateX(8px);opacity:0}}
 .trail{animation:trail 1.8s ease-in infinite}@keyframes trail{0%,55%{opacity:0}75%{opacity:.9}100%{opacity:0}}
 .hand{transform-box:fill-box;transform-origin:50% 100%;animation:hand 4s steps(12) infinite}@keyframes hand{to{transform:rotate(360deg)}}
+.go-read{animation:go 3.4s ease-in-out infinite alternate}.go-search{animation:go 1.5s ease-in-out infinite alternate}.go-run{animation:go 1.1s ease-in-out infinite alternate}
+@keyframes go{to{transform:translateX(var(--d))}}
+.post{animation:post 2s ease-in infinite}@keyframes post{0%{transform:translateX(-4px);opacity:0}18%{opacity:1}60%{transform:translateX(10px);opacity:1}100%{transform:translateX(46px);opacity:0}}
 .mv-read,.mv-web{animation:hops 3.4s ease-in-out infinite}.mv-search{animation:hops 1.7s ease-in-out infinite}
 .mv-edit,.mv-run,.mv-test,.mv-save{animation:hops 1.3s ease-in-out infinite}.mv-agent,.mv-other{animation:hops 4.2s ease-in-out infinite}
 @keyframes hops{0%,100%{transform:translate(0,0)}12%{transform:translate(2.5px,-5px)}25%{transform:translate(5px,0)}37%{transform:translate(7.5px,-5px)}50%{transform:translate(10px,0)}62%{transform:translate(7.5px,-5px)}75%{transform:translate(5px,0)}87%{transform:translate(2.5px,-5px)}}
@@ -6833,96 +6689,78 @@ const ROW_CSS = `<style>
 @keyframes wig{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
 .born{transform-box:fill-box;transform-origin:50% 100%;animation:born .5s cubic-bezier(.3,1.5,.5,1) both}
 @keyframes born{from{transform:scale(0);opacity:0}}
-.hop{animation:hop .5s ease-out both}@keyframes hop{40%{transform:translateY(-5px)}}
-.once,.once *{animation-iteration-count:2!important}
+.down{animation:down 1s ease-in-out both}
+@keyframes down{0%{transform:translate(0,-19px)}22%{transform:translate(4px,-22px)}45%{transform:translate(6px,-9px)}68%{transform:translate(3px,-13px)}100%{transform:translate(0,0)}}
+.fresh{animation:fresh .45s ease-out both}@keyframes fresh{from{opacity:0}}
 </style>`;
 
-const GRID = { feet: 26 };
-const CRAB = { w: 66, h: 44, x: 24, feetPad: 3 };
+const CARD_W = 520;
+const GRID = { w: 30, feet: 26 };
+const LANE = { crabX: 24, textX: 74 };
+const LINE_H = 19;
+const TITLE_Y = 14;
+const SIZE = { title: 13, line: 12.5, why: 11.5 };
+const PAD_BOTTOM = 7;
 const THOUGHT_DROP = 7;
-const REPORT = { sentences: 2, enough: 120 };
-const CODE_WORD = /^[\w-]*$/;
+const ACT_ROOM = 74;
+const TEXT_W = CARD_W - LANE.textX - 6;
+const MARK_GAP = 13;
+const text = (cls, at, size, said, weight = 400) => `<text class="${cls}" x="${at.x}" y="${at.y}" font-family="${FONT}" font-size="${size}" font-weight="${weight}">${xml(said)}</text>`;
+const stroke = (cls, d) => `<path class="${cls}" d="${d}" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+const DONE_MARK = stroke("i-ok", "M-3 0l2.2 2.2 4-4.4");
+const FAILED_MARK = stroke("i-danger", "M-2.6 -2.6l5.2 5.2M2.6 -2.6l-5.2 5.2");
 const wordsOf = (event) => event.why || event.plain || event.tool;
-function mergedLines(history) {
-  const lines = [];
-  for (const event of history) {
-    const text = wordsOf(event);
-    const last = lines.at(-1);
-    if (last?.text === text)
-      Object.assign(last, { count: last.count + 1, isError: last.isError || event.isError === true });
-    else
-      lines.push({ text, count: 1, isError: event.isError === true });
-  }
-  return lines;
+const pastLine = (event, y) => `<g transform="translate(${LANE.textX + 4},${y - 4})">${event.isError === true ? FAILED_MARK : DONE_MARK}</g>${text("m", { x: LANE.textX + MARK_GAP, y }, SIZE.line, fitText(wordsOf(event), SIZE.line, TEXT_W - MARK_GAP))}`;
+function liveLine(said, y, kind) {
+  const x = LANE.textX + MARK_GAP;
+  const fitted = fitText(said, SIZE.line, TEXT_W - MARK_GAP - ACT_ROOM);
+  return `<g class="fresh"><circle class="f-run live" cx="${LANE.textX + 4}" cy="${y - 4}" r="3"/>${text("t", { x, y }, SIZE.line, fitted)}${lineAct(kind, { x, y, width: textWidth(fitted, SIZE.line) })}</g>`;
 }
-function linesOf(run, hasResult) {
-  const merged = mergedLines(run.history ?? []);
-  const done = (line) => ({ text: doneOf(line.text, plainLang()), count: line.count, state: line.isError ? "failed" : "done" });
-  if (!isRunning(run))
-    return hasResult ? [] : merged.slice(-1).map(done);
-  const now = merged.at(-1);
-  if (now === undefined)
-    return [{ text: run.lastPlain || t().rowDoing[run.lastKind ?? "other"], count: 1, state: "live" }];
-  const before = merged.at(-2);
-  return [...before === undefined ? [] : [done(before)], { text: now.text, count: now.count, state: "live" }];
-}
-function whyOf(run, isPlanSaid) {
-  if (!isRunning(run))
-    return "";
-  const because = run.history?.at(-1)?.because;
-  if (because)
-    return because;
+function whyOf(run, event, isPlanSaid) {
+  if (event?.because)
+    return event.because;
   if (run.stepNote)
     return run.stepTotal ? `${t().rowStep(run.stepDone ?? 0, run.stepTotal)}: ${run.stepNote}` : run.stepNote;
   return run.planStep === undefined || isPlanSaid ? "" : t().rowPlan(run.planStep.at, run.planStep.of, run.planStep.subject);
-}
-const prose = (text) => text.replace(/```[\s\S]*?```/g, " ").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/^\s*(#+|[-*+]|\d+[.)]|>|\|)\s*/gm, "").replace(/[*_`|]+/g, "").replace(/\s+/g, " ").trim();
-function firstSentences(report) {
-  const sentences = prose(report).split(/(?<=[.!?…])\s+/u);
-  let said = "";
-  for (const sentence of sentences.slice(0, REPORT.sentences)) {
-    if (said.length >= REPORT.enough)
-      break;
-    said = said === "" ? sentence : `${said} ${sentence}`;
-  }
-  return said;
-}
-function resultOf(run) {
-  if (run.status === "done")
-    return run.answer ? firstSentences(run.answer) : t().rowEnded.done;
-  if (run.status !== "failed")
-    return "";
-  const reason = run.endReason === "aborted" ? t().aborted : CODE_WORD.test(run.endReason ?? "") ? "" : run.endReason;
-  return reason ? `${t().rowEnded.failed}: ${reason}` : t().rowEnded.failed;
 }
 function crabAt(run, stand) {
   const isWalking = stand.kind === "edit" || stand.kind === "run" || stand.kind === "test" || stand.kind === "save";
   const body = crab$4(0, -GRID.feet, { costume: costumeOf(run), look: lookOf(run), isWalking });
   const thought = stand.thought === "" ? "" : `<g transform="translate(0,${THOUGHT_DROP})">${bubble(stand.thought)}</g>`;
-  const who = `<g class="lift"><g class="wig"><g class="${isWalking || stand.kind === undefined ? "" : "br"}">${body}</g></g>${thought}</g>`;
-  const moving = `<g class="once${stand.kind === undefined ? "" : ` mv-${stand.kind}`}">${who}</g>`;
-  return `<g transform="translate(${CRAB.x},${CRAB.h - CRAB.feetPad})"><g class="${stand.arrival}">${moving}</g></g>`;
+  const who = `<g class="lift"><g class="wig"><g class="${isWalking ? "" : "br"}">${body}</g></g>${thought}</g>`;
+  const moving = stand.kind === undefined ? who : `<g class="mv-${stand.kind}">${who}</g>`;
+  return `<g transform="translate(${stand.x},${stand.feetY}) scale(${stand.scale})"><g class="${stand.arrival}">${moving}</g></g>`;
 }
-function crabPic(run) {
-  const isAtWork = isRunning(run);
+const card = (height, body) => paneSvg(CARD_W, height, SCENE_CSS + ROW_CSS + `<g class="who"><rect width="${CARD_W}" height="${height}" fill="transparent"/>${body}</g>`);
+function rowCrab(run, isPlanSaid = false) {
   const kind = run.lastKind ?? "other";
-  const isNew = (run.history ?? []).length <= 1;
-  const stand = isAtWork ? { thought: thoughtOf(kind), kind, arrival: isNew ? "born" : "hop" } : { thought: "", arrival: "" };
-  const body = `<g class="who"><rect width="${CRAB.w}" height="${CRAB.h}" fill="transparent"/>${crabAt(run, stand)}</g>`;
-  const said = isAtWork ? t().rowDoing[kind] : run.status === "failed" ? t().rowEnded.failed : t().rowEnded.done;
-  return { source: paneSvg(CRAB.w, CRAB.h, SCENE_CSS + ROW_CSS + body), alt: `${lookOf(run).name} · ${said}`, width: CRAB.w, height: CRAB.h };
+  const name = lookOf(run).name;
+  const history = run.history ?? [];
+  const now = history.at(-1);
+  const before = history.at(-2);
+  const nowY = TITLE_Y + (before === undefined ? 1 : 2) * LINE_H;
+  const doing = now === undefined ? run.lastPlain || t().rowDoing[kind] : wordsOf(now);
+  const why = whyOf(run, now, isPlanSaid);
+  const whyY = nowY + LINE_H - 3;
+  const lines = (before === undefined ? "" : pastLine(before, TITLE_Y + LINE_H)) + liveLine(doing, nowY, kind) + (why === "" ? "" : text("m", { x: LANE.textX + MARK_GAP, y: whyY }, SIZE.why, fitText(`↳ ${why}`, SIZE.why, TEXT_W - MARK_GAP)));
+  const height = Math.max(why === "" ? nowY : whyY, nowY + 4) + PAD_BOTTOM;
+  const title = text("t", { x: LANE.textX, y: TITLE_Y }, SIZE.title, fitText(`${name} · ${run.description}`, SIZE.title, TEXT_W), 600);
+  const stand = { x: LANE.crabX, feetY: nowY + 7, scale: 1, thought: thoughtOf(kind), kind, arrival: history.length <= 1 ? "born" : "down" };
+  return { source: card(height, title + lines + crabAt(run, stand)), alt: [name, run.description, doing, why].filter(Boolean).join(" · "), width: CARD_W, height };
 }
-function agentCard(run, opts = {}) {
-  const result = resultOf(run);
-  return {
-    name: lookOf(run).name,
-    task: opts.isTaskSaid === true ? "" : run.description,
-    lines: linesOf(run, result !== "" && run.status === "done" && run.answer !== undefined),
-    why: whyOf(run, opts.isPlanSaid === true),
-    result,
-    isFailed: run.status === "failed",
-    crab: crabPic(run)
-  };
+const BENCH = { slot: 104, h: 28, scale: 0.72, nameX: 30 };
+function benchCard(runs) {
+  const perRow = Math.floor(CARD_W / BENCH.slot);
+  const height = Math.ceil(runs.length / perRow) * BENCH.h;
+  const seats = runs.map((run, i) => {
+    const isDone = run.status === "done";
+    const at = { x: i % perRow * BENCH.slot, y: Math.floor(i / perRow) * BENCH.h };
+    const mark = `<g transform="translate(${BENCH.nameX + textWidth(lookOf(run).name, SIZE.line) + 9},${BENCH.h - 14})">${isDone ? DONE_MARK : FAILED_MARK}</g>`;
+    const seat = crabAt(run, { x: 2, feetY: BENCH.h - 3, scale: BENCH.scale, thought: "", arrival: "" });
+    return `<g transform="translate(${at.x},${at.y})"><title>${xml(`${lookOf(run).name} · ${run.description}`)}</title>${seat}${text(isDone ? "s" : "t", { x: BENCH.nameX, y: BENCH.h - 10 }, SIZE.line, lookOf(run).name, 600)}${mark}</g>`;
+  });
+  const alt = runs.map((run) => `${lookOf(run).name} · ${run.status === "done" ? t().rowEnded.done : t().rowEnded.failed}`).join(", ");
+  return { source: paneSvg(CARD_W, height, SCENE_CSS + ROW_CSS + seats.map((seat) => `<g class="who">${seat}</g>`).join("")), alt, width: CARD_W, height };
 }
 
 const OWN = new Set([TOOL, STEP_TOOL]);
@@ -6939,51 +6777,20 @@ function crewAt(list, rows, newest) {
 }
 const isOwnTool = (tool) => OWN.has(tool);
 const isQuietCall = (call) => isOwnTool(call.tool) && !call.isErrored && call.isInterrupted !== true;
-const MARK = { live: "●", done: "✓", failed: "✗" };
-const MARK_COLOR = { live: "claude", done: undefined, failed: "error" };
-const lineOf = (ui, line, key) => {
-  const { Text } = ui;
-  return h(Text, {
+const framed = (ui, key, pic) => {
+  const { Svg } = ui;
+  return h(Svg, {
     key,
-    dimColor: line.state === "done"
-  }, h(Text, {
-    color: MARK_COLOR[line.state]
-  }, `${MARK[line.state]} `), line.text, line.count > 1 ? h(Text, {
-    dimColor: true
-  }, ` ×${line.count}`) : null);
-};
-const cardOf = (ui, card, key) => {
-  const { Box, Svg, Text } = ui;
-  return h(Box, {
-    key,
-    flexDirection: "row",
-    columnGap: 1,
-    alignItems: "flex-start"
-  }, h(Svg, {
-    source: card.crab.source,
-    alt: card.crab.alt,
-    width: card.crab.width,
-    height: card.crab.height,
+    source: pic.source,
+    alt: pic.alt,
+    width: pic.width,
+    height: pic.height,
     isInteractive: true
-  }), h(Box, {
-    flexDirection: "column",
-    flexShrink: 1,
-    flexGrow: 1
-  }, h(Text, null, h(Text, {
-    weight: "semibold"
-  }, card.name), card.task === "" ? null : h(Text, {
-    dimColor: true
-  }, ` · ${card.task}`)), card.lines.map((line, i) => lineOf(ui, line, `line-${i}`)), card.why === "" ? null : h(Text, {
-    dimColor: true,
-    size: "footnote"
-  }, `↳ ${card.why}`), card.result === "" ? null : h(Text, {
-    color: card.isFailed ? "error" : undefined
-  }, card.isFailed ? `✗ ${card.result}` : `→ ${card.result}`)));
+  });
 };
-const crewOf = (ui, workers, row = "") => {
-  const atWork = workers.filter(isRunning);
-  const cards = [...atWork, ...workers.filter((worker) => !isRunning(worker))];
-  return cards.map((worker, i) => cardOf(ui, agentCard(worker, { isPlanSaid: isRunning(worker) && isSameStep(worker, atWork[i - 1]), isTaskSaid: row !== "" && worker.toolUseId === row }), `agent-${worker.id}`));
+const crewOf = (ui, workers) => {
+  const ended = workers.filter((worker) => !isRunning(worker));
+  return [...workers.filter(isRunning).map((worker, i, all) => framed(ui, `crab-${worker.id}`, rowCrab(worker, isSameStep(worker, all[i - 1])))), ...ended.length === 0 ? [] : [framed(ui, "crabs-ended", benchCard(ended))]];
 };
 const nothing = (ui) => {
   const { Box } = ui;
@@ -6998,10 +6805,9 @@ function onTranscript(on) {
       return next(e);
     const ui = $.ui.resolve(e);
     const { Box } = ui;
-    return pinned(e, h(Box, {
-      flexDirection: "column",
-      rowGap: 1
-    }, await next(e), crewOf(ui, crew, e.props.tool_use_id)));
+    return h(Box, {
+      flexDirection: "column"
+    }, await next(e), crewOf(ui, crew));
   });
   on("ui.render", { component: "AssistantMessage" }, async ($, e, next) => {
     const newest = await read($, crewRow);
@@ -7011,10 +6817,9 @@ function onTranscript(on) {
       return next(e);
     const ui = $.ui.resolve(e);
     const { Box } = ui;
-    return pinned(e, h(Box, {
-      flexDirection: "column",
-      rowGap: 1
-    }, await next(e), crewOf(ui, crew)));
+    return h(Box, {
+      flexDirection: "column"
+    }, await next(e), crewOf(ui, crew));
   });
   on("ui.render", { component: "ToolResult" }, async ($, e, next) => {
     if (!isQuietCall(e.props))
@@ -7031,10 +6836,9 @@ function onTranscript(on) {
       return next(e);
     const ui = $.ui.resolve(e);
     const { Box } = ui;
-    return pinned(e, h(Box, {
-      flexDirection: "column",
-      rowGap: 1
-    }, await next(e), crewOf(ui, workers)));
+    return h(Box, {
+      flexDirection: "column"
+    }, await next(e), crewOf(ui, workers));
   });
 }
 

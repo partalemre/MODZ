@@ -154,6 +154,7 @@ const EN = {
   nowOn: (k, name) => `now on edit ${k}: ${name}`,
   diffAlt: "Change: removed and added lines",
   editsAndFiles: (edits, files) => `${count(edits, "edit", "edits")} · ${count(files, "file", "files")}`,
+  hubLastTurn: (facts) => `last turn: ${facts}`,
   byCommands: (n) => `${count(n, "command", "commands")} in this turn may have changed files; those changes cannot be replayed.`,
   explaining: "explaining",
   planStep: (index, total) => `Plan step ${index}/${total}`,
@@ -226,6 +227,7 @@ const TR = {
   nowOn: (k, name) => `şu an ${k}. düzenleme: ${name}`,
   diffAlt: "Değişiklik: silinen ve eklenen satırlar",
   editsAndFiles: (edits, files) => `${edits} düzenleme · ${files} dosya`,
+  hubLastTurn: (facts) => `son tur: ${facts}`,
   byCommands: (n) => `Bu turda ${n} komut dosyaları değiştirmiş olabilir; bu değişiklikler tekrar oynatılamaz.`,
   explaining: "açıklanıyor",
   planStep: (index, total) => `Plan adımı ${index}/${total}`,
@@ -2040,7 +2042,7 @@ const HUB_PANE = "replay";
 function hubOf(replay) {
   if (replay === null || replay.steps.length === 0)
     return { detail: "", tone: "idle" };
-  return { detail: editFacts(replay.steps).title, tone: "ok" };
+  return { detail: words().hubLastTurn(editFacts(replay.steps).title), tone: "ok" };
 }
 function isOpenFor(value, pane) {
   return typeof value === "object" && value !== null && value.pane === pane;

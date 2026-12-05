@@ -131,7 +131,7 @@ export const en: Strings = {
     wrote: name => `${name} wrote`,
     aiWrote: name => `${name}'s AI wrote`,
   },
-  hubCrew: n => `${n} running`,
+  hubCrew: (running, ended) => `${running} ${running === 1 ? 'agent' : 'agents'} working${ended > 0 ? ` · ${ended} done` : ''}`,
   pct: n => `${n}%`,
   minutes: n => `${n} min`,
   seconds: n => `${n}s`,

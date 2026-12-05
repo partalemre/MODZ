@@ -94,7 +94,9 @@ async function busyHub($: any, on: any, surface: 'desktop' | 'terminal') {
   return { clock, ui: await $.ui.mount({ ...PANE, surface }) }
 }
 
-const alts = async (ui: any): Promise<string[]> => (await ui.findAll({ type: 'Svg' })).map((svg: any) => String(svg.props.alt))
+// Every Text as a person reads it, nested parts joined: "auth akışını incele · 4 dk · $0,31".
+const textOf = (node: any): string => (node.children ?? []).map((child: any) => (typeof child === 'string' ? child : textOf(child))).join('')
+const texts = async (ui: any): Promise<string[]> => (await ui.findAll({ type: 'Text' })).map(textOf)
 
 test('a card keeps its live lines when they are well formed, four at most, and drops the rest', () => {
   const lines = [{ label: 'a', since: 5, value: '$1' }, { label: '' }, 'x', { label: 'b', since: 'soon' }, { label: 'c' }, { label: 'd' }, { label: 'e' }]
@@ -111,38 +113,35 @@ test('a running time is told as short as a glance needs', () => {
   expect([4_000, 47_000, 4 * MINUTE + 30_000, 65 * MINUTE].map(elapsedText)).toEqual(['now', '40s', '4m', '1h 05m'])
 })
 
-test('what fails leads, then what waits, then what runs, then the usage; a quiet row stays below', () => {
+test('the plan step leads, then the agents, then what needs the person; the usage and a quiet row stay below', () => {
   setLang(undefined)
   const held: HubCard = { pane: 'checkpoints', detail: 'snapshot failed', tone: 'warn', at: 1 }
   const quiet: HubCard = { pane: 'skins', detail: 'tidemark', tone: 'idle', at: 1 }
   const rows = rowsOf({ 'savvy-progress': agents(START - 4 * MINUTE), 'test-badge': tests, checkpoint: held, 'hud-pro': usage, skins: quiet, 'plan-steps': plan }, () => 'listed')
   const now = nowOf(rows, START)
 
-  expect(now.map(item => item.row.entry.pane)).toEqual(['tests', 'checkpoints', 'agents', 'plan', 'usage'])
-  expect(now[2]?.lines).toEqual([{ label: 'auth akışını incele', value: '4m · $0,31' }, { label: 'testleri yaz', value: '4m' }, { label: 'hub dosyasını böl', value: '4m' }])
-  expect(now[2]?.more).toBe(2)
-  expect(now[3]?.lines).toEqual([{ label: 'register dosyasını böl', value: '' }])
+  expect(now.map(item => [item.row.entry.pane, item.needsYou])).toEqual([['plan', false], ['agents', false], ['tests', true], ['checkpoints', true]])
+  expect(now[1]?.lines).toEqual([{ label: 'auth akışını incele', value: '4m · $0,31' }, { label: 'testleri yaz', value: '4m' }, { label: 'hub dosyasını böl', value: '4m' }])
+  expect(now[1]?.more).toBe(2)
+  expect(now[0]?.lines).toEqual([{ label: 'register dosyasını böl', value: '' }])
 })
 
-test('desktop: the hub itself shows each running agent, the plan step, the failure and the usage', { timeoutMs: 20_000, plugins: reporters }, async ($: any, on: any) => {
+test('desktop: the top answers what happens now in Text: the plan step, each running agent, then what needs the person', { timeoutMs: 20_000, plugins: reporters }, async ($: any, on: any) => {
   const { ui } = await busyHub($, on, 'desktop')
-  const seen = await alts(ui)
+  const seen = await texts(ui)
 
-  expect(seen).toContain('auth akışını incele: 4 dk · $0,31')
-  expect(seen).toContain('testleri yaz: 4 dk')
-  expect(seen).toContain('+2 tane daha')
-  expect(seen).toContain('register dosyasını böl')
-  // The failure is the first row under "Şu an".
-  expect(seen.slice(1, 3)).toEqual(['Şu an', 'Testler: 41/42 geçti'])
+  for (const line of ['register dosyasını böl', 'auth akışını incele · 4 dk · $0,31', 'testleri yaz · 4 dk', '+2 tane daha', '41/42 geçti']) expect(seen).toContain(line)
+  const order = ['Şu an', 'register dosyasını böl', 'auth akışını incele · 4 dk · $0,31', 'Seni bekleyenler', '41/42 geçti'].map(line => seen.indexOf(line))
+  expect([...order].sort((a, b) => a - b)).toEqual(order)
 })
 
-const LIFTED = { Testler: 'tests', Ajanlar: 'agents', Plan: 'plan', Kullanım: 'usage' }
+const LIFTED = { Testler: 'tests', Ajanlar: 'agents', Plan: 'plan' }
 
 for (const surface of ['desktop', 'terminal'] as const) {
   test(`${surface}: a row lifted into "Şu an" is that row, moved: no name is drawn twice, and it keeps its own press`, { timeoutMs: 20_000, plugins: reporters }, async ($: any, on: any) => {
     const { ui } = await busyHub($, on, surface)
     const names = surface === 'desktop'
-      ? (await alts(ui)).map(alt => alt.split(':')[0])
+      ? (await ui.findAll({ type: 'Button' })).map((button: any) => String(button.props.label))
       : (await ui.findAll({ type: 'Text' })).map((text: any) => String(text.children?.[0]))
 
     for (const [title, pane] of Object.entries(LIFTED)) {
@@ -157,12 +156,12 @@ test('a section whose every row stands in "Şu an" has no heading left', { timeo
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
   await say($, 'tests', { pane: 'tests', detail: '42/42 geçti', tone: 'ok', at: 1 })
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  expect(await alts(ui)).toContain('Güvence')
+  expect(await texts(ui)).toContain('Güvence')
 
   await say($, 'tests', tests)
-  const seen = await alts(ui)
+  const seen = await texts(ui)
   expect(seen).not.toContain('Güvence')
-  expect(seen).toContain('Testler: 41/42 geçti')
+  expect(seen).toContain('41/42 geçti')
 })
 
 test('a meter mod hosted in the Usage pane has no row of its own, card or no card', { timeoutMs: 20_000, plugins: reporters }, async ($: any, on: any) => {
@@ -185,27 +184,21 @@ test('a meter mod hosted in the Usage pane has no row of its own, card or no car
   expect(await ui.find({ key: 'open-usage' })).toBeDefined()
 })
 
-test('desktop: a press on a live line opens its mod\'s pane for the detail', { timeoutMs: 20_000, plugins: reporters }, async ($: any, on: any) => {
-  const asked: unknown[] = []
+test('desktop: a press on a lifted row\'s name opens its page; a running line is text to read, not a press', { timeoutMs: 20_000, plugins: reporters }, async ($: any, on: any) => {
   const staged: unknown[] = []
-  on('state.set', { plugin: 'modz', key: 'open' }, (_: unknown, e: any, next: any) => {
-    asked.push(e.value?.pane)
-
-    return next(e)
-  })
   on('state.set', { plugin: 'modz', key: 'stage' }, (_: unknown, e: any, next: any) => {
     staged.push(e.value?.pane)
 
     return next(e)
   })
   const { ui } = await busyHub($, on, 'desktop')
+  expect(await ui.find({ key: 'now-open-agents-1' })).toBeUndefined()
 
-  await ui.press({ key: 'now-open-agents-1' })
+  await ui.press({ key: 'open-agents' })
   await ui.press({ key: 'modz-home' })
   await ui.press({ key: 'open-plan' })
 
-  // The Agents and Plan pages are drawn by the hub in its own pane (hooks/pages/): their mods are not asked for a pane.
-  expect(asked).toEqual([])
+  // The Agents and Plan pages are drawn by the hub in its own pane (hooks/pages/).
   expect(staged.slice(-3)).toEqual(['agents', 'modz', 'plan'])
 })
 
@@ -236,16 +229,18 @@ test('a running time moves on the hub\'s own beat, one write of its own per beat
   expect([seen.draws, writes]).toEqual([quietDraws, quietWrites])
 
   await say($, 'agents', agents(START + 2 * MINUTE))
-  expect(await alts(ui)).toContain('testleri yaz: şimdi')
+  expect(await texts(ui)).toContain('testleri yaz · şimdi')
   const [busyDraws, busyWrites] = [seen.draws, writes]
   await clock.advance(3 * MINUTE)
 
   expect(seen.draws).toBeGreaterThan(busyDraws)
-  expect(await alts(ui)).toContain('testleri yaz: 3 dk')
+  expect(await texts(ui)).toContain('testleri yaz · 3 dk')
   // The beat writes the hub's own value, so only the hub redraws; no other state moves.
   expect(writes - busyWrites).toBe((3 * MINUTE) / BEAT_MS)
 
   // Behind a mod's pane the hub tells nothing, so the beat draws nothing.
+  // The hub's own upkeep rows wait in a folded section.
+  await ui.press({ key: 'fold-upkeep' })
   await ui.press({ key: 'open-modz-mods' })
   const awayDraws = seen.draws
   await clock.advance(2 * MINUTE)
@@ -254,7 +249,7 @@ test('a running time moves on the hub\'s own beat, one write of its own per beat
 
   // The agents are done: the card comes without lines and the beat stops.
   await say($, 'agents', { pane: 'agents', detail: '', tone: 'idle', at: 2 })
-  expect(await alts(ui)).not.toContain('testleri yaz: 3 dk')
+  expect(await texts(ui)).not.toContain('testleri yaz · 3 dk')
   const restDraws = seen.draws
   await clock.advance(2 * MINUTE)
   expect(seen.draws).toBe(restDraws)
@@ -265,13 +260,9 @@ test('with only the hub installed it says so and leads to the install lines', { 
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
 
-  expect(await ui.find({ type: 'Text', text: /Yalnızca ana panel kurulu/ })).toBeDefined()
-  // On the desktop the way there is a row like the others: a drawing under a blank plain button, no pill of its own.
-  const press = await ui.find({ key: 'add-mods' })
-  expect(press.props).toMatchObject({ plain: true })
-  expect(press.props.variant).toBeUndefined()
-  expect(press.props.label).toMatch(/^\u3164+$/)
-  expect(await alts(ui)).toContain('Mod ekle')
+  expect(await ui.find({ type: 'Text', text: /Şimdilik yalnız bu panel kurulu/ })).toBeDefined()
+  // A real button that says where it leads, the same label on every draw.
+  expect((await ui.find({ key: 'add-mods' }))?.props).toMatchObject({ label: 'Kurulacak modları gör', variant: 'primary' })
   await ui.press({ key: 'add-mods' })
   expect(world.up).toEqual(['modz'])
 })

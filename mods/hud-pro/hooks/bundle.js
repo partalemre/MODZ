@@ -27,13 +27,9 @@ const LONG = {
   en: { five_hour: "5-hour allowance", seven_day: "weekly allowance", spend_limit: "spend limit", context: "chat memory" },
   tr: { five_hour: "5 saatlik hak", seven_day: "haftalık hak", spend_limit: "harcama sınırı", context: "sohbet hafızası" }
 };
-const CARD = {
-  en: { five_hour: "5-hour", seven_day: "weekly", spend_limit: "spend", context: "memory" },
-  tr: { five_hour: "5 saatlik", seven_day: "haftalık", spend_limit: "harcama", context: "hafıza" }
-};
 const shortLabels = () => pick(SHORT);
-const cardLabels = () => pick(CARD);
 const longLabels = () => pick(LONG);
+const usedWord = () => pick({ en: "used", tr: "kullanıldı" });
 const UNITS = {
   en: { decimalMark: ".", percent: (rounded) => `${rounded}%`, full: "full", day: "d", hour: "h", minute: "m", billion: "B" },
   tr: { decimalMark: ",", percent: (rounded) => `%${rounded}`, full: "dolu", day: "g", hour: "sa", minute: "dk", billion: "Mr" }
@@ -278,7 +274,7 @@ function hubTone(fivePercent) {
 }
 function hubOf(usage) {
   const gauges = HUB_GAUGES.flatMap((id) => usage?.gauges.filter((gauge) => gauge.id === id) ?? []);
-  const detail = gauges.map((gauge) => `${cardLabels()[gauge.id] ?? gauge.id.replace(/_/g, " ")} ${valueText(gauge.percent)}`).join(" · ");
+  const detail = gauges.map((gauge) => `${longLabels()[gauge.id] ?? gauge.id.replace(/_/g, " ")} ${valueText(gauge.percent)} ${usedWord()}`).join(" · ");
   const five = gauges.find((gauge) => gauge.id === FIVE_HOUR)?.percent ?? 0;
   return { detail, tone: hubTone(five) };
 }

@@ -217,9 +217,9 @@ const EN$1 = {
   costSession: (n) => `session ${n}`,
   hubLive: (touched, edited) => edited > 0 ? `${edited} changed this turn` : `${files(touched)} read this turn`,
   hubEditedLast: (n) => `${files(n)} edited last turn`,
-  hubNoRepo: "no version history",
+  hubNoRepo: "no file changed yet",
   hubUncommitted: (n) => `${count$1(n, "unsaved change", "unsaved changes")}`,
-  hubCommit: "new version saved · all saved",
+  hubCommit: "latest changes saved",
   hubClean: "all saved"
 };
 const TR$1 = {
@@ -296,11 +296,11 @@ const TR$1 = {
   costTurn: ["Bu turda okunanlar ", " token"],
   costNone: "Bu turda okuma yok",
   costSession: (n) => `oturum ${n}`,
-  hubLive: (touched, edited) => edited > 0 ? `${edited} dosya değişti` : `${touched} dosya okundu`,
-  hubEditedLast: (n) => `son tur ${n} dosya düzenlendi`,
-  hubNoRepo: "sürüm geçmişi yok",
+  hubLive: (touched, edited) => edited > 0 ? `bu turda ${edited} dosya değişti` : `bu turda ${touched} dosya okundu`,
+  hubEditedLast: (n) => `son turda ${n} dosya değişti`,
+  hubNoRepo: "henüz dosya değişmedi",
   hubUncommitted: (n) => `${n} değişiklik kaydedilmedi`,
-  hubCommit: "yeni sürüm kaydedildi · hepsi kayıtlı",
+  hubCommit: "son değişiklikler kaydedildi",
   hubClean: "hepsi kayıtlı"
 };
 const words = () => pick({ en: EN$1, tr: TR$1 });

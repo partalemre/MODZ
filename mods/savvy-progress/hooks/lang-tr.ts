@@ -148,7 +148,7 @@ export const tr: Strings = {
     wrote: name => `${name} yazdı`,
     aiWrote: name => `${name} adlı kişinin yapay zekâsı yazdı`,
   },
-  hubCrew: n => `${n} ajan`,
+  hubCrew: (running, ended) => `${running} ajan çalışıyor${ended > 0 ? ` · ${ended} bitti` : ''}`,
   pct: n => `%${n}`,
   minutes: n => `${n} dk`,
   seconds: n => `${n} sn`,

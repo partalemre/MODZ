@@ -144,7 +144,7 @@ test('Turkish: the card and the hub line speak Turkish', { plugins: [modz] }, as
   const band = await $.ui.mount(bandOf('terminal'))
   expect(await band.find({ text: 'Sohbetin hafızası %82 dolu' })).toBeDefined()
   expect(await band.find({ type: 'Button', text: 'Temiz bir sohbete devret' })).toBeDefined()
-  expect((await hubCardOf($)).detail).toBe('Hafıza %82')
+  expect((await hubCardOf($)).detail).toBe('sohbet hafızası %82 dolu')
 })
 
 const plan = {

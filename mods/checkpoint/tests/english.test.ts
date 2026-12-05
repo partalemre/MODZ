@@ -81,5 +81,5 @@ test('/checkpoint off says so in English', async ($: any, on: any) => {
 test('the hub line counts checkpoints and carries no age that would go stale', () => {
   setLang('en')
   const entries = Array.from({ length: 13 }, (_, i) => ({ ref: `r${i}`, commit: `c${i}`, at: 0, label: 'x' }))
-  expect(hubOf(entries).detail).toBe('13 saved')
+  expect(hubOf(entries).detail).toBe('13 restore points')
 })

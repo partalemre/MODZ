@@ -1,7 +1,7 @@
 // What a mod reports to the MODZ hub, and what the hub asks a mod to open (DESIGN.md §9).
 export type HubTone = 'idle' | 'live' | 'ok' | 'warn' | 'bad'
 
-export type HubSection = 'work' | 'safety' | 'meter'
+export type HubSection = 'work' | 'safety' | 'meter' | 'upkeep'
 
 // One line of what a mod has running, drawn under its row in the hub's "Now" area: `label` says what runs (an
 // agent's task, the plan's current step), `since` when it began in ms (the hub draws the elapsed time itself, so a
@@ -66,7 +66,7 @@ declare module 'claude-code' {
   interface PluginState {
     // `isOn` is true while the hub runs: a mod's pane then draws its "← MODZ" button (kit/home.tsx). `unanswered`
     // names the pane of a row whose mod did not put it up when asked.
-    modz: { open: ModzOpen; stage: ModzStage; cards: Record<string, HubCard>; layout: HubLayout; isEditing: boolean; isOn: boolean; unanswered: string | null; beat: number; drawn: readonly string[]; act: ModzAct; links: Links | null; weights: Weights | null; updates: Updates | null }
+    modz: { open: ModzOpen; stage: ModzStage; cards: Record<string, HubCard>; layout: HubLayout; isEditing: boolean; isUpkeepOpen: boolean; isOn: boolean; unanswered: string | null; beat: number; drawn: readonly string[]; act: ModzAct; links: Links | null; weights: Weights | null; updates: Updates | null }
     // Each listed mod's own hub line (hooks/hub.ts BASES), which the hub listens for and keeps.
     // The agents page the hub draws itself (hooks/pages/agents.tsx) reads what savvy-progress keeps.
     'savvy-progress': { hub: HubCard; home: ModzHome; shown: ModzStage; agents: unknown; flow: unknown; job: unknown; tasks: unknown; panel: unknown; limit: unknown; types: unknown; crab: unknown; chats: unknown }

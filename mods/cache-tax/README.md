@@ -57,6 +57,7 @@ This mod calls the model. Each keepwarm ping is a real request: it bills a cache
 - The cold or warm state is an estimate from a one-hour clock, not a live check of the server's cache.
 - The refusal's token count is an upper bound: the engine's context figure includes the last response's output.
 - A ping that reads warm only proves the cache was warm then. Changes to the prompt prefix can invalidate the cache regardless of time.
+- One window sends at most 12 refreshes, about ten hours of break at the 50-minute pace: a longer window (`/keepwarm always 24h`, up to 168h) stops there and says so. `/keepwarm` starts another.
 - The cold-write tally is per session, held in memory, and `/clear` empties it.
 - Claude Code must stay running. Mods need Claude Code 2.1.287 or later.
 - If the separate hook version (`cache-tax@claude-code-hooks`) is installed too, cold sends are guarded twice. The mod says so once at session start; keep one.

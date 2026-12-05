@@ -1821,7 +1821,7 @@ const TR = {
   hide: "Listeden çıkar",
   showHidden: "Gizlileri göster",
   hiddenCount: (count) => `${count} gizli`,
-  other: (folders, tokens) => `${folders} başka klasör, ${tokens} kelime parçası: sürüm geçmişi ya da plan yok`,
+  other: (folders, tokens) => `${folders} başka klasör, ${tokens} token: sürüm geçmişi ya da plan yok`,
   mapHint: "Ayrıntı için bir sütunun üstüne gel",
   mapAlt: "Her sütun bir proje; doluluk yüzdesi.",
   noPercentShort: "sayı yok",

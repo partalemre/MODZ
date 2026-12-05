@@ -2420,14 +2420,13 @@ function firstRunRow(ui, view, pen) {
 }
 
 const BLANK = "ㅤ";
-const CELL_PX = 11.9;
 const BUTTON_PX$1 = 28;
-const RUN_SPAN = 2;
-const LINE_SPAN = "400%";
+const RUN_CELLS = 220;
+const RUN$1 = BLANK.repeat(RUN_CELLS);
+const LINE_COLS = 320;
 function PressCover(ui, o) {
   const { Box, Button } = ui;
   const lines = Math.max(1, Math.floor(o.height / (BUTTON_PX$1 * 2)));
-  const label = BLANK.repeat(Math.ceil(o.width * RUN_SPAN / CELL_PX));
   const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
   return h(Box, {
     position: "absolute",
@@ -2441,12 +2440,12 @@ function PressCover(ui, o) {
   }, Array.from({ length: lines }, (_, i) => h(Box, {
     key: `${o.key}~line${i}`,
     flexDirection: "row",
-    width: LINE_SPAN,
+    width: LINE_COLS,
     marginLeft: -1,
     flexShrink: 0
   }, h(Button, {
     key: i === 0 ? o.key : `${o.key}~${i}`,
-    label,
+    label: RUN$1,
     plain: true,
     ...i === 0 ? hotkey : {},
     onPress: o.onPress
@@ -3722,7 +3721,7 @@ function visibleRows(t) {
   walk(t.root, 0);
   return rows;
 }
-function stamp$1(ms, now = Date.now()) {
+function stamp$2(ms, now = Date.now()) {
   if (!ms)
     return "";
   const d = new Date(ms);
@@ -3950,7 +3949,7 @@ function shaParts(input) {
   const branch = input.branch ? [{ text: `${sha.length ? " · " : ""}${words$4().onBranch(input.branch)}`, cls: "lo" }] : [];
   return [...sha, ...branch];
 }
-const quiet = (label, lead, sub) => ({
+const quiet$1 = (label, lead, sub) => ({
   label,
   title: { lead, name: "", tail: "" },
   sub: [{ text: sub, cls: "mid" }]
@@ -3978,7 +3977,7 @@ function doneHero(input) {
     const sub = [{ text: names(turn.touches), cls: "mid" }];
     return { label: w.done, title: { lead: w.readN(reads), name: "", tail: "" }, sub };
   }
-  return quiet(w.done, w.untouched, w.untouchedSub);
+  return quiet$1(w.done, w.untouched, w.untouchedSub);
 }
 function runningHero(input) {
   const { turn } = input;
@@ -3990,14 +3989,14 @@ function runningHero(input) {
     const sub = input.branch ? [{ text: w.toBranch(input.branch), cls: "mid" }] : [];
     return { label: w.now, title: { lead: w.committing, name: "", tail: "" }, sub };
   }
-  return quiet(w.now, w.thinking, tally(turn));
+  return quiet$1(w.now, w.thinking, tally(turn));
 }
 function heroOf(input) {
   const { turn } = input;
   if (turn.isRunning)
     return { ...runningHero(input), isLive: true };
   if (!turn.hasRun)
-    return quiet(words$4().now, words$4().waiting, words$4().waitingSub);
+    return quiet$1(words$4().now, words$4().waiting, words$4().waitingSub);
   return doneHero(input);
 }
 const heroText = (h) => `${h.title.lead}${h.title.name}${h.title.tail}`;
@@ -4204,7 +4203,7 @@ function metaOf$2(ctx, r) {
       return n.id in t.dirSizes ? formatSize(t.dirSizes[n.id] ?? -1) : "…";
     return n.kind === "file" || n.kind === "link" && n.size > 0 ? formatSize(n.size) : "";
   }
-  return t.diff[n.id] || n.kind !== "file" ? "" : stamp$1(n.mtime, ctx.now);
+  return t.diff[n.id] || n.kind !== "file" ? "" : stamp$2(n.mtime, ctx.now);
 }
 const fit$3 = (name, cols) => name.length > cols ? name.slice(0, Math.max(1, cols - 1)) + "…" : name;
 function gitColorOf(status, theme) {
@@ -6625,7 +6624,7 @@ const tierWordOf = (a) => savvyTierOf(a.type) ?? (effortTierOf(a.effort) ? effor
 const plannedTierOf = (tier) => Object.hasOwn(TIER_MODEL, tier) ? tier : "other";
 
 const INK = "#1F1E1D";
-const stamp = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => [...row].forEach((ch, dx) => map[ch] && f([x + dx, y + dy, 1, 1], map[ch] ?? "", cls)));
+const stamp$1 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => [...row].forEach((ch, dx) => map[ch] && f([x + dx, y + dy, 1, 1], map[ch] ?? "", cls)));
 const eyesOf = (f, kind) => {
   const isWide = kind === "wide";
   const isTall = kind === "tall";
@@ -6694,35 +6693,35 @@ const COSTUMES = {
   },
   heavy: (f, t, look) => {
     crabBody(f, { front: -4, cls: "it" }, look);
-    stamp(f, { x: 6, y: 3, rows: ["......bbbbbb......", "....bbcbbcbbbb....", "...bbbbbbbbbbbb...", "..bcbbcbbcbbcbbb..", ".bbbbbbbbbbbbbbbb.", "dddddddddddddddddd"], map: { b: "#7A4A26", c: "#A0703F", d: "#5A3519" } });
+    stamp$1(f, { x: 6, y: 3, rows: ["......bbbbbb......", "....bbcbbcbbbb....", "...bbbbbbbbbbbb...", "..bcbbcbbcbbcbbb..", ".bbbbbbbbbbbbbbbb.", "dddddddddddddddddd"], map: { b: "#7A4A26", c: "#A0703F", d: "#5A3519" } });
     f([6, 9, 18, 1], t);
-    stamp(f, { x: 23, y: 1, rows: [".kkk.", "k...k", "k...k", "k...k", ".kkk."], map: { k: "#3A3A3C" }, cls: "it" });
+    stamp$1(f, { x: 23, y: 1, rows: [".kkk.", "k...k", "k...k", "k...k", ".kkk."], map: { k: "#3A3A3C" }, cls: "it" });
     f([24, 2, 3, 3], "rgba(169,214,245,.7)", "it");
     f([25, 6, 1, 4], "#7A4A26", "it");
     f([24, 2, 1, 1], "#fff", "gl");
   },
   careful: (f, t, look) => {
     crabBody(f, {}, look);
-    stamp(f, { x: 6, y: 4, rows: [".....yyyyyyyy.....", "...yyyyyhhyyyyy...", "..yyyyyyhhyyyyyy..", "..yyyyyyhhyyyyyy..", ".yyyyyyyhhyyyyyyy.", "dddddddddddddddddd"], map: { y: "#F5C542", h: "#FBE08A", d: "#C99A1E" } });
+    stamp$1(f, { x: 6, y: 4, rows: [".....yyyyyyyy.....", "...yyyyyhhyyyyy...", "..yyyyyyhhyyyyyy..", "..yyyyyyhhyyyyyy..", ".yyyyyyyhhyyyyyyy.", "dddddddddddddddddd"], map: { y: "#F5C542", h: "#FBE08A", d: "#C99A1E" } });
     f([13, 5, 4, 2], t);
-    stamp(f, { x: 0, y: 10, rows: [".s.s", "sss.", ".s..", ".s.."], map: { s: "#8E929A" }, cls: "it" });
+    stamp$1(f, { x: 0, y: 10, rows: [".s.s", "sss.", ".s..", ".s.."], map: { s: "#8E929A" }, cls: "it" });
   },
   medium: (f, t, look) => {
     crabBody(f, { front: -4, cls: "pan" }, look);
-    stamp(f, { x: 6, y: 0, rows: ["........lll.......", ".......lllll......", ".wwwwgwwwwwwgwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwgwwwwwggwwwww", ".wwwwgwwwwwggwwwww", ".dddbbbbbbbbbbbbb.", ".dddbbbbbbbbbbbbb.", ".dddbbbbbbbbbbbbb."], map: { w: "#F4F3EE", l: "#F7F6F2", g: "#D2D1C8", b: t, d: "#B45F43" } });
+    stamp$1(f, { x: 6, y: 0, rows: ["........lll.......", ".......lllll......", ".wwwwgwwwwwwgwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwgwwwwwggwwwww", ".wwwwgwwwwwggwwwww", ".dddbbbbbbbbbbbbb.", ".dddbbbbbbbbbbbbb.", ".dddbbbbbbbbbbbbb."], map: { w: "#F4F3EE", l: "#F7F6F2", g: "#D2D1C8", b: t, d: "#B45F43" } });
     f([22, 8, 7, 2], "#4A4A48", "pan");
     f([26, 10, 1, 1], "#4A4A48", "pan");
     f([24, 7, 3, 1], "#F5B731", "egg");
   },
   light: (f, t, look) => {
     crabBody(f, { front: -4 }, look);
-    stamp(f, { x: 6, y: 5, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".kkkkkkkkkkkkkkkkr"], map: { r: t, w: "#F8F6F1", k: INK } });
+    stamp$1(f, { x: 6, y: 5, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".kkkkkkkkkkkkkkkkr"], map: { r: t, w: "#F8F6F1", k: INK } });
     f([25, 1, 1, 9], "#8E929A");
-    stamp(f, { x: 26, y: 1, rows: ["wkwk", "kwkw", "wkwk"], map: { w: "#F8F6F1", k: INK }, cls: "flag" });
+    stamp$1(f, { x: 26, y: 1, rows: ["wkwk", "kwkw", "wkwk"], map: { w: "#F8F6F1", k: INK }, cls: "flag" });
   },
   explore: (f, _t, look) => {
     crabBody(f, {}, look);
-    stamp(f, { x: 5, y: 3, rows: [".kk..............kk.", ".kkk....kkkk....kkk.", "..kkkkkkkwwkkkkkkk..", "..kkkkkkkkkkkkkkkk..", ".gggggggggggggggggg."], map: { k: "#55514C", w: "#F8F6F1", g: "#F5C542" } });
+    stamp$1(f, { x: 5, y: 3, rows: [".kk..............kk.", ".kkk....kkkk....kkk.", "..kkkkkkkwwkkkkkkk..", "..kkkkkkkkkkkkkkkk..", ".gggggggggggggggggg."], map: { k: "#55514C", w: "#F8F6F1", g: "#F5C542" } });
     f([7, 11, 11, 1], INK);
     f([18, 11, 4, 3], INK);
     f([27, 6, 1, 9], "#C9CCD2", "it");
@@ -6731,7 +6730,7 @@ const COSTUMES = {
   other: (f, _t, look) => crabBody(f, {}, look),
   mate: (f, _t, look) => {
     crabBody(f, {}, look);
-    stamp(f, { x: 7, y: 3, rows: [".......ww.......", "......wwww......", "....bbbbbbbb....", "..bbbbbbbbbbbb..", ".bbbbbbbbbbbbbb.", ".bbbbbbbbbbbbbb.", "rrrrrrrrrrrrrrrr"], map: { w: "#F4F3EE", b: "#3E8E7E", r: "#2E6B5F" } });
+    stamp$1(f, { x: 7, y: 3, rows: [".......ww.......", "......wwww......", "....bbbbbbbb....", "..bbbbbbbbbbbb..", ".bbbbbbbbbbbbbb.", ".bbbbbbbbbbbbbb.", "rrrrrrrrrrrrrrrr"], map: { w: "#F4F3EE", b: "#3E8E7E", r: "#2E6B5F" } });
   }
 };
 const FACES$1 = {
@@ -9740,7 +9739,7 @@ function fileRow(path, frame) {
   const y = frame.top + 3;
   return `${fileBadge$1(frame.x, y, path)}<text x="${nameX}" y="${y + 12}" class="label"><tspan class="lo">${escape$1(kept)}</tspan><tspan class="hi">${escape$1(name)}</tspan></text>`;
 }
-function lines(texts, at) {
+function lines$1(texts, at) {
   return texts.map((line, n) => `<text x="${at.x}" y="${at.top + 13 + n * LINE$2}" class="${at.cls}">${escape$1(line)}</text>`).join("");
 }
 function filesBlock(files, frame) {
@@ -9754,7 +9753,7 @@ function agentBlock(agent, frame) {
   const texts = wrap(`${agent} · ${words$2().running}`, { width: frame.width - AGENT_INDENT, size: META_SIZE$1, maxLines: LINES_MAX });
   const at = { cx: frame.x + AGENT_DOT.dx, cy: frame.top + AGENT_DOT.dy, r: AGENT_DOT.r };
   const dot = `<circle cx="${at.cx}" cy="${at.cy}" r="${at.r}" class="f-edit breathe"/>`;
-  return { svg: dot + lines(texts, { x: frame.x + AGENT_INDENT, top: frame.top, cls: "label mid" }), height: texts.length * LINE$2 };
+  return { svg: dot + lines$1(texts, { x: frame.x + AGENT_INDENT, top: frame.top, cls: "label mid" }), height: texts.length * LINE$2 };
 }
 function detailBlock(details, frame) {
   const parts = [];
@@ -9765,7 +9764,7 @@ function detailBlock(details, frame) {
   };
   if (details.meta !== "") {
     const texts = wrap(details.meta, { width: frame.width, size: META_SIZE$1, maxLines: LINES_MAX });
-    push({ svg: lines(texts, { x: frame.x, top, cls: "label lo" }), height: texts.length * LINE$2 + 2 });
+    push({ svg: lines$1(texts, { x: frame.x, top, cls: "label lo" }), height: texts.length * LINE$2 + 2 });
   }
   if (details.files.length > 0)
     push(filesBlock(details.files, { ...frame, top }));
@@ -13063,7 +13062,7 @@ function nameOf(input) {
   const name = field === "pattern" || field === "query" ? `“${value}”` : value.split("/").filter(Boolean).at(-1) ?? value;
   return name.length > NAME_MAX ? `${name.slice(0, NAME_MAX - 1)}…` : name;
 }
-function fileOf(input) {
+function fileOf$1(input) {
   const fields = typeof input === "object" && input !== null ? input : {};
   const path = fields.file_path ?? fields.notebook_path;
   if (typeof path !== "string" || !path.startsWith("/"))
@@ -13075,7 +13074,7 @@ const toldOf = (call, lang) => ({
   why: purposeOf(call.input),
   said: plainCall(call.tool, call.input, lang),
   name: nameOf(call.input),
-  file: fileOf(call.input),
+  file: fileOf$1(call.input),
   state: stateOf(call)
 });
 const keyOf = (told) => {
@@ -13129,7 +13128,7 @@ function endOf(state) {
   return state === "stopped" ? `${MARK.stopped} ${words.stopped}` : MARK[state];
 }
 function stepOfCall(call) {
-  const file = fileOf(call.input);
+  const file = fileOf$1(call.input);
   return { kind: kindOf$1(call.tool, call.input), text: plainCall(call.tool, call.input, lang$1()), note: "", count: 1, state: stateOf(call), files: file === undefined ? [] : [file] };
 }
 function iconOf(draw, step) {
@@ -13271,6 +13270,52 @@ function wirePlainRows(on, options) {
     const trail = e.props.isExpanded ? [] : groupTrail(draw, e.props.calls);
     return trail.length === 0 ? row : under(draw, row, trail);
   }).catch(($, e, next) => next(e));
+}
+
+const KEPT = 200;
+const lines = [];
+let file;
+const stamp = (ms) => new Date(ms).toISOString();
+async function fileOf($) {
+  const disk = diskOf($);
+  const dir = await disk.env.configDir().catch(() => {
+    return;
+  }) ?? `${await homeOf$1(disk)}/.claude`;
+  const id = await $.session.id().catch(() => {
+    return;
+  });
+  return id === undefined ? undefined : `${dir}/modz-presses/${id}.log`;
+}
+async function note($, line) {
+  lines.push(line);
+  if (lines.length > KEPT)
+    lines.splice(0, lines.length - KEPT);
+  file ??= fileOf($);
+  const path = await file;
+  if (path !== undefined)
+    await $.fs.write(path, `${lines.join(`
+`)}
+`);
+}
+const quiet = ($) => (cause) => $.ui.log(`modz: the press record could not be written: ${String(cause)}`, { to: "debug" });
+function wirePressLog(on) {
+  on("session.start", async ($, e, next) => {
+    const started = await next(e);
+    await note($, `${stamp(await $.clock.now())} engine up`).catch(quiet($));
+    return started;
+  }).catch(($, e, next) => next(e));
+  on("ui.press", { plugin: "*" }, async ($, e, next) => {
+    const at = await $.clock.now();
+    const line = (end) => note($, `${stamp(at)} ${e.plugin} ${e.element} @${e.component} ${end}`).catch(quiet($));
+    try {
+      const pressed = await next(e);
+      line(`ok ${await $.clock.now() - at}ms`);
+      return pressed;
+    } catch (cause) {
+      line(`failed: ${String(cause).slice(0, 200)}`);
+      throw cause;
+    }
+  });
 }
 
 const ANSWER_MS = 1500;
@@ -13560,6 +13605,7 @@ const register = (on, options) => {
   footerHooks(on);
   wireLanguageKeeper(on, options);
   wirePlainRows(on, options);
+  wirePressLog(on);
 };
 
 export { register };

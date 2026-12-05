@@ -2720,14 +2720,13 @@ function sessionRowSvg(row, look) {
 }
 
 const BLANK = "ㅤ";
-const CELL_PX = 11.9;
 const BUTTON_PX = 28;
-const RUN_SPAN = 2;
-const LINE_SPAN = "400%";
+const RUN_CELLS = 220;
+const RUN = BLANK.repeat(RUN_CELLS);
+const LINE_COLS = 320;
 function PressCover(ui, o) {
   const { Box, Button } = ui;
   const lines = Math.max(1, Math.floor(o.height / (BUTTON_PX * 2)));
-  const label = BLANK.repeat(Math.ceil(o.width * RUN_SPAN / CELL_PX));
   const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
   return h(Box, {
     position: "absolute",
@@ -2741,12 +2740,12 @@ function PressCover(ui, o) {
   }, Array.from({ length: lines }, (_, i) => h(Box, {
     key: `${o.key}~line${i}`,
     flexDirection: "row",
-    width: LINE_SPAN,
+    width: LINE_COLS,
     marginLeft: -1,
     flexShrink: 0
   }, h(Button, {
     key: i === 0 ? o.key : `${o.key}~${i}`,
-    label,
+    label: RUN,
     plain: true,
     ...i === 0 ? hotkey : {},
     onPress: o.onPress

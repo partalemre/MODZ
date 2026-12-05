@@ -33,7 +33,7 @@ async function enabledPlugins(disk: Disk): Promise<Record<string, unknown>> {
 }
 
 // The home folder, with '/' separators. Windows sets USERPROFILE and no HOME.
-async function homeOf(disk: Disk): Promise<string | undefined> {
+export async function homeOf(disk: Disk): Promise<string | undefined> {
   const home = (await disk.env.home().catch(() => undefined)) || (await disk.env.userProfile().catch(() => undefined))
 
   return home ? home.replaceAll('\\', '/').replace(/\/+$/, '') : undefined

@@ -4,7 +4,7 @@ import { t } from './i18n'
 import { lookOf } from './identity'
 import { FIVE_HOUR, runwayOf, SEVEN_DAY, whenText } from './runway'
 import type { Runway } from './runway'
-import { CHIP_H, chipCells } from './strip-chips'
+import { CHIP_H } from './strip-chips'
 import type { Chip } from './strip-chips'
 import { drawingOf, fitRow } from './strip-fit'
 import type { Slot } from './strip-fit'
@@ -219,6 +219,13 @@ function stripText(facts: Facts): string {
 // A blank that a button paints as nothing at any weight (kit/press.tsx).
 const BLANK = '\u3164'
 
+// How many blank cells a chip's button carries. Never from the chip's drawn width: live numbers and a row fitted to
+// another width change that, and a desktop that wakes a sleeping engine on a press plays the press again only when
+// the fresh button has the very same label (kit/press.tsx). So the count is the chip's own, by what it is.
+const WORDMARK_CELLS = 4
+const FACT_CELLS = 3
+const pressCells = (chip: Chip): number => (chip.isWordmark === true ? WORDMARK_CELLS : FACT_CELLS)
+
 // A chip and the native button centred over it, a little narrower: the app's own rounded hover is the chip's
 // only surface, so it has nothing to be out of line with.
 function chipPress(ui: Ui, slot: Slot, maxW: number) {
@@ -230,7 +237,7 @@ function chipPress(ui: Ui, slot: Slot, maxW: number) {
     <Box key={`savvy-chip-${id}`} flexShrink={0} alignSelf="flex-start">
       <Svg key={`savvy-chip-pic-${id}`} source={drawing.source} alt={drawing.alt} width={drawing.width} height={CHIP_H} />
       <Box position="absolute" top={0} bottom={0} left={0} right={0} flexDirection="row" alignItems="center" justifyContent="center">
-        <Button key={`savvy-chip-press-${id}`} label={BLANK.repeat(chipCells(drawing.width))} plain onPress={slot.press} />
+        <Button key={`savvy-chip-press-${id}`} label={BLANK.repeat(pressCells(slot.chip))} plain onPress={slot.press} />
       </Box>
     </Box>
   )

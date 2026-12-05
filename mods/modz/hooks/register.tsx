@@ -25,6 +25,7 @@ import { modzTree } from './pane'
 import { wireFilesPage } from './pages/files'
 import { HUB_DRAWN, pageTree } from './pages/index'
 import { wirePlainRows } from './plain-rows'
+import { wirePressLog } from './press-log'
 import { noteAnswer, openPane, stepAside, toggleHub } from './swap'
 import type { Swap } from './swap'
 import { themeOf } from './theme'
@@ -305,4 +306,5 @@ export const register: Register = (on, options) => {
   footerHooks(on)
   wireLanguageKeeper(on, options)
   wirePlainRows(on, options)
+  wirePressLog(on)
 }

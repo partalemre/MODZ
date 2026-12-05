@@ -2703,8 +2703,6 @@ function whenText(at, now) {
 
 const CHIP_H = 28;
 const CHIP_GAP$1 = 0;
-const BUTTON_PAD = 28;
-const CELL_PX$1 = 11.9;
 const PAD$3 = 12;
 const GAP$2 = 6;
 const BASELINE$1 = 18.5;
@@ -2766,7 +2764,6 @@ const partsOf = (chip, note) => {
   ];
 };
 const widthOf$1 = (parts) => Math.ceil(PAD$3 * 2 + parts.reduce((sum, part) => sum + part.w, 0) + GAP$2 * (parts.length - 1));
-const chipCells = (width) => Math.max(1, Math.floor((width - BUTTON_PAD) / CELL_PX$1));
 const chipWidth$1 = (chip) => widthOf$1(partsOf(chip, chip.note ?? ""));
 function wordsThatFit(chip, maxW) {
   const words = (chip.note ?? "").split(" ");
@@ -2840,14 +2837,14 @@ function fitRow(slots, width) {
 const HISTORY_MAX = 150;
 const READ = ["Read", "Grep", "Glob", "LS", "WebFetch", "WebSearch", "NotebookRead"];
 const EDIT = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
-const RUN = ["Bash", "BashOutput", "KillShell", "Monitor"];
+const RUN$1 = ["Bash", "BashOutput", "KillShell", "Monitor"];
 const AGENT = ["Agent", "Task", "SendMessage"];
 const kindOf = (tool) => {
   if (READ.includes(tool))
     return "read";
   if (EDIT.includes(tool))
     return "edit";
-  if (RUN.includes(tool))
+  if (RUN$1.includes(tool))
     return "run";
   return AGENT.includes(tool) ? "agent" : "other";
 };
@@ -3652,6 +3649,9 @@ function stripText(facts) {
   ].filter(Boolean).join(" · ");
 }
 const BLANK$1 = "ㅤ";
+const WORDMARK_CELLS = 4;
+const FACT_CELLS = 3;
+const pressCells = (chip) => chip.isWordmark === true ? WORDMARK_CELLS : FACT_CELLS;
 function chipPress(ui, slot, maxW) {
   const { Box, Button, Svg } = ui;
   const drawing = drawingOf(slot, maxW);
@@ -3677,7 +3677,7 @@ function chipPress(ui, slot, maxW) {
     justifyContent: "center"
   }, h(Button, {
     key: `savvy-chip-press-${id}`,
-    label: BLANK$1.repeat(chipCells(drawing.width)),
+    label: BLANK$1.repeat(pressCells(slot.chip)),
     plain: true,
     onPress: slot.press
   })));
@@ -4676,14 +4676,13 @@ const headerSvg = (W, data) => {
 };
 
 const BLANK = "ㅤ";
-const CELL_PX = 11.9;
 const BUTTON_PX$1 = 28;
-const RUN_SPAN = 2;
-const LINE_SPAN = "400%";
+const RUN_CELLS = 220;
+const RUN = BLANK.repeat(RUN_CELLS);
+const LINE_COLS = 320;
 function PressCover(ui, o) {
   const { Box, Button } = ui;
   const lines = Math.max(1, Math.floor(o.height / (BUTTON_PX$1 * 2)));
-  const label = BLANK.repeat(Math.ceil(o.width * RUN_SPAN / CELL_PX));
   const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
   return h(Box, {
     position: "absolute",
@@ -4697,12 +4696,12 @@ function PressCover(ui, o) {
   }, Array.from({ length: lines }, (_, i) => h(Box, {
     key: `${o.key}~line${i}`,
     flexDirection: "row",
-    width: LINE_SPAN,
+    width: LINE_COLS,
     marginLeft: -1,
     flexShrink: 0
   }, h(Button, {
     key: i === 0 ? o.key : `${o.key}~${i}`,
-    label,
+    label: RUN,
     plain: true,
     ...i === 0 ? hotkey : {},
     onPress: o.onPress

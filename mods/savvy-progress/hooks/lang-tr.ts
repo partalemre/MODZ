@@ -126,7 +126,7 @@ export const tr: Strings = {
   stripPerTurn: span => `tur başına ${span}`,
   stripDoing: { read: 'okuyor', edit: 'yazıyor', run: 'komut', agent: 'ajan yönetiyor', other: 'düşünüyor' },
   rowDoing: { read: 'okuyor', search: 'arıyor', edit: 'yazıyor', run: 'komut çalıştırıyor', test: 'kontrol ediyor', save: 'sürüm kaydediyor', web: 'internette', message: 'haber gönderiyor', agent: 'ajan yönetiyor', wait: 'bekliyor', other: 'düşünüyor' },
-  trades: { read: 'okuma', write: 'belge yazımı', search: 'arama', scout: 'keşif', build: 'kod yazımı', run: 'komut', test: 'kontrol', ship: 'teslim', web: 'internet araştırması', radio: 'haberleşme', lead: 'ekip yönetimi', plan: 'planlama', review: 'inceleme', design: 'tasarım', guard: 'güvenlik', cook: 'genel iş' },
+  trades: { read: 'okuma', write: 'belge yazımı', search: 'arama', scout: 'keşif', build: 'kod yazımı', run: 'komut çalıştırma', test: 'kontrol', ship: 'kaydetme ve gönderme', web: 'internet araştırması', radio: 'haberleşme', lead: 'ekip yönetimi', plan: 'planlama', review: 'inceleme', design: 'tasarım', guard: 'güvenlik', cook: 'genel iş' },
   rowStep: (done, total) => `adım ${done}/${total}`,
   rowPlan: (at, of, subject) => `Adım ${at}/${of}: ${subject}`,
   aboutWhy: 'Neden',

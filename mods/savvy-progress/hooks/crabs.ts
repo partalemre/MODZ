@@ -11,32 +11,32 @@ import { colorOf } from './tiers'
 // colour lives in the costume's accent.
 
 // Pure CSS, run by the compositor: no redraws. Periods divide one second, so the
-// once-a-second redraw of a running row restarts them in phase. Every crab walks;
-// each costume adds its prop's own motion on top.
+// once-a-second redraw of a running row restarts them in phase. A crab that walks (`run`) steps and bobs; one at
+// work where it stands (`act`) keeps its feet still. Either way its costume's prop moves: the job shows in the hands.
 export const CRAB_CSS = `<style>
 .run .la{animation:st .5s steps(1) infinite}.run .lb{animation:st .5s steps(1) infinite -.25s}
 .run .bd{animation:bob .5s steps(1) infinite -.125s}
-.run g{transform-box:fill-box}
+:is(.run,.act) g{transform-box:fill-box}
 @keyframes st{50%{transform:translateY(-1px)}}@keyframes bob{50%{transform:translateY(1px)}}
-.c-fable.run{animation:float 1s ease-in-out infinite}
+.c-fable:is(.run,.act){animation:float 1s ease-in-out infinite}
 .c-fable.run .la,.c-fable.run .lb,.c-fable.run .bd{animation:none}
-.c-fable.run .ant{animation:blink 1s steps(1) infinite}
-.c-fable.run .star{animation:blink .5s steps(1) infinite -.25s}
+.c-fable:is(.run,.act) .ant{animation:blink 1s steps(1) infinite}
+.c-fable:is(.run,.act) .star{animation:blink .5s steps(1) infinite -.25s}
 @keyframes float{50%{transform:translateY(-2px)}}@keyframes blink{50%{opacity:.15}}
-.c-heavy.run .it{animation:scan 1s steps(1) infinite}
-.c-heavy.run .gl{animation:blink 1s steps(1) infinite -.5s}
+.c-heavy:is(.run,.act) .it{animation:scan 1s steps(1) infinite}
+.c-heavy:is(.run,.act) .gl{animation:blink 1s steps(1) infinite -.5s}
 @keyframes scan{25%{transform:translate(-1px,1px)}50%{transform:translate(-2px,2px)}75%{transform:translate(-1px,1px)}}
-.c-careful.run .it{transform-origin:100% 100%;animation:twist .5s ease-in-out infinite}
+.c-careful:is(.run,.act) .it{transform-origin:100% 100%;animation:twist .5s ease-in-out infinite}
 @keyframes twist{50%{transform:rotate(-35deg)}}
-.c-medium.run .pan{transform-origin:0 50%;animation:tilt 1s ease-in-out infinite}
-.c-medium.run .egg{animation:flip 1s ease-in-out infinite}
+.c-medium:is(.run,.act) .pan{transform-origin:0 50%;animation:tilt 1s ease-in-out infinite}
+.c-medium:is(.run,.act) .egg{animation:flip 1s ease-in-out infinite}
 @keyframes tilt{20%,40%{transform:rotate(-12deg)}}@keyframes flip{30%{transform:translateY(-5px) scaleY(-1)}60%{transform:translateY(0)}}
 .c-light.run .la{animation-duration:.25s}.c-light.run .lb{animation-duration:.25s;animation-delay:-.125s}
-.c-light.run .flag{transform-origin:0 50%;animation:wave .25s steps(1) infinite}
+.c-light:is(.run,.act) .flag{transform-origin:0 50%;animation:wave .25s steps(1) infinite}
 @keyframes wave{50%{transform:skewY(-12deg) scaleX(.85)}}
-.c-explore.run .it{transform-origin:50% 100%;animation:fence .5s ease-in-out infinite}
+.c-explore:is(.run,.act) .it{transform-origin:50% 100%;animation:fence .5s ease-in-out infinite}
 @keyframes fence{50%{transform:rotate(25deg)}}
-${WORK_CSS}@media (prefers-reduced-motion: reduce){.run,.run g{animation:none!important}}
+${WORK_CSS}@media (prefers-reduced-motion: reduce){.run,.run g,.act,.act g{animation:none!important}}
 </style>`
 
 const COSTUMES: Record<string, Costume> = {
@@ -114,7 +114,8 @@ const CRAB_SCALE = 1.1
 // Body and props nest inside `bd` so a prop rides the bob and adds its own motion;
 // legs stay outside it and step on their own.
 // `accent`: the tier's colour on a costume that says the job; without one a costume wears its own.
-export type CrabOptions = { costume: string; look?: Look; accent?: string; isDim?: boolean; isWalking?: boolean; scale?: number; mood?: CrabMood }
+// `isBusy`: at work without walking, so only what it holds moves.
+export type CrabOptions = { costume: string; look?: Look; accent?: string; isDim?: boolean; isWalking?: boolean; isBusy?: boolean; scale?: number; mood?: CrabMood }
 
 export const crab = (x: number, y: number, opts: CrabOptions): string => {
   const groups = new Map<string, string[]>([['bd', []]])
@@ -130,6 +131,6 @@ export const crab = (x: number, y: number, opts: CrabOptions): string => {
   const group = (cls: string) => `<g class="${cls}">${(groups.get(cls) ?? []).join('')}</g>`
   const props = [...groups.keys()].filter(k => k !== 'bd' && k !== 'la' && k !== 'lb')
   const body = `<g class="bd">${(groups.get('bd') ?? []).join('')}${props.map(group).join('')}</g>`
-  const walk = opts.isWalking ? ' run' : ''
+  const walk = opts.isWalking ? ' run' : opts.isBusy ? ' act' : ''
   return `<g transform="translate(${x},${y}) scale(${opts.scale ?? CRAB_SCALE})" opacity="${opts.isDim ? 0.45 : 1}" shape-rendering="crispEdges"><g class="c-${opts.costume}${walk}">${body}${group('la')}${group('lb')}</g></g>`
 }

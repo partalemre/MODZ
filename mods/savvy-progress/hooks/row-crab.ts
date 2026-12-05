@@ -114,7 +114,7 @@ type Stand = { thought: string; kind?: WorkKind; arrival: string }
 // inside at two turns, so the crab comes to rest after showing what it does.
 function crabAt(run: AgentRun, stand: Stand): string {
   const isWalking = stand.kind === 'edit' || stand.kind === 'run' || stand.kind === 'test' || stand.kind === 'save'
-  const body = crab(0, -GRID.feet, { ...dressOf(run), look: lookOf(run), isWalking })
+  const body = crab(0, -GRID.feet, { ...dressOf(run), look: lookOf(run), isWalking, isBusy: stand.kind !== undefined })
   const thought = stand.thought === '' ? '' : `<g transform="translate(0,${THOUGHT_DROP})">${bubble(stand.thought)}</g>`
   const who = `<g class="lift"><g class="wig"><g class="${isWalking || stand.kind === undefined ? '' : 'br'}">${body}</g></g>${thought}</g>`
   const moving = `<g class="once${stand.kind === undefined ? '' : ` mv-${stand.kind}`}">${who}</g>`

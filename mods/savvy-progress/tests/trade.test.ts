@@ -33,7 +33,11 @@ const TASKS: Task[] = [
   ['code-reviewer', 'Look at PR 12', 'review'], ['ruflo-ai-team:verifier', 'Check run 4', 'review'], ['general-purpose', 'Review the diff', 'review'],
   ['general-purpose', 'Son değişikliği denetle', 'review'], ['impeccable-finish-reviewer', 'Hub page', 'review'],
   ['ui-designer', 'Hub layout', 'design'], ['general-purpose', 'Arayüz tasarımını yenile', 'design'], ['impeccable-asset-producer', 'Hero art', 'design'],
-  ['general-purpose', 'Restyle the crab SVG', 'design'],
+  ['general-purpose', 'Restyle the crab SVG', 'design'], ['general-purpose', 'Plan sayfası hareketi ve sayfa çerçevesi', 'design'],
+  ['general-purpose', 'Sohbet içi ajan kartları ve sade satırlar', 'design'],
+  ['general-purpose', 'Research competitors', 'search'], ["general-purpose", "Rakipleri web'de araştır", 'web'],
+  ['general-purpose', 'Modz şikayet envanteri ve kod kaynakları', 'scout'],
+  ['general-purpose', 'Denetim: tıklama düzeltmesi PR 108', 'review'],
   ['security-engineer', 'Hub tools', 'guard'], ['general-purpose', 'Projenin güvenliğini denetle', 'guard'],
   ['general-purpose', 'Scan for leaked secrets', 'guard'],
   ['general-purpose', 'Do the thing', 'cook'], ['savvy-flow:savvy-heavy', 'Quarterly numbers', 'cook'], ['fork', '', 'cook'],
@@ -42,10 +46,18 @@ const TASKS: Task[] = [
 // Words that hold a stem inside them, and descriptions whose verb is not the loudest word.
 const FALSE_FRIENDS: Task[] = [
   ['general-purpose', 'Summarise the latest release notes', 'read'], ['general-purpose', 'Explain the plan', 'read'],
-  ['general-purpose', 'Fix the checkout', 'build'], ['general-purpose', 'Update the Dockerfile', 'build'],
+  ['general-purpose', 'Redesign Transceiver pane', 'design'], ['general-purpose', 'Fix the checkout', 'build'], ['general-purpose', 'Update the Dockerfile', 'build'],
   ['general-purpose', 'Explanation of the address process', 'read'], ['general-purpose', 'Yazılımı bulut sunucusuna kur', 'run'],
   ['general-purpose', 'Arayüz kuralları', 'design'], ['general-purpose', 'Tarayıcı penceresini aç', 'web'],
   ['general-purpose', 'Yapay zeka notlarını oku', 'read'], ['general-purpose', 'Specific tokens', 'cook'],
+  // Rows from real Agent calls of past sessions: the verb names the job, the noun only its field.
+  ['general-purpose', 'Denetim bulgularını düzelt', 'build'], ['general-purpose', 'Uygulama çiziminde tıklama neden düşüyor', 'search'],
+  ['general-purpose', 'Ajan ekibi takibi için veri kaynakları', 'cook'], ['general-purpose', 'Fix the fetch retry', 'build'],
+  ['general-purpose', 'Fix the error message', 'build'], ['general-purpose', 'Giriş mesajını düzelt', 'build'],
+  ['general-purpose', 'Implement push notifications', 'build'], ['general-purpose', 'Push bildirimlerini uygula', 'build'],
+  ['general-purpose', 'Debug the failing deploy', 'search'], ['general-purpose', 'Fix the failing tests', 'build'],
+  ['general-purpose', 'Research how the roster path works in the codebase', 'search'],
+  ['general-purpose', 'Remove Jev from MODZ', 'build', 'Work only in this worktree. Never commit, never push, never publish a release or open a PR.'],
   ['general-purpose', 'Update the README', 'write',
     `${'Edit the opening section so it names the new mods and keeps the voice of the rest. '.repeat(8)}Finally run the tests.`],
   ['general-purpose', 'Implement the trade classifier',
@@ -82,12 +94,19 @@ const CALLS: Call[] = [
   ['Bash', { command: 'git diff --stat && git commit -m x' }, 'ship'], ['Bash', { command: 'git push' }, 'ship'],
   ['mcp__github__create_pull_request', {}, 'ship'],
   ['Bash', { command: 'npm install' }, 'run'], ['Bash', { command: 'node tools/build.mjs' }, 'run'],
-  ['WebFetch', { url: 'https://example.com' }, 'web'], ['mcp__vidiq__vidiq_youtube_preview', {}, 'web'],
+  ['WebFetch', { url: 'https://example.com' }, 'web'], ['mcp__exa__web_search_exa', { query: 'x' }, 'web'],
   ['SendMessage', { to: 'x' }, 'radio'], ['mcp__transceiver__send', {}, 'radio'], ['mcp__transceiver__ask', {}, 'radio'],
-  ['Agent', { description: 'Fix it' }, 'lead'], ['TodoWrite', {}, 'plan'],
+  ['Agent', { description: 'Fix it' }, 'lead'], ['Agent', { subagent_type: 'web-fetch', prompt: 'https://example.com' }, 'web'],
+  ['Agent', { subagent_type: 'Explore', description: 'Map it' }, 'lead'], ['TodoWrite', {}, 'plan'],
   ['AskUserQuestion', {}, null], ['ScheduleWakeup', {}, null], ['EnterWorktree', {}, null],
   ['mcp__savvy-progress__step', {}, null], ['mcp__ccd_session__mark_chapter', {}, null], ['mcp__ccd_session__start_session', {}, null],
   ['update_plan', {}, null],
+  // A plain command carries its purpose in its own words; with none that names a job it stays a command.
+  ['Bash', { command: 'cd /p && sed -n 1,80p hooks/rows.tsx', description: 'Kart satırlarını oku' }, 'read'],
+  ['Bash', { command: 'cd /p && python3 - <<EOF', description: 'Kıyafeti mesleğe bağla: kayıtlar, şerit, satır kartı' }, 'build'],
+  ['Bash', { command: 'bun sheet.ts && chrome --screenshot', description: 'Yeni kıyafet çizimlerini yaz ve ilk önizleme görüntüsünü al' }, 'write'],
+  ['Bash', { command: 'node build.mjs', description: 'Modu derle' }, 'run'], ['Bash', { command: 'make', description: 'Do it' }, 'run'],
+  ['Bash', { command: 'git diff', description: 'Fix nothing, just look' }, 'review'],
 ]
 
 test('a call of the main loop names its trade; bookkeeping, waits and questions name none', () => {
@@ -119,4 +138,16 @@ test('null changes nothing and the trail keeps six', () => {
   expect(settled({}, 'read')).toEqual({ trade: 'read', tradeTrail: ['read'] })
   const long = settled({ trade: 'read', tradeTrail: ['read', 'read', 'read', 'read', 'read', 'read'] }, 'build')
   expect(long.tradeTrail).toEqual(['read', 'read', 'read', 'read', 'read', 'build'])
+})
+
+test('found in review: the machine\'s own tools are no web, a publish ships, a look at changes behind a cd reviews', () => {
+  expect(tradeOfCall('mcp__computer-use__app_click', {})).toBe(null)
+  expect(tradeOfCall('mcp__blender__execute_blender_code', { code: 'x' })).toBe(null)
+  expect(tradeOfCall('ToolSearch', { query: 'select:SendMessage' })).toBe(null)
+  expect(tradeOfCall('mcp__claude-artifacts__publish_version', { content: '<!DOCTYPE html>' })).toBe('ship')
+  expect(tradeOfCall('Bash', { command: 'cd /p && git diff --stat' })).toBe('review')
+  for (const [description, trade] of [
+    ['ELITI uygulamasını incele', 'review'], ['Summarize the findings', 'read'], ['Analyze the crash report', 'search'],
+    ['Sürüm notlarını yaz', 'write'], ['Migrate the store to atoms', 'build'],
+  ] as const) expect([description, tradeOfTask({ type: 'general-purpose', description })]).toEqual([description, trade])
 })

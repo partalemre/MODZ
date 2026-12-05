@@ -1,5 +1,5 @@
 import type { Trade } from '../types'
-import { kindOf } from './kit/plain'
+import { kindOf, purposeOf } from './kit/plain'
 import type { Kind } from './kit/plain'
 import { workKindOf } from './work-kind'
 
@@ -16,41 +16,46 @@ const fold = (text: string): string => text.normalize('NFC').replace(/İ/g, 'i')
 // Stems match at the start of a word, so Turkish suffixes still match ("testleri", "güvenliğini") and "test" stays
 // out of "latest". A stem ending in $ is a whole word: "pr" is not "process", "add" is not "address".
 const stems = (...list: string[]): RegExp =>
-  new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.map(stem => fold(stem).replace(/\$$/, '(?![\\p{L}\\p{N}])')).join('|')})`, 'u')
+  list.length === 0 ? /(?!)/ : new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.map(stem => fold(stem).replace(/\$$/, '(?![\\p{L}\\p{N}])')).join('|')})`, 'u')
 
-// [trade, verbs that name the job, words that only lean towards it]. The order breaks ties: the more specific job
-// first, so "güvenliğini denetle" is guard and "testleri çalıştır" is test. Running and building come last, they
-// carry other work. No score depends on where a word sits: Turkish puts the verb last.
-const WORDS: readonly (readonly [Trade, RegExp, RegExp])[] = [
-  ['guard', stems('secur', 'güvenli', 'vulnerab', 'secret', 'leak', 'sızıntı', 'sızdır', 'cve$', 'xss$', 'csrf$', 'sql injection', 'prompt injection', 'pentest', 'exploit', 'безопас', 'уязвим'),
-    stems('permission', 'izin', 'auth$', 'gizli')],
-  ['review', stems('review', 'denetle', 'denetim', 'critique', 'eleştir', 'değerlendir', 'assess', 'verdict', 'second opinion', 'рецензи', 'ревью'),
-    stems('audit', 'incele', 'аудит')],
-  ['test', stems('test', 'verif', 'doğrula', 'validat', 'qa$', 'e2e$', 'smoke', 'sına', 'тест', 'провер'),
+// [trade, heavy, topic, light]. Heavy: a verb that names the job whatever its object ("düzelt", "debug"). Topic: a
+// noun that names the field ("test", "mesaj"). Light: a verb that takes the job of its object ("run", "yaz") or an
+// ambiguous noun. Security words and plain web words weigh as a heavy verb. The order breaks ties, the more specific
+// job first: "güvenliğini denetle" is guard, "web'de araştır" is web. No score depends on where a word sits.
+const WORDS: readonly (readonly [Trade, RegExp, RegExp, RegExp])[] = [
+  ['guard', stems('secur', 'güvenli', 'vulnerab', 'secret', 'leak', 'sızıntı', 'sızdır', 'cve$', 'xss$', 'csrf$', 'sql injection', 'prompt injection',
+    'pentest', 'exploit', 'безопас', 'уязвим'), stems(), stems('permission', 'izin', 'auth$', 'gizli')],
+  ['review', stems('review', 'denetle', 'critique', 'eleştir', 'değerlendir', 'assess', 'рецензи', 'ревью'),
+    stems('denetim', 'audit', 'verdict', 'second opinion', 'аудит'), stems('incele', 'look over')],
+  ['test', stems('verif', 'doğrula', 'validat', 'sına', 'провер'), stems('test', 'qa$', 'e2e$', 'smoke', 'тест'),
     stems('check$', 'checks$', 'checking$', 'kontrol', 'lint$', 'typecheck')],
-  ['design', stems('design', 'tasarım', 'tasarla', 'ui$', 'ux$', 'css$', 'style', 'svg$', 'icon', 'ikon', 'layout', 'animat', 'animasyon', 'görsel', 'visual',
-    'logo', 'mockup', 'figma', 'arayüz', 'renk', 'colou?r', 'font', 'дизайн'), stems('theme$', 'tema$', 'stil$')],
-  ['web', stems('web$', 'internet', 'online', 'browse', 'tarayıcı', 'fetch', 'url$', 'website', 'site$', 'google', 'reddit', 'youtube', 'интернет', 'сайт'),
-    stems('research', 'araştır', 'исслед')],
-  ['ship', stems('commit', 'push', 'pull request', 'pr$', 'publish', 'yayınla', 'deploy', 'merge', 'ship$', 'teslim et', 'опублик', 'деплой', 'коммит'),
-    stems('release', 'sürüm', 'релиз')],
-  ['radio', stems('message', 'mesaj', 'notify', 'bildir', 'mail', 'e-posta', 'eposta', 'slack', 'reply', 'yanıtla', 'cevapla', 'relay', 'courier', 'kurye',
-    'haber ver', 'ilet', 'сообщ'), stems('send', 'gönder', 'tell$', 'söyle', 'chat$', 'sohbet')],
-  ['lead', stems('coordinat', 'koordin', 'orchestrat', 'delegat', 'devret', 'ajan ekib', 'координ'), stems('team$', 'ekip', 'yönet', 'manage', 'lead$')],
-  ['plan', stems('planla', 'architect', 'mimari', 'spec$', 'specification', 'roadmap', 'yol harita', 'görev listesi', 'task list', 'breakdown', 'strateg',
-    'спланир'), stems('plan', 'план')],
-  ['write', stems('readme', 'changelog', 'docs$', 'document', 'belge', 'rapor', 'report', 'makale', 'article', 'blog', 'отчет', 'отчёт', 'документ'),
-    stems('write', 'yaz(?!ilim)', 'draft', 'taslak', 'metin', 'notes$', 'notlar', 'напиш')],
-  ['search', stems('find', 'search', 'investigat', 'debug', 'root cause', 'kök neden', 'bul$', 'bulun', 'bulup', 'bulmak', 'ara$', 'arama', 'hata ayıkla',
-    'locate', 'track down', 'найд', 'найт', 'поиск', 'отлад'), stems('why$', 'neden$', 'bug$', 'hata')],
-  ['scout', stems('explore', 'exploration', 'keşf', 'keşif', 'survey', 'map$', 'overview', 'genel bakış', 'harita', 'обзор'),
-    stems('codebase', 'kod taban', 'repo$', 'structure')],
-  ['read', stems('read$', 'reading$', 'oku', 'summar', 'özet', 'expla', 'açıkla', 'study', 'прочит', 'читай', 'объясн'), stems('incele', 'look at', 'bak$')],
-  ['run', stems('execute', 'install', 'kurulum', 'compile', 'derle', 'command', 'komut', 'запуст', 'установ'),
-    stems('run$', 'running$', 'çalıştır', 'kur$', 'kurun', 'script')],
-  ['build', stems('implement', 'fix', 'refactor', 'düzelt', 'onar', 'uygula', 'geliştir', 'kodla', 'исправ', 'реализ'),
-    stems('build$', 'building$', 'add$', 'adds$', 'ekle', 'update', 'güncelle', 'change', 'değiştir', 'create', 'oluştur', 'make$', 'yap(?!ay)', 'code$', 'kod$', 'добав')],
+  ['design', stems('design', 'redesign', 'restyle', 'tasarla', 'дизайн'), stems('tasarım', 'ui$', 'ux$', 'css$', 'style', 'svg$', 'icon', 'ikon', 'layout', 'animat',
+    'animasyon', 'hareket', 'motion', 'görsel', 'visual', 'logo', 'mockup', 'figma', 'arayüz', 'renk', 'colou?r', 'font', 'çerçeve'),
+    stems('theme$', 'tema$', 'stil$', 'card', 'kart')],
+  ['web', stems('browse', 'web$', 'internet', 'online', 'website', 'tarayıcı', 'интернет'), stems('google', 'reddit', 'youtube', 'сайт'),
+    stems('fetch', 'url$', 'site$')],
+  ['ship', stems('commit', 'publish', 'yayınla', 'merge', 'ship$', 'teslim et', 'опублик', 'коммит'),
+    stems('pull request', 'pr$', 'release', 'sürüm', 'deploy', 'деплой', 'релиз'), stems('push')],
+  ['radio', stems('notify', 'bildir(?!im)', 'reply', 'yanıtla', 'cevapla', 'relay', 'haber ver', 'ilet', 'сообщи'),
+    stems('message', 'mesaj', 'mail', 'e-posta', 'eposta', 'slack', 'courier', 'kurye', 'сообщ'), stems('send', 'gönder', 'tell$', 'söyle')],
+  ['lead', stems('coordinat', 'koordin', 'orchestrat', 'delegat', 'devret', 'координ'), stems(), stems()],
+  ['plan', stems('planla', 'спланир'), stems('architect', 'mimari', 'spec$', 'specification', 'roadmap', 'yol harita', 'görev listesi', 'task list',
+    'breakdown', 'strateg'), stems('plan', 'план')],
+  ['write', stems('belgele'), stems('readme', 'changelog', 'release notes', 'sürüm not', 'docs$', 'document', 'belge', 'rapor', 'report', 'makale', 'article', 'blog', 'отчет',
+    'отчёт', 'документ'), stems('write', 'yaz(?!ilim)', 'draft', 'taslak', 'metin', 'напиш')],
+  ['search', stems('find$', 'finds$', 'search', 'analy[sz]', 'analiz', 'investigat', 'debug', 'research', 'araştır', 'исслед', 'root cause', 'kök neden', 'bul$', 'bulun', 'bulup',
+    'bulmak', 'ara$', 'arama', 'hata ayıkla', 'locate', 'track down', 'найд', 'найт', 'поиск', 'отлад'), stems('bug$', 'hata'), stems('why$', 'neden$')],
+  ['scout', stems('explore', 'exploration', 'keşf', 'keşif', 'survey', 'обзор'),
+    stems('map$', 'overview', 'genel bakış', 'harita', 'envanter', 'inventory', 'codebase', 'kod taban'), stems('repo$', 'structure')],
+  ['read', stems('summar', 'özetle', 'expla', 'açıkla', 'объясн'), stems('read$', 'reading$', 'oku', 'özet', 'study', 'прочит', 'читай'),
+    stems('incele', 'look at', 'bak$')],
+  ['run', stems('execute', 'install', 'kurulum', 'compile', 'derle', 'запуст', 'установ'), stems('command', 'komut', 'script'),
+    stems('run$', 'running$', 'çalıştır', 'kur$', 'kurun')],
+  ['build', stems('implement', 'fix', 'refactor', 'düzelt', 'onar', 'uygula(?!ma)', 'geliştir', 'kodla', 'bağla', 'wire$', 'hook up', 'исправ', 'реализ'), stems(),
+    stems('build$', 'building$', 'add$', 'adds$', 'ekle', 'update', 'güncelle', 'change', 'değiştir', 'create', 'oluştur', 'make$', 'yap(?!ay)',
+      'remove', 'delete', 'migrat', 'upgrade', 'kaldır', 'sil$', 'silin', 'silme', 'rename', 'taşı', 'move$', 'connect', 'добав', 'удал')],
 ]
+const TIERS = [3, 2, 1] as const
 
 // Agent type names that say the job, plugin prefix dropped. Reviewers and documenters before the impeccable family.
 const TYPES: readonly (readonly [Trade, RegExp])[] = [
@@ -61,18 +66,18 @@ const TYPES: readonly (readonly [Trade, RegExp])[] = [
   ['lead', /coordinator|orchestrat/], ['build', /builder/], ['read', /^claude-code-guide$/],
 ]
 
-// The type outweighs every word; a word of the description outweighs the brief, whose opening only breaks ties
-// (a brief names every verb by its end). Strong words count twice a weak one.
-const TYPE_POINTS = 10
-const STRONG = 2
-const WEAK = 1
-const BRIEF_SHARE = 0.25
+// The type outweighs every word. A label before a colon ("Denetim: …") is the job's own name and counts double.
+// The brief's opening only breaks ties: all its tiers together stay below the lightest word of the description.
+const TYPE_POINTS = 100
+const LABEL_SHARE = 2
+const BRIEF_SHARE = 1 / (TIERS.reduce((sum, tier) => sum + tier, 0) + 1)
 const BRIEF_OPENING = 300
+const LABEL = /^\s*([^\s:]+(?:\s+[^\s:]+)?)\s*:\s*([\s\S]*)$/
 
 function addWords(score: Map<Trade, number>, text: string, share: number): void {
   const folded = fold(text)
-  for (const [trade, strong, weak] of WORDS) {
-    const points = strong.test(folded) ? STRONG : weak.test(folded) ? WEAK : 0
+  for (const [trade, ...tiers] of WORDS) {
+    const points = tiers.reduce((sum, words, i) => sum + (words.test(folded) ? TIERS[i] ?? 0 : 0), 0)
     if (points) score.set(trade, (score.get(trade) ?? 0) + points * share)
   }
 }
@@ -82,9 +87,17 @@ export function tradeOfTask(who: { type: string; description: string; brief?: st
   const score = new Map<Trade, number>()
   const typed = TYPES.find(([, pattern]) => pattern.test(who.type.replace(/^.*:/, '').toLowerCase()))?.[0]
   if (typed) score.set(typed, TYPE_POINTS)
-  addWords(score, who.description, 1)
+  const [, label = '', rest = who.description] = LABEL.exec(who.description) ?? []
+  addWords(score, label, LABEL_SHARE)
+  addWords(score, rest, 1)
   addWords(score, (who.brief ?? '').slice(0, BRIEF_OPENING), BRIEF_SHARE)
-  let best: Trade = 'cook'
+
+  return bestOf(score) ?? 'cook'
+}
+
+// The highest score; on a tie the trade WORDS names first.
+function bestOf(score: Map<Trade, number>): Trade | undefined {
+  let best: Trade | undefined
   let top = 0
   for (const [trade] of WORDS) {
     if ((score.get(trade) ?? 0) > top) [best, top] = [trade, score.get(trade) ?? 0]
@@ -93,17 +106,26 @@ export function tradeOfTask(who: { type: string; description: string; brief?: st
   return best
 }
 
+// A plain command's own words about itself ("Kart satırlarını oku"): most work goes through the shell.
+function purposeTrade(input: unknown): Trade | undefined {
+  const score = new Map<Trade, number>()
+  addWords(score, purposeOf(input), 1)
+
+  return bestOf(score)
+}
+
 const FROM: Record<Kind, Trade | null> = {
   read: 'read', search: 'search', edit: 'build', delete: 'build', run: 'run', install: 'run', test: 'test', save: 'ship', github: 'ship',
-  web: 'web', service: 'web', agent: 'lead', plan: 'plan', wait: null, ask: null,
+  web: 'web', service: null, agent: 'lead', plan: 'plan', wait: null, ask: null,
 }
 
 // By the tool's name (and a skill's name). This mod's own bookkeeping first: it must never dress the crab.
 const BY_NAME: readonly (readonly [Trade | null, RegExp])[] = [
-  [null, /update_plan|mark_chapter|savvy-progress|ccd_/],
+  [null, /update_plan|mark_chapter|savvy-progress|ccd_|^ToolSearch$/],
   ['guard', /secur|secret_scan|guvenlik|güvenlik/i],
   ['review', /(^|[_:-])(code-?)?review/i],
   ['design', /figma|canva|image|design|impeccable/i],
+  ['ship', /publish|deploy|pull_request|push_files/i],
 ]
 
 // What an edited file is: a test before a style sheet before a document, so tests/README.md is test work.
@@ -116,8 +138,12 @@ const FILES: readonly (readonly [Trade, RegExp])[] = [
 // A shell line by what it runs: a scanner guards; a look at changes already made reviews them.
 const SHELL: readonly (readonly [Trade, Kind[], RegExp])[] = [
   ['guard', ['read', 'search', 'run', 'test', 'install', 'web'], /(^|[\s/;&|])(gitleaks|semgrep|trivy|osv-scanner|bandit|snyk)\b|\b(npm|pnpm|yarn) audit\b|guvenlik\/tara/],
-  ['review', ['read', 'github'], /\bgit (diff|show)\b|\bgit log\b.*\s-p\b|\bgh pr (diff|view|checks)\b/],
+  // `cd x && git diff` is a plain command to the kit; the look for `-p` is bounded, so a long line costs nothing.
+  ['review', ['read', 'github', 'run'], /\bgit(?: -C \S+)? (diff|show)\b|\bgit log\b[^|;&\n]{0,200}\s-p\b|\bgh pr (diff|view|checks)\b/],
 ]
+
+// Agent types that stand in for a tool: a page fetched through a helper is still a look at the web, not leading.
+const STAND_INS: Readonly<Record<string, Trade>> = { 'web-fetch': 'web' }
 
 const fieldOf = (input: unknown, name: string): string => {
   const value = typeof input === 'object' && input !== null ? (input as Record<string, unknown>)[name] : undefined
@@ -132,14 +158,17 @@ export function tradeOfCall(tool: string, input: unknown): Trade | null {
   const kind = kindOf(tool, input)
   if (kind === 'ask' || kind === 'wait') return null
   if (workKindOf(tool, input) === 'message') return 'radio'
-  if (kind === 'service' && !tool.startsWith('mcp__')) return null
+  const standIn = kind === 'agent' ? STAND_INS[fieldOf(input, 'subagent_type')] : undefined
+  if (standIn) return standIn
   const command = fieldOf(input, 'command')
   const shell = SHELL.find(([, kinds, pattern]) => kinds.includes(kind) && pattern.test(command))
   if (shell) return shell[0]
   const path = fieldOf(input, 'file_path') || fieldOf(input, 'notebook_path')
   const file = kind === 'edit' ? FILES.find(([, pattern]) => pattern.test(path)) : undefined
 
-  return file?.[0] ?? FROM[kind] ?? null
+  const said = kind === 'run' ? purposeTrade(input) : undefined
+
+  return file?.[0] ?? said ?? FROM[kind] ?? null
 }
 
 // How many recent calls the main loop's costume weighs.

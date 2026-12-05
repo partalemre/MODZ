@@ -31,7 +31,7 @@ export const WORK_COSTUMES: Record<string, Costume> = {
   read: (f, t, look) => {
     crabBody(f, {}, look)
     mortarboard(f, t)
-    stamp(f, { x: 23, y: 8, rows: ['ttttttt', 'twwtwwt', 'twgtgwt', 'twwtwwt', 'twgtgwt', 'ttttttt'], map: { t, w: WHITE, g: EDGE } })
+    stamp(f, { x: 23, y: 8, rows: ['ttttttt', 'twwtggt', 'twgtggt', 'twwtggt', 'twgtggt', 'ttttttt'], map: { t, w: WHITE, g: EDGE } })
     stamp(f, { x: 27, y: 9, rows: ['ww', 'gw', 'ww', 'gw'], map: { w: WHITE, g: EDGE }, cls: 'pg' })
   },
   // Write: the same cap, a quill at work and the sheet it fills.
@@ -104,18 +104,18 @@ export const WORK_COSTUMES: Record<string, Costume> = {
 }
 
 // Each costume's one motion, on top of the walk every crab has; the keyframes it borrows are crabs.ts's.
-export const WORK_CSS = `.c-read.run .pg{transform-origin:0 50%;animation:leaf 1s ease-in-out infinite}
+export const WORK_CSS = `.c-read:is(.run,.act) .pg{transform-origin:0 50%;animation:leaf 1s ease-in-out infinite}
 @keyframes leaf{40%,60%{transform:scaleX(.15)}}
-.c-write.run .it{transform-origin:15% 100%;animation:pen .5s ease-in-out infinite}
+.c-write:is(.run,.act) .it{transform-origin:15% 100%;animation:pen .5s ease-in-out infinite}
 @keyframes pen{50%{transform:rotate(-9deg)}}
-.c-test.run .it{transform-origin:50% 100%;animation:pen 1s ease-in-out infinite}
-.c-test.run .bub{animation:fizz 1s ease-out infinite}
+.c-test:is(.run,.act) .it{transform-origin:50% 100%;animation:pen 1s ease-in-out infinite}
+.c-test:is(.run,.act) .bub{animation:fizz 1s ease-out infinite}
 @keyframes fizz{0%{opacity:0;transform:translateY(2px)}40%{opacity:1}100%{opacity:0;transform:translateY(-2px)}}
-.c-ship.run .box{animation:float 1s ease-in-out infinite}
-.c-radio.run .ant{animation:blink 1s steps(1) infinite}
-.c-radio.run .sig,.c-lead.run .sig{animation:blink .5s steps(1) infinite -.25s}
-.c-lead.run .it,.c-plan.run .it{transform-origin:0 100%;animation:tilt 1s ease-in-out infinite}
-.c-review.run .it{transform-origin:50% 100%;animation:fence .5s ease-in-out infinite}
-.c-design.run .it{transform-origin:15% 100%;animation:fence .5s ease-in-out infinite}
-.c-guard.run .sh{animation:float 1s ease-in-out infinite}
+.c-ship:is(.run,.act) .box{animation:float 1s ease-in-out infinite}
+.c-radio:is(.run,.act) .ant{animation:blink 1s steps(1) infinite}
+:is(.c-radio,.c-lead):is(.run,.act) .sig{animation:blink .5s steps(1) infinite -.25s}
+:is(.c-lead,.c-plan):is(.run,.act) .it{transform-origin:0 100%;animation:tilt 1s ease-in-out infinite}
+.c-review:is(.run,.act) .it{transform-origin:50% 100%;animation:fence .5s ease-in-out infinite}
+.c-design:is(.run,.act) .it{transform-origin:15% 100%;animation:fence .5s ease-in-out infinite}
+.c-guard:is(.run,.act) .sh{animation:float 1s ease-in-out infinite}
 `

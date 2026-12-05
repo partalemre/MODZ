@@ -108,7 +108,7 @@ function nameLine(ui: Ui, a: AgentRun, ctx: RowContext, stuck: Stuck | null) {
       <Box flexDirection="row" alignItems="center" columnGap={1} flexShrink={1}>
         <Text bold>{lookOf(a).name}</Text>
         {/* General work is no news: only a job with a name of its own is said. */}
-        {a.trade === undefined || a.trade === 'cook' ? null : <Text dimColor>{tradeWord(a)}</Text>}
+        {a.trade === undefined || a.trade === 'cook' ? null : <Text dimColor>{`· ${tradeWord(a)} ·`}</Text>}
         {isLive && picture(ui, { key: 'live', at: `live-${a.id}`, pic: pulse })}
         <Text color={statusKey(a, stuck)}>{statusWord(a, stuck)}</Text>
       </Box>

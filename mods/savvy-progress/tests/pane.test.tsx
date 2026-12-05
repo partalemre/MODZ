@@ -185,15 +185,15 @@ for (const surface of SURFACES) {
 
 test('the costume says the job a helper was started for; its tier is only the accent on it', async ($, on) => {
   await setup($, on)
-  // Research → the astronaut out on the web, design → the painter, build → the engineer.
+  // Research → the detective, design → the painter, build → the engineer.
   await threeRunning($)
   await spawn($, 'Review the auth changes', 'savvy-careful')
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   const source = await svgOf(ui)
-  for (const costume of ['fable', 'design', 'careful', 'review']) expect(source).toContain(`class="c-${costume}`)
-  // No one wears a thinking level: the low-effort builder is no racer, the xhigh researcher no detective.
-  for (const gone of ['light', 'medium', 'heavy']) expect(source).not.toContain(`class="c-${gone}`)
+  for (const costume of ['heavy', 'design', 'careful', 'review']) expect(source).toContain(`class="c-${costume}`)
+  // No one wears a thinking level: the low-effort builder is no racer, the medium-effort painter no chef.
+  for (const gone of ['light', 'medium']) expect(source).not.toContain(`class="c-${gone}`)
   // The careful tier's amber is on the judge's gavel, and the job is said in words beside each name.
   expect(source).toContain(TIER_COLOR.careful)
-  for (const job of ['internet araştırması', 'tasarım', 'kod yazımı', 'inceleme']) expect(await ui.find({ type: 'Text', text: job })).toBeDefined()
+  for (const job of ['arama', 'tasarım', 'kod yazımı', 'inceleme']) expect(await ui.find({ type: 'Text', text: `· ${job} ·` })).toBeDefined()
 })

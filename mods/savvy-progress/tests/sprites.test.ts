@@ -90,14 +90,14 @@ const GOLDEN: Record<string, string> = {
   "mystery/2/walk": "00111e31",
   "mystery/3/still": "f7fbf639",
   "mystery/3/walk": "2a9337e6",
-  "read/0/still": "69db42a8",
-  "read/0/walk": "1f707dcf",
-  "read/1/still": "06b86213",
-  "read/1/walk": "f41a7f34",
-  "read/2/still": "54a369c7",
-  "read/2/walk": "948f51f8",
-  "read/3/still": "db56aaa4",
-  "read/3/walk": "76d25a4b",
+  "read/0/still": "d6f86be0",
+  "read/0/walk": "6462e073",
+  "read/1/still": "85237477",
+  "read/1/walk": "8c2f6d5c",
+  "read/2/still": "0daf8b4b",
+  "read/2/walk": "8355cf10",
+  "read/3/still": "c20b34ac",
+  "read/3/walk": "9d79e68f",
   "write/0/still": "5e3c34df",
   "write/0/walk": "a84e29e8",
   "write/1/still": "466ed77e",
@@ -171,7 +171,7 @@ const GOLDEN: Record<string, string> = {
   "guard/3/still": "aee805cc",
   "guard/3/walk": "ba0c5513",
   "heavy/dim/scale2": "af85ea81",
-  "css": "616d4699",
+  "css": "bc239c44",
   "meter/empty": "01aff699",
   "meter/segments": "a51af2aa",
   "meter/solid": "3f8c8feb",
@@ -210,6 +210,16 @@ test('a costume wears the accent it is handed, and its own without one', () => {
   expect(crab(0, 0, { costume: 'review' })).not.toContain('#123456')
   // A tier's costume keeps its tier's colour, so the film and the site draw what they drew.
   expect(crab(0, 0, { costume: 'heavy', accent: '#123456' })).not.toBe(crab(0, 0, { costume: 'heavy' }))
+})
+
+test('a crab at work where it stands moves what it holds and keeps its feet still', () => {
+  const busy = crab(0, 0, { costume: 'review', isBusy: true })
+  expect(busy).toContain('class="c-review act"')
+  // The prop's rule answers to both; the legs' and the bob's only to a walk.
+  expect(CRAB_CSS).toContain('.c-review:is(.run,.act) .it')
+  expect(CRAB_CSS).toContain('.run .la{')
+  expect(CRAB_CSS).not.toContain('.act .la')
+  expect(crab(0, 0, { costume: 'review', isBusy: true, isWalking: true })).toContain('class="c-review run"')
 })
 
 test('the job meter draws the same segments and solid track as before', () => {

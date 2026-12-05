@@ -3,7 +3,7 @@ import { crab } from './crabs'
 import { clip, textWidth, xml } from './format'
 import { kindOf } from './history'
 import type { Kind } from './history'
-import { t } from './i18n'
+import { t, tradeWord } from './i18n'
 import { lookOf } from './identity'
 import { HOME_LOOK } from './mood-svg'
 import { groundLine, groundY, landOf, SCENE_H } from './strip-land'
@@ -133,7 +133,7 @@ function leadOf(spec: SceneSpec, isWalkingIn: boolean): Lead {
     return { body, extra: RESTING[spec.mood], title: `${t().mainName} · ${t().stripResting[spec.mood]}`, breath: spec.mood === 'sleeping' ? 'sl' : 'br' }
   }
   const kind = kindOf(main.lastTool ?? '')
-  const body = crab(0, -GRID.feet * LEAD_SCALE, { ...dressOf(main), look: lookOf(main), isWalking: IS_BUSY[kind] || isWalkingIn, scale: LEAD_SCALE })
+  const body = crab(0, -GRID.feet * LEAD_SCALE, { ...dressOf(main), look: lookOf(main), isWalking: IS_BUSY[kind] || isWalkingIn, isBusy: true, scale: LEAD_SCALE })
 
   return { body, extra: bubble(THOUGHT[kind]), title: `${t().mainName} · ${main.lastPlain || t().stripDoing[kind]}`, breath: IS_BUSY[kind] ? '' : 'br' }
 }
@@ -176,7 +176,7 @@ export function sceneSvg(spec: SceneSpec): { source: string; alt: string } {
   const land = landOf(spec.width, spec.sky)
   const done = spec.steps.filter(isDone).length
   const plan = spec.steps.length === 0 ? '' : `${t().stripPlan} ${done}/${spec.steps.length}`
-  const names = spec.crew.map(a => lookOf(a).name).join(', ')
+  const names = spec.crew.map(a => [lookOf(a).name, tradeWord(a)].filter(Boolean).join(' · ')).join(', ')
   const alt = [plan, names === '' ? `${t().mainName} · ${t().stripResting[spec.mood]}` : names].filter(Boolean).join(' · ')
   const x = spec.talk === undefined ? undefined : mateX(lay)
   const mate = spec.talk === undefined || x === undefined ? undefined : mateSvg({ talk: spec.talk, x, stand: lay.stand, width: spec.width })

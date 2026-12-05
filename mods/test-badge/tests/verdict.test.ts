@@ -4,7 +4,10 @@ import { setLang } from '../hooks/lang'
 import { EMPTY } from '../hooks/limits'
 import { commandText, githubSentence, localRowsOf, runLabelOf, verdictOf } from '../hooks/verdict'
 import { newGh, paneOf, setupCi, shownText } from './ci-world'
-import type { CheckOutcome, CiCheck, CiWatch } from '../types'
+import { hubOf } from '../hooks/hub'
+import { badgeText, isFailing, parseTests } from '../hooks/parse'
+import { bandParts, failureCount } from '../hooks/summary'
+import type { CheckOutcome, CiCheck, CiWatch, Failure } from '../types'
 
 // The pane's one sentence and its two parts, in words a reader with no jargon can follow.
 const outcome = (over: Partial<CheckOutcome>): CheckOutcome => ({ status: 'pass', passed: null, total: null, errors: null, failures: [], tail: [], ...over })
@@ -13,6 +16,7 @@ const check = (state: CiCheck['state']): CiCheck => ({ name: state, state, link:
 const ci = (phase: CiWatch['phase'], checks: CiCheck[], polled = true): CiWatch => ({
   number: 7, url: 'u', title: 't', checks, phase, talkAtStart: 0, talk: 0, startedAt: 0, checkedAt: polled ? 1 : null, polls: 1, isFreshRun: false, hasSeenPending: false,
 })
+const CTX = { root: '/w', goModule: null }
 const NPM = { test: ['npm', 'test'], lint: null }
 const sentence = (spec: { badge?: object; ci?: CiWatch | null; commands?: typeof NPM | { test: null; lint: null } | null }) =>
   verdictOf({ badge: { ...EMPTY, ...spec.badge }, ci: spec.ci ?? null, commands: spec.commands === undefined ? NPM : spec.commands })
@@ -96,3 +100,33 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect((await pane.find({ key: 'tb-rerun' }))?.props?.label).toBe('Look again')
   })
 }
+
+// "Ran 0 tests … OK" is not a pass: every surface says no test ran, in amber, never green.
+test('a run that found no tests says so plainly on every surface, never green', () => {
+  setLang('tr')
+  const none = parseTests('Ran 0 tests in 0.000s\n\nOK', 0, CTX)
+  expect(none).toMatchObject({ status: 'pass', passed: 0, total: 0, failures: [] })
+  expect(parseTests('----\nRan 0 tests in 0.000s\n\nNO TESTS RAN', 5, CTX)).toMatchObject({ status: 'pass', total: 0 })
+  expect(parseTests('0 examples, 0 failures', 0, CTX).total).toBe(0)
+  expect(parseTests('Executed 0 tests, with 0 failures (0 unexpected)', 0, CTX).total).toBe(0)
+  expect(parseTests('===== no tests ran in 0.01s =====', 5, CTX).total).toBe(0)
+  expect(parseTests('?   \texample.com/a\t[no test files]', 0, CTX).total).toBe(0)
+  const badge = { ...EMPTY, tests: none, lint: null, finishedAt: 1000 }
+
+  expect(badgeText(badge, 2000)).toBe('hiç test çalışmadı · 1 sn önce')
+  expect(bandParts(badge, 2000).pills).toEqual([{ tone: 'amber', label: 'hiç test çalışmadı' }])
+  expect(hubOf(badge)).toEqual({ detail: 'hiç test çalışmadı', tone: 'warn' })
+  expect(sentence({ badge })).toEqual({ sentence: 'Hiç test çalışmadı: test komutu çalıştırılacak test bulamadı', tone: 'amber' })
+  expect(localRowsOf({ badge, ci: null, commands: NPM })[0]).toMatchObject({ result: 'hiç test çalışmadı', role: 'amber' })
+  expect(isFailing(badge)).toBe(false)
+})
+
+test('a file\'s count says failed tests, or problems for style rules, never "error" for a failed test', () => {
+  setLang('tr')
+  const failure = (suite: Failure['suite']): Failure => ({ suite, file: 'a.ts', line: 1, name: 'n', message: 'm' })
+  expect(failureCount([failure('unit')])).toBe('1 test başarısız')
+  expect(failureCount([failure('unit'), failure('lint')])).toBe('2 sorun')
+  setLang('en')
+  expect(failureCount([failure('e2e'), failure('unit')])).toBe('2 tests failed')
+  expect(failureCount([failure('typecheck')])).toBe('1 problem')
+})

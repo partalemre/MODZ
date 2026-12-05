@@ -77,7 +77,9 @@ test('test counts are read from common runners', () => {
   expect(counts(' 12 pass\n 0 fail\nRan 12 tests')).toEqual([12, 12, 'pass'])
   expect(counts('OK (42 tests, 80 assertions)')).toEqual([42, 42, 'pass'])
   expect(counts('Tests: 10, Assertions: 20, Failures: 2.', 1)).toEqual([8, 10, 'fail'])
-  expect(counts('ok  \texample.com/a\t0.1s\nFAIL\texample.com/b\t0.2s\nFAIL', 1)).toEqual([1, 2, 'fail'])
+  // go test counts packages, not tests: no count is shown rather than "1 test failed" for a package.
+  expect(counts('ok  \texample.com/a\t0.1s\nFAIL\texample.com/b\t0.2s\nFAIL', 1)).toEqual([null, null, 'fail'])
+  expect(counts('ok  \texample.com/a\t0.1s')).toEqual([null, null, 'pass'])
   expect(counts('something went wrong', 2)).toEqual([null, null, 'fail'])
 })
 
@@ -103,7 +105,7 @@ test('the badge reads like "testler 41/42 · yazım kuralları: 2 hata · 4 sn �
   expect(badgeText({ ...badge, tests: null, lint: outcome({ status: 'timeout' }) }, 125_000)).toBe('yazım kuralları çok uzun sürdü · 2 dk önce')
   expect(badgeText({ ...badge, tests: outcome({}), lint: outcome({ errors: 0 }) }, 1000)).toBe('testler geçti · yazım kuralları tamam · 0 sn önce')
   // A coverage gate fails a run whose every test passed: the status line says it failed, not 42/42.
-  expect(badgeText({ ...badge, tests: outcome({ status: 'fail', passed: 42, total: 42 }), lint: null }, 2000)).toBe('testler kaldı · 1 sn önce')
+  expect(badgeText({ ...badge, tests: outcome({ status: 'fail', passed: 42, total: 42 }), lint: null }, 2000)).toBe('testler başarısız · 1 sn önce')
 })
 
 test('a failure row opens VS Code at the line, or the configured command, never through a shell', () => {

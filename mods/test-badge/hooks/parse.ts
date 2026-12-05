@@ -57,12 +57,12 @@ const phpunit: Extract = text => {
   return { passed: Number(line[1]) - failed, failed }
 }
 
-// go test counts packages: "ok  pkg 0.1s" and "FAIL\tpkg\t0.1s"
-const goPackages: Extract = text => {
-  const passed = (text.match(/^ok\s+\S+/gm) ?? []).length
-  const failed = (text.match(/^FAIL\s+\S+/gm) ?? []).length
+// A runner that found nothing to run: pytest "no tests ran in 0.01s", unittest "NO TESTS RAN", jest "No tests found",
+// go test where every package says "[no test files]". go test otherwise counts packages, not tests: no count is read.
+const noneRan: Extract = text => {
+  const isGoEmpty = /^\?\s+\S+\s+\[no test files\]/m.test(text) && !/^(ok|FAIL)\s/m.test(text)
 
-  return passed + failed === 0 ? null : { passed, failed }
+  return isGoEmpty || /\bno tests ran\b|^No tests found/im.test(text) ? { passed: 0, failed: 0 } : null
 }
 
 // flutter test / dart test: the last "00:03 +41 -1:" progress line holds the totals.
@@ -120,7 +120,7 @@ const gradle: Extract = text => {
   return { passed: Number(line[1]) - failed - Number(line[3] ?? 0), failed }
 }
 
-const EXTRACTORS = [cargo, jestLike, pytest, dart, mocha, tap, phpunit, rspec, xctest, unittest, deno, maven, gradle, goPackages]
+const EXTRACTORS = [cargo, jestLike, pytest, dart, mocha, tap, phpunit, rspec, xctest, unittest, deno, maven, gradle, noneRan]
 
 // The last lines worth reading, for a failure no parser could place.
 function tailOf(text: string, isFailing: boolean, failures: Failure[]): string[] {
@@ -136,6 +136,8 @@ export function parseTests(output: string, exitCode: number, ctx: ParseContext):
   const failures = status === 'fail' ? testFailures(text, ctx) : []
   const tail = tailOf(text, status === 'fail', failures)
   if (counts === null) return { status, passed: null, total: null, errors: null, failures, tail }
+  // Zero tests is its own state (ranNone), never a failure to fix: some runners exit non-zero for it.
+  if (counts.passed + counts.failed === 0 && failures.length === 0) return { status: 'pass', passed: 0, total: 0, errors: null, failures, tail: [] }
 
   return { status, passed: counts.passed, total: counts.passed + counts.failed, errors: null, failures, tail }
 }
@@ -159,6 +161,9 @@ export function parseLint(output: string, exitCode: number, ctx: ParseContext): 
   return { status, passed: null, total: null, errors, failures, tail: tailOf(text, status === 'fail', failures) }
 }
 
+// The run found no test at all ("Ran 0 tests", "0 examples"): never shown as passing.
+export const ranNone = (outcome: CheckOutcome): boolean => outcome.status === 'pass' && outcome.total === 0
+
 export function ago(ms: number): string {
   const { ago: says } = words()
   if (ms < MINUTE) return says.s(Math.max(0, Math.round(ms / SECOND)))
@@ -171,6 +176,7 @@ function testsText(outcome: CheckOutcome): string {
   const says = words()
   if (outcome.status === 'timeout') return says.testsTimeout
   if (outcome.status === 'error') return says.testsNotStarted
+  if (ranNone(outcome)) return says.testsNone
   // A failing run with every counted test passed (a coverage gate, a late crash) has no honest count.
   const isCounted = outcome.total !== null && !(outcome.status === 'fail' && (outcome.passed ?? 0) >= outcome.total)
   if (isCounted) return says.testsCount(outcome.passed, outcome.total ?? 0)

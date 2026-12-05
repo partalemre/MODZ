@@ -103,6 +103,8 @@ test('each runner tells zero tests apart from a crash, a bad path and a failure'
     ['ERROR: file or directory not found: tests/test_nope.py\n\nno tests ran in 0.00s', 4],
     ['ERROR: usage: pytest [options] [file_or_dir]\npytest: error: unrecognized arguments: --nope', 4],
     ['==== ERRORS ====\nE   ImportError: x\n==== 1 error in 0.12s ====\nInterrupted: 1 error during collection', 2],
+    ['!!!!!!!!!! KeyboardInterrupt !!!!!!!!!!\n===== no tests ran in 0.31s =====', 2],
+    ['!!!!! _pytest.outcomes.Exit: stop here !!!!!\n===== no tests ran in 0.02s =====', 2],
     ['No tests found, exiting with code 1\nPattern: tests/nope - 0 matches', 1],
     ['No test files found, exiting with code 1\n\nfilter:  tests/nope\ninclude: **/*.test.ts', 1],
     ['Error: Cannot find module \'x\'\nNo test files found, exiting with code 1', 1],

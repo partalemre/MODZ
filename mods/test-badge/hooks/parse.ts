@@ -12,6 +12,7 @@ const TAIL_LINES = 6
 const SECOND = 1000
 const MINUTE = 60 * SECOND
 const HOUR = 60 * MINUTE
+const PYTEST_NONE_EXIT = 5
 
 const num = (text: string, re: RegExp): number => Number(re.exec(text)?.[1] ?? 0)
 
@@ -148,7 +149,10 @@ export function parseTests(output: string, exitCode: number, ctx: ParseContext):
   // Zero tests is its own state (ranNone), not a failure to fix: some runners exit non-zero for it. A failing exit
   // stays a failure unless the output itself says nothing ran and nothing went wrong ("0 examples, 0 failures, 1 error
   // occurred …", a pytest INTERNALERROR, a mistyped test path).
-  const isSaidNone = noneRan(text) !== null && !WENT_WRONG.test(text)
+  // pytest's own "no tests ran in 0.01s" means an empty suite only with its "no tests collected" exit, 5: an interrupt
+  // or a pytest.exit in conftest (2) prints the same line.
+  const isPytestOther = /\bno tests ran in \d/.test(text) && exitCode !== PYTEST_NONE_EXIT
+  const isSaidNone = noneRan(text) !== null && !WENT_WRONG.test(text) && !isPytestOther
   const isNone = counts.passed === 0 && counts.failed === 0 && failures.length === 0 && (exitCode === 0 || isSaidNone)
   if (isNone) return { status: 'pass', passed: 0, total: 0, errors: null, failures, tail: [] }
 

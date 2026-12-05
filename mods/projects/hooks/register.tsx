@@ -4,6 +4,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import { openBoard, openLink, writeData } from './board'
 import { chatLink } from './chats'
 import { withLiveNow } from './build'
+import { EstimateFailure, failKindOf, kindOfError } from './fail'
 import { collect, estimateOne, hiddenOf, needsEstimate, pathsOf, saveEstimate, setHidden } from './collect'
 import type { Io, Paths } from './collect'
 import { HomeButton } from './kit/home'
@@ -41,6 +42,7 @@ function ioOf($: EngineInterface): Io {
     list: dir => $.fs.list(dir),
     read: path => $.fs.read(path),
     write: (path, text) => $.fs.write(path, text),
+    log: text => $.ui.log(text, { to: 'debug' }),
     exists: path => $.fs.exists(path),
     isDir: async path => (await $.fs.stat(path)).kind === 'dir',
     spawn: argv => $.process.spawn({ argv, env: { LC_ALL: 'C' } }),
@@ -51,7 +53,7 @@ function ioOf($: EngineInterface): Io {
     complete: async request => {
       const reply = await $.model.complete({ model: 'haiku', effort: 'low', ...request })
 
-      if (!reply.isAnswered) throw new Error(`model: ${reply.reason === 'api-error' ? reply.error ?? reply.reason : reply.reason}`)
+      if (!reply.isAnswered) throw new EstimateFailure(failKindOf(reply), `model: ${reply.reason === 'api-error' ? reply.error ?? reply.reason : reply.reason}`)
 
       return reply.text
     },
@@ -125,11 +127,11 @@ async function estimate($: EngineInterface, roots: readonly string[]): Promise<v
       if (project === undefined) continue
       try {
         const made = await estimateOne(ioOf($), project)
-        if (made === null) throw new Error('the model gave no usable answer')
+        if (made === null) throw new EstimateFailure('empty', 'the model gave no usable answer')
         await saveEstimate(ioOf($), root, made)
       } catch (error) {
         // One project's failure must not stop the rest, nor be wiped by the next one's success.
-        failed.push(`${project.name} (${why(error)})`)
+        failed.push(`${project.name} (${words().why[kindOfError(error)]})`)
         $.ui.log(`projects: estimate failed for ${project.name} (${why(error)})`, { to: 'debug' })
       }
     }

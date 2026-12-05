@@ -25,6 +25,7 @@ import type { Risk } from './classify'
 import { editHooks } from './collide'
 import { PANE_ID, SLEEP_TIMEOUT_MS, current, dropStaleTab, hold, markAnswered, take, unheld } from './hold'
 import type { Decision, Held, HoldIo } from './hold'
+import { WHY, brokeWhy, refusal, whyOf } from './refuse'
 import { houseHooks, resetHouse } from './house'
 import { setLang } from './lang'
 import { measure, missingFolder } from './measure'
@@ -62,23 +63,6 @@ async function tellHub($: EngineInterface, command: string | null): Promise<void
   } catch {
     $.ui.log('blast-radius: could not tell the MODZ panel', { to: 'debug' })
   }
-}
-
-const WHY: Record<Exclude<Decision, 'proceed' | 'cancel'>, string> = {
-  timeout: 'no answer within 10 minutes',
-  interrupted: 'the turn was interrupted',
-  error: 'Blast Radius hit an error while holding it',
-}
-
-const refusal = (why: string, summary: string): { deny: string } => ({
-  deny: `Blast Radius held this command and did not run it: ${why}. It would have: ${summary}. Do not retry it unless the user asks you to.`,
-})
-
-function whyOf(decision: Decision | null): string {
-  if (decision === 'cancel') return words().cancelWhy
-  if (decision === null || decision === 'proceed') return WHY.error
-
-  return WHY[decision]
 }
 
 // Resolves a `cd` target to an absolute folder, or null if it doesn't exist.
@@ -122,8 +106,9 @@ async function survey($: EngineInterface, risky: Risky): Promise<boolean> {
 
 // No card can be answered in a subagent's loop or where no screen is attached: a `claude -p` run, but
 // also a desktop chat left in the background or driven over Remote Control.
+// A turn started by a background event may have no surface to ask about at all: that is no one to answer either.
 const isUnattended = async ($: EngineInterface, agentId: string | undefined): Promise<boolean> =>
-  agentId !== undefined || (await $.session.surfaces()).length === 0
+  agentId !== undefined || (await $.session.surfaces().catch(() => [])).length === 0
 
 /** True only when the person chose to run it; a dismissed dialog or a -p run (it rejects) keeps the work. */
 async function askedToRun($: EngineInterface, summary: string): Promise<boolean> {
@@ -241,13 +226,14 @@ function holdHooks(on: On): void {
     }
     sayKept($, mine.decision)
 
-    return refusal(whyOf(mine.decision), risky.summary)
+    return refusal(whyOf(mine), risky.summary)
   }).catch(($, e, next) => {
     // Fail closed: a hook that threw, overran or was re-entered refuses a risky command.
     if (String(next.error.kind) !== 're-entry' && next.called) return next(e)
-    if (classify(String(e.command ?? '')) === null) return next(e)
+    const risk = classify(String(e.command ?? ''))
+    if (risk === null) return next(e)
 
-    return refusal(WHY.error, 'a risky command')
+    return refusal(brokeWhy(next.error.message ?? next.error.kind), risk.label)
   })
 }
 

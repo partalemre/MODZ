@@ -58,7 +58,7 @@ export type ReplaySession = {
 }
 
 // One turn of a session that edited files.
-export type ReplayTurnRow = { n: number; ask: string; at: number; edits: number; files: number }
+export type ReplayTurnRow = { n: number; id: string; ask: string; at: number; edits: number; files: number }
 
 export type ReplayLoad = 'loading' | 'ready' | 'unavailable'
 

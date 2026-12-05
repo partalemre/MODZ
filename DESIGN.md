@@ -15,7 +15,7 @@ v3 (2026-10-29) v2'nin şablon görünümünü söktü: renkli ikon kutuları, b
    12/600 text.lo; yanında renkli kare/nokta ya da yatay çizgi yok. Başlığı tekrar eden etiket silinir, bağlamı
    gerekiyorsa başlığın altındaki meta satırına girer.
 3. **İkon kutusu yok.** İkonlar çıplak 16px çizgi ikon (stroke 1.5, text.mid). Monogram ve dosya rozetleri nötr
-   (track zemin, text.lo); okuma/düzenleme rengi yalnızca o an anlam taşıyorsa.
+   (track zemin, text.mid: text.lo track üstünde 4.5:1'i iki temada da tutturamıyor); okuma/düzenleme rengi yalnızca o an anlam taşıyorsa.
 4. **Efekt yok.** Işıma (radial glow), parlak süpürme, ışık şeridi, gradyan, halka dalgası yok. Değişiklik: satıra bir
    kez solan `m-flash` (track). Canlı: nefes alan nokta (opaklık) ve hub satırında yumuşak bir halka (`m-breathe`, `m-ring`), yalnızca iş sürerken.
 5. **Her basış gerçek sözlü bir düğmedir.** Boş etiketli kaplama yoktur: uygulama 18.35363.2'den beri Hangul dolgu
@@ -31,11 +31,19 @@ v3 (2026-10-29) v2'nin şablon görünümünü söktü: renkli ikon kutuları, b
 5b. **Düğme etiketi her çizimde aynıdır.** Açık/kapalı sözü, sayı, süre düğmenin içine girmez; durum yanındaki
    `Text`'te durur (`▸`/`▾`, "12"). Uyuyan motoru uyandıran basış, yalnız aynı anahtar ve aynı etiketli düğmede
    yeniden oynatılır.
-6. **Düğme hiyerarşisi.** Panelde en fazla bir `primary`. Gerçek alternatifler `secondary`. Düşük ağırlıklı işler
-   (Düzenle, Yenile, Daha fazla, Şimdi değil) `plain dimColor`. Satır içi her eylem için düğme yığılmaz.
+6. **Düğme hiyerarşisi** (şimdiki uygulama, sahibi onaylayacak; 2026-12-05). Panelde en fazla bir `primary`
+   (önerilen yol). Gerçek alternatifler ve bir satırın tek eylemi `secondary`'dir (gri hap): boş etiketli kaplamalar
+   kalktığından beri (§0.5) masaüstünde basılacak yeri kutusuyla gösteren düğme budur; kit'in basılabilir satırı
+   (`kit/press.tsx` `ActionRow`) ve düğme sırası (`kit/ui-buttons.ts`, belirtilmezse `secondary`) bunu kullanır.
+   Satırın adının kendisi basıldığında (proje adı, sohbet başlığı, dosya adı: §0.5) o ad `plain` bir düğmedir; bir
+   fiil (Geri al, Kaydet, Sil, Durdur) ise satırın eylemidir ve `secondary`'dir. Düşük ağırlıklı işler (Düzenle,
+   Yenile, Kopyala, Daha fazla, Şimdi değil, Kapat, "‹ modz") `plain dimColor`. Bir seçenek listesinde
+   seçenekler `plain`'dir: seçili olan tam güçte + ✓, ötekiler `dimColor` (seçili olanı `primary`, ötekileri
+   `secondary` yapmak bu kuralın dışında kalır). Satır içi her eylem için düğme yığılmaz: bir satırda tek düğme.
 6b. **Düğmenin kutusu çizimle örtüşür.** Masaüstü düğmenin hover'ı uygulamanın kendi yuvarlak kutusudur, ~28 px
-   yüksek ve etiket kadar geniş; biz yalnızca nereye oturduğunu seçeriz. Kurallar: (1) metin düğmesi `plain`'dir, gri
-   hap (`secondary`) panelde kullanılmaz; seçili olan tam güçte + ✓, ötekiler `dimColor`; (2) düğmenin *kutusu* sütun
+   yüksek ve etiket kadar geniş; biz yalnızca nereye oturduğunu seçeriz. Kurallar: (1) hangi düğmenin `primary`,
+   `secondary` ya da `plain` olduğu §0.6'dadır (gri hap panelde yalnız gerçek alternatif ve satırın tek eylemi
+   içindir); (2) düğmenin *kutusu* sütun
    kenarına oturur, metni değil: negatif kenar boşluğu (`marginLeft={-1}`) yok; sağdaki düğmeler (Daralt, Gizle,
    Göster) aynı sağ kenarda, `justifyContent="space-between"` ile; (3) bir satırı açan basış tek kontrol boyundadır
    (28 px) ve çizimi tam satır genişliğindedir: yan yana çizimler arasında hücre sayılan `columnGap` yok, boşluk
@@ -120,7 +128,7 @@ Text ile: başlık = bold text.hi · gövde = text.mid · meta = text.lo · vurg
   çekirdek, bekleyen line.strong halka, hata Flare ✕.
 - **Numaralı adım dairesi** (replay): 22px daire; şimdiki = rol dolgu + beyaz sayı, biten = gri ✓, gelecek = halka. Plan ekranı numara kullanmaz: ince çizgi üstünde ✓, nefes alan nokta, boş halka. Plan sayfasında her adımın işareti ayrı küçük bir Svg'dir; adım sözleri yanında `Text`. Çizgi
   adımdan uzun çizilir, satır kendi boyuna kırpar (`plan-rail.ts`): sözler kaç satıra sarılırsa sarılsın yol kopmaz.
-- **Dosya rozeti:** Svg 26×16 rx 4, nötr track zemin + text.lo 9.5/700 mono ("TS", "PDF"); okuma/düzenleme anında rengi.
+- **Dosya rozeti:** Svg 26×16 rx 4, nötr track zemin + text.mid 9.5/700 mono ("TS", "PDF"); okuma/düzenleme anında rengi.
 - **Basılabilir satır:** `Text` sözler + ilk satırın sonunda `secondary` düğme, solda küçük işaret (`kit/press.tsx` `ActionRow`, §0.5).
 - **Boyut çubuğu:** 96×6 rx 3, toplam üzerinden oran (en büyük satır değil).
 - **Highlight span:** Text `backgroundColor=role.tint`, `color=role.fg`, bold değil.
@@ -338,6 +346,8 @@ MODZ'un amacı: ajanın ne yaptığını, hiç kod yazmamış biri de net anlas�
 | cache | hazır tutulan sohbet | the chat kept ready |
 | rate limit, 5h window | kullanım hakkı, 5 saatlik hak | usage allowance, 5-hour allowance |
 | effort | düşünme düzeyi | thinking level |
+| low / medium / high | az / orta / derin düşünme | light / medium / deep thinking |
+| xhigh / max | çok derin / en derin düşünme | very deep / deepest thinking |
 | turn | tur (mesajın ve yanıtı) | turn (your message and its answer) |
 | prompt | mesajın | your message |
 | subagent | yardımcı ajan | helper agent |
@@ -347,6 +357,10 @@ MODZ'un amacı: ajanın ne yaptığını, hiç kod yazmamış biri de net anlas�
 | skin | görünüm | look |
 | pane | panel | panel |
 
+   Düşünme düzeyinin adı tek başına durduğu her yerde tam söylenir ("Opus 5.5 · derin düşünme"); başlığı zaten
+   "Düşünme düzeyi" olan bir panelin sütununda ya da hub satırında "düşünme" düşer ("derin", "çok derin"). Motorun
+   kendi adı (`high`, `xhigh`) ekranda yazılmaz.
+
 4. **Araç çağrıları.** Bir araç çağrısı gösterilen her yerde (satır, kart, geçmiş) `kit/plain.ts` `plainCall(tool, input, lang)`
    cümlesi öne gelir; aracın kendi adı ve hedefi isteyen için arkasında, soluk durur (Ajanlar sayfasının adım listesinde
    bu ince yazı da yoktur: yalnız saat, cümle, sonuç; 2026-12-05). Kural tablosudur: model çağrısı yok.
@@ -354,8 +368,11 @@ MODZ'un amacı: ajanın ne yaptığını, hiç kod yazmamış biri de net anlas�
    geçer ve tek başına durur: altına ikinci bir kural cümlesi ya da birden çok işi yapan bir komut için numaralı döküm
    yazılmaz (sahibi 2026-11-23: "çok kalabalık"). Açıklama çağrının içinden okunur, token harcamaz.
    **İşin resmi:** her adımın başında işin türünü gösteren çıplak ikon durur (`kindOf`: inceleme, arama, değişiklik,
-   komut, kontrol, sürüm kaydı, GitHub, kurulum, silme, internet…); katlanmış bir grup, türlerin sırasını tek küçük
-   çizimde verir ("inceleme ×2 — GitHub ×2"). Renk yine yalnızca durumdur (§0): süren adım vurgu, başarısız adım Flare.
+   komut, kontrol, sürüm kaydı, GitHub, kurulum, silme, internet…); katlanmış bir grubun altında adımları sırayla,
+   her biri kendi sözüyle durur; türleri ayrıca toplayan bir çizim yoktur (grubun katlı satırı işi zaten sayar).
+   Bir komut satırında silme, dosya değiştirme ya da internetten indirilen betiği çalıştırma varsa cümle ve ikon onu
+   söyler, borunun başındaki komutu değil (`find . | xargs rm` "Dosya siliyor"; `kit/plain-special.ts` her özel durumun
+   cümlesini ve türünü tek kuraldan verir). Renk yine yalnızca durumdur (§0): süren adım vurgu, başarısız adım Flare.
    Tek tek az şey söyleyen çağrılar (dosya okuma, arama) sayısıyla tek adıma toplanır; iki adım arasındaki bekleme söylenmez.
    **Neden:** ajanın bir adımdan önce yazdığı cümle (`reasonOf(answer)`: `turn.step` yanıtının görünen metni) o adımın
    çağrılarının nedenidir; ajanın kendi sözü olarak adımın cümlesinin yerine geçer (`e.why`). Ajan bunu

@@ -9,7 +9,7 @@ import type { Group, HubView } from './hub-pane'
 import { editBar, groupsOf, nowRows, rowControls } from './hub-pane'
 import { hubIconSvg, hubMarkSvg } from './hub-draw'
 import { paneMotion } from './kit/moving'
-import { firstRun } from './first-run'
+import { firstRun, isFirstRun } from './first-run'
 import type { NowLine, NowRow } from './now'
 import { hubWords } from './words'
 
@@ -103,11 +103,12 @@ function heading(ui: Ui, opts: { key: string; text: string }) {
 }
 
 // The top: what runs, then what needs the person under its own heading; with nothing, one quiet sentence says so.
+// On first run nothing can run yet: the welcome (first-run.tsx) says what there is instead.
 function nowArea(ui: Ui, view: HubView) {
   const { Box, Text } = ui
   const words = hubWords()
   const now = nowRows(view)
-  if (view.isEditing) return null
+  if (view.isEditing || isFirstRun(view)) return null
   const running = now.filter(item => !item.needsYou)
   const waiting = now.filter(item => item.needsYou)
   // "Calm" only when nothing at all is going on: above a row that waits for the person it would contradict it.
@@ -140,7 +141,7 @@ function foldHeading(ui: Ui, view: HubView, group: Group) {
   return (
     <Box key={`fold-row-${group.key}`} flexDirection="row" columnGap={1} alignItems="center">
       <Button key={`fold-${group.key}`} label={group.label} plain dimColor onPress={() => view.actions.onFold(!view.isUpkeepOpen)} />
-      <Text dimColor>{isOpen ? '▾' : hubWords().folded(group.rows.length)}</Text>
+      <Text dimColor>{isOpen ? '▾' : hubWords().folded(group.rows.map(row => row.entry.title))}</Text>
     </Box>
   )
 }
@@ -175,8 +176,8 @@ export function desktopTree(ui: Ui, view: HubView) {
         {view.meta === '' ? null : <Text dimColor>{view.meta}</Text>}
       </Box>
       {nowArea(ui, view)}
-      {groupsOf(view).map(group => section(ui, view, group))}
       {firstRun(ui, view)}
+      {groupsOf(view).map(group => section(ui, view, group))}
       {editBar(ui, view)}
     </Box>
   )

@@ -22,10 +22,10 @@ export type Slide = { key: string; draw: (c: SlideCtx) => string; dur: number; i
 function funSlide({ w, t }: SlideCtx): string {
   const s = storyWords()
   const rows = [
-    { value: compact(w.rightCount), label: s.funRight, on: w.rightCount > 0 },
-    { value: compact(w.stops), label: s.funStops, on: w.stops > 0 },
-    { value: compact(w.longestChat), label: s.funChat, on: true },
-    { value: `~$${compact(w.costUsd)}`, label: s.funCost, on: w.costUsd > 0 },
+    { value: compact(w.rightCount), label: s.funRight(w.rightCount), on: w.rightCount > 0 },
+    { value: compact(w.stops), label: s.funStops(w.stops), on: w.stops > 0 },
+    { value: compact(w.longestChat), label: s.funChat(w.longestChat), on: true },
+    { value: `~$${compact(w.costUsd)}`, label: s.funCost(w.costUsd), on: w.costUsd > 0 },
   ].filter(row => row.on)
   const body = rows.map((row, index) => {
     const y = 120 + index * 200
@@ -56,13 +56,13 @@ function personaSlide({ w, t, step }: SlideCtx): string {
 function statGrid(w: Wrapped, y: number): string {
   const s = storyWords().stats
   const stats = [
-    { value: compact(w.prompts), label: s.prompts },
-    { value: compact(w.sessions), label: s.chats },
-    { value: String(w.activeDays), label: s.days },
-    { value: String(w.streak), label: s.streak },
+    { value: compact(w.prompts), label: s.prompts(w.prompts) },
+    { value: compact(w.sessions), label: s.chats(w.sessions) },
+    { value: String(w.activeDays), label: s.days(w.activeDays) },
+    { value: String(w.streak), label: s.streak(w.streak) },
     // No line count was recorded for that year: say nothing rather than "0 lines" (DESIGN.md §1.2).
-    { value: w.linesAdded > 0 ? compact(w.linesAdded) : '—', label: s.lines },
-    { value: compact(w.agentRuns), label: s.agents },
+    { value: w.linesAdded > 0 ? compact(w.linesAdded) : '—', label: s.lines(w.linesAdded) },
+    { value: compact(w.agentRuns), label: s.agents(w.agentRuns) },
   ]
 
   return stats.map((stat, index) => {
@@ -73,9 +73,10 @@ function statGrid(w: Wrapped, y: number): string {
   }).join('')
 }
 
+// A rank with its dot ("1. Bash"): bare, "1 Bash" read as one call of it.
 function topList(o: { x: number; y: number; title: string; rows: readonly string[] }): string {
   const room = INNER / 2 - 14
-  const rows = o.rows.map((row, index) => txt(fitBody(`${index + 1}  ${row}`, 24, room), { x: o.x, y: o.y + 40 + index * 36, size: 24, fill: C.cream, isBold: index === 0 }))
+  const rows = o.rows.map((row, index) => txt(fitBody(`${index + 1}. ${row}`, 24, room), { x: o.x, y: o.y + 40 + index * 36, size: 24, fill: C.cream, isBold: index === 0 }))
 
   return txt(o.title, { x: o.x, y: o.y, size: 21, fill: C.cream, opacity: 0.65 }) + rows.join('')
 }

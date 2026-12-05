@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { commitOutcome, commitReason, gitDirOf, placeOf } from '../hooks/commit'
+import { readTargets } from '../hooks/git'
 import { hubOf, isOpenFor, isSameCard } from '../hooks/hub'
 import { setLang } from '../hooks/lang'
 
@@ -67,3 +68,11 @@ test('an open request matches this pane only', () => {
   expect(isOpenFor({ pane: 'agents', at: 1 }, 'files')).toBe(false)
   expect(isOpenFor(null, 'files')).toBe(false)
 })
+
+test('head -n 5 and tail -c 100 read the file, not a file called "5" or "100"; grep -n takes no value', () => {
+  const at = { cwd: '/r', stdout: '' }
+  expect(readTargets('head -n 5 a.ts', at)).toEqual(['/r/a.ts'])
+  expect(readTargets('tail -c 100 b.log', at)).toEqual(['/r/b.log'])
+  expect(readTargets('grep -n foo c.ts', at)).toEqual(['/r/c.ts'])
+})
+

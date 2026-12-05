@@ -15,7 +15,11 @@ const checkpoint = {
     on('command.run', { command: 'cp-fill' }, async ($: any) => {
       // Spelled out: a stand-in's hooks see none of this file's names.
       const entry = { ref: 'refs/checkpoints/k/s/1', commit: 'c1', at: 1_000, label: 'fix login' }
-      await $.state.set({ plugin: 'checkpoint', key: 'view' }, { entries: [entry], status: null, isBusy: false, pending: null })
+      // A point with no words of its own (its turn's request was empty).
+      const bare = { ref: 'refs/checkpoints/k/s/0', commit: 'c0', at: 500, label: '' }
+      // The point taken before an undo, which keeps its kind first.
+      const safety = { ref: 'refs/checkpoints/k/s/2', commit: 'c2', at: 1_500, label: 'geri almadan önce: add tests' }
+      await $.state.set({ plugin: 'checkpoint', key: 'view' }, { entries: [safety, entry, bare], status: null, isBusy: false, pending: null })
       await $.state.set({ plugin: 'checkpoint', key: 'meta' }, { [entry.ref]: { turn: 3 } })
 
       return {}
@@ -49,5 +53,35 @@ for (const surface of ['desktop', 'terminal'] as const) {
     await ui.press({ key: `cp-undo-${REF}` })
     const acts = JSON.parse((await $.command.run({ command: 'cp-acts', args: '' })).text)
     expect(acts).toEqual([{ page: 'checkpoints', action: 'undo', arg: REF, at: expect.any(Number) }])
+  })
+}
+
+const textOf = (node: any): string => (node.children ?? []).map((child: any) => (typeof child === 'string' ? child : textOf(child))).join('')
+
+for (const surface of ['desktop', 'terminal'] as const) {
+  test(`${surface}: a restore point's row leads with its turn's words, the generic name dim beneath`, { timeoutMs: 20_000, plugins: [checkpoint] }, async ($: any, on: any) => {
+    stubWorld(on, { hasOwnClock: true })
+    const clock = mock.clock(on, { now: 60_000 })
+    await $.session.start({ surface, isInteractive: true, cwd: '/work' })
+    await $.command.run({ command: 'cp-fill', args: '' })
+    await $.command.run({ command: 'cp-ask', args: '' })
+    await clock.advance(1)
+    const ui = await $.ui.mount({ ...PANE, surface })
+    const all = await ui.findAll({ type: 'Text' })
+    const texts = all.map(textOf)
+    // A row's title: semibold on the desktop, bold in the terminal.
+    const titles = all.filter((node: any) => node.props?.weight === 'semibold' || node.props?.bold === true).map(textOf)
+
+    expect(titles).toContain('fix login')
+    expect(titles).not.toContain('Tur 3')
+    expect(texts.indexOf('Tur 3')).toBeGreaterThan(texts.indexOf('fix login'))
+    // With no words of its own, the row keeps the generic name rather than a blank title.
+    expect(titles).toContain('Geri dönüş noktası')
+    // A safety point leads with what it is; its words follow, dim.
+    expect(titles).toContain('Geri almadan önce')
+    expect(titles).not.toContain('add tests')
+    expect(texts.indexOf('add tests')).toBeGreaterThan(texts.indexOf('Geri almadan önce'))
+    // The button's label is the same on every draw.
+    expect((await ui.find({ key: `cp-undo-${REF}` }))?.props.label).toBe('Geri al')
   })
 }

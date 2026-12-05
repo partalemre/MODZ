@@ -55,12 +55,17 @@ export function spans(parts: Part[], width: number, size: number): string {
   return out.join('')
 }
 
-function titleLine(hero: Hero, { x, y, width }: Pt & { width: number }): string {
-  const { lead, name, tail } = hero.title
-  const room = width - measure(lead + tail, TITLE, true)
-  const fitted = name ? fitMiddle(name, Math.max(TITLE * 3, room), { size: TITLE, isBold: true }) : ''
-  const full = fitEnd(`${lead}${fitted}${tail}`, width, { size: TITLE, isBold: true })
-  return `<text x="${x}" y="${y}" font-size="${TITLE}" font-weight="600" class="hi">${escape(full)}</text>`
+// The sentence wraps at spaces, never cut in the middle of the file's name; only a single word wider than the line
+// (a very long name) is shortened, in its middle (DESIGN.md §10.5).
+function titleRows(hero: Hero, width: number): string[] {
+  const font = { size: TITLE, isBold: true }
+  const rows: string[] = []
+  for (const word of `${hero.title.lead}${hero.title.name}${hero.title.tail}`.split(' ').filter(Boolean)) {
+    const last = rows.at(-1)
+    if (last !== undefined && measure(`${last} ${word}`, TITLE, true) <= width) rows[rows.length - 1] = `${last} ${word}`
+    else rows.push(measure(word, TITLE, true) <= width ? word : fitMiddle(word, width, font))
+  }
+  return rows
 }
 
 function gitLine(git: GitRow, y: number, w: number): string {
@@ -74,13 +79,10 @@ function gitLine(git: GitRow, y: number, w: number): string {
       ]
     : [{ text: said.cleanNoChanges, cls: 'mid' }]
   const statusW = status.reduce((s, p) => s + measure(p.text, ROW, p.isBold), 0)
-  const moves = `${git.ahead ? ` ↑${git.ahead}` : ''}${git.behind ? ` ↓${git.behind}` : ''}`
-  const nameRoom = w - 2 * PAD - ICON_INDENT - statusW - measure(moves, ROW, true) - GAP
+  // What is not yet sent to or brought in from the shared copy is said in words under the card (desktop.tsx syncNote).
+  const nameRoom = w - 2 * PAD - ICON_INDENT - statusW - GAP
   const name = fitMiddle(git.branch, Math.max(40, nameRoom), { size: ROW, isBold: true })
-  const upRoom = nameRoom - measure(name, ROW, true) - 10
-  // The shared copy's name is the first thing a short line leaves out, whole: "origi…main" says nothing (DESIGN §10.6).
-  const upstream = git.upstream && measure(git.upstream, 12) <= upRoom ? `<tspan dx="8" font-size="12" class="lo">${escape(git.upstream)}</tspan>` : ''
-  const branch = `<text x="${PAD + ICON_INDENT}" y="${y}" font-size="${ROW}"><tspan font-weight="560" class="hi">${escape(name)}</tspan>${git.ahead ? `<tspan font-weight="650" class="mid"> ↑${git.ahead}</tspan>` : ''}${git.behind ? `<tspan font-weight="650" class="f-warn"> ↓${git.behind}</tspan>` : ''}${upstream}</text>`
+  const branch = `<text x="${PAD + ICON_INDENT}" y="${y}" font-size="${ROW}"><tspan font-weight="560" class="hi">${escape(name)}</tspan></text>`
   const right = `<text x="${w - PAD}" y="${y}" text-anchor="end" font-size="${ROW}">${spans(status, statusW + 4, ROW)}</text>`
   return `${icon('branch', { x: PAD, y: y - ICON_LIFT, size: ICON })}${branch}${right}`
 }
@@ -122,21 +124,23 @@ export type Canvas = { look: Look; w: number }
 const leadDot = (hero: Hero): string =>
   `<circle cx="${PAD + ICON / 2}" cy="${TITLE_Y - 4.5}" r="${DOT_R}" class="${hero.isLive === true ? 'f-edit breathe' : 'lo'}"/>`
 
-// One line: what Claude is doing, then where, the where only when it fits.
-function nowLine(hero: Hero, w: number): string {
+// What Claude is doing, wrapped whole over as many lines as it needs; then where, on its last line when it fits.
+function nowLine(hero: Hero, w: number): { svg: string; lines: number } {
   const x = PAD + ICON_INDENT
   const width = w - x - PAD
-  const head = titleLine(hero, { x, y: TITLE_Y, width })
-  const said = `${hero.title.lead}${hero.title.name}${hero.title.tail}`
-  const used = measure(said, TITLE, true) + 8
+  const rows = titleRows(hero, width)
+  const head = rows.map((row, i) => `<text x="${x}" y="${TITLE_Y + i * LINE}" font-size="${TITLE}" font-weight="600" class="hi">${escape(row)}</text>`).join('')
+  const lastY = TITLE_Y + (rows.length - 1) * LINE
+  const used = measure(rows.at(-1) ?? '', TITLE, true) + 8
   const room = width - used
-  const sub = hero.sub.length && room >= MIN_SUB ? `<text x="${x + used}" y="${TITLE_Y}" font-size="${SUB}">${spans(hero.sub, room, SUB)}</text>` : ''
-  return head + sub
+  const sub = hero.sub.length && room >= MIN_SUB ? `<text x="${x + used}" y="${lastY}" font-size="${SUB}">${spans(hero.sub, room, SUB)}</text>` : ''
+  return { svg: head + sub, lines: rows.length }
 }
 
 export function heroCard(hero: Hero, { git, cost, legend }: { git: GitRow | null; cost: CostRow | null; legend: LegendItem[] }, { look, w }: Canvas): Drawn {
   const rows: string[] = []
-  let y = LINES_TOP
+  const now = nowLine(hero, w)
+  let y = LINES_TOP + (now.lines - 1) * LINE
   if (git) rows.push(gitLine(git, (y += LINE), w))
   if (cost) rows.push(costLine(cost, (y += LINE), w))
   if (legend.length) rows.push(legendLine(legend, { y: (y += LINE), w }))
@@ -144,7 +148,7 @@ export function heroCard(hero: Hero, { git, cost, legend }: { git: GitRow | null
   const [lead = '', tail = ''] = words().costTurn
   const costAlt = cost?.turn ? ` · ${lead}${cost.turn}${tail}` : ''
   const alt = `${hero.label}: ${hero.title.lead}${hero.title.name}${hero.title.tail}. ${hero.sub.map(p => p.text).join('')}${costAlt}`
-  return { source: svgDoc({ width: w, height: h }, look, leadDot(hero) + nowLine(hero, w) + rows.join('')), width: w, height: h, alt }
+  return { source: svgDoc({ width: w, height: h }, look, leadDot(hero) + now.svg + rows.join('')), width: w, height: h, alt }
 }
 
 // `cost` is what the file's reads put into context this turn, written out ("≈1,157").

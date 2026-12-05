@@ -81,29 +81,17 @@ export function proposalSvg(width: number, c: Proposal, p: Palette): { source: s
   return { source: doc({ width, height }, parts.join('')), height }
 }
 
-export type Saved = { title: string; rule: string; path: string; isNew: boolean }
+const SAVED_H = 30
+const SAVED_BASELINE = 20
 
-const RULE_LINES = 4
-
-export function savedSvg(width: number, c: Saved, p: Palette): { source: string; height: number } {
-  const room = width - TEXT_X
-  const quote = wrap(`“${c.rule}”`, { width: room, font: BODY, maxLines: RULE_LINES })
-  const quoteTop = HEADLINE_TOP + BODY_STEP + 4
-  const whereY = quoteTop + quote.length * BODY_STEP
-  const says = words()
-  const lead = `${c.isNew ? says.addedTo : says.alreadyIn}: `
-  const leadW = measure(lead, BODY)
-  const note = wrap(says.followsNext, { width: room, font: BODY, maxLines: RULE_LINES })
+// The saved state's head only: the check and what happened, one line. The rule and its file are Text under it,
+// so the sentence wraps with the card and is never clipped at its edge (DESIGN.md §10.5).
+export function savedSvg(width: number, title: string, p: Palette): { source: string; height: number } {
   const parts = [
-    ...head({ width, glyph: ICONS.check, text: says.saved, meta: '', color: p.role.ok.fg }, p),
-    text({ ...HEADLINE, x: TEXT_X, y: HEADLINE_TOP, fill: p.hi, text: fit(c.title, room, HEADLINE) }),
-    ...lines(quote, { top: quoteTop, step: BODY_STEP, font: BODY, fill: p.mid }),
-    text({ ...BODY, x: TEXT_X, y: whereY, fill: p.lo, text: lead }),
-    text({ ...PATH, x: TEXT_X + leadW, y: whereY, fill: p.hi, weight: 600, text: fit(c.path, room - leadW, PATH) }),
-    ...lines(note, { top: whereY + BODY_STEP, step: BODY_STEP, font: BODY, fill: p.lo }),
+    icon(ICONS.check, { x: 0, y: (SAVED_H - GLYPH) / 2, size: GLYPH, color: p.role.ok.fg }),
+    text({ ...HEADLINE, x: TEXT_X, y: SAVED_BASELINE, fill: p.hi, text: fit(title, width - TEXT_X, HEADLINE) }),
   ]
-  const height = whereY + note.length * BODY_STEP + BOTTOM
-  return { source: doc({ width, height }, parts.join('')), height }
+  return { source: doc({ width, height: SAVED_H }, parts.join('')), height: SAVED_H }
 }
 
 const DEST_ICON = 16

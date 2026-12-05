@@ -1,5 +1,5 @@
 // Built by `bin/modz build` from the files beside it. Never edited by hand.
-import { atom, read, update } from 'claude-code';
+import { atom, update, read } from 'claude-code';
 
 let current = "en";
 const langOf$1 = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
@@ -11,9 +11,9 @@ const upper = (text) => text.toLocaleUpperCase(current);
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const BRAND = { chatgpt: "ChatGPT", gemini: "Gemini" };
-const STATES$3 = [["running", "working"], ["done", "done"], ["failed", "failed"], ["stopped", "stopped"]];
+const STATES$4 = [["running", "working"], ["done", "done"], ["failed", "failed"], ["stopped", "stopped"]];
 const crewSay$2 = (c) => {
-  const parts = STATES$3.filter(([key]) => (c[key] ?? 0) > 0);
+  const parts = STATES$4.filter(([key]) => (c[key] ?? 0) > 0);
   if (parts.length === 1)
     return c.total === 1 ? `1 helper agent ${parts[0][1]}` : `All ${c.total} helper agents ${parts[0][1]}`;
   return `Of ${c.total} helper agents, ${parts.map(([key, word]) => `${c[key] ?? 0} ${word}`).join(", ")}`;
@@ -150,6 +150,7 @@ const en = {
   soloSay: (isRunning) => isRunning ? "Claude is doing this itself, with no helper agents" : "No helper agents in this chat",
   spentBy: (isCrew) => isCrew ? "These agents" : "This chat",
   shareUsed: (pct) => `${pct} of the 5-hour allowance`,
+  atLeast: (sum) => `at least ${sum}`,
   saysNow: "Now",
   saysFound: "Result",
   saysStopped: "Last step",
@@ -187,6 +188,7 @@ const en = {
     lastMessage: "Codex's last message",
     tokens: (app, n) => `${app} used ${n} tokens`,
     runsIn: (app, model) => `Runs in ${app}${model ? ` · model ${model}` : ""}`,
+    helperModel: (model) => `Claude helper: ${model}`,
     stopNote: (app) => `Stopping ends only the Claude helper; the work in ${app} goes on`,
     handed: (counts) => counts.map(([n, worker], i) => i === 0 ? `${n} of them handed the work to ${BRAND[worker]}` : `${n} to ${BRAND[worker]}`).join(", ")
   },
@@ -195,9 +197,9 @@ const en = {
   }
 };
 
-const STATES$2 = [["running", "работает", "работают"], ["done", "закончил", "закончили"], ["failed", "не справился", "не справились"], ["stopped", "остановлен", "остановлены"]];
+const STATES$3 = [["running", "работает", "работают"], ["done", "закончил", "закончили"], ["failed", "не справился", "не справились"], ["stopped", "остановлен", "остановлены"]];
 const crewSay$1 = (c) => {
-  const parts = STATES$2.filter(([key]) => (c[key] ?? 0) > 0);
+  const parts = STATES$3.filter(([key]) => (c[key] ?? 0) > 0);
   if (parts.length === 1)
     return c.total === 1 ? `1 агент-помощник ${parts[0][1]}` : `Все агенты-помощники (${c.total}) ${parts[0][2]}`;
   return `Из ${c.total} агентов-помощников: ${parts.map(([key, one, many]) => `${c[key] === 1 ? one : many} ${c[key] ?? 0}`).join(", ")}`;
@@ -334,6 +336,7 @@ const ru = {
   soloSay: (isRunning) => isRunning ? "Claude делает это сам, без агентов-помощников" : "В этом чате нет агентов-помощников",
   spentBy: (isCrew) => isCrew ? "Эти агенты" : "Этот чат",
   shareUsed: (pct) => `${pct} от 5-часового лимита`,
+  atLeast: (sum) => `не менее ${sum}`,
   saysNow: "Сейчас",
   saysFound: "Итог",
   saysStopped: "Последний шаг",
@@ -371,6 +374,7 @@ const ru = {
     lastMessage: "Последнее сообщение Codex",
     tokens: (app, n) => `${app}: израсходовано токенов ${n}`,
     runsIn: (app, model) => `Работает в ${app}${model ? ` · модель ${model}` : ""}`,
+    helperModel: (model) => `Помощник Claude: ${model}`,
     stopNote: (app) => `Остановка завершит только помощника Claude; работа в ${app} продолжится`,
     handed: (counts) => `Передали работу: ${counts.map(([n, worker]) => `в ${BRAND[worker]} — ${n}`).join(", ")}`
   },
@@ -400,9 +404,9 @@ const ofThem = (n) => {
   return `${n}'${suffix}`;
 };
 const TO = { chatgpt: "ChatGPT'ye", gemini: "Gemini'ye" };
-const STATES$1 = [["running", "çalışıyor"], ["done", "bitti"], ["failed", "başarısız"], ["stopped", "durduruldu"]];
+const STATES$2 = [["running", "çalışıyor"], ["done", "bitti"], ["failed", "başarısız"], ["stopped", "durduruldu"]];
 const crewSay = (c) => {
-  const parts = STATES$1.filter(([key]) => (c[key] ?? 0) > 0);
+  const parts = STATES$2.filter(([key]) => (c[key] ?? 0) > 0);
   if (parts.length === 1)
     return c.total === 1 ? `1 yardımcı ajan ${parts[0][1]}` : `${c.total} yardımcı ajanın hepsi ${parts[0][1]}`;
   return `${c.total} yardımcı ajandan ${parts.map(([key, word]) => `${ofThem(c[key] ?? 0)} ${word}`).join(", ")}`;
@@ -539,6 +543,7 @@ const tr = {
   soloSay: (isRunning) => isRunning ? "Claude bu işi kendisi yapıyor, yardımcı ajan yok" : "Bu sohbette yardımcı ajan yok",
   spentBy: (isCrew) => isCrew ? "Bu ajanlar" : "Bu sohbet",
   shareUsed: (pct) => `5 saatlik haktan ${pct}`,
+  atLeast: (sum) => `en az ${sum}`,
   saysNow: "Şimdi",
   saysFound: "Sonuç",
   saysStopped: "Son adımı",
@@ -576,6 +581,7 @@ const tr = {
     lastMessage: "Codex'in son mesajı",
     tokens: (app, n) => `${app} ${n} token kullandı`,
     runsIn: (app, model) => `Çalıştığı yer: ${app}${model ? ` · model ${model}` : ""}`,
+    helperModel: (model) => `Claude yardımcısı: ${model}`,
     stopNote: (app) => `Durdurursan yalnız Claude yardımcısı durur; ${app} penceresindeki iş sürer`,
     handed: (counts) => `Bunlardan ${counts.map(([n, worker], i) => `${ofThem(n)} ${i === 0 ? "işi " : ""}${TO[worker]}`).join(", ")} verdi`
   },
@@ -731,18 +737,18 @@ const offered = (e) => ({
   source: e.source
 });
 
-const SHELLS = ["#D97757", "#4FA3C7", "#6BB26F", "#B07CC6", "#E07A9A", "#7C93B8", "#4DB6A0", "#B8977A"];
+const SHELLS$1 = ["#D97757", "#4FA3C7", "#6BB26F", "#B07CC6", "#E07A9A", "#7C93B8", "#4DB6A0", "#B8977A"];
 const EYES = ["dot", "tall", "wide", "wink"];
 const NAMES = ["Pip", "Mako", "Nori", "Kiko", "Kelp", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
-const CLAY = SHELLS[0] ?? "#D97757";
+const CLAY = SHELLS$1[0] ?? "#D97757";
 const OUTSIDE_SHELL = { chatgpt: "#10A37F", gemini: "#5B8DEF" };
 const hashOf = (id) => [...id].reduce((sum, ch) => sum * 31 + ch.charCodeAt(0) >>> 0, 7);
 const lookAt = (slot) => ({
-  shell: SHELLS[slot % SHELLS.length] ?? CLAY,
-  eyes: EYES[Math.floor(slot / SHELLS.length) % EYES.length] ?? "dot",
+  shell: SHELLS$1[slot % SHELLS$1.length] ?? CLAY,
+  eyes: EYES[Math.floor(slot / SHELLS$1.length) % EYES.length] ?? "dot",
   name: NAMES[slot % NAMES.length] ?? "Pip"
 });
-const lookOf = (a) => {
+const lookOf$1 = (a) => {
   const look = lookAt(a.look ?? hashOf(a.id));
   if (a.outside)
     return { ...look, shell: OUTSIDE_SHELL[a.outside.worker], name: t().outside.badges[a.outside.worker] };
@@ -769,6 +775,11 @@ const SHAPE = ["Tidying a command’s output", "Bir komutun çıktısını düze
 const PROCESSES = ["Looking at the running programs", "Çalışan programlara bakıyor"];
 const DATABASE = ["Querying the database", "Veritabanını sorguluyor"];
 const ARCHIVE = ["Working with an archive file", "Arşiv (sıkıştırılmış) dosyasıyla çalışıyor"];
+const VERSION = ["Checking which version is installed", "Kurulu sürüme bakıyor"];
+const VENV = ["Making a separate place for the project’s Python packages", "Projenin Python paketleri için ayrı bir ortam oluşturuyor"];
+const MACHINE = ["Checking how this computer is doing", "Bu bilgisayarın durumuna bakıyor"];
+const SCAN = ["Checking the code for security holes", "Kodda güvenlik açığı arıyor"];
+const CLEAN = ["Clearing the old build files", "Eski derleme dosyalarını temizliyor"];
 const SERVICE = ["Working with the {x} service", "{x} servisiyle çalışıyor"];
 const COMMANDS = {
   cat: READ$1,
@@ -861,21 +872,38 @@ const COMMANDS = {
   node: SCRIPT,
   deno: SCRIPT,
   ruby: SCRIPT,
+  perl: SCRIPT,
   bash: SCRIPT,
   sh: SCRIPT,
   zsh: SCRIPT,
-  swift: SCRIPT,
   pip: INSTALL,
   pip3: INSTALL,
-  uv: INSTALL,
   poetry: INSTALL,
   pod: INSTALL,
   gem: INSTALL,
-  brew: ["Installing or updating a tool on this Mac", "Bu Mac’e bir araç kuruyor ya da güncelliyor"],
-  make: BUILD,
-  xcodebuild: BUILD,
   gradle: BUILD,
   gradlew: BUILD,
+  venv: VENV,
+  "http.server": ["Starting a small web server on this computer", "Bu bilgisayarda küçük bir web sunucusu başlatıyor"],
+  uptime: MACHINE,
+  sysctl: MACHINE,
+  vm_stat: MACHINE,
+  memory_pressure: MACHINE,
+  sw_vers: MACHINE,
+  system_profiler: MACHINE,
+  sips: ["Resizing or converting a picture", "Bir resmi boyutlandırıyor ya da dönüştürüyor"],
+  ffprobe: ["Looking at a video or sound file’s details", "Bir video ya da ses dosyasının bilgilerine bakıyor"],
+  strings: ["Looking at the words inside a file", "Bir dosyanın içindeki yazılara bakıyor"],
+  readlink: ["Looking at a file’s details", "Bir dosyanın bilgilerine bakıyor"],
+  realpath: ["Looking at a file’s details", "Bir dosyanın bilgilerine bakıyor"],
+  paste: SHAPE,
+  basename: SHAPE,
+  dirname: SHAPE,
+  diskutil: ["Looking at the disks", "Disklere bakıyor"],
+  gitleaks: SCAN,
+  "osv-scanner": SCAN,
+  trivy: SCAN,
+  semgrep: SCAN,
   kubectl: ["Working with the servers the app runs on", "Uygulamanın çalıştığı sunucularla çalışıyor"],
   supabase: SERVICE,
   vercel: SERVICE,
@@ -885,6 +913,8 @@ const COMMANDS = {
   aws: SERVICE,
   gcloud: SERVICE
 };
+const UNSTAGE = ["Taking back the changes picked for saving", "Kayıt için seçilen değişiklikleri geri çekiyor"];
+const DISCARD = ["Putting files back as they were (unsaved edits are lost)", "Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)"];
 const GIT = {
   rest: ["Working with the project’s saved history (git)", "Projenin kayıtlı geçmişiyle (git) çalışıyor"],
   sub: {
@@ -905,15 +935,23 @@ const GIT = {
     rebase: ["Moving its saved versions onto the newest code", "Kendi kayıtlarını en güncel kodun üstüne taşıyor"],
     "cherry-pick": ["Copying one saved change onto this branch", "Kaydedilmiş tek bir değişikliği bu dala kopyalıyor"],
     stash: ["Setting unfinished changes aside", "Yarım kalan değişiklikleri kenara koyuyor"],
-    reset: ["Taking back the changes picked for saving", "Kayıt için seçilen değişiklikleri geri çekiyor"],
-    restore: ["Putting files back as they were (unsaved edits are lost)", "Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)"],
+    reset: UNSTAGE,
+    restore: DISCARD,
     revert: ["Undoing an earlier saved version", "Daha önce kaydedilmiş bir sürümü geri alıyor"],
     clean: ["Deleting files that were never saved", "Hiç kaydedilmemiş dosyaları siliyor"],
     clone: ["Downloading a project", "Bir projeyi indiriyor"],
     init: ["Starting to keep this folder’s history", "Bu klasörün geçmişini tutmaya başlıyor"],
     worktree: ["Working with a separate copy of the project", "Projenin ayrı bir çalışma kopyasıyla çalışıyor"],
     tag: ["Naming a saved version", "Kaydedilmiş bir sürüme ad veriyor"],
-    remote: ["Looking at where the shared copy lives", "Ortak kopyanın nerede durduğuna bakıyor"]
+    remote: ["Looking at where the shared copy lives", "Ortak kopyanın nerede durduğuna bakıyor"],
+    mv: ["Moving or renaming files", "Dosya taşıyor ya da adını değiştiriyor"],
+    "rev-parse": ["Looking up where the project’s history stands", "Projenin kayıt bilgisine bakıyor"],
+    "ls-files": ["Listing the files the project keeps", "Projede kayıtlı dosyaları listeliyor"],
+    config: ["Looking at or changing git’s settings", "Git ayarlarına bakıyor ya da onları değiştiriyor"],
+    reflog: ["Looking at the record of recent moves", "Son hareketlerin kaydına bakıyor"],
+    "ls-remote": ["Checking what the shared copy holds", "Ortak kopyada neler olduğuna bakıyor"],
+    "for-each-ref": ["Looking at the lines of work (branches)", "Çalışma dallarına (branch) bakıyor"],
+    bisect: ["Hunting for the version that broke something", "Bir şeyi bozan sürümü arıyor"]
   }
 };
 const GH = {
@@ -925,18 +963,21 @@ const GH = {
     workflow: ["Checking GitHub’s automatic checks", "GitHub’daki otomatik kontrollerin sonucuna bakıyor"],
     api: ["Asking GitHub for information", "GitHub’dan bilgi alıyor"],
     repo: ["Looking at a project on GitHub", "GitHub’daki bir projeye bakıyor"],
-    release: ["Working with a published version on GitHub", "GitHub’da yayımlanmış bir sürümle çalışıyor"]
+    release: ["Working with a published version on GitHub", "GitHub’da yayımlanmış bir sürümle çalışıyor"],
+    auth: ["Checking its sign-in to GitHub", "GitHub oturumuna bakıyor"]
   }
 };
 const PACKAGE = {
   rest: ["Running one of the project’s own jobs[: {x}]", "Projenin hazır işlerinden birini çalıştırıyor[: {x}]"],
   sub: {
+    "": INSTALL,
     install: INSTALL,
     i: INSTALL,
     add: INSTALL,
     ci: INSTALL,
     update: INSTALL,
     upgrade: INSTALL,
+    version: ["Raising the package’s version number", "Paketin sürüm numarasını artırıyor"],
     uninstall: ["Removing a package", "Bir paketi kaldırıyor"],
     remove: ["Removing a package", "Bir paketi kaldırıyor"],
     test: TESTS,
@@ -950,7 +991,11 @@ const PACKAGE = {
     "type-check": TYPES$1,
     check: LINT,
     format: FORMAT,
-    publish: ["Publishing the package for everyone", "Paketi herkesin kullanımına yayımlıyor"]
+    publish: ["Publishing the package for everyone", "Paketi herkesin kullanımına yayımlıyor"],
+    audit: ["Checking the packages for known security holes", "Paketlerde bilinen güvenlik açığı arıyor"],
+    outdated: ["Looking for packages with newer versions", "Yeni sürümü çıkmış paketlere bakıyor"],
+    ls: ["Looking at the installed packages", "Kurulu paketlere bakıyor"],
+    list: ["Looking at the installed packages", "Kurulu paketlere bakıyor"]
   }
 };
 const DOCKER = {
@@ -960,7 +1005,13 @@ const DOCKER = {
     run: ["Starting a container (a boxed-up app)", "Bir kapsayıcıyı (kutulanmış uygulama) başlatıyor"],
     ps: ["Looking at the running containers", "Çalışan kapsayıcılara bakıyor"],
     logs: ["Reading a container’s log", "Bir kapsayıcının kayıtlarını okuyor"],
-    compose: ["Starting or stopping the app’s containers", "Uygulamanın kapsayıcılarını başlatıyor ya da durduruyor"]
+    compose: ["Starting or stopping the app’s containers", "Uygulamanın kapsayıcılarını başlatıyor ya da durduruyor"],
+    exec: ["Running a command inside a container", "Bir kapsayıcının içinde komut çalıştırıyor"],
+    stop: ["Stopping a container", "Bir kapsayıcıyı durduruyor"],
+    rm: ["Deleting a container", "Bir kapsayıcıyı siliyor"],
+    rmi: ["Deleting a container image", "Bir kapsayıcı kalıbını siliyor"],
+    images: ["Looking at the container images", "Kapsayıcı kalıplarına bakıyor"],
+    info: ["Checking how Docker is doing", "Docker’ın durumuna bakıyor"]
   }
 };
 const CLAUDE = {
@@ -981,10 +1032,60 @@ const FLUTTER = {
     analyze: LINT,
     format: FORMAT,
     pub: INSTALL,
-    clean: ["Clearing the old build files", "Eski derleme dosyalarını temizliyor"]
+    clean: CLEAN,
+    doctor: ["Checking the Flutter setup", "Flutter kurulumunu denetliyor"],
+    devices: ["Looking at the phones and simulators it can use", "Kullanabileceği telefonlara ve simülatörlere bakıyor"]
+  }
+};
+const DART = {
+  rest: ["Running a Dart command", "Bir Dart komutu çalıştırıyor"],
+  sub: {
+    format: FORMAT,
+    fix: FORMAT,
+    analyze: LINT,
+    test: TESTS,
+    pub: INSTALL,
+    compile: BUILD,
+    build_runner: ["Generating code from the project’s rules", "Projenin kurallarından kod üretiyor"]
   }
 };
 const TOOLCHAIN = { rest: BUILD, sub: { test: TESTS, run: SCRIPT, install: INSTALL, fmt: FORMAT, clippy: LINT, vet: LINT } };
+const SWIFT = { rest: SCRIPT, sub: { build: BUILD, test: TESTS, run: ["Starting the app", "Uygulamayı başlatıyor"], package: INSTALL } };
+const MAKE = {
+  rest: ["Running one of the project’s own jobs[: {x}]", "Projenin hazır işlerinden birini çalıştırıyor[: {x}]"],
+  sub: { "": BUILD, all: BUILD, build: BUILD, test: TESTS, check: TESTS, lint: LINT, install: INSTALL, clean: CLEAN }
+};
+const UV = { rest: INSTALL, sub: { run: SCRIPT, venv: VENV, pip: INSTALL, add: INSTALL, sync: INSTALL } };
+const XCODE = {
+  rest: BUILD,
+  sub: { build: BUILD, test: TESTS, clean: CLEAN, archive: ["Packing the app for the App Store", "Uygulamayı App Store için paketliyor"] }
+};
+const BREW_LOOK = ["Looking at the tools on this Mac", "Bu Mac’teki araçlara bakıyor"];
+const BREW_GET = ["Installing or updating a tool on this Mac", "Bu Mac’e bir araç kuruyor ya da güncelliyor"];
+const BREW_DROP = ["Removing a tool from this Mac", "Bu Mac’ten bir aracı kaldırıyor"];
+const BREW = {
+  rest: BREW_GET,
+  sub: {
+    install: BREW_GET,
+    reinstall: BREW_GET,
+    upgrade: BREW_GET,
+    update: BREW_GET,
+    tap: BREW_GET,
+    uninstall: BREW_DROP,
+    remove: BREW_DROP,
+    rm: BREW_DROP,
+    list: BREW_LOOK,
+    ls: BREW_LOOK,
+    info: BREW_LOOK,
+    search: BREW_LOOK,
+    outdated: BREW_LOOK,
+    doctor: BREW_LOOK,
+    config: BREW_LOOK,
+    "--version": BREW_LOOK,
+    services: ["Starting or stopping a service in the background", "Arka planda çalışan bir servisi başlatıyor ya da durduruyor"],
+    cleanup: ["Clearing old downloads of tools", "Araçların eski indirmelerini temizliyor"]
+  }
+};
 const FAMILIES = {
   git: GIT,
   gh: GH,
@@ -996,34 +1097,16 @@ const FAMILIES = {
   "docker-compose": DOCKER,
   claude: CLAUDE,
   flutter: FLUTTER,
-  dart: FLUTTER,
+  dart: DART,
   cargo: TOOLCHAIN,
-  go: TOOLCHAIN
-};
-const SHELL$1 = {
-  newBranch: ["Starting a new line of work (branch)[: {x}]", "Yeni bir çalışma dalı (branch) açıyor[: {x}]"],
-  hardReset: ["Throwing away the changes not saved yet", "Henüz kaydedilmemiş değişiklikleri siliyor"],
-  discard: ["Putting files back as they were (unsaved edits are lost)", "Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)"],
-  dropStash: ["Throwing away the changes that were set aside", "Kenara konmuş değişiklikleri siliyor"],
-  deleteBranch: ["Deleting a line of work (branch)[: {x}]", "Bir çalışma dalını (branch) siliyor[: {x}]"],
-  forcePush: ["Overwriting the shared copy with its own versions", "Ortak kopyanın üzerine kendi kayıtlarını yazıyor"],
-  prCreate: ["Opening a change request (PR) on GitHub", "GitHub’da bir değişiklik isteği (PR) açıyor"],
-  prMerge: ["Merging a change request (PR) into the main code", "Bir değişiklik isteğini (PR) ana koda birleştiriyor"],
-  deleteFolder: ["Deleting a folder and everything in it[: {x}]", "Bir klasörü içindekilerle birlikte siliyor[: {x}]"],
-  findDelete: ["Finding files and deleting them", "Dosyaları bulup siliyor"],
-  editInPlace: ["Changing a file by a rule[: {x}]", "Bir dosyayı kurala göre değiştiriyor[: {x}]"],
-  writeFile: ["Writing into a file[: {x}]", "Bir dosyaya yazıyor[: {x}]"],
-  inlineScript: ["Running a short script it just wrote", "O an yazdığı kısa bir betiği çalıştırıyor"],
-  ownScript: ["Running the project’s own script[: {x}]", "Projenin kendi betiğini çalıştırıyor[: {x}]"],
-  fetchedTool: ["Running the “{x}” tool", "“{x}” aracını çalıştırıyor"],
-  unknown: ["Running the “{x}” command", "“{x}” komutunu çalıştırıyor"],
-  any: ["Running a terminal command", "Bir terminal komutu çalıştırıyor"],
-  then: [", then ", ", sonra "],
-  more: [" (+{x} more)", " (+{x} adım daha)"]
+  go: TOOLCHAIN,
+  swift: SWIFT,
+  make: MAKE,
+  brew: BREW,
+  uv: UV,
+  xcodebuild: XCODE
 };
 
-const STEPS_SHOWN$1 = 2;
-const NAME_MAX$2 = 40;
 const WRAPPERS = new Set(["sudo", "time", "command", "exec", "nohup", "env", "timeout", "nice", "then", "do", "else", "if", "while", "until", "!"]);
 const NO_VALUES = new Set;
 const WRAPPER_VALUES = {
@@ -1034,19 +1117,11 @@ const WRAPPER_VALUES = {
   exec: new Set(["-a"])
 };
 const DURATION = /^\d+(\.\d+)?[smhd]?$/;
-const SILENT = new Set(["cd", "export", "set", "unset", "source", ".", "for", "done", "fi", "true", "false", ":", "[", "[[", "test", "local", "shift", "wait", "break", "continue"]);
-const FILTERS = new Set(["grep", "rg", "sed", "awk", "head", "tail", "sort", "uniq", "wc", "cut", "tr", "tee", "xargs", "jq", "column", "less", "cat"]);
-const FETCHERS = new Set(["npx", "bunx", "uvx", "pipx"]);
-const FETCH_VALUES = new Set(["-p", "--package", "--from"]);
 const XARGS_VALUES = new Set(["-I", "-n", "-P", "-L", "-s", "-d", "-E"]);
 const GIT_VALUES = new Set(["-C", "-c"]);
-const PASS_ON = new Set(["run", "run-script", "exec", "x", "dlx", "-m", "plugin"]);
-const INLINE = new Set(["-c", "-e", "-"]);
-const PROPER = /^(GitHub|Git\b|Docker|Claude|Flutter|JSON|Python|iOS|Mac)/;
 const base = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
-const clip$1 = (text) => text.length > NAME_MAX$2 ? `${text.slice(0, NAME_MAX$2 - 1)}…` : text;
 const isFlag = (word) => word.startsWith("-");
-const withoutHeredocs = (command) => command.replace(/\\\n/g, " ").replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2(?=\s|$)/g, "<<");
+const withoutHeredocs = (command) => command.replace(/\\\n/g, " ").replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n(?:[\s\S]*?\n)?\s*\2(?=\s|$)/g, "<< $3");
 const isEscaped = (line, i) => {
   let count = 0;
   while (line[i - 1 - count] === "\\")
@@ -1054,8 +1129,14 @@ const isEscaped = (line, i) => {
   return count % 2 === 1;
 };
 const isKept = (line, i) => /[$<>=)]\s*$/.test(line.slice(0, i));
+const isInKept = (scan) => scan.groups.some((group) => group.isKept);
 function isOpenAt(scan, line, i) {
   const ch = line[i] ?? "";
+  if (scan.quote === '"' && ch === "(" && line[i - 1] === "$") {
+    scan.groups.push({ isKept: true, quote: '"' });
+    scan.quote = "";
+    return false;
+  }
   if (scan.quote !== "") {
     if (ch === scan.quote && (ch === "'" || !isEscaped(line, i)))
       scan.quote = "";
@@ -1064,10 +1145,10 @@ function isOpenAt(scan, line, i) {
   if ((ch === '"' || ch === "'" || ch === "`") && !isEscaped(line, i))
     scan.quote = ch;
   else if (ch === "(" || ch === "{")
-    scan.groups.push(isKept(line, i) || scan.groups.includes(true));
+    scan.groups.push({ isKept: isKept(line, i) || isInKept(scan), quote: "" });
   else if (ch === ")" || ch === "}")
-    scan.groups.pop();
-  return scan.quote === "" && !scan.groups.includes(true);
+    scan.quote = scan.groups.pop()?.quote ?? "";
+  return scan.quote === "" && !isInKept(scan);
 }
 function stepsOf$1(command) {
   const line = withoutHeredocs(command);
@@ -1104,16 +1185,37 @@ function stepsOf$1(command) {
   close(false);
   return steps.map((pipe) => pipe.filter(Boolean)).filter((pipe) => pipe.length > 0);
 }
-const rawWordsOf = (command) => command.match(/(?:\$\([^)]*\)|"(?:\\.|[^"\\])*"|'[^']*'|\S)+/g) ?? [];
+function rawWordsOf(command) {
+  const scan = { quote: "", groups: [] };
+  const words = [];
+  let word = "";
+  for (let i = 0;i < command.length; i += 1) {
+    const ch = command[i] ?? "";
+    if (!isOpenAt(scan, command, i) || !/\s/.test(ch))
+      word += ch;
+    else if (word !== "") {
+      words.push(word);
+      word = "";
+    }
+  }
+  return word === "" ? words : [...words, word];
+}
 const unquote = (word) => word.replace(/^(['"])([\s\S]*)\1$/, "$2");
+const hostOf = (args) => /^[a-z]+:\/\/([^/?#]+)/i.exec(args.find((arg) => arg.includes("://")) ?? "")?.[1] ?? "";
 function splitRedirects(words) {
   const kept = [];
   let out = "";
+  let input = "";
   for (let i = 0;i < words.length; i += 1) {
     const word = words[i] ?? "";
     const match = /^\d?>>?(.*)$/.exec(word);
     if (match === null || word.includes(">&")) {
-      if (!/^\d?[<>]/.test(word))
+      const attached = /^\d?<([^<(&].*)$/.exec(word)?.[1];
+      if (/^\d?<$/.test(word))
+        input = words[i += 1] ?? "";
+      else if (attached !== undefined)
+        input = attached;
+      else if (!/^\d?[<>](?!\()/.test(word))
         kept.push(word);
       continue;
     }
@@ -1121,6 +1223,9 @@ function splitRedirects(words) {
     if (target !== "" && !target.startsWith("/dev/") && !target.startsWith("&"))
       out = target;
   }
+  const isXargs = kept.some((word) => base(word) === "xargs");
+  if (input !== "" && !input.startsWith("/dev/") && !isXargs)
+    kept.push(input);
   return { kept, out };
 }
 const GLUE = new Set(["", "!", "if", "then", "else", "elif", "do", "while", "until"]);
@@ -1144,15 +1249,33 @@ function unwrap(words) {
       words.shift();
   }
 }
+const EXEC = new Set(["-exec", "-execdir", "-ok", "-okdir"]);
+const FOUND = new Set(["{}", "+", ";", "\\;"]);
 function realOf(name, args) {
   const rest = [...args];
   if (base(name) === "git")
     dropOptions(rest, GIT_VALUES);
-  if (base(name) !== "xargs")
+  const at = base(name) === "find" ? rest.findIndex((arg) => EXEC.has(arg)) + 1 : 0;
+  if (base(name) === "xargs")
+    dropOptions(rest, XARGS_VALUES);
+  else if (at === 0)
     return { name, args: rest };
-  dropOptions(rest, XARGS_VALUES);
-  const [run, ...runArgs] = rest;
-  return run === undefined ? { name, args } : { name: run, args: runArgs };
+  const [run, ...runArgs] = rest.slice(at);
+  return run === undefined ? { name, args } : { name: run, args: runArgs.filter((arg) => !FOUND.has(arg)) };
+}
+const SHELLS = new Set(["bash", "sh", "zsh"]);
+const FETCHED = /^[$<]\(\s*((?:curl|wget)\s[^)]*)\)$/;
+function inlineOf(call) {
+  if (base(call.name) === "eval")
+    return call.args.length > 0 ? call.args.join(" ") : null;
+  if (!SHELLS.has(base(call.name)))
+    return null;
+  const at = call.args.findIndex((arg) => /^-[a-z]*c$/.test(arg));
+  const script = at >= 0 ? call.args.slice(at + 1).find((arg) => arg !== "--") : call.args[0];
+  const fetched = FETCHED.exec(script ?? "")?.[1];
+  if (fetched !== undefined)
+    return `${fetched} | ${base(call.name)}`;
+  return at >= 0 && script !== undefined ? script : null;
 }
 function callOf(command) {
   const { kept, out } = splitRedirects(rawWordsOf(command));
@@ -1161,113 +1284,214 @@ function callOf(command) {
     words.shift();
   unwrap(words);
   const [first, ...args] = words;
+  if (first === undefined && out !== "")
+    return { name: "echo", args: [], out: unquote(ungroup(out)) };
   return first === undefined || first.startsWith("#") ? null : { ...realOf(first, args), out: unquote(ungroup(out)) };
 }
-const namedOf$1 = (kind, args) => {
-  const plain = args.filter((arg) => !isFlag(arg) && !/^\d+$/.test(arg));
-  if (kind === "first")
-    return clip$1(base(plain[0] ?? ""));
-  if (kind === "host")
-    return /^[a-z]+:\/\/([^/?#]+)/i.exec(plain.find((arg) => arg.includes("://")) ?? "")?.[1] ?? "";
-  if (kind === "file")
-    return clip$1(base(plain.at(-1) ?? ""));
-  return kind === "arg" ? clip$1(plain[0] ?? "") : "";
+
+const SHELL$1 = {
+  newBranch: ["Starting a new line of work (branch)[: {x}]", "Yeni bir çalışma dalı (branch) açıyor[: {x}]"],
+  hardReset: ["Throwing away the changes not saved yet", "Henüz kaydedilmemiş değişiklikleri siliyor"],
+  hardResetBack: ["Throwing away the changes not saved yet and the last saved version(s)", "Henüz kaydedilmemiş değişiklikleri ve son kaydedilmiş sürüm(ler)i siliyor"],
+  discard: DISCARD,
+  unstage: UNSTAGE,
+  undoCommit: ["Taking back the last saved version, keeping its changes", "Son kaydı geri alıyor, değişiklikler duruyor"],
+  dropStash: ["Throwing away the changes that were set aside", "Kenara konmuş değişiklikleri siliyor"],
+  stashBack: ["Bringing back the changes set aside", "Kenara konan değişiklikleri geri getiriyor"],
+  stashList: ["Looking at the changes set aside", "Kenara konan değişikliklere bakıyor"],
+  deleteBranch: ["Deleting a line of work (branch)[: {x}]", "Bir çalışma dalını (branch) siliyor[: {x}]"],
+  renameBranch: ["Renaming a line of work (branch)", "Bir çalışma dalının (branch) adını değiştiriyor"],
+  deleteRemoteBranch: ["Deleting a line of work (branch) from the shared copy[: {x}]", "Ortak kopyadan bir çalışma dalını (branch) siliyor[: {x}]"],
+  forcePush: ["Overwriting the shared copy with its own versions", "Ortak kopyanın üzerine kendi kayıtlarını yazıyor"],
+  deleteTag: ["Deleting a version’s name (tag)[: {x}]", "Bir sürümün adını (tag) siliyor[: {x}]"],
+  listTags: ["Looking at the names of saved versions (tags)", "Kaydedilmiş sürümlerin adlarına (tag) bakıyor"],
+  cleanDry: ["Looking at which unsaved files would be deleted", "Hangi kaydedilmemiş dosyaların silineceğine bakıyor"],
+  gitRm: ["Deleting a file from the project[: {x}]", "Projeden bir dosyayı siliyor[: {x}]"],
+  untrack: ["Stopping keeping a file’s history[: {x}]", "Bir dosyanın geçmişini tutmayı bırakıyor[: {x}]"],
+  worktreeAdd: ["Making a separate copy of the project to work in", "Çalışmak için projenin ayrı bir kopyasını açıyor"],
+  worktreeRemove: ["Deleting a separate copy of the project[: {x}]", "Projenin ayrı bir çalışma kopyasını siliyor[: {x}]"],
+  worktreeList: ["Looking at the separate copies of the project", "Projenin ayrı çalışma kopyalarına bakıyor"],
+  worktreePrune: ["Forgetting separate copies that are gone", "Artık olmayan çalışma kopyalarının kaydını temizliyor"],
+  prCreate: ["Opening a change request (PR) on GitHub", "GitHub’da bir değişiklik isteği (PR) açıyor"],
+  prMerge: ["Merging a change request (PR) into the main code", "Bir değişiklik isteğini (PR) ana koda birleştiriyor"],
+  prClose: ["Closing a change request (PR)", "Bir değişiklik isteğini (PR) kapatıyor"],
+  prReopen: ["Reopening a change request (PR)", "Bir değişiklik isteğini (PR) yeniden açıyor"],
+  prComment: ["Writing a comment on a change request (PR)", "Bir değişiklik isteğine (PR) yorum yazıyor"],
+  prReview: ["Writing a review of a change request (PR)", "Bir değişiklik isteğine (PR) görüş yazıyor"],
+  prApprove: ["Approving a change request (PR)", "Bir değişiklik isteğini (PR) onaylıyor"],
+  prRequestChanges: ["Asking for changes to a change request (PR)", "Bir değişiklik isteğinden (PR) düzeltme istiyor"],
+  prEdit: ["Changing a change request’s (PR’s) details", "Bir değişiklik isteğinin (PR) bilgilerini değiştiriyor"],
+  prCheckout: ["Switching to a change request’s (PR’s) code", "Bir değişiklik isteğinin (PR) koduna geçiyor"],
+  prChecks: ["Checking a change request’s (PR’s) automatic checks", "Bir değişiklik isteğinin (PR) otomatik kontrollerine bakıyor"],
+  prDiff: ["Looking over a change request’s (PR’s) changes", "Bir değişiklik isteğindeki (PR) değişiklikleri inceliyor"],
+  prReady: ["Marking a change request (PR) ready for review", "Bir değişiklik isteğini (PR) incelemeye hazır diye işaretliyor"],
+  issueCreate: ["Opening a new note (issue) on GitHub", "GitHub’da yeni bir kayıt (issue) açıyor"],
+  issueClose: ["Closing a note (issue) on GitHub", "GitHub’daki bir kaydı (issue) kapatıyor"],
+  issueComment: ["Writing a comment on a note (issue)", "Bir kayda (issue) yorum yazıyor"],
+  runWatch: ["Waiting for GitHub’s automatic checks to finish", "GitHub’daki otomatik kontrollerin bitmesini bekliyor"],
+  runRerun: ["Starting GitHub’s automatic checks again", "GitHub’daki otomatik kontrolleri yeniden başlatıyor"],
+  releaseCreate: ["Publishing a new version on GitHub", "GitHub’da yeni bir sürüm yayımlıyor"],
+  releaseDelete: ["Deleting a published version on GitHub", "GitHub’da yayımlanmış bir sürümü siliyor"],
+  repoCreate: ["Making a new project on GitHub", "GitHub’da yeni bir proje oluşturuyor"],
+  repoDelete: ["Deleting a project on GitHub", "GitHub’daki bir projeyi siliyor"],
+  repoClone: ["Downloading a project", "Bir projeyi indiriyor"],
+  apiChange: ["Changing something on GitHub", "GitHub’da bir şeyi değiştiriyor"],
+  apiDelete: ["Deleting something on GitHub", "GitHub’da bir şeyi siliyor"],
+  dockerPrune: ["Deleting the containers and images not in use", "Kullanılmayan kapsayıcıları ve kalıpları siliyor"],
+  remoteSet: ["Setting where the shared copy lives", "Ortak kopyanın adresini ayarlıyor"],
+  remoteDrop: ["Forgetting where a shared copy lives", "Bir ortak kopyanın adresini kaldırıyor"],
+  abortMerge: ["Calling off the merge or rebase it had started", "Yarım kalan birleştirme ya da taşıma işini geri alıyor"],
+  continueMerge: ["Carrying on with the merge or rebase it had started", "Yarım kalan birleştirme ya da taşıma işine devam ediyor"],
+  ghWork: ["Working with GitHub", "GitHub ile çalışıyor"],
+  claudeInstall: ["Installing or updating Claude Code itself", "Claude Code’un kendisini kuruyor ya da güncelliyor"],
+  localFetch: ["Asking a program on this computer[: {x}]", "Bu bilgisayardaki bir programa soruyor[: {x}]"],
+  runFetched: ["Running a script downloaded from the internet[: {x}]", "İnternetten indirdiği bir betiği çalıştırıyor[: {x}]"],
+  deleteFolder: ["Deleting a folder and everything in it[: {x}]", "Bir klasörü içindekilerle birlikte siliyor[: {x}]"],
+  findDelete: ["Finding files and deleting them", "Dosyaları bulup siliyor"],
+  editInPlace: ["Changing a file by a rule[: {x}]", "Bir dosyayı kurala göre değiştiriyor[: {x}]"],
+  writeFile: ["Writing into a file[: {x}]", "Bir dosyaya yazıyor[: {x}]"],
+  inlineScript: ["Running a short script it just wrote", "O an yazdığı kısa bir betiği çalıştırıyor"],
+  ownScript: ["Running the project’s own script[: {x}]", "Projenin kendi betiğini çalıştırıyor[: {x}]"],
+  fetchedTool: ["Running the “{x}” tool", "“{x}” aracını çalıştırıyor"],
+  unknown: ["Running the “{x}” command", "“{x}” komutunu çalıştırıyor"],
+  any: ["Running a terminal command", "Bir terminal komutu çalıştırıyor"],
+  then: [", then ", ", sonra "],
+  more: [" (+{x} more)", " (+{x} adım daha)"]
 };
-const say = (entry, lang, x = "") => fill(textOf$1(entry, lang), x);
-function familySay(family, args, lang) {
-  const words = args.filter((arg) => !isFlag(arg) || arg === "-m");
-  const at = words.findIndex((word) => !PASS_ON.has(word));
-  const sub = words[at] ?? words[0] ?? "";
-  const entry = own(family.sub, sub) ?? own(family.sub, words[0] ?? "") ?? family.rest;
-  return say(entry, lang, entry === family.rest ? clip$1(sub) : namedOf$1(entry[2], words.slice(at + 1)));
+const GIT_ACTS = {
+  "stash pop": ["stashBack", "save"],
+  "stash apply": ["stashBack", "save"],
+  "stash drop": ["dropStash", "delete"],
+  "stash clear": ["dropStash", "delete"],
+  "stash list": ["stashList", "read"],
+  "stash show": ["stashList", "read"],
+  "remote add": ["remoteSet", "save"],
+  "remote set-url": ["remoteSet", "save"],
+  "remote remove": ["remoteDrop", "save"],
+  "remote rm": ["remoteDrop", "save"],
+  "worktree add": ["worktreeAdd", "save"],
+  "worktree remove": ["worktreeRemove", "delete"],
+  "worktree list": ["worktreeList", "read"],
+  "worktree prune": ["worktreePrune", "save"]
+};
+const GH_ACTS = {
+  "pr create": ["prCreate", "github"],
+  "pr merge": ["prMerge", "github"],
+  "pr close": ["prClose", "github"],
+  "pr reopen": ["prReopen", "github"],
+  "pr comment": ["prComment", "github"],
+  "pr review": ["prReview", "github"],
+  "pr edit": ["prEdit", "github"],
+  "pr checkout": ["prCheckout", "github"],
+  "pr checks": ["prChecks", "github"],
+  "pr diff": ["prDiff", "github"],
+  "pr ready": ["prReady", "github"],
+  "issue create": ["issueCreate", "github"],
+  "issue close": ["issueClose", "github"],
+  "issue comment": ["issueComment", "github"],
+  "run watch": ["runWatch", "github"],
+  "run rerun": ["runRerun", "github"],
+  "release create": ["releaseCreate", "github"],
+  "release delete": ["releaseDelete", "delete"],
+  "repo create": ["repoCreate", "github"],
+  "repo delete": ["repoDelete", "delete"],
+  "repo clone": ["repoClone", "github"]
+};
+const STOPPED = new Set(["merge", "rebase", "cherry-pick", "revert", "am"]);
+const GH_NOUNS = new Set(["pr", "issue", "run", "workflow", "release", "repo"]);
+const GH_LOOKS = new Set(["", "list", "view", "status", "checks", "diff"]);
+const WRITERS = new Set(["echo", "printf", "cat", "tee"]);
+const LOCAL = /^(?:https?:\/\/)?((?:localhost|127(?:\.\d+){3}|0\.0\.0\.0|\[::1\])(?::\d+)?)(?:[/?#]|$)/i;
+const lookOf = (args) => ({
+  verb: args[0] ?? "",
+  plain: args.filter((arg) => arg !== "" && !isFlag(arg)),
+  has: (...flags) => args.some((arg) => flags.includes(arg)),
+  letter: (letter) => args.some((arg) => /^-[a-zA-Z]+$/.test(arg) && arg.includes(letter))
+});
+const fileOf = (plain) => base(plain.filter((arg) => !/^\d+$/.test(arg)).at(-1) ?? "");
+function gitSpecial({ verb, plain, has, letter }) {
+  const act = own(GIT_ACTS, `${verb} ${plain[1] ?? ""}`);
+  if (act !== undefined)
+    return { say: act[0], kind: act[1], x: base(plain[2] ?? "") };
+  if ((verb === "checkout" || verb === "switch") && has("-b", "-B", "-c", "-C"))
+    return { say: "newBranch", kind: "save", x: plain[1] ?? "" };
+  if (STOPPED.has(verb) && has("--abort", "--quit"))
+    return { say: "abortMerge", kind: "save" };
+  if (STOPPED.has(verb) && has("--continue", "--skip"))
+    return { say: "continueMerge", kind: "save" };
+  const isBack = plain[1] !== undefined && plain[1] !== "HEAD";
+  if (verb === "reset" && has("--hard", "--merge", "--keep"))
+    return { say: isBack ? "hardResetBack" : "hardReset", kind: "delete" };
+  if (verb === "reset" && (has("--soft") || plain.some((arg) => /^HEAD[~^]/.test(arg))))
+    return { say: "undoCommit", kind: "save" };
+  if (verb === "checkout" && has("--", ".", "-f", "--force") || verb === "restore" && !has("--staged", "-S"))
+    return { say: "discard", kind: "delete" };
+  if (verb === "restore")
+    return { say: "unstage", kind: "save" };
+  if (verb === "clean")
+    return has("--dry-run") || letter("n") ? { say: "cleanDry", kind: "read" } : { kind: "delete" };
+  if (verb === "branch" && (has("--delete") || letter("d") || letter("D")))
+    return { say: "deleteBranch", kind: "delete", x: plain[1] ?? "" };
+  if (verb === "branch" && (has("--move") || letter("m") || letter("M")))
+    return { say: "renameBranch", kind: "save" };
+  if (verb === "push" && (has("--delete", "-d") || plain.slice(2).some((arg) => arg.startsWith(":"))))
+    return { say: "deleteRemoteBranch", kind: "delete", x: (plain.at(-1) ?? "").replace(/^:/, "") };
+  if (verb === "push" && (has("--force", "--force-with-lease") || letter("f")))
+    return { say: "forcePush", kind: "save" };
+  if (verb === "tag" && has("-d", "--delete"))
+    return { say: "deleteTag", kind: "delete", x: plain[1] ?? "" };
+  if (verb === "tag" && (plain.length === 1 || has("-l", "--list")))
+    return { say: "listTags", kind: "read" };
+  if (verb === "rm" && has("--cached"))
+    return { say: "untrack", kind: "save", x: fileOf(plain.slice(1)) };
+  return verb === "rm" ? { say: "gitRm", kind: "delete", x: fileOf(plain.slice(1)) } : null;
 }
-function specialSay(call, lang) {
-  const { name, args } = call;
-  const has = (...flags) => args.some((arg) => flags.includes(arg));
-  const combined = (letter) => args.some((arg) => /^-[a-zA-Z]+$/.test(arg) && arg.includes(letter));
-  const second = args.filter((arg) => !isFlag(arg))[1] ?? "";
-  if (name === "git" && (args[0] === "checkout" || args[0] === "switch") && has("-b", "-B", "-c"))
-    return say(SHELL$1.newBranch, lang, clip$1(args.filter((arg) => !isFlag(arg))[1] ?? ""));
-  if (name === "git" && args[0] === "reset" && has("--hard", "--merge", "--keep"))
-    return say(SHELL$1.hardReset, lang);
-  if (name === "git" && args[0] === "checkout" && (has("--", ".") || has("-f", "--force")))
-    return say(SHELL$1.discard, lang);
-  if (name === "git" && args[0] === "stash" && (second === "drop" || second === "clear"))
-    return say(SHELL$1.dropStash, lang);
-  if (name === "git" && args[0] === "branch" && (has("-D", "--delete") || combined("d")))
-    return say(SHELL$1.deleteBranch, lang, clip$1(args.filter((arg) => !isFlag(arg))[1] ?? ""));
-  if (name === "git" && args[0] === "push" && (has("--force", "--force-with-lease") || combined("f")))
-    return say(SHELL$1.forcePush, lang);
-  if (name === "gh" && args[0] === "pr" && second === "create")
-    return say(SHELL$1.prCreate, lang);
-  if (name === "gh" && args[0] === "pr" && second === "merge")
-    return say(SHELL$1.prMerge, lang);
-  if (name === "rm" && (combined("r") || combined("R") || has("--recursive")))
-    return say(SHELL$1.deleteFolder, lang, namedOf$1("file", args));
-  if (name === "find" && has("-delete"))
-    return say(SHELL$1.findDelete, lang);
-  if (name === "sed" && (has("-i", "--in-place") || args.some((arg) => arg.startsWith("-i"))))
-    return say(SHELL$1.editInPlace, lang, namedOf$1("file", args));
-  if (call.out !== "" && (name === "echo" || name === "printf" || name === "cat"))
-    return say(SHELL$1.writeFile, lang, clip$1(base(call.out)));
-  return null;
+function apiSpecial(args) {
+  const line = args.join(" ");
+  const sends = /(^|\s)(-f|-F|--field|--raw-field|--input)(\s|=)/.test(line) ? "POST" : "GET";
+  const method = (/(^|\s)(-X\s*|--method[=\s])(\w+)/.exec(line)?.[3] ?? sends).toUpperCase();
+  if (method === "DELETE")
+    return { say: "apiDelete", kind: "delete" };
+  return method === "GET" ? null : { say: "apiChange", kind: "github" };
 }
-function scriptSay(call, lang) {
-  const first = call.args[0] ?? "";
-  const isRunner = own(COMMANDS, call.name) === SCRIPT;
-  if (isRunner && (call.args.length === 0 || INLINE.has(first) || first === "<<"))
-    return say(SHELL$1.inlineScript, lang);
-  if (isRunner && first === "-m")
-    return callSay({ ...call, name: call.args[1] ?? "", args: call.args.slice(2) }, lang);
-  if (FETCHERS.has(call.name)) {
-    const rest = [...call.args];
-    dropOptions(rest, FETCH_VALUES);
-    const [tool = "", ...args] = rest;
-    const known = callSay({ name: tool, args, out: "" }, lang);
-    return known === say(SHELL$1.unknown, lang, clip$1(base(tool))) ? say(SHELL$1.fetchedTool, lang, clip$1(tool)) : known;
-  }
-  return null;
+function ghSpecial(look, args) {
+  const isReview = look.verb === "pr" && look.plain[1] === "review";
+  if (isReview && look.has("--approve", "-a"))
+    return { say: "prApprove", kind: "github" };
+  if (isReview && look.has("--request-changes", "-r"))
+    return { say: "prRequestChanges", kind: "github" };
+  if (look.verb === "api")
+    return apiSpecial(args);
+  const act = own(GH_ACTS, `${look.verb} ${look.plain[1] ?? ""}`);
+  if (act !== undefined)
+    return { say: act[0], kind: act[1] };
+  return GH_NOUNS.has(look.verb) && !GH_LOOKS.has(look.plain[1] ?? "") ? { say: "ghWork", kind: "github" } : null;
 }
-function callSay(call, lang) {
+function specialOf(call) {
   const name = base(call.name);
-  if (SILENT.has(name))
-    return null;
-  const special = specialSay({ ...call, name }, lang) ?? scriptSay({ ...call, name }, lang);
-  if (special !== null)
-    return special;
-  const family = own(FAMILIES, name);
-  if (family !== undefined)
-    return familySay(family, call.args, lang);
-  const entry = own(COMMANDS, name);
-  if (entry !== undefined)
-    return say(entry, lang, entry === SERVICE ? name : namedOf$1(entry[2], call.args));
-  if (call.name.includes("/"))
-    return say(SHELL$1.ownScript, lang, clip$1([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
-  return name.startsWith("$") ? say(SHELL$1.any, lang) : say(SHELL$1.unknown, lang, clip$1(name));
-}
-function leadOf$1(pipe) {
-  const calls = pipe.map(callOf).filter((call) => call !== null);
-  return calls.find((call) => !FILTERS.has(base(call.name)) && !SILENT.has(base(call.name)) && !(calls.length > 1 && isWait(call))) ?? calls[0] ?? null;
-}
-const WAITS = new Set(["sleep"]);
-const MARKERS = new Set(["echo", "printf"]);
-const isWait = (call) => WAITS.has(base(call.name)) || MARKERS.has(base(call.name)) && call.out === "";
-const isSilent = (call) => SILENT.has(base(call.name));
-function leadsOf(command) {
-  const leads = stepsOf$1(command).map((pipe) => leadOf$1(pipe)).filter((call) => call !== null);
-  const hasWork = leads.some((call) => !isWait(call) && !SILENT.has(base(call.name)));
-  return hasWork ? leads.filter((call) => !isWait(call)) : leads;
-}
-const lowerFirst = (text, lang) => PROPER.test(text) ? text : text.charAt(0).toLocaleLowerCase(lang) + text.slice(1);
-function plainShell(command, lang) {
-  const steps = stepsOf$1(command);
-  const said = leadsOf(command).map((call) => callSay(call, lang) ?? "");
-  const unique = said.filter((text, i) => text !== "" && said.indexOf(text) === i);
-  if (unique.length === 0)
-    return say(steps.some((pipe) => pipe.some((c) => /^cd\b/.test(c))) ? COMMANDS.cd : SHELL$1.any, lang);
-  const shown = unique.slice(0, STEPS_SHOWN$1).map((text, i) => i === 0 ? text : lowerFirst(text, lang));
-  const more = unique.length - shown.length;
-  return shown.join(textOf$1(SHELL$1.then, lang)) + (more > 0 ? say(SHELL$1.more, lang, String(more)) : "");
+  const look = lookOf(call.args);
+  if (call.fetched !== undefined)
+    return { say: "runFetched", kind: "run", x: call.fetched };
+  const local = name === "curl" || name === "wget" ? call.args.map((arg) => LOCAL.exec(arg)?.[1]).find(Boolean) : undefined;
+  if (local !== undefined)
+    return { say: "localFetch", kind: "read", x: local };
+  if (name === "git")
+    return gitSpecial(look);
+  if (name === "gh")
+    return ghSpecial(look, call.args);
+  if (name === "claude" && (look.verb === "install" || look.verb === "update"))
+    return { say: "claudeInstall", kind: "install" };
+  if (name === "rm" && (look.letter("r") || look.letter("R") || look.has("--recursive")))
+    return { say: "deleteFolder", kind: "delete", x: fileOf(look.plain) };
+  if (name === "docker" && look.plain.includes("prune"))
+    return { say: "dockerPrune", kind: "delete" };
+  if (name === "docker" && (look.verb === "rm" || look.verb === "rmi"))
+    return { kind: "delete" };
+  if (name === "find" && look.has("-delete"))
+    return { say: "findDelete", kind: "delete" };
+  if (name === "sed" && call.args.some((arg) => arg === "--in-place" || arg.startsWith("-i")))
+    return { say: "editInPlace", kind: "edit", x: look.plain.length > 1 ? fileOf(look.plain) : "" };
+  return call.out !== "" && WRITERS.has(name) ? { say: "writeFile", kind: "edit", x: base(call.out) } : null;
 }
 
 const TOOL_KIND = {
@@ -1306,43 +1530,93 @@ const TOOL_KIND = {
 };
 const LOOKS = new Set(["cat", "head", "tail", "less", "ls", "wc", "stat", "file", "tree", "du", "which", "pwd", "echo", "diff"]);
 const SEARCHES = new Set(["grep", "rg", "find", "fd", "ag"]);
-const GIT_LOOKS = new Set(["status", "log", "diff", "show", "branch", "ls-files", "remote", "blame", "worktree", "rev-parse", "fetch"]);
-const INSTALLERS = new Set(["npm", "pnpm", "yarn", "bun", "pip", "pip3", "brew", "cargo", "gem", "apt", "apt-get", "flutter", "dart"]);
-const INSTALL_VERBS = new Set(["install", "add", "i", "ci", "get", "upgrade"]);
+const GIT_LOOKS = new Set(["status", "log", "diff", "show", "branch", "ls-files", "remote", "blame", "worktree", "rev-parse", "fetch", "reflog", "config", "ls-remote", "for-each-ref"]);
+const INSTALLERS = new Set(["npm", "pnpm", "yarn", "bun", "pip", "pip3", "uv", "brew", "cargo", "gem", "apt", "apt-get", "flutter", "dart", "claude"]);
+const INSTALL_VERBS = new Set(["install", "add", "i", "ci", "get", "upgrade", "update", "reinstall", "uninstall", "remove", "rm"]);
 const CHECK_WORD = /^(tests?|check|validate|lint|tsc|jest|vitest|pytest|typecheck|analyze)$/;
 const WEIGHT = ["wait", "read", "search", "run", "edit", "web", "test", "install", "github", "save", "delete"];
-const WRITERS = new Set(["echo", "printf", "cat"]);
-const last = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
 function commandKind(call) {
-  const name = last(call.name);
+  const special = specialOf(call);
+  if (special !== null)
+    return special.kind;
+  const name = base(call.name);
   const verb = call.args.find((arg) => !arg.startsWith("-")) ?? "";
   if (name === "sleep")
     return "wait";
   if (name === "gh")
     return "github";
-  if (name === "git" && verb === "branch" && call.args.some((arg) => arg === "--delete" || /^-[a-zA-Z]*[dD]/.test(arg)))
-    return "delete";
   if (name === "git")
     return GIT_LOOKS.has(verb) ? "read" : "save";
-  if (name === "rm" || name === "rmdir" || name === "find" && call.args.includes("-delete"))
+  if (name === "rm" || name === "rmdir")
     return "delete";
   if (name === "curl" || name === "wget")
     return "web";
-  if (WRITERS.has(name) && call.out !== "" || name === "sed" && call.args.some((arg) => arg.startsWith("-i") || arg === "--in-place"))
-    return "edit";
   if (SEARCHES.has(name))
     return "search";
   if (LOOKS.has(name) || name === "sed")
     return "read";
-  if ([name, ...call.args].some((word) => CHECK_WORD.test(last(word))))
+  if ([name, ...call.args].some((word) => CHECK_WORD.test(base(word))))
     return "test";
-  return INSTALLERS.has(name) && call.args.some((arg) => INSTALL_VERBS.has(arg)) ? "install" : "run";
+  const isInstall = call.args.some((arg) => INSTALL_VERBS.has(arg)) || name === "yarn" && call.args.length === 0;
+  return INSTALLERS.has(name) && isInstall ? "install" : "run";
+}
+const SILENT = new Set(["cd", "export", "set", "unset", "source", ".", "for", "done", "fi", "case", "esac", "true", "false", ":", "[", "[[", "test", "local", "shift", "wait", "break", "continue"]);
+const FILTERS = new Set(["grep", "rg", "sed", "awk", "head", "tail", "sort", "uniq", "wc", "cut", "tr", "tee", "xargs", "jq", "column", "less", "cat"]);
+const WAITS = new Set(["sleep"]);
+const MARKERS = new Set(["echo", "printf"]);
+const isWait = (call) => WAITS.has(base(call.name)) || MARKERS.has(base(call.name)) && call.out === "";
+const HEAVY = new Set(["edit", "delete"]);
+const FETCHES = new Set(["curl", "wget"]);
+const INLINE_DEPTH = 3;
+const isSilent = (call) => SILENT.has(base(call.name));
+function fedOf(call, before) {
+  const from = before.find((other) => FETCHES.has(base(other.name)));
+  const isFed = own(COMMANDS, base(call.name)) === SCRIPT && call.args.every((arg) => arg.startsWith("-"));
+  return from !== undefined && isFed ? { ...call, fetched: hostOf(from.args) } : call;
+}
+function teeOf(call, before) {
+  const file = call.args.filter((arg) => !arg.startsWith("-") && !arg.startsWith("/dev/")).at(-1);
+  const isFedText = before.every((other) => WRITERS.has(base(other.name)));
+  return base(call.name) === "tee" && file !== undefined && call.out === "" && isFedText ? { ...call, out: file } : call;
+}
+const isShaping = (call) => FILTERS.has(base(call.name)) && !HEAVY.has(commandKind(call));
+const weightOf = (call) => WEIGHT.indexOf(commandKind(call));
+function leadOf$1(pipe) {
+  const plain = pipe.map(callOf).filter((call) => call !== null);
+  const calls = plain.map((call, i) => teeOf(fedOf(call, plain.slice(0, i)), plain.slice(0, i)));
+  const working = calls.filter((call) => !isShaping(call) && !isSilent(call) && !(calls.length > 1 && isWait(call)));
+  const heavy = working.filter((call) => call.fetched !== undefined || HEAVY.has(commandKind(call)));
+  const heaviest = heavy.reduce((top, call) => top === undefined || weightOf(call) > weightOf(top) ? call : top, undefined);
+  return heaviest ?? working[0] ?? calls[0] ?? null;
+}
+function leadsOf(command, depth = 0) {
+  const leads = stepsOf$1(command).map((pipe) => leadOf$1(pipe)).filter((call) => call !== null).flatMap((call) => {
+    const inline = depth < INLINE_DEPTH ? inlineOf(call) : null;
+    return inline === null ? [call] : leadsOf(inline, depth + 1);
+  });
+  const hasWork = leads.some((call) => !isWait(call) && !isSilent(call));
+  return hasWork ? leads.filter((call) => !isWait(call)) : leads;
+}
+function urgencyOf(call) {
+  if (commandKind(call) === "delete")
+    return 4;
+  if (call.fetched !== undefined)
+    return 3;
+  if (specialOf(call)?.say === "forcePush")
+    return 2;
+  return INSTALLERS.has(base(call.name)) && call.args.includes("publish") ? 1 : 0;
+}
+function weightiestOf(leads) {
+  return leads.reduce((top, call) => urgencyOf(call) > (top === undefined ? 0 : urgencyOf(top)) ? call : top, undefined);
 }
 function shellKind(command) {
   const leads = leadsOf(command);
   const kinds = leads.filter((call) => !isSilent(call)).map(commandKind);
   if (kinds.length === 0)
     return leads.length > 0 ? "read" : "run";
+  const weightiest = weightiestOf(leads);
+  if (weightiest !== undefined)
+    return commandKind(weightiest);
   return kinds.reduce((top, kind) => WEIGHT.indexOf(kind) > WEIGHT.indexOf(top) ? kind : top, kinds[0] ?? "run");
 }
 function serviceKind(tool) {
@@ -1378,6 +1652,95 @@ function reasonOf(answer) {
   return text.length > REASON_MAX ? `${text.slice(0, REASON_MAX - 1)}…` : text;
 }
 
+const STEPS_SHOWN$1 = 2;
+const NAME_MAX$2 = 40;
+const FETCHERS = new Set(["npx", "bunx", "uvx", "pipx"]);
+const FETCH_VALUES = new Set(["-p", "--package", "--from"]);
+const MANAGERS = new Set(["npm", "pnpm", "yarn", "bun"]);
+const MANAGER_FETCH = new Set(["x", "dlx", "exec"]);
+const PASS_ON = new Set(["run", "run-script", "exec", "x", "dlx", "-m", "plugin"]);
+const INLINE = new Set(["-c", "-e", "-"]);
+const SCRIPT_FILE = /\.(m?[jt]sx?|cjs|py|sh|swift|dart|go|rb)$/;
+const PROPER = /^(GitHub|Git\b|Docker|Claude|Flutter|Dart|JSON|Python|iOS|Mac)/;
+const clip$1 = (text) => text.length > NAME_MAX$2 ? `${text.slice(0, NAME_MAX$2 - 1)}…` : text;
+const namedOf$1 = (kind, args) => {
+  const plain = args.filter((arg) => !isFlag(arg) && !/^\d+$/.test(arg));
+  if (kind === "first")
+    return clip$1(base(plain[0] ?? ""));
+  if (kind === "host")
+    return hostOf(plain);
+  if (kind === "file")
+    return clip$1(base(plain.at(-1) ?? ""));
+  return kind === "arg" ? clip$1(plain[0] ?? "") : "";
+};
+const say = (entry, lang, x = "") => fill(textOf$1(entry, lang), x);
+function familySay(family, args, lang) {
+  const words = args.filter((arg) => !isFlag(arg) || arg === "-m");
+  const at = words.findIndex((word) => !PASS_ON.has(word));
+  if (words.length === 0 && args.some((arg) => /^(--version|-v|-V)$/.test(arg)))
+    return say(VERSION, lang);
+  const sub = words[at] ?? words[0] ?? (args.length === 0 ? "" : "-");
+  if (SCRIPT_FILE.test(sub))
+    return say(SCRIPT, lang, clip$1(base(sub)));
+  const known = own(family.sub, sub) ?? own(family.sub, words[0] ?? "") ?? words.map((word) => own(family.sub, word)).find(Boolean);
+  const entry = known ?? family.rest;
+  return say(entry, lang, entry === family.rest ? clip$1(sub) : namedOf$1(entry[2], words.slice(at + 1)));
+}
+function scriptSay(call, lang) {
+  const first = call.args[0] ?? "";
+  const isRunner = own(COMMANDS, call.name) === SCRIPT;
+  const isInline = call.args.length === 0 || INLINE.has(first) || first === "<<" || call.args.some((arg) => /^-[a-zA-Z]*[ce]$/.test(arg));
+  if (isRunner && isInline)
+    return say(SHELL$1.inlineScript, lang);
+  if (isRunner && first === "-m")
+    return callSay({ ...call, name: call.args[1] ?? "", args: call.args.slice(2) }, lang);
+  const isFetched = FETCHERS.has(call.name) || MANAGERS.has(call.name) && MANAGER_FETCH.has(first);
+  if (isFetched) {
+    const rest = FETCHERS.has(call.name) ? [...call.args] : call.args.slice(1);
+    dropOptions(rest, FETCH_VALUES);
+    const [tool = "", ...args] = rest;
+    const known = callSay({ name: tool, args, out: "" }, lang);
+    return known === say(SHELL$1.unknown, lang, clip$1(base(tool))) ? say(SHELL$1.fetchedTool, lang, clip$1(tool)) : known;
+  }
+  return null;
+}
+function callSay(call, lang) {
+  const name = base(call.name);
+  if (isSilent(call))
+    return null;
+  const special = specialOf(call);
+  if (special?.say !== undefined)
+    return say(SHELL$1[special.say], lang, clip$1(special.x ?? ""));
+  const script = scriptSay({ ...call, name }, lang);
+  if (script !== null)
+    return script;
+  const family = own(FAMILIES, name);
+  if (family !== undefined)
+    return familySay(family, call.args, lang);
+  const entry = own(COMMANDS, name);
+  if (entry !== undefined)
+    return say(entry, lang, entry === SERVICE ? name : namedOf$1(entry[2], call.args));
+  if (call.name.includes("/"))
+    return say(SHELL$1.ownScript, lang, clip$1([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
+  return name.startsWith("$") ? say(SHELL$1.any, lang) : say(SHELL$1.unknown, lang, clip$1(name));
+}
+const lowerFirst = (text, lang) => PROPER.test(text) ? text : text.charAt(0).toLocaleLowerCase(lang) + text.slice(1);
+function plainShell(command, lang) {
+  const steps = stepsOf$1(command);
+  const leads = leadsOf(command);
+  const said = leads.map((call) => callSay(call, lang) ?? "");
+  const unique = said.filter((text, i) => text !== "" && said.indexOf(text) === i);
+  if (unique.length === 0)
+    return say(steps.some((pipe) => pipe.some((c) => /^cd\b/.test(c))) ? COMMANDS.cd : SHELL$1.any, lang);
+  const weightiest = weightiestOf(leads);
+  const heavy = weightiest === undefined ? "" : said[leads.indexOf(weightiest)] ?? "";
+  const first = unique.slice(0, STEPS_SHOWN$1);
+  const picked = heavy === "" || first.includes(heavy) ? first : [...first.slice(0, -1), heavy];
+  const shown = picked.map((text, i) => i === 0 ? text : lowerFirst(text, lang));
+  const more = unique.length - shown.length;
+  return shown.join(textOf$1(SHELL$1.then, lang)) + (more > 0 ? say(SHELL$1.more, lang, String(more)) : "");
+}
+
 const TR = {
   alıyor: "aldı",
   arıyor: "aradı",
@@ -1406,6 +1769,12 @@ const TR = {
   indiriyor: "indirdi",
   işliyor: "işledi",
   kaldırıyor: "kaldırdı",
+  artırıyor: "artırdı",
+  üretiyor: "üretti",
+  kapatıyor: "kapattı",
+  bırakıyor: "bıraktı",
+  boyutlandırıyor: "boyutlandırdı",
+  dönüştürüyor: "dönüştürdü",
   karşılaştırıyor: "karşılaştırdı",
   kaydediyor: "kaydetti",
   kopyalıyor: "kopyaladı",
@@ -1414,6 +1783,10 @@ const TR = {
   kuruyor: "kurdu",
   listeliyor: "listeledi",
   okuyor: "okudu",
+  onaylıyor: "onayladı",
+  istiyor: "istedi",
+  işaretliyor: "işaretledi",
+  duruyor: "kaldı",
   oluşturuyor: "oluşturdu",
   paketliyor: "paketledi",
   sayıyor: "saydı",
@@ -1444,6 +1817,18 @@ const EN = {
   checking: "checked",
   clearing: "cleared",
   clicking: "clicked",
+  converting: "converted",
+  generating: "generated",
+  raising: "raised",
+  calling: "called",
+  carrying: "carried",
+  closing: "closed",
+  reopening: "reopened",
+  approving: "approved",
+  marking: "marked",
+  hunting: "hunted",
+  forgetting: "forgot",
+  resizing: "resized",
   comparing: "compared",
   connecting: "connected",
   copying: "copied",
@@ -1500,10 +1885,12 @@ const EN_LEAD = /(^|, then |\bor |\band )([A-Za-z]+ing)(?=$|[\s,)])/g;
 const TR_VERB = /(?<![\p{L}\p{N}._/-])[\p{L}]+yor(?=$|[\s,)])/gu;
 const NAMED = /(“[^”]*”|"[^"]*"|: .*?(?=, then |, sonra |$))/;
 const withCase = (word, past) => word[0] === word[0]?.toUpperCase() ? past[0]?.toUpperCase() + past.slice(1) : past;
+const STATES$1 = { tr: [/\bsilinir\)/g, "silindi)"], en: [/\bare lost\)/g, "were lost)"] };
 function pastOfPart(text, lang) {
+  const [state, past] = STATES$1[lang];
   if (lang === "tr")
-    return text.replace(TR_VERB, (word) => TR[word.toLocaleLowerCase("tr")] === undefined ? word : withCase(word, TR[word.toLocaleLowerCase("tr")]));
-  return text.replace(EN_LEAD, (all, lead, word) => {
+    return text.replace(TR_VERB, (word) => TR[word.toLocaleLowerCase("tr")] === undefined ? word : withCase(word, TR[word.toLocaleLowerCase("tr")])).replace(state, past);
+  return text.replace(state, past).replace(EN_LEAD, (all, lead, word) => {
     const past = EN[word.toLowerCase()];
     return past === undefined ? all : lead + withCase(word, past);
   });
@@ -1662,6 +2049,7 @@ function plainCall(tool, input, lang) {
   ...BROWSER_ACTS.map(([, entry]) => entry),
   ...Object.values(AIMED),
   ...Object.values(OTHER),
+  VERSION,
   ...Object.values(COMMANDS),
   ...Object.values(FAMILIES).flatMap((family) => [family.rest, ...Object.values(family.sub)]),
   ...Object.entries(SHELL$1).filter(([name]) => name !== "then" && name !== "more").map(([, entry]) => entry)
@@ -2124,27 +2512,28 @@ function planStepOf(plan) {
 }
 const MOVE_GRACE_MS = 2 * 60000;
 function servedStep(run, { steps, current, now }) {
-  const own = run.planStep;
+  const own = run.planStep ?? run.heldStep;
   if (run.status !== "running" || own === undefined)
-    return own;
+    return { planStep: run.planStep, heldStep: run.heldStep };
   const isEarly = now - run.startedAt <= MOVE_GRACE_MS;
   const index = steps.findIndex((one) => one?.subject === own.subject);
   if (index === -1) {
     if (!isEarly || steps.length === 0)
-      return;
-    return current ?? own;
+      return {};
+    return current === undefined ? { heldStep: own } : { planStep: current };
   }
   if (steps[index]?.status === "completed" && isEarly && current !== undefined)
-    return current;
-  return own.at === index + 1 && own.of === steps.length ? own : { subject: own.subject, at: index + 1, of: steps.length };
+    return { planStep: current };
+  return { planStep: own.at === index + 1 && own.of === steps.length ? own : { subject: own.subject, at: index + 1, of: steps.length } };
 }
 function movedOn(list, plan, now) {
   const current = planStepOf(plan);
   const steps = Array.isArray(plan) ? plan : [];
   const next = list.map((run) => servedStep(run, { steps, current, now }));
-  if (next.every((step, i) => step === list[i]?.planStep))
+  const isSame = (run, step) => step?.planStep === run.planStep && step?.heldStep === run.heldStep;
+  if (next.every((step, i) => list[i] !== undefined && isSame(list[i], step)))
     return list;
-  return list.map((run, i) => next[i] === run.planStep ? run : { ...run, planStep: next[i] });
+  return list.map((run, i) => isSame(run, next[i]) ? run : { ...run, planStep: next[i]?.planStep, heldStep: next[i]?.heldStep });
 }
 function addRun(list, spawn) {
   const outside = outsideOf(spawn.description);
@@ -2605,7 +2994,7 @@ const moodBody = (f, look, mood) => {
   f([3, 9, 3, 2], SWEAT);
 };
 const CRAB_SCALE = 1.1;
-const crab$4 = (x, y, opts) => {
+const crab$5 = (x, y, opts) => {
   const groups = new Map([["bd", []]]);
   const f = ([cx, cy, w, h], c, cls = "bd") => {
     if (!groups.has(cls))
@@ -2675,7 +3064,7 @@ const snoozeSvg = (x, y, scale) => {
 };
 const homeCrab = (x, y, opts) => {
   const { mood } = opts.home;
-  const body = crab$4(x, y, { costume: "other", look: HOME_LOOK, mood, scale: opts.scale });
+  const body = crab$5(x, y, { costume: "other", look: HOME_LOOK, mood, scale: opts.scale });
   return mood === "sleeping" ? body + snoozeSvg(x, y, opts.scale) : body;
 };
 const FACES = { sleeping: "(-_-) zz", working: "(•_•)", happy: "(^_^)", worried: "(°_°;)" };
@@ -2683,7 +3072,7 @@ const FACES = { sleeping: "(-_-) zz", working: "(•_•)", happy: "(^_^)", worr
 const BAND_H = 26;
 const CRAB$3 = { w: 24, y: 2, scale: 0.8 };
 const bandCrabSvg = (mood) => ({
-  source: paneSvg(CRAB$3.w, BAND_H, crab$4(0, CRAB$3.y, { costume: "other", look: HOME_LOOK, mood, scale: CRAB$3.scale })),
+  source: paneSvg(CRAB$3.w, BAND_H, crab$5(0, CRAB$3.y, { costume: "other", look: HOME_LOOK, mood, scale: CRAB$3.scale })),
   width: CRAB$3.w,
   height: BAND_H
 });
@@ -2718,7 +3107,7 @@ const blankSelf = (at) => ({ id: "", project: "", title: "", isWorking: false, a
 const settle = (prev, next, at) => stateOf$2(prev) === stateOf$2(next) ? next : { ...next, since: at };
 const withAsk = (self, id) => self.asks.includes(id) ? self : { ...self, asks: [...self.asks, id] };
 const withoutAsk = (self, id) => self.asks.includes(id) ? { ...self, asks: self.asks.filter((ask) => ask !== id) } : self;
-const sharedOf = (list) => list.filter((a) => isRunning(a) && a.isMain !== true).map((a) => ({ id: a.id, name: lookOf(a).name, title: titleOf(a.description || a.type), startedAt: a.startedAt, costUsd: a.costUsd }));
+const sharedOf = (list) => list.filter((a) => isRunning(a) && a.isMain !== true).map((a) => ({ id: a.id, name: lookOf$1(a).name, title: titleOf(a.description || a.type), startedAt: a.startedAt, costUsd: a.costUsd }));
 const beatOf = (self, at, agents = []) => ({
   project: self.project,
   title: self.title,
@@ -2858,7 +3247,7 @@ function stuckOf(a, at) {
 }
 const attention = (a, reason, role) => ({
   agentId: a.id,
-  name: lookOf(a).name,
+  name: lookOf$1(a).name,
   title: a.description || a.type,
   reason,
   role
@@ -2945,12 +3334,14 @@ const spentOf = (d, crew) => {
     return "";
   const sum = totals(whose, d.at);
   const isPricedSum = whose.some((a) => isPriced(a.model));
+  const isLeast = whose.some((a) => !isPriced(a.model) && a.tokens > 0);
+  const hedged = (text) => isLeast ? s.atLeast(text) : `≈${text}`;
   const share = isPricedSum ? shareOf(sum.cost, d.limit) : null;
   const parts = [
     `${s.time.toLocaleLowerCase()} ${fmtTime(sum.time)}`,
-    isPricedSum ? `${s.cost.toLocaleLowerCase()} ≈${fmtCost(sum.cost)}` : "",
+    isPricedSum ? `${s.cost.toLocaleLowerCase()} ${hedged(fmtCost(sum.cost))}` : "",
     `${fmtTokens(sum.tokens)} ${s.tokensWord}`,
-    share === null ? "" : s.shareUsed(`≈${s.pct(shareNumber(share))}`)
+    share === null ? "" : s.shareUsed(hedged(s.pct(shareNumber(share))))
   ];
   return `${s.spentBy(crew.length > 0)}: ${parts.filter(Boolean).join(" · ")}`;
 };
@@ -2965,10 +3356,14 @@ const handedOf = (crew) => {
   const counts = WORKERS.map((worker) => [crew.filter((a) => a.outside?.worker === worker).length, worker]).filter(([n]) => n > 0);
   return counts.length > 0 ? { handed: t().outside.handed(counts) } : {};
 };
-const whyOf$1 = (d) => {
+const headStepOf = (d) => {
   const steps = new Set(d.running.filter((a) => a.isMain !== true).map((a) => a.planStep?.subject));
   const step = d.running.find((a) => a.isMain !== true && a.planStep !== undefined)?.planStep;
-  return step !== undefined && steps.size === 1 ? { why: t().headerWhy(step.at, step.of, step.subject) } : {};
+  return steps.size === 1 ? step : undefined;
+};
+const whyOf$1 = (d) => {
+  const step = headStepOf(d);
+  return step !== undefined ? { why: t().headerWhy(step.at, step.of, step.subject) } : {};
 };
 
 const NEAR_DONE = 0.99;
@@ -3277,22 +3672,6 @@ function isOffStage(value, pane) {
 }
 const shownOf = (pane, at) => ({ pane, at });
 
-const MINUTE$1 = 60 * 1000;
-const REST_MS = 10 * MINUTE$1;
-const TURNS_KEY = "crab/turns";
-const restingCrab = (turns) => ({ mood: "sleeping", turns, endedAt: 0 });
-const started = (crab) => ({ ...crab, mood: "working" });
-const ended = (crab, end) => {
-  const isAnswer = end.reason === "answer";
-  return { mood: isAnswer ? "happy" : "worried", turns: crab.turns + (isAnswer ? 1 : 0), endedAt: end.at };
-};
-const rested = (crab, now) => {
-  const isAwake = crab.mood === "happy" || crab.mood === "worried";
-  return isAwake && now - crab.endedAt >= REST_MS ? { ...crab, mood: "sleeping" } : crab;
-};
-const isIdleMood = (mood) => mood !== "working";
-const turnsFrom = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
-
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
 const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
 const HAS_DONE = /\bdata-m-done\b/;
@@ -3442,6 +3821,298 @@ function picture(ui, placed) {
 
 const paneHeld = paneKept();
 
+const now$2 = atom({ plugin: "savvy-progress", key: "now" }, 0);
+const HOME$1 = { plugin: "savvy-progress", key: "home" };
+async function reportShown($, at) {
+  try {
+    if ((await $.state.get({ plugin: "modz", key: "isOn" })).value !== true)
+      return;
+    await $.state.set({ plugin: "savvy-progress", key: "shown" }, shownOf(HUB_PANE, at));
+  } catch (cause) {
+    $.ui.log(`savvy-progress: could not tell MODZ the pane is shown: ${String(cause)}`, { to: "debug" });
+  }
+}
+async function openPane($) {
+  paneHeld.isHeld = true;
+  const at = await $.clock.now();
+  await update($, now$2, () => at);
+  motion.reset();
+  const opened = await $.ui.open({ id: PANE, title: t().pane, focus: true });
+  if (opened.isPlaced)
+    await reportShown($, at);
+}
+let isWatchingPane = false;
+const BEAT_LOOKS = HEARTBEAT_MS / SCAN_MS;
+async function reopenPane$1($) {
+  const opened = await $.ui.open({ id: PANE, title: t().pane });
+  if (opened.isPlaced)
+    await reportShown($, await $.clock.now());
+}
+const keepNouns = ($) => ({
+  isListed: async () => (await $.ui.panes()).some((p) => p.id === PANE),
+  reopen: () => reopenPane$1($),
+  redraw: () => $.ui.invalidate("ui.render"),
+  note: {
+    read: async () => $.store.get(noteKey(await $.session.id())),
+    write: async (at) => {
+      const key = noteKey(await $.session.id());
+      return at === undefined ? $.store.delete(key) : $.store.set(key, at);
+    }
+  },
+  now: () => $.clock.now(),
+  log: (text) => $.ui.log(`savvy-progress: ${text}`, { to: "debug" })
+});
+async function pruneNotes($) {
+  try {
+    const entries = [];
+    for (const key of await $.store.keys())
+      if (key.startsWith(NOTE_PREFIX))
+        entries.push([key, await $.store.get(key)]);
+    for (const key of staleNotes(entries, { own: noteKey(await $.session.id()), now: await $.clock.now() }))
+      await $.store.delete(key);
+  } catch (cause) {
+    $.ui.log(`savvy-progress: could not drop old pane notes: ${String(cause)}`, { to: "debug" });
+  }
+}
+function startWatch($) {
+  let looks = 0;
+  $.clock.every(SCAN_MS, () => void watchPane(paneHeld, keepNouns($), ++looks % BEAT_LOOKS === 0));
+}
+async function isHubDrawn($) {
+  const drawn = (await $.state.get({ plugin: "modz", key: "drawn" })).value;
+  return Array.isArray(drawn) && drawn.includes(HUB_PANE);
+}
+async function askHub($) {
+  await $.state.set(HOME$1, { pane: HUB_PANE, at: await $.clock.now() });
+}
+async function togglePane($) {
+  if (await isHubDrawn($)) {
+    await askHub($);
+    return true;
+  }
+  const isOpen = (await $.ui.panes()).some((p) => p.id === PANE);
+  if (isOpen) {
+    paneHeld.isHeld = true;
+    await $.ui.close({ id: PANE });
+    return false;
+  }
+  await openPane($);
+  return true;
+}
+async function showPane($) {
+  if (await isHubDrawn($))
+    return askHub($);
+  await openPane($);
+}
+function onOpen(on) {
+  on("command.run", { command: "agents-info" }, async ($) => {
+    const isOpen = await togglePane($);
+    return { text: isOpen ? t().opened : t().closed };
+  });
+  on("session.attach", async ($, e, next) => {
+    const done = await next(e);
+    if (e.surface !== "desktop")
+      return done;
+    await restorePane(paneHeld, keepNouns($));
+    if (!isWatchingPane) {
+      isWatchingPane = true;
+      await pruneNotes($);
+      startWatch($);
+    }
+    return done;
+  }).catch(($, e, next) => next(e));
+  on("state.set", { plugin: "modz", key: "open" }, async ($, e, next) => {
+    const done = await next(e);
+    if (!isOwnOpen(e.value))
+      return done;
+    if (await isHubDrawn($))
+      $.clock.after(0, () => void askHub($).catch((cause) => $.ui.log(`savvy-progress: could not ask MODZ for the page: ${String(cause)}`, { to: "debug" })));
+    else
+      await openPane($);
+    return done;
+  }).catch(($, e, next) => next(e));
+  on("state.set", { plugin: "modz", key: "stage" }, async ($, e, next) => {
+    const done = await next(e);
+    if (isOffStage(e.value, HUB_PANE) || paneOf(e.value) === HUB_PANE && await isHubDrawn($)) {
+      paneHeld.isHeld = true;
+      await $.ui.close({ id: PANE });
+    }
+    return done;
+  }).catch(($, e, next) => next(e));
+}
+
+const MINUTE$1 = 60 * 1000;
+const REST_MS = 10 * MINUTE$1;
+const TURNS_KEY = "crab/turns";
+const restingCrab = (turns) => ({ mood: "sleeping", turns, endedAt: 0 });
+const started = (crab) => ({ ...crab, mood: "working" });
+const ended = (crab, end) => {
+  const isAnswer = end.reason === "answer";
+  return { mood: isAnswer ? "happy" : "worried", turns: crab.turns + (isAnswer ? 1 : 0), endedAt: end.at };
+};
+const rested = (crab, now) => {
+  const isAwake = crab.mood === "happy" || crab.mood === "worried";
+  return isAwake && now - crab.endedAt >= REST_MS ? { ...crab, mood: "sleeping" } : crab;
+};
+const isIdleMood = (mood) => mood !== "working";
+const turnsFrom = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
+
+const NO_TALLY = { tokens: 0, busyMs: 0, turns: 0, lastCost: 0, costBefore: 0 };
+const SECOND$1 = 1000;
+const MINUTE = 60;
+const HOUR$1 = 60 * MINUTE;
+const spanText = (ms) => {
+  const s = Math.round(ms / SECOND$1);
+  const words = t();
+  if (s >= HOUR$1)
+    return `${words.hours(Math.floor(s / HOUR$1))} ${words.minutes(Math.floor(s % HOUR$1 / MINUTE))}`;
+  if (s >= MINUTE)
+    return `${words.minutes(Math.floor(s / MINUTE))} ${words.seconds(s % MINUTE)}`;
+  return words.seconds(s);
+};
+
+const DAY_MS = 86400000;
+const RAD = Math.PI / 180;
+const J2000 = 2451545;
+const UNIX_EPOCH_JULIAN = 2440587.5;
+const RISE_ANGLE = -0.833 * RAD;
+const TILT = 23.4397 * RAD;
+function sunTimes(now, place) {
+  const turn = -place.lon / 360;
+  const days = Math.round(now / DAY_MS + UNIX_EPOCH_JULIAN - J2000 - 0.0009 - turn) + 0.0009 + turn;
+  const anomaly = RAD * (357.5291 + 0.98560028 * days);
+  const centre = RAD * (1.9148 * Math.sin(anomaly) + 0.02 * Math.sin(2 * anomaly) + 0.0003 * Math.sin(3 * anomaly));
+  const longitude = anomaly + centre + RAD * 102.9372 + Math.PI;
+  const noon = J2000 + days + 0.0053 * Math.sin(anomaly) - 0.0069 * Math.sin(2 * longitude);
+  const tilt = Math.asin(Math.sin(longitude) * Math.sin(TILT));
+  const lat = place.lat * RAD;
+  const cos = (Math.sin(RISE_ANGLE) - Math.sin(lat) * Math.sin(tilt)) / (Math.cos(lat) * Math.cos(tilt));
+  if (cos > 1)
+    return "night";
+  if (cos < -1)
+    return "day";
+  const half = Math.acos(cos) / (2 * Math.PI);
+  const toMs = (julian) => (julian - UNIX_EPOCH_JULIAN) * DAY_MS;
+  return { rise: toMs(noon - half), set: toMs(noon + half) };
+}
+const clockTimes = (now) => ({ rise: new Date(now).setHours(6, 30, 0, 0), set: new Date(now).setHours(18, 30, 0, 0) });
+const GLOW_MS = 45 * 60000;
+const STEPS = 120;
+const stepped = (at) => Math.round(Math.min(1, Math.max(0, at)) * STEPS) / STEPS;
+function skyOf(now, place) {
+  const times = place === undefined ? clockTimes(now) : sunTimes(now, place);
+  if (times === "day" || times === "night")
+    return { phase: times, at: 0.5 };
+  const { rise, set } = times;
+  if (now >= rise && now <= set) {
+    const phase = now < rise + GLOW_MS ? "dawn" : now > set - GLOW_MS ? "dusk" : "day";
+    return { phase, at: stepped((now - rise) / (set - rise)) };
+  }
+  if (now < rise && now >= rise - GLOW_MS)
+    return { phase: "dawn", at: 0 };
+  if (now > set && now <= set + GLOW_MS)
+    return { phase: "dusk", at: 1 };
+  const dusk = now < rise ? set - DAY_MS : set;
+  const dawn = now < rise ? rise : rise + DAY_MS;
+  return { phase: "night", at: stepped((now - dusk) / (dawn - dusk)) };
+}
+function placeFromText(text) {
+  const [lat, lon] = (text ?? "").split(",").map(Number);
+  if (lat === undefined || lon === undefined || !(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180))
+    return;
+  return { lat, lon };
+}
+const ZONE_PLACE = /^([+-])(\d{2})(\d{2})(\d{2})?([+-])(\d{3})(\d{2})(\d{2})?$/;
+const degrees = (sign, deg, min, sec = "0") => (sign === "-" ? -1 : 1) * (Number(deg) + Number(min) / 60 + Number(sec) / 3600);
+function placeOfZone(zoneTab, zone) {
+  const row = zoneTab.split(`
+`).find((line) => line.split("\t")[2] === zone);
+  const found = ZONE_PLACE.exec(row?.split("\t")[1] ?? "");
+  if (found === null)
+    return;
+  const [, latSign = "+", latDeg = "0", latMin = "0", latSec, lonSign = "+", lonDeg = "0", lonMin = "0", lonSec] = found;
+  return { lat: degrees(latSign, latDeg, latMin, latSec), lon: degrees(lonSign, lonDeg, lonMin, lonSec) };
+}
+
+const WEATHER_EVERY_MS = 30 * 60000;
+const weatherUrl = (place) => `https://api.open-meteo.com/v1/forecast?latitude=${place.lat.toFixed(1)}&longitude=${place.lon.toFixed(1)}&current=weather_code`;
+const KINDS = [
+  [0, "clear"],
+  [2, "cloudy"],
+  [3, "overcast"],
+  [45, "fog"],
+  [51, "rain"],
+  [71, "snow"],
+  [80, "rain"],
+  [85, "snow"],
+  [95, "storm"]
+];
+const CODE_MAX = 99;
+function weatherOfText(text) {
+  let code;
+  try {
+    code = JSON.parse(text)?.current?.weather_code;
+  } catch {
+    return;
+  }
+  if (typeof code !== "number" || !(code >= 0 && code <= CODE_MAX))
+    return;
+  return KINDS.findLast(([from]) => code >= from)?.[1];
+}
+
+const agents$6 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const crab$4 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
+const tally$1 = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
+const HOME = { plugin: "savvy-progress", key: "home" };
+const TEAM_SHOWN = { plugin: "savvy-progress", key: "teamShown" };
+const ZONE_TAB = "/usr/share/zoneinfo/zone.tab";
+let placeFound;
+const placeOf = async ($) => placeFromText(await $.env.get("MODZ_PLACE")) ?? placeOfZone(await $.fs.read(ZONE_TAB), Intl.DateTimeFormat().resolvedOptions().timeZone);
+let weatherSeen = { at: 0, kind: undefined };
+async function askWeather($) {
+  if (await $.env.get("MODZ_WEATHER") !== "on")
+    return;
+  const place = await (placeFound ??= placeOf($));
+  if (place === undefined)
+    return;
+  const kind = weatherOfText((await $.http.fetch(weatherUrl(place))).text);
+  if (kind === weatherSeen.kind)
+    return;
+  weatherSeen = { ...weatherSeen, kind };
+  await $.ui.invalidate("ui.render");
+}
+const weatherOf = ($, now) => {
+  if (now - weatherSeen.at >= WEATHER_EVERY_MS) {
+    weatherSeen = { ...weatherSeen, at: now };
+    askWeather($).catch((cause) => $.ui.log(`savvy-progress: the weather could not be read: ${String(cause)}`, { to: "debug" }));
+  }
+  return weatherSeen.kind;
+};
+const stripIo = ($) => ({
+  usage: () => $.session.usage(),
+  now: () => $.clock.now(),
+  place: () => placeFound ??= placeOf($),
+  weather: async () => weatherOf($, await $.clock.now()),
+  plan: async () => (await $.state.get({ plugin: "plan-steps", key: "tasks" })).value,
+  isHubOn: async () => (await $.state.get({ plugin: "modz", key: "isOn" })).value === true,
+  pace: async () => (await $.state.get({ plugin: "hud-pro", key: "pace" })).value,
+  team: async () => (await $.state.get({ plugin: "transceiver", key: "team" })).value,
+  tally: () => read($, tally$1),
+  agents: () => read($, agents$6),
+  mood: async () => (await read($, crab$4)).mood,
+  home: (value) => $.state.set(HOME, value),
+  teamShown: {
+    read: async () => (await $.state.get(TEAM_SHOWN)).value,
+    write: (value) => {
+      const failed = (cause) => $.ui.log(`savvy-progress: the teammate chip could not say its room: ${String(cause)}`, { to: "debug" });
+      $.clock.after(0, () => void $.state.set(TEAM_SHOWN, value).catch(failed));
+    }
+  },
+  run: (command) => $.command.run(command),
+  log: (text) => $.ui.log(`savvy-progress: ${text}`, { to: "debug" }),
+  onAgents: () => showPane($)
+});
+
 const FIRST_PINNED = 1e9;
 const pins = new Map;
 function handleFor(id) {
@@ -3485,11 +4156,11 @@ function pinned(site, tree) {
   return pinNode(tree, ctx);
 }
 
-const HOUR$1 = 3600000;
-const DAY = 24 * HOUR$1;
+const HOUR = 3600000;
+const DAY = 24 * HOUR;
 const FIVE_HOUR = "five_hour";
 const SEVEN_DAY = "seven_day";
-const SPAN_MS = { [FIVE_HOUR]: 5 * HOUR$1, [SEVEN_DAY]: 7 * DAY };
+const SPAN_MS = { [FIVE_HOUR]: 5 * HOUR, [SEVEN_DAY]: 7 * DAY };
 const MIN_ELAPSED = 0.05;
 const MIN_PERCENT = 3;
 const FULL$1 = 100;
@@ -3558,7 +4229,7 @@ function pixelWord(word, o) {
     x += sizeOf(grid, o.pitch, o.cell).width + o.gap;
     return svg;
   });
-  return { svg: parts.join(""), width: x - o.gap - o.x };
+  return { svg: parts.join(""), width: Math.max(0, x - o.gap - o.x) };
 }
 
 const PANEL = "modz";
@@ -3734,12 +4405,13 @@ function withCrew(steps, crew) {
   for (const subject of worked.keys())
     if (!steps.some((step) => step.subject === subject))
       worked.delete(subject);
-  if (current !== undefined) {
-    const seen = worked.get(current.subject) ?? new Map;
-    for (const a of crew)
-      if (a.isMain !== true)
-        seen.set(a.id, { name: lookOf(a).name, shell: lookOf(a).shell });
-    worked.set(current.subject, seen);
+  for (const a of crew) {
+    const subject = a.planStep?.subject ?? current?.subject;
+    if (a.isMain === true || subject === undefined)
+      continue;
+    const seen = worked.get(subject) ?? new Map;
+    seen.set(a.id, { name: lookOf$1(a).name, shell: lookOf$1(a).shell });
+    worked.set(subject, seen);
   }
   return steps.map((step) => ({ ...step, crew: [...worked.get(step.subject)?.values() ?? []] }));
 }
@@ -3835,7 +4507,7 @@ const BOLD$2 = 1.08;
 function wrap(text, maxW, max) {
   const lines = [];
   let line = "";
-  for (const word of text.split(/\s+/).filter(Boolean)) {
+  for (const word of text.split(/\s+/).filter(Boolean).map((one) => fitText(one, SIZE, maxW))) {
     const next = line === "" ? word : `${line} ${word}`;
     if (textWidth(next, SIZE) <= maxW || line === "")
       line = next;
@@ -3849,7 +4521,7 @@ function wrap(text, maxW, max) {
   if (lines.length <= max)
     return lines;
   const kept = lines.slice(0, max);
-  kept[max - 1] = `${kept[max - 1]}…`;
+  kept[max - 1] = fitText(`${kept[max - 1]}…`, SIZE, maxW);
   return kept;
 }
 const widthOf$1 = (line) => textWidth(line.label === undefined ? line.text : `${line.label}  ${line.text}`, SIZE) * (line.isBold ? BOLD$2 : 1);
@@ -3911,9 +4583,9 @@ const modelLine = (a) => {
   const model = hasModelName(a) ? modelName(a.model) : "";
   return [model, effortWord(a.effort), round].filter(Boolean).join(" · ");
 };
-const crabSvg = (opts) => paneSvg(CRAB$2.w, CRAB$2.h, crab$4(1, 0, opts));
+const crabSvg = (opts) => paneSvg(CRAB$2.w, CRAB$2.h, crab$5(1, 0, opts));
 const CARD_CRAB = { w: 30, h: 28, scale: 0.92 };
-const cardCrabSvg = (opts) => paneSvg(CARD_CRAB.w, CARD_CRAB.h, crab$4(1, 0, { ...opts, scale: CARD_CRAB.scale }));
+const cardCrabSvg = (opts) => paneSvg(CARD_CRAB.w, CARD_CRAB.h, crab$5(1, 0, { ...opts, scale: CARD_CRAB.scale }));
 const HERO_CRAB = { w: 70, h: 66, scale: 2.3 };
 const heroCrabSvg = (home) => paneSvg(HERO_CRAB.w, HERO_CRAB.h, homeCrab(0, 2, { home, scale: HERO_CRAB.scale }));
 const pulseSvg = () => {
@@ -4146,14 +4818,14 @@ function linesOf$1(h, now) {
   const { run } = h;
   const words = outsideWords(run, t());
   const card = t().stripCard;
-  const head = words === undefined ? [lookOf(run).name, hasModelName(run) ? modelName(run.model) : "", run.effort === undefined ? "" : effortWord(run.effort)].filter(Boolean).join(" · ") : lookOf(run).name;
+  const head = words === undefined ? [lookOf$1(run).name, hasModelName(run) ? modelName(run.model) : "", run.effort === undefined ? "" : effortWord(run.effort)].filter(Boolean).join(" · ") : lookOf$1(run).name;
   const leaving = run.status !== "failed" ? card.ended : run.endReason === "aborted" ? card.stopped : card.failed;
   const doing = isLeaving(h) ? leaving : words?.state ?? t().rowDoing[run.lastKind ?? "other"];
   const job = words === undefined ? jobWord(run) : "";
   return [
     { text: head, isBold: true },
     ...job === "" ? [] : [{ text: job }],
-    { label: card.task, text: run.outside?.task ?? run.description, max: CARD.task },
+    { label: card.task, text: run.outside?.task ?? run.description, max: job === "" ? CARD.task : 1 },
     { label: card.doing, text: doing, max: CARD.doing },
     { label: card.time, text: minutesText((run.endedAt ?? now) - run.startedAt) },
     ...isPriced(run.model) ? [{ label: card.cost, text: roughCost(run.costUsd) }] : []
@@ -4166,7 +4838,7 @@ function crewSvg(spec) {
   for (const { helper, x } of placesOf(spec)) {
     const { run } = helper;
     const isAtWork = run.status === "running" && !isLeaving(helper);
-    const body = crab$4(-W / 2, -FEET$1 * SCALE, { ...dressOf(run), look: lookOf(run), isWalking: isAtWork && IS_HANDS_ON[run.lastKind ?? "other"], isBusy: isAtWork, scale: SCALE });
+    const body = crab$5(-W / 2, -FEET$1 * SCALE, { ...dressOf(run), look: lookOf$1(run), isWalking: isAtWork && IS_HANDS_ON[run.lastKind ?? "other"], isBusy: isAtWork, scale: SCALE });
     const breath = isAtWork && !IS_HANDS_ON[run.lastKind ?? "other"] ? "br" : "";
     const y = groundY(x) + 1;
     svg += `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><g class="${MOTION[helper.motion]}"><g class="${breath}">${body}</g>${bubbleOf(helper)}</g></g>`;
@@ -4332,7 +5004,7 @@ function ownBubble(text, o) {
   const w = widthOf(said, o.maxW);
   return w === 0 ? "" : bubbleAt(said, { x: o.from, y: o.top - SPEECH.h - SPEECH.lift, w, tail: SPEECH.tail });
 }
-const ownRoom = (o) => (o.mate === undefined ? o.width - EDGE$1 : o.mate - MATE_W) - o.from;
+const ownRoom = (o) => (o.mate === undefined || o.mate < o.from ? o.width - EDGE$1 : o.mate - MATE_W) - o.from;
 function mateBubble(said, m) {
   const isLeftward = m.x > m.stand;
   const room = isLeftward ? m.x - m.stand - MATE_W * 2 : m.stand - m.x - MATE_W * 2;
@@ -4345,7 +5017,7 @@ function mateBubble(said, m) {
 }
 function mateSvg(m) {
   const { talk } = m;
-  const body = crab$4(0, -FEET, { costume: "mate", look: MATE_LOOK, isDim: !talk.isWorking, scale: 1 });
+  const body = crab$5(0, -FEET, { costume: "mate", look: MATE_LOOK, isDim: !talk.isWorking, scale: 1 });
   const state = talk.isWorking ? t().stripTeam.isWorking(talk.name) : t().stripTeam.away(talk.name);
   const figure = `<g transform="translate(${(m.x - MATE_W / 2).toFixed(1)},${(groundY(m.x) + 1).toFixed(1)})"><title>${xml(state)}</title><g class="${talk.isWorking ? "br" : ""}">${body}</g></g>`;
   const said = talk.said === null ? "" : `${talk.said.isAgent ? t().stripTeam.aiWrote(talk.said.name) : t().stripTeam.wrote(talk.said.name)}: ${talk.said.text}`;
@@ -4419,7 +5091,7 @@ function stone(step, i, lay, isTicked) {
   const x = lay.at[i] ?? lay.x0;
   const crew = (step.crew ?? []).slice(0, PIPS.shown);
   const pips = crew.map((a, k) => `<rect x="${((k - (crew.length - 1) / 2) * PIPS.step - PIPS.size / 2).toFixed(1)}" y="${PIPS.y}" width="${PIPS.size}" height="${PIPS.size}" rx=".6" fill="${a.shell}"/>`).join("");
-  return `<g transform="translate(${x.toFixed(1)},${stoneY(x).toFixed(1)})">${markOf$1(step, i === lay.standIndex, isTicked)}${pips}</g>`;
+  return `<g transform="translate(${x.toFixed(1)},${stoneY(x).toFixed(1)})">${markOf$1(step, i === lay.standIndex && step.status === "in_progress", isTicked)}${pips}</g>`;
 }
 function stateOf$1(step, i, lay) {
   const card = t().stripCard;
@@ -4456,7 +5128,7 @@ function trackSvg(steps, lay, ticked) {
   const line = (cls, to, more = "") => `<path class="${cls}" d="${groundLine(lay.x0, to, PATH_LIFT)}" fill="none" stroke-width="2" stroke-linecap="round"${more}/>`;
   const isReached = steps.every(isDone);
   const stones = steps.length > STONES_MAX ? "" : steps.map((step, i) => stone(step, i, lay, ticked.includes(i))).join("");
-  return line("i-m", lay.x1, ' opacity=".4"') + (isReached || lay.stand > lay.x0 ? line("i-ok", isReached ? lay.x1 : lay.stand) : "") + stones + goal(lay.x1 + EDGE + 2, isReached);
+  return line("i-m", lay.x1, ' opacity=".4"') + (isReached || lay.standIndex > 0 ? line("i-ok", isReached ? lay.x1 : lay.stand) : "") + stones + goal(lay.x1 + EDGE + 2, isReached);
 }
 
 const PAD = 14;
@@ -4488,11 +5160,11 @@ const RESTING = { sleeping: SNOOZE, working: bubble(THOUGHT.other), happy: bubbl
 function leadOf(spec, isWalkingIn) {
   const main = spec.crew.find((a) => a.isMain === true);
   if (main === undefined) {
-    const body = crab$4(0, -GRID$1.feet * LEAD_SCALE, { costume: "other", look: HOME_LOOK, mood: spec.mood, isWalking: isWalkingIn, scale: LEAD_SCALE });
+    const body = crab$5(0, -GRID$1.feet * LEAD_SCALE, { costume: "other", look: HOME_LOOK, mood: spec.mood, isWalking: isWalkingIn, scale: LEAD_SCALE });
     return { body, extra: RESTING[spec.mood], doing: t().stripResting[spec.mood], breath: spec.mood === "sleeping" ? "sl" : "br" };
   }
   const kind = main.lastKind ?? "other";
-  const body = crab$4(0, -GRID$1.feet * LEAD_SCALE, { ...dressOf(main), look: lookOf(main), isWalking: IS_HANDS_ON[kind] || isWalkingIn, isBusy: true, scale: LEAD_SCALE });
+  const body = crab$5(0, -GRID$1.feet * LEAD_SCALE, { ...dressOf(main), look: lookOf$1(main), isWalking: IS_HANDS_ON[kind] || isWalkingIn, isBusy: true, scale: LEAD_SCALE });
   return { body, extra: bubble(thoughtOf(kind)), doing: t().rowDoing[kind], breath: IS_HANDS_ON[kind] ? "" : "br" };
 }
 function leadLines(spec, lay, doing) {
@@ -4519,7 +5191,7 @@ function leadSvg(spec, lay, mate) {
 function altOf(spec) {
   const done = spec.steps.filter(isDone).length;
   const plan = spec.steps.length === 0 ? "" : `${t().stripPlan} ${done}/${spec.steps.length}`;
-  const names = [...spec.crew, ...(spec.helpers ?? []).map((h) => h.run)].map((a) => [lookOf(a).name, tradeWord(a)].filter(Boolean).join(" · ")).join(", ");
+  const names = [...spec.crew, ...(spec.helpers ?? []).map((h) => h.run)].map((a) => [lookOf$1(a).name, tradeWord(a)].filter(Boolean).join(" · ")).join(", ");
   return [plan, names === "" ? `${t().mainName} · ${t().stripResting[spec.mood]}` : names].filter(Boolean).join(" · ");
 }
 function sceneSvg(spec) {
@@ -4533,83 +5205,6 @@ function sceneSvg(spec) {
   const top = stoneHovers(spec.steps, lay, box) + crew.hovers + lead.hover;
   const body = `<defs>${CARD_DEFS}</defs>${land.open}${land.back}${trackSvg(spec.steps, lay, spec.ticked ?? [])}${mate?.svg ?? ""}${crew.svg}${lead.svg}${land.front}${top}${land.close}`;
   return { source: paneSvg(spec.width, SCENE_H, SCHEME + SCENE_CSS + ROW_CSS + CARD_CSS + body), alt: [altOf(spec), mate?.alt ?? ""].filter(Boolean).join(" · ") };
-}
-
-const NO_TALLY = { tokens: 0, busyMs: 0, turns: 0, lastCost: 0, costBefore: 0 };
-const SECOND$1 = 1000;
-const MINUTE = 60;
-const HOUR = 60 * MINUTE;
-const spanText = (ms) => {
-  const s = Math.round(ms / SECOND$1);
-  const words = t();
-  if (s >= HOUR)
-    return `${words.hours(Math.floor(s / HOUR))} ${words.minutes(Math.floor(s % HOUR / MINUTE))}`;
-  if (s >= MINUTE)
-    return `${words.minutes(Math.floor(s / MINUTE))} ${words.seconds(s % MINUTE)}`;
-  return words.seconds(s);
-};
-
-const DAY_MS = 86400000;
-const RAD = Math.PI / 180;
-const J2000 = 2451545;
-const UNIX_EPOCH_JULIAN = 2440587.5;
-const RISE_ANGLE = -0.833 * RAD;
-const TILT = 23.4397 * RAD;
-function sunTimes(now, place) {
-  const turn = -place.lon / 360;
-  const days = Math.round(now / DAY_MS + UNIX_EPOCH_JULIAN - J2000 - 0.0009 - turn) + 0.0009 + turn;
-  const anomaly = RAD * (357.5291 + 0.98560028 * days);
-  const centre = RAD * (1.9148 * Math.sin(anomaly) + 0.02 * Math.sin(2 * anomaly) + 0.0003 * Math.sin(3 * anomaly));
-  const longitude = anomaly + centre + RAD * 102.9372 + Math.PI;
-  const noon = J2000 + days + 0.0053 * Math.sin(anomaly) - 0.0069 * Math.sin(2 * longitude);
-  const tilt = Math.asin(Math.sin(longitude) * Math.sin(TILT));
-  const lat = place.lat * RAD;
-  const cos = (Math.sin(RISE_ANGLE) - Math.sin(lat) * Math.sin(tilt)) / (Math.cos(lat) * Math.cos(tilt));
-  if (cos > 1)
-    return "night";
-  if (cos < -1)
-    return "day";
-  const half = Math.acos(cos) / (2 * Math.PI);
-  const toMs = (julian) => (julian - UNIX_EPOCH_JULIAN) * DAY_MS;
-  return { rise: toMs(noon - half), set: toMs(noon + half) };
-}
-const clockTimes = (now) => ({ rise: new Date(now).setHours(6, 30, 0, 0), set: new Date(now).setHours(18, 30, 0, 0) });
-const GLOW_MS = 45 * 60000;
-const STEPS = 120;
-const stepped = (at) => Math.round(Math.min(1, Math.max(0, at)) * STEPS) / STEPS;
-function skyOf(now, place) {
-  const times = place === undefined ? clockTimes(now) : sunTimes(now, place);
-  if (times === "day" || times === "night")
-    return { phase: times, at: 0.5 };
-  const { rise, set } = times;
-  if (now >= rise && now <= set) {
-    const phase = now < rise + GLOW_MS ? "dawn" : now > set - GLOW_MS ? "dusk" : "day";
-    return { phase, at: stepped((now - rise) / (set - rise)) };
-  }
-  if (now < rise && now >= rise - GLOW_MS)
-    return { phase: "dawn", at: 0 };
-  if (now > set && now <= set + GLOW_MS)
-    return { phase: "dusk", at: 1 };
-  const dusk = now < rise ? set - DAY_MS : set;
-  const dawn = now < rise ? rise : rise + DAY_MS;
-  return { phase: "night", at: stepped((now - dusk) / (dawn - dusk)) };
-}
-function placeFromText(text) {
-  const [lat, lon] = (text ?? "").split(",").map(Number);
-  if (lat === undefined || lon === undefined || !(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180))
-    return;
-  return { lat, lon };
-}
-const ZONE_PLACE = /^([+-])(\d{2})(\d{2})(\d{2})?([+-])(\d{3})(\d{2})(\d{2})?$/;
-const degrees = (sign, deg, min, sec = "0") => (sign === "-" ? -1 : 1) * (Number(deg) + Number(min) / 60 + Number(sec) / 3600);
-function placeOfZone(zoneTab, zone) {
-  const row = zoneTab.split(`
-`).find((line) => line.split("\t")[2] === zone);
-  const found = ZONE_PLACE.exec(row?.split("\t")[1] ?? "");
-  if (found === null)
-    return;
-  const [, latSign = "+", latDeg = "0", latMin = "0", latSec, lonSign = "+", lonDeg = "0", lonMin = "0", lonSec] = found;
-  return { lat: degrees(latSign, latDeg, latMin, latSec), lon: degrees(lonSign, lonDeg, lonMin, lonSec) };
 }
 
 const PX_PER_COL$1 = PX_PER_CELL;
@@ -4773,41 +5368,11 @@ async function stripOf(io, ui, site) {
   }), planLine(ui, facts.steps, presses.open(PLAN_PANE)), factsRow(ui, row));
 }
 
-const WEATHER_EVERY_MS = 30 * 60000;
-const weatherUrl = (place) => `https://api.open-meteo.com/v1/forecast?latitude=${place.lat.toFixed(1)}&longitude=${place.lon.toFixed(1)}&current=weather_code`;
-const KINDS = [
-  [0, "clear"],
-  [2, "cloudy"],
-  [3, "overcast"],
-  [45, "fog"],
-  [51, "rain"],
-  [71, "snow"],
-  [80, "rain"],
-  [85, "snow"],
-  [95, "storm"]
-];
-const CODE_MAX = 99;
-function weatherOfText(text) {
-  let code;
-  try {
-    code = JSON.parse(text)?.current?.weather_code;
-  } catch {
-    return;
-  }
-  if (typeof code !== "number" || !(code >= 0 && code <= CODE_MAX))
-    return;
-  return KINDS.findLast(([from]) => code >= from)?.[1];
-}
-
 const agents$5 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$4 = atom({ plugin: "savvy-progress", key: "flow" }, null);
 const job$3 = atom({ plugin: "savvy-progress", key: "job" }, null);
 const tasks$3 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
-const now$2 = atom({ plugin: "savvy-progress", key: "now" }, 0);
 const crab$2 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
-const tally$1 = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
-const HOME = { plugin: "savvy-progress", key: "home" };
-const TEAM_SHOWN = { plugin: "savvy-progress", key: "teamShown" };
 const DEFAULT_COLS$1 = 100;
 const TERM = { dot: 2, buttons: 20, gaps: 6, titleMin: 8, meterMin: 8, meterMax: 40, segMin: 3 };
 const CELL = {
@@ -4826,89 +5391,8 @@ const unitKind = (view, i) => {
 const pillKey = (view) => {
   if (!view.isFinished)
     return "claude";
-  return view.failed ? "warning" : "subtle";
+  return view.failed ? "error" : "subtle";
 };
-async function reportShown($, at) {
-  try {
-    if ((await $.state.get({ plugin: "modz", key: "isOn" })).value !== true)
-      return;
-    await $.state.set({ plugin: "savvy-progress", key: "shown" }, shownOf(HUB_PANE, at));
-  } catch (cause) {
-    $.ui.log(`savvy-progress: could not tell MODZ the pane is shown: ${String(cause)}`, { to: "debug" });
-  }
-}
-async function openPane($) {
-  paneHeld.isHeld = true;
-  const at = await $.clock.now();
-  await update($, now$2, () => at);
-  motion.reset();
-  const opened = await $.ui.open({ id: PANE, title: t().pane, focus: true });
-  if (opened.isPlaced)
-    await reportShown($, at);
-}
-let isWatchingPane = false;
-const BEAT_LOOKS = HEARTBEAT_MS / SCAN_MS;
-async function reopenPane$1($) {
-  const opened = await $.ui.open({ id: PANE, title: t().pane });
-  if (opened.isPlaced)
-    await reportShown($, await $.clock.now());
-}
-const keepNouns = ($) => ({
-  isListed: async () => (await $.ui.panes()).some((p) => p.id === PANE),
-  reopen: () => reopenPane$1($),
-  redraw: () => $.ui.invalidate("ui.render"),
-  note: {
-    read: async () => $.store.get(noteKey(await $.session.id())),
-    write: async (at) => {
-      const key = noteKey(await $.session.id());
-      return at === undefined ? $.store.delete(key) : $.store.set(key, at);
-    }
-  },
-  now: () => $.clock.now(),
-  log: (text) => $.ui.log(`savvy-progress: ${text}`, { to: "debug" })
-});
-async function pruneNotes($) {
-  try {
-    const entries = [];
-    for (const key of await $.store.keys())
-      if (key.startsWith(NOTE_PREFIX))
-        entries.push([key, await $.store.get(key)]);
-    for (const key of staleNotes(entries, { own: noteKey(await $.session.id()), now: await $.clock.now() }))
-      await $.store.delete(key);
-  } catch (cause) {
-    $.ui.log(`savvy-progress: could not drop old pane notes: ${String(cause)}`, { to: "debug" });
-  }
-}
-function startWatch($) {
-  let looks = 0;
-  $.clock.every(SCAN_MS, () => void watchPane(paneHeld, keepNouns($), ++looks % BEAT_LOOKS === 0));
-}
-async function isHubDrawn($) {
-  const drawn = (await $.state.get({ plugin: "modz", key: "drawn" })).value;
-  return Array.isArray(drawn) && drawn.includes(HUB_PANE);
-}
-async function askHub($) {
-  await $.state.set(HOME, { pane: HUB_PANE, at: await $.clock.now() });
-}
-async function togglePane($) {
-  if (await isHubDrawn($)) {
-    await askHub($);
-    return true;
-  }
-  const isOpen = (await $.ui.panes()).some((p) => p.id === PANE);
-  if (isOpen) {
-    paneHeld.isHeld = true;
-    await $.ui.close({ id: PANE });
-    return false;
-  }
-  await openPane($);
-  return true;
-}
-async function showPane($) {
-  if (await isHubDrawn($))
-    return askHub($);
-  await openPane($);
-}
 async function dismiss($) {
   await update($, flow$4, () => null);
   await update($, job$3, (prev) => prev ? { ...prev, isSealed: true, isHidden: true } : prev);
@@ -5033,95 +5517,12 @@ function terminalBand(ui, $, { view, cols, mood }) {
 async function viewOf($) {
   return deriveJob({ flow: await read($, flow$4), agents: await read($, agents$5), job: await read($, job$3), tasks: await read($, tasks$3) });
 }
-function onOpen(on) {
-  on("command.run", { command: "agents-info" }, async ($) => {
-    const isOpen = await togglePane($);
-    return { text: isOpen ? t().opened : t().closed };
-  });
-  on("session.attach", async ($, e, next) => {
-    const done = await next(e);
-    if (e.surface !== "desktop")
-      return done;
-    await restorePane(paneHeld, keepNouns($));
-    if (!isWatchingPane) {
-      isWatchingPane = true;
-      await pruneNotes($);
-      startWatch($);
-    }
-    return done;
-  }).catch(($, e, next) => next(e));
-  on("state.set", { plugin: "modz", key: "open" }, async ($, e, next) => {
-    const done = await next(e);
-    if (!isOwnOpen(e.value))
-      return done;
-    if (await isHubDrawn($))
-      $.clock.after(0, () => void askHub($).catch((cause) => $.ui.log(`savvy-progress: could not ask MODZ for the page: ${String(cause)}`, { to: "debug" })));
-    else
-      await openPane($);
-    return done;
-  }).catch(($, e, next) => next(e));
-  on("state.set", { plugin: "modz", key: "stage" }, async ($, e, next) => {
-    const done = await next(e);
-    if (isOffStage(e.value, HUB_PANE) || paneOf(e.value) === HUB_PANE && await isHubDrawn($)) {
-      paneHeld.isHeld = true;
-      await $.ui.close({ id: PANE });
-    }
-    return done;
-  }).catch(($, e, next) => next(e));
-}
 async function bandMood($, isCrabInBand) {
   if (!isCrabInBand)
     return;
   const { mood } = await read($, crab$2);
   return isIdleMood(mood) ? mood : undefined;
 }
-const ZONE_TAB = "/usr/share/zoneinfo/zone.tab";
-let placeFound;
-const placeOf = async ($) => placeFromText(await $.env.get("MODZ_PLACE")) ?? placeOfZone(await $.fs.read(ZONE_TAB), Intl.DateTimeFormat().resolvedOptions().timeZone);
-let weatherSeen = { at: 0, kind: undefined };
-async function askWeather($) {
-  if (await $.env.get("MODZ_WEATHER") !== "on")
-    return;
-  const place = await (placeFound ??= placeOf($));
-  if (place === undefined)
-    return;
-  const kind = weatherOfText((await $.http.fetch(weatherUrl(place))).text);
-  if (kind === weatherSeen.kind)
-    return;
-  weatherSeen = { ...weatherSeen, kind };
-  await $.ui.invalidate("ui.render");
-}
-const weatherOf = ($, now) => {
-  if (now - weatherSeen.at >= WEATHER_EVERY_MS) {
-    weatherSeen = { ...weatherSeen, at: now };
-    askWeather($).catch((cause) => $.ui.log(`savvy-progress: the weather could not be read: ${String(cause)}`, { to: "debug" }));
-  }
-  return weatherSeen.kind;
-};
-const stripIo = ($) => ({
-  usage: () => $.session.usage(),
-  now: () => $.clock.now(),
-  place: () => placeFound ??= placeOf($),
-  weather: async () => weatherOf($, await $.clock.now()),
-  plan: async () => (await $.state.get({ plugin: "plan-steps", key: "tasks" })).value,
-  isHubOn: async () => (await $.state.get({ plugin: "modz", key: "isOn" })).value === true,
-  pace: async () => (await $.state.get({ plugin: "hud-pro", key: "pace" })).value,
-  team: async () => (await $.state.get({ plugin: "transceiver", key: "team" })).value,
-  tally: () => read($, tally$1),
-  agents: () => read($, agents$5),
-  mood: async () => (await read($, crab$2)).mood,
-  home: (value) => $.state.set(HOME, value),
-  teamShown: {
-    read: async () => (await $.state.get(TEAM_SHOWN)).value,
-    write: (value) => {
-      const failed = (cause) => $.ui.log(`savvy-progress: the teammate chip could not say its room: ${String(cause)}`, { to: "debug" });
-      $.clock.after(0, () => void $.state.set(TEAM_SHOWN, value).catch(failed));
-    }
-  },
-  run: (command) => $.command.run(command),
-  log: (text) => $.ui.log(`savvy-progress: ${text}`, { to: "debug" }),
-  onAgents: () => showPane($)
-});
 function onBand(on, opts) {
   onOpen(on);
   on("ui.render", { component: "AbovePrompt" }, async ($, e, next) => {
@@ -5696,7 +6097,7 @@ const setMainTranscript = (path) => {
 const agentLogPath = (transcript, agentId) => transcript.endsWith(".jsonl") && agentId ? `${transcript.slice(0, -".jsonl".length)}/subagents/agent-${agentId}.jsonl` : "";
 const linkOf$1 = (path) => `[${path.split("/").at(-1) ?? path}](<file://${encodeURI(path)}>)`;
 const writtenOf = (a) => (a.files ?? []).filter((file) => file.edits > 0).length;
-function aboutTree(ui, a) {
+function aboutTree(ui, a, planSaid) {
   const { Box, Text, Markdown } = ui;
   if (a.isMain === true)
     return null;
@@ -5714,7 +6115,7 @@ function aboutTree(ui, a) {
     key: `about-${a.id}`,
     flexDirection: "column",
     rowGap: 0
-  }, line(s.aboutWhy, why), path !== "" && Markdown ? h(Markdown, {
+  }, a.status === "running" && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why), path !== "" && Markdown ? h(Markdown, {
     key: `about-log-${a.id}`,
     dimColor: true,
     text: `**${s.aboutLog}:** ${s.aboutLogText}: ${linkOf$1(path)}`
@@ -5845,7 +6246,7 @@ function turnTree(ui, a, o) {
       key,
       flexDirection: "column"
     }, answer);
-  const who = o.turn.from === "you" ? t().you : lookOf(a).name;
+  const who = o.turn.from === "you" ? t().you : lookOf$1(a).name;
   return h(Box, {
     key,
     flexDirection: "column"
@@ -5862,7 +6263,7 @@ function tailTree(ui, a, o) {
     return h(Text, {
       key: "tail",
       color: "claude"
-    }, `● ${s.answering(lookOf(a).name)}`);
+    }, `● ${s.answering(lookOf$1(a).name)}`);
   if (a.status !== "failed" || isNowShown)
     return null;
   return h(Text, {
@@ -5965,11 +6366,12 @@ function stepTree(ui, e, ctx) {
   const said = e.why ?? plain ?? [e.tool, e.target].filter(Boolean).join(" ");
   const isOpen = e.endAt === undefined && ctx.isLive && ctx.isDesktop;
   const pulse = { source: pulseSvg(), alt: t().isRunning, width: PULSE, height: PULSE };
-  const end = isOpen ? picture(ui, { key: "live", at: `live-${ctx.id}-${ctx.index}`, pic: pulse }) : h(Text, {
+  const key = e.id ?? String(ctx.index);
+  const end = isOpen ? picture(ui, { key: "live", at: `live-${ctx.id}-${key}`, pic: pulse }) : h(Text, {
     color: outcome.key
   }, outcome.glyph);
   return h(Box, {
-    key: `ev-${ctx.index}`,
+    key: `ev-${key}`,
     flexDirection: "row",
     alignItems: "flex-start",
     columnGap: 1
@@ -6050,7 +6452,8 @@ const metricsLine = (a, facts) => {
 const SIDE_BY_SIDE_PX = 480;
 function metricsTree(ui, a, ctx) {
   const { Text } = ui;
-  const line = [a.outside ? modelLine(a) : "", metricsLine(a, { limit: ctx.limit, at: ctx.at })].filter(Boolean).join(" · ");
+  const helper = a.outside && modelLine(a) !== "" ? t().outside.helperModel(modelLine(a)) : "";
+  const line = [helper, metricsLine(a, { limit: ctx.limit, at: ctx.at })].filter(Boolean).join(" · ");
   return h(Text, {
     dimColor: true,
     wrap: ctx.isDesktop ? "wrap" : "truncate-end"
@@ -6061,7 +6464,7 @@ function actionsTree(ui, a, ctx) {
   if (a.isMain === true)
     return null;
   const s = t();
-  const name = lookOf(a).name;
+  const name = lookOf$1(a).name;
   const isRunning = a.status === "running";
   const field = a.outside === undefined && Input && h(Input, {
     key: `send-${a.id}`,
@@ -6146,7 +6549,7 @@ function footTree(ui, a, ctx) {
     key: `foot-${a.id}`,
     flexDirection: "column",
     rowGap: 0
-  }, aboutTree(ui, a), metricsTree(ui, a, ctx));
+  }, aboutTree(ui, a, ctx.planSaid), metricsTree(ui, a, ctx));
 }
 function detailTree(ui, a, ctx) {
   const { Box } = ui;
@@ -6284,8 +6687,8 @@ function markOf(ui, a, ctx, stuck) {
     return h(Text, {
       color: statusKey(a, stuck)
     }, GLYPH[a.status] ?? "●");
-  const crab = cardCrabSvg({ ...dressOf(a), look: lookOf(a) });
-  const alt = [lookOf(a).name, tradeWord(a)].filter(Boolean).join(" · ");
+  const crab = cardCrabSvg({ ...dressOf(a), look: lookOf$1(a) });
+  const alt = [lookOf$1(a).name, tradeWord(a)].filter(Boolean).join(" · ");
   return h(Box, {
     flexShrink: 0
   }, picture(ui, { key: "crab", at: `crab-${a.id}`, pic: { source: crab, alt, width: CARD_CRAB.w, height: CARD_CRAB.h } }));
@@ -6308,7 +6711,7 @@ function nameLine(ui, a, ctx, stuck) {
     minWidth: 0
   }, h(Text, {
     bold: true
-  }, lookOf(a).name), a.outside || jobWord(a) === "" ? null : h(Text, {
+  }, lookOf$1(a).name), a.outside || jobWord(a) === "" ? null : h(Text, {
     dimColor: true
   }, `· ${jobWord(a)} ·`), isLive && picture(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), a.outside ? outsideState(ui, a) : h(Text, {
     color: statusKey(a, stuck)
@@ -6402,7 +6805,7 @@ function listTree(ui, view) {
   const { Box, Text } = ui;
   const { d, layout, on } = view;
   const s = t();
-  const ctx = { ...on, at: d.at, isDesktop: layout.isDesktop, inner: layout.isDesktop ? layout.W : layout.inner, limit: d.limit, selected: d.panel.selected, briefOpen: d.panel.briefOpen, reportOpen: d.panel.reportOpen, logOpen: d.panel.logOpen };
+  const ctx = { ...on, at: d.at, isDesktop: layout.isDesktop, inner: layout.isDesktop ? layout.W : layout.inner, limit: d.limit, selected: d.panel.selected, briefOpen: d.panel.briefOpen, reportOpen: d.panel.reportOpen, logOpen: d.panel.logOpen, planSaid: headStepOf(d)?.subject };
   const running = d.running.slice(0, ROWS_MAX);
   const finished = d.finished.slice(0, ROWS_MAX - running.length);
   const planned = d.planned.slice(0, ROWS_MAX - running.length - finished.length);
@@ -6567,7 +6970,7 @@ async function startTask($, type, text) {
     const list = await update($, agents$3, (prev) => prev.some(isKnown) ? prev.map((a) => isKnown(a) ? { ...a, isAsked: true } : a) : addRun(prev, spawn));
     await update($, panel, (prev) => ({ ...prev, selected: spawn.id, draft: { ...draftOf(prev.draft), isOpen: false, notice: undefined } }));
     const run = list.find((a) => a.id === spawn.id);
-    $.ui.toast(t().launched(run ? lookOf(run).name : type));
+    $.ui.toast(t().launched(run ? lookOf$1(run).name : type));
   } catch (error) {
     $.ui.log(`savvy-progress: spawn failed (${String(error)})`, { to: "debug" });
     await patchDraft($, { notice: t().spawnFailed });
@@ -6917,7 +7320,7 @@ function resultOf(run) {
 }
 function crabAt(run, stand) {
   const isWalking = stand.kind === "edit" || stand.kind === "run" || stand.kind === "test" || stand.kind === "save";
-  const body = crab$4(0, -GRID.feet, { ...dressOf(run), look: lookOf(run), isWalking, isBusy: stand.kind !== undefined });
+  const body = crab$5(0, -GRID.feet, { ...dressOf(run), look: lookOf$1(run), isWalking, isBusy: stand.kind !== undefined });
   const thought = stand.thought === "" ? "" : `<g transform="translate(0,${THOUGHT_DROP})">${bubble(stand.thought)}</g>`;
   const who = `<g class="lift"><g class="wig"><g class="${isWalking || stand.kind === undefined ? "" : "br"}">${body}</g></g>${thought}</g>`;
   const moving = `<g class="once${stand.kind === undefined ? "" : ` mv-${stand.kind}`}">${who}</g>`;
@@ -6931,12 +7334,12 @@ function crabPic(run) {
   const body = `<g class="who"><rect width="${CRAB.w}" height="${CRAB.h}" fill="transparent"/>${crabAt(run, stand)}</g>`;
   const ended = run.status !== "failed" ? t().rowEnded.done : run.endReason === "aborted" ? t().rowEnded.stopped : t().rowEnded.failed;
   const said = isAtWork ? t().rowDoing[kind] : ended;
-  return { source: paneSvg(CRAB.w, CRAB.h, SCENE_CSS + ROW_CSS + body), alt: [lookOf(run).name, tradeWord(run), said].filter(Boolean).join(" · "), width: CRAB.w, height: CRAB.h };
+  return { source: paneSvg(CRAB.w, CRAB.h, SCENE_CSS + ROW_CSS + body), alt: [lookOf$1(run).name, tradeWord(run), said].filter(Boolean).join(" · "), width: CRAB.w, height: CRAB.h };
 }
 function agentCard(run, opts = {}) {
   const result = resultOf(run);
   return {
-    name: lookOf(run).name,
+    name: lookOf$1(run).name,
     spec: run.outside ? "" : modelLine(run),
     task: opts.isTaskSaid === true ? "" : run.description,
     lines: linesOf(run, result !== "" && run.status === "done" && run.answer !== undefined),

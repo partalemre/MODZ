@@ -1,5 +1,5 @@
 // Built by `bin/modz build` from the files beside it. Never edited by hand.
-import { atom, read, update } from 'claude-code';
+import { atom, update, read } from 'claude-code';
 
 const SLUG_MAX = 120;
 const SLUG_TAIL = 60;
@@ -115,16 +115,19 @@ async function writeTree(run, repo) {
   const index = `${repo.gitDir}/checkpoint-${Math.random().toString(RADIX).slice(2)}.index`;
   const env = { GIT_INDEX_FILE: index };
   await run(["rm", "-f", index], { cwd: repo.root });
-  const copied = repo.isShadow ? null : await run(["cp", `${repo.gitDir}/index`, index], { cwd: repo.root });
-  const staged = copied?.exitCode === 0 ? await run(argvOf(repo, ["write-tree"]), { cwd: repo.root, env }) : null;
-  const big = await bigFiles(run, repo, env);
-  await gitWith(run, repo, { args: ["add", "-A", "--", ".", ...big.map((path) => `:(exclude,literal)${path}`)], init: { env } });
-  for (const part of chunks(big)) {
-    await gitWith(run, repo, { args: ["rm", "--cached", "-q", "--ignore-unmatch", "--", ...part.map(literal)], init: { env } });
+  try {
+    const copied = repo.isShadow ? null : await run(["cp", `${repo.gitDir}/index`, index], { cwd: repo.root });
+    const staged = copied?.exitCode === 0 ? await run(argvOf(repo, ["write-tree"]), { cwd: repo.root, env }) : null;
+    const big = await bigFiles(run, repo, env);
+    await gitWith(run, repo, { args: ["add", "-A", "--", ".", ...big.map((path) => `:(exclude,literal)${path}`)], init: { env } });
+    for (const part of chunks(big)) {
+      await gitWith(run, repo, { args: ["rm", "--cached", "-q", "--ignore-unmatch", "--", ...part.map(literal)], init: { env } });
+    }
+    const tree = await gitWith(run, repo, { args: ["write-tree"], init: { env } });
+    return { tree, index: staged?.exitCode === 0 ? staged.stdout.trim() : null };
+  } finally {
+    await run(["rm", "-f", index], { cwd: repo.root });
   }
-  const tree = await gitWith(run, repo, { args: ["write-tree"], init: { env } });
-  await run(["rm", "-f", index], { cwd: repo.root });
-  return { tree, index: staged?.exitCode === 0 ? staged.stdout.trim() : null };
 }
 async function commitOf(run, repo, spec) {
   const found = await run(argvOf(repo, ["rev-parse", "--verify", "-q", "HEAD"]), { cwd: repo.root });
@@ -283,6 +286,8 @@ const EN = {
   noRepo: "This folder has no version history (git).",
   alreadyThere: "The files already match this restore point.",
   failed: "Couldn't undo; the reason is in Claude Code's log (debug log).",
+  planChanged: "The files changed after you were asked, so nothing was undone. Check the new count below and press again.",
+  failedHalfway: "The undo stopped partway, so some files may already be back. The state before it was saved first: press Redo to return to it.",
   commitsKept: (count) => `${plural(count, "saved version", "saved versions")} (commits) made since this point stay in the history; the undo shows up as new changes on top.`,
   indexBack: "Files marked for the next saved version (staged) go back as they were too.",
   ignoredKept: "Files git is told to skip (such as the secrets file .env) are not covered and stay as they are.",
@@ -327,6 +332,8 @@ const TR = {
   noRepo: "Bu klasörün sürüm geçmişi (git) yok.",
   alreadyThere: "Dosyalar zaten bu noktadaki gibi.",
   failed: "Geri alınamadı; nedeni Claude Code günlüğünde (debug log).",
+  planChanged: "Dosyalar size sorulduktan sonra değişti, bu yüzden hiçbir şey geri alınmadı. Aşağıdaki yeni sayıya bakıp yeniden basın.",
+  failedHalfway: "Geri alma yarıda kaldı, bazı dosyalar geri dönmüş olabilir. Önceki durum önceden kaydedildi: ona dönmek için Yinele'ye basın.",
   commitsKept: (count) => `Bu noktadan sonraki ${count} kayıt (commit) geçmişte kalır; geri alma bunların üstüne yeni değişiklik olarak görünür.`,
   indexBack: "Sonraki kayda hazırlanan (staged) dosyalar da eski haline döner.",
   ignoredKept: "Git'in atladığı dosyalar (gizli ayar dosyası .env gibi) kapsanmaz, olduğu gibi kalır.",
@@ -922,7 +929,7 @@ function rowText(ui, view, spec) {
   if (entry === undefined)
     return null;
   const meta = spec.opts.meta[entry.ref] ?? {};
-  const named = titleOf(entry, spec.opts.meta);
+  const named = rowWords(entry, spec.opts.meta);
   const isUndone = meta.isUndone === true;
   const glyph = glyphOf(meta);
   const facts = [ago(spec.opts.now - entry.at), meta.files ? words().files(meta.files) : "", (meta.tools ?? []).join(" ")].filter((part) => part !== "");
@@ -941,14 +948,15 @@ function rowText(ui, view, spec) {
   }, h(Text, {
     bold: !isUndone,
     dimColor: isUndone,
-    strikethrough: isUndone
-  }, named.title), h(Text, {
+    strikethrough: isUndone,
+    wrap: "truncate"
+  }, named.lead), h(Text, {
     dimColor: true
-  }, facts.join(" · "))), h(Text, {
+  }, facts.join(" · "))), named.kind === null ? null : h(Text, {
     wrap: "truncate",
-    dimColor: isUndone,
+    dimColor: true,
     strikethrough: isUndone
-  }, named.label)), h(Button, {
+  }, named.kind)), h(Button, {
     key: `cp-undo-${entry.ref}`,
     variant: "secondary",
     dimColor: view.isBusy,
@@ -998,6 +1006,13 @@ function titleOf(entry, meta) {
   if (own.isSafety === true || prefix !== undefined)
     return { title: words().beforeUndo, label: entry.label.slice((prefix ?? words().safetyPrefix).length) };
   return { title: own.turn === undefined ? words().saved : words().turn(own.turn), label: entry.label };
+}
+function rowWords(entry, meta) {
+  const { title, label } = titleOf(entry, meta);
+  const isBare = label.trim() === "";
+  if (isBare || title === words().beforeUndo)
+    return { lead: title, kind: isBare ? null : label };
+  return { lead: label, kind: title };
 }
 const headerMeta = (view, now) => view.entries[0] === undefined ? "" : words().headerMeta(view.entries.length, ago(now - view.entries[0].at));
 const motion = paneMotion();
@@ -1081,7 +1096,7 @@ function factsLine(ui, entry, opts) {
 function checkpointRow(ui, entry, opts) {
   const space = opts.spec.isLast ? 0 : 1;
   const { Text } = ui;
-  const { title, label } = titleOf(entry, opts.meta);
+  const { lead, kind } = rowWords(entry, opts.meta);
   const isUndone = opts.spec.meta.isUndone === true;
   const struck = isUndone ? { strikethrough: true, dimColor: true } : {};
   const head = [
@@ -1089,7 +1104,7 @@ function checkpointRow(ui, entry, opts) {
       key: "title",
       weight: "semibold",
       ...struck
-    }, title),
+    }, lead),
     h(Text, {
       key: "when",
       dimColor: true
@@ -1099,11 +1114,11 @@ function checkpointRow(ui, entry, opts) {
       dimColor: true
     }, `· ${words().undone}`) : null
   ];
-  const body = [h(Text, {
+  const body = [kind === null ? null : h(Text, {
     key: "label",
-    dimColor: !isUndone,
+    dimColor: true,
     ...struck
-  }, label), factsLine(ui, entry, opts)];
+  }, kind), factsLine(ui, entry, opts)];
   return ActionRow(ui, { box: `cp-row-${entry.ref}`, key: `cp-undo-${entry.ref}`, label: words().undo, mark: railMark(ui, opts.spec, { ref: entry.ref, mode: opts.look.theme.mode }), head, body, spaceBelow: space, onPress: () => opts.actions.onUndo(entry) });
 }
 function timeline(ui, view, opts) {
@@ -1346,9 +1361,6 @@ function isWrite(e) {
   return call.tool === "Bash" && !isReadOnly(String(call.command ?? ""));
 }
 
-const PANE = "checkpoints";
-const TOGGLE = "checkpoint";
-const STORE_KEY = "checkpoint.enabled";
 const META_KEY = "checkpoint.meta";
 const GIT_TIMEOUT_MS = 60000;
 const EMPTY_VIEW = { entries: [], status: null, isBusy: false, pending: null };
@@ -1357,7 +1369,6 @@ const viewAtom = atom({ plugin: "checkpoint", key: "view" }, EMPTY_VIEW);
 const enabledAtom = atom({ plugin: "checkpoint", key: "isEnabled" }, true);
 const metaAtom = atom({ plugin: "checkpoint", key: "meta" }, {});
 const HUB = { plugin: "checkpoint", key: "hub" };
-const HOME = { plugin: "checkpoint", key: "home" };
 const themeAtom = atom({ plugin: "checkpoint", key: "theme" }, AUTO);
 const tools = { git: undefined };
 function runnerOf($) {
@@ -1424,6 +1435,20 @@ async function take($, label) {
     return null;
   }
 }
+
+async function planned($, repo, entry) {
+  const run = runnerOf($);
+  const changes = await plan(run, repo, entry.commit);
+  const taken = await takenWith(run, repo, entry.commit);
+  const isIndexMoved = taken.index !== null && taken.index !== changes.index;
+  if (changes.restore.length + changes.remove.length === 0 && !isIndexMoved)
+    return { changes, index: taken.index, pending: null };
+  const stats = await numstat(run, repo, { tree: changes.tree, commit: entry.commit });
+  const turnOf = (await read($, metaAtom))[entry.ref]?.turn ?? null;
+  const commits = await madeSince(run, repo, taken.head ?? null);
+  return { changes, index: taken.index, pending: pendingOf(entry, { changes, stats, turn: turnOf, commits, isIndexMoved }) };
+}
+const isSamePlan = (a, b) => JSON.stringify([a.restore, a.remove, a.added, a.removed, a.isIndexMoved, a.files]) === JSON.stringify([b.restore, b.remove, b.added, b.removed, b.isIndexMoved, b.files]);
 async function ask($, entry) {
   if ((await read($, viewAtom)).isBusy)
     return;
@@ -1431,60 +1456,66 @@ async function ask($, entry) {
   let change = { status: failed() };
   try {
     const repo = await repoOf($);
-    const changes = repo === null ? null : await plan(runnerOf($), repo, entry.commit);
-    const taken = repo === null ? null : await takenWith(runnerOf($), repo, entry.commit);
-    const isIndexMoved = taken !== null && taken.index !== null && taken.index !== changes?.index;
-    if (repo === null || changes === null)
+    const pending = repo === null ? undefined : (await planned($, repo, entry)).pending;
+    if (pending === undefined)
       change = { status: { text: words().noRepo, tone: "error" } };
-    else if (changes.restore.length + changes.remove.length === 0 && !isIndexMoved)
+    else if (pending === null)
       change = { status: { text: words().alreadyThere, tone: "info" } };
-    else {
-      const stats = await numstat(runnerOf($), repo, { tree: changes.tree, commit: entry.commit });
-      const turnOf = (await read($, metaAtom))[entry.ref]?.turn ?? null;
-      const commits = await madeSince(runnerOf($), repo, taken?.head ?? null);
-      change = { status: null, pending: pendingOf(entry, { changes, stats, turn: turnOf, commits, isIndexMoved }) };
-    }
+    else
+      change = { status: null, pending };
   } catch (error) {
     $.ui.log(`checkpoint: undo check failed (${error instanceof Error ? error.message : "unknown"})`, { to: "debug" });
   }
   await setView($, { isBusy: false, ...change });
 }
-async function restore($, entry) {
+async function restore($, shown) {
   const repo = await repoOf($);
   if (repo === null)
-    return { text: words().noRepo, tone: "error" };
+    return { status: { text: words().noRepo, tone: "error" } };
+  const { entry } = shown;
+  const { changes, index, pending } = await planned($, repo, entry);
+  if (pending === null)
+    return { status: { text: words().alreadyThere, tone: "info" } };
+  if (!isSamePlan(shown, pending))
+    return { status: { text: words().planChanged, tone: "info" }, pending };
   const run = runnerOf($);
-  const changes = await plan(run, repo, entry.commit);
-  const { index } = await takenWith(run, repo, entry.commit);
-  const total = changes.restore.length + changes.remove.length;
-  if (total === 0 && (index === null || index === changes.index))
-    return { text: words().alreadyThere, tone: "info" };
   const safety = await refName($);
   const label = `${words().safetyPrefix}${clip(entry.label)}`;
   const commit = await snapshot(run, repo, { ref: safety, label });
-  await apply(run, repo, { commit: entry.commit, plan: changes, index });
-  const entries = await prune(run, repo);
   const safetyRef = `${repo.scope}${safety}`;
+  try {
+    await apply(run, repo, { commit: entry.commit, plan: changes, index });
+  } catch (error) {
+    $.ui.log(`checkpoint: undo stopped halfway (${error instanceof Error ? error.message : "unknown"})`, { to: "debug" });
+    return { status: { text: words().failedHalfway, tone: "error", redo: { ref: safetyRef, commit, at: await $.clock.now(), label } } };
+  }
+  const entries = await prune(run, repo);
   await saveMeta($, (meta) => keepListed(markUndone(meta, { entries, target: entry, safetyRef }), entries));
   await setView($, { entries });
   await writeHub($, entries);
   const number = (await read($, metaAtom))[entry.ref]?.turn;
   const redo = entries.find((item) => item.ref === safetyRef) ?? { ref: safetyRef, commit, at: await $.clock.now(), label };
-  return { text: words().restored(total, targetOf(number, entry.label)), tone: "success", redo };
+  const total = changes.restore.length + changes.remove.length;
+  return { status: { text: words().restored(total, targetOf(number, entry.label)), tone: "success", redo } };
 }
 async function confirm($) {
   const view = await read($, viewAtom);
   if (view.isBusy || view.pending === null)
     return;
   await setView($, { isBusy: true, status: { text: words().undoing, tone: "busy" } });
-  let status = failed();
+  let change = { status: failed() };
   try {
-    status = await restore($, view.pending.entry);
+    change = await restore($, view.pending);
   } catch (error) {
     $.ui.log(`checkpoint: undo failed (${error instanceof Error ? error.message : "unknown"})`, { to: "debug" });
   }
-  await setView($, { isBusy: false, pending: null, status });
+  await setView($, { isBusy: false, pending: null, ...change });
 }
+
+const PANE = "checkpoints";
+const TOGGLE = "checkpoint";
+const STORE_KEY = "checkpoint.enabled";
+const HOME = { plugin: "checkpoint", key: "home" };
 async function wantedOn($, arg) {
   if (arg === "on")
     return true;

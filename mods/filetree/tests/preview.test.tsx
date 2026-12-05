@@ -200,3 +200,17 @@ for (const theme of ['dark', 'light'] as const) for (const [size, cols] of SIZES
     await ui.unmount()
   })
 }
+
+// With activity "reads" a commit lights nothing in the tree, but the turn and the MODZ main panel still count it.
+test('activity reads: a commit is still counted for the turn', { timeoutMs: 30_000, options: { activity: 'reads' } } as any, async ($: any, on: any) => {
+  const w = weather()
+  world(on, { ...w, theme: 'dark' })
+  await $.session.start({ cwd: w.root, surface: 'desktop', isInteractive: true })
+  const ui = await $.ui.mount({ plugin: 'filetree', surface: 'desktop', component: 'Pane', requestId: 'filetree', props: paneProps(62) })
+  await $.turn.start(turn('t1'))
+  w.git.heads = ['a1c9e42f00', 'b7d2e91c3a']
+  w.git.committed = 'src/api/client.js\0tests/client.test.js\0'
+  await $.tool.call({ tool: 'Bash', command: 'git commit -am "Fix client retry"' } as any)
+  await $.turn.complete(done('t1'))
+  expect(JSON.stringify(await ui.drawn())).toContain('2 dosyayı yeni sürüm olarak kaydetti')
+})

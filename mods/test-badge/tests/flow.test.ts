@@ -49,7 +49,7 @@ for (const surface of SURFACES) {
     await editAndRun($, await setup($, on, world))
 
     const band = await $.ui.mount(bandOf(surface))
-    expect(await shown(band, surface)).toMatch(/✕ 1\/42 kaldı[\s\S]*yazım kuralları: 2 hata[\s\S]*\d sn önce/)
+    expect(await shown(band, surface)).toMatch(/✕ 1\/42 başarısız[\s\S]*yazım kuralları: 2 hata[\s\S]*\d sn önce/)
     // The other plugins' lines stay last.
     const shownChildren = (await band.drawn() as any).children
     expect(shownChildren.at(-1)).toEqual({ type: 'engine', ref: 1 })
@@ -150,12 +150,12 @@ for (const surface of SURFACES) {
 }
 
 for (const surface of SURFACES) {
-  test(`${surface}: a test command that fails with every test passed says "test kaldı", never "0 başarısız"`, async ($: any, on: any) => {
+  test(`${surface}: a test command that fails with every test passed says "testler başarısız", never "0 başarısız"`, async ($: any, on: any) => {
     const world = newWorld({ outs: { test: ' Tests  42 passed (42)\nERROR: Coverage for lines (71%) does not meet threshold (80%)', lint: '' }, code: 1, lintCode: 0 })
     await editAndRun($, await setup($, on, world))
 
     const band = await $.ui.mount(bandOf(surface))
-    expect(await shown(band, surface)).toMatch(/✕ test kaldı/)
+    expect(await shown(band, surface)).toMatch(/✕ testler başarısız/)
     const text = await shown(await $.ui.mount(paneOf(surface)), surface)
     expect(text).toMatch(/Testler başarısız[\s\S]*başarısız · 42 geçti/)
     expect(text).not.toContain('0 başarısız')
@@ -167,7 +167,7 @@ test('an unreadable failure shows the output tail in the pane', async ($: any, o
   world.code = 2
   await editAndRun($, await setup($, on, world))
   const pane = await $.ui.mount(paneOf('desktop'))
-  expect(await shown(pane, 'desktop')).toContain('testler kaldı; hata yeri okunamadı')
+  expect(await shown(pane, 'desktop')).toContain('testler başarısız; hatanın yeri okunamadı')
   expect(await pane.find({ type: 'Text', text: /segfault in worker 3/ })).toBeDefined()
 })
 

@@ -6,6 +6,8 @@ import type { Presence } from '../hooks/hub'
 import type { HubCard } from '../types'
 import { stubWorld } from './world'
 import { viewOf } from '../hooks/view'
+import { setLang } from '../hooks/kit/lang'
+import { hubWords } from '../hooks/words'
 
 const PANE = { plugin: 'modz', component: 'Pane', requestId: 'modz', viewport: { columns: 100, rows: 40 }, props: { bodyColumns: 50 } } as const
 
@@ -273,4 +275,11 @@ test('the terminal digits follow the drawn rows: "Now" first, then the sections;
   expect(Object.values(shut).filter(Boolean).sort()).toEqual(['1', '2'])
   const open = digits(viewOf({ ...parts, isUpkeepOpen: true }, frame))
   expect(open['modz-mods']).toBe('3')
+})
+
+test('the shut upkeep fold names two of its rows, then how many more', () => {
+  setLang('tr')
+
+  expect(hubWords().folded(['Modlar'])).toBe('▸ Modlar')
+  expect(hubWords().folded(['Modlar', 'Araç bağlantıları', 'Kullanılmayan eklentiler', 'Güncellemeler'])).toBe('▸ Modlar · Araç bağlantıları +2')
 })

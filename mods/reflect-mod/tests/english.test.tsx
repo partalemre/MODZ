@@ -44,7 +44,9 @@ for (const surface of SURFACES) {
     expect((await buttons($, surface)).filter(label => label.startsWith('['))).toEqual(['[s]Save to all projects'])
     await pressOn($, surface, 'save-project:')
     const saved = JSON.stringify(await (await mountOn($, surface)).drawn())
-    for (const part of ['Rule saved', 'Saved to this project', 'Added to: ']) expect(saved).toContain(part)
+    for (const part of ['Saved to this project', 'Added to: ']) expect(saved).toContain(part)
+    // One line says what happened: no "Rule saved" over "Saved to this project".
+    expect(saved).not.toContain('Rule saved')
     expect(saved).not.toMatch(TURKISH)
   })
 }

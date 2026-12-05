@@ -55,7 +55,7 @@ const outcomeOf = (e: ToolEvent, isLive: boolean): { glyph: string; key: ThemeKe
   return { glyph: isLive ? '…' : '—', key: 'subtle' }
 }
 
-/** `id` is the agent's; `index` the step's place in its whole history, so a step keeps its key as new ones come. */
+/** `id` is the agent's; `index` the step's place in its history, the key only for a step with no call id. */
 type StepContext = RowContext & { id: string; isLive: boolean; index: number }
 
 // One step: its time of day, the agent's own words for it (else the rule-made sentence, past tense once it came
@@ -67,9 +67,11 @@ function stepTree(ui: Ui, e: ToolEvent, ctx: StepContext) {
   const said = e.why ?? plain ?? [e.tool, e.target].filter(Boolean).join(' ')
   const isOpen = e.endAt === undefined && ctx.isLive && ctx.isDesktop
   const pulse = { source: pulseSvg(), alt: t().isRunning, width: PULSE, height: PULSE }
-  const end = isOpen ? picture(ui, { key: 'live', at: `live-${ctx.id}-${ctx.index}`, pic: pulse }) : <Text color={outcome.key}>{outcome.glyph}</Text>
+  // Keyed by its call: the history keeps the newest steps only, so a place in it moves once it is full.
+  const key = e.id ?? String(ctx.index)
+  const end = isOpen ? picture(ui, { key: 'live', at: `live-${ctx.id}-${key}`, pic: pulse }) : <Text color={outcome.key}>{outcome.glyph}</Text>
   return (
-    <Box key={`ev-${ctx.index}`} flexDirection="row" alignItems="flex-start" columnGap={1}>
+    <Box key={`ev-${key}`} flexDirection="row" alignItems="flex-start" columnGap={1}>
       <Box flexShrink={0}><Text dimColor size="footnote">{timeOf(e.at)}</Text></Box>
       <Box flexGrow={1} flexShrink={1} minWidth={0}><Text wrap={wrapOf(ctx)}>{ctx.isDesktop ? breakable(said) : said}</Text></Box>
       <Box flexShrink={0}>{end}</Box>

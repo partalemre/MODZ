@@ -112,7 +112,7 @@ function headRow(ui: Ui, at: { t: FileTree; theme: Theme; unicode: boolean; isFo
         {icon('up', { plain: '↑', nerd: '\u{f005d}' })}
         {icon('cwd', { plain: '⌂', nerd: '\u{f02dc}' }, !at.isFollowing)}
         {icon('refresh', { plain: '↻', nerd: '\u{f0450}' })}
-        {icon('hidden', t.showHidden ? { plain: '◉', nerd: '\u{f0208}' } : { plain: '○', nerd: '\u{f0209}' }, !t.showHidden)}
+        {icon('hidden', { plain: '◉', nerd: '\u{f0208}' }, !t.showHidden)}
         {icon('size', { plain: 'Σ', nerd: '\u{f02ca}' }, !t.showSize)}
         {icon('collapse', { plain: '⊟', nerd: '\u{eac5}' })}
         {t.selected ? icon('unselect', { plain: '⊘', nerd: '\u{f0777}' }, false) : null}

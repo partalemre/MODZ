@@ -18,7 +18,6 @@ const ICON_STROKE = 1.5
 
 const GLYPHS = {
   gauge: '<path d="M4.6 16.8a8 8 0 1 1 14.8 0"/><path d="M12 14.2l3.6-4.2"/><circle cx="12" cy="14.6" r="1.1"/>',
-  x: '<path d="M7 7l10 10M17 7L7 17"/>',
 } as const
 
 type Glyph = keyof typeof GLYPHS
@@ -87,12 +86,13 @@ export function warnRowSvg(row: WarnRow): SvgDoc {
   return rowDoc({ ink: 'hi', icon: 'gauge', title: words().rowTitle(row.percent), parts, room: row.room, meter: row.ratio, alt })
 }
 
+// The budget's own gauge, not a ✕: the row's close button is the ✕, and two would read as two presses.
 export function stoppedRowSvg(spend: string, room: number): SvgDoc {
   const hint = words().raiseHint
   const parts: Part[] = [...(spend === '' ? [] : [{ text: spend, isMono: true }]), { text: hint, isKept: true }]
   const title = words().stoppedTitle
 
-  return rowDoc({ ink: 'danger', icon: 'x', title, parts, room, alt: `${title} · ${spend} · ${hint}` })
+  return rowDoc({ ink: 'danger', icon: 'gauge', title, parts, room, alt: `${title} · ${spend} · ${hint}` })
 }
 
 export type FullCard = { spend: string; percent: string; step: string; width: number }

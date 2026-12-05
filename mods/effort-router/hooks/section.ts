@@ -12,7 +12,7 @@ const SECTION_TURNS = 5
 function turnLine(row: TurnRow): string {
   const said = words()
   const snippet = row.snippet === '' ? said.continuation : row.snippet
-  const from = isLowered(row) ? ` ${said.lowered(effortText(row.asked))}` : ''
+  const from = isLowered(row) ? ` (${said.lowered(effortText(row.asked))})` : ''
 
   return `${effortText(row.sent)}${from} · ${shortModel(row.model)} · ${snippet}`
 }

@@ -1,10 +1,10 @@
 """End-to-end check of the MODZ mods on the desktop engine, the way the Code tab drives them.
 
-A session starts in the repo with every linked mod, a desktop attaches, and the MODZ hub stays closed until the strip's modz chip is pressed. Each hub
+A session starts in the repo with every linked mod, a desktop attaches, and the MODZ hub stays closed until the strip's "Open panel" button is pressed. Each hub
 row is pressed on a tree drawn before a redraw (what a desktop click is) and must swap the one panel to that mod:
 its pane open, the hub closed, nothing else left as a tab, also when the hub holds the keyboard (a desktop click into its
 body) and when the row is pressed a second time. A client that leaves and comes back finds the same pane. That pane must draw a tree of its own, keep each button's
-press handle across a focus flip, and offer "← MODZ", whose press swaps the panel back to the hub alone. Its Svgs
+press handle across a focus flip, and offer "‹ modz", whose press swaps the panel back to the hub alone. Its Svgs
 (save a pressed row's still image, kit/press.tsx) must be interactive frames that entered as it opened, say their colour scheme and keep their very sources on a
 redraw (kit/moving.ts), else the desktop rebuilds each frame and its loops restart. The band must draw a tree of its
 own too, and the prompt footer (SessionMode) the engine's labels plus a "modz panel" button: a press on the tree drawn before
@@ -104,7 +104,7 @@ def is_press_row(tree):
 
 
 def has_cover(tree):
-    """A box whose drawing lies under a control laid over it (the "← MODZ" over a pane's head line). A frame there
+    """A box whose drawing lies under a control laid over it (the "‹ modz" over a pane's head line). A frame there
     would take the click, so the drawing is a plain image."""
     over = [c for c in tree.get('children') or [] if isinstance(c, dict) and c.get('type') == 'Box' and c.get('props', {}).get('position') == 'absolute']
     return any(buttons(box) for box in over)
@@ -149,14 +149,14 @@ def ids(engine):
 
 
 def check_home(desk, engine, inst):
-    """The panel's way back: a "← MODZ" press that leaves the hub alone in the panel."""
+    """The panel's way back: a "‹ modz" press that leaves the hub alone in the panel."""
     tree = desk.render(inst)
     if 'modz-home' not in [key for key, _ in walk(tree, 'Button')]:
-        return f'Pane {inst}: no ← MODZ button'
+        return f'Pane {inst}: no ‹ modz button'
     if not desk.press('modz-home', tree=tree).get('handled'):
-        return f'Pane {inst}: the ← MODZ press was dropped'
+        return f'Pane {inst}: the ‹ modz press was dropped'
     back = wait(lambda: ids(engine) == [HUB] and shows_rows(desk), OPEN_WAIT_S)
-    return None if back else f'Pane {inst}: ← MODZ left {ids(engine)} (want the hub alone, drawing its rows)'
+    return None if back else f'Pane {inst}: ‹ modz left {ids(engine)} (want the hub alone, drawing its rows)'
 
 
 # Rows whose page the hub draws in its own pane (mods/modz/hooks/pages/): the panel stays the hub's.
@@ -231,8 +231,9 @@ def check_reattach(desk, engine, row):
 
 
 CATALOG = 'modz-mods'
-# A guide row's alt (mods/modz/hooks/draw.ts guideSvg): the mod, then its commands; the hub's own does not count.
-GUIDE_ROW = re.compile(r'^(?!modz\b)[\w-]+ · /[\w-]+')
+# A catalog row's alt (mods/modz/hooks/draw.ts rowSvg): the mod and what it is, its commands last ("files v1 · … ·
+# /files"); the hub's own row does not count.
+GUIDE_ROW = re.compile(r'^(?!modz\s)[\w-]+\s.* · /[\w-]+')
 
 
 def check_guide(desk, engine):
@@ -280,16 +281,16 @@ CHIP = 'savvy-panel'
 
 
 def check_start(desk, engine, is_new_home=False):
-    """The hub stays closed at session start, and one press on the strip's modz chip opens it."""
+    """The hub stays closed at session start, and one press on the strip's "Open panel" button opens it."""
     time.sleep(SETTLE_S)
     if ids(engine):
         return f'start: the panel opened by itself with {ids(engine)}'
     band = desk.render('above-prompt', 'AbovePrompt')
     if CHIP not in [key for key, _ in walk(band, 'Button')]:
-        return None if is_new_home and bring_hub(desk, engine) else 'start: the strip drew no modz chip'
+        return None if is_new_home and bring_hub(desk, engine) else 'start: the strip drew no "Open panel" button'
     if not desk.press(CHIP, tree=band).get('handled'):
-        return 'start: the modz chip press was dropped'
-    return None if wait(lambda: ids(engine) == [HUB], OPEN_WAIT_S) else f'start: the modz chip left {ids(engine)}, want the hub'
+        return 'start: the "Open panel" press was dropped'
+    return None if wait(lambda: ids(engine) == [HUB], OPEN_WAIT_S) else f'start: the "Open panel" press left {ids(engine)}, want the hub'
 
 
 def check_kept_tab(engine):

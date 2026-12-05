@@ -91,9 +91,11 @@ for (const surface of ['terminal', 'desktop'] as const) {
     const shown = textOf(await (await $.ui.mount(paneOf(surface))).drawn())
 
     expect(shown).toContain('What does this regex match?')
-    expect(shown).toContain('light')
-    expect(shown).toContain('low')
-    expect(shown).toContain('from high')
+    expect(shown).toContain('simple')
+    expect(shown).toContain('light thinking')
+    expect(shown).toContain('yours: deep thinking')
+    // The class has a heading where the list has columns, and its own words where it has none.
+    expect(shown).toMatch(/Looked|looked simple/)
     expect(shown).toContain('opus-5-5')
     // One turn listed is not "the last 8 turns".
     if (surface === 'terminal') expect(shown).toContain('Recent turns')

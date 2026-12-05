@@ -14,6 +14,7 @@ const START_URL$1 = "terminal-browser://start";
 const state = {
   port: null,
   token: null,
+  lost: null,
   open: false,
   pendingUrl: null,
   requestedUrl: null,
@@ -52,7 +53,7 @@ const EN = {
   upgrade: "This needs a newer terminal-browser: run terminal-browser upgrade",
   install: "Install terminal-browser first",
   noStart: "terminal-browser could not start",
-  lost: "The terminal-browser connection was lost",
+  lost: "The browser program (terminal-browser) stopped",
   noSuchAddress: "This address was not found",
   refused: "Nothing answered at this address",
   offline: "This computer is not connected to the internet",
@@ -73,7 +74,7 @@ const TR = {
   upgrade: "Daha yeni bir terminal-browser gerekiyor: terminal-browser upgrade çalıştır",
   install: "Önce terminal-browser'ı kur",
   noStart: "terminal-browser başlatılamadı",
-  lost: "terminal-browser bağlantısı koptu",
+  lost: "Tarayıcı programı (terminal-browser) durdu",
   noSuchAddress: "Bu adres bulunamadı",
   refused: "Bu adreste yanıt veren bir şey yok",
   offline: "Bu bilgisayar internete bağlı değil",
@@ -95,11 +96,16 @@ function plainError(error) {
   return known === undefined ? error : `${word(known)} (${error})`;
 }
 
-function forgetBridge(cause) {
+function forgetBridge() {
+  if (state.port !== null && state.token !== null)
+    state.lost = { port: state.port, token: state.token };
   state.port = null;
   state.token = null;
-  state.last = state.last === null ? null : { ...state.last, alive: false, error: `${word("lost")}: ${String(cause)}` };
+  state.frame = null;
+  state.last = { ...state.last ?? EMPTY_STATE, alive: false, error: word("lost") };
 }
+const EMPTY_STATE = { version: -1, frame: null, title: "", url: null, alive: false, error: null, inbox: 0 };
+const UNREACHABLE = "unreachable";
 async function post(host, path, body) {
   if (state.port === null)
     return null;
@@ -114,13 +120,24 @@ async function post(host, path, body) {
     return null;
   }
 }
+const FOREIGN = "foreign";
+const FOREIGN_STATUSES = [401, 403, 404];
 async function fetchState(host, version) {
   if (state.port === null)
     return null;
+  let response;
   try {
-    const response = await host.fetch(bridgeUrl(`/state?version=${version}`), { headers: authHeaders() });
-    const parsed = response.ok ? JSON.parse(response.text) : null;
-    return isBridgeState(parsed) ? parsed : null;
+    response = await host.fetch(bridgeUrl(`/state?version=${version}`), { headers: authHeaders() });
+  } catch {
+    return UNREACHABLE;
+  }
+  if (FOREIGN_STATUSES.includes(response.status))
+    return FOREIGN;
+  if (!response.ok)
+    return null;
+  try {
+    const parsed = JSON.parse(response.text);
+    return isBridgeState(parsed) ? parsed : FOREIGN;
   } catch {
     return null;
   }
@@ -168,6 +185,8 @@ const WATCH_RETRY_MS = 250;
 const DENIED_REDRAW_MS = 500;
 const DENIALS_BEFORE_LOGGING = 3;
 const TITLE_MAX_CHARS = 40;
+const QUICK_FAIL_MS = 2000;
+const GONE_AFTER_MS = 5000;
 async function refreshPane(host, previous, fresh) {
   const pictureGone = fresh.frame === null && state.frame !== null;
   if (pictureGone)
@@ -194,16 +213,35 @@ async function drawFrame(host, frame, denials) {
     host.redraw();
   }
 }
+function lostBridge(host, isTaken) {
+  host.log("terminal-browser: the browser program stopped answering", { to: "debug" });
+  forgetBridge();
+  if (isTaken)
+    state.lost = null;
+  host.redraw();
+}
+function refusingSince(since, read) {
+  const isQuickRefusal = read.fresh === UNREACHABLE && read.ended - read.began < QUICK_FAIL_MS;
+  if (!isQuickRefusal && read.fresh !== FOREIGN)
+    return null;
+  return since ?? read.began;
+}
 async function watchBridge(host) {
   const watcher = ++state.watcher;
   const live = () => state.watcher === watcher && state.port !== null;
   let version = -1;
   const denials = { count: 0, lastRedraw: 0 };
+  let refused = null;
   while (live()) {
+    const began = await host.now();
     const fresh = await fetchState(host, version);
     if (!live())
       return;
-    if (!fresh) {
+    const ended = await host.now();
+    refused = refusingSince(refused, { fresh, began, ended });
+    if (refused !== null && ended - refused >= GONE_AFTER_MS)
+      return lostBridge(host, fresh === FOREIGN);
+    if (!fresh || fresh === UNREACHABLE || fresh === FOREIGN) {
       await host.sleep(WATCH_RETRY_MS);
       continue;
     }
@@ -269,7 +307,35 @@ async function launchReport(host, command) {
     return { error: String(err), code: "start" };
   }
 }
+function watchProgram(host, program) {
+  state.port = program.port;
+  state.token = program.token;
+  state.last = null;
+  state.frame = null;
+  watchBridge(host).catch((cause) => {
+    host.log(`terminal-browser: the watcher stopped: ${String(cause)}`, { to: "debug" });
+    forgetBridge();
+    host.redraw();
+  });
+}
+async function tookBackLost(host) {
+  const lost = state.lost;
+  state.lost = null;
+  if (lost === null)
+    return false;
+  state.port = lost.port;
+  state.token = lost.token;
+  const read = await fetchState(host, -1);
+  const isRunning = read !== UNREACHABLE && read !== FOREIGN;
+  state.port = null;
+  state.token = null;
+  if (isRunning)
+    watchProgram(host, lost);
+  return isRunning;
+}
 async function startBridge(host) {
+  if (await tookBackLost(host))
+    return { ok: true };
   const command = await terminalBrowserCommand(host);
   const check = await checkCapabilities(host, command);
   if (!check.ok) {
@@ -283,9 +349,7 @@ async function startBridge(host) {
     const detail = isLaunchReport(report) && "error" in report ? report.error : word("noStart");
     return { ok: false, error: `${detail}` };
   }
-  state.port = report.port;
-  state.token = report.token;
-  watchBridge(host).catch((cause) => forgetBridge(cause));
+  watchProgram(host, report);
   return { ok: true };
 }
 
@@ -393,6 +457,7 @@ function hostOf($) {
     run: (argv, init) => $.process.run(argv, init),
     fetch: (url, init) => $.http.fetch(url, init),
     sleep: (ms) => $.clock.sleep(ms),
+    now: () => $.clock.now(),
     log: (text, init) => $.ui.log(text, init),
     redraw: () => $.ui.invalidate("ui.render"),
     open: (request) => $.ui.open(request),
@@ -453,11 +518,12 @@ function onSessionStart(on, agentToolEnabled) {
 function onCommands(on) {
   on("command.run", { command: "browser" }, async ($, e) => {
     const arg = e.args.trim();
-    if (arg === "close" || !arg && state.open) {
+    const isStopped = state.open && state.port === null;
+    if (arg === "close" || !arg && state.open && !isStopped) {
       const wasOpen = await closeBrowser(hostOf($));
       return { text: word(wasOpen ? "closed" : "alreadyClosed") };
     }
-    const opened = await openBrowser(hostOf($), arg || null);
+    const opened = await openBrowser(hostOf($), arg || (isStopped ? state.requestedUrl : null));
     return { text: opened.ok ? openedText(opened.url, opened.url === START_URL$1) : opened.error };
   });
   on("tool.call", { tool: new RegExp(`^${OPEN_TOOL}$`) }, async ($, e) => {

@@ -91,8 +91,8 @@ export function localPartSvg(frame: Frame, part: LocalPart): Drawing {
   return { source: svgDoc({ width: frame.width, height, mode: frame.mode, body }), width: frame.width, height, alt: [part.title, ...said, part.note].join('. ') }
 }
 
-export function fileHeadSvg(frame: Frame, spec: { file: string | null; count: number }): Drawing {
-  const count = words().errorCount(spec.count)
+export function fileHeadSvg(frame: Frame, spec: { file: string | null; count: string }): Drawing {
+  const { count } = spec
   const room = frame.width - 34 - measure(count, META) - EDGE
   const path = spec.file ?? words().noFile
   const cut = path.lastIndexOf('/')

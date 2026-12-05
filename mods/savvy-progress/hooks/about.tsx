@@ -21,7 +21,8 @@ const linkOf = (path: string): string => `[${path.split('/').at(-1) ?? path}](<f
 /** How many files the helper wrote or changed: what outlives it. */
 const writtenOf = (a: AgentRun): number => (a.files ?? []).filter(file => file.edits > 0).length
 
-export function aboutTree(ui: Ui, a: AgentRun) {
+/** `planSaid`: the step the page's head already names for the helpers at work; a working one's card does not repeat it. */
+export function aboutTree(ui: Ui, a: AgentRun, planSaid?: string) {
   const { Box, Text, Markdown } = ui
   if (a.isMain === true) return null
   const s = t()
@@ -33,7 +34,7 @@ export function aboutTree(ui: Ui, a: AgentRun) {
   )
   return (
     <Box key={`about-${a.id}`} flexDirection="column" rowGap={0}>
-      {line(s.aboutWhy, why)}
+      {a.status === 'running' && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why)}
       {path !== '' && Markdown ? <Markdown key={`about-log-${a.id}`} dimColor text={`**${s.aboutLog}:** ${s.aboutLogText}: ${linkOf(path)}`} /> : null}
       {line(s.aboutLearns, s.aboutLearnsText(writtenOf(a)))}
     </Box>

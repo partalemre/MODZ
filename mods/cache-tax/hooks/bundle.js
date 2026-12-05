@@ -436,7 +436,7 @@ const TR$1 = {
   warmCaptions: (times) => times === null ? ["sohbet hazırken"] : [`sohbet hazırken · ${times} kat ucuz`, `${times} kat ucuz`],
   tokens: (tokens) => `~${tokens} token`,
   rewritten: (rate) => [`baştan okunur · ${rate}`, "baştan okunur"],
-  keep: (auto) => `Bir kez öde, keepwarm sohbeti ${auto} hazır tutsun.`,
+  keep: (auto) => `Bir kez öde, /keepwarm sohbeti ${auto} hazır tutsun.`,
   pay: { label: "Öde ve gönder", hotkey: "o" },
   fresh: { label: "Yeni başla", hotkey: "y" },
   status: { label: "Durumu göster", hotkey: "d" },
@@ -459,7 +459,7 @@ const TR$1 = {
   tooLong: (tokens) => `bir tazeleme ${tokens} token yazdı, izin verilenden fazla`,
   gone: (g) => `tazeleme ${g.read} token okudu, ${g.wrote} tokenı baştan okumak zorunda kaldı (${g.usd}); sohbetin süresi zaten dolmuştu`,
   section: "Hazır sohbet",
-  sectionEmpty: "Henüz yanıt yok. Claude her yanıttan sonra sohbeti bir saat hazır tutar (cache), sonraki mesaj daha ucuza gelir; ilk yanıt gelince burada hâlâ hazır mı, kalan süre, hazır değilken bir mesajın kaça geleceği ve keepwarm görünür.",
+  sectionEmpty: "Henüz yanıt yok. Claude her yanıttan sonra sohbeti bir saat hazır tutar (cache), sonraki mesaj daha ucuza gelir; ilk yanıt gelince burada hâlâ hazır mı, kalan süre, hazır değilken bir mesajın kaça geleceği ve /keepwarm durumu görünür.",
   listPrice: "$ tutarları liste fiyatıyla tahmindir; abonelikte asıl ölçü kullanım hakkından alınan paydır."
 };
 const bandWords = () => pick({ en: EN$1, tr: TR$1 });
@@ -487,10 +487,8 @@ function headerSvg(width, view, p) {
   ];
   return doc({ width, height: HEADER_H }, body.join(""));
 }
-const COMPARE_H = 112;
-const PAD = 16;
+const COMPARE_H = 88;
 const GUTTER = 20;
-const RADIUS = 10;
 const BAR_H = 6;
 const MIN_BAR = 6;
 const LABEL = { size: 12, weight: 500 };
@@ -498,7 +496,7 @@ const PRICE = { size: 24, weight: 650, isMono: true };
 const CAPTION = { size: 12 };
 const CAPTION_GAP = 6;
 const DIGIT_SLACK = 1.1;
-const CY = { label: 26, price: 56, bar: 68, caption: 94 };
+const CY = { label: 14, price: 44, bar: 56, caption: 82 };
 function column(c, p) {
   const fill = c.share === null ? "" : `<rect x="${c.x}" y="${CY.bar}" width="${Math.max(MIN_BAR, c.w * c.share)}" height="${BAR_H}" rx="${BAR_H / 2}" fill="${p.mid}"/>`;
   return [
@@ -519,14 +517,13 @@ function coldCaption({ x, w }, view, p) {
   ].join("");
 }
 function compareSvg(width, view, p) {
-  const w = (width - 2 * PAD - GUTTER) / 2;
-  const right = PAD + w + GUTTER;
+  const w = (width - GUTTER) / 2;
+  const right = w + GUTTER;
   const share = view.coldUsd && view.warmUsd !== null ? Math.min(1, view.warmUsd / view.coldUsd) : null;
   const body = [
-    `<rect width="${width}" height="${COMPARE_H}" rx="${RADIUS}" fill="${p.inset}"/>`,
-    column({ x: PAD, w, label: bandWords().sendNow, usd: view.coldUsd, share: view.coldUsd === null ? null : 1, ink: p.role.warn.fg }, p),
+    column({ x: 0, w, label: bandWords().sendNow, usd: view.coldUsd, share: view.coldUsd === null ? null : 1, ink: p.role.warn.fg }, p),
     column({ x: right, w, label: bandWords().warmTurn, usd: view.warmUsd, share, ink: p.hi }, p),
-    coldCaption({ x: PAD, w }, view, p),
+    coldCaption({ x: 0, w }, view, p),
     text({ ...CAPTION, x: right, y: CY.caption, fill: p.lo, text: warmCaptions(view).find((said) => measure(said, CAPTION) <= w) ?? "" })
   ];
   return doc({ width, height: COMPARE_H }, body.join(""));
@@ -735,7 +732,7 @@ const EN = {
   noModel: "no model seen yet",
   compacted: "started over when the chat was summarized; waiting for the first turn",
   noRequest: "nothing sent in this chat yet",
-  coldState: (ago) => `NO, last call to Claude ${ago} ago`,
+  coldState: (ago) => `no, the last message or refresh was ${ago} ago`,
   warmState: (left) => `yes, ${left} left`,
   context: (tokens) => `${tokens} tokens`,
   cost: (usd, warm) => `full re-read ${usd} (a turn while ready ${warm})`,
@@ -769,7 +766,7 @@ const TR = {
   paid: (g) => `Claude sohbetin ${g.tokens} token'ını baştan okudu (${g.usd}). Bugün yeniden ödememen için sohbet ${g.auto} ` + "hazır tutuluyor; durdurmak için /keepwarm off.",
   resume: (tokens, usd) => `artık hazır tutulmayan bir sohbete dönülüyor. İlk mesajla Claude ${tokens} token'ı baştan okur, yaklaşık ${usd}. ` + "Yalnızca sonuçlar gerekiyorsa /clear ile başlayıp bir özet yapıştır.",
   hookTwice: "eski hook sürümü (cache-tax@claude-code-hooks) da kurulu; mesaj iki kez uyarılır ya da " + "bekletilir. Onu kaldır ya da burada /cache-tax guard warn.",
-  forkWaits: "keepwarm açık, ama henüz tazelenecek bir sohbet yok; sonraki mesajına kadar tazeleme gitmez. " + "Bir mesaj daha gönder, tazelemeler başlasın.",
+  forkWaits: "/keepwarm açık, ama henüz tazelenecek bir sohbet yok; sonraki mesajına kadar tazeleme gitmez. " + "Bir mesaj daha gönder, tazelemeler başlasın.",
   firstTurn: " · ilk tur bekleniyor",
   afterCompact: " · sohbet özetlendikten sonraki ilk tur bekleniyor",
   coldPing: (every) => ` · artık hazır değil; ilk tazeleme sonraki turdan ${every} sonra`,
@@ -781,13 +778,13 @@ const TR = {
   coldNow: (every) => `. Sohbet şu an hazır tutulmuyor; ilk tazeleme sonraki turdan ${every} sonra yapılır`,
   armedCold: (span) => `sohbet ${span} hazır tutulacak`,
   armed: (t) => `sohbet ${t.span} hazır tutulacak: her duraklamada ${t.every} sonra küçük bir tazeleme ` + "onu baştan okutmadan hazır tutar",
-  always: (span) => `keepwarm hep açık: her sohbet ${span} hazır tutularak başlar; /keepwarm off kalıcı olarak kapatır`,
+  always: (span) => `/keepwarm hep açık: her sohbet ${span} hazır tutularak başlar; /keepwarm off kalıcı olarak kapatır`,
   keepwarmCommand: "Aralarda sohbeti hazır tut (cache), sonraki mesaj daha ucuza gelsin: tek başına 6 saat, 90m gibi bir süre, always (ya da always 24h), off ya da status (cache-tax)",
   cacheTaxCommand: "Sohbet hâlâ hazır tutuluyor mu, tutulmuyorsa bir mesaj kaça gelir ve bu sohbette kaç kez baştan okundu; guard warn|refuse (cache-tax)",
   keepwarm: {
-    off: "keepwarm kapalı",
-    offAlways: "keepwarm kapalı; sohbet başında artık kendiliğinden açılmayacak",
-    usage: "keepwarm bir süre alır (6h, 90m) ya da always, off, status",
+    off: "/keepwarm kapalı",
+    offAlways: "/keepwarm kapalı; sohbet başında artık kendiliğinden açılmayacak",
+    usage: "/keepwarm bir süre alır (6h, 90m) ya da always, off, status",
     every: "every 1m ile 59m arası bir süre alır",
     alwaysUsage: "always 1h ile 168h arası tek bir süre alır, örneğin always 24h"
   },
@@ -797,11 +794,11 @@ const TR = {
     refuse: "koruma: mesajı bir kez beklet. Fiyatıyla bekler, yeniden gönderince geçer",
     warn: "koruma: yalnızca uyar. Mesaj fiyatı gösterilerek geçer"
   },
-  labels: { state: "hazır mı", context: "hafıza", cost: "bedel", keepwarm: "keepwarm", even: "değer mi", guard: "koruma", session: "bu sohbet" },
+  labels: { state: "hazır mı", context: "hafıza", cost: "bedel", keepwarm: "/keepwarm", even: "değer mi", guard: "koruma", session: "bu sohbet" },
   noModel: "model henüz görülmedi",
   compacted: "sohbet özetlenince baştan başladı, ilk tur bekleniyor",
   noRequest: "bu sohbette henüz bir şey gönderilmedi",
-  coldState: (ago) => `HAYIR, Claude'a son çağrı ${ago} önce`,
+  coldState: (ago) => `hayır, son mesaj ya da tazeleme ${ago} önceydi`,
   warmState: (left) => `evet, ${left} kaldı`,
   context: (tokens) => `${tokens} token`,
   cost: (usd, warm) => `baştan okumak ${usd} (hazırken bir tur ${warm})`,
@@ -810,7 +807,7 @@ const TR = {
   offUntilNext: (span) => `sonraki sohbet başına dek kapalı, sonra ${span} açılır (always)`,
   off: (span) => `kapalı (/keepwarm ile ${span} aç)`,
   even: (pings, t) => `${pings} tazeleme, sohbeti bir kez baştan okumakla aynı tutar; ${t.every} arayla tazelersen yaklaşık ${t.span} uzak kalabilirsin`,
-  evenCap: (most) => `, ama bir keepwarm penceresi ${most} tazelemede durur`,
+  evenCap: (most) => `, ama /keepwarm bir seferde en çok ${most} tazeleme yapar`,
   guardRefuse: "bir kez beklet (/cache-tax guard warn ile yalnızca fiyat göster)",
   guardWarn: "yalnızca uyar (/cache-tax guard refuse ile bir kez beklet)",
   guardFloor: (usd) => `${usd} ve üstünde bir kez beklet, altında uyar (/cache-tax guard refuse her birini bekletir)`,

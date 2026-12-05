@@ -10,6 +10,15 @@ export type PaneWords = { title: string; hint: string }
 // "1 mod" / "3 mods": English counts take an s, Turkish ones never do.
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
+// Beside the shut upkeep fold: what it holds, by name, so the label says more than a count. Two names, then how many
+// more, fit beside the label in a narrow pane.
+const FOLDED_NAMES = 2
+const foldedLine = (titles: string[]): string => {
+  const rest = titles.length - FOLDED_NAMES
+
+  return `▸ ${titles.slice(0, FOLDED_NAMES).join(' · ')}${rest > 0 ? ` +${rest}` : ''}`
+}
+
 const PANES = {
   en: {
     agents: { title: 'Agents', hint: 'Helper agents: who does what, and what they found' },
@@ -61,7 +70,7 @@ const HUB = {
     idleLine: 'Agents, tests and plans show here when they move.',
     now: 'Now',
     attention: 'Needs you',
-    folded: (n: number) => `▸ ${count(n, 'row', 'rows')}`,
+    folded: (titles: string[]) => foldedLine(titles),
     open: 'Open',
     openPane: (title: string) => `Open ${title}`,
     unreadable: 'the mod list could not be read',
@@ -101,7 +110,7 @@ const HUB = {
     idleLine: 'Ajan, test ya da plan hareketlenince burada görünür.',
     now: 'Şu an',
     attention: 'Seni bekleyenler',
-    folded: (n: number) => `▸ ${n} satır`,
+    folded: (titles: string[]) => foldedLine(titles),
     open: 'Aç',
     openPane: (title: string) => `${title} panelini aç`,
     unreadable: 'mod listesi okunamadı',
@@ -169,9 +178,7 @@ const CATALOG = {
     copy: 'Copy',
     copied: 'Copied. Paste it into the message box.',
     notCopied: 'Could not copy; select the line instead.',
-    guide: 'Commands and settings',
     options: (keys: string) => `Options under /plugin: ${keys}`,
-    noCommand: 'no command',
   },
   tr: {
     groups: { look: 'Görünüm', safety: 'Koruma', meter: 'Ölçüm', flow: 'Akış', other: 'Diğer' } as Record<Group, string>,
@@ -199,9 +206,7 @@ const CATALOG = {
     copy: 'Kopyala',
     copied: 'Kopyalandı. Mesaj kutusuna yapıştır.',
     notCopied: 'Kopyalanamadı; satırı seçip kopyala.',
-    guide: 'Komutlar ve ayarlar',
     options: (keys: string) => `/plugin altındaki seçenekler: ${keys}`,
-    noCommand: 'komut yok',
   },
 }
 

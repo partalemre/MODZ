@@ -37,6 +37,8 @@ for (const surface of SURFACES) {
     await finish($, 'a3', 'error')
     const ui = await mount($)
     await shows(ui, 'Bitti · 1 başarısız')
+    // A failure is said in the failure colour, as everywhere else; amber is a warning.
+    expect((await ui.findAll({ type: 'Text' })).find((one: any) => String(one.text ?? '').includes('başarısız'))?.props?.color).toBe('error')
     if (surface === 'terminal') await shows(ui, '%100')
   })
 

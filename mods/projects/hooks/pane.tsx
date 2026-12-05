@@ -90,6 +90,7 @@ export function listPane(ui: Ui, view: PaneView) {
       {projects.length === 0 ? <Text key="none" dimColor>{say.empty}</Text> : null}
       {!view.isText && projects.length > 1 ? <Svg key="map" {...view.motion.pic('map', mapPic(projects, width))} /> : null}
       <Box key="rows" flexDirection="column">{projects.slice(0, MAX_ROWS).map(project => rowOf(ui, view, project, width))}</Box>
+      {projects.length > MAX_ROWS ? <Text key="more" dimColor>{say.moreRows(projects.length - MAX_ROWS)}</Text> : null}
       {snapshot.other.folders > 0 ? <Text key="other" dimColor>{say.other(snapshot.other.folders, tokensText(snapshot.other.tokens))}</Text> : null}
       {snapshot.hidden > 0 ? (
         <Box key="shown-row" flexDirection="row" gap={1} alignItems="center">

@@ -59,8 +59,8 @@ test('a session folds into the turns that edited files, with what was said and t
   expect(first?.edits[1]).toMatchObject({ agent: 'x1', said: 'Updating the guide' })
   expect(second?.edits.map(edit => edit.id)).toEqual(['w1', 'w2', 'w3'])
   expect(turnRows(session)).toEqual([
-    { n: 2, ask: 'Add a changelog', at: Date.UTC(2026, 9, 12, 12, 10), edits: 3, files: 3 },
-    { n: 1, ask: 'Rename greet to welcome everywhere', at: Date.UTC(2026, 9, 12, 12, 0), edits: 2, files: 2 },
+    { n: 2, id: 'w1', ask: 'Add a changelog', at: Date.UTC(2026, 9, 12, 12, 10), edits: 3, files: 3 },
+    { n: 1, id: 'e1', ask: 'Rename greet to welcome everywhere', at: Date.UTC(2026, 9, 12, 12, 0), edits: 2, files: 2 },
   ])
 })
 

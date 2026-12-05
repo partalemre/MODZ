@@ -166,6 +166,151 @@ function findSecrets(text, path = "") {
   });
 }
 
+const SOURCE_LONG = "--source";
+const SOURCE_SHORT = "-s";
+const HERE = /^\.\/?$/;
+function ghPush(tokens) {
+  const isGh = (tokens[0] ?? "").split("/").pop() === "gh";
+  if (!isGh || tokens[1] !== "repo" || tokens[2] !== "create" || !tokens.includes("--push"))
+    return null;
+  let source = null;
+  for (const [at, word] of tokens.entries()) {
+    if (word === SOURCE_LONG || word === SOURCE_SHORT)
+      source = tokens[at + 1] ?? null;
+    else if (word.startsWith(`${SOURCE_LONG}=`))
+      source = word.slice(SOURCE_LONG.length + 1);
+  }
+  return { kind: "push", cwd: source === null || HERE.test(source) ? null : source };
+}
+
+const GIT_VALUE_OPTIONS = ["-C", "-c", "--git-dir", "--work-tree", "--namespace"];
+const MAKERS = new Set(["mkdir", "cp", "mv", "rsync", "ln", "ditto", "install"]);
+const MAKE_NOTHING = new Set(["cd", "echo", "printf", "pwd", "ls", "cat", "true", "false", "test", "[", "which", "type", "sleep", "export", "set", ":", "fi", "done", "esac"]);
+const GIT_MAKERS = new Set(["init", "clone"]);
+const GIT_MAKE_NOTHING = new Set(["add", "commit", "push", "status", "log", "diff", "show", "fetch", "config", "remote", "branch", "tag", "rev-parse", "ls-files"]);
+const NOTHING = { names: [], isDoubtful: false };
+const DOUBT = { names: [], isDoubtful: true };
+const namesIn = (words) => words.flatMap((word) => !word.startsWith("-") ? [word] : word.includes("=") ? [word.slice(word.indexOf("=") + 1)] : []);
+const repoName = (word) => /[/:]/.test(word) ? [(word.replace(/\/+$/, "").split(/[/:]/).pop() ?? "").replace(/\.git$/, "")] : [];
+function madeByGit(command) {
+  let at = 1;
+  while ((command[at] ?? "").startsWith("-"))
+    at += GIT_VALUE_OPTIONS.includes(command[at] ?? "") ? 2 : 1;
+  const verb = command[at] ?? "";
+  const rest = command.slice(at + 1);
+  if (verb === "worktree" && rest[0] === "add")
+    return { names: namesIn(rest.slice(1)), isDoubtful: false };
+  if (GIT_MAKERS.has(verb))
+    return { names: [...namesIn(rest), ...verb === "clone" ? namesIn(rest).flatMap(repoName) : []], isDoubtful: false };
+  return GIT_MAKE_NOTHING.has(verb) ? NOTHING : DOUBT;
+}
+function madeBy(command) {
+  const name = command[0] ?? "";
+  if (name === "" || MAKE_NOTHING.has(name))
+    return NOTHING;
+  if (MAKERS.has(name))
+    return { names: namesIn(command.slice(1)), isDoubtful: false };
+  return name === "git" ? madeByGit(command) : DOUBT;
+}
+function tidy(path) {
+  const parts = path.split("/").filter((part, at) => part !== "." && (part !== "" || at === 0));
+  return parts.join("/") || path;
+}
+
+const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+const REDIRECT_ALONE = /^(?:\d*|&)(?:>>?|<|>\|)$/;
+const REDIRECT_GLUED = /^(?:\d*|&)(?:>>?|<)/;
+const WRAPPERS = {
+  sudo: ["-u", "-g", "-C", "-D", "--chdir", "-h", "-p", "-r", "-t", "-T", "-U"],
+  doas: ["-u", "-C"],
+  env: ["-u", "-C", "--unset", "--chdir"],
+  nice: ["-n", "--adjustment"],
+  timeout: ["-s", "-k", "--signal", "--kill-after"],
+  exec: ["-a"],
+  nohup: [],
+  time: [],
+  command: [],
+  builtin: []
+};
+const CHDIR = { env: "-C", sudo: "-D" };
+const KEYWORDS = new Set(["then", "do", "else", "!", "if", "elif", "while", "until"]);
+function words$1(segment) {
+  const found = [];
+  let isTarget = false;
+  for (const match of segment.matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+)/g)) {
+    const bare = match[3] ?? "";
+    if (bare.startsWith("#"))
+      break;
+    const isRedirect = REDIRECT_ALONE.test(bare) || REDIRECT_GLUED.test(bare);
+    if (!isTarget && !isRedirect)
+      found.push(match[1] ?? match[2] ?? bare);
+    isTarget = REDIRECT_ALONE.test(bare);
+  }
+  return found;
+}
+function commandStart(tokens) {
+  let at = 0;
+  while (at < tokens.length) {
+    const word = tokens[at] ?? "";
+    const valued = Object.hasOwn(WRAPPERS, word) ? WRAPPERS[word] : undefined;
+    if (!ASSIGNMENT.test(word) && !KEYWORDS.has(word) && valued === undefined)
+      break;
+    at += 1;
+    if (word === "timeout")
+      at = skipOptions(tokens, at, valued ?? []) + 1;
+    else if (valued !== undefined)
+      at = skipOptions(tokens, at, valued);
+  }
+  return at;
+}
+function wrapperDir(prefix) {
+  let wrapper = "";
+  let dir;
+  for (let at = 0;at < prefix.length; at += 1) {
+    const word = prefix[at] ?? "";
+    if (Object.hasOwn(WRAPPERS, word))
+      wrapper = word;
+    const short = CHDIR[wrapper];
+    if (short === undefined)
+      continue;
+    if (word === short || word === "--chdir")
+      dir = prefix[at + 1];
+    else if (word.startsWith("--chdir="))
+      dir = word.slice("--chdir=".length);
+    else if (word.startsWith(short) && word.length > short.length)
+      dir = word.slice(short.length);
+  }
+  return dir;
+}
+function skipOptions(tokens, from, valued) {
+  let at = from;
+  while ((tokens[at] ?? "").startsWith("-") && tokens[at] !== "-") {
+    const option = tokens[at] ?? "";
+    at += 1;
+    if (option === "--")
+      break;
+    if (valued.includes(option))
+      at += 1;
+  }
+  return at;
+}
+function readAssignments(tokens, vars) {
+  const list = tokens[0] === "export" ? tokens.slice(1) : tokens;
+  if (list.length === 0 || !list.every((word) => ASSIGNMENT.test(word)))
+    return;
+  for (const word of list) {
+    const at = word.indexOf("=");
+    const value = expandVars(word.slice(at + 1).replace(/["']/g, ""), vars);
+    if (/[$`]/.test(value))
+      vars.delete(word.slice(0, at));
+    else
+      vars.set(word.slice(0, at), value);
+  }
+}
+function expandVars(text, vars) {
+  return text.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g, (whole, braced, bare) => vars.get(braced ?? bare ?? "") ?? whole);
+}
+
 const SEPARATOR$1 = /[;&|\n]/;
 const HEREDOC$1 = /^<<-?[ \t]*(['"]?)([A-Za-z0-9_.-]+)\1/;
 const HEREDOC_SCAN = 256;
@@ -287,33 +432,99 @@ function resolvePath(base, path) {
   return parts.join("/") || "/";
 }
 
+const SEEN_WRITES = new Set(["grep", "egrep", "rg", "head", "tail", "wc", "sort", "uniq", "cut", "tr", "awk", "jq", "diff", "cmp", "stat", "du", "df", "file", "date", "basename", "dirname", "realpath", "readlink", "kill", "pkill", "chmod", "touch", "rm", "rmdir", "mkdir", "gh", "open", "sed", "for", "case", "read", "wait", "exit", "return", "unset", "local"]);
+const CHECKERS = new Set(["test", "lint", "check", "typecheck", "type-check", "vet", "analyze", "vitest", "jest", "pytest", "mocha", "prettier", "eslint", "biome", "black", "ruff", "gofmt", "rustfmt"]);
+const RUNNERS = new Set(["npm", "pnpm", "yarn", "bun", "npx", "bunx", "corepack", "go", "cargo", "flutter", "dart", "deno", "python", "python3", "swift", "claude", "uv"]);
+const PACKAGERS = new Set(["npm", "pnpm", "yarn", "bun", "corepack", "uv"]);
+const INSTALLS = new Set(["i", "install", "ci", "add", "remove", "uninstall"]);
+const PASS_THROUGH = new Set(["exec", "run", "x", "dlx", "-m", "npm", "pnpm", "yarn", "plugin"]);
+const RUNNER_VALUED = new Set(["--filter", "-F", "--prefix", "-C", "--dir", "--cwd", "-w", "--workspace", "workspace"]);
+const INLINE_CODE = new Set(["python", "python3", "node", "bun", "deno", "ruby", "perl"]);
+const INLINE_FLAG = /^(?:-|-c|-e|--eval|-p|-pi|-pe|-ne|--check)$/;
+const COPIERS = new Set(["cp", "mv", "rsync", "ditto", "install", "ln"]);
+const OUTSIDE = /^(?:\/|~|\.\.(?:\/|$)|\$)|(?:^|\/)\.env(?:\.|$)/;
+const TEMP = /^(?:\/tmp|\/private\/tmp|\/var\/folders)\//;
+const REDIRECT$1 = /(?:^|[^\d&>])>>?(?!&)\s*(?!\/dev\/)[^\s&|;]/;
+const QUOTED = /"(?:[^"\\]|\\.)*"|'[^']*'/g;
+const PRINTERS$1 = new Set(["echo", "printf"]);
+const FROM_SHELL = /[$`]/;
+const ONLY_PRINTS = /^(?:--version|--help)$/;
+const ONLY_PRINTS_SHORT = /^-[vVh]$/;
+const READS_INPUT = new Set(["sh", "bash", "zsh", "dash", "ksh", "python", "python3"]);
+const CURL_SAVES = /^(?:-[a-zA-Z]*[oODc][a-zA-Z]*|--(?:output|output-dir|remote-name|remote-name-all|dump-header|cookie-jar|trace|trace-ascii|stderr|libcurl|etag-save|hsts|alt-svc)(?:=.*)?)$/;
+const DISCARDED = /^(?:\/dev\/null|-)$/;
+const WGET_PRINTS = /^(?:-[a-zA-Z]*O-|--output-document=-|--spider)$/;
+const WGET_LOGS = /^(?:-[a-zA-Z]*[oa][a-zA-Z]*|--(?:output-file|append-output)(?:=.*)?)$/;
+function ownOptions(args) {
+  const end = args.findIndex((word) => !word.startsWith("-") || word === "-");
+  return end === -1 ? args : args.slice(0, end + 1);
+}
+function runWord(args) {
+  for (let at = 0;at < args.length; at += RUNNER_VALUED.has(args[at] ?? "") ? 2 : 1) {
+    const word = args[at] ?? "";
+    if (!PASS_THROUGH.has(word) && !RUNNER_VALUED.has(word) && !word.startsWith("-"))
+      return word.split(":")[0] ?? "";
+  }
+  return "";
+}
+function isSeenRun(name, args) {
+  if (CHECKERS.has(name) || name === "tsc" && args.includes("--noEmit"))
+    return true;
+  if (INLINE_CODE.has(name) && ownOptions(args).some((word) => INLINE_FLAG.test(word)))
+    return true;
+  if (!RUNNERS.has(name))
+    return false;
+  const run = runWord(args);
+  return CHECKERS.has(run) || run === "tsc" && args.includes("--noEmit") || PACKAGERS.has(name) && INSTALLS.has(run);
+}
+function isPrintingDownload(name, args) {
+  if (name === "curl")
+    return !args.some((word, at) => CURL_SAVES.test(word) && !DISCARDED.test(args[at + 1] ?? ""));
+  const isToOutput = args.some((word, at) => WGET_PRINTS.test(word) || /^-[a-zA-Z]*O$|^--output-document$/.test(word) && args[at + 1] === "-");
+  return name === "wget" && isToOutput && !args.some((word) => WGET_LOGS.test(word));
+}
+const isOnlyPrinting = (name, args) => args.length === 1 && (ONLY_PRINTS.test(args[0] ?? "") || ONLY_PRINTS_SHORT.test(args[0] ?? "") && !READS_INPUT.has(name));
+function writesUnseen(command, text, line) {
+  const name = (command[0] ?? "").split("/").pop() ?? "";
+  const args = command.slice(1);
+  if (name === "" || /^\d+$/.test(name) || name === "git")
+    return false;
+  const isRedirected = REDIRECT$1.test(text.replace(QUOTED, ""));
+  if (PRINTERS$1.has(name) && !FROM_SHELL.test(text))
+    return false;
+  if (isRedirected && line.hasFetched)
+    return true;
+  const isDownload = !isRedirected && isPrintingDownload(name, args);
+  if (isDownload)
+    line.hasFetched = true;
+  if (isDownload || !isRedirected && isOnlyPrinting(name, args))
+    return false;
+  const isFromOutside = args.some((word) => !word.startsWith("-") && OUTSIDE.test(word));
+  if (MAKE_NOTHING.has(name) || SEEN_WRITES.has(name))
+    return isFromOutside && isRedirected;
+  if (COPIERS.has(name))
+    return !TEMP.test(args.filter((word) => !word.startsWith("-")).pop() ?? "") && args.slice(0, -1).some((word) => !word.startsWith("-") && OUTSIDE.test(word));
+  return !isSeenRun(name, args);
+}
+
 const FILES_MAX = 300;
 const UNPUSHED = ["HEAD", "--not", "--remotes", "--max-count=200"];
 const ENV_FILE = /^\.env(\..+)?$/;
 const ENV_TEMPLATE = /\.(example|sample|template|dist)$/i;
-const GIT_VALUE_OPTIONS = ["-C", "-c", "--git-dir", "--work-tree", "--namespace"];
-const PREFIXES = new Set(["env", "sudo", "command", "nohup", "time", "exec", "nice"]);
-const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const COMMIT_VALUED = /^-[a-zA-Z]*[mFCct]$/;
 const COMMIT_VALUED_LONG = new Set(["--message", "--file", "--reuse-message", "--reedit-message", "--author", "--date", "--template", "--fixup", "--squash", "--trailer", "--cleanup"]);
 const UNKNOWN_FOLDER = "unknown folder: ";
-const UNKNOWN_DIR = /[$`]|^-(?:\/|$)/;
-function words$1(segment) {
-  const found = [];
-  for (const match of segment.matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+)/g)) {
-    if (match[3]?.startsWith("#"))
-      break;
-    found.push(match[1] ?? match[2] ?? match[3] ?? "");
-  }
-  return found;
-}
+const MISSING_FOLDER = "missing folder: ";
+const UNSCANNED_PUSH = "unscanned push: ";
+const BLIND_PUSH = "blind push: ";
+const PUSH_ALONE = "A commit stays on this computer; run git push as its own command, and that push scans every commit not pushed yet.";
+const UNKNOWN_DIR = /[$`]|^-(?:\/|$)|^~[^/]/;
+const SUBSTITUTION = /\$\(|`/;
+const CD_OPTION = /^-[LPe@]+$/;
 function stepOf(tokens) {
-  let at = 0;
-  while (at < tokens.length && (ASSIGNMENT.test(tokens[at] ?? "") || PREFIXES.has(tokens[at] ?? "")))
-    at += 1;
-  if (baseName(tokens[at] ?? "") !== "git")
-    return null;
-  at += 1;
+  if (baseName(tokens[0] ?? "") !== "git")
+    return ghPush(tokens);
+  let at = 1;
   let cwd = null;
   while (at < tokens.length && (tokens[at] ?? "").startsWith("-")) {
     const option = tokens[at] ?? "";
@@ -347,36 +558,84 @@ function commitPaths(rest) {
 const ROOTED = /^(?:\/|~|\$HOME\b|\$\{HOME\}|\$\(git rev-parse --show-toplevel\))/;
 const HOME_WORD = /^(?:~|\$HOME\b|\$\{HOME\})(?=\/|$)/;
 const TOPLEVEL_WORD = /^\$\(git rev-parse --show-toplevel\)(?=\/|$)/;
-function movedTo(dir, arg) {
+function movedTo(dir, arg, vars) {
   if (arg === undefined)
     return "~";
-  if (ROOTED.test(arg) || dir === null)
-    return arg;
-  return `${dir}/${arg}`;
+  const path = expandVars(arg, vars);
+  if (dir !== null && TOPLEVEL_WORD.test(path))
+    return `$(cd ${dir} && git rev-parse --show-toplevel)${path.replace(TOPLEVEL_WORD, "")}`;
+  if (ROOTED.test(path) || dir === null)
+    return path;
+  return `${dir}/${path}`;
 }
-function gitSteps(command) {
-  const steps = [];
-  const scopes = [];
-  let dir = null;
-  for (const segment of segments(command)) {
-    const text = segment.replace(/\\\n/g, " ").trim();
-    const opens = /^[({\s]*/.exec(text)?.[0] ?? "";
-    const body = text.slice(opens.length);
-    const trailing = /[)}\s]*$/.exec(body)?.[0] ?? "";
-    for (const bracket of opens)
-      if (bracket === "(")
-        scopes.push(dir);
-    const tokens = words$1(body.slice(0, body.length - trailing.length));
-    if (tokens[0] === "cd")
-      dir = movedTo(dir, tokens[1]);
-    const step = tokens[0] === "cd" ? null : stepOf(tokens);
-    if (step !== null)
-      steps.push({ ...step, cwd: step.cwd === null ? dir : movedTo(dir, step.cwd) });
-    const closes = (body.match(/\)/g)?.length ?? 0) - (body.match(/\(/g)?.length ?? 0);
-    for (let k = 0;k < closes && scopes.length > 0; k += 1)
-      dir = scopes.pop() ?? null;
+function cdTarget(args) {
+  let at = 0;
+  while (CD_OPTION.test(args[at] ?? ""))
+    at += 1;
+  return args[args[at] === "--" ? at + 1 : at];
+}
+const isMadeOnLine = (cwd, made) => cwd !== null && (cwd.includes("mktemp") || made.map(tidy).some((path) => path === tidy(cwd) || path.startsWith(`${tidy(cwd)}/`) || tidy(cwd).startsWith(`${path}/`)));
+function noteMade(command, line) {
+  const made = madeBy(command);
+  line.made.push(...made.names.map((path) => movedTo(line.dir, path, line.vars)));
+  if (made.isDoubtful)
+    line.isDoubtful = true;
+}
+function whereOf(cwd, seen) {
+  if (isMadeOnLine(cwd, seen.made))
+    return { isFolderMade: true };
+  return cwd !== null && seen.isDoubtful ? { ifMissing: { scan: seen.before } } : {};
+}
+function noteUnseen(unseen, step, isWriter) {
+  if (isWriter)
+    unseen.hasWritten = true;
+  if (step?.kind === "add" && unseen.hasWritten)
+    unseen.hasStaged = true;
+  const isTakingTree = step?.kind === "commit" && (step.isAll || step.paths.length > 0);
+  if (step?.kind === "commit" && (unseen.hasStaged || unseen.hasWritten && isTakingTree))
+    unseen.hasCommitted = true;
+}
+function readSegment(segment, line) {
+  const text = segment.replace(/\\\n/g, " ").trim();
+  const opens = /^[({\s]*/.exec(text)?.[0] ?? "";
+  const body = text.slice(opens.length);
+  const trailing = /[)}\s]*$/.exec(body)?.[0] ?? "";
+  for (const bracket of opens)
+    if (bracket === "(")
+      line.scopes.push(line.dir);
+  const tokens = words$1(body.slice(0, body.length - trailing.length));
+  readAssignments(tokens, line.vars);
+  const start = commandStart(tokens);
+  const command = tokens.slice(start);
+  noteMade(command, line);
+  if (command[0] === "cd") {
+    line.moved = { before: line.dir, made: [...line.made], isDoubtful: line.isDoubtful };
+    line.dir = movedTo(line.dir, cdTarget(command.slice(1)), line.vars);
   }
-  return steps;
+  const step = command[0] === "cd" ? null : stepOf(command);
+  const isInSubstitution = tokens.slice(0, start).some((word) => word.includes("$("));
+  noteUnseen(line.unseen, step, !isInSubstitution && writesUnseen(command, body, line.unseen));
+  const bare = body.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, "").replace(/(?:^|\s)#[^\n]*/g, "");
+  const closes = (bare.match(/\)/g)?.length ?? 0) - (bare.match(/\(/g)?.length ?? 0);
+  const dir = line.dir;
+  for (let k = 0;k < closes && line.scopes.length > 0; k += 1)
+    line.dir = line.scopes.pop() ?? null;
+  if (step === null)
+    return null;
+  const runIn = wrapperDir(tokens.slice(0, start));
+  const base = runIn === undefined ? dir : movedTo(dir, runIn, line.vars);
+  const cwd = step.cwd === null ? base : movedTo(base, step.cwd, line.vars);
+  const seen = step.cwd === null && runIn === undefined ? line.moved : { before: dir, made: line.made, isDoubtful: line.isDoubtful };
+  const isBlind = step.kind === "push" && line.unseen.hasCommitted;
+  return { ...step, cwd, ...whereOf(cwd, seen), ...isBlind ? { isBlind } : {} };
+}
+const LONG_BLANKS = /\s{64,}/g;
+function gitSteps(command) {
+  const line = { dir: null, moved: { before: null, made: [], isDoubtful: false }, scopes: [], vars: new Map, made: [], isDoubtful: false, unseen: { hasWritten: false, hasStaged: false, hasCommitted: false, hasFetched: false } };
+  const short = command.replace(LONG_BLANKS, (run) => run.includes(`
+`) ? `
+` : " ");
+  return segments(short).flatMap((segment) => readSegment(segment, line) ?? []);
 }
 function baseName(path) {
   const parts = path.split("/");
@@ -435,6 +694,34 @@ async function scanPush(host, dir, found) {
   }
 }
 async function scanStep(host, step, found) {
+  if (step.isBlind === true)
+    throw new Error(`${BLIND_PUSH}${await stepDir(host, step.cwd).catch(() => step.cwd ?? host.cwd)}`);
+  try {
+    await scanIn(host, step, found);
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : "";
+    const cwd = step.cwd ?? "";
+    const isMissing = message.startsWith(MISSING_FOLDER);
+    const isUnknown = message.startsWith(UNKNOWN_FOLDER);
+    const isMade = step.isFolderMade === true && (isMissing || isUnknown && cwd.includes("mktemp"));
+    if (step.kind === "push" && (isMade || isMissing && step.ifMissing !== undefined))
+      throw new Error(`${UNSCANNED_PUSH}${isMissing ? message.slice(MISSING_FOLDER.length) : cwd}`);
+    if (isMade) {
+      found.notes?.push(`secret-guard did not scan ${cwd || "the folder"} for secrets: this command makes that folder, so it was not there yet to read. ${PUSH_ALONE}`);
+      return;
+    }
+    if (isMissing && step.ifMissing !== undefined) {
+      const scan = step.ifMissing.scan;
+      found.notes?.push(`secret-guard could not find ${cwd}: an earlier command on this line may make it, so it was not refused. It scanned ${scan ?? "the session folder"} instead, where git runs if that folder is never made; what git takes there if it is made was not scanned. ${PUSH_ALONE}`);
+      return scanStep(host, { ...step, cwd: scan, ifMissing: undefined, isFolderMade: true }, found);
+    }
+    if (!isUnknown || !SUBSTITUTION.test(cwd))
+      throw cause;
+    found.notes?.push(`secret-guard could not tell which folder ${cwd} is before the line runs, so it scanned the session folder's repository instead. To have the right folder checked, run git -C with the folder's full path.`);
+    await scanIn(host, { ...step, cwd: null }, found);
+  }
+}
+async function scanIn(host, step, found) {
   if (step.kind === "add")
     return scanAdd(host, step, found);
   const dir = await stepDir(host, step.cwd);
@@ -1017,10 +1304,33 @@ const exposed = (found) => summary(found) || found.envFiles.join(", ");
 const unattendedDeny = (found) => `secret-guard blocked this call: it would expose ${exposed(found)}, and nobody can answer its question here, so nothing was moved. Keep secrets in .env (git-ignored) and read them from the environment, or leave this change to the main conversation.`;
 const blockedDeny = (found) => `The user blocked this call: it would expose ${exposed(found)}. Keep secrets in .env (git-ignored) and read them from the environment.`;
 const moveYourselfDeny = (found) => `The user chose to move ${summary(found)} into .env. Move each secret into the project's .env (git-ignored), reference it from the environment, then retry.`;
+function pushFrom(folder) {
+  if (!folder.startsWith("/"))
+    return pick({ en: `git -C <that folder's full path> push`, tr: `git -C <o klasörün tam yolu> push` });
+  return `git -C ${/\s/.test(folder) ? `'${folder}'` : folder} push`;
+}
+const unscannedPushDeny = (folder) => pick({
+  en: `secret-guard blocked this push: this same line makes (or may make) the folder it runs in (${folder}), so the files there could not be checked for secrets before they would leave the computer. Nothing on this line ran. Run the rest of the line without the push (gh repo create without --push), then run ${pushFrom(folder)} as its own command: that push is scanned.`,
+  tr: `secret-guard bu push'u durdurdu: çalıştığı klasörü (${folder}) bu satırın kendisi oluşturuyor (ya da oluşturuyor olabilir), bu yüzden oradaki dosyalar bilgisayardan çıkmadan önce gizli bilgi (anahtar, parola) için denetlenemedi. Bu satırdan hiçbir şey çalışmadı. Satırın geri kalanını push olmadan çalıştır (gh repo create'i --push olmadan), sonra ${pushFrom(folder)} komutunu tek başına çalıştır: o push taranır.`
+});
+const blindPushDeny = (folder) => pick({
+  en: `secret-guard blocked this push: a command earlier on this line (a script, a build, a copy or a download) may have written files that could not be checked for secrets before they would leave the computer, and this line commits and pushes them: the scan reads the files before the line runs. Nothing on this line ran. Run the rest of the line without the push (gh repo create without --push), then run ${pushFrom(folder)} as its own command: that push is scanned.`,
+  tr: `secret-guard bu push'u durdurdu: bu satırda daha önce çalışan bir komut (bir betik, bir derleme, bir kopyalama ya da bir indirme) bilgisayardan çıkmadan önce gizli bilgi için denetlenemeyen dosyalar yazmış olabilir ve satır onları commit'leyip gönderiyor: tarama dosyaları satır çalışmadan önce okur. Bu satırdan hiçbir şey çalışmadı. Satırın geri kalanını push olmadan çalıştır (gh repo create'i --push olmadan), sonra ${pushFrom(folder)} komutunu tek başına çalıştır: o push taranır.`
+});
 function failedDeny(why) {
   const folder = why.split(UNKNOWN_FOLDER)[1];
   if (folder !== undefined) {
     return `secret-guard could not tell which folder this git command runs in (cd ${folder}), so it could not check it for secrets and blocked it. Run it again as git -C with the folder's full path.`;
+  }
+  const unscanned = why.split(UNSCANNED_PUSH)[1];
+  if (unscanned !== undefined)
+    return unscannedPushDeny(unscanned);
+  const blind = why.split(BLIND_PUSH)[1];
+  if (blind !== undefined)
+    return blindPushDeny(blind);
+  const missing = why.split(MISSING_FOLDER)[1];
+  if (missing !== undefined) {
+    return `secret-guard could not check this git command for secrets: the folder it runs in (${missing}) is not there, so it was blocked rather than scanning another folder. Check the folder's name; if it is right, run the command again as git -C with the folder's full path.`;
   }
   return `secret-guard could not check this call for secrets (${why}), so it was blocked to keep a key from leaking. Retry it; if this keeps happening, the user can turn the scan off with /secret-guard.`;
 }
@@ -1041,7 +1351,7 @@ function gitHost($, place) {
     const ran = await $.process.run(["git", ...argv], { cwd: dir }).catch(async (cause) => {
       if (dir === place.cwd || await $.fs.exists(dir).catch(() => true))
         throw cause;
-      return $.process.run(["git", ...argv], { cwd: place.cwd });
+      throw new Error(`${MISSING_FOLDER}${dir}`, { cause });
     });
     if (ran.isStdoutTruncated)
       throw new Error(`git ${argv[0] ?? ""} printed more than secret-guard can read`);
@@ -1330,8 +1640,8 @@ const pendingAtom = atom({ plugin: "secret-guard", key: "pending" }, null);
 const enabledAtom = atom({ plugin: "secret-guard", key: "isEnabled" }, true);
 const recordingAtom = atom({ plugin: "secret-guard", key: "isRecording" }, false);
 const session = { cwd: "", isLight: false, isEnabled: true };
-async function inspect($, input) {
-  const found = { secrets: [], envFiles: [], path: null, command: String(input.command ?? "") };
+async function inspect($, input, notes) {
+  const found = { secrets: [], envFiles: [], path: null, command: String(input.command ?? ""), notes };
   session.cwd = await $.session.cwd().catch(() => "") || session.cwd;
   if (isFileTool(input)) {
     const path = pathOf(input);
@@ -1453,14 +1763,16 @@ function hookCommand(on) {
     return { text: words().recToggled(isOn) };
   });
 }
+const withNotes = (notes, ran) => ran.deny === undefined && notes.length > 0 ? { ...ran, context: [...ran.context ?? [], ...notes] } : ran;
 function hookCall(on) {
   on("tool.call", async ($, e, next) => {
     if (!await read($, enabledAtom))
       return next(e);
     const input = e;
-    const found = await inspect($, input);
+    const notes = [];
+    const found = await inspect($, input, notes);
     if (found === null)
-      return withTokenNote(input, await next(e));
+      return withNotes(notes, withTokenNote(input, await next(e)));
     if (await isUnattended($, e)) {
       if (found.envFiles.length > 0 || found.secrets.some((secret) => secret.token === undefined))
         return { deny: unattendedDeny(found) };

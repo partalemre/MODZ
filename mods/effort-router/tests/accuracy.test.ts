@@ -41,14 +41,14 @@ test('a lowered turn says so above the prompt, and the button sends it again at 
   await begin($)
   await turn($, { text: 'What does this regex match?', turnId: 'light' })
   const ui = await $.ui.mount(band)
-  expect(await ui.find({ type: 'Text', text: /Sent at low thinking \(yours: high\)/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Sent with light thinking \(yours: deep thinking\)/ })).toBeDefined()
 
   await ui.press({ key: 'effort-router:resend' })
   await $.turn.start({ text: 'What does this regex match?', turnId: 'again' })
   await step($, { turnId: 'again', effort: 'high' })
 
   expect(sentTo(world, 'again')).toEqual(['high'])
-  expect(await ui.find({ type: 'Text', text: /Sent at low thinking/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Sent with light thinking/ })).toBeUndefined()
 })
 
 test('in Turkish the band names the levels in Turkish, and its button says the same each time', AUTO, async ($: any, on: any) => {
@@ -58,6 +58,6 @@ test('in Turkish the band names the levels in Turkish, and its button says the s
   await begin($)
   await turn($, { text: 'Bu düzenli ifade neyi eşler?', turnId: 'light' })
   const ui = await $.ui.mount(band)
-  expect(await ui.find({ type: 'Text', text: /düşük düşünmeyle gönderildi \(seninki: yüksek\)/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Gönderildi: az düşünme \(seninki: derin düşünme\)/ })).toBeDefined()
   expect(await ui.find({ type: 'Button', label: 'Kendi düzeyinle yeniden gönder' })).toBeDefined()
 })

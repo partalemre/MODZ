@@ -9,7 +9,7 @@ import { compactedOf, forecastsFrom, forgetBreakdown, freshBreakdown, keepBreakd
 import type { Forecasts } from './model'
 import { paceOf } from './pace'
 import { paceSection } from './pace-section'
-import { paneTree, withHome } from './pane'
+import { isUnreadOf, paneTree, withHome } from './pane'
 import type { CardData } from './pane'
 import { pastViewOf } from './past'
 import { pinned } from './pin'
@@ -104,7 +104,7 @@ async function sectionsOf($: EngineInterface, usage: HudUsage | null): Promise<U
   ]
   // Before any reading the pane's own line says readings are coming; a pace section would only repeat it.
   const pace = paceOf({ usage, history: await read($, historyAtom), nowMs })
-  const own = usage === null ? [] : [paceSection({ pace, shares: await read($, sharesAtom), nowMs })]
+  const own = isUnreadOf(usage) ? [] : [paceSection({ pace, shares: await read($, sharesAtom), nowMs })]
 
   return [...own, ...published.filter(isSection)]
 }

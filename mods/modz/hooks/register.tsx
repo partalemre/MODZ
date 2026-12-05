@@ -13,46 +13,43 @@ import { helpText } from './guide'
 import { HOLD_PANE, MODS_PANE, SIDE_PANES } from './hub'
 import { hubTree } from './hub-pane'
 import type { HubActions } from './hub-pane'
-import { keepMarket, keepUpdated, marketOf, marketSoon } from './market'
+import { keepMarket, marketOf, marketSoon } from './market'
 import { wireLanguageKeeper } from './language-keeper'
-import { EMPTY_LAYOUT, layoutOf, moveUp, setHidden } from './layout'
+import { OWN_PANES, wireLife } from './life'
+import { EMPTY_LAYOUT, moveUp, setHidden } from './layout'
 import type { HubLayout } from './layout'
-import { setLang } from './kit/lang'
 import { HUB_PANE, paneOf } from './kit/stage'
 import { pinned } from './kit/pin'
-import { catalogDrawings, closeQuietly, copy, hubDrawings, hubKept, openHub, show, titleOf } from './own-panes'
+import { catalogDrawings, closeQuietly, copy, hubKept, openHub, show, titleOf } from './own-panes'
 import { modzTree } from './pane'
 import { wireFilesPage } from './pages/files'
 import { HUB_DRAWN, pageTree } from './pages/index'
 import { wirePlainRows } from './plain-rows'
-import { noteEngineUp, wirePressLog } from './press-log'
+import { wirePressLog } from './press-log'
 import { noteAnswer, openPane, showHub, stepAside } from './swap'
 import type { Swap } from './swap'
 import { themeOf } from './theme'
 import { diskOf } from './disk'
-import { fillSideRows, refreshSide, sidePage, wireUpkeep } from './upkeep'
+import { refreshSide, sidePage, wireUpkeep } from './upkeep'
 import type { Theme } from './theme'
 import { plainViewOf, viewOf } from './view'
 import type { Frame, Parts } from './view'
-import { catalogWords, hubWords } from './words'
+import { hubWords } from './words'
 
 const PANE = HUB_PANE
 const TITLE = 'modz'
 
 const OPEN = { plugin: 'modz', key: 'open' } as const
 const STAGE = { plugin: 'modz', key: 'stage' } as const
-const OWN_PANES: readonly string[] = [PANE, MODS_PANE, ...SIDE_PANES]
 const cardsAtom = atom({ plugin: 'modz', key: 'cards' } as const, {} as Record<string, HubCard>)
 // The person's arrangement, mirrored from `$.store` (kept across sessions) so a change redraws the hub.
 const layoutAtom = atom({ plugin: 'modz', key: 'layout' } as const, EMPTY_LAYOUT)
 const editingAtom = atom({ plugin: 'modz', key: 'isEditing' } as const, false)
 const upkeepAtom = atom({ plugin: 'modz', key: 'isUpkeepOpen' } as const, false)
 const beatAtom = atom({ plugin: 'modz', key: 'beat' } as const, 0)
-// The pane of a row whose mod did not put it up when asked (openPane's watchdog); the row says so until pressed again.
 const updatesAtom = atom({ plugin: 'modz', key: 'updates' } as const, null as Updates | null)
+// The pane of a row whose mod did not put it up when asked (openPane's watchdog); the row says so until pressed again.
 const unansweredAtom = atom({ plugin: 'modz', key: 'unanswered' } as const, null as string | null)
-const ON = { plugin: 'modz', key: 'isOn' } as const
-const DRAWN = { plugin: 'modz', key: 'drawn' } as const
 const LAYOUT_KEY = 'layout'
 const DEFAULT_COLUMNS = 80
 
@@ -136,51 +133,6 @@ async function partsOf($: EngineInterface): Promise<Parts> {
 }
 
 type On = Parameters<Register>[0]
-type Options = Parameters<Register>[1]
-
-// The hub's life: closed until asked for (up at the start with `openOnStart`), and back when a desktop returns.
-function startHooks(on: On, options: Options): void {
-  on('session.start', async ($, e, next) => {
-    // The interface language (kit/lang.ts). Spelled out: the engine admits an env read by a literal name only.
-    setLang(await $.env.get('MODZ_LANG').catch(() => undefined))
-    const started = await next(e)
-    await noteEngineUp($)
-    const saved = layoutOf(await $.store.get(LAYOUT_KEY).catch(() => undefined))
-    await update($, layoutAtom, () => saved)
-    await $.state.set(ON, true)
-    // The pages this hub draws in its own pane: their mods then ask for them here rather than open a pane.
-    await $.state.set(DRAWN, HUB_DRAWN)
-    await $.command.register({ name: 'modz', description: hubWords().command })
-    fillSideRows($)
-    if (options.openOnStart === true) {
-      hubDrawings.reset()
-      hubKept.isHeld = true
-      const staged = paneOf((await $.state.get(STAGE)).value)
-      await $.ui.open({ id: PANE, title: titleOf(staged !== null && HUB_DRAWN.includes(staged) ? staged : null) })
-    }
-    if (options.keepUpdated === true) {
-      void keepUpdated(diskOf($)).catch(cause => $.ui.log(`modz: auto-update could not be turned on: ${String(cause)}`, { to: 'debug' }))
-    }
-
-    return started
-  })
-
-  // A desktop that comes back (the app restarted, a session resumed) gets no session.start, and its panes are gone:
-  // with `openOnStart` the hub comes back too, without the keyboard, unless one of its own panes is already up (a hub
-  // the person opened comes back through its kept tab, paneHooks). A client that only left
-  // and came back (the same session, the panes kept) finds a mod's pane still holding the panel: that stays.
-  on('session.attach', async ($, e, next) => {
-    const done = await next(e)
-    const isDesktop = e.surface === 'desktop'
-    const staged = paneOf((await $.state.get(STAGE)).value)
-    const isModStaged = staged !== null && !OWN_PANES.includes(staged)
-    if (isDesktop && options.openOnStart === true && !isModStaged && (await $.ui.panes()).length === 0) await show($, PANE, false)
-    // A desktop that comes back may still show a tree from before: drawn again, its rows carry presses this engine holds.
-    if (isDesktop) $.ui.invalidate('ui.render')
-
-    return done
-  }).catch(($, e, next) => next(e))
-}
 
 // Who holds the one panel: a mod's way home, a mod's pane taking it, and /modz.
 function stageHooks(on: On): void {
@@ -303,7 +255,7 @@ function footerHooks(on: On): void {
 }
 
 export const register: Register = (on, options) => {
-  startHooks(on, options)
+  wireLife(on, options)
   stageHooks(on)
   wireCards(on)
   wireUpkeep(on)

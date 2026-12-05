@@ -87,21 +87,26 @@ async function lightReads(h: Host, pass: Pass, reads: string[]): Promise<void> {
   await noteTouches(h, found.filter(r => shown.has(r)), 'read')
 }
 
+async function lightPaths(h: Host, paths: string[], tones: Record<string, string>): Promise<void> {
+  await revealPaths(h, paths)
+  const shown = new Set((await h.tree()).nodes.map(n => n.id))
+  for (const x of paths) if (shown.has(x)) tones[x] = 'green'
+}
+
+// A commit is counted for the turn and the hub whatever the activity setting; only the lighting follows it.
 async function lightGit(h: Host, pass: Pass, actions: GitAction[]): Promise<void> {
   const { ignored, tones } = pass
   const final = await h.tree()
   const committed = actions.some(a => a.verb === 'commit')
   if ((committed || actions.some(a => a.verb === 'add')) && final.top) {
     const all = (await gitPaths(h, { root: final.root, prefix: final.prefix }, committed)).filter(x => !underAny(x, ignored, final.root))
-    const paths = all.slice(0, READ_REVEAL_LIMIT)
-    await revealPaths(h, paths)
-    const shown = new Set((await h.tree()).nodes.map(n => n.id))
-    for (const x of paths) if (shown.has(x)) tones[x] = 'green'
+    if (mem.showWrites) await lightPaths(h, all.slice(0, READ_REVEAL_LIMIT), tones)
     if (committed) {
       await noteTouches(h, all, 'commit')
       await noteCommit(h, { committed: all.length })
     }
   }
+  if (!mem.showWrites) return
   const pushLike = actions.find(a => BRANCH_VERBS.includes(a.verb) || a.kind.startsWith('gh '))
   if (pushLike) tones[BRANCH_ROW] = pushLike.tone
   else if (committed) tones[BRANCH_ROW] = 'green'
@@ -122,7 +127,7 @@ async function afterBash(h: Host, jobs: Job[]): Promise<void> {
   const pass: Pass = { t, fresh, ignored: new Set(fresh.ignored), tones: {} }
   if (writes) await lightWrites(h, pass, { since, before, actions })
   if (mem.showReads) await lightReads(h, pass, reads)
-  if (mem.showWrites && actions.length) await lightGit(h, pass, actions)
+  if (actions.length) await lightGit(h, pass, actions)
   await flash(h, pass.tones)
 }
 

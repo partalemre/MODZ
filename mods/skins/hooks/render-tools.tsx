@@ -1,12 +1,12 @@
 import type { RenderElement } from 'claude-code'
 
-import { groupRow, toolRow } from './row-tool'
+import { groupRow, leadOf, toolRow } from './row-tool'
 import { pinned } from './pin'
 import { clippedOutput, metaOf, resultCard } from './tool-result'
 import { kindOf, summarize } from './tools'
 import { DEFAULT_COLUMNS } from './view'
 import type { Drawing } from './view'
-import { withBeneath } from './beneath'
+import { saidBeneath, withBeneath } from './beneath'
 
 export async function toolUseView({ view, e, pass }: Drawing<'ToolUse'>): Promise<RenderElement> {
   const kind = kindOf(e.props.tool)
@@ -20,8 +20,14 @@ export async function toolUseView({ view, e, pass }: Drawing<'ToolUse'>): Promis
   const target = summarize(e.props.tool, e.props.input, await view.cwd())
 
   const look = view.look(active)
+  const beneath = await pass(e)
+  const line = { call: e.props, kind, target, meta: metaOf(e.props, ms) }
 
-  return withBeneath(look, toolRow(look, { call: e.props, kind, target, meta: metaOf(e.props, ms) }), await pass(e))
+  // Only the desktop row says the sentence; the terminal row shows the command, and the line under it the agent's words.
+  if (look.svg === undefined) return withBeneath(look, toolRow(look, line), beneath)
+  const said = saidBeneath(beneath, leadOf(e.props))
+
+  return withBeneath(look, toolRow(look, { ...line, linked: said.linked }), said.beneath)
 }
 
 export async function toolGroupView({ view, e, pass }: Drawing<'ToolGroup'>): Promise<RenderElement> {

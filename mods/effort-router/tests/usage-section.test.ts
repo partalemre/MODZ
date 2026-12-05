@@ -49,7 +49,7 @@ test('the section names the mode with its buttons, then the newest turns; before
   const empty = effortSection([], 'show')
   expect(empty).toMatchObject({ id: 'effort', title: 'Thinking level', isEmpty: true, lines: ['No turns yet. The next turn shows here.', 'Mode: Show only. Shows the thinking level each turn was sent with. Uses no tokens.'] })
   expect(empty.actions).toEqual([{ id: 'show', label: 'Show only', isOn: true }, { id: 'auto', label: 'Auto', isOn: false }, { id: 'off', label: 'Off', isOn: false }])
-  expect(effortSection([row('a', 'low', 'high'), row('b', 'high')], 'auto').lines.slice(1)).toEqual(['low from high · opus-5-5 · Rename it', 'high · opus-5-5 · Rename it'])
+  expect(effortSection([row('a', 'low', 'high'), row('b', 'high')], 'auto').lines.slice(1)).toEqual(['light thinking (yours: deep thinking) · opus-5-5 · Rename it', 'deep thinking · opus-5-5 · Rename it'])
   expect(effortSection([row('a', 'high')], 'off').lines).toEqual(['Mode: Off. The thinking level is neither shown nor changed.'])
 })
 
@@ -61,7 +61,7 @@ test('while hud-pro runs: no hub card, the command and the hub row open no pane,
   await turn($, { text: 'Rename the helper', turnId: 't1', effort: 'high' })
 
   expect(await stateOf($, 'hub')).toBeNull()
-  expect((await read($, 'hud-section')).lines[1]).toBe('high · opus-5-5 · Rename the helper')
+  expect((await read($, 'hud-section')).lines[1]).toBe('deep thinking · opus-5-5 · Rename the helper')
   await run($, 'effort-router')
   await run($, 'hub-open')
   expect(world.opened).toEqual([])
@@ -88,13 +88,13 @@ test('a lowered turn waits behind a live budget notice, shows once it clears, an
   await begin($)
   await run($, 'sb-notice')
   await turn($, { text: 'What does this regex match?', turnId: 'light' })
-  expect(await read($, 'hud-notice')).toMatchObject({ text: 'Sent at low thinking (yours: high): it looked simple', expiresAt: 0 })
+  expect(await read($, 'hud-notice')).toMatchObject({ text: 'Sent with light thinking (yours: deep thinking): it looked simple', expiresAt: 0 })
   const held = await $.ui.mount({ ...band, requestId: 'held' })
-  expect(await held.find({ type: 'Text', text: /Sent at low thinking/ })).toBeUndefined()
+  expect(await held.find({ type: 'Text', text: /Sent with light thinking/ })).toBeUndefined()
 
   await run($, 'sb-notice', 'off')
   const shown = await $.ui.mount({ ...band, requestId: 'shown' })
-  expect(await shown.find({ type: 'Text', text: /Sent at low thinking/ })).toBeDefined()
+  expect(await shown.find({ type: 'Text', text: /Sent with light thinking/ })).toBeDefined()
 
   await $.prompt.submit({ text: 'Thanks, now explain the second group', wait: false, origin: { kind: 'composer' } })
   expect(await read($, 'hud-notice')).toBeNull()

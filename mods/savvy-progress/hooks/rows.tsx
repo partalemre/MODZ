@@ -39,6 +39,8 @@ export type RowContext = {
   reportOpen?: string
   /** The agent whose every step is listed. */
   logOpen?: string
+  /** The plan step the page's head already names for every helper at work. */
+  planSaid?: string
   onToggle: (id: string) => void
   onBrief: (id: string) => void
   onReport: (id: string) => void

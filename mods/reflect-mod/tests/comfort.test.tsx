@@ -43,6 +43,17 @@ test('/reflect-undo takes the last saved line back out, and /reflect-queue lists
   expect((await run($, 'reflect-undo')).text).toBe('reflect: geri alınacak bir kayıt yok')
 })
 
+test('/reflect-undo of a rule no longer in the file says so, never "undone"', async ($, on) => {
+  const w = world(on, { verdicts: { [SAID]: GAME }, files: { '/repo/CLAUDE.md': '# Repo\n' } })
+  await start($)
+  await say($, w, SAID)
+  await press($, 'save-project:')
+  w.files['/repo/CLAUDE.md'] = '# Repo\n'
+  const undo = await run($, 'reflect-undo')
+  expect(undo.text).toBe('reflect: “Oyunda düşmanlar asla ışınlanmasın” /repo/CLAUDE.md içinde zaten yoktu; dosyaya dokunulmadı')
+  expect(undo.text).not.toContain('geri alındı')
+})
+
 test('a Turkish rule reworded only by its suffixes is the same rule', () => {
   expect(similarity('Bu projede paket yönetimi için pnpm kullan', 'Bu projelerde paket yönetimi için pnpm kullanın')).toBeGreaterThanOrEqual(0.6)
   expect(similarity('Use pnpm, not npm, in this repo', 'Use npm, not pnpm, in this repo')).toBeLessThan(0.6)

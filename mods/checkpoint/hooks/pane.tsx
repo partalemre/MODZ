@@ -70,6 +70,17 @@ export function titleOf(entry: CheckpointEntry, meta: MetaMap): { title: string;
   return { title: own.turn === undefined ? words().saved : words().turn(own.turn), label: entry.label }
 }
 
+// What a row says: the prompt leads, since every row's kind ("Turn 12") reads alike; the kind goes dim beneath. A
+// point with no prompt keeps its kind as the title rather than a blank one, and a safety point keeps "Before undo"
+// first: that is what tells it apart, and its prompt alone would read as an ordinary turn.
+export function rowWords(entry: CheckpointEntry, meta: MetaMap): { lead: string; kind: string | null } {
+  const { title, label } = titleOf(entry, meta)
+  const isBare = label.trim() === ''
+  if (isBare || title === words().beforeUndo) return { lead: title, kind: isBare ? null : label }
+
+  return { lead: label, kind: title }
+}
+
 export const headerMeta = (view: CheckpointView, now: number): string =>
   view.entries[0] === undefined ? '' : words().headerMeta(view.entries.length, ago(now - view.entries[0].at))
 
@@ -132,20 +143,20 @@ function factsLine(ui: Ui, entry: CheckpointEntry, opts: PaneOpts) {
   )
 }
 
-// One checkpoint: its dot, its name and age beside its own "Undo" (so each row says what its button goes back to),
-// the prompt that made it, then its facts. An undone one is struck through and says so.
+// One checkpoint: its dot, the prompt that made it and its age beside its own "Undo" (so each row says what its button
+// goes back to), its kind dim beneath (rowWords), then its facts. An undone one is struck through and says so.
 function checkpointRow(ui: Ui, entry: CheckpointEntry, opts: PaneOpts & { spec: RowSpec }) {
   const space = opts.spec.isLast ? 0 : 1
   const { Text } = ui
-  const { title, label } = titleOf(entry, opts.meta)
+  const { lead, kind } = rowWords(entry, opts.meta)
   const isUndone = opts.spec.meta.isUndone === true
   const struck = isUndone ? { strikethrough: true, dimColor: true } : {}
   const head = [
-    <Text key="title" weight="semibold" {...struck}>{title}</Text>,
+    <Text key="title" weight="semibold" {...struck}>{lead}</Text>,
     <Text key="when" dimColor>{ago(opts.now - entry.at)}</Text>,
     isUndone ? <Text key="undone" dimColor>{`· ${words().undone}`}</Text> : null,
   ]
-  const body = [<Text key="label" dimColor={!isUndone} {...struck}>{label}</Text>, factsLine(ui, entry, opts)]
+  const body = [kind === null ? null : <Text key="label" dimColor {...struck}>{kind}</Text>, factsLine(ui, entry, opts)]
 
   // Keyed by the checkpoint, not its place: a press played again after a wake lands on the same one.
   return ActionRow(ui, { box: `cp-row-${entry.ref}`, key: `cp-undo-${entry.ref}`, label: words().undo, mark: railMark(ui, opts.spec, { ref: entry.ref, mode: opts.look.theme.mode }), head, body, spaceBelow: space, onPress: () => opts.actions.onUndo(entry) })

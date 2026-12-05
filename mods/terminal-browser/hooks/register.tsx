@@ -31,6 +31,7 @@ function hostOf($: EngineInterface): Host {
     run: (argv, init) => $.process.run(argv, init),
     fetch: (url, init) => $.http.fetch(url, init),
     sleep: ms => $.clock.sleep(ms),
+    now: () => $.clock.now(),
     log: (text, init) => $.ui.log(text, init),
     redraw: () => $.ui.invalidate('ui.render'),
     open: request => $.ui.open(request),
@@ -94,11 +95,13 @@ function onSessionStart(on: On, agentToolEnabled: boolean): void {
 function onCommands(on: On): void {
   on('command.run', { command: 'browser' }, async ($, e) => {
     const arg = e.args.trim()
-    if (arg === 'close' || (!arg && state.open)) {
+    // An open pane whose program stopped asks for a restart, not a close: the pane says "/browser" starts it again.
+    const isStopped = state.open && state.port === null
+    if (arg === 'close' || (!arg && state.open && !isStopped)) {
       const wasOpen = await closeBrowser(hostOf($))
       return { text: word(wasOpen ? 'closed' : 'alreadyClosed') }
     }
-    const opened = await openBrowser(hostOf($), arg || null)
+    const opened = await openBrowser(hostOf($), arg || (isStopped ? state.requestedUrl : null))
     return { text: opened.ok ? openedText(opened.url, opened.url === START_URL) : opened.error }
   })
 

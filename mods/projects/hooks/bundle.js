@@ -11,7 +11,7 @@ const lang = () => current;
 const pick = (table) => table[current];
 
 const OPEN_MS = 8000;
-const PAGE_FILES = ["index.html", "page.css", "words.js", "page.js"];
+const PAGE_FILES = ["index.html", "page.css", "words.js", "live.js", "page.js"];
 const OPENERS = { darwin: ["open"], win32: ["cmd", "/c", "start", ""], linux: ["xdg-open"] };
 const dataScript = (snapshot, language) => `window.BOARD=${JSON.stringify({ ...snapshot, language }).replace(/<\//g, "<\\/")};window.onBoard&&window.onBoard();`;
 async function writeData(io, own, snapshot) {
@@ -28,6 +28,101 @@ async function openBoard(io, spec) {
   await io.run([...opener, `${spec.own}/index.html`], OPEN_MS);
 }
 
+const SHORT_ID = 6;
+const shortId = (id) => id.slice(-SHORT_ID);
+const idsOf = (file) => file.ids ? file.ids.split(" ") : [];
+function folderOf$1(path) {
+  const parts = path.split("/");
+  const agents = parts.lastIndexOf("subagents");
+  return parts.slice(0, agents >= 0 ? agents - 1 : -1).join("/");
+}
+const msOf$1 = (iso) => Date.parse(iso) || 0;
+const writtenFirst = (a, b) => msOf$1(a.first) - msOf$1(b.first) || a.path.localeCompare(b.path);
+function writers(files) {
+  const owner = new Map;
+  for (const file of [...files].sort(writtenFirst)) {
+    const folder = folderOf$1(file.path);
+    for (const id of idsOf(file))
+      if (!owner.has(`${folder}:${id}`))
+        owner.set(`${folder}:${id}`, file.path);
+  }
+  return owner;
+}
+function copiedOf(path, replies, ctx) {
+  const copied = {};
+  const folder = folderOf$1(path);
+  for (const [id, reply] of replies) {
+    const source = ctx.owner.get(`${folder}:${id}`);
+    if (source !== undefined && source !== path)
+      copied[source] = { ...copied[source], [id]: reply };
+  }
+  for (const [source, held] of Object.entries(ctx.before))
+    if (copied[source] === undefined && ctx.next[source] !== undefined)
+      copied[source] = held;
+  return copied;
+}
+function keepCopies(next, fresh, kept) {
+  if (fresh.size === 0)
+    return;
+  const owner = writers(Object.values(next));
+  for (const [path, { replies }] of fresh) {
+    const file = next[path];
+    if (file === undefined)
+      continue;
+    const { copied: _old, ...rest } = file;
+    const copied = copiedOf(path, replies, { owner, before: kept[path]?.copied ?? {}, next });
+    next[path] = Object.keys(copied).length === 0 ? rest : { ...rest, copied };
+  }
+}
+function takeOff(file, copies) {
+  const models = { ...file.models };
+  const hours = { ...file.hours };
+  for (const copy of copies) {
+    const held = models[copy.model];
+    if (held === undefined)
+      continue;
+    models[copy.model] = {
+      input: Math.max(0, held.input - copy.input),
+      cacheWrite: Math.max(0, held.cacheWrite - copy.cacheWrite),
+      cacheRead: Math.max(0, held.cacheRead - copy.cacheRead),
+      output: Math.max(0, held.output - copy.output),
+      replies: Math.max(0, held.replies - 1)
+    };
+    const hour = hours[copy.hour];
+    if (hour !== undefined)
+      hours[copy.hour] = Math.max(0, hour - copy.input - copy.cacheWrite - copy.output);
+  }
+  return { ...file, models, hours };
+}
+function withoutCopies(files) {
+  const present = new Set(files.map((file) => file.path));
+  return files.map((file) => {
+    const copies = new Map;
+    for (const [source, held] of Object.entries(file.copied ?? {}))
+      if (present.has(source))
+        for (const [id, reply] of Object.entries(held))
+          copies.set(id, reply);
+    return copies.size === 0 ? file : takeOff(file, [...copies.values()]);
+  });
+}
+function fitIds(files, max) {
+  const ids = Object.fromEntries(Object.values(files).filter((file) => file.ids).map((file) => [file.path, file.ids ?? ""]));
+  let excess = JSON.stringify(ids).length - max;
+  let dropped = 0;
+  for (const file of Object.values(files).sort((a, b) => msOf$1(a.last) - msOf$1(b.last))) {
+    if (excess <= 0)
+      break;
+    if (ids[file.path] === undefined)
+      continue;
+    excess -= (ids[file.path]?.length ?? 0) + file.path.length + 6;
+    delete ids[file.path];
+    dropped += 1;
+  }
+  return { text: JSON.stringify(ids), dropped };
+}
+const withoutIds = (files) => Object.fromEntries(Object.entries(files).map(([path, { ids: _ids, ...rest }]) => [path, rest]));
+const withIds = (files, ids) => Object.fromEntries(Object.entries(files).map(([path, file]) => [path, file.hours === undefined ? file : { ...file, ids: ids[path] ?? "" }]));
+
 const USAGE = '"usage":{"input_tokens":';
 const MODEL = /"model":"([^"]*)","id":"(msg_[A-Za-z0-9]+)"/;
 const COUNTS = /"usage":\{"input_tokens":(\d+),"cache_creation_input_tokens":(\d+),"cache_read_input_tokens":(\d+),"output_tokens":(\d+)/;
@@ -36,8 +131,9 @@ const CUSTOM_TITLE = /"customTitle":"([^"]*)"/;
 const AI_TITLE = /"aiTitle":"([^"]*)"/;
 const STAMP = '"timestamp":"';
 const STAMP_LENGTH = 24;
+const HOUR_LENGTH = 13;
 const grab = (line, pattern) => pattern.exec(line)?.[1] ?? "";
-function replyOf(line) {
+function replyOf(line, hour) {
   const at = line.indexOf(USAGE);
   if (at < 0)
     return null;
@@ -45,19 +141,7 @@ function replyOf(line) {
   const counts = COUNTS.exec(line.slice(at));
   if (named === null || counts === null)
     return null;
-  return { id: named[2] ?? "", reply: { model: named[1] ?? "", counts: [Number(counts[1]), Number(counts[2]), Number(counts[3]), Number(counts[4])] } };
-}
-function usageRows(path, replies) {
-  const models = new Map;
-  for (const { model, counts } of replies.values()) {
-    const sum = models.get(model) ?? [0, 0, 0, 0, 0];
-    counts.forEach((count, index) => {
-      sum[index] = (sum[index] ?? 0) + count;
-    });
-    sum[4] = (sum[4] ?? 0) + 1;
-    models.set(model, sum);
-  }
-  return [...models].map(([model, sum]) => ["U", path, model, ...sum].join("\t"));
+  return { id: named[2] ?? "", reply: { model: named[1] ?? "", hour, counts: [Number(counts[1]), Number(counts[2]), Number(counts[3]), Number(counts[4])] } };
 }
 function plainRows(path, text) {
   if (text === "")
@@ -69,8 +153,8 @@ function plainRows(path, text) {
     if (fact.cwd === "" && line.includes('"cwd":"'))
       fact.cwd = grab(line, CWD);
     const stamp = line.indexOf(STAMP);
+    const at = stamp >= 0 ? line.slice(stamp + STAMP.length, stamp + STAMP.length + STAMP_LENGTH) : "";
     if (stamp >= 0) {
-      const at = line.slice(stamp + STAMP.length, stamp + STAMP.length + STAMP_LENGTH);
       if (fact.first === "")
         fact.first = at;
       fact.last = at;
@@ -83,11 +167,12 @@ function plainRows(path, text) {
       continue;
     if (line.includes('"type":"tool_use"'))
       fact.tools += 1;
-    const found = replyOf(line);
+    const found = replyOf(line, at.slice(0, HOUR_LENGTH));
     if (found !== null)
       replies.set(found.id, found.reply);
   }
-  return [["F", path, fact.cwd, fact.title, fact.first, fact.last, fact.tools].join("\t"), ...usageRows(path, replies)].join(`
+  const rows = [...replies].map(([id, { model, hour, counts }]) => ["R", path, id, model, hour, ...counts].join("\t"));
+  return [["F", path, fact.cwd, fact.title, fact.first, fact.last, fact.tools].join("\t"), ...rows].join(`
 `) + `
 `;
 }
@@ -97,12 +182,11 @@ const BATCH$1 = 200;
 const TAB = "\t";
 const SYNTHETIC = "<synthetic>";
 const AWK = String.raw`
-function flush(   id, m, key) {
+function flush(   id) {
   if (file == "") return
   print "F\t" file "\t" cwd "\t" title "\t" first "\t" last "\t" tools
-  for (id in model) { m = model[id]; n[m]++; a[m] += ui[id]; b[m] += uc[id]; c[m] += ur[id]; d[m] += uo[id] }
-  for (m in n) print "U\t" file "\t" m "\t" a[m] "\t" b[m] "\t" c[m] "\t" d[m] "\t" n[m]
-  split("", model); split("", ui); split("", uc); split("", ur); split("", uo); split("", n); split("", a); split("", b); split("", c); split("", d)
+  for (id in model) print "R\t" file "\t" id "\t" model[id] "\t" hour[id] "\t" ui[id] "\t" uc[id] "\t" ur[id] "\t" uo[id]
+  split("", model); split("", hour); split("", ui); split("", uc); split("", ur); split("", uo)
 }
 function grab(text, re, skip) { return match(text, re) ? substr(text, RSTART + skip, RLENGTH - skip - 1) : "" }
 FNR == 1 { flush(); file = FILENAME; cwd = ""; title = ""; first = ""; last = ""; tools = 0 }
@@ -121,7 +205,7 @@ FNR == 1 { flush(); file = FILENAME; cwd = ""; title = ""; first = ""; last = ""
   rest = substr($0, u)
   if (!match(rest, /"usage":\{"input_tokens":[0-9]+,"cache_creation_input_tokens":[0-9]+,"cache_read_input_tokens":[0-9]+,"output_tokens":[0-9]+/)) next
   split(substr(rest, RSTART, RLENGTH), v, /[:,]/)
-  model[id] = parts[1]; ui[id] = v[3]; uc[id] = v[5]; ur[id] = v[7]; uo[id] = v[9]
+  model[id] = parts[1]; hour[id] = p ? substr(t, 1, 13) : ""; ui[id] = v[3]; uc[id] = v[5]; ur[id] = v[7]; uo[id] = v[9]
 }
 END { flush() }
 `;
@@ -130,7 +214,20 @@ const isAgentFile = (path) => path.includes(AGENT_FOLDER);
 function sessionOf(path) {
   const parts = path.split("/");
   const name = parts.at(-1) ?? "";
-  return isAgentFile(path) ? parts.at(-3) ?? "" : name.slice(0, -JSONL.length);
+  return isAgentFile(path) ? parts[parts.lastIndexOf("subagents") - 1] ?? "" : name.slice(0, -JSONL.length);
+}
+function addReply(sum, id, reply) {
+  const held = sum.models[reply.model] ?? { input: 0, cacheWrite: 0, cacheRead: 0, output: 0, replies: 0 };
+  sum.models[reply.model] = {
+    input: held.input + reply.input,
+    cacheWrite: held.cacheWrite + reply.cacheWrite,
+    cacheRead: held.cacheRead + reply.cacheRead,
+    output: held.output + reply.output,
+    replies: held.replies + 1
+  };
+  if (reply.hour !== "")
+    sum.hours[reply.hour] = (sum.hours[reply.hour] ?? 0) + reply.input + reply.cacheWrite + reply.output;
+  sum.replies.set(shortId(id), reply);
 }
 function parseOutput(text) {
   const sums = new Map;
@@ -139,16 +236,29 @@ function parseOutput(text) {
     const cells = line.split(TAB);
     if (cells[0] === "F" && cells.length === 7) {
       const [, path = "", cwd = "", title = "", first = "", last = "", tools = "0"] = cells;
-      sums.set(path, { path, cwd: cwd.replaceAll("\\\\", "\\"), title, first, last, tools: Number(tools), models: {} });
-    } else if (cells[0] === "U" && cells.length === 8) {
-      const [, path = "", model = "", ...counts] = cells;
+      sums.set(path, { path, cwd: cwd.replaceAll("\\\\", "\\"), title, first, last, tools: Number(tools), models: {}, hours: {}, ids: "", replies: new Map });
+    } else if (cells[0] === "R" && cells.length === 9) {
+      const [, path = "", id = "", model = "", hour = "", ...counts] = cells;
       const sum = sums.get(path);
-      const [input, cacheWrite, cacheRead, output, replies] = counts.map(Number);
+      const [input, cacheWrite, cacheRead, output] = counts.map(Number);
       if (sum !== undefined && model !== SYNTHETIC)
-        sum.models[model] = { input, cacheWrite, cacheRead, output, replies };
+        addReply(sum, id, { model, hour, input, cacheWrite, cacheRead, output });
     }
   }
+  for (const sum of sums.values())
+    sum.ids = [...sum.replies.keys()].sort().join(" ");
   return sums;
+}
+const WORKFLOWS = "workflows";
+async function workflowFiles(io, dir, stamp) {
+  for (const run of await io.list(dir).catch(() => [])) {
+    if (run.kind !== "dir")
+      continue;
+    const inside = `${dir}/${run.name}`;
+    for (const entry of await io.list(inside).catch(() => []))
+      if (entry.kind === "file" && entry.name.endsWith(JSONL))
+        stamp(inside, entry);
+  }
 }
 async function allFiles(io, root) {
   const files = [];
@@ -165,9 +275,12 @@ async function allFiles(io, root) {
       if (entry.kind !== "dir")
         continue;
       const agents = `${dir}/${entry.name}/subagents`;
-      for (const inside of await io.list(agents).catch(() => []))
+      for (const inside of await io.list(agents).catch(() => [])) {
         if (isTranscript(inside))
           stamp(agents, inside);
+        if (inside.kind === "dir" && inside.name === WORKFLOWS)
+          await workflowFiles(io, `${agents}/${WORKFLOWS}`, stamp);
+      }
     }
   }
   return files;
@@ -216,7 +329,7 @@ async function agentOf(io, path) {
     return { type: "", description: "" };
   }
 }
-const isUnchanged = (kept, file) => kept !== undefined && kept.size === file.size && kept.mtimeMs === file.mtimeMs;
+const isUnchanged = (kept, file) => kept !== undefined && kept.ids !== undefined && kept.size === file.size && kept.mtimeMs === file.mtimeMs;
 async function scanFiles(io, root, kept) {
   const files = await allFiles(io, root);
   const next = {};
@@ -228,6 +341,7 @@ async function scanFiles(io, root, kept) {
     else
       changed.push(file);
   }
+  const fresh = new Map;
   for (let index = 0;index < changed.length; index += BATCH$1) {
     const batch = changed.slice(index, index + BATCH$1);
     const sums = parseOutput(await readBatch(io, batch.map((file) => file.path)));
@@ -235,9 +349,12 @@ async function scanFiles(io, root, kept) {
       const sum = sums.get(file.path);
       if (sum === undefined)
         continue;
-      next[file.path] = { ...sum, size: file.size, mtimeMs: file.mtimeMs, ...isAgentFile(file.path) ? { agent: await agentOf(io, file.path) } : {} };
+      fresh.set(file.path, sum);
+      const { replies: _replies, ...rest } = sum;
+      next[file.path] = { ...rest, size: file.size, mtimeMs: file.mtimeMs, ...isAgentFile(file.path) ? { agent: await agentOf(io, file.path) } : {} };
     }
   }
+  keepCopies(next, fresh, kept);
   return next;
 }
 
@@ -333,6 +450,8 @@ const msOf = (iso) => {
   const ms = Date.parse(iso);
   return Number.isNaN(ms) ? 0 : ms;
 };
+const HOUR_START = ":00:00.000Z";
+const weekOf = (file, nowMs) => Object.entries(file.hours ?? {}).reduce((sum, [hour, tokens]) => nowMs - msOf(`${hour}${HOUR_START}`) < WEEK_MS ? sum + tokens : sum, 0);
 const isWork = (file) => file.tools >= WORK_TOOLS || sumOf(file).output >= WORK_OUTPUT;
 const later = (a, b) => msOf(a) >= msOf(b) ? a : b;
 const samePlan = (a, b) => a.path === b.path && a.title === b.title;
@@ -450,8 +569,7 @@ function growProjects(files, ctx) {
     project.tokens = add(project.tokens, tokens);
     for (const [model, sum] of Object.entries(file.models))
       project.byModel[model] = add(project.byModel[model] ?? NO_TOKENS, sum);
-    if (nowMs - msOf(file.last) < WEEK_MS)
-      project.week += spent(tokens);
+    project.week += weekOf(file, nowMs);
     project.lastAt = later(project.lastAt, file.last);
     if (nowMs - file.mtimeMs < LIVE_MS$1)
       project.isLive = true;
@@ -481,7 +599,12 @@ function isShown(project, ctx) {
     return false;
   return project.isGit || ctx.hasPlans;
 }
-const withLiveNow = (snapshot, nowMs) => nowMs - snapshot.at < LIVE_MS$1 ? snapshot : { ...snapshot, projects: snapshot.projects.map((project) => ({ ...project, isLive: false })) };
+function withLiveNow(snapshot, nowMs) {
+  if (nowMs - snapshot.at < LIVE_MS$1)
+    return snapshot;
+  const still = (one) => ({ ...one, isLive: false });
+  return { ...snapshot, projects: snapshot.projects.map((project) => ({ ...still(project), chats: project.chats.map(still), runs: project.runs.map(still) })) };
+}
 const byRecent = (a, b) => msOf(b.lastAt) - msOf(a.lastAt);
 const leftOffStamp = (file) => `v2:${file.path}:${file.size}:${file.mtimeMs}`;
 const isLeftOffEmpty = (left) => left.prompt === "" && left.reply === "" && left.recap === "";
@@ -672,6 +795,35 @@ function chatTotals(chats) {
 }
 const openSteps = (chats) => chats.flatMap((chat) => chat.tasks.filter((task) => task.status !== "completed").map((task) => ({ chat, subject: task.subject, isUnderWay: chat.isLive && task.status === "in_progress" })));
 
+const BUSY = new Set(["overloaded", "server_error"]);
+const LIMIT = new Set(["rate_limit", "billing_error"]);
+const REFUSED = new Set(["authentication_failed", "oauth_org_not_allowed", "account_on_hold", "verification_required", "cloud_credential_error"]);
+function failKindOf(reply) {
+  if (reply.reason === "aborted")
+    return "timeout";
+  if (reply.reason === "empty-reply")
+    return "empty";
+  const error = reply.error ?? "";
+  if (BUSY.has(error))
+    return "busy";
+  if (LIMIT.has(error))
+    return "limit";
+  if (REFUSED.has(error))
+    return "refused";
+  if (reply.reason === "api-error" && reply.status === null)
+    return "network";
+  return "unknown";
+}
+
+class EstimateFailure extends Error {
+  kind;
+  constructor(kind, raw) {
+    super(raw);
+    this.kind = kind;
+  }
+}
+const kindOfError = (error) => error instanceof EstimateFailure ? error.kind : "unknown";
+
 const PERCENT = 100;
 const JSON_BLOCK = /\{[\s\S]*\}/;
 function percentOf(plans, estimate, head) {
@@ -817,6 +969,7 @@ async function readPlans(root, io) {
 }
 
 const ESTIMATES_KEY = "projects.estimates";
+const IDS_FILE = "ids.json";
 const HIDDEN_KEY = "projects.hidden";
 const TAIL_BYTES = 2000000;
 const README_CHARS = 1800;
@@ -826,6 +979,7 @@ const COMMITS_SHOWN = 15;
 const ESTIMATE_TOKENS = 400;
 const ESTIMATE_TIMEOUT_MS = 45000;
 const RUN_MS = 8000;
+const FILE_MAX_CHARS = 3500000;
 const pathsOf = (transcript, home) => {
   if (!transcript.endsWith(".jsonl"))
     return null;
@@ -894,6 +1048,10 @@ async function readLeftOff(io, grown, cache) {
   cache.leftOff[grown.root] = { stamp, left };
   return left;
 }
+function withWholeTasks(left, chats, newest) {
+  const chat = newest === null ? undefined : chats.find((one) => one.id === sessionOf(newest.path));
+  return left === null || chat === undefined ? left : { ...left, tasks: chat.tasks };
+}
 function bestEstimate(grown, estimates) {
   const others = (grown.also ?? []).flatMap((root) => estimates[root] ?? []).sort((a, b) => b.at - a.at);
   return estimates[grown.root] ?? others[0] ?? null;
@@ -904,7 +1062,7 @@ async function firstCommitOf(io, grown) {
 async function complete(io, grown, spec) {
   const git = grown.isGit ? await readGit(io, grown.root).catch(() => null) : null;
   const estimate = bestEstimate(grown, spec.estimates);
-  const { newest: _newest, chatFiles, ...rest } = grown;
+  const { newest, chatFiles, ...rest } = grown;
   const chats = await readChats(io, chatFiles, { kept: spec.cache.chats ?? {}, next: spec.chats, nowMs: spec.nowMs }).catch(() => []);
   return {
     ...rest,
@@ -912,17 +1070,18 @@ async function complete(io, grown, spec) {
     plans: spec.plans,
     estimate,
     percent: percentOf(spec.plans, estimate ?? undefined, git?.head ?? ""),
-    leftOff: await readLeftOff(io, grown, spec.cache).catch(() => null),
+    leftOff: withWholeTasks(await readLeftOff(io, grown, spec.cache).catch(() => null), chats, newest),
     chats
   };
 }
 async function collect(io, paths, onStep) {
-  const cachePath = `${paths.own}/cache.json`;
-  const cacheText = await io.read(cachePath).catch(() => "");
+  const cacheText = await io.read(`${paths.own}/cache.json`).catch(() => "");
   const cache = parseJson(cacheText, { files: {}, leftOff: {} });
+  const idsText = await io.read(`${paths.own}/${IDS_FILE}`).catch(() => "");
+  cache.files = withIds(cache.files, parseJson(idsText, {}));
   const files = await scanFiles(io, `${paths.config}/projects`, cache.files);
   cache.files = files;
-  const list = Object.values(files);
+  const list = withoutCopies(Object.values(files));
   const cwds = [...new Set(list.map((file) => file.cwd).filter((cwd) => cwd !== ""))];
   const started = new Set(list.filter((file) => !isAgentFile(file.path)).map((file) => file.cwd));
   const roots = await resolveRoots(cwds, started, { io, home: paths.home });
@@ -946,10 +1105,23 @@ async function collect(io, paths, onStep) {
     }
   }
   cache.chats = chats;
-  const nextCache = JSON.stringify(cache);
-  if (nextCache !== cacheText)
-    await io.write(cachePath, nextCache);
+  await saveCache(io, paths.own, { cache, before: [cacheText, idsText] });
   return { at: nowMs, projects: withClearNames(projects).sort(byRecent), other: { folders: otherFolders, tokens: otherTokens }, hidden: hidden.size };
+}
+async function saveCache(io, own, spec) {
+  const ids = fitIds(spec.cache.files, FILE_MAX_CHARS);
+  if (ids.dropped > 0)
+    io.log?.(`projects: answer ids of the ${ids.dropped} oldest transcripts left out to stay under 4 MiB`);
+  const text = JSON.stringify({ ...spec.cache, files: withoutIds(spec.cache.files) });
+  const writes = [[`${own}/cache.json`, text, spec.before[0]], [`${own}/${IDS_FILE}`, ids.text, spec.before[1]]];
+  for (const [path, next, before] of writes) {
+    if (next === before)
+      continue;
+    if (next.length > FILE_MAX_CHARS)
+      io.log?.(`projects: ${path} is over 4 MiB and was not written; the next read starts from the last one`);
+    else
+      await io.write(path, next).catch((error) => io.log?.(`projects: ${path} not written (${error instanceof Error ? error.message : String(error)})`));
+  }
 }
 const estimatesOf = async (io) => await io.storeGet(ESTIMATES_KEY).catch(() => {
   return;
@@ -1502,7 +1674,7 @@ function textWidth(text, size, weight = WEIGHT_LOW) {
   return Math.max(0, (advance + chars.length * trackingAt(size)) * size);
 }
 function fitText(text, max, measure) {
-  if (measure(text) <= max)
+  if (Number.isNaN(max) || measure(text) <= max)
     return text;
   const chars = [...text];
   while (chars.length > 0 && measure(`${chars.join("").trimEnd()}…`) > max)
@@ -1510,7 +1682,8 @@ function fitText(text, max, measure) {
   return chars.length === 0 ? "" : `${chars.join("").trimEnd()}…`;
 }
 function wrapText(text, o) {
-  const { max, maxLines, measure } = o;
+  const { max, measure } = o;
+  const maxLines = Math.max(1, o.maxLines);
   const words = text.split(/\s+/).filter(Boolean);
   const lines = [];
   let line = "";
@@ -1522,7 +1695,7 @@ function wrapText(text, o) {
     }
     if (lines.length === maxLines - 1)
       return [...lines, fitText(`${line} ${words.slice(i).join(" ")}`, max, measure)];
-    lines.push(line);
+    lines.push(fitText(line, max, measure));
     line = word;
   }
   return line ? [...lines, fitText(line, max, measure)] : lines;
@@ -1638,7 +1811,8 @@ const TYPE = {
   micro: { size: 10.5, weight: 500 }
 };
 const num = (value) => String(Math.round(value * DECIMALS) / DECIMALS);
-const escapeXml = (text) => text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
+const NOT_XML = /[\x00-\x08\x0B\x0C\x0E-\x1F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const escapeXml = (text) => text.replace(NOT_XML, "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
 const sans = (size, weight) => (text) => textWidth(text, size, weight);
 const baseline = (top, height, size) => Math.round(top + height / 2 + size * CAP_EM / 2);
 const SCHEME = ":root{color-scheme:light dark}";
@@ -1661,7 +1835,7 @@ function textEl(t) {
   return `<text ${attrs}>${escapeXml(t.text)}</text>`;
 }
 const rectEl = (r, extra = "") => `<rect x="${num(r.x)}" y="${num(r.y)}" width="${num(Math.max(0, r.width))}" height="${num(r.height)}"${r.radius ? ` rx="${num(r.radius)}"` : ""} class="f-${r.paint}${r.className ? ` ${r.className}` : ""}"${extra}/>`;
-const outlineEl = (r, opacity = 1) => `<rect x="${num(r.x + 0.5)}" y="${num(r.y + 0.5)}" width="${num(r.width - 1)}" height="${num(r.height - 1)}"${r.radius ? ` rx="${num(r.radius - 0.5)}"` : ""} fill="none" class="s-${r.paint}"${opacity < 1 ? ` stroke-opacity="${opacity}"` : ""}/>`;
+const outlineEl = (r, opacity = 1) => `<rect x="${num(r.x + 0.5)}" y="${num(r.y + 0.5)}" width="${num(Math.max(0, r.width - 1))}" height="${num(Math.max(0, r.height - 1))}"${r.radius ? ` rx="${num(Math.max(0, r.radius - 0.5))}"` : ""} fill="none" class="s-${r.paint}"${opacity < 1 ? ` stroke-opacity="${opacity}"` : ""}/>`;
 
 const EYEBROW_H = 16;
 const DOT = 6;
@@ -1744,12 +1918,14 @@ const EN = {
   hide: "Hide from the list",
   showHidden: "Show hidden",
   hiddenCount: (count) => `${count} hidden`,
+  moreRows: (count) => `${many(count, "more project", "more projects")} on the full board`,
   other: (folders, tokens) => `${many(folders, "other folder", "other folders")}, ${tokens} tokens: no version history or plan`,
   mapHint: "Hover a column for details",
   mapAlt: "Each column is a project; the fill is its percent.",
   noPercentShort: "no number",
   failed: (why) => `Read failed: ${why}`,
   noEstimate: (names) => `Could not estimate: ${names}. Try again later.`,
+  why: { busy: "Claude is busy", limit: "usage limit reached", timeout: "took too long", network: "no connection", refused: "sign-in refused", empty: "no usable answer", unknown: "an unknown problem" },
   chats: (count) => `Chats (${count})`,
   chatsSum: (chats, done, steps) => `${many(chats, "chat", "chats")} · ${done} of ${many(steps, "step", "steps")} done`,
   chatsHow: "Counted from the step list each chat kept (the desktop plan or its task list), earlier lists included. It is not the project percent.",
@@ -1821,12 +1997,14 @@ const TR = {
   hide: "Listeden çıkar",
   showHidden: "Gizlileri göster",
   hiddenCount: (count) => `${count} gizli`,
+  moreRows: (count) => `${count} proje daha büyük ekranda`,
   other: (folders, tokens) => `${folders} başka klasör, ${tokens} token: sürüm geçmişi ya da plan yok`,
   mapHint: "Ayrıntı için bir sütunun üstüne gel",
   mapAlt: "Her sütun bir proje; doluluk yüzdesi.",
   noPercentShort: "sayı yok",
   failed: (why) => `Okunamadı: ${why}`,
   noEstimate: (names) => `Yüzde hesaplanamadı: ${names}. Biraz sonra yeniden dene.`,
+  why: { busy: "Claude şu an çok yoğun", limit: "kullanım sınırı doldu", timeout: "cevap çok gecikti", network: "bağlantı yok", refused: "hesap girişi reddedildi", empty: "kullanılabilir cevap gelmedi", unknown: "bilinmeyen bir sorun" },
   chats: (count) => `Sohbetler (${count})`,
   chatsSum: (chats, done, steps) => `${chats} sohbet · ${steps} adım, ${done} tamam`,
   chatsHow: "Her sohbetin tuttuğu adım listesinden (masaüstü planı ya da görev listesi) sayılır, önceki listeler dahil. Proje yüzdesi değildir.",
@@ -2682,7 +2860,10 @@ function listPane(ui, view) {
   }) : null, h(Box, {
     key: "rows",
     flexDirection: "column"
-  }, projects.slice(0, MAX_ROWS).map((project) => rowOf(ui, view, project, width))), snapshot.other.folders > 0 ? h(Text, {
+  }, projects.slice(0, MAX_ROWS).map((project) => rowOf(ui, view, project, width))), projects.length > MAX_ROWS ? h(Text, {
+    key: "more",
+    dimColor: true
+  }, say.moreRows(projects.length - MAX_ROWS)) : null, snapshot.other.folders > 0 ? h(Text, {
     key: "other",
     dimColor: true
   }, say.other(snapshot.other.folders, tokensText(snapshot.other.tokens))) : null, snapshot.hidden > 0 ? h(Box, {
@@ -2724,6 +2905,7 @@ function ioOf($) {
     list: (dir) => $.fs.list(dir),
     read: (path) => $.fs.read(path),
     write: (path, text) => $.fs.write(path, text),
+    log: (text) => $.ui.log(text, { to: "debug" }),
     exists: (path) => $.fs.exists(path),
     isDir: async (path) => (await $.fs.stat(path)).kind === "dir",
     spawn: (argv) => $.process.spawn({ argv, env: { LC_ALL: "C" } }),
@@ -2734,7 +2916,7 @@ function ioOf($) {
     complete: async (request) => {
       const reply = await $.model.complete({ model: "haiku", effort: "low", ...request });
       if (!reply.isAnswered)
-        throw new Error(`model: ${reply.reason === "api-error" ? reply.error ?? reply.reason : reply.reason}`);
+        throw new EstimateFailure(failKindOf(reply), `model: ${reply.reason === "api-error" ? reply.error ?? reply.reason : reply.reason}`);
       return reply.text;
     }
   };
@@ -2808,10 +2990,10 @@ async function estimate($, roots) {
       try {
         const made = await estimateOne(ioOf($), project);
         if (made === null)
-          throw new Error("the model gave no usable answer");
+          throw new EstimateFailure("empty", "the model gave no usable answer");
         await saveEstimate(ioOf($), root, made);
       } catch (error) {
-        failed.push(`${project.name} (${why(error)})`);
+        failed.push(`${project.name} (${words().why[kindOfError(error)]})`);
         $.ui.log(`projects: estimate failed for ${project.name} (${why(error)})`, { to: "debug" });
       }
     }

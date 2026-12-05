@@ -3,7 +3,7 @@ import type { EngineInterface, On, Register } from 'claude-code'
 
 import { hasRunningAgent, isShown, planState, STALE_MS } from './freshness'
 import { withoutRestored } from './carry'
-import { wireCarry } from './carry-hooks'
+import { leavePlan, wireCarry } from './carry-hooks'
 import { wireFinish } from './finish-hooks'
 import { HUB_PANE, hubOf, isShowing } from './hub'
 import type { CurrentStep, HubShown } from './hub'
@@ -12,7 +12,7 @@ import type { Plan } from './match'
 import { noteCall, resetNudge, wireNudge } from './nudge'
 import { wirePane } from './pane-hook'
 import { baseName } from './parse'
-import { addAgent, addFile, currentIndex, observe, progressOf, settleAgents } from './progress'
+import { addAgent, addFile, currentIndex, freshTracks, isNewList, observe, progressOf, settleAgents } from './progress'
 import { approvedDoc, fileDoc, isReplacing, mayHoldPlan, statusText } from './plan'
 import { createdId, createTask, finished, fromDeskPlan, fromTodos, replayDesk, updateTask } from './tasks'
 import type { HubCard, PlanDoc, PlanTask, StepTrack } from '../types'
@@ -94,15 +94,18 @@ async function touch($: EngineInterface): Promise<void> {
   flags.quiet = $.clock.after(STALE_MS, () => void sync($))
 }
 
+// A list that replaces the plan drops the old steps' times and files, so a new step of an old title starts clean.
 async function setTasks($: EngineInterface, change: (tasks: PlanTask[]) => PlanTask[]): Promise<void> {
-  await update($, tasksAtom, change)
+  const before = await read($, tasksAtom)
+  const after = await update($, tasksAtom, change)
+  if (isNewList(before, after)) await update($, tracksAtom, freshTracks)
   resetNudge()
   await touch($)
   await sync($)
 }
 
-async function offerDoc($: EngineInterface, doc: PlanDoc | null): Promise<void> {
-  if (doc === null || !isReplacing(await read($, docAtom), doc)) return
+async function offerDoc($: EngineInterface, doc: PlanDoc | null, isRead = false): Promise<void> {
+  if (doc === null || !isReplacing(await read($, docAtom), doc, isRead)) return
   await update($, docAtom, () => doc)
   await touch($)
   await sync($)
@@ -135,9 +138,11 @@ async function afterFile($: EngineInterface, call: Call): Promise<void> {
   const path = call.file_path ?? call.notebook_path
   if (typeof path !== 'string') return
   if (EDIT_TOOLS.includes(call.tool)) await onCurrent($, track => addFile(track, relative(path)))
-  if (!mayHoldPlan(path)) return
+  // A helper reading a plan (another chat's, one it reviews) does not make it this chat's plan; one it writes does.
+  const isHelperRead = call.agentId !== undefined && !EDIT_TOOLS.includes(call.tool)
+  if (isHelperRead || !mayHoldPlan(path)) return
   try {
-    await offerDoc($, fileDoc(path, await $.fs.read(path)))
+    await offerDoc($, fileDoc(path, await $.fs.read(path)), !EDIT_TOOLS.includes(call.tool))
   } catch (error) {
     $.ui.log(`plan-steps: could not read ${baseName(path)} (${error instanceof Error ? error.message : 'unknown'})`, { to: 'debug' })
   }
@@ -219,13 +224,11 @@ function lifecycle(on: On): void {
     setLang(await $.env.get('MODZ_LANG').catch(() => undefined))
     flags.cwd = e.cwd.replace(/\/$/, '')
     flags.status = null
-    // A resumed or restarted session holds its desktop list only in the transcript.
+    // A resumed or restarted session holds its desktop list only in the transcript. When it last moved is unknown,
+    // so it is not said to run (a days-old plan would read live); the next move of the step brings it back.
     if ((await read($, tasksAtom)).length === 0 && (await $.session.turns().catch(() => 0)) > 0) {
       const rebuilt = await deskTasks($)
-      if (rebuilt.length > 0) {
-        await update($, tasksAtom, () => rebuilt)
-        await touch($)
-      }
+      if (rebuilt.length > 0) await update($, tasksAtom, () => rebuilt)
     }
     const plan = await currentPlan($)
     const state = planState(plan, { now: await $.clock.now(), touchedAt: flags.touchedAt })
@@ -240,7 +243,9 @@ function lifecycle(on: On): void {
   })
 
   on('session.end', async ($, e, next) => {
-    if (e.reason === 'clear') await reset($)
+    // A /resume goes on as another chat: the left one's plan must not be kept under the arriving id.
+    if (e.reason === 'clear' || e.reason === 'resume') await reset($)
+    if (e.reason !== 'clear') await leavePlan($, e.sessionId)
 
     return next(e)
   }).catch(($, e, next) => next(e))

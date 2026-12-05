@@ -1,6 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 
-import { MAX_IDEAS, MAX_INPUT_CHARS, ideasPrompt, parseIdeas } from '../hooks/ideas'
+import { MAX_IDEAS, MAX_INPUT_CHARS, SYSTEM, ideasPrompt, parseIdeas } from '../hooks/ideas'
+import { setLang } from '../hooks/lang'
+import { mineWords, plainTool } from '../hooks/mine-words'
 import { candidatesOf } from '../hooks/mine'
 import { signalsOf } from '../hooks/signals'
 import { MAX_CHATS, MAX_FILE_BYTES, MAX_LOOKED, MAX_SCAN_CHARS, MAX_SLUG, TAIL_BYTES, findFolder, projectSlug, projectsBase, readRecent, wholeLines } from '../hooks/transcripts'
@@ -157,4 +159,23 @@ test('the request holds the strongest candidates that fit, numbered from 1', () 
   expect(sent[0]).toBe(lots[0])
   expect(prompt.length).toBeLessThan(MAX_INPUT_CHARS + '<candidates>\n\n</candidates>'.length + sent.length)
   expect(prompt).toContain('"index":1,')
+})
+
+test('a held tool is named in plain words, its own name in parentheses; the model is asked for plain words', () => {
+  setLang('tr')
+  expect(plainTool('Bash')).toBe('komut çalıştırma (Bash)')
+  expect(plainTool('mcp__github__create_issue')).toBe('bağlı servis (github)')
+  expect(plainTool('SomethingNew')).toBe('SomethingNew')
+  setLang('en')
+  expect(plainTool('Edit')).toBe('changing a file (Edit)')
+  expect(SYSTEM).toContain('No tool names')
+  expect(SYSTEM).toContain('PreToolUse')
+})
+
+test('the empty Ideas pane reads "your last chat" for one chat, never "the last 1 chat"', () => {
+  setLang('en')
+  expect(mineWords().empty(1)).toBe('Nothing that keeps going wrong in your last chat')
+  expect(mineWords().empty(3)).toBe('Nothing that keeps going wrong in your last 3 chats')
+  setLang('tr')
+  expect(mineWords().empty(1)).toBe('Son sohbetinde tekrar eden bir takılma bulunmadı')
 })

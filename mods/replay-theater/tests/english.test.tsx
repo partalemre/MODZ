@@ -59,7 +59,7 @@ for (const surface of SURFACES) {
     const second = await everything(pane)
     expect(second).toContain('new file')
     expect(second).toContain('Adds the hello file')
-    expect((await pane.find({ key: 'rt-next' }))?.props?.label).toBe('Finish')
+    expect((await pane.find({ key: 'rt-finish' }))?.props?.label).toBe('Finish')
     expect(second).not.toMatch(TURKISH_ONLY)
     expect(world.modelCalls[0].prompt).toContain('English sentence')
   })

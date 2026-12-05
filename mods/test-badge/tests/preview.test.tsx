@@ -83,6 +83,12 @@ for (const theme of ['dark', 'light']) {
     await dumpPanes($, `pane-pass-${theme}`)
   })
 
+  test(`preview ${theme}: a run that found no tests`, async ($: any, on: any) => {
+    await setup($, on, { theme, run: { test: 'Ran 0 tests in 0.000s\n\nOK', lint: '', code: 0 } })
+    await dump(`band-none-${theme}`, await $.ui.mount(bandOf))
+    await dumpPanes($, `pane-none-${theme}`)
+  })
+
   test(`preview ${theme}: no run yet`, async ($: any, on: any) => {
     await setup($, on, { theme, run: { test: PASS, lint: '', code: 0 }, isIdle: true })
     await dumpPanes($, `pane-empty-${theme}`)

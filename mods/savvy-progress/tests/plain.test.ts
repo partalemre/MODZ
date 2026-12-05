@@ -34,7 +34,7 @@ test('the first two steps are named, the rest counted; a step that tells nothing
 
 test('a command that can lose work says so plainly', () => {
   expect(bash('rm -rf node_modules dist')).toBe('Bir klasörü içindekilerle birlikte siliyor: dist')
-  expect(bash('git reset --hard HEAD~1')).toBe('Henüz kaydedilmemiş değişiklikleri siliyor')
+  expect(bash('git reset --hard HEAD~1')).toBe('Henüz kaydedilmemiş değişiklikleri ve son kaydedilmiş sürüm(ler)i siliyor')
   expect(bash('git push --force-with-lease')).toBe('Ortak kopyanın üzerine kendi kayıtlarını yazıyor')
   expect(bash("sed -i '' 's/a/b/' file.ts")).toBe('Bir dosyayı kurala göre değiştiriyor: file.ts')
   expect(bash('git checkout -- src/a.ts')).toBe('Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)')

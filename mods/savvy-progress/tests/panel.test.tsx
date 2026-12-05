@@ -8,6 +8,16 @@ import { test, PANE, SECOND, SURFACES, finish, measure, setup, spawn, threeRunni
 const MINUTE = 60 * SECOND
 const TASKS = [1, 2, 3, 4].map(n => ({ title: `Task ${n}`, tier: 'medium' }))
 
+// Every write of the agent list keeps a2 as the roster adopts a run the spawn gave no agent id: the row keeps the
+// tool call's id, the agent id stays its own.
+const ADOPTER = {
+  name: 'adopter',
+  register(on: any) {
+    on('state.set', { plugin: 'savvy-progress', key: 'agents' }, async (_: any, e: any, next: any) =>
+      next({ ...e, value: (e.value as { id: string }[]).map(a => (a.id === 'a2' ? { ...a, id: 'toolu-a2' } : a)) }))
+  },
+}
+
 for (const surface of SURFACES) {
   const mount = ($: any) => $.ui.mount({ ...PANE, surface })
   // Every word the person can read: native text and labels, on both surfaces (the drawings carry none).
@@ -99,6 +109,16 @@ for (const surface of SURFACES) {
     expect(world.calls.find(call => call.tool === 'TaskStop')).toMatchObject({ task_id: 'a2' })
     expect(world.toasts).toContain('Durdurma istendi')
   })
+
+  test(`${surface}: a run adopted under its spawn's id is stopped by its agent id`, { plugins: [ADOPTER] }, async ($, on) => {
+    const { world } = await setup($, on)
+    await threeRunning($)
+    const ui = await mount($)
+    await ui.press({ key: 'open-toolu-a2' })
+    await ui.press({ key: 'stop-toolu-a2' })
+    expect(world.calls.find(call => call.tool === 'TaskStop')).toMatchObject({ task_id: 'a2' })
+  })
+
 
   test(`${surface}: a refused stop says so; a finished row's card has no stop but takes a follow-up`, async ($, on) => {
     const { world } = await setup($, on, { refuse: ['TaskStop'] })

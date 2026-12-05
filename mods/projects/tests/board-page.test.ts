@@ -14,9 +14,9 @@ const board = { at, projects: [{ isLive: true, chats: [{ isLive: true }], runs: 
 test('the board stops calling a project live once its data is older than a live mark lasts', () => {
   expect(boardNow(board, at + 60_000)).toBe(board)
   const later = boardNow(board, at + 30 * 60_000)
-  expect(later.projects[0].isLive).toBe(false)
-  expect(later.projects[0].chats[0].isLive).toBe(false)
-  expect(later.projects[0].runs[0].isLive).toBe(false)
-  expect(board.projects[0].isLive).toBe(true)
+  expect(later.projects[0]?.isLive).toBe(false)
+  expect(later.projects[0]?.chats[0]?.isLive).toBe(false)
+  expect(later.projects[0]?.runs[0]?.isLive).toBe(false)
+  expect(board.projects[0]?.isLive).toBe(true)
   expect(boardNow(undefined, at)).toBeUndefined()
 })

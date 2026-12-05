@@ -1,15 +1,25 @@
-import type { Strings } from './strings'
+import type { CrewCount, Strings } from './strings'
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
+// The outside workers by the names people know them by.
+export const BRAND = { chatgpt: 'ChatGPT', gemini: 'Gemini' } as const
+
+const STATES = [['running', 'working'], ['done', 'done'], ['failed', 'stopped']] as const
+
+// "1 helper agent working", "All 3 helper agents done", "Of 3 helper agents, 1 working, 2 done".
+const crewSay = (c: CrewCount): string => {
+  const parts = STATES.filter(([key]) => c[key] > 0)
+  if (parts.length === 1) return c.total === 1 ? `1 helper agent ${parts[0]![1]}` : `All ${c.total} helper agents ${parts[0]![1]}`
+  return `Of ${c.total} helper agents, ${parts.map(([key, word]) => `${c[key]} ${word}`).join(', ')}`
+}
+
 export const en: Strings = {
   pane: 'Agents',
-  command: 'Open or close the Agents panel: running, done and planned helper agents; progress, cost, timeline, quiet-agent warning; message, stop and new task',
+  command: 'Open or close the Agents panel: who is doing what, what the finished ones found; time and cost, quiet-agent warning; message, stop and new task',
   cost: 'Cost',
   tokens: 'Tokens',
   time: 'Time',
-  collapse: 'Collapse',
-  expand: 'Expand',
   running: 'Running',
   finished: 'Finished',
   planned: 'Planned',
@@ -21,7 +31,6 @@ export const en: Strings = {
   failed: 'failed',
   aborted: 'stopped',
   tokensWord: 'tokens',
-  agentsCount: 'agents',
   isRunning: 'running',
   isFinished: 'done',
   isPlanned: 'planned',
@@ -44,8 +53,6 @@ export const en: Strings = {
   brief: 'Task',
   history: 'Work history',
   context: 'memory',
-  limit: '5h allowance',
-  limitTile: 'of 5h allowance',
   kinds: { read: 'read', edit: 'edit', run: 'run', agent: 'agent', other: 'other' },
   efforts: { low: 'light thinking', medium: 'medium thinking', high: 'deep thinking', xhigh: 'very deep thinking', max: 'deepest thinking' },
   cheerFailed: '(×_×) did not finish',
@@ -58,10 +65,8 @@ export const en: Strings = {
   doing: { read: 'Reading', edit: 'Editing', run: 'Running a command', agent: 'Working with an agent', other: 'Using a tool' },
   files: 'Files touched',
   moreFiles: n => `+${plural(n, 'more file', 'more files')}`,
-  showAll: 'Show all',
-  showLess: 'Show less',
+  showAll: 'Whole task',
   ago: span => `${span} ago`,
-  timeline: 'Timeline',
   now: 'now',
   look: 'Look',
   failedNow: 'failed',
@@ -78,16 +83,14 @@ export const en: Strings = {
   sources: { 'built-in': 'built-in', plugin: 'plugin', project: 'project', user: 'user' },
   shareOf: share => `≈${share}% of the 5-hour usage allowance`,
   earlier: n => `${plural(n, 'earlier step', 'earlier steps')} hidden`,
-  logOpen: n => `Show every step (${n})`,
-  logClose: 'Close the log',
+  logOpen: 'Every step',
   log: 'Step-by-step log',
   because: 'Why',
   after: list => `after ${list}`,
   tools: n => plural(n, 'step', 'steps'),
   errors: n => `${n} failed`,
-  crew: n => plural(n, 'agent', 'agents'),
+  crew: n => plural(n, 'helper agent', 'helper agents'),
   crewAtWork: n => `${n} at work`,
-  agentsEnded: (ended, total) => `${ended}/${total} agents done`,
   stripCost: 'cost',
   stripTokens: 'tokens',
   stripTime: 'working time',
@@ -97,9 +100,9 @@ export const en: Strings = {
   stripDoing: { read: 'reading', edit: 'writing', run: 'command', agent: 'leading agents', other: 'thinking' },
   rowDoing: { read: 'reading', search: 'searching', edit: 'writing', run: 'running a command', test: 'checking', save: 'saving a version', web: 'on the internet', message: 'sending word', agent: 'leading agents', wait: 'waiting', other: 'thinking' },
   rowStep: (done, total) => `step ${done}/${total}`,
-  rowPlan: (at, of, subject) => `plan step ${at}/${of}: ${subject}`,
+  rowPlan: (at, of, subject) => `Step ${at} of ${of}: ${subject}`,
   aboutWhy: 'Why',
-  headerWhy: (at, of, subject) => `Working on plan step ${at}/${of}: ${subject}`,
+  headerWhy: (at, of, subject) => `Working on step ${at} of ${of}: ${subject}`,
   aboutForRequest: 'for the task you gave in this chat',
   aboutLog: 'Its record',
   aboutLogText: 'on your computer, in this file',
@@ -107,12 +110,18 @@ export const en: Strings = {
   aboutLearnsText: written =>
     `it remembers within this chat; nothing reaches other chats by itself. What stays is the files it wrote${written > 0 ? ` (${written})` : ''}.`,
   rowEnded: { done: 'finished', failed: 'did not finish' },
-  stripPlan: 'plan',
-  stripPlanDone: 'done',
-  stripWeek: 'week',
-  stripFive: '5 hours',
-  stripRunsOut: when => `runs out ${when}`,
+  stripPlan: 'Plan',
+  stripPlanDone: total => `all ${plural(total, 'step', 'steps')} done`,
+  stripPlanAt: (at, total) => `Step ${at} of ${total}`,
+  stripWeek: 'weekly allowance',
+  stripFive: '5-hour allowance',
+  stripRunsOut: when => `at this pace runs out ${when}`,
+  stripResets: when => `resets ${when}`,
   stripFull: 'used up',
+  stripUsed: n => `${n}% used`,
+  stripHelpers: n => `${plural(n, 'helper agent', 'helper agents')} working`,
+  stripPanel: 'modz panel',
+  stripTeamPress: 'Team room',
   stripDays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
   stripResting: { sleeping: 'asleep', working: 'working', happy: 'pleased', worried: 'uneasy' },
   stripStep: (n, subject) => `Step ${n}: ${subject}`,
@@ -127,7 +136,7 @@ export const en: Strings = {
     wrote: name => `${name} wrote`,
     aiWrote: name => `${name}'s AI wrote`,
   },
-  hubCrew: n => `${n} running`,
+  hubCrew: (running, ended) => `${running} ${running === 1 ? 'helper agent' : 'helper agents'} working${ended > 0 ? ` · ${ended} done` : ''}`,
   pct: n => `${n}%`,
   minutes: n => `${n} min`,
   seconds: n => `${n}s`,
@@ -142,6 +151,14 @@ export const en: Strings = {
   launched: name => `${name} got to work`,
   denied: reason => `Refused: ${reason}`,
   decimal: '.',
+  crewSay,
+  soloSay: isRunning => (isRunning ? 'Claude is doing this itself, with no helper agents' : 'No helper agents in this chat'),
+  spentBy: isCrew => (isCrew ? 'These agents' : 'This chat'),
+  shareUsed: pct => `${pct} of the 5-hour allowance`,
+  saysNow: 'Now',
+  saysFound: 'Result',
+  saysStopped: 'Last step',
+  agentShare: pct => `this agent's share of the 5-hour allowance ${pct}`,
   message: 'Message',
   send: 'send',
   stop: 'Stop',
@@ -150,9 +167,6 @@ export const en: Strings = {
   stopRefused: 'Stop refused',
   stopFailed: 'Could not stop this agent',
   allDone: 'All done',
-  liveCount: n => `${n} running`,
-  endedCount: n => `${n} done`,
-  plannedCount: n => `${n} planned`,
   notDelivered: reason => `Not delivered: ${reason}`,
   chats: {
     title: 'Other chats',
@@ -166,8 +180,20 @@ export const en: Strings = {
     hubWaits: n => (n === 1 ? '1 chat waits' : `${n} chats wait`),
     hubWorks: n => (n === 1 ? '1 chat working' : `${n} chats working`),
   },
+  outside: {
+    badges: { chatgpt: 'ChatGPT · Sol', gemini: 'Gemini · Neon' },
+    states: { starting: 'starting', running: 'working', done: 'done', failed: 'failed' },
+    maybeWaiting: app => `may be waiting for your permission, or running one long command: look at the ${app} window`,
+    left: app => `the Claude helper left; ${app} was still working when last seen`,
+    mark: 'outside Claude',
+    lead: 'State',
+    report: 'Report',
+    tokens: (app, n) => `${app} used ${n} tokens`,
+    runsIn: (app, model) => `Runs in ${app}${model ? ` · model ${model}` : ''}`,
+    stopNote: app => `Stopping ends only the Claude helper; the work in ${app} goes on`,
+    handed: counts => counts.map(([n, worker], i) => (i === 0 ? `${n} of them handed the work to ${BRAND[worker]}` : `${n} to ${BRAND[worker]}`)).join(', '),
+  },
   crab: {
     moods: { sleeping: 'napping', working: 'working', happy: 'happy', worried: 'worried' },
-    level: n => `Lv ${n}`,
   },
 }

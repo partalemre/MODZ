@@ -7,7 +7,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { HubCard, Updates } from '../types'
 import { wireCards } from './cards'
-import { footerTree } from './footer'
+import { footerTree, hasStripPanel } from './footer'
 import { checkFacts, checkText } from './check'
 import { helpText } from './guide'
 import { HOLD_PANE, MODS_PANE, SIDE_PANES } from './hub'
@@ -26,7 +26,7 @@ import { wireFilesPage } from './pages/files'
 import { HUB_DRAWN, pageTree } from './pages/index'
 import { wirePlainRows } from './plain-rows'
 import { noteEngineUp, wirePressLog } from './press-log'
-import { noteAnswer, openPane, stepAside, toggleHub } from './swap'
+import { noteAnswer, openPane, showHub, stepAside } from './swap'
 import type { Swap } from './swap'
 import { themeOf } from './theme'
 import { diskOf } from './disk'
@@ -46,6 +46,7 @@ const cardsAtom = atom({ plugin: 'modz', key: 'cards' } as const, {} as Record<s
 // The person's arrangement, mirrored from `$.store` (kept across sessions) so a change redraws the hub.
 const layoutAtom = atom({ plugin: 'modz', key: 'layout' } as const, EMPTY_LAYOUT)
 const editingAtom = atom({ plugin: 'modz', key: 'isEditing' } as const, false)
+const upkeepAtom = atom({ plugin: 'modz', key: 'isUpkeepOpen' } as const, false)
 const beatAtom = atom({ plugin: 'modz', key: 'beat' } as const, 0)
 // The pane of a row whose mod did not put it up when asked (openPane's watchdog); the row says so until pressed again.
 const updatesAtom = atom({ plugin: 'modz', key: 'updates' } as const, null as Updates | null)
@@ -113,12 +114,13 @@ function actionsOf($: EngineInterface): HubActions {
     onMove: opts => run('moving a row', () => saveLayout($, layout => moveUp(layout, opts))),
     onHide: opts => run('hiding a row', () => saveLayout($, layout => setHidden(layout, opts))),
     onReset: () => run('resetting the hub', () => saveLayout($, () => EMPTY_LAYOUT)),
+    onFold: isOpen => run('folding upkeep', () => update($, upkeepAtom, () => isOpen)),
   }
 }
 
 type Site = { surface: string; columns: number }
 
-const frameOf = async ($: EngineInterface, site: Site): Promise<Frame> => ({ ...site, theme: await themeNow($), actions: actionsOf($), stable: hubDrawings })
+const frameOf = async ($: EngineInterface, site: Site): Promise<Frame> => ({ ...site, theme: await themeNow($), actions: actionsOf($) })
 
 // What the hub is drawn from (view.ts), read where `$` is. A clock that cannot be read costs the running times
 // their exactness, never the hub.
@@ -130,7 +132,7 @@ async function partsOf($: EngineInterface): Promise<Parts> {
   // hud-pro says when its Usage pane hosts the other meter mods; nobody saying so means nobody hosts.
   const host = await $.state.get({ plugin: 'hud-pro', key: 'host' }).catch(() => ({ value: false }))
 
-  return { market: await marketSoon(diskOf($)), cards, layout, isEditing, unanswered: await read($, unansweredAtom), now: await $.clock.now().catch(() => Date.now()), isUsageHosting: host.value === true, hasUpdate: (await read($, updatesAtom))?.hasNew === true }
+  return { market: await marketSoon(diskOf($)), cards, layout, isEditing, unanswered: await read($, unansweredAtom), now: await $.clock.now().catch(() => Date.now()), isUsageHosting: host.value === true, hasUpdate: (await read($, updatesAtom))?.hasNew === true, isUpkeepOpen: await read($, upkeepAtom) }
 }
 
 type On = Parameters<Register>[0]
@@ -290,8 +292,8 @@ async function catalogPage($: EngineInterface, e: any) {
 // The desktop only: the terminal keeps its footer as the engine draws it, and /modz.
 function footerHooks(on: On): void {
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
-    if (e.surface !== 'desktop') return next(e)
-    const onPress = () => void toggleHub(swapOf($)).catch(cause => $.ui.log(`modz: the footer toggle failed: ${String(cause)}`, { to: 'debug' }))
+    if (e.surface !== 'desktop' || hasStripPanel(await $.command.list().catch(() => []))) return next(e)
+    const onPress = () => void showHub(swapOf($)).catch(cause => $.ui.log(`modz: the footer's panel button failed: ${String(cause)}`, { to: 'debug' }))
 
     return pinned(e, footerTree($.ui.resolve(e), { modes: e.props.modes, onPress }))
   })

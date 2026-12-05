@@ -154,6 +154,7 @@ const EN = {
   nowOn: (k, name) => `now on edit ${k}: ${name}`,
   diffAlt: "Change: removed and added lines",
   editsAndFiles: (edits, files) => `${count(edits, "edit", "edits")} · ${count(files, "file", "files")}`,
+  hubLastTurn: (facts) => `last turn: ${facts}`,
   byCommands: (n) => `${count(n, "command", "commands")} in this turn may have changed files; those changes cannot be replayed.`,
   explaining: "explaining",
   planStep: (index, total) => `Plan step ${index}/${total}`,
@@ -226,6 +227,7 @@ const TR = {
   nowOn: (k, name) => `şu an ${k}. düzenleme: ${name}`,
   diffAlt: "Değişiklik: silinen ve eklenen satırlar",
   editsAndFiles: (edits, files) => `${edits} düzenleme · ${files} dosya`,
+  hubLastTurn: (facts) => `son tur: ${facts}`,
   byCommands: (n) => `Bu turda ${n} komut dosyaları değiştirmiş olabilir; bu değişiklikler tekrar oynatılamaz.`,
   explaining: "açıklanıyor",
   planStep: (index, total) => `Plan adımı ${index}/${total}`,
@@ -1633,7 +1635,7 @@ const TOOLS = {
 };
 const BROWSER = ["Using the browser", "Tarayıcıyı kullanıyor"];
 const SERVERS = [
-  [/browser|chrome|playwright/i, BROWSER],
+  [/brows|chrome|playwright/i, BROWSER],
   [/computer/i, ["Using the mouse and keyboard on this computer", "Bu bilgisayarda fareyi ve klavyeyi kullanıyor"]],
   [/github/i, ["Working on GitHub", "GitHub üzerinde çalışıyor"]],
   [/context7/i, ["Reading a library’s up-to-date manual", "Bir kütüphanenin güncel kılavuzunu okuyor"]],
@@ -1650,6 +1652,12 @@ const BROWSER_ACTS = [
   [/type|fill|form_input|select/, ["Typing into the page", "Sayfaya yazı yazıyor"]],
   [/console|network|javascript|evaluate/, ["Checking how the page runs", "Sayfanın nasıl çalıştığını denetliyor"]]
 ];
+const AIMED = {
+  browserOpen: ["Opening {x} in the browser", "Tarayıcıda {x} sayfasını açıyor"],
+  browserAsk: ["Searching for “{x}” in the browser", "Tarayıcıda “{x}” arıyor"],
+  serviceOpen: ["Opening {x} through the connected “{s}” service", "Bağlı “{s}” servisiyle {x} adresini açıyor"],
+  serviceAsk: ["Searching for “{x}” through the connected “{s}” service", "Bağlı “{s}” servisiyle “{x}” arıyor"]
+};
 const OTHER = {
   service: ["Using the connected “{x}” service", "Bağlı “{x}” servisini kullanıyor"],
   tool: ["Using the “{x}” tool", "“{x}” aracını kullanıyor"],
@@ -1669,15 +1677,37 @@ function namedOf(value, as) {
     return clip(text.replace(/^select:/, "").split(",").map((name) => (name.split("__").at(-1) ?? name).replace(/_+/g, " ").trim()).join(", "));
   return clip(text);
 }
-function serviceSay(tool, lang) {
+const URL_FIELDS = ["url", "uri", "href", "page_url"];
+const ASK_FIELDS = ["query", "q", "search", "search_query"];
+const GOTO = /\bgoto\(\s*['"`]([^'"`]+)/;
+const SQL = /^\s*(select|insert|update|delete|with|create|alter|drop)\b/i;
+function aimOf(fields) {
+  const texts = Object.values(fields).filter((value) => typeof value === "string");
+  const url = URL_FIELDS.map((key) => fields[key]).find((value) => typeof value === "string") ?? texts.map((text) => GOTO.exec(text)?.[1]).find(Boolean);
+  const host = namedOf(url, "host").replace(/^www\./, "");
+  if (host !== "")
+    return { open: host };
+  const ask = ASK_FIELDS.map((key) => fields[key]).find((value) => typeof value === "string" && value.trim() !== "" && !SQL.test(value));
+  return typeof ask === "string" ? { ask: namedOf(ask, undefined) } : undefined;
+}
+function aimedSay(aim, server, lang) {
+  const isBrowser = server === "";
+  const entry = "open" in aim ? isBrowser ? AIMED.browserOpen : AIMED.serviceOpen : isBrowser ? AIMED.browserAsk : AIMED.serviceAsk;
+  return fill(textOf(entry, lang).replace("{s}", server), "open" in aim ? aim.open : aim.ask);
+}
+function serviceSay(tool, fields, lang) {
   const [, server = "", ...rest] = tool.split("__");
   const name = rest.join(" ");
   const known = SERVERS.find(([pattern]) => pattern.test(server))?.[1];
+  const aim = aimOf(fields);
+  const act = BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1];
   if (known === BROWSER)
-    return textOf(BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1] ?? BROWSER, lang);
+    return aim !== undefined && (act === undefined || act === BROWSER_ACTS[0]?.[1]) ? aimedSay(aim, "", lang) : textOf(act ?? BROWSER, lang);
   if (known !== undefined)
     return textOf(known, lang);
   const isId = /^[0-9a-f-]{20,}$/i.test(server);
+  if (aim !== undefined)
+    return aimedSay(aim, (isId ? name : server).replace(/[_-]+/g, " "), lang);
   return fill(textOf(isId ? OTHER.tool : OTHER.service, lang), clip((isId ? name : server).replace(/[_-]+/g, " ")));
 }
 function plainCall(tool, input, lang) {
@@ -1687,7 +1717,7 @@ function plainCall(tool, input, lang) {
     return command.trim() === "" ? textOf(OTHER.command, lang) : plainShell(command, lang);
   }
   if (tool.startsWith("mcp__"))
-    return serviceSay(tool, lang);
+    return serviceSay(tool, fields, lang);
   const known = TOOLS[tool];
   if (known === undefined)
     return fill(textOf(OTHER.tool, lang), clip(tool));
@@ -1696,6 +1726,16 @@ function plainCall(tool, input, lang) {
   const template = textOf(entry, lang);
   return named === "" && /(^|[^[])\{x\}/.test(template.replace(/\[[^\]]*\]/g, "")) ? fill(textOf(OTHER.tool, lang), tool) : fill(template, named);
 }
+[
+  ...Object.values(TOOLS).map(([entry]) => entry),
+  ...SERVERS.map(([, entry]) => entry),
+  ...BROWSER_ACTS.map(([, entry]) => entry),
+  ...Object.values(AIMED),
+  ...Object.values(OTHER),
+  ...Object.values(COMMANDS),
+  ...Object.values(FAMILIES).flatMap((family) => [family.rest, ...Object.values(family.sub)]),
+  ...Object.entries(SHELL).filter(([name]) => name !== "then" && name !== "more").map(([, entry]) => entry)
+];
 
 const NARROW = "iljtf.,:;|!'` ()[]";
 const WIDE = "mwMW@%";
@@ -2002,7 +2042,7 @@ const HUB_PANE = "replay";
 function hubOf(replay) {
   if (replay === null || replay.steps.length === 0)
     return { detail: "", tone: "idle" };
-  return { detail: editFacts(replay.steps).title, tone: "ok" };
+  return { detail: words().hubLastTurn(editFacts(replay.steps).title), tone: "ok" };
 }
 function isOpenFor(value, pane) {
   return typeof value === "object" && value !== null && value.pane === pane;
@@ -2719,41 +2759,9 @@ function sessionRowSvg(row, look) {
   return { source, height: ROW_H, alt: [tag, title, meta].filter(Boolean).join(". ") };
 }
 
-const BLANK = "ㅤ";
-const BUTTON_PX = 28;
-const RUN_CELLS = 220;
-const RUN = BLANK.repeat(RUN_CELLS);
-const LINE_COLS = 320;
-function PressCover(ui, o) {
-  const { Box, Button } = ui;
-  const lines = Math.max(1, Math.floor(o.height / (BUTTON_PX * 2)));
-  const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
-  return h(Box, {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: "column",
-    justifyContent: "center",
-    overflow: "hidden"
-  }, Array.from({ length: lines }, (_, i) => h(Box, {
-    key: `${o.key}~line${i}`,
-    flexDirection: "row",
-    width: LINE_COLS,
-    marginLeft: -1,
-    flexShrink: 0
-  }, h(Button, {
-    key: i === 0 ? o.key : `${o.key}~${i}`,
-    label: RUN,
-    plain: true,
-    ...i === 0 ? hotkey : {},
-    onPress: o.onPress
-  }))));
-}
 const STILL = "<style>*{animation:none!important;transition:none!important}</style>";
 const stillSource = (source) => source.replace(/<\/svg>\s*$/, `${STILL}</svg>`);
-function stillSvg(ui, drawing) {
+function still(ui, drawing) {
   if (drawing.type !== "Svg")
     return drawing;
   const { Svg } = ui;
@@ -2766,17 +2774,20 @@ function stillSvg(ui, drawing) {
     height
   });
 }
-const FALLBACK_PX = 52;
-const FALLBACK_WIDTH_PX = 360;
-function PressRow(ui, o) {
-  const { Box } = ui;
-  const props = o.drawing.type === "Svg" ? o.drawing.props : {};
-  const width = props.width ?? FALLBACK_WIDTH_PX;
-  const height = props.height ?? FALLBACK_PX;
+function PictureRow(ui, o) {
+  const { Box, Button } = ui;
+  const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
   return h(Box, {
     key: o.box,
-    alignSelf: "flex-start"
-  }, stillSvg(ui, o.drawing), PressCover(ui, { key: o.key, width, height, hotkey: o.hotkey, onPress: o.onPress }));
+    flexDirection: "column",
+    alignItems: "flex-start"
+  }, still(ui, o.drawing), h(Button, {
+    key: o.key,
+    label: o.label,
+    plain: true,
+    ...hotkey,
+    onPress: o.onPress
+  }));
 }
 
 const HOTKEYS = 9;
@@ -2867,7 +2878,7 @@ function desktopRow(ui, row, at) {
       key: row.key,
       alignSelf: "flex-start"
     }, drawing);
-  return PressRow(ui, { box: row.key, key: `${row.key}-open`, onPress: row.button.onPress, drawing });
+  return PictureRow(ui, { box: row.key, key: `${row.key}-open`, label: row.button.label, onPress: row.button.onPress, drawing });
 }
 function desktopList(ui, body, site) {
   const { Box, Svg } = ui;

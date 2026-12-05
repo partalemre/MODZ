@@ -62,6 +62,8 @@ for (const surface of SURFACES) {
     expect(await pane.find({ key: 'tb-filter-e2e' })).toBeUndefined()
     expect(await pane.find({ key: 'tb-filter-typecheck' })).toBeUndefined()
     expect(await pane.find({ key: 'tb-open-0' })).toBeDefined()
+    // No press relies on a blank label: a blank one is a 28 px box at the row's edge in the app (kit/press.tsx).
+    for (const b of await pane.findAll({ type: 'Button' })) expect(String(b.props.label)).not.toMatch(/^[\sㅤ⠀]*$/)
     await pane.press({ key: 'tb-filter-lint' })
     expect(await pane.find({ key: 'tb-open-0' })).toBeUndefined()
     expect(await pane.find({ key: 'tb-open-1' })).toBeDefined()

@@ -27,7 +27,7 @@ export const closeQuietly = ($: EngineInterface, id: string) =>
 // Puts one of the hub's own pages (the hub, its catalog, a side page) in the one pane: the stage names it first, so
 // the pane's first draw is already the right page, then the pane comes up. Nothing else opens, so the panel never
 // lists two panes; a separate pane of the hub's own still up (a tab kept from an older engine) closes.
-// The footer toggle opens it without the keyboard (footer.tsx): the composer keeps it.
+// The footer's panel button opens it without the keyboard (footer.tsx): the composer keeps it.
 export async function show($: EngineInterface, pane: string, isFocused = true): Promise<void> {
   hubKept.isHeld = true
   if (pane === HUB_PANE) hubDrawings.reset()

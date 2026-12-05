@@ -1,5 +1,5 @@
 import { paneMotion } from './kit/moving'
-import { PressRow } from './kit/press'
+import { PictureRow } from './kit/press'
 import type { MoveOpts } from './kit/moving'
 import type { MetaMap } from './meta'
 import { diffstatSvg, headSvg, rowFits, rowSvg } from './pane-svg'
@@ -130,7 +130,7 @@ function timeline(ui: Ui, view: CheckpointView, opts: PaneOpts) {
         const drawing = rowPicture(ui, { frame, spec, isStacked, ref: entry.ref })
 
         // Keyed by the checkpoint, not its place: a press played again after a wake lands on the same one.
-        return PressRow(ui, { box: `cp-row-${entry.ref}`, key: `cp-undo-${entry.ref}`, drawing, onPress: () => opts.actions.onUndo(entry) })
+        return PictureRow(ui, { box: `cp-row-${entry.ref}`, key: `cp-undo-${entry.ref}`, label: words().undo, drawing, onPress: () => opts.actions.onUndo(entry) })
       })}
     </Box>
   )

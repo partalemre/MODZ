@@ -24,4 +24,6 @@ test('what came back is one line: its first line, how much more, and a search th
   expect(resultLine({ tool: 'Bash' }, 'tr')).toBe('')
   expect(resultLine({ tool: 'Read', output: 'file text' }, 'tr')).toBe('')
   expect(resultLine({ tool: 'Bash', output: 'x'.repeat(400) }, 'en').length).toBeLessThan(120)
+  // The desktop wraps the line whole.
+  expect(resultLine({ tool: 'Bash', output: 'x'.repeat(400) }, 'en', { isWhole: true })).toBe(`→ ${'x'.repeat(400)}`)
 })

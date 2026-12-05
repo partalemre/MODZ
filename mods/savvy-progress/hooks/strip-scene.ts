@@ -7,8 +7,8 @@ import { t } from './i18n'
 import { lookOf } from './identity'
 import { HOME_LOOK } from './mood-svg'
 import { groundLine, groundY, landOf, SCENE_H } from './strip-land'
-import { MATE_W, mateSvg, mateX, ownBubble, ownRoom } from './strip-mate'
-import { SCENE_CSS, strollCss, walkInCss } from './strip-motion'
+import { mateSvg, mateX, ownBubble, ownRoom } from './strip-mate'
+import { SCENE_CSS, walkInCss } from './strip-motion'
 import type { Talk } from './strip-team'
 import type { Sky } from './sun'
 import { FONT, paneSvg } from './theme'
@@ -16,8 +16,8 @@ import { costumeOf } from './tiers'
 
 // The strip's scene: a small world (strip-land.ts) with the plan as a path of stones in its ground, the session's
 // crab standing at the step under way. Helper agents stand on their own rows of the conversation (row-crab.ts). Nothing dashes about: the crab works
-// in place (a thought bubble says what kind of work), walks one stretch over the hills when the plan moves on,
-// and strolls with long rests when idle. The scene is drawn in a frame (an interactive Svg), so its loops run on
+// in place (a thought bubble says what kind of work) and walks one stretch over the hills when the plan moves on;
+// idle, it stays put. The scene is drawn in a frame (an interactive Svg), so its loops run on
 // while its source stays the same: nothing that ticks (cost, time) is drawn here.
 
 export { SCENE_H } from './strip-land'
@@ -29,7 +29,6 @@ const PATH_LIFT = 8
 const GRID = { w: 30, feet: 26 }
 const LEAD_SCALE = 1.3
 const LEAD_W = GRID.w * LEAD_SCALE
-const AMBLE_MAX = 240
 // Past this many steps the stones would touch: the path alone tells how far the plan is.
 const STONES_MAX = 24
 const PIPS = { shown: 4, size: 3, step: 4.5, y: 6.5 }
@@ -123,21 +122,20 @@ const RESTING: Record<CrabMood, string> = { sleeping: SNOOZE, working: bubble(TH
 // Legs step only where the work is hands-on; reading, thinking and leading agents breathe.
 export const IS_BUSY: Record<Kind, boolean> = { read: false, run: true, edit: true, agent: false, other: false }
 
-type Lead = { body: string; extra: string; title: string; breath: string; canAmble: boolean }
+type Lead = { body: string; extra: string; title: string; breath: string }
 
 // The session's own crab: at work in its costume, or resting in its mood.
 function leadOf(spec: SceneSpec, isWalkingIn: boolean): Lead {
   const main = spec.crew.find(a => a.isMain === true)
   if (main === undefined) {
-    const isAwake = spec.mood === 'happy' || spec.mood === 'worried'
     const body = crab(0, -GRID.feet * LEAD_SCALE, { costume: 'other', look: HOME_LOOK, mood: spec.mood, isWalking: isWalkingIn, scale: LEAD_SCALE })
 
-    return { body, extra: RESTING[spec.mood], title: `${t().mainName} · ${t().stripResting[spec.mood]}`, breath: spec.mood === 'sleeping' ? 'sl' : 'br', canAmble: isAwake && spec.steps.length === 0 }
+    return { body, extra: RESTING[spec.mood], title: `${t().mainName} · ${t().stripResting[spec.mood]}`, breath: spec.mood === 'sleeping' ? 'sl' : 'br' }
   }
   const kind = kindOf(main.lastTool ?? '')
   const body = crab(0, -GRID.feet * LEAD_SCALE, { costume: costumeOf(main), look: lookOf(main), isWalking: IS_BUSY[kind] || isWalkingIn, scale: LEAD_SCALE })
 
-  return { body, extra: bubble(THOUGHT[kind]), title: `${t().mainName} · ${main.lastPlain || t().stripDoing[kind]}`, breath: IS_BUSY[kind] ? '' : 'br', canAmble: false }
+  return { body, extra: bubble(THOUGHT[kind]), title: `${t().mainName} · ${main.lastPlain || t().stripDoing[kind]}`, breath: IS_BUSY[kind] ? '' : 'br' }
 }
 
 const TIP = { h: 18, size: 10.5, pad: 7, max: 40, gap: 6 }
@@ -157,15 +155,6 @@ const standing = (x: number, w: number, body: string): string => `<g transform="
 // The owner's own line starts this far into his crab, right of its thought bubble.
 const OWN_FROM = 22
 
-// With a teammate there, the crab strolls only up to them, and stands still while a line is said between them.
-const strollOf = (spec: SceneSpec, lay: Layout, mate: number | undefined): number => {
-  const isTalking = spec.talk !== undefined && (spec.talk.said !== null || spec.talk.mine !== null)
-  if (isTalking) return 0
-  const reach = mate === undefined ? lay.x1 - lay.x0 : mate - MATE_W - LEAD_W - lay.stand
-
-  return Math.min(AMBLE_MAX, reach)
-}
-
 // Each motion gets its own group: a CSS transform would replace a group's own `transform` attribute.
 function leadSvg(spec: SceneSpec, lay: Layout, mate: number | undefined): string {
   const isWalkingIn = spec.from !== undefined && Math.round(spec.from) !== lay.stand
@@ -176,10 +165,7 @@ function leadSvg(spec: SceneSpec, lay: Layout, mate: number | undefined): string
   const room = ownRoom({ from: lay.stand - LEAD_W / 2 + OWN_FROM, mate, width: spec.width })
   const own = mine === null ? '' : ownBubble(mine, { from: OWN_FROM, top: -GRID.feet * LEAD_SCALE, maxW: room })
   const who = `<g class="who"><g class="lift"><g class="${lead.breath}">${lead.body}</g>${lead.extra}${own}</g>${said}</g>`
-  const distance = strollOf(spec, lay, mate)
-  const stroll = lead.canAmble && distance > 0 ? strollCss(lay.stand, distance) : ''
-  const amble = stroll === '' ? who : `${stroll}<g class="amble">${who}</g>`
-  const walk = isWalkingIn && spec.from !== undefined ? `${walkInCss(spec.from, lay.stand)}<g class="walkin">${amble}</g>` : amble
+  const walk = isWalkingIn && spec.from !== undefined ? `${walkInCss(spec.from, lay.stand)}<g class="walkin">${who}</g>` : who
 
   return standing(lay.stand, LEAD_W, walk)
 }

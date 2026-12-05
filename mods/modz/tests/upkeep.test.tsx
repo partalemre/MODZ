@@ -73,7 +73,7 @@ test('dead weight is what nobody used in a month: a plugin whole, a skill by its
     ],
   })
   setLang('tr')
-  expect(weightCard(weights!, 1)).toMatchObject({ pane: 'modz-weight', detail: '3 kullanılmıyor · ~740 token', tone: 'idle' })
+  expect(weightCard(weights!, 1)).toMatchObject({ pane: 'modz-weight', detail: '3 eklenti ve beceri kullanılmıyor · her sohbette ~740 token', tone: 'idle' })
 })
 
 test('with no use counts to read, or no skills listed yet, nothing is weighed', () => {
@@ -113,8 +113,10 @@ test('the hub fills both rows as the session starts, and asks the engine about f
   await settle($)
 
   expect(logged).toEqual([])
+  // The hub's own upkeep rows wait in a folded section, read once it is opened.
+  await hub.press({ key: 'fold-upkeep' })
   expect(await texts(hub)).toContain('1 giriş bekliyor')
-  expect(await texts(hub)).toContain('1 kullanılmıyor · ~2,1 bin token')
+  expect(await texts(hub)).toContain('1 eklenti ve beceri kullanılmıyor · her sohbette ~2,1 bin token')
   expect(asked).toEqual([])
 
   await hub.press({ key: 'open-modz-links' })

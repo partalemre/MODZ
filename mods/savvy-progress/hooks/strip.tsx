@@ -2,13 +2,13 @@ import type { AgentRun, CrabMood } from '../types'
 import { fmtCost, fmtTokens } from './format'
 import { t } from './i18n'
 import { lookOf } from './identity'
-import { PressCover } from './kit/press'
 import { FIVE_HOUR, runwayOf, SEVEN_DAY, whenText } from './runway'
 import type { Runway } from './runway'
-import { CHIP_H } from './strip-chips'
-import type { Chip } from './strip-chips'
-import { drawingOf, fitRow } from './strip-fit'
+import { FACT_GAP, PX_PER_CELL } from './strip-chips'
+import type { Tone } from './strip-chips'
+import { fitRow } from './strip-fit'
 import type { Slot } from './strip-fit'
+import { factsRow, PANEL, planLine, planWords } from './strip-row'
 import { layoutOf, SCENE_H, sceneSvg } from './strip-scene'
 import type { Step } from './strip-scene'
 import { talkOf, teamArt, teamFrom } from './strip-team'
@@ -21,9 +21,10 @@ import { skyOf } from './sun'
 import type { Place } from './sun'
 import type { Weather } from './weather'
 
-// The session strip above the prompt (desktop): a living scene over a row of chips. The scene shows the plan as
-// a path and the crabs at work; the chips say the session's numbers, and each is a way in to the pane that tells
-// the rest: the plan's steps, the Usage pane, the Agents pane, the modz hub.
+// The session strip above the prompt (desktop): a living scene, the plan's step in words, and a row of facts. The
+// scene shows the plan as a path and the crab at work; the words say where the plan is and the session's numbers,
+// each fact's name a way in to the pane that tells the rest (the plan's steps, the Usage pane, the Agents pane); the
+// row ends with the way to the modz panel.
 
 // What the strip asks of the engine; band.tsx builds it, since `$` is followed only inside the file that got it.
 export type StripIo = {
@@ -57,15 +58,15 @@ type Ui = Record<string, any>
 
 // Measured on the desktop (2026-11-14): 93 reported columns in an 823 px slot, 8.85 px each; a hair under, so the
 // strip never runs past its card.
-const PX_PER_COL = 8.8
+const PX_PER_COL = PX_PER_CELL
 const DEFAULT_COLS = 100
 const FULL = 100
+const WARN_AT = 70
+const DANGER_AT = 90
 // The hub's pane keys (each mod's hub.ts) and the command that opens the same pane where the hub is off.
 const PLAN_PANE = 'plan'
 const USAGE_PANE = 'usage'
 const TEAM_PANE = 'transceiver'
-// The way to the hub, which the row keeps whole at its right end.
-const HUB_CHIP = 'modz'
 const COMMAND: Readonly<Record<string, { command: string; args?: string }>> = { [PLAN_PANE]: { command: 'steps' }, [USAGE_PANE]: { command: 'hud', args: 'full' }, [TEAM_PANE]: { command: 'transceiver' } }
 // The teammate fits in the room the others leave (strip-fit.ts); of them, only the 5-hour allowance, ranked the same,
 // gives way to it.
@@ -113,32 +114,30 @@ type Presses = { open: (pane: string) => () => unknown; onAgents: () => unknown;
 // Finished turns' time plus the turn under way, so the time moves while Claude works, not only after.
 const busyOf = (tally: Tally, now: number): number => tally.busyMs + (tally.turnAt ? Math.max(0, now - tally.turnAt) : 0)
 
-function planSlot(facts: Facts, presses: Presses): Slot[] {
-  if (facts.steps.length === 0) return []
-  const total = facts.steps.length
-  const at = facts.steps.findIndex(step => step.status === 'in_progress')
-  const index = at === -1 ? facts.steps.findIndex(step => step.status !== 'completed') : at
-  const current = facts.steps[index]
-  // The number is the step shown beside it ("2/6" next to step 2's title), as the agents' rows count it; done, all of them.
-  const base = { id: 'plan', label: t().stripPlan, value: `${current === undefined ? total : index + 1}/${total}`, widest: `${total}/${total}` }
-  const chip: Chip = current === undefined ? { ...base, note: t().stripPlanDone, tone: 'ok' } : { ...base, note: current.subject }
-
-  return [{ chip, rank: 0, isNoteKept: true, press: presses.open(PLAN_PANE) }]
+const limitTone = (run: Runway): Tone | undefined => {
+  if (run.percent >= DANGER_AT) return 'danger'
+  return run.percent >= WARN_AT || run.endsAt !== null ? 'warn' : undefined
 }
 
 function limitSlot(run: Runway, facts: Facts, presses: Presses): Slot {
   const isWeek = run.kind === SEVEN_DAY
-  const base = { id: run.kind, label: isWeek ? t().stripWeek : t().stripFive, value: t().pct(Math.round(run.percent)), widest: widest().percent, meter: run.percent }
-  const rank = isWeek ? 2 : 5
+  const tone = limitTone(run)
+  const base = { id: run.kind, label: isWeek ? t().stripWeek : t().stripFive, value: t().stripUsed(Math.round(run.percent)), widest: t().stripUsed(FULL), ...(tone === undefined ? {} : { tone }) }
+  // The week's allowance is what a person most needs to see; the 5-hour one ranks with the teammate.
+  const rank = isWeek ? 1 : TEAM_RANK
   const press = presses.open(USAGE_PANE)
-  if (run.percent >= FULL) return { chip: { ...base, note: t().stripFull, tone: 'danger' }, rank, isNoteKept: true, press }
-  if (run.endsAt === null) return { chip: base, rank, press }
+  // When it starts over; a used-up allowance or a forecast run-out keeps its note, a plain reset time goes first.
+  const resets = run.resetsAt === null ? '' : t().stripResets(whenText(run.resetsAt, facts.now))
+  // "%100 kullanıldı" already says it is used up: what is left to say is when it comes back.
+  // On a tight row the note leaves before the fact: the percent alone still says it is used up.
+  if (run.percent >= FULL) return { chip: { ...base, note: resets || t().stripFull }, rank, isNoteKept: resets === '', press }
+  if (run.endsAt !== null) return { chip: { ...base, note: t().stripRunsOut(whenText(run.endsAt, facts.now)) }, rank, isNoteKept: true, press }
 
-  return { chip: { ...base, note: t().stripRunsOut(whenText(run.endsAt, facts.now)), tone: 'warn' }, rank, isNoteKept: true, press }
+  return resets === '' ? { chip: base, rank, press } : { chip: { ...base, note: resets }, rank, press }
 }
 
-// The longest reading each live value can show: its chip is that wide from the start, so the row holds still.
-const widest = () => ({ cost: fmtCost(8888.8), tokens: fmtTokens(888_800_000), time: spanText(3_599_000), percent: t().pct(100) })
+// The longest reading each live value can show: its fact is that wide from the start, so the row holds still.
+const widest = () => ({ cost: fmtCost(8888.8), tokens: fmtTokens(888_800_000), time: spanText(3_599_000) })
 
 function slotsOf(facts: Facts, presses: Presses): Slot[] {
   const helpers = facts.crew.filter(a => a.isMain !== true).length
@@ -148,13 +147,12 @@ function slotsOf(facts: Facts, presses: Presses): Slot[] {
   const room = widest()
 
   return [
-    ...planSlot(facts, presses),
-    { chip: { id: 'cost', label: t().stripCost, value: fmtCost(facts.cost), widest: room.cost }, rank: 1, press: usage },
-    { chip: { id: 'tokens', label: t().stripTokens, value: fmtTokens(counted.tokens), widest: room.tokens }, rank: 3, press: usage },
-    { chip: { id: 'time', label: t().stripTime, value: spanText(busyOf(counted, facts.now)), widest: room.time, ...(helpers > 0 ? { note: t().crewAtWork(helpers) } : {}) }, rank: 4, press: presses.onAgents },
     ...windows.map(run => limitSlot(run, facts, presses)),
+    { chip: { id: 'cost', label: t().stripCost, value: fmtCost(facts.cost), widest: room.cost }, rank: 2, press: usage },
+    { chip: { id: 'time', label: t().stripTime, value: spanText(busyOf(counted, facts.now)), widest: room.time, ...(helpers > 0 ? { note: t().stripHelpers(helpers) } : {}) }, rank: 3, press: presses.onAgents },
+    { chip: { id: 'tokens', label: t().stripTokens, value: fmtTokens(counted.tokens), widest: room.tokens }, rank: 4, press: usage },
     ...(facts.team === null ? [] : [{ chip: { id: 'team', label: '', value: '' }, rank: TEAM_RANK, press: presses.open(TEAM_PANE), art: teamArt(facts.team, facts.now) }]),
-    ...(presses.onHub === null ? [] : [{ chip: { id: HUB_CHIP, label: '', value: 'modz', isWordmark: true }, rank: 0, press: presses.onHub }]),
+    ...(presses.onHub === null ? [] : [{ chip: { id: PANEL, label: t().stripPanel, value: '' }, rank: 0, press: presses.onHub }]),
   ]
 }
 
@@ -189,7 +187,7 @@ function walkFrom(x: number, now: number): number | undefined {
 }
 
 function pressesOf(io: StripIo, facts: Facts): Presses {
-  const failed = (cause: unknown) => io.log(`a strip chip could not open its pane: ${String(cause)}`)
+  const failed = (cause: unknown) => io.log(`a strip fact could not open its pane: ${String(cause)}`)
   // With the hub on, it opens the pane in its one panel (modz hears `home`); else the pane's own command does.
   const viaHub = (pane?: string) => async () => io.home(pane === undefined ? { at: await io.now() } : { at: await io.now(), pane }).catch(failed)
   const viaCommand = (pane: string) => () => {
@@ -203,42 +201,18 @@ function pressesOf(io: StripIo, facts: Facts): Presses {
 
 /** The strip in words, for a surface that draws no Svg. */
 function stripText(facts: Facts): string {
-  const done = facts.steps.filter(step => step.status === 'completed').length
+  const plan = planWords(facts.steps)
   const week = facts.limits.find(run => run.kind === SEVEN_DAY)
 
   return [
-    facts.steps.length === 0 ? '' : `${t().stripPlan} ${done}/${facts.steps.length}`,
+    plan === null ? '' : `${t().stripPlan}: ${plan.at}`,
     `${t().stripCost} ${fmtCost(facts.cost)}`,
     `${t().stripTokens} ${fmtTokens(facts.tally.tokens)}`,
     `${t().stripTime} ${spanText(busyOf(facts.tally, facts.now))}`,
-    week === undefined ? '' : `${t().stripWeek} ${t().pct(Math.round(week.percent))}`,
+    week === undefined ? '' : `${t().stripWeek} ${t().stripUsed(Math.round(week.percent))}`,
   ]
     .filter(Boolean)
     .join(' · ')
-}
-
-// A chip and its press: the kit's cover over the whole chip, so every point of it lights and takes the click. The
-// cover's label is one fixed run (kit/press.tsx): a button counted from the chip's width would change with live
-// numbers, and a desktop that wakes a sleeping engine plays a press again only on a button with the same label.
-function chipPress(ui: Ui, slot: Slot, maxW: number) {
-  const { Box, Svg } = ui
-  const drawing = drawingOf(slot, maxW)
-  const { id } = slot.chip
-
-  return (
-    <Box key={`savvy-chip-${id}`} flexShrink={0} alignSelf="flex-start">
-      <Svg key={`savvy-chip-pic-${id}`} source={drawing.source} alt={drawing.alt} width={drawing.width} height={CHIP_H} />
-      {PressCover(ui, { key: `savvy-chip-press-${id}`, width: drawing.width, height: CHIP_H, onPress: slot.press })}
-    </Box>
-  )
-}
-
-// The people (the teammate) and the way to the hub sit at the row's right end, so the row ends where the scene does;
-// with neither, the last chip does.
-function springAt(row: readonly { slot: Slot }[], hasHub: boolean): number {
-  const team = row.findIndex(({ slot }) => slot.art !== undefined)
-  if (team > 0) return team
-  return hasHub ? row.length : row.length - 1
 }
 
 export type StripSite = { isDesktop: boolean; cols: number }
@@ -266,24 +240,16 @@ export async function stripOf(io: StripIo, ui: Ui, site: StripSite) {
   // The strip is the session's own: its helpers stand on their rows of the conversation (row-crab.ts).
   const talk = facts.team === null ? {} : { talk: talkOf(facts.team, facts.now) }
   const scene = sceneSvg({ width, crew: facts.crew.filter(a => a.isMain === true), mood: facts.mood, steps: facts.steps, sky, ...(from === undefined ? {} : { from }), ...talk })
-  const fitted = fitRow(slotsOf(facts, pressesOf(io, facts)), width)
-  const hub = fitted.find(({ slot }) => slot.chip.id === HUB_CHIP)
-  const row = fitted.filter(one => one !== hub)
-  await sayShown(io, facts.team !== null && row.some(({ slot }) => slot.art !== undefined) ? facts.team.roomId : null)
-  const at = springAt(row, hub !== undefined)
-  const chips = row.flatMap(({ slot, maxW }, i) => [...(i > 0 && i === at ? [<Box key="savvy-chip-spring" flexGrow={1} />] : []), chipPress(ui, slot, maxW)])
+  const presses = pressesOf(io, facts)
+  // The spring between the facts and the right end takes one gap of its own.
+  const row = fitRow(slotsOf(facts, presses), width - FACT_GAP)
+  await sayShown(io, facts.team !== null && row.some(slot => slot.art !== undefined) ? facts.team.roomId : null)
 
   return (
     <Box key="savvy-strip" flexDirection="column">
       <Svg key="savvy-scene" source={scene.source} alt={scene.alt} width={width} height={SCENE_H} isInteractive />
-      <Box key="savvy-chips" flexDirection="row">
-        {/* Should the engine's columns run wider than the slot, these chips are clipped; the way to the hub never is. */}
-        <Box key="savvy-chips-fit" flexDirection="row" flexGrow={1} flexShrink={1} minWidth={0} overflow="hidden">
-          {chips}
-          {at === row.length ? <Box key="savvy-chip-spring" flexGrow={1} /> : null}
-        </Box>
-        {hub === undefined ? null : chipPress(ui, hub.slot, hub.maxW)}
-      </Box>
+      {planLine(ui, facts.steps, presses.open(PLAN_PANE))}
+      {factsRow(ui, row)}
     </Box>
   )
 }

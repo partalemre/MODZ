@@ -1,15 +1,12 @@
 import type { ThemeKey } from 'claude-code'
 
 import type { AgentRun, ToolEvent, TouchedFile } from '../types'
-import { NOW_H, filesSvg, nowSvg } from './detail-svg'
 import { shortPath } from './format'
 import { KIND_GLYPH, kindOf } from './history'
 import type { Kind } from './history'
 import { upper } from './lang'
 import { filesMarkdown, logButton, logTree } from './log'
 import { t } from './i18n'
-import { MIX_H, mixSvg } from './metrics-svg'
-import type { MixPart } from './metrics-svg'
 import { agoOf, nowOf } from './now'
 import type { NowView } from './now'
 import { picture } from './pane-motion'
@@ -29,14 +26,17 @@ const NOW_KEY: Record<NowView['state'], ThemeKey> = { call: 'claude', thinking: 
 
 const capital = (s: string): string => upper(s.charAt(0)) + s.slice(1)
 
-// The terminal's "now": the verb in its state's colour with its span, the call itself beneath.
-function nowText(ui: Ui, now: NowView) {
+// Words wrap to the column on the desktop; the terminal keeps one line each.
+const wrapOf = (ctx: RowContext): string => (ctx.isDesktop ? 'wrap' : 'truncate-end')
+
+// The "now": the verb in its state's colour with its span, the call itself beneath.
+function nowText(ui: Ui, now: NowView, ctx: RowContext) {
   const { Box, Text } = ui
   const key = NOW_KEY[now.state]
   const glyph = now.state === 'call' ? KIND_GLYPH[now.kind] : '●'
   return (
     <Box flexDirection="column">
-      <Text wrap="truncate-end">
+      <Text wrap={wrapOf(ctx)}>
         <Text color={key}>{`${glyph} `}</Text>
         <Text bold color={key}>{capital(now.verb)}</Text>
         {now.span ? <Text dimColor>{` · ${now.span}`}</Text> : null}
@@ -45,19 +45,12 @@ function nowText(ui: Ui, now: NowView) {
         <Box flexDirection="row" columnGap={1} paddingLeft={2}>
           <Text bold>{now.tool}</Text>
           <Box flexShrink={1}>
-            <Text dimColor wrap={now.isPath ? 'truncate-start' : 'truncate-end'}>{now.target}</Text>
+            <Text dimColor wrap={ctx.isDesktop ? 'wrap' : now.isPath ? 'truncate-start' : 'truncate-end'}>{now.target}</Text>
           </Box>
         </Box>
       ) : null}
     </Box>
   )
-}
-
-// The desktop draws the call and sets its span ("12 sn") as native text by the heading, so the drawing holds still
-// while the seconds count.
-function deskNow(ui: Ui, a: AgentRun, now: NowView, ctx: RowContext) {
-  const alt = [now.verb, now.span, now.tool, now.target].filter(Boolean).join(' · ')
-  return picture(ui, { key: 'now', at: `now-${a.id}`, pic: { source: nowSvg(ctx.inner, now), alt, width: ctx.inner, height: NOW_H } })
 }
 
 export function nowTree(ui: Ui, a: AgentRun, ctx: RowContext) {
@@ -68,9 +61,9 @@ export function nowTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const heading = <Text bold>{a.status === 'running' ? s.current : s.lastStep}</Text>
   return (
     <Box flexDirection="column" rowGap={ctx.isDesktop ? 1 : 0}>
-      {ctx.isDesktop && now.span ? <Box flexDirection="row" justifyContent="space-between" columnGap={1}>{heading}<Text dimColor>{now.span}</Text></Box> : heading}
-      {ctx.isDesktop ? deskNow(ui, a, now, ctx) : nowText(ui, now)}
-      {steps ? <Text dimColor wrap="truncate-end">{`${s.tasks} ${steps}`}</Text> : null}
+      {heading}
+      {nowText(ui, now, ctx)}
+      {steps ? <Text dimColor wrap={wrapOf(ctx)}>{`${s.tasks} ${steps}`}</Text> : null}
     </Box>
   )
 }
@@ -100,7 +93,7 @@ function eventTree(ui: Ui, e: ToolEvent, ctx: EventContext) {
     <Box key={`ev-${ctx.index}`} flexDirection="row" alignItems="center" columnGap={1}>
       <Text dimColor>{KIND_GLYPH[kind]}</Text>
       <Box flexGrow={1} flexShrink={1}>
-        <Text wrap="truncate-end">
+        <Text wrap={wrapOf(ctx)}>
           {said ? <Text>{said}</Text> : <Text bold>{e.tool}</Text>}
           {fine ? <Text dimColor>{fine}</Text> : null}
         </Text>
@@ -113,6 +106,9 @@ function eventTree(ui: Ui, e: ToolEvent, ctx: EventContext) {
   )
 }
 
+/** How many of its calls were of each kind. */
+export type MixPart = { kind: Kind; count: number }
+
 export const mixOf = (history: ToolEvent[]): MixPart[] =>
   KIND_ORDER.map(kind => ({ kind, count: history.filter(e => kindOf(e.tool) === kind).length })).filter(p => p.count > 0)
 
@@ -120,7 +116,6 @@ function mixTree(ui: Ui, parts: MixPart[], ctx: RowContext & { id: string }) {
   const { Box, Text } = ui
   if (!parts.length) return null
   const s = t()
-  const words = parts.map(p => `${s.kinds[p.kind]} ${p.count}`).join(' · ')
   const legend = parts.map((p, i) => (
     <Text key={`k-${p.kind}`}>
       <Text dimColor>{`${KIND_GLYPH[p.kind]} `}</Text>
@@ -129,8 +124,7 @@ function mixTree(ui: Ui, parts: MixPart[], ctx: RowContext & { id: string }) {
   ))
   return (
     <Box flexDirection="column" rowGap={ctx.isDesktop ? 1 : 0}>
-      {ctx.isDesktop && picture(ui, { key: 'mix', at: `mix-${ctx.id}`, pic: { source: mixSvg(ctx.inner, parts), alt: words, width: ctx.inner, height: MIX_H } })}
-      <Text wrap="truncate-end">{legend}</Text>
+      <Text wrap={wrapOf(ctx)}>{legend}</Text>
     </Box>
   )
 }
@@ -159,18 +153,13 @@ export function historyTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   )
 }
 
-const fileWords = (f: TouchedFile): string => {
-  const s = t()
-  return [f.edits ? `${s.kinds.edit} ${f.edits}` : '', f.reads ? `${s.kinds.read} ${f.reads}` : ''].filter(Boolean).join(' · ')
-}
-
 // The terminal's file row: the glyph of what it did most to it, the path, the counts.
-function fileText(ui: Ui, f: TouchedFile) {
+function fileText(ui: Ui, f: TouchedFile, ctx: RowContext) {
   const { Text } = ui
   const kind: Kind = f.edits ? 'edit' : 'read'
   const counts = [f.edits ? `${KIND_GLYPH.edit}${f.edits}` : '', f.reads ? `${KIND_GLYPH.read}${f.reads}` : ''].filter(Boolean).join(' ')
   return (
-    <Text key={`file-${f.path}`} wrap="truncate-middle">
+    <Text key={`file-${f.path}`} wrap={ctx.isDesktop ? 'wrap' : 'truncate-middle'}>
       <Text dimColor>{`${KIND_GLYPH[kind]} `}</Text>
       <Text>{shortPath(f.path)}</Text>
       <Text dimColor>{`  ${counts}`}</Text>
@@ -186,14 +175,12 @@ export function filesTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const s = t()
   const shown = all.slice(0, FILES_SHOWN)
   const more = all.length - shown.length
-  const drawn = ctx.isDesktop ? filesSvg(ctx.inner, shown) : null
-  const alt = shown.map(f => `${f.path} (${fileWords(f)})`).join(', ')
-  // The drawing cannot be pressed, so the same files follow it as links that open them.
+  // The same files follow as links that open them.
   const links = filesMarkdown(shown.map(f => f.path))
   return (
     <Box flexDirection="column" rowGap={ctx.isDesktop ? 1 : 0}>
       <Text bold>{`${s.files} · ${all.length}`}</Text>
-      {drawn ? picture(ui, { key: 'files', at: `files-${a.id}`, pic: { source: drawn.source, alt, width: ctx.inner, height: drawn.height } }) : shown.map(f => fileText(ui, f))}
+      {shown.map(f => fileText(ui, f, ctx))}
       {ui.Markdown && links ? <ui.Markdown key={`file-links-${a.id}`} dimColor text={links} /> : null}
       {more > 0 && <Text dimColor>{s.moreFiles(more)}</Text>}
     </Box>

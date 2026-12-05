@@ -58,7 +58,7 @@ async function tellHub($: EngineInterface, command: string | null): Promise<void
   const short = command !== null && command.length > HUB_COMMAND_CHARS ? `${command.slice(0, HUB_COMMAND_CHARS)}…` : command
   const said = short === null ? { detail: '', tone: 'idle' as const } : { detail: words().hubWaiting(short), tone: 'warn' as const }
   try {
-    await $.state.set(HUB, { pane: PANE_ID, ...said, at: await $.clock.now().catch(() => Date.now()), title: 'Blast Radius', icon: 'shield', section: 'safety', isBandOnly: true })
+    await $.state.set(HUB, { pane: PANE_ID, ...said, at: await $.clock.now().catch(() => Date.now()), title: words().hubTitle, icon: 'shield', section: 'safety', isBandOnly: true })
   } catch {
     $.ui.log('blast-radius: could not tell the MODZ panel', { to: 'debug' })
   }
@@ -256,7 +256,7 @@ function dropTabSoon($: EngineInterface): void {
   $.clock.after(0, () => {
     dropStaleTab({
       isListed: async () => (await $.ui.panes()).some(pane => pane.id === PANE_ID),
-      open: rows => $.ui.open({ id: PANE_ID, title: 'Blast Radius', rows }),
+      open: rows => $.ui.open({ id: PANE_ID, title: words().hubTitle, rows }),
       close: () => $.ui.close({ id: PANE_ID }),
     }).catch(cause => $.ui.log(`blast-radius: could not drop a stale tab: ${String(cause)}`, { to: 'debug' }))
   })

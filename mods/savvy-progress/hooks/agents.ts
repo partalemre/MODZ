@@ -4,6 +4,7 @@ import { plainLang } from './i18n'
 import { nextLook } from './identity'
 import { plainCall, purposeOf } from './kit/plain'
 import { workKindOf } from './work-kind'
+import { outsideEnded, outsideOf } from './outside'
 import { costOf, tokensOf, windowOf } from './pricing'
 import type { Usage } from './pricing'
 import { MAX_RUNS } from './state'
@@ -57,14 +58,17 @@ export function movedOn(list: AgentRun[], plan: unknown, now: number): AgentRun[
 }
 
 export function addRun(list: AgentRun[], spawn: Spawn): AgentRun[] {
-  const same = list.filter(a => spawn.description && norm(a.description) === norm(spawn.description))
+  // A courier's card names its worker, so its task drops the "Sol:"/"Neon:" prefix.
+  const outside = outsideOf(spawn.description)
+  const description = outside?.task ?? spawn.description
+  const same = list.filter(a => description && norm(a.description) === norm(description))
   const run: AgentRun = {
     id: spawn.id,
     agentId: spawn.agentId,
     toolUseId: spawn.toolUseId,
     parentId: spawn.parentId,
     type: spawn.type,
-    description: spawn.description,
+    description,
     model: spawn.model,
     effort: spawn.effort,
     brief: spawn.brief?.trim() ? clip(spawn.brief.trim(), BRIEF_MAX) : undefined,
@@ -81,6 +85,7 @@ export function addRun(list: AgentRun[], spawn: Spawn): AgentRun[] {
     // A run the roster met first keeps the look it arrived with.
     look: list.find(a => a.id === spawn.id)?.look ?? nextLook(list),
     toolCount: 0,
+    outside,
   }
   return [...list.filter(a => a.id !== run.id), run].slice(-MAX_RUNS)
 }
@@ -127,6 +132,7 @@ export const endRun = (a: AgentRun, facts: EndFacts): AgentRun => {
     endReason: isAnswered ? undefined : facts.reason,
     endedAt: facts.at,
     answer: answer ?? a.answer,
+    outside: a.outside && outsideEnded(a.outside, isAnswered),
     ...(usage ? { model, tokens: tokensOf(usage), costUsd: costOf(model, usage, false) ?? 0 } : {}),
   }
 }

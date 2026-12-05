@@ -23,6 +23,7 @@ export type Trail = { steps: Step[]; more: number; flow: Array<{ kind: Kind; cou
 const HOUSEKEEPING = /^mcp__(ccd_|savvy-progress__)/
 const STEPS_SHOWN = 8
 const NAMES_SHOWN = 3
+// The terminal's one-row line; the desktop wraps names whole.
 const NAME_MAX = 28
 const NAMED_BY = ['file_path', 'notebook_path', 'pattern', 'query', 'url'] as const
 
@@ -54,7 +55,7 @@ const worst = (states: readonly StepState[]): StepState =>
 const unique = <T>(list: readonly T[]): T[] => list.filter((item, i) => list.indexOf(item) === i)
 
 // The thing a call is about, short: a file's name, a site's host, the words searched for.
-function nameOf(input: unknown): string {
+function nameOf(input: unknown, isWhole: boolean): string {
   const fields = typeof input === 'object' && input !== null ? (input as Record<string, unknown>) : {}
   const field = NAMED_BY.find(key => typeof fields[key] === 'string' && fields[key] !== '')
   if (field === undefined) return ''
@@ -62,7 +63,7 @@ function nameOf(input: unknown): string {
   if (field === 'url') return value.replace(/^\w+:\/\//, '').split('/')[0] ?? value
   const name = field === 'pattern' || field === 'query' ? `“${value}”` : value.split('/').filter(Boolean).at(-1) ?? value
 
-  return name.length > NAME_MAX ? `${name.slice(0, NAME_MAX - 1)}…` : name
+  return !isWhole && name.length > NAME_MAX ? `${name.slice(0, NAME_MAX - 1)}…` : name
 }
 
 /** The file a call reads or changes, when its input names one by its whole path. */
@@ -74,11 +75,11 @@ export function fileOf(input: unknown): StepFile | undefined {
   return { name: path.split('/').filter(Boolean).at(-1) ?? path, path }
 }
 
-const toldOf = (call: ToldCall, lang: Lang): Told => ({
+const toldOf = (call: ToldCall, lang: Lang, isWhole: boolean): Told => ({
   kind: kindOf(call.tool, call.input),
   why: purposeOf(call.input),
   said: plainCall(call.tool, call.input, lang),
-  name: nameOf(call.input),
+  name: nameOf(call.input, isWhole),
   file: fileOf(call.input),
   state: stateOf(call),
 })
@@ -119,9 +120,9 @@ function flowOf(told: readonly Told[]): Trail['flow'] {
   return flow
 }
 
-/** The steps of a run of calls in the order they were first made, and how many steps were left out. */
-export function trailOf(calls: readonly ToldCall[], lang: Lang): Trail {
-  const all = calls.filter(call => isTold(call.tool)).map(call => toldOf(call, lang))
+/** The steps of a run of calls in the order they were first made, and how many steps were left out. `isWhole`: names uncut, for the desktop, which wraps. */
+export function trailOf(calls: readonly ToldCall[], lang: Lang, isWhole = false): Trail {
+  const all = calls.filter(call => isTold(call.tool)).map(call => toldOf(call, lang, isWhole))
   const working = all.filter(told => told.kind !== 'wait')
   const told = working.length > 0 ? working : all
   const keys = unique(told.map(keyOf))

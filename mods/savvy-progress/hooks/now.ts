@@ -1,7 +1,8 @@
 import type { AgentRun, ToolEvent } from '../types'
 import { kindOf } from './history'
 import type { Kind } from './history'
-import { t } from './i18n'
+import { plainLang, t } from './i18n'
+import { doneOf } from './kit/plain'
 import { roughSpan } from './insight'
 
 // "What is it doing": the open card's first answer, worked out from the latest call alone. A call
@@ -57,8 +58,9 @@ export function nowOf(a: AgentRun, at: number): NowView {
   const verb = verbOf(a, state, kind)
   if (!last) return { state, kind, verb, tool: '', target: '', isPath: false, span: '' }
   const span = state === 'call' ? roughSpan(at - last.at) : agoOf(at - last.at)
-  // Between calls the line under "Düşünüyor" says the step it just made, in words, not the tool's name.
-  const said = state === 'call' ? undefined : last.why ?? last.plain
+  // Between calls the line under "Düşünüyor" says the step it just made, in words, not the tool's name: made, so
+  // said as done ("okudu"), never as if it still ran.
+  const said = state === 'call' ? undefined : last.why ?? (last.plain && doneOf(last.plain, plainLang()))
   if (said) return { state, kind, verb, tool: said, target: '', isPath: false, span }
   return { state, kind, verb, tool: last.tool, target, isPath: PATH.test(target), span }
 }

@@ -64,6 +64,8 @@ export type SetupOptions = {
   ask?: string[]
   /** What `session.usage` answers: cost and the usage allowances, in place of the 5-hour window at 20%. */
   usage?: { cost: { usd: number }; rateLimits: { kind: string; percentUsed: number; resetsAt?: string }[] }
+  /** What a call gives back, where it is more than "ok": a courier's Bash output, read for its worker's state. */
+  output?: (call: Record<string, unknown>) => unknown
 }
 
 // Folders are found by the end of their path, so a relative `.claude/agents` matches wherever the test runs.
@@ -108,7 +110,7 @@ export async function setup($: any, on: any, opts: SetupOptions = {}) {
   on('tool.call', (_: any, e: any) => {
     world.calls.push(e)
     if (opts.refuse?.includes(e.tool)) return { deny: 'not allowed here' }
-    return e.tool === 'TaskCreate' ? { result: { task: { id: `t${++created}`, subject: e.subject } } } : { result: 'ok' }
+    return e.tool === 'TaskCreate' ? { result: { task: { id: `t${++created}`, subject: e.subject } } } : { result: opts.output?.(e) ?? 'ok' }
   })
   on('ui.toast', (_: any, e: any) => (world.toasts.push(e.text), { value: undefined }))
   on('session.send', (_: any, e: any) => {
@@ -160,6 +162,32 @@ export const mainEnd = ($: any, reason = 'answer', turnId = 'main-1') =>
   $.turn.complete({ answer: 'ok', durationMs: 1, isAborted: reason === 'aborted', turnId, reason })
 
 export const prompt = ($: any, text: string, kind = 'composer') => $.prompt.submit({ text, wait: false, origin: { kind } })
+
+// Every word on the page in drawing order: a Text whole (its nested parts joined once), a Button's label, a
+// Markdown's text. Both surfaces draw their words as these, so both are read the same way.
+const said = (node: any): string => (typeof node === 'string' ? node : (node?.children ?? []).map(said).join(''))
+const lines = (node: any): string[] => {
+  if (!node || typeof node !== 'object') return []
+  if (node.type === 'Text') return [said(node)]
+  if (node.type === 'Button') return [node.props?.label ?? '']
+  if (node.type === 'Markdown') return [node.props?.text ?? '']
+  return (node.children ?? []).flatMap(lines)
+}
+export const pageText = async (ui: any): Promise<string> => lines(await ui.drawn()).join('\n')
+
+/** The drawn node with this key, its props and children as drawn. */
+export const drawnByKey = (node: any, key: string): any => {
+  if (!node || typeof node !== 'object') return undefined
+  if (node.props?.key === key) return node
+  for (const child of node.children ?? []) {
+    const found = drawnByKey(child, key)
+    if (found) return found
+  }
+  return undefined
+}
+
+/** A toggle's state: its label never changes, the quiet text beside it does ("▸", "▾", "▸ 11"). */
+export const toggleState = async (ui: any, key: string): Promise<string> => said(drawnByKey(await ui.drawn(), `${key}-row`)?.children?.[1])
 
 export const svgOf = async (ui: any): Promise<string> => (await ui.findAll({ type: 'Svg' })).map((s: any) => `${s.props.source}\n${s.props.alt}`).join('\n')
 

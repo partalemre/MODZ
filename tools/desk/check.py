@@ -7,7 +7,7 @@ body) and when the row is pressed a second time. A client that leaves and comes 
 press handle across a focus flip, and offer "← MODZ", whose press swaps the panel back to the hub alone. Its Svgs
 (save a pressed row's still image, kit/press.tsx) must be interactive frames that entered as it opened, say their colour scheme and keep their very sources on a
 redraw (kit/moving.ts), else the desktop rebuilds each frame and its loops restart. The band must draw a tree of its
-own too, and the prompt footer (SessionMode) the engine's labels plus a "MODZ" toggle: a press on the tree drawn before
+own too, and the prompt footer (SessionMode) the engine's labels plus a "modz panel" button: a press on the tree drawn before
 a redraw takes the hub away, the next brings it back alone. In the band only this repo's mods are held to the
 pinned-handle rule; another plugin's buttons there are named, not failed. The catalog must list another mod's slash
 commands: the engine itself enumerates them, so the hub keeps no table of its own.
@@ -79,12 +79,12 @@ def check_site(desk, inst, comp='Pane'):
 
 
 # A pressed row's buttons wear a blank Hangul-filler label (kit/press.tsx): the drawing beneath them is a plain image.
-BLANK = '\u3164'
 
 
 def is_press_row(tree):
-    """A box holding a drawing and the blank buttons of kit/press.tsx over it."""
-    return any(str(p.get('props', {}).get('label', '')).startswith(BLANK) for p in buttons(tree))
+    """A box holding a drawing and a button beside or under it (kit/press.tsx PictureRow, a hub row's icon and name):
+    the drawing is a plain still picture, the named button takes the press."""
+    return len(buttons(tree)) > 0
 
 
 def has_cover(tree):
@@ -110,6 +110,10 @@ def svgs(tree, is_pressed=False):
     return own + [svg for child in tree.get('children') or [] for svg in svgs(child, is_pressed)]
 
 
+# The tallest drawing still counted as a small mark (the hub's wordmark is 18 px).
+SMALL_PX = 32
+
+
 def check_motion(desk, inst):
     """The pane's drawings in motion: kept frames that entered, said their scheme and hold still on a redraw."""
     # A pressed row's drawing is a still image under its buttons (a frame would swallow the click): held to the
@@ -117,7 +121,8 @@ def check_motion(desk, inst):
     first, again = svgs(desk.render(inst)), svgs(desk.render(inst))
     if not first:
         return None
-    framed = [(alt, props) for alt, props, is_pressed in first if not is_pressed]
+    # A small mark (the wordmark, an icon) is a still picture by design: motion only when a state changes.
+    framed = [(alt, props) for alt, props, is_pressed in first if not is_pressed and (props.get('height') or 0) > SMALL_PX]
     plain = [alt for alt, props in framed if not props.get('isInteractive')]
     if plain:
         return f'Pane {inst}: {len(plain)} Svg not interactive, e.g. {plain[0]!r}'
@@ -222,6 +227,13 @@ GUIDE_ROW = re.compile(r'^(?!modz\b)[\w-]+ · /[\w-]+')
 
 def check_guide(desk, engine):
     """The catalog's index of commands: at least one other mod's command, as the engine lists it."""
+    # The catalog's row sits in the Upkeep group, folded at first: open the group, then press the row.
+    if not bring_hub(desk, engine):
+        return 'guide: the hub could not be brought back'
+    tree = desk.render(HUB)
+    if 'fold-upkeep' in [key for key, _ in walk(tree, 'Button')] and f'open-{CATALOG}' not in [key for key, _ in walk(tree, 'Button')]:
+        desk.press('fold-upkeep', tree=tree)
+        time.sleep(SETTLE_S)
     problem = press_row(desk, engine, f'open-{CATALOG}')
     if problem:
         return f'guide: {problem}'
@@ -233,32 +245,30 @@ FOOTER_PROPS = {'modes': ['focus']}
 
 
 def check_footer(desk, engine):
-    """The footer keeps the engine's labels and its "MODZ" toggle takes the hub away and brings it back."""
+    """The footer keeps the engine's labels and its "modz panel" button shows the hub, and never takes it away."""
     if not bring_hub(desk, engine):
         return 'footer: the hub could not be brought back first'
     tree = desk.render('session-mode', 'SessionMode', FOOTER_PROPS)
     if not isinstance(tree, dict) or tree.get('type') == 'engine':
-        return 'footer: drew no tree of its own'
+        # With the strip's mod loaded its "modz panel" button is the one way in: the footer is left to the engine.
+        band = desk.render('above-prompt', 'AbovePrompt')
+        return None if CHIP in [key for key, _ in walk(band, 'Button')] else 'footer: neither the footer nor the strip draws a panel button'
     if 'focus' not in ' '.join(words(tree)):
         return 'footer: the engine\'s labels were dropped'
     if handles(tree) != handles(desk.render('session-mode', 'SessionMode', FOOTER_PROPS)):
         return 'footer: press handles changed on a redraw'
-    for want, label in (([], 'away'), ([HUB], 'back')):
+    for label in ('first', 'second'):
         stale = desk.tree
         desk.render('session-mode', 'SessionMode', FOOTER_PROPS)
-        if not desk.press('modz-toggle', tree=stale).get('handled'):
-            return f'footer: the toggle press ({label}) was dropped'
-        if not want:
-            # A late draw of the hub this engine closed is not a kept tab: it must stay away.
-            desk.render(HUB)
-            time.sleep(SETTLE_S)
-            desk.render('session-mode', 'SessionMode', FOOTER_PROPS)
-        if not wait(lambda: ids(engine) == want, OPEN_WAIT_S):
-            return f'footer: the toggle ({label}) left {ids(engine)}, want {want}'
+        if not desk.press('modz-panel', tree=stale).get('handled'):
+            return f'footer: the panel press ({label}) was dropped'
+        if not wait(lambda: ids(engine) == [HUB], OPEN_WAIT_S):
+            return f'footer: the {label} press left {ids(engine)}, want {[HUB]}'
     return None
 
 
-CHIP = 'savvy-chip-press-modz'
+# The strip's way to the panel: a named button (savvy-progress hooks/strip-row.tsx).
+CHIP = 'savvy-panel'
 
 
 def check_start(desk, engine, is_new_home=False):

@@ -5,7 +5,7 @@ import type { Elements, RenderElement } from 'claude-code'
 
 import type { JustSaved, Learning } from '../types'
 import { destSvg, isStackedAt, proposalSvg, savedSvg } from './card-svg'
-import { PressRow } from './kit/press'
+import { PictureRow } from './kit/press'
 import { ICONS } from './icons'
 import { TERMINAL, palette } from './theme'
 import type { Palette } from './theme'
@@ -83,15 +83,14 @@ type Dest = { scope: Scope; p: Palette; width: number; isStacked: boolean }
 const stacksAt = (c: CardInput, width: number): boolean =>
   isStackedAt((['project', 'global'] as const).map(scope => ({ label: words().rowLabel[scope], path: c.paths[scope] })), width)
 
-// The whole row is the press (kit/press.tsx): the drawing shows the picked row on a wash, the native button over it
-// takes the press. A desktop paints no hotkey on that cover, so the digit keys are the terminal's.
+// The drawing shows the picked row on a wash; the button under it, named for the place, takes the press (kit/press.tsx). A desktop paints no hotkey on that cover, so the digit keys are the terminal's.
 function destDesktop(ui: Elements['desktop'], c: CardInput, d: Dest): RenderElement {
   const { scope } = d
   const label = words().rowLabel[scope]
   const art = destSvg(d.width, { icon: ROW_ICONS[scope], label, path: c.paths[scope], isPicked: c.picked === scope, isStacked: d.isStacked }, d.p)
   const drawing = ui.Svg({ source: art.source, alt: `${label}: ${c.paths[scope]}`, width: d.width, height: art.height })
 
-  return PressRow(ui, { box: `dest-${scope}:${c.l.id}`, key: `pick-${scope}:${c.l.id}`, drawing, onPress: () => c.on.pick(scope) })
+  return PictureRow(ui, { box: `dest-${scope}:${c.l.id}`, key: `pick-${scope}:${c.l.id}`, label, drawing, onPress: () => c.on.pick(scope) })
 }
 
 const shell = (ui: Elements['desktop'], p: Palette, children: RenderElement[]): RenderElement =>

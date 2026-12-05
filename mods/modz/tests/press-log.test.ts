@@ -18,10 +18,11 @@ test('a press that reaches the engine leaves a line: when the engine came up, wh
   expect(Object.keys(written)).toEqual([])
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  await ui.press({ key: 'open-modz-mods' })
-  await new Promise(done => setTimeout(done, 50))
+  await ui.press({ key: 'fold-upkeep' })
+  // The record is written after the press answers: a few turns of the loop let it land.
+  for (let turn = 0; turn < 20; turn++) await Promise.resolve()
 
   const log = written['/home/u/.claude/modz-presses.log'] ?? ''
   expect(log).toMatch(/engine up/)
-  expect(log).toMatch(/ modz open-modz-mods @Pane ok \d+ms/)
+  expect(log).toMatch(/ modz fold-upkeep @Pane ok \d+ms/)
 })

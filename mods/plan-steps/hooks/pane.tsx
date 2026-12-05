@@ -1,14 +1,10 @@
-import { paneMotion } from './kit/moving'
 import type { Plan, Step } from './match'
-import { baseName } from './parse'
 import { anchorIndex, currentIndex, durationOf, etaOf, formatDuration, isTickedUnseen, progressOf, windowOf } from './progress'
 import type { Tracks } from './progress'
 import type { StepTrack } from '../types'
 import { hasRunningAgent, planState, stateNote } from './freshness'
-import { deskDetails } from './plan-detail'
-import { emptySvg } from './plan-empty'
-import { planSvg } from './plan-svg'
-import { widthFor } from './ui/svg'
+import { deskPlan, motion } from './plan-page'
+import { filesText } from './plan-files'
 import type { Theme } from './ui/theme'
 import { words } from './words'
 
@@ -18,15 +14,11 @@ export type Ui = Record<string, any>
 export type PaneView = { plan: Plan | null; tracks: Tracks; now: number; theme: Theme; touchedAt: number }
 export type Layout = { columns: number; rows: number; surface: string }
 
-const SVG_RANGE = { min: 280, max: 640 }
-// The pane's padding on both sides, so the drawing fills it edge to edge without running off.
-const GUTTER_COLUMNS = 6
 
 const GLYPH_CELLS = 2
 const PAD = 1
 const BAR_MIN = 8
 const CHROME_ROWS = 3
-const FILES_SHOWN = 2
 const AGENTS_SHOWN = 3
 const MIN_STEP_ROWS = 3
 const TITLE_MAX = 160
@@ -68,7 +60,7 @@ function checksText(step: Step): string {
 function lookOf(step: Step, context: { track: StepTrack | undefined; now: number; isCurrent: boolean }): RowLook {
   const elapsed = durationOf(context.track, context.now)
   const time = elapsed === null ? '' : formatDuration(elapsed)
-  if (step.status === 'completed') return { glyph: '✓', isDim: true, isBold: false, right: isTickedUnseen(context.track) ? words().tickedAtOnce : time }
+  if (step.status === 'completed') return { glyph: '✓', isDim: true, isBold: false, right: isTickedUnseen(context.track) ? '' : time }
   if (step.status === 'in_progress') {
     const right = context.isCurrent ? time : [checksText(step), time].filter(Boolean).join(' · ')
 
@@ -96,14 +88,6 @@ function stepRow(ui: Ui, step: Step, look: RowLook) {
       )}
     </Box>
   )
-}
-
-export function filesText(files: string[]): string {
-  if (files.length === 0) return ''
-  const names = files.slice(-FILES_SHOWN).reverse().map(baseName).join(', ')
-  const more = files.length > FILES_SHOWN ? ` +${files.length - FILES_SHOWN}` : ''
-
-  return `${words().files(files.length)}: ${names}${more}`
 }
 
 export function detailLines(step: Step, track: StepTrack | undefined): { summary: string; agents: string[] } {
@@ -191,35 +175,23 @@ function emptyPane(ui: Ui) {
   )
 }
 
-// The pane's drawing on the desktop (kit/moving.ts): reset as the pane opens, so it enters each time.
-export const motion = paneMotion()
-
-function desktopPane(ui: Ui, view: PaneView, layout: Layout) {
-  const { Box, Svg } = ui
-  const width = widthFor(layout.columns - GUTTER_COLUMNS, SVG_RANGE)
-  const plan = view.plan
-  if (plan === null || plan.steps.length === 0) {
-    const empty = emptySvg(view.theme, width)
-
-    return (
-      <Box flexDirection="column" paddingX={1} paddingY={1}>
-        <Svg key="plan-empty" {...motion.pic('plan-empty', { ...empty, width })} />
-      </Box>
-    )
-  }
-  const steps = plan.steps
-  const current = steps[currentIndex(steps, view.tracks)]
-  const details = current === undefined ? { meta: '', files: [], running: [] } : deskDetails(current, view.tracks[current.key])
-  const drawing = planSvg({ plan, tracks: view.tracks, now: view.now, theme: view.theme, width, note: noteOf(view) }, details)
-  const alt = `${headline(plan)}${current === undefined ? '' : ` · ${words().now}: ${current.title}`}`
-  // The tick moves the times alone: what the plan shows leaves the clock out, so a new minute is no change to sweep.
-  const shows = { plan, tracks: view.tracks, theme: view.theme, width, state: planState(plan, { now: view.now, touchedAt: view.touchedAt, isBusy: hasRunningAgent(view.tracks) }), details }
+// No plan yet: one line saying so and one saying when steps will show, as text the person can read and copy.
+function deskEmpty(ui: Ui) {
+  const { Box, Text } = ui
 
   return (
-    <Box flexDirection="column" paddingX={1} paddingY={1}>
-      <Svg key="plan-svg" {...motion.pic('plan-svg', { source: drawing.source, alt, width, height: drawing.height }, { shows })} />
+    <Box flexDirection="column" paddingX={1} paddingY={1} rowGap={1}>
+      <Text size="heading" weight="semibold">{words().emptyLead}</Text>
+      <Text dimColor>{words().emptyHow}</Text>
     </Box>
   )
+}
+
+function desktopPane(ui: Ui, view: PaneView) {
+  const plan = view.plan
+  if (plan === null || plan.steps.length === 0) return deskEmpty(ui)
+
+  return deskPlan(ui, { plan, tracks: view.tracks, now: view.now, theme: view.theme, note: noteOf(view) })
 }
 
 // "not started" or "waiting · 45m ago" for a plan that is not under way, else nothing.
@@ -229,8 +201,10 @@ function noteOf(view: PaneView): string {
   return stateNote(planState(view.plan, at), at)
 }
 
+export { motion }
+
 export function planPane(ui: Ui, view: PaneView, layout: Layout) {
-  if (layout.surface !== 'terminal' && 'Svg' in ui) return desktopPane(ui, view, layout)
+  if (layout.surface !== 'terminal' && 'Svg' in ui) return desktopPane(ui, view)
   const { Box, Text } = ui
   const plan = view.plan
   if (plan === null || plan.steps.length === 0) return emptyPane(ui)

@@ -91,6 +91,10 @@ def box_style(props, theme):
     return ";".join(style)
 
 
+TEXT_SIZES = {"caption": 11, "footnote": 12.5, "body": 14, "heading": 17, "title": 22}
+TEXT_WEIGHTS = {"regular": 400, "medium": 500, "semibold": 600, "bold": 700}
+
+
 def text_style(props, theme):
     style = []
     if props.get("color"):
@@ -101,6 +105,13 @@ def text_style(props, theme):
         style.append(f"background:{color(props['backgroundColor'], theme)};border-radius:4px;padding:0 3px")
     if props.get("bold"):
         style.append("font-weight:600")
+    # Text size and weight steps (the desktop maps them to its own type scale; these sizes approximate it).
+    if props.get("size") in TEXT_SIZES:
+        style.append(f"font-size:{TEXT_SIZES[props['size']]}px;line-height:1.35")
+    if props.get("weight") in TEXT_WEIGHTS:
+        style.append(f"font-weight:{TEXT_WEIGHTS[props['weight']]}")
+    if props.get("mono"):
+        style.append("font-family:ui-monospace,Menlo")
     if props.get("italic"):
         style.append("font-style:italic")
     deco = [name for name in ("underline", "strikethrough") if props.get(name)]

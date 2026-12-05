@@ -22,6 +22,8 @@ export type Words = {
   kept: string
   // The MODZ panel's line while a command waits for its answer.
   hubWaiting: (command: string) => string
+  /** Its row in the MODZ panel and its pane's title: the job, not the mod's name. */
+  hubTitle: string
   // The deny reason when Cancel was pressed, read by Claude and shown in the transcript.
   cancelWhy: string
   context: (place: { where: string | null; folder: string }) => string

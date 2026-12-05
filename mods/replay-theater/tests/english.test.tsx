@@ -120,6 +120,8 @@ test('the session list and a past turn speak English', async ($: any, on: any) =
   await settle(clock)
   expect(await everything(pane)).toContain('Turns with edits')
   expect((await pane.find({ key: 'rt-turn-2-open' }))?.props?.label).toBe('Watch')
+  // No press relies on a blank label: a blank one is a 28 px box at the row's edge in the app (kit/press.tsx).
+  for (const b of await pane.findAll({ type: 'Button' })) expect(String(b.props.label)).not.toMatch(/^[\sㅤ⠀]*$/)
   await pane.press({ key: 'rt-turn-2-open' })
   await settle(clock)
   expect(await everything(pane)).toContain('Writing the file CHANGELOG.md · main project folder · new file · Write')

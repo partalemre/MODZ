@@ -1,7 +1,7 @@
 import { spent } from './build'
 import { chatsBlock } from './chats-block'
 import { agoText, foldText, isFaded, percentText, shortPath, spanText, tokensText } from './format'
-import { PressRow } from './kit/press'
+import { PictureRow } from './kit/press'
 import { headerPic, isPlanTitleCut, nextPic, planPic, statsPic } from './svg-detail'
 import { busyText, flush, groupLabel, rowWidth } from './view'
 import type { PaneView, Ui } from './view'
@@ -132,7 +132,7 @@ function planRow(ui: Ui, view: PaneView, plan: PlanRow) {
   const count = plan.done > 0 ? `${plan.done}/${plan.total}` : `${plan.total} · ${say.unmarked}`
   const row = view.isText
     ? flush(ui, `${plan.path}:row`, <Button key={`${plan.path}:b`} label={`${isOpen ? '▾' : '▸'} ${plan.title} (${count})`} plain onPress={press} />)
-    : PressRow(ui as never, { box: `${plan.path}:row`, key: `${plan.path}:b`, drawing: <Svg key={`${plan.path}:s`} {...planPic(plan, { width, isOpen })} />, onPress: press })
+    : PictureRow(ui as never, { box: `${plan.path}:row`, key: `${plan.path}:b`, label: say.planPress, drawing: <Svg key={`${plan.path}:s`} {...planPic(plan, { width, isOpen })} />, onPress: press })
 
   return (
     <Box key={plan.path} flexDirection="column" alignItems="flex-start">

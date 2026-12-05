@@ -5,7 +5,7 @@ import { fileHeadSvg, localPartSvg, rowSvg, tailHeadSvg, verdictSvg } from './pa
 import { groupsOf, runMeta } from './summary'
 import { svgWidth } from './svg'
 import type { Theme } from './tidemark'
-import { PressRow } from './kit/press'
+import { PictureRow } from './kit/press'
 import { chipRow, rerunRow, textPane, unplacedOf } from './view-text'
 import type { CheckName } from './view-text'
 import { localRowsOf, verdictOf } from './verdict'
@@ -50,7 +50,7 @@ function failureRow(ui: Ui, view: PaneView, spec: { failure: Failure; index: num
   const drawing = picture(ui, rowSvg(frame, failure, isPressable), `tb-svg-${failureKey(failure)}`, { isRow: isPressable })
   if (!isPressable) return drawing
 
-  return PressRow(ui, { box: `tb-press-${index}`, key: `tb-open-${index}`, drawing, onPress: () => view.onOpen(failure) })
+  return PictureRow(ui, { box: `tb-press-${index}`, key: `tb-open-${index}`, label: words().openAt, drawing, onPress: () => view.onOpen(failure) })
 }
 
 function groupTree(ui: Ui, view: PaneView, group: { file: string | null; failures: Failure[] }) {

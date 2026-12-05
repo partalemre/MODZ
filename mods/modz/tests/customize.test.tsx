@@ -65,11 +65,11 @@ for (const surface of ['terminal', 'desktop'] as const) {
     mock.store(on)
     await $.session.start({ surface, isInteractive: true, cwd: '/work' })
     const ui = await $.ui.mount({ ...PANE, surface })
-    expect(await ui.find({ key: 'up-agents' })).toBeUndefined()
+    expect(await ui.find({ key: 'up-plan' })).toBeUndefined()
 
     await ui.press({ key: 'customize' })
     expect(await ui.find({ key: 'open-tests' })).toBeUndefined()
-    expect(await ui.find({ key: 'up-agents' })).toBeUndefined()
+    expect(await ui.find({ key: 'up-plan' })).toBeUndefined()
     expect((await ui.find({ key: 'up-files' }))?.props.label).toBe('Up')
 
     await ui.press({ key: 'hide-tests' })

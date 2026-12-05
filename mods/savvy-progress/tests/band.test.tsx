@@ -1,6 +1,6 @@
 import { expect } from 'claude-code/testing'
 
-import { test, BAND, OTHERS, SURFACES, finish, modelStep, prompt, setup, spawn, svgOf, threeRunning, tool } from './fixtures'
+import { test, BAND, OTHERS, SURFACES, finish, modelStep, prompt, setup, spawn, threeRunning, tool } from './fixtures'
 
 for (const surface of SURFACES) {
   let last: any
@@ -9,19 +9,21 @@ for (const surface of SURFACES) {
     last = await $.ui.mount({ ...BAND, surface, props: { ...BAND.props, ...props } })
     return last
   }
-  const shows = async (ui: any, text: string) =>
-    surface === 'desktop' ? expect(await svgOf(ui)).toContain(text) : expect(await ui.find({ type: 'Text', text })).toBeDefined()
+  // The desktop says the job in words too: Text, never a drawing.
+  const shows = async (ui: any, text: string) => expect(await ui.find({ type: 'Text', text })).toBeDefined()
 
-  test(`${surface}: three running agents read "0/3 ajan bitti · —", not 0%`, async ($, on) => {
+  test(`${surface}: three running agents read "3 yardımcı ajanın hepsi çalışıyor · —", not 0%`, async ($, on) => {
     last = undefined
     await setup($, on)
     await threeRunning($)
     const ui = await mount($)
-    await shows(ui, '0/3 ajan bitti')
-    await shows(ui, '—')
-    if (surface === 'desktop') expect((await ui.find({ type: 'Svg' }))?.props?.alt).toBe('Research competitors +2: 0/3 ajan bitti, —')
-    else expect(await ui.find({ type: 'Text', text: /%0\b/ })).toBeUndefined()
-    expect((await ui.find({ key: 'savvy-agents' }))?.props?.label).toBe('3 ajan')
+    await shows(ui, '3 yardımcı ajanın hepsi çalışıyor')
+    if (surface === 'terminal') await shows(ui, '—')
+    await shows(ui, 'Research competitors +2')
+    expect(await ui.find({ type: 'Text', text: /%0\b/ })).toBeUndefined()
+    // The state already counts the agents: no second count beside the button, whose label stays the same.
+    expect(await ui.find({ key: 'savvy-agents-count' })).toBeUndefined()
+    expect((await ui.find({ key: 'savvy-agents' }))?.props?.label).toBe('Ajanlar')
   })
 
   test(`${surface}: finished agents move the count, the last one closes it as Bitti`, async ($, on) => {
@@ -29,12 +31,12 @@ for (const surface of SURFACES) {
     await setup($, on)
     await threeRunning($)
     await finish($, 'a1')
-    await shows(await mount($), '1/3 ajan bitti')
+    await shows(await mount($), "3 yardımcı ajandan 2'si çalışıyor, 1'i bitti")
     await finish($, 'a2')
     await finish($, 'a3', 'error')
     const ui = await mount($)
     await shows(ui, 'Bitti · 1 hata')
-    await shows(ui, '%100')
+    if (surface === 'terminal') await shows(ui, '%100')
   })
 
   test(`${surface}: the band stacks above the others' rows and yields to a survey`, async ($, on) => {
@@ -95,7 +97,7 @@ for (const surface of SURFACES) {
     await shows(await mount($), 'Bitti')
     await spawn($, 'Two')
     const ui = await mount($)
-    await shows(ui, '0/1 ajan bitti')
+    await shows(ui, '1 yardımcı ajan çalışıyor')
     await ui.press({ key: 'savvy-dismiss' })
     // ✕ takes the job's row away; the session strip stays above theirs.
     const after = (await (await mount($)).drawn()) as any

@@ -4,9 +4,9 @@ import { conversationTree } from './conversation'
 import { filesTree, historyTree, nowTree } from './detail-work'
 import { t } from './i18n'
 import { lookOf } from './identity'
-import { chipsOf, metricsLine, usageChipsOf } from './metrics'
-import { chipsSvg } from './metrics-svg'
-import { picture } from './pane-motion'
+import { metricsLine } from './metrics'
+import { outsideWords } from './outside'
+import { modelLine } from './pane-svg'
 import type { RowContext, Ui } from './rows'
 
 // The open card reads from the top as a conversation (the task, its answers, the follow-ups), the field to ask it
@@ -16,16 +16,11 @@ import type { RowContext, Ui } from './rows'
 // The room a card needs to set the message field and the stop button side by side.
 const SIDE_BY_SIDE_PX = 480
 
-// A running agent's clock ticks in the card's foot, as native text: its drawn chips leave it out, so they are not
-// redrawn every second.
+// Its model and thinking level, then what it used (time, tokens, ≈$), each with its word, as one line of text.
 function metricsTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const { Text } = ui
-  const facts = { limit: ctx.limit, at: ctx.at }
-  const line = metricsLine(a, facts)
-  if (!ctx.isDesktop) return <Text dimColor wrap="truncate-end">{line}</Text>
-  const width = ctx.inner
-  const chips = chipsSvg(width, a.status === 'running' ? usageChipsOf(a, ctx.limit) : chipsOf(a, facts))
-  return picture(ui, { key: 'chips', at: `chips-${a.id}`, pic: { source: chips.source, alt: line, width, height: chips.height } })
+  const line = [modelLine(a), metricsLine(a, { limit: ctx.limit, at: ctx.at })].filter(Boolean).join(' · ')
+  return <Text dimColor wrap={ctx.isDesktop ? 'wrap' : 'truncate-end'}>{line}</Text>
 }
 
 // Any agent can be asked more: a finished one picks the conversation up again. Only a running one
@@ -42,7 +37,8 @@ function actionsTree(ui: Ui, a: AgentRun, ctx: RowContext) {
     <Input key={`send-${a.id}`} label={s.message} placeholder={isRunning ? s.messageTo(name) : s.followUp(name)} value="" submitLabel={s.send} onSubmit={(text: string) => ctx.onSend(a.id, text)} />
   )
   if (!isRunning) return field ? <Box key={`actions-${a.id}`} flexDirection="column">{field}</Box> : null
-  const stop = <Button key={`stop-${a.id}`} variant="secondary" label={s.stopWho(name)} onPress={() => ctx.onStop(a.id)} />
+  const button = <Button key={`stop-${a.id}`} variant="secondary" label={s.stopWho(name)} onPress={() => ctx.onStop(a.id)} />
+  const stop = stopWithNote(ui, a, button)
   // A narrow card stacks them, so neither the field nor the button has to wrap.
   if (!ctx.isDesktop || ctx.inner < SIDE_BY_SIDE_PX) {
     return (
@@ -60,12 +56,33 @@ function actionsTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   )
 }
 
+// A worker that goes on by itself (Antigravity) outlives its courier: the stop says only the courier ends.
+function stopWithNote(ui: Ui, a: AgentRun, button: unknown) {
+  const { Box, Text } = ui
+  const view = a.outside?.worker === 'gemini' ? outsideWords(a, t()) : undefined
+  if (view === undefined) return button
+  return (
+    <Box flexDirection="column" alignItems="flex-end" flexShrink={1}>
+      {button}
+      <Text dimColor>{t().outside.stopNote(view.app)}</Text>
+    </Box>
+  )
+}
+
+// A courier's card says where its work runs and on which model it was asked for (its state is on the row above).
+function outsideAbout(ui: Ui, a: AgentRun) {
+  const { Text } = ui
+  const view = outsideWords(a, t())
+  return view === undefined ? null : <Text key={`runs-in-${a.id}`} dimColor>{t().outside.runsIn(view.app, view.model)}</Text>
+}
+
 export function detailTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const { Box } = ui
   // An agent that only answered has no work to show: no empty "now" box, no empty history.
   const hasWork = (a.history?.length ?? 0) > 0
   return (
     <Box key={`detail-${a.id}`} flexDirection="column" rowGap={1} marginTop={1}>
+      {outsideAbout(ui, a)}
       {conversationTree(ui, a, ctx)}
       {actionsTree(ui, a, ctx)}
       {hasWork && nowTree(ui, a, ctx)}

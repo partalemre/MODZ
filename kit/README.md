@@ -210,9 +210,12 @@ command, add one line to `COMMANDS` (one word) or a `Family` (`git commit`) in `
 renders it. Its `tests/kit.test.ts` checks contrast (WCAG, both themes), meter bounds, text measuring and the
 button rules.
 
-## press.tsx (a drawing pressed as a whole)
+## press.tsx (a drawing and its labelled press)
+
+No press may rely on a blank label: since app 18.35363.2 the Hangul filler has no width, so a blank-label cover
+shrank to a 28 px box at the row's left edge (measured 2026-12-05). Every press is a real Button with real words.
 
 | Export | Example |
 |---|---|
-| `PressRow(ui, o)` | `PressRow(ui, { box: 'row-a', key: 'open-a', drawing: <Svg … isInteractive />, onPress })` (the Svg's alt names the row) |
-| `PressCover(ui, o)` | laid inside a box that already hugs its drawing; the row's Svg draws its own `›` and `m-wash` |
+| `PictureRow(ui, o)` | `PictureRow(ui, { box: 'row-a', key: 'open-a', label: 'Open the file', drawing: <Svg … />, onPress })`: the drawing, the button under it |
+| `stillSource(source)` | an Svg source with its animations stopped |

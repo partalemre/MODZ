@@ -2,7 +2,7 @@
 import { detailPane } from './detail'
 import { spent } from './build'
 import { percentText, tokensText } from './format'
-import { PressRow } from './kit/press'
+import { PictureRow } from './kit/press'
 import { headPic, mapPic, rowPic, stoppedAt } from './svg-rows'
 import { busyText, rowWidth } from './view'
 import type { PaneView, Ui } from './view'
@@ -58,7 +58,7 @@ function rowOf(ui: Ui, view: PaneView, project: Project, width: number) {
     )
   }
 
-  return PressRow(ui as never, { box: key, key: `${key}:b`, drawing: <Svg key={`${key}:s`} {...rowPic(project, { width, nowMs: view.nowMs })} />, onPress: press })
+  return PictureRow(ui as never, { box: key, key: `${key}:b`, label: words().openProject, drawing: <Svg key={`${key}:s`} {...rowPic(project, { width, nowMs: view.nowMs })} />, onPress: press })
 }
 
 export function listPane(ui: Ui, view: PaneView) {

@@ -4,7 +4,7 @@ import { dateText } from './age'
 import { headSvg, noteSvg, sessionFacts, sessionRowSvg, turnMeta, turnRowSvg, turnTitle } from './lists-svg'
 import type { Drawing, ListHead } from './lists-svg'
 import type { MoveOpts } from './kit/moving'
-import { PressRow } from './kit/press'
+import { PictureRow } from './kit/press'
 import type { Ui } from './facts'
 import { motion } from './pane'
 import type { Theme } from './ui/theme'
@@ -108,7 +108,7 @@ function desktopRow(ui: Ui, row: Row, at: { draw: (drawing: Drawing, key: string
   const isPressable = row.button !== null
   const drawing = at.draw(row.drawing(), `${row.key}-svg`, { isRow: isPressable, shows: row.shows })
   if (row.button === null) return <Box key={row.key} alignSelf="flex-start">{drawing}</Box>
-  return PressRow(ui, { box: row.key, key: `${row.key}-open`, onPress: row.button.onPress, drawing })
+  return PictureRow(ui, { box: row.key, key: `${row.key}-open`, label: row.button.label, onPress: row.button.onPress, drawing })
 }
 
 function desktopList(ui: Ui, body: ListBody, site: ListSite) {

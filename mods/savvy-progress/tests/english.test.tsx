@@ -2,7 +2,7 @@ import { expect } from 'claude-code/testing'
 
 import { test, BAND, PANE, SECOND, SURFACES, finish, setup, spawn, svgOf, threeRunning, tool } from './fixtures'
 
-// Without MODZ_LANG the band, the Agents pane, its cards, timeline, warning and "New task" form, and
+// Without MODZ_LANG the band, the Agents pane, its rows, warning and "New task" form, and
 // the hub card read English, in the film's words ("Every agent gets a face.").
 
 const MINUTE = 60 * SECOND
@@ -13,19 +13,18 @@ const progress = ($: any, input: Record<string, unknown>) => tool($, { tool: 'mc
 
 for (const surface of SURFACES) {
   const pane = ($: any) => $.ui.mount({ ...PANE, surface })
-  // Every word the person can read: native text and labels, and on the desktop the drawings too.
+  // Every word the person can read on the page: native text and labels, on both surfaces.
   const words = async (ui: any) => {
     const texts = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text ?? '')
     const labels = (await ui.findAll({ type: 'Button' })).map((b: any) => b.props?.label ?? '')
-    const drawn = surface === 'desktop' ? await svgOf(ui) : ''
-    return [...texts, ...labels, drawn].join('\n')
+    return [...texts, ...labels].join('\n')
   }
   const expectAll = (seen: string, parts: string[]) => {
     for (const part of parts) expect(seen).toContain(part)
     expect(seen).not.toMatch(TURKISH)
   }
 
-  test(`${surface}: the Agents pane header reads Agents, the counts and the four figures`, async ($, on) => {
+  test(`${surface}: the Agents page head says the crew once and what it used`, async ($, on) => {
     await setup($, on, EN)
     await progress($, { title: 'Checkout migration', tasks: TASKS, phase: 'delegate' })
     await spawn($, 'Task 1')
@@ -33,8 +32,8 @@ for (const surface of SURFACES) {
     await finish($, 'a1')
     await progress($, { done: 1 })
     const seen = await words(await pane($))
-    const figures = surface === 'desktop' ? ['Agents', 'Cost', 'Tokens', 'Time'] : ['Cost', 'Tokens', 'Time']
-    expectAll(seen, ['Checkout migration', '25%', '1 running · 1 done · 2 planned', ...figures])
+    expectAll(seen, ['Of 2 helper agents, 1 working, 1 done', 'These agents: time ', ' · cost ≈$', ' tokens', 'Planned', '＋ New task'])
+    expect(seen).not.toContain('25%')
   })
 
   test(`${surface}: cards say running and done, with the step line and an honest cost`, async ($, on) => {
@@ -55,8 +54,8 @@ for (const surface of SURFACES) {
     await tool($, { tool: 'Read', file_path: '/w/a.ts', agentId: 'a2' })
     await tool($, { tool: 'Read', file_path: '/w/b.ts', agentId: 'a3' })
     const ui = await pane($)
-    expectAll(await words(ui), ['Pip quiet 2 min', 'Look', 'Timeline'])
-    if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' })).some((s: any) => /^Timeline: Pip \d:\d\d running/.test(s.props.alt))).toBe(true)
+    expectAll(await words(ui), ['Pip quiet 2 min', 'quiet 2 min', 'Details'])
+    expect((await ui.find({ key: 'look' }))?.props?.label).toBe('Look')
   })
 
   test(`${surface}: the empty pane offers "New task" and the form speaks English`, async ($, on) => {
@@ -69,20 +68,22 @@ for (const surface of SURFACES) {
     expect(world.toasts.some(text => text.endsWith(' got to work'))).toBe(true)
   })
 
-  test(`${surface}: the band reads 0/3 agents done, then Done with its failures`, async ($, on) => {
+  test(`${surface}: the band reads all 3 helper agents working, then Done with its failures`, async ($, on) => {
     await setup($, on, EN)
     await threeRunning($)
     const band = async () => {
       const ui = await $.ui.mount({ ...BAND, surface })
-      const seen = surface === 'desktop' ? await svgOf(ui) : await words(ui)
+      // The desktop says the job in words too.
+      const seen = await words(ui)
       await ui.unmount()
       return seen
     }
-    expectAll(await band(), ['0/3 agents done'])
+    expectAll(await band(), ['All 3 helper agents working'])
     await finish($, 'a1')
     await finish($, 'a2')
     await finish($, 'a3', 'error')
-    expectAll(await band(), ['Done · 1 failed', '100%'])
+    // A finished job's state already says so on the desktop: no 100% beside it.
+    expectAll(await band(), surface === 'terminal' ? ['Done · 1 failed', '100%'] : ['Done · 1 failed'])
   })
 }
 
@@ -99,5 +100,5 @@ test('the hub card reads the job and how many agents run', { plugins: [HUB_STAND
   await threeRunning($)
   const out = await $.command.run({ command: 'hub-card', args: '' } as never)
   const card = JSON.parse(out.text ?? '')
-  expect(card.value.detail).toBe('0/3 agents done · 3 running')
+  expect(card.value.detail).toBe('3 helper agents working')
 })

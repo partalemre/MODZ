@@ -54,12 +54,28 @@ test('setting keys and fake values in test files are not secrets', () => {
 })
 
 test('git commands are read for add and commit steps', () => {
+  // A cd earlier on the line moves where git runs, so the right repository is scanned.
   expect(gitSteps('cd x && git add . && git commit -am "wip"')).toEqual([
-    { kind: 'add', cwd: null, args: ['.'] },
-    { kind: 'commit', cwd: null, isAll: true },
+    { kind: 'add', cwd: 'x', args: ['.'] },
+    { kind: 'commit', cwd: 'x', isAll: true, paths: [] },
   ])
   expect(gitSteps('git -C app add src/a.ts')).toEqual([{ kind: 'add', cwd: 'app', args: ['src/a.ts'] }])
   expect(gitSteps('git status; npm test')).toEqual([])
+  expect(gitSteps('(cd app && git -C sub push)')).toEqual([{ kind: 'push', cwd: 'app/sub' }])
+  expect(gitSteps('cd /a; cd b && git push')).toEqual([{ kind: 'push', cwd: '/a/b' }])
+  for (const prefixed of ['sudo git push', 'env A=1 git push', '/usr/bin/git push', 'command git push', 'nohup git push']) {
+    expect([prefixed, gitSteps(prefixed)]).toEqual([prefixed, [{ kind: 'push', cwd: null }]])
+  }
+  // A heredoc's body and quoted text are not commands; a ( subshell )'s cd ends with it.
+  expect(gitSteps(`git commit -m "$(cat <<'EOF'\nfix: x\ncd app first\nEOF\n)" && git push`)).toEqual([
+    { kind: 'commit', cwd: null, isAll: false, paths: [] },
+    { kind: 'push', cwd: null },
+  ])
+  expect(gitSteps('(cd ../other && git pull); git commit -m x')).toEqual([{ kind: 'commit', cwd: null, isAll: false, paths: [] }])
+  expect(gitSteps('git commit -m "a; cd b" && git push')).toEqual([{ kind: 'commit', cwd: null, isAll: false, paths: [] }, { kind: 'push', cwd: null }])
+  // Paths after the message commit what the work tree holds there, staged or not.
+  expect(gitSteps('git commit -m "fix: a b" src/a.ts -- lib')).toEqual([{ kind: 'commit', cwd: null, isAll: false, paths: ['src/a.ts', 'lib'] }])
+  expect(gitSteps('git commit -am wip --author me')).toEqual([{ kind: 'commit', cwd: null, isAll: true, paths: [] }])
   expect(isEnvFile('.env')).toBe(true)
   expect(isEnvFile('config/.env.local')).toBe(true)
   expect(isEnvFile('.env.example')).toBe(false)

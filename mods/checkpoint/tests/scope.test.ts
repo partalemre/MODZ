@@ -65,7 +65,7 @@ test('a snapshot keeps the staging area and HEAD; undo puts the staging area bac
   await snapshot(run, { root: '/w', gitDir: '/w/.git', isShadow: false, bin: 'git', scope: scopeOf('/w', 's') }, { ref: '1', label: 'fix' })
   // The staging area is read from the private copy, before anything is added to it.
   const staged = fake.calls.findIndex(call => call.argv[1] === 'write-tree')
-  expect(fake.calls[staged]?.env.GIT_INDEX_FILE).toBe('/w/.git/checkpoint.index')
+  expect(fake.calls[staged]?.env.GIT_INDEX_FILE).toMatch(/^\/w\/\.git\/checkpoint-[a-z0-9]+\.index$/)
   expect(staged).toBeLessThan(fake.calls.findIndex(call => call.argv[1] === 'add'))
   const commit = fake.calls.find(call => call.argv.includes('fix'))!.argv.join(' ')
   expect(commit).toContain('-p head1 -p commit1')

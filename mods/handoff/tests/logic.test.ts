@@ -103,7 +103,10 @@ test('the note lists every fact it has and leaves out the empty sections', () =>
   expect(text).toContain('```\n## main\n M src/a.ts\n```')
   expect(text).toContain('## Last error\nBash: boom')
   expect(text).not.toContain('## Where we are')
-  expect(notePath('/w', new Date(2026, 9, 13, 14, 5).getTime())).toBe('/w/.claude/handoff/2026-10-13-1405.md')
+  expect(notePath('/w', new Date(2026, 9, 13, 14, 5, 7).getTime())).toBe('/w/.claude/handoff/2026-10-13-140507.md')
+  // Chats in worktrees of one repo share this folder: two notes the same minute must not write over each other.
+  const sameMinute = [notePath('/w', new Date(2026, 9, 13, 14, 5, 7).getTime(), true), notePath('/w', new Date(2026, 9, 13, 14, 5, 41).getTime(), true)]
+  expect(new Set(sameMinute).size).toBe(2)
 })
 
 test('the summary input is the newest transcript, held to its size; the reply to twelve lines', () => {

@@ -3,11 +3,11 @@
 //
 // What counts as risky: reads a shell command line and returns its risky segments, following
 // `cd`, `pushd`, `popd` and `git -C` to where each would run, and reading the command inside
-// `bash -c`, `eval`, `xargs` and prefixes such as `sudo` or `timeout`.
+// `bash -c`, `su -c`, `eval`, `xargs`, `$( … )`, backticks and prefixes such as `sudo` or `timeout`.
 
 import { classifyGit } from './classify-git'
 import { classifyTool } from './classify-tools'
-import { commandName, joinDir, redirectTargets, splitCommands, tokenize } from './shell'
+import { commandName, joinDir, redirectTargets, splitCommands, substitutions, tokenize } from './shell'
 
 export type GitKind = 'git-reset' | 'git-clean' | 'git-push-force' | 'git-checkout' | 'git-stash' | 'git-branch-delete' | 'git-push-delete' | 'git-worktree'
 
@@ -52,7 +52,8 @@ const WRAPPERS: Record<string, { valued: string[]; skip: number }> = {
   builtin: { valued: [], skip: 0 },
 }
 const KEYWORDS = new Set(['then', 'do', 'else', '!', 'if', 'elif', 'while', 'until'])
-const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh'])
+// `su -c` hands its command line to the user's shell the same way.
+const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'su'])
 const XARGS_VALUED = new Set(['-I', '-L', '-n', '-P', '-s', '-d', '-E', '-a', '--arg-file', '--delimiter', '--max-args', '--max-procs', '--max-lines', '--eof'])
 // Commands that only read, so a bare word "migrate" in them isn't a migration.
 const READ_ONLY = new Set(['ls', 'cat', 'echo', 'printf', 'grep', 'rg', 'find', 'less', 'head', 'tail', 'cd', 'git'])
@@ -102,6 +103,8 @@ function classifyLine(command: string, startDir: string | null, depth: number): 
     const closes = tail.match(/\)+\s*$/)?.[0].trim().length ?? 0
     for (let k = 0; k < opens; k += 1) scopes.push(ctx.dir)
     const segment = expandVars(raw, vars)
+    // What a `$( … )` runs runs first, in a subshell: a cd inside it moves nothing out here.
+    for (const inner of substitutions(segment)) ctx.found.push(...classifyLine(inner, ctx.dir, depth + 1))
     const move = classifyWords(commandWords(segment), ctx)
     // A redirect after the closing ) writes where the ( subshell ) started.
     const closeAt = closes > 0 ? segment.lastIndexOf(')') : segment.length
@@ -187,9 +190,11 @@ function classifyWords(words: string[], ctx: Context): Move | null {
 function innerCommand(cmd: string, args: string[]): string | null {
   if (cmd === 'eval') return args.join(' ')
   if (!SHELLS.has(cmd)) return null
-  const at = args.findIndex(arg => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg))
+  const at = args.findIndex(arg => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg) || arg === '--command')
+  // `bash -c -- "…"`: the `--` only ends the options.
+  const line = args[at + 1] === '--' ? args[at + 2] : args[at + 1]
 
-  return at === -1 ? null : (args[at + 1] ?? null)
+  return at === -1 ? null : (line ?? null)
 }
 
 /** `xargs rm`, `xargs git branch -D`: the command it runs, on paths it reads from its input. */

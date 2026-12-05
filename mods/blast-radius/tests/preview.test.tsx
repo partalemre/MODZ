@@ -1,4 +1,6 @@
-import { test } from 'claude-code/testing'
+import { expect, test } from 'claude-code/testing'
+
+import { bannerSvg } from '../hooks/svg-card'
 
 import { BUILD_SCAN, EN, MINUTE, NOW, RESET_NUMSTAT, RESET_STATUS, mountBand, pass, start, stub, world } from './world'
 
@@ -216,4 +218,11 @@ test('preview: terminal pane', async ($, on) => {
   await ui.press({ key: 'cancel' })
   await pass(w)
   await call
+})
+
+test('a narrow card keeps the whole warning sentence: its end says whether the files come back', () => {
+  const text = "This would delete 9 files (286 KB). None of them were ever saved as a version, so they can't be brought back."
+  const drawn = bannerSvg({ text, tone: 'danger' }, 352)
+  expect(drawn.source).toContain('brought back.')
+  expect(drawn.source).not.toContain('…')
 })

@@ -40,7 +40,7 @@ When Claude calls Bash with one of the commands below, the call stops and a card
 | `manage.py migrate`, `db:migrate`, `alembic upgrade`, `prisma migrate` | Held with the command named. Pending migrations are not listed: every status command loads the project's code. `prisma migrate status` and `migrate --plan` run. |
 | any other `migrate` | A note that pending migrations can't be listed for that tool. |
 
-A command that would lose nothing runs with no card. Every other command runs as normal. Blast Radius reads the command inside `bash -c`, `sh -c`, `eval` and `xargs`, and through `sudo`, `env`, `timeout`, `nice`, `ionice`, `nohup` and `VAR=value`; text inside quotes or a heredoc is never read as a command. The card follows `cd dir &&`, `pushd`/`popd` and `git -C dir` on the same line and measures in that folder; on a line with several risky parts, the first that would lose something is the card.
+A command that would lose nothing runs with no card. Every other command runs as normal. Blast Radius reads the command inside `bash -c`, `sh -c`, `su -c`, `eval`, `xargs`, `$(...)` and backticks (inside double quotes too), and through `sudo`, `env`, `timeout`, `nice`, `ionice`, `nohup` and `VAR=value`; text inside quotes or a heredoc is never read as a command. The card follows `cd dir &&`, `pushd`/`popd` and `git -C dir` on the same line and measures in that folder; on a line with several risky parts, the first that would lose something is the card.
 
 **This session's scratchpad.** A delete or overwrite whose every path lies inside the session's own scratchpad (the `scratchpad_dir` Claude Code gives each session, such as `/private/tmp/claude-<uid>/<project>/<session>/scratchpad`) runs with no card, from a subagent too: those are the session's own working files. Only that one folder counts, read through symlinks (`/tmp` is `/private/tmp`): another session's scratchpad, a sibling folder, a path with `..`, `~` or a variable, a symlink inside it that leads out, and `find -L` keep the usual check. Other temp files are as before: a write over one runs, a delete is measured.
 
@@ -87,7 +87,7 @@ The notes live in the plugin's own store under `~/.claude`, one entry per chat, 
 
 ## Limits
 
-- It reads the command text and does not parse shell fully. `$(...)`, aliases, `eval`, `bash -c "..."`, `xargs rm`, `find -delete`, scripts that call `rm`, and wrappers such as `timeout 5 rm` or `doas rm` are not caught.
+- It reads the command text and does not parse shell fully. Aliases, scripts that call `rm`, text piped into a shell (`echo "rm -rf x" | sh`), programs that delete on their own (`node -e`, `python -c`), a plain `rm file` without `-r` or `-f`, and in-place edits such as `sed -i` are not caught.
 - Only the first risky part of a command line is measured. **Run anyway** runs the whole line as written.
 - One command is held at a time; a second risky call (a subagent's) waits for the first answer.
 - If nobody answers within 10 minutes, or you interrupt the turn, the command is refused. If the hook itself fails, a risky command is refused too.

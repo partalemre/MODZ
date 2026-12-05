@@ -18,11 +18,12 @@ v3 (2026-10-29) v2'nin şablon görünümünü söktü: renkli ikon kutuları, b
    (track zemin, text.lo); okuma/düzenleme rengi yalnızca o an anlam taşıyorsa.
 4. **Efekt yok.** Işıma (radial glow), parlak süpürme, ışık şeridi, gradyan, halka dalgası yok. Değişiklik: satıra bir
    kez solan `m-flash` (track). Canlı: nefes alan nokta (opaklık) ve hub satırında yumuşak bir halka (`m-breathe`, `m-ring`), yalnızca iş sürerken.
-5. **Satırın tamamı basılır.** Bir şey açan satırın sonunda "Aç" düğmesi olmaz: satır çizimi sağda `›` ok ve
-   hover yıkaması çizer, üstüne `kit/press.tsx` `PressRow`/`PressCover` tam kaplayan `plain` düğme koyar.
-   Masaüstü düğmenin etiketini boyar (motor çocukları da etikete çevirir), bu yüzden etiket boşluktur ve satırın
-   adını çizimin `alt` metni verir. Terminal kendi düğmelerini korur. Satırın sözleri `Text` ise (Ajanlar, Plan)
-   kaplama yok: sözlerin yanında küçük bir `plain` düğme durur ("Detay").
+5. **Her basış gerçek sözlü bir düğmedir.** Boş etiketli kaplama yoktur: uygulama 18.35363.2'den beri Hangul dolgu
+   harfini (U+3164) genişliksiz çiziyor; boş etiketli düğme satırın solunda 28 px'lik bir kutuya küçülüyor ve tıklama
+   yalnız oraya düşüyordu (2026-12-05 ölçümü, basış kaydında hiçbir hub satırı basışı yok). Bu yüzden: satırın adı
+   (ya da yaptığı iş: "Geri al", "Bu projeyi aç") `plain` bir `Button`'dır; resim kardeş `Svg`, değişen söz kardeş
+   `Text`. Resimli satırlar `kit/press.tsx` `PictureRow` ile çizilir: resim üstte, sözlü düğme altında. `bin/modz
+   check` kaynakta U+3164 görürse düşer; her dokunulan modun testi masaüstünde boş etiketli düğme olmadığını denetler.
 5b. **Düğme etiketi her çizimde aynıdır.** Açık/kapalı sözü, sayı, süre düğmenin içine girmez; durum yanındaki
    `Text`'te durur (`▸`/`▾`, "12"). Uyuyan motoru uyandıran basış, yalnız aynı anahtar ve aynı etiketli düğmede
    yeniden oynatılır.
@@ -116,7 +117,7 @@ Text ile: başlık = bold text.hi · gövde = text.mid · meta = text.lo · vurg
 - **Numaralı adım dairesi** (replay): 22px daire; şimdiki = rol dolgu + beyaz sayı, biten = gri ✓, gelecek = halka. Plan ekranı numara kullanmaz: ince çizgi üstünde ✓, nefes alan nokta, boş halka. Plan sayfasında her adımın işareti ayrı küçük bir Svg'dir; adım sözleri yanında `Text`. Çizgi
   adımdan uzun çizilir, satır kendi boyuna kırpar (`plan-rail.ts`): sözler kaç satıra sarılırsa sarılsın yol kopmaz.
 - **Dosya rozeti:** Svg 26×16 rx 4, nötr track zemin + text.lo 9.5/700 mono ("TS", "PDF"); okuma/düzenleme anında rengi.
-- **Basılabilir satır:** Svg satır (hover yıkaması `m-wash`, sağda `›` ok) + `kit/press.tsx` kaplaması (§0.5).
+- **Basılabilir satır:** Svg satır + altında sözlü `plain` düğme (`kit/press.tsx` `PictureRow`, §0.5).
 - **Boyut çubuğu:** 96×6 rx 3, toplam üzerinden oran (en büyük satır değil).
 - **Highlight span:** Text `backgroundColor=role.tint`, `color=role.fg`, bold değil.
 - **Düğme sırası:** en fazla bir `primary` (önerilen yol), sonra `secondary`, en sonda `plain dimColor` ("Şimdi değil").
@@ -250,8 +251,12 @@ Modlar birbirini doğrudan çağırmaz; `$.state` yazımları ve `state.set` kan
   `focus: true` ile açar, kapanmışsa yeniden, ve sahneyi `modz` yazar: mod paneli kapanır, hub aynı yerde belirir.
 - **Alt bilgi düğmesi (masaüstü):** prompt altındaki soluk mod etiketleri (`SessionMode`) `modz` tarafından çizilir:
   motorun `modes` etiketleri aynı sırada ve ` & ` ile kalır, sağlarına `plain` + `dimColor` bir "modz paneli" düğmesi
-  (`modz-toggle`; etiketi her dilde tek, panelin açık/kapalı olmasıyla değişmez) gelir. Uygulamanın "Show session rail" düğmesi gibi çalışır: hub ya da katalog gösterilen panelse
-  ikisini de kapatır; değilse hub'ı sahneye `focus` istemeden açar (klavye prompt'ta kalır). Terminalde alt bilgi
+  (`modz-panel`; etiketi her dilde tek, panelin açık/kapalı olmasıyla değişmez) gelir. Yalnız açar ya da öne getirir:
+  hub'ı sahneye `focus` istemeden açar (klavye prompt'ta kalır), asla kapatmaz. Neden: uygulama yan panelini kendi
+  düğmesiyle katlayınca motor hub'ı hâlâ `isShown` sayar; aç/kapa düğmesi o durumda görünmeyen paneli kapatıyor, ancak
+  ikinci basış açıyordu (2026-12-05 basış kaydı). Kapatmak uygulamanın kendi ✕'idir. Şeridin "modz paneli" düğmesi de
+  aynı işi yapar; ikisi aynı sözle yan yana durmasın diye bu düğme yalnız savvy-progress (şerit) yüklü değilken çizilir
+  (`hasStripPanel`, komut listesinden). Terminalde alt bilgi
   motorundur; orada `/modz` var. Masaüstü motoru bu yüzeyde Box/Text/Button kabul eder (`bin/modz desk`).
 - **Kişiye göre düzen:** hub'da "Düzenle" satırları yukarı taşır ya da gizler; gizlenenler "Gizli" bölümünde
   "Göster" ile bekler, "Sıfırla" hepsini geri koyar. Düzen `$.store`'da (`layout`: `{ hidden, order }`) oturumlar

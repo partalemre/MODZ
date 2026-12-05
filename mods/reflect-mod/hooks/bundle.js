@@ -330,41 +330,9 @@ function destSvg(width, d, p) {
   return { source: doc({ width, height }, parts.join("")), height };
 }
 
-const BLANK = "ㅤ";
-const BUTTON_PX = 28;
-const RUN_CELLS = 220;
-const RUN = BLANK.repeat(RUN_CELLS);
-const LINE_COLS = 320;
-function PressCover(ui, o) {
-  const { Box, Button } = ui;
-  const lines = Math.max(1, Math.floor(o.height / (BUTTON_PX * 2)));
-  const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
-  return h(Box, {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: "column",
-    justifyContent: "center",
-    overflow: "hidden"
-  }, Array.from({ length: lines }, (_, i) => h(Box, {
-    key: `${o.key}~line${i}`,
-    flexDirection: "row",
-    width: LINE_COLS,
-    marginLeft: -1,
-    flexShrink: 0
-  }, h(Button, {
-    key: i === 0 ? o.key : `${o.key}~${i}`,
-    label: RUN,
-    plain: true,
-    ...i === 0 ? hotkey : {},
-    onPress: o.onPress
-  }))));
-}
 const STILL = "<style>*{animation:none!important;transition:none!important}</style>";
 const stillSource = (source) => source.replace(/<\/svg>\s*$/, `${STILL}</svg>`);
-function stillSvg(ui, drawing) {
+function still(ui, drawing) {
   if (drawing.type !== "Svg")
     return drawing;
   const { Svg } = ui;
@@ -377,17 +345,20 @@ function stillSvg(ui, drawing) {
     height
   });
 }
-const FALLBACK_PX = 52;
-const FALLBACK_WIDTH_PX = 360;
-function PressRow(ui, o) {
-  const { Box } = ui;
-  const props = o.drawing.type === "Svg" ? o.drawing.props : {};
-  const width = props.width ?? FALLBACK_WIDTH_PX;
-  const height = props.height ?? FALLBACK_PX;
+function PictureRow(ui, o) {
+  const { Box, Button } = ui;
+  const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
   return h(Box, {
     key: o.box,
-    alignSelf: "flex-start"
-  }, stillSvg(ui, o.drawing), PressCover(ui, { key: o.key, width, height, hotkey: o.hotkey, onPress: o.onPress }));
+    flexDirection: "column",
+    alignItems: "flex-start"
+  }, still(ui, o.drawing), h(Button, {
+    key: o.key,
+    label: o.label,
+    plain: true,
+    ...hotkey,
+    onPress: o.onPress
+  }));
 }
 
 const PX_PER_COLUMN$1 = 8;
@@ -429,7 +400,7 @@ function destDesktop(ui, c, d) {
   const label = words().rowLabel[scope];
   const art = destSvg(d.width, { icon: ROW_ICONS[scope], label, path: c.paths[scope], isPicked: c.picked === scope, isStacked: d.isStacked }, d.p);
   const drawing = ui.Svg({ source: art.source, alt: `${label}: ${c.paths[scope]}`, width: d.width, height: art.height });
-  return PressRow(ui, { box: `dest-${scope}:${c.l.id}`, key: `pick-${scope}:${c.l.id}`, drawing, onPress: () => c.on.pick(scope) });
+  return PictureRow(ui, { box: `dest-${scope}:${c.l.id}`, key: `pick-${scope}:${c.l.id}`, label, drawing, onPress: () => c.on.pick(scope) });
 }
 const shell = (ui, p, children) => ui.Box({
   key: "reflect:card",

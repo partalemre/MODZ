@@ -95,7 +95,9 @@ test('desktop draws the card in Svg; each destination is one drawing pressed who
   await ui.press({ key: (await ui.findAll({ type: 'Button' })).find(b => b.key?.startsWith('pick-global:'))?.key ?? '' })
   expect((await washed()).slice(1)).toEqual([false, true])
   const picks = (await ui.findAll({ type: 'Button' })).filter(b => b.key?.startsWith('pick-'))
-  expect(picks.map(b => [b.props.plain, /^\u3164+$/.test(String(b.props.label))])).toEqual([[true, true], [true, true]])
+  // No press relies on a blank label: a blank one is a 28 px box at the row's edge in the app (kit/press.tsx).
+  for (const b of await ui.findAll({ type: 'Button' })) expect(String(b.props.label)).not.toMatch(/^[\sㅤ⠀]*$/)
+  expect(picks.map(b => [b.props.plain, b.props.label])).toEqual([[true, 'Sadece bu proje'], [true, 'Tüm projelerin']])
   expect((await ui.findAll({ type: 'Svg' })).slice(1).every(svg => svg.props.isInteractive !== true && String(svg.props.source).endsWith(STILL))).toBe(true)
   expect((await ui.findAll({ type: 'Svg' })).slice(1).map(svg => svg.props.alt)).toEqual(['Sadece bu proje: repo/CLAUDE.md', 'Tüm projelerin: ~/.claude/CLAUDE.md'])
   await ui.unmount()

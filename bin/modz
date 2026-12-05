@@ -145,6 +145,12 @@ cmd_check() {
     echo "✘ the files above pin a version; remove it so auto-update follows each commit"
     failed=1
   fi
+  # No press may rely on a blank label: the app draws the Hangul filler with no width since 18.35363.2, so a
+  # blank-label button is a 28 px box at the row's edge (kit/press.tsx). A test cannot read the sources; this can.
+  if grep -rn $'\u3164' "$ROOT/kit" "$MODS"/*/hooks --include='*.ts' --include='*.tsx' 2>/dev/null | grep -v '/bundle.js:'; then
+    echo "✘ the lines above hold the Hangul filler (U+3164): give the button real words"
+    failed=1
+  fi
   for m in "${targets[@]}"; do
     echo "== $m"
     check_with claude "$MODS/$m" cli || failed=1

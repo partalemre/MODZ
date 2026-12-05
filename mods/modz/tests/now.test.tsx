@@ -288,6 +288,8 @@ test('an idle hub with a mod installed still says it is calm', { timeoutMs: 20_0
   const seen = await texts(await $.ui.mount({ ...PANE, surface: 'desktop' }))
 
   expect(seen.some(line => line.startsWith('Sakin'))).toBe(true)
+  // The folded upkeep says what it holds beside its label, which stays the same word.
+  expect(seen).toContain('▸ Modlar')
 })
 
 test('the hub\'s own upkeep rows do not hide the first-run line', () => {

@@ -148,7 +148,7 @@ function terminalFold(ui: Ui, view: HubView, group: Group) {
   return (
     <Box flexDirection="row" columnGap={1}>
       <Button key={`fold-${group.key}`} label={group.label} plain dimColor onPress={() => view.actions.onFold(!view.isUpkeepOpen)} />
-      <Text dimColor>{isOpen ? '▾' : hubWords().folded(group.rows.length)}</Text>
+      <Text dimColor>{isOpen ? '▾' : hubWords().folded(group.rows.map(row => row.entry.title))}</Text>
     </Box>
   )
 }

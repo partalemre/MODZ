@@ -48,6 +48,9 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(text).not.toMatch(/mods on/)
     expect(await ui.find({ key: 'open-modz-mods' })).toBeUndefined()
     expect((await ui.find({ key: 'fold-upkeep' }))?.props.label).toBe('Upkeep')
+    // Shut, the words beside it say what the section holds, not how many rows it has.
+    expect(text).toMatch(/▸ Mods/)
+    expect(text).not.toMatch(/▸ \d+ rows?/)
     await ui.press({ key: 'fold-upkeep' })
     expect(await drawnText(ui)).toMatch(/Mods/)
     // The fold's label is the same open or shut: a woken engine replays a press only on the same label.

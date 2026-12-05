@@ -141,7 +141,7 @@ function foldHeading(ui: Ui, view: HubView, group: Group) {
   return (
     <Box key={`fold-row-${group.key}`} flexDirection="row" columnGap={1} alignItems="center">
       <Button key={`fold-${group.key}`} label={group.label} plain dimColor onPress={() => view.actions.onFold(!view.isUpkeepOpen)} />
-      <Text dimColor>{isOpen ? '▾' : hubWords().folded(group.rows.length)}</Text>
+      <Text dimColor>{isOpen ? '▾' : hubWords().folded(group.rows.map(row => row.entry.title))}</Text>
     </Box>
   )
 }

@@ -166,6 +166,23 @@ function findSecrets(text, path = "") {
   });
 }
 
+const SOURCE_LONG = "--source";
+const SOURCE_SHORT = "-s";
+const HERE = /^\.\/?$/;
+function ghPush(tokens) {
+  const isGh = (tokens[0] ?? "").split("/").pop() === "gh";
+  if (!isGh || tokens[1] !== "repo" || tokens[2] !== "create" || !tokens.includes("--push"))
+    return null;
+  let source = null;
+  for (const [at, word] of tokens.entries()) {
+    if (word === SOURCE_LONG || word === SOURCE_SHORT)
+      source = tokens[at + 1] ?? null;
+    else if (word.startsWith(`${SOURCE_LONG}=`))
+      source = word.slice(SOURCE_LONG.length + 1);
+  }
+  return { kind: "push", cwd: source === null || HERE.test(source) ? null : source };
+}
+
 const GIT_VALUE_OPTIONS = ["-C", "-c", "--git-dir", "--work-tree", "--namespace"];
 const MAKERS = new Set(["mkdir", "cp", "mv", "rsync", "ln", "ditto", "install"]);
 const MAKE_NOTHING = new Set(["cd", "echo", "printf", "pwd", "ls", "cat", "true", "false", "test", "[", "which", "type", "sleep", "export", "set", ":", "fi", "done", "esac"]);
@@ -428,6 +445,14 @@ const COPIERS = new Set(["cp", "mv", "rsync", "ditto", "install", "ln"]);
 const OUTSIDE = /^(?:\/|~|\.\.(?:\/|$)|\$)|(?:^|\/)\.env(?:\.|$)/;
 const TEMP = /^(?:\/tmp|\/private\/tmp|\/var\/folders)\//;
 const REDIRECT$1 = /(?:^|[^\d&>])>>?(?!&)\s*(?!\/dev\/)[^\s&|;]/;
+const QUOTED = /"(?:[^"\\]|\\.)*"|'[^']*'/g;
+const PRINTERS$1 = new Set(["echo", "printf"]);
+const FROM_SHELL = /[$`]/;
+const ONLY_PRINTS = /^(?:--version|-v|-V|--help|-h)$/;
+const CURL_SAVES = /^(?:-[a-zA-Z]*[oODc][a-zA-Z]*|--(?:output|output-dir|remote-name|remote-name-all|dump-header|cookie-jar|trace|trace-ascii|stderr|libcurl|etag-save|hsts|alt-svc)(?:=.*)?)$/;
+const DISCARDED = /^(?:\/dev\/null|-)$/;
+const WGET_PRINTS = /^(?:-[a-zA-Z]*O-|--output-document=-|--spider)$/;
+const WGET_LOGS = /^(?:-[a-zA-Z]*[oa][a-zA-Z]*|--(?:output-file|append-output)(?:=.*)?)$/;
 function ownOptions(args) {
   const end = args.findIndex((word) => !word.startsWith("-") || word === "-");
   return end === -1 ? args : args.slice(0, end + 1);
@@ -450,14 +475,25 @@ function isSeenRun(name, args) {
   const run = runWord(args);
   return CHECKERS.has(run) || run === "tsc" && args.includes("--noEmit") || PACKAGERS.has(name) && INSTALLS.has(run);
 }
+function isPrintingDownload(name, args) {
+  if (name === "curl")
+    return !args.some((word, at) => CURL_SAVES.test(word) && !DISCARDED.test(args[at + 1] ?? ""));
+  const isToOutput = args.some((word, at) => WGET_PRINTS.test(word) || /^-[a-zA-Z]*O$|^--output-document$/.test(word) && args[at + 1] === "-");
+  return name === "wget" && isToOutput && !args.some((word) => WGET_LOGS.test(word));
+}
 function writesUnseen(command, text) {
   const name = (command[0] ?? "").split("/").pop() ?? "";
   const args = command.slice(1);
   if (name === "" || /^\d+$/.test(name) || name === "git")
     return false;
+  const isRedirected = REDIRECT$1.test(text.replace(QUOTED, ""));
+  if (PRINTERS$1.has(name) && !FROM_SHELL.test(text))
+    return false;
+  if (!isRedirected && (args.length === 1 && ONLY_PRINTS.test(args[0] ?? "") || isPrintingDownload(name, args)))
+    return false;
   const isFromOutside = args.some((word) => !word.startsWith("-") && OUTSIDE.test(word));
   if (MAKE_NOTHING.has(name) || SEEN_WRITES.has(name))
-    return isFromOutside && REDIRECT$1.test(text.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, ""));
+    return isFromOutside && isRedirected;
   if (COPIERS.has(name))
     return !TEMP.test(args.filter((word) => !word.startsWith("-")).pop() ?? "") && args.slice(0, -1).some((word) => !word.startsWith("-") && OUTSIDE.test(word));
   return !isSeenRun(name, args);
@@ -479,7 +515,7 @@ const SUBSTITUTION = /\$\(|`/;
 const CD_OPTION = /^-[LPe@]+$/;
 function stepOf(tokens) {
   if (baseName(tokens[0] ?? "") !== "git")
-    return null;
+    return ghPush(tokens);
   let at = 1;
   let cwd = null;
   while (at < tokens.length && (tokens[at] ?? "").startsWith("-")) {
@@ -651,7 +687,7 @@ async function scanPush(host, dir, found) {
 }
 async function scanStep(host, step, found) {
   if (step.isBlind === true)
-    throw new Error(`${BLIND_PUSH}${step.cwd ?? ""}`);
+    throw new Error(`${BLIND_PUSH}${await stepDir(host, step.cwd).catch(() => step.cwd ?? host.cwd)}`);
   try {
     await scanIn(host, step, found);
   } catch (cause) {
@@ -661,7 +697,7 @@ async function scanStep(host, step, found) {
     const isUnknown = message.startsWith(UNKNOWN_FOLDER);
     const isMade = step.isFolderMade === true && (isMissing || isUnknown && cwd.includes("mktemp"));
     if (step.kind === "push" && (isMade || isMissing && step.ifMissing !== undefined))
-      throw new Error(`${UNSCANNED_PUSH}${cwd}`);
+      throw new Error(`${UNSCANNED_PUSH}${isMissing ? message.slice(MISSING_FOLDER.length) : cwd}`);
     if (isMade) {
       found.notes?.push(`secret-guard did not scan ${cwd || "the folder"} for secrets: this command makes that folder, so it was not there yet to read. ${PUSH_ALONE}`);
       return;
@@ -1260,13 +1296,14 @@ const exposed = (found) => summary(found) || found.envFiles.join(", ");
 const unattendedDeny = (found) => `secret-guard blocked this call: it would expose ${exposed(found)}, and nobody can answer its question here, so nothing was moved. Keep secrets in .env (git-ignored) and read them from the environment, or leave this change to the main conversation.`;
 const blockedDeny = (found) => `The user blocked this call: it would expose ${exposed(found)}. Keep secrets in .env (git-ignored) and read them from the environment.`;
 const moveYourselfDeny = (found) => `The user chose to move ${summary(found)} into .env. Move each secret into the project's .env (git-ignored), reference it from the environment, then retry.`;
+const pushFrom = (folder) => folder.startsWith("/") ? `git -C ${folder} push` : pick({ en: `git -C <that folder's full path> push`, tr: `git -C <o klasörün tam yolu> push` });
 const unscannedPushDeny = (folder) => pick({
-  en: `secret-guard blocked this git push: this same line makes (or may make) the folder it runs in (${folder}), so the files there could not be checked for secrets before they would leave the computer. Run the rest of the line without the push, then run git push as its own command: that push is scanned, with every commit not pushed yet.`,
-  tr: `secret-guard bu git push'u durdurdu: çalıştığı klasörü (${folder}) bu satırın kendisi yapıyor (ya da yapıyor olabilir), bu yüzden oradaki dosyalar bilgisayardan çıkmadan önce sır için denetlenemedi. Satırın geri kalanını push olmadan çalıştır, sonra git push'u tek başına bir komut olarak çalıştır: o push, henüz gönderilmemiş bütün commit'lerle birlikte taranır.`
+  en: `secret-guard blocked this push: this same line makes (or may make) the folder it runs in (${folder}), so the files there could not be checked for secrets before they would leave the computer. Nothing on this line ran. Run the rest of the line without the push (gh repo create without --push), then run ${pushFrom(folder)} as its own command: that push is scanned.`,
+  tr: `secret-guard bu push'u durdurdu: çalıştığı klasörü (${folder}) bu satırın kendisi oluşturuyor (ya da oluşturuyor olabilir), bu yüzden oradaki dosyalar bilgisayardan çıkmadan önce gizli bilgi (anahtar, parola) için denetlenemedi. Bu satırdan hiçbir şey çalışmadı. Satırın geri kalanını push olmadan çalıştır (gh repo create'i --push olmadan), sonra ${pushFrom(folder)} komutunu tek başına çalıştır: o push taranır.`
 });
-const blindPushDeny = () => pick({
-  en: `secret-guard blocked this git push: a command earlier on this line (a script, a build, a copy or a download) writes files that this line then commits, and the scan reads the files before the line runs, so what it wrote could not be checked for secrets before it would leave the computer. Run the rest of the line without the push, then run git push as its own command: that push is scanned, with every commit not pushed yet.`,
-  tr: `secret-guard bu git push'u durdurdu: bu satırda daha önce çalışan bir komut (bir betik, bir derleme, bir kopyalama ya da bir indirme) dosya yazıyor ve satır sonra onları commit'liyor. Tarama dosyaları satır çalışmadan önce okuduğu için yazılanlar bilgisayardan çıkmadan önce sır için denetlenemedi. Satırın geri kalanını push olmadan çalıştır, sonra git push'u tek başına bir komut olarak çalıştır: o push, henüz gönderilmemiş bütün commit'lerle birlikte taranır.`
+const blindPushDeny = (folder) => pick({
+  en: `secret-guard blocked this push: a command earlier on this line (a script, a build, a copy or a download) may have written files that could not be checked for secrets before they would leave the computer, and this line commits and pushes them: the scan reads the files before the line runs. Nothing on this line ran. Run the rest of the line without the push (gh repo create without --push), then run ${pushFrom(folder)} as its own command: that push is scanned.`,
+  tr: `secret-guard bu push'u durdurdu: bu satırda daha önce çalışan bir komut (bir betik, bir derleme, bir kopyalama ya da bir indirme) bilgisayardan çıkmadan önce gizli bilgi için denetlenemeyen dosyalar yazmış olabilir ve satır onları commit'leyip gönderiyor: tarama dosyaları satır çalışmadan önce okur. Bu satırdan hiçbir şey çalışmadı. Satırın geri kalanını push olmadan çalıştır (gh repo create'i --push olmadan), sonra ${pushFrom(folder)} komutunu tek başına çalıştır: o push taranır.`
 });
 function failedDeny(why) {
   const folder = why.split(UNKNOWN_FOLDER)[1];
@@ -1276,8 +1313,9 @@ function failedDeny(why) {
   const unscanned = why.split(UNSCANNED_PUSH)[1];
   if (unscanned !== undefined)
     return unscannedPushDeny(unscanned);
-  if (why.startsWith(BLIND_PUSH))
-    return blindPushDeny();
+  const blind = why.split(BLIND_PUSH)[1];
+  if (blind !== undefined)
+    return blindPushDeny(blind);
   const missing = why.split(MISSING_FOLDER)[1];
   if (missing !== undefined) {
     return `secret-guard could not check this git command for secrets: the folder it runs in (${missing}) is not there, so it was blocked rather than scanning another folder. Check the folder's name; if it is right, run the command again as git -C with the folder's full path.`;

@@ -205,9 +205,6 @@ export type Strings = {
   }
   /** The hub card's agents, each number with its verb: "1 ajan çalışıyor · 2 bitti"; `ended` 0 leaves its part out. */
   hubCrew: (running: number, ended: number) => string
-  liveCount: (n: number) => string
-  endedCount: (n: number) => string
-  plannedCount: (n: number) => string
   notDelivered: (reason: string) => string
   pct: (n: number | string) => string
   /** A rough span: "3 dk", "40 sn", "2 sa". */

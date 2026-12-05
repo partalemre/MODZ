@@ -160,7 +160,7 @@ function busyCards(lang: string, isLong: boolean): Record<string, unknown> {
 
   return {
     'say-plan': { pane: 'plan', detail: tr ? '6 adımdan 1’i bitti' : '1 of 6 steps done', tone: 'live', at: 4, live: { lines: [{ label: tr ? `Adım 2/6: ${step}` : `Step 2 of 6: ${step}`, since: ago(7) }] } },
-    'say-agents': { pane: 'agents', detail: tr ? '2 yardımcı ajan çalışıyor · 1 bitti · 1 hata' : '2 helper agents working · 1 done · 1 failed', tone: 'live', at: 5, live: { lines: agentLines } },
+    'say-agents': { pane: 'agents', detail: tr ? '2 yardımcı ajan çalışıyor · 1 bitti · 1 başarısız' : '2 helper agents working · 1 done · 1 failed', tone: 'live', at: 5, live: { lines: agentLines } },
     'say-blast': { pane: 'blast-radius', detail: tr ? 'rm -rf build için izin bekliyor' : 'rm -rf build waits for your yes', tone: 'warn', at: 6, title: tr ? 'Riskli komut kontrolü' : 'Risky command check', icon: 'shield', section: 'safety' },
     'say-tests': { pane: 'tests', detail: tr ? (isLong ? '41/42 geçti · yazım kuralları: 2 hata · GitHub 3/4 · 1 sürüyor' : '41/42 geçti · yazım kuralları: 2 hata') : '41/42 passed · lint: 2 errors', tone: 'bad', at: 1 },
     'say-files': { pane: 'files', detail: tr ? 'bu turda 4 dosya değişti' : '4 files changed this turn', tone: 'live', at: 2 },
@@ -178,15 +178,15 @@ function allCards(lang: string): Record<string, unknown> {
   const tr = lang === 'tr'
   const busy = busyCards(lang, false)
   const neon = tr
-    ? '↗ Gemini · Neon · izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: Antigravity penceresine bak: kurulum belgesini baştan sona gözden geçir'
-    : '↗ Gemini · Neon · may be waiting for your permission, or running one long command: look at the Antigravity window: review the setup guide from start to end'
+    ? '↗ Gemini · izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: Antigravity penceresine bak: kurulum belgesini baştan sona gözden geçir'
+    : '↗ Gemini · may be waiting for your permission, or running one long command: look at the Antigravity window: review the setup guide from start to end'
   const lines = [{ label: tr ? 'Form doğrulamasını yaz ve hata sözlerini ekle' : 'Write the form validation and its error words', since: ago(2, 20) }, { label: neon, since: ago(1, 40) }]
   const step = tr ? 'Adım 2/6: Giriş formunu bağla ve hataları açık açık göster' : 'Step 2 of 6: Wire up the login form and say its errors plainly'
 
   return {
     ...busy,
     'say-plan': { pane: 'plan', detail: tr ? '6 adımdan 1’i bitti' : '1 of 6 steps done', tone: 'live', at: 4, live: { lines: [{ label: step, since: ago(3) }] } },
-    'say-agents': { pane: 'agents', detail: tr ? '2 yardımcı ajan çalışıyor · 2 bitti · 1 hata' : '2 helper agents working · 2 done · 1 failed', tone: 'live', at: 5, live: { lines } },
+    'say-agents': { pane: 'agents', detail: tr ? '2 yardımcı ajan çalışıyor · 2 bitti · 1 başarısız' : '2 helper agents working · 2 done · 1 failed', tone: 'live', at: 5, live: { lines } },
   }
 }
 

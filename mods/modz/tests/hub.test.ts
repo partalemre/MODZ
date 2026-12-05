@@ -5,6 +5,7 @@ import { cardOf, focusOf, presenceOf, rowsOf } from '../hooks/hub'
 import type { Presence } from '../hooks/hub'
 import type { HubCard } from '../types'
 import { stubWorld } from './world'
+import { viewOf } from '../hooks/view'
 
 const PANE = { plugin: 'modz', component: 'Pane', requestId: 'modz', viewport: { columns: 100, rows: 40 }, props: { bodyColumns: 50 } } as const
 
@@ -259,3 +260,17 @@ test('a desktop that comes back with no hub gets it again; one that still has it
   expect(opens()).toBe(before + 1)
 })
 
+
+test('the terminal digits follow the drawn rows: "Now" first, then the sections; folded upkeep rows take none', () => {
+  const market = { name: 'modz', mods: ['savvy-progress', 'test-badge'].map(name => ({ name, isEnabled: true })) } as never
+  const cards = { 'savvy-progress': card('agents', { tone: 'live', detail: '1 ajan çalışıyor', at: 5 }) }
+  const parts = { market, cards, layout: { hidden: [], order: [] }, isEditing: false, unanswered: null, now: 10, isUsageHosting: false }
+  const frame = { surface: 'terminal', columns: 80, theme: 'auto', actions: {} } as never
+  const digits = (view: ReturnType<typeof viewOf>) => Object.fromEntries([...view.now.map(item => item.row), ...view.rows].map(row => [row.entry.pane, row.hotkey]))
+
+  const shut = digits(viewOf({ ...parts, isUpkeepOpen: false }, frame))
+  expect(shut['modz-mods']).toBe(null)
+  expect(Object.values(shut).filter(Boolean).sort()).toEqual(['1', '2'])
+  const open = digits(viewOf({ ...parts, isUpkeepOpen: true }, frame))
+  expect(open['modz-mods']).toBe('3')
+})

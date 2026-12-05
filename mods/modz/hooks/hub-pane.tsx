@@ -141,7 +141,9 @@ function terminalRow(ui: Ui, view: HubView, opts: { row: HubRow; panes: string[]
 // The folded section's heading: a button whose label is the section's name, open or shut.
 function terminalFold(ui: Ui, view: HubView, group: Group) {
   const { Box, Button, Text } = ui
-  const isOpen = view.isUpkeepOpen || view.isEditing
+  // While customizing the section is held open: a fold press would do nothing, so it is a plain heading then.
+  if (view.isEditing) return <Text bold dimColor>{group.label}</Text>
+  const isOpen = view.isUpkeepOpen
 
   return (
     <Box flexDirection="row" columnGap={1}>

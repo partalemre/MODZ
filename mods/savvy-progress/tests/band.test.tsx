@@ -112,5 +112,9 @@ for (const surface of SURFACES) {
     await modelStep($, 'a1')
     await (await mount($)).press({ key: 'savvy-agents' })
     expect(world.opened).toEqual(['savvy-agents'])
+    // Pressed again while the engine lists it open (the side panel may be folded): it opens again, never closes.
+    await (await mount($)).press({ key: 'savvy-agents' })
+    expect(world.opened).toEqual(['savvy-agents', 'savvy-agents'])
+    expect(world.closed ?? []).toEqual([])
   })
 }

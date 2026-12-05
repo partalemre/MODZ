@@ -129,7 +129,9 @@ function nowArea(ui: Ui, view: HubView) {
 // The folded section's heading is its own button: one label whether open or shut, the state said beside it.
 function foldHeading(ui: Ui, view: HubView, group: Group) {
   const { Box, Button, Text } = ui
-  const isOpen = view.isUpkeepOpen || view.isEditing
+  // While customizing the section is held open: a fold press would do nothing, so it is a plain heading then.
+  if (view.isEditing) return heading(ui, { key: `eyebrow-${group.key}`, text: group.label })
+  const isOpen = view.isUpkeepOpen
 
   return (
     <Box key={`fold-row-${group.key}`} flexDirection="row" columnGap={1} alignItems="center">

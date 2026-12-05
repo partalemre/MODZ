@@ -120,21 +120,21 @@ async function startTask($: EngineInterface, type: string, text: string): Promis
 }
 
 const draftHandlers = ($: EngineInterface, view: Omit<DraftView, 'layout'>): Pick<PaneHandlers, 'onNewTask' | 'onCancelTask' | 'onPickType' | 'onStartTask'> => ({
-  onNewTask: () => void patchDraft($, { isOpen: !draftOf(view.draft).isOpen, notice: undefined }),
-  onCancelTask: () => void patchDraft($, { isOpen: false, notice: undefined }),
-  onPickType: name => void patchDraft($, { type: name, notice: undefined }),
-  onStartTask: text => void startTask($, chosenOf(view.types, view.draft)?.name ?? DEFAULT_TYPE, text),
+  onNewTask: () => patchDraft($, { isOpen: !draftOf(view.draft).isOpen, notice: undefined }),
+  onCancelTask: () => patchDraft($, { isOpen: false, notice: undefined }),
+  onPickType: name => patchDraft($, { type: name, notice: undefined }),
+  onStartTask: text => startTask($, chosenOf(view.types, view.draft)?.name ?? DEFAULT_TYPE, text),
 })
 
 function handlersOf($: EngineInterface, d: PaneData): PaneHandlers {
-  const flip = (fn: (prev: Panel) => Panel) => () => void update($, panel, fn)
+  const flip = (fn: (prev: Panel) => Panel) => () => update($, panel, fn)
   return {
-    onToggle: id => void update($, panel, prev => ({ ...prev, selected: prev.selected === id ? undefined : id })),
-    onLook: id => void update($, panel, prev => ({ ...prev, selected: id, isCompact: false })),
-    onBrief: id => void update($, panel, prev => ({ ...prev, briefOpen: prev.briefOpen === id ? undefined : id })),
-    onSend: (id, text) => void sendTo($, id, text),
-    onStop: id => void stopAgent($, id),
-    onLog: id => void update($, panel, prev => ({ ...prev, logOpen: prev.logOpen === id ? undefined : id })),
+    onToggle: id => update($, panel, prev => ({ ...prev, selected: prev.selected === id ? undefined : id })),
+    onLook: id => update($, panel, prev => ({ ...prev, selected: id, isCompact: false })),
+    onBrief: id => update($, panel, prev => ({ ...prev, briefOpen: prev.briefOpen === id ? undefined : id })),
+    onSend: (id, text) => sendTo($, id, text),
+    onStop: id => stopAgent($, id),
+    onLog: id => update($, panel, prev => ({ ...prev, logOpen: prev.logOpen === id ? undefined : id })),
     onChats: flip(prev => ({ ...prev, isChatsOpen: prev.isChatsOpen !== true })),
     ...draftHandlers($, { draft: d.panel.draft, types: d.types }),
   }

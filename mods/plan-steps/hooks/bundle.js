@@ -1611,19 +1611,19 @@ async function markDone($, signature) {
 }
 function actionsFor($) {
   return {
-    onContinue: () => void (async () => {
+    onContinue: () => (async () => {
       const notice = await read($, noticeAtom);
       await clearNotice($);
       if (notice !== null)
         submit($, notice.next);
     })(),
-    onMarkDone: () => void (async () => {
+    onMarkDone: () => (async () => {
       const notice = await read($, noticeAtom);
       await clearNotice($);
       if (notice !== null)
         await markDone($, notice.signature);
     })(),
-    onNotNow: () => void clearNotice($)
+    onNotNow: () => clearNotice($)
   };
 }
 function wireFinish(on, ctx) {

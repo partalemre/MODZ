@@ -1856,7 +1856,7 @@ function hookBand(on) {
     const card = await read($, ciCardAtom$1);
     if (card !== null && !await isOutranked($)) {
       const title = (await read($, ciAtom$3))?.title ?? "";
-      return pinned(e, ciCardTree(ui, { ...view, card, title, onAsk: () => void askFix($, card), onDismiss: () => void clearCard$1($) }, theirs));
+      return pinned(e, ciCardTree(ui, { ...view, card, title, onAsk: () => askFix($, card), onDismiss: () => clearCard$1($) }, theirs));
     }
     const now = await $.clock.now();
     const shown = await bandOf($, now);
@@ -1868,7 +1868,7 @@ function hookBand(on) {
       badge,
       now,
       hasDetails: !badge.isRunning && isFailing(badge),
-      onDetails: () => void openDetails($).catch((error) => $.ui.log(`test-badge: the details could not open (${String(error)})`, { to: "debug" })),
+      onDetails: () => openDetails($).catch((error) => $.ui.log(`test-badge: the details could not open (${String(error)})`, { to: "debug" })),
       onDismiss: badge.isRunning || !isNotice ? undefined : () => void update($, noticeAtom$2, () => null)
     }, theirs));
   });
@@ -3083,9 +3083,9 @@ function hookPane(on, overrides) {
       filter: await read($, filterAtom),
       theme: await read($, themeAtom),
       isRich: e.surface !== "terminal",
-      onOpen: (failure) => void openFailure($, failure, where),
-      onRerun: () => void update($, rerunAtom, (count) => count + 1),
-      onFilter: (filter) => void update($, filterAtom, () => filter),
+      onOpen: (failure) => openFailure($, failure, where),
+      onRerun: () => update($, rerunAtom, (count) => count + 1),
+      onFilter: (filter) => update($, filterAtom, () => filter),
       ci: await read($, ciAtom),
       commands: await read($, commandsAtom)
     });

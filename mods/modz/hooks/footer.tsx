@@ -15,7 +15,7 @@ export const PANEL_KEY = 'modz-panel'
 const JOINT = ' & '
 const HUB_PANES = new Set<string>([HUB_PANE, MODS_PANE, HOLD_PANE, ...SIDE_PANES])
 
-export type FooterView = { modes: readonly string[]; onPress: () => void }
+export type FooterView = { modes: readonly string[]; onPress: () => unknown }
 
 export function footerTree(ui: Ui, view: FooterView) {
   const { Box, Text, Button } = ui
@@ -28,13 +28,6 @@ export function footerTree(ui: Ui, view: FooterView) {
     </Box>
   )
 }
-
-// The session strip (savvy-progress) draws its own "modz panel" button on the desktop: two controls with the same
-// words would ask which to use, so the footer keeps its own only where that mod is not loaded. A failed list
-// reads as not loaded, so the panel always keeps one way in.
-const STRIP_MOD = 'savvy-progress'
-
-export const hasStripPanel = (commands: readonly { plugin?: string }[]): boolean => commands.some(c => c.plugin?.split('@')[0] === STRIP_MOD)
 
 // Whether one of the hub's own panes is the one the panel shows now, from `$.ui.panes()`.
 export const isHubShown = (panes: readonly UiPane[]): boolean => panes.some(pane => pane.isShown && HUB_PANES.has(pane.id))

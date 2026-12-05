@@ -259,8 +259,8 @@ Modlar birbirini doğrudan çağırmaz; `$.state` yazımları ve `state.set` kan
   hub'ı sahneye `focus` istemeden açar (klavye prompt'ta kalır), asla kapatmaz. Neden: uygulama yan panelini kendi
   düğmesiyle katlayınca motor hub'ı hâlâ `isShown` sayar; aç/kapa düğmesi o durumda görünmeyen paneli kapatıyor, ancak
   ikinci basış açıyordu (2026-12-05 basış kaydı). Kapatmak uygulamanın kendi ✕'idir. Şeridin "modz paneli" düğmesi de
-  aynı işi yapar; ikisi aynı sözle yan yana durmasın diye bu düğme yalnız savvy-progress (şerit) yüklü değilken çizilir
-  (`hasStripPanel`, komut listesinden). Terminalde alt bilgi
+  aynı işi yapar, ama şerit anket sırasında ve hub açık demeden önce çizilmez; alt bilgi düğmesi bu yüzden hep
+  çizilir, panele giden ve hiçbir modun durumuna bağlı olmayan tek yol odur. Terminalde alt bilgi
   motorundur; orada `/modz` var. Masaüstü motoru bu yüzeyde Box/Text/Button kabul eder (`bin/modz desk`).
 - **Kişiye göre düzen:** hub'da "Düzenle" satırları yukarı taşır ya da gizler; gizlenenler "Gizli" bölümünde
   "Göster" ile bekler, "Sıfırla" hepsini geri koyar. Düzen `$.store`'da (`layout`: `{ hidden, order }`) oturumlar

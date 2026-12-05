@@ -4113,6 +4113,11 @@ async function togglePane($) {
   await openPane($);
   return true;
 }
+async function showPane($) {
+  if (await isHubDrawn($))
+    return askHub($);
+  await openPane($);
+}
 async function dismiss($) {
   await update($, flow$4, () => null);
   await update($, job$3, (prev) => prev ? { ...prev, isSealed: true, isHidden: true } : prev);
@@ -4128,7 +4133,7 @@ function buttons(ui, $, view) {
       key: "savvy-agents",
       label: t().pane,
       plain: true,
-      onPress: () => void togglePane($)
+      onPress: () => showPane($)
     }),
     h(Button, {
       key: "savvy-dismiss",
@@ -4337,7 +4342,7 @@ const stripIo = ($) => ({
   },
   run: (command) => $.command.run(command),
   log: (text) => $.ui.log(`savvy-progress: ${text}`, { to: "debug" }),
-  onAgents: () => void togglePane($)
+  onAgents: () => showPane($)
 });
 function onBand(on, opts) {
   onOpen(on);
@@ -4802,7 +4807,7 @@ function attentionTree(ui, view) {
   }, ` · ${att.title}`))), h(Box, {
     flexShrink: 0
   }, h(Button, {
-    key: "look",
+    key: `look-${att.agentId}`,
     plain: true,
     label: t().look,
     onPress: () => view.on.onLook(att.agentId)
@@ -5826,20 +5831,20 @@ async function startTask($, type, text) {
   }
 }
 const draftHandlers = ($, view) => ({
-  onNewTask: () => void patchDraft($, { isOpen: !draftOf(view.draft).isOpen, notice: undefined }),
-  onCancelTask: () => void patchDraft($, { isOpen: false, notice: undefined }),
-  onPickType: (name) => void patchDraft($, { type: name, notice: undefined }),
-  onStartTask: (text) => void startTask($, chosenOf(view.types, view.draft)?.name ?? DEFAULT_TYPE, text)
+  onNewTask: () => patchDraft($, { isOpen: !draftOf(view.draft).isOpen, notice: undefined }),
+  onCancelTask: () => patchDraft($, { isOpen: false, notice: undefined }),
+  onPickType: (name) => patchDraft($, { type: name, notice: undefined }),
+  onStartTask: (text) => startTask($, chosenOf(view.types, view.draft)?.name ?? DEFAULT_TYPE, text)
 });
 function handlersOf($, d) {
-  const flip = (fn) => () => void update($, panel, fn);
+  const flip = (fn) => () => update($, panel, fn);
   return {
-    onToggle: (id) => void update($, panel, (prev) => ({ ...prev, selected: prev.selected === id ? undefined : id })),
-    onLook: (id) => void update($, panel, (prev) => ({ ...prev, selected: id, isCompact: false })),
-    onBrief: (id) => void update($, panel, (prev) => ({ ...prev, briefOpen: prev.briefOpen === id ? undefined : id })),
-    onSend: (id, text) => void sendTo($, id, text),
-    onStop: (id) => void stopAgent($, id),
-    onLog: (id) => void update($, panel, (prev) => ({ ...prev, logOpen: prev.logOpen === id ? undefined : id })),
+    onToggle: (id) => update($, panel, (prev) => ({ ...prev, selected: prev.selected === id ? undefined : id })),
+    onLook: (id) => update($, panel, (prev) => ({ ...prev, selected: id, isCompact: false })),
+    onBrief: (id) => update($, panel, (prev) => ({ ...prev, briefOpen: prev.briefOpen === id ? undefined : id })),
+    onSend: (id, text) => sendTo($, id, text),
+    onStop: (id) => stopAgent($, id),
+    onLog: (id) => update($, panel, (prev) => ({ ...prev, logOpen: prev.logOpen === id ? undefined : id })),
     onChats: flip((prev) => ({ ...prev, isChatsOpen: prev.isChatsOpen !== true })),
     ...draftHandlers($, { draft: d.panel.draft, types: d.types })
   };

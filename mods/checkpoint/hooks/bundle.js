@@ -1616,9 +1616,9 @@ const register = (on) => {
   }).catch(($, e, next) => next(e));
   on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
     const actions = {
-      onUndo: (entry) => void ask($, entry),
-      onConfirm: () => void confirm($),
-      onCancel: () => void setView($, { pending: null, status: null })
+      onUndo: (entry) => ask($, entry),
+      onConfirm: () => confirm($),
+      onCancel: () => setView($, { pending: null, status: null })
     };
     const look = { theme: await read($, themeAtom), columns: e.props.bodyColumns, isRich: e.surface !== "terminal" };
     const isHubOn = (await $.state.get({ plugin: "modz", key: "isOn" })).value === true;

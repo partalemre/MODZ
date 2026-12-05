@@ -1091,7 +1091,7 @@ function stableDrawings() {
   };
 }
 
-const TITLE$4 = "modz";
+const TITLE$3 = "modz";
 const STAGE$2 = { plugin: "modz", key: "stage" };
 const hubDrawings = stableDrawings();
 const catalogDrawings = stableDrawings();
@@ -1106,7 +1106,7 @@ async function show($, pane, isFocused = true) {
   const staged = paneOf((await $.state.get(STAGE$2)).value);
   if (staged !== pane && !(pane === HUB_PANE && staged === null))
     await $.state.set(STAGE$2, { pane, at: Date.now() });
-  await $.ui.open(isFocused ? { id: HUB_PANE, title: TITLE$4, focus: true } : { id: HUB_PANE, title: TITLE$4 });
+  await $.ui.open(isFocused ? { id: HUB_PANE, title: TITLE$3, focus: true } : { id: HUB_PANE, title: TITLE$3 });
   const up = new Set((await $.ui.panes().catch(() => [])).map((each) => each.id));
   for (const own of [MODS_PANE, ...SIDE_PANES])
     if (up.has(own))
@@ -1577,8 +1577,6 @@ function footerTree(ui, view) {
     onPress: view.onPress
   }));
 }
-const STRIP_MOD = "savvy-progress";
-const hasStripPanel = (commands) => commands.some((c) => c.plugin?.split("@")[0] === STRIP_MOD);
 const isHubShown = (panes) => panes.some((pane) => pane.isShown && HUB_PANES.has(pane.id));
 
 const PROBE_MODEL = "haiku";
@@ -1986,7 +1984,9 @@ function nowArea(ui, view) {
 }
 function foldHeading(ui, view, group) {
   const { Box, Button, Text } = ui;
-  const isOpen = view.isUpkeepOpen || view.isEditing;
+  if (view.isEditing)
+    return heading(ui, { key: `eyebrow-${group.key}`, text: group.label });
+  const isOpen = view.isUpkeepOpen;
   return h(Box, {
     key: `fold-row-${group.key}`,
     flexDirection: "row",
@@ -2252,7 +2252,12 @@ function terminalRow$3(ui, view, opts) {
 }
 function terminalFold(ui, view, group) {
   const { Box, Button, Text } = ui;
-  const isOpen = view.isUpkeepOpen || view.isEditing;
+  if (view.isEditing)
+    return h(Text, {
+      bold: true,
+      dimColor: true
+    }, group.label);
+  const isOpen = view.isUpkeepOpen;
   return h(Box, {
     flexDirection: "row",
     columnGap: 1
@@ -2731,7 +2736,7 @@ const settled = (spec) => spec.cue === undefined ? svgDoc$5(spec) : svgDoc$5({ w
 const HEAD = 44;
 const GROUP = 28;
 const ROW$1 = 62;
-const TEXT_X$1 = 16;
+const TEXT_X = 16;
 const GAP$3 = 6;
 function esc$2(text) {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -2752,33 +2757,33 @@ function fit$3(text, width, font) {
   return `${chars.join("").trimEnd()}…`;
 }
 function headSvg$1(spec) {
-  const meta = spec.meta === "" ? "" : `<text x="${spec.width - TEXT_X$1}" y="28" text-anchor="end" style="font-size:11.5px" class="num ${spec.metaRole === null ? "lo" : `fg-${spec.metaRole}`}">${esc$2(spec.meta)}</text>`;
-  const title = fit$3(spec.title, spec.width - TEXT_X$1 * 2 - measure$4(spec.meta, 12) - GAP$3 * 2, { size: 16, weight: 600 });
-  const body = `<text x="${TEXT_X$1}" y="28" style="font-size:16px;font-weight:600" class="hi">${esc$2(title)}</text>${meta}`;
+  const meta = spec.meta === "" ? "" : `<text x="${spec.width - TEXT_X}" y="28" text-anchor="end" style="font-size:11.5px" class="num ${spec.metaRole === null ? "lo" : `fg-${spec.metaRole}`}">${esc$2(spec.meta)}</text>`;
+  const title = fit$3(spec.title, spec.width - TEXT_X * 2 - measure$4(spec.meta, 12) - GAP$3 * 2, { size: 16, weight: 600 });
+  const body = `<text x="${TEXT_X}" y="28" style="font-size:16px;font-weight:600" class="hi">${esc$2(title)}</text>${meta}`;
   return { source: settled({ width: spec.width, height: HEAD, theme: spec.theme, body, cue: spec.cue }), alt: `${catalogWords().allMods}: ${spec.title}${spec.meta === "" ? "" : ` · ${spec.meta}`}`, height: HEAD };
 }
 function labelSvg(spec) {
   const { label } = spec;
   const count = catalogWords().mods(spec.count);
-  const body = `<text x="${TEXT_X$1}" y="${GROUP - 8}" style="font-size:11px;font-weight:600" class="lo">${esc$2(label)}</text><text x="${spec.width - TEXT_X$1}" y="${GROUP - 8}" text-anchor="end" style="font-size:11px" class="num lo">${esc$2(count)}</text>`;
+  const body = `<text x="${TEXT_X}" y="${GROUP - 8}" style="font-size:11px;font-weight:600" class="lo">${esc$2(label)}</text><text x="${spec.width - TEXT_X}" y="${GROUP - 8}" text-anchor="end" style="font-size:11px" class="num lo">${esc$2(count)}</text>`;
   return { source: settled({ width: spec.width, height: GROUP, theme: spec.theme, body, cue: spec.cue }), alt: `${label}: ${count}`, height: GROUP };
 }
 const groupSvg = (spec) => labelSvg({ ...spec, label: catalogWords().groups[spec.group] });
 const GUIDE = { one: 28, two: 44 };
 function guideSvg(spec) {
   const { guide, width } = spec;
-  const right = width - TEXT_X$1;
+  const right = width - TEXT_X;
   const words = catalogWords();
   const options = guide.options.length === 0 ? "" : words.options(guide.options.join(", "));
   const height = options === "" ? GUIDE.one : GUIDE.two;
-  const name = fit$3(guide.mod, (right - TEXT_X$1) / 2, { size: 13, weight: 560 });
-  const room = Math.floor((right - TEXT_X$1 - measure$4(name, 13, 560) - GAP$3 * 2) / (11.5 * MONO_EM$2));
+  const name = fit$3(guide.mod, (right - TEXT_X) / 2, { size: 13, weight: 560 });
+  const room = Math.floor((right - TEXT_X - measure$4(name, 13, 560) - GAP$3 * 2) / (11.5 * MONO_EM$2));
   const all = commandsLine(guide);
   const commands = [...all].length <= room ? all : `${[...all].slice(0, Math.max(1, room - 1)).join("")}…`;
   const body = [
-    `<text x="${TEXT_X$1}" y="19" style="font-size:13px;font-weight:560" class="hi">${esc$2(name)}</text>`,
+    `<text x="${TEXT_X}" y="19" style="font-size:13px;font-weight:560" class="hi">${esc$2(name)}</text>`,
     all === "" ? "" : `<text x="${right}" y="19" text-anchor="end" style="font-size:11.5px" class="num mid">${esc$2(commands)}</text>`,
-    options === "" ? "" : `<text x="${TEXT_X$1}" y="36" style="font-size:11px" class="lo">${esc$2(fit$3(options, right - TEXT_X$1, { size: 11 }))}</text>`
+    options === "" ? "" : `<text x="${TEXT_X}" y="36" style="font-size:11px" class="lo">${esc$2(fit$3(options, right - TEXT_X, { size: 11 }))}</text>`
   ].join("");
   const alt = [guide.mod, all === "" ? words.noCommand : all, options].filter(Boolean).join(" · ");
   return { source: settled({ width, height, theme: spec.theme, body, cue: spec.cue }), alt, height };
@@ -2799,20 +2804,20 @@ function stateLabel(mod) {
     return words.stateUnknown;
   return mod.isEnabled ? words.onWord : words.offWord;
 }
-function rowSvg$2(spec) {
+function rowSvg(spec) {
   const { mod, width } = spec;
-  const right = width - TEXT_X$1;
+  const right = width - TEXT_X;
   const versionText = mod.version === null ? "" : `v${mod.version}`;
   const state = stateWord(mod);
   const edge = [state?.text, versionText].filter(Boolean).join(" · ");
-  const name = fit$3(mod.name, right - TEXT_X$1 - monoMeasure(edge, 11.5) - GAP$3 * 2, { size: 13, weight: 560 });
+  const name = fit$3(mod.name, right - TEXT_X - monoMeasure(edge, 11.5) - GAP$3 * 2, { size: 13, weight: 560 });
   const isQuiet = mod.isEnabled === false;
-  const lineRoom = right - TEXT_X$1;
+  const lineRoom = right - TEXT_X;
   const body = [
-    `<text x="${TEXT_X$1}" y="21" style="font-size:13px;font-weight:560" class="${isQuiet ? "lo" : "hi"}">${esc$2(name)}</text>`,
+    `<text x="${TEXT_X}" y="21" style="font-size:13px;font-weight:560" class="${isQuiet ? "lo" : "hi"}">${esc$2(name)}</text>`,
     edge === "" ? "" : `<text x="${right}" y="21" text-anchor="end" style="font-size:11.5px" class="num ${state?.ink ?? "lo"}">${esc$2(edge)}</text>`,
-    `<text x="${TEXT_X$1}" y="39" style="font-size:12px" class="${mod.isHealthy ? isQuiet ? "lo" : "mid" : "fg-danger"}">${esc$2(fit$3(mod.description, lineRoom, { size: 12 }))}</text>`,
-    `<text x="${TEXT_X$1}" y="55" style="font-size:11px" class="lo">${esc$2(fit$3(placeLine(mod), lineRoom, { size: 11 }))}</text>`
+    `<text x="${TEXT_X}" y="39" style="font-size:12px" class="${mod.isHealthy ? isQuiet ? "lo" : "mid" : "fg-danger"}">${esc$2(fit$3(mod.description, lineRoom, { size: 12 }))}</text>`,
+    `<text x="${TEXT_X}" y="55" style="font-size:11px" class="lo">${esc$2(fit$3(placeLine(mod), lineRoom, { size: 11 }))}</text>`
   ].join("");
   const alt = `${[mod.name, versionText].filter(Boolean).join(" ")} · ${placeLine(mod)} · ${stateLabel(mod)} · ${mod.description}`;
   return { source: settled({ width, height: ROW$1, theme: spec.theme, body, cue: spec.cue }), alt, height: ROW$1 };
@@ -2994,7 +2999,7 @@ function desktopTree(ui, view) {
     flexDirection: "column"
   }, draw(`eyebrow-${group}`, [group, list.length], (cue) => groupSvg({ width, theme: view.theme, group, count: list.length, cue })), list.map((mod) => h(Box, {
     key: `mod-${mod.name}`
-  }, draw(`row-${mod.name}`, mod, (cue) => rowSvg$2({ width, theme: view.theme, mod, cue })))))));
+  }, draw(`row-${mod.name}`, mod, (cue) => rowSvg({ width, theme: view.theme, mod, cue })))))));
 }
 const modzTree = (ui, view) => withHome(ui, catalogTree(ui, view), view.onHome);
 function catalogTree(ui, view) {
@@ -3326,12 +3331,12 @@ const words$4 = () => pick$3({ en: EN$6, tr: TR$6 });
 
 const PAD$3 = 2;
 const GAP$2 = 12;
-const TITLE$3 = 13;
+const TITLE$2 = 13;
 const SUB$1 = 12;
 const ROW = 13;
 const LINE = 22;
-const TITLE_Y$1 = 15;
-const LINES_TOP = TITLE_Y$1;
+const TITLE_Y = 15;
+const LINES_TOP = TITLE_Y;
 const ICON_INDENT = 20;
 const ICON$2 = 14;
 const ICON_LIFT = 11.5;
@@ -3364,10 +3369,10 @@ function spans(parts, width, size) {
 }
 function titleLine(hero, { x, y, width }) {
   const { lead, name, tail } = hero.title;
-  const room = width - measure$3(lead + tail, TITLE$3, true);
-  const fitted = name ? fitMiddle(name, Math.max(TITLE$3 * 3, room), { size: TITLE$3, isBold: true }) : "";
-  const full = fitEnd(`${lead}${fitted}${tail}`, width, { size: TITLE$3, isBold: true });
-  return `<text x="${x}" y="${y}" font-size="${TITLE$3}" font-weight="600" class="hi">${escape$1(full)}</text>`;
+  const room = width - measure$3(lead + tail, TITLE$2, true);
+  const fitted = name ? fitMiddle(name, Math.max(TITLE$2 * 3, room), { size: TITLE$2, isBold: true }) : "";
+  const full = fitEnd(`${lead}${fitted}${tail}`, width, { size: TITLE$2, isBold: true });
+  return `<text x="${x}" y="${y}" font-size="${TITLE$2}" font-weight="600" class="hi">${escape$1(full)}</text>`;
 }
 function gitLine(git, y, w) {
   const said = words$4();
@@ -3411,15 +3416,15 @@ function legendLine(items, { y, w }) {
     return dot + label;
   }).join("");
 }
-const leadDot = (hero) => `<circle cx="${PAD$3 + ICON$2 / 2}" cy="${TITLE_Y$1 - 4.5}" r="${DOT_R$1}" class="${hero.isLive === true ? "f-edit breathe" : "lo"}"/>`;
+const leadDot = (hero) => `<circle cx="${PAD$3 + ICON$2 / 2}" cy="${TITLE_Y - 4.5}" r="${DOT_R$1}" class="${hero.isLive === true ? "f-edit breathe" : "lo"}"/>`;
 function nowLine$1(hero, w) {
   const x = PAD$3 + ICON_INDENT;
   const width = w - x - PAD$3;
-  const head = titleLine(hero, { x, y: TITLE_Y$1, width });
+  const head = titleLine(hero, { x, y: TITLE_Y, width });
   const said = `${hero.title.lead}${hero.title.name}${hero.title.tail}`;
-  const used = measure$3(said, TITLE$3, true) + 8;
+  const used = measure$3(said, TITLE$2, true) + 8;
   const room = width - used;
-  const sub = hero.sub.length && room >= MIN_SUB ? `<text x="${x + used}" y="${TITLE_Y$1}" font-size="${SUB$1}">${spans(hero.sub, room, SUB$1)}</text>` : "";
+  const sub = hero.sub.length && room >= MIN_SUB ? `<text x="${x + used}" y="${TITLE_Y}" font-size="${SUB$1}">${spans(hero.sub, room, SUB$1)}</text>` : "";
   return head + sub;
 }
 function heroCard(hero, { git, cost, legend }, { look, w }) {
@@ -3440,7 +3445,7 @@ function heroCard(hero, { git, cost, legend }, { look, w }) {
 const ROW_H$1 = 24;
 const HEAD_H = 22;
 const MAX_ROWS = 6;
-const ROW_BASE$1 = 16;
+const ROW_BASE = 16;
 function touchedRow(r, y, w) {
   const wordW = measure$3(r.pill.text, 12);
   const diff = r.diff ? `${r.diff[0] ? `+${r.diff[0]}` : ""}${r.diff[0] && r.diff[1] ? " " : ""}${r.diff[1] ? `−${r.diff[1]}` : ""}` : "";
@@ -3451,7 +3456,7 @@ function touchedRow(r, y, w) {
   const name = fitMiddle(r.name, Math.max(48, room * 0.7), { size: ROW });
   const dirRoom = room - measure$3(name, ROW) - 8;
   const dir = r.dir && dirRoom > 24 ? fitMiddle(r.dir, dirRoom, { size: 12 }) : "";
-  const base = y + ROW_BASE$1;
+  const base = y + ROW_BASE;
   const parts = [
     `<text x="${PAD$3}" y="${base}" font-size="${ROW}"><tspan class="hi">${escape$1(name)}</tspan>${dir ? `<tspan dx="8" font-size="12" class="lo">${escape$1(dir)}</tspan>` : ""}</text>`,
     `<text x="${w - PAD$3}" y="${base}" text-anchor="end" font-size="12" class="${r.pill.role ? `f-${r.pill.role}` : "lo"}">${escape$1(r.pill.text)}</text>`
@@ -6967,7 +6972,7 @@ function attentionTree(ui, view) {
   }, ` · ${att.title}`))), h(Box, {
     flexShrink: 0
   }, h(Button, {
-    key: "look",
+    key: `look-${att.agentId}`,
     plain: true,
     label: t().look,
     onPress: () => view.on.onLook(att.agentId)
@@ -7930,35 +7935,37 @@ function setLang$2(value) {
 const pick$2 = (table) => table[current$2];
 const upper$1 = (text) => text.toLocaleUpperCase(current$2);
 
-const STILL = "<style>*{animation:none!important;transition:none!important}</style>";
-const stillSource = (source) => source.replace(/<\/svg>\s*$/, `${STILL}</svg>`);
-function still(ui, drawing) {
-  if (drawing.type !== "Svg")
-    return drawing;
-  const { Svg } = ui;
-  const { key, source, alt, width, height } = drawing.props;
-  return h(Svg, {
-    key,
-    source: stillSource(source),
-    alt,
-    width,
-    height
-  });
-}
-function PictureRow(ui, o) {
+function ActionRow(ui, o) {
   const { Box, Button } = ui;
   const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
   return h(Box, {
     key: o.box,
+    flexDirection: "row",
+    columnGap: 1,
+    paddingBottom: o.spaceBelow ?? 0
+  }, o.mark ?? null, h(Box, {
     flexDirection: "column",
-    alignItems: "flex-start"
-  }, still(ui, o.drawing), h(Button, {
+    flexGrow: 1,
+    flexShrink: 1
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    flexWrap: "wrap",
+    flexGrow: 1,
+    flexShrink: 1
+  }, o.head), h(Box, {
+    flexShrink: 0
+  }, h(Button, {
     key: o.key,
     label: o.label,
-    plain: true,
+    variant: "secondary",
     ...hotkey,
     onPress: o.onPress
-  }));
+  }))), o.body ?? null));
 }
 
 const AUTO$1 = { mode: "auto", isLight: false };
@@ -8185,6 +8192,7 @@ const EN$4 = {
   cancel: { label: "Cancel", hotkey: "c" },
   redo: "Redo",
   files: (count) => `+${plural$3(count, "file", "files")}`,
+  tools: (glyphs) => `tools ${glyphs.join(" ")}`,
   undone: "undone",
   willDelete: "will be deleted",
   moreFiles: (count) => `+ ${plural$3(count, "more file", "more files")}`,
@@ -8228,6 +8236,7 @@ const TR$4 = {
   cancel: { label: "Vazgeç", hotkey: "v" },
   redo: "Yinele",
   files: (count) => `+${count} dosya`,
+  tools: (glyphs) => `araçlar ${glyphs.join(" ")}`,
   undone: "geri alındı",
   willDelete: "silinecek",
   moreFiles: (count) => `+${count} dosya daha`,
@@ -8258,26 +8267,7 @@ const HEAD_PAD_BOTTOM = 6;
 const SUB_LINE_H = 18;
 const LEAD = { size: 16, weight: 600 };
 const SUB = { size: 12 };
-const ROW_MIN_H = 48;
-const ROW_PAD_BOTTOM = 10;
-const DOT_X$1 = 8;
-const DOT_Y = 15;
-const TEXT_X = 26;
-const TITLE_Y = 19;
-const LABEL_Y$2 = 38;
-const LABEL_LINE_H = 17;
 const LABEL_LINES = 2;
-const CHIP = 16;
-const CHIP_GAP = 4;
-const RIGHT_GAP = 12;
-const FILES_GAP = 10;
-const TITLE$2 = { size: 13, weight: 560 };
-const WHEN = { size: 13 };
-const LABEL$1 = { size: 12 };
-const META$1 = { size: 11, isMono: true };
-const STRIKE_FIT = 0.95;
-const CHEVRON_ROOM$1 = 28;
-const CHEVRON_INSET = 18;
 const drawing = (frame, spec) => ({ source: svgDoc$3({ width: frame.width, height: spec.height, mode: frame.mode, body: spec.body }), width: frame.width, height: spec.height, alt: spec.alt });
 function headLines(room, spec) {
   const joiner = spec.joiner ?? " ";
@@ -8297,6 +8287,12 @@ function headSvg(frame, spec) {
   const rest = spec.rest === "" ? "" : `${spec.joiner ?? " "}${spec.rest}`;
   return drawing(frame, { height, body, alt: `${spec.label}: ${spec.lead}${rest}${meta}` });
 }
+const DOT_X$1 = 8;
+const DOT_Y = 15;
+const RAIL_W = 16;
+const RAIL_H = 400;
+const CHIP = 16;
+const CHIP_GAP = 4;
 function dotOf$1(spec) {
   const { meta } = spec;
   if (meta.isSafety === true)
@@ -8307,56 +8303,23 @@ function dotOf$1(spec) {
     return `<circle cx="${DOT_X$1}" cy="${DOT_Y}" r="4" style="fill:var(--kiln)"/>`;
   return `<circle cx="${DOT_X$1}" cy="${DOT_Y}" r="4" style="fill:var(--strong)"/>`;
 }
-function railOf(spec, height) {
+function railOf(spec) {
   const top = spec.isFirst ? DOT_Y : 0;
-  const bottom = spec.isLast ? DOT_Y : height;
+  const bottom = spec.isLast ? DOT_Y : RAIL_H;
   return top === bottom ? "" : line$2({ x1: DOT_X$1, y1: top, x2: DOT_X$1, y2: bottom, ink: "line" });
 }
 const filesText$1 = (meta) => meta.files === undefined || meta.files === 0 ? "" : words$3().files(meta.files);
-function factsOf(meta, at) {
+function railSvg$1(frame, spec) {
+  return drawing({ ...frame, width: RAIL_W }, { height: RAIL_H, body: railOf(spec) + dotOf$1(spec), alt: spec.meta.isUndone === true ? words$3().undone : "" });
+}
+function chipsSvg(frame, meta) {
   const tools = meta.tools ?? [];
-  const chipsW = tools.length === 0 ? 0 : tools.length * (CHIP + CHIP_GAP) - CHIP_GAP;
-  const files = filesText$1(meta);
-  const filesW = files === "" ? 0 : measure$2(files, META$1);
-  const gap = chipsW > 0 && filesW > 0 ? FILES_GAP : 0;
-  const chipsX = at.isCountFirst ? at.x + filesW + gap : at.x;
-  const filesX = at.isCountFirst ? at.x : at.x + chipsW + gap;
-  const chips = tools.map((glyph, index) => monogram({ x: chipsX + index * (CHIP + CHIP_GAP), y: at.y, glyph }));
-  const label = files === "" ? "" : text$1({ ...META$1, x: filesX, y: at.y + 12, text: files, ink: meta.isUndone === true ? "lo" : "mid" });
-  return { svg: chips.join("") + label, width: chipsW + gap + filesW };
+  if (tools.length === 0)
+    return null;
+  const width = tools.length * (CHIP + CHIP_GAP) - CHIP_GAP;
+  return drawing({ ...frame, width }, { height: CHIP, body: tools.map((glyph, index) => monogram({ x: index * (CHIP + CHIP_GAP), y: 0, glyph })).join(""), alt: words$3().tools(tools) });
 }
-const factsWidth = (meta) => factsOf(meta, { x: 0, y: 0, isCountFirst: false }).width;
-const headWidth = (spec) => measure$2(spec.title, TITLE$2) + measure$2(`  ${spec.when}`, WHEN);
-function rowFits(frame, spec) {
-  const facts = factsWidth(spec.meta);
-  return facts === 0 || TEXT_X + headWidth(spec) + RIGHT_GAP + facts + CHEVRON_ROOM$1 <= frame.width;
-}
-function struck(spec) {
-  const width = measure$2(spec.text, spec.font) * STRIKE_FIT;
-  const y = spec.y - spec.font.size * 0.32;
-  return line$2({ x1: spec.x - 1, y1: y, x2: spec.x + width + 1, y2: y, ink: "lo" });
-}
-const titleInkOf = (meta) => meta.isUndone === true ? "lo" : "hi";
-const chevron = (x, y) => `<path d="M${x} ${y - 4.5}l4.5 4.5-4.5 4.5" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--lo)"/>`;
-function rowSvg$1(frame, spec) {
-  const { meta } = spec;
-  const isUndone = meta.isUndone === true;
-  const titleInk = titleInkOf(meta);
-  const head = runs$1({ x: TEXT_X, y: TITLE_Y, size: TITLE$2.size, parts: [{ text: spec.title, ink: titleInk, weight: TITLE$2.weight }, { text: `  ${spec.when}`, ink: "lo", weight: 400 }] });
-  const labels = wrap(spec.label, frame.width - TEXT_X - CHEVRON_ROOM$1, { font: LABEL$1, maxLines: LABEL_LINES });
-  const labelY = (index) => LABEL_Y$2 + index * LABEL_LINE_H;
-  const body = labels.map((part, index) => text$1({ ...LABEL$1, x: TEXT_X, y: labelY(index), text: part, ink: isUndone ? "lo" : "mid" })).join("");
-  const lastY = labelY(Math.max(0, labels.length - 1));
-  const hasFacts = factsWidth(meta) > 0;
-  const factsTop = spec.isStacked ? lastY + ROW_PAD_BOTTOM - 2 : TITLE_Y - 15;
-  const facts = factsOf(meta, { x: spec.isStacked ? TEXT_X : frame.width - CHEVRON_ROOM$1 - factsWidth(meta), y: factsTop, isCountFirst: !spec.isStacked });
-  const bottom = spec.isStacked && hasFacts ? factsTop + CHIP : lastY;
-  const height = Math.max(ROW_MIN_H, Math.ceil(bottom + ROW_PAD_BOTTOM));
-  const strikes = isUndone ? [struck({ x: TEXT_X, y: TITLE_Y, text: spec.title, font: TITLE$2 }), ...labels.map((part, index) => struck({ x: TEXT_X, y: labelY(index), text: part, font: LABEL$1 }))].join("") : "";
-  const all = railOf(spec, height) + dotOf$1(spec) + head + facts.svg + body + strikes + chevron(frame.width - CHEVRON_INSET, height / 2);
-  const files = filesText$1(meta);
-  return drawing(frame, { height, body: all, alt: `${words$3().undo}: ${spec.title}, ${spec.when}${isUndone ? `, ${words$3().undone}` : ""}${files === "" ? "" : `, ${files}`}: ${spec.label}` });
-}
+const META$1 = { size: 11, isMono: true };
 const STAT_LINE_Y = 17;
 const STAT_NOTE_Y = 37;
 const STAT_BAR_W = 60;
@@ -8523,6 +8486,7 @@ function textPane$1(ui, view, opts) {
   }, emptyText()), view.pending === null && view.entries.map((_, index) => rowText$1(ui, view, { index, opts })));
 }
 
+const RAIL_COLS$1 = 2;
 const LABEL_MAX = 60;
 const WIDTH$2 = { min: 240, max: 860 };
 const CARD_RESERVE = 6;
@@ -8591,32 +8555,77 @@ function confirmCard(ui, pending, opts) {
     onPress: opts.actions.onCancel
   })));
 }
-function rowSpecs(view, opts) {
-  const last = view.entries.length - 1;
-  return view.entries.map((entry, index) => ({
-    ...titleOf(entry, opts.meta),
-    when: ago$1(opts.now - entry.at),
-    meta: opts.meta[entry.ref] ?? {},
-    isNewest: index === 0,
-    isFirst: index === 0,
-    isLast: index === last
-  }));
+function railMark(ui, spec, at) {
+  const { Box, Svg } = ui;
+  const rail = railSvg$1({ width: RAIL_W, mode: at.mode }, spec);
+  return h(Box, {
+    key: "mark",
+    width: RAIL_COLS$1
+  }, h(Box, {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: RAIL_COLS$1,
+    overflow: "hidden"
+  }, h(Svg, {
+    key: "rail",
+    ...motion$3.pic(`cp-rail-${at.ref}`, { ...rail, height: RAIL_H }, { shows: spec })
+  })));
 }
-function rowPicture(ui, row) {
-  const { when, ...shows } = row.spec;
-  return picture$1(ui, rowSvg$1(row.frame, { ...row.spec, isStacked: row.isStacked }), `cp-svg-${row.ref}`, { isRow: true, shows: { ...shows, isStacked: row.isStacked, frame: row.frame, isAged: when !== "" } });
+function factsLine(ui, entry, opts) {
+  const { Box, Text } = ui;
+  const meta = opts.meta[entry.ref] ?? {};
+  const chips = chipsSvg({ width: 0, mode: opts.look.theme.mode }, meta);
+  const files = filesText$1(meta);
+  if (chips === null && files === "")
+    return null;
+  return h(Box, {
+    key: "facts",
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, chips === null ? null : picture$1(ui, chips, `cp-chips-${entry.ref}`), files === "" ? null : h(Text, {
+    dimColor: true,
+    size: "footnote"
+  }, files));
+}
+function checkpointRow(ui, entry, opts) {
+  const space = opts.spec.isLast ? 0 : 1;
+  const { Text } = ui;
+  const { title, label } = titleOf(entry, opts.meta);
+  const isUndone = opts.spec.meta.isUndone === true;
+  const struck = isUndone ? { strikethrough: true, dimColor: true } : {};
+  const head = [
+    h(Text, {
+      key: "title",
+      weight: "semibold",
+      ...struck
+    }, title),
+    h(Text, {
+      key: "when",
+      dimColor: true
+    }, ago$1(opts.now - entry.at)),
+    isUndone ? h(Text, {
+      key: "undone",
+      dimColor: true
+    }, `· ${words$3().undone}`) : null
+  ];
+  const body = [h(Text, {
+    key: "label",
+    dimColor: !isUndone,
+    ...struck
+  }, label), factsLine(ui, entry, opts)];
+  return ActionRow(ui, { box: `cp-row-${entry.ref}`, key: `cp-undo-${entry.ref}`, label: words$3().undo, mark: railMark(ui, opts.spec, { ref: entry.ref, mode: opts.look.theme.mode }), head, body, spaceBelow: space, onPress: () => opts.actions.onUndo(entry) });
 }
 function timeline(ui, view, opts) {
   const { Box } = ui;
-  const frame = { width: svgWidth$1(opts.look.columns, WIDTH$2), mode: opts.look.theme.mode };
-  const specs = rowSpecs(view, opts);
-  const isStacked = specs.some((spec) => !rowFits(frame, spec));
+  const last = view.entries.length - 1;
   return h(Box, {
     flexDirection: "column"
   }, view.entries.map((entry, index) => {
-    const spec = specs[index];
-    const drawing = rowPicture(ui, { frame, spec, isStacked, ref: entry.ref });
-    return PictureRow(ui, { box: `cp-row-${entry.ref}`, key: `cp-undo-${entry.ref}`, label: words$3().undo, drawing, onPress: () => opts.actions.onUndo(entry) });
+    const spec = { meta: opts.meta[entry.ref] ?? {}, isNewest: index === 0, isFirst: index === 0, isLast: index === last };
+    return checkpointRow(ui, entry, { ...opts, spec });
   }));
 }
 const STATUS_LOOK = {
@@ -10069,6 +10078,16 @@ function spanOf(failure) {
     return failure.line === null ? "—" : `:${failure.line}`;
   return failure.line === null ? name : `${name}:${failure.line}`;
 }
+const HASH_SEED = 5381;
+const HASH_MUL = 33;
+const ID_RADIX = 36;
+function failureId(failure) {
+  const words = `${failure.suite}:${failure.file ?? "-"}:${failure.line ?? "-"}:${failure.name}:${failure.message}`;
+  let hash = HASH_SEED;
+  for (const char of words)
+    hash = hash * HASH_MUL + char.charCodeAt(0) >>> 0;
+  return hash.toString(ID_RADIX);
+}
 
 const hasNoCommand = (commands) => commands !== null && commands.test === null && commands.lint === null;
 function commandText(argv) {
@@ -10263,7 +10282,7 @@ function picture(ui, drawing, key, opts) {
 }
 
 const WIDTH$1 = { min: 300, max: 880 };
-const ROW_WIDTH$1 = { min: 220, max: 860, reserve: 8 };
+const ROW_WIDTH = { min: 220, max: 860, reserve: 8 };
 const GLYPH = { pending: "◐", pass: "✓", fail: "✕", skipped: "–" };
 const look = (role) => role === "lo" ? { dimColor: true } : { color: THEME_KEY[role] };
 const logsLink = (ui, check, index) => {
@@ -10278,7 +10297,7 @@ const headShows = (ci, frame) => ({ frame, number: ci.number, title: ci.title, p
 function richSection(ui, view) {
   const { Box, Link } = ui;
   const frame = { width: svgWidth(view.columns, WIDTH$1), mode: view.theme.mode };
-  const rowFrame = { width: svgWidth(view.columns, ROW_WIDTH$1), mode: view.theme.mode };
+  const rowFrame = { width: svgWidth(view.columns, ROW_WIDTH), mode: view.theme.mode };
   const { checks } = view.ci;
   return h(Box, {
     key: "tb-ci",
@@ -10387,24 +10406,10 @@ const WRAP_SLACK = 12;
 const NOTE_GAP = 18;
 const BOTTOM = 6;
 const TITLE$1 = { size: 13, weight: 560 };
-const SPAN = { size: 11.5, isMono: true };
-const MESSAGE = { size: 11.5, isMono: true };
 const META = { size: 12 };
 const PATH = { size: 13, weight: 560 };
 const FILE_H = 26;
-const ROW_BASE = 17;
-const NAME_LINE = 18;
-const MESSAGE_GAP = 19;
-const MESSAGE_LINE = 16;
-const ROW_PAD = 9;
-const ROW_TOP = 4;
-const TEXT_INDENT = 16;
-const SPAN_GAP = 10;
-const CHEVRON = 14;
-const CHEVRON_ROOM = 24;
 const EDGE = 8;
-const NAME_LINES = 4;
-const MESSAGE_LINES = 8;
 const inkOf = (tone) => tone === "neutral" ? "hi" : tone;
 function verdictSvg(frame, verdict) {
   const lines = wrapText(verdict.sentence, { width: frame.width, font: VERDICT, maxLines: VERDICT_LINES });
@@ -10440,31 +10445,13 @@ function localPartSvg(frame, part) {
 }
 function fileHeadSvg(frame, spec) {
   const count = words$1().errorCount(spec.count);
-  const room = frame.width - 34 - measure$1(count, META) - CHEVRON_ROOM;
+  const room = frame.width - 34 - measure$1(count, META) - EDGE;
   const path = spec.file ?? words$1().noFile;
   const cut = path.lastIndexOf("/");
   const name = fit(path.slice(cut + 1), room, PATH);
   const dir = fitStart(path.slice(0, cut + 1), Math.max(0, room - measure$1(name, PATH)), { size: PATH.size });
-  const body = fileBadge({ x: 0, y: 5, path }) + runs({ x: 34, y: 17.5, size: PATH.size, parts: [{ text: dir === "…" ? "" : dir, ink: "lo", weight: 500 }, { text: name, ink: "hi", weight: PATH.weight }] }) + text({ ...META, x: frame.width - CHEVRON_ROOM, y: 17.5, text: count, ink: "lo", anchor: "end" });
+  const body = fileBadge({ x: 0, y: 5, path }) + runs({ x: 34, y: 17.5, size: PATH.size, parts: [{ text: dir === "…" ? "" : dir, ink: "lo", weight: 500 }, { text: name, ink: "hi", weight: PATH.weight }] }) + text({ ...META, x: frame.width - EDGE, y: 17.5, text: count, ink: "lo", anchor: "end" });
   return { source: svgDoc$1({ width: frame.width, height: FILE_H, mode: frame.mode, body }), width: frame.width, height: FILE_H, alt: `${path}: ${count}` };
-}
-function rowSvg(frame, failure, isPressable) {
-  const right = frame.width - (isPressable ? CHEVRON_ROOM : EDGE);
-  const base = ROW_TOP + ROW_BASE;
-  const place = text({ ...SPAN, x: TEXT_INDENT, y: base, text: spanOf(failure), ink: "lo" });
-  const meta = [suiteTag(failure.suite), durationText(failure.durationMs)].filter((part) => part !== "").join(" · ");
-  const titleX = TEXT_INDENT + measure$1(spanOf(failure), SPAN) + SPAN_GAP;
-  const isInline = measure$1(failure.name, TITLE$1) <= right - titleX - measure$1(meta, META) - 14;
-  const names = isInline ? [failure.name] : wrapText(failure.name, { width: right - TEXT_INDENT * 2, font: TITLE$1, maxLines: NAME_LINES });
-  const title = names.map((line, n) => text({ ...TITLE$1, x: isInline ? titleX : TEXT_INDENT, y: base + (isInline ? 0 : (n + 1) * NAME_LINE), text: line, ink: "hi" }));
-  const metaText = text({ ...META, x: right, y: base, text: meta, ink: "lo", anchor: "end" });
-  const nameBottom = base + (isInline ? 0 : names.length * NAME_LINE);
-  const messages = failure.message === "" ? [] : wrapText(failure.message, { width: right - TEXT_INDENT * 2, font: MESSAGE, maxLines: MESSAGE_LINES });
-  const message = messages.map((line, n) => text({ ...MESSAGE, x: TEXT_INDENT, y: nameBottom + MESSAGE_GAP + n * MESSAGE_LINE, text: line, ink: "mid" }));
-  const height = (messages.length === 0 ? nameBottom : nameBottom + MESSAGE_GAP + (messages.length - 1) * MESSAGE_LINE) + ROW_PAD;
-  const chevron = isPressable ? icon("chevron", { x: frame.width - CHEVRON - 4, y: (height - CHEVRON) / 2, size: CHEVRON, ink: "lo", stroke: 1.5 }) : "";
-  const source = svgDoc$1({ width: frame.width, height, mode: frame.mode, body: place + title.join("") + metaText + message.join("") + chevron });
-  return { source, width: frame.width, height, alt: `${spanOf(failure)} ${failure.name}${failure.message === "" ? "" : `: ${failure.message}`}` };
 }
 function tailHeadSvg(frame, title) {
   const body = icon("x", { x: 0, y: 5, size: 16, ink: "flare", stroke: 1.5 }) + text({ ...TITLE$1, x: 24, y: 16.5, text: fit(title, frame.width - 24, TITLE$1), ink: "hi" });
@@ -10531,19 +10518,19 @@ function barText(ui, view) {
 }
 function rowText(ui, view, failure) {
   const { Box, Text, Button } = ui;
-  const index = failuresOf(view.badge).indexOf(failure);
+  const id = failureId(failure);
   const line = failure.line === null ? "" : String(failure.line);
   const meta = [suiteTag(failure.suite), durationText(failure.durationMs)].filter((part) => part !== "").join(" · ");
   const label = clip(`${ROW_GLYPH}${line.padStart(LINE_WIDTH)}${NAME_GAP}${failure.name}`, view.columns - ROW_INDENT$1 - meta.length - 2);
   return h(Box, {
-    key: `tb-row-${index}`,
+    key: `tb-row-${id}`,
     flexDirection: "column",
     paddingLeft: ROW_INDENT$1
   }, h(Box, {
     flexDirection: "row",
     columnGap: 1
   }, failure.file === null ? h(Text, null, label) : h(Button, {
-    key: `tb-open-${index}`,
+    key: `tb-open-${id}`,
     plain: true,
     label,
     onPress: () => view.onOpen(failure)
@@ -10632,33 +10619,57 @@ function textPane(ui, view) {
 
 const ROW_INDENT = 2;
 const WIDTH = { min: 300, max: 880 };
-const ROW_WIDTH = { min: 220, max: 880, reserve: ROW_INDENT };
-const failureKey = (failure) => `${failure.suite}:${failure.file ?? "-"}:${failure.line ?? "-"}:${failure.name}:${failure.message}`;
-function failureRow(ui, view, spec) {
-  const { failure, index } = spec;
-  const isPressable = failure.file !== null;
-  const frame = { width: spec.width, mode: view.theme.mode };
-  const drawing = picture(ui, rowSvg(frame, failure, isPressable), `tb-svg-${failureKey(failure)}`, { isRow: isPressable });
-  if (!isPressable)
-    return drawing;
-  return PictureRow(ui, { box: `tb-press-${index}`, key: `tb-open-${index}`, label: words$1().openAt, drawing, onPress: () => view.onOpen(failure) });
+function failureRow(ui, view, failure) {
+  const { Box, Text } = ui;
+  const meta = [suiteTag(failure.suite), durationText(failure.durationMs)].filter((part) => part !== "").join(" · ");
+  const head = [
+    h(Text, {
+      key: "name"
+    }, h(Text, {
+      mono: true,
+      dimColor: true,
+      size: "footnote"
+    }, `${spanOf(failure)}  `), h(Text, {
+      weight: "semibold"
+    }, failure.name))
+  ];
+  const body = [
+    meta === "" ? null : h(Text, {
+      key: "meta",
+      dimColor: true,
+      size: "footnote"
+    }, meta),
+    failure.message === "" ? null : h(Text, {
+      key: "message",
+      mono: true,
+      dimColor: true,
+      size: "footnote"
+    }, failure.message)
+  ];
+  const id = failureId(failure);
+  if (failure.file === null)
+    return h(Box, {
+      key: `tb-press-${id}`,
+      flexDirection: "column"
+    }, h(Box, {
+      flexDirection: "row",
+      columnGap: 1,
+      flexWrap: "wrap"
+    }, head), body);
+  return ActionRow(ui, { box: `tb-press-${id}`, key: `tb-open-${id}`, label: words$1().openAt, head, body, onPress: () => view.onOpen(failure) });
 }
 function groupTree(ui, view, group) {
   const { Box } = ui;
-  const all = failuresOf(view.badge);
-  const width = svgWidth(view.columns, ROW_WIDTH);
   const head = fileHeadSvg({ width: svgWidth(view.columns, WIDTH), mode: view.theme.mode }, { file: group.file, count: group.failures.length });
   return h(Box, {
     key: `tb-file-${group.file ?? "-"}`,
     flexDirection: "column"
-  }, picture(ui, head, `tb-head-${group.file ?? "-"}`), group.failures.map((failure) => {
-    const index = all.indexOf(failure);
-    return h(Box, {
-      key: `tb-row-${index}`,
-      flexDirection: "row",
-      paddingLeft: ROW_INDENT
-    }, failureRow(ui, view, { failure, index, width }));
-  }));
+  }, picture(ui, head, `tb-head-${group.file ?? "-"}`), group.failures.map((failure) => h(Box, {
+    key: `tb-row-${failureId(failure)}`,
+    flexDirection: "column",
+    paddingLeft: ROW_INDENT,
+    paddingBottom: 1
+  }, failureRow(ui, view, failure))));
 }
 function tailTree(ui, view, spec) {
   const { Box, Text } = ui;
@@ -12614,7 +12625,14 @@ function viewOf(parts, frame) {
   const presence = withHosted(presenceOf(parts.market), parts.isUsageHosting);
   const rows = withUnanswered(rowsOf(parts.cards, presence, parts.layout), parts.unanswered, hubWords().noAnswer);
   const hidden = hiddenRowsOf(parts.cards, presence, parts.layout);
-  return { rows, hidden, focus: focusOf(rows), now: nowOf$2(rows, parts.now), meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, isUpkeepOpen: parts.isUpkeepOpen === true, ...frame };
+  const view = { rows, hidden, focus: focusOf(rows), now: nowOf$2(rows, parts.now), meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, isUpkeepOpen: parts.isUpkeepOpen === true, ...frame };
+  return withDigits(view);
+}
+function withDigits(view) {
+  const isShut = (key) => key === FOLDED_SECTION && !view.isUpkeepOpen && !view.isEditing;
+  const order = [...nowRows(view).map((item) => item.row), ...groupsOf$2(view).filter((group) => !group.isHiddenGroup && !isShut(group.key)).flatMap((group) => group.rows)].map((row) => row.entry.pane);
+  const digit = (row) => ({ ...row, hotkey: HOTKEYS[order.indexOf(row.entry.pane)] ?? null });
+  return { ...view, rows: view.rows.map(digit), now: view.now.map((item) => ({ ...item, row: digit(item.row) })) };
 }
 function plainViewOf(parts, frame) {
   const rows = rowsOf(parts.cards, withHosted(presenceOf(parts.market), parts.isUsageHosting));
@@ -12815,9 +12833,9 @@ async function catalogPage($, e) {
 }
 function footerHooks(on) {
   on("ui.render", { component: "SessionMode" }, async ($, e, next) => {
-    if (e.surface !== "desktop" || hasStripPanel(await $.command.list().catch(() => [])))
+    if (e.surface !== "desktop")
       return next(e);
-    const onPress = () => void showHub(swapOf($)).catch((cause) => $.ui.log(`modz: the footer's panel button failed: ${String(cause)}`, { to: "debug" }));
+    const onPress = () => showHub(swapOf($)).catch((cause) => $.ui.log(`modz: the footer's panel button failed: ${String(cause)}`, { to: "debug" }));
     return pinned(e, footerTree($.ui.resolve(e), { modes: e.props.modes, onPress }));
   });
 }

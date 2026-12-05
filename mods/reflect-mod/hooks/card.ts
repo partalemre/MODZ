@@ -90,7 +90,7 @@ function destDesktop(ui: Elements['desktop'], c: CardInput, d: Dest): RenderElem
   const label = words().rowLabel[scope]
   const art = destSvg(d.width, { icon: ROW_ICONS[scope], label, path: c.paths[scope], isPicked: false, isStacked: d.isStacked }, d.p)
 
-  return ui.Svg({ key: `dest-${scope}:${c.l.id}`, source: art.source, alt: `${label}: ${c.paths[scope]}`, width: d.width, height: art.height })
+  return ui.Box({ key: `dest-${scope}:${c.l.id}`, children: [ui.Svg({ source: art.source, alt: `${label}: ${c.paths[scope]}`, width: d.width, height: art.height })] })
 }
 
 

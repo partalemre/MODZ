@@ -130,17 +130,17 @@ async function markDone($: EngineInterface, signature: string): Promise<void> {
 
 function actionsFor($: EngineInterface): FinishActions {
   return {
-    onContinue: () => void (async () => {
+    onContinue: () => (async () => {
       const notice = await read($, noticeAtom)
       await clearNotice($)
       if (notice !== null) submit($, notice.next)
     })(),
-    onMarkDone: () => void (async () => {
+    onMarkDone: () => (async () => {
       const notice = await read($, noticeAtom)
       await clearNotice($)
       if (notice !== null) await markDone($, notice.signature)
     })(),
-    onNotNow: () => void clearNotice($),
+    onNotNow: () => clearNotice($),
   }
 }
 

@@ -127,8 +127,8 @@ for (const surface of SURFACES) {
     expect((await ui.findAll({ type: 'Text' })).find((t: any) => t.text === 'sessiz 2 dk')?.props?.color).toBe('warning')
     // The live dot breathes beside Mako and Nori only.
     if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' })).filter((d: any) => d.props.alt === 'çalışıyor')).toHaveLength(2)
-    expect((await ui.find({ key: 'look' }))?.props?.label).toBe('Bak')
-    await ui.press({ key: 'look' })
+    expect((await ui.find({ key: 'look-a1' }))?.props?.label).toBe('Bak')
+    await ui.press({ key: 'look-a1' })
     expect(await ui.find({ key: 'stop-a1' })).toBeDefined()
   })
 

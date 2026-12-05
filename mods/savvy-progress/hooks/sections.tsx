@@ -73,7 +73,7 @@ export function attentionTree(ui: Ui, view: PaneView) {
           <Text dimColor>{` · ${att.title}`}</Text>
         </Text>
       </Box>
-      <Box flexShrink={0}><Button key="look" plain label={t().look} onPress={() => view.on.onLook(att.agentId)} /></Box>
+      <Box flexShrink={0}><Button key={`look-${att.agentId}`} plain label={t().look} onPress={() => view.on.onLook(att.agentId)} /></Box>
     </Box>
   )
 }

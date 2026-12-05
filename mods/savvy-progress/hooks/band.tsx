@@ -142,8 +142,8 @@ async function askHub($: EngineInterface): Promise<void> {
   await $.state.set(HOME, { pane: HUB_PANE, at: await $.clock.now() })
 }
 
-// /agents-info and the crew button: open the pane, or close it when it is up; true when it ends up open. With the hub
-// drawing the page, the hub is asked for it instead.
+// /agents-info: open the pane, or close it when it is up; true when it ends up open. With the hub drawing the page,
+// the hub is asked for it instead. A command, typed on purpose; the buttons only open (showPane).
 async function togglePane($: EngineInterface): Promise<boolean> {
   if (await isHubDrawn($)) {
     await askHub($)
@@ -159,6 +159,13 @@ async function togglePane($: EngineInterface): Promise<boolean> {
   return true
 }
 
+// The band's and the strip's "Agents" press: it only opens, or brings forward. A toggle closed a pane the engine still
+// listed after the person folded the app's side panel, so the first press seemed to do nothing (the footer's lesson).
+async function showPane($: EngineInterface): Promise<void> {
+  if (await isHubDrawn($)) return askHub($)
+  await openPane($)
+}
+
 // Hides the band until the next request launches agents or reports progress.
 async function dismiss($: EngineInterface): Promise<void> {
   await update($, flow, () => null)
@@ -171,7 +178,7 @@ function buttons(ui: Ui, $: EngineInterface, view: JobView) {
   // A job of agents alone already counts them in its state: the count beside the button would say it twice.
   return [
     view.source === 'agents' ? null : <Text key="savvy-agents-count" dimColor>{t().crew(view.crew)}</Text>,
-    <Button key="savvy-agents" label={t().pane} plain onPress={() => void togglePane($)} />,
+    <Button key="savvy-agents" label={t().pane} plain onPress={() => showPane($)} />,
     <Button key="savvy-dismiss" label="✕" plain role="dismiss" onPress={() => dismiss($)} />,
   ]
 }
@@ -365,7 +372,7 @@ const stripIo = ($: EngineInterface): StripIo => ({
   },
   run: command => $.command.run(command),
   log: text => $.ui.log(`savvy-progress: ${text}`, { to: 'debug' }),
-  onAgents: () => void togglePane($),
+  onAgents: () => showPane($),
 })
 
 export function onBand(on: On, opts: BandOptions): void {

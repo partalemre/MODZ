@@ -27,18 +27,19 @@ const pad = (n: number): string => String(n).padStart(PAD, '0')
 const oneLine = (text: string): string => text.replace(/\s+/g, ' ').trim()
 const cut = (text: string, max: number): string => (text.length <= max ? text : `${text.slice(0, max - 1)}${ELLIPSIS}`)
 
-// `2026-10-13-1405` for the file, `2026-10-13 14:05` for the reader, in the session's local time.
+// `2026-10-13-140507` for the file, `2026-10-13 14:05` for the reader, in the session's local time. The file
+// has seconds: chats in worktrees of one repo write to one folder, and a shared name would lose a note.
 export function stampOf(ms: number): { file: string; label: string } {
   const at = new Date(ms)
   const day = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`
   const hour = pad(at.getHours())
   const minute = pad(at.getMinutes())
 
-  return { file: `${day}-${hour}${minute}`, label: `${day} ${hour}:${minute}` }
+  return { file: `${day}-${hour}${minute}${pad(at.getSeconds())}`, label: `${day} ${hour}:${minute}` }
 }
 
 export const noteDir = (root: string): string => `${root}/.claude/handoff`
-// A compaction's notes get a name of their own, so they never overwrite a handoff written the same minute.
+// A compaction's notes get a name of their own, so they never overwrite a handoff written the same second.
 export const notePath = (root: string, ms: number, isCompaction = false): string =>
   `${noteDir(root)}/${stampOf(ms).file}${isCompaction ? '-compact' : ''}.md`
 

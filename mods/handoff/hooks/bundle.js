@@ -294,7 +294,7 @@ function stampOf(ms) {
   const day = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
   const hour = pad(at.getHours());
   const minute = pad(at.getMinutes());
-  return { file: `${day}-${hour}${minute}`, label: `${day} ${hour}:${minute}` };
+  return { file: `${day}-${hour}${minute}${pad(at.getSeconds())}`, label: `${day} ${hour}:${minute}` };
 }
 const noteDir = (root) => `${root}/.claude/handoff`;
 const notePath = (root, ms, isCompaction = false) => `${noteDir(root)}/${stampOf(ms).file}${isCompaction ? "-compact" : ""}.md`;

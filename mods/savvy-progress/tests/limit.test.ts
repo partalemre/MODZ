@@ -61,4 +61,7 @@ test('a sum that leaves out a helper with no price says it is the least, its sha
   expect(mixed).toContain('maliyet en az ≈$0,50')
   expect(mixed).toContain('5 saatlik haktan en az ≈%')
   expect(head([run('claude-opus-5-5', 0.5)])).toContain('maliyet ≈$0,50')
+  // A helper not yet answered (no model, nothing used) leaves the sum whole.
+  const fresh = { ...run('', 0), tokens: 0 }
+  expect(head([run('claude-opus-5-5', 0.5), fresh])).toContain('maliyet ≈$0,50')
 })

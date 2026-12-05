@@ -5,7 +5,7 @@ import { hubCardOf } from '../hooks/hub'
 import { setLang } from '../hooks/i18n'
 import { QUIET_MS, stuckOf } from '../hooks/insight'
 import { mainAwake } from '../hooks/main-run'
-import { test, PANE, SECOND, mainEnd, pageText, prompt, setup, spawn, tool } from './fixtures'
+import { test, PANE, SECOND, mainEnd, pageText, prompt, setup, spawn, svgOf, tool } from './fixtures'
 
 // The session's own loop as a row of the panel: in a desktop chat most work has no subagent, and the panel used
 // to show none of it.
@@ -115,4 +115,29 @@ test('the main loop is not crew: the hub counts no agent for it, other chats do 
   expect(card.detail).toBe('')
   expect(sharedOf([busy])).toEqual([])
   expect(stuckOf(busy, QUIET_MS * 3)).toBeNull()
+})
+
+test('the main loop changes costume with its work: plain at first, a glance changes nothing, helpers put the cap on', async ($, on) => {
+  await setup($, on)
+  await prompt($, 'Make the header sticky')
+  await mainStep($)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const worn = async () => /class="c-([a-z]+)/.exec(await svgOf(ui))?.[1]
+  expect(await worn()).toBe('other')
+  await tool($, { tool: 'Edit', file_path: '/w/src/header.ts', old_string: 'a', new_string: 'b' })
+  await tool($, { tool: 'Edit', file_path: '/w/src/nav.ts', old_string: 'a', new_string: 'b' })
+  expect(await worn()).toBe('careful')
+  // One look at a file is no change of job.
+  await tool($, { tool: 'Read', file_path: '/w/src/nav.ts' })
+  expect(await worn()).toBe('careful')
+  expect(await pageText(ui)).toContain('kod yazımı')
+  // Starting a helper is: the loop now waits on it.
+  await spawn($, 'Check the header on mobile')
+  await tool($, { tool: 'Agent', description: 'Check the header on mobile', prompt: 'do it' })
+  expect(await worn()).toBe('lead')
+  // A new request starts undressed again.
+  await mainEnd($)
+  await prompt($, 'Now the footer')
+  await mainStep($)
+  expect(await worn()).toBe('other')
 })

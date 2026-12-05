@@ -5,7 +5,7 @@ export type Lang = 'tr' | 'en' | 'ru'
 
 export type Kinds = Record<'read' | 'edit' | 'run' | 'agent' | 'other', string>
 
-import type { ChatState, CrabMood, OutsideState, OutsideWorker, WorkKind } from '../types'
+import type { ChatState, CrabMood, OutsideState, OutsideWorker, Trade, WorkKind } from '../types'
 
 /** Other chats on this machine: the card of those waiting on the person and the folded list of the rest. */
 export type ChatWords = {
@@ -169,6 +169,8 @@ export type Strings = {
   stripTime: string
   /** An agent's crab on its own row of the conversation: its work in a word, its step, its part of the plan, its end. */
   rowDoing: Record<WorkKind, string>
+  /** The job an agent is dressed for, as the name of the work: beside its name, and its costume in words. */
+  trades: Record<Trade, string>
   rowStep: (done: number, total: number) => string
   rowPlan: (at: number, of: number, subject: string) => string
   aboutWhy: string

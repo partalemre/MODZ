@@ -1,7 +1,7 @@
 import type { AgentRun } from '../types'
 import { crab } from './crabs'
 import { fmtCost, modelName } from './format'
-import { t } from './i18n'
+import { jobWord, t } from './i18n'
 import { lookOf } from './identity'
 import { outsideWords } from './outside'
 import { thoughtOf } from './row-acts'
@@ -10,7 +10,7 @@ import type { Box, CardLine, Target } from './strip-card'
 import { groundY } from './strip-land'
 import type { Step } from './strip-scene'
 import { HAPPY, overhead, WORRIED } from './strip-thought'
-import { costumeOf, effortWord } from './tiers'
+import { dressOf, effortWord } from './tiers'
 import { IS_HANDS_ON } from './work-kind'
 
 // The helper agents in the strip's scene: each crab, in its costume, stands by the stone of the step it was sent out
@@ -102,8 +102,12 @@ function linesOf(h: Helper, now: number): CardLine[] {
   const leaving = run.status !== 'failed' ? card.ended : run.endReason === 'aborted' ? card.stopped : card.failed
   const doing = isLeaving(h) ? leaving : (words?.state ?? t().rowDoing[run.lastKind ?? 'other'])
 
+  // The job has a line of its own under the name: beside the model and effort it would be cut off.
+  const job = words === undefined ? jobWord(run) : ''
+
   return [
     { text: head, isBold: true },
+    ...(job === '' ? [] : [{ text: job }]),
     { label: card.task, text: run.outside?.task ?? run.description, max: CARD.task },
     { label: card.doing, text: doing, max: CARD.doing },
     { label: card.time, text: minutesText((run.endedAt ?? now) - run.startedAt) },
@@ -120,7 +124,7 @@ export function crewSvg(spec: CrewSpec): { svg: string; hovers: string } {
   for (const { helper, x } of placesOf(spec)) {
     const { run } = helper
     const isAtWork = run.status === 'running' && !isLeaving(helper)
-    const body = crab(-W / 2, -FEET * SCALE, { costume: costumeOf(run), look: lookOf(run), isWalking: isAtWork && IS_HANDS_ON[run.lastKind ?? 'other'], scale: SCALE })
+    const body = crab(-W / 2, -FEET * SCALE, { ...dressOf(run), look: lookOf(run), isWalking: isAtWork && IS_HANDS_ON[run.lastKind ?? 'other'], isBusy: isAtWork, scale: SCALE })
     const breath = isAtWork && !IS_HANDS_ON[run.lastKind ?? 'other'] ? 'br' : ''
     const y = groundY(x) + 1
     svg += `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><g class="${MOTION[helper.motion]}"><g class="${breath}">${body}</g>${bubbleOf(helper)}</g></g>`

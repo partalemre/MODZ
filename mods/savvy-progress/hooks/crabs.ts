@@ -1,80 +1,45 @@
 import type { CrabMood } from '../types'
+import { INK, crabBody, stamp } from './crab-parts'
+import type { Box, Costume, Fill } from './crab-parts'
+import { WORK_COLOR, WORK_COSTUMES, WORK_CSS } from './crabs-work'
 import { lookAt } from './identity'
-import type { Eyes, Look } from './identity'
+import type { Look } from './identity'
 import { colorOf } from './tiers'
 
-// Pixel Clawd from DockCrab (Clawdy): a 24×18 crab on a 30×28 grid, one costume per tier.
-// The body wears the agent's own shell colour (clay by default); the tier's color lives in the costume's accent.
-const INK = '#1F1E1D'
-
-type Box = [x: number, y: number, w: number, h: number]
-
-// `cls` puts a pixel in a named group: `bd` (the default) is the body and its
-// costume, `la`/`lb` the leg pairs, anything else a prop with its own motion.
-type Fill = (box: Box, c: string, cls?: string) => void
-
-type Sprite = { x: number; y: number; rows: string[]; map: Record<string, string>; cls?: string }
-
-const stamp = (f: Fill, { x, y, rows, map, cls }: Sprite): void =>
-  rows.forEach((row, dy) => [...row].forEach((ch, dx) => map[ch] && f([x + dx, y + dy, 1, 1], map[ch] ?? '', cls)))
-
-// Four pairs of eyes tell agents of one tier apart; a wink keeps one eye and closes the other.
-const eyesOf = (f: Fill, kind: Eyes): void => {
-  const isWide = kind === 'wide'
-  const isTall = kind === 'tall'
-  const y = isTall ? 11 : 12
-  const h = isTall ? 3 : 2
-  f([isWide ? 8 : 9, y, 2, h], INK)
-  if (kind === 'wink') f([19, 13, 3, 1], INK)
-  else f([isWide ? 20 : 19, y, 2, h], INK)
-}
-
-// `front` lifts a claw and `cls` lets it travel with the prop it holds; `face` stands in for the eyes.
-type Arm = { front?: number; cls?: string; face?: Box[] }
-
-const crabBody = (f: Fill, arm: Arm, look: Look): void => {
-  const c = look.shell
-  f([7, 10, 16, 12], c)
-  f([3, 14, 4, 4], c)
-  f([23, 14 + (arm.front ?? 0), 4, 4], c, arm.cls)
-  if (arm.face) arm.face.forEach(box => f(box, INK))
-  else eyesOf(f, look.eyes)
-  f([7, 22, 2, 4], c, 'la')
-  f([17, 22, 2, 4], c, 'la')
-  f([11, 22, 2, 4], c, 'lb')
-  f([21, 22, 2, 4], c, 'lb')
-}
+// Pixel Clawd from DockCrab (Clawdy): a 24×18 crab on a 30×28 grid, one costume per job (hooks/trade.ts names
+// them; crabs-work.ts draws the rest). The body wears the agent's own shell colour (clay by default); the tier's
+// colour lives in the costume's accent.
 
 // Pure CSS, run by the compositor: no redraws. Periods divide one second, so the
-// once-a-second redraw of a running row restarts them in phase. Every crab walks;
-// each costume adds its prop's own motion on top.
+// once-a-second redraw of a running row restarts them in phase. A crab that walks (`run`) steps and bobs; one at
+// work where it stands (`act`) keeps its feet still. Either way its costume's prop moves: the job shows in the hands.
 export const CRAB_CSS = `<style>
 .run .la{animation:st .5s steps(1) infinite}.run .lb{animation:st .5s steps(1) infinite -.25s}
 .run .bd{animation:bob .5s steps(1) infinite -.125s}
-.run g{transform-box:fill-box}
+:is(.run,.act) g{transform-box:fill-box}
 @keyframes st{50%{transform:translateY(-1px)}}@keyframes bob{50%{transform:translateY(1px)}}
-.c-fable.run{animation:float 1s ease-in-out infinite}
+.c-fable:is(.run,.act){animation:float 1s ease-in-out infinite}
 .c-fable.run .la,.c-fable.run .lb,.c-fable.run .bd{animation:none}
-.c-fable.run .ant{animation:blink 1s steps(1) infinite}
-.c-fable.run .star{animation:blink .5s steps(1) infinite -.25s}
+.c-fable:is(.run,.act) .ant{animation:blink 1s steps(1) infinite}
+.c-fable:is(.run,.act) .star{animation:blink .5s steps(1) infinite -.25s}
 @keyframes float{50%{transform:translateY(-2px)}}@keyframes blink{50%{opacity:.15}}
-.c-heavy.run .it{animation:scan 1s steps(1) infinite}
-.c-heavy.run .gl{animation:blink 1s steps(1) infinite -.5s}
+.c-heavy:is(.run,.act) .it{animation:scan 1s steps(1) infinite}
+.c-heavy:is(.run,.act) .gl{animation:blink 1s steps(1) infinite -.5s}
 @keyframes scan{25%{transform:translate(-1px,1px)}50%{transform:translate(-2px,2px)}75%{transform:translate(-1px,1px)}}
-.c-careful.run .it{transform-origin:100% 100%;animation:twist .5s ease-in-out infinite}
+.c-careful:is(.run,.act) .it{transform-origin:100% 100%;animation:twist .5s ease-in-out infinite}
 @keyframes twist{50%{transform:rotate(-35deg)}}
-.c-medium.run .pan{transform-origin:0 50%;animation:tilt 1s ease-in-out infinite}
-.c-medium.run .egg{animation:flip 1s ease-in-out infinite}
+.c-medium:is(.run,.act) .pan{transform-origin:0 50%;animation:tilt 1s ease-in-out infinite}
+.c-medium:is(.run,.act) .egg{animation:flip 1s ease-in-out infinite}
 @keyframes tilt{20%,40%{transform:rotate(-12deg)}}@keyframes flip{30%{transform:translateY(-5px) scaleY(-1)}60%{transform:translateY(0)}}
 .c-light.run .la{animation-duration:.25s}.c-light.run .lb{animation-duration:.25s;animation-delay:-.125s}
-.c-light.run .flag{transform-origin:0 50%;animation:wave .25s steps(1) infinite}
+.c-light:is(.run,.act) .flag{transform-origin:0 50%;animation:wave .25s steps(1) infinite}
 @keyframes wave{50%{transform:skewY(-12deg) scaleX(.85)}}
-.c-explore.run .it{transform-origin:50% 100%;animation:fence .5s ease-in-out infinite}
+.c-explore:is(.run,.act) .it{transform-origin:50% 100%;animation:fence .5s ease-in-out infinite}
 @keyframes fence{50%{transform:rotate(25deg)}}
-@media (prefers-reduced-motion: reduce){.run,.run g{animation:none!important}}
+${WORK_CSS}@media (prefers-reduced-motion: reduce){.run,.run g,.act,.act g{animation:none!important}}
 </style>`
 
-const COSTUMES: Record<string, (f: Fill, t: string, look: Look) => void> = {
+const COSTUMES: Record<string, Costume> = {
   // Fable: astronaut in a glass dome; floats instead of walking, the antenna and the star blink.
   fable: (f, t, look) => {
     crabBody(f, {}, look)
@@ -148,7 +113,9 @@ const CRAB_SCALE = 1.1
 
 // Body and props nest inside `bd` so a prop rides the bob and adds its own motion;
 // legs stay outside it and step on their own.
-export type CrabOptions = { costume: string; look?: Look; isDim?: boolean; isWalking?: boolean; scale?: number; mood?: CrabMood }
+// `accent`: the tier's colour on a costume that says the job; without one a costume wears its own.
+// `isBusy`: at work without walking, so only what it holds moves.
+export type CrabOptions = { costume: string; look?: Look; accent?: string; isDim?: boolean; isWalking?: boolean; isBusy?: boolean; scale?: number; mood?: CrabMood }
 
 export const crab = (x: number, y: number, opts: CrabOptions): string => {
   const groups = new Map<string, string[]>([['bd', []]])
@@ -157,13 +124,13 @@ export const crab = (x: number, y: number, opts: CrabOptions): string => {
     groups.get(cls)?.push(`<rect x="${cx}" y="${cy}" width="${w}" height="${h}" fill="${c}"/>`)
   }
   const look = opts.look ?? lookAt(0)
-  const draw = COSTUMES[opts.costume] ?? ((g: Fill, _t: string, l: Look) => crabBody(g, {}, l))
+  const draw = COSTUMES[opts.costume] ?? WORK_COSTUMES[opts.costume] ?? ((g: Fill, _t: string, l: Look) => crabBody(g, {}, l))
   const mood = opts.mood
   if (mood) moodBody(f, look, mood)
-  else draw(f, colorOf(opts.costume), look)
+  else draw(f, opts.accent ?? WORK_COLOR[opts.costume] ?? colorOf(opts.costume), look)
   const group = (cls: string) => `<g class="${cls}">${(groups.get(cls) ?? []).join('')}</g>`
   const props = [...groups.keys()].filter(k => k !== 'bd' && k !== 'la' && k !== 'lb')
   const body = `<g class="bd">${(groups.get('bd') ?? []).join('')}${props.map(group).join('')}</g>`
-  const walk = opts.isWalking ? ' run' : ''
+  const walk = opts.isWalking ? ' run' : opts.isBusy ? ' act' : ''
   return `<g transform="translate(${x},${y}) scale(${opts.scale ?? CRAB_SCALE})" opacity="${opts.isDim ? 0.45 : 1}" shape-rendering="crispEdges"><g class="c-${opts.costume}${walk}">${body}${group('la')}${group('lb')}</g></g>`
 }

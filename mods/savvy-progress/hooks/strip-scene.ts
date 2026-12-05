@@ -1,6 +1,6 @@
 import type { AgentRun, CrabMood } from '../types'
 import { crab } from './crabs'
-import { t } from './i18n'
+import { t, tradeWord } from './i18n'
 import { lookOf } from './identity'
 import { HOME_LOOK } from './mood-svg'
 import { ROW_CSS, thoughtOf } from './row-acts'
@@ -16,7 +16,7 @@ import type { Talk } from './strip-team'
 import { bubble, HAPPY, THOUGHT, WORRIED } from './strip-thought'
 import type { Sky } from './sun'
 import { paneSvg } from './theme'
-import { costumeOf } from './tiers'
+import { dressOf } from './tiers'
 import { IS_HANDS_ON } from './work-kind'
 
 // The strip's scene: a small world (strip-land.ts) with the plan as a path of stones in its ground (strip-stones.ts),
@@ -96,7 +96,7 @@ function leadOf(spec: SceneSpec, isWalkingIn: boolean): Lead {
     return { body, extra: RESTING[spec.mood], doing: t().stripResting[spec.mood], breath: spec.mood === 'sleeping' ? 'sl' : 'br' }
   }
   const kind = main.lastKind ?? 'other'
-  const body = crab(0, -GRID.feet * LEAD_SCALE, { costume: costumeOf(main), look: lookOf(main), isWalking: IS_HANDS_ON[kind] || isWalkingIn, scale: LEAD_SCALE })
+  const body = crab(0, -GRID.feet * LEAD_SCALE, { ...dressOf(main), look: lookOf(main), isWalking: IS_HANDS_ON[kind] || isWalkingIn, isBusy: true, scale: LEAD_SCALE })
 
   return { body, extra: bubble(thoughtOf(kind)), doing: t().rowDoing[kind], breath: IS_HANDS_ON[kind] ? '' : 'br' }
 }
@@ -134,7 +134,7 @@ function leadSvg(spec: SceneSpec, lay: Layout, mate: number | undefined): { svg:
 function altOf(spec: SceneSpec): string {
   const done = spec.steps.filter(isDone).length
   const plan = spec.steps.length === 0 ? '' : `${t().stripPlan} ${done}/${spec.steps.length}`
-  const names = [...spec.crew, ...(spec.helpers ?? []).map(h => h.run)].map(a => lookOf(a).name).join(', ')
+  const names = [...spec.crew, ...(spec.helpers ?? []).map(h => h.run)].map(a => [lookOf(a).name, tradeWord(a)].filter(Boolean).join(' · ')).join(', ')
 
   return [plan, names === '' ? `${t().mainName} · ${t().stripResting[spec.mood]}` : names].filter(Boolean).join(' · ')
 }

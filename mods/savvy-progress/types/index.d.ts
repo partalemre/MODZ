@@ -63,6 +63,9 @@ export type TouchedFile = {
 /** What an agent is doing right now, as the one picture its crab shows for it (hooks/work-kind.ts). */
 export type WorkKind = 'read' | 'search' | 'edit' | 'run' | 'test' | 'save' | 'web' | 'message' | 'agent' | 'wait' | 'other'
 
+/** The job an agent is dressed for (hooks/trade.ts): a helper's from the task it was handed, the main loop's from the work it does now. */
+export type Trade = 'read' | 'write' | 'search' | 'scout' | 'build' | 'run' | 'test' | 'ship' | 'web' | 'radio' | 'lead' | 'plan' | 'review' | 'design' | 'guard' | 'cook'
+
 /** The plan's step that was under way when an agent was sent out: its words, its place and the plan's length. */
 export type PlanStep = { subject: string; at: number; of: number }
 
@@ -121,6 +124,9 @@ export type AgentRun = {
   lastTool?: string
   /** The kind of work its latest call is. */
   lastKind?: WorkKind
+  /** The job it is dressed for; `tradeTrail` holds the main loop's latest calls' jobs, so a glance elsewhere changes no costume. */
+  trade?: Trade
+  tradeTrail?: Trade[]
   /** The part of the plan it was sent out for. */
   planStep?: PlanStep
   lastTarget?: string

@@ -31,7 +31,7 @@ for (const surface of SURFACES) {
     expect((await ui.find({ key: 'new-task' }))?.props?.label).toBe('＋ Yeni görev')
     // Only crabs are drawn (the two agents', the two planned tasks' dim ones), the running one's live dot and the
     // finished one's tick beside its result, never a header picture.
-    if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' })).map((d: any) => d.props.alt).sort()).toEqual(['Mako', 'Pip', 'bitti', 'medium', 'medium', 'çalışıyor'])
+    if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' })).map((d: any) => d.props.alt).sort()).toEqual(['Mako · genel iş', 'Pip · genel iş', 'bitti', 'genel iş · medium', 'genel iş · medium', 'çalışıyor'])
     else expect(await ui.findAll({ type: 'Svg' })).toHaveLength(0)
   })
 

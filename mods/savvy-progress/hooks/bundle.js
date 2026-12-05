@@ -92,6 +92,7 @@ const en = {
   stripTokens: "tokens",
   stripTime: "working time",
   rowDoing: { read: "reading", search: "searching", edit: "writing", run: "running a command", test: "checking", save: "saving a version", web: "on the internet", message: "sending word", agent: "leading agents", wait: "waiting", other: "thinking" },
+  trades: { read: "reading", write: "writing", search: "searching", scout: "exploring", build: "coding", run: "commands", test: "checking", ship: "saving and sending", web: "web research", radio: "messaging", lead: "team lead", plan: "planning", review: "review", design: "design", guard: "security", cook: "general work" },
   rowStep: (done, total) => `step ${done}/${total}`,
   rowPlan: (at, of, subject) => `Step ${at} of ${of}: ${subject}`,
   aboutWhy: "Why",
@@ -275,6 +276,7 @@ const ru = {
   stripTokens: "токены",
   stripTime: "время работы",
   rowDoing: { read: "читает", search: "ищет", edit: "пишет", run: "выполняет команду", test: "проверяет", save: "сохраняет версию", web: "в интернете", message: "передаёт сообщение", agent: "ведёт агентов", wait: "ждёт", other: "думает" },
+  trades: { read: "чтение", write: "тексты", search: "поиск", scout: "разведка", build: "код", run: "команды", test: "проверка", ship: "сохранение и отправка", web: "поиск в интернете", radio: "связь", lead: "руководство", plan: "планирование", review: "разбор", design: "дизайн", guard: "безопасность", cook: "общая работа" },
   rowStep: (done, total) => `шаг ${done}/${total}`,
   rowPlan: (at, of, subject) => `Шаг ${at} из ${of}: ${subject}`,
   aboutWhy: "Зачем",
@@ -477,6 +479,7 @@ const tr = {
   stripTokens: "token",
   stripTime: "çalışma süresi",
   rowDoing: { read: "okuyor", search: "arıyor", edit: "yazıyor", run: "komut çalıştırıyor", test: "kontrol ediyor", save: "sürüm kaydediyor", web: "internette", message: "haber gönderiyor", agent: "ajan yönetiyor", wait: "bekliyor", other: "düşünüyor" },
+  trades: { read: "okuma", write: "belge yazımı", search: "arama", scout: "keşif", build: "kod yazımı", run: "komut çalıştırma", test: "kontrol", ship: "kaydetme ve gönderme", web: "internet araştırması", radio: "haberleşme", lead: "ekip yönetimi", plan: "planlama", review: "inceleme", design: "tasarım", guard: "güvenlik", cook: "genel iş" },
   rowStep: (done, total) => `adım ${done}/${total}`,
   rowPlan: (at, of, subject) => `Adım ${at}/${of}: ${subject}`,
   aboutWhy: "Neden",
@@ -582,6 +585,8 @@ const STRINGS = { tr, en, ru };
 let lang = "en";
 const t = () => STRINGS[lang];
 const currentLang = () => lang;
+const tradeWord = (a) => a.trade === undefined ? "" : t().trades[a.trade];
+const jobWord = (a) => a.trade === "cook" ? "" : tradeWord(a);
 const setLang = (next) => {
   lang = next;
   setLang$1(next);
@@ -753,7 +758,7 @@ const TESTS = ["Running the tests", "Testleri çalıştırıyor"];
 const BUILD = ["Building the project", "Projeyi derliyor (çalışır hale getiriyor)"];
 const INSTALL = ["Installing the packages the project needs", "Projenin ihtiyaç duyduğu paketleri kuruyor"];
 const LINT = ["Checking the code against the style rules", "Kodun yazım kurallarına uyduğunu denetliyor"];
-const TYPES = ["Checking the code for type errors", "Kodda tip hatası var mı diye denetliyor"];
+const TYPES$1 = ["Checking the code for type errors", "Kodda tip hatası var mı diye denetliyor"];
 const FORMAT = ["Tidying the code’s layout", "Kodun biçimini düzeltiyor"];
 const SCRIPT = ["Running a script[: {x}]", "Bir betik (küçük program) çalıştırıyor[: {x}]", "first"];
 const SHAPE = ["Tidying a command’s output", "Bir komutun çıktısını düzenliyor"];
@@ -837,7 +842,7 @@ const COMMANDS = {
   screencapture: ["Taking a screenshot", "Ekran görüntüsü alıyor"],
   ffmpeg: ["Processing a video or sound file", "Bir video ya da ses dosyasını işliyor"],
   osascript: ["Driving a Mac app with a script", "Bir Mac uygulamasını betikle yönetiyor"],
-  tsc: TYPES,
+  tsc: TYPES$1,
   eslint: LINT,
   biome: LINT,
   ruff: LINT,
@@ -937,8 +942,8 @@ const PACKAGE = {
     start: ["Starting the app", "Uygulamayı başlatıyor"],
     serve: ["Starting the app", "Uygulamayı başlatıyor"],
     lint: LINT,
-    typecheck: TYPES,
-    "type-check": TYPES,
+    typecheck: TYPES$1,
+    "type-check": TYPES$1,
     check: LINT,
     format: FORMAT,
     publish: ["Publishing the package for everyone", "Paketi herkesin kullanımına yayımlıyor"]
@@ -991,7 +996,7 @@ const FAMILIES = {
   cargo: TOOLCHAIN,
   go: TOOLCHAIN
 };
-const SHELL = {
+const SHELL$1 = {
   newBranch: ["Starting a new line of work (branch)[: {x}]", "Yeni bir çalışma dalı (branch) açıyor[: {x}]"],
   hardReset: ["Throwing away the changes not saved yet", "Henüz kaydedilmemiş değişiklikleri siliyor"],
   discard: ["Putting files back as they were (unsaved edits are lost)", "Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)"],
@@ -1129,42 +1134,42 @@ function specialSay(call, lang) {
   const combined = (letter) => args.some((arg) => /^-[a-zA-Z]+$/.test(arg) && arg.includes(letter));
   const second = args.filter((arg) => !isFlag(arg))[1] ?? "";
   if (name === "git" && (args[0] === "checkout" || args[0] === "switch") && has("-b", "-B", "-c"))
-    return say(SHELL.newBranch, lang, clip$1(args.filter((arg) => !isFlag(arg))[1] ?? ""));
+    return say(SHELL$1.newBranch, lang, clip$1(args.filter((arg) => !isFlag(arg))[1] ?? ""));
   if (name === "git" && args[0] === "reset" && has("--hard", "--merge", "--keep"))
-    return say(SHELL.hardReset, lang);
+    return say(SHELL$1.hardReset, lang);
   if (name === "git" && args[0] === "checkout" && (has("--", ".") || has("-f", "--force")))
-    return say(SHELL.discard, lang);
+    return say(SHELL$1.discard, lang);
   if (name === "git" && args[0] === "stash" && (second === "drop" || second === "clear"))
-    return say(SHELL.dropStash, lang);
+    return say(SHELL$1.dropStash, lang);
   if (name === "git" && args[0] === "branch" && (has("-D", "--delete") || combined("d")))
-    return say(SHELL.deleteBranch, lang, clip$1(args.filter((arg) => !isFlag(arg))[1] ?? ""));
+    return say(SHELL$1.deleteBranch, lang, clip$1(args.filter((arg) => !isFlag(arg))[1] ?? ""));
   if (name === "git" && args[0] === "push" && (has("--force", "--force-with-lease") || combined("f")))
-    return say(SHELL.forcePush, lang);
+    return say(SHELL$1.forcePush, lang);
   if (name === "gh" && args[0] === "pr" && second === "create")
-    return say(SHELL.prCreate, lang);
+    return say(SHELL$1.prCreate, lang);
   if (name === "gh" && args[0] === "pr" && second === "merge")
-    return say(SHELL.prMerge, lang);
+    return say(SHELL$1.prMerge, lang);
   if (name === "rm" && (combined("r") || combined("R") || has("--recursive")))
-    return say(SHELL.deleteFolder, lang, namedOf$1("file", args));
+    return say(SHELL$1.deleteFolder, lang, namedOf$1("file", args));
   if (name === "find" && has("-delete"))
-    return say(SHELL.findDelete, lang);
+    return say(SHELL$1.findDelete, lang);
   if (name === "sed" && (has("-i", "--in-place") || args.some((arg) => arg.startsWith("-i"))))
-    return say(SHELL.editInPlace, lang, namedOf$1("file", args));
+    return say(SHELL$1.editInPlace, lang, namedOf$1("file", args));
   if (call.out !== "" && (name === "echo" || name === "printf" || name === "cat"))
-    return say(SHELL.writeFile, lang, clip$1(base(call.out)));
+    return say(SHELL$1.writeFile, lang, clip$1(base(call.out)));
   return null;
 }
 function scriptSay(call, lang) {
   const first = call.args[0] ?? "";
   const isRunner = COMMANDS[call.name] === SCRIPT;
   if (isRunner && (call.args.length === 0 || INLINE.has(first) || first === "<<"))
-    return say(SHELL.inlineScript, lang);
+    return say(SHELL$1.inlineScript, lang);
   if (isRunner && first === "-m")
     return callSay({ ...call, name: call.args[1] ?? "", args: call.args.slice(2) }, lang);
   if (FETCHERS.has(call.name)) {
     const tool = call.args.find((arg) => !isFlag(arg)) ?? "";
     const known = callSay({ name: tool, args: call.args.slice(call.args.indexOf(tool) + 1), out: "" }, lang);
-    return known === say(SHELL.unknown, lang, clip$1(base(tool))) ? say(SHELL.fetchedTool, lang, clip$1(tool)) : known;
+    return known === say(SHELL$1.unknown, lang, clip$1(base(tool))) ? say(SHELL$1.fetchedTool, lang, clip$1(tool)) : known;
   }
   return null;
 }
@@ -1182,8 +1187,8 @@ function callSay(call, lang) {
   if (entry !== undefined)
     return say(entry, lang, entry === SERVICE ? name : namedOf$1(entry[2], call.args));
   if (call.name.includes("/"))
-    return say(SHELL.ownScript, lang, clip$1([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
-  return say(SHELL.unknown, lang, clip$1(name));
+    return say(SHELL$1.ownScript, lang, clip$1([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
+  return say(SHELL$1.unknown, lang, clip$1(name));
 }
 function leadOf$1(pipe) {
   const calls = pipe.map(callOf).filter((call) => call !== null);
@@ -1203,10 +1208,10 @@ function plainShell(command, lang) {
   const said = leadsOf(command).map((call) => callSay(call, lang) ?? "");
   const unique = said.filter((text, i) => text !== "" && said.indexOf(text) === i);
   if (unique.length === 0)
-    return say(steps.some((pipe) => pipe.some((c) => /^cd\b/.test(c))) ? COMMANDS.cd : SHELL.any, lang);
+    return say(steps.some((pipe) => pipe.some((c) => /^cd\b/.test(c))) ? COMMANDS.cd : SHELL$1.any, lang);
   const shown = unique.slice(0, STEPS_SHOWN$1).map((text, i) => i === 0 ? text : lowerFirst(text, lang));
   const more = unique.length - shown.length;
-  return shown.join(textOf$1(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
+  return shown.join(textOf$1(SHELL$1.then, lang)) + (more > 0 ? say(SHELL$1.more, lang, String(more)) : "");
 }
 
 const TOOL_KIND = {
@@ -1280,20 +1285,20 @@ function serviceKind(tool) {
     return "web";
   return /github/i.test(tool) ? "github" : "service";
 }
-const fieldOf = (input, name) => {
+const fieldOf$1 = (input, name) => {
   const value = typeof input === "object" && input !== null ? input[name] : undefined;
   return typeof value === "string" ? value.trim() : "";
 };
 function kindOf$2(tool, input) {
   if (tool === "Bash" || tool === "PowerShell")
-    return shellKind(fieldOf(input, "command"));
+    return shellKind(fieldOf$1(input, "command"));
   if (tool.startsWith("mcp__"))
     return serviceKind(tool);
   return TOOL_KIND[tool] ?? "service";
 }
 const PURPOSE_MAX = 96;
 function purposeOf(input) {
-  const text = (fieldOf(input, "description") || fieldOf(input, "action_summary")).split(`
+  const text = (fieldOf$1(input, "description") || fieldOf$1(input, "action_summary")).split(`
 `)[0]?.trim() ?? "";
   return text.length > PURPOSE_MAX ? `${text.slice(0, PURPOSE_MAX - 1)}…` : text;
 }
@@ -1587,10 +1592,10 @@ function plainCall(tool, input, lang) {
   ...Object.values(OTHER),
   ...Object.values(COMMANDS),
   ...Object.values(FAMILIES).flatMap((family) => [family.rest, ...Object.values(family.sub)]),
-  ...Object.entries(SHELL).filter(([name]) => name !== "then" && name !== "more").map(([, entry]) => entry)
+  ...Object.entries(SHELL$1).filter(([name]) => name !== "then" && name !== "more").map(([, entry]) => entry)
 ];
 
-const FROM = {
+const FROM$1 = {
   read: "read",
   search: "search",
   edit: "edit",
@@ -1608,7 +1613,7 @@ const FROM = {
   plan: "other"
 };
 const MESSAGE = /SendMessage|transceiver|send_message|start_session|slack|(^|_)(send|reply|ask|inbox)$/i;
-const workKindOf = (tool, input) => MESSAGE.test(tool) ? "message" : FROM[kindOf$2(tool, input)] ?? "other";
+const workKindOf = (tool, input) => MESSAGE.test(tool) ? "message" : FROM$1[kindOf$2(tool, input)] ?? "other";
 const IS_HANDS_ON = {
   read: false,
   search: false,
@@ -1622,6 +1627,198 @@ const IS_HANDS_ON = {
   wait: false,
   other: false
 };
+
+const fold = (text) => text.normalize("NFC").replace(/İ/g, "i").toLowerCase().replace(/ı/g, "i");
+const stems = (...list) => list.length === 0 ? /(?!)/ : new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.map((stem) => fold(stem).replace(/\$$/, "(?![\\p{L}\\p{N}])")).join("|")})`, "u");
+const WORDS = [
+  ["guard", stems("secur", "güvenli", "vulnerab", "secret", "leak", "sızıntı", "sızdır", "cve$", "xss$", "csrf$", "sql injection", "prompt injection", "pentest", "exploit", "безопас", "уязвим"), stems(), stems("permission", "izin", "auth$", "gizli")],
+  [
+    "review",
+    stems("review", "denetle", "critique", "eleştir", "değerlendir", "assess", "рецензи", "ревью"),
+    stems("denetim", "incele", "audit", "verdict", "second opinion", "аудит"),
+    stems("look over")
+  ],
+  [
+    "test",
+    stems("verif", "doğrula", "validat", "sına(?!v)", "провер"),
+    stems("test", "qa$", "e2e$", "smoke", "тест"),
+    stems("check$", "checks$", "checking$", "kontrol", "lint$", "typecheck")
+  ],
+  [
+    "design",
+    stems("design", "redesign", "restyle", "tasarla", "дизайн"),
+    stems("tasarım", "ui$", "ux$", "css$", "style", "svg$", "icon", "ikon", "layout", "animat", "animasyon", "hareket", "motion", "görsel", "visual", "logo", "mockup", "figma", "arayüz", "renk", "colou?r", "font", "çerçeve"),
+    stems("theme$", "tema$", "stil$", "card", "kart")
+  ],
+  [
+    "web",
+    stems("browse", "web$", "internet", "online", "website", "tarayıcı", "интернет"),
+    stems("google", "reddit", "youtube", "сайт"),
+    stems("fetch", "url$", "site$")
+  ],
+  [
+    "ship",
+    stems("commit", "publish", "yayınla", "merge", "ship$", "teslim et", "опублик", "коммит"),
+    stems("pull request", "pr$", "release(?! notes)", "sürüm(?! not)", "deploy", "деплой", "релиз"),
+    stems("push")
+  ],
+  [
+    "radio",
+    stems("notify", "bildir(?!im)", "reply", "yanıtla", "cevapla", "relay", "haber ver", "ilet(?!iş)", "сообщи"),
+    stems("message", "mesaj", "mail", "e-posta", "eposta", "slack", "courier", "kurye", "сообщ"),
+    stems("send", "gönder", "tell$", "söyle")
+  ],
+  ["lead", stems("coordinat", "koordin", "orchestrat", "delegat", "devret", "координ"), stems(), stems()],
+  ["plan", stems("planla", "спланир"), stems("architect", "mimari", "spec$", "specification", "roadmap", "yol harita", "görev listesi", "task list", "breakdown", "strateg"), stems("plan", "план")],
+  ["write", stems("belgele"), stems("readme", "changelog", "release notes", "sürüm not", "docs$", "document", "belge", "rapor", "report", "makale", "article", "blog", "отчет", "отчёт", "документ"), stems("write", "yaz(?!ilim)", "draft", "taslak", "metin", "напиш")],
+  ["search", stems("find$", "finds$", "search", "analy[sz]", "analiz", "investigat", "debug", "research", "araştır", "исслед", "root cause", "kök neden", "bul$", "bulun", "bulup", "bulmak", "ara$", "arama", "hata ayıkla", "locate", "track down", "найд", "найт", "поиск", "отлад"), stems("bug$", "hata"), stems("why$", "neden$")],
+  [
+    "scout",
+    stems("explore", "exploration", "keşf", "keşif", "survey", "обзор"),
+    stems("map$", "overview", "genel bakış", "harita", "envanter", "inventory", "codebase", "kod taban"),
+    stems("repo$", "structure")
+  ],
+  [
+    "read",
+    stems("summar", "özetle", "expla", "açıkla", "объясн"),
+    stems("read$", "reading$", "oku", "özet", "study", "прочит", "читай"),
+    stems("incele", "look at", "bak$")
+  ],
+  [
+    "run",
+    stems("execute", "install", "kurulum", "compile", "derle", "запуст", "установ"),
+    stems("command", "komut", "script"),
+    stems("run$", "running$", "çalıştır", "kur$", "kurun")
+  ],
+  [
+    "build",
+    stems("implement", "fix", "refactor", "düzelt", "onar", "uygula(?!ma)", "geliştir", "kodla", "bağla(?![mn])", "wire$", "hook up", "исправ", "реализ"),
+    stems(),
+    stems("build$", "building$", "add$", "adds$", "ekle", "update", "güncelle", "change", "değiştir", "create", "oluştur", "make$", "yap(?!ay)", "remove", "delete", "migrat", "upgrade", "kaldır", "sil$", "silin", "silme", "rename", "taşı", "move$", "connect", "добав", "удал")
+  ]
+];
+const TIERS$1 = [3, 2, 1];
+const TYPES = [
+  ["review", /review|verifier/],
+  ["write", /documenter|writer/],
+  ["design", /^impeccable-|frontend-architect|ui-designer|ux-architect|designer/],
+  ["scout", /^explore$/],
+  ["plan", /^plan$|backend-architect|system-architect|planner/],
+  ["ship", /devops|deploy|release/],
+  ["guard", /secur/],
+  ["test", /quality-engineer|tester|^qa-/],
+  ["search", /root-cause|debugger/],
+  ["web", /research|web-fetch/],
+  ["lead", /coordinator|orchestrat/],
+  ["build", /builder/],
+  ["read", /^claude-code-guide$/]
+];
+const TYPE_POINTS = 100;
+const LABEL_SHARE = 2;
+const BRIEF_SHARE = 1 / (TIERS$1.reduce((sum, tier) => sum + tier, 0) + 1);
+const BRIEF_OPENING = 300;
+const LABEL = /^\s*([^\s:]+(?:\s+[^\s:]+)?)\s*:\s*([\s\S]*)$/;
+function addWords(score, text, share) {
+  const folded = fold(text);
+  for (const [trade, ...tiers] of WORDS) {
+    const points = tiers.reduce((sum, words, i) => sum + (words.test(folded) ? TIERS$1[i] ?? 0 : 0), 0);
+    if (points)
+      score.set(trade, (score.get(trade) ?? 0) + points * share);
+  }
+}
+function tradeOfTask(who) {
+  const score = new Map;
+  const typed = TYPES.find(([, pattern]) => pattern.test(who.type.replace(/^.*:/, "").toLowerCase()))?.[0];
+  if (typed)
+    score.set(typed, TYPE_POINTS);
+  const [, label = "", rest = who.description] = LABEL.exec(who.description) ?? [];
+  addWords(score, label, LABEL_SHARE);
+  addWords(score, rest, 1);
+  addWords(score, (who.brief ?? "").slice(0, BRIEF_OPENING), BRIEF_SHARE);
+  return bestOf(score) ?? "cook";
+}
+function bestOf(score) {
+  let best;
+  let top = 0;
+  for (const [trade] of WORDS) {
+    if ((score.get(trade) ?? 0) > top)
+      [best, top] = [trade, score.get(trade) ?? 0];
+  }
+  return best;
+}
+function purposeTrade(input) {
+  const score = new Map;
+  addWords(score, purposeOf(input), 1);
+  return bestOf(score);
+}
+const FROM = {
+  read: "read",
+  search: "search",
+  edit: "build",
+  delete: "build",
+  run: "run",
+  install: "run",
+  test: "test",
+  save: "ship",
+  github: "ship",
+  web: "web",
+  service: null,
+  agent: "lead",
+  plan: "plan",
+  wait: null,
+  ask: null
+};
+const BY_NAME = [
+  [null, /update_plan|mark_chapter|savvy-progress|ccd_|^ToolSearch$/],
+  ["guard", /secur|secret_scan|guvenlik|güvenlik/i],
+  ["review", /(^|[_:-])(code-?)?review/i],
+  ["design", /figma|canva|image|design|impeccable/i],
+  ["ship", /publish|deploy|pull_request|push_files/i]
+];
+const FILES = [
+  ["test", /\.(test|spec)\.|(^|\/)(tests?|__tests__)\//],
+  ["design", /\.(css|scss|sass|less|svg|html?|png|jpe?g|gif|webp|ico)$|(^|\/)design\//i],
+  ["write", /\.(md|mdx|txt|rst)$|(^|\/)(readme|changelog|license)[^/]*$|(^|\/)docs\//i]
+];
+const SHELL = [
+  ["guard", ["read", "search", "run", "test", "install", "web"], /(^|[\s/;&|])(gitleaks|semgrep|trivy|osv-scanner|bandit|snyk)\b|\b(npm|pnpm|yarn) audit\b|guvenlik\/tara/],
+  ["review", ["read", "github", "run"], /\bgit(?: -C \S+)? (diff|show)\b|\bgit log\b[^|;&\n]{0,200}\s(-p|--patch)\b|\bgh pr (diff|view|checks)\b/]
+];
+const STAND_INS = { "web-fetch": "web" };
+const fieldOf = (input, name) => {
+  const value = typeof input === "object" && input !== null ? input[name] : undefined;
+  return typeof value === "string" ? value : "";
+};
+function tradeOfCall(tool, input) {
+  const named = BY_NAME.find(([, pattern]) => pattern.test(tool) || pattern.test(fieldOf(input, "skill")));
+  if (named)
+    return named[0];
+  const kind = kindOf$2(tool, input);
+  if (kind === "ask" || kind === "wait")
+    return null;
+  if (workKindOf(tool, input) === "message")
+    return "radio";
+  const standIn = kind === "agent" ? STAND_INS[fieldOf(input, "subagent_type")] : undefined;
+  if (standIn)
+    return standIn;
+  const command = fieldOf(input, "command");
+  const shell = SHELL.find(([, kinds, pattern]) => kinds.includes(kind) && pattern.test(command));
+  if (shell)
+    return shell[0];
+  const path = fieldOf(input, "file_path") || fieldOf(input, "notebook_path");
+  const file = kind === "edit" ? FILES.find(([, pattern]) => pattern.test(path)) : undefined;
+  const said = kind === "run" ? purposeTrade(input) : undefined;
+  return file?.[0] ?? said ?? FROM[kind] ?? null;
+}
+const TRAIL = 6;
+function settled$1(prev, seen) {
+  if (seen === null)
+    return prev;
+  const tradeTrail = [...prev.tradeTrail ?? [], seen].slice(-TRAIL);
+  const seenTimes = (trade) => tradeTrail.filter((one) => one === trade).length;
+  const isChange = !prev.trade || seen === "lead" || seenTimes(seen) > seenTimes(prev.trade);
+  return { trade: isChange ? seen : prev.trade, tradeTrail };
+}
 
 const QUIET_MS$1 = 45000;
 const CODEX = /(?:^|[\s;&|(])(?:\S*\/)?codex\s+exec\b/;
@@ -1880,6 +2077,7 @@ function addRun(list, spawn) {
     brief: spawn.brief?.trim() ? clip$2(spawn.brief.trim(), BRIEF_MAX) : undefined,
     isAsked: spawn.isAsked,
     planStep: spawn.planStep,
+    trade: tradeOfTask({ type: spawn.type, description, brief: spawn.brief }),
     status: "running",
     startedAt: spawn.at,
     contextTokens: 0,
@@ -1927,15 +2125,21 @@ const endRun = (a, facts) => {
     ...usage ? { model, tokens: tokensOf(usage), costUsd: costOf(model, usage, false) ?? 0 } : {}
   };
 };
-const toolActivity = (a, call) => ({
-  ...a,
-  toolCount: (a.toolCount || 0) + 1,
-  lastTool: toolName(String(call.tool ?? "")),
-  lastKind: workKindOf(String(call.tool ?? ""), call),
-  lastTarget: toolTarget(call) || undefined,
-  lastDetail: toolDetail(call) || undefined,
-  lastPlain: purposeOf(call) || plainCall(String(call.tool ?? ""), call, plainLang())
-});
+const toolActivity = (a, call) => {
+  const tool = String(call.tool ?? "");
+  const dressed = a.isMain === true ? settled$1(a, tradeOfCall(tool, call)) : a;
+  return {
+    ...a,
+    toolCount: (a.toolCount || 0) + 1,
+    lastTool: toolName(tool),
+    lastKind: workKindOf(tool, call),
+    trade: dressed.trade,
+    tradeTrail: dressed.tradeTrail,
+    lastTarget: toolTarget(call) || undefined,
+    lastDetail: toolDetail(call) || undefined,
+    lastPlain: purposeOf(call) || plainCall(tool, call, plainLang())
+  };
+};
 const ownTasks = (a, call, result) => ({
   ...a,
   todos: applyTaskTool(a.todos ?? [], call, result)
@@ -1986,6 +2190,7 @@ const arrival = (info, list, at) => ({
   steps: 0,
   round: 1,
   look: nextLook(list),
+  trade: tradeOfTask({ type: info.type, description: info.description }),
   toolCount: 0
 });
 const settled = (a, info, at) => ({
@@ -2033,8 +2238,148 @@ function mainAwake(list, start) {
     return known.status === "running" ? list : list.map((a) => a === known ? reopen(a) : a);
   const description = start.title || known?.description || t().mainTask;
   const spawn = { id: MAIN_ID, agentId: MAIN_ID, type: t().mainType, description, model: known?.model ?? "", at: start.at };
-  return addRun(list, spawn).map((a) => a.id === MAIN_ID ? { ...a, isMain: true } : a);
+  return addRun(list, spawn).map((a) => a.id === MAIN_ID ? { ...a, isMain: true, trade: undefined } : a);
 }
+
+const INK$1 = "#1F1E1D";
+const stamp$1 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => [...row].forEach((ch, dx) => map[ch] && f([x + dx, y + dy, 1, 1], map[ch] ?? "", cls)));
+const eyesOf = (f, kind) => {
+  const isWide = kind === "wide";
+  const isTall = kind === "tall";
+  const y = isTall ? 11 : 12;
+  const h = isTall ? 3 : 2;
+  f([isWide ? 8 : 9, y, 2, h], INK$1);
+  if (kind === "wink")
+    f([19, 13, 3, 1], INK$1);
+  else
+    f([isWide ? 20 : 19, y, 2, h], INK$1);
+};
+const crabBody = (f, arm, look) => {
+  const c = look.shell;
+  f([7, 10, 16, 12], c);
+  f([3, 14, 4, 4], c);
+  f([23, 14 + (arm.front ?? 0), 4, 4], c, arm.cls);
+  if (arm.face)
+    arm.face.forEach((box) => f(box, INK$1));
+  else
+    eyesOf(f, look.eyes);
+  f([7, 22, 2, 4], c, "la");
+  f([17, 22, 2, 4], c, "la");
+  f([11, 22, 2, 4], c, "lb");
+  f([21, 22, 2, 4], c, "lb");
+};
+
+const WHITE = "#F4F3EE";
+const SHADE = "#D2D1C8";
+const EDGE$3 = "#B4B2A6";
+const WOOD = "#A0703F";
+const STEEL = { s: "#9AA1AB", h: "#D5DAE0", d: "#6E757F" };
+const GOWN = "#2B2A33";
+const BAND = "#70747D";
+const WORK_COLOR = {
+  read: "#7F77DD",
+  write: "#7F77DD",
+  test: "#1D9E75",
+  ship: "#D85A30",
+  radio: "#378ADD",
+  lead: "#2F4A7A",
+  plan: "#BA7517",
+  review: "#BA7517",
+  design: "#378ADD",
+  guard: "#3F6FB5"
+};
+const mortarboard = (f, t) => {
+  stamp$1(f, { x: 4, y: 3, rows: ["..........kk..........", ".....hhhhhhhhhhhh.....", "kkkkkkkkkkkkkkkkkkkkkk", "....kkkkkkkkkkkkkk....", "......dddddddddd......", ".....dddddddddddd.....", "....dddddddddddddd...."], map: { k: "#3D3B52", h: "#6A6890", d: "#2F2D40" } });
+  f([5, 6, 1, 2], t);
+  f([4, 8, 3, 2], t);
+};
+const WORK_COSTUMES = {
+  read: (f, t, look) => {
+    crabBody(f, {}, look);
+    mortarboard(f, t);
+    stamp$1(f, { x: 23, y: 8, rows: ["ttttttt", "twwtggt", "twgtggt", "twwtggt", "twgtggt", "ttttttt"], map: { t, w: WHITE, g: EDGE$3 } });
+    stamp$1(f, { x: 27, y: 9, rows: ["ww", "gw", "ww", "gw"], map: { w: WHITE, g: EDGE$3 }, cls: "pg" });
+  },
+  write: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    mortarboard(f, t);
+    stamp$1(f, { x: 23, y: 0, rows: [".....ww", "....www", "...wwwg", "...wwg.", "..wwg..", "..wg...", ".wg....", ".g.....", "k......", "k......"], map: { w: WHITE, g: EDGE$3, k: INK$1 }, cls: "it" });
+    stamp$1(f, { x: 0, y: 8, rows: ["ggggg", "gwwwg", "gwtwg", "gwwwg", "gwtwg", "ggggg"], map: { w: WHITE, g: EDGE$3, t } });
+  },
+  test: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$1(f, { x: 5, y: 3, rows: ["...o..oo...o..oo..o.", ".owwwwwwwwwwwwwwwwo.", "owwwowwwwwwwwwwowwwo", "owwwwwwwwwwwwwwwwwwo", "owowwwwwwwwwwwwwwowo", "owowwwwwwwwwwwwwwowo", "oo................oo", "o..................o"], map: { w: WHITE, o: EDGE$3 } });
+    stamp$1(f, { x: 7, y: 6, rows: [".ffffff..ffffff.", "kfccccfkkfccccfk", "kfccccfkkfccccfk", ".ffffff..ffffff."], map: { f: "#5B6470", c: "#A9D6F5", k: INK$1 } });
+    f([7, 18, 16, 4], WHITE);
+    f([7, 18, 1, 4], EDGE$3);
+    f([22, 18, 1, 4], EDGE$3);
+    f([14, 18, 2, 3], t);
+    stamp$1(f, { x: 23, y: 3, rows: ["..gg..", "..gg..", "..gg..", ".gllg.", "gllllg", "gllllg", "gggggg"], map: { g: "#B7C6D4", l: t }, cls: "it" });
+    f([25, 1, 1, 1], t, "bub");
+    f([27, 0, 1, 1], t, "bub");
+  },
+  ship: (f, t, look) => {
+    crabBody(f, { front: -4 }, look);
+    stamp$1(f, { x: 7, y: 1, rows: ["dddddddttddddddd", "bbbbbbbttbbbbbbb", "bbbbbbbttbbbbbbb", "bwwwwbbttbbbbbbb", "bwggwbbttbbbbbbb", "bwwwwbbttbbbbbbb", "bbbbbbbttbbbbbbb", "bbbbbbbttbbbbbbb", "dddddddddddddddd"], map: { b: "#D2A56C", d: "#A87B45", t, w: WHITE, g: SHADE }, cls: "box" });
+  },
+  radio: (f, t, look) => {
+    crabBody(f, {}, look);
+    stamp$1(f, { x: 5, y: 6, rows: [".....kkkkkkkkkk.....", "...kkk........kkk...", "..kk............kk..", ".kk..............kk.", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt"], map: { k: BAND, t } });
+    f([7, 14, 1, 2], BAND);
+    f([8, 16, 2, 1], BAND);
+    f([10, 15, 2, 2], t);
+    f([20, 2, 1, 4], "#8E929A");
+    f([19, 0, 3, 2], t, "ant");
+    stamp$1(f, { x: 23, y: 0, rows: ["s...", ".s..", ".s.s", "s..s", "...s"], map: { s: t }, cls: "sig" });
+  },
+  lead: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$1(f, { x: 5, y: 3, rows: ["....wwwwwwwwwwww....", "..wwwwwwwwwwwwwwww..", ".wwwwwwwwwwwwwwwwww.", ".wwwwwwwwyywwwwwwww.", "..nnnnnnnyynnnnnnn..", "..nnnnnnnnnnnnnnnn..", "kkkkkkkkkkkkkkkkkkkk"], map: { w: WHITE, n: t, y: "#F5C542", k: INK$1 } });
+    stamp$1(f, { x: 21, y: 3, rows: [".....ww", "...rrww", ".rrrrww", "krrrrww", "krrrrww", ".rrrrww", "...rrww", ".....ww"], map: { r: "#D8433B", w: WHITE, k: INK$1 }, cls: "it" });
+    stamp$1(f, { x: 28, y: 4, rows: ["s.", ".s", ".s", ".s", ".s", "s."], map: { s: "#D8433B" }, cls: "sig" });
+  },
+  plan: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$1(f, { x: 5, y: 5, rows: ["......gggggggggg....", "....gggggggggggggg..", "...ggghggghggghgggg.", "..ggggggggggggggggg.", "dddddddddddddddd...."], map: { g: "#8B8F98", h: "#B4B8C0", d: "#5E626B" } });
+    f([14, 4, 2, 1], t);
+    stamp$1(f, { x: 21, y: 2, rows: ["bbbbbbbbb", "bwwwwwbwb", "bwbbbwbwb", "bwbbbwwwb", "bwwwwwbbb", "bbbbbbbwb", "bbwwwwwwb", "bbbbbbbbb"], map: { b: "#2F6FD0", w: "#CFE3FF" }, cls: "it" });
+  },
+  review: (f, t, look) => {
+    crabBody(f, {}, look);
+    stamp$1(f, { x: 4, y: 4, rows: ["......oooooooooo......", "....oowwgwwgwwgwoo....", "...owgwwwgwwwwgwwgo...", "..owwwwwwwwwwwwwwwwo..", "..ogwwwwwwwwwwwwwwgo..", ".owwwwwwwwwwwwwwwwwwo.", ".ogw..............wgo.", ".oww..............wwo.", ".ogw..............wgo.", ".ooo..............ooo."], map: { w: WHITE, g: SHADE, o: EDGE$3 } });
+    f([7, 19, 16, 3], GOWN);
+    f([13, 18, 4, 2], WHITE);
+    f([14, 20, 2, 1], WHITE);
+    f([27, 8, 1, 7], WOOD, "it");
+    stamp$1(f, { x: 25, y: 5, rows: ["ddtdd", "ddtdd", "ddtdd"], map: { d: "#5A3519", t }, cls: "it" });
+  },
+  design: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$1(f, { x: 5, y: 2, rows: [".........d..........", ".........d..........", ".....rrrrrrrr.......", "..rrrrrrrrrrrrrr....", ".rrrrhhrrrrrrrrrrr..", "rrrrrrrrrrrrrrrrrrr.", "rrrrrrrrrrrrrrrrrr..", "..dddddddddddddddd.."], map: { r: "#C8455A", h: "#E57A8B", d: "#8E2C3D" } });
+    stamp$1(f, { x: 23, y: 0, rows: ["....tt.", "...ttt.", "...ss..", "...h...", "..hh...", "..h....", ".hh....", ".h.....", ".h.....", ".h....."], map: { t, s: "#C9CCD2", h: WOOD }, cls: "it" });
+    stamp$1(f, { x: 0, y: 9, rows: [".pppp.", "pypprp", "pp..pp", "pbpptp", ".pppp."], map: { p: "#D9B382", y: "#F5C542", r: "#D8433B", b: "#378ADD", t } });
+  },
+  guard: (f, t, look) => {
+    crabBody(f, {}, look);
+    stamp$1(f, { x: 6, y: 0, rows: ["........rrr.......", ".......rrrrr......", ".......rrrrrrr....", "....ssssrrrsss....", "..sshsssssssssss..", ".sshssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".yyyyyyyyyyyyyyyy.", "ss..............sd", "ss..............sd", "ss..............sd", "s................d"], map: { ...STEEL, r: t, y: "#F5C542" } });
+    stamp$1(f, { x: 0, y: 10, rows: ["ddddddd", "dtttttd", "dtwwwtd", "dtwwwtd", "dttwttd", "dttwttd", ".dtttd.", "..dtd..", "...d..."], map: { d: STEEL.d, t, w: WHITE }, cls: "sh" });
+  }
+};
+const WORK_CSS = `.c-read:is(.run,.act) .pg{transform-origin:0 50%;animation:leaf 1s ease-in-out infinite}
+@keyframes leaf{40%,60%{transform:scaleX(.15)}}
+.c-write:is(.run,.act) .it{transform-origin:15% 100%;animation:pen .5s ease-in-out infinite}
+@keyframes pen{50%{transform:rotate(-9deg)}}
+.c-test:is(.run,.act) .it{transform-origin:50% 100%;animation:pen 1s ease-in-out infinite}
+.c-test:is(.run,.act) .bub{animation:fizz 1s ease-out infinite}
+@keyframes fizz{0%{opacity:0;transform:translateY(2px)}40%{opacity:1}100%{opacity:0;transform:translateY(-2px)}}
+.c-ship:is(.run,.act) .box{animation:float 1s ease-in-out infinite}
+.c-radio:is(.run,.act) .ant{animation:blink 1s steps(1) infinite}
+:is(.c-radio,.c-lead):is(.run,.act) .sig{animation:blink .5s steps(1) infinite -.25s}
+:is(.c-lead,.c-plan):is(.run,.act) .it{transform-origin:0 100%;animation:tilt 1s ease-in-out infinite}
+.c-review:is(.run,.act) .it{transform-origin:50% 100%;animation:fence .5s ease-in-out infinite}
+.c-design:is(.run,.act) .it{transform-origin:15% 100%;animation:fence .5s ease-in-out infinite}
+.c-guard:is(.run,.act) .sh{animation:float 1s ease-in-out infinite}
+`;
 
 const TIER_COLOR = {
   fable: "#7F77DD",
@@ -2066,61 +2411,40 @@ const savvyTierOf = (type) => {
 };
 const effortTierOf = (effort = "") => Object.hasOwn(EFFORT_TIER, effort) ? EFFORT_TIER[effort] ?? null : null;
 const tierOf = (a) => savvyTierOf(a.type) ?? effortTierOf(a.effort) ?? "other";
-const costumeOf = (a) => savvyTierOf(a.type) ?? (a.type === "Explore" ? "explore" : tierOf(a));
+const TRADE_COSTUME = { search: "heavy", scout: "explore", build: "careful", run: "light", web: "fable", cook: "medium" };
+const dressOf = (a) => {
+  if (a.trade === undefined)
+    return { costume: "other" };
+  const tier = tierOf(a);
+  return { costume: TRADE_COSTUME[a.trade] ?? a.trade, accent: tier === "other" ? undefined : colorOf(tier) };
+};
 const effortWord = (effort = "") => t().efforts[effort] ?? effort;
 const plannedTierOf = (tier) => Object.hasOwn(TIER_MODEL, tier) ? tier : "other";
 
-const INK$1 = "#1F1E1D";
-const stamp$1 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => [...row].forEach((ch, dx) => map[ch] && f([x + dx, y + dy, 1, 1], map[ch] ?? "", cls)));
-const eyesOf = (f, kind) => {
-  const isWide = kind === "wide";
-  const isTall = kind === "tall";
-  const y = isTall ? 11 : 12;
-  const h = isTall ? 3 : 2;
-  f([isWide ? 8 : 9, y, 2, h], INK$1);
-  if (kind === "wink")
-    f([19, 13, 3, 1], INK$1);
-  else
-    f([isWide ? 20 : 19, y, 2, h], INK$1);
-};
-const crabBody = (f, arm, look) => {
-  const c = look.shell;
-  f([7, 10, 16, 12], c);
-  f([3, 14, 4, 4], c);
-  f([23, 14 + (arm.front ?? 0), 4, 4], c, arm.cls);
-  if (arm.face)
-    arm.face.forEach((box) => f(box, INK$1));
-  else
-    eyesOf(f, look.eyes);
-  f([7, 22, 2, 4], c, "la");
-  f([17, 22, 2, 4], c, "la");
-  f([11, 22, 2, 4], c, "lb");
-  f([21, 22, 2, 4], c, "lb");
-};
 const CRAB_CSS = `<style>
 .run .la{animation:st .5s steps(1) infinite}.run .lb{animation:st .5s steps(1) infinite -.25s}
 .run .bd{animation:bob .5s steps(1) infinite -.125s}
-.run g{transform-box:fill-box}
+:is(.run,.act) g{transform-box:fill-box}
 @keyframes st{50%{transform:translateY(-1px)}}@keyframes bob{50%{transform:translateY(1px)}}
-.c-fable.run{animation:float 1s ease-in-out infinite}
+.c-fable:is(.run,.act){animation:float 1s ease-in-out infinite}
 .c-fable.run .la,.c-fable.run .lb,.c-fable.run .bd{animation:none}
-.c-fable.run .ant{animation:blink 1s steps(1) infinite}
-.c-fable.run .star{animation:blink .5s steps(1) infinite -.25s}
+.c-fable:is(.run,.act) .ant{animation:blink 1s steps(1) infinite}
+.c-fable:is(.run,.act) .star{animation:blink .5s steps(1) infinite -.25s}
 @keyframes float{50%{transform:translateY(-2px)}}@keyframes blink{50%{opacity:.15}}
-.c-heavy.run .it{animation:scan 1s steps(1) infinite}
-.c-heavy.run .gl{animation:blink 1s steps(1) infinite -.5s}
+.c-heavy:is(.run,.act) .it{animation:scan 1s steps(1) infinite}
+.c-heavy:is(.run,.act) .gl{animation:blink 1s steps(1) infinite -.5s}
 @keyframes scan{25%{transform:translate(-1px,1px)}50%{transform:translate(-2px,2px)}75%{transform:translate(-1px,1px)}}
-.c-careful.run .it{transform-origin:100% 100%;animation:twist .5s ease-in-out infinite}
+.c-careful:is(.run,.act) .it{transform-origin:100% 100%;animation:twist .5s ease-in-out infinite}
 @keyframes twist{50%{transform:rotate(-35deg)}}
-.c-medium.run .pan{transform-origin:0 50%;animation:tilt 1s ease-in-out infinite}
-.c-medium.run .egg{animation:flip 1s ease-in-out infinite}
+.c-medium:is(.run,.act) .pan{transform-origin:0 50%;animation:tilt 1s ease-in-out infinite}
+.c-medium:is(.run,.act) .egg{animation:flip 1s ease-in-out infinite}
 @keyframes tilt{20%,40%{transform:rotate(-12deg)}}@keyframes flip{30%{transform:translateY(-5px) scaleY(-1)}60%{transform:translateY(0)}}
 .c-light.run .la{animation-duration:.25s}.c-light.run .lb{animation-duration:.25s;animation-delay:-.125s}
-.c-light.run .flag{transform-origin:0 50%;animation:wave .25s steps(1) infinite}
+.c-light:is(.run,.act) .flag{transform-origin:0 50%;animation:wave .25s steps(1) infinite}
 @keyframes wave{50%{transform:skewY(-12deg) scaleX(.85)}}
-.c-explore.run .it{transform-origin:50% 100%;animation:fence .5s ease-in-out infinite}
+.c-explore:is(.run,.act) .it{transform-origin:50% 100%;animation:fence .5s ease-in-out infinite}
 @keyframes fence{50%{transform:rotate(25deg)}}
-@media (prefers-reduced-motion: reduce){.run,.run g{animation:none!important}}
+${WORK_CSS}@media (prefers-reduced-motion: reduce){.run,.run g,.act,.act g{animation:none!important}}
 </style>`;
 const COSTUMES = {
   fable: (f, t, look) => {
@@ -2204,16 +2528,16 @@ const crab$4 = (x, y, opts) => {
     groups.get(cls)?.push(`<rect x="${cx}" y="${cy}" width="${w}" height="${h}" fill="${c}"/>`);
   };
   const look = opts.look ?? lookAt(0);
-  const draw = COSTUMES[opts.costume] ?? ((g, _t, l) => crabBody(g, {}, l));
+  const draw = COSTUMES[opts.costume] ?? WORK_COSTUMES[opts.costume] ?? ((g, _t, l) => crabBody(g, {}, l));
   const mood = opts.mood;
   if (mood)
     moodBody(f, look, mood);
   else
-    draw(f, colorOf(opts.costume), look);
+    draw(f, opts.accent ?? WORK_COLOR[opts.costume] ?? colorOf(opts.costume), look);
   const group = (cls) => `<g class="${cls}">${(groups.get(cls) ?? []).join("")}</g>`;
   const props = [...groups.keys()].filter((k) => k !== "bd" && k !== "la" && k !== "lb");
   const body = `<g class="bd">${(groups.get("bd") ?? []).join("")}${props.map(group).join("")}</g>`;
-  const walk = opts.isWalking ? " run" : "";
+  const walk = opts.isWalking ? " run" : opts.isBusy ? " act" : "";
   return `<g transform="translate(${x},${y}) scale(${opts.scale ?? CRAB_SCALE})" opacity="${opts.isDim ? 0.45 : 1}" shape-rendering="crispEdges"><g class="c-${opts.costume}${walk}">${body}${group("la")}${group("lb")}</g></g>`;
 };
 
@@ -3635,8 +3959,10 @@ function linesOf$1(h, now) {
   const head = words === undefined ? [lookOf(run).name, modelName(run.model), run.effort === undefined ? "" : effortWord(run.effort)].filter(Boolean).join(" · ") : lookOf(run).name;
   const leaving = run.status !== "failed" ? card.ended : run.endReason === "aborted" ? card.stopped : card.failed;
   const doing = isLeaving(h) ? leaving : words?.state ?? t().rowDoing[run.lastKind ?? "other"];
+  const job = words === undefined ? jobWord(run) : "";
   return [
     { text: head, isBold: true },
+    ...job === "" ? [] : [{ text: job }],
     { label: card.task, text: run.outside?.task ?? run.description, max: CARD.task },
     { label: card.doing, text: doing, max: CARD.doing },
     { label: card.time, text: minutesText((run.endedAt ?? now) - run.startedAt) },
@@ -3650,7 +3976,7 @@ function crewSvg(spec) {
   for (const { helper, x } of placesOf(spec)) {
     const { run } = helper;
     const isAtWork = run.status === "running" && !isLeaving(helper);
-    const body = crab$4(-W / 2, -FEET$1 * SCALE, { costume: costumeOf(run), look: lookOf(run), isWalking: isAtWork && IS_HANDS_ON[run.lastKind ?? "other"], scale: SCALE });
+    const body = crab$4(-W / 2, -FEET$1 * SCALE, { ...dressOf(run), look: lookOf(run), isWalking: isAtWork && IS_HANDS_ON[run.lastKind ?? "other"], isBusy: isAtWork, scale: SCALE });
     const breath = isAtWork && !IS_HANDS_ON[run.lastKind ?? "other"] ? "br" : "";
     const y = groundY(x) + 1;
     svg += `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><g class="${MOTION[helper.motion]}"><g class="${breath}">${body}</g>${bubbleOf(helper)}</g></g>`;
@@ -3976,7 +4302,7 @@ function leadOf(spec, isWalkingIn) {
     return { body, extra: RESTING[spec.mood], doing: t().stripResting[spec.mood], breath: spec.mood === "sleeping" ? "sl" : "br" };
   }
   const kind = main.lastKind ?? "other";
-  const body = crab$4(0, -GRID$1.feet * LEAD_SCALE, { costume: costumeOf(main), look: lookOf(main), isWalking: IS_HANDS_ON[kind] || isWalkingIn, scale: LEAD_SCALE });
+  const body = crab$4(0, -GRID$1.feet * LEAD_SCALE, { ...dressOf(main), look: lookOf(main), isWalking: IS_HANDS_ON[kind] || isWalkingIn, isBusy: true, scale: LEAD_SCALE });
   return { body, extra: bubble(thoughtOf(kind)), doing: t().rowDoing[kind], breath: IS_HANDS_ON[kind] ? "" : "br" };
 }
 function leadLines(spec, lay, doing) {
@@ -4003,7 +4329,7 @@ function leadSvg(spec, lay, mate) {
 function altOf(spec) {
   const done = spec.steps.filter(isDone).length;
   const plan = spec.steps.length === 0 ? "" : `${t().stripPlan} ${done}/${spec.steps.length}`;
-  const names = [...spec.crew, ...(spec.helpers ?? []).map((h) => h.run)].map((a) => lookOf(a).name).join(", ");
+  const names = [...spec.crew, ...(spec.helpers ?? []).map((h) => h.run)].map((a) => [lookOf(a).name, tradeWord(a)].filter(Boolean).join(" · ")).join(", ");
   return [plan, names === "" ? `${t().mainName} · ${t().stripResting[spec.mood]}` : names].filter(Boolean).join(" · ");
 }
 function sceneSvg(spec) {
@@ -5800,10 +6126,11 @@ function markOf(ui, a, ctx, stuck) {
     return h(Text, {
       color: statusKey(a, stuck)
     }, GLYPH[a.status] ?? "●");
-  const crab = cardCrabSvg({ costume: costumeOf(a), look: lookOf(a) });
+  const crab = cardCrabSvg({ ...dressOf(a), look: lookOf(a) });
+  const alt = [lookOf(a).name, tradeWord(a)].filter(Boolean).join(" · ");
   return h(Box, {
     flexShrink: 0
-  }, picture(ui, { key: "crab", at: `crab-${a.id}`, pic: { source: crab, alt: lookOf(a).name, width: CARD_CRAB.w, height: CARD_CRAB.h } }));
+  }, picture(ui, { key: "crab", at: `crab-${a.id}`, pic: { source: crab, alt, width: CARD_CRAB.w, height: CARD_CRAB.h } }));
 }
 function nameLine(ui, a, ctx, stuck) {
   const { Box, Text } = ui;
@@ -5823,7 +6150,9 @@ function nameLine(ui, a, ctx, stuck) {
     minWidth: 0
   }, h(Text, {
     bold: true
-  }, lookOf(a).name), isLive && picture(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), a.outside ? outsideState(ui, a) : h(Text, {
+  }, lookOf(a).name), a.outside || jobWord(a) === "" ? null : h(Text, {
+    dimColor: true
+  }, `· ${jobWord(a)} ·`), isLive && picture(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), a.outside ? outsideState(ui, a) : h(Text, {
     color: statusKey(a, stuck)
   }, statusWord(a, stuck))), h(Box, {
     flexShrink: 0
@@ -5887,7 +6216,8 @@ function agentRow(ui, a, ctx) {
 function plannedRow(ui, p, ctx) {
   const { Box, Text } = ui;
   const tier = plannedTierOf(p.tier);
-  const crab = { source: crabSvg({ costume: tier, isDim: true }), alt: tier, width: CRAB$1.w, height: CRAB$1.h };
+  const trade = tradeOfTask({ type: "", description: p.title });
+  const crab = { source: crabSvg({ ...dressOf({ type: `savvy-${tier}`, trade }), isDim: true }), alt: `${t().trades[trade]} · ${tier}`, width: CRAB$1.w, height: CRAB$1.h };
   return h(Box, {
     key: `plan-${p.n}`,
     flexDirection: "row",
@@ -6427,7 +6757,7 @@ function resultOf(run) {
 }
 function crabAt(run, stand) {
   const isWalking = stand.kind === "edit" || stand.kind === "run" || stand.kind === "test" || stand.kind === "save";
-  const body = crab$4(0, -GRID.feet, { costume: costumeOf(run), look: lookOf(run), isWalking });
+  const body = crab$4(0, -GRID.feet, { ...dressOf(run), look: lookOf(run), isWalking, isBusy: stand.kind !== undefined });
   const thought = stand.thought === "" ? "" : `<g transform="translate(0,${THOUGHT_DROP})">${bubble(stand.thought)}</g>`;
   const who = `<g class="lift"><g class="wig"><g class="${isWalking || stand.kind === undefined ? "" : "br"}">${body}</g></g>${thought}</g>`;
   const moving = `<g class="once${stand.kind === undefined ? "" : ` mv-${stand.kind}`}">${who}</g>`;
@@ -6441,7 +6771,7 @@ function crabPic(run) {
   const body = `<g class="who"><rect width="${CRAB.w}" height="${CRAB.h}" fill="transparent"/>${crabAt(run, stand)}</g>`;
   const ended = run.status !== "failed" ? t().rowEnded.done : run.endReason === "aborted" ? t().rowEnded.stopped : t().rowEnded.failed;
   const said = isAtWork ? t().rowDoing[kind] : ended;
-  return { source: paneSvg(CRAB.w, CRAB.h, SCENE_CSS + ROW_CSS + body), alt: `${lookOf(run).name} · ${said}`, width: CRAB.w, height: CRAB.h };
+  return { source: paneSvg(CRAB.w, CRAB.h, SCENE_CSS + ROW_CSS + body), alt: [lookOf(run).name, tradeWord(run), said].filter(Boolean).join(" · "), width: CRAB.w, height: CRAB.h };
 }
 function agentCard(run, opts = {}) {
   const result = resultOf(run);

@@ -88,6 +88,7 @@ export const en: Strings = {
   stripTokens: 'tokens',
   stripTime: 'working time',
   rowDoing: { read: 'reading', search: 'searching', edit: 'writing', run: 'running a command', test: 'checking', save: 'saving a version', web: 'on the internet', message: 'sending word', agent: 'leading agents', wait: 'waiting', other: 'thinking' },
+  trades: { read: 'reading', write: 'writing', search: 'searching', scout: 'exploring', build: 'coding', run: 'commands', test: 'checking', ship: 'saving and sending', web: 'web research', radio: 'messaging', lead: 'team lead', plan: 'planning', review: 'review', design: 'design', guard: 'security', cook: 'general work' },
   rowStep: (done, total) => `step ${done}/${total}`,
   rowPlan: (at, of, subject) => `Step ${at} of ${of}: ${subject}`,
   aboutWhy: 'Why',

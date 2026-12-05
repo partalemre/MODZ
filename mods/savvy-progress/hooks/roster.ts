@@ -2,6 +2,7 @@ import type { AgentInfo } from 'claude-code'
 
 import type { AgentRun } from '../types'
 import { windowOf } from './pricing'
+import { tradeOfTask } from './trade'
 import { nextLook } from './identity'
 import { MAX_RUNS } from './state'
 
@@ -29,6 +30,8 @@ const arrival = (info: AgentInfo, list: AgentRun[], at: number): AgentRun => ({
   steps: 0,
   round: 1,
   look: nextLook(list),
+  // Met late, with no brief: dressed for what its type and title say.
+  trade: tradeOfTask({ type: info.type, description: info.description }),
   toolCount: 0,
 })
 

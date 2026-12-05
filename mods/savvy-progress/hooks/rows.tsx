@@ -14,8 +14,9 @@ import { costText } from './pricing'
 import { picture } from './pane-motion'
 import { CARD_CRAB, CRAB, OUTCOME, PULSE, cardCrabSvg, crabSvg, outcomeSvg, plannedLine, pulseSvg, stepsOf } from './pane-svg'
 import { doneOf } from './kit/plain'
-import { plainLang, t } from './i18n'
-import { costumeOf, plannedTierOf } from './tiers'
+import { jobWord, plainLang, t, tradeWord } from './i18n'
+import { dressOf, plannedTierOf } from './tiers'
+import { tradeOfTask } from './trade'
 import { toggleTree } from './toggle'
 
 // One agent as a row, the same words on both surfaces: who it is (its crab on the desktop, a glyph on the terminal)
@@ -112,8 +113,9 @@ function factsTree(ui: Ui, a: AgentRun, ctx: RowContext) {
 function markOf(ui: Ui, a: AgentRun, ctx: RowContext, stuck: Stuck | null) {
   const { Box, Text } = ui
   if (!ctx.isDesktop) return <Text color={statusKey(a, stuck)}>{GLYPH[a.status] ?? '●'}</Text>
-  const crab = cardCrabSvg({ costume: costumeOf(a), look: lookOf(a) })
-  return <Box flexShrink={0}>{picture(ui, { key: 'crab', at: `crab-${a.id}`, pic: { source: crab, alt: lookOf(a).name, width: CARD_CRAB.w, height: CARD_CRAB.h } })}</Box>
+  const crab = cardCrabSvg({ ...dressOf(a), look: lookOf(a) })
+  const alt = [lookOf(a).name, tradeWord(a)].filter(Boolean).join(' · ')
+  return <Box flexShrink={0}>{picture(ui, { key: 'crab', at: `crab-${a.id}`, pic: { source: crab, alt, width: CARD_CRAB.w, height: CARD_CRAB.h } })}</Box>
 }
 
 // The name and its state, the live dot while it works, and the press that opens its card at the right. The words
@@ -126,6 +128,7 @@ function nameLine(ui: Ui, a: AgentRun, ctx: RowContext, stuck: Stuck | null) {
     <Box flexDirection="row" justifyContent="space-between" alignItems="center" columnGap={1}>
       <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} flexShrink={1} minWidth={0}>
         <Text bold>{lookOf(a).name}</Text>
+        {a.outside || jobWord(a) === '' ? null : <Text dimColor>{`· ${jobWord(a)} ·`}</Text>}
         {isLive && picture(ui, { key: 'live', at: `live-${a.id}`, pic: pulse })}
         {a.outside ? outsideState(ui, a) : <Text color={statusKey(a, stuck)}>{statusWord(a, stuck)}</Text>}
       </Box>
@@ -191,7 +194,9 @@ export function agentRow(ui: Ui, a: AgentRun, ctx: RowContext) {
 export function plannedRow(ui: Ui, p: Planned, ctx: Pick<RowContext, 'isDesktop'>) {
   const { Box, Text } = ui
   const tier = plannedTierOf(p.tier)
-  const crab = { source: crabSvg({ costume: tier, isDim: true }), alt: tier, width: CRAB.w, height: CRAB.h }
+  // A planned task waits in the costume it will work in.
+  const trade = tradeOfTask({ type: '', description: p.title })
+  const crab = { source: crabSvg({ ...dressOf({ type: `savvy-${tier}`, trade }), isDim: true }), alt: `${t().trades[trade]} · ${tier}`, width: CRAB.w, height: CRAB.h }
   return (
     <Box key={`plan-${p.n}`} flexDirection="row" columnGap={ctx.isDesktop ? 2 : 1}>
       {ctx.isDesktop ? picture(ui, { key: 'crab', at: `plan-crab-${p.n}`, pic: crab }) : <Text dimColor>○</Text>}

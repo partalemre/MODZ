@@ -86,6 +86,7 @@ export const ru: Strings = {
   stripTokens: 'токены',
   stripTime: 'время работы',
   rowDoing: { read: 'читает', search: 'ищет', edit: 'пишет', run: 'выполняет команду', test: 'проверяет', save: 'сохраняет версию', web: 'в интернете', message: 'передаёт сообщение', agent: 'ведёт агентов', wait: 'ждёт', other: 'думает' },
+  trades: { read: 'чтение', write: 'тексты', search: 'поиск', scout: 'разведка', build: 'код', run: 'команды', test: 'проверка', ship: 'сохранение и отправка', web: 'поиск в интернете', radio: 'связь', lead: 'руководство', plan: 'планирование', review: 'разбор', design: 'дизайн', guard: 'безопасность', cook: 'общая работа' },
   rowStep: (done, total) => `шаг ${done}/${total}`,
   rowPlan: (at, of, subject) => `Шаг ${at} из ${of}: ${subject}`,
   aboutWhy: 'Зачем',

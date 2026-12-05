@@ -84,6 +84,15 @@ test('a weaker doc never replaces a stronger one, but the same file always refre
   expect(isReplacing(strong, { ...strong, steps: [] })).toBe(true)
 })
 
+test('an approved plan gives way to a plan file written, not to an old one merely read', () => {
+  const approved = { kind: 'approved' as const, label: 'onaylı plan', path: null, strength: 2, steps: [] }
+  const old = fileDoc('/w/docs/plans/old.md', '## Step 1 a\n## Step 2 b')
+  if (old === null) throw new Error('fixture did not parse')
+
+  expect(isReplacing(approved, old, true)).toBe(false)
+  expect(isReplacing(approved, old)).toBe(true)
+})
+
 test('cleanTitle strips markdown and trailing colons', () => {
   expect(cleanTitle('**Write** the [docs](x.md):')).toBe('Write the docs')
 })

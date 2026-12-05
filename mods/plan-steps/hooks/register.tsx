@@ -104,8 +104,8 @@ async function setTasks($: EngineInterface, change: (tasks: PlanTask[]) => PlanT
   await sync($)
 }
 
-async function offerDoc($: EngineInterface, doc: PlanDoc | null): Promise<void> {
-  if (doc === null || !isReplacing(await read($, docAtom), doc)) return
+async function offerDoc($: EngineInterface, doc: PlanDoc | null, isRead = false): Promise<void> {
+  if (doc === null || !isReplacing(await read($, docAtom), doc, isRead)) return
   await update($, docAtom, () => doc)
   await touch($)
   await sync($)
@@ -142,7 +142,7 @@ async function afterFile($: EngineInterface, call: Call): Promise<void> {
   const isHelperRead = call.agentId !== undefined && !EDIT_TOOLS.includes(call.tool)
   if (isHelperRead || !mayHoldPlan(path)) return
   try {
-    await offerDoc($, fileDoc(path, await $.fs.read(path)))
+    await offerDoc($, fileDoc(path, await $.fs.read(path)), !EDIT_TOOLS.includes(call.tool))
   } catch (error) {
     $.ui.log(`plan-steps: could not read ${baseName(path)} (${error instanceof Error ? error.message : 'unknown'})`, { to: 'debug' })
   }

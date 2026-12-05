@@ -478,7 +478,7 @@ function linesOf$1(card, now) {
     return { label: line.label, value: [ran, line.value].filter(Boolean).join(" · ") };
   });
 }
-function nowOf$1(rows, now) {
+function nowOf$2(rows, now) {
   return rows.flatMap((row) => isNow(row.card) ? [{ row, lines: linesOf$1(row.card, now), more: row.card.live?.more ?? 0, rank: rankOf$1(row.card) }] : []).sort((a, b) => b.rank - a.rank).map(({ row, lines, more }) => ({ row, lines, more }));
 }
 const hasRunningClock = (cards) => Object.values(cards).some((card) => card.live?.lines.some((line) => line.since !== undefined) === true);
@@ -8044,7 +8044,7 @@ const verbOf = (a, state, kind) => {
     return s.completed;
   return a.endReason === "aborted" ? s.aborted : s.failedNow;
 };
-function nowOf(a, at) {
+function nowOf$1(a, at) {
   const last = a.history?.at(-1);
   const state = stateOf$1(a, last);
   const kind = last ? kindOf(last.tool) : "other";
@@ -8100,7 +8100,7 @@ function deskNow(ui, a, now, ctx) {
 function nowTree(ui, a, ctx) {
   const { Box, Text } = ui;
   const s = t();
-  const now = nowOf(a, ctx.at);
+  const now = nowOf$1(a, ctx.at);
   const steps = stepsOf(a);
   const heading = h(Text, {
     bold: true
@@ -13275,6 +13275,7 @@ function wirePlainRows(on, options) {
 const KEPT = 200;
 const lines = [];
 let file;
+const nowOf = ($) => $.clock.now().catch(() => Date.now());
 const stamp = (ms) => new Date(ms).toISOString();
 async function fileOf($) {
   const disk = diskOf($);
@@ -13298,18 +13299,14 @@ async function note($, line) {
 `);
 }
 const quiet = ($) => (cause) => $.ui.log(`modz: the press record could not be written: ${String(cause)}`, { to: "debug" });
+const noteEngineUp = async ($) => note($, `${stamp(await nowOf($))} engine up`).catch(quiet($));
 function wirePressLog(on) {
-  on("session.start", async ($, e, next) => {
-    const started = await next(e);
-    await note($, `${stamp(await $.clock.now())} engine up`).catch(quiet($));
-    return started;
-  }).catch(($, e, next) => next(e));
   on("ui.press", { plugin: "*" }, async ($, e, next) => {
-    const at = await $.clock.now();
+    const at = await nowOf($);
     const line = (end) => note($, `${stamp(at)} ${e.plugin} ${e.element} @${e.component} ${end}`).catch(quiet($));
     try {
       const pressed = await next(e);
-      line(`ok ${await $.clock.now() - at}ms`);
+      line(`ok ${await nowOf($) - at}ms`);
       return pressed;
     } catch (cause) {
       line(`failed: ${String(cause).slice(0, 200)}`);
@@ -13391,7 +13388,7 @@ function viewOf(parts, frame) {
   const presence = withHosted(presenceOf(parts.market), parts.isUsageHosting);
   const rows = withUnanswered(rowsOf(parts.cards, presence, parts.layout), parts.unanswered, hubWords().noAnswer);
   const hidden = hiddenRowsOf(parts.cards, presence, parts.layout);
-  return { rows, hidden, focus: focusOf(rows), now: nowOf$1(rows, parts.now), meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, ...frame };
+  return { rows, hidden, focus: focusOf(rows), now: nowOf$2(rows, parts.now), meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, ...frame };
 }
 function plainViewOf(parts, frame) {
   const rows = rowsOf(parts.cards, withHosted(presenceOf(parts.market), parts.isUsageHosting));
@@ -13474,6 +13471,7 @@ function startHooks(on, options) {
       return;
     }));
     const started = await next(e);
+    noteEngineUp($);
     const saved = layoutOf$1(await $.store.get(LAYOUT_KEY).catch(() => {
       return;
     }));

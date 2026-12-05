@@ -231,6 +231,10 @@ test('on the desktop the whole row is the press: plain blank buttons over a stil
   // A desktop paints a button's label: each is blank Hangul fillers, never cut to "…"; the drawing's alt names it.
   expect(buttons.every(button => button.props?.plain === true && /^\u3164+$/.test(button.props?.label))).toBe(true)
   expect(drawing?.props?.alt).toMatch(/^Transceiver.*2 okunmamış/)
+  // One length whatever the row's width: a desktop that wakes a sleeping engine plays a press again only on a
+  // button whose label did not change, and the pane's width is not known on the first draw after a wake.
+  const lengths = new Set(buttons.map(button => String(button.props?.label).length))
+  expect([...lengths]).toEqual([220])
   expect(over?.props).toMatchObject({ top: 0, bottom: 0, left: 0, right: 0 })
   // Live work lights the row's pixel glyph in clay; the value's words stay quiet.
   expect(String(drawing?.props?.source)).toMatch(/<g class="fg-edit"><rect/)

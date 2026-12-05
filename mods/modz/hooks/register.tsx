@@ -25,7 +25,7 @@ import { modzTree } from './pane'
 import { wireFilesPage } from './pages/files'
 import { HUB_DRAWN, pageTree } from './pages/index'
 import { wirePlainRows } from './plain-rows'
-import { wirePressLog } from './press-log'
+import { noteEngineUp, wirePressLog } from './press-log'
 import { noteAnswer, openPane, stepAside, toggleHub } from './swap'
 import type { Swap } from './swap'
 import { themeOf } from './theme'
@@ -142,6 +142,7 @@ function startHooks(on: On, options: Options): void {
     // The interface language (kit/lang.ts). Spelled out: the engine admits an env read by a literal name only.
     setLang(await $.env.get('MODZ_LANG').catch(() => undefined))
     const started = await next(e)
+    void noteEngineUp($)
     const saved = layoutOf(await $.store.get(LAYOUT_KEY).catch(() => undefined))
     await update($, layoutAtom, () => saved)
     await $.state.set(ON, true)

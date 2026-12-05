@@ -74,22 +74,30 @@ function whyOf(run: AgentRun, isPlanSaid: boolean): string {
   return run.planStep === undefined || isPlanSaid ? '' : t().rowPlan(run.planStep.at, run.planStep.of, run.planStep.subject)
 }
 
-// A report in markdown, as prose: no headings, emphasis, code marks, link targets, table bars or list bullets.
+// A report in markdown, as prose: no headings, emphasis, code marks, link targets, table bars or list bullets. Only
+// paired marks go, so a name like MAX_RUNS or "3 * 4" keeps its own. A list item or a table row ends a sentence: it
+// is marked with ITEM where its line began.
+const ITEM = '\u241E'
 const prose = (text: string): string =>
   text
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/^\s*(#+|[-*+]|\d+[.)]|>|\|)\s*/gm, '')
-    .replace(/[*_`|]+/g, '')
+    .replace(/^\s*\|?[\s:|-]*-[\s:|-]*\|?\s*$/gm, '')
+    .replace(/^\s*([-*+]|\d+[.)]|\|)\s+|^\s*\|/gm, ITEM)
+    .replace(/^\s*(#+|>)\s*/gm, '')
+    .replace(/\*\*|`/g, '')
+    .replace(/(?<!\w)__(?=\S)(.+?)(?<=\S)__(?![\w.])/g, '$1')
+    .replace(/(?<![\w*])\*(?=\S)|(?<=\S)\*(?![\w*])/g, '')
+    .replace(/\|/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
 
 /**
  * The first sentences of a report: one when it is already long, two at most. A sentence ends at . ! ? followed by
- * a space, so a file name ("row-crab.ts") or a version ("2.1.335") never splits one.
+ * a space, so a file name ("row-crab.ts") or a version ("2.1.335") never splits one; a list item is a sentence too.
  */
 export function firstSentences(report: string): string {
-  const sentences = prose(report).split(/(?<=[.!?…])\s+/u)
+  const sentences = prose(report).split(new RegExp(`(?<=[.!?…])\\s+|\\s*${ITEM}\\s*`, 'u')).filter(Boolean)
   let said = ''
   for (const sentence of sentences.slice(0, REPORT.sentences)) {
     if (said.length >= REPORT.enough) break

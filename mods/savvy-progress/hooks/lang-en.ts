@@ -166,6 +166,12 @@ export const en: Strings = {
     hubWaits: n => (n === 1 ? '1 chat waits' : `${n} chats wait`),
     hubWorks: n => (n === 1 ? '1 chat working' : `${n} chats working`),
   },
+  outside: {
+    badges: { chatgpt: 'ChatGPT · Sol', gemini: 'Gemini · Neon' },
+    states: { starting: 'starting', running: 'working', done: 'done', failed: 'failed' },
+    maybeWaiting: app => `may be waiting for your permission, or running one long command: look at the ${app} window`,
+    left: app => `the Claude helper left; ${app} was still working when last seen`,
+  },
   crab: {
     moods: { sleeping: 'napping', working: 'working', happy: 'happy', worried: 'worried' },
     level: n => `Lv ${n}`,

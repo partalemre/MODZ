@@ -5,7 +5,7 @@ export type Lang = 'tr' | 'en' | 'ru'
 
 export type Kinds = Record<'read' | 'edit' | 'run' | 'agent' | 'other', string>
 
-import type { ChatState, CrabMood, WorkKind } from '../types'
+import type { ChatState, CrabMood, OutsideState, OutsideWorker, WorkKind } from '../types'
 
 /** Other chats on this machine: the card of those waiting on the person and the folded list of the rest. */
 export type ChatWords = {
@@ -27,6 +27,17 @@ export type ChatWords = {
   hubWaits: (n: number) => string
   /** The hub card's addition while none waits: "2 chats working". */
   hubWorks: (n: number) => string
+}
+
+/** A courier's worker outside Claude (hooks/outside.ts): its name on the card and its state in plain words. */
+export type OutsideWords = {
+  /** The card's name for a courier: "ChatGPT · Sol". A Claude helper never wears these. */
+  badges: Record<OutsideWorker, string>
+  states: Record<Exclude<OutsideState, 'maybe-waiting'>, string>
+  /** Running but its record stopped moving: a permission prompt or a long command, which nothing can tell apart. */
+  maybeWaiting: (app: string) => string
+  /** The courier ended while the worker was last seen at work: only that much is known. */
+  left: (app: string) => string
 }
 
 /** The home crab: a word for each mood (the drawing's alt and the terminal), and its level pill. */
@@ -216,6 +227,7 @@ export type Strings = {
   denied: (reason: string) => string
   chats: ChatWords
   crab: CrabWords
+  outside: OutsideWords
   // The decimal mark numbers are written with: "1,68" in Turkish and Russian, "1.68" in English.
   decimal: string
 }

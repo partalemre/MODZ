@@ -64,7 +64,7 @@ test('a rough span reads seconds, minutes, then hours', () => {
 test('the timeline keeps the latest eight lanes oldest first, from the first start to now', () => {
   const crew = Array.from({ length: 10 }, (_, i) => run(`a${i + 1}`, { startedAt: i * SECOND }))
   const tl = timelineOf(crew, 50 * SECOND)
-  expect(tl?.lanes.map(lane => lane.name)).toEqual(['Nori', 'Kiko', 'Sol', 'Fenn', 'Coral', 'Rio', 'Zuzu', 'Moss'])
+  expect(tl?.lanes.map(lane => lane.name)).toEqual(['Nori', 'Kiko', 'Kelp', 'Fenn', 'Coral', 'Rio', 'Zuzu', 'Moss'])
   expect(tl).toMatchObject({ t0: 2 * SECOND, t1: 50 * SECOND, span: 48 * SECOND, isLive: true })
   expect(timelineOf([], 1)).toBeNull()
   // A young crew still gets half a minute of room, now short of the right edge.

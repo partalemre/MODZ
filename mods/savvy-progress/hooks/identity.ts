@@ -11,7 +11,8 @@ export type Look = { shell: string; eyes: Eyes; name: string }
 // Clay first (the brand body), then colours that stay readable under every costume's hat.
 const SHELLS = ['#D97757', '#4FA3C7', '#6BB26F', '#B07CC6', '#E07A9A', '#7C93B8', '#4DB6A0', '#B8977A']
 const EYES: Eyes[] = ['dot', 'tall', 'wide', 'wink']
-const NAMES = ['Pip', 'Mako', 'Nori', 'Kiko', 'Sol', 'Fenn', 'Coral', 'Rio', 'Zuzu', 'Moss', 'Dune', 'Juno', 'Otto', 'Lumi', 'Skip', 'Nemo']
+// Never Sol or Neon: those name the workers outside Claude, and a Claude helper must not pass for one.
+const NAMES = ['Pip', 'Mako', 'Nori', 'Kiko', 'Kelp', 'Fenn', 'Coral', 'Rio', 'Zuzu', 'Moss', 'Dune', 'Juno', 'Otto', 'Lumi', 'Skip', 'Nemo']
 
 export const CLAY = SHELLS[0] ?? '#D97757'
 
@@ -24,9 +25,10 @@ export const lookAt = (slot: number): Look => ({
   name: NAMES[slot % NAMES.length] ?? 'Pip',
 })
 
-// The session's own loop is no crab with a pet name: it is called what it is.
-export const lookOf = (a: Pick<AgentRun, 'id' | 'look' | 'isMain'>): Look => {
+// The session's own loop is no crab with a pet name: it is called what it is. So is a courier: by the worker it serves.
+export const lookOf = (a: Pick<AgentRun, 'id' | 'look' | 'isMain' | 'outside'>): Look => {
   const look = lookAt(a.look ?? hashOf(a.id))
+  if (a.outside) return { ...look, name: t().outside.badges[a.outside.worker] }
 
   return a.isMain === true ? { ...look, name: t().mainName } : look
 }

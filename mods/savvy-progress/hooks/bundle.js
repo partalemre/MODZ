@@ -173,6 +173,12 @@ const en = {
     hubWaits: (n) => n === 1 ? "1 chat waits" : `${n} chats wait`,
     hubWorks: (n) => n === 1 ? "1 chat working" : `${n} chats working`
   },
+  outside: {
+    badges: { chatgpt: "ChatGPT · Sol", gemini: "Gemini · Neon" },
+    states: { starting: "starting", running: "working", done: "done", failed: "failed" },
+    maybeWaiting: (app) => `may be waiting for your permission, or running one long command: look at the ${app} window`,
+    left: (app) => `the Claude helper left; ${app} was still working when last seen`
+  },
   crab: {
     moods: { sleeping: "napping", working: "working", happy: "happy", worried: "worried" },
     level: (n) => `Lv ${n}`
@@ -341,6 +347,12 @@ const ru = {
     emptyHere: "В этом чате агентов нет",
     hubWaits: (n) => `чатов ждёт: ${n}`,
     hubWorks: (n) => `чатов в работе: ${n}`
+  },
+  outside: {
+    badges: { chatgpt: "ChatGPT · Sol", gemini: "Gemini · Neon" },
+    states: { starting: "запускается", running: "работает", done: "готово", failed: "не удалось" },
+    maybeWaiting: (app) => `возможно, ждёт вашего разрешения или выполняет одну долгую команду: загляните в окно ${app}`,
+    left: (app) => `помощник Claude завершился; ${app} при последней проверке ещё работал`
   },
   crab: {
     moods: { sleeping: "спит", working: "работает", happy: "доволен", worried: "волнуется" },
@@ -522,6 +534,12 @@ const tr = {
     hubWaits: (n) => `${n} sohbet bekliyor`,
     hubWorks: (n) => `${n} sohbet çalışıyor`
   },
+  outside: {
+    badges: { chatgpt: "ChatGPT · Sol", gemini: "Gemini · Neon" },
+    states: { starting: "başlıyor", running: "çalışıyor", done: "bitti", failed: "başarısız" },
+    maybeWaiting: (app) => `izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: ${app} penceresine bak`,
+    left: (app) => `Claude yardımcısı ayrıldı; ${app} son görüldüğünde hâlâ çalışıyordu`
+  },
   crab: {
     moods: { sleeping: "uyuyor", working: "çalışıyor", happy: "mutlu", worried: "endişeli" },
     level: (n) => `Sv ${n}`
@@ -694,7 +712,7 @@ const offered = (e) => ({
 
 const SHELLS = ["#D97757", "#4FA3C7", "#6BB26F", "#B07CC6", "#E07A9A", "#7C93B8", "#4DB6A0", "#B8977A"];
 const EYES = ["dot", "tall", "wide", "wink"];
-const NAMES = ["Pip", "Mako", "Nori", "Kiko", "Sol", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
+const NAMES = ["Pip", "Mako", "Nori", "Kiko", "Kelp", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
 const CLAY = SHELLS[0] ?? "#D97757";
 const hashOf = (id) => [...id].reduce((sum, ch) => sum * 31 + ch.charCodeAt(0) >>> 0, 7);
 const lookAt = (slot) => ({
@@ -704,11 +722,13 @@ const lookAt = (slot) => ({
 });
 const lookOf = (a) => {
   const look = lookAt(a.look ?? hashOf(a.id));
+  if (a.outside)
+    return { ...look, name: t().outside.badges[a.outside.worker] };
   return a.isMain === true ? { ...look, name: t().mainName } : look;
 };
 const nextLook = (list) => list.reduce((top, a) => Math.max(top, (a.look ?? -1) + 1), 0);
 
-const textOf = (entry, lang) => entry[lang === "tr" ? 1 : 0];
+const textOf$1 = (entry, lang) => entry[lang === "tr" ? 1 : 0];
 function fill(template, x = "") {
   const named = x.trim();
   return template.replace(/\[([^\]]*)\]/g, (_, part) => named ? part : "").replace(/\{x\}/g, named);
@@ -1081,7 +1101,7 @@ const namedOf$1 = (kind, args) => {
     return clip$1(base(plain.at(-1) ?? ""));
   return kind === "arg" ? clip$1(plain[0] ?? "") : "";
 };
-const say = (entry, lang, x = "") => fill(textOf(entry, lang), x);
+const say = (entry, lang, x = "") => fill(textOf$1(entry, lang), x);
 function familySay(family, args, lang) {
   const words = args.filter((arg) => !isFlag(arg) || arg === "-m");
   const at = words.findIndex((word) => !PASS_ON.has(word));
@@ -1172,7 +1192,7 @@ function plainShell(command, lang) {
     return say(steps.some((pipe) => pipe.some((c) => /^cd\b/.test(c))) ? COMMANDS.cd : SHELL.any, lang);
   const shown = unique.slice(0, STEPS_SHOWN).map((text, i) => i === 0 ? text : lowerFirst(text, lang));
   const more = unique.length - shown.length;
-  return shown.join(textOf(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
+  return shown.join(textOf$1(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
 }
 
 const TOOL_KIND = {
@@ -1250,7 +1270,7 @@ const fieldOf = (input, name) => {
   const value = typeof input === "object" && input !== null ? input[name] : undefined;
   return typeof value === "string" ? value.trim() : "";
 };
-function kindOf$1(tool, input) {
+function kindOf$2(tool, input) {
   if (tool === "Bash" || tool === "PowerShell")
     return shellKind(fieldOf(input, "command"));
   if (tool.startsWith("mcp__"))
@@ -1357,27 +1377,27 @@ function serviceSay(tool, lang) {
   const name = rest.join(" ");
   const known = SERVERS.find(([pattern]) => pattern.test(server))?.[1];
   if (known === BROWSER)
-    return textOf(BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1] ?? BROWSER, lang);
+    return textOf$1(BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1] ?? BROWSER, lang);
   if (known !== undefined)
-    return textOf(known, lang);
+    return textOf$1(known, lang);
   const isId = /^[0-9a-f-]{20,}$/i.test(server);
-  return fill(textOf(isId ? OTHER.tool : OTHER.service, lang), clip((isId ? name : server).replace(/[_-]+/g, " ")));
+  return fill(textOf$1(isId ? OTHER.tool : OTHER.service, lang), clip((isId ? name : server).replace(/[_-]+/g, " ")));
 }
 function plainCall(tool, input, lang) {
   const fields = fieldsOf(input);
   if (tool === "Bash" || tool === "PowerShell") {
     const command = typeof fields.command === "string" ? fields.command : "";
-    return command.trim() === "" ? textOf(OTHER.command, lang) : plainShell(command, lang);
+    return command.trim() === "" ? textOf$1(OTHER.command, lang) : plainShell(command, lang);
   }
   if (tool.startsWith("mcp__"))
     return serviceSay(tool, lang);
   const known = TOOLS[tool];
   if (known === undefined)
-    return fill(textOf(OTHER.tool, lang), clip(tool));
+    return fill(textOf$1(OTHER.tool, lang), clip(tool));
   const [entry, field, as] = known;
   const named = field === undefined ? "" : namedOf(fields[field], as);
-  const template = textOf(entry, lang);
-  return named === "" && /(^|[^[])\{x\}/.test(template.replace(/\[[^\]]*\]/g, "")) ? fill(textOf(OTHER.tool, lang), tool) : fill(template, named);
+  const template = textOf$1(entry, lang);
+  return named === "" && /(^|[^[])\{x\}/.test(template.replace(/\[[^\]]*\]/g, "")) ? fill(textOf$1(OTHER.tool, lang), tool) : fill(template, named);
 }
 
 const FROM = {
@@ -1398,7 +1418,109 @@ const FROM = {
   plan: "other"
 };
 const MESSAGE = /SendMessage|transceiver|send_message|start_session|slack|(^|_)(send|reply|ask|inbox)$/i;
-const workKindOf = (tool, input) => MESSAGE.test(tool) ? "message" : FROM[kindOf$1(tool, input)] ?? "other";
+const workKindOf = (tool, input) => MESSAGE.test(tool) ? "message" : FROM[kindOf$2(tool, input)] ?? "other";
+
+const QUIET_MS$1 = 45000;
+const CODEX = /(?:^|[\s;&|(])(?:\S*\/)?codex\s+exec\b/;
+const AGY = /(?:^|[\s;&|(])(?:\S*\/)?agy\s+(?:is|new-conversation|api)\b/;
+const AGY_TASK = /(?:^|[\s;&|(])(?:\S*\/)?agy\s+(?:is|new-conversation)\b/;
+const TOKENS = /tokens used\s*:?\s*(\d[\d.,]*)/i;
+const CODEX_FAILED = /^\s*ERROR\b|\berror:|usage limit|rate.?limit/im;
+const CONVERSATION = /conversationId\\?"\s*:\s*\\?"([0-9a-f][0-9a-f-]{7,})/g;
+const RUN_STATE = /"runState"\s*:\s*"RUN_STATE_([A-Z_]+)"/g;
+const UPDATE_TIME = /"updateTime"\s*:\s*"([^"]+)"/g;
+const REPORT = /(?:^|[\s"'`(:=])(\/[^\s"'`)]+?\.md)(?=$|[\s"'`),;:]|\.(?:\s|$))/;
+const OUTSIDE = [
+  { worker: "chatgpt", prefix: "Sol", app: "Codex", isCommand: (c) => CODEX.test(c), read: readCodex },
+  { worker: "gemini", prefix: "Neon", app: "Antigravity", isCommand: (c) => AGY.test(c), read: readAgy }
+];
+const kindOf$1 = (worker) => OUTSIDE.find((k) => k.worker === worker);
+function argOf(command, flags) {
+  const m = new RegExp(`(?:^|\\s)(?:${flags})(?:=|\\s+)(?:"([^"]*)"|'([^']*)'|([^\\s;&|]+))`).exec(command);
+  return m ? m[1] ?? m[2] ?? m[3] : undefined;
+}
+const cdOf = (command) => /(?:^|[;&]\s*)cd\s+(?:"([^"]*)"|'([^']*)'|(\S+))\s*&&/.exec(command)?.slice(1).find(Boolean);
+const resolve = (path, dir) => path.startsWith("/") || !dir ? path : `${dir.replace(/\/+$/, "")}/${path.replace(/^\.\//, "")}`;
+const lastOf = (text, pattern) => [...text.matchAll(pattern)].at(-1)?.[1];
+const tokensUsed = (output) => {
+  const figure = TOKENS.exec(output)?.[1];
+  return figure ? Number(figure.replace(/\D/g, "")) : undefined;
+};
+function readCodex(o, { command, output, at }) {
+  const report = argOf(command, "-o|--output-last-message");
+  const seen = {
+    ...o,
+    reportPath: report ? resolve(report, argOf(command, "-C|--cd") ?? cdOf(command)) : o.reportPath,
+    model: argOf(command, "-m|--model") ?? o.model,
+    updatedAt: at
+  };
+  if (output === undefined)
+    return { ...seen, state: "running" };
+  const tokens = tokensUsed(output);
+  if (tokens !== undefined)
+    return { ...seen, tokens, state: "done" };
+  return CODEX_FAILED.test(output) ? { ...seen, state: "failed" } : seen;
+}
+function polled(o, output, at) {
+  const runState = lastOf(output, RUN_STATE);
+  const stamp = lastOf(output, UPDATE_TIME);
+  const updated = stamp === undefined ? undefined : Date.parse(stamp);
+  const updatedAt = updated !== undefined && Number.isFinite(updated) ? updated : o.updatedAt;
+  if (runState === "IDLE")
+    return { ...o, state: "done", updatedAt };
+  if (runState && /ERROR|FAIL|CANCEL/.test(runState))
+    return { ...o, state: "failed", updatedAt };
+  if (runState !== "RUNNING")
+    return { ...o, updatedAt };
+  const isFrozen = updated !== undefined && updated === o.updatedAt && at - updated >= QUIET_MS$1;
+  return { ...o, state: isFrozen ? "maybe-waiting" : "running", updatedAt };
+}
+function readAgy(o, { command, output, at }) {
+  const isTask = AGY_TASK.test(command);
+  const conversationId = lastOf(`${command}
+${output ?? ""}`, CONVERSATION) ?? o.conversationId;
+  const seen = {
+    ...o,
+    conversationId,
+    reportPath: (isTask ? REPORT.exec(command)?.[1] : undefined) ?? o.reportPath,
+    model: (isTask ? argOf(command, "--model") : undefined) ?? o.model
+  };
+  if (output === undefined)
+    return seen;
+  const isStarted = conversationId !== undefined && seen.state === "starting";
+  return polled(isStarted ? { ...seen, state: "running", updatedAt: at } : seen, output, at);
+}
+function outsideOf(description) {
+  for (const kind of OUTSIDE) {
+    const m = new RegExp(`^\\s*${kind.prefix}\\s*:\\s*`, "i").exec(description);
+    if (m)
+      return { worker: kind.worker, task: description.slice(m[0].length).trim() || description, state: "starting" };
+  }
+  return;
+}
+function textOf(result) {
+  if (typeof result === "string")
+    return result;
+  const r = result ?? {};
+  return [r.stdout, r.stderr].filter((s) => typeof s === "string").join(`
+`);
+}
+function outsideCall(a, { call, at, result, isClosed }) {
+  const kind = a.outside && kindOf$1(a.outside.worker);
+  const command = typeof call.command === "string" ? call.command : "";
+  if (!a.outside || !kind || call.tool !== "Bash" || !kind.isCommand(command))
+    return a;
+  return { ...a, outside: kind.read(a.outside, { command, output: isClosed ? textOf(result) : undefined, at }) };
+}
+function outsideEnded(o, isAnswered) {
+  if (o.state === "done" || o.state === "failed")
+    return o;
+  if (o.state === "starting")
+    return { ...o, state: "failed" };
+  if (o.worker === "gemini")
+    return o;
+  return { ...o, state: isAnswered ? "done" : "failed" };
+}
 
 const PRICES_5 = {
   "fable-5-2": [8, 40, 0.2, 16],
@@ -1522,14 +1644,16 @@ function movedOn(list, plan, now) {
   return list.map((run) => isStale(run) ? { ...run, planStep: current } : run);
 }
 function addRun(list, spawn) {
-  const same = list.filter((a) => spawn.description && norm(a.description) === norm(spawn.description));
+  const outside = outsideOf(spawn.description);
+  const description = outside?.task ?? spawn.description;
+  const same = list.filter((a) => description && norm(a.description) === norm(description));
   const run = {
     id: spawn.id,
     agentId: spawn.agentId,
     toolUseId: spawn.toolUseId,
     parentId: spawn.parentId,
     type: spawn.type,
-    description: spawn.description,
+    description,
     model: spawn.model,
     effort: spawn.effort,
     brief: spawn.brief?.trim() ? clip$2(spawn.brief.trim(), BRIEF_MAX) : undefined,
@@ -1544,7 +1668,8 @@ function addRun(list, spawn) {
     steps: 0,
     round: 1 + same.length,
     look: list.find((a) => a.id === spawn.id)?.look ?? nextLook(list),
-    toolCount: 0
+    toolCount: 0,
+    outside
   };
   return [...list.filter((a) => a.id !== run.id), run].slice(-MAX_RUNS);
 }
@@ -1577,6 +1702,7 @@ const endRun = (a, facts) => {
     endReason: isAnswered ? undefined : facts.reason,
     endedAt: facts.at,
     answer: answer ?? a.answer,
+    outside: a.outside && outsideEnded(a.outside, isAnswered),
     ...usage ? { model, tokens: tokensOf(usage), costUsd: costOf(model, usage, false) ?? 0 } : {}
   };
 };
@@ -4295,12 +4421,13 @@ function onActivity(on) {
     if (isTracked) {
       const at = await $.clock.now();
       const facts = { call, at, id };
-      await update($, agents$4, (list) => patchRun(list, who, (a) => heard(openEvent(touchFile(toolActivity(a, call), facts), facts), at)));
+      await update($, agents$4, (list) => patchRun(list, who, (a) => outsideCall(heard(openEvent(touchFile(toolActivity(a, call), facts), facts), at), facts)));
     }
     const result = await next(e);
     if (isTracked) {
       const facts = { id, tool: name, at: await $.clock.now(), isError: result.deny !== undefined || result.isError === true };
-      await update($, agents$4, (list) => patchRun(list, who, (a) => heard(closeEvent(a, facts), facts.at)));
+      const seen = { call, at: facts.at, result: result.result, isClosed: true };
+      await update($, agents$4, (list) => patchRun(list, who, (a) => outsideCall(heard(closeEvent(a, facts), facts.at), seen)));
     }
     if (!TASK_TOOLS.includes(name) || result.deny !== undefined || result.isError)
       return result;

@@ -39,9 +39,14 @@ export const trackLimit = (prev: LimitTrack | null, reading: LimitReading): Limi
 
 export const rateOf = (track: LimitTrack | null): number | null => (track ? rateBetween(track) ?? track.carriedRate ?? null : null)
 
+// Past the whole window the share cannot be true (the window would have stopped them): the rate was learned on too
+// little or before a reset, so no number is said.
+const WHOLE = 100
+
 export const shareOf = (costUsd: number, track: LimitTrack | null): number | null => {
   const rate = rateOf(track)
-  return rate === null ? null : costUsd * rate
+  const share = rate === null ? null : costUsd * rate
+  return share === null || share > WHOLE ? null : share
 }
 
 // "<0,1", "3,4" or "12" (the decimal mark follows the language): a tenth of a point is the finest the window reports.

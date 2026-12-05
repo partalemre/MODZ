@@ -155,7 +155,7 @@ export const words = () =>
       hubDetail: (w: Wrapped) => `${w.year}: ${personaName(w.persona)}, ${compact(w.prompts)} mesaj`,
       opened: 'Wrapped paneli açıldı.',
       badYear: 'Yılı 2026 gibi yaz; bu yıl için boş bırak.',
-      reading: (year: number) => `${year} kayıtların okunuyor…`,
+      reading: (year: number) => `${year} yılının kayıtları okunuyor…`,
       readingHint: 'Büyük arşivde en fazla birkaç dakika sürer. Çalışmaya devam edebilirsin.',
       idle: 'Henüz okunmadı.',
       empty: (year: number) => `Bu makinedeki kayıtlarda ${year} yılına ait mesaj yok.`,

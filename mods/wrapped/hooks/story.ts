@@ -60,7 +60,8 @@ function statGrid(w: Wrapped, y: number): string {
     { value: compact(w.sessions), label: s.chats },
     { value: String(w.activeDays), label: s.days },
     { value: String(w.streak), label: s.streak },
-    { value: compact(w.linesAdded), label: s.lines },
+    // No line count was recorded for that year: say nothing rather than "0 lines" (DESIGN.md §1.2).
+    { value: w.linesAdded > 0 ? compact(w.linesAdded) : '—', label: s.lines },
     { value: compact(w.agentRuns), label: s.agents },
   ]
 

@@ -1,5 +1,6 @@
 import { findSecrets } from './detect'
 import type { Secret } from './detect'
+import { ghPush } from './gh-push'
 import { GIT_VALUE_OPTIONS, madeBy, tidy } from './made'
 import { commandStart, expandVars, readAssignments, wrapperDir, words } from './shell-words'
 import { segments } from './split'
@@ -46,7 +47,7 @@ const CD_OPTION = /^-[LPe@]+$/
 
 /** The git step of one command's words, from where the command itself starts. */
 function stepOf(tokens: string[]): GitStep | null {
-  if (baseName(tokens[0] ?? '') !== 'git') return null
+  if (baseName(tokens[0] ?? '') !== 'git') return ghPush(tokens)
   let at = 1
   let cwd: string | null = null
   while (at < tokens.length && (tokens[at] ?? '').startsWith('-')) {

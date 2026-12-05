@@ -68,7 +68,7 @@ function onSessionStart(on: On, agentToolEnabled: boolean): void {
     try {
       surfaces = await $.session.surfaces()
     } catch (err) {
-      $.ui.log(`terminal-browser: yüzeyler okunamadı, terminal yok sayılıyor: ${err}`, { to: 'debug' })
+      $.ui.log(`terminal-browser: could not read the surfaces, so no terminal is assumed: ${err}`, { to: 'debug' })
     }
     // The desktop has a browser of its own: register nothing there, so /browser never clashes.
     state.isOffTerminal = !surfaces.includes('terminal') || surfaces.includes('desktop')

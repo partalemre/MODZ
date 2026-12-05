@@ -2,7 +2,7 @@
 // What the pane says while it has no picture yet: the page it is loading, or why it stopped.
 // The browser's own picture covers this as soon as the first frame lands.
 import type { ElementTable } from 'claude-code'
-import { word } from './words'
+import { plainError, word } from './words'
 
 type Ui = Pick<ElementTable<'terminal'>, 'Box' | 'Text'>
 
@@ -16,7 +16,7 @@ function shownUrl(url: string | null): string {
 }
 
 function lead(status: PaneStatus): { text: string; color?: string } {
-  if (status.error !== null && status.error !== '') return { text: status.error, color: 'error' }
+  if (status.error !== null && status.error !== '') return { text: plainError(status.error), color: 'error' }
   if (status.isAlive === false) return { text: word('died'), color: 'warning' }
 
   return { text: word('loading') }

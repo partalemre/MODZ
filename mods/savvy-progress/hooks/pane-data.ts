@@ -87,13 +87,15 @@ const spentOf = (d: PaneData, crew: AgentRun[]): string => {
   // With no priced model among them there is no cost to say, and so no share of the allowance (pricing.ts).
   const isPricedSum = whose.some(a => isPriced(a.model))
   // One with no price that used tokens adds nothing to the sum, so the sum and its share are the least they can be.
-  const least = (text: string) => (whose.some(a => !isPriced(a.model) && a.tokens > 0) ? s.atLeast(text) : text)
+  // Said once: "at least $X" in place of "≈$X", never both hedges.
+  const isLeast = whose.some(a => !isPriced(a.model) && a.tokens > 0)
+  const hedged = (text: string) => (isLeast ? s.atLeast(text) : `≈${text}`)
   const share = isPricedSum ? shareOf(sum.cost, d.limit) : null
   const parts = [
     `${s.time.toLocaleLowerCase()} ${fmtTime(sum.time)}`,
-    isPricedSum ? `${s.cost.toLocaleLowerCase()} ${least(`≈${fmtCost(sum.cost)}`)}` : '',
+    isPricedSum ? `${s.cost.toLocaleLowerCase()} ${hedged(fmtCost(sum.cost))}` : '',
     `${fmtTokens(sum.tokens)} ${s.tokensWord}`,
-    share === null ? '' : s.shareUsed(least(`≈${s.pct(shareNumber(share))}`)),
+    share === null ? '' : s.shareUsed(hedged(s.pct(shareNumber(share)))),
   ]
   return `${s.spentBy(crew.length > 0)}: ${parts.filter(Boolean).join(' · ')}`
 }

@@ -498,6 +498,7 @@ const TAIL_LINES = 6;
 const SECOND$1 = 1000;
 const MINUTE = 60 * SECOND$1;
 const HOUR = 60 * MINUTE;
+const PYTEST_NONE_EXIT = 5;
 const num = (text, re) => Number(re.exec(text)?.[1] ?? 0);
 const cargo = (text) => {
   const lines = [...text.matchAll(/test result: \w+\. (\d+) passed; (\d+) failed/g)];
@@ -534,10 +535,13 @@ const phpunit = (text) => {
   return { passed: Number(line[1]) - failed, failed };
 };
 const noneRan = (text) => {
-  const isGoEmpty = /^\?\s+\S+\s+\[no test files\]/m.test(text) && !/^(ok|FAIL)\s/m.test(text);
-  const said = /\bno tests ran\b|^No tests found|^No test files found|^No tests executed/im.test(text);
+  const goLines = text.split(`
+`).filter((line) => /^(ok|FAIL|\?)\s+\S+/.test(line));
+  const isGoEmpty = goLines.length > 0 && goLines.every((line) => /\[no test files\]|\[no tests to run\]/.test(line));
+  const said = /\bno tests ran\b|^No tests found|^No test files found|^No tests executed|^error: 0 test files matching/im.test(text);
   return isGoEmpty || said ? { passed: 0, failed: 0 } : null;
 };
+const WENT_WRONG = /^(INTERNALERROR>|ERROR\b|Error:|Pattern: \S.* - 0 matches|filter:\s|No tests match\b)/m;
 const dart = (text) => {
   const line = [...text.matchAll(/^\d+:\d+ \+(\d+)(?: ~\d+)?(?: -(\d+))?:/gm)].at(-1);
   return line === undefined ? null : { passed: Number(line[1]), failed: Number(line[2] ?? 0) };
@@ -590,7 +594,9 @@ function parseTests(output, exitCode, ctx) {
   const tail = tailOf(text, status === "fail", failures);
   if (counts === null)
     return { status, passed: null, total: null, errors: null, failures, tail };
-  const isNone = counts.passed === 0 && counts.failed === 0 && failures.length === 0 && (exitCode === 0 || noneRan(text) !== null);
+  const isPytestOther = /\bno tests ran in \d/.test(text) && exitCode !== PYTEST_NONE_EXIT;
+  const isSaidNone = noneRan(text) !== null && !WENT_WRONG.test(text) && !isPytestOther;
+  const isNone = counts.passed === 0 && counts.failed === 0 && failures.length === 0 && (exitCode === 0 || isSaidNone);
   if (isNone)
     return { status: "pass", passed: 0, total: 0, errors: null, failures, tail: [] };
   return { status, passed: counts.passed, total: counts.passed + counts.failed, errors: null, failures, tail };

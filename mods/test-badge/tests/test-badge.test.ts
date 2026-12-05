@@ -83,6 +83,43 @@ test('test counts are read from common runners', () => {
   expect(counts('something went wrong', 2)).toEqual([null, null, 'fail'])
 })
 
+// Amber "no tests ran" only when the output says nothing was collected and nothing went wrong; a crash or a bad path is red.
+test('each runner tells zero tests apart from a crash, a bad path and a failure', () => {
+  const state = (out: string, code: number) => { const o = parseTests(out, code, CTX); return o.status === 'pass' && o.total === 0 ? 'none' : o.status }
+  const none = [
+    ['collected 0 items\n\n===== no tests ran in 0.01s =====', 5],
+    ['No tests found, exiting with code 1\nRun with `--passWithNoTests` to exit with code 0\nPattern:  - 0 matches', 1],
+    ['No tests found, exiting with code 0\nPattern:  - 0 matches', 0],
+    ['No test files found, exiting with code 1\n\ninclude: **/*.test.ts', 1],
+    ['?   \texample.com/a\t[no test files]', 0],
+    ['ok  \texample.com/a\t0.1s [no tests to run]\n?   \texample.com/b\t[no test files]', 0],
+    ['running 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 4 filtered out', 0],
+    ['bun test v1.3.14\nerror: 0 test files matching **{.test,.spec,_test_,_spec_}.{js,ts,jsx,tsx} in --cwd="/w"', 1],
+    [' 0 pass\n 0 fail\nRan 0 tests across 1 file. [7.00ms]', 0],
+    ['No tests ran.', 79],
+  ] as const
+  const failed = [
+    ['INTERNALERROR> Traceback (most recent call last):\nINTERNALERROR> KeyError: \'x\'\n\nno tests ran in 0.20s', 3],
+    ['ERROR: file or directory not found: tests/test_nope.py\n\nno tests ran in 0.00s', 4],
+    ['ERROR: usage: pytest [options] [file_or_dir]\npytest: error: unrecognized arguments: --nope', 4],
+    ['==== ERRORS ====\nE   ImportError: x\n==== 1 error in 0.12s ====\nInterrupted: 1 error during collection', 2],
+    ['!!!!!!!!!! KeyboardInterrupt !!!!!!!!!!\n===== no tests ran in 0.31s =====', 2],
+    ['!!!!! _pytest.outcomes.Exit: stop here !!!!!\n===== no tests ran in 0.02s =====', 2],
+    ['No tests found, exiting with code 1\nPattern: tests/nope - 0 matches', 1],
+    ['No test files found, exiting with code 1\n\nfilter:  tests/nope\ninclude: **/*.test.ts', 1],
+    ['Error: Cannot find module \'x\'\nNo test files found, exiting with code 1', 1],
+    ['The following filters did not match any test files in --cwd="/w":\n nope', 1],
+    ['go: warning: "./nope/..." matched no packages\nno packages to test', 1],
+    ['error[E0425]: cannot find value `x`\nerror: could not compile `app`', 101],
+    ['FAILURE: Build failed with an exception.\n> No tests found for given includes: [x](--tests filter)', 1],
+    ['Test directory "test" not found.', 1],
+    ['No tests ran.\nNo tests match regular expression "nope".', 79],
+  ] as const
+  for (const [out, code] of none) expect([out, state(out, code)]).toEqual([out, 'none'])
+  for (const [out, code] of failed) expect([out, state(out, code)]).toEqual([out, 'fail'])
+  expect(state('==== 40 passed, 2 failed in 1.20s ====', 1)).toBe('fail')
+})
+
 test('lint errors are read from eslint, tsc and phpstan', () => {
   expect(parseLint('✖ 3 problems (2 errors, 1 warning)', 1, CTX).errors).toBe(2)
   expect(parseLint('Found 1 error in src/a.ts:3', 2, CTX).errors).toBe(1)

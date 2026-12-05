@@ -14,6 +14,7 @@ const START_URL$1 = "terminal-browser://start";
 const state = {
   port: null,
   token: null,
+  lost: null,
   open: false,
   pendingUrl: null,
   requestedUrl: null,
@@ -96,6 +97,8 @@ function plainError(error) {
 }
 
 function forgetBridge() {
+  if (state.port !== null && state.token !== null)
+    state.lost = { port: state.port, token: state.token };
   state.port = null;
   state.token = null;
   state.frame = null;
@@ -120,12 +123,17 @@ async function post(host, path, body) {
 async function fetchState(host, version) {
   if (state.port === null)
     return null;
+  let response;
   try {
-    const response = await host.fetch(bridgeUrl(`/state?version=${version}`), { headers: authHeaders() });
+    response = await host.fetch(bridgeUrl(`/state?version=${version}`), { headers: authHeaders() });
+  } catch {
+    return UNREACHABLE;
+  }
+  try {
     const parsed = response.ok ? JSON.parse(response.text) : null;
     return isBridgeState(parsed) ? parsed : null;
   } catch {
-    return UNREACHABLE;
+    return null;
   }
 }
 
@@ -171,8 +179,8 @@ const WATCH_RETRY_MS = 250;
 const DENIED_REDRAW_MS = 500;
 const DENIALS_BEFORE_LOGGING = 3;
 const TITLE_MAX_CHARS = 40;
-const MISSES_BEFORE_GONE = 3;
 const QUICK_FAIL_MS = 2000;
+const GONE_AFTER_MS = 5000;
 async function refreshPane(host, previous, fresh) {
   const pictureGone = fresh.frame === null && state.frame !== null;
   if (pictureGone)
@@ -204,19 +212,26 @@ function lostBridge(host) {
   forgetBridge();
   host.redraw();
 }
+function refusingSince(since, read) {
+  const isQuickRefusal = read.fresh === UNREACHABLE && read.ended - read.began < QUICK_FAIL_MS;
+  if (!isQuickRefusal)
+    return null;
+  return since ?? read.began;
+}
 async function watchBridge(host) {
   const watcher = ++state.watcher;
   const live = () => state.watcher === watcher && state.port !== null;
   let version = -1;
   const denials = { count: 0, lastRedraw: 0 };
-  let misses = 0;
+  let refused = null;
   while (live()) {
-    const began = Date.now();
+    const began = await host.now();
     const fresh = await fetchState(host, version);
     if (!live())
       return;
-    misses = fresh === UNREACHABLE ? misses + (Date.now() - began < QUICK_FAIL_MS ? 1 : 0) : 0;
-    if (misses >= MISSES_BEFORE_GONE)
+    const ended = await host.now();
+    refused = refusingSince(refused, { fresh, began, ended });
+    if (refused !== null && ended - refused >= GONE_AFTER_MS)
       return lostBridge(host);
     if (!fresh || fresh === UNREACHABLE) {
       await host.sleep(WATCH_RETRY_MS);
@@ -284,7 +299,34 @@ async function launchReport(host, command) {
     return { error: String(err), code: "start" };
   }
 }
+function watchProgram(host, program) {
+  state.port = program.port;
+  state.token = program.token;
+  state.last = null;
+  state.frame = null;
+  watchBridge(host).catch((cause) => {
+    host.log(`terminal-browser: the watcher stopped: ${String(cause)}`, { to: "debug" });
+    forgetBridge();
+    host.redraw();
+  });
+}
+async function tookBackLost(host) {
+  const lost = state.lost;
+  state.lost = null;
+  if (lost === null)
+    return false;
+  state.port = lost.port;
+  state.token = lost.token;
+  const isRunning = await fetchState(host, -1) !== UNREACHABLE;
+  state.port = null;
+  state.token = null;
+  if (isRunning)
+    watchProgram(host, lost);
+  return isRunning;
+}
 async function startBridge(host) {
+  if (await tookBackLost(host))
+    return { ok: true };
   const command = await terminalBrowserCommand(host);
   const check = await checkCapabilities(host, command);
   if (!check.ok) {
@@ -298,15 +340,7 @@ async function startBridge(host) {
     const detail = isLaunchReport(report) && "error" in report ? report.error : word("noStart");
     return { ok: false, error: `${detail}` };
   }
-  state.port = report.port;
-  state.token = report.token;
-  state.last = null;
-  state.frame = null;
-  watchBridge(host).catch((cause) => {
-    host.log(`terminal-browser: the watcher stopped: ${String(cause)}`, { to: "debug" });
-    forgetBridge();
-    host.redraw();
-  });
+  watchProgram(host, report);
   return { ok: true };
 }
 
@@ -414,6 +448,7 @@ function hostOf($) {
     run: (argv, init) => $.process.run(argv, init),
     fetch: (url, init) => $.http.fetch(url, init),
     sleep: (ms) => $.clock.sleep(ms),
+    now: () => $.clock.now(),
     log: (text, init) => $.ui.log(text, init),
     redraw: () => $.ui.invalidate("ui.render"),
     open: (request) => $.ui.open(request),

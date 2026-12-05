@@ -6,7 +6,9 @@ import { word } from './words'
 // A watcher that stopped (the session unloading, the bridge gone) leaves nothing to talk to:
 // the next /browser launches a bridge again instead of posting to a dead port.
 // The pane then says in plain words that the program stopped; the caller logs the cause.
+// The old port is kept aside: the next /browser asks it first, so a program that still runs is never doubled.
 export function forgetBridge(): void {
+  if (state.port !== null && state.token !== null) state.lost = { port: state.port, token: state.token }
   state.port = null
   state.token = null
   state.frame = null
@@ -32,13 +34,19 @@ export async function post(host: Host, path: string, body: unknown): Promise<unk
   }
 }
 
+// Only a read nobody answered is UNREACHABLE: a refused status or a broken body still came from a running program.
 export async function fetchState(host: Host, version: number): Promise<BridgeState | null | typeof UNREACHABLE> {
   if (state.port === null) return null
+  let response: Awaited<ReturnType<Host['fetch']>>
   try {
-    const response = await host.fetch(bridgeUrl(`/state?version=${version}`), { headers: authHeaders() })
+    response = await host.fetch(bridgeUrl(`/state?version=${version}`), { headers: authHeaders() })
+  } catch {
+    return UNREACHABLE
+  }
+  try {
     const parsed: unknown = response.ok ? JSON.parse(response.text) : null
     return isBridgeState(parsed) ? parsed : null
   } catch {
-    return UNREACHABLE
+    return null
   }
 }

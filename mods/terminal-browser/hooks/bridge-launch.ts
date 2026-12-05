@@ -1,5 +1,5 @@
 import { isLaunchReport } from './bridge-protocol'
-import { forgetBridge } from './bridge-client'
+import { fetchState, forgetBridge, UNREACHABLE } from './bridge-client'
 import type { Host } from './host'
 import { state } from './session'
 import { watchBridge } from './watch'
@@ -47,7 +47,37 @@ async function launchReport(host: Host, command: string[]): Promise<unknown> {
   }
 }
 
+function watchProgram(host: Host, program: { port: number; token: string }): void {
+  state.port = program.port
+  state.token = program.token
+  // A program (re)joined: the last one's "stopped" is not this one's state.
+  state.last = null
+  state.frame = null
+  void watchBridge(host).catch(cause => {
+    host.log(`terminal-browser: the watcher stopped: ${String(cause)}`, { to: 'debug' })
+    forgetBridge()
+    host.redraw()
+  })
+}
+
+// The program last forgotten may still run (the bridge offers no way to end it): one that answers is taken back,
+// so a new launch never leaves a second program behind it.
+async function tookBackLost(host: Host): Promise<boolean> {
+  const lost = state.lost
+  state.lost = null
+  if (lost === null) return false
+  state.port = lost.port
+  state.token = lost.token
+  const isRunning = (await fetchState(host, -1)) !== UNREACHABLE
+  state.port = null
+  state.token = null
+  if (isRunning) watchProgram(host, lost)
+
+  return isRunning
+}
+
 export async function startBridge(host: Host): Promise<{ ok: true } | { ok: false; error: string }> {
+  if (await tookBackLost(host)) return { ok: true }
   const command = await terminalBrowserCommand(host)
   const check = await checkCapabilities(host, command)
   if (!check.ok) {
@@ -63,15 +93,6 @@ export async function startBridge(host: Host): Promise<{ ok: true } | { ok: fals
     const detail = isLaunchReport(report) && 'error' in report ? report.error : word('noStart')
     return { ok: false, error: `${detail}` }
   }
-  state.port = report.port
-  state.token = report.token
-  // A fresh program: the last one's "stopped" is not this one's state.
-  state.last = null
-  state.frame = null
-  void watchBridge(host).catch(cause => {
-    host.log(`terminal-browser: the watcher stopped: ${String(cause)}`, { to: 'debug' })
-    forgetBridge()
-    host.redraw()
-  })
+  watchProgram(host, report)
   return { ok: true }
 }

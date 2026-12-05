@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { cardText } from '../hooks/card'
+import { agentLabels, cardText } from '../hooks/card'
 import { holdsOf } from '../hooks/film'
 import { setLang } from '../hooks/kit/lang'
 import { parseOutput, yearBounds } from '../hooks/scan'
@@ -35,6 +35,17 @@ test('with names hidden no agent the person named shows in any page, frame, shar
   // Claude Code's own types say nothing about the work and stay.
   expect(cardText(hidden)).toContain('Explore')
   expect(cardText({ wrapped, isNamed: true })).toContain('eliti-reviewer')
+})
+
+// The engine's own types and this repo's savvy-flow tiers stay readable; a type the person or another plugin named does not.
+test('with names hidden built-in agent types keep their names, custom and plugin types do not', () => {
+  const builtIn = ['Explore', 'Plan', 'general-purpose', 'claude', 'web-fetch', 'statusline-setup', 'claude-code-guide', 'workflow-subagent', 'fork', 'savvy-flow:savvy-heavy', 'savvy-flow:savvy-light']
+  const custom = ['acme-auditor', 'explore', 'other-plugin:Explore', 'other:savvy-heavy', 'savvy-flow:helper']
+  const agents = [...builtIn, ...custom].map(type => ({ type, runs: 1, tools: 1, tokens: 1 }))
+  const shown = agentLabels({ ...ownYear(), hardest: null, agents, months: [] }, false)
+
+  expect(builtIn.map(type => shown.get(type))).toEqual(builtIn)
+  expect(custom.map(type => shown.get(type) === type)).toEqual(custom.map(() => false))
 })
 
 test('the year is cut at local midnight: each bound is the first hour of a local month', () => {

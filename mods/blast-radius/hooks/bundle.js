@@ -198,22 +198,32 @@ function headerSvg(view, width) {
     ].join("")
   };
 }
-function wrapTwo(text, width, size) {
+function wrapLines(text, width, spec) {
   const words = text.split(" ");
-  const first = [];
-  while (words.length > 0 && measure$1([...first, words[0]].join(" "), { size }) <= width)
-    first.push(words.shift() ?? "");
-  if (words.length === 0)
-    return [first.join(" ")];
-  return [first.join(" "), fit(words.join(" "), width, { size })].filter((line) => line !== "");
+  const lines = [];
+  while (words.length > 0 && lines.length < spec.most - 1) {
+    const line = [];
+    while (words.length > 0 && measure$1([...line, words[0]].join(" "), { size: spec.size }) <= width)
+      line.push(words.shift() ?? "");
+    if (line.length === 0)
+      break;
+    lines.push(line.join(" "));
+  }
+  if (words.length > 0)
+    lines.push(fit(words.join(" "), width, { size: spec.size }));
+  return lines.filter((line) => line !== "");
 }
+const wrapTwo = (text, width, size) => wrapLines(text, width, { size, most: 2 });
+const BANNER_LINES = 3;
+const BANNER_LINE_STEP = 18;
+const BANNER_PAD = 6;
 function bannerSvg(banner, width) {
   const size = 13.5;
   const textX = 26;
-  const wrapped = wrapTwo(banner.text, width - textX, size);
-  const height = wrapped.length === 1 ? 24 : 42;
+  const wrapped = wrapLines(banner.text, width - textX, { size, most: BANNER_LINES });
+  const height = BANNER_PAD + wrapped.length * BANNER_LINE_STEP;
   const tone = banner.tone;
-  const texts = wrapped.map((line, i) => `<text x="${textX}" y="${16 + i * 18}" font-size="${size}" style="fill:var(--${tone})">${escape(line)}</text>`);
+  const texts = wrapped.map((line, i) => `<text x="${textX}" y="${16 + i * BANNER_LINE_STEP}" font-size="${size}" style="fill:var(--${tone})">${escape(line)}</text>`);
   return {
     height,
     source: [

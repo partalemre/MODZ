@@ -269,6 +269,27 @@ test('with only the hub installed it says so and leads to the install lines', { 
   expect(world.up).toEqual(['modz'])
 })
 
+test('on first run the welcome comes first and no "calm" line stands above it', { timeoutMs: 30_000 }, async ($: any, on: any) => {
+  stubWorld(on, { enabled: ['modz'] })
+  await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
+  for (const surface of ['desktop', 'terminal']) {
+    const seen = await texts(await $.ui.mount({ ...PANE, surface }))
+    const welcome = seen.findIndex(line => line.startsWith('Şimdilik yalnız bu panel kurulu'))
+
+    expect(welcome).toBeGreaterThan(-1)
+    expect(seen.some(line => line.startsWith('Sakin'))).toBe(false)
+    expect(seen.slice(0, welcome).filter(line => line !== 'modz' && line !== '')).toEqual([])
+  }
+})
+
+test('an idle hub with a mod installed still says it is calm', { timeoutMs: 20_000 }, async ($: any, on: any) => {
+  stubWorld(on, { enabled: ['modz', 'test-badge'] })
+  await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
+  const seen = await texts(await $.ui.mount({ ...PANE, surface: 'desktop' }))
+
+  expect(seen.some(line => line.startsWith('Sakin'))).toBe(true)
+})
+
 test('the hub\'s own upkeep rows do not hide the first-run line', () => {
   const view = (panes: string[]) => ({ isEditing: false, hidden: [], rows: panes.map(pane => ({ entry: { pane } })) }) as unknown as HubView
 

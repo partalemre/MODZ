@@ -1,5 +1,5 @@
-// The hub with no mod but itself installed (its own upkeep rows do not count) (hub-pane.tsx and hub-desk.tsx draw it under the one row): a sentence
-// says so, and one press leads to the catalog's install lines.
+// The hub with no mod but itself installed (its own upkeep rows do not count): drawn first, above the rows, a
+// sentence says so, and one press leads to the catalog's install lines.
 import { MODS_PANE, SIDE_PANES } from './hub'
 import type { HubView } from './hub-pane'
 import { hubWords } from './words'

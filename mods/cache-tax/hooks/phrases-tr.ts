@@ -65,7 +65,7 @@ export const TR: Phrases = {
   noModel: 'model henüz görülmedi',
   compacted: 'sohbet özetlenince baştan başladı, ilk tur bekleniyor',
   noRequest: 'bu sohbette henüz bir şey gönderilmedi',
-  coldState: (ago: string): string => `hayır, son yanıt ${ago} önceydi`,
+  coldState: (ago: string): string => `hayır, son mesaj ya da tazeleme ${ago} önceydi`,
   warmState: (left: string): string => `evet, ${left} kaldı`,
   context: (tokens: string): string => `${tokens} token`,
   cost: (usd: string, warm: string): string => `baştan okumak ${usd} (hazırken bir tur ${warm})`,

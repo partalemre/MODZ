@@ -3304,14 +3304,11 @@ const EN$5 = {
   tools: {
     refresh: "Refresh",
     collapse: "Collapse",
-    showDates: "Show dates",
-    showSizes: "Show sizes",
+    sizes: "Sizes",
     up: "Parent folder",
     cwd: "Back to project",
-    hideHidden: "Hide hidden files",
-    showHidden: "Show hidden files",
+    hidden: "Hidden files",
     unselect: "Clear selection",
-    less: "Less",
     more: "More"
   },
   whileFocused: "With the tree focused:",
@@ -3388,14 +3385,11 @@ const TR$5 = {
   tools: {
     refresh: "Yenile",
     collapse: "Daralt",
-    showDates: "Tarihleri göster",
-    showSizes: "Boyutları göster",
+    sizes: "Boyutlar",
     up: "Üst klasör",
     cwd: "Projeye dön",
-    hideHidden: "Gizlileri gizle",
-    showHidden: "Gizlileri göster",
+    hidden: "Gizli dosyalar",
     unselect: "Seçimi kaldır",
-    less: "Daha az",
     more: "Daha fazla"
   },
   whileFocused: "Ağaç seçiliyken:",
@@ -5131,19 +5125,11 @@ function treeWindow(s, room, draw) {
 }
 
 const MORE_KEYS = ["size", "hidden", "up", "cwd", "unselect"];
-function toolLabels(t) {
+function toolLabels() {
   const { tools } = words$4();
-  return {
-    refresh: tools.refresh,
-    collapse: tools.collapse,
-    size: t.showSize ? tools.showDates : tools.showSizes,
-    up: tools.up,
-    cwd: tools.cwd,
-    hidden: t.showHidden ? tools.hideHidden : tools.showHidden,
-    unselect: tools.unselect,
-    more: t.showTools ? tools.less : tools.more
-  };
+  return { refresh: tools.refresh, collapse: tools.collapse, size: tools.sizes, up: tools.up, cwd: tools.cwd, hidden: tools.hidden, unselect: tools.unselect, more: tools.more };
 }
+const isOnOf = (t) => ({ size: t.showSize, hidden: t.showHidden, more: t.showTools });
 const SHORTCUT_KEYS = ["r", "c", "s", ".", "u", "p", "x"];
 const shortcuts = () => SHORTCUT_KEYS.map((key, i) => [key, words$4().shortcuts[i] ?? ""]);
 function drawFind(ui, bar) {
@@ -5176,7 +5162,7 @@ function drawFind(ui, bar) {
 function drawActions(ui, bar) {
   const { Box, Button } = ui;
   const { t, act } = bar;
-  const labels = toolLabels(t);
+  const labels = toolLabels();
   return h(Box, {
     flexDirection: "row",
     flexShrink: 0,
@@ -5197,7 +5183,7 @@ function drawActions(ui, bar) {
   }), h(Button, {
     key: "more",
     plain: true,
-    dimColor: !t.showTools,
+    dimColor: !isOnOf(t).more,
     label: labels.more,
     onPress: act.more
   }));
@@ -5207,7 +5193,8 @@ function drawMore(ui, bar) {
   const { t, act } = bar;
   if (!t.showTools)
     return null;
-  const labels = toolLabels(t);
+  const labels = toolLabels();
+  const isOn = isOnOf(t);
   const w = words$4();
   const more = MORE_KEYS.filter((k) => k !== "unselect" || t.selected);
   return h(Box, {
@@ -5220,7 +5207,7 @@ function drawMore(ui, bar) {
   }, more.map((k) => h(Button, {
     key: k,
     plain: true,
-    dimColor: true,
+    dimColor: isOn[k] !== true,
     label: labels[k],
     onPress: act[k]
   }))), h(Box, {
@@ -5545,7 +5532,7 @@ async function filesPage($, ui, site, act) {
     motion$5.reset();
   Object.assign(shown, { at, isLoaded });
   const s = sceneFrom({ ...parts, t, now: await $.clock.now() });
-  const tool = Object.fromEntries(Object.keys(toolLabels(t)).map((key) => [key, () => act(key)]));
+  const tool = Object.fromEntries(Object.keys(toolLabels()).map((key) => [key, () => act(key)]));
   const acts = { tool, find: (v) => act("find", v), jump: (v) => act("jump", v), sizes: () => {
     return;
   } };
@@ -8861,7 +8848,7 @@ const EN$4 = {
   undoMeta: "the current state is saved first",
   question: (target) => `Go back to before ${target}?`,
   changed: (count) => `${plural$3(count, "file", "files")} will change`,
-  confirm: (count) => ({ label: `Restore ${plural$3(count, "file", "files")}`, hotkey: "r" }),
+  confirm: { label: "Restore files", hotkey: "r" },
   cancel: { label: "Cancel", hotkey: "c" },
   redo: "Redo",
   files: (count) => `+${plural$3(count, "file", "files")}`,
@@ -8904,7 +8891,7 @@ const TR$4 = {
   undoMeta: "şimdiki hal önce kaydedilir",
   question: (target) => `${target} öncesine dönülsün mü?`,
   changed: (count) => `${count} dosya değişecek`,
-  confirm: (count) => ({ label: `${count} dosyayı geri al`, hotkey: "g" }),
+  confirm: { label: "Dosyaları geri al", hotkey: "g" },
   cancel: { label: "Vazgeç", hotkey: "v" },
   redo: "Yinele",
   files: (count) => `+${count} dosya`,
@@ -9094,7 +9081,7 @@ function confirmText(ui, pending, opts) {
   const { Box, Text, Button } = ui;
   const more = pending.restore + pending.remove - pending.files.length;
   const said = words$3();
-  const confirm = confirmOf(pending);
+  const confirm = confirmOf();
   return h(Box, {
     flexDirection: "column",
     borderStyle: "single",
@@ -9156,7 +9143,7 @@ function rowText$1(ui, view, spec) {
   const glyph = glyphOf$1(meta);
   const facts = [ago$1(spec.opts.now - entry.at), meta.files ? words$3().files(meta.files) : "", (meta.tools ?? []).join(" ")].filter((part) => part !== "");
   return h(Box, {
-    key: `cp-row-${spec.index}`,
+    key: `cp-row-${entry.ref}`,
     flexDirection: "row",
     columnGap: 1
   }, h(Text, {
@@ -9178,7 +9165,7 @@ function rowText$1(ui, view, spec) {
     dimColor: isUndone,
     strikethrough: isUndone
   }, named.label)), h(Button, {
-    key: `cp-undo-${spec.index}`,
+    key: `cp-undo-${entry.ref}`,
     variant: "secondary",
     dimColor: view.isBusy,
     label: words$3().undo,
@@ -9211,7 +9198,7 @@ function clip$1(text, max = LABEL_MAX) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 const changedText = (pending) => words$3().changed(pending.restore + pending.remove);
-const confirmOf = (pending) => words$3().confirm(pending.restore + pending.remove);
+const confirmOf = () => words$3().confirm;
 function notesOf(pending) {
   const said = words$3();
   return [pending.commits > 0 ? said.commitsKept(pending.commits) : "", pending.isIndexMoved ? said.indexBack : "", said.ignoredKept].filter((note) => note !== "");
@@ -9241,7 +9228,7 @@ function confirmCard(ui, pending, opts) {
   const frame = { width: svgWidth$1(opts.look.columns, { ...WIDTH$2, reserve: CARD_RESERVE }), mode: opts.look.theme.mode };
   const said = words$3();
   const head = headSvg(frame, { label: said.undo, meta: said.undoMeta, lead: questionOf(pending), rest: changedText(pending) });
-  const confirm = confirmOf(pending);
+  const confirm = confirmOf();
   return h(Box, {
     flexDirection: "column",
     borderStyle: "single",
@@ -9296,7 +9283,7 @@ function timeline(ui, view, opts) {
   }, view.entries.map((entry, index) => {
     const spec = specs[index];
     const drawing = rowPicture(ui, { frame, spec, isStacked, ref: entry.ref });
-    return PressRow(ui, { box: `cp-row-${index}`, key: `cp-undo-${index}`, drawing, onPress: () => opts.actions.onUndo(entry) });
+    return PressRow(ui, { box: `cp-row-${entry.ref}`, key: `cp-undo-${entry.ref}`, drawing, onPress: () => opts.actions.onUndo(entry) });
   }));
 }
 const STATUS_LOOK = {

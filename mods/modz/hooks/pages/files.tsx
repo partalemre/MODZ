@@ -58,7 +58,7 @@ export async function filesPage($: EngineInterface, ui: Ui, site: PageSite, act:
   if (at !== shown.at || isLoaded !== shown.isLoaded) motion.reset()
   Object.assign(shown, { at, isLoaded })
   const s = sceneFrom({ ...parts, t, now: await $.clock.now() })
-  const tool = Object.fromEntries(Object.keys(toolLabels(t)).map(key => [key, () => act(key)])) as Record<ToolKey, () => void>
+  const tool = Object.fromEntries(Object.keys(toolLabels()).map(key => [key, () => act(key)])) as Record<ToolKey, () => void>
   // Sizes are asked for by filetree after each press (filetree/hooks/hubact.ts): a drawing writes nothing.
   const acts: FilesActs = { tool, find: v => act('find', v), jump: v => act('jump', v), sizes: () => undefined }
   const frame = { s, room: { width: Math.max(MIN_WIDTH, site.columns), bodyRows: site.rows }, home: null }

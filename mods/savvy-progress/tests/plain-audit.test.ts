@@ -172,6 +172,8 @@ test('read through every command of the recent chats: what was wrong or named no
     ['npm audit', 'Paketlerde bilinen güvenlik açığı arıyor', 'run'],
     ['git stash list', 'Kenara konan değişikliklere bakıyor', 'read'],
     ['git ls-remote origin x', 'Ortak kopyada neler olduğuna bakıyor', 'read'],
+    ['xargs rm -rf < list', 'Bir klasörü içindekilerle birlikte siliyor', 'delete'],
+    ['eval "rm -rf x"', 'Bir klasörü içindekilerle birlikte siliyor: x', 'delete'],
     ['python3 -m http.server 8791', 'Bu bilgisayarda küçük bir web sunucusu başlatıyor', 'run'],
   ])
 })

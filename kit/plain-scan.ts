@@ -129,8 +129,10 @@ function splitRedirects(words: string[]): { kept: string[]; out: string } {
     const word = words[i] ?? ''
     const match = /^\d?>>?(.*)$/.exec(word)
     if (match === null || word.includes('>&')) {
-      // `<(curl …)` is not a redirection but a word: the output of the command inside.
-      if (!/^\d?[<>](?!\()/.test(word)) kept.push(word)
+      // `<(curl …)` is not a redirection but a word: the output of the command inside. A bare `<` takes the file
+      // after it (`xargs rm < list` reads list; it does not delete it).
+      if (/^\d?<$/.test(word)) i += 1
+      else if (!/^\d?[<>](?!\()/.test(word)) kept.push(word)
       continue
     }
     const target = match[1] || words[(i += 1)] || ''
@@ -191,6 +193,8 @@ const FETCHED = /^[$<]\(\s*((?:curl|wget)\s[^)]*)\)$/
  * what curl fetched, said as `curl … | bash`. Null for any other step.
  */
 export function inlineOf(call: Call): string | null {
+  // `eval "rm -rf x"` runs its words as a line, as `bash -c` does.
+  if (base(call.name) === 'eval') return call.args.length > 0 ? call.args.join(' ') : null
   if (!SHELLS.has(base(call.name))) return null
   const at = call.args.findIndex(arg => /^-[a-z]*c$/.test(arg))
   const script = at >= 0 ? call.args.slice(at + 1).find(arg => arg !== '--') : call.args[0]

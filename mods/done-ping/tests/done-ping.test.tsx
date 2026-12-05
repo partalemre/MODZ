@@ -127,7 +127,7 @@ test('on the desktop the app notification is used when it runs without asking', 
 
   await turn($, spy, 75_000)
 
-  expect(spy.calls[0]).toMatchObject({ status: 'proactive', message: 'Tur bitti · eliti\ntestler kaldı · 2 dosya' })
+  expect(spy.calls[0]).toMatchObject({ status: 'proactive', message: 'Tur bitti · eliti\ntestler başarısız · 2 dosya' })
   expect(banners(spy)).toHaveLength(0)
 })
 
@@ -171,7 +171,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await turn($, spy, 75_000)
     const ui = await $.ui.mount(bandOf(surface) as any)
 
-    const line = `Tur bitti · testler ${surface === 'desktop' ? 'kaldı' : 'geçti'} · 2 dosya değişti · 1dk 15sn`
+    const line = `Tur bitti · testler ${surface === 'desktop' ? 'başarısız' : 'geçti'} · 2 dosya değişti · 1dk 15sn`
     const drawn = JSON.stringify(await ui.drawn())
     if (surface === 'desktop') expect(drawn).toContain(`"alt":"${line}"`)
     else expect(await ui.find({ type: 'Text', text: line })).toBeDefined()
@@ -180,14 +180,14 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(await ui.find({ key: 'done-ping-dismiss' })).toBeUndefined()
   })
 
-  test(`a turn whose tests failed leads with "testler kaldı" and reads Flare (${surface})`, async ($, on) => {
+  test(`a turn whose tests failed leads with "testler başarısız" and reads Flare (${surface})`, async ($, on) => {
     const spy = spyOf({ exitCode: 1, surface, isTestFailing: true })
     await setup($, on, spy)
 
     await turn($, spy, 75_000)
     const ui = await $.ui.mount(bandOf(surface) as any)
 
-    const line = 'Tur bitti · testler kaldı · 2 dosya değişti · 1dk 15sn'
+    const line = 'Tur bitti · testler başarısız · 2 dosya değişti · 1dk 15sn'
     if (surface === 'desktop') {
       const svg = (await ui.find({ type: 'Svg' })) as any
       expect(svg?.props?.alt).toBe(line)

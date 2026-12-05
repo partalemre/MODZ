@@ -19,7 +19,7 @@ test('a done ping: outcome in the title, the project as subtitle, facts in the b
 test('with no facts the body says how long it took; failing tests say so', () => {
   setLang('tr')
   expect(donePing({ project: 'x', durationMs: 61_000, files: 0, tests: null })).toMatchObject({ body: '1dk 1sn sürdü', detail: '1dk 1sn' })
-  expect(donePing({ project: 'x', durationMs: 61_000, files: 1, tests: 'fail' })).toMatchObject({ kind: 'fail', body: 'testler kaldı · 1 dosya' })
+  expect(donePing({ project: 'x', durationMs: 61_000, files: 1, tests: 'fail' })).toMatchObject({ kind: 'fail', body: 'testler başarısız · 1 dosya' })
   expect(isTestCommand('npm run test -- --watch=false')).toBe(true)
   expect(isTestCommand('pnpm test')).toBe(true)
   expect(isTestCommand('go test ./...')).toBe(true)

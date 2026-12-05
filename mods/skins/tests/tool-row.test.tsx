@@ -118,6 +118,18 @@ test('a failed call says its sentence once, and that it failed', { plugins: [MOD
   expect(words.join(' ')).toMatch(/hata|başarısız/)
 })
 
+test('only modz’s own line may go: another mod’s part or an output line in the row’s words stays', { plugins: [MODZ_BENEATH] }, async ($, on) => {
+  stubEngine(on)
+  await start($)
+  const said = (text: string) => ({ type: 'Box', props: { flexDirection: 'column' }, children: [{ type: 'Text', props: {}, children: [text] }] })
+  const card = said('Review the hub tests: a helper is on it')
+  const output = { type: 'Text', props: { dimColor: true }, children: ['Review the hub tests · 3 found'] }
+  const beneath = { type: 'Box', props: { flexDirection: 'column' }, children: [{ type: 'engine', ref: 7 }, card, output] }
+  const words = wordsOf(await drawnRow($, { ...call('Bash', { command: 'pnpm test', description: 'Review the hub tests' }), tool_use_id: 'other' }, 'desktop', beneath))
+  expect(words).toContain('Review the hub tests: a helper is on it')
+  expect(words).toContain('Review the hub tests · 3 found')
+})
+
 test('the terminal row, and any row with no skin on, keep modz’s drawing as it is', { plugins: [MODZ_BENEATH] }, async ($, on) => {
   stubEngine(on)
   await start($)

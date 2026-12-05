@@ -2,7 +2,10 @@ import type { RenderElement } from 'claude-code'
 
 import type { Look } from './look'
 
-type Node = { type?: unknown; props?: { text?: unknown }; children?: readonly unknown[] }
+type Node = { type?: unknown; props?: { text?: unknown; key?: unknown }; children?: readonly unknown[] }
+
+// modz's plain-words line under a call (mods/modz/hooks/plain-rows.tsx): the only part the row may stand in for.
+const SAID_KEY = 'plain-0'
 
 const isEngine = (node: unknown): boolean => typeof node === 'object' && node !== null && (node as Node).type === 'engine'
 
@@ -43,14 +46,14 @@ const isSaid = (words: string, lead: string): boolean => words === lead || words
  * A line beneath the desktop row (modz's plain words, mods/modz/hooks/plain-rows.tsx) that says the row's own words
  * goes: it would say them twice. A line holding a link to a file never vanishes: its markdown becomes the row's lead,
  * so the sentence is said once and the file still opens. A line in other words (a described call's plain sentence)
- * and every other part stay.
+ * and every other part (the output line, another mod's card, even in the row's words) stay.
  */
 export function saidBeneath(beneath: RenderElement, lead: string): { beneath: RenderElement; linked: string | null } {
   const node = beneath as Node
   if (node.type !== 'Box' || !Array.isArray(node.children) || !node.children.some(isEngine)) return { beneath, linked: null }
   let linked: string | null = null
   const kept = node.children.filter(child => {
-    if (isEngine(child) || linked !== null) return true
+    if (isEngine(child) || linked !== null || (child as Node)?.props?.key !== SAID_KEY) return true
     const said = firstWords(child)
     if (said === null || !isSaid(squeezed(said.words), squeezed(lead))) return true
     linked = said.markdown

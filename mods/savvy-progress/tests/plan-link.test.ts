@@ -46,12 +46,18 @@ test('a kept step is renumbered where the shrunk or reordered plan now holds it'
   expect(movedOn(list, shrunk, 60 * 60_000)[0]?.planStep).toEqual({ subject: 'fix tests', at: 3, of: 4 })
 })
 
-test('a helper sent just before a new plan keeps its step until a step of the new plan is under way', () => {
+test('a helper sent just before a new plan shows no step until a step of the new plan is under way', () => {
   const waiting = [{ subject: 'new 1', status: 'pending' }, { subject: 'new 2', status: 'pending' }]
   const held = movedOn([run({ id: 'a' })], waiting, 60_000)
-  expect(held[0]?.planStep).toEqual({ subject: 'step 1', at: 1, of: 3 })
+  // Its old "step 1 of 3" beside a plan of two would be wrong: shown as none, held to be re-homed.
+  expect(held[0]?.planStep).toBeUndefined()
+  expect(held[0]?.heldStep).toEqual({ subject: 'step 1', at: 1, of: 3 })
+  expect(movedOn(held, waiting, 65_000)).toBe(held)
   const started = movedOn(held, [{ subject: 'new 1', status: 'in_progress' }, waiting[1]], 70_000)
   expect(started[0]?.planStep).toEqual({ subject: 'new 1', at: 1, of: 2 })
+  expect(started[0]?.heldStep).toBeUndefined()
+  // Past the grace time a held step is let go.
+  expect(movedOn(held, waiting, 4 * 60_000)[0]?.heldStep).toBeUndefined()
 })
 
 test('a cleared plan frees every running helper from its step', () => {

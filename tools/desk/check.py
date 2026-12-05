@@ -79,12 +79,12 @@ def check_site(desk, inst, comp='Pane'):
 
 
 # A pressed row's buttons wear a blank Hangul-filler label (kit/press.tsx): the drawing beneath them is a plain image.
-BLANK = '\u3164'
 
 
 def is_press_row(tree):
-    """A box holding a drawing and the blank buttons of kit/press.tsx over it."""
-    return any(str(p.get('props', {}).get('label', '')).startswith(BLANK) for p in buttons(tree))
+    """A box holding a drawing and a button beside or under it (kit/press.tsx PictureRow, a hub row's icon and name):
+    the drawing is a plain still picture, the named button takes the press."""
+    return len(buttons(tree)) > 0
 
 
 def has_cover(tree):
@@ -110,6 +110,10 @@ def svgs(tree, is_pressed=False):
     return own + [svg for child in tree.get('children') or [] for svg in svgs(child, is_pressed)]
 
 
+# The tallest drawing still counted as a small mark (the hub's wordmark is 18 px).
+SMALL_PX = 32
+
+
 def check_motion(desk, inst):
     """The pane's drawings in motion: kept frames that entered, said their scheme and hold still on a redraw."""
     # A pressed row's drawing is a still image under its buttons (a frame would swallow the click): held to the
@@ -117,7 +121,8 @@ def check_motion(desk, inst):
     first, again = svgs(desk.render(inst)), svgs(desk.render(inst))
     if not first:
         return None
-    framed = [(alt, props) for alt, props, is_pressed in first if not is_pressed]
+    # A small mark (the wordmark, an icon) is a still picture by design: motion only when a state changes.
+    framed = [(alt, props) for alt, props, is_pressed in first if not is_pressed and (props.get('height') or 0) > SMALL_PX]
     plain = [alt for alt, props in framed if not props.get('isInteractive')]
     if plain:
         return f'Pane {inst}: {len(plain)} Svg not interactive, e.g. {plain[0]!r}'
@@ -222,6 +227,13 @@ GUIDE_ROW = re.compile(r'^(?!modz\b)[\w-]+ · /[\w-]+')
 
 def check_guide(desk, engine):
     """The catalog's index of commands: at least one other mod's command, as the engine lists it."""
+    # The catalog's row sits in the Upkeep group, folded at first: open the group, then press the row.
+    if not bring_hub(desk, engine):
+        return 'guide: the hub could not be brought back'
+    tree = desk.render(HUB)
+    if 'fold-upkeep' in [key for key, _ in walk(tree, 'Button')] and f'open-{CATALOG}' not in [key for key, _ in walk(tree, 'Button')]:
+        desk.press('fold-upkeep', tree=tree)
+        time.sleep(SETTLE_S)
     problem = press_row(desk, engine, f'open-{CATALOG}')
     if problem:
         return f'guide: {problem}'
@@ -238,7 +250,9 @@ def check_footer(desk, engine):
         return 'footer: the hub could not be brought back first'
     tree = desk.render('session-mode', 'SessionMode', FOOTER_PROPS)
     if not isinstance(tree, dict) or tree.get('type') == 'engine':
-        return 'footer: drew no tree of its own'
+        # With the strip's mod loaded its "modz panel" button is the one way in: the footer is left to the engine.
+        band = desk.render('above-prompt', 'AbovePrompt')
+        return None if CHIP in [key for key, _ in walk(band, 'Button')] else 'footer: neither the footer nor the strip draws a panel button'
     if 'focus' not in ' '.join(words(tree)):
         return 'footer: the engine\'s labels were dropped'
     if handles(tree) != handles(desk.render('session-mode', 'SessionMode', FOOTER_PROPS)):
@@ -253,7 +267,8 @@ def check_footer(desk, engine):
     return None
 
 
-CHIP = 'savvy-chip-press-modz'
+# The strip's way to the panel: a named button (savvy-progress hooks/strip-row.tsx).
+CHIP = 'savvy-panel'
 
 
 def check_start(desk, engine, is_new_home=False):

@@ -20,8 +20,11 @@ export type ProgressInput = {
 
 export type Planned = PlannedTask & { n: number }
 
+// The title a flow has until a progress call names it; never shown (job.ts titles it by its helpers).
+export const UNTITLED = 'savvy-flow'
+
 export const blankFlow = (): Flow => ({
-  title: 'savvy-flow',
+  title: UNTITLED,
   total: 0,
   done: 0,
   phase: 'plan',

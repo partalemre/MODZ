@@ -117,9 +117,13 @@ function iconRow(look: Look, { Svg, kind, calls, line }: IconLine) {
   const source = toolIcon(kind, color, calls.some(call => call.isRunning))
 
   return (
-    <Box flexDirection="row" columnGap={1} alignItems="center">
+    // The sentence wraps: its box may shrink (else the desktop clips the row at the panel's edge, DESIGN §10.5), and
+    // the icon stays by its first line.
+    <Box flexDirection="row" columnGap={1} alignItems="flex-start">
       <Svg source={source} alt={kind} width={16} height={16} />
-      {line}
+      <Box flexShrink={1} minWidth={0}>
+        {line}
+      </Box>
     </Box>
   )
 }

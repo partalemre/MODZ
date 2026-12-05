@@ -128,6 +128,10 @@ const MODZ_BENEATH = {
 }
 
 const DESCRIBED = call('described', 'Bash', { command: 'git log --oneline -5', description: 'Son beş kaydı göster' })
+const LONG = call('long', 'Bash', {
+  command: 'cd /work/apps/hub && pnpm install --frozen-lockfile && pnpm build && pnpm test --filter hub -- --reporter=verbose',
+  description: 'Hub uygulamasının bağımlılıklarını kur, derle ve bütün testlerini ayrıntılı çıktıyla çalıştır',
+})
 
 test('preview: tool rows with modz\u2019s plain line beneath', { plugins: [MODZ_BENEATH] }, async ($, on) => {
   stubEngine(on, 'dark')
@@ -135,6 +139,8 @@ test('preview: tool rows with modz\u2019s plain line beneath', { plugins: [MODZ_
   for (const [name, props] of [...ROWS, ['described', DESCRIBED] as const]) {
     await logTree(`dark-modz-rows-${name}`, await $.ui.mount({ ...SITE, component: 'ToolUse', requestId: props.tool_use_id, props }))
   }
+  // A long sentence in a narrow chat column: it wraps under itself, the icon stays by its first line.
+  await logTree('dark-modz-rows-long-narrow', await $.ui.mount({ ...SITE, viewport: { columns: 48, rows: 30 }, component: 'ToolUse', requestId: LONG.tool_use_id, props: LONG }))
 })
 
 test('preview: Tidemark on a dark theme', async ($, on) => {

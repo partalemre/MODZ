@@ -866,7 +866,7 @@ function guess(chars, rate) {
   const perChar = rate.chars >= RATE_MIN_CHARS ? rate.tokens / rate.chars : 1 / DEFAULT_CHARS_PER_TOKEN;
   return Math.max(1, Math.round(chars * perChar));
 }
-const guessed = (reads, rate) => reads.map((r) => ({ file: r.file, cost: { tokens: guess(r.chars, rate), kind: "guess", reads: 1 } }));
+const guessed = (reads, rate) => reads.filter((r) => r.chars > 0).map((r) => ({ file: r.file, cost: { tokens: guess(r.chars, rate), kind: "guess", reads: 1 } }));
 const ownChars = (r, b) => r.chars > 0 ? Math.min(r.chars, b.chars) : b.chars;
 function attribute(step, rate) {
   const { reads, added, grown } = step;
@@ -874,14 +874,14 @@ function attribute(step, rate) {
   if (!added || grown <= 0 || total <= 0 || added.blocks.some((b) => b.isOpaque))
     return guessed(reads, rate);
   const isAlone = reads.length === 1 && added.blocks.length === 1 && !added.hasThinking;
-  return reads.map((r) => {
+  return reads.flatMap((r) => {
     const b = added.blocks.find((x) => x.id === r.id);
     if (!b)
-      return guessed([r], rate)[0];
+      return guessed([r], rate);
     const own = ownChars(r, b);
     if (isAlone && own === b.chars)
-      return { file: r.file, cost: { tokens: grown, kind: "exact", reads: 1 } };
-    return { file: r.file, cost: { tokens: Math.max(1, Math.round(grown * own / total)), kind: "share", reads: 1 } };
+      return [{ file: r.file, cost: { tokens: grown, kind: "exact", reads: 1 } }];
+    return [{ file: r.file, cost: { tokens: Math.max(1, Math.round(grown * own / total)), kind: "share", reads: 1 } }];
   });
 }
 function rateAfter(rate, step) {

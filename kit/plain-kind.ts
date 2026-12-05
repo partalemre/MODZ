@@ -13,7 +13,7 @@ export const KIND_ICON: Record<Kind, IconName> = {
   read: 'eye', search: 'search', edit: 'pencil', run: 'terminal', test: 'shield', save: 'bookmark', github: 'branch', install: 'cube',
   delete: 'trash', web: 'globe', agent: 'sparkle', wait: 'clock', ask: 'bell', plan: 'list', service: 'plug',
 }
-// The kind's name: beside its icon in the picture of a run's order, and the icon's name for someone who cannot see it.
+// The kind's name: the icon's name for someone who cannot see it.
 const WORDS: Record<Kind, readonly [en: string, tr: string]> = {
   read: ['look', 'inceleme'], search: ['search', 'arama'], edit: ['change', 'değişiklik'], run: ['command', 'komut'],
   test: ['check', 'kontrol'], save: ['saved version', 'sürüm kaydı'], github: ['GitHub', 'GitHub'], install: ['install', 'kurulum'],

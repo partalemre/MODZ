@@ -957,13 +957,14 @@ function splitParts(command) {
     if (hasBodies)
       pending.splice(0);
     parts.push({ text: joined(command.slice(start, i)), isPiped, bodies });
-    isPiped = command[i] === "|" && command[i + 1] !== "|";
+    isPiped = command[i] === "|" && command[i + 1] !== "|" || isPiped && isBlank(command.slice(start, i));
     start = next;
     i = start - 1;
   }
   parts.push({ text: joined(command.slice(start)), isPiped, bodies: [] });
-  return parts.filter((part) => part.text.trim() !== "");
+  return parts.filter((part) => !isBlank(part.text));
 }
+const isBlank = (text) => text.trim() === "" || text.trim().startsWith("#");
 const joined = (text) => text.replace(/\\\n/g, " ");
 function wordAt(text, at) {
   let i = at;
@@ -1247,6 +1248,9 @@ function pipedShell(words, feeder, dir) {
     return null;
   const args = words.slice(1);
   const script = args.find((arg) => !arg.startsWith("-"));
+  const ownEnd = args.findIndex((arg) => arg === "--" || !arg.startsWith("-"));
+  if (args.slice(0, ownEnd === -1 ? args.length : ownEnd).some((arg) => /^-[a-zA-Z]*n[a-zA-Z]*$/.test(arg)))
+    return null;
   const isFromInput = args.some((arg) => /^-[a-zA-Z]*s[a-zA-Z]*$/.test(arg)) || script === undefined;
   if (!isFromInput || args.some((arg) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg)))
     return null;

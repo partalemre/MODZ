@@ -133,6 +133,9 @@ export function pipedShell(words: string[], feeder: string, dir: string | null):
   if (!STDIN_SHELLS.has(cmd)) return null
   const args = words.slice(1)
   const script = args.find(arg => !arg.startsWith('-'))
+  // The shell's own options end at `--` or the script: a -n there reads the input for its syntax and runs none of it.
+  const ownEnd = args.findIndex(arg => arg === '--' || !arg.startsWith('-'))
+  if (args.slice(0, ownEnd === -1 ? args.length : ownEnd).some(arg => /^-[a-zA-Z]*n[a-zA-Z]*$/.test(arg))) return null
   const isFromInput = args.some(arg => /^-[a-zA-Z]*s[a-zA-Z]*$/.test(arg)) || script === undefined
   if (!isFromInput || args.some(arg => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg))) return null
   const source = isFetcher(feeder) ? 'download' : 'text'

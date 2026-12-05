@@ -68,7 +68,8 @@ export const fitMono = (s: string, opts: { size: number; maxW: number; isFromSta
 export const fixed = (n: number, digits: number): string => n.toFixed(digits).replace('.', t().decimal)
 
 export const fmtTokens = (n: number): string => {
-  if (n >= MEGA) return `${fixed(n / MEGA, 1)}M`
+  // 999 500 rounds to a thousand k: say it as 1.0M.
+  if (n >= MEGA || Math.round(n / KILO) >= KILO) return `${fixed(n / MEGA, 1)}M`
   if (n >= KILO) return `${Math.round(n / KILO)}k`
   return `${Math.round(n)}`
 }

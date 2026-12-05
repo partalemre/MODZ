@@ -14,8 +14,8 @@ const TITLES = {
   en: ['Collect the competitors’ pricing pages', 'Rewrite the landing page copy', 'Prepare the images', 'Connect the checkout page', 'Run the tests', 'Publish'],
 }
 const LONG = {
-  tr: 'Ödeme sayfasındaki hata mesajlarını sade Türkçeye çevir, her hata için kişiye ne yapacağını söyleyen tek bir cümle yaz ve bunları hem masaüstünde hem telefonda tek tek dene',
-  en: 'Rewrite every error message on the checkout page in plain words, give each one a single sentence that tells the person what to do next, and try each of them on desktop and phone',
+  tr: 'Ödeme sayfasındaki hata mesajlarını sade Türkçeye çevir, her hata için kişiye ne yapacağını söyleyen tek bir cümle yaz ve bunları hem masaüstünde hem telefonda tek tek dene, not al',
+  en: 'Rewrite every error message on the checkout page in plain words, give each one a single sentence that tells the person what to do next, and try each of them on desktop and a phone.',
 }
 
 const todosOf = (titles: string[], current: number) =>

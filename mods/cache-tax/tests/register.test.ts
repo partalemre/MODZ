@@ -323,7 +323,7 @@ describe('keepwarm', () => {
     expect(w.status.at(-1)).toBe('hazır tutma: 5 sa 10 dk kaldı · tazeleme 50 dk sonra · son tazeleme 200k token okudu, $0,05')
     const card = await $.command.run(run('cache-tax', ''))
     expect(card.text).toMatch(/bedel       baştan okumak \$0,80 \(hazırken bir tur \$0,04\)/)
-    expect(card.text).toMatch(/değer mi    20 tazeleme, sohbeti bir kez baştan okumakla aynı tutar; 50 dk arayla tazelersen yaklaşık 16 sa 40 dk uzak kalabilirsin/)
+    expect(card.text).toMatch(/değer mi    20 tazeleme, sohbeti bir kez baştan okumakla aynı tutar; 50 dk arayla tazelersen yaklaşık 16 sa 40 dk uzak kalabilirsin, ama bir keepwarm penceresi 12 tazelemede durur/)
   })
 
   test('a partial write, a zero read, or a full write stops the loop; a ping\'s own few tokens do not', async ($, on) => {
@@ -370,7 +370,7 @@ describe('keepwarm', () => {
     await $.session.start(session)
     await $.turn.complete(turn())
     const card = await $.command.run(run('cache-tax', ''))
-    expect(card.text).toMatch(/değer mi    80 tazeleme, sohbeti bir kez baştan okumakla aynı tutar; 50 dk arayla tazelersen yaklaşık 2 gün 18 sa uzak kalabilirsin/)
+    expect(card.text).toMatch(/değer mi    80 tazeleme, sohbeti bir kez baştan okumakla aynı tutar; 50 dk arayla tazelersen yaklaşık 2 gün 18 sa uzak kalabilirsin, ama bir keepwarm penceresi 12 tazelemede durur/)
   })
 
   test('/keepwarm on a cold session schedules no fork before a turn, and does after one', async ($, on) => {

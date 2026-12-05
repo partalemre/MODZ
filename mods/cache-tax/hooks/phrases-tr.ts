@@ -75,6 +75,7 @@ export const TR: Phrases = {
   off: (span: string): string => `kapalı (/keepwarm ile ${span} aç)`,
   even: (pings: number, t: Times): string =>
     `${pings} tazeleme, sohbeti bir kez baştan okumakla aynı tutar; ${t.every} arayla tazelersen yaklaşık ${t.span} uzak kalabilirsin`,
+  evenCap: (most: number): string => `, ama bir keepwarm penceresi ${most} tazelemede durur`,
   guardRefuse: 'bir kez beklet (/cache-tax guard warn ile yalnızca fiyat göster)',
   guardWarn: 'yalnızca uyar (/cache-tax guard refuse ile bir kez beklet)',
   guardFloor: (usd: string): string => `${usd} ve üstünde bir kez beklet, altında uyar (/cache-tax guard refuse her birini bekletir)`,

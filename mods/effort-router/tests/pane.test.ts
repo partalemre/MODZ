@@ -95,6 +95,8 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(shown).toContain('low')
     expect(shown).toContain('from high')
     expect(shown).toContain('opus-5-5')
+    // One turn listed is not "the last 8 turns".
+    if (surface === 'terminal') expect(shown).toContain('Recent turns')
   })
 
   test(`${surface}: picking a mode keeps it, and it wins over the option next session`, { options: { mode: 'show' }, ...WITH }, async ($: any, on: any) => {

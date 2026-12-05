@@ -12,7 +12,7 @@ import type { SvgPic } from './kit/svg-core'
 import { eyebrow, linesPart } from './kit/svg-text'
 import { palette } from './kit/tokens'
 import { MODES } from './route'
-import { effortText, isLowered, shortModel, TURNS_KEPT } from './turns'
+import { effortText, isLowered, shortModel } from './turns'
 import { words } from './words'
 
 export type PaneView = { mode: EffortMode; turns: readonly TurnRow[]; now: number }
@@ -38,8 +38,8 @@ function headlineOf(turns: readonly TurnRow[]): string {
 
 // A panel this wide lists each turn on one line in columns; a narrower one gives it two lines.
 const WIDE_COLUMNS = 72
-// Column widths in cells: "26 min", "normal", "low xhigh yerine", "sonnet-4-5".
-const CELLS = { ago: 7, cls: 7, effort: 17, model: 10 }
+// Column widths in cells: "26 min", "normal", "düşük çok yüksek yerine" (the longest), "sonnet-4-5".
+const CELLS = { ago: 7, cls: 7, effort: 23, model: 10 }
 
 type RowCtx = { draw: DrawCtx; now: number; isWide: boolean; hasClass: boolean }
 
@@ -153,7 +153,8 @@ function groupLabel(draw: DrawCtx, o: { text: string; width: number }): RenderEl
 function turnsBlock(draw: DrawCtx, o: { view: PaneView; width: number; columns: number }) {
   const { Box, Text } = draw.ui
   const { turns, now } = o.view
-  const head = groupLabel(draw, { text: words().lastTurns(TURNS_KEPT), width: o.width })
+  // No count: three turns listed are not "the last 8", and a label that changed with each turn would enter anew.
+  const head = groupLabel(draw, { text: words().recentTurns, width: o.width })
   if (turns.length === 0) {
     return (
       <Box flexDirection="column" rowGap={1}>

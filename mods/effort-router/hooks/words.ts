@@ -11,17 +11,19 @@ export type Words = {
   modeName: Record<EffortMode, string>
   modeLine: Record<EffortMode, string>
   className: Record<RouteClass, string>
+  // The engine's effort levels as the person reads them; English keeps the names /effort takes.
+  level: Record<string, string>
   unjudged: string
   noTurns: string
   waiting: string
   continuation: string
   lastN: (count: number) => string
-  lastTurns: (count: number) => string
+  recentTurns: string
   latest: (effort: string, model: string) => string
   lowered: (from: string) => string
   // The band's line after a lowered turn, and its button.
   loweredBand: (sent: string, asked: string) => string
-  resend: (asked: string) => string
+  resend: string
   ago: (ms: number) => string
   off: string
 }
@@ -48,16 +50,17 @@ const EN: Words = {
     off: 'The thinking level is neither shown nor changed.',
   },
   className: { light: 'light', normal: 'normal', deep: 'deep' },
+  level: { low: 'low', medium: 'medium', high: 'high', xhigh: 'xhigh', max: 'max' },
   unjudged: '—',
   noTurns: 'No turns yet',
   waiting: 'The next turn shows here.',
   continuation: '(no message)',
   lastN: count => `last ${count}`,
-  lastTurns: count => `Last ${count} turns`,
+  recentTurns: 'Recent turns',
   latest: (effort, model) => `${effort} · ${model}`,
   lowered: from => `from ${from}`,
   loweredBand: (sent, asked) => `Sent at ${sent} thinking (yours: ${asked}): it looked simple`,
-  resend: asked => `Re-send at ${asked}`,
+  resend: 'Send again at your level',
   ago: agoOf({ now: 'now', min: 'min', hour: 'h' }),
   off: 'off',
 }
@@ -74,16 +77,17 @@ const TR: Words = {
     off: 'Düşünme düzeyi ne gösterilir ne değiştirilir.',
   },
   className: { light: 'hafif', normal: 'olağan', deep: 'derin' },
+  level: { low: 'düşük', medium: 'orta', high: 'yüksek', xhigh: 'çok yüksek', max: 'en yüksek' },
   unjudged: '—',
   noTurns: 'Henüz tur yok',
   waiting: 'Sıradaki tur burada görünür.',
   continuation: '(mesaj yok)',
   lastN: count => `son ${count}`,
-  lastTurns: count => `Son ${count} tur`,
+  recentTurns: 'Son turlar',
   latest: (effort, model) => `${effort} · ${model}`,
   lowered: from => `${from} yerine`,
   loweredBand: (sent, asked) => `${sent} düşünmeyle gönderildi (seninki: ${asked}): basit göründü`,
-  resend: asked => `${asked} ile yeniden gönder`,
+  resend: 'Kendi düzeyinle yeniden gönder',
   ago: agoOf({ now: 'şimdi', min: 'dk', hour: 'sa' }),
   off: 'kapalı',
 }

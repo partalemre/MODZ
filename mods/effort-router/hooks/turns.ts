@@ -34,7 +34,11 @@ export function snippetOf(text: string): string {
 // "claude-opus-5-5" reads as "opus-5-5"; a dated id keeps its date off.
 export const shortModel = (model: string): string => model.replace(/^claude-/u, '').replace(/-\d{8}$/u, '')
 
-export const effortText = (effort: StepEffort | undefined): string => (effort === undefined ? '—' : String(effort))
+export function effortText(effort: StepEffort | undefined): string {
+  if (effort === undefined) return '—'
+
+  return words().level[String(effort)] ?? String(effort)
+}
 
 export const isLowered = (row: TurnRow): boolean => row.asked !== undefined && row.sent !== row.asked
 

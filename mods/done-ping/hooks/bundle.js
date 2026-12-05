@@ -131,7 +131,7 @@ const TR = {
   minutes: (minutes, seconds) => `${minutes}dk ${seconds}sn`,
   seconds: (seconds) => `${seconds}sn`,
   testsPassed: "testler geçti",
-  testsFailed: "testler kaldı",
+  testsFailed: "testler başarısız",
   files: (count) => `${count} dosya`,
   filesChanged: (count) => `${count} dosya değişti`,
   took: (duration) => `${duration} sürdü`,

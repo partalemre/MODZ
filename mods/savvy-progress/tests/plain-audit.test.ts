@@ -216,6 +216,15 @@ test('a file fed in with `<` is named as the command’s own, unless xargs reads
   ])
 })
 
+test('a here-document written into a file is a write, and the steps after its first line are kept', () => {
+  for (const mark of ["<<'EOF'", '<<EOF', '<<-EOF', "<< 'EOF'"]) said([[`cat ${mark} > script.sh\necho hi\nEOF`, 'Bir dosyaya yazıyor: script.sh', 'edit']])
+  said([
+    ['cat <<EOF >> a.txt\nhi\nEOF', 'Bir dosyaya yazıyor: a.txt', 'edit'],
+    ['cat > f <<EOF && rm -rf x\nhi\nEOF', 'Bir dosyaya yazıyor: f, sonra bir klasörü içindekilerle birlikte siliyor: x', 'delete'],
+    ["git commit -m \"$(cat <<'EOF'\nfix: x\nEOF\n)\"", 'Değişiklikleri yeni bir sürüm olarak kaydediyor (commit)', 'save'],
+  ])
+})
+
 // The drawing kit (svg-*, tokens), read for the first time in round 2.
 test('text reaching a picture is valid XML and never wider than its room', () => {
   expect(escapeXml('a\x1b[31m b\ud83d & <')).toBe('a[31m b &amp; &lt;')

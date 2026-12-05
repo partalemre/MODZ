@@ -83,7 +83,9 @@ function resultTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const { Box } = ui
   const s = t()
   const hasWork = (a.history?.length ?? 0) > 0
-  const isNowShown = hasWork && (a.status !== 'done' || !a.answer)
+  // A courier's state is its worker's, said on its row (outside-view.tsx); the Claude helper's own "thinking" would
+  // contradict it.
+  const isNowShown = hasWork && a.outside === undefined && (a.status !== 'done' || !a.answer)
   const answers = answersTree(ui, a, { ...ctx, isNowShown })
   if (!isNowShown && answers.length === 0) return null
   const title = a.status === 'running' ? s.saysNow : a.status === 'done' ? s.saysFound : s.saysEnded

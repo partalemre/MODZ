@@ -12,6 +12,8 @@ declare const console: { log: (text: string) => void }
 // and the hub card this mod writes (the hub preview in mods/modz draws that card).
 
 const COLS = 52
+const PANE_COLS = [34, 50, 80]
+const STRIP_COLS = [60, 93, 140]
 const MINUTE = 60 * SECOND
 
 const WORDS = {
@@ -78,12 +80,20 @@ const CALLS = [1, 2, 3].map(n => ({ tool_use_id: `tu-${n}`, tool: 'Agent', input
 for (const lang of ['tr', 'en'] as const) {
   test(`preview: the whole busy session (${lang})`, { plugins: [HUB, PLAN] }, async ($: any, on: any) => {
     await busy($, on, lang)
-    const page = await $.ui.mount({ ...PANE, surface: 'desktop', props: { ...PANE.props, bodyColumns: COLS } })
-    print(`agents-${lang}`, await page.drawn())
-    await page.press({ key: 'open-a5' })
-    print(`agents-open-${lang}`, await page.drawn())
-    const band = await $.ui.mount({ ...BAND, surface: 'desktop', props: { ...BAND.props, bodyColumns: 90 } })
-    print(`strip-${lang}`, await band.drawn(), 90)
+    // Every width shut first, then the card opened once (the pane's own state) and every width again.
+    for (const isOpen of [false, true]) {
+      for (const cols of PANE_COLS) {
+        const page = await $.ui.mount({ ...PANE, surface: 'desktop', props: { ...PANE.props, bodyColumns: cols } })
+        if (isOpen && cols === PANE_COLS[0]) await page.press({ key: 'open-a5' })
+        print(`agents${isOpen ? '-open' : ''}-${lang}-${cols}`, await page.drawn(), cols)
+        await page.unmount()
+      }
+    }
+    for (const cols of STRIP_COLS) {
+      const band = await $.ui.mount({ ...BAND, requestId: `strip-${cols}`, surface: 'desktop', props: { ...BAND.props, bodyColumns: cols } })
+      print(`strip-${lang}-${cols}`, await band.drawn(), cols)
+      await band.unmount()
+    }
     const chat = await $.ui.mount({ plugin: 'savvy-progress', surface: 'desktop', component: 'ToolGroup', requestId: 'g-all', viewport: { columns: 80, rows: 40 }, props: { calls: [...CALLS, ...COURIER_CALLS], isActive: true, isExpanded: false } } as any)
     print(`chat-${lang}`, await chat.drawn(), 70)
     const card = JSON.parse(((await $.command.run({ command: 'read-hub', args: '' } as never)) as { text: string }).text)

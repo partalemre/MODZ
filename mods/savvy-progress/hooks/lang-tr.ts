@@ -128,7 +128,7 @@ export const tr: Strings = {
   aboutLearns: 'Öğreniyor mu',
   aboutLearnsText: written =>
     `bu sohbette hatırlar; başka sohbete kendiliğinden geçmez. Kalan, yazdığı dosyalardır${written > 0 ? ` (${written} dosya)` : ''}.`,
-  rowEnded: { done: 'işini bitirdi', failed: 'işi yarıda kaldı' },
+  rowEnded: { done: 'işini bitirdi', failed: 'başarısız', stopped: 'durduruldu' },
   stripPlan: 'Plan',
   stripPlanDone: total => `${total} adımın hepsi bitti`,
   stripPlanAt: (at, total) => `Adım ${at}/${total}`,
@@ -139,6 +139,7 @@ export const tr: Strings = {
   stripFull: 'doldu',
   stripUsed: n => `%${n} kullanıldı`,
   stripHelpers: n => `${n} yardımcı ajan çalışıyor`,
+  andMore: (first, n) => `${first} ve ${n} iş daha`,
   stripPanel: 'modz',
   stripTeamPress: 'Ekip mesajları',
   stripDays: ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'],

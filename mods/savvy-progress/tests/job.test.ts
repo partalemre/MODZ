@@ -90,6 +90,6 @@ test('a job is named after the request it serves; without one, after its first h
   const two = [run('a', { description: 'Read the tests' }), run('b', { description: 'Read the hooks' })]
   const asked = { agentIds: ['a', 'b'], startedAt: 0, isSealed: false, isHidden: false, asked: 'Compare the two mods' }
   expect(deriveJob({ flow: null, agents: two, job: asked, tasks: [] })?.title).toBe('Compare the two mods')
-  expect(deriveJob({ flow: null, agents: two, job: { ...asked, asked: undefined }, tasks: [] })?.title).toBe('Read the tests +1')
+  expect(deriveJob({ flow: null, agents: two, job: { ...asked, asked: undefined }, tasks: [] })?.title).toBe('Read the tests ve 1 iş daha')
   expect(joinJob(null, 'a', 1, 'Compare the two mods').asked).toBe('Compare the two mods')
 })

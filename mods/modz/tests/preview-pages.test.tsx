@@ -39,6 +39,19 @@ function planState(lang: 'tr' | 'en') {
   return { tasks, tracks }
 }
 
+// Stands for savvy-progress: it recognised the second helper as a courier to ChatGPT (its codex call ran), so the
+// page names that worker, never the "Sol:" prefix.
+const savvyMod = {
+  name: 'savvy-progress',
+  register(on: any) {
+    on('command.run', { command: 'savvy-fill' }, async ($: any, e: any) => {
+      await $.state.set({ plugin: 'savvy-progress', key: 'agents' }, [{ toolUseId: 'a1', outside: { worker: 'chatgpt', task: e.args } }])
+
+      return {}
+    })
+  },
+}
+
 // Stands for plan-steps and checkpoint: each keeps its state and asks the hub for its page.
 const planMod = {
   name: 'plan-steps',
@@ -70,17 +83,20 @@ const checkpoint = {
 }
 
 for (const lang of ['tr', 'en'] as const) {
-  test(`preview: the Plan page under its header (${lang}); the tab says the page`, { timeoutMs: 30_000, plugins: [planMod] }, async ($: any, on: any) => {
+  test(`preview: the Plan page under its header (${lang}); the tab says the page`, { timeoutMs: 30_000, plugins: [planMod, savvyMod] }, async ($: any, on: any) => {
     const world = stubWorld(on, { hasOwnClock: true, env: lang === 'tr' ? { MODZ_LANG: 'tr' } : {} })
     const clock = mock.clock(on, { now: NOW })
     await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
     await $.command.run({ command: 'plan-fill', args: JSON.stringify(planState(lang)) })
+    await $.command.run({ command: 'savvy-fill', args: (HELPERS[lang][1] ?? '').replace(/^Sol:\s*/, '') })
     await clock.advance(1)
     expect(world.titles.modz).toBe('modz · Plan')
     for (const cols of [34, 50, 80]) {
       const ui = await $.ui.mount({ ...pane(cols), surface: 'desktop' })
       const tree = await ui.drawn()
       expect(await ui.find({ key: 'modz-home' })).toBeDefined()
+      expect(JSON.stringify(tree)).toContain('↗ ChatGPT')
+      expect(JSON.stringify(tree)).not.toContain('Sol:')
       for (const theme of ['dark', 'light']) console.log(`@@TREE@@page-plan-${lang}-${cols}-${theme}@@` + JSON.stringify({ type: 'Box', props: { width: cols, flexDirection: 'column' }, children: [tree] }))
       await ui.unmount()
     }

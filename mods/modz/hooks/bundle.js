@@ -5766,7 +5766,7 @@ const en = {
   aboutLogText: "on your computer, in this file",
   aboutLearns: "Does it learn",
   aboutLearnsText: (written) => `it remembers within this chat; nothing reaches other chats by itself. What stays is the files it wrote${written > 0 ? ` (${written})` : ""}.`,
-  rowEnded: { done: "finished", failed: "did not finish" },
+  rowEnded: { done: "finished", failed: "failed", stopped: "stopped" },
   stripPlan: "Plan",
   stripPlanDone: (total) => `all ${plural$4(total, "step", "steps")} done`,
   stripPlanAt: (at, total) => `Step ${at} of ${total}`,
@@ -5777,6 +5777,7 @@ const en = {
   stripFull: "used up",
   stripUsed: (n) => `${n}% used`,
   stripHelpers: (n) => `${plural$4(n, "helper agent", "helper agents")} working`,
+  andMore: (first, n) => `${first} and ${plural$4(n, "more task", "more tasks")}`,
   stripPanel: "modz",
   stripTeamPress: "Team messages",
   stripDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
@@ -5948,7 +5949,7 @@ const ru = {
   aboutLogText: "на вашем компьютере, в этом файле",
   aboutLearns: "Учится ли он",
   aboutLearnsText: (written) => `помнит в этом чате; в другие чаты само ничего не переходит. Остаются его файлы${written > 0 ? ` (${written})` : ""}.`,
-  rowEnded: { done: "закончил", failed: "не закончил" },
+  rowEnded: { done: "закончил", failed: "не справился", stopped: "остановлен" },
   stripPlan: "План",
   stripPlanDone: (total) => `все шаги готовы (${total})`,
   stripPlanAt: (at, total) => `Шаг ${at} из ${total}`,
@@ -5959,6 +5960,7 @@ const ru = {
   stripFull: "исчерпан",
   stripUsed: (n) => `использовано ${n}%`,
   stripHelpers: (n) => `помощников за работой: ${n}`,
+  andMore: (first, n) => `${first} и ещё задач: ${n}`,
   stripPanel: "modz",
   stripTeamPress: "Сообщения команды",
   stripDays: ["вс", "пн", "вт", "ср", "чт", "пт", "сб"],
@@ -6149,7 +6151,7 @@ const tr = {
   aboutLogText: "bilgisayarında, bu dosyada",
   aboutLearns: "Öğreniyor mu",
   aboutLearnsText: (written) => `bu sohbette hatırlar; başka sohbete kendiliğinden geçmez. Kalan, yazdığı dosyalardır${written > 0 ? ` (${written} dosya)` : ""}.`,
-  rowEnded: { done: "işini bitirdi", failed: "işi yarıda kaldı" },
+  rowEnded: { done: "işini bitirdi", failed: "başarısız", stopped: "durduruldu" },
   stripPlan: "Plan",
   stripPlanDone: (total) => `${total} adımın hepsi bitti`,
   stripPlanAt: (at, total) => `Adım ${at}/${total}`,
@@ -6160,6 +6162,7 @@ const tr = {
   stripFull: "doldu",
   stripUsed: (n) => `%${n} kullanıldı`,
   stripHelpers: (n) => `${n} yardımcı ajan çalışıyor`,
+  andMore: (first, n) => `${first} ve ${n} iş daha`,
   stripPanel: "modz",
   stripTeamPress: "Ekip mesajları",
   stripDays: ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"],
@@ -6916,9 +6919,11 @@ function headTree(ui, view) {
     rowGap: view.layout.isDesktop ? 1 : 0
   }, h(Box, {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "flex-start",
-    columnGap: 2
+    columnGap: 2,
+    rowGap: 1
   }, h(Box, {
     flexShrink: 1
   }, h(Text, {
@@ -7597,7 +7602,7 @@ function resultTree(ui, a, ctx) {
   const { Box } = ui;
   const s = t();
   const hasWork = (a.history?.length ?? 0) > 0;
-  const isNowShown = hasWork && (a.status !== "done" || !a.answer);
+  const isNowShown = hasWork && a.outside === undefined && (a.status !== "done" || !a.answer);
   const answers = answersTree(ui, a, { ...ctx, isNowShown });
   if (!isNowShown && answers.length === 0)
     return null;

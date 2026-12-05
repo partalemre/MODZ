@@ -62,12 +62,13 @@ const LABEL_MIN = 40
 const COST_MIN = 0.005
 
 // A courier's line names its outside worker first, and says so when the worker may be waiting on the person:
-// the hub's value beside a line is too short for either. The task is what gets cut, never the badge or the state.
+// the hub's value beside a line is too short for either. The state is its short form (what to do about it is the
+// Agents page's), so the line has one colon; the task is what gets cut, never the badge or the state.
 const lineLabel = (a: AgentRun): string => {
   const task = (isMain(a) && a.lastPlain) || a.description || a.type
   const view = outsideWords(a, t())
   if (view === undefined) return clip(task, LABEL_MAX)
-  const head = view.tone === 'wait' ? `↗ ${view.badge} · ${view.state}: ` : `↗ ${view.badge}: `
+  const head = view.tone === 'wait' ? `↗ ${view.badge} · ${view.short}: ` : `↗ ${view.badge}: `
   return `${head}${clip(task, Math.max(LABEL_MIN, LABEL_MAX - head.length))}`
 }
 

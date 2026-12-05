@@ -19,7 +19,7 @@ for (const surface of SURFACES) {
     const ui = await mount($)
     await shows(ui, '3 yardımcı ajanın hepsi çalışıyor')
     if (surface === 'terminal') await shows(ui, '—')
-    await shows(ui, 'Research competitors +2')
+    await shows(ui, 'Research competitors ve 2 iş daha')
     expect(await ui.find({ type: 'Text', text: /%0\b/ })).toBeUndefined()
     // The state already counts the agents: no second count beside the button, whose label stays the same.
     expect(await ui.find({ key: 'savvy-agents-count' })).toBeUndefined()

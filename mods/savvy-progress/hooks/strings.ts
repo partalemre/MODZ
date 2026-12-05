@@ -178,7 +178,7 @@ export type Strings = {
   aboutLogText: string
   aboutLearns: string
   aboutLearnsText: (written: number) => string
-  rowEnded: { done: string; failed: string }
+  rowEnded: { done: string; failed: string; stopped: string }
   /** The strip's plan and plan-window chips, and what the resting crab is said to do. */
   stripPlan: string
   stripPlanDone: (total: number) => string
@@ -195,6 +195,8 @@ export type Strings = {
   stripUsed: (percent: number) => string
   /** Helper agents at work, beside the working time. */
   stripHelpers: (n: number) => string
+  /** The band's title with several helpers: the first one's task, and how many more tasks there are. */
+  andMore: (first: string, n: number) => string
   /** The strip's way to the modz panel: one label whether the panel is open or not. */
   stripPanel: string
   /** The teammate chip's press: opens the team room. */

@@ -101,7 +101,7 @@ const en = {
   aboutLogText: "on your computer, in this file",
   aboutLearns: "Does it learn",
   aboutLearnsText: (written) => `it remembers within this chat; nothing reaches other chats by itself. What stays is the files it wrote${written > 0 ? ` (${written})` : ""}.`,
-  rowEnded: { done: "finished", failed: "did not finish" },
+  rowEnded: { done: "finished", failed: "failed", stopped: "stopped" },
   stripPlan: "Plan",
   stripPlanDone: (total) => `all ${plural(total, "step", "steps")} done`,
   stripPlanAt: (at, total) => `Step ${at} of ${total}`,
@@ -112,6 +112,7 @@ const en = {
   stripFull: "used up",
   stripUsed: (n) => `${n}% used`,
   stripHelpers: (n) => `${plural(n, "helper agent", "helper agents")} working`,
+  andMore: (first, n) => `${first} and ${plural(n, "more task", "more tasks")}`,
   stripPanel: "modz",
   stripTeamPress: "Team messages",
   stripDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
@@ -283,7 +284,7 @@ const ru = {
   aboutLogText: "на вашем компьютере, в этом файле",
   aboutLearns: "Учится ли он",
   aboutLearnsText: (written) => `помнит в этом чате; в другие чаты само ничего не переходит. Остаются его файлы${written > 0 ? ` (${written})` : ""}.`,
-  rowEnded: { done: "закончил", failed: "не закончил" },
+  rowEnded: { done: "закончил", failed: "не справился", stopped: "остановлен" },
   stripPlan: "План",
   stripPlanDone: (total) => `все шаги готовы (${total})`,
   stripPlanAt: (at, total) => `Шаг ${at} из ${total}`,
@@ -294,6 +295,7 @@ const ru = {
   stripFull: "исчерпан",
   stripUsed: (n) => `использовано ${n}%`,
   stripHelpers: (n) => `помощников за работой: ${n}`,
+  andMore: (first, n) => `${first} и ещё задач: ${n}`,
   stripPanel: "modz",
   stripTeamPress: "Сообщения команды",
   stripDays: ["вс", "пн", "вт", "ср", "чт", "пт", "сб"],
@@ -484,7 +486,7 @@ const tr = {
   aboutLogText: "bilgisayarında, bu dosyada",
   aboutLearns: "Öğreniyor mu",
   aboutLearnsText: (written) => `bu sohbette hatırlar; başka sohbete kendiliğinden geçmez. Kalan, yazdığı dosyalardır${written > 0 ? ` (${written} dosya)` : ""}.`,
-  rowEnded: { done: "işini bitirdi", failed: "işi yarıda kaldı" },
+  rowEnded: { done: "işini bitirdi", failed: "başarısız", stopped: "durduruldu" },
   stripPlan: "Plan",
   stripPlanDone: (total) => `${total} adımın hepsi bitti`,
   stripPlanAt: (at, total) => `Adım ${at}/${total}`,
@@ -495,6 +497,7 @@ const tr = {
   stripFull: "doldu",
   stripUsed: (n) => `%${n} kullanıldı`,
   stripHelpers: (n) => `${n} yardımcı ajan çalışıyor`,
+  andMore: (first, n) => `${first} ve ${n} iş daha`,
   stripPanel: "modz",
   stripTeamPress: "Ekip mesajları",
   stripDays: ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"],
@@ -2589,7 +2592,7 @@ const agentsTitle = (list, asked) => {
     return asked;
   const first = list[0];
   const name = first ? first.description || first.type : t().agents;
-  return list.length > 1 ? `${name} +${list.length - 1}` : name;
+  return list.length > 1 ? t().andMore(name, list.length - 1) : name;
 };
 const reportLabel = (f, running) => {
   const s = t();
@@ -2746,7 +2749,7 @@ const lineLabel = (a) => {
   const view = outsideWords(a, t());
   if (view === undefined)
     return clip$2(task, LABEL_MAX);
-  const head = view.tone === "wait" ? `↗ ${view.badge} · ${view.state}: ` : `↗ ${view.badge}: `;
+  const head = view.tone === "wait" ? `↗ ${view.badge} · ${view.short}: ` : `↗ ${view.badge}: `;
   return `${head}${clip$2(task, Math.max(LABEL_MIN, LABEL_MAX - head.length))}`;
 };
 const hubLiveOf = (agents) => {
@@ -4982,9 +4985,11 @@ function headTree(ui, view) {
     rowGap: view.layout.isDesktop ? 1 : 0
   }, h(Box, {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
     alignItems: "flex-start",
-    columnGap: 2
+    columnGap: 2,
+    rowGap: 1
   }, h(Box, {
     flexShrink: 1
   }, h(Text, {
@@ -5646,7 +5651,7 @@ function resultTree(ui, a, ctx) {
   const { Box } = ui;
   const s = t();
   const hasWork = (a.history?.length ?? 0) > 0;
-  const isNowShown = hasWork && (a.status !== "done" || !a.answer);
+  const isNowShown = hasWork && a.outside === undefined && (a.status !== "done" || !a.answer);
   const answers = answersTree(ui, a, { ...ctx, isNowShown });
   if (!isNowShown && answers.length === 0)
     return null;
@@ -6415,7 +6420,9 @@ function resultOf(run) {
     return run.answer ? firstSentences(run.answer) : t().rowEnded.done;
   if (run.status !== "failed")
     return "";
-  const reason = run.endReason === "aborted" ? t().aborted : CODE_WORD.test(run.endReason ?? "") ? "" : run.endReason;
+  if (run.endReason === "aborted")
+    return t().rowEnded.stopped;
+  const reason = CODE_WORD.test(run.endReason ?? "") ? "" : run.endReason;
   return reason ? `${t().rowEnded.failed}: ${reason}` : t().rowEnded.failed;
 }
 function crabAt(run, stand) {
@@ -6432,7 +6439,8 @@ function crabPic(run) {
   const isNew = (run.history ?? []).length <= 1;
   const stand = isAtWork ? { thought: thoughtOf(kind), kind, arrival: isNew ? "born" : "hop" } : { thought: "", arrival: "" };
   const body = `<g class="who"><rect width="${CRAB.w}" height="${CRAB.h}" fill="transparent"/>${crabAt(run, stand)}</g>`;
-  const said = isAtWork ? t().rowDoing[kind] : run.status === "failed" ? t().rowEnded.failed : t().rowEnded.done;
+  const ended = run.status !== "failed" ? t().rowEnded.done : run.endReason === "aborted" ? t().rowEnded.stopped : t().rowEnded.failed;
+  const said = isAtWork ? t().rowDoing[kind] : ended;
   return { source: paneSvg(CRAB.w, CRAB.h, SCENE_CSS + ROW_CSS + body), alt: `${lookOf(run).name} · ${said}`, width: CRAB.w, height: CRAB.h };
 }
 function agentCard(run, opts = {}) {

@@ -96,7 +96,7 @@ export const ru: Strings = {
   aboutLearns: 'Учится ли он',
   aboutLearnsText: written =>
     `помнит в этом чате; в другие чаты само ничего не переходит. Остаются его файлы${written > 0 ? ` (${written})` : ''}.`,
-  rowEnded: { done: 'закончил', failed: 'не закончил' },
+  rowEnded: { done: 'закончил', failed: 'не справился', stopped: 'остановлен' },
   stripPlan: 'План',
   stripPlanDone: total => `все шаги готовы (${total})`,
   stripPlanAt: (at, total) => `Шаг ${at} из ${total}`,
@@ -107,6 +107,7 @@ export const ru: Strings = {
   stripFull: 'исчерпан',
   stripUsed: n => `использовано ${n}%`,
   stripHelpers: n => `помощников за работой: ${n}`,
+  andMore: (first, n) => `${first} и ещё задач: ${n}`,
   stripPanel: 'modz',
   stripTeamPress: 'Сообщения команды',
   stripDays: ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'],

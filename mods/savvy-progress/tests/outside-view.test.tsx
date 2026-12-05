@@ -53,7 +53,7 @@ test('the hub’s running lines lead with the worker, and say when it may be wai
   await busy($, on, 'en')
   const card = JSON.parse((await $.command.run({ command: 'read-hub', args: '' } as never) as { text: string }).text)
   const labels = (card.live?.lines ?? []).map((line: any) => line.label)
-  expect(labels).toContain(`↗ Gemini · may be waiting for your permission, or running one long command: look at the Antigravity window: ${TASKS[1]}`)
+  expect(labels).toContain(`↗ Gemini · may be waiting: ${TASKS[1]}`)
   expect(card.detail).toContain('helper agent')
 })
 

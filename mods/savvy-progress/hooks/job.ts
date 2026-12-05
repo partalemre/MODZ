@@ -77,7 +77,8 @@ const agentsTitle = (list: AgentRun[], asked?: string): string => {
   if (asked) return asked
   const first = list[0]
   const name = first ? first.description || first.type : t().agents
-  return list.length > 1 ? `${name} +${list.length - 1}` : name
+  // The other helpers in words, never a bare "+4": the status under the title counts them all by state.
+  return list.length > 1 ? t().andMore(name, list.length - 1) : name
 }
 
 const reportLabel = (f: Flow, running: number): string => {

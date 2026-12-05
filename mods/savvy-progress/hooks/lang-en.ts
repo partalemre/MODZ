@@ -98,7 +98,7 @@ export const en: Strings = {
   aboutLearns: 'Does it learn',
   aboutLearnsText: written =>
     `it remembers within this chat; nothing reaches other chats by itself. What stays is the files it wrote${written > 0 ? ` (${written})` : ''}.`,
-  rowEnded: { done: 'finished', failed: 'did not finish' },
+  rowEnded: { done: 'finished', failed: 'failed', stopped: 'stopped' },
   stripPlan: 'Plan',
   stripPlanDone: total => `all ${plural(total, 'step', 'steps')} done`,
   stripPlanAt: (at, total) => `Step ${at} of ${total}`,
@@ -109,6 +109,7 @@ export const en: Strings = {
   stripFull: 'used up',
   stripUsed: n => `${n}% used`,
   stripHelpers: n => `${plural(n, 'helper agent', 'helper agents')} working`,
+  andMore: (first, n) => `${first} and ${plural(n, 'more task', 'more tasks')}`,
   stripPanel: 'modz',
   stripTeamPress: 'Team messages',
   stripDays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],

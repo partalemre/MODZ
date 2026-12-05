@@ -71,11 +71,14 @@ export function titleOf(entry: CheckpointEntry, meta: MetaMap): { title: string;
 }
 
 // What a row says: the prompt leads, since every row's kind ("Turn 12") reads alike; the kind goes dim beneath. A
-// point with no prompt keeps its kind as the title rather than a blank one.
+// point with no prompt keeps its kind as the title rather than a blank one, and a safety point keeps "Before undo"
+// first: that is what tells it apart, and its prompt alone would read as an ordinary turn.
 export function rowWords(entry: CheckpointEntry, meta: MetaMap): { lead: string; kind: string | null } {
   const { title, label } = titleOf(entry, meta)
+  const isBare = label.trim() === ''
+  if (isBare || title === words().beforeUndo) return { lead: title, kind: isBare ? null : label }
 
-  return label.trim() === '' ? { lead: title, kind: null } : { lead: label, kind: title }
+  return { lead: label, kind: title }
 }
 
 export const headerMeta = (view: CheckpointView, now: number): string =>

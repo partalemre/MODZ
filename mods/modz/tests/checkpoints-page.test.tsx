@@ -17,7 +17,9 @@ const checkpoint = {
       const entry = { ref: 'refs/checkpoints/k/s/1', commit: 'c1', at: 1_000, label: 'fix login' }
       // A point with no words of its own (its turn's request was empty).
       const bare = { ref: 'refs/checkpoints/k/s/0', commit: 'c0', at: 500, label: '' }
-      await $.state.set({ plugin: 'checkpoint', key: 'view' }, { entries: [entry, bare], status: null, isBusy: false, pending: null })
+      // The point taken before an undo, which keeps its kind first.
+      const safety = { ref: 'refs/checkpoints/k/s/2', commit: 'c2', at: 1_500, label: 'geri almadan önce: add tests' }
+      await $.state.set({ plugin: 'checkpoint', key: 'view' }, { entries: [safety, entry, bare], status: null, isBusy: false, pending: null })
       await $.state.set({ plugin: 'checkpoint', key: 'meta' }, { [entry.ref]: { turn: 3 } })
 
       return {}
@@ -75,6 +77,10 @@ for (const surface of ['desktop', 'terminal'] as const) {
     expect(texts.indexOf('Tur 3')).toBeGreaterThan(texts.indexOf('fix login'))
     // With no words of its own, the row keeps the generic name rather than a blank title.
     expect(titles).toContain('Geri dönüş noktası')
+    // A safety point leads with what it is; its words follow, dim.
+    expect(titles).toContain('Geri almadan önce')
+    expect(titles).not.toContain('add tests')
+    expect(texts.indexOf('add tests')).toBeGreaterThan(texts.indexOf('Geri almadan önce'))
     // The button's label is the same on every draw.
     expect((await ui.find({ key: `cp-undo-${REF}` }))?.props.label).toBe('Geri al')
   })

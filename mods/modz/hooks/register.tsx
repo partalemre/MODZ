@@ -144,7 +144,7 @@ function startHooks(on: On, options: Options): void {
     // The interface language (kit/lang.ts). Spelled out: the engine admits an env read by a literal name only.
     setLang(await $.env.get('MODZ_LANG').catch(() => undefined))
     const started = await next(e)
-    void noteEngineUp($)
+    await noteEngineUp($)
     const saved = layoutOf(await $.store.get(LAYOUT_KEY).catch(() => undefined))
     await update($, layoutAtom, () => saved)
     await $.state.set(ON, true)

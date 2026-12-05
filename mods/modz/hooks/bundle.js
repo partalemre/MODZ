@@ -12441,38 +12441,43 @@ function wirePlainRows(on, options) {
   }).catch(($, e, next) => next(e));
 }
 
-const KEPT = 200;
-const lines = [];
-let file;
+const KEPT = 300;
+const KEY_MAX = 48;
+const ID_SHOWN = 8;
+const FILE = "modz-presses.log";
+const waiting = [];
 const nowOf = ($) => $.clock.now().catch(() => Date.now());
 const stamp = (ms) => new Date(ms).toISOString();
 async function fileOf($) {
   const disk = diskOf($);
   const dir = await disk.env.configDir().catch(() => {
     return;
-  }) ?? `${await homeOf$1(disk)}/.claude`;
-  const id = await $.session.id().catch(() => {
-    return;
-  });
-  return id === undefined ? undefined : `${dir}/modz-presses/${id}.log`;
+  }) ?? await homeOf$1(disk).then((home) => home === undefined ? undefined : `${home}/.claude`);
+  return dir === undefined ? undefined : `${dir}/${FILE}`;
 }
-async function note($, line) {
-  lines.push(line);
-  if (lines.length > KEPT)
-    lines.splice(0, lines.length - KEPT);
-  file ??= fileOf($);
-  const path = await file;
-  if (path !== undefined)
-    await $.fs.write(path, `${lines.join(`
+async function flush($) {
+  const path = await fileOf($);
+  if (path === undefined || waiting.length === 0)
+    return;
+  const id = (await $.session.id().catch(() => "")).slice(0, ID_SHOWN);
+  const fresh = waiting.splice(0).map((line) => `${line} #${id}`);
+  const kept = (await $.fs.read(path).catch(() => "")).split(`
+`).filter(Boolean);
+  await $.fs.write(path, `${[...kept, ...fresh].slice(-KEPT).join(`
 `)}
 `);
 }
 const quiet = ($) => (cause) => $.ui.log(`modz: the press record could not be written: ${String(cause)}`, { to: "debug" });
-const noteEngineUp = async ($) => note($, `${stamp(await nowOf($))} engine up`).catch(quiet($));
+const noteEngineUp = async ($) => {
+  waiting.push(`${stamp(await nowOf($))} engine up`);
+};
 function wirePressLog(on) {
   on("ui.press", { plugin: "*" }, async ($, e, next) => {
     const at = await nowOf($);
-    const line = (end) => note($, `${stamp(at)} ${e.plugin} ${e.element} @${e.component} ${end}`).catch(quiet($));
+    const line = (end) => {
+      waiting.push(`${stamp(at)} ${e.plugin} ${e.element.slice(0, KEY_MAX)} @${e.component} ${end}`);
+      return flush($).catch(quiet($));
+    };
     try {
       const pressed = await next(e);
       line(`ok ${await nowOf($) - at}ms`);
@@ -12635,7 +12640,7 @@ function startHooks(on, options) {
       return;
     }));
     const started = await next(e);
-    noteEngineUp($);
+    await noteEngineUp($);
     const saved = layoutOf$1(await $.store.get(LAYOUT_KEY).catch(() => {
       return;
     }));

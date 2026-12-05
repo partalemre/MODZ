@@ -189,6 +189,7 @@ function afterBodies(text, from, delimiters) {
   }
   return at;
 }
+const isCommentAt = (text, at) => text[at] === "#" && (at === 0 || /[\s;&|(]/.test(text[at - 1] ?? ""));
 function step(text, i, stack) {
   const c = text[i];
   const top = stack[stack.length - 1];
@@ -217,6 +218,10 @@ function segments(command) {
     const heredoc = top === "'" || top === '"' ? null : heredocAt(command, i);
     if (c === "\\" && top !== "'") {
       i += 1;
+    } else if (top !== "'" && top !== '"' && top !== "`" && isCommentAt(command, i)) {
+      const newline = command.indexOf(`
+`, i);
+      i = (newline === -1 ? command.length : newline) - 1;
     } else if (c === `
 ` && pending.length > 0 && top !== "'" && top !== '"') {
       const end = afterBodies(command, i + 1, pending.splice(0));
@@ -296,6 +301,8 @@ const UNKNOWN_DIR = /[$`]|^-(?:\/|$)/;
 function words$1(segment) {
   const found = [];
   for (const match of segment.matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+)/g)) {
+    if (match[3]?.startsWith("#"))
+      break;
     found.push(match[1] ?? match[2] ?? match[3] ?? "");
   }
   return found;
@@ -352,7 +359,7 @@ function gitSteps(command) {
   const scopes = [];
   let dir = null;
   for (const segment of segments(command)) {
-    const text = segment.trim();
+    const text = segment.replace(/\\\n/g, " ").trim();
     const opens = /^[({\s]*/.exec(text)?.[0] ?? "";
     const body = text.slice(opens.length);
     const trailing = /[)}\s]*$/.exec(body)?.[0] ?? "";

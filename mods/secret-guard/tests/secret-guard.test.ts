@@ -76,6 +76,15 @@ test('git commands are read for add and commit steps', () => {
   // Paths after the message commit what the work tree holds there, staged or not.
   expect(gitSteps('git commit -m "fix: a b" src/a.ts -- lib')).toEqual([{ kind: 'commit', cwd: null, isAll: false, paths: ['src/a.ts', 'lib'] }])
   expect(gitSteps('git commit -am wip --author me')).toEqual([{ kind: 'commit', cwd: null, isAll: true, paths: [] }])
+  // A backslash at a line's end joins it to the next: the git there is still read.
+  expect(gitSteps('git add a && \\\n git push').map(step => step.kind)).toEqual(['add', 'push'])
+  expect(gitSteps('npm test && \\\ngit commit -am wip').map(step => step.kind)).toEqual(['commit'])
+  // A comment's apostrophe or quote opens nothing: the lines after it are still commands.
+  expect(gitSteps("# don't push yet\ngit add a && git commit -m x").map(step => step.kind)).toEqual(['add', 'commit'])
+  expect(gitSteps("npm test # it's slow\ngit push").map(step => step.kind)).toEqual(['push'])
+  expect(gitSteps('echo hi # a "quote\ngit push').map(step => step.kind)).toEqual(['push'])
+  expect(gitSteps("git commit -m x a.ts # it's done")).toEqual([{ kind: 'commit', cwd: null, isAll: false, paths: ['a.ts'] }])
+  expect(gitSteps('echo a#b; git push').map(step => step.kind)).toEqual(['push'])
   expect(isEnvFile('.env')).toBe(true)
   expect(isEnvFile('config/.env.local')).toBe(true)
   expect(isEnvFile('.env.example')).toBe(false)

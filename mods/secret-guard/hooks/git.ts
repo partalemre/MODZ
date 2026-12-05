@@ -35,6 +35,7 @@ const UNKNOWN_DIR = /[$`]|^-(?:\/|$)/
 export function words(segment: string): string[] {
   const found: string[] = []
   for (const match of segment.matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+)/g)) {
+    if (match[3]?.startsWith('#')) break // a comment to the line's end
     found.push(match[1] ?? match[2] ?? match[3] ?? '')
   }
 
@@ -92,7 +93,8 @@ export function gitSteps(command: string): GitStep[] {
   const scopes: (string | null)[] = [] // where to go back to when a ( subshell ) closes
   let dir: string | null = null
   for (const segment of segments(command)) {
-    const text = segment.trim()
+    // A backslash before a newline joins the two lines into one command.
+    const text = segment.replace(/\\\n/g, ' ').trim()
     const opens = /^[({\s]*/.exec(text)?.[0] ?? ''
     const body = text.slice(opens.length)
     const trailing = /[)}\s]*$/.exec(body)?.[0] ?? ''

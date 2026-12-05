@@ -29,6 +29,9 @@ function afterBodies(text: string, from: number, delimiters: string[]): number {
   return at
 }
 
+// A `#` that starts a word starts a comment to the line's end; an apostrophe or quote in it opens nothing.
+const isCommentAt = (text: string, at: number): boolean => text[at] === '#' && (at === 0 || /[\s;&|(]/.test(text[at - 1] ?? ''))
+
 /** Where the scan goes on after the character at `i`, which may open or close a quote or substitution. */
 function step(text: string, i: number, stack: string[]): number {
   const c = text[i]
@@ -58,6 +61,9 @@ export function segments(command: string): string[] {
     const heredoc = top === "'" || top === '"' ? null : heredocAt(command, i)
     if (c === '\\' && top !== "'") {
       i += 1
+    } else if (top !== "'" && top !== '"' && top !== '`' && isCommentAt(command, i)) {
+      const newline = command.indexOf('\n', i)
+      i = (newline === -1 ? command.length : newline) - 1
     } else if (c === '\n' && pending.length > 0 && top !== "'" && top !== '"') {
       const end = afterBodies(command, i + 1, pending.splice(0))
       if (stack.length === 0) {

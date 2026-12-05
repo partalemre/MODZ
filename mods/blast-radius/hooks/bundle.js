@@ -1267,7 +1267,8 @@ function classifyLine(command, startDir, depth) {
     return ctx.found;
   const scopes = [];
   const vars = new Map;
-  for (const raw of splitCommands(command)) {
+  for (const joined of splitCommands(command)) {
+    const raw = joined.replace(/\\\n/g, " ");
     readAssignments(raw, vars);
     const opens = raw.match(/^\s*\(+/)?.[0].trim().length ?? 0;
     const tail = raw.replace(/(?:\s*(?:\d*>>?|&>>?|<)\s*\S+|\s*&)+\s*$/, "");

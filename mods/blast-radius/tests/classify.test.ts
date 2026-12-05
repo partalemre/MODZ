@@ -37,6 +37,11 @@ test('a quoted $( heredoc ) holding quotes of its own does not hide the lines af
   expect(classifyAll(apostrophe).map(risk => risk.kind)).toEqual(['rm'])
 })
 
+test('a backslash at a line end joins the lines: the command on the next one is read', () => {
+  expect(classify('ls && \\\n  rm -rf build')).toMatchObject({ kind: 'rm', targets: ['build'] })
+  expect(classify('rm -rf \\\n build')).toMatchObject({ kind: 'rm', targets: ['build'] })
+})
+
 test('a shell started with -c -- or su -c is read too', () => {
   expect(classify('bash -c -- "rm -rf build"')).toMatchObject({ kind: 'rm', targets: ['build'] })
   expect(classify('su -c "rm -rf build"')).toMatchObject({ kind: 'rm', targets: ['build'] })

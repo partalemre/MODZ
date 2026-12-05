@@ -95,7 +95,8 @@ function classifyLine(command: string, startDir: string | null, depth: number): 
   if (depth > MAX_DEPTH) return ctx.found
   const scopes: (string | null)[] = [] // dir to restore when a ( subshell ) closes
   const vars = new Map<string, string>()
-  for (const raw of splitCommands(command)) {
+  for (const joined of splitCommands(command)) {
+    const raw = joined.replace(/\\\n/g, ' ') // a backslash before a newline joins the two lines into one command
     readAssignments(raw, vars)
     const opens = raw.match(/^\s*\(+/)?.[0].trim().length ?? 0
     // Trailing redirects and & don't hide a closing ) : `(cd sub && make) > log`.

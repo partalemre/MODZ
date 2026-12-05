@@ -7,6 +7,8 @@ const DAY = 86400000
 const MAX_RUNS = 16
 const TIP_DELAY_MS = 180
 const NARROW = '(max-width: 900px)'
+// "5 min ago" and the live marks move with the clock, not only with the data: the page draws again each minute.
+const TICK_MS = 60000
 const MARKS = {
   completed: '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6.5 5 9l4.5-6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   in_progress: '<svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="3" fill="currentColor"/></svg>',
@@ -45,7 +47,10 @@ const parentOf = p => (p.name.includes('/') ? '' : p.root.split('/').slice(-2, -
 
 let selected = decodeURIComponent(location.hash.slice(1))
 let drawnAt = null
-const projects = () => window.BOARD?.projects ?? []
+// window.BOARD as of now: live marks past their time taken off (live.js).
+let board = null
+let rowsHtml = '', detailHtml = ''
+const projects = () => board?.projects ?? []
 const current = () => projects().find(p => p.root === selected) ?? projects()[0]
 
 function rowTip(p) {
@@ -70,8 +75,13 @@ function drawList() {
   const within = (from, to) => all.filter(p => now - lastMs(p) >= from && now - lastMs(p) < to)
   const groups = [[s.week, within(-Infinity, 7 * DAY)], [s.month, within(7 * DAY, 30 * DAY)], [s.older, within(30 * DAY, Infinity)]]
   const focused = document.activeElement?.dataset?.root
-  $('rows').innerHTML = groups.filter(([, rows]) => rows.length).map(([label, rows]) => `<h2 class="group">${label}</h2>${rows.map(rowHtml).join('')}`).join('')
-  if (focused) [...document.querySelectorAll('.row')].find(r => r.dataset.root === focused)?.focus()
+  const html = groups.filter(([, rows]) => rows.length).map(([label, rows]) => `<h2 class="group">${label}</h2>${rows.map(rowHtml).join('')}`).join('')
+  // Unchanged rows are left as they are, so a timed draw keeps hover, focus and a selection.
+  if (html !== rowsHtml) {
+    rowsHtml = html
+    $('rows').innerHTML = html
+    if (focused) [...document.querySelectorAll('.row')].find(r => r.dataset.root === focused)?.focus()
+  }
   drawHeads()
   const live = all.filter(p => p.isLive).length, missing = all.filter(p => p.percent.value === null).length
   $('title').textContent = document.title = s.title
@@ -167,11 +177,15 @@ function agentsHtml(p) {
 }
 function drawDetail() {
   const p = current(), box = $('detail')
-  if (!p) { box.innerHTML = ''; return }
+  const html = p ? `<h2 class="d-name">${p.isLive ? '<span class="live-dot"></span>' : ''}${esc(p.name)}</h2><p class="d-path">${esc(p.root)}</p>
+    ${progressHtml(p)}${stoppedHtml(p)}${chatsHtml(p)}${plansHtml(p)}${tokensHtml(p)}${agentsHtml(p)}` : ''
+  if (html === detailHtml) return
+  detailHtml = html
   const open = new Set([...box.querySelectorAll('details[open] summary')].map(x => x.dataset.plan)), top = box.scrollTop
-  box.innerHTML = `<h2 class="d-name">${p.isLive ? '<span class="live-dot"></span>' : ''}${esc(p.name)}</h2><p class="d-path">${esc(p.root)}</p>
-    ${progressHtml(p)}${stoppedHtml(p)}${chatsHtml(p)}${plansHtml(p)}${tokensHtml(p)}${agentsHtml(p)}`
+  const focused = document.activeElement?.closest?.('#detail summary')?.dataset.plan
+  box.innerHTML = html
   for (const d of box.querySelectorAll('details')) if (open.has(d.querySelector('summary').dataset.plan)) d.open = true
+  if (focused !== undefined) [...box.querySelectorAll('summary')].find(x => x.dataset.plan === focused)?.focus()
   box.scrollTop = top
 }
 function select(root) {
@@ -202,13 +216,19 @@ document.addEventListener('mousemove', e => {
   if (t) tipTimer = setTimeout(() => { $('tip').innerHTML = t.dataset.tip; $('tip').hidden = false; placeTip(e) }, TIP_DELAY_MS)
 })
 
-// data.js calls this on every re-read; a redraw only when the snapshot moved keeps focus and open plans still.
+function draw() {
+  board = boardNow(window.BOARD, Date.now())
+  drawList(); drawDetail()
+}
+// data.js calls this on every re-read; only a snapshot that moved is drawn at once, the clock does the rest.
 window.onBoard = () => {
   if (!window.BOARD_WORDS || window.BOARD?.at === drawnAt) return
   drawnAt = window.BOARD?.at
-  drawList(); drawDetail()
+  draw()
 }
 window.onBoard()
+// Text being selected is left alone until it is let go.
+setInterval(() => { if (window.BOARD_WORDS && window.BOARD && !getSelection()?.toString()) draw() }, TICK_MS)
 setInterval(() => {
   const next = document.createElement('script')
   next.src = `data.js?t=${Date.now()}`

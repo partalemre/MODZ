@@ -21,7 +21,13 @@ from desk import Desk, Engine, VIEWPORT, walk  # noqa: E402
 URL = 'https://github.com/acme/shop/pull/7'
 TURN_WAIT_S = 30
 COMMAND = 'gh pr create --fill'
+# The card stands under its PR's latest call, keyed by the call's own tool_use_id, so the driver's second hook
+# writes the id the engine gave its call to a file and the check draws the group with that id.
 DRIVER = '''export const register = on => {
+  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
+    await $.process.run(['sh', '-c', 'printf %s "$1" > "$2"', 'sh', String(e.tool_use_id), ID_FILE])
+    return next(e)
+  })
   on('session.start', async ($, e, next) => {
     const result = await next(e)
     $.command.register({ name: 'desk-open-pr', description: 'pr-card desk check' })
@@ -69,7 +75,7 @@ def wait(pred, secs):
 
 
 def driver(folder):
-    """The plugin whose one command makes the Bash call, as the model would."""
+    """The plugin whose one command makes the Bash call, as the model would, and notes the call's id."""
     root = os.path.join(folder, 'driver')
     os.makedirs(os.path.join(root, '.claude-plugin'))
     os.makedirs(os.path.join(root, 'hooks'))
@@ -78,7 +84,7 @@ def driver(folder):
     with open(os.path.join(root, 'hooks', 'hooks.json'), 'w') as out:
         json.dump({'modules': ['./register.js']}, out)
     with open(os.path.join(root, 'hooks', 'register.js'), 'w') as out:
-        out.write(DRIVER)
+        out.write(DRIVER.replace('ID_FILE', json.dumps(os.path.join(folder, 'call.id'))))
     return root
 
 
@@ -89,8 +95,12 @@ def svgs(tree):
     return own + [svg for child in tree.get('children') or [] for svg in svgs(child)]
 
 
-def render(engine):
-    props = {'calls': [{'tool_use_id': 'desk', 'tool': 'Bash', 'input': {'command': COMMAND}, 'isRunning': False, 'isErrored': False,
+def has_card(tree):
+    return any('acme/shop #7' in pic.get('alt', '') for pic in svgs(tree))
+
+
+def render(engine, call_id):
+    props = {'calls': [{'tool_use_id': call_id, 'tool': 'Bash', 'input': {'command': COMMAND}, 'isRunning': False, 'isErrored': False,
                         'isInterrupted': False, 'output': f'{URL}\n'}], 'isActive': False, 'isExpanded': False}
     return engine.req({'subtype': 'ui_render', 'surface': 'desktop', 'client_id': 'desk-1', 'component': 'ToolGroup',
                        'instance_id': 'desk', 'props': props, 'viewport': VIEWPORT})['response']
@@ -104,15 +114,22 @@ def main(repo):
     engine = Engine(repo, extra=('--plugin-dir', pr_card, '--plugin-dir', driver(folder), '--permission-mode', 'bypassPermissions'))
     desk = Desk(engine)
     engine.say('/desk-open-pr')
-    if not wait(lambda: os.path.exists(log), TURN_WAIT_S):
+    # The log alone is no sign: pr-card's own look for the branch's PR at the start writes it too.
+    if not wait(lambda: os.path.exists(os.path.join(folder, 'call.id')), TURN_WAIT_S):
         print('✘ the driver did not run gh pr create')
         print(json.dumps([m for m in engine.msgs if m.get('type') in ('assistant', 'result')])[-800:])
         return 1
     failures = []
-    if not wait(lambda: views(log) >= 1, PRESS_WAIT_S):
+    if not wait(lambda: any('view https://' in line for line in open(log)), PRESS_WAIT_S):
         failures.append('tool.call did not ask gh pr view')
-    time.sleep(1)
-    first = render(engine)
+    with open(os.path.join(folder, 'call.id')) as saved:
+        call_id = saved.read()
+    # gh's answer is read after the view is logged, and later still under load: draw until the card is there.
+    first = render(engine, call_id)
+    end = time.time() + PRESS_WAIT_S
+    while not has_card(first['tree']) and time.time() < end:
+        time.sleep(0.2)
+        first = render(engine, call_id)
     tree = first['tree']
     print('  drawn by', first.get('drawn_by'))
     pics = svgs(tree)
@@ -127,7 +144,7 @@ def main(repo):
     if key not in held:
         failures.append(f'no Refresh button; have {list(held)}')
     else:
-        again = render(engine)['tree']
+        again = render(engine, call_id)['tree']
         if dict(walk(again, 'Button')).get(key) != held[key]:
             failures.append('the Refresh handle changed on a redraw')
         before = views(log)

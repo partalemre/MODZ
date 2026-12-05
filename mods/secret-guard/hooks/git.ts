@@ -1,7 +1,7 @@
 import { findSecrets } from './detect'
 import type { Secret } from './detect'
 import { GIT_VALUE_OPTIONS, madeBy, tidy } from './made'
-import { commandStart, expandVars, readAssignments, words } from './shell-words'
+import { commandStart, expandVars, readAssignments, wrapperDir, words } from './shell-words'
 import { segments } from './split'
 import { resolvePath } from './tools'
 
@@ -34,6 +34,8 @@ export const UNKNOWN_FOLDER = 'unknown folder: '
 export const MISSING_FOLDER = 'missing folder: '
 // A folder only the shell knows when it runs: a variable, a substitution, `cd -` or another user's `~name`.
 const UNKNOWN_DIR = /[$`]|^-(?:\/|$)|^~[^/]/
+// A folder a command substitution prints: only known when the line runs.
+const SUBSTITUTION = /\$\(|`/
 // `cd`'s own options, before the folder.
 const CD_OPTION = /^-[LPe@]+$/
 
@@ -78,6 +80,8 @@ const TOPLEVEL_WORD = /^\$\(git rev-parse --show-toplevel\)(?=\/|$)/
 function movedTo(dir: string | null, arg: string | undefined, vars: Map<string, string>): string {
   if (arg === undefined) return '~'
   const path = expandVars(arg, vars)
+  // The repository's top as seen from a folder the line moved to, not from the session's: known only as it runs.
+  if (dir !== null && TOPLEVEL_WORD.test(path)) return `$(cd ${dir} && git rev-parse --show-toplevel)${path.replace(TOPLEVEL_WORD, '')}`
   if (ROOTED.test(path) || dir === null) return path
 
   return `${dir}/${path}`
@@ -124,7 +128,8 @@ function readSegment(segment: string, line: Line): GitStep | null {
   for (const bracket of opens) if (bracket === '(') line.scopes.push(line.dir)
   const tokens = words(body.slice(0, body.length - trailing.length))
   readAssignments(tokens, line.vars)
-  const command = tokens.slice(commandStart(tokens))
+  const start = commandStart(tokens)
+  const command = tokens.slice(start)
   noteMade(command, line)
   if (command[0] === 'cd') {
     line.moved = { before: line.dir, made: [...line.made], isDoubtful: line.isDoubtful }
@@ -137,8 +142,11 @@ function readSegment(segment: string, line: Line): GitStep | null {
   const dir = line.dir
   for (let k = 0; k < closes && line.scopes.length > 0; k += 1) line.dir = line.scopes.pop() ?? null
   if (step === null) return null
-  const cwd = step.cwd === null ? dir : movedTo(dir, step.cwd, line.vars)
-  const seen = step.cwd === null ? line.moved : { before: dir, made: line.made, isDoubtful: line.isDoubtful }
+  // `env -C dir` and `sudo -D dir` move their own command only, never the line.
+  const runIn = wrapperDir(tokens.slice(0, start))
+  const base = runIn === undefined ? dir : movedTo(dir, runIn, line.vars)
+  const cwd = step.cwd === null ? base : movedTo(base, step.cwd, line.vars)
+  const seen = step.cwd === null && runIn === undefined ? line.moved : { before: dir, made: line.made, isDoubtful: line.isDoubtful }
 
   return { ...step, cwd, ...whereOf(cwd, seen) }
 }
@@ -243,7 +251,9 @@ export async function scanStep(host: GitHost, step: GitStep, found: GitFound): P
       // That folder may be one the line makes too: then nothing there can be read yet either.
       return scanStep(host, { ...step, cwd: scan, ifMissing: undefined, isFolderMade: true }, found)
     }
-    throw cause
+    if (!isUnknown || !SUBSTITUTION.test(cwd)) throw cause
+    found.notes?.push(`secret-guard could not tell which folder ${cwd} is before the line runs, so it scanned the session folder's repository instead. To have the right folder checked, run git -C with the folder's full path.`)
+    await scanIn(host, { ...step, cwd: null }, found)
   }
 }
 

@@ -54,3 +54,34 @@ test('a folder only a cd or a command that makes nothing names is still refused 
     expect([command, ran.deny]).toEqual([command, expect.stringMatching(/is not there/)])
   }
 })
+
+test('env -C and sudo -D move only their own command, and the scan with it', async ($, on) => {
+  const setup = { ...english('Allow once'), gitDirs: [] as string[] }
+  await start($, on, setup)
+
+  for (const command of ['env -C /x git push', 'env --chdir=/x git push', 'sudo -D /x git push', 'sudo --chdir=/x git push']) {
+    setup.gitDirs.splice(0)
+    await call($, command)
+    expect([command, [...new Set(setup.gitDirs)]]).toEqual([command, ['/x']])
+  }
+  setup.gitDirs.splice(0)
+  await call($, 'env -C /x true && git push')
+  expect([...new Set(setup.gitDirs)]).toEqual(['/work'])
+})
+
+test('a folder a command substitution names is not refused: the session folder is scanned and Claude is told', async ($, on) => {
+  const setup = { ...english('Allow once'), gitDirs: [] as string[] }
+  await start($, on, setup)
+
+  // git rev-parse answers nothing here, as outside a repository: the folder cannot be known before the line runs.
+  for (const command of ['cd "$(git rev-parse --show-toplevel)" && git commit -m x', 'cd /a && cd "$(git rev-parse --show-toplevel)" && git push', 'git -C "$(pwd)" commit -m x', 'cd `pwd` && git push']) {
+    setup.gitDirs.splice(0)
+    const ran: any = await call($, command)
+    expect([command, ran.deny]).toEqual([command, undefined])
+    expect([command, contextOf(ran)]).toEqual([command, expect.stringContaining("session folder's repository")])
+    expect([command, [...new Set(setup.gitDirs)]]).toEqual([command, ['/work']])
+  }
+  // A variable is not a substitution: it may name any repository, so it is still refused.
+  const variable: any = await call($, 'cd "$REPO" && git push')
+  expect(variable.deny).toMatch(/could not tell which folder/)
+})

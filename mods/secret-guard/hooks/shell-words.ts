@@ -8,7 +8,7 @@ const REDIRECT_ALONE = /^(?:\d*|&)(?:>>?|<|>\|)$/
 const REDIRECT_GLUED = /^(?:\d*|&)(?:>>?|<)/
 // Commands that only change how the next one runs, and their options that take a value (as blast-radius reads them).
 const WRAPPERS: Record<string, string[]> = {
-  sudo: ['-u', '-g', '-C', '-D', '-h', '-p', '-r', '-t', '-T', '-U'],
+  sudo: ['-u', '-g', '-C', '-D', '--chdir', '-h', '-p', '-r', '-t', '-T', '-U'],
   doas: ['-u', '-C'],
   env: ['-u', '-C', '--unset', '--chdir'],
   nice: ['-n', '--adjustment'],
@@ -19,6 +19,8 @@ const WRAPPERS: Record<string, string[]> = {
   command: [],
   builtin: [],
 }
+// The wrappers' options that run the command in another folder: env's `-C`, sudo's `-D` (sudo's `-C` closes files).
+const CHDIR: Record<string, string> = { env: '-C', sudo: '-D' }
 const KEYWORDS = new Set(['then', 'do', 'else', '!', 'if', 'elif', 'while', 'until'])
 
 /**
@@ -53,6 +55,23 @@ export function commandStart(tokens: string[]): number {
   }
 
   return at
+}
+
+/** The folder `env -C dir`, `env --chdir=dir` or `sudo -D dir` runs its command in, from the words before it. */
+export function wrapperDir(prefix: string[]): string | undefined {
+  let wrapper = ''
+  let dir: string | undefined
+  for (let at = 0; at < prefix.length; at += 1) {
+    const word = prefix[at] ?? ''
+    if (Object.hasOwn(WRAPPERS, word)) wrapper = word
+    const short = CHDIR[wrapper]
+    if (short === undefined) continue
+    if (word === short || word === '--chdir') dir = prefix[at + 1]
+    else if (word.startsWith('--chdir=')) dir = word.slice('--chdir='.length)
+    else if (word.startsWith(short) && word.length > short.length) dir = word.slice(short.length)
+  }
+
+  return dir
 }
 
 function skipOptions(tokens: string[], from: number, valued: string[]): number {

@@ -67,7 +67,7 @@ function shellKind(command: string): Kind {
 }
 
 function serviceKind(tool: string): Kind {
-  if (/browser|chrome|playwright|web_|exa|fetch/i.test(tool)) return 'web'
+  if (/brows|chrome|playwright|web_|exa|fetch/i.test(tool)) return 'web'
 
   return /github/i.test(tool) ? 'github' : 'service'
 }

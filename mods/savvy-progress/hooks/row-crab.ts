@@ -1,117 +1,151 @@
 import type { AgentRun, ToolEvent, WorkKind } from '../types'
+import { isRunning } from './agents'
 import { crab } from './crabs'
-import { fitText, textWidth, xml } from './format'
-import { t } from './i18n'
+import { plainLang, t } from './i18n'
 import { lookOf } from './identity'
-import { ROW_CSS, lineAct, thoughtOf } from './row-acts'
+import { doneOf } from './kit/plain'
+import { ROW_CSS, thoughtOf } from './row-acts'
 import { SCENE_CSS } from './strip-motion'
 import { bubble } from './strip-scene'
-import { FONT, paneSvg } from './theme'
+import { paneSvg } from './theme'
 import { costumeOf } from './tiers'
 
-// A helper agent on its own row of the conversation, under the Agent call that started it: the same crab as in
-// the Agents pane, born there. The card says two things and no more: what the agent is doing, and why. The crab
-// stands at the line of its work and walks down to each new one; the work itself plays on that line (row-acts.ts).
-// Agents that ended stand together in one short row. Each card is one drawing, so the crab and its lines move
-// together; it is redrawn at each new call, and every motion starts from rest, so a redraw never jumps.
+// A helper agent on its own row of the conversation, under the call that set it to work. One card per agent, in
+// three parts a person reads as text (transcript.tsx draws them as Text, so they wrap and can be copied): what it
+// was asked, what it does now or did, and once it ended, what it found (the first sentences of its report). Only
+// the crab is a picture, and the picture changes only when the agent's state does (a new kind of work, an end), so
+// its one short motion plays once per change and never loops (DESIGN.md §5).
 
-const CARD_W = 520
-const GRID = { w: 30, feet: 26 }
-// The crab's lane on the left: room for the crab, its small moves, and the bubble up and to its left.
-const LANE = { crabX: 24, textX: 74 }
-const LINE_H = 19
-const TITLE_Y = 14
-const SIZE = { title: 13, line: 12.5, why: 11.5 }
-const PAD_BOTTOM = 7
+const GRID = { feet: 26 }
+const CRAB = { w: 66, h: 44, x: 24, feetPad: 3 }
 const THOUGHT_DROP = 7
-// Room kept at a line's end for the work that plays there.
-const ACT_ROOM = 74
-const TEXT_W = CARD_W - LANE.textX - 6
-const MARK_GAP = 13
+// The report's first sentences: one when it is already long, two at most.
+const REPORT = { sentences: 2, enough: 120 }
 
-const text = (cls: string, at: { x: number; y: number }, size: number, said: string, weight = 400): string =>
-  `<text class="${cls}" x="${at.x}" y="${at.y}" font-family="${FONT}" font-size="${size}" font-weight="${weight}">${xml(said)}</text>`
+export type LineState = 'live' | 'done' | 'failed'
 
-const stroke = (cls: string, d: string): string => `<path class="${cls}" d="${d}" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`
-const DONE_MARK = stroke('i-ok', 'M-3 0l2.2 2.2 4-4.4')
-const FAILED_MARK = stroke('i-danger', 'M-2.6 -2.6l5.2 5.2M2.6 -2.6l-5.2 5.2')
+/** One piece of work on the card: its words, how many calls in a row it stood for, and how it went. */
+export type CardLine = { text: string; count: number; state: LineState }
+
+/** The card's words and its crab. `task` is empty where the row above already says it. */
+export type AgentCard = { name: string; task: string; lines: CardLine[]; why: string; result: string; isFailed: boolean; crab: CrabPic }
+
+export type CrabPic = { source: string; alt: string; width: number; height: number }
 
 const wordsOf = (event: ToolEvent): string => event.why || event.plain || event.tool
 
-// The work before this one: how it went, in quiet words.
-const pastLine = (event: ToolEvent, y: number): string =>
-  `<g transform="translate(${LANE.textX + 4},${y - 4})">${event.isError === true ? FAILED_MARK : DONE_MARK}</g>${text('m', { x: LANE.textX + MARK_GAP, y }, SIZE.line, fitText(wordsOf(event), SIZE.line, TEXT_W - MARK_GAP))}`
+/** Calls in a row that say the same thing are one line with a count ("×2"), oldest first. */
+export function mergedLines(history: readonly ToolEvent[]): Array<{ text: string; count: number; isError: boolean }> {
+  const lines: Array<{ text: string; count: number; isError: boolean }> = []
+  for (const event of history) {
+    const text = wordsOf(event)
+    const last = lines.at(-1)
+    if (last?.text === text) Object.assign(last, { count: last.count + 1, isError: last.isError || event.isError === true })
+    else lines.push({ text, count: 1, isError: event.isError === true })
+  }
 
-// The work under way: its words, and the work itself played on the line.
-function liveLine(said: string, y: number, kind: WorkKind): string {
-  const x = LANE.textX + MARK_GAP
-  const fitted = fitText(said, SIZE.line, TEXT_W - MARK_GAP - ACT_ROOM)
+  return lines
+}
 
-  return `<g class="fresh"><circle class="f-run live" cx="${LANE.textX + 4}" cy="${y - 4}" r="3"/>${text('t', { x, y }, SIZE.line, fitted)}${lineAct(kind, { x, y, width: textWidth(fitted, SIZE.line) })}</g>`
+// At work: the work before (said as done) and the work now. Ended: only the last work, said as done, and only when
+// there is no report to say what came of it.
+function linesOf(run: AgentRun, hasResult: boolean): CardLine[] {
+  const merged = mergedLines(run.history ?? [])
+  const done = (line: (typeof merged)[number]): CardLine => ({ text: doneOf(line.text, plainLang()), count: line.count, state: line.isError ? 'failed' : 'done' })
+  if (!isRunning(run)) return hasResult ? [] : merged.slice(-1).map(done)
+  const now = merged.at(-1)
+  if (now === undefined) return [{ text: run.lastPlain || t().rowDoing[run.lastKind ?? 'other'], count: 1, state: 'live' }]
+  const before = merged.at(-2)
+
+  return [...(before === undefined ? [] : [done(before)]), { text: now.text, count: now.count, state: 'live' }]
 }
 
 // Why it is doing this: the sentence it wrote before the call, else its own note on its step, else its part of the
 // plan, said once for a run of helpers on the same step (`isPlanSaid`: the row above already said it).
-function whyOf(run: AgentRun, event: ToolEvent | undefined, isPlanSaid: boolean): string {
-  if (event?.because) return event.because
+function whyOf(run: AgentRun, isPlanSaid: boolean): string {
+  if (!isRunning(run)) return ''
+  const because = run.history?.at(-1)?.because
+  if (because) return because
   if (run.stepNote) return run.stepTotal ? `${t().rowStep(run.stepDone ?? 0, run.stepTotal)}: ${run.stepNote}` : run.stepNote
 
   return run.planStep === undefined || isPlanSaid ? '' : t().rowPlan(run.planStep.at, run.planStep.of, run.planStep.subject)
 }
 
-// `thought` empty: no bubble, for a crab at rest.
-type Stand = { x: number; feetY: number; scale: number; thought: string; kind?: WorkKind; arrival: string }
+// A report in markdown, as prose: no headings, emphasis, code marks, link targets, table bars or list bullets.
+const prose = (text: string): string =>
+  text
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/^\s*(#+|[-*+]|\d+[.)]|>|\|)\s*/gm, '')
+    .replace(/[*_`|]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
 
-// The crab with its bubble, feet at `feetY`. `arrival` is how it got there (born, walked down); `kind` its small
-// move while it works. Each motion has a group of its own: a CSS transform would replace a group's own.
+/**
+ * The first sentences of a report: one when it is already long, two at most. A sentence ends at . ! ? followed by
+ * a space, so a file name ("row-crab.ts") or a version ("2.1.335") never splits one.
+ */
+export function firstSentences(report: string): string {
+  const sentences = prose(report).split(/(?<=[.!?…])\s+/u)
+  let said = ''
+  for (const sentence of sentences.slice(0, REPORT.sentences)) {
+    if (said.length >= REPORT.enough) break
+    said = said === '' ? sentence : `${said} ${sentence}`
+  }
+
+  return said
+}
+
+function resultOf(run: AgentRun): string {
+  if (run.status === 'done') return run.answer ? firstSentences(run.answer) : t().rowEnded.done
+  if (run.status !== 'failed') return ''
+  const reason = run.endReason === 'aborted' ? t().aborted : run.endReason
+
+  return reason ? `${t().rowEnded.failed}: ${reason}` : t().rowEnded.failed
+}
+
+// `thought` empty: no bubble, for a crab at rest.
+type Stand = { thought: string; kind?: WorkKind; arrival: string }
+
+// The crab with its bubble. `arrival` is how it got there (born, a hop to new work); `kind` its small move while it
+// works. Each motion has a group of its own: a CSS transform would replace a group's own. `once` caps every loop
+// inside at two turns, so the crab comes to rest after showing what it does.
 function crabAt(run: AgentRun, stand: Stand): string {
   const isWalking = stand.kind === 'edit' || stand.kind === 'run' || stand.kind === 'test' || stand.kind === 'save'
   const body = crab(0, -GRID.feet, { costume: costumeOf(run), look: lookOf(run), isWalking })
   const thought = stand.thought === '' ? '' : `<g transform="translate(0,${THOUGHT_DROP})">${bubble(stand.thought)}</g>`
-  const who = `<g class="lift"><g class="wig"><g class="${isWalking ? '' : 'br'}">${body}</g></g>${thought}</g>`
-  const moving = stand.kind === undefined ? who : `<g class="mv-${stand.kind}">${who}</g>`
+  const who = `<g class="lift"><g class="wig"><g class="${isWalking || stand.kind === undefined ? '' : 'br'}">${body}</g></g>${thought}</g>`
+  const moving = `<g class="once${stand.kind === undefined ? '' : ` mv-${stand.kind}`}">${who}</g>`
 
-  return `<g transform="translate(${stand.x},${stand.feetY}) scale(${stand.scale})"><g class="${stand.arrival}">${moving}</g></g>`
+  return `<g transform="translate(${CRAB.x},${CRAB.h - CRAB.feetPad})"><g class="${stand.arrival}">${moving}</g></g>`
 }
 
-export type RowCrab = { source: string; alt: string; width: number; height: number }
-
-const card = (height: number, body: string): string => paneSvg(CARD_W, height, SCENE_CSS + ROW_CSS + `<g class="who"><rect width="${CARD_W}" height="${height}" fill="transparent"/>${body}</g>`)
-
-/** An agent at work: its crab at the line of what it is doing now, the work before it, and why. */
-export function rowCrab(run: AgentRun, isPlanSaid = false): RowCrab {
+/**
+ * The crab alone, drawn from the agent's state and nothing else: its look, the kind of work, and whether it is at
+ * work, new, or ended. Words never go in, so the frame is redrawn (and its motion played) only when that changes.
+ */
+export function crabPic(run: AgentRun): CrabPic {
+  const isAtWork = isRunning(run)
   const kind = run.lastKind ?? 'other'
-  const name = lookOf(run).name
-  const history = run.history ?? []
-  const now = history.at(-1)
-  const before = history.at(-2)
-  const nowY = TITLE_Y + (before === undefined ? 1 : 2) * LINE_H
-  const doing = now === undefined ? run.lastPlain || t().rowDoing[kind] : wordsOf(now)
-  const why = whyOf(run, now, isPlanSaid)
-  const whyY = nowY + LINE_H - 3
-  const lines = (before === undefined ? '' : pastLine(before, TITLE_Y + LINE_H)) + liveLine(doing, nowY, kind) + (why === '' ? '' : text('m', { x: LANE.textX + MARK_GAP, y: whyY }, SIZE.why, fitText(`↳ ${why}`, SIZE.why, TEXT_W - MARK_GAP)))
-  const height = Math.max(why === '' ? nowY : whyY, nowY + 4) + PAD_BOTTOM
-  const title = text('t', { x: LANE.textX, y: TITLE_Y }, SIZE.title, fitText(`${name} · ${run.description}`, SIZE.title, TEXT_W), 600)
-  const stand = { x: LANE.crabX, feetY: nowY + 7, scale: 1, thought: thoughtOf(kind), kind, arrival: history.length <= 1 ? 'born' : 'down' }
+  const isNew = (run.history ?? []).length <= 1
+  const stand: Stand = isAtWork ? { thought: thoughtOf(kind), kind, arrival: isNew ? 'born' : 'hop' } : { thought: '', arrival: '' }
+  const body = `<g class="who"><rect width="${CRAB.w}" height="${CRAB.h}" fill="transparent"/>${crabAt(run, stand)}</g>`
+  const said = isAtWork ? t().rowDoing[kind] : run.status === 'failed' ? t().rowEnded.failed : t().rowEnded.done
 
-  return { source: card(height, title + lines + crabAt(run, stand)), alt: [name, run.description, doing, why].filter(Boolean).join(' · '), width: CARD_W, height }
+  return { source: paneSvg(CRAB.w, CRAB.h, SCENE_CSS + ROW_CSS + body), alt: `${lookOf(run).name} · ${said}`, width: CRAB.w, height: CRAB.h }
 }
 
-const BENCH = { slot: 104, h: 28, scale: 0.72, nameX: 30 }
+/** An agent's card. `isTaskSaid`: the row above is the call that started it, which already says its task. */
+export function agentCard(run: AgentRun, opts: { isPlanSaid?: boolean; isTaskSaid?: boolean } = {}): AgentCard {
+  const result = resultOf(run)
 
-/** The agents that ended, together in one row: each crab at rest with its name and how it ended. */
-export function benchCard(runs: readonly AgentRun[]): RowCrab {
-  const perRow = Math.floor(CARD_W / BENCH.slot)
-  const height = Math.ceil(runs.length / perRow) * BENCH.h
-  const seats = runs.map((run, i) => {
-    const isDone = run.status === 'done'
-    const at = { x: (i % perRow) * BENCH.slot, y: Math.floor(i / perRow) * BENCH.h }
-    const mark = `<g transform="translate(${BENCH.nameX + textWidth(lookOf(run).name, SIZE.line) + 9},${BENCH.h - 14})">${isDone ? DONE_MARK : FAILED_MARK}</g>`
-    const seat = crabAt(run, { x: 2, feetY: BENCH.h - 3, scale: BENCH.scale, thought: '', arrival: '' })
-
-    return `<g transform="translate(${at.x},${at.y})"><title>${xml(`${lookOf(run).name} · ${run.description}`)}</title>${seat}${text(isDone ? 's' : 't', { x: BENCH.nameX, y: BENCH.h - 10 }, SIZE.line, lookOf(run).name, 600)}${mark}</g>`
-  })
-  const alt = runs.map(run => `${lookOf(run).name} · ${run.status === 'done' ? t().rowEnded.done : t().rowEnded.failed}`).join(', ')
-
-  return { source: paneSvg(CARD_W, height, SCENE_CSS + ROW_CSS + seats.map(seat => `<g class="who">${seat}</g>`).join('')), alt, width: CARD_W, height }
+  return {
+    name: lookOf(run).name,
+    task: opts.isTaskSaid === true ? '' : run.description,
+    lines: linesOf(run, result !== '' && run.status === 'done' && run.answer !== undefined),
+    why: whyOf(run, opts.isPlanSaid === true),
+    result,
+    isFailed: run.status === 'failed',
+    crab: crabPic(run),
+  }
 }

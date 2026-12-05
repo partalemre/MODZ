@@ -3,8 +3,9 @@ import type { Register } from 'claude-code'
 
 import type { AgentRun } from '../types'
 import { isNewestWords, isRunning, textKey } from './agents'
-import { benchCard, rowCrab } from './row-crab'
-import type { RowCrab } from './row-crab'
+import { pinned } from './pin'
+import { agentCard } from './row-crab'
+import type { AgentCard, CardLine } from './row-crab'
 import { STEP_TOOL, TOOL } from './state'
 
 // The `progress` and `step` calls only feed the band and the panel, which already show what they
@@ -49,18 +50,49 @@ type Call = { tool: string; isErrored: boolean; isInterrupted?: boolean }
 
 export const isQuietCall = (call: Call): boolean => isOwnTool(call.tool) && !call.isErrored && call.isInterrupted !== true
 
-// A drawing of agents (row-crab.ts). A frame, not an image: its crabs answer the pointer.
-const framed = (ui: Ui, key: string, pic: RowCrab) => {
-  const { Svg } = ui
+const MARK: Record<CardLine['state'], string> = { live: '●', done: '✓', failed: '✗' }
+const MARK_COLOR: Record<CardLine['state'], string | undefined> = { live: 'claude', done: undefined, failed: 'error' }
 
-  return <Svg key={key} source={pic.source} alt={pic.alt} width={pic.width} height={pic.height} isInteractive />
+// A line of work: its mark, its words, and "×N" when it stood for that many calls in a row.
+const lineOf = (ui: Ui, line: CardLine, key: string) => {
+  const { Text } = ui
+
+  return (
+    <Text key={key} dimColor={line.state === 'done'}>
+      <Text color={MARK_COLOR[line.state]}>{`${MARK[line.state]} `}</Text>
+      {line.text}
+      {line.count > 1 ? <Text dimColor>{` ×${line.count}`}</Text> : null}
+    </Text>
+  )
 }
 
-// The agents of a row or of a folded run: each one at work gets its card, and those that ended share one short row.
-const crewOf = (ui: Ui, workers: readonly AgentRun[]) => {
-  const ended = workers.filter(worker => !isRunning(worker))
+// One agent: the crab beside its words, which are text, so they wrap to the column and can be copied.
+const cardOf = (ui: Ui, card: AgentCard, key: string) => {
+  const { Box, Svg, Text } = ui
 
-  return [...workers.filter(isRunning).map((worker, i, all) => framed(ui, `crab-${worker.id}`, rowCrab(worker, isSameStep(worker, all[i - 1])))), ...(ended.length === 0 ? [] : [framed(ui, 'crabs-ended', benchCard(ended))])]
+  return (
+    <Box key={key} flexDirection="row" columnGap={1} alignItems="flex-start">
+      <Svg source={card.crab.source} alt={card.crab.alt} width={card.crab.width} height={card.crab.height} isInteractive />
+      <Box flexDirection="column" flexShrink={1} flexGrow={1}>
+        <Text>
+          <Text weight="semibold">{card.name}</Text>
+          {card.task === '' ? null : <Text dimColor>{` · ${card.task}`}</Text>}
+        </Text>
+        {card.lines.map((line, i) => lineOf(ui, line, `line-${i}`))}
+        {card.why === '' ? null : <Text dimColor size="footnote">{`↳ ${card.why}`}</Text>}
+        {card.result === '' ? null : <Text color={card.isFailed ? 'error' : undefined}>{card.isFailed ? `✗ ${card.result}` : `→ ${card.result}`}</Text>}
+      </Box>
+    </Box>
+  )
+}
+
+// The agents of a row or of a folded run, each on a card of its own: those at work first. `row` is the call the
+// cards stand under, when it is one: an agent it started needs no second telling of its task.
+const crewOf = (ui: Ui, workers: readonly AgentRun[], row = '') => {
+  const atWork = workers.filter(isRunning)
+  const cards = [...atWork, ...workers.filter(worker => !isRunning(worker))]
+
+  return cards.map((worker, i) => cardOf(ui, agentCard(worker, { isPlanSaid: isRunning(worker) && isSameStep(worker, atWork[i - 1]), isTaskSaid: row !== '' && worker.toolUseId === row }), `agent-${worker.id}`))
 }
 
 const nothing = (ui: Ui) => {
@@ -77,12 +109,12 @@ export function onTranscript(on: On): void {
     const ui = $.ui.resolve(e) as Ui
     const { Box } = ui
 
-    return (
-      <Box flexDirection="column">
+    return pinned(e, (
+      <Box flexDirection="column" rowGap={1}>
         {await next(e)}
-        {crewOf(ui, crew)}
+        {crewOf(ui, crew, e.props.tool_use_id)}
       </Box>
-    )
+    ))
   })
 
   // The main loop's newest words, when they are the newest thing in the conversation: the helpers at work stand under them.
@@ -94,12 +126,12 @@ export function onTranscript(on: On): void {
     const ui = $.ui.resolve(e) as Ui
     const { Box } = ui
 
-    return (
-      <Box flexDirection="column">
+    return pinned(e, (
+      <Box flexDirection="column" rowGap={1}>
         {await next(e)}
         {crewOf(ui, crew)}
       </Box>
-    )
+    ))
   })
 
   on('ui.render', { component: 'ToolResult' }, async ($, e, next) => {
@@ -119,11 +151,11 @@ export function onTranscript(on: On): void {
     const ui = $.ui.resolve(e) as Ui
     const { Box } = ui
 
-    return (
-      <Box flexDirection="column">
+    return pinned(e, (
+      <Box flexDirection="column" rowGap={1}>
         {await next(e)}
         {crewOf(ui, workers)}
       </Box>
-    )
+    ))
   })
 }

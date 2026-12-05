@@ -415,9 +415,10 @@ function actionsRow(ui, c) {
       Button({ key: `cancel:${id}`, label: says.cancel, plain: true, onPress: c.on.cancelReword })
     ] });
   }
+  const save = (scope, isPicked) => Button({ key: `save-${scope}:${id}`, label: says.saveLabel[scope], variant: isPicked ? "primary" : "secondary", ...isPicked ? { hotkey: says.saveKey } : {}, onPress: () => c.on.save(scope) });
   return Box({ flexDirection: "row", gap: 1, flexWrap: "wrap", alignItems: "center", children: [
-    Button({ key: `save:${id}`, label: `${says.saveLabel[c.picked]} → ${c.paths[c.picked]}`, variant: "primary", hotkey: says.saveKey, onPress: () => c.on.save(c.picked) }),
-    Button({ key: `other:${id}`, label: `${says.saveLabel[other(c.picked)]} → ${c.paths[other(c.picked)]}`, variant: "secondary", onPress: () => c.on.save(other(c.picked)) }),
+    save(c.picked, true),
+    save(other(c.picked), false),
     Button({ key: `edit:${id}`, label: says.reword, plain: true, dimColor: true, hotkey: says.rewordKey, onPress: c.on.reword }),
     Button({ key: `skip:${id}`, label: says.skip, plain: true, dimColor: true, onPress: c.on.skip })
   ] });
@@ -880,7 +881,7 @@ function parseIdeas(text, sent) {
   const list = v?.ideas;
   if (!Array.isArray(list))
     return;
-  const ideas = list.map((raw) => ideaOf(raw, sent)).filter((i) => i !== undefined).slice(0, MAX_IDEAS);
+  const ideas = list.map((raw) => ideaOf(raw, sent)).filter((i) => i !== undefined).filter((idea, k, all) => all.findIndex((one) => one.text === idea.text) === k).slice(0, MAX_IDEAS);
   return ideas.length === 0 ? undefined : ideas;
 }
 
@@ -1243,11 +1244,13 @@ function action(ink, c, i) {
   const idea = c.view.ideas[i];
   const state = c.states[i];
   if (idea.type !== "rule") {
-    const label = c.copied === idea.text ? says.copied : says.copy;
-    return ink.ui.Button({ key: `idea-copy:${i}`, label, plain: true, dimColor: true, onPress: (press) => c.on.copy(i, press.surface) });
+    const copy = ink.ui.Button({ key: `idea-copy:${idea.text}`, label: says.copy, plain: true, dimColor: true, onPress: (press) => c.on.copy(i, press.surface) });
+    if (c.copied !== idea.text)
+      return copy;
+    return ink.ui.Box({ flexDirection: "row", gap: 1, alignItems: "center", children: [ink.ui.Text({ ...tone(ink, "lo"), children: [says.copied] }), copy] });
   }
   if (state === undefined)
-    return ink.ui.Button({ key: `idea-save:${i}`, label: says.save, plain: true, onPress: () => c.on.save(i) });
+    return ink.ui.Button({ key: `idea-save:${idea.text}`, label: says.save, plain: true, onPress: () => c.on.save(i) });
   const text = { waiting: says.waiting, known: says.known, saved: says.saved }[state];
   const check = ink.ui.Text({ color: ink.isDesktop ? ink.p.role.ok.fg : TERMINAL.ok, children: ["✓"] });
   return ink.ui.Text({ ...tone(ink, "mid"), children: [check, ` ${text}`] });
@@ -1261,7 +1264,7 @@ function ideaRow(ink, c, i) {
   const { Box, Text } = ink.ui;
   const idea = c.view.ideas[i];
   const says = mineWords();
-  return frame(ink, { key: `idea:${i}`, children: [
+  return frame(ink, { key: `idea:${idea.text}`, children: [
     Text({ wrap: "wrap", children: [tag(ink, says.type[idea.type]), Text({ bold: true, ...tone(ink, "hi"), children: [idea.text] })] }),
     Text({ wrap: "wrap", ...tone(ink, "mid"), children: [idea.why] }),
     Box({ flexDirection: "row", gap: 1, flexWrap: "wrap", alignItems: "center", children: [

@@ -78,7 +78,12 @@ export type Outside = {
   /** The courier's description without its `Sol:`/`Neon:` prefix. */
   task: string
   state: OutsideState
-  /** Where the worker writes its report, as an absolute path when the command allowed one. */
+  /**
+   * A recognised command (`codex exec`, a path ending `/agy`) ran in the courier's own calls. Until then the prefix
+   * only makes it a candidate: a run that ends unseen loses `outside` and reads as an ordinary helper.
+   */
+  isSeen?: boolean
+  /** The path the command itself names as output: Codex's `-o` file (its last message), Antigravity's report. */
   reportPath?: string
   /** Antigravity's conversation id. */
   conversationId?: string

@@ -33,7 +33,8 @@ function actionsTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const s = t()
   const name = lookOf(a).name
   const isRunning = a.status === 'running'
-  const field = Input && (
+  // A courier's messages reach the Claude helper, never ChatGPT or Gemini, and only after its long call ends: no field.
+  const field = a.outside === undefined && Input && (
     <Input key={`send-${a.id}`} label={s.message} placeholder={isRunning ? s.messageTo(name) : s.followUp(name)} value="" submitLabel={s.send} onSubmit={(text: string) => ctx.onSend(a.id, text)} />
   )
   if (!isRunning) return field ? <Box key={`actions-${a.id}`} flexDirection="column">{field}</Box> : null

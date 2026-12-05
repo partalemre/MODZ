@@ -184,13 +184,14 @@ const en = {
     hubWorks: (n) => n === 1 ? "1 chat working" : `${n} chats working`
   },
   outside: {
-    badges: { chatgpt: "ChatGPT · Sol", gemini: "Gemini · Neon" },
+    badges: { chatgpt: "ChatGPT", gemini: "Gemini" },
     states: { starting: "starting", running: "working", done: "done", failed: "failed" },
     maybeWaiting: (app) => `may be waiting for your permission, or running one long command: look at the ${app} window`,
     left: (app) => `the Claude helper left; ${app} was still working when last seen`,
     mark: "outside Claude",
     lead: "State",
     report: "Report",
+    lastMessage: "Codex's last message",
     tokens: (app, n) => `${app} used ${n} tokens`,
     runsIn: (app, model) => `Runs in ${app}${model ? ` · model ${model}` : ""}`,
     stopNote: (app) => `Stopping ends only the Claude helper; the work in ${app} goes on`,
@@ -374,13 +375,14 @@ const ru = {
     hubWorks: (n) => `чатов в работе: ${n}`
   },
   outside: {
-    badges: { chatgpt: "ChatGPT · Sol", gemini: "Gemini · Neon" },
+    badges: { chatgpt: "ChatGPT", gemini: "Gemini" },
     states: { starting: "запускается", running: "работает", done: "готово", failed: "не удалось" },
     maybeWaiting: (app) => `возможно, ждёт вашего разрешения или выполняет одну долгую команду: загляните в окно ${app}`,
     left: (app) => `помощник Claude завершился; ${app} при последней проверке ещё работал`,
     mark: "вне Claude",
     lead: "Состояние",
     report: "Отчёт",
+    lastMessage: "Последнее сообщение Codex",
     tokens: (app, n) => `${app}: израсходовано токенов ${n}`,
     runsIn: (app, model) => `Работает в ${app}${model ? ` · модель ${model}` : ""}`,
     stopNote: (app) => `Остановка завершит только помощника Claude; работа в ${app} продолжится`,
@@ -584,13 +586,14 @@ const tr = {
     hubWorks: (n) => `${n} sohbet çalışıyor`
   },
   outside: {
-    badges: { chatgpt: "ChatGPT · Sol", gemini: "Gemini · Neon" },
+    badges: { chatgpt: "ChatGPT", gemini: "Gemini" },
     states: { starting: "başlıyor", running: "çalışıyor", done: "bitti", failed: "başarısız" },
     maybeWaiting: (app) => `izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: ${app} penceresine bak`,
     left: (app) => `Claude yardımcısı ayrıldı; ${app} son görüldüğünde hâlâ çalışıyordu`,
     mark: "Claude dışında",
     lead: "Durum",
     report: "Rapor",
+    lastMessage: "Codex'in son mesajı",
     tokens: (app, n) => `${app} ${n} token kullandı`,
     runsIn: (app, model) => `Çalıştığı yer: ${app}${model ? ` · model ${model}` : ""}`,
     stopNote: (app) => `Durdurursan yalnız Claude yardımcısı durur; ${app} penceresindeki iş sürer`,
@@ -1641,7 +1644,7 @@ const CODEX_FAILED = /^\s*ERROR\b|\berror:|usage limit|rate.?limit/im;
 const CONVERSATION = /conversationId\\?"\s*:\s*\\?"([0-9a-f][0-9a-f-]{7,})/g;
 const RUN_STATE = /"runState"\s*:\s*"RUN_STATE_([A-Z_]+)"/g;
 const UPDATE_TIME = /"updateTime"\s*:\s*"([^"]+)"/g;
-const REPORT$1 = /(?:^|[\s"'`(:=])(\/[^\s"'`)]+?\.md)(?=$|[\s"'`),;:]|\.(?:\s|$))/;
+const REPORT$1 = /(?<![\w./-])(?:rapor|report)[^\s/]*[^/\n]{0,80}?(\/[^\s"'`)]+?\.md)(?=$|[\s"'`),;:]|\.(?:[\s"'`]|$))/i;
 const OUTSIDE = [
   { worker: "chatgpt", prefix: "Sol", app: "Codex", isCommand: (c) => CODEX.test(c), read: readCodex },
   { worker: "gemini", prefix: "Neon", app: "Antigravity", isCommand: (c) => AGY.test(c), read: readAgy }
@@ -1722,9 +1725,11 @@ function outsideCall(a, { call, at, result, isClosed }) {
   const command = typeof call.command === "string" ? call.command : "";
   if (!a.outside || !kind || call.tool !== "Bash" || !kind.isCommand(command))
     return a;
-  return { ...a, outside: kind.read(a.outside, { command, output: isClosed ? textOf(result) : undefined, at }) };
+  return { ...a, outside: kind.read({ ...a.outside, isSeen: true }, { command, output: isClosed ? textOf(result) : undefined, at }) };
 }
 function outsideEnded(o, isAnswered) {
+  if (o.isSeen !== true)
+    return;
   if (o.state === "done" || o.state === "failed")
     return o;
   if (o.state === "starting")
@@ -1740,7 +1745,8 @@ function outsideWords(run, t) {
   if (!o || !kind)
     return;
   const words = t.outside;
-  const view = { badge: words.badges[o.worker], app: kind.app, report: o.reportPath, tokens: o.tokens, model: o.model };
+  const reportLabel = o.worker === "chatgpt" ? words.lastMessage : words.report;
+  const view = { badge: words.badges[o.worker], app: kind.app, report: o.state === "done" ? o.reportPath : undefined, reportLabel, tokens: o.tokens, model: o.model };
   const isAtWork = o.state === "running" || o.state === "maybe-waiting";
   if (run.status !== "running" && isAtWork)
     return { ...view, state: words.left(kind.app), tone: "left" };
@@ -5380,7 +5386,7 @@ function actionsTree(ui, a, ctx) {
   const s = t();
   const name = lookOf(a).name;
   const isRunning = a.status === "running";
-  const field = Input && h(Input, {
+  const field = a.outside === undefined && Input && h(Input, {
     key: `send-${a.id}`,
     label: s.message,
     placeholder: isRunning ? s.messageTo(name) : s.followUp(name),
@@ -5479,20 +5485,30 @@ function reportTree(ui, view, key) {
   const { Text } = ui;
   if (view.report === undefined)
     return null;
-  const words = t().outside;
+  t().outside;
   const link = filesMarkdown([view.report]);
   if (ui.Markdown && link !== "")
     return h(ui.Markdown, {
       key,
       dimColor: true,
-      text: `${words.report}: ${link}`
+      text: `${view.reportLabel}: ${link}`
     });
   return h(Text, {
     key,
     dimColor: true
-  }, `${words.report}: ${view.report}`);
+  }, `${view.reportLabel}: ${view.report}`);
 }
-function outsideTree(ui, a, key) {
+function outsideState(ui, a) {
+  const { Text } = ui;
+  const view = outsideWords(a, t());
+  if (view === undefined)
+    return null;
+  const tone = TONE_KEY[view.tone];
+  return h(Text, {
+    ...tone === undefined ? {} : { color: tone }
+  }, view.state);
+}
+function outsideTree(ui, a, key, isStateSaid = false) {
   const { Box, Text } = ui;
   const view = outsideWords(a, t());
   if (view === undefined)
@@ -5504,7 +5520,7 @@ function outsideTree(ui, a, key) {
     flexDirection: "column"
   }, h(Text, {
     dimColor: true
-  }, `↗ ${words.mark} · ${view.app}`), h(Text, null, h(Text, {
+  }, `↗ ${words.mark} · ${view.app}`), isStateSaid ? null : h(Text, null, h(Text, {
     dimColor: true
   }, `${words.lead}: `), h(Text, {
     ...tone === undefined ? {} : { color: tone }
@@ -5575,7 +5591,7 @@ function nameLine(ui, a, ctx, stuck) {
     flexShrink: 1
   }, h(Text, {
     bold: true
-  }, lookOf(a).name), isLive && picture(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), h(Text, {
+  }, lookOf(a).name), isLive && picture(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), a.outside ? outsideState(ui, a) : h(Text, {
     color: statusKey(a, stuck)
   }, statusWord(a, stuck))), toggleTree(ui, { key: `open-${a.id}`, label: t().details, isOpen: ctx.selected === a.id, onPress: () => ctx.onToggle(a.id) }));
 }
@@ -5591,7 +5607,7 @@ function rowBody(ui, a, ctx) {
     flexDirection: "column",
     flexGrow: 1,
     flexShrink: 1
-  }, nameLine(ui, a, ctx, stuck), h(Text, null, a.description || a.type), outsideTree(ui, a, `outside-${a.id}`), say === null ? null : h(Text, null, h(Text, {
+  }, nameLine(ui, a, ctx, stuck), h(Text, null, a.description || a.type), outsideTree(ui, a, `outside-${a.id}`, true), say === null ? null : h(Text, null, h(Text, {
     dimColor: true
   }, `${say.lead}: `), h(Text, {
     dimColor: a.status === "done"

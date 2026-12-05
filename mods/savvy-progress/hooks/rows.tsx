@@ -7,7 +7,7 @@ import { findingOf } from './finding'
 import type { Planned } from './flow'
 import { fmtTime } from './format'
 import { lookOf } from './identity'
-import { outsideTree } from './outside-view'
+import { outsideState, outsideTree } from './outside-view'
 import { stuckOf } from './insight'
 import type { Stuck } from './insight'
 import { costText } from './pricing'
@@ -106,7 +106,7 @@ function nameLine(ui: Ui, a: AgentRun, ctx: RowContext, stuck: Stuck | null) {
       <Box flexDirection="row" alignItems="center" columnGap={1} flexShrink={1}>
         <Text bold>{lookOf(a).name}</Text>
         {isLive && picture(ui, { key: 'live', at: `live-${a.id}`, pic: pulse })}
-        <Text color={statusKey(a, stuck)}>{statusWord(a, stuck)}</Text>
+        {a.outside ? outsideState(ui, a) : <Text color={statusKey(a, stuck)}>{statusWord(a, stuck)}</Text>}
       </Box>
       {toggleTree(ui, { key: `open-${a.id}`, label: t().details, isOpen: ctx.selected === a.id, onPress: () => ctx.onToggle(a.id) })}
     </Box>
@@ -124,7 +124,7 @@ function rowBody(ui: Ui, a: AgentRun, ctx: RowContext) {
       <Box flexDirection="column" flexGrow={1} flexShrink={1}>
         {nameLine(ui, a, ctx, stuck)}
         <Text>{a.description || a.type}</Text>
-        {outsideTree(ui, a, `outside-${a.id}`)}
+        {outsideTree(ui, a, `outside-${a.id}`, true)}
         {say === null ? null : (
           <Text>
             <Text dimColor>{`${say.lead}: `}</Text>

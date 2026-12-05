@@ -31,7 +31,7 @@ export type ChatWords = {
 
 /** A courier's worker outside Claude (hooks/outside.ts): its name on the card and its state in plain words. */
 export type OutsideWords = {
-  /** The card's name for a courier: "ChatGPT · Sol". A Claude helper never wears these. */
+  /** The card's name for a courier: the product that does the work ("ChatGPT"). A Claude helper never wears these. */
   badges: Record<OutsideWorker, string>
   states: Record<Exclude<OutsideState, 'maybe-waiting'>, string>
   /** Running but its record stopped moving: a permission prompt or a long command, which nothing can tell apart. */
@@ -44,6 +44,8 @@ export type OutsideWords = {
   lead: string
   /** Before the link to the report it wrote. */
   report: string
+  /** What Codex's `-o` file is: its last message, not a report the worker wrote. */
+  lastMessage: string
   /** The tokens the outside worker itself used, said as its own (never the helpers' total). */
   tokens: (app: string, n: string) => string
   /** Where it runs and on which model the courier asked for. */

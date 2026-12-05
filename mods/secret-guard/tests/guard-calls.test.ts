@@ -69,6 +69,7 @@ test('a folder the cd names by a variable or that is not there is refused, a fol
   const made: any = await ($ as any).tool.call({ tool: 'Bash', command: 'mkdir app && cd app && git init && git add .' })
   const temp: any = await ($ as any).tool.call({ tool: 'Bash', command: 'cd "$(mktemp -d)" && git init && git add .' })
   const assigned: any = await ($ as any).tool.call({ tool: 'Bash', command: 'T=/tmp/x && mkdir -p $T && cd $T && git init && git add .' })
+  const other: any = await ($ as any).tool.call({ tool: 'Bash', command: 'mkdir -p out && cd "$REPO" && git push' })
 
   expect(unknown.deny).toMatch(/could not tell which folder/)
   expect(unknown.deny).toContain('git -C')
@@ -76,6 +77,7 @@ test('a folder the cd names by a variable or that is not there is refused, a fol
   // Never the wrong folder: one that is not there is refused, not swapped for the session's.
   expect(missing.deny).toMatch(/is not there/)
   expect(missing.deny).toContain('git -C')
+  expect(other.deny).toMatch(/could not tell which folder/)
   // The line makes it: nothing in it can be scanned yet, and Claude is told so.
   for (const ran of [made, temp, assigned]) {
     expect(ran.deny).toBeUndefined()

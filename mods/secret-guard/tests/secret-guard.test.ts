@@ -91,6 +91,8 @@ test('where git runs and what it is given are read the way the shell reads them'
   // A redirect is no path: the named-path scan must not be emptied by `> /dev/null`.
   expect(gitSteps('git commit -m x src/a.ts > /dev/null')).toEqual([{ kind: 'commit', cwd: null, isAll: false, paths: ['src/a.ts'] }])
   expect(gitSteps('git add -A 2>&1')).toEqual([{ kind: 'add', cwd: null, args: ['-A'] }])
+  // Only an unquoted word is a redirect: a message that starts with `<` is still the message.
+  expect(gitSteps('git commit -m "<wip> x" src/a.ts')).toEqual([{ kind: 'commit', cwd: null, isAll: false, paths: ['src/a.ts'] }])
   // A `)` inside quotes closes no ( subshell ).
   expect(gitSteps('(cd x; git commit -m "ok :)"; git push)').map(step => step.cwd)).toEqual(['x', 'x'])
   // cd's own options are no folder; a folder set earlier on the line is filled in, one the shell fills in is not.
@@ -106,6 +108,10 @@ test('where git runs and what it is given are read the way the shell reads them'
   }
   // After a mkdir, git init or mktemp the folder may not be there yet: the step says so.
   expect(gitSteps('mkdir app && cd app && git init && git add .')).toEqual([{ kind: 'add', cwd: 'app', args: ['.'], isFolderMade: true }])
+  expect(gitSteps('git clone https://x/y/site.git && cd site && git push')).toEqual([{ kind: 'push', cwd: 'site', isFolderMade: true }])
+  // A folder the line makes says nothing of another one it only names.
+  expect(gitSteps('mkdir -p out && cd "$REPO" && git push')).toEqual([{ kind: 'push', cwd: '$REPO' }])
+  expect(gitSteps('mkdir build && cd typo && git push')).toEqual([{ kind: 'push', cwd: 'typo' }])
   expect(isEnvFile('.env')).toBe(true)
   expect(isEnvFile('config/.env.local')).toBe(true)
   expect(isEnvFile('.env.example')).toBe(false)

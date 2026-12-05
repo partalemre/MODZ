@@ -184,23 +184,17 @@ const WRAPPERS = {
 const KEYWORDS = new Set(["then", "do", "else", "!", "if", "elif", "while", "until"]);
 function words$1(segment) {
   const found = [];
+  let isTarget = false;
   for (const match of segment.matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+)/g)) {
-    if (match[3]?.startsWith("#"))
+    const bare = match[3] ?? "";
+    if (bare.startsWith("#"))
       break;
-    found.push(match[1] ?? match[2] ?? match[3] ?? "");
+    const isRedirect = REDIRECT_ALONE.test(bare) || REDIRECT_GLUED.test(bare);
+    if (!isTarget && !isRedirect)
+      found.push(match[1] ?? match[2] ?? bare);
+    isTarget = REDIRECT_ALONE.test(bare);
   }
   return found;
-}
-function dropRedirects(tokens) {
-  const kept = [];
-  for (let i = 0;i < tokens.length; i += 1) {
-    const word = tokens[i] ?? "";
-    if (REDIRECT_ALONE.test(word))
-      i += 1;
-    else if (!REDIRECT_GLUED.test(word))
-      kept.push(word);
-  }
-  return kept;
 }
 function commandStart(tokens) {
   let at = 0;
@@ -378,7 +372,6 @@ const UNKNOWN_FOLDER = "unknown folder: ";
 const MISSING_FOLDER = "missing folder: ";
 const UNKNOWN_DIR = /[$`]|^-(?:\/|$)|^~[^/]/;
 const CD_OPTION = /^-[LPe@]+$/;
-const MAKES_FOLDER = /^(?:mkdir|mktemp)$|^git (?:init|clone|worktree)$/;
 function stepOf(tokens) {
   if (baseName(tokens[0] ?? "") !== "git")
     return null;
@@ -430,6 +423,22 @@ function cdTarget(args) {
     at += 1;
   return args[args[at] === "--" ? at + 1 : at];
 }
+function madeBy(command) {
+  const operands = (from) => command.slice(from).filter((word) => !word.startsWith("-"));
+  if (command[0] === "mkdir")
+    return operands(1);
+  if (command[0] !== "git")
+    return [];
+  if (command[1] === "init")
+    return operands(2).slice(0, 1);
+  if (command[1] === "worktree" && command[2] === "add")
+    return operands(3).slice(0, 1);
+  if (command[1] !== "clone")
+    return [];
+  const [url, target] = operands(2);
+  return [target ?? baseName(url ?? "").replace(/\.git$/, "")];
+}
+const isMadeOnLine = (cwd, made) => cwd !== null && (cwd.includes("mktemp") || made.some((path) => path === cwd || path.startsWith(`${cwd}/`) || cwd.startsWith(`${path}/`)));
 function readSegment(segment, line) {
   const text = segment.replace(/\\\n/g, " ").trim();
   const opens = /^[({\s]*/.exec(text)?.[0] ?? "";
@@ -438,10 +447,10 @@ function readSegment(segment, line) {
   for (const bracket of opens)
     if (bracket === "(")
       line.scopes.push(line.dir);
-  const tokens = dropRedirects(words$1(body.slice(0, body.length - trailing.length)));
+  const tokens = words$1(body.slice(0, body.length - trailing.length));
   readAssignments(tokens, line.vars);
   const command = tokens.slice(commandStart(tokens));
-  line.isFolderMade ||= MAKES_FOLDER.test(command.slice(0, command[0] === "git" ? 2 : 1).join(" ")) || text.includes("mktemp");
+  line.made.push(...madeBy(command).map((path) => movedTo(line.dir, path, line.vars)));
   if (command[0] === "cd")
     line.dir = movedTo(line.dir, cdTarget(command.slice(1)), line.vars);
   const step = command[0] === "cd" ? null : stepOf(command);
@@ -452,11 +461,11 @@ function readSegment(segment, line) {
     line.dir = line.scopes.pop() ?? null;
   if (step === null)
     return null;
-  const made = line.isFolderMade ? { isFolderMade: true } : {};
-  return { ...step, cwd: step.cwd === null ? dir : movedTo(dir, step.cwd, line.vars), ...made };
+  const cwd = step.cwd === null ? dir : movedTo(dir, step.cwd, line.vars);
+  return { ...step, cwd, ...isMadeOnLine(cwd, line.made) ? { isFolderMade: true } : {} };
 }
 function gitSteps(command) {
-  const line = { dir: null, scopes: [], vars: new Map, isFolderMade: false };
+  const line = { dir: null, scopes: [], vars: new Map, made: [] };
   return segments(command).flatMap((segment) => readSegment(segment, line) ?? []);
 }
 function baseName(path) {
@@ -520,7 +529,7 @@ async function scanStep(host, step, found) {
     await scanIn(host, step, found);
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : "";
-    const isFolderError = message.startsWith(MISSING_FOLDER) || message.startsWith(UNKNOWN_FOLDER);
+    const isFolderError = message.startsWith(MISSING_FOLDER) || message.startsWith(UNKNOWN_FOLDER) && (step.cwd ?? "").includes("mktemp");
     if (step.isFolderMade !== true || !isFolderError)
       throw cause;
     found.notes?.push(`secret-guard did not scan ${step.cwd ?? "the folder"} for secrets: this command makes that folder, so it was not there yet to read. A later git add, commit or push there will be scanned.`);

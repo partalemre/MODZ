@@ -21,27 +21,23 @@ const WRAPPERS: Record<string, string[]> = {
 }
 const KEYWORDS = new Set(['then', 'do', 'else', '!', 'if', 'elif', 'while', 'until'])
 
-/** Shell words, quotes stripped, up to a comment; enough for reading git's arguments, not a full shell parser. */
+/**
+ * Shell words, quotes stripped, up to a comment, with redirects (`> log`, `2>&1`, `>/dev/null`) left out: none of
+ * them is a path git is given. Only an unquoted word is a redirect: `-m "<wip> x"` is a message.
+ * Enough for reading git's arguments, not a full shell parser.
+ */
 export function words(segment: string): string[] {
   const found: string[] = []
+  let isTarget = false
   for (const match of segment.matchAll(/"((?:[^"\\]|\\.)*)"|'([^']*)'|(\S+)/g)) {
-    if (match[3]?.startsWith('#')) break // a comment to the line's end
-    found.push(match[1] ?? match[2] ?? match[3] ?? '')
+    const bare = match[3] ?? ''
+    if (bare.startsWith('#')) break // a comment to the line's end
+    const isRedirect = REDIRECT_ALONE.test(bare) || REDIRECT_GLUED.test(bare)
+    if (!isTarget && !isRedirect) found.push(match[1] ?? match[2] ?? bare)
+    isTarget = REDIRECT_ALONE.test(bare)
   }
 
   return found
-}
-
-/** The words with redirects (`> log`, `2>&1`, `>/dev/null`) taken out: none of them is a path git is given. */
-export function dropRedirects(tokens: string[]): string[] {
-  const kept: string[] = []
-  for (let i = 0; i < tokens.length; i += 1) {
-    const word = tokens[i] ?? ''
-    if (REDIRECT_ALONE.test(word)) i += 1
-    else if (!REDIRECT_GLUED.test(word)) kept.push(word)
-  }
-
-  return kept
 }
 
 /** Where the command itself starts: past `NAME=value`, shell keywords and wrappers with their options. */

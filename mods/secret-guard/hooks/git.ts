@@ -1,6 +1,6 @@
 import { findSecrets } from './detect'
 import type { Secret } from './detect'
-import { commandStart, dropRedirects, expandVars, readAssignments, words } from './shell-words'
+import { commandStart, expandVars, readAssignments, words } from './shell-words'
 import { segments } from './split'
 import { resolvePath } from './tools'
 
@@ -32,8 +32,6 @@ export const MISSING_FOLDER = 'missing folder: '
 const UNKNOWN_DIR = /[$`]|^-(?:\/|$)|^~[^/]/
 // `cd`'s own options, before the folder.
 const CD_OPTION = /^-[LPe@]+$/
-// Commands that make a folder: one a later cd names may not be there yet when the hook runs.
-const MAKES_FOLDER = /^(?:mkdir|mktemp)$|^git (?:init|clone|worktree)$/
 
 /** The git step of one command's words, from where the command itself starts. */
 function stepOf(tokens: string[]): GitStep | null {
@@ -88,8 +86,25 @@ function cdTarget(args: string[]): string | undefined {
   return args[args[at] === '--' ? at + 1 : at]
 }
 
-// What the line has done so far: where git would run, the variables it set, whether it made a folder.
-type Line = { dir: string | null; scopes: (string | null)[]; vars: Map<string, string>; isFolderMade: boolean }
+// What the line has done so far: where git would run, the variables it set, the folders it makes.
+type Line = { dir: string | null; scopes: (string | null)[]; vars: Map<string, string>; made: string[] }
+
+/** The folders a command makes, as it names them: mkdir's, and git init's, clone's or worktree add's target. */
+function madeBy(command: string[]): string[] {
+  const operands = (from: number) => command.slice(from).filter(word => !word.startsWith('-'))
+  if (command[0] === 'mkdir') return operands(1)
+  if (command[0] !== 'git') return []
+  if (command[1] === 'init') return operands(2).slice(0, 1)
+  if (command[1] === 'worktree' && command[2] === 'add') return operands(3).slice(0, 1)
+  if (command[1] !== 'clone') return []
+  const [url, target] = operands(2)
+
+  return [target ?? baseName(url ?? '').replace(/\.git$/, '')]
+}
+
+// A folder not there yet when the hook runs, because the line makes it (or one inside it) first, or a mktemp one.
+const isMadeOnLine = (cwd: string | null, made: string[]): boolean =>
+  cwd !== null && (cwd.includes('mktemp') || made.some(path => path === cwd || path.startsWith(`${cwd}/`) || cwd.startsWith(`${path}/`)))
 
 function readSegment(segment: string, line: Line): GitStep | null {
   // A backslash before a newline joins the two lines into one command.
@@ -98,10 +113,10 @@ function readSegment(segment: string, line: Line): GitStep | null {
   const body = text.slice(opens.length)
   const trailing = /[)}\s]*$/.exec(body)?.[0] ?? ''
   for (const bracket of opens) if (bracket === '(') line.scopes.push(line.dir)
-  const tokens = dropRedirects(words(body.slice(0, body.length - trailing.length)))
+  const tokens = words(body.slice(0, body.length - trailing.length))
   readAssignments(tokens, line.vars)
   const command = tokens.slice(commandStart(tokens))
-  line.isFolderMade ||= MAKES_FOLDER.test(command.slice(0, command[0] === 'git' ? 2 : 1).join(' ')) || text.includes('mktemp')
+  line.made.push(...madeBy(command).map(path => movedTo(line.dir, path, line.vars)))
   if (command[0] === 'cd') line.dir = movedTo(line.dir, cdTarget(command.slice(1)), line.vars)
   const step = command[0] === 'cd' ? null : stepOf(command)
   // A cd inside ( … ) ends with it; one inside { … } does not. Quoted text and a `$( … )` of its own close nothing.
@@ -110,13 +125,13 @@ function readSegment(segment: string, line: Line): GitStep | null {
   const dir = line.dir
   for (let k = 0; k < closes && line.scopes.length > 0; k += 1) line.dir = line.scopes.pop() ?? null
   if (step === null) return null
-  const made = line.isFolderMade ? { isFolderMade: true as const } : {}
+  const cwd = step.cwd === null ? dir : movedTo(dir, step.cwd, line.vars)
 
-  return { ...step, cwd: step.cwd === null ? dir : movedTo(dir, step.cwd, line.vars), ...made }
+  return { ...step, cwd, ...(isMadeOnLine(cwd, line.made) ? { isFolderMade: true as const } : {}) }
 }
 
 export function gitSteps(command: string): GitStep[] {
-  const line: Line = { dir: null, scopes: [], vars: new Map(), isFolderMade: false }
+  const line: Line = { dir: null, scopes: [], vars: new Map(), made: [] }
 
   return segments(command).flatMap(segment => readSegment(segment, line) ?? [])
 }
@@ -195,8 +210,9 @@ export async function scanStep(host: GitHost, step: GitStep, found: GitFound): P
     await scanIn(host, step, found)
   } catch (cause) {
     // A folder this same line makes is not there yet when the hook runs, so nothing in it can be read now.
+    // Only a mktemp folder is forgiven for being unknown: any other variable could name a real repository.
     const message = cause instanceof Error ? cause.message : ''
-    const isFolderError = message.startsWith(MISSING_FOLDER) || message.startsWith(UNKNOWN_FOLDER)
+    const isFolderError = message.startsWith(MISSING_FOLDER) || (message.startsWith(UNKNOWN_FOLDER) && (step.cwd ?? '').includes('mktemp'))
     if (step.isFolderMade !== true || !isFolderError) throw cause
     found.notes?.push(`secret-guard did not scan ${step.cwd ?? 'the folder'} for secrets: this command makes that folder, so it was not there yet to read. A later git add, commit or push there will be scanned.`)
   }

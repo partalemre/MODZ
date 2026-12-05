@@ -156,7 +156,7 @@ test('team: pressing the chip asks the hub to open the Transceiver panel', PLUGI
   const alts = (await ui.findAll({ type: 'Svg' })).map((n: any) => n.props.alt)
   expect(alts).toContain('Ayla wrote: Tests pass on my side, merging after lunch')
   // No press relies on a blank label: a blank one is a 28 px box at the row's edge in the app (kit/press.tsx).
-  for (const b of await ui.findAll({ type: 'Button' })) expect(String(b.props.label)).not.toMatch(/^[\sㅤ⠀]*$/)
+  for (const b of await ui.findAll({ type: 'Button' })) expect(String(b.props.label)).not.toMatch(/^[\s\u3164\u2800]*$/)
   expect((await ui.find({ key: 'savvy-chip-press-team' }))?.props?.label).toBe('Team messages')
   await ui.press({ key: 'savvy-chip-press-team' })
   const heard = await $.command.run({ command: 'heard-home', args: '' } as never)

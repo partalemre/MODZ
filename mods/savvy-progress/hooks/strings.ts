@@ -91,7 +91,6 @@ export type Strings = {
   tokensWord: string
   isRunning: string
   isFinished: string
-  isPlanned: string
   opened: string
   closed: string
   done: string
@@ -118,14 +117,12 @@ export type Strings = {
   stopAsked: string
   stopRefused: string
   stopFailed: string
-  allDone: string
   context: string
   /** The thinking level an agent runs at, by the engine's word for it. */
   efforts: Readonly<Record<string, string>>
   cheerFailed: string
   /** Section toggles and the card's disclosure. */
   show: string
-  hide: string
   details: string
   thinking: string
   /** "Komut çalıştırıyor": a call of each kind in progress. */
@@ -166,16 +163,10 @@ export type Strings = {
   tools: (n: number) => string
   errors: (n: number) => string
   crew: (n: number) => string
-  crewAtWork: (n: number) => string
   /** The session strip above the prompt: its three measures and what sits under each. */
   stripCost: string
   stripTokens: string
   stripTime: string
-  stripLast: (cost: string) => string
-  stripTurns: (n: number) => string
-  stripPerTurn: (span: string) => string
-  /** What a crab on the strip is doing, by the kind of its last tool. */
-  stripDoing: Record<'read' | 'edit' | 'run' | 'agent' | 'other', string>
   /** An agent's crab on its own row of the conversation: its work in a word, its step, its part of the plan, its end. */
   rowDoing: Record<WorkKind, string>
   rowStep: (done: number, total: number) => string
@@ -211,7 +202,6 @@ export type Strings = {
   /** Short weekday names, Sunday first. */
   stripDays: string[]
   stripResting: Record<'sleeping' | 'working' | 'happy' | 'worried', string>
-  stripStep: (n: number, subject: string) => string
   /** The scene's hover cards (strip-card.ts): a step's state and who worked on it, a crab's facts, each labelled. */
   stripCard: { done: string; now: string; next: string; by: string; task: string; doing: string; time: string; cost: string; main: string; ended: string; failed: string; stopped: string }
   /** The teammate chip: someone else on the same project, what they last did, and what they or their AI wrote. */

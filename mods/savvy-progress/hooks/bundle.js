@@ -5760,7 +5760,7 @@ const deliveryText = (result) => result.isDelivered ? t().delivered : t().notDel
 const agents$3 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$2 = atom({ plugin: "savvy-progress", key: "flow" }, null);
 const now$1 = atom({ plugin: "savvy-progress", key: "now" }, 0);
-const panel = atom({ plugin: "savvy-progress", key: "panel" }, { isCompact: false });
+const panel = atom({ plugin: "savvy-progress", key: "panel" }, {});
 const limit$1 = atom({ plugin: "savvy-progress", key: "limit" }, null);
 const types$1 = atom({ plugin: "savvy-progress", key: "types" }, BUILTIN_TYPES);
 const crab$1 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
@@ -5842,7 +5842,7 @@ function handlersOf($, d) {
   const flip = (fn) => () => update($, panel, fn);
   return {
     onToggle: (id) => update($, panel, (prev) => ({ ...prev, selected: prev.selected === id ? undefined : id })),
-    onLook: (id) => update($, panel, (prev) => ({ ...prev, selected: id, isCompact: false })),
+    onLook: (id) => update($, panel, (prev) => ({ ...prev, selected: id })),
     onBrief: (id) => update($, panel, (prev) => ({ ...prev, briefOpen: prev.briefOpen === id ? undefined : id })),
     onSend: (id, text) => sendTo($, id, text),
     onStop: (id) => stopAgent($, id),

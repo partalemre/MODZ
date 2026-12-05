@@ -7918,7 +7918,7 @@ async function agentsPage($, ui, site, act) {
     list: (await $.state.get(AGENTS)).value ?? [],
     flow: (await $.state.get(FLOW)).value ?? null,
     now: await $.clock.now(),
-    panel: (await $.state.get(PANEL)).value ?? { isCompact: false },
+    panel: (await $.state.get(PANEL)).value ?? {},
     limit: (await $.state.get(LIMIT)).value ?? null,
     types: (await $.state.get(TYPES)).value ?? BUILTIN_TYPES,
     crab: (await $.state.get(CRAB)).value ?? restingCrab(0),
@@ -9511,12 +9511,12 @@ function planPane(ui, view, layout) {
 const PLAN_TASKS = { plugin: "plan-steps", key: "tasks" };
 const PLAN_DOC = { plugin: "plan-steps", key: "doc" };
 const PLAN_TRACKS = { plugin: "plan-steps", key: "tracks" };
-const SAVVY_AGENTS = { plugin: "savvy-progress", key: "agents" };
+const SAVVY_AGENTS$1 = { plugin: "savvy-progress", key: "agents" };
 async function planPage($, ui, site) {
   const tasks = (await $.state.get(PLAN_TASKS)).value ?? [];
   const doc = (await $.state.get(PLAN_DOC)).value ?? null;
   const tracks = (await $.state.get(PLAN_TRACKS)).value ?? {};
-  const outside = outsideOfAgents((await $.state.get(SAVVY_AGENTS)).value);
+  const outside = outsideOfAgents((await $.state.get(SAVVY_AGENTS$1)).value);
   const view = { plan: resolvePlan(tasks, doc), tracks, now: await $.clock.now(), theme: "auto", touchedAt: null, outside };
   return planPane(ui, view, site);
 }
@@ -12472,9 +12472,17 @@ function callTrail(draw, call) {
   }, result)]];
 }
 const isAgentCall = (tool) => tool === "Agent" || tool === "Task";
-function groupTrail(draw, calls) {
+const SAVVY_AGENTS = { plugin: "savvy-progress", key: "agents" };
+async function cardedOf($, calls) {
+  if (!calls.some((call) => isAgentCall(call.tool)))
+    return new Set;
+  const value = (await $.state.get(SAVVY_AGENTS)).value;
+  return new Set((Array.isArray(value) ? value : []).flatMap((run) => typeof run?.toolUseId === "string" ? [run.toolUseId] : []));
+}
+const isCarded = (call, carded) => isAgentCall(call.tool) && call.tool_use_id !== undefined && carded.has(call.tool_use_id);
+function groupTrail(draw, calls, carded) {
   const { Svg, Text } = draw.ui;
-  const told = draw.isText ? calls : calls.filter((call) => !isAgentCall(call.tool));
+  const told = draw.isText ? calls : calls.filter((call) => !isCarded(call, carded));
   const trail = trailOf(told, lang$1(), !draw.isText);
   const flow = draw.isText ? null : flowPic(trail.flow);
   return [
@@ -12502,13 +12510,14 @@ function wirePlainRows(on, options) {
   on("ui.render", { component: "ToolUse" }, async ($, e, next) => {
     const row = await next(e);
     const draw = drawOf($, e);
-    const trail = isTold(e.props.tool) && !(isAgentCall(e.props.tool) && !draw.isText) ? callTrail(draw, e.props) : [];
+    const isCard = !draw.isText && isCarded(e.props, await cardedOf($, [e.props]));
+    const trail = isTold(e.props.tool) && !isCard ? callTrail(draw, e.props) : [];
     return trail.length === 0 ? row : pinned(e, under(draw, row, trail));
   }).catch(($, e, next) => next(e));
   on("ui.render", { component: "ToolGroup" }, async ($, e, next) => {
     const row = await next(e);
     const draw = drawOf($, e);
-    const trail = e.props.isExpanded ? [] : groupTrail(draw, e.props.calls);
+    const trail = e.props.isExpanded ? [] : groupTrail(draw, e.props.calls, draw.isText ? new Set : await cardedOf($, e.props.calls));
     return trail.length === 0 ? row : pinned(e, under(draw, row, trail));
   }).catch(($, e, next) => next(e));
 }

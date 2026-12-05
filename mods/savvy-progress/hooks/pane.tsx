@@ -31,7 +31,7 @@ import type { StopNoun } from './steer'
 const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
 const flow = atom({ plugin: 'savvy-progress', key: 'flow' } as const, null)
 const now = atom({ plugin: 'savvy-progress', key: 'now' } as const, 0)
-const panel = atom({ plugin: 'savvy-progress', key: 'panel' } as const, { isCompact: false })
+const panel = atom({ plugin: 'savvy-progress', key: 'panel' } as const, {} as Panel)
 const limit = atom({ plugin: 'savvy-progress', key: 'limit' } as const, null)
 const types = atom({ plugin: 'savvy-progress', key: 'types' } as const, BUILTIN_TYPES)
 const crab = atom({ plugin: 'savvy-progress', key: 'crab' } as const, restingCrab(0))
@@ -130,7 +130,7 @@ function handlersOf($: EngineInterface, d: PaneData): PaneHandlers {
   const flip = (fn: (prev: Panel) => Panel) => () => update($, panel, fn)
   return {
     onToggle: id => update($, panel, prev => ({ ...prev, selected: prev.selected === id ? undefined : id })),
-    onLook: id => update($, panel, prev => ({ ...prev, selected: id, isCompact: false })),
+    onLook: id => update($, panel, prev => ({ ...prev, selected: id })),
     onBrief: id => update($, panel, prev => ({ ...prev, briefOpen: prev.briefOpen === id ? undefined : id })),
     onSend: (id, text) => sendTo($, id, text),
     onStop: id => stopAgent($, id),

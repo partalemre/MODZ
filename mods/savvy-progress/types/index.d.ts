@@ -186,17 +186,15 @@ export type Draft = {
   notice?: string
 }
 
+// The Agents page's collapse bar, its timeline and its folded finished list were removed on purpose in the 2026-12
+// redesign (one list, every finished row kept in view): their fields went with them.
 export type Panel = {
-  isCompact: boolean
-  /** The person's own press on the finished list; unset, it is open only once nothing runs. */
-  isDoneOpen?: boolean
   /** The agent whose work history is open. */
   selected?: string
   /** The agent whose every step is listed, in place of its latest few. */
   logOpen?: string
   /** The agent whose task text is shown whole rather than cut short. */
   briefOpen?: string
-  isTimelineHidden?: boolean
   draft?: Draft
   /** The quiet list of other chats (working or idle) is folded until the person opens it. */
   isChatsOpen?: boolean

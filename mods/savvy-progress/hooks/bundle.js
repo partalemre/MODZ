@@ -1669,12 +1669,13 @@ function reconcile(list, roster, at) {
 
 const MAIN_ID = "main";
 const TITLE_MAX$1 = 80;
+const HEAD_MAX = 20000;
 const isMain = (a) => a.isMain === true;
 const crewOf$1 = (list) => list.filter((a) => !isMain(a));
 const TAG_LINE = /^<\/?[\w-]+(\s[^>]*)?>$/;
 const HARNESS = /<(system-reminder|ide_[\w-]+|local-command-[\w-]+)\b[^>]*>[\s\S]*?<\/\1>/gi;
 const titleOf$1 = (prompt) => {
-  const unwrapped = prompt.replace(HARNESS, "").replace(/^\s*<[\w-]+(\s[^>]*)?>/, "").replace(/<\/[\w-]+>\s*$/, "");
+  const unwrapped = prompt.slice(0, HEAD_MAX).replace(HARNESS, "").replace(/^\s*<[\w-]+(\s[^>]*)?>/, "").replace(/<\/[\w-]+>\s*$/, "");
   const line = unwrapped.split(`
 `).map((text) => text.trim()).find((text) => text !== "" && !TAG_LINE.test(text)) ?? "";
   return line.startsWith("/") ? "" : clip$2(line, TITLE_MAX$1);
@@ -2669,6 +2670,66 @@ function pinned(site, tree) {
   return pinNode(tree, ctx);
 }
 
+const BLANK = "ㅤ";
+const BUTTON_PX$1 = 28;
+const RUN_CELLS = 220;
+const RUN$1 = BLANK.repeat(RUN_CELLS);
+const LINE_COLS = 320;
+function PressCover(ui, o) {
+  const { Box, Button } = ui;
+  const lines = Math.max(1, Math.floor(o.height / (BUTTON_PX$1 * 2)));
+  const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
+  return h(Box, {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    flexDirection: "column",
+    justifyContent: "center",
+    overflow: "hidden"
+  }, Array.from({ length: lines }, (_, i) => h(Box, {
+    key: `${o.key}~line${i}`,
+    flexDirection: "row",
+    width: LINE_COLS,
+    marginLeft: -1,
+    flexShrink: 0
+  }, h(Button, {
+    key: i === 0 ? o.key : `${o.key}~${i}`,
+    label: RUN$1,
+    plain: true,
+    ...i === 0 ? hotkey : {},
+    onPress: o.onPress
+  }))));
+}
+const STILL = "<style>*{animation:none!important;transition:none!important}</style>";
+const stillSource = (source) => source.replace(/<\/svg>\s*$/, `${STILL}</svg>`);
+function stillSvg(ui, drawing) {
+  if (drawing.type !== "Svg")
+    return drawing;
+  const { Svg } = ui;
+  const { key, source, alt, width, height } = drawing.props;
+  return h(Svg, {
+    key,
+    source: stillSource(source),
+    alt,
+    width,
+    height
+  });
+}
+const FALLBACK_PX = 52;
+const FALLBACK_WIDTH_PX = 360;
+function PressRow(ui, o) {
+  const { Box } = ui;
+  const props = o.drawing.type === "Svg" ? o.drawing.props : {};
+  const width = props.width ?? FALLBACK_WIDTH_PX;
+  const height = props.height ?? FALLBACK_PX;
+  return h(Box, {
+    key: o.box,
+    alignSelf: "flex-start"
+  }, stillSvg(ui, o.drawing), PressCover(ui, { key: o.key, width, height, hotkey: o.hotkey, onPress: o.onPress }));
+}
+
 const HOUR$2 = 3600000;
 const DAY = 24 * HOUR$2;
 const FIVE_HOUR$1 = "five_hour";
@@ -2837,14 +2898,14 @@ function fitRow(slots, width) {
 const HISTORY_MAX = 150;
 const READ = ["Read", "Grep", "Glob", "LS", "WebFetch", "WebSearch", "NotebookRead"];
 const EDIT = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
-const RUN$1 = ["Bash", "BashOutput", "KillShell", "Monitor"];
+const RUN = ["Bash", "BashOutput", "KillShell", "Monitor"];
 const AGENT = ["Agent", "Task", "SendMessage"];
 const kindOf = (tool) => {
   if (READ.includes(tool))
     return "read";
   if (EDIT.includes(tool))
     return "edit";
-  if (RUN$1.includes(tool))
+  if (RUN.includes(tool))
     return "run";
   return AGENT.includes(tool) ? "agent" : "other";
 };
@@ -3648,12 +3709,8 @@ function stripText(facts) {
     week === undefined ? "" : `${t().stripWeek} ${t().pct(Math.round(week.percent))}`
   ].filter(Boolean).join(" · ");
 }
-const BLANK$1 = "ㅤ";
-const WORDMARK_CELLS = 4;
-const FACT_CELLS = 3;
-const pressCells = (chip) => chip.isWordmark === true ? WORDMARK_CELLS : FACT_CELLS;
 function chipPress(ui, slot, maxW) {
-  const { Box, Button, Svg } = ui;
+  const { Box, Svg } = ui;
   const drawing = drawingOf(slot, maxW);
   const { id } = slot.chip;
   return h(Box, {
@@ -3666,21 +3723,7 @@ function chipPress(ui, slot, maxW) {
     alt: drawing.alt,
     width: drawing.width,
     height: CHIP_H
-  }), h(Box, {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center"
-  }, h(Button, {
-    key: `savvy-chip-press-${id}`,
-    label: BLANK$1.repeat(pressCells(slot.chip)),
-    plain: true,
-    onPress: slot.press
-  })));
+  }), PressCover(ui, { key: `savvy-chip-press-${id}`, width: drawing.width, height: CHIP_H, onPress: slot.press }));
 }
 function springAt(row, hasHub) {
   const team = row.findIndex(({ slot }) => slot.art !== undefined);
@@ -4674,66 +4717,6 @@ const headerSvg = (W, data) => {
   return { source: paneSvg(W, stats.height, body.join(`
 `)), height: stats.height };
 };
-
-const BLANK = "ㅤ";
-const BUTTON_PX$1 = 28;
-const RUN_CELLS = 220;
-const RUN = BLANK.repeat(RUN_CELLS);
-const LINE_COLS = 320;
-function PressCover(ui, o) {
-  const { Box, Button } = ui;
-  const lines = Math.max(1, Math.floor(o.height / (BUTTON_PX$1 * 2)));
-  const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
-  return h(Box, {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: "column",
-    justifyContent: "center",
-    overflow: "hidden"
-  }, Array.from({ length: lines }, (_, i) => h(Box, {
-    key: `${o.key}~line${i}`,
-    flexDirection: "row",
-    width: LINE_COLS,
-    marginLeft: -1,
-    flexShrink: 0
-  }, h(Button, {
-    key: i === 0 ? o.key : `${o.key}~${i}`,
-    label: RUN,
-    plain: true,
-    ...i === 0 ? hotkey : {},
-    onPress: o.onPress
-  }))));
-}
-const STILL = "<style>*{animation:none!important;transition:none!important}</style>";
-const stillSource = (source) => source.replace(/<\/svg>\s*$/, `${STILL}</svg>`);
-function stillSvg(ui, drawing) {
-  if (drawing.type !== "Svg")
-    return drawing;
-  const { Svg } = ui;
-  const { key, source, alt, width, height } = drawing.props;
-  return h(Svg, {
-    key,
-    source: stillSource(source),
-    alt,
-    width,
-    height
-  });
-}
-const FALLBACK_PX = 52;
-const FALLBACK_WIDTH_PX = 360;
-function PressRow(ui, o) {
-  const { Box } = ui;
-  const props = o.drawing.type === "Svg" ? o.drawing.props : {};
-  const width = props.width ?? FALLBACK_WIDTH_PX;
-  const height = props.height ?? FALLBACK_PX;
-  return h(Box, {
-    key: o.box,
-    alignSelf: "flex-start"
-  }, stillSvg(ui, o.drawing), PressCover(ui, { key: o.key, width, height, hotkey: o.hotkey, onPress: o.onPress }));
-}
 
 const COMPACT_H = 32;
 const CRAB_PITCH = 36;

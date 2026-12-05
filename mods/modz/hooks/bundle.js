@@ -9726,7 +9726,7 @@ function fileRow(path, frame) {
   const y = frame.top + 3;
   return `${fileBadge$1(frame.x, y, path)}<text x="${nameX}" y="${y + 12}" class="label"><tspan class="lo">${escape$1(kept)}</tspan><tspan class="hi">${escape$1(name)}</tspan></text>`;
 }
-function lines$1(texts, at) {
+function lines(texts, at) {
   return texts.map((line, n) => `<text x="${at.x}" y="${at.top + 13 + n * LINE$2}" class="${at.cls}">${escape$1(line)}</text>`).join("");
 }
 function filesBlock(files, frame) {
@@ -9740,7 +9740,7 @@ function agentBlock(agent, frame) {
   const texts = wrap(`${agent} · ${words$2().running}`, { width: frame.width - AGENT_INDENT, size: META_SIZE$1, maxLines: LINES_MAX });
   const at = { cx: frame.x + AGENT_DOT.dx, cy: frame.top + AGENT_DOT.dy, r: AGENT_DOT.r };
   const dot = `<circle cx="${at.cx}" cy="${at.cy}" r="${at.r}" class="f-edit breathe"/>`;
-  return { svg: dot + lines$1(texts, { x: frame.x + AGENT_INDENT, top: frame.top, cls: "label mid" }), height: texts.length * LINE$2 };
+  return { svg: dot + lines(texts, { x: frame.x + AGENT_INDENT, top: frame.top, cls: "label mid" }), height: texts.length * LINE$2 };
 }
 function detailBlock(details, frame) {
   const parts = [];
@@ -9751,7 +9751,7 @@ function detailBlock(details, frame) {
   };
   if (details.meta !== "") {
     const texts = wrap(details.meta, { width: frame.width, size: META_SIZE$1, maxLines: LINES_MAX });
-    push({ svg: lines$1(texts, { x: frame.x, top, cls: "label lo" }), height: texts.length * LINE$2 + 2 });
+    push({ svg: lines(texts, { x: frame.x, top, cls: "label lo" }), height: texts.length * LINE$2 + 2 });
   }
   if (details.files.length > 0)
     push(filesBlock(details.files, { ...frame, top }));
@@ -13259,38 +13259,43 @@ function wirePlainRows(on, options) {
   }).catch(($, e, next) => next(e));
 }
 
-const KEPT = 200;
-const lines = [];
-let file;
+const KEPT = 300;
+const KEY_MAX = 48;
+const ID_SHOWN = 8;
+const FILE = "modz-presses.log";
+const waiting = [];
 const nowOf = ($) => $.clock.now().catch(() => Date.now());
 const stamp = (ms) => new Date(ms).toISOString();
 async function fileOf($) {
   const disk = diskOf($);
   const dir = await disk.env.configDir().catch(() => {
     return;
-  }) ?? `${await homeOf$1(disk)}/.claude`;
-  const id = await $.session.id().catch(() => {
-    return;
-  });
-  return id === undefined ? undefined : `${dir}/modz-presses/${id}.log`;
+  }) ?? await homeOf$1(disk).then((home) => home === undefined ? undefined : `${home}/.claude`);
+  return dir === undefined ? undefined : `${dir}/${FILE}`;
 }
-async function note($, line) {
-  lines.push(line);
-  if (lines.length > KEPT)
-    lines.splice(0, lines.length - KEPT);
-  file ??= fileOf($);
-  const path = await file;
-  if (path !== undefined)
-    await $.fs.write(path, `${lines.join(`
+async function flush($) {
+  const path = await fileOf($);
+  if (path === undefined || waiting.length === 0)
+    return;
+  const id = (await $.session.id().catch(() => "")).slice(0, ID_SHOWN);
+  const fresh = waiting.splice(0).map((line) => `${line} #${id}`);
+  const kept = (await $.fs.read(path).catch(() => "")).split(`
+`).filter(Boolean);
+  await $.fs.write(path, `${[...kept, ...fresh].slice(-KEPT).join(`
 `)}
 `);
 }
 const quiet = ($) => (cause) => $.ui.log(`modz: the press record could not be written: ${String(cause)}`, { to: "debug" });
-const noteEngineUp = async ($) => note($, `${stamp(await nowOf($))} engine up`).catch(quiet($));
+const noteEngineUp = async ($) => {
+  waiting.push(`${stamp(await nowOf($))} engine up`);
+};
 function wirePressLog(on) {
   on("ui.press", { plugin: "*" }, async ($, e, next) => {
     const at = await nowOf($);
-    const line = (end) => note($, `${stamp(at)} ${e.plugin} ${e.element} @${e.component} ${end}`).catch(quiet($));
+    const line = (end) => {
+      waiting.push(`${stamp(at)} ${e.plugin} ${e.element.slice(0, KEY_MAX)} @${e.component} ${end}`);
+      return flush($).catch(quiet($));
+    };
     try {
       const pressed = await next(e);
       line(`ok ${await nowOf($) - at}ms`);
@@ -13458,7 +13463,7 @@ function startHooks(on, options) {
       return;
     }));
     const started = await next(e);
-    noteEngineUp($);
+    await noteEngineUp($);
     const saved = layoutOf$1(await $.store.get(LAYOUT_KEY).catch(() => {
       return;
     }));

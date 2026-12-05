@@ -105,3 +105,13 @@ test('a failed call says so in a word on the desktop, where the row has no statu
   const stopped = await $.ui.mount({ ...SITE, surface: 'desktop', component: 'ToolUse', requestId: 'tu3', props: { ...failed, tool_use_id: 'tu3', isErrored: false, isInterrupted: true } })
   expect(await stopped.find({ type: 'Text', text: /· stopped/ })).toBeDefined()
 })
+
+test('each colour is named in plain words, its key beside it for /skin', async ($, on) => {
+  stubEngine(on)
+  await begin($, 'desktop')
+  const ui = await $.ui.mount(pane('desktop'))
+  expect(await ui.find({ type: 'Text', text: ' Vurgu (user)' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: ' Çizgili satır (zebra)' })).toBeDefined()
+  const select = (await ui.find({ key: 'slot' })) as Node | undefined
+  expect((select?.props?.options as { label: string }[] | undefined)?.map(option => option.label)).toContain('Hata (err)')
+})

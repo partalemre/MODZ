@@ -86,12 +86,14 @@ const spentOf = (d: PaneData, crew: AgentRun[]): string => {
   const sum = totals(whose, d.at)
   // With no priced model among them there is no cost to say, and so no share of the allowance (pricing.ts).
   const isPricedSum = whose.some(a => isPriced(a.model))
+  // One with no price adds nothing to the sum, so the sum and its share are the least they can be, and say so.
+  const least = (text: string) => (whose.every(a => isPriced(a.model)) ? text : s.atLeast(text))
   const share = isPricedSum ? shareOf(sum.cost, d.limit) : null
   const parts = [
     `${s.time.toLocaleLowerCase()} ${fmtTime(sum.time)}`,
-    isPricedSum ? `${s.cost.toLocaleLowerCase()} ≈${fmtCost(sum.cost)}` : '',
+    isPricedSum ? `${s.cost.toLocaleLowerCase()} ${least(`≈${fmtCost(sum.cost)}`)}` : '',
     `${fmtTokens(sum.tokens)} ${s.tokensWord}`,
-    share === null ? '' : s.shareUsed(`≈${s.pct(shareNumber(share))}`),
+    share === null ? '' : s.shareUsed(least(`≈${s.pct(shareNumber(share))}`)),
   ]
   return `${s.spentBy(crew.length > 0)}: ${parts.filter(Boolean).join(' · ')}`
 }

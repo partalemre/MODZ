@@ -52,3 +52,13 @@ test('the Agents head says no cost and no share when no helper has a priced mode
   expect(head('some-unpriced-model')).not.toContain('$')
   expect(head('claude-opus-5-5')).toContain('$')
 })
+
+test('a sum that leaves out a helper with no price says it is the least, its share too', () => {
+  const run = (model: string, costUsd: number) => ({ id: model, agentId: model, type: 'general-purpose', description: 'x', model, status: 'done', startedAt: 0, endedAt: 1000, contextTokens: 0, contextMax: 1, tokens: 5, costUsd, steps: 1, round: 1, toolCount: 1 })
+  const limit = trackLimit(trackLimit(null, at(20, 0)), at(23.5, 1))
+  const head = (list: unknown[]) => headOf({ list, running: [], at: 2000, limit } as never).spent
+  const mixed = head([run('claude-opus-5-5', 0.5), run('some-unpriced-model', 0)])
+  expect(mixed).toContain('maliyet en az ≈$0,50')
+  expect(mixed).toContain('5 saatlik haktan en az ≈%')
+  expect(head([run('claude-opus-5-5', 0.5)])).toContain('maliyet ≈$0,50')
+})

@@ -177,6 +177,7 @@ export const tr: Strings = {
   soloSay: isRunning => (isRunning ? 'Claude bu işi kendisi yapıyor, yardımcı ajan yok' : 'Bu sohbette yardımcı ajan yok'),
   spentBy: isCrew => (isCrew ? 'Bu ajanlar' : 'Bu sohbet'),
   shareUsed: pct => `5 saatlik haktan ${pct}`,
+  atLeast: sum => `en az ${sum}`,
   saysNow: 'Şimdi',
   saysFound: 'Sonuç',
   saysStopped: 'Son adımı',

@@ -144,6 +144,7 @@ export const ru: Strings = {
   soloSay: isRunning => (isRunning ? 'Claude делает это сам, без агентов-помощников' : 'В этом чате нет агентов-помощников'),
   spentBy: isCrew => (isCrew ? 'Эти агенты' : 'Этот чат'),
   shareUsed: pct => `${pct} от 5-часового лимита`,
+  atLeast: sum => `не менее ${sum}`,
   saysNow: 'Сейчас',
   saysFound: 'Итог',
   saysStopped: 'Последний шаг',

@@ -147,6 +147,7 @@ export const en: Strings = {
   soloSay: isRunning => (isRunning ? 'Claude is doing this itself, with no helper agents' : 'No helper agents in this chat'),
   spentBy: isCrew => (isCrew ? 'These agents' : 'This chat'),
   shareUsed: pct => `${pct} of the 5-hour allowance`,
+  atLeast: sum => `at least ${sum}`,
   saysNow: 'Now',
   saysFound: 'Result',
   saysStopped: 'Last step',

@@ -21,7 +21,9 @@ test('desktop: the Agents page names each courier’s worker, its state, its tok
   for (const part of ['Bunlardan 1\'i işi ChatGPT\'ye, 1\'i Gemini\'ye verdi', 'ChatGPT\nbitti', 'Gemini\nizin bekliyor', '↗ Claude dışında · Codex', '↗ Claude dışında · Antigravity', 'Codex 39k token kullandı']) expect(seen).toContain(part)
   // The worker's state is said once, beside its name: no second "Durum:" line on the row.
   expect(seen).not.toContain('Durum:')
-  expect(seen).toContain('izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: Antigravity penceresine bak')
+  // A few words beside the name, the rest of the sentence under it: said once, never squeezed beside the name.
+  expect(seen).toContain('Gemini\nizin bekliyor olabilir\n')
+  expect(seen).toContain('ya da uzun bir komut çalıştırıyor: Antigravity penceresine bak')
   // The file a done worker's command named is a link that opens it, said for what it is; one still at work has none.
   const links = (await ui.findAll({ type: 'Markdown' })).map((m: any) => String(m.props.text))
   expect(links.some(text => text.startsWith("Codex'in son mesajı: ") && text.includes(`file://${SOL_REPORT}`))).toBe(true)

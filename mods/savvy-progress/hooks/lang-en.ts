@@ -185,6 +185,8 @@ export const en: Strings = {
     states: { starting: 'starting', running: 'working', done: 'done', failed: 'failed' },
     maybeWaiting: app => `may be waiting for your permission, or running one long command: look at the ${app} window`,
     left: app => `the Claude helper left; ${app} was still working when last seen`,
+    short: { wait: 'may be waiting', left: 'last seen working' },
+    hint: { wait: app => `for your permission, or running one long command: look at the ${app} window`, left: app => `the Claude helper left; ${app} may still be at work on its own` },
     mark: 'outside Claude',
     lead: 'State',
     report: 'Report',

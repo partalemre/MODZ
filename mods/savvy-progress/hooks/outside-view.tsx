@@ -34,7 +34,7 @@ export function outsideState(ui: Ui, a: AgentRun) {
   const view = outsideWords(a, t())
   if (view === undefined) return null
   const tone = TONE_KEY[view.tone]
-  return <Text {...(tone === undefined ? {} : { color: tone })}>{view.state}</Text>
+  return <Text {...(tone === undefined ? {} : { color: tone })}>{view.short}</Text>
 }
 
 /**
@@ -56,6 +56,7 @@ export function outsideTree(ui: Ui, a: AgentRun, key: string, isStateSaid = fals
           <Text {...(tone === undefined ? {} : { color: tone })}>{view.state}</Text>
         </Text>
       )}
+      {isStateSaid && view.hint !== '' ? <Text dimColor>{view.hint}</Text> : null}
       {view.tokens === undefined ? null : <Text dimColor>{words.tokens(view.app, fmtTokens(view.tokens))}</Text>}
       {reportTree(ui, view, `${key}-report`)}
     </Box>

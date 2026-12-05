@@ -188,6 +188,8 @@ const en = {
     states: { starting: "starting", running: "working", done: "done", failed: "failed" },
     maybeWaiting: (app) => `may be waiting for your permission, or running one long command: look at the ${app} window`,
     left: (app) => `the Claude helper left; ${app} was still working when last seen`,
+    short: { wait: "may be waiting", left: "last seen working" },
+    hint: { wait: (app) => `for your permission, or running one long command: look at the ${app} window`, left: (app) => `the Claude helper left; ${app} may still be at work on its own` },
     mark: "outside Claude",
     lead: "State",
     report: "Report",
@@ -379,6 +381,8 @@ const ru = {
     states: { starting: "запускается", running: "работает", done: "готово", failed: "не справился" },
     maybeWaiting: (app) => `возможно, ждёт вашего разрешения или выполняет одну долгую команду: загляните в окно ${app}`,
     left: (app) => `помощник Claude завершился; ${app} при последней проверке ещё работал`,
+    short: { wait: "возможно, ждёт", left: "при последней проверке работал" },
+    hint: { wait: (app) => `вашего разрешения или выполняет долгую команду: загляните в окно ${app}`, left: (app) => `помощник Claude завершился; ${app} может работать дальше сам` },
     mark: "вне Claude",
     lead: "Состояние",
     report: "Отчёт",
@@ -591,6 +595,8 @@ const tr = {
     states: { starting: "başlıyor", running: "çalışıyor", done: "bitti", failed: "başarısız" },
     maybeWaiting: (app) => `izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: ${app} penceresine bak`,
     left: (app) => `Claude yardımcısı ayrıldı; ${app} son görüldüğünde hâlâ çalışıyordu`,
+    short: { wait: "izin bekliyor olabilir", left: "son görüldüğünde çalışıyordu" },
+    hint: { wait: (app) => `ya da uzun bir komut çalıştırıyor: ${app} penceresine bak`, left: (app) => `Claude yardımcısı ayrıldı; ${app} kendi başına sürüyor olabilir` },
     mark: "Claude dışında",
     lead: "Durum",
     report: "Rapor",
@@ -1750,10 +1756,10 @@ function outsideWords(run, t) {
   const view = { badge: words.badges[o.worker], app: kind.app, report: o.state === "done" ? o.reportPath : undefined, reportLabel, tokens: o.tokens, model: o.model };
   const isAtWork = o.state === "running" || o.state === "maybe-waiting";
   if (run.status !== "running" && isAtWork)
-    return { ...view, state: words.left(kind.app), tone: "left" };
+    return { ...view, state: words.left(kind.app), short: words.short.left, hint: words.hint.left(kind.app), tone: "left" };
   if (o.state === "maybe-waiting")
-    return { ...view, state: words.maybeWaiting(kind.app), tone: "wait" };
-  return { ...view, state: words.states[o.state], tone: TONE[o.state] };
+    return { ...view, state: words.maybeWaiting(kind.app), short: words.short.wait, hint: words.hint.wait(kind.app), tone: "wait" };
+  return { ...view, state: words.states[o.state], short: words.states[o.state], hint: "", tone: TONE[o.state] };
 }
 
 const PRICES_5 = {
@@ -5513,7 +5519,7 @@ function outsideState(ui, a) {
   const tone = TONE_KEY[view.tone];
   return h(Text, {
     ...tone === undefined ? {} : { color: tone }
-  }, view.state);
+  }, view.short);
 }
 function outsideTree(ui, a, key, isStateSaid = false) {
   const { Box, Text } = ui;
@@ -5531,7 +5537,9 @@ function outsideTree(ui, a, key, isStateSaid = false) {
     dimColor: true
   }, `${words.lead}: `), h(Text, {
     ...tone === undefined ? {} : { color: tone }
-  }, view.state)), view.tokens === undefined ? null : h(Text, {
+  }, view.state)), isStateSaid && view.hint !== "" ? h(Text, {
+    dimColor: true
+  }, view.hint) : null, view.tokens === undefined ? null : h(Text, {
     dimColor: true
   }, words.tokens(view.app, fmtTokens(view.tokens))), reportTree(ui, view, `${key}-report`));
 }

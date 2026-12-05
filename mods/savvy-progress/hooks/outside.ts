@@ -160,7 +160,7 @@ export function outsideEnded(o: Outside, isAnswered: boolean): Outside | undefin
 
 /** `tone`: how the state reads at a glance (`wait`: the person may be needed, `left`: last seen at work, unwatched). */
 /** `report`: the file the command named as output, once the worker is done; `reportLabel` says what that file is. */
-export type OutsideView = { badge: string; app: string; state: string; tone: 'work' | 'wait' | 'left' | 'done' | 'failed'; report: string | undefined; reportLabel: string; tokens: number | undefined; model: string | undefined }
+export type OutsideView = { badge: string; app: string; state: string; short: string; hint: string; tone: 'work' | 'wait' | 'left' | 'done' | 'failed'; report: string | undefined; reportLabel: string; tokens: number | undefined; model: string | undefined }
 
 const TONE: Record<Exclude<Outside['state'], 'maybe-waiting'>, OutsideView['tone']> = { starting: 'work', running: 'work', done: 'done', failed: 'failed' }
 
@@ -174,8 +174,8 @@ export function outsideWords(run: AgentRun, t: Strings): OutsideView | undefined
   const reportLabel = o.worker === 'chatgpt' ? words.lastMessage : words.report
   const view = { badge: words.badges[o.worker], app: kind.app, report: o.state === 'done' ? o.reportPath : undefined, reportLabel, tokens: o.tokens, model: o.model }
   const isAtWork = o.state === 'running' || o.state === 'maybe-waiting'
-  if (run.status !== 'running' && isAtWork) return { ...view, state: words.left(kind.app), tone: 'left' }
-  if (o.state === 'maybe-waiting') return { ...view, state: words.maybeWaiting(kind.app), tone: 'wait' }
+  if (run.status !== 'running' && isAtWork) return { ...view, state: words.left(kind.app), short: words.short.left, hint: words.hint.left(kind.app), tone: 'left' }
+  if (o.state === 'maybe-waiting') return { ...view, state: words.maybeWaiting(kind.app), short: words.short.wait, hint: words.hint.wait(kind.app), tone: 'wait' }
 
-  return { ...view, state: words.states[o.state], tone: TONE[o.state] }
+  return { ...view, state: words.states[o.state], short: words.states[o.state], hint: '', tone: TONE[o.state] }
 }

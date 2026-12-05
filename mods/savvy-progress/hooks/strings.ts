@@ -38,6 +38,10 @@ export type OutsideWords = {
   maybeWaiting: (app: string) => string
   /** The courier ended while the worker was last seen at work: only that much is known. */
   left: (app: string) => string
+  /** The few words beside a courier's name for those two states; the sentence above goes under it. */
+  short: { wait: string; left: string }
+  /** The rest of that sentence, under the name line: what else it may be, where to look. */
+  hint: { wait: (app: string) => string; left: (app: string) => string }
   /** Beside a courier's name: it is no Claude helper. */
   mark: string
   /** Before its state sentence on a row. */

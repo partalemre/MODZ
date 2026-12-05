@@ -215,6 +215,8 @@ export const tr: Strings = {
     states: { starting: 'başlıyor', running: 'çalışıyor', done: 'bitti', failed: 'başarısız' },
     maybeWaiting: app => `izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: ${app} penceresine bak`,
     left: app => `Claude yardımcısı ayrıldı; ${app} son görüldüğünde hâlâ çalışıyordu`,
+    short: { wait: 'izin bekliyor olabilir', left: 'son görüldüğünde çalışıyordu' },
+    hint: { wait: app => `ya da uzun bir komut çalıştırıyor: ${app} penceresine bak`, left: app => `Claude yardımcısı ayrıldı; ${app} kendi başına sürüyor olabilir` },
     mark: 'Claude dışında',
     lead: 'Durum',
     report: 'Rapor',

@@ -133,8 +133,10 @@ function splitRedirects(words: string[]): { kept: string[]; out: string } {
     const match = /^\d?>>?(.*)$/.exec(word)
     if (match === null || word.includes('>&')) {
       // `<(curl …)` is not a redirection but a word: the output of the command inside. A bare `<` takes the file
-      // after it, which the command reads as if named (`bash < x.sh` runs x.sh).
+      // after it (or joined to it: `bash <x.sh`), which the command reads as if named (`bash < x.sh` runs x.sh).
+      const attached = /^\d?<([^<(&].*)$/.exec(word)?.[1]
       if (/^\d?<$/.test(word)) input = words[(i += 1)] ?? ''
+      else if (attached !== undefined) input = attached
       else if (!/^\d?[<>](?!\()/.test(word)) kept.push(word)
       continue
     }

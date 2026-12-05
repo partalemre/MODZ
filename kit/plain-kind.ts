@@ -4,7 +4,7 @@ import type { IconName } from './icons'
 import type { Lang } from './lang'
 import { base, callOf, hostOf, inlineOf, stepsOf } from './plain-scan'
 import type { Call } from './plain-scan'
-import { specialOf } from './plain-special'
+import { WRITERS, specialOf } from './plain-special'
 import { COMMANDS, SCRIPT, own } from './plain-words'
 
 export type Kind = 'read' | 'search' | 'edit' | 'run' | 'test' | 'save' | 'github' | 'install' | 'delete' | 'web' | 'agent' | 'wait' | 'ask' | 'plan' | 'service'
@@ -91,6 +91,15 @@ function fedOf(call: Call, before: Call[]): Call {
   return from !== undefined && isFed ? { ...call, fetched: hostOf(from.args) } : call
 }
 
+// `echo x | tee a.txt`, `tee a.txt <<EOF`: tee fed only printed text writes it into its file, as `>` would. After
+// any other command (`npm test | tee log`) it only keeps a copy, and the command before it is the work.
+function teeOf(call: Call, before: Call[]): Call {
+  const file = call.args.filter(arg => !arg.startsWith('-') && !arg.startsWith('/dev/')).at(-1)
+  const isFedText = before.every(other => WRITERS.has(base(other.name)))
+
+  return base(call.name) === 'tee' && file !== undefined && call.out === '' && isFedText ? { ...call, out: file } : call
+}
+
 const isShaping = (call: Call): boolean => FILTERS.has(base(call.name)) && !HEAVY.has(commandKind(call))
 const weightOf = (call: Call): number => WEIGHT.indexOf(commandKind(call))
 
@@ -99,7 +108,7 @@ const weightOf = (call: Call): number => WEIGHT.indexOf(commandKind(call))
 // the first only reads what it printed (`git diff | python3 -c …`).
 function leadOf(pipe: string[]): Call | null {
   const plain = pipe.map(callOf).filter((call): call is Call => call !== null)
-  const calls = plain.map((call, i) => fedOf(call, plain.slice(0, i)))
+  const calls = plain.map((call, i) => teeOf(fedOf(call, plain.slice(0, i)), plain.slice(0, i)))
   const working = calls.filter(call => !isShaping(call) && !isSilent(call) && !(calls.length > 1 && isWait(call)))
   const heavy = working.filter(call => call.fetched !== undefined || HEAVY.has(commandKind(call)))
   const heaviest = heavy.reduce<Call | undefined>((top, call) => (top === undefined || weightOf(call) > weightOf(top) ? call : top), undefined)

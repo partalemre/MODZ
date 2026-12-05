@@ -132,7 +132,7 @@ test('git, gh and brew verbs say what they do, and the kind agrees', () => {
     ['git tag -d v1', 'Bir sürümün adını (tag) siliyor: v1', 'delete'],
     ['brew uninstall jq', 'Bu Mac’ten bir aracı kaldırıyor', 'install'],
     ['brew install jq', 'Bu Mac’e bir araç kuruyor ya da güncelliyor', 'install'],
-    ['git reset --hard origin/main', 'Henüz kaydedilmemiş değişiklikleri siliyor', 'delete'],
+    ['git reset --hard origin/main', 'Henüz kaydedilmemiş değişiklikleri ve son kaydedilmiş sürüm(ler)i siliyor', 'delete'],
     ['git clean -fd', 'Hiç kaydedilmemiş dosyaları siliyor', 'delete'],
     ['git checkout -- a.ts', '', 'delete'],
     ['git restore a.ts', '', 'delete'],
@@ -261,4 +261,36 @@ test('a drawing never says full before it is, nor draws a negative or NaN size',
   expect(meterPart({ value: 0.5, max: 1, width: 80, pace: Number.NaN }).body).not.toContain('NaN')
   // A file badge with no activity reads in both themes: text.lo misses 4.5:1 on the track.
   expect(fileBadgePart({ name: 'Makefile' }).body).toContain('class="f-mid mono"')
+})
+
+// Round 4 of the kit audit (2026-12-06): what these lines do to the person's work, said whole.
+test('a hard reset to an earlier version says the saved versions go too', () => {
+  expect(bash('git reset --hard HEAD~1')).toBe('Henüz kaydedilmemiş değişiklikleri ve son kaydedilmiş sürüm(ler)i siliyor')
+  expect(bash('git reset --hard abc1234', 'en')).toBe('Throwing away the changes not saved yet and the last saved version(s)')
+  expect(bash('git reset --hard')).toBe('Henüz kaydedilmemiş değişiklikleri siliyor')
+  expect(bash('git reset --hard HEAD', 'en')).toBe('Throwing away the changes not saved yet')
+  expect(doneOf(bash('git reset --hard HEAD~2'), 'tr')).toBe('Henüz kaydedilmemiş değişiklikleri ve son kaydedilmiş sürüm(ler)i sildi')
+})
+
+test('tee fed printed text writes its file; after a command it only keeps a copy', () => {
+  expect(bash('cat <<EOF | tee a.txt\nhi\nEOF')).toBe('Bir dosyaya yazıyor: a.txt')
+  expect(bash('tee a.txt <<EOF\nhi\nEOF', 'en')).toBe('Writing into a file: a.txt')
+  expect(bash('echo hi | tee -a a.txt')).toBe('Bir dosyaya yazıyor: a.txt')
+  expect(kind('echo hi | tee a.txt')).toBe('edit')
+  expect(bash('npm test 2>&1 | tee log.txt')).toBe(bash('npm test'))
+  expect(bash('ls | tee')).toBe(bash('ls'))
+})
+
+test('a script joined to its < is read like one after a space', () => {
+  expect(bash('bash <x.sh')).toBe('Bir betik (küçük program) çalıştırıyor: x.sh')
+  expect(bash('bash <x.sh')).toBe(bash('bash < x.sh'))
+  expect(bash('cat <<EOF\nhi\nEOF')).toBe(bash('cat <<EOF\nhi\nEOF'.replace('<<EOF', '<< EOF')))
+})
+
+test('an address on this computer is not the internet, in the sentence or the picture', () => {
+  expect(bash('sleep 5 && curl localhost:3000/health')).toBe('Bu bilgisayardaki bir programa soruyor: localhost:3000')
+  expect(bash('curl -s http://127.0.0.1:8080/x', 'en')).toBe('Asking a program on this computer: 127.0.0.1:8080')
+  expect(kind('curl http://localhost:3000/')).toBe('read')
+  expect(bash('curl https://example.com/a')).toBe('İnternetten veri alıyor: example.com')
+  expect(kind('curl https://example.com/a')).toBe('web')
 })

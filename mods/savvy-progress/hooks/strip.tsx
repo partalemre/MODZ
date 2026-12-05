@@ -90,7 +90,11 @@ const withPace = (limits: Runway[], pace: unknown): Runway[] => {
   const told = pace as { window?: unknown; fullAt?: unknown } | null | undefined
   if (typeof told?.window !== 'string' || (told.fullAt !== null && typeof told.fullAt !== 'number')) return limits
 
-  return limits.map(run => (run.kind === told.window && run.percent < FULL ? { ...run, endsAt: told.fullAt as number | null } : run))
+  const fullAt = told.fullAt as number | null
+  // A run-out moment after the reset never comes: the allowance refills first (runway.ts drops it the same way).
+  const isBeforeReset = (run: Runway): boolean => fullAt === null || run.resetsAt === null || fullAt < run.resetsAt
+
+  return limits.map(run => (run.kind === told.window && run.percent < FULL && isBeforeReset(run) ? { ...run, endsAt: fullAt } : run))
 }
 
 async function factsOf(io: StripIo): Promise<Facts> {

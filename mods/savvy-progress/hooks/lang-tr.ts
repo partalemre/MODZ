@@ -92,6 +92,7 @@ export const tr: Strings = {
   moreFiles: n => `+${n} dosya daha`,
   showAll: 'Tamamını göster',
   stepsWord: 'adım',
+  modelWord: 'model',
   saysEnded: 'Nasıl bitti',
   ago: span => `${span} önce`,
   now: 'şimdi',

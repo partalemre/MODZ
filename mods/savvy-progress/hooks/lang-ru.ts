@@ -56,6 +56,7 @@ export const ru: Strings = {
   moreFiles: n => `ещё файлов: ${n}`,
   showAll: 'Показать всё',
   stepsWord: 'шаги',
+  modelWord: 'модель',
   saysEnded: 'Чем закончилось',
   ago: span => `${span} назад`,
   efforts: { low: 'лёгкое обдумывание', medium: 'среднее обдумывание', high: 'глубокое обдумывание', xhigh: 'очень глубокое обдумывание', max: 'самое глубокое обдумывание' },

@@ -66,6 +66,7 @@ const en = {
   moreFiles: (n) => `+${plural(n, "more file", "more files")}`,
   showAll: "Show all",
   stepsWord: "steps",
+  modelWord: "model",
   saysEnded: "How it ended",
   ago: (span) => `${span} ago`,
   now: "now",
@@ -246,6 +247,7 @@ const ru = {
   moreFiles: (n) => `ещё файлов: ${n}`,
   showAll: "Показать всё",
   stepsWord: "шаги",
+  modelWord: "модель",
   saysEnded: "Чем закончилось",
   ago: (span) => `${span} назад`,
   efforts: { low: "лёгкое обдумывание", medium: "среднее обдумывание", high: "глубокое обдумывание", xhigh: "очень глубокое обдумывание", max: "самое глубокое обдумывание" },
@@ -453,6 +455,7 @@ const tr = {
   moreFiles: (n) => `+${n} dosya daha`,
   showAll: "Tamamını göster",
   stepsWord: "adım",
+  modelWord: "model",
   saysEnded: "Nasıl bitti",
   ago: (span) => `${span} önce`,
   now: "şimdi",
@@ -2054,12 +2057,19 @@ const MOVE_GRACE_MS = 2 * 60000;
 function movedOn(list, plan, now) {
   const current = planStepOf(plan);
   const steps = Array.isArray(plan) ? plan : [];
-  const isDone = (step) => steps.some((one) => one?.subject === step.subject && one?.status === "completed");
-  const isEarly = (run) => run.status === "running" && now - run.startedAt <= MOVE_GRACE_MS;
-  const isStale = (run) => isEarly(run) && run.planStep !== undefined && isDone(run.planStep);
-  if (current === undefined || !list.some(isStale))
+  const isEarly = (run) => now - run.startedAt <= MOVE_GRACE_MS;
+  const served = (run) => {
+    const own = run.planStep;
+    if (run.status !== "running" || own === undefined)
+      return own;
+    const kept = steps.find((one) => one?.subject === own.subject);
+    if (kept === undefined)
+      return isEarly(run) ? current : undefined;
+    return kept.status === "completed" && isEarly(run) && current !== undefined ? current : own;
+  };
+  if (list.every((run) => served(run) === run.planStep))
     return list;
-  return list.map((run) => isStale(run) ? { ...run, planStep: current } : run);
+  return list.map((run) => served(run) === run.planStep ? run : { ...run, planStep: served(run) });
 }
 function addRun(list, spawn) {
   const outside = outsideOf(spawn.description);
@@ -5274,7 +5284,7 @@ const stepsOf = (a) => {
 const UNNAMED = ["", "inherit"];
 const modelLine = (a) => {
   const round = a.round > 1 ? `${t().round} ${a.round}` : "";
-  const model = UNNAMED.includes(a.model) ? "" : modelName(a.model);
+  const model = UNNAMED.includes(a.model ?? "") ? "" : modelName(a.model);
   return [model, effortWord(a.effort), round].filter(Boolean).join(" · ");
 };
 const crabSvg = (opts) => paneSvg(CRAB$1.w, CRAB$1.h, crab$4(1, 0, opts));
@@ -5898,7 +5908,7 @@ const metricsLine = (a, facts) => {
 const SIDE_BY_SIDE_PX = 480;
 function metricsTree(ui, a, ctx) {
   const { Text } = ui;
-  const line = [modelLine(a), metricsLine(a, { limit: ctx.limit, at: ctx.at })].filter(Boolean).join(" · ");
+  const line = metricsLine(a, { limit: ctx.limit, at: ctx.at });
   return h(Text, {
     dimColor: true,
     wrap: ctx.isDesktop ? "wrap" : "truncate-end"
@@ -6093,7 +6103,9 @@ const courierSay = (a) => a.status === "done" && findingOf(a.answer) ? sayOf(a) 
 function factsOf(a, at) {
   const s = t();
   const cost = costText(a);
-  const facts = [[s.time.toLocaleLowerCase(), fmtTime(elapsed(a, at))]];
+  const model = a.outside ? "" : modelLine(a);
+  const facts = model ? [[s.modelWord, model]] : [];
+  facts.push([s.time.toLocaleLowerCase(), fmtTime(elapsed(a, at))]);
   if (cost)
     facts.push([s.cost.toLocaleLowerCase(), cost]);
   if (a.toolCount)
@@ -6777,6 +6789,7 @@ function agentCard(run, opts = {}) {
   const result = resultOf(run);
   return {
     name: lookOf(run).name,
+    spec: run.outside ? "" : modelLine(run),
     task: opts.isTaskSaid === true ? "" : run.description,
     lines: linesOf(run, result !== "" && run.status === "done" && run.answer !== undefined),
     why: whyOf(run, opts.isPlanSaid === true),
@@ -6806,9 +6819,10 @@ const lineOf = (ui, line, key) => {
   const { Text } = ui;
   return h(Text, {
     key,
-    dimColor: line.state === "done"
+    weight: line.state === "live" ? "medium" : undefined
   }, h(Text, {
-    color: MARK_COLOR[line.state]
+    color: MARK_COLOR[line.state],
+    dimColor: line.state === "done"
   }, `${MARK[line.state]} `), line.text, line.count > 1 ? h(Text, {
     dimColor: true
   }, ` ×${line.count}`) : null);
@@ -6832,11 +6846,10 @@ const cardOf = (ui, card, run) => {
     flexGrow: 1
   }, h(Text, null, h(Text, {
     weight: "semibold"
-  }, card.name), card.task === "" ? null : h(Text, {
+  }, card.name), card.spec === "" ? null : h(Text, {
     dimColor: true
-  }, ` · ${card.task}`)), card.lines.map((line, i) => lineOf(ui, line, `line-${i}`)), card.why === "" ? null : h(Text, {
-    dimColor: true,
-    size: "footnote"
+  }, ` · ${card.spec}`)), card.task === "" ? null : h(Text, null, card.task), card.lines.map((line, i) => lineOf(ui, line, `line-${i}`)), card.why === "" ? null : h(Text, {
+    dimColor: true
   }, `↳ ${card.why}`), card.result === "" ? null : h(Text, {
     color: card.isFailed ? "error" : undefined
   }, card.isFailed ? `✗ ${card.result}` : `→ ${card.result}`), outsideTree(ui, run, `outside-${run.id}`)));

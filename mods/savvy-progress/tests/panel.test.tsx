@@ -47,21 +47,19 @@ for (const surface of SURFACES) {
     expect(await words(ui)).toMatch(/5 saatlik haktan ≈%\d/)
   })
 
-  test(`${surface}: each row names its crab and its status; the open card its model and thinking`, async ($, on) => {
+  test(`${surface}: each row names its crab, its status, its model and its thinking level`, async ($, on) => {
     await setup($, on)
     await threeRunning($)
     await finish($, 'a2')
     const ui = await mount($)
     const seen = await words(ui)
     for (const part of ['Pip', 'Mako', 'Nori', 'çalışıyor', 'bitti', 'Bitti']) expect(seen).toContain(part)
-    // The model and how hard it thinks sit in the open card's usage line, never on the row.
-    expect(seen).not.toContain('düşünme')
+    // The model and how hard it thinks are on the row itself, with no press (owner, 2026-12-05), in plain words.
+    for (const part of ['Opus 5.5 · çok derin düşünme', 'az düşünme', 'orta düşünme']) expect(seen).toContain(part)
+    expect(seen).not.toContain('xhigh')
+    // The open card does not say them a second time.
     await ui.press({ key: 'open-a1' })
-    expect(await words(ui)).toContain('Opus 5.5 · çok derin düşünme')
-    await ui.press({ key: 'open-a3' })
-    expect(await words(ui)).toContain('az düşünme')
-    await ui.press({ key: 'open-a2' })
-    expect(await words(ui)).toContain('orta düşünme')
+    expect((await words(ui)).match(/Opus 5\.5 · çok derin düşünme\n/g)?.length).toBe(seen.match(/Opus 5\.5 · çok derin düşünme\n/g)?.length)
   })
 
   test(`${surface}: an open running card sends a message to that agent and adds it to the conversation`, async ($, on) => {

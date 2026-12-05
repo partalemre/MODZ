@@ -60,11 +60,12 @@ for (const surface of SURFACES) {
     const ui = await mount($)
     await ui.press({ key: 'open-a1' })
     const all = await text(ui)
-    const order = ['Görev\ndo it', 'Sonuç', 'Adımlar', 'Dosyalar', 'Opus 5.5 · hafıza %'].map(word => all.indexOf(word))
+    const order = ['Görev\ndo it', 'Sonuç', 'Adımlar', 'Dosyalar', 'hafıza %'].map(word => all.indexOf(word))
     expect(order.every(at => at >= 0)).toBe(true)
     expect([...order].sort((x, y) => x - y)).toEqual(order)
-    // Its time is on the row, once; the foot does not say it again.
-    expect(all).not.toContain('Opus 5.5 · süre')
+    // Its model and time are on the row, once; the foot does not say them again.
+    expect(all).not.toContain('Opus 5.5 · hafıza')
+    expect(all).not.toContain('hafıza %13 · süre')
   })
 
   test(`${surface}: between calls a running agent is thinking, with its latest call and how long ago`, async ($, on) => {

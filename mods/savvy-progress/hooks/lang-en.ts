@@ -62,6 +62,7 @@ export const en: Strings = {
   moreFiles: n => `+${plural(n, 'more file', 'more files')}`,
   showAll: 'Show all',
   stepsWord: 'steps',
+  modelWord: 'model',
   saysEnded: 'How it ended',
   ago: span => `${span} ago`,
   now: 'now',

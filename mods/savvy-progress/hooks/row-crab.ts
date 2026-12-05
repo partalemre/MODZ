@@ -3,6 +3,7 @@ import { isRunning } from './agents'
 import { crab } from './crabs'
 import { plainLang, t, tradeWord } from './i18n'
 import { lookOf } from './identity'
+import { modelLine } from './pane-svg'
 import { doneOf } from './kit/plain'
 import { ROW_CSS, thoughtOf } from './row-acts'
 import { SCENE_CSS } from './strip-motion'
@@ -11,8 +12,9 @@ import { paneSvg } from './theme'
 import { dressOf } from './tiers'
 
 // A helper agent on its own row of the conversation, under the call that set it to work. One card per agent, in
-// three parts a person reads as text (transcript.tsx draws them as Text, so they wrap and can be copied): what it
-// was asked, what it does now or did, and once it ended, what it found (the first sentences of its report). Only
+// parts a person reads as text (transcript.tsx draws them as Text, so they wrap and can be copied): who it is and
+// which model thinks how hard for it, what it was asked, what it does now or did, and once it ended, what it found
+// (the first sentences of its report). Only
 // the crab is a picture, and the picture changes only when the agent's state does (a new kind of work, an end), so
 // its one short motion plays once per change and never loops (DESIGN.md §5).
 
@@ -28,8 +30,8 @@ export type LineState = 'live' | 'done' | 'failed'
 /** One piece of work on the card: its words, how many calls in a row it stood for, and how it went. */
 export type CardLine = { text: string; count: number; state: LineState }
 
-/** The card's words and its crab. `task` is empty where the row above already says it. */
-export type AgentCard = { name: string; task: string; lines: CardLine[]; why: string; result: string; isFailed: boolean; crab: CrabPic }
+/** The card's words and its crab. `spec` is its model and thinking level; `task` is empty where the row above already says it. */
+export type AgentCard = { name: string; spec: string; task: string; lines: CardLine[]; why: string; result: string; isFailed: boolean; crab: CrabPic }
 
 export type CrabPic = { source: string; alt: string; width: number; height: number }
 
@@ -146,6 +148,8 @@ export function agentCard(run: AgentRun, opts: { isPlanSaid?: boolean; isTaskSai
 
   return {
     name: lookOf(run).name,
+    // A courier's own model is not its outside worker's, which the line under its name says.
+    spec: run.outside ? '' : modelLine(run),
     task: opts.isTaskSaid === true ? '' : run.description,
     lines: linesOf(run, result !== '' && run.status === 'done' && run.answer !== undefined),
     why: whyOf(run, opts.isPlanSaid === true),

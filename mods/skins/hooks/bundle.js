@@ -4468,13 +4468,16 @@ function iconRow(look, { Svg, kind, calls, line }) {
   return h(Box, {
     flexDirection: "row",
     columnGap: 1,
-    alignItems: "center"
+    alignItems: "flex-start"
   }, h(Svg, {
     source,
     alt: kind,
     width: 16,
     height: 16
-  }), line);
+  }), h(Box, {
+    flexShrink: 1,
+    minWidth: 0
+  }, line));
 }
 function outcomeWord(look, call) {
   const { Text } = look.ui;

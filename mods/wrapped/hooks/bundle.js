@@ -1732,7 +1732,7 @@ function statGrid(w, y) {
 }
 function topList(o) {
   const room = INNER / 2 - 14;
-  const rows = o.rows.map((row, index) => txt(fitBody(`${index + 1}  ${row}`, 24, room), { x: o.x, y: o.y + 40 + index * 36, size: 24, fill: C$1.cream, isBold: index === 0 }));
+  const rows = o.rows.map((row, index) => txt(fitBody(`${index + 1}. ${row}`, 24, room), { x: o.x, y: o.y + 40 + index * 36, size: 24, fill: C$1.cream, isBold: index === 0 }));
   return txt(o.title, { x: o.x, y: o.y, size: 21, fill: C$1.cream, opacity: 0.65 }) + rows.join("");
 }
 function summarySlide({ w, t, isNamed, step }) {

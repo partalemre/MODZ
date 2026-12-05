@@ -58,8 +58,9 @@ function costRowOf(s: Scene): CostRow | null {
 // Only the colors the view shows right now get a legend entry.
 function legendOf(s: Scene, git: GitRow | null): LegendItem[] {
   const tones = s.t.flashOn ? Object.values(s.t.flashTones).map(roleOfTone) : []
-  // A read or edit the turn made earlier is no longer coloured on screen: only a row lit now gets its colour named.
-  const has = (role: 'read' | 'edit') => tones.includes(role)
+  // Once the turn ends and its lights fade, no row carries the read or edit colour: the legend stops naming them.
+  // While it runs the entry stays, so the card does not grow and shrink with every read's 2.7 s light.
+  const has = (role: 'read' | 'edit') => tones.includes(role) || (s.turn.isRunning && s.turn.touches.some(x => x.role === role))
   const { legend } = words()
   return [
     ...(has('read') ? [{ role: 'read' as const, label: legend.read }] : []),

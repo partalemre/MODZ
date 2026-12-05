@@ -96,7 +96,7 @@ test("a subagent's read counts toward the turn, and a read no request followed i
 })
 
 // DESIGN.md §0.3: the legend names a colour only while a row shows it; once the read's light fades, no "okudu" dot.
-test('desktop: the legend names the read colour while the row is lit, and not after it fades', { timeoutMs: 20_000 }, async ($, on) => {
+test('desktop: the legend names the read colour during the turn, and not once the turn ends and its light fades', { timeoutMs: 20_000 }, async ($, on) => {
   const { clock } = engine(on)
   await $.session.start({ cwd: ROOT, surface: 'desktop', isInteractive: true })
   await clock.settle()
@@ -107,6 +107,7 @@ test('desktop: the legend names the read colour while the row is lit, and not af
   await clock.settle()
   const legend = /class="lo">(read|okudu)</
   expect(await hero()).toMatch(legend)
+  await ($ as any).turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
   await clock.advance(5_000)
   await clock.settle()
   expect(await hero()).not.toMatch(legend)

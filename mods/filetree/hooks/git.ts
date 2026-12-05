@@ -37,43 +37,43 @@ export const TONES: Record<string, { bright: string[]; dim: string[]; solid: str
   red: { bright: ['#ef4444', '#f87171', '#fca5a5', '#fee2e2'], dim: ['#7f1d1d', '#991b1b', '#b54040', '#c96a6a'], solid: '#f87171' },
 }
 
-// What each verb says comes from gitwords.ts when it is found, in the session's language. Colour is state only
-// (DESIGN.md §0.1): a finished action is its result (green), one that throws work away is red (it cannot be undone);
-// while it runs the chip takes the live accent (chrome.tsx), never a colour per kind of action.
+// What each verb says comes from gitwords.ts when it is found, in the session's language. A verb's tone also lights
+// the files it changed (scan.ts lightWrites) and picks their row word (green reads "staged"/"committed"), so it is
+// not only a colour: while it runs the chip takes the live accent instead (chrome.tsx).
 type VerbSpec = Omit<GitAction, 'kind' | 'running' | 'done'>
 
 const GIT_VERBS: Record<string, VerbSpec> = {
   commit: { verb: 'commit', tone: 'green', icon: ICON.commit },
-  push: { verb: 'push', tone: 'green', icon: ICON.push },
-  pull: { verb: 'pull', tone: 'green', icon: ICON.pull },
-  fetch: { verb: 'fetch', tone: 'green', icon: ICON.pull },
-  checkout: { verb: 'checkout', tone: 'green', icon: ICON.branch },
-  switch: { verb: 'switch', tone: 'green', icon: ICON.branch },
-  branch: { verb: 'branch', tone: 'green', icon: ICON.branch },
-  merge: { verb: 'merge', tone: 'green', icon: ICON.merge },
-  rebase: { verb: 'rebase', tone: 'green', icon: ICON.merge },
-  'cherry-pick': { verb: 'cherry-pick', tone: 'green', icon: ICON.merge },
-  stash: { verb: 'stash', tone: 'green', icon: ICON.stash },
+  push: { verb: 'push', tone: 'teal', icon: ICON.push },
+  pull: { verb: 'pull', tone: 'blue', icon: ICON.pull },
+  fetch: { verb: 'fetch', tone: 'blue', icon: ICON.pull },
+  checkout: { verb: 'checkout', tone: 'blue', icon: ICON.branch },
+  switch: { verb: 'switch', tone: 'blue', icon: ICON.branch },
+  branch: { verb: 'branch', tone: 'blue', icon: ICON.branch },
+  merge: { verb: 'merge', tone: 'iris', icon: ICON.merge },
+  rebase: { verb: 'rebase', tone: 'iris', icon: ICON.merge },
+  'cherry-pick': { verb: 'cherry-pick', tone: 'iris', icon: ICON.merge },
+  stash: { verb: 'stash', tone: 'orange', icon: ICON.stash },
   reset: { verb: 'reset', tone: 'red', icon: ICON.undo },
   restore: { verb: 'restore', tone: 'red', icon: ICON.undo },
   revert: { verb: 'revert', tone: 'red', icon: ICON.undo },
   add: { verb: 'add', tone: 'green', icon: ICON.git },
   rm: { verb: 'rm', tone: 'red', icon: ICON.git },
-  mv: { verb: 'mv', tone: 'green', icon: ICON.git },
-  tag: { verb: 'tag', tone: 'green', icon: ICON.tag },
+  mv: { verb: 'mv', tone: 'orange', icon: ICON.git },
+  tag: { verb: 'tag', tone: 'iris', icon: ICON.tag },
   init: { verb: 'init', tone: 'green', icon: ICON.git, init: true },
-  clone: { verb: 'clone', tone: 'green', icon: ICON.pull, init: true },
+  clone: { verb: 'clone', tone: 'blue', icon: ICON.pull, init: true },
 }
 
 const GH_VERBS: Record<string, VerbSpec> = {
-  'pr create': { verb: 'pr create', tone: 'green', icon: ICON.pr },
-  'pr merge': { verb: 'pr merge', tone: 'green', icon: ICON.merge },
-  'pr checkout': { verb: 'pr checkout', tone: 'green', icon: ICON.pr },
-  'pr comment': { verb: 'pr comment', tone: 'green', icon: ICON.pr },
-  'pr review': { verb: 'pr review', tone: 'green', icon: ICON.pr },
-  'repo clone': { verb: 'repo clone', tone: 'green', icon: ICON.github, init: true },
-  'release create': { verb: 'release create', tone: 'green', icon: ICON.tag },
-  'issue create': { verb: 'issue create', tone: 'green', icon: ICON.github },
+  'pr create': { verb: 'pr create', tone: 'iris', icon: ICON.pr },
+  'pr merge': { verb: 'pr merge', tone: 'iris', icon: ICON.merge },
+  'pr checkout': { verb: 'pr checkout', tone: 'blue', icon: ICON.pr },
+  'pr comment': { verb: 'pr comment', tone: 'iris', icon: ICON.pr },
+  'pr review': { verb: 'pr review', tone: 'iris', icon: ICON.pr },
+  'repo clone': { verb: 'repo clone', tone: 'blue', icon: ICON.github, init: true },
+  'release create': { verb: 'release create', tone: 'iris', icon: ICON.tag },
+  'issue create': { verb: 'issue create', tone: 'iris', icon: ICON.github },
 }
 
 const READ_ONLY_GIT = new Set(['status', 'log', 'diff', 'show', 'blame', 'rev-parse', 'ls-files', 'grep', 'describe', 'config', 'remote', 'reflog', 'shortlog', 'help', 'version', 'check-ignore'])

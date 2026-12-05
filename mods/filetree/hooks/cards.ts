@@ -30,7 +30,6 @@ const ICON_LIFT = 11.5
 const DOT_R = 3
 // The sentence's second half stays only with this much room for it.
 const MIN_SUB = 56
-const MAX_TITLE_ROWS = 3
 
 function fitEnd(text: string, width: number, font: Font): string {
   const { size, isBold = false } = font
@@ -66,7 +65,7 @@ function titleRows(hero: Hero, width: number): string[] {
     if (last !== undefined && measure(`${last} ${word}`, TITLE, true) <= width) rows[rows.length - 1] = `${last} ${word}`
     else rows.push(measure(word, TITLE, true) <= width ? word : fitMiddle(word, width, font))
   }
-  return rows.slice(0, MAX_TITLE_ROWS)
+  return rows
 }
 
 function gitLine(git: GitRow, y: number, w: number): string {

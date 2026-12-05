@@ -1322,6 +1322,8 @@ const STATE_GAP = 12;
 const CARD_ICON = 16;
 const CARD_TEXT_X = 26;
 const CARD_H = 60;
+const HEADLINE_LINES = 3;
+const HEADLINE_STEP = 20;
 const prTag = (n) => `${words().ci.eyebrow} · #${n}`;
 const wrapped = (lines, spec) => lines.map((one, n) => text({ ...BODY, x: 0, y: spec.y + n * BODY_LINE, text: one, ink: spec.ink })).join("");
 function ciHeadSvg(frame, spec) {
@@ -1373,9 +1375,12 @@ function checkRowSvg(frame, spec) {
 function cardHeadSvg(frame, spec) {
   const headline = cardHeadline(spec.card);
   const room = frame.width - CARD_TEXT_X;
-  const body = icon("x", { x: 0, y: 13 - CARD_ICON + 3, size: CARD_ICON, ink: "flare", stroke: 1.5 }) + eyebrow({ x: CARD_TEXT_X, y: 13, width: room, label: prTag(spec.card.number) }) + text({ ...HEADLINE, x: CARD_TEXT_X, y: 36, text: fit(headline, room, HEADLINE), ink: "hi" }) + text({ ...CARD_SUB, x: CARD_TEXT_X, y: 54, text: fit(spec.title, room, CARD_SUB), ink: "lo" });
-  const source = svgDoc({ width: frame.width, height: CARD_H, mode: frame.mode, body });
-  return { source, width: frame.width, height: CARD_H, alt: `${prTag(spec.card.number)}: ${headline}` };
+  const lines = wrapText(headline, { width: room, font: HEADLINE, maxLines: HEADLINE_LINES });
+  const extra = (lines.length - 1) * HEADLINE_STEP;
+  const body = icon("x", { x: 0, y: 13 - CARD_ICON + 3, size: CARD_ICON, ink: "flare", stroke: 1.5 }) + eyebrow({ x: CARD_TEXT_X, y: 13, width: room, label: prTag(spec.card.number) }) + lines.map((one, index) => text({ ...HEADLINE, x: CARD_TEXT_X, y: 36 + index * HEADLINE_STEP, text: one, ink: "hi" })).join("") + text({ ...CARD_SUB, x: CARD_TEXT_X, y: 54 + extra, text: fit(spec.title, room, CARD_SUB), ink: "lo" });
+  const height = CARD_H + extra;
+  const source = svgDoc({ width: frame.width, height, mode: frame.mode, body });
+  return { source, width: frame.width, height, alt: `${prTag(spec.card.number)}: ${headline}` };
 }
 
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;

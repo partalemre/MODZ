@@ -156,14 +156,18 @@ export function splitParts(command: string): Part[] {
     const bodies = hasBodies && pending.some(each => !each.isQuoted) ? [command.slice(i + 1, next)] : []
     if (hasBodies) pending.splice(0)
     parts.push({ text: joined(command.slice(start, i)), isPiped, bodies })
-    isPiped = command[i] === '|' && command[i + 1] !== '|'
+    // A pipe at a line's end (a comment may follow it) feeds the command on the next line, as bash reads it.
+    isPiped = (command[i] === '|' && command[i + 1] !== '|') || (isPiped && isBlank(command.slice(start, i)))
     start = next
     i = start - 1
   }
   parts.push({ text: joined(command.slice(start)), isPiped, bodies: [] })
 
-  return parts.filter(part => part.text.trim() !== '')
+  return parts.filter(part => !isBlank(part.text))
 }
+
+// Nothing but blanks, or a comment to the line's end: no command at all.
+const isBlank = (text: string): boolean => text.trim() === '' || text.trim().startsWith('#')
 
 // A backslash before a newline joins the two lines into one command.
 const joined = (text: string): string => text.replace(/\\\n/g, ' ')

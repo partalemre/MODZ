@@ -33,8 +33,9 @@ const EN: Readonly<Record<string, string>> = {
 
 // A verb opens an English sentence, or a clause after one of these; elsewhere an -ing word is a name's ("a command
 // running in the background").
-const EN_LEAD = /(^|, then |\bor |\band )([A-Za-z]+ing)\b/g
-const TR_VERB = /[\p{L}]+yor(?![\p{L}])/gu
+// A verb is a whole word: "okuyor.txt dosyasını okuyor" keeps the file's name.
+const EN_LEAD = /(^|, then |\bor |\band )([A-Za-z]+ing)(?=$|[\s,)])/g
+const TR_VERB = /(?<![\p{L}\p{N}._/-])[\p{L}]+yor(?=$|[\s,)])/gu
 // What the sentence names (a quoted search, the name after a colon, up to the next joined step) is never a verb.
 const NAMED = /(“[^”]*”|"[^"]*"|: .*?(?=, then |, sonra |$))/
 

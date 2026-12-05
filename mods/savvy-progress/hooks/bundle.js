@@ -751,6 +751,7 @@ const lookOf = (a) => {
 const nextLook = (list) => list.reduce((top, a) => Math.max(top, (a.look ?? -1) + 1), 0);
 
 const textOf$1 = (entry, lang) => entry[lang === "tr" ? 1 : 0];
+const own = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
 function fill(template, x = "") {
   const named = x.trim();
   return template.replace(/\[([^\]]*)\]/g, (_, part) => named ? part : "").replace(/\{x\}/g, named);
@@ -1023,10 +1024,22 @@ const SHELL$1 = {
 
 const STEPS_SHOWN$1 = 2;
 const NAME_MAX$2 = 40;
-const WRAPPERS = new Set(["sudo", "time", "command", "exec", "nohup", "env", "then", "do", "else", "if", "while", "until", "!"]);
-const SILENT = new Set(["cd", "export", "set", "unset", "source", ".", "for", "done", "fi", "true", "false", ":", "[", "[[", "test", "local", "shift", "wait"]);
+const WRAPPERS = new Set(["sudo", "time", "command", "exec", "nohup", "env", "timeout", "nice", "then", "do", "else", "if", "while", "until", "!"]);
+const NO_VALUES = new Set;
+const WRAPPER_VALUES = {
+  sudo: new Set(["-u", "-g", "-U", "-C", "-h", "-p", "-r", "-t", "-D", "-R", "-T"]),
+  env: new Set(["-u", "-C", "-S", "-P"]),
+  nice: new Set(["-n"]),
+  timeout: new Set(["-s", "-k"]),
+  exec: new Set(["-a"])
+};
+const DURATION = /^\d+(\.\d+)?[smhd]?$/;
+const SILENT = new Set(["cd", "export", "set", "unset", "source", ".", "for", "done", "fi", "true", "false", ":", "[", "[[", "test", "local", "shift", "wait", "break", "continue"]);
 const FILTERS = new Set(["grep", "rg", "sed", "awk", "head", "tail", "sort", "uniq", "wc", "cut", "tr", "tee", "xargs", "jq", "column", "less", "cat"]);
 const FETCHERS = new Set(["npx", "bunx", "uvx", "pipx"]);
+const FETCH_VALUES = new Set(["-p", "--package", "--from"]);
+const XARGS_VALUES = new Set(["-I", "-n", "-P", "-L", "-s", "-d", "-E"]);
+const GIT_VALUES = new Set(["-C", "-c"]);
 const PASS_ON = new Set(["run", "run-script", "exec", "x", "dlx", "-m", "plugin"]);
 const INLINE = new Set(["-c", "-e", "-"]);
 const PROPER = /^(GitHub|Git\b|Docker|Claude|Flutter|JSON|Python|iOS|Mac)/;
@@ -1034,24 +1047,31 @@ const base = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
 const clip$1 = (text) => text.length > NAME_MAX$2 ? `${text.slice(0, NAME_MAX$2 - 1)}…` : text;
 const isFlag = (word) => word.startsWith("-");
 const withoutHeredocs = (command) => command.replace(/\\\n/g, " ").replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2(?=\s|$)/g, "<<");
+const isEscaped = (line, i) => {
+  let count = 0;
+  while (line[i - 1 - count] === "\\")
+    count += 1;
+  return count % 2 === 1;
+};
+const isKept = (line, i) => /[$<>=)]\s*$/.test(line.slice(0, i));
 function isOpenAt(scan, line, i) {
   const ch = line[i] ?? "";
   if (scan.quote !== "") {
-    if (ch === scan.quote && line[i - 1] !== "\\")
+    if (ch === scan.quote && (ch === "'" || !isEscaped(line, i)))
       scan.quote = "";
     return false;
   }
-  if (ch === '"' || ch === "'" || ch === "`")
+  if ((ch === '"' || ch === "'" || ch === "`") && !isEscaped(line, i))
     scan.quote = ch;
   else if (ch === "(" || ch === "{")
-    scan.depth += 1;
+    scan.groups.push(isKept(line, i) || scan.groups.includes(true));
   else if (ch === ")" || ch === "}")
-    scan.depth = Math.max(0, scan.depth - 1);
-  return scan.quote === "" && scan.depth === 0;
+    scan.groups.pop();
+  return scan.quote === "" && !scan.groups.includes(true);
 }
 function stepsOf$1(command) {
   const line = withoutHeredocs(command);
-  const scan = { quote: "", depth: 0 };
+  const scan = { quote: "", groups: [] };
   const steps = [[]];
   let word = "";
   const close = (isStepEnd) => {
@@ -1065,7 +1085,10 @@ function stepsOf$1(command) {
     const two = line.slice(i, i + 2);
     if (!isOpenAt(scan, line, i))
       word += ch;
-    else if (two === "&&" || two === "||") {
+    else if (ch === "\\") {
+      word += two;
+      i += 1;
+    } else if (two === "&&" || two === "||") {
       close(true);
       i += 1;
     } else if (ch === ";" || ch === `
@@ -1081,10 +1104,8 @@ function stepsOf$1(command) {
   close(false);
   return steps.map((pipe) => pipe.filter(Boolean)).filter((pipe) => pipe.length > 0);
 }
-function wordsOf$1(command) {
-  const found = command.match(/(?:\$\([^)]*\)|"(?:\\.|[^"\\])*"|'[^']*'|\S)+/g) ?? [];
-  return found.map((word) => word.replace(/^(['"])([\s\S]*)\1$/, "$2"));
-}
+const rawWordsOf = (command) => command.match(/(?:\$\([^)]*\)|"(?:\\.|[^"\\])*"|'[^']*'|\S)+/g) ?? [];
+const unquote = (word) => word.replace(/^(['"])([\s\S]*)\1$/, "$2");
 function splitRedirects(words) {
   const kept = [];
   let out = "";
@@ -1102,16 +1123,45 @@ function splitRedirects(words) {
   }
   return { kept, out };
 }
-const GLUE = new Set(["", "!", "if", "then", "else", "elif", "do", "while", "until", "time"]);
+const GLUE = new Set(["", "!", "if", "then", "else", "elif", "do", "while", "until"]);
+const ungroup = (word) => {
+  const opened = word.replace(/^[({]+/, "");
+  return /[({]/.test(opened) ? opened : opened.replace(/[)}]+$/, "");
+};
+function dropOptions(words, values) {
+  while (isFlag(words[0] ?? ""))
+    if (values.has(words.shift() ?? ""))
+      words.shift();
+}
+function unwrap(words) {
+  while (words.length > 0 && (WRAPPERS.has(words[0] ?? "") || /^\w+\+?=/.test(words[0] ?? ""))) {
+    const wrapper = words.shift() ?? "";
+    if (wrapper === "command" && /^-[vV]$/.test(words[0] ?? ""))
+      words.splice(0, 1, "which");
+    if (WRAPPERS.has(wrapper))
+      dropOptions(words, own(WRAPPER_VALUES, wrapper) ?? NO_VALUES);
+    if ((wrapper === "timeout" || wrapper === "nice") && DURATION.test(words[0] ?? ""))
+      words.shift();
+  }
+}
+function realOf(name, args) {
+  const rest = [...args];
+  if (base(name) === "git")
+    dropOptions(rest, GIT_VALUES);
+  if (base(name) !== "xargs")
+    return { name, args: rest };
+  dropOptions(rest, XARGS_VALUES);
+  const [run, ...runArgs] = rest;
+  return run === undefined ? { name, args } : { name: run, args: runArgs };
+}
 function callOf(command) {
-  const { kept, out } = splitRedirects(wordsOf$1(command));
-  const words = kept.map((word) => word.replace(/^[({]+/, ""));
+  const { kept, out } = splitRedirects(rawWordsOf(command));
+  const words = kept.map((word) => unquote(ungroup(word)));
   while (words.length > 0 && GLUE.has(words[0] ?? ""))
     words.shift();
-  while (words.length > 0 && (WRAPPERS.has(words[0] ?? "") || /^\w+\+?=/.test(words[0] ?? "")))
-    words.shift();
+  unwrap(words);
   const [first, ...args] = words;
-  return first === undefined || first.startsWith("#") ? null : { name: first, args, out };
+  return first === undefined || first.startsWith("#") ? null : { ...realOf(first, args), out: unquote(ungroup(out)) };
 }
 const namedOf$1 = (kind, args) => {
   const plain = args.filter((arg) => !isFlag(arg) && !/^\d+$/.test(arg));
@@ -1128,7 +1178,7 @@ function familySay(family, args, lang) {
   const words = args.filter((arg) => !isFlag(arg) || arg === "-m");
   const at = words.findIndex((word) => !PASS_ON.has(word));
   const sub = words[at] ?? words[0] ?? "";
-  const entry = family.sub[sub] ?? family.sub[words[0] ?? ""] ?? family.rest;
+  const entry = own(family.sub, sub) ?? own(family.sub, words[0] ?? "") ?? family.rest;
   return say(entry, lang, entry === family.rest ? clip$1(sub) : namedOf$1(entry[2], words.slice(at + 1)));
 }
 function specialSay(call, lang) {
@@ -1164,14 +1214,16 @@ function specialSay(call, lang) {
 }
 function scriptSay(call, lang) {
   const first = call.args[0] ?? "";
-  const isRunner = COMMANDS[call.name] === SCRIPT;
+  const isRunner = own(COMMANDS, call.name) === SCRIPT;
   if (isRunner && (call.args.length === 0 || INLINE.has(first) || first === "<<"))
     return say(SHELL$1.inlineScript, lang);
   if (isRunner && first === "-m")
     return callSay({ ...call, name: call.args[1] ?? "", args: call.args.slice(2) }, lang);
   if (FETCHERS.has(call.name)) {
-    const tool = call.args.find((arg) => !isFlag(arg)) ?? "";
-    const known = callSay({ name: tool, args: call.args.slice(call.args.indexOf(tool) + 1), out: "" }, lang);
+    const rest = [...call.args];
+    dropOptions(rest, FETCH_VALUES);
+    const [tool = "", ...args] = rest;
+    const known = callSay({ name: tool, args, out: "" }, lang);
     return known === say(SHELL$1.unknown, lang, clip$1(base(tool))) ? say(SHELL$1.fetchedTool, lang, clip$1(tool)) : known;
   }
   return null;
@@ -1183,23 +1235,24 @@ function callSay(call, lang) {
   const special = specialSay({ ...call, name }, lang) ?? scriptSay({ ...call, name }, lang);
   if (special !== null)
     return special;
-  const family = FAMILIES[name];
+  const family = own(FAMILIES, name);
   if (family !== undefined)
     return familySay(family, call.args, lang);
-  const entry = COMMANDS[name];
+  const entry = own(COMMANDS, name);
   if (entry !== undefined)
     return say(entry, lang, entry === SERVICE ? name : namedOf$1(entry[2], call.args));
   if (call.name.includes("/"))
     return say(SHELL$1.ownScript, lang, clip$1([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
-  return say(SHELL$1.unknown, lang, clip$1(name));
+  return name.startsWith("$") ? say(SHELL$1.any, lang) : say(SHELL$1.unknown, lang, clip$1(name));
 }
 function leadOf$1(pipe) {
   const calls = pipe.map(callOf).filter((call) => call !== null);
-  return calls.find((call) => !FILTERS.has(base(call.name)) && !SILENT.has(base(call.name))) ?? calls[0] ?? null;
+  return calls.find((call) => !FILTERS.has(base(call.name)) && !SILENT.has(base(call.name)) && !(calls.length > 1 && isWait(call))) ?? calls[0] ?? null;
 }
 const WAITS = new Set(["sleep"]);
 const MARKERS = new Set(["echo", "printf"]);
 const isWait = (call) => WAITS.has(base(call.name)) || MARKERS.has(base(call.name)) && call.out === "";
+const isSilent = (call) => SILENT.has(base(call.name));
 function leadsOf(command) {
   const leads = stepsOf$1(command).map((pipe) => leadOf$1(pipe)).filter((call) => call !== null);
   const hasWork = leads.some((call) => !isWait(call) && !SILENT.has(base(call.name)));
@@ -1244,6 +1297,7 @@ const TOOL_KIND = {
   TaskUpdate: "plan",
   TaskList: "plan",
   TaskGet: "plan",
+  update_plan: "plan",
   EnterPlanMode: "plan",
   ExitPlanMode: "plan",
   AskUserQuestion: "ask",
@@ -1256,7 +1310,8 @@ const GIT_LOOKS = new Set(["status", "log", "diff", "show", "branch", "ls-files"
 const INSTALLERS = new Set(["npm", "pnpm", "yarn", "bun", "pip", "pip3", "brew", "cargo", "gem", "apt", "apt-get", "flutter", "dart"]);
 const INSTALL_VERBS = new Set(["install", "add", "i", "ci", "get", "upgrade"]);
 const CHECK_WORD = /^(tests?|check|validate|lint|tsc|jest|vitest|pytest|typecheck|analyze)$/;
-const WEIGHT = ["wait", "read", "search", "run", "web", "test", "install", "github", "save", "delete"];
+const WEIGHT = ["wait", "read", "search", "run", "edit", "web", "test", "install", "github", "save", "delete"];
+const WRITERS = new Set(["echo", "printf", "cat"]);
 const last = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
 function commandKind(call) {
   const name = last(call.name);
@@ -1265,22 +1320,29 @@ function commandKind(call) {
     return "wait";
   if (name === "gh")
     return "github";
+  if (name === "git" && verb === "branch" && call.args.some((arg) => arg === "--delete" || /^-[a-zA-Z]*[dD]/.test(arg)))
+    return "delete";
   if (name === "git")
     return GIT_LOOKS.has(verb) ? "read" : "save";
   if (name === "rm" || name === "rmdir" || name === "find" && call.args.includes("-delete"))
     return "delete";
   if (name === "curl" || name === "wget")
     return "web";
-  if ([name, ...call.args].some((word) => CHECK_WORD.test(last(word))))
-    return "test";
-  if (INSTALLERS.has(name) && call.args.some((arg) => INSTALL_VERBS.has(arg)))
-    return "install";
+  if (WRITERS.has(name) && call.out !== "" || name === "sed" && call.args.some((arg) => arg.startsWith("-i") || arg === "--in-place"))
+    return "edit";
   if (SEARCHES.has(name))
     return "search";
-  return LOOKS.has(name) ? "read" : "run";
+  if (LOOKS.has(name) || name === "sed")
+    return "read";
+  if ([name, ...call.args].some((word) => CHECK_WORD.test(last(word))))
+    return "test";
+  return INSTALLERS.has(name) && call.args.some((arg) => INSTALL_VERBS.has(arg)) ? "install" : "run";
 }
 function shellKind(command) {
-  const kinds = leadsOf(command).map(commandKind);
+  const leads = leadsOf(command);
+  const kinds = leads.filter((call) => !isSilent(call)).map(commandKind);
+  if (kinds.length === 0)
+    return leads.length > 0 ? "read" : "run";
   return kinds.reduce((top, kind) => WEIGHT.indexOf(kind) > WEIGHT.indexOf(top) ? kind : top, kinds[0] ?? "run");
 }
 function serviceKind(tool) {
@@ -1295,9 +1357,12 @@ const fieldOf$1 = (input, name) => {
 function kindOf$2(tool, input) {
   if (tool === "Bash" || tool === "PowerShell")
     return shellKind(fieldOf$1(input, "command"));
+  const reached = tool.startsWith("mcp__") ? own(TOOL_KIND, tool.split("__").slice(2).join("__")) : undefined;
+  if (reached !== undefined)
+    return reached;
   if (tool.startsWith("mcp__"))
     return serviceKind(tool);
-  return TOOL_KIND[tool] ?? "service";
+  return own(TOOL_KIND, tool) ?? "service";
 }
 const PURPOSE_MAX = 96;
 function purposeOf(input) {
@@ -1431,8 +1496,8 @@ const EN = {
   working: "worked",
   writing: "wrote"
 };
-const EN_LEAD = /(^|, then |\bor |\band )([A-Za-z]+ing)\b/g;
-const TR_VERB = /[\p{L}]+yor(?![\p{L}])/gu;
+const EN_LEAD = /(^|, then |\bor |\band )([A-Za-z]+ing)(?=$|[\s,)])/g;
+const TR_VERB = /(?<![\p{L}\p{N}._/-])[\p{L}]+yor(?=$|[\s,)])/gu;
 const NAMED = /(“[^”]*”|"[^"]*"|: .*?(?=, then |, sonra |$))/;
 const withCase = (word, past) => word[0] === word[0]?.toUpperCase() ? past[0]?.toUpperCase() + past.slice(1) : past;
 function pastOfPart(text, lang) {
@@ -1490,6 +1555,7 @@ const TOOLS = {
   KillShell: STOP,
   TaskStop: STOP,
   Artifact: [["Publishing a page you can open", "Açabileceğin bir sayfa yayımlıyor"]],
+  SendUserFile: [["Sending you a file", "Sana bir dosya gönderiyor"]],
   ScheduleWakeup: TIMER,
   CronCreate: TIMER,
   EnterWorktree: [["Making a separate copy of the project to work in", "Çalışmak için projenin ayrı bir kopyasını açıyor"]]
@@ -1503,6 +1569,7 @@ const SERVERS = [
   [/\brea\b/i, ["Taking an app apart to see how it works", "Bir uygulamanın içini açıp nasıl çalıştığına bakıyor"]],
   [/simulator/i, ["Using the iPhone simulator", "iPhone simülatörünü kullanıyor"]],
   [/terminal/i, ["Looking at your terminal", "Terminaline bakıyor"]],
+  [/ccd_(session|sidebar|window)/i, ["Working with your chats", "Sohbetlerinle çalışıyor"]],
   [/ccd_|savvy|modz|skins|transceiver/i, ["Updating what the app shows you", "Uygulamanın sana gösterdiklerini güncelliyor"]]
 ];
 const BROWSER_ACTS = [
@@ -1559,6 +1626,8 @@ function aimedSay(aim, server, lang) {
 function serviceSay(tool, fields, lang) {
   const [, server = "", ...rest] = tool.split("__");
   const name = rest.join(" ");
+  if (own(TOOLS, rest.join("__")) !== undefined)
+    return plainCall(rest.join("__"), fields, lang);
   const known = SERVERS.find(([pattern]) => pattern.test(server))?.[1];
   const aim = aimOf(fields);
   const act = BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1];
@@ -1579,7 +1648,7 @@ function plainCall(tool, input, lang) {
   }
   if (tool.startsWith("mcp__"))
     return serviceSay(tool, fields, lang);
-  const known = TOOLS[tool];
+  const known = own(TOOLS, tool);
   if (known === undefined)
     return fill(textOf$1(OTHER.tool, lang), clip(tool));
   const [entry, field, as] = known;

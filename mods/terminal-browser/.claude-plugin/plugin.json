@@ -1,6 +1,6 @@
 {
   "name": "terminal-browser",
-  "description": "A browser that runs in the terminal, inside Claude Code: preview sites and HTML documents, and let the agent drive the built-in browser. Terminal only; it draws nothing on the desktop.",
+  "description": "A browser that runs in the terminal, inside Claude Code: preview sites and HTML documents, and let the agent drive it. Terminal only (it draws nothing on the desktop) and needs the terminal-browser program installed.",
   "author": {
     "name": "zenbu-labs"
   },

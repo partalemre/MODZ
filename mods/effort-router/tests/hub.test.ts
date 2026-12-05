@@ -27,7 +27,7 @@ test('Turkish: the card and its detail in Turkish', { plugins: [spy] }, async ($
   stub(on, worldOf({ env: { MODZ_LANG: 'tr' } }))
   await begin($)
   await turn($, { text: 'Yardımcıyı yeniden adlandır', turnId: 't1', effort: 'high' })
-  expect(await stateOf($, 'hub')).toMatchObject({ title: 'Düşünme düzeyi', hint: 'Claude her turda ne kadar düşündü, hangi model', detail: 'high · son 1: 1 high' })
+  expect(await stateOf($, 'hub')).toMatchObject({ title: 'Düşünme düzeyi', hint: 'Claude her turda ne kadar düşündü, hangi model', detail: 'yüksek · son 1: 1 yüksek' })
 })
 
 test('off says so on the hub', { options: { mode: 'off' }, plugins: [spy] }, async ($: any, on: any) => {

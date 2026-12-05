@@ -21,7 +21,7 @@ export const JUDGE_INSTRUCTIONS = [
   'deep: hard debugging, architecture, a plan of many steps.',
 ].join('\n')
 
-// Follow-ups that carry on the previous turn: they keep its routing and ask no judge. Both languages.
+// Follow-ups that carry on the previous turn: they ask no judge and go at the person's own setting. Both languages.
 const FOLLOW_UPS = new Set([
   'yes', 'y', 'yep', 'yeah', 'ok', 'okay', 'k', 'sure', 'go', 'go on', 'go ahead', 'continue', 'proceed', 'do it',
   'next', 'thanks', 'thank you', 'right', 'fine', 'agreed', 'sounds good', 'lgtm', 'no', 'nope', 'stop',

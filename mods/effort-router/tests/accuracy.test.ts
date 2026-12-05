@@ -50,3 +50,14 @@ test('a lowered turn says so above the prompt, and the button sends it again at 
   expect(sentTo(world, 'again')).toEqual(['high'])
   expect(await ui.find({ type: 'Text', text: /Sent at low thinking/ })).toBeUndefined()
 })
+
+test('in Turkish the band names the levels in Turkish, and its button says the same each time', AUTO, async ($: any, on: any) => {
+  const world = worldOf({ reply: 'light', env: { MODZ_LANG: 'tr' } })
+  stub(on, world)
+  on('ui.render', () => ({ type: 'Text', props: {}, children: ['theirs'] }))
+  await begin($)
+  await turn($, { text: 'Bu düzenli ifade neyi eşler?', turnId: 'light' })
+  const ui = await $.ui.mount(band)
+  expect(await ui.find({ type: 'Text', text: /düşük düşünmeyle gönderildi \(seninki: yüksek\)/ })).toBeDefined()
+  expect(await ui.find({ type: 'Button', label: 'Kendi düzeyinle yeniden gönder' })).toBeDefined()
+})

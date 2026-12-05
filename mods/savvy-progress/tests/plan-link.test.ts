@@ -30,6 +30,16 @@ test('a helper launched during its step stays on it when the step is ticked off 
   expect(movedOn(list, plan(['completed', 'in_progress', 'pending']), 11 * 60_000)).toBe(list)
 })
 
+test('a new plan takes a helper launched just before it, and frees one launched long before from the old step', () => {
+  const fresh = [{ subject: 'new 1', status: 'in_progress' }, { subject: 'new 2', status: 'pending' }]
+  const early = movedOn([run({ id: 'a' })], fresh, 60_000)
+  expect(early[0]?.planStep).toEqual({ subject: 'new 1', at: 1, of: 2 })
+  const late = movedOn([run({ id: 'a' }), run({ id: 'b', status: 'done' })], fresh, 4 * 60 * 60_000)
+  expect(late[0]?.planStep).toBeUndefined()
+  // One that ended keeps the step it worked for.
+  expect(late[1]?.planStep).toEqual({ subject: 'step 1', at: 1, of: 3 })
+})
+
 test("a helper's record is found beside the session's own transcript", () => {
   expect(agentLogPath('/h/.claude/projects/-p/abc.jsonl', 'a1')).toBe('/h/.claude/projects/-p/abc/subagents/agent-a1.jsonl')
   expect(agentLogPath('', 'a1')).toBe('')

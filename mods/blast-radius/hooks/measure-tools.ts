@@ -88,7 +88,8 @@ const LISTERS: Record<Exclude<ToolKind, 'database' | 'shell-input'>, Lister> = {
 
 export async function measureTool(run: Run, risk: ToolRisk, cwd: string): Promise<Report> {
   if (risk.tool === 'database') return emptyReport('unknown', `run ${risk.label} on the database`, words().notes.database(risk.label))
-  if (risk.tool === 'shell-input') return emptyReport('unknown', `${risk.label} (runs what the pipe brings)`, words().notes.pipedShell(risk.args[0] === 'download'))
+  const isDownloaded = risk.args[0] === 'download'
+  if (risk.tool === 'shell-input') return emptyReport('unknown', `${risk.label} (runs what ${isDownloaded ? 'it downloads' : 'the pipe brings'})`, words().notes.pipedShell(isDownloaded))
   if (!isTriedFirst(risk)) return emptyReport('removals', `${risk.label} (not tried first)`, words().notes.toolNotTried)
   const { argv, pick } = LISTERS[risk.tool](risk)
   let ran

@@ -271,7 +271,7 @@ const TR$1 = {
   allFiles: "Tüm dosyalar",
   noRepo: "burada sürüm geçmişi (git) yok · olunca değişiklikler görünür",
   find: "Dosya bul",
-  findGo: "git",
+  findGo: "Bul",
   findOpen: "Aç",
   clear: "Temizle",
   selected: "seçili: ",

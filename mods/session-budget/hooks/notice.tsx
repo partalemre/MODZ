@@ -88,7 +88,7 @@ export function stoppedRow(ui: Ui, spec: { text: string; spend: string; surface:
 
   return (
     <Box flexDirection="row" columnGap={1}>
-      <Text color="error">✕</Text>
+      <Text color="error">■</Text>
       <Text color="error" wrap="truncate">{spec.text}</Text>
     </Box>
   )

@@ -56,12 +56,13 @@ const AGENT_FOLDER = '/subagents/'
 
 export const isAgentFile = (path: string): boolean => path.includes(AGENT_FOLDER)
 
-// `.../<session>/subagents/agent-x.jsonl` and `.../<session>.jsonl` both name `<session>`.
+// `.../<session>/subagents/agent-x.jsonl`, `.../<session>/subagents/workflows/<run>/agent-x.jsonl` and
+// `.../<session>.jsonl` all name `<session>`.
 export function sessionOf(path: string): string {
   const parts = path.split('/')
   const name = parts.at(-1) ?? ''
 
-  return isAgentFile(path) ? (parts.at(-3) ?? '') : name.slice(0, -JSONL.length)
+  return isAgentFile(path) ? (parts[parts.lastIndexOf('subagents') - 1] ?? '') : name.slice(0, -JSONL.length)
 }
 
 // A summary as read, with each answer's counts until the scan has seen which ones another file shares.
@@ -98,6 +99,17 @@ export function parseOutput(text: string): Map<string, Parsed> {
   return sums
 }
 
+// A workflow keeps its helpers one folder per run: `subagents/workflows/<run>/agent-x.jsonl`.
+const WORKFLOWS = 'workflows'
+
+async function workflowFiles(io: ScanIo, dir: string, stamp: (dir: string, entry: ScanEntry) => void): Promise<void> {
+  for (const run of await io.list(dir).catch((): ScanEntry[] => [])) {
+    if (run.kind !== 'dir') continue
+    const inside = `${dir}/${run.name}`
+    for (const entry of await io.list(inside).catch((): ScanEntry[] => [])) if (entry.kind === 'file' && entry.name.endsWith(JSONL)) stamp(inside, entry)
+  }
+}
+
 async function allFiles(io: ScanIo, root: string): Promise<Stamp[]> {
   const files: Stamp[] = []
   const stamp = (dir: string, entry: ScanEntry) => files.push({ path: `${dir}/${entry.name}`, size: entry.size, mtimeMs: entry.mtimeMs })
@@ -111,7 +123,10 @@ async function allFiles(io: ScanIo, root: string): Promise<Stamp[]> {
       if (entry.kind !== 'dir') continue
       const agents = `${dir}/${entry.name}/subagents`
       // Most sessions started no subagent and have no such folder.
-      for (const inside of await io.list(agents).catch((): ScanEntry[] => [])) if (isTranscript(inside)) stamp(agents, inside)
+      for (const inside of await io.list(agents).catch((): ScanEntry[] => [])) {
+        if (isTranscript(inside)) stamp(agents, inside)
+        if (inside.kind === 'dir' && inside.name === WORKFLOWS) await workflowFiles(io, `${agents}/${WORKFLOWS}`, stamp)
+      }
     }
   }
 

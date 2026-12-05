@@ -66,12 +66,14 @@ export function pillsSvg(view: BandView): { source: string; width: number } {
     body.push(drawn.svg)
     x += drawn.width + PILL_GAP
   }
-  // "4 sn önce" is the first thing a narrow band leaves out: whole or not at all, never cut.
-  if (parts.meta !== '' && x + measure(parts.meta, META_FONT) + 4 <= room) {
+  // "4 sn önce" is the first thing a narrow band leaves out: whole or not at all, never cut, never in a dropped pill's place.
+  const isWhole = kept.length === parts.pills.length
+  if (isWhole && parts.meta !== '' && x + measure(parts.meta, META_FONT) + 4 <= room) {
     body.push(text({ ...META_FONT, x: x + 2, y: 16, text: parts.meta, ink: 'lo' }))
     x += measure(parts.meta, META_FONT) + 4
   }
-  const width = Math.min(Math.ceil(x), room)
+  // One pill wider than the room is drawn whole: the row wraps its buttons rather than cut the pill's words.
+  const width = Math.ceil(x)
 
   return { source: svgDoc({ width, height: ROW_H, mode: view.theme.mode, body: body.join('') }), width }
 }

@@ -1005,11 +1005,12 @@ function pillsSvg(view) {
     body.push(drawn.svg);
     x += drawn.width + PILL_GAP;
   }
-  if (parts.meta !== "" && x + measure(parts.meta, META_FONT) + 4 <= room) {
+  const isWhole = kept.length === parts.pills.length;
+  if (isWhole && parts.meta !== "" && x + measure(parts.meta, META_FONT) + 4 <= room) {
     body.push(text({ ...META_FONT, x: x + 2, y: 16, text: parts.meta, ink: "lo" }));
     x += measure(parts.meta, META_FONT) + 4;
   }
-  const width = Math.min(Math.ceil(x), room);
+  const width = Math.ceil(x);
   return { source: svgDoc({ width, height: ROW_H$1, mode: view.theme.mode, body: body.join("") }), width };
 }
 function pillTexts(ui, view) {

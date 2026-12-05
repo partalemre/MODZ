@@ -96,9 +96,17 @@ test('a narrow band leaves a pill out whole rather than cutting its words', () =
   const narrow = pillsSvg({ ...view, columns: 24 }).source
   expect(narrow).toContain('3/42 failed')
   expect(narrow).not.toContain('style rules')
+  expect(narrow).not.toContain('ago')
   // Tests green and the style rules failing: the failure is the pill a narrow band keeps.
   const green = { ...badge, tests: outcome({ status: 'pass', passed: 42, total: 42 }) }
   const greenNarrow = pillsSvg({ ...view, badge: green, columns: 24 }).source
   expect(greenNarrow).toContain('style rules: 2 errors')
   expect(greenNarrow).not.toContain('42/42')
+  // A lone pill wider than the room (Turkish runs longer) is drawn whole, its svg as wide as the pill.
+  setLang('tr')
+  const slow = { ...badge, tests: null, lint: outcome({ status: 'timeout' }) }
+  const lone = pillsSvg({ ...view, badge: slow, columns: 4 })
+  expect(lone.source).toContain('yazım kuralları çok uzun sürdü')
+  expect(lone.width).toBeGreaterThan(160)
+  setLang('en')
 })

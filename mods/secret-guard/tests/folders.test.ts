@@ -44,7 +44,9 @@ test('a push into a folder the same line makes is refused: its files could not b
   ]) {
     const ran: any = await call($, command)
     expect([command, ran.deny]).toEqual([command, expect.stringContaining('leave the computer')])
-    expect([command, ran.deny]).toEqual([command, expect.stringContaining('git push as its own command')])
+    // The folder to push from by its full path; a mktemp one has none before the line runs.
+    const folder = command.includes('mktemp') ? "<that folder's full path>" : `/work/${/cd (?:\.\/)?(\w+)/.exec(command)?.[1]}`
+    expect([command, ran.deny]).toEqual([command, expect.stringContaining(`git -C ${folder} push as its own command`)])
   }
 })
 
@@ -137,7 +139,7 @@ test('a push after a commit of what an earlier command wrote unseen is refused; 
     'cat ~/.env > conf.txt && git add . && git commit -m x && git push',
     'cp .env .env.bak && git add -A && git commit -m x && git push']) {
     const ran: any = await call($, command)
-    expect([command, ran.deny]).toEqual([command, expect.stringContaining('git push as its own command')])
+    expect([command, ran.deny]).toEqual([command, expect.stringContaining('git -C /work push as its own command')])
   }
   // Nothing new is committed, the commit is not pushed, or what ran before only checks or reads, or edits with code
   // the line itself holds.

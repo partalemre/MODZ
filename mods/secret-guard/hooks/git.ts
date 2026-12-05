@@ -251,7 +251,7 @@ async function scanPush(host: GitHost, dir: string, found: GitFound): Promise<vo
 // `git add` scans the files it would stage; `git commit` the added lines of the staged diff (and the unstaged one
 // for -a); `git push` the added lines of every commit it would send.
 export async function scanStep(host: GitHost, step: GitStep, found: GitFound): Promise<void> {
-  if (step.isBlind === true) throw new Error(`${BLIND_PUSH}${step.cwd ?? ''}`)
+  if (step.isBlind === true) throw new Error(`${BLIND_PUSH}${await stepDir(host, step.cwd).catch(() => step.cwd ?? host.cwd)}`)
   try {
     await scanIn(host, step, found)
   } catch (cause) {
@@ -264,7 +264,7 @@ export async function scanStep(host: GitHost, step: GitStep, found: GitFound): P
     const isMade = step.isFolderMade === true && (isMissing || (isUnknown && cwd.includes('mktemp')))
     // An add or a commit stays on this computer, and a push of its own scans every unpushed commit. A push here
     // would send what the folder holds once made, which nothing has read: it is refused before it leaves.
-    if (step.kind === 'push' && (isMade || (isMissing && step.ifMissing !== undefined))) throw new Error(`${UNSCANNED_PUSH}${cwd}`)
+    if (step.kind === 'push' && (isMade || (isMissing && step.ifMissing !== undefined))) throw new Error(`${UNSCANNED_PUSH}${isMissing ? message.slice(MISSING_FOLDER.length) : cwd}`)
     if (isMade) {
       found.notes?.push(`secret-guard did not scan ${cwd || 'the folder'} for secrets: this command makes that folder, so it was not there yet to read. ${PUSH_ALONE}`)
       return

@@ -62,17 +62,22 @@ export const blockedDeny = (found: Found): string =>
 export const moveYourselfDeny = (found: Found): string =>
   `The user chose to move ${summary(found)} into .env. Move each secret into the project's .env (git-ignored), reference it from the environment, then retry.`
 
-// The folder's name is right here, unlike a missing folder's: only a push of its own can be scanned.
+// Where to push from once the rest has run: the shell's folder is reset between calls, so the full path is named.
+// A mktemp folder has no name before the line runs.
+const pushFrom = (folder: string): string =>
+  folder.startsWith('/') ? `git -C ${folder} push` : pick({ en: `git -C <that folder's full path> push`, tr: `git -C <o klasörün tam yolu> push` })
+
+// A push of its own can be scanned; gh repo create pushes only with --push.
 const unscannedPushDeny = (folder: string): string =>
   pick({
-    en: `secret-guard blocked this git push: this same line makes (or may make) the folder it runs in (${folder}), so the files there could not be checked for secrets before they would leave the computer. Run the rest of the line without the push, then run git push as its own command: that push is scanned, with every commit not pushed yet.`,
-    tr: `secret-guard bu git push'u durdurdu: çalıştığı klasörü (${folder}) bu satırın kendisi yapıyor (ya da yapıyor olabilir), bu yüzden oradaki dosyalar bilgisayardan çıkmadan önce sır için denetlenemedi. Satırın geri kalanını push olmadan çalıştır, sonra git push'u tek başına bir komut olarak çalıştır: o push, henüz gönderilmemiş bütün commit'lerle birlikte taranır.`,
+    en: `secret-guard blocked this push: this same line makes (or may make) the folder it runs in (${folder}), so the files there could not be checked for secrets before they would leave the computer. Nothing on this line ran. Run the rest of the line without the push (gh repo create without --push), then run ${pushFrom(folder)} as its own command: that push is scanned.`,
+    tr: `secret-guard bu push'u durdurdu: çalıştığı klasörü (${folder}) bu satırın kendisi oluşturuyor (ya da oluşturuyor olabilir), bu yüzden oradaki dosyalar bilgisayardan çıkmadan önce gizli bilgi (anahtar, parola) için denetlenemedi. Bu satırdan hiçbir şey çalışmadı. Satırın geri kalanını push olmadan çalıştır (gh repo create'i --push olmadan), sonra ${pushFrom(folder)} komutunu tek başına çalıştır: o push taranır.`,
   })
 
-const blindPushDeny = (): string =>
+const blindPushDeny = (folder: string): string =>
   pick({
-    en: `secret-guard blocked this git push: a command earlier on this line (a script, a build, a copy or a download) writes files that this line then commits, and the scan reads the files before the line runs, so what it wrote could not be checked for secrets before it would leave the computer. Run the rest of the line without the push, then run git push as its own command: that push is scanned, with every commit not pushed yet.`,
-    tr: `secret-guard bu git push'u durdurdu: bu satırda daha önce çalışan bir komut (bir betik, bir derleme, bir kopyalama ya da bir indirme) dosya yazıyor ve satır sonra onları commit'liyor. Tarama dosyaları satır çalışmadan önce okuduğu için yazılanlar bilgisayardan çıkmadan önce sır için denetlenemedi. Satırın geri kalanını push olmadan çalıştır, sonra git push'u tek başına bir komut olarak çalıştır: o push, henüz gönderilmemiş bütün commit'lerle birlikte taranır.`,
+    en: `secret-guard blocked this push: a command earlier on this line (a script, a build, a copy or a download) may have written files that could not be checked for secrets before they would leave the computer, and this line commits and pushes them: the scan reads the files before the line runs. Nothing on this line ran. Run the rest of the line without the push (gh repo create without --push), then run ${pushFrom(folder)} as its own command: that push is scanned.`,
+    tr: `secret-guard bu push'u durdurdu: bu satırda daha önce çalışan bir komut (bir betik, bir derleme, bir kopyalama ya da bir indirme) bilgisayardan çıkmadan önce gizli bilgi için denetlenemeyen dosyalar yazmış olabilir ve satır onları commit'leyip gönderiyor: tarama dosyaları satır çalışmadan önce okur. Bu satırdan hiçbir şey çalışmadı. Satırın geri kalanını push olmadan çalıştır (gh repo create'i --push olmadan), sonra ${pushFrom(folder)} komutunu tek başına çalıştır: o push taranır.`,
   })
 
 export function failedDeny(why: string): string {
@@ -83,7 +88,8 @@ export function failedDeny(why: string): string {
   }
   const unscanned = why.split(UNSCANNED_PUSH)[1]
   if (unscanned !== undefined) return unscannedPushDeny(unscanned)
-  if (why.startsWith(BLIND_PUSH)) return blindPushDeny()
+  const blind = why.split(BLIND_PUSH)[1]
+  if (blind !== undefined) return blindPushDeny(blind)
   const missing = why.split(MISSING_FOLDER)[1]
   if (missing !== undefined) {
     return `secret-guard could not check this git command for secrets: the folder it runs in (${missing}) is not there, so it was blocked rather than scanning another folder. Check the folder's name; if it is right, run the command again as git -C with the folder's full path.`

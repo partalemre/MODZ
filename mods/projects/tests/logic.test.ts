@@ -21,7 +21,7 @@ const plan = (done: number, total: number): PlanRow => ({ path: 'p.md', mtimeMs:
 const NOW = Date.parse('2026-11-04T12:00:00.000Z')
 const sum = (over: Partial<FileSum>): FileSum => ({
   path: '/c/projects/x/s1.jsonl', size: 1, mtimeMs: 0, cwd: '/w/app', title: '', first: '2026-11-04T10:00:00.000Z', last: '2026-11-04T11:00:00.000Z', tools: 0,
-  models: { opus: { input: 10, cacheWrite: 20, cacheRead: 1000, output: 30, replies: 1 } }, ...over,
+  models: { opus: { input: 10, cacheWrite: 20, cacheRead: 1000, output: 30, replies: 1 } }, hours: { '2026-11-04T10': 60 }, ...over,
 })
 
 test('a plan nobody ticked gives no number, never 0 %', () => {
@@ -80,9 +80,9 @@ test('a CEO Mode plan counts tasks by status', () => {
 })
 
 test('the scan output parses, and a cut row is left out', () => {
-  const sums = parseOutput('F\t/a/s.jsonl\t/w\tTitle\t2026\t2027\t3\nU\t/a/s.jsonl\topus\t1\t2\t3\t4\t5\nU\t/a/s.jsonl\t<synthetic>\t9\t9\t9\t9\t9\nF\tcut\n')
+  const sums = parseOutput('F\t/a/s.jsonl\t/w\tTitle\t2026\t2027\t3\nR\t/a/s.jsonl\tmsg_a\topus\t2026-11-04T10\t1\t2\t3\t4\nF\tcut\n')
   expect([...sums.keys()]).toEqual(['/a/s.jsonl'])
-  expect(sums.get('/a/s.jsonl')?.models).toEqual({ opus: { input: 1, cacheWrite: 2, cacheRead: 3, output: 4, replies: 5 } })
+  expect(sums.get('/a/s.jsonl')?.models).toEqual({ opus: { input: 1, cacheWrite: 2, cacheRead: 3, output: 4, replies: 1 } })
   expect(sessionOf('/p/x/abc.jsonl')).toBe('abc')
   expect(sessionOf('/p/x/abc/subagents/agent-1.jsonl')).toBe('abc')
 })

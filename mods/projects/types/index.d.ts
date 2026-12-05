@@ -12,7 +12,16 @@ export type FileSum = {
   tools: number
   models: Record<string, ModelSum>
   agent?: { type: string; description: string }
+  // What was spent by the UTC hour each answer was written in, `YYYY-MM-DDTHH`. Missing on a summary read before it
+  // was kept, which is then read again.
+  hours?: Record<string, number>
+  // The answers' short ids, space-joined: a resumed chat or a helper copies earlier answers into its own file.
+  ids?: string
+  // The counts of each answer another file also holds, so the copy can be taken off once.
+  shared?: Record<string, SharedReply>
 }
+
+export type SharedReply = { model: string; hour: string; input: number; cacheWrite: number; cacheRead: number; output: number }
 
 export type PlanStep = { title: string; isDone: boolean }
 export type PlanRow = { path: string; mtimeMs: number; title: string; done: number; total: number; steps: PlanStep[] }

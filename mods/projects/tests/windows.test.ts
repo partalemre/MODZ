@@ -43,7 +43,7 @@ const TRANSCRIPT = [
 ].join('\n')
 
 test('the plain reader gives what awk gives', () => {
-  const awk = 'F\t/p/s.jsonl\t/w/app\tChosen\t2026-11-04T10:00:00.000Z\t2026-11-04T10:00:04.000Z\t1\nU\t/p/s.jsonl\thaiku\t5\t0\t0\t1\t1\nU\t/p/s.jsonl\topus\t1\t2\t3\t9\t1\nU\t/p/s.jsonl\t<synthetic>\t7\t7\t7\t7\t1\n'
+  const awk = 'F\t/p/s.jsonl\t/w/app\tChosen\t2026-11-04T10:00:00.000Z\t2026-11-04T10:00:04.000Z\t1\nR\t/p/s.jsonl\tmsg_a\topus\t2026-11-04T10\t1\t2\t3\t9\nR\t/p/s.jsonl\tmsg_b\thaiku\t2026-11-04T10\t5\t0\t0\t1\nR\t/p/s.jsonl\tmsg_c\t<synthetic>\t2026-11-04T10\t7\t7\t7\t7\n'
   expect(parseOutput(plainRows('/p/s.jsonl', TRANSCRIPT))).toEqual(parseOutput(awk))
   expect(plainRows('/p/empty.jsonl', '')).toBe('')
 })

@@ -10,7 +10,8 @@ thing large in your browser.
   Estimate; it reads the README, progress notes, plans and commits, and goes stale when commits land). `75%` without
   the `~` counts ticked steps in plan files. A plan nobody ticked counts for nothing, and with neither you see `—`.
 - **Tokens.** Summed from `<config>/projects/**/*.jsonl`, subagents included. "Spent" is fresh input + cache writes +
-  output; cache reads are shown apart.
+  output; cache reads are shown apart. An answer a resumed chat or a helper copied into its own file counts once, in
+  the file that wrote it first. "Last 7 days" adds each answer by the hour it was written.
 - **Where it stopped.** The end of the newest session that did real work: closing recap, last reply, last request, task list; plus git.
 - **Chats.** Every chat that did work in the project (the newest 60), each with the step lists its calls built: the
   desktop plan (`update_plan`, ticked off by its wrap-up) or the task list. When a chat moves to a new task its earlier

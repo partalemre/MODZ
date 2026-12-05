@@ -1,5 +1,6 @@
+import { keepShared, shortId } from './copies'
 import { plainRows } from './scan-plain'
-import type { FileSum, ModelSum } from '../types'
+import type { FileSum, ModelSum, SharedReply } from '../types'
 
 // Reading every session transcript under `<config>/projects`, the cheap way: awk adds up each file in place and hands
 // back one short summary, and only the files whose size or mtime moved are read again. Read only.
@@ -20,15 +21,14 @@ const BATCH = 200
 const TAB = '\t'
 const SYNTHETIC = '<synthetic>'
 
-// One F row per file and one U row per file and model. A reply is written once per content block with the same id,
-// so per file the last usage of an id counts once. `split("", x)` empties an array in every awk.
+// One F row per file and one R row per answer, with the hour it was written. A reply is written once per content block
+// with the same id, so per file the last usage of an id counts once. `split("", x)` empties an array in every awk.
 export const AWK = String.raw`
-function flush(   id, m, key) {
+function flush(   id) {
   if (file == "") return
   print "F\t" file "\t" cwd "\t" title "\t" first "\t" last "\t" tools
-  for (id in model) { m = model[id]; n[m]++; a[m] += ui[id]; b[m] += uc[id]; c[m] += ur[id]; d[m] += uo[id] }
-  for (m in n) print "U\t" file "\t" m "\t" a[m] "\t" b[m] "\t" c[m] "\t" d[m] "\t" n[m]
-  split("", model); split("", ui); split("", uc); split("", ur); split("", uo); split("", n); split("", a); split("", b); split("", c); split("", d)
+  for (id in model) print "R\t" file "\t" id "\t" model[id] "\t" hour[id] "\t" ui[id] "\t" uc[id] "\t" ur[id] "\t" uo[id]
+  split("", model); split("", hour); split("", ui); split("", uc); split("", ur); split("", uo)
 }
 function grab(text, re, skip) { return match(text, re) ? substr(text, RSTART + skip, RLENGTH - skip - 1) : "" }
 FNR == 1 { flush(); file = FILENAME; cwd = ""; title = ""; first = ""; last = ""; tools = 0 }
@@ -47,7 +47,7 @@ FNR == 1 { flush(); file = FILENAME; cwd = ""; title = ""; first = ""; last = ""
   rest = substr($0, u)
   if (!match(rest, /"usage":\{"input_tokens":[0-9]+,"cache_creation_input_tokens":[0-9]+,"cache_read_input_tokens":[0-9]+,"output_tokens":[0-9]+/)) next
   split(substr(rest, RSTART, RLENGTH), v, /[:,]/)
-  model[id] = parts[1]; ui[id] = v[3]; uc[id] = v[5]; ur[id] = v[7]; uo[id] = v[9]
+  model[id] = parts[1]; hour[id] = p ? substr(t, 1, 13) : ""; ui[id] = v[3]; uc[id] = v[5]; ur[id] = v[7]; uo[id] = v[9]
 }
 END { flush() }
 `
@@ -64,22 +64,36 @@ export function sessionOf(path: string): string {
   return isAgentFile(path) ? (parts.at(-3) ?? '') : name.slice(0, -JSONL.length)
 }
 
+// A summary as read, with each answer's counts until the scan has seen which ones another file shares.
+export type Parsed = Omit<FileSum, 'size' | 'mtimeMs' | 'agent' | 'shared'> & { replies: Map<string, SharedReply> }
+
+function addReply(sum: Parsed, id: string, reply: SharedReply): void {
+  const held: ModelSum = sum.models[reply.model] ?? { input: 0, cacheWrite: 0, cacheRead: 0, output: 0, replies: 0 }
+  sum.models[reply.model] = {
+    input: held.input + reply.input, cacheWrite: held.cacheWrite + reply.cacheWrite, cacheRead: held.cacheRead + reply.cacheRead, output: held.output + reply.output, replies: held.replies + 1,
+  }
+  // build.ts's `spent`: reads from the cache are left out there too.
+  if (reply.hour !== '') sum.hours[reply.hour] = (sum.hours[reply.hour] ?? 0) + reply.input + reply.cacheWrite + reply.output
+  sum.replies.set(shortId(id), reply)
+}
+
 // The awk output into summaries by path; a broken row is left out, never guessed at.
-export function parseOutput(text: string): Map<string, Omit<FileSum, 'size' | 'mtimeMs' | 'agent'>> {
-  const sums = new Map<string, Omit<FileSum, 'size' | 'mtimeMs' | 'agent'>>()
+export function parseOutput(text: string): Map<string, Parsed> {
+  const sums = new Map<string, Parsed>()
   for (const line of text.split('\n')) {
     const cells = line.split(TAB)
     if (cells[0] === 'F' && cells.length === 7) {
       const [, path = '', cwd = '', title = '', first = '', last = '', tools = '0'] = cells
       // Rows carry the transcript's raw JSON text, where a Windows path's backslashes are doubled.
-      sums.set(path, { path, cwd: cwd.replaceAll('\\\\', '\\'), title, first, last, tools: Number(tools), models: {} })
-    } else if (cells[0] === 'U' && cells.length === 8) {
-      const [, path = '', model = '', ...counts] = cells
+      sums.set(path, { path, cwd: cwd.replaceAll('\\\\', '\\'), title, first, last, tools: Number(tools), models: {}, hours: {}, ids: '', replies: new Map() })
+    } else if (cells[0] === 'R' && cells.length === 9) {
+      const [, path = '', id = '', model = '', hour = '', ...counts] = cells
       const sum = sums.get(path)
-      const [input, cacheWrite, cacheRead, output, replies] = counts.map(Number) as [number, number, number, number, number]
-      if (sum !== undefined && model !== SYNTHETIC) sum.models[model] = { input, cacheWrite, cacheRead, output, replies } satisfies ModelSum
+      const [input, cacheWrite, cacheRead, output] = counts.map(Number) as [number, number, number, number]
+      if (sum !== undefined && model !== SYNTHETIC) addReply(sum, id, { model, hour, input, cacheWrite, cacheRead, output })
     }
   }
+  for (const sum of sums.values()) sum.ids = [...sum.replies.keys()].sort().join(' ')
 
   return sums
 }
@@ -158,7 +172,8 @@ async function agentOf(io: ScanIo, path: string): Promise<FileSum['agent']> {
   }
 }
 
-const isUnchanged = (kept: FileSum | undefined, file: Stamp): boolean => kept !== undefined && kept.size === file.size && kept.mtimeMs === file.mtimeMs
+// A summary kept from before answers were dated and named (no `ids`) is read again once.
+const isUnchanged = (kept: FileSum | undefined, file: Stamp): boolean => kept !== undefined && kept.ids !== undefined && kept.size === file.size && kept.mtimeMs === file.mtimeMs
 
 // The summaries brought up to date: the changed files read again, the gone ones dropped. Rejects when the transcripts
 // cannot be listed or read, so the last good summaries stay.
@@ -171,15 +186,19 @@ export async function scanFiles(io: ScanIo, root: string, kept: Readonly<Record<
     if (before !== undefined && isUnchanged(before, file)) next[file.path] = before
     else changed.push(file)
   }
+  const fresh = new Map<string, Parsed>()
   for (let index = 0; index < changed.length; index += BATCH) {
     const batch = changed.slice(index, index + BATCH)
     const sums = parseOutput(await readBatch(io, batch.map(file => file.path)))
     for (const file of batch) {
       const sum = sums.get(file.path)
       if (sum === undefined) continue
-      next[file.path] = { ...sum, size: file.size, mtimeMs: file.mtimeMs, ...(isAgentFile(file.path) ? { agent: await agentOf(io, file.path) } : {}) }
+      fresh.set(file.path, sum)
+      const { replies: _replies, ...rest } = sum
+      next[file.path] = { ...rest, size: file.size, mtimeMs: file.mtimeMs, ...(isAgentFile(file.path) ? { agent: await agentOf(io, file.path) } : {}) }
     }
   }
+  keepShared(next, fresh)
 
   return next
 }

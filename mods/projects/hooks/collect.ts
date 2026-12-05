@@ -1,6 +1,7 @@
 import { byRecent, growProjects, joinCopies, withClearNames, isLeftOffEmpty, isShown, leftOffStamp, spent } from './build'
 import type { Found, Grown } from './build'
 import { readChats } from './chats'
+import { withoutCopies } from './copies'
 import type { ChatCache } from './chats'
 import { lang } from './kit/lang'
 import { leftOffOf } from './leftoff'
@@ -163,7 +164,7 @@ export async function collect(io: Io, paths: Paths, onStep: (label: 'scan' | 'bu
   const files = await scanFiles(io, `${paths.config}/projects`, cache.files)
   cache.files = files
   onStep('build')
-  const list = Object.values(files)
+  const list = withoutCopies(Object.values(files))
   const cwds = [...new Set(list.map(file => file.cwd).filter(cwd => cwd !== ''))]
   const started = new Set(list.filter(file => !isAgentFile(file.path)).map(file => file.cwd))
   const roots = await resolveRoots(cwds, started, { io, home: paths.home })

@@ -33,6 +33,13 @@ const msOf = (iso: string): number => {
   return Number.isNaN(ms) ? 0 : ms
 }
 
+// An hour key, `YYYY-MM-DDTHH`, read as the start of its hour.
+const HOUR_START = ':00:00.000Z'
+
+// What a file spent in the last 7 days, answer by answer: a long chat touched today did most of its work earlier.
+const weekOf = (file: FileSum, nowMs: number): number => Object.entries(file.hours ?? {})
+  .reduce((sum, [hour, tokens]) => (nowMs - msOf(`${hour}${HOUR_START}`) < WEEK_MS ? sum + tokens : sum), 0)
+
 const isWork = (file: FileSum): boolean => file.tools >= WORK_TOOLS || sumOf(file).output >= WORK_OUTPUT
 
 const later = (a: string, b: string): string => (msOf(a) >= msOf(b) ? a : b)
@@ -157,7 +164,7 @@ export function growProjects(files: readonly FileSum[], ctx: { roots: ReadonlyMa
     const tokens = sumOf(file)
     project.tokens = add(project.tokens, tokens)
     for (const [model, sum] of Object.entries(file.models)) project.byModel[model] = add(project.byModel[model] ?? NO_TOKENS, sum)
-    if (nowMs - msOf(file.last) < WEEK_MS) project.week += spent(tokens)
+    project.week += weekOf(file, nowMs)
     project.lastAt = later(project.lastAt, file.last)
     if (nowMs - file.mtimeMs < LIVE_MS) project.isLive = true
     if (isAgentFile(file.path)) {

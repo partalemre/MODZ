@@ -33,15 +33,11 @@ async function note($: EngineInterface, line: string): Promise<void> {
 
 const quiet = ($: EngineInterface) => (cause: unknown) => $.ui.log(`modz: the press record could not be written: ${String(cause)}`, { to: 'debug' })
 
+// When the engine came up: a press right after this line was one that woke it. Called from register.tsx's own
+// session.start, since the engine refuses a second unmatched hook on one event and then loads none of the module.
+export const noteEngineUp = async ($: EngineInterface): Promise<void> => note($, `${stamp(await $.clock.now())} engine up`).catch(quiet($))
+
 export function wirePressLog(on: On): void {
-  // When the engine came up: a press right after this line was one that woke it.
-  on('session.start', async ($, e, next) => {
-    const started = await next(e)
-    await note($, `${stamp(await $.clock.now())} engine up`).catch(quiet($))
-
-    return started
-  }).catch(($, e, next) => next(e))
-
   // Every plugin's presses, with how long the handler took and whether it failed.
   on('ui.press', { plugin: '*' }, async ($, e, next) => {
     const at = await $.clock.now()

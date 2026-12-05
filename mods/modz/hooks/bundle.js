@@ -13298,12 +13298,8 @@ async function note($, line) {
 `);
 }
 const quiet = ($) => (cause) => $.ui.log(`modz: the press record could not be written: ${String(cause)}`, { to: "debug" });
+const noteEngineUp = async ($) => note($, `${stamp(await $.clock.now())} engine up`).catch(quiet($));
 function wirePressLog(on) {
-  on("session.start", async ($, e, next) => {
-    const started = await next(e);
-    await note($, `${stamp(await $.clock.now())} engine up`).catch(quiet($));
-    return started;
-  }).catch(($, e, next) => next(e));
   on("ui.press", { plugin: "*" }, async ($, e, next) => {
     const at = await $.clock.now();
     const line = (end) => note($, `${stamp(at)} ${e.plugin} ${e.element} @${e.component} ${end}`).catch(quiet($));
@@ -13474,6 +13470,7 @@ function startHooks(on, options) {
       return;
     }));
     const started = await next(e);
+    await noteEngineUp($);
     const saved = layoutOf$1(await $.store.get(LAYOUT_KEY).catch(() => {
       return;
     }));

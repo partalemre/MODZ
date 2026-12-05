@@ -55,3 +55,17 @@ test('a transcript that kept the file before the edit shows it around the change
   expect(step?.diff.map(line => `${line.op}${line.t}`)).toEqual([' one', ' two', '-old', '+new', ' three'])
   expect(step?.hasContext).toBe(true)
 })
+
+test('a turn that changed files only by command keeps the last turn with edits on screen', async ($: any, on: any) => {
+  const world = newWorld()
+  const clock = await setup($, on, world)
+  await plannedTurn($, world)
+  await $.turn.start({ text: 'derle', turnId: 't9' })
+  await $.tool.call({ tool: 'Bash', command: "sed -i '' 's/a/b/' README.md" })
+  await $.turn.complete(done('t9'))
+  await replayCommand($, clock, '')
+
+  const pane = await shown(await $.ui.mount(paneOf('terminal')), 'terminal')
+  expect(pane).not.toContain('Bu turda çalışan 1 komut')
+  expect(pane).toMatch(/greet\.js|README\.md/)
+})

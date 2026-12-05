@@ -12,7 +12,7 @@ import type { Plan } from './match'
 import { noteCall, resetNudge, wireNudge } from './nudge'
 import { wirePane } from './pane-hook'
 import { baseName } from './parse'
-import { addAgent, addFile, currentIndex, observe, progressOf, settleAgents } from './progress'
+import { addAgent, addFile, currentIndex, freshTracks, isNewList, observe, progressOf, settleAgents } from './progress'
 import { approvedDoc, fileDoc, isReplacing, mayHoldPlan, statusText } from './plan'
 import { createdId, createTask, finished, fromDeskPlan, fromTodos, replayDesk, updateTask } from './tasks'
 import type { HubCard, PlanDoc, PlanTask, StepTrack } from '../types'
@@ -94,8 +94,11 @@ async function touch($: EngineInterface): Promise<void> {
   flags.quiet = $.clock.after(STALE_MS, () => void sync($))
 }
 
+// A list that replaces the plan drops the old steps' times and files, so a new step of an old title starts clean.
 async function setTasks($: EngineInterface, change: (tasks: PlanTask[]) => PlanTask[]): Promise<void> {
-  await update($, tasksAtom, change)
+  const before = await read($, tasksAtom)
+  const after = await update($, tasksAtom, change)
+  if (isNewList(before, after)) await update($, tracksAtom, freshTracks)
   resetNudge()
   await touch($)
   await sync($)

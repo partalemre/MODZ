@@ -91,6 +91,25 @@ test('a helper reading a plan file does not make it this chat\'s plan', { plugin
   expect(await hub($)).toBe('4 steps · not started')
 })
 
+// Reads plan-steps' step tracks back, as another mod would.
+const trackReader = {
+  name: 'track-reader',
+  register(on: any) {
+    on('command.run', { command: 'tracks' }, async ($: any) => ({ text: JSON.stringify((await $.state.get({ plugin: 'plan-steps', key: 'tracks' })).value ?? {}) }))
+  },
+}
+
+test('a new list whose step shares a done step\'s title starts that step clean', { plugins: [modz, trackReader] }, async ($: any, on: any) => {
+  await world($, on)
+  await $.tool.call(todos([['Write the types', 'in_progress'], ['Draw the band', 'pending']]))
+  await $.tool.call({ tool: 'Edit', file_path: '/w/a.ts', old_string: 'a', new_string: 'b' })
+  await seen.clock.advance(40 * MIN)
+  await $.tool.call(todos([['Write the types', 'completed'], ['Draw the band', 'completed']]))
+  await $.tool.call(todos([['Rename the flag', 'completed'], ['Write the types', 'in_progress'], ['Ship it', 'pending']]))
+  const tracks = JSON.parse((await $.command.run({ command: 'tracks', args: '' })).text)
+  expect(tracks['write-the-types']).toMatchObject({ startedAt: START + 40 * MIN, files: [] })
+})
+
 test('a /clear with the plan finished brings nothing back', { plugins: [modz] }, async ($: any, on: any) => {
   await world($, on)
   await $.tool.call(ALL_DONE)

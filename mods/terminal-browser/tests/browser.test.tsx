@@ -76,6 +76,23 @@ test('before its first frame the pane says why a page stopped, and how to try ag
   expect(text).not.toContain('Sayfa yükleniyor…')
 })
 
+test('when the browser program dies the pane says so, and the next /browser starts a new one', async ($, on) => {
+  const world = newWorld()
+  const clock = await start($, on, { world, surface: 'terminal' })
+  await browser($, 'example.com')
+  expect(world.launches).toBe(1)
+  world.isDead = true
+  await clock.advance(2_000)
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+
+  const text = await shown(ui)
+  expect(text).toContain('Tarayıcı programı (terminal-browser) durdu')
+  expect(text).toContain('/browser ile yeniden dene')
+  world.isDead = false
+  expect((await browser($, 'example.com'))?.text).toBe('Tarayıcı açıldı: https://example.com')
+  expect(world.launches).toBe(2)
+})
+
 for (const surface of ['terminal', 'desktop'] as const) {
   test(`the browser is the terminal's alone: the desktop gets no command and no drawing (${surface})`, async ($, on) => {
     const world = newWorld()

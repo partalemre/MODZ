@@ -1,5 +1,5 @@
 import type { BridgeState, Frame } from './bridge-protocol'
-import { fetchState } from './bridge-client'
+import { fetchState, forgetBridge, UNREACHABLE } from './bridge-client'
 import { fitsMounted, imageSource } from './frame'
 import type { Host } from './host'
 import { deliverAgentText } from './inbox'
@@ -9,6 +9,9 @@ const WATCH_RETRY_MS = 250
 const DENIED_REDRAW_MS = 500
 const DENIALS_BEFORE_LOGGING = 3
 const TITLE_MAX_CHARS = 40
+// A dead program's port refuses at once; a read that fails only after a long wait is a slow bridge, not a dead one.
+const MISSES_BEFORE_GONE = 3
+const QUICK_FAIL_MS = 2_000
 
 type Denials = { count: number; lastRedraw: number }
 
@@ -42,15 +45,26 @@ async function drawFrame(host: Host, frame: Frame, denials: Denials): Promise<vo
   }
 }
 
+// The program died: forget its port so the next /browser starts a new one, and say so in the pane.
+function lostBridge(host: Host): void {
+  host.log('terminal-browser: the browser program stopped answering', { to: 'debug' })
+  forgetBridge()
+  host.redraw()
+}
+
 export async function watchBridge(host: Host): Promise<void> {
   const watcher = ++state.watcher
   const live = () => state.watcher === watcher && state.port !== null
   let version = -1
   const denials: Denials = { count: 0, lastRedraw: 0 }
+  let misses = 0
   while (live()) {
+    const began = Date.now()
     const fresh = await fetchState(host, version)
     if (!live()) return
-    if (!fresh) {
+    misses = fresh === UNREACHABLE ? misses + (Date.now() - began < QUICK_FAIL_MS ? 1 : 0) : 0
+    if (misses >= MISSES_BEFORE_GONE) return lostBridge(host)
+    if (!fresh || fresh === UNREACHABLE) {
       await host.sleep(WATCH_RETRY_MS)
       continue
     }

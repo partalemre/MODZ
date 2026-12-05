@@ -14,11 +14,14 @@ export type World = {
   closed: string[]
   registered: string[]
   tools: string[]
+  // The program died: nothing listens on its port, so every read throws.
+  isDead: boolean
+  launches: number
 }
 
 export const CAPS = ['embedding', 'image-frames']
 
-export const newWorld = (): World => ({ installed: true, caps: CAPS, states: [], posts: [], opened: [], closed: [], registered: [], tools: [] })
+export const newWorld = (): World => ({ installed: true, caps: CAPS, states: [], posts: [], opened: [], closed: [], registered: [], tools: [], isDead: false, launches: 0 })
 
 export const PANE = {
   plugin: 'terminal-browser',
@@ -35,6 +38,7 @@ export function stubProcess(on: any, world: World) {
   on('process.run', (_: unknown, e: { argv: readonly string[] }) => {
     if (!world.installed) throw new Error('ENOENT terminal-browser')
     if (e.argv.includes('capabilities')) return { value: { exitCode: 0, stdout: `${JSON.stringify({ capabilities: world.caps })}\n`, stderr: '' } }
+    world.launches += 1
 
     return { value: { exitCode: 0, stdout: `${JSON.stringify({ port: 7700, token: 't0k' })}\n`, stderr: '' } }
   })
@@ -42,6 +46,7 @@ export function stubProcess(on: any, world: World) {
   on('http.fetch', (_: unknown, e: { url: string; init?: { body?: string } }) => {
     const path = e.url.replace('http://127.0.0.1:7700', '').replace(/\?.*$/, '')
     if (path === '/state') {
+      if (world.isDead) throw new Error('connect ECONNREFUSED 127.0.0.1:7700')
       const next = world.states.shift()
 
       return { value: next === undefined ? { status: 503, ok: false, headers: {}, text: '' } : { status: 200, ok: true, headers: {}, text: JSON.stringify(next) } }

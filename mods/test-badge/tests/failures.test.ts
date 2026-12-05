@@ -128,6 +128,8 @@ test('eslint, tsc and flutter analyze: file:line per error, warnings left out, s
     ['typecheck', 'src/api/user.ts', 12, "Type 'string' is not assignable to type 'number'.", 'TS2322'],
   ])
   expect(parseLint(out, 1, ctx).errors).toBe(2)
+  const spaced = '> app@1.0.0 lint\n> eslint src/a.ts\n\n/w/My App/src/a.ts\n   4:2   error    Bad  no-bad'
+  expect(lintWhere(spaced)).toEqual([['lint', 'My App/src/a.ts', 4, 'Bad', 'no-bad']])
   const analyze = "  error • Undefined name 'foo' • lib/main.dart:3:5 • undefined_identifier\n  info • Prefer const • lib/a.dart:1:1 • prefer_const"
   expect(lintWhere(analyze)).toEqual([['lint', 'lib/main.dart', 3, "Undefined name 'foo'", 'undefined_identifier']])
 })

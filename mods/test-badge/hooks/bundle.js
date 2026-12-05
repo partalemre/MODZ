@@ -462,7 +462,7 @@ const eslint = (lines, ctx) => {
     const entry = /^\s+(\d+):\d+\s+error\s+(.+?)(?:\s{2,}(\S+))?\s*$/.exec(row);
     if (entry !== null)
       out.push(failure({ file, line: lineNumber(entry[1]), name: entry[2] ?? "", message: entry[3] ?? "", suite: "lint" }, ctx));
-    else if (/^(?:[A-Za-z]:)?[\\/]?[^\s:]+\.\w+$/.test(row))
+    else if (/^(?:[A-Za-z]:)?[\\/]?[^\s:>][^:]*\.\w+$/.test(row))
       file = row;
   }
   return out;
@@ -560,7 +560,14 @@ const maven = (text) => {
   const failed = Number(line[2]) + Number(line[3]);
   return { passed: Number(line[1]) - failed - Number(line[4]), failed };
 };
-const EXTRACTORS = [cargo, jestLike, pytest, dart, mocha, tap, phpunit, rspec, xctest, unittest, deno, maven, goPackages];
+const gradle = (text) => {
+  const line = [...text.matchAll(/(\d+) tests? completed, (\d+) failed(?:, (\d+) skipped)?/g)].at(-1);
+  if (line === undefined)
+    return null;
+  const failed = Number(line[2]);
+  return { passed: Number(line[1]) - failed - Number(line[3] ?? 0), failed };
+};
+const EXTRACTORS = [cargo, jestLike, pytest, dart, mocha, tap, phpunit, rspec, xctest, unittest, deno, maven, gradle, goPackages];
 function tailOf(text, isFailing, failures) {
   if (!isFailing || failures.length > 0)
     return [];
@@ -605,8 +612,9 @@ function testsText(outcome) {
     return says.testsTimeout;
   if (outcome.status === "error")
     return says.testsNotStarted;
-  if (outcome.total !== null)
-    return says.testsCount(outcome.passed, outcome.total);
+  const isCounted = outcome.total !== null && !(outcome.status === "fail" && (outcome.passed ?? 0) >= outcome.total);
+  if (isCounted)
+    return says.testsCount(outcome.passed, outcome.total ?? 0);
   return outcome.status === "pass" ? says.testsPassed : says.testsFailed;
 }
 function lintText(outcome) {

@@ -111,7 +111,16 @@ const maven: Extract = text => {
   return { passed: Number(line[1]) - failed - Number(line[4]), failed }
 }
 
-const EXTRACTORS = [cargo, jestLike, pytest, dart, mocha, tap, phpunit, rspec, xctest, unittest, deno, maven, goPackages]
+// Gradle's test task on failure "42 tests completed, 1 failed, 2 skipped" (a clean -q run prints nothing).
+const gradle: Extract = text => {
+  const line = [...text.matchAll(/(\d+) tests? completed, (\d+) failed(?:, (\d+) skipped)?/g)].at(-1)
+  if (line === undefined) return null
+  const failed = Number(line[2])
+
+  return { passed: Number(line[1]) - failed - Number(line[3] ?? 0), failed }
+}
+
+const EXTRACTORS = [cargo, jestLike, pytest, dart, mocha, tap, phpunit, rspec, xctest, unittest, deno, maven, gradle, goPackages]
 
 // The last lines worth reading, for a failure no parser could place.
 function tailOf(text: string, isFailing: boolean, failures: Failure[]): string[] {
@@ -162,7 +171,9 @@ function testsText(outcome: CheckOutcome): string {
   const says = words()
   if (outcome.status === 'timeout') return says.testsTimeout
   if (outcome.status === 'error') return says.testsNotStarted
-  if (outcome.total !== null) return says.testsCount(outcome.passed, outcome.total)
+  // A failing run with every counted test passed (a coverage gate, a late crash) has no honest count.
+  const isCounted = outcome.total !== null && !(outcome.status === 'fail' && (outcome.passed ?? 0) >= outcome.total)
+  if (isCounted) return says.testsCount(outcome.passed, outcome.total ?? 0)
 
   return outcome.status === 'pass' ? says.testsPassed : says.testsFailed
 }

@@ -1,5 +1,5 @@
 // Built by `bin/modz build` from the files beside it. Never edited by hand.
-import { atom, read, update } from 'claude-code';
+import { atom, update, read } from 'claude-code';
 
 const SLUG_MAX = 120;
 const SLUG_TAIL = 60;
@@ -1346,9 +1346,6 @@ function isWrite(e) {
   return call.tool === "Bash" && !isReadOnly(String(call.command ?? ""));
 }
 
-const PANE = "checkpoints";
-const TOGGLE = "checkpoint";
-const STORE_KEY = "checkpoint.enabled";
 const META_KEY = "checkpoint.meta";
 const GIT_TIMEOUT_MS = 60000;
 const EMPTY_VIEW = { entries: [], status: null, isBusy: false, pending: null };
@@ -1357,7 +1354,6 @@ const viewAtom = atom({ plugin: "checkpoint", key: "view" }, EMPTY_VIEW);
 const enabledAtom = atom({ plugin: "checkpoint", key: "isEnabled" }, true);
 const metaAtom = atom({ plugin: "checkpoint", key: "meta" }, {});
 const HUB = { plugin: "checkpoint", key: "hub" };
-const HOME = { plugin: "checkpoint", key: "home" };
 const themeAtom = atom({ plugin: "checkpoint", key: "theme" }, AUTO);
 const tools = { git: undefined };
 function runnerOf($) {
@@ -1424,6 +1420,7 @@ async function take($, label) {
     return null;
   }
 }
+
 async function ask($, entry) {
   if ((await read($, viewAtom)).isBusy)
     return;
@@ -1485,6 +1482,11 @@ async function confirm($) {
   }
   await setView($, { isBusy: false, pending: null, status });
 }
+
+const PANE = "checkpoints";
+const TOGGLE = "checkpoint";
+const STORE_KEY = "checkpoint.enabled";
+const HOME = { plugin: "checkpoint", key: "home" };
 async function wantedOn($, arg) {
   if (arg === "on")
     return true;

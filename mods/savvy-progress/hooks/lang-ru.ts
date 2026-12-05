@@ -166,6 +166,12 @@ export const ru: Strings = {
     hubWaits: n => `чатов ждёт: ${n}`,
     hubWorks: n => `чатов в работе: ${n}`,
   },
+  outside: {
+    badges: { chatgpt: 'ChatGPT · Sol', gemini: 'Gemini · Neon' },
+    states: { starting: 'запускается', running: 'работает', done: 'готово', failed: 'не удалось' },
+    maybeWaiting: app => `возможно, ждёт вашего разрешения или выполняет одну долгую команду: загляните в окно ${app}`,
+    left: app => `помощник Claude завершился; ${app} при последней проверке ещё работал`,
+  },
   crab: {
     moods: { sleeping: 'спит', working: 'работает', happy: 'доволен', worried: 'волнуется' },
     level: n => `Ур ${n}`,

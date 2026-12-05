@@ -66,6 +66,30 @@ export type WorkKind = 'read' | 'search' | 'edit' | 'run' | 'test' | 'save' | 'w
 /** The plan's step that was under way when an agent was sent out: its words, its place and the plan's length. */
 export type PlanStep = { subject: string; at: number; of: number }
 
+/** A worker outside Claude that a courier helper hands its task to: ChatGPT through Codex, Gemini through Antigravity. */
+export type OutsideWorker = 'chatgpt' | 'gemini'
+
+/** `maybe-waiting`: running, but its own record stopped moving; a permission prompt or a long command, nobody can tell. */
+export type OutsideState = 'starting' | 'running' | 'maybe-waiting' | 'done' | 'failed'
+
+/** What the courier's own commands and their output say about the outside worker (hooks/outside.ts). */
+export type Outside = {
+  worker: OutsideWorker
+  /** The courier's description without its `Sol:`/`Neon:` prefix. */
+  task: string
+  state: OutsideState
+  /** Where the worker writes its report, as an absolute path when the command allowed one. */
+  reportPath?: string
+  /** Antigravity's conversation id. */
+  conversationId?: string
+  /** The model the command asked for (an alias such as `pro`), not checked against the worker's own record. */
+  model?: string
+  /** Codex's own "tokens used" figure. */
+  tokens?: number
+  /** When the worker was last seen to move: Antigravity's updateTime, or when a Codex command was last seen. */
+  updatedAt?: number
+}
+
 export type AgentRun = {
   id: string
   agentId?: string
@@ -125,6 +149,8 @@ export type AgentRun = {
   heardAt?: number
   /** When its model request now in flight went out; unset between requests. */
   stepAt?: number
+  /** A courier: the worker outside Claude that really does the task, and what is known of it. */
+  outside?: Outside
 }
 
 /** The agents the main loop launched for the current request. */

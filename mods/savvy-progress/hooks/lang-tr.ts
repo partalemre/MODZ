@@ -183,6 +183,12 @@ export const tr: Strings = {
     hubWaits: n => `${n} sohbet bekliyor`,
     hubWorks: n => `${n} sohbet çalışıyor`,
   },
+  outside: {
+    badges: { chatgpt: 'ChatGPT · Sol', gemini: 'Gemini · Neon' },
+    states: { starting: 'başlıyor', running: 'çalışıyor', done: 'bitti', failed: 'başarısız' },
+    maybeWaiting: app => `izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: ${app} penceresine bak`,
+    left: app => `Claude yardımcısı ayrıldı; ${app} son görüldüğünde hâlâ çalışıyordu`,
+  },
   crab: {
     moods: { sleeping: 'uyuyor', working: 'çalışıyor', happy: 'mutlu', worried: 'endişeli' },
     level: n => `Sv ${n}`,

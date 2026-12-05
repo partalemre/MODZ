@@ -20,6 +20,7 @@ import { isSame } from './same'
 import { reopen } from './roster'
 import { savvyTierOf } from './tiers'
 import { touchFile } from './touched'
+import { outsideCall } from './outside'
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
 // shortcut: kept in session state, so an engine restart starts tokens and time over; cost is the engine's own total.
@@ -171,12 +172,14 @@ function onActivity(on: On): void {
     if (isTracked) {
       const at = await $.clock.now()
       const facts = { call, at, id }
-      await update($, agents, list => patchRun(list, who, a => heard(openEvent(touchFile(toolActivity(a, call), facts), facts), at)))
+      await update($, agents, list => patchRun(list, who, a => outsideCall(heard(openEvent(touchFile(toolActivity(a, call), facts), facts), at), facts)))
     }
     const result = await next(e)
     if (isTracked) {
       const facts = { id, tool: name, at: await $.clock.now(), isError: result.deny !== undefined || result.isError === true }
-      await update($, agents, list => patchRun(list, who, a => heard(closeEvent(a, facts), facts.at)))
+      // A courier's command and its output say how the worker outside Claude is doing.
+      const seen = { call, at: facts.at, result: result.result, isClosed: true }
+      await update($, agents, list => patchRun(list, who, a => outsideCall(heard(closeEvent(a, facts), facts.at), seen)))
     }
     if (!TASK_TOOLS.includes(name) || result.deny !== undefined || result.isError) return result
     if (agentId) await update($, agents, list => patchRun(list, agentId, a => ownTasks(a, call, result.result)))

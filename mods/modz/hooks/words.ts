@@ -177,9 +177,7 @@ const CATALOG = {
     copy: 'Copy',
     copied: 'Copied. Paste it into the message box.',
     notCopied: 'Could not copy; select the line instead.',
-    guide: 'Commands and settings',
     options: (keys: string) => `Options under /plugin: ${keys}`,
-    noCommand: 'no command',
   },
   tr: {
     groups: { look: 'Görünüm', safety: 'Koruma', meter: 'Ölçüm', flow: 'Akış', other: 'Diğer' } as Record<Group, string>,
@@ -207,9 +205,7 @@ const CATALOG = {
     copy: 'Kopyala',
     copied: 'Kopyalandı. Mesaj kutusuna yapıştır.',
     notCopied: 'Kopyalanamadı; satırı seçip kopyala.',
-    guide: 'Komutlar ve ayarlar',
     options: (keys: string) => `/plugin altındaki seçenekler: ${keys}`,
-    noCommand: 'komut yok',
   },
 }
 

@@ -105,3 +105,21 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(await ui.find({ type: 'Text', text: /^\/plugin install / })).toBeUndefined()
   })
 }
+
+for (const surface of ['terminal', 'desktop'] as const) {
+  test(`the catalog lists each mod once: its commands on its own row, not in a section of their own (${surface})`, async ($: any, on: any) => {
+    stubWorld(on, { env: {}, enabled: ['modz', 'hud-pro'] })
+    on('command.list', () => ({ value: COMMANDS }))
+    await $.session.start({ surface, isInteractive: true, cwd: '/work' })
+    const ui = await $.ui.mount({ ...CATALOG, surface })
+    const said = surface === 'desktop'
+      ? (await ui.findAll({ type: 'Svg' })).map((svg: any) => String(svg.props.alt))
+      : (await ui.findAll({ type: 'Text' })).map((text: any) => String(text.children?.[0]))
+    const named = (name: string) => said.filter((line: string) => line === name || line.startsWith(`${name} `)).length
+
+    expect(said.some((line: string) => /Commands and settings/.test(line))).toBe(false)
+    expect(named('hud-pro')).toBe(1)
+    expect(said.some((line: string) => line.startsWith('hud-pro') && line.includes('/hud'))).toBe(surface === 'desktop')
+    expect(said.some((line: string) => line.includes('/hud'))).toBe(true)
+  })
+}

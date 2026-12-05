@@ -66,6 +66,13 @@ test('git commands are read for add and commit steps', () => {
   for (const prefixed of ['sudo git push', 'env A=1 git push', '/usr/bin/git push', 'command git push', 'nohup git push']) {
     expect([prefixed, gitSteps(prefixed)]).toEqual([prefixed, [{ kind: 'push', cwd: null }]])
   }
+  // A heredoc's body and quoted text are not commands; a ( subshell )'s cd ends with it.
+  expect(gitSteps(`git commit -m "$(cat <<'EOF'\nfix: x\ncd app first\nEOF\n)" && git push`)).toEqual([
+    { kind: 'commit', cwd: null, isAll: false, paths: [] },
+    { kind: 'push', cwd: null },
+  ])
+  expect(gitSteps('(cd ../other && git pull); git commit -m x')).toEqual([{ kind: 'commit', cwd: null, isAll: false, paths: [] }])
+  expect(gitSteps('git commit -m "a; cd b" && git push')).toEqual([{ kind: 'commit', cwd: null, isAll: false, paths: [] }, { kind: 'push', cwd: null }])
   // Paths after the message commit what the work tree holds there, staged or not.
   expect(gitSteps('git commit -m "fix: a b" src/a.ts -- lib')).toEqual([{ kind: 'commit', cwd: null, isAll: false, paths: ['src/a.ts', 'lib'] }])
   expect(gitSteps('git commit -am wip --author me')).toEqual([{ kind: 'commit', cwd: null, isAll: true, paths: [] }])

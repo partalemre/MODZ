@@ -1,5 +1,6 @@
 import { findSecrets } from './detect'
 import type { Secret } from './detect'
+import { segments } from './split'
 import { resolvePath } from './tools'
 
 export type GitStep =
@@ -15,7 +16,6 @@ export type GitFound = { secrets: (Secret & { where: string })[]; envFiles: stri
 const FILES_MAX = 300
 // A push sends every commit no remote has yet: each one's own patch, so a key added and then removed still counts.
 const UNPUSHED = ['HEAD', '--not', '--remotes', '--max-count=200']
-const SEPARATORS = /&&|\|\||;|\n|\|/
 const ENV_FILE = /^\.env(\..+)?$/
 const ENV_TEMPLATE = /\.(example|sample|template|dist)$/i
 // git's own options that take a value as the next word.
@@ -26,6 +26,8 @@ const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/
 // commit's options that take the next word as their value (`-am msg` too): the value is no path.
 const COMMIT_VALUED = /^-[a-zA-Z]*[mFCct]$/
 const COMMIT_VALUED_LONG = new Set(['--message', '--file', '--reuse-message', '--reedit-message', '--author', '--date', '--template', '--fixup', '--squash', '--trailer', '--cleanup'])
+// The start of the error a folder only the shell knows raises; findings.ts gives it its own refusal.
+export const UNKNOWN_FOLDER = 'unknown folder: '
 // A folder only the shell knows when it runs: a variable, a substitution, or `cd -`.
 const UNKNOWN_DIR = /[$`]|^-(?:\/|$)/
 
@@ -72,23 +74,36 @@ function commitPaths(rest: string[]): string[] {
   return paths
 }
 
+// Folders named from a fixed point: home (`~`, `$HOME`), the repository's top, or the disk's root.
+const ROOTED = /^(?:\/|~|\$HOME\b|\$\{HOME\}|\$\(git rev-parse --show-toplevel\))/
+const HOME_WORD = /^(?:~|\$HOME\b|\$\{HOME\})(?=\/|$)/
+const TOPLEVEL_WORD = /^\$\(git rev-parse --show-toplevel\)(?=\/|$)/
+
 /** The folder a `cd` leaves the line in, from where it was (null: the session's folder). */
 function movedTo(dir: string | null, arg: string | undefined): string {
   if (arg === undefined) return '~'
-  if (arg.startsWith('/') || arg.startsWith('~') || dir === null) return arg
+  if (ROOTED.test(arg) || dir === null) return arg
 
   return `${dir}/${arg}`
 }
 
 export function gitSteps(command: string): GitStep[] {
   const steps: GitStep[] = []
+  const scopes: (string | null)[] = [] // where to go back to when a ( subshell ) closes
   let dir: string | null = null
-  for (const segment of command.split(SEPARATORS)) {
-    // `( cd app && git push )`: the brackets of a subshell or group are not words of git's.
-    const tokens = words(segment.trim().replace(/^[({]+\s*/, '').replace(/\s*[)}]+$/, ''))
+  for (const segment of segments(command)) {
+    const text = segment.trim()
+    const opens = /^[({\s]*/.exec(text)?.[0] ?? ''
+    const body = text.slice(opens.length)
+    const trailing = /[)}\s]*$/.exec(body)?.[0] ?? ''
+    for (const bracket of opens) if (bracket === '(') scopes.push(dir)
+    const tokens = words(body.slice(0, body.length - trailing.length))
     if (tokens[0] === 'cd') dir = movedTo(dir, tokens[1])
     const step = tokens[0] === 'cd' ? null : stepOf(tokens)
     if (step !== null) steps.push({ ...step, cwd: step.cwd === null ? dir : movedTo(dir, step.cwd) })
+    // A cd inside ( … ) ends with it; one inside { … } does not. A `$( … )` of the segment's own closes nothing.
+    const closes = (body.match(/\)/g)?.length ?? 0) - (body.match(/\(/g)?.length ?? 0)
+    for (let k = 0; k < closes && scopes.length > 0; k += 1) dir = scopes.pop() ?? null
   }
 
   return steps
@@ -133,18 +148,17 @@ export function addedByFile(diff: string): Map<string, string> {
 }
 
 /** Where a step's git runs; a folder only the shell knows is refused, never scanned as the session's. */
-function stepDir(host: GitHost, cwd: string | null): string {
+async function stepDir(host: GitHost, cwd: string | null): Promise<string> {
   if (cwd === null) return host.cwd
-  if (UNKNOWN_DIR.test(cwd) || (cwd.startsWith('~') && host.home === '')) {
-    throw new Error(`secret-guard could not tell which folder "${cwd}" is; run git there with -C and the full path`)
-  }
-  const isHome = cwd === '~' || cwd.startsWith('~/')
+  const top = TOPLEVEL_WORD.test(cwd) ? (await host.git(['rev-parse', '--show-toplevel'], host.cwd)).trim() : ''
+  const path = cwd.replace(TOPLEVEL_WORD, top || '$').replace(HOME_WORD, host.home || '$')
+  if (UNKNOWN_DIR.test(path)) throw new Error(`${UNKNOWN_FOLDER}${cwd}`)
 
-  return resolvePath(host.cwd, isHome ? `${host.home}${cwd.slice(1)}` : cwd)
+  return resolvePath(host.cwd, path)
 }
 
 async function scanAdd(host: GitHost, step: Extract<GitStep, { kind: 'add' }>, found: GitFound): Promise<void> {
-  const dir = stepDir(host, step.cwd)
+  const dir = await stepDir(host, step.cwd)
   found.envFiles.push(...step.args.filter(isEnvFile))
   const paths = dryRunPaths(await host.git(['add', '-n', ...step.args], dir))
   found.envFiles.push(...paths.filter(isEnvFile))
@@ -166,7 +180,7 @@ async function scanPush(host: GitHost, dir: string, found: GitFound): Promise<vo
 // for -a); `git push` the added lines of every commit it would send.
 export async function scanStep(host: GitHost, step: GitStep, found: GitFound): Promise<void> {
   if (step.kind === 'add') return scanAdd(host, step, found)
-  const dir = stepDir(host, step.cwd)
+  const dir = await stepDir(host, step.cwd)
   if (step.kind === 'push') return scanPush(host, dir, found)
   const named = step.paths.length > 0 ? ['--', ...step.paths] : []
   const scopes = step.isAll || named.length > 0 ? [['--cached'], []] : [['--cached']]

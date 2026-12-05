@@ -166,6 +166,79 @@ function findSecrets(text, path = "") {
   });
 }
 
+const SEPARATOR$1 = /[;&|\n]/;
+const HEREDOC$1 = /^<<-?[ \t]*(['"]?)([A-Za-z0-9_.-]+)\1/;
+const HEREDOC_SCAN = 256;
+function heredocAt(text, at) {
+  if (!text.startsWith("<<", at) || text[at - 1] === "<" || text[at + 2] === "<")
+    return null;
+  const found = HEREDOC$1.exec(text.slice(at, at + HEREDOC_SCAN));
+  return found === null ? null : { delimiter: found[2] ?? "", length: found[0].length };
+}
+function afterBodies(text, from, delimiters) {
+  let at = from;
+  for (const delimiter of delimiters) {
+    while (at < text.length) {
+      const end = text.indexOf(`
+`, at);
+      const line = text.slice(at, end === -1 ? text.length : end);
+      at = end === -1 ? text.length : end + 1;
+      if (line.replace(/^\t+/, "").trimEnd() === delimiter)
+        break;
+    }
+  }
+  return at;
+}
+function step(text, i, stack) {
+  const c = text[i];
+  const top = stack[stack.length - 1];
+  const isClosing = c === "`" && top === "`" || c === '"' && top === '"' || c === "'" && top === "'" || c === ")" && top === "(";
+  if (isClosing)
+    stack.pop();
+  else if (top === "'")
+    return i;
+  else if (c === "$" && text[i + 1] === "(") {
+    stack.push("(");
+    return i + 1;
+  } else if (top === "(" && c === "(" || c === "`" || c === '"' && top !== "`")
+    stack.push(c === "`" || c === '"' ? c : "(");
+  else if (c === "'" && top !== '"')
+    stack.push("'");
+  return i;
+}
+function segments(command) {
+  const parts = [];
+  const stack = [];
+  const pending = [];
+  let start = 0;
+  for (let i = 0;i < command.length; i += 1) {
+    const c = command[i] ?? "";
+    const top = stack[stack.length - 1];
+    const heredoc = top === "'" || top === '"' ? null : heredocAt(command, i);
+    if (c === "\\" && top !== "'") {
+      i += 1;
+    } else if (c === `
+` && pending.length > 0 && top !== "'" && top !== '"') {
+      const end = afterBodies(command, i + 1, pending.splice(0));
+      if (stack.length === 0) {
+        parts.push(command.slice(start, i));
+        start = end;
+      }
+      i = end - 1;
+    } else if (heredoc !== null) {
+      pending.push(heredoc.delimiter);
+      i += heredoc.length - 1;
+    } else if (stack.length === 0 && SEPARATOR$1.test(c)) {
+      parts.push(command.slice(start, i));
+      start = i + 1;
+    } else {
+      i = step(command, i, stack);
+    }
+  }
+  parts.push(command.slice(start));
+  return parts;
+}
+
 const FILE_TOOLS = ["Write", "Edit", "MultiEdit", "NotebookEdit"];
 function isFileTool(input) {
   return typeof input.tool === "string" && FILE_TOOLS.includes(input.tool);
@@ -211,7 +284,6 @@ function resolvePath(base, path) {
 
 const FILES_MAX = 300;
 const UNPUSHED = ["HEAD", "--not", "--remotes", "--max-count=200"];
-const SEPARATORS$1 = /&&|\|\||;|\n|\|/;
 const ENV_FILE = /^\.env(\..+)?$/;
 const ENV_TEMPLATE = /\.(example|sample|template|dist)$/i;
 const GIT_VALUE_OPTIONS = ["-C", "-c", "--git-dir", "--work-tree", "--namespace"];
@@ -219,6 +291,7 @@ const PREFIXES = new Set(["env", "sudo", "command", "nohup", "time", "exec", "ni
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const COMMIT_VALUED = /^-[a-zA-Z]*[mFCct]$/;
 const COMMIT_VALUED_LONG = new Set(["--message", "--file", "--reuse-message", "--reedit-message", "--author", "--date", "--template", "--fixup", "--squash", "--trailer", "--cleanup"]);
+const UNKNOWN_FOLDER = "unknown folder: ";
 const UNKNOWN_DIR = /[$`]|^-(?:\/|$)/;
 function words$1(segment) {
   const found = [];
@@ -264,23 +337,37 @@ function commitPaths(rest) {
   }
   return paths;
 }
+const ROOTED = /^(?:\/|~|\$HOME\b|\$\{HOME\}|\$\(git rev-parse --show-toplevel\))/;
+const HOME_WORD = /^(?:~|\$HOME\b|\$\{HOME\})(?=\/|$)/;
+const TOPLEVEL_WORD = /^\$\(git rev-parse --show-toplevel\)(?=\/|$)/;
 function movedTo(dir, arg) {
   if (arg === undefined)
     return "~";
-  if (arg.startsWith("/") || arg.startsWith("~") || dir === null)
+  if (ROOTED.test(arg) || dir === null)
     return arg;
   return `${dir}/${arg}`;
 }
 function gitSteps(command) {
   const steps = [];
+  const scopes = [];
   let dir = null;
-  for (const segment of command.split(SEPARATORS$1)) {
-    const tokens = words$1(segment.trim().replace(/^[({]+\s*/, "").replace(/\s*[)}]+$/, ""));
+  for (const segment of segments(command)) {
+    const text = segment.trim();
+    const opens = /^[({\s]*/.exec(text)?.[0] ?? "";
+    const body = text.slice(opens.length);
+    const trailing = /[)}\s]*$/.exec(body)?.[0] ?? "";
+    for (const bracket of opens)
+      if (bracket === "(")
+        scopes.push(dir);
+    const tokens = words$1(body.slice(0, body.length - trailing.length));
     if (tokens[0] === "cd")
       dir = movedTo(dir, tokens[1]);
     const step = tokens[0] === "cd" ? null : stepOf(tokens);
     if (step !== null)
       steps.push({ ...step, cwd: step.cwd === null ? dir : movedTo(dir, step.cwd) });
+    const closes = (body.match(/\)/g)?.length ?? 0) - (body.match(/\(/g)?.length ?? 0);
+    for (let k = 0;k < closes && scopes.length > 0; k += 1)
+      dir = scopes.pop() ?? null;
   }
   return steps;
 }
@@ -313,17 +400,17 @@ function addedByFile(diff) {
   }
   return files;
 }
-function stepDir(host, cwd) {
+async function stepDir(host, cwd) {
   if (cwd === null)
     return host.cwd;
-  if (UNKNOWN_DIR.test(cwd) || cwd.startsWith("~") && host.home === "") {
-    throw new Error(`secret-guard could not tell which folder "${cwd}" is; run git there with -C and the full path`);
-  }
-  const isHome = cwd === "~" || cwd.startsWith("~/");
-  return resolvePath(host.cwd, isHome ? `${host.home}${cwd.slice(1)}` : cwd);
+  const top = TOPLEVEL_WORD.test(cwd) ? (await host.git(["rev-parse", "--show-toplevel"], host.cwd)).trim() : "";
+  const path = cwd.replace(TOPLEVEL_WORD, top || "$").replace(HOME_WORD, host.home || "$");
+  if (UNKNOWN_DIR.test(path))
+    throw new Error(`${UNKNOWN_FOLDER}${cwd}`);
+  return resolvePath(host.cwd, path);
 }
 async function scanAdd(host, step, found) {
-  const dir = stepDir(host, step.cwd);
+  const dir = await stepDir(host, step.cwd);
   found.envFiles.push(...step.args.filter(isEnvFile));
   const paths = dryRunPaths(await host.git(["add", "-n", ...step.args], dir));
   found.envFiles.push(...paths.filter(isEnvFile));
@@ -343,7 +430,7 @@ async function scanPush(host, dir, found) {
 async function scanStep(host, step, found) {
   if (step.kind === "add")
     return scanAdd(host, step, found);
-  const dir = stepDir(host, step.cwd);
+  const dir = await stepDir(host, step.cwd);
   if (step.kind === "push")
     return scanPush(host, dir, found);
   const named = step.paths.length > 0 ? ["--", ...step.paths] : [];
@@ -923,7 +1010,13 @@ const exposed = (found) => summary(found) || found.envFiles.join(", ");
 const unattendedDeny = (found) => `secret-guard blocked this call: it would expose ${exposed(found)}, and nobody can answer its question here, so nothing was moved. Keep secrets in .env (git-ignored) and read them from the environment, or leave this change to the main conversation.`;
 const blockedDeny = (found) => `The user blocked this call: it would expose ${exposed(found)}. Keep secrets in .env (git-ignored) and read them from the environment.`;
 const moveYourselfDeny = (found) => `The user chose to move ${summary(found)} into .env. Move each secret into the project's .env (git-ignored), reference it from the environment, then retry.`;
-const failedDeny = (why) => `secret-guard could not check this call for secrets (${why}), so it was blocked to keep a key from leaking. Retry it; if this keeps happening, the user can turn the scan off with /secret-guard.`;
+function failedDeny(why) {
+  const folder = why.split(UNKNOWN_FOLDER)[1];
+  if (folder !== undefined) {
+    return `secret-guard could not tell which folder this git command runs in (cd ${folder}), so it could not check it for secrets and blocked it. Run it again as git -C with the folder's full path.`;
+  }
+  return `secret-guard could not check this call for secrets (${why}), so it was blocked to keep a key from leaking. Retry it; if this keeps happening, the user can turn the scan off with /secret-guard.`;
+}
 
 const FILE_MAX_BYTES = 1e6;
 async function scanFile($, path) {
@@ -939,12 +1032,10 @@ async function scanFile($, path) {
 function gitHost($, place) {
   const git = async (argv, dir) => {
     const ran = await $.process.run(["git", ...argv], { cwd: dir }).catch(async (cause) => {
-      if (dir !== place.cwd && !await $.fs.exists(dir).catch(() => true))
-        return null;
-      throw cause;
+      if (dir === place.cwd || await $.fs.exists(dir).catch(() => true))
+        throw cause;
+      return $.process.run(["git", ...argv], { cwd: place.cwd });
     });
-    if (ran === null)
-      return "";
     if (ran.isStdoutTruncated)
       throw new Error(`git ${argv[0] ?? ""} printed more than secret-guard can read`);
     return ran.exitCode === 0 ? ran.stdout : "";

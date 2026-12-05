@@ -41,8 +41,11 @@ test('a cd before git moves the scan to that folder, ~ included', async ($, on) 
 
   await ($ as any).tool.call({ tool: 'Bash', command: 'cd ../app && git commit -m x' })
   await ($ as any).tool.call({ tool: 'Bash', command: 'cd ~/site && git push' })
+  await ($ as any).tool.call({ tool: 'Bash', command: 'cd "$HOME/notes" && git push' })
+  setup.git['rev-parse --show-toplevel'] = '/repo\n'
+  await ($ as any).tool.call({ tool: 'Bash', command: 'cd "$(git rev-parse --show-toplevel)/web" && git push' })
 
-  expect([...new Set(setup.gitDirs)]).toEqual(['/app', '/Users/me/site'])
+  expect([...new Set(setup.gitDirs)]).toEqual(['/app', '/Users/me/site', '/Users/me/notes', '/work', '/repo/web'])
 })
 
 test('a commit of named paths scans what the work tree holds there, staged or not', async ($, on) => {
@@ -58,14 +61,18 @@ test('a commit of named paths scans what the work tree holds there, staged or no
 })
 
 test('a folder the cd names by a variable is refused, a folder the command makes first is not', async ($, on) => {
-  const setup = { ...english('Allow once'), missing: ['/work/app'] }
+  const setup = { ...english('Allow once'), missing: ['/work/app'], gitDirs: [] as string[] }
   await start($, on, setup)
 
   const unknown: any = await ($ as any).tool.call({ tool: 'Bash', command: 'cd "$REPO" && git push' })
   const made: any = await ($ as any).tool.call({ tool: 'Bash', command: 'mkdir app && cd app && git init && git add .' })
 
   expect(unknown.deny).toMatch(/could not tell which folder/)
+  expect(unknown.deny).toContain('git -C')
+  expect(unknown.deny).not.toContain('Retry it')
+  // Not there yet: the session's folder is scanned, as for any git command it can't place.
   expect(made.deny).toBeUndefined()
+  expect(setup.gitDirs).toContain('/work')
 })
 
 test('a failed guard still lets a call that writes nothing run', async ($, on) => {

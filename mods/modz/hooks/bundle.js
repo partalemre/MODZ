@@ -1583,7 +1583,7 @@ const isHubShown = (panes) => panes.some((pane) => pane.isShown && HUB_PANES.has
 const PROBE_MODEL = "haiku";
 const PROBE_TIMEOUT_MS = 20000;
 const PROBE_MAX_TOKENS = 8;
-const EN$6 = {
+const EN$7 = {
   title: "MODZ check: what Claude Code answers in this chat",
   version: "Claude Code version",
   surfaces: "Where this chat draws",
@@ -1598,7 +1598,7 @@ const EN$6 = {
   someFailed: "The lines marked ✗ are why a panel shows 0 or stays quiet. Send this text to the mod author."
 };
 const WORDS$5 = {
-  en: EN$6,
+  en: EN$7,
   tr: {
     title: "MODZ sınaması: Claude Code bu sohbette neye cevap veriyor",
     version: "Claude Code sürümü",
@@ -2316,7 +2316,7 @@ const TURKISH = {
   words: new Set("ve bir bu şu o da de ki ile için gibi daha çok ama veya ya mi mı mu mü ne var yok olan olarak değil kadar sonra önce her en ben sen biz siz".split(" ")),
   letters: /[çğıöşü]/
 };
-const NAMED = [
+const NAMED$1 = [
   { pattern: /^(en|english|ingilizce)\b/i, target: undefined },
   { pattern: /^(tr|turkish|türkçe|turkce)\b/i, target: { name: "Turkish", profile: TURKISH } }
 ];
@@ -2326,7 +2326,7 @@ const PROSE_SHARE = 0.2;
 function targetOf$1(opts) {
   if (typeof opts.setting === "string" && opts.setting.trim() !== "") {
     const name = opts.setting.trim();
-    const named = NAMED.find((entry) => entry.pattern.test(name));
+    const named = NAMED$1.find((entry) => entry.pattern.test(name));
     return named ? named.target : { name };
   }
   return opts.uiLang === "tr" ? { name: "Turkish", profile: TURKISH } : undefined;
@@ -3159,7 +3159,7 @@ const pick$3 = (table) => table[current$4];
 
 const count$1 = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const files = (n) => count$1(n, "file", "files");
-const EN$5 = {
+const EN$6 = {
   title: "Files",
   command: "Opens the file tree; add a folder to show it instead (empty: the current folder)",
   needsFullscreen: "The file tree opens in a side panel, which needs the full-screen layout. Run /tui fullscreen, then /filetree.",
@@ -3215,14 +3215,11 @@ const EN$5 = {
   tools: {
     refresh: "Refresh",
     collapse: "Collapse",
-    showDates: "Show dates",
-    showSizes: "Show sizes",
+    sizes: "Sizes",
     up: "Parent folder",
     cwd: "Back to project",
-    hideHidden: "Hide hidden files",
-    showHidden: "Show hidden files",
+    hidden: "Hidden files",
     unselect: "Clear selection",
-    less: "Less",
     more: "More"
   },
   whileFocused: "With the tree focused:",
@@ -3243,7 +3240,7 @@ const EN$5 = {
   hubCommit: "latest changes saved",
   hubClean: "all saved"
 };
-const TR$5 = {
+const TR$6 = {
   title: "Dosyalar",
   command: "Dosya ağacını açar; başka bir klasör göstermek için onu yaz (boşsa şu anki klasör)",
   needsFullscreen: "Dosya ağacı yan panelde açılır; bunun için tam ekran düzen gerekir. Önce /tui fullscreen, sonra /filetree çalıştır.",
@@ -3299,14 +3296,11 @@ const TR$5 = {
   tools: {
     refresh: "Yenile",
     collapse: "Daralt",
-    showDates: "Tarihleri göster",
-    showSizes: "Boyutları göster",
+    sizes: "Boyutlar",
     up: "Üst klasör",
     cwd: "Projeye dön",
-    hideHidden: "Gizlileri gizle",
-    showHidden: "Gizlileri göster",
+    hidden: "Gizli dosyalar",
     unselect: "Seçimi kaldır",
-    less: "Daha az",
     more: "Daha fazla"
   },
   whileFocused: "Ağaç seçiliyken:",
@@ -3327,7 +3321,7 @@ const TR$5 = {
   hubCommit: "son değişiklikler kaydedildi",
   hubClean: "hepsi kayıtlı"
 };
-const words$4 = () => pick$3({ en: EN$5, tr: TR$5 });
+const words$4 = () => pick$3({ en: EN$6, tr: TR$6 });
 
 const PAD$4 = 2;
 const GAP$3 = 12;
@@ -4829,7 +4823,7 @@ function shellKind(command) {
   return kinds.reduce((top, kind) => WEIGHT.indexOf(kind) > WEIGHT.indexOf(top) ? kind : top, kinds[0] ?? "run");
 }
 function serviceKind(tool) {
-  if (/browser|chrome|playwright|web_|exa|fetch/i.test(tool))
+  if (/brows|chrome|playwright|web_|exa|fetch/i.test(tool))
     return "web";
   return /github/i.test(tool) ? "github" : "service";
 }
@@ -4849,6 +4843,144 @@ function purposeOf(input) {
   const text = (fieldOf(input, "description") || fieldOf(input, "action_summary")).split(`
 `)[0]?.trim() ?? "";
   return text.length > PURPOSE_MAX ? `${text.slice(0, PURPOSE_MAX - 1)}…` : text;
+}
+
+const TR$5 = {
+  alıyor: "aldı",
+  arıyor: "aradı",
+  ayarlıyor: "ayarladı",
+  açıyor: "açtı",
+  bakıyor: "baktı",
+  bağlanıyor: "bağlandı",
+  başlatıyor: "başlattı",
+  başlıyor: "başladı",
+  bekliyor: "bekledi",
+  birleştiriyor: "birleştirdi",
+  denetliyor: "denetledi",
+  derliyor: "derledi",
+  değiştiriyor: "değiştirdi",
+  durduruyor: "durdurdu",
+  döndürüyor: "döndürdü",
+  düzeltiyor: "düzeltti",
+  düzenliyor: "düzenledi",
+  düşünüyor: "düşündü",
+  ediyor: "etti",
+  getiriyor: "getirdi",
+  geçiyor: "geçti",
+  gönderiyor: "gönderdi",
+  güncelliyor: "güncelledi",
+  inceliyor: "inceledi",
+  indiriyor: "indirdi",
+  işliyor: "işledi",
+  kaldırıyor: "kaldırdı",
+  karşılaştırıyor: "karşılaştırdı",
+  kaydediyor: "kaydetti",
+  kopyalıyor: "kopyaladı",
+  koyuyor: "koydu",
+  kullanıyor: "kullandı",
+  kuruyor: "kurdu",
+  listeliyor: "listeledi",
+  okuyor: "okudu",
+  oluşturuyor: "oluşturdu",
+  paketliyor: "paketledi",
+  sayıyor: "saydı",
+  seçiyor: "seçti",
+  siliyor: "sildi",
+  sorguluyor: "sorguladı",
+  soruyor: "sordu",
+  sunuyor: "sundu",
+  taşıyor: "taşıdı",
+  temizliyor: "temizledi",
+  tıklıyor: "tıkladı",
+  veriyor: "verdi",
+  yapıyor: "yaptı",
+  yayımlıyor: "yayımladı",
+  yazdırıyor: "yazdırdı",
+  yazıyor: "yazdı",
+  yönetiyor: "yönetti",
+  yüklüyor: "yükledi",
+  çalıştırıyor: "çalıştırdı",
+  çalışıyor: "çalıştı",
+  çekiyor: "çekti"
+};
+const EN$5 = {
+  asking: "asked",
+  bringing: "brought",
+  building: "built",
+  changing: "changed",
+  checking: "checked",
+  clearing: "cleared",
+  clicking: "clicked",
+  comparing: "compared",
+  connecting: "connected",
+  copying: "copied",
+  counting: "counted",
+  deleting: "deleted",
+  downloading: "downloaded",
+  driving: "drove",
+  fetching: "fetched",
+  finding: "found",
+  handing: "handed",
+  installing: "installed",
+  joining: "joined",
+  listing: "listed",
+  loading: "loaded",
+  looking: "looked",
+  making: "made",
+  merging: "merged",
+  moving: "moved",
+  naming: "named",
+  opening: "opened",
+  overwriting: "overwrote",
+  packing: "packed",
+  picking: "picked",
+  printing: "printed",
+  processing: "processed",
+  publishing: "published",
+  putting: "put",
+  querying: "queried",
+  reading: "read",
+  removing: "removed",
+  renaming: "renamed",
+  running: "ran",
+  saving: "saved",
+  searching: "searched",
+  sending: "sent",
+  setting: "set",
+  showing: "showed",
+  starting: "started",
+  stopping: "stopped",
+  switching: "switched",
+  taking: "took",
+  thinking: "thought",
+  throwing: "threw",
+  tidying: "tidied",
+  typing: "typed",
+  undoing: "undid",
+  updating: "updated",
+  using: "used",
+  waiting: "waited",
+  working: "worked",
+  writing: "wrote"
+};
+const EN_LEAD = /(^|, then |\bor |\band )([A-Za-z]+ing)\b/g;
+const TR_VERB = /[\p{L}]+yor(?![\p{L}])/gu;
+const NAMED = /(“[^”]*”|"[^"]*"|: .*?(?=, then |, sonra |$))/;
+const withCase = (word, past) => word[0] === word[0]?.toUpperCase() ? past[0]?.toUpperCase() + past.slice(1) : past;
+function pastOfPart(text, lang) {
+  if (lang === "tr")
+    return text.replace(TR_VERB, (word) => TR$5[word.toLocaleLowerCase("tr")] === undefined ? word : withCase(word, TR$5[word.toLocaleLowerCase("tr")]));
+  return text.replace(EN_LEAD, (all, lead, word) => {
+    const past = EN$5[word.toLowerCase()];
+    return past === undefined ? all : lead + withCase(word, past);
+  });
+}
+function doneOf(sentence, lang) {
+  const at = sentence.search(NAMED);
+  if (at < 0)
+    return pastOfPart(sentence, lang);
+  const named = NAMED.exec(sentence.slice(at))?.[0] ?? "";
+  return pastOfPart(sentence.slice(0, at), lang) + named + doneOf(sentence.slice(at + named.length), lang);
 }
 
 const NAME_MAX$1 = 48;
@@ -4896,7 +5028,7 @@ const TOOLS = {
 };
 const BROWSER = ["Using the browser", "Tarayıcıyı kullanıyor"];
 const SERVERS = [
-  [/browser|chrome|playwright/i, BROWSER],
+  [/brows|chrome|playwright/i, BROWSER],
   [/computer/i, ["Using the mouse and keyboard on this computer", "Bu bilgisayarda fareyi ve klavyeyi kullanıyor"]],
   [/github/i, ["Working on GitHub", "GitHub üzerinde çalışıyor"]],
   [/context7/i, ["Reading a library’s up-to-date manual", "Bir kütüphanenin güncel kılavuzunu okuyor"]],
@@ -4913,6 +5045,12 @@ const BROWSER_ACTS = [
   [/type|fill|form_input|select/, ["Typing into the page", "Sayfaya yazı yazıyor"]],
   [/console|network|javascript|evaluate/, ["Checking how the page runs", "Sayfanın nasıl çalıştığını denetliyor"]]
 ];
+const AIMED = {
+  browserOpen: ["Opening {x} in the browser", "Tarayıcıda {x} sayfasını açıyor"],
+  browserAsk: ["Searching for “{x}” in the browser", "Tarayıcıda “{x}” arıyor"],
+  serviceOpen: ["Opening {x} through the connected “{s}” service", "Bağlı “{s}” servisiyle {x} adresini açıyor"],
+  serviceAsk: ["Searching for “{x}” through the connected “{s}” service", "Bağlı “{s}” servisiyle “{x}” arıyor"]
+};
 const OTHER = {
   service: ["Using the connected “{x}” service", "Bağlı “{x}” servisini kullanıyor"],
   tool: ["Using the “{x}” tool", "“{x}” aracını kullanıyor"],
@@ -4932,15 +5070,37 @@ function namedOf(value, as) {
     return clip$3(text.replace(/^select:/, "").split(",").map((name) => (name.split("__").at(-1) ?? name).replace(/_+/g, " ").trim()).join(", "));
   return clip$3(text);
 }
-function serviceSay(tool, lang) {
+const URL_FIELDS = ["url", "uri", "href", "page_url"];
+const ASK_FIELDS = ["query", "q", "search", "search_query"];
+const GOTO = /\bgoto\(\s*['"`]([^'"`]+)/;
+const SQL = /^\s*(select|insert|update|delete|with|create|alter|drop)\b/i;
+function aimOf(fields) {
+  const texts = Object.values(fields).filter((value) => typeof value === "string");
+  const url = URL_FIELDS.map((key) => fields[key]).find((value) => typeof value === "string") ?? texts.map((text) => GOTO.exec(text)?.[1]).find(Boolean);
+  const host = namedOf(url, "host").replace(/^www\./, "");
+  if (host !== "")
+    return { open: host };
+  const ask = ASK_FIELDS.map((key) => fields[key]).find((value) => typeof value === "string" && value.trim() !== "" && !SQL.test(value));
+  return typeof ask === "string" ? { ask: namedOf(ask, undefined) } : undefined;
+}
+function aimedSay(aim, server, lang) {
+  const isBrowser = server === "";
+  const entry = "open" in aim ? isBrowser ? AIMED.browserOpen : AIMED.serviceOpen : isBrowser ? AIMED.browserAsk : AIMED.serviceAsk;
+  return fill(textOf$1(entry, lang).replace("{s}", server), "open" in aim ? aim.open : aim.ask);
+}
+function serviceSay(tool, fields, lang) {
   const [, server = "", ...rest] = tool.split("__");
   const name = rest.join(" ");
   const known = SERVERS.find(([pattern]) => pattern.test(server))?.[1];
+  const aim = aimOf(fields);
+  const act = BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1];
   if (known === BROWSER)
-    return textOf$1(BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1] ?? BROWSER, lang);
+    return aim !== undefined && (act === undefined || act === BROWSER_ACTS[0]?.[1]) ? aimedSay(aim, "", lang) : textOf$1(act ?? BROWSER, lang);
   if (known !== undefined)
     return textOf$1(known, lang);
   const isId = /^[0-9a-f-]{20,}$/i.test(server);
+  if (aim !== undefined)
+    return aimedSay(aim, (isId ? name : server).replace(/[_-]+/g, " "), lang);
   return fill(textOf$1(isId ? OTHER.tool : OTHER.service, lang), clip$3((isId ? name : server).replace(/[_-]+/g, " ")));
 }
 function plainCall(tool, input, lang) {
@@ -4950,7 +5110,7 @@ function plainCall(tool, input, lang) {
     return command.trim() === "" ? textOf$1(OTHER.command, lang) : plainShell(command, lang);
   }
   if (tool.startsWith("mcp__"))
-    return serviceSay(tool, lang);
+    return serviceSay(tool, fields, lang);
   const known = TOOLS[tool];
   if (known === undefined)
     return fill(textOf$1(OTHER.tool, lang), clip$3(tool));
@@ -4959,6 +5119,16 @@ function plainCall(tool, input, lang) {
   const template = textOf$1(entry, lang);
   return named === "" && /(^|[^[])\{x\}/.test(template.replace(/\[[^\]]*\]/g, "")) ? fill(textOf$1(OTHER.tool, lang), tool) : fill(template, named);
 }
+[
+  ...Object.values(TOOLS).map(([entry]) => entry),
+  ...SERVERS.map(([, entry]) => entry),
+  ...BROWSER_ACTS.map(([, entry]) => entry),
+  ...Object.values(AIMED),
+  ...Object.values(OTHER),
+  ...Object.values(COMMANDS$1),
+  ...Object.values(FAMILIES).flatMap((family) => [family.rest, ...Object.values(family.sub)]),
+  ...Object.entries(SHELL).filter(([name]) => name !== "then" && name !== "more").map(([, entry]) => entry)
+];
 
 const ACTIVITY_TTL_MS = 45000;
 
@@ -5042,19 +5212,11 @@ function treeWindow(s, room, draw) {
 }
 
 const MORE_KEYS = ["size", "hidden", "up", "cwd", "unselect"];
-function toolLabels(t) {
+function toolLabels() {
   const { tools } = words$4();
-  return {
-    refresh: tools.refresh,
-    collapse: tools.collapse,
-    size: t.showSize ? tools.showDates : tools.showSizes,
-    up: tools.up,
-    cwd: tools.cwd,
-    hidden: t.showHidden ? tools.hideHidden : tools.showHidden,
-    unselect: tools.unselect,
-    more: t.showTools ? tools.less : tools.more
-  };
+  return { refresh: tools.refresh, collapse: tools.collapse, size: tools.sizes, up: tools.up, cwd: tools.cwd, hidden: tools.hidden, unselect: tools.unselect, more: tools.more };
 }
+const isOnOf = (t) => ({ size: t.showSize, hidden: t.showHidden, more: t.showTools });
 const SHORTCUT_KEYS = ["r", "c", "s", ".", "u", "p", "x"];
 const shortcuts = () => SHORTCUT_KEYS.map((key, i) => [key, words$4().shortcuts[i] ?? ""]);
 function drawFind(ui, bar) {
@@ -5087,7 +5249,7 @@ function drawFind(ui, bar) {
 function drawActions(ui, bar) {
   const { Box, Button } = ui;
   const { t, act } = bar;
-  const labels = toolLabels(t);
+  const labels = toolLabels();
   return h(Box, {
     flexDirection: "row",
     flexShrink: 0,
@@ -5108,7 +5270,7 @@ function drawActions(ui, bar) {
   }), h(Button, {
     key: "more",
     plain: true,
-    dimColor: !t.showTools,
+    dimColor: !isOnOf(t).more,
     label: labels.more,
     onPress: act.more
   }));
@@ -5118,7 +5280,8 @@ function drawMore(ui, bar) {
   const { t, act } = bar;
   if (!t.showTools)
     return null;
-  const labels = toolLabels(t);
+  const labels = toolLabels();
+  const isOn = isOnOf(t);
   const w = words$4();
   const more = MORE_KEYS.filter((k) => k !== "unselect" || t.selected);
   return h(Box, {
@@ -5131,7 +5294,7 @@ function drawMore(ui, bar) {
   }, more.map((k) => h(Button, {
     key: k,
     plain: true,
-    dimColor: true,
+    dimColor: isOn[k] !== true,
     label: labels[k],
     onPress: act[k]
   }))), h(Box, {
@@ -5456,7 +5619,7 @@ async function filesPage($, ui, site, act) {
     motion$5.reset();
   Object.assign(shown, { at, isLoaded });
   const s = sceneFrom({ ...parts, t, now: await $.clock.now() });
-  const tool = Object.fromEntries(Object.keys(toolLabels(t)).map((key) => [key, () => act(key)]));
+  const tool = Object.fromEntries(Object.keys(toolLabels()).map((key) => [key, () => act(key)]));
   const acts = { tool, find: (v) => act("find", v), jump: (v) => act("jump", v), sizes: () => {
     return;
   } };
@@ -5603,12 +5766,16 @@ const en = {
   aboutLearns: "Does it learn",
   aboutLearnsText: (written) => `it remembers within this chat; nothing reaches other chats by itself. What stays is the files it wrote${written > 0 ? ` (${written})` : ""}.`,
   rowEnded: { done: "finished", failed: "did not finish" },
-  stripPlan: "plan",
-  stripPlanDone: "done",
-  stripWeek: "week",
-  stripFive: "5 hours",
+  stripPlan: "Plan",
+  stripPlanDone: (total) => `all ${plural$4(total, "step", "steps")} done`,
+  stripPlanAt: (at, total) => `Step ${at} of ${total}`,
+  stripWeek: "weekly allowance",
+  stripFive: "5-hour allowance",
   stripRunsOut: (when) => `runs out ${when}`,
   stripFull: "used up",
+  stripUsed: (n) => `${n}% used`,
+  stripHelpers: (n) => `${plural$4(n, "helper agent", "helper agents")} working`,
+  stripPanel: "modz panel",
   stripDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   stripResting: { sleeping: "asleep", working: "working", happy: "pleased", worried: "uneasy" },
   stripStep: (n, subject) => `Step ${n}: ${subject}`,
@@ -5661,6 +5828,12 @@ const en = {
     emptyHere: "No agents in this chat",
     hubWaits: (n) => n === 1 ? "1 chat waits" : `${n} chats wait`,
     hubWorks: (n) => n === 1 ? "1 chat working" : `${n} chats working`
+  },
+  outside: {
+    badges: { chatgpt: "ChatGPT · Sol", gemini: "Gemini · Neon" },
+    states: { starting: "starting", running: "working", done: "done", failed: "failed" },
+    maybeWaiting: (app) => `may be waiting for your permission, or running one long command: look at the ${app} window`,
+    left: (app) => `the Claude helper left; ${app} was still working when last seen`
   },
   crab: {
     moods: { sleeping: "napping", working: "working", happy: "happy", worried: "worried" },
@@ -5773,12 +5946,16 @@ const ru = {
   aboutLearns: "Учится ли он",
   aboutLearnsText: (written) => `помнит в этом чате; в другие чаты само ничего не переходит. Остаются его файлы${written > 0 ? ` (${written})` : ""}.`,
   rowEnded: { done: "закончил", failed: "не закончил" },
-  stripPlan: "план",
-  stripPlanDone: "готов",
-  stripWeek: "неделя",
-  stripFive: "5 часов",
+  stripPlan: "План",
+  stripPlanDone: (total) => `все шаги готовы (${total})`,
+  stripPlanAt: (at, total) => `Шаг ${at} из ${total}`,
+  stripWeek: "недельный лимит",
+  stripFive: "лимит на 5 часов",
   stripRunsOut: (when) => `кончится ${when}`,
   stripFull: "исчерпан",
+  stripUsed: (n) => `использовано ${n}%`,
+  stripHelpers: (n) => `помощников за работой: ${n}`,
+  stripPanel: "панель modz",
   stripDays: ["вс", "пн", "вт", "ср", "чт", "пт", "сб"],
   stripResting: { sleeping: "спит", working: "работает", happy: "доволен", worried: "встревожен" },
   stripStep: (n, subject) => `Шаг ${n}: ${subject}`,
@@ -5830,6 +6007,12 @@ const ru = {
     emptyHere: "В этом чате агентов нет",
     hubWaits: (n) => `чатов ждёт: ${n}`,
     hubWorks: (n) => `чатов в работе: ${n}`
+  },
+  outside: {
+    badges: { chatgpt: "ChatGPT · Sol", gemini: "Gemini · Neon" },
+    states: { starting: "запускается", running: "работает", done: "готово", failed: "не удалось" },
+    maybeWaiting: (app) => `возможно, ждёт вашего разрешения или выполняет одну долгую команду: загляните в окно ${app}`,
+    left: (app) => `помощник Claude завершился; ${app} при последней проверке ещё работал`
   },
   crab: {
     moods: { sleeping: "спит", working: "работает", happy: "доволен", worried: "волнуется" },
@@ -5952,12 +6135,16 @@ const tr = {
   aboutLearns: "Öğreniyor mu",
   aboutLearnsText: (written) => `bu sohbette hatırlar; başka sohbete kendiliğinden geçmez. Kalan, yazdığı dosyalardır${written > 0 ? ` (${written} dosya)` : ""}.`,
   rowEnded: { done: "işini bitirdi", failed: "işi yarıda kaldı" },
-  stripPlan: "plan",
-  stripPlanDone: "tamam",
-  stripWeek: "hafta",
-  stripFive: "5 saat",
+  stripPlan: "Plan",
+  stripPlanDone: (total) => `${total} adımın hepsi bitti`,
+  stripPlanAt: (at, total) => `Adım ${at}/${total}`,
+  stripWeek: "haftalık hak",
+  stripFive: "5 saatlik hak",
   stripRunsOut: (when) => `${when} biter`,
   stripFull: "doldu",
+  stripUsed: (n) => `%${n} kullanıldı`,
+  stripHelpers: (n) => `${n} yardımcı ajan çalışıyor`,
+  stripPanel: "modz paneli",
   stripDays: ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"],
   stripResting: { sleeping: "uyuyor", working: "çalışıyor", happy: "keyifli", worried: "tedirgin" },
   stripStep: (n, subject) => `${n}. adım: ${subject}`,
@@ -6010,6 +6197,12 @@ const tr = {
     emptyHere: "Bu sohbette ajan yok",
     hubWaits: (n) => `${n} sohbet bekliyor`,
     hubWorks: (n) => `${n} sohbet çalışıyor`
+  },
+  outside: {
+    badges: { chatgpt: "ChatGPT · Sol", gemini: "Gemini · Neon" },
+    states: { starting: "başlıyor", running: "çalışıyor", done: "bitti", failed: "başarısız" },
+    maybeWaiting: (app) => `izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: ${app} penceresine bak`,
+    left: (app) => `Claude yardımcısı ayrıldı; ${app} son görüldüğünde hâlâ çalışıyordu`
   },
   crab: {
     moods: { sleeping: "uyuyor", working: "çalışıyor", happy: "mutlu", worried: "endişeli" },
@@ -6143,7 +6336,7 @@ function pageHandlers(act) {
 
 const SHELLS = ["#D97757", "#4FA3C7", "#6BB26F", "#B07CC6", "#E07A9A", "#7C93B8", "#4DB6A0", "#B8977A"];
 const EYES = ["dot", "tall", "wide", "wink"];
-const NAMES = ["Pip", "Mako", "Nori", "Kiko", "Sol", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
+const NAMES = ["Pip", "Mako", "Nori", "Kiko", "Kelp", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
 const CLAY = SHELLS[0] ?? "#D97757";
 const hashOf = (id) => [...id].reduce((sum, ch) => sum * 31 + ch.charCodeAt(0) >>> 0, 7);
 const lookAt = (slot) => ({
@@ -6153,6 +6346,8 @@ const lookAt = (slot) => ({
 });
 const lookOf$1 = (a) => {
   const look = lookAt(a.look ?? hashOf(a.id));
+  if (a.outside)
+    return { ...look, name: t().outside.badges[a.outside.worker] };
   return a.isMain === true ? { ...look, name: t().mainName } : look;
 };
 
@@ -8832,7 +9027,7 @@ const EN$4 = {
   undoMeta: "the current state is saved first",
   question: (target) => `Go back to before ${target}?`,
   changed: (count) => `${plural$3(count, "file", "files")} will change`,
-  confirm: (count) => ({ label: `Restore ${plural$3(count, "file", "files")}`, hotkey: "r" }),
+  confirm: { label: "Restore files", hotkey: "r" },
   cancel: { label: "Cancel", hotkey: "c" },
   redo: "Redo",
   files: (count) => `+${plural$3(count, "file", "files")}`,
@@ -8875,7 +9070,7 @@ const TR$4 = {
   undoMeta: "şimdiki hal önce kaydedilir",
   question: (target) => `${target} öncesine dönülsün mü?`,
   changed: (count) => `${count} dosya değişecek`,
-  confirm: (count) => ({ label: `${count} dosyayı geri al`, hotkey: "g" }),
+  confirm: { label: "Dosyaları geri al", hotkey: "g" },
   cancel: { label: "Vazgeç", hotkey: "v" },
   redo: "Yinele",
   files: (count) => `+${count} dosya`,
@@ -9065,7 +9260,7 @@ function confirmText(ui, pending, opts) {
   const { Box, Text, Button } = ui;
   const more = pending.restore + pending.remove - pending.files.length;
   const said = words$3();
-  const confirm = confirmOf(pending);
+  const confirm = confirmOf();
   return h(Box, {
     flexDirection: "column",
     borderStyle: "single",
@@ -9127,7 +9322,7 @@ function rowText$1(ui, view, spec) {
   const glyph = glyphOf$1(meta);
   const facts = [ago$1(spec.opts.now - entry.at), meta.files ? words$3().files(meta.files) : "", (meta.tools ?? []).join(" ")].filter((part) => part !== "");
   return h(Box, {
-    key: `cp-row-${spec.index}`,
+    key: `cp-row-${entry.ref}`,
     flexDirection: "row",
     columnGap: 1
   }, h(Text, {
@@ -9149,7 +9344,7 @@ function rowText$1(ui, view, spec) {
     dimColor: isUndone,
     strikethrough: isUndone
   }, named.label)), h(Button, {
-    key: `cp-undo-${spec.index}`,
+    key: `cp-undo-${entry.ref}`,
     variant: "secondary",
     dimColor: view.isBusy,
     label: words$3().undo,
@@ -9182,7 +9377,7 @@ function clip$1(text, max = LABEL_MAX) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 const changedText = (pending) => words$3().changed(pending.restore + pending.remove);
-const confirmOf = (pending) => words$3().confirm(pending.restore + pending.remove);
+const confirmOf = () => words$3().confirm;
 function notesOf(pending) {
   const said = words$3();
   return [pending.commits > 0 ? said.commitsKept(pending.commits) : "", pending.isIndexMoved ? said.indexBack : "", said.ignoredKept].filter((note) => note !== "");
@@ -9212,7 +9407,7 @@ function confirmCard(ui, pending, opts) {
   const frame = { width: svgWidth$1(opts.look.columns, { ...WIDTH$2, reserve: CARD_RESERVE }), mode: opts.look.theme.mode };
   const said = words$3();
   const head = headSvg(frame, { label: said.undo, meta: said.undoMeta, lead: questionOf(pending), rest: changedText(pending) });
-  const confirm = confirmOf(pending);
+  const confirm = confirmOf();
   return h(Box, {
     flexDirection: "column",
     borderStyle: "single",
@@ -9267,7 +9462,7 @@ function timeline(ui, view, opts) {
   }, view.entries.map((entry, index) => {
     const spec = specs[index];
     const drawing = rowPicture(ui, { frame, spec, isStacked, ref: entry.ref });
-    return PressRow(ui, { box: `cp-row-${index}`, key: `cp-undo-${index}`, drawing, onPress: () => opts.actions.onUndo(entry) });
+    return PressRow(ui, { box: `cp-row-${entry.ref}`, key: `cp-undo-${entry.ref}`, drawing, onPress: () => opts.actions.onUndo(entry) });
   }));
 }
 const STATUS_LOOK = {
@@ -12814,7 +13009,7 @@ const WORDS$1 = {
   en: { none: "found nothing", more: (n) => `(+${n} more ${n === 1 ? "line" : "lines"})` },
   tr: { none: "hiçbir şey bulamadı", more: (n) => `(+${n} satır daha)` }
 };
-function resultLine(call, lang) {
+function resultLine(call, lang, opts = {}) {
   const isSearch = call.tool === "Grep" || call.tool === "Glob";
   if (call.tool !== "Bash" && !isSearch || call.output === undefined)
     return "";
@@ -12824,7 +13019,7 @@ function resultLine(call, lang) {
   const first = lines[0];
   if (first === undefined)
     return isSearch ? `→ ${words.none}` : "";
-  const shown = first.length > RESULT_MAX ? `${first.slice(0, RESULT_MAX - 1)}…` : first;
+  const shown = opts.isWhole !== true && first.length > RESULT_MAX ? `${first.slice(0, RESULT_MAX - 1)}…` : first;
   return `→ ${shown}${lines.length > 1 ? ` ${words.more(lines.length - 1)}` : ""}`;
 }
 
@@ -13022,7 +13217,7 @@ function stateOf(call) {
 }
 const worst = (states) => states.reduce((top, state) => RANK.indexOf(state) > RANK.indexOf(top) ? state : top, "done");
 const unique = (list) => list.filter((item, i) => list.indexOf(item) === i);
-function nameOf(input) {
+function nameOf(input, isWhole) {
   const fields = typeof input === "object" && input !== null ? input : {};
   const field = NAMED_BY.find((key) => typeof fields[key] === "string" && fields[key] !== "");
   if (field === undefined)
@@ -13031,7 +13226,7 @@ function nameOf(input) {
   if (field === "url")
     return value.replace(/^\w+:\/\//, "").split("/")[0] ?? value;
   const name = field === "pattern" || field === "query" ? `“${value}”` : value.split("/").filter(Boolean).at(-1) ?? value;
-  return name.length > NAME_MAX ? `${name.slice(0, NAME_MAX - 1)}…` : name;
+  return !isWhole && name.length > NAME_MAX ? `${name.slice(0, NAME_MAX - 1)}…` : name;
 }
 function fileOf$1(input) {
   const fields = typeof input === "object" && input !== null ? input : {};
@@ -13040,11 +13235,11 @@ function fileOf$1(input) {
     return;
   return { name: path.split("/").filter(Boolean).at(-1) ?? path, path };
 }
-const toldOf = (call, lang) => ({
+const toldOf = (call, lang, isWhole) => ({
   kind: kindOf$1(call.tool, call.input),
   why: purposeOf(call.input),
   said: plainCall(call.tool, call.input, lang),
-  name: nameOf(call.input),
+  name: nameOf(call.input, isWhole),
   file: fileOf$1(call.input),
   state: stateOf(call)
 });
@@ -13077,8 +13272,8 @@ function flowOf(told) {
   }
   return flow;
 }
-function trailOf(calls, lang) {
-  const all = calls.filter((call) => isTold(call.tool)).map((call) => toldOf(call, lang));
+function trailOf(calls, lang, isWhole = false) {
+  const all = calls.filter((call) => isTold(call.tool)).map((call) => toldOf(call, lang, isWhole));
   const working = all.filter((told) => told.kind !== "wait");
   const told = working.length > 0 ? working : all;
   const keys = unique(told.map(keyOf));
@@ -13168,8 +13363,9 @@ function wordsOf(draw, step, key) {
     dimColor: true
   }, step.note));
 }
-function stepRow(draw, step, key, hasEnd) {
+function stepRow(draw, said, key, hasEnd) {
   const { Box, Text } = draw.ui;
+  const step = said.state === "done" ? { ...said, text: doneOf(said.text, lang$1()) } : said;
   const tail = [step.count > 1 ? `×${step.count}` : "", hasEnd ? endOf(step.state) : ""].filter(Boolean).join(" ");
   return h(Box, {
     key,
@@ -13191,22 +13387,28 @@ function under(draw, row, trail) {
     flexDirection: "column"
   }, row, trail);
 }
+const RESULT_ROWS = 3;
 function callTrail(draw, call) {
   const { Text } = draw.ui;
   const step = stepOfCall(call);
   const hasEnd = step.state === "failed" || step.state === "stopped";
   const why = purposeOf(call.input);
   const files = step.files.length > 0 ? step.files : commandFiles(call.input);
-  const told = stepRow(draw, { ...step, text: why === "" ? step.text : why, note: "", files }, "plain-0", hasEnd);
-  const result = resultLine(call, lang$1());
-  return [told, ...result === "" ? [] : [h(Text, {
+  const text = draw.isText && why !== "" ? why : step.text;
+  const isSaidAbove = !draw.isText && text === why;
+  const told = isSaidAbove && !hasEnd ? [] : [stepRow(draw, { ...step, text, note: "", files }, "plain-0", hasEnd)];
+  const result = resultLine(call, lang$1(), { isWhole: !draw.isText });
+  return [...told, ...result === "" ? [] : [h(Text, {
     key: "plain-result",
-    dimColor: true
+    dimColor: true,
+    maxLines: draw.isText ? undefined : RESULT_ROWS
   }, result)]];
 }
+const isAgentCall = (tool) => tool === "Agent" || tool === "Task";
 function groupTrail(draw, calls) {
   const { Svg, Text } = draw.ui;
-  const trail = trailOf(calls, lang$1());
+  const told = draw.isText ? calls : calls.filter((call) => !isAgentCall(call.tool));
+  const trail = trailOf(told, lang$1(), !draw.isText);
   const flow = draw.isText ? null : flowPic(trail.flow);
   return [
     flow === null ? null : h(Svg, {
@@ -13233,13 +13435,14 @@ function wirePlainRows(on, options) {
   on("ui.render", { component: "ToolUse" }, async ($, e, next) => {
     const row = await next(e);
     const draw = drawOf($, e);
-    return isTold(e.props.tool) ? under(draw, row, callTrail(draw, e.props)) : row;
+    const trail = isTold(e.props.tool) && !(isAgentCall(e.props.tool) && !draw.isText) ? callTrail(draw, e.props) : [];
+    return trail.length === 0 ? row : pinned(e, under(draw, row, trail));
   }).catch(($, e, next) => next(e));
   on("ui.render", { component: "ToolGroup" }, async ($, e, next) => {
     const row = await next(e);
     const draw = drawOf($, e);
     const trail = e.props.isExpanded ? [] : groupTrail(draw, e.props.calls);
-    return trail.length === 0 ? row : under(draw, row, trail);
+    return trail.length === 0 ? row : pinned(e, under(draw, row, trail));
   }).catch(($, e, next) => next(e));
 }
 

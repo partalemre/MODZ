@@ -415,6 +415,54 @@ function resolvePath(base, path) {
   return parts.join("/") || "/";
 }
 
+const SEEN_WRITES = new Set(["grep", "egrep", "rg", "head", "tail", "wc", "sort", "uniq", "cut", "tr", "awk", "jq", "diff", "cmp", "stat", "du", "df", "file", "date", "basename", "dirname", "realpath", "readlink", "kill", "pkill", "chmod", "touch", "rm", "rmdir", "mkdir", "gh", "open", "sed", "for", "case", "read", "wait", "exit", "return", "unset", "local"]);
+const CHECKERS = new Set(["test", "lint", "check", "typecheck", "type-check", "vet", "analyze", "vitest", "jest", "pytest", "mocha", "prettier", "eslint", "biome", "black", "ruff", "gofmt", "rustfmt"]);
+const RUNNERS = new Set(["npm", "pnpm", "yarn", "bun", "npx", "bunx", "corepack", "go", "cargo", "flutter", "dart", "deno", "python", "python3", "swift", "claude", "uv"]);
+const PACKAGERS = new Set(["npm", "pnpm", "yarn", "bun", "corepack", "uv"]);
+const INSTALLS = new Set(["i", "install", "ci", "add", "remove", "uninstall"]);
+const PASS_THROUGH = new Set(["exec", "run", "x", "dlx", "-m", "npm", "pnpm", "yarn", "plugin"]);
+const RUNNER_VALUED = new Set(["--filter", "-F", "--prefix", "-C", "--dir", "--cwd", "-w", "--workspace", "workspace"]);
+const INLINE_CODE = new Set(["python", "python3", "node", "bun", "deno", "ruby", "perl"]);
+const INLINE_FLAG = /^(?:-|-c|-e|--eval|-p|-pi|-pe|-ne|--check)$/;
+const COPIERS = new Set(["cp", "mv", "rsync", "ditto", "install", "ln"]);
+const OUTSIDE = /^(?:\/|~|\.\.(?:\/|$)|\$)|(?:^|\/)\.env(?:\.|$)/;
+const TEMP = /^(?:\/tmp|\/private\/tmp|\/var\/folders)\//;
+const REDIRECT$1 = /(?:^|[^\d&>])>>?(?!&)\s*(?!\/dev\/)[^\s&|;]/;
+function ownOptions(args) {
+  const end = args.findIndex((word) => !word.startsWith("-") || word === "-");
+  return end === -1 ? args : args.slice(0, end + 1);
+}
+function runWord(args) {
+  for (let at = 0;at < args.length; at += RUNNER_VALUED.has(args[at] ?? "") ? 2 : 1) {
+    const word = args[at] ?? "";
+    if (!PASS_THROUGH.has(word) && !RUNNER_VALUED.has(word) && !word.startsWith("-"))
+      return word.split(":")[0] ?? "";
+  }
+  return "";
+}
+function isSeenRun(name, args) {
+  if (CHECKERS.has(name) || name === "tsc" && args.includes("--noEmit"))
+    return true;
+  if (INLINE_CODE.has(name) && ownOptions(args).some((word) => INLINE_FLAG.test(word)))
+    return true;
+  if (!RUNNERS.has(name))
+    return false;
+  const run = runWord(args);
+  return CHECKERS.has(run) || run === "tsc" && args.includes("--noEmit") || PACKAGERS.has(name) && INSTALLS.has(run);
+}
+function writesUnseen(command, text) {
+  const name = (command[0] ?? "").split("/").pop() ?? "";
+  const args = command.slice(1);
+  if (name === "" || /^\d+$/.test(name) || name === "git")
+    return false;
+  const isFromOutside = args.some((word) => !word.startsWith("-") && OUTSIDE.test(word));
+  if (MAKE_NOTHING.has(name) || SEEN_WRITES.has(name))
+    return isFromOutside && REDIRECT$1.test(text.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, ""));
+  if (COPIERS.has(name))
+    return !TEMP.test(args.filter((word) => !word.startsWith("-")).pop() ?? "") && args.slice(0, -1).some((word) => !word.startsWith("-") && OUTSIDE.test(word));
+  return !isSeenRun(name, args);
+}
+
 const FILES_MAX = 300;
 const UNPUSHED = ["HEAD", "--not", "--remotes", "--max-count=200"];
 const ENV_FILE = /^\.env(\..+)?$/;
@@ -423,6 +471,9 @@ const COMMIT_VALUED = /^-[a-zA-Z]*[mFCct]$/;
 const COMMIT_VALUED_LONG = new Set(["--message", "--file", "--reuse-message", "--reedit-message", "--author", "--date", "--template", "--fixup", "--squash", "--trailer", "--cleanup"]);
 const UNKNOWN_FOLDER = "unknown folder: ";
 const MISSING_FOLDER = "missing folder: ";
+const UNSCANNED_PUSH = "unscanned push: ";
+const BLIND_PUSH = "blind push: ";
+const PUSH_ALONE = "A commit stays on this computer; run git push as its own command, and that push scans every commit not pushed yet.";
 const UNKNOWN_DIR = /[$`]|^-(?:\/|$)|^~[^/]/;
 const SUBSTITUTION = /\$\(|`/;
 const CD_OPTION = /^-[LPe@]+$/;
@@ -491,6 +542,15 @@ function whereOf(cwd, seen) {
     return { isFolderMade: true };
   return cwd !== null && seen.isDoubtful ? { ifMissing: { scan: seen.before } } : {};
 }
+function noteUnseen(unseen, step, isWriter) {
+  if (isWriter)
+    unseen.hasWritten = true;
+  if (step?.kind === "add" && unseen.hasWritten)
+    unseen.hasStaged = true;
+  const isTakingTree = step?.kind === "commit" && (step.isAll || step.paths.length > 0);
+  if (step?.kind === "commit" && (unseen.hasStaged || unseen.hasWritten && isTakingTree))
+    unseen.hasCommitted = true;
+}
 function readSegment(segment, line) {
   const text = segment.replace(/\\\n/g, " ").trim();
   const opens = /^[({\s]*/.exec(text)?.[0] ?? "";
@@ -509,6 +569,8 @@ function readSegment(segment, line) {
     line.dir = movedTo(line.dir, cdTarget(command.slice(1)), line.vars);
   }
   const step = command[0] === "cd" ? null : stepOf(command);
+  const isInSubstitution = tokens.slice(0, start).some((word) => word.includes("$("));
+  noteUnseen(line.unseen, step, !isInSubstitution && writesUnseen(command, body));
   const bare = body.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, "").replace(/(?:^|\s)#[^\n]*/g, "");
   const closes = (bare.match(/\)/g)?.length ?? 0) - (bare.match(/\(/g)?.length ?? 0);
   const dir = line.dir;
@@ -520,11 +582,12 @@ function readSegment(segment, line) {
   const base = runIn === undefined ? dir : movedTo(dir, runIn, line.vars);
   const cwd = step.cwd === null ? base : movedTo(base, step.cwd, line.vars);
   const seen = step.cwd === null && runIn === undefined ? line.moved : { before: dir, made: line.made, isDoubtful: line.isDoubtful };
-  return { ...step, cwd, ...whereOf(cwd, seen) };
+  const isBlind = step.kind === "push" && line.unseen.hasCommitted;
+  return { ...step, cwd, ...whereOf(cwd, seen), ...isBlind ? { isBlind } : {} };
 }
 const LONG_BLANKS = /\s{64,}/g;
 function gitSteps(command) {
-  const line = { dir: null, moved: { before: null, made: [], isDoubtful: false }, scopes: [], vars: new Map, made: [], isDoubtful: false };
+  const line = { dir: null, moved: { before: null, made: [], isDoubtful: false }, scopes: [], vars: new Map, made: [], isDoubtful: false, unseen: { hasWritten: false, hasStaged: false, hasCommitted: false } };
   const short = command.replace(LONG_BLANKS, (run) => run.includes(`
 `) ? `
 ` : " ");
@@ -587,6 +650,8 @@ async function scanPush(host, dir, found) {
   }
 }
 async function scanStep(host, step, found) {
+  if (step.isBlind === true)
+    throw new Error(`${BLIND_PUSH}${step.cwd ?? ""}`);
   try {
     await scanIn(host, step, found);
   } catch (cause) {
@@ -594,13 +659,16 @@ async function scanStep(host, step, found) {
     const cwd = step.cwd ?? "";
     const isMissing = message.startsWith(MISSING_FOLDER);
     const isUnknown = message.startsWith(UNKNOWN_FOLDER);
-    if (step.isFolderMade === true && (isMissing || isUnknown && cwd.includes("mktemp"))) {
-      found.notes?.push(`secret-guard did not scan ${cwd || "the folder"} for secrets: this command makes that folder, so it was not there yet to read. A later git add, commit or push there will be scanned.`);
+    const isMade = step.isFolderMade === true && (isMissing || isUnknown && cwd.includes("mktemp"));
+    if (step.kind === "push" && (isMade || isMissing && step.ifMissing !== undefined))
+      throw new Error(`${UNSCANNED_PUSH}${cwd}`);
+    if (isMade) {
+      found.notes?.push(`secret-guard did not scan ${cwd || "the folder"} for secrets: this command makes that folder, so it was not there yet to read. ${PUSH_ALONE}`);
       return;
     }
     if (isMissing && step.ifMissing !== undefined) {
       const scan = step.ifMissing.scan;
-      found.notes?.push(`secret-guard could not find ${cwd}: an earlier command on this line may make it, so it was not refused. It scanned ${scan ?? "the session folder"} instead, where git runs if that folder is never made.`);
+      found.notes?.push(`secret-guard could not find ${cwd}: an earlier command on this line may make it, so it was not refused. It scanned ${scan ?? "the session folder"} instead, where git runs if that folder is never made; what git takes there if it is made was not scanned. ${PUSH_ALONE}`);
       return scanStep(host, { ...step, cwd: scan, ifMissing: undefined, isFolderMade: true }, found);
     }
     if (!isUnknown || !SUBSTITUTION.test(cwd))
@@ -1192,11 +1260,24 @@ const exposed = (found) => summary(found) || found.envFiles.join(", ");
 const unattendedDeny = (found) => `secret-guard blocked this call: it would expose ${exposed(found)}, and nobody can answer its question here, so nothing was moved. Keep secrets in .env (git-ignored) and read them from the environment, or leave this change to the main conversation.`;
 const blockedDeny = (found) => `The user blocked this call: it would expose ${exposed(found)}. Keep secrets in .env (git-ignored) and read them from the environment.`;
 const moveYourselfDeny = (found) => `The user chose to move ${summary(found)} into .env. Move each secret into the project's .env (git-ignored), reference it from the environment, then retry.`;
+const unscannedPushDeny = (folder) => pick({
+  en: `secret-guard blocked this git push: this same line makes (or may make) the folder it runs in (${folder}), so the files there could not be checked for secrets before they would leave the computer. Run the rest of the line without the push, then run git push as its own command: that push is scanned, with every commit not pushed yet.`,
+  tr: `secret-guard bu git push'u durdurdu: çalıştığı klasörü (${folder}) bu satırın kendisi yapıyor (ya da yapıyor olabilir), bu yüzden oradaki dosyalar bilgisayardan çıkmadan önce sır için denetlenemedi. Satırın geri kalanını push olmadan çalıştır, sonra git push'u tek başına bir komut olarak çalıştır: o push, henüz gönderilmemiş bütün commit'lerle birlikte taranır.`
+});
+const blindPushDeny = () => pick({
+  en: `secret-guard blocked this git push: a command earlier on this line (a script, a build, a copy or a download) writes files that this line then commits, and the scan reads the files before the line runs, so what it wrote could not be checked for secrets before it would leave the computer. Run the rest of the line without the push, then run git push as its own command: that push is scanned, with every commit not pushed yet.`,
+  tr: `secret-guard bu git push'u durdurdu: bu satırda daha önce çalışan bir komut (bir betik, bir derleme, bir kopyalama ya da bir indirme) dosya yazıyor ve satır sonra onları commit'liyor. Tarama dosyaları satır çalışmadan önce okuduğu için yazılanlar bilgisayardan çıkmadan önce sır için denetlenemedi. Satırın geri kalanını push olmadan çalıştır, sonra git push'u tek başına bir komut olarak çalıştır: o push, henüz gönderilmemiş bütün commit'lerle birlikte taranır.`
+});
 function failedDeny(why) {
   const folder = why.split(UNKNOWN_FOLDER)[1];
   if (folder !== undefined) {
     return `secret-guard could not tell which folder this git command runs in (cd ${folder}), so it could not check it for secrets and blocked it. Run it again as git -C with the folder's full path.`;
   }
+  const unscanned = why.split(UNSCANNED_PUSH)[1];
+  if (unscanned !== undefined)
+    return unscannedPushDeny(unscanned);
+  if (why.startsWith(BLIND_PUSH))
+    return blindPushDeny();
   const missing = why.split(MISSING_FOLDER)[1];
   if (missing !== undefined) {
     return `secret-guard could not check this git command for secrets: the folder it runs in (${missing}) is not there, so it was blocked rather than scanning another folder. Check the folder's name; if it is right, run the command again as git -C with the folder's full path.`;

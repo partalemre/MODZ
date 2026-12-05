@@ -5,7 +5,7 @@ export const GIT_VALUE_OPTIONS = ['-C', '-c', '--git-dir', '--work-tree', '--nam
 // Commands that make folders out of the words they are given: every one of those words may be a folder they make.
 const MAKERS = new Set(['mkdir', 'cp', 'mv', 'rsync', 'ln', 'ditto', 'install'])
 // Commands that make no folder. After only these, a folder that is not there is a typo, never one still to come.
-const MAKE_NOTHING = new Set(['cd', 'echo', 'printf', 'pwd', 'ls', 'cat', 'true', 'false', 'test', '[', 'which', 'type', 'sleep', 'export', 'set', ':', 'fi', 'done', 'esac'])
+export const MAKE_NOTHING = new Set(['cd', 'echo', 'printf', 'pwd', 'ls', 'cat', 'true', 'false', 'test', '[', 'which', 'type', 'sleep', 'export', 'set', ':', 'fi', 'done', 'esac'])
 const GIT_MAKERS = new Set(['init', 'clone'])
 const GIT_MAKE_NOTHING = new Set(['add', 'commit', 'push', 'status', 'log', 'diff', 'show', 'fetch', 'config', 'remote', 'branch', 'tag', 'rev-parse', 'ls-files'])
 

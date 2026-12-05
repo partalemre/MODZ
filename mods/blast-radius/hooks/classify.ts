@@ -6,7 +6,7 @@
 // `bash -c`, `su -c`, `eval`, `xargs`, `$( … )`, backticks and prefixes such as `sudo` or `timeout`.
 
 import { classifyGit } from './classify-git'
-import { classifyTool, isFetcher, pipedShell } from './classify-tools'
+import { classifyTool, fetchedRun, isFetcher, pipedShell } from './classify-tools'
 import { bodySubstitutions, commandName, joinDir, redirectTargets, splitParts, substitutions, tokenize } from './shell'
 
 export type GitKind = 'git-reset' | 'git-clean' | 'git-push-force' | 'git-checkout' | 'git-stash' | 'git-branch-delete' | 'git-push-delete' | 'git-worktree'
@@ -115,6 +115,9 @@ function classifyLine(command: string, startDir: string | null, depth: number): 
     const words = commandWords(segment)
     const piped = isPiped ? pipedShell(words, feeder, ctx.dir) : null
     if (piped !== null) ctx.found.push(piped)
+    // Read with its redirects kept: `<(curl …)` would go as one.
+    const fetched = fetchedRun(stripPrefixes(commandTokens(segment)), ctx.dir)
+    if (fetched !== null) ctx.found.push(fetched)
     // `curl … | tee log | bash` still runs the download.
     feeder = isPiped && isFetcher(feeder) ? feeder : commandName(words[0] ?? '')
     const move = classifyWords(words, ctx)
@@ -168,8 +171,10 @@ export function stripPrefixes(input: string[]): string[] {
   return words
 }
 
+const commandTokens = (segment: string): string[] => tokenize(segment.trim().replace(/^[({]+\s*/, '').replace(/\s*[)}]+$/, ''))
+
 function commandWords(segment: string): string[] {
-  return stripPrefixes(dropRedirects(tokenize(segment.trim().replace(/^[({]+\s*/, '').replace(/\s*[)}]+$/, ''))))
+  return stripPrefixes(dropRedirects(commandTokens(segment)))
 }
 
 /** One command's words: risks go into `ctx.found`; a folder change is returned. */

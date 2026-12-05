@@ -4,10 +4,12 @@ import { GIT_VALUE_OPTIONS, madeBy, tidy } from './made'
 import { commandStart, expandVars, readAssignments, wrapperDir, words } from './shell-words'
 import { segments } from './split'
 import { resolvePath } from './tools'
+import { writesUnseen } from './unseen'
 
 // `isFolderMade`: the line surely makes the folder first. `ifMissing`: an earlier command may make it; if it is not
-// there, git runs where the line was before its cd, so that folder is the one to scan.
-type Where = { cwd: string | null; isFolderMade?: true; ifMissing?: { scan: string | null } }
+// there, git runs where the line was before its cd, so that folder is the one to scan. `isBlind`: a push that sends
+// a commit of files an earlier command on the line writes after the scan has read the work tree.
+type Where = { cwd: string | null; isFolderMade?: true; ifMissing?: { scan: string | null }; isBlind?: true }
 export type GitStep = Where &
   (
     | { kind: 'add'; args: string[] }
@@ -32,6 +34,9 @@ const COMMIT_VALUED_LONG = new Set(['--message', '--file', '--reuse-message', '-
 // The starts of the errors a folder git can't run in raises; findings.ts gives each its own refusal.
 export const UNKNOWN_FOLDER = 'unknown folder: '
 export const MISSING_FOLDER = 'missing folder: '
+export const UNSCANNED_PUSH = 'unscanned push: '
+export const BLIND_PUSH = 'blind push: '
+const PUSH_ALONE = 'A commit stays on this computer; run git push as its own command, and that push scans every commit not pushed yet.'
 // A folder only the shell knows when it runs: a variable, a substitution, `cd -` or another user's `~name`.
 const UNKNOWN_DIR = /[$`]|^-(?:\/|$)|^~[^/]/
 // A folder a command substitution prints: only known when the line runs.
@@ -97,9 +102,10 @@ function cdTarget(args: string[]): string | undefined {
 // What the line had done when it last moved with cd, and where it was before: a command after that cd cannot have
 // made the folder the cd went into.
 type Moved = { before: string | null; made: string[]; isDoubtful: boolean }
-// What the line has done so far: where git would run, the variables it set, the folders it makes, and whether a
-// command may have made folders it does not name.
-type Line = { dir: string | null; moved: Moved; scopes: (string | null)[]; vars: Map<string, string>; made: string[]; isDoubtful: boolean }
+// What the line has done so far: where git would run, the variables it set, the folders it makes, whether a
+// command may have made folders it does not name, and what it did with files written unseen: written, staged by a
+// later add, committed.
+type Line = { dir: string | null; moved: Moved; scopes: (string | null)[]; vars: Map<string, string>; made: string[]; isDoubtful: boolean; unseen: { hasWritten: boolean; hasStaged: boolean; hasCommitted: boolean } }
 
 // A folder not there yet when the hook runs, because the line makes it (or one inside it) first, or a mktemp one.
 const isMadeOnLine = (cwd: string | null, made: string[]): boolean =>
@@ -119,6 +125,15 @@ function whereOf(cwd: string | null, seen: Moved): Pick<Where, 'isFolderMade' | 
   return cwd !== null && seen.isDoubtful ? { ifMissing: { scan: seen.before } } : {}
 }
 
+/** What the line did with files written unseen, after one more command (`isWriter`: it may have written some). */
+function noteUnseen(unseen: Line['unseen'], step: GitStep | null, isWriter: boolean): void {
+  if (isWriter) unseen.hasWritten = true
+  if (step?.kind === 'add' && unseen.hasWritten) unseen.hasStaged = true
+  // A plain commit takes the index the scan read; -a and named paths take the work tree as it is by then.
+  const isTakingTree = step?.kind === 'commit' && (step.isAll || step.paths.length > 0)
+  if (step?.kind === 'commit' && (unseen.hasStaged || (unseen.hasWritten && isTakingTree))) unseen.hasCommitted = true
+}
+
 function readSegment(segment: string, line: Line): GitStep | null {
   // A backslash before a newline joins the two lines into one command.
   const text = segment.replace(/\\\n/g, ' ').trim()
@@ -136,6 +151,9 @@ function readSegment(segment: string, line: Line): GitStep | null {
     line.dir = movedTo(line.dir, cdTarget(command.slice(1)), line.vars)
   }
   const step = command[0] === 'cd' ? null : stepOf(command)
+  // After `X=$(` the words are pieces of what the substitution runs, not a command of their own to judge.
+  const isInSubstitution = tokens.slice(0, start).some(word => word.includes('$('))
+  noteUnseen(line.unseen, step, !isInSubstitution && writesUnseen(command, body))
   // A cd inside ( … ) ends with it; one inside { … } does not. Quoted text and a `$( … )` of its own close nothing.
   const bare = body.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '').replace(/(?:^|\s)#[^\n]*/g, '')
   const closes = (bare.match(/\)/g)?.length ?? 0) - (bare.match(/\(/g)?.length ?? 0)
@@ -147,8 +165,9 @@ function readSegment(segment: string, line: Line): GitStep | null {
   const base = runIn === undefined ? dir : movedTo(dir, runIn, line.vars)
   const cwd = step.cwd === null ? base : movedTo(base, step.cwd, line.vars)
   const seen = step.cwd === null && runIn === undefined ? line.moved : { before: dir, made: line.made, isDoubtful: line.isDoubtful }
+  const isBlind = step.kind === 'push' && line.unseen.hasCommitted
 
-  return { ...step, cwd, ...whereOf(cwd, seen) }
+  return { ...step, cwd, ...whereOf(cwd, seen), ...(isBlind ? { isBlind } : {}) }
 }
 
 // A run of blanks this long reads as one (a newline if it holds one): tens of thousands in a row made reading a
@@ -156,7 +175,7 @@ function readSegment(segment: string, line: Line): GitStep | null {
 const LONG_BLANKS = /\s{64,}/g
 
 export function gitSteps(command: string): GitStep[] {
-  const line: Line = { dir: null, moved: { before: null, made: [], isDoubtful: false }, scopes: [], vars: new Map(), made: [], isDoubtful: false }
+  const line: Line = { dir: null, moved: { before: null, made: [], isDoubtful: false }, scopes: [], vars: new Map(), made: [], isDoubtful: false, unseen: { hasWritten: false, hasStaged: false, hasCommitted: false } }
   const short = command.replace(LONG_BLANKS, run => (run.includes('\n') ? '\n' : ' '))
 
   return segments(short).flatMap(segment => readSegment(segment, line) ?? [])
@@ -232,6 +251,7 @@ async function scanPush(host: GitHost, dir: string, found: GitFound): Promise<vo
 // `git add` scans the files it would stage; `git commit` the added lines of the staged diff (and the unstaged one
 // for -a); `git push` the added lines of every commit it would send.
 export async function scanStep(host: GitHost, step: GitStep, found: GitFound): Promise<void> {
+  if (step.isBlind === true) throw new Error(`${BLIND_PUSH}${step.cwd ?? ''}`)
   try {
     await scanIn(host, step, found)
   } catch (cause) {
@@ -241,13 +261,17 @@ export async function scanStep(host: GitHost, step: GitStep, found: GitFound): P
     const isUnknown = message.startsWith(UNKNOWN_FOLDER)
     // A folder this same line makes is not there yet when the hook runs, so nothing in it can be read now.
     // Only a mktemp folder is forgiven for being unknown: any other variable could name a real repository.
-    if (step.isFolderMade === true && (isMissing || (isUnknown && cwd.includes('mktemp')))) {
-      found.notes?.push(`secret-guard did not scan ${cwd || 'the folder'} for secrets: this command makes that folder, so it was not there yet to read. A later git add, commit or push there will be scanned.`)
+    const isMade = step.isFolderMade === true && (isMissing || (isUnknown && cwd.includes('mktemp')))
+    // An add or a commit stays on this computer, and a push of its own scans every unpushed commit. A push here
+    // would send what the folder holds once made, which nothing has read: it is refused before it leaves.
+    if (step.kind === 'push' && (isMade || (isMissing && step.ifMissing !== undefined))) throw new Error(`${UNSCANNED_PUSH}${cwd}`)
+    if (isMade) {
+      found.notes?.push(`secret-guard did not scan ${cwd || 'the folder'} for secrets: this command makes that folder, so it was not there yet to read. ${PUSH_ALONE}`)
       return
     }
     if (isMissing && step.ifMissing !== undefined) {
       const scan = step.ifMissing.scan
-      found.notes?.push(`secret-guard could not find ${cwd}: an earlier command on this line may make it, so it was not refused. It scanned ${scan ?? 'the session folder'} instead, where git runs if that folder is never made.`)
+      found.notes?.push(`secret-guard could not find ${cwd}: an earlier command on this line may make it, so it was not refused. It scanned ${scan ?? 'the session folder'} instead, where git runs if that folder is never made; what git takes there if it is made was not scanned. ${PUSH_ALONE}`)
       // That folder may be one the line makes too: then nothing there can be read yet either.
       return scanStep(host, { ...step, cwd: scan, ifMissing: undefined, isFolderMade: true }, found)
     }

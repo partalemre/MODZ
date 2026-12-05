@@ -127,20 +127,56 @@ const STDIN_SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh'])
 const FETCHERS = new Set(['curl', 'wget'])
 export const isFetcher = (cmd: string): boolean => FETCHERS.has(cmd)
 
+/**
+ * A shell's own options and what follows them; `-o pipefail`, `+o x`, `-O extglob` and `-euo x` take a value. A lone
+ * `-` ends the options as `--` does: no script follows, so the shell reads its input.
+ */
+function shellArgs(args: string[]): { own: string[]; rest: string[]; isDash: boolean } {
+  const own: string[] = []
+  let at = 0
+  const isEnd = (word: string | undefined): boolean => word === '--' || word === '-'
+  while (at < args.length && /^[-+]./.test(args[at] ?? '') && !isEnd(args[at])) {
+    const option = args[at] ?? ''
+    own.push(option)
+    at += /^[-+][a-zA-Z]*[oO]$/.test(option) ? 2 : 1
+  }
+
+  return { own, rest: args.slice(isEnd(args[at]) ? at + 1 : at), isDash: args[at] === '-' }
+}
+
+const hasFlag = (own: string[], flag: string): boolean => own.some(option => new RegExp(`^-[a-zA-Z]*${flag}[a-zA-Z]*$`).test(option))
+
 /** A shell fed by a pipe (`curl … | bash`, `echo "…" | sh`): what it runs is only known as it runs. */
 export function pipedShell(words: string[], feeder: string, dir: string | null): Found {
   const cmd = commandName(words[0] ?? '')
   if (!STDIN_SHELLS.has(cmd)) return null
-  const args = words.slice(1)
-  const script = args.find(arg => !arg.startsWith('-'))
-  // The shell's own options end at `--` or the script: a -n there reads the input for its syntax and runs none of it.
-  const ownEnd = args.findIndex(arg => arg === '--' || !arg.startsWith('-'))
-  if (args.slice(0, ownEnd === -1 ? args.length : ownEnd).some(arg => /^-[a-zA-Z]*n[a-zA-Z]*$/.test(arg))) return null
-  const isFromInput = args.some(arg => /^-[a-zA-Z]*s[a-zA-Z]*$/.test(arg)) || script === undefined
-  if (!isFromInput || args.some(arg => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg))) return null
+  const { own, rest, isDash } = shellArgs(words.slice(1))
+  // A -n among the shell's own options reads the input for its syntax and runs none of it.
+  if (hasFlag(own, 'n') || hasFlag(own, 'c')) return null
+  if (!hasFlag(own, 's') && !isDash && rest[0] !== undefined) return null
   const source = isFetcher(feeder) ? 'download' : 'text'
 
   return tool('shell-input', `${feeder} | ${cmd}`, [source], dir)
+}
+
+// Code a download prints, run where it stands: `$( … )`, backticks or `<( … )` whose first command is a fetcher.
+const FETCHED = /^(?:\$\(|`|<\()\s*([^\s)`]+)/
+
+/** The code a shell, `source`/`.` or `eval` runs, given with its words (redirects kept: `<(curl` is one). */
+function codeOf(cmd: string, args: string[]): string | undefined {
+  if (cmd === 'eval') return args.join(' ')
+  if (cmd === 'source' || cmd === '.') return args[0]
+  if (!STDIN_SHELLS.has(cmd)) return undefined
+
+  return shellArgs(args).rest[0]
+}
+
+/** `sh -c "$(curl …)"`, `bash <(curl …)`, `source <(curl …)`, `eval "$(curl …)"`: a download run with no pipe. */
+export function fetchedRun(words: string[], dir: string | null): Found {
+  const cmd = commandName(words[0] ?? '')
+  const fetcher = commandName(FETCHED.exec(codeOf(cmd, words.slice(1)) ?? '')?.[1] ?? '')
+
+  return isFetcher(fetcher) ? tool('shell-input', `${cmd} $(${fetcher} …)`, ['download'], dir) : null
 }
 
 export function classifyTool(words: string[], cmd: string, dir: string | null): Found {

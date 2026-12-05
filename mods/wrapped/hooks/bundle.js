@@ -1317,7 +1317,24 @@ function projectLabels(w, isNamed) {
   }
   return labels;
 }
-const BUILT_IN_AGENTS = new Set(["agent", "general-purpose", "Explore", "Plan", "statusline-setup", "claude-code-guide", "output-style-setup", "fork"]);
+const BUILT_IN_AGENTS = new Set([
+  "agent",
+  "general-purpose",
+  "Explore",
+  "Plan",
+  "claude",
+  "web-fetch",
+  "workflow-subagent",
+  "statusline-setup",
+  "claude-code-guide",
+  "output-style-setup",
+  "fork",
+  "savvy-flow:savvy-light",
+  "savvy-flow:savvy-medium",
+  "savvy-flow:savvy-careful",
+  "savvy-flow:savvy-heavy",
+  "savvy-flow:savvy-fable"
+]);
 function agentLabels(w, isNamed) {
   const labels = new Map;
   let own = 0;

@@ -3303,13 +3303,14 @@ const spentOf = (d, crew) => {
     return "";
   const sum = totals(whose, d.at);
   const isPricedSum = whose.some((a) => isPriced(a.model));
-  const least = (text) => whose.some((a) => !isPriced(a.model) && a.tokens > 0) ? s.atLeast(text) : text;
+  const isLeast = whose.some((a) => !isPriced(a.model) && a.tokens > 0);
+  const hedged = (text) => isLeast ? s.atLeast(text) : `≈${text}`;
   const share = isPricedSum ? shareOf(sum.cost, d.limit) : null;
   const parts = [
     `${s.time.toLocaleLowerCase()} ${fmtTime(sum.time)}`,
-    isPricedSum ? `${s.cost.toLocaleLowerCase()} ${least(`≈${fmtCost(sum.cost)}`)}` : "",
+    isPricedSum ? `${s.cost.toLocaleLowerCase()} ${hedged(fmtCost(sum.cost))}` : "",
     `${fmtTokens(sum.tokens)} ${s.tokensWord}`,
-    share === null ? "" : s.shareUsed(least(`≈${s.pct(shareNumber(share))}`))
+    share === null ? "" : s.shareUsed(hedged(s.pct(shareNumber(share))))
   ];
   return `${s.spentBy(crew.length > 0)}: ${parts.filter(Boolean).join(" · ")}`;
 };

@@ -97,7 +97,8 @@ for (const surface of SURFACES) {
     expect(await hasText(ui, 'Planlı')).toBe(true)
     expect(await text(ui)).not.toContain('Planlı · 1')
     expect(await text(ui)).toContain('2. Review the kit')
-    expect(await text(ui)).toContain('Opus · xhigh · 1 sonrası')
+    expect(await text(ui)).toContain('Opus · çok derin düşünme · 1 sonrası')
+    expect(await text(ui)).not.toContain('heavy')
   })
 
   test(`${surface}: the head says the crew once and what it used, each number with its Turkish word`, async ($, on) => {

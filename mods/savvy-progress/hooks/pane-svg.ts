@@ -66,9 +66,10 @@ export const outcomeSvg = (isOk: boolean): string => {
   return paneSvg(OUTCOME, OUTCOME, `<path class="${isOk ? 'i-m' : 'i-danger'} m-draw" d="${path}" pathLength="1" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`)
 }
 
+// A planned task's model and thinking level in words ("Opus · çok derin düşünme"), never the tier's own codes.
 export const plannedLine = (p: Planned): string => {
-  const tier = plannedTierOf(p.tier)
-  const parts = [TIER_MODEL[tier] ?? '']
+  const [model = '', effort] = (TIER_MODEL[plannedTierOf(p.tier)] ?? '').split(' · ')
+  const parts = [model, effort === undefined ? '' : effortWord(effort)]
   if (p.after.length) parts.push(t().after(p.after.join(', ')))
   return parts.filter(Boolean).join(' · ')
 }

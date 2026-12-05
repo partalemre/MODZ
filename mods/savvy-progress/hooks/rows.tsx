@@ -210,13 +210,13 @@ export function plannedRow(ui: Ui, p: Planned, ctx: Pick<RowContext, 'isDesktop'
   const tier = plannedTierOf(p.tier)
   // A planned task waits in the costume it will work in.
   const trade = tradeOfTask({ type: '', description: p.title })
-  const crab = { source: crabSvg({ ...dressOf({ type: `savvy-${tier}`, trade }), isDim: true }), alt: `${t().trades[trade]} · ${tier}`, width: CRAB.w, height: CRAB.h }
+  const crab = { source: crabSvg({ ...dressOf({ type: `savvy-${tier}`, trade }), isDim: true }), alt: t().trades[trade], width: CRAB.w, height: CRAB.h }
   return (
     <Box key={`plan-${p.n}`} flexDirection="row" columnGap={ctx.isDesktop ? 2 : 1}>
       {ctx.isDesktop ? picture(ui, { key: 'crab', at: `plan-crab-${p.n}`, pic: crab }) : <Text dimColor>○</Text>}
       <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
         <Text dimColor>{`${p.n}. ${p.title}`}</Text>
-        <Text dimColor>{[tier, plannedLine(p)].filter(Boolean).join(' · ')}</Text>
+        <Text dimColor>{plannedLine(p)}</Text>
       </Box>
     </Box>
   )

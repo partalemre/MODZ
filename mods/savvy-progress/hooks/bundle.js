@@ -3956,11 +3956,13 @@ function linesOf$1(h, now) {
   const { run } = h;
   const words = outsideWords(run, t());
   const card = t().stripCard;
-  const head = words === undefined ? [lookOf(run).name, jobWord(run), modelName(run.model), run.effort === undefined ? "" : effortWord(run.effort)].filter(Boolean).join(" · ") : lookOf(run).name;
+  const head = words === undefined ? [lookOf(run).name, modelName(run.model), run.effort === undefined ? "" : effortWord(run.effort)].filter(Boolean).join(" · ") : lookOf(run).name;
   const leaving = run.status !== "failed" ? card.ended : run.endReason === "aborted" ? card.stopped : card.failed;
   const doing = isLeaving(h) ? leaving : words?.state ?? t().rowDoing[run.lastKind ?? "other"];
+  const job = words === undefined ? jobWord(run) : "";
   return [
     { text: head, isBold: true },
+    ...job === "" ? [] : [{ text: job }],
     { label: card.task, text: run.outside?.task ?? run.description, max: CARD.task },
     { label: card.doing, text: doing, max: CARD.doing },
     { label: card.time, text: minutesText((run.endedAt ?? now) - run.startedAt) },

@@ -3,8 +3,9 @@
 
 import { MAKE_NOTHING } from './made'
 
-// Commands whose writes, if any, the scan can still account for: they read, wait, remove, make empty folders, or
-// edit with code the line itself holds (`sed -i`). Loop words run nothing.
+// Commands whose writes are taken as harmless: they read, wait, remove, make empty folders, or edit with code the
+// line itself holds (`sed -i`, `python3 - <<EOF`). shortcut: nothing scans that inline code, so a key it writes and
+// the line pushes passes; scan the line's text with findSecrets if that ever matters. Loop words run nothing.
 const SEEN_WRITES = new Set(['grep', 'egrep', 'rg', 'head', 'tail', 'wc', 'sort', 'uniq', 'cut', 'tr', 'awk', 'jq', 'diff', 'cmp', 'stat', 'du', 'df', 'file', 'date', 'basename', 'dirname', 'realpath', 'readlink', 'kill', 'pkill', 'chmod', 'touch', 'rm', 'rmdir', 'mkdir', 'gh', 'open', 'sed', 'for', 'case', 'read', 'wait', 'exit', 'return', 'unset', 'local'])
 // Tools that only check or reformat what is already there: nothing they write adds a secret to a commit.
 const CHECKERS = new Set(['test', 'lint', 'check', 'typecheck', 'type-check', 'vet', 'analyze', 'vitest', 'jest', 'pytest', 'mocha', 'prettier', 'eslint', 'biome', 'black', 'ruff', 'gofmt', 'rustfmt'])
@@ -13,6 +14,8 @@ const RUNNERS = new Set(['npm', 'pnpm', 'yarn', 'bun', 'npx', 'bunx', 'corepack'
 const PACKAGERS = new Set(['npm', 'pnpm', 'yarn', 'bun', 'corepack', 'uv'])
 const INSTALLS = new Set(['i', 'install', 'ci', 'add', 'remove', 'uninstall'])
 const PASS_THROUGH = new Set(['exec', 'run', 'x', 'dlx', '-m', 'npm', 'pnpm', 'yarn', 'plugin'])
+// A runner's options that take the next word as their value, and yarn's `workspace <name>`.
+const RUNNER_VALUED = new Set(['--filter', '-F', '--prefix', '-C', '--dir', '--cwd', '-w', '--workspace', 'workspace'])
 const INLINE_CODE = new Set(['python', 'python3', 'node', 'bun', 'deno', 'ruby', 'perl'])
 const INLINE_FLAG = /^(?:-|-c|-e|--eval|-p|-pi|-pe|-ne|--check)$/
 const COPIERS = new Set(['cp', 'mv', 'rsync', 'ditto', 'install', 'ln'])
@@ -31,9 +34,12 @@ function ownOptions(args: string[]): string[] {
 
 /** The first word a runner reads as what to run: `corepack pnpm exec prettier` → prettier, `npm run test:x` → test. */
 function runWord(args: string[]): string {
-  const word = args.find(each => !PASS_THROUGH.has(each) && !each.startsWith('-')) ?? ''
+  for (let at = 0; at < args.length; at += RUNNER_VALUED.has(args[at] ?? '') ? 2 : 1) {
+    const word = args[at] ?? ''
+    if (!PASS_THROUGH.has(word) && !RUNNER_VALUED.has(word) && !word.startsWith('-')) return word.split(':')[0] ?? ''
+  }
 
-  return word.split(':')[0] ?? ''
+  return ''
 }
 
 function isSeenRun(name: string, args: string[]): boolean {

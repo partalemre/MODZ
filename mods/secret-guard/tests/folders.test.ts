@@ -158,6 +158,14 @@ test('a push after a commit of what an earlier command wrote unseen is refused; 
     'I=$(gh issue create --title t) && git commit -am "x $I" && git push',
     'node --check a.js && npx tsc --noEmit && python3 -m pytest -q && git commit -am x && git push',
     'corepack pnpm add left-pad && bun add x && git commit -am x && git push',
+    // A plain commit takes the index as the scan read it, whatever a script wrote to the work tree.
+    './gen.sh && git commit -m x && git push',
+    'git add . && ./gen.sh && git commit -m x && git push',
+    'bin/modz check modz; git commit -q -m x && git push',
+    // A runner's valued option does not hide what it runs.
+    'pnpm --filter app test && git commit -am x && git push',
+    'npm --prefix web test && git commit -am x && git push',
+    'yarn workspace app test && git commit -am x && git push',
   ]) {
     const ran: any = await call($, command)
     expect([command, ran.deny]).toEqual([command, undefined])

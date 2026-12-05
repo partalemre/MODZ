@@ -103,9 +103,9 @@ function cdTarget(args: string[]): string | undefined {
 // made the folder the cd went into.
 type Moved = { before: string | null; made: string[]; isDoubtful: boolean }
 // What the line has done so far: where git would run, the variables it set, the folders it makes, whether a
-// command may have made folders it does not name, and whether one wrote files unseen (`writes`) before a commit
-// (`commits`).
-type Line = { dir: string | null; moved: Moved; scopes: (string | null)[]; vars: Map<string, string>; made: string[]; isDoubtful: boolean; unseen: { writes: boolean; commits: boolean } }
+// command may have made folders it does not name, and what it did with files written unseen: written, staged by a
+// later add, committed.
+type Line = { dir: string | null; moved: Moved; scopes: (string | null)[]; vars: Map<string, string>; made: string[]; isDoubtful: boolean; unseen: { hasWritten: boolean; hasStaged: boolean; hasCommitted: boolean } }
 
 // A folder not there yet when the hook runs, because the line makes it (or one inside it) first, or a mktemp one.
 const isMadeOnLine = (cwd: string | null, made: string[]): boolean =>
@@ -123,6 +123,15 @@ function whereOf(cwd: string | null, seen: Moved): Pick<Where, 'isFolderMade' | 
   if (isMadeOnLine(cwd, seen.made)) return { isFolderMade: true }
 
   return cwd !== null && seen.isDoubtful ? { ifMissing: { scan: seen.before } } : {}
+}
+
+/** What the line did with files written unseen, after one more command (`isWriter`: it may have written some). */
+function noteUnseen(unseen: Line['unseen'], step: GitStep | null, isWriter: boolean): void {
+  if (isWriter) unseen.hasWritten = true
+  if (step?.kind === 'add' && unseen.hasWritten) unseen.hasStaged = true
+  // A plain commit takes the index the scan read; -a and named paths take the work tree as it is by then.
+  const isTakingTree = step?.kind === 'commit' && (step.isAll || step.paths.length > 0)
+  if (step?.kind === 'commit' && (unseen.hasStaged || (unseen.hasWritten && isTakingTree))) unseen.hasCommitted = true
 }
 
 function readSegment(segment: string, line: Line): GitStep | null {
@@ -144,8 +153,7 @@ function readSegment(segment: string, line: Line): GitStep | null {
   const step = command[0] === 'cd' ? null : stepOf(command)
   // After `X=$(` the words are pieces of what the substitution runs, not a command of their own to judge.
   const isInSubstitution = tokens.slice(0, start).some(word => word.includes('$('))
-  if (!isInSubstitution && writesUnseen(command, body)) line.unseen.writes = true
-  if (step?.kind === 'commit' && line.unseen.writes) line.unseen.commits = true
+  noteUnseen(line.unseen, step, !isInSubstitution && writesUnseen(command, body))
   // A cd inside ( … ) ends with it; one inside { … } does not. Quoted text and a `$( … )` of its own close nothing.
   const bare = body.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '').replace(/(?:^|\s)#[^\n]*/g, '')
   const closes = (bare.match(/\)/g)?.length ?? 0) - (bare.match(/\(/g)?.length ?? 0)
@@ -157,8 +165,7 @@ function readSegment(segment: string, line: Line): GitStep | null {
   const base = runIn === undefined ? dir : movedTo(dir, runIn, line.vars)
   const cwd = step.cwd === null ? base : movedTo(base, step.cwd, line.vars)
   const seen = step.cwd === null && runIn === undefined ? line.moved : { before: dir, made: line.made, isDoubtful: line.isDoubtful }
-
-  const isBlind = step.kind === 'push' && line.unseen.commits
+  const isBlind = step.kind === 'push' && line.unseen.hasCommitted
 
   return { ...step, cwd, ...whereOf(cwd, seen), ...(isBlind ? { isBlind } : {}) }
 }
@@ -168,7 +175,7 @@ function readSegment(segment: string, line: Line): GitStep | null {
 const LONG_BLANKS = /\s{64,}/g
 
 export function gitSteps(command: string): GitStep[] {
-  const line: Line = { dir: null, moved: { before: null, made: [], isDoubtful: false }, scopes: [], vars: new Map(), made: [], isDoubtful: false, unseen: { writes: false, commits: false } }
+  const line: Line = { dir: null, moved: { before: null, made: [], isDoubtful: false }, scopes: [], vars: new Map(), made: [], isDoubtful: false, unseen: { hasWritten: false, hasStaged: false, hasCommitted: false } }
   const short = command.replace(LONG_BLANKS, run => (run.includes('\n') ? '\n' : ' '))
 
   return segments(short).flatMap(segment => readSegment(segment, line) ?? [])

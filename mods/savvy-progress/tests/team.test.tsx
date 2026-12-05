@@ -2,7 +2,7 @@ import { expect } from 'claude-code/testing'
 
 import { setLang } from '../hooks/i18n'
 import { fitRow } from '../hooks/strip'
-import { CHIP_H, chipWidth } from '../hooks/strip-chips'
+import { chipWidth, FACT_GAP } from '../hooks/strip-chips'
 import { TEAM_W, teamArt, teamFrom } from '../hooks/strip-team'
 import { test, BAND, setup, threeRunning } from './fixtures'
 
@@ -11,8 +11,6 @@ import { test, BAND, setup, threeRunning } from './fixtures'
 const MINUTE = 60_000
 const NOW = Date.parse('2026-11-17T12:00:00Z')
 const EN = { lang: 'en' } as const
-// The strip's own measure of a column on the desktop (strip.tsx).
-const PX_PER_COL = 8.8
 const DESK = { ...BAND, surface: 'desktop' } as const
 
 // Stands for transceiver (it owns `team`) and the MODZ hub (it says it runs and records the home values it hears).
@@ -114,17 +112,18 @@ test('team: a tight row takes the side value, then the notes, then the face, bef
   setLang('en')
   const slot = (id: string, rank: number, note?: string) => ({ chip: { id, label: id, value: '12345', ...(note ? { note } : {}) }, rank, press: () => undefined })
   const mate = { chip: { id: 'team', label: '', value: '' }, rank: 5, press: () => undefined, art: teamArt(teamFrom(team())!, NOW) }
-  const [cost, tokens, modz] = [slot('cost', 1, 'last turn'), slot('tokens', 3), slot('modz', 0)]
-  const used = [cost, tokens, modz].reduce((sum, one) => sum + chipWidth(one.chip), 0)
+  const [cost, tokens, modz] = [slot('cost', 1, 'up'), slot('tokens', 3), slot('modz', 0)]
+  // The facts' widths, and the gaps of a row of four (the teammate with them).
+  const used = [cost, tokens, modz].reduce((sum, one) => sum + chipWidth(one.chip), 0) + 3 * FACT_GAP
   const row = (width: number) => fitRow([cost, tokens, mate, modz], width)
-  const teamIn = (width: number) => row(width).find(one => one.slot.chip.id === 'team')?.slot
+  const teamIn = (width: number) => row(width).find(one => one.chip.id === 'team')
   expect(teamIn(used + TEAM_W.full)?.tier).toBe('full')
   expect(teamIn(used + TEAM_W.bare)?.tier).toBe('bare')
   expect(teamIn(used + TEAM_W.face)?.tier).toBe('face')
-  expect(row(used + TEAM_W.face)[0]?.slot.chip.note).toBeUndefined()
-  const quietUsed = [{ chip: { id: 'cost', label: 'cost', value: '12345' } }, tokens, modz].reduce((sum, one) => sum + chipWidth(one.chip), 0)
+  expect(row(used + TEAM_W.face)[0]?.chip.note).toBeUndefined()
+  const quietUsed = [{ chip: { id: 'cost', label: 'cost', value: '12345' } }, tokens, modz].reduce((sum, one) => sum + chipWidth(one.chip), 0) + 3 * FACT_GAP
   expect(teamIn(quietUsed + TEAM_W.face - 1)).toBeUndefined()
-  expect(row(quietUsed + TEAM_W.face - 1).map(one => one.slot.chip.id)).toEqual(['cost', 'tokens', 'modz'])
+  expect(row(quietUsed + TEAM_W.face - 1).map(one => one.chip.id)).toEqual(['cost', 'tokens', 'modz'])
 })
 
 test('team: only the 5-hour allowance makes way for the face when nothing else is left', async () => {
@@ -132,10 +131,10 @@ test('team: only the 5-hour allowance makes way for the face when nothing else i
   const slot = (id: string, rank: number) => ({ chip: { id, label: id, value: '12345' }, rank, press: () => undefined })
   const mate = { chip: { id: 'team', label: '', value: '' }, rank: 5, press: () => undefined, art: teamArt(teamFrom(team())!, NOW) }
   const [cost, five, modz] = [slot('cost', 1), slot('five_hour', 5), slot('modz', 0)]
-  const used = [cost, five, modz].reduce((sum, one) => sum + chipWidth(one.chip), 0)
-  expect(fitRow([cost, five, mate, modz], used + 1).map(one => one.slot.chip.id)).toEqual(['cost', 'team', 'modz'])
-  const tight = chipWidth(cost.chip) + chipWidth(modz.chip) + 1
-  expect(fitRow([cost, five, mate, modz], tight).map(one => one.slot.chip.id)).toEqual(['cost', 'modz'])
+  const used = [cost, five, modz].reduce((sum, one) => sum + chipWidth(one.chip), 0) + 2 * FACT_GAP
+  expect(fitRow([cost, five, mate, modz], used + 1).map(one => one.chip.id)).toEqual(['cost', 'team', 'modz'])
+  const tight = chipWidth(cost.chip) + chipWidth(modz.chip) + FACT_GAP + 1
+  expect(fitRow([cost, five, mate, modz], tight).map(one => one.chip.id)).toEqual(['cost', 'modz'])
 })
 
 test('team: an unread line still shows at the narrow widths, in the accent', async () => {
@@ -168,11 +167,11 @@ test('team: a new line from them redraws the strip by itself', PLUGINS, async ($
   expect(alts).toContain('Ayla wrote: Tests pass on my side, merging after lunch')
 })
 
-// The worst case: every optional chip wants in (the plan's long step, helpers at work, both allowances running out,
-// a teammate with an unread line, the hub), in Turkish, the widest words. The row never runs past the strip, and the
-// way to the hub is always in it.
+// The worst case: every optional fact wants in (the plan's long step, helpers at work, both allowances running out,
+// a teammate with an unread line, the panel), in Turkish, the widest words. The step is said whole, never cut, and the
+// way to the panel is always in the row; which facts fit is fitRow's (runway.test.ts).
 for (const cols of [93, 60]) {
-  test(`strip: at ${cols} columns the busiest Turkish row fits the strip, the hub wordmark whole`, PLUGINS, async ($, on) => {
+  test(`strip: at ${cols} columns the busiest Turkish strip says the step whole and keeps the panel's button`, PLUGINS, async ($, on) => {
     const soon = (minutes: number) => new Date(NOW + minutes * MINUTE).toISOString()
     const rateLimits = [{ kind: 'five_hour', percentUsed: 97, resetsAt: soon(60) }, { kind: 'seven_day', percentUsed: 100, resetsAt: soon(3 * 24 * 60) }]
     await setup($, on, { usage: { cost: { usd: 8888.8 }, rateLimits } })
@@ -181,12 +180,12 @@ for (const cols of [93, 60]) {
     await $.command.run({ command: 'plan-set', args: '' } as never)
     await setTeam($, team({ unread: 4, isAgent: true, mates: 2 }))
     const ui = await $.ui.mount({ ...DESK, props: { ...DESK.props, bodyColumns: cols } })
-    const chips = (await ui.findAll({ type: 'Svg' })).filter((n: any) => n.props.height === CHIP_H)
-    const used = chips.reduce((sum: number, n: any) => sum + n.props.width, 0)
-    expect(chips.length).toBeGreaterThanOrEqual(3)
-    expect(used).toBeLessThanOrEqual(Math.floor(cols * PX_PER_COL))
-    expect(await ui.find({ key: 'savvy-chip-press-modz' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /Giriş formunu bağla ve hataları açık açık göster 2$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /…/ })).toBeUndefined()
+    expect((await ui.find({ key: 'savvy-panel' }))?.props?.label).toBe('modz paneli')
     expect(await ui.find({ key: 'savvy-chip-press-plan' })).toBeDefined()
+    // The week's allowance is the last fact to leave.
+    expect(await ui.find({ key: 'savvy-chip-press-seven_day' })).toBeDefined()
   })
 }
 

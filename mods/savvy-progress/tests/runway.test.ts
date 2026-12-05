@@ -23,11 +23,12 @@ test('runway: a pace that lasts to the reset, a fresh window and an unknown one 
   expect(runwayOf(week(100, 2), NOW)?.endsAt).toBe(NOW)
 })
 
-test('strip: a tight row drops side notes, then chips by rank; the plan and modz stay', async () => {
+test('strip: a tight row drops side notes, then whole facts by rank; the way to the panel stays', async () => {
   const slot = (id: string, rank: number, note?: string) => ({ chip: { id, label: id, value: '12345', ...(note ? { note } : {}) }, rank, press: () => undefined })
-  const slots = [slot('plan', 0, 'a long step that will be cut'), slot('cost', 1, 'last turn'), slot('tokens', 3), slot('time', 4), slot('modz', 0)]
-  expect(fitRow(slots, 2000).map(one => one.slot.chip.id)).toEqual(['plan', 'cost', 'tokens', 'time', 'modz'])
-  const tight = fitRow(slots, 400)
-  expect(tight.map(one => one.slot.chip.id)).toEqual(['plan', 'cost', 'modz'])
-  expect(tight[1]?.slot.chip.note).toBeUndefined()
+  const panel = { chip: { id: 'modz', label: 'modz panel', value: '' }, rank: 0, press: () => undefined }
+  const slots = [slot('cost', 1, 'last turn'), slot('tokens', 3), slot('time', 4), panel]
+  expect(fitRow(slots, 2000).map(one => one.chip.id)).toEqual(['cost', 'tokens', 'time', 'modz'])
+  const tight = fitRow(slots, 300)
+  expect(tight.map(one => one.chip.id)).toEqual(['cost', 'modz'])
+  expect(tight[0]?.chip.note).toBeUndefined()
 })

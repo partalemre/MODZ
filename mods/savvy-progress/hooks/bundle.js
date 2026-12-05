@@ -114,12 +114,16 @@ const en = {
   aboutLearns: "Does it learn",
   aboutLearnsText: (written) => `it remembers within this chat; nothing reaches other chats by itself. What stays is the files it wrote${written > 0 ? ` (${written})` : ""}.`,
   rowEnded: { done: "finished", failed: "did not finish" },
-  stripPlan: "plan",
-  stripPlanDone: "done",
-  stripWeek: "week",
-  stripFive: "5 hours",
+  stripPlan: "Plan",
+  stripPlanDone: (total) => `all ${plural(total, "step", "steps")} done`,
+  stripPlanAt: (at, total) => `Step ${at} of ${total}`,
+  stripWeek: "weekly allowance",
+  stripFive: "5-hour allowance",
   stripRunsOut: (when) => `runs out ${when}`,
   stripFull: "used up",
+  stripUsed: (n) => `${n}% used`,
+  stripHelpers: (n) => `${plural(n, "helper agent", "helper agents")} working`,
+  stripPanel: "modz panel",
   stripDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   stripResting: { sleeping: "asleep", working: "working", happy: "pleased", worried: "uneasy" },
   stripStep: (n, subject) => `Step ${n}: ${subject}`,
@@ -290,12 +294,16 @@ const ru = {
   aboutLearns: "Учится ли он",
   aboutLearnsText: (written) => `помнит в этом чате; в другие чаты само ничего не переходит. Остаются его файлы${written > 0 ? ` (${written})` : ""}.`,
   rowEnded: { done: "закончил", failed: "не закончил" },
-  stripPlan: "план",
-  stripPlanDone: "готов",
-  stripWeek: "неделя",
-  stripFive: "5 часов",
+  stripPlan: "План",
+  stripPlanDone: (total) => `все шаги готовы (${total})`,
+  stripPlanAt: (at, total) => `Шаг ${at} из ${total}`,
+  stripWeek: "недельный лимит",
+  stripFive: "лимит на 5 часов",
   stripRunsOut: (when) => `кончится ${when}`,
   stripFull: "исчерпан",
+  stripUsed: (n) => `использовано ${n}%`,
+  stripHelpers: (n) => `помощников за работой: ${n}`,
+  stripPanel: "панель modz",
   stripDays: ["вс", "пн", "вт", "ср", "чт", "пт", "сб"],
   stripResting: { sleeping: "спит", working: "работает", happy: "доволен", worried: "встревожен" },
   stripStep: (n, subject) => `Шаг ${n}: ${subject}`,
@@ -475,12 +483,16 @@ const tr = {
   aboutLearns: "Öğreniyor mu",
   aboutLearnsText: (written) => `bu sohbette hatırlar; başka sohbete kendiliğinden geçmez. Kalan, yazdığı dosyalardır${written > 0 ? ` (${written} dosya)` : ""}.`,
   rowEnded: { done: "işini bitirdi", failed: "işi yarıda kaldı" },
-  stripPlan: "plan",
-  stripPlanDone: "tamam",
-  stripWeek: "hafta",
-  stripFive: "5 saat",
+  stripPlan: "Plan",
+  stripPlanDone: (total) => `${total} adımın hepsi bitti`,
+  stripPlanAt: (at, total) => `Adım ${at}/${total}`,
+  stripWeek: "haftalık hak",
+  stripFive: "5 saatlik hak",
   stripRunsOut: (when) => `${when} biter`,
   stripFull: "doldu",
+  stripUsed: (n) => `%${n} kullanıldı`,
+  stripHelpers: (n) => `${n} yardımcı ajan çalışıyor`,
+  stripPanel: "modz paneli",
   stripDays: ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"],
   stripResting: { sleeping: "uyuyor", working: "çalışıyor", happy: "keyifli", worried: "tedirgin" },
   stripStep: (n, subject) => `${n}. adım: ${subject}`,
@@ -609,10 +621,10 @@ const fitStart = (s, size, maxW) => {
     chars.shift();
   return chars.length ? "…" + chars.join("") : "";
 };
-const MONO_EM$2 = 0.62;
-const monoWidth = (s, size) => [...s].length * MONO_EM$2 * size;
+const MONO_EM$1 = 0.62;
+const monoWidth = (s, size) => [...s].length * MONO_EM$1 * size;
 const fitMono = (s, opts) => {
-  const room = Math.floor(opts.maxW / (MONO_EM$2 * opts.size));
+  const room = Math.floor(opts.maxW / (MONO_EM$1 * opts.size));
   const chars = [...s];
   if (chars.length <= room)
     return s;
@@ -1849,18 +1861,18 @@ const effortWord = (effort = "") => t().efforts[effort] ?? effort;
 const tierWordOf = (a) => savvyTierOf(a.type) ?? (effortTierOf(a.effort) ? effortWord(a.effort) : a.type);
 const plannedTierOf = (tier) => Object.hasOwn(TIER_MODEL, tier) ? tier : "other";
 
-const INK = "#1F1E1D";
+const INK$1 = "#1F1E1D";
 const stamp$1 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => [...row].forEach((ch, dx) => map[ch] && f([x + dx, y + dy, 1, 1], map[ch] ?? "", cls)));
 const eyesOf = (f, kind) => {
   const isWide = kind === "wide";
   const isTall = kind === "tall";
   const y = isTall ? 11 : 12;
   const h = isTall ? 3 : 2;
-  f([isWide ? 8 : 9, y, 2, h], INK);
+  f([isWide ? 8 : 9, y, 2, h], INK$1);
   if (kind === "wink")
-    f([19, 13, 3, 1], INK);
+    f([19, 13, 3, 1], INK$1);
   else
-    f([isWide ? 20 : 19, y, 2, h], INK);
+    f([isWide ? 20 : 19, y, 2, h], INK$1);
 };
 const crabBody = (f, arm, look) => {
   const c = look.shell;
@@ -1868,7 +1880,7 @@ const crabBody = (f, arm, look) => {
   f([3, 14, 4, 4], c);
   f([23, 14 + (arm.front ?? 0), 4, 4], c, arm.cls);
   if (arm.face)
-    arm.face.forEach((box) => f(box, INK));
+    arm.face.forEach((box) => f(box, INK$1));
   else
     eyesOf(f, look.eyes);
   f([7, 22, 2, 4], c, "la");
@@ -1941,15 +1953,15 @@ const COSTUMES = {
   },
   light: (f, t, look) => {
     crabBody(f, { front: -4 }, look);
-    stamp$1(f, { x: 6, y: 5, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".kkkkkkkkkkkkkkkkr"], map: { r: t, w: "#F8F6F1", k: INK } });
+    stamp$1(f, { x: 6, y: 5, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".kkkkkkkkkkkkkkkkr"], map: { r: t, w: "#F8F6F1", k: INK$1 } });
     f([25, 1, 1, 9], "#8E929A");
-    stamp$1(f, { x: 26, y: 1, rows: ["wkwk", "kwkw", "wkwk"], map: { w: "#F8F6F1", k: INK }, cls: "flag" });
+    stamp$1(f, { x: 26, y: 1, rows: ["wkwk", "kwkw", "wkwk"], map: { w: "#F8F6F1", k: INK$1 }, cls: "flag" });
   },
   explore: (f, _t, look) => {
     crabBody(f, {}, look);
     stamp$1(f, { x: 5, y: 3, rows: [".kk..............kk.", ".kkk....kkkk....kkk.", "..kkkkkkkwwkkkkkkk..", "..kkkkkkkkkkkkkkkk..", ".gggggggggggggggggg."], map: { k: "#55514C", w: "#F8F6F1", g: "#F5C542" } });
-    f([7, 11, 11, 1], INK);
-    f([18, 11, 4, 3], INK);
+    f([7, 11, 11, 1], INK$1);
+    f([18, 11, 4, 3], INK$1);
     f([27, 6, 1, 9], "#C9CCD2", "it");
     f([26, 15, 3, 1], "#7A4A26", "it");
   },
@@ -2050,8 +2062,8 @@ const homeCrab = (x, y, opts) => {
   return mood === "sleeping" ? body + snoozeSvg(x, y, opts.scale) : body;
 };
 const LEVEL_PILL = { h: 16, padX: 7, size: 10 };
-const BOLD$8 = 1.06;
-const levelWidth = (text) => Math.ceil(textWidth(text, LEVEL_PILL.size) * BOLD$8 + LEVEL_PILL.padX * 2);
+const BOLD$6 = 1.06;
+const levelWidth = (text) => Math.ceil(textWidth(text, LEVEL_PILL.size) * BOLD$6 + LEVEL_PILL.padX * 2);
 const levelPill = (text, x, y) => {
   const w = levelWidth(text);
   const r = (LEVEL_PILL.h - 1) / 2;
@@ -2059,7 +2071,7 @@ const levelPill = (text, x, y) => {
 };
 const FACES = { sleeping: "(-_-) zz", working: "(•_•)", happy: "(^_^)", worried: "(°_°;)" };
 
-const GAP$4 = 3;
+const GAP$2 = 3;
 const MIN_SEG = 6;
 const classOf = (view, i) => {
   const ok = view.done - view.failed;
@@ -2086,15 +2098,124 @@ const meterSvg = (view, track) => {
   const units = view.units;
   if (units < 1)
     return rect(track, { x: track.x, w: track.w, cls: "k" });
-  const seg = (track.w - GAP$4 * (units - 1)) / units;
+  const seg = (track.w - GAP$2 * (units - 1)) / units;
   if (seg < MIN_SEG)
     return solid(view, track);
   return Array.from({ length: units }, (_, i) => {
-    const x = track.x + i * (seg + GAP$4);
+    const x = track.x + i * (seg + GAP$2);
     const cls = classOf(view, i);
     return cls === "f-edit" ? running(track, x, seg) : rect(track, { x, w: seg, cls });
   }).join("");
 };
+
+const BAND_H = 26;
+const METER$1 = { w: 96, h: 6, boxH: 10 };
+const CRAB$2 = { w: 24, y: 2, scale: 0.8 };
+const bandMeterSvg = (view) => ({
+  source: paneSvg(METER$1.w, METER$1.boxH, meterSvg(view, { x: 0, y: (METER$1.boxH - METER$1.h) / 2, w: METER$1.w, h: METER$1.h })),
+  width: METER$1.w,
+  height: METER$1.boxH
+});
+const bandCrabSvg = (mood) => ({
+  source: paneSvg(CRAB$2.w, BAND_H, crab$4(0, CRAB$2.y, { costume: "other", look: HOME_LOOK, mood, scale: CRAB$2.scale })),
+  width: CRAB$2.w,
+  height: BAND_H
+});
+
+const SECOND$4 = 1000;
+const MINUTE$4 = 60 * SECOND$4;
+const HEARTBEAT_MS = 30 * SECOND$4;
+const SCAN_MS = 5 * SECOND$4;
+const STALE_MS = 2 * MINUTE$4;
+const KEY_PREFIX = "sessions/";
+const TITLE_MAX = 40;
+const SECRET_LIKE = /\b(?=[A-Za-z0-9_\-]*\d)(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{20,}\b/g;
+const MASK = "•••";
+const WRAPPED = /<([a-z][\w-]*)[^>]*>[\s\S]*?<\/\1>/gi;
+const TAG = /<\/?[a-z][\w-]*[^>]*>/gi;
+const STATES = ["working", "waiting", "idle"];
+const RANK = { waiting: 0, working: 1, idle: 2 };
+const keyOf = (id) => `${KEY_PREFIX}${id}`;
+const stateOf$1 = (self) => {
+  if (self.asks.length > 0)
+    return "waiting";
+  return self.isWorking ? "working" : "idle";
+};
+const titleOf = (text) => {
+  const said = text.replace(WRAPPED, " ").replace(TAG, " ");
+  const line = said.split(`
+`).map((part) => part.trim()).find(Boolean) ?? "";
+  return clip$2(line.replace(/\s+/g, " ").replace(SECRET_LIKE, MASK), TITLE_MAX);
+};
+const projectOf = (path) => path.replace(/\/+$/, "").split("/").at(-1) || path;
+const blankSelf = (at) => ({ id: "", project: "", title: "", isWorking: false, asks: [], since: at });
+const settle = (prev, next, at) => stateOf$1(prev) === stateOf$1(next) ? next : { ...next, since: at };
+const withAsk = (self, id) => self.asks.includes(id) ? self : { ...self, asks: [...self.asks, id] };
+const withoutAsk = (self, id) => self.asks.includes(id) ? { ...self, asks: self.asks.filter((ask) => ask !== id) } : self;
+const sharedOf = (list) => list.filter((a) => isRunning(a) && a.isMain !== true).map((a) => ({ id: a.id, name: lookOf(a).name, title: titleOf(a.description || a.type), startedAt: a.startedAt, costUsd: a.costUsd }));
+const beatOf = (self, at, agents = []) => ({
+  project: self.project,
+  title: self.title,
+  state: stateOf$1(self),
+  since: self.since,
+  at,
+  ...agents.length > 0 ? { agents } : {}
+});
+const bodyOf = (beat) => ({
+  project: beat.project,
+  title: beat.title,
+  state: beat.state,
+  since: beat.since,
+  ...beat.agents ? { agents: beat.agents.map(({ costUsd: _cost, ...who }) => who) } : {}
+});
+const isHeartbeat = (value) => {
+  if (typeof value !== "object" || value === null)
+    return false;
+  const v = value;
+  const isText = typeof v.project === "string" && typeof v.title === "string";
+  const isTime = Number.isFinite(v.since) && Number.isFinite(v.at);
+  return isText && isTime && STATES.includes(v.state);
+};
+const isShared = (value) => {
+  if (typeof value !== "object" || value === null)
+    return false;
+  const v = value;
+  return typeof v.id === "string" && typeof v.name === "string" && typeof v.title === "string" && Number.isFinite(v.startedAt);
+};
+const agentsIn = (value, now) => (Array.isArray(value) ? value.filter(isShared) : []).map((a) => ({
+  id: a.id,
+  name: a.name,
+  title: a.title,
+  minutes: Math.max(0, Math.floor((now - a.startedAt) / MINUTE$4)),
+  costUsd: Number.isFinite(a.costUsd) ? Number(a.costUsd) : 0
+}));
+const isStale = (beat, now) => now - beat.at > STALE_MS;
+function scanOf(entries, own, now) {
+  const chats = [];
+  const gone = [];
+  for (const [key, value] of entries) {
+    if (!key.startsWith(KEY_PREFIX) || key === own)
+      continue;
+    if (!isHeartbeat(value) || isStale(value, now)) {
+      gone.push(key);
+      continue;
+    }
+    const minutes = Math.max(0, Math.floor((now - value.since) / MINUTE$4));
+    const agents = agentsIn(value.agents, now);
+    chats.push({ id: key.slice(KEY_PREFIX.length), project: value.project, title: value.title, state: value.state, minutes, ...agents.length > 0 ? { agents } : {} });
+  }
+  chats.sort((a, b) => RANK[a.state] - RANK[b.state] || b.minutes - a.minutes || a.id.localeCompare(b.id));
+  return { chats, gone };
+}
+const waitingOf = (chats) => chats.filter((chat) => chat.state === "waiting");
+const crewedOf = (chats) => chats.filter((chat) => (chat.agents?.length ?? 0) > 0);
+const quietOf = (chats) => chats.filter((chat) => chat.state !== "waiting");
+const CHATS_MAX = 8;
+const CHAT_AGENTS_MAX = 6;
+function listedChats(chats) {
+  const listed = chats.slice(0, CHATS_MAX).map((chat) => chat.agents && chat.agents.length > CHAT_AGENTS_MAX ? { ...chat, agents: chat.agents.slice(0, CHAT_AGENTS_MAX) } : chat);
+  return { chats: listed, more: chats.length - listed.length };
+}
 
 const PHASES = ["plan", "design", "delegate", "review", "close"];
 const TIERS = ["fable", "heavy", "careful", "medium", "light"];
@@ -2283,155 +2404,6 @@ const sealJob = (prev, list) => {
   return isBusy ? prev : { ...prev, isSealed: true };
 };
 
-const BAND_H = 26;
-const BASELINE$2 = 17.5;
-const TITLE_X = 11;
-const TITLE_SIZE = 13;
-const TITLE_MIN = 64;
-const BOLD$7 = 1.06;
-const GAP$3 = 8;
-const PILL$1 = { y: 3, h: 20, padX: 9, size: 11 };
-const METER$2 = { h: 6, min: 36, max: 360 };
-const PERCENT_SIZE = 12.5;
-const MONO_EM$1 = 0.6;
-const CRAB$2 = { w: 24, y: 2, scale: 0.8 };
-const UNKNOWN$1 = "—";
-const pillRole = (view) => {
-  if (!view.isFinished)
-    return "run";
-  return view.failed ? "warn" : "ok";
-};
-const PILL_INK$1 = { run: "f-edit", ok: "s", warn: "f-warn", danger: "f-danger" };
-const pillSvg = ({ label, role, x, w }) => `<rect class="k" x="${x}" y="${PILL$1.y}" width="${w}" height="${PILL$1.h}" rx="${PILL$1.h / 2}"/>
-<text class="${PILL_INK$1[role]}" x="${x + w / 2}" y="${BASELINE$2 - 0.5}" text-anchor="middle" font-family="${FONT}" font-size="${PILL$1.size}" font-weight="600">${xml(label)}</text>`;
-const planOf$1 = (view, maxW) => {
-  const pillW = Math.ceil(textWidth(view.label, PILL$1.size) * BOLD$7 + PILL$1.padX * 2);
-  const pctW = percentText(view) === UNKNOWN$1 || view.isFinished ? 0 : Math.ceil(percentText(view).length * PERCENT_SIZE * MONO_EM$1);
-  const avail = maxW - TITLE_X - pillW - pctW - CRAB$2.w - GAP$3 * 4;
-  const natural = Math.ceil(textWidth(view.title, TITLE_SIZE) * BOLD$7);
-  if (avail - natural >= METER$2.min)
-    return { title: view.title, titleW: natural, meterW: Math.min(METER$2.max, avail - natural), pillW, pctW };
-  const titleW = Math.max(TITLE_MIN, avail - METER$2.min);
-  const meterW = avail - titleW;
-  const fits = meterW >= METER$2.min;
-  const room = fits ? titleW : Math.max(TITLE_MIN, avail + GAP$3);
-  const title = fitText(view.title, TITLE_SIZE * BOLD$7, room);
-  return { title, titleW: Math.min(room, Math.ceil(textWidth(title, TITLE_SIZE) * BOLD$7)), meterW: fits ? meterW : 0, pillW, pctW };
-};
-const bandCrab = (x, mood) => crab$4(x, CRAB$2.y, { costume: "other", look: HOME_LOOK, mood, scale: CRAB$2.scale });
-const bandSvg = (view, maxW, mood) => {
-  const plan = planOf$1(view, maxW);
-  const pillX = TITLE_X + plan.titleW + GAP$3;
-  const meterX = pillX + plan.pillW + GAP$3;
-  const pctX = meterX + (plan.meterW ? plan.meterW + GAP$3 : 0);
-  const crabX = pctX + (plan.pctW ? plan.pctW + GAP$3 : 0);
-  const width = Math.ceil(mood ? crabX + CRAB$2.w : crabX - GAP$3);
-  const body = [
-    `<text class="t" x="${TITLE_X}" y="${BASELINE$2}" font-family="${FONT}" font-size="${TITLE_SIZE}" font-weight="600">${xml(plan.title)}</text>`,
-    pillSvg({ label: view.label, role: pillRole(view), x: pillX, w: plan.pillW }),
-    plan.meterW ? meterSvg(view, { x: meterX, y: (BAND_H - METER$2.h) / 2, w: plan.meterW, h: METER$2.h }) : "",
-    plan.pctW ? `<text class="t" x="${pctX}" y="${BASELINE$2}" font-family="${MONO}" font-size="${PERCENT_SIZE}" font-weight="650">${xml(percentText(view))}</text>` : "",
-    mood ? bandCrab(crabX, mood) : ""
-  ];
-  return { source: paneSvg(width, BAND_H, body.join(`
-`)), width };
-};
-
-const SECOND$4 = 1000;
-const MINUTE$4 = 60 * SECOND$4;
-const HEARTBEAT_MS = 30 * SECOND$4;
-const SCAN_MS = 5 * SECOND$4;
-const STALE_MS = 2 * MINUTE$4;
-const KEY_PREFIX = "sessions/";
-const TITLE_MAX = 40;
-const SECRET_LIKE = /\b(?=[A-Za-z0-9_\-]*\d)(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{20,}\b/g;
-const MASK = "•••";
-const WRAPPED = /<([a-z][\w-]*)[^>]*>[\s\S]*?<\/\1>/gi;
-const TAG = /<\/?[a-z][\w-]*[^>]*>/gi;
-const STATES = ["working", "waiting", "idle"];
-const RANK = { waiting: 0, working: 1, idle: 2 };
-const keyOf = (id) => `${KEY_PREFIX}${id}`;
-const stateOf$1 = (self) => {
-  if (self.asks.length > 0)
-    return "waiting";
-  return self.isWorking ? "working" : "idle";
-};
-const titleOf = (text) => {
-  const said = text.replace(WRAPPED, " ").replace(TAG, " ");
-  const line = said.split(`
-`).map((part) => part.trim()).find(Boolean) ?? "";
-  return clip$2(line.replace(/\s+/g, " ").replace(SECRET_LIKE, MASK), TITLE_MAX);
-};
-const projectOf = (path) => path.replace(/\/+$/, "").split("/").at(-1) || path;
-const blankSelf = (at) => ({ id: "", project: "", title: "", isWorking: false, asks: [], since: at });
-const settle = (prev, next, at) => stateOf$1(prev) === stateOf$1(next) ? next : { ...next, since: at };
-const withAsk = (self, id) => self.asks.includes(id) ? self : { ...self, asks: [...self.asks, id] };
-const withoutAsk = (self, id) => self.asks.includes(id) ? { ...self, asks: self.asks.filter((ask) => ask !== id) } : self;
-const sharedOf = (list) => list.filter((a) => isRunning(a) && a.isMain !== true).map((a) => ({ id: a.id, name: lookOf(a).name, title: titleOf(a.description || a.type), startedAt: a.startedAt, costUsd: a.costUsd }));
-const beatOf = (self, at, agents = []) => ({
-  project: self.project,
-  title: self.title,
-  state: stateOf$1(self),
-  since: self.since,
-  at,
-  ...agents.length > 0 ? { agents } : {}
-});
-const bodyOf = (beat) => ({
-  project: beat.project,
-  title: beat.title,
-  state: beat.state,
-  since: beat.since,
-  ...beat.agents ? { agents: beat.agents.map(({ costUsd: _cost, ...who }) => who) } : {}
-});
-const isHeartbeat = (value) => {
-  if (typeof value !== "object" || value === null)
-    return false;
-  const v = value;
-  const isText = typeof v.project === "string" && typeof v.title === "string";
-  const isTime = Number.isFinite(v.since) && Number.isFinite(v.at);
-  return isText && isTime && STATES.includes(v.state);
-};
-const isShared = (value) => {
-  if (typeof value !== "object" || value === null)
-    return false;
-  const v = value;
-  return typeof v.id === "string" && typeof v.name === "string" && typeof v.title === "string" && Number.isFinite(v.startedAt);
-};
-const agentsIn = (value, now) => (Array.isArray(value) ? value.filter(isShared) : []).map((a) => ({
-  id: a.id,
-  name: a.name,
-  title: a.title,
-  minutes: Math.max(0, Math.floor((now - a.startedAt) / MINUTE$4)),
-  costUsd: Number.isFinite(a.costUsd) ? Number(a.costUsd) : 0
-}));
-const isStale = (beat, now) => now - beat.at > STALE_MS;
-function scanOf(entries, own, now) {
-  const chats = [];
-  const gone = [];
-  for (const [key, value] of entries) {
-    if (!key.startsWith(KEY_PREFIX) || key === own)
-      continue;
-    if (!isHeartbeat(value) || isStale(value, now)) {
-      gone.push(key);
-      continue;
-    }
-    const minutes = Math.max(0, Math.floor((now - value.since) / MINUTE$4));
-    const agents = agentsIn(value.agents, now);
-    chats.push({ id: key.slice(KEY_PREFIX.length), project: value.project, title: value.title, state: value.state, minutes, ...agents.length > 0 ? { agents } : {} });
-  }
-  chats.sort((a, b) => RANK[a.state] - RANK[b.state] || b.minutes - a.minutes || a.id.localeCompare(b.id));
-  return { chats, gone };
-}
-const waitingOf = (chats) => chats.filter((chat) => chat.state === "waiting");
-const crewedOf = (chats) => chats.filter((chat) => (chat.agents?.length ?? 0) > 0);
-const quietOf = (chats) => chats.filter((chat) => chat.state !== "waiting");
-const CHATS_MAX = 8;
-const CHAT_AGENTS_MAX = 6;
-function listedChats(chats) {
-  const listed = chats.slice(0, CHATS_MAX).map((chat) => chat.agents && chat.agents.length > CHAT_AGENTS_MAX ? { ...chat, agents: chat.agents.slice(0, CHAT_AGENTS_MAX) } : chat);
-  return { chats: listed, more: chats.length - listed.length };
-}
-
 function isSame(a, b) {
   if (Object.is(a, b))
     return true;
@@ -2611,7 +2583,7 @@ const CLASS = /\sclass="([^"]*)"/;
 const STYLE = /\sstyle="([^"]*)"/;
 const MIN_RATIO_STEP = 0.02;
 const RATIO_DIGITS = 3;
-const widthOf$2 = (tag) => Number(WIDTH.exec(tag)?.[1] ?? 0);
+const widthOf$1 = (tag) => Number(WIDTH.exec(tag)?.[1] ?? 0);
 function withClass(tag, name, extra = "") {
   const tagged = CLASS.test(tag) ? tag.replace(CLASS, (_, classes) => ` class="${classes} ${name}"`) : tag.replace(/\s*\/?>$/, ` class="${name}"$&`);
   return tagged.replace(/\s*\/?>$/, `${extra}$&`);
@@ -2623,8 +2595,8 @@ function slideFills(before, now) {
   let index = 0;
   return now.replace(FILL$1, (tag) => {
     const was = old[index++];
-    const from = was === undefined ? 0 : widthOf$2(was);
-    const to = widthOf$2(tag);
+    const from = was === undefined ? 0 : widthOf$1(was);
+    const to = widthOf$1(tag);
     if (from <= 0 || to <= 0 || Math.abs(from - to) / to < MIN_RATIO_STEP)
       return tag;
     const slide = `--m-from:${(from / to).toFixed(RATIO_DIGITS)}`;
@@ -2802,7 +2774,7 @@ const SEVEN_DAY = "seven_day";
 const SPAN_MS = { [FIVE_HOUR$1]: 5 * HOUR$2, [SEVEN_DAY]: 7 * DAY };
 const MIN_ELAPSED = 0.05;
 const MIN_PERCENT = 3;
-const FULL$2 = 100;
+const FULL$1 = 100;
 const TWO_DIGITS = 2;
 function runwayOf(limit, now) {
   const span = SPAN_MS[limit.kind];
@@ -2812,12 +2784,12 @@ function runwayOf(limit, now) {
   if (Number.isNaN(reset))
     return { kind: limit.kind, percent: limit.percentUsed, resetsAt: null, endsAt: null };
   const base = { kind: limit.kind, percent: limit.percentUsed, resetsAt: reset };
-  if (limit.percentUsed >= FULL$2)
+  if (limit.percentUsed >= FULL$1)
     return { ...base, endsAt: now };
   const elapsed = now - (reset - span);
   if (elapsed < span * MIN_ELAPSED || limit.percentUsed < MIN_PERCENT)
     return { ...base, endsAt: null };
-  const endsAt = now + elapsed * (FULL$2 - limit.percentUsed) / limit.percentUsed;
+  const endsAt = now + elapsed * (FULL$1 - limit.percentUsed) / limit.percentUsed;
   return { ...base, endsAt: endsAt < reset ? endsAt : null };
 }
 function whenText(at, now) {
@@ -2828,110 +2800,25 @@ function whenText(at, now) {
 }
 
 const CHIP_H = 28;
-const CHIP_GAP$1 = 0;
-const PAD$3 = 12;
-const GAP$2 = 6;
-const BASELINE$1 = 18.5;
-const LABEL_SIZE = 11.5;
-const VALUE_SIZE = 13;
-const BOLD$6 = 1.14;
-const VALUE_SLACK = 3;
-const METER$1 = { w: 34, h: 4 };
-const WARN_AT = 70;
-const DANGER_AT = 90;
-const FULL$1 = 100;
-const LABEL_SLACK = 1.08;
-const LETTERS = {
-  m: [".....", ".....", "XX.X.", "X.X.X", "X.X.X", "X.X.X", "X.X.X"],
-  o: [".....", ".....", ".XXX.", "X...X", "X...X", "X...X", ".XXX."],
-  d: ["....X", "....X", ".XXXX", "X...X", "X...X", "X...X", ".XXXX"],
-  z: [".....", ".....", "XXXXX", "...X.", "..X..", ".X...", "XXXXX"]
-};
-const PIXEL$1 = { pitch: 2.3, cell: 1.9, cols: 5, rows: 7, gap: 1 };
-const label = (cls, s) => ({
-  w: Math.ceil(textWidth(s, LABEL_SIZE) * LABEL_SLACK),
-  draw: (x) => `<text class="${cls}" x="${x}" y="${BASELINE$1}" font-family="${FONT}" font-size="${LABEL_SIZE}">${xml(s)}</text>`
-});
-const value = (cls, s, widest = s) => ({
-  w: Math.ceil(Math.max(textWidth(s, VALUE_SIZE), textWidth(widest, VALUE_SIZE)) * BOLD$6) + VALUE_SLACK,
-  draw: (x) => `<text class="${cls}" x="${x}" y="${BASELINE$1}" font-family="${FONT}" font-size="${VALUE_SIZE}" font-weight="600" style="font-variant-numeric:tabular-nums">${xml(s)}</text>`
-});
-const wordmark = (word) => {
-  const advance = (PIXEL$1.cols + PIXEL$1.gap) * PIXEL$1.pitch;
-  const top = (CHIP_H - PIXEL$1.rows * PIXEL$1.pitch) / 2 - 1;
-  return {
-    w: Math.ceil([...word].length * advance - PIXEL$1.gap * PIXEL$1.pitch),
-    draw: (x) => [...word].flatMap((ch, i) => (LETTERS[ch] ?? []).flatMap((row, r) => [...row].flatMap((cell, c) => cell === "X" ? [`<rect class="f-edit" x="${(x + i * advance + c * PIXEL$1.pitch).toFixed(1)}" y="${(top + r * PIXEL$1.pitch).toFixed(1)}" width="${PIXEL$1.cell}" height="${PIXEL$1.cell}" rx=".4"/>`] : []))).join("")
-  };
-};
-const meterTone = (percent) => {
-  if (percent >= DANGER_AT)
-    return "f-danger";
-  return percent >= WARN_AT ? "f-warn" : "s";
-};
-const meter = (percent) => ({
-  w: METER$1.w,
-  draw: (x) => {
-    const y = (CHIP_H - METER$1.h) / 2;
-    const filled = Math.max(METER$1.h, METER$1.w * Math.min(FULL$1, percent) / FULL$1);
-    const r = METER$1.h / 2;
-    return `<rect class="m" x="${x}" y="${y}" width="${METER$1.w}" height="${METER$1.h}" rx="${r}" opacity=".3"/><rect class="${meterTone(percent)}" x="${x}" y="${y}" width="${filled.toFixed(1)}" height="${METER$1.h}" rx="${r}"/>`;
-  }
-});
-const partsOf = (chip, note) => {
-  if (chip.isWordmark === true)
-    return [wordmark(chip.value)];
-  const ink = chip.tone === undefined ? "t" : `f-${chip.tone}`;
-  return [
-    ...chip.label === "" ? [] : [label("m", chip.label)],
-    value(ink, chip.value, chip.widest),
-    ...chip.meter === undefined ? [] : [meter(chip.meter)],
-    ...note === "" ? [] : [label(chip.tone === undefined ? "s" : ink, note)]
-  ];
-};
-const widthOf$1 = (parts) => Math.ceil(PAD$3 * 2 + parts.reduce((sum, part) => sum + part.w, 0) + GAP$2 * (parts.length - 1));
-const chipWidth$1 = (chip) => widthOf$1(partsOf(chip, chip.note ?? ""));
-function wordsThatFit(chip, maxW) {
-  const words = (chip.note ?? "").split(" ");
-  for (let n = words.length;n > 0; n--) {
-    const note = n === words.length ? words.join(" ") : `${words.slice(0, n).join(" ")}…`;
-    if (widthOf$1(partsOf(chip, note)) <= maxW)
-      return note;
-  }
-  return "";
-}
-function chipSvg(chip, maxW = Number.POSITIVE_INFINITY) {
-  const whole = chip.note ?? "";
-  const fitted = widthOf$1(partsOf(chip, whole)) <= maxW ? whole : chip.id === "plan" ? wordsThatFit(chip, maxW) : "";
-  const parts = partsOf(chip, fitted);
-  const width = widthOf$1(parts);
-  let x = PAD$3;
-  const drawn = parts.map((part) => {
-    const at = x;
-    x += part.w + GAP$2;
-    return part.draw(at);
-  });
-  const alt = [chip.label, chip.value, chip.note ?? ""].filter(Boolean).join(" ");
-  return { source: paneSvg(width, CHIP_H, drawn.join("")), width, alt };
-}
+const TYPE_PX = 14;
+const SLACK = 1.08;
+const BUTTON_PAD = 28;
+const FACT_GAP_CELLS = 2;
+const PX_PER_CELL = 8.8;
+const FACT_GAP = FACT_GAP_CELLS * PX_PER_CELL;
+const wordsW = (s) => Math.ceil(textWidth(s, TYPE_PX) * SLACK);
+const buttonW = (label) => wordsW(label) + BUTTON_PAD;
+const valueText = (chip) => [chip.value, chip.note ?? ""].filter(Boolean).join(" · ");
+const valueW = (chip) => Math.max(wordsW(valueText(chip)), wordsW(valueText({ ...chip, value: chip.widest ?? chip.value })));
+const chipWidth$1 = (chip) => buttonW(chip.label) + valueW(chip);
 
-const PLAN_MIN = 150;
-const PLAN_MAX = 340;
 const withoutNote = (slot) => {
   const { note: _dropped, ...chip } = slot.chip;
   return slot.isNoteKept === true ? slot : { ...slot, chip };
 };
-const drawingOf = (slot, maxW) => {
-  if (slot.art === undefined)
-    return chipSvg(slot.chip, maxW);
-  return slot.art[slot.tier ?? "full"];
-};
-const fitW = (slot) => {
-  if (slot.art !== undefined)
-    return drawingOf(slot, 0).width;
-  return slot.chip.id === "plan" ? PLAN_MIN : chipWidth$1(slot.chip);
-};
-const rowW = (row) => row.reduce((sum, slot) => sum + fitW(slot), 0) + CHIP_GAP$1 * Math.max(0, row.length - 1);
+const drawingOf = (slot) => slot.art?.[slot.tier ?? "full"];
+const fitW = (slot) => drawingOf(slot)?.width ?? (slot.chip.value === "" ? buttonW(slot.chip.label) : chipWidth$1(slot.chip));
+const rowW = (row) => row.reduce((sum, slot) => sum + fitW(slot), 0) + FACT_GAP * Math.max(0, row.length - 1);
 function trimmed(slots, width) {
   let row = rowW(slots) > width ? slots.map(withoutNote) : [...slots];
   while (rowW(row) > width && row.some((slot) => slot.rank > 0)) {
@@ -2954,10 +2841,115 @@ function withTeam(slots, width) {
   const [row, tier] = hit;
   return slots.flatMap((slot) => slot === team ? [{ ...team, tier }] : row.filter((kept) => kept.chip.id === slot.chip.id));
 }
-function fitRow(slots, width) {
-  const row = withTeam(slots, width);
-  const left = Math.max(0, width - rowW(row));
-  return row.map((slot) => ({ slot, maxW: slot.chip.id === "plan" ? Math.min(PLAN_MAX, PLAN_MIN + left) : Number.POSITIVE_INFINITY }));
+const fitRow = (slots, width) => withTeam(slots, width);
+
+const PANEL = "modz";
+function planWords(steps) {
+  if (steps.length === 0)
+    return null;
+  const live = steps.findIndex((step) => step.status === "in_progress");
+  const index = live === -1 ? steps.findIndex((step) => step.status !== "completed") : live;
+  const current = steps[index];
+  if (current === undefined)
+    return { at: t().stripPlanDone(steps.length), subject: "" };
+  return { at: t().stripPlanAt(index + 1, steps.length), subject: current.subject };
+}
+const INK = { ok: "success", warn: "warning", danger: "error" };
+const cellsOf = (px) => Math.ceil(px / PX_PER_CELL);
+function factOf(ui, slot) {
+  const { Box, Button, Svg, Text } = ui;
+  const { id, label, tone } = slot.chip;
+  const drawing = drawingOf(slot);
+  if (drawing !== undefined) {
+    return h(Box, {
+      key: `savvy-chip-${id}`,
+      flexShrink: 0
+    }, h(Svg, {
+      key: `savvy-chip-pic-${id}`,
+      source: drawing.source,
+      alt: drawing.alt,
+      width: drawing.width,
+      height: CHIP_H
+    }), h(Box, {
+      position: "absolute",
+      top: 0,
+      bottom: 0,
+      left: 0,
+      right: 0,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center"
+    }, h(Button, {
+      key: `savvy-chip-press-${id}`,
+      label: BLANK$1.repeat(TEAM_CELLS),
+      plain: true,
+      onPress: slot.press
+    })));
+  }
+  return h(Box, {
+    key: `savvy-chip-${id}`,
+    flexDirection: "row",
+    alignItems: "center",
+    flexShrink: 0
+  }, h(Button, {
+    key: `savvy-chip-press-${id}`,
+    label,
+    plain: true,
+    dimColor: true,
+    onPress: slot.press
+  }), h(Box, {
+    minWidth: cellsOf(valueW(slot.chip)),
+    flexShrink: 0
+  }, h(Text, {
+    tabular: true,
+    ...tone === undefined ? {} : { color: INK[tone] }
+  }, valueText(slot.chip))));
+}
+const BLANK$1 = "ㅤ";
+const TEAM_CELLS = 3;
+function planLine(ui, steps, onPress) {
+  const plan = planWords(steps);
+  if (plan === null)
+    return null;
+  const { Box, Button, Text } = ui;
+  return h(Box, {
+    key: "savvy-plan",
+    flexDirection: "row",
+    alignItems: "center"
+  }, h(Button, {
+    key: "savvy-chip-press-plan",
+    label: t().stripPlan,
+    plain: true,
+    dimColor: true,
+    onPress
+  }), h(Box, {
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0
+  }, h(Text, null, h(Text, {
+    weight: "semibold",
+    ...plan.subject === "" ? { color: INK.ok } : {}
+  }, plan.at), plan.subject === "" ? "" : ` · ${plan.subject}`)));
+}
+function factsRow(ui, row) {
+  const { Box, Button } = ui;
+  const panel = row.find((slot) => slot.chip.id === PANEL);
+  const left = row.filter((slot) => slot !== panel && slot.art === undefined);
+  const right = row.filter((slot) => slot.art !== undefined);
+  return h(Box, {
+    key: "savvy-facts",
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: FACT_GAP_CELLS
+  }, left.map((slot) => factOf(ui, slot)), h(Box, {
+    key: "savvy-facts-spring",
+    flexGrow: 1
+  }), right.map((slot) => factOf(ui, slot)), panel === undefined ? null : h(Button, {
+    key: "savvy-panel",
+    label: panel.chip.label,
+    plain: true,
+    onPress: panel.press
+  }));
 }
 
 const HISTORY_MAX = 150;
@@ -3043,11 +3035,11 @@ const rnd = (i, salt) => {
 };
 const px = (cls, box) => `<rect class="${cls}" x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}"/>`;
 const THINGS = [
-  { isFront: true, isSwaying: true, draw: () => px("tuft", [-3, -4, 1.5, 4]) + px("tuft", [0, -6, 1.5, 6]) + px("tuft", [3, -3, 1.5, 3]) },
+  { isFront: true, draw: () => px("tuft", [-3, -4, 1.5, 4]) + px("tuft", [0, -6, 1.5, 6]) + px("tuft", [3, -3, 1.5, 3]) },
   { draw: () => px("rock", [-4, -3, 8, 3]) + px("rock", [-2, -5, 4, 2]) },
-  { isSwaying: true, draw: (i) => px("tuft", [0, -7, 1.2, 7]) + px(i % 2 === 0 ? "f-plan" : "f-warn", [-1.4, -10, 4, 3.4]) },
+  { draw: (i) => px("tuft", [0, -7, 1.2, 7]) + px(i % 2 === 0 ? "f-plan" : "f-warn", [-1.4, -10, 4, 3.4]) },
   { draw: () => px("stem", [-1, -4, 2, 4]) + px("f-danger", [-3.5, -7, 7, 3]) + px("f-danger", [-2, -8.5, 4, 1.5]) },
-  { isFront: true, isSwaying: true, draw: () => px("tuft", [-2, -3, 1.5, 3]) + px("tuft", [1, -5, 1.5, 5]) },
+  { isFront: true, draw: () => px("tuft", [-2, -3, 1.5, 3]) + px("tuft", [1, -5, 1.5, 5]) },
   { draw: () => px("tuft", [-6, -5, 12, 5]) + px("tuft", [-4, -8, 8, 3]) }
 ];
 const SPACING = 54;
@@ -3059,7 +3051,7 @@ function decorOf(width) {
     const thing = THINGS[(i * 5 + Math.floor(rnd(i, 2) * 2)) % THINGS.length];
     if (thing === undefined)
       continue;
-    const inner = thing.isSwaying === true ? `<g class="sway" style="animation-delay:-${(rnd(i, 3) * 4).toFixed(1)}s">${thing.draw(i)}</g>` : thing.draw(i);
+    const inner = thing.draw(i);
     layers[thing.isFront === true ? "front" : "back"] += `<g transform="translate(${x.toFixed(1)},${(groundY(x) + 0.5).toFixed(1)})" shape-rendering="crispEdges">${inner}</g>`;
   }
   return layers;
@@ -3067,15 +3059,15 @@ function decorOf(width) {
 const STARS = 16;
 const stars = (width) => Array.from({ length: STARS }, (_, i) => {
   const size = rnd(i, 6) > 0.7 ? 1.8 : 1.2;
-  return `<rect class="star tw${i % 3}" x="${(16 + rnd(i, 4) * (width - 32)).toFixed(1)}" y="${(5 + rnd(i, 5) * 30).toFixed(1)}" width="${size}" height="${size}"/>`;
+  return `<rect class="star" x="${(16 + rnd(i, 4) * (width - 32)).toFixed(1)}" y="${(5 + rnd(i, 5) * 30).toFixed(1)}" width="${size}" height="${size}"/>`;
 }).join("");
-const cloud = (x, y, cls) => `<g class="${cls}"><g transform="translate(${x},${y})" shape-rendering="crispEdges">${px("cloud", [0, 4, 26, 5])}${px("cloud", [5, 0, 12, 5])}${px("cloud", [15, 2, 7, 3])}</g></g>`;
+const cloud = (x, y) => `<g><g transform="translate(${x},${y})" shape-rendering="crispEdges">${px("cloud", [0, 4, 26, 5])}${px("cloud", [5, 0, 12, 5])}${px("cloud", [15, 2, 7, 3])}</g></g>`;
 const SUN = "#F5C542";
 const LOW_SUN = "#F08A4B";
 const MOON = "#E8E6DA";
-const glow = (x, y, r, color) => `<circle class="halo" cx="${x.toFixed(1)}" cy="${y}" r="${r}" fill="url(#glow)" color="${color}"/>`;
+const glow = (x, y, r, color) => `<circle cx="${x.toFixed(1)}" cy="${y}" r="${r}" fill="url(#glow)" color="${color}"/>`;
 const sun = (x, y, r, color) => `${glow(x, y, r * 3.2, color)}<circle cx="${x.toFixed(1)}" cy="${y}" r="${r}" fill="${color}" opacity=".92"/>`;
-const bird = (x, y, cls) => `<g class="${cls}"><path class="bird" d="M${x} ${y}l3.5 2.2 3.5-2.2" fill="none" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+const bird = (x, y) => `<g><path class="bird" d="M${x} ${y}l3.5 2.2 3.5-2.2" fill="none" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
 const ARC = { side: 56, low: BASE - 25, high: 16 };
 const arcAt = (at, width) => ({
   x: ARC.side + at * (width - 2 * ARC.side),
@@ -3086,7 +3078,7 @@ const CLOUDS = {
   low: [[0.45, 10], [0.8, 20]],
   dull: [[0.06, 7], [0.22, 14], [0.38, 5], [0.54, 13], [0.7, 6], [0.86, 15]]
 };
-const cloudsAt = (places, width) => places.map(([at, y], i) => cloud(width * at, y, i % 2 === 0 ? "drift" : "drift drift2")).join("");
+const cloudsAt = (places, width) => places.map(([at, y], i) => cloud(width * at, y)).join("");
 const isDullOf = (weather) => weather !== undefined && weather !== "clear" && weather !== "cloudy";
 function heavens(sky, width) {
   const { x, y } = arcAt(sky.at, width);
@@ -3094,13 +3086,12 @@ function heavens(sky, width) {
   const isDull = isDullOf(sky.weather);
   const moon = `${glow(x, y, 20, MOON)}<path fill="${MOON}" transform="translate(${x.toFixed(1)},${y})" d="M0-7a7 7 0 1 0 7 7 5.4 5.4 0 0 1-7-7z"/>`;
   const light = isNight ? moon : sky.phase === "day" ? sun(x, y, 6, SUN) : sun(x, y, 9, LOW_SUN);
-  const fall = `<line class="shoot" x1="${(width * 0.62).toFixed(0)}" y1="8" x2="${(width * 0.62 + 16).toFixed(0)}" y2="2" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>`;
   const fair = isNight ? [] : sky.phase === "day" ? CLOUDS.day : CLOUDS.low;
   const clouds = sky.weather === "clear" ? "" : cloudsAt(isDull ? CLOUDS.dull : fair, width);
   if (isDull)
     return `<g opacity=".35">${light}</g><rect class="veil" width="${width}" height="${SCENE_H}"/>${clouds}`;
-  const birds = sky.phase === "day" ? `${bird(width * 0.46, 22, "drift drift2")}${bird(width * 0.46 + 12, 17, "drift drift2")}` : "";
-  return (isNight ? stars(width) + fall : "") + light + clouds + birds;
+  const birds = sky.phase === "day" ? `${bird(width * 0.46, 22)}${bird(width * 0.46 + 12, 17)}` : "";
+  return (isNight ? stars(width) : "") + light + clouds + birds;
 }
 const FALLS = {
   rain: { cls: "drop", every: 13, seconds: 0.7 },
@@ -3147,7 +3138,6 @@ const specks = (width) => Array.from({ length: SPECKS }, (_, i) => {
   const x = 10 + rnd(i, 10) * (width - 20);
   return `<rect class="speck" x="${x.toFixed(1)}" y="${(groundY(x) + 4 + rnd(i, 11) * 9).toFixed(1)}" width="1.6" height="1.6"/>`;
 }).join("");
-const fireflies = (width) => [0.24, 0.58, 0.83].map((at, i) => `<circle class="fly fly${i}" cx="${(width * at).toFixed(0)}" cy="${(groundY(width * at) - 12).toFixed(1)}" r="1.3" fill="#F5E07A"/>`).join("");
 function landOf(width, sky) {
   const { phase } = sky;
   const under = (y) => `${curve(y, 0, width)}L${width} ${SCENE_H}L0 ${SCENE_H}Z`;
@@ -3156,7 +3146,7 @@ function landOf(width, sky) {
   const decor = decorOf(width);
   const air = `<g mask="url(#skm)"><rect class="sky" width="${width}" height="${SCENE_H}" fill="url(#skc)"/>${heavens(sky, width)}<path class="hill" d="${under(farY)}"/><path class="hill2" d="${under(hillY)}"/>${pines(width)}</g>`;
   const ground = `<path d="${under(groundY)}" fill="url(#sof)"/>${specks(width)}<path class="turf" d="${curve(groundY, 0, width)}" fill="none" stroke-width="1.5" stroke-linecap="round"/>`;
-  return { open: `${landCss(phase)}${defs}<g clip-path="url(#win)">${air}${ground}`, back: decor.back, front: decor.front + (phase === "night" && !isDullOf(sky.weather) ? fireflies(width) : "") + (sky.weather === "fog" ? fog(width) : "") + falling(sky.weather, width), close: "</g>" };
+  return { open: `${landCss(phase)}${defs}<g clip-path="url(#win)">${air}${ground}`, back: decor.back, front: decor.front + (sky.weather === "fog" ? fog(width) : "") + falling(sky.weather, width), close: "</g>" };
 }
 
 const SECOND$3 = 1000;
@@ -3376,12 +3366,6 @@ function mateSvg(m) {
   return { svg: figure + (talk.said === null ? "" : mateBubble(talk.said, m)), alt: [state, said].filter(Boolean).join(" · ") };
 }
 
-const STROLL_S = 24;
-const WALKS = [
-  [12, 32],
-  [58, 78]
-];
-const STEPS$1 = 10;
 const SAMPLES = 8;
 const eased = (f) => f * f * (3 - 2 * f);
 const wayFrames = (way) => Array.from({ length: SAMPLES + 1 }, (_, k) => {
@@ -3394,17 +3378,6 @@ const walkInCss = (fromX, home) => {
   const seconds = Math.min(WALK_S.max, WALK_S.min + Math.abs(home - fromX) * WALK_S.perPx);
   return `<style>.walkin{animation:walkin ${seconds.toFixed(2)}s linear both}@keyframes walkin{${wayFrames({ fromX, toX: home, home, t0: 0, t1: 100 })}}</style>`;
 };
-const strollCss = (home, distance) => {
-  const [out, back] = WALKS;
-  if (out === undefined || back === undefined)
-    return "";
-  const far = home + distance;
-  return `<style>@keyframes amble{${wayFrames({ fromX: home, toX: far, home, t0: out[0], t1: out[1] })}${wayFrames({ fromX: far, toX: home, home, t0: back[0], t1: back[1] })}}</style>`;
-};
-const legFrames = (isFirstPair) => WALKS.flatMap(([from, to]) => Array.from({ length: STEPS$1 + 1 }, (_, k) => {
-  const isUp = k < STEPS$1 && k % 2 === 0 === isFirstPair;
-  return `${(from + (to - from) * k / STEPS$1).toFixed(1)}%{transform:translateY(${isUp ? -1 : 0}px)}`;
-})).join("");
 const SCENE_CSS = `<style>
 .br{animation:br 2.8s ease-in-out infinite}.sl{animation:br 4.6s ease-in-out infinite}
 @keyframes br{50%{transform:translateY(-1.5px)}}
@@ -3423,28 +3396,12 @@ const SCENE_CSS = `<style>
 .chk{stroke-dasharray:14;animation:chk .7s cubic-bezier(.2,.8,.2,1) both}@keyframes chk{from{stroke-dashoffset:14}}
 .zz{animation:zz 3.4s ease-in infinite}.zz2{animation-delay:-1.7s}
 @keyframes zz{0%{transform:translate(0,2px);opacity:0}25%{opacity:.9}100%{transform:translate(5px,-8px);opacity:0}}
-.amble{animation:amble ${STROLL_S}s linear infinite}
-.sway{transform-box:fill-box;transform-origin:50% 100%;animation:sway 4s ease-in-out infinite}
-@keyframes sway{0%,100%{transform:skewX(-5deg)}50%{transform:skewX(6deg)}}
-.drift{animation:drift 46s ease-in-out infinite alternate}.drift2{animation-duration:64s;animation-delay:-20s}
-@keyframes drift{to{transform:translateX(18px)}}
-.shoot{animation:shoot 13s ease-in infinite}
-@keyframes shoot{0%,90%{opacity:0;transform:translate(0,0)}92%{opacity:.9}100%{opacity:0;transform:translate(-70px,26px)}}
-.halo{transform-box:fill-box;transform-origin:center;animation:halo 6s ease-in-out infinite}
-@keyframes halo{50%{transform:scale(1.12);opacity:.75}}
-.tw0,.tw1,.tw2{animation:tw 4.2s ease-in-out infinite}.tw1{animation-delay:-1.4s}.tw2{animation-delay:-2.8s;animation-duration:5.6s}
-@keyframes tw{0%,100%{opacity:.9}50%{opacity:.25}}
-.fly{animation:fly 9s ease-in-out infinite}.fly1{animation-delay:-3s;animation-duration:11s}.fly2{animation-delay:-6s;animation-duration:13s}
-@keyframes fly{0%,100%{transform:translate(0,0);opacity:0}20%{opacity:.9}50%{transform:translate(14px,-9px);opacity:.3}75%{transform:translate(26px,-3px);opacity:.9}}
 .drop{animation:drop .7s linear infinite}.flake{animation:flake 4.5s linear infinite}
 @keyframes drop{from{transform:translate(4px,-14px);opacity:0}20%,80%{opacity:.8}to{transform:translate(-4px,14px);opacity:0}}
 @keyframes flake{from{transform:translate(-3px,-12px);opacity:0}20%,80%{opacity:.9}to{transform:translate(4px,12px);opacity:0}}
 .bolt{animation:bolt 11s steps(1) infinite}@keyframes bolt{0%,100%{opacity:0}90%{opacity:.16}91%{opacity:0}93%{opacity:.1}94%{opacity:0}}
 .wave{transform-box:fill-box;transform-origin:0 50%;animation:wave 2.4s ease-in-out infinite}
 @keyframes wave{50%{transform:skewY(-9deg) scaleX(.88)}}
-.amble .la{animation:la ${STROLL_S}s steps(1) infinite}.amble .lb{animation:lb ${STROLL_S}s steps(1) infinite}
-@keyframes la{0%{transform:translateY(0)}${legFrames(true)}}
-@keyframes lb{0%{transform:translateY(0)}${legFrames(false)}}
 </style>`;
 
 const PAD$1 = 14;
@@ -3453,7 +3410,6 @@ const PATH_LIFT = 8;
 const GRID$1 = { w: 30, feet: 26 };
 const LEAD_SCALE = 1.3;
 const LEAD_W = GRID$1.w * LEAD_SCALE;
-const AMBLE_MAX = 240;
 const STONES_MAX = 24;
 const PIPS = { shown: 4, size: 3, step: 4.5, y: 6.5 };
 const SCHEME = "<style>:root{color-scheme:light dark}</style>";
@@ -3519,13 +3475,12 @@ const IS_BUSY = { read: false, run: true, edit: true, agent: false, other: false
 function leadOf(spec, isWalkingIn) {
   const main = spec.crew.find((a) => a.isMain === true);
   if (main === undefined) {
-    const isAwake = spec.mood === "happy" || spec.mood === "worried";
     const body = crab$4(0, -GRID$1.feet * LEAD_SCALE, { costume: "other", look: HOME_LOOK, mood: spec.mood, isWalking: isWalkingIn, scale: LEAD_SCALE });
-    return { body, extra: RESTING[spec.mood], title: `${t().mainName} · ${t().stripResting[spec.mood]}`, breath: spec.mood === "sleeping" ? "sl" : "br", canAmble: isAwake && spec.steps.length === 0 };
+    return { body, extra: RESTING[spec.mood], title: `${t().mainName} · ${t().stripResting[spec.mood]}`, breath: spec.mood === "sleeping" ? "sl" : "br" };
   }
   const kind = kindOf(main.lastTool ?? "");
   const body = crab$4(0, -GRID$1.feet * LEAD_SCALE, { costume: costumeOf(main), look: lookOf(main), isWalking: IS_BUSY[kind] || isWalkingIn, scale: LEAD_SCALE });
-  return { body, extra: bubble(THOUGHT[kind]), title: `${t().mainName} · ${main.lastPlain || t().stripDoing[kind]}`, breath: IS_BUSY[kind] ? "" : "br", canAmble: false };
+  return { body, extra: bubble(THOUGHT[kind]), title: `${t().mainName} · ${main.lastPlain || t().stripDoing[kind]}`, breath: IS_BUSY[kind] ? "" : "br" };
 }
 const TIP = { h: 18, size: 10.5, pad: 7, max: 40, gap: 6 };
 const tip = (text, at) => {
@@ -3535,13 +3490,6 @@ const tip = (text, at) => {
 };
 const standing = (x, w, body) => `<g transform="translate(${(x - w / 2).toFixed(1)},${(groundY(x) + 1).toFixed(1)})">${body}</g>`;
 const OWN_FROM = 22;
-const strollOf = (spec, lay, mate) => {
-  const isTalking = spec.talk !== undefined && (spec.talk.said !== null || spec.talk.mine !== null);
-  if (isTalking)
-    return 0;
-  const reach = mate === undefined ? lay.x1 - lay.x0 : mate - MATE_W - LEAD_W - lay.stand;
-  return Math.min(AMBLE_MAX, reach);
-};
 function leadSvg(spec, lay, mate) {
   const isWalkingIn = spec.from !== undefined && Math.round(spec.from) !== lay.stand;
   const lead = leadOf(spec, isWalkingIn);
@@ -3551,10 +3499,7 @@ function leadSvg(spec, lay, mate) {
   const room = ownRoom({ from: lay.stand - LEAD_W / 2 + OWN_FROM, mate, width: spec.width });
   const own = mine === null ? "" : ownBubble(mine, { from: OWN_FROM, top: -GRID$1.feet * LEAD_SCALE, maxW: room });
   const who = `<g class="who"><g class="lift"><g class="${lead.breath}">${lead.body}</g>${lead.extra}${own}</g>${said}</g>`;
-  const distance = strollOf(spec, lay, mate);
-  const stroll = lead.canAmble && distance > 0 ? strollCss(lay.stand, distance) : "";
-  const amble = stroll === "" ? who : `${stroll}<g class="amble">${who}</g>`;
-  const walk = isWalkingIn && spec.from !== undefined ? `${walkInCss(spec.from, lay.stand)}<g class="walkin">${amble}</g>` : amble;
+  const walk = isWalkingIn && spec.from !== undefined ? `${walkInCss(spec.from, lay.stand)}<g class="walkin">${who}</g>` : who;
   return standing(lay.stand, LEAD_W, walk);
 }
 function sceneSvg(spec) {
@@ -3647,13 +3592,14 @@ function placeOfZone(zoneTab, zone) {
   return { lat: degrees(latSign, latDeg, latMin, latSec), lon: degrees(lonSign, lonDeg, lonMin, lonSec) };
 }
 
-const PX_PER_COL$2 = 8.8;
+const PX_PER_COL$1 = PX_PER_CELL;
 const DEFAULT_COLS$2 = 100;
 const FULL = 100;
+const WARN_AT = 70;
+const DANGER_AT = 90;
 const PLAN_PANE = "plan";
 const USAGE_PANE = "usage";
 const TEAM_PANE = "transceiver";
-const HUB_CHIP = "modz";
 const COMMAND = { [PLAN_PANE]: { command: "steps" }, [USAGE_PANE]: { command: "hud", args: "full" }, [TEAM_PANE]: { command: "transceiver" } };
 const TEAM_RANK = 5;
 const stepsFrom = (value) => Array.isArray(value) ? value.flatMap((one) => {
@@ -3690,29 +3636,24 @@ async function factsOf(io) {
   };
 }
 const busyOf = (tally, now) => tally.busyMs + (tally.turnAt ? Math.max(0, now - tally.turnAt) : 0);
-function planSlot(facts, presses) {
-  if (facts.steps.length === 0)
-    return [];
-  const total = facts.steps.length;
-  const at = facts.steps.findIndex((step) => step.status === "in_progress");
-  const index = at === -1 ? facts.steps.findIndex((step) => step.status !== "completed") : at;
-  const current = facts.steps[index];
-  const base = { id: "plan", label: t().stripPlan, value: `${current === undefined ? total : index + 1}/${total}`, widest: `${total}/${total}` };
-  const chip = current === undefined ? { ...base, note: t().stripPlanDone, tone: "ok" } : { ...base, note: current.subject };
-  return [{ chip, rank: 0, isNoteKept: true, press: presses.open(PLAN_PANE) }];
-}
+const limitTone = (run) => {
+  if (run.percent >= DANGER_AT)
+    return "danger";
+  return run.percent >= WARN_AT || run.endsAt !== null ? "warn" : undefined;
+};
 function limitSlot(run, facts, presses) {
   const isWeek = run.kind === SEVEN_DAY;
-  const base = { id: run.kind, label: isWeek ? t().stripWeek : t().stripFive, value: t().pct(Math.round(run.percent)), widest: widest().percent, meter: run.percent };
-  const rank = isWeek ? 2 : 5;
+  const tone = limitTone(run);
+  const base = { id: run.kind, label: isWeek ? t().stripWeek : t().stripFive, value: t().stripUsed(Math.round(run.percent)), widest: t().stripUsed(FULL), ...tone === undefined ? {} : { tone } };
+  const rank = isWeek ? 1 : TEAM_RANK;
   const press = presses.open(USAGE_PANE);
   if (run.percent >= FULL)
-    return { chip: { ...base, note: t().stripFull, tone: "danger" }, rank, isNoteKept: true, press };
+    return { chip: { ...base, note: t().stripFull }, rank, isNoteKept: true, press };
   if (run.endsAt === null)
     return { chip: base, rank, press };
-  return { chip: { ...base, note: t().stripRunsOut(whenText(run.endsAt, facts.now)), tone: "warn" }, rank, isNoteKept: true, press };
+  return { chip: { ...base, note: t().stripRunsOut(whenText(run.endsAt, facts.now)) }, rank, isNoteKept: true, press };
 }
-const widest = () => ({ cost: fmtCost(8888.8), tokens: fmtTokens(888800000), time: spanText(3599000), percent: t().pct(100) });
+const widest = () => ({ cost: fmtCost(8888.8), tokens: fmtTokens(888800000), time: spanText(3599000) });
 function slotsOf(facts, presses) {
   const helpers = facts.crew.filter((a) => a.isMain !== true).length;
   const { tally: counted } = facts;
@@ -3720,13 +3661,12 @@ function slotsOf(facts, presses) {
   const windows = [SEVEN_DAY, FIVE_HOUR$1].flatMap((kind) => facts.limits.find((run) => run.kind === kind) ?? []);
   const room = widest();
   return [
-    ...planSlot(facts, presses),
-    { chip: { id: "cost", label: t().stripCost, value: fmtCost(facts.cost), widest: room.cost }, rank: 1, press: usage },
-    { chip: { id: "tokens", label: t().stripTokens, value: fmtTokens(counted.tokens), widest: room.tokens }, rank: 3, press: usage },
-    { chip: { id: "time", label: t().stripTime, value: spanText(busyOf(counted, facts.now)), widest: room.time, ...helpers > 0 ? { note: t().crewAtWork(helpers) } : {} }, rank: 4, press: presses.onAgents },
     ...windows.map((run) => limitSlot(run, facts, presses)),
+    { chip: { id: "cost", label: t().stripCost, value: fmtCost(facts.cost), widest: room.cost }, rank: 2, press: usage },
+    { chip: { id: "time", label: t().stripTime, value: spanText(busyOf(counted, facts.now)), widest: room.time, ...helpers > 0 ? { note: t().stripHelpers(helpers) } : {} }, rank: 3, press: presses.onAgents },
+    { chip: { id: "tokens", label: t().stripTokens, value: fmtTokens(counted.tokens), widest: room.tokens }, rank: 4, press: usage },
     ...facts.team === null ? [] : [{ chip: { id: "team", label: "", value: "" }, rank: TEAM_RANK, press: presses.open(TEAM_PANE), art: teamArt(facts.team, facts.now) }],
-    ...presses.onHub === null ? [] : [{ chip: { id: HUB_CHIP, label: "", value: "modz", isWordmark: true }, rank: 0, press: presses.onHub }]
+    ...presses.onHub === null ? [] : [{ chip: { id: PANEL, label: t().stripPanel, value: "" }, rank: 0, press: presses.onHub }]
   ];
 }
 const worked = new Map;
@@ -3755,7 +3695,7 @@ function walkFrom(x, now) {
   return now - stood.at < WALK_MS ? stood.from : undefined;
 }
 function pressesOf(io, facts) {
-  const failed = (cause) => io.log(`a strip chip could not open its pane: ${String(cause)}`);
+  const failed = (cause) => io.log(`a strip fact could not open its pane: ${String(cause)}`);
   const viaHub = (pane) => async () => io.home(pane === undefined ? { at: await io.now() } : { at: await io.now(), pane }).catch(failed);
   const viaCommand = (pane) => () => {
     const command = COMMAND[pane];
@@ -3764,55 +3704,15 @@ function pressesOf(io, facts) {
   return { open: facts.isHubOn ? viaHub : viaCommand, onAgents: io.onAgents, onHub: facts.isHubOn ? viaHub() : null };
 }
 function stripText(facts) {
-  const done = facts.steps.filter((step) => step.status === "completed").length;
+  const plan = planWords(facts.steps);
   const week = facts.limits.find((run) => run.kind === SEVEN_DAY);
   return [
-    facts.steps.length === 0 ? "" : `${t().stripPlan} ${done}/${facts.steps.length}`,
+    plan === null ? "" : `${t().stripPlan}: ${plan.at}`,
     `${t().stripCost} ${fmtCost(facts.cost)}`,
     `${t().stripTokens} ${fmtTokens(facts.tally.tokens)}`,
     `${t().stripTime} ${spanText(busyOf(facts.tally, facts.now))}`,
-    week === undefined ? "" : `${t().stripWeek} ${t().pct(Math.round(week.percent))}`
+    week === undefined ? "" : `${t().stripWeek} ${t().stripUsed(Math.round(week.percent))}`
   ].filter(Boolean).join(" · ");
-}
-const BLANK$1 = "ㅤ";
-const WORDMARK_CELLS = 4;
-const FACT_CELLS = 3;
-const pressCells = (chip) => chip.isWordmark === true ? WORDMARK_CELLS : FACT_CELLS;
-function chipPress(ui, slot, maxW) {
-  const { Box, Button, Svg } = ui;
-  const drawing = drawingOf(slot, maxW);
-  const { id } = slot.chip;
-  return h(Box, {
-    key: `savvy-chip-${id}`,
-    flexShrink: 0,
-    alignSelf: "flex-start"
-  }, h(Svg, {
-    key: `savvy-chip-pic-${id}`,
-    source: drawing.source,
-    alt: drawing.alt,
-    width: drawing.width,
-    height: CHIP_H
-  }), h(Box, {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center"
-  }, h(Button, {
-    key: `savvy-chip-press-${id}`,
-    label: BLANK$1.repeat(pressCells(slot.chip)),
-    plain: true,
-    onPress: slot.press
-  })));
-}
-function springAt(row, hasHub) {
-  const team = row.findIndex(({ slot }) => slot.art !== undefined);
-  if (team > 0)
-    return team;
-  return hasHub ? row.length : row.length - 1;
 }
 async function sayShown(io, roomId) {
   const said = await io.teamShown.read().catch(() => {
@@ -3834,7 +3734,7 @@ async function stripOf(io, ui, site) {
     }, stripText(facts));
   }
   const { Box, Svg } = ui;
-  const width = Math.floor((site.cols || DEFAULT_COLS$2) * PX_PER_COL$2);
+  const width = Math.floor((site.cols || DEFAULT_COLS$2) * PX_PER_COL$1);
   const from = facts.steps.length === 0 ? undefined : walkFrom(layoutOf$1({ width, steps: facts.steps }).stand, facts.now);
   const sky = { ...skyOf(facts.now, await io.place().catch(() => {
     return;
@@ -3843,15 +3743,9 @@ async function stripOf(io, ui, site) {
   }) };
   const talk = facts.team === null ? {} : { talk: talkOf(facts.team, facts.now) };
   const scene = sceneSvg({ width, crew: facts.crew.filter((a) => a.isMain === true), mood: facts.mood, steps: facts.steps, sky, ...from === undefined ? {} : { from }, ...talk });
-  const fitted = fitRow(slotsOf(facts, pressesOf(io, facts)), width);
-  const hub = fitted.find(({ slot }) => slot.chip.id === HUB_CHIP);
-  const row = fitted.filter((one) => one !== hub);
-  await sayShown(io, facts.team !== null && row.some(({ slot }) => slot.art !== undefined) ? facts.team.roomId : null);
-  const at = springAt(row, hub !== undefined);
-  const chips = row.flatMap(({ slot, maxW }, i) => [...i > 0 && i === at ? [h(Box, {
-    key: "savvy-chip-spring",
-    flexGrow: 1
-  })] : [], chipPress(ui, slot, maxW)]);
+  const presses = pressesOf(io, facts);
+  const row = fitRow(slotsOf(facts, presses), width - FACT_GAP);
+  await sayShown(io, facts.team !== null && row.some((slot) => slot.art !== undefined) ? facts.team.roomId : null);
   return h(Box, {
     key: "savvy-strip",
     flexDirection: "column"
@@ -3862,20 +3756,7 @@ async function stripOf(io, ui, site) {
     width,
     height: SCENE_H,
     isInteractive: true
-  }), h(Box, {
-    key: "savvy-chips",
-    flexDirection: "row"
-  }, h(Box, {
-    key: "savvy-chips-fit",
-    flexDirection: "row",
-    flexGrow: 1,
-    flexShrink: 1,
-    minWidth: 0,
-    overflow: "hidden"
-  }, chips, at === row.length ? h(Box, {
-    key: "savvy-chip-spring",
-    flexGrow: 1
-  }) : null), hub === undefined ? null : chipPress(ui, hub.slot, hub.maxW)));
+  }), planLine(ui, facts.steps, presses.open(PLAN_PANE)), factsRow(ui, row));
 }
 
 const WEATHER_EVERY_MS = 30 * 60000;
@@ -3913,10 +3794,10 @@ const crab$2 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
 const tally$1 = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
 const HOME$1 = { plugin: "savvy-progress", key: "home" };
 const TEAM_SHOWN = { plugin: "savvy-progress", key: "teamShown" };
-const PX_PER_COL$1 = 8;
-const BUTTONS_PX = 128;
 const DEFAULT_COLS$1 = 100;
-const TERM = { dot: 2, buttons: 12, gaps: 5, titleMin: 8, meterMin: 8, meterMax: 40, segMin: 3 };
+const METER_MIN_COLS = 80;
+const UNKNOWN$1 = "—";
+const TERM = { dot: 2, buttons: 20, gaps: 6, titleMin: 8, meterMin: 8, meterMax: 40, segMin: 3 };
 const CELL = {
   ok: { key: "subtle", glyph: "━" },
   danger: { key: "error", glyph: "━" },
@@ -4016,11 +3897,15 @@ async function dismiss($) {
   await update($, job$4, (prev) => prev ? { ...prev, isSealed: true, isHidden: true } : prev);
 }
 function buttons(ui, $, view) {
-  const { Button } = ui;
+  const { Button, Text } = ui;
   return [
+    h(Text, {
+      key: "savvy-agents-count",
+      dimColor: true
+    }, t().crew(view.crew)),
     h(Button, {
       key: "savvy-agents",
-      label: t().crew(view.crew),
+      label: t().pane,
       plain: true,
       onPress: () => void togglePane($)
     }),
@@ -4034,19 +3919,48 @@ function buttons(ui, $, view) {
   ];
 }
 function desktopBand(ui, $, { view, cols, mood }) {
-  const { Box, Svg } = ui;
-  const drawing = bandSvg(view, (cols || DEFAULT_COLS$1) * PX_PER_COL$1 - BUTTONS_PX, mood);
+  const { Box, Svg, Text } = ui;
+  const percent = percentText(view);
+  const isPercentShown = percent !== UNKNOWN$1 && !view.isFinished;
+  const meter = (cols || DEFAULT_COLS$1) >= METER_MIN_COLS ? bandMeterSvg(view) : null;
+  const face = mood === undefined ? null : bandCrabSvg(mood);
   return h(Box, {
     key: "savvy-band",
     flexDirection: "row",
     alignItems: "center",
     columnGap: 1
-  }, h(Svg, {
-    source: drawing.source,
-    alt: `${view.title}: ${view.label}, ${percentText(view)}`,
-    width: drawing.width,
-    height: BAND_H
-  }), buttons(ui, $, view));
+  }, h(Box, {
+    key: "savvy-band-title",
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0
+  }, h(Text, {
+    weight: "semibold"
+  }, view.title)), h(Box, {
+    key: "savvy-band-state",
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1,
+    flexShrink: 0
+  }, h(Text, {
+    color: pillKey(view),
+    weight: "semibold"
+  }, view.label), meter === null ? null : h(Svg, {
+    key: "savvy-band-meter",
+    source: meter.source,
+    alt: "",
+    width: meter.width,
+    height: meter.height
+  }), isPercentShown ? h(Text, {
+    tabular: true,
+    weight: "semibold"
+  }, percent) : null, face === null ? null : h(Svg, {
+    key: "savvy-band-crab",
+    source: face.source,
+    alt: "",
+    width: face.width,
+    height: face.height
+  })), buttons(ui, $, view));
 }
 const termCells = (view, width) => {
   const units = Math.max(1, view.units);

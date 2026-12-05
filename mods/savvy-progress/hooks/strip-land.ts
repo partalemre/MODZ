@@ -63,12 +63,12 @@ const rnd = (i: number, salt: number): number => {
 const px = (cls: string, box: readonly [x: number, y: number, w: number, h: number]): string => `<rect class="${cls}" x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}"/>`
 
 // What grows on the ground, each drawn from its foot at (0, 0). A tuft is short enough to stand in front of the crab.
-const THINGS: readonly { isFront?: boolean; isSwaying?: boolean; draw: (i: number) => string }[] = [
-  { isFront: true, isSwaying: true, draw: () => px('tuft', [-3, -4, 1.5, 4]) + px('tuft', [0, -6, 1.5, 6]) + px('tuft', [3, -3, 1.5, 3]) },
+const THINGS: readonly { isFront?: boolean; draw: (i: number) => string }[] = [
+  { isFront: true, draw: () => px('tuft', [-3, -4, 1.5, 4]) + px('tuft', [0, -6, 1.5, 6]) + px('tuft', [3, -3, 1.5, 3]) },
   { draw: () => px('rock', [-4, -3, 8, 3]) + px('rock', [-2, -5, 4, 2]) },
-  { isSwaying: true, draw: i => px('tuft', [0, -7, 1.2, 7]) + px(i % 2 === 0 ? 'f-plan' : 'f-warn', [-1.4, -10, 4, 3.4]) },
+  { draw: i => px('tuft', [0, -7, 1.2, 7]) + px(i % 2 === 0 ? 'f-plan' : 'f-warn', [-1.4, -10, 4, 3.4]) },
   { draw: () => px('stem', [-1, -4, 2, 4]) + px('f-danger', [-3.5, -7, 7, 3]) + px('f-danger', [-2, -8.5, 4, 1.5]) },
-  { isFront: true, isSwaying: true, draw: () => px('tuft', [-2, -3, 1.5, 3]) + px('tuft', [1, -5, 1.5, 5]) },
+  { isFront: true, draw: () => px('tuft', [-2, -3, 1.5, 3]) + px('tuft', [1, -5, 1.5, 5]) },
   { draw: () => px('tuft', [-6, -5, 12, 5]) + px('tuft', [-4, -8, 8, 3]) },
 ]
 const SPACING = 54
@@ -82,7 +82,7 @@ export function decorOf(width: number): { back: string; front: string } {
     // A stride through the list, nudged by the place: neighbours differ, and no kind crowds the land.
     const thing = THINGS[(i * 5 + Math.floor(rnd(i, 2) * 2)) % THINGS.length]
     if (thing === undefined) continue
-    const inner = thing.isSwaying === true ? `<g class="sway" style="animation-delay:-${(rnd(i, 3) * 4).toFixed(1)}s">${thing.draw(i)}</g>` : thing.draw(i)
+    const inner = thing.draw(i)
     layers[thing.isFront === true ? 'front' : 'back'] += `<g transform="translate(${x.toFixed(1)},${(groundY(x) + 0.5).toFixed(1)})" shape-rendering="crispEdges">${inner}</g>`
   }
 
@@ -94,23 +94,23 @@ const stars = (width: number): string =>
   Array.from({ length: STARS }, (_, i) => {
     const size = rnd(i, 6) > 0.7 ? 1.8 : 1.2
 
-    return `<rect class="star tw${i % 3}" x="${(16 + rnd(i, 4) * (width - 32)).toFixed(1)}" y="${(5 + rnd(i, 5) * 30).toFixed(1)}" width="${size}" height="${size}"/>`
+    return `<rect class="star" x="${(16 + rnd(i, 4) * (width - 32)).toFixed(1)}" y="${(5 + rnd(i, 5) * 30).toFixed(1)}" width="${size}" height="${size}"/>`
   }).join('')
 
-const cloud = (x: number, y: number, cls: string): string =>
-  `<g class="${cls}"><g transform="translate(${x},${y})" shape-rendering="crispEdges">${px('cloud', [0, 4, 26, 5])}${px('cloud', [5, 0, 12, 5])}${px('cloud', [15, 2, 7, 3])}</g></g>`
+const cloud = (x: number, y: number): string =>
+  `<g><g transform="translate(${x},${y})" shape-rendering="crispEdges">${px('cloud', [0, 4, 26, 5])}${px('cloud', [5, 0, 12, 5])}${px('cloud', [15, 2, 7, 3])}</g></g>`
 
 const SUN = '#F5C542'
 const LOW_SUN = '#F08A4B'
 const MOON = '#E8E6DA'
 
 // A soft glow around a sun or a moon; `#glow` is a radial gradient in the scene's defs, tinted by `color`.
-const glow = (x: number, y: number, r: number, color: string): string => `<circle class="halo" cx="${x.toFixed(1)}" cy="${y}" r="${r}" fill="url(#glow)" color="${color}"/>`
+const glow = (x: number, y: number, r: number, color: string): string => `<circle cx="${x.toFixed(1)}" cy="${y}" r="${r}" fill="url(#glow)" color="${color}"/>`
 
 const sun = (x: number, y: number, r: number, color: string): string => `${glow(x, y, r * 3.2, color)}<circle cx="${x.toFixed(1)}" cy="${y}" r="${r}" fill="${color}" opacity=".92"/>`
 
-const bird = (x: number, y: number, cls: string): string =>
-  `<g class="${cls}"><path class="bird" d="M${x} ${y}l3.5 2.2 3.5-2.2" fill="none" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></g>`
+const bird = (x: number, y: number): string =>
+  `<g><path class="bird" d="M${x} ${y}l3.5 2.2 3.5-2.2" fill="none" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></g>`
 
 // The sun's way over the sky, and the moon's: up from the left horizon, highest halfway, down to the right one.
 const ARC = { side: 56, low: BASE - 25, high: 16 }
@@ -126,13 +126,13 @@ const CLOUDS = {
   dull: [[0.06, 7], [0.22, 14], [0.38, 5], [0.54, 13], [0.7, 6], [0.86, 15]],
 } as const
 const cloudsAt = (places: readonly (readonly [at: number, y: number])[], width: number): string =>
-  places.map(([at, y], i) => cloud(width * at, y, i % 2 === 0 ? 'drift' : 'drift drift2')).join('')
+  places.map(([at, y], i) => cloud(width * at, y)).join('')
 
 // Weather that greys the whole sky: the sun or the moon only glimmers through, no stars, no birds.
 const isDullOf = (weather: Weather | undefined): boolean => weather !== undefined && weather !== 'clear' && weather !== 'cloudy'
 
-// What hangs in the sky: a sun, two slow clouds and two birds by day, a low sun at dawn and dusk, a moon, stars
-// and now and then a falling star at night. The sun and the moon stand where the hour puts them (sun.ts); the
+// What hangs in the sky: a sun, two clouds and two birds by day, a low sun at dawn and dusk, a moon and stars at
+// night, all still. The sun and the moon stand where the hour puts them (sun.ts); the
 // weather takes the clouds away, or fills the sky with them.
 function heavens(sky: Sky, width: number): string {
   const { x, y } = arcAt(sky.at, width)
@@ -140,13 +140,12 @@ function heavens(sky: Sky, width: number): string {
   const isDull = isDullOf(sky.weather)
   const moon = `${glow(x, y, 20, MOON)}<path fill="${MOON}" transform="translate(${x.toFixed(1)},${y})" d="M0-7a7 7 0 1 0 7 7 5.4 5.4 0 0 1-7-7z"/>`
   const light = isNight ? moon : sky.phase === 'day' ? sun(x, y, 6, SUN) : sun(x, y, 9, LOW_SUN)
-  const fall = `<line class="shoot" x1="${(width * 0.62).toFixed(0)}" y1="8" x2="${(width * 0.62 + 16).toFixed(0)}" y2="2" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>`
   const fair = isNight ? [] : sky.phase === 'day' ? CLOUDS.day : CLOUDS.low
   const clouds = sky.weather === 'clear' ? '' : cloudsAt(isDull ? CLOUDS.dull : fair, width)
   if (isDull) return `<g opacity=".35">${light}</g><rect class="veil" width="${width}" height="${SCENE_H}"/>${clouds}`
-  const birds = sky.phase === 'day' ? `${bird(width * 0.46, 22, 'drift drift2')}${bird(width * 0.46 + 12, 17, 'drift drift2')}` : ''
+  const birds = sky.phase === 'day' ? `${bird(width * 0.46, 22)}${bird(width * 0.46 + 12, 17)}` : ''
 
-  return (isNight ? stars(width) + fall : '') + light + clouds + birds
+  return (isNight ? stars(width) : '') + light + clouds + birds
 }
 
 // What falls through the air, in front of everything: one piece per `every` px of width, each on its own beat.
@@ -206,9 +205,6 @@ const specks = (width: number): string =>
     return `<rect class="speck" x="${x.toFixed(1)}" y="${(groundY(x) + 4 + rnd(i, 11) * 9).toFixed(1)}" width="1.6" height="1.6"/>`
   }).join('')
 
-const fireflies = (width: number): string =>
-  [0.24, 0.58, 0.83].map((at, i) => `<circle class="fly fly${i}" cx="${(width * at).toFixed(0)}" cy="${(groundY(width * at) - 12).toFixed(1)}" r="1.3" fill="#F5E07A"/>`).join('')
-
 export type Land = { open: string; back: string; front: string; close: string }
 
 /** The world at `width` under `sky`, in the layers the scene draws its crabs between. */
@@ -221,5 +217,5 @@ export function landOf(width: number, sky: Sky): Land {
   const air = `<g mask="url(#skm)"><rect class="sky" width="${width}" height="${SCENE_H}" fill="url(#skc)"/>${heavens(sky, width)}<path class="hill" d="${under(farY)}"/><path class="hill2" d="${under(hillY)}"/>${pines(width)}</g>`
   const ground = `<path d="${under(groundY)}" fill="url(#sof)"/>${specks(width)}<path class="turf" d="${curve(groundY, 0, width)}" fill="none" stroke-width="1.5" stroke-linecap="round"/>`
 
-  return { open: `${landCss(phase)}${defs}<g clip-path="url(#win)">${air}${ground}`, back: decor.back, front: decor.front + (phase === 'night' && !isDullOf(sky.weather) ? fireflies(width) : '') + (sky.weather === 'fog' ? fog(width) : '') + falling(sky.weather, width), close: '</g>' }
+  return { open: `${landCss(phase)}${defs}<g clip-path="url(#win)">${air}${ground}`, back: decor.back, front: decor.front + (sky.weather === 'fog' ? fog(width) : '') + falling(sky.weather, width), close: '</g>' }
 }

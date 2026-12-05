@@ -9,6 +9,8 @@ const FILES_MAX = 4
 const RESULT_MAX = 110
 // A word that reads as a file: a path or name ending in an extension a project keeps its work in.
 const FILE_WORD = /(?:~|\.{1,2})?\/?[\w@.-]+(?:\/[\w@.-]+)*\.(?:tsx?|jsx?|mjs|cjs|json|md|py|sh|html|css|ya?ml|toml|swift|dart|cs|go|rs|txt|svg|png)\b/g
+// A web address is no file on this computer, however its path ends.
+const WEB_ADDRESS = /\b[a-z][\w+.-]*:\/\/\S+/gi
 const LEADING_CD = /^\s*cd\s+("([^"]+)"|'([^']+)'|(\/\S+))/
 
 const fieldsOf = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {})
@@ -26,7 +28,7 @@ export function commandFiles(input: unknown): StepFile[] {
   const command = fieldsOf(input).command
   if (typeof command !== 'string') return []
   const folder = folderOf(command)
-  const files = (command.match(FILE_WORD) ?? []).flatMap(word => {
+  const files = (command.replace(WEB_ADDRESS, ' ').match(FILE_WORD) ?? []).flatMap(word => {
     const path = word.startsWith('/') ? word : folder === undefined || word.startsWith('~') ? undefined : `${folder}/${word.replace(/^\.\//, '')}`
 
     return path === undefined ? [] : [{ name: path.split('/').at(-1) ?? path, path }]

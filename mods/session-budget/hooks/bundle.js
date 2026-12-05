@@ -55,7 +55,8 @@ const TR = {
   brakeReset: (time) => `, yenilenme ${time}`,
   brakeQuestion: (why) => `${why}. Yine de bir yardımcı ajan (subagent) başlatılsın mı?`,
   brakeDenied: (why) => `yardımcı ajan freni: ${why}`,
-  brakeState: (at) => at === null ? "Yardımcı ajan freni kapalı." : `Yardımcı ajan freni açık: 5 saatlik hak %${at} dolunca yardımcı ajan başlamadan önce sorar.`,
+  brakeState: (at, isWeekly) => at === null ? "Yardımcı ajan freni kapalı." : `Yardımcı ajan freni açık: ${isWeekly ? "haftalık" : "5 saatlik"} hak %${at} dolunca yardımcı ajan başlamadan önce sorar.`,
+  weekday: ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"],
   brakeUsage: "Şöyle yazılır: /budget brake <yüzde, ör. 85> | brake off",
   sectionEmpty: "Bütçe yok. /budget 20% yazarsan, bu sohbet 5 saatlik kullanım hakkından 20 puan harcayınca (5 saatlik hak yoksa haftalıktan) sonraki mesajından önce sorar; /budget $5 dolar sayar, abonelikte bu liste fiyatıyla bir tahmindir.",
   sectionOff: "session-budget kapalı: uyarı, devam sorusu ve yardımcı ajan freni yok. /session-budget on ile açılır."
@@ -106,7 +107,8 @@ const EN = {
   brakeReset: (time) => `, refills ${time}`,
   brakeQuestion: (why) => `${why}. Start a helper agent (subagent) anyway?`,
   brakeDenied: (why) => `helper-agent brake: ${why}`,
-  brakeState: (at) => at === null ? "Helper-agent brake off." : `Helper-agent brake on: once ${at}% of the 5-hour allowance is used, it asks before a helper agent starts.`,
+  brakeState: (at, isWeekly) => at === null ? "Helper-agent brake off." : `Helper-agent brake on: once ${at}% of the ${isWeekly ? "weekly" : "5-hour"} allowance is used, it asks before a helper agent starts.`,
+  weekday: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   brakeUsage: "Write it as: /budget brake <percent, e.g. 85> | brake off",
   sectionEmpty: "No budget set. With /budget 20%, once this chat has used 20 points of the 5-hour usage allowance (the weekly one where there is no 5-hour one), it asks before your next message goes; /budget $5 counts dollars, an estimate at list prices on a subscription.",
   sectionOff: "session-budget is off: no warning, no continue question, no helper-agent brake. /session-budget on turns it back on."
@@ -187,7 +189,7 @@ const pad = (value) => String(value).padStart(TWO_DIGITS, "0");
 function clockOf(atMs, nowMs = atMs) {
   const at = new Date(atMs);
   const time = `${pad(at.getHours())}:${pad(at.getMinutes())}`;
-  return atMs - nowMs > DAY_MS ? `${time} ${pad(at.getDate())}.${pad(at.getMonth() + 1)}` : time;
+  return at.toDateString() === new Date(nowMs).toDateString() ? time : `${words().weekday[at.getDay()]} ${time}`;
 }
 
 const WARN_RATIO = 0.8;
@@ -680,7 +682,7 @@ function budgetSection(spec) {
   const base = { id: "budget", title: says.eyebrow, at: 0 };
   if (!spec.isEnabled)
     return { ...base, lines: [says.sectionOff], tone: "neutral", isEmpty: true };
-  const brake = says.brakeState(spec.brakeAt);
+  const brake = says.brakeState(spec.brakeAt, spec.isWeeklyBrake === true);
   if (spec.budget === null)
     return { ...base, lines: [says.sectionEmpty, brake], tone: "neutral", isEmpty: true };
   const eta = etaText(etaMinutes(spec.budget, spec.nowMs));
@@ -707,7 +709,8 @@ const knowNotice = { plugin: "you-should-know", key: "notice" };
 const reflectNotice = { plugin: "reflect", key: "notice" };
 const run = { nextId: 0, shownId: 0, section: "" };
 async function publish($) {
-  const spec = { budget: await read($, budgetAtom), brakeAt: await read($, brakeAtom), isEnabled: await read($, enabledAtom), nowMs: await $.clock.now() };
+  const isWeeklyBrake = isWeekly((await read($, paceAtom)).scope);
+  const spec = { budget: await read($, budgetAtom), brakeAt: await read($, brakeAtom), isWeeklyBrake, isEnabled: await read($, enabledAtom), nowMs: await $.clock.now() };
   const section = budgetSection(spec);
   const said = JSON.stringify(section);
   if (said === run.section)
@@ -757,7 +760,7 @@ async function setBudget($, args) {
     await $.store.set(BRAKE_KEY, command.at ?? false);
   }
   if (command.kind === "brake" || command.kind === "brakeStatus")
-    return words().brakeState(await read($, brakeAtom));
+    return words().brakeState(await read($, brakeAtom), isWeekly((await read($, paceAtom)).scope));
   if (command.kind === "off") {
     await update($, budgetAtom, () => null);
     return words().removed;
@@ -857,7 +860,8 @@ function registerFlow(on) {
       await recordPace($, e.rateLimits);
       const budget = await read($, budgetAtom);
       if (budget !== null) {
-        const advanced = advance(budget, reading);
+        const moved = advance(budget, reading);
+        const advanced = budget.base === null && moved.base !== null ? { ...moved, setAt: await $.clock.now() } : moved;
         await update($, budgetAtom, () => advanced);
         if (await read($, enabledAtom))
           await checkWarn($, advanced);

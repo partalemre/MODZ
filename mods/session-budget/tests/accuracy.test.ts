@@ -1,7 +1,9 @@
 import { expect, mock, test } from 'claude-code/testing'
 
 import { advance, percentOf, raise, spentOf, spendText, startBudget } from '../hooks/budget'
+import { clockOf } from '../hooks/brake'
 import { setLang } from '../hooks/lang'
+import { budgetSection } from '../hooks/section'
 
 // Accounts whose readings carry `seven_day` but never `five_hour`, notices that wait their turn,
 // reset times that move a few seconds, and dollars on a subscription.
@@ -11,11 +13,13 @@ const reading = (percent: number, resetsAt = RESETS, usd: number | null = null) 
 
 type World = { asked: string[]; answer: string; submitted: string[] }
 
-async function setup($: any, on: any, world: World) {
+const WEEKLY_START = [{ kind: 'seven_day', percentUsed: 30, resetsAt: RESETS }]
+
+async function setup($: any, on: any, world: World, startLimits: unknown[] = WEEKLY_START) {
   const clock = mock.clock(on)
   mock.env(on, {})
   on('session.start', () => ({ cwd: '/w' }))
-  on('session.usage', () => ({ value: { startedAt: 0, context: {}, rateLimits: [{ kind: 'seven_day', percentUsed: 30, resetsAt: RESETS }], cost: { usd: 1 } } }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: {}, rateLimits: startLimits, cost: { usd: 1 } } }))
   on('session.measure', (_: any, e: any) => ({ changed: e.changed }))
   on('session.surfaces', () => ({ value: ['terminal'] }))
   on('store.get', () => ({ value: undefined }))
@@ -138,4 +142,33 @@ test('a budget not yet full never reads 100%', () => {
   expect(percentOf(usd(29.4))).toBe('29%')
   expect(percentOf(usd(100))).toBe('100%')
   expect(percentOf(usd(102))).toBe('102%')
+})
+
+test('a percent budget set before the first reading paces from that reading, not from the wait', async ($: any, on: any) => {
+  const world: World = { asked: [], answer: '', submitted: [] }
+  const sections: any[] = []
+  on('state.set', { plugin: 'session-budget', key: 'section' }, (_: any, e: any, next: any) => (sections.push(e.value), next(e)))
+  const clock = await setup($, on, world, [])
+  await $.command.run({ command: 'budget', args: '20%' })
+  await clock.advance(60 * 60_000)
+  await weekly($, 30)
+  await clock.advance(10 * 60_000)
+  await weekly($, 32)
+  const value = sections.at(-1)
+  // 2 points in 10 minutes leaves 18 points: 90 minutes, not the 630 that counting the hour of waiting gives.
+  expect(value.lines[0]).toContain('runs out in ≈1h 30m at this pace')
+})
+
+test('the brake names the weekly allowance on an account without a 5-hour one', () => {
+  setLang('en')
+  const section = budgetSection({ budget: null, brakeAt: 85, isWeeklyBrake: true, isEnabled: true, nowMs: 0 })
+  expect(section.lines[1]).toBe('Helper-agent brake on: once 85% of the weekly allowance is used, it asks before a helper agent starts.')
+})
+
+test('a time on another day names the day, past midnight too; today it is the time alone', () => {
+  setLang('tr')
+  const now = new Date(2026, 10, 10, 23, 0).getTime()
+  const day = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'][new Date(2026, 10, 11).getDay()]
+  expect(clockOf(new Date(2026, 10, 10, 23, 40).getTime(), now)).toBe('23:40')
+  expect(clockOf(new Date(2026, 10, 11, 1, 5).getTime(), now)).toBe(`${day} 01:05`)
 })

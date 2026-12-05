@@ -195,6 +195,8 @@ export type Panel = {
   logOpen?: string
   /** The agent whose task text is shown whole rather than cut short. */
   briefOpen?: string
+  /** The agent whose report is shown whole rather than folded at its first blocks. */
+  reportOpen?: string
   draft?: Draft
   /** The quiet list of other chats (working or idle) is folded until the person opens it. */
   isChatsOpen?: boolean
@@ -275,6 +277,8 @@ declare module 'claude-code' {
       crewRow: string
       panel: Panel
       now: number
+      // `now` moved only when its minute did: the Agents pane follows this, so a running clock redraws it once a minute.
+      minute: number
       job: Job | null
       tasks: TrackedTask[]
       limit: LimitTrack | null

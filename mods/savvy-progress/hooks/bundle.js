@@ -55,21 +55,20 @@ const en = {
   mainTask: "The work in this chat",
   dismiss: "Close",
   brief: "Task",
-  history: "Work history",
+  history: "Steps",
   context: "memory",
-  kinds: { read: "read", edit: "edit", run: "run", agent: "agent", other: "other" },
   efforts: { low: "light thinking", medium: "medium thinking", high: "deep thinking", xhigh: "very deep thinking", max: "deepest thinking" },
   cheerFailed: "(×_×) did not finish",
   show: "Show",
   hide: "Hide",
   details: "Details",
-  current: "Now",
   thinking: "Thinking",
-  lastStep: "Last step",
   doing: { read: "Reading", edit: "Editing", run: "Running a command", agent: "Working with an agent", other: "Using a tool" },
-  files: "Files touched",
+  files: "Files",
   moreFiles: (n) => `+${plural(n, "more file", "more files")}`,
-  showAll: "Whole task",
+  showAll: "Show all",
+  stepsWord: "steps",
+  saysEnded: "How it ended",
   ago: (span) => `${span} ago`,
   now: "now",
   look: "Look",
@@ -86,10 +85,7 @@ const en = {
   builtins: { "general-purpose": "Research, search and multi-step work", Explore: "Scans the code fast, changes nothing", Plan: "Plans how the work will be done" },
   sources: { "built-in": "built-in", plugin: "plugin", project: "project", user: "user" },
   shareOf: (share) => `≈${share}% of the 5-hour usage allowance`,
-  earlier: (n) => `${plural(n, "earlier step", "earlier steps")} hidden`,
   logOpen: "Every step",
-  log: "Step-by-step log",
-  because: "Why",
   after: (list) => `after ${list}`,
   tools: (n) => plural(n, "step", "steps"),
   errors: (n) => `${n} failed`,
@@ -250,17 +246,16 @@ const ru = {
   mainTask: "Работа в этом чате",
   dismiss: "Закрыть",
   brief: "Задача",
-  history: "История работы",
+  history: "Шаги",
   context: "память",
-  current: "Сейчас",
   thinking: "Думает",
-  lastStep: "Последний шаг",
   doing: { read: "Читает", edit: "Правит", run: "Выполняет команду", agent: "Работает с агентом", other: "Использует инструмент" },
-  files: "Затронутые файлы",
+  files: "Файлы",
   moreFiles: (n) => `ещё файлов: ${n}`,
-  showAll: "Задача целиком",
+  showAll: "Показать всё",
+  stepsWord: "шаги",
+  saysEnded: "Чем закончилось",
   ago: (span) => `${span} назад`,
-  kinds: { read: "чтение", edit: "правка", run: "команда", agent: "агент", other: "другое" },
   efforts: { low: "лёгкое обдумывание", medium: "среднее обдумывание", high: "глубокое обдумывание", xhigh: "очень глубокое обдумывание", max: "самое глубокое обдумывание" },
   cheerFailed: "(×_×) не вышло",
   show: "Показать",
@@ -281,10 +276,7 @@ const ru = {
   builtins: { "general-purpose": "Исследование, поиск и многошаговая работа", Explore: "Быстрый поиск по коду, только чтение", Plan: "Составляет план реализации" },
   sources: { "built-in": "встроенный", plugin: "плагин", project: "проект", user: "пользователь" },
   shareOf: (share) => `≈${share}% лимита 5ч`,
-  earlier: (n) => `скрыто ранних шагов: ${n}`,
   logOpen: "Все шаги",
-  log: "Пошаговый журнал",
-  because: "Зачем",
   after: (list) => `после ${list}`,
   tools: (n) => `шагов: ${n}`,
   errors: (n) => `не справились: ${n}`,
@@ -464,21 +456,20 @@ const tr = {
   mainTask: "Bu sohbetteki iş",
   dismiss: "Kapat",
   brief: "Görev",
-  history: "İş geçmişi",
+  history: "Adımlar",
   context: "hafıza",
-  kinds: { read: "okuma", edit: "düzenleme", run: "komut", agent: "ajan", other: "diğer" },
   efforts: { low: "az düşünme", medium: "orta düşünme", high: "derin düşünme", xhigh: "çok derin düşünme", max: "en derin düşünme" },
   cheerFailed: "(×_×) olmadı",
   show: "Göster",
   hide: "Gizle",
   details: "Detay",
-  current: "Şu an",
   thinking: "Düşünüyor",
-  lastStep: "Son adım",
   doing: { read: "Okuyor", edit: "Düzenliyor", run: "Komut çalıştırıyor", agent: "Ajanla çalışıyor", other: "Araç kullanıyor" },
-  files: "Dokunduğu dosyalar",
+  files: "Dosyalar",
   moreFiles: (n) => `+${n} dosya daha`,
-  showAll: "Görevin tamamı",
+  showAll: "Tamamını göster",
+  stepsWord: "adım",
+  saysEnded: "Nasıl bitti",
   ago: (span) => `${span} önce`,
   now: "şimdi",
   look: "Bak",
@@ -495,10 +486,7 @@ const tr = {
   builtins: { "general-purpose": "Araştırma, arama ve çok adımlı iş", Explore: "Kodu hızlıca tarar, hiçbir şeyi değiştirmez", Plan: "İşin nasıl yapılacağını planlar" },
   sources: { "built-in": "yerleşik", plugin: "eklenti", project: "proje", user: "kullanıcı" },
   shareOf: (share) => `5 saatlik hakkın ≈%${share} kadarı`,
-  earlier: (n) => `${n} önceki adım gizli`,
   logOpen: "Tüm adımlar",
-  log: "Adım adım kayıt",
-  because: "Neden",
   after: (list) => `${list} sonrası`,
   tools: (n) => `${n} adım`,
   errors: (n) => `${n} başarısız`,
@@ -1049,7 +1037,7 @@ const SHELL = {
   more: [" (+{x} more)", " (+{x} adım daha)"]
 };
 
-const STEPS_SHOWN = 2;
+const STEPS_SHOWN$1 = 2;
 const NAME_MAX$2 = 40;
 const WRAPPERS = new Set(["sudo", "time", "command", "exec", "nohup", "env", "then", "do", "else", "if", "while", "until", "!"]);
 const SILENT = new Set(["cd", "export", "set", "unset", "source", ".", "for", "done", "fi", "true", "false", ":", "[", "[[", "test", "local", "shift", "wait"]);
@@ -1240,7 +1228,7 @@ function plainShell(command, lang) {
   const unique = said.filter((text, i) => text !== "" && said.indexOf(text) === i);
   if (unique.length === 0)
     return say(steps.some((pipe) => pipe.some((c) => /^cd\b/.test(c))) ? COMMANDS.cd : SHELL.any, lang);
-  const shown = unique.slice(0, STEPS_SHOWN).map((text, i) => i === 0 ? text : lowerFirst(text, lang));
+  const shown = unique.slice(0, STEPS_SHOWN$1).map((text, i) => i === 0 ? text : lowerFirst(text, lang));
   const more = unique.length - shown.length;
   return shown.join(textOf$1(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
 }
@@ -4142,7 +4130,7 @@ const USAGE_PANE = "usage";
 const TEAM_PANE = "transceiver";
 const COMMAND = { [PLAN_PANE]: { command: "steps" }, [USAGE_PANE]: { command: "hud", args: "full" }, [TEAM_PANE]: { command: "transceiver" } };
 const TEAM_RANK = 5;
-const MINUTE_MS = 60000;
+const MINUTE_MS$1 = 60000;
 const stepsFrom = (value) => Array.isArray(value) ? value.flatMap((one) => {
   const step = one;
   return typeof step?.subject === "string" && typeof step.status === "string" ? [{ subject: step.subject, status: step.status }] : [];
@@ -4153,7 +4141,7 @@ const withPace = (limits, pace) => {
     return limits;
   return limits.map((run) => run.kind === told.window && run.percent < FULL ? { ...run, endsAt: told.fullAt } : run);
 };
-async function factsOf(io) {
+async function factsOf$1(io) {
   const usage = await io.usage().catch(() => {
     return;
   });
@@ -4242,7 +4230,7 @@ async function sayShown(io, roomId) {
   io.teamShown.write(roomId === null ? null : { roomId });
 }
 async function stripOf(io, ui, site) {
-  const seen = await factsOf(io);
+  const seen = await factsOf$1(io);
   const facts = { ...seen, steps: withCrew(seen.steps, seen.crew) };
   if (!site.isDesktop) {
     await sayShown(io, null);
@@ -4261,7 +4249,7 @@ async function stripOf(io, ui, site) {
     return;
   }) };
   const talk = facts.team === null ? {} : { talk: talkOf(facts.team, facts.now) };
-  const minute = Math.floor(facts.now / MINUTE_MS) * MINUTE_MS;
+  const minute = Math.floor(facts.now / MINUTE_MS$1) * MINUTE_MS$1;
   const scene = sceneSvg({
     width,
     crew: facts.crew.filter((a) => a.isMain === true),
@@ -4321,7 +4309,7 @@ const agents$5 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$4 = atom({ plugin: "savvy-progress", key: "flow" }, null);
 const job$3 = atom({ plugin: "savvy-progress", key: "job" }, null);
 const tasks$3 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
-const now$3 = atom({ plugin: "savvy-progress", key: "now" }, 0);
+const now$2 = atom({ plugin: "savvy-progress", key: "now" }, 0);
 const crab$2 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
 const tally$1 = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
 const HOME = { plugin: "savvy-progress", key: "home" };
@@ -4358,7 +4346,7 @@ async function reportShown($, at) {
 async function openPane($) {
   paneHeld.isHeld = true;
   const at = await $.clock.now();
-  await update($, now$3, () => at);
+  await update($, now$2, () => at);
   motion.reset();
   const opened = await $.ui.open({ id: PANE, title: t().pane, focus: true });
   if (opened.isPlaced)
@@ -4747,7 +4735,7 @@ const tally = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
 const agents$4 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$3 = atom({ plugin: "savvy-progress", key: "flow" }, null);
 const job$2 = atom({ plugin: "savvy-progress", key: "job" }, null);
-const now$2 = atom({ plugin: "savvy-progress", key: "now" }, 0);
+const now$1 = atom({ plugin: "savvy-progress", key: "now" }, 0);
 const tasks$2 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
 const crewRow$1 = atom({ plugin: "savvy-progress", key: "crewRow" }, "");
 const NO_ROW = /^mcp__(ccd_|savvy-progress__)/;
@@ -4768,7 +4756,7 @@ Write your task-list items, progress notes and the description of every tool cal
 };
 async function stamp($) {
   const at = await $.clock.now();
-  await update($, now$2, () => at);
+  await update($, now$1, () => at);
   return at;
 }
 function onReports(on) {
@@ -4995,6 +4983,11 @@ const heroCrabSvg = (home) => paneSvg(HERO_CRAB.w, HERO_CRAB.h, homeCrab(0, 2, {
 const pulseSvg = () => {
   const c = PULSE / 2;
   return paneSvg(PULSE, PULSE, `<circle class="f-edit live" cx="${c}" cy="${c}" r="${PULSE_CORE}"/>`);
+};
+const OUTCOME = 12;
+const outcomeSvg = (isOk) => {
+  const path = isOk ? "M2.5 6.4 5 8.8 9.6 3.4" : "M3 3 9 9M9 3 3 9";
+  return paneSvg(OUTCOME, OUTCOME, `<path class="${isOk ? "i-m" : "i-danger"} m-draw" d="${path}" pathLength="1" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`);
 };
 const plannedLine = (p) => {
   const tier = plannedTierOf(p.tier);
@@ -5256,7 +5249,8 @@ function aboutTree(ui, a) {
   const why = step === undefined ? s.aboutForRequest : s.rowPlan(step.at, step.of, step.subject);
   const path = agentLogPath(mainTranscript, a.agentId);
   const line = (label, text) => h(Text, {
-    wrap: "wrap"
+    wrap: "wrap",
+    dimColor: true
   }, h(Text, {
     bold: true
   }, `${label}: `), h(Text, null, text));
@@ -5266,145 +5260,178 @@ function aboutTree(ui, a) {
     rowGap: 0
   }, line(s.aboutWhy, why), path !== "" && Markdown ? h(Markdown, {
     key: `about-log-${a.id}`,
+    dimColor: true,
     text: `**${s.aboutLog}:** ${s.aboutLogText}: ${linkOf$1(path)}`
   }) : null, line(s.aboutLearns, s.aboutLearnsText(writtenOf(a))));
 }
 
-const BRIEF_SHOWN = 280;
-const ANSWER_SHOWN = 900;
-function saidTree(ui, said) {
+const SENTENCES = 1;
+const MAX_CHARS = 200;
+const ROOTED = /(?<![\p{L}\p{N}_.:/-])(?:~|\.{1,2})?\/(?:[\p{L}\p{N}_.@*{},-]+\/)+[\p{L}\p{N}_.@*{},-]+/gu;
+const RELATIVE = /(?<![\p{L}\p{N}_.:/-])(?:[\p{L}\p{N}_.@-]+\/){2,}[\p{L}\p{N}_@-]+\.[\p{L}\p{N}]+/gu;
+const fileName = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
+const shortenPaths = (text) => text.replace(ROOTED, fileName).replace(RELATIVE, fileName);
+const SENTENCE_END = /[.!?…](?=\s|$)/g;
+const plainOf$1 = (text) => text.split(`
+`).filter((line) => !/^\s*#{1,6}\s/.test(line)).map((line) => line.replace(/^\s*(>\s*|[-*+]\s+|\d+[.)]\s+)/, "").trim()).filter((line) => line !== "" && !/^(```|---|\|)/.test(line)).join(" ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "").replace(/\s+/g, " ").trim();
+const atWord = (text, max) => {
+  if (text.length <= max)
+    return text;
+  const cut = text.slice(0, max);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > 0 ? cut.slice(0, space) : cut).replace(/[,;:]$/, "")}…`;
+};
+function findingOf(answer) {
+  const text = shortenPaths(plainOf$1(answer ?? ""));
+  if (text === "")
+    return "";
+  const ends = [...text.matchAll(SENTENCE_END)].map((m) => (m.index ?? 0) + 1);
+  const end = ends[SENTENCES - 1] ?? text.length;
+  return atWord(text.slice(0, end), MAX_CHARS);
+}
+const LONG_RUN = /[^\s]{28,}/g;
+const WRAP_AFTER = /([/,_=&])/g;
+const ZERO_WIDTH_SPACE = "​";
+const breakable = (text) => text.replace(LONG_RUN, (run) => run.replace(WRAP_AFTER, `$1${ZERO_WIDTH_SPACE}`));
+const BRIEF_LINES = 3;
+const BRIEF_CHARS = 240;
+function briefFold(brief) {
+  const lines = brief.split(`
+`).filter((line) => line.trim() !== "");
+  const head = lines.slice(0, BRIEF_LINES).join(`
+`);
+  if (head.length <= BRIEF_CHARS && lines.length <= BRIEF_LINES)
+    return { text: brief, isFolded: false };
+  if (head.length <= BRIEF_CHARS)
+    return { text: head, isFolded: true };
+  const ends = [...head.slice(0, BRIEF_CHARS).matchAll(SENTENCE_END)].map((m) => (m.index ?? 0) + 1);
+  const end = ends.at(-1) ?? 0;
+  return { text: end > BRIEF_CHARS / 2 ? head.slice(0, end) : atWord(head, BRIEF_CHARS), isFolded: true };
+}
+const REPORT_CHARS = 420;
+const REPORT_BLOCKS = 3;
+function reportFold(report) {
+  const blocks = [];
+  for (const part of report.trim().split(/\n\s*\n/)) {
+    const last = blocks.at(-1);
+    const isOpenFence = last !== undefined && (last.match(/^```/gm)?.length ?? 0) % 2 === 1;
+    if (isOpenFence)
+      blocks[blocks.length - 1] = `${last}
+
+${part}`;
+    else
+      blocks.push(part);
+  }
+  const kept = [];
+  let size = 0;
+  for (const block of blocks) {
+    if (kept.length > 0 && (size + block.length > REPORT_CHARS || kept.length >= REPORT_BLOCKS))
+      break;
+    kept.push(block);
+    size += block.length;
+  }
+  return kept.length < blocks.length ? { text: kept.join(`
+
+`), isFolded: true } : { text: report, isFolded: false };
+}
+
+function sectionTree(ui, o) {
   const { Box, Text } = ui;
   return h(Box, {
-    key: said.key,
-    flexDirection: "column"
-  }, h(Text, {
-    bold: true
-  }, said.who), h(Box, {
+    key: o.key,
     flexDirection: "column",
-    borderStyle: "round",
-    borderDimColor: true,
-    paddingX: 1
-  }, said.isReport && ui.Markdown ? h(ui.Markdown, {
-    key: `${said.key}-md`,
-    text: said.text
-  }) : h(Text, null, said.text)));
+    rowGap: 0
+  }, h(Text, {
+    dimColor: true,
+    weight: "semibold",
+    size: "footnote"
+  }, o.title), o.body);
 }
+const foldPress = (ui, o) => toggleTree(ui, { key: o.key, label: t().showAll, isOpen: o.isOpen, onPress: o.onPress });
 function briefTree(ui, a, ctx) {
-  const { Box } = ui;
+  const { Box, Text } = ui;
   if (!a.brief)
     return null;
   const s = t();
-  const isLong = a.brief.length > BRIEF_SHOWN;
-  const isWhole = !isLong || ctx.briefOpen === a.id;
-  const text = isWhole ? a.brief : clip$2(a.brief, BRIEF_SHOWN);
-  return h(Box, {
-    key: `brief-box-${a.id}`,
-    flexDirection: "column"
-  }, saidTree(ui, { key: "asked", who: a.isAsked ? s.you : s.brief, text }), isLong && h(Box, {
-    flexDirection: "row",
-    justifyContent: "flex-end"
-  }, toggleTree(ui, { key: `brief-${a.id}`, label: s.showAll, isOpen: isWhole, onPress: () => ctx.onBrief(a.id) })));
+  const isWhole = ctx.briefOpen === a.id;
+  const fold = briefFold(a.brief);
+  const text = isWhole || !fold.isFolded ? a.brief : fold.text;
+  const body = h(Box, {
+    flexDirection: "column",
+    rowGap: 0
+  }, h(Text, null, ctx.isDesktop ? breakable(text) : text), fold.isFolded && foldPress(ui, { key: `brief-${a.id}`, isOpen: isWhole, onPress: () => ctx.onBrief(a.id) }));
+  return sectionTree(ui, { key: `brief-box-${a.id}`, title: a.isAsked ? s.you : s.brief, body });
 }
 const turnsOf = (a) => a.thread ?? (a.answer && a.status === "done" ? [{ from: "agent", text: a.answer, at: a.endedAt ?? a.startedAt }] : []);
-const turnTree = (ui, a, turn, i) => turn.from === "you" ? saidTree(ui, { key: `turn-${i}`, who: t().you, text: turn.text }) : saidTree(ui, { key: `turn-${i}`, who: lookOf(a).name, text: clip$2(turn.text, ANSWER_SHOWN), isReport: true });
-const isAwaited = (a, turns) => a.status === "running" || a.status === "done" && turns.at(-1)?.from === "you";
-function tailTree(ui, a, turns) {
+function answerTree(ui, a, o) {
+  const { Box, Text } = ui;
+  const isWhole = o.ctx.reportOpen === a.id;
+  const fold = o.isLast ? reportFold(o.turn.text) : { text: o.turn.text, isFolded: false };
+  const text = isWhole ? o.turn.text : fold.text;
+  const words = ui.Markdown ? h(ui.Markdown, {
+    key: `${o.key}-md`,
+    text
+  }) : h(Text, null, text);
+  if (!fold.isFolded)
+    return words;
+  return h(Box, {
+    key: o.key,
+    flexDirection: "column",
+    rowGap: 0
+  }, words, foldPress(ui, { key: `report-${a.id}`, isOpen: isWhole, onPress: () => o.ctx.onReport(a.id) }));
+}
+function turnTree(ui, a, o) {
+  const { Box, Text } = ui;
+  const key = `turn-${o.i}`;
+  const answer = o.turn.from === "agent" && answerTree(ui, a, { turn: o.turn, key: `${key}-words`, isLast: o.isLast, ctx: o.ctx });
+  if (o.turn.from === "agent" && o.i === 0)
+    return h(Box, {
+      key,
+      flexDirection: "column"
+    }, answer);
+  const who = o.turn.from === "you" ? t().you : lookOf(a).name;
+  return h(Box, {
+    key,
+    flexDirection: "column"
+  }, h(Text, {
+    bold: true
+  }, who), answer || h(Text, null, o.ctx.isDesktop ? breakable(o.turn.text) : o.turn.text));
+}
+const isAwaited = (a, turns, isNowShown) => turns.at(-1)?.from === "you" || a.status === "running" && !isNowShown;
+function tailTree(ui, a, o) {
+  const { turns, isNowShown } = o;
   const { Text } = ui;
   const s = t();
-  if (isAwaited(a, turns))
+  if (a.status !== "failed" && isAwaited(a, turns, isNowShown))
     return h(Text, {
+      key: "tail",
       color: "claude"
     }, `● ${s.answering(lookOf(a).name)}`);
   if (a.status !== "failed")
     return null;
   return h(Text, {
+    key: "tail",
     color: "error"
   }, `${s.cheerFailed} · ${a.endReason === "aborted" ? s.aborted : s.failedNow}`);
 }
-function conversationTree(ui, a, ctx) {
-  const { Box } = ui;
+function answersTree(ui, a, ctx) {
   const turns = turnsOf(a);
-  return h(Box, {
-    key: `talk-${a.id}`,
-    flexDirection: "column",
-    rowGap: 1
-  }, briefTree(ui, a, ctx), turns.map((turn, i) => turnTree(ui, a, turn, i)), tailTree(ui, a, turns));
+  const lastAgent = turns.map((turn) => turn.from).lastIndexOf("agent");
+  return [
+    ...turns.map((turn, i) => turnTree(ui, a, { turn, i, isLast: i === lastAgent, ctx })),
+    tailTree(ui, a, { turns, isNowShown: ctx.isNowShown })
+  ].filter(Boolean);
 }
 
 const pad = (n) => String(n).padStart(2, "0");
 const timeOf = (at) => {
   const date = new Date(at);
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 const nameOf = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
 const hrefOf = (path) => `file://${encodeURI(path)}`;
 const linkOf = (path) => `[${nameOf(path).replace(/([\\`*_[\]<>])/g, "\\$1")}](<${hrefOf(path)}>)`;
 const filesMarkdown = (paths) => paths.filter((path) => path.startsWith("/")).map(linkOf).join(" · ");
-function fileLink(ui, e, key) {
-  const { Markdown } = ui;
-  if (!e.path || !Markdown)
-    return null;
-  return h(Markdown, {
-    key,
-    text: linkOf(e.path)
-  });
-}
-const endOf = (e, isLive) => {
-  if (e.endAt !== undefined)
-    return e.isError ? `✗ ${t().failedNow}` : "✓";
-  return isLive ? "…" : "—";
-};
-function stepTree(ui, e, ctx) {
-  const { Box, Text } = ui;
-  const said = e.why ?? e.plain ?? e.tool;
-  const because = e.because && e.because !== ctx.prev?.because ? e.because : undefined;
-  const isFailed = e.endAt !== undefined && e.isError === true;
-  return h(Box, {
-    key: `log-${ctx.index}`,
-    flexDirection: "column"
-  }, because ? h(Text, {
-    wrap: "wrap"
-  }, h(Text, {
-    bold: true
-  }, `${t().because}: `), h(Text, null, because)) : null, h(Box, {
-    flexDirection: "row",
-    columnGap: 1
-  }, h(Box, {
-    flexShrink: 0
-  }, h(Text, {
-    dimColor: true
-  }, timeOf(e.at))), h(Box, {
-    flexShrink: 0
-  }, h(Text, {
-    dimColor: true
-  }, KIND_GLYPH[kindOf(e.tool)])), h(Box, {
-    flexDirection: "column",
-    flexGrow: 1,
-    flexShrink: 1
-  }, h(Text, {
-    wrap: "wrap"
-  }, said), h(Text, {
-    dimColor: true,
-    wrap: "wrap"
-  }, [e.why && e.plain ? e.plain : "", `${e.tool}${e.path ? "" : ` ${e.target}`}`.trim()].filter(Boolean).join(" · ")), fileLink(ui, e, `log-file-${ctx.index}`)), h(Box, {
-    flexShrink: 0
-  }, h(Text, {
-    color: isFailed ? "error" : "subtle"
-  }, endOf(e, ctx.isLive)))));
-}
-function logTree(ui, a) {
-  const { Box } = ui;
-  const list = a.history ?? [];
-  const isLive = a.status === "running";
-  return h(Box, {
-    flexDirection: "column",
-    rowGap: 1
-  }, list.map((e, index) => stepTree(ui, e, { isLive, index, prev: list[index - 1] })));
-}
-function logButton(ui, a, ctx) {
-  const isOpen = ctx.logOpen === a.id;
-  return toggleTree(ui, { key: `log-${a.id}`, label: t().logOpen, isOpen, note: isOpen ? "" : String(a.history?.length ?? 0), onPress: () => ctx.onLog(a.id) });
-}
 
 const SECOND = 1000;
 const PATH = /^[~.]?\//;
@@ -5445,142 +5472,86 @@ function nowOf(a, at) {
   return { state, kind, verb, tool: last.tool, target, isPath: PATH.test(target), span };
 }
 
-const RECENT_SHOWN = 8;
+const STEPS_SHOWN = 5;
 const FILES_SHOWN = 6;
-const KIND_ORDER = ["read", "edit", "run", "agent", "other"];
 const NOW_KEY = { call: "claude", thinking: "claude", starting: "claude", done: "subtle", failed: "error" };
 const capital = (s) => upper(s.charAt(0)) + s.slice(1);
 const wrapOf = (ctx) => ctx.isDesktop ? "wrap" : "truncate-end";
-function nowText(ui, now, ctx) {
+function nowTree(ui, a, ctx) {
   const { Box, Text } = ui;
+  const now = nowOf(a, ctx.at);
   const key = NOW_KEY[now.state];
-  const glyph = now.state === "call" ? KIND_GLYPH[now.kind] : "●";
+  const steps = stepsOf(a);
   return h(Box, {
+    key: `now-${a.id}`,
     flexDirection: "column"
   }, h(Text, {
     wrap: wrapOf(ctx)
   }, h(Text, {
-    color: key
-  }, `${glyph} `), h(Text, {
     bold: true,
     color: key
   }, capital(now.verb)), now.span ? h(Text, {
     dimColor: true
-  }, ` · ${now.span}`) : null), now.tool ? h(Box, {
-    flexDirection: "row",
-    columnGap: 1,
-    paddingLeft: 2
-  }, h(Text, {
-    bold: true
-  }, now.tool), h(Box, {
-    flexShrink: 1
-  }, h(Text, {
-    dimColor: true,
-    wrap: ctx.isDesktop ? "wrap" : now.isPath ? "truncate-start" : "truncate-end"
-  }, now.target))) : null);
-}
-function nowTree(ui, a, ctx) {
-  const { Box, Text } = ui;
-  const s = t();
-  const now = nowOf(a, ctx.at);
-  const steps = stepsOf(a);
-  const heading = h(Text, {
-    bold: true
-  }, a.status === "running" ? s.current : s.lastStep);
-  return h(Box, {
-    flexDirection: "column",
-    rowGap: ctx.isDesktop ? 1 : 0
-  }, heading, nowText(ui, now, ctx), steps ? h(Text, {
+  }, ` · ${now.span}`) : null), steps ? h(Text, {
     dimColor: true,
     wrap: wrapOf(ctx)
-  }, `${s.tasks} ${steps}`) : null);
+  }, `${t().tasks} ${steps}`) : null);
 }
 const outcomeOf = (e, isLive) => {
   if (e.endAt !== undefined)
     return e.isError ? { glyph: "✗", key: "error" } : { glyph: "✓", key: "subtle" };
   return { glyph: isLive ? "…" : "—", key: "subtle" };
 };
-function eventTree(ui, e, ctx) {
+function stepTree(ui, e, ctx) {
   const { Box, Text } = ui;
-  const kind = kindOf(e.tool);
   const outcome = outcomeOf(e, ctx.isLive);
-  const said = e.why ?? e.plain;
-  const fine = e.why && e.plain ? ` · ${e.plain}` : `${said ? ` · ${e.tool}` : ""}${e.target ? ` ${e.target}` : ""}`;
+  const plain = e.plain && e.endAt !== undefined ? doneOf(e.plain, plainLang()) : e.plain;
+  const said = e.why ?? plain ?? [e.tool, e.target].filter(Boolean).join(" ");
+  const isOpen = e.endAt === undefined && ctx.isLive && ctx.isDesktop;
   const pulse = { source: pulseSvg(), alt: t().isRunning, width: PULSE, height: PULSE };
-  const end = e.endAt === undefined && ctx.isLive && ctx.isDesktop ? picture(ui, { key: "live", at: `live-${ctx.id}-${ctx.index}`, pic: pulse }) : h(Text, {
+  const end = isOpen ? picture(ui, { key: "live", at: `live-${ctx.id}-${ctx.index}`, pic: pulse }) : h(Text, {
     color: outcome.key
   }, outcome.glyph);
   return h(Box, {
     key: `ev-${ctx.index}`,
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     columnGap: 1
+  }, h(Box, {
+    flexShrink: 0
   }, h(Text, {
-    dimColor: true
-  }, KIND_GLYPH[kind]), h(Box, {
+    dimColor: true,
+    size: "footnote"
+  }, timeOf(e.at))), h(Box, {
     flexGrow: 1,
-    flexShrink: 1
+    flexShrink: 1,
+    minWidth: 0
   }, h(Text, {
     wrap: wrapOf(ctx)
-  }, said ? h(Text, null, said) : h(Text, {
-    bold: true
-  }, e.tool), fine ? h(Text, {
-    dimColor: true
-  }, fine) : null)), h(Box, {
-    flexShrink: 0,
-    flexDirection: "row",
-    columnGap: 1,
-    alignItems: "center"
-  }, h(Text, {
-    dimColor: true
-  }, agoOf(ctx.at - e.at)), end));
+  }, ctx.isDesktop ? breakable(said) : said)), h(Box, {
+    flexShrink: 0
+  }, end));
 }
-const mixOf = (history) => KIND_ORDER.map((kind) => ({ kind, count: history.filter((e) => kindOf(e.tool) === kind).length })).filter((p) => p.count > 0);
-function mixTree(ui, parts, ctx) {
-  const { Box, Text } = ui;
-  if (!parts.length)
-    return null;
-  const s = t();
-  const legend = parts.map((p, i) => h(Text, {
-    key: `k-${p.kind}`
-  }, h(Text, {
-    dimColor: true
-  }, `${KIND_GLYPH[p.kind]} `), h(Text, {
-    dimColor: true
-  }, `${s.kinds[p.kind]} ${p.count}${i < parts.length - 1 ? "   " : ""}`)));
+function stepsTree(ui, a, ctx) {
+  const { Box } = ui;
+  const list = a.history ?? [];
+  const isAll = ctx.logOpen === a.id;
+  const first = isAll ? 0 : Math.max(0, list.length - STEPS_SHOWN);
+  const isLive = a.status === "running";
+  const shown = list.slice(first).map((e, i) => ({ e, index: first + i })).reverse();
   return h(Box, {
+    key: `steps-${a.id}`,
     flexDirection: "column",
     rowGap: ctx.isDesktop ? 1 : 0
-  }, h(Text, {
-    wrap: wrapOf(ctx)
-  }, legend));
+  }, shown.map(({ e, index }) => stepTree(ui, e, { ...ctx, id: a.id, isLive, index })), list.length > STEPS_SHOWN && toggleTree(ui, { key: `log-${a.id}`, label: t().logOpen, isOpen: isAll, note: isAll ? "" : String(list.length), onPress: () => ctx.onLog(a.id) }));
 }
-function historyTree(ui, a, ctx) {
-  const { Box, Text } = ui;
-  const s = t();
-  const list = a.history ?? [];
-  const shown = list.slice(-RECENT_SHOWN);
-  const hidden = list.length - shown.length;
-  const isLive = a.status === "running";
-  const isLog = ctx.logOpen === a.id;
-  return h(Box, {
-    flexDirection: "column",
-    rowGap: 1
-  }, h(Text, {
-    bold: true
-  }, `${isLog ? s.log : s.history} · ${s.tools(list.length)}`), mixTree(ui, mixOf(list), { ...ctx, id: a.id }), isLog ? logTree(ui, a) : h(Box, {
-    flexDirection: "column"
-  }, hidden > 0 && h(Text, {
-    dimColor: true
-  }, s.earlier(hidden)), shown.map((e, i) => eventTree(ui, e, { ...ctx, id: a.id, isLive, index: hidden + i }))), logButton(ui, a, ctx));
-}
-function fileText(ui, f, ctx) {
+function fileText(ui, f) {
   const { Text } = ui;
   const kind = f.edits ? "edit" : "read";
   const counts = [f.edits ? `${KIND_GLYPH.edit}${f.edits}` : "", f.reads ? `${KIND_GLYPH.read}${f.reads}` : ""].filter(Boolean).join(" ");
   return h(Text, {
     key: `file-${f.path}`,
-    wrap: ctx.isDesktop ? "wrap" : "truncate-middle"
+    wrap: "truncate-middle"
   }, h(Text, {
     dimColor: true
   }, `${KIND_GLYPH[kind]} `), h(Text, null, shortPath(f.path)), h(Text, {
@@ -5592,22 +5563,20 @@ function filesTree(ui, a, ctx) {
   const all = filesShown(a.files ?? []);
   if (!all.length)
     return null;
-  const s = t();
   const shown = all.slice(0, FILES_SHOWN);
   const more = all.length - shown.length;
-  const links = filesMarkdown(shown.map((f) => f.path));
+  const links = shown.map((f) => filesMarkdown([f.path])).filter(Boolean).map((link) => `- ${link}`).join(`
+`);
+  const isLinks = ctx.isDesktop && ui.Markdown && links !== "";
   return h(Box, {
-    flexDirection: "column",
-    rowGap: ctx.isDesktop ? 1 : 0
-  }, h(Text, {
-    bold: true
-  }, `${s.files} · ${all.length}`), shown.map((f) => fileText(ui, f, ctx)), ui.Markdown && links ? h(ui.Markdown, {
+    key: `files-${a.id}`,
+    flexDirection: "column"
+  }, isLinks ? h(ui.Markdown, {
     key: `file-links-${a.id}`,
-    dimColor: true,
     text: links
-  }) : null, more > 0 && h(Text, {
+  }) : shown.map((f) => fileText(ui, f)), more > 0 && h(Text, {
     dimColor: true
-  }, s.moreFiles(more)));
+  }, t().moreFiles(more)));
 }
 
 const limitShareOf = (a, limit) => shareOf(a.costUsd, limit);
@@ -5616,10 +5585,8 @@ const metricsLine = (a, facts) => {
   const cost = costText(a);
   const share = cost === "" ? null : limitShareOf(a, facts.limit);
   return [
-    `${s.time.toLocaleLowerCase()} ${fmtTime(elapsed(a, facts.at))}`,
     `${s.context} ${s.pct(ctxOf(a))}`,
     `${fmtTokens(a.tokens)} ${s.tokensWord}`,
-    cost && `${s.cost.toLocaleLowerCase()} ${cost}`,
     share === null ? "" : s.agentShare(`≈${s.pct(shareNumber(share))}`)
   ].filter(Boolean).join(" · ");
 };
@@ -5702,36 +5669,40 @@ function outsideAbout(ui, a) {
     dimColor: true
   }, t().outside.runsIn(view.app, view.model));
 }
+function resultTree(ui, a, ctx) {
+  const { Box } = ui;
+  const s = t();
+  const hasWork = (a.history?.length ?? 0) > 0;
+  const isNowShown = hasWork && (a.status !== "done" || !a.answer);
+  const answers = answersTree(ui, a, { ...ctx, isNowShown });
+  if (!isNowShown && answers.length === 0)
+    return null;
+  const title = a.status === "running" ? s.saysNow : a.status === "done" ? s.saysFound : s.saysEnded;
+  const body = h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, isNowShown && nowTree(ui, a, ctx), answers);
+  return sectionTree(ui, { key: `result-${a.id}`, title, body });
+}
+function footTree(ui, a, ctx) {
+  const { Box } = ui;
+  return h(Box, {
+    key: `foot-${a.id}`,
+    flexDirection: "column",
+    rowGap: 0
+  }, aboutTree(ui, a), metricsTree(ui, a, ctx));
+}
 function detailTree(ui, a, ctx) {
   const { Box } = ui;
+  const s = t();
+  const files = filesTree(ui, a, ctx);
   const hasWork = (a.history?.length ?? 0) > 0;
   return h(Box, {
     key: `detail-${a.id}`,
     flexDirection: "column",
-    rowGap: 1,
+    rowGap: ctx.isDesktop ? 2 : 1,
     marginTop: 1
-  }, outsideAbout(ui, a), conversationTree(ui, a, ctx), actionsTree(ui, a, ctx), hasWork && nowTree(ui, a, ctx), hasWork && historyTree(ui, a, ctx), filesTree(ui, a, ctx), aboutTree(ui, a), metricsTree(ui, a, ctx));
-}
-
-const SENTENCES = 2;
-const MAX_CHARS = 280;
-const SENTENCE_END = /[.!?…](?=\s|$)/g;
-const plainOf$1 = (text) => text.split(`
-`).filter((line) => !/^\s*#{1,6}\s/.test(line)).map((line) => line.replace(/^\s*(>\s*|[-*+]\s+|\d+[.)]\s+)/, "").trim()).filter((line) => line !== "" && !/^(```|---|\|)/.test(line)).join(" ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "").replace(/\s+/g, " ").trim();
-const atWord = (text, max) => {
-  if (text.length <= max)
-    return text;
-  const cut = text.slice(0, max);
-  const space = cut.lastIndexOf(" ");
-  return `${(space > 0 ? cut.slice(0, space) : cut).replace(/[,;:]$/, "")}…`;
-};
-function findingOf(answer) {
-  const text = plainOf$1(answer ?? "");
-  if (text === "")
-    return "";
-  const ends = [...text.matchAll(SENTENCE_END)].map((m) => (m.index ?? 0) + 1);
-  const end = ends[SENTENCES - 1] ?? text.length;
-  return atWord(text.slice(0, end), MAX_CHARS);
+  }, outsideAbout(ui, a), briefTree(ui, a, ctx), resultTree(ui, a, ctx), hasWork && sectionTree(ui, { key: `steps-box-${a.id}`, title: s.history, body: stepsTree(ui, a, ctx) }), files && sectionTree(ui, { key: `files-box-${a.id}`, title: s.files, body: files }), actionsTree(ui, a, ctx), footTree(ui, a, ctx));
 }
 
 const TONE_KEY = { wait: "warning", failed: "error" };
@@ -5804,7 +5775,7 @@ const doingOf = (a) => {
   const said = a.reason?.text.split(`
 `).find((line) => line.trim())?.trim();
   const call = a.lastPlain ?? (a.lastTool ? [a.lastTool, a.lastTarget].filter(Boolean).join(" ") : t().starting);
-  return [stepsOf(a), said ?? call].filter(Boolean).join(" · ");
+  return [stepsOf(a), shortenPaths(said ?? call)].filter(Boolean).join(" · ");
 };
 function sayOf(a) {
   const s = t();
@@ -5815,10 +5786,35 @@ function sayOf(a) {
   return { lead: s.saysStopped, text: a.lastPlain ? doneOf(a.lastPlain, plainLang()) : a.lastTool ?? statusWord(a, null) };
 }
 const courierSay = (a) => a.status === "done" && findingOf(a.answer) ? sayOf(a) : null;
-function metaOf(a, at) {
+function factsOf(a, at) {
   const s = t();
   const cost = costText(a);
-  return [`${s.time.toLocaleLowerCase()} ${fmtTime(elapsed(a, at))}`, cost && `${s.cost.toLocaleLowerCase()} ${cost}`, a.toolCount ? s.tools(a.toolCount) : ""].filter(Boolean).join(" · ");
+  const facts = [[s.time.toLocaleLowerCase(), fmtTime(elapsed(a, at))]];
+  if (cost)
+    facts.push([s.cost.toLocaleLowerCase(), cost]);
+  if (a.toolCount)
+    facts.push([s.stepsWord, String(a.toolCount)]);
+  return facts;
+}
+const metaOf = (a, at) => factsOf(a, at).map((f) => f.join(" ")).join(" · ");
+function factsTree(ui, a, ctx) {
+  const { Box, Text } = ui;
+  if (!ctx.isDesktop)
+    return h(Text, {
+      dimColor: true,
+      wrap: "truncate-end"
+    }, metaOf(a, ctx.at));
+  return h(Box, {
+    key: "facts",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 2
+  }, factsOf(a, ctx.at).map(([label, value]) => h(Text, {
+    key: `fact-${label}`,
+    size: "footnote"
+  }, h(Text, {
+    dimColor: true
+  }, `${label} `), h(Text, null, value))));
 }
 function markOf(ui, a, ctx, stuck) {
   const { Box, Text } = ui;
@@ -5842,19 +5838,49 @@ function nameLine(ui, a, ctx, stuck) {
     columnGap: 1
   }, h(Box, {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     columnGap: 1,
-    flexShrink: 1
+    flexShrink: 1,
+    minWidth: 0
   }, h(Text, {
     bold: true
   }, lookOf(a).name), isLive && picture(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), a.outside ? outsideState(ui, a) : h(Text, {
     color: statusKey(a, stuck)
-  }, statusWord(a, stuck))), toggleTree(ui, { key: `open-${a.id}`, label: t().details, isOpen: ctx.selected === a.id, onPress: () => ctx.onToggle(a.id) }));
+  }, statusWord(a, stuck))), h(Box, {
+    flexShrink: 0
+  }, toggleTree(ui, { key: `open-${a.id}`, label: t().details, isOpen: ctx.selected === a.id, onPress: () => ctx.onToggle(a.id) })));
+}
+function sayTree(ui, a, ctx) {
+  const { Box, Text } = ui;
+  const say = a.outside ? courierSay(a) : sayOf(a);
+  if (say === null || ctx.selected === a.id)
+    return null;
+  const isEnded = a.status !== "running";
+  const mark = ctx.isDesktop && isEnded && picture(ui, { key: "end", at: `end-${a.id}`, pic: { source: outcomeSvg(a.status === "done"), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } });
+  const line = h(Text, {
+    dimColor: isEnded,
+    maxLines: ctx.isDesktop ? 2 : 1,
+    wrap: ctx.isDesktop ? "wrap" : "truncate-end"
+  }, ctx.isDesktop ? say.text : `${say.lead}: ${say.text}`);
+  if (!mark)
+    return line;
+  return h(Box, {
+    key: "say",
+    flexDirection: "row",
+    alignItems: "flex-start",
+    columnGap: 1
+  }, h(Box, {
+    flexShrink: 0,
+    paddingTop: 0
+  }, mark), h(Box, {
+    flexShrink: 1,
+    minWidth: 0
+  }, line));
 }
 function rowBody(ui, a, ctx) {
   const { Box, Text } = ui;
   const stuck = stuckOf(a, ctx.at);
-  const say = a.outside ? courierSay(a) : sayOf(a);
   return h(Box, {
     key: "row",
     flexDirection: "row",
@@ -5862,14 +5888,12 @@ function rowBody(ui, a, ctx) {
   }, markOf(ui, a, ctx, stuck), h(Box, {
     flexDirection: "column",
     flexGrow: 1,
-    flexShrink: 1
-  }, nameLine(ui, a, ctx, stuck), h(Text, null, a.description || a.type), outsideTree(ui, a, `outside-${a.id}`, true), say === null ? null : h(Text, null, h(Text, {
-    dimColor: true
-  }, `${say.lead}: `), h(Text, {
-    dimColor: a.status === "done"
-  }, say.text)), h(Text, {
-    dimColor: true
-  }, metaOf(a, ctx.at)), ctx.selected === a.id && detailTree(ui, a, ctx)));
+    flexShrink: 1,
+    minWidth: 0,
+    rowGap: 0
+  }, nameLine(ui, a, ctx, stuck), h(Text, {
+    weight: "medium"
+  }, a.description || a.type), outsideTree(ui, a, `outside-${a.id}`, true), sayTree(ui, a, ctx), factsTree(ui, a, ctx), ctx.selected === a.id && detailTree(ui, a, ctx)));
 }
 function agentRow(ui, a, ctx) {
   const { Box } = ui;
@@ -5895,7 +5919,8 @@ function plannedRow(ui, p, ctx) {
   }, "○"), h(Box, {
     flexDirection: "column",
     flexGrow: 1,
-    flexShrink: 1
+    flexShrink: 1,
+    minWidth: 0
   }, h(Text, {
     dimColor: true
   }, `${p.n}. ${p.title}`), h(Text, {
@@ -5911,7 +5936,7 @@ function listTree(ui, view) {
   const { Box, Text } = ui;
   const { d, layout, on } = view;
   const s = t();
-  const ctx = { ...on, at: d.at, isDesktop: layout.isDesktop, inner: layout.isDesktop ? layout.W : layout.inner, limit: d.limit, selected: d.panel.selected, briefOpen: d.panel.briefOpen, logOpen: d.panel.logOpen };
+  const ctx = { ...on, at: d.at, isDesktop: layout.isDesktop, inner: layout.isDesktop ? layout.W : layout.inner, limit: d.limit, selected: d.panel.selected, briefOpen: d.panel.briefOpen, reportOpen: d.panel.reportOpen, logOpen: d.panel.logOpen };
   const running = d.running.slice(0, ROWS_MAX);
   const finished = d.finished.slice(0, ROWS_MAX - running.length);
   const planned = d.planned.slice(0, ROWS_MAX - running.length - finished.length);
@@ -5969,7 +5994,7 @@ const layoutOf = (isDesktop, columns) => {
 
 const PAGE = "agents";
 const BARE = ["onChats", "onNewTask", "onCancelTask"];
-const ONE = ["onToggle", "onLook", "onBrief", "onStop", "onLog", "onPickType", "onStartTask"];
+const ONE = ["onToggle", "onLook", "onBrief", "onReport", "onStop", "onLog", "onPickType", "onStartTask"];
 const SEND = "onSend";
 const isOf = (list, action) => list.includes(action);
 const sendOf = (arg) => {
@@ -6008,7 +6033,7 @@ const deliveryText = (result) => result.isDelivered ? t().delivered : t().notDel
 
 const agents$3 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$2 = atom({ plugin: "savvy-progress", key: "flow" }, null);
-const now$1 = atom({ plugin: "savvy-progress", key: "now" }, 0);
+const minute$1 = atom({ plugin: "savvy-progress", key: "minute" }, 0);
 const panel = atom({ plugin: "savvy-progress", key: "panel" }, {});
 const limit$1 = atom({ plugin: "savvy-progress", key: "limit" }, null);
 const types$1 = atom({ plugin: "savvy-progress", key: "types" }, BUILTIN_TYPES);
@@ -6046,7 +6071,7 @@ async function paneData($) {
   return paneDataOf({
     list: await read($, agents$3),
     flow: await read($, flow$2),
-    now: await read($, now$1),
+    now: Math.max(await read($, minute$1), await $.clock.now()),
     panel: await read($, panel),
     limit: await read($, limit$1),
     types: await read($, types$1),
@@ -6093,6 +6118,7 @@ function handlersOf($, d) {
     onToggle: (id) => update($, panel, (prev) => ({ ...prev, selected: prev.selected === id ? undefined : id })),
     onLook: (id) => update($, panel, (prev) => ({ ...prev, selected: id })),
     onBrief: (id) => update($, panel, (prev) => ({ ...prev, briefOpen: prev.briefOpen === id ? undefined : id })),
+    onReport: (id) => update($, panel, (prev) => ({ ...prev, reportOpen: prev.reportOpen === id ? undefined : id })),
     onSend: (id, text) => sendTo($, id, text),
     onStop: (id) => stopAgent($, id),
     onLog: (id) => update($, panel, (prev) => ({ ...prev, logOpen: prev.logOpen === id ? undefined : id })),
@@ -6565,6 +6591,7 @@ function onTranscript(on) {
 const transcriptAtom = atom({ plugin: "savvy-progress", key: "transcript" }, "");
 const agents = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const now = atom({ plugin: "savvy-progress", key: "now" }, 0);
+const minute = atom({ plugin: "savvy-progress", key: "minute" }, 0);
 const limit = atom({ plugin: "savvy-progress", key: "limit" }, null);
 const flow = atom({ plugin: "savvy-progress", key: "flow" }, null);
 const job = atom({ plugin: "savvy-progress", key: "job" }, null);
@@ -6573,6 +6600,7 @@ const types = atom({ plugin: "savvy-progress", key: "types" }, BUILTIN_TYPES);
 const hub = atom({ plugin: "savvy-progress", key: "hub" }, { pane: HUB_PANE, detail: "", tone: "idle", at: 0 });
 const chats = atom({ plugin: "savvy-progress", key: "chats" }, []);
 const TICK_MS = 1000;
+const MINUTE_MS = 60000;
 const IDLE_ROSTER_BEATS = 5;
 const AGENTS_DIR = ".claude/agents";
 const PROGRESS_SPEC = {
@@ -6702,6 +6730,9 @@ function startBeat($) {
         return;
       const at = await $.clock.now();
       await update($, now, () => at);
+      const whole = Math.floor(at / MINUTE_MS) * MINUTE_MS;
+      if (await read($, minute) !== whole)
+        await update($, minute, () => whole);
     })();
   });
 }

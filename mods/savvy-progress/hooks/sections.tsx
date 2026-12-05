@@ -20,6 +20,8 @@ export type PaneHandlers = {
   onLook: (id: string) => void
   /** Shows one agent's task text whole, or cut short again. */
   onBrief: (id: string) => void
+  /** Shows one agent's report whole, or folds it again. */
+  onReport: (id: string) => void
   onSend: (id: string, text: string) => void
   onStop: (id: string) => void
   /** Opens one agent's whole step-by-step log, or folds it back to its latest steps. */

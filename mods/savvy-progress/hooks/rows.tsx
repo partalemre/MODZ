@@ -3,7 +3,7 @@ import type { ThemeKey } from 'claude-code'
 import type { AgentRun, LimitTrack } from '../types'
 import { elapsed } from './agents'
 import { detailTree } from './detail'
-import { findingOf } from './finding'
+import { findingOf, shortenPaths } from './finding'
 import type { Planned } from './flow'
 import { fmtTime } from './format'
 import { lookOf } from './identity'
@@ -12,7 +12,7 @@ import { stuckOf } from './insight'
 import type { Stuck } from './insight'
 import { costText } from './pricing'
 import { picture } from './pane-motion'
-import { CARD_CRAB, CRAB, PULSE, cardCrabSvg, crabSvg, plannedLine, pulseSvg, stepsOf } from './pane-svg'
+import { CARD_CRAB, CRAB, OUTCOME, PULSE, cardCrabSvg, crabSvg, outcomeSvg, plannedLine, pulseSvg, stepsOf } from './pane-svg'
 import { doneOf } from './kit/plain'
 import { plainLang, t } from './i18n'
 import { costumeOf, plannedTierOf } from './tiers'
@@ -34,10 +34,13 @@ export type RowContext = {
   selected?: string
   /** The agent whose task text is shown whole. */
   briefOpen?: string
+  /** The agent whose report is shown whole. */
+  reportOpen?: string
   /** The agent whose every step is listed. */
   logOpen?: string
   onToggle: (id: string) => void
   onBrief: (id: string) => void
+  onReport: (id: string) => void
   onSend: (id: string, text: string) => void
   onStop: (id: string) => void
   onLog: (id: string) => void
@@ -65,7 +68,7 @@ const statusKey = (a: AgentRun, stuck: Stuck | null): ThemeKey => (stuck ? 'warn
 const doingOf = (a: AgentRun): string => {
   const said = a.reason?.text.split('\n').find(line => line.trim())?.trim()
   const call = a.lastPlain ?? (a.lastTool ? [a.lastTool, a.lastTarget].filter(Boolean).join(' ') : t().starting)
-  return [stepsOf(a), said ?? call].filter(Boolean).join(' · ')
+  return [stepsOf(a), shortenPaths(said ?? call)].filter(Boolean).join(' · ')
 }
 
 /** The row's one sentence: present while it runs, its result once done, its last step (said as done) after a stop. */
@@ -79,13 +82,30 @@ export function sayOf(a: AgentRun): { lead: string; text: string } {
 // A courier's own calls only hand work over and poll: its state sentence says more. Its result stays once it has one.
 const courierSay = (a: AgentRun): ReturnType<typeof sayOf> | null => (a.status === 'done' && findingOf(a.answer) ? sayOf(a) : null)
 
-/** Its time, cost and steps, each with its word: "süre 3 dk · maliyet ≈$0,08 · 12 adım". */
-export function metaOf(a: AgentRun, at: number): string {
+/** Its time, cost and steps, each a quiet label with its value: [["süre", "3:28"], ["maliyet", "≈$0,08"], ["adım", "12"]]. */
+export function factsOf(a: AgentRun, at: number): [label: string, value: string][] {
   const s = t()
   const cost = costText(a)
-  return [`${s.time.toLocaleLowerCase()} ${fmtTime(elapsed(a, at))}`, cost && `${s.cost.toLocaleLowerCase()} ${cost}`, a.toolCount ? s.tools(a.toolCount) : '']
-    .filter(Boolean)
-    .join(' · ')
+  const facts: [string, string][] = [[s.time.toLocaleLowerCase(), fmtTime(elapsed(a, at))]]
+  if (cost) facts.push([s.cost.toLocaleLowerCase(), cost])
+  if (a.toolCount) facts.push([s.stepsWord, String(a.toolCount)])
+  return facts
+}
+
+/** The facts as one line of words, for a surface that reads them aloud or a test: "süre 3:28 · maliyet ≈$0,08". */
+export const metaOf = (a: AgentRun, at: number): string => factsOf(a, at).map(f => f.join(' ')).join(' · ')
+
+// The facts side by side, each label quiet and its value plain; on a narrow pane they wrap as whole items.
+function factsTree(ui: Ui, a: AgentRun, ctx: RowContext) {
+  const { Box, Text } = ui
+  if (!ctx.isDesktop) return <Text dimColor wrap="truncate-end">{metaOf(a, ctx.at)}</Text>
+  return (
+    <Box key="facts" flexDirection="row" flexWrap="wrap" columnGap={2}>
+      {factsOf(a, ctx.at).map(([label, value]) => (
+        <Text key={`fact-${label}`} size="footnote"><Text dimColor>{`${label} `}</Text><Text>{value}</Text></Text>
+      ))}
+    </Box>
+  )
 }
 
 // Who it is: the crab on the desktop, standing still (it is identity, not decoration); a state glyph on the terminal.
@@ -96,19 +116,42 @@ function markOf(ui: Ui, a: AgentRun, ctx: RowContext, stuck: Stuck | null) {
   return <Box flexShrink={0}>{picture(ui, { key: 'crab', at: `crab-${a.id}`, pic: { source: crab, alt: lookOf(a).name, width: CARD_CRAB.w, height: CARD_CRAB.h } })}</Box>
 }
 
-// The name and its state, the live dot while it works, and the press that opens its card at the right.
+// The name and its state, the live dot while it works, and the press that opens its card at the right. The words
+// may wrap under each other on a narrow pane; the press keeps its size (minWidth 0 lets the words give way).
 function nameLine(ui: Ui, a: AgentRun, ctx: RowContext, stuck: Stuck | null) {
   const { Box, Text } = ui
   const isLive = ctx.isDesktop && a.status === 'running' && !stuck
   const pulse = { source: pulseSvg(), alt: t().isRunning, width: PULSE, height: PULSE }
   return (
     <Box flexDirection="row" justifyContent="space-between" alignItems="center" columnGap={1}>
-      <Box flexDirection="row" alignItems="center" columnGap={1} flexShrink={1}>
+      <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} flexShrink={1} minWidth={0}>
         <Text bold>{lookOf(a).name}</Text>
         {isLive && picture(ui, { key: 'live', at: `live-${a.id}`, pic: pulse })}
         {a.outside ? outsideState(ui, a) : <Text color={statusKey(a, stuck)}>{statusWord(a, stuck)}</Text>}
       </Box>
-      {toggleTree(ui, { key: `open-${a.id}`, label: t().details, isOpen: ctx.selected === a.id, onPress: () => ctx.onToggle(a.id) })}
+      <Box flexShrink={0}>{toggleTree(ui, { key: `open-${a.id}`, label: t().details, isOpen: ctx.selected === a.id, onPress: () => ctx.onToggle(a.id) })}</Box>
+    </Box>
+  )
+}
+
+// The one line of now or result. Once it has ended, a tick or a cross that arrives with it; the open card says it
+// whole, so the row leaves it out while its card is open.
+function sayTree(ui: Ui, a: AgentRun, ctx: RowContext) {
+  const { Box, Text } = ui
+  const say = a.outside ? courierSay(a) : sayOf(a)
+  if (say === null || ctx.selected === a.id) return null
+  const isEnded = a.status !== 'running'
+  const mark = ctx.isDesktop && isEnded && picture(ui, { key: 'end', at: `end-${a.id}`, pic: { source: outcomeSvg(a.status === 'done'), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } })
+  const line = (
+    <Text dimColor={isEnded} maxLines={ctx.isDesktop ? 2 : 1} wrap={ctx.isDesktop ? 'wrap' : 'truncate-end'}>
+      {ctx.isDesktop ? say.text : `${say.lead}: ${say.text}`}
+    </Text>
+  )
+  if (!mark) return line
+  return (
+    <Box key="say" flexDirection="row" alignItems="flex-start" columnGap={1}>
+      <Box flexShrink={0} paddingTop={0}>{mark}</Box>
+      <Box flexShrink={1} minWidth={0}>{line}</Box>
     </Box>
   )
 }
@@ -117,21 +160,15 @@ function nameLine(ui: Ui, a: AgentRun, ctx: RowContext, stuck: Stuck | null) {
 function rowBody(ui: Ui, a: AgentRun, ctx: RowContext) {
   const { Box, Text } = ui
   const stuck = stuckOf(a, ctx.at)
-  const say = a.outside ? courierSay(a) : sayOf(a)
   return (
     <Box key="row" flexDirection="row" columnGap={ctx.isDesktop ? 2 : 1}>
       {markOf(ui, a, ctx, stuck)}
-      <Box flexDirection="column" flexGrow={1} flexShrink={1}>
+      <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0} rowGap={0}>
         {nameLine(ui, a, ctx, stuck)}
-        <Text>{a.description || a.type}</Text>
+        <Text weight="medium">{a.description || a.type}</Text>
         {outsideTree(ui, a, `outside-${a.id}`, true)}
-        {say === null ? null : (
-          <Text>
-            <Text dimColor>{`${say.lead}: `}</Text>
-            <Text dimColor={a.status === 'done'}>{say.text}</Text>
-          </Text>
-        )}
-        <Text dimColor>{metaOf(a, ctx.at)}</Text>
+        {sayTree(ui, a, ctx)}
+        {factsTree(ui, a, ctx)}
         {ctx.selected === a.id && detailTree(ui, a, ctx)}
       </Box>
     </Box>
@@ -158,7 +195,7 @@ export function plannedRow(ui: Ui, p: Planned, ctx: Pick<RowContext, 'isDesktop'
   return (
     <Box key={`plan-${p.n}`} flexDirection="row" columnGap={ctx.isDesktop ? 2 : 1}>
       {ctx.isDesktop ? picture(ui, { key: 'crab', at: `plan-crab-${p.n}`, pic: crab }) : <Text dimColor>○</Text>}
-      <Box flexDirection="column" flexGrow={1} flexShrink={1}>
+      <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
         <Text dimColor>{`${p.n}. ${p.title}`}</Text>
         <Text dimColor>{[tier, plannedLine(p)].filter(Boolean).join(' · ')}</Text>
       </Box>

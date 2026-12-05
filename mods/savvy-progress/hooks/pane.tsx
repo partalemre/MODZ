@@ -30,7 +30,7 @@ import type { StopNoun } from './steer'
 // State refs live in each file that reads them: the scan follows literals, not imports.
 const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
 const flow = atom({ plugin: 'savvy-progress', key: 'flow' } as const, null)
-const now = atom({ plugin: 'savvy-progress', key: 'now' } as const, 0)
+const minute = atom({ plugin: 'savvy-progress', key: 'minute' } as const, 0)
 const panel = atom({ plugin: 'savvy-progress', key: 'panel' } as const, {} as Panel)
 const limit = atom({ plugin: 'savvy-progress', key: 'limit' } as const, null)
 const types = atom({ plugin: 'savvy-progress', key: 'types' } as const, BUILTIN_TYPES)
@@ -73,12 +73,13 @@ async function stopAgent($: EngineInterface, agentId: string): Promise<void> {
   }
 }
 
-// Every value the panel draws from; each read subscribes the pane to it.
+// Every value the panel draws from; each read subscribes the pane to it. The running clock is followed by the
+// minute, never the second: an agent's time moves on each of its steps and at least once a minute, at no redraw a second.
 async function paneData($: EngineInterface): Promise<PaneData> {
   return paneDataOf({
     list: await read($, agents),
     flow: await read($, flow),
-    now: await read($, now),
+    now: Math.max(await read($, minute), await $.clock.now()),
     panel: await read($, panel),
     limit: await read($, limit),
     types: await read($, types),
@@ -132,6 +133,7 @@ function handlersOf($: EngineInterface, d: PaneData): PaneHandlers {
     onToggle: id => update($, panel, prev => ({ ...prev, selected: prev.selected === id ? undefined : id })),
     onLook: id => update($, panel, prev => ({ ...prev, selected: id })),
     onBrief: id => update($, panel, prev => ({ ...prev, briefOpen: prev.briefOpen === id ? undefined : id })),
+    onReport: id => update($, panel, prev => ({ ...prev, reportOpen: prev.reportOpen === id ? undefined : id })),
     onSend: (id, text) => sendTo($, id, text),
     onStop: id => stopAgent($, id),
     onLog: id => update($, panel, prev => ({ ...prev, logOpen: prev.logOpen === id ? undefined : id })),

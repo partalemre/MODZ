@@ -37,8 +37,9 @@ test('the main loop is a row: named for what it is, titled by the request, its c
 
   await ui.press({ key: 'open-main' })
   const open = await text(ui)
-  expect(open).toContain('İş geçmişi · 1 adım')
-  expect(open).toContain('Testleri çalıştırıyor')
+  expect(open).toContain('Adımlar')
+  // A step that came back is said in the past.
+  expect(open).toContain('Testleri çalıştırdı')
   // It is talked to in the chat and stopped there: its card offers neither.
   expect(await ui.find({ key: 'stop-main' })).toBeUndefined()
   expect(await ui.find({ key: 'send-main' })).toBeUndefined()
@@ -73,7 +74,7 @@ test('a new request starts the row over; a turn that woke on a background notice
   const ui = await mount($)
   await ui.press({ key: 'open-main' })
   expect(await text(ui)).toContain('First job')
-  expect(await text(ui)).toContain('İş geçmişi · 1 adım')
+  expect(await text(ui)).toContain('Adımlar')
 
   await mainEnd($)
   await prompt($, 'Second job')
@@ -81,7 +82,7 @@ test('a new request starts the row over; a turn that woke on a background notice
   const again = await text(ui)
   expect(again).toContain('Second job')
   expect(again).not.toContain('First job')
-  expect(again).not.toContain('İş geçmişi')
+  expect(again).not.toContain('Adımlar')
 })
 
 test('a subagent keeps its own row beside the main loop, and its calls stay its own', async ($, on) => {

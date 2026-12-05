@@ -14,8 +14,8 @@ setLang('tr')
 
 
 
-// The open card opens from a labelled button and reads top to bottom as a conversation (the task
-// and its answer), the controls, then the work: now, latest calls, files and usage.
+// The open card opens from a labelled button and reads top to bottom in sections: the task, what came back, the
+// steps as a timeline, the files, the controls, then a quiet foot with what else it used.
 
 const LONG_BRIEF = `Rebuild the landing page hero. ${'Keep the copy short and the layout calm. '.repeat(12)}End of brief.`
 
@@ -50,7 +50,7 @@ for (const surface of SURFACES) {
     expect(await text(ui)).not.toContain('Pip yanıtlıyor…')
   })
 
-  test(`${surface}: the detail reads task and answer, then now, history, files and usage`, async ($, on) => {
+  test(`${surface}: the detail reads task, result, steps, files, then usage, each said once`, async ($, on) => {
     const { clock } = await setup($, on)
     await spawn($, 'Build the landing page')
     await tool($, { tool: 'Read', file_path: '/w/site/src/hero.tsx', agentId: 'a1' })
@@ -60,10 +60,11 @@ for (const surface of SURFACES) {
     const ui = await mount($)
     await ui.press({ key: 'open-a1' })
     const all = await text(ui)
-    const order = ['Görev\ndo it', 'Pip\nok', 'Son adım', 'İş geçmişi · 2 adım', 'Dokunduğu dosyalar · 1', 'Opus 5.5 · süre 0:12 · hafıza %'].map(word => all.indexOf(word))
+    const order = ['Görev\ndo it', 'Sonuç', 'Adımlar', 'Dosyalar', 'Opus 5.5 · hafıza %'].map(word => all.indexOf(word))
     expect(order.every(at => at >= 0)).toBe(true)
     expect([...order].sort((x, y) => x - y)).toEqual(order)
-    expect(all).toContain('12 sn önce')
+    // Its time is on the row, once; the foot does not say it again.
+    expect(all).not.toContain('Opus 5.5 · süre')
   })
 
   test(`${surface}: between calls a running agent is thinking, with its latest call and how long ago`, async ($, on) => {
@@ -75,28 +76,29 @@ for (const surface of SURFACES) {
     await ui.press({ key: 'open-a1' })
     const all = await text(ui)
     expect(all).toContain('Düşünüyor')
-    expect(all).toContain('npm test -- --runInBand')
+    // Its last step in plain words, said as done; the raw command stays out of the card.
+    expect(all).toContain('Testleri çalıştırdı')
     expect(all).not.toContain('echo done')
     expect(all).toContain('40 sn önce')
   })
 
-  test(`${surface}: a long task is cut short until "Görevin tamamı" shows it whole, and folds it again`, async ($, on) => {
+  test(`${surface}: a long task is cut short until "Tamamını göster" shows it whole, and folds it again`, async ($, on) => {
     await setup($, on)
     await spawnLong($, 'Hero')
     const ui = await mount($)
     await ui.press({ key: 'open-a1' })
     expect(await text(ui)).not.toContain('End of brief.')
-    expect((await ui.find({ key: 'brief-a1' }))?.props?.label).toBe('Görevin tamamı')
+    expect((await ui.find({ key: 'brief-a1' }))?.props?.label).toBe('Tamamını göster')
     expect(await stateOf(ui, 'brief-a1')).toBe('▸')
     await ui.press({ key: 'brief-a1' })
     expect(await text(ui)).toContain('End of brief.')
-    expect((await ui.find({ key: 'brief-a1' }))?.props?.label).toBe('Görevin tamamı')
+    expect((await ui.find({ key: 'brief-a1' }))?.props?.label).toBe('Tamamını göster')
     expect(await stateOf(ui, 'brief-a1')).toBe('▾')
     await ui.press({ key: 'brief-a1' })
     expect(await text(ui)).not.toContain('End of brief.')
   })
 
-  test(`${surface}: files touched list the changed ones first and fold the rest`, async ($, on) => {
+  test(`${surface}: files touched list the changed ones first and fold the rest, as links on the desktop`, async ($, on) => {
     const { clock } = await setup($, on)
     await spawn($, 'Sweep')
     for (const name of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) {
@@ -108,24 +110,34 @@ for (const surface of SURFACES) {
     const ui = await mount($)
     await ui.press({ key: 'open-a1' })
     const all = await text(ui)
-    expect(all).toContain('Dokunduğu dosyalar · 7')
+    expect(all).toContain('Dosyalar')
     expect(all).toContain('+1 dosya daha')
     expect(all).not.toContain('/w/src (')
+    if (surface === 'desktop') {
+      // One link per file, the changed one first; no second list of the same files.
+      const links = (await ui.findAll({ type: 'Markdown' })).map((m: any) => m.props.text).find((md: string) => md.includes('a.ts'))
+      expect(links?.split('\n')[0]).toBe('- [a.ts](<file:///w/src/a.ts>)')
+      expect(links?.split('\n')).toHaveLength(6)
+      expect(all).not.toContain(`${KIND_GLYPH.edit}1`)
+      return
+    }
     // The changed file first, with what it did to it: one edit, one read.
     expect(all).toContain(`${KIND_GLYPH.edit} /w/src/a.ts  ${KIND_GLYPH.edit}1 ${KIND_GLYPH.read}1`)
     expect(all.indexOf('/w/src/a.ts')).toBeLessThan(all.indexOf('/w/src/g.ts'))
   })
 
-  test(`${surface}: the recent list keeps the latest eight calls`, async ($, on) => {
+  test(`${surface}: the steps show the newest five first, every one once opened`, async ($, on) => {
     await setup($, on)
     await spawn($, 'Busy')
     for (let i = 1; i <= 11; i++) await tool($, { tool: 'Bash', command: `step-${i}`, agentId: 'a1' })
     const ui = await mount($)
     await ui.press({ key: 'open-a1' })
     const all = await text(ui)
-    expect(all).toContain('3 önceki adım gizli')
-    expect(all).toContain('step-11')
-    expect(all).not.toContain('step-3\n')
+    expect(all.indexOf('step-11')).toBeLessThan(all.indexOf('step-7'))
+    expect(all).not.toContain('“step-6”')
+    expect(await stateOf(ui, 'log-a1')).toBe('▸ 11')
+    await ui.press({ key: 'log-a1' })
+    expect(await text(ui)).toContain('“step-1” komutunu')
   })
 }
 

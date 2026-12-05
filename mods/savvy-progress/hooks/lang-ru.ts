@@ -118,11 +118,12 @@ export const ru: Strings = {
   stripFull: 'исчерпан',
   stripUsed: n => `использовано ${n}%`,
   stripHelpers: n => `помощников за работой: ${n}`,
-  stripPanel: 'панель modz',
+  stripPanel: 'modz',
   stripTeamPress: 'Сообщения команды',
   stripDays: ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'],
   stripResting: { sleeping: 'спит', working: 'работает', happy: 'доволен', worried: 'встревожен' },
   stripStep: (n, subject) => `Шаг ${n}: ${subject}`,
+  stripCard: { done: 'готово', now: 'идёт сейчас', next: 'следующий', by: 'Работали', task: 'Задача', doing: 'Сейчас', time: 'Время', cost: 'Стоимость', main: 'Claude, сам этот чат', ended: 'закончил, уходит', failed: 'не справился, уходит', stopped: 'остановлен, уходит' },
   stripTeam: {
     fresh: n => `новых: ${n}`,
     away: name => `${name} сейчас не работает`,

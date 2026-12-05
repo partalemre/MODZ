@@ -1,7 +1,6 @@
 import type { AgentRun, CrabMood } from '../types'
 import { fmtCost, fmtTokens } from './format'
 import { t } from './i18n'
-import { lookOf } from './identity'
 import { FIVE_HOUR, runwayOf, SEVEN_DAY, whenText } from './runway'
 import type { Runway } from './runway'
 import { FACT_GAP, PX_PER_CELL } from './strip-chips'
@@ -9,6 +8,7 @@ import type { Tone } from './strip-chips'
 import { fitRow } from './strip-fit'
 import type { Slot } from './strip-fit'
 import { factsRow, PANEL, planLine, planWords } from './strip-row'
+import { helpersOf, tickedOf, walkFrom, withCrew } from './strip-memory'
 import { layoutOf, SCENE_H, sceneSvg } from './strip-scene'
 import type { Step } from './strip-scene'
 import { talkOf, teamArt, teamFrom } from './strip-team'
@@ -71,8 +71,9 @@ const COMMAND: Readonly<Record<string, { command: string; args?: string }>> = { 
 // The teammate fits in the room the others leave (strip-fit.ts); of them, only the 5-hour allowance, ranked the same,
 // gives way to it.
 const TEAM_RANK = 5
+const MINUTE_MS = 60_000
 
-type Facts = { cost: number; tally: Tally; crew: AgentRun[]; mood: CrabMood; steps: Step[]; limits: Runway[]; now: number; isHubOn: boolean; team: Team | null }
+type Facts = { cost: number; tally: Tally; all: readonly AgentRun[]; crew: AgentRun[]; mood: CrabMood; steps: Step[]; limits: Runway[]; now: number; isHubOn: boolean; team: Team | null }
 
 // Another mod's list, read at the boundary: anything that is not a step is left out.
 const stepsFrom = (value: unknown): Step[] =>
@@ -95,11 +96,13 @@ const withPace = (limits: Runway[], pace: unknown): Runway[] => {
 async function factsOf(io: StripIo): Promise<Facts> {
   const usage = await io.usage().catch(() => undefined)
   const now = await io.now()
+  const all = await io.agents()
 
   return {
     cost: usage?.cost?.usd ?? 0,
     tally: { ...NO_TALLY, ...(await io.tally()) },
-    crew: (await io.agents()).filter(a => a.status === 'running'),
+    all,
+    crew: all.filter(a => a.status === 'running'),
     mood: await io.mood(),
     steps: stepsFrom(await io.plan().catch(() => undefined)),
     limits: withPace((usage?.rateLimits ?? []).flatMap(limit => runwayOf(limit, now) ?? []), await io.pace().catch(() => undefined)),
@@ -150,41 +153,12 @@ function slotsOf(facts: Facts, presses: Presses, isCrewSaid: boolean): Slot[] {
   return [
     ...windows.map(run => limitSlot(run, facts, presses)),
     { chip: { id: 'cost', label: t().stripCost, value: fmtCost(facts.cost), widest: room.cost }, rank: 2, press: usage },
-    { chip: { id: 'time', label: t().stripTime, value: spanText(busyOf(counted, facts.now)), widest: room.time, ...(helpers > 0 ? { note: t().stripHelpers(helpers) } : {}) }, rank: 3, press: presses.onAgents },
     { chip: { id: 'tokens', label: t().stripTokens, value: fmtTokens(counted.tokens), widest: room.tokens }, rank: 4, press: usage },
+    // The working time ticks by the second: last of the facts, so its moving width shifts nothing after it.
+    { chip: { id: 'time', label: t().stripTime, value: spanText(busyOf(counted, facts.now)), widest: room.time, ...(helpers > 0 ? { note: t().stripHelpers(helpers) } : {}) }, rank: 3, press: presses.onAgents },
     ...(facts.team === null ? [] : [{ chip: { id: 'team', label: '', value: '' }, rank: TEAM_RANK, press: presses.open(TEAM_PANE), art: teamArt(facts.team, facts.now) }]),
     ...(presses.onHub === null ? [] : [{ chip: { id: PANEL, label: t().stripPanel, value: '' }, rank: 0, press: presses.onHub }]),
   ]
-}
-
-// Which helper agents were seen at work while each step was under way, by the step's words.
-// shortcut: kept in the module, so an engine restart forgets it; plan-steps keeps the lasting record.
-const worked = new Map<string, Map<string, { name: string; shell: string }>>()
-
-function withCrew(steps: readonly Step[], crew: readonly AgentRun[]): Step[] {
-  const current = steps.find(step => step.status === 'in_progress')
-  for (const subject of worked.keys()) if (!steps.some(step => step.subject === subject)) worked.delete(subject)
-  if (current !== undefined) {
-    const seen = worked.get(current.subject) ?? new Map<string, { name: string; shell: string }>()
-    for (const a of crew) if (a.isMain !== true) seen.set(a.id, { name: lookOf(a).name, shell: lookOf(a).shell })
-    worked.set(current.subject, seen)
-  }
-
-  return steps.map(step => ({ ...step, crew: [...(worked.get(step.subject)?.values() ?? [])] }))
-}
-
-// Where the crab last stood, so it walks to its new step once, in the draws right after the plan moved on.
-const WALK_MS = 3600
-const stood = { x: Number.NaN, from: Number.NaN, at: 0 }
-
-function walkFrom(x: number, now: number): number | undefined {
-  if (!Number.isNaN(stood.x) && x !== stood.x) {
-    stood.from = stood.x
-    stood.at = now
-  }
-  stood.x = x
-
-  return now - stood.at < WALK_MS ? stood.from : undefined
 }
 
 function pressesOf(io: StripIo, facts: Facts): Presses {
@@ -240,7 +214,21 @@ export async function stripOf(io: StripIo, ui: Ui, site: StripSite) {
   const sky = { ...skyOf(facts.now, await io.place().catch(() => undefined)), weather: await io.weather().catch(() => undefined) }
   // The strip is the session's own: its helpers stand on their rows of the conversation (row-crab.ts).
   const talk = facts.team === null ? {} : { talk: talkOf(facts.team, facts.now) }
-  const scene = sceneSvg({ width, crew: facts.crew.filter(a => a.isMain === true), mood: facts.mood, steps: facts.steps, sky, ...(from === undefined ? {} : { from }), ...talk })
+  // The cards' times move in whole minutes, so the frame keeps its source between them (strip-scene.ts).
+  const minute = Math.floor(facts.now / MINUTE_MS) * MINUTE_MS
+  const scene = sceneSvg({
+    width,
+    crew: facts.crew.filter(a => a.isMain === true),
+    mood: facts.mood,
+    steps: facts.steps,
+    sky,
+    ...(from === undefined ? {} : { from }),
+    ...talk,
+    helpers: helpersOf(facts.all, facts.now),
+    ticked: tickedOf(facts.steps, facts.now),
+    lead: { busyMs: busyOf(facts.tally, minute), cost: facts.cost },
+    now: minute,
+  })
   const presses = pressesOf(io, facts)
   // The spring between the facts and the right end takes one gap of its own.
   const row = fitRow(slotsOf(facts, presses, site.isCrewSaid === true), width - FACT_GAP)

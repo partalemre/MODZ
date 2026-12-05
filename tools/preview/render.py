@@ -121,7 +121,8 @@ def text_style(props, theme):
 
 
 def button(props, theme, inner=""):
-    label = html.escape(props.get("label") or "") or inner
+    # Children (strings and Text) are drawn in the label's place, as the desktop does; the label then only names it.
+    label = inner or html.escape(props.get("label") or "")
     hotkey = props.get("hotkey")
     variant = props.get("variant")
     t = THEMES[theme]

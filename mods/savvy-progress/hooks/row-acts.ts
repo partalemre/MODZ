@@ -1,5 +1,5 @@
 import type { WorkKind } from '../types'
-import { THOUGHT } from './strip-scene'
+import { THOUGHT } from './strip-thought'
 
 // How each kind of work looks on an agent's row (row-crab.ts): the picture in the crab's thought bubble and the
 // crab's own small move. All CSS, each loop starting and ending at rest, and capped by `.once` at two turns: the
@@ -11,7 +11,7 @@ const stroke = (cls: string, d: string, width = 1.3): string => `<path class="${
 const MORE: Record<Exclude<WorkKind, 'read' | 'edit' | 'run' | 'agent' | 'other'>, string> = {
   search: `<g class="swp"><circle class="i-read" cx="10.5" cy="6.8" r="3.2" fill="none" stroke-width="1.4"/>${stroke('i-read', 'M12.9 9.2l2.6 2.6', 1.6)}</g>`,
   test: [4.5, 9.5, 14.5].map((x, i) => stroke(`i-ok ty${i + 1}`, `M${x} 7.6l1.6 1.6 3-3.4`, 1.5)).join(''),
-  save: '<path class="f-warn drop" d="M9 2.8h6v9.6l-3-2.4-3 2.4z"/>',
+  save: '<path class="f-warn dropin" d="M9 2.8h6v9.6l-3-2.4-3 2.4z"/>',
   web: `<circle class="i-read" cx="12" cy="7.5" r="4.6" fill="none" stroke-width="1.2"/>${stroke('i-read', 'M7.4 7.5h9.2', 1)}<ellipse class="i-read spin" cx="12" cy="7.5" rx="2.2" ry="4.6" fill="none" stroke-width="1"/>`,
   message: `${stroke('i-plan trail', 'M3.2 6h2M2.6 9h2.6', 1)}<g class="fly"><rect class="i-plan" x="7" y="4" width="10" height="7" rx="1" fill="none" stroke-width="1.2"/>${stroke('i-plan', 'M7.5 4.6l4.5 3.6 4.5-3.6', 1.2)}</g>`,
   wait: `<circle class="i-m" cx="12" cy="7.5" r="4.6" fill="none" stroke-width="1.2"/>${stroke('i-m hand', 'M12 7.5V4.4')}`,
@@ -22,7 +22,7 @@ export const thoughtOf = (kind: WorkKind): string => (kind === 'read' || kind ==
 
 export const ROW_CSS = `<style>
 .swp{animation:swp 1.8s ease-in-out infinite}@keyframes swp{0%,100%{transform:translateX(-2.5px)}50%{transform:translateX(3px)}}
-.drop{animation:drop 1.8s cubic-bezier(.3,1.4,.5,1) infinite}@keyframes drop{0%{transform:translateY(-5px);opacity:0}35%,100%{transform:translateY(0);opacity:1}}
+.dropin{animation:dropin 1.8s cubic-bezier(.3,1.4,.5,1) infinite}@keyframes dropin{0%{transform:translateY(-5px);opacity:0}35%,100%{transform:translateY(0);opacity:1}}
 .spin{transform-box:fill-box;transform-origin:center;animation:spin 2.2s ease-in-out infinite}@keyframes spin{50%{transform:scaleX(.15)}}
 .fly{animation:fly 1.8s ease-in infinite}@keyframes fly{0%{transform:translateX(-3px);opacity:0}20%{opacity:1}70%{transform:translateX(2px);opacity:1}100%{transform:translateX(8px);opacity:0}}
 .trail{animation:trail 1.8s ease-in infinite}@keyframes trail{0%,55%{opacity:0}75%{opacity:.9}100%{opacity:0}}

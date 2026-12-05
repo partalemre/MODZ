@@ -120,11 +120,12 @@ export const en: Strings = {
   stripFull: 'used up',
   stripUsed: n => `${n}% used`,
   stripHelpers: n => `${plural(n, 'helper agent', 'helper agents')} working`,
-  stripPanel: 'modz panel',
+  stripPanel: 'modz',
   stripTeamPress: 'Team messages',
   stripDays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
   stripResting: { sleeping: 'asleep', working: 'working', happy: 'pleased', worried: 'uneasy' },
   stripStep: (n, subject) => `Step ${n}: ${subject}`,
+  stripCard: { done: 'done', now: 'under way now', next: 'up next', by: 'Worked on by', task: 'Task', doing: 'Now', time: 'Time', cost: 'Cost', main: 'Claude, this chat itself', ended: 'finished, leaving', failed: 'failed, leaving', stopped: 'stopped, leaving' },
   stripTeam: {
     fresh: n => `${n} new`,
     away: name => `${name} is not working right now`,

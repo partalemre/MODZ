@@ -150,11 +150,12 @@ export const tr: Strings = {
   stripFull: 'doldu',
   stripUsed: n => `%${n} kullanıldı`,
   stripHelpers: n => `${n} yardımcı ajan çalışıyor`,
-  stripPanel: 'modz paneli',
+  stripPanel: 'modz',
   stripTeamPress: 'Ekip mesajları',
   stripDays: ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'],
   stripResting: { sleeping: 'uyuyor', working: 'çalışıyor', happy: 'keyifli', worried: 'tedirgin' },
   stripStep: (n, subject) => `${n}. adım: ${subject}`,
+  stripCard: { done: 'bitti', now: 'şu an sürüyor', next: 'sırada', by: 'Çalışan', task: 'Görevi', doing: 'Şu an', time: 'Süre', cost: 'Maliyet', main: 'Claude, bu sohbetin kendisi', ended: 'işini bitirdi, ayrılıyor', failed: 'başarısız, ayrılıyor', stopped: 'durduruldu, ayrılıyor' },
   stripTeam: {
     fresh: n => `${n} yeni`,
     away: name => `${name} şu an çalışmıyor`,

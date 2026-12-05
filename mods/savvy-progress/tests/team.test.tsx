@@ -187,7 +187,7 @@ for (const cols of [93, 60]) {
     const ui = await $.ui.mount({ ...DESK, props: { ...DESK.props, bodyColumns: cols } })
     expect(await ui.find({ type: 'Text', text: /Giriş formunu bağla ve hataları açık açık göster 2$/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /…/ })).toBeUndefined()
-    expect((await ui.find({ key: 'savvy-panel' }))?.props?.label).toBe('modz paneli')
+    expect((await ui.find({ key: 'savvy-panel' }))?.props?.label).toBe('modz')
     expect(await ui.find({ key: 'savvy-chip-press-plan' })).toBeDefined()
     // The week's allowance is the last fact to leave.
     expect(await ui.find({ key: 'savvy-chip-press-seven_day' })).toBeDefined()

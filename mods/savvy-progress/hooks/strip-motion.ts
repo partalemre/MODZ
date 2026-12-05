@@ -1,8 +1,8 @@
 import { groundY } from './strip-land'
 
-// The strip scene's motion, CSS only. Only what says something moves (DESIGN.md §5): the crab walking to its new
-// step when the plan moves on, its breath and thought bubble while it works, the step under way, the weather. The
-// sky, the plants and an idle crab hold still. Every loop starts and ends at its rest pose, so a frame drawn again
+// The strip scene's motion, CSS only. What says something moves once or while it lasts (DESIGN.md §5): the crab
+// walking to its new step when the plan moves on, the hills passing it, its breath and bubble while it works, the
+// step under way, a helper arriving and leaving, a tick drawing itself, the weather. Around them a quiet ambience. Every loop starts and ends at its rest pose, so a frame drawn again
 // picks up without a jump. A reduced-motion setting stills all of it (theme.ts).
 
 const SAMPLES = 8
@@ -30,12 +30,32 @@ export const walkInCss = (fromX: number, home: number): string => {
   return `<style>.walkin{animation:walkin ${seconds.toFixed(2)}s linear both}@keyframes walkin{${wayFrames({ fromX, toX: home, home, t0: 0, t1: 100 })}}</style>`
 }
 
-export const SCENE_CSS = `<style>
+// While the crab walks, the hills shift a few px the other way, the far ones least: the land seems to pass it by.
+const PARALLAX = { far: 3, near: 7, seconds: 2.4 }
+
+/** The hills' shift for a walk in direction `dir` (1 right, -1 left); none when it stands still. */
+export const parallaxCss = (dir: number): string =>
+  dir === 0
+    ? ''
+    : `<style>.pf{animation:pf ${PARALLAX.seconds}s cubic-bezier(.4,0,.2,1) both}.pn{animation:pn ${PARALLAX.seconds}s cubic-bezier(.4,0,.2,1) both}@keyframes pf{from{transform:translateX(${dir * PARALLAX.far}px)}}@keyframes pn{from{transform:translateX(${dir * PARALLAX.near}px)}}</style>`
+
+// Quiet ambience (DESIGN.md §5, the strip's scene only): small, slow, starting at rest, so a frame that reloads
+// picks up without a visible jump. A helper's arrival and leaving, and a step's tick, play once.
+const AMBIENT = `
+.tw{animation:tw 5s ease-in-out infinite}.tw2{animation-delay:-2.1s}.tw3{animation-delay:-3.7s}@keyframes tw{50%{opacity:.35}}
+.dr{animation:dr 38s ease-in-out infinite alternate}.dr2{animation-duration:52s}@keyframes dr{to{transform:translateX(9px)}}
+.gl{transform-box:fill-box;transform-origin:center;animation:gl 7s ease-in-out infinite}@keyframes gl{50%{transform:scale(1.12);opacity:.8}}
+.sw{transform-box:fill-box;transform-origin:50% 100%;animation:sw 4.6s ease-in-out infinite}.sw2{animation-delay:-1.9s}@keyframes sw{50%{transform:skewX(-6deg)}}
+.fl{animation:fl 9s ease-in-out infinite}@keyframes fl{50%{transform:translate(6px,-2px)}}
+.arr{animation:arr .7s cubic-bezier(.2,.8,.2,1) both}@keyframes arr{from{transform:translateY(9px);opacity:0}}
+.lv{animation:lv .9s cubic-bezier(.4,0,1,1) .6s both}@keyframes lv{to{transform:translateY(8px);opacity:0}}
+.tk{stroke-dasharray:8;animation:tk .6s cubic-bezier(.2,.8,.2,1) .2s both}@keyframes tk{from{stroke-dashoffset:8}}
+`
+
+export const SCENE_CSS = `<style>${AMBIENT}
 .br{animation:br 2.8s ease-in-out infinite}.sl{animation:br 4.6s ease-in-out infinite}
 @keyframes br{50%{transform:translateY(-1.5px)}}
 .lift{transition:transform .2s cubic-bezier(.2,.8,.2,1)}.who:hover .lift{transform:translateY(-4px)}
-.tip{opacity:0;pointer-events:none;transition:opacity .12s ease-out}.who:hover .tip{opacity:1}
-.st{transform-box:fill-box;transform-origin:center;transition:transform .18s cubic-bezier(.2,.8,.2,1)}.st:hover{transform:scale(1.6)}
 .now{transform-box:fill-box;transform-origin:center;animation:now 2.2s ease-in-out infinite}
 @keyframes now{50%{transform:scale(1.35);opacity:.5}}
 .d1,.d2,.d3{animation:dot 1.6s ease-in-out infinite}.d2{animation-delay:.2s}.d3{animation-delay:.4s}

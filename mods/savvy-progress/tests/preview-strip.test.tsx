@@ -22,7 +22,10 @@ const STANDS = {
       name: 'plan-steps',
       register(on: any) {
         on('command.run', { command: 'plan-at' }, async ($: any, e: any) => {
-          const steps = Array.from({ length: 6 }, (_, i) => ({ subject: i === 1 ? e.args : `Adım ${i + 1}`, status: i < 1 ? 'completed' : i === 1 ? 'in_progress' : 'pending' }))
+          // "<at>/<total>|<words>": the step under way and the plan's length; "<words>" alone is step 2 of 6.
+          const [, at = '2', total = '6', words = e.args] = /^(?:(\d+)\/(\d+)\|)?(.*)$/s.exec(e.args) ?? []
+          const now = Number(at) - 1
+          const steps = Array.from({ length: Number(total) }, (_, i) => ({ subject: i === now ? words : `Adım ${i + 1}`, status: i < now ? 'completed' : i === now ? 'in_progress' : 'pending' }))
           await $.state.set({ plugin: 'plan-steps', key: 'tasks' }, steps)
           return {}
         })
@@ -40,11 +43,14 @@ const STANDS = {
   ],
 }
 
-type Case = { name: string; week: number; hasPlan: boolean; helpers: number; five?: number }
+type Case = { name: string; week: number; hasPlan: boolean; helpers: number; five?: number; at?: string; courier?: boolean }
 const CASES: Case[] = [
   { name: 'bos', week: 8, hasPlan: false, helpers: 0 },
   { name: 'plan-75', week: 75, hasPlan: true, helpers: 2 },
   { name: 'plan-95', week: 95, hasPlan: true, helpers: 0, five: 40 },
+  // The owner's own case (2026-12-05): step 6 of 8, two Claude helpers and a ChatGPT courier at work.
+  { name: 'ekip', week: 26, hasPlan: true, helpers: 2, at: '6/8', courier: true },
+  { name: 'ekip-light', week: 26, hasPlan: true, helpers: 2, at: '6/8', courier: true },
 ]
 
 for (const lang of ['tr', 'en'] as const) {
@@ -54,8 +60,9 @@ for (const lang of ['tr', 'en'] as const) {
       const rateLimits = [{ kind: 'seven_day', percentUsed: one.week, resetsAt }, ...(one.five === undefined ? [] : [{ kind: 'five_hour', percentUsed: one.five, resetsAt }])]
       await setup($, on, { lang, usage: { cost: { usd: 3.42 }, rateLimits } })
       await $.command.run({ command: 'hub-on', args: '' } as never)
-      if (one.hasPlan) await $.command.run({ command: 'plan-at', args: STEP[lang] } as never)
+      if (one.hasPlan) await $.command.run({ command: 'plan-at', args: one.at === undefined ? STEP[lang] : `${one.at}|${STEP[lang]}` } as never)
       for (let i = 0; i < one.helpers; i += 1) await spawn($, `Helper ${i + 1}`)
+      if (one.courier === true) await spawn($, 'Sol: review the strip code')
       for (const cols of [60, 93, 140]) {
         const ui = await $.ui.mount({ ...BAND, requestId: `strip-${cols}`, surface: 'desktop', props: { ...BAND.props, bodyColumns: cols } })
         const tree = await ui.drawn()

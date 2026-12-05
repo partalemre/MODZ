@@ -6,8 +6,9 @@
 import type { Phase, Sky } from './sun'
 import type { Weather } from './weather'
 
-export const SCENE_H = 84
-const BASE = 60
+// Tall enough for a hover card of six lines (strip-card.ts) inside the frame, and a sky the sun can cross.
+export const SCENE_H = 120
+const BASE = 92
 const STEP = 8
 const RADIUS = 12
 // The ground and the sky have faded out this far above the scene's bottom edge: air between it and the chips.
@@ -83,7 +84,8 @@ export function decorOf(width: number): { back: string; front: string } {
     const thing = THINGS[(i * 5 + Math.floor(rnd(i, 2) * 2)) % THINGS.length]
     if (thing === undefined) continue
     const inner = thing.draw(i)
-    layers[thing.isFront === true ? 'front' : 'back'] += `<g transform="translate(${x.toFixed(1)},${(groundY(x) + 0.5).toFixed(1)})" shape-rendering="crispEdges">${inner}</g>`
+    const sway = thing.isFront === true ? `<g class="sw${i % 2 === 0 ? '' : ' sw2'}">${inner}</g>` : inner
+    layers[thing.isFront === true ? 'front' : 'back'] += `<g transform="translate(${x.toFixed(1)},${(groundY(x) + 0.5).toFixed(1)})" shape-rendering="crispEdges">${sway}</g>`
   }
 
   return layers
@@ -94,23 +96,23 @@ const stars = (width: number): string =>
   Array.from({ length: STARS }, (_, i) => {
     const size = rnd(i, 6) > 0.7 ? 1.8 : 1.2
 
-    return `<rect class="star" x="${(16 + rnd(i, 4) * (width - 32)).toFixed(1)}" y="${(5 + rnd(i, 5) * 30).toFixed(1)}" width="${size}" height="${size}"/>`
+    return `<rect class="star tw${i % 3 === 0 ? '' : i % 3 === 1 ? ' tw2' : ' tw3'}" x="${(16 + rnd(i, 4) * (width - 32)).toFixed(1)}" y="${(5 + rnd(i, 5) * 30).toFixed(1)}" width="${size}" height="${size}"/>`
   }).join('')
 
-const cloud = (x: number, y: number): string =>
-  `<g><g transform="translate(${x},${y})" shape-rendering="crispEdges">${px('cloud', [0, 4, 26, 5])}${px('cloud', [5, 0, 12, 5])}${px('cloud', [15, 2, 7, 3])}</g></g>`
+const cloud = (x: number, y: number, i: number): string =>
+  `<g class="dr${i % 2 === 1 ? ' dr2' : ''}"><g transform="translate(${x},${y})" shape-rendering="crispEdges">${px('cloud', [0, 4, 26, 5])}${px('cloud', [5, 0, 12, 5])}${px('cloud', [15, 2, 7, 3])}</g></g>`
 
 const SUN = '#F5C542'
 const LOW_SUN = '#F08A4B'
 const MOON = '#E8E6DA'
 
 // A soft glow around a sun or a moon; `#glow` is a radial gradient in the scene's defs, tinted by `color`.
-const glow = (x: number, y: number, r: number, color: string): string => `<circle cx="${x.toFixed(1)}" cy="${y}" r="${r}" fill="url(#glow)" color="${color}"/>`
+const glow = (x: number, y: number, r: number, color: string): string => `<circle class="gl" cx="${x.toFixed(1)}" cy="${y}" r="${r}" fill="url(#glow)" color="${color}"/>`
 
 const sun = (x: number, y: number, r: number, color: string): string => `${glow(x, y, r * 3.2, color)}<circle cx="${x.toFixed(1)}" cy="${y}" r="${r}" fill="${color}" opacity=".92"/>`
 
 const bird = (x: number, y: number): string =>
-  `<g><path class="bird" d="M${x} ${y}l3.5 2.2 3.5-2.2" fill="none" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></g>`
+  `<g class="fl"><path class="bird" d="M${x} ${y}l3.5 2.2 3.5-2.2" fill="none" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></g>`
 
 // The sun's way over the sky, and the moon's: up from the left horizon, highest halfway, down to the right one.
 const ARC = { side: 56, low: BASE - 25, high: 16 }
@@ -126,7 +128,7 @@ const CLOUDS = {
   dull: [[0.06, 7], [0.22, 14], [0.38, 5], [0.54, 13], [0.7, 6], [0.86, 15]],
 } as const
 const cloudsAt = (places: readonly (readonly [at: number, y: number])[], width: number): string =>
-  places.map(([at, y], i) => cloud(width * at, y)).join('')
+  places.map(([at, y], i) => cloud(width * at, y, i)).join('')
 
 // Weather that greys the whole sky: the sun or the moon only glimmers through, no stars, no birds.
 const isDullOf = (weather: Weather | undefined): boolean => weather !== undefined && weather !== 'clear' && weather !== 'cloudy'
@@ -205,6 +207,9 @@ const specks = (width: number): string =>
     return `<rect class="speck" x="${x.toFixed(1)}" y="${(groundY(x) + 4 + rnd(i, 11) * 9).toFixed(1)}" width="1.6" height="1.6"/>`
   }).join('')
 
+// The hour's light laid over the land: warm low sun at dawn and dusk, blue dark at night; a plain day adds none.
+const LIGHT: Partial<Record<Phase, readonly [color: string, opacity: number]>> = { dawn: ['#FF9E6B', 0.07], dusk: ['#FF7A45', 0.1], night: ['#0A1236', 0.22] }
+
 export type Land = { open: string; back: string; front: string; close: string }
 
 /** The world at `width` under `sky`, in the layers the scene draws its crabs between. */
@@ -214,8 +219,10 @@ export function landOf(width: number, sky: Sky): Land {
   const fadeOut = `<stop offset="0" stop-color="#fff"/><stop offset=".66" stop-color="#fff" stop-opacity=".6"/><stop offset=".9" stop-color="#fff" stop-opacity="0"/>`
   const defs = `<defs><clipPath id="win"><rect width="${width}" height="${SCENE_H}" rx="${RADIUS}"/></clipPath><linearGradient id="skf" x1="0" y1="0" x2="0" y2="1">${fadeOut}</linearGradient><mask id="skm"><rect width="${width}" height="${SCENE_H}" fill="url(#skf)"/></mask><linearGradient id="skc" x1="0" y1="0" x2="0" y2="1"><stop class="s0" offset="0"/><stop class="s1" offset=".72"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="currentColor" stop-opacity=".5"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient><linearGradient id="fogg" x1="0" y1="0" x2="0" y2="1"><stop class="fg" offset="0" stop-opacity="0"/><stop class="fg" offset=".55"/><stop class="fg" offset="1" stop-opacity="0"/></linearGradient><linearGradient id="sof" gradientUnits="userSpaceOnUse" x1="0" y1="${BASE - 6}" x2="0" y2="${SCENE_H - FADE_END}"><stop class="sg" offset="0"/><stop class="sg" offset="1" stop-opacity="0"/></linearGradient></defs>`
   const decor = decorOf(width)
-  const air = `<g mask="url(#skm)"><rect class="sky" width="${width}" height="${SCENE_H}" fill="url(#skc)"/>${heavens(sky, width)}<path class="hill" d="${under(farY)}"/><path class="hill2" d="${under(hillY)}"/>${pines(width)}</g>`
+  const air = `<g mask="url(#skm)"><rect class="sky" width="${width}" height="${SCENE_H}" fill="url(#skc)"/>${heavens(sky, width)}<g class="pf"><path class="hill" d="${under(farY)}"/></g><g class="pn"><path class="hill2" d="${under(hillY)}"/>${pines(width)}</g></g>`
   const ground = `<path d="${under(groundY)}" fill="url(#sof)"/>${specks(width)}<path class="turf" d="${curve(groundY, 0, width)}" fill="none" stroke-width="1.5" stroke-linecap="round"/>`
 
-  return { open: `${landCss(phase)}${defs}<g clip-path="url(#win)">${air}${ground}`, back: decor.back, front: decor.front + (sky.weather === 'fog' ? fog(width) : '') + falling(sky.weather, width), close: '</g>' }
+  const light = LIGHT[phase] === undefined ? '' : `<rect width="${width}" height="${SCENE_H}" fill="${LIGHT[phase]?.[0]}" opacity="${LIGHT[phase]?.[1]}" pointer-events="none"/>`
+
+  return { open: `${landCss(phase)}${defs}<g clip-path="url(#win)">${air}${ground}`, back: decor.back, front: decor.front + light + (sky.weather === 'fog' ? fog(width) : '') + falling(sky.weather, width), close: '</g>' }
 }

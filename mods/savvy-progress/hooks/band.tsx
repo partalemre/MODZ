@@ -194,8 +194,8 @@ function desktopBand(ui: Ui, $: EngineInterface, { view, cols, mood }: BandInput
       <Box key="savvy-band-title" flexGrow={1} flexShrink={1} minWidth={0}>
         <Text weight="semibold">{view.title}</Text>
       </Box>
-      <Box key="savvy-band-state" flexDirection="row" alignItems="center" columnGap={1} flexShrink={0}>
-        <Text color={pillKey(view)} weight="semibold">{view.label}</Text>
+      <Box key="savvy-band-state" flexDirection="row" alignItems="center" columnGap={1} flexShrink={1}>
+        <Box flexShrink={1}><Text color={pillKey(view)} weight="semibold">{view.label}</Text></Box>
         {meter === null ? null : <Svg key="savvy-band-meter" source={meter.source} alt="" width={meter.width} height={meter.height} />}
         {isPercentShown ? <Text tabular weight="semibold">{percent}</Text> : null}
         {face === null ? null : <Svg key="savvy-band-crab" source={face.source} alt="" width={face.width} height={face.height} />}

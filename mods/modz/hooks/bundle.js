@@ -7659,15 +7659,6 @@ function findingOf(answer) {
 }
 
 const TONE_KEY = { wait: "warning", failed: "error" };
-function outsideMark(ui, a) {
-  const { Text } = ui;
-  if (!a.outside)
-    return null;
-  return h(Text, {
-    key: "outside-mark",
-    dimColor: true
-  }, `↗ ${t().outside.mark}`);
-}
 function reportTree(ui, view, key) {
   const { Text } = ui;
   if (view.report === undefined)
@@ -7695,7 +7686,9 @@ function outsideTree(ui, a, key) {
   return h(Box, {
     key,
     flexDirection: "column"
-  }, h(Text, null, h(Text, {
+  }, h(Text, {
+    dimColor: true
+  }, `↗ ${words.mark} · ${view.app}`), h(Text, null, h(Text, {
     dimColor: true
   }, `${words.lead}: `), h(Text, {
     ...tone === undefined ? {} : { color: tone }
@@ -7766,7 +7759,7 @@ function nameLine(ui, a, ctx, stuck) {
     flexShrink: 1
   }, h(Text, {
     bold: true
-  }, lookOf$1(a).name), outsideMark(ui, a), isLive && picture$2(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), h(Text, {
+  }, lookOf$1(a).name), isLive && picture$2(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), h(Text, {
     color: statusKey(a, stuck)
   }, statusWord(a, stuck))), toggleTree(ui, { key: `open-${a.id}`, label: t().details, isOpen: ctx.selected === a.id, onPress: () => ctx.onToggle(a.id) }));
 }

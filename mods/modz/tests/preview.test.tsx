@@ -159,8 +159,8 @@ function busyCards(lang: string, isLong: boolean): Record<string, unknown> {
     : [{ label: 'Read how the hub cards reach the panel', since: ago(12), value: '$0.84' }, { label: 'Write the plan-steps tests', since: ago(4), value: '$0.21' }]
 
   return {
-    'say-plan': { pane: 'plan', detail: tr ? '6 adımdan 1’i bitti' : '1 of 6 steps done', tone: 'live', at: 4, live: { lines: [{ label: tr ? `Adım 2: ${step}` : `Step 2: ${step}`, since: ago(7) }] } },
-    'say-agents': { pane: 'agents', detail: tr ? '2 ajan çalışıyor · 1 bitti · 1 hata' : '2 agents working · 1 done · 1 failed', tone: 'live', at: 5, live: { lines: agentLines } },
+    'say-plan': { pane: 'plan', detail: tr ? '6 adımdan 1’i bitti' : '1 of 6 steps done', tone: 'live', at: 4, live: { lines: [{ label: tr ? `Adım 2/6: ${step}` : `Step 2 of 6: ${step}`, since: ago(7) }] } },
+    'say-agents': { pane: 'agents', detail: tr ? '2 yardımcı ajan çalışıyor · 1 bitti · 1 hata' : '2 helper agents working · 1 done · 1 failed', tone: 'live', at: 5, live: { lines: agentLines } },
     'say-blast': { pane: 'blast-radius', detail: tr ? 'rm -rf build için izin bekliyor' : 'rm -rf build waits for your yes', tone: 'warn', at: 6, title: tr ? 'Riskli komut kontrolü' : 'Risky command check', icon: 'shield', section: 'safety' },
     'say-tests': { pane: 'tests', detail: tr ? (isLong ? '41/42 geçti · yazım kuralları: 2 hata · GitHub 3/4 · 1 sürüyor' : '41/42 geçti · yazım kuralları: 2 hata') : '41/42 passed · lint: 2 errors', tone: 'bad', at: 1 },
     'say-files': { pane: 'files', detail: tr ? 'bu turda 4 dosya değişti' : '4 files changed this turn', tone: 'live', at: 2 },
@@ -171,6 +171,25 @@ function busyCards(lang: string, isLong: boolean): Record<string, unknown> {
   }
 }
 
+// The combined preview's session (AjanEkibi/kanit/modz-tasarim/butun): the Agents card as savvy-progress writes it
+// for three Claude helpers and two couriers (mods/savvy-progress/tests/preview-butun.test.tsx prints it), Gemini's
+// courier maybe waiting.
+function allCards(lang: string): Record<string, unknown> {
+  const tr = lang === 'tr'
+  const busy = busyCards(lang, false)
+  const neon = tr
+    ? '↗ Gemini · Neon · izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: Antigravity penceresine bak: kurulum belgesini baştan sona gözden geçir'
+    : '↗ Gemini · Neon · may be waiting for your permission, or running one long command: look at the Antigravity window: review the setup guide from start to end'
+  const lines = [{ label: tr ? 'Form doğrulamasını yaz ve hata sözlerini ekle' : 'Write the form validation and its error words', since: ago(2, 20) }, { label: neon, since: ago(1, 40) }]
+  const step = tr ? 'Adım 2/6: Giriş formunu bağla ve hataları açık açık göster' : 'Step 2 of 6: Wire up the login form and say its errors plainly'
+
+  return {
+    ...busy,
+    'say-plan': { pane: 'plan', detail: tr ? '6 adımdan 1’i bitti' : '1 of 6 steps done', tone: 'live', at: 4, live: { lines: [{ label: step, since: ago(3) }] } },
+    'say-agents': { pane: 'agents', detail: tr ? '2 yardımcı ajan çalışıyor · 2 bitti · 1 hata' : '2 helper agents working · 2 done · 1 failed', tone: 'live', at: 5, live: { lines } },
+  }
+}
+
 // An idle session: nothing runs, the quiet values only.
 function idleCards(lang: string): Record<string, unknown> {
   const busy = busyCards(lang, false)
@@ -178,7 +197,7 @@ function idleCards(lang: string): Record<string, unknown> {
   return { 'say-checkpoints': busy['say-checkpoints'], 'say-usage': busy['say-usage'], 'say-skins': busy['say-skins'], 'say-files': { pane: 'files', detail: lang === 'tr' ? 'hepsi kayıtlı' : 'all saved', tone: 'ok', at: 1 } }
 }
 
-type Case = { label: string; columns: number; lang?: string; surface?: 'terminal'; cards?: 'idle' | 'busy' | 'long'; isCatalog?: boolean; isTroubled?: boolean; isFirstRun?: boolean; isUpkeepOpen?: boolean }
+type Case = { label: string; columns: number; lang?: string; surface?: 'terminal'; cards?: 'idle' | 'busy' | 'long' | 'all'; isCatalog?: boolean; isTroubled?: boolean; isFirstRun?: boolean; isUpkeepOpen?: boolean }
 
 const CASES: Case[] = [
   { label: 'hub-idle', columns: 44, cards: 'idle' },
@@ -187,6 +206,8 @@ const CASES: Case[] = [
   { label: 'hub-busy-wide', columns: 80, cards: 'busy' },
   { label: 'hub-busy-en', columns: 44, cards: 'busy', lang: 'en' },
   { label: 'hub-long', columns: 44, cards: 'long' },
+  { label: 'hub-all', columns: 52, cards: 'all' },
+  { label: 'hub-all-en', columns: 52, cards: 'all', lang: 'en' },
   { label: 'hub-upkeep-open', columns: 44, cards: 'idle', isUpkeepOpen: true },
   { label: 'hub-terminal', columns: 70, surface: 'terminal', cards: 'busy' },
   { label: 'hub-first-run', columns: 44, isFirstRun: true },
@@ -194,7 +215,11 @@ const CASES: Case[] = [
   { label: 'catalog-trouble', columns: 50, isCatalog: true, isTroubled: true },
 ]
 
-const cardsOf = (c: Case): Record<string, unknown> => (c.cards === undefined ? {} : c.cards === 'idle' ? idleCards(c.lang ?? 'tr') : busyCards(c.lang ?? 'tr', c.cards === 'long'))
+const cardsOf = (c: Case): Record<string, unknown> => {
+  if (c.cards === undefined) return {}
+  if (c.cards === 'all') return allCards(c.lang ?? 'tr')
+  return c.cards === 'idle' ? idleCards(c.lang ?? 'tr') : busyCards(c.lang ?? 'tr', c.cards === 'long')
+}
 
 for (const theme of ['dark', 'light']) {
   for (const c of CASES) {

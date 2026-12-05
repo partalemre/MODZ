@@ -7,7 +7,7 @@ import { findingOf } from './finding'
 import type { Planned } from './flow'
 import { fmtTime } from './format'
 import { lookOf } from './identity'
-import { outsideMark, outsideTree } from './outside-view'
+import { outsideTree } from './outside-view'
 import { stuckOf } from './insight'
 import type { Stuck } from './insight'
 import { costText } from './pricing'
@@ -105,7 +105,6 @@ function nameLine(ui: Ui, a: AgentRun, ctx: RowContext, stuck: Stuck | null) {
     <Box flexDirection="row" justifyContent="space-between" alignItems="center" columnGap={1}>
       <Box flexDirection="row" alignItems="center" columnGap={1} flexShrink={1}>
         <Text bold>{lookOf(a).name}</Text>
-        {outsideMark(ui, a)}
         {isLive && picture(ui, { key: 'live', at: `live-${a.id}`, pic: pulse })}
         <Text color={statusKey(a, stuck)}>{statusWord(a, stuck)}</Text>
       </Box>

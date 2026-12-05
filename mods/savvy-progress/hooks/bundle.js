@@ -4155,11 +4155,13 @@ function desktopBand(ui, $, { view, cols, mood }) {
     flexDirection: "row",
     alignItems: "center",
     columnGap: 1,
-    flexShrink: 0
+    flexShrink: 1
+  }, h(Box, {
+    flexShrink: 1
   }, h(Text, {
     color: pillKey(view),
     weight: "semibold"
-  }, view.label), meter === null ? null : h(Svg, {
+  }, view.label)), meter === null ? null : h(Svg, {
     key: "savvy-band-meter",
     source: meter.source,
     alt: "",
@@ -5472,15 +5474,6 @@ function findingOf(answer) {
 }
 
 const TONE_KEY = { wait: "warning", failed: "error" };
-function outsideMark(ui, a) {
-  const { Text } = ui;
-  if (!a.outside)
-    return null;
-  return h(Text, {
-    key: "outside-mark",
-    dimColor: true
-  }, `↗ ${t().outside.mark}`);
-}
 function reportTree(ui, view, key) {
   const { Text } = ui;
   if (view.report === undefined)
@@ -5508,7 +5501,9 @@ function outsideTree(ui, a, key) {
   return h(Box, {
     key,
     flexDirection: "column"
-  }, h(Text, null, h(Text, {
+  }, h(Text, {
+    dimColor: true
+  }, `↗ ${words.mark} · ${view.app}`), h(Text, null, h(Text, {
     dimColor: true
   }, `${words.lead}: `), h(Text, {
     ...tone === undefined ? {} : { color: tone }
@@ -5579,7 +5574,7 @@ function nameLine(ui, a, ctx, stuck) {
     flexShrink: 1
   }, h(Text, {
     bold: true
-  }, lookOf(a).name), outsideMark(ui, a), isLive && picture(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), h(Text, {
+  }, lookOf(a).name), isLive && picture(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), h(Text, {
     color: statusKey(a, stuck)
   }, statusWord(a, stuck))), toggleTree(ui, { key: `open-${a.id}`, label: t().details, isOpen: ctx.selected === a.id, onPress: () => ctx.onToggle(a.id) }));
 }
@@ -6258,7 +6253,7 @@ const cardOf = (ui, card, run) => {
     weight: "semibold"
   }, card.name), card.task === "" ? null : h(Text, {
     dimColor: true
-  }, ` · ${card.task}`)), outsideMark(ui, run), card.lines.map((line, i) => lineOf(ui, line, `line-${i}`)), card.why === "" ? null : h(Text, {
+  }, ` · ${card.task}`)), card.lines.map((line, i) => lineOf(ui, line, `line-${i}`)), card.why === "" ? null : h(Text, {
     dimColor: true,
     size: "footnote"
   }, `↳ ${card.why}`), card.result === "" ? null : h(Text, {

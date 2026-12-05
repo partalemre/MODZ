@@ -65,6 +65,19 @@ for (const lang of ['tr', 'en'] as const) {
     await dump($, `plan-step-two-${lang}`)
   })
 
+  test(`preview: plan page, step 2 of 6 with a Claude helper and two couriers (${lang})`, async ($: any, on: any) => {
+    const clock = await setup($, on, lang)
+    await $.tool.call({ tool: 'TodoWrite', todos: todosOf(TITLES[lang], 0) })
+    await clock.advance(6 * MIN)
+    await $.tool.call({ tool: 'TodoWrite', todos: todosOf(TITLES[lang], 1) })
+    const tasks = lang === 'tr'
+      ? ['Form doğrulamasını yaz ve hata sözlerini ekle', 'Sol: köprü betiğini incele ve zaman aşımlarını bul', 'Neon: kurulum belgesini baştan sona gözden geçir']
+      : ['Write the form validation and its error words', 'Sol: read the bridge script and find its timeouts', 'Neon: review the setup guide from start to end']
+    for (const description of tasks) await $.tool.call({ tool: 'Agent', description, prompt: 'p' })
+    await clock.advance(3 * MIN)
+    await dump($, `plan-all-${lang}`)
+  })
+
   test(`preview: plan page, every step done (${lang})`, async ($: any, on: any) => {
     const clock = await setup($, on, lang)
     for (let k = 0; k <= TITLES[lang].length; k++) {

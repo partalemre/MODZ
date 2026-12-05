@@ -3,7 +3,7 @@ import type { Register } from 'claude-code'
 
 import type { AgentRun } from '../types'
 import { isNewestWords, isRunning, textKey } from './agents'
-import { outsideMark, outsideTree } from './outside-view'
+import { outsideTree } from './outside-view'
 import { pinned } from './pin'
 import { agentCard } from './row-crab'
 import type { AgentCard, CardLine } from './row-crab'
@@ -80,7 +80,6 @@ const cardOf = (ui: Ui, card: AgentCard, run: AgentRun) => {
           <Text weight="semibold">{card.name}</Text>
           {card.task === '' ? null : <Text dimColor>{` · ${card.task}`}</Text>}
         </Text>
-        {outsideMark(ui, run)}
         {card.lines.map((line, i) => lineOf(ui, line, `line-${i}`))}
         {card.why === '' ? null : <Text dimColor size="footnote">{`↳ ${card.why}`}</Text>}
         {card.result === '' ? null : <Text color={card.isFailed ? 'error' : undefined}>{card.isFailed ? `✗ ${card.result}` : `→ ${card.result}`}</Text>}

@@ -18,7 +18,7 @@ test('desktop: the Agents page names each courier’s worker, its state, its tok
   await busy($, on)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   const seen = await pageText(ui)
-  for (const part of ['Bunlardan 1\'i işi ChatGPT\'ye, 1\'i Gemini\'ye verdi', 'ChatGPT · Sol', 'Gemini · Neon', '↗ Claude dışında', 'Codex 39k token kullandı', 'Durum: bitti']) expect(seen).toContain(part)
+  for (const part of ['Bunlardan 1\'i işi ChatGPT\'ye, 1\'i Gemini\'ye verdi', 'ChatGPT · Sol', 'Gemini · Neon', '↗ Claude dışında · Codex', '↗ Claude dışında · Antigravity', 'Codex 39k token kullandı', 'Durum: bitti']) expect(seen).toContain(part)
   expect(seen).toContain('izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: Antigravity penceresine bak')
   // The reports are links that open the files.
   const links = (await ui.findAll({ type: 'Markdown' })).map((m: any) => String(m.props.text))
@@ -57,6 +57,6 @@ test('desktop: in the conversation each courier’s card says its worker, its st
   await busy($, on)
   const ui = await $.ui.mount({ plugin: 'savvy-progress', surface: 'desktop', component: 'ToolGroup', requestId: 'g-couriers', viewport: { columns: 90, rows: 40 }, props: { calls: COURIER_CALLS, isActive: true, isExpanded: false } } as any)
   const seen = await pageText(ui)
-  for (const part of ['ChatGPT · Sol', '↗ Claude dışında', 'Durum: bitti', 'Codex 39k token kullandı', 'Durum: izin bekliyor olabilir']) expect(seen).toContain(part)
+  for (const part of ['ChatGPT · Sol', '↗ Claude dışında · Codex', '↗ Claude dışında · Antigravity', 'Durum: bitti', 'Codex 39k token kullandı', 'Durum: izin bekliyor olabilir']) expect(seen).toContain(part)
   expect((await ui.findAll({ type: 'Markdown' })).some((m: any) => String(m.props.text).includes(`file://${NEON_REPORT}`))).toBe(true)
 })

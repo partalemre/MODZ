@@ -8,9 +8,9 @@ import { leftOffOf } from './leftoff'
 import { ESTIMATE_SYSTEM, estimatePrompt, parseEstimate, percentOf } from './percent'
 import { readPlans } from './plans'
 import { resolveRoots } from './roots'
-import { isAgentFile, scanFiles } from './scan'
+import { isAgentFile, scanFiles, sessionOf } from './scan'
 import type { ScanIo } from './scan'
-import type { Estimate, FileSum, Git, LeftOff, PlanRow, Project, Snapshot } from '../types'
+import type { Chat, Estimate, FileSum, Git, LeftOff, PlanRow, Project, Snapshot } from '../types'
 
 // Everything that touches the disk or a process to make the snapshot. Read only, but for this mod's own folder.
 
@@ -125,6 +125,14 @@ async function readLeftOff(io: Io, grown: Grown, cache: Cache): Promise<LeftOff 
   return left
 }
 
+// The last turns come from the transcript's tail, but a task list made before it would be cut there and later ticks
+// would land on the wrong rows: the chat's list, read from its whole transcript, is the one shown.
+export function withWholeTasks(left: LeftOff | null, chats: readonly Chat[], newest: FileSum | null): LeftOff | null {
+  const chat = newest === null ? undefined : chats.find(one => one.id === sessionOf(newest.path))
+
+  return left === null || chat === undefined ? left : { ...left, tasks: chat.tasks }
+}
+
 // A folder's own estimate first; a joined project falls back on the newest of its other folders'.
 function bestEstimate(grown: Grown, estimates: Record<string, Estimate>): Estimate | null {
   const others = (grown.also ?? []).flatMap(root => estimates[root] ?? []).sort((a, b) => b.at - a.at)
@@ -141,7 +149,7 @@ type Spec = { plans: PlanRow[]; estimates: Record<string, Estimate>; cache: Cach
 async function complete(io: Io, grown: Grown, spec: Spec): Promise<Project> {
   const git = grown.isGit ? await readGit(io, grown.root).catch(() => null) : null
   const estimate = bestEstimate(grown, spec.estimates)
-  const { newest: _newest, chatFiles, ...rest } = grown
+  const { newest, chatFiles, ...rest } = grown
   const chats = await readChats(io, chatFiles, { kept: spec.cache.chats ?? {}, next: spec.chats, nowMs: spec.nowMs }).catch(() => [])
 
   return {
@@ -150,7 +158,7 @@ async function complete(io: Io, grown: Grown, spec: Spec): Promise<Project> {
     plans: spec.plans,
     estimate,
     percent: percentOf(spec.plans, estimate ?? undefined, git?.head ?? ''),
-    leftOff: await readLeftOff(io, grown, spec.cache).catch(() => null),
+    leftOff: withWholeTasks(await readLeftOff(io, grown, spec.cache).catch(() => null), chats, newest),
     chats,
   }
 }

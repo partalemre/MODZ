@@ -1,0 +1,30 @@
+import { expect, test } from 'claude-code/testing'
+
+import { withLiveNow } from '../hooks/build'
+import { withWholeTasks } from '../hooks/collect'
+import { leftOffOf } from '../hooks/leftoff'
+import type { Chat, FileSum, Snapshot } from '../types'
+
+const call = (name: string, input: Record<string, unknown>) => JSON.stringify({ type: 'assistant', timestamp: '2026-11-20T10:00:00.000Z', message: { content: [{ type: 'tool_use', name, input }] } })
+
+test('a long chat\'s task list is taken from its whole transcript, not the cut tail', () => {
+  // The tail began after tasks 1-3 were made: its own reading ticks the wrong task.
+  const tail = ['{"cut', call('TaskCreate', { subject: 'Four' }), call('TaskUpdate', { taskId: '2', status: 'completed' })].join('\n')
+  const left = leftOffOf(tail, 'Long chat')
+  expect(left.tasks).toEqual([{ subject: 'Four', status: 'pending' }])
+  const whole = [{ subject: 'One', status: 'pending' }, { subject: 'Two', status: 'completed' }, { subject: 'Three', status: 'pending' }, { subject: 'Four', status: 'pending' }] as const
+  const chat = { id: 's1', title: '', first: '', last: '', isLive: false, tokens: 0, tasks: [...whole], earlier: [], recap: '' } satisfies Chat
+  const newest = { path: '/c/projects/x/s1.jsonl' } as FileSum
+  expect(withWholeTasks(left, [chat], newest)?.tasks).toEqual([...whole])
+  expect(withWholeTasks(left, [], newest)?.tasks).toEqual(left.tasks)
+  expect(withWholeTasks(null, [chat], newest)).toBeNull()
+})
+
+test('an old snapshot calls no chat or helper live, as it calls no project live', () => {
+  const live = { isLive: true }
+  const snapshot = { at: 0, projects: [{ isLive: true, chats: [{ ...live }], runs: [{ ...live }] }] } as unknown as Snapshot
+  const now = withLiveNow(snapshot, 60 * 60_000).projects[0]
+  expect(now?.isLive).toBe(false)
+  expect(now?.chats[0]?.isLive).toBe(false)
+  expect(now?.runs[0]?.isLive).toBe(false)
+})

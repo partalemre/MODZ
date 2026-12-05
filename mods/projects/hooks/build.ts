@@ -194,7 +194,13 @@ export function isShown(project: Grown, ctx: { home: string; hidden: ReadonlySet
 }
 
 // A snapshot says who was live when it was read: an older one, restored from disk or left by a closed pane, no longer knows.
-export const withLiveNow = (snapshot: Snapshot, nowMs: number): Snapshot => (nowMs - snapshot.at < LIVE_MS ? snapshot : { ...snapshot, projects: snapshot.projects.map(project => ({ ...project, isLive: false })) })
+// Its chats and helper runs too: the pane's detail draws their live marks from the same snapshot.
+export function withLiveNow(snapshot: Snapshot, nowMs: number): Snapshot {
+  if (nowMs - snapshot.at < LIVE_MS) return snapshot
+  const still = <T extends { isLive: boolean }>(one: T): T => ({ ...one, isLive: false })
+
+  return { ...snapshot, projects: snapshot.projects.map(project => ({ ...still(project), chats: project.chats.map(still), runs: project.runs.map(still) })) }
+}
 
 export const byRecent = <T extends { lastAt: string }>(a: T, b: T): number => msOf(b.lastAt) - msOf(a.lastAt)
 

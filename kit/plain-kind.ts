@@ -3,7 +3,7 @@
 import type { IconName } from './icons'
 import type { Lang } from './lang'
 import { isSilent, leadsOf } from './plain-shell'
-import type { Call } from './plain-shell'
+import type { Call } from './plain-scan'
 import { own } from './plain-words'
 
 export type Kind = 'read' | 'search' | 'edit' | 'run' | 'test' | 'save' | 'github' | 'install' | 'delete' | 'web' | 'agent' | 'wait' | 'ask' | 'plan' | 'service'

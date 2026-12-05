@@ -48,6 +48,9 @@ const EN = {
   emptyFolder: 'empty folder',
   changes: (n: number) => count(n, 'change', 'changes'),
   cleanNoChanges: 'all saved, no changes',
+  // The shared copy (git's upstream) by its plain name, its own name once in parentheses (DESIGN.md §10.2).
+  notSent: (n: number, upstream: string) => `${count(n, 'saved version', 'saved versions')} not sent to the shared copy (${upstream}) yet`,
+  notHere: (n: number) => `${count(n, 'new saved version', 'new saved versions')} in the shared copy, not brought in yet`,
   clean: 'all saved',
   touchedTitle: (n: number) => `Touched by Claude · ${files(n)}`,
   noTouchThisTurn: 'No files touched this turn yet.',
@@ -73,7 +76,7 @@ const EN = {
   decimal: '.',
   thousands: ',',
   // What reads put into context: [lead, tail] around this turn's count, the line with none, the session's count.
-  tokUnit: 'tok',
+  tokUnit: 'tokens',
   costTurn: ['', ' tokens read this turn'],
   costNone: 'No reads counted this turn',
   costSession: (n: string) => `session ${n}`,
@@ -127,6 +130,8 @@ const TR: Words = {
   emptyFolder: 'boş klasör',
   changes: n => `${n} değişiklik`,
   cleanNoChanges: 'hepsi kayıtlı, değişiklik yok',
+  notSent: (n, upstream) => `${n} kayıt henüz ortak kopyaya (${upstream}) gönderilmedi`,
+  notHere: n => `ortak kopyada henüz alınmamış ${n} yeni kayıt var`,
   clean: 'hepsi kayıtlı',
   touchedTitle: n => `Claude'un dokundukları · ${n} dosya`,
   noTouchThisTurn: 'Bu turda henüz dosyaya dokunmadı.',

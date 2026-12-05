@@ -181,6 +181,8 @@ const EN$1 = {
   emptyFolder: "empty folder",
   changes: (n) => count$1(n, "change", "changes"),
   cleanNoChanges: "all saved, no changes",
+  notSent: (n, upstream) => `${count$1(n, "saved version", "saved versions")} not sent to the shared copy (${upstream}) yet`,
+  notHere: (n) => `${count$1(n, "new saved version", "new saved versions")} in the shared copy, not brought in yet`,
   clean: "all saved",
   touchedTitle: (n) => `Touched by Claude · ${files(n)}`,
   noTouchThisTurn: "No files touched this turn yet.",
@@ -211,7 +213,7 @@ const EN$1 = {
   dayOfYear: (dayText, year) => `${dayText}, ${year}`,
   decimal: ".",
   thousands: ",",
-  tokUnit: "tok",
+  tokUnit: "tokens",
   costTurn: ["", " tokens read this turn"],
   costNone: "No reads counted this turn",
   costSession: (n) => `session ${n}`,
@@ -262,6 +264,8 @@ const TR$1 = {
   emptyFolder: "boş klasör",
   changes: (n) => `${n} değişiklik`,
   cleanNoChanges: "hepsi kayıtlı, değişiklik yok",
+  notSent: (n, upstream) => `${n} kayıt henüz ortak kopyaya (${upstream}) gönderilmedi`,
+  notHere: (n) => `ortak kopyada henüz alınmamış ${n} yeni kayıt var`,
   clean: "hepsi kayıtlı",
   touchedTitle: (n) => `Claude'un dokundukları · ${n} dosya`,
   noTouchThisTurn: "Bu turda henüz dosyaya dokunmadı.",
@@ -1826,6 +1830,7 @@ function readOnly(command) {
     return READERS.has(head);
   });
 }
+const COUNTED = new Set(["head", "tail"]);
 function readTargets(command, at) {
   const { stdout, home = "" } = at;
   let cwd = at.cwd;
@@ -1850,6 +1855,8 @@ function readTargets(command, at) {
       const a = args[i] ?? "";
       if (a.startsWith("-")) {
         if (/^-(e|f|g|t|T|m|A|B|C|-glob|-type|-max-count|name|iname|maxdepth|mindepth)$/.test(a))
+          i++;
+        else if (COUNTED.has(head) && /^-(n|c)$/.test(a))
           i++;
         continue;
       }
@@ -3099,12 +3106,17 @@ function spans(parts, width, size) {
   }
   return out.join("");
 }
-function titleLine(hero, { x, y, width }) {
-  const { lead, name, tail } = hero.title;
-  const room = width - measure$1(lead + tail, TITLE, true);
-  const fitted = name ? fitMiddle(name, Math.max(TITLE * 3, room), { size: TITLE, isBold: true }) : "";
-  const full = fitEnd(`${lead}${fitted}${tail}`, width, { size: TITLE, isBold: true });
-  return `<text x="${x}" y="${y}" font-size="${TITLE}" font-weight="600" class="hi">${escape(full)}</text>`;
+function titleRows(hero, width) {
+  const font = { size: TITLE, isBold: true };
+  const rows = [];
+  for (const word of `${hero.title.lead}${hero.title.name}${hero.title.tail}`.split(" ").filter(Boolean)) {
+    const last = rows.at(-1);
+    if (last !== undefined && measure$1(`${last} ${word}`, TITLE, true) <= width)
+      rows[rows.length - 1] = `${last} ${word}`;
+    else
+      rows.push(measure$1(word, TITLE, true) <= width ? word : fitMiddle(word, width, font));
+  }
+  return rows;
 }
 function gitLine(git, y, w) {
   const said = words();
@@ -3115,12 +3127,9 @@ function gitLine(git, y, w) {
     { text: said.changes(git.changed), cls: "f-warn" }
   ] : [{ text: said.cleanNoChanges, cls: "mid" }];
   const statusW = status.reduce((s, p) => s + measure$1(p.text, ROW, p.isBold), 0);
-  const moves = `${git.ahead ? ` ↑${git.ahead}` : ""}${git.behind ? ` ↓${git.behind}` : ""}`;
-  const nameRoom = w - 2 * PAD - ICON_INDENT - statusW - measure$1(moves, ROW, true) - GAP;
+  const nameRoom = w - 2 * PAD - ICON_INDENT - statusW - GAP;
   const name = fitMiddle(git.branch, Math.max(40, nameRoom), { size: ROW, isBold: true });
-  const upRoom = nameRoom - measure$1(name, ROW, true) - 10;
-  const upstream = git.upstream && measure$1(git.upstream, 12) <= upRoom ? `<tspan dx="8" font-size="12" class="lo">${escape(git.upstream)}</tspan>` : "";
-  const branch = `<text x="${PAD + ICON_INDENT}" y="${y}" font-size="${ROW}"><tspan font-weight="560" class="hi">${escape(name)}</tspan>${git.ahead ? `<tspan font-weight="650" class="mid"> ↑${git.ahead}</tspan>` : ""}${git.behind ? `<tspan font-weight="650" class="f-warn"> ↓${git.behind}</tspan>` : ""}${upstream}</text>`;
+  const branch = `<text x="${PAD + ICON_INDENT}" y="${y}" font-size="${ROW}"><tspan font-weight="560" class="hi">${escape(name)}</tspan></text>`;
   const right = `<text x="${w - PAD}" y="${y}" text-anchor="end" font-size="${ROW}">${spans(status, statusW + 4, ROW)}</text>`;
   return `${icon("branch", { x: PAD, y: y - ICON_LIFT, size: ICON })}${branch}${right}`;
 }
@@ -3152,16 +3161,18 @@ const leadDot = (hero) => `<circle cx="${PAD + ICON / 2}" cy="${TITLE_Y - 4.5}" 
 function nowLine$1(hero, w) {
   const x = PAD + ICON_INDENT;
   const width = w - x - PAD;
-  const head = titleLine(hero, { x, y: TITLE_Y, width });
-  const said = `${hero.title.lead}${hero.title.name}${hero.title.tail}`;
-  const used = measure$1(said, TITLE, true) + 8;
+  const rows = titleRows(hero, width);
+  const head = rows.map((row, i) => `<text x="${x}" y="${TITLE_Y + i * LINE}" font-size="${TITLE}" font-weight="600" class="hi">${escape(row)}</text>`).join("");
+  const lastY = TITLE_Y + (rows.length - 1) * LINE;
+  const used = measure$1(rows.at(-1) ?? "", TITLE, true) + 8;
   const room = width - used;
-  const sub = hero.sub.length && room >= MIN_SUB ? `<text x="${x + used}" y="${TITLE_Y}" font-size="${SUB}">${spans(hero.sub, room, SUB)}</text>` : "";
-  return head + sub;
+  const sub = hero.sub.length && room >= MIN_SUB ? `<text x="${x + used}" y="${lastY}" font-size="${SUB}">${spans(hero.sub, room, SUB)}</text>` : "";
+  return { svg: head + sub, lines: rows.length };
 }
 function heroCard(hero, { git, cost, legend }, { look, w }) {
   const rows = [];
-  let y = LINES_TOP;
+  const now = nowLine$1(hero, w);
+  let y = LINES_TOP + (now.lines - 1) * LINE;
   if (git)
     rows.push(gitLine(git, y += LINE, w));
   if (cost)
@@ -3172,7 +3183,7 @@ function heroCard(hero, { git, cost, legend }, { look, w }) {
   const [lead = "", tail = ""] = words().costTurn;
   const costAlt = cost?.turn ? ` · ${lead}${cost.turn}${tail}` : "";
   const alt = `${hero.label}: ${hero.title.lead}${hero.title.name}${hero.title.tail}. ${hero.sub.map((p) => p.text).join("")}${costAlt}`;
-  return { source: svgDoc({ width: w, height: h }, look, leadDot(hero) + nowLine$1(hero, w) + rows.join("")), width: w, height: h, alt };
+  return { source: svgDoc({ width: w, height: h }, look, leadDot(hero) + now.svg + rows.join("")), width: w, height: h, alt };
 }
 const ROW_H = 24;
 const HEAD_H = 22;
@@ -3227,7 +3238,8 @@ function sectionLine({ label, name }, { look, w }) {
 const relOrShort = (t, id) => id !== t.root && inside(t.root, id) ? id.slice(t.root.endsWith("/") ? t.root.length : t.root.length + 1) : shortPath(id);
 function activityChip(ui, a, look) {
   const { Box, Text } = ui;
-  const color = look.colorOf(a.state === "failed" ? "red" : a.tone);
+  const state = { failed: "red", running: "orange", done: a.tone };
+  const color = look.colorOf(state[a.state]);
   const hash = a.state === "done" && a.kind === "git commit" ? a.detail.split(" ")[0] ?? "" : "";
   return h(Box, {
     flexDirection: "row",
@@ -3802,6 +3814,19 @@ function gitRowOf(t) {
   const changed = (t.counts[t.root] ?? [0, 0, 0]).reduce((a, b) => a + b, 0);
   return { branch: t.branch.head, upstream: t.branch.upstream, ahead: t.branch.ahead, behind: t.branch.behind, changed, add, del };
 }
+function syncNote(ui, t, color) {
+  const b = t.top ? t.branch : null;
+  if (!b || b.ahead === 0 && b.behind === 0)
+    return null;
+  const said = words();
+  const parts = [b.ahead > 0 ? said.notSent(b.ahead, b.upstream) : "", b.behind > 0 ? said.notHere(b.behind) : ""];
+  return h(ui.Text, {
+    key: "ft-sync",
+    color,
+    wrap: "wrap"
+  }, parts.filter(Boolean).join(" · "));
+}
+const syncRows = (t) => t.top && t.branch && (t.branch.ahead > 0 || t.branch.behind > 0) ? 3 : 0;
 function costRowOf(s) {
   const total = s.readTotal;
   if (!total || total.reads === 0)
@@ -3811,7 +3836,7 @@ function costRowOf(s) {
 }
 function legendOf(s, git) {
   const tones = s.t.flashOn ? Object.values(s.t.flashTones).map(roleOfTone) : [];
-  const has = (role) => s.turn.touches.some((x) => x.role === role) || tones.includes(role);
+  const has = (role) => tones.includes(role) || s.turn.isRunning && s.turn.touches.some((x) => x.role === role);
   const { legend } = words();
   return [
     ...has("read") ? [{ role: "read", label: legend.read }] : [],
@@ -3847,7 +3872,7 @@ function drawDesktop(ui, frame, act) {
   const { hero, touched, section } = cardsOf(s, Math.max(MIN_SVG_W, Math.min(MAX_SVG_W, room.width * PX_PER_COL)));
   const lines = (px) => Math.ceil(px / ROW_PX) + 1;
   const toolRows = t.showTools ? TOOLBAR_OPEN_ROWS : TOOLBAR_ROWS;
-  const fixed = lines(hero.drawn.height) + (touched ? lines(touched.drawn.height) : 0) + lines(section.drawn.height) + toolRows + FOOTER_ROWS;
+  const fixed = lines(hero.drawn.height) + syncRows(t) + (touched ? lines(touched.drawn.height) : 0) + lines(section.drawn.height) + toolRows + FOOTER_ROWS;
   const ctx = rowCtx(s, room.width - 1, true);
   const win = treeWindow(s, Math.max(MIN_BODY$1, room.bodyRows - fixed), { toSpec: (r) => desktopRow(ctx, r), colors: { thumb: pal.lineStrong, track: pal.line, note: pal.lo } });
   const bar = win.bar ? { ...win.bar, isOverlay: true } : null;
@@ -3865,7 +3890,7 @@ function drawDesktop(ui, frame, act) {
     flexDirection: "column",
     gap: 1,
     minHeight: Math.max(1, room.bodyRows)
-  }, home, svg("ft-hero", hero), drawFind(ui, tools), touched ? svg("ft-touched", touched) : null, h(Box, {
+  }, home, svg("ft-hero", hero), syncNote(ui, t, pal.mid), drawFind(ui, tools), touched ? svg("ft-touched", touched) : null, h(Box, {
     flexDirection: "column"
   }, h(Box, {
     flexDirection: "row",
@@ -4116,23 +4141,28 @@ async function lightReads(h, pass, reads) {
       tones[r] = "purple";
   await noteTouches(h, found.filter((r) => shown.has(r)), "read");
 }
+async function lightPaths(h, paths, tones) {
+  await revealPaths(h, paths);
+  const shown = new Set((await h.tree()).nodes.map((n) => n.id));
+  for (const x of paths)
+    if (shown.has(x))
+      tones[x] = "green";
+}
 async function lightGit(h, pass, actions) {
   const { ignored, tones } = pass;
   const final = await h.tree();
   const committed = actions.some((a) => a.verb === "commit");
   if ((committed || actions.some((a) => a.verb === "add")) && final.top) {
     const all = (await gitPaths(h, { root: final.root, prefix: final.prefix }, committed)).filter((x) => !underAny(x, ignored, final.root));
-    const paths = all.slice(0, READ_REVEAL_LIMIT);
-    await revealPaths(h, paths);
-    const shown = new Set((await h.tree()).nodes.map((n) => n.id));
-    for (const x of paths)
-      if (shown.has(x))
-        tones[x] = "green";
+    if (mem.showWrites)
+      await lightPaths(h, all.slice(0, READ_REVEAL_LIMIT), tones);
     if (committed) {
       await noteTouches(h, all, "commit");
       await noteCommit(h, { committed: all.length });
     }
   }
+  if (!mem.showWrites)
+    return;
   const pushLike = actions.find((a) => BRANCH_VERBS.includes(a.verb) || a.kind.startsWith("gh "));
   if (pushLike)
     tones[BRANCH_ROW] = pushLike.tone;
@@ -4158,7 +4188,7 @@ async function afterBash$1(h, jobs) {
     await lightWrites(h, pass, { since, before, actions });
   if (mem.showReads)
     await lightReads(h, pass, reads);
-  if (mem.showWrites && actions.length)
+  if (actions.length)
     await lightGit(h, pass, actions);
   await flash(h, pass.tones);
 }
@@ -4561,7 +4591,7 @@ function headRow(ui, at) {
   }), h(Box, {
     flexDirection: "row",
     gap: 2
-  }, icon("up", { plain: "↑", nerd: "\uDB80\uDC5D" }), icon("cwd", { plain: "⌂", nerd: "\uDB80\uDEDC" }, !at.isFollowing), icon("refresh", { plain: "↻", nerd: "\uDB81\uDC50" }), icon("hidden", t.showHidden ? { plain: "◉", nerd: "\uDB80\uDE08" } : { plain: "○", nerd: "\uDB80\uDE09" }, !t.showHidden), icon("size", { plain: "Σ", nerd: "\uDB80\uDECA" }, !t.showSize), icon("collapse", { plain: "⊟", nerd: "" }), t.selected ? icon("unselect", { plain: "⊘", nerd: "\uDB81\uDF77" }, false) : null, h(Text, null, " ")));
+  }, icon("up", { plain: "↑", nerd: "\uDB80\uDC5D" }), icon("cwd", { plain: "⌂", nerd: "\uDB80\uDEDC" }, !at.isFollowing), icon("refresh", { plain: "↻", nerd: "\uDB81\uDC50" }), icon("hidden", { plain: "◉", nerd: "\uDB80\uDE08" }, !t.showHidden), icon("size", { plain: "Σ", nerd: "\uDB80\uDECA" }, !t.showSize), icon("collapse", { plain: "⊟", nerd: "" }), t.selected ? icon("unselect", { plain: "⊘", nerd: "\uDB81\uDF77" }, false) : null, h(Text, null, " ")));
 }
 function costLabel(s, width) {
   const turn = turnCost(s.turn);

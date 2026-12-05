@@ -164,7 +164,6 @@ const TR$1 = {
   askAlt: (rule) => `Kural olarak kaydedilsin mi? “${rule}”`,
   said: "Söylediğin: ",
   where: "Nereye",
-  saved: "Kural kaydedildi",
   addedTo: "Eklendiği yer",
   alreadyIn: "Zaten burada",
   followsNext: "Claude bir sonraki mesajından itibaren buna uyar.",
@@ -176,6 +175,7 @@ const TR$1 = {
   undoHelp: "reflect: son kaydedilen kuralı talimat dosyasından (CLAUDE.md) geri al",
   nothingToUndo: "reflect: geri alınacak bir kayıt yok",
   undone: (rule, path) => `reflect: geri alındı “${rule}” · ${path}`,
+  undoneGone: (rule, path) => `reflect: “${rule}” ${path} içinde zaten yoktu; dosyaya dokunulmadı`,
   writtenHead: "reflect’in yazdıkları:",
   nothingHere: "Burada henüz bir şey bulunmadı.",
   status: { pending: "bekliyor", saved: "kayıtlı", skipped: "atlandı" },
@@ -202,7 +202,6 @@ const EN$1 = {
   askAlt: (rule) => `Save as a rule? “${rule}”`,
   said: "You said: ",
   where: "Where",
-  saved: "Rule saved",
   addedTo: "Added to",
   alreadyIn: "Already in",
   followsNext: "Claude follows it from your next message.",
@@ -214,6 +213,7 @@ const EN$1 = {
   undoHelp: "reflect: take the last saved rule back out of its instructions file (CLAUDE.md)",
   nothingToUndo: "reflect: nothing to undo",
   undone: (rule, path) => `reflect: took back “${rule}” · ${path}`,
+  undoneGone: (rule, path) => `reflect: “${rule}” was no longer in ${path}; the file was left as it was`,
   writtenHead: "What reflect wrote:",
   nothingHere: "Nothing found here yet.",
   status: { pending: "waiting", saved: "saved", skipped: "skipped" },
@@ -286,26 +286,14 @@ function proposalSvg(width, c, p) {
   const height = whereY + BOTTOM$1;
   return { source: doc({ width, height }, parts.join("")), height };
 }
-const RULE_LINES = 4;
-function savedSvg(width, c, p) {
-  const room = width - TEXT_X$1;
-  const quote = wrap(`“${c.rule}”`, { width: room, font: BODY, maxLines: RULE_LINES });
-  const quoteTop = HEADLINE_TOP$1 + BODY_STEP + 4;
-  const whereY = quoteTop + quote.length * BODY_STEP;
-  const says = words();
-  const lead = `${c.isNew ? says.addedTo : says.alreadyIn}: `;
-  const leadW = measure(lead, BODY);
-  const note = wrap(says.followsNext, { width: room, font: BODY, maxLines: RULE_LINES });
+const SAVED_H = 30;
+const SAVED_BASELINE = 20;
+function savedSvg(width, title, p) {
   const parts = [
-    ...head$1({ width, glyph: ICONS.check, text: says.saved, meta: "", color: p.role.ok.fg }, p),
-    text({ ...HEADLINE$1, x: TEXT_X$1, y: HEADLINE_TOP$1, fill: p.hi, text: fit(c.title, room, HEADLINE$1) }),
-    ...lines(quote, { top: quoteTop, step: BODY_STEP, font: BODY, fill: p.mid }),
-    text({ ...BODY, x: TEXT_X$1, y: whereY, fill: p.lo, text: lead }),
-    text({ ...PATH, x: TEXT_X$1 + leadW, y: whereY, fill: p.hi, weight: 600, text: fit(c.path, room - leadW, PATH) }),
-    ...lines(note, { top: whereY + BODY_STEP, step: BODY_STEP, font: BODY, fill: p.lo })
+    icon(ICONS.check, { x: 0, y: (SAVED_H - GLYPH$1) / 2, size: GLYPH$1, color: p.role.ok.fg }),
+    text({ ...HEADLINE$1, x: TEXT_X$1, y: SAVED_BASELINE, fill: p.hi, text: fit(title, width - TEXT_X$1, HEADLINE$1) })
   ];
-  const height = whereY + note.length * BODY_STEP + BOTTOM$1;
-  return { source: doc({ width, height }, parts.join("")), height };
+  return { source: doc({ width, height: SAVED_H }, parts.join("")), height: SAVED_H };
 }
 const DEST_ICON = 16;
 const DEST_PAD = 10;
@@ -397,14 +385,22 @@ function cardDesktop(ui, c, look) {
 function savedDesktop(ui, s, look) {
   const p = palette(look.isLight);
   const width = contentWidth(look.columns);
-  const title = s.isNew ? words().savedTitle[s.scope] : words().alreadySaved;
-  const art = savedSvg(width, { title, rule: s.rule, path: s.path, isNew: s.isNew }, p);
-  return shell(ui, p, [ui.Svg({ source: art.source, alt: `${title}: “${s.rule}”, ${s.path}`, width, height: art.height })]);
+  const says = words();
+  const title = s.isNew ? says.savedTitle[s.scope] : says.alreadySaved;
+  const art = savedSvg(width, title, p);
+  return shell(ui, p, [
+    ui.Svg({ source: art.source, alt: title, width, height: art.height }),
+    ui.Box({ flexDirection: "column", minWidth: 0, children: [
+      ui.Text({ wrap: "wrap", color: p.mid, children: [`“${s.rule}”`] }),
+      ui.Text({ wrap: "wrap", color: p.lo, children: [`${s.isNew ? says.addedTo : says.alreadyIn}: `, ui.Text({ bold: true, color: p.hi, children: [s.path] })] }),
+      ui.Text({ wrap: "wrap", color: p.lo, children: [says.followsNext] })
+    ] })
+  ]);
 }
 function destText(ui, c, scope) {
   const isPicked = c.picked === scope;
   return ui.Box({ flexDirection: "row", gap: 1, children: [
-    ui.Text({ color: isPicked ? TERMINAL.ok : undefined, children: [isPicked ? "▸" : " "] }),
+    ui.Text({ children: [isPicked ? "✓" : " "] }),
     ui.Button({ key: `pick-${scope}:${c.l.id}`, label: words().rowLabel[scope], plain: true, hotkey: HOTKEY[scope], dimColor: !isPicked, onPress: () => c.on.pick(scope) }),
     ui.Text({ dimColor: !isPicked, children: [c.paths[scope]] })
   ] });
@@ -430,8 +426,7 @@ function savedText(ui, s) {
   const says = words();
   const title = s.isNew ? says.savedTitle[s.scope] : says.alreadySaved;
   return Box({ key: "reflect:card", flexDirection: "column", paddingX: 1, borderStyle: "round", borderDimColor: true, children: [
-    Text({ bold: true, color: TERMINAL.ok, children: [`✓ ${says.saved}`] }),
-    Text({ bold: true, children: [title] }),
+    Text({ bold: true, children: [Text({ color: TERMINAL.ok, children: ["✓"] }), ` ${title}`] }),
     Text({ wrap: "wrap", children: [`“${s.rule}”`] }),
     Text({ dimColor: true, children: [`${s.isNew ? says.addedTo : says.alreadyIn}: ${s.path}`] })
   ] });
@@ -707,7 +702,7 @@ async function undoLast($) {
   if (after !== before)
     await $.fs.write(last.path, after);
   await update($, savedThisSession$2, (rules) => rules.filter((saved) => saved.rule !== last.rule));
-  return words().undone(last.rule, last.path);
+  return after === before ? words().undoneGone(last.rule, last.path) : words().undone(last.rule, last.path);
 }
 function wireCommands(on, d) {
   on("command.run", { command: "reflect-queue" }, async ($) => ({ text: await queueText($) }));
@@ -767,6 +762,9 @@ const SYSTEM = [
   '- "mod": a Claude Code mod (UI or behaviour plugin), as one sentence asking the assistant to make it.',
   "Prefer a rule when a sentence in CLAUDE.md would do. Skip candidates that are not worth fixing.",
   "why is one short line in the same language. from is the index of the candidate it stands on.",
+  "Write text and why for someone who has never written code: say what it does in plain words. No tool names",
+  '(Bash, Edit, Read), no event or file names (PreToolUse, PostToolUse, settings.json), no jargon such as "hook";',
+  'say "before Claude runs a command" or "a setting that ..." instead. A rule may still name a command the person uses.',
   "",
   'Answer ONLY with JSON: {"ideas": [{"type": "rule"|"hook"|"skill"|"mod", "text": "...", "why": "...", "from": 1}]}'
 ].join(`
@@ -1012,26 +1010,26 @@ const TR = {
   title: "Fikirler",
   mineHelp: "reflect: son sohbetlerinde tekrar tekrar takıldığın yerleri bul",
   eyebrow: "Geçmiş sohbetlerinden",
-  reading: (n) => `Son ${n} sohbetin okunuyor`,
+  reading: (n) => n === 1 ? "Son sohbetin okunuyor" : `Son ${n} sohbetin okunuyor`,
   thinking: "Tekrar edenler fikre dönüşüyor",
   ideasHead: (n) => `${n} fikir`,
   read: (n) => `${n} sohbet okundu`,
   partial: (n) => `${n} sonundan`,
   unread: (n) => `${n} okunamadı`,
-  empty: (n) => `Son ${n} sohbette tekrar eden bir takılma bulunmadı`,
+  empty: (n) => `${n === 1 ? "Son sohbetinde" : `Son ${n} sohbetinde`} tekrar eden bir takılma bulunmadı`,
   noChats: "Bu proje için geçmiş sohbet bulunamadı",
   unreadable: "Geçmiş sohbetlerin okunamadı",
   failedHead: (n) => `${n} şey tekrar ediyor`,
   failed: "Bunlar fikre dönüştürülemedi; tekrar edenler şunlar.",
   again: "Yeniden çalıştır",
   tryAgain: "Tekrar dene",
-  save: "CLAUDE.md'ye kaydet",
+  save: "Talimat dosyasına kaydet",
   copy: "Kopyala",
   copied: "Kopyalandı",
   copyFailed: "reflect: burada kopyalanamadı",
   waiting: "Mesaj kutusunun üstündeki kartta",
-  known: "Zaten CLAUDE.md'de",
-  saved: "CLAUDE.md'ye kaydedildi",
+  known: "Zaten talimat dosyanda (CLAUDE.md)",
+  saved: "Talimat dosyasına (CLAUDE.md) kaydedildi",
   seen: (count, chats) => `${chats} sohbette ${count} kez`,
   type: { rule: "Kural", hook: "Otomasyon", skill: "Beceri", mod: "Mod" },
   kind: {
@@ -1046,31 +1044,48 @@ const EN = {
   title: "Ideas",
   mineHelp: "reflect: find what keeps repeating in your recent chats",
   eyebrow: "From your past chats",
-  reading: (n) => `Reading your last ${plural(n, "chat", "chats")}`,
+  reading: (n) => n === 1 ? "Reading your last chat" : `Reading your last ${n} chats`,
   thinking: "Turning what repeats into ideas",
   ideasHead: (n) => plural(n, "idea", "ideas"),
   read: (n) => `${plural(n, "chat", "chats")} read`,
   partial: (n) => `${n} from the end`,
   unread: (n) => `${n} unreadable`,
-  empty: (n) => `Nothing that keeps going wrong in the last ${plural(n, "chat", "chats")}`,
+  empty: (n) => `Nothing that keeps going wrong in ${n === 1 ? "your last chat" : `your last ${n} chats`}`,
   noChats: "No past chats found for this project",
   unreadable: "Could not read your past chats",
   failedHead: (n) => `${plural(n, "thing repeats", "things repeat")}`,
   failed: "Could not turn these into ideas; here is what repeats.",
   again: "Run again",
   tryAgain: "Try again",
-  save: "Save to CLAUDE.md",
+  save: "Save to your instructions file",
   copy: "Copy",
   copied: "Copied",
   copyFailed: "reflect: could not copy here",
   waiting: "In the card above your message box",
-  known: "Already in CLAUDE.md",
-  saved: "Saved to CLAUDE.md",
+  known: "Already in your instructions file (CLAUDE.md)",
+  saved: "Saved to your instructions file (CLAUDE.md)",
   seen: (count, chats) => `Seen ${plural(count, "time", "times")} in ${plural(chats, "chat", "chats")}`,
   type: { rule: "Rule", hook: "Automation", skill: "Skill", mod: "Mod" },
   kind: { correction: "Correction", ask: "Lasting request", held: "Stopped action", failing: "Failing command", repeat: "Repeated message" }
 };
 const mineWords = () => pick({ en: EN, tr: TR });
+const TOOL_DOING = {
+  Bash: { en: "running a command", tr: "komut çalıştırma" },
+  Edit: { en: "changing a file", tr: "dosya değiştirme" },
+  MultiEdit: { en: "changing a file", tr: "dosya değiştirme" },
+  Write: { en: "writing a file", tr: "dosya yazma" },
+  NotebookEdit: { en: "changing a notebook", tr: "not defteri değiştirme" },
+  Read: { en: "reading a file", tr: "dosya okuma" },
+  WebFetch: { en: "opening a web page", tr: "internet sayfası açma" },
+  WebSearch: { en: "searching the web", tr: "internette arama" }
+};
+function plainTool(tool) {
+  const service = /^mcp__(.+?)__/.exec(tool)?.[1];
+  const doing = service === undefined ? TOOL_DOING[tool] : { en: `a connected service (${service})`, tr: `bağlı servis (${service})` };
+  if (doing === undefined)
+    return tool;
+  return service === undefined ? `${pick(doing)} (${tool})` : pick(doing);
+}
 
 const MAX_CHATS = 20;
 const MAX_LOOKED = 60;
@@ -1218,7 +1233,7 @@ function ideaRow(ink, c, i) {
 function candidateRow(ink, cand, i) {
   const says = mineWords();
   return frame(ink, { key: `cand:${i}`, children: [
-    ink.ui.Text({ wrap: "wrap", children: [tag(ink, says.kind[cand.kind]), ink.ui.Text({ ...tone(ink, "hi"), children: [cand.sample] })] }),
+    ink.ui.Text({ wrap: "wrap", children: [tag(ink, says.kind[cand.kind]), ink.ui.Text({ ...tone(ink, "hi"), children: [cand.kind === "held" ? plainTool(cand.sample) : cand.sample] })] }),
     ink.ui.Text({ ...tone(ink, "lo"), children: [says.seen(cand.count, cand.chats)] })
   ] });
 }

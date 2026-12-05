@@ -22,7 +22,7 @@ export type RowCtx = {
   pal: Palette
   // The word a live row shows in place of its meta: "reading", "editing", ...
   pillOf: (id: string, role: Role) => string
-  // What the file's reads put into context this turn ("≈1.2k tok"), or "".
+  // What the file's reads put into context this turn ("≈1.2k tokens"), or "".
   costOf: (id: string) => string
 }
 

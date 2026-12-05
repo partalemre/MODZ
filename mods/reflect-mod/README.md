@@ -39,7 +39,7 @@ Typing `remember: <rule>` skips the check and goes straight to the card.
 
 - A local filter goes first, with no model call: corrections said again in similar words (the same trigger words as above, English and Turkish), "remember", "always" and "never" asks said more than once, the same tool held or denied again and again (permission prompts, Blast Radius and Secret Guard holds), the same shell command failing, and the same prompt typed again (its first 60 characters). Anything seen at least twice is a candidate, ranked by how often and in how many chats.
 - Then one model call turns the 12 strongest candidates into at most 6 ideas, each a **Rule** (a CLAUDE.md line), a **Hook**, a **Skill** or a **Mod**, with a one-line reason and how often it was seen. The counts are always the local ones, never the model's.
-- A rule has **Save to CLAUDE.md**: it goes to the card above the prompt, where you pick this project or all projects and save as usual (or rewrite it, or skip it). A rule already in your CLAUDE.md says so instead. Hooks, skills and mods have **Copy**, so you can paste the request to Claude.
+- A rule has **Save to your instructions file** (CLAUDE.md): it goes to the card above the prompt, where you pick this project or all projects and save as usual (or rewrite it, or skip it). A rule already in your CLAUDE.md says so instead. Hooks, skills and mods have **Copy**, so you can paste the request to Claude.
 - If the model's answer is unusable, the pane shows what repeats, with **Try again**. With nothing repeating it says "No repeating friction found in the last 20 chats".
 - When the MODZ hub is on, the pane starts with **← MODZ**.
 
@@ -53,7 +53,7 @@ Only your own prompts are looked at: not slash commands, not acknowledgements ("
 
 - `/reflect-queue` lists the rules found for this project and globally, with their status (waiting, saved, skipped) and how often each was seen.
 - `/reflect-pause` pauses or resumes checking your prompts.
-- `/reflect-undo` takes the last rule this mod saved back out of its CLAUDE.md (only inside the marked section).
+- `/reflect-undo` takes the last rule this mod saved back out of its CLAUDE.md (only inside the marked section); if the rule is no longer in the file it says so and leaves the file alone.
 - `/mine` reads your recent chats and opens the Ideas pane (above).
 
 ## Settings

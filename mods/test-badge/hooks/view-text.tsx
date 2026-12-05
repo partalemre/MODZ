@@ -1,5 +1,5 @@
 import { failuresOf, isFailing } from './parse'
-import { chipsOf, durationText, failureId, groupsOf, runMeta, suiteTag } from './summary'
+import { chipsOf, durationText, failureCount, failureId, groupsOf, runMeta, suiteTag } from './summary'
 import type { Tone } from './summary'
 import { THEME_KEY } from './tidemark'
 import { GLYPH, ciPart, look } from './ci-view'
@@ -100,7 +100,7 @@ function failuresText(ui: Ui, view: PaneView) {
     <Box key={`tb-file-${group.file ?? '-'}`} flexDirection="column">
       <Box flexDirection="row" columnGap={1}>
         <Text bold wrap="truncate-start">{`  ${group.file ?? words().noFile}`}</Text>
-        <Text dimColor>{`· ${words().errorCount(group.failures.length)}`}</Text>
+        <Text dimColor>{`· ${failureCount(group.failures)}`}</Text>
       </Box>
       {group.failures.map(failure => rowText(ui, view, failure))}
     </Box>

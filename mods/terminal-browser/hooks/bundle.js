@@ -52,7 +52,7 @@ const EN = {
   upgrade: "This needs a newer terminal-browser: run terminal-browser upgrade",
   install: "Install terminal-browser first",
   noStart: "terminal-browser could not start",
-  lost: "The terminal-browser connection was lost",
+  lost: "The browser program (terminal-browser) stopped",
   noSuchAddress: "This address was not found",
   refused: "Nothing answered at this address",
   offline: "This computer is not connected to the internet",
@@ -73,7 +73,7 @@ const TR = {
   upgrade: "Daha yeni bir terminal-browser gerekiyor: terminal-browser upgrade çalıştır",
   install: "Önce terminal-browser'ı kur",
   noStart: "terminal-browser başlatılamadı",
-  lost: "terminal-browser bağlantısı koptu",
+  lost: "Tarayıcı programı (terminal-browser) durdu",
   noSuchAddress: "Bu adres bulunamadı",
   refused: "Bu adreste yanıt veren bir şey yok",
   offline: "Bu bilgisayar internete bağlı değil",
@@ -95,11 +95,14 @@ function plainError(error) {
   return known === undefined ? error : `${word(known)} (${error})`;
 }
 
-function forgetBridge(cause) {
+function forgetBridge() {
   state.port = null;
   state.token = null;
-  state.last = state.last === null ? null : { ...state.last, alive: false, error: `${word("lost")}: ${String(cause)}` };
+  state.frame = null;
+  state.last = { ...state.last ?? EMPTY_STATE, alive: false, error: word("lost") };
 }
+const EMPTY_STATE = { version: -1, frame: null, title: "", url: null, alive: false, error: null, inbox: 0 };
+const UNREACHABLE = "unreachable";
 async function post(host, path, body) {
   if (state.port === null)
     return null;
@@ -122,7 +125,7 @@ async function fetchState(host, version) {
     const parsed = response.ok ? JSON.parse(response.text) : null;
     return isBridgeState(parsed) ? parsed : null;
   } catch {
-    return null;
+    return UNREACHABLE;
   }
 }
 
@@ -168,6 +171,8 @@ const WATCH_RETRY_MS = 250;
 const DENIED_REDRAW_MS = 500;
 const DENIALS_BEFORE_LOGGING = 3;
 const TITLE_MAX_CHARS = 40;
+const MISSES_BEFORE_GONE = 3;
+const QUICK_FAIL_MS = 2000;
 async function refreshPane(host, previous, fresh) {
   const pictureGone = fresh.frame === null && state.frame !== null;
   if (pictureGone)
@@ -194,16 +199,26 @@ async function drawFrame(host, frame, denials) {
     host.redraw();
   }
 }
+function lostBridge(host) {
+  host.log("terminal-browser: the browser program stopped answering", { to: "debug" });
+  forgetBridge();
+  host.redraw();
+}
 async function watchBridge(host) {
   const watcher = ++state.watcher;
   const live = () => state.watcher === watcher && state.port !== null;
   let version = -1;
   const denials = { count: 0, lastRedraw: 0 };
+  let misses = 0;
   while (live()) {
+    const began = Date.now();
     const fresh = await fetchState(host, version);
     if (!live())
       return;
-    if (!fresh) {
+    misses = fresh === UNREACHABLE ? misses + (Date.now() - began < QUICK_FAIL_MS ? 1 : 0) : 0;
+    if (misses >= MISSES_BEFORE_GONE)
+      return lostBridge(host);
+    if (!fresh || fresh === UNREACHABLE) {
       await host.sleep(WATCH_RETRY_MS);
       continue;
     }
@@ -285,7 +300,13 @@ async function startBridge(host) {
   }
   state.port = report.port;
   state.token = report.token;
-  watchBridge(host).catch((cause) => forgetBridge(cause));
+  state.last = null;
+  state.frame = null;
+  watchBridge(host).catch((cause) => {
+    host.log(`terminal-browser: the watcher stopped: ${String(cause)}`, { to: "debug" });
+    forgetBridge();
+    host.redraw();
+  });
   return { ok: true };
 }
 
@@ -453,11 +474,12 @@ function onSessionStart(on, agentToolEnabled) {
 function onCommands(on) {
   on("command.run", { command: "browser" }, async ($, e) => {
     const arg = e.args.trim();
-    if (arg === "close" || !arg && state.open) {
+    const isStopped = state.open && state.port === null;
+    if (arg === "close" || !arg && state.open && !isStopped) {
       const wasOpen = await closeBrowser(hostOf($));
       return { text: word(wasOpen ? "closed" : "alreadyClosed") };
     }
-    const opened = await openBrowser(hostOf($), arg || null);
+    const opened = await openBrowser(hostOf($), arg || (isStopped ? state.requestedUrl : null));
     return { text: opened.ok ? openedText(opened.url, opened.url === START_URL$1) : opened.error };
   });
   on("tool.call", { tool: new RegExp(`^${OPEN_TOOL}$`) }, async ($, e) => {

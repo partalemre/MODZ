@@ -38,7 +38,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(texts).toContain(RULE)
     expect(texts).toContain('Seen 2 times in 2 chats')
     expect(texts).toContain('Seen 3 times in 2 chats')
-    expect(buttons).toEqual([`idea-save:${RULE}=Save to CLAUDE.md`, `idea-copy:${HOOK}=Copy`])
+    expect(buttons).toEqual([`idea-save:${RULE}=Save to your instructions file`, `idea-copy:${HOOK}=Copy`])
   })
 
   test(`${surface}: with no repeating friction the pane says so, offers Run again, and the model is not called`, async ($, on) => {
@@ -47,7 +47,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await mine($, w)
     expect(w.mined).toEqual([])
     const drawn = await paneWords($, surface)
-    expect(JSON.stringify(drawn)).toContain('Nothing that keeps going wrong in the last 1 chat')
+    expect(JSON.stringify(drawn)).toContain('Nothing that keeps going wrong in your last chat')
     expect(drawn.buttons).toEqual(['mine-again=Run again'])
   })
 
@@ -81,7 +81,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(keys.some(k => k.startsWith('pick-global:'))).toBe(surface === 'terminal')
     await band.press({ key: keys.find(k => k.startsWith('save-project:')) ?? '' })
     expect(w.files['/repo/CLAUDE.md']).toContain(`- ${RULE}`)
-    expect((await wordsOf(pane)).texts).toContain('✓ Saved to CLAUDE.md')
+    expect((await wordsOf(pane)).texts).toContain('✓ Saved to your instructions file (CLAUDE.md)')
   })
 
   test(`${surface}: Copy puts the idea on the clipboard and says Copied for a moment`, async ($, on) => {
@@ -116,9 +116,9 @@ test('a rule already in CLAUDE.md is not offered again; Turkish words', async ($
   await start($)
   await mine($, w)
   const pane = await $.ui.mount(paneSite('terminal'))
-  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(["CLAUDE.md'ye kaydet", 'Kopyala'])
+  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Talimat dosyasına kaydet', 'Kopyala'])
   await pane.press({ key: `idea-save:${RULE}` })
-  expect((await wordsOf(pane)).texts).toContain("✓ Zaten CLAUDE.md'de")
+  expect((await wordsOf(pane)).texts).toContain('✓ Zaten talimat dosyanda (CLAUDE.md)')
   const band = await $.ui.mount({ plugin: 'reflect-mod', surface: 'terminal', ...BAND })
   expect(await band.findAll({ type: 'Button' })).toEqual([])
 })

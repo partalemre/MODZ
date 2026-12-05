@@ -2,7 +2,7 @@ import { ciPart } from './ci-view'
 import { failuresOf, isFailing } from './parse'
 import { picture } from './pane-pic'
 import { fileHeadSvg, localPartSvg, tailHeadSvg, verdictSvg } from './pane-svg'
-import { durationText, failureId, groupsOf, runMeta, spanOf, suiteTag } from './summary'
+import { durationText, failureCount, failureId, groupsOf, runMeta, spanOf, suiteTag } from './summary'
 import { svgWidth } from './svg'
 import type { Theme } from './tidemark'
 import { ActionRow } from './kit/press'
@@ -61,7 +61,7 @@ function failureRow(ui: Ui, view: PaneView, failure: Failure) {
 
 function groupTree(ui: Ui, view: PaneView, group: { file: string | null; failures: Failure[] }) {
   const { Box } = ui
-  const head = fileHeadSvg({ width: svgWidth(view.columns, WIDTH), mode: view.theme.mode }, { file: group.file, count: group.failures.length })
+  const head = fileHeadSvg({ width: svgWidth(view.columns, WIDTH), mode: view.theme.mode }, { file: group.file, count: failureCount(group.failures) })
 
   return (
     <Box key={`tb-file-${group.file ?? '-'}`} flexDirection="column">
@@ -105,7 +105,7 @@ function failuresTree(ui: Ui, view: PaneView) {
 
 // How many passed, where the runner counted them and a run is not still going.
 function meterOf({ tests, ...badge }: PaneView['badge']): { passed: number; total: number } | null {
-  if (badge.isRunning || tests === null || tests.total === null || tests.passed === null) return null
+  if (badge.isRunning || tests === null || tests.total === null || tests.passed === null || tests.total === 0) return null
 
   return { passed: tests.passed, total: tests.total }
 }

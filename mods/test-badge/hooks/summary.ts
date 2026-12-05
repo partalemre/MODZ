@@ -1,4 +1,4 @@
-import { ago, failuresOf } from './parse'
+import { ago, failuresOf, ranNone } from './parse'
 import type { Role } from './tidemark'
 import type { CheckOutcome, Failure, Suite, SuiteFilter, TestBadge } from '../types'
 import { words } from './words'
@@ -15,7 +15,7 @@ const CHIPS: SuiteFilter[] = ['all', 'unit', 'e2e', 'lint', 'typecheck']
 export const suiteTag = (suite: Suite): string => words().suites[suite]
 
 // How many tests failed, when the runner counted them. A failing run with none counted as failed
-// (a coverage gate, a crash after the last test) has no count to show: it reads "kaldı" alone.
+// (a coverage gate, a crash after the last test) has no count to show: it reads "başarısız" alone.
 export function failedOf(outcome: CheckOutcome): number | null {
   if (outcome.passed === null || outcome.total === null) return null
   const failed = outcome.total - outcome.passed
@@ -27,6 +27,7 @@ function testsPill(outcome: CheckOutcome): BadgePill {
   const says = words()
   if (outcome.status === 'timeout') return { tone: 'amber', glyph: 'x', label: says.testTimeout }
   if (outcome.status === 'error') return { tone: 'amber', glyph: 'x', label: says.testNotStarted }
+  if (ranNone(outcome)) return { tone: 'amber', label: says.testsNone }
   const failed = failedOf(outcome)
   if (outcome.status === 'pass') return { tone: 'moss', glyph: 'check', label: failed === null ? says.testPassed : says.passedOf(outcome.passed, outcome.total) }
 
@@ -73,6 +74,13 @@ export function groupsOf(badge: TestBadge, filter: SuiteFilter): { file: string 
   const files = [...new Set(sorted.map(item => item.file))]
 
   return files.map(file => ({ file, failures: sorted.filter(item => item.file === file) }))
+}
+
+// The count beside a file's failures: a failed test is not an error, a style-rule or type finding is a problem.
+export function failureCount(failures: Failure[]): string {
+  const says = words()
+
+  return failures.every(item => item.suite === 'unit' || item.suite === 'e2e') ? says.testCount(failures.length) : says.problemCount(failures.length)
 }
 
 export function durationText(ms: number | null | undefined): string {

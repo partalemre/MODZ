@@ -8,7 +8,7 @@ import type { Candidate, Idea, IdeasView } from '../types'
 import type { Look } from './card'
 import { headSvg } from './ideas-svg'
 import { paneMotion } from './kit/moving'
-import { mineWords } from './mine-words'
+import { mineWords, plainTool } from './mine-words'
 import { MAX_CHATS } from './transcripts'
 import { TERMINAL, palette } from './theme'
 import type { Palette } from './theme'
@@ -110,7 +110,7 @@ function ideaRow(ink: Ink, c: PaneInput, i: number): RenderElement {
 function candidateRow(ink: Ink, cand: Candidate, i: number): RenderElement {
   const says = mineWords()
   return frame(ink, { key: `cand:${i}`, children: [
-    ink.ui.Text({ wrap: 'wrap', children: [tag(ink, says.kind[cand.kind]), ink.ui.Text({ ...tone(ink, 'hi'), children: [cand.sample] })] }),
+    ink.ui.Text({ wrap: 'wrap', children: [tag(ink, says.kind[cand.kind]), ink.ui.Text({ ...tone(ink, 'hi'), children: [cand.kind === 'held' ? plainTool(cand.sample) : cand.sample] })] }),
     ink.ui.Text({ ...tone(ink, 'lo'), children: [says.seen(cand.count, cand.chats)] }),
   ] })
 }

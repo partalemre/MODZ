@@ -127,3 +127,37 @@ test('desktop: each save keeps its key and label whichever row is picked', async
   await pressKey($, 'pick-global:', 'terminal')
   expect(await saves()).toEqual({ 'save-project': { label: 'Bu projeye kaydet', variant: 'secondary' }, 'save-global': { label: 'Tüm projelere kaydet', variant: 'primary' } })
 })
+
+// DESIGN.md §0.6b: the chosen place is at full strength with a ✓, the other dimmed.
+test('terminal: the picked place carries a ✓, the other none', async ($, on) => {
+  const w = world(on, { verdicts: { [TR]: PNPM_TR } })
+  await start($)
+  await say($, w, TR)
+  const marks = async () => {
+    const ui = await mount($)
+    const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
+    await ui.unmount()
+    return [texts.includes('✓'), texts.filter(text => text === '▸').length]
+  }
+  expect(await marks()).toEqual([true, 0])
+  await pressKey($, 'pick-global:')
+  expect(await marks()).toEqual([true, 0])
+})
+
+// One line says what happened, and the rule is a Text that wraps with the card, never a clipped drawing (§10.5).
+test('desktop: the saved card says what happened once and gives the rule whole as text', async ($, on) => {
+  const w = world(on, { verdicts: { [TR]: PNPM_TR } })
+  await start($)
+  await say($, w, TR)
+  await pressKey($, 'save-project:', 'desktop')
+  const ui = await $.ui.mount({ plugin: 'reflect-mod', surface: 'desktop', ...BAND })
+  const svgs = (await ui.findAll({ type: 'Svg' })).map(svg => String(svg.props.source))
+  expect(svgs).toHaveLength(1)
+  expect(svgs[0]).toContain('Bu projeye kaydedildi')
+  expect(svgs[0]).not.toContain('Kural kaydedildi')
+  expect(svgs[0]).not.toContain('pnpm')
+  const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
+  expect(texts).toContain(`“${PNPM_TR.rule}”`)
+  expect(texts).toContain('Eklendiği yer: repo/CLAUDE.md')
+  await ui.unmount()
+})

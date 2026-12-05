@@ -65,6 +65,13 @@ export async function startBridge(host: Host): Promise<{ ok: true } | { ok: fals
   }
   state.port = report.port
   state.token = report.token
-  void watchBridge(host).catch(cause => forgetBridge(cause))
+  // A fresh program: the last one's "stopped" is not this one's state.
+  state.last = null
+  state.frame = null
+  void watchBridge(host).catch(cause => {
+    host.log(`terminal-browser: the watcher stopped: ${String(cause)}`, { to: 'debug' })
+    forgetBridge()
+    host.redraw()
+  })
   return { ok: true }
 }

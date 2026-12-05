@@ -85,6 +85,42 @@ test('git commands are read for add and commit steps', () => {
   expect(gitSteps('echo hi # a "quote\ngit push').map(step => step.kind)).toEqual(['push'])
   expect(gitSteps("git commit -m x a.ts # it's done")).toEqual([{ kind: 'commit', cwd: null, isAll: false, paths: ['a.ts'] }])
   expect(gitSteps('echo a#b; git push').map(step => step.kind)).toEqual(['push'])
+})
+
+test('a line of tens of thousands of blanks is read in linear time', () => {
+  const started = Date.now()
+  gitSteps(`git commit -m "${' '.repeat(40_000)}" a.ts`)
+  gitSteps(`git commit -m "${'\n'.repeat(40_000)}" a.ts`)
+  // Quadratic reading took about a second here; linear takes milliseconds, with room for a loaded machine.
+  expect(Date.now() - started).toBeLessThan(500)
+  expect(gitSteps(`git add a${'\n'.repeat(100)}git push`).map(step => step.kind)).toEqual(['add', 'push'])
+})
+
+test('where git runs and what it is given are read the way the shell reads them', () => {
+  // A redirect is no path: the named-path scan must not be emptied by `> /dev/null`.
+  expect(gitSteps('git commit -m x src/a.ts > /dev/null')).toEqual([{ kind: 'commit', cwd: null, isAll: false, paths: ['src/a.ts'] }])
+  expect(gitSteps('git add -A 2>&1')).toEqual([{ kind: 'add', cwd: null, args: ['-A'] }])
+  // Only an unquoted word is a redirect: a message that starts with `<` is still the message.
+  expect(gitSteps('git commit -m "<wip> x" src/a.ts')).toEqual([{ kind: 'commit', cwd: null, isAll: false, paths: ['src/a.ts'] }])
+  // A `)` inside quotes closes no ( subshell ).
+  expect(gitSteps('(cd x; git commit -m "ok :)"; git push)').map(step => step.cwd)).toEqual(['x', 'x'])
+  // cd's own options are no folder; a folder set earlier on the line is filled in, one the shell fills in is not.
+  expect(gitSteps('cd -- app && git push')).toEqual([{ kind: 'push', cwd: 'app' }])
+  expect(gitSteps('cd -P app && git push')).toEqual([{ kind: 'push', cwd: 'app' }])
+  expect(gitSteps('D=/abs; cd $D && git push')).toEqual([{ kind: 'push', cwd: '/abs' }])
+  expect(gitSteps('export S=/s; git -C "${S}/repo" push')).toEqual([{ kind: 'push', cwd: '/s/repo' }])
+  expect(gitSteps('S="/s"; F="$S/x"; cd "$F" && git push')).toEqual([{ kind: 'push', cwd: '/s/x' }])
+  expect(gitSteps('X=$(pwd); cd $X && git push')).toEqual([{ kind: 'push', cwd: '$X' }])
+  // Options that take a value, and shell keywords, are not the command.
+  for (const prefixed of ['sudo -u ben git push', 'sudo -u ben -- git push', 'timeout 5 git push', 'if true; then git push; fi', '! git push']) {
+    expect([prefixed, gitSteps(prefixed)]).toEqual([prefixed, [{ kind: 'push', cwd: null }]])
+  }
+  // After a mkdir, git init or mktemp the folder may not be there yet: the step says so.
+  expect(gitSteps('mkdir app && cd app && git init && git add .')).toEqual([{ kind: 'add', cwd: 'app', args: ['.'], isFolderMade: true }])
+  expect(gitSteps('git clone https://x/y/site.git && cd site && git push')).toEqual([{ kind: 'push', cwd: 'site', isFolderMade: true }])
+  // A folder the line makes says nothing of another one it only names.
+  expect(gitSteps('mkdir -p out && cd "$REPO" && git push')).toEqual([{ kind: 'push', cwd: '$REPO' }])
+  expect(gitSteps('mkdir build && cd typo && git push')).toEqual([{ kind: 'push', cwd: 'typo' }])
   expect(isEnvFile('.env')).toBe(true)
   expect(isEnvFile('config/.env.local')).toBe(true)
   expect(isEnvFile('.env.example')).toBe(false)

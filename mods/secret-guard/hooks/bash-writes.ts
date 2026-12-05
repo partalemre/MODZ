@@ -1,6 +1,7 @@
 import { findSecrets } from './detect'
 import type { Finding } from './findings'
-import { gitSteps, isEnvFile, words } from './git'
+import { gitSteps, isEnvFile } from './git'
+import { words } from './shell-words'
 import { fileText, isFileTool, pathOf } from './tools'
 import { tokenHits } from './vault'
 import type { Vault } from './vault'

@@ -1,7 +1,7 @@
 import { chipOf, optionsOf } from './card'
 import { isTestPath, mask } from './detect'
 import type { Secret } from './detect'
-import { UNKNOWN_FOLDER, gitSteps } from './git'
+import { MISSING_FOLDER, UNKNOWN_FOLDER, gitSteps } from './git'
 import { words } from './words'
 import type { GuardPending } from '../types'
 
@@ -9,7 +9,7 @@ import type { GuardPending } from '../types'
 
 // `token`: a finding that is one of this session's placeholders, `value` the real secret behind it.
 export type Finding = Secret & { where: string; token?: string }
-export type Found = { secrets: Finding[]; envFiles: string[]; path: string | null; command: string }
+export type Found = { secrets: Finding[]; envFiles: string[]; path: string | null; command: string; notes?: string[] }
 
 function relative(path: string, cwd: string): string {
   return cwd !== '' && path.startsWith(`${cwd}/`) ? path.slice(cwd.length + 1) : path
@@ -66,6 +66,10 @@ export function failedDeny(why: string): string {
   const folder = why.split(UNKNOWN_FOLDER)[1]
   if (folder !== undefined) {
     return `secret-guard could not tell which folder this git command runs in (cd ${folder}), so it could not check it for secrets and blocked it. Run it again as git -C with the folder's full path.`
+  }
+  const missing = why.split(MISSING_FOLDER)[1]
+  if (missing !== undefined) {
+    return `secret-guard could not check this git command for secrets: the folder it runs in (${missing}) is not there, so it was blocked rather than scanning another folder. Check the folder's name; if it is right, run the command again as git -C with the folder's full path.`
   }
 
   return `secret-guard could not check this call for secrets (${why}), so it was blocked to keep a key from leaking. Retry it; if this keeps happening, the user can turn the scan off with /secret-guard.`

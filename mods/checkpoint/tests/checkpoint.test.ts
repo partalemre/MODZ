@@ -47,6 +47,15 @@ test('two snapshots at once never share a private index: removing it under the o
   expect(removed.every(path => indexes.has(path))).toBe(true)
 })
 
+test('a snapshot that fails still removes its private index, so failures leave no copies in .git', async () => {
+  const fake = newFake()
+  const failing: Run = async (argv, init) => (argv.includes('add') ? ok('', 128) : fakeFor(fake)([...argv], init as never))
+  const repo = (await locate(runOf(fake), { cwd: '/w', home: '/Users/x', bin: 'git' }))!
+  const index = (await writeTree(failing, repo).catch(() => null), fake.calls.find(call => call.argv[0] === 'cp')!.argv[2])
+
+  expect(fake.calls.filter(call => call.argv.join(' ') === `rm -f ${index}`)).toHaveLength(2)
+})
+
 test('a folder that is not a repo gets a shadow repo, but never the home folder', async () => {
   const fake = newFake({ isRepo: false })
   const run = runOf(fake)

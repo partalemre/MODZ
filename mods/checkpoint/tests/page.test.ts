@@ -85,6 +85,37 @@ test('presses on the hub\'s page: undo asks first, cancel changes nothing, confi
   expect((await viewOf($)).pending?.entry.ref).toBe(after.status.redo.ref)
 })
 
+test('files that changed after the question are asked about again, never restored with new numbers unseen', { plugins: [modz] }, async ($: any, on: any) => {
+  const { clock, fake } = await start($, on)
+  await run($, 'hub-stage', 'checkpoints')
+  const press = async (action: object) => (await run($, 'hub-act', JSON.stringify(action)), await clock.advance(1))
+
+  await press({ action: 'undo', arg: 'refs/checkpoints/s/1' })
+  expect((await viewOf($)).pending.restore).toBe(1)
+  fake.diff = 'M\0a.ts\0M\0b.ts\0A\0new.ts\0'
+  await press({ action: 'confirm' })
+  const view = await viewOf($)
+
+  expect(fake.calls.some(call => call.argv.includes('restore'))).toBe(false)
+  expect(view.pending.restore).toBe(2)
+  expect(view.status.text).toContain('değişti')
+})
+
+test('an undo that fails halfway says the state before it was saved, and offers it back', { plugins: [modz] }, async ($: any, on: any) => {
+  const { clock, fake } = await start($, on)
+  await run($, 'hub-stage', 'checkpoints')
+  const press = async (action: object) => (await run($, 'hub-act', JSON.stringify(action)), await clock.advance(1))
+  fake.fails = 'git restore'
+
+  await press({ action: 'undo', arg: 'refs/checkpoints/s/1' })
+  await press({ action: 'confirm' })
+  const { status } = await viewOf($)
+
+  expect(status.tone).toBe('error')
+  expect(status.text).toContain('Yinele')
+  expect(status.redo.label).toMatch(/^geri almadan önce: /)
+})
+
 test('a press for another page, or a ref nobody keeps, does nothing', { plugins: [modz] }, async ($: any, on: any) => {
   const { clock } = await start($, on)
   await run($, 'hub-stage', 'checkpoints')

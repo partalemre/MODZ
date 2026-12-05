@@ -5,7 +5,7 @@ export type HandoffStage = 'idle' | 'writing' | 'saved' | 'failed' | 'done'
 
 // The latest note of one repo, kept in `$.store` under `latest:<root>` and mirrored here for drawing.
 export type HandoffNote = {
-  // Absolute path of the note file, `<root>/.claude/handoff/<yyyy-mm-dd-hhmm>.md`.
+  // Absolute path of the note file, `<root>/.claude/handoff/<yyyy-mm-dd-hhmmss>.md` (`-compact` before `.md` for a compaction's).
   path: string
   root: string
   // The note's markdown, as written to the file.

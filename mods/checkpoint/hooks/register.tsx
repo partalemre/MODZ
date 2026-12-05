@@ -1,180 +1,27 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import { apply, dropStale, gitBinary, list, locate, madeSince, numstat, plan, prune, snapshot, takenWith } from './git'
-import type { Repo, Run, Scoped } from './git'
-import { HUB_PANE, hubOf, isOpenFor } from './hub'
-import { scopeOf } from './key'
-import { glyphOf, keepListed, markUndone, pendingOf, sortGlyphs } from './meta'
+import { dropStale, list } from './git'
+import { HUB_PANE, isOpenFor } from './hub'
+import { glyphOf, sortGlyphs } from './meta'
 import type { MetaMap } from './meta'
-import { clip, motion, paneTree, targetOf } from './pane'
+import { motion, paneTree } from './pane'
 import { withHome } from './home'
 import { pinned } from './pin'
 import { shownOf } from './stage'
 import { hookStage } from './stage-hook'
 import { armTurn, isWrite, turn } from './turn'
 import { setLang } from './lang'
-import { AUTO, themeFrom } from './tidemark'
+import { themeFrom } from './tidemark'
+import { META_KEY, enabledAtom, greetHub, metaAtom, repoOf, runnerOf, saveMeta, setView, take, themeAtom, viewAtom, writeHub } from './state'
+import { ask, confirm } from './undo'
 import { words } from './words'
-import type { CheckpointEntry, CheckpointStatus, CheckpointView, HubCard } from '../types'
+import type { CheckpointEntry } from '../types'
 
 const PANE = 'checkpoints'
 const TOGGLE = 'checkpoint'
 const STORE_KEY = 'checkpoint.enabled'
-const META_KEY = 'checkpoint.meta'
-const GIT_TIMEOUT_MS = 60_000
-const EMPTY_VIEW: CheckpointView = { entries: [], status: null, isBusy: false, pending: null }
-const failed = (): CheckpointStatus => ({ text: words().failed, tone: 'error' })
-
-const viewAtom = atom({ plugin: 'checkpoint', key: 'view' } as const, EMPTY_VIEW)
-const enabledAtom = atom({ plugin: 'checkpoint', key: 'isEnabled' } as const, true)
-const metaAtom = atom({ plugin: 'checkpoint', key: 'meta' } as const, {} as MetaMap)
-const HUB = { plugin: 'checkpoint', key: 'hub' } as const
 const HOME = { plugin: 'checkpoint', key: 'home' } as const
-const themeAtom = atom({ plugin: 'checkpoint', key: 'theme' } as const, AUTO)
-
-const tools = { git: undefined as string | null | undefined }
-
-function runnerOf($: EngineInterface): Run {
-  return (argv, init) => $.process.run(argv, { timeoutMs: GIT_TIMEOUT_MS, ...init })
-}
-
-// A folder's repository does not move during a session, so rev-parse runs once per cwd.
-const repos = new Map<string, Repo>()
-
-// Scoped to this session in this work tree: another worktree's or session's checkpoints are never listed or undone.
-async function repoOf($: EngineInterface, isProbeOnly = false): Promise<Scoped | null> {
-  const cwd = await $.session.cwd()
-  let repo = repos.get(cwd) ?? null
-  if (repo === null) {
-    const home = (await $.env.get('HOME')) || (await $.env.get('USERPROFILE')) || ''
-    tools.git ??= await gitBinary(runnerOf($), cwd)
-    if (tools.git === null) return null
-    repo = await locate(runnerOf($), { cwd, home, bin: tools.git, isProbeOnly })
-    if (repo !== null) repos.set(cwd, repo)
-  }
-
-  return repo === null ? null : { ...repo, scope: scopeOf(repo.root, await $.session.id()) }
-}
-
-// The main panel's card (DESIGN.md §9), written only when what it shows changes so the panel does not redraw for nothing.
-async function writeHub($: EngineInterface, entries: CheckpointEntry[]): Promise<void> {
-  const now = await $.clock.now()
-  const shown = hubOf(entries)
-  const { value } = await $.state.get(HUB)
-  if (value !== undefined && value.detail === shown.detail && value.tone === shown.tone) return
-  const card: HubCard = { pane: HUB_PANE, ...shown, at: now }
-  await $.state.set(HUB, card)
-}
-
-// The main panel's card at session start: the checkpoints already there, read without making a shadow repo.
-async function greetHub($: EngineInterface): Promise<void> {
-  try {
-    const repo = await repoOf($, true)
-    await writeHub($, repo === null ? [] : await list(runnerOf($), repo))
-  } catch (error) {
-    $.ui.log(`checkpoint: could not count checkpoints (${error instanceof Error ? error.message : 'unknown'})`, { to: 'debug' })
-  }
-}
-
-const refName = async ($: EngineInterface): Promise<string> => String(await $.clock.now())
-
-async function setView($: EngineInterface, change: Partial<CheckpointView>): Promise<void> {
-  await update($, viewAtom, view => ({ ...view, ...change }))
-}
-
-async function saveMeta($: EngineInterface, change: (meta: MetaMap) => MetaMap): Promise<void> {
-  await update($, metaAtom, meta => change(meta ?? {}))
-  await $.store.set(META_KEY, await read($, metaAtom))
-}
-
-// The turn's checkpoint ref, or null when none was taken.
-async function take($: EngineInterface, label: string): Promise<string | null> {
-  try {
-    const repo = await repoOf($)
-    if (repo === null) {
-      $.ui.log('checkpoint: no working git, or folder too broad for a shadow copy; skipped', { to: 'debug' })
-
-      return null
-    }
-    const ref = await refName($)
-    await snapshot(runnerOf($), repo, { ref, label })
-    const full = `${repo.scope}${ref}`
-    const entries = await prune(runnerOf($), repo)
-    const number = turn.number
-    await saveMeta($, meta => ({ ...keepListed(meta, entries), [full]: { turn: number } }))
-    await setView($, { entries })
-    await writeHub($, entries)
-
-    return full
-  } catch (error) {
-    $.ui.log(`checkpoint: snapshot failed (${error instanceof Error ? error.message : 'unknown'})`, { to: 'debug' })
-
-    return null
-  }
-}
-
-// Step one of an undo: work out what it would change and put that before the person in the pane.
-async function ask($: EngineInterface, entry: CheckpointEntry): Promise<void> {
-  if ((await read($, viewAtom)).isBusy) return
-  await setView($, { isBusy: true, pending: null, status: { text: words().checking, tone: 'busy' } })
-  let change: Partial<CheckpointView> = { status: failed() }
-  try {
-    const repo = await repoOf($)
-    const changes = repo === null ? null : await plan(runnerOf($), repo, entry.commit)
-    const taken = repo === null ? null : await takenWith(runnerOf($), repo, entry.commit)
-    const isIndexMoved = taken !== null && taken.index !== null && taken.index !== changes?.index
-    if (repo === null || changes === null) change = { status: { text: words().noRepo, tone: 'error' } }
-    else if (changes.restore.length + changes.remove.length === 0 && !isIndexMoved) change = { status: { text: words().alreadyThere, tone: 'info' } }
-    else {
-      const stats = await numstat(runnerOf($), repo, { tree: changes.tree, commit: entry.commit })
-      const turnOf = (await read($, metaAtom))[entry.ref]?.turn ?? null
-      const commits = await madeSince(runnerOf($), repo, taken?.head ?? null)
-      change = { status: null, pending: pendingOf(entry, { changes, stats, turn: turnOf, commits, isIndexMoved }) }
-    }
-  } catch (error) {
-    $.ui.log(`checkpoint: undo check failed (${error instanceof Error ? error.message : 'unknown'})`, { to: 'debug' })
-  }
-  await setView($, { isBusy: false, ...change })
-}
-
-// Step two, on the confirm button: the plan is made again (files may have changed since), a safety snapshot first.
-async function restore($: EngineInterface, entry: CheckpointEntry): Promise<CheckpointStatus> {
-  const repo = await repoOf($)
-  if (repo === null) return { text: words().noRepo, tone: 'error' }
-  const run = runnerOf($)
-  const changes = await plan(run, repo, entry.commit)
-  const { index } = await takenWith(run, repo, entry.commit)
-  const total = changes.restore.length + changes.remove.length
-  if (total === 0 && (index === null || index === changes.index)) return { text: words().alreadyThere, tone: 'info' }
-  const safety = await refName($)
-  const label = `${words().safetyPrefix}${clip(entry.label)}`
-  const commit = await snapshot(run, repo, { ref: safety, label })
-  await apply(run, repo, { commit: entry.commit, plan: changes, index })
-  const entries = await prune(run, repo)
-  const safetyRef = `${repo.scope}${safety}`
-  await saveMeta($, meta => keepListed(markUndone(meta, { entries, target: entry, safetyRef }), entries))
-  await setView($, { entries })
-  await writeHub($, entries)
-  const number = (await read($, metaAtom))[entry.ref]?.turn
-
-  const redo = entries.find(item => item.ref === safetyRef) ?? { ref: safetyRef, commit, at: await $.clock.now(), label }
-
-  return { text: words().restored(total, targetOf(number, entry.label)), tone: 'success', redo }
-}
-
-async function confirm($: EngineInterface): Promise<void> {
-  const view = await read($, viewAtom)
-  if (view.isBusy || view.pending === null) return
-  await setView($, { isBusy: true, status: { text: words().undoing, tone: 'busy' } })
-  let status = failed()
-  try {
-    status = await restore($, view.pending.entry)
-  } catch (error) {
-    $.ui.log(`checkpoint: undo failed (${error instanceof Error ? error.message : 'unknown'})`, { to: 'debug' })
-  }
-  await setView($, { isBusy: false, pending: null, status })
-}
 
 async function wantedOn($: EngineInterface, arg: string): Promise<boolean> {
   if (arg === 'on') return true

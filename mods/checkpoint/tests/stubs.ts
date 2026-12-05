@@ -4,7 +4,7 @@ import { mock } from 'claude-code/testing'
 
 type Call = { argv: string[]; env: Record<string, string>; stdin?: string }
 // `env` answers `$.env.get`: MODZ_LANG=tr for the Turkish tests, left out for the English ones.
-export type Fake = { env: Record<string, string>; calls: Call[]; isRepo: boolean; big: string; refs: string; diff: string; numstat?: string; asked: string[]; answer: string; body?: string; ahead?: string; opened?: string[] }
+export type Fake = { env: Record<string, string>; calls: Call[]; isRepo: boolean; big: string; refs: string; diff: string; numstat?: string; asked: string[]; answer: string; body?: string; ahead?: string; opened?: string[]; /** A git line that fails: it and every line starting with it. */ fails?: string }
 
 export const ok = (stdout = '', exitCode = 0) => ({ exitCode, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false })
 
@@ -13,6 +13,7 @@ export function fakeFor(fake: Fake) {
     fake.calls.push({ argv, env: init.env ?? {}, stdin: init.stdin })
     const sub = argv.filter(arg => !arg.startsWith('--git-dir=') && !arg.startsWith('--work-tree='))
     const line = sub.join(' ')
+    if (fake.fails !== undefined && line.startsWith(fake.fails)) return ok('', 1)
     if (line.startsWith('git rev-parse --show-toplevel')) return fake.isRepo ? ok('/w\n/w/.git\n') : ok('', 128)
     if (line.startsWith('git rev-parse --git-dir')) return ok('', 128)
     if (line.startsWith('git rev-parse --verify')) return ok('head1\n')

@@ -69,6 +69,16 @@ test('a /clear brings the open plan back: the task list, the hub line and the se
   expect((await carried($)).text).toContain('cleared')
 })
 
+test('a /clear keeps how far a plan with its own document had got', { plugins: [modz] }, async ($: any, on: any) => {
+  on('fs.read', () => ({ value: '# Plan\n### Task 1: Write the types\n### Task 2: Draw the band\n### Task 3: Write the README\n' }))
+  await world($, on)
+  await $.tool.call({ tool: 'Read', file_path: '/w/docs/plans/p.md' })
+  await $.tool.call(UNDER_WAY)
+  await clear($)
+  expect(kept()?.steps.map((step: any) => step.status)).toEqual(['completed', 'in_progress', 'pending'])
+  expect(await hub($)).toBe('1 of 3 steps')
+})
+
 test('a /clear with the plan finished brings nothing back', { plugins: [modz] }, async ($: any, on: any) => {
   await world($, on)
   await $.tool.call(ALL_DONE)

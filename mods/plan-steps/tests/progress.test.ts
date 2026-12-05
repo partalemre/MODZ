@@ -44,6 +44,16 @@ test('re-entering in progress keeps the first start', () => {
   expect(tracks.s1?.startedAt).toBe(MIN)
 })
 
+test('a new plan\'s step that shares a done step\'s title starts fresh: no old time, files or agents', () => {
+  let tracks = observe({}, planOf(['in_progress']).steps, 0)
+  tracks = { s1: { ...tracks.s1!, files: ['old.ts'] } }
+  tracks = observe(tracks, planOf(['completed']).steps, 40 * MIN)
+  tracks = observe(tracks, planOf(['in_progress']).steps, 50 * MIN)
+
+  expect(tracks.s1).toMatchObject({ status: 'in_progress', startedAt: 50 * MIN, finishedAt: null, files: [] })
+  expect(durationOf(tracks.s1, 52 * MIN)).toBe(2 * MIN)
+})
+
 test('progress counts done steps only: a running step without a checklist adds nothing', () => {
   expect(progressOf(planOf(['completed', 'completed', 'completed', 'in_progress', 'pending', 'pending', 'pending', 'pending']))).toEqual({
     done: 3, total: 8, percent: 38,

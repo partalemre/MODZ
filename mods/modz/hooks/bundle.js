@@ -1478,7 +1478,7 @@ async function refreshUpdates($, isAsking) {
     return;
   await update($, updatesAtom$1, () => updates);
   await keepCard($, updatesCard(updates, await $.clock.now().catch(() => Date.now())));
-  if (updates.hasNew && kept?.hasNew !== true)
+  if (updates.hasNew && !updates.isAuto && kept?.hasNew !== true)
     $.ui.toast(hubWords().updateToast, { timeoutMs: TOAST_MS });
 }
 async function setAuto($, isOn) {
@@ -9010,7 +9010,7 @@ const EN$3 = {
   finishHeadline: (open, total) => `${open} of ${plural$2(total, "step", "steps")} still open`,
   finishNext: (title) => `Next: ${title}`,
   finishContinue: "Continue the plan",
-  finishMarkDone: "Mark plan done",
+  finishMarkDone: "Stop tracking this plan",
   finishNotNow: "Not now",
   continuePrompt: (title) => `Continue the plan with the next open step: ${title}. Keep the task list current as you go.`,
   stepHead: (at, of) => `Step ${at} of ${of} under way`,
@@ -9056,7 +9056,7 @@ const TR$3 = {
   finishHeadline: (open, total) => `${open}/${total} adım hâlâ açık`,
   finishNext: (title) => `Sıradaki: ${title}`,
   finishContinue: "Plana devam et",
-  finishMarkDone: "Planı bitti say",
+  finishMarkDone: "Planı takipten çıkar",
   finishNotNow: "Şimdi değil",
   continuePrompt: (title) => `Plana sıradaki açık adımla devam et: ${title}. Görev listesini ilerledikçe güncel tut.`,
   stepHead: (at, of) => `Adım ${at}/${of} sürüyor`,

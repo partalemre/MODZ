@@ -1044,7 +1044,7 @@ function substitutions(text) {
 }
 
 const hasShort = (args, letter) => args.some((a) => /^-[a-zA-Z]+$/.test(a) && a.includes(letter));
-const hasFlag = (args, long, letter) => args.some((a) => long.includes(a)) || hasShort(args, letter);
+const hasFlag$1 = (args, long, letter) => args.some((a) => long.includes(a)) || hasShort(args, letter);
 const positionals = (args) => args.filter((a) => !a.startsWith("-"));
 const make = (kind, label, fields) => ({ kind, label, ...fields });
 function gitSubcommand(args, dir) {
@@ -1077,9 +1077,9 @@ const checkout = (rest, dir) => {
   return make("git-checkout", ["git checkout", ...ref, "--", ...paths].join(" "), { args: rest, dir, paths, dropsStaged: ref.length > 0 });
 };
 const restore = (rest, dir) => {
-  const isStaged = hasFlag(rest, ["--staged"], "S");
-  const isWorktree = hasFlag(rest, ["--worktree"], "W");
-  if (isStaged && !isWorktree || hasFlag(rest, ["--patch"], "p"))
+  const isStaged = hasFlag$1(rest, ["--staged"], "S");
+  const isWorktree = hasFlag$1(rest, ["--worktree"], "W");
+  if (isStaged && !isWorktree || hasFlag$1(rest, ["--patch"], "p"))
     return null;
   const paths = [];
   for (let i = 0;i < rest.length; i += 1) {
@@ -1094,11 +1094,11 @@ const restore = (rest, dir) => {
   return make("git-checkout", `git restore ${paths.join(" ")}`, { args: rest, dir, paths, dropsStaged: isStaged && isWorktree });
 };
 const push = (rest, dir) => {
-  if (hasFlag(rest, ["--dry-run"], "n"))
+  if (hasFlag$1(rest, ["--dry-run"], "n"))
     return null;
   const named = positionals(rest);
   const colonRefs = named.slice(1).filter((ref) => ref.startsWith(":")).map((ref) => ref.slice(1));
-  if (hasFlag(rest, ["--delete"], "d") || colonRefs.length > 0) {
+  if (hasFlag$1(rest, ["--delete"], "d") || colonRefs.length > 0) {
     const branches = colonRefs.length > 0 ? colonRefs : named.slice(1);
     return make("git-push-delete", `git push --delete ${named[0] ?? "origin"} ${branches.join(" ")}`.trim(), { args: [named[0] ?? "origin", ...branches], dir });
   }
@@ -1107,19 +1107,19 @@ const push = (rest, dir) => {
 };
 const RULES = {
   reset: (rest, dir) => rest.includes("--hard") ? make("git-reset", "git reset --hard", { args: rest, dir }) : null,
-  clean: (rest, dir) => hasFlag(rest, ["--dry-run"], "n") ? null : make("git-clean", "git clean", { args: rest, dir }),
+  clean: (rest, dir) => hasFlag$1(rest, ["--dry-run"], "n") ? null : make("git-clean", "git clean", { args: rest, dir }),
   checkout,
   restore,
-  switch: (rest, dir) => hasFlag(rest, ["--force", "--discard-changes"], "f") ? make("git-checkout", "git switch -f", { args: rest, dir, paths: [], dropsStaged: true }) : null,
+  switch: (rest, dir) => hasFlag$1(rest, ["--force", "--discard-changes"], "f") ? make("git-checkout", "git switch -f", { args: rest, dir, paths: [], dropsStaged: true }) : null,
   stash: (rest, dir) => rest[0] === "drop" || rest[0] === "clear" ? make("git-stash", `git stash ${rest.join(" ")}`, { args: rest, dir }) : null,
   branch: (rest, dir) => {
-    const isDelete = rest.includes("-D") || hasShort(rest, "D") || hasFlag(rest, ["--delete"], "d") && hasFlag(rest, ["--force"], "f");
+    const isDelete = rest.includes("-D") || hasShort(rest, "D") || hasFlag$1(rest, ["--delete"], "d") && hasFlag$1(rest, ["--force"], "f");
     const names = positionals(rest);
     return isDelete ? make("git-branch-delete", `git branch -D ${names.join(" ")}`.trim(), { args: names, dir }) : null;
   },
   push,
   worktree: (rest, dir) => {
-    const isForce = hasFlag(rest, ["--force"], "f");
+    const isForce = hasFlag$1(rest, ["--force"], "f");
     return rest[0] === "remove" && isForce ? make("git-worktree", "git worktree remove --force", { args: positionals(rest.slice(1)), dir }) : null;
   }
 };
@@ -1242,20 +1242,43 @@ function classifyService(words, cmd, dir) {
 const STDIN_SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
 const FETCHERS = new Set(["curl", "wget"]);
 const isFetcher = (cmd) => FETCHERS.has(cmd);
+function shellArgs(args) {
+  const own = [];
+  let at = 0;
+  while (at < args.length && /^[-+]./.test(args[at] ?? "") && args[at] !== "--") {
+    const option = args[at] ?? "";
+    own.push(option);
+    at += /^[-+][a-zA-Z]*[oO]$/.test(option) ? 2 : 1;
+  }
+  return { own, rest: args.slice(args[at] === "--" ? at + 1 : at) };
+}
+const hasFlag = (own, flag) => own.some((option) => new RegExp(`^-[a-zA-Z]*${flag}[a-zA-Z]*$`).test(option));
 function pipedShell(words, feeder, dir) {
   const cmd = commandName(words[0] ?? "");
   if (!STDIN_SHELLS.has(cmd))
     return null;
-  const args = words.slice(1);
-  const script = args.find((arg) => !arg.startsWith("-"));
-  const ownEnd = args.findIndex((arg) => arg === "--" || !arg.startsWith("-"));
-  if (args.slice(0, ownEnd === -1 ? args.length : ownEnd).some((arg) => /^-[a-zA-Z]*n[a-zA-Z]*$/.test(arg)))
+  const { own, rest } = shellArgs(words.slice(1));
+  if (hasFlag(own, "n") || hasFlag(own, "c"))
     return null;
-  const isFromInput = args.some((arg) => /^-[a-zA-Z]*s[a-zA-Z]*$/.test(arg)) || script === undefined;
-  if (!isFromInput || args.some((arg) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg)))
+  if (!hasFlag(own, "s") && rest[0] !== undefined)
     return null;
   const source = isFetcher(feeder) ? "download" : "text";
   return tool("shell-input", `${feeder} | ${cmd}`, [source], dir);
+}
+const FETCHED = /^(?:\$\(|`|<\()\s*([^\s)`]+)/;
+function codeOf(cmd, args) {
+  if (cmd === "eval")
+    return args.join(" ");
+  if (cmd === "source" || cmd === ".")
+    return args[0];
+  if (!STDIN_SHELLS.has(cmd))
+    return;
+  return shellArgs(args).rest[0];
+}
+function fetchedRun(words, dir) {
+  const cmd = commandName(words[0] ?? "");
+  const fetcher = commandName(FETCHED.exec(codeOf(cmd, words.slice(1)) ?? "")?.[1] ?? "");
+  return isFetcher(fetcher) ? tool("shell-input", `${cmd} $(${fetcher} …)`, ["download"], dir) : null;
 }
 function classifyTool(words, cmd, dir) {
   const args = words.slice(1);
@@ -1335,6 +1358,9 @@ function classifyLine(command, startDir, depth) {
     const piped = isPiped ? pipedShell(words, feeder, ctx.dir) : null;
     if (piped !== null)
       ctx.found.push(piped);
+    const fetched = fetchedRun(stripPrefixes(commandTokens(segment)), ctx.dir);
+    if (fetched !== null)
+      ctx.found.push(fetched);
     feeder = isPiped && isFetcher(feeder) ? feeder : commandName(words[0] ?? "");
     const move = classifyWords(words, ctx);
     const closeAt = closes > 0 ? segment.lastIndexOf(")") : segment.length;
@@ -1386,8 +1412,9 @@ function stripPrefixes(input) {
   }
   return words;
 }
+const commandTokens = (segment) => tokenize(segment.trim().replace(/^[({]+\s*/, "").replace(/\s*[)}]+$/, ""));
 function commandWords(segment) {
-  return stripPrefixes(dropRedirects(tokenize(segment.trim().replace(/^[({]+\s*/, "").replace(/\s*[)}]+$/, ""))));
+  return stripPrefixes(dropRedirects(commandTokens(segment)));
 }
 function classifyWords(words, ctx) {
   const [first, ...args] = words;
@@ -2369,8 +2396,9 @@ const LISTERS = {
 async function measureTool(run, risk, cwd) {
   if (risk.tool === "database")
     return emptyReport("unknown", `run ${risk.label} on the database`, words().notes.database(risk.label));
+  const isDownloaded = risk.args[0] === "download";
   if (risk.tool === "shell-input")
-    return emptyReport("unknown", `${risk.label} (runs what the pipe brings)`, words().notes.pipedShell(risk.args[0] === "download"));
+    return emptyReport("unknown", `${risk.label} (runs what ${isDownloaded ? "it downloads" : "the pipe brings"})`, words().notes.pipedShell(isDownloaded));
   if (!isTriedFirst(risk))
     return emptyReport("removals", `${risk.label} (not tried first)`, words().notes.toolNotTried);
   const { argv, pick } = LISTERS[risk.tool](risk);

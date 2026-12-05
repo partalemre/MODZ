@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, ThemeKey } from 'claude-code'
 
 import type { CrabMood } from '../types'
-import { bandCrabSvg, bandMeterSvg } from './band-svg'
+import { bandCrabSvg } from './band-svg'
 import { isOwnOpen } from './hub'
 import { HEARTBEAT_MS, SCAN_MS } from './chats'
 import { NOTE_PREFIX, noteKey, restorePane, staleNotes, watchPane } from './kit/pane-keep'
@@ -40,10 +40,6 @@ type On = Parameters<Register>[0]
 type Ui = Record<string, any>
 
 const DEFAULT_COLS = 100
-// Below this many columns the job's title needs the meter's room more than the meter does.
-const METER_MIN_COLS = 80
-// What the percent says while nothing is counted yet (job.ts).
-const UNKNOWN = '—'
 // Terminal cells: the dot and its space, the two buttons, the gaps between the row's parts.
 const TERM = { dot: 2, buttons: 20, gaps: 6, titleMin: 8, meterMin: 8, meterMax: 40, segMin: 3 } as const
 
@@ -179,26 +175,22 @@ function buttons(ui: Ui, $: EngineInterface, view: JobView) {
 /** `mood` is the home crab's while it sits in the row: only with `crabInBand` on and the session idle. */
 type BandInput = { view: JobView; cols: number; mood?: CrabMood }
 
-// The job in words, as the app's own text: its title wraps to the column, never cut; its state, the meter (a small
-// picture) and the percent keep their room at the right, beside the buttons.
-function desktopBand(ui: Ui, $: EngineInterface, { view, cols, mood }: BandInput) {
+// The job in words, as the app's own text: the title on top, wrapping to the column, never cut; under it one short
+// status in the state's colour. Every number is said in that status with its words, so no meter or bare percent.
+const statusOf = (view: JobView): string => (view.source === 'agents' && !view.isFinished ? t().crewBusy(view.units, view.active) : view.label)
+
+function desktopBand(ui: Ui, $: EngineInterface, { view, mood }: BandInput) {
   const { Box, Svg, Text } = ui
-  const percent = percentText(view)
-  // A finished job's state already says so: "Bitti" and "%100" side by side say it twice.
-  const isPercentShown = percent !== UNKNOWN && !view.isFinished
-  const meter = (cols || DEFAULT_COLS) >= METER_MIN_COLS ? bandMeterSvg(view) : null
   const face = mood === undefined ? null : bandCrabSvg(mood)
 
   return (
-    <Box key="savvy-band" flexDirection="row" alignItems="center" columnGap={1}>
-      <Box key="savvy-band-title" flexGrow={1} flexShrink={1} minWidth={0}>
+    <Box key="savvy-band" flexDirection="row" alignItems="center" columnGap={2}>
+      <Box key="savvy-band-words" flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
         <Text weight="semibold">{view.title}</Text>
-      </Box>
-      <Box key="savvy-band-state" flexDirection="row" alignItems="center" columnGap={1} flexShrink={1}>
-        <Box flexShrink={1}><Text color={pillKey(view)} weight="semibold">{view.label}</Text></Box>
-        {meter === null ? null : <Svg key="savvy-band-meter" source={meter.source} alt="" width={meter.width} height={meter.height} />}
-        {isPercentShown ? <Text tabular weight="semibold">{percent}</Text> : null}
-        {face === null ? null : <Svg key="savvy-band-crab" source={face.source} alt="" width={face.width} height={face.height} />}
+        <Box key="savvy-band-state" flexDirection="row" alignItems="center" columnGap={1}>
+          {face === null ? null : <Svg key="savvy-band-crab" source={face.source} alt="" width={face.width} height={face.height} />}
+          <Text size="footnote" color={pillKey(view)} weight="medium">{statusOf(view)}</Text>
+        </Box>
       </Box>
       {buttons(ui, $, view)}
     </Box>

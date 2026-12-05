@@ -6,7 +6,7 @@ import { lookOf } from './identity'
 import { doneOf } from './kit/plain'
 import { ROW_CSS, thoughtOf } from './row-acts'
 import { SCENE_CSS } from './strip-motion'
-import { bubble } from './strip-scene'
+import { bubble } from './strip-thought'
 import { paneSvg } from './theme'
 import { costumeOf } from './tiers'
 

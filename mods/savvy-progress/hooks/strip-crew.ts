@@ -1,0 +1,131 @@
+import type { AgentRun } from '../types'
+import { crab } from './crabs'
+import { fmtCost, modelName } from './format'
+import { t } from './i18n'
+import { lookOf } from './identity'
+import { outsideWords } from './outside'
+import { thoughtOf } from './row-acts'
+import { cardSvg, hoverPair } from './strip-card'
+import type { Box, CardLine, Target } from './strip-card'
+import { groundY } from './strip-land'
+import type { Step } from './strip-scene'
+import { HAPPY, overhead, WORRIED } from './strip-thought'
+import { costumeOf, effortWord } from './tiers'
+import { IS_HANDS_ON } from './work-kind'
+
+// The helper agents in the strip's scene: each crab, in its costume, stands by the stone of the step it was sent out
+// for, beside the session's own crab when that is the step under way. A helper that just started hops up out of the
+// grass once; one that just ended shows how it went and sinks away once. Nothing walks about: a helper at work only
+// steps in place for hands-on work, its bubble saying what kind. Hovering a crab opens its card.
+
+const SCALE = 0.9
+const FEET = 26
+const W = 30 * SCALE
+const SPACE = 4
+// Helpers at the session crab's own step stand clear of it: on its right past its body, on its left past the
+// thought bubble it carries up there (strip-thought.ts).
+const CLEAR = { right: 28, left: 41 }
+// Past this many the scene would crowd; the newest are shown.
+const SHOWN = 6
+const HIT = { halfW: 15, halfH: 20 }
+const CARD = { task: 2, doing: 1 }
+
+/** A helper as the scene draws it; `motion`: it just arrived, or it just ended and is leaving. */
+export type Helper = { run: AgentRun; motion: 'arrive' | 'leave' | '' }
+export type CrewSpec = { box: Box; at: readonly number[]; standIndex: number; stand: number; steps: readonly Step[]; helpers: readonly Helper[]; now: number }
+
+// The stone of the step a helper was sent out for, by its words first (the plan may have been rewritten), else its
+// place; without either it keeps the session's crab company.
+function stepOf(run: AgentRun, spec: CrewSpec): number {
+  const step = run.planStep
+  if (step === undefined) return spec.standIndex
+  const bySubject = spec.steps.findIndex(s => s.subject === step.subject)
+  if (bySubject >= 0) return bySubject
+
+  return step.at >= 1 && step.at <= spec.steps.length ? step.at - 1 : spec.standIndex
+}
+
+// Places beside a stone: clear of the session's crab at its own step (right first, then left), else centred on it.
+const offsetOf = (k: number, isLeadThere: boolean): number => {
+  const side = k % 2 === 0 ? 1 : -1
+  const rank = Math.floor(k / 2)
+  if (isLeadThere) return side * ((side > 0 ? CLEAR.right : CLEAR.left) + SPACE + W / 2 + rank * (W + SPACE))
+  const fan = Math.ceil(k / 2)
+
+  return k === 0 ? 0 : (k % 2 === 1 ? 1 : -1) * fan * (W + SPACE)
+}
+
+/** Where each shown helper stands, in scene px. */
+export function placesOf(spec: CrewSpec): { helper: Helper; x: number }[] {
+  const shown = spec.helpers.slice(-SHOWN)
+  const counts = new Map<number, number>()
+
+  return shown.map(helper => {
+    const index = spec.steps.length === 0 ? -1 : stepOf(helper.run, spec)
+    const k = counts.get(index) ?? 0
+    counts.set(index, k + 1)
+    const base = index < 0 ? spec.stand : (spec.at[index] ?? spec.stand)
+    const x = base + offsetOf(k, index < 0 || index === spec.standIndex)
+
+    return { helper, x: Math.min(Math.max(W / 2 + SPACE, x), spec.box.width - W / 2 - SPACE) }
+  })
+}
+
+const isLeaving = (h: Helper): boolean => h.motion === 'leave'
+
+function bubbleOf(h: Helper): string {
+  if (isLeaving(h)) return overhead(h.run.status === 'failed' ? WORRIED : HAPPY, -FEET * SCALE)
+  const words = outsideWords(h.run, t())
+
+  return overhead(thoughtOf(words === undefined ? (h.run.lastKind ?? 'other') : 'message'), -FEET * SCALE)
+}
+
+// A whole number of minutes, so the card's words change once a minute, not with every second.
+export function minutesText(ms: number): string {
+  const minutes = Math.max(1, Math.floor(ms / 60_000))
+  const hours = Math.floor(minutes / 60)
+
+  return hours > 0 ? `${t().hours(hours)} ${t().minutes(minutes % 60)}` : t().minutes(minutes)
+}
+
+// Cost in tenths of a dollar: a helper's cost grows with every answer, the card's words only now and then.
+const TENTHS = 10
+export const roughCost = (usd: number): string => fmtCost(Math.round(usd * TENTHS) / TENTHS)
+
+function linesOf(h: Helper, now: number): CardLine[] {
+  const { run } = h
+  const words = outsideWords(run, t())
+  const card = t().stripCard
+  // An outside worker's name already says who it is ("ChatGPT · Sol"); a Claude helper's adds its model and effort.
+  const head = words === undefined ? [lookOf(run).name, modelName(run.model), run.effort === undefined ? '' : effortWord(run.effort)].filter(Boolean).join(' · ') : lookOf(run).name
+  const leaving = run.status === 'failed' ? card.failed : card.ended
+  const doing = isLeaving(h) ? leaving : (words?.state ?? t().rowDoing[run.lastKind ?? 'other'])
+
+  return [
+    { text: head, isBold: true },
+    { label: card.task, text: run.outside?.task ?? run.description, max: CARD.task },
+    { label: card.doing, text: doing, max: CARD.doing },
+    { label: card.time, text: minutesText((run.endedAt ?? now) - run.startedAt) },
+    { label: card.cost, text: roughCost(run.costUsd) },
+  ]
+}
+
+const MOTION = { arrive: 'arr', leave: 'lv', '': '' } as const
+
+/** The helpers' crabs, and their hover pairs for the scene's top layer. */
+export function crewSvg(spec: CrewSpec): { svg: string; hovers: string } {
+  let svg = ''
+  let hovers = ''
+  for (const { helper, x } of placesOf(spec)) {
+    const { run } = helper
+    const isAtWork = run.status === 'running' && !isLeaving(helper)
+    const body = crab(-W / 2, -FEET * SCALE, { costume: costumeOf(run), look: lookOf(run), isWalking: isAtWork && IS_HANDS_ON[run.lastKind ?? 'other'], scale: SCALE })
+    const breath = isAtWork && !IS_HANDS_ON[run.lastKind ?? 'other'] ? 'br' : ''
+    const y = groundY(x) + 1
+    svg += `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><g class="${MOTION[helper.motion]}"><g class="${breath}">${body}</g>${bubbleOf(helper)}</g></g>`
+    const target: Target = { x, y: y - HIT.halfH, ...HIT }
+    hovers += hoverPair(target, cardSvg(`h${run.id.replace(/[^\w-]/g, '')}`, linesOf(helper, spec.now), target, spec.box))
+  }
+
+  return { svg, hovers }
+}

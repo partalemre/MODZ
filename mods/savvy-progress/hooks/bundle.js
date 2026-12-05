@@ -123,11 +123,13 @@ const en = {
   stripFull: "used up",
   stripUsed: (n) => `${n}% used`,
   stripHelpers: (n) => `${plural(n, "helper agent", "helper agents")} working`,
-  stripPanel: "modz panel",
+  stripPanel: "modz",
   stripTeamPress: "Team room",
   stripDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   stripResting: { sleeping: "asleep", working: "working", happy: "pleased", worried: "uneasy" },
   stripStep: (n, subject) => `Step ${n}: ${subject}`,
+  crewBusy: (total, running) => total === running ? total === 1 ? "1 helper agent working" : `All ${total} helper agents working` : `${running} of ${total} helper agents working`,
+  stripCard: { done: "done", now: "under way now", next: "up next", by: "Worked on by", task: "Task", doing: "Now", time: "Time", cost: "Cost", main: "Claude, this chat itself", ended: "finished, leaving", failed: "stopped, leaving" },
   stripTeam: {
     fresh: (n) => `${n} new`,
     away: (name) => `${name} is not working right now`,
@@ -314,11 +316,13 @@ const ru = {
   stripFull: "исчерпан",
   stripUsed: (n) => `использовано ${n}%`,
   stripHelpers: (n) => `помощников за работой: ${n}`,
-  stripPanel: "панель modz",
+  stripPanel: "modz",
   stripTeamPress: "Комната команды",
   stripDays: ["вс", "пн", "вт", "ср", "чт", "пт", "сб"],
   stripResting: { sleeping: "спит", working: "работает", happy: "доволен", worried: "встревожен" },
   stripStep: (n, subject) => `Шаг ${n}: ${subject}`,
+  crewBusy: (total, running) => total === running ? total === 1 ? "1 агент-помощник работает" : `Все агенты-помощники (${total}) работают` : `Работает ${running} из ${total} агентов-помощников`,
+  stripCard: { done: "готово", now: "идёт сейчас", next: "следующий", by: "Работали", task: "Задача", doing: "Сейчас", time: "Время", cost: "Стоимость", main: "Claude, сам этот чат", ended: "закончил, уходит", failed: "остановлен, уходит" },
   stripTeam: {
     fresh: (n) => `новых: ${n}`,
     away: (name) => `${name} сейчас не работает`,
@@ -523,11 +527,13 @@ const tr = {
   stripFull: "doldu",
   stripUsed: (n) => `%${n} kullanıldı`,
   stripHelpers: (n) => `${n} yardımcı ajan çalışıyor`,
-  stripPanel: "modz paneli",
+  stripPanel: "modz",
   stripTeamPress: "Ekip odası",
   stripDays: ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"],
   stripResting: { sleeping: "uyuyor", working: "çalışıyor", happy: "keyifli", worried: "tedirgin" },
   stripStep: (n, subject) => `${n}. adım: ${subject}`,
+  crewBusy: (total, running) => total === running ? total === 1 ? "1 yardımcı ajan çalışıyor" : `${total} yardımcı ajanın hepsi çalışıyor` : `${total} yardımcı ajandan ${ofThem(running)} çalışıyor`,
+  stripCard: { done: "bitti", now: "şu an sürüyor", next: "sırada", by: "Çalışan", task: "Görevi", doing: "Şu an", time: "Süre", cost: "Maliyet", main: "Claude, bu sohbetin kendisi", ended: "işini bitirdi, ayrılıyor", failed: "durdu, ayrılıyor" },
   stripTeam: {
     fresh: (n) => `${n} yeni`,
     away: (name) => `${name} şu an çalışmıyor`,
@@ -1631,6 +1637,19 @@ const FROM = {
 };
 const MESSAGE = /SendMessage|transceiver|send_message|start_session|slack|(^|_)(send|reply|ask|inbox)$/i;
 const workKindOf = (tool, input) => MESSAGE.test(tool) ? "message" : FROM[kindOf$2(tool, input)] ?? "other";
+const IS_HANDS_ON = {
+  read: false,
+  search: false,
+  edit: true,
+  run: true,
+  test: true,
+  save: true,
+  web: false,
+  message: false,
+  agent: false,
+  wait: false,
+  other: false
+};
 
 const QUIET_MS$1 = 45000;
 const CODEX = /(?:^|[\s;&|(])(?:\S*\/)?codex\s+exec\b/;
@@ -1807,11 +1826,11 @@ const MAX_RUNS = 200;
 
 const TASK_TOOLS = ["TodoWrite", "TaskCreate", "TaskUpdate"];
 const STATUSES = ["pending", "in_progress", "completed"];
-const statusOf = (s) => STATUSES.includes(s) ? s : "pending";
+const statusOf$1 = (s) => STATUSES.includes(s) ? s : "pending";
 const fromTodos = (todos) => {
   if (!Array.isArray(todos))
     return [];
-  return todos.filter((todo) => typeof todo?.content === "string" && todo.content.trim()).map((todo, i) => ({ id: `todo-${i + 1}`, title: String(todo.content).trim(), status: statusOf(todo.status) }));
+  return todos.filter((todo) => typeof todo?.content === "string" && todo.content.trim()).map((todo, i) => ({ id: `todo-${i + 1}`, title: String(todo.content).trim(), status: statusOf$1(todo.status) }));
 };
 const taskIdOf = (result) => {
   const id = result?.task?.id;
@@ -1831,7 +1850,7 @@ const updateTask = (list, call) => {
     if (task.id !== call.taskId)
       return task;
     const title = typeof call.subject === "string" && call.subject.trim() ? call.subject.trim() : task.title;
-    return { ...task, title, status: call.status ? statusOf(call.status) : task.status };
+    return { ...task, title, status: call.status ? statusOf$1(call.status) : task.status };
   });
 };
 function applyTaskTool(list, call, result) {
@@ -2277,51 +2296,8 @@ const homeCrab = (x, y, opts) => {
 };
 const FACES = { sleeping: "(-_-) zz", working: "(•_•)", happy: "(^_^)", worried: "(°_°;)" };
 
-const GAP$1 = 3;
-const MIN_SEG = 6;
-const classOf = (view, i) => {
-  const ok = view.done - view.failed;
-  if (i < ok)
-    return "m";
-  if (i < view.done)
-    return "f-danger";
-  return i < view.done + view.active ? "f-edit" : "k";
-};
-const RUN_SHARE = 0.34;
-const rect = (track, { x, w, cls }) => `<rect class="${cls}" x="${x.toFixed(1)}" y="${track.y}" width="${Math.max(0, w).toFixed(1)}" height="${track.h}" rx="${track.h / 2}"/>`;
-const solid = (view, track) => {
-  const unit = track.w / Math.max(1, view.units);
-  const ok = view.done - view.failed;
-  const parts = [rect(track, { x: track.x, w: track.w, cls: "k" })];
-  const spans = [[0, ok, "m"], [ok, view.done, "f-danger"], [view.done, view.done + view.active, "f-edit"]];
-  for (const [from, to, cls] of spans)
-    if (to > from)
-      parts.push(rect(track, { x: track.x + from * unit, w: (to - from) * unit, cls }));
-  return parts.join("");
-};
-const running = (track, x, w) => rect(track, { x, w, cls: "k" }) + rect(track, { x, w: w * RUN_SHARE, cls: "f-edit live" });
-const meterSvg = (view, track) => {
-  const units = view.units;
-  if (units < 1)
-    return rect(track, { x: track.x, w: track.w, cls: "k" });
-  const seg = (track.w - GAP$1 * (units - 1)) / units;
-  if (seg < MIN_SEG)
-    return solid(view, track);
-  return Array.from({ length: units }, (_, i) => {
-    const x = track.x + i * (seg + GAP$1);
-    const cls = classOf(view, i);
-    return cls === "f-edit" ? running(track, x, seg) : rect(track, { x, w: seg, cls });
-  }).join("");
-};
-
 const BAND_H = 26;
-const METER = { w: 96, h: 6, boxH: 10 };
 const CRAB$3 = { w: 24, y: 2, scale: 0.8 };
-const bandMeterSvg = (view) => ({
-  source: paneSvg(METER.w, METER.boxH, meterSvg(view, { x: 0, y: (METER.boxH - METER.h) / 2, w: METER.w, h: METER.h })),
-  width: METER.w,
-  height: METER.boxH
-});
 const bandCrabSvg = (mood) => ({
   source: paneSvg(CRAB$3.w, BAND_H, crab$4(0, CRAB$3.y, { costume: "other", look: HOME_LOOK, mood, scale: CRAB$3.scale })),
   width: CRAB$3.w,
@@ -2342,7 +2318,7 @@ const TAG = /<\/?[a-z][\w-]*[^>]*>/gi;
 const STATES = ["working", "waiting", "idle"];
 const RANK = { waiting: 0, working: 1, idle: 2 };
 const keyOf = (id) => `${KEY_PREFIX}${id}`;
-const stateOf$1 = (self) => {
+const stateOf$2 = (self) => {
   if (self.asks.length > 0)
     return "waiting";
   return self.isWorking ? "working" : "idle";
@@ -2355,14 +2331,14 @@ const titleOf = (text) => {
 };
 const projectOf = (path) => path.replace(/\/+$/, "").split("/").at(-1) || path;
 const blankSelf = (at) => ({ id: "", project: "", title: "", isWorking: false, asks: [], since: at });
-const settle = (prev, next, at) => stateOf$1(prev) === stateOf$1(next) ? next : { ...next, since: at };
+const settle = (prev, next, at) => stateOf$2(prev) === stateOf$2(next) ? next : { ...next, since: at };
 const withAsk = (self, id) => self.asks.includes(id) ? self : { ...self, asks: [...self.asks, id] };
 const withoutAsk = (self, id) => self.asks.includes(id) ? { ...self, asks: self.asks.filter((ask) => ask !== id) } : self;
 const sharedOf = (list) => list.filter((a) => isRunning(a) && a.isMain !== true).map((a) => ({ id: a.id, name: lookOf(a).name, title: titleOf(a.description || a.type), startedAt: a.startedAt, costUsd: a.costUsd }));
 const beatOf = (self, at, agents = []) => ({
   project: self.project,
   title: self.title,
-  state: stateOf$1(self),
+  state: stateOf$2(self),
   since: self.since,
   at,
   ...agents.length > 0 ? { agents } : {}
@@ -2797,7 +2773,7 @@ const CLASS = /\sclass="([^"]*)"/;
 const STYLE = /\sstyle="([^"]*)"/;
 const MIN_RATIO_STEP = 0.02;
 const RATIO_DIGITS = 3;
-const widthOf$1 = (tag) => Number(WIDTH.exec(tag)?.[1] ?? 0);
+const widthOf$2 = (tag) => Number(WIDTH.exec(tag)?.[1] ?? 0);
 function withClass(tag, name, extra = "") {
   const tagged = CLASS.test(tag) ? tag.replace(CLASS, (_, classes) => ` class="${classes} ${name}"`) : tag.replace(/\s*\/?>$/, ` class="${name}"$&`);
   return tagged.replace(/\s*\/?>$/, `${extra}$&`);
@@ -2809,8 +2785,8 @@ function slideFills(before, now) {
   let index = 0;
   return now.replace(FILL, (tag) => {
     const was = old[index++];
-    const from = was === undefined ? 0 : widthOf$1(was);
-    const to = widthOf$1(tag);
+    const from = was === undefined ? 0 : widthOf$2(was);
+    const to = widthOf$2(tag);
     if (from <= 0 || to <= 0 || Math.abs(from - to) / to < MIN_RATIO_STEP)
       return tag;
     const slide = `--m-from:${(from / to).toFixed(RATIO_DIGITS)}`;
@@ -3075,7 +3051,6 @@ function planWords(steps) {
   return { at: t().stripPlanAt(index + 1, steps.length), subject: current.subject };
 }
 const INK = { ok: "success", warn: "warning", danger: "error" };
-const cellsOf = (px) => Math.ceil(px / PX_PER_CELL);
 function factOf(ui, slot) {
   const { Box, Button, Svg, Text } = ui;
   const { id, label, tone } = slot.chip;
@@ -3111,13 +3086,11 @@ function factOf(ui, slot) {
     plain: true,
     dimColor: true,
     onPress: slot.press
-  }), h(Box, {
-    minWidth: cellsOf(valueW(slot.chip)),
-    flexShrink: 0
-  }, h(Text, {
+  }), h(Text, {
     tabular: true,
+    weight: "medium",
     ...tone === undefined ? {} : { color: INK[tone] }
-  }, valueText(slot.chip))));
+  }, valueText(slot.chip)));
 }
 function planLine(ui, steps, onPress) {
   const plan = planWords(steps);
@@ -3143,6 +3116,18 @@ function planLine(ui, steps, onPress) {
     ...plan.subject === "" ? { color: INK.ok } : {}
   }, plan.at), plan.subject === "" ? "" : `: ${plan.subject}`)));
 }
+function brandMark(ui, panel) {
+  const { Button, Text } = ui;
+  return h(Button, {
+    key: "savvy-panel",
+    label: panel.chip.label,
+    plain: true,
+    onPress: panel.press
+  }, h(Text, {
+    color: "claude",
+    weight: "bold"
+  }, panel.chip.label));
+}
 function factsRow(ui, row) {
   const { Box, Button } = ui;
   const panel = row.find((slot) => slot.chip.id === PANEL);
@@ -3156,61 +3141,175 @@ function factsRow(ui, row) {
   }, left.map((slot) => factOf(ui, slot)), h(Box, {
     key: "savvy-facts-spring",
     flexGrow: 1
-  }), right.map((slot) => factOf(ui, slot)), panel === undefined ? null : h(Button, {
-    key: "savvy-panel",
-    label: panel.chip.label,
-    plain: true,
-    onPress: panel.press
-  }));
+  }), right.map((slot) => factOf(ui, slot)), panel === undefined ? null : brandMark(ui, panel));
 }
 
-const HISTORY_MAX = 150;
-const READ = ["Read", "Grep", "Glob", "LS", "WebFetch", "WebSearch", "NotebookRead"];
-const EDIT = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
-const RUN = ["Bash", "BashOutput", "KillShell", "Monitor"];
-const AGENT = ["Agent", "Task", "SendMessage"];
-const kindOf = (tool) => {
-  if (READ.includes(tool))
-    return "read";
-  if (EDIT.includes(tool))
-    return "edit";
-  if (RUN.includes(tool))
-    return "run";
-  return AGENT.includes(tool) ? "agent" : "other";
-};
-const KIND_GLYPH = { read: "◇", edit: "✎", run: "❯", agent: "◆", other: "•" };
-const pathOf$1 = (call) => {
-  const value = call.file_path ?? call.notebook_path;
-  return typeof value === "string" && value.startsWith("/") ? value : undefined;
-};
-const openEvent = (a, facts) => {
-  const tool = String(facts.call.tool ?? "");
-  const owed = a.reason !== undefined && a.reason.left > 0 ? a.reason : undefined;
-  const event = { id: facts.id, tool: toolName(tool), target: toolTarget(facts.call), plain: plainCall(tool, facts.call, plainLang()), why: purposeOf(facts.call) || undefined, because: owed?.text, path: pathOf$1(facts.call), at: facts.at };
-  return { ...a, reason: owed ? { ...owed, left: owed.left - 1 } : a.reason, history: [...a.history ?? [], event].slice(-HISTORY_MAX) };
-};
-const withReason = (a, step) => {
-  const text = reasonOf(step.answer);
-  if (text === "" || step.calls === 0)
-    return a.reason ? { ...a, reason: undefined } : a;
-  const list = a.history ?? [];
-  const opened = list.filter((e) => e.at >= step.sentAt).slice(-step.calls);
-  const history = list.map((e) => opened.includes(e) ? { ...e, because: text } : e);
-  return { ...a, history, reason: { text, left: step.calls - opened.length } };
-};
-const closeEvent = (a, facts) => {
-  const list = a.history ?? [];
-  const name = toolName(facts.tool);
-  const isOpen = (e) => e.endAt === undefined && (facts.id ? e.id === facts.id : e.tool === name);
-  const index = list.map(isOpen).lastIndexOf(true);
-  if (index < 0)
-    return a;
-  const closed = list.map((e, i) => i === index ? { ...e, endAt: facts.at, isError: facts.isError } : e);
-  return { ...a, history: closed };
-};
+const worked = new Map;
+function withCrew(steps, crew) {
+  const current = steps.find((step) => step.status === "in_progress");
+  for (const subject of worked.keys())
+    if (!steps.some((step) => step.subject === subject))
+      worked.delete(subject);
+  if (current !== undefined) {
+    const seen = worked.get(current.subject) ?? new Map;
+    for (const a of crew)
+      if (a.isMain !== true)
+        seen.set(a.id, { name: lookOf(a).name, shell: lookOf(a).shell });
+    worked.set(current.subject, seen);
+  }
+  return steps.map((step) => ({ ...step, crew: [...worked.get(step.subject)?.values() ?? []] }));
+}
+const WALK_MS = 3600;
+const stood = { x: Number.NaN, from: Number.NaN, at: 0 };
+function walkFrom(x, now) {
+  if (!Number.isNaN(stood.x) && x !== stood.x) {
+    stood.from = stood.x;
+    stood.at = now;
+  }
+  stood.x = x;
+  return now - stood.at < WALK_MS ? stood.from : undefined;
+}
+const TICK_MS$1 = 2500;
+const ticks = new Map;
+function tickedOf(steps, now) {
+  for (const step of steps) {
+    const seen = ticks.get(step.subject);
+    if (step.status !== "completed")
+      ticks.set(step.subject, 0);
+    else if (seen === 0)
+      ticks.set(step.subject, now);
+    else if (seen === undefined)
+      ticks.set(step.subject, -1);
+  }
+  return steps.flatMap((step, i) => {
+    const at = ticks.get(step.subject) ?? -1;
+    return step.status === "completed" && at > 0 && now - at < TICK_MS$1 ? [i] : [];
+  });
+}
+const ARRIVE_MS = 2000;
+const LEAVE_MS = 2600;
+function helpersOf(agents, now) {
+  return agents.flatMap((run) => {
+    if (run.isMain === true)
+      return [];
+    if (run.status === "running")
+      return [{ run, motion: now - run.startedAt < ARRIVE_MS ? "arrive" : "" }];
+    return run.endedAt !== undefined && now - run.endedAt < LEAVE_MS ? [{ run, motion: "leave" }] : [];
+  });
+}
 
-const SCENE_H = 84;
-const BASE = 60;
+const THOUGHT = {
+  other: [7, 12, 17].map((cx, i) => `<circle class="s d${i + 1}" cx="${cx}" cy="7.5" r="1.6"/>`).join(""),
+  read: `<rect class="i-read" x="7" y="2.5" width="10" height="10" rx="1.5" fill="none" stroke-width="1.2"/>${[5, 7.5, 10].map((y, i) => `<rect class="f-read ty${i + 1}" x="9.5" y="${y}" width="5" height="1"/>`).join("")}`,
+  edit: [5.5, 10.25, 15].map((x, i) => `<rect class="f-edit ty${i + 1}" x="${x}" y="5.5" width="3.5" height="4" rx=".8"/>`).join(""),
+  run: '<polyline class="i-run" points="6.5,4.5 10,7.5 6.5,10.5" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect class="f-run car" x="12.5" y="9" width="5.5" height="1.6"/>',
+  agent: [6, 11, 16].map((x, i) => `<rect class="f-plan d${i + 1}" x="${x}" y="6" width="3" height="3"/>`).join("")
+};
+const HAPPY = '<path class="i-ok chk" d="M7.5 7.8l3 3 6-6.2" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
+const WORRIED = '<rect class="f-warn live" x="11" y="3" width="2" height="6" rx="1"/><rect class="f-warn live" x="11" y="10.4" width="2" height="2" rx="1"/>';
+const BUBBLE = { x: -19, y: -45, w: 24, h: 15 };
+const bubble = (inner) => `<g transform="translate(${BUBBLE.x},${BUBBLE.y})"><rect class="card ln" x=".5" y=".5" width="${BUBBLE.w - 1}" height="${BUBBLE.h - 1}" rx="7" stroke-width="1"/><circle class="card ln" cx="21" cy="17.5" r="1.8" stroke-width="1"/><circle class="card ln" cx="24.5" cy="21" r="1.1" stroke-width="1"/>${inner}</g>`;
+const overhead = (inner, top) => `<g transform="translate(${-BUBBLE.w / 2},${top - BUBBLE.h - 6})"><rect class="card ln" x=".5" y=".5" width="${BUBBLE.w - 1}" height="${BUBBLE.h - 1}" rx="7" stroke-width="1"/><circle class="card ln" cx="${BUBBLE.w / 2}" cy="${BUBBLE.h + 2.2}" r="1.5" stroke-width="1"/>${inner}</g>`;
+
+const stroke = (cls, d, width = 1.3) => `<path class="${cls}" d="${d}" fill="none" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const MORE = {
+  search: `<g class="swp"><circle class="i-read" cx="10.5" cy="6.8" r="3.2" fill="none" stroke-width="1.4"/>${stroke("i-read", "M12.9 9.2l2.6 2.6", 1.6)}</g>`,
+  test: [4.5, 9.5, 14.5].map((x, i) => stroke(`i-ok ty${i + 1}`, `M${x} 7.6l1.6 1.6 3-3.4`, 1.5)).join(""),
+  save: '<path class="f-warn dropin" d="M9 2.8h6v9.6l-3-2.4-3 2.4z"/>',
+  web: `<circle class="i-read" cx="12" cy="7.5" r="4.6" fill="none" stroke-width="1.2"/>${stroke("i-read", "M7.4 7.5h9.2", 1)}<ellipse class="i-read spin" cx="12" cy="7.5" rx="2.2" ry="4.6" fill="none" stroke-width="1"/>`,
+  message: `${stroke("i-plan trail", "M3.2 6h2M2.6 9h2.6", 1)}<g class="fly"><rect class="i-plan" x="7" y="4" width="10" height="7" rx="1" fill="none" stroke-width="1.2"/>${stroke("i-plan", "M7.5 4.6l4.5 3.6 4.5-3.6", 1.2)}</g>`,
+  wait: `<circle class="i-m" cx="12" cy="7.5" r="4.6" fill="none" stroke-width="1.2"/>${stroke("i-m hand", "M12 7.5V4.4")}`
+};
+const thoughtOf = (kind) => kind === "read" || kind === "edit" || kind === "run" || kind === "agent" || kind === "other" ? THOUGHT[kind] : MORE[kind];
+const ROW_CSS = `<style>
+.swp{animation:swp 1.8s ease-in-out infinite}@keyframes swp{0%,100%{transform:translateX(-2.5px)}50%{transform:translateX(3px)}}
+.dropin{animation:dropin 1.8s cubic-bezier(.3,1.4,.5,1) infinite}@keyframes dropin{0%{transform:translateY(-5px);opacity:0}35%,100%{transform:translateY(0);opacity:1}}
+.spin{transform-box:fill-box;transform-origin:center;animation:spin 2.2s ease-in-out infinite}@keyframes spin{50%{transform:scaleX(.15)}}
+.fly{animation:fly 1.8s ease-in infinite}@keyframes fly{0%{transform:translateX(-3px);opacity:0}20%{opacity:1}70%{transform:translateX(2px);opacity:1}100%{transform:translateX(8px);opacity:0}}
+.trail{animation:trail 1.8s ease-in infinite}@keyframes trail{0%,55%{opacity:0}75%{opacity:.9}100%{opacity:0}}
+.hand{transform-box:fill-box;transform-origin:50% 100%;animation:hand 4s steps(12) infinite}@keyframes hand{to{transform:rotate(360deg)}}
+.mv-read,.mv-web{animation:hops 3.4s ease-in-out infinite}.mv-search{animation:hops 1.7s ease-in-out infinite}
+.mv-edit,.mv-run,.mv-test,.mv-save{animation:hops 1.3s ease-in-out infinite}.mv-agent,.mv-other{animation:hops 4.2s ease-in-out infinite}
+@keyframes hops{0%,100%{transform:translate(0,0)}12%{transform:translate(2.5px,-5px)}25%{transform:translate(5px,0)}37%{transform:translate(7.5px,-5px)}50%{transform:translate(10px,0)}62%{transform:translate(7.5px,-5px)}75%{transform:translate(5px,0)}87%{transform:translate(2.5px,-5px)}}
+.mv-message{animation:nod 2s ease-out infinite}@keyframes nod{0%,30%,100%{transform:translateY(0)}12%{transform:translateY(-5px)}}
+.wig{transform-box:fill-box;transform-origin:50% 100%}.who:hover .wig{animation:wig .45s ease-in-out 2}
+@keyframes wig{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
+.born{transform-box:fill-box;transform-origin:50% 100%;animation:born .5s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes born{from{transform:scale(0);opacity:0}}
+.hop{animation:hop .5s ease-out both}@keyframes hop{40%{transform:translateY(-5px)}}
+.once,.once *{animation-iteration-count:2!important}
+</style>`;
+
+const SIZE = 12.5;
+const LINE = 16;
+const PAD$2 = { x: 10, y: 8 };
+const RADIUS$1 = 8;
+const GAP$1 = 8;
+const EDGE$2 = 4;
+const MAX_W$1 = 300;
+const BOLD$2 = 1.08;
+function wrap(text, maxW, max) {
+  const lines = [];
+  let line = "";
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const next = line === "" ? word : `${line} ${word}`;
+    if (textWidth(next, SIZE) <= maxW || line === "")
+      line = next;
+    else {
+      lines.push(line);
+      line = word;
+    }
+  }
+  if (line !== "")
+    lines.push(line);
+  if (lines.length <= max)
+    return lines;
+  const kept = lines.slice(0, max);
+  kept[max - 1] = `${kept[max - 1]}…`;
+  return kept;
+}
+const widthOf$1 = (line) => textWidth(line.label === undefined ? line.text : `${line.label}  ${line.text}`, SIZE) * (line.isBold ? BOLD$2 : 1);
+function lay(lines, innerW) {
+  return lines.flatMap((line) => {
+    const labelW = line.label === undefined ? 0 : textWidth(`${line.label}  `, SIZE);
+    const parts = wrap(line.text, innerW - labelW, line.max ?? 1);
+    return parts.map((text, i) => ({ text, isBold: line.isBold === true, ...i === 0 && line.label !== undefined ? { label: line.label } : {}, ...line.tone === undefined ? {} : { tone: line.tone } }));
+  });
+}
+const tspan = (l) => {
+  const label = l.label === undefined ? "" : `<tspan class="cl">${xml(l.label)}</tspan><tspan>  </tspan>`;
+  const cls = l.tone ?? "ct";
+  return `${label}<tspan class="${cls}"${l.isBold ? ' font-weight="600"' : ""}>${xml(l.text)}</tspan>`;
+};
+function placed(target, size, box) {
+  const right = box.width - (target.x + target.halfW + GAP$1) - EDGE$2;
+  const left = target.x - target.halfW - GAP$1 - EDGE$2;
+  const x = right >= size.w || right >= left ? target.x + target.halfW + GAP$1 : target.x - target.halfW - GAP$1 - size.w;
+  const clampX = Math.min(Math.max(EDGE$2, x), box.width - EDGE$2 - size.w);
+  const y = Math.min(Math.max(EDGE$2, target.y - size.h / 2), box.height - EDGE$2 - size.h);
+  return { x: clampX, y };
+}
+function cardSvg(id, lines, target, box) {
+  const room = Math.max(box.width / 2 - target.halfW - GAP$1 - EDGE$2 * 2, 140);
+  const natural = Math.max(...lines.map(widthOf$1)) + PAD$2.x * 2;
+  const w = Math.ceil(Math.min(MAX_W$1, room, natural));
+  const laid = lay(lines, w - PAD$2.x * 2);
+  const h = laid.length * LINE + PAD$2.y * 2 - 2;
+  const at = placed(target, { w, h }, box);
+  const text = laid.map((l, i) => `<text x="${PAD$2.x}" y="${PAD$2.y + 11.5 + i * LINE}">${tspan(l)}</text>`).join("");
+  return `<g class="cd cd-${id}" transform="translate(${at.x.toFixed(1)},${at.y.toFixed(1)})"><rect class="cbg" width="${w}" height="${h}" rx="${RADIUS$1}" filter="url(#csh)"/><g font-family="${FONT}" font-size="${SIZE}">${text}</g></g>`;
+}
+const hoverPair = (target, card) => `<rect class="hk" x="${(target.x - target.halfW).toFixed(1)}" y="${(target.y - target.halfH).toFixed(1)}" width="${(target.halfW * 2).toFixed(1)}" height="${(target.halfH * 2).toFixed(1)}" rx="6"/>${card}`;
+const CARD_DEFS = '<filter id="csh" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity=".22"/></filter>';
+const CARD_CSS = `<style>
+.hk{fill:currentColor;color:#000;fill-opacity:0;cursor:default;transition:fill-opacity .12s ease-out}.hk:hover{fill-opacity:.06}
+.cd{opacity:0;pointer-events:none;transition:opacity .12s ease-out}.hk:hover+.cd{opacity:1;transition-delay:.06s}
+.cbg{fill:#FFFFFF;stroke:#E4E0D6;stroke-width:1}.ct{fill:#1C1B19}.cl{fill:#706B63}
+@media (prefers-color-scheme: dark){.hk{color:#fff}.cbg{fill:#26261F;stroke:#3A3A34}.ct{fill:#F0EEE8}.cl{fill:#A9A59B}}
+</style>`;
+
+const SCENE_H = 120;
+const BASE = 92;
 const STEP = 8;
 const RADIUS = 12;
 const FADE_END = 8;
@@ -3264,22 +3363,23 @@ function decorOf(width) {
     if (thing === undefined)
       continue;
     const inner = thing.draw(i);
-    layers[thing.isFront === true ? "front" : "back"] += `<g transform="translate(${x.toFixed(1)},${(groundY(x) + 0.5).toFixed(1)})" shape-rendering="crispEdges">${inner}</g>`;
+    const sway = thing.isFront === true ? `<g class="sw${i % 2 === 0 ? "" : " sw2"}">${inner}</g>` : inner;
+    layers[thing.isFront === true ? "front" : "back"] += `<g transform="translate(${x.toFixed(1)},${(groundY(x) + 0.5).toFixed(1)})" shape-rendering="crispEdges">${sway}</g>`;
   }
   return layers;
 }
 const STARS = 16;
 const stars = (width) => Array.from({ length: STARS }, (_, i) => {
   const size = rnd(i, 6) > 0.7 ? 1.8 : 1.2;
-  return `<rect class="star" x="${(16 + rnd(i, 4) * (width - 32)).toFixed(1)}" y="${(5 + rnd(i, 5) * 30).toFixed(1)}" width="${size}" height="${size}"/>`;
+  return `<rect class="star tw${i % 3 === 0 ? "" : i % 3 === 1 ? " tw2" : " tw3"}" x="${(16 + rnd(i, 4) * (width - 32)).toFixed(1)}" y="${(5 + rnd(i, 5) * 30).toFixed(1)}" width="${size}" height="${size}"/>`;
 }).join("");
-const cloud = (x, y) => `<g><g transform="translate(${x},${y})" shape-rendering="crispEdges">${px("cloud", [0, 4, 26, 5])}${px("cloud", [5, 0, 12, 5])}${px("cloud", [15, 2, 7, 3])}</g></g>`;
+const cloud = (x, y, i) => `<g class="dr${i % 2 === 1 ? " dr2" : ""}"><g transform="translate(${x},${y})" shape-rendering="crispEdges">${px("cloud", [0, 4, 26, 5])}${px("cloud", [5, 0, 12, 5])}${px("cloud", [15, 2, 7, 3])}</g></g>`;
 const SUN = "#F5C542";
 const LOW_SUN = "#F08A4B";
 const MOON = "#E8E6DA";
-const glow = (x, y, r, color) => `<circle cx="${x.toFixed(1)}" cy="${y}" r="${r}" fill="url(#glow)" color="${color}"/>`;
+const glow = (x, y, r, color) => `<circle class="gl" cx="${x.toFixed(1)}" cy="${y}" r="${r}" fill="url(#glow)" color="${color}"/>`;
 const sun = (x, y, r, color) => `${glow(x, y, r * 3.2, color)}<circle cx="${x.toFixed(1)}" cy="${y}" r="${r}" fill="${color}" opacity=".92"/>`;
-const bird = (x, y) => `<g><path class="bird" d="M${x} ${y}l3.5 2.2 3.5-2.2" fill="none" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+const bird = (x, y) => `<g class="fl"><path class="bird" d="M${x} ${y}l3.5 2.2 3.5-2.2" fill="none" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
 const ARC = { side: 56, low: BASE - 25, high: 16 };
 const arcAt = (at, width) => ({
   x: ARC.side + at * (width - 2 * ARC.side),
@@ -3290,7 +3390,7 @@ const CLOUDS = {
   low: [[0.45, 10], [0.8, 20]],
   dull: [[0.06, 7], [0.22, 14], [0.38, 5], [0.54, 13], [0.7, 6], [0.86, 15]]
 };
-const cloudsAt = (places, width) => places.map(([at, y], i) => cloud(width * at, y)).join("");
+const cloudsAt = (places, width) => places.map(([at, y], i) => cloud(width * at, y, i)).join("");
 const isDullOf = (weather) => weather !== undefined && weather !== "clear" && weather !== "cloudy";
 function heavens(sky, width) {
   const { x, y } = arcAt(sky.at, width);
@@ -3350,15 +3450,100 @@ const specks = (width) => Array.from({ length: SPECKS }, (_, i) => {
   const x = 10 + rnd(i, 10) * (width - 20);
   return `<rect class="speck" x="${x.toFixed(1)}" y="${(groundY(x) + 4 + rnd(i, 11) * 9).toFixed(1)}" width="1.6" height="1.6"/>`;
 }).join("");
+const LIGHT = { dawn: ["#FF9E6B", 0.07], dusk: ["#FF7A45", 0.1], night: ["#0A1236", 0.22] };
 function landOf(width, sky) {
   const { phase } = sky;
   const under = (y) => `${curve(y, 0, width)}L${width} ${SCENE_H}L0 ${SCENE_H}Z`;
   const fadeOut = `<stop offset="0" stop-color="#fff"/><stop offset=".66" stop-color="#fff" stop-opacity=".6"/><stop offset=".9" stop-color="#fff" stop-opacity="0"/>`;
   const defs = `<defs><clipPath id="win"><rect width="${width}" height="${SCENE_H}" rx="${RADIUS}"/></clipPath><linearGradient id="skf" x1="0" y1="0" x2="0" y2="1">${fadeOut}</linearGradient><mask id="skm"><rect width="${width}" height="${SCENE_H}" fill="url(#skf)"/></mask><linearGradient id="skc" x1="0" y1="0" x2="0" y2="1"><stop class="s0" offset="0"/><stop class="s1" offset=".72"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="currentColor" stop-opacity=".5"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient><linearGradient id="fogg" x1="0" y1="0" x2="0" y2="1"><stop class="fg" offset="0" stop-opacity="0"/><stop class="fg" offset=".55"/><stop class="fg" offset="1" stop-opacity="0"/></linearGradient><linearGradient id="sof" gradientUnits="userSpaceOnUse" x1="0" y1="${BASE - 6}" x2="0" y2="${SCENE_H - FADE_END}"><stop class="sg" offset="0"/><stop class="sg" offset="1" stop-opacity="0"/></linearGradient></defs>`;
   const decor = decorOf(width);
-  const air = `<g mask="url(#skm)"><rect class="sky" width="${width}" height="${SCENE_H}" fill="url(#skc)"/>${heavens(sky, width)}<path class="hill" d="${under(farY)}"/><path class="hill2" d="${under(hillY)}"/>${pines(width)}</g>`;
+  const air = `<g mask="url(#skm)"><rect class="sky" width="${width}" height="${SCENE_H}" fill="url(#skc)"/>${heavens(sky, width)}<g class="pf"><path class="hill" d="${under(farY)}"/></g><g class="pn"><path class="hill2" d="${under(hillY)}"/>${pines(width)}</g></g>`;
   const ground = `<path d="${under(groundY)}" fill="url(#sof)"/>${specks(width)}<path class="turf" d="${curve(groundY, 0, width)}" fill="none" stroke-width="1.5" stroke-linecap="round"/>`;
-  return { open: `${landCss(phase)}${defs}<g clip-path="url(#win)">${air}${ground}`, back: decor.back, front: decor.front + (sky.weather === "fog" ? fog(width) : "") + falling(sky.weather, width), close: "</g>" };
+  const light = LIGHT[phase] === undefined ? "" : `<rect width="${width}" height="${SCENE_H}" fill="${LIGHT[phase]?.[0]}" opacity="${LIGHT[phase]?.[1]}" pointer-events="none"/>`;
+  return { open: `${landCss(phase)}${defs}<g clip-path="url(#win)">${air}${ground}`, back: decor.back, front: decor.front + light + (sky.weather === "fog" ? fog(width) : "") + falling(sky.weather, width), close: "</g>" };
+}
+
+const SCALE = 0.9;
+const FEET$1 = 26;
+const W = 30 * SCALE;
+const SPACE = 4;
+const CLEAR = { right: 28, left: 41 };
+const SHOWN = 6;
+const HIT$1 = { halfW: 15, halfH: 20 };
+const CARD = { task: 2, doing: 1 };
+function stepOf(run, spec) {
+  const step = run.planStep;
+  if (step === undefined)
+    return spec.standIndex;
+  const bySubject = spec.steps.findIndex((s) => s.subject === step.subject);
+  if (bySubject >= 0)
+    return bySubject;
+  return step.at >= 1 && step.at <= spec.steps.length ? step.at - 1 : spec.standIndex;
+}
+const offsetOf = (k, isLeadThere) => {
+  const side = k % 2 === 0 ? 1 : -1;
+  const rank = Math.floor(k / 2);
+  if (isLeadThere)
+    return side * ((side > 0 ? CLEAR.right : CLEAR.left) + SPACE + W / 2 + rank * (W + SPACE));
+  const fan = Math.ceil(k / 2);
+  return k === 0 ? 0 : (k % 2 === 1 ? 1 : -1) * fan * (W + SPACE);
+};
+function placesOf(spec) {
+  const shown = spec.helpers.slice(-SHOWN);
+  const counts = new Map;
+  return shown.map((helper) => {
+    const index = spec.steps.length === 0 ? -1 : stepOf(helper.run, spec);
+    const k = counts.get(index) ?? 0;
+    counts.set(index, k + 1);
+    const base = index < 0 ? spec.stand : spec.at[index] ?? spec.stand;
+    const x = base + offsetOf(k, index < 0 || index === spec.standIndex);
+    return { helper, x: Math.min(Math.max(W / 2 + SPACE, x), spec.box.width - W / 2 - SPACE) };
+  });
+}
+const isLeaving = (h) => h.motion === "leave";
+function bubbleOf(h) {
+  if (isLeaving(h))
+    return overhead(h.run.status === "failed" ? WORRIED : HAPPY, -FEET$1 * SCALE);
+  const words = outsideWords(h.run, t());
+  return overhead(thoughtOf(words === undefined ? h.run.lastKind ?? "other" : "message"), -FEET$1 * SCALE);
+}
+function minutesText(ms) {
+  const minutes = Math.max(1, Math.floor(ms / 60000));
+  const hours = Math.floor(minutes / 60);
+  return hours > 0 ? `${t().hours(hours)} ${t().minutes(minutes % 60)}` : t().minutes(minutes);
+}
+const TENTHS = 10;
+const roughCost = (usd) => fmtCost(Math.round(usd * TENTHS) / TENTHS);
+function linesOf$1(h, now) {
+  const { run } = h;
+  const words = outsideWords(run, t());
+  const card = t().stripCard;
+  const head = words === undefined ? [lookOf(run).name, modelName(run.model), run.effort === undefined ? "" : effortWord(run.effort)].filter(Boolean).join(" · ") : lookOf(run).name;
+  const leaving = run.status === "failed" ? card.failed : card.ended;
+  const doing = isLeaving(h) ? leaving : words?.state ?? t().rowDoing[run.lastKind ?? "other"];
+  return [
+    { text: head, isBold: true },
+    { label: card.task, text: run.outside?.task ?? run.description, max: CARD.task },
+    { label: card.doing, text: doing, max: CARD.doing },
+    { label: card.time, text: minutesText((run.endedAt ?? now) - run.startedAt) },
+    { label: card.cost, text: roughCost(run.costUsd) }
+  ];
+}
+const MOTION = { arrive: "arr", leave: "lv", "": "" };
+function crewSvg(spec) {
+  let svg = "";
+  let hovers = "";
+  for (const { helper, x } of placesOf(spec)) {
+    const { run } = helper;
+    const isAtWork = run.status === "running" && !isLeaving(helper);
+    const body = crab$4(-W / 2, -FEET$1 * SCALE, { costume: costumeOf(run), look: lookOf(run), isWalking: isAtWork && IS_HANDS_ON[run.lastKind ?? "other"], scale: SCALE });
+    const breath = isAtWork && !IS_HANDS_ON[run.lastKind ?? "other"] ? "br" : "";
+    const y = groundY(x) + 1;
+    svg += `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><g class="${MOTION[helper.motion]}"><g class="${breath}">${body}</g>${bubbleOf(helper)}</g></g>`;
+    const target = { x, y: y - HIT$1.halfH, ...HIT$1 };
+    hovers += hoverPair(target, cardSvg(`h${run.id.replace(/[^\w-]/g, "")}`, linesOf$1(helper, spec.now), target, spec.box));
+  }
+  return { svg, hovers };
 }
 
 const SECOND$2 = 1000;
@@ -3592,12 +3777,22 @@ const walkInCss = (fromX, home) => {
   const seconds = Math.min(WALK_S.max, WALK_S.min + Math.abs(home - fromX) * WALK_S.perPx);
   return `<style>.walkin{animation:walkin ${seconds.toFixed(2)}s linear both}@keyframes walkin{${wayFrames({ fromX, toX: home, home, t0: 0, t1: 100 })}}</style>`;
 };
-const SCENE_CSS = `<style>
+const PARALLAX = { far: 3, near: 7, seconds: 2.4 };
+const parallaxCss = (dir) => dir === 0 ? "" : `<style>.pf{animation:pf ${PARALLAX.seconds}s cubic-bezier(.4,0,.2,1) both}.pn{animation:pn ${PARALLAX.seconds}s cubic-bezier(.4,0,.2,1) both}@keyframes pf{from{transform:translateX(${dir * PARALLAX.far}px)}}@keyframes pn{from{transform:translateX(${dir * PARALLAX.near}px)}}</style>`;
+const AMBIENT = `
+.tw{animation:tw 5s ease-in-out infinite}.tw2{animation-delay:-2.1s}.tw3{animation-delay:-3.7s}@keyframes tw{50%{opacity:.35}}
+.dr{animation:dr 38s ease-in-out infinite alternate}.dr2{animation-duration:52s}@keyframes dr{to{transform:translateX(9px)}}
+.gl{transform-box:fill-box;transform-origin:center;animation:gl 7s ease-in-out infinite}@keyframes gl{50%{transform:scale(1.12);opacity:.8}}
+.sw{transform-box:fill-box;transform-origin:50% 100%;animation:sw 4.6s ease-in-out infinite}.sw2{animation-delay:-1.9s}@keyframes sw{50%{transform:skewX(-6deg)}}
+.fl{animation:fl 9s ease-in-out infinite}@keyframes fl{50%{transform:translate(6px,-2px)}}
+.arr{animation:arr .7s cubic-bezier(.2,.8,.2,1) both}@keyframes arr{from{transform:translateY(9px);opacity:0}}
+.lv{animation:lv .9s cubic-bezier(.4,0,1,1) .6s both}@keyframes lv{to{transform:translateY(8px);opacity:0}}
+.tk{stroke-dasharray:8;animation:tk .6s cubic-bezier(.2,.8,.2,1) .2s both}@keyframes tk{from{stroke-dashoffset:8}}
+`;
+const SCENE_CSS = `<style>${AMBIENT}
 .br{animation:br 2.8s ease-in-out infinite}.sl{animation:br 4.6s ease-in-out infinite}
 @keyframes br{50%{transform:translateY(-1.5px)}}
 .lift{transition:transform .2s cubic-bezier(.2,.8,.2,1)}.who:hover .lift{transform:translateY(-4px)}
-.tip{opacity:0;pointer-events:none;transition:opacity .12s ease-out}.who:hover .tip{opacity:1}
-.st{transform-box:fill-box;transform-origin:center;transition:transform .18s cubic-bezier(.2,.8,.2,1)}.st:hover{transform:scale(1.6)}
 .now{transform-box:fill-box;transform-origin:center;animation:now 2.2s ease-in-out infinite}
 @keyframes now{50%{transform:scale(1.35);opacity:.5}}
 .d1,.d2,.d3{animation:dot 1.6s ease-in-out infinite}.d2{animation-delay:.2s}.d3{animation-delay:.4s}
@@ -3618,16 +3813,71 @@ const SCENE_CSS = `<style>
 @keyframes wave{50%{transform:skewY(-9deg) scaleX(.88)}}
 </style>`;
 
-const PAD = 14;
-const EDGE = 36;
 const PATH_LIFT = 8;
+const EDGE = 36;
+const STONES_MAX = 24;
+const PIPS = { shown: 4, size: 3, step: 4.5, y: 7.5 };
+const HIT = { half: 12, min: 5 };
+const SUBJECT_LINES = 3;
+const isDone = (step) => step.status === "completed";
+const markOf$1 = (step, isCurrent, isTicked) => {
+  if (isDone(step))
+    return `<circle class="b-ok" r="5"/><path class="i-ok${isTicked ? " tk" : ""}" d="M-2.5 .1l1.7 1.8 3.3-3.6" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  if (isCurrent)
+    return '<circle class="i-run now" r="5.5" fill="none" stroke-width="1.5"/><circle class="f-run" r="2.6"/>';
+  return '<circle class="card i-m" r="3" stroke-width="1.2"/>';
+};
+const stoneY = (x) => groundY(x) + PATH_LIFT;
+function stone(step, i, lay, isTicked) {
+  const x = lay.at[i] ?? lay.x0;
+  const crew = (step.crew ?? []).slice(0, PIPS.shown);
+  const pips = crew.map((a, k) => `<rect x="${((k - (crew.length - 1) / 2) * PIPS.step - PIPS.size / 2).toFixed(1)}" y="${PIPS.y}" width="${PIPS.size}" height="${PIPS.size}" rx=".6" fill="${a.shell}"/>`).join("");
+  return `<g transform="translate(${x.toFixed(1)},${stoneY(x).toFixed(1)})">${markOf$1(step, i === lay.standIndex, isTicked)}${pips}</g>`;
+}
+function stateOf$1(step, i, lay) {
+  const card = t().stripCard;
+  if (isDone(step))
+    return { text: card.done, tone: "f-ok" };
+  return i === lay.standIndex && step.status === "in_progress" ? { text: card.now, tone: "f-run" } : { text: card.next };
+}
+function stoneLines(step, i, lay) {
+  const state = stateOf$1(step, i, lay);
+  const names = (step.crew ?? []).map((a) => a.name);
+  const isWorked = isDone(step) || state.tone === "f-run";
+  const by = names.length > 0 ? names.join(", ") : isWorked ? "Claude" : "";
+  return [
+    { text: `${t().stripPlanAt(i + 1, lay.at.length)} · ${state.text}`, isBold: true, ...state.tone === undefined ? {} : { tone: state.tone } },
+    { text: step.subject, max: SUBJECT_LINES },
+    ...by === "" ? [] : [{ label: t().stripCard.by, text: by, max: 2 }]
+  ];
+}
+function stoneHovers(steps, lay, box) {
+  if (steps.length > STONES_MAX)
+    return "";
+  const gap = steps.length < 2 ? HIT.half * 2 : ((lay.at[1] ?? 0) - (lay.at[0] ?? 0)) / 2;
+  const half = Math.max(HIT.min, Math.min(HIT.half, gap));
+  return steps.map((step, i) => {
+    const x = lay.at[i] ?? lay.x0;
+    const target = { x, y: stoneY(x), halfW: half, halfH: HIT.half };
+    return hoverPair(target, cardSvg(`s${i + 1}`, stoneLines(step, i, lay), target, box));
+  }).join("");
+}
+const goal = (x, isReached) => `<g transform="translate(${x.toFixed(1)},${groundY(x).toFixed(1)})" shape-rendering="crispEdges"><rect class="m" x="0" y="-17" width="1.5" height="17"/><g class="wave"><rect class="${isReached ? "f-ok" : "m"}" x="1.5" y="-17" width="8" height="5.5"/></g></g>`;
+function trackSvg(steps, lay, ticked) {
+  if (steps.length === 0)
+    return "";
+  const line = (cls, to, more = "") => `<path class="${cls}" d="${groundLine(lay.x0, to, PATH_LIFT)}" fill="none" stroke-width="2" stroke-linecap="round"${more}/>`;
+  const isReached = steps.every(isDone);
+  const stones = steps.length > STONES_MAX ? "" : steps.map((step, i) => stone(step, i, lay, ticked.includes(i))).join("");
+  return line("i-m", lay.x1, ' opacity=".4"') + (isReached || lay.stand > lay.x0 ? line("i-ok", isReached ? lay.x1 : lay.stand) : "") + stones + goal(lay.x1 + EDGE + 2, isReached);
+}
+
+const PAD = 14;
 const GRID$1 = { w: 30, feet: 26 };
 const LEAD_SCALE = 1.3;
 const LEAD_W = GRID$1.w * LEAD_SCALE;
-const STONES_MAX = 24;
-const PIPS = { shown: 4, size: 3, step: 4.5, y: 6.5 };
+const LEAD_HIT = { halfW: 20, halfH: 22 };
 const SCHEME = "<style>:root{color-scheme:light dark}</style>";
-const isDone = (step) => step.status === "completed";
 const standIndexOf = (steps) => {
   const current = steps.findIndex((step) => step.status === "in_progress");
   if (current >= 0)
@@ -3641,92 +3891,61 @@ function layoutOf$1(spec) {
   const last = spec.steps.length - 1;
   const at = spec.steps.map((_, i) => last <= 0 ? (x0 + x1) / 2 : x0 + (x1 - x0) * i / last);
   const standIndex = standIndexOf(spec.steps);
-  return { x0, x1, at, stand: Math.round(at[standIndex] ?? x0), standIndex };
+  return { x0, x1, at, stand: Math.round(at[standIndex] ?? (x0 + x1) / 2), standIndex };
 }
-const titled = (title, body) => `<title>${xml(title)}</title>${body}`;
-const markOf$1 = (step, isCurrent) => {
-  if (isDone(step))
-    return '<circle class="f-ok" r="3.5"/>';
-  if (isCurrent)
-    return '<circle class="i-run now" r="5" fill="none" stroke-width="1.5"/><circle class="f-run" r="2.5"/>';
-  return '<circle class="card i-m" r="3" stroke-width="1.2"/>';
-};
-const stone = (step, i, lay) => {
-  const x = lay.at[i] ?? lay.x0;
-  const crew = (step.crew ?? []).slice(0, PIPS.shown);
-  const pips = crew.map((a, k) => `<rect x="${((k - (crew.length - 1) / 2) * PIPS.step - PIPS.size / 2).toFixed(1)}" y="${PIPS.y}" width="${PIPS.size}" height="${PIPS.size}" rx=".6" fill="${a.shell}"/>`).join("");
-  const names = (step.crew ?? []).map((a) => a.name).join(", ");
-  const said = names === "" ? t().stripStep(i + 1, step.subject) : `${t().stripStep(i + 1, step.subject)} · ${names}`;
-  const body = `<circle r="9" fill="transparent"/>${markOf$1(step, i === lay.standIndex)}${pips}`;
-  return `<g transform="translate(${x.toFixed(1)},${(groundY(x) + PATH_LIFT).toFixed(1)})"><g class="st">${titled(said, body)}</g></g>`;
-};
-const goal = (x, isReached) => `<g transform="translate(${x.toFixed(1)},${groundY(x).toFixed(1)})" shape-rendering="crispEdges"><rect class="m" x="0" y="-17" width="1.5" height="17"/><g class="wave"><rect class="${isReached ? "f-ok" : "m"}" x="1.5" y="-17" width="8" height="5.5"/></g></g>`;
-function trackSvg(spec, lay) {
-  if (spec.steps.length === 0)
-    return "";
-  const line = (cls, to, more = "") => `<path class="${cls}" d="${groundLine(lay.x0, to, PATH_LIFT)}" fill="none" stroke-width="2" stroke-linecap="round"${more}/>`;
-  const isReached = spec.steps.every(isDone);
-  const stones = spec.steps.length > STONES_MAX ? "" : spec.steps.map((step, i) => stone(step, i, lay)).join("");
-  return line("i-m", lay.x1, ' opacity=".4"') + (isReached || lay.stand > lay.x0 ? line("i-ok", isReached ? lay.x1 : lay.stand) : "") + stones + goal(lay.x1 + EDGE + 2, isReached);
-}
-const THOUGHT = {
-  other: [7, 12, 17].map((cx, i) => `<circle class="s d${i + 1}" cx="${cx}" cy="7.5" r="1.6"/>`).join(""),
-  read: `<rect class="i-read" x="7" y="2.5" width="10" height="10" rx="1.5" fill="none" stroke-width="1.2"/>${[5, 7.5, 10].map((y, i) => `<rect class="f-read ty${i + 1}" x="9.5" y="${y}" width="5" height="1"/>`).join("")}`,
-  edit: [5.5, 10.25, 15].map((x, i) => `<rect class="f-edit ty${i + 1}" x="${x}" y="5.5" width="3.5" height="4" rx=".8"/>`).join(""),
-  run: '<polyline class="i-run" points="6.5,4.5 10,7.5 6.5,10.5" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect class="f-run car" x="12.5" y="9" width="5.5" height="1.6"/>',
-  agent: [6, 11, 16].map((x, i) => `<rect class="f-plan d${i + 1}" x="${x}" y="6" width="3" height="3"/>`).join("")
-};
-const HAPPY = '<path class="i-ok chk" d="M7.5 7.8l3 3 6-6.2" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
-const WORRIED = '<rect class="f-warn live" x="11" y="3" width="2" height="6" rx="1"/><rect class="f-warn live" x="11" y="10.4" width="2" height="2" rx="1"/>';
-const BUBBLE = { x: -19, y: -45, w: 24, h: 15 };
-const bubble = (inner) => `<g transform="translate(${BUBBLE.x},${BUBBLE.y})"><rect class="card ln" x=".5" y=".5" width="${BUBBLE.w - 1}" height="${BUBBLE.h - 1}" rx="7" stroke-width="1"/><circle class="card ln" cx="21" cy="17.5" r="1.8" stroke-width="1"/><circle class="card ln" cx="24.5" cy="21" r="1.1" stroke-width="1"/>${inner}</g>`;
 const SNOOZE = [
   { x: 34, y: -31, size: 9, cls: "zz" },
   { x: 39, y: -37, size: 7, cls: "zz zz2" }
 ].map((z) => `<text class="m ${z.cls}" x="${z.x}" y="${z.y}" font-size="${z.size}" font-weight="700" font-family="sans-serif">z</text>`).join("");
 const RESTING = { sleeping: SNOOZE, working: bubble(THOUGHT.other), happy: bubble(HAPPY), worried: bubble(WORRIED) };
-const IS_BUSY = { read: false, run: true, edit: true, agent: false, other: false };
 function leadOf(spec, isWalkingIn) {
   const main = spec.crew.find((a) => a.isMain === true);
   if (main === undefined) {
     const body = crab$4(0, -GRID$1.feet * LEAD_SCALE, { costume: "other", look: HOME_LOOK, mood: spec.mood, isWalking: isWalkingIn, scale: LEAD_SCALE });
-    return { body, extra: RESTING[spec.mood], title: `${t().mainName} · ${t().stripResting[spec.mood]}`, breath: spec.mood === "sleeping" ? "sl" : "br" };
+    return { body, extra: RESTING[spec.mood], doing: t().stripResting[spec.mood], breath: spec.mood === "sleeping" ? "sl" : "br" };
   }
-  const kind = kindOf(main.lastTool ?? "");
-  const body = crab$4(0, -GRID$1.feet * LEAD_SCALE, { costume: costumeOf(main), look: lookOf(main), isWalking: IS_BUSY[kind] || isWalkingIn, scale: LEAD_SCALE });
-  return { body, extra: bubble(THOUGHT[kind]), title: `${t().mainName} · ${main.lastPlain || t().stripDoing[kind]}`, breath: IS_BUSY[kind] ? "" : "br" };
+  const kind = main.lastKind ?? "other";
+  const body = crab$4(0, -GRID$1.feet * LEAD_SCALE, { costume: costumeOf(main), look: lookOf(main), isWalking: IS_HANDS_ON[kind] || isWalkingIn, scale: LEAD_SCALE });
+  return { body, extra: bubble(thoughtOf(kind)), doing: t().rowDoing[kind], breath: IS_HANDS_ON[kind] ? "" : "br" };
 }
-const TIP = { h: 18, size: 10.5, pad: 7, max: 40, gap: 6 };
-const tip = (text, at) => {
-  const said = clip$2(text, TIP.max);
-  const w = Math.ceil(textWidth(said, TIP.size)) + TIP.pad * 2;
-  return `<g class="tip" transform="translate(${at.isLeft ? at.x - w : at.x},${at.y})"><rect class="card ln" x=".5" y=".5" width="${w - 1}" height="${TIP.h - 1}" rx="5" stroke-width="1"/><text class="t" x="${TIP.pad}" y="12.5" font-family="${FONT}" font-size="${TIP.size}">${xml(said)}</text></g>`;
-};
+function leadLines(spec, lay, doing) {
+  const card = t().stripCard;
+  const step = spec.steps[lay.standIndex];
+  const plan = step === undefined ? [] : [{ label: t().stripPlan, text: `${t().stripPlanAt(lay.standIndex + 1, spec.steps.length)}: ${step.subject}`, max: 2 }];
+  const lead = spec.lead === undefined ? [] : [{ label: card.time, text: minutesText(spec.lead.busyMs) }, { label: card.cost, text: roughCost(spec.lead.cost) }];
+  return [{ text: card.main, isBold: true }, { label: card.doing, text: doing }, ...plan, ...lead];
+}
 const standing = (x, w, body) => `<g transform="translate(${(x - w / 2).toFixed(1)},${(groundY(x) + 1).toFixed(1)})">${body}</g>`;
 const OWN_FROM = 22;
 function leadSvg(spec, lay, mate) {
   const isWalkingIn = spec.from !== undefined && Math.round(spec.from) !== lay.stand;
   const lead = leadOf(spec, isWalkingIn);
-  const isLeft = lay.stand > spec.width * 0.6;
-  const said = tip(lead.title, { x: isLeft ? BUBBLE.x - TIP.gap : LEAD_W + TIP.gap, y: -GRID$1.feet * LEAD_SCALE + 4, isLeft });
   const mine = spec.talk?.mine ?? null;
   const room = ownRoom({ from: lay.stand - LEAD_W / 2 + OWN_FROM, mate, width: spec.width });
   const own = mine === null ? "" : ownBubble(mine, { from: OWN_FROM, top: -GRID$1.feet * LEAD_SCALE, maxW: room });
-  const who = `<g class="who"><g class="lift"><g class="${lead.breath}">${lead.body}</g>${lead.extra}${own}</g>${said}</g>`;
-  const walk = isWalkingIn && spec.from !== undefined ? `${walkInCss(spec.from, lay.stand)}<g class="walkin">${who}</g>` : who;
-  return standing(lay.stand, LEAD_W, walk);
+  const who = `<g class="${lead.breath}">${lead.body}</g>${lead.extra}${own}`;
+  const walk = isWalkingIn && spec.from !== undefined ? `${walkInCss(spec.from, lay.stand)}${parallaxCss(Math.sign(lay.stand - spec.from))}<g class="walkin">${who}</g>` : who;
+  const target = { x: lay.stand, y: groundY(lay.stand) - LEAD_HIT.halfH, ...LEAD_HIT };
+  const hover = hoverPair(target, cardSvg("lead", leadLines(spec, lay, lead.doing), target, { width: spec.width, height: SCENE_H }));
+  return { svg: standing(lay.stand, LEAD_W, walk), hover };
+}
+function altOf(spec) {
+  const done = spec.steps.filter(isDone).length;
+  const plan = spec.steps.length === 0 ? "" : `${t().stripPlan} ${done}/${spec.steps.length}`;
+  const names = [...spec.crew, ...(spec.helpers ?? []).map((h) => h.run)].map((a) => lookOf(a).name).join(", ");
+  return [plan, names === "" ? `${t().mainName} · ${t().stripResting[spec.mood]}` : names].filter(Boolean).join(" · ");
 }
 function sceneSvg(spec) {
   const lay = layoutOf$1(spec);
+  const box = { width: spec.width, height: SCENE_H };
   const land = landOf(spec.width, spec.sky);
-  const done = spec.steps.filter(isDone).length;
-  const plan = spec.steps.length === 0 ? "" : `${t().stripPlan} ${done}/${spec.steps.length}`;
-  const names = spec.crew.map((a) => lookOf(a).name).join(", ");
-  const alt = [plan, names === "" ? `${t().mainName} · ${t().stripResting[spec.mood]}` : names].filter(Boolean).join(" · ");
   const x = spec.talk === undefined ? undefined : mateX(lay);
   const mate = spec.talk === undefined || x === undefined ? undefined : mateSvg({ talk: spec.talk, x, stand: lay.stand, width: spec.width });
-  const body = land.open + land.back + trackSvg(spec, lay) + (mate?.svg ?? "") + leadSvg(spec, lay, x) + land.front + land.close;
-  return { source: paneSvg(spec.width, SCENE_H, SCHEME + SCENE_CSS + body), alt: [alt, mate?.alt ?? ""].filter(Boolean).join(" · ") };
+  const crew = crewSvg({ box, at: lay.at, standIndex: lay.standIndex, stand: lay.stand, steps: spec.steps, helpers: spec.helpers ?? [], now: spec.now ?? 0 });
+  const lead = leadSvg(spec, lay, x);
+  const top = stoneHovers(spec.steps, lay, box) + crew.hovers + lead.hover;
+  const body = `<defs>${CARD_DEFS}</defs>${land.open}${land.back}${trackSvg(spec.steps, lay, spec.ticked ?? [])}${mate?.svg ?? ""}${crew.svg}${lead.svg}${land.front}${top}${land.close}`;
+  return { source: paneSvg(spec.width, SCENE_H, SCHEME + SCENE_CSS + ROW_CSS + CARD_CSS + body), alt: [altOf(spec), mate?.alt ?? ""].filter(Boolean).join(" · ") };
 }
 
 const NO_TALLY = { tokens: 0, busyMs: 0, turns: 0, lastCost: 0, costBefore: 0 };
@@ -3816,6 +4035,7 @@ const USAGE_PANE = "usage";
 const TEAM_PANE = "transceiver";
 const COMMAND = { [PLAN_PANE]: { command: "steps" }, [USAGE_PANE]: { command: "hud", args: "full" }, [TEAM_PANE]: { command: "transceiver" } };
 const TEAM_RANK = 5;
+const MINUTE_MS = 60000;
 const stepsFrom = (value) => Array.isArray(value) ? value.flatMap((one) => {
   const step = one;
   return typeof step?.subject === "string" && typeof step.status === "string" ? [{ subject: step.subject, status: step.status }] : [];
@@ -3831,10 +4051,12 @@ async function factsOf(io) {
     return;
   });
   const now = await io.now();
+  const all = await io.agents();
   return {
     cost: usage?.cost?.usd ?? 0,
     tally: { ...NO_TALLY, ...await io.tally() },
-    crew: (await io.agents()).filter((a) => a.status === "running"),
+    all,
+    crew: all.filter((a) => a.status === "running"),
     mood: await io.mood(),
     steps: stepsFrom(await io.plan().catch(() => {
       return;
@@ -3878,36 +4100,11 @@ function slotsOf(facts, presses) {
   return [
     ...windows.map((run) => limitSlot(run, facts, presses)),
     { chip: { id: "cost", label: t().stripCost, value: fmtCost(facts.cost), widest: room.cost }, rank: 2, press: usage },
-    { chip: { id: "time", label: t().stripTime, value: spanText(busyOf(counted, facts.now)), widest: room.time, ...helpers > 0 ? { note: t().stripHelpers(helpers) } : {} }, rank: 3, press: presses.onAgents },
     { chip: { id: "tokens", label: t().stripTokens, value: fmtTokens(counted.tokens), widest: room.tokens }, rank: 4, press: usage },
+    { chip: { id: "time", label: t().stripTime, value: spanText(busyOf(counted, facts.now)), widest: room.time, ...helpers > 0 ? { note: t().stripHelpers(helpers) } : {} }, rank: 3, press: presses.onAgents },
     ...facts.team === null ? [] : [{ chip: { id: "team", label: "", value: "" }, rank: TEAM_RANK, press: presses.open(TEAM_PANE), art: teamArt(facts.team, facts.now) }],
     ...presses.onHub === null ? [] : [{ chip: { id: PANEL, label: t().stripPanel, value: "" }, rank: 0, press: presses.onHub }]
   ];
-}
-const worked = new Map;
-function withCrew(steps, crew) {
-  const current = steps.find((step) => step.status === "in_progress");
-  for (const subject of worked.keys())
-    if (!steps.some((step) => step.subject === subject))
-      worked.delete(subject);
-  if (current !== undefined) {
-    const seen = worked.get(current.subject) ?? new Map;
-    for (const a of crew)
-      if (a.isMain !== true)
-        seen.set(a.id, { name: lookOf(a).name, shell: lookOf(a).shell });
-    worked.set(current.subject, seen);
-  }
-  return steps.map((step) => ({ ...step, crew: [...worked.get(step.subject)?.values() ?? []] }));
-}
-const WALK_MS = 3600;
-const stood = { x: Number.NaN, from: Number.NaN, at: 0 };
-function walkFrom(x, now) {
-  if (!Number.isNaN(stood.x) && x !== stood.x) {
-    stood.from = stood.x;
-    stood.at = now;
-  }
-  stood.x = x;
-  return now - stood.at < WALK_MS ? stood.from : undefined;
 }
 function pressesOf(io, facts) {
   const failed = (cause) => io.log(`a strip fact could not open its pane: ${String(cause)}`);
@@ -3957,7 +4154,20 @@ async function stripOf(io, ui, site) {
     return;
   }) };
   const talk = facts.team === null ? {} : { talk: talkOf(facts.team, facts.now) };
-  const scene = sceneSvg({ width, crew: facts.crew.filter((a) => a.isMain === true), mood: facts.mood, steps: facts.steps, sky, ...from === undefined ? {} : { from }, ...talk });
+  const minute = Math.floor(facts.now / MINUTE_MS) * MINUTE_MS;
+  const scene = sceneSvg({
+    width,
+    crew: facts.crew.filter((a) => a.isMain === true),
+    mood: facts.mood,
+    steps: facts.steps,
+    sky,
+    ...from === undefined ? {} : { from },
+    ...talk,
+    helpers: helpersOf(facts.all, facts.now),
+    ticked: tickedOf(facts.steps, facts.now),
+    lead: { busyMs: busyOf(facts.tally, minute), cost: facts.cost },
+    now: minute
+  });
   const presses = pressesOf(io, facts);
   const row = fitRow(slotsOf(facts, presses), width - FACT_GAP);
   await sayShown(io, facts.team !== null && row.some((slot) => slot.art !== undefined) ? facts.team.roomId : null);
@@ -4010,8 +4220,6 @@ const tally$1 = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
 const HOME = { plugin: "savvy-progress", key: "home" };
 const TEAM_SHOWN = { plugin: "savvy-progress", key: "teamShown" };
 const DEFAULT_COLS$1 = 100;
-const METER_MIN_COLS = 80;
-const UNKNOWN = "—";
 const TERM = { dot: 2, buttons: 20, gaps: 6, titleMin: 8, meterMin: 8, meterMax: 40, segMin: 3 };
 const CELL = {
   ok: { key: "subtle", glyph: "━" },
@@ -4133,51 +4341,39 @@ function buttons(ui, $, view) {
     })
   ];
 }
-function desktopBand(ui, $, { view, cols, mood }) {
+const statusOf = (view) => view.source === "agents" && !view.isFinished ? t().crewBusy(view.units, view.active) : view.label;
+function desktopBand(ui, $, { view, mood }) {
   const { Box, Svg, Text } = ui;
-  const percent = percentText(view);
-  const isPercentShown = percent !== UNKNOWN && !view.isFinished;
-  const meter = (cols || DEFAULT_COLS$1) >= METER_MIN_COLS ? bandMeterSvg(view) : null;
   const face = mood === undefined ? null : bandCrabSvg(mood);
   return h(Box, {
     key: "savvy-band",
     flexDirection: "row",
     alignItems: "center",
-    columnGap: 1
+    columnGap: 2
   }, h(Box, {
-    key: "savvy-band-title",
+    key: "savvy-band-words",
+    flexDirection: "column",
     flexGrow: 1,
     flexShrink: 1,
     minWidth: 0
   }, h(Text, {
     weight: "semibold"
-  }, view.title)), h(Box, {
+  }, view.title), h(Box, {
     key: "savvy-band-state",
     flexDirection: "row",
     alignItems: "center",
-    columnGap: 1,
-    flexShrink: 1
-  }, h(Box, {
-    flexShrink: 1
-  }, h(Text, {
-    color: pillKey(view),
-    weight: "semibold"
-  }, view.label)), meter === null ? null : h(Svg, {
-    key: "savvy-band-meter",
-    source: meter.source,
-    alt: "",
-    width: meter.width,
-    height: meter.height
-  }), isPercentShown ? h(Text, {
-    tabular: true,
-    weight: "semibold"
-  }, percent) : null, face === null ? null : h(Svg, {
+    columnGap: 1
+  }, face === null ? null : h(Svg, {
     key: "savvy-band-crab",
     source: face.source,
     alt: "",
     width: face.width,
     height: face.height
-  })), buttons(ui, $, view));
+  }), h(Text, {
+    size: "footnote",
+    color: pillKey(view),
+    weight: "medium"
+  }, statusOf(view)))), buttons(ui, $, view));
 }
 const termCells = (view, width) => {
   const units = Math.max(1, view.units);
@@ -4362,6 +4558,51 @@ function onDispatch(on) {
     return answer;
   }).catch(($, e, next) => next(e));
 }
+
+const HISTORY_MAX = 150;
+const READ = ["Read", "Grep", "Glob", "LS", "WebFetch", "WebSearch", "NotebookRead"];
+const EDIT = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
+const RUN = ["Bash", "BashOutput", "KillShell", "Monitor"];
+const AGENT = ["Agent", "Task", "SendMessage"];
+const kindOf = (tool) => {
+  if (READ.includes(tool))
+    return "read";
+  if (EDIT.includes(tool))
+    return "edit";
+  if (RUN.includes(tool))
+    return "run";
+  return AGENT.includes(tool) ? "agent" : "other";
+};
+const KIND_GLYPH = { read: "◇", edit: "✎", run: "❯", agent: "◆", other: "•" };
+const pathOf$1 = (call) => {
+  const value = call.file_path ?? call.notebook_path;
+  return typeof value === "string" && value.startsWith("/") ? value : undefined;
+};
+const openEvent = (a, facts) => {
+  const tool = String(facts.call.tool ?? "");
+  const owed = a.reason !== undefined && a.reason.left > 0 ? a.reason : undefined;
+  const event = { id: facts.id, tool: toolName(tool), target: toolTarget(facts.call), plain: plainCall(tool, facts.call, plainLang()), why: purposeOf(facts.call) || undefined, because: owed?.text, path: pathOf$1(facts.call), at: facts.at };
+  return { ...a, reason: owed ? { ...owed, left: owed.left - 1 } : a.reason, history: [...a.history ?? [], event].slice(-HISTORY_MAX) };
+};
+const withReason = (a, step) => {
+  const text = reasonOf(step.answer);
+  if (text === "" || step.calls === 0)
+    return a.reason ? { ...a, reason: undefined } : a;
+  const list = a.history ?? [];
+  const opened = list.filter((e) => e.at >= step.sentAt).slice(-step.calls);
+  const history = list.map((e) => opened.includes(e) ? { ...e, because: text } : e);
+  return { ...a, history, reason: { text, left: step.calls - opened.length } };
+};
+const closeEvent = (a, facts) => {
+  const list = a.history ?? [];
+  const name = toolName(facts.tool);
+  const isOpen = (e) => e.endAt === undefined && (facts.id ? e.id === facts.id : e.tool === name);
+  const index = list.map(isOpen).lastIndexOf(true);
+  if (index < 0)
+    return a;
+  const closed = list.map((e, i) => i === index ? { ...e, endAt: facts.at, isError: facts.isError } : e);
+  return { ...a, history: closed };
+};
 
 const FIVE_HOUR = "five_hour";
 const MIN_POINTS = 0.5;
@@ -6088,35 +6329,6 @@ function onPresence(on) {
   onTurns(on);
   onAsks(on);
 }
-
-const stroke = (cls, d, width = 1.3) => `<path class="${cls}" d="${d}" fill="none" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
-const MORE = {
-  search: `<g class="swp"><circle class="i-read" cx="10.5" cy="6.8" r="3.2" fill="none" stroke-width="1.4"/>${stroke("i-read", "M12.9 9.2l2.6 2.6", 1.6)}</g>`,
-  test: [4.5, 9.5, 14.5].map((x, i) => stroke(`i-ok ty${i + 1}`, `M${x} 7.6l1.6 1.6 3-3.4`, 1.5)).join(""),
-  save: '<path class="f-warn drop" d="M9 2.8h6v9.6l-3-2.4-3 2.4z"/>',
-  web: `<circle class="i-read" cx="12" cy="7.5" r="4.6" fill="none" stroke-width="1.2"/>${stroke("i-read", "M7.4 7.5h9.2", 1)}<ellipse class="i-read spin" cx="12" cy="7.5" rx="2.2" ry="4.6" fill="none" stroke-width="1"/>`,
-  message: `${stroke("i-plan trail", "M3.2 6h2M2.6 9h2.6", 1)}<g class="fly"><rect class="i-plan" x="7" y="4" width="10" height="7" rx="1" fill="none" stroke-width="1.2"/>${stroke("i-plan", "M7.5 4.6l4.5 3.6 4.5-3.6", 1.2)}</g>`,
-  wait: `<circle class="i-m" cx="12" cy="7.5" r="4.6" fill="none" stroke-width="1.2"/>${stroke("i-m hand", "M12 7.5V4.4")}`
-};
-const thoughtOf = (kind) => kind === "read" || kind === "edit" || kind === "run" || kind === "agent" || kind === "other" ? THOUGHT[kind] : MORE[kind];
-const ROW_CSS = `<style>
-.swp{animation:swp 1.8s ease-in-out infinite}@keyframes swp{0%,100%{transform:translateX(-2.5px)}50%{transform:translateX(3px)}}
-.drop{animation:drop 1.8s cubic-bezier(.3,1.4,.5,1) infinite}@keyframes drop{0%{transform:translateY(-5px);opacity:0}35%,100%{transform:translateY(0);opacity:1}}
-.spin{transform-box:fill-box;transform-origin:center;animation:spin 2.2s ease-in-out infinite}@keyframes spin{50%{transform:scaleX(.15)}}
-.fly{animation:fly 1.8s ease-in infinite}@keyframes fly{0%{transform:translateX(-3px);opacity:0}20%{opacity:1}70%{transform:translateX(2px);opacity:1}100%{transform:translateX(8px);opacity:0}}
-.trail{animation:trail 1.8s ease-in infinite}@keyframes trail{0%,55%{opacity:0}75%{opacity:.9}100%{opacity:0}}
-.hand{transform-box:fill-box;transform-origin:50% 100%;animation:hand 4s steps(12) infinite}@keyframes hand{to{transform:rotate(360deg)}}
-.mv-read,.mv-web{animation:hops 3.4s ease-in-out infinite}.mv-search{animation:hops 1.7s ease-in-out infinite}
-.mv-edit,.mv-run,.mv-test,.mv-save{animation:hops 1.3s ease-in-out infinite}.mv-agent,.mv-other{animation:hops 4.2s ease-in-out infinite}
-@keyframes hops{0%,100%{transform:translate(0,0)}12%{transform:translate(2.5px,-5px)}25%{transform:translate(5px,0)}37%{transform:translate(7.5px,-5px)}50%{transform:translate(10px,0)}62%{transform:translate(7.5px,-5px)}75%{transform:translate(5px,0)}87%{transform:translate(2.5px,-5px)}}
-.mv-message{animation:nod 2s ease-out infinite}@keyframes nod{0%,30%,100%{transform:translateY(0)}12%{transform:translateY(-5px)}}
-.wig{transform-box:fill-box;transform-origin:50% 100%}.who:hover .wig{animation:wig .45s ease-in-out 2}
-@keyframes wig{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
-.born{transform-box:fill-box;transform-origin:50% 100%;animation:born .5s cubic-bezier(.3,1.5,.5,1) both}
-@keyframes born{from{transform:scale(0);opacity:0}}
-.hop{animation:hop .5s ease-out both}@keyframes hop{40%{transform:translateY(-5px)}}
-.once,.once *{animation-iteration-count:2!important}
-</style>`;
 
 const GRID = { feet: 26 };
 const CRAB = { w: 66, h: 44, x: 24, feetPad: 3 };

@@ -152,10 +152,20 @@ Sıra (yukarıdan aşağı):
    değerini okur; biri doluyken kendi kartını çizmez. Yeni bildirim modu bu listeye kendi yerinden girer.
 3. **İlerleme**: savvy-progress (yalnızca tur sürerken) → üstü.
 4. **Durum satırları**: cache-tax durum satırı, hud-pro (en altta, prompt'a bitişik) → `theirs`'in **altı**.
-savvy-progress şeridi (masaüstü): sahne (Svg çerçeve) → plan satırı ("Plan" düğmesi + "Adım 2/6 · adımın sözleri",
-kayan `Text`) → olgu satırı (her olgunun adı etiketi hiç değişmeyen `plain dimColor` düğme, canlı değeri yanında
-`Text`; en sağda "modz paneli" düğmesi). Sahnede yalnız bir şey anlatan hareket kalır: plan ilerleyince yengecin
-yürümesi, çalışırken nefesi ve düşünce balonu, süren adımın noktası, hava; gök, bitkiler ve boştaki yengeç durur.
+savvy-progress şeridi (masaüstü): iş satırı (başlık üstte, kayar; altında tek kısa durum cümlesi, durum renginde,
+"14 yardımcı ajandan 1'i çalışıyor"; sağda "Ajanlar" ve ✕; ölçer ve çıplak yüzde yok) → sahne (Svg çerçeve, 120 px)
+→ plan satırı ("Plan" düğmesi + "Adım 2/6: adımın sözleri", kayan `Text`) → olgu satırı (her olgunun adı hiç
+değişmeyen `plain dimColor` düğme, değeri yanında kendi genişliğinde tabular `Text`; saniyeyle işleyen çalışma süresi
+en sonda, kayınca ardında bir şey kaymasın; en sağda markanın sözü: `modz`, küçük harf, kil renginde kalın `Text`
+çocuklu düğme). Sahne şeridin canlı yeridir ve §5'in "dekor döngüsü yok" kuralının tek istisnasıdır: yardımcı
+ajanlar (dış işçiler dahil) kostümleriyle çalıştıkları adımın taşı yanında durur, başlayınca çimden bir kez çıkar,
+bitince sonucunu gösterip bir kez çekilir; plan ilerleyince ana yengeç yürür ve tepeler hafifçe kayar (paralaks);
+bitmiş adımın tiki görüldüğü an bir kez kendini çizer; gökyüzü saate göre (şafak, gün, akşam, gece) ışık alır;
+yıldız, bulut, kuş, ön çimen ve güneş halesi düşük genlikte, yavaş, dinlenme pozundan başlayan sessiz döngülerdir,
+çerçeve yeniden yüklense de sıçramaz. Taşın ya da yengecin üstüne gelince sahnenin içinde okunur bir kart açılır
+(12.5 px, `:hover`, işaretçiyi almaz, kenarda yön değiştirir; `<title>` ipucu yok). Svg'de cümle yasağının tek
+istisnası bu kartlardır. Kartlardaki süre dakika, maliyet onda bir dolar adımıyla yazılır, "şu an" iş türünün cümlesidir:
+kaynak çağrı başına değişmez, çerçeve boşuna yeniden yüklenmez.
 Kullanım bilgisi tek yerde: hud-pro. skins'in kullanım bandı varsayılan kapalı (`/skin` ayarından açılır).
 cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk içinde soğuyacak ya da soğuk.
 

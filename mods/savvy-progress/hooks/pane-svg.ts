@@ -29,9 +29,11 @@ export const stepsOf = (a: AgentRun): string => {
 // request rather than show "—" or the alias.
 const UNNAMED = ['', 'inherit']
 
+export const hasModelName = (a: AgentRun): boolean => !UNNAMED.includes(a.model ?? '')
+
 export const modelLine = (a: AgentRun): string => {
   const round = a.round > 1 ? `${t().round} ${a.round}` : ''
-  const model = UNNAMED.includes(a.model ?? '') ? '' : modelName(a.model)
+  const model = hasModelName(a) ? modelName(a.model) : ''
   return [model, effortWord(a.effort), round].filter(Boolean).join(' · ')
 }
 

@@ -59,7 +59,9 @@ for (const surface of SURFACES) {
     expect(seen).not.toContain('xhigh')
     // The open card does not say them a second time.
     await ui.press({ key: 'open-a1' })
-    expect((await words(ui)).match(/Opus 5\.5 · çok derin düşünme\n/g)?.length).toBe(seen.match(/Opus 5\.5 · çok derin düşünme\n/g)?.length)
+    const said = (text: string): number => text.split('Opus 5.5 · çok derin düşünme').length - 1
+    expect(said(seen)).toBeGreaterThan(0)
+    expect(said(await words(ui))).toBe(said(seen))
   })
 
   test(`${surface}: an open running card sends a message to that agent and adds it to the conversation`, async ($, on) => {

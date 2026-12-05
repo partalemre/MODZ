@@ -36,7 +36,7 @@ function nameLine(ui: Ui, view: HubView, row: HubRow) {
     : <Button key={`open-${pane}`} label={title} plain hover={{ color: 'claude' }} onPress={() => view.actions.onOpen(pane)} />
 
   return (
-    <Box flexDirection="row" columnGap={1} alignItems="center">
+    <Box flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">
       {name}
       {badge === null ? null : <Text dimColor>{badge.toLocaleLowerCase()}</Text>}
     </Box>
@@ -52,7 +52,7 @@ function rowBox(ui: Ui, view: HubView, opts: { row: HubRow; under: unknown[]; co
 
   return (
     <Box key={`row-${pane}`} flexDirection="row" columnGap={1} alignItems="flex-start">
-      <Svg key={`icon-${pane}`} source={icon.source} alt={icon.alt} width={icon.height} height={icon.height} />
+      <Svg key={`icon-${pane}`} source={icon.source} alt={icon.alt} width={icon.width} height={icon.height} />
       <Box flexDirection="column" flexGrow={1} flexShrink={1}>
         {nameLine(ui, view, row)}
         {opts.under}
@@ -167,7 +167,7 @@ export function desktopTree(ui: Ui, view: HubView) {
 
   return (
     <Box flexDirection="column" rowGap={2} paddingX={1}>
-      <Box key="head" flexDirection="row" columnGap={2} alignItems="center">
+      <Box key="head" flexDirection="row" flexWrap="wrap" columnGap={2} alignItems="center">
         <Svg key="head" {...motion.pic('hub-mark', mark)} />
         {view.meta === '' ? null : <Text dimColor>{view.meta}</Text>}
       </Box>

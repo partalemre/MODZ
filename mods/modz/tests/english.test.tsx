@@ -105,7 +105,7 @@ test('/modz answers in English and the catalog tab opens as Mods', async ($: any
   await ui.press({ key: 'open-modz-mods' })
 
   expect(answer?.text).toBe('Opened the modz panel.')
-  expect(w.titles['modz']).toBe('modz')
+  expect(w.titles['modz']).toBe('modz · Mods')
   // The catalog is a page of the hub's one pane, not a tab of its own.
   expect(w.up).toEqual(['modz'])
   expect(await ui.find({ key: 'mod-savvy-progress' })).toBeDefined()

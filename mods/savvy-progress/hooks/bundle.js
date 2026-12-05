@@ -763,6 +763,7 @@ const SHELLS = ["#D97757", "#4FA3C7", "#6BB26F", "#B07CC6", "#E07A9A", "#7C93B8"
 const EYES = ["dot", "tall", "wide", "wink"];
 const NAMES = ["Pip", "Mako", "Nori", "Kiko", "Kelp", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
 const CLAY = SHELLS[0] ?? "#D97757";
+const OUTSIDE_SHELL = { chatgpt: "#10A37F", gemini: "#5B8DEF" };
 const hashOf = (id) => [...id].reduce((sum, ch) => sum * 31 + ch.charCodeAt(0) >>> 0, 7);
 const lookAt = (slot) => ({
   shell: SHELLS[slot % SHELLS.length] ?? CLAY,
@@ -772,7 +773,7 @@ const lookAt = (slot) => ({
 const lookOf = (a) => {
   const look = lookAt(a.look ?? hashOf(a.id));
   if (a.outside)
-    return { ...look, name: t().outside.badges[a.outside.worker] };
+    return { ...look, shell: OUTSIDE_SHELL[a.outside.worker], name: t().outside.badges[a.outside.worker] };
   return a.isMain === true ? { ...look, name: t().mainName } : look;
 };
 const nextLook = (list) => list.reduce((top, a) => Math.max(top, (a.look ?? -1) + 1), 0);
@@ -4950,19 +4951,22 @@ function onEvents(on) {
   onSteps(on);
 }
 
-const HOME_LABEL = "← modz";
-function HomeButton(ui, onPress) {
-  const { Box, Button } = ui;
+const HOME_LABEL = "‹ modz";
+function HomeButton(ui, onPress, title) {
+  const { Box, Button, Text } = ui;
   return h(Box, {
     key: "modz-home-row",
-    flexDirection: "row"
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1
   }, h(Button, {
     key: "modz-home",
     label: HOME_LABEL,
     plain: true,
     dimColor: true,
     onPress
-  }));
+  }), null );
 }
 
 const CRAB$1 = { w: 36, h: 32 };

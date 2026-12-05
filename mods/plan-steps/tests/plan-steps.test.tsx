@@ -79,6 +79,11 @@ async function railOf(pane: any, key: string): Promise<string> {
   return String((await pane.find({ type: 'Box', key }))?.children?.[0]?.children?.[0]?.props?.source ?? '')
 }
 
+// The journey on top of the page: its stone under way rings while the work is live.
+async function journeyOf(pane: any): Promise<string> {
+  return String((await pane.findAll({ type: 'Svg' }))[0]?.props?.source ?? '')
+}
+
 async function rowText(pane: any, key: string): Promise<string | undefined> {
   return (await pane.find({ type: 'Box', key }))?.text
 }
@@ -124,9 +129,10 @@ for (const surface of SURFACES) {
       expect(await rowText(pane, 'step-tipleri-yaz')).toBe('Tipleri yaz3dk önce bitti')
       expect(await rowText(pane, 'step-ayristirici')).toBe('AyrıştırıcıBir yardımcı ajan bu adımda çalışıyor: Testleri yaz3dk sürüyor2 dosya: parse.test.ts, parse.ts')
       expect(await rowText(pane, 'step-paneli-ciz')).toBe('Paneli çiz')
-      expect(await railOf(pane, 'step-ayristirici')).toContain('class="f-edit breathe"')
+      expect(await railOf(pane, 'step-ayristirici')).toContain('class="f-edit"')
       expect(await railOf(pane, 'step-tipleri-yaz')).toContain('data-m-done')
-      expect(await railOf(pane, 'step-paneli-ciz')).not.toContain('breathe')
+      expect(await railOf(pane, 'step-paneli-ciz')).not.toContain('class="f-edit"')
+      expect(await journeyOf(pane)).toContain('class="ring"')
 
       await $.turn.complete({ answer: 'bitti', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer', agentId: 'ag-12' })
       expect(await rowText(pane, 'step-ayristirici')).toBe('AyrıştırıcıClaude bu adımda kendisi çalışıyor3dk sürüyor · 1 yardımcı ajan bitti2 dosya: parse.test.ts, parse.ts')
@@ -249,7 +255,7 @@ for (const surface of SURFACES) {
     if (surface === 'desktop') {
       expect(await rowText(pane, 'head')).toBe('Adım 2/3 sürüyorKaynak: görev listesi · 1/3 adım bitti · bekliyor · 31dk önce')
       // A quiet plan does not breathe, and nobody is said to work on it.
-      expect(await railOf(pane, 'step-ayristirici')).not.toContain('breathe')
+      expect(await journeyOf(pane)).not.toContain('class="ring"')
       expect(await rowText(pane, 'step-ayristirici')).not.toContain('çalışıyor')
     } else {
       expect(await rowText(pane, 'head')).toBe('Plan · 1/3 adımgörev listesi · bekliyor · 31dk önce')

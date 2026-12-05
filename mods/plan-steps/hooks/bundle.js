@@ -1020,7 +1020,7 @@ const LOOPS = {
 };
 const FONT$1 = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', system-ui, sans-serif`;
 const MONO = `ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace`;
-const REDUCED$1 = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+const REDUCED = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
 const varBlock = (vars, names) => `svg{${names.map((name) => `--${name}:${vars[name]}`).join(";")}}`;
 function svgStyle$1(body) {
   const used = body === undefined ? PAINTS : PAINTS.filter((name) => new RegExp(`[fs]-${name}\\b(?!-)`).test(body));
@@ -1032,7 +1032,7 @@ function svgStyle$1(body) {
     `text{font-family:${FONT$1}}.mono{font-family:${MONO};font-variant-numeric:tabular-nums}`,
     rules,
     loops,
-    REDUCED$1
+    REDUCED
   ].join("");
 }
 const LIGHT_ANSI_BACKGROUNDS = [7, 15];
@@ -1332,7 +1332,7 @@ const LINK_GAP = 3;
 const LINK_DONE_OPACITY = 0.55;
 const DASH = "1.6 1.6";
 const CAPTION_GAP = 12;
-const MARK$1 = 3;
+const MARK$2 = 3;
 const ringR = DOT / 2 - RING_STROKE / 2;
 function dot(state, cx, role) {
   const cy = DOTS_H / 2;
@@ -1345,7 +1345,7 @@ function dot(state, cx, role) {
     return ring("line-strong");
   if (state === "skipped")
     return ring("line-strong", ` stroke-dasharray="${DASH}"`);
-  return `<path d="M${cx - MARK$1} ${cy - MARK$1}l${MARK$1 * 2} ${MARK$1 * 2}M${cx + MARK$1} ${cy - MARK$1}l${-MARK$1 * 2} ${MARK$1 * 2}" class="s-danger" stroke-width="${RING_STROKE + 0.25}" stroke-linecap="round"/>`;
+  return `<path d="M${cx - MARK$2} ${cy - MARK$2}l${MARK$2 * 2} ${MARK$2 * 2}M${cx + MARK$2} ${cy - MARK$2}l${-MARK$2 * 2} ${MARK$2 * 2}" class="s-danger" stroke-width="${RING_STROKE + 0.25}" stroke-linecap="round"/>`;
 }
 function link(from, isDone) {
   const x = from + DOT / 2 + LINK_GAP;
@@ -1730,19 +1730,22 @@ function wireNudge(on) {
   }).catch(($, e, next) => next(e));
 }
 
-const HOME_LABEL = "← modz";
-function HomeButton(ui, onPress) {
-  const { Box, Button } = ui;
+const HOME_LABEL = "‹ modz";
+function HomeButton(ui, onPress, title) {
+  const { Box, Button, Text } = ui;
   return h(Box, {
     key: "modz-home-row",
-    flexDirection: "row"
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1
   }, h(Button, {
     key: "modz-home",
     label: HOME_LABEL,
     plain: true,
     dimColor: true,
     onPress
-  }));
+  }), null );
 }
 
 const paneKept = () => ({ isHeld: false, needsDraw: true });
@@ -1835,253 +1838,6 @@ function isOffStage(value, pane) {
   return staged !== null && staged !== pane;
 }
 const shownOf = (pane, at) => ({ pane, at });
-
-const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
-const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
-const HAS_DONE = /\bdata-m-done\b/;
-const WIDTH = /\swidth="([\d.]+)"/;
-const CLASS = /\sclass="([^"]*)"/;
-const STYLE = /\sstyle="([^"]*)"/;
-const MIN_RATIO_STEP = 0.02;
-const RATIO_DIGITS = 3;
-const widthOf = (tag) => Number(WIDTH.exec(tag)?.[1] ?? 0);
-function withClass(tag, name, extra = "") {
-  const tagged = CLASS.test(tag) ? tag.replace(CLASS, (_, classes) => ` class="${classes} ${name}"`) : tag.replace(/\s*\/?>$/, ` class="${name}"$&`);
-  return tagged.replace(/\s*\/?>$/, `${extra}$&`);
-}
-function slideFills(before, now) {
-  const old = before.match(FILL) ?? [];
-  if (old.length !== (now.match(FILL) ?? []).length)
-    return now;
-  let index = 0;
-  return now.replace(FILL, (tag) => {
-    const was = old[index++];
-    const from = was === undefined ? 0 : widthOf(was);
-    const to = widthOf(tag);
-    if (from <= 0 || to <= 0 || Math.abs(from - to) / to < MIN_RATIO_STEP)
-      return tag;
-    const slide = `--m-from:${(from / to).toFixed(RATIO_DIGITS)}`;
-    const styled = STYLE.test(tag) ? tag.replace(STYLE, (_, rules) => ` style="${slide};${rules}"`) : tag.replace(/\s*\/?>$/, ` style="${slide}"$&`);
-    return withClass(styled, "m-from");
-  });
-}
-function drawDone(before, now) {
-  if (HAS_DONE.test(before))
-    return now;
-  return now.replace(DONE, (tag) => withClass(tag, "m-draw", ' pathLength="1"'));
-}
-function markChanges(before, now) {
-  return drawDone(before, slideFills(before, now));
-}
-
-const STAGGER_MS = 45;
-const EASE = "cubic-bezier(.2,.8,.2,1)";
-const SHEEN = "#A39E93";
-const RULES = {
-  "m-in": `.m-in{animation:m-in .42s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(8px)}}`,
-  "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
-  "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
-  "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
-  "m-flash": ".m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.9}to{opacity:0}}",
-  "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
-  "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
-  "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
-  "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s ease-out infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
-  "m-wash": `.m-wash{fill:#8E8A80;opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.12}`,
-  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .2s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
-};
-const REDUCED = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
-function motionCss(body) {
-  const used = Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body));
-  return used.length === 0 ? "" : `${used.map((name) => RULES[name]).join("")}${REDUCED}`;
-}
-Object.values(RULES).join("");
-const isEntering = (cue) => cue.phase === "enter";
-function entering(body, cue, kind = "in") {
-  if (!isEntering(cue))
-    return body;
-  return `<g class="m-${kind}" style="animation-delay:${cue.order * STAGGER_MS}ms">${body}</g>`;
-}
-const FLASH = `<rect x="0" y="0" width="100%" height="100%" rx="10" fill="${SHEEN}" fill-opacity=".22" class="m-flash"/>`;
-const WASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-wash"/>';
-
-function stableDrawings() {
-  const kept = new Map;
-  return {
-    reset: () => kept.clear(),
-    draw: (key, what, build) => {
-      const signature = typeof what === "string" ? what : JSON.stringify(what);
-      const before = kept.get(key);
-      if (before !== undefined && before.what === signature)
-        return before.drawing;
-      const drawing = build(before === undefined ? "enter" : "change");
-      kept.set(key, { what: signature, drawing });
-      return drawing;
-    }
-  };
-}
-
-const TAG_WIDTH = /^[\s\S]*?<svg\b[^>]*?\swidth="([\d.]+)"/;
-const SVG = /^([\s\S]*?<svg\b[^>]*>)([\s\S]*)(<\/svg>\s*)$/;
-const SCHEME = "<style>:root{color-scheme:light dark}</style>";
-const SAYS_SCHEME = /(^|[^-\w])color-scheme\s*:/;
-const PASS_MS = 120;
-const MAX_ORDER = 12;
-const LIVE_MS = 30000;
-function animate(source, spec) {
-  const moved = spec.cue.phase === "change" && spec.before !== undefined ? markChanges(spec.before, source) : source;
-  const parts = SVG.exec(moved);
-  if (parts === null)
-    return source;
-  const [, open, inner = "", close] = parts;
-  const scheme = SAYS_SCHEME.test(inner) ? "" : SCHEME;
-  const lit = `${spec.isRow === true ? WASH : ""}${spec.cue.phase === "change" && spec.isLive !== true ? FLASH : ""}${inner}`;
-  const body = entering(lit, spec.cue);
-  const css = motionCss(body);
-  return `${open}${scheme}${css === "" ? "" : `<style>${css}</style>`}${body}${close}`;
-}
-function paneMotion() {
-  const drawings = stableDrawings();
-  const shown = new Map;
-  const pass = { at: Number.NEGATIVE_INFINITY, entered: 0 };
-  const begin = () => {
-    const now = Date.now();
-    if (now - pass.at > PASS_MS)
-      pass.entered = 0;
-    pass.at = now;
-  };
-  return {
-    reset: () => {
-      drawings.reset();
-      shown.clear();
-    },
-    pic: (key, pic, opts = {}) => {
-      begin();
-      const what = `${opts.isRow === true ? "row:" : ""}${pic.source}`;
-      const now = { shows: opts.shows === undefined ? what : JSON.stringify(opts.shows), width: String(pic.width ?? TAG_WIDTH.exec(pic.source)?.[1]), source: pic.source };
-      const source = drawings.draw(key, what, (built) => {
-        const order = built === "enter" ? Math.min(MAX_ORDER, pass.entered++) : 0;
-        const before = shown.get(key);
-        const isQuiet = before !== undefined && (before.shows === now.shows || before.width !== now.width);
-        const phase = built === "change" && isQuiet ? "still" : built;
-        const lastChange = before?.changedAt ?? Number.NEGATIVE_INFINITY;
-        const isLive = phase === "change" && pass.at - lastChange < LIVE_MS;
-        shown.set(key, { ...now, changedAt: phase === "change" ? pass.at : lastChange });
-        return animate(pic.source, { cue: { phase, order }, isRow: opts.isRow, before: before?.source, isLive });
-      });
-      return { ...pic, source, isInteractive: true };
-    }
-  };
-}
-
-const CHECK = { left: 4.5, low: 3.5, right: 5, rise: 3.5, dip: 1.5 };
-const SMALL_R = 3.5;
-const LIVE_R = 3;
-const RING_R = 6.5;
-function checkMark(cx, cy) {
-  const path = `M${cx - CHECK.left} ${cy + 0.25}L${cx - CHECK.dip} ${cy + CHECK.low}L${cx + CHECK.right} ${cy - CHECK.rise}`;
-  return `<path d="${path}" data-m-done="" fill="none" stroke="var(--lo)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`;
-}
-function hollowRing(cx, cy) {
-  return `<circle cx="${cx}" cy="${cy}" r="${SMALL_R}" fill="none" stroke="var(--line2)" stroke-width="1.5"/>`;
-}
-function stepDot(dot) {
-  const { cx, cy, state } = dot;
-  if (state === "done")
-    return checkMark(cx, cy);
-  if (state === "next")
-    return hollowRing(cx, cy);
-  if (dot.isLive === false)
-    return `<circle cx="${cx}" cy="${cy}" r="${SMALL_R}" fill="var(--lo)"/>`;
-  return `<circle cx="${cx}" cy="${cy}" r="${RING_R}" fill="none" stroke="var(--edit-l)"/><circle cx="${cx}" cy="${cy}" r="${LIVE_R}" class="f-edit breathe"/>`;
-}
-
-const DARK = {
-  sheet: "#191917",
-  card: "#1F1F1C",
-  inset: "#171715",
-  line: "#2E2E2A",
-  lineStrong: "#45443F",
-  track: "#34332F",
-  hi: "#F0EEE8",
-  mid: "#C2BEB4",
-  lo: "#8E8A80"
-};
-const LIGHT = {
-  sheet: "#F4F2EC",
-  card: "#FFFFFF",
-  inset: "#F6F4EF",
-  line: "#E4E0D6",
-  lineStrong: "#CFC9BC",
-  track: "#ECE8DF",
-  hi: "#1C1B19",
-  mid: "#4F4B44",
-  lo: "#77726A"
-};
-const ROLES = {
-  run: { dark: { fg: "#B19CF3", tint: "#29243D", line: "#4A3F75" }, light: { fg: "#6243C4", tint: "#F0ECFC", line: "#CFC3F3" } },
-  ok: { dark: { fg: "#6FC593", tint: "#1B2F25", line: "#2F5A42" }, light: { fg: "#1F6E43", tint: "#E4F4EA", line: "#B5DEC4" } },
-  danger: { dark: { fg: "#F2727F", tint: "#3B2023", line: "#74343C" }, light: { fg: "#C0263A", tint: "#FCE8EA", line: "#F1B9C0" } },
-  edit: { dark: { fg: "#E58A5F", tint: "#38251D", line: "#6A3E2D" }, light: { fg: "#A94A26", tint: "#FBEDE6", line: "#EFC6B4" } },
-  amber: { dark: { fg: "#E9B949", tint: "#332D19", line: "#66552A" }, light: { fg: "#8A6000", tint: "#FBF2D9", line: "#EBD48F" } },
-  tide: { dark: { fg: "#7FB6E8", tint: "#1E2B37", line: "#2F4A63" }, light: { fg: "#2464A0", tint: "#E7F0F9", line: "#B9D3EC" } }
-};
-const ROLE_NAMES = Object.keys(ROLES);
-function palette(isLight) {
-  const mode = isLight ? "light" : "dark";
-  const roles = Object.fromEntries(ROLE_NAMES.map((role) => [role, ROLES[role][mode]]));
-  return { ...isLight ? LIGHT : DARK, ...roles };
-}
-function themeOf(value) {
-  const name = typeof value === "string" ? value.toLowerCase() : "";
-  if (name.includes("light"))
-    return "light";
-  return name.includes("dark") ? "dark" : "auto";
-}
-function vars(p) {
-  const tones = ROLE_NAMES.map((role) => `--${role}:${p[role].fg};--${role}-t:${p[role].tint};--${role}-l:${p[role].line}`);
-  return [
-    `--sheet:${p.sheet};--card:${p.card};--inset:${p.inset};--line:${p.line};--line2:${p.lineStrong};--track:${p.track}`,
-    `--hi:${p.hi};--mid:${p.mid};--lo:${p.lo}`,
-    ...tones
-  ].join(";");
-}
-const FONT = `-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif`;
-const MONO_FONT = `ui-monospace,"SF Mono",Menlo,Consolas,monospace`;
-const TYPE = [
-  `text{font-family:${FONT};font-variant-numeric:tabular-nums}`,
-  `.mono{font-family:${MONO_FONT}}`,
-  ".headline{font-size:16px;font-weight:600}",
-  ".title{font-size:13.5px;font-weight:600}",
-  ".label{font-size:12px;font-weight:500}",
-  ".micro{font-size:10.5px;font-weight:500}",
-  ".hi{fill:var(--hi)}.mid{fill:var(--mid)}.lo{fill:var(--lo)}",
-  ".f-edit{fill:var(--edit)}.f-ok{fill:var(--ok)}.f-danger{fill:var(--danger)}.f-run{fill:var(--run)}.f-amber{fill:var(--amber)}.f-tide{fill:var(--tide)}"
-].join("");
-const CALM = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
-function svgStyle(extra = "") {
-  const dark = vars(palette(false));
-  const light = vars(palette(true));
-  return `<style>svg{${dark}}svg.t-light{${light}}@media (prefers-color-scheme: light){svg.t-auto{${light}}}${TYPE}${extra}${CALM}</style>`;
-}
-function svgDoc(size, body, extraCss = "") {
-  const { width, height, theme } = size;
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="t-${theme}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${svgStyle(extraCss)}${body}</svg>`;
-}
-
-const RAIL = { w: 16, h: 720, cx: 8, cy: 11 };
-const CSS = ".breathe{animation:br 1.8s ease-in-out infinite}@keyframes br{50%{opacity:.35}}";
-const GAP = 9;
-const line = (from, to, isWalked) => `<line x1="${RAIL.cx}" y1="${from}" x2="${RAIL.cx}" y2="${to}" stroke="var(${isWalked ? "--line2" : "--line"})"/>`;
-function railSvg(piece) {
-  const parts = [
-    piece.hasAbove ? line(0, RAIL.cy - GAP, piece.isAboveWalked) : "",
-    piece.hasBelow ? line(RAIL.cy + GAP, RAIL.h, piece.isBelowWalked) : "",
-    stepDot({ cx: RAIL.cx, cy: RAIL.cy, state: piece.state, isLive: piece.isLive })
-  ];
-  const isBreathing = piece.state === "current" && piece.isLive;
-  return svgDoc({ width: RAIL.w, height: RAIL.h, theme: piece.theme }, parts.join(""), isBreathing ? CSS : "");
-}
 
 const PLAN_PATH = /(^|\/)(docs\/(.+\/)?plans\/[^/]+\.md|PLAN\.md|[^/]+\.plan\.md)$/i;
 const MARKDOWN = /\.(md|markdown)$/i;
@@ -2206,9 +1962,285 @@ function filesText(files) {
   return `${words().files(files.length)}: ${names}${more}`;
 }
 
-const motion = paneMotion();
-const RAIL_COLS = 3;
+const NONE = { fresh: [], arrived: 0 };
+function cueKeeper() {
+  let last = null;
+  return {
+    reset: () => {
+      last = null;
+    },
+    cuesOf: (sig, seen) => {
+      if (last !== null && last.sig === sig)
+        return last.cues;
+      const before = last?.seen.plan === seen.plan ? last.seen : null;
+      const cues = before === null ? NONE : {
+        ...before.stand !== seen.stand ? { from: before.stand } : {},
+        fresh: seen.done.flatMap((isDone, i) => isDone && before.done[i] !== true ? [i] : []),
+        arrived: before.stand === seen.stand ? Math.max(0, seen.helpers - before.helpers) : 0
+      };
+      last = { sig, seen, cues };
+      return cues;
+    }
+  };
+}
+
+const LAND = { h: 92, base: 66, fadeEnd: 4 };
+const STEP = 8;
+const groundY = (x) => LAND.base + 3.4 * Math.sin(x / 61 + 1.3) + 1.8 * Math.sin(x / 23 + 0.4);
+const hillY = (x) => LAND.base - 13 + 6 * Math.sin(x / 97 + 0.2) + 3 * Math.sin(x / 41 + 2);
+const farY = (x) => LAND.base - 25 + 8 * Math.sin(x / 151 + 2.4) + 3 * Math.sin(x / 67 + 0.9);
+const curve = (y, from, to, lift = 0) => {
+  const xs = Array.from({ length: Math.max(1, Math.ceil((to - from) / STEP)) + 1 }, (_, i) => Math.min(to, from + i * STEP));
+  return xs.map((x, i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${(y(x) + lift).toFixed(1)}`).join("");
+};
+const groundLine = (from, to, lift) => curve(groundY, from, to, lift);
+const rnd = (i, salt) => {
+  const v = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
+  return v - Math.floor(v);
+};
+const px = (cls, box) => `<rect class="${cls}" x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}"/>`;
+const PINE = [[-1, -2, 2, 2], [-4, -5, 8, 3], [-3, -8, 6, 3], [-2, -11, 4, 3], [-1, -13, 2, 2]];
+const PINE_STEP = 52;
+const pines = (width) => {
+  let out = "";
+  for (let i = 0;24 + i * PINE_STEP < width - 12; i += 1) {
+    if (rnd(i, 7) < 0.45)
+      continue;
+    const x = 24 + i * PINE_STEP + rnd(i, 8) * 24;
+    const size = 0.7 + rnd(i, 9) * 0.45;
+    out += `<g transform="translate(${x.toFixed(1)},${(hillY(x) + 1).toFixed(1)}) scale(${size.toFixed(2)})" shape-rendering="crispEdges">${PINE.map((box) => px("pine", box)).join("")}</g>`;
+  }
+  return out;
+};
+const LAND_CSS = ".hill{fill:var(--lo);opacity:.07}.hill2{fill:var(--lo);opacity:.11}.pine{fill:var(--lo);opacity:.22}" + ".sg{stop-color:var(--track)}.turf{stroke:var(--line2)}";
+function landSvg(width) {
+  const under = (y) => `${curve(y, 0, width)}L${width} ${LAND.h}L0 ${LAND.h}Z`;
+  const fade = `<linearGradient id="sof" gradientUnits="userSpaceOnUse" x1="0" y1="${LAND.base - 4}" x2="0" y2="${LAND.h - LAND.fadeEnd}"><stop class="sg" offset="0"/><stop class="sg" offset="1" stop-opacity="0"/></linearGradient>`;
+  const sides = `<linearGradient id="edge" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".12" stop-color="#fff"/><stop offset=".88" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="edges"><rect width="${width}" height="${LAND.h}" fill="url(#edge)"/></mask>`;
+  const back = `<g mask="url(#edges)"><path class="hill" d="${under(farY)}"/><path class="hill2" d="${under(hillY)}"/>${pines(width)}<path d="${under(groundY)}" fill="url(#sof)"/><path class="turf" d="${curve(groundY, 0, width)}" fill="none" stroke-width="1.2" stroke-linecap="round"/></g>`;
+  return `<defs>${fade}${sides}</defs>${back}`;
+}
+const INK = "#1F1E1D";
+const CRAB_GRID = { w: 30, feet: 26 };
+const HAPPY_EYES = [[9, 12, 2, 1], [8, 13, 1, 1], [11, 13, 1, 1], [19, 12, 2, 1], [18, 13, 1, 1], [21, 13, 1, 1]];
+function crabSvg(shell, face = "awake") {
+  const rect = ([x, y, w, h], fill) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
+  const claw = face === "happy" ? 10 : 14;
+  const eyes = face === "happy" ? HAPPY_EYES.map((box) => rect(box, INK)).join("") : rect([9, 12, 2, 2], INK) + rect([19, 12, 2, 2], INK);
+  const body = rect([7, 10, 16, 12], shell) + rect([3, 14, 4, 4], shell) + rect([23, claw, 4, 4], shell) + eyes;
+  const legs = (xs) => xs.map((x) => rect([x, 22, 2, 4], shell)).join("");
+  return `<g transform="translate(0,${-CRAB_GRID.feet})" shape-rendering="crispEdges"><g class="bd">${body}</g><g class="la">${legs([7, 17])}</g><g class="lb">${legs([11, 21])}</g></g>`;
+}
+
+const DARK = {
+  sheet: "#191917",
+  card: "#1F1F1C",
+  inset: "#171715",
+  line: "#2E2E2A",
+  lineStrong: "#45443F",
+  track: "#34332F",
+  hi: "#F0EEE8",
+  mid: "#C2BEB4",
+  lo: "#8E8A80"
+};
+const LIGHT = {
+  sheet: "#F4F2EC",
+  card: "#FFFFFF",
+  inset: "#F6F4EF",
+  line: "#E4E0D6",
+  lineStrong: "#CFC9BC",
+  track: "#ECE8DF",
+  hi: "#1C1B19",
+  mid: "#4F4B44",
+  lo: "#77726A"
+};
+const ROLES = {
+  run: { dark: { fg: "#B19CF3", tint: "#29243D", line: "#4A3F75" }, light: { fg: "#6243C4", tint: "#F0ECFC", line: "#CFC3F3" } },
+  ok: { dark: { fg: "#6FC593", tint: "#1B2F25", line: "#2F5A42" }, light: { fg: "#1F6E43", tint: "#E4F4EA", line: "#B5DEC4" } },
+  danger: { dark: { fg: "#F2727F", tint: "#3B2023", line: "#74343C" }, light: { fg: "#C0263A", tint: "#FCE8EA", line: "#F1B9C0" } },
+  edit: { dark: { fg: "#E58A5F", tint: "#38251D", line: "#6A3E2D" }, light: { fg: "#A94A26", tint: "#FBEDE6", line: "#EFC6B4" } },
+  amber: { dark: { fg: "#E9B949", tint: "#332D19", line: "#66552A" }, light: { fg: "#8A6000", tint: "#FBF2D9", line: "#EBD48F" } },
+  tide: { dark: { fg: "#7FB6E8", tint: "#1E2B37", line: "#2F4A63" }, light: { fg: "#2464A0", tint: "#E7F0F9", line: "#B9D3EC" } }
+};
+const ROLE_NAMES = Object.keys(ROLES);
+function palette(isLight) {
+  const mode = isLight ? "light" : "dark";
+  const roles = Object.fromEntries(ROLE_NAMES.map((role) => [role, ROLES[role][mode]]));
+  return { ...isLight ? LIGHT : DARK, ...roles };
+}
+function themeOf(value) {
+  const name = typeof value === "string" ? value.toLowerCase() : "";
+  if (name.includes("light"))
+    return "light";
+  return name.includes("dark") ? "dark" : "auto";
+}
+function vars(p) {
+  const tones = ROLE_NAMES.map((role) => `--${role}:${p[role].fg};--${role}-t:${p[role].tint};--${role}-l:${p[role].line}`);
+  return [
+    `--sheet:${p.sheet};--card:${p.card};--inset:${p.inset};--line:${p.line};--line2:${p.lineStrong};--track:${p.track}`,
+    `--hi:${p.hi};--mid:${p.mid};--lo:${p.lo}`,
+    ...tones
+  ].join(";");
+}
+const FONT = `-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif`;
+const MONO_FONT = `ui-monospace,"SF Mono",Menlo,Consolas,monospace`;
+const TYPE = [
+  `text{font-family:${FONT};font-variant-numeric:tabular-nums}`,
+  `.mono{font-family:${MONO_FONT}}`,
+  ".headline{font-size:16px;font-weight:600}",
+  ".title{font-size:13.5px;font-weight:600}",
+  ".label{font-size:12px;font-weight:500}",
+  ".micro{font-size:10.5px;font-weight:500}",
+  ".hi{fill:var(--hi)}.mid{fill:var(--mid)}.lo{fill:var(--lo)}",
+  ".f-edit{fill:var(--edit)}.f-ok{fill:var(--ok)}.f-danger{fill:var(--danger)}.f-run{fill:var(--run)}.f-amber{fill:var(--amber)}.f-tide{fill:var(--tide)}"
+].join("");
+const CALM = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+function svgStyle(extra = "") {
+  const dark = vars(palette(false));
+  const light = vars(palette(true));
+  return `<style>svg{${dark}}svg.t-light{${light}}@media (prefers-color-scheme: light){svg.t-auto{${light}}}${TYPE}${extra}${CALM}</style>`;
+}
+function svgDoc(size, body, extraCss = "") {
+  const { width, height, theme } = size;
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="t-${theme}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${svgStyle(extraCss)}${body}</svg>`;
+}
+
+const PAD$1 = 12;
+const EDGE = 22;
+const GOAL_INSET = 12;
+const GOAL_ROOM = 22;
+const LIFT = 7;
+const MIN_GAP = 13;
+const CRAB_SCALE = 1.2;
+const HELPER = { scale: 0.7, gap: 17, behind: 27, shown: 3 };
+const CLAY = "#D97757";
+const SHELLS = ["#4FA3C7", "#6BB26F", "#B07CC6"];
+const OUTSIDE = { chatgpt: "#10A37F", gemini: "#5B8DEF" };
+const WALK = { delay: 0.55, min: 1.1, max: 2.8, perPx: 1 / 180, stride: 0.3, samples: 8 };
+const HOP_DELAY = 0.2;
+const HOP_STAGGER = 0.12;
+const SCHEME = "<style>:root{color-scheme:light dark}</style>";
+function layOf(spec) {
+  const n = spec.steps.length;
+  const x0 = PAD$1 + EDGE;
+  const goal = spec.width - PAD$1 - GOAL_INSET;
+  const x1 = Math.max(x0, goal - GOAL_ROOM);
+  const at = (i) => n <= 1 ? (x0 + x1) / 2 : x0 + (x1 - x0) * i / (n - 1);
+  const standX = spec.stand >= n ? goal - EDGE : at(spec.stand);
+  return { x0, x1, goal, at, standX, hasStones: n <= 1 || (x1 - x0) / (n - 1) >= MIN_GAP };
+}
+const f1 = (n) => n.toFixed(1);
+const xml = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const onPath = (x) => `translate(${f1(x)},${f1(groundY(x) + LIFT)})`;
+const CHECK$1 = "M-2.3 .2L-.7 1.8L2.4-1.5";
+function stoneSvg(spec, i, o) {
+  const step = spec.steps[i];
+  const isFresh = o.cues.fresh.includes(i);
+  const tip = `<title>${xml(spec.tip(i + 1, step.title))}</title><circle r="10" fill="transparent"/>`;
+  let mark = '<circle r="3.6" fill="none" stroke="var(--line2)" stroke-width="1.4"/>';
+  if (step.isDone)
+    mark = `<g${isFresh ? ' class="pop"' : ""}><circle r="5" class="f-ok"/><path d="${CHECK$1}"${isFresh ? ' class="tk" pathLength="1"' : ""} fill="none" stroke="var(--sheet)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+  else if (i === spec.stand)
+    mark = `${spec.isLive ? '<circle r="5.5" fill="none" stroke="var(--edit)" stroke-width="1.2" class="ring"/>' : ""}<circle r="5" fill="none" stroke="var(--edit)" stroke-width="1.6"/><circle r="2.3" class="f-edit"/>`;
+  return `<g transform="${onPath(o.lay.at(i))}"><g class="st">${tip}${mark}</g></g>`;
+}
+function pathSvg(spec, o) {
+  const { lay, cues } = o;
+  const isReached = spec.stand >= spec.steps.length;
+  const end = isReached ? lay.goal : lay.standX;
+  const holes = lay.hasStones ? spec.steps.map((_, i) => `<circle cx="${f1(lay.at(i))}" cy="${f1(groundY(lay.at(i)) + LIFT)}" r="7.5" fill="#000"/>`).join("") : "";
+  const mask = `<mask id="gaps" maskUnits="userSpaceOnUse"><rect width="${spec.width}" height="${LAND.h}" fill="#fff"/>${holes}</mask>`;
+  const way = `<path d="${groundLine(lay.x0, lay.goal, LIFT)}" fill="none" stroke="var(--line2)" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="1.5 4.5"/>`;
+  const fromX = cues.from === undefined ? end : cues.from >= spec.steps.length ? lay.goal : lay.at(cues.from);
+  const settled = Math.min(fromX, end);
+  const walked = settled > lay.x0 ? `<path d="${groundLine(lay.x0, settled, LIFT)}" fill="none" class="lit" stroke-width="2.2" stroke-linecap="round"/>` : "";
+  const grows = end > settled ? `<path d="${groundLine(settled, end, LIFT)}" pathLength="1" fill="none" class="lit grow" stroke-width="2.2" stroke-linecap="round" style="animation-duration:${o.walk.toFixed(2)}s"/>` : "";
+  return `<defs>${mask}</defs><g mask="url(#gaps)">${way}${walked}${grows}</g>`;
+}
+const goalSvg = (x, isReached) => `<g transform="translate(${f1(x)},${f1(groundY(x))})" shape-rendering="crispEdges"><rect fill="var(--lo)" x="0" y="-17" width="1.5" height="17"/><rect class="${isReached ? "f-ok" : "flag"}" x="1.5" y="-17" width="8" height="5.5"/></g>`;
+const eased = (f) => f * f * (3 - 2 * f);
+function walkCss(fromX, home, seconds) {
+  const frames = Array.from({ length: WALK.samples + 1 }, (_, k) => {
+    const x = fromX + (home - fromX) * eased(k / WALK.samples);
+    return `${f1(100 * k / WALK.samples)}%{transform:translate(${f1(x - home)}px,${f1(groundY(x) - groundY(home))}px)}`;
+  }).join("");
+  const strides = Math.max(1, Math.round(seconds / WALK.stride));
+  return `.walkin{animation:walkin ${seconds.toFixed(2)}s linear ${WALK.delay}s both}@keyframes walkin{${frames}}` + `.walkin .la{animation:st ${WALK.stride}s steps(1) ${WALK.delay}s ${strides}}.walkin .lb{animation:st ${WALK.stride}s steps(1) ${(WALK.delay + WALK.stride / 2).toFixed(2)}s ${strides}}`;
+}
+const standing = (x, scale, inner) => `<g transform="translate(${f1(x - CRAB_GRID.w * scale / 2)},${f1(groundY(x) + 1)}) scale(${scale})">${inner}</g>`;
+function helpersSvg(spec, lay, o) {
+  const { cues } = o;
+  const after = cues.from === undefined ? HOP_DELAY : WALK.delay + o.walk;
+  const shown = spec.helpers.slice(0, HELPER.shown);
+  const isRoomLeft = lay.standX - HELPER.behind - shown.length * HELPER.gap > PAD$1;
+  return shown.map((helper, k) => {
+    const x = isRoomLeft ? lay.standX - HELPER.behind - k * HELPER.gap : lay.standX + HELPER.behind + k * HELPER.gap;
+    const shell = helper.outside === null ? SHELLS[k % SHELLS.length] : OUTSIDE[helper.outside];
+    const isNew = cues.from !== undefined || k >= shown.length - cues.arrived;
+    const body = `<g class="wk">${crabSvg(shell)}</g>`;
+    const hop = `<g class="hop" style="animation-delay:${(after + k * HOP_STAGGER).toFixed(2)}s">${body}</g>`;
+    return `<g class="st"><title>${xml(helper.task)}</title>${standing(x, HELPER.scale, isNew ? hop : body)}</g>`;
+  }).join("");
+}
+function leadSvg(spec, lay, o) {
+  const isReached = spec.stand >= spec.steps.length;
+  const crab = crabSvg(CLAY, isReached ? "happy" : "awake");
+  const breath = spec.isLive && !isReached ? `<g class="br">${crab}</g>` : crab;
+  const inner = o.cues.from === undefined ? breath : `<g class="walkin">${breath}</g>`;
+  return standing(lay.standX, CRAB_SCALE, inner);
+}
+const CSS = [
+  LAND_CSS,
+  ".lit{stroke:var(--ok);opacity:.85}.flag{fill:var(--lo);opacity:.6}",
+  ".st{transform-box:fill-box;transform-origin:center;transition:transform .18s cubic-bezier(.2,.8,.2,1)}.st:hover{transform:scale(1.3)}",
+  ".ring{transform-box:fill-box;transform-origin:center;animation:ring 2.4s cubic-bezier(.2,.7,.3,1) infinite}@keyframes ring{0%{opacity:.75;transform:scale(.8)}70%,100%{opacity:0;transform:scale(2)}}",
+  ".br{animation:br 2.8s ease-in-out infinite}@keyframes br{50%{transform:translateY(-1px)}}",
+  ".wk .la{animation:st .5s steps(1) infinite}.wk .lb{animation:st .5s steps(1) -.25s infinite}@keyframes st{50%{transform:translateY(-1px)}}",
+  ".pop{transform-box:fill-box;transform-origin:center;animation:pop .45s cubic-bezier(.3,1.5,.5,1) both}@keyframes pop{from{transform:scale(.3);opacity:0}}",
+  ".tk{stroke-dasharray:1;animation:tk .35s cubic-bezier(.2,.8,.2,1) .3s both}@keyframes tk{from{stroke-dashoffset:1}}",
+  `.grow{stroke-dasharray:1;animation:grow 1s cubic-bezier(.45,0,.25,1) ${WALK.delay}s both}@keyframes grow{from{stroke-dashoffset:1}}`,
+  ".hop{animation:hop .5s cubic-bezier(.3,1.4,.5,1) both}@keyframes hop{from{transform:translateY(-12px);opacity:0}}"
+].join("");
+function heroSvg(spec, cues) {
+  const lay = layOf(spec);
+  const fromX = cues.from === undefined ? lay.standX : cues.from >= spec.steps.length ? lay.goal - EDGE : lay.at(cues.from);
+  const walk = Math.min(WALK.max, WALK.min + Math.abs(lay.standX - fromX) * WALK.perPx);
+  const stones = lay.hasStones ? spec.steps.map((_, i) => stoneSvg(spec, i, { lay, cues })).join("") : "";
+  const css = CSS + (cues.from === undefined ? "" : walkCss(fromX, lay.standX, walk));
+  const body = SCHEME + landSvg(spec.width) + pathSvg(spec, { lay, cues, walk }) + goalSvg(lay.goal, spec.stand >= spec.steps.length) + stones + helpersSvg(spec, lay, { cues, walk }) + leadSvg(spec, lay, { cues, walk });
+  return { source: svgDoc({ width: spec.width, height: LAND.h, theme: spec.theme }, body, css), alt: spec.alt, width: spec.width, height: LAND.h };
+}
+
+const CHECK = { left: 4.5, low: 3.5, right: 5, rise: 3.5, dip: 1.5 };
+const SMALL_R = 3.5;
+const LIVE_R = 3;
+const RING_R = 6.5;
+function checkMark(cx, cy) {
+  const path = `M${cx - CHECK.left} ${cy + 0.25}L${cx - CHECK.dip} ${cy + CHECK.low}L${cx + CHECK.right} ${cy - CHECK.rise}`;
+  return `<path d="${path}" data-m-done="" fill="none" stroke="var(--lo)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+function hollowRing(cx, cy) {
+  return `<circle cx="${cx}" cy="${cy}" r="${SMALL_R}" fill="none" stroke="var(--line2)" stroke-width="1.5"/>`;
+}
+function stepDot(dot) {
+  const { cx, cy, state } = dot;
+  if (state === "done")
+    return checkMark(cx, cy);
+  if (state === "next")
+    return hollowRing(cx, cy);
+  if (dot.isLive === false)
+    return `<circle cx="${cx}" cy="${cy}" r="${SMALL_R}" fill="var(--lo)"/>`;
+  return `<circle cx="${cx}" cy="${cy}" r="${RING_R}" fill="none" stroke="var(--edit-l)"/><circle cx="${cx}" cy="${cy}" r="${LIVE_R}" class="f-edit breathe"/>`;
+}
+
+const heroCues = cueKeeper();
+const motion = { reset: () => heroCues.reset() };
+const MARK_COLS = 3;
+const MARK$1 = { w: 16, h: 20, cx: 8, cy: 10 };
+const PAGE_PAD = 1;
 const ROOM_STEPS = 12;
+const PX_PER_COL = 8.5;
+const HERO_W = { min: 200, max: 720 };
 function entriesOf(view) {
   const { steps } = view.plan;
   const current = currentIndex(steps, view.tracks);
@@ -2346,41 +2378,70 @@ function wordsOf(ui, entry, view) {
     size: "footnote"
   }, when) : null];
 }
-function rowOf(ui, entries, index, view) {
+function markOf(ui, entry, view) {
   const { Box, Svg } = ui;
-  const entry = entries[index];
-  const isLast = index === entries.length - 1;
-  const piece = {
-    state: entry.state,
-    isLive: view.isLive,
-    hasAbove: index > 0,
-    hasBelow: !isLast,
-    isAboveWalked: entries[index - 1]?.isDone === true,
-    isBelowWalked: entry.isDone,
-    theme: view.theme
-  };
-  const { theme: _theme, ...shows } = piece;
-  const alt = entry.more ?? `${entry.step?.title ?? ""}`;
+  if (entry.more !== undefined)
+    return h(Box, {
+      key: "mark",
+      width: MARK_COLS,
+      flexShrink: 0
+    });
+  const dot = entry.state === "current" ? `<circle cx="${MARK$1.cx}" cy="${MARK$1.cy}" r="3.5" class="f-edit"/>` : stepDot({ cx: MARK$1.cx, cy: MARK$1.cy, state: entry.state });
+  const source = svgDoc({ width: MARK$1.w, height: MARK$1.h, theme: view.theme }, dot);
+  return h(Box, {
+    key: "mark",
+    width: MARK_COLS,
+    flexShrink: 0
+  }, h(Svg, {
+    key: "mark",
+    source,
+    alt: entry.state,
+    width: MARK$1.w,
+    height: MARK$1.h
+  }));
+}
+function rowOf(ui, entry, view) {
+  const { Box } = ui;
+  const isCurrent = entry.state === "current" && entry.more === undefined;
   return h(Box, {
     key: `step-${entry.key}`,
-    flexDirection: "row"
-  }, h(Box, {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    width: RAIL_COLS,
-    overflow: "hidden"
-  }, h(Svg, {
-    key: "rail",
-    ...motion.pic(`rail-${entry.key}`, { source: railSvg(piece), alt, width: RAIL.w, height: RAIL.h }, { shows })
-  })), h(Box, {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    ...isCurrent ? { borderStyle: "round", borderDimColor: true, paddingX: 1, paddingY: 1, marginX: -1 } : {}
+  }, markOf(ui, entry, view), h(Box, {
     flexDirection: "column",
     flexGrow: 1,
-    flexShrink: 1,
-    marginLeft: RAIL_COLS,
-    paddingBottom: isLast ? 0 : 1
+    flexShrink: 1
   }, wordsOf(ui, entry, view)));
+}
+function helpersOf(view, index) {
+  const step = view.plan.steps[index];
+  const running = step === undefined ? [] : (view.tracks[step.key]?.agents ?? []).filter((agent) => agent.isRunning);
+  return running.map((agent) => ({ task: helperTask(agent, view.outside), outside: view.outside[agent.key]?.worker ?? null }));
+}
+function heroOf(ui, view) {
+  const { Svg } = ui;
+  const { steps } = view.plan;
+  const current = currentIndex(steps, view.tracks);
+  const next = steps.findIndex((step) => step.status !== "completed");
+  const stand = current >= 0 ? current : next < 0 ? steps.length : next;
+  const width = Math.round(Math.min(HERO_W.max, Math.max(HERO_W.min, (view.columns - 2 * PAGE_PAD) * PX_PER_COL)));
+  const helpers = current >= 0 ? helpersOf(view, current) : [];
+  const done = steps.map((step) => step.status === "completed");
+  const seen = { plan: `${view.plan.source}:${steps[0]?.key ?? ""}:${steps.length}`, stand, done, helpers: helpers.length };
+  const { isLive } = view;
+  const sig = JSON.stringify([width, view.theme, isLive, steps.map((step) => [step.title, step.status]), helpers]);
+  const say = words();
+  const spec = { width, steps: steps.map((step, i) => ({ title: step.title, isDone: done[i] === true })), stand, isLive, helpers, theme: view.theme, alt: headOf(view.plan, view.tracks), tip: (at, title) => `${say.stepTitle(at)}: ${title}` };
+  const hero = heroSvg(spec, heroCues.cuesOf(sig, seen));
+  return h(Svg, {
+    key: "journey",
+    source: hero.source,
+    alt: hero.alt,
+    width: hero.width,
+    height: hero.height,
+    isInteractive: true
+  });
 }
 function deskPlan(ui, view) {
   const { Box, Text } = ui;
@@ -2388,10 +2449,13 @@ function deskPlan(ui, view) {
   const meta = metaOf(view);
   return h(Box, {
     flexDirection: "column",
-    paddingX: 1,
-    paddingY: 1,
+    paddingX: PAGE_PAD,
+    paddingBottom: 1,
     rowGap: 2
   }, h(Box, {
+    key: "hero",
+    flexDirection: "column"
+  }, heroOf(ui, view)), h(Box, {
     key: "head",
     flexDirection: "column",
     rowGap: 1
@@ -2402,8 +2466,9 @@ function deskPlan(ui, view) {
     dimColor: true
   }, meta)), h(Box, {
     key: "path",
-    flexDirection: "column"
-  }, entries.map((_, index) => rowOf(ui, entries, index, view))));
+    flexDirection: "column",
+    rowGap: 1
+  }, entries.map((entry) => rowOf(ui, entry, view))));
 }
 
 const GLYPH_CELLS = 2;
@@ -2586,12 +2651,12 @@ function deskEmpty(ui) {
     dimColor: true
   }, words().emptyHow));
 }
-function desktopPane(ui, view) {
+function desktopPane(ui, view, columns) {
   const plan = view.plan;
   if (plan === null || plan.steps.length === 0)
     return deskEmpty(ui);
   const isLive = view.touchedAt !== null && planState(plan, { now: view.now, touchedAt: view.touchedAt, isBusy: hasRunningAgent(view.tracks) }) === "live";
-  return deskPlan(ui, { plan, tracks: view.tracks, now: view.now, theme: view.theme, note: noteOf(view), isLive, outside: view.outside ?? {} });
+  return deskPlan(ui, { plan, tracks: view.tracks, now: view.now, theme: view.theme, note: noteOf(view), isLive, outside: view.outside ?? {}, columns });
 }
 function noteOf(view) {
   if (view.touchedAt === null)
@@ -2601,7 +2666,7 @@ function noteOf(view) {
 }
 function planPane(ui, view, layout) {
   if (layout.surface !== "terminal" && "Svg" in ui)
-    return desktopPane(ui, view);
+    return desktopPane(ui, view, layout.columns);
   const { Box, Text } = ui;
   const plan = view.plan;
   if (plan === null || plan.steps.length === 0)

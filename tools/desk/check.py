@@ -169,7 +169,7 @@ def shows_rows(desk):
 
 
 def bring_hub(desk, engine):
-    """The hub alone in the panel, by "← modz" on a page it draws or /modz when a check left something else there."""
+    """The hub alone in the panel, by "‹ modz" on a page it draws or /modz when a check left something else there."""
     if ids(engine) == [HUB]:
         if shows_rows(desk):
             return True

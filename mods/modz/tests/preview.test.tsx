@@ -204,6 +204,9 @@ const CASES: Case[] = [
   { label: 'hub-idle-en', columns: 44, cards: 'idle', lang: 'en' },
   { label: 'hub-busy', columns: 44, cards: 'busy' },
   { label: 'hub-busy-wide', columns: 80, cards: 'busy' },
+  { label: 'hub-busy-narrow', columns: 34, cards: 'busy' },
+  { label: 'hub-busy-narrow-en', columns: 34, cards: 'busy', lang: 'en' },
+  { label: 'hub-busy-wide-en', columns: 80, cards: 'busy', lang: 'en' },
   { label: 'hub-busy-en', columns: 44, cards: 'busy', lang: 'en' },
   { label: 'hub-long', columns: 44, cards: 'long' },
   { label: 'hub-all', columns: 52, cards: 'all' },
@@ -231,7 +234,8 @@ for (const theme of ['dark', 'light']) {
       const requestId = c.isCatalog === true ? 'modz-mods' : 'modz'
       const ui = await $.ui.mount({ ...pane(c.columns), requestId, surface })
       if (c.isUpkeepOpen === true) await ui.press({ key: 'fold-upkeep' })
-      console.log(`@@TREE@@${c.label}${theme === 'light' ? '-light' : ''}@@${JSON.stringify(await ui.drawn())}`)
+      // Held to the pane's width, so a row that does not fit shows as it would there.
+      console.log(`@@TREE@@${c.label}${theme === 'light' ? '-light' : ''}@@${JSON.stringify({ type: 'Box', props: { width: c.columns, flexDirection: 'column' }, children: [await ui.drawn()] })}`)
     })
   }
 }

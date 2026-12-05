@@ -190,13 +190,13 @@ function deskEmpty(ui: Ui) {
   )
 }
 
-function desktopPane(ui: Ui, view: PaneView) {
+function desktopPane(ui: Ui, view: PaneView, columns: number) {
   const plan = view.plan
   if (plan === null || plan.steps.length === 0) return deskEmpty(ui)
 
   const isLive = view.touchedAt !== null && planState(plan, { now: view.now, touchedAt: view.touchedAt, isBusy: hasRunningAgent(view.tracks) }) === 'live'
 
-  return deskPlan(ui, { plan, tracks: view.tracks, now: view.now, theme: view.theme, note: noteOf(view), isLive, outside: view.outside ?? {} })
+  return deskPlan(ui, { plan, tracks: view.tracks, now: view.now, theme: view.theme, note: noteOf(view), isLive, outside: view.outside ?? {}, columns })
 }
 
 // "not started" or "waiting · 45m ago" for a plan that is not under way, else nothing (also when that is unknown).
@@ -210,7 +210,7 @@ function noteOf(view: PaneView): string {
 export { motion }
 
 export function planPane(ui: Ui, view: PaneView, layout: Layout) {
-  if (layout.surface !== 'terminal' && 'Svg' in ui) return desktopPane(ui, view)
+  if (layout.surface !== 'terminal' && 'Svg' in ui) return desktopPane(ui, view, layout.columns)
   const { Box, Text } = ui
   const plan = view.plan
   if (plan === null || plan.steps.length === 0) return emptyPane(ui)

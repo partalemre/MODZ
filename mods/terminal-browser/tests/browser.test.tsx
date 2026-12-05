@@ -90,8 +90,10 @@ test('when the browser program dies the pane says so, and the next /browser star
   expect(text).toContain('Tarayıcı programı (terminal-browser) durdu')
   expect(text).toContain('/browser ile yeniden dene')
   world.isDead = false
-  expect((await browser($, 'example.com'))?.text).toBe('Tarayıcı açıldı: https://example.com')
+  // A bare /browser over the stopped pane starts the program again on the same page; it does not close the pane.
+  expect((await browser($, ''))?.text).toBe('Tarayıcı açıldı: https://example.com')
   expect(world.launches).toBe(2)
+  expect(world.closed).toEqual([])
 })
 
 for (const surface of ['terminal', 'desktop'] as const) {

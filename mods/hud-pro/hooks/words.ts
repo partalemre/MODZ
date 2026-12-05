@@ -8,7 +8,7 @@ type Labels = Readonly<Record<string, string>>
 
 const SHORT: Readonly<Record<Lang, Labels>> = {
   en: { five_hour: '5h', seven_day: 'week', spend_limit: 'spend', context: 'memory' },
-  tr: { five_hour: '5s', seven_day: 'hafta', spend_limit: 'harcama', context: 'hafıza' },
+  tr: { five_hour: '5sa', seven_day: 'hafta', spend_limit: 'harcama', context: 'hafıza' },
 }
 
 const LONG: Readonly<Record<Lang, Labels>> = {
@@ -84,6 +84,7 @@ type Words = {
   commandDescription: string
   bandSet: (mode: string) => string
   bandUsage: string
+  hudUsage: string
   timeToCompact: string
   readings: (count: number) => string
   sessionAt: (cost: string) => string
@@ -140,6 +141,7 @@ const EN: Words = {
   commandDescription: 'Show or hide the usage line above your message box; "/hud full" opens the details; "/hud band auto|always|alerts" picks when it shows',
   bandSet: mode => `Usage line: ${mode}${mode === 'auto' ? ' (only warnings in the desktop app, which shows your allowances itself; the full line in the terminal)' : ''}.`,
   bandUsage: 'Write one of: /hud band auto | always | alerts',
+  hudUsage: 'Write one of: /hud (show or hide the line) | /hud full | /hud band auto | always | alerts',
   timeToCompact: 'worth summarizing now',
   readings: count => plural(count, 'reading', 'readings'),
   sessionAt: cost => `session ${cost}`,
@@ -199,6 +201,7 @@ const TR: Words = {
   commandDescription: 'Mesaj kutusunun üstündeki kullanım satırını aç/kapat; "/hud full" ayrıntıları açar; "/hud band auto|always|alerts" ne zaman görüneceğini seçer',
   bandSet: mode => `Kullanım satırı: ${mode}${mode === 'auto' ? ' (masaüstü uygulamasında yalnızca uyarılar, kullanım haklarını uygulama zaten gösteriyor; terminalde tam satır)' : ''}.`,
   bandUsage: 'Şunlardan biri: /hud band auto | always | alerts',
+  hudUsage: 'Şunlardan biri: /hud (satırı göster ya da gizle) | /hud full | /hud band auto | always | alerts',
   timeToCompact: 'özetlemek iyi olur',
   readings: count => `${count} ölçüm`,
   sessionAt: cost => `oturum ${cost}`,
@@ -224,7 +227,7 @@ const TR: Words = {
   compactedFrom: spec => `Özetlendi: ${spec.before} → ${spec.after}`,
   estimate: (used, total) => `~${used} / ${total}`,
   fullAt: time => `~${time} civarında dolar`,
-  fullAtShort: time => `~dolar ${time}`,
+  fullAtShort: time => `~dolu ${time}`,
   turnsLeft: count => `~${count} tur kaldı`,
   turnsShort: count => `~${count} tur`,
   lastTurns: count => `son ${count} tur`,

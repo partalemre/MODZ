@@ -73,7 +73,9 @@ async function setBand($: EngineInterface, args: string): Promise<{ text: string
 async function runCommand($: EngineInterface, args: string): Promise<{ text?: string }> {
   const arg = args.trim().toLowerCase()
   if (arg.startsWith('band')) return setBand($, args)
-  if (arg !== 'full') return toggle($)
+  if (arg === '') return toggle($)
+  // A typo is answered, not taken as "hide the line".
+  if (arg !== 'full') return { text: words().hudUsage }
   await openPane($)
 
   return {}

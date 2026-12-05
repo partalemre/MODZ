@@ -34,6 +34,7 @@ export function esc(text: string): string {
 }
 
 const MONO_EM = 0.6
+const META_SIZE = 11.5
 const WEIGHT_BODY = 500
 
 // Measured SF Pro advances (the kit's table), so a badge sits right after the name it follows.
@@ -52,12 +53,11 @@ export function fit(text: string, width: number, font: { size: number; weight?: 
   return `${chars.join('').trimEnd()}…`
 }
 
-// A group's label: sentence case, quiet ink, its count at the right. `role` is kept for callers and draws
-// nothing: a coloured label over a list is decoration.
 // The head: how many mods and whether all are on, the health at the right. The pane's tab already says "Mods".
 export function headSvg(spec: { width: number; theme: Theme; title: string; meta: string; metaRole: RoleName | null; cue?: Cue }): Drawing {
-  const meta = spec.meta === '' ? '' : `<text x="${spec.width - TEXT_X}" y="28" text-anchor="end" style="font-size:11.5px" class="num ${spec.metaRole === null ? 'lo' : `fg-${spec.metaRole}`}">${esc(spec.meta)}</text>`
-  const title = fit(spec.title, spec.width - TEXT_X * 2 - measure(spec.meta, 12) - GAP * 2, { size: 16, weight: 600 })
+  const meta = spec.meta === '' ? '' : `<text x="${spec.width - TEXT_X}" y="28" text-anchor="end" style="font-size:${META_SIZE}px" class="num ${spec.metaRole === null ? 'lo' : `fg-${spec.metaRole}`}">${esc(spec.meta)}</text>`
+  // The meta is set in the mono (.num), so its room is measured in the mono.
+  const title = fit(spec.title, spec.width - TEXT_X * 2 - monoMeasure(spec.meta, META_SIZE) - GAP * 2, { size: 16, weight: 600 })
   const body = `<text x="${TEXT_X}" y="28" style="font-size:16px;font-weight:600" class="hi">${esc(title)}</text>${meta}`
 
   return { source: settled({ width: spec.width, height: HEAD, theme: spec.theme, body, cue: spec.cue }), alt: `${catalogWords().allMods}: ${spec.title}${spec.meta === '' ? '' : ` · ${spec.meta}`}`, height: HEAD }

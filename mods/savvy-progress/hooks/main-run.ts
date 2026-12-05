@@ -10,6 +10,7 @@ import { reopen } from './roster'
 
 export const MAIN_ID = 'main'
 const TITLE_MAX = 80
+const HEAD_MAX = 20_000
 
 export const isMain = (a: Pick<AgentRun, 'isMain'>): boolean => a.isMain === true
 
@@ -18,10 +19,13 @@ export const crewOf = <T extends Pick<AgentRun, 'isMain'>>(list: readonly T[]): 
 
 // A message another session sent arrives wrapped in tags (`<cross-session-message from=…>`): the title is its words.
 const TAG_LINE = /^<\/?[\w-]+(\s[^>]*)?>$/
+// What the app itself wraps around a prompt (a chat with no folder gets a note to Claude): never the person's words.
+const HARNESS = /<(system-reminder|ide_[\w-]+|local-command-[\w-]+)\b[^>]*>[\s\S]*?<\/\1>/gi
 
 /** What the row is named after: the request's first line, cut short; a slash command names nothing. */
 export const titleOf = (prompt: string): string => {
-  const unwrapped = prompt.replace(/^\s*<[\w-]+(\s[^>]*)?>/, '').replace(/<\/[\w-]+>\s*$/, '')
+  // A title is in the prompt's first lines; a huge paste is not searched whole.
+  const unwrapped = prompt.slice(0, HEAD_MAX).replace(HARNESS, '').replace(/^\s*<[\w-]+(\s[^>]*)?>/, '').replace(/<\/[\w-]+>\s*$/, '')
   const line = unwrapped.split('\n').map(text => text.trim()).find(text => text !== '' && !TAG_LINE.test(text)) ?? ''
 
   return line.startsWith('/') ? '' : clip(line, TITLE_MAX)

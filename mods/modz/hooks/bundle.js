@@ -478,7 +478,7 @@ function linesOf$1(card, now) {
     return { label: line.label, value: [ran, line.value].filter(Boolean).join(" · ") };
   });
 }
-function nowOf$1(rows, now) {
+function nowOf$2(rows, now) {
   return rows.flatMap((row) => isNow(row.card) ? [{ row, lines: linesOf$1(row.card, now), more: row.card.live?.more ?? 0, rank: rankOf$1(row.card) }] : []).sort((a, b) => b.rank - a.rank).map(({ row, lines, more }) => ({ row, lines, more }));
 }
 const hasRunningClock = (cards) => Object.values(cards).some((card) => card.live?.lines.some((line) => line.since !== undefined) === true);
@@ -2420,14 +2420,13 @@ function firstRunRow(ui, view, pen) {
 }
 
 const BLANK = "ㅤ";
-const CELL_PX = 11.9;
 const BUTTON_PX$1 = 28;
-const RUN_SPAN = 2;
-const LINE_SPAN = "400%";
+const RUN_CELLS = 220;
+const RUN$1 = BLANK.repeat(RUN_CELLS);
+const LINE_COLS = 320;
 function PressCover(ui, o) {
   const { Box, Button } = ui;
   const lines = Math.max(1, Math.floor(o.height / (BUTTON_PX$1 * 2)));
-  const label = BLANK.repeat(Math.ceil(o.width * RUN_SPAN / CELL_PX));
   const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
   return h(Box, {
     position: "absolute",
@@ -2441,12 +2440,12 @@ function PressCover(ui, o) {
   }, Array.from({ length: lines }, (_, i) => h(Box, {
     key: `${o.key}~line${i}`,
     flexDirection: "row",
-    width: LINE_SPAN,
+    width: LINE_COLS,
     marginLeft: -1,
     flexShrink: 0
   }, h(Button, {
     key: i === 0 ? o.key : `${o.key}~${i}`,
-    label,
+    label: RUN$1,
     plain: true,
     ...i === 0 ? hotkey : {},
     onPress: o.onPress
@@ -3305,14 +3304,11 @@ const EN$5 = {
   tools: {
     refresh: "Refresh",
     collapse: "Collapse",
-    showDates: "Show dates",
-    showSizes: "Show sizes",
+    sizes: "Sizes",
     up: "Parent folder",
     cwd: "Back to project",
-    hideHidden: "Hide hidden files",
-    showHidden: "Show hidden files",
+    hidden: "Hidden files",
     unselect: "Clear selection",
-    less: "Less",
     more: "More"
   },
   whileFocused: "With the tree focused:",
@@ -3389,14 +3385,11 @@ const TR$5 = {
   tools: {
     refresh: "Yenile",
     collapse: "Daralt",
-    showDates: "Tarihleri göster",
-    showSizes: "Boyutları göster",
+    sizes: "Boyutlar",
     up: "Üst klasör",
     cwd: "Projeye dön",
-    hideHidden: "Gizlileri gizle",
-    showHidden: "Gizlileri göster",
+    hidden: "Gizli dosyalar",
     unselect: "Seçimi kaldır",
-    less: "Daha az",
     more: "Daha fazla"
   },
   whileFocused: "Ağaç seçiliyken:",
@@ -3722,7 +3715,7 @@ function visibleRows(t) {
   walk(t.root, 0);
   return rows;
 }
-function stamp$1(ms, now = Date.now()) {
+function stamp$2(ms, now = Date.now()) {
   if (!ms)
     return "";
   const d = new Date(ms);
@@ -3950,7 +3943,7 @@ function shaParts(input) {
   const branch = input.branch ? [{ text: `${sha.length ? " · " : ""}${words$4().onBranch(input.branch)}`, cls: "lo" }] : [];
   return [...sha, ...branch];
 }
-const quiet = (label, lead, sub) => ({
+const quiet$1 = (label, lead, sub) => ({
   label,
   title: { lead, name: "", tail: "" },
   sub: [{ text: sub, cls: "mid" }]
@@ -3978,7 +3971,7 @@ function doneHero(input) {
     const sub = [{ text: names(turn.touches), cls: "mid" }];
     return { label: w.done, title: { lead: w.readN(reads), name: "", tail: "" }, sub };
   }
-  return quiet(w.done, w.untouched, w.untouchedSub);
+  return quiet$1(w.done, w.untouched, w.untouchedSub);
 }
 function runningHero(input) {
   const { turn } = input;
@@ -3990,14 +3983,14 @@ function runningHero(input) {
     const sub = input.branch ? [{ text: w.toBranch(input.branch), cls: "mid" }] : [];
     return { label: w.now, title: { lead: w.committing, name: "", tail: "" }, sub };
   }
-  return quiet(w.now, w.thinking, tally(turn));
+  return quiet$1(w.now, w.thinking, tally(turn));
 }
 function heroOf(input) {
   const { turn } = input;
   if (turn.isRunning)
     return { ...runningHero(input), isLive: true };
   if (!turn.hasRun)
-    return quiet(words$4().now, words$4().waiting, words$4().waitingSub);
+    return quiet$1(words$4().now, words$4().waiting, words$4().waitingSub);
   return doneHero(input);
 }
 const heroText = (h) => `${h.title.lead}${h.title.name}${h.title.tail}`;
@@ -4204,7 +4197,7 @@ function metaOf$2(ctx, r) {
       return n.id in t.dirSizes ? formatSize(t.dirSizes[n.id] ?? -1) : "…";
     return n.kind === "file" || n.kind === "link" && n.size > 0 ? formatSize(n.size) : "";
   }
-  return t.diff[n.id] || n.kind !== "file" ? "" : stamp$1(n.mtime, ctx.now);
+  return t.diff[n.id] || n.kind !== "file" ? "" : stamp$2(n.mtime, ctx.now);
 }
 const fit$3 = (name, cols) => name.length > cols ? name.slice(0, Math.max(1, cols - 1)) + "…" : name;
 function gitColorOf(status, theme) {
@@ -5132,19 +5125,11 @@ function treeWindow(s, room, draw) {
 }
 
 const MORE_KEYS = ["size", "hidden", "up", "cwd", "unselect"];
-function toolLabels(t) {
+function toolLabels() {
   const { tools } = words$4();
-  return {
-    refresh: tools.refresh,
-    collapse: tools.collapse,
-    size: t.showSize ? tools.showDates : tools.showSizes,
-    up: tools.up,
-    cwd: tools.cwd,
-    hidden: t.showHidden ? tools.hideHidden : tools.showHidden,
-    unselect: tools.unselect,
-    more: t.showTools ? tools.less : tools.more
-  };
+  return { refresh: tools.refresh, collapse: tools.collapse, size: tools.sizes, up: tools.up, cwd: tools.cwd, hidden: tools.hidden, unselect: tools.unselect, more: tools.more };
 }
+const isOnOf = (t) => ({ size: t.showSize, hidden: t.showHidden, more: t.showTools });
 const SHORTCUT_KEYS = ["r", "c", "s", ".", "u", "p", "x"];
 const shortcuts = () => SHORTCUT_KEYS.map((key, i) => [key, words$4().shortcuts[i] ?? ""]);
 function drawFind(ui, bar) {
@@ -5177,7 +5162,7 @@ function drawFind(ui, bar) {
 function drawActions(ui, bar) {
   const { Box, Button } = ui;
   const { t, act } = bar;
-  const labels = toolLabels(t);
+  const labels = toolLabels();
   return h(Box, {
     flexDirection: "row",
     flexShrink: 0,
@@ -5198,7 +5183,7 @@ function drawActions(ui, bar) {
   }), h(Button, {
     key: "more",
     plain: true,
-    dimColor: !t.showTools,
+    dimColor: !isOnOf(t).more,
     label: labels.more,
     onPress: act.more
   }));
@@ -5208,7 +5193,8 @@ function drawMore(ui, bar) {
   const { t, act } = bar;
   if (!t.showTools)
     return null;
-  const labels = toolLabels(t);
+  const labels = toolLabels();
+  const isOn = isOnOf(t);
   const w = words$4();
   const more = MORE_KEYS.filter((k) => k !== "unselect" || t.selected);
   return h(Box, {
@@ -5221,7 +5207,7 @@ function drawMore(ui, bar) {
   }, more.map((k) => h(Button, {
     key: k,
     plain: true,
-    dimColor: true,
+    dimColor: isOn[k] !== true,
     label: labels[k],
     onPress: act[k]
   }))), h(Box, {
@@ -5546,7 +5532,7 @@ async function filesPage($, ui, site, act) {
     motion$5.reset();
   Object.assign(shown, { at, isLoaded });
   const s = sceneFrom({ ...parts, t, now: await $.clock.now() });
-  const tool = Object.fromEntries(Object.keys(toolLabels(t)).map((key) => [key, () => act(key)]));
+  const tool = Object.fromEntries(Object.keys(toolLabels()).map((key) => [key, () => act(key)]));
   const acts = { tool, find: (v) => act("find", v), jump: (v) => act("jump", v), sizes: () => {
     return;
   } };
@@ -6625,7 +6611,7 @@ const tierWordOf = (a) => savvyTierOf(a.type) ?? (effortTierOf(a.effort) ? effor
 const plannedTierOf = (tier) => Object.hasOwn(TIER_MODEL, tier) ? tier : "other";
 
 const INK = "#1F1E1D";
-const stamp = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => [...row].forEach((ch, dx) => map[ch] && f([x + dx, y + dy, 1, 1], map[ch] ?? "", cls)));
+const stamp$1 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => [...row].forEach((ch, dx) => map[ch] && f([x + dx, y + dy, 1, 1], map[ch] ?? "", cls)));
 const eyesOf = (f, kind) => {
   const isWide = kind === "wide";
   const isTall = kind === "tall";
@@ -6694,35 +6680,35 @@ const COSTUMES = {
   },
   heavy: (f, t, look) => {
     crabBody(f, { front: -4, cls: "it" }, look);
-    stamp(f, { x: 6, y: 3, rows: ["......bbbbbb......", "....bbcbbcbbbb....", "...bbbbbbbbbbbb...", "..bcbbcbbcbbcbbb..", ".bbbbbbbbbbbbbbbb.", "dddddddddddddddddd"], map: { b: "#7A4A26", c: "#A0703F", d: "#5A3519" } });
+    stamp$1(f, { x: 6, y: 3, rows: ["......bbbbbb......", "....bbcbbcbbbb....", "...bbbbbbbbbbbb...", "..bcbbcbbcbbcbbb..", ".bbbbbbbbbbbbbbbb.", "dddddddddddddddddd"], map: { b: "#7A4A26", c: "#A0703F", d: "#5A3519" } });
     f([6, 9, 18, 1], t);
-    stamp(f, { x: 23, y: 1, rows: [".kkk.", "k...k", "k...k", "k...k", ".kkk."], map: { k: "#3A3A3C" }, cls: "it" });
+    stamp$1(f, { x: 23, y: 1, rows: [".kkk.", "k...k", "k...k", "k...k", ".kkk."], map: { k: "#3A3A3C" }, cls: "it" });
     f([24, 2, 3, 3], "rgba(169,214,245,.7)", "it");
     f([25, 6, 1, 4], "#7A4A26", "it");
     f([24, 2, 1, 1], "#fff", "gl");
   },
   careful: (f, t, look) => {
     crabBody(f, {}, look);
-    stamp(f, { x: 6, y: 4, rows: [".....yyyyyyyy.....", "...yyyyyhhyyyyy...", "..yyyyyyhhyyyyyy..", "..yyyyyyhhyyyyyy..", ".yyyyyyyhhyyyyyyy.", "dddddddddddddddddd"], map: { y: "#F5C542", h: "#FBE08A", d: "#C99A1E" } });
+    stamp$1(f, { x: 6, y: 4, rows: [".....yyyyyyyy.....", "...yyyyyhhyyyyy...", "..yyyyyyhhyyyyyy..", "..yyyyyyhhyyyyyy..", ".yyyyyyyhhyyyyyyy.", "dddddddddddddddddd"], map: { y: "#F5C542", h: "#FBE08A", d: "#C99A1E" } });
     f([13, 5, 4, 2], t);
-    stamp(f, { x: 0, y: 10, rows: [".s.s", "sss.", ".s..", ".s.."], map: { s: "#8E929A" }, cls: "it" });
+    stamp$1(f, { x: 0, y: 10, rows: [".s.s", "sss.", ".s..", ".s.."], map: { s: "#8E929A" }, cls: "it" });
   },
   medium: (f, t, look) => {
     crabBody(f, { front: -4, cls: "pan" }, look);
-    stamp(f, { x: 6, y: 0, rows: ["........lll.......", ".......lllll......", ".wwwwgwwwwwwgwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwgwwwwwggwwwww", ".wwwwgwwwwwggwwwww", ".dddbbbbbbbbbbbbb.", ".dddbbbbbbbbbbbbb.", ".dddbbbbbbbbbbbbb."], map: { w: "#F4F3EE", l: "#F7F6F2", g: "#D2D1C8", b: t, d: "#B45F43" } });
+    stamp$1(f, { x: 6, y: 0, rows: ["........lll.......", ".......lllll......", ".wwwwgwwwwwwgwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwgwwwwwggwwwww", ".wwwwgwwwwwggwwwww", ".dddbbbbbbbbbbbbb.", ".dddbbbbbbbbbbbbb.", ".dddbbbbbbbbbbbbb."], map: { w: "#F4F3EE", l: "#F7F6F2", g: "#D2D1C8", b: t, d: "#B45F43" } });
     f([22, 8, 7, 2], "#4A4A48", "pan");
     f([26, 10, 1, 1], "#4A4A48", "pan");
     f([24, 7, 3, 1], "#F5B731", "egg");
   },
   light: (f, t, look) => {
     crabBody(f, { front: -4 }, look);
-    stamp(f, { x: 6, y: 5, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".kkkkkkkkkkkkkkkkr"], map: { r: t, w: "#F8F6F1", k: INK } });
+    stamp$1(f, { x: 6, y: 5, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".kkkkkkkkkkkkkkkkr"], map: { r: t, w: "#F8F6F1", k: INK } });
     f([25, 1, 1, 9], "#8E929A");
-    stamp(f, { x: 26, y: 1, rows: ["wkwk", "kwkw", "wkwk"], map: { w: "#F8F6F1", k: INK }, cls: "flag" });
+    stamp$1(f, { x: 26, y: 1, rows: ["wkwk", "kwkw", "wkwk"], map: { w: "#F8F6F1", k: INK }, cls: "flag" });
   },
   explore: (f, _t, look) => {
     crabBody(f, {}, look);
-    stamp(f, { x: 5, y: 3, rows: [".kk..............kk.", ".kkk....kkkk....kkk.", "..kkkkkkkwwkkkkkkk..", "..kkkkkkkkkkkkkkkk..", ".gggggggggggggggggg."], map: { k: "#55514C", w: "#F8F6F1", g: "#F5C542" } });
+    stamp$1(f, { x: 5, y: 3, rows: [".kk..............kk.", ".kkk....kkkk....kkk.", "..kkkkkkkwwkkkkkkk..", "..kkkkkkkkkkkkkkkk..", ".gggggggggggggggggg."], map: { k: "#55514C", w: "#F8F6F1", g: "#F5C542" } });
     f([7, 11, 11, 1], INK);
     f([18, 11, 4, 3], INK);
     f([27, 6, 1, 9], "#C9CCD2", "it");
@@ -6731,7 +6717,7 @@ const COSTUMES = {
   other: (f, _t, look) => crabBody(f, {}, look),
   mate: (f, _t, look) => {
     crabBody(f, {}, look);
-    stamp(f, { x: 7, y: 3, rows: [".......ww.......", "......wwww......", "....bbbbbbbb....", "..bbbbbbbbbbbb..", ".bbbbbbbbbbbbbb.", ".bbbbbbbbbbbbbb.", "rrrrrrrrrrrrrrrr"], map: { w: "#F4F3EE", b: "#3E8E7E", r: "#2E6B5F" } });
+    stamp$1(f, { x: 7, y: 3, rows: [".......ww.......", "......wwww......", "....bbbbbbbb....", "..bbbbbbbbbbbb..", ".bbbbbbbbbbbbbb.", ".bbbbbbbbbbbbbb.", "rrrrrrrrrrrrrrrr"], map: { w: "#F4F3EE", b: "#3E8E7E", r: "#2E6B5F" } });
   }
 };
 const FACES$1 = {
@@ -8045,7 +8031,7 @@ const verbOf = (a, state, kind) => {
     return s.completed;
   return a.endReason === "aborted" ? s.aborted : s.failedNow;
 };
-function nowOf(a, at) {
+function nowOf$1(a, at) {
   const last = a.history?.at(-1);
   const state = stateOf$1(a, last);
   const kind = last ? kindOf(last.tool) : "other";
@@ -8101,7 +8087,7 @@ function deskNow(ui, a, now, ctx) {
 function nowTree(ui, a, ctx) {
   const { Box, Text } = ui;
   const s = t();
-  const now = nowOf(a, ctx.at);
+  const now = nowOf$1(a, ctx.at);
   const steps = stepsOf(a);
   const heading = h(Text, {
     bold: true
@@ -8862,7 +8848,7 @@ const EN$4 = {
   undoMeta: "the current state is saved first",
   question: (target) => `Go back to before ${target}?`,
   changed: (count) => `${plural$3(count, "file", "files")} will change`,
-  confirm: (count) => ({ label: `Restore ${plural$3(count, "file", "files")}`, hotkey: "r" }),
+  confirm: { label: "Restore files", hotkey: "r" },
   cancel: { label: "Cancel", hotkey: "c" },
   redo: "Redo",
   files: (count) => `+${plural$3(count, "file", "files")}`,
@@ -8905,7 +8891,7 @@ const TR$4 = {
   undoMeta: "şimdiki hal önce kaydedilir",
   question: (target) => `${target} öncesine dönülsün mü?`,
   changed: (count) => `${count} dosya değişecek`,
-  confirm: (count) => ({ label: `${count} dosyayı geri al`, hotkey: "g" }),
+  confirm: { label: "Dosyaları geri al", hotkey: "g" },
   cancel: { label: "Vazgeç", hotkey: "v" },
   redo: "Yinele",
   files: (count) => `+${count} dosya`,
@@ -9095,7 +9081,7 @@ function confirmText(ui, pending, opts) {
   const { Box, Text, Button } = ui;
   const more = pending.restore + pending.remove - pending.files.length;
   const said = words$3();
-  const confirm = confirmOf(pending);
+  const confirm = confirmOf();
   return h(Box, {
     flexDirection: "column",
     borderStyle: "single",
@@ -9157,7 +9143,7 @@ function rowText$1(ui, view, spec) {
   const glyph = glyphOf$1(meta);
   const facts = [ago$1(spec.opts.now - entry.at), meta.files ? words$3().files(meta.files) : "", (meta.tools ?? []).join(" ")].filter((part) => part !== "");
   return h(Box, {
-    key: `cp-row-${spec.index}`,
+    key: `cp-row-${entry.ref}`,
     flexDirection: "row",
     columnGap: 1
   }, h(Text, {
@@ -9179,7 +9165,7 @@ function rowText$1(ui, view, spec) {
     dimColor: isUndone,
     strikethrough: isUndone
   }, named.label)), h(Button, {
-    key: `cp-undo-${spec.index}`,
+    key: `cp-undo-${entry.ref}`,
     variant: "secondary",
     dimColor: view.isBusy,
     label: words$3().undo,
@@ -9212,7 +9198,7 @@ function clip$1(text, max = LABEL_MAX) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 const changedText = (pending) => words$3().changed(pending.restore + pending.remove);
-const confirmOf = (pending) => words$3().confirm(pending.restore + pending.remove);
+const confirmOf = () => words$3().confirm;
 function notesOf(pending) {
   const said = words$3();
   return [pending.commits > 0 ? said.commitsKept(pending.commits) : "", pending.isIndexMoved ? said.indexBack : "", said.ignoredKept].filter((note) => note !== "");
@@ -9242,7 +9228,7 @@ function confirmCard(ui, pending, opts) {
   const frame = { width: svgWidth$1(opts.look.columns, { ...WIDTH$2, reserve: CARD_RESERVE }), mode: opts.look.theme.mode };
   const said = words$3();
   const head = headSvg(frame, { label: said.undo, meta: said.undoMeta, lead: questionOf(pending), rest: changedText(pending) });
-  const confirm = confirmOf(pending);
+  const confirm = confirmOf();
   return h(Box, {
     flexDirection: "column",
     borderStyle: "single",
@@ -9297,7 +9283,7 @@ function timeline(ui, view, opts) {
   }, view.entries.map((entry, index) => {
     const spec = specs[index];
     const drawing = rowPicture(ui, { frame, spec, isStacked, ref: entry.ref });
-    return PressRow(ui, { box: `cp-row-${index}`, key: `cp-undo-${index}`, drawing, onPress: () => opts.actions.onUndo(entry) });
+    return PressRow(ui, { box: `cp-row-${entry.ref}`, key: `cp-undo-${entry.ref}`, drawing, onPress: () => opts.actions.onUndo(entry) });
   }));
 }
 const STATUS_LOOK = {
@@ -13063,7 +13049,7 @@ function nameOf(input) {
   const name = field === "pattern" || field === "query" ? `“${value}”` : value.split("/").filter(Boolean).at(-1) ?? value;
   return name.length > NAME_MAX ? `${name.slice(0, NAME_MAX - 1)}…` : name;
 }
-function fileOf(input) {
+function fileOf$1(input) {
   const fields = typeof input === "object" && input !== null ? input : {};
   const path = fields.file_path ?? fields.notebook_path;
   if (typeof path !== "string" || !path.startsWith("/"))
@@ -13075,7 +13061,7 @@ const toldOf = (call, lang) => ({
   why: purposeOf(call.input),
   said: plainCall(call.tool, call.input, lang),
   name: nameOf(call.input),
-  file: fileOf(call.input),
+  file: fileOf$1(call.input),
   state: stateOf(call)
 });
 const keyOf = (told) => {
@@ -13129,7 +13115,7 @@ function endOf(state) {
   return state === "stopped" ? `${MARK.stopped} ${words.stopped}` : MARK[state];
 }
 function stepOfCall(call) {
-  const file = fileOf(call.input);
+  const file = fileOf$1(call.input);
   return { kind: kindOf$1(call.tool, call.input), text: plainCall(call.tool, call.input, lang$1()), note: "", count: 1, state: stateOf(call), files: file === undefined ? [] : [file] };
 }
 function iconOf(draw, step) {
@@ -13273,6 +13259,54 @@ function wirePlainRows(on, options) {
   }).catch(($, e, next) => next(e));
 }
 
+const KEPT = 300;
+const KEY_MAX = 48;
+const ID_SHOWN = 8;
+const FILE = "modz-presses.log";
+const waiting = [];
+const nowOf = ($) => $.clock.now().catch(() => Date.now());
+const stamp = (ms) => new Date(ms).toISOString();
+async function fileOf($) {
+  const disk = diskOf($);
+  const dir = await disk.env.configDir().catch(() => {
+    return;
+  }) ?? await homeOf$1(disk).then((home) => home === undefined ? undefined : `${home}/.claude`);
+  return dir === undefined ? undefined : `${dir}/${FILE}`;
+}
+async function flush($) {
+  const path = await fileOf($);
+  if (path === undefined || waiting.length === 0)
+    return;
+  const id = (await $.session.id().catch(() => "")).slice(0, ID_SHOWN);
+  const fresh = waiting.splice(0).map((line) => `${line} #${id}`);
+  const kept = (await $.fs.read(path).catch(() => "")).split(`
+`).filter(Boolean);
+  await $.fs.write(path, `${[...kept, ...fresh].slice(-KEPT).join(`
+`)}
+`);
+}
+const quiet = ($) => (cause) => $.ui.log(`modz: the press record could not be written: ${String(cause)}`, { to: "debug" });
+const noteEngineUp = async ($) => {
+  waiting.push(`${stamp(await nowOf($))} engine up`);
+};
+function wirePressLog(on) {
+  on("ui.press", { plugin: "*" }, async ($, e, next) => {
+    const at = await nowOf($);
+    const line = (end) => {
+      waiting.push(`${stamp(at)} ${e.plugin} ${e.element.slice(0, KEY_MAX)} @${e.component} ${end}`);
+      return flush($).catch(quiet($));
+    };
+    try {
+      const pressed = await next(e);
+      line(`ok ${await nowOf($) - at}ms`);
+      return pressed;
+    } catch (cause) {
+      line(`failed: ${String(cause).slice(0, 200)}`);
+      throw cause;
+    }
+  });
+}
+
 const ANSWER_MS = 1500;
 let answered = null;
 let asked = null;
@@ -13346,7 +13380,7 @@ function viewOf(parts, frame) {
   const presence = withHosted(presenceOf(parts.market), parts.isUsageHosting);
   const rows = withUnanswered(rowsOf(parts.cards, presence, parts.layout), parts.unanswered, hubWords().noAnswer);
   const hidden = hiddenRowsOf(parts.cards, presence, parts.layout);
-  return { rows, hidden, focus: focusOf(rows), now: nowOf$1(rows, parts.now), meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, ...frame };
+  return { rows, hidden, focus: focusOf(rows), now: nowOf$2(rows, parts.now), meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, ...frame };
 }
 function plainViewOf(parts, frame) {
   const rows = rowsOf(parts.cards, withHosted(presenceOf(parts.market), parts.isUsageHosting));
@@ -13429,6 +13463,7 @@ function startHooks(on, options) {
       return;
     }));
     const started = await next(e);
+    await noteEngineUp($);
     const saved = layoutOf$1(await $.store.get(LAYOUT_KEY).catch(() => {
       return;
     }));
@@ -13560,6 +13595,7 @@ const register = (on, options) => {
   footerHooks(on);
   wireLanguageKeeper(on, options);
   wirePlainRows(on, options);
+  wirePressLog(on);
 };
 
 export { register };

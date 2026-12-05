@@ -36,8 +36,10 @@ export function clip(text: string, max = LABEL_MAX): string {
 
 export const changedText = (pending: PendingUndo): string => words().changed(pending.restore + pending.remove)
 
-// The confirm button says what it does (verb and object); Cancel holds the focus, so Enter changes nothing.
-export const confirmOf = (pending: PendingUndo): { label: string; hotkey: string } => words().confirm(pending.restore + pending.remove)
+// The confirm button says what it does (verb and object); Cancel holds the focus, so Enter changes nothing. The
+// count is in the line above, not the label: a desktop replays a press after waking only onto an unchanged label
+// (kit/press.tsx).
+export const confirmOf = (): { label: string; hotkey: string } => words().confirm
 
 // What the card says beside the files: commits left in history, the staging area, ignored files.
 export function notesOf(pending: PendingUndo): string[] {
@@ -83,7 +85,7 @@ function confirmCard(ui: Ui, pending: PendingUndo, opts: PaneOpts) {
   const frame: Frame = { width: svgWidth(opts.look.columns, { ...WIDTH, reserve: CARD_RESERVE }), mode: opts.look.theme.mode }
   const said = words()
   const head = headSvg(frame, { label: said.undo, meta: said.undoMeta, lead: questionOf(pending), rest: changedText(pending) })
-  const confirm = confirmOf(pending)
+  const confirm = confirmOf()
 
   return (
     <Box flexDirection="column" borderStyle="single" borderColor={boxColor(opts.look.theme, 'amber', 'line')} paddingX={2} paddingY={1} rowGap={1}>
@@ -127,7 +129,8 @@ function timeline(ui: Ui, view: CheckpointView, opts: PaneOpts) {
         const spec = specs[index] as RowSpec
         const drawing = rowPicture(ui, { frame, spec, isStacked, ref: entry.ref })
 
-        return PressRow(ui, { box: `cp-row-${index}`, key: `cp-undo-${index}`, drawing, onPress: () => opts.actions.onUndo(entry) })
+        // Keyed by the checkpoint, not its place: a press played again after a wake lands on the same one.
+        return PressRow(ui, { box: `cp-row-${entry.ref}`, key: `cp-undo-${entry.ref}`, drawing, onPress: () => opts.actions.onUndo(entry) })
       })}
     </Box>
   )

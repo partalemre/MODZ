@@ -75,6 +75,8 @@ export function parseIdeas(text: string, sent: Candidate[]): Idea[] | undefined 
   }
   const list = (v as { ideas?: unknown } | null)?.ideas
   if (!Array.isArray(list)) return undefined
-  const ideas = list.map(raw => ideaOf(raw, sent)).filter((i): i is Idea => i !== undefined).slice(0, MAX_IDEAS)
+  // An idea's text is its key in the pane (ideas-pane.ts), so a repeated one is dropped.
+  const ideas = list.map(raw => ideaOf(raw, sent)).filter((i): i is Idea => i !== undefined)
+    .filter((idea, k, all) => all.findIndex(one => one.text === idea.text) === k).slice(0, MAX_IDEAS)
   return ideas.length === 0 ? undefined : ideas
 }

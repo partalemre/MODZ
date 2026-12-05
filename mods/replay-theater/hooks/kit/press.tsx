@@ -17,11 +17,16 @@ type Ui = Record<string, any>
 // band across the row. A button never grows taller (measured 2026-11-05) and stacked buttons light piece by piece, so
 // a row gets one, centred; only a card with room for two whole controls per button takes a stack.
 const BLANK = '\u3164'
-const CELL_PX = 11.9
 const BUTTON_PX = 28
-// How much wider than the drawing's stated width the run and its line are: a pane may draw it a good deal wider.
-const RUN_SPAN = 2
-const LINE_SPAN = '400%'
+// The label never follows the drawing's width. A desktop that shows a held tree (the engine asleep) wakes the engine
+// on a press and plays the press again on the fresh tree only if that button's label is the same (read from the
+// app's renderer, 18.35363.2): a label counted from a width that differs between the two draws lost every such
+// press without a word. So the run is one length for every row, and the line it sits in is wide enough for it
+// whatever the row's width.
+const RUN_CELLS = 220
+const RUN = BLANK.repeat(RUN_CELLS)
+// A Box's width is in text columns (about 8.8 px each on the desktop): room for the run and the button's padding.
+const LINE_COLS = 320
 
 export type CoverOpts = { key: string; width: number; height: number; hotkey?: string; onPress: () => unknown }
 
@@ -32,14 +37,13 @@ export type CoverOpts = { key: string; width: number; height: number; hotkey?: s
 export function PressCover(ui: Ui, o: CoverOpts): RenderElement {
   const { Box, Button } = ui
   const lines = Math.max(1, Math.floor(o.height / (BUTTON_PX * 2)))
-  const label = BLANK.repeat(Math.ceil((o.width * RUN_SPAN) / CELL_PX))
   const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey }
 
   return (
     <Box position="absolute" top={0} bottom={0} left={0} right={0} flexDirection="column" justifyContent="center" overflow="hidden">
       {Array.from({ length: lines }, (_, i) => (
-        <Box key={`${o.key}~line${i}`} flexDirection="row" width={LINE_SPAN} marginLeft={-1} flexShrink={0}>
-          <Button key={i === 0 ? o.key : `${o.key}~${i}`} label={label} plain {...(i === 0 ? hotkey : {})} onPress={o.onPress} />
+        <Box key={`${o.key}~line${i}`} flexDirection="row" width={LINE_COLS} marginLeft={-1} flexShrink={0}>
+          <Button key={i === 0 ? o.key : `${o.key}~${i}`} label={RUN} plain {...(i === 0 ? hotkey : {})} onPress={o.onPress} />
         </Box>
       ))}
     </Box>

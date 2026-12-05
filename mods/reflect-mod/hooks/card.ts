@@ -65,9 +65,12 @@ function actionsRow(ui: TextUi, c: CardInput): RenderElement {
       Button({ key: `cancel:${id}`, label: says.cancel, plain: true, onPress: c.on.cancelReword }),
     ] })
   }
+  // One key and one label per target, the picked one first and primary; its file is on its row above. A desktop
+  // replays a press after waking only onto a button of that key whose label did not change (kit/press.tsx).
+  const save = (scope: Scope, isPicked: boolean) => Button({ key: `save-${scope}:${id}`, label: says.saveLabel[scope], variant: isPicked ? 'primary' : 'secondary', ...(isPicked ? { hotkey: says.saveKey } : {}), onPress: () => c.on.save(scope) })
   return Box({ flexDirection: 'row', gap: 1, flexWrap: 'wrap', alignItems: 'center', children: [
-    Button({ key: `save:${id}`, label: `${says.saveLabel[c.picked]} → ${c.paths[c.picked]}`, variant: 'primary', hotkey: says.saveKey, onPress: () => c.on.save(c.picked) }),
-    Button({ key: `other:${id}`, label: `${says.saveLabel[other(c.picked)]} → ${c.paths[other(c.picked)]}`, variant: 'secondary', onPress: () => c.on.save(other(c.picked)) }),
+    save(c.picked, true),
+    save(other(c.picked), false),
     Button({ key: `edit:${id}`, label: says.reword, plain: true, dimColor: true, hotkey: says.rewordKey, onPress: c.on.reword }),
     Button({ key: `skip:${id}`, label: says.skip, plain: true, dimColor: true, onPress: c.on.skip }),
   ] })

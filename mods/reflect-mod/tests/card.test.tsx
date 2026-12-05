@@ -42,7 +42,7 @@ test('a Turkish correction: the card shows the rule, its confidence and the word
   expect((await ui.find({ type: 'Text', text: /^Kural olarak kaydedilsin mi\?/ }))?.text).toBe('Kural olarak kaydedilsin mi?  %95 emin')
   expect((await ui.find({ type: 'Text', text: /^Söylediğin: / }))?.text).toBe(`Söylediğin: “${TR}”`)
   await ui.unmount()
-  expect(await buttons($)).toEqual(['Sadece bu proje', 'Tüm projelerin', '*Bu projeye kaydet → repo/CLAUDE.md', 'Tüm projelere kaydet → ~/.claude/CLAUDE.md', 'Yeniden yaz', 'Kaydetme'])
+  expect(await buttons($)).toEqual(['Sadece bu proje', 'Tüm projelerin', '*Bu projeye kaydet', 'Tüm projelere kaydet', 'Yeniden yaz', 'Kaydetme'])
 })
 
 for (const surface of ['terminal', 'desktop'] as const) {
@@ -50,9 +50,9 @@ for (const surface of ['terminal', 'desktop'] as const) {
     const w = world(on, { verdicts: { [TR]: PNPM_TR } })
     await start($)
     await say($, w, TR)
-    expect((await buttons($, surface)).filter(label => label.startsWith('*'))).toEqual(['*Bu projeye kaydet → repo/CLAUDE.md'])
+    expect((await buttons($, surface)).filter(label => label.startsWith('*'))).toEqual(['*Bu projeye kaydet'])
     await pressKey($, 'pick-global:', surface)
-    expect((await buttons($, surface)).filter(label => label.startsWith('*'))).toEqual(['*Tüm projelere kaydet → ~/.claude/CLAUDE.md'])
+    expect((await buttons($, surface)).filter(label => label.startsWith('*'))).toEqual(['*Tüm projelere kaydet'])
   })
 }
 
@@ -61,8 +61,8 @@ test('picking the global row moves the recommended button, and saving writes the
   await start($)
   await say($, w, TR)
   await pressKey($, 'pick-global:')
-  expect(await buttons($)).toEqual(['Sadece bu proje', 'Tüm projelerin', '*Tüm projelere kaydet → ~/.claude/CLAUDE.md', 'Bu projeye kaydet → repo/CLAUDE.md', 'Yeniden yaz', 'Kaydetme'])
-  await pressKey($, 'save:')
+  expect(await buttons($)).toEqual(['Sadece bu proje', 'Tüm projelerin', '*Tüm projelere kaydet', 'Bu projeye kaydet', 'Yeniden yaz', 'Kaydetme'])
+  await pressKey($, 'save-global:')
   expect(w.files['/home/u/.claude/CLAUDE.md']).toContain(`- ${PNPM_TR.rule}\n<!-- end claude-reflect -->`)
   expect(w.files['/repo/CLAUDE.md']).toBeUndefined()
   const ui = await mount($)
@@ -109,4 +109,21 @@ test('on a narrow desktop band both destinations stack their path the same way',
   const heights = (await ui.findAll({ type: 'Svg' })).slice(1).map(svg => svg.props.height)
   expect(heights).toEqual([54, 54])
   await ui.unmount()
+})
+
+// A desktop replays a press after waking only onto a button of that key whose label did not change
+// (kit/press.tsx): each save keeps its key and label whichever row is picked; only its weight moves.
+test('desktop: each save keeps its key and label whichever row is picked', async ($, on) => {
+  const w = world(on, { verdicts: { [TR]: PNPM_TR } })
+  await start($)
+  await say($, w, TR)
+  const saves = async () => {
+    const ui = await $.ui.mount({ plugin: 'reflect-mod', surface: 'desktop', ...BAND })
+    const found = (await ui.findAll({ type: 'Button' })).filter(b => b.key?.startsWith('save-')).map(b => [b.key?.split(':')[0], b.props.label, b.props.variant])
+    await ui.unmount()
+    return Object.fromEntries(found.map(([key, label, variant]) => [key, { label, variant }]))
+  }
+  expect(await saves()).toEqual({ 'save-project': { label: 'Bu projeye kaydet', variant: 'primary' }, 'save-global': { label: 'Tüm projelere kaydet', variant: 'secondary' } })
+  await pressKey($, 'pick-global:', 'desktop')
+  expect(await saves()).toEqual({ 'save-project': { label: 'Bu projeye kaydet', variant: 'secondary' }, 'save-global': { label: 'Tüm projelere kaydet', variant: 'primary' } })
 })

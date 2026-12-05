@@ -2720,14 +2720,13 @@ function sessionRowSvg(row, look) {
 }
 
 const BLANK = "ㅤ";
-const CELL_PX = 11.9;
 const BUTTON_PX = 28;
-const RUN_SPAN = 2;
-const LINE_SPAN = "400%";
+const RUN_CELLS = 220;
+const RUN = BLANK.repeat(RUN_CELLS);
+const LINE_COLS = 320;
 function PressCover(ui, o) {
   const { Box, Button } = ui;
   const lines = Math.max(1, Math.floor(o.height / (BUTTON_PX * 2)));
-  const label = BLANK.repeat(Math.ceil(o.width * RUN_SPAN / CELL_PX));
   const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
   return h(Box, {
     position: "absolute",
@@ -2741,12 +2740,12 @@ function PressCover(ui, o) {
   }, Array.from({ length: lines }, (_, i) => h(Box, {
     key: `${o.key}~line${i}`,
     flexDirection: "row",
-    width: LINE_SPAN,
+    width: LINE_COLS,
     marginLeft: -1,
     flexShrink: 0
   }, h(Button, {
     key: i === 0 ? o.key : `${o.key}~${i}`,
-    label,
+    label: RUN,
     plain: true,
     ...i === 0 ? hotkey : {},
     onPress: o.onPress
@@ -2824,7 +2823,7 @@ function sessionsBody(sessions, view) {
   return { head, note, rows, more: Math.max(0, sessions.rows.length - view.shown), other };
 }
 function bottomRow(ui, body, on) {
-  const { Box, Button } = ui;
+  const { Box, Button, Text } = ui;
   const w = words();
   return h(Box, {
     key: "rt-list-buttons",
@@ -2842,9 +2841,12 @@ function bottomRow(ui, body, on) {
     plain: true,
     dimColor: true,
     hotkey: "m",
-    label: `${w.more} (${body.more})`,
+    label: w.more,
     onPress: on.onMore
-  }), h(Box, {
+  }), body.more > 0 && h(Text, {
+    key: "rt-more-count",
+    dimColor: true
+  }, `(${body.more})`), h(Box, {
     flexGrow: 1
   }), h(Button, {
     key: "rt-close",

@@ -62,8 +62,8 @@ const EN = {
   clear: 'Clear',
   selected: 'selected: ',
   tools: {
-    refresh: 'Refresh', collapse: 'Collapse', showDates: 'Show dates', showSizes: 'Show sizes', up: 'Parent folder', cwd: 'Back to project',
-    hideHidden: 'Hide hidden files', showHidden: 'Show hidden files', unselect: 'Clear selection', less: 'Less', more: 'More',
+    refresh: 'Refresh', collapse: 'Collapse', sizes: 'Sizes', up: 'Parent folder', cwd: 'Back to project',
+    hidden: 'Hidden files', unselect: 'Clear selection', more: 'More',
   },
   whileFocused: 'With the tree focused:',
   shortcuts: ['refresh', 'collapse', 'size/date', 'hidden', 'parent folder', 'project', 'clear selection'],
@@ -141,8 +141,8 @@ const TR: Words = {
   clear: 'Temizle',
   selected: 'seçili: ',
   tools: {
-    refresh: 'Yenile', collapse: 'Daralt', showDates: 'Tarihleri göster', showSizes: 'Boyutları göster', up: 'Üst klasör', cwd: 'Projeye dön',
-    hideHidden: 'Gizlileri gizle', showHidden: 'Gizlileri göster', unselect: 'Seçimi kaldır', less: 'Daha az', more: 'Daha fazla',
+    refresh: 'Yenile', collapse: 'Daralt', sizes: 'Boyutlar', up: 'Üst klasör', cwd: 'Projeye dön',
+    hidden: 'Gizli dosyalar', unselect: 'Seçimi kaldır', more: 'Daha fazla',
   },
   whileFocused: 'Ağaç seçiliyken:',
   shortcuts: ['yenile', 'daralt', 'boyut/tarih', 'gizliler', 'üst klasör', 'proje', 'seçimi kaldır'],

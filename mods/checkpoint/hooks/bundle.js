@@ -264,7 +264,7 @@ const EN = {
   undoMeta: "the current state is saved first",
   question: (target) => `Go back to before ${target}?`,
   changed: (count) => `${plural(count, "file", "files")} will change`,
-  confirm: (count) => ({ label: `Restore ${plural(count, "file", "files")}`, hotkey: "r" }),
+  confirm: { label: "Restore files", hotkey: "r" },
   cancel: { label: "Cancel", hotkey: "c" },
   redo: "Redo",
   files: (count) => `+${plural(count, "file", "files")}`,
@@ -307,7 +307,7 @@ const TR = {
   undoMeta: "şimdiki hal önce kaydedilir",
   question: (target) => `${target} öncesine dönülsün mü?`,
   changed: (count) => `${count} dosya değişecek`,
-  confirm: (count) => ({ label: `${count} dosyayı geri al`, hotkey: "g" }),
+  confirm: { label: "Dosyaları geri al", hotkey: "g" },
   cancel: { label: "Vazgeç", hotkey: "v" },
   redo: "Yinele",
   files: (count) => `+${count} dosya`,
@@ -527,14 +527,13 @@ function paneMotion() {
 }
 
 const BLANK = "ㅤ";
-const CELL_PX = 11.9;
 const BUTTON_PX = 28;
-const RUN_SPAN = 2;
-const LINE_SPAN = "400%";
+const RUN_CELLS = 220;
+const RUN = BLANK.repeat(RUN_CELLS);
+const LINE_COLS = 320;
 function PressCover(ui, o) {
   const { Box, Button } = ui;
   const lines = Math.max(1, Math.floor(o.height / (BUTTON_PX * 2)));
-  const label = BLANK.repeat(Math.ceil(o.width * RUN_SPAN / CELL_PX));
   const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
   return h(Box, {
     position: "absolute",
@@ -548,12 +547,12 @@ function PressCover(ui, o) {
   }, Array.from({ length: lines }, (_, i) => h(Box, {
     key: `${o.key}~line${i}`,
     flexDirection: "row",
-    width: LINE_SPAN,
+    width: LINE_COLS,
     marginLeft: -1,
     flexShrink: 0
   }, h(Button, {
     key: i === 0 ? o.key : `${o.key}~${i}`,
-    label,
+    label: RUN,
     plain: true,
     ...i === 0 ? hotkey : {},
     onPress: o.onPress
@@ -936,7 +935,7 @@ function confirmText(ui, pending, opts) {
   const { Box, Text, Button } = ui;
   const more = pending.restore + pending.remove - pending.files.length;
   const said = words();
-  const confirm = confirmOf(pending);
+  const confirm = confirmOf();
   return h(Box, {
     flexDirection: "column",
     borderStyle: "single",
@@ -998,7 +997,7 @@ function rowText(ui, view, spec) {
   const glyph = glyphOf(meta);
   const facts = [ago(spec.opts.now - entry.at), meta.files ? words().files(meta.files) : "", (meta.tools ?? []).join(" ")].filter((part) => part !== "");
   return h(Box, {
-    key: `cp-row-${spec.index}`,
+    key: `cp-row-${entry.ref}`,
     flexDirection: "row",
     columnGap: 1
   }, h(Text, {
@@ -1020,7 +1019,7 @@ function rowText(ui, view, spec) {
     dimColor: isUndone,
     strikethrough: isUndone
   }, named.label)), h(Button, {
-    key: `cp-undo-${spec.index}`,
+    key: `cp-undo-${entry.ref}`,
     variant: "secondary",
     dimColor: view.isBusy,
     label: words().undo,
@@ -1053,7 +1052,7 @@ function clip(text, max = LABEL_MAX) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 const changedText = (pending) => words().changed(pending.restore + pending.remove);
-const confirmOf = (pending) => words().confirm(pending.restore + pending.remove);
+const confirmOf = () => words().confirm;
 function notesOf(pending) {
   const said = words();
   return [pending.commits > 0 ? said.commitsKept(pending.commits) : "", pending.isIndexMoved ? said.indexBack : "", said.ignoredKept].filter((note) => note !== "");
@@ -1083,7 +1082,7 @@ function confirmCard(ui, pending, opts) {
   const frame = { width: svgWidth(opts.look.columns, { ...WIDTH, reserve: CARD_RESERVE }), mode: opts.look.theme.mode };
   const said = words();
   const head = headSvg(frame, { label: said.undo, meta: said.undoMeta, lead: questionOf(pending), rest: changedText(pending) });
-  const confirm = confirmOf(pending);
+  const confirm = confirmOf();
   return h(Box, {
     flexDirection: "column",
     borderStyle: "single",
@@ -1138,7 +1137,7 @@ function timeline(ui, view, opts) {
   }, view.entries.map((entry, index) => {
     const spec = specs[index];
     const drawing = rowPicture(ui, { frame, spec, isStacked, ref: entry.ref });
-    return PressRow(ui, { box: `cp-row-${index}`, key: `cp-undo-${index}`, drawing, onPress: () => opts.actions.onUndo(entry) });
+    return PressRow(ui, { box: `cp-row-${entry.ref}`, key: `cp-undo-${entry.ref}`, drawing, onPress: () => opts.actions.onUndo(entry) });
   }));
 }
 const STATUS_LOOK = {

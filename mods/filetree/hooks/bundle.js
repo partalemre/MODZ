@@ -197,14 +197,11 @@ const EN$1 = {
   tools: {
     refresh: "Refresh",
     collapse: "Collapse",
-    showDates: "Show dates",
-    showSizes: "Show sizes",
+    sizes: "Sizes",
     up: "Parent folder",
     cwd: "Back to project",
-    hideHidden: "Hide hidden files",
-    showHidden: "Show hidden files",
+    hidden: "Hidden files",
     unselect: "Clear selection",
-    less: "Less",
     more: "More"
   },
   whileFocused: "With the tree focused:",
@@ -281,14 +278,11 @@ const TR$1 = {
   tools: {
     refresh: "Yenile",
     collapse: "Daralt",
-    showDates: "Tarihleri göster",
-    showSizes: "Boyutları göster",
+    sizes: "Boyutlar",
     up: "Üst klasör",
     cwd: "Projeye dön",
-    hideHidden: "Gizlileri gizle",
-    showHidden: "Gizlileri göster",
+    hidden: "Gizli dosyalar",
     unselect: "Seçimi kaldır",
-    less: "Daha az",
     more: "Daha fazla"
   },
   whileFocused: "Ağaç seçiliyken:",
@@ -3557,19 +3551,11 @@ function desktopRow(ctx, r) {
 
 const TOOL_KEYS = { r: "refresh", c: "collapse", s: "size", u: "up", p: "cwd", ".": "hidden", x: "unselect" };
 const MORE_KEYS = ["size", "hidden", "up", "cwd", "unselect"];
-function toolLabels(t) {
+function toolLabels() {
   const { tools } = words();
-  return {
-    refresh: tools.refresh,
-    collapse: tools.collapse,
-    size: t.showSize ? tools.showDates : tools.showSizes,
-    up: tools.up,
-    cwd: tools.cwd,
-    hidden: t.showHidden ? tools.hideHidden : tools.showHidden,
-    unselect: tools.unselect,
-    more: t.showTools ? tools.less : tools.more
-  };
+  return { refresh: tools.refresh, collapse: tools.collapse, size: tools.sizes, up: tools.up, cwd: tools.cwd, hidden: tools.hidden, unselect: tools.unselect, more: tools.more };
 }
+const isOnOf = (t) => ({ size: t.showSize, hidden: t.showHidden, more: t.showTools });
 const SHORTCUT_KEYS = ["r", "c", "s", ".", "u", "p", "x"];
 const shortcuts = () => SHORTCUT_KEYS.map((key, i) => [key, words().shortcuts[i] ?? ""]);
 function drawFind(ui, bar) {
@@ -3602,7 +3588,7 @@ function drawFind(ui, bar) {
 function drawActions(ui, bar) {
   const { Box, Button } = ui;
   const { t, act } = bar;
-  const labels = toolLabels(t);
+  const labels = toolLabels();
   return h(Box, {
     flexDirection: "row",
     flexShrink: 0,
@@ -3623,7 +3609,7 @@ function drawActions(ui, bar) {
   }), h(Button, {
     key: "more",
     plain: true,
-    dimColor: !t.showTools,
+    dimColor: !isOnOf(t).more,
     label: labels.more,
     onPress: act.more
   }));
@@ -3633,7 +3619,8 @@ function drawMore(ui, bar) {
   const { t, act } = bar;
   if (!t.showTools)
     return null;
-  const labels = toolLabels(t);
+  const labels = toolLabels();
+  const isOn = isOnOf(t);
   const w = words();
   const more = MORE_KEYS.filter((k) => k !== "unselect" || t.selected);
   return h(Box, {
@@ -3646,7 +3633,7 @@ function drawMore(ui, bar) {
   }, more.map((k) => h(Button, {
     key: k,
     plain: true,
-    dimColor: true,
+    dimColor: isOn[k] !== true,
     label: labels[k],
     onPress: act[k]
   }))), h(Box, {

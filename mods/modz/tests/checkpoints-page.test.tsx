@@ -46,7 +46,7 @@ for (const surface of ['desktop', 'terminal'] as const) {
     // checkpoint's own words, in the person's language (Turkish in this world).
     expect(JSON.stringify(await ui.drawn())).toContain('Geri dönüş noktaları')
 
-    await ui.press({ key: 'cp-undo-0' })
+    await ui.press({ key: `cp-undo-${REF}` })
     const acts = JSON.parse((await $.command.run({ command: 'cp-acts', args: '' })).text)
     expect(acts).toEqual([{ page: 'checkpoints', action: 'undo', arg: REF, at: expect.any(Number) }])
   })

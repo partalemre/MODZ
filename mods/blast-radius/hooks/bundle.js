@@ -521,7 +521,7 @@ function action(report) {
   if (report.count === 0)
     return { label: "Yine de çalıştır", hotkey: "c" };
   if (report.kind === "files")
-    return { label: `${report.count} dosyayı sil`, hotkey: "s" };
+    return { label: "Dosyaları sil", hotkey: "s" };
   if (report.kind === "changes")
     return { label: "Değişiklikleri sil", hotkey: "s" };
   if (report.kind === "commits" && report.where?.includes("/"))

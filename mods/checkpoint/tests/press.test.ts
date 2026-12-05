@@ -25,6 +25,6 @@ test('a pane redraw keeps every button’s press handle', async ($: any, on: any
 
   expect(Object.keys(before).length).toBeGreaterThan(0)
   expect(handlesOf(await pane.drawn())).toEqual(before)
-  await pane.press({ key: 'cp-undo-0' })
+  await pane.press({ key: 'cp-undo-refs/checkpoints/s/1' })
   expect(await pane.find({ key: 'cp-confirm' })).toBeDefined()
 })

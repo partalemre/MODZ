@@ -2,9 +2,10 @@ import type { AgentRun, CrabMood } from '../types'
 import { fmtCost, fmtTokens } from './format'
 import { t } from './i18n'
 import { lookOf } from './identity'
+import { PressCover } from './kit/press'
 import { FIVE_HOUR, runwayOf, SEVEN_DAY, whenText } from './runway'
 import type { Runway } from './runway'
-import { CHIP_H, chipCells } from './strip-chips'
+import { CHIP_H } from './strip-chips'
 import type { Chip } from './strip-chips'
 import { drawingOf, fitRow } from './strip-fit'
 import type { Slot } from './strip-fit'
@@ -216,22 +217,18 @@ function stripText(facts: Facts): string {
     .join(' · ')
 }
 
-// A blank that a button paints as nothing at any weight (kit/press.tsx).
-const BLANK = '\u3164'
-
-// A chip and the native button centred over it, a little narrower: the app's own rounded hover is the chip's
-// only surface, so it has nothing to be out of line with.
+// A chip and its press: the kit's cover over the whole chip, so every point of it lights and takes the click. The
+// cover's label is one fixed run (kit/press.tsx): a button counted from the chip's width would change with live
+// numbers, and a desktop that wakes a sleeping engine plays a press again only on a button with the same label.
 function chipPress(ui: Ui, slot: Slot, maxW: number) {
-  const { Box, Button, Svg } = ui
+  const { Box, Svg } = ui
   const drawing = drawingOf(slot, maxW)
   const { id } = slot.chip
 
   return (
     <Box key={`savvy-chip-${id}`} flexShrink={0} alignSelf="flex-start">
       <Svg key={`savvy-chip-pic-${id}`} source={drawing.source} alt={drawing.alt} width={drawing.width} height={CHIP_H} />
-      <Box position="absolute" top={0} bottom={0} left={0} right={0} flexDirection="row" alignItems="center" justifyContent="center">
-        <Button key={`savvy-chip-press-${id}`} label={BLANK.repeat(chipCells(drawing.width))} plain onPress={slot.press} />
-      </Box>
+      {PressCover(ui, { key: `savvy-chip-press-${id}`, width: drawing.width, height: CHIP_H, onPress: slot.press })}
     </Box>
   )
 }

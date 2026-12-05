@@ -34,7 +34,9 @@ function meterView(look: Look, meters: readonly Meter[]) {
 export type Usage = { meters: readonly Meter[]; canCompact: boolean; compact: () => void }
 
 // The band above the prompt: the meters, and a Compact button that becomes the main
-// action, with a word on why, once the context is full enough to be worth it.
+// action, with a word on why, once the context is full enough to be worth it. Its label stays
+// one word: a desktop replays a press after waking only onto an unchanged label (kit/press.tsx),
+// and the context moves between draws; the nudge is the variant and the warning beside it.
 export function usageBand(look: Look, { meters, canCompact, compact }: Usage) {
   const { Box, Text, Button } = look.ui
   const { palette } = look.skin
@@ -52,7 +54,7 @@ export function usageBand(look: Look, { meters, canCompact, compact }: Usage) {
         // is the only way in where the terminal reports no clicks. `plain` shows it: `0: Compact`.
         <Button
           key="compact"
-          label={isNudge ? say().compactNow : say().compact}
+          label={say().compact}
           hotkey={COMPACT_HOTKEY}
           plain
           {...(isNudge ? { variant: 'primary' as const } : { dimColor: true })}

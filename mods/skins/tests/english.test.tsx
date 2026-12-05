@@ -13,8 +13,12 @@ const PANE_PROPS = { title: 'Look', isFocused: true, bodyColumns: 80, placement:
 
 const pane = (surface: Surface, requestId: string) => ({ ...SITE, surface, component: 'Pane', requestId, props: PANE_PROPS }) as const
 
+// Full enough for the band to nudge to compact; HALF_PERCENT is not.
+const FULL_PERCENT = 85
+const HALF_PERCENT = 40
+
 // A session with MODZ_LANG unset, the store kept in memory and the hub row's writes recorded.
-async function english($: Engine, on: On, surface: Surface) {
+async function english($: Engine, on: On, surface: Surface, contextPercent = FULL_PERCENT) {
   const world = { toasts: [] as string[], opened: [] as { id: string; title?: string }[], cards: [] as unknown[] }
   const store: Record<string, unknown> = {}
   mock.clock(on, { now: 10_000 })
@@ -39,7 +43,7 @@ async function english($: Engine, on: On, surface: Surface) {
     return { value: { isPlaced: true } }
   })
   on('ui.render', () => ({ type: 'Text', props: {}, children: ['stock row'] }))
-  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200000, percent: 85 }, rateLimits: [{ kind: 'five_hour', percentUsed: 18 }] } }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: { window: 200000, percent: contextPercent }, rateLimits: [{ kind: 'five_hour', percentUsed: 18 }] } }))
   on('session.start', () => ({ cwd: '/work' }))
   on('command.register', () => ({ value: { command: 'skin' } }))
   on('tool.register', () => ({ value: { tool: 'mcp__skins__design' } }))
@@ -94,7 +98,7 @@ for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...SITE, surface, component: 'AbovePrompt', requestId: 'band', props })
 
     expect(await ui.find({ type: 'Text', text: 'Chat memory 85% full' })).toBeDefined()
-    expect(await labelOf(ui, 'compact')).toBe('Summarize now')
+    expect(await labelOf(ui, 'compact')).toBe('Summarize')
     expect(JSON.stringify(await ui.drawn())).toContain('5h')
     expect(JSON.stringify(await ui.drawn())).not.toMatch(TURKISH_ONLY)
   })
@@ -133,3 +137,19 @@ test('/skin answers and the hub row read in English', async ($, on) => {
   expect(world.toasts.at(-1)).toBe('this folder keeps its own look')
   expect(world.cards.at(-1)).toMatchObject({ detail: 'tidemark · dark' })
 })
+
+// A desktop replays a press after waking only onto a button whose label did not change (kit/press.tsx), and the
+// context moves between draws: Compact says one word at any fill, the nudge is its variant and the warning beside it.
+for (const contextPercent of [HALF_PERCENT, FULL_PERCENT]) {
+  test(`desktop: Compact keeps its label with the context ${contextPercent}% full`, async ($, on) => {
+    await english($, on, 'desktop', contextPercent)
+    await skin($, 'band on')
+    const props = { hasSurvey: false, isWorking: false, maxRows: 4, bodyColumns: 100, scroll: { offset: 0, bodyRows: 4 }, view: {} }
+    const ui = await $.ui.mount({ ...SITE, surface: 'desktop', component: 'AbovePrompt', requestId: 'band', props })
+    const isNudge = contextPercent === FULL_PERCENT
+
+    expect(await labelOf(ui, 'compact')).toBe('Summarize')
+    expect(String(((await ui.find({ key: 'compact' })) as { props?: { variant?: unknown } } | undefined)?.props?.variant)).toBe(isNudge ? 'primary' : 'undefined')
+    expect(Boolean(await ui.find({ type: 'Text', text: `Chat memory ${contextPercent}% full` }))).toBe(isNudge)
+  })
+}

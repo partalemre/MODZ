@@ -10,12 +10,13 @@ export type PaneWords = { title: string; hint: string }
 // "1 mod" / "3 mods": English counts take an s, Turkish ones never do.
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
-// Beside the shut upkeep fold: what it holds, by name, so the label says more than a count. Two names fit a narrow pane.
+// Beside the shut upkeep fold: what it holds, by name, so the label says more than a count. Two names, then how many
+// more, fit beside the label in a narrow pane.
 const FOLDED_NAMES = 2
-const foldedLine = (titles: string[], more: (n: number) => string): string => {
+const foldedLine = (titles: string[]): string => {
   const rest = titles.length - FOLDED_NAMES
 
-  return `▸ ${titles.slice(0, FOLDED_NAMES).join(' · ')}${rest > 0 ? ` ${more(rest)}` : ''}`
+  return `▸ ${titles.slice(0, FOLDED_NAMES).join(' · ')}${rest > 0 ? ` +${rest}` : ''}`
 }
 
 const PANES = {
@@ -69,7 +70,7 @@ const HUB = {
     idleLine: 'Agents, tests and plans show here when they move.',
     now: 'Now',
     attention: 'Needs you',
-    folded: (titles: string[]) => foldedLine(titles, n => `+${n} more`),
+    folded: (titles: string[]) => foldedLine(titles),
     open: 'Open',
     openPane: (title: string) => `Open ${title}`,
     unreadable: 'the mod list could not be read',
@@ -109,7 +110,7 @@ const HUB = {
     idleLine: 'Ajan, test ya da plan hareketlenince burada görünür.',
     now: 'Şu an',
     attention: 'Seni bekleyenler',
-    folded: (titles: string[]) => foldedLine(titles, n => `+${n} tane daha`),
+    folded: (titles: string[]) => foldedLine(titles),
     open: 'Aç',
     openPane: (title: string) => `${title} panelini aç`,
     unreadable: 'mod listesi okunamadı',

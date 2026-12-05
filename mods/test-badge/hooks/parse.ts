@@ -58,14 +58,21 @@ const phpunit: Extract = text => {
 }
 
 // A runner that found nothing to run: pytest "no tests ran in 0.01s", unittest "NO TESTS RAN", jest "No tests found",
-// go test where every package says "[no test files]". go test otherwise counts packages, not tests: no count is read.
+// bun "error: 0 test files matching", go test where every package says "[no test files]" or "[no tests to run]".
+// go test otherwise counts packages, not tests: no count is read.
 const noneRan: Extract = text => {
-  const isGoEmpty = /^\?\s+\S+\s+\[no test files\]/m.test(text) && !/^(ok|FAIL)\s/m.test(text)
+  const goLines = text.split('\n').filter(line => /^(ok|FAIL|\?)\s+\S+/.test(line))
+  const isGoEmpty = goLines.length > 0 && goLines.every(line => /\[no test files\]|\[no tests to run\]/.test(line))
 
-  const said = /\bno tests ran\b|^No tests found|^No test files found|^No tests executed/im.test(text)
+  const said = /\bno tests ran\b|^No tests found|^No test files found|^No tests executed|^error: 0 test files matching/im.test(text)
 
   return isGoEmpty || said ? { passed: 0, failed: 0 } : null
 }
+
+// Beside "nothing ran", a failing run that went wrong: pytest's own crash (INTERNALERROR, exit 3) or a usage error or
+// missing path (ERROR:, exit 4), a startup Error:, or a path or filter that matched nothing (jest Pattern, vitest
+// filter, dart -n). Those are failures to fix, not an empty suite.
+const WENT_WRONG = /^(INTERNALERROR>|ERROR\b|Error:|Pattern: \S.* - 0 matches|filter:\s|No tests match\b)/m
 
 // flutter test / dart test: the last "00:03 +41 -1:" progress line holds the totals.
 const dart: Extract = text => {
@@ -139,8 +146,10 @@ export function parseTests(output: string, exitCode: number, ctx: ParseContext):
   const tail = tailOf(text, status === 'fail', failures)
   if (counts === null) return { status, passed: null, total: null, errors: null, failures, tail }
   // Zero tests is its own state (ranNone), not a failure to fix: some runners exit non-zero for it. A failing exit
-  // stays a failure unless the output itself says nothing ran ("0 examples, 0 failures, 1 error occurred …").
-  const isNone = counts.passed === 0 && counts.failed === 0 && failures.length === 0 && (exitCode === 0 || noneRan(text) !== null)
+  // stays a failure unless the output itself says nothing ran and nothing went wrong ("0 examples, 0 failures, 1 error
+  // occurred …", a pytest INTERNALERROR, a mistyped test path).
+  const isSaidNone = noneRan(text) !== null && !WENT_WRONG.test(text)
+  const isNone = counts.passed === 0 && counts.failed === 0 && failures.length === 0 && (exitCode === 0 || isSaidNone)
   if (isNone) return { status: 'pass', passed: 0, total: 0, errors: null, failures, tail: [] }
 
   return { status, passed: counts.passed, total: counts.passed + counts.failed, errors: null, failures, tail }

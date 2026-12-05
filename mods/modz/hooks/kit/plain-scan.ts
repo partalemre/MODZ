@@ -25,8 +25,10 @@ const GIT_VALUES = new Set(['-C', '-c'])
 export const base = (path: string): string => path.split('/').filter(Boolean).at(-1) ?? path
 export const isFlag = (word: string): boolean => word.startsWith('-')
 
-// A here-document's body is the script's text, not part of the command line.
-const withoutHeredocs = (command: string): string => command.replace(/\\\n/g, ' ').replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2(?=\s|$)/g, '<<')
+// A here-document's body is the script's text, not part of the command line; the rest of its first line is
+// (`cat <<EOF > a.txt` writes a.txt).
+const withoutHeredocs = (command: string): string =>
+  command.replace(/\\\n/g, ' ').replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n(?:[\s\S]*?\n)?\s*\2(?=\s|$)/g, '<< $3')
 
 // `groups` holds each open bracket: kept for one that keeps its text one word (`$(…)`, `${…}`, `<(…)`, `f() {…}`),
 // not for a bare `(…)` or `{ …; }` group, whose steps are steps of the line. `quote` is the quote a `$(` opened inside
@@ -125,19 +127,23 @@ export const hostOf = (args: string[]): string => /^[a-z]+:\/\/([^/?#]+)/i.exec(
 function splitRedirects(words: string[]): { kept: string[]; out: string } {
   const kept: string[] = []
   let out = ''
+  let input = ''
   for (let i = 0; i < words.length; i += 1) {
     const word = words[i] ?? ''
     const match = /^\d?>>?(.*)$/.exec(word)
     if (match === null || word.includes('>&')) {
       // `<(curl …)` is not a redirection but a word: the output of the command inside. A bare `<` takes the file
-      // after it (`xargs rm < list` reads list; it does not delete it).
-      if (/^\d?<$/.test(word)) i += 1
+      // after it, which the command reads as if named (`bash < x.sh` runs x.sh).
+      if (/^\d?<$/.test(word)) input = words[(i += 1)] ?? ''
       else if (!/^\d?[<>](?!\()/.test(word)) kept.push(word)
       continue
     }
     const target = match[1] || words[(i += 1)] || ''
     if (target !== '' && !target.startsWith('/dev/') && !target.startsWith('&')) out = target
   }
+  // xargs acts on the names it reads (`xargs rm < list` does not delete list).
+  const isXargs = kept.some(word => base(word) === 'xargs')
+  if (input !== '' && !input.startsWith('/dev/') && !isXargs) kept.push(input)
 
   return { kept, out }
 }

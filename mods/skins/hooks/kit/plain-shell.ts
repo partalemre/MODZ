@@ -2,7 +2,7 @@
 // (`a && b; c | d`), each step is looked up by its command's name, and the first few are joined. Rules only: no
 // model, no process; an unknown command is named as it is rather than guessed at.
 import type { Lang } from './lang'
-import { commandKind, isSilent, leadsOf } from './plain-kind'
+import { isSilent, leadsOf, weightiestOf } from './plain-kind'
 import { base, dropOptions, hostOf, isFlag, stepsOf } from './plain-scan'
 import type { Call } from './plain-scan'
 import { SHELL, specialOf } from './plain-special'
@@ -104,12 +104,12 @@ export function plainShell(command: string, lang: Lang): string {
   const said = leads.map(call => callSay(call, lang) ?? '')
   const unique = said.filter((text, i) => text !== '' && said.indexOf(text) === i)
   if (unique.length === 0) return say(steps.some(pipe => pipe.some(c => /^cd\b/.test(c))) ? (COMMANDS.cd as Entry) : SHELL.any, lang)
-  // A delete or a downloaded script further on is never left inside "+n more": it takes the last place shown.
-  const isWeighty = (call: Call): boolean => call.fetched !== undefined || commandKind(call) === 'delete'
-  const deletes = said.filter((text, i) => text !== '' && isWeighty(leads[i] as Call))
+  // A delete, a downloaded script, a forced push or a publish further on is never left inside "+n more": the
+  // weightiest takes the last place shown.
+  const weightiest = weightiestOf(leads)
+  const heavy = weightiest === undefined ? '' : said[leads.indexOf(weightiest)] ?? ''
   const first = unique.slice(0, STEPS_SHOWN)
-  const hidden = first.some(text => deletes.includes(text)) ? undefined : deletes[0]
-  const picked = hidden === undefined || first.length < STEPS_SHOWN ? first : [...first.slice(0, -1), hidden]
+  const picked = heavy === '' || first.includes(heavy) ? first : [...first.slice(0, -1), heavy]
   const shown = picked.map((text, i) => (i === 0 ? text : lowerFirst(text, lang)))
   const more = unique.length - shown.length
 

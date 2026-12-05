@@ -122,13 +122,29 @@ export function leadsOf(command: string, depth = 0): Call[] {
   return hasWork ? leads.filter(call => !isWait(call)) : leads
 }
 
+// How much a step must be told, whatever its place in the line: a delete, then running a downloaded script, a
+// forced push (it overwrites the shared copy) and a publish; 0 for any other step.
+function urgencyOf(call: Call): number {
+  if (commandKind(call) === 'delete') return 4
+  if (call.fetched !== undefined) return 3
+  if (specialOf(call)?.say === 'forcePush') return 2
+
+  return INSTALLERS.has(base(call.name)) && call.args.includes('publish') ? 1 : 0
+}
+
+/** The step of a line that is never left inside "+n more": the most urgent, the first of equals; none for a line without one. */
+export function weightiestOf(leads: Call[]): Call | undefined {
+  return leads.reduce<Call | undefined>((top, call) => (urgencyOf(call) > (top === undefined ? 0 : urgencyOf(top)) ? call : top), undefined)
+}
+
 function shellKind(command: string): Kind {
   // `cd x && sed -n …`: moving folders is no work of its own, so it never outweighs the look after it.
   const leads = leadsOf(command)
   const kinds = leads.filter(call => !isSilent(call)).map(commandKind)
   if (kinds.length === 0) return leads.length > 0 ? 'read' : 'run'
-  // Running a downloaded script outweighs all but a delete, though its kind is a plain `run`.
-  if (leads.some(call => call.fetched !== undefined) && !kinds.includes('delete')) return 'run'
+  // The step the sentence must name gives the kind, so the picture says what the words do.
+  const weightiest = weightiestOf(leads)
+  if (weightiest !== undefined) return commandKind(weightiest)
 
   return kinds.reduce<Kind>((top, kind) => (WEIGHT.indexOf(kind) > WEIGHT.indexOf(top) ? kind : top), kinds[0] ?? 'run')
 }

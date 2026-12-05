@@ -3588,7 +3588,7 @@ const XARGS_VALUES = new Set(["-I", "-n", "-P", "-L", "-s", "-d", "-E"]);
 const GIT_VALUES = new Set(["-C", "-c"]);
 const base = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
 const isFlag = (word) => word.startsWith("-");
-const withoutHeredocs = (command) => command.replace(/\\\n/g, " ").replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2(?=\s|$)/g, "<<");
+const withoutHeredocs = (command) => command.replace(/\\\n/g, " ").replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n(?:[\s\S]*?\n)?\s*\2(?=\s|$)/g, "<< $3");
 const isEscaped = (line, i) => {
   let count = 0;
   while (line[i - 1 - count] === "\\")
@@ -3672,12 +3672,13 @@ const hostOf = (args) => /^[a-z]+:\/\/([^/?#]+)/i.exec(args.find((arg) => arg.in
 function splitRedirects(words) {
   const kept = [];
   let out = "";
+  let input = "";
   for (let i = 0;i < words.length; i += 1) {
     const word = words[i] ?? "";
     const match = /^\d?>>?(.*)$/.exec(word);
     if (match === null || word.includes(">&")) {
       if (/^\d?<$/.test(word))
-        i += 1;
+        input = words[i += 1] ?? "";
       else if (!/^\d?[<>](?!\()/.test(word))
         kept.push(word);
       continue;
@@ -3686,6 +3687,9 @@ function splitRedirects(words) {
     if (target !== "" && !target.startsWith("/dev/") && !target.startsWith("&"))
       out = target;
   }
+  const isXargs = kept.some((word) => base(word) === "xargs");
+  if (input !== "" && !input.startsWith("/dev/") && !isXargs)
+    kept.push(input);
   return { kept, out };
 }
 const GLUE = new Set(["", "!", "if", "then", "else", "elif", "do", "while", "until"]);
@@ -4080,13 +4084,26 @@ function leadsOf(command, depth = 0) {
   const hasWork = leads.some((call) => !isWait(call) && !isSilent(call));
   return hasWork ? leads.filter((call) => !isWait(call)) : leads;
 }
+function urgencyOf(call) {
+  if (commandKind(call) === "delete")
+    return 4;
+  if (call.fetched !== undefined)
+    return 3;
+  if (specialOf(call)?.say === "forcePush")
+    return 2;
+  return INSTALLERS.has(base(call.name)) && call.args.includes("publish") ? 1 : 0;
+}
+function weightiestOf(leads) {
+  return leads.reduce((top, call) => urgencyOf(call) > (top === undefined ? 0 : urgencyOf(top)) ? call : top, undefined);
+}
 function shellKind(command) {
   const leads = leadsOf(command);
   const kinds = leads.filter((call) => !isSilent(call)).map(commandKind);
   if (kinds.length === 0)
     return leads.length > 0 ? "read" : "run";
-  if (leads.some((call) => call.fetched !== undefined) && !kinds.includes("delete"))
-    return "run";
+  const weightiest = weightiestOf(leads);
+  if (weightiest !== undefined)
+    return commandKind(weightiest);
   return kinds.reduce((top, kind) => WEIGHT.indexOf(kind) > WEIGHT.indexOf(top) ? kind : top, kinds[0] ?? "run");
 }
 function serviceKind(tool) {
@@ -4195,11 +4212,10 @@ function plainShell(command, lang) {
   const unique = said.filter((text, i) => text !== "" && said.indexOf(text) === i);
   if (unique.length === 0)
     return say(steps.some((pipe) => pipe.some((c) => /^cd\b/.test(c))) ? COMMANDS$1.cd : SHELL.any, lang);
-  const isWeighty = (call) => call.fetched !== undefined || commandKind(call) === "delete";
-  const deletes = said.filter((text, i) => text !== "" && isWeighty(leads[i]));
+  const weightiest = weightiestOf(leads);
+  const heavy = weightiest === undefined ? "" : said[leads.indexOf(weightiest)] ?? "";
   const first = unique.slice(0, STEPS_SHOWN$2);
-  const hidden = first.some((text) => deletes.includes(text)) ? undefined : deletes[0];
-  const picked = hidden === undefined || first.length < STEPS_SHOWN$2 ? first : [...first.slice(0, -1), hidden];
+  const picked = heavy === "" || first.includes(heavy) ? first : [...first.slice(0, -1), heavy];
   const shown = picked.map((text, i) => i === 0 ? text : lowerFirst(text, lang));
   const more = unique.length - shown.length;
   return shown.join(textOf$1(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
@@ -4892,13 +4908,14 @@ const spentOf = (d, crew) => {
     return "";
   const sum = totals(whose, d.at);
   const isPricedSum = whose.some((a) => isPriced(a.model));
-  const least = (text) => whose.some((a) => !isPriced(a.model) && a.tokens > 0) ? s.atLeast(text) : text;
+  const isLeast = whose.some((a) => !isPriced(a.model) && a.tokens > 0);
+  const hedged = (text) => isLeast ? s.atLeast(text) : `≈${text}`;
   const share = isPricedSum ? shareOf(sum.cost, d.limit) : null;
   const parts = [
     `${s.time.toLocaleLowerCase()} ${fmtTime(sum.time)}`,
-    isPricedSum ? `${s.cost.toLocaleLowerCase()} ${least(`≈${fmtCost(sum.cost)}`)}` : "",
+    isPricedSum ? `${s.cost.toLocaleLowerCase()} ${hedged(fmtCost(sum.cost))}` : "",
     `${fmtTokens(sum.tokens)} ${s.tokensWord}`,
-    share === null ? "" : s.shareUsed(least(`≈${s.pct(shareNumber(share))}`))
+    share === null ? "" : s.shareUsed(hedged(s.pct(shareNumber(share))))
   ];
   return `${s.spentBy(crew.length > 0)}: ${parts.filter(Boolean).join(" · ")}`;
 };

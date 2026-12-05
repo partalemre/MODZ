@@ -2,10 +2,11 @@
 // follows ("Dosyaların içinde “login” arıyor"), worked out from the call's own name and input by rules. No model
 // is asked and nothing is run, so it costs no tokens and can be drawn on every row. The language is passed in.
 import type { Lang } from './lang'
-import { commandKind, kindOf } from './plain-kind'
+import { commandKind, kindOf, leadsOf } from './plain-kind'
 import type { Kind } from './plain-kind'
-import { callSay, leadsOf, plainShell } from './plain-shell'
-import { COMMANDS, FAMILIES, SHELL, fill, own, textOf } from './plain-words'
+import { callSay, plainShell } from './plain-shell'
+import { SHELL } from './plain-special'
+import { COMMANDS, FAMILIES, fill, own, textOf } from './plain-words'
 import type { Entry } from './plain-words'
 
 const NAME_MAX = 48

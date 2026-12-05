@@ -28,9 +28,11 @@ export const isFlag = (word: string): boolean => word.startsWith('-')
 // A here-document's body is the script's text, not part of the command line.
 const withoutHeredocs = (command: string): string => command.replace(/\\\n/g, ' ').replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2(?=\s|$)/g, '<<')
 
-// `groups` holds each open bracket: true for one that keeps its text one word (`$(…)`, `${…}`, `<(…)`, `f() {…}`),
-// false for a bare `(…)` or `{ …; }` group, whose steps are steps of the line.
-type Scan = { quote: string; groups: boolean[] }
+// `groups` holds each open bracket: kept for one that keeps its text one word (`$(…)`, `${…}`, `<(…)`, `f() {…}`),
+// not for a bare `(…)` or `{ …; }` group, whose steps are steps of the line. `quote` is the quote a `$(` opened inside
+// (`"$(ls "$b")"`): the shell reads its own quotes in there, and the outer quote resumes at its `)`.
+type Group = { isKept: boolean; quote: string }
+type Scan = { quote: string; groups: Group[] }
 
 // A backslash escapes the quote after it unless it is itself escaped; inside '…' nothing is escaped.
 const isEscaped = (line: string, i: number): boolean => {
@@ -41,20 +43,27 @@ const isEscaped = (line: string, i: number): boolean => {
 }
 // `$(`, `${`, `<(`, `arr=(`, and the body of `f() {`.
 const isKept = (line: string, i: number): boolean => /[$<>=)]\s*$/.test(line.slice(0, i))
+const isInKept = (scan: Scan): boolean => scan.groups.some(group => group.isKept)
 
 // Whether the character at `i` stands outside quotes and kept brackets, moving the scan past it.
 function isOpenAt(scan: Scan, line: string, i: number): boolean {
   const ch = line[i] ?? ''
+  if (scan.quote === '"' && ch === '(' && line[i - 1] === '$') {
+    scan.groups.push({ isKept: true, quote: '"' })
+    scan.quote = ''
+
+    return false
+  }
   if (scan.quote !== '') {
     if (ch === scan.quote && (ch === "'" || !isEscaped(line, i))) scan.quote = ''
 
     return false
   }
   if ((ch === '"' || ch === "'" || ch === '`') && !isEscaped(line, i)) scan.quote = ch
-  else if (ch === '(' || ch === '{') scan.groups.push(isKept(line, i) || scan.groups.includes(true))
-  else if (ch === ')' || ch === '}') scan.groups.pop()
+  else if (ch === '(' || ch === '{') scan.groups.push({ isKept: isKept(line, i) || isInKept(scan), quote: '' })
+  else if (ch === ')' || ch === '}') scan.quote = scan.groups.pop()?.quote ?? ''
 
-  return scan.quote === '' && !scan.groups.includes(true)
+  return scan.quote === '' && !isInKept(scan)
 }
 
 /** The line's steps, each a pipe of commands: `a && b | c` is `[[a], [b, c]]`. */
@@ -85,8 +94,20 @@ export function stepsOf(command: string): string[][] {
   return steps.map(pipe => pipe.filter(Boolean)).filter(pipe => pipe.length > 0)
 }
 
-// The words with their quotes still on, so a quoted `'>x'` is not taken for a redirection.
-const rawWordsOf = (command: string): string[] => command.match(/(?:\$\([^)]*\)|"(?:\\.|[^"\\])*"|'[^']*'|\S)+/g) ?? []
+// The words with their quotes still on, so a quoted `'>x'` is not taken for a redirection. A space inside quotes or
+// a kept bracket (`$(ls "$b" | tail -1)`, `${v%% :*}`) does not end a word.
+function rawWordsOf(command: string): string[] {
+  const scan: Scan = { quote: '', groups: [] }
+  const words: string[] = []
+  let word = ''
+  for (let i = 0; i < command.length; i += 1) {
+    const ch = command[i] ?? ''
+    if (!isOpenAt(scan, command, i) || !/\s/.test(ch)) word += ch
+    else if (word !== '') { words.push(word); word = '' }
+  }
+
+  return word === '' ? words : [...words, word]
+}
 const unquote = (word: string): string => word.replace(/^(['"])([\s\S]*)\1$/, '$2')
 
 /** A command's words with quotes taken off; a quoted run with spaces stays one word. */
@@ -94,7 +115,11 @@ export function wordsOf(command: string): string[] {
   return rawWordsOf(command).map(unquote)
 }
 
-export type Call = { name: string; args: string[]; out: string }
+/** One command of a step; `fetched` is the host it runs a downloaded script from (`curl x.sh | bash`). */
+export type Call = { name: string; args: string[]; out: string; fetched?: string }
+
+/** The host of the first address among `args`: `https://x.sh/a` is `x.sh`. */
+export const hostOf = (args: string[]): string => /^[a-z]+:\/\/([^/?#]+)/i.exec(args.find(arg => arg.includes('://')) ?? '')?.[1] ?? ''
 
 // The file a `>` or `>>` writes to, with the redirections taken out of the words.
 function splitRedirects(words: string[]): { kept: string[]; out: string } {
@@ -104,7 +129,8 @@ function splitRedirects(words: string[]): { kept: string[]; out: string } {
     const word = words[i] ?? ''
     const match = /^\d?>>?(.*)$/.exec(word)
     if (match === null || word.includes('>&')) {
-      if (!/^\d?[<>]/.test(word)) kept.push(word)
+      // `<(curl …)` is not a redirection but a word: the output of the command inside.
+      if (!/^\d?[<>](?!\()/.test(word)) kept.push(word)
       continue
     }
     const target = match[1] || words[(i += 1)] || ''
@@ -140,15 +166,38 @@ function unwrap(words: string[]): void {
   }
 }
 
-// The command a step really runs: `git -C x status` is git's `status`, `xargs -n1 rm` runs `rm`.
+// `find … -exec rm {} +` runs rm on what it finds, as `xargs rm` runs it on what it reads; `{}` and the end mark
+// stand for those files, not for a file's name.
+const EXEC = new Set(['-exec', '-execdir', '-ok', '-okdir'])
+const FOUND = new Set(['{}', '+', ';', '\\;'])
+
+// The command a step really runs: `git -C x status` is git's `status`, `xargs -n1 rm` and `find -exec rm` run `rm`.
 function realOf(name: string, args: string[]): { name: string; args: string[] } {
   const rest = [...args]
   if (base(name) === 'git') dropOptions(rest, GIT_VALUES)
-  if (base(name) !== 'xargs') return { name, args: rest }
-  dropOptions(rest, XARGS_VALUES)
-  const [run, ...runArgs] = rest
+  const at = base(name) === 'find' ? rest.findIndex(arg => EXEC.has(arg)) + 1 : 0
+  if (base(name) === 'xargs') dropOptions(rest, XARGS_VALUES)
+  else if (at === 0) return { name, args: rest }
+  const [run, ...runArgs] = rest.slice(at)
 
-  return run === undefined ? { name, args } : { name: run, args: runArgs }
+  return run === undefined ? { name, args } : { name: run, args: runArgs.filter(arg => !FOUND.has(arg)) }
+}
+
+const SHELLS = new Set(['bash', 'sh', 'zsh'])
+const FETCHED = /^[$<]\(\s*((?:curl|wget)\s[^)]*)\)$/
+
+/**
+ * The line a shell is handed to run: `bash -c 'rm x'` runs `rm x`; `bash <(curl …)` and `bash -c "$(curl …)"` run
+ * what curl fetched, said as `curl … | bash`. Null for any other step.
+ */
+export function inlineOf(call: Call): string | null {
+  if (!SHELLS.has(base(call.name))) return null
+  const at = call.args.findIndex(arg => /^-[a-z]*c$/.test(arg))
+  const script = at >= 0 ? call.args.slice(at + 1).find(arg => arg !== '--') : call.args[0]
+  const fetched = FETCHED.exec(script ?? '')?.[1]
+  if (fetched !== undefined) return `${fetched} | ${base(call.name)}`
+
+  return at >= 0 && script !== undefined ? script : null
 }
 
 /** The command one step of a pipe runs, with its own words and the file it writes to; null for none. */
@@ -159,6 +208,9 @@ export function callOf(command: string): Call | null {
   while (words.length > 0 && GLUE.has(words[0] ?? '')) words.shift()
   unwrap(words)
   const [first, ...args] = words
+  // `{ a; b; } > out`: what is left of the group's last step is its redirection, which writes what the group printed.
+  // shortcut: said as `echo > out`; a group whose steps write elsewhere would need the scanner to carry it.
+  if (first === undefined && out !== '') return { name: 'echo', args: [], out: unquote(ungroup(out)) }
 
   return first === undefined || first.startsWith('#') ? null : { ...realOf(first, args), out: unquote(ungroup(out)) }
 }

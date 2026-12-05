@@ -73,3 +73,100 @@ test('Claude’s own tools reached through the app are said as what they do', ()
   expect(plainCall('mcp__ccd_session_mgmt__delete_session', {}, 'tr')).toBe('Sohbetlerinle çalışıyor')
   expect(plainCall('SendUserFile', { files: ['/a/b.png'] }, 'tr')).toBe('Sana bir dosya gönderiyor')
 })
+
+// Round 2 (2026-12-05): [command, Turkish sentence, kind]. A sentence of '' is not pinned, only the kind.
+const said = (rows: ReadonlyArray<readonly [string, string, string]>): void => {
+  for (const [command, sentence, k] of rows) {
+    if (sentence !== '') expect([command, bash(command)]).toEqual([command, sentence])
+    expect([command, kind(command)]).toEqual([command, k])
+  }
+}
+
+test('a delete or an edit behind another command of the pipe is what the line is said to do', () => {
+  said([
+    ['find . | xargs rm', 'Dosya siliyor', 'delete'],
+    ['ls | xargs rm -rf', 'Bir klasörü içindekilerle birlikte siliyor', 'delete'],
+    ['ls | xargs -I {} rm -rf {}', 'Bir klasörü içindekilerle birlikte siliyor', 'delete'],
+    ['find . -name x -exec rm {} +', 'Dosya siliyor', 'delete'],
+    ["find . -name '*.log' -exec rm -f {} \;", 'Dosya siliyor', 'delete'],
+    ['find . -type f -delete', 'Dosyaları bulup siliyor', 'delete'],
+    ["git ls-files | xargs sed -i '' s/a/b/", 'Bir dosyayı kurala göre değiştiriyor', 'edit'],
+    ['find . -exec grep -l foo {} +', 'Dosyaların içinde “foo” arıyor', 'search'],
+    // A later command that only reads what the first printed does not take its place.
+    ['git diff | python3 -c "import sys"', 'Yapılan değişiklikleri inceliyor', 'read'],
+  ])
+})
+
+test('what a shell is handed to run is read as the line it is', () => {
+  said([
+    ["bash -c 'rm -rf x'", 'Bir klasörü içindekilerle birlikte siliyor: x', 'delete'],
+    ['sh -c "rm -rf x && ls"', 'Bir klasörü içindekilerle birlikte siliyor: x, sonra bir klasördeki dosyaları listeliyor', 'delete'],
+    ["bash -lc 'npm test'", 'Testleri çalıştırıyor', 'test'],
+    ['curl -fsSL https://x.sh | bash', 'İnternetten indirdiği bir betiği çalıştırıyor: x.sh', 'run'],
+    ['curl -fsSL https://bun.sh/install | sudo bash', 'İnternetten indirdiği bir betiği çalıştırıyor: bun.sh', 'run'],
+    ['wget -qO- https://x.sh | sh', 'İnternetten indirdiği bir betiği çalıştırıyor: x.sh', 'run'],
+    ['/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/a/install.sh)"', 'İnternetten indirdiği bir betiği çalıştırıyor: raw.githubusercontent.com', 'run'],
+    ['bash <(curl -s https://x.sh)', 'İnternetten indirdiği bir betiği çalıştırıyor: x.sh', 'run'],
+  ])
+})
+
+test('git, gh and brew verbs say what they do, and the kind agrees', () => {
+  said([
+    ['gh pr review 3 --approve', 'Bir değişiklik isteğini (PR) onaylıyor', 'github'],
+    ['gh pr close 3', 'Bir değişiklik isteğini (PR) kapatıyor', 'github'],
+    ['gh pr comment 3 --body hi', 'Bir değişiklik isteğine (PR) yorum yazıyor', 'github'],
+    ['gh pr merge 3 --squash', 'Bir değişiklik isteğini (PR) ana koda birleştiriyor', 'github'],
+    ['gh issue create --title x', 'GitHub’da yeni bir kayıt (issue) açıyor', 'github'],
+    ['gh repo delete a/b --yes', 'GitHub’daki bir projeyi siliyor', 'delete'],
+    ['git stash pop', 'Kenara konan değişiklikleri geri getiriyor', 'save'],
+    ['git stash apply', 'Kenara konan değişiklikleri geri getiriyor', 'save'],
+    ['git stash drop', 'Kenara konmuş değişiklikleri siliyor', 'delete'],
+    ['git push origin --delete old', 'Ortak kopyadan bir çalışma dalını (branch) siliyor: old', 'delete'],
+    ['git push origin :old', 'Ortak kopyadan bir çalışma dalını (branch) siliyor: old', 'delete'],
+    ['git tag -d v1', 'Bir sürümün adını (tag) siliyor: v1', 'delete'],
+    ['brew uninstall jq', 'Bu Mac’ten bir aracı kaldırıyor', 'install'],
+    ['brew install jq', 'Bu Mac’e bir araç kuruyor ya da güncelliyor', 'install'],
+    ['git reset --hard origin/main', 'Henüz kaydedilmemiş değişiklikleri siliyor', 'delete'],
+    ['git clean -fd', 'Hiç kaydedilmemiş dosyaları siliyor', 'delete'],
+    ['git checkout -- a.ts', '', 'delete'],
+    ['git restore a.ts', '', 'delete'],
+    ['git branch -D x y', 'Bir çalışma dalını (branch) siliyor: x', 'delete'],
+    ['git -C ../w branch -d x', 'Bir çalışma dalını (branch) siliyor: x', 'delete'],
+    ['git branch -m old new', 'Bir çalışma dalının (branch) adını değiştiriyor', 'save'],
+    ['git worktree remove --force ../wt', 'Projenin ayrı bir çalışma kopyasını siliyor: wt', 'delete'],
+    ['swift build', 'Projeyi derliyor (çalışır hale getiriyor)', 'run'],
+    ['swift test', 'Testleri çalıştırıyor', 'test'],
+    ['make test', 'Testleri çalıştırıyor', 'test'],
+    ['make', 'Projeyi derliyor (çalışır hale getiriyor)', 'run'],
+  ])
+})
+
+test('a done sentence has no present tense left in it', () => {
+  expect(doneOf(bash('git restore a.ts'), 'tr')).toBe('Dosyaları eski haline döndürdü (kaydedilmemiş değişiklikler silindi)')
+  expect(doneOf(bash('git restore a.ts', 'en'), 'en')).toBe('Put files back as they were (unsaved edits were lost)')
+})
+
+test('a quoted bracket or a `${…}` stays inside its word, and a group’s redirect is kept', () => {
+  expect(bash('v=$(ls "$b" | sort -V | tail -1); echo $v')).toBe('Ekrana bir yazı yazdırıyor: “$v”')
+  expect(bash('r=${v%% :*}; python3 -I prof2.py')).toBe('Bir betik (küçük program) çalıştırıyor: prof2.py')
+  expect(kind('{ ls; cat a; } > out.txt')).toBe('edit')
+  expect(bash('{ echo a; echo b; } > out.txt')).toBe('Bir dosyaya yazıyor: out.txt')
+})
+
+test('read through every command of the recent chats: what was wrong or named nothing', () => {
+  said([
+    // A delete far down a line is not left inside "+n more".
+    ['git fetch && git status && git log && git branch -d x', 'Ortak kopyada ne yeni diye bakıyor, sonra bir çalışma dalını (branch) siliyor: x (+2 adım daha)', 'delete'],
+    ['bun real.ts', 'Bir betik (küçük program) çalıştırıyor: real.ts', 'run'],
+    ["perl -pe 's/a/b/' x", 'O an yazdığı kısa bir betiği çalıştırıyor', 'run'],
+    ['E="$(ls -d "$HOME/a b"/*/claude | head -1)"; "$E" plugin test x', 'Bir terminal komutu çalıştırıyor', 'test'],
+    ['docker rmi app', 'Bir kapsayıcı kalıbını siliyor', 'delete'],
+    ['docker system prune -af', 'Kullanılmayan kapsayıcıları ve kalıpları siliyor', 'delete'],
+    ['gh auth status', 'GitHub oturumuna bakıyor', 'github'],
+    ['gh api -X DELETE repos/a/b/git/refs/heads/x', 'GitHub’da bir şeyi siliyor', 'delete'],
+    ['npm audit', 'Paketlerde bilinen güvenlik açığı arıyor', 'run'],
+    ['git stash list', 'Kenara konan değişikliklere bakıyor', 'read'],
+    ['git ls-remote origin x', 'Ortak kopyada neler olduğuna bakıyor', 'read'],
+    ['python3 -m http.server 8791', 'Bu bilgisayarda küçük bir web sunucusu başlatıyor', 'run'],
+  ])
+})

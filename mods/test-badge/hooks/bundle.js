@@ -69,28 +69,30 @@ const TR = {
   testsTimeout: "testler çok uzun sürdü",
   testsNotStarted: "testler başlamadı",
   testsPassed: "testler geçti",
-  testsFailed: "testler kaldı",
+  testsFailed: "testler başarısız",
+  testsNone: "hiç test çalışmadı",
   testsRunning: "testler çalışıyor…",
   runningTail: "çalışıyor…",
   running: "çalışıyor",
   testTimeout: "test çok uzun sürdü",
   testNotStarted: "test başlamadı",
   testPassed: "test geçti",
-  testFailed: "test kaldı",
+  testFailed: "testler başarısız",
   testRunning: "test çalışıyor",
   passedOf: (passed, total) => `${passed}/${total} geçti`,
-  failedOf: (failed, total) => `${failed}/${total} kaldı`,
+  failedOf: (failed, total) => `${failed}/${total} başarısız`,
   lintTimeout: "yazım kuralları çok uzun sürdü",
   lintNotStarted: "yazım kuralları başlamadı",
   lintClean: "yazım kuralları tamam",
   lintErrors: (errors) => `yazım kuralları: ${errors} hata`,
-  lintFailed: "yazım kuralları kaldı",
+  lintFailed: "yazım kuralları sorun buldu",
   verdict: {
     running: "Testler çalışıyor…",
     notRun: "Henüz test çalıştırılmadı",
     noCommand: "Test komutu bulunamadı",
     everything: "Her şey yolunda",
     passHere: "Bu bilgisayarda tüm testler geçti",
+    noneRan: "Hiç test çalışmadı: test komutu çalıştırılacak test bulamadı",
     passGithubBusy: "Testler geçti, GitHub hâlâ kontrol ediyor",
     lintClean: "Yazım kuralları denetimi temiz",
     failing: (n) => `${n} test başarısız`,
@@ -114,6 +116,7 @@ const TR = {
     nPassed: (n) => `${n} test geçti`,
     nFailed: (failed, total) => `${failed}/${total} başarısız`,
     failed: "başarısız",
+    noneRan: "hiç test çalışmadı",
     failedYet: (passed) => `başarısız · ${passed} geçti`,
     clean: "temiz",
     problems: (n) => `${n} sorun`,
@@ -147,10 +150,11 @@ const TR = {
   checkNames: { tests: "testler", lint: "yazım kuralları denetimi" },
   whyTimeout: "zaman aşımına uğradı",
   whyNotStarted: "başlatılamadı",
-  whyUnread: "kaldı; hata yeri okunamadı",
+  whyUnread: "başarısız; hatanın yeri okunamadı",
   noFile: "dosya belirtilmemiş",
   openAt: "Hatanın yerini aç",
-  errorCount: (count) => `${count} hata`,
+  testCount: (count) => `${count} test başarısız`,
+  problemCount: (count) => `${count} sorun`,
   details: "Ayrıntı",
   compileError: "kod derlenemedi",
   paneTitle: "Testler",
@@ -168,7 +172,7 @@ ${commands.join(`
     yes: "Evet, çalıştır",
     no: "Hayır"
   },
-  fixSuggestion: "test-badge’in bulduğu kalan testleri düzelt",
+  fixSuggestion: "test-badge’in bulduğu başarısız testleri düzelt",
   fixContext: (command, root) => `test-badge, ${root} içinde \`${command}\` çalıştırdı ve kaldı. Çıktı:`,
   ci: {
     eyebrow: "GitHub",
@@ -203,6 +207,7 @@ const EN = {
   testsNotStarted: "tests didn't start",
   testsPassed: "tests passed",
   testsFailed: "tests failed",
+  testsNone: "no tests ran",
   testsRunning: "tests running…",
   runningTail: "running…",
   running: "running",
@@ -224,6 +229,7 @@ const EN = {
     noCommand: "No test command found",
     everything: "Everything passes",
     passHere: "All tests pass on this computer",
+    noneRan: "No tests ran: the test command found no tests to run",
     passGithubBusy: "Tests pass, GitHub is still checking",
     lintClean: "The style-rule check is clean",
     failing: (n) => plural(n, "test", "tests") + " failing",
@@ -247,6 +253,7 @@ const EN = {
     nPassed: (n) => `${plural(n, "test", "tests")} passed`,
     nFailed: (failed, total) => `${failed} of ${total} failed`,
     failed: "failed",
+    noneRan: "no tests ran",
     failedYet: (passed) => `failed · ${passed} passed`,
     clean: "clean",
     problems: (n) => plural(n, "problem", "problems"),
@@ -283,7 +290,8 @@ const EN = {
   whyUnread: "failed; couldn't tell where",
   noFile: "no file given",
   openAt: "Open where it failed",
-  errorCount: (count) => plural(count, "error", "errors"),
+  testCount: (count) => `${plural(count, "test", "tests")} failed`,
+  problemCount: (count) => plural(count, "problem", "problems"),
   details: "Details",
   compileError: "code wouldn't build",
   paneTitle: "Tests",
@@ -525,10 +533,9 @@ const phpunit = (text) => {
   const failed = num(line[0], /Failures: (\d+)/) + num(line[0], /Errors: (\d+)/);
   return { passed: Number(line[1]) - failed, failed };
 };
-const goPackages = (text) => {
-  const passed = (text.match(/^ok\s+\S+/gm) ?? []).length;
-  const failed = (text.match(/^FAIL\s+\S+/gm) ?? []).length;
-  return passed + failed === 0 ? null : { passed, failed };
+const noneRan = (text) => {
+  const isGoEmpty = /^\?\s+\S+\s+\[no test files\]/m.test(text) && !/^(ok|FAIL)\s/m.test(text);
+  return isGoEmpty || /\bno tests ran\b|^No tests found/im.test(text) ? { passed: 0, failed: 0 } : null;
 };
 const dart = (text) => {
   const line = [...text.matchAll(/^\d+:\d+ \+(\d+)(?: ~\d+)?(?: -(\d+))?:/gm)].at(-1);
@@ -567,7 +574,7 @@ const gradle = (text) => {
   const failed = Number(line[2]);
   return { passed: Number(line[1]) - failed - Number(line[3] ?? 0), failed };
 };
-const EXTRACTORS = [cargo, jestLike, pytest, dart, mocha, tap, phpunit, rspec, xctest, unittest, deno, maven, gradle, goPackages];
+const EXTRACTORS = [cargo, jestLike, pytest, dart, mocha, tap, phpunit, rspec, xctest, unittest, deno, maven, gradle, noneRan];
 function tailOf(text, isFailing, failures) {
   if (!isFailing || failures.length > 0)
     return [];
@@ -582,6 +589,8 @@ function parseTests(output, exitCode, ctx) {
   const tail = tailOf(text, status === "fail", failures);
   if (counts === null)
     return { status, passed: null, total: null, errors: null, failures, tail };
+  if (counts.passed + counts.failed === 0 && failures.length === 0)
+    return { status: "pass", passed: 0, total: 0, errors: null, failures, tail: [] };
   return { status, passed: counts.passed, total: counts.passed + counts.failed, errors: null, failures, tail };
 }
 function countOf$1(match, exitCode) {
@@ -598,6 +607,7 @@ function parseLint(output, exitCode, ctx) {
   const status = exitCode === 0 && (errors ?? 0) === 0 ? "pass" : "fail";
   return { status, passed: null, total: null, errors, failures, tail: tailOf(text, status === "fail", failures) };
 }
+const ranNone = (outcome) => outcome.status === "pass" && outcome.total === 0;
 function ago(ms) {
   const { ago: says } = words();
   if (ms < MINUTE)
@@ -612,6 +622,8 @@ function testsText(outcome) {
     return says.testsTimeout;
   if (outcome.status === "error")
     return says.testsNotStarted;
+  if (ranNone(outcome))
+    return says.testsNone;
   const isCounted = outcome.total !== null && !(outcome.status === "fail" && (outcome.passed ?? 0) >= outcome.total);
   if (isCounted)
     return says.testsCount(outcome.passed, outcome.total ?? 0);
@@ -662,6 +674,8 @@ function testsPill(outcome) {
     return { tone: "amber", glyph: "x", label: says.testTimeout };
   if (outcome.status === "error")
     return { tone: "amber", glyph: "x", label: says.testNotStarted };
+  if (ranNone(outcome))
+    return { tone: "amber", label: says.testsNone };
   const failed = failedOf(outcome);
   if (outcome.status === "pass")
     return { tone: "moss", glyph: "check", label: failed === null ? says.testPassed : says.passedOf(outcome.passed, outcome.total) };
@@ -702,6 +716,10 @@ function groupsOf(badge, filter) {
   const sorted = [...kept].sort((a, b) => SUITE_ORDER.indexOf(a.suite) - SUITE_ORDER.indexOf(b.suite));
   const files = [...new Set(sorted.map((item) => item.file))];
   return files.map((file) => ({ file, failures: sorted.filter((item) => item.file === file) }));
+}
+function failureCount(failures) {
+  const says = words();
+  return failures.every((item) => item.suite === "unit" || item.suite === "e2e") ? says.testCount(failures.length) : says.problemCount(failures.length);
 }
 function durationText(ms) {
   if (ms === null || ms === undefined)
@@ -1210,6 +1228,8 @@ function localTrouble({ tests, lint }) {
 }
 function passing({ badge, ci }) {
   const says = words().verdict;
+  if (badge.tests !== null && ranNone(badge.tests))
+    return { sentence: says.noneRan, tone: "amber" };
   if (ci !== null && (ci.phase === "passed" || ci.phase === "merged"))
     return { sentence: says.everything, tone: "moss" };
   if (ci !== null && countsOf(ci.checks).pending > 0)
@@ -1237,6 +1257,8 @@ function testsResult(outcome) {
     return { result: says.tooLong, state: "fail", role: "amber" };
   if (outcome.status === "error")
     return { result: says.noStart, state: "fail", role: "amber" };
+  if (ranNone(outcome))
+    return { result: says.noneRan, state: "skipped", role: "amber" };
   if (outcome.status === "pass")
     return { result: outcome.total === null ? says.passed : says.nPassed(outcome.total), state: "pass", role: "moss" };
   const failed = failedOf(outcome);
@@ -1706,6 +1728,8 @@ function testsPart(tests) {
     return says.testTimeout;
   if (tests.status === "error")
     return says.testNotStarted;
+  if (ranNone(tests))
+    return says.testsNone;
   const isCounted = tests.passed !== null && tests.total !== null && !(tests.status === "fail" && tests.passed >= tests.total);
   if (isCounted)
     return says.passedOf(tests.passed, tests.total);
@@ -1725,7 +1749,7 @@ function toneOf(badge) {
   const outcomes = [badge.tests, badge.lint].filter((one) => one !== null);
   if (outcomes.some((one) => one.status === "fail"))
     return "bad";
-  return outcomes.some((one) => one.status !== "pass") ? "warn" : "ok";
+  return outcomes.some((one) => one.status !== "pass" || ranNone(one)) ? "warn" : "ok";
 }
 function hubOf(badge) {
   if (badge.isRunning)
@@ -2691,7 +2715,7 @@ function localPartSvg(frame, part) {
   return { source: svgDoc({ width: frame.width, height, mode: frame.mode, body }), width: frame.width, height, alt: [part.title, ...said, part.note].join(". ") };
 }
 function fileHeadSvg(frame, spec) {
-  const count = words().errorCount(spec.count);
+  const { count } = spec;
   const room = frame.width - 34 - measure(count, META) - EDGE;
   const path = spec.file ?? words().noFile;
   const cut = path.lastIndexOf("/");
@@ -2836,7 +2860,7 @@ function failuresText(ui, view) {
     wrap: "truncate-start"
   }, `  ${group.file ?? words().noFile}`), h(Text, {
     dimColor: true
-  }, `· ${words().errorCount(group.failures.length)}`)), group.failures.map((failure) => rowText(ui, view, failure))));
+  }, `· ${failureCount(group.failures)}`)), group.failures.map((failure) => rowText(ui, view, failure))));
 }
 function tailText(ui, spec) {
   const { Box, Text } = ui;
@@ -2940,7 +2964,7 @@ function failureRow(ui, view, failure) {
 }
 function groupTree(ui, view, group) {
   const { Box } = ui;
-  const head = fileHeadSvg({ width: svgWidth(view.columns, WIDTH), mode: view.theme.mode }, { file: group.file, count: group.failures.length });
+  const head = fileHeadSvg({ width: svgWidth(view.columns, WIDTH), mode: view.theme.mode }, { file: group.file, count: failureCount(group.failures) });
   return h(Box, {
     key: `tb-file-${group.file ?? "-"}`,
     flexDirection: "column"
@@ -2976,7 +3000,7 @@ function failuresTree(ui, view) {
   }, chipRow(ui, view), groupsOf(view.badge, view.filter).map((group) => groupTree(ui, view, group)), view.filter === "all" && tailTree(ui, view, { name: "tests", outcome: view.badge.tests }), view.filter === "all" && tailTree(ui, view, { name: "lint", outcome: view.badge.lint }));
 }
 function meterOf({ tests, ...badge }) {
-  if (badge.isRunning || tests === null || tests.total === null || tests.passed === null)
+  if (badge.isRunning || tests === null || tests.total === null || tests.passed === null || tests.total === 0)
     return null;
   return { passed: tests.passed, total: tests.total };
 }

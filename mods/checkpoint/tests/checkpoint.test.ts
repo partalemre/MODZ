@@ -163,6 +163,7 @@ async function openPane($: any, on: any, spec: { fake: Fake; surface: string }) 
 }
 
 const ONE = { refs: 'refs/checkpoints/s/1\tc1\t100\tfix login', diff: 'M\0a.ts\0A\0new.ts\0' }
+const UNDO_ONE = 'cp-undo-refs/checkpoints/s/1'
 
 // Every Svg alt in a drawn tree, joined with what Texts show: what a person reads on the surface.
 function shownOf(tree: any): string[] {
@@ -184,17 +185,17 @@ for (const surface of SURFACES) {
     if (surface === 'desktop') expect(await shown(pane)).not.toContain('1 nokta ·')
     expect(await shown(pane)).toContain('fix login')
 
-    await pane.press({ key: 'cp-undo-0' })
+    await pane.press({ key: UNDO_ONE })
     const card = await shown(pane)
     expect(card).toContain('"fix login" öncesine dönülsün mü? 2 dosya değişecek')
-    expect(((await pane.find({ key: 'cp-confirm' })) as any)?.props.label).toBe('2 dosyayı geri al')
+    expect(((await pane.find({ key: 'cp-confirm' })) as any)?.props.label).toBe('Dosyaları geri al')
     expect(((await pane.find({ key: 'cp-cancel' })) as any)?.props.autoFocus).toBe(true)
     expect(card).toMatch(/\+12\s*−23/)
     expect(card).toMatch(/new\.ts/)
-    expect(await pane.find({ key: 'cp-undo-0' })).toBeUndefined()
+    expect(await pane.find({ key: UNDO_ONE })).toBeUndefined()
 
     await pane.press({ key: 'cp-cancel' })
-    expect(await pane.find({ key: 'cp-undo-0' })).toBeDefined()
+    expect(await pane.find({ key: UNDO_ONE })).toBeDefined()
     expect(lines(fake).some(line => line.includes('restore') || line.startsWith('rm -f --'))).toBe(false)
   })
 
@@ -202,7 +203,7 @@ for (const surface of SURFACES) {
     const fake = newFake(ONE)
     const pane = await openPane($, on, { fake, surface })
 
-    await pane.press({ key: 'cp-undo-0' })
+    await pane.press({ key: UNDO_ONE })
     await pane.press({ key: 'cp-confirm' })
     const all = lines(fake)
     const safety = all.findIndex(line => line.includes('-m geri almadan önce: fix login'))
@@ -255,4 +256,25 @@ test('the desktop card counts the files it has no row for, as the terminal card 
   const drawn = diffstatSvg({ width: 400, mode: 'dark' }, pending)
   expect(drawn.source).toContain('+2 dosya daha')
   expect(drawn.alt).toMatch(/\+2 dosya daha$/)
+})
+
+// A desktop that wakes its engine on a press plays it again only onto a button of the same key and label
+// (kit/press.tsx): the confirm says the same for one file or two, the count stays in the line above, and a row
+// is keyed by its checkpoint, so a newer one on top does not move a press onto another turn.
+for (const [diff, changed] of [['M\0a.ts\0', '1 dosya değişecek'], ['M\0a.ts\0A\0new.ts\0', '2 dosya değişecek']] as const) {
+  test(`desktop: the confirm label is the same when ${changed}`, async ($: any, on: any) => {
+    const pane = await openPane($, on, { fake: newFake({ ...ONE, diff }), surface: 'desktop' })
+    await pane.press({ key: UNDO_ONE })
+
+    expect(((await pane.find({ key: 'cp-confirm' })) as any)?.props.label).toBe('Dosyaları geri al')
+    expect(await shown(pane)).toContain(changed)
+  })
+}
+
+test('desktop: a row keeps its key when a newer checkpoint comes in on top', async ($: any, on: any) => {
+  const refs = `refs/checkpoints/s/2\tc2\t200\tadd tests\n${ONE.refs}`
+  const pane = await openPane($, on, { fake: newFake({ ...ONE, refs }), surface: 'desktop' })
+  await pane.press({ key: UNDO_ONE })
+
+  expect(await shown(pane)).toContain('"fix login" öncesine dönülsün mü?')
 })

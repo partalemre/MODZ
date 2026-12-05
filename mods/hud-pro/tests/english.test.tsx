@@ -97,7 +97,7 @@ async function fullPane($: any, on: any, surface: string) {
 test('pane in English on the terminal: limits, resets, range and the last turn', async ($, on) => {
   const ui = await fullPane($, on, 'terminal')
 
-  expect(await ui.find({ type: 'Text', text: 'Limits' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Current usage' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: '2 readings · session ≈$1.23' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: '· refills in 2h 0m · range 32%–64%' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /^last turn: read 12.4k · wrote 640 · 96% reused · 1 model call$/ })).toBeDefined()
@@ -108,10 +108,13 @@ test('pane in English on the desktop: figures with English labels, notes and cap
   const ui = await fullPane($, on, 'desktop')
   const svg = await svgOf(ui)
 
-  for (const text of ['Limits', '5-hour allowance 64%', 'range 32%–64%', 'session cost ≈$1.23', 'last turn 13k tokens', 'estimate at list prices · this session · 2 readings']) {
+  for (const text of ['Current usage', '5-hour allowance 64%', 'range 32%–64%', 'session cost ≈$1.23', 'last turn 13k tokens', 'estimate at list prices · this session · 2 readings']) {
     expect(svg?.props.alt).toContain(text)
   }
-  expect(svg?.props.alt).toContain('room for 118k more tokens')
+  // The free room is the context card's to say; the tile does not give a second figure for it.
+  expect(svg?.props.alt).not.toContain('room for')
+  // The cost has its tile: the title's meta does not say it again.
+  expect(svg?.props.alt).not.toContain('session ≈$')
   expect(svg?.props.source).toContain('>5-hour allowance<')
   expect(svg?.props.source).not.toContain('letter-spacing')
   await expectNoTurkish(ui)

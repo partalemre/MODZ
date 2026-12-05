@@ -97,11 +97,11 @@ for (const surface of SURFACES) {
     await start($, surface)
     await measureFive($, clock, [40, 42.5, 45, 47.5])
     const slow = clockText(at(20 + 105), at(20))
-    expect(await textOf(await $.ui.mount({ ...BAND, surface }))).not.toContain('~dolu')
-    expect(await textOf(await $.ui.mount({ ...PANE, surface }))).toContain(`~${slow} civarında dolar`)
+    expect(await textOf(await $.ui.mount({ ...BAND, surface }))).not.toContain(' biter')
+    expect(await textOf(await $.ui.mount({ ...PANE, surface }))).toContain(`~${slow} civarında tükenir`)
 
     await measureFive($, clock, [52.5, 57.5, 62.5])
-    expect(await textOf(await $.ui.mount({ ...BAND, requestId: 'band-fast', surface }))).toContain('~dolu ')
+    expect(await textOf(await $.ui.mount({ ...BAND, requestId: 'band-fast', surface }))).toMatch(/~\d\d:\d\d biter/)
   })
 
   test(`the HUD line names the turns left only from five, the pane always (${surface})`, async ($, on) => {

@@ -188,7 +188,7 @@ async function fullPane($: any, on: any, surface: string) {
 test('/hud full on the terminal: each limit with its pace tick, reset, range, sparkline, the last turn', async ($, on) => {
   const ui = await fullPane($, on, 'terminal')
 
-  expect(await ui.find({ type: 'Text', text: 'Limitler' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Şu anki kullanım' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: '%64' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: '· yenilenme 2sa 0dk · aralık %32–%64' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /^son tur: okunan 12,4k · yazılan 640/ })).toBeDefined()
@@ -198,7 +198,7 @@ test('/hud full on the desktop: stat tiles with meters and sparklines', async ($
   const ui = await fullPane($, on, 'desktop')
   const svg = (await ui.find({ type: 'Svg' })) as Drawn
 
-  expect(svg?.props.alt).toContain('Limitler')
+  expect(svg?.props.alt).toContain('Şu anki kullanım')
   expect(svg?.props.alt).toContain('5 saatlik hak %64')
   expect(svg?.props.alt).toContain('aralık %32–%64')
   expect(svg?.props.alt).toContain('oturum maliyeti ≈$1,23')

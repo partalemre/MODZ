@@ -29,6 +29,7 @@ const BIG_FILE = '+5M'
 // macOS: /usr/bin/git is an Xcode shim that fails until the Xcode license is accepted.
 const GIT_BINARIES = ['git', '/Library/Developer/CommandLineTools/usr/bin/git']
 const ARGV_CHUNK = 200
+const RADIX = 36
 const IDENTITY = {
   GIT_AUTHOR_NAME: 'checkpoint', GIT_AUTHOR_EMAIL: 'checkpoint@localhost',
   GIT_COMMITTER_NAME: 'checkpoint', GIT_COMMITTER_EMAIL: 'checkpoint@localhost',
@@ -116,8 +117,10 @@ async function bigFiles(run: Run, repo: Repo, env: Record<string, string>): Prom
 // Writes the work tree as git sees it (ignores respected, big files left out) to a tree object,
 // through a private index so the repository's own index and branch are never touched. `index` is the
 // staging area as a tree, read from the same copy (null outside a repo, or mid-merge with conflicts).
+// The private index is this call's own: another chat's snapshot in the same folder removes its own file
+// first, and git writes an empty tree from a missing index, which an undo would read as "remove everything".
 export async function writeTree(run: Run, repo: Repo): Promise<{ tree: string; index: string | null }> {
-  const index = `${repo.gitDir}/checkpoint.index`
+  const index = `${repo.gitDir}/checkpoint-${Math.random().toString(RADIX).slice(2)}.index`
   const env = { GIT_INDEX_FILE: index }
   await run(['rm', '-f', index], { cwd: repo.root })
   const copied = repo.isShadow ? null : await run(['cp', `${repo.gitDir}/index`, index], { cwd: repo.root })

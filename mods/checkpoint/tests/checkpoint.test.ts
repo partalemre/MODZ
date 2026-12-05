@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { dropStale, gitBinary, list, locate, parseNameStatus, parseNumstat, prune, snapshot } from '../hooks/git'
+import { dropStale, gitBinary, list, locate, parseNameStatus, parseNumstat, prune, snapshot, writeTree } from '../hooks/git'
 import { keyOf } from '../hooks/key'
 import { markUndone, pendingOf } from '../hooks/meta'
 import { setLang } from '../hooks/lang'
@@ -11,6 +11,8 @@ import type { Fake } from './stubs'
 
 const runOf = (fake: Fake): Run => async (argv, init) => fakeFor(fake)([...argv], init as never)
 const lines = (fake: Fake) => fake.calls.map(call => call.argv.join(' '))
+// Each snapshot's own index file in the git dir, so two at once never share one.
+const PRIVATE_INDEX = /^\/w\/\.git\/checkpoint-[a-z0-9]+\.index$/
 
 test('a snapshot goes through a private index and a checkpoint ref, never the real index or branch', async () => {
   const fake = newFake({ big: './assets/video.mp4\n' })
@@ -20,17 +22,29 @@ test('a snapshot goes through a private index and a checkpoint ref, never the re
 
   await snapshot(run, { ...repo!, scope: 'refs/checkpoints/k/s1/' }, { ref: '100', label: 'fix the bug' })
   const add = fake.calls.find(call => call.argv[1] === 'add')!
-  expect(add.env.GIT_INDEX_FILE).toBe('/w/.git/checkpoint.index')
+  expect(add.env.GIT_INDEX_FILE).toMatch(PRIVATE_INDEX)
   expect(add.argv).toContain(':(exclude,literal)assets/video.mp4')
   // Sizes are checked only on what git would add (untracked, not ignored), never by a walk of the whole tree.
   expect(lines(fake)).toContain('git ls-files -o --exclude-standard -z')
   expect(lines(fake)).toContain('find ./assets/video.mp4 -maxdepth 0 -type f -size +5M -print')
-  expect(fake.calls.find(call => call.argv[1] === 'write-tree')!.env.GIT_INDEX_FILE).toBe('/w/.git/checkpoint.index')
+  expect(fake.calls.find(call => call.argv[1] === 'write-tree')!.env.GIT_INDEX_FILE).toBe(add.env.GIT_INDEX_FILE)
   // The staging area rides along as a second parent, named by a trailer.
   expect(lines(fake)).toContain('git commit-tree tree1 -p head1 -p commit1 -m fix the bug -m Checkpoint-Head: head1\nCheckpoint-Index: tree1')
   expect(lines(fake)).toContain('git update-ref refs/checkpoints/k/s1/100 commit1')
   const touchesBranch = lines(fake).some(line => /git (checkout|reset|stash|commit |branch|switch)/.test(line))
   expect(touchesBranch).toBe(false)
+})
+
+test('two snapshots at once never share a private index: removing it under the other would save an empty tree', async () => {
+  const fake = newFake()
+  const run = runOf(fake)
+  const repo = (await locate(run, { cwd: '/w', home: '/Users/x', bin: 'git' }))!
+  await Promise.all([writeTree(run, repo), writeTree(run, repo)])
+
+  const indexes = new Set(fake.calls.map(call => call.env.GIT_INDEX_FILE).filter(Boolean))
+  expect(indexes.size).toBe(2)
+  const removed = fake.calls.filter(call => call.argv[0] === 'rm').map(call => call.argv[2])
+  expect(removed.every(path => indexes.has(path))).toBe(true)
 })
 
 test('a folder that is not a repo gets a shadow repo, but never the home folder', async () => {

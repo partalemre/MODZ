@@ -282,7 +282,12 @@ const sameSteps = (a, b) => a.length === b.length && a.every((step, k) => step.t
 function plansOf(value) {
   if (typeof value !== "object" || value === null)
     return {};
-  return Object.fromEntries(Object.entries(value).filter(([, kept]) => typeof kept?.root === "string"));
+  const read = Object.entries(value).map(([at, kept]) => {
+    if (typeof kept !== "object" || kept === null || !Array.isArray(kept.steps))
+      return [at, null];
+    return [at, typeof kept.root === "string" ? kept : { ...kept, root: at }];
+  });
+  return Object.fromEntries(read.filter((entry) => entry[1] !== null));
 }
 function withoutPlan(plans, session) {
   return Object.fromEntries(Object.entries(plans).filter(([at]) => at !== session));
@@ -291,17 +296,23 @@ function pruned(plans, now) {
   return Object.fromEntries(Object.entries(plans).filter(([, kept]) => now - kept.at <= MAX_AGE_MS));
 }
 const isYoungOpen = (kept, now) => kept !== undefined && now - kept.at <= MAX_AGE_MS && isOpen(kept.steps);
+function withoutTwins(plans, owner, signature) {
+  const isTwin = ([at, kept]) => at !== owner.session && kept.root === owner.root && (kept.endedAt !== undefined || at === kept.root) && signatureOf(kept.steps) === signature;
+  return Object.fromEntries(Object.entries(plans).filter((entry) => !isTwin(entry)));
+}
 function keptPlans(plans, seen) {
-  const next = pruned(plans, seen.now);
   const { plan, owner } = seen;
   if (plan === null || plan.steps.length === 0)
-    return next;
+    return pruned(plans, seen.now);
   const steps = stepsOf(plan);
+  const next = withoutTwins(pruned(plans, seen.now), owner, signatureOf(steps));
   const before = next[owner.session];
   if (seen.dismissed === signatureOf(steps) || !isOpen(steps))
     return withoutPlan(next, owner.session);
   if (before !== undefined && sameSteps(before.steps, steps)) {
-    return before.root === owner.root ? next : { ...next, [owner.session]: { ...before, root: owner.root } };
+    const alive = { ...before, root: owner.root };
+    delete alive.endedAt;
+    return { ...next, [owner.session]: alive };
   }
   return { ...next, [owner.session]: { title: plan.source, steps, at: seen.now, root: owner.root } };
 }
@@ -650,8 +661,13 @@ async function planToTake($, owner, from) {
   const now = await $.clock.now();
   if (from === null)
     return freshPlan(plans, { root: owner.root, now });
-  const plan = ownPlan(plans, { session: from, now });
-  return plan === null ? null : { session: from, plan };
+  const at = [from, owner.root].find((session) => ownPlan(plans, { session, now }) !== null);
+  return at === undefined ? null : { session: at, plan: plans[at] };
+}
+async function wake($) {
+  const owner = await ownerOf($);
+  if (owner !== null)
+    await changePlans($, (plans) => movedPlan(plans, { from: owner.session, to: owner.session }));
 }
 async function restore($, cause, from = null) {
   const owner = await ownerOf($);
@@ -697,6 +713,13 @@ function bringingBack(on) {
     const done = await next(e);
     if (await isEmptyConversation($))
       await restore($, "fresh");
+    else
+      await wake($);
+    return done;
+  }).catch(($, e, next) => next(e));
+  on("session.end", { reason: "resume" }, async ($, e, next) => {
+    const done = await next(e);
+    await wake($);
     return done;
   }).catch(($, e, next) => next(e));
   on("session.end", { reason: "clear" }, async ($, e, next) => {
@@ -3205,9 +3228,9 @@ function lifecycle(on) {
     return next(e);
   });
   on("session.end", async ($, e, next) => {
-    if (e.reason === "clear")
+    if (e.reason === "clear" || e.reason === "resume")
       await reset($);
-    else
+    if (e.reason !== "clear")
       await leavePlan($, e.sessionId);
     return next(e);
   }).catch(($, e, next) => next(e));

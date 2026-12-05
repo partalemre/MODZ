@@ -17,7 +17,7 @@ export type StepFile = { name: string; path: string }
 /** `note` is the quiet half of the line; `count` is how many calls the step stands for; `files` are the ones it is about. */
 export type Step = { kind: Kind; text: string; note: string; count: number; state: StepState; files: StepFile[] }
 
-export type Trail = { steps: Step[]; more: number; flow: Array<{ kind: Kind; count: number; state: StepState }> }
+export type Trail = { steps: Step[]; more: number }
 
 // Calls that only keep the app's own displays current (the task list, a progress bar): nothing to tell a person.
 const HOUSEKEEPING = /^mcp__(ccd_|savvy-progress__)/
@@ -108,18 +108,6 @@ function stepOf(bucket: readonly Told[], lang: Lang): Step {
   return { kind: first.kind, text: first.said, note: '', count: bucket.length, state, files }
 }
 
-// The order of the work as a picture: neighbours of one kind are one stop.
-function flowOf(told: readonly Told[]): Trail['flow'] {
-  const flow: Trail['flow'] = []
-  for (const { kind, state } of told) {
-    const stop = flow.at(-1)
-    if (stop?.kind === kind) Object.assign(stop, { count: stop.count + 1, state: worst([stop.state, state]) })
-    else flow.push({ kind, count: 1, state })
-  }
-
-  return flow
-}
-
 /** The steps of a run of calls in the order they were first made, and how many steps were left out. `isWhole`: names uncut, for the desktop, which wraps. */
 export function trailOf(calls: readonly ToldCall[], lang: Lang, isWhole = false): Trail {
   const all = calls.filter(call => isTold(call.tool)).map(call => toldOf(call, lang, isWhole))
@@ -128,5 +116,5 @@ export function trailOf(calls: readonly ToldCall[], lang: Lang, isWhole = false)
   const keys = unique(told.map(keyOf))
   const steps = keys.map(key => stepOf(told.filter(item => keyOf(item) === key), lang))
 
-  return { steps: steps.slice(0, STEPS_SHOWN), more: Math.max(0, steps.length - STEPS_SHOWN), flow: flowOf(told) }
+  return { steps: steps.slice(0, STEPS_SHOWN), more: Math.max(0, steps.length - STEPS_SHOWN) }
 }

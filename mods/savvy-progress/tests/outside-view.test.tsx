@@ -61,6 +61,6 @@ test('desktop: in the conversation each courier’s card says its worker, its st
   await busy($, on)
   const ui = await $.ui.mount({ plugin: 'savvy-progress', surface: 'desktop', component: 'ToolGroup', requestId: 'g-couriers', viewport: { columns: 90, rows: 40 }, props: { calls: COURIER_CALLS, isActive: true, isExpanded: false } } as any)
   const seen = await pageText(ui)
-  for (const part of ['ChatGPT · köprü', '↗ Claude dışında · Codex', '↗ Claude dışında · Antigravity', 'Durum: bitti', 'Codex 39k token kullandı', 'Durum: izin bekliyor olabilir']) expect(seen).toContain(part)
+  for (const part of ['ChatGPT', TASKS[0], '↗ Claude dışında · Codex', '↗ Claude dışında · Antigravity', 'Durum: bitti', 'Codex 39k token kullandı', 'Durum: izin bekliyor olabilir']) expect(seen).toContain(part)
   expect((await ui.findAll({ type: 'Markdown' })).some((m: any) => String(m.props.text).includes(`file://${SOL_REPORT}`))).toBe(true)
 })

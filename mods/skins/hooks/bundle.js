@@ -4313,6 +4313,9 @@ async function toolGroupView({ view, e, pass }) {
     return pass(e);
   }
   const look = view.look(active);
+  if (look.svg !== undefined) {
+    return pass(e);
+  }
   return withBeneath(look, groupRow(look, e.props.calls), await pass(e));
 }
 async function toolResultView({ view, e, pass }) {

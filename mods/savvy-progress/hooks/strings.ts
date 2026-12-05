@@ -134,6 +134,8 @@ export type Strings = {
   showAll: string
   /** A quiet label before an agent's count of steps: "adım 12". */
   stepsWord: string
+  /** The label before an agent's model and thinking level on its row: "model Opus 5.5 · orta düşünme". */
+  modelWord: string
   /** The open card's heading over how a stopped or failed agent ended. */
   saysEnded: string
   /** A moment in the past: "12 sn önce". */

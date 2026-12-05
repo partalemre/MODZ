@@ -31,7 +31,7 @@ const UNNAMED = ['', 'inherit']
 
 export const modelLine = (a: AgentRun): string => {
   const round = a.round > 1 ? `${t().round} ${a.round}` : ''
-  const model = UNNAMED.includes(a.model) ? '' : modelName(a.model)
+  const model = UNNAMED.includes(a.model ?? '') ? '' : modelName(a.model)
   return [model, effortWord(a.effort), round].filter(Boolean).join(' · ')
 }
 

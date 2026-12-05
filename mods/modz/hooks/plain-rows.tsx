@@ -1,6 +1,7 @@
 // The trail in the conversation: under a tool call's row, what the call is in words anyone follows, with a small
-// picture of the kind of work it is; under a folded run of calls, the order of the work as one picture and then
-// its steps, each led by the agent's own words for it. Worked out from the calls themselves (plain-trail.ts):
+// picture of the kind of work it is; under a folded run of calls, its steps in order, each led by the agent's own
+// words for it. The run's fold line already counts the work, so nothing sums it up a second time: a strip of the
+// kinds in order above the steps said the same thing three times over (owner, 2026-12-05). Worked out from the calls themselves (plain-trail.ts):
 // no model call, no tokens, and the engine's row stays as it is, with the trail beneath it.
 import type { Register, RenderElement } from 'claude-code'
 
@@ -9,7 +10,7 @@ import { lang, pick } from './kit/lang'
 import { pinned } from './kit/pin'
 import { KIND_ICON, doneOf, kindOf, plainCall, purposeOf } from './kit/plain'
 import { commandFiles, resultLine } from './plain-detail'
-import { flowPic, kindPic } from './plain-flow'
+import { kindPic } from './plain-flow'
 import { fileOf, isTold, stateOf, trailOf } from './plain-trail'
 import type { Step, StepFile, StepState, ToldCall } from './plain-trail'
 
@@ -176,13 +177,11 @@ const isCarded = (call: { tool: string; tool_use_id?: string }, carded: Set<stri
   isAgentCall(call.tool) && call.tool_use_id !== undefined && carded.has(call.tool_use_id)
 
 function groupTrail(draw: Draw, calls: readonly (ToldCall & { tool_use_id?: string })[], carded: Set<string>): RenderElement[] {
-  const { Svg, Text } = draw.ui
+  const { Text } = draw.ui
   const told = draw.isText ? calls : calls.filter(call => !isCarded(call, carded))
   const trail = trailOf(told, lang(), !draw.isText)
-  const flow = draw.isText ? null : flowPic(trail.flow)
 
   return [
-    flow === null ? null : <Svg key="plain-flow" source={flow.source} alt={flow.alt} width={flow.width} height={flow.height} />,
     ...trail.steps.map((step, i) => stepRow(draw, step, `plain-${i}`, true)),
     trail.more > 0 ? <Text key="plain-more" dimColor>{pick(WORDS).more(trail.more)}</Text> : null,
   ].filter((part): part is RenderElement => part !== null)

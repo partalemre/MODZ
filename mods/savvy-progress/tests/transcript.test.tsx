@@ -141,6 +141,10 @@ test('the card says what the agent does: the same call twice is one line with ×
   expect(JSON.stringify({ ...card, crab: undefined })).not.toContain('41')
   // Under the call that started it, the row above already says its task.
   expect(agentCard(helper(), { isTaskSaid: true }).task).toBe('')
+  // Its model and thinking level stand beside its name; a courier's own model is not its outside worker's.
+  expect(agentCard(helper({ model: 'claude-opus-5-5', effort: 'medium' })).spec).toBe('Opus 5.5 · orta düşünme')
+  expect(agentCard(helper({ model: 'inherit' })).spec).toBe('')
+  expect(agentCard(helper({ model: 'claude-opus-5-5', outside: { app: 'codex' } })).spec).toBe('')
 
   const history = [called('bir iş')]
   expect(agentCard(helper({ history, planStep: { subject: 'Fix the tests', at: 3, of: 6 } })).why).toContain('Fix the tests')
@@ -192,6 +196,8 @@ test('an Agent row keeps the engine row and adds the crab with its words beneath
   // Its words are text, not a picture; its task is the row above's, so the card does not say it again.
   expect(drawn).toContain('"type":"Text"')
   expect(drawn).not.toContain('Look around')
+  // The words are in the text's own ink: only the model beside the name and the tick of finished work are quiet.
+  expect(drawn).not.toContain('"size":"footnote"')
   expect(await (await $.ui.mount(agentRow('terminal'))).drawn()).toEqual(OTHERS)
 
   // Folded into a run of calls its row is not drawn, so the card stands under the run's fold line.

@@ -44,10 +44,10 @@ for (const surface of SURFACES) {
     // What it does now is said in plain words, not as the tool's name.
     expect(seen).toContain(`${lead('Şimdi')}hero.tsx dosyasını değiştiriyor`)
     expect(seen).not.toContain('Edit')
-    // Its facts, each a label with its value: time, cost, steps.
-    for (const fact of [/süre 2:36/, /maliyet ≈\$0,\d\d/, /adım 1/]) expect(seen).toMatch(fact)
-    // Model, thinking level, context and tokens wait in the open card's foot (its time and cost stay on the row).
-    const usage = /Opus 5\.5 · çok derin düşünme · hafıza %13 · 129k token/
+    // Its facts, each a label with its value: model with thinking level, time, cost, steps.
+    for (const fact of [/model\s+Opus 5\.5 · çok derin düşünme/, /süre 2:36/, /maliyet ≈\$0,\d\d/, /adım 1/]) expect(seen).toMatch(fact)
+    // Context and tokens wait in the open card's foot (its model, time and cost stay on the row).
+    const usage = /hafıza %13 · 129k token/
     expect(seen).not.toMatch(usage)
     expect(seen).not.toContain('xhigh')
     await ui.press({ key: 'open-a1' })

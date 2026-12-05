@@ -6,7 +6,6 @@ import { t } from './i18n'
 import { lookOf } from './identity'
 import { metricsLine } from './metrics'
 import { outsideWords } from './outside'
-import { modelLine } from './pane-svg'
 import type { RowContext, Ui } from './rows'
 
 // The open card reads from the top in sections, each a quiet heading with air between them: the task, what came back
@@ -17,10 +16,10 @@ import type { RowContext, Ui } from './rows'
 // The room a card needs to set the message field and the stop button side by side.
 const SIDE_BY_SIDE_PX = 480
 
-// Its model and thinking level, then what else it used, each with its word, as one line of text.
+// What else it used, each with its word, as one line of text (its model and thinking level are on the row above).
 function metricsTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const { Text } = ui
-  const line = [modelLine(a), metricsLine(a, { limit: ctx.limit, at: ctx.at })].filter(Boolean).join(' · ')
+  const line = metricsLine(a, { limit: ctx.limit, at: ctx.at })
   return <Text dimColor wrap={ctx.isDesktop ? 'wrap' : 'truncate-end'}>{line}</Text>
 }
 

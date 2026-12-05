@@ -1,11 +1,11 @@
 // The trail in the conversation: under a tool row its sentence with a picture of the kind of work; under a folded
-// run the order of the work as one picture and its steps in the agent's own words. The engine's row is kept.
+// run its steps in the agent's own words. The engine's row is kept.
 import { expect, mock } from 'claude-code/testing'
 import { test } from './budget'
 
 import { setLang } from '../hooks/kit/lang'
 import { kindOf, plainCall, purposeOf } from '../hooks/kit/plain'
-import { flowPic } from '../hooks/plain-flow'
+import { kindPic } from '../hooks/plain-flow'
 import { stepOfCall } from '../hooks/plain-rows'
 import { isTold, trailOf } from '../hooks/plain-trail'
 import { stubWorld } from './world'
@@ -108,8 +108,14 @@ test("a folded run leads each step with the agent's own words alone, and how it 
     "70 numaralı isteği main'e birleştir ✓",
     'Birleşmiş halde skins modunu dene ✗ başarısız oldu',
   ].join(' '))
-  // The first picture is the order of the work: two GitHub steps, then a check.
-  expect(await pictures(ui)).toEqual(['GitHub ×2 → kontrol', 'GitHub', 'GitHub', 'kontrol'])
+  // One picture a step, the kind of work it is. The fold line above already counts the run, so nothing sums it up again.
+  expect(await pictures(ui)).toEqual(['GitHub', 'GitHub', 'kontrol'])
+})
+
+test("a step's picture sits on whole pixels, so it is sharp and not a smudge", () => {
+  const cells = [...kindPic('test', 'done').source.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/g)]
+  expect(cells.length).toBeGreaterThan(0)
+  expect(cells.flatMap(cell => cell.slice(1)).every(value => Number.isInteger(Number(value)))).toBe(true)
 })
 
 test('calls that say little one by one fold into one step with a count and their names', async ($, on) => {
@@ -169,16 +175,6 @@ test('the kind of work is read from the call itself', () => {
   expect(kindOf('SomethingNew', {})).toBe('service')
   expect(purposeOf({ description: '  Run the tests\nsecond line ' })).toBe('Run the tests')
   expect(purposeOf({ command: 'ls' })).toBe('')
-})
-
-test('the order picture is drawn only when the run changed its kind of work', () => {
-  setLang('tr')
-  expect(flowPic(trailOf([bash('gh pr view 1'), bash('gh pr view 2')], 'tr').flow)).toBeNull()
-  const mixed = flowPic(trailOf([call('Read', { file_path: '/w/a.ts' }), call('Edit', { file_path: '/w/a.ts' }, { isErrored: true })], 'tr').flow)
-  expect(mixed?.alt).toBe('inceleme → değişiklik')
-  // Colour is state: the failed stop is the only one in Flare.
-  expect(mixed?.source.match(/f-danger/g)?.length).toBe(2)
-  setLang(undefined)
 })
 
 test('an unfolded run adds nothing: each of its rows tells its own', async ($, on) => {

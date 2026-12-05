@@ -12,7 +12,7 @@ import { stuckOf } from './insight'
 import type { Stuck } from './insight'
 import { costText } from './pricing'
 import { picture } from './pane-motion'
-import { CARD_CRAB, CRAB, OUTCOME, PULSE, cardCrabSvg, crabSvg, outcomeSvg, plannedLine, pulseSvg, stepsOf } from './pane-svg'
+import { CARD_CRAB, CRAB, OUTCOME, PULSE, cardCrabSvg, crabSvg, modelLine, outcomeSvg, plannedLine, pulseSvg, stepsOf } from './pane-svg'
 import { doneOf } from './kit/plain'
 import { jobWord, plainLang, t, tradeWord } from './i18n'
 import { dressOf, plannedTierOf } from './tiers'
@@ -83,11 +83,17 @@ export function sayOf(a: AgentRun): { lead: string; text: string } {
 // A courier's own calls only hand work over and poll: its state sentence says more. Its result stays once it has one.
 const courierSay = (a: AgentRun): ReturnType<typeof sayOf> | null => (a.status === 'done' && findingOf(a.answer) ? sayOf(a) : null)
 
-/** Its time, cost and steps, each a quiet label with its value: [["süre", "3:28"], ["maliyet", "≈$0,08"], ["adım", "12"]]. */
+/**
+ * Its model with its thinking level, its time, cost and steps, each a quiet label with its value:
+ * [["model", "Opus 5.5 · orta düşünme"], ["süre", "3:28"], ["maliyet", "≈$0,08"], ["adım", "12"]]. A courier's own
+ * model is not its outside worker's (the line under its name says that one), so it has none here.
+ */
 export function factsOf(a: AgentRun, at: number): [label: string, value: string][] {
   const s = t()
   const cost = costText(a)
-  const facts: [string, string][] = [[s.time.toLocaleLowerCase(), fmtTime(elapsed(a, at))]]
+  const model = a.outside ? '' : modelLine(a)
+  const facts: [string, string][] = model ? [[s.modelWord, model]] : []
+  facts.push([s.time.toLocaleLowerCase(), fmtTime(elapsed(a, at))])
   if (cost) facts.push([s.cost.toLocaleLowerCase(), cost])
   if (a.toolCount) facts.push([s.stepsWord, String(a.toolCount)])
   return facts

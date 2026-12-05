@@ -95,7 +95,7 @@ test('desktop draws the card in Svg; each destination is a plain drawing of its 
   const washed = (await ui.findAll({ type: 'Svg' })).slice(1).map(svg => String(svg.props.source).includes('opacity="0.55"'))
   expect(washed).toEqual([false, false])
   // No press relies on a blank label: a blank one is a 28 px box at the row's edge in the app (kit/press.tsx).
-  for (const b of await ui.findAll({ type: 'Button' })) expect(String(b.props.label)).not.toMatch(/^[\sㅤ⠀]*$/)
+  for (const b of await ui.findAll({ type: 'Button' })) expect(String(b.props.label)).not.toMatch(/^[\s\u3164\u2800]*$/)
   expect((await ui.findAll({ type: 'Button' })).some(b => b.key?.startsWith('pick-'))).toBe(false)
   expect((await ui.findAll({ type: 'Svg' })).slice(1).map(svg => svg.props.alt)).toEqual(['Sadece bu proje: repo/CLAUDE.md', 'Tüm projelerin: ~/.claude/CLAUDE.md'])
   await ui.unmount()

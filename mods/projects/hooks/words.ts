@@ -72,15 +72,15 @@ const EN = {
   chatsHow: 'Counted from the step list each chat kept (the desktop plan or its task list), earlier lists included. It is not the project percent.',
   noChats: 'No chat in this project did work yet.',
   openSteps: (count: number) => `Still open across chats (${count})`,
-  allOpen: 'Show all',
+  allOpen: 'All of them',
   underWay: 'under way',
   leftOpen: 'left open',
   earlierList: 'Earlier list',
   noSteps: 'no step list',
   untitled: 'Untitled chat',
   chatsPress: 'Press a chat to open it; the arrow shows its steps here.',
-  allChats: 'Show all chats',
-  fewerChats: 'Show fewer',
+  allChats: 'All chats',
+  steps: 'Steps',
 }
 
 type Words = typeof EN
@@ -151,15 +151,15 @@ const TR: Words = {
   chatsHow: 'Her sohbetin tuttuğu adım listesinden (masaüstü planı ya da görev listesi) sayılır, önceki listeler dahil. Proje yüzdesi değildir.',
   noChats: 'Bu projede iş yapılan bir sohbet henüz yok.',
   openSteps: count => `Sohbetlerde açık kalan adımlar (${count})`,
-  allOpen: 'Tümünü göster',
+  allOpen: 'Tamamı',
   underWay: 'sürüyor',
   leftOpen: 'açık kaldı',
   earlierList: 'Önceki liste',
   noSteps: 'adım listesi yok',
   untitled: 'Adsız sohbet',
   chatsPress: 'Sohbete basınca o sohbet açılır; yanındaki ok adımlarını burada gösterir.',
-  allChats: 'Tüm sohbetleri göster',
-  fewerChats: 'Daha az göster',
+  allChats: 'Tüm sohbetler',
+  steps: 'Adımlar',
 }
 
 export const words = (): Words => pick({ en: EN, tr: TR })

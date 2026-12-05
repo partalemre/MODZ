@@ -1753,15 +1753,15 @@ const EN = {
   chatsHow: "Counted from the step list each chat kept (the desktop plan or its task list), earlier lists included. It is not the project percent.",
   noChats: "No chat in this project did work yet.",
   openSteps: (count) => `Still open across chats (${count})`,
-  allOpen: "Show all",
+  allOpen: "All of them",
   underWay: "under way",
   leftOpen: "left open",
   earlierList: "Earlier list",
   noSteps: "no step list",
   untitled: "Untitled chat",
   chatsPress: "Press a chat to open it; the arrow shows its steps here.",
-  allChats: "Show all chats",
-  fewerChats: "Show fewer"
+  allChats: "All chats",
+  steps: "Steps"
 };
 const TR = {
   title: "Projeler",
@@ -1829,15 +1829,15 @@ const TR = {
   chatsHow: "Her sohbetin tuttuğu adım listesinden (masaüstü planı ya da görev listesi) sayılır, önceki listeler dahil. Proje yüzdesi değildir.",
   noChats: "Bu projede iş yapılan bir sohbet henüz yok.",
   openSteps: (count) => `Sohbetlerde açık kalan adımlar (${count})`,
-  allOpen: "Tümünü göster",
+  allOpen: "Tamamı",
   underWay: "sürüyor",
   leftOpen: "açık kaldı",
   earlierList: "Önceki liste",
   noSteps: "adım listesi yok",
   untitled: "Adsız sohbet",
   chatsPress: "Sohbete basınca o sohbet açılır; yanındaki ok adımlarını burada gösterir.",
-  allChats: "Tüm sohbetleri göster",
-  fewerChats: "Daha az göster"
+  allChats: "Tüm sohbetler",
+  steps: "Adımlar"
 };
 const words = () => pick({ en: EN, tr: TR });
 
@@ -1957,15 +1957,21 @@ const chatKey = (chat) => `chat:${chat.id}`;
 const mark = (status) => status === "completed" ? "✓" : status === "in_progress" ? "●" : "○";
 const titleOf = (chat) => chat.title || words().untitled;
 const fold = (ui, view, spec) => {
-  const { Button } = ui;
+  const { Box, Button, Text } = ui;
   const isOpen = view.unfolded.includes(spec.name);
-  return flush(ui, `fold:${spec.name}:row`, h(Button, {
+  return flush(ui, `fold:${spec.name}:row`, h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Button, {
     key: `fold:${spec.name}`,
-    label: isOpen ? spec.open : spec.closed,
+    label: spec.label,
     plain: true,
     dimColor: true,
     onPress: () => view.acts.toggleFold(spec.name)
-  }));
+  }), h(Text, {
+    dimColor: true
+  }, isOpen ? "▾" : "▸")));
 };
 const stepLines = (ui, key, tasks) => {
   const { Text } = ui;
@@ -1992,12 +1998,6 @@ function chatRow(ui, view, chat) {
     gap: 1,
     alignItems: "center"
   }, h(Button, {
-    key: `${key}:steps`,
-    label: isOpen ? "▾" : "▸",
-    plain: true,
-    dimColor: true,
-    onPress: () => view.acts.togglePlan(key)
-  }), h(Button, {
     key: `${key}:b`,
     label: titleOf(chat),
     plain: true,
@@ -2005,7 +2005,16 @@ function chatRow(ui, view, chat) {
   }), h(Text, {
     key: `${key}:meta`,
     dimColor: true
-  }, `${count} · ${age}`)), isOpen ? chat.earlier.map((list, index) => h(Box, {
+  }, `${count} · ${age}`), h(Button, {
+    key: `${key}:steps`,
+    label: say.steps,
+    plain: true,
+    dimColor: true,
+    onPress: () => view.acts.togglePlan(key)
+  }), h(Text, {
+    key: `${key}:arrow`,
+    dimColor: true
+  }, isOpen ? "▾" : "▸")), isOpen ? chat.earlier.map((list, index) => h(Box, {
     key: `${key}:e${index}`,
     flexDirection: "column"
   }, h(Text, {
@@ -2036,7 +2045,7 @@ function openBlock(ui, view, chats) {
     color: step.isUnderWay ? "claude" : undefined
   }, step.isUnderWay ? "●" : "○", " ", step.subject, " ", h(Text, {
     dimColor: true
-  }, "· ", titleOf(step.chat), " · ", step.isUnderWay ? say.underWay : say.leftOpen))), open.length > OPEN_SHOWN ? fold(ui, view, { name: FOLD$1.open, closed: say.allOpen, open: say.fewerChats }) : null);
+  }, "· ", titleOf(step.chat), " · ", step.isUnderWay ? say.underWay : say.leftOpen))), open.length > OPEN_SHOWN ? fold(ui, view, { name: FOLD$1.open, label: say.allOpen }) : null);
 }
 function chatsBlock(ui, view, project) {
   const { Box, Text } = ui;
@@ -2067,7 +2076,7 @@ function chatsBlock(ui, view, project) {
       flexDirection: "column",
       alignItems: "flex-start"
     }, shown.map((chat) => chatRow(ui, view, chat))),
-    chats.length > CHATS_SHOWN ? fold(ui, view, { name: FOLD$1.chats, closed: say.allChats, open: say.fewerChats }) : null
+    chats.length > CHATS_SHOWN ? fold(ui, view, { name: FOLD$1.chats, label: say.allChats }) : null
   ];
   return h(Box, {
     key: "chats",

@@ -37,7 +37,7 @@ for (const surface of SURFACES) {
     if (surface === 'desktop') {
       const press = (await pane.find({ key: `rt-session-${OLD_ID}-open` }))?.props
       expect(press?.variant).toBe('secondary')
-      expect(String(press?.label)).not.toMatch(/^[\sㅤ⠀]*$/)
+      expect(String(press?.label)).not.toMatch(/^[\s\u3164\u2800]*$/)
     }
     expect(await pane.find({ key: 'rt-session-s-empty-open' })).toBeUndefined()
     expect(world.spawned).toEqual([['dd', `if=${DIR}/${BIG_ID}.jsonl`, `bs=${MIB}`, 'skip=0']])

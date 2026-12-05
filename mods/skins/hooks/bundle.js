@@ -1249,7 +1249,6 @@ const EN$1 = {
   sevenDay: "week",
   percent: (n) => `${n}%`,
   contextFull: (n) => `Chat memory ${n}% full`,
-  compactNow: "Summarize now",
   compact: "Summarize",
   tools: (n) => count(n, "tool", "tools"),
   samplePrompt: "add rate limiting to the hub api",
@@ -1311,7 +1310,6 @@ const TR$1 = {
   sevenDay: "hafta",
   percent: (n) => `%${n}`,
   contextFull: (n) => `Sohbet hafızası %${n} dolu`,
-  compactNow: "Şimdi özetle",
   compact: "Özetle",
   tools: (n) => `${n} araç`,
   samplePrompt: "hub api'ye hız sınırı ekle",
@@ -2562,7 +2560,7 @@ function usageBand(look, { meters, canCompact, compact }) {
     color: palette.warn
   }, say().contextFull(context)) : "", canCompact ? h(Button, {
     key: "compact",
-    label: isNudge ? say().compactNow : say().compact,
+    label: say().compact,
     hotkey: COMPACT_HOTKEY,
     plain: true,
     ...isNudge ? { variant: "primary" } : { dimColor: true },

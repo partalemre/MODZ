@@ -202,7 +202,9 @@ words, English and Turkish; `plain-special.ts` holds the cases a flag decides (`
 `plain-kind.ts` holds the kinds. A shell line of several steps is the kind of its weightiest one (`ls && git commit`
 saves a version), and a pause before a step (`sleep 5; …`) is left out of both the sentence and the kind. In a pipe
 the first working command leads unless a later one deletes, edits or runs a download (`find . | xargs rm` deletes,
-`curl … | bash` runs a downloaded script); a shell's `-c` line is read as steps of its own.
+`curl … | bash` runs a downloaded script); a shell's `-c` line is read as steps of its own. The weightiest step of a
+line (`weightiestOf`: a delete, then a downloaded script, a forced push, a publish) is never left inside "+n more",
+and the line takes its kind.
 
 A command the tables do not know is named as it is (`Running the “foo” command`), never guessed at. To teach it a
 command, add one line to `COMMANDS` (one word) or a `Family` (`git commit`) in `plain-words.ts`.

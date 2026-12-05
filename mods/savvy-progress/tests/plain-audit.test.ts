@@ -220,6 +220,7 @@ test('a here-document written into a file is a write, and the steps after its fi
   for (const mark of ["<<'EOF'", '<<EOF', '<<-EOF', "<< 'EOF'"]) said([[`cat ${mark} > script.sh\necho hi\nEOF`, 'Bir dosyaya yazıyor: script.sh', 'edit']])
   said([
     ['cat <<EOF >> a.txt\nhi\nEOF', 'Bir dosyaya yazıyor: a.txt', 'edit'],
+    ['cat <<EOF>a.txt\nhi\nEOF', 'Bir dosyaya yazıyor: a.txt', 'edit'],
     ['cat > f <<EOF && rm -rf x\nhi\nEOF', 'Bir dosyaya yazıyor: f, sonra bir klasörü içindekilerle birlikte siliyor: x', 'delete'],
     ["git commit -m \"$(cat <<'EOF'\nfix: x\nEOF\n)\"", 'Değişiklikleri yeni bir sürüm olarak kaydediyor (commit)', 'save'],
   ])

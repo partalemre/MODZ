@@ -28,7 +28,7 @@ export const isFlag = (word: string): boolean => word.startsWith('-')
 // A here-document's body is the script's text, not part of the command line; the rest of its first line is
 // (`cat <<EOF > a.txt` writes a.txt).
 const withoutHeredocs = (command: string): string =>
-  command.replace(/\\\n/g, ' ').replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n(?:[\s\S]*?\n)?\s*\2(?=\s|$)/g, '<<$3')
+  command.replace(/\\\n/g, ' ').replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n(?:[\s\S]*?\n)?\s*\2(?=\s|$)/g, '<< $3')
 
 // `groups` holds each open bracket: kept for one that keeps its text one word (`$(…)`, `${…}`, `<(…)`, `f() {…}`),
 // not for a bare `(…)` or `{ …; }` group, whose steps are steps of the line. `quote` is the quote a `$(` opened inside

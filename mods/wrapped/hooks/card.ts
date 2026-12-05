@@ -76,8 +76,13 @@ export function projectLabels(w: Wrapped, isNamed: boolean): Map<string, string>
 }
 
 // Claude Code's own helper types say nothing about the person's work; any other type is one they named themselves,
-// often after a client or a project, so with names hidden it reads "Your own agent", numbered like projects.
-const BUILT_IN_AGENTS = new Set(['agent', 'general-purpose', 'Explore', 'Plan', 'statusline-setup', 'claude-code-guide', 'output-style-setup', 'fork'])
+// often after a client or a project, so with names hidden it reads "Your own agent", numbered like projects. A plugin's
+// agent ("plugin:name") is one someone named too, except this repo's own savvy-flow tiers.
+const BUILT_IN_AGENTS = new Set([
+  'agent', 'general-purpose', 'Explore', 'Plan', 'claude', 'web-fetch', 'workflow-subagent', 'statusline-setup', 'claude-code-guide',
+  'output-style-setup', 'fork', 'savvy-flow:savvy-light', 'savvy-flow:savvy-medium', 'savvy-flow:savvy-careful',
+  'savvy-flow:savvy-heavy', 'savvy-flow:savvy-fable',
+])
 
 export function agentLabels(w: Wrapped, isNamed: boolean): Map<string, string> {
   const labels = new Map<string, string>()

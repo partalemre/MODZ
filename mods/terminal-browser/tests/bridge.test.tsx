@@ -99,3 +99,21 @@ for (const answer of NOT_OURS) {
     expect(world.posts.at(-1)?.path).toBe('/open')
   })
 }
+
+// Ours stopped and its port was kept to ask again; another program took it meanwhile. One read finds it is not ours:
+// it is not taken back, so it never gets our pages, and a new program is started instead.
+test('a kept port another program now holds is not taken back', async ($, on) => {
+  const world = newWorld()
+  const clock = await start($, on, { world, surface: 'terminal' })
+  const paneText = await opened($)
+  world.deadPorts.push(FIRST_PORT)
+  await clock.advance(6_000)
+  expect(await paneText()).toContain(STOPPED)
+  world.deadPorts = []
+  world.foreign = { port: FIRST_PORT, answer: { status: 404, ok: false, text: 'Not Found' }, hits: 0 }
+
+  expect((await browser($, 'example.org'))?.text).toBe('Tarayıcı açıldı: https://example.org')
+  await clock.advance(1_000)
+  expect(world.launches).toBe(2)
+  expect(world.foreign.hits).toBe(1)
+})

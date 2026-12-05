@@ -66,13 +66,13 @@ export const moveYourselfDeny = (found: Found): string =>
 const unscannedPushDeny = (folder: string): string =>
   pick({
     en: `secret-guard blocked this git push: this same line makes (or may make) the folder it runs in (${folder}), so the files there could not be checked for secrets before they would leave the computer. Run the rest of the line without the push, then run git push as its own command: that push is scanned, with every commit not pushed yet.`,
-    tr: `secret-guard bu git push'u durdurdu: çalıştığı klasörü (${folder}) bu satırın kendisi yapıyor (ya da yapıyor olabilir), bu yüzden oradaki dosyalar bilgisayardan çıkmadan önce sır için denetlenemedi. Satırın geri kalanını push olmadan çalıştır, sonra git push'u tek başına bir komut olarak çalıştır (git push as its own command): o push, henüz gönderilmemiş bütün commit'lerle birlikte taranır.`,
+    tr: `secret-guard bu git push'u durdurdu: çalıştığı klasörü (${folder}) bu satırın kendisi yapıyor (ya da yapıyor olabilir), bu yüzden oradaki dosyalar bilgisayardan çıkmadan önce sır için denetlenemedi. Satırın geri kalanını push olmadan çalıştır, sonra git push'u tek başına bir komut olarak çalıştır: o push, henüz gönderilmemiş bütün commit'lerle birlikte taranır.`,
   })
 
 const blindPushDeny = (): string =>
   pick({
     en: `secret-guard blocked this git push: a command earlier on this line (a script, a build, a copy or a download) writes files that this line then commits, and the scan reads the files before the line runs, so what it wrote could not be checked for secrets before it would leave the computer. Run the rest of the line without the push, then run git push as its own command: that push is scanned, with every commit not pushed yet.`,
-    tr: `secret-guard bu git push'u durdurdu: bu satırda daha önce çalışan bir komut (bir betik, bir derleme, bir kopyalama ya da bir indirme) dosya yazıyor ve satır sonra onları commit'liyor. Tarama dosyaları satır çalışmadan önce okuduğu için yazılanlar bilgisayardan çıkmadan önce sır için denetlenemedi. Satırın geri kalanını push olmadan çalıştır, sonra git push'u tek başına bir komut olarak çalıştır (git push as its own command): o push, henüz gönderilmemiş bütün commit'lerle birlikte taranır.`,
+    tr: `secret-guard bu git push'u durdurdu: bu satırda daha önce çalışan bir komut (bir betik, bir derleme, bir kopyalama ya da bir indirme) dosya yazıyor ve satır sonra onları commit'liyor. Tarama dosyaları satır çalışmadan önce okuduğu için yazılanlar bilgisayardan çıkmadan önce sır için denetlenemedi. Satırın geri kalanını push olmadan çalıştır, sonra git push'u tek başına bir komut olarak çalıştır: o push, henüz gönderilmemiş bütün commit'lerle birlikte taranır.`,
   })
 
 export function failedDeny(why: string): string {

@@ -125,7 +125,17 @@ test('a push after a commit of what an earlier command wrote unseen is refused; 
   await start($, on, setup)
 
   // The scan reads the work tree before the line runs: a script, a build, a copy or a download writes after that.
-  for (const command of ['./gen.sh && git add . && git commit -m x && git push', 'npm run build && git add -A && git commit -m x && git push', 'cp ~/.env . && git add . && git commit -m x && git push', 'git add . && bash make-config.sh && git commit -am x && git push']) {
+  for (const command of ['./gen.sh && git add . && git commit -m x && git push', 'npm run build && git add -A && git commit -m x && git push', 'cp ~/.env . && git add . && git commit -m x && git push', 'git add . && bash make-config.sh && git commit -am x && git push',
+    // A word that looks like a check or an install counts only where a known runner reads it.
+    './gen.sh -i && git add . && git commit -m x && git push',
+    './gen.sh test && git add . && git commit -m x && git push',
+    'make install && git add . && git commit -m x && git push',
+    'curl -i -o cfg.json https://x/c && git add . && git commit -m x && git push',
+    'python3 gen.py -c prod.yml && git add . && git commit -m x && git push',
+    'node build.js -p && git add . && git commit -m x && git push',
+    // A reader redirected from outside the folder, and an env file the scan never reads, copied in.
+    'cat ~/.env > conf.txt && git add . && git commit -m x && git push',
+    'cp .env .env.bak && git add -A && git commit -m x && git push']) {
     const ran: any = await call($, command)
     expect([command, ran.deny]).toEqual([command, expect.stringContaining('git push as its own command')])
   }
@@ -146,6 +156,8 @@ test('a push after a commit of what an earlier command wrote unseen is refused; 
     'npm i -s left-pad && git commit -am x && git push',
     'cp -r tpl/a tpl/b && cp ~/notes.md /tmp/x/ && git add tpl && git commit -m x && git push',
     'I=$(gh issue create --title t) && git commit -am "x $I" && git push',
+    'node --check a.js && npx tsc --noEmit && python3 -m pytest -q && git commit -am x && git push',
+    'corepack pnpm add left-pad && bun add x && git commit -am x && git push',
   ]) {
     const ran: any = await call($, command)
     expect([command, ran.deny]).toEqual([command, undefined])

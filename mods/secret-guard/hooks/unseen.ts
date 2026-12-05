@@ -3,35 +3,57 @@
 
 import { MAKE_NOTHING } from './made'
 
-// Commands whose writes, if any, the scan can still account for: they read, wait, remove, make empty folders,
-// reformat or install packages, or edit with code the line itself holds (`sed -i`). Loop words run nothing.
+// Commands whose writes, if any, the scan can still account for: they read, wait, remove, make empty folders, or
+// edit with code the line itself holds (`sed -i`). Loop words run nothing.
 const SEEN_WRITES = new Set(['grep', 'egrep', 'rg', 'head', 'tail', 'wc', 'sort', 'uniq', 'cut', 'tr', 'awk', 'jq', 'diff', 'cmp', 'stat', 'du', 'df', 'file', 'date', 'basename', 'dirname', 'realpath', 'readlink', 'kill', 'pkill', 'chmod', 'touch', 'rm', 'rmdir', 'mkdir', 'gh', 'open', 'sed', 'for', 'case', 'read', 'wait', 'exit', 'return', 'unset', 'local'])
+// Tools that only check or reformat what is already there: nothing they write adds a secret to a commit.
+const CHECKERS = new Set(['test', 'lint', 'check', 'typecheck', 'type-check', 'vet', 'analyze', 'vitest', 'jest', 'pytest', 'mocha', 'prettier', 'eslint', 'biome', 'black', 'ruff', 'gofmt', 'rustfmt'])
+// Runners whose first word (past `exec`, `run`, `-m` …) names what they run, and the package managers among them.
+const RUNNERS = new Set(['npm', 'pnpm', 'yarn', 'bun', 'npx', 'bunx', 'corepack', 'go', 'cargo', 'flutter', 'dart', 'deno', 'python', 'python3', 'swift', 'claude', 'uv'])
+const PACKAGERS = new Set(['npm', 'pnpm', 'yarn', 'bun', 'corepack', 'uv'])
+const INSTALLS = new Set(['i', 'install', 'ci', 'add', 'remove', 'uninstall'])
+const PASS_THROUGH = new Set(['exec', 'run', 'x', 'dlx', '-m', 'npm', 'pnpm', 'yarn', 'plugin'])
 const INLINE_CODE = new Set(['python', 'python3', 'node', 'bun', 'deno', 'ruby', 'perl'])
-const INLINE_FLAG = /^(?:-|-c|-e|--eval|-p|-pi|-pe|-ne)$/
-// Words that make a run a check, a reformat or a package install wherever they stand near its start
-// (`npm test`, `corepack pnpm exec prettier --write`, `bin/modz check`, `npm i x`): none adds a secret to a commit.
-const SEEN_RUN = /^-{0,2}(?:test|tests|lint|check|typecheck|type-check|vet|analyze|vitest|jest|pytest|mocha|prettier|eslint|biome|black|ruff|gofmt|rustfmt|i|install|ci|add|remove|uninstall)(?::\S*)?$/
-const RUN_WORDS = 6
+const INLINE_FLAG = /^(?:-|-c|-e|--eval|-p|-pi|-pe|-ne|--check)$/
 const COPIERS = new Set(['cp', 'mv', 'rsync', 'ditto', 'install', 'ln'])
-// A path from outside the folder: what is copied from there was never in the repository to be scanned.
-const OUTSIDE = /^(?:\/|~|\.\.(?:\/|$)|\$)/
+// A path from outside the folder, or an env file: neither was ever in the repository to be scanned.
+const OUTSIDE = /^(?:\/|~|\.\.(?:\/|$)|\$)|(?:^|\/)\.env(?:\.|$)/
 const TEMP = /^(?:\/tmp|\/private\/tmp|\/var\/folders)\//
+// `> file` or `>> file`, not `2>`, `>&2` or /dev/null, outside quotes.
+const REDIRECT = /(?:^|[^\d&>])>>?(?!&)\s*(?!\/dev\/)[^\s&|;]/
 
-/** A copy brings in content unseen only from outside the folder, and only when it lands where a commit can take it. */
-function copiesIn(args: string[]): boolean {
-  const paths = args.filter(word => !word.startsWith('-'))
-  const target = paths.pop() ?? ''
+/** The interpreter's own options, up to its first operand (`-` is one: the code comes from the input). */
+function ownOptions(args: string[]): string[] {
+  const end = args.findIndex(word => !word.startsWith('-') || word === '-')
 
-  return !TEMP.test(target) && paths.some(path => OUTSIDE.test(path))
+  return end === -1 ? args : args.slice(0, end + 1)
 }
 
-/** Whether one command, from where it starts, may write files whose content neither the line shows nor the scan sees. */
-export function writesUnseen(command: string[]): boolean {
-  const name = (command[0] ?? '').split('/').pop() ?? ''
-  // A bare number is the tail of a `2>&1` the line splitter cut at its `&`, no command.
-  if (name === '' || /^\d+$/.test(name) || name === 'git' || MAKE_NOTHING.has(name) || SEEN_WRITES.has(name)) return false
-  if (COPIERS.has(name)) return copiesIn(command.slice(1))
-  if (INLINE_CODE.has(name) && command.slice(1).some(word => INLINE_FLAG.test(word))) return false
+/** The first word a runner reads as what to run: `corepack pnpm exec prettier` → prettier, `npm run test:x` → test. */
+function runWord(args: string[]): string {
+  const word = args.find(each => !PASS_THROUGH.has(each) && !each.startsWith('-')) ?? ''
 
-  return !command.slice(0, RUN_WORDS).some(word => SEEN_RUN.test(word))
+  return word.split(':')[0] ?? ''
+}
+
+function isSeenRun(name: string, args: string[]): boolean {
+  if (CHECKERS.has(name) || (name === 'tsc' && args.includes('--noEmit'))) return true
+  if (INLINE_CODE.has(name) && ownOptions(args).some(word => INLINE_FLAG.test(word))) return true
+  if (!RUNNERS.has(name)) return false
+  const run = runWord(args)
+
+  return CHECKERS.has(run) || (run === 'tsc' && args.includes('--noEmit')) || (PACKAGERS.has(name) && INSTALLS.has(run))
+}
+
+/** Whether one command may write files whose content neither the line shows nor the scan sees; `text` is its segment. */
+export function writesUnseen(command: string[], text: string): boolean {
+  const name = (command[0] ?? '').split('/').pop() ?? ''
+  const args = command.slice(1)
+  // A bare number is the tail of a `2>&1` the line splitter cut at its `&`, no command.
+  if (name === '' || /^\d+$/.test(name) || name === 'git') return false
+  const isFromOutside = args.some(word => !word.startsWith('-') && OUTSIDE.test(word))
+  if (MAKE_NOTHING.has(name) || SEEN_WRITES.has(name)) return isFromOutside && REDIRECT.test(text.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, ''))
+  if (COPIERS.has(name)) return !TEMP.test(args.filter(word => !word.startsWith('-')).pop() ?? '') && args.slice(0, -1).some(word => !word.startsWith('-') && OUTSIDE.test(word))
+
+  return !isSeenRun(name, args)
 }

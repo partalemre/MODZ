@@ -144,7 +144,7 @@ function readSegment(segment: string, line: Line): GitStep | null {
   const step = command[0] === 'cd' ? null : stepOf(command)
   // After `X=$(` the words are pieces of what the substitution runs, not a command of their own to judge.
   const isInSubstitution = tokens.slice(0, start).some(word => word.includes('$('))
-  if (!isInSubstitution && writesUnseen(command)) line.unseen.writes = true
+  if (!isInSubstitution && writesUnseen(command, body)) line.unseen.writes = true
   if (step?.kind === 'commit' && line.unseen.writes) line.unseen.commits = true
   // A cd inside ( … ) ends with it; one inside { … } does not. Quoted text and a `$( … )` of its own close nothing.
   const bare = body.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, '').replace(/(?:^|\s)#[^\n]*/g, '')

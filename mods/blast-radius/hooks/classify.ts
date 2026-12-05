@@ -80,13 +80,14 @@ export function expandVars(text: string, vars: Map<string, string>): string {
   return text.replace(/\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g, (whole, braced, bare) => vars.get(braced ?? bare) ?? whole)
 }
 
-// A run of blanks this long reads as one: tens of thousands in a row made some patterns quadratic, and a
-// hook that overran its time would refuse the command.
-const LONG_BLANKS = /[ \t]{64,}/g
+// A run of blanks this long reads as one (a newline if it holds one, so lines stay apart): tens of thousands in a
+// row made some patterns quadratic, and a hook that overran its time would refuse the command.
+const LONG_BLANKS = /\s{64,}/g
+const oneBlank = (run: string): string => (run.includes('\n') ? '\n' : ' ')
 
 /** Every risky segment of a shell command, in the order it would run them. */
 export function classifyAll(command: string): Risk[] {
-  return classifyLine(command.replace(LONG_BLANKS, ' '), null, 0)
+  return classifyLine(command.replace(LONG_BLANKS, oneBlank), null, 0)
 }
 
 /** The first risky segment of a shell command, or null. */

@@ -464,9 +464,13 @@ function readSegment(segment, line) {
   const cwd = step.cwd === null ? dir : movedTo(dir, step.cwd, line.vars);
   return { ...step, cwd, ...isMadeOnLine(cwd, line.made) ? { isFolderMade: true } : {} };
 }
+const LONG_BLANKS = /\s{64,}/g;
 function gitSteps(command) {
   const line = { dir: null, scopes: [], vars: new Map, made: [] };
-  return segments(command).flatMap((segment) => readSegment(segment, line) ?? []);
+  const short = command.replace(LONG_BLANKS, (run) => run.includes(`
+`) ? `
+` : " ");
+  return segments(short).flatMap((segment) => readSegment(segment, line) ?? []);
 }
 function baseName(path) {
   const parts = path.split("/");

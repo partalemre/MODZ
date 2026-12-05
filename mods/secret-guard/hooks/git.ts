@@ -130,10 +130,15 @@ function readSegment(segment: string, line: Line): GitStep | null {
   return { ...step, cwd, ...(isMadeOnLine(cwd, line.made) ? { isFolderMade: true as const } : {}) }
 }
 
+// A run of blanks this long reads as one (a newline if it holds one): tens of thousands in a row made reading a
+// line quadratic, and a guard that overran its time would refuse the command.
+const LONG_BLANKS = /\s{64,}/g
+
 export function gitSteps(command: string): GitStep[] {
   const line: Line = { dir: null, scopes: [], vars: new Map(), made: [] }
+  const short = command.replace(LONG_BLANKS, run => (run.includes('\n') ? '\n' : ' '))
 
-  return segments(command).flatMap(segment => readSegment(segment, line) ?? [])
+  return segments(short).flatMap(segment => readSegment(segment, line) ?? [])
 }
 
 export function baseName(path: string): string {

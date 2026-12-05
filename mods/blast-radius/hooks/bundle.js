@@ -1299,9 +1299,12 @@ function readAssignments(segment, vars) {
 function expandVars(text, vars) {
   return text.replace(/\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g, (whole, braced, bare) => vars.get(braced ?? bare) ?? whole);
 }
-const LONG_BLANKS = /[ \t]{64,}/g;
+const LONG_BLANKS = /\s{64,}/g;
+const oneBlank = (run) => run.includes(`
+`) ? `
+` : " ";
 function classifyAll(command) {
-  return classifyLine(command.replace(LONG_BLANKS, " "), null, 0);
+  return classifyLine(command.replace(LONG_BLANKS, oneBlank), null, 0);
 }
 function classify(command) {
   return classifyAll(command)[0] ?? null;

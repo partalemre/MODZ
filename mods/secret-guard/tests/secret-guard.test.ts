@@ -87,6 +87,15 @@ test('git commands are read for add and commit steps', () => {
   expect(gitSteps('echo a#b; git push').map(step => step.kind)).toEqual(['push'])
 })
 
+test('a line of tens of thousands of blanks is read in linear time', () => {
+  const started = Date.now()
+  gitSteps(`git commit -m "${' '.repeat(40_000)}" a.ts`)
+  gitSteps(`git commit -m "${'\n'.repeat(40_000)}" a.ts`)
+  // Quadratic reading took about a second here; linear takes milliseconds, with room for a loaded machine.
+  expect(Date.now() - started).toBeLessThan(500)
+  expect(gitSteps(`git add a${'\n'.repeat(100)}git push`).map(step => step.kind)).toEqual(['add', 'push'])
+})
+
 test('where git runs and what it is given are read the way the shell reads them', () => {
   // A redirect is no path: the named-path scan must not be emptied by `> /dev/null`.
   expect(gitSteps('git commit -m x src/a.ts > /dev/null')).toEqual([{ kind: 'commit', cwd: null, isAll: false, paths: ['src/a.ts'] }])

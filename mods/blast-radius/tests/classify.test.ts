@@ -62,10 +62,11 @@ test('a $( … ) in an unquoted heredoc body runs and is read; a quoted one stay
 test('a line of tens of thousands of spaces is read in linear time', () => {
   const spaces = ' '.repeat(40_000)
   const started = Date.now()
-  for (const line of [`ls${spaces}`, `echo a${spaces}b && ls`, `echo "${spaces}"`, `(ls${spaces})`, `ls${'\t'.repeat(40_000)}`]) classifyAll(line)
+  for (const line of [`ls${spaces}`, `echo a${spaces}b && ls`, `echo "${spaces}"`, `(ls${spaces})`, `ls${'\t'.repeat(40_000)}`, `echo "${'\n'.repeat(40_000)}"`]) classifyAll(line)
   // Quadratic reading took seconds here; linear takes milliseconds, with room for a loaded machine.
   expect(Date.now() - started).toBeLessThan(1500)
   expect(classify(`rm -rf${spaces}build`)).toMatchObject({ kind: 'rm', targets: ['build'] })
+  expect(classify(`ls${'\n'.repeat(100)}rm -rf build`)).toMatchObject({ kind: 'rm', targets: ['build'] })
 })
 
 test('a shell started with -c -- or su -c is read too', () => {

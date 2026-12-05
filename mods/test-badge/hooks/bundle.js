@@ -534,12 +534,14 @@ const phpunit = (text) => {
   const failed = num(line[0], /Failures: (\d+)/) + num(line[0], /Errors: (\d+)/);
   return { passed: Number(line[1]) - failed, failed };
 };
-const noneRan = (text) => {
+const isGoEmpty = (text) => {
   const goLines = text.split(`
 `).filter((line) => /^(ok|FAIL|\?)\s+\S+/.test(line));
-  const isGoEmpty = goLines.length > 0 && goLines.every((line) => /\[no test files\]|\[no tests to run\]/.test(line));
+  return goLines.length > 0 && goLines.every((line) => /\[no test files\]|\[no tests to run\]/.test(line));
+};
+const noneRan = (text) => {
   const said = /\bno tests ran\b|^No tests found|^No test files found|^No tests executed|^error: 0 test files matching/im.test(text);
-  return isGoEmpty || said ? { passed: 0, failed: 0 } : null;
+  return isGoEmpty(text) || said ? { passed: 0, failed: 0 } : null;
 };
 const WENT_WRONG = /^(INTERNALERROR>|ERROR\b|Error:|Pattern: \S.* - 0 matches|filter:\s|No tests match\b)/m;
 const dart = (text) => {
@@ -595,7 +597,8 @@ function parseTests(output, exitCode, ctx) {
   if (counts === null)
     return { status, passed: null, total: null, errors: null, failures, tail };
   const isPytestOther = /\bno tests ran in \d/.test(text) && exitCode !== PYTEST_NONE_EXIT;
-  const isSaidNone = noneRan(text) !== null && !WENT_WRONG.test(text) && !isPytestOther;
+  const isGoOther = isGoEmpty(text) && exitCode !== 0;
+  const isSaidNone = noneRan(text) !== null && !WENT_WRONG.test(text) && !isPytestOther && !isGoOther;
   const isNone = counts.passed === 0 && counts.failed === 0 && failures.length === 0 && (exitCode === 0 || isSaidNone);
   if (isNone)
     return { status: "pass", passed: 0, total: 0, errors: null, failures, tail: [] };

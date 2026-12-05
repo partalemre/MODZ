@@ -110,6 +110,8 @@ test('each runner tells zero tests apart from a crash, a bad path and a failure'
     ['Error: Cannot find module \'x\'\nNo test files found, exiting with code 1', 1],
     ['The following filters did not match any test files in --cwd="/w":\n nope', 1],
     ['go: warning: "./nope/..." matched no packages\nno packages to test', 1],
+    // go test exits 0 when no package has tests; a non-zero exit (here go vet after &&) broke something else.
+    ['?   \texample.com/b\t[no test files]\n# example.com/a\nvet: a.go:3:2: unreachable code', 1],
     ['error[E0425]: cannot find value `x`\nerror: could not compile `app`', 101],
     ['FAILURE: Build failed with an exception.\n> No tests found for given includes: [x](--tests filter)', 1],
     ['Test directory "test" not found.', 1],

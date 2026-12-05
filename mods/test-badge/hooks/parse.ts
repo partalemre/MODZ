@@ -61,13 +61,16 @@ const phpunit: Extract = text => {
 // A runner that found nothing to run: pytest "no tests ran in 0.01s", unittest "NO TESTS RAN", jest "No tests found",
 // bun "error: 0 test files matching", go test where every package says "[no test files]" or "[no tests to run]".
 // go test otherwise counts packages, not tests: no count is read.
-const noneRan: Extract = text => {
+const isGoEmpty = (text: string): boolean => {
   const goLines = text.split('\n').filter(line => /^(ok|FAIL|\?)\s+\S+/.test(line))
-  const isGoEmpty = goLines.length > 0 && goLines.every(line => /\[no test files\]|\[no tests to run\]/.test(line))
 
+  return goLines.length > 0 && goLines.every(line => /\[no test files\]|\[no tests to run\]/.test(line))
+}
+
+const noneRan: Extract = text => {
   const said = /\bno tests ran\b|^No tests found|^No test files found|^No tests executed|^error: 0 test files matching/im.test(text)
 
-  return isGoEmpty || said ? { passed: 0, failed: 0 } : null
+  return isGoEmpty(text) || said ? { passed: 0, failed: 0 } : null
 }
 
 // Beside "nothing ran", a failing run that went wrong: pytest's own crash (INTERNALERROR, exit 3) or a usage error or
@@ -152,7 +155,9 @@ export function parseTests(output: string, exitCode: number, ctx: ParseContext):
   // pytest's own "no tests ran in 0.01s" means an empty suite only with its "no tests collected" exit, 5: an interrupt
   // or a pytest.exit in conftest (2) prints the same line.
   const isPytestOther = /\bno tests ran in \d/.test(text) && exitCode !== PYTEST_NONE_EXIT
-  const isSaidNone = noneRan(text) !== null && !WENT_WRONG.test(text) && !isPytestOther
+  // go test itself exits 0 with no tests anywhere: a non-zero exit there means something else broke (go vet after &&).
+  const isGoOther = isGoEmpty(text) && exitCode !== 0
+  const isSaidNone = noneRan(text) !== null && !WENT_WRONG.test(text) && !isPytestOther && !isGoOther
   const isNone = counts.passed === 0 && counts.failed === 0 && failures.length === 0 && (exitCode === 0 || isSaidNone)
   if (isNone) return { status: 'pass', passed: 0, total: 0, errors: null, failures, tail: [] }
 

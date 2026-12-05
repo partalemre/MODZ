@@ -216,7 +216,7 @@ export function plannedRow(ui: Ui, p: Planned, ctx: Pick<RowContext, 'isDesktop'
       {ctx.isDesktop ? picture(ui, { key: 'crab', at: `plan-crab-${p.n}`, pic: crab }) : <Text dimColor>○</Text>}
       <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
         <Text dimColor>{`${p.n}. ${p.title}`}</Text>
-        <Text dimColor>{plannedLine(p)}</Text>
+        {plannedLine(p) === '' ? null : <Text dimColor>{plannedLine(p)}</Text>}
       </Box>
     </Box>
   )

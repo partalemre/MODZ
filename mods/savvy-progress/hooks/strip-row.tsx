@@ -68,14 +68,14 @@ export function planLine(ui: Ui, steps: readonly Step[], onPress: () => unknown)
   )
 }
 
-// The way to the modz panel, as the row's end: MODZ's pixel wordmark, then a quiet button whose words say what a press
-// does. The label never changes, so the press survives a sleeping engine.
+// The way to the modz panel, as the row's end: MODZ's pixel wordmark when the row has room for it (strip-fit.ts), then
+// a quiet button whose words say what a press does. The label never changes, so the press survives a sleeping engine.
 function brandMark(ui: Ui, panel: Slot) {
   const { Box, Button, Svg } = ui
 
   return (
     <Box key="savvy-brand" flexDirection="row" alignItems="center" flexShrink={0}>
-      <Svg key="savvy-brand-mark" source={brandSvg} alt="modz" width={BRAND_W} height={CHIP_H} />
+      {panel.isMarked === true ? <Svg key="savvy-brand-mark" source={brandSvg} alt="modz" width={BRAND_W} height={CHIP_H} /> : null}
       <Button key="savvy-panel" label={panel.chip.label} plain dimColor onPress={panel.press} />
     </Box>
   )

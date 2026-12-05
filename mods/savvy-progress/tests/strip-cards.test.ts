@@ -96,6 +96,9 @@ test("a helper's card names only a known model and says a cost only for a priced
   expect(said({ model: '' }).includes(' · —')).toBe(false)
   expect(said({ model: 'some-unpriced-model', costUsd: 0 }).includes('$0.00')).toBe(false)
   expect(roughCost(0.04)).toBe('<$0.10')
+  // The card is Svg text: the sign is escaped, never raw markup.
+  expect(said({ costUsd: 0.04 }).includes('&lt;$0.10')).toBe(true)
+  expect(said({ costUsd: 0.04 }).includes('<$')).toBe(false)
   expect(roughCost(0)).toBe('$0.00')
   expect(fmtTokens(999_500)).toBe('1.0M')
   expect(fmtTokens(999_400)).toBe('999k')

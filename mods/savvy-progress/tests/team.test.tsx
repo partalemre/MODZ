@@ -188,8 +188,9 @@ for (const cols of [93, 60]) {
     expect(await ui.find({ type: 'Text', text: /Giriş formunu bağla ve hataları açık açık göster 2$/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /…/ })).toBeUndefined()
     expect((await ui.find({ key: 'savvy-panel' }))?.props?.label).toBe('Paneli aç')
-    // Beside it, MODZ's pixel wordmark (an Svg is found by its words, not its key).
-    expect((await ui.findAll({ type: 'Svg' })).some((svg: any) => svg.props?.alt === 'modz')).toBe(true)
+    // Beside it, MODZ's pixel wordmark while the row has room; at 60 columns the facts take it (an Svg is found by
+    // its words, not its key).
+    expect((await ui.findAll({ type: 'Svg' })).some((svg: any) => svg.props?.alt === 'modz')).toBe(cols === 93)
     expect(await ui.find({ key: 'savvy-chip-press-plan' })).toBeDefined()
     // The week's allowance is the last fact to leave.
     expect(await ui.find({ key: 'savvy-chip-press-seven_day' })).toBeDefined()

@@ -10,7 +10,7 @@ const TR: Readonly<Record<string, string>> = {
   başlatıyor: 'başlattı', başlıyor: 'başladı', bekliyor: 'bekledi', birleştiriyor: 'birleştirdi', denetliyor: 'denetledi',
   derliyor: 'derledi', değiştiriyor: 'değiştirdi', durduruyor: 'durdurdu', döndürüyor: 'döndürdü', düzeltiyor: 'düzeltti',
   düzenliyor: 'düzenledi', düşünüyor: 'düşündü', ediyor: 'etti', getiriyor: 'getirdi', geçiyor: 'geçti', gönderiyor: 'gönderdi',
-  güncelliyor: 'güncelledi', inceliyor: 'inceledi', indiriyor: 'indirdi', işliyor: 'işledi', kaldırıyor: 'kaldırdı', kapatıyor: 'kapattı', bırakıyor: 'bıraktı', boyutlandırıyor: 'boyutlandırdı', dönüştürüyor: 'dönüştürdü',
+  güncelliyor: 'güncelledi', inceliyor: 'inceledi', indiriyor: 'indirdi', işliyor: 'işledi', kaldırıyor: 'kaldırdı', artırıyor: 'artırdı', üretiyor: 'üretti', kapatıyor: 'kapattı', bırakıyor: 'bıraktı', boyutlandırıyor: 'boyutlandırdı', dönüştürüyor: 'dönüştürdü',
   karşılaştırıyor: 'karşılaştırdı', kaydediyor: 'kaydetti', kopyalıyor: 'kopyaladı', koyuyor: 'koydu', kullanıyor: 'kullandı',
   kuruyor: 'kurdu', listeliyor: 'listeledi', okuyor: 'okudu', onaylıyor: 'onayladı', istiyor: 'istedi', işaretliyor: 'işaretledi', duruyor: 'kaldı', oluşturuyor: 'oluşturdu', paketliyor: 'paketledi', sayıyor: 'saydı',
   seçiyor: 'seçti', siliyor: 'sildi', sorguluyor: 'sorguladı', soruyor: 'sordu', sunuyor: 'sundu', taşıyor: 'taşıdı',
@@ -20,7 +20,7 @@ const TR: Readonly<Record<string, string>> = {
 
 const EN: Readonly<Record<string, string>> = {
   asking: 'asked', bringing: 'brought', building: 'built', changing: 'changed', checking: 'checked', clearing: 'cleared',
-  clicking: 'clicked', closing: 'closed', reopening: 'reopened', approving: 'approved', marking: 'marked', hunting: 'hunted', forgetting: 'forgot', resizing: 'resized', comparing: 'compared', connecting: 'connected', copying: 'copied', counting: 'counted', deleting: 'deleted',
+  clicking: 'clicked', converting: 'converted', generating: 'generated', raising: 'raised', calling: 'called', carrying: 'carried', closing: 'closed', reopening: 'reopened', approving: 'approved', marking: 'marked', hunting: 'hunted', forgetting: 'forgot', resizing: 'resized', comparing: 'compared', connecting: 'connected', copying: 'copied', counting: 'counted', deleting: 'deleted',
   downloading: 'downloaded', driving: 'drove', fetching: 'fetched', finding: 'found', handing: 'handed', installing: 'installed',
   joining: 'joined', listing: 'listed', loading: 'loaded', looking: 'looked', making: 'made', merging: 'merged', moving: 'moved',
   naming: 'named', opening: 'opened', overwriting: 'overwrote', packing: 'packed', picking: 'picked', printing: 'printed',

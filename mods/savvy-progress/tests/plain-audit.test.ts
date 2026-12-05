@@ -1,7 +1,8 @@
 import { expect } from 'claude-code/testing'
 import { test } from './fixtures'
 
-import { doneOf, kindOf, plainCall } from '../hooks/kit/plain'
+import { SENTENCES, doneOf, kindOf, plainCall } from '../hooks/kit/plain'
+import { fill } from '../hooks/kit/plain-words'
 import { escapeXml, outlineEl, sans } from '../hooks/kit/svg-core'
 import { fitText, wrapText } from '../hooks/kit/svg-metrics'
 import { meterPart, percentText } from '../hooks/kit/svg-meters'
@@ -147,6 +148,11 @@ test('git, gh and brew verbs say what they do, and the kind agrees', () => {
 })
 
 test('a done sentence has no present tense left in it', () => {
+  // Every verb a sentence leads with or joins with "or"/"and" turns, in both languages.
+  for (const [en, tr] of SENTENCES) {
+    expect([en, doneOf(fill(en, 'x'), 'en')]).not.toEqual([en, expect.stringMatching(/(^|, then |\bor |\band )(?!every|some|no)[A-Za-z]+ing\b/)])
+    expect([tr, doneOf(fill(tr, 'x'), 'tr')]).not.toEqual([tr, expect.stringMatching(/\p{L}yor\b/u)])
+  }
   expect(doneOf(bash('git restore a.ts'), 'tr')).toBe('Dosyaları eski haline döndürdü (kaydedilmemiş değişiklikler silindi)')
   expect(doneOf(bash('git restore a.ts', 'en'), 'en')).toBe('Put files back as they were (unsaved edits were lost)')
 })
@@ -174,6 +180,26 @@ test('read through every command of the recent chats: what was wrong or named no
     ['git ls-remote origin x', 'Ortak kopyada neler olduğuna bakıyor', 'read'],
     ['xargs rm -rf < list', 'Bir klasörü içindekilerle birlikte siliyor', 'delete'],
     ['eval "rm -rf x"', 'Bir klasörü içindekilerle birlikte siliyor: x', 'delete'],
+    ['git merge --abort', 'Yarım kalan birleştirme ya da taşıma işini geri alıyor', 'save'],
+    ['git rebase --continue', 'Yarım kalan birleştirme ya da taşıma işine devam ediyor', 'save'],
+    ['git remote add origin https://x', 'Ortak kopyanın adresini ayarlıyor', 'save'],
+    ['uv run main.py', 'Bir betik (küçük program) çalıştırıyor: main.py', 'run'],
+    ['uv pip install x', 'Projenin ihtiyaç duyduğu paketleri kuruyor', 'install'],
+    ['xcodebuild -scheme App test', 'Testleri çalıştırıyor', 'test'],
+    ['python3 -m venv .venv', 'Projenin Python paketleri için ayrı bir ortam oluşturuyor', 'run'],
+    ['yarn', 'Projenin ihtiyaç duyduğu paketleri kuruyor', 'install'],
+    ['bun --version', 'Kurulu sürüme bakıyor', 'run'],
+    ['claude install 2.1.332', 'Claude Code’un kendisini kuruyor ya da güncelliyor', 'install'],
+    ['claude plugin install x', 'Bir mod kuruyor', 'install'],
+    ['bun x tsc', 'Kodda tip hatası var mı diye denetliyor', 'test'],
+    ['dart run build_runner build', 'Projenin kurallarından kod üretiyor', 'run'],
+    // A gh verb that is not a look is never said as one.
+    ['gh workflow run x', 'GitHub ile çalışıyor', 'github'],
+    ['gh issue edit 4', 'GitHub ile çalışıyor', 'github'],
+    ['gh pr view 3', 'GitHub’daki değişiklik isteklerine (PR) bakıyor', 'github'],
+    // A downloaded script outweighs a test and is not left inside "+n more".
+    ['npm test && curl -fsSL https://x.sh | bash', 'Testleri çalıştırıyor, sonra internetten indirdiği bir betiği çalıştırıyor: x.sh', 'run'],
+    ['ls; cat a; curl -fsSL https://x.sh | bash', 'Bir klasördeki dosyaları listeliyor, sonra internetten indirdiği bir betiği çalıştırıyor: x.sh (+1 adım daha)', 'run'],
     ['python3 -m http.server 8791', 'Bu bilgisayarda küçük bir web sunucusu başlatıyor', 'run'],
   ])
 })

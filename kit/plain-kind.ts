@@ -36,7 +36,7 @@ const TOOL_KIND: Readonly<Record<string, Kind>> = {
 const LOOKS = new Set(['cat', 'head', 'tail', 'less', 'ls', 'wc', 'stat', 'file', 'tree', 'du', 'which', 'pwd', 'echo', 'diff'])
 const SEARCHES = new Set(['grep', 'rg', 'find', 'fd', 'ag'])
 const GIT_LOOKS = new Set(['status', 'log', 'diff', 'show', 'branch', 'ls-files', 'remote', 'blame', 'worktree', 'rev-parse', 'fetch', 'reflog', 'config', 'ls-remote', 'for-each-ref'])
-const INSTALLERS = new Set(['npm', 'pnpm', 'yarn', 'bun', 'pip', 'pip3', 'brew', 'cargo', 'gem', 'apt', 'apt-get', 'flutter', 'dart'])
+const INSTALLERS = new Set(['npm', 'pnpm', 'yarn', 'bun', 'pip', 'pip3', 'uv', 'brew', 'cargo', 'gem', 'apt', 'apt-get', 'flutter', 'dart', 'claude'])
 // Taking a package off is package work too, not a delete of the person's own files.
 const INSTALL_VERBS = new Set(['install', 'add', 'i', 'ci', 'get', 'upgrade', 'update', 'reinstall', 'uninstall', 'remove', 'rm'])
 const CHECK_WORD = /^(tests?|check|validate|lint|tsc|jest|vitest|pytest|typecheck|analyze)$/
@@ -59,7 +59,10 @@ export function commandKind(call: Call): Kind {
   if (LOOKS.has(name) || name === 'sed') return 'read'
   if ([name, ...call.args].some(word => CHECK_WORD.test(base(word)))) return 'test'
 
-  return INSTALLERS.has(name) && call.args.some(arg => INSTALL_VERBS.has(arg)) ? 'install' : 'run'
+  // Bare `yarn` installs.
+  const isInstall = call.args.some(arg => INSTALL_VERBS.has(arg)) || (name === 'yarn' && call.args.length === 0)
+
+  return INSTALLERS.has(name) && isInstall ? 'install' : 'run'
 }
 
 // A step that changes nothing a person needs told: moving folders, setting a variable, a loop's frame.
@@ -124,6 +127,8 @@ function shellKind(command: string): Kind {
   const leads = leadsOf(command)
   const kinds = leads.filter(call => !isSilent(call)).map(commandKind)
   if (kinds.length === 0) return leads.length > 0 ? 'read' : 'run'
+  // Running a downloaded script outweighs all but a delete, though its kind is a plain `run`.
+  if (leads.some(call => call.fetched !== undefined) && !kinds.includes('delete')) return 'run'
 
   return kinds.reduce<Kind>((top, kind) => (WEIGHT.indexOf(kind) > WEIGHT.indexOf(top) ? kind : top), kinds[0] ?? 'run')
 }

@@ -56,6 +56,12 @@ export const SHELL = {
   apiChange: ['Changing something on GitHub', 'GitHub’da bir şeyi değiştiriyor'],
   apiDelete: ['Deleting something on GitHub', 'GitHub’da bir şeyi siliyor'],
   dockerPrune: ['Deleting the containers and images not in use', 'Kullanılmayan kapsayıcıları ve kalıpları siliyor'],
+  remoteSet: ['Setting where the shared copy lives', 'Ortak kopyanın adresini ayarlıyor'],
+  remoteDrop: ['Forgetting where a shared copy lives', 'Bir ortak kopyanın adresini kaldırıyor'],
+  abortMerge: ['Calling off the merge or rebase it had started', 'Yarım kalan birleştirme ya da taşıma işini geri alıyor'],
+  continueMerge: ['Carrying on with the merge or rebase it had started', 'Yarım kalan birleştirme ya da taşıma işine devam ediyor'],
+  ghWork: ['Working with GitHub', 'GitHub ile çalışıyor'],
+  claudeInstall: ['Installing or updating Claude Code itself', 'Claude Code’un kendisini kuruyor ya da güncelliyor'],
   runFetched: ['Running a script downloaded from the internet[: {x}]', 'İnternetten indirdiği bir betiği çalıştırıyor[: {x}]'],
   deleteFolder: ['Deleting a folder and everything in it[: {x}]', 'Bir klasörü içindekilerle birlikte siliyor[: {x}]'],
   findDelete: ['Finding files and deleting them', 'Dosyaları bulup siliyor'],
@@ -79,6 +85,7 @@ type Act = readonly [say: Said, kind: Kind]
 const GIT_ACTS: Readonly<Record<string, Act>> = {
   'stash pop': ['stashBack', 'save'], 'stash apply': ['stashBack', 'save'], 'stash drop': ['dropStash', 'delete'], 'stash clear': ['dropStash', 'delete'],
   'stash list': ['stashList', 'read'], 'stash show': ['stashList', 'read'],
+  'remote add': ['remoteSet', 'save'], 'remote set-url': ['remoteSet', 'save'], 'remote remove': ['remoteDrop', 'save'], 'remote rm': ['remoteDrop', 'save'],
   'worktree add': ['worktreeAdd', 'save'], 'worktree remove': ['worktreeRemove', 'delete'], 'worktree list': ['worktreeList', 'read'], 'worktree prune': ['worktreePrune', 'save'],
 }
 const GH_ACTS: Readonly<Record<string, Act>> = {
@@ -90,6 +97,11 @@ const GH_ACTS: Readonly<Record<string, Act>> = {
   'release create': ['releaseCreate', 'github'], 'release delete': ['releaseDelete', 'delete'],
   'repo create': ['repoCreate', 'github'], 'repo delete': ['repoDelete', 'delete'], 'repo clone': ['repoClone', 'github'],
 }
+// Work that can stop half way for a person to settle (`git merge --abort`).
+const STOPPED = new Set(['merge', 'rebase', 'cherry-pick', 'revert', 'am'])
+// What gh's nouns do when the verb is only a look; any other verb of theirs changes something on GitHub.
+const GH_NOUNS = new Set(['pr', 'issue', 'run', 'workflow', 'release', 'repo'])
+const GH_LOOKS = new Set(['', 'list', 'view', 'status', 'checks', 'diff'])
 // Commands whose output into a file is the work ("Writing into a file").
 const WRITERS = new Set(['echo', 'printf', 'cat'])
 
@@ -108,6 +120,8 @@ function gitSpecial({ verb, plain, has, letter }: Look): Special | null {
   const act = own(GIT_ACTS, `${verb} ${plain[1] ?? ''}`)
   if (act !== undefined) return { say: act[0], kind: act[1], x: base(plain[2] ?? '') }
   if ((verb === 'checkout' || verb === 'switch') && has('-b', '-B', '-c', '-C')) return { say: 'newBranch', kind: 'save', x: plain[1] ?? '' }
+  if (STOPPED.has(verb) && has('--abort', '--quit')) return { say: 'abortMerge', kind: 'save' }
+  if (STOPPED.has(verb) && has('--continue', '--skip')) return { say: 'continueMerge', kind: 'save' }
   if (verb === 'reset' && has('--hard', '--merge', '--keep')) return { say: 'hardReset', kind: 'delete' }
   if (verb === 'reset' && (has('--soft') || plain.some(arg => /^HEAD[~^]/.test(arg)))) return { say: 'undoCommit', kind: 'save' }
   if ((verb === 'checkout' && has('--', '.', '-f', '--force')) || (verb === 'restore' && !has('--staged', '-S'))) return { say: 'discard', kind: 'delete' }
@@ -140,8 +154,10 @@ function ghSpecial(look: Look, args: string[]): Special | null {
   if (isReview && look.has('--request-changes', '-r')) return { say: 'prRequestChanges', kind: 'github' }
   if (look.verb === 'api') return apiSpecial(args)
   const act = own(GH_ACTS, `${look.verb} ${look.plain[1] ?? ''}`)
+  if (act !== undefined) return { say: act[0], kind: act[1] }
 
-  return act === undefined ? null : { say: act[0], kind: act[1] }
+  // `gh workflow run`, `gh issue edit`: not a look, so never said as one.
+  return GH_NOUNS.has(look.verb) && !GH_LOOKS.has(look.plain[1] ?? '') ? { say: 'ghWork', kind: 'github' } : null
 }
 
 /** The special case a step is, or null when the tables say it right. */
@@ -151,6 +167,8 @@ export function specialOf(call: Call): Special | null {
   if (call.fetched !== undefined) return { say: 'runFetched', kind: 'run', x: call.fetched }
   if (name === 'git') return gitSpecial(look)
   if (name === 'gh') return ghSpecial(look, call.args)
+  // `claude install 2.1.3` and `claude update` change Claude Code itself; `claude plugin install` adds a mod.
+  if (name === 'claude' && (look.verb === 'install' || look.verb === 'update')) return { say: 'claudeInstall', kind: 'install' }
   if (name === 'rm' && (look.letter('r') || look.letter('R') || look.has('--recursive'))) return { say: 'deleteFolder', kind: 'delete', x: fileOf(look.plain) }
   if (name === 'docker' && look.plain.includes('prune')) return { say: 'dockerPrune', kind: 'delete' }
   if (name === 'docker' && (look.verb === 'rm' || look.verb === 'rmi')) return { kind: 'delete' }

@@ -36,6 +36,8 @@ const SHAPE: Entry = ['Tidying a command’s output', 'Bir komutun çıktısın�
 const PROCESSES: Entry = ['Looking at the running programs', 'Çalışan programlara bakıyor']
 const DATABASE: Entry = ['Querying the database', 'Veritabanını sorguluyor']
 const ARCHIVE: Entry = ['Working with an archive file', 'Arşiv (sıkıştırılmış) dosyasıyla çalışıyor']
+export const VERSION: Entry = ['Checking which version is installed', 'Kurulu sürüme bakıyor']
+const VENV: Entry = ['Making a separate place for the project’s Python packages', 'Projenin Python paketleri için ayrı bir ortam oluşturuyor']
 const MACHINE: Entry = ['Checking how this computer is doing', 'Bu bilgisayarın durumuna bakıyor']
 const SCAN: Entry = ['Checking the code for security holes', 'Kodda güvenlik açığı arıyor']
 const CLEAN: Entry = ['Clearing the old build files', 'Eski derleme dosyalarını temizliyor']
@@ -97,8 +99,9 @@ export const COMMANDS: Readonly<Record<string, Entry>> = {
   tsc: TYPES, eslint: LINT, biome: LINT, ruff: LINT, prettier: FORMAT,
   jest: TESTS, vitest: TESTS, pytest: TESTS, mocha: TESTS, playwright: TESTS,
   python: SCRIPT, python3: SCRIPT, node: SCRIPT, deno: SCRIPT, ruby: SCRIPT, perl: SCRIPT, bash: SCRIPT, sh: SCRIPT, zsh: SCRIPT,
-  pip: INSTALL, pip3: INSTALL, uv: INSTALL, poetry: INSTALL, pod: INSTALL, gem: INSTALL,
-  xcodebuild: BUILD, gradle: BUILD, gradlew: BUILD,
+  pip: INSTALL, pip3: INSTALL, poetry: INSTALL, pod: INSTALL, gem: INSTALL,
+  gradle: BUILD, gradlew: BUILD,
+  venv: VENV,
   'http.server': ['Starting a small web server on this computer', 'Bu bilgisayarda küçük bir web sunucusu başlatıyor'],
   uptime: MACHINE, sysctl: MACHINE, vm_stat: MACHINE, memory_pressure: MACHINE, sw_vers: MACHINE, system_profiler: MACHINE,
   sips: ['Resizing or converting a picture', 'Bir resmi boyutlandırıyor ya da dönüştürüyor'],
@@ -146,6 +149,7 @@ const GIT: Family = {
     worktree: ['Working with a separate copy of the project', 'Projenin ayrı bir çalışma kopyasıyla çalışıyor'],
     tag: ['Naming a saved version', 'Kaydedilmiş bir sürüme ad veriyor'],
     remote: ['Looking at where the shared copy lives', 'Ortak kopyanın nerede durduğuna bakıyor'],
+
     mv: ['Moving or renaming files', 'Dosya taşıyor ya da adını değiştiriyor'],
     'rev-parse': ['Looking up where the project’s history stands', 'Projenin kayıt bilgisine bakıyor'],
     'ls-files': ['Listing the files the project keeps', 'Projede kayıtlı dosyaları listeliyor'],
@@ -175,7 +179,9 @@ const GH: Family = {
 const PACKAGE: Family = {
   rest: ['Running one of the project’s own jobs[: {x}]', 'Projenin hazır işlerinden birini çalıştırıyor[: {x}]'],
   sub: {
-    install: INSTALL, i: INSTALL, add: INSTALL, ci: INSTALL, update: INSTALL, upgrade: INSTALL,
+    // Bare `yarn` installs.
+    '': INSTALL, install: INSTALL, i: INSTALL, add: INSTALL, ci: INSTALL, update: INSTALL, upgrade: INSTALL,
+    version: ['Raising the package’s version number', 'Paketin sürüm numarasını artırıyor'],
     uninstall: ['Removing a package', 'Bir paketi kaldırıyor'],
     remove: ['Removing a package', 'Bir paketi kaldırıyor'],
     test: TESTS, t: TESTS,
@@ -229,6 +235,15 @@ const FLUTTER: Family = {
   },
 }
 
+// `dart run build_runner build` runs a code generator, not the app.
+const DART: Family = {
+  rest: ['Running a Dart command', 'Bir Dart komutu çalıştırıyor'],
+  sub: {
+    format: FORMAT, fix: FORMAT, analyze: LINT, test: TESTS, pub: INSTALL, compile: BUILD,
+    build_runner: ['Generating code from the project’s rules', 'Projenin kurallarından kod üretiyor'],
+  },
+}
+
 const TOOLCHAIN: Family = { rest: BUILD, sub: { test: TESTS, run: SCRIPT, install: INSTALL, fmt: FORMAT, clippy: LINT, vet: LINT } }
 // `swift build` builds; `swift x.swift` runs a script.
 const SWIFT: Family = { rest: SCRIPT, sub: { build: BUILD, test: TESTS, run: ['Starting the app', 'Uygulamayı başlatıyor'], package: INSTALL } }
@@ -236,6 +251,12 @@ const SWIFT: Family = { rest: SCRIPT, sub: { build: BUILD, test: TESTS, run: ['S
 const MAKE: Family = {
   rest: ['Running one of the project’s own jobs[: {x}]', 'Projenin hazır işlerinden birini çalıştırıyor[: {x}]'],
   sub: { '': BUILD, all: BUILD, build: BUILD, test: TESTS, check: TESTS, lint: LINT, install: INSTALL, clean: CLEAN },
+}
+// `uv run main.py` runs a script; `uv pip install` and `uv add` install.
+const UV: Family = { rest: INSTALL, sub: { run: SCRIPT, venv: VENV, pip: INSTALL, add: INSTALL, sync: INSTALL } }
+const XCODE: Family = {
+  rest: BUILD,
+  sub: { build: BUILD, test: TESTS, clean: CLEAN, archive: ['Packing the app for the App Store', 'Uygulamayı App Store için paketliyor'] },
 }
 const BREW_LOOK: Entry = ['Looking at the tools on this Mac', 'Bu Mac’teki araçlara bakıyor']
 const BREW_GET: Entry = ['Installing or updating a tool on this Mac', 'Bu Mac’e bir araç kuruyor ya da güncelliyor']
@@ -253,6 +274,6 @@ const BREW: Family = {
 
 export const FAMILIES: Readonly<Record<string, Family>> = {
   git: GIT, gh: GH, npm: PACKAGE, pnpm: PACKAGE, yarn: PACKAGE, bun: PACKAGE,
-  docker: DOCKER, 'docker-compose': DOCKER, claude: CLAUDE, flutter: FLUTTER, dart: FLUTTER, cargo: TOOLCHAIN, go: TOOLCHAIN,
-  swift: SWIFT, make: MAKE, brew: BREW,
+  docker: DOCKER, 'docker-compose': DOCKER, claude: CLAUDE, flutter: FLUTTER, dart: DART, cargo: TOOLCHAIN, go: TOOLCHAIN,
+  swift: SWIFT, make: MAKE, brew: BREW, uv: UV, xcodebuild: XCODE,
 }

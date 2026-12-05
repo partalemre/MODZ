@@ -1715,9 +1715,9 @@ const PIXEL_GLYPHS = {
 };
 const FALLBACK = PIXEL_GLYPHS.cube;
 const ROUND = 0.22;
-const num$1 = (value) => String(Math.round(value * 100) / 100);
+const num = (value) => String(Math.round(value * 100) / 100);
 function cells(grid, o, index = 0) {
-  const rects = grid.flatMap((row, r) => [...row].map((c, col) => c === "X" ? `<rect x="${num$1(o.x + col * o.pitch)}" y="${num$1(o.y + r * o.pitch)}" width="${o.cell}" height="${o.cell}" rx="${num$1(o.cell * ROUND)}"${o.cellAttrs?.({ row: r, col, index }) ?? ""}/>` : ""));
+  const rects = grid.flatMap((row, r) => [...row].map((c, col) => c === "X" ? `<rect x="${num(o.x + col * o.pitch)}" y="${num(o.y + r * o.pitch)}" width="${o.cell}" height="${o.cell}" rx="${num(o.cell * ROUND)}"${o.cellAttrs?.({ row: r, col, index }) ?? ""}/>` : ""));
   return `<g class="${o.className}">${rects.join("")}</g>`;
 }
 const sizeOf = (grid, pitch, cell) => ({
@@ -2835,7 +2835,7 @@ const HEAD = 44;
 const GROUP = 28;
 const ROW$1 = 62;
 const TEXT_X = 16;
-const GAP$2 = 6;
+const GAP$1 = 6;
 function esc$2(text) {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
@@ -2856,7 +2856,7 @@ function fit$3(text, width, font) {
 }
 function headSvg$1(spec) {
   const meta = spec.meta === "" ? "" : `<text x="${spec.width - TEXT_X}" y="28" text-anchor="end" style="font-size:11.5px" class="num ${spec.metaRole === null ? "lo" : `fg-${spec.metaRole}`}">${esc$2(spec.meta)}</text>`;
-  const title = fit$3(spec.title, spec.width - TEXT_X * 2 - measure$4(spec.meta, 12) - GAP$2 * 2, { size: 16, weight: 600 });
+  const title = fit$3(spec.title, spec.width - TEXT_X * 2 - measure$4(spec.meta, 12) - GAP$1 * 2, { size: 16, weight: 600 });
   const body = `<text x="${TEXT_X}" y="28" style="font-size:16px;font-weight:600" class="hi">${esc$2(title)}</text>${meta}`;
   return { source: settled({ width: spec.width, height: HEAD, theme: spec.theme, body, cue: spec.cue }), alt: `${catalogWords().allMods}: ${spec.title}${spec.meta === "" ? "" : ` · ${spec.meta}`}`, height: HEAD };
 }
@@ -2875,7 +2875,7 @@ function guideSvg(spec) {
   const options = guide.options.length === 0 ? "" : words.options(guide.options.join(", "));
   const height = options === "" ? GUIDE.one : GUIDE.two;
   const name = fit$3(guide.mod, (right - TEXT_X) / 2, { size: 13, weight: 560 });
-  const room = Math.floor((right - TEXT_X - measure$4(name, 13, 560) - GAP$2 * 2) / (11.5 * MONO_EM$2));
+  const room = Math.floor((right - TEXT_X - measure$4(name, 13, 560) - GAP$1 * 2) / (11.5 * MONO_EM$2));
   const all = commandsLine(guide);
   const commands = [...all].length <= room ? all : `${[...all].slice(0, Math.max(1, room - 1)).join("")}…`;
   const body = [
@@ -2908,7 +2908,7 @@ function rowSvg(spec) {
   const versionText = mod.version === null ? "" : `v${mod.version}`;
   const state = stateWord(mod);
   const edge = [state?.text, versionText].filter(Boolean).join(" · ");
-  const name = fit$3(mod.name, right - TEXT_X - monoMeasure(edge, 11.5) - GAP$2 * 2, { size: 13, weight: 560 });
+  const name = fit$3(mod.name, right - TEXT_X - monoMeasure(edge, 11.5) - GAP$1 * 2, { size: 13, weight: 560 });
   const isQuiet = mod.isEnabled === false;
   const lineRoom = right - TEXT_X;
   const body = [
@@ -3428,7 +3428,7 @@ const TR$6 = {
 const words$4 = () => pick$3({ en: EN$6, tr: TR$6 });
 
 const PAD$4 = 2;
-const GAP$1 = 12;
+const GAP = 12;
 const TITLE$2 = 13;
 const SUB$1 = 12;
 const ROW = 13;
@@ -3482,7 +3482,7 @@ function gitLine(git, y, w) {
   ] : [{ text: said.cleanNoChanges, cls: "mid" }];
   const statusW = status.reduce((s, p) => s + measure$3(p.text, ROW, p.isBold), 0);
   const moves = `${git.ahead ? ` ↑${git.ahead}` : ""}${git.behind ? ` ↓${git.behind}` : ""}`;
-  const nameRoom = w - 2 * PAD$4 - ICON_INDENT - statusW - measure$3(moves, ROW, true) - GAP$1;
+  const nameRoom = w - 2 * PAD$4 - ICON_INDENT - statusW - measure$3(moves, ROW, true) - GAP;
   const name = fitMiddle(git.branch, Math.max(40, nameRoom), { size: ROW, isBold: true });
   const upRoom = nameRoom - measure$3(name, ROW, true) - 10;
   const upstream = git.upstream && upRoom > 40 ? `<tspan dx="8" font-size="12" class="lo">${escape$1(fitMiddle(git.upstream, upRoom, { size: 12 }))}</tspan>` : "";
@@ -3497,7 +3497,7 @@ function costLine(cost, y, w) {
   const leftW = left.reduce((s, p) => s + measure$3(p.text, ROW, p.isBold), 0);
   const room = w - 2 * PAD$4 - ICON_INDENT;
   const right = cost.session ? said.costSession(cost.session) : "";
-  const rightW = right ? measure$3(right, 12) + GAP$1 : 0;
+  const rightW = right ? measure$3(right, 12) + GAP : 0;
   const isRightShown = right !== "" && leftW + rightW <= room;
   const head = `<text x="${PAD$4 + ICON_INDENT}" y="${y}" font-size="${ROW}">${spans(left, room - (isRightShown ? rightW : 0), ROW)}</text>`;
   const tailText = isRightShown ? `<text x="${w - PAD$4}" y="${y}" text-anchor="end" font-size="12" class="lo">${escape$1(right)}</text>` : "";
@@ -3547,10 +3547,10 @@ const ROW_BASE = 16;
 function touchedRow(r, y, w) {
   const wordW = measure$3(r.pill.text, 12);
   const diff = r.diff ? `${r.diff[0] ? `+${r.diff[0]}` : ""}${r.diff[0] && r.diff[1] ? " " : ""}${r.diff[1] ? `−${r.diff[1]}` : ""}` : "";
-  const diffW = diff ? measure$3(diff, 12) + GAP$1 : 0;
+  const diffW = diff ? measure$3(diff, 12) + GAP : 0;
   const unit = r.cost ? ` ${words$4().tokUnit}` : "";
-  const costW = r.cost ? measure$3(`${r.cost}${unit}`, 12) + GAP$1 : 0;
-  const room = w - 2 * PAD$4 - wordW - diffW - costW - GAP$1;
+  const costW = r.cost ? measure$3(`${r.cost}${unit}`, 12) + GAP : 0;
+  const room = w - 2 * PAD$4 - wordW - diffW - costW - GAP;
   const name = fitMiddle(r.name, Math.max(48, room * 0.7), { size: ROW });
   const dirRoom = room - measure$3(name, ROW) - 8;
   const dir = r.dir && dirRoom > 24 ? fitMiddle(r.dir, dirRoom, { size: 12 }) : "";
@@ -3563,11 +3563,11 @@ function touchedRow(r, y, w) {
     const [add = 0, del = 0] = r.diff ?? [];
     const plus = add ? `<tspan class="f-ok">+${add}</tspan>` : "";
     const minus = del ? `<tspan class="f-danger">${add ? " " : ""}−${del}</tspan>` : "";
-    parts.push(`<text x="${w - PAD$4 - wordW - GAP$1}" y="${base}" text-anchor="end" font-size="12" class="num">${plus}${minus}</text>`);
+    parts.push(`<text x="${w - PAD$4 - wordW - GAP}" y="${base}" text-anchor="end" font-size="12" class="num">${plus}${minus}</text>`);
   }
   if (r.cost) {
     const tokens = `<tspan class="num mid">${escape$1(r.cost)}</tspan><tspan class="lo">${escape$1(unit)}</tspan>`;
-    parts.push(`<text x="${w - PAD$4 - wordW - diffW - GAP$1}" y="${base}" text-anchor="end" font-size="12">${tokens}</text>`);
+    parts.push(`<text x="${w - PAD$4 - wordW - diffW - GAP}" y="${base}" text-anchor="end" font-size="12">${tokens}</text>`);
   }
   return parts.join("");
 }
@@ -5731,6 +5731,7 @@ const en = {
   moreFiles: (n) => `+${plural$4(n, "more file", "more files")}`,
   showAll: "Show all",
   stepsWord: "steps",
+  modelWord: "model",
   saysEnded: "How it ended",
   ago: (span) => `${span} ago`,
   now: "now",
@@ -5911,6 +5912,7 @@ const ru = {
   moreFiles: (n) => `ещё файлов: ${n}`,
   showAll: "Показать всё",
   stepsWord: "шаги",
+  modelWord: "модель",
   saysEnded: "Чем закончилось",
   ago: (span) => `${span} назад`,
   efforts: { low: "лёгкое обдумывание", medium: "среднее обдумывание", high: "глубокое обдумывание", xhigh: "очень глубокое обдумывание", max: "самое глубокое обдумывание" },
@@ -6118,6 +6120,7 @@ const tr = {
   moreFiles: (n) => `+${n} dosya daha`,
   showAll: "Tamamını göster",
   stepsWord: "adım",
+  modelWord: "model",
   saysEnded: "Nasıl bitti",
   ago: (span) => `${span} önce`,
   now: "şimdi",
@@ -6431,7 +6434,7 @@ const TYPE_POINTS = 100;
 const LABEL_SHARE = 2;
 const BRIEF_SHARE = 1 / (TIERS.reduce((sum, tier) => sum + tier, 0) + 1);
 const BRIEF_OPENING = 300;
-const LABEL$1 = /^\s*([^\s:]+(?:\s+[^\s:]+)?)\s*:\s*([\s\S]*)$/;
+const LABEL = /^\s*([^\s:]+(?:\s+[^\s:]+)?)\s*:\s*([\s\S]*)$/;
 function addWords(score, text, share) {
   const folded = fold(text);
   for (const [trade, ...tiers] of WORDS$4) {
@@ -6445,7 +6448,7 @@ function tradeOfTask(who) {
   const typed = TYPES$1.find(([, pattern]) => pattern.test(who.type.replace(/^.*:/, "").toLowerCase()))?.[0];
   if (typed)
     score.set(typed, TYPE_POINTS);
-  const [, label = "", rest = who.description] = LABEL$1.exec(who.description) ?? [];
+  const [, label = "", rest = who.description] = LABEL.exec(who.description) ?? [];
   addWords(score, label, LABEL_SHARE);
   addWords(score, rest, 1);
   addWords(score, (who.brief ?? "").slice(0, BRIEF_OPENING), BRIEF_SHARE);
@@ -7116,7 +7119,7 @@ const stepsOf = (a) => {
 const UNNAMED = ["", "inherit"];
 const modelLine = (a) => {
   const round = a.round > 1 ? `${t().round} ${a.round}` : "";
-  const model = UNNAMED.includes(a.model) ? "" : modelName(a.model);
+  const model = UNNAMED.includes(a.model ?? "") ? "" : modelName(a.model);
   return [model, effortWord(a.effort), round].filter(Boolean).join(" · ");
 };
 const crabSvg$1 = (opts) => paneSvg(CRAB$1.w, CRAB$1.h, crab(1, 0, opts));
@@ -7766,7 +7769,7 @@ const metricsLine = (a, facts) => {
 const SIDE_BY_SIDE_PX = 480;
 function metricsTree(ui, a, ctx) {
   const { Text } = ui;
-  const line = [modelLine(a), metricsLine(a, { limit: ctx.limit, at: ctx.at })].filter(Boolean).join(" · ");
+  const line = metricsLine(a, { limit: ctx.limit, at: ctx.at });
   return h(Text, {
     dimColor: true,
     wrap: ctx.isDesktop ? "wrap" : "truncate-end"
@@ -7961,7 +7964,9 @@ const courierSay = (a) => a.status === "done" && findingOf(a.answer) ? sayOf(a) 
 function factsOf(a, at) {
   const s = t();
   const cost = costText$1(a);
-  const facts = [[s.time.toLocaleLowerCase(), fmtTime(elapsed(a, at))]];
+  const model = a.outside ? "" : modelLine(a);
+  const facts = model ? [[s.modelWord, model]] : [];
+  facts.push([s.time.toLocaleLowerCase(), fmtTime(elapsed(a, at))]);
   if (cost)
     facts.push([s.cost.toLocaleLowerCase(), cost]);
   if (a.toolCount)
@@ -12656,12 +12661,7 @@ function svgStyle(body) {
   ].join("");
 }
 
-const CAP_EM = 0.7;
-const DECIMALS = 100;
-const num = (value) => String(Math.round(value * DECIMALS) / DECIMALS);
 const escapeXml = (text) => text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
-const sans = (size, weight) => (text) => textWidth(text, size, weight);
-const baseline = (top, height, size) => Math.round(top + height / 2 + size * CAP_EM / 2);
 const SCHEME = ":root{color-scheme:light dark}";
 function toPic(part) {
   const { width, height } = part;
@@ -12671,63 +12671,14 @@ function toPic(part) {
   ].join("");
   return { source, width, height, alt: part.alt };
 }
-function textEl(t) {
-  const classes = [`f-${t.paint}`, t.isMono ? "mono" : "", t.className ?? ""].filter(Boolean).join(" ");
-  const attrs = [
-    `x="${num(t.x)}" y="${num(t.y)}" class="${classes}" font-size="${t.size}"`,
-    t.weight === undefined ? "" : ` font-weight="${t.weight}"`,
-    t.anchor === undefined || t.anchor === "start" ? "" : ` text-anchor="${t.anchor}"`,
-    t.tracking === undefined ? "" : ` letter-spacing="${num(t.tracking)}"`
-  ].join("");
-  return `<text ${attrs}>${escapeXml(t.text)}</text>`;
-}
-const rectEl = (r, extra = "") => `<rect x="${num(r.x)}" y="${num(r.y)}" width="${num(Math.max(0, r.width))}" height="${num(r.height)}"${r.radius ? ` rx="${num(r.radius)}"` : ""} class="f-${r.paint}${r.className ? ` ${r.className}` : ""}"${extra}/>`;
 
 const ICON = 16;
-const HEIGHT = 20;
-const JOIN = 10;
-const GAP = 6;
-const LABEL = { size: 11.5, weight: 500 };
-const COUNT = { size: 11, weight: 600 };
-const LABEL_GAP = 4;
-const STOPS_SHOWN = 6;
 const PAINT = { done: "mid", live: "edit", failed: "danger", stopped: "lo" };
-const CELLS = { cell: 1.8, pitch: 2.2 };
+const CELLS = { cell: 2, pitch: 2 };
 const glyphAt = (kind, state, x, y) => pixelGlyph(KIND_ICON[kind], { x, y, box: ICON, ...CELLS, className: `f-${PAINT[state]}` });
 function kindPic(kind, state) {
   const body = glyphAt(kind, state, 0, 0);
   return toPic({ body, width: ICON, height: ICON, alt: kindWord(kind, lang$1()) });
-}
-function stopAt(stop, x) {
-  const icon = glyphAt(stop.kind, stop.state, x, (HEIGHT - ICON) / 2);
-  const word = kindWord(stop.kind, lang$1());
-  const wordX = x + ICON + LABEL_GAP;
-  const label = textEl({ x: wordX, y: baseline(0, HEIGHT, LABEL.size), text: word, paint: "mid", ...LABEL });
-  const end = wordX + sans(LABEL.size, LABEL.weight)(word);
-  if (stop.count < 2)
-    return { body: icon + label, x: end };
-  const times = `×${stop.count}`;
-  const count = textEl({ x: end + LABEL_GAP, y: baseline(0, HEIGHT, COUNT.size), text: times, paint: "lo", ...COUNT });
-  return { body: icon + label + count, x: end + LABEL_GAP + sans(COUNT.size, COUNT.weight)(times) };
-}
-const joinAt = (x) => ({
-  body: rectEl({ x: x + GAP, y: HEIGHT / 2 - 0.5, width: JOIN, height: 1, paint: "line-strong" }),
-  x: x + GAP + JOIN + GAP
-});
-const altOf = (flow) => flow.map((stop) => stop.count > 1 ? `${kindWord(stop.kind, lang$1())} ×${stop.count}` : kindWord(stop.kind, lang$1())).join(" → ");
-function flowPic(flow) {
-  if (flow.length < 2)
-    return null;
-  const shown = flow.slice(0, STOPS_SHOWN);
-  const drawn = shown.reduce((sofar, stop, i) => {
-    const from = i === 0 ? sofar : joinAt(sofar.x);
-    const at = stopAt(stop, from.x);
-    return { body: sofar.body + (i === 0 ? "" : from.body) + at.body, x: at.x };
-  }, { body: "", x: 0 });
-  const rest = flow.length - shown.length;
-  const more = rest > 0 ? textEl({ x: drawn.x + GAP * 2, y: baseline(0, HEIGHT, COUNT.size), text: `+${rest}`, paint: "lo", ...COUNT }) : "";
-  const width = Math.ceil(drawn.x + (rest > 0 ? GAP * 2 + sans(COUNT.size, COUNT.weight)(`+${rest}`) : 0));
-  return toPic({ body: drawn.body + more, width, height: HEIGHT, alt: altOf(flow) });
 }
 
 const HOUSEKEEPING = /^mcp__(ccd_|savvy-progress__)/;
@@ -12796,24 +12747,13 @@ function stepOf(bucket, lang) {
     return { kind: first.kind, text: many[lang](names.length), note: listOf(names), count: 1, state, files };
   return { kind: first.kind, text: first.said, note: "", count: bucket.length, state, files };
 }
-function flowOf(told) {
-  const flow = [];
-  for (const { kind, state } of told) {
-    const stop = flow.at(-1);
-    if (stop?.kind === kind)
-      Object.assign(stop, { count: stop.count + 1, state: worst([stop.state, state]) });
-    else
-      flow.push({ kind, count: 1, state });
-  }
-  return flow;
-}
 function trailOf(calls, lang, isWhole = false) {
   const all = calls.filter((call) => isTold(call.tool)).map((call) => toldOf(call, lang, isWhole));
   const working = all.filter((told) => told.kind !== "wait");
   const told = working.length > 0 ? working : all;
   const keys = unique(told.map(keyOf));
   const steps = keys.map((key) => stepOf(told.filter((item) => keyOf(item) === key), lang));
-  return { steps: steps.slice(0, STEPS_SHOWN), more: Math.max(0, steps.length - STEPS_SHOWN), flow: flowOf(told) };
+  return { steps: steps.slice(0, STEPS_SHOWN), more: Math.max(0, steps.length - STEPS_SHOWN) };
 }
 
 const WORDS = {
@@ -12949,18 +12889,10 @@ async function cardedOf($, calls) {
 }
 const isCarded = (call, carded) => isAgentCall(call.tool) && call.tool_use_id !== undefined && carded.has(call.tool_use_id);
 function groupTrail(draw, calls, carded) {
-  const { Svg, Text } = draw.ui;
+  const { Text } = draw.ui;
   const told = draw.isText ? calls : calls.filter((call) => !isCarded(call, carded));
   const trail = trailOf(told, lang$1(), !draw.isText);
-  const flow = draw.isText ? null : flowPic(trail.flow);
   return [
-    flow === null ? null : h(Svg, {
-      key: "plain-flow",
-      source: flow.source,
-      alt: flow.alt,
-      width: flow.width,
-      height: flow.height
-    }),
     ...trail.steps.map((step, i) => stepRow(draw, step, `plain-${i}`, true)),
     trail.more > 0 ? h(Text, {
       key: "plain-more",

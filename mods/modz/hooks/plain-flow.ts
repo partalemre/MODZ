@@ -11,8 +11,9 @@ import type { StepState } from './plain-trail'
 export const ICON = 16
 
 const PAINT: Record<StepState, string> = { done: 'mid', live: 'edit', failed: 'danger', stopped: 'lo' }
-// The hub's own pixel cells (kit/pixels.ts), sized so a 7-cell glyph fills the 16 px box.
-const CELLS = { cell: 1.8, pitch: 2.2 }
+// The hub's own pixel cells (kit/pixels.ts) on whole pixels, touching: a 7-cell glyph is 14 px in the 16 px box.
+// Cells of 1.8 px with a 0.4 px gap fell between the screen's pixels and read as a smudge (owner, 2026-12-05).
+const CELLS = { cell: 2, pitch: 2 }
 
 const glyphAt = (kind: Kind, state: StepState, x: number, y: number): string =>
   pixelGlyph(KIND_ICON[kind], { x, y, box: ICON, ...CELLS, className: `f-${PAINT[state]}` })

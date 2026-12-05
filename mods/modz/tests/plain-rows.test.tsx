@@ -5,6 +5,7 @@ import { test } from './budget'
 
 import { setLang } from '../hooks/kit/lang'
 import { kindOf, plainCall, purposeOf } from '../hooks/kit/plain'
+import { kindPic } from '../hooks/plain-flow'
 import { stepOfCall } from '../hooks/plain-rows'
 import { isTold, trailOf } from '../hooks/plain-trail'
 import { stubWorld } from './world'
@@ -109,6 +110,12 @@ test("a folded run leads each step with the agent's own words alone, and how it 
   ].join(' '))
   // One picture a step, the kind of work it is. The fold line above already counts the run, so nothing sums it up again.
   expect(await pictures(ui)).toEqual(['GitHub', 'GitHub', 'kontrol'])
+})
+
+test("a step's picture sits on whole pixels, so it is sharp and not a smudge", () => {
+  const cells = [...kindPic('test', 'done').source.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/g)]
+  expect(cells.length).toBeGreaterThan(0)
+  expect(cells.flatMap(cell => cell.slice(1)).every(value => Number.isInteger(Number(value)))).toBe(true)
 })
 
 test('calls that say little one by one fold into one step with a count and their names', async ($, on) => {

@@ -3,38 +3,22 @@ import type { EngineInterface, Register, ThemeKey } from 'claude-code'
 
 import type { CrabMood } from '../types'
 import { bandCrabSvg } from './band-svg'
-import { isOwnOpen } from './hub'
-import { HEARTBEAT_MS, SCAN_MS } from './chats'
-import { NOTE_PREFIX, noteKey, restorePane, staleNotes, watchPane } from './kit/pane-keep'
-import { isOffStage, paneOf, shownOf } from './stage'
+import { onOpen, showPane } from './band-pane'
+import { stripIo } from './band-io'
 import { t } from './i18n'
 import type { JobView } from './job'
 import { deriveJob, percentText } from './job'
 import { isIdleMood, restingCrab } from './mood'
 import { FACES } from './mood-svg'
-import { motion } from './pane-motion'
-import { paneHeld } from './pane-held'
 import { pinned } from './pin'
 import { stripOf } from './strip'
-import type { StripIo } from './strip'
-import { NO_TALLY } from './strip-svg'
-import { placeFromText, placeOfZone } from './sun'
-import type { Place } from './sun'
-import { WEATHER_EVERY_MS, weatherOfText, weatherUrl } from './weather'
-import type { Weather } from './weather'
-import { HUB_PANE, PANE } from './state'
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
 const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
 const flow = atom({ plugin: 'savvy-progress', key: 'flow' } as const, null)
 const job = atom({ plugin: 'savvy-progress', key: 'job' } as const, null)
 const tasks = atom({ plugin: 'savvy-progress', key: 'tasks' } as const, [])
-const now = atom({ plugin: 'savvy-progress', key: 'now' } as const, 0)
 const crab = atom({ plugin: 'savvy-progress', key: 'crab' } as const, restingCrab(0))
-// shortcut: kept in session state, so an engine restart starts tokens and time over; cost is the engine's own total.
-const tally = atom({ plugin: 'savvy-progress', key: 'tally' } as const, NO_TALLY)
-const HOME = { plugin: 'savvy-progress', key: 'home' } as const
-const TEAM_SHOWN = { plugin: 'savvy-progress', key: 'teamShown' } as const
 
 type On = Parameters<Register>[0]
 type Ui = Record<string, any>
@@ -61,105 +45,6 @@ const unitKind = (view: JobView, i: number): string => {
 const pillKey = (view: JobView): ThemeKey => {
   if (!view.isFinished) return 'claude'
   return view.failed ? 'warning' : 'subtle'
-}
-
-// Tells the hub this pane now holds the panel, so the hub and every other pane step aside (kit/stage.ts).
-async function reportShown($: EngineInterface, at: number): Promise<void> {
-  try {
-    if ((await $.state.get({ plugin: 'modz', key: 'isOn' })).value !== true) return
-    await $.state.set({ plugin: 'savvy-progress', key: 'shown' }, shownOf(HUB_PANE, at))
-  } catch (cause) {
-    $.ui.log(`savvy-progress: could not tell MODZ the pane is shown: ${String(cause)}`, { to: 'debug' })
-  }
-}
-
-// Opens the İlerleme pane, or brings it forward when it is up already; never closes it.
-async function openPane($: EngineInterface): Promise<void> {
-  paneHeld.isHeld = true
-  const at = await $.clock.now()
-  await update($, now, () => at)
-  motion.reset()
-  const opened = await $.ui.open({ id: PANE, title: t().pane, focus: true })
-  if (opened.isPlaced) await reportShown($, at)
-}
-
-// The pane's watch (kit/pane-keep.tsx): whether it was open is noted in the store, as it must outlive the engine, and
-// a draw that failed or never came is asked for again. It starts at the first attach, so a pane not yet restored
-// isn't noted; every BEAT_LOOKS-th look redraws whatever the last draw was.
-let isWatchingPane = false
-const BEAT_LOOKS = HEARTBEAT_MS / SCAN_MS
-
-async function reopenPane($: EngineInterface): Promise<void> {
-  const opened = await $.ui.open({ id: PANE, title: t().pane })
-  if (opened.isPlaced) await reportShown($, await $.clock.now())
-}
-
-// What the kit asks of the engine for this pane; built here, where `$` is.
-const keepNouns = ($: EngineInterface) => ({
-  isListed: async () => (await $.ui.panes()).some(p => p.id === PANE),
-  reopen: () => reopenPane($),
-  redraw: () => $.ui.invalidate('ui.render'),
-  note: {
-    read: async () => $.store.get(noteKey(await $.session.id())),
-    write: async (at: number | undefined) => {
-      const key = noteKey(await $.session.id())
-      return at === undefined ? $.store.delete(key) : $.store.set(key, at)
-    },
-  },
-  now: () => $.clock.now(),
-  log: (text: string) => $.ui.log(`savvy-progress: ${text}`, { to: 'debug' }),
-})
-
-// Notes left by sessions long gone (a session that ends with its pane open never clears its own) are dropped.
-async function pruneNotes($: EngineInterface): Promise<void> {
-  try {
-    const entries: [string, unknown][] = []
-    for (const key of await $.store.keys()) if (key.startsWith(NOTE_PREFIX)) entries.push([key, await $.store.get(key)])
-    for (const key of staleNotes(entries, { own: noteKey(await $.session.id()), now: await $.clock.now() })) await $.store.delete(key)
-  } catch (cause) {
-    $.ui.log(`savvy-progress: could not drop old pane notes: ${String(cause)}`, { to: 'debug' })
-  }
-}
-
-function startWatch($: EngineInterface): void {
-  let looks = 0
-  $.clock.every(SCAN_MS, () => void watchPane(paneHeld, keepNouns($), ++looks % BEAT_LOOKS === 0))
-}
-
-
-// Whether the MODZ hub draws the Agents page in its own pane (modz/hooks/pages/agents.tsx): then it is asked for it.
-async function isHubDrawn($: EngineInterface): Promise<boolean> {
-  const drawn = (await $.state.get({ plugin: 'modz', key: 'drawn' })).value
-  return Array.isArray(drawn) && drawn.includes(HUB_PANE)
-}
-
-// The hub hears this mod's `home` naming the page and shows it; this mod's own pane stays shut.
-async function askHub($: EngineInterface): Promise<void> {
-  await $.state.set(HOME, { pane: HUB_PANE, at: await $.clock.now() })
-}
-
-// /agents-info: open the pane, or close it when it is up; true when it ends up open. With the hub drawing the page,
-// the hub is asked for it instead. A command, typed on purpose; the buttons only open (showPane).
-async function togglePane($: EngineInterface): Promise<boolean> {
-  if (await isHubDrawn($)) {
-    await askHub($)
-    return true
-  }
-  const isOpen = (await $.ui.panes()).some(p => p.id === PANE)
-  if (isOpen) {
-    paneHeld.isHeld = true
-    await $.ui.close({ id: PANE })
-    return false
-  }
-  await openPane($)
-  return true
-}
-
-// The band's and the strip's "Agents" press: it only opens, or brings forward. A toggle closed a pane the engine still
-// listed after the person folded the app's side panel, so the first press seemed to do nothing (the footer's lesson).
-async function showPane($: EngineInterface): Promise<void> {
-  if (await isHubDrawn($)) return askHub($)
-  await openPane($)
 }
 
 // Hides the band until the next request launches agents or reports progress.
@@ -260,49 +145,6 @@ async function viewOf($: EngineInterface): Promise<JobView | null> {
   return deriveJob({ flow: await read($, flow), agents: await read($, agents), job: await read($, job), tasks: await read($, tasks) })
 }
 
-// The ways in to the pane: the command, and the MODZ hub's open request (DESIGN.md §9).
-function onOpen(on: On): void {
-  on('command.run', { command: 'agents-info' }, async $ => {
-    const isOpen = await togglePane($)
-    return { text: isOpen ? t().opened : t().closed }
-  })
-
-  // A desktop that comes back (the app restarted, a session resumed) keeps this pane's tab, but the engine's panes are
-  // gone and the tab reads "Nothing to show yet" until the pane opens again. The stage can't say so: the hub writes it
-  // back to itself on every start. So the note the watch keeps decides; the pane is drawn again either way.
-  on('session.attach', async ($, e, next) => {
-    const done = await next(e)
-    if (e.surface !== 'desktop') return done
-    await restorePane(paneHeld, keepNouns($))
-    if (!isWatchingPane) {
-      isWatchingPane = true
-      await pruneNotes($)
-      startWatch($)
-    }
-    return done
-  }).catch(($, e, next) => next(e))
-
-  on('state.set', { plugin: 'modz', key: 'open' }, async ($, e, next) => {
-    const done = await next(e)
-    if (!isOwnOpen(e.value)) return done
-    // Inside the hub's own write its `home` hook would not hear this one: asked once that write has settled.
-    if (await isHubDrawn($)) $.clock.after(0, () => void askHub($).catch(cause => $.ui.log(`savvy-progress: could not ask MODZ for the page: ${String(cause)}`, { to: 'debug' })))
-    else await openPane($)
-    return done
-  }).catch(($, e, next) => next(e))
-
-  // Another pane took the MODZ panel: this one steps aside rather than wait as a tab.
-  on('state.set', { plugin: 'modz', key: 'stage' }, async ($, e, next) => {
-    const done = await next(e)
-    // The hub drawing this mod's page in its own pane holds the panel too: this pane would be a second tab.
-    if (isOffStage(e.value, HUB_PANE) || (paneOf(e.value) === HUB_PANE && (await isHubDrawn($)))) {
-      paneHeld.isHeld = true
-      await $.ui.close({ id: PANE })
-    }
-    return done
-  }).catch(($, e, next) => next(e))
-}
-
 // The band contract: the engine's and other plugins' rows are drawn first and kept;
 // progress stacks above them, and a survey gets the band to itself.
 // The home crab's mood for the row, or none: it sits there only when asked for and while idle.
@@ -313,59 +155,6 @@ async function bandMood($: EngineInterface, isCrabInBand: boolean): Promise<Crab
 }
 
 export type BandOptions = { isCrabInBand: boolean }
-
-const ZONE_TAB = '/usr/share/zoneinfo/zone.tab'
-// The place does not move within a run: looked up once. MODZ_PLACE ("lat,lon") wins over the time zone's city.
-let placeFound: Promise<Place | undefined> | undefined
-const placeOf = async ($: EngineInterface): Promise<Place | undefined> =>
-  placeFromText(await $.env.get('MODZ_PLACE')) ?? placeOfZone(await $.fs.read(ZONE_TAB), Intl.DateTimeFormat().resolvedOptions().timeZone)
-
-// The weather last heard is drawn at once; a new one is asked for in the background, so no draw waits on the
-// network, and the strip is drawn again when the answer differs.
-let weatherSeen: { at: number; kind: Weather | undefined } = { at: 0, kind: undefined }
-async function askWeather($: EngineInterface): Promise<void> {
-  if ((await $.env.get('MODZ_WEATHER')) !== 'on') return
-  const place = await (placeFound ??= placeOf($))
-  if (place === undefined) return
-  const kind = weatherOfText((await $.http.fetch(weatherUrl(place))).text)
-  if (kind === weatherSeen.kind) return
-  weatherSeen = { ...weatherSeen, kind }
-  await $.ui.invalidate('ui.render')
-}
-const weatherOf = ($: EngineInterface, now: number): Weather | undefined => {
-  if (now - weatherSeen.at >= WEATHER_EVERY_MS) {
-    weatherSeen = { ...weatherSeen, at: now }
-    void askWeather($).catch((cause: unknown) => $.ui.log(`savvy-progress: the weather could not be read: ${String(cause)}`, { to: 'debug' }))
-  }
-
-  return weatherSeen.kind
-}
-
-// What the session strip asks of the engine (strip.tsx); built here, where `$` is.
-const stripIo = ($: EngineInterface): StripIo => ({
-  usage: () => $.session.usage(),
-  now: () => $.clock.now(),
-  place: () => (placeFound ??= placeOf($)),
-  weather: async () => weatherOf($, await $.clock.now()),
-  plan: async () => (await $.state.get({ plugin: 'plan-steps', key: 'tasks' })).value,
-  isHubOn: async () => (await $.state.get({ plugin: 'modz', key: 'isOn' })).value === true,
-  pace: async () => (await $.state.get({ plugin: 'hud-pro', key: 'pace' })).value,
-  team: async () => (await $.state.get({ plugin: 'transceiver', key: 'team' })).value,
-  tally: () => read($, tally),
-  agents: () => read($, agents),
-  mood: async () => (await read($, crab)).mood,
-  home: value => $.state.set(HOME, value),
-  teamShown: {
-    read: async () => (await $.state.get(TEAM_SHOWN)).value,
-    write: value => {
-      const failed = (cause: unknown) => $.ui.log(`savvy-progress: the teammate chip could not say its room: ${String(cause)}`, { to: 'debug' })
-      $.clock.after(0, () => void $.state.set(TEAM_SHOWN, value).catch(failed))
-    },
-  },
-  run: command => $.command.run(command),
-  log: text => $.ui.log(`savvy-progress: ${text}`, { to: 'debug' }),
-  onAgents: () => showPane($),
-})
 
 export function onBand(on: On, opts: BandOptions): void {
   onOpen(on)

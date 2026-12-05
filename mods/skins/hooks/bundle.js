@@ -3426,6 +3426,7 @@ function replyRows(look, { segments, maxWidth, Svg }) {
   }));
 }
 
+const SAID_KEY = "plain-0";
 const isEngine = (node) => typeof node === "object" && node !== null && node.type === "engine";
 function ownOf(beneath) {
   if (isEngine(beneath))
@@ -3459,7 +3460,7 @@ function saidBeneath(beneath, lead) {
     return { beneath, linked: null };
   let linked = null;
   const kept = node.children.filter((child) => {
-    if (isEngine(child) || linked !== null)
+    if (isEngine(child) || linked !== null || child?.props?.key !== SAID_KEY)
       return true;
     const said = firstWords(child);
     if (said === null || !isSaid(squeezed(said.words), squeezed(lead)))

@@ -305,7 +305,8 @@ function keptPlans(plans, seen) {
   if (plan === null || plan.steps.length === 0)
     return pruned(plans, seen.now);
   const steps = stepsOf(plan);
-  const next = withoutTwins(pruned(plans, seen.now), owner, signatureOf(steps));
+  const young = pruned(plans, seen.now);
+  const next = young[owner.session] === undefined ? withoutTwins(young, owner, signatureOf(steps)) : young;
   const before = next[owner.session];
   if (seen.dismissed === signatureOf(steps) || !isOpen(steps))
     return withoutPlan(next, owner.session);

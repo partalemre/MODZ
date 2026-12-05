@@ -1,7 +1,7 @@
 import { chipOf, optionsOf } from './card'
 import { isTestPath, mask } from './detect'
 import type { Secret } from './detect'
-import { MISSING_FOLDER, UNKNOWN_FOLDER, UNSCANNED_PUSH, gitSteps } from './git'
+import { BLIND_PUSH, MISSING_FOLDER, UNKNOWN_FOLDER, UNSCANNED_PUSH, gitSteps } from './git'
 import { pick } from './lang'
 import { words } from './words'
 import type { GuardPending } from '../types'
@@ -69,6 +69,12 @@ const unscannedPushDeny = (folder: string): string =>
     tr: `secret-guard bu git push'u durdurdu: çalıştığı klasörü (${folder}) bu satırın kendisi yapıyor (ya da yapıyor olabilir), bu yüzden oradaki dosyalar bilgisayardan çıkmadan önce sır için denetlenemedi. Satırın geri kalanını push olmadan çalıştır, sonra git push'u tek başına bir komut olarak çalıştır (git push as its own command): o push, henüz gönderilmemiş bütün commit'lerle birlikte taranır.`,
   })
 
+const blindPushDeny = (): string =>
+  pick({
+    en: `secret-guard blocked this git push: a command earlier on this line (a script, a build, a copy or a download) writes files that this line then commits, and the scan reads the files before the line runs, so what it wrote could not be checked for secrets before it would leave the computer. Run the rest of the line without the push, then run git push as its own command: that push is scanned, with every commit not pushed yet.`,
+    tr: `secret-guard bu git push'u durdurdu: bu satırda daha önce çalışan bir komut (bir betik, bir derleme, bir kopyalama ya da bir indirme) dosya yazıyor ve satır sonra onları commit'liyor. Tarama dosyaları satır çalışmadan önce okuduğu için yazılanlar bilgisayardan çıkmadan önce sır için denetlenemedi. Satırın geri kalanını push olmadan çalıştır, sonra git push'u tek başına bir komut olarak çalıştır (git push as its own command): o push, henüz gönderilmemiş bütün commit'lerle birlikte taranır.`,
+  })
+
 export function failedDeny(why: string): string {
   // Retrying the same line can't help here: only naming the folder can.
   const folder = why.split(UNKNOWN_FOLDER)[1]
@@ -77,6 +83,7 @@ export function failedDeny(why: string): string {
   }
   const unscanned = why.split(UNSCANNED_PUSH)[1]
   if (unscanned !== undefined) return unscannedPushDeny(unscanned)
+  if (why.startsWith(BLIND_PUSH)) return blindPushDeny()
   const missing = why.split(MISSING_FOLDER)[1]
   if (missing !== undefined) {
     return `secret-guard could not check this git command for secrets: the folder it runs in (${missing}) is not there, so it was blocked rather than scanning another folder. Check the folder's name; if it is right, run the command again as git -C with the folder's full path.`

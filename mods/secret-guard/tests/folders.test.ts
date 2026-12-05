@@ -43,7 +43,7 @@ test('a push into a folder the same line makes is refused: its files could not b
     'cd $(mktemp -d) && git init && git add . && git commit -m x && git push',
   ]) {
     const ran: any = await call($, command)
-    expect([command, ran.deny]).toEqual([command, expect.stringContaining('before they would leave the computer')])
+    expect([command, ran.deny]).toEqual([command, expect.stringContaining('leave the computer')])
     expect([command, ran.deny]).toEqual([command, expect.stringContaining('git push as its own command')])
   }
 })
@@ -65,7 +65,7 @@ test('a folder some other earlier command may make is scanned where git would la
   // A push there is refused all the same: it would send what the folder holds once made, never read.
   for (const command of ['tar xzf site.tgz && cd site-1.0 && git push', './setup.sh; cd out; git push', './build.sh && cd out && git add . && git commit -m x && git push']) {
     const ran: any = await call($, command)
-    expect([command, ran.deny]).toEqual([command, expect.stringContaining('before they would leave the computer')])
+    expect([command, ran.deny]).toEqual([command, expect.stringContaining('leave the computer')])
   }
 })
 
@@ -118,4 +118,36 @@ test('a folder a command substitution names is not refused: the session folder i
   // A variable is not a substitution: it may name any repository, so it is still refused.
   const variable: any = await call($, 'cd "$REPO" && git push')
   expect(variable.deny).toMatch(/could not tell which folder/)
+})
+
+test('a push after a commit of what an earlier command wrote unseen is refused; a check before it is not', async ($, on) => {
+  const setup = english('Allow once')
+  await start($, on, setup)
+
+  // The scan reads the work tree before the line runs: a script, a build, a copy or a download writes after that.
+  for (const command of ['./gen.sh && git add . && git commit -m x && git push', 'npm run build && git add -A && git commit -m x && git push', 'cp ~/.env . && git add . && git commit -m x && git push', 'git add . && bash make-config.sh && git commit -am x && git push']) {
+    const ran: any = await call($, command)
+    expect([command, ran.deny]).toEqual([command, expect.stringContaining('git push as its own command')])
+  }
+  // Nothing new is committed, the commit is not pushed, or what ran before only checks or reads, or edits with code
+  // the line itself holds.
+  for (const command of [
+    './gen.sh && git push',
+    'npm run build && git add -A && git commit -m x',
+    'bun test && git commit -am x && git push',
+    'timeout 300 npm test 2>&1 | grep -E "pass|fail" && git add -A && git commit -m x && git push',
+    'corepack pnpm lint 2>&1 | tail -2 && corepack pnpm exec vitest run && git commit -am x && git push',
+    "python3 - <<'PY'\nopen('a','w').write('b')\nPY\ngit commit -am x && git push",
+    "sed -i '' 's/a/b/' x.md && git commit -am x && git push",
+    'git add . && git commit -m x && git push',
+    'git commit -am x && git push && ./deploy.sh',
+    'mkdir -p d && echo "# d" > d/README.md && git add d && git commit -m x && git push',
+    'corepack pnpm exec prettier --write a.md && git commit -am x && git push',
+    'npm i -s left-pad && git commit -am x && git push',
+    'cp -r tpl/a tpl/b && cp ~/notes.md /tmp/x/ && git add tpl && git commit -m x && git push',
+    'I=$(gh issue create --title t) && git commit -am "x $I" && git push',
+  ]) {
+    const ran: any = await call($, command)
+    expect([command, ran.deny]).toEqual([command, undefined])
+  }
 })

@@ -2340,6 +2340,89 @@ function plainShell(command, lang) {
   return shown.join(textOf(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
 }
 
+const EDIT = [["Changing the file {x}", "{x} dosyasını değiştiriyor"], "file_path", "file"];
+const TASKS = [["Updating its to-do list", "Yapılacaklar listesini güncelliyor"]];
+const HELPER = [["Handing a job to a helper agent[: {x}]", "Bir yardımcı ajana iş veriyor[: {x}]"], "description"];
+const BACKGROUND = [["Checking on a command running in the background", "Arka planda çalışan komutun durumuna bakıyor"]];
+const STOP = [["Stopping a command running in the background", "Arka planda çalışan komutu durduruyor"]];
+const TIMER = [["Setting up work to run later", "Daha sonra çalışacak bir iş ayarlıyor"]];
+const TOOLS = {
+  Read: [["Reading the file {x}", "{x} dosyasını okuyor"], "file_path", "file"],
+  Write: [["Writing the file {x}", "{x} dosyasını yazıyor"], "file_path", "file"],
+  Edit: EDIT,
+  MultiEdit: EDIT,
+  NotebookEdit: [["Changing the notebook {x}", "{x} not defterini değiştiriyor"], "notebook_path", "file"],
+  Glob: [["Looking for files named like “{x}”", "Adı “{x}” kalıbına uyan dosyaları arıyor"], "pattern"],
+  Grep: [["Searching inside files for “{x}”", "Dosyaların içinde “{x}” arıyor"], "pattern"],
+  LS: [["Listing the files in a folder", "Bir klasördeki dosyaları listeliyor"]],
+  WebSearch: [["Searching the web for “{x}”", "İnternette “{x}” arıyor"], "query"],
+  WebFetch: [["Reading a web page[: {x}]", "Bir internet sayfasını okuyor[: {x}]"], "url", "host"],
+  Agent: HELPER,
+  Task: HELPER,
+  SubagentHandback: [["Handing its finished report back to the chat that started it", "Bitirdiği işin raporunu kendisini başlatan sohbete teslim ediyor"]],
+  SendMessage: [["Sending a message to another agent", "Başka bir ajana mesaj gönderiyor"]],
+  TodoWrite: TASKS,
+  TaskCreate: TASKS,
+  TaskUpdate: TASKS,
+  TaskList: TASKS,
+  TaskGet: TASKS,
+  update_plan: TASKS,
+  Skill: [["Loading a ready-made set of instructions[: {x}]", "Hazır bir talimat paketini (skill) yüklüyor[: {x}]"], "skill"],
+  ToolSearch: [["Looking for a tool it needs[: {x}]", "İhtiyaç duyduğu aracı arıyor[: {x}]"], "query", "tools"],
+  AskUserQuestion: [["Asking you a question", "Sana bir soru soruyor"]],
+  EnterPlanMode: [["Starting to write a plan before it acts", "İşe başlamadan önce plan yazmaya geçiyor"]],
+  ExitPlanMode: [["Showing you its plan for approval", "Hazırladığı planı onayına sunuyor"]],
+  BashOutput: BACKGROUND,
+  TaskOutput: BACKGROUND,
+  Monitor: BACKGROUND,
+  KillShell: STOP,
+  TaskStop: STOP,
+  Artifact: [["Publishing a page you can open", "Açabileceğin bir sayfa yayımlıyor"]],
+  ScheduleWakeup: TIMER,
+  CronCreate: TIMER,
+  EnterWorktree: [["Making a separate copy of the project to work in", "Çalışmak için projenin ayrı bir kopyasını açıyor"]]
+};
+const BROWSER = ["Using the browser", "Tarayıcıyı kullanıyor"];
+const SERVERS = [
+  [/brows|chrome|playwright/i, BROWSER],
+  [/computer/i, ["Using the mouse and keyboard on this computer", "Bu bilgisayarda fareyi ve klavyeyi kullanıyor"]],
+  [/github/i, ["Working on GitHub", "GitHub üzerinde çalışıyor"]],
+  [/context7/i, ["Reading a library’s up-to-date manual", "Bir kütüphanenin güncel kılavuzunu okuyor"]],
+  [/\brea\b/i, ["Taking an app apart to see how it works", "Bir uygulamanın içini açıp nasıl çalıştığına bakıyor"]],
+  [/simulator/i, ["Using the iPhone simulator", "iPhone simülatörünü kullanıyor"]],
+  [/terminal/i, ["Looking at your terminal", "Terminaline bakıyor"]],
+  [/ccd_|savvy|modz|skins|transceiver/i, ["Updating what the app shows you", "Uygulamanın sana gösterdiklerini güncelliyor"]]
+];
+const BROWSER_ACTS = [
+  [/navigate|open_url|preview_start/, ["Opening a page in the browser", "Tarayıcıda bir sayfa açıyor"]],
+  [/screenshot/, ["Taking a picture of the page", "Sayfanın görüntüsünü alıyor"]],
+  [/read_page|get_page|page_text|snapshot|find/, ["Reading the page in the browser", "Tarayıcıdaki sayfayı okuyor"]],
+  [/click|press|hover|drag/, ["Clicking on the page", "Sayfada bir yere tıklıyor"]],
+  [/type|fill|form_input|select/, ["Typing into the page", "Sayfaya yazı yazıyor"]],
+  [/console|network|javascript|evaluate/, ["Checking how the page runs", "Sayfanın nasıl çalıştığını denetliyor"]]
+];
+const AIMED = {
+  browserOpen: ["Opening {x} in the browser", "Tarayıcıda {x} sayfasını açıyor"],
+  browserAsk: ["Searching for “{x}” in the browser", "Tarayıcıda “{x}” arıyor"],
+  serviceOpen: ["Opening {x} through the connected “{s}” service", "Bağlı “{s}” servisiyle {x} adresini açıyor"],
+  serviceAsk: ["Searching for “{x}” through the connected “{s}” service", "Bağlı “{s}” servisiyle “{x}” arıyor"]
+};
+const OTHER = {
+  service: ["Using the connected “{x}” service", "Bağlı “{x}” servisini kullanıyor"],
+  tool: ["Using the “{x}” tool", "“{x}” aracını kullanıyor"],
+  command: ["Running a terminal command", "Bir terminal komutu çalıştırıyor"]
+};
+[
+  ...Object.values(TOOLS).map(([entry]) => entry),
+  ...SERVERS.map(([, entry]) => entry),
+  ...BROWSER_ACTS.map(([, entry]) => entry),
+  ...Object.values(AIMED),
+  ...Object.values(OTHER),
+  ...Object.values(COMMANDS),
+  ...Object.values(FAMILIES).flatMap((family) => [family.rest, ...Object.values(family.sub)]),
+  ...Object.entries(SHELL).filter(([name]) => name !== "then" && name !== "more").map(([, entry]) => entry)
+];
+
 const ACTIVITY_TTL_MS = 45000;
 const SWEEP_SLACK_MS = 500;
 const PROOF = {

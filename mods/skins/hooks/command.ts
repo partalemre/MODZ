@@ -6,7 +6,8 @@ export const DEFAULT_PREFS: Prefs = {
   skin: 'tidemark',
   icons: 'unicode',
   rail: true,
-  tables: true,
+  // Off by default: a table drawn as a picture cannot be selected or copied. /skin tables on.
+  tables: false,
   shimmer: true,
   // Off by default: another mod (hud-pro) shows usage. /skin band on brings it back.
   band: false,

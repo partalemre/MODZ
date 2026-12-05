@@ -55,7 +55,7 @@ test('the transcript row the panes sample stays a plain image', async ($, on) =>
 // The desktop draws a plain Svg as a new image each time the transcript redraws, which any mod's `$.ui.invalidate`
 // makes it do: an entrance left in the card would play again each time, the table loading over and over.
 test('a reply\'s table card is drawn settled, while the gallery\'s frames keep their entrance', async ($, on) => {
-  stubEngine(on)
+  stubEngine(on, 'dark', true)
   on('ui.render', { component: 'AssistantMessage' }, () => ({ type: 'engine', ref: 0 }) as never)
   await start($)
   const reply = await $.ui.mount({ ...paneOf('settled'), component: 'AssistantMessage', props: { text: '| A | B |\n|---|---|\n| 1 | 2 |', isFirstOfReply: true } })

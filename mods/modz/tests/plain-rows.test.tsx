@@ -41,14 +41,14 @@ async function start($: any, on: any, env: Record<string, string> = { MODZ_LANG:
 test("desktop: a tool row keeps the engine's row and says the call under it, with a picture of its kind", async ($, on) => {
   await start($, on)
   const ui = await $.ui.mount(row(bash('cd /w && claude plugin test mods/skins 2>&1 | grep -E "pass|fail"'), 'desktop'))
-  expect(await said(ui)).toBe('engine row Modun testlerini çalıştırıyor')
+  expect(await said(ui)).toBe('engine row Modun testlerini çalıştırdı')
   expect(await pictures(ui)).toEqual(['kontrol'])
 })
 
 test('terminal: the same row with a glyph where the picture would be', async ($, on) => {
   await start($, on)
   const ui = await $.ui.mount(row(bash('npm test'), 'terminal'))
-  expect(await said(ui)).toBe('engine row ◈ Testleri çalıştırıyor')
+  expect(await said(ui)).toBe('engine row ◈ Testleri çalıştırdı')
   expect(await pictures(ui)).toEqual([])
 })
 
@@ -61,10 +61,22 @@ test('a command line of several jobs is one line, never a numbered break-down', 
   expect(await pictures(ui)).toHaveLength(1)
 })
 
-test("a call with the agent's own words shows those words alone", async ($, on) => {
+test("the agent's own words for a call lead on the terminal; on the desktop, whose row shows them, the plain sentence does", async ($, on) => {
   await start($, on)
-  const ui = await $.ui.mount(row(bash('du -sh . && git status', 'Diskte ne kadar yer kaldığına bak'), 'desktop'))
-  expect(await said(ui)).toBe('engine row Diskte ne kadar yer kaldığına bak')
+  const own = bash('du -sh . && git status', 'Diskte ne kadar yer kaldığına bak')
+  expect(await said(await $.ui.mount(row(own, 'terminal')))).toBe('engine row ◉ Diskte ne kadar yer kaldığına bak')
+  expect(await said(await $.ui.mount(row({ ...own, tool_use_id: 't-desk' }, 'desktop')))).toBe('engine row Ne kadar disk alanı kullanıldığına baktı, sonra hangi dosyaların değiştiğine baktı')
+  // Words the row above already says are not said again.
+  expect(await said(await $.ui.mount(row(call('Read', { file_path: 'a.ts', description: 'a.ts dosyasını okuyor' }), 'desktop')))).toBe('engine row')
+})
+
+test("desktop: an agent's call has no line of its own and no step in a run: its card under the row says it", async ($, on) => {
+  await start($, on)
+  const agent = call('Agent', { description: 'Testleri gözden geçir', prompt: 'x' }, { isRunning: true })
+  expect(await said(await $.ui.mount(row(agent, 'desktop')))).toBe('engine row')
+  expect(await said(await $.ui.mount(row({ ...agent, tool_use_id: 't-term' }, 'terminal')))).toContain('Testleri gözden geçir')
+  const run = await $.ui.mount(group([agent, call('Read', { file_path: '/w/a.ts' })]))
+  expect(await said(run)).not.toContain('Testleri gözden geçir')
 })
 
 test('a call that ended badly says so after its sentence; one that went well adds no mark of its own', async ($, on) => {
@@ -97,25 +109,25 @@ test('calls that say little one by one fold into one step with a count and their
   await start($, on, {})
   const reads = ['a', 'b', 'c', 'd', 'e'].map(name => call('Read', { file_path: `/w/${name}.ts` }))
   const ui = await $.ui.mount(group([call('Grep', { pattern: 'login' }), call('Grep', { pattern: 'login' }), ...reads], { surface: 'terminal' }))
-  expect(await said(ui)).toBe('engine row ⌕ Searching inside files for “login” ×2 ✓ ◉ Reading 5 files · a.ts, b.ts, c.ts +2 ✓')
+  expect(await said(ui)).toBe('engine row ⌕ Searched inside files for “login” ×2 ✓ ◉ Read 5 files · a.ts, b.ts, c.ts +2 ✓')
 })
 
 // The desktop is sent a link to a file only inside markdown, so a step about files is one markdown line there.
 test('desktop: a step about files names each as a link that opens the file', async ($, on) => {
   await start($, on)
   const one = await $.ui.mount(row(call('Read', { file_path: '/w/docs/RELEASE_PLAN v2.md' }), 'desktop'))
-  expect((await one.findAll({ type: 'Markdown' })).map((line: any) => line.props.text)).toEqual(['[RELEASE\\_PLAN v2.md](<file:///w/docs/RELEASE_PLAN%20v2.md>) dosyasını okuyor'])
+  expect((await one.findAll({ type: 'Markdown' })).map((line: any) => line.props.text)).toEqual(['[RELEASE\\_PLAN v2.md](<file:///w/docs/RELEASE_PLAN%20v2.md>) dosyasını okudu'])
   const reads = ['a', 'b', 'c', 'd'].map(name => call('Read', { file_path: `/w/${name}.ts` }))
   const many = await $.ui.mount(group(reads))
   expect((await many.findAll({ type: 'Markdown' })).map((line: any) => line.props.text)).toEqual([
-    '4 dosya okuyor · [a.ts](<file:///w/a.ts>), [b.ts](<file:///w/b.ts>), [c.ts](<file:///w/c.ts>) +1',
+    '4 dosya okudu · [a.ts](<file:///w/a.ts>), [b.ts](<file:///w/b.ts>), [c.ts](<file:///w/c.ts>) +1',
   ])
 })
 
 test('terminal: the file a step names is a link inside its sentence', async ($, on) => {
   await start($, on)
   const ui = await $.ui.mount(row(call('Edit', { file_path: '/w/src/app.ts' }), 'terminal'))
-  expect(await said(ui)).toBe('engine row ✎ app.ts dosyasını değiştiriyor')
+  expect(await said(ui)).toBe('engine row ✎ app.ts dosyasını değiştirdi')
   expect((await ui.findAll({ type: 'Link' })).map((link: any) => link.props.href)).toEqual(['file:///w/src/app.ts'])
 })
 

@@ -1336,7 +1336,7 @@ const DEFAULT_PREFS = {
   skin: "tidemark",
   icons: "unicode",
   rail: true,
-  tables: true,
+  tables: false,
   shimmer: true,
   band: false,
   clipOutput: false,
@@ -1960,19 +1960,19 @@ const withFolder = (folders, folder, prefs) => ({ ...folders, [folder]: prefs })
 const withoutFolder = (folders, folder) => Object.fromEntries(Object.entries(folders).filter(([name]) => name !== folder));
 
 const BAND_OFF_KEY = "migrated.bandOff";
+const TABLES_OFF_KEY = "migrated.tablesOff";
 const isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-const bandOff = (prefs) => isRecord(prefs) ? { ...prefs, band: false } : prefs;
-const foldersBandOff = (folders) => isRecord(folders) ? Object.fromEntries(Object.entries(folders).map(([folder, prefs]) => [folder, bandOff(prefs)])) : folders;
-function bandOffWrites(marker, prefs, folders) {
-  if (marker === true) {
-    return [];
-  }
-  return [
-    ...isRecord(prefs) ? [["prefs", bandOff(prefs)]] : [],
-    ...isRecord(folders) ? [["folders", foldersBandOff(folders)]] : [],
-    [BAND_OFF_KEY, true]
+function offWrites(key, field) {
+  const off = (prefs) => isRecord(prefs) ? { ...prefs, [field]: false } : prefs;
+  const foldersOff = (folders) => Object.fromEntries(Object.entries(folders).map(([folder, prefs]) => [folder, off(prefs)]));
+  return (marker, prefs, folders) => marker === true ? [] : [
+    ...isRecord(prefs) ? [["prefs", off(prefs)]] : [],
+    ...isRecord(folders) ? [["folders", foldersOff(folders)]] : [],
+    [key, true]
   ];
 }
+const bandOffWrites = offWrites(BAND_OFF_KEY, "band");
+const tablesOffWrites = offWrites(TABLES_OFF_KEY, "tables");
 
 async function activeSkin(host) {
   const prefs = await host.prefs();
@@ -1984,14 +1984,15 @@ function parseCustom(raw) {
   const saved = typeof raw === "object" && raw !== null ? raw : {};
   return Object.fromEntries(Object.values(saved).map((draft) => buildCustom(draft, undefined)).filter((skin) => typeof skin !== "string").map((skin) => [skin.name, skin]));
 }
-async function migrateBandOff(host) {
-  const writes = bandOffWrites(await host.storeGet(BAND_OFF_KEY), await host.storeGet("prefs"), await host.storeGet("folders"));
-  for (const [key, value] of writes) {
-    await host.storeSet(key, value);
+async function migrateOff(host) {
+  for (const [marker, writesOf] of [[BAND_OFF_KEY, bandOffWrites], [TABLES_OFF_KEY, tablesOffWrites]]) {
+    const writes = writesOf(await host.storeGet(marker), await host.storeGet("prefs"), await host.storeGet("folders"));
+    for (const [key, value] of writes)
+      await host.storeSet(key, value);
   }
 }
 async function load(host) {
-  await migrateBandOff(host);
+  await migrateOff(host);
   const custom = parseCustom(await host.storeGet("custom"));
   const names = skinNames(custom);
   const folders = parseFolders(await host.storeGet("folders"), names);

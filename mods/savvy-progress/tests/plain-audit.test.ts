@@ -204,6 +204,18 @@ test('read through every command of the recent chats: what was wrong or named no
   ])
 })
 
+// Round 3 of the review.
+test('a file fed in with `<` is named as the command’s own, unless xargs reads names from it', () => {
+  said([
+    ['bash < install.sh', 'Bir betik (küçük program) çalıştırıyor: install.sh', 'run'],
+    ['python3 < x.py', 'Bir betik (küçük program) çalıştırıyor: x.py', 'run'],
+    ['cat < a.txt', 'Bir dosyayı okuyor: a.txt', 'read'],
+    ['python3 < /dev/null', 'O an yazdığı kısa bir betiği çalıştırıyor', 'run'],
+    ['xargs rm < list', 'Dosya siliyor', 'delete'],
+    ['sudo xargs rm < list', 'Dosya siliyor', 'delete'],
+  ])
+})
+
 // The drawing kit (svg-*, tokens), read for the first time in round 2.
 test('text reaching a picture is valid XML and never wider than its room', () => {
   expect(escapeXml('a\x1b[31m b\ud83d & <')).toBe('a[31m b &amp; &lt;')

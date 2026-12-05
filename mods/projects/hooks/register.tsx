@@ -31,7 +31,7 @@ const REFRESH_MS = 120_000
 const DEFAULT_COLUMNS = 48
 
 type Timer = { cancel: () => void }
-const kept = { paths: null as Paths | null, isReading: false, hasReadError: false, timer: null as Timer | null, platform: 'darwin', written: '' }
+const kept = { paths: null as Paths | null, isReading: false, waitingEstimate: null as readonly string[] | null, hasReadError: false, timer: null as Timer | null, platform: 'darwin', written: '' }
 const motion = paneMotion()
 
 const why = (error: unknown): string => (error instanceof Error ? error.message : String(error))
@@ -97,18 +97,27 @@ async function refresh($: EngineInterface, isQuiet = false): Promise<void> {
     kept.hasReadError = false
   } catch (error) {
     kept.hasReadError = true
-    await update($, errorAtom, () => why(error))
+    await update($, errorAtom, () => words().failed(why(error)))
     $.ui.log(`projects: read failed (${why(error)})`, { to: 'debug' })
   } finally {
     kept.isReading = false
     if (!isQuiet) await update($, busyAtom, () => null)
   }
+  const waiting = kept.waitingEstimate
+  kept.waitingEstimate = null
+  if (waiting !== null) await estimate($, waiting)
 }
 
 async function estimate($: EngineInterface, roots: readonly string[]): Promise<void> {
   const snapshot = await read($, snapshotAtom)
-  if (snapshot === null || kept.isReading || kept.paths === null) return
+  if (snapshot === null || kept.paths === null) return
+  // A press during the timed read is kept for when it ends, not dropped with the button still showing.
+  if (kept.isReading) {
+    kept.waitingEstimate = roots
+    return
+  }
   kept.isReading = true
+  const failed: string[] = []
   try {
     for (const [index, root] of roots.entries()) {
       await update($, busyAtom, () => ({ label: 'estimate', done: index, total: roots.length }))
@@ -118,13 +127,13 @@ async function estimate($: EngineInterface, roots: readonly string[]): Promise<v
         const made = await estimateOne(ioOf($), project)
         if (made === null) throw new Error('the model gave no usable answer')
         await saveEstimate(ioOf($), root, made)
-        await update($, errorAtom, () => '')
       } catch (error) {
-        // One project's failure must not stop the rest, nor pass in silence.
-        await update($, errorAtom, () => `${project.name}: ${why(error)}`)
+        // One project's failure must not stop the rest, nor be wiped by the next one's success.
+        failed.push(`${project.name} (${why(error)})`)
         $.ui.log(`projects: estimate failed for ${project.name} (${why(error)})`, { to: 'debug' })
       }
     }
+    await update($, errorAtom, () => (failed.length === 0 ? '' : words().noEstimate(failed.join(', '))))
   } finally {
     kept.isReading = false
     await update($, busyAtom, () => null)
@@ -152,13 +161,13 @@ function actionsOf($: EngineInterface, snapshot: Snapshot | null): PaneActions {
     togglePlan: path => void update($, openPlanAtom, open => (open === path ? '' : path)),
     openChat: id => {
       const link = chatLink(id)
-      if (link !== null) void openLink(ioOf($), { link, platform: kept.platform }).catch((error: unknown) => update($, errorAtom, () => why(error)))
+      if (link !== null) void openLink(ioOf($), { link, platform: kept.platform }).catch((error: unknown) => update($, errorAtom, () => words().failed(why(error))))
     },
     toggleFold: name => void update($, unfoldedAtom, open => (open.includes(name) ? open.filter(one => one !== name) : [...open, name])),
     openBoard: () => {
       if (kept.paths === null || snapshot === null) return
       const { own } = kept.paths
-      void writeData(ioOf($), own, snapshot).then(() => openBoard(ioOf($), { own, pluginRoot: $.plugin.root, platform: kept.platform })).catch((error: unknown) => update($, errorAtom, () => why(error)))
+      void writeData(ioOf($), own, snapshot).then(() => openBoard(ioOf($), { own, pluginRoot: $.plugin.root, platform: kept.platform })).catch((error: unknown) => update($, errorAtom, () => words().failed(why(error))))
     },
     estimate: () => void estimate($, all.filter(needsEstimate).map(project => project.root)),
     estimateOne: root => void estimate($, [root]),

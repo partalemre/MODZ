@@ -58,12 +58,12 @@ When Claude ends a turn with an answer, the turn worked on the plan (a step chan
 │                                                      │
 │ ●─●─●─○─○─○─○─○─○ 3/9                                │
 │                                                      │
-│ [Continue the plan] [Mark plan done]  Not now        │
+│ [Continue the plan] [Stop tracking this plan] Not now│
 ╰──────────────────────────────────────────────────────╯
 ```
 
 - **Continue the plan** sends Claude a short prompt to go on with the next open step.
-- **Mark plan done** stops tracking this plan: no card, no carrying, and it is removed from disk.
+- **Stop tracking this plan** stops tracking this plan: no card, no carrying, and it is removed from disk.
 - **Not now** hides the card. It also goes away with the next prompt.
 
 No card for a subagent's turn, an interrupted turn, a turn that did not touch the plan, a plan nobody has started yet, or a finished plan. On the desktop app the steps are dots in one drawing; the terminal draws them as text. The card waits while another notification (cache-tax, you-should-know, reflect, session-budget, test-badge) is showing, and while a question is open.

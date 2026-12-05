@@ -167,16 +167,17 @@ const EN = {
     off: "The thinking level is neither shown nor changed."
   },
   className: { light: "light", normal: "normal", deep: "deep" },
+  level: { low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" },
   unjudged: "—",
   noTurns: "No turns yet",
   waiting: "The next turn shows here.",
   continuation: "(no message)",
   lastN: (count) => `last ${count}`,
-  lastTurns: (count) => `Last ${count} turns`,
+  recentTurns: "Recent turns",
   latest: (effort, model) => `${effort} · ${model}`,
   lowered: (from) => `from ${from}`,
   loweredBand: (sent, asked) => `Sent at ${sent} thinking (yours: ${asked}): it looked simple`,
-  resend: (asked) => `Re-send at ${asked}`,
+  resend: "Send again at your level",
   ago: agoOf({ now: "now", min: "min", hour: "h" }),
   off: "off"
 };
@@ -192,16 +193,17 @@ const TR = {
     off: "Düşünme düzeyi ne gösterilir ne değiştirilir."
   },
   className: { light: "hafif", normal: "olağan", deep: "derin" },
+  level: { low: "düşük", medium: "orta", high: "yüksek", xhigh: "çok yüksek", max: "en yüksek" },
   unjudged: "—",
   noTurns: "Henüz tur yok",
   waiting: "Sıradaki tur burada görünür.",
   continuation: "(mesaj yok)",
   lastN: (count) => `son ${count}`,
-  lastTurns: (count) => `Son ${count} tur`,
+  recentTurns: "Son turlar",
   latest: (effort, model) => `${effort} · ${model}`,
   lowered: (from) => `${from} yerine`,
   loweredBand: (sent, asked) => `${sent} düşünmeyle gönderildi (seninki: ${asked}): basit göründü`,
-  resend: (asked) => `${asked} ile yeniden gönder`,
+  resend: "Kendi düzeyinle yeniden gönder",
   ago: agoOf({ now: "şimdi", min: "dk", hour: "sa" }),
   off: "kapalı"
 };
@@ -228,7 +230,11 @@ function snippetOf(text) {
   return `${kept.trimEnd()}${ELLIPSIS}`;
 }
 const shortModel = (model) => model.replace(/^claude-/u, "").replace(/-\d{8}$/u, "");
-const effortText = (effort) => effort === undefined ? "—" : String(effort);
+function effortText(effort) {
+  if (effort === undefined)
+    return "—";
+  return words().level[String(effort)] ?? String(effort);
+}
 const isLowered = (row) => row.asked !== undefined && row.sent !== row.asked;
 function startedRow(start) {
   return { turnId: start.turnId, at: start.at, snippet: snippetOf(start.text), cls: start.cls, model: "" };
@@ -1077,7 +1083,7 @@ function headlineOf(turns) {
   return latest === undefined ? words().noTurns : words().latest(effortText(latest.sent), shortModel(latest.model));
 }
 const WIDE_COLUMNS = 72;
-const CELLS = { ago: 7, cls: 7, effort: 17, model: 10 };
+const CELLS = { ago: 7, cls: 7, effort: 23, model: 10 };
 function rowFacts(ctx, row) {
   const said = words();
   return {
@@ -1206,7 +1212,7 @@ function groupLabel(draw, o) {
 function turnsBlock(draw, o) {
   const { Box, Text } = draw.ui;
   const { turns, now } = o.view;
-  const head = groupLabel(draw, { text: words().lastTurns(TURNS_KEPT), width: o.width });
+  const head = groupLabel(draw, { text: words().recentTurns, width: o.width });
   if (turns.length === 0) {
     return h(Box, {
       flexDirection: "column",
@@ -1264,7 +1270,6 @@ function paneTree(look, o) {
 
 function loweredRow(ui, row) {
   const { Box, Button, Text } = ui;
-  const asked = String(row.lowered.asked);
   const said = words();
   return h(Box, {
     flexDirection: "column"
@@ -1275,10 +1280,10 @@ function loweredRow(ui, row) {
   }, h(Text, {
     dimColor: true,
     wrap: "truncate-end"
-  }, said.loweredBand(String(row.lowered.sent), asked)), h(Button, {
+  }, said.loweredBand(effortText(row.lowered.sent), effortText(row.lowered.asked))), h(Button, {
     key: "effort-router:resend",
-    label: said.resend(asked),
-    variant: "secondary",
+    label: said.resend,
+    plain: true,
     onPress: row.resend
   })));
 }
@@ -1300,7 +1305,7 @@ function effortSection(turns, mode) {
     return { ...base, lines: [`${said.noTurns}. ${said.waiting}`, head], isEmpty: true };
   return { ...base, lines: [head, ...sent.map(turnLine)] };
 }
-const loweredNotice = (lowered) => ({ id: 1, text: words().loweredBand(String(lowered.sent), String(lowered.asked)), expiresAt: 0 });
+const loweredNotice = (lowered) => ({ id: 1, text: words().loweredBand(effortText(lowered.sent), effortText(lowered.asked)), expiresAt: 0 });
 function isLive(notice, nowMs) {
   if (notice === undefined || notice === null)
     return false;

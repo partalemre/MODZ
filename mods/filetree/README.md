@@ -61,7 +61,7 @@ If you picked a file in the tree since your last prompt, within the last two min
 - Outside a git repository it checks once whether one exists; every git call is scoped to the working folder.
 - Clicking rows in herdr needs herdr 0.9.1 or later; on older versions the rows ignore the mouse.
 - Mods do not load in WSL sessions of the desktop app.
-- Read tokens count the Read tool only; files read through Bash (`cat`, `rg`) light up in the tree but carry no count. A turn's counts reset when the next turn starts.
+- Read tokens count the Read tool only; files read through Bash (`cat`, `rg`) light up in the tree but carry no count, and neither does a PDF or an image read (it comes back with no text to measure). A turn's counts reset when the next turn starts.
 
 Uses no model tokens beyond the one context line above.
 

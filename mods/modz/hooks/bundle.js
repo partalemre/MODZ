@@ -232,7 +232,7 @@ const HUB = {
   }
 };
 const hubWords = () => pick$4(HUB);
-const badgeWord = () => pick$4({ en: "Beta", tr: "Beta" });
+const badgeWord = () => pick$4({ en: "Beta", tr: "Deneme" });
 const CATALOG = {
   en: {
     groups: { look: "Look", safety: "Safety", meter: "Meter", flow: "Flow", other: "Other" },
@@ -282,7 +282,7 @@ const CATALOG = {
     unreadable: "ayar dosyası (plugin.json) okunamadı",
     invalid: "mod listesindeki satırı bozuk",
     remote: "kendi projesinde tutuluyor",
-    entry: (n) => `kayıt ${n}`,
+    entry: (n) => `satır ${n}`,
     emptyTitle: "Mod listesi okunamadı",
     emptyLine: "Liste dosyası (marketplace.json) bulunamadı ya da içinde mod yok.",
     install: "Kurulu değil",
@@ -403,7 +403,13 @@ function candidates(cards, presence) {
     return entry.pane === MODS_PANE || state === "listed" || state === "unlisted" && own(entry) !== null;
   });
   const taken = new Set(entries().map((entry) => entry.pane));
-  const guests = Object.entries(cards).filter(([mod, card]) => mod !== "modz" && !KNOWN_MODS.has(mod) && presence(mod) !== "off" && !taken.has(card.pane) && !isSilentBand(card)).map(([mod, card]) => guestEntry(mod, card));
+  const guests = [];
+  for (const [mod, card] of Object.entries(cards)) {
+    if (mod === "modz" || KNOWN_MODS.has(mod) || presence(mod) === "off" || taken.has(card.pane) || isSilentBand(card))
+      continue;
+    taken.add(card.pane);
+    guests.push(guestEntry(mod, card));
+  }
   return [...known, ...guests].map((entry) => ({ entry, card: own(entry) }));
 }
 const panedOf = (rows) => rows.map((row) => ({ ...row, pane: row.entry.pane }));
@@ -614,6 +620,7 @@ const UPDATES = {
     failed: "Could not change the setting.",
     cardNew: "new version out",
     cardAuto: "automatic · up to date",
+    cardAutoNew: "new version · comes in at the next start",
     cardCurrent: "up to date"
   },
   tr: {
@@ -631,6 +638,7 @@ const UPDATES = {
     failed: "Ayar değiştirilemedi.",
     cardNew: "yeni sürüm var",
     cardAuto: "otomatik · güncel",
+    cardAutoNew: "yeni sürüm · bir sonraki açılışta gelir",
     cardCurrent: "güncel"
   }
 };
@@ -802,6 +810,8 @@ function installedFrom(installedText, market) {
 const updateCommands = (market, mods) => [`claude plugin marketplace update ${market}`, ...mods.map((mod) => `claude plugin update ${mod}@${market}`)].join(" && ");
 function updatesCard(updates, at) {
   const say = updateWords();
+  if (updates.hasNew && updates.isAuto)
+    return { pane: UPDATES_PANE, detail: say.cardAutoNew, tone: "idle", at };
   if (updates.hasNew)
     return { pane: UPDATES_PANE, detail: say.cardNew, tone: "warn", at };
   return { pane: UPDATES_PANE, detail: updates.isAuto ? say.cardAuto : say.cardCurrent, tone: "idle", at };
@@ -810,25 +820,25 @@ function updatesCard(updates, at) {
 const GROUPS = ["look", "safety", "meter", "flow", "other"];
 const BOTH = ["desktop", "terminal"];
 const META$2 = {
-  skins: { group: "look", summary: { en: "Themes the transcript; /skin switches it", tr: "Transkripti temalarla çizer; /skin ile değişir" } },
-  filetree: { group: "look", summary: { en: "Files Claude touches and their git status", tr: "Claude'un dokunduğu dosyalar ve git durumu" } },
-  "replay-theater": { group: "look", upstream: "anthropics/claude-code-playground", summary: { en: "Replays the last turn's edits step by step", tr: "Son turun düzenlemelerini adım adım oynatır" } },
+  skins: { group: "look", summary: { en: "Changes the chat's look; /skin switches it", tr: "Sohbetin görünümünü değiştirir; /skin ile seçilir" } },
+  filetree: { group: "look", summary: { en: "Files Claude touches and what changed in them", tr: "Claude'un dokunduğu dosyalar ve değişiklikleri" } },
+  "replay-theater": { group: "look", upstream: "anthropics/claude-code-playground", summary: { en: "Replays the last turn's edits step by step", tr: "Son turun değişikliklerini adım adım oynatır" } },
   wrapped: { group: "look", summary: { en: "Your year with Claude Code: a card and a video", tr: "Claude Code ile yılın: kart ve video" } },
   "terminal-browser": { group: "look", surfaces: ["terminal"], summary: { en: "A browser that runs in the terminal", tr: "Terminalde çalışan tarayıcı" } },
   modz: { group: "look", summary: { en: "This pane: the hub and a catalog of every mod", tr: "Bu panel: ana sayfa ve tüm modların kataloğu" } },
   "blast-radius": { group: "safety", upstream: "anthropics/claude-code-playground", summary: { en: "Holds risky commands, shows what they'd delete", tr: "Riskli komutları tutar, neyi sileceğini gösterir" } },
-  "secret-guard": { group: "safety", summary: { en: "Catches keys before they reach disk or git", tr: "Anahtarları diske ya da git'e düşmeden yakalar" } },
-  checkpoint: { group: "safety", summary: { en: "A quiet git snapshot before every turn", tr: "Her turdan önce sessiz git anlık görüntüsü" } },
+  "secret-guard": { group: "safety", summary: { en: "Catches secret keys before they reach disk", tr: "Gizli anahtarları diske düşmeden yakalar" } },
+  checkpoint: { group: "safety", summary: { en: "A quiet restore point before every turn", tr: "Her turdan önce sessizce bir geri dönüş noktası" } },
   "session-budget": { group: "safety", summary: { en: "Session budget: warns at 80%, asks at 100%", tr: "Oturum bütçesi: %80'de uyarır, %100'de sorar" } },
-  "cache-tax": { group: "safety", upstream: "karanb192/cache-tax", summary: { en: "Keeps the cache warm on breaks, shows the cost", tr: "Molada önbelleği sıcak tutar, bedeli gösterir" } },
-  "hud-pro": { group: "meter", summary: { en: "One line: 5h, 7d, context and cost", tr: "Tek satır: 5 saat, 7 gün, bağlam ve maliyet" } },
-  "effort-router": { group: "meter", summary: { en: "Each turn's effort; can lower it for light asks", tr: "Her turun eforu; hafif işte düşürebilir" } },
-  handoff: { group: "flow", summary: { en: "A handoff note before the context fills", tr: "Bağlam dolmadan bir devir notu" } },
-  "test-badge": { group: "meter", summary: { en: "Runs tests and lint when source changes", tr: "Kaynak değişince test ve lint çalıştırır" } },
-  "pr-card": { group: "meter", summary: { en: "A PR card with CI, review and merge state", tr: "CI, inceleme ve birleştirme durumlu PR kartı" } },
-  "savvy-progress": { group: "meter", summary: { en: "Task band and Agents pane: progress, cost", tr: "Görev bandı ve Ajanlar paneli: ilerleme, maliyet" } },
+  "cache-tax": { group: "safety", upstream: "karanb192/cache-tax", summary: { en: "Keeps the chat ready on breaks, shows the cost", tr: "Molada sohbeti hazır tutar, bedelini gösterir" } },
+  "hud-pro": { group: "meter", summary: { en: "One line: usage allowance, chat memory, cost", tr: "Tek satır: kullanım hakkı, hafıza, maliyet" } },
+  "effort-router": { group: "meter", summary: { en: "Each turn's thinking level; lower for light asks", tr: "Her turun düşünme düzeyi; hafif işte düşürür" } },
+  handoff: { group: "flow", summary: { en: "A note for the next chat before memory fills", tr: "Sohbetin hafızası dolmadan sonraki sohbete not" } },
+  "test-badge": { group: "meter", summary: { en: "Runs tests and style checks when code changes", tr: "Kod değişince testleri ve yazım denetimini koşar" } },
+  "pr-card": { group: "meter", summary: { en: "Change request card: checks, review, merge", tr: "Değişiklik isteği kartı: kontroller, inceleme" } },
+  "savvy-progress": { group: "meter", summary: { en: "Task strip and Agents pane: progress, cost", tr: "Görev şeridi ve Ajanlar paneli: ilerleme, maliyet" } },
   "savvy-flow": { group: "flow", summary: { en: "A planning model and five tiers of worker agents", tr: "Planlayan model ve beş katmanlı işçi ajan akışı" } },
-  projects: { group: "flow", summary: { en: "Every project: percent, plans, tokens, agents", tr: "Tüm projeler: yüzde, plan, token, ajan" } },
+  projects: { group: "flow", summary: { en: "Every project: percent, plans, usage, agents", tr: "Tüm projeler: yüzde, plan, kullanım, ajan" } },
   "plan-steps": { group: "flow", summary: { en: "The plan's steps and where the work is", tr: "Planın adımları ve işin nerede olduğu" } },
   "reflect-mod": { group: "flow", summary: { en: "Turns your corrections into CLAUDE.md rules", tr: "Düzeltmelerini CLAUDE.md kuralına çevirir" } },
   "refusal-card": { group: "flow", summary: { en: "Report a false safeguards flag in one press", tr: "Yanlış güvenlik uyarısını tek basışta bildir" } },
@@ -1468,7 +1478,7 @@ async function refreshUpdates($, isAsking) {
     return;
   await update($, updatesAtom$1, () => updates);
   await keepCard($, updatesCard(updates, await $.clock.now().catch(() => Date.now())));
-  if (updates.hasNew && kept?.hasNew !== true)
+  if (updates.hasNew && !updates.isAuto && kept?.hasNew !== true)
     $.ui.toast(hubWords().updateToast, { timeoutMs: TOAST_MS });
 }
 async function setAuto($, isOn) {
@@ -1970,7 +1980,7 @@ function paneMotion() {
   };
 }
 
-const isFirstRun = (view) => !view.isEditing && view.hidden.length === 0 && view.rows.every((row) => row.entry.pane === MODS_PANE);
+const isFirstRun = (view) => !view.isEditing && view.hidden.length === 0 && view.rows.every((row) => row.entry.pane === MODS_PANE || SIDE_PANES.includes(row.entry.pane));
 function firstRun(ui, view) {
   const { Box, Button, Text } = ui;
   if (!isFirstRun(view))
@@ -2095,12 +2105,12 @@ function nowArea(ui, view) {
     return null;
   const running = now.filter((item) => !item.needsYou);
   const waiting = now.filter((item) => item.needsYou);
-  const calm = running.length === 0 ? [h(Text, {
+  const calm = now.length === 0 ? [h(Text, {
     key: "calm",
     dimColor: true
   }, `${words.idleTitle}. ${words.idleLine}`)] : [];
   return [
-    h(Box, {
+    running.length === 0 && waiting.length > 0 ? null : h(Box, {
       key: "now",
       flexDirection: "column",
       rowGap: 1
@@ -2466,13 +2476,13 @@ function targetOf$1(opts) {
   }
   return opts.uiLang === "tr" ? { name: "Turkish", profile: TURKISH } : undefined;
 }
-const wordsOf$3 = (text) => text.slice(0, SAMPLE_CHARS).toLowerCase().match(/\p{L}+/gu) ?? [];
+const wordsOf$2 = (text) => text.slice(0, SAMPLE_CHARS).toLowerCase().match(/\p{L}+/gu) ?? [];
 function shareOf$1(words, profile) {
   const hits = words.filter((word) => profile.words.has(word) || profile.letters?.test(word) === true).length;
   return hits / words.length;
 }
 function needsReminder(opts) {
-  const words = wordsOf$3(opts.text);
+  const words = wordsOf$2(opts.text);
   if (words.length < MIN_WORDS || shareOf$1(words, ENGLISH) < PROSE_SHARE)
     return false;
   return opts.target.profile === undefined || shareOf$1(words, opts.target.profile) < PROSE_SHARE;
@@ -3335,7 +3345,7 @@ const EN$6 = {
   thousands: ",",
   tokUnit: "tok",
   costTurn: ["", " tokens read this turn"],
-  costNone: "No reads this turn",
+  costNone: "No reads counted this turn",
   costSession: (n) => `session ${n}`,
   hubLive: (touched, edited) => edited > 0 ? `${edited} changed this turn` : `${files(touched)} read this turn`,
   hubEditedLast: (n) => `${files(n)} edited last turn`,
@@ -3393,7 +3403,7 @@ const TR$6 = {
   allFiles: "Tüm dosyalar",
   noRepo: "burada sürüm geçmişi (git) yok · olunca değişiklikler görünür",
   find: "Dosya bul",
-  findGo: "git",
+  findGo: "Bul",
   findOpen: "Aç",
   clear: "Temizle",
   selected: "seçili: ",
@@ -3416,7 +3426,7 @@ const TR$6 = {
   thousands: ".",
   tokUnit: "token",
   costTurn: ["Bu turda okunanlar ", " token"],
-  costNone: "Bu turda okuma yok",
+  costNone: "Bu turda sayılan okuma yok",
   costSession: (n) => `oturum ${n}`,
   hubLive: (touched, edited) => edited > 0 ? `bu turda ${edited} dosya değişti` : `bu turda ${touched} dosya okundu`,
   hubEditedLast: (n) => `son turda ${n} dosya değişti`,
@@ -3485,7 +3495,7 @@ function gitLine(git, y, w) {
   const nameRoom = w - 2 * PAD$4 - ICON_INDENT - statusW - measure$3(moves, ROW, true) - GAP;
   const name = fitMiddle(git.branch, Math.max(40, nameRoom), { size: ROW, isBold: true });
   const upRoom = nameRoom - measure$3(name, ROW, true) - 10;
-  const upstream = git.upstream && upRoom > 40 ? `<tspan dx="8" font-size="12" class="lo">${escape$1(fitMiddle(git.upstream, upRoom, { size: 12 }))}</tspan>` : "";
+  const upstream = git.upstream && measure$3(git.upstream, 12) <= upRoom ? `<tspan dx="8" font-size="12" class="lo">${escape$1(git.upstream)}</tspan>` : "";
   const branch = `<text x="${PAD$4 + ICON_INDENT}" y="${y}" font-size="${ROW}"><tspan font-weight="560" class="hi">${escape$1(name)}</tspan>${git.ahead ? `<tspan font-weight="650" class="mid"> ↑${git.ahead}</tspan>` : ""}${git.behind ? `<tspan font-weight="650" class="f-warn"> ↓${git.behind}</tspan>` : ""}${upstream}</text>`;
   const right = `<text x="${w - PAD$4}" y="${y}" text-anchor="end" font-size="${ROW}">${spans(status, statusW + 4, ROW)}</text>`;
   return `${icon$1("branch", { x: PAD$4, y: y - ICON_LIFT, size: ICON$2 })}${branch}${right}`;
@@ -4154,7 +4164,7 @@ function caretOf(r, unicode) {
     return (r.open ? "▾" : "▸") + " ";
   return (r.open ? CHEVRON_OPEN : CHEVRON_CLOSED) + " ";
 }
-function glyphOf$2(ctx, r) {
+function glyphOf$3(ctx, r) {
   const n = r.node;
   if (!ctx.unicode)
     return fileIcon(n, r.open, n.kind === "dir" && n.id === ctx.t.top);
@@ -4179,7 +4189,7 @@ function terminalRow$1(ctx, r) {
   const countsText = dirCounts.map((c) => c.t).join("");
   const cols = Math.max(4, ctx.width - r.depth * 2 - 6 - (meta ? meta.length + 1 : 0) - (cost ? cost.length + 1 : 0) - locText.length - badge.length - countsText.length);
   const caret = caretOf(r, unicode);
-  const glyph = glyphOf$2(ctx, r);
+  const glyph = glyphOf$3(ctx, r);
   const lit = isBright || isDim;
   const left = [
     { t: "  ".repeat(r.depth) },
@@ -4268,6 +4278,7 @@ const BRANCH_ROW = "#branch";
 const NO_TURN$1 = { isRunning: false, hasRun: false, touches: [], sha: "", committed: 0, costs: {} };
 
 const textOf$1 = (entry, lang) => entry[lang === "tr" ? 1 : 0];
+const own = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
 function fill(template, x = "") {
   const named = x.trim();
   return template.replace(/\[([^\]]*)\]/g, (_, part) => named ? part : "").replace(/\{x\}/g, named);
@@ -4540,10 +4551,22 @@ const SHELL = {
 
 const STEPS_SHOWN$2 = 2;
 const NAME_MAX$2 = 40;
-const WRAPPERS = new Set(["sudo", "time", "command", "exec", "nohup", "env", "then", "do", "else", "if", "while", "until", "!"]);
-const SILENT = new Set(["cd", "export", "set", "unset", "source", ".", "for", "done", "fi", "true", "false", ":", "[", "[[", "test", "local", "shift", "wait"]);
+const WRAPPERS = new Set(["sudo", "time", "command", "exec", "nohup", "env", "timeout", "nice", "then", "do", "else", "if", "while", "until", "!"]);
+const NO_VALUES = new Set;
+const WRAPPER_VALUES = {
+  sudo: new Set(["-u", "-g", "-U", "-C", "-h", "-p", "-r", "-t", "-D", "-R", "-T"]),
+  env: new Set(["-u", "-C", "-S", "-P"]),
+  nice: new Set(["-n"]),
+  timeout: new Set(["-s", "-k"]),
+  exec: new Set(["-a"])
+};
+const DURATION = /^\d+(\.\d+)?[smhd]?$/;
+const SILENT = new Set(["cd", "export", "set", "unset", "source", ".", "for", "done", "fi", "true", "false", ":", "[", "[[", "test", "local", "shift", "wait", "break", "continue"]);
 const FILTERS = new Set(["grep", "rg", "sed", "awk", "head", "tail", "sort", "uniq", "wc", "cut", "tr", "tee", "xargs", "jq", "column", "less", "cat"]);
 const FETCHERS = new Set(["npx", "bunx", "uvx", "pipx"]);
+const FETCH_VALUES = new Set(["-p", "--package", "--from"]);
+const XARGS_VALUES = new Set(["-I", "-n", "-P", "-L", "-s", "-d", "-E"]);
+const GIT_VALUES = new Set(["-C", "-c"]);
 const PASS_ON = new Set(["run", "run-script", "exec", "x", "dlx", "-m", "plugin"]);
 const INLINE = new Set(["-c", "-e", "-"]);
 const PROPER = /^(GitHub|Git\b|Docker|Claude|Flutter|JSON|Python|iOS|Mac)/;
@@ -4551,24 +4574,31 @@ const base = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
 const clip$3 = (text) => text.length > NAME_MAX$2 ? `${text.slice(0, NAME_MAX$2 - 1)}…` : text;
 const isFlag = (word) => word.startsWith("-");
 const withoutHeredocs = (command) => command.replace(/\\\n/g, " ").replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2(?=\s|$)/g, "<<");
+const isEscaped = (line, i) => {
+  let count = 0;
+  while (line[i - 1 - count] === "\\")
+    count += 1;
+  return count % 2 === 1;
+};
+const isKept = (line, i) => /[$<>=)]\s*$/.test(line.slice(0, i));
 function isOpenAt(scan, line, i) {
   const ch = line[i] ?? "";
   if (scan.quote !== "") {
-    if (ch === scan.quote && line[i - 1] !== "\\")
+    if (ch === scan.quote && (ch === "'" || !isEscaped(line, i)))
       scan.quote = "";
     return false;
   }
-  if (ch === '"' || ch === "'" || ch === "`")
+  if ((ch === '"' || ch === "'" || ch === "`") && !isEscaped(line, i))
     scan.quote = ch;
   else if (ch === "(" || ch === "{")
-    scan.depth += 1;
+    scan.groups.push(isKept(line, i) || scan.groups.includes(true));
   else if (ch === ")" || ch === "}")
-    scan.depth = Math.max(0, scan.depth - 1);
-  return scan.quote === "" && scan.depth === 0;
+    scan.groups.pop();
+  return scan.quote === "" && !scan.groups.includes(true);
 }
 function stepsOf$1(command) {
   const line = withoutHeredocs(command);
-  const scan = { quote: "", depth: 0 };
+  const scan = { quote: "", groups: [] };
   const steps = [[]];
   let word = "";
   const close = (isStepEnd) => {
@@ -4582,7 +4612,10 @@ function stepsOf$1(command) {
     const two = line.slice(i, i + 2);
     if (!isOpenAt(scan, line, i))
       word += ch;
-    else if (two === "&&" || two === "||") {
+    else if (ch === "\\") {
+      word += two;
+      i += 1;
+    } else if (two === "&&" || two === "||") {
       close(true);
       i += 1;
     } else if (ch === ";" || ch === `
@@ -4598,10 +4631,8 @@ function stepsOf$1(command) {
   close(false);
   return steps.map((pipe) => pipe.filter(Boolean)).filter((pipe) => pipe.length > 0);
 }
-function wordsOf$2(command) {
-  const found = command.match(/(?:\$\([^)]*\)|"(?:\\.|[^"\\])*"|'[^']*'|\S)+/g) ?? [];
-  return found.map((word) => word.replace(/^(['"])([\s\S]*)\1$/, "$2"));
-}
+const rawWordsOf = (command) => command.match(/(?:\$\([^)]*\)|"(?:\\.|[^"\\])*"|'[^']*'|\S)+/g) ?? [];
+const unquote = (word) => word.replace(/^(['"])([\s\S]*)\1$/, "$2");
 function splitRedirects(words) {
   const kept = [];
   let out = "";
@@ -4619,16 +4650,45 @@ function splitRedirects(words) {
   }
   return { kept, out };
 }
-const GLUE = new Set(["", "!", "if", "then", "else", "elif", "do", "while", "until", "time"]);
+const GLUE = new Set(["", "!", "if", "then", "else", "elif", "do", "while", "until"]);
+const ungroup = (word) => {
+  const opened = word.replace(/^[({]+/, "");
+  return /[({]/.test(opened) ? opened : opened.replace(/[)}]+$/, "");
+};
+function dropOptions(words, values) {
+  while (isFlag(words[0] ?? ""))
+    if (values.has(words.shift() ?? ""))
+      words.shift();
+}
+function unwrap(words) {
+  while (words.length > 0 && (WRAPPERS.has(words[0] ?? "") || /^\w+\+?=/.test(words[0] ?? ""))) {
+    const wrapper = words.shift() ?? "";
+    if (wrapper === "command" && /^-[vV]$/.test(words[0] ?? ""))
+      words.splice(0, 1, "which");
+    if (WRAPPERS.has(wrapper))
+      dropOptions(words, own(WRAPPER_VALUES, wrapper) ?? NO_VALUES);
+    if ((wrapper === "timeout" || wrapper === "nice") && DURATION.test(words[0] ?? ""))
+      words.shift();
+  }
+}
+function realOf(name, args) {
+  const rest = [...args];
+  if (base(name) === "git")
+    dropOptions(rest, GIT_VALUES);
+  if (base(name) !== "xargs")
+    return { name, args: rest };
+  dropOptions(rest, XARGS_VALUES);
+  const [run, ...runArgs] = rest;
+  return run === undefined ? { name, args } : { name: run, args: runArgs };
+}
 function callOf(command) {
-  const { kept, out } = splitRedirects(wordsOf$2(command));
-  const words = kept.map((word) => word.replace(/^[({]+/, ""));
+  const { kept, out } = splitRedirects(rawWordsOf(command));
+  const words = kept.map((word) => unquote(ungroup(word)));
   while (words.length > 0 && GLUE.has(words[0] ?? ""))
     words.shift();
-  while (words.length > 0 && (WRAPPERS.has(words[0] ?? "") || /^\w+\+?=/.test(words[0] ?? "")))
-    words.shift();
+  unwrap(words);
   const [first, ...args] = words;
-  return first === undefined || first.startsWith("#") ? null : { name: first, args, out };
+  return first === undefined || first.startsWith("#") ? null : { ...realOf(first, args), out: unquote(ungroup(out)) };
 }
 const namedOf$1 = (kind, args) => {
   const plain = args.filter((arg) => !isFlag(arg) && !/^\d+$/.test(arg));
@@ -4645,7 +4705,7 @@ function familySay(family, args, lang) {
   const words = args.filter((arg) => !isFlag(arg) || arg === "-m");
   const at = words.findIndex((word) => !PASS_ON.has(word));
   const sub = words[at] ?? words[0] ?? "";
-  const entry = family.sub[sub] ?? family.sub[words[0] ?? ""] ?? family.rest;
+  const entry = own(family.sub, sub) ?? own(family.sub, words[0] ?? "") ?? family.rest;
   return say(entry, lang, entry === family.rest ? clip$3(sub) : namedOf$1(entry[2], words.slice(at + 1)));
 }
 function specialSay(call, lang) {
@@ -4681,14 +4741,16 @@ function specialSay(call, lang) {
 }
 function scriptSay(call, lang) {
   const first = call.args[0] ?? "";
-  const isRunner = COMMANDS$1[call.name] === SCRIPT;
+  const isRunner = own(COMMANDS$1, call.name) === SCRIPT;
   if (isRunner && (call.args.length === 0 || INLINE.has(first) || first === "<<"))
     return say(SHELL.inlineScript, lang);
   if (isRunner && first === "-m")
     return callSay({ ...call, name: call.args[1] ?? "", args: call.args.slice(2) }, lang);
   if (FETCHERS.has(call.name)) {
-    const tool = call.args.find((arg) => !isFlag(arg)) ?? "";
-    const known = callSay({ name: tool, args: call.args.slice(call.args.indexOf(tool) + 1), out: "" }, lang);
+    const rest = [...call.args];
+    dropOptions(rest, FETCH_VALUES);
+    const [tool = "", ...args] = rest;
+    const known = callSay({ name: tool, args, out: "" }, lang);
     return known === say(SHELL.unknown, lang, clip$3(base(tool))) ? say(SHELL.fetchedTool, lang, clip$3(tool)) : known;
   }
   return null;
@@ -4700,23 +4762,24 @@ function callSay(call, lang) {
   const special = specialSay({ ...call, name }, lang) ?? scriptSay({ ...call, name }, lang);
   if (special !== null)
     return special;
-  const family = FAMILIES[name];
+  const family = own(FAMILIES, name);
   if (family !== undefined)
     return familySay(family, call.args, lang);
-  const entry = COMMANDS$1[name];
+  const entry = own(COMMANDS$1, name);
   if (entry !== undefined)
     return say(entry, lang, entry === SERVICE ? name : namedOf$1(entry[2], call.args));
   if (call.name.includes("/"))
     return say(SHELL.ownScript, lang, clip$3([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
-  return say(SHELL.unknown, lang, clip$3(name));
+  return name.startsWith("$") ? say(SHELL.any, lang) : say(SHELL.unknown, lang, clip$3(name));
 }
 function leadOf(pipe) {
   const calls = pipe.map(callOf).filter((call) => call !== null);
-  return calls.find((call) => !FILTERS.has(base(call.name)) && !SILENT.has(base(call.name))) ?? calls[0] ?? null;
+  return calls.find((call) => !FILTERS.has(base(call.name)) && !SILENT.has(base(call.name)) && !(calls.length > 1 && isWait(call))) ?? calls[0] ?? null;
 }
 const WAITS = new Set(["sleep"]);
 const MARKERS = new Set(["echo", "printf"]);
 const isWait = (call) => WAITS.has(base(call.name)) || MARKERS.has(base(call.name)) && call.out === "";
+const isSilent = (call) => SILENT.has(base(call.name));
 function leadsOf(command) {
   const leads = stepsOf$1(command).map((pipe) => leadOf(pipe)).filter((call) => call !== null);
   const hasWork = leads.some((call) => !isWait(call) && !SILENT.has(base(call.name)));
@@ -4796,6 +4859,7 @@ const TOOL_KIND = {
   TaskUpdate: "plan",
   TaskList: "plan",
   TaskGet: "plan",
+  update_plan: "plan",
   EnterPlanMode: "plan",
   ExitPlanMode: "plan",
   AskUserQuestion: "ask",
@@ -4808,7 +4872,8 @@ const GIT_LOOKS = new Set(["status", "log", "diff", "show", "branch", "ls-files"
 const INSTALLERS = new Set(["npm", "pnpm", "yarn", "bun", "pip", "pip3", "brew", "cargo", "gem", "apt", "apt-get", "flutter", "dart"]);
 const INSTALL_VERBS = new Set(["install", "add", "i", "ci", "get", "upgrade"]);
 const CHECK_WORD = /^(tests?|check|validate|lint|tsc|jest|vitest|pytest|typecheck|analyze)$/;
-const WEIGHT = ["wait", "read", "search", "run", "web", "test", "install", "github", "save", "delete"];
+const WEIGHT = ["wait", "read", "search", "run", "edit", "web", "test", "install", "github", "save", "delete"];
+const WRITERS = new Set(["echo", "printf", "cat"]);
 const last = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
 function commandKind(call) {
   const name = last(call.name);
@@ -4817,22 +4882,29 @@ function commandKind(call) {
     return "wait";
   if (name === "gh")
     return "github";
+  if (name === "git" && verb === "branch" && call.args.some((arg) => arg === "--delete" || /^-[a-zA-Z]*[dD]/.test(arg)))
+    return "delete";
   if (name === "git")
     return GIT_LOOKS.has(verb) ? "read" : "save";
   if (name === "rm" || name === "rmdir" || name === "find" && call.args.includes("-delete"))
     return "delete";
   if (name === "curl" || name === "wget")
     return "web";
-  if ([name, ...call.args].some((word) => CHECK_WORD.test(last(word))))
-    return "test";
-  if (INSTALLERS.has(name) && call.args.some((arg) => INSTALL_VERBS.has(arg)))
-    return "install";
+  if (WRITERS.has(name) && call.out !== "" || name === "sed" && call.args.some((arg) => arg.startsWith("-i") || arg === "--in-place"))
+    return "edit";
   if (SEARCHES.has(name))
     return "search";
-  return LOOKS.has(name) ? "read" : "run";
+  if (LOOKS.has(name) || name === "sed")
+    return "read";
+  if ([name, ...call.args].some((word) => CHECK_WORD.test(last(word))))
+    return "test";
+  return INSTALLERS.has(name) && call.args.some((arg) => INSTALL_VERBS.has(arg)) ? "install" : "run";
 }
 function shellKind(command) {
-  const kinds = leadsOf(command).map(commandKind);
+  const leads = leadsOf(command);
+  const kinds = leads.filter((call) => !isSilent(call)).map(commandKind);
+  if (kinds.length === 0)
+    return leads.length > 0 ? "read" : "run";
   return kinds.reduce((top, kind) => WEIGHT.indexOf(kind) > WEIGHT.indexOf(top) ? kind : top, kinds[0] ?? "run");
 }
 function serviceKind(tool) {
@@ -4847,9 +4919,12 @@ const fieldOf = (input, name) => {
 function kindOf$2(tool, input) {
   if (tool === "Bash" || tool === "PowerShell")
     return shellKind(fieldOf(input, "command"));
+  const reached = tool.startsWith("mcp__") ? own(TOOL_KIND, tool.split("__").slice(2).join("__")) : undefined;
+  if (reached !== undefined)
+    return reached;
   if (tool.startsWith("mcp__"))
     return serviceKind(tool);
-  return TOOL_KIND[tool] ?? "service";
+  return own(TOOL_KIND, tool) ?? "service";
 }
 const PURPOSE_MAX = 96;
 function purposeOf(input) {
@@ -4976,8 +5051,8 @@ const EN$5 = {
   working: "worked",
   writing: "wrote"
 };
-const EN_LEAD = /(^|, then |\bor |\band )([A-Za-z]+ing)\b/g;
-const TR_VERB = /[\p{L}]+yor(?![\p{L}])/gu;
+const EN_LEAD = /(^|, then |\bor |\band )([A-Za-z]+ing)(?=$|[\s,)])/g;
+const TR_VERB = /(?<![\p{L}\p{N}._/-])[\p{L}]+yor(?=$|[\s,)])/gu;
 const NAMED = /(“[^”]*”|"[^"]*"|: .*?(?=, then |, sonra |$))/;
 const withCase = (word, past) => word[0] === word[0]?.toUpperCase() ? past[0]?.toUpperCase() + past.slice(1) : past;
 function pastOfPart(text, lang) {
@@ -5035,6 +5110,7 @@ const TOOLS = {
   KillShell: STOP,
   TaskStop: STOP,
   Artifact: [["Publishing a page you can open", "Açabileceğin bir sayfa yayımlıyor"]],
+  SendUserFile: [["Sending you a file", "Sana bir dosya gönderiyor"]],
   ScheduleWakeup: TIMER,
   CronCreate: TIMER,
   EnterWorktree: [["Making a separate copy of the project to work in", "Çalışmak için projenin ayrı bir kopyasını açıyor"]]
@@ -5048,6 +5124,7 @@ const SERVERS = [
   [/\brea\b/i, ["Taking an app apart to see how it works", "Bir uygulamanın içini açıp nasıl çalıştığına bakıyor"]],
   [/simulator/i, ["Using the iPhone simulator", "iPhone simülatörünü kullanıyor"]],
   [/terminal/i, ["Looking at your terminal", "Terminaline bakıyor"]],
+  [/ccd_(session|sidebar|window)/i, ["Working with your chats", "Sohbetlerinle çalışıyor"]],
   [/ccd_|savvy|modz|skins|transceiver/i, ["Updating what the app shows you", "Uygulamanın sana gösterdiklerini güncelliyor"]]
 ];
 const BROWSER_ACTS = [
@@ -5104,6 +5181,8 @@ function aimedSay(aim, server, lang) {
 function serviceSay(tool, fields, lang) {
   const [, server = "", ...rest] = tool.split("__");
   const name = rest.join(" ");
+  if (own(TOOLS, rest.join("__")) !== undefined)
+    return plainCall(rest.join("__"), fields, lang);
   const known = SERVERS.find(([pattern]) => pattern.test(server))?.[1];
   const aim = aimOf(fields);
   const act = BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1];
@@ -5124,7 +5203,7 @@ function plainCall(tool, input, lang) {
   }
   if (tool.startsWith("mcp__"))
     return serviceSay(tool, fields, lang);
-  const known = TOOLS[tool];
+  const known = own(TOOLS, tool);
   if (known === undefined)
     return fill(textOf$1(OTHER.tool, lang), clip$2(tool));
   const [entry, field, as] = known;
@@ -5780,7 +5859,7 @@ const en = {
   stripUsed: (n) => `${n}% used`,
   stripHelpers: (n) => `${plural$4(n, "helper agent", "helper agents")} working`,
   andMore: (first, n) => `${first} and ${plural$4(n, "more task", "more tasks")}`,
-  stripPanel: "modz",
+  stripPanel: "Open panel",
   stripTeamPress: "Team messages",
   stripDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   stripResting: { sleeping: "asleep", working: "working", happy: "pleased", worried: "uneasy" },
@@ -5965,7 +6044,7 @@ const ru = {
   stripUsed: (n) => `использовано ${n}%`,
   stripHelpers: (n) => `помощников за работой: ${n}`,
   andMore: (first, n) => `${first} и ещё задач: ${n}`,
-  stripPanel: "modz",
+  stripPanel: "Открыть панель",
   stripTeamPress: "Сообщения команды",
   stripDays: ["вс", "пн", "вт", "ср", "чт", "пт", "сб"],
   stripResting: { sleeping: "спит", working: "работает", happy: "доволен", worried: "встревожен" },
@@ -6169,7 +6248,7 @@ const tr = {
   stripUsed: (n) => `%${n} kullanıldı`,
   stripHelpers: (n) => `${n} yardımcı ajan çalışıyor`,
   andMore: (first, n) => `${first} ve ${n} iş daha`,
-  stripPanel: "modz",
+  stripPanel: "Paneli aç",
   stripTeamPress: "Ekip mesajları",
   stripDays: ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"],
   stripResting: { sleeping: "uyuyor", working: "çalışıyor", happy: "keyifli", worried: "tedirgin" },
@@ -6277,7 +6356,7 @@ const MINUTE_S = 60;
 const HOUR_S = 3600;
 const fixed = (n, digits) => n.toFixed(digits).replace(".", t().decimal);
 const fmtTokens = (n) => {
-  if (n >= MEGA)
+  if (n >= MEGA || Math.round(n / KILO) >= KILO)
     return `${fixed(n / MEGA, 1)}M`;
   if (n >= KILO)
     return `${Math.round(n / KILO)}k`;
@@ -6668,9 +6747,11 @@ const rateBetween = (track) => {
   return points >= MIN_POINTS && usd >= MIN_USD ? points / usd : null;
 };
 const rateOf = (track) => track ? rateBetween(track) ?? track.carriedRate ?? null : null;
+const WHOLE = 100;
 const shareOf = (costUsd, track) => {
   const rate = rateOf(track);
-  return rate === null ? null : costUsd * rate;
+  const share = rate === null ? null : costUsd * rate;
+  return share === null || share > WHOLE ? null : share;
 };
 const shareNumber = (points) => {
   if (points < TENTH)
@@ -6715,10 +6796,11 @@ const spentOf = (d, crew) => {
   if (whose.length === 0)
     return "";
   const sum = totals(whose, d.at);
-  const share = shareOf(sum.cost, d.limit);
+  const isPricedSum = whose.some((a) => isPriced(a.model));
+  const share = isPricedSum ? shareOf(sum.cost, d.limit) : null;
   const parts = [
     `${s.time.toLocaleLowerCase()} ${fmtTime(sum.time)}`,
-    `${s.cost.toLocaleLowerCase()} ≈${fmtCost(sum.cost)}`,
+    isPricedSum ? `${s.cost.toLocaleLowerCase()} ≈${fmtCost(sum.cost)}` : "",
     `${fmtTokens(sum.tokens)} ${s.tokensWord}`,
     share === null ? "" : s.shareUsed(`≈${s.pct(shareNumber(share))}`)
   ];
@@ -7117,9 +7199,10 @@ const stepsOf = (a) => {
   return `${own.done}/${own.total}${active && a.status === "running" ? " · " + active.title : ""}`;
 };
 const UNNAMED = ["", "inherit"];
+const hasModelName = (a) => !UNNAMED.includes(a.model ?? "");
 const modelLine = (a) => {
   const round = a.round > 1 ? `${t().round} ${a.round}` : "";
-  const model = UNNAMED.includes(a.model ?? "") ? "" : modelName(a.model);
+  const model = hasModelName(a) ? modelName(a.model) : "";
   return [model, effortWord(a.effort), round].filter(Boolean).join(" · ");
 };
 const crabSvg$1 = (opts) => paneSvg(CRAB$1.w, CRAB$1.h, crab(1, 0, opts));
@@ -7137,8 +7220,8 @@ const outcomeSvg = (isOk) => {
   return paneSvg(OUTCOME, OUTCOME, `<path class="${isOk ? "i-m" : "i-danger"} m-draw" d="${path}" pathLength="1" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`);
 };
 const plannedLine = (p) => {
-  const tier = plannedTierOf(p.tier);
-  const parts = [TIER_MODEL[tier] ?? ""];
+  const [model = "", effort] = (TIER_MODEL[plannedTierOf(p.tier)] ?? "").split(" · ");
+  const parts = [model, effort === undefined ? "" : effortWord(effort)];
   if (p.after.length)
     parts.push(t().after(p.after.join(", ")));
   return parts.filter(Boolean).join(" · ");
@@ -7562,7 +7645,7 @@ function tailTree$1(ui, a, o) {
       key: "tail",
       color: "claude"
     }, `● ${s.answering(lookOf$1(a).name)}`);
-  if (a.status !== "failed")
+  if (a.status !== "failed" || isNowShown)
     return null;
   return h(Text, {
     key: "tail",
@@ -7769,7 +7852,7 @@ const metricsLine = (a, facts) => {
 const SIDE_BY_SIDE_PX = 480;
 function metricsTree(ui, a, ctx) {
   const { Text } = ui;
-  const line = metricsLine(a, { limit: ctx.limit, at: ctx.at });
+  const line = [a.outside ? modelLine(a) : "", metricsLine(a, { limit: ctx.limit, at: ctx.at })].filter(Boolean).join(" · ");
   return h(Text, {
     dimColor: true,
     wrap: ctx.isDesktop ? "wrap" : "truncate-end"
@@ -7964,7 +8047,7 @@ const courierSay = (a) => a.status === "done" && findingOf(a.answer) ? sayOf(a) 
 function factsOf(a, at) {
   const s = t();
   const cost = costText$1(a);
-  const model = a.outside ? "" : modelLine(a);
+  const model = a.outside || !hasModelName(a) ? "" : modelLine(a);
   const facts = model ? [[s.modelWord, model]] : [];
   facts.push([s.time.toLocaleLowerCase(), fmtTime(elapsed(a, at))]);
   if (cost)
@@ -7973,7 +8056,11 @@ function factsOf(a, at) {
     facts.push([s.stepsWord, String(a.toolCount)]);
   return facts;
 }
-const metaOf$3 = (a, at) => factsOf(a, at).map((f) => f.join(" ")).join(" · ");
+const metaOf$3 = (a, at) => {
+  const facts = factsOf(a, at);
+  const [first, ...rest] = facts;
+  return (first?.[0] === t().modelWord ? [...rest, first] : facts).map((f) => f.join(" ")).join(" · ");
+};
 function factsTree(ui, a, ctx) {
   const { Box, Text } = ui;
   if (!ctx.isDesktop)
@@ -8090,7 +8177,7 @@ function plannedRow(ui, p, ctx) {
   const { Box, Text } = ui;
   const tier = plannedTierOf(p.tier);
   const trade = tradeOfTask({ type: "", description: p.title });
-  const crab = { source: crabSvg$1({ ...dressOf({ type: `savvy-${tier}`, trade }), isDim: true }), alt: `${t().trades[trade]} · ${tier}`, width: CRAB$1.w, height: CRAB$1.h };
+  const crab = { source: crabSvg$1({ ...dressOf({ type: `savvy-${tier}`, trade }), isDim: true }), alt: t().trades[trade], width: CRAB$1.w, height: CRAB$1.h };
   return h(Box, {
     key: `plan-${p.n}`,
     flexDirection: "row",
@@ -8104,9 +8191,9 @@ function plannedRow(ui, p, ctx) {
     minWidth: 0
   }, h(Text, {
     dimColor: true
-  }, `${p.n}. ${p.title}`), h(Text, {
+  }, `${p.n}. ${p.title}`), plannedLine(p) === "" ? null : h(Text, {
     dimColor: true
-  }, [tier, plannedLine(p)].filter(Boolean).join(" · "))));
+  }, plannedLine(p))));
 }
 
 const MIN_W = 240;
@@ -8698,7 +8785,7 @@ function confirmText(ui, pending, opts) {
     onPress: opts.actions.onCancel
   })));
 }
-function glyphOf$1(meta) {
+function glyphOf$2(meta) {
   if (meta.isSafety === true)
     return "◆";
   return meta.isUndone === true ? "○" : "●";
@@ -8711,7 +8798,7 @@ function rowText$1(ui, view, spec) {
   const meta = spec.opts.meta[entry.ref] ?? {};
   const named = titleOf(entry, spec.opts.meta);
   const isUndone = meta.isUndone === true;
-  const glyph = glyphOf$1(meta);
+  const glyph = glyphOf$2(meta);
   const facts = [ago$1(spec.opts.now - entry.at), meta.files ? words$3().files(meta.files) : "", (meta.tools ?? []).join(" ")].filter((part) => part !== "");
   return h(Box, {
     key: `cp-row-${entry.ref}`,
@@ -9000,7 +9087,7 @@ const EN$3 = {
   finishHeadline: (open, total) => `${open} of ${plural$2(total, "step", "steps")} still open`,
   finishNext: (title) => `Next: ${title}`,
   finishContinue: "Continue the plan",
-  finishMarkDone: "Mark plan done",
+  finishMarkDone: "Stop tracking this plan",
   finishNotNow: "Not now",
   continuePrompt: (title) => `Continue the plan with the next open step: ${title}. Keep the task list current as you go.`,
   stepHead: (at, of) => `Step ${at} of ${of} under way`,
@@ -9015,7 +9102,7 @@ const EN$3 = {
   from: (source) => `Source: ${source}`
 };
 const TR$3 = {
-  units: { second: "sn", minute: "dk", hour: "sa" },
+  units: { second: " sn", minute: " dk", hour: " sa" },
   left: (duration) => `tahmini kalan süre ~${duration}`,
   headline: (done, total) => `${done}/${total} adım`,
   drawnCount: (done, total) => done === total ? `${total} adımın hepsi bitti` : `${done}/${total} adım bitti`,
@@ -9046,7 +9133,7 @@ const TR$3 = {
   finishHeadline: (open, total) => `${open}/${total} adım hâlâ açık`,
   finishNext: (title) => `Sıradaki: ${title}`,
   finishContinue: "Plana devam et",
-  finishMarkDone: "Planı bitti say",
+  finishMarkDone: "Planı takipten çıkar",
   finishNotNow: "Şimdi değil",
   continuePrompt: (title) => `Plana sıradaki açık adımla devam et: ${title}. Görev listesini ilerledikçe güncel tut.`,
   stepHead: (at, of) => `Adım ${at}/${of} sürüyor`,
@@ -11227,7 +11314,7 @@ const pick = (table) => table[current];
 
 const SHORT = {
   en: { five_hour: "5h", seven_day: "week", spend_limit: "spend", context: "memory" },
-  tr: { five_hour: "5s", seven_day: "hafta", spend_limit: "harcama", context: "hafıza" }
+  tr: { five_hour: "5sa", seven_day: "hafta", spend_limit: "harcama", context: "hafıza" }
 };
 const LONG = {
   en: { five_hour: "5-hour allowance", seven_day: "weekly allowance", spend_limit: "spend limit", context: "chat memory" },
@@ -11261,6 +11348,7 @@ const EN$1 = {
   commandDescription: 'Show or hide the usage line above your message box; "/hud full" opens the details; "/hud band auto|always|alerts" picks when it shows',
   bandSet: (mode) => `Usage line: ${mode}${mode === "auto" ? " (only warnings in the desktop app, which shows your allowances itself; the full line in the terminal)" : ""}.`,
   bandUsage: "Write one of: /hud band auto | always | alerts",
+  hudUsage: "Write one of: /hud (show or hide the line) | /hud full | /hud band auto | always | alerts",
   timeToCompact: "worth summarizing now",
   readings: (count) => plural(count, "reading", "readings"),
   sessionAt: (cost) => `session ${cost}`,
@@ -11315,6 +11403,7 @@ const TR$1 = {
   commandDescription: 'Mesaj kutusunun üstündeki kullanım satırını aç/kapat; "/hud full" ayrıntıları açar; "/hud band auto|always|alerts" ne zaman görüneceğini seçer',
   bandSet: (mode) => `Kullanım satırı: ${mode}${mode === "auto" ? " (masaüstü uygulamasında yalnızca uyarılar, kullanım haklarını uygulama zaten gösteriyor; terminalde tam satır)" : ""}.`,
   bandUsage: "Şunlardan biri: /hud band auto | always | alerts",
+  hudUsage: "Şunlardan biri: /hud (satırı göster ya da gizle) | /hud full | /hud band auto | always | alerts",
   timeToCompact: "özetlemek iyi olur",
   readings: (count) => `${count} ölçüm`,
   sessionAt: (cost) => `oturum ${cost}`,
@@ -11340,7 +11429,7 @@ const TR$1 = {
   compactedFrom: (spec) => `Özetlendi: ${spec.before} → ${spec.after}`,
   estimate: (used, total) => `~${used} / ${total}`,
   fullAt: (time) => `~${time} civarında dolar`,
-  fullAtShort: (time) => `~dolar ${time}`,
+  fullAtShort: (time) => `~dolu ${time}`,
   turnsLeft: (count) => `~${count} tur kaldı`,
   turnsShort: (count) => `~${count} tur`,
   lastTurns: (count) => `son ${count} tur`,
@@ -11405,11 +11494,12 @@ const RESET_MARK = "↻";
 const resetText = (reset) => `${RESET_MARK} ${reset}`;
 const costText = (usd) => `≈$${decimal(usd, 2)}`;
 function compact(count) {
-  if (count >= BILLION)
+  const tenths = (unit) => Math.round(count / unit * 10) / 10;
+  if (tenths(MILLION) >= THOUSAND)
     return `${short(count / BILLION)}${units().billion}`;
-  if (count >= MILLION)
+  if (tenths(THOUSAND) >= THOUSAND)
     return `${short(count / MILLION)}M`;
-  if (count >= THOUSAND)
+  if (Math.round(count) >= THOUSAND)
     return `${short(count / THOUSAND)}k`;
   return String(Math.round(count));
 }
@@ -11840,7 +11930,7 @@ const USED_GLYPHS = ["█", "▓", "▒", "░"];
 const OTHER_GLYPH = "░";
 const FREE_GLYPH = "─";
 const RESERVE_GLYPH = "┄";
-function glyphOf(segment, rank) {
+function glyphOf$1(segment, rank) {
   if (segment.kind === "free")
     return FREE_GLYPH;
   if (segment.kind === "reserve")
@@ -11863,7 +11953,7 @@ function terminalBar(ui, view, columns) {
   return h(Box, {
     flexDirection: "row"
   }, view.segments.map((segment, rank) => {
-    const glyphs = glyphOf(segment, rank).repeat(cells[rank] ?? 0);
+    const glyphs = glyphOf$1(segment, rank).repeat(cells[rank] ?? 0);
     return isAccent(segment) ? h(Text, {
       key: `bar-${rank}`
     }, glyphs) : h(Text, {
@@ -11873,7 +11963,7 @@ function terminalBar(ui, view, columns) {
   }));
 }
 function legendLines(view) {
-  const entries = view.segments.map((segment, rank) => ({ segment, text: `${glyphOf(segment, rank)} ${segment.label} ${compact(segment.tokens)}` }));
+  const entries = view.segments.map((segment, rank) => ({ segment, text: `${glyphOf$1(segment, rank)} ${segment.label} ${compact(segment.tokens)}` }));
   const isFilled = (segment) => segment.kind === "used" || segment.kind === "other";
   return [entries.filter((entry) => isFilled(entry.segment)), entries.filter((entry) => !isFilled(entry.segment))].map((group) => group.map((entry) => entry.text).join(" · ")).filter((line) => line !== "");
 }
@@ -12517,6 +12607,7 @@ async function pageTree($, e, o) {
 const FILES_MAX = 4;
 const RESULT_MAX = 110;
 const FILE_WORD = /(?:~|\.{1,2})?\/?[\w@.-]+(?:\/[\w@.-]+)*\.(?:tsx?|jsx?|mjs|cjs|json|md|py|sh|html|css|ya?ml|toml|swift|dart|cs|go|rs|txt|svg|png)\b/g;
+const WEB_ADDRESS = /\b[a-z][\w+.-]*:\/\/\S+/gi;
 const LEADING_CD = /^\s*cd\s+("([^"]+)"|'([^']+)'|(\/\S+))/;
 const fieldsOf = (value) => typeof value === "object" && value !== null ? value : {};
 function folderOf(command) {
@@ -12529,7 +12620,7 @@ function commandFiles(input) {
   if (typeof command !== "string")
     return [];
   const folder = folderOf(command);
-  const files = (command.match(FILE_WORD) ?? []).flatMap((word) => {
+  const files = (command.replace(WEB_ADDRESS, " ").match(FILE_WORD) ?? []).flatMap((word) => {
     const path = word.startsWith("/") ? word : folder === undefined || word.startsWith("~") ? undefined : `${folder}/${word.replace(/^\.\//, "")}`;
     return path === undefined ? [] : [{ name: path.split("/").at(-1) ?? path, path }];
   });
@@ -12675,9 +12766,9 @@ function toPic(part) {
 const ICON = 16;
 const PAINT = { done: "mid", live: "edit", failed: "danger", stopped: "lo" };
 const CELLS = { cell: 2, pitch: 2 };
-const glyphAt = (kind, state, x, y) => pixelGlyph(KIND_ICON[kind], { x, y, box: ICON, ...CELLS, className: `f-${PAINT[state]}` });
+const glyphOf = (kind, state) => pixelGlyph(KIND_ICON[kind], { x: 0, y: 0, box: ICON, ...CELLS, className: `f-${PAINT[state]}` });
 function kindPic(kind, state) {
-  const body = glyphAt(kind, state, 0, 0);
+  const body = glyphOf(kind, state);
   return toPic({ body, width: ICON, height: ICON, alt: kindWord(kind, lang$1()) });
 }
 
@@ -13249,7 +13340,7 @@ function footerHooks(on) {
       return next(e);
     const onPress = () => showHub(swapOf($)).catch((cause) => $.ui.log(`modz: the footer's panel button failed: ${String(cause)}`, { to: "debug" }));
     return pinned(e, footerTree($.ui.resolve(e), { modes: e.props.modes, onPress }));
-  });
+  }).catch(($, e, next) => next(e));
 }
 const register = (on, options) => {
   startHooks(on, options);

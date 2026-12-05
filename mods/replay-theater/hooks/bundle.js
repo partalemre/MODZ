@@ -22,9 +22,16 @@ function lcsTable(a, b) {
   }
   return dp;
 }
-function diffLines(oldText, newText, around = 1) {
-  const a = splitLines(oldText);
-  const b = splitLines(newText);
+function sharedEnds(a, b) {
+  let head = 0;
+  while (head < a.length && head < b.length && a[head] === b[head])
+    head++;
+  let tail = 0;
+  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail])
+    tail++;
+  return { head, tail };
+}
+function middleDiff(a, b) {
   if (a.length > MAX_LCS_LINES || b.length > MAX_LCS_LINES) {
     return [...a.map((t) => ({ op: "-", t })), ...b.map((t) => ({ op: "+", t }))];
   }
@@ -46,6 +53,18 @@ function diffLines(oldText, newText, around = 1) {
     out.push({ op: "-", t: a[i++] });
   while (j < b.length)
     out.push({ op: "+", t: b[j++] });
+  return out;
+}
+function diffLines(oldText, newText, around = 1) {
+  const a = splitLines(oldText);
+  const b = splitLines(newText);
+  const { head, tail } = sharedEnds(a, b);
+  const same = (t) => ({ op: " ", t });
+  const out = [
+    ...a.slice(0, head).map(same),
+    ...middleDiff(a.slice(head, a.length - tail), b.slice(head, b.length - tail)),
+    ...a.slice(a.length - tail).map(same)
+  ];
   return withSpans(trimContext(out, around));
 }
 const isChange = (line) => line !== undefined && line.op !== " ";
@@ -130,7 +149,7 @@ const pick = (table) => table[current];
 const upper = (text) => text.toLocaleUpperCase(current);
 
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const EN = {
+const EN$1 = {
   title: "Replay",
   command: 'Replay: step through the file edits of the last turn; "turns" or "sessions" to go back further',
   commandCount: (n) => `Replay: ${count(n, "edit", "edits")}`,
@@ -144,7 +163,7 @@ const EN = {
   finish: "Finish",
   close: "Close",
   unknownFile: "(unknown file)",
-  replaceAll: "replace all",
+  replaceAll: "replaced everywhere",
   editOf: (k, total) => `edit ${k}/${total}`,
   newFile: "new file",
   rewrite: "rewrite",
@@ -203,7 +222,7 @@ const EN = {
   explainAsk: "Say what each file change does in one English sentence of at most 10 words.",
   explainForm: 'Write only "<number>: <explanation>" lines and nothing else.'
 };
-const TR = {
+const TR$1 = {
   title: "Tekrar",
   command: 'Tekrar: son turdaki dosya düzenlemelerini adım adım izle; daha gerisi için "turns" ya da "sessions"',
   commandCount: (n) => `Tekrar: ${n} düzenleme`,
@@ -217,7 +236,7 @@ const TR = {
   finish: "Bitir",
   close: "Kapat",
   unknownFile: "(bilinmeyen dosya)",
-  replaceAll: "tümünü değiştir",
+  replaceAll: "her yerde değiştirildi",
   editOf: (k, total) => `düzenleme ${k}/${total}`,
   newFile: "yeni dosya",
   rewrite: "yeniden yazım",
@@ -228,7 +247,7 @@ const TR = {
   diffAlt: "Değişiklik: silinen ve eklenen satırlar",
   editsAndFiles: (edits, files) => `${edits} düzenleme · ${files} dosya`,
   hubLastTurn: (facts) => `son tur: ${facts}`,
-  byCommands: (n) => `Bu turda ${n} komut dosyaları değiştirmiş olabilir; bu değişiklikler tekrar oynatılamaz.`,
+  byCommands: (n) => `Bu turda çalışan ${n} komut dosyalarda değişiklik yapmış olabilir; bu değişiklikler tekrar oynatılamaz.`,
   explaining: "açıklanıyor",
   planStep: (index, total) => `Plan adımı ${index}/${total}`,
   projectRoot: "proje ana klasörü",
@@ -276,7 +295,7 @@ const TR = {
   explainAsk: "Her dosya değişikliğinin ne işe yaradığını Türkçe, en fazla 10 kelimelik tek bir cümleyle yaz.",
   explainForm: 'Yalnızca "<numara>: <açıklama>" satırları yaz, başka hiçbir şey yazma.'
 };
-const words = () => pick({ en: EN, tr: TR });
+const words = () => pick({ en: EN$1, tr: TR$1 });
 
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 function relPath(cwd, path) {
@@ -548,12 +567,14 @@ const INTERRUPTED = "[Request interrupted";
 const newReader = (agent) => ({ agent, wanted: new Set, lastAt: "", skipped: 0 });
 const isFields = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 const textOf$1 = (value) => typeof value === "string" ? value : "";
+const ENGINE_TEXT = /^<(command-|local-command|system-reminder|bash-|task-notification|user-prompt-submit-hook)/;
+const WRAPPED = /^<([a-z][\w-]*)\b[^>]*>[\s\S]*<\/\1>$/;
 function promptText(raw) {
   const text = raw.trim();
   const command = text.match(COMMAND);
   if (command !== null)
     return [command[1], text.match(COMMAND_ARGS)?.[1] ?? ""].join(" ").trim();
-  if (text.startsWith("<") || text.startsWith(INTERRUPTED))
+  if (ENGINE_TEXT.test(text) || WRAPPED.test(text) || text.startsWith(INTERRUPTED))
     return "";
   return text;
 }
@@ -1127,6 +1148,7 @@ function withHome(ui, tree, onHome) {
 }
 
 const textOf = (entry, lang) => entry[lang === "tr" ? 1 : 0];
+const own = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
 function fill(template, x = "") {
   const named = x.trim();
   return template.replace(/\[([^\]]*)\]/g, (_, part) => named ? part : "").replace(/\{x\}/g, named);
@@ -1399,10 +1421,22 @@ const SHELL = {
 
 const STEPS_SHOWN = 2;
 const NAME_MAX$1 = 40;
-const WRAPPERS = new Set(["sudo", "time", "command", "exec", "nohup", "env", "then", "do", "else", "if", "while", "until", "!"]);
-const SILENT = new Set(["cd", "export", "set", "unset", "source", ".", "for", "done", "fi", "true", "false", ":", "[", "[[", "test", "local", "shift", "wait"]);
+const WRAPPERS = new Set(["sudo", "time", "command", "exec", "nohup", "env", "timeout", "nice", "then", "do", "else", "if", "while", "until", "!"]);
+const NO_VALUES = new Set;
+const WRAPPER_VALUES = {
+  sudo: new Set(["-u", "-g", "-U", "-C", "-h", "-p", "-r", "-t", "-D", "-R", "-T"]),
+  env: new Set(["-u", "-C", "-S", "-P"]),
+  nice: new Set(["-n"]),
+  timeout: new Set(["-s", "-k"]),
+  exec: new Set(["-a"])
+};
+const DURATION = /^\d+(\.\d+)?[smhd]?$/;
+const SILENT = new Set(["cd", "export", "set", "unset", "source", ".", "for", "done", "fi", "true", "false", ":", "[", "[[", "test", "local", "shift", "wait", "break", "continue"]);
 const FILTERS = new Set(["grep", "rg", "sed", "awk", "head", "tail", "sort", "uniq", "wc", "cut", "tr", "tee", "xargs", "jq", "column", "less", "cat"]);
 const FETCHERS = new Set(["npx", "bunx", "uvx", "pipx"]);
+const FETCH_VALUES = new Set(["-p", "--package", "--from"]);
+const XARGS_VALUES = new Set(["-I", "-n", "-P", "-L", "-s", "-d", "-E"]);
+const GIT_VALUES = new Set(["-C", "-c"]);
 const PASS_ON = new Set(["run", "run-script", "exec", "x", "dlx", "-m", "plugin"]);
 const INLINE = new Set(["-c", "-e", "-"]);
 const PROPER = /^(GitHub|Git\b|Docker|Claude|Flutter|JSON|Python|iOS|Mac)/;
@@ -1410,24 +1444,31 @@ const base = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
 const clip$1 = (text) => text.length > NAME_MAX$1 ? `${text.slice(0, NAME_MAX$1 - 1)}…` : text;
 const isFlag = (word) => word.startsWith("-");
 const withoutHeredocs = (command) => command.replace(/\\\n/g, " ").replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2(?=\s|$)/g, "<<");
+const isEscaped = (line, i) => {
+  let count = 0;
+  while (line[i - 1 - count] === "\\")
+    count += 1;
+  return count % 2 === 1;
+};
+const isKept = (line, i) => /[$<>=)]\s*$/.test(line.slice(0, i));
 function isOpenAt(scan, line, i) {
   const ch = line[i] ?? "";
   if (scan.quote !== "") {
-    if (ch === scan.quote && line[i - 1] !== "\\")
+    if (ch === scan.quote && (ch === "'" || !isEscaped(line, i)))
       scan.quote = "";
     return false;
   }
-  if (ch === '"' || ch === "'" || ch === "`")
+  if ((ch === '"' || ch === "'" || ch === "`") && !isEscaped(line, i))
     scan.quote = ch;
   else if (ch === "(" || ch === "{")
-    scan.depth += 1;
+    scan.groups.push(isKept(line, i) || scan.groups.includes(true));
   else if (ch === ")" || ch === "}")
-    scan.depth = Math.max(0, scan.depth - 1);
-  return scan.quote === "" && scan.depth === 0;
+    scan.groups.pop();
+  return scan.quote === "" && !scan.groups.includes(true);
 }
 function stepsOf(command) {
   const line = withoutHeredocs(command);
-  const scan = { quote: "", depth: 0 };
+  const scan = { quote: "", groups: [] };
   const steps = [[]];
   let word = "";
   const close = (isStepEnd) => {
@@ -1441,7 +1482,10 @@ function stepsOf(command) {
     const two = line.slice(i, i + 2);
     if (!isOpenAt(scan, line, i))
       word += ch;
-    else if (two === "&&" || two === "||") {
+    else if (ch === "\\") {
+      word += two;
+      i += 1;
+    } else if (two === "&&" || two === "||") {
       close(true);
       i += 1;
     } else if (ch === ";" || ch === `
@@ -1457,10 +1501,8 @@ function stepsOf(command) {
   close(false);
   return steps.map((pipe) => pipe.filter(Boolean)).filter((pipe) => pipe.length > 0);
 }
-function wordsOf(command) {
-  const found = command.match(/(?:\$\([^)]*\)|"(?:\\.|[^"\\])*"|'[^']*'|\S)+/g) ?? [];
-  return found.map((word) => word.replace(/^(['"])([\s\S]*)\1$/, "$2"));
-}
+const rawWordsOf = (command) => command.match(/(?:\$\([^)]*\)|"(?:\\.|[^"\\])*"|'[^']*'|\S)+/g) ?? [];
+const unquote = (word) => word.replace(/^(['"])([\s\S]*)\1$/, "$2");
 function splitRedirects(words) {
   const kept = [];
   let out = "";
@@ -1478,16 +1520,45 @@ function splitRedirects(words) {
   }
   return { kept, out };
 }
-const GLUE = new Set(["", "!", "if", "then", "else", "elif", "do", "while", "until", "time"]);
+const GLUE = new Set(["", "!", "if", "then", "else", "elif", "do", "while", "until"]);
+const ungroup = (word) => {
+  const opened = word.replace(/^[({]+/, "");
+  return /[({]/.test(opened) ? opened : opened.replace(/[)}]+$/, "");
+};
+function dropOptions(words, values) {
+  while (isFlag(words[0] ?? ""))
+    if (values.has(words.shift() ?? ""))
+      words.shift();
+}
+function unwrap(words) {
+  while (words.length > 0 && (WRAPPERS.has(words[0] ?? "") || /^\w+\+?=/.test(words[0] ?? ""))) {
+    const wrapper = words.shift() ?? "";
+    if (wrapper === "command" && /^-[vV]$/.test(words[0] ?? ""))
+      words.splice(0, 1, "which");
+    if (WRAPPERS.has(wrapper))
+      dropOptions(words, own(WRAPPER_VALUES, wrapper) ?? NO_VALUES);
+    if ((wrapper === "timeout" || wrapper === "nice") && DURATION.test(words[0] ?? ""))
+      words.shift();
+  }
+}
+function realOf(name, args) {
+  const rest = [...args];
+  if (base(name) === "git")
+    dropOptions(rest, GIT_VALUES);
+  if (base(name) !== "xargs")
+    return { name, args: rest };
+  dropOptions(rest, XARGS_VALUES);
+  const [run, ...runArgs] = rest;
+  return run === undefined ? { name, args } : { name: run, args: runArgs };
+}
 function callOf(command) {
-  const { kept, out } = splitRedirects(wordsOf(command));
-  const words = kept.map((word) => word.replace(/^[({]+/, ""));
+  const { kept, out } = splitRedirects(rawWordsOf(command));
+  const words = kept.map((word) => unquote(ungroup(word)));
   while (words.length > 0 && GLUE.has(words[0] ?? ""))
     words.shift();
-  while (words.length > 0 && (WRAPPERS.has(words[0] ?? "") || /^\w+\+?=/.test(words[0] ?? "")))
-    words.shift();
+  unwrap(words);
   const [first, ...args] = words;
-  return first === undefined || first.startsWith("#") ? null : { name: first, args, out };
+  return first === undefined || first.startsWith("#") ? null : { ...realOf(first, args), out: unquote(ungroup(out)) };
 }
 const namedOf$1 = (kind, args) => {
   const plain = args.filter((arg) => !isFlag(arg) && !/^\d+$/.test(arg));
@@ -1504,7 +1575,7 @@ function familySay(family, args, lang) {
   const words = args.filter((arg) => !isFlag(arg) || arg === "-m");
   const at = words.findIndex((word) => !PASS_ON.has(word));
   const sub = words[at] ?? words[0] ?? "";
-  const entry = family.sub[sub] ?? family.sub[words[0] ?? ""] ?? family.rest;
+  const entry = own(family.sub, sub) ?? own(family.sub, words[0] ?? "") ?? family.rest;
   return say(entry, lang, entry === family.rest ? clip$1(sub) : namedOf$1(entry[2], words.slice(at + 1)));
 }
 function specialSay(call, lang) {
@@ -1540,14 +1611,16 @@ function specialSay(call, lang) {
 }
 function scriptSay(call, lang) {
   const first = call.args[0] ?? "";
-  const isRunner = COMMANDS[call.name] === SCRIPT;
+  const isRunner = own(COMMANDS, call.name) === SCRIPT;
   if (isRunner && (call.args.length === 0 || INLINE.has(first) || first === "<<"))
     return say(SHELL.inlineScript, lang);
   if (isRunner && first === "-m")
     return callSay({ ...call, name: call.args[1] ?? "", args: call.args.slice(2) }, lang);
   if (FETCHERS.has(call.name)) {
-    const tool = call.args.find((arg) => !isFlag(arg)) ?? "";
-    const known = callSay({ name: tool, args: call.args.slice(call.args.indexOf(tool) + 1), out: "" }, lang);
+    const rest = [...call.args];
+    dropOptions(rest, FETCH_VALUES);
+    const [tool = "", ...args] = rest;
+    const known = callSay({ name: tool, args, out: "" }, lang);
     return known === say(SHELL.unknown, lang, clip$1(base(tool))) ? say(SHELL.fetchedTool, lang, clip$1(tool)) : known;
   }
   return null;
@@ -1559,19 +1632,19 @@ function callSay(call, lang) {
   const special = specialSay({ ...call, name }, lang) ?? scriptSay({ ...call, name }, lang);
   if (special !== null)
     return special;
-  const family = FAMILIES[name];
+  const family = own(FAMILIES, name);
   if (family !== undefined)
     return familySay(family, call.args, lang);
-  const entry = COMMANDS[name];
+  const entry = own(COMMANDS, name);
   if (entry !== undefined)
     return say(entry, lang, entry === SERVICE ? name : namedOf$1(entry[2], call.args));
   if (call.name.includes("/"))
     return say(SHELL.ownScript, lang, clip$1([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
-  return say(SHELL.unknown, lang, clip$1(name));
+  return name.startsWith("$") ? say(SHELL.any, lang) : say(SHELL.unknown, lang, clip$1(name));
 }
 function leadOf(pipe) {
   const calls = pipe.map(callOf).filter((call) => call !== null);
-  return calls.find((call) => !FILTERS.has(base(call.name)) && !SILENT.has(base(call.name))) ?? calls[0] ?? null;
+  return calls.find((call) => !FILTERS.has(base(call.name)) && !SILENT.has(base(call.name)) && !(calls.length > 1 && isWait(call))) ?? calls[0] ?? null;
 }
 const WAITS = new Set(["sleep"]);
 const MARKERS = new Set(["echo", "printf"]);
@@ -1591,6 +1664,144 @@ function plainShell(command, lang) {
   const shown = unique.slice(0, STEPS_SHOWN).map((text, i) => i === 0 ? text : lowerFirst(text, lang));
   const more = unique.length - shown.length;
   return shown.join(textOf(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
+}
+
+const TR = {
+  alıyor: "aldı",
+  arıyor: "aradı",
+  ayarlıyor: "ayarladı",
+  açıyor: "açtı",
+  bakıyor: "baktı",
+  bağlanıyor: "bağlandı",
+  başlatıyor: "başlattı",
+  başlıyor: "başladı",
+  bekliyor: "bekledi",
+  birleştiriyor: "birleştirdi",
+  denetliyor: "denetledi",
+  derliyor: "derledi",
+  değiştiriyor: "değiştirdi",
+  durduruyor: "durdurdu",
+  döndürüyor: "döndürdü",
+  düzeltiyor: "düzeltti",
+  düzenliyor: "düzenledi",
+  düşünüyor: "düşündü",
+  ediyor: "etti",
+  getiriyor: "getirdi",
+  geçiyor: "geçti",
+  gönderiyor: "gönderdi",
+  güncelliyor: "güncelledi",
+  inceliyor: "inceledi",
+  indiriyor: "indirdi",
+  işliyor: "işledi",
+  kaldırıyor: "kaldırdı",
+  karşılaştırıyor: "karşılaştırdı",
+  kaydediyor: "kaydetti",
+  kopyalıyor: "kopyaladı",
+  koyuyor: "koydu",
+  kullanıyor: "kullandı",
+  kuruyor: "kurdu",
+  listeliyor: "listeledi",
+  okuyor: "okudu",
+  oluşturuyor: "oluşturdu",
+  paketliyor: "paketledi",
+  sayıyor: "saydı",
+  seçiyor: "seçti",
+  siliyor: "sildi",
+  sorguluyor: "sorguladı",
+  soruyor: "sordu",
+  sunuyor: "sundu",
+  taşıyor: "taşıdı",
+  temizliyor: "temizledi",
+  tıklıyor: "tıkladı",
+  veriyor: "verdi",
+  yapıyor: "yaptı",
+  yayımlıyor: "yayımladı",
+  yazdırıyor: "yazdırdı",
+  yazıyor: "yazdı",
+  yönetiyor: "yönetti",
+  yüklüyor: "yükledi",
+  çalıştırıyor: "çalıştırdı",
+  çalışıyor: "çalıştı",
+  çekiyor: "çekti"
+};
+const EN = {
+  asking: "asked",
+  bringing: "brought",
+  building: "built",
+  changing: "changed",
+  checking: "checked",
+  clearing: "cleared",
+  clicking: "clicked",
+  comparing: "compared",
+  connecting: "connected",
+  copying: "copied",
+  counting: "counted",
+  deleting: "deleted",
+  downloading: "downloaded",
+  driving: "drove",
+  fetching: "fetched",
+  finding: "found",
+  handing: "handed",
+  installing: "installed",
+  joining: "joined",
+  listing: "listed",
+  loading: "loaded",
+  looking: "looked",
+  making: "made",
+  merging: "merged",
+  moving: "moved",
+  naming: "named",
+  opening: "opened",
+  overwriting: "overwrote",
+  packing: "packed",
+  picking: "picked",
+  printing: "printed",
+  processing: "processed",
+  publishing: "published",
+  putting: "put",
+  querying: "queried",
+  reading: "read",
+  removing: "removed",
+  renaming: "renamed",
+  running: "ran",
+  saving: "saved",
+  searching: "searched",
+  sending: "sent",
+  setting: "set",
+  showing: "showed",
+  starting: "started",
+  stopping: "stopped",
+  switching: "switched",
+  taking: "took",
+  thinking: "thought",
+  throwing: "threw",
+  tidying: "tidied",
+  typing: "typed",
+  undoing: "undid",
+  updating: "updated",
+  using: "used",
+  waiting: "waited",
+  working: "worked",
+  writing: "wrote"
+};
+const EN_LEAD = /(^|, then |\bor |\band )([A-Za-z]+ing)(?=$|[\s,)])/g;
+const TR_VERB = /(?<![\p{L}\p{N}._/-])[\p{L}]+yor(?=$|[\s,)])/gu;
+const NAMED = /(“[^”]*”|"[^"]*"|: .*?(?=, then |, sonra |$))/;
+const withCase = (word, past) => word[0] === word[0]?.toUpperCase() ? past[0]?.toUpperCase() + past.slice(1) : past;
+function pastOfPart(text, lang) {
+  if (lang === "tr")
+    return text.replace(TR_VERB, (word) => TR[word.toLocaleLowerCase("tr")] === undefined ? word : withCase(word, TR[word.toLocaleLowerCase("tr")]));
+  return text.replace(EN_LEAD, (all, lead, word) => {
+    const past = EN[word.toLowerCase()];
+    return past === undefined ? all : lead + withCase(word, past);
+  });
+}
+function doneOf(sentence, lang) {
+  const at = sentence.search(NAMED);
+  if (at < 0)
+    return pastOfPart(sentence, lang);
+  const named = NAMED.exec(sentence.slice(at))?.[0] ?? "";
+  return pastOfPart(sentence.slice(0, at), lang) + named + doneOf(sentence.slice(at + named.length), lang);
 }
 
 const NAME_MAX = 48;
@@ -1632,6 +1843,7 @@ const TOOLS = {
   KillShell: STOP,
   TaskStop: STOP,
   Artifact: [["Publishing a page you can open", "Açabileceğin bir sayfa yayımlıyor"]],
+  SendUserFile: [["Sending you a file", "Sana bir dosya gönderiyor"]],
   ScheduleWakeup: TIMER,
   CronCreate: TIMER,
   EnterWorktree: [["Making a separate copy of the project to work in", "Çalışmak için projenin ayrı bir kopyasını açıyor"]]
@@ -1645,6 +1857,7 @@ const SERVERS = [
   [/\brea\b/i, ["Taking an app apart to see how it works", "Bir uygulamanın içini açıp nasıl çalıştığına bakıyor"]],
   [/simulator/i, ["Using the iPhone simulator", "iPhone simülatörünü kullanıyor"]],
   [/terminal/i, ["Looking at your terminal", "Terminaline bakıyor"]],
+  [/ccd_(session|sidebar|window)/i, ["Working with your chats", "Sohbetlerinle çalışıyor"]],
   [/ccd_|savvy|modz|skins|transceiver/i, ["Updating what the app shows you", "Uygulamanın sana gösterdiklerini güncelliyor"]]
 ];
 const BROWSER_ACTS = [
@@ -1701,6 +1914,8 @@ function aimedSay(aim, server, lang) {
 function serviceSay(tool, fields, lang) {
   const [, server = "", ...rest] = tool.split("__");
   const name = rest.join(" ");
+  if (own(TOOLS, rest.join("__")) !== undefined)
+    return plainCall(rest.join("__"), fields, lang);
   const known = SERVERS.find(([pattern]) => pattern.test(server))?.[1];
   const aim = aimOf(fields);
   const act = BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1];
@@ -1721,7 +1936,7 @@ function plainCall(tool, input, lang) {
   }
   if (tool.startsWith("mcp__"))
     return serviceSay(tool, fields, lang);
-  const known = TOOLS[tool];
+  const known = own(TOOLS, tool);
   if (known === undefined)
     return fill(textOf(OTHER.tool, lang), clip(tool));
   const [entry, field, as] = known;
@@ -2016,11 +2231,11 @@ function planPill(model, step, top) {
   const label = `<text x="28" y="${top + 16}" font-size="11.5"><tspan class="hi" font-weight="600">${escape(lead)}</tspan>${title === "" ? "" : `<tspan class="mid"> · ${escape(title)}</tspan>`}</text>`;
   return { svg: `<rect x="0.5" y="${top + 0.5}" width="${width - 1}" height="${PILL_H - 1}" rx="${PILL_H / 2}" fill="var(--track)"/>${flag}${label}`, height: PILL_H + 12 };
 }
-const doingOf = (step) => plainCall(step.tool, { file_path: step.file, notebook_path: step.file }, lang());
+const doingOf = (step) => doneOf(plainCall(step.tool, { file_path: step.file, notebook_path: step.file }, lang()), lang());
 function detailSvg(model) {
   const step = model.steps[model.index];
   const { add, del } = countChanges(step.diff);
-  const meta = [doingOf(step), step.file, step.note, step.tool].filter(Boolean).join(" · ");
+  const meta = [doingOf(step), folderOf(step.file) || words().projectRoot, step.note, step.tool].filter(Boolean).join(" · ");
   const metaLines = wrap(meta, { width: model.width, size: 12, maxLines: 2 });
   const head = [
     `<text x="0" y="22" class="group lo">${escape(words().editNumber(model.index + 1, model.steps.length))}</text>`,
@@ -2170,7 +2385,7 @@ function noteOf$1(shownCount, hidden) {
 }
 function diffSvg(model) {
   const shown = model.lines.slice(0, MAX_DIFF_LINES);
-  const hidden = model.lines.length - shown.length;
+  const hidden = model.lines.slice(MAX_DIFF_LINES).filter((line) => line.op !== "~").length;
   const extra = hidden > 0 || shown.length === 0 ? 1 : 0;
   const boxH = PAD_Y * 2 + (shown.length + extra) * ROW_H;
   const longest = Math.min(LINE_CHARS_MAX, Math.max(0, ...shown.map(charsOf)));
@@ -2441,6 +2656,7 @@ function terminalView(ui, model, site) {
   const shown = windowOf(model.steps.length, model.index);
   const maxDiff = site.isCompact ? Math.max(MIN_DIFF_ROWS, Math.min(MAX_DIFF_LINES, site.maxRows - BAND_CHROME_ROWS)) : MAX_DIFF_LINES;
   const lines = step.diff.slice(0, maxDiff);
+  const hidden = step.diff.slice(maxDiff).filter((line) => line.op !== "~").length;
   const w = words();
   const meta = [doingOf(step), folderOf(step.file) || w.projectRoot, step.note, step.tool].filter(Boolean).join(" · ");
   return h(Box, {
@@ -2465,10 +2681,10 @@ function terminalView(ui, model, site) {
   }, meta)), contextRows(ui, step, model.explain === "pending"), h(Box, {
     key: "rt-diff",
     flexDirection: "column"
-  }, lines.map((line, n) => diffRow(ui, line, `rt-d${n}`)), step.diff.length > maxDiff && h(Text, {
+  }, lines.map((line, n) => diffRow(ui, line, `rt-d${n}`)), hidden > 0 && h(Text, {
     key: "rt-more",
     dimColor: true
-  }, `  ${w.moreLines(step.diff.length - maxDiff)}`), step.diff.length === 0 && h(Text, {
+  }, `  ${w.moreLines(hidden)}`), step.diff.length === 0 && h(Text, {
     key: "rt-empty",
     dimColor: true
   }, `  (${w.noLineChanges})`)), buttons(ui, model, site.on));

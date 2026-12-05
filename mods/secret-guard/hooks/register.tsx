@@ -46,7 +46,8 @@ async function inspect($: EngineInterface, input: Record<string, unknown>): Prom
     const text = fileText(input)
     found.secrets = [...findSecrets(text, path), ...tokenHits(sessionVault, text)].map(secret => ({ ...secret, where: `${path}:${secret.line}` }))
   } else if (input.tool === 'Bash' && typeof input.command === 'string') {
-    for (const step of gitSteps(input.command)) await scanStep(gitHost($, session.cwd), step, found)
+    const home = (await $.env.get('HOME').catch(() => undefined)) ?? ''
+    for (const step of gitSteps(input.command)) await scanStep(gitHost($, { cwd: session.cwd, home }), step, found)
     found.secrets.push(...bashWriteHits(input.command, sessionVault))
   }
   found.envFiles = [...new Set(found.envFiles)]

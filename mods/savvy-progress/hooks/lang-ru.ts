@@ -110,7 +110,7 @@ export const ru: Strings = {
   stripUsed: n => `использовано ${n}%`,
   stripHelpers: n => `помощников за работой: ${n}`,
   andMore: (first, n) => `${first} и ещё задач: ${n}`,
-  stripPanel: 'modz',
+  stripPanel: 'Открыть панель',
   stripTeamPress: 'Сообщения команды',
   stripDays: ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'],
   stripResting: { sleeping: 'спит', working: 'работает', happy: 'доволен', worried: 'встревожен' },

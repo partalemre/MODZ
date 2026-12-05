@@ -1,5 +1,6 @@
 import { oneLine, shortenPath } from './format'
 import type { Kind, ToolKind } from './skin'
+import { say } from './words'
 
 const BUILTIN: Readonly<Record<string, ToolKind>> = {
   Bash: 'run',
@@ -73,7 +74,7 @@ export function summarize(tool: string, input: unknown, cwd: string): string {
 
         return where === ''
           ? textOf(fields.pattern)
-          : `${textOf(fields.pattern)} in ${shortenPath(where, cwd)}`
+          : say().inPlace(textOf(fields.pattern), shortenPath(where, cwd))
       }
       case 'WebFetch':
         return textOf(fields.url).replace(/^https?:\/\//, '')

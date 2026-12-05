@@ -48,7 +48,7 @@ test('two helpers on the step under way are named under one line, one bullet eac
   await $.tool.call({ tool: 'Agent', description: 'Rakip sözleri', prompt: 'p' })
   await clock.advance(2 * MIN)
 
-  expect(await textOf($, 'step-metni-yaz')).toBe('Metni yaz2 yardımcı ajan bu adımda çalışıyor:•  Başlık seçenekleri•  Rakip sözleri2dk sürüyor')
+  expect(await textOf($, 'step-metni-yaz')).toBe('Metni yaz2 yardımcı ajan bu adımda çalışıyor:•  Başlık seçenekleri•  Rakip sözleri2 dk sürüyor')
 })
 
 test('between two steps the first line names the next one and its place', async ($: any, on: any) => {

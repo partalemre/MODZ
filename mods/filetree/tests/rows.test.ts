@@ -1,6 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { FileNode } from '../types'
+import { heroCard } from '../hooks/cards'
+import { setLang } from '../hooks/lang'
 import { desktopRow, type RowCtx } from '../hooks/rowspec'
 import { DARK } from '../hooks/theme'
 import { emptyTree } from '../hooks/tree'
@@ -31,4 +33,14 @@ test('every level is one fixed box, so names at one depth line up', () => {
   const row = desktopRow(ctxOf(40), { node: fileAt('a.ts'), depth: 2, open: false } as any)
   expect(row.left.slice(0, 3).map(s => s.cells)).toEqual([2, 2, 2])
   expect(row.left.slice(0, 2).map(s => s.t)).toEqual(['│', '│'])
+})
+
+test('a short card line leaves the shared copy\'s name out whole, never "origi…main"', () => {
+  setLang('tr')
+  const hero = { label: 'Bitti', title: { lead: 'Claude dosyalara dokunmadı', name: '', tail: '' }, sub: [] }
+  const git = { branch: 'main', upstream: 'origin/main', ahead: 1, behind: 0, changed: 2, add: 4, del: 2 }
+  const card = (w: number) => heroCard(hero, { git, cost: null, legend: [] }, { look: { isLight: false, isAuto: false }, w }).source
+  expect(card(560)).toContain('origin/main')
+  expect(card(260)).not.toContain('origi')
+  expect(card(260)).not.toContain('…')
 })

@@ -11,7 +11,7 @@ const FOLD_A = 2246822507;
 const FOLD_B = 3266489909;
 const HIGH_BITS = 2097151;
 const TWO_32 = 4294967296;
-const RADIX = 36;
+const RADIX$1 = 36;
 function slug(text) {
   return text.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "").slice(0, SLUG_MAX) || "root";
 }
@@ -27,7 +27,7 @@ function hash53(text) {
   b = Math.imul(b ^ b >>> 16, FOLD_A) ^ Math.imul(a ^ a >>> 13, FOLD_B);
   return TWO_32 * (HIGH_BITS & b) + (a >>> 0);
 }
-const keyOf = (path) => `${slug(path).slice(-SLUG_TAIL).replace(/^[-.]+/, "")}-${hash53(path).toString(RADIX)}`;
+const keyOf = (path) => `${slug(path).slice(-SLUG_TAIL).replace(/^[-.]+/, "")}-${hash53(path).toString(RADIX$1)}`;
 const scopeOf = (root, session) => `refs/checkpoints/${keyOf(root)}/${slug(session)}/`;
 
 const KEEP = 30;
@@ -37,6 +37,7 @@ const SHADOW_SKIP = ["node_modules/", ".venv/", "venv/", "__pycache__/", ".next/
 const BIG_FILE = "+5M";
 const GIT_BINARIES = ["git", "/Library/Developer/CommandLineTools/usr/bin/git"];
 const ARGV_CHUNK = 200;
+const RADIX = 36;
 const IDENTITY = {
   GIT_AUTHOR_NAME: "checkpoint",
   GIT_AUTHOR_EMAIL: "checkpoint@localhost",
@@ -111,7 +112,7 @@ async function bigFiles(run, repo, env) {
   return big;
 }
 async function writeTree(run, repo) {
-  const index = `${repo.gitDir}/checkpoint.index`;
+  const index = `${repo.gitDir}/checkpoint-${Math.random().toString(RADIX).slice(2)}.index`;
   const env = { GIT_INDEX_FILE: index };
   await run(["rm", "-f", index], { cwd: repo.root });
   const copied = repo.isShadow ? null : await run(["cp", `${repo.gitDir}/index`, index], { cwd: repo.root });

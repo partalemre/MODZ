@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { costText, filledCells, paceOf, toneOf, untilReset } from '../hooks/format'
+import { compact, costText, filledCells, paceOf, toneOf, untilReset } from '../hooks/format'
 import { hubOf, isOwnOpen } from '../hooks/hub'
 import { setLang } from '../hooks/lang'
 import { ALWAYS, BAND, MS_PER_HOUR, PANE, USAGE, compactions, opens, start, stubSession, toasts } from './stubs'
@@ -34,11 +34,11 @@ test('terminal: one text line under what others drew, 5s with reset, 7g, bağlam
 
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
 
-  for (const text of ['theirs', '5s', '%32', '↻ 2sa 0dk', 'hafta', '%91', '↻ 3g 22sa', 'hafıza', '%41', '≈$1,23']) {
+  for (const text of ['theirs', '5sa', '%32', '↻ 2sa 0dk', 'hafta', '%91', '↻ 3g 22sa', 'hafıza', '%41', '≈$1,23']) {
     expect(await ui.find({ type: 'Text', text })).toBeDefined()
   }
   const drawn = JSON.stringify(await ui.drawn())
-  expect(theirsAt(drawn)).toBeLessThan(drawn.indexOf('"5s"'))
+  expect(theirsAt(drawn)).toBeLessThan(drawn.indexOf('"5sa"'))
   expect(await ui.find({ type: 'Text', text: /┊/ })).toBeDefined()
   expect(await ui.find({ type: 'Svg' })).toBeUndefined()
   expect((await ui.find({ type: 'Text', text: '%32' }))?.props?.dimColor).toBe(true)
@@ -244,6 +244,23 @@ test('the MODZ card reads both plan windows, the 5-hour one sets its tone, a sam
     expect.objectContaining({ detail: '5 saatlik hak %96 kullanıldı · haftalık hak %91 kullanıldı', tone: 'bad' }),
   ])
   expect(hubOf(null)).toEqual({ detail: '', tone: 'idle' })
+  expect(hubOf({ gauges: [{ id: 'five_hour', percent: 100 }] } as any).detail).toBe('5 saatlik hak doldu')
+})
+
+test('a count takes its unit after rounding: never "1000k"', () => {
+  setLang('tr')
+  expect(compact(999_950)).toBe('1M')
+  expect(compact(999.6)).toBe('1k')
+  expect(compact(999_960_000)).not.toContain('1000')
+  expect(compact(1_500)).toBe('1,5k')
+})
+
+test('/hud with a word it does not know answers how to write it and leaves the line alone', async ($, on) => {
+  stubSession(on)
+  await start($, 'terminal')
+  const answer = await $.command.run({ command: 'hud', args: 'ful' } as any)
+
+  expect(answer.text).toContain('/hud full')
 })
 
 // A stand-in for the MODZ main panel: a press on one of its rows writes `modz.open`.

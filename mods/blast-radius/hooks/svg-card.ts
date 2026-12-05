@@ -104,24 +104,36 @@ export function headerSvg(view: View, width: number): { source: string; height: 
   }
 }
 
-/** Words laid into at most two lines of `width` px. */
-function wrapTwo(text: string, width: number, size: number): string[] {
+/** Words laid into at most `most` lines of `width` px; the last line is cut with … only if words are left. */
+function wrapLines(text: string, width: number, spec: { size: number; most: number }): string[] {
   const words = text.split(' ')
-  const first: string[] = []
-  while (words.length > 0 && measure([...first, words[0]].join(' '), { size }) <= width) first.push(words.shift() ?? '')
-  if (words.length === 0) return [first.join(' ')]
+  const lines: string[] = []
+  while (words.length > 0 && lines.length < spec.most - 1) {
+    const line: string[] = []
+    while (words.length > 0 && measure([...line, words[0]].join(' '), { size: spec.size }) <= width) line.push(words.shift() ?? '')
+    if (line.length === 0) break
+    lines.push(line.join(' '))
+  }
+  if (words.length > 0) lines.push(fit(words.join(' '), width, { size: spec.size }))
 
-  return [first.join(' '), fit(words.join(' '), width, { size })].filter(line => line !== '')
+  return lines.filter(line => line !== '')
 }
+
+const wrapTwo = (text: string, width: number, size: number): string[] => wrapLines(text, width, { size, most: 2 })
+
+// Its last words say whether the work comes back, so on a narrow card it gets a third line, never a cut.
+const BANNER_LINES = 3
+const BANNER_LINE_STEP = 18
+const BANNER_PAD = 6
 
 // The risk in one line of its state colour, led by the shield: a plain line, not a box inside the card.
 export function bannerSvg(banner: Banner, width: number): { source: string; height: number } {
   const size = 13.5
   const textX = 26
-  const wrapped = wrapTwo(banner.text, width - textX, size)
-  const height = wrapped.length === 1 ? 24 : 42
+  const wrapped = wrapLines(banner.text, width - textX, { size, most: BANNER_LINES })
+  const height = BANNER_PAD + wrapped.length * BANNER_LINE_STEP
   const tone = banner.tone
-  const texts = wrapped.map((line, i) => `<text x="${textX}" y="${16 + i * 18}" font-size="${size}" style="fill:var(--${tone})">${escape(line)}</text>`)
+  const texts = wrapped.map((line, i) => `<text x="${textX}" y="${16 + i * BANNER_LINE_STEP}" font-size="${size}" style="fill:var(--${tone})">${escape(line)}</text>`)
 
   return {
     height,

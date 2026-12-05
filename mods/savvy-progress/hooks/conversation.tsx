@@ -87,7 +87,8 @@ function tailTree(ui: Ui, a: AgentRun, o: { turns: ThreadTurn[]; isNowShown: boo
   const { Text } = ui
   const s = t()
   if (a.status !== 'failed' && isAwaited(a, turns, isNowShown)) return <Text key="tail" color="claude">{`● ${s.answering(lookOf(a).name)}`}</Text>
-  if (a.status !== 'failed') return null
+  // The now line above already says how it ended ("Başarısız · şimdi"): said once.
+  if (a.status !== 'failed' || isNowShown) return null
   return <Text key="tail" color="error">{`${s.cheerFailed} · ${a.endReason === 'aborted' ? s.aborted : s.failedNow}`}</Text>
 }
 

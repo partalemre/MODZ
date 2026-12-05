@@ -52,7 +52,11 @@ const EN = {
   upgrade: "This needs a newer terminal-browser: run terminal-browser upgrade",
   install: "Install terminal-browser first",
   noStart: "terminal-browser could not start",
-  lost: "The terminal-browser connection was lost"
+  lost: "The terminal-browser connection was lost",
+  noSuchAddress: "This address was not found",
+  refused: "Nothing answered at this address",
+  offline: "This computer is not connected to the internet",
+  tooSlow: "The page took too long to answer"
 };
 const TR = {
   command: "Sağda bir tarayıcı açar",
@@ -69,12 +73,26 @@ const TR = {
   upgrade: "Daha yeni bir terminal-browser gerekiyor: terminal-browser upgrade çalıştır",
   install: "Önce terminal-browser'ı kur",
   noStart: "terminal-browser başlatılamadı",
-  lost: "terminal-browser bağlantısı koptu"
+  lost: "terminal-browser bağlantısı koptu",
+  noSuchAddress: "Bu adres bulunamadı",
+  refused: "Bu adreste yanıt veren bir şey yok",
+  offline: "Bu bilgisayar internete bağlı değil",
+  tooSlow: "Sayfa yanıt vermekte çok gecikti"
 };
 const word = (key) => pick({ en: EN, tr: TR })[key];
 function openedText(url, isStart) {
   const startPage = pick({ en: "start page", tr: "başlangıç sayfası" });
   return `${word("opened")}: ${isStart ? startPage : url}`;
+}
+const NET_ERRORS = [
+  [/ERR_NAME_NOT_RESOLVED|ERR_NAME_RESOLUTION_FAILED/, "noSuchAddress"],
+  [/ERR_CONNECTION_REFUSED/, "refused"],
+  [/ERR_INTERNET_DISCONNECTED/, "offline"],
+  [/ERR_(CONNECTION_)?TIMED_OUT/, "tooSlow"]
+];
+function plainError(error) {
+  const known = NET_ERRORS.find(([code]) => code.test(error))?.[1];
+  return known === undefined ? error : `${word(known)} (${error})`;
 }
 
 function forgetBridge(cause) {
@@ -235,7 +253,7 @@ async function checkCapabilities(host, command) {
       if (parsed && Array.isArray(parsed.capabilities))
         capabilities = parsed.capabilities;
     } catch (err) {
-      host.log(`terminal-browser: capabilities yanıtı okunamadı: ${err}`, { to: "debug" });
+      host.log(`terminal-browser: could not read the capabilities answer: ${err}`, { to: "debug" });
     }
   }
   const ok = REQUIRED_CAPABILITIES.every((need) => capabilities.includes(need));
@@ -332,7 +350,7 @@ function shownUrl(url) {
 }
 function lead(status) {
   if (status.error !== null && status.error !== "")
-    return { text: status.error, color: "error" };
+    return { text: plainError(status.error), color: "error" };
   if (status.isAlive === false)
     return { text: word("died"), color: "warning" };
   return { text: word("loading") };
@@ -410,7 +428,7 @@ function onSessionStart(on, agentToolEnabled) {
     try {
       surfaces = await $.session.surfaces();
     } catch (err) {
-      $.ui.log(`terminal-browser: yüzeyler okunamadı, terminal yok sayılıyor: ${err}`, { to: "debug" });
+      $.ui.log(`terminal-browser: could not read the surfaces, so no terminal is assumed: ${err}`, { to: "debug" });
     }
     state.isOffTerminal = !surfaces.includes("terminal") || surfaces.includes("desktop");
     if (state.isOffTerminal)

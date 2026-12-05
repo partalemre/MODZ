@@ -195,3 +195,15 @@ test('a call is kept in full for the open card: the whole path, the first line o
   expect(toolDetail({ command: 'npm run build\nnpm test' })).toBe('npm run build')
   expect(toolDetail({ url: 'https://example.com/docs/page' })).toBe('https://example.com/docs/page')
 })
+
+test('desktop: a failed card says how it ended once, not again under its now line', async ($, on) => {
+  await setup($, on)
+  await spawn($, 'Migrate the billing tables')
+  await tool($, { tool: 'Read', file_path: '/w/hero.tsx', agentId: 'a1' })
+  await finish($, 'a1', 'error')
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'open-a1' })
+  const seen = await text(ui)
+  expect(seen).toContain('Başarısız')
+  expect(seen).not.toContain('olmadı')
+})

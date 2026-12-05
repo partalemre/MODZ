@@ -51,6 +51,9 @@ test('a mod the hub does not know gets a row from its own card, but never takes 
   expect(rows.filter(each => each.entry.pane === 'agents')).toEqual([])
   expect(cardOf({ pane: 'bad pane!', detail: '', tone: 'idle' })).toBeNull()
   expect(rowsOf({ 'deploy-watch': guest as HubCard }, mod => (mod === 'deploy-watch' ? 'off' : 'listed')).map(each => each.entry.pane)).not.toContain('deploys')
+  // Two unknown mods naming one pane get one row, not two rows behind one press key.
+  const twin = rowsOf({ 'deploy-watch': guest as HubCard, 'deploy-twin': guest as HubCard }, () => 'unlisted')
+  expect(twin.filter(each => each.entry.pane === 'deploys').length).toBe(1)
 })
 
 test('Transceiver wears its Beta badge on the hub', () => {

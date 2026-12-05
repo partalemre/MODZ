@@ -59,8 +59,8 @@ function hookTurns(on: On): void {
     return next(e)
   })
 
+  // TurnStartInput names no agent, so there is nothing to tell apart here; turn.complete does it.
   on('turn.start', async ($, e, next) => {
-    if (e.agentId !== undefined) return next(e)
     if (e.text.trim() !== '') state.request = e.text
     if (state.flag !== null) clear($)
 

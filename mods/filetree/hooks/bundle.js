@@ -213,7 +213,7 @@ const EN$1 = {
   thousands: ",",
   tokUnit: "tok",
   costTurn: ["", " tokens read this turn"],
-  costNone: "No reads this turn",
+  costNone: "No reads counted this turn",
   costSession: (n) => `session ${n}`,
   hubLive: (touched, edited) => edited > 0 ? `${edited} changed this turn` : `${files(touched)} read this turn`,
   hubEditedLast: (n) => `${files(n)} edited last turn`,
@@ -271,7 +271,7 @@ const TR$1 = {
   allFiles: "Tüm dosyalar",
   noRepo: "burada sürüm geçmişi (git) yok · olunca değişiklikler görünür",
   find: "Dosya bul",
-  findGo: "git",
+  findGo: "Bul",
   findOpen: "Aç",
   clear: "Temizle",
   selected: "seçili: ",
@@ -294,7 +294,7 @@ const TR$1 = {
   thousands: ".",
   tokUnit: "token",
   costTurn: ["Bu turda okunanlar ", " token"],
-  costNone: "Bu turda okuma yok",
+  costNone: "Bu turda sayılan okuma yok",
   costSession: (n) => `oturum ${n}`,
   hubLive: (touched, edited) => edited > 0 ? `bu turda ${edited} dosya değişti` : `bu turda ${touched} dosya okundu`,
   hubEditedLast: (n) => `son turda ${n} dosya değişti`,
@@ -866,7 +866,7 @@ function guess(chars, rate) {
   const perChar = rate.chars >= RATE_MIN_CHARS ? rate.tokens / rate.chars : 1 / DEFAULT_CHARS_PER_TOKEN;
   return Math.max(1, Math.round(chars * perChar));
 }
-const guessed = (reads, rate) => reads.map((r) => ({ file: r.file, cost: { tokens: guess(r.chars, rate), kind: "guess", reads: 1 } }));
+const guessed = (reads, rate) => reads.filter((r) => r.chars > 0).map((r) => ({ file: r.file, cost: { tokens: guess(r.chars, rate), kind: "guess", reads: 1 } }));
 const ownChars = (r, b) => r.chars > 0 ? Math.min(r.chars, b.chars) : b.chars;
 function attribute(step, rate) {
   const { reads, added, grown } = step;
@@ -874,14 +874,14 @@ function attribute(step, rate) {
   if (!added || grown <= 0 || total <= 0 || added.blocks.some((b) => b.isOpaque))
     return guessed(reads, rate);
   const isAlone = reads.length === 1 && added.blocks.length === 1 && !added.hasThinking;
-  return reads.map((r) => {
+  return reads.flatMap((r) => {
     const b = added.blocks.find((x) => x.id === r.id);
     if (!b)
-      return guessed([r], rate)[0];
+      return guessed([r], rate);
     const own = ownChars(r, b);
     if (isAlone && own === b.chars)
-      return { file: r.file, cost: { tokens: grown, kind: "exact", reads: 1 } };
-    return { file: r.file, cost: { tokens: Math.max(1, Math.round(grown * own / total)), kind: "share", reads: 1 } };
+      return [{ file: r.file, cost: { tokens: grown, kind: "exact", reads: 1 } }];
+    return [{ file: r.file, cost: { tokens: Math.max(1, Math.round(grown * own / total)), kind: "share", reads: 1 } }];
   });
 }
 function rateAfter(rate, step) {
@@ -1874,6 +1874,7 @@ function readTargets(command, at) {
 }
 
 const textOf = (entry, lang) => entry[lang === "tr" ? 1 : 0];
+const own = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
 function fill(template, x = "") {
   const named = x.trim();
   return template.replace(/\[([^\]]*)\]/g, (_, part) => named ? part : "").replace(/\{x\}/g, named);
@@ -2146,10 +2147,22 @@ const SHELL = {
 
 const STEPS_SHOWN = 2;
 const NAME_MAX = 40;
-const WRAPPERS = new Set(["sudo", "time", "command", "exec", "nohup", "env", "then", "do", "else", "if", "while", "until", "!"]);
-const SILENT = new Set(["cd", "export", "set", "unset", "source", ".", "for", "done", "fi", "true", "false", ":", "[", "[[", "test", "local", "shift", "wait"]);
+const WRAPPERS = new Set(["sudo", "time", "command", "exec", "nohup", "env", "timeout", "nice", "then", "do", "else", "if", "while", "until", "!"]);
+const NO_VALUES = new Set;
+const WRAPPER_VALUES = {
+  sudo: new Set(["-u", "-g", "-U", "-C", "-h", "-p", "-r", "-t", "-D", "-R", "-T"]),
+  env: new Set(["-u", "-C", "-S", "-P"]),
+  nice: new Set(["-n"]),
+  timeout: new Set(["-s", "-k"]),
+  exec: new Set(["-a"])
+};
+const DURATION = /^\d+(\.\d+)?[smhd]?$/;
+const SILENT = new Set(["cd", "export", "set", "unset", "source", ".", "for", "done", "fi", "true", "false", ":", "[", "[[", "test", "local", "shift", "wait", "break", "continue"]);
 const FILTERS = new Set(["grep", "rg", "sed", "awk", "head", "tail", "sort", "uniq", "wc", "cut", "tr", "tee", "xargs", "jq", "column", "less", "cat"]);
 const FETCHERS = new Set(["npx", "bunx", "uvx", "pipx"]);
+const FETCH_VALUES = new Set(["-p", "--package", "--from"]);
+const XARGS_VALUES = new Set(["-I", "-n", "-P", "-L", "-s", "-d", "-E"]);
+const GIT_VALUES = new Set(["-C", "-c"]);
 const PASS_ON = new Set(["run", "run-script", "exec", "x", "dlx", "-m", "plugin"]);
 const INLINE = new Set(["-c", "-e", "-"]);
 const PROPER = /^(GitHub|Git\b|Docker|Claude|Flutter|JSON|Python|iOS|Mac)/;
@@ -2157,24 +2170,31 @@ const base = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
 const clip = (text) => text.length > NAME_MAX ? `${text.slice(0, NAME_MAX - 1)}…` : text;
 const isFlag = (word) => word.startsWith("-");
 const withoutHeredocs = (command) => command.replace(/\\\n/g, " ").replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2(?=\s|$)/g, "<<");
+const isEscaped = (line, i) => {
+  let count = 0;
+  while (line[i - 1 - count] === "\\")
+    count += 1;
+  return count % 2 === 1;
+};
+const isKept = (line, i) => /[$<>=)]\s*$/.test(line.slice(0, i));
 function isOpenAt(scan, line, i) {
   const ch = line[i] ?? "";
   if (scan.quote !== "") {
-    if (ch === scan.quote && line[i - 1] !== "\\")
+    if (ch === scan.quote && (ch === "'" || !isEscaped(line, i)))
       scan.quote = "";
     return false;
   }
-  if (ch === '"' || ch === "'" || ch === "`")
+  if ((ch === '"' || ch === "'" || ch === "`") && !isEscaped(line, i))
     scan.quote = ch;
   else if (ch === "(" || ch === "{")
-    scan.depth += 1;
+    scan.groups.push(isKept(line, i) || scan.groups.includes(true));
   else if (ch === ")" || ch === "}")
-    scan.depth = Math.max(0, scan.depth - 1);
-  return scan.quote === "" && scan.depth === 0;
+    scan.groups.pop();
+  return scan.quote === "" && !scan.groups.includes(true);
 }
 function stepsOf(command) {
   const line = withoutHeredocs(command);
-  const scan = { quote: "", depth: 0 };
+  const scan = { quote: "", groups: [] };
   const steps = [[]];
   let word = "";
   const close = (isStepEnd) => {
@@ -2188,7 +2208,10 @@ function stepsOf(command) {
     const two = line.slice(i, i + 2);
     if (!isOpenAt(scan, line, i))
       word += ch;
-    else if (two === "&&" || two === "||") {
+    else if (ch === "\\") {
+      word += two;
+      i += 1;
+    } else if (two === "&&" || two === "||") {
       close(true);
       i += 1;
     } else if (ch === ";" || ch === `
@@ -2204,10 +2227,8 @@ function stepsOf(command) {
   close(false);
   return steps.map((pipe) => pipe.filter(Boolean)).filter((pipe) => pipe.length > 0);
 }
-function wordsOf(command) {
-  const found = command.match(/(?:\$\([^)]*\)|"(?:\\.|[^"\\])*"|'[^']*'|\S)+/g) ?? [];
-  return found.map((word) => word.replace(/^(['"])([\s\S]*)\1$/, "$2"));
-}
+const rawWordsOf = (command) => command.match(/(?:\$\([^)]*\)|"(?:\\.|[^"\\])*"|'[^']*'|\S)+/g) ?? [];
+const unquote = (word) => word.replace(/^(['"])([\s\S]*)\1$/, "$2");
 function splitRedirects(words) {
   const kept = [];
   let out = "";
@@ -2225,16 +2246,45 @@ function splitRedirects(words) {
   }
   return { kept, out };
 }
-const GLUE = new Set(["", "!", "if", "then", "else", "elif", "do", "while", "until", "time"]);
+const GLUE = new Set(["", "!", "if", "then", "else", "elif", "do", "while", "until"]);
+const ungroup = (word) => {
+  const opened = word.replace(/^[({]+/, "");
+  return /[({]/.test(opened) ? opened : opened.replace(/[)}]+$/, "");
+};
+function dropOptions(words, values) {
+  while (isFlag(words[0] ?? ""))
+    if (values.has(words.shift() ?? ""))
+      words.shift();
+}
+function unwrap(words) {
+  while (words.length > 0 && (WRAPPERS.has(words[0] ?? "") || /^\w+\+?=/.test(words[0] ?? ""))) {
+    const wrapper = words.shift() ?? "";
+    if (wrapper === "command" && /^-[vV]$/.test(words[0] ?? ""))
+      words.splice(0, 1, "which");
+    if (WRAPPERS.has(wrapper))
+      dropOptions(words, own(WRAPPER_VALUES, wrapper) ?? NO_VALUES);
+    if ((wrapper === "timeout" || wrapper === "nice") && DURATION.test(words[0] ?? ""))
+      words.shift();
+  }
+}
+function realOf(name, args) {
+  const rest = [...args];
+  if (base(name) === "git")
+    dropOptions(rest, GIT_VALUES);
+  if (base(name) !== "xargs")
+    return { name, args: rest };
+  dropOptions(rest, XARGS_VALUES);
+  const [run, ...runArgs] = rest;
+  return run === undefined ? { name, args } : { name: run, args: runArgs };
+}
 function callOf(command) {
-  const { kept, out } = splitRedirects(wordsOf(command));
-  const words = kept.map((word) => word.replace(/^[({]+/, ""));
+  const { kept, out } = splitRedirects(rawWordsOf(command));
+  const words = kept.map((word) => unquote(ungroup(word)));
   while (words.length > 0 && GLUE.has(words[0] ?? ""))
     words.shift();
-  while (words.length > 0 && (WRAPPERS.has(words[0] ?? "") || /^\w+\+?=/.test(words[0] ?? "")))
-    words.shift();
+  unwrap(words);
   const [first, ...args] = words;
-  return first === undefined || first.startsWith("#") ? null : { name: first, args, out };
+  return first === undefined || first.startsWith("#") ? null : { ...realOf(first, args), out: unquote(ungroup(out)) };
 }
 const namedOf = (kind, args) => {
   const plain = args.filter((arg) => !isFlag(arg) && !/^\d+$/.test(arg));
@@ -2251,7 +2301,7 @@ function familySay(family, args, lang) {
   const words = args.filter((arg) => !isFlag(arg) || arg === "-m");
   const at = words.findIndex((word) => !PASS_ON.has(word));
   const sub = words[at] ?? words[0] ?? "";
-  const entry = family.sub[sub] ?? family.sub[words[0] ?? ""] ?? family.rest;
+  const entry = own(family.sub, sub) ?? own(family.sub, words[0] ?? "") ?? family.rest;
   return say(entry, lang, entry === family.rest ? clip(sub) : namedOf(entry[2], words.slice(at + 1)));
 }
 function specialSay(call, lang) {
@@ -2287,14 +2337,16 @@ function specialSay(call, lang) {
 }
 function scriptSay(call, lang) {
   const first = call.args[0] ?? "";
-  const isRunner = COMMANDS[call.name] === SCRIPT;
+  const isRunner = own(COMMANDS, call.name) === SCRIPT;
   if (isRunner && (call.args.length === 0 || INLINE.has(first) || first === "<<"))
     return say(SHELL.inlineScript, lang);
   if (isRunner && first === "-m")
     return callSay({ ...call, name: call.args[1] ?? "", args: call.args.slice(2) }, lang);
   if (FETCHERS.has(call.name)) {
-    const tool = call.args.find((arg) => !isFlag(arg)) ?? "";
-    const known = callSay({ name: tool, args: call.args.slice(call.args.indexOf(tool) + 1), out: "" }, lang);
+    const rest = [...call.args];
+    dropOptions(rest, FETCH_VALUES);
+    const [tool = "", ...args] = rest;
+    const known = callSay({ name: tool, args, out: "" }, lang);
     return known === say(SHELL.unknown, lang, clip(base(tool))) ? say(SHELL.fetchedTool, lang, clip(tool)) : known;
   }
   return null;
@@ -2306,19 +2358,19 @@ function callSay(call, lang) {
   const special = specialSay({ ...call, name }, lang) ?? scriptSay({ ...call, name }, lang);
   if (special !== null)
     return special;
-  const family = FAMILIES[name];
+  const family = own(FAMILIES, name);
   if (family !== undefined)
     return familySay(family, call.args, lang);
-  const entry = COMMANDS[name];
+  const entry = own(COMMANDS, name);
   if (entry !== undefined)
     return say(entry, lang, entry === SERVICE ? name : namedOf(entry[2], call.args));
   if (call.name.includes("/"))
     return say(SHELL.ownScript, lang, clip([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
-  return say(SHELL.unknown, lang, clip(name));
+  return name.startsWith("$") ? say(SHELL.any, lang) : say(SHELL.unknown, lang, clip(name));
 }
 function leadOf(pipe) {
   const calls = pipe.map(callOf).filter((call) => call !== null);
-  return calls.find((call) => !FILTERS.has(base(call.name)) && !SILENT.has(base(call.name))) ?? calls[0] ?? null;
+  return calls.find((call) => !FILTERS.has(base(call.name)) && !SILENT.has(base(call.name)) && !(calls.length > 1 && isWait(call))) ?? calls[0] ?? null;
 }
 const WAITS = new Set(["sleep"]);
 const MARKERS = new Set(["echo", "printf"]);
@@ -2378,6 +2430,7 @@ const TOOLS = {
   KillShell: STOP,
   TaskStop: STOP,
   Artifact: [["Publishing a page you can open", "Açabileceğin bir sayfa yayımlıyor"]],
+  SendUserFile: [["Sending you a file", "Sana bir dosya gönderiyor"]],
   ScheduleWakeup: TIMER,
   CronCreate: TIMER,
   EnterWorktree: [["Making a separate copy of the project to work in", "Çalışmak için projenin ayrı bir kopyasını açıyor"]]
@@ -2391,6 +2444,7 @@ const SERVERS = [
   [/\brea\b/i, ["Taking an app apart to see how it works", "Bir uygulamanın içini açıp nasıl çalıştığına bakıyor"]],
   [/simulator/i, ["Using the iPhone simulator", "iPhone simülatörünü kullanıyor"]],
   [/terminal/i, ["Looking at your terminal", "Terminaline bakıyor"]],
+  [/ccd_(session|sidebar|window)/i, ["Working with your chats", "Sohbetlerinle çalışıyor"]],
   [/ccd_|savvy|modz|skins|transceiver/i, ["Updating what the app shows you", "Uygulamanın sana gösterdiklerini güncelliyor"]]
 ];
 const BROWSER_ACTS = [
@@ -3065,7 +3119,7 @@ function gitLine(git, y, w) {
   const nameRoom = w - 2 * PAD - ICON_INDENT - statusW - measure$1(moves, ROW, true) - GAP;
   const name = fitMiddle(git.branch, Math.max(40, nameRoom), { size: ROW, isBold: true });
   const upRoom = nameRoom - measure$1(name, ROW, true) - 10;
-  const upstream = git.upstream && upRoom > 40 ? `<tspan dx="8" font-size="12" class="lo">${escape(fitMiddle(git.upstream, upRoom, { size: 12 }))}</tspan>` : "";
+  const upstream = git.upstream && measure$1(git.upstream, 12) <= upRoom ? `<tspan dx="8" font-size="12" class="lo">${escape(git.upstream)}</tspan>` : "";
   const branch = `<text x="${PAD + ICON_INDENT}" y="${y}" font-size="${ROW}"><tspan font-weight="560" class="hi">${escape(name)}</tspan>${git.ahead ? `<tspan font-weight="650" class="mid"> ↑${git.ahead}</tspan>` : ""}${git.behind ? `<tspan font-weight="650" class="f-warn"> ↓${git.behind}</tspan>` : ""}${upstream}</text>`;
   const right = `<text x="${w - PAD}" y="${y}" text-anchor="end" font-size="${ROW}">${spans(status, statusW + 4, ROW)}</text>`;
   return `${icon("branch", { x: PAD, y: y - ICON_LIFT, size: ICON })}${branch}${right}`;

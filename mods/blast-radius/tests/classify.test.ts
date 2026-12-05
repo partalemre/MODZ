@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { classify } from '../hooks/classify'
+import { classify, classifyAll } from '../hooks/classify'
 import { redirectTargets, splitCommands } from '../hooks/shell'
 
 // What the classifier holds and lets pass, command by command. Measuring decides later whether
@@ -18,6 +18,34 @@ test('wrappers: the command inside bash -c, sh -c, eval and xargs is the one rea
   expect(classify('find . -name "*.o" -print0 | xargs -0 -n 10 rm -f')).toMatchObject({ kind: 'rm', isFromInput: true })
   expect(classify('git branch --merged | xargs git branch -D')).toMatchObject({ kind: 'git-branch-delete' })
   expect(kindOf('bash -c "ls -la"')).toBeNull()
+})
+
+test('the command a $( … ) or backticks run is read, inside double quotes too', () => {
+  expect(classify('echo $(rm -rf build)')).toMatchObject({ kind: 'rm', targets: ['build'] })
+  expect(classify('x="$(git reset --hard)"')).toMatchObject({ kind: 'git-reset' })
+  expect(classify('echo `rm -rf build`')).toMatchObject({ kind: 'rm', targets: ['build'] })
+  expect(classify('cd app && echo $(rm -rf out)')).toMatchObject({ kind: 'rm', dir: 'app' })
+  for (const quiet of ["echo '$(rm -rf build)'", 'echo \\$(rm -rf build)', 'echo $((1 + 2))', 'echo "$(git status)"', 'echo hi # $(rm -rf b)']) {
+    expect([quiet, kindOf(quiet)]).toEqual([quiet, null])
+  }
+})
+
+test('a quoted $( heredoc ) holding quotes of its own does not hide the lines after it', () => {
+  const commit = `git commit -m "$(cat <<'EOF'\nsay "it's x" here\nrm -rf build\nEOF\n)"\ngit reset --hard`
+  expect(classifyAll(commit).map(risk => risk.kind)).toEqual(['git-reset'])
+  const apostrophe = `git commit -m "$(cat <<'EOF'\ndon't stop\nEOF\n)" && rm -rf dist`
+  expect(classifyAll(apostrophe).map(risk => risk.kind)).toEqual(['rm'])
+})
+
+test('a backslash at a line end joins the lines: the command on the next one is read', () => {
+  expect(classify('ls && \\\n  rm -rf build')).toMatchObject({ kind: 'rm', targets: ['build'] })
+  expect(classify('rm -rf \\\n build')).toMatchObject({ kind: 'rm', targets: ['build'] })
+})
+
+test('a shell started with -c -- or su -c is read too', () => {
+  expect(classify('bash -c -- "rm -rf build"')).toMatchObject({ kind: 'rm', targets: ['build'] })
+  expect(classify('su -c "rm -rf build"')).toMatchObject({ kind: 'rm', targets: ['build'] })
+  expect(classify('su - me -c "git reset --hard"')).toMatchObject({ kind: 'git-reset' })
 })
 
 test('find deletes are dry-run with the action swapped for -print', () => {

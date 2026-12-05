@@ -185,9 +185,13 @@ function candidates(cards: Record<string, HubCard>, presence: (mod: string) => P
     return entry.pane === MODS_PANE || state === 'listed' || (state === 'unlisted' && own(entry) !== null)
   })
   const taken = new Set(entries().map(entry => entry.pane))
-  const guests = Object.entries(cards)
-    .filter(([mod, card]) => mod !== 'modz' && !KNOWN_MODS.has(mod) && presence(mod) !== 'off' && !taken.has(card.pane) && !isSilentBand(card))
-    .map(([mod, card]) => guestEntry(mod, card))
+  // Two unknown mods naming one pane would draw two rows with one press key; the first keeps it.
+  const guests: HubEntry[] = []
+  for (const [mod, card] of Object.entries(cards)) {
+    if (mod === 'modz' || KNOWN_MODS.has(mod) || presence(mod) === 'off' || taken.has(card.pane) || isSilentBand(card)) continue
+    taken.add(card.pane)
+    guests.push(guestEntry(mod, card))
+  }
 
   return [...known, ...guests].map(entry => ({ entry, card: own(entry) }))
 }

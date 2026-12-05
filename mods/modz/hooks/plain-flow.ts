@@ -15,12 +15,12 @@ const PAINT: Record<StepState, string> = { done: 'mid', live: 'edit', failed: 'd
 // Cells of 1.8 px with a 0.4 px gap fell between the screen's pixels and read as a smudge (owner, 2026-12-05).
 const CELLS = { cell: 2, pitch: 2 }
 
-const glyphAt = (kind: Kind, state: StepState, x: number, y: number): string =>
-  pixelGlyph(KIND_ICON[kind], { x, y, box: ICON, ...CELLS, className: `f-${PAINT[state]}` })
+const glyphOf = (kind: Kind, state: StepState): string =>
+  pixelGlyph(KIND_ICON[kind], { x: 0, y: 0, box: ICON, ...CELLS, className: `f-${PAINT[state]}` })
 
 /** One kind's icon alone, for the head of a step's line. */
 export function kindPic(kind: Kind, state: StepState): SvgPic {
-  const body = glyphAt(kind, state, 0, 0)
+  const body = glyphOf(kind, state)
 
   return toPic({ body, width: ICON, height: ICON, alt: kindWord(kind, lang()) })
 }

@@ -110,14 +110,17 @@ function nowArea(ui: Ui, view: HubView) {
   if (view.isEditing) return null
   const running = now.filter(item => !item.needsYou)
   const waiting = now.filter(item => item.needsYou)
-  const calm = running.length === 0 ? [<Text key="calm" dimColor>{`${words.idleTitle}. ${words.idleLine}`}</Text>] : []
+  // "Calm" only when nothing at all is going on: above a row that waits for the person it would contradict it.
+  const calm = now.length === 0 ? [<Text key="calm" dimColor>{`${words.idleTitle}. ${words.idleLine}`}</Text>] : []
 
   return [
-    <Box key="now" flexDirection="column" rowGap={1}>
-      {heading(ui, { key: 'eyebrow-now', text: words.now })}
-      {calm}
-      {running.map(item => nowRow(ui, view, item))}
-    </Box>,
+    running.length === 0 && waiting.length > 0 ? null : (
+      <Box key="now" flexDirection="column" rowGap={1}>
+        {heading(ui, { key: 'eyebrow-now', text: words.now })}
+        {calm}
+        {running.map(item => nowRow(ui, view, item))}
+      </Box>
+    ),
     waiting.length === 0 ? null : (
       <Box key="needs-you" flexDirection="column" rowGap={1}>
         {heading(ui, { key: 'eyebrow-needs-you', text: words.attention })}

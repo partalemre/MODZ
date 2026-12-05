@@ -799,7 +799,8 @@ async function candidates(root, io) {
       if (entry.name === "tasks.md")
         found.push({ path: `${SPEC_DIR}/${spec.name}/tasks.md`, mtimeMs: entry.mtimeMs });
   }
-  return found.sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, MAX_PLANS);
+  const unique = [...new Map(found.map((file) => [file.path.toLowerCase(), file])).values()];
+  return unique.sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, MAX_PLANS);
 }
 async function readPlans(root, io) {
   const rows = [];
@@ -1702,12 +1703,13 @@ const EN = {
   estimating: (done, total) => `Estimating ${done}/${total}…`,
   scanning: "Reading saved conversations…",
   scanningFirst: "First read of every saved conversation: about two minutes, once.",
-  back: "← Projects",
+  back: "‹ Projects",
   alsoAt: (root) => `Also at ${root}`,
   empty: "No project with version history (git) or a plan yet.",
   live: "live",
   ago: { now: "just now", min: (n) => `${n} min ago`, hour: (n) => `${n} h ago`, day: (n) => `${n} d ago` },
   agoShort: { now: "now", min: (n) => `${n} min`, hour: (n) => `${n} h`, day: (n) => `${n} d` },
+  span: { second: (n) => `${n} s`, min: (n) => `${n} min`, hour: (n) => `${n} h` },
   none: "No number yet",
   noneHow: "No ticked plan to count. Press Estimate: a small model call reads the README, plans and saved versions.",
   basisEstimate: (when, basis) => `Claude's estimate, ${when}${basis === "" ? "" : `: ${basis}`}`,
@@ -1726,11 +1728,10 @@ const EN = {
   plans: (count) => `Plans (${count})`,
   noPlans: "No plan file found in this project.",
   allPlans: "All plans",
-  unmarked: "not ticked",
+  unmarked: (steps) => `${many(steps, "step", "steps")}, not ticked`,
   usage: "Usage and helper agents",
   agentRuns: "Helper agent runs",
   moreDetails: "Details",
-  tokens: "Tokens",
   spent: "Spent",
   output: "Written",
   week: "Last 7 days",
@@ -1743,11 +1744,12 @@ const EN = {
   hide: "Hide from the list",
   showHidden: "Show hidden",
   hiddenCount: (count) => `${count} hidden`,
-  other: (folders, tokens) => `${many(folders, "other folder", "other folders")}, ${tokens}: no version history or plan`,
+  other: (folders, tokens) => `${many(folders, "other folder", "other folders")}, ${tokens} tokens: no version history or plan`,
   mapHint: "Hover a column for details",
   mapAlt: "Each column is a project; the fill is its percent.",
   noPercentShort: "no number",
   failed: (why) => `Read failed: ${why}`,
+  noEstimate: (names) => `Could not estimate: ${names}. Try again later.`,
   chats: (count) => `Chats (${count})`,
   chatsSum: (chats, done, steps) => `${many(chats, "chat", "chats")} · ${done} of ${many(steps, "step", "steps")} done`,
   chatsHow: "Counted from the step list each chat kept (the desktop plan or its task list), earlier lists included. It is not the project percent.",
@@ -1778,12 +1780,13 @@ const TR = {
   estimating: (done, total) => `Hesaplanıyor ${done}/${total}…`,
   scanning: "Sohbet kayıtları okunuyor…",
   scanningFirst: "Tüm sohbet kayıtlarının ilk okuması yaklaşık iki dakika sürer, bir kez olur.",
-  back: "← Projeler",
+  back: "‹ Projeler",
   alsoAt: (root) => `Ayrıca: ${root}`,
   empty: "Henüz sürüm geçmişi (git) ya da planı olan proje yok.",
   live: "canlı",
   ago: { now: "az önce", min: (n) => `${n} dk önce`, hour: (n) => `${n} sa önce`, day: (n) => `${n} gün önce` },
   agoShort: { now: "şimdi", min: (n) => `${n} dk`, hour: (n) => `${n} sa`, day: (n) => `${n} gün` },
+  span: { second: (n) => `${n} sn`, min: (n) => `${n} dk`, hour: (n) => `${n} sa` },
   none: "Henüz sayı yok",
   noneHow: "Sayılacak işaretli plan yok. Hesapla düğmesi küçük bir model çağrısıyla README, plan ve kayıtları (commit) okur.",
   basisEstimate: (when, basis) => `Claude'un tahmini, ${when}${basis === "" ? "" : `: ${basis}`}`,
@@ -1802,11 +1805,10 @@ const TR = {
   plans: (count) => `Planlar (${count})`,
   noPlans: "Bu projede plan dosyası bulunamadı.",
   allPlans: "Tüm planlar",
-  unmarked: "işaretlenmemiş",
+  unmarked: (steps) => `${steps} adım, işaretsiz`,
   usage: "Kullanım ve yardımcı ajanlar",
   agentRuns: "Yardımcı ajan işi",
   moreDetails: "Ayrıntılar",
-  tokens: "Token",
   spent: "Harcanan",
   output: "Yazılan",
   week: "Son 7 gün",
@@ -1819,11 +1821,12 @@ const TR = {
   hide: "Listeden çıkar",
   showHidden: "Gizlileri göster",
   hiddenCount: (count) => `${count} gizli`,
-  other: (folders, tokens) => `${folders} başka klasör, ${tokens}: sürüm geçmişi ya da plan yok`,
+  other: (folders, tokens) => `${folders} başka klasör, ${tokens} token: sürüm geçmişi ya da plan yok`,
   mapHint: "Ayrıntı için bir sütunun üstüne gel",
   mapAlt: "Her sütun bir proje; doluluk yüzdesi.",
   noPercentShort: "sayı yok",
   failed: (why) => `Okunamadı: ${why}`,
+  noEstimate: (names) => `Yüzde hesaplanamadı: ${names}. Biraz sonra yeniden dene.`,
   chats: (count) => `Sohbetler (${count})`,
   chatsSum: (chats, done, steps) => `${chats} sohbet · ${steps} adım, ${done} tamam`,
   chatsHow: "Her sohbetin tuttuğu adım listesinden (masaüstü planı ya da görev listesi) sayılır, önceki listeler dahil. Proje yüzdesi değildir.",
@@ -1883,11 +1886,12 @@ function agoShortText(thenMs, nowMs) {
   return agoShort.day(Math.floor(gap / DAY_MS));
 }
 function spanText(ms) {
+  const { span } = words();
   if (ms < MIN_MS)
-    return `${Math.round(ms / 1000)} s`;
+    return span.second(Math.round(ms / 1000));
   if (ms < HOUR_MS)
-    return `${Math.round(ms / MIN_MS)} min`;
-  return `${trimmed(ms / HOUR_MS)} h`;
+    return span.min(Math.round(ms / MIN_MS));
+  return span.hour(trimmed(ms / HOUR_MS));
 }
 function percentText(percent) {
   if (percent.value === null)
@@ -2419,7 +2423,7 @@ function planRow(ui, view, plan) {
   const say = words();
   const isOpen = view.openPlan === plan.path;
   const press = () => view.acts.togglePlan(plan.path);
-  const count = plan.done > 0 ? `${plan.done}/${plan.total}` : `${plan.total} · ${say.unmarked}`;
+  const count = plan.done > 0 ? `${plan.done}/${plan.total}` : say.unmarked(plan.total);
   const meter = view.isText || plan.done === 0 ? null : h(Svg, {
     key: `${plan.path}:m`,
     ...view.motion.pic(`${plan.path}:m`, planMeterPic(plan))
@@ -2543,7 +2547,7 @@ function detailPane(ui, view, project) {
   }, view.error === "" ? null : h(Text, {
     key: "err",
     color: "error"
-  }, say.failed(view.error)), flush(ui, "back-row", h(Button, {
+  }, view.error), flush(ui, "back-row", h(Button, {
     key: "back",
     label: say.back,
     plain: true,
@@ -2660,7 +2664,7 @@ function listPane(ui, view) {
       gap: 1
     }, view.home, h(Text, null, say.scanning), h(Text, {
       dimColor: true
-    }, view.error === "" ? say.scanningFirst : say.failed(view.error)));
+    }, view.error === "" ? say.scanningFirst : view.error));
   }
   const projects = snapshot.projects;
   return h(Box, {
@@ -2669,7 +2673,7 @@ function listPane(ui, view) {
   }, listHead(ui, view), view.error === "" ? null : h(Text, {
     key: "err",
     color: "error"
-  }, say.failed(view.error)), projects.length === 0 ? h(Text, {
+  }, view.error), projects.length === 0 ? h(Text, {
     key: "none",
     dimColor: true
   }, say.empty) : null, !view.isText && projects.length > 1 ? h(Svg, {
@@ -2712,7 +2716,7 @@ const PANE = "projects";
 const HUB_PANE = "projects";
 const REFRESH_MS = 120000;
 const DEFAULT_COLUMNS = 48;
-const kept = { paths: null, isReading: false, hasReadError: false, timer: null, platform: "darwin", written: "" };
+const kept = { paths: null, isReading: false, waitingEstimate: null, hasReadError: false, timer: null, platform: "darwin", written: "" };
 const motion = paneMotion();
 const why = (error) => error instanceof Error ? error.message : String(error);
 function ioOf($) {
@@ -2773,19 +2777,28 @@ async function refresh($, isQuiet = false) {
     kept.hasReadError = false;
   } catch (error) {
     kept.hasReadError = true;
-    await update($, errorAtom, () => why(error));
+    await update($, errorAtom, () => words().failed(why(error)));
     $.ui.log(`projects: read failed (${why(error)})`, { to: "debug" });
   } finally {
     kept.isReading = false;
     if (!isQuiet)
       await update($, busyAtom, () => null);
   }
+  const waiting = kept.waitingEstimate;
+  kept.waitingEstimate = null;
+  if (waiting !== null)
+    await estimate($, waiting);
 }
 async function estimate($, roots) {
   const snapshot = await read($, snapshotAtom);
-  if (snapshot === null || kept.isReading || kept.paths === null)
+  if (snapshot === null || kept.paths === null)
     return;
+  if (kept.isReading) {
+    kept.waitingEstimate = roots;
+    return;
+  }
   kept.isReading = true;
+  const failed = [];
   try {
     for (const [index, root] of roots.entries()) {
       await update($, busyAtom, () => ({ label: "estimate", done: index, total: roots.length }));
@@ -2797,12 +2810,12 @@ async function estimate($, roots) {
         if (made === null)
           throw new Error("the model gave no usable answer");
         await saveEstimate(ioOf($), root, made);
-        await update($, errorAtom, () => "");
       } catch (error) {
-        await update($, errorAtom, () => `${project.name}: ${why(error)}`);
+        failed.push(`${project.name} (${why(error)})`);
         $.ui.log(`projects: estimate failed for ${project.name} (${why(error)})`, { to: "debug" });
       }
     }
+    await update($, errorAtom, () => failed.length === 0 ? "" : words().noEstimate(failed.join(", ")));
   } finally {
     kept.isReading = false;
     await update($, busyAtom, () => null);
@@ -2828,14 +2841,14 @@ function actionsOf($, snapshot) {
     openChat: (id) => {
       const link = chatLink(id);
       if (link !== null)
-        openLink(ioOf($), { link, platform: kept.platform }).catch((error) => update($, errorAtom, () => why(error)));
+        openLink(ioOf($), { link, platform: kept.platform }).catch((error) => update($, errorAtom, () => words().failed(why(error))));
     },
     toggleFold: (name) => void update($, unfoldedAtom, (open) => open.includes(name) ? open.filter((one) => one !== name) : [...open, name]),
     openBoard: () => {
       if (kept.paths === null || snapshot === null)
         return;
       const { own } = kept.paths;
-      writeData(ioOf($), own, snapshot).then(() => openBoard(ioOf($), { own, pluginRoot: $.plugin.root, platform: kept.platform })).catch((error) => update($, errorAtom, () => why(error)));
+      writeData(ioOf($), own, snapshot).then(() => openBoard(ioOf($), { own, pluginRoot: $.plugin.root, platform: kept.platform })).catch((error) => update($, errorAtom, () => words().failed(why(error))));
     },
     estimate: () => void estimate($, all.filter(needsEstimate).map((project) => project.root)),
     estimateOne: (root) => void estimate($, [root]),

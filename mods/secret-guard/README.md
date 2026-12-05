@@ -70,13 +70,13 @@ There are no plugin options.
 
 ## Limits
 
-- It fails open: if the scan itself crashes, the call goes through and a debug line is logged, because a mod error must never block a turn.
+- It fails closed: if the scan itself crashes on a call that could carry a secret (a file write, `git add`, `git commit`, `git push`), that call is refused with the reason, so a key never slips through a broken check. Any other call goes through.
 - Only the text a call adds is scanned (`Edit`'s new string, not the old one).
-- Shell commands other than `git add` and `git commit` (for example `echo KEY=... > config.js`) are not scanned.
+- Of other shell commands, only text written into a file by a heredoc fed to `cat` or `tee`, or by `echo`/`printf` with `>` or `| tee`, is scanned. A program that writes the file itself (`node -e`, `python -c`, `sed -i`, `cp`) is not.
 - A placeholder is replaced in Bash commands only, as raw text: Claude quotes it as it would the value (a `$` inside double quotes would still expand). Other tools get the placeholder.
 - The screen still draws a tool's own output record as it came (for example a command that prints the real value); recording mode masks it, and Claude only reads the placeholder.
 - Recording mode masks what it can see in one string: a key split across differently colored pieces of a row may stay visible.
-- `git add` is dry-run from the session's working directory or `git -C dir`; a `cd` earlier in the same command is not followed.
+- Git runs where the command would run it: the session's folder, a `cd dir` earlier on the same line (`~`, `$HOME` and `$(git rev-parse --show-toplevel)` included; a `cd` inside `( … )` ends with it), or `git -C dir`, and through `sudo`, `env` or `VAR=value`. Text in quotes or a heredoc (a commit message) is never read as a command. A `cd` to a folder named by another variable (`cd "$REPO"`) or `cd -` can't be followed, so that git command is refused with the reason; Claude can run it again with `git -C` and the full path. `git commit` with paths (`git commit -m x src/a.ts`) also scans what those paths hold unstaged.
 
 Uses no model tokens: it is plain pattern matching. While the session holds a placeholder, the system prompt carries a three-sentence note (~100 input tokens, counted from its words).
 

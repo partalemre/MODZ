@@ -198,22 +198,32 @@ function headerSvg(view, width) {
     ].join("")
   };
 }
-function wrapTwo(text, width, size) {
+function wrapLines(text, width, spec) {
   const words = text.split(" ");
-  const first = [];
-  while (words.length > 0 && measure$1([...first, words[0]].join(" "), { size }) <= width)
-    first.push(words.shift() ?? "");
-  if (words.length === 0)
-    return [first.join(" ")];
-  return [first.join(" "), fit(words.join(" "), width, { size })].filter((line) => line !== "");
+  const lines = [];
+  while (words.length > 0 && lines.length < spec.most - 1) {
+    const line = [];
+    while (words.length > 0 && measure$1([...line, words[0]].join(" "), { size: spec.size }) <= width)
+      line.push(words.shift() ?? "");
+    if (line.length === 0)
+      break;
+    lines.push(line.join(" "));
+  }
+  if (words.length > 0)
+    lines.push(fit(words.join(" "), width, { size: spec.size }));
+  return lines.filter((line) => line !== "");
 }
+const wrapTwo = (text, width, size) => wrapLines(text, width, { size, most: 2 });
+const BANNER_LINES = 3;
+const BANNER_LINE_STEP = 18;
+const BANNER_PAD = 6;
 function bannerSvg(banner, width) {
   const size = 13.5;
   const textX = 26;
-  const wrapped = wrapTwo(banner.text, width - textX, size);
-  const height = wrapped.length === 1 ? 24 : 42;
+  const wrapped = wrapLines(banner.text, width - textX, { size, most: BANNER_LINES });
+  const height = BANNER_PAD + wrapped.length * BANNER_LINE_STEP;
   const tone = banner.tone;
-  const texts = wrapped.map((line, i) => `<text x="${textX}" y="${16 + i * 18}" font-size="${size}" style="fill:var(--${tone})">${escape(line)}</text>`);
+  const texts = wrapped.map((line, i) => `<text x="${textX}" y="${16 + i * BANNER_LINE_STEP}" font-size="${size}" style="fill:var(--${tone})">${escape(line)}</text>`);
   return {
     height,
     source: [
@@ -806,6 +816,7 @@ function terminalCard(ui, props) {
 }
 
 const HEREDOC = /^<<-?\s*(['"]?)([A-Za-z0-9_.-]+)\1/;
+const HEREDOC_SCAN = 256;
 const HARMLESS_TARGET = /^\/dev\/(?:null|zero|stdout|stderr|tty|fd\/\d+)$/;
 const TEMP_PATH = /^(?:\/tmp|\/private\/tmp|\/var\/folders|\$\{?TMPDIR\}?|\$\{?TMP\}?)\//;
 const WORD_END = /[\s;|&<>()]/;
@@ -835,10 +846,23 @@ function opaqueEnd(text, at) {
     return closeAt(text, at + 1, "`");
   if (c !== "$" || text[at + 1] !== "(")
     return -1;
+  return parenEnd(text, at + 1);
+}
+function parenEnd(text, open) {
   let depth = 0;
-  for (let i = at + 1;i < text.length; i += 1) {
+  const pending = [];
+  for (let i = open;i < text.length; i += 1) {
+    if (text[i] === `
+` && pending.length > 0) {
+      i = skipBodies(text, i + 1, pending.splice(0)) - 1;
+      continue;
+    }
+    const heredoc = heredocAt(text, i);
     const inner = text[i] === "(" || text[i] === ")" ? -1 : opaqueEnd(text, i);
-    if (inner > i)
+    if (heredoc !== null) {
+      pending.push(heredoc.delimiter);
+      i += heredoc.length - 1;
+    } else if (inner > i)
       i = inner - 1;
     else if (text[i] === "(")
       depth += 1;
@@ -849,12 +873,21 @@ function opaqueEnd(text, at) {
 }
 function closeAt(text, from, quote) {
   for (let i = from;i < text.length; i += 1) {
+    const isSubstitution = quote === '"' && (text[i] === "`" || text[i] === "$" && text[i + 1] === "(");
     if (text[i] === "\\" && quote !== "'")
       i += 1;
+    else if (isSubstitution)
+      i = opaqueEnd(text, i) - 1;
     else if (text[i] === quote)
       return i + 1;
   }
   return text.length;
+}
+function heredocAt(text, at) {
+  if (!text.startsWith("<<", at) || text[at - 1] === "<" || text[at + 2] === "<")
+    return null;
+  const found = HEREDOC.exec(text.slice(at, at + HEREDOC_SCAN));
+  return found === null ? null : { delimiter: found[2] ?? "", length: found[0].length };
 }
 function skipBodies(text, from, delimiters) {
   let at = from;
@@ -902,11 +935,10 @@ function splitCommands(command) {
       i = (newline === -1 ? command.length : newline) - 1;
       continue;
     }
-    const isHeredoc = command.startsWith("<<", i) && command[i - 1] !== "<" && command[i + 2] !== "<";
-    const heredoc = isHeredoc ? HEREDOC.exec(command.slice(i)) : null;
+    const heredoc = heredocAt(command, i);
     if (heredoc !== null) {
-      pending.push(heredoc[2] ?? "");
-      i += heredoc[0].length - 1;
+      pending.push(heredoc.delimiter);
+      i += heredoc.length - 1;
       continue;
     }
     const size = separatorAt(command, i);
@@ -954,6 +986,31 @@ function redirectTargets(segment) {
     i = after - 1;
   }
   return targets;
+}
+function substitutions(text) {
+  const found = [];
+  let isDouble = false;
+  for (let i = 0;i < text.length; i += 1) {
+    const c = text[i];
+    const isOpen = c === "`" || c === "$" && text[i + 1] === "(";
+    const isArithmetic = c === "$" && text[i + 2] === "(";
+    if (c === "\\")
+      i += 1;
+    else if (c === '"')
+      isDouble = !isDouble;
+    else if (!isDouble && c === "'")
+      i = closeAt(text, i + 1, "'") - 1;
+    else if (!isDouble && isCommentAt(text, i))
+      break;
+    else if (isOpen) {
+      const end = opaqueEnd(text, i);
+      const closer = c === "`" ? "`" : ")";
+      if (!isArithmetic)
+        found.push(text.slice(i + (c === "`" ? 1 : 2), text[end - 1] === closer ? end - 1 : end));
+      i = end - 1;
+    }
+  }
+  return found;
 }
 
 const hasShort = (args, letter) => args.some((a) => /^-[a-zA-Z]+$/.test(a) && a.includes(letter));
@@ -1177,7 +1234,7 @@ const WRAPPERS = {
   builtin: { valued: [], skip: 0 }
 };
 const KEYWORDS = new Set(["then", "do", "else", "!", "if", "elif", "while", "until"]);
-const SHELLS = new Set(["bash", "sh", "zsh", "dash", "ksh"]);
+const SHELLS = new Set(["bash", "sh", "zsh", "dash", "ksh", "su"]);
 const XARGS_VALUED = new Set(["-I", "-L", "-n", "-P", "-s", "-d", "-E", "-a", "--arg-file", "--delimiter", "--max-args", "--max-procs", "--max-lines", "--eof"]);
 const READ_ONLY$1 = new Set(["ls", "cat", "echo", "printf", "grep", "rg", "find", "less", "head", "tail", "cd", "git"]);
 const ASSIGNMENT$1 = /^[A-Za-z_][A-Za-z0-9_]*=/;
@@ -1210,7 +1267,8 @@ function classifyLine(command, startDir, depth) {
     return ctx.found;
   const scopes = [];
   const vars = new Map;
-  for (const raw of splitCommands(command)) {
+  for (const joined of splitCommands(command)) {
+    const raw = joined.replace(/\\\n/g, " ");
     readAssignments(raw, vars);
     const opens = raw.match(/^\s*\(+/)?.[0].trim().length ?? 0;
     const tail = raw.replace(/(?:\s*(?:\d*>>?|&>>?|<)\s*\S+|\s*&)+\s*$/, "");
@@ -1218,6 +1276,8 @@ function classifyLine(command, startDir, depth) {
     for (let k = 0;k < opens; k += 1)
       scopes.push(ctx.dir);
     const segment = expandVars(raw, vars);
+    for (const inner of substitutions(segment))
+      ctx.found.push(...classifyLine(inner, ctx.dir, depth + 1));
     const move = classifyWords(commandWords(segment), ctx);
     const closeAt = closes > 0 ? segment.lastIndexOf(")") : segment.length;
     addWrites(segment.slice(0, closeAt), ctx);
@@ -1302,8 +1362,9 @@ function innerCommand(cmd, args) {
     return args.join(" ");
   if (!SHELLS.has(cmd))
     return null;
-  const at = args.findIndex((arg) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg));
-  return at === -1 ? null : args[at + 1] ?? null;
+  const at = args.findIndex((arg) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg) || arg === "--command");
+  const line = args[at + 1] === "--" ? args[at + 2] : args[at + 1];
+  return at === -1 ? null : line ?? null;
 }
 function classifyXargs(args, ctx) {
   let at = 0;

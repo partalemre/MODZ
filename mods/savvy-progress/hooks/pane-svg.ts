@@ -29,9 +29,11 @@ export const stepsOf = (a: AgentRun): string => {
 // request rather than show "—" or the alias.
 const UNNAMED = ['', 'inherit']
 
+export const hasModelName = (a: AgentRun): boolean => !UNNAMED.includes(a.model ?? '')
+
 export const modelLine = (a: AgentRun): string => {
   const round = a.round > 1 ? `${t().round} ${a.round}` : ''
-  const model = UNNAMED.includes(a.model ?? '') ? '' : modelName(a.model)
+  const model = hasModelName(a) ? modelName(a.model) : ''
   return [model, effortWord(a.effort), round].filter(Boolean).join(' · ')
 }
 
@@ -64,9 +66,10 @@ export const outcomeSvg = (isOk: boolean): string => {
   return paneSvg(OUTCOME, OUTCOME, `<path class="${isOk ? 'i-m' : 'i-danger'} m-draw" d="${path}" pathLength="1" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`)
 }
 
+// A planned task's model and thinking level in words ("Opus · çok derin düşünme"), never the tier's own codes.
 export const plannedLine = (p: Planned): string => {
-  const tier = plannedTierOf(p.tier)
-  const parts = [TIER_MODEL[tier] ?? '']
+  const [model = '', effort] = (TIER_MODEL[plannedTierOf(p.tier)] ?? '').split(' · ')
+  const parts = [model, effort === undefined ? '' : effortWord(effort)]
   if (p.after.length) parts.push(t().after(p.after.join(', ')))
   return parts.filter(Boolean).join(' · ')
 }

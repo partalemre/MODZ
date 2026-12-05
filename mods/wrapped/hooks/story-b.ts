@@ -3,7 +3,7 @@ import { agentCrab, box, C, circle, dust, ease, fitBody, fitSize, H, INNER, PAD,
 import type { SlideCtx } from './film-parts'
 import { counted, quote } from './story-a'
 import { storyWords } from './story-words'
-import { compact, monthName, shortMonth } from './words'
+import { compact, monthName, shortMonth, words } from './words'
 import type { Named } from '../types'
 import { NOVEL_TOKENS } from './stats'
 
@@ -160,7 +160,7 @@ export function hardestSlide({ w, t, step, isNamed }: SlideCtx): string {
 
 export function modelSlide({ w, t }: SlideCtx): string {
   const s = storyWords()
-  const total = Math.max(1, w.models.reduce((sum, row) => sum + row.count, 0))
+  const total = Math.max(1, w.modelReplies ?? 0, w.models.reduce((sum, row) => sum + row.count, 0))
   const top = w.models[0]
   const share = Math.round(((top?.count ?? 0) / total) * 100)
   const paints = [C.ink, C.clay, C.violet, C.moss, C.sky]
@@ -172,7 +172,7 @@ export function modelSlide({ w, t }: SlideCtx): string {
 
     return part
   })
-  const rows = w.models.slice(0, 4).map((row, index) => txt(`${row.name} · %${Math.round((row.count / total) * 100)}`, { x: PAD, y: 625 + index * 44, size: 26, fill: C.ink }))
+  const rows = w.models.slice(0, 4).map((row, index) => txt(`${row.name} · ${words().percent(Math.round((row.count / total) * 100))}`, { x: PAD, y: 625 + index * 44, size: 26, fill: C.ink }))
 
   return [
     sheet(C.cream),

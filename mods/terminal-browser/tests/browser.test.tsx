@@ -71,7 +71,7 @@ test('before its first frame the pane says why a page stopped, and how to try ag
 
   console.log(`@@TREE@@pane-error@@${JSON.stringify(await ui.drawn())}`)
   const text = await shown(ui)
-  expect(text).toContain('net::ERR_NAME_NOT_RESOLVED')
+  expect(text).toContain('Bu adres bulunamadı (net::ERR_NAME_NOT_RESOLVED)')
   expect(text).toContain('/browser ile yeniden dene')
   expect(text).not.toContain('Sayfa yükleniyor…')
 })

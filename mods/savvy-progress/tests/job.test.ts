@@ -2,6 +2,7 @@ import { expect } from 'claude-code/testing'
 import { test } from './fixtures'
 
 import { setLang } from '../hooks/i18n'
+import { blankFlow } from '../hooks/flow'
 import { deriveJob, joinJob, percentText, sealJob } from '../hooks/job'
 import type { AgentRun, Flow } from '../types'
 
@@ -92,4 +93,12 @@ test('a job is named after the request it serves; without one, after its first h
   expect(deriveJob({ flow: null, agents: two, job: asked, tasks: [] })?.title).toBe('Compare the two mods')
   expect(deriveJob({ flow: null, agents: two, job: { ...asked, asked: undefined }, tasks: [] })?.title).toBe('Read the tests ve 1 iş daha')
   expect(joinJob(null, 'a', 1, 'Compare the two mods').asked).toBe('Compare the two mods')
+})
+
+test("a report's crew is this job's helpers, never the main loop or earlier jobs; an untitled one is named by them", () => {
+  const flow = { ...blankFlow(), total: 2, done: 0 }
+  const agents = [run('main', { isMain: true }), run('old', { status: 'done' }), run('a'), run('b')]
+  const v = deriveJob({ flow, agents, job: job(['main', 'a', 'b']), tasks: [] })
+  expect(v?.crew).toBe(2)
+  expect(v?.title).not.toBe('savvy-flow')
 })

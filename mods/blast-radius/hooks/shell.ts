@@ -1,7 +1,10 @@
 // Reading a shell line closely enough to find each command in it: quoted text, a backslash's
-// next character, `$( … )` and a heredoc's body are text, never a separator or a command.
+// next character and a heredoc's body are text, never a separator or a command. A `$( … )` or
+// backticks are one word of their line; the command inside is read on its own (`substitutions`).
 
 const HEREDOC = /^<<-?\s*(['"]?)([A-Za-z0-9_.-]+)\1/
+// How far past `<<` a delimiter is looked for, so a long line is never copied to read one.
+const HEREDOC_SCAN = 256
 // Redirect targets that keep nothing: writing there loses no file.
 const HARMLESS_TARGET = /^\/dev\/(?:null|zero|stdout|stderr|tty|fd\/\d+)$/
 // Temp folders, as written or as the shell will fill them in: nothing there is the person's work.
@@ -38,10 +41,25 @@ function opaqueEnd(text: string, at: number): number {
   if (c === '"') return closeAt(text, at + 1, '"')
   if (c === '`') return closeAt(text, at + 1, '`')
   if (c !== '$' || text[at + 1] !== '(') return -1
+
+  return parenEnd(text, at + 1)
+}
+
+/** The index after the `)` closing the `(` at `open`; a heredoc inside is skipped whole, so its quotes stay text. */
+function parenEnd(text: string, open: number): number {
   let depth = 0
-  for (let i = at + 1; i < text.length; i += 1) {
+  const pending: string[] = []
+  for (let i = open; i < text.length; i += 1) {
+    if (text[i] === '\n' && pending.length > 0) {
+      i = skipBodies(text, i + 1, pending.splice(0)) - 1
+      continue
+    }
+    const heredoc = heredocAt(text, i)
     const inner = text[i] === '(' || text[i] === ')' ? -1 : opaqueEnd(text, i)
-    if (inner > i) i = inner - 1
+    if (heredoc !== null) {
+      pending.push(heredoc.delimiter)
+      i += heredoc.length - 1
+    } else if (inner > i) i = inner - 1
     else if (text[i] === '(') depth += 1
     else if (text[i] === ')' && --depth === 0) return i + 1
   }
@@ -49,13 +67,24 @@ function opaqueEnd(text: string, at: number): number {
   return text.length
 }
 
+// Inside double quotes a `$( … )` or backticks still run, and their own quotes don't close the outer ones.
 function closeAt(text: string, from: number, quote: string): number {
   for (let i = from; i < text.length; i += 1) {
+    const isSubstitution = quote === '"' && (text[i] === '`' || (text[i] === '$' && text[i + 1] === '('))
     if (text[i] === '\\' && quote !== "'") i += 1
+    else if (isSubstitution) i = opaqueEnd(text, i) - 1
     else if (text[i] === quote) return i + 1
   }
 
   return text.length
+}
+
+/** A heredoc's `<<DELIM` at `at` (not a `<<<` here-string): its delimiter and how long the operator is. */
+function heredocAt(text: string, at: number): { delimiter: string; length: number } | null {
+  if (!text.startsWith('<<', at) || text[at - 1] === '<' || text[at + 2] === '<') return null
+  const found = HEREDOC.exec(text.slice(at, at + HEREDOC_SCAN))
+
+  return found === null ? null : { delimiter: found[2] ?? '', length: found[0].length }
 }
 
 /** The index after the last heredoc body that starts at `from`. */
@@ -105,12 +134,10 @@ export function splitCommands(command: string): string[] {
       i = (newline === -1 ? command.length : newline) - 1
       continue
     }
-    // `<<<` is a here-string, not a heredoc.
-    const isHeredoc = command.startsWith('<<', i) && command[i - 1] !== '<' && command[i + 2] !== '<'
-    const heredoc = isHeredoc ? HEREDOC.exec(command.slice(i)) : null
+    const heredoc = heredocAt(command, i)
     if (heredoc !== null) {
-      pending.push(heredoc[2] ?? '')
-      i += heredoc[0].length - 1
+      pending.push(heredoc.delimiter)
+      i += heredoc.length - 1
       continue
     }
     const size = separatorAt(command, i)
@@ -159,4 +186,27 @@ export function redirectTargets(segment: string): string[] {
   }
 
   return targets
+}
+
+/** The command lines `$( … )` and backticks run, inside double quotes too; single quotes, `\\$(` and `$(( … ))` stay text. */
+export function substitutions(text: string): string[] {
+  const found: string[] = []
+  let isDouble = false
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i]
+    const isOpen = c === '`' || (c === '$' && text[i + 1] === '(')
+    const isArithmetic = c === '$' && text[i + 2] === '('
+    if (c === '\\') i += 1
+    else if (c === '"') isDouble = !isDouble
+    else if (!isDouble && c === "'") i = closeAt(text, i + 1, "'") - 1
+    else if (!isDouble && isCommentAt(text, i)) break
+    else if (isOpen) {
+      const end = opaqueEnd(text, i)
+      const closer = c === '`' ? '`' : ')'
+      if (!isArithmetic) found.push(text.slice(i + (c === '`' ? 1 : 2), text[end - 1] === closer ? end - 1 : end))
+      i = end - 1
+    }
+  }
+
+  return found
 }

@@ -30,7 +30,7 @@ async function checkCapabilities(host: Host, command: string[]): Promise<{ ok: t
       const parsed = line ? JSON.parse(line) : null
       if (parsed && Array.isArray(parsed.capabilities)) capabilities = parsed.capabilities
     } catch (err) {
-      host.log(`terminal-browser: capabilities yanıtı okunamadı: ${err}`, { to: 'debug' })
+      host.log(`terminal-browser: could not read the capabilities answer: ${err}`, { to: 'debug' })
     }
   }
   const ok = REQUIRED_CAPABILITIES.every(need => capabilities.includes(need))

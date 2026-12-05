@@ -1,7 +1,7 @@
 // The engine beneath secret-guard in tests: files, git answers, the dialog answered with `choice`.
 
 // `env` is what `$.env.get` answers: MODZ_LANG=tr for the Turkish tests, unset for the English ones.
-export type Setup = { /** git answers cut at the engine's output cap, by key. */ truncated?: string[]; /** Where the session works now (`/work` when not given), and each folder git was started in. */ cwd?: string; gitDirs?: string[]; choice: string; env: Record<string, string>; asked: string[]; files: Record<string, string>; ran: any[]; git: Record<string, string>; cards: string[][]; trees: any[]; dialogs: any[]; theme: string; surface: 'terminal' | 'desktop'; columns?: number; surfaces?: string[]; statuses: (string | undefined)[]; stored: unknown[]; drawn?: unknown }
+export type Setup = { /** git answers cut at the engine's output cap, by key. */ truncated?: string[]; /** Where the session works now (`/work` when not given), and each folder git was started in. */ cwd?: string; gitDirs?: string[]; /** Folders that are not there: git started in one fails to spawn. */ missing?: string[]; choice: string; env: Record<string, string>; asked: string[]; files: Record<string, string>; ran: any[]; git: Record<string, string>; cards: string[][]; trees: any[]; dialogs: any[]; theme: string; surface: 'terminal' | 'desktop'; columns?: number; surfaces?: string[]; statuses: (string | undefined)[]; stored: unknown[]; drawn?: unknown }
 
 // The card as the person reads it: one string per line, indents included.
 export function textOf(node: any): string {
@@ -56,7 +56,7 @@ export function stub($: any, on: any, setup: Setup) {
     return { value: undefined }
   })
   on('command.register', () => ({ value: undefined }))
-  on('fs.exists', (_: any, e: any) => ({ value: e.path in setup.files }))
+  on('fs.exists', (_: any, e: any) => ({ value: e.path in setup.files && !(setup.missing ?? []).includes(e.path) }))
   on('fs.read', (_: any, e: any) => ({ value: setup.files[e.path] ?? '' }))
   on('fs.stat', (_: any, e: any) => ({ value: { kind: 'file', size: (setup.files[e.path] ?? '').length, mtimeMs: 0, isLink: false } }))
   on('fs.write', (_: any, e: any) => {
@@ -66,6 +66,7 @@ export function stub($: any, on: any, setup: Setup) {
   })
   on('session.cwd', () => ({ value: setup.cwd ?? '/work' }))
   on('process.run', (_: any, e: any) => {
+    if (setup.missing?.includes(e.init?.cwd)) throw new Error(`posix_spawn ${e.argv[0]} ENOENT`)
     if (e.argv[0] === 'git') setup.gitDirs?.push(e.init?.cwd)
     const key = e.argv.slice(1).join(' ')
     const stdout = setup.git[key] ?? ''

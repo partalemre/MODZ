@@ -134,7 +134,7 @@ function planRow(ui: Ui, view: PaneView, plan: PlanRow) {
   const say = words()
   const isOpen = view.openPlan === plan.path
   const press = () => view.acts.togglePlan(plan.path)
-  const count = plan.done > 0 ? `${plan.done}/${plan.total}` : `${plan.total} · ${say.unmarked}`
+  const count = plan.done > 0 ? `${plan.done}/${plan.total}` : say.unmarked(plan.total)
   // The plan's own title is its button (it never changes); open or shut is the arrow, the count and meter beside it.
   const meter = view.isText || plan.done === 0 ? null : <Svg key={`${plan.path}:m`} {...view.motion.pic(`${plan.path}:m`, planMeterPic(plan))} />
   const row = view.isText
@@ -223,7 +223,7 @@ export function detailPane(ui: Ui, view: PaneView, project: Project) {
 
   return (
     <Box flexDirection="column" gap={3} alignItems="flex-start">
-      {view.error === '' ? null : <Text key="err" color="error">{say.failed(view.error)}</Text>}
+      {view.error === '' ? null : <Text key="err" color="error">{view.error}</Text>}
       {flush(ui, 'back-row', <Button key="back" label={say.back} plain dimColor onPress={() => view.acts.select('')} />)}
       {headBlock(ui, view, project)}
       {nextBlock(ui, view, project)}

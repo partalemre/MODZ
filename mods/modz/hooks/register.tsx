@@ -298,7 +298,8 @@ function footerHooks(on: On): void {
     const onPress = () => showHub(swapOf($)).catch(cause => $.ui.log(`modz: the footer's panel button failed: ${String(cause)}`, { to: 'debug' }))
 
     return pinned(e, footerTree($.ui.resolve(e), { modes: e.props.modes, onPress }))
-  })
+    // A failed draw leaves the app's own mode labels, not an empty footer.
+  }).catch(($, e, next) => next(e))
 }
 
 export const register: Register = (on, options) => {

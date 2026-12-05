@@ -7,6 +7,8 @@ import { elapsedText, nowOf } from '../hooks/now'
 import { setLang } from '../hooks/kit/lang'
 import type { HubCard } from '../types'
 import { stubWorld } from './world'
+import { isFirstRun } from '../hooks/first-run'
+import type { HubView } from '../hooks/hub-pane'
 
 const PANE = { plugin: 'modz', component: 'Pane', requestId: 'modz', viewport: { columns: 100, rows: 40 }, props: { bodyColumns: 50 } } as const
 const MINUTE = 60_000
@@ -265,4 +267,22 @@ test('with only the hub installed it says so and leads to the install lines', { 
   expect((await ui.find({ key: 'add-mods' }))?.props).toMatchObject({ label: 'Kurulacak modları gör', variant: 'primary' })
   await ui.press({ key: 'add-mods' })
   expect(world.up).toEqual(['modz'])
+})
+
+test('the hub\'s own upkeep rows do not hide the first-run line', () => {
+  const view = (panes: string[]) => ({ isEditing: false, hidden: [], rows: panes.map(pane => ({ entry: { pane } })) }) as unknown as HubView
+
+  expect(isFirstRun(view(['modz-mods', 'modz-updates', 'modz-weight']))).toBe(true)
+  expect(isFirstRun(view(['modz-mods', 'tests']))).toBe(false)
+})
+
+test('desktop: with nothing running but a row waiting, no "calm" line contradicts it', { timeoutMs: 20_000, plugins: reporters }, async ($: any, on: any) => {
+  stubWorld(on, { enabled: ['modz', 'test-badge'] })
+  await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
+  await say($, 'tests', tests)
+  const seen = await texts(await $.ui.mount({ ...PANE, surface: 'desktop' }))
+
+  expect(seen).toContain('Seni bekleyenler')
+  expect(seen.some(line => line.startsWith('Sakin'))).toBe(false)
+  expect(seen).not.toContain('Şu an')
 })

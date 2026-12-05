@@ -29,6 +29,9 @@ test('the person’s words are prompts; what the engine wrote in their place is 
   expect(promptText('<system-reminder>x</system-reminder>')).toBe('')
   expect(promptText('<local-command-stdout>done</local-command-stdout>')).toBe('')
   expect(promptText('[Request interrupted by user]')).toBe('')
+  // A message the person typed may start with a tag; it is still their turn.
+  expect(promptText('<div> is misaligned, fix it')).toBe('<div> is misaligned, fix it')
+  expect(promptText('<ide_opened_file>a.ts</ide_opened_file>')).toBe('')
 })
 
 test('torn lines are skipped and counted; results are parsed only for kept calls', () => {

@@ -5,7 +5,7 @@ import { bandOf, buttonsOf, hubCardOf, measure, modz, newWorld, said, start, stu
 // The band card from the threshold on: ask, "Not now", compaction, a written note and a failed one, on both surfaces.
 
 const ASK = ['handoff-compact', 'handoff-write', 'handoff-snooze']
-const NOTE = /^\/w\/\.claude\/handoff\/\d{4}-\d{2}-\d{2}-\d{4}\.md$/
+const NOTE = /^\/w\/\.claude\/handoff\/\d{4}-\d{2}-\d{2}-\d{6}\.md$/
 
 for (const surface of ['terminal', 'desktop'] as const) {
   test(`${surface}: under the threshold the band is theirs alone; at 82% the card asks`, async ($: any, on: any) => {

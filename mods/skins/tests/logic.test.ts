@@ -50,7 +50,7 @@ test('long output keeps its head and tail and counts the rest', async () => {
   const lines = Array.from({ length: 30 }, (_, i) => `line ${i}`).join('\n')
   const clipped = clipLines(lines, 8, 4).split('\n')
 
-  expect(clipped[8]).toBe('… 18 lines hidden')
+  expect(clipped[8]).toBe('… 18 satır gizlendi')
   expect(clipped[12]).toBe('line 29')
   expect(clipLines('a\nb', 8, 4)).toBe('a\nb')
 })
@@ -72,7 +72,7 @@ test('only the tools a skin can draw faithfully get a kind', async () => {
 
 test('a call summarises to the one thing worth a glance', async () => {
   expect(summarize('Bash', { command: 'pnpm test\n  --filter hub' }, '/w')).toBe('pnpm test')
-  expect(summarize('Grep', { pattern: 'TODO', path: '/w/src' }, '/w')).toBe('TODO in src')
+  expect(summarize('Grep', { pattern: 'TODO', path: '/w/src' }, '/w')).toBe('TODO (src içinde)')
   expect(summarize('Bash', null, '/w')).toBe('')
 })
 
@@ -287,11 +287,11 @@ test('code is split into comments, strings, numbers and keywords by language', a
 })
 
 test('plan limits read as 5s and 7g, and a meter warns as it fills', async () => {
-  expect(limitLabel('five_hour')).toBe('5s')
+  expect(limitLabel('five_hour')).toBe('5sa')
   expect(limitLabel('seven_day')).toBe('hafta')
-  expect(metersOf({ context: 42.4, limits: [{ label: '5s', percent: 120 }] })).toEqual([
+  expect(metersOf({ context: 42.4, limits: [{ label: '5sa', percent: 120 }] })).toEqual([
     { label: 'hafıza', percent: 42 },
-    { label: '5s', percent: 100 },
+    { label: '5sa', percent: 100 },
   ])
   expect(meterColor(85, tokyoNight.palette)).toBe(tokyoNight.palette.warn)
   expect(usageSvg([{ label: 'hafıza', percent: 42 }], tokyoNight.palette).alt).toBe('hafıza %42')
@@ -303,6 +303,13 @@ test('a long cell wraps on its words, breaks a word too long for the column, and
   expect(wrapCell('word '.repeat(80), 60, { isMono: false, maxLines: 2 }).at(-1)).toMatch(/…$/)
 })
 
+test('the code card counts its lines in the interface language', () => {
+  const card = codeSvg('a\nb', 'ts', { palette: tokyoNight.palette, width: 480 })
+
+  expect(card.source).toContain('2 satır')
+  expect(card.source).not.toContain('lines')
+})
+
 test('a long cell keeps every line unless asked to cap them, as does a long header', async () => {
   const words = 'word '.repeat(80).trim()
   const lines = wrapCell(words, 60, { isMono: false })
@@ -312,7 +319,8 @@ test('a long cell keeps every line unless asked to cap them, as does a long head
   expect(lines.length > 6).toBe(true)
   expect(lines.join(' ')).toBe(words)
   expect(card.source).not.toContain('…')
-  expect(header[1]?.toUpperCase().split(' ').every(word => card.source.includes(word))).toBe(true)
+  // Capitals follow the interface language (Turkish here), so a Turkish header keeps its dotted İ.
+  expect(header[1]?.toLocaleUpperCase('tr').split(' ').every(word => card.source.includes(word))).toBe(true)
 })
 
 test('crowded columns start from their longest word, give the fullest the most, and stay inside the card', async () => {

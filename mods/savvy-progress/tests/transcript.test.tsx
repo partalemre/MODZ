@@ -165,6 +165,10 @@ test('an agent that ended says what it found: the first sentences of its report;
   expect(done.lines).toEqual([])
   expect(done.why).toBe('')
   expect(firstSentences('x'.repeat(130) + '. İkinci cümle.')).toBe('x'.repeat(130) + '.')
+  // Names keep their own marks; only paired emphasis, table rules and bars go; a list item ends a sentence.
+  expect(firstSentences('Fixed MAX_RUNS and __init__.py, 3 * 4 is **twelve**.')).toBe('Fixed MAX_RUNS and __init__.py, 3 * 4 is twelve.')
+  expect(firstSentences('|a|b|\n|---|---|\n|1|2|')).toBe('a b 1 2')
+  expect(firstSentences(`- ${'a'.repeat(300)}\n- ${'b'.repeat(300)}`)).toBe('a'.repeat(300))
 
   const failed = agentCard(helper({ status: 'failed', endReason: 'aborted', history: [called('testleri çalıştırıyor', { isError: true })] }))
   expect(failed.isFailed).toBe(true)

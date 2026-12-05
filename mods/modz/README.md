@@ -15,11 +15,10 @@ Install this first, then the mods you want. Start a new session, or run `/reload
 
 ## What you see
 
-The panel stays closed until you ask for it: `/modz`, or a press on **modz** under the prompt, opens it on the right. In the desktop app the prompt footer also carries a dim **MODZ** button beside the mode labels: like the app's own session-rail toggle, one press brings the panel back (over any mod's pane) and the next puts it away. It never takes the keyboard from the prompt.
+The panel stays closed until you ask for it: `/modz`, or a press on **modz** under the prompt, opens it on the right. In the desktop app the prompt footer also carries a dim **MODZ** button beside the mode labels: one press brings the panel back (over any mod's pane); it never puts it away (the panel's own ✕ closes it) and never takes the keyboard from the prompt.
 
-- **A head card** that leads with what needs you most: a failure, then a warning, then live work. Idle, it says "All quiet". When something leads, a primary button opens that mod's pane (for example "Open Tests").
-- **Now**, above the sections, so a working day needs no pane swap: any mod that fails or warns first, then each running agent (its task, how long it has run, its cost once it has one; three by name, the rest as "+2 more"), the plan's current step under its "3 of 9 steps", and the usage line. Nothing running, nothing drawn. A press on any of these lines opens that mod's pane for the detail. A row in Now is that mod's row, moved: it is not drawn again in its section, and a section left with no rows has no heading.
-- **Rows in three sections**, each with the mod's one-line report and an **Open** button. In the terminal the rows also have number keys (`1` to `9`, then `0`).
+- **Now** and **Needs you**, above the sections, so a working day needs no pane swap: any mod that fails or warns first, then each running agent (its task, how long it has run, its cost once it has one; three by name, the rest as "+2 more"), the plan's current step under its "3 of 9 steps", and the usage line; what fails or waits for you stands under its own heading. With nothing going on, one quiet sentence says so. In the terminal a primary button also opens the mod that leads (for example "Open Tests"). A press on any of these lines opens that mod's pane for the detail. A row in Now is that mod's row, moved: it is not drawn again in its section, and a section left with no rows has no heading.
+- **Rows in four sections** (Work, Safety, Meters & settings, and Upkeep, folded), each with the mod's one-line report; the row's name is the button that opens it. In the terminal the rows also have number keys (`1` to `9`, then `0`).
 
 | Section | Row | Mod |
 |---|---|---|
@@ -32,11 +31,12 @@ The panel stays closed until you ask for it: `/modz`, or a press on **modz** und
 | | Checkpoints | `checkpoint` |
 | Meter | Usage | `hud-pro` |
 | | Look | `skins` |
-| | Mods | `modz` (the catalog below) |
-| | Connections | `modz` (below) |
-| | Dead weight | `modz` (below) |
+| Upkeep | Mods | `modz` (the catalog below) |
+| | Tool connections | `modz` (below) |
+| | Unused add-ons | `modz` (below) |
+| | Updates | `modz` |
 
-A row shows for a mod the marketplace lists as on, or for a mod that has reported a line. Each mod reports one short line (60 characters at most) with a tone: idle, live, ok, warn or bad. Mods that draw no pane of their own (`blast-radius`, `secret-guard`, `session-budget`, `cache-tax`, `done-ping`, `reflect-mod`, `terminal-browser`) have no row.
+A row shows for a mod the marketplace lists as on, or for a mod that has reported a line. Each mod reports one short line (cut at 200 characters) with a tone: idle, live, ok, warn or bad. Mods that draw no pane of their own (`blast-radius`, `secret-guard`, `session-budget`, `cache-tax`, `done-ping`, `reflect-mod`, `terminal-browser`) have no row.
 
 With only `modz` installed the panel has one row; it says so and offers an **Add mods** row, which opens the Mods pane.
 
@@ -44,11 +44,11 @@ While `hud-pro` runs, its Usage pane hosts `session-budget`, `cache-tax` and `ef
 
 **The Mods pane** (the last row, or its tab beside the panel) starts with what you can act on. **Not installed** gives each missing mod's exact install line (`/plugin install <name>@modz`) as text you can select, with a **Copy** button, the core set first: `savvy-progress`, `plan-steps`, `filetree`, `blast-radius`, `secret-guard`, `checkpoint`, `hud-pro`. **Commands and settings** lists each installed mod's slash commands and the options it has under `/plugin`. Then it lists every mod in the marketplace: its version, whether it is on, whether its `plugin.json` could be read (healthy or broken), its group (Look, Safety, Meter, Flow), where it draws (desktop, terminal), and the project it is adapted from. The head says how many are on and whether all are healthy. It reads the marketplace's `marketplace.json` and each mod's `plugin.json` from disk, and says "Catalog could not be read" if it can't find them.
 
-**Connections** lists the session's outside tools (MCP servers) by state: broken, connecting, waiting for a sign-in, working. Its row says how many are broken or waiting, and only a broken one warns. Which servers failed is asked from the engine when you open the pane or press **Look again** (one tool-search call that matches nothing); the waiting ones come from Claude Code's own `mcp-needs-auth-cache.json`, entries of the last day.
+**Tool connections** lists the session's outside tools (MCP servers) by state: broken, connecting, waiting for a sign-in, working. Its row says how many are broken or waiting, and only a broken one warns. Which servers failed is asked from the engine when you open the pane or press **Look again** (one tool-search call that matches nothing); the waiting ones come from Claude Code's own `mcp-needs-auth-cache.json`, entries of the last day.
 
-**Dead weight** lists the plugins and skills you have not used in 30 days, the heaviest first, with what each one's listing costs every chat (the engine's own estimate, as `/context` counts it) and when it was last used (Claude Code's `skillUsage` counts in `.claude.json`). A plugin is weighed whole: one use of any of its skills keeps it off the list. A plugin your settings switch on gets its `/plugin disable <name>@<marketplace>` line with a **Copy** button; nothing is switched off for you. MCP servers are not weighed: Claude Code keeps no use count for them.
+**Unused add-ons** lists the plugins and skills you have not used in 30 days, the heaviest first, with what each one's listing costs every chat (the engine's own estimate, as `/context` counts it) and when it was last used (Claude Code's `skillUsage` counts in `.claude.json`). A plugin is weighed whole: one use of any of its skills keeps it off the list. A plugin your settings switch on gets its `/plugin disable <name>@<marketplace>` line with a **Copy** button; nothing is switched off for you. MCP servers are not weighed: Claude Code keeps no use count for them.
 
-Both rows are read when the session starts, when a mod reports and when the hub comes forward, a minute apart at most; a quiet session reads nothing. A session with no outside tool has no Connections row, and one whose use counts cannot be read has no Dead weight row.
+Both rows are read when the session starts, when a mod reports and when the hub comes forward, a minute apart at most; a quiet session reads nothing. A session with no outside tool has no Tool connections row, and one whose use counts cannot be read has no Unused add-ons row.
 
 The desktop app draws the panel as pictures; the terminal draws the same as text. The two panes above are plain text on both, so a name or a line can be selected.
 
@@ -57,14 +57,17 @@ The desktop app draws the panel as pictures; the terminal draws the same as text
 - `/modz` opens the panel and brings it forward.
 - `/modz check` prints what Claude Code answers in this chat (its version, where the chat draws, the cost reading, the small model), each with ✓ or ✗: the first thing to run when a panel shows 0 or a mod stays quiet.
 - `/modz help` prints one index: every installed mod's slash commands, the options it has under `/plugin`, and the install line of each mod that is not installed.
-- **MODZ** in the desktop prompt footer shows or hides the panel.
+- **MODZ** in the desktop prompt footer opens the panel or brings it back.
 
 ## Settings
 
 | Option | Default | Meaning |
 |---|---|---|
 | `openOnStart` | `false` | Open the MODZ panel on the right at every session start. |
+| `keepUpdated` | `false` | Turn on Claude Code's own auto-update for the MODZ marketplace (once). |
 | `keepReplyLanguage` | `true` | Keep Claude's replies in your language (below). |
+| `sayWhy` | `false` | Once a turn, ask Claude to write one short sentence before each step saying what and why. |
+| `plainWords` | `true` | Under every tool call in the conversation, one everyday sentence saying what it does. |
 
 The panel's theme follows Claude Code's `theme` setting.
 

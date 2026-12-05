@@ -5,7 +5,7 @@ import { MINUTE, bandOf, buttonsOf, compactBy, measure, newWorld, paneOf, said, 
 // Compaction under control: working notes written before any compaction, offered back after it, one question near
 // the auto-compaction point, the notes listed in the pane, old ones pruned.
 
-const COMPACT_NOTE = /^\/w\/\.claude\/handoff\/\d{4}-\d{2}-\d{2}-\d{4}-compact\.md$/
+const COMPACT_NOTE = /^\/w\/\.claude\/handoff\/\d{4}-\d{2}-\d{2}-\d{6}-compact\.md$/
 const AFTER = ['handoff-restore', 'handoff-forget']
 const DAY = 24 * 60 * MINUTE
 

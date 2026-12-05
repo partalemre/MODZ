@@ -637,7 +637,7 @@ function holdTerminal(ui, o) {
   ] });
 }
 
-const FAMILY = /(fable|opus|sonnet|haiku)-(\d{1,2})(?:-(\d{1,2}))?(?!\d)/;
+const FAMILY = /(fable|mythos|opus|sonnet|haiku)-(\d{1,2})(?:-(\d{1,2}))?(?!\d)/;
 function parse(id) {
   const m = FAMILY.exec(id.toLowerCase().replace(/\[[^\]]*\]/g, "").replace(/[\s.]+/g, "-"));
   if (!m || !m[1] || !m[2])
@@ -744,6 +744,7 @@ const EN = {
   offUntilNext: (span) => `off until the next chat starts, then on for ${span} (always)`,
   off: (span) => `off (/keepwarm turns it on for ${span})`,
   even: (pings, t) => `up to ${plural(pings, "refresh costs", "refreshes cost")} the same as one full re-read; at one every ${t.every}, ` + `that covers ≈${t.span} away`,
+  evenCap: (most) => `, though one keepwarm window stops after ${most}`,
   guardRefuse: "hold once (/cache-tax guard warn only shows the price)",
   guardWarn: "warn only (/cache-tax guard refuse holds once)",
   guardFloor: (usd) => `hold once at ${usd} or more, warn below (/cache-tax guard refuse holds any)`,
@@ -809,6 +810,7 @@ const TR = {
   offUntilNext: (span) => `sonraki sohbet başına dek kapalı, sonra ${span} açılır (always)`,
   off: (span) => `kapalı (/keepwarm ile ${span} aç)`,
   even: (pings, t) => `${pings} tazeleme, sohbeti bir kez baştan okumakla aynı tutar; ${t.every} arayla tazelersen yaklaşık ${t.span} uzak kalabilirsin`,
+  evenCap: (most) => `, ama bir keepwarm penceresi ${most} tazelemede durur`,
   guardRefuse: "bir kez beklet (/cache-tax guard warn ile yalnızca fiyat göster)",
   guardWarn: "yalnızca uyar (/cache-tax guard refuse ile bir kez beklet)",
   guardFloor: (usd) => `${usd} ve üstünde bir kez beklet, altında uyar (/cache-tax guard refuse her birini bekletir)`,
@@ -929,7 +931,8 @@ function cardText(s, now) {
   lines.push(row(labels.keepwarm, keepwarmRow$1(s, now)));
   const pings = breakEvenPings(s);
   if (pings != null) {
-    lines.push(row(labels.even, say().even(pings, { every: fmtDuration(s.every), span: fmtDuration(pings * s.every) })));
+    const cap = pings > MAX_PINGS ? say().evenCap(MAX_PINGS) : "";
+    lines.push(row(labels.even, say().even(pings, { every: fmtDuration(s.every), span: fmtDuration(pings * s.every) }) + cap));
   }
   lines.push(row(labels.guard, guardRow(s)));
   const paid = s.misses.reduce((a, m) => a + (m.usd ?? 0), 0);

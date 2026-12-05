@@ -19,8 +19,8 @@ const EN: Words = {
   noRequest: 'Your last request could not be read.',
   report: 'Report a false positive',
   dismiss: 'Dismiss',
-  draftTaken: 'The prompt box has a draft. Clear it, then press Report again.',
-  filled: 'The report is in the prompt box. Read it, then press Enter to open /feedback.',
+  draftTaken: 'The message box has a draft. Clear it, then press Report a false positive again.',
+  filled: 'The report is in the message box. Read it, then press Enter to open the feedback form (/feedback).',
 }
 
 const TR: Words = {
@@ -29,8 +29,8 @@ const TR: Words = {
   noRequest: 'Son isteğin okunamadı.',
   report: 'Yanlış alarmı bildir',
   dismiss: 'Kapat',
-  draftTaken: 'İstem kutusunda bir taslak var. Onu silip Bildir’e yeniden bas.',
-  filled: 'Bildirim istem kutusunda. Okuyup /feedback’i açmak için Enter’a bas.',
+  draftTaken: 'Mesaj kutusunda yazdığın bir şey var. Onu silip “Yanlış alarmı bildir”e yeniden bas.',
+  filled: 'Bildirim mesaj kutusunda. Oku, sonra geri bildirim formunu (/feedback) açmak için Enter’a bas.',
 }
 
 export const words = (): Words => pick({ en: EN, tr: TR })

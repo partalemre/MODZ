@@ -3,6 +3,8 @@ import { expect, mock, test } from 'claude-code/testing'
 import { cardText, fileLabel, projectLabels, rowsOf, standalone } from '../hooks/card'
 import { projectKindOf, projectKinds } from '../hooks/kinds'
 import { setLang } from '../hooks/kit/lang'
+import { modelSlide } from '../hooks/story-b'
+import { compact } from '../hooks/words'
 import { concatList, FPS, frameAt, frameCount, holdsOf } from '../hooks/film'
 import { scoreFor } from '../hooks/score'
 import { postUrl } from '../hooks/share'
@@ -121,6 +123,26 @@ test('the year adds its busiest weekday, hours, top lists and models', () => {
   expect(w.files.map(file => file.name)).toEqual(['pricing.ts'])
   expect(w.models).toEqual([{ name: 'Opus 5.5', count: 90 }, { name: 'Sonnet 5', count: 10 }])
   expect(modelLabel('something-else')).toBe('something-else')
+  expect(modelLabel('claude-sonnet-4-20250514')).toBe('Sonnet 4')
+  expect(modelLabel('claude-opus-4-1-20250805')).toBe('Opus 4.1')
+})
+
+test('a model\u2019s share is of every reply, not only of the models listed, and English writes 40%', () => {
+  setLang('en')
+  const w = { models: [{ name: 'Opus 5.5', count: 40 }, { name: 'Sonnet 5', count: 10 }], modelReplies: 100 } as any
+  const page = modelSlide({ w, t: 5 } as any)
+  expect(page).toContain('40% of all replies')
+  expect(page).toContain('Opus 5.5 · 40%')
+  expect(modelSlide({ w: { ...w, modelReplies: undefined }, t: 5 } as any)).toContain('80% of all replies')
+})
+
+test('a count takes its unit after rounding, with the decimal mark of the language', () => {
+  setLang('en')
+  expect(compact(999_600)).toBe('1M')
+  expect(compact(1_500)).toBe('1.5k')
+  setLang('tr')
+  expect(compact(1_500)).toBe('1,5k')
+  setLang('en')
 })
 
 test('a saved reading from before the new figures is refused, so it is read again', () => {
@@ -384,6 +406,15 @@ test('a failed encode says why and still removes the frames', FILM_TEST, async (
   expect(await ui.find({ type: 'Text', text: /No video: ffmpeg/ })).toBeDefined()
   expect(runs.at(-1)?.[0]).toBe('rm')
   expect(runs.map(run => run[0])).not.toContain('open')
+})
+
+test('sharing on X with no converter opens the post but never says the image is ready to paste', async ($: any, on: any) => {
+  const { ui, clock, runs } = await opened($, on, { awk: READS, sips: 1 })
+  for (let tick = 0; tick < 5; tick += 1) await clock.advance(1)
+  await ui.press({ key: 'share-x' })
+  expect(runs.map(run => run[0])).toContain('open')
+  expect(await ui.find({ type: 'Text', text: /Cmd\+V/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Could not copy/ })).toBeDefined()
 })
 
 test('with no converter the image is not copied and its SVG is named', async ($: any, on: any) => {

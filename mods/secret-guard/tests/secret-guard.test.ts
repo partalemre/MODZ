@@ -54,12 +54,37 @@ test('setting keys and fake values in test files are not secrets', () => {
 })
 
 test('git commands are read for add and commit steps', () => {
+  // A cd earlier on the line moves where git runs, so the right repository is scanned.
   expect(gitSteps('cd x && git add . && git commit -am "wip"')).toEqual([
-    { kind: 'add', cwd: null, args: ['.'] },
-    { kind: 'commit', cwd: null, isAll: true },
+    { kind: 'add', cwd: 'x', args: ['.'] },
+    { kind: 'commit', cwd: 'x', isAll: true, paths: [] },
   ])
   expect(gitSteps('git -C app add src/a.ts')).toEqual([{ kind: 'add', cwd: 'app', args: ['src/a.ts'] }])
   expect(gitSteps('git status; npm test')).toEqual([])
+  expect(gitSteps('(cd app && git -C sub push)')).toEqual([{ kind: 'push', cwd: 'app/sub' }])
+  expect(gitSteps('cd /a; cd b && git push')).toEqual([{ kind: 'push', cwd: '/a/b' }])
+  for (const prefixed of ['sudo git push', 'env A=1 git push', '/usr/bin/git push', 'command git push', 'nohup git push']) {
+    expect([prefixed, gitSteps(prefixed)]).toEqual([prefixed, [{ kind: 'push', cwd: null }]])
+  }
+  // A heredoc's body and quoted text are not commands; a ( subshell )'s cd ends with it.
+  expect(gitSteps(`git commit -m "$(cat <<'EOF'\nfix: x\ncd app first\nEOF\n)" && git push`)).toEqual([
+    { kind: 'commit', cwd: null, isAll: false, paths: [] },
+    { kind: 'push', cwd: null },
+  ])
+  expect(gitSteps('(cd ../other && git pull); git commit -m x')).toEqual([{ kind: 'commit', cwd: null, isAll: false, paths: [] }])
+  expect(gitSteps('git commit -m "a; cd b" && git push')).toEqual([{ kind: 'commit', cwd: null, isAll: false, paths: [] }, { kind: 'push', cwd: null }])
+  // Paths after the message commit what the work tree holds there, staged or not.
+  expect(gitSteps('git commit -m "fix: a b" src/a.ts -- lib')).toEqual([{ kind: 'commit', cwd: null, isAll: false, paths: ['src/a.ts', 'lib'] }])
+  expect(gitSteps('git commit -am wip --author me')).toEqual([{ kind: 'commit', cwd: null, isAll: true, paths: [] }])
+  // A backslash at a line's end joins it to the next: the git there is still read.
+  expect(gitSteps('git add a && \\\n git push').map(step => step.kind)).toEqual(['add', 'push'])
+  expect(gitSteps('npm test && \\\ngit commit -am wip').map(step => step.kind)).toEqual(['commit'])
+  // A comment's apostrophe or quote opens nothing: the lines after it are still commands.
+  expect(gitSteps("# don't push yet\ngit add a && git commit -m x").map(step => step.kind)).toEqual(['add', 'commit'])
+  expect(gitSteps("npm test # it's slow\ngit push").map(step => step.kind)).toEqual(['push'])
+  expect(gitSteps('echo hi # a "quote\ngit push').map(step => step.kind)).toEqual(['push'])
+  expect(gitSteps("git commit -m x a.ts # it's done")).toEqual([{ kind: 'commit', cwd: null, isAll: false, paths: ['a.ts'] }])
+  expect(gitSteps('echo a#b; git push').map(step => step.kind)).toEqual(['push'])
   expect(isEnvFile('.env')).toBe(true)
   expect(isEnvFile('config/.env.local')).toBe(true)
   expect(isEnvFile('.env.example')).toBe(false)

@@ -231,8 +231,9 @@ def check_reattach(desk, engine, row):
 
 
 CATALOG = 'modz-mods'
-# A guide row's alt (mods/modz/hooks/draw.ts guideSvg): the mod, then its commands; the hub's own does not count.
-GUIDE_ROW = re.compile(r'^(?!modz\b)[\w-]+ · /[\w-]+')
+# A catalog row's alt (mods/modz/hooks/draw.ts rowSvg): the mod and what it is, its commands last ("files v1 · … ·
+# /files"); the hub's own row does not count.
+GUIDE_ROW = re.compile(r'^(?!modz\s)[\w-]+\s.* · /[\w-]+')
 
 
 def check_guide(desk, engine):

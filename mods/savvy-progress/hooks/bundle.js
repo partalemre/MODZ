@@ -2719,8 +2719,9 @@ const TIERS = ["fable", "heavy", "careful", "medium", "light"];
 const MAX_TASKS = 200;
 const MAX_AFTER = 20;
 const MAX_TITLE = 120;
+const UNTITLED = "savvy-flow";
 const blankFlow = () => ({
-  title: "savvy-flow",
+  title: UNTITLED,
   total: 0,
   done: 0,
   phase: "plan",
@@ -2924,6 +2925,7 @@ const ratioOf = ({ done, credit, total, isFinished }) => {
   const ratio = Math.min(NEAR_DONE, (done + credit.sum) / total);
   return ratio > 0 ? ratio : null;
 };
+const helpersOf$1 = (list) => list.filter((a) => a.isMain !== true);
 const jobAgents = (input) => {
   const { job } = input;
   if (!job || job.isHidden)
@@ -2958,7 +2960,7 @@ function reportView(f, list, input) {
   const done = f.isFinished ? f.total : Math.min(f.done, f.total);
   return {
     source: "report",
-    title: f.title,
+    title: f.title === UNTITLED ? agentsTitle(list, input.job?.asked) : f.title,
     label: reportLabel(f, running.length),
     ratio: ratioOf({ done: f.done, credit, total: f.total, isFinished: f.isFinished }),
     isEstimate: credit.isEstimate && !f.isFinished,
@@ -2968,7 +2970,7 @@ function reportView(f, list, input) {
     active: f.isFinished ? 0 : Math.max(0, Math.round(launched * f.total) - done),
     isFinished: f.isFinished,
     isWorking: running.length > 0,
-    crew: input.agents.length + plannedOf(f, input.agents).length,
+    crew: helpersOf$1(input.job ? list : input.agents).length + plannedOf(f, input.agents).length,
     failed: 0
   };
 }
@@ -3508,9 +3510,7 @@ const fitW = (slot) => {
   const drawn = drawingOf(slot);
   if (drawn !== undefined)
     return artW(drawn);
-  if (slot.chip.value !== "")
-    return chipWidth(slot.chip);
-  return buttonW(slot.chip.label) + (slot.chip.id === PANEL ? BRAND_W : 0);
+  return slot.chip.value === "" ? buttonW(slot.chip.label) : chipWidth(slot.chip);
 };
 const rowW = (row) => row.reduce((sum, slot) => sum + fitW(slot), 0) + FACT_GAP * Math.max(0, row.length - 1);
 function trimmed(slots, width) {
@@ -3535,7 +3535,16 @@ function withTeam(slots, width) {
   const [row, tier] = hit;
   return slots.flatMap((slot) => slot === team ? [{ ...team, tier }] : row.filter((kept) => kept.chip.id === slot.chip.id));
 }
-const fitRow = (slots, width) => withTeam(slots, width);
+const shapeOf = (row) => row.map((slot) => `${slot.chip.id}:${slot.tier ?? ""}:${slot.chip.note ?? ""}`).join();
+function fitRow(slots, width) {
+  const bare = withTeam(slots, width);
+  if (!slots.some((slot) => slot.chip.id === PANEL))
+    return bare;
+  const marked = withTeam(slots, width - BRAND_W);
+  if (shapeOf(marked) !== shapeOf(bare))
+    return bare;
+  return marked.map((slot) => slot.chip.id === PANEL ? { ...slot, isMarked: true } : slot);
+}
 
 function planWords(steps) {
   if (steps.length === 0)
@@ -3620,13 +3629,13 @@ function brandMark(ui, panel) {
     flexDirection: "row",
     alignItems: "center",
     flexShrink: 0
-  }, h(Svg, {
+  }, panel.isMarked === true ? h(Svg, {
     key: "savvy-brand-mark",
     source: brandSvg,
     alt: "modz",
     width: BRAND_W,
     height: CHIP_H
-  }), h(Button, {
+  }) : null, h(Button, {
     key: "savvy-panel",
     label: panel.chip.label,
     plain: true,
@@ -4553,7 +4562,9 @@ const withPace = (limits, pace) => {
   const told = pace;
   if (typeof told?.window !== "string" || told.fullAt !== null && typeof told.fullAt !== "number")
     return limits;
-  return limits.map((run) => run.kind === told.window && run.percent < FULL ? { ...run, endsAt: told.fullAt } : run);
+  const fullAt = told.fullAt;
+  const isBeforeReset = (run) => fullAt === null || run.resetsAt === null || fullAt < run.resetsAt;
+  return limits.map((run) => run.kind === told.window && run.percent < FULL && isBeforeReset(run) ? { ...run, endsAt: fullAt } : run);
 };
 async function factsOf$1(io) {
   const usage = await io.usage().catch(() => {
@@ -5783,7 +5794,7 @@ function tailTree(ui, a, o) {
       key: "tail",
       color: "claude"
     }, `● ${s.answering(lookOf(a).name)}`);
-  if (a.status !== "failed")
+  if (a.status !== "failed" || isNowShown)
     return null;
   return h(Text, {
     key: "tail",
@@ -6309,7 +6320,7 @@ function plannedRow(ui, p, ctx) {
     minWidth: 0
   }, h(Text, {
     dimColor: true
-  }, `${p.n}. ${p.title}`), h(Text, {
+  }, `${p.n}. ${p.title}`), plannedLine(p) === "" ? null : h(Text, {
     dimColor: true
   }, plannedLine(p))));
 }
@@ -6444,9 +6455,10 @@ async function requestStop($, agentId) {
   const ran = await $.tool.call({ tool: "TaskStop", task_id: agentId });
   return ran.deny === undefined;
 }
-async function stopAgent($, agentId) {
+async function stopAgent($, id) {
   try {
-    const isStopped = await requestStop($, agentId);
+    const run = (await read($, agents$3)).find((a) => a.id === id);
+    const isStopped = await requestStop($, run?.agentId ?? id);
     $.ui.toast(isStopped ? t().stopAsked : t().stopRefused);
   } catch (error) {
     $.ui.log(`savvy-progress: stop failed (${String(error)})`, { to: "debug" });

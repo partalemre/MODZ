@@ -166,11 +166,45 @@ function findSecrets(text, path = "") {
   });
 }
 
+const GIT_VALUE_OPTIONS = ["-C", "-c", "--git-dir", "--work-tree", "--namespace"];
+const MAKERS = new Set(["mkdir", "cp", "mv", "rsync", "ln", "ditto", "install"]);
+const MAKE_NOTHING = new Set(["cd", "echo", "printf", "pwd", "ls", "cat", "true", "false", "test", "[", "which", "type", "sleep", "export", "set", ":", "fi", "done", "esac"]);
+const GIT_MAKERS = new Set(["init", "clone"]);
+const GIT_MAKE_NOTHING = new Set(["add", "commit", "push", "status", "log", "diff", "show", "fetch", "config", "remote", "branch", "tag", "rev-parse", "ls-files"]);
+const NOTHING = { names: [], isDoubtful: false };
+const DOUBT = { names: [], isDoubtful: true };
+const namesIn = (words) => words.flatMap((word) => !word.startsWith("-") ? [word] : word.includes("=") ? [word.slice(word.indexOf("=") + 1)] : []);
+const repoName = (word) => /[/:]/.test(word) ? [(word.replace(/\/+$/, "").split(/[/:]/).pop() ?? "").replace(/\.git$/, "")] : [];
+function madeByGit(command) {
+  let at = 1;
+  while ((command[at] ?? "").startsWith("-"))
+    at += GIT_VALUE_OPTIONS.includes(command[at] ?? "") ? 2 : 1;
+  const verb = command[at] ?? "";
+  const rest = command.slice(at + 1);
+  if (verb === "worktree" && rest[0] === "add")
+    return { names: namesIn(rest.slice(1)), isDoubtful: false };
+  if (GIT_MAKERS.has(verb))
+    return { names: [...namesIn(rest), ...verb === "clone" ? namesIn(rest).flatMap(repoName) : []], isDoubtful: false };
+  return GIT_MAKE_NOTHING.has(verb) ? NOTHING : DOUBT;
+}
+function madeBy(command) {
+  const name = command[0] ?? "";
+  if (name === "" || MAKE_NOTHING.has(name))
+    return NOTHING;
+  if (MAKERS.has(name))
+    return { names: namesIn(command.slice(1)), isDoubtful: false };
+  return name === "git" ? madeByGit(command) : DOUBT;
+}
+function tidy(path) {
+  const parts = path.split("/").filter((part, at) => part !== "." && (part !== "" || at === 0));
+  return parts.join("/") || path;
+}
+
 const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const REDIRECT_ALONE = /^(?:\d*|&)(?:>>?|<|>\|)$/;
 const REDIRECT_GLUED = /^(?:\d*|&)(?:>>?|<)/;
 const WRAPPERS = {
-  sudo: ["-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-T", "-U"],
+  sudo: ["-u", "-g", "-C", "-D", "--chdir", "-h", "-p", "-r", "-t", "-T", "-U"],
   doas: ["-u", "-C"],
   env: ["-u", "-C", "--unset", "--chdir"],
   nice: ["-n", "--adjustment"],
@@ -181,6 +215,7 @@ const WRAPPERS = {
   command: [],
   builtin: []
 };
+const CHDIR = { env: "-C", sudo: "-D" };
 const KEYWORDS = new Set(["then", "do", "else", "!", "if", "elif", "while", "until"]);
 function words$1(segment) {
   const found = [];
@@ -210,6 +245,25 @@ function commandStart(tokens) {
       at = skipOptions(tokens, at, valued);
   }
   return at;
+}
+function wrapperDir(prefix) {
+  let wrapper = "";
+  let dir;
+  for (let at = 0;at < prefix.length; at += 1) {
+    const word = prefix[at] ?? "";
+    if (Object.hasOwn(WRAPPERS, word))
+      wrapper = word;
+    const short = CHDIR[wrapper];
+    if (short === undefined)
+      continue;
+    if (word === short || word === "--chdir")
+      dir = prefix[at + 1];
+    else if (word.startsWith("--chdir="))
+      dir = word.slice("--chdir=".length);
+    else if (word.startsWith(short) && word.length > short.length)
+      dir = word.slice(short.length);
+  }
+  return dir;
 }
 function skipOptions(tokens, from, valued) {
   let at = from;
@@ -365,12 +419,12 @@ const FILES_MAX = 300;
 const UNPUSHED = ["HEAD", "--not", "--remotes", "--max-count=200"];
 const ENV_FILE = /^\.env(\..+)?$/;
 const ENV_TEMPLATE = /\.(example|sample|template|dist)$/i;
-const GIT_VALUE_OPTIONS = ["-C", "-c", "--git-dir", "--work-tree", "--namespace"];
 const COMMIT_VALUED = /^-[a-zA-Z]*[mFCct]$/;
 const COMMIT_VALUED_LONG = new Set(["--message", "--file", "--reuse-message", "--reedit-message", "--author", "--date", "--template", "--fixup", "--squash", "--trailer", "--cleanup"]);
 const UNKNOWN_FOLDER = "unknown folder: ";
 const MISSING_FOLDER = "missing folder: ";
 const UNKNOWN_DIR = /[$`]|^-(?:\/|$)|^~[^/]/;
+const SUBSTITUTION = /\$\(|`/;
 const CD_OPTION = /^-[LPe@]+$/;
 function stepOf(tokens) {
   if (baseName(tokens[0] ?? "") !== "git")
@@ -413,6 +467,8 @@ function movedTo(dir, arg, vars) {
   if (arg === undefined)
     return "~";
   const path = expandVars(arg, vars);
+  if (dir !== null && TOPLEVEL_WORD.test(path))
+    return `$(cd ${dir} && git rev-parse --show-toplevel)${path.replace(TOPLEVEL_WORD, "")}`;
   if (ROOTED.test(path) || dir === null)
     return path;
   return `${dir}/${path}`;
@@ -423,22 +479,18 @@ function cdTarget(args) {
     at += 1;
   return args[args[at] === "--" ? at + 1 : at];
 }
-function madeBy(command) {
-  const operands = (from) => command.slice(from).filter((word) => !word.startsWith("-"));
-  if (command[0] === "mkdir")
-    return operands(1);
-  if (command[0] !== "git")
-    return [];
-  if (command[1] === "init")
-    return operands(2).slice(0, 1);
-  if (command[1] === "worktree" && command[2] === "add")
-    return operands(3).slice(0, 1);
-  if (command[1] !== "clone")
-    return [];
-  const [url, target] = operands(2);
-  return [target ?? baseName(url ?? "").replace(/\.git$/, "")];
+const isMadeOnLine = (cwd, made) => cwd !== null && (cwd.includes("mktemp") || made.map(tidy).some((path) => path === tidy(cwd) || path.startsWith(`${tidy(cwd)}/`) || tidy(cwd).startsWith(`${path}/`)));
+function noteMade(command, line) {
+  const made = madeBy(command);
+  line.made.push(...made.names.map((path) => movedTo(line.dir, path, line.vars)));
+  if (made.isDoubtful)
+    line.isDoubtful = true;
 }
-const isMadeOnLine = (cwd, made) => cwd !== null && (cwd.includes("mktemp") || made.some((path) => path === cwd || path.startsWith(`${cwd}/`) || cwd.startsWith(`${path}/`)));
+function whereOf(cwd, seen) {
+  if (isMadeOnLine(cwd, seen.made))
+    return { isFolderMade: true };
+  return cwd !== null && seen.isDoubtful ? { ifMissing: { scan: seen.before } } : {};
+}
 function readSegment(segment, line) {
   const text = segment.replace(/\\\n/g, " ").trim();
   const opens = /^[({\s]*/.exec(text)?.[0] ?? "";
@@ -449,10 +501,13 @@ function readSegment(segment, line) {
       line.scopes.push(line.dir);
   const tokens = words$1(body.slice(0, body.length - trailing.length));
   readAssignments(tokens, line.vars);
-  const command = tokens.slice(commandStart(tokens));
-  line.made.push(...madeBy(command).map((path) => movedTo(line.dir, path, line.vars)));
-  if (command[0] === "cd")
+  const start = commandStart(tokens);
+  const command = tokens.slice(start);
+  noteMade(command, line);
+  if (command[0] === "cd") {
+    line.moved = { before: line.dir, made: [...line.made], isDoubtful: line.isDoubtful };
     line.dir = movedTo(line.dir, cdTarget(command.slice(1)), line.vars);
+  }
   const step = command[0] === "cd" ? null : stepOf(command);
   const bare = body.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, "").replace(/(?:^|\s)#[^\n]*/g, "");
   const closes = (bare.match(/\)/g)?.length ?? 0) - (bare.match(/\(/g)?.length ?? 0);
@@ -461,12 +516,15 @@ function readSegment(segment, line) {
     line.dir = line.scopes.pop() ?? null;
   if (step === null)
     return null;
-  const cwd = step.cwd === null ? dir : movedTo(dir, step.cwd, line.vars);
-  return { ...step, cwd, ...isMadeOnLine(cwd, line.made) ? { isFolderMade: true } : {} };
+  const runIn = wrapperDir(tokens.slice(0, start));
+  const base = runIn === undefined ? dir : movedTo(dir, runIn, line.vars);
+  const cwd = step.cwd === null ? base : movedTo(base, step.cwd, line.vars);
+  const seen = step.cwd === null && runIn === undefined ? line.moved : { before: dir, made: line.made, isDoubtful: line.isDoubtful };
+  return { ...step, cwd, ...whereOf(cwd, seen) };
 }
 const LONG_BLANKS = /\s{64,}/g;
 function gitSteps(command) {
-  const line = { dir: null, scopes: [], vars: new Map, made: [] };
+  const line = { dir: null, moved: { before: null, made: [], isDoubtful: false }, scopes: [], vars: new Map, made: [], isDoubtful: false };
   const short = command.replace(LONG_BLANKS, (run) => run.includes(`
 `) ? `
 ` : " ");
@@ -533,10 +591,22 @@ async function scanStep(host, step, found) {
     await scanIn(host, step, found);
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : "";
-    const isFolderError = message.startsWith(MISSING_FOLDER) || message.startsWith(UNKNOWN_FOLDER) && (step.cwd ?? "").includes("mktemp");
-    if (step.isFolderMade !== true || !isFolderError)
+    const cwd = step.cwd ?? "";
+    const isMissing = message.startsWith(MISSING_FOLDER);
+    const isUnknown = message.startsWith(UNKNOWN_FOLDER);
+    if (step.isFolderMade === true && (isMissing || isUnknown && cwd.includes("mktemp"))) {
+      found.notes?.push(`secret-guard did not scan ${cwd || "the folder"} for secrets: this command makes that folder, so it was not there yet to read. A later git add, commit or push there will be scanned.`);
+      return;
+    }
+    if (isMissing && step.ifMissing !== undefined) {
+      const scan = step.ifMissing.scan;
+      found.notes?.push(`secret-guard could not find ${cwd}: an earlier command on this line may make it, so it was not refused. It scanned ${scan ?? "the session folder"} instead, where git runs if that folder is never made.`);
+      return scanStep(host, { ...step, cwd: scan, ifMissing: undefined, isFolderMade: true }, found);
+    }
+    if (!isUnknown || !SUBSTITUTION.test(cwd))
       throw cause;
-    found.notes?.push(`secret-guard did not scan ${step.cwd ?? "the folder"} for secrets: this command makes that folder, so it was not there yet to read. A later git add, commit or push there will be scanned.`);
+    found.notes?.push(`secret-guard could not tell which folder ${cwd} is before the line runs, so it scanned the session folder's repository instead. To have the right folder checked, run git -C with the folder's full path.`);
+    await scanIn(host, { ...step, cwd: null }, found);
   }
 }
 async function scanIn(host, step, found) {

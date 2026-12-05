@@ -6,8 +6,8 @@
 // `bash -c`, `su -c`, `eval`, `xargs`, `$( … )`, backticks and prefixes such as `sudo` or `timeout`.
 
 import { classifyGit } from './classify-git'
-import { classifyTool } from './classify-tools'
-import { commandName, joinDir, redirectTargets, splitCommands, substitutions, tokenize } from './shell'
+import { classifyTool, isFetcher, pipedShell } from './classify-tools'
+import { bodySubstitutions, commandName, joinDir, redirectTargets, splitParts, substitutions, tokenize } from './shell'
 
 export type GitKind = 'git-reset' | 'git-clean' | 'git-push-force' | 'git-checkout' | 'git-stash' | 'git-branch-delete' | 'git-push-delete' | 'git-worktree'
 
@@ -17,7 +17,7 @@ type Base = { label: string; dir: string | null; isFromInput?: boolean }
 // `paths`: the pathspec it is limited to (none: the whole tree); `dropsStaged`: staged changes go too.
 export type GitRisk = Base & { kind: GitKind; args: string[]; paths?: string[]; dropsStaged?: boolean }
 
-export type ToolKind = 'docker-volume' | 'docker-prune' | 'docker-compose' | 'database' | 'terraform' | 'kubectl' | 'rsync'
+export type ToolKind = 'docker-volume' | 'docker-prune' | 'docker-compose' | 'database' | 'terraform' | 'kubectl' | 'rsync' | 'shell-input'
 
 export type Risk =
   | (Base & { kind: 'rm'; targets: string[] })
@@ -80,9 +80,13 @@ export function expandVars(text: string, vars: Map<string, string>): string {
   return text.replace(/\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g, (whole, braced, bare) => vars.get(braced ?? bare) ?? whole)
 }
 
+// A run of blanks this long reads as one: tens of thousands in a row made some patterns quadratic, and a
+// hook that overran its time would refuse the command.
+const LONG_BLANKS = /[ \t]{64,}/g
+
 /** Every risky segment of a shell command, in the order it would run them. */
 export function classifyAll(command: string): Risk[] {
-  return classifyLine(command, null, 0)
+  return classifyLine(command.replace(LONG_BLANKS, ' '), null, 0)
 }
 
 /** The first risky segment of a shell command, or null. */
@@ -95,7 +99,8 @@ function classifyLine(command: string, startDir: string | null, depth: number): 
   if (depth > MAX_DEPTH) return ctx.found
   const scopes: (string | null)[] = [] // dir to restore when a ( subshell ) closes
   const vars = new Map<string, string>()
-  for (const raw of splitCommands(command)) {
+  let feeder = '' // the command a pipe feeds the next one from
+  for (const { text: raw, isPiped, bodies } of splitParts(command)) {
     readAssignments(raw, vars)
     const opens = raw.match(/^\s*\(+/)?.[0].trim().length ?? 0
     // Trailing redirects and & don't hide a closing ) : `(cd sub && make) > log`.
@@ -104,8 +109,14 @@ function classifyLine(command: string, startDir: string | null, depth: number): 
     for (let k = 0; k < opens; k += 1) scopes.push(ctx.dir)
     const segment = expandVars(raw, vars)
     // What a `$( … )` runs runs first, in a subshell: a cd inside it moves nothing out here.
-    for (const inner of substitutions(segment)) ctx.found.push(...classifyLine(inner, ctx.dir, depth + 1))
-    const move = classifyWords(commandWords(segment), ctx)
+    const inners = [...substitutions(segment), ...bodies.flatMap(bodySubstitutions)]
+    for (const inner of inners) ctx.found.push(...classifyLine(inner, ctx.dir, depth + 1))
+    const words = commandWords(segment)
+    const piped = isPiped ? pipedShell(words, feeder, ctx.dir) : null
+    if (piped !== null) ctx.found.push(piped)
+    // `curl … | tee log | bash` still runs the download.
+    feeder = isPiped && isFetcher(feeder) ? feeder : commandName(words[0] ?? '')
+    const move = classifyWords(words, ctx)
     // A redirect after the closing ) writes where the ( subshell ) started.
     const closeAt = closes > 0 ? segment.lastIndexOf(')') : segment.length
     addWrites(segment.slice(0, closeAt), ctx)

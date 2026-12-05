@@ -82,6 +82,8 @@ export type Notes = {
   device: (path: string) => string
   // The statement or reset a database would run.
   database: (statement: string) => string
+  // A shell fed by a pipe: a download (`curl … | bash`) or other text; what it runs is only known as it runs.
+  pipedShell: (isDownloaded: boolean) => string
   toolFailed: (argv: string) => string
   // Listing first would start a program the command names, or reach another machine.
   toolNotTried: string

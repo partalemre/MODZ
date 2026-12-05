@@ -71,6 +71,9 @@ const notes: Notes = {
   findUnmeasured: 'This search also does something besides deleting, so it can\'t be tried safely first to list what it deletes.',
   device: path => `This writes straight to the device ${path}, which can wipe a whole disk.`,
   database: statement => `This runs ${statement} on a database. What it would remove can't be measured from here, and it can't be undone from here.`,
+  pipedShell: isDownloaded => (isDownloaded
+    ? 'This runs a script downloaded from the internet, straight in a shell. What it does is only known as it runs, so nothing here can measure it, and it can change anything this computer lets it.'
+    : 'This runs text piped into a shell. What it runs is only known as it runs, so what it would change can\'t be measured beforehand.'),
   toolFailed: argv => `What it would remove couldn't be listed (${argv} failed).`,
   toolNotTried: 'This wasn\'t tried first to list what it removes: the trial would start a program the command names, or reach another machine, before you answer.',
   alsoDrops: (count, branch) => `It also takes the line of work ${branch} back by ${plural(count, 'saved version', 'saved versions')}.`,

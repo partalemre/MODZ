@@ -277,6 +277,22 @@ test('fail closed: an error while holding refuses the command', async ($, on) =>
   await start($, w)
   const result: any = await ($ as any).tool.call({ tool: 'Bash', command: 'rm -rf build' })
 
-  expect(result.deny).toMatch(/hit an error/)
+  // Said plainly: what was held, why, that nothing changed, and what to do.
+  expect(result.deny).toMatch(/could not finish checking what the command would change \(.+\).*nothing was changed/)
+  expect(result.deny).toMatch(/Tell the user what you wanted to run and why/)
+  expect(result.deny).toContain('rm -rf')
+  expect(result.deny).not.toMatch(/hit an error/)
   expect(w.ran).toHaveLength(0)
+})
+
+test('a turn with no surface to ask (a background event) is read as unattended: a harmless command runs', async ($, on) => {
+  const w = world()
+  stub(on, w)
+  await start($, w)
+  Object.defineProperty(w, 'surfaces', { get: () => { throw new Error('no surface for this turn') } })
+  const harmless: any = await ($ as any).tool.call({ tool: 'Bash', command: 'D=missing; rm -rf $D' })
+
+  // A command that would lose something takes the no-screen path measure.test.ts covers: asked, then refused plainly.
+  expect(harmless?.deny).toBeUndefined()
+  expect(w.ran).toHaveLength(1)
 })

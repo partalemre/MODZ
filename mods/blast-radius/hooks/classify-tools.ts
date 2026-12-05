@@ -122,6 +122,24 @@ function classifyService(words: string[], cmd: string, dir: string | null): Foun
   return null
 }
 
+// Shells that run what they read when given no script; `-s` reads it even with arguments after.
+const STDIN_SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh'])
+const FETCHERS = new Set(['curl', 'wget'])
+export const isFetcher = (cmd: string): boolean => FETCHERS.has(cmd)
+
+/** A shell fed by a pipe (`curl … | bash`, `echo "…" | sh`): what it runs is only known as it runs. */
+export function pipedShell(words: string[], feeder: string, dir: string | null): Found {
+  const cmd = commandName(words[0] ?? '')
+  if (!STDIN_SHELLS.has(cmd)) return null
+  const args = words.slice(1)
+  const script = args.find(arg => !arg.startsWith('-'))
+  const isFromInput = args.some(arg => /^-[a-zA-Z]*s[a-zA-Z]*$/.test(arg)) || script === undefined
+  if (!isFromInput || args.some(arg => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg))) return null
+  const source = isFetcher(feeder) ? 'download' : 'text'
+
+  return tool('shell-input', `${feeder} | ${cmd}`, [source], dir)
+}
+
 export function classifyTool(words: string[], cmd: string, dir: string | null): Found {
   const args = words.slice(1)
   if (cmd === 'find') return classifyFind(args, dir)

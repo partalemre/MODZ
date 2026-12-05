@@ -432,6 +432,7 @@ const notes$1 = {
   findUnmeasured: "This search also does something besides deleting, so it can't be tried safely first to list what it deletes.",
   device: (path) => `This writes straight to the device ${path}, which can wipe a whole disk.`,
   database: (statement) => `This runs ${statement} on a database. What it would remove can't be measured from here, and it can't be undone from here.`,
+  pipedShell: (isDownloaded) => isDownloaded ? "This runs a script downloaded from the internet, straight in a shell. What it does is only known as it runs, so nothing here can measure it, and it can change anything this computer lets it." : "This runs text piped into a shell. What it runs is only known as it runs, so what it would change can't be measured beforehand.",
   toolFailed: (argv) => `What it would remove couldn't be listed (${argv} failed).`,
   toolNotTried: "This wasn't tried first to list what it removes: the trial would start a program the command names, or reach another machine, before you answer.",
   alsoDrops: (count, branch) => `It also takes the line of work ${branch} back by ${plural(count, "saved version", "saved versions")}.`
@@ -555,6 +556,7 @@ const notes = {
   findUnmeasured: "Bu arama silmenin yanında başka bir iş de yapıyor; ne sileceğini görmek için önceden güvenle denenemez.",
   device: (path) => `Bu komut doğrudan ${path} aygıtına yazıyor; bütün bir diski silebilir.`,
   database: (statement) => `Bu komut veritabanında ${statement} çalıştırıyor. Neyin gideceği buradan ölçülemiyor ve buradan geri alınamaz.`,
+  pipedShell: (isDownloaded) => isDownloaded ? "Bu, internetten indirilen bir betiği doğrudan kabukta çalıştırıyor. Ne yapacağı ancak çalışırken belli olur; burada ölçülemez ve bu bilgisayarın izin verdiği her şeyi değiştirebilir." : "Bu, bir kabuğa borulanan metni çalıştırıyor. Neyi çalıştıracağı ancak çalışırken belli olur; neyi değiştireceği önceden ölçülemez.",
   toolFailed: (argv) => `Neyin kaldırılacağı listelenemedi (${argv} başarısız).`,
   toolNotTried: "Neyi kaldıracağını görmek için önceden denenmedi: deneme, sen yanıt vermeden komutun adını verdiği bir programı başlatır ya da başka bir makineye bağlanırdı.",
   alsoDrops: (count, branch) => `Ayrıca ${branch} çalışma dalı ${count} kayıt geriye gider.`
@@ -887,7 +889,7 @@ function heredocAt(text, at) {
   if (!text.startsWith("<<", at) || text[at - 1] === "<" || text[at + 2] === "<")
     return null;
   const found = HEREDOC.exec(text.slice(at, at + HEREDOC_SCAN));
-  return found === null ? null : { delimiter: found[2] ?? "", length: found[0].length };
+  return found === null ? null : { delimiter: found[2] ?? "", isQuoted: found[1] !== "", length: found[0].length };
 }
 function skipBodies(text, from, delimiters) {
   let at = from;
@@ -920,9 +922,13 @@ function separatorAt(text, at) {
   return 0;
 }
 function splitCommands(command) {
+  return splitParts(command).map((part) => part.text);
+}
+function splitParts(command) {
   const parts = [];
   const pending = [];
   let start = 0;
+  let isPiped = false;
   for (let i = 0;i < command.length; i += 1) {
     const end = opaqueEnd(command, i);
     if (end > i) {
@@ -937,21 +943,28 @@ function splitCommands(command) {
     }
     const heredoc = heredocAt(command, i);
     if (heredoc !== null) {
-      pending.push(heredoc.delimiter);
+      pending.push(heredoc);
       i += heredoc.length - 1;
       continue;
     }
     const size = separatorAt(command, i);
     if (size === 0)
       continue;
-    parts.push(command.slice(start, i));
-    start = command[i] === `
-` && pending.length > 0 ? skipBodies(command, i + 1, pending.splice(0)) : i + size;
+    const hasBodies = command[i] === `
+` && pending.length > 0;
+    const next = hasBodies ? skipBodies(command, i + 1, pending.map((each) => each.delimiter)) : i + size;
+    const bodies = hasBodies && pending.some((each) => !each.isQuoted) ? [command.slice(i + 1, next)] : [];
+    if (hasBodies)
+      pending.splice(0);
+    parts.push({ text: joined(command.slice(start, i)), isPiped, bodies });
+    isPiped = command[i] === "|" && command[i + 1] !== "|";
+    start = next;
     i = start - 1;
   }
-  parts.push(command.slice(start));
-  return parts.map((part) => part.replace(/\\\n/g, " ")).filter((part) => part.trim() !== "");
+  parts.push({ text: joined(command.slice(start)), isPiped, bodies: [] });
+  return parts.filter((part) => part.text.trim() !== "");
 }
+const joined = (text) => text.replace(/\\\n/g, " ");
 function wordAt(text, at) {
   let i = at;
   while (i < text.length && !WORD_END.test(text[i] ?? "")) {
@@ -986,6 +999,22 @@ function redirectTargets(segment) {
     i = after - 1;
   }
   return targets;
+}
+function bodySubstitutions(body) {
+  const found = [];
+  for (let i = 0;i < body.length; i += 1) {
+    const c = body[i];
+    const isOpen = c === "`" || c === "$" && body[i + 1] === "(" && body[i + 2] !== "(";
+    if (c === "\\")
+      i += 1;
+    else if (isOpen) {
+      const end = opaqueEnd(body, i);
+      const closer = c === "`" ? "`" : ")";
+      found.push(body.slice(i + (c === "`" ? 1 : 2), body[end - 1] === closer ? end - 1 : end));
+      i = end - 1;
+    }
+  }
+  return found;
 }
 function substitutions(text) {
   const found = [];
@@ -1209,6 +1238,21 @@ function classifyService(words, cmd, dir) {
     return tool("rsync", "rsync --delete", args, dir);
   return null;
 }
+const STDIN_SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
+const FETCHERS = new Set(["curl", "wget"]);
+const isFetcher = (cmd) => FETCHERS.has(cmd);
+function pipedShell(words, feeder, dir) {
+  const cmd = commandName(words[0] ?? "");
+  if (!STDIN_SHELLS.has(cmd))
+    return null;
+  const args = words.slice(1);
+  const script = args.find((arg) => !arg.startsWith("-"));
+  const isFromInput = args.some((arg) => /^-[a-zA-Z]*s[a-zA-Z]*$/.test(arg)) || script === undefined;
+  if (!isFromInput || args.some((arg) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg)))
+    return null;
+  const source = isFetcher(feeder) ? "download" : "text";
+  return tool("shell-input", `${feeder} | ${cmd}`, [source], dir);
+}
 function classifyTool(words, cmd, dir) {
   const args = words.slice(1);
   if (cmd === "find")
@@ -1255,8 +1299,9 @@ function readAssignments(segment, vars) {
 function expandVars(text, vars) {
   return text.replace(/\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g, (whole, braced, bare) => vars.get(braced ?? bare) ?? whole);
 }
+const LONG_BLANKS = /[ \t]{64,}/g;
 function classifyAll(command) {
-  return classifyLine(command, null, 0);
+  return classifyLine(command.replace(LONG_BLANKS, " "), null, 0);
 }
 function classify(command) {
   return classifyAll(command)[0] ?? null;
@@ -1267,7 +1312,8 @@ function classifyLine(command, startDir, depth) {
     return ctx.found;
   const scopes = [];
   const vars = new Map;
-  for (const raw of splitCommands(command)) {
+  let feeder = "";
+  for (const { text: raw, isPiped, bodies } of splitParts(command)) {
     readAssignments(raw, vars);
     const opens = raw.match(/^\s*\(+/)?.[0].trim().length ?? 0;
     const tail = raw.replace(/(?:\s*(?:\d*>>?|&>>?|<)\s*\S+|\s*&)+\s*$/, "");
@@ -1275,9 +1321,15 @@ function classifyLine(command, startDir, depth) {
     for (let k = 0;k < opens; k += 1)
       scopes.push(ctx.dir);
     const segment = expandVars(raw, vars);
-    for (const inner of substitutions(segment))
+    const inners = [...substitutions(segment), ...bodies.flatMap(bodySubstitutions)];
+    for (const inner of inners)
       ctx.found.push(...classifyLine(inner, ctx.dir, depth + 1));
-    const move = classifyWords(commandWords(segment), ctx);
+    const words = commandWords(segment);
+    const piped = isPiped ? pipedShell(words, feeder, ctx.dir) : null;
+    if (piped !== null)
+      ctx.found.push(piped);
+    feeder = isPiped && isFetcher(feeder) ? feeder : commandName(words[0] ?? "");
+    const move = classifyWords(words, ctx);
     const closeAt = closes > 0 ? segment.lastIndexOf(")") : segment.length;
     addWrites(segment.slice(0, closeAt), ctx);
     if (move !== null)
@@ -1559,8 +1611,9 @@ async function hold(io, mine, options) {
       io.redraw();
       await pause(io, STRIKE_SECONDS);
     }
-  } catch {
+  } catch (cause) {
     mine.decision = "error";
+    mine.error = cause instanceof Error ? cause.message : String(cause);
   } finally {
     if (held$1 === mine)
       held$1 = null;
@@ -1773,6 +1826,23 @@ function editHooks(on) {
   }).catch(($, e, next) => next(e));
 }
 
+const WHY$1 = {
+  timeout: "no answer within 10 minutes",
+  interrupted: "the turn was interrupted"
+};
+const ERROR_CHARS$1 = 160;
+const brokeWhy = (reason) => `it could not finish checking what the command would change (${(reason ?? "unknown reason").slice(0, ERROR_CHARS$1)}), so it kept it from running to be safe; nothing was changed. Tell the user what you wanted to run and why, so they can run it themselves or ask you to try again`;
+const refusal = (why, summary) => ({
+  deny: `Blast Radius held this command and did not run it: ${why}. It would have: ${summary}. Do not retry it unless the user asks you to.`
+});
+function whyOf(mine) {
+  if (mine.decision === "cancel")
+    return words().cancelWhy;
+  if (mine.decision === null || mine.decision === "proceed" || mine.decision === "error")
+    return brokeWhy(mine.error);
+  return WHY$1[mine.decision];
+}
+
 const JUDGE_MODEL = "haiku";
 const JUDGE_MODEL_TIMEOUT_MS = 8000;
 const MAX_REPLY_TOKENS = 32;
@@ -1903,7 +1973,7 @@ function verdictOf(label, rules) {
   return { kind, rule: rule ?? null };
 }
 
-const WHY$1 = {
+const WHY = {
   timeout: "no answer within 10 minutes",
   interrupted: "the turn was interrupted"
 };
@@ -1950,7 +2020,7 @@ async function ask($, input) {
     return null;
   if (decision === "cancel")
     $.ui.toast(words().kept);
-  const why = decision === "cancel" ? words().cancelWhy : WHY$1[decision];
+  const why = decision === "cancel" ? words().cancelWhy : WHY[decision];
   return { deny: `Blast Radius held this command and did not run it: ${why}. House rule: ${input.rule}. Do not retry it unless the user asks you to.` };
 }
 function resetHouse() {
@@ -2292,6 +2362,8 @@ const LISTERS = {
 async function measureTool(run, risk, cwd) {
   if (risk.tool === "database")
     return emptyReport("unknown", `run ${risk.label} on the database`, words().notes.database(risk.label));
+  if (risk.tool === "shell-input")
+    return emptyReport("unknown", `${risk.label} (runs what the pipe brings)`, words().notes.pipedShell(risk.args[0] === "download"));
   if (!isTriedFirst(risk))
     return emptyReport("removals", `${risk.label} (not tried first)`, words().notes.toolNotTried);
   const { argv, pick } = LISTERS[risk.tool](risk);
@@ -2732,21 +2804,6 @@ async function tellHub($, command) {
     $.ui.log("blast-radius: could not tell the MODZ panel", { to: "debug" });
   }
 }
-const WHY = {
-  timeout: "no answer within 10 minutes",
-  interrupted: "the turn was interrupted",
-  error: "Blast Radius hit an error while holding it"
-};
-const refusal = (why, summary) => ({
-  deny: `Blast Radius held this command and did not run it: ${why}. It would have: ${summary}. Do not retry it unless the user asks you to.`
-});
-function whyOf(decision) {
-  if (decision === "cancel")
-    return words().cancelWhy;
-  if (decision === null || decision === "proceed")
-    return WHY.error;
-  return WHY[decision];
-}
 const CD_SCRIPT = `unset CDPATH; d="$1"; case "$d" in "~") d="$HOME";; "~/"*) d="$HOME/\${d#\\~/}";; esac; cd -- "$d" 2>/dev/null && pwd -P`;
 async function resolveDir($, sessionCwd, dir) {
   if (dir === "-")
@@ -2772,7 +2829,7 @@ async function survey($, risky) {
   }
   return false;
 }
-const isUnattended = async ($, agentId) => agentId !== undefined || (await $.session.surfaces()).length === 0;
+const isUnattended = async ($, agentId) => agentId !== undefined || (await $.session.surfaces().catch(() => [])).length === 0;
 async function askedToRun($, summary) {
   const ask = words().askRun;
   try {
@@ -2854,7 +2911,7 @@ function holdHooks(on) {
       return await refuseUnattended($, { command, risks, isSubagent: e.agentId !== undefined }) ?? next(e);
     const mine = await take(holdIo($), { command, signal: next.signal, canStrike: true });
     if (mine === null)
-      return refusal(WHY.interrupted, risks[0]?.label ?? "a risky command");
+      return refusal(WHY$1.interrupted, risks[0]?.label ?? "a risky command");
     const risky = { mine, risks, summary: risks[0]?.label ?? "a risky command" };
     const prepare = async () => {
       const isLossy = await survey($, risky);
@@ -2871,13 +2928,14 @@ function holdHooks(on) {
       return next(e);
     }
     sayKept($, mine.decision);
-    return refusal(whyOf(mine.decision), risky.summary);
+    return refusal(whyOf(mine), risky.summary);
   }).catch(($, e, next) => {
     if (String(next.error.kind) !== "re-entry" && next.called)
       return next(e);
-    if (classify(String(e.command ?? "")) === null)
+    const risk = classify(String(e.command ?? ""));
+    if (risk === null)
       return next(e);
-    return refusal(WHY.error, "a risky command");
+    return refusal(brokeWhy(next.error.message ?? next.error.kind), risk.label);
   });
 }
 function dropTabSoon($) {

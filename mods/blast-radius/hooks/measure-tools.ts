@@ -74,7 +74,7 @@ function dockerPrune(risk: ToolRisk): ReturnType<Lister> {
   return { argv: ['docker', 'system', 'df', '--format', '{{.Type}}\t{{.Reclaimable}}'], pick }
 }
 
-const LISTERS: Record<Exclude<ToolKind, 'database'>, Lister> = {
+const LISTERS: Record<Exclude<ToolKind, 'database' | 'shell-input'>, Lister> = {
   'docker-volume': risk => ({ argv: ['docker', 'volume', 'ls', '-q'], pick: stdout => lines(stdout).filter(name => risk.args.includes(name)) }),
   'docker-prune': dockerPrune,
   'docker-compose': risk => ({ argv: ['docker', 'compose', ...risk.args, 'config', '--volumes'], pick: lines }),
@@ -88,6 +88,7 @@ const LISTERS: Record<Exclude<ToolKind, 'database'>, Lister> = {
 
 export async function measureTool(run: Run, risk: ToolRisk, cwd: string): Promise<Report> {
   if (risk.tool === 'database') return emptyReport('unknown', `run ${risk.label} on the database`, words().notes.database(risk.label))
+  if (risk.tool === 'shell-input') return emptyReport('unknown', `${risk.label} (runs what the pipe brings)`, words().notes.pipedShell(risk.args[0] === 'download'))
   if (!isTriedFirst(risk)) return emptyReport('removals', `${risk.label} (not tried first)`, words().notes.toolNotTried)
   const { argv, pick } = LISTERS[risk.tool](risk)
   let ran

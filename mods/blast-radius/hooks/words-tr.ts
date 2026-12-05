@@ -80,6 +80,9 @@ const notes: Notes = {
   findUnmeasured: 'Bu arama silmenin yanında başka bir iş de yapıyor; ne sileceğini görmek için önceden güvenle denenemez.',
   device: path => `Bu komut doğrudan ${path} aygıtına yazıyor; bütün bir diski silebilir.`,
   database: statement => `Bu komut veritabanında ${statement} çalıştırıyor. Neyin gideceği buradan ölçülemiyor ve buradan geri alınamaz.`,
+  pipedShell: isDownloaded => (isDownloaded
+    ? 'Bu, internetten indirilen bir betiği doğrudan kabukta çalıştırıyor. Ne yapacağı ancak çalışırken belli olur; burada ölçülemez ve bu bilgisayarın izin verdiği her şeyi değiştirebilir.'
+    : 'Bu, bir kabuğa borulanan metni çalıştırıyor. Neyi çalıştıracağı ancak çalışırken belli olur; neyi değiştireceği önceden ölçülemez.'),
   toolFailed: argv => `Neyin kaldırılacağı listelenemedi (${argv} başarısız).`,
   toolNotTried: 'Neyi kaldıracağını görmek için önceden denenmedi: deneme, sen yanıt vermeden komutun adını verdiği bir programı başlatır ya da başka bir makineye bağlanırdı.',
   alsoDrops: (count, branch) => `Ayrıca ${branch} çalışma dalı ${count} kayıt geriye gider.`,

@@ -197,6 +197,29 @@ for (const cols of [93, 60]) {
   })
 }
 
+// With the panel open the column is narrow. The way to the panel is a shortcut the app's footer holds too, so it gives
+// way before the week's allowance and the cost do (seen in the app 2026-12-06: the button's words emptied the row).
+test('strip: in a narrow column the way to the panel leaves before the week and the cost', PLUGINS, async ($, on) => {
+  const rateLimits = [{ kind: 'seven_day', percentUsed: 57, resetsAt: new Date(NOW + 3 * 24 * 60 * MINUTE).toISOString() }]
+  await setup($, on, { usage: { cost: { usd: 0.42 }, rateLimits } })
+  await $.command.run({ command: 'hub-on', args: '' } as never)
+  const has = async (cols: number, key: string) => {
+    const ui = await $.ui.mount({ ...DESK, props: { ...DESK.props, bodyColumns: cols } })
+    const found = (await ui.find({ key })) !== undefined
+    await ui.unmount()
+    return found
+  }
+  const KEYS = ['savvy-chip-press-seven_day', 'savvy-chip-press-cost', 'savvy-panel']
+  // One mount at a time: the band takes one place on the desktop.
+  const shown = async (cols: number) => {
+    const found: boolean[] = []
+    for (const key of KEYS) found.push(await has(cols, key))
+    return found
+  }
+  expect(await shown(93)).toEqual([true, true, true])
+  expect(await shown(50)).toEqual([true, true, false])
+})
+
 // transceiver hides its own notice for the room whose chip the strip draws, so a line is never said twice.
 const shown = async ($: any) => JSON.parse(((await $.command.run({ command: 'team-shown', args: '' } as never)) as { text: string }).text)
 

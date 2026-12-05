@@ -2,6 +2,7 @@ import type { AgentRun, ChatState, Heartbeat, OtherAgent, OtherChat, SelfChat, S
 import { isRunning } from './agents'
 import { clip } from './format'
 import { lookOf } from './identity'
+import { HANDED } from './main-run'
 
 // The other chats on this machine, their pure half. Each session keeps one small heartbeat in this
 // plugin's store under its own key, so two sessions never write the same value; each reads the
@@ -36,7 +37,7 @@ export const stateOf = (self: Pick<SelfChat, 'asks' | 'isWorking'>): ChatState =
 
 /** The chat's name for the others: its first prompt's first line, anything key-like masked, cut short. */
 export const titleOf = (text: string): string => {
-  const said = text.replace(WRAPPED, ' ').replace(TAG, ' ')
+  const said = text.replace(WRAPPED, ' ').replace(HANDED, '').replace(TAG, ' ')
   const line = said.split('\n').map(part => part.trim()).find(Boolean) ?? ''
   return clip(line.replace(/\s+/g, ' ').replace(SECRET_LIKE, MASK), TITLE_MAX)
 }

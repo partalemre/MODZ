@@ -4,6 +4,7 @@ import { test } from './fixtures'
 import type { AgentRun } from '../types'
 import { movedOn } from '../hooks/agents'
 import { agentLogPath } from '../hooks/about'
+import { titleOf as chatTitleOf } from '../hooks/chats'
 import { titleOf } from '../hooks/main-run'
 
 const plan = (statuses: string[]) => statuses.map((status, i) => ({ subject: `step ${i + 1}`, status }))
@@ -76,6 +77,11 @@ test("a message from another session is titled by its words, not by the tag it a
   expect(titleOf('<cross-session-message from="x">\nBir deneme işi, yalnızca okuma\n</cross-session-message>')).toBe('Bir deneme işi, yalnızca okuma')
   expect(titleOf('<cross-session-message from="x">Kısa iş</cross-session-message>')).toBe('Kısa iş')
   expect(titleOf('Plain request')).toBe('Plain request')
+  // A chat started from another chat is named by its task, not by the app's heading over the background.
+  const handed = 'Background (from the session that started this one):\nThe owner asked for a check.\nSecond line.\n\nTask:\nSalt okunur bir görünüm denemesi.\nSırayla şunları yap:'
+  expect(titleOf(handed)).toBe('Salt okunur bir görünüm denemesi.')
+  expect(chatTitleOf(handed)).toBe('Salt okunur bir görünüm denemesi.')
+  expect(titleOf('Background (from the session that started this one): is what I typed')).toBe('Background (from the session that started this one): is what I typed')
   expect(titleOf('/agents-info')).toBe('')
 })
 

@@ -5,7 +5,7 @@ import { EMPTY } from '../hooks/limits'
 import { commandText, githubSentence, localRowsOf, runLabelOf, verdictOf } from '../hooks/verdict'
 import { newGh, paneOf, setupCi, shownText } from './ci-world'
 import { hubOf } from '../hooks/hub'
-import { badgeText, isFailing, parseTests } from '../hooks/parse'
+import { badgeText, isFailing, needsLook, parseTests } from '../hooks/parse'
 import { bandParts, failureCount } from '../hooks/summary'
 import type { CheckOutcome, CiCheck, CiWatch, Failure } from '../types'
 
@@ -111,6 +111,11 @@ test('a run that found no tests says so plainly on every surface, never green', 
   expect(parseTests('Executed 0 tests, with 0 failures (0 unexpected)', 0, CTX).total).toBe(0)
   expect(parseTests('===== no tests ran in 0.01s =====', 5, CTX).total).toBe(0)
   expect(parseTests('?   \texample.com/a\t[no test files]', 0, CTX).total).toBe(0)
+  expect(parseTests('No test files found, exiting with code 1', 1, CTX)).toMatchObject({ status: 'pass', total: 0 })
+  expect(parseTests('No tests executed!', 0, CTX)).toMatchObject({ status: 'pass', total: 0 })
+  // A failing exit with no test counted stays a failure when nothing says no test ran.
+  expect(parseTests('0 examples, 0 failures, 1 error occurred outside of examples', 1, CTX).status).toBe('fail')
+  expect(parseTests('Ran 0 tests in 0.000s\n\nFAILED (errors=1)', 1, CTX).status).toBe('fail')
   const badge = { ...EMPTY, tests: none, lint: null, finishedAt: 1000 }
 
   expect(badgeText(badge, 2000)).toBe('hiç test çalışmadı · 1 sn önce')
@@ -119,6 +124,7 @@ test('a run that found no tests says so plainly on every surface, never green', 
   expect(sentence({ badge })).toEqual({ sentence: 'Hiç test çalışmadı: test komutu çalıştırılacak test bulamadı', tone: 'amber' })
   expect(localRowsOf({ badge, ci: null, commands: NPM })[0]).toMatchObject({ result: 'hiç test çalışmadı', role: 'amber' })
   expect(isFailing(badge)).toBe(false)
+  expect(needsLook(badge)).toBe(true)
 })
 
 test('a file\'s count says failed tests, or problems for style rules, never "error" for a failed test', () => {

@@ -62,7 +62,9 @@ const phpunit: Extract = text => {
 const noneRan: Extract = text => {
   const isGoEmpty = /^\?\s+\S+\s+\[no test files\]/m.test(text) && !/^(ok|FAIL)\s/m.test(text)
 
-  return isGoEmpty || /\bno tests ran\b|^No tests found/im.test(text) ? { passed: 0, failed: 0 } : null
+  const said = /\bno tests ran\b|^No tests found|^No test files found|^No tests executed/im.test(text)
+
+  return isGoEmpty || said ? { passed: 0, failed: 0 } : null
 }
 
 // flutter test / dart test: the last "00:03 +41 -1:" progress line holds the totals.
@@ -136,8 +138,10 @@ export function parseTests(output: string, exitCode: number, ctx: ParseContext):
   const failures = status === 'fail' ? testFailures(text, ctx) : []
   const tail = tailOf(text, status === 'fail', failures)
   if (counts === null) return { status, passed: null, total: null, errors: null, failures, tail }
-  // Zero tests is its own state (ranNone), never a failure to fix: some runners exit non-zero for it.
-  if (counts.passed + counts.failed === 0 && failures.length === 0) return { status: 'pass', passed: 0, total: 0, errors: null, failures, tail: [] }
+  // Zero tests is its own state (ranNone), not a failure to fix: some runners exit non-zero for it. A failing exit
+  // stays a failure unless the output itself says nothing ran ("0 examples, 0 failures, 1 error occurred …").
+  const isNone = counts.passed === 0 && counts.failed === 0 && failures.length === 0 && (exitCode === 0 || noneRan(text) !== null)
+  if (isNone) return { status: 'pass', passed: 0, total: 0, errors: null, failures, tail: [] }
 
   return { status, passed: counts.passed, total: counts.passed + counts.failed, errors: null, failures, tail }
 }
@@ -202,6 +206,9 @@ export function badgeText(badge: TestBadge, now: number): string | undefined {
 
   return `${parts.join(' · ')} · ${ago(now - badge.finishedAt)}`
 }
+
+// The status line (drawn as a warning) holds a failure, or a run that tested nothing.
+export const needsLook = (badge: TestBadge): boolean => isFailing(badge) || (badge.tests !== null && ranNone(badge.tests))
 
 export function isFailing(badge: TestBadge): boolean {
   return [badge.tests, badge.lint].some(outcome => outcome !== null && outcome.status !== 'pass')

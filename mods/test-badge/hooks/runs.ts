@@ -11,7 +11,7 @@ import { setLang } from './lang'
 import { DEBOUNCE_MS, DISMISS_AFTER_MS, EMPTY, PRIORITY, REFRESH_MS, TIMEOUT_MS, TIMEOUT_SLACK_MS, WRITE_TOOLS } from './limits'
 import type { Overrides } from './options'
 import { pagePressOf } from './page-act'
-import { badgeText, isFailing, parseLint, parseTests } from './parse'
+import { badgeText, isFailing, needsLook, parseLint, parseTests } from './parse'
 import { focusedDart, rootInfo, scopeOf } from './scope'
 import type { Fs } from './scope'
 import type { ParseContext } from './text'
@@ -80,10 +80,10 @@ async function check($: EngineInterface, argv: string[], how: { parse: Parse; ct
   }
 }
 
-// The status line is drawn as a warning (⚠), so it holds a failure only; a green run lives in the band and the MODZ hub.
+// The status line is drawn as a warning (⚠), so it holds a failure or a run that tested nothing; a green run lives in the band and the MODZ hub.
 async function showStatus($: EngineInterface): Promise<void> {
   const badge = await read($, badgeAtom)
-  const isShown = (await read($, enabledAtom)) && isFailing(badge)
+  const isShown = (await read($, enabledAtom)) && needsLook(badge)
   const text = isShown ? badgeText(badge, await $.clock.now()) : undefined
   // The 15 s refresh mostly finds the same words; the status line is told only when they change.
   if (text === flags.status) return

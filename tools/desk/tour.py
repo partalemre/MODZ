@@ -29,7 +29,7 @@ FAMILY_MAX = 3
 # What leaves the panel, costs a model call or changes what the mod is meant to keep: named in the report, never pressed.
 # Its own repo's mod, so this checkout does not hold it; the hub sees the real home's link and offers its row.
 SKIP_ROWS = {'open-transceiver'}
-SKIP_KEY = re.compile(r'modz-home|modz-toggle|estimate|judge|uninstall|disable|turn-off', re.I)
+SKIP_KEY = re.compile(r'modz-home|modz-panel|estimate|judge|uninstall|disable|turn-off', re.I)
 # "Close" shuts the pane the tour is walking, in either language (replay's rt-close): named once, not pressed.
 SKIP_LABEL = re.compile(r'estimate|tahmin|commit|push|gönder|uninstall|kaldır|disable|kapat$|^close$', re.I)
 # Programs a press could reach out of the throwaway world with: answered by a stub on PATH.

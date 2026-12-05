@@ -7,7 +7,7 @@ body) and when the row is pressed a second time. A client that leaves and comes 
 press handle across a focus flip, and offer "← MODZ", whose press swaps the panel back to the hub alone. Its Svgs
 (save a pressed row's still image, kit/press.tsx) must be interactive frames that entered as it opened, say their colour scheme and keep their very sources on a
 redraw (kit/moving.ts), else the desktop rebuilds each frame and its loops restart. The band must draw a tree of its
-own too, and the prompt footer (SessionMode) the engine's labels plus a "MODZ" toggle: a press on the tree drawn before
+own too, and the prompt footer (SessionMode) the engine's labels plus a "modz panel" button: a press on the tree drawn before
 a redraw takes the hub away, the next brings it back alone. In the band only this repo's mods are held to the
 pinned-handle rule; another plugin's buttons there are named, not failed. The catalog must list another mod's slash
 commands: the engine itself enumerates them, so the hub keeps no table of its own.
@@ -233,7 +233,7 @@ FOOTER_PROPS = {'modes': ['focus']}
 
 
 def check_footer(desk, engine):
-    """The footer keeps the engine's labels and its "MODZ" toggle takes the hub away and brings it back."""
+    """The footer keeps the engine's labels and its "modz panel" button shows the hub, and never takes it away."""
     if not bring_hub(desk, engine):
         return 'footer: the hub could not be brought back first'
     tree = desk.render('session-mode', 'SessionMode', FOOTER_PROPS)
@@ -243,18 +243,13 @@ def check_footer(desk, engine):
         return 'footer: the engine\'s labels were dropped'
     if handles(tree) != handles(desk.render('session-mode', 'SessionMode', FOOTER_PROPS)):
         return 'footer: press handles changed on a redraw'
-    for want, label in (([], 'away'), ([HUB], 'back')):
+    for label in ('first', 'second'):
         stale = desk.tree
         desk.render('session-mode', 'SessionMode', FOOTER_PROPS)
-        if not desk.press('modz-toggle', tree=stale).get('handled'):
-            return f'footer: the toggle press ({label}) was dropped'
-        if not want:
-            # A late draw of the hub this engine closed is not a kept tab: it must stay away.
-            desk.render(HUB)
-            time.sleep(SETTLE_S)
-            desk.render('session-mode', 'SessionMode', FOOTER_PROPS)
-        if not wait(lambda: ids(engine) == want, OPEN_WAIT_S):
-            return f'footer: the toggle ({label}) left {ids(engine)}, want {want}'
+        if not desk.press('modz-panel', tree=stale).get('handled'):
+            return f'footer: the panel press ({label}) was dropped'
+        if not wait(lambda: ids(engine) == [HUB], OPEN_WAIT_S):
+            return f'footer: the {label} press left {ids(engine)}, want {[HUB]}'
     return None
 
 

@@ -7,7 +7,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { HubCard, Updates } from '../types'
 import { wireCards } from './cards'
-import { footerTree } from './footer'
+import { footerTree, hasStripPanel } from './footer'
 import { checkFacts, checkText } from './check'
 import { helpText } from './guide'
 import { HOLD_PANE, MODS_PANE, SIDE_PANES } from './hub'
@@ -26,7 +26,7 @@ import { wireFilesPage } from './pages/files'
 import { HUB_DRAWN, pageTree } from './pages/index'
 import { wirePlainRows } from './plain-rows'
 import { noteEngineUp, wirePressLog } from './press-log'
-import { noteAnswer, openPane, stepAside, toggleHub } from './swap'
+import { noteAnswer, openPane, showHub, stepAside } from './swap'
 import type { Swap } from './swap'
 import { themeOf } from './theme'
 import { diskOf } from './disk'
@@ -292,8 +292,8 @@ async function catalogPage($: EngineInterface, e: any) {
 // The desktop only: the terminal keeps its footer as the engine draws it, and /modz.
 function footerHooks(on: On): void {
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
-    if (e.surface !== 'desktop') return next(e)
-    const onPress = () => void toggleHub(swapOf($)).catch(cause => $.ui.log(`modz: the footer toggle failed: ${String(cause)}`, { to: 'debug' }))
+    if (e.surface !== 'desktop' || hasStripPanel(await $.command.list().catch(() => []))) return next(e)
+    const onPress = () => void showHub(swapOf($)).catch(cause => $.ui.log(`modz: the footer's panel button failed: ${String(cause)}`, { to: 'debug' }))
 
     return pinned(e, footerTree($.ui.resolve(e), { modes: e.props.modes, onPress }))
   })

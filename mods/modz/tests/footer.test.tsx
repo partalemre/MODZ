@@ -1,9 +1,10 @@
-// The footer toggle: on the desktop the prompt footer's mode labels gain "MODZ", which puts the hub in the panel
-// without the keyboard and takes it away again, as the app's own session-rail toggle does. The terminal keeps its footer.
+// The footer's panel button: on the desktop the prompt footer's mode labels gain "modz panel", which puts the hub in
+// the panel without the keyboard and never takes it away (the app's ✕ does). The terminal keeps its footer.
 import { expect } from 'claude-code/testing'
 import { test } from './budget'
 
 import { stubWorld } from './world'
+import { hasStripPanel } from '../hooks/footer'
 
 const FOOTER = { plugin: 'modz', component: 'SessionMode', viewport: { columns: 100, rows: 40 }, props: { modes: ['focus', 'memory paused'] } } as const
 
@@ -16,7 +17,7 @@ function walk(node: any, out: any[] = []): any[] {
 }
 
 const textOf = (tree: any) => walk(tree).flatMap(node => (node.children ?? []).filter((c: unknown) => typeof c === 'string')).join('')
-const toggleOf = (tree: any) => walk(tree).find(node => node.type === 'Button' && node.props?.key === 'modz-toggle')
+const panelOf = (tree: any) => walk(tree).find(node => node.type === 'Button' && node.props?.key === 'modz-panel')
 
 async function desktop($: any, on: any) {
   const w = stubWorld(on)
@@ -30,7 +31,7 @@ test('the desktop footer keeps the engine’s labels and adds a dim control that
   const tree = await ui.drawn()
 
   expect(textOf(tree)).toContain('focus & memory paused')
-  expect(toggleOf(tree)?.props).toMatchObject({ label: 'modz paneli', plain: true, dimColor: true })
+  expect(panelOf(tree)?.props).toMatchObject({ label: 'modz paneli', plain: true, dimColor: true })
 })
 
 test('with no labels the footer holds the control alone', async ($: any, on: any) => {
@@ -39,20 +40,28 @@ test('with no labels the footer holds the control alone', async ($: any, on: any
   const ui = await $.ui.mount({ ...FOOTER, surface: 'desktop', props: { modes: [] } })
   const tree = await ui.drawn()
 
-  expect(toggleOf(tree)).toBeDefined()
+  expect(panelOf(tree)).toBeDefined()
   expect(walk(tree).filter(node => node.type === 'Text')).toHaveLength(0)
 })
 
-test('a press takes the hub away when it is shown, and the next brings it back without the keyboard', { options: { openOnStart: true } }, async ($: any, on: any) => {
+test('a press while the hub is listed as shown keeps it, and opens it again without the keyboard: one press, one hub', { options: { openOnStart: true } }, async ($: any, on: any) => {
   const { w, ui } = await desktop($, on)
   expect(w.up).toEqual(['modz'])
 
-  await ui.press({ key: 'modz-toggle' })
-  expect(w.up).toEqual([])
-
-  await ui.press({ key: 'modz-toggle' })
+  // The app may have folded its panel while the engine still lists the hub: a press must show it, never close it.
+  await ui.press({ key: 'modz-panel' })
+  expect(w.up).toEqual(['modz'])
+  await ui.press({ key: 'modz-panel' })
   expect(w.up).toEqual(['modz'])
   expect(w.focused).toEqual([])
+})
+
+test('with the hub closed one press opens it', async ($: any, on: any) => {
+  const { w, ui } = await desktop($, on)
+  expect(w.up).toEqual([])
+
+  await ui.press({ key: 'modz-panel' })
+  expect(w.up).toEqual(['modz'])
 })
 
 test('a press over another mod’s pane brings the hub back on stage', async ($: any, on: any) => {
@@ -60,7 +69,7 @@ test('a press over another mod’s pane brings the hub back on stage', async ($:
   // Another mod's pane holds the panel: the hub stepped aside.
   w.up.splice(0, w.up.length, 'plan')
 
-  await ui.press({ key: 'modz-toggle' })
+  await ui.press({ key: 'modz-panel' })
 
   expect(w.up.at(-1)).toBe('modz')
 })
@@ -72,5 +81,20 @@ test('the terminal footer is left to the engine', async ($: any, on: any) => {
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
   const ui = await $.ui.mount({ ...FOOTER, surface: 'terminal' })
 
-  expect(toggleOf(await ui.drawn())).toBeUndefined()
+  expect(panelOf(await ui.drawn())).toBeUndefined()
+})
+
+// The strip of savvy-progress shows its own "modz panel" button: one way in, not two with the same words.
+test('with the session strip’s mod loaded the footer draws no second panel button', async ($: any, on: any) => {
+  on('command.list', () => ({ value: [{ name: 'agents-info', description: 'Agents', source: 'plugin', plugin: 'savvy-progress@modz' }] }))
+  const { ui } = await desktop($, on)
+  const tree = await ui.drawn()
+
+  expect(panelOf(tree)).toBeUndefined()
+})
+
+test('the strip’s mod is known by its plugin, with or without its marketplace', async () => {
+  expect(hasStripPanel([{ plugin: 'savvy-progress@modz' }])).toBe(true)
+  expect(hasStripPanel([{ plugin: 'savvy-progress' }, { plugin: undefined }])).toBe(true)
+  expect(hasStripPanel([{ plugin: 'plan-steps@modz' }, {}])).toBe(false)
 })

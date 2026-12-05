@@ -118,7 +118,7 @@ describe('status row', () => {
       await clock.advance(HOUR)
       expect((await ui.find({ type: 'Text', text: WORD }))?.props.color).toBe(AMBER_OF[surface])
       expect((await ui.find(ROW))?.text).toMatch(/süresi doldu.*artık hazır değil/)
-      expect((await $.command.run(run('cache-tax', ''))).text).toMatch(/hazır mı    HAYIR/)
+      expect((await $.command.run(run('cache-tax', ''))).text).toMatch(/hazır mı +hayır, son yanıt/)
       expect(w.forks.length).toBe(1)
       expect((await ui.find({ text: /^other mod$/ }))?.text).toBe('other mod')
       await $.turn.complete(turn())
@@ -377,7 +377,7 @@ describe('hold card', () => {
   test('the terminal card says the same prices and ratio in text', { timeoutMs: 20_000 }, async ($, on) => {
     const { ui } = await holdOn($, on, 'terminal')
     const drawn = JSON.stringify(await ui.drawn())
-    for (const part of ['Baştan okuma bedeli', '$4,01', '$0,05', '80 kat ucuz', 'keepwarm sohbeti 3 sa hazır tutsun']) {
+    for (const part of ['Baştan okuma bedeli', '$4,01', '$0,05', '80 kat ucuz', '/keepwarm sohbeti 3 sa hazır tutsun']) {
       expect(drawn).toContain(part)
     }
   })

@@ -70,7 +70,7 @@ export const EN = {
   noModel: 'no model seen yet',
   compacted: 'started over when the chat was summarized; waiting for the first turn',
   noRequest: 'nothing sent in this chat yet',
-  coldState: (ago: string): string => `NO, last call to Claude ${ago} ago`,
+  coldState: (ago: string): string => `no, the last answer was ${ago} ago`,
   warmState: (left: string): string => `yes, ${left} left`,
   context: (tokens: string): string => `${tokens} tokens`,
   cost: (usd: string, warm: string): string => `full re-read ${usd} (a turn while ready ${warm})`,

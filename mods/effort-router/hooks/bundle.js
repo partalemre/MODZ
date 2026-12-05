@@ -163,20 +163,25 @@ const EN = {
   modeName: { show: "Show only", auto: "Auto", off: "Off" },
   modeLine: {
     show: "Shows the thinking level each turn was sent with. Uses no tokens.",
-    auto: "Simple messages go at a low thinking level; the rest keep your setting. A small model (Haiku) reads each message to decide: one call per message.",
+    auto: "Simple messages go with light thinking; the rest keep your setting. A small model (Haiku) reads each message to decide: one call per message.",
     off: "The thinking level is neither shown nor changed."
   },
-  className: { light: "light", normal: "normal", deep: "deep" },
-  level: { low: "low", medium: "medium", high: "high", xhigh: "xhigh", max: "max" },
+  className: { light: "simple", normal: "usual", deep: "hard" },
+  classHead: "Looked",
+  looked: (cls) => `looked ${cls}`,
+  messageHead: "Message",
+  levelHead: "Thinking level",
+  modelHead: "Model",
+  level: { low: "light thinking", medium: "medium thinking", high: "deep thinking", xhigh: "very deep thinking", max: "deepest thinking" },
   unjudged: "—",
   noTurns: "No turns yet",
   waiting: "The next turn shows here.",
   continuation: "(no message)",
-  lastN: (count) => `last ${count}`,
+  sameIn: (count, window) => `${count} of the last ${window}`,
   recentTurns: "Recent turns",
   latest: (effort, model) => `${effort} · ${model}`,
-  lowered: (from) => `from ${from}`,
-  loweredBand: (sent, asked) => `Sent at ${sent} thinking (yours: ${asked}): it looked simple`,
+  lowered: (from) => `yours: ${from}`,
+  loweredBand: (sent, asked) => `Sent with ${sent} (yours: ${asked}): it looked simple`,
   resend: "Send again at your level",
   ago: agoOf({ now: "now", min: "min", hour: "h" }),
   off: "off"
@@ -189,20 +194,25 @@ const TR = {
   modeName: { show: "Yalnızca göster", auto: "Otomatik", off: "Kapalı" },
   modeLine: {
     show: "Her turun hangi düşünme düzeyiyle gittiğini gösterir. Token harcamaz.",
-    auto: "Basit mesajlar düşük düşünme düzeyiyle gider; gerisi senin ayarında kalır. Karar için küçük bir model (Haiku) her mesajı okur: mesaj başına bir çağrı.",
+    auto: "Basit mesajlar az düşünmeyle gider; gerisi senin ayarında kalır. Karar için küçük bir model (Haiku) her mesajı okur: mesaj başına bir çağrı.",
     off: "Düşünme düzeyi ne gösterilir ne değiştirilir."
   },
-  className: { light: "hafif", normal: "olağan", deep: "derin" },
-  level: { low: "düşük", medium: "orta", high: "yüksek", xhigh: "çok yüksek", max: "en yüksek" },
+  className: { light: "basit", normal: "olağan", deep: "zor" },
+  classHead: "Göründü",
+  looked: (cls) => `${cls} göründü`,
+  messageHead: "Mesaj",
+  levelHead: "Düşünme düzeyi",
+  modelHead: "Model",
+  level: { low: "az düşünme", medium: "orta düşünme", high: "derin düşünme", xhigh: "çok derin düşünme", max: "en derin düşünme" },
   unjudged: "—",
   noTurns: "Henüz tur yok",
   waiting: "Sıradaki tur burada görünür.",
   continuation: "(mesaj yok)",
-  lastN: (count) => `son ${count}`,
+  sameIn: (count, window) => `son ${window} turda ${count} kez`,
   recentTurns: "Son turlar",
   latest: (effort, model) => `${effort} · ${model}`,
   lowered: (from) => `${from} yerine`,
-  loweredBand: (sent, asked) => `${sent} düşünmeyle gönderildi (seninki: ${asked}): basit göründü`,
+  loweredBand: (sent, asked) => `Gönderildi: ${sent} (seninki: ${asked}), basit göründü`,
   resend: "Kendi düzeyinle yeniden gönder",
   ago: agoOf({ now: "şimdi", min: "dk", hour: "sa" }),
   off: "kapalı"
@@ -262,21 +272,10 @@ function hubOf(turns, mode) {
   const latest = sent[0];
   if (latest === undefined)
     return { detail: "", tone: "idle" };
-  const counts = new Map;
-  for (const turn of sent)
-    counts.set(effortText(turn.sent), (counts.get(effortText(turn.sent)) ?? 0) + 1);
-  const groups = [...counts].sort((a, b) => b[1] - a[1]).map(([effort, count]) => `${count} ${effort}`);
-  return { detail: fitGroups({ head: effortText(latest.sent), window: sent.length, groups }), tone: "idle" };
-}
-function fitGroups(o) {
-  for (let shown = o.groups.length;shown > 0; shown -= 1) {
-    const rest = o.groups.length - shown;
-    const tail = rest > 0 ? ` +${rest}` : "";
-    const line = `${o.head} · ${words().lastN(o.window)}: ${o.groups.slice(0, shown).join(", ")}${tail}`;
-    if ([...line].length <= HUB_DETAIL_MAX)
-      return line;
-  }
-  return o.head;
+  const head = effortText(latest.sent);
+  const same = sent.filter((turn) => effortText(turn.sent) === head).length;
+  const line = `${head} · ${words().sameIn(same, sent.length)}`;
+  return { detail: sent.length > 1 && [...line].length <= HUB_DETAIL_MAX ? line : head, tone: "idle" };
 }
 
 async function classify(io, text) {
@@ -1083,28 +1082,63 @@ function headlineOf(turns) {
   return latest === undefined ? words().noTurns : words().latest(effortText(latest.sent), shortModel(latest.model));
 }
 const WIDE_COLUMNS = 72;
-const CELLS = { ago: 7, cls: 7, effort: 23, model: 10 };
+const CELLS = { ago: 7, cls: 7, effort: 24, model: 10 };
 function rowFacts(ctx, row) {
   const said = words();
   return {
     ago: said.ago(Math.max(0, ctx.now - row.at)),
     snippet: row.snippet === "" ? said.continuation : row.snippet,
     cls: row.cls === null ? said.unjudged : said.className[row.cls],
-    from: isLowered(row) ? ` ${said.lowered(effortText(row.asked))}` : "",
+    from: isLowered(row) ? said.lowered(effortText(row.asked)) : "",
     model: row.model === "" ? "—" : shortModel(row.model)
   };
 }
 function effortCell(ctx, o) {
-  const { Text } = ctx.draw.ui;
+  const { Box, Text } = ctx.draw.ui;
   const tones = tonesOf(ctx.draw);
-  return h(Text, {
-    wrap: "truncate"
+  return h(Box, {
+    flexDirection: "column"
   }, h(Text, {
     ...tones.hi,
-    bold: true
-  }, effortText(o.row.sent)), h(Text, {
-    ...tones.lo
+    bold: true,
+    wrap: "truncate"
+  }, effortText(o.row.sent)), o.from === "" ? null : h(Text, {
+    ...tones.lo,
+    wrap: "truncate"
   }, o.from));
+}
+function headRow(ctx) {
+  const { Box, Text } = ctx.draw.ui;
+  const tones = tonesOf(ctx.draw);
+  const said = words();
+  return h(Box, {
+    key: "er-row-head",
+    flexDirection: "row",
+    columnGap: 2
+  }, h(Box, {
+    width: CELLS.ago,
+    flexShrink: 0
+  }), h(Box, {
+    flexGrow: 1,
+    flexShrink: 1
+  }, h(Text, {
+    ...tones.lo
+  }, said.messageHead)), ctx.hasClass ? h(Box, {
+    width: CELLS.cls,
+    flexShrink: 0
+  }, h(Text, {
+    ...tones.lo
+  }, said.classHead)) : null, h(Box, {
+    width: CELLS.effort,
+    flexShrink: 0
+  }, h(Text, {
+    ...tones.lo
+  }, said.levelHead)), h(Box, {
+    width: CELLS.model,
+    flexShrink: 0
+  }, h(Text, {
+    ...tones.lo
+  }, said.modelHead)));
 }
 function wideRow(ctx, o) {
   const { Box, Text } = ctx.draw.ui;
@@ -1145,7 +1179,7 @@ function stackedRow(ctx, o) {
   const { Box, Text } = ctx.draw.ui;
   const tones = tonesOf(ctx.draw);
   const facts = rowFacts(ctx, o.row);
-  const rest = [ctx.hasClass ? facts.cls : "", facts.model].filter((part) => part !== "").join(" · ");
+  const rest = [facts.from, ctx.hasClass && o.row.cls !== null ? words().looked(facts.cls) : "", facts.model].filter((part) => part !== "").join(" · ");
   return h(Box, {
     key: `er-row-${o.index}`,
     flexDirection: "column"
@@ -1167,7 +1201,7 @@ function stackedRow(ctx, o) {
     bold: true
   }, effortText(o.row.sent)), h(Text, {
     ...tones.lo
-  }, `${facts.from} · ${rest}`)));
+  }, ` · ${rest}`)));
 }
 const motion = paneMotion();
 const HEAD = { title: 16, titleWeight: 600, titleLine: 22, sub: 12, subLine: 16, gap: 4 };
@@ -1229,7 +1263,7 @@ function turnsBlock(draw, o) {
   }, head, h(Box, {
     flexDirection: "column",
     rowGap: ctx.isWide ? 0 : 1
-  }, turns.map((row, index) => rowOf(ctx, { row, index }))));
+  }, ctx.isWide ? headRow(ctx) : null, turns.map((row, index) => rowOf(ctx, { row, index }))));
 }
 function modePicker(draw, o) {
   const { ui } = draw;
@@ -1292,7 +1326,7 @@ const SECTION_TURNS = 5;
 function turnLine(row) {
   const said = words();
   const snippet = row.snippet === "" ? said.continuation : row.snippet;
-  const from = isLowered(row) ? ` ${said.lowered(effortText(row.asked))}` : "";
+  const from = isLowered(row) ? ` (${said.lowered(effortText(row.asked))})` : "";
   return `${effortText(row.sent)}${from} · ${shortModel(row.model)} · ${snippet}`;
 }
 function effortSection(turns, mode) {

@@ -1,5 +1,5 @@
 // Built by `bin/modz build` from the files beside it. Never edited by hand.
-import { atom, read, update } from 'claude-code';
+import { atom, update, read } from 'claude-code';
 
 let current = "en";
 const langOf$1 = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
@@ -150,6 +150,7 @@ const en = {
   soloSay: (isRunning) => isRunning ? "Claude is doing this itself, with no helper agents" : "No helper agents in this chat",
   spentBy: (isCrew) => isCrew ? "These agents" : "This chat",
   shareUsed: (pct) => `${pct} of the 5-hour allowance`,
+  atLeast: (sum) => `at least ${sum}`,
   saysNow: "Now",
   saysFound: "Result",
   saysStopped: "Last step",
@@ -187,6 +188,7 @@ const en = {
     lastMessage: "Codex's last message",
     tokens: (app, n) => `${app} used ${n} tokens`,
     runsIn: (app, model) => `Runs in ${app}${model ? ` · model ${model}` : ""}`,
+    helperModel: (model) => `Claude helper: ${model}`,
     stopNote: (app) => `Stopping ends only the Claude helper; the work in ${app} goes on`,
     handed: (counts) => counts.map(([n, worker], i) => i === 0 ? `${n} of them handed the work to ${BRAND[worker]}` : `${n} to ${BRAND[worker]}`).join(", ")
   },
@@ -334,6 +336,7 @@ const ru = {
   soloSay: (isRunning) => isRunning ? "Claude делает это сам, без агентов-помощников" : "В этом чате нет агентов-помощников",
   spentBy: (isCrew) => isCrew ? "Эти агенты" : "Этот чат",
   shareUsed: (pct) => `${pct} от 5-часового лимита`,
+  atLeast: (sum) => `не менее ${sum}`,
   saysNow: "Сейчас",
   saysFound: "Итог",
   saysStopped: "Последний шаг",
@@ -371,6 +374,7 @@ const ru = {
     lastMessage: "Последнее сообщение Codex",
     tokens: (app, n) => `${app}: израсходовано токенов ${n}`,
     runsIn: (app, model) => `Работает в ${app}${model ? ` · модель ${model}` : ""}`,
+    helperModel: (model) => `Помощник Claude: ${model}`,
     stopNote: (app) => `Остановка завершит только помощника Claude; работа в ${app} продолжится`,
     handed: (counts) => `Передали работу: ${counts.map(([n, worker]) => `в ${BRAND[worker]} — ${n}`).join(", ")}`
   },
@@ -539,6 +543,7 @@ const tr = {
   soloSay: (isRunning) => isRunning ? "Claude bu işi kendisi yapıyor, yardımcı ajan yok" : "Bu sohbette yardımcı ajan yok",
   spentBy: (isCrew) => isCrew ? "Bu ajanlar" : "Bu sohbet",
   shareUsed: (pct) => `5 saatlik haktan ${pct}`,
+  atLeast: (sum) => `en az ${sum}`,
   saysNow: "Şimdi",
   saysFound: "Sonuç",
   saysStopped: "Son adımı",
@@ -576,6 +581,7 @@ const tr = {
     lastMessage: "Codex'in son mesajı",
     tokens: (app, n) => `${app} ${n} token kullandı`,
     runsIn: (app, model) => `Çalıştığı yer: ${app}${model ? ` · model ${model}` : ""}`,
+    helperModel: (model) => `Claude yardımcısı: ${model}`,
     stopNote: (app) => `Durdurursan yalnız Claude yardımcısı durur; ${app} penceresindeki iş sürer`,
     handed: (counts) => `Bunlardan ${counts.map(([n, worker], i) => `${ofThem(n)} ${i === 0 ? "işi " : ""}${TO[worker]}`).join(", ")} verdi`
   },
@@ -2124,27 +2130,28 @@ function planStepOf(plan) {
 }
 const MOVE_GRACE_MS = 2 * 60000;
 function servedStep(run, { steps, current, now }) {
-  const own = run.planStep;
+  const own = run.planStep ?? run.heldStep;
   if (run.status !== "running" || own === undefined)
-    return own;
+    return { planStep: run.planStep, heldStep: run.heldStep };
   const isEarly = now - run.startedAt <= MOVE_GRACE_MS;
   const index = steps.findIndex((one) => one?.subject === own.subject);
   if (index === -1) {
     if (!isEarly || steps.length === 0)
-      return;
-    return current ?? own;
+      return {};
+    return current === undefined ? { heldStep: own } : { planStep: current };
   }
   if (steps[index]?.status === "completed" && isEarly && current !== undefined)
-    return current;
-  return own.at === index + 1 && own.of === steps.length ? own : { subject: own.subject, at: index + 1, of: steps.length };
+    return { planStep: current };
+  return { planStep: own.at === index + 1 && own.of === steps.length ? own : { subject: own.subject, at: index + 1, of: steps.length } };
 }
 function movedOn(list, plan, now) {
   const current = planStepOf(plan);
   const steps = Array.isArray(plan) ? plan : [];
   const next = list.map((run) => servedStep(run, { steps, current, now }));
-  if (next.every((step, i) => step === list[i]?.planStep))
+  const isSame = (run, step) => step?.planStep === run.planStep && step?.heldStep === run.heldStep;
+  if (next.every((step, i) => list[i] !== undefined && isSame(list[i], step)))
     return list;
-  return list.map((run, i) => next[i] === run.planStep ? run : { ...run, planStep: next[i] });
+  return list.map((run, i) => isSame(run, next[i]) ? run : { ...run, planStep: next[i]?.planStep, heldStep: next[i]?.heldStep });
 }
 function addRun(list, spawn) {
   const outside = outsideOf(spawn.description);
@@ -2605,7 +2612,7 @@ const moodBody = (f, look, mood) => {
   f([3, 9, 3, 2], SWEAT);
 };
 const CRAB_SCALE = 1.1;
-const crab$4 = (x, y, opts) => {
+const crab$5 = (x, y, opts) => {
   const groups = new Map([["bd", []]]);
   const f = ([cx, cy, w, h], c, cls = "bd") => {
     if (!groups.has(cls))
@@ -2675,7 +2682,7 @@ const snoozeSvg = (x, y, scale) => {
 };
 const homeCrab = (x, y, opts) => {
   const { mood } = opts.home;
-  const body = crab$4(x, y, { costume: "other", look: HOME_LOOK, mood, scale: opts.scale });
+  const body = crab$5(x, y, { costume: "other", look: HOME_LOOK, mood, scale: opts.scale });
   return mood === "sleeping" ? body + snoozeSvg(x, y, opts.scale) : body;
 };
 const FACES = { sleeping: "(-_-) zz", working: "(•_•)", happy: "(^_^)", worried: "(°_°;)" };
@@ -2683,7 +2690,7 @@ const FACES = { sleeping: "(-_-) zz", working: "(•_•)", happy: "(^_^)", worr
 const BAND_H = 26;
 const CRAB$3 = { w: 24, y: 2, scale: 0.8 };
 const bandCrabSvg = (mood) => ({
-  source: paneSvg(CRAB$3.w, BAND_H, crab$4(0, CRAB$3.y, { costume: "other", look: HOME_LOOK, mood, scale: CRAB$3.scale })),
+  source: paneSvg(CRAB$3.w, BAND_H, crab$5(0, CRAB$3.y, { costume: "other", look: HOME_LOOK, mood, scale: CRAB$3.scale })),
   width: CRAB$3.w,
   height: BAND_H
 });
@@ -2945,12 +2952,13 @@ const spentOf = (d, crew) => {
     return "";
   const sum = totals(whose, d.at);
   const isPricedSum = whose.some((a) => isPriced(a.model));
+  const least = (text) => whose.some((a) => !isPriced(a.model) && a.tokens > 0) ? s.atLeast(text) : text;
   const share = isPricedSum ? shareOf(sum.cost, d.limit) : null;
   const parts = [
     `${s.time.toLocaleLowerCase()} ${fmtTime(sum.time)}`,
-    isPricedSum ? `${s.cost.toLocaleLowerCase()} ≈${fmtCost(sum.cost)}` : "",
+    isPricedSum ? `${s.cost.toLocaleLowerCase()} ${least(`≈${fmtCost(sum.cost)}`)}` : "",
     `${fmtTokens(sum.tokens)} ${s.tokensWord}`,
-    share === null ? "" : s.shareUsed(`≈${s.pct(shareNumber(share))}`)
+    share === null ? "" : s.shareUsed(least(`≈${s.pct(shareNumber(share))}`))
   ];
   return `${s.spentBy(crew.length > 0)}: ${parts.filter(Boolean).join(" · ")}`;
 };
@@ -2965,10 +2973,14 @@ const handedOf = (crew) => {
   const counts = WORKERS.map((worker) => [crew.filter((a) => a.outside?.worker === worker).length, worker]).filter(([n]) => n > 0);
   return counts.length > 0 ? { handed: t().outside.handed(counts) } : {};
 };
-const whyOf$1 = (d) => {
+const headStepOf = (d) => {
   const steps = new Set(d.running.filter((a) => a.isMain !== true).map((a) => a.planStep?.subject));
   const step = d.running.find((a) => a.isMain !== true && a.planStep !== undefined)?.planStep;
-  return step !== undefined && steps.size === 1 ? { why: t().headerWhy(step.at, step.of, step.subject) } : {};
+  return steps.size === 1 ? step : undefined;
+};
+const whyOf$1 = (d) => {
+  const step = headStepOf(d);
+  return step !== undefined ? { why: t().headerWhy(step.at, step.of, step.subject) } : {};
 };
 
 const NEAR_DONE = 0.99;
@@ -3277,22 +3289,6 @@ function isOffStage(value, pane) {
 }
 const shownOf = (pane, at) => ({ pane, at });
 
-const MINUTE$1 = 60 * 1000;
-const REST_MS = 10 * MINUTE$1;
-const TURNS_KEY = "crab/turns";
-const restingCrab = (turns) => ({ mood: "sleeping", turns, endedAt: 0 });
-const started = (crab) => ({ ...crab, mood: "working" });
-const ended = (crab, end) => {
-  const isAnswer = end.reason === "answer";
-  return { mood: isAnswer ? "happy" : "worried", turns: crab.turns + (isAnswer ? 1 : 0), endedAt: end.at };
-};
-const rested = (crab, now) => {
-  const isAwake = crab.mood === "happy" || crab.mood === "worried";
-  return isAwake && now - crab.endedAt >= REST_MS ? { ...crab, mood: "sleeping" } : crab;
-};
-const isIdleMood = (mood) => mood !== "working";
-const turnsFrom = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
-
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
 const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
 const HAS_DONE = /\bdata-m-done\b/;
@@ -3442,6 +3438,298 @@ function picture(ui, placed) {
 
 const paneHeld = paneKept();
 
+const now$2 = atom({ plugin: "savvy-progress", key: "now" }, 0);
+const HOME$1 = { plugin: "savvy-progress", key: "home" };
+async function reportShown($, at) {
+  try {
+    if ((await $.state.get({ plugin: "modz", key: "isOn" })).value !== true)
+      return;
+    await $.state.set({ plugin: "savvy-progress", key: "shown" }, shownOf(HUB_PANE, at));
+  } catch (cause) {
+    $.ui.log(`savvy-progress: could not tell MODZ the pane is shown: ${String(cause)}`, { to: "debug" });
+  }
+}
+async function openPane($) {
+  paneHeld.isHeld = true;
+  const at = await $.clock.now();
+  await update($, now$2, () => at);
+  motion.reset();
+  const opened = await $.ui.open({ id: PANE, title: t().pane, focus: true });
+  if (opened.isPlaced)
+    await reportShown($, at);
+}
+let isWatchingPane = false;
+const BEAT_LOOKS = HEARTBEAT_MS / SCAN_MS;
+async function reopenPane$1($) {
+  const opened = await $.ui.open({ id: PANE, title: t().pane });
+  if (opened.isPlaced)
+    await reportShown($, await $.clock.now());
+}
+const keepNouns = ($) => ({
+  isListed: async () => (await $.ui.panes()).some((p) => p.id === PANE),
+  reopen: () => reopenPane$1($),
+  redraw: () => $.ui.invalidate("ui.render"),
+  note: {
+    read: async () => $.store.get(noteKey(await $.session.id())),
+    write: async (at) => {
+      const key = noteKey(await $.session.id());
+      return at === undefined ? $.store.delete(key) : $.store.set(key, at);
+    }
+  },
+  now: () => $.clock.now(),
+  log: (text) => $.ui.log(`savvy-progress: ${text}`, { to: "debug" })
+});
+async function pruneNotes($) {
+  try {
+    const entries = [];
+    for (const key of await $.store.keys())
+      if (key.startsWith(NOTE_PREFIX))
+        entries.push([key, await $.store.get(key)]);
+    for (const key of staleNotes(entries, { own: noteKey(await $.session.id()), now: await $.clock.now() }))
+      await $.store.delete(key);
+  } catch (cause) {
+    $.ui.log(`savvy-progress: could not drop old pane notes: ${String(cause)}`, { to: "debug" });
+  }
+}
+function startWatch($) {
+  let looks = 0;
+  $.clock.every(SCAN_MS, () => void watchPane(paneHeld, keepNouns($), ++looks % BEAT_LOOKS === 0));
+}
+async function isHubDrawn($) {
+  const drawn = (await $.state.get({ plugin: "modz", key: "drawn" })).value;
+  return Array.isArray(drawn) && drawn.includes(HUB_PANE);
+}
+async function askHub($) {
+  await $.state.set(HOME$1, { pane: HUB_PANE, at: await $.clock.now() });
+}
+async function togglePane($) {
+  if (await isHubDrawn($)) {
+    await askHub($);
+    return true;
+  }
+  const isOpen = (await $.ui.panes()).some((p) => p.id === PANE);
+  if (isOpen) {
+    paneHeld.isHeld = true;
+    await $.ui.close({ id: PANE });
+    return false;
+  }
+  await openPane($);
+  return true;
+}
+async function showPane($) {
+  if (await isHubDrawn($))
+    return askHub($);
+  await openPane($);
+}
+function onOpen(on) {
+  on("command.run", { command: "agents-info" }, async ($) => {
+    const isOpen = await togglePane($);
+    return { text: isOpen ? t().opened : t().closed };
+  });
+  on("session.attach", async ($, e, next) => {
+    const done = await next(e);
+    if (e.surface !== "desktop")
+      return done;
+    await restorePane(paneHeld, keepNouns($));
+    if (!isWatchingPane) {
+      isWatchingPane = true;
+      await pruneNotes($);
+      startWatch($);
+    }
+    return done;
+  }).catch(($, e, next) => next(e));
+  on("state.set", { plugin: "modz", key: "open" }, async ($, e, next) => {
+    const done = await next(e);
+    if (!isOwnOpen(e.value))
+      return done;
+    if (await isHubDrawn($))
+      $.clock.after(0, () => void askHub($).catch((cause) => $.ui.log(`savvy-progress: could not ask MODZ for the page: ${String(cause)}`, { to: "debug" })));
+    else
+      await openPane($);
+    return done;
+  }).catch(($, e, next) => next(e));
+  on("state.set", { plugin: "modz", key: "stage" }, async ($, e, next) => {
+    const done = await next(e);
+    if (isOffStage(e.value, HUB_PANE) || paneOf(e.value) === HUB_PANE && await isHubDrawn($)) {
+      paneHeld.isHeld = true;
+      await $.ui.close({ id: PANE });
+    }
+    return done;
+  }).catch(($, e, next) => next(e));
+}
+
+const MINUTE$1 = 60 * 1000;
+const REST_MS = 10 * MINUTE$1;
+const TURNS_KEY = "crab/turns";
+const restingCrab = (turns) => ({ mood: "sleeping", turns, endedAt: 0 });
+const started = (crab) => ({ ...crab, mood: "working" });
+const ended = (crab, end) => {
+  const isAnswer = end.reason === "answer";
+  return { mood: isAnswer ? "happy" : "worried", turns: crab.turns + (isAnswer ? 1 : 0), endedAt: end.at };
+};
+const rested = (crab, now) => {
+  const isAwake = crab.mood === "happy" || crab.mood === "worried";
+  return isAwake && now - crab.endedAt >= REST_MS ? { ...crab, mood: "sleeping" } : crab;
+};
+const isIdleMood = (mood) => mood !== "working";
+const turnsFrom = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
+
+const NO_TALLY = { tokens: 0, busyMs: 0, turns: 0, lastCost: 0, costBefore: 0 };
+const SECOND$1 = 1000;
+const MINUTE = 60;
+const HOUR$1 = 60 * MINUTE;
+const spanText = (ms) => {
+  const s = Math.round(ms / SECOND$1);
+  const words = t();
+  if (s >= HOUR$1)
+    return `${words.hours(Math.floor(s / HOUR$1))} ${words.minutes(Math.floor(s % HOUR$1 / MINUTE))}`;
+  if (s >= MINUTE)
+    return `${words.minutes(Math.floor(s / MINUTE))} ${words.seconds(s % MINUTE)}`;
+  return words.seconds(s);
+};
+
+const DAY_MS = 86400000;
+const RAD = Math.PI / 180;
+const J2000 = 2451545;
+const UNIX_EPOCH_JULIAN = 2440587.5;
+const RISE_ANGLE = -0.833 * RAD;
+const TILT = 23.4397 * RAD;
+function sunTimes(now, place) {
+  const turn = -place.lon / 360;
+  const days = Math.round(now / DAY_MS + UNIX_EPOCH_JULIAN - J2000 - 0.0009 - turn) + 0.0009 + turn;
+  const anomaly = RAD * (357.5291 + 0.98560028 * days);
+  const centre = RAD * (1.9148 * Math.sin(anomaly) + 0.02 * Math.sin(2 * anomaly) + 0.0003 * Math.sin(3 * anomaly));
+  const longitude = anomaly + centre + RAD * 102.9372 + Math.PI;
+  const noon = J2000 + days + 0.0053 * Math.sin(anomaly) - 0.0069 * Math.sin(2 * longitude);
+  const tilt = Math.asin(Math.sin(longitude) * Math.sin(TILT));
+  const lat = place.lat * RAD;
+  const cos = (Math.sin(RISE_ANGLE) - Math.sin(lat) * Math.sin(tilt)) / (Math.cos(lat) * Math.cos(tilt));
+  if (cos > 1)
+    return "night";
+  if (cos < -1)
+    return "day";
+  const half = Math.acos(cos) / (2 * Math.PI);
+  const toMs = (julian) => (julian - UNIX_EPOCH_JULIAN) * DAY_MS;
+  return { rise: toMs(noon - half), set: toMs(noon + half) };
+}
+const clockTimes = (now) => ({ rise: new Date(now).setHours(6, 30, 0, 0), set: new Date(now).setHours(18, 30, 0, 0) });
+const GLOW_MS = 45 * 60000;
+const STEPS = 120;
+const stepped = (at) => Math.round(Math.min(1, Math.max(0, at)) * STEPS) / STEPS;
+function skyOf(now, place) {
+  const times = place === undefined ? clockTimes(now) : sunTimes(now, place);
+  if (times === "day" || times === "night")
+    return { phase: times, at: 0.5 };
+  const { rise, set } = times;
+  if (now >= rise && now <= set) {
+    const phase = now < rise + GLOW_MS ? "dawn" : now > set - GLOW_MS ? "dusk" : "day";
+    return { phase, at: stepped((now - rise) / (set - rise)) };
+  }
+  if (now < rise && now >= rise - GLOW_MS)
+    return { phase: "dawn", at: 0 };
+  if (now > set && now <= set + GLOW_MS)
+    return { phase: "dusk", at: 1 };
+  const dusk = now < rise ? set - DAY_MS : set;
+  const dawn = now < rise ? rise : rise + DAY_MS;
+  return { phase: "night", at: stepped((now - dusk) / (dawn - dusk)) };
+}
+function placeFromText(text) {
+  const [lat, lon] = (text ?? "").split(",").map(Number);
+  if (lat === undefined || lon === undefined || !(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180))
+    return;
+  return { lat, lon };
+}
+const ZONE_PLACE = /^([+-])(\d{2})(\d{2})(\d{2})?([+-])(\d{3})(\d{2})(\d{2})?$/;
+const degrees = (sign, deg, min, sec = "0") => (sign === "-" ? -1 : 1) * (Number(deg) + Number(min) / 60 + Number(sec) / 3600);
+function placeOfZone(zoneTab, zone) {
+  const row = zoneTab.split(`
+`).find((line) => line.split("\t")[2] === zone);
+  const found = ZONE_PLACE.exec(row?.split("\t")[1] ?? "");
+  if (found === null)
+    return;
+  const [, latSign = "+", latDeg = "0", latMin = "0", latSec, lonSign = "+", lonDeg = "0", lonMin = "0", lonSec] = found;
+  return { lat: degrees(latSign, latDeg, latMin, latSec), lon: degrees(lonSign, lonDeg, lonMin, lonSec) };
+}
+
+const WEATHER_EVERY_MS = 30 * 60000;
+const weatherUrl = (place) => `https://api.open-meteo.com/v1/forecast?latitude=${place.lat.toFixed(1)}&longitude=${place.lon.toFixed(1)}&current=weather_code`;
+const KINDS = [
+  [0, "clear"],
+  [2, "cloudy"],
+  [3, "overcast"],
+  [45, "fog"],
+  [51, "rain"],
+  [71, "snow"],
+  [80, "rain"],
+  [85, "snow"],
+  [95, "storm"]
+];
+const CODE_MAX = 99;
+function weatherOfText(text) {
+  let code;
+  try {
+    code = JSON.parse(text)?.current?.weather_code;
+  } catch {
+    return;
+  }
+  if (typeof code !== "number" || !(code >= 0 && code <= CODE_MAX))
+    return;
+  return KINDS.findLast(([from]) => code >= from)?.[1];
+}
+
+const agents$6 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const crab$4 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
+const tally$1 = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
+const HOME = { plugin: "savvy-progress", key: "home" };
+const TEAM_SHOWN = { plugin: "savvy-progress", key: "teamShown" };
+const ZONE_TAB = "/usr/share/zoneinfo/zone.tab";
+let placeFound;
+const placeOf = async ($) => placeFromText(await $.env.get("MODZ_PLACE")) ?? placeOfZone(await $.fs.read(ZONE_TAB), Intl.DateTimeFormat().resolvedOptions().timeZone);
+let weatherSeen = { at: 0, kind: undefined };
+async function askWeather($) {
+  if (await $.env.get("MODZ_WEATHER") !== "on")
+    return;
+  const place = await (placeFound ??= placeOf($));
+  if (place === undefined)
+    return;
+  const kind = weatherOfText((await $.http.fetch(weatherUrl(place))).text);
+  if (kind === weatherSeen.kind)
+    return;
+  weatherSeen = { ...weatherSeen, kind };
+  await $.ui.invalidate("ui.render");
+}
+const weatherOf = ($, now) => {
+  if (now - weatherSeen.at >= WEATHER_EVERY_MS) {
+    weatherSeen = { ...weatherSeen, at: now };
+    askWeather($).catch((cause) => $.ui.log(`savvy-progress: the weather could not be read: ${String(cause)}`, { to: "debug" }));
+  }
+  return weatherSeen.kind;
+};
+const stripIo = ($) => ({
+  usage: () => $.session.usage(),
+  now: () => $.clock.now(),
+  place: () => placeFound ??= placeOf($),
+  weather: async () => weatherOf($, await $.clock.now()),
+  plan: async () => (await $.state.get({ plugin: "plan-steps", key: "tasks" })).value,
+  isHubOn: async () => (await $.state.get({ plugin: "modz", key: "isOn" })).value === true,
+  pace: async () => (await $.state.get({ plugin: "hud-pro", key: "pace" })).value,
+  team: async () => (await $.state.get({ plugin: "transceiver", key: "team" })).value,
+  tally: () => read($, tally$1),
+  agents: () => read($, agents$6),
+  mood: async () => (await read($, crab$4)).mood,
+  home: (value) => $.state.set(HOME, value),
+  teamShown: {
+    read: async () => (await $.state.get(TEAM_SHOWN)).value,
+    write: (value) => {
+      const failed = (cause) => $.ui.log(`savvy-progress: the teammate chip could not say its room: ${String(cause)}`, { to: "debug" });
+      $.clock.after(0, () => void $.state.set(TEAM_SHOWN, value).catch(failed));
+    }
+  },
+  run: (command) => $.command.run(command),
+  log: (text) => $.ui.log(`savvy-progress: ${text}`, { to: "debug" }),
+  onAgents: () => showPane($)
+});
+
 const FIRST_PINNED = 1e9;
 const pins = new Map;
 function handleFor(id) {
@@ -3485,11 +3773,11 @@ function pinned(site, tree) {
   return pinNode(tree, ctx);
 }
 
-const HOUR$1 = 3600000;
-const DAY = 24 * HOUR$1;
+const HOUR = 3600000;
+const DAY = 24 * HOUR;
 const FIVE_HOUR = "five_hour";
 const SEVEN_DAY = "seven_day";
-const SPAN_MS = { [FIVE_HOUR]: 5 * HOUR$1, [SEVEN_DAY]: 7 * DAY };
+const SPAN_MS = { [FIVE_HOUR]: 5 * HOUR, [SEVEN_DAY]: 7 * DAY };
 const MIN_ELAPSED = 0.05;
 const MIN_PERCENT = 3;
 const FULL$1 = 100;
@@ -3734,12 +4022,13 @@ function withCrew(steps, crew) {
   for (const subject of worked.keys())
     if (!steps.some((step) => step.subject === subject))
       worked.delete(subject);
-  if (current !== undefined) {
-    const seen = worked.get(current.subject) ?? new Map;
-    for (const a of crew)
-      if (a.isMain !== true)
-        seen.set(a.id, { name: lookOf(a).name, shell: lookOf(a).shell });
-    worked.set(current.subject, seen);
+  for (const a of crew) {
+    const subject = a.planStep?.subject ?? current?.subject;
+    if (a.isMain === true || subject === undefined)
+      continue;
+    const seen = worked.get(subject) ?? new Map;
+    seen.set(a.id, { name: lookOf(a).name, shell: lookOf(a).shell });
+    worked.set(subject, seen);
   }
   return steps.map((step) => ({ ...step, crew: [...worked.get(step.subject)?.values() ?? []] }));
 }
@@ -3835,7 +4124,7 @@ const BOLD$2 = 1.08;
 function wrap(text, maxW, max) {
   const lines = [];
   let line = "";
-  for (const word of text.split(/\s+/).filter(Boolean)) {
+  for (const word of text.split(/\s+/).filter(Boolean).map((one) => fitText(one, SIZE, maxW))) {
     const next = line === "" ? word : `${line} ${word}`;
     if (textWidth(next, SIZE) <= maxW || line === "")
       line = next;
@@ -3849,7 +4138,7 @@ function wrap(text, maxW, max) {
   if (lines.length <= max)
     return lines;
   const kept = lines.slice(0, max);
-  kept[max - 1] = `${kept[max - 1]}…`;
+  kept[max - 1] = fitText(`${kept[max - 1]}…`, SIZE, maxW);
   return kept;
 }
 const widthOf$1 = (line) => textWidth(line.label === undefined ? line.text : `${line.label}  ${line.text}`, SIZE) * (line.isBold ? BOLD$2 : 1);
@@ -3911,9 +4200,9 @@ const modelLine = (a) => {
   const model = hasModelName(a) ? modelName(a.model) : "";
   return [model, effortWord(a.effort), round].filter(Boolean).join(" · ");
 };
-const crabSvg = (opts) => paneSvg(CRAB$2.w, CRAB$2.h, crab$4(1, 0, opts));
+const crabSvg = (opts) => paneSvg(CRAB$2.w, CRAB$2.h, crab$5(1, 0, opts));
 const CARD_CRAB = { w: 30, h: 28, scale: 0.92 };
-const cardCrabSvg = (opts) => paneSvg(CARD_CRAB.w, CARD_CRAB.h, crab$4(1, 0, { ...opts, scale: CARD_CRAB.scale }));
+const cardCrabSvg = (opts) => paneSvg(CARD_CRAB.w, CARD_CRAB.h, crab$5(1, 0, { ...opts, scale: CARD_CRAB.scale }));
 const HERO_CRAB = { w: 70, h: 66, scale: 2.3 };
 const heroCrabSvg = (home) => paneSvg(HERO_CRAB.w, HERO_CRAB.h, homeCrab(0, 2, { home, scale: HERO_CRAB.scale }));
 const pulseSvg = () => {
@@ -4153,7 +4442,7 @@ function linesOf$1(h, now) {
   return [
     { text: head, isBold: true },
     ...job === "" ? [] : [{ text: job }],
-    { label: card.task, text: run.outside?.task ?? run.description, max: CARD.task },
+    { label: card.task, text: run.outside?.task ?? run.description, max: job === "" ? CARD.task : 1 },
     { label: card.doing, text: doing, max: CARD.doing },
     { label: card.time, text: minutesText((run.endedAt ?? now) - run.startedAt) },
     ...isPriced(run.model) ? [{ label: card.cost, text: roughCost(run.costUsd) }] : []
@@ -4166,7 +4455,7 @@ function crewSvg(spec) {
   for (const { helper, x } of placesOf(spec)) {
     const { run } = helper;
     const isAtWork = run.status === "running" && !isLeaving(helper);
-    const body = crab$4(-W / 2, -FEET$1 * SCALE, { ...dressOf(run), look: lookOf(run), isWalking: isAtWork && IS_HANDS_ON[run.lastKind ?? "other"], isBusy: isAtWork, scale: SCALE });
+    const body = crab$5(-W / 2, -FEET$1 * SCALE, { ...dressOf(run), look: lookOf(run), isWalking: isAtWork && IS_HANDS_ON[run.lastKind ?? "other"], isBusy: isAtWork, scale: SCALE });
     const breath = isAtWork && !IS_HANDS_ON[run.lastKind ?? "other"] ? "br" : "";
     const y = groundY(x) + 1;
     svg += `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><g class="${MOTION[helper.motion]}"><g class="${breath}">${body}</g>${bubbleOf(helper)}</g></g>`;
@@ -4332,7 +4621,7 @@ function ownBubble(text, o) {
   const w = widthOf(said, o.maxW);
   return w === 0 ? "" : bubbleAt(said, { x: o.from, y: o.top - SPEECH.h - SPEECH.lift, w, tail: SPEECH.tail });
 }
-const ownRoom = (o) => (o.mate === undefined ? o.width - EDGE$1 : o.mate - MATE_W) - o.from;
+const ownRoom = (o) => (o.mate === undefined || o.mate < o.from ? o.width - EDGE$1 : o.mate - MATE_W) - o.from;
 function mateBubble(said, m) {
   const isLeftward = m.x > m.stand;
   const room = isLeftward ? m.x - m.stand - MATE_W * 2 : m.stand - m.x - MATE_W * 2;
@@ -4345,7 +4634,7 @@ function mateBubble(said, m) {
 }
 function mateSvg(m) {
   const { talk } = m;
-  const body = crab$4(0, -FEET, { costume: "mate", look: MATE_LOOK, isDim: !talk.isWorking, scale: 1 });
+  const body = crab$5(0, -FEET, { costume: "mate", look: MATE_LOOK, isDim: !talk.isWorking, scale: 1 });
   const state = talk.isWorking ? t().stripTeam.isWorking(talk.name) : t().stripTeam.away(talk.name);
   const figure = `<g transform="translate(${(m.x - MATE_W / 2).toFixed(1)},${(groundY(m.x) + 1).toFixed(1)})"><title>${xml(state)}</title><g class="${talk.isWorking ? "br" : ""}">${body}</g></g>`;
   const said = talk.said === null ? "" : `${talk.said.isAgent ? t().stripTeam.aiWrote(talk.said.name) : t().stripTeam.wrote(talk.said.name)}: ${talk.said.text}`;
@@ -4419,7 +4708,7 @@ function stone(step, i, lay, isTicked) {
   const x = lay.at[i] ?? lay.x0;
   const crew = (step.crew ?? []).slice(0, PIPS.shown);
   const pips = crew.map((a, k) => `<rect x="${((k - (crew.length - 1) / 2) * PIPS.step - PIPS.size / 2).toFixed(1)}" y="${PIPS.y}" width="${PIPS.size}" height="${PIPS.size}" rx=".6" fill="${a.shell}"/>`).join("");
-  return `<g transform="translate(${x.toFixed(1)},${stoneY(x).toFixed(1)})">${markOf$1(step, i === lay.standIndex, isTicked)}${pips}</g>`;
+  return `<g transform="translate(${x.toFixed(1)},${stoneY(x).toFixed(1)})">${markOf$1(step, i === lay.standIndex && step.status === "in_progress", isTicked)}${pips}</g>`;
 }
 function stateOf$1(step, i, lay) {
   const card = t().stripCard;
@@ -4456,7 +4745,7 @@ function trackSvg(steps, lay, ticked) {
   const line = (cls, to, more = "") => `<path class="${cls}" d="${groundLine(lay.x0, to, PATH_LIFT)}" fill="none" stroke-width="2" stroke-linecap="round"${more}/>`;
   const isReached = steps.every(isDone);
   const stones = steps.length > STONES_MAX ? "" : steps.map((step, i) => stone(step, i, lay, ticked.includes(i))).join("");
-  return line("i-m", lay.x1, ' opacity=".4"') + (isReached || lay.stand > lay.x0 ? line("i-ok", isReached ? lay.x1 : lay.stand) : "") + stones + goal(lay.x1 + EDGE + 2, isReached);
+  return line("i-m", lay.x1, ' opacity=".4"') + (isReached || lay.standIndex > 0 ? line("i-ok", isReached ? lay.x1 : lay.stand) : "") + stones + goal(lay.x1 + EDGE + 2, isReached);
 }
 
 const PAD = 14;
@@ -4488,11 +4777,11 @@ const RESTING = { sleeping: SNOOZE, working: bubble(THOUGHT.other), happy: bubbl
 function leadOf(spec, isWalkingIn) {
   const main = spec.crew.find((a) => a.isMain === true);
   if (main === undefined) {
-    const body = crab$4(0, -GRID$1.feet * LEAD_SCALE, { costume: "other", look: HOME_LOOK, mood: spec.mood, isWalking: isWalkingIn, scale: LEAD_SCALE });
+    const body = crab$5(0, -GRID$1.feet * LEAD_SCALE, { costume: "other", look: HOME_LOOK, mood: spec.mood, isWalking: isWalkingIn, scale: LEAD_SCALE });
     return { body, extra: RESTING[spec.mood], doing: t().stripResting[spec.mood], breath: spec.mood === "sleeping" ? "sl" : "br" };
   }
   const kind = main.lastKind ?? "other";
-  const body = crab$4(0, -GRID$1.feet * LEAD_SCALE, { ...dressOf(main), look: lookOf(main), isWalking: IS_HANDS_ON[kind] || isWalkingIn, isBusy: true, scale: LEAD_SCALE });
+  const body = crab$5(0, -GRID$1.feet * LEAD_SCALE, { ...dressOf(main), look: lookOf(main), isWalking: IS_HANDS_ON[kind] || isWalkingIn, isBusy: true, scale: LEAD_SCALE });
   return { body, extra: bubble(thoughtOf(kind)), doing: t().rowDoing[kind], breath: IS_HANDS_ON[kind] ? "" : "br" };
 }
 function leadLines(spec, lay, doing) {
@@ -4533,83 +4822,6 @@ function sceneSvg(spec) {
   const top = stoneHovers(spec.steps, lay, box) + crew.hovers + lead.hover;
   const body = `<defs>${CARD_DEFS}</defs>${land.open}${land.back}${trackSvg(spec.steps, lay, spec.ticked ?? [])}${mate?.svg ?? ""}${crew.svg}${lead.svg}${land.front}${top}${land.close}`;
   return { source: paneSvg(spec.width, SCENE_H, SCHEME + SCENE_CSS + ROW_CSS + CARD_CSS + body), alt: [altOf(spec), mate?.alt ?? ""].filter(Boolean).join(" · ") };
-}
-
-const NO_TALLY = { tokens: 0, busyMs: 0, turns: 0, lastCost: 0, costBefore: 0 };
-const SECOND$1 = 1000;
-const MINUTE = 60;
-const HOUR = 60 * MINUTE;
-const spanText = (ms) => {
-  const s = Math.round(ms / SECOND$1);
-  const words = t();
-  if (s >= HOUR)
-    return `${words.hours(Math.floor(s / HOUR))} ${words.minutes(Math.floor(s % HOUR / MINUTE))}`;
-  if (s >= MINUTE)
-    return `${words.minutes(Math.floor(s / MINUTE))} ${words.seconds(s % MINUTE)}`;
-  return words.seconds(s);
-};
-
-const DAY_MS = 86400000;
-const RAD = Math.PI / 180;
-const J2000 = 2451545;
-const UNIX_EPOCH_JULIAN = 2440587.5;
-const RISE_ANGLE = -0.833 * RAD;
-const TILT = 23.4397 * RAD;
-function sunTimes(now, place) {
-  const turn = -place.lon / 360;
-  const days = Math.round(now / DAY_MS + UNIX_EPOCH_JULIAN - J2000 - 0.0009 - turn) + 0.0009 + turn;
-  const anomaly = RAD * (357.5291 + 0.98560028 * days);
-  const centre = RAD * (1.9148 * Math.sin(anomaly) + 0.02 * Math.sin(2 * anomaly) + 0.0003 * Math.sin(3 * anomaly));
-  const longitude = anomaly + centre + RAD * 102.9372 + Math.PI;
-  const noon = J2000 + days + 0.0053 * Math.sin(anomaly) - 0.0069 * Math.sin(2 * longitude);
-  const tilt = Math.asin(Math.sin(longitude) * Math.sin(TILT));
-  const lat = place.lat * RAD;
-  const cos = (Math.sin(RISE_ANGLE) - Math.sin(lat) * Math.sin(tilt)) / (Math.cos(lat) * Math.cos(tilt));
-  if (cos > 1)
-    return "night";
-  if (cos < -1)
-    return "day";
-  const half = Math.acos(cos) / (2 * Math.PI);
-  const toMs = (julian) => (julian - UNIX_EPOCH_JULIAN) * DAY_MS;
-  return { rise: toMs(noon - half), set: toMs(noon + half) };
-}
-const clockTimes = (now) => ({ rise: new Date(now).setHours(6, 30, 0, 0), set: new Date(now).setHours(18, 30, 0, 0) });
-const GLOW_MS = 45 * 60000;
-const STEPS = 120;
-const stepped = (at) => Math.round(Math.min(1, Math.max(0, at)) * STEPS) / STEPS;
-function skyOf(now, place) {
-  const times = place === undefined ? clockTimes(now) : sunTimes(now, place);
-  if (times === "day" || times === "night")
-    return { phase: times, at: 0.5 };
-  const { rise, set } = times;
-  if (now >= rise && now <= set) {
-    const phase = now < rise + GLOW_MS ? "dawn" : now > set - GLOW_MS ? "dusk" : "day";
-    return { phase, at: stepped((now - rise) / (set - rise)) };
-  }
-  if (now < rise && now >= rise - GLOW_MS)
-    return { phase: "dawn", at: 0 };
-  if (now > set && now <= set + GLOW_MS)
-    return { phase: "dusk", at: 1 };
-  const dusk = now < rise ? set - DAY_MS : set;
-  const dawn = now < rise ? rise : rise + DAY_MS;
-  return { phase: "night", at: stepped((now - dusk) / (dawn - dusk)) };
-}
-function placeFromText(text) {
-  const [lat, lon] = (text ?? "").split(",").map(Number);
-  if (lat === undefined || lon === undefined || !(Math.abs(lat) <= 90) || !(Math.abs(lon) <= 180))
-    return;
-  return { lat, lon };
-}
-const ZONE_PLACE = /^([+-])(\d{2})(\d{2})(\d{2})?([+-])(\d{3})(\d{2})(\d{2})?$/;
-const degrees = (sign, deg, min, sec = "0") => (sign === "-" ? -1 : 1) * (Number(deg) + Number(min) / 60 + Number(sec) / 3600);
-function placeOfZone(zoneTab, zone) {
-  const row = zoneTab.split(`
-`).find((line) => line.split("\t")[2] === zone);
-  const found = ZONE_PLACE.exec(row?.split("\t")[1] ?? "");
-  if (found === null)
-    return;
-  const [, latSign = "+", latDeg = "0", latMin = "0", latSec, lonSign = "+", lonDeg = "0", lonMin = "0", lonSec] = found;
-  return { lat: degrees(latSign, latDeg, latMin, latSec), lon: degrees(lonSign, lonDeg, lonMin, lonSec) };
 }
 
 const PX_PER_COL$1 = PX_PER_CELL;
@@ -4773,41 +4985,11 @@ async function stripOf(io, ui, site) {
   }), planLine(ui, facts.steps, presses.open(PLAN_PANE)), factsRow(ui, row));
 }
 
-const WEATHER_EVERY_MS = 30 * 60000;
-const weatherUrl = (place) => `https://api.open-meteo.com/v1/forecast?latitude=${place.lat.toFixed(1)}&longitude=${place.lon.toFixed(1)}&current=weather_code`;
-const KINDS = [
-  [0, "clear"],
-  [2, "cloudy"],
-  [3, "overcast"],
-  [45, "fog"],
-  [51, "rain"],
-  [71, "snow"],
-  [80, "rain"],
-  [85, "snow"],
-  [95, "storm"]
-];
-const CODE_MAX = 99;
-function weatherOfText(text) {
-  let code;
-  try {
-    code = JSON.parse(text)?.current?.weather_code;
-  } catch {
-    return;
-  }
-  if (typeof code !== "number" || !(code >= 0 && code <= CODE_MAX))
-    return;
-  return KINDS.findLast(([from]) => code >= from)?.[1];
-}
-
 const agents$5 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$4 = atom({ plugin: "savvy-progress", key: "flow" }, null);
 const job$3 = atom({ plugin: "savvy-progress", key: "job" }, null);
 const tasks$3 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
-const now$2 = atom({ plugin: "savvy-progress", key: "now" }, 0);
 const crab$2 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
-const tally$1 = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
-const HOME = { plugin: "savvy-progress", key: "home" };
-const TEAM_SHOWN = { plugin: "savvy-progress", key: "teamShown" };
 const DEFAULT_COLS$1 = 100;
 const TERM = { dot: 2, buttons: 20, gaps: 6, titleMin: 8, meterMin: 8, meterMax: 40, segMin: 3 };
 const CELL = {
@@ -4826,89 +5008,8 @@ const unitKind = (view, i) => {
 const pillKey = (view) => {
   if (!view.isFinished)
     return "claude";
-  return view.failed ? "warning" : "subtle";
+  return view.failed ? "error" : "subtle";
 };
-async function reportShown($, at) {
-  try {
-    if ((await $.state.get({ plugin: "modz", key: "isOn" })).value !== true)
-      return;
-    await $.state.set({ plugin: "savvy-progress", key: "shown" }, shownOf(HUB_PANE, at));
-  } catch (cause) {
-    $.ui.log(`savvy-progress: could not tell MODZ the pane is shown: ${String(cause)}`, { to: "debug" });
-  }
-}
-async function openPane($) {
-  paneHeld.isHeld = true;
-  const at = await $.clock.now();
-  await update($, now$2, () => at);
-  motion.reset();
-  const opened = await $.ui.open({ id: PANE, title: t().pane, focus: true });
-  if (opened.isPlaced)
-    await reportShown($, at);
-}
-let isWatchingPane = false;
-const BEAT_LOOKS = HEARTBEAT_MS / SCAN_MS;
-async function reopenPane$1($) {
-  const opened = await $.ui.open({ id: PANE, title: t().pane });
-  if (opened.isPlaced)
-    await reportShown($, await $.clock.now());
-}
-const keepNouns = ($) => ({
-  isListed: async () => (await $.ui.panes()).some((p) => p.id === PANE),
-  reopen: () => reopenPane$1($),
-  redraw: () => $.ui.invalidate("ui.render"),
-  note: {
-    read: async () => $.store.get(noteKey(await $.session.id())),
-    write: async (at) => {
-      const key = noteKey(await $.session.id());
-      return at === undefined ? $.store.delete(key) : $.store.set(key, at);
-    }
-  },
-  now: () => $.clock.now(),
-  log: (text) => $.ui.log(`savvy-progress: ${text}`, { to: "debug" })
-});
-async function pruneNotes($) {
-  try {
-    const entries = [];
-    for (const key of await $.store.keys())
-      if (key.startsWith(NOTE_PREFIX))
-        entries.push([key, await $.store.get(key)]);
-    for (const key of staleNotes(entries, { own: noteKey(await $.session.id()), now: await $.clock.now() }))
-      await $.store.delete(key);
-  } catch (cause) {
-    $.ui.log(`savvy-progress: could not drop old pane notes: ${String(cause)}`, { to: "debug" });
-  }
-}
-function startWatch($) {
-  let looks = 0;
-  $.clock.every(SCAN_MS, () => void watchPane(paneHeld, keepNouns($), ++looks % BEAT_LOOKS === 0));
-}
-async function isHubDrawn($) {
-  const drawn = (await $.state.get({ plugin: "modz", key: "drawn" })).value;
-  return Array.isArray(drawn) && drawn.includes(HUB_PANE);
-}
-async function askHub($) {
-  await $.state.set(HOME, { pane: HUB_PANE, at: await $.clock.now() });
-}
-async function togglePane($) {
-  if (await isHubDrawn($)) {
-    await askHub($);
-    return true;
-  }
-  const isOpen = (await $.ui.panes()).some((p) => p.id === PANE);
-  if (isOpen) {
-    paneHeld.isHeld = true;
-    await $.ui.close({ id: PANE });
-    return false;
-  }
-  await openPane($);
-  return true;
-}
-async function showPane($) {
-  if (await isHubDrawn($))
-    return askHub($);
-  await openPane($);
-}
 async function dismiss($) {
   await update($, flow$4, () => null);
   await update($, job$3, (prev) => prev ? { ...prev, isSealed: true, isHidden: true } : prev);
@@ -5033,95 +5134,12 @@ function terminalBand(ui, $, { view, cols, mood }) {
 async function viewOf($) {
   return deriveJob({ flow: await read($, flow$4), agents: await read($, agents$5), job: await read($, job$3), tasks: await read($, tasks$3) });
 }
-function onOpen(on) {
-  on("command.run", { command: "agents-info" }, async ($) => {
-    const isOpen = await togglePane($);
-    return { text: isOpen ? t().opened : t().closed };
-  });
-  on("session.attach", async ($, e, next) => {
-    const done = await next(e);
-    if (e.surface !== "desktop")
-      return done;
-    await restorePane(paneHeld, keepNouns($));
-    if (!isWatchingPane) {
-      isWatchingPane = true;
-      await pruneNotes($);
-      startWatch($);
-    }
-    return done;
-  }).catch(($, e, next) => next(e));
-  on("state.set", { plugin: "modz", key: "open" }, async ($, e, next) => {
-    const done = await next(e);
-    if (!isOwnOpen(e.value))
-      return done;
-    if (await isHubDrawn($))
-      $.clock.after(0, () => void askHub($).catch((cause) => $.ui.log(`savvy-progress: could not ask MODZ for the page: ${String(cause)}`, { to: "debug" })));
-    else
-      await openPane($);
-    return done;
-  }).catch(($, e, next) => next(e));
-  on("state.set", { plugin: "modz", key: "stage" }, async ($, e, next) => {
-    const done = await next(e);
-    if (isOffStage(e.value, HUB_PANE) || paneOf(e.value) === HUB_PANE && await isHubDrawn($)) {
-      paneHeld.isHeld = true;
-      await $.ui.close({ id: PANE });
-    }
-    return done;
-  }).catch(($, e, next) => next(e));
-}
 async function bandMood($, isCrabInBand) {
   if (!isCrabInBand)
     return;
   const { mood } = await read($, crab$2);
   return isIdleMood(mood) ? mood : undefined;
 }
-const ZONE_TAB = "/usr/share/zoneinfo/zone.tab";
-let placeFound;
-const placeOf = async ($) => placeFromText(await $.env.get("MODZ_PLACE")) ?? placeOfZone(await $.fs.read(ZONE_TAB), Intl.DateTimeFormat().resolvedOptions().timeZone);
-let weatherSeen = { at: 0, kind: undefined };
-async function askWeather($) {
-  if (await $.env.get("MODZ_WEATHER") !== "on")
-    return;
-  const place = await (placeFound ??= placeOf($));
-  if (place === undefined)
-    return;
-  const kind = weatherOfText((await $.http.fetch(weatherUrl(place))).text);
-  if (kind === weatherSeen.kind)
-    return;
-  weatherSeen = { ...weatherSeen, kind };
-  await $.ui.invalidate("ui.render");
-}
-const weatherOf = ($, now) => {
-  if (now - weatherSeen.at >= WEATHER_EVERY_MS) {
-    weatherSeen = { ...weatherSeen, at: now };
-    askWeather($).catch((cause) => $.ui.log(`savvy-progress: the weather could not be read: ${String(cause)}`, { to: "debug" }));
-  }
-  return weatherSeen.kind;
-};
-const stripIo = ($) => ({
-  usage: () => $.session.usage(),
-  now: () => $.clock.now(),
-  place: () => placeFound ??= placeOf($),
-  weather: async () => weatherOf($, await $.clock.now()),
-  plan: async () => (await $.state.get({ plugin: "plan-steps", key: "tasks" })).value,
-  isHubOn: async () => (await $.state.get({ plugin: "modz", key: "isOn" })).value === true,
-  pace: async () => (await $.state.get({ plugin: "hud-pro", key: "pace" })).value,
-  team: async () => (await $.state.get({ plugin: "transceiver", key: "team" })).value,
-  tally: () => read($, tally$1),
-  agents: () => read($, agents$5),
-  mood: async () => (await read($, crab$2)).mood,
-  home: (value) => $.state.set(HOME, value),
-  teamShown: {
-    read: async () => (await $.state.get(TEAM_SHOWN)).value,
-    write: (value) => {
-      const failed = (cause) => $.ui.log(`savvy-progress: the teammate chip could not say its room: ${String(cause)}`, { to: "debug" });
-      $.clock.after(0, () => void $.state.set(TEAM_SHOWN, value).catch(failed));
-    }
-  },
-  run: (command) => $.command.run(command),
-  log: (text) => $.ui.log(`savvy-progress: ${text}`, { to: "debug" }),
-  onAgents: () => showPane($)
-});
 function onBand(on, opts) {
   onOpen(on);
   on("ui.render", { component: "AbovePrompt" }, async ($, e, next) => {
@@ -5696,7 +5714,7 @@ const setMainTranscript = (path) => {
 const agentLogPath = (transcript, agentId) => transcript.endsWith(".jsonl") && agentId ? `${transcript.slice(0, -".jsonl".length)}/subagents/agent-${agentId}.jsonl` : "";
 const linkOf$1 = (path) => `[${path.split("/").at(-1) ?? path}](<file://${encodeURI(path)}>)`;
 const writtenOf = (a) => (a.files ?? []).filter((file) => file.edits > 0).length;
-function aboutTree(ui, a) {
+function aboutTree(ui, a, planSaid) {
   const { Box, Text, Markdown } = ui;
   if (a.isMain === true)
     return null;
@@ -5714,7 +5732,7 @@ function aboutTree(ui, a) {
     key: `about-${a.id}`,
     flexDirection: "column",
     rowGap: 0
-  }, line(s.aboutWhy, why), path !== "" && Markdown ? h(Markdown, {
+  }, a.status === "running" && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why), path !== "" && Markdown ? h(Markdown, {
     key: `about-log-${a.id}`,
     dimColor: true,
     text: `**${s.aboutLog}:** ${s.aboutLogText}: ${linkOf$1(path)}`
@@ -5965,11 +5983,12 @@ function stepTree(ui, e, ctx) {
   const said = e.why ?? plain ?? [e.tool, e.target].filter(Boolean).join(" ");
   const isOpen = e.endAt === undefined && ctx.isLive && ctx.isDesktop;
   const pulse = { source: pulseSvg(), alt: t().isRunning, width: PULSE, height: PULSE };
-  const end = isOpen ? picture(ui, { key: "live", at: `live-${ctx.id}-${ctx.index}`, pic: pulse }) : h(Text, {
+  const key = e.id ?? String(ctx.index);
+  const end = isOpen ? picture(ui, { key: "live", at: `live-${ctx.id}-${key}`, pic: pulse }) : h(Text, {
     color: outcome.key
   }, outcome.glyph);
   return h(Box, {
-    key: `ev-${ctx.index}`,
+    key: `ev-${key}`,
     flexDirection: "row",
     alignItems: "flex-start",
     columnGap: 1
@@ -6050,7 +6069,8 @@ const metricsLine = (a, facts) => {
 const SIDE_BY_SIDE_PX = 480;
 function metricsTree(ui, a, ctx) {
   const { Text } = ui;
-  const line = [a.outside ? modelLine(a) : "", metricsLine(a, { limit: ctx.limit, at: ctx.at })].filter(Boolean).join(" · ");
+  const helper = a.outside && modelLine(a) !== "" ? t().outside.helperModel(modelLine(a)) : "";
+  const line = [helper, metricsLine(a, { limit: ctx.limit, at: ctx.at })].filter(Boolean).join(" · ");
   return h(Text, {
     dimColor: true,
     wrap: ctx.isDesktop ? "wrap" : "truncate-end"
@@ -6146,7 +6166,7 @@ function footTree(ui, a, ctx) {
     key: `foot-${a.id}`,
     flexDirection: "column",
     rowGap: 0
-  }, aboutTree(ui, a), metricsTree(ui, a, ctx));
+  }, aboutTree(ui, a, ctx.planSaid), metricsTree(ui, a, ctx));
 }
 function detailTree(ui, a, ctx) {
   const { Box } = ui;
@@ -6402,7 +6422,7 @@ function listTree(ui, view) {
   const { Box, Text } = ui;
   const { d, layout, on } = view;
   const s = t();
-  const ctx = { ...on, at: d.at, isDesktop: layout.isDesktop, inner: layout.isDesktop ? layout.W : layout.inner, limit: d.limit, selected: d.panel.selected, briefOpen: d.panel.briefOpen, reportOpen: d.panel.reportOpen, logOpen: d.panel.logOpen };
+  const ctx = { ...on, at: d.at, isDesktop: layout.isDesktop, inner: layout.isDesktop ? layout.W : layout.inner, limit: d.limit, selected: d.panel.selected, briefOpen: d.panel.briefOpen, reportOpen: d.panel.reportOpen, logOpen: d.panel.logOpen, planSaid: headStepOf(d)?.subject };
   const running = d.running.slice(0, ROWS_MAX);
   const finished = d.finished.slice(0, ROWS_MAX - running.length);
   const planned = d.planned.slice(0, ROWS_MAX - running.length - finished.length);
@@ -6917,7 +6937,7 @@ function resultOf(run) {
 }
 function crabAt(run, stand) {
   const isWalking = stand.kind === "edit" || stand.kind === "run" || stand.kind === "test" || stand.kind === "save";
-  const body = crab$4(0, -GRID.feet, { ...dressOf(run), look: lookOf(run), isWalking, isBusy: stand.kind !== undefined });
+  const body = crab$5(0, -GRID.feet, { ...dressOf(run), look: lookOf(run), isWalking, isBusy: stand.kind !== undefined });
   const thought = stand.thought === "" ? "" : `<g transform="translate(0,${THOUGHT_DROP})">${bubble(stand.thought)}</g>`;
   const who = `<g class="lift"><g class="wig"><g class="${isWalking || stand.kind === undefined ? "" : "br"}">${body}</g></g>${thought}</g>`;
   const moving = `<g class="once${stand.kind === undefined ? "" : ` mv-${stand.kind}`}">${who}</g>`;

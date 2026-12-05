@@ -474,11 +474,12 @@ function onSessionStart(on, agentToolEnabled) {
 function onCommands(on) {
   on("command.run", { command: "browser" }, async ($, e) => {
     const arg = e.args.trim();
-    if (arg === "close" || !arg && state.open) {
+    const isStopped = state.open && state.port === null;
+    if (arg === "close" || !arg && state.open && !isStopped) {
       const wasOpen = await closeBrowser(hostOf($));
       return { text: word(wasOpen ? "closed" : "alreadyClosed") };
     }
-    const opened = await openBrowser(hostOf($), arg || null);
+    const opened = await openBrowser(hostOf($), arg || (isStopped ? state.requestedUrl : null));
     return { text: opened.ok ? openedText(opened.url, opened.url === START_URL$1) : opened.error };
   });
   on("tool.call", { tool: new RegExp(`^${OPEN_TOOL}$`) }, async ($, e) => {

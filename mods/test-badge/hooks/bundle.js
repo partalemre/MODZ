@@ -535,7 +535,8 @@ const phpunit = (text) => {
 };
 const noneRan = (text) => {
   const isGoEmpty = /^\?\s+\S+\s+\[no test files\]/m.test(text) && !/^(ok|FAIL)\s/m.test(text);
-  return isGoEmpty || /\bno tests ran\b|^No tests found/im.test(text) ? { passed: 0, failed: 0 } : null;
+  const said = /\bno tests ran\b|^No tests found|^No test files found|^No tests executed/im.test(text);
+  return isGoEmpty || said ? { passed: 0, failed: 0 } : null;
 };
 const dart = (text) => {
   const line = [...text.matchAll(/^\d+:\d+ \+(\d+)(?: ~\d+)?(?: -(\d+))?:/gm)].at(-1);
@@ -589,7 +590,8 @@ function parseTests(output, exitCode, ctx) {
   const tail = tailOf(text, status === "fail", failures);
   if (counts === null)
     return { status, passed: null, total: null, errors: null, failures, tail };
-  if (counts.passed + counts.failed === 0 && failures.length === 0)
+  const isNone = counts.passed === 0 && counts.failed === 0 && failures.length === 0 && (exitCode === 0 || noneRan(text) !== null);
+  if (isNone)
     return { status: "pass", passed: 0, total: 0, errors: null, failures, tail: [] };
   return { status, passed: counts.passed, total: counts.passed + counts.failed, errors: null, failures, tail };
 }
@@ -651,6 +653,7 @@ function badgeText(badge, now) {
     return;
   return `${parts.join(" · ")} · ${ago(now - badge.finishedAt)}`;
 }
+const needsLook = (badge) => isFailing(badge) || badge.tests !== null && ranNone(badge.tests);
 function isFailing(badge) {
   return [badge.tests, badge.lint].some((outcome) => outcome !== null && outcome.status !== "pass");
 }
@@ -2491,7 +2494,7 @@ ${out.stderr}`;
 }
 async function showStatus($) {
   const badge = await read($, badgeAtom$1);
-  const isShown = await read($, enabledAtom$1) && isFailing(badge);
+  const isShown = await read($, enabledAtom$1) && needsLook(badge);
   const text = isShown ? badgeText(badge, await $.clock.now()) : undefined;
   if (text === flags.status)
     return;

@@ -1726,35 +1726,35 @@ const TONES = {
 };
 const GIT_VERBS = {
   commit: { verb: "commit", tone: "green", icon: ICON$1.commit },
-  push: { verb: "push", tone: "green", icon: ICON$1.push },
-  pull: { verb: "pull", tone: "green", icon: ICON$1.pull },
-  fetch: { verb: "fetch", tone: "green", icon: ICON$1.pull },
-  checkout: { verb: "checkout", tone: "green", icon: ICON$1.branch },
-  switch: { verb: "switch", tone: "green", icon: ICON$1.branch },
-  branch: { verb: "branch", tone: "green", icon: ICON$1.branch },
-  merge: { verb: "merge", tone: "green", icon: ICON$1.merge },
-  rebase: { verb: "rebase", tone: "green", icon: ICON$1.merge },
-  "cherry-pick": { verb: "cherry-pick", tone: "green", icon: ICON$1.merge },
-  stash: { verb: "stash", tone: "green", icon: ICON$1.stash },
+  push: { verb: "push", tone: "teal", icon: ICON$1.push },
+  pull: { verb: "pull", tone: "blue", icon: ICON$1.pull },
+  fetch: { verb: "fetch", tone: "blue", icon: ICON$1.pull },
+  checkout: { verb: "checkout", tone: "blue", icon: ICON$1.branch },
+  switch: { verb: "switch", tone: "blue", icon: ICON$1.branch },
+  branch: { verb: "branch", tone: "blue", icon: ICON$1.branch },
+  merge: { verb: "merge", tone: "iris", icon: ICON$1.merge },
+  rebase: { verb: "rebase", tone: "iris", icon: ICON$1.merge },
+  "cherry-pick": { verb: "cherry-pick", tone: "iris", icon: ICON$1.merge },
+  stash: { verb: "stash", tone: "orange", icon: ICON$1.stash },
   reset: { verb: "reset", tone: "red", icon: ICON$1.undo },
   restore: { verb: "restore", tone: "red", icon: ICON$1.undo },
   revert: { verb: "revert", tone: "red", icon: ICON$1.undo },
   add: { verb: "add", tone: "green", icon: ICON$1.git },
   rm: { verb: "rm", tone: "red", icon: ICON$1.git },
-  mv: { verb: "mv", tone: "green", icon: ICON$1.git },
-  tag: { verb: "tag", tone: "green", icon: ICON$1.tag },
+  mv: { verb: "mv", tone: "orange", icon: ICON$1.git },
+  tag: { verb: "tag", tone: "iris", icon: ICON$1.tag },
   init: { verb: "init", tone: "green", icon: ICON$1.git, init: true },
-  clone: { verb: "clone", tone: "green", icon: ICON$1.pull, init: true }
+  clone: { verb: "clone", tone: "blue", icon: ICON$1.pull, init: true }
 };
 const GH_VERBS = {
-  "pr create": { verb: "pr create", tone: "green", icon: ICON$1.pr },
-  "pr merge": { verb: "pr merge", tone: "green", icon: ICON$1.merge },
-  "pr checkout": { verb: "pr checkout", tone: "green", icon: ICON$1.pr },
-  "pr comment": { verb: "pr comment", tone: "green", icon: ICON$1.pr },
-  "pr review": { verb: "pr review", tone: "green", icon: ICON$1.pr },
-  "repo clone": { verb: "repo clone", tone: "green", icon: ICON$1.github, init: true },
-  "release create": { verb: "release create", tone: "green", icon: ICON$1.tag },
-  "issue create": { verb: "issue create", tone: "green", icon: ICON$1.github }
+  "pr create": { verb: "pr create", tone: "iris", icon: ICON$1.pr },
+  "pr merge": { verb: "pr merge", tone: "iris", icon: ICON$1.merge },
+  "pr checkout": { verb: "pr checkout", tone: "blue", icon: ICON$1.pr },
+  "pr comment": { verb: "pr comment", tone: "iris", icon: ICON$1.pr },
+  "pr review": { verb: "pr review", tone: "iris", icon: ICON$1.pr },
+  "repo clone": { verb: "repo clone", tone: "blue", icon: ICON$1.github, init: true },
+  "release create": { verb: "release create", tone: "iris", icon: ICON$1.tag },
+  "issue create": { verb: "issue create", tone: "iris", icon: ICON$1.github }
 };
 const READ_ONLY_GIT = new Set(["status", "log", "diff", "show", "blame", "rev-parse", "ls-files", "grep", "describe", "config", "remote", "reflog", "shortlog", "help", "version", "check-ignore"]);
 function gitVerb(tokens) {
@@ -3081,7 +3081,6 @@ const ICON = 14;
 const ICON_LIFT = 11.5;
 const DOT_R = 3;
 const MIN_SUB = 56;
-const MAX_TITLE_ROWS = 3;
 function fitEnd(text, width, font) {
   const { size, isBold = false } = font;
   if (measure$1(text, size, isBold) <= width)
@@ -3117,7 +3116,7 @@ function titleRows(hero, width) {
     else
       rows.push(measure$1(word, TITLE, true) <= width ? word : fitMiddle(word, width, font));
   }
-  return rows.slice(0, MAX_TITLE_ROWS);
+  return rows;
 }
 function gitLine(git, y, w) {
   const said = words();
@@ -3837,7 +3836,7 @@ function costRowOf(s) {
 }
 function legendOf(s, git) {
   const tones = s.t.flashOn ? Object.values(s.t.flashTones).map(roleOfTone) : [];
-  const has = (role) => tones.includes(role);
+  const has = (role) => tones.includes(role) || s.turn.isRunning && s.turn.touches.some((x) => x.role === role);
   const { legend } = words();
   return [
     ...has("read") ? [{ role: "read", label: legend.read }] : [],

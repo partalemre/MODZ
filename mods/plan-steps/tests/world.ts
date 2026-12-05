@@ -51,6 +51,8 @@ export async function world($: any, on: any, seed: Seed = {}) {
   // A /clear goes on under a new session id, as the engine does (SessionEndInput).
   on('session.end', (_: any, e: any) => {
     if (e.reason === 'clear') seen.session = `${e.sessionId}-next`
+    // An in-session /resume: the process goes on as the chat picked, here always `r1`.
+    if (e.reason === 'resume') seen.session = 'r1'
 
     return { sessionId: e.sessionId }
   })

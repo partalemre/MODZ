@@ -43,11 +43,17 @@ const stepsOf = (plan: Plan): StoredStep[] => plan.steps.map(step => ({ title: s
 const sameSteps = (a: readonly StoredStep[], b: readonly StoredStep[]): boolean =>
   a.length === b.length && a.every((step, k) => step.title === b[k]?.title && step.status === b[k]?.status)
 
-// Entries kept by project root alone (before plans had owners) are dropped: nobody can tell whose they were.
+// An entry kept by project root alone (before plans had owners) is read under that root, with no end stamp: its
+// chat may still be open, so no new chat takes it; only a /clear in that project with no plan of its own does.
 export function plansOf(value: unknown): Plans {
   if (typeof value !== 'object' || value === null) return {}
+  const read = Object.entries(value as Record<string, StoredPlan | undefined>).map(([at, kept]): [string, StoredPlan | null] => {
+    if (typeof kept !== 'object' || kept === null || !Array.isArray(kept.steps)) return [at, null]
 
-  return Object.fromEntries(Object.entries(value as Plans).filter(([, kept]) => typeof kept?.root === 'string'))
+    return [at, typeof kept.root === 'string' ? kept : { ...kept, root: at }]
+  })
+
+  return Object.fromEntries(read.filter((entry): entry is [string, StoredPlan] => entry[1] !== null))
 }
 
 // The plan's owner: the session that made it, in its project.
@@ -65,17 +71,30 @@ function pruned(plans: Plans, now: number): Plans {
 const isYoungOpen = (kept: StoredPlan | undefined, now: number): kept is StoredPlan =>
   kept !== undefined && now - kept.at <= MAX_AGE_MS && isOpen(kept.steps)
 
+// The same plan left behind in this project by a chat no longer holding it: ended (this chat before a resume under
+// a new id) or kept by project alone. Another chat's live entry is never one, whatever its steps.
+function withoutTwins(plans: Plans, owner: Owner, signature: string): Plans {
+  const isTwin = ([at, kept]: [string, StoredPlan]): boolean =>
+    at !== owner.session && kept.root === owner.root && (kept.endedAt !== undefined || at === kept.root) && signatureOf(kept.steps) === signature
+
+  return Object.fromEntries(Object.entries(plans).filter(entry => !isTwin(entry)))
+}
+
 // The store after the plan in view changed: kept under its own session while open, dropped once done or
-// marked done. An entry whose steps did not change keeps its time, so a carried plan still ages out.
+// marked done. An entry whose steps did not change keeps its time, so a carried plan still ages out. The
+// owner writing is alive, so its end stamp goes (a chat resumed under its own id), and so do its twins.
 export function keptPlans(plans: Plans, seen: { owner: Owner; plan: Plan | null; dismissed: string | null; now: number }): Plans {
-  const next = pruned(plans, seen.now)
   const { plan, owner } = seen
-  if (plan === null || plan.steps.length === 0) return next
+  if (plan === null || plan.steps.length === 0) return pruned(plans, seen.now)
   const steps = stepsOf(plan)
+  const next = withoutTwins(pruned(plans, seen.now), owner, signatureOf(steps))
   const before = next[owner.session]
   if (seen.dismissed === signatureOf(steps) || !isOpen(steps)) return withoutPlan(next, owner.session)
   if (before !== undefined && sameSteps(before.steps, steps)) {
-    return before.root === owner.root ? next : { ...next, [owner.session]: { ...before, root: owner.root } }
+    const alive: StoredPlan = { ...before, root: owner.root }
+    delete alive.endedAt
+
+    return { ...next, [owner.session]: alive }
   }
 
   return { ...next, [owner.session]: { title: plan.source, steps, at: seen.now, root: owner.root } }

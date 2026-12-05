@@ -243,8 +243,9 @@ function lifecycle(on: On): void {
   })
 
   on('session.end', async ($, e, next) => {
-    if (e.reason === 'clear') await reset($)
-    else await leavePlan($, e.sessionId)
+    // A /resume goes on as another chat: the left one's plan must not be kept under the arriving id.
+    if (e.reason === 'clear' || e.reason === 'resume') await reset($)
+    if (e.reason !== 'clear') await leavePlan($, e.sessionId)
 
     return next(e)
   }).catch(($, e, next) => next(e))

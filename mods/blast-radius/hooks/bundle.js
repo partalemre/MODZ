@@ -950,7 +950,7 @@ function splitCommands(command) {
     i = start - 1;
   }
   parts.push(command.slice(start));
-  return parts.filter((part) => part.trim() !== "");
+  return parts.map((part) => part.replace(/\\\n/g, " ")).filter((part) => part.trim() !== "");
 }
 function wordAt(text, at) {
   let i = at;
@@ -1267,8 +1267,7 @@ function classifyLine(command, startDir, depth) {
     return ctx.found;
   const scopes = [];
   const vars = new Map;
-  for (const joined of splitCommands(command)) {
-    const raw = joined.replace(/\\\n/g, " ");
+  for (const raw of splitCommands(command)) {
     readAssignments(raw, vars);
     const opens = raw.match(/^\s*\(+/)?.[0].trim().length ?? 0;
     const tail = raw.replace(/(?:\s*(?:\d*>>?|&>>?|<)\s*\S+|\s*&)+\s*$/, "");

@@ -72,6 +72,7 @@ test('pushes are found where git runs them; remotes are read for their owner', (
   expect(pushesOf('git add . && git commit -m "push it" && git push -u origin main')).toEqual([{ dir: null, remote: 'origin' }])
   expect(pushesOf('GIT_TRACE=1 git -C ../repo push upstream')).toEqual([{ dir: '../repo', remote: 'upstream' }])
   expect(pushesOf('git push')).toEqual([{ dir: null, remote: 'origin' }])
+  expect(pushesOf('git add a && \\\n  git push upstream')).toEqual([{ dir: null, remote: 'upstream' }])
   expect(pushesOf('echo "git push" && git status')).toEqual([])
   expect(repoOf('git@github.com:acme/pay.git')).toEqual({ owner: 'acme', name: 'pay' })
   expect(repoOf('https://gitlab.com/acme/pay.git')).toBeNull()

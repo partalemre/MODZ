@@ -148,7 +148,8 @@ export function splitCommands(command: string): string[] {
   }
   parts.push(command.slice(start))
 
-  return parts.filter(part => part.trim() !== '')
+  // A backslash before a newline joins the two lines into one command.
+  return parts.map(part => part.replace(/\\\n/g, ' ')).filter(part => part.trim() !== '')
 }
 
 /** The word starting at `at` with its quotes taken off, and the index after it. */

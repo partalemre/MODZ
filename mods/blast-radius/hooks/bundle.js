@@ -1245,22 +1245,23 @@ const isFetcher = (cmd) => FETCHERS.has(cmd);
 function shellArgs(args) {
   const own = [];
   let at = 0;
-  while (at < args.length && /^[-+]./.test(args[at] ?? "") && args[at] !== "--") {
+  const isEnd = (word) => word === "--" || word === "-";
+  while (at < args.length && /^[-+]./.test(args[at] ?? "") && !isEnd(args[at])) {
     const option = args[at] ?? "";
     own.push(option);
     at += /^[-+][a-zA-Z]*[oO]$/.test(option) ? 2 : 1;
   }
-  return { own, rest: args.slice(args[at] === "--" ? at + 1 : at) };
+  return { own, rest: args.slice(isEnd(args[at]) ? at + 1 : at), isDash: args[at] === "-" };
 }
 const hasFlag = (own, flag) => own.some((option) => new RegExp(`^-[a-zA-Z]*${flag}[a-zA-Z]*$`).test(option));
 function pipedShell(words, feeder, dir) {
   const cmd = commandName(words[0] ?? "");
   if (!STDIN_SHELLS.has(cmd))
     return null;
-  const { own, rest } = shellArgs(words.slice(1));
+  const { own, rest, isDash } = shellArgs(words.slice(1));
   if (hasFlag(own, "n") || hasFlag(own, "c"))
     return null;
-  if (!hasFlag(own, "s") && rest[0] !== undefined)
+  if (!hasFlag(own, "s") && !isDash && rest[0] !== undefined)
     return null;
   const source = isFetcher(feeder) ? "download" : "text";
   return tool("shell-input", `${feeder} | ${cmd}`, [source], dir);

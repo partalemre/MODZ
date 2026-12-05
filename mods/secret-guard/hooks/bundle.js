@@ -421,6 +421,7 @@ const RUNNERS = new Set(["npm", "pnpm", "yarn", "bun", "npx", "bunx", "corepack"
 const PACKAGERS = new Set(["npm", "pnpm", "yarn", "bun", "corepack", "uv"]);
 const INSTALLS = new Set(["i", "install", "ci", "add", "remove", "uninstall"]);
 const PASS_THROUGH = new Set(["exec", "run", "x", "dlx", "-m", "npm", "pnpm", "yarn", "plugin"]);
+const RUNNER_VALUED = new Set(["--filter", "-F", "--prefix", "-C", "--dir", "--cwd", "-w", "--workspace", "workspace"]);
 const INLINE_CODE = new Set(["python", "python3", "node", "bun", "deno", "ruby", "perl"]);
 const INLINE_FLAG = /^(?:-|-c|-e|--eval|-p|-pi|-pe|-ne|--check)$/;
 const COPIERS = new Set(["cp", "mv", "rsync", "ditto", "install", "ln"]);
@@ -432,8 +433,12 @@ function ownOptions(args) {
   return end === -1 ? args : args.slice(0, end + 1);
 }
 function runWord(args) {
-  const word = args.find((each) => !PASS_THROUGH.has(each) && !each.startsWith("-")) ?? "";
-  return word.split(":")[0] ?? "";
+  for (let at = 0;at < args.length; at += RUNNER_VALUED.has(args[at] ?? "") ? 2 : 1) {
+    const word = args[at] ?? "";
+    if (!PASS_THROUGH.has(word) && !RUNNER_VALUED.has(word) && !word.startsWith("-"))
+      return word.split(":")[0] ?? "";
+  }
+  return "";
 }
 function isSeenRun(name, args) {
   if (CHECKERS.has(name) || name === "tsc" && args.includes("--noEmit"))
@@ -537,6 +542,15 @@ function whereOf(cwd, seen) {
     return { isFolderMade: true };
   return cwd !== null && seen.isDoubtful ? { ifMissing: { scan: seen.before } } : {};
 }
+function noteUnseen(unseen, step, isWriter) {
+  if (isWriter)
+    unseen.hasWritten = true;
+  if (step?.kind === "add" && unseen.hasWritten)
+    unseen.hasStaged = true;
+  const isTakingTree = step?.kind === "commit" && (step.isAll || step.paths.length > 0);
+  if (step?.kind === "commit" && (unseen.hasStaged || unseen.hasWritten && isTakingTree))
+    unseen.hasCommitted = true;
+}
 function readSegment(segment, line) {
   const text = segment.replace(/\\\n/g, " ").trim();
   const opens = /^[({\s]*/.exec(text)?.[0] ?? "";
@@ -556,10 +570,7 @@ function readSegment(segment, line) {
   }
   const step = command[0] === "cd" ? null : stepOf(command);
   const isInSubstitution = tokens.slice(0, start).some((word) => word.includes("$("));
-  if (!isInSubstitution && writesUnseen(command, body))
-    line.unseen.writes = true;
-  if (step?.kind === "commit" && line.unseen.writes)
-    line.unseen.commits = true;
+  noteUnseen(line.unseen, step, !isInSubstitution && writesUnseen(command, body));
   const bare = body.replace(/"(?:[^"\\]|\\.)*"|'[^']*'/g, "").replace(/(?:^|\s)#[^\n]*/g, "");
   const closes = (bare.match(/\)/g)?.length ?? 0) - (bare.match(/\(/g)?.length ?? 0);
   const dir = line.dir;
@@ -571,12 +582,12 @@ function readSegment(segment, line) {
   const base = runIn === undefined ? dir : movedTo(dir, runIn, line.vars);
   const cwd = step.cwd === null ? base : movedTo(base, step.cwd, line.vars);
   const seen = step.cwd === null && runIn === undefined ? line.moved : { before: dir, made: line.made, isDoubtful: line.isDoubtful };
-  const isBlind = step.kind === "push" && line.unseen.commits;
+  const isBlind = step.kind === "push" && line.unseen.hasCommitted;
   return { ...step, cwd, ...whereOf(cwd, seen), ...isBlind ? { isBlind } : {} };
 }
 const LONG_BLANKS = /\s{64,}/g;
 function gitSteps(command) {
-  const line = { dir: null, moved: { before: null, made: [], isDoubtful: false }, scopes: [], vars: new Map, made: [], isDoubtful: false, unseen: { writes: false, commits: false } };
+  const line = { dir: null, moved: { before: null, made: [], isDoubtful: false }, scopes: [], vars: new Map, made: [], isDoubtful: false, unseen: { hasWritten: false, hasStaged: false, hasCommitted: false } };
   const short = command.replace(LONG_BLANKS, (run) => run.includes(`
 `) ? `
 ` : " ");

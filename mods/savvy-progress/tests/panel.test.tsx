@@ -1,24 +1,23 @@
 import { expect } from 'claude-code/testing'
 
-import { test, PANE, SECOND, SURFACES, finish, setup, spawn, svgOf, threeRunning, tool } from './fixtures'
+import { test, PANE, SECOND, SURFACES, finish, measure, setup, spawn, threeRunning, tool } from './fixtures'
 
-// The Ajanlar panel's parts around and inside the cards, on both surfaces: the header card, the
-// cards' heads, talking to an agent and stopping it, the quiet-agent warning, the timeline.
+// The Ajanlar panel's parts around and inside the rows, on both surfaces: the head, the rows' names and
+// states, talking to an agent and stopping it, the quiet-agent warning.
 
 const MINUTE = 60 * SECOND
 const TASKS = [1, 2, 3, 4].map(n => ({ title: `Task ${n}`, tier: 'medium' }))
 
 for (const surface of SURFACES) {
   const mount = ($: any) => $.ui.mount({ ...PANE, surface })
-  // Every word the person can read: native text and labels, and on the desktop the drawings too.
+  // Every word the person can read: native text and labels, on both surfaces (the drawings carry none).
   const words = async (ui: any) => {
     const texts = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text ?? '')
     const labels = (await ui.findAll({ type: 'Button' })).map((b: any) => b.props?.label ?? '')
-    const drawn = surface === 'desktop' ? await svgOf(ui) : ''
-    return [...texts, ...labels, drawn].join('\n')
+    return [...texts, ...labels].join('\n')
   }
 
-  test(`${surface}: the header card names the job, its percent, the counts and the totals`, async ($, on) => {
+  test(`${surface}: the head says the crew once and what it used, with no percent, meter or count`, async ($, on) => {
     await setup($, on)
     await tool($, { tool: 'mcp__savvy-progress__progress', title: 'Launch kit', tasks: TASKS, phase: 'delegate' })
     await spawn($, 'Task 1')
@@ -27,26 +26,41 @@ for (const surface of SURFACES) {
     await tool($, { tool: 'mcp__savvy-progress__progress', done: 1 })
     const ui = await mount($)
     const seen = await words(ui)
-    for (const part of ['Launch kit', '%25', '1 çalışıyor · 1 bitti · 2 planlı', 'Maliyet', 'Token', 'Süre']) expect(seen).toContain(part)
-    if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' }))[0]?.props?.alt).toMatch(/^Launch kit, %25, 1 çalışıyor/)
+    for (const part of ["2 ajandan 1'i çalışıyor, 1'i bitti", 'Bu ajanlar: süre ', ' · maliyet ≈$', ' token', 'Planlı', 'Task 3', 'Task 4']) expect(seen).toContain(part)
+    for (const gone of ['%25', '1 çalışıyor · 1 bitti', 'Sv ']) expect(seen).not.toContain(gone)
+    expect((await ui.find({ key: 'new-task' }))?.props?.label).toBe('＋ Yeni görev')
+    // Only crabs are drawn (the two agents', the two planned tasks' dim ones) and the running one's live dot, never a header picture.
+    if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' })).map((d: any) => d.props.alt).sort()).toEqual(['Mako', 'Pip', 'medium', 'medium', 'çalışıyor'])
+    else expect(await ui.findAll({ type: 'Svg' })).toHaveLength(0)
   })
 
-  test(`${surface}: nothing measurable reads "—" in the header, never 0%`, async ($, on) => {
+  test(`${surface}: the head guesses nothing: no dash and no share of the 5-hour window until it moved`, async ($, on) => {
     await setup($, on)
     await threeRunning($)
-    const seen = await words(await mount($))
-    expect(seen).toContain('—')
-    expect(seen).not.toMatch(/[^~]%0\b/)
+    const ui = await mount($)
+    const before = await words(ui)
+    expect(before).not.toContain('—')
+    expect(before).not.toMatch(/[^~]%0\b/)
+    expect(before).not.toContain('5 saatlik kullanım hakkından')
+    await measure($, 23, 1)
+    expect(await words(ui)).toMatch(/5 saatlik kullanım hakkından ≈%\d/)
   })
 
-  test(`${surface}: each card names its crab, its tier and model, and its status`, async ($, on) => {
+  test(`${surface}: each row names its crab and its status; the open card its model and thinking`, async ($, on) => {
     await setup($, on)
     await threeRunning($)
     await finish($, 'a2')
     const ui = await mount($)
-    await ui.press({ key: 'done' })
     const seen = await words(ui)
-    for (const part of ['Pip', 'Mako', 'Nori', 'çok derin düşünme', 'orta düşünme', 'az düşünme', 'Opus 5.5', 'çalışıyor', 'bitti']) expect(seen).toContain(part)
+    for (const part of ['Pip', 'Mako', 'Nori', 'çalışıyor', 'bitti', 'Bitti']) expect(seen).toContain(part)
+    // The model and how hard it thinks sit in the open card's usage line, never on the row.
+    expect(seen).not.toContain('düşünme')
+    await ui.press({ key: 'open-a1' })
+    expect(await words(ui)).toContain('Opus 5.5 · çok derin düşünme')
+    await ui.press({ key: 'open-a3' })
+    expect(await words(ui)).toContain('az düşünme')
+    await ui.press({ key: 'open-a2' })
+    expect(await words(ui)).toContain('orta düşünme')
   })
 
   test(`${surface}: an open running card sends a message to that agent and adds it to the conversation`, async ($, on) => {
@@ -85,12 +99,11 @@ for (const surface of SURFACES) {
     expect(world.toasts).toContain('Durdurma istendi')
   })
 
-  test(`${surface}: a refused stop says so; a finished card has no stop but takes a follow-up`, async ($, on) => {
+  test(`${surface}: a refused stop says so; a finished row's card has no stop but takes a follow-up`, async ($, on) => {
     const { world } = await setup($, on, { refuse: ['TaskStop'] })
     await threeRunning($)
     await finish($, 'a1')
     const ui = await mount($)
-    await ui.press({ key: 'done' })
     await ui.press({ key: 'open-a2' })
     await ui.press({ key: 'stop-a2' })
     expect(world.toasts).toContain('Durdurma reddedildi')
@@ -99,7 +112,7 @@ for (const surface of SURFACES) {
     expect((await ui.find({ key: 'send-a1' }))?.props?.placeholder).toBe("Pip'e devam sorusu sor, Enter gönderir")
   })
 
-  test(`${surface}: an agent unheard for 2 minutes turns its pill Amber and takes the attention line`, async ($, on) => {
+  test(`${surface}: an agent unheard for 2 minutes says so in the warning colour, loses its live dot and takes the attention line`, async ($, on) => {
     const { clock } = await setup($, on)
     await threeRunning($)
     await clock.advance(MINUTE + 50 * SECOND)
@@ -111,7 +124,10 @@ for (const surface of SURFACES) {
     const seen = await words(ui)
     expect(seen).toContain('Pip sessiz 2 dk')
     expect(seen).not.toContain('Mako sessiz')
-    if (surface === 'desktop') expect(await svgOf(ui)).toContain('class="f-warn"')
+    expect((await ui.findAll({ type: 'Text' })).find((t: any) => t.text === 'sessiz 2 dk')?.props?.color).toBe('warning')
+    // The live dot breathes beside Mako and Nori only.
+    if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' })).filter((d: any) => d.props.alt === 'çalışıyor')).toHaveLength(2)
+    expect((await ui.find({ key: 'look' }))?.props?.label).toBe('Bak')
     await ui.press({ key: 'look' })
     expect(await ui.find({ key: 'stop-a1' })).toBeDefined()
   })
@@ -124,19 +140,5 @@ for (const surface of SURFACES) {
     expect(await words(ui)).not.toContain('hata verdi')
     await finish($, 'a2', 'error')
     expect(await words(ui)).toContain('Mako hata verdi')
-  })
-
-  test(`${surface}: the timeline shows once two agents exist and folds away`, async ($, on) => {
-    await setup($, on)
-    await spawn($, 'Only one')
-    const ui = await mount($)
-    expect(await ui.find({ key: 'timeline' })).toBeUndefined()
-    await spawn($, 'A second one')
-    await tool($, { tool: 'Read', file_path: '/w/a.ts', agentId: 'a2' })
-    expect(await words(ui)).toContain('Zaman çizelgesi')
-    if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' })).some((s: any) => /^Zaman çizelgesi: Pip 0:00 çalışıyor, Mako/.test(s.props.alt))).toBe(true)
-    else expect(await ui.find({ type: 'Text', text: /^Pip\s+/ })).toBeDefined()
-    await ui.press({ key: 'timeline' })
-    expect(await words(ui)).not.toMatch(/Zaman çizelgesi: |^Pip\s+─/m)
   })
 }

@@ -46,12 +46,14 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(await ui.find({ key: 'open-agents' })).toBeUndefined()
     expect(await ui.find({ key: 'modz-home' })).toBeDefined()
     // savvy-progress' own words, in the hub's language.
-    expect((await ui.find({ key: 'compact' }))?.props?.label).toBe('Daralt')
-    expect(JSON.stringify(await ui.drawn())).toContain('auth akışını incele')
+    expect((await ui.find({ key: 'open-a1' }))?.props?.label).toBe('Detay')
+    const drawn = JSON.stringify(await ui.drawn())
+    expect(drawn).toContain('auth akışını incele')
+    expect(drawn).toContain('1 ajan çalışıyor')
 
-    await ui.press({ key: 'compact' })
+    await ui.press({ key: 'open-a1' })
     const acts = JSON.parse((await $.command.run({ command: 'acts', args: '' })).text)
-    expect(acts).toEqual([expect.objectContaining({ page: 'agents', action: 'onCompact' })])
+    expect(acts).toEqual([expect.objectContaining({ page: 'agents', action: 'onToggle', arg: 'a1' })])
 
     await ui.press({ key: 'modz-home' })
     expect(await ui.find({ key: 'open-agents' })).toBeDefined()

@@ -1,6 +1,7 @@
 import type { AgentRun, ToolEvent } from '../types'
 import { KIND_GLYPH, kindOf } from './history'
 import { t } from './i18n'
+import { toggleTree } from './toggle'
 import type { RowContext, Ui } from './rows'
 
 // An agent's whole work as a log a person can follow step by step: when each step was made, what it was for in
@@ -77,14 +78,8 @@ export function logTree(ui: Ui, a: AgentRun) {
   )
 }
 
-/** The press that opens the whole log, or folds it back to the latest steps. */
+/** The press that opens the whole log, or folds it back to the latest steps; how many steps there are beside it. */
 export function logButton(ui: Ui, a: AgentRun, ctx: RowContext) {
-  const { Box, Button } = ui
-  const s = t()
-  const label = ctx.logOpen === a.id ? s.logClose : s.logOpen(a.history?.length ?? 0)
-  return (
-    <Box flexDirection="row">
-      <Button key={`log-${a.id}`} variant="secondary" label={label} onPress={() => ctx.onLog(a.id)} />
-    </Box>
-  )
+  const isOpen = ctx.logOpen === a.id
+  return toggleTree(ui, { key: `log-${a.id}`, label: t().logOpen, isOpen, note: isOpen ? '' : String(a.history?.length ?? 0), onPress: () => ctx.onLog(a.id) })
 }

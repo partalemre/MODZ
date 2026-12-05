@@ -12,7 +12,7 @@ import { lookOf } from './identity'
 import { restingCrab } from './mood'
 import { paneDataOf } from './pane-data'
 import type { PaneData } from './pane-data'
-import { agentsTree, isDoneOpenIn, layoutOf } from './pane-tree'
+import { agentsTree, layoutOf } from './pane-tree'
 import { pageActOf, runPageAct } from './page-act'
 import type { Ui } from './rows'
 import type { PaneHandlers } from './sections'
@@ -24,8 +24,8 @@ import { paneHeld } from './pane-held'
 import { deliveryText } from './steer'
 import type { StopNoun } from './steer'
 
-// The Ajanlar panel: the header card, the toolbar ("Yeni görev", Daralt), the attention line, the
-// form while it is open, the timeline, then the running, finished and planned agents as rows.
+// The Ajanlar panel: the head (who works, what is done, what they used, "Yeni görev"), the attention line, the
+// form while it is open, then the running, finished and planned agents as rows (pane-tree.tsx).
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
 const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
@@ -139,9 +139,6 @@ function handlersOf($: EngineInterface, d: PaneData): PaneHandlers {
     onSend: (id, text) => void sendTo($, id, text),
     onStop: id => void stopAgent($, id),
     onLog: id => void update($, panel, prev => ({ ...prev, logOpen: prev.logOpen === id ? undefined : id })),
-    onCompact: flip(prev => ({ ...prev, isCompact: !prev.isCompact })),
-    onDone: flip(prev => ({ ...prev, isDoneOpen: !isDoneOpenIn(prev, d) })),
-    onTimeline: flip(prev => ({ ...prev, isTimelineHidden: prev.isTimelineHidden !== true })),
     onChats: flip(prev => ({ ...prev, isChatsOpen: prev.isChatsOpen !== true })),
     ...draftHandlers($, { draft: d.panel.draft, types: d.types }),
   }

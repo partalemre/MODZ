@@ -4,9 +4,8 @@ import { conversationTree } from './conversation'
 import { filesTree, historyTree, nowTree } from './detail-work'
 import { t } from './i18n'
 import { lookOf } from './identity'
-import { chipsOf, metricsLine, usageChipsOf } from './metrics'
-import { chipsSvg } from './metrics-svg'
-import { picture } from './pane-motion'
+import { metricsLine } from './metrics'
+import { modelLine } from './pane-svg'
 import type { RowContext, Ui } from './rows'
 
 // The open card reads from the top as a conversation (the task, its answers, the follow-ups), the field to ask it
@@ -16,16 +15,11 @@ import type { RowContext, Ui } from './rows'
 // The room a card needs to set the message field and the stop button side by side.
 const SIDE_BY_SIDE_PX = 480
 
-// A running agent's clock ticks in the card's foot, as native text: its drawn chips leave it out, so they are not
-// redrawn every second.
+// Its model and thinking level, then what it used (time, tokens, ≈$), each with its word, as one line of text.
 function metricsTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const { Text } = ui
-  const facts = { limit: ctx.limit, at: ctx.at }
-  const line = metricsLine(a, facts)
-  if (!ctx.isDesktop) return <Text dimColor wrap="truncate-end">{line}</Text>
-  const width = ctx.inner
-  const chips = chipsSvg(width, a.status === 'running' ? usageChipsOf(a, ctx.limit) : chipsOf(a, facts))
-  return picture(ui, { key: 'chips', at: `chips-${a.id}`, pic: { source: chips.source, alt: line, width, height: chips.height } })
+  const line = [modelLine(a), metricsLine(a, { limit: ctx.limit, at: ctx.at })].filter(Boolean).join(' · ')
+  return <Text dimColor wrap={ctx.isDesktop ? 'wrap' : 'truncate-end'}>{line}</Text>
 }
 
 // Any agent can be asked more: a finished one picks the conversation up again. Only a running one

@@ -2,10 +2,7 @@ import { expect } from 'claude-code/testing'
 import { test } from './fixtures'
 
 import { BUILTIN_TYPES, blankDraft, chosenOf, describe, mergeTypes, offered, parseAgentFile, sourceWord } from '../hooks/agent-types'
-import { headerSvg } from '../hooks/header-svg'
-import type { HeaderData } from '../hooks/header-svg'
 import { ALL_STRINGS, setLang, t } from '../hooks/i18n'
-import { cardHeadSvg, pillPart } from '../hooks/card-svg'
 import { reconcile } from '../hooks/roster'
 import type { AgentRun } from '../types'
 
@@ -86,32 +83,14 @@ test('Turkish names take their case by vowel harmony', () => {
   setLang('tr')
 })
 
-const HEADER: HeaderData = {
-  eyebrow: 'Ajanlar', counts: '2 çalışıyor', headline: 'Launch kit', percent: '—', tone: 'run', meter: null,
-  stats: [{ label: 'Maliyet', value: '≈$1,68' }, { label: 'Token', value: '387k' }, { label: 'Süre', value: '0:56' }, { label: '5 saatlik haktan', value: '≈%5,9' }],
-}
-
-test('the header lays its four figures in a row when they fit, two by two when not; an unknown percent is not drawn', () => {
-  const wide = headerSvg(600, HEADER)
-  const narrow = headerSvg(300, HEADER)
-  expect(narrow.height).toBeGreaterThan(wide.height)
-  expect(wide.source).toContain('5 saatlik haktan')
-  expect(wide.source).not.toContain('letter-spacing')
-  expect(narrow.source).not.toContain('…')
-  expect(wide.source).not.toContain('>—<')
-  expect(headerSvg(600, { ...HEADER, percent: '%40' }).source).toMatch(/<text class="t"[^>]*>%40<\/text>/)
-  expect(headerSvg(600, { ...HEADER, percent: '%40', tone: 'warn' }).source).toMatch(/<text class="f-warn"[^>]*>%40<\/text>/)
-})
-
-test('a card head keeps the task whole when it fits and gives way in the task', () => {
-  const head = { name: 'Nori', title: 'Build the landing page', pill: { text: 'çalışıyor', role: 'run' as const } }
-  expect(cardHeadSvg(400, head)).toContain('Build the landing page')
-  const tight = cardHeadSvg(200, head)
-  expect(tight).toContain('Nori')
-  expect(tight).not.toContain('Build the landing page')
-  // The pill rests on the neutral track; only its state's ink colours it, and live work breathes in the accent.
-  expect(pillPart({ text: 'sessiz 3 dk', role: 'warn' }, 0, 0).body).toContain('<rect class="k"')
-  expect(pillPart({ text: 'sessiz 3 dk', role: 'warn' }, 0, 0).body).toContain('class="f-warn"')
-  expect(pillPart({ text: 'çalışıyor', role: 'run' }, 0, 0).body).toContain('class="f-edit live"')
-  expect(cardHeadSvg(400, head)).toContain('class="chev"')
+test('the head says the crew once, each count with its Turkish suffix', () => {
+  const s = ALL_STRINGS.tr
+  const of = (running: number, done: number, failed: number) => s.crewSay({ total: running + done + failed, running, done, failed })
+  expect(of(1, 1, 1)).toBe("3 ajandan 1'i çalışıyor, 1'i bitti, 1'i durdu")
+  expect(of(2, 3, 0)).toBe("5 ajandan 2'si çalışıyor, 3'ü bitti")
+  expect(of(6, 10, 0)).toBe("16 ajandan 6'sı çalışıyor, 10'u bitti")
+  expect(of(1, 0, 0)).toBe('1 ajan çalışıyor')
+  expect(of(0, 3, 0)).toBe('3 ajanın hepsi bitti')
+  expect(ALL_STRINGS.en.crewSay({ total: 3, running: 1, done: 1, failed: 1 })).toBe('Of 3 agents, 1 working, 1 done, 1 stopped')
+  expect(ALL_STRINGS.en.crewSay({ total: 3, running: 0, done: 3, failed: 0 })).toBe('All 3 agents done')
 })

@@ -15,7 +15,8 @@ const RAIL_GAP = 9
 export function checkMark(cx: number, cy: number): string {
   const path = `M${cx - CHECK.left} ${cy + 0.25}L${cx - CHECK.dip} ${cy + CHECK.low}L${cx + CHECK.right} ${cy - CHECK.rise}`
 
-  return `<path d="${path}" fill="none" stroke="var(--lo)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`
+  // `data-m-done`: a tick that appears where there was none draws itself once (kit/changes.ts).
+  return `<path d="${path}" data-m-done="" fill="none" stroke="var(--lo)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`
 }
 
 export function hollowRing(cx: number, cy: number): string {

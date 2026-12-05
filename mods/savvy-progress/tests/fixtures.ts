@@ -161,6 +161,32 @@ export const mainEnd = ($: any, reason = 'answer', turnId = 'main-1') =>
 
 export const prompt = ($: any, text: string, kind = 'composer') => $.prompt.submit({ text, wait: false, origin: { kind } })
 
+// Every word on the page in drawing order: a Text whole (its nested parts joined once), a Button's label, a
+// Markdown's text. Both surfaces draw their words as these, so both are read the same way.
+const said = (node: any): string => (typeof node === 'string' ? node : (node?.children ?? []).map(said).join(''))
+const lines = (node: any): string[] => {
+  if (!node || typeof node !== 'object') return []
+  if (node.type === 'Text') return [said(node)]
+  if (node.type === 'Button') return [node.props?.label ?? '']
+  if (node.type === 'Markdown') return [node.props?.text ?? '']
+  return (node.children ?? []).flatMap(lines)
+}
+export const pageText = async (ui: any): Promise<string> => lines(await ui.drawn()).join('\n')
+
+/** The drawn node with this key, its props and children as drawn. */
+export const drawnByKey = (node: any, key: string): any => {
+  if (!node || typeof node !== 'object') return undefined
+  if (node.props?.key === key) return node
+  for (const child of node.children ?? []) {
+    const found = drawnByKey(child, key)
+    if (found) return found
+  }
+  return undefined
+}
+
+/** A toggle's state: its label never changes, the quiet text beside it does ("▸", "▾", "▸ 11"). */
+export const toggleState = async (ui: any, key: string): Promise<string> => said(drawnByKey(await ui.drawn(), `${key}-row`)?.children?.[1])
+
 export const svgOf = async (ui: any): Promise<string> => (await ui.findAll({ type: 'Svg' })).map((s: any) => `${s.props.source}\n${s.props.alt}`).join('\n')
 
 /** Three agents at work: the case the band once showed as "0/3 · 0%". */

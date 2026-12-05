@@ -83,9 +83,9 @@ for (const surface of SURFACES) {
     const pane = await $.ui.mount(paneOf(surface))
     expect(await drawnText(pane)).not.toMatch(TURKISH)
     if (surface === 'desktop') {
-      const svg = String((await pane.find({ type: 'Svg' }))?.props?.source ?? '')
-      for (const part of ['1 of 3 steps done', 'task list', '4m', 'Write tests · running', '>parse.ts<']) expect(svg).toContain(part)
-      expect(String((await pane.find({ type: 'Svg' }))?.props?.alt)).toBe('Plan · 1/3 steps · now: Parser')
+      expect(await rowText(pane, 'head')).toBe('Step 2 of 3: ParserFrom the task list')
+      expect(await rowText(pane, 'step-write-types')).toBe('Write typesdone 3m ago')
+      expect(await rowText(pane, 'step-parser')).toBe('ParserA helper agent is on it: Write testsunder way for 3m1 file: parse.ts')
 
       return
     }
@@ -100,7 +100,7 @@ for (const surface of SURFACES) {
     expect(await drawnText(pane)).not.toMatch(TURKISH)
     const sentence = 'No plan yet · steps show up here once a task list or an approved plan arrives'
     if (surface === 'desktop') {
-      expect((await pane.find({ type: 'Svg' }))?.props?.alt).toBe(`Plan: ${sentence}`)
+      expect((await pane.findAll({ type: 'Text' })).map((text: any) => text.text).join(' · ')).toBe(sentence)
 
       return
     }

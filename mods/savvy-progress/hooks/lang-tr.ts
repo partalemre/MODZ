@@ -1,4 +1,4 @@
-import type { Strings } from './strings'
+import type { CrewCount, Strings } from './strings'
 
 // Turkish, with MODZ_LANG=tr. Names take their case with vowel harmony: Pip'i, Mako'yu, Coral'a, Nori'ye.
 const VOWELS = 'aeıioöuü'
@@ -19,14 +19,31 @@ const accusative = (name: string): string => suffixed(name, vowel => HARMONY[vow
 
 const dative = (name: string): string => suffixed(name, vowel => (BACK.includes(vowel) ? 'a' : 'e'))
 
+// The suffix a number takes as "of them" ("1'i", "2'si", "6'sı"), by how its last spoken word ends.
+const ONES = ['', 'i', 'si', 'ü', 'ü', 'i', 'sı', 'si', 'i', 'u']
+const TENS = ['', 'u', 'si', 'u', 'ı', 'si', 'ı', 'i', 'i', 'ı']
+const HUNDRED = 100
+const TEN = 10
+const ofThem = (n: number): string => {
+  const suffix = n % TEN ? ONES[n % TEN] : n % HUNDRED ? TENS[Math.floor((n % HUNDRED) / TEN)] : 'ü'
+  return `${n}'${suffix}`
+}
+
+const STATES = [['running', 'çalışıyor'], ['done', 'bitti'], ['failed', 'durdu']] as const
+
+// "1 ajan çalışıyor", "3 ajanın hepsi bitti", "3 ajandan 1'i çalışıyor, 2'si bitti".
+const crewSay = (c: CrewCount): string => {
+  const parts = STATES.filter(([key]) => c[key] > 0)
+  if (parts.length === 1) return c.total === 1 ? `1 ajan ${parts[0]![1]}` : `${c.total} ajanın hepsi ${parts[0]![1]}`
+  return `${c.total} ajandan ${parts.map(([key, word]) => `${ofThem(c[key])} ${word}`).join(', ')}`
+}
+
 export const tr: Strings = {
   pane: 'Ajanlar',
-  command: 'Ajanlar panelini aç/kapat: çalışan, biten ve planlı yardımcı ajanlar; ilerleme, maliyet, zaman çizelgesi, sessiz ajan uyarısı; mesaj, durdur ve yeni görev',
+  command: 'Ajanlar panelini aç/kapat: kim ne yapıyor, bitenler ne buldu; süre ve maliyet, sessiz ajan uyarısı; mesaj, durdur ve yeni görev',
   cost: 'Maliyet',
   tokens: 'Token',
   time: 'Süre',
-  collapse: 'Daralt',
-  expand: 'Genişlet',
   running: 'Çalışıyor',
   finished: 'Bitti',
   planned: 'Planlı',
@@ -38,7 +55,6 @@ export const tr: Strings = {
   failed: 'hata',
   aborted: 'durduruldu',
   tokensWord: 'token',
-  agentsCount: 'ajan',
   isRunning: 'çalışıyor',
   isFinished: 'bitti',
   isPlanned: 'planlı',
@@ -62,7 +78,6 @@ export const tr: Strings = {
   history: 'İş geçmişi',
   context: 'hafıza',
   limit: '5 saatlik hak',
-  limitTile: '5 saatlik haktan',
   kinds: { read: 'okuma', edit: 'düzenleme', run: 'komut', agent: 'ajan', other: 'diğer' },
   efforts: { low: 'az düşünme', medium: 'orta düşünme', high: 'derin düşünme', xhigh: 'çok derin düşünme', max: 'en derin düşünme' },
   cheerFailed: '(×_×) olmadı',
@@ -75,10 +90,8 @@ export const tr: Strings = {
   doing: { read: 'Okuyor', edit: 'Düzenliyor', run: 'Komut çalıştırıyor', agent: 'Ajanla çalışıyor', other: 'Araç kullanıyor' },
   files: 'Dokunduğu dosyalar',
   moreFiles: n => `+${n} dosya daha`,
-  showAll: 'Tamamını göster',
-  showLess: 'Kısalt',
+  showAll: 'Görevin tamamı',
   ago: span => `${span} önce`,
-  timeline: 'Zaman çizelgesi',
   now: 'şimdi',
   look: 'Bak',
   failedNow: 'hata verdi',
@@ -95,8 +108,7 @@ export const tr: Strings = {
   sources: { 'built-in': 'yerleşik', plugin: 'eklenti', project: 'proje', user: 'kullanıcı' },
   shareOf: share => `5 saatlik kullanım hakkının ≈%${share} kadarı`,
   earlier: n => `${n} önceki adım gizli`,
-  logOpen: n => `Tüm adımları göster (${n})`,
-  logClose: 'Kaydı kapat',
+  logOpen: 'Tüm adımlar',
   log: 'Adım adım kayıt',
   because: 'Neden',
   after: list => `${list} sonrası`,
@@ -159,6 +171,13 @@ export const tr: Strings = {
   launched: name => `${name} işe koyuldu`,
   denied: reason => `Reddedildi: ${reason}`,
   decimal: ',',
+  crewSay,
+  soloSay: isRunning => (isRunning ? 'Claude bu işi kendisi yapıyor, yardımcı ajan yok' : 'Bu sohbette yardımcı ajan yok'),
+  spentBy: isCrew => (isCrew ? 'Bu ajanlar' : 'Bu sohbet'),
+  shareUsed: pct => `5 saatlik kullanım hakkından ${pct}`,
+  saysNow: 'Şimdi',
+  saysFound: 'Sonuç',
+  saysStopped: 'Durdu',
   message: 'Mesaj',
   send: 'gönder',
   stop: 'Durdur',
@@ -167,9 +186,6 @@ export const tr: Strings = {
   stopRefused: 'Durdurma reddedildi',
   stopFailed: 'Bu ajan durdurulamadı',
   allDone: 'Hepsi bitti',
-  liveCount: n => `${n} çalışıyor`,
-  endedCount: n => `${n} bitti`,
-  plannedCount: n => `${n} planlı`,
   notDelivered: reason => `İletilemedi: ${reason}`,
   chats: {
     title: 'Diğer sohbetler',
@@ -185,6 +201,5 @@ export const tr: Strings = {
   },
   crab: {
     moods: { sleeping: 'uyuyor', working: 'çalışıyor', happy: 'mutlu', worried: 'endişeli' },
-    level: n => `Sv ${n}`,
   },
 }

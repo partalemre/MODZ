@@ -46,13 +46,25 @@ export type Words = {
   finishMarkDone: string
   finishNotNow: string
   continuePrompt: (title: string) => string
+  // The page's first line: the step under way, or the next one to do, with its place in the plan.
+  stepHead: (at: number, of: number, title: string) => string
+  nextHead: (at: number, of: number, title: string) => string
+  // Under a done step: when it finished, or that the plan ticked it without the work being seen.
+  doneAgo: (span: string) => string
+  // Under the step under way: who works on it, in one sentence each.
+  helperOn: (task: string) => string
+  helpersOn: Count
+  claudeOn: string
+  // How long the step under way has run, and where the plan comes from.
+  runningFor: (span: string) => string
+  from: (source: string) => string
 }
 
 const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
 const EN: Words = {
   units: { second: 's', minute: 'm', hour: 'h' },
-  left: duration => `≈${duration} left`,
+  left: duration => `about ${duration} left (estimate)`,
   headline: (done, total) => `${done}/${plural(total, 'step', 'steps')}`,
   drawnCount: (done, total) => (done === total ? `All ${plural(total, 'step', 'steps')} done` : `${done} of ${plural(total, 'step', 'steps')} done`),
   drawnPlanned: total => plural(total, 'step', 'steps'),
@@ -69,7 +81,7 @@ const EN: Words = {
   notStarted: 'not started',
   waitingSince: duration => `waiting · ${duration} ago`,
   waiting: 'waiting',
-  tickedAtOnce: 'ticked at once',
+  tickedAtOnce: 'marked done together with others; when it was done was not seen',
   allDone: 'done',
   now: 'now',
   running: 'running',
@@ -88,11 +100,19 @@ const EN: Words = {
   finishMarkDone: 'Mark plan done',
   finishNotNow: 'Not now',
   continuePrompt: title => `Continue the plan with the next open step: ${title}. Keep the task list current as you go.`,
+  stepHead: (at, of, title) => `Step ${at} of ${of}: ${title}`,
+  nextHead: (at, of, title) => `Next, step ${at} of ${of}: ${title}`,
+  doneAgo: span => `done ${span} ago`,
+  helperOn: task => `A helper agent is on it: ${task}`,
+  helpersOn: n => `${n} helper agents are on it:`,
+  claudeOn: 'Claude is working on this step itself',
+  runningFor: span => `under way for ${span}`,
+  from: source => `From the ${source}`,
 }
 
 const TR: Words = {
   units: { second: 'sn', minute: 'dk', hour: 'sa' },
-  left: duration => `kalan ~${duration}`,
+  left: duration => `tahmini kalan süre ~${duration}`,
   headline: (done, total) => `${done}/${total} adım`,
   drawnCount: (done, total) => (done === total ? `${total} adımın hepsi bitti` : `${done}/${total} adım bitti`),
   drawnPlanned: total => `${total} adım`,
@@ -109,7 +129,7 @@ const TR: Words = {
   notStarted: 'başlamadı',
   waitingSince: duration => `bekliyor · ${duration} önce`,
   waiting: 'bekliyor',
-  tickedAtOnce: 'toplu işaretlendi',
+  tickedAtOnce: 'başka adımlarla birlikte bitti diye işaretlendi; ne zaman yapıldığı görülmedi',
   allDone: 'tamam',
   now: 'şimdi',
   running: 'çalışıyor',
@@ -128,6 +148,14 @@ const TR: Words = {
   finishMarkDone: 'Planı bitti say',
   finishNotNow: 'Şimdi değil',
   continuePrompt: title => `Plana sıradaki açık adımla devam et: ${title}. Görev listesini ilerledikçe güncel tut.`,
+  stepHead: (at, of, title) => `Adım ${at}/${of}: ${title}`,
+  nextHead: (at, of, title) => `Sıradaki adım ${at}/${of}: ${title}`,
+  doneAgo: span => `${span} önce bitti`,
+  helperOn: task => `Bir yardımcı ajan bu adımda çalışıyor: ${task}`,
+  helpersOn: n => `${n} yardımcı ajan bu adımda çalışıyor:`,
+  claudeOn: 'Claude bu adımda kendisi çalışıyor',
+  runningFor: span => `${span} sürüyor`,
+  from: source => `Kaynak: ${source}`,
 }
 
 const WORDS: Record<Lang, Words> = { en: EN, tr: TR }

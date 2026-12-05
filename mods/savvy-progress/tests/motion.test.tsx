@@ -1,10 +1,11 @@
 // The pane in motion on the desktop (kit/moving.ts): every drawing is an interactive frame that enters as the pane
-// opens, keeps its very source while what it shows is unchanged (the once-a-second tick included), and enters again
-// when the pane opens anew. Live work only breathes: a running pill's dot and the open call's dot; no bar shines.
+// opens, keeps its very source while what it shows is unchanged (the once-a-second tick and new calls included), and
+// enters again when the pane opens anew. The drawings are few: each agent's crab, standing still, and the live dot of
+// a running agent, the only thing that breathes; the words are native text.
 import { expect } from 'claude-code/testing'
 
 import { pulseSvg } from '../hooks/pane-svg'
-import { test, PANE, SECOND, setup, threeRunning, tool } from './fixtures'
+import { test, PANE, SECOND, mainEnd, mainStart, setup, threeRunning, tool } from './fixtures'
 
 const mount = ($: any) => $.ui.mount({ ...PANE, surface: 'desktop' })
 const sources = async (ui: any): Promise<string[]> => (await ui.findAll({ type: 'Svg' })).map((svg: any) => svg.props.source as string)
@@ -18,27 +19,38 @@ test('desktop: the drawings cascade in as frames, live work moves, and the one-s
   const svgs = await ui.findAll({ type: 'Svg' })
   const drawn = await sources(ui)
 
-  expect(svgs.length).toBeGreaterThan(10)
+  // Three crabs and three live dots; the open card adds no drawing.
+  expect(svgs.map((svg: any) => svg.props.alt).sort()).toEqual(['Mako', 'Nori', 'Pip', 'çalışıyor', 'çalışıyor', 'çalışıyor'])
   expect(svgs.every((svg: any) => svg.props.isInteractive === true && svg.props.width > 0 && svg.props.height > 0)).toBe(true)
   expect(drawn.every(source => source.includes(':root{color-scheme:light dark}') && source.includes('class="m-in"'))).toBe(true)
   expect(drawn.some(source => /m-shine|m-ripple/.test(source))).toBe(false)
-  expect(drawn.filter(source => source.includes('f-edit live')).length).toBeGreaterThanOrEqual(3)
+  expect(drawn.filter(source => source.includes('f-edit live')).length).toBe(3)
   expect(pulseSvg()).toContain('f-edit live')
+  // The crabs stand still: none of them moves its legs.
+  expect(drawn.some(source => source.includes('class="c-') && /class="c-[^"]*\brun\b/.test(source))).toBe(false)
 
   // The clocks count on in native text; no drawing is rebuilt for them.
   await clock.advance(3 * SECOND)
   expect(await texts(ui)).toContain('0:03')
   expect(await sources(ui)).toEqual(drawn)
+  // A new call changes the words, not the drawings.
+  await tool($, { tool: 'Read', file_path: '/w/site/README.md', agentId: 'a1' })
+  expect(await sources(ui)).toEqual(drawn)
 })
 
 test('desktop: a change redraws in place, and opening the pane again brings every drawing in again', async ($: any, on: any) => {
   await setup($, on)
-  await threeRunning($)
   const toggle = () => $.command.run({ command: 'agents-info', args: '' })
   await toggle()
+  // The empty page's home crab wakes when a turn starts: the same drawing, redrawn where it stands.
   const ui = await mount($)
-  await tool($, { tool: 'Read', file_path: '/w/site/README.md', agentId: 'a1' })
-  expect((await sources(ui)).some(source => !source.includes('class="m-in"'))).toBe(true)
+  const [asleep] = await sources(ui)
+  expect(asleep).toContain('class="m-in"')
+  await mainStart($, 'Look around')
+  const [awake] = await sources(ui)
+  expect(awake).not.toBe(asleep)
+  expect(awake).not.toContain('class="m-in"')
+  await mainEnd($)
 
   await ui.unmount()
   // Closed, then opened again.

@@ -3,7 +3,7 @@ import { expect } from 'claude-code/testing'
 import { setLang } from '../hooks/i18n'
 import { modelLine } from '../hooks/pane-svg'
 import type { AgentRun } from '../types'
-import { test, PANE, SECOND, SURFACES, setup, spawn, tool } from './fixtures'
+import { test, PANE, SECOND, SURFACES, pageText, setup, spawn, tool } from './fixtures'
 
 // Asking an agent from the panel reads as a conversation: the question, the agent on it, its
 // answer under it, and a follow-up from the same card that picks the finished agent up again.
@@ -18,13 +18,10 @@ const run = (patch: Partial<AgentRun> = {}): AgentRun => ({
   contextTokens: 0, contextMax: 1, tokens: 0, costUsd: 0, steps: 0, round: 1, toolCount: 0, ...patch,
 })
 
+
 for (const surface of SURFACES) {
   const mount = ($: any, bodyColumns = PANE.props.bodyColumns) => $.ui.mount({ ...PANE, surface, props: { ...PANE.props, bodyColumns } })
-  const words = async (ui: any) => {
-    const texts = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text ?? '')
-    const labels = (await ui.findAll({ type: 'Button' })).map((b: any) => b.props?.label ?? '')
-    return [...texts, ...labels].join('\n')
-  }
+  const words = pageText
 
   test(`${surface}: a question from the form, the agent on it, its answer, then a follow-up and its answer`, async ($, on) => {
     const { world, clock } = await setup($, on)
@@ -90,12 +87,12 @@ test('desktop: no percent is guessed, before or after the first tool call', asyn
   await setup($, on)
   await spawn($, 'Answer a question')
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  const alts = async () => (await ui.findAll({ type: 'Svg' })).map((s: any) => String(s.props.alt))
-  expect(await alts()).toContain('başlıyor')
-  expect((await alts()).some(alt => /~%\d+/.test(alt))).toBe(false)
+  const seen = () => pageText(ui)
+  expect(await seen()).toContain('Şimdi: başlıyor')
+  expect(await seen()).not.toMatch(/~%\d+/)
   await tool($, { tool: 'Read', file_path: '/w/README.md', agentId: 'a1' })
-  expect((await alts()).some(alt => /~%\d+/.test(alt))).toBe(false)
-  expect(await alts()).toContain('çalışıyor')
+  expect(await seen()).not.toMatch(/~%\d+/)
+  expect(await seen()).toContain('Pip\nçalışıyor')
 })
 
 test('a model the spawn did not name is left out, never drawn as "—"', () => {

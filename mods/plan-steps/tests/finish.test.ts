@@ -16,7 +16,7 @@ for (const surface of SURFACES) {
     expect(text).toContain('Next: Draw the band')
     expect(text).toContain('Plan')
     expect(text).not.toContain('PLAN')
-    for (const label of ['Continue the plan', 'Mark plan done', 'Not now']) expect(text).toContain(label)
+    for (const label of ['Continue the plan', 'Stop tracking this plan', 'Not now']) expect(text).toContain(label)
     if (surface === 'terminal') expect(text).toContain('●')
     if (surface === 'desktop') expect(text).toContain('1/3')
 
@@ -33,7 +33,7 @@ for (const surface of SURFACES) {
     expect(await drawnText(band)).not.toContain('still open')
   })
 
-  test(`${surface}: "Mark plan done" drops the kept plan and its carrying, and the card stays away`, async ($: any, on: any) => {
+  test(`${surface}: "Stop tracking this plan" drops the kept plan and its carrying, and the card stays away`, async ($: any, on: any) => {
     await world($, on)
     await turn($, () => $.tool.call(UNDER_WAY))
     await compact($)
@@ -91,7 +91,7 @@ test('the card reads Turkish with MODZ_LANG=tr', async ($: any, on: any) => {
   await world($, on, { lang: 'tr' })
   await turn($, () => $.tool.call(todos([['Tipleri yaz', 'completed'], ['Bandı çiz', 'in_progress'], ['README', 'pending']])))
   const text = await drawnText(await mountBand($, 'terminal'))
-  for (const part of ['2/3 adım hâlâ açık', 'Sıradaki: Bandı çiz', 'Plana devam et', 'Planı bitti say', 'Şimdi değil']) expect(text).toContain(part)
+  for (const part of ['2/3 adım hâlâ açık', 'Sıradaki: Bandı çiz', 'Plana devam et', 'Planı takipten çıkar', 'Şimdi değil']) expect(text).toContain(part)
 })
 
 test('strict mode goes on by itself twice per plan, then shows the card', { options: { holdFinish: true } }, async ($: any, on: any) => {

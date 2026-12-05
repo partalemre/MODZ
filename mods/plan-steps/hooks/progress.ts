@@ -17,6 +17,8 @@ export function emptyTrack(status: StepStatus): StepTrack {
 }
 
 function moved(track: StepTrack, status: StepStatus, now: number): StepTrack {
+  // A done step begun again is new work, most often a new plan's step of the same title: no old time, files or agents.
+  if (status === 'in_progress' && track.status === 'completed') return { ...emptyTrack(status), startedAt: now }
   if (status === 'in_progress') return { ...track, status, startedAt: track.startedAt ?? now, finishedAt: null }
   if (status === 'completed') return { ...track, status, finishedAt: now }
 

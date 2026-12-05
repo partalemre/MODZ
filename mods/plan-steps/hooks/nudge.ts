@@ -38,8 +38,9 @@ export async function noteCall($: EngineInterface, call: { tool: string; agentId
 }
 
 export const NUDGE_TEXT =
-  `Plan check: ${NUDGE_CALLS} tool calls since your task list last moved. If a step is finished, tick it now ` +
-  '(update_plan with advance, or done/start), one step at a time, so the person sees the plan as it really stands.'
+  `Plan check: ${NUDGE_CALLS} tool calls since your task list last moved. If a step is finished, tick it now with ` +
+  'the tool that keeps your list (update_plan with advance or done/start; else TodoWrite or TaskUpdate), one step ' +
+  'at a time, so the person sees the plan as it really stands.'
 
 /** Whether this call is the one that crosses the line; counts it. */
 export function countCall(isMainLoop: boolean, isOpenPlan: boolean): boolean {

@@ -44,6 +44,16 @@ test('re-entering in progress keeps the first start', () => {
   expect(tracks.s1?.startedAt).toBe(MIN)
 })
 
+test('a new plan\'s step that shares a done step\'s title starts fresh: no old time, files or agents', () => {
+  let tracks = observe({}, planOf(['in_progress']).steps, 0)
+  tracks = { s1: { ...tracks.s1!, files: ['old.ts'] } }
+  tracks = observe(tracks, planOf(['completed']).steps, 40 * MIN)
+  tracks = observe(tracks, planOf(['in_progress']).steps, 50 * MIN)
+
+  expect(tracks.s1).toMatchObject({ status: 'in_progress', startedAt: 50 * MIN, finishedAt: null, files: [] })
+  expect(durationOf(tracks.s1, 52 * MIN)).toBe(2 * MIN)
+})
+
 test('progress counts done steps only: a running step without a checklist adds nothing', () => {
   expect(progressOf(planOf(['completed', 'completed', 'completed', 'in_progress', 'pending', 'pending', 'pending', 'pending']))).toEqual({
     done: 3, total: 8, percent: 38,
@@ -73,10 +83,10 @@ test('ETA ignores finished steps whose start was never seen', () => {
 })
 
 test('durations read short and Turkish', () => {
-  expect(formatDuration(12_000)).toBe('12sn')
-  expect(formatDuration(12 * MIN)).toBe('12dk')
-  expect(formatDuration(60 * MIN)).toBe('1sa')
-  expect(formatDuration(95 * MIN)).toBe('1sa 35dk')
+  expect(formatDuration(12_000)).toBe('12 sn')
+  expect(formatDuration(12 * MIN)).toBe('12 dk')
+  expect(formatDuration(60 * MIN)).toBe('1 sa')
+  expect(formatDuration(95 * MIN)).toBe('1 sa 35 dk')
 })
 
 test('the current step is the one begun last; the anchor falls back to the next open step', () => {

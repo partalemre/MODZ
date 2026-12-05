@@ -93,6 +93,7 @@ const UPDATES = {
     failed: 'Could not change the setting.',
     cardNew: 'new version out',
     cardAuto: 'automatic · up to date',
+    cardAutoNew: 'new version · comes in at the next start',
     cardCurrent: 'up to date',
   },
   tr: {
@@ -110,6 +111,7 @@ const UPDATES = {
     failed: 'Ayar değiştirilemedi.',
     cardNew: 'yeni sürüm var',
     cardAuto: 'otomatik · güncel',
+    cardAutoNew: 'yeni sürüm · bir sonraki açılışta gelir',
     cardCurrent: 'güncel',
   },
 }

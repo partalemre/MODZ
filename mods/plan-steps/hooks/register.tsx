@@ -200,9 +200,11 @@ async function onToolCall<R extends Ran>($: EngineInterface, call: Call, run: ()
   return ran
 }
 
+// The document goes first: emptied while the document stood, the task list would leave the kept plan (carry-hooks.ts)
+// as the bare document, every step back to not started, and /clear would bring that back.
 async function reset($: EngineInterface): Promise<void> {
-  await update($, tasksAtom, () => [])
   await update($, docAtom, () => null)
+  await update($, tasksAtom, () => [])
   await update($, tracksAtom, () => ({}))
   flags.isSettled = false
   flags.quiet?.cancel()

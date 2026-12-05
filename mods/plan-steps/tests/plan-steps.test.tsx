@@ -126,8 +126,8 @@ for (const surface of SURFACES) {
     if (surface === 'desktop') {
       // The first line answers where the plan is; each step's words are text beside its mark.
       expect(await rowText(pane, 'head')).toBe('Adım 2/4 sürüyorKaynak: görev listesi · 1/4 adım bitti')
-      expect(await rowText(pane, 'step-tipleri-yaz')).toBe('Tipleri yaz3dk önce bitti')
-      expect(await rowText(pane, 'step-ayristirici')).toBe('AyrıştırıcıBir yardımcı ajan bu adımda çalışıyor: Testleri yaz3dk sürüyor2 dosya: parse.test.ts, parse.ts')
+      expect(await rowText(pane, 'step-tipleri-yaz')).toBe('Tipleri yaz3 dk önce bitti')
+      expect(await rowText(pane, 'step-ayristirici')).toBe('AyrıştırıcıBir yardımcı ajan bu adımda çalışıyor: Testleri yaz3 dk sürüyor2 dosya: parse.test.ts, parse.ts')
       expect(await rowText(pane, 'step-paneli-ciz')).toBe('Paneli çiz')
       expect(await railOf(pane, 'step-ayristirici')).toContain('class="f-edit"')
       expect(await railOf(pane, 'step-tipleri-yaz')).toContain('data-m-done')
@@ -135,13 +135,13 @@ for (const surface of SURFACES) {
       expect(await journeyOf(pane)).toContain('class="ring"')
 
       await $.turn.complete({ answer: 'bitti', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer', agentId: 'ag-12' })
-      expect(await rowText(pane, 'step-ayristirici')).toBe('AyrıştırıcıClaude bu adımda kendisi çalışıyor3dk sürüyor · 1 yardımcı ajan bitti2 dosya: parse.test.ts, parse.ts')
+      expect(await rowText(pane, 'step-ayristirici')).toBe('AyrıştırıcıClaude bu adımda kendisi çalışıyor3 dk sürüyor · 1 yardımcı ajan bitti2 dosya: parse.test.ts, parse.ts')
 
       return
     }
     expect(await rowText(pane, 'head')).toBe('Plan · 1/4 adımgörev listesi')
-    expect(await rowText(pane, 'step-tipleri-yaz')).toBe('✓Tipleri yaz4dk')
-    expect(await rowText(pane, 'step-ayristirici')).toBe('◐Ayrıştırıcı3dk')
+    expect(await rowText(pane, 'step-tipleri-yaz')).toBe('✓Tipleri yaz4 dk')
+    expect(await rowText(pane, 'step-ayristirici')).toBe('◐Ayrıştırıcı3 dk')
     expect(await rowText(pane, 'step-paneli-ciz')).toBe('○Paneli çiz')
     expect(await rowText(pane, 'detail-summary')).toBe('› 2 dosya: parse.test.ts, parse.ts')
     expect(await rowText(pane, 'detail-agent-0')).toBe('● Testleri yaz')
@@ -228,7 +228,7 @@ test('ETA appears only after three timed steps and reads tahmini kalan süre ~Nd
   }
   const pane = await $.ui.mount(paneOf('terminal'))
 
-  expect(await rowText(pane, 'bar')).toMatch(/━ {2}tahmini kalan süre ~6dk$/)
+  expect(await rowText(pane, 'bar')).toMatch(/━ {2}tahmini kalan süre ~6 dk$/)
   expect(await rowText(pane, 'head')).toBe('Plan · 3/5 adımgörev listesi')
 })
 
@@ -253,12 +253,12 @@ for (const surface of SURFACES) {
     expect(await hubOf($)).toMatchObject({ detail: '1/3 adım · bekliyor', tone: 'idle' })
     const pane = await $.ui.mount(paneOf(surface))
     if (surface === 'desktop') {
-      expect(await rowText(pane, 'head')).toBe('Adım 2/3 sürüyorKaynak: görev listesi · 1/3 adım bitti · bekliyor · 31dk önce')
+      expect(await rowText(pane, 'head')).toBe('Adım 2/3 sürüyorKaynak: görev listesi · 1/3 adım bitti · bekliyor · 31 dk önce')
       // A quiet plan does not breathe, and nobody is said to work on it.
       expect(await journeyOf(pane)).not.toContain('class="ring"')
       expect(await rowText(pane, 'step-ayristirici')).not.toContain('çalışıyor')
     } else {
-      expect(await rowText(pane, 'head')).toBe('Plan · 1/3 adımgörev listesi · bekliyor · 31dk önce')
+      expect(await rowText(pane, 'head')).toBe('Plan · 1/3 adımgörev listesi · bekliyor · 31 dk önce')
     }
 
     await $.tool.call({ tool: 'Edit', file_path: '/w/hooks/parse.ts', old_string: 'a', new_string: 'b' })

@@ -73,7 +73,10 @@ async function candidates(root: string, io: PlanIo): Promise<{ path: string; mti
     for (const entry of await listed(`${SPEC_DIR}/${spec.name}`)) if (entry.name === 'tasks.md') found.push({ path: `${SPEC_DIR}/${spec.name}/tasks.md`, mtimeMs: entry.mtimeMs })
   }
 
-  return found.sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, MAX_PLANS)
+  // A Mac disk ignores case: `plans` and `Plans` open one folder, and each plan in it would count twice.
+  const unique = [...new Map(found.map(file => [file.path.toLowerCase(), file])).values()]
+
+  return unique.sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, MAX_PLANS)
 }
 
 // Newest first; a file that cannot be read or parsed is left out.

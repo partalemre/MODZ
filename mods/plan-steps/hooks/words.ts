@@ -97,7 +97,7 @@ const EN: Words = {
   finishHeadline: (open, total) => `${open} of ${plural(total, 'step', 'steps')} still open`,
   finishNext: title => `Next: ${title}`,
   finishContinue: 'Continue the plan',
-  finishMarkDone: 'Mark plan done',
+  finishMarkDone: 'Stop tracking this plan',
   finishNotNow: 'Not now',
   continuePrompt: title => `Continue the plan with the next open step: ${title}. Keep the task list current as you go.`,
   stepHead: (at, of) => `Step ${at} of ${of} under way`,
@@ -113,7 +113,7 @@ const EN: Words = {
 }
 
 const TR: Words = {
-  units: { second: 'sn', minute: 'dk', hour: 'sa' },
+  units: { second: ' sn', minute: ' dk', hour: ' sa' },
   left: duration => `tahmini kalan süre ~${duration}`,
   headline: (done, total) => `${done}/${total} adım`,
   drawnCount: (done, total) => (done === total ? `${total} adımın hepsi bitti` : `${done}/${total} adım bitti`),
@@ -144,7 +144,7 @@ const TR: Words = {
   finishHeadline: (open, total) => `${open}/${total} adım hâlâ açık`,
   finishNext: title => `Sıradaki: ${title}`,
   finishContinue: 'Plana devam et',
-  finishMarkDone: 'Planı bitti say',
+  finishMarkDone: 'Planı takipten çıkar',
   finishNotNow: 'Şimdi değil',
   continuePrompt: title => `Plana sıradaki açık adımla devam et: ${title}. Görev listesini ilerledikçe güncel tut.`,
   stepHead: (at, of) => `Adım ${at}/${of} sürüyor`,

@@ -113,7 +113,8 @@ async function refreshUpdates($: EngineInterface, isAsking: boolean): Promise<vo
   if (!updates.isInstalled || isSame(kept, updates)) return
   await update($, updatesAtom, () => updates)
   await keepCard($, updatesCard(updates, await $.clock.now().catch(() => Date.now())))
-  if (updates.hasNew && kept?.hasNew !== true) $.ui.toast(hubWords().updateToast, { timeoutMs: TOAST_MS })
+  // With automatic updates on there is nothing to fetch, so no toast sends the person to the Updates pane.
+  if (updates.hasNew && !updates.isAuto && kept?.hasNew !== true) $.ui.toast(hubWords().updateToast, { timeoutMs: TOAST_MS })
 }
 
 async function setAuto($: EngineInterface, isOn: boolean): Promise<void> {

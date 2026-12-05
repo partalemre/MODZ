@@ -108,7 +108,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(JSON.stringify(await pane.drawn())).toContain('‹ modz')
     await pane.press({ key: 'row:/w/app:b' })
     const drawn = JSON.stringify(await pane.drawn())
-    expect(drawn).toContain('← Projects')
+    expect(drawn).toContain('‹ Projects')
     expect(drawn).not.toContain('‹ modz')
   })
 
@@ -186,7 +186,27 @@ test('Estimate shows the model\'s failure instead of passing in silence', async 
   const pane = await $.ui.mount(paneOf('desktop'))
   await pane.press({ key: 'row:/w/bare:b' })
   await pane.press({ key: 'one' })
-  expect(JSON.stringify(await pane.drawn())).toContain('bare: model: authentication_failed')
+  expect(JSON.stringify(await pane.drawn())).toContain('Could not estimate: bare (model: authentication_failed)')
+})
+
+test('one failed estimate stays said after the next project\'s succeeds', async ($: any, on: any) => {
+  let calls = 0
+  on('fs.list', () => ({ value: [] }))
+  on('fs.write', () => ({ value: undefined }))
+  on('store.set', () => ({ value: undefined }))
+  on('model.complete', () => {
+    calls += 1
+    if (calls === 1) return { value: { isAnswered: false, reason: 'api-error', status: null, error: 'overloaded', usage: {} } }
+
+    return { value: { isAnswered: true, text: '{"percent": 40, "done": "d", "next": "n"}', usage: {} } }
+  })
+  await setup($, on)
+  const pane = await $.ui.mount(paneOf('desktop'))
+  await pane.press({ key: 'estimate' })
+  const drawn = JSON.stringify(await pane.drawn())
+
+  expect(calls).toBe(3)
+  expect(drawn).toContain('Could not estimate: app (model: overloaded). Try again later.')
 })
 
 test('the language is known when the start hook writes the hub line, even if it runs first', async ($: any, on: any) => {

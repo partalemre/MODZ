@@ -62,7 +62,8 @@ export type CrabWords = {
 }
 
 /** The helpers counted by state, the session's own loop left out. */
-export type CrewCount = { total: number; running: number; done: number; failed: number }
+/** `failed`: ended on an error; `stopped`: the person stopped it. Two words, never one for both. */
+export type CrewCount = { total: number; running: number; done: number; failed: number; stopped?: number }
 
 export type Strings = {
   pane: string

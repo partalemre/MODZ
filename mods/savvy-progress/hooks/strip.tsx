@@ -139,8 +139,9 @@ function limitSlot(run: Runway, facts: Facts, presses: Presses): Slot {
 // The longest reading each live value can show: its fact is that wide from the start, so the row holds still.
 const widest = () => ({ cost: fmtCost(8888.8), tokens: fmtTokens(888_800_000), time: spanText(3_599_000) })
 
-function slotsOf(facts: Facts, presses: Presses): Slot[] {
-  const helpers = facts.crew.filter(a => a.isMain !== true).length
+// `isCrewSaid`: the band above already counts the helpers, so the time chip does not say it a second time.
+function slotsOf(facts: Facts, presses: Presses, isCrewSaid: boolean): Slot[] {
+  const helpers = isCrewSaid ? 0 : facts.crew.filter(a => a.isMain !== true).length
   const { tally: counted } = facts
   const usage = presses.open(USAGE_PANE)
   const windows = [SEVEN_DAY, FIVE_HOUR].flatMap(kind => facts.limits.find(run => run.kind === kind) ?? [])
@@ -215,7 +216,7 @@ function stripText(facts: Facts): string {
     .join(' · ')
 }
 
-export type StripSite = { isDesktop: boolean; cols: number }
+export type StripSite = { isDesktop: boolean; cols: number; isCrewSaid?: boolean }
 
 // Said only when it changes, so the write wakes nothing on the strip's every draw.
 async function sayShown(io: StripIo, roomId: string | null): Promise<void> {
@@ -242,7 +243,7 @@ export async function stripOf(io: StripIo, ui: Ui, site: StripSite) {
   const scene = sceneSvg({ width, crew: facts.crew.filter(a => a.isMain === true), mood: facts.mood, steps: facts.steps, sky, ...(from === undefined ? {} : { from }), ...talk })
   const presses = pressesOf(io, facts)
   // The spring between the facts and the right end takes one gap of its own.
-  const row = fitRow(slotsOf(facts, presses), width - FACT_GAP)
+  const row = fitRow(slotsOf(facts, presses, site.isCrewSaid === true), width - FACT_GAP)
   await sayShown(io, facts.team !== null && row.some(slot => slot.art !== undefined) ? facts.team.roomId : null)
 
   return (

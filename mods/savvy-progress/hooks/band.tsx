@@ -387,7 +387,7 @@ export function onBand(on: On, opts: BandOptions): void {
     const view = await viewOf($)
     const input = view === null ? null : { view, cols: e.props.bodyColumns, mood: await bandMood($, opts.isCrabInBand) }
     const job = input === null ? null : isDesktop ? desktopBand(ui, $, input) : terminalBand(ui, $, input)
-    const strip = await stripOf(stripIo($), ui, { isDesktop, cols: e.props.bodyColumns })
+    const strip = await stripOf(stripIo($), ui, { isDesktop, cols: e.props.bodyColumns, isCrewSaid: job !== null })
     return (
       <Box flexDirection="column">
         {job === null ? null : pinned(e, job)}

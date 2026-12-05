@@ -2,6 +2,7 @@ import type { AgentRun, Flow, Job, TrackedTask } from '../types'
 import { plannedOf } from './flow'
 import { norm } from './format'
 import { t } from './i18n'
+import { crewCountOf } from './pane-data'
 import { countTasks } from './tasks'
 
 // What the band shows, derived only from what was observed: the orchestrator's own report,
@@ -137,15 +138,16 @@ function agentsView(list: AgentRun[], asked?: string): JobView {
   const s = t()
   const running = list.filter(a => a.status === 'running')
   const ended = list.length - running.length
-  const failed = list.filter(a => a.status === 'failed').length
+  const count = crewCountOf(list)
   const isFinished = running.length === 0
   const credit = creditOf(running)
-  const done = failed ? `${s.done} · ${s.errors(failed)}` : s.done
+  // A helper the person stopped is no failure: only those that ended on an error are counted as failed.
+  const done = count.failed > 0 ? `${s.done} · ${s.errors(count.failed)}` : s.done
   return {
     source: 'agents',
     title: agentsTitle(list, asked),
     // The same sentence as the Agents page's first line, so the band and the page count the helpers alike.
-    label: isFinished ? done : s.crewSay({ total: list.length, running: running.length, done: ended - failed, failed }),
+    label: isFinished ? done : s.crewSay(count),
     ratio: ratioOf({ done: ended, credit, total: list.length, isFinished }),
     isEstimate: credit.isEstimate && !isFinished,
     launched: 1,
@@ -155,7 +157,7 @@ function agentsView(list: AgentRun[], asked?: string): JobView {
     isFinished,
     isWorking: !isFinished,
     crew: list.length,
-    failed,
+    failed: count.failed,
   }
 }
 

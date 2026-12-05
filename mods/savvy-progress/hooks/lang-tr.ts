@@ -15,7 +15,10 @@ const suffixed = (name: string, pick: (vowel: string) => string): string => {
   return `${name}'${buffer}${pick(lastVowel(lower))}`
 }
 
-const accusative = (name: string): string => suffixed(name, vowel => HARMONY[vowel] ?? 'i')
+// A brand is suffixed as it is said, not as it is spelt: "ChatGPT" is said "çetcipiti", so ChatGPT'yi.
+const SAID_ACCUSATIVE: Record<string, string> = { ChatGPT: "ChatGPT'yi" }
+
+const accusative = (name: string): string => SAID_ACCUSATIVE[name] ?? suffixed(name, vowel => HARMONY[vowel] ?? 'i')
 
 const dative = (name: string): string => suffixed(name, vowel => (BACK.includes(vowel) ? 'a' : 'e'))
 
@@ -32,13 +35,13 @@ const ofThem = (n: number): string => {
 // Where a courier hands its work, with the dative a brand name takes as it is said: ChatGPT'ye, Gemini'ye.
 const TO = { chatgpt: "ChatGPT'ye", gemini: "Gemini'ye" } as const
 
-const STATES = [['running', 'çalışıyor'], ['done', 'bitti'], ['failed', 'durdu']] as const
+const STATES = [['running', 'çalışıyor'], ['done', 'bitti'], ['failed', 'başarısız'], ['stopped', 'durduruldu']] as const
 
 // "1 yardımcı ajan çalışıyor", "3 yardımcı ajanın hepsi bitti", "3 yardımcı ajandan 1'i çalışıyor, 2'si bitti".
 const crewSay = (c: CrewCount): string => {
-  const parts = STATES.filter(([key]) => c[key] > 0)
+  const parts = STATES.filter(([key]) => (c[key] ?? 0) > 0)
   if (parts.length === 1) return c.total === 1 ? `1 yardımcı ajan ${parts[0]![1]}` : `${c.total} yardımcı ajanın hepsi ${parts[0]![1]}`
-  return `${c.total} yardımcı ajandan ${parts.map(([key, word]) => `${ofThem(c[key])} ${word}`).join(', ')}`
+  return `${c.total} yardımcı ajandan ${parts.map(([key, word]) => `${ofThem(c[key] ?? 0)} ${word}`).join(', ')}`
 }
 
 export const tr: Strings = {
@@ -55,7 +58,7 @@ export const tr: Strings = {
   moreAgents: n => `+${n} ajan daha`,
   empty: 'Bir görev ver, bir yengeç işe koyulsun: durumu, ilerlemesi ve maliyeti burada canlı görünür.',
   round: 'tur',
-  failed: 'hata',
+  failed: 'başarısız',
   aborted: 'durduruldu',
   tokensWord: 'token',
   isRunning: 'çalışıyor',
@@ -96,7 +99,7 @@ export const tr: Strings = {
   ago: span => `${span} önce`,
   now: 'şimdi',
   look: 'Bak',
-  failedNow: 'hata verdi',
+  failedNow: 'başarısız',
   newTask: 'Yeni görev',
   agentLabel: 'Ajan',
   taskLabel: 'Görev',
@@ -115,7 +118,7 @@ export const tr: Strings = {
   because: 'Neden',
   after: list => `${list} sonrası`,
   tools: n => `${n} adım`,
-  errors: n => `${n} hata`,
+  errors: n => `${n} başarısız`,
   crew: n => `${n} yardımcı ajan`,
   crewAtWork: n => `${n} ajan çalışıyor`,
   stripCost: 'maliyet',
@@ -148,7 +151,7 @@ export const tr: Strings = {
   stripUsed: n => `%${n} kullanıldı`,
   stripHelpers: n => `${n} yardımcı ajan çalışıyor`,
   stripPanel: 'modz paneli',
-  stripTeamPress: 'Ekip odası',
+  stripTeamPress: 'Ekip mesajları',
   stripDays: ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'],
   stripResting: { sleeping: 'uyuyor', working: 'çalışıyor', happy: 'keyifli', worried: 'tedirgin' },
   stripStep: (n, subject) => `${n}. adım: ${subject}`,

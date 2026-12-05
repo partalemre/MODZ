@@ -5,13 +5,13 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n === 1
 // The outside workers by the names people know them by.
 export const BRAND = { chatgpt: 'ChatGPT', gemini: 'Gemini' } as const
 
-const STATES = [['running', 'working'], ['done', 'done'], ['failed', 'stopped']] as const
+const STATES = [['running', 'working'], ['done', 'done'], ['failed', 'failed'], ['stopped', 'stopped']] as const
 
 // "1 helper agent working", "All 3 helper agents done", "Of 3 helper agents, 1 working, 2 done".
 const crewSay = (c: CrewCount): string => {
-  const parts = STATES.filter(([key]) => c[key] > 0)
+  const parts = STATES.filter(([key]) => (c[key] ?? 0) > 0)
   if (parts.length === 1) return c.total === 1 ? `1 helper agent ${parts[0]![1]}` : `All ${c.total} helper agents ${parts[0]![1]}`
-  return `Of ${c.total} helper agents, ${parts.map(([key, word]) => `${c[key]} ${word}`).join(', ')}`
+  return `Of ${c.total} helper agents, ${parts.map(([key, word]) => `${c[key] ?? 0} ${word}`).join(', ')}`
 }
 
 export const en: Strings = {
@@ -121,7 +121,7 @@ export const en: Strings = {
   stripUsed: n => `${n}% used`,
   stripHelpers: n => `${plural(n, 'helper agent', 'helper agents')} working`,
   stripPanel: 'modz panel',
-  stripTeamPress: 'Team room',
+  stripTeamPress: 'Team messages',
   stripDays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
   stripResting: { sleeping: 'asleep', working: 'working', happy: 'pleased', worried: 'uneasy' },
   stripStep: (n, subject) => `Step ${n}: ${subject}`,

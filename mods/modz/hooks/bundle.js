@@ -114,7 +114,7 @@ const PANES = {
     agents: { title: "Agents", hint: "Helper agents: who does what, and what they found" },
     files: { title: "Files", hint: "Files Claude read and changed" },
     plan: { title: "Plan", hint: "The plan: where we are, what comes next" },
-    transceiver: { title: "Team rooms", hint: "Chat rooms with your team (Transceiver)" },
+    transceiver: { title: "Team messages", hint: "Chat rooms with your team (Transceiver)" },
     tests: { title: "Tests", hint: "How the last test run went" },
     checkpoints: { title: "Restore points", hint: "Take back what a turn changed" },
     replay: { title: "Watch last turn", hint: "Step through what the last turn changed in your files" },
@@ -131,7 +131,7 @@ const PANES = {
     agents: { title: "Ajanlar", hint: "Yardımcı ajanlar: kim ne yapıyor, ne buldu" },
     files: { title: "Dosyalar", hint: "Claude'un okuduğu ve değiştirdiği dosyalar" },
     plan: { title: "Plan", hint: "Plan: nerede kaldık, sırada ne var" },
-    transceiver: { title: "Ekip odaları", hint: "Ekibinle sohbet odaları (Transceiver)" },
+    transceiver: { title: "Ekip mesajları", hint: "Ekibinle sohbet odaları (Transceiver)" },
     tests: { title: "Testler", hint: "Testlerin son sonucu" },
     checkpoints: { title: "Geri dönüş noktaları", hint: "Bir turun yaptıklarını geri al" },
     replay: { title: "Son turu izle", hint: "Son turun dosyalarda değiştirdiklerini adım adım göster" },
@@ -151,7 +151,7 @@ function paneWords(pane) {
 }
 const HUB = {
   en: {
-    sections: { work: "Work", safety: "Safety", meter: "Usage & settings", upkeep: "Upkeep" },
+    sections: { work: "Work", safety: "Safety", meter: "Meters & settings", upkeep: "Upkeep" },
     idleTitle: "All quiet",
     idleLine: "Agents, tests and plans show here when they move.",
     now: "Now",
@@ -191,7 +191,7 @@ const HUB = {
     helpInstall: "Not installed:"
   },
   tr: {
-    sections: { work: "Çalışma", safety: "Güvence", meter: "Kullanım ve ayarlar", upkeep: "Bakım" },
+    sections: { work: "Çalışma", safety: "Güvence", meter: "Ölçüm ve ayarlar", upkeep: "Bakım" },
     idleTitle: "Sakin",
     idleLine: "Ajan, test ya da plan hareketlenince burada görünür.",
     now: "Şu an",
@@ -578,7 +578,7 @@ const WEIGHT$1 = {
     none: "No unused add-ons: everything installed gets used.",
     noneShort: "everything gets used",
     unread: "Not measured yet.",
-    count: (n, tokens) => `${n} plugins and skills unused · ~${short$2(tokens, ".", "k")} tokens in every chat`
+    count: (n, tokens) => `${n} ${n === 1 ? "plugin or skill" : "plugins and skills"} unused · ~${short$2(tokens, ".", "k")} tokens in every chat`
   },
   tr: {
     lead: (days) => `${days} gündür kullanmadığın eklentiler ve beceriler. Claude her sohbette hepsinin tanıtımını okur.`,
@@ -5669,12 +5669,12 @@ const upper$2 = (text) => text.toLocaleUpperCase(current$3);
 
 const plural$4 = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const BRAND = { chatgpt: "ChatGPT", gemini: "Gemini" };
-const STATES$2 = [["running", "working"], ["done", "done"], ["failed", "stopped"]];
+const STATES$2 = [["running", "working"], ["done", "done"], ["failed", "failed"], ["stopped", "stopped"]];
 const crewSay$2 = (c) => {
-  const parts = STATES$2.filter(([key]) => c[key] > 0);
+  const parts = STATES$2.filter(([key]) => (c[key] ?? 0) > 0);
   if (parts.length === 1)
     return c.total === 1 ? `1 helper agent ${parts[0][1]}` : `All ${c.total} helper agents ${parts[0][1]}`;
-  return `Of ${c.total} helper agents, ${parts.map(([key, word]) => `${c[key]} ${word}`).join(", ")}`;
+  return `Of ${c.total} helper agents, ${parts.map(([key, word]) => `${c[key] ?? 0} ${word}`).join(", ")}`;
 };
 const en = {
   pane: "Agents",
@@ -5782,7 +5782,7 @@ const en = {
   stripUsed: (n) => `${n}% used`,
   stripHelpers: (n) => `${plural$4(n, "helper agent", "helper agents")} working`,
   stripPanel: "modz panel",
-  stripTeamPress: "Team room",
+  stripTeamPress: "Team messages",
   stripDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   stripResting: { sleeping: "asleep", working: "working", happy: "pleased", worried: "uneasy" },
   stripStep: (n, subject) => `Step ${n}: ${subject}`,
@@ -5860,12 +5860,12 @@ const en = {
   }
 };
 
-const STATES$1 = [["running", "работает", "работают"], ["done", "закончил", "закончили"], ["failed", "остановлен", "остановлены"]];
+const STATES$1 = [["running", "работает", "работают"], ["done", "закончил", "закончили"], ["failed", "не справился", "не справились"], ["stopped", "остановлен", "остановлены"]];
 const crewSay$1 = (c) => {
-  const parts = STATES$1.filter(([key]) => c[key] > 0);
+  const parts = STATES$1.filter(([key]) => (c[key] ?? 0) > 0);
   if (parts.length === 1)
     return c.total === 1 ? `1 агент-помощник ${parts[0][1]}` : `Все агенты-помощники (${c.total}) ${parts[0][2]}`;
-  return `Из ${c.total} агентов-помощников: ${parts.map(([key, one, many]) => `${c[key] === 1 ? one : many} ${c[key]}`).join(", ")}`;
+  return `Из ${c.total} агентов-помощников: ${parts.map(([key, one, many]) => `${c[key] === 1 ? one : many} ${c[key] ?? 0}`).join(", ")}`;
 };
 const ru = {
   ...en,
@@ -5882,7 +5882,7 @@ const ru = {
   moreAgents: (n) => `ещё агентов: ${n}`,
   empty: "Дай задачу, и краб возьмётся за дело: статус, прогресс и стоимость появятся здесь.",
   round: "раунд",
-  failed: "ошибка",
+  failed: "не справился",
   aborted: "остановлен",
   tokensWord: "токенов",
   isRunning: "работает",
@@ -5923,7 +5923,7 @@ const ru = {
   details: "Подробнее",
   now: "сейчас",
   look: "Открыть",
-  failedNow: "упал с ошибкой",
+  failedNow: "не справился",
   newTask: "Новая задача",
   agentLabel: "Агент",
   taskLabel: "Задача",
@@ -5942,7 +5942,7 @@ const ru = {
   because: "Зачем",
   after: (list) => `после ${list}`,
   tools: (n) => `шагов: ${n}`,
-  errors: (n) => `ошибок: ${n}`,
+  errors: (n) => `не справились: ${n}`,
   crew: (n) => `агентов-помощников: ${n}`,
   crewAtWork: (n) => `работают: ${n}`,
   stripCost: "стоимость",
@@ -5974,7 +5974,7 @@ const ru = {
   stripUsed: (n) => `использовано ${n}%`,
   stripHelpers: (n) => `помощников за работой: ${n}`,
   stripPanel: "панель modz",
-  stripTeamPress: "Комната команды",
+  stripTeamPress: "Сообщения команды",
   stripDays: ["вс", "пн", "вт", "ср", "чт", "пт", "сб"],
   stripResting: { sleeping: "спит", working: "работает", happy: "доволен", worried: "встревожен" },
   stripStep: (n, subject) => `Шаг ${n}: ${subject}`,
@@ -6034,7 +6034,7 @@ const ru = {
   },
   outside: {
     badges: { chatgpt: "ChatGPT", gemini: "Gemini" },
-    states: { starting: "запускается", running: "работает", done: "готово", failed: "не удалось" },
+    states: { starting: "запускается", running: "работает", done: "готово", failed: "не справился" },
     maybeWaiting: (app) => `возможно, ждёт вашего разрешения или выполняет одну долгую команду: загляните в окно ${app}`,
     left: (app) => `помощник Claude завершился; ${app} при последней проверке ещё работал`,
     mark: "вне Claude",
@@ -6060,7 +6060,8 @@ const suffixed = (name, pick) => {
   const buffer = VOWELS.includes(lower.at(-1) ?? "") ? "y" : "";
   return `${name}'${buffer}${pick(lastVowel(lower))}`;
 };
-const accusative = (name) => suffixed(name, (vowel) => HARMONY[vowel] ?? "i");
+const SAID_ACCUSATIVE = { ChatGPT: "ChatGPT'yi" };
+const accusative = (name) => SAID_ACCUSATIVE[name] ?? suffixed(name, (vowel) => HARMONY[vowel] ?? "i");
 const dative = (name) => suffixed(name, (vowel) => BACK.includes(vowel) ? "a" : "e");
 const ONES = ["", "i", "si", "ü", "ü", "i", "sı", "si", "i", "u"];
 const TENS = ["", "u", "si", "u", "ı", "si", "ı", "i", "i", "ı"];
@@ -6071,12 +6072,12 @@ const ofThem = (n) => {
   return `${n}'${suffix}`;
 };
 const TO = { chatgpt: "ChatGPT'ye", gemini: "Gemini'ye" };
-const STATES = [["running", "çalışıyor"], ["done", "bitti"], ["failed", "durdu"]];
+const STATES = [["running", "çalışıyor"], ["done", "bitti"], ["failed", "başarısız"], ["stopped", "durduruldu"]];
 const crewSay = (c) => {
-  const parts = STATES.filter(([key]) => c[key] > 0);
+  const parts = STATES.filter(([key]) => (c[key] ?? 0) > 0);
   if (parts.length === 1)
     return c.total === 1 ? `1 yardımcı ajan ${parts[0][1]}` : `${c.total} yardımcı ajanın hepsi ${parts[0][1]}`;
-  return `${c.total} yardımcı ajandan ${parts.map(([key, word]) => `${ofThem(c[key])} ${word}`).join(", ")}`;
+  return `${c.total} yardımcı ajandan ${parts.map(([key, word]) => `${ofThem(c[key] ?? 0)} ${word}`).join(", ")}`;
 };
 const tr = {
   pane: "Ajanlar",
@@ -6092,7 +6093,7 @@ const tr = {
   moreAgents: (n) => `+${n} ajan daha`,
   empty: "Bir görev ver, bir yengeç işe koyulsun: durumu, ilerlemesi ve maliyeti burada canlı görünür.",
   round: "tur",
-  failed: "hata",
+  failed: "başarısız",
   aborted: "durduruldu",
   tokensWord: "token",
   isRunning: "çalışıyor",
@@ -6133,7 +6134,7 @@ const tr = {
   ago: (span) => `${span} önce`,
   now: "şimdi",
   look: "Bak",
-  failedNow: "hata verdi",
+  failedNow: "başarısız",
   newTask: "Yeni görev",
   agentLabel: "Ajan",
   taskLabel: "Görev",
@@ -6152,7 +6153,7 @@ const tr = {
   because: "Neden",
   after: (list) => `${list} sonrası`,
   tools: (n) => `${n} adım`,
-  errors: (n) => `${n} hata`,
+  errors: (n) => `${n} başarısız`,
   crew: (n) => `${n} yardımcı ajan`,
   crewAtWork: (n) => `${n} ajan çalışıyor`,
   stripCost: "maliyet",
@@ -6184,7 +6185,7 @@ const tr = {
   stripUsed: (n) => `%${n} kullanıldı`,
   stripHelpers: (n) => `${n} yardımcı ajan çalışıyor`,
   stripPanel: "modz paneli",
-  stripTeamPress: "Ekip odası",
+  stripTeamPress: "Ekip mesajları",
   stripDays: ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"],
   stripResting: { sleeping: "uyuyor", working: "çalışıyor", happy: "keyifli", worried: "tedirgin" },
   stripStep: (n, subject) => `${n}. adım: ${subject}`,
@@ -6598,7 +6599,8 @@ const crewCountOf = (crew) => ({
   total: crew.length,
   running: crew.filter(isRunning).length,
   done: crew.filter((a) => a.status === "done").length,
-  failed: crew.filter((a) => a.status === "failed").length
+  failed: crew.filter((a) => a.status === "failed" && a.endReason !== "aborted").length,
+  stopped: crew.filter((a) => a.status === "failed" && a.endReason === "aborted").length
 });
 const spentOf = (d, crew) => {
   const s = t();

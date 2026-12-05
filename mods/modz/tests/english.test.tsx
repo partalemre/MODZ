@@ -36,14 +36,14 @@ const reporters = [
 const drawnText = async (ui: any): Promise<string> => JSON.stringify(await ui.drawn())
 
 for (const surface of ['terminal', 'desktop'] as const) {
-  test(`the hub reads Work / Safety / Usage & settings, with the upkeep folded until asked (${surface})`, { plugins: reporters }, async ($: any, on: any) => {
+  test(`the hub reads Work / Safety / Meters & settings, with the upkeep folded until asked (${surface})`, { plugins: reporters }, async ($: any, on: any) => {
     stubWorld(on, { env: ENGLISH })
     await $.session.start({ surface, isInteractive: true, cwd: '/work' })
     await $.command.run({ command: 'report', args: '' })
     const ui = await $.ui.mount({ ...PANE, surface })
     const text = await drawnText(ui)
 
-    for (const word of [/Work/, /Safety/, /Usage & settings/, /Upkeep/, /Agents/, /Restore points/, /Usage/, /Look/, /3 running/]) expect(text).toMatch(word)
+    for (const word of [/Work/, /Safety/, /Meters & settings/, /Upkeep/, /Agents/, /Restore points/, /Usage/, /Look/, /3 running/]) expect(text).toMatch(word)
     // The head no longer counts the mods that are on: it says nothing a person acts on.
     expect(text).not.toMatch(/mods on/)
     expect(await ui.find({ key: 'open-modz-mods' })).toBeUndefined()

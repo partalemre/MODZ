@@ -86,11 +86,12 @@ test('Turkish names take their case by vowel harmony', () => {
 test('the head says the crew once, each count with its Turkish suffix', () => {
   const s = ALL_STRINGS.tr
   const of = (running: number, done: number, failed: number) => s.crewSay({ total: running + done + failed, running, done, failed })
-  expect(of(1, 1, 1)).toBe("3 yardımcı ajandan 1'i çalışıyor, 1'i bitti, 1'i durdu")
+  expect(of(1, 1, 1)).toBe("3 yardımcı ajandan 1'i çalışıyor, 1'i bitti, 1'i başarısız")
   expect(of(2, 3, 0)).toBe("5 yardımcı ajandan 2'si çalışıyor, 3'ü bitti")
   expect(of(6, 10, 0)).toBe("16 yardımcı ajandan 6'sı çalışıyor, 10'u bitti")
   expect(of(1, 0, 0)).toBe('1 yardımcı ajan çalışıyor')
   expect(of(0, 3, 0)).toBe('3 yardımcı ajanın hepsi bitti')
-  expect(ALL_STRINGS.en.crewSay({ total: 3, running: 1, done: 1, failed: 1 })).toBe('Of 3 helper agents, 1 working, 1 done, 1 stopped')
+  expect(ALL_STRINGS.en.crewSay({ total: 3, running: 1, done: 1, failed: 1 })).toBe('Of 3 helper agents, 1 working, 1 done, 1 failed')
+  expect(ALL_STRINGS.en.crewSay({ total: 3, running: 1, done: 1, failed: 0, stopped: 1 })).toBe('Of 3 helper agents, 1 working, 1 done, 1 stopped')
   expect(ALL_STRINGS.en.crewSay({ total: 3, running: 0, done: 3, failed: 0 })).toBe('All 3 helper agents done')
 })

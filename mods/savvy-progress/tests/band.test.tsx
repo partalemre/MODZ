@@ -35,7 +35,7 @@ for (const surface of SURFACES) {
     await finish($, 'a2')
     await finish($, 'a3', 'error')
     const ui = await mount($)
-    await shows(ui, 'Bitti · 1 hata')
+    await shows(ui, 'Bitti · 1 başarısız')
     if (surface === 'terminal') await shows(ui, '%100')
   })
 

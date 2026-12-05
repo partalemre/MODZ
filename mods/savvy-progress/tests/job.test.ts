@@ -45,7 +45,7 @@ test('an agent own task list is a basis for credit too', () => {
 test('all ended: Bitti %100, failures named', () => {
   expect(view([run('a', { status: 'done' })])?.label).toBe('Bitti')
   const v = view([run('a', { status: 'done' }), run('b', { status: 'failed' })])
-  expect(v?.label).toBe('Bitti · 1 hata')
+  expect(v?.label).toBe('Bitti · 1 başarısız')
   expect(percentText(v!)).toBe('%100')
   expect(v?.failed).toBe(1)
 })

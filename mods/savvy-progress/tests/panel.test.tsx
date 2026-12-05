@@ -139,6 +139,6 @@ for (const surface of SURFACES) {
     const ui = await mount($)
     expect(await words(ui)).not.toContain('hata verdi')
     await finish($, 'a2', 'error')
-    expect(await words(ui)).toContain('Mako hata verdi')
+    expect(await words(ui)).toContain('Mako başarısız')
   })
 }

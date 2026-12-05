@@ -77,7 +77,8 @@ for (const surface of SURFACES) {
     expect(seen).toContain('Design the graphics')
     expect(seen).toContain('süre 1:01')
     expect(await hasText(ui, 'durduruldu')).toBe(true)
-    expect(await hasText(ui, "3 yardımcı ajandan 1'i çalışıyor, 1'i bitti, 1'i durdu")).toBe(true)
+    // Stopped by the person, so "durduruldu", never counted as a failure.
+    expect(await hasText(ui, "3 yardımcı ajandan 1'i çalışıyor, 1'i bitti, 1'i durduruldu")).toBe(true)
   })
 
   test(`${surface}: planned tasks wait under Planlı with their dependencies`, async ($, on) => {

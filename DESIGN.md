@@ -35,7 +35,9 @@ v3 (2026-10-29) v2'nin şablon görünümünü söktü: renkli ikon kutuları, b
    (önerilen yol). Gerçek alternatifler ve bir satırın tek eylemi `secondary`'dir (gri hap): boş etiketli kaplamalar
    kalktığından beri (§0.5) masaüstünde basılacak yeri kutusuyla gösteren düğme budur; kit'in basılabilir satırı
    (`kit/press.tsx` `ActionRow`) ve düğme sırası (`kit/ui-buttons.ts`, belirtilmezse `secondary`) bunu kullanır.
-   Düşük ağırlıklı işler (Düzenle, Yenile, Daha fazla, Şimdi değil, Kapat) `plain dimColor`. Bir seçenek listesinde
+   Satırın adının kendisi basıldığında (proje adı, sohbet başlığı, dosya adı: §0.5) o ad `plain` bir düğmedir; bir
+   fiil (Geri al, Kaydet, Sil, Durdur) ise satırın eylemidir ve `secondary`'dir. Düşük ağırlıklı işler (Düzenle,
+   Yenile, Kopyala, Daha fazla, Şimdi değil, Kapat, "‹ modz") `plain dimColor`. Bir seçenek listesinde
    seçenekler `plain`'dir: seçili olan tam güçte + ✓, ötekiler `dimColor` (seçili olanı `primary`, ötekileri
    `secondary` yapmak bu kuralın dışında kalır). Satır içi her eylem için düğme yığılmaz: bir satırda tek düğme.
 6b. **Düğmenin kutusu çizimle örtüşür.** Masaüstü düğmenin hover'ı uygulamanın kendi yuvarlak kutusudur, ~28 px

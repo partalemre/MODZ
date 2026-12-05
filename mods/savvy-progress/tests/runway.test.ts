@@ -1,7 +1,7 @@
 import { expect } from 'claude-code/testing'
 
 import { runwayOf } from '../hooks/runway'
-import { fitRow } from '../hooks/strip'
+import { fitRow, withPace } from '../hooks/strip'
 import { test } from './fixtures'
 
 const HOUR = 3_600_000
@@ -42,4 +42,10 @@ test('strip: the wordmark beside the way to the panel gives way before any fact 
   const tight = fitRow(slots, narrowest)
   expect(tight[0]?.chip.note).toBe('last turn')
   expect(tight.find(one => one.chip.id === 'modz')?.isMarked).toBeUndefined()
+})
+
+test('strip: a measured run-out moment counts only before the allowance resets', () => {
+  const run = { kind: 'five_hour', percent: 60, resetsAt: 1000, endsAt: null }
+  expect(withPace([run], { window: 'five_hour', fullAt: 900 })[0]?.endsAt).toBe(900)
+  expect(withPace([run], { window: 'five_hour', fullAt: 1100 })[0]?.endsAt).toBe(null)
 })

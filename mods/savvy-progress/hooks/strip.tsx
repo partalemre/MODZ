@@ -85,8 +85,8 @@ const stepsFrom = (value: unknown): Step[] =>
       })
     : []
 
-// Where the Usage mod has measured the window's recent pace, its end moment replaces the average-pace one.
-const withPace = (limits: Runway[], pace: unknown): Runway[] => {
+/** Where the Usage mod has measured the window's recent pace, its end moment replaces the average-pace one. */
+export const withPace = (limits: Runway[], pace: unknown): Runway[] => {
   const told = pace as { window?: unknown; fullAt?: unknown } | null | undefined
   if (typeof told?.window !== 'string' || (told.fullAt !== null && typeof told.fullAt !== 'number')) return limits
 

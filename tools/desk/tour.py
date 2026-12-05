@@ -255,6 +255,9 @@ def main(repo, only):
         # A mod that writes its hub row from the first message's hook has written it once one has gone by.
         engine.say('/modz')
         time.sleep(OPEN_WAIT_S / 2)
+        # The hub's own upkeep rows wait in a folded section: opened once, it stays open for the tour.
+        if 'fold-upkeep' in dict(walk(desk.render(HUB), 'Button')):
+            tour.press('fold-upkeep', desk.render(HUB), HUB, 'hub')
         rows = [key for key, _ in walk(desk.render(HUB), 'Button') if key.startswith('open-') and key != 'open-focus' and key not in SKIP_ROWS]
         print('rows:', ', '.join(row.removeprefix('open-') for row in rows))
         for row in rows:

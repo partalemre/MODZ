@@ -172,7 +172,9 @@ Motorun doğrulayıcısının koyduğu, türlerde yazmayan kurallar (2.1.295–2
   akışını bozmayan varsayılan.
 
 ## 9. MODZ ana paneli ve mod veri yolu
-Oturum açılınca sağda **tek** panel açık gelir: `modz` modunun "MODZ" paneli. Her özellik oradan bir tıkla açılır.
+Sağda **tek** panel vardır: `modz` modunun paneli. Açılışta kapalı gelir (`openOnStart` ile açık); alt bilgideki
+"modz paneli" düğmesi ya da `/modz` açar. Her özellik oradan bir tıkla açılır; Plan, Ajanlar, Dosyalar, Testler,
+Geri dönüş noktaları ve Kullanım sayfalarını hub kendi panelinde çizer (`pages/`), öteki modlar kendi panelini açar.
 Modlar birbirini doğrudan çağırmaz; `$.state` yazımları ve `state.set` kancalarıyla konuşur:
 
 - **Aç isteği:** ana panel `{ plugin: 'modz', key: 'open' }` değerine `{ pane, at }` yazar. Paneli olan mod
@@ -197,7 +199,7 @@ Modlar birbirini doğrudan çağırmaz; `$.state` yazımları ve `state.set` kan
 - **Özet kartı:** her mod kendi `{ plugin: '<mod>', key: 'hub' }` değerine `HubCard` yazar; ana panel
   `on('state.set', { key: 'hub' }, …)` ile hepsini toplar. Yalnızca gösterilen metin değişince yazılır.
 - **Canlı satırlar (`live`):** kartın isteğe bağlı alanı; modun o an çalışan işini hub'ın kendi yüzüne koyar, panel
-  değiştirmeye gerek kalmaz. `lines` en fazla 4 satırdır (`label` ≤60: ajanın görevi, planın şimdiki adımı; `value` ≤16:
+  değiştirmeye gerek kalmaz. `lines` en fazla 4 satırdır (`label` ≤200, hub sarar: ajanın görevi, planın şimdiki adımı; `value` ≤16:
   ölçülmüş kısa bir gerçek, "$0,12"), `more` satırlara sığmayanların sayısıdır ("+2 tane daha"). Süre **yazılmaz**:
   mod `since` (başlangıç, ms) verir, geçen süreyi hub çizerken hesaplar. Böylece işleyen saat modda tek bir `$.state`
   yazımına mal olmaz; kart yine yalnızca gösterdiği metin değişince yazılır (ajan başladı/bitti, maliyet kuruş
@@ -206,11 +208,21 @@ Modlar birbirini doğrudan çağırmaz; `$.state` yazımları ve `state.set` kan
 - **Panelsiz mod (`isBandOnly`):** paneli olmayan, tuttuğunu istem alanındaki kendi kartında ya da sorusunda soran mod (Blast Radius,
   Secret Guard) kartına `isBandOnly: true` koyar. Satırı yalnızca `detail` bir şey söylerken çizilir (`warn` ile "Şu an"a
   çıkar); basış panel istemez, sorunun istem alanında beklediğini söyler. İş bitince mod `detail: ''` yazar ve satır kalkar.
-- **"Şu an" alanı:** hub'ın başında, bölümlerin üstünde (`now.ts`). Sıra: `bad` kartlar, `warn` kartlar (tutulan ya
-  da başarısız olan en üstte), `live` taşıyan kartlar, en sonda kullanım (`usage` paneli, hud-pro'nun kartı). Her biri
-  modun kendi satırıdır, bölümünden yukarı **taşınmış** (aynı anahtarlar: `row-<pane>`, `open-<pane>`), altında canlı
-  satırları. Taşınan satır bölümünde bir daha çizilmez; satırı kalmayan bölümün başlığı da çizilmez. Her satıra basış
-  modun panelini ayrıntı için açar. Alan boşken çizilmez; düzenleme sırasında da çizilmez. Süre metni
+- **Hub'ın görünüşü (masaüstü, `hub-desk.tsx`):** her söz `Text`'tir, sütuna göre sarar; resim yalnızca küçük `modz`
+  işareti ve her satırın piksel ikonu (`hub-draw.ts`, renk = durum: kil çalışıyor, amber bekliyor, kırmızı hata). Bir
+  satır: ikon, adı taşıyan `plain` bir Button (`open-<pane>`, etiketi satırın başlığı, hiçbir çizimde değişmez;
+  satır kutusu `row-<pane>` anahtarlı, üstüne gelince ad kil rengine döner), altında soluk açıklama (`hint`), altında
+  modun değeri bütün olarak (`bad` kırmızı, `warn` amber). Başlıkta mod sayısı yok; yalnız katalog okunamadıysa ya
+  da yeni sürüm varsa bir söz. Bölümler: Çalışma (Plan, Ajanlar, Dosyalar, Son turu izle, Ekip odaları), Güvence,
+  Kullanım ve ayarlar, en sonda **Bakım** (Modlar, Araç bağlantıları, Kullanılmayan eklentiler, Güncellemeler):
+  katlı gelir, başlığı kendi düğmesidir (`fold-upkeep`, etiketi hep "Bakım"; açık/kapalı yanındaki `Text`'te).
+- **"Şu an" alanı:** hub'ın başında, bölümlerin üstünde (`now.ts`); "Şu an ne oluyor?" sorusunu yanıtlar. Sıra:
+  planın şimdiki adımı (plan-steps'in `live` satırı), çalışan ajanlar, `live` taşıyan öteki kartlar; ardından kendi
+  başlığı altında **Seni bekleyenler**: `bad`, sonra `warn` kartlar (başarısız test, izin bekleyen komut). Kullanım
+  kendi bölümünde kalır. Her biri modun kendi satırıdır, bölümünden yukarı **taşınmış** (aynı anahtarlar), altında
+  değeri ve canlı satırları düz yazı olarak ("görev · 12 dk · $0,84"). Taşınan satır bölümünde bir daha çizilmez;
+  satırı kalmayan bölümün başlığı da çizilmez. Hiçbir şey çalışmıyorken tek soluk cümle "Sakin. …" der; düzenleme
+  sırasında alan çizilmez. Süre metni
   bir dakikanın altında 10 sn'lik adımlarla söylenir ve hub yalnızca `since` taşıyan bir kart varken kendi 10 sn'lik
   vuruşuyla yeniden çizilir (`cards.ts`; yazım yok). Hiçbir şey çalışmıyorken vuruş da yoktur.
 - **Başka panelde ağırlanan mod:** hud-pro çalışırken `{ plugin: 'hud-pro', key: 'host' }` değerine `true` yazar;
@@ -228,8 +240,8 @@ Modlar birbirini doğrudan çağırmaz; `$.state` yazımları ve `state.set` kan
   `{ plugin: '<mod>', key: 'home' }` değerine `{ at }` yazar; hub `state.set { key: 'home' }` ile duyar ve kendini
   `focus: true` ile açar, kapanmışsa yeniden, ve sahneyi `modz` yazar: mod paneli kapanır, hub aynı yerde belirir.
 - **Alt bilgi düğmesi (masaüstü):** prompt altındaki soluk mod etiketleri (`SessionMode`) `modz` tarafından çizilir:
-  motorun `modes` etiketleri aynı sırada ve ` & ` ile kalır, sağlarına `plain` + `dimColor` bir "MODZ" düğmesi
-  (`modz-toggle`) gelir. Uygulamanın "Show session rail" düğmesi gibi çalışır: hub ya da katalog gösterilen panelse
+  motorun `modes` etiketleri aynı sırada ve ` & ` ile kalır, sağlarına `plain` + `dimColor` bir "modz paneli" düğmesi
+  (`modz-toggle`; etiketi her dilde tek, panelin açık/kapalı olmasıyla değişmez) gelir. Uygulamanın "Show session rail" düğmesi gibi çalışır: hub ya da katalog gösterilen panelse
   ikisini de kapatır; değilse hub'ı sahneye `focus` istemeden açar (klavye prompt'ta kalır). Terminalde alt bilgi
   motorundur; orada `/modz` var. Masaüstü motoru bu yüzeyde Box/Text/Button kabul eder (`bin/modz desk`).
 - **Kişiye göre düzen:** hub'da "Düzenle" satırları yukarı taşır ya da gizler; gizlenenler "Gizli" bölümünde
@@ -316,5 +328,8 @@ MODZ'un amacı: ajanın ne yaptığını, hiç kod yazmamış biri de net anlas�
    cümle üç yerde tekrarlanıyordu ve her adımda çıktı harcıyordu). İki çıktıyı ayırmak için ekrana basılan satır (`echo ---`) adım sayılmaz.
    **Dosyalar açılır:** bir adımın adını andığı dosya, dosyayı açan bağlantıdır. Masaüstüne dosya bağlantısı yalnızca
    `Markdown` içinde gider (`Link` orada düz yazı çizilir), bu yüzden dosyalı satır tek satırlık markdown yazılır.
-5. **Kısa kalır.** Sade olmak uzun olmak değildir; Svg'de ölçülen yuvalara sığar (§3). Sığmıyorsa cümle kısalır, yuva büyümez.
+5. **Kısa kalır, ama kesilmez.** Sade olmak uzun olmak değildir. Kişinin okuduğu her cümle masaüstünde `Text`'tir ve
+   sütuna göre alt satıra kayar; "…" ile kesilmez, seçilip kopyalanabilir. Svg yalnızca küçük resim içindir (ikon,
+   yengeç, ölçer). Kesmek yalnız terminalde serbesttir. Her sayı bir kez ve etiketiyle söylenir ("1 ajan çalışıyor · 2
+   bitti", "5 saatlik hak %44 kullanıldı").
 6. **Komut ve ayar adları değişmez.** `/hud`, `MODZ_LANG`, seçenek anahtarları oldukları gibi kalır; açıklamaları sadeleşir.

@@ -39,7 +39,9 @@ function value(frag) { sub(/^"[^"]*":"?/, "", frag); sub(/"$/, "", frag); return
 function hour(line) { return substr(value(grab("\"timestamp\":\"[^\"]*\"", line)), 1, 13) }
 function isStop(line) { return index(line, "\"text\":\"[Request interrupted by user") || index(line, "\"content\":\"[Request interrupted by user") }
 function isRight(line) { return index(line, "absolutely right") || index(line, "You\047re right") || index(line, "akl\304\261s\304\261n") }
-BEGIN { FS = "\n"; while ((getline path < "-") > 0) ARGV[ARGC++] = path }
+function inYear(h) { return h >= B[1] && h < B[13] }
+function monthOf(h,  i) { for (i = 12; i > 1; i--) if (h >= B[i]) break; return YEAR "-" sprintf("%02d", i) }
+BEGIN { FS = "\n"; split(BOUNDS, B, ","); while ((getline path < "-") > 0) ARGV[ARGC++] = path }
 FNR == 1 { inAgent = FILENAME ~ /\/subagents\// }
 FILENAME ~ /\.meta\.json$/ {
   key = FILENAME; sub(/\.meta\.json$/, ".jsonl", key)
@@ -55,19 +57,19 @@ index($0, "\"type\":\"cost-state\"") {
   next
 }
 index($0, "\"type\":\"user\"") {
-  h = hour($0); if (substr(h, 1, 4) != YEAR) next
-  if (inAgent) { if (!(FILENAME in runMonth)) runMonth[FILENAME] = substr(h, 1, 7); next }
+  h = hour($0); if (!inYear(h)) next
+  if (inAgent) { if (!(FILENAME in runMonth)) runMonth[FILENAME] = monthOf(h); next }
   if (index($0, "\"isSidechain\":true") || index($0, "\"isMeta\":true")) next
   id = value(grab("\"uuid\":\"[^\"]*\"", $0)); if (id != "" && seen[id]++) next
   if (isStop($0)) { stops++; next }
   if (index($0, "\"toolUseResult\"") || index($0, "\"tool_result\"") || index($0, "\"promptSource\":\"system\"")) next
   if (index($0, "\"origin\":{\"kind\":\"") && !index($0, "\"origin\":{\"kind\":\"human\"")) next
   prompts[h]++; promptsOf[FILENAME]++
-  c = value(grab("\"cwd\":\"[^\"]*\"", $0)); if (c != "") { sub(/\/\.claude\/worktrees\/.*/, "", c); place[c]++; monthPlace[substr(h, 1, 7) SUBSEP c]++ }
+  c = value(grab("\"cwd\":\"[^\"]*\"", $0)); if (c != "") { sub(/\/\.claude\/worktrees\/.*/, "", c); place[c]++; monthPlace[monthOf(h) SUBSEP c]++ }
   next
 }
 index($0, "\"type\":\"assistant\"") {
-  h = hour($0); if (substr(h, 1, 4) != YEAR) next
+  h = hour($0); if (!inYear(h)) next
   isActive[FILENAME] = 1
   id = value(grab("\"id\":\"msg_[A-Za-z0-9]+\"", $0))
   if (id != "" && !seen[id]++) { replies[h]++; m = value(grab("\"model\":\"claude-[^\"]*\"", $0)); if (m != "") models[m]++; k = value(grab("\"output_tokens\":[0-9]+", $0)) + 0; out += k; if (inAgent) workTokens[FILENAME] += k }
@@ -104,6 +106,16 @@ END {
   for (f in files) if (files[f] > 1) print "F\t" f "\t" files[f]
 }
 `
+
+const MONTHS = 12
+const utcHour = (ms: number): string => new Date(ms).toISOString().slice(0, 13)
+
+// The UTC hours at which each local month of the year begins, and the next year: awk cuts the year and its months
+// where the person's own calendar does, so late 31 December in Istanbul is not counted in the next year.
+// shortcut: a zone off the whole hour (India, +5:30) shifts its edge by half an hour; minutes would need awk to read them.
+export function yearBounds(year: number): string[] {
+  return Array.from({ length: MONTHS + 1 }, (_, month) => utcHour(new Date(year, month, 1).getTime()))
+}
 
 // A project's sessions touched since the year began, and their subagents' transcripts.
 async function projectFiles(list: ListDir, dir: string, sinceMs: number): Promise<string[]> {

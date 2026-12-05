@@ -15,7 +15,7 @@ import { copyImage, sharedLine, shareOnX } from './share'
 import type { ShareIo } from './share'
 import { pagePic, pageWidth, slidesFor } from './story'
 import { panelWords } from './story-words'
-import { AWK, parseOutput, rootOf, transcriptPaths } from './scan'
+import { AWK, parseOutput, rootOf, transcriptPaths, yearBounds } from './scan'
 import { dayKey, isWrapped, wrappedOf } from './stats'
 import { words } from './words'
 import type { Film, Shared, Wrapped, WrappedView } from '../types'
@@ -50,9 +50,9 @@ async function writeHub($: EngineInterface, wrapped: Wrapped | null): Promise<vo
 async function scanYear($: EngineInterface, year: number): Promise<Wrapped | null> {
   const root = await read($, rootAtom)
   if (root === '') throw new Error(words().noRoot)
-  const paths = await transcriptPaths(dir => $.fs.list(dir), root, Date.UTC(year, 0, 1))
+  const paths = await transcriptPaths(dir => $.fs.list(dir), root, new Date(year, 0, 1).getTime())
   // shortcut: needs awk on PATH, so Windows without Git Bash lands in the failed state; a JS reader would need streaming file reads.
-  const ran = await $.process.run(['awk', '-v', `YEAR=${year}`, AWK], { stdin: paths.join('\n'), timeoutMs: SCAN_TIMEOUT_MS })
+  const ran = await $.process.run(['awk', '-v', `YEAR=${year}`, '-v', `BOUNDS=${yearBounds(year).join(',')}`, AWK], { stdin: paths.join('\n'), timeoutMs: SCAN_TIMEOUT_MS })
   if (ran.exitCode !== 0) throw new Error(ran.stderr.trim().slice(0, 200) || `awk ended with ${ran.exitCode}`)
 
   const raw = parseOutput(ran.stdout)
@@ -203,9 +203,10 @@ function shareTree($: EngineInterface, ui: Table, view: ReadyView) {
         <Button key="share-x" label={p.shareX} variant="secondary" onPress={note(s => shareOnX(shareIo($), s))} />
         <Button key="film" label={t.filmMake} variant="secondary" onPress={() => startFilm($, spec)} />
       </Box>
-      <Box flexDirection="row" columnGap={1} flexWrap="wrap">
-        <Button key="names" label={spec.isNamed ? t.hideNames : t.showNames} plain dimColor onPress={() => update($, namedAtom, is => !is)} />
+      <Box flexDirection="row" columnGap={1} flexWrap="wrap" alignItems="center">
         <Button key="again" label={t.readAgain} plain dimColor onPress={() => rereadYear($, spec.wrapped.year)} />
+        <Button key="names" label={t.names} plain dimColor onPress={() => update($, namedAtom, is => !is)} />
+        <Text dimColor>{spec.isNamed ? t.namesOn : t.namesOff}</Text>
       </Box>
       <Text dimColor>{spec.isNamed ? p.namesShown : p.namesHidden}</Text>
       {shared !== null && <Text dimColor>{sharedLine(shared)}</Text>}
@@ -264,9 +265,12 @@ export const register: Register = on => {
   on('command.run', { command: 'wrapped' }, async ($, e) => {
     const asked = e.args.trim()
     if (asked !== '' && !YEAR.test(asked)) return { text: words().badYear }
-    await openPane($, asked === '' ? yearOf(await $.clock.now()) : Number(asked))
+    const year = asked === '' ? yearOf(await $.clock.now()) : Number(asked)
+    const current = await read($, viewAtom)
+    await openPane($, year)
 
-    return { text: words().opened }
+    // One reading at a time: the pane shows the one under way, and the person learns why theirs did not start.
+    return { text: current.status === 'reading' && current.year !== year ? words().busy(current.year) : words().opened }
   })
 
   // The hub's row asks for this pane; another pane taking the hub's one panel closes it.

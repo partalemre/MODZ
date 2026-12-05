@@ -3,6 +3,7 @@ import { clip, norm, toolDetail, toolName, toolTarget } from './format'
 import { plainLang } from './i18n'
 import { nextLook } from './identity'
 import { plainCall, purposeOf } from './kit/plain'
+import { settled, tradeOfCall, tradeOfTask } from './trade'
 import { workKindOf } from './work-kind'
 import { outsideEnded, outsideOf } from './outside'
 import { costOf, tokensOf, windowOf } from './pricing'
@@ -74,6 +75,8 @@ export function addRun(list: AgentRun[], spawn: Spawn): AgentRun[] {
     brief: spawn.brief?.trim() ? clip(spawn.brief.trim(), BRIEF_MAX) : undefined,
     isAsked: spawn.isAsked,
     planStep: spawn.planStep,
+    // A helper is dressed once, for the task it was handed.
+    trade: tradeOfTask({ type: spawn.type, description, brief: spawn.brief }),
     status: 'running',
     startedAt: spawn.at,
     contextTokens: 0,
@@ -137,17 +140,25 @@ export const endRun = (a: AgentRun, facts: EndFacts): AgentRun => {
   }
 }
 
-// What the agent is doing now and how many tool calls it made.
-export const toolActivity = (a: AgentRun, call: Record<string, unknown>): AgentRun => ({
-  ...a,
-  toolCount: (a.toolCount || 0) + 1,
-  lastTool: toolName(String(call.tool ?? '')),
-  lastKind: workKindOf(String(call.tool ?? ''), call),
-  lastTarget: toolTarget(call) || undefined,
-  lastDetail: toolDetail(call) || undefined,
-  // The agent's own words for the call lead; the rule-made sentence stands in when it wrote none.
-  lastPlain: purposeOf(call) || plainCall(String(call.tool ?? ''), call, plainLang()),
-})
+// What the agent is doing now and how many tool calls it made. The main loop was handed no one task, so its job,
+// and with it its costume, follows its calls.
+export const toolActivity = (a: AgentRun, call: Record<string, unknown>): AgentRun => {
+  const tool = String(call.tool ?? '')
+  const dressed = a.isMain === true ? settled(a, tradeOfCall(tool, call)) : a
+
+  return {
+    ...a,
+    toolCount: (a.toolCount || 0) + 1,
+    lastTool: toolName(tool),
+    lastKind: workKindOf(tool, call),
+    trade: dressed.trade,
+    tradeTrail: dressed.tradeTrail,
+    lastTarget: toolTarget(call) || undefined,
+    lastDetail: toolDetail(call) || undefined,
+    // The agent's own words for the call lead; the rule-made sentence stands in when it wrote none.
+    lastPlain: purposeOf(call) || plainCall(tool, call, plainLang()),
+  }
+}
 
 export const ownTasks = (a: AgentRun, call: Record<string, unknown>, result: unknown): AgentRun => ({
   ...a,

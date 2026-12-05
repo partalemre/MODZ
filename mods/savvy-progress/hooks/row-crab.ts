@@ -1,14 +1,14 @@
 import type { AgentRun, ToolEvent, WorkKind } from '../types'
 import { isRunning } from './agents'
 import { crab } from './crabs'
-import { plainLang, t } from './i18n'
+import { plainLang, t, tradeWord } from './i18n'
 import { lookOf } from './identity'
 import { doneOf } from './kit/plain'
 import { ROW_CSS, thoughtOf } from './row-acts'
 import { SCENE_CSS } from './strip-motion'
 import { bubble } from './strip-scene'
 import { paneSvg } from './theme'
-import { costumeOf } from './tiers'
+import { dressOf } from './tiers'
 
 // A helper agent on its own row of the conversation, under the call that set it to work. One card per agent, in
 // three parts a person reads as text (transcript.tsx draws them as Text, so they wrap and can be copied): what it
@@ -114,7 +114,7 @@ type Stand = { thought: string; kind?: WorkKind; arrival: string }
 // inside at two turns, so the crab comes to rest after showing what it does.
 function crabAt(run: AgentRun, stand: Stand): string {
   const isWalking = stand.kind === 'edit' || stand.kind === 'run' || stand.kind === 'test' || stand.kind === 'save'
-  const body = crab(0, -GRID.feet, { costume: costumeOf(run), look: lookOf(run), isWalking })
+  const body = crab(0, -GRID.feet, { ...dressOf(run), look: lookOf(run), isWalking })
   const thought = stand.thought === '' ? '' : `<g transform="translate(0,${THOUGHT_DROP})">${bubble(stand.thought)}</g>`
   const who = `<g class="lift"><g class="wig"><g class="${isWalking || stand.kind === undefined ? '' : 'br'}">${body}</g></g>${thought}</g>`
   const moving = `<g class="once${stand.kind === undefined ? '' : ` mv-${stand.kind}`}">${who}</g>`
@@ -134,7 +134,7 @@ export function crabPic(run: AgentRun): CrabPic {
   const body = `<g class="who"><rect width="${CRAB.w}" height="${CRAB.h}" fill="transparent"/>${crabAt(run, stand)}</g>`
   const said = isAtWork ? t().rowDoing[kind] : run.status === 'failed' ? t().rowEnded.failed : t().rowEnded.done
 
-  return { source: paneSvg(CRAB.w, CRAB.h, SCENE_CSS + ROW_CSS + body), alt: `${lookOf(run).name} · ${said}`, width: CRAB.w, height: CRAB.h }
+  return { source: paneSvg(CRAB.w, CRAB.h, SCENE_CSS + ROW_CSS + body), alt: [lookOf(run).name, tradeWord(run), said].filter(Boolean).join(' · '), width: CRAB.w, height: CRAB.h }
 }
 
 /** An agent's card. `isTaskSaid`: the row above is the call that started it, which already says its task. */

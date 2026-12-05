@@ -1,5 +1,6 @@
 // English by default. The plugin's `language` option wins, then MODZ_LANG (the MODZ-wide switch), then
 // Claude Code's `language` setting, then the locale; register.tsx walks that order at session.start.
+import type { Trade } from '../types'
 import { setLang as setKitLang } from './lang'
 import { en } from './lang-en'
 import { ru } from './lang-ru'
@@ -16,6 +17,9 @@ let lang: Lang = 'en'
 export const t = (): Strings => STRINGS[lang]
 
 export const currentLang = (): Lang => lang
+
+/** The job an agent is dressed for, in words; empty while it has none. */
+export const tradeWord = (a: { trade?: Trade }): string => (a.trade === undefined ? '' : t().trades[a.trade])
 
 // The kit's language follows, so its `upper` capitalises the way the words are written.
 export const setLang = (next: Lang): void => {

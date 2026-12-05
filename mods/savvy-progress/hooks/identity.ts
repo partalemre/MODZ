@@ -2,7 +2,7 @@ import type { AgentRun } from '../types'
 import { t } from './i18n'
 
 // Each agent gets a look of its own: a shell colour, a pair of eyes and a name, handed out in order
-// of arrival so agents working side by side never wear the same one. The costume still says the tier.
+// of arrival so agents working side by side never wear the same one. The costume says the job (tiers.ts `dressOf`).
 
 export type Eyes = 'dot' | 'tall' | 'wide' | 'wink'
 

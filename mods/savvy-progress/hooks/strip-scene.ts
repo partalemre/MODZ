@@ -12,7 +12,7 @@ import { SCENE_CSS, walkInCss } from './strip-motion'
 import type { Talk } from './strip-team'
 import type { Sky } from './sun'
 import { FONT, paneSvg } from './theme'
-import { costumeOf } from './tiers'
+import { dressOf } from './tiers'
 
 // The strip's scene: a small world (strip-land.ts) with the plan as a path of stones in its ground, the session's
 // crab standing at the step under way. Helper agents stand on their own rows of the conversation (row-crab.ts). Nothing dashes about: the crab works
@@ -133,7 +133,7 @@ function leadOf(spec: SceneSpec, isWalkingIn: boolean): Lead {
     return { body, extra: RESTING[spec.mood], title: `${t().mainName} · ${t().stripResting[spec.mood]}`, breath: spec.mood === 'sleeping' ? 'sl' : 'br' }
   }
   const kind = kindOf(main.lastTool ?? '')
-  const body = crab(0, -GRID.feet * LEAD_SCALE, { costume: costumeOf(main), look: lookOf(main), isWalking: IS_BUSY[kind] || isWalkingIn, scale: LEAD_SCALE })
+  const body = crab(0, -GRID.feet * LEAD_SCALE, { ...dressOf(main), look: lookOf(main), isWalking: IS_BUSY[kind] || isWalkingIn, scale: LEAD_SCALE })
 
   return { body, extra: bubble(THOUGHT[kind]), title: `${t().mainName} · ${main.lastPlain || t().stripDoing[kind]}`, breath: IS_BUSY[kind] ? '' : 'br' }
 }

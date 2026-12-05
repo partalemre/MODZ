@@ -140,7 +140,7 @@ test('desktop: the row rests on spacing, its press is plain, and its only drawin
     expect(row?.props?.borderStyle).toBeUndefined()
     expect((await ui.find({ key: 'open-a1' }))?.props?.plain).toBe(true)
     expect(await stateOf(ui, 'open-a1')).toBe(isOpen ? '▾' : '▸')
-    expect(svgsIn(drawnByKey(row, 'row')?.children?.[0]).map(s => s.props.alt)).toEqual(['Pip'])
+    expect(svgsIn(drawnByKey(row, 'row')?.children?.[0]).map(s => s.props.alt)).toEqual(['Pip · kod yazımı'])
     expect(svgsIn(drawnByKey(row, 'open-a1-row'))).toEqual([])
     if (!isOpen) await ui.press({ key: 'open-a1' })
   }

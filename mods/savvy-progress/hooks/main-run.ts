@@ -43,5 +43,6 @@ export function mainAwake(list: AgentRun[], start: MainStart): AgentRun[] {
   const description = start.title || known?.description || t().mainTask
   const spawn = { id: MAIN_ID, agentId: MAIN_ID, type: t().mainType, description, model: known?.model ?? '', at: start.at }
 
-  return addRun(list, spawn).map(a => (a.id === MAIN_ID ? { ...a, isMain: true } : a))
+  // A new request starts undressed: the loop's first call says what it is at.
+  return addRun(list, spawn).map(a => (a.id === MAIN_ID ? { ...a, isMain: true, trade: undefined } : a))
 }

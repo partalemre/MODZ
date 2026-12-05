@@ -1,4 +1,4 @@
-import type { AgentRun } from '../types'
+import type { AgentRun, Trade } from '../types'
 import { t } from './i18n'
 
 type Who = Pick<AgentRun, 'type' | 'effort'>
@@ -22,8 +22,7 @@ export const TIER_MODEL: Record<string, string> = {
   light: 'Opus · low',
 }
 
-// Without a savvy tier the agent's effort picks the costume:
-// xhigh the detective, high the engineer, medium the chef, low the racer.
+// Without a savvy tier the agent's effort says its tier.
 const EFFORT_TIER: Record<string, string> = {
   max: 'heavy',
   xhigh: 'heavy',
@@ -46,8 +45,24 @@ const effortTierOf = (effort = ''): string | null => (Object.hasOwn(EFFORT_TIER,
 
 export const tierOf = (a: Who): string => savvyTierOf(a.type) ?? effortTierOf(a.effort) ?? 'other'
 
-// The upstream costumes stand first (savvy tiers, the Explore pirate); the effort fills in the rest.
-export const costumeOf = (a: Who): string => savvyTierOf(a.type) ?? (a.type === 'Explore' ? 'explore' : tierOf(a))
+// The first six costumes keep the names they were drawn under; each now stands for a job: the detective searches,
+// the pirate scouts, the engineer builds, the racer runs commands, the astronaut is out on the web, the chef cooks
+// up whatever has no clearer name. The other jobs' costumes are named after them (crabs-work.ts).
+const TRADE_COSTUME: Partial<Record<Trade, string>> = { search: 'heavy', scout: 'explore', build: 'careful', run: 'light', web: 'fable', cook: 'medium' }
+
+/** What a crab is drawn in: the costume, and the accent on it when it is not the costume's own. */
+export type Dress = { costume: string; accent?: string }
+
+/**
+ * What an agent wears: the costume of its job, with its tier's colour on it when it has a tier. Without a job yet
+ * (the main loop before its first call, a run kept from before jobs were) it is a plain crab.
+ */
+export const dressOf = (a: Who & Pick<AgentRun, 'trade'>): Dress => {
+  if (a.trade === undefined) return { costume: 'other' }
+  const tier = tierOf(a)
+
+  return { costume: TRADE_COSTUME[a.trade] ?? a.trade, accent: tier === 'other' ? undefined : colorOf(tier) }
+}
 
 // The coloured word before the model: the tier when one is known, else the agent type.
 /** "orta düşünme" for the engine's `medium`; a word the table lacks stays as it is. */

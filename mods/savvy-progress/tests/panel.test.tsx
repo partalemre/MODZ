@@ -30,7 +30,7 @@ for (const surface of SURFACES) {
     for (const gone of ['%25', '1 çalışıyor · 1 bitti', 'Sv ']) expect(seen).not.toContain(gone)
     expect((await ui.find({ key: 'new-task' }))?.props?.label).toBe('＋ Yeni görev')
     // Only crabs are drawn (the two agents', the two planned tasks' dim ones) and the running one's live dot, never a header picture.
-    if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' })).map((d: any) => d.props.alt).sort()).toEqual(['Mako', 'Pip', 'medium', 'medium', 'çalışıyor'])
+    if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' })).map((d: any) => d.props.alt).sort()).toEqual(['Mako · genel iş', 'Pip · genel iş', 'genel iş · medium', 'genel iş · medium', 'çalışıyor'])
     else expect(await ui.findAll({ type: 'Svg' })).toHaveLength(0)
   })
 

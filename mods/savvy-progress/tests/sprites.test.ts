@@ -90,8 +90,88 @@ const GOLDEN: Record<string, string> = {
   "mystery/2/walk": "00111e31",
   "mystery/3/still": "f7fbf639",
   "mystery/3/walk": "2a9337e6",
+  "read/0/still": "69db42a8",
+  "read/0/walk": "1f707dcf",
+  "read/1/still": "06b86213",
+  "read/1/walk": "f41a7f34",
+  "read/2/still": "54a369c7",
+  "read/2/walk": "948f51f8",
+  "read/3/still": "db56aaa4",
+  "read/3/walk": "76d25a4b",
+  "write/0/still": "5e3c34df",
+  "write/0/walk": "a84e29e8",
+  "write/1/still": "466ed77e",
+  "write/1/walk": "cce43cfd",
+  "write/2/still": "a9407ef2",
+  "write/2/walk": "4a414949",
+  "write/3/still": "5b8aef8b",
+  "write/3/walk": "1fe547d4",
+  "test/0/still": "18520f13",
+  "test/0/walk": "d2328140",
+  "test/1/still": "970f179c",
+  "test/1/walk": "5bb3f757",
+  "test/2/still": "d33eb218",
+  "test/2/walk": "582df60b",
+  "test/3/still": "07aa02ef",
+  "test/3/walk": "45ec939c",
+  "ship/0/still": "c4b62e95",
+  "ship/0/walk": "78bd2642",
+  "ship/1/still": "d5d04aaa",
+  "ship/1/walk": "256f8f6d",
+  "ship/2/still": "b531dae6",
+  "ship/2/walk": "0dad16b1",
+  "ship/3/still": "46c12959",
+  "ship/3/walk": "a749210e",
+  "radio/0/still": "658c252b",
+  "radio/0/walk": "c1da50fe",
+  "radio/1/still": "9e9656a2",
+  "radio/1/walk": "5817ec5f",
+  "radio/2/still": "1ec15436",
+  "radio/2/walk": "f0b4ef4b",
+  "radio/3/still": "aa2c4ca7",
+  "radio/3/walk": "96990b1a",
+  "lead/0/still": "ee0f3eb0",
+  "lead/0/walk": "76db4f6b",
+  "lead/1/still": "c749f2df",
+  "lead/1/walk": "1063862c",
+  "lead/2/still": "688512eb",
+  "lead/2/walk": "495c5a88",
+  "lead/3/still": "f5f15904",
+  "lead/3/walk": "57a7a1ef",
+  "plan/0/still": "e2f815c3",
+  "plan/0/walk": "23713182",
+  "plan/1/still": "64c5e1fa",
+  "plan/1/walk": "0b085143",
+  "plan/2/still": "c96772d6",
+  "plan/2/walk": "d70e8e8f",
+  "plan/3/still": "bd36d127",
+  "plan/3/walk": "7ae7870e",
+  "review/0/still": "c85f8bef",
+  "review/0/walk": "f43313d6",
+  "review/1/still": "626becf2",
+  "review/1/walk": "8a28956b",
+  "review/2/still": "820a5da6",
+  "review/2/walk": "35aa2487",
+  "review/3/still": "ff22a84b",
+  "review/3/walk": "d7b6a852",
+  "design/0/still": "34d5f99f",
+  "design/0/walk": "39e4bb24",
+  "design/1/still": "45c86f8a",
+  "design/1/walk": "7c4a9775",
+  "design/2/still": "3456a22e",
+  "design/2/walk": "458520c1",
+  "design/3/still": "f739d35b",
+  "design/3/walk": "c027a8a0",
+  "guard/0/still": "92c54ae0",
+  "guard/0/walk": "c8a2e17f",
+  "guard/1/still": "ff4ef04f",
+  "guard/1/walk": "4cf30000",
+  "guard/2/still": "a4a622eb",
+  "guard/2/walk": "12213aa4",
+  "guard/3/still": "aee805cc",
+  "guard/3/walk": "ba0c5513",
   "heavy/dim/scale2": "af85ea81",
-  "css": "2ad845f7",
+  "css": "616d4699",
   "meter/empty": "01aff699",
   "meter/segments": "a51af2aa",
   "meter/solid": "3f8c8feb",
@@ -99,7 +179,8 @@ const GOLDEN: Record<string, string> = {
 
 }
 
-const COSTUMES = ['fable', 'heavy', 'careful', 'medium', 'light', 'explore', 'other', 'mystery']
+// The first six were drawn for the tiers; the ten after them say a job (hooks/crabs-work.ts).
+const COSTUMES = ['fable', 'heavy', 'careful', 'medium', 'light', 'explore', 'other', 'mystery', 'read', 'write', 'test', 'ship', 'radio', 'lead', 'plan', 'review', 'design', 'guard']
 const TRACK = { x: 4, y: 6, w: 120, h: 6 }
 const METERS: [string, Units][] = [
   ['empty', { units: 0, done: 0, failed: 0, active: 0 }],
@@ -122,6 +203,13 @@ test('every costume, look and walk frame draws the same crab as before', () => {
 test('a dim, scaled crab and the walk animation css are unchanged', () => {
   expect(fnv(crab(3, 4, { costume: 'heavy', isDim: true, scale: 2 }))).toBe(GOLDEN['heavy/dim/scale2'])
   expect(fnv(CRAB_CSS)).toBe(GOLDEN.css)
+})
+
+test('a costume wears the accent it is handed, and its own without one', () => {
+  expect(crab(0, 0, { costume: 'review', accent: '#123456' })).toContain('fill="#123456"')
+  expect(crab(0, 0, { costume: 'review' })).not.toContain('#123456')
+  // A tier's costume keeps its tier's colour, so the film and the site draw what they drew.
+  expect(crab(0, 0, { costume: 'heavy', accent: '#123456' })).not.toBe(crab(0, 0, { costume: 'heavy' }))
 })
 
 test('the job meter draws the same segments and solid track as before', () => {

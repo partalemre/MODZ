@@ -20,7 +20,7 @@ test('desktop: the drawings cascade in as frames, live work moves, and the one-s
   const drawn = await sources(ui)
 
   // Three crabs and three live dots; the open card adds no drawing.
-  expect(svgs.map((svg: any) => svg.props.alt).sort()).toEqual(['Mako', 'Nori', 'Pip', 'çalışıyor', 'çalışıyor', 'çalışıyor'])
+  expect(svgs.map((svg: any) => svg.props.alt).sort()).toEqual(['Mako · tasarım', 'Nori · kod yazımı', 'Pip · internet araştırması', 'çalışıyor', 'çalışıyor', 'çalışıyor'])
   expect(svgs.every((svg: any) => svg.props.isInteractive === true && svg.props.width > 0 && svg.props.height > 0)).toBe(true)
   expect(drawn.every(source => source.includes(':root{color-scheme:light dark}') && source.includes('class="m-in"'))).toBe(true)
   expect(drawn.some(source => /m-shine|m-ripple/.test(source))).toBe(false)

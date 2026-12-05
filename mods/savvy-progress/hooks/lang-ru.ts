@@ -97,6 +97,7 @@ export const ru: Strings = {
   stripPerTurn: span => `${span} за ход`,
   stripDoing: { read: 'читает', edit: 'пишет', run: 'команда', agent: 'ведёт агентов', other: 'думает' },
   rowDoing: { read: 'читает', search: 'ищет', edit: 'пишет', run: 'выполняет команду', test: 'проверяет', save: 'сохраняет версию', web: 'в интернете', message: 'передаёт сообщение', agent: 'ведёт агентов', wait: 'ждёт', other: 'думает' },
+  trades: { read: 'чтение', write: 'тексты', search: 'поиск', scout: 'разведка', build: 'код', run: 'команды', test: 'проверка', ship: 'доставка', web: 'поиск в интернете', radio: 'связь', lead: 'руководство', plan: 'планирование', review: 'разбор', design: 'дизайн', guard: 'безопасность', cook: 'общая работа' },
   rowStep: (done, total) => `шаг ${done}/${total}`,
   rowPlan: (at, of, subject) => `Шаг ${at} из ${of}: ${subject}`,
   aboutWhy: 'Зачем',

@@ -1,8 +1,9 @@
 // The trail in the conversation: under a tool call's row, what the call is in words anyone follows, with a small
 // picture of the kind of work it is; under a folded run of calls, its steps in order, each led by the agent's own
 // words for it. The run's fold line already counts the work, so nothing sums it up a second time: a strip of the
-// kinds in order above the steps said the same thing three times over (owner, 2026-12-05). Worked out from the calls themselves (plain-trail.ts):
-// no model call, no tokens, and the engine's row stays as it is, with the trail beneath it.
+// kinds in order above the steps said the same thing three times over (owner, 2026-12-05). Worked out from the
+// calls themselves (plain-trail.ts): no model call, no tokens, and the engine's row stays as it is, with the trail
+// beneath it.
 import type { Register, RenderElement } from 'claude-code'
 
 import { GLYPH } from './kit/icons'

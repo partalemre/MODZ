@@ -171,7 +171,7 @@ function desktopTree(ui: Ui, view: View) {
   )
 }
 
-// The catalog with its "← MODZ" button on top, which swaps the panel back to the hub.
+// The catalog with its "‹ modz" button on top, which swaps the panel back to the hub.
 export const modzTree = (ui: Ui, view: View) => withHome(ui, catalogTree(ui, view), view.onHome)
 
 function catalogTree(ui: Ui, view: View) {

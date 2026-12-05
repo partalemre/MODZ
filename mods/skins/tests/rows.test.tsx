@@ -168,6 +168,16 @@ test('a folded group is one node, an expanded one keeps its rows', async ($, on)
   expect(await expanded.find({ type: 'Text', text: 'stock row' })).toBeDefined()
 })
 
+test('on the desktop a folded group gets no counts: its own fold line already says them', async ($, on) => {
+  stubEngine(on)
+
+  const calls = [call('Read', {}), call('Bash', { command: 'ls' })]
+  const ui = await $.ui.mount({ ...SITE, surface: 'desktop', component: 'ToolGroup', requestId: 'g3', props: { calls, isActive: false, isExpanded: false } })
+
+  expect(await ui.find({ type: 'Text', text: 'stock row' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Read 1/ })).toBeUndefined()
+})
+
 test('a folded group names each MCP server it called', async ($, on) => {
   stubEngine(on)
 

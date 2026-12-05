@@ -33,6 +33,12 @@ export async function toolGroupView({ view, e, pass }: Drawing<'ToolGroup'>): Pr
 
   const look = view.look(active)
 
+  // The desktop keeps its own fold line whatever a mod draws ("Ran 4 commands, read 2 files"), so the counts would
+  // stand under it as a second telling of the same run (owner, 2026-12-05: the conversation read as cluttered).
+  if (look.svg !== undefined) {
+    return pass(e)
+  }
+
   return withBeneath(look, groupRow(look, e.props.calls), await pass(e))
 }
 

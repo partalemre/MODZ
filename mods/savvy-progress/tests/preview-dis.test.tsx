@@ -1,6 +1,6 @@
 import { expect } from 'claude-code/testing'
 
-import { WORKER_HOME, courierOutput } from './couriers'
+import { COURIER_CALLS, WORKER_HOME, courierOutput, couriers } from './couriers'
 import { BAND, PANE, SECOND, setup, test, tool } from './fixtures'
 
 /** The test runner's console: bin/preview reads the trees it prints. */
@@ -50,3 +50,17 @@ for (const one of WORKERS) {
     expect(JSON.stringify(tree)).toContain(one.name === 'chatgpt' ? 'GPT-6.1 Sol · orta düşünme' : 'Gemini 4 Neon')
   })
 }
+
+// The other states on the chat card: Codex done with its tokens, Antigravity maybe waiting, Codex failed.
+test('preview outside worker states', async ($, on) => {
+  const failing = (call: Record<string, unknown>) => (/hata-rapor/.test(String(call.command)) ? { stdout: 'ERROR: You have hit your usage limit.', stderr: '' } : courierOutput(call))
+  const { clock } = await setup($, on, { output: failing, ...WORKER_HOME })
+  await couriers($, { clock, lang: 'tr', before: 0, tasks: ['köprü betiğini incele', 'kurulum belgesini gözden geçir'] })
+  await $.agent.spawn({ prompt: 'do it', description: 'Sol: menü metinlerini denetle', subagentType: 'general-purpose', tool_use_id: 'tu-fail' } as any)
+  await tool($, { tool: 'Bash', command: 'codex exec -p sol -o /p/kanit/hata-rapor.md "görev"', agentId: 'a3' })
+  const calls = [...COURIER_CALLS, { ...COURIER_CALLS[0], tool_use_id: 'tu-fail' }]
+  const card = await $.ui.mount({ plugin: 'savvy-progress', surface: 'desktop', component: 'ToolGroup', requestId: 'g-states', viewport: { columns: 90, rows: 60 }, props: { calls, isActive: true, isExpanded: false } } as any)
+  const tree = await card.drawn()
+  console.log(`@@TREE@@dis-durumlar-kart@@${JSON.stringify(navy(90, tree))}`)
+  expect(JSON.stringify(tree)).not.toContain('hata-rapor')
+})

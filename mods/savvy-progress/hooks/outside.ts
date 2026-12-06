@@ -67,6 +67,8 @@ const configFlag = (command: string, key: string): string | undefined =>
   new RegExp(`(?:^|\\s)(?:-c|--config)\\s+["']?${key}=["']*([\\w.:-]+)`).exec(command)?.[1]
 
 // The facts a command leaves out are read from its files once (outside-spec.ts): none are needed when it named both.
+// shortcut: a `-m`/`-p`/`-c model=` written inside the quoted task is taken as Codex's own when the real flag is
+// absent; a shell-word parser would tell them apart if a task ever says one.
 function codexFlags(o: Outside, command: string): Outside {
   const own = codexPart(command)
   const model = argOf(own, '-m|--model') ?? configFlag(own, 'model') ?? o.model
@@ -220,7 +222,9 @@ export function outsideWords(run: AgentRun, t: Strings): OutsideView | undefined
   const words = t.outside
   // Codex's `-o` file is its last message, not a report the worker wrote; either exists only once the work is done.
   const reportLabel = o.state !== 'done' ? words.lands : o.worker === 'chatgpt' ? words.lastMessage : words.report
-  const report = { report: o.state === 'done' ? o.reportPath : undefined, reportPath: o.reportPath, reportName: o.reportPath?.split('/').at(-1) ?? '', reportLabel }
+  // A failed worker writes nothing: no file is promised.
+  const path = o.state === 'failed' ? undefined : o.reportPath
+  const report = { report: o.state === 'done' ? path : undefined, reportPath: path, reportName: path?.split('/').at(-1) ?? '', reportLabel }
   const place = o.worker === 'chatgpt' ? words.where.codex : words.where.agy(o.title)
   const where = o.worker === 'chatgpt' ? `${place}; ${words.where.notInApp}` : place
   const view = { badge: words.badges[o.worker], app: kind.app, ...report, tokens: o.tokens, spec: specOf(o, t), where, place }

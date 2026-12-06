@@ -10,7 +10,8 @@ import type { OutsideView } from './outside'
 // A courier's worker outside Claude, drawn the same way wherever its agent is shown (the Agents page row, its open
 // card, its card in the conversation): one calm line under its name that says where it runs, so the person knows
 // where to look ("↗ bu Mac'te, komut satırında (Codex); ChatGPT uygulamasında görünmez"), its state word at the end
-// in its state colour (unless the line beside the name says it), the tokens the worker itself used, and the file its
+// in its state colour (unless the line beside the name says it) with what else it may mean quietly under it, the
+// tokens the worker itself used, and the file its
 // command named as output, as a link that opens it: where the result will land while it works, the result once done.
 
 type Ui = Record<string, any>
@@ -53,9 +54,9 @@ export function outsideTree(ui: Ui, a: AgentRun, key: string, isStateSaid = fals
       <Text wrap="wrap">
         <Text dimColor>{`↗ ${view.where}`}</Text>
         {isStateSaid ? null : <Text dimColor>{' · '}</Text>}
-        {isStateSaid ? null : <Text {...(tone === undefined ? {} : { color: tone })}>{view.state}</Text>}
+        {isStateSaid ? null : <Text {...(tone === undefined ? {} : { color: tone })}>{view.short}</Text>}
       </Text>
-      {isStateSaid && view.hint !== '' ? <Text dimColor>{view.hint}</Text> : null}
+      {view.hint === '' ? null : <Text dimColor>{view.hint}</Text>}
       {view.tokens === undefined ? null : <Text dimColor>{words.tokens(view.app, fmtTokens(view.tokens))}</Text>}
       {reportTree(ui, view, `${key}-report`)}
     </Box>

@@ -133,6 +133,8 @@ test('the words: badge, plain state with its honest limits, and the report', () 
   expect(outsideWords({ ...run, status: 'done' }, tr)?.state).toBe('Claude yardımcısı ayrıldı; Antigravity son görüldüğünde hâlâ çalışıyordu')
   expect(outsideWords(courier('Sol: x'), en)).toMatchObject({ badge: 'ChatGPT', app: 'Codex', tone: 'work', state: 'starting', report: undefined })
   expect(outsideWords({ ...courier('Sol: x'), outside: { worker: 'chatgpt', task: 'x', state: 'failed' } }, tr)?.state).toBe('başarısız')
+  // A failed worker wrote nothing: no file is promised.
+  expect(outsideWords({ ...courier('Sol: x'), outside: { worker: 'chatgpt', task: 'x', state: 'failed', reportPath: '/p/s.md' } }, tr)?.reportPath).toBe(undefined)
   expect(outsideWords(courier('Plain helper'), tr)).toBe(undefined)
 })
 

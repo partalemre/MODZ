@@ -84,7 +84,11 @@ async function syncCrew($: EngineInterface, list: readonly AgentRun[], gone: rea
   }
 }
 
+// Writes started so far: one that settles after a newer one started wrote an older list's index and cards.
+let started = 0
+
 async function writeNow($: EngineInterface, fn: (list: AgentRun[]) => AgentRun[]): Promise<AgentRun[]> {
+  const mine = ++started
   isBehind = true
   const at = await $.clock.now()
   let gone: AgentRun[] = []
@@ -95,7 +99,8 @@ async function writeNow($: EngineInterface, fn: (list: AgentRun[]) => AgentRun[]
   })
   if (gone.length > 0) await update($, crewGone, tally => tallied(tally, gone))
   await syncCrew($, next, gone)
-  isBehind = false
+  // A late one (it outlived WRITE_WAIT_MS) leaves the beat to bring the cards back in line with the list.
+  isBehind = mine !== started
   return next
 }
 

@@ -94,6 +94,7 @@ test('a write that never settles holds the queue for WRITE_WAIT_MS at most', asy
   const keyOf = (ref: any): string => (ref.id === undefined ? ref.key : `${ref.key}/${ref.id}`)
   const timers: { ms: number; fire: () => void; isCancelled: boolean }[] = []
   let hang = 1
+  let release: (value: unknown) => void = () => undefined
   const $ = {
     clock: {
       now: async () => 1000,
@@ -106,7 +107,14 @@ test('a write that never settles holds the queue for WRITE_WAIT_MS at most', asy
     state: {
       get: async (ref: any) => ({ value: kept.get(keyOf(ref)), version: 0 }),
       set: async (ref: any, value: unknown) => {
-        if (ref.key === 'crewCard' && hang-- > 0) return new Promise(() => undefined)
+        if (ref.key === 'crewCard' && hang-- > 0) {
+          return new Promise(resolve => {
+            release = resolve
+          }).then(() => {
+            kept.set(keyOf(ref), value)
+            return { isSet: true, version: 1 }
+          })
+        }
         kept.set(keyOf(ref), value)
         return { isSet: true, version: 1 }
       },
@@ -127,4 +135,9 @@ test('a write that never settles holds the queue for WRITE_WAIT_MS at most', asy
   const list = await second
   expect(list.map(a => a.id)).toEqual(['s1', 's2'])
   expect((kept.get('crewCard/s2') as AgentRun)?.id).toBe('s2')
+  expect(isCrewBehind()).toBe(false)
+  // The stuck write settles at last, from its older list: the queue is behind again, so the beat writes the cards anew.
+  release(undefined)
+  for (let i = 0; i < 20; i++) await Promise.resolve()
+  expect(isCrewBehind()).toBe(true)
 })

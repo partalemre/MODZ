@@ -4176,7 +4176,7 @@ const MINUTE$1 = 60 * 1000;
 const REST_MS = 10 * MINUTE$1;
 const TURNS_KEY = "crab/turns";
 const restingCrab = (turns) => ({ mood: "sleeping", turns, endedAt: 0 });
-const started = (crab) => ({ ...crab, mood: "working" });
+const started$1 = (crab) => ({ ...crab, mood: "working" });
 const ended = (crab, end) => {
   const isAnswer = end.reason === "answer";
   return { mood: isAnswer ? "happy" : "worried", turns: crab.turns + (isAnswer ? 1 : 0), endedAt: end.at };
@@ -5997,7 +5997,9 @@ async function syncCrew($, list, gone = []) {
     written.delete(run.id);
   }
 }
+let started = 0;
 async function writeNow($, fn) {
+  const mine = ++started;
   isBehind = true;
   const at = await $.clock.now();
   let gone = [];
@@ -6009,7 +6011,7 @@ async function writeNow($, fn) {
   if (gone.length > 0)
     await update($, crewGone$1, (tally) => tallied(tally, gone));
   await syncCrew($, next, gone);
-  isBehind = false;
+  isBehind = mine !== started;
   return next;
 }
 let tail = Promise.resolve();
@@ -6097,56 +6099,6 @@ function onWakes(on) {
   }).catch(($, e, next) => next(e));
 }
 
-const FILES_MAX = 40;
-const READS = ["Read", "NotebookRead"];
-const EDITS = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
-const pathOf = (call) => {
-  const value = call.file_path ?? call.notebook_path;
-  return typeof value === "string" ? value.trim() : "";
-};
-const touchFile = (a, facts) => {
-  const tool = toolName(String(facts.call.tool ?? ""));
-  const isRead = READS.includes(tool);
-  const path = pathOf(facts.call);
-  if (!path || !isRead && !EDITS.includes(tool))
-    return a;
-  const list = a.files ?? [];
-  const prev = list.find((f) => f.path === path);
-  const next = {
-    path,
-    reads: (prev?.reads ?? 0) + (isRead ? 1 : 0),
-    edits: (prev?.edits ?? 0) + (isRead ? 0 : 1),
-    at: facts.at
-  };
-  return { ...a, files: [...list.filter((f) => f.path !== path), next].slice(-FILES_MAX) };
-};
-const filesShown = (files) => {
-  const latest = [...files].sort((x, y) => y.at - x.at);
-  return [...latest.filter((f) => f.edits > 0), ...latest.filter((f) => f.edits === 0)];
-};
-
-const OPEN_SHOWN_MS = 500;
-const opened = (facts) => (a) => outsideCall(heard(openEvent(touchFile(toolActivity(a, facts.call), facts), facts), facts.at), facts);
-function trackCall($, who, facts) {
-  let opening;
-  const timer = $.clock.after(OPEN_SHOWN_MS, () => {
-    opening = writeAgents($, (list) => patchRun(list, who, opened(facts)));
-  });
-  return async (result) => {
-    timer.cancel();
-    if (opening)
-      await opening;
-    const closing = { id: facts.id, tool: String(facts.call.tool), at: await $.clock.now(), isError: result.deny !== undefined || result.isError === true };
-    const seen = { call: facts.call, at: closing.at, result: result.result, isClosed: true };
-    const isTasks = TASK_TOOLS.includes(closing.tool) && !closing.isError;
-    const close = (a) => {
-      const done = outsideCall(heard(closeEvent(opening ? a : opened(facts)(a), closing), closing.at), seen);
-      return isTasks && who !== MAIN_ID ? ownTasks(done, facts.call, result.result) : done;
-    };
-    await writeAgents($, (list) => patchRun(list, who, close));
-  };
-}
-
 const agents$4 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const NAME = /^[\w.:-]{1,64}$/;
 const KEY = /^\s*(model|model_reasoning_effort)\s*=\s*(?:"([^"\n]*)"|'([^'\n]*)')\s*(?:#.*)?$/;
@@ -6217,6 +6169,57 @@ async function settleOutside($, agentId) {
   } catch (error) {
     $.ui.log(`savvy-progress: outside worker's model not read (${String(error)})`, { to: "debug" });
   }
+}
+
+const FILES_MAX = 40;
+const READS = ["Read", "NotebookRead"];
+const EDITS = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
+const pathOf = (call) => {
+  const value = call.file_path ?? call.notebook_path;
+  return typeof value === "string" ? value.trim() : "";
+};
+const touchFile = (a, facts) => {
+  const tool = toolName(String(facts.call.tool ?? ""));
+  const isRead = READS.includes(tool);
+  const path = pathOf(facts.call);
+  if (!path || !isRead && !EDITS.includes(tool))
+    return a;
+  const list = a.files ?? [];
+  const prev = list.find((f) => f.path === path);
+  const next = {
+    path,
+    reads: (prev?.reads ?? 0) + (isRead ? 1 : 0),
+    edits: (prev?.edits ?? 0) + (isRead ? 0 : 1),
+    at: facts.at
+  };
+  return { ...a, files: [...list.filter((f) => f.path !== path), next].slice(-FILES_MAX) };
+};
+const filesShown = (files) => {
+  const latest = [...files].sort((x, y) => y.at - x.at);
+  return [...latest.filter((f) => f.edits > 0), ...latest.filter((f) => f.edits === 0)];
+};
+
+const OPEN_SHOWN_MS = 500;
+const opened = (facts) => (a) => outsideCall(heard(openEvent(touchFile(toolActivity(a, facts.call), facts), facts), facts.at), facts);
+function trackCall($, who, facts) {
+  let opening;
+  const timer = $.clock.after(OPEN_SHOWN_MS, () => {
+    const isBash = facts.call.tool === "Bash";
+    opening = writeAgents($, (list) => patchRun(list, who, opened(facts))).then(() => isBash ? settleOutside($, who) : undefined);
+  });
+  return async (result) => {
+    timer.cancel();
+    if (opening)
+      await opening;
+    const closing = { id: facts.id, tool: String(facts.call.tool), at: await $.clock.now(), isError: result.deny !== undefined || result.isError === true };
+    const seen = { call: facts.call, at: closing.at, result: result.result, isClosed: true };
+    const isTasks = TASK_TOOLS.includes(closing.tool) && !closing.isError;
+    const close = (a) => {
+      const done = outsideCall(heard(closeEvent(opening ? a : opened(facts)(a), closing), closing.at), seen);
+      return isTasks && who !== MAIN_ID ? ownTasks(done, facts.call, result.result) : done;
+    };
+    await writeAgents($, (list) => patchRun(list, who, close));
+  };
 }
 
 const tally = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
@@ -7862,7 +7865,7 @@ function onTurns(on) {
   on("turn.start", async ($, e, next) => {
     const result = await next(e);
     await changeAndPublish($, (prev) => ({ ...prev, isWorking: true, title: prev.title || titleOf(e.text) }));
-    await moveCrab($, started).catch((error) => log($, "the crab missed a turn", error));
+    await moveCrab($, started$1).catch((error) => log($, "the crab missed a turn", error));
     return result;
   }).catch(($, e, next) => next(e));
   on("turn.complete", { reason: ANY_END }, async ($, e, next) => {

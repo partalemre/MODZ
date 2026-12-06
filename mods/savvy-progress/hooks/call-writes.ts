@@ -6,6 +6,7 @@ import { writeAgents } from './crew-view'
 import { closeEvent, openEvent } from './history'
 import { MAIN_ID } from './main-run'
 import { outsideCall } from './outside'
+import { settleOutside } from './outside-spec'
 import { TASK_TOOLS } from './tasks'
 import { touchFile } from './touched'
 
@@ -25,7 +26,9 @@ const opened = (facts: Facts) => (a: AgentRun): AgentRun =>
 export function trackCall($: EngineInterface, who: string, facts: Facts) {
   let opening: Promise<unknown> | undefined
   const timer = $.clock.after(OPEN_SHOWN_MS, () => {
-    opening = writeAgents($, list => patchRun(list, who, opened(facts)))
+    // A courier's long command: its worker's model is read once its opening is stored, so it shows while the call runs.
+    const isBash = facts.call.tool === 'Bash'
+    opening = writeAgents($, list => patchRun(list, who, opened(facts))).then(() => (isBash ? settleOutside($, who) : undefined))
   })
   return async (result: CallResult) => {
     timer.cancel()

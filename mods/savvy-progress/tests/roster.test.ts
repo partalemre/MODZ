@@ -3,7 +3,8 @@ import { test } from './fixtures'
 
 import { lookAt, nextLook } from '../hooks/identity'
 import { ROSTER_LAG_MS, reconcile } from '../hooks/roster'
-import { MISS_POLLS, stateOf } from '../hooks/crew-state'
+import { wake } from '../hooks/agents'
+import { HELD_MAX_MS, MISS_POLLS, stateOf } from '../hooks/crew-state'
 import type { AgentRun } from '../types'
 
 const info = (id: string, status: string, description = 'Work') => ({ id, type: 'general-purpose', description, status }) as any
@@ -73,9 +74,31 @@ test('missing once or twice is no end; MISS_POLLS beats in a row is, and an unan
   expect(reconcile(list, [], LATER + 60_000)).toBe(list)
 })
 
-test('a run the engine never listed (a workflow`s agent) is never ended by its absence', () => {
-  const list = [run('w1', { heardAt: 10 })]
-  expect(reconcile(list, [], LATER + 3_600_000)).toBe(list)
+test('a run the engine never listed is left to its events while at work, and ends like a listed one once silent', () => {
+  // At work: heard a moment ago, or one long call still open; or silent for less than HELD_MAX_MS. Its absence from the
+  // list ends nothing.
+  const heard = [run('w1', { heardAt: LATER - 1000 })]
+  expect(reconcile(heard, [], LATER)).toBe(heard)
+  const quiet = [run('w3', { heardAt: 10 })]
+  expect(reconcile(quiet, [], 10 + HELD_MAX_MS - 1)).toBe(quiet)
+  const building = [run('w2', { heardAt: 10, history: [{ id: 't1', tool: 'Bash', target: 'make', at: 10 }] as any })]
+  expect(reconcile(building, [], LATER + 3_600_000)).toBe(building)
+  // Kept running by an older build, heard 15 hours ago, never listed: silent, then ended at its last word after the
+  // same MISS_POLLS beats a listed one gets, never silent for good (and never a beat a second for good).
+  const old = 10
+  let list = [run('m2', { heardAt: old })]
+  const at = old + 15 * 3_600_000
+  for (let beat = 1; beat < MISS_POLLS; beat++) {
+    list = reconcile(list, [], at + beat * 1000)
+    expect(stateOf(list[0]!, at + beat * 1000).kind).toBe('silent')
+  }
+  list = reconcile(list, [], at + MISS_POLLS * 1000)
+  expect(list[0]).toMatchObject({ status: 'ended', endedAt: old })
+  expect(stateOf(list[0]!, at + MISS_POLLS * 1000).kind).toBe('ended')
+  expect(reconcile(list, [], at + 60_000)).toBe(list)
+  // Its next request reopens it, under its name, one round on.
+  expect(wake(list[0]!, at + 70_000)).toMatchObject({ status: 'running', round: 2, misses: 0 })
+  expect(stateOf(wake(list[0]!, at + 70_000), at + 71_000).kind).toBe('working')
 })
 
 test('an unknown engine word is never an end', () => {

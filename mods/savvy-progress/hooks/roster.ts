@@ -5,7 +5,7 @@ import { windowOf } from './pricing'
 import { tradeOfTask } from './trade'
 import { nextLook } from './identity'
 import { keptEnded } from './agents'
-import { ENGINE_ENDED, MISS_POLLS, answeredOf, lastEventOf } from './crew-state'
+import { ENGINE_ENDED, HELD_MAX_MS, MISS_POLLS, answeredOf, lastEventOf, stateOf } from './crew-state'
 
 // The engine's own agent list, folded in at each beat. It adds a helper spawned before this mod loaded and records
 // what the engine says of each run; crew-state.ts decides what that means. Only an end the engine names
@@ -56,12 +56,19 @@ function seen(a: AgentRun, info: AgentInfo, at: number): AgentRun {
   return { ...a, isListed: true, misses: 0, ...(name === undefined ? {} : { engineName: name }), engine: isNewWord ? { status: info.status, since: at } : a.engine }
 }
 
-// A listed run missing from the list: counted beat by beat, up to MISS_POLLS (then no more writes). Unanswered and
-// still running by then, it ended with no end seen: `ended`, its result unknown. A run never listed (a workflow's
-// agent, which no list names) is left to its own events.
-function missed(a: AgentRun): AgentRun {
+// A run missing from the list: counted beat by beat, up to MISS_POLLS (then no more writes). Unanswered and still
+// running by then, it ended with no end seen: `ended`, its result unknown. A run never listed (a workflow's agent, which
+// no list names, or one an older build kept as running) has no list to vouch for it: it is counted only once it has been
+// silent for HELD_MAX_MS, so one at work is left to its own events and a long-silent one ends at the same MISS_POLLS
+// instead of staying silent for good. Its next request reopens it.
+// Cheap tests first: the beat asks this of every unlisted run.
+const isLostUnlisted = (a: AgentRun, at: number): boolean =>
+  a.status === 'running' && at - lastEventOf(a) >= HELD_MAX_MS && stateOf(a, at).kind === 'silent'
+
+function missed(a: AgentRun, at: number): AgentRun {
   const misses = a.misses ?? 0
-  if (a.isListed !== true || misses >= MISS_POLLS) return a
+  if (a.isListed !== true && !isLostUnlisted(a, at)) return a
+  if (misses >= MISS_POLLS) return a
   const next = { ...a, misses: misses + 1 }
   const isGone = next.misses >= MISS_POLLS && a.status === 'running' && answeredOf(a) === undefined
   return isGone ? { ...keptEnded(next), status: 'ended', endedAt: lastEventOf(a) } : next
@@ -75,7 +82,7 @@ function foldOne(a: AgentRun, info: AgentInfo | undefined, at: number): AgentRun
   if (a.isMain === true) return a
   // The list and the events race: a word read just after the run's own event may be older than it.
   if (at - lastEventOf(a) < ROSTER_LAG_MS) return a
-  if (info === undefined) return missed(a)
+  if (info === undefined) return missed(a, at)
   const next = back(seen(a, info, at), info)
   return next.status === 'running' && isEnded(info) && answeredOf(next) === undefined ? settled(next, info) : next
 }

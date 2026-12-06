@@ -84,7 +84,8 @@ const cardOf = (ui: Ui, card: AgentCard, run: AgentRun) => {
 
   return (
     <Box key={`agent-${run.id}`} flexDirection="row" columnGap={1} alignItems="flex-start">
-      <Svg source={card.crab.source} alt={card.crab.alt} width={card.crab.width} height={card.crab.height} isInteractive />
+      {/* A live frame only while its crab plays its work; an ended, quiet or waiting helper's crab is a plain image. */}
+      <Svg source={card.crab.source} alt={card.crab.alt} width={card.crab.width} height={card.crab.height} isInteractive={card.isMoving} />
       <Box flexDirection="column" flexShrink={1} flexGrow={1}>
         <Text>
           <Text weight="semibold">{card.name}</Text>
@@ -102,16 +103,24 @@ const cardOf = (ui: Ui, card: AgentCard, run: AgentRun) => {
 
 // The agents of a row or of a folded run, each on a card of its own: those at work first. `row` is the call the
 // cards stand under, when it is one: an agent it started needs no second telling of its task.
+// At most this many helpers' crabs move at once, the newest; the others stand still (each moving one is a document).
+export const MOVING_MAX = 4
+
+/** The helpers whose crabs move: the newest started of those at work. */
+export const movingOf = (index: readonly CrewSpot[]): Set<string> =>
+  new Set(index.filter(isAtWork).slice(-MOVING_MAX).map(spot => spot.id))
+
 // `spots` come at work first (crewAt); each is drawn from its own card value, read here so only its writes redraw it.
 async function crewOf(ui: Ui, $: Parameters<typeof cardsOf>[0], where: { spots: readonly CrewSpot[]; row?: string }) {
   const row = where.row ?? ''
   const at = await read($, minute)
+  const moving = movingOf(await read($, crewIndex))
   const runs = new Map((await cardsOf($, where.spots)).map(run => [run.id, run]))
   return where.spots.flatMap((spot, i) => {
     const run = runs.get(spot.id)
     if (run === undefined) return []
     const isPlanSaid = isAtWork(spot) && isSameStep(spot, where.spots[i - 1])
-    return [cardOf(ui, agentCard(run, { isPlanSaid, isTaskSaid: row !== '' && run.toolUseId === row, at }), run)]
+    return [cardOf(ui, agentCard(run, { isPlanSaid, isTaskSaid: row !== '' && run.toolUseId === row, at, isStill: !moving.has(run.id) }), run)]
   })
 }
 

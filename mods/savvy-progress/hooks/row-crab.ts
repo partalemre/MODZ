@@ -9,6 +9,7 @@ import { doneOf } from './kit/plain'
 import { ROW_CSS, thoughtOf } from './row-acts'
 import { SCENE_CSS } from './strip-motion'
 import { bubble } from './strip-thought'
+import { prunedCss, stylesOf } from './css-prune'
 import { paneSvg } from './theme'
 import { dressOf } from './tiers'
 
@@ -33,7 +34,8 @@ export type LineState = 'live' | 'quiet' | 'done' | 'failed'
 export type CardLine = { text: string; count: number; state: LineState }
 
 /** The card's words and its crab. `spec` is its model and thinking level; `task` is empty where the row above already says it. */
-export type AgentCard = { name: string; spec: string; task: string; lines: CardLine[]; why: string; result: string; isFailed: boolean; crab: CrabPic }
+/** `isMoving`: its crab plays its work, so it is drawn as a live frame; every other card is a still image. */
+export type AgentCard = { name: string; spec: string; task: string; lines: CardLine[]; why: string; result: string; isFailed: boolean; isMoving: boolean; crab: CrabPic }
 
 export type CrabPic = { source: string; alt: string; width: number; height: number }
 
@@ -149,23 +151,41 @@ function crabAt(run: AgentRun, stand: Stand): string {
  * The crab alone, drawn from the agent's state and nothing else: its look, the kind of work, and whether it is at
  * work, new, or ended. Words never go in, so the frame is redrawn (and its motion played) only when that changes.
  */
-export function crabPic(run: AgentRun, quiet = ''): CrabPic {
-  const isAtWork = isRunning(run) && quiet === ''
+export type Pose = { quiet?: string; isStill?: boolean }
+
+// The card's whole drawing with only the styles its own markup uses (css-prune.ts); the same drawing is cut once.
+const SOURCES = new Map<string, string>()
+const SOURCES_MAX = 64
+
+function sourceOf(body: string): string {
+  const known = SOURCES.get(body)
+  if (known !== undefined) return known
+  const css = prunedCss(stylesOf(paneSvg(CRAB.w, CRAB.h, SCENE_CSS + ROW_CSS)), body)
+  const source = `<svg xmlns="http://www.w3.org/2000/svg" width="${CRAB.w}" height="${CRAB.h}" viewBox="0 0 ${CRAB.w} ${CRAB.h}"><style>${css}</style>${body}</svg>`
+  if (SOURCES.size >= SOURCES_MAX) SOURCES.delete(SOURCES.keys().next().value ?? '')
+  SOURCES.set(body, source)
+  return source
+}
+
+/** `pose.quiet`: how long it has been silent; `pose.isStill`: at work, but one of too many to all move at once. */
+export function crabPic(run: AgentRun, pose: Pose = {}): CrabPic {
+  const quiet = pose.quiet ?? ''
+  const isAtWork = isRunning(run) && quiet === '' && pose.isStill !== true
   const kind = run.lastKind ?? 'other'
   const isNew = (run.history ?? []).length <= 1
   const stand: Stand = isAtWork ? { thought: thoughtOf(kind), kind, arrival: isNew ? 'born' : 'hop' } : { thought: '', arrival: '' }
   const body = `<g class="who"><rect width="${CRAB.w}" height="${CRAB.h}" fill="transparent"/>${crabAt(run, stand)}</g>`
   const ended = run.status !== 'failed' ? t().rowEnded.done : run.endReason === 'aborted' ? t().rowEnded.stopped : t().rowEnded.failed
-  const said = isAtWork ? t().rowDoing[kind] : isRunning(run) ? quiet : ended
+  const said = isRunning(run) ? quiet || t().rowDoing[kind] : ended
 
-  return { source: paneSvg(CRAB.w, CRAB.h, SCENE_CSS + ROW_CSS + body), alt: [lookOf(run).name, tradeWord(run), said].filter(Boolean).join(' · '), width: CRAB.w, height: CRAB.h }
+  return { source: sourceOf(body), alt: [lookOf(run).name, tradeWord(run), said].filter(Boolean).join(' · '), width: CRAB.w, height: CRAB.h }
 }
 
 /**
  * An agent's card. `isTaskSaid`: the row above is the call that started it, which already says its task. `at`: the
  * clock, for a helper gone quiet ("sessiz 13 sa"), which is then drawn still and never as at work.
  */
-export function agentCard(run: AgentRun, opts: { isPlanSaid?: boolean; isTaskSaid?: boolean; at?: number } = {}): AgentCard {
+export function agentCard(run: AgentRun, opts: { isPlanSaid?: boolean; isTaskSaid?: boolean; at?: number; isStill?: boolean } = {}): AgentCard {
   const result = resultOf(run)
   const quiet = (opts.at === undefined ? null : stuckOf(run, opts.at))?.reason ?? ''
 
@@ -178,6 +198,7 @@ export function agentCard(run: AgentRun, opts: { isPlanSaid?: boolean; isTaskSai
     why: whyOf(run, opts.isPlanSaid === true),
     result,
     isFailed: run.status === 'failed',
-    crab: crabPic(run, quiet),
+    isMoving: isRunning(run) && quiet === '' && opts.isStill !== true,
+    crab: crabPic(run, { quiet, isStill: opts.isStill }),
   }
 }

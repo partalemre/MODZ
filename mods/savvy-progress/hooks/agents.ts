@@ -1,7 +1,7 @@
 import type { AgentRun, PlanStep, ThreadTurn } from '../types'
 import { clip, norm, toolDetail, toolName, toolTarget } from './format'
 import { plainLang } from './i18n'
-import { stuckOf } from './insight'
+import { answeredOf } from './crew-state'
 import { nextLook } from './identity'
 import { plainCall, purposeOf } from './kit/plain'
 import { settled, tradeOfCall, tradeOfTask } from './trade'
@@ -9,7 +9,6 @@ import { workKindOf } from './work-kind'
 import { outsideEnded, outsideOf } from './outside'
 import { costOf, tokensOf, windowOf } from './pricing'
 import type { Usage } from './pricing'
-import { MAX_RUNS } from './state'
 import { applyTaskTool } from './tasks'
 
 // Pure updates of the agent list; the hooks in events.ts feed them what the engine reports.
@@ -113,7 +112,7 @@ export function addRun(list: AgentRun[], spawn: Spawn): AgentRun[] {
     toolCount: 0,
     outside,
   }
-  return [...list.filter(a => a.id !== run.id), run].slice(-MAX_RUNS)
+  return [...list.filter(a => a.id !== run.id), run]
 }
 
 const withTurn = (a: AgentRun, turn: ThreadTurn): AgentRun => ({ ...a, thread: [...(a.thread ?? []), turn].slice(-THREAD_MAX) })
@@ -126,14 +125,12 @@ export const patchRun = (list: AgentRun[], agentId: string, fn: (a: AgentRun) =>
 
 type StepFacts = { model: string; effort: unknown; usage: Usage }
 
-// One model request of a subagent: its context now, its tokens and cost so far.
+// One model request of a subagent: its context now, its tokens and cost so far. It wakes a run as the request goes
+// out (`wake`), never as it comes back: a reply that lands after a stop leaves the run stopped.
 export const stepUsage = (a: AgentRun, facts: StepFacts): AgentRun => ({
   ...a,
   model: facts.model,
   effort: typeof facts.effort === 'string' ? facts.effort : a.effort,
-  status: 'running',
-  endedAt: undefined,
-  endReason: undefined,
   contextTokens: tokensOf(facts.usage),
   contextMax: windowOf(facts.model),
   tokens: a.tokens + tokensOf(facts.usage),
@@ -152,6 +149,8 @@ type EndFacts = { reason: string; at: number; answer?: string; usage?: Usage & {
 
 export const endRun = (a: AgentRun, facts: EndFacts): AgentRun => {
   const isAnswered = facts.reason === 'answer'
+  // A reply that was under way when the person stopped it lands after the stop: it does not undo the stop.
+  if (isAnswered && a.status === 'failed' && a.endReason === 'aborted') return a
   // A run whose steps went unseen still gets the turn's own sum.
   const usage = a.steps === 0 ? facts.usage : undefined
   const model = usage?.model || a.model
@@ -159,11 +158,16 @@ export const endRun = (a: AgentRun, facts: EndFacts): AgentRun => {
   // A turn's last step and its `turn.complete` both end it: the answer is told once.
   const isTold = a.thread?.at(-1)?.text === answer
   const told = isAnswered && answer && !isTold ? withTurn(a, { from: 'agent', text: answer, at: facts.at }) : a
+  // A turn's last step and its `turn.complete` both end it: the second keeps the first's moment.
+  const isAgain = isAnswered && a.status === 'done'
+  const ended = isAgain ? (a.endedAt ?? facts.at) : facts.at
   return {
     ...keptEnded(told),
     status: isAnswered ? 'done' : 'failed',
     endReason: isAnswered ? undefined : facts.reason,
-    endedAt: facts.at,
+    endedAt: ended,
+    // The engine's word from before the answer says nothing of after it: the next beat reads a fresh one.
+    ...(isAnswered ? { answeredAt: isAgain ? (a.answeredAt ?? ended) : facts.at, engine: undefined, misses: 0 } : {}),
     answer: answer ?? a.answer,
     outside: a.outside && outsideEnded(a.outside, isAnswered),
     ...(usage ? { model, tokens: tokensOf(usage), costUsd: costOf(model, usage, false) ?? 0 } : {}),
@@ -207,16 +211,17 @@ export const stepReport = (a: AgentRun, input: StepInput): AgentRun => {
 /** Anything an agent's own loop reports counts as hearing from it: the quiet check reads this. */
 export const heard = (a: AgentRun, at: number): AgentRun => ({ ...a, heardAt: Math.max(a.heardAt ?? 0, at) })
 
+/** Its run has not ended by any event: what a surface says comes from crew-state.ts, not from this. */
 export const isRunning = (a: AgentRun): boolean => a.status === 'running'
 
-/** How long a running helper has gone without a word (insight.ts's quiet rule), or 0 while it is heard from. */
-export const silenceOf = (a: AgentRun, at: number): number => {
-  const stuck = stuckOf(a, at)
-  return stuck === null ? 0 : at - stuck.since
-}
-
-/** At work and heard from: what a live dot, a working word and a count of helpers at work stand for. */
-export const isLive = (a: AgentRun, at: number): boolean => isRunning(a) && silenceOf(a, at) === 0
+/**
+ * Woken again (a message to it, a request or a call of its own, the harness's notice): at work at once, under its
+ * name, one round on, without waiting for its first reply. A stop is no bar: a turn of its own is a new one.
+ */
+export const wake = (a: AgentRun, at: number): AgentRun =>
+  a.isMain === true || (a.status === 'running' && answeredOf(a) === undefined)
+    ? a
+    : { ...a, status: 'running', endReason: undefined, endedAt: undefined, wokeAt: at, round: a.round + 1, engine: undefined, misses: 0, heardAt: Math.max(a.heardAt ?? 0, at) }
 
 // Long enough to tell apart messages that close with the same sentence (two status notes, each ending "nothing is
 // needed from you"): a short message is named by all of it.

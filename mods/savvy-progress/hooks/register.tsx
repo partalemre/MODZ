@@ -1,9 +1,9 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { AgentType } from '../types'
+import type { AgentRun, AgentType } from '../types'
 import { BUILTIN_TYPES, mergeTypes, parseAgentFile } from './agent-types'
-import { isRunning } from './agents'
+import { isOpen, kindOf, withStates } from './crew-state'
 import { crewOf } from './main-run'
 import { onBand } from './band'
 import { onDispatch } from './offer'
@@ -158,31 +158,34 @@ async function scanTypes($: EngineInterface): Promise<void> {
 // A timer's write runs none of this mod's own state hooks, so the hub card is brought in line here.
 async function syncRoster($: EngineInterface): Promise<void> {
   try {
-    const roster = await $.agent.list()
+    const roster = await $.agent.list().catch(() => null)
     const at = await $.clock.now()
     const prev = await read($, agents)
-    if (reconcile(prev, roster, at) === prev) return
-    await writeAgents($, list => reconcile(list, roster, at))
+    // A failed read is no roster (nobody counted missing for it); the states still move on with the clock.
+    const fold = (list: AgentRun[]): AgentRun[] => withStates(roster === null ? list : reconcile(list, roster, at), at)
+    if (fold(prev) === prev) return
+    await writeAgents($, fold)
     await syncHub($)
   } catch (error) {
     $.ui.log(`savvy-progress: no agent list this beat (${String(error)})`, { to: 'debug' })
   }
 }
 
-// One beat a second: the roster is folded in, and the running agents' clocks tick while any runs.
-// Idle, the roster is asked only every few beats; a spawn seen here makes a run at once, so the next beat is busy.
+// One beat a second while a helper works or is silent: the roster is folded in, each state brought up to the clock
+// (a silent one crosses its threshold here, once), and the minute moves. Otherwise (none, or only waiting ones) the
+// roster is asked every few beats; a spawn seen here makes a run at once, so the next beat is busy.
 function startBeat($: EngineInterface): void {
   let idleBeats = 0
   $.clock.every(TICK_MS, () => {
     void (async () => {
-      const isBusy = crewOf(await read($, agents)).some(isRunning)
+      const isBusy = crewOf(await read($, agents)).some(a => kindOf(a) === 'working' || kindOf(a) === 'silent')
       idleBeats = isBusy ? 0 : idleBeats + 1
       if (isBusy || idleBeats >= IDLE_ROSTER_BEATS) {
         idleBeats = 0
         await syncRoster($)
       }
       const list = await read($, agents)
-      if (!list.some(isRunning)) return
+      if (!list.some(isOpen)) return
       // Only the minute is written: no draw reads a clock that moves each second (a redraw a second cost the strip).
       const at = await $.clock.now()
       const whole = Math.floor(at / MINUTE_MS) * MINUTE_MS

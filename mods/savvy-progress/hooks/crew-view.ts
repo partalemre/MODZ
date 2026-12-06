@@ -1,32 +1,30 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
-import type { AgentRun, CrewSpot } from '../types'
+import type { AgentRun, CrewSpot, CrewTally } from '../types'
+import { FINAL, kindOf, withStates } from './crew-state'
 import { isSame } from './same'
+import { MAX_RUNS } from './state'
 
-// What the conversation's rows read instead of the whole agents list (which reached 1.36 MB and is rewritten on every
-// call of every helper): a small index of which helper stands where, and one value per helper with what its card
-// shows. A helper's call then redraws its own card, not every row that might hold one.
+// The one way the agents list is written, and what the conversation's rows read instead of the whole list (which
+// reached 1.36 MB): a small index of which helper stands where, and one value per helper with what its card shows.
+// Every write goes through one queue, in order: the list (each run's state worked out anew, crew-state.ts), then the
+// index and the changed cards. A write that fails stops there and the next one brings index and cards in line, so a
+// card can lag its list by one failed write at most, never stand against it for good.
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
 const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
 const crewIndex = atom({ plugin: 'savvy-progress', key: 'crewIndex' } as const, [])
-
+const crewGone = atom({ plugin: 'savvy-progress', key: 'crewGone' } as const, { done: 0, failed: 0, stopped: 0, ended: 0 })
 
 // A card says the work before and the work now, each a run of like calls merged with its count: enough steps for that.
 const CARD_STEPS = 12
 
-/** Where each helper stands and what decides whether the plan step is said under it: never its words or its tools. */
+/** Where each helper stands and what it is doing: never its words or its tools. */
 export const crewIndexOf = (list: readonly AgentRun[]): CrewSpot[] =>
   list
     .filter(run => run.isMain !== true)
-    .map(run => ({
-      id: run.id,
-      ...(run.toolUseId === undefined ? {} : { toolUseId: run.toolUseId }),
-      status: run.status,
-      ...(run.planStep === undefined ? {} : { planSubject: run.planStep.subject }),
-      saysPlan: run.planStep !== undefined && !run.stepNote && !run.history?.at(-1)?.because,
-    }))
+    .map(run => ({ id: run.id, ...(run.toolUseId === undefined ? {} : { toolUseId: run.toolUseId }), status: run.status, kind: kindOf(run) }))
 
 /** A helper as its card needs it: its newest steps, none of what only the Agents page shows. */
 export const cardRunOf = (run: AgentRun): AgentRun => {
@@ -34,34 +32,80 @@ export const cardRunOf = (run: AgentRun): AgentRun => {
   return (run.history?.length ?? 0) > CARD_STEPS ? { ...rest, history: run.history?.slice(-CARD_STEPS) } : rest
 }
 
-// The cards last written. The engine hands back a copy of what it stores, so a run untouched by a write is not the same
-// object again: each card is compared by what it holds. Lost on a reload, harmlessly: every card is written once more.
+/**
+ * A list over MAX_RUNS without its oldest ended helpers (never one still open, never the session's own loop): kept
+ * as `list`, the dropped ones as `gone`, to be counted (`crewGone`) so the chat's total never shrinks.
+ */
+export function evicted(list: AgentRun[]): { list: AgentRun[]; gone: AgentRun[] } {
+  let over = list.length - MAX_RUNS
+  if (over <= 0) return { list, gone: [] }
+  const gone = list.filter(run => {
+    const isDropped = over > 0 && run.isMain !== true && FINAL.includes(kindOf(run))
+    if (isDropped) over -= 1
+    return isDropped
+  })
+  return { list: list.filter(run => !gone.includes(run)), gone }
+}
+
+/** The dropped helpers added to the count of earlier ones, each under how it ended. */
+export const tallied = (tally: CrewTally, gone: readonly AgentRun[]): CrewTally =>
+  gone.reduce((sum, run) => {
+    const kind = kindOf(run)
+    const key: keyof CrewTally = kind === 'done' || kind === 'failed' || kind === 'stopped' ? kind : 'ended'
+    return { ...sum, [key]: sum[key] + 1 }
+  }, tally)
+
+// The cards last written, by what they held. Lost on a reload: each card is then read back once before any write.
 const written = new Map<string, AgentRun>()
 
-/** Brings the index and the changed helpers' cards in line with `list`; writes only what moved. */
-export async function syncCrew($: EngineInterface, list: readonly AgentRun[]): Promise<void> {
+const cardRef = (id: string) => ({ plugin: 'savvy-progress', key: 'crewCard', id }) as const
+
+async function syncCard($: EngineInterface, run: AgentRun): Promise<void> {
+  const card = cardRunOf(run)
+  if (!written.has(run.id)) written.set(run.id, (await $.state.get(cardRef(run.id))).value ?? ({} as AgentRun))
+  if (isSame(card, written.get(run.id))) return
+  await $.state.set(cardRef(run.id), card)
+  // Noted only once it is stored: a write that failed is tried again by the next one.
+  written.set(run.id, card)
+}
+
+/** Brings the index and the changed helpers' cards in line with `list`; a dropped helper's card is emptied. */
+export async function syncCrew($: EngineInterface, list: readonly AgentRun[], gone: readonly AgentRun[] = []): Promise<void> {
   const index = crewIndexOf(list)
   if (!isSame(index, await read($, crewIndex))) await update($, crewIndex, () => index)
-  for (const run of list) {
-    if (run.isMain === true) continue
-    const card = cardRunOf(run)
-    if (isSame(card, written.get(run.id))) continue
-    written.set(run.id, card)
-    await $.state.set({ plugin: 'savvy-progress', key: 'crewCard', id: run.id }, card)
+  for (const run of list) if (run.isMain !== true) await syncCard($, run)
+  for (const run of gone) {
+    await $.state.set(cardRef(run.id), null)
+    written.delete(run.id)
   }
 }
 
-/** The one way the agents list is written: the rows' index and cards follow it. */
-export async function writeAgents($: EngineInterface, fn: (list: AgentRun[]) => AgentRun[]): Promise<AgentRun[]> {
-  const next = await update($, agents, fn)
-  await syncCrew($, next)
+async function writeNow($: EngineInterface, fn: (list: AgentRun[]) => AgentRun[]): Promise<AgentRun[]> {
+  const at = await $.clock.now()
+  let gone: AgentRun[] = []
+  const next = await update($, agents, list => {
+    const kept = evicted(withStates(fn(list), at))
+    gone = kept.gone
+    return kept.list
+  })
+  if (gone.length > 0) await update($, crewGone, tally => tallied(tally, gone))
+  await syncCrew($, next, gone)
   return next
+}
+
+// The queue's tail: each write starts once the one before it settled, whether it was stored or failed.
+let tail: Promise<unknown> = Promise.resolve()
+
+/** The one way the agents list is written: in order, each run's state with it, the rows' index and cards after it. */
+export function writeAgents($: EngineInterface, fn: (list: AgentRun[]) => AgentRun[]): Promise<AgentRun[]> {
+  const turn = tail.then(() => writeNow($, fn))
+  tail = turn.catch(() => undefined)
+  return turn
 }
 
 /** For a draw: the cards of the helpers standing at a row, in the index's order; one not yet written is left out. */
 export async function cardsOf($: EngineInterface, spots: readonly CrewSpot[]): Promise<AgentRun[]> {
   // One helper's own value each: its write redraws the rows it stands at, no other.
-  const runs = await Promise.all(spots.map(async spot => (await $.state.get({ plugin: 'savvy-progress', key: 'crewCard', id: spot.id })).value))
+  const runs = await Promise.all(spots.map(async spot => (await $.state.get(cardRef(spot.id))).value))
   return runs.filter((run): run is AgentRun => run !== null && run !== undefined)
 }
-

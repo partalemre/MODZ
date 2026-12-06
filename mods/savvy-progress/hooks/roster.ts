@@ -4,17 +4,18 @@ import type { AgentRun } from '../types'
 import { windowOf } from './pricing'
 import { tradeOfTask } from './trade'
 import { nextLook } from './identity'
-import { MAX_RUNS } from './state'
 import { keptEnded } from './agents'
-import { LONG_TOOL_MS, QUIET_MS } from './insight'
+import { ENGINE_ENDED, MISS_POLLS, answeredOf, lastEventOf } from './crew-state'
 
-// The engine's own agent list is the truth about who exists and who ended. Events fill in the
-// detail, but an agent spawned before this mod loaded, or one whose end event never came, would
-// otherwise be missing or stuck: the roster adds the first and closes the second.
+// The engine's own agent list, folded in at each beat. It adds a helper spawned before this mod loaded and records
+// what the engine says of each run; crew-state.ts decides what that means. Only an end the engine names
+// (completed, failed, killed) or a helper gone from the list beat after beat ends a run here, and never one that
+// answered: its answer already told how it ended.
 
-const ENDED = ['completed', 'failed', 'killed']
+export const isEnded = (info: Pick<AgentInfo, 'status'>): boolean => ENGINE_ENDED.includes(info.status)
 
-export const isEnded = (info: Pick<AgentInfo, 'status'>): boolean => ENDED.includes(info.status)
+/** A word read this soon after a run's own event may have been taken before it: it is not recorded. */
+export const ROSTER_LAG_MS = 2000
 
 const arrival = (info: AgentInfo, list: AgentRun[], at: number): AgentRun => ({
   id: info.id,
@@ -37,31 +38,46 @@ const arrival = (info: AgentInfo, list: AgentRun[], at: number): AgentRun => ({
   toolCount: 0,
 })
 
-// An ended agent never seen before is not added: its card would show a duration nobody observed.
-const settled = (a: AgentRun, info: AgentInfo, at: number): AgentRun => ({
+// The engine named its end. It ends when it was last heard, not now: a run found hours later did not work all that
+// time. `completed` with no answer seen is still the engine's own word that it completed.
+const settled = (a: AgentRun, info: AgentInfo): AgentRun => ({
   ...keptEnded(a),
   status: info.status === 'completed' ? 'done' : 'failed',
   endReason: info.status === 'killed' ? 'aborted' : a.endReason,
-  endedAt: a.endedAt ?? at,
+  endedAt: a.endedAt ?? lastEventOf(a),
 })
 
-const lastHeard = (a: AgentRun): number => Math.max(a.heardAt ?? 0, a.startedAt)
+// A run the engine lists: marked as listed, its word kept with the moment it was first read; nothing moves when the
+// word is the same, so a beat that learns nothing writes nothing.
+function seen(a: AgentRun, info: AgentInfo, at: number): AgentRun {
+  const isNewWord = a.engine?.status !== info.status
+  const name = info.name ?? a.engineName
+  if (!isNewWord && a.isListed === true && (a.misses ?? 0) === 0 && name === a.engineName) return a
+  return { ...a, isListed: true, misses: 0, ...(name === undefined ? {} : { engineName: name }), engine: isNewWord ? { status: info.status, since: at } : a.engine }
+}
 
-// A helper the engine holds no loop for any more is over. It ends when it was last heard, not now: a run found
-// hours later did not work all that time. Its words, if it gave any, were its answer.
-const gone = (a: AgentRun): AgentRun => ({ ...keptEnded(a), status: 'done', endReason: undefined, endedAt: lastHeard(a) })
+// A listed run missing from the list: counted beat by beat, up to MISS_POLLS (then no more writes). Unanswered and
+// still running by then, it ended with no end seen: `ended`, its result unknown. A run never listed (a workflow's
+// agent, which no list names) is left to its own events.
+function missed(a: AgentRun): AgentRun {
+  const misses = a.misses ?? 0
+  if (a.isListed !== true || misses >= MISS_POLLS) return a
+  const next = { ...a, misses: misses + 1 }
+  const isGone = next.misses >= MISS_POLLS && a.status === 'running' && answeredOf(a) === undefined
+  return isGone ? { ...keptEnded(next), status: 'ended', endedAt: lastEventOf(a) } : next
+}
 
-// Whether a running run the roster no longer shows a working loop for is over. `waiting` is a loop that ended its turn
-// with background work left open (the harness calls it completed): over once it has been quiet a while, since a turn
-// it wakes for is heard at once and reopens it. Missing: over at once if the roster ever listed it (the engine dropped
-// it, or restarted); one it never listed (spawned outside the roster) only after a silence as long as a long call.
-function isOver(a: AgentRun, info: AgentInfo | undefined, at: number): boolean {
-  if (a.status !== 'running' || a.isMain === true || a.agentId === undefined) return false
-  const quiet = at - lastHeard(a)
-  if (info?.status === 'waiting') return quiet >= QUIET_MS
-  if (info !== undefined) return false
+// A run that ended with no end seen and is listed again at work was not over: the engine holds it.
+const back = (a: AgentRun, info: AgentInfo): AgentRun =>
+  a.status === 'ended' && !isEnded(info) ? { ...a, status: 'running', endedAt: undefined } : a
 
-  return a.isListed === true || quiet >= LONG_TOOL_MS
+function foldOne(a: AgentRun, info: AgentInfo | undefined, at: number): AgentRun {
+  if (a.isMain === true) return a
+  // The list and the events race: a word read just after the run's own event may be older than it.
+  if (at - lastEventOf(a) < ROSTER_LAG_MS) return a
+  if (info === undefined) return missed(a)
+  const next = back(seen(a, info, at), info)
+  return next.status === 'running' && isEnded(info) && answeredOf(next) === undefined ? settled(next, info) : next
 }
 
 // A run whose spawn named no agent id waits under its tool call; the roster's entry with the same
@@ -71,34 +87,21 @@ const sameWords = (a: AgentRun, info: AgentInfo): boolean =>
 
 const adopt = (a: AgentRun, info: AgentInfo): AgentRun => ({ ...a, agentId: info.id, parentId: a.parentId ?? info.parentId })
 
-// A subagent woken again (a message, its background work done) works on: its next model request reopens it. One the
-// person stopped stays stopped until a new turn of its own starts.
+// The session's own loop, reopened for a turn that woke on its own (main-run.ts). One the person stopped stays stopped.
 export const reopen = (a: AgentRun): AgentRun =>
   a.status === 'running' || a.endReason === 'aborted' ? a : { ...a, status: 'running', endReason: undefined, endedAt: undefined }
 
-/**
- * The list with the roster folded in; the same array when nothing moved. Runs the roster lists are marked so, and a
- * running run the engine holds no working loop for is ended (`isOver`): at every beat, so at a start, a reload and
- * after a compaction too.
- */
+/** The list with the roster folded in; the same array when nothing moved. A failed read is no roster: call none. */
 export function reconcile(list: AgentRun[], roster: AgentInfo[], at: number): AgentRun[] {
   let next = list
   for (const info of roster) {
     const known = next.find(a => a.agentId === info.id || a.id === info.id)
     const waiting = known ? undefined : next.find(a => sameWords(a, info))
     if (waiting) next = next.map(a => (a === waiting ? adopt(a, info) : a))
-    else if (!known && !isEnded(info)) next = [...next, arrival(info, next, at)].slice(-MAX_RUNS)
-    else if (known?.status === 'running' && isEnded(info)) next = next.map(a => (a === known ? settled(a, info, at) : a))
+    // An ended agent never seen before is not added: its card would show a duration nobody observed.
+    else if (!known && !isEnded(info)) next = [...next, arrival(info, next, at)]
   }
   const listed = new Map(roster.map(info => [info.id, info]))
-  const byRun = (a: AgentRun): AgentInfo | undefined => listed.get(a.agentId ?? a.id)
-  // Only a running run needs to be known as listed: written once, the first time the roster shows it.
-  const isUnmarked = (a: AgentRun): boolean => a.status === 'running' && byRun(a) !== undefined && a.isListed !== true
-  if (next.every(a => !isUnmarked(a) && !isOver(a, byRun(a), at))) return next
-
-  return next.map(a => {
-    const info = byRun(a)
-    const marked = isUnmarked(a) ? { ...a, isListed: true } : a
-    return isOver(marked, info, at) ? gone(marked) : marked
-  })
+  const folded = next.map(a => foldOne(a, listed.get(a.agentId ?? a.id), at))
+  return folded.every((a, i) => a === next[i]) ? next : folded
 }

@@ -1,7 +1,7 @@
 
 import { detailPane } from './detail'
 import { spent } from './build'
-import { percentText, tokensText } from './format'
+import { agoText, percentText, tokensText } from './format'
 import { WIDE_ROW, dotPic, factsPic, headPic, mapPic, stoppedAt } from './svg-rows'
 import { busyText, rowWidth } from './view'
 import type { PaneView, Ui } from './view'
@@ -57,12 +57,39 @@ function rowOf(ui: Ui, view: PaneView, project: Project, width: number) {
     )
   }
 
-  // The project's own name is its button: it is what the row opens, and it never changes on a redraw.
+  // The project's own name is its button: it is what the row opens, and it never changes on a redraw. Hovering the
+  // row floats where it stopped (rule E); the row says its facts without it.
   return (
     <Box key={key} flexDirection="row" columnGap={1} alignItems="center">
-      <Svg key={`${key}:dot`} {...view.motion.pic(`${key}:dot`, dotPic(project))} />
+      <Svg key={`${key}:dot`} {...budgeted(view.motion.pic(`${key}:dot`, dotPic(project)), project)} />
       <Box flexDirection="row" flexGrow={1} flexShrink={1}><Button key={`${key}:b`} label={project.name} plain onPress={press} /></Box>
-      <Svg key={`${key}:s`} {...view.motion.pic(`${key}:s`, factsPic(project, { isWide: width >= WIDE_ROW, nowMs: view.nowMs }))} />
+      <Svg key={`${key}:s`} {...budgeted(view.motion.pic(`${key}:s`, factsPic(project, { isWide: width >= WIDE_ROW, nowMs: view.nowMs })), project)} />
+      {peekOf(ui, project, view.nowMs)}
+    </Box>
+  )
+}
+
+// A frame only for a project at work; a resting row is an image, its entrance still plays (the drawing budget).
+function budgeted<T extends { isInteractive: true }>(pic: T, project: Project): Omit<T, 'isInteractive'> {
+  if (project.isLive) return pic
+  const { isInteractive: _frame, ...still } = pic
+
+  return still
+}
+
+const PEEK_CELLS = 76
+
+// Where the project stopped and when, built at draw time: no hook runs on hover.
+function peekOf(ui: Ui, project: Project, nowMs: number) {
+  const { Box, Text } = ui
+  const stopped = stoppedAt(project)
+  if (stopped === '') return null
+  const when = project.isLive ? words().live : agoText(Date.parse(project.lastAt) || 0, nowMs)
+
+  return (
+    <Box display="none" hover={{ display: 'flex' }} position="absolute" flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
+      <Text dimColor>{when}</Text>
+      <Text>{stopped.slice(0, PEEK_CELLS)}</Text>
     </Box>
   )
 }

@@ -183,6 +183,27 @@ function markOf(ui: Ui, entry: Entry, view: DeskView) {
   )
 }
 
+// What a done step's helpers did, revealed while the pointer is on its row (rule E): built at draw time, capped, and
+// left out when there is nothing more to tell. In the rail it floats as a card; the row says everything without it.
+const PEEK = { lines: 8, cells: 76 } as const
+
+function peekOf(ui: Ui, entry: Entry, view: DeskView) {
+  const { Box, Text } = ui
+  if (entry.state !== 'done' || entry.step === undefined) return null
+  const track = view.tracks[entry.step.key]
+  const helpers = (track?.agents ?? []).filter(agent => !agent.isRunning).map(agent => `•  ${helperTask(agent, view.outside)}`)
+  const files = filesText(track?.files ?? [])
+  if (helpers.length === 0 && files === '') return null
+  const lines = [...helpers, files].filter(Boolean).slice(0, PEEK.lines).map(line => line.slice(0, PEEK.cells))
+
+  return (
+    <Box display="none" hover={{ display: 'flex' }} position="absolute" flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
+      {helpers.length > 0 ? <Text key="peek-head" dimColor>{words().agentsDone(helpers.length)}</Text> : null}
+      {lines.map((line, n) => <Text key={`peek-${n}`}>{line}</Text>)}
+    </Box>
+  )
+}
+
 // One step: its mark and its words beside it. The step under way sits in a soft card, the one place that stands out.
 function rowOf(ui: Ui, entry: Entry, view: DeskView) {
   const { Box } = ui
@@ -192,6 +213,7 @@ function rowOf(ui: Ui, entry: Entry, view: DeskView) {
       {markOf(ui, entry, view)}
       <Box flexDirection="column" flexGrow={1} flexShrink={1}>
         {wordsOf(ui, entry, view)}
+        {peekOf(ui, entry, view)}
       </Box>
     </Box>
   )

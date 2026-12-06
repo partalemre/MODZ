@@ -42,19 +42,14 @@ const squeezed = (text: string): string => text.replace(/\s+/g, ' ').trim()
 // The row's words again, alone or followed by the files they touch (modz's `sentence · [a], [b]`).
 const isSaid = (words: string, lead: string): boolean => words === lead || words.startsWith(`${lead} · `)
 
-// modz's hover card (mods/modz/hooks/plain-card.tsx): a Box drawn hidden and out of the flow, revealed on hover.
-const isCard = (node: unknown): boolean => {
-  const el = node as Node & { props?: { position?: unknown; display?: unknown } }
+// modz's hover card (mods/modz/hooks/plain-card.tsx): a Box drawn hidden in the flow, under the words it opens from.
+const isCard = (node: unknown): boolean => (node as Node)?.type === 'Box' && (node as { props?: { display?: unknown } }).props?.display === 'none'
 
-  return el?.type === 'Box' && el.props?.position === 'absolute' && el.props?.display === 'none'
-}
+// The first part a line draws that `is` picks: modz's step icon, or its hover card.
+function firstOf(node: unknown, is: (node: unknown) => boolean): unknown {
+  if (is(node)) return node
 
-// The first picture a part draws: modz's step icon, in its kind's colour.
-function firstSvg(node: unknown): unknown {
-  const el = node as Node
-  if (el?.type === 'Svg') return el
-
-  return (el?.children ?? []).map(firstSvg).find(found => found !== undefined)
+  return ((node as Node)?.children ?? []).map(child => firstOf(child, is)).find(found => found !== undefined)
 }
 
 /**
@@ -66,36 +61,35 @@ function firstSvg(node: unknown): unknown {
 export type Said = { beneath: RenderElement; linked: string | null; card?: RenderElement; icon?: RenderElement }
 
 /**
- * Also takes out modz's hover card, which the skin's row carries instead (its own keyed Box is then the hover scope),
- * and the icon of a line it took out, so the row wears the step's colour.
+ * From a line it takes out, also hands up modz's hover card, which the skin's row then carries under it (a keyed Box
+ * around the row is its hover target), and its icon, so the row wears the step's colour.
  */
 export function saidBeneath(beneath: RenderElement, lead: string): Said {
   const node = beneath as Node
   if (node.type !== 'Box' || !Array.isArray(node.children) || !node.children.some(isEngine)) return { beneath, linked: null }
   let linked: string | null = null
   let icon: unknown
-  const card = node.children.find(isCard) as RenderElement | undefined
+  let card: unknown
   const kept = node.children.filter(child => {
-    if (isCard(child)) return false
     if (isEngine(child) || linked !== null || (child as Node)?.props?.key !== SAID_KEY) return true
     const said = firstWords(child)
     if (said === null || !isSaid(squeezed(said.words), squeezed(lead))) return true
     linked = said.markdown
-    icon = firstSvg(child)
+    icon = firstOf(child, part => (part as Node)?.type === 'Svg')
+    card = firstOf(child, isCard)
 
     return false
   })
-  const { key: _scope, ...props } = ((node as { props?: Record<string, unknown> }).props ?? {}) as Record<string, unknown>
 
-  return { beneath: { ...beneath, props, children: kept } as RenderElement, linked, card, icon: icon as RenderElement | undefined }
+  return { beneath: { ...beneath, children: kept } as RenderElement, linked, card: card as RenderElement | undefined, icon: icon as RenderElement | undefined }
 }
 
 // A skin redraws the engine's row, not another mod's: what a mod beneath it draws (a PR card) stays, under the row.
-// A hover card goes in a keyed Box around the row, so resting on the row shows it.
+// A hover card goes in the flow right under the row, both in one keyed Box: resting on the row opens it.
 export function withBeneath(look: Look, row: RenderElement, beneath: RenderElement, card?: RenderElement): RenderElement {
   const { Box } = look.ui
   const own = ownOf(beneath)
-  if (card !== undefined) return <Box key="plain-peek" flexDirection="column" gap={1}>{row}{own}{card}</Box>
+  if (card !== undefined) return <Box flexDirection="column" gap={1}><Box key="plain-peek" flexDirection="column">{row}{card}</Box>{own}</Box>
 
   return own === null ? row : <Box flexDirection="column" gap={1}>{row}{own}</Box>
 }

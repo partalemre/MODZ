@@ -72,20 +72,29 @@ async function start($: any, on: any) {
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/w' })
 }
 
+// What the row shows with the pointer away: hidden cards left out.
+const shown = (node: any): string[] => (node?.props?.display === 'none' ? [] : typeof node === 'string' ? [node] : node?.type === 'Markdown' ? [String(node.props.text)] : (node?.children ?? []).flatMap(shown))
 const texts = (node: any): string[] => (typeof node === 'string' ? [node] : node?.type === 'Markdown' ? [String(node.props.text)] : (node?.children ?? []).flatMap(texts))
 
-test('desktop: the card sits hidden in a keyed Box around the call, and the row says all it said without it', async ($, on) => {
+const find = (node: any, is: (node: any) => boolean): any =>
+  is(node) ? node : (node?.children ?? []).map((child: any) => find(child, is)).find((found: any) => found !== undefined)
+
+test('desktop: the card sits hidden in the flow under the step’s words, which alone are keyed; the row says the same without it', async ($, on) => {
   await start($, on)
   const props = { tool_use_id: 'peek-edit', tool: 'Edit', input: { file_path: '/w/index.js', old_string: 'a = 1', new_string: 'a = 2' }, isRunning: false, isErrored: false, isInterrupted: false }
   const ui = await $.ui.mount({ ...SITE, surface: 'desktop', component: 'ToolUse', requestId: 'peek-edit', props })
   const drawn: any = await ui.drawn()
-  expect(drawn.props.key).toBe('plain-peek')
-  const card = drawn.children.find((child: any) => child?.props?.position === 'absolute')
+  const anchor = find(drawn, node => node?.props?.key === 'plain-0-peek')
+  expect(texts(anchor.children[0]).join(' ')).toBe('[index.js](<file:///w/index.js>) dosyasını değiştirdi')
+  const card = anchor.children[1]
   expect(card.props.display).toBe('none')
   expect(card.hover).toEqual({ display: 'flex' })
   expect(card.props.key).toBeUndefined()
+  expect(card.props.position).toBeUndefined()
   expect(texts(card)).toEqual(['/w/index.js · 1 satır değişti', '- a = 1', '+ a = 2'])
-  expect(texts(drawn).join(' ')).toContain('[index.js](<file:///w/index.js>) dosyasını değiştirdi')
+  // Only the words are a hover target: the Box around the engine's row is not keyed.
+  expect(drawn.props.key).toBeUndefined()
+  await ui.unmount()
   // The terminal has no hover card.
   const term = await $.ui.mount({ ...SITE, surface: 'terminal', component: 'ToolUse', requestId: 'peek-term', props: { ...props, tool_use_id: 'peek-term' } })
   expect((await term.findAll({ type: 'Box' })).some((box: any) => box.props?.display === 'none')).toBe(false)
@@ -100,5 +109,5 @@ test('desktop: a folded run gives a step of one call its card; its words still s
   const ui = await $.ui.mount({ ...SITE, surface: 'desktop', component: 'ToolGroup', requestId: 'group:peek', props: { calls, isActive: false, isExpanded: false } })
   const cards = (await ui.findAll({ type: 'Box' })).filter((box: any) => box.props?.display === 'none')
   expect(cards).toHaveLength(2)
-  expect(texts(await ui.drawn()).join(' ')).toContain('Klasöre bak ✓')
+  expect(shown(await ui.drawn()).join(' ')).toContain('Klasöre bak ✓')
 })

@@ -76,7 +76,8 @@ function placed(target: Target, size: { w: number; h: number }, box: Box): { x: 
 
 /** The card for `target`: `id` names it (a preview opens it with `.cd-<id>`). */
 export function cardSvg(id: string, lines: readonly CardLine[], target: Target, box: Box): string {
-  const room = Math.max(box.width / 2 - target.halfW - GAP - EDGE * 2, 140)
+  // As wide as the roomier side of the target lets it be, where `placed` puts it: a card by a crab near one end reads whole.
+  const room = Math.max(Math.max(target.x, box.width - target.x) - target.halfW - GAP - EDGE * 2, 140)
   const natural = Math.max(...lines.map(widthOf)) + PAD.x * 2
   const w = Math.ceil(Math.min(MAX_W, room, natural))
   const laid = lay(lines, w - PAD.x * 2)

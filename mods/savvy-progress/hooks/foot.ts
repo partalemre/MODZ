@@ -1,6 +1,6 @@
 import { isWorking } from './crew-state'
 import { crabRects } from './crabs'
-import type { CrabRect } from './crabs'
+import type { FootLine, FootProps, FootStep } from './foot-client'
 import { lookOf } from './identity'
 import type { CardLine } from './strip-card'
 import { linesOf } from './strip-crew'
@@ -12,12 +12,6 @@ import { dressOf } from './tiers'
 // The session's scene on the message box's top edge (`/skin world on`, desktop): the plan's steps along the edge, the
 // session crab at its step, the helpers beside it. Built here as plain data; hooks/foot-client.tsx draws it in cells,
 // moves it and opens the cards, with no redraw of this mod's.
-
-export type FootLine = { text: string; label?: string; isBold?: boolean }
-export type FootStep = { state: 'done' | 'now' | 'next'; lines: FootLine[] }
-/** `isMoving`: at work, so its legs step; `isNew`: just started, so it drops in; `isLeaving`: just ended, drawn dim. */
-export type FootCrab = { id: string; rects: CrabRect[]; lines: FootLine[]; isMoving: boolean; isNew: boolean; isLeaving: boolean }
-export type FootProps = { cols: number; steps: FootStep[]; stand: number; lead: FootCrab; helpers: FootCrab[] }
 
 /** More steps than this draw no dots: the crabs stand at the plan's place along a bare edge. */
 export const FOOT_STEPS_MAX = 24

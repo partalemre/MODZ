@@ -9,8 +9,8 @@ import type { BackdropSpec } from '../hooks/backdrop-scene'
 import { setLang } from '../hooks/i18n'
 import { crabRects } from '../hooks/crabs'
 import { footOf } from '../hooks/foot'
-import type { FootProps } from '../hooks/foot'
 import Foot, { FOOT_ROWS } from '../hooks/foot-client'
+import type { FootProps } from '../hooks/foot-client'
 import type { SceneSpec } from '../hooks/strip-scene'
 import { test, BAND, SECOND, drawnByKey, pageText, setup, spawn } from './fixtures'
 
@@ -82,7 +82,7 @@ function seated(props: FootProps) {
     elements: { Box: 'Box', Text: 'Text' },
     state: undefined,
     columns: props.cols,
-    rows: FOOT_ROWS,
+    rows: FOOT_ROWS.rest,
     beneath: [],
     isWindowFocused: true,
     isMotionReduced: false,
@@ -114,18 +114,30 @@ test('client: a new helper falls in from above and settles, a helper already the
 
 test('client: the card opens for the crab under the pointer and for a step, and closes when the pointer leaves', () => {
   setLang('tr')
-  const foot = footOf(scene({ lead: { busyMs: 37 * MINUTE, cost: 4.2 } }), CELL.cols)
+  const foot = footOf(scene({ helpers: [], lead: { busyMs: 37 * MINUTE, cost: 4.2 } }), CELL.cols)
   const { kept, draw } = seated(foot)
   draw()
   // The session crab stands at the middle step: the middle column, on the edge.
-  kept.point?.({ type: 'move', x: 44, y: FOOT_ROWS - 1, fine: { x: 44.5, y: FOOT_ROWS - 1 } })
+  // At rest the region is the crabs' rows alone; with a card open it is tall, and the pointer counts from its new top.
+  kept.point?.({ type: 'move', x: 44, y: 2, fine: { x: 44.5, y: FOOT_ROWS.rest - 0.5 } })
   expect(draw()).toContain('Claude, bu sohbetin kendisi')
   expect(draw()).toContain('$4,2')
-  kept.point?.({ type: 'move', x: 2, y: FOOT_ROWS - 1, fine: { x: 2.8, y: FOOT_ROWS - 0.3 } })
+  kept.point?.({ type: 'move', x: 2, y: 9, fine: { x: 2.8, y: FOOT_ROWS.tall - 0.3 } })
   expect(draw()).toContain('Step 1')
   expect(draw()).not.toContain('Claude, bu sohbetin kendisi')
   kept.point?.({ type: 'leave', x: 2, y: 0 })
   expect(draw()).not.toContain('"key":"card"')
+})
+
+test('client: the region is the crabs alone at rest and tall only for a card or a fall', () => {
+  const calm = seated(footOf(scene({ helpers: [] }), CELL.cols))
+  expect(JSON.parse(calm.draw()).props.height).toBe(FOOT_ROWS.rest)
+  calm.kept.point?.({ type: 'move', x: 44, y: 2, fine: { x: 44.5, y: FOOT_ROWS.rest - 0.5 } })
+  expect(JSON.parse(calm.draw()).props.height).toBe(FOOT_ROWS.tall)
+  const falling = seated(footOf(scene(), CELL.cols))
+  expect(JSON.parse(falling.draw()).props.height).toBe(FOOT_ROWS.tall)
+  for (let i = 0; i < 20; i++) falling.kept.tick?.()
+  expect(JSON.parse(falling.draw()).props.height).toBe(FOOT_ROWS.rest)
 })
 
 test('client: an idle scene asks for no redraw, and reduced motion stills a working one', () => {
@@ -216,7 +228,7 @@ test('band: with the world on the area over the message box holds nothing of thi
 
 const FOOT = { plugin: 'savvy-progress', surface: 'desktop' as const, component: 'BesidePrompt' as const, requestId: 'beside', props: { maxColumns: 2, floatColumns: 97, floatRows: 14, isWorking: true, view: {} } }
 
-test('world: the scene stands on the message box, a client with the plan and the crabs; off, narrow or short, it is left out', SKINS, async ($: any, on: any) => {
+test('world: the scene stands on the message box, a client with the plan and the crabs; off or on the terminal it is left out', SKINS, async ($: any, on: any) => {
   await setup($, on)
   await spawn($, 'Run the tests')
   await askWorld($, true)
@@ -224,16 +236,16 @@ test('world: the scene stands on the message box, a client with the plan and the
   const client = (await foot.findAll({ type: 'Client' }))[0] as any
 
   expect(client.props.module).toBe('hooks/foot-client.tsx')
-  expect(client.props.height).toBe(FOOT_ROWS)
+  // No height of its own: the client's drawing gives it, three rows at rest, so the conversation keeps the pointer.
+  expect(client.props.height).toBeUndefined()
   expect(client.props.width).toBe(89)
   expect((client.props.props as FootProps).helpers.map(helper => helper.id)).toEqual(['a1'])
   expect(said((client.props.props as FootProps).lead.lines)).toContain('Maliyet')
   await foot.unmount()
-  for (const props of [{ ...FOOT.props, floatColumns: 30 }, { ...FOOT.props, floatRows: 4 }]) {
-    const none = await $.ui.mount({ ...FOOT, props } as never)
-    expect((await none.drawn())?.type).toBe('engine')
-    await none.unmount()
-  }
+  // A narrow pane still gets the scene (the helpers at work have no card anywhere else), cut at its edge.
+  const narrow = await $.ui.mount({ ...FOOT, props: { ...FOOT.props, floatColumns: 20 } } as never)
+  expect(((await narrow.findAll({ type: 'Client' }))[0] as any).props.width).toBe(30)
+  await narrow.unmount()
   const terminal = await $.ui.mount({ ...FOOT, surface: 'terminal' } as never)
   expect((await terminal.drawn())?.type).toBe('engine')
   await askWorld($, false)

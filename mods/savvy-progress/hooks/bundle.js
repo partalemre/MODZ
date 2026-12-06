@@ -8560,8 +8560,6 @@ function footOf(spec, cols) {
   };
 }
 
-const FOOT_ROWS = 10;
-
 const BOX = { max: 122, margin: 8, right: 1.3 };
 const COLS_MIN = 30;
 const SPEC_PX = 720;
@@ -8571,9 +8569,7 @@ function onFoot(on) {
     if (e.surface !== "desktop" || !("Client" in ui) || !await isWorldAsked($))
       return next(e);
     const room = e.props;
-    const cols = Math.min(BOX.max, Math.floor((room.floatColumns ?? 0) - BOX.margin));
-    if (cols < COLS_MIN || (room.floatRows ?? 0) < FOOT_ROWS)
-      return next(e);
+    const cols = Math.max(COLS_MIN, Math.min(BOX.max, Math.floor((room.floatColumns ?? 0) - BOX.margin)));
     const { Box, Client } = ui;
     const props = footOf(await sceneFacts(stripIo($), SPEC_PX), cols);
     return h(Box, {
@@ -8583,14 +8579,12 @@ function onFoot(on) {
       position: "absolute",
       anchor: "above",
       right: BOX.right,
-      width: cols,
-      height: FOOT_ROWS
+      width: cols
     }, h(Client, {
       key: "savvy-foot",
       module: "./foot-client.tsx",
       props,
-      width: cols,
-      height: FOOT_ROWS
+      width: cols
     })));
   }).catch(($, e, next) => next(e));
 }

@@ -68,8 +68,9 @@ declare module 'claude-code' {
     // names the pane of a row whose mod did not put it up when asked.
     modz: { open: ModzOpen; stage: ModzStage; cards: Record<string, HubCard>; layout: HubLayout; isEditing: boolean; isUpkeepOpen: boolean; isOn: boolean; unanswered: string | null; beat: number; drawn: readonly string[]; act: ModzAct; links: Links | null; weights: Weights | null; updates: Updates | null }
     // Each listed mod's own hub line (hooks/hub.ts BASES), which the hub listens for and keeps.
-    // The agents page the hub draws itself (hooks/pages/agents.tsx) reads what savvy-progress keeps.
-    'savvy-progress': { hub: HubCard; home: ModzHome; shown: ModzStage; agents: unknown; flow: unknown; job: unknown; tasks: unknown; panel: unknown; limit: unknown; types: unknown; crab: unknown; chats: unknown; crewGone: unknown }
+    // The agents page the hub draws itself (hooks/pages/agents.tsx) reads what savvy-progress keeps; the village
+    // (hooks/village.ts) reads `self` too.
+    'savvy-progress': { hub: HubCard; home: ModzHome; shown: ModzStage; self: unknown; agents: unknown; flow: unknown; job: unknown; tasks: unknown; panel: unknown; limit: unknown; types: unknown; crab: unknown; chats: unknown; crewGone: unknown }
     // The Files page the hub draws itself (hooks/pages/files.tsx) reads what filetree keeps.
     filetree: { hub: HubCard; home: ModzHome; shown: ModzStage; tree: unknown; theme: unknown; activity: unknown; turn: unknown; reads: unknown; look: unknown; feel: unknown }
     // The plan page the hub draws itself (hooks/pages.tsx) reads what plan-steps keeps.
@@ -83,7 +84,8 @@ declare module 'claude-code' {
     // `host`: true while hud-pro's Usage pane hosts session-budget, cache-tax and effort-router, which then have no hub row.
     // The Usage page the hub draws itself (hooks/pages/usage.tsx) reads what hud-pro keeps, and the sections it hosts.
     'hud-pro': { hub: HubCard; home: ModzHome; shown: ModzStage; host: boolean; beat: unknown; usage: unknown; turn: unknown; lastTurn: unknown; history: unknown; isCompacting: unknown; contextTurns: unknown; lastCompact: unknown; isLive: unknown; past: unknown; pastRange: unknown; shares: unknown; focus: unknown; breakdown: unknown }
-    skins: { hub: HubCard; home: ModzHome; shown: ModzStage }
+    // `prefs.world`: the person asked for the world (`/skin world on`), and the hub draws its village.
+    skins: { hub: HubCard; home: ModzHome; shown: ModzStage; prefs: unknown }
     'effort-router': { hub: HubCard; home: ModzHome; shown: ModzStage; section: unknown }
     // Sections the Usage page shows for the meter mods hud-pro hosts.
     'session-budget': { section: unknown }

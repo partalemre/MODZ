@@ -34,6 +34,8 @@ import { refreshSide, sidePage, wireUpkeep } from './upkeep'
 import type { Theme } from './theme'
 import { plainViewOf, viewOf } from './view'
 import type { Frame, Parts } from './view'
+import { chatsOf, villageSvg, villageWidth } from './village'
+import type { Banner } from './village'
 import { hubWords } from './words'
 
 const PANE = HUB_PANE
@@ -117,7 +119,35 @@ function actionsOf($: EngineInterface): HubActions {
 
 type Site = { surface: string; columns: number }
 
-const frameOf = async ($: EngineInterface, site: Site): Promise<Frame> => ({ ...site, theme: await themeNow($), actions: actionsOf($) })
+const MINUTE_MS = 60_000
+
+// Another mod's value, or nothing where that mod is not loaded. The refs stay literal: the engine follows them.
+const valueOf = (read: Promise<{ value: unknown }>): Promise<unknown> => read.then(got => got.value, () => undefined)
+
+// The village (village.ts) only with `/skin world on` and on the desktop: elsewhere nothing more is read, so the hub
+// draws and redraws as it always has. A failure costs the banner alone. Whole minutes keep the frame's source still.
+async function villageOf($: EngineInterface, site: Site): Promise<Banner | null> {
+  if (site.surface !== 'desktop') return null
+  const prefs = await valueOf($.state.get({ plugin: 'skins', key: 'prefs' }))
+  if ((prefs as { world?: unknown } | undefined)?.world !== true) return null
+  try {
+    const kept = {
+      self: await valueOf($.state.get({ plugin: 'savvy-progress', key: 'self' })),
+      agents: await valueOf($.state.get({ plugin: 'savvy-progress', key: 'agents' })),
+      chats: await valueOf($.state.get({ plugin: 'savvy-progress', key: 'chats' })),
+      tasks: await valueOf($.state.get({ plugin: 'plan-steps', key: 'tasks' })),
+    }
+    const now = Math.floor((await $.clock.now()) / MINUTE_MS) * MINUTE_MS
+
+    return villageSvg({ width: villageWidth(site.columns), now, chats: chatsOf(kept) })
+  } catch (cause) {
+    $.ui.log(`modz: the village could not be drawn: ${String(cause)}`, { to: 'debug' })
+
+    return null
+  }
+}
+
+const frameOf = async ($: EngineInterface, site: Site): Promise<Frame> => ({ ...site, theme: await themeNow($), actions: actionsOf($), village: await villageOf($, site) })
 
 // What the hub is drawn from (view.ts), read where `$` is. A clock that cannot be read costs the running times
 // their exactness, never the hub.

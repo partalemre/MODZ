@@ -11,7 +11,6 @@ import { HomeButton } from './kit/home'
 import { setLang } from './kit/lang'
 import { paneMotion } from './kit/moving'
 import { pinned } from './kit/pin'
-import { liveFiles } from './scan-delta'
 import { isOffStage, shownOf } from './kit/stage'
 import { isTextSurface } from './kit/ui'
 import { paneTree } from './pane'
@@ -35,8 +34,6 @@ const DEFAULT_COLUMNS = 48
 type Timer = { cancel: () => void }
 const kept = { paths: null as Paths | null, isReading: false, waitingEstimate: null as readonly string[] | null, hasReadError: false, timer: null as Timer | null, platform: 'darwin', written: '', wasDrawn: false }
 const motion = paneMotion()
-// The live transcripts' summaries, kept for the engine's life so each timed read takes only their new bytes.
-const live = liveFiles()
 
 const why = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
@@ -49,7 +46,6 @@ function ioOf($: EngineInterface): Io {
     exists: path => $.fs.exists(path),
     isDir: async path => (await $.fs.stat(path)).kind === 'dir',
     spawn: argv => $.process.spawn({ argv, env: { LC_ALL: 'C' } }),
-    live,
     run: (argv, timeoutMs) => $.process.run(argv, { timeoutMs }),
     now: () => $.clock.now(),
     storeGet: key => $.store.get(key),

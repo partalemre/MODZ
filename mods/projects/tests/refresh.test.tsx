@@ -172,3 +172,17 @@ test('a tab the desktop kept, drawn while the engine no longer lists its pane, k
   }
   expect(world.scans).toBe(scans + 3)
 })
+
+// Review finding (a): "a kept tab whose read changes nothing is not redrawn, so the timer stops". Each read writes
+// the snapshot with its new read time, which the tab reads, so a tab that is still there draws after every read.
+test('a kept tab the engine no longer lists draws after each timed read, so the reads go on with nothing else redrawing it', async ($: any, on: any) => {
+  const world = worldOf()
+  const clock = await start($, on, world)
+  await $.command.run({ command: 'projects', args: '' })
+  await $.ui.mount(paneOf())
+  world.panes = []
+  const scans = world.scans
+
+  await clock.advance(REFRESH_MS * 4)
+  expect(world.scans).toBe(scans + 4)
+})

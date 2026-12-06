@@ -1,4 +1,4 @@
-import type { AgentRun, ChatState, Heartbeat, OtherAgent, OtherChat, SelfChat, SharedAgent } from '../types'
+import type { AgentRun, ChatState, Heartbeat, OtherAgent, OtherChat, SelfChat, SharedAgent, SharedPlan } from '../types'
 import { clip } from './format'
 import { lookOf } from './identity'
 import { HANDED } from './main-run'
@@ -61,16 +61,35 @@ export const withoutAsk = (self: SelfChat, id: string): SelfChat =>
 export const sharedOf = (list: readonly AgentRun[]): SharedAgent[] =>
   list.filter(a => isWorking(a) && a.isMain !== true).map(a => ({ id: a.id, name: lookOf(a).name, title: titleOf(a.description || a.type), startedAt: a.startedAt, costUsd: a.costUsd }))
 
-export const beatOf = (self: SelfChat, at: number, agents: SharedAgent[] = []): Heartbeat => ({
+type PlanRow = { subject?: unknown; status?: unknown }
+
+/** A plan as plan-steps keeps it, said for the others: how many steps are done, and the one under way (else the first
+ * still open, else the last); none for no plan. The step's name goes through the same mask as the chat's title. */
+export function sharedPlanOf(tasks: unknown): SharedPlan | undefined {
+  const steps = (Array.isArray(tasks) ? (tasks as PlanRow[]) : []).filter(step => typeof step?.subject === 'string' && typeof step.status === 'string')
+  const current = steps.findIndex(step => step.status === 'in_progress')
+  const open = current >= 0 ? current : steps.findIndex(step => step.status !== 'completed')
+  const at = open >= 0 ? open : steps.length - 1
+  const step = steps[at]
+  if (step === undefined) return undefined
+
+  return { done: steps.filter(one => one.status === 'completed').length, total: steps.length, at: at + 1, step: titleOf(String(step.subject)) }
+}
+
+export type Shared = { agents?: SharedAgent[]; plan?: SharedPlan }
+
+export const beatOf = (self: SelfChat, at: number, shared: Shared = {}): Heartbeat => ({
   project: self.project,
   title: self.title,
   state: stateOf(self),
   since: self.since,
   at,
-  ...(agents.length > 0 ? { agents } : {}),
+  ...(shared.agents && shared.agents.length > 0 ? { agents: shared.agents } : {}),
+  ...(shared.plan ? { plan: shared.plan } : {}),
 })
 
-/** What a beat says, less when it was written and what agents cost: the part a change is measured on. */
+/** What a beat says, less when it was written, what agents cost and the plan: the part a change is measured on. The plan
+ * rides along on the beats that go out anyway, so a plan that moves never adds a write of its own. */
 export const bodyOf = (beat: Heartbeat): Omit<Heartbeat, 'at'> => ({
   project: beat.project,
   title: beat.title,
@@ -104,7 +123,19 @@ const agentsIn = (value: unknown, now: number): OtherAgent[] =>
     costUsd: Number.isFinite(a.costUsd) ? Number(a.costUsd) : 0,
   }))
 
-export const isStale = (beat: Heartbeat, now: number): boolean => now - beat.at > STALE_MS
+const isCount = (value: unknown): boolean => Number.isInteger(value) && Number(value) >= 0
+
+// Another session's word for its plan: an older session says nothing, a malformed plan is left out (not the chat).
+export const planIn = (value: unknown): SharedPlan | undefined => {
+  if (typeof value !== 'object' || value === null) return undefined
+  const v = value as Record<string, unknown>
+  const isShaped = isCount(v.done) && isCount(v.total) && isCount(v.at) && typeof v.step === 'string'
+  if (!isShaped || Number(v.done) > Number(v.total) || Number(v.at) > Number(v.total)) return undefined
+
+  return { done: Number(v.done), total: Number(v.total), at: Number(v.at), step: String(v.step) }
+}
+
+export const isStale =(beat: Heartbeat, now: number): boolean => now - beat.at > STALE_MS
 
 export type Scan = { chats: OtherChat[]; gone: string[] }
 
@@ -120,7 +151,8 @@ export function scanOf(entries: readonly [key: string, value: unknown][], own: s
     }
     const minutes = Math.max(0, Math.floor((now - value.since) / MINUTE))
     const agents = agentsIn(value.agents, now)
-    chats.push({ id: key.slice(KEY_PREFIX.length), project: value.project, title: value.title, state: value.state, minutes, ...(agents.length > 0 ? { agents } : {}) })
+    const plan = planIn(value.plan)
+    chats.push({ id: key.slice(KEY_PREFIX.length), project: value.project, title: value.title, state: value.state, minutes, ...(agents.length > 0 ? { agents } : {}), ...(plan ? { plan } : {}) })
   }
   chats.sort((a, b) => RANK[a.state] - RANK[b.state] || b.minutes - a.minutes || a.id.localeCompare(b.id))
   return { chats, gone }

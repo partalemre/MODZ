@@ -283,7 +283,12 @@ export type Heartbeat = {
   at: number
   /** The session's running agents; left out while it has none. */
   agents?: SharedAgent[]
+  /** The session's plan as plan-steps keeps it; left out while it has none (and by sessions older than this field). */
+  plan?: SharedPlan
 }
+
+/** A plan as its session tells the others: steps done of all, and the step it stands at (counted from 1) by name. */
+export type SharedPlan = { done: number; total: number; at: number; step: string }
 
 /** A running agent as its session tells the others. */
 export type SharedAgent = { id: string; name: string; title: string; startedAt: number; costUsd?: number }
@@ -304,7 +309,7 @@ export type SelfChat = {
 }
 
 /** Another session on this machine, as the panel draws it; `minutes` is how long it has been in `state`. */
-export type OtherChat = { id: string; project: string; title: string; state: ChatState; minutes: number; agents?: OtherAgent[] }
+export type OtherChat = { id: string; project: string; title: string; state: ChatState; minutes: number; agents?: OtherAgent[]; plan?: SharedPlan }
 
 /** Another session's running agent, as the panel draws it; `minutes` is how long it has run. */
 export type OtherAgent = { id: string; name: string; title: string; minutes: number; costUsd: number }

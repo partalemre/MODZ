@@ -2978,13 +2978,24 @@ const settle = (prev, next, at) => stateOf$2(prev) === stateOf$2(next) ? next : 
 const withAsk = (self, id) => self.asks.includes(id) ? self : { ...self, asks: [...self.asks, id] };
 const withoutAsk = (self, id) => self.asks.includes(id) ? { ...self, asks: self.asks.filter((ask) => ask !== id) } : self;
 const sharedOf = (list) => list.filter((a) => isWorking$1(a) && a.isMain !== true).map((a) => ({ id: a.id, name: lookOf$1(a).name, title: titleOf(a.description || a.type), startedAt: a.startedAt, costUsd: a.costUsd }));
-const beatOf = (self, at, agents = []) => ({
+function sharedPlanOf(tasks) {
+  const steps = (Array.isArray(tasks) ? tasks : []).filter((step) => typeof step?.subject === "string" && typeof step.status === "string");
+  const current = steps.findIndex((step) => step.status === "in_progress");
+  const open = current >= 0 ? current : steps.findIndex((step) => step.status !== "completed");
+  const at = open >= 0 ? open : steps.length - 1;
+  const step = steps[at];
+  if (step === undefined)
+    return;
+  return { done: steps.filter((one) => one.status === "completed").length, total: steps.length, at: at + 1, step: titleOf(String(step.subject)) };
+}
+const beatOf = (self, at, shared = {}) => ({
   project: self.project,
   title: self.title,
   state: stateOf$2(self),
   since: self.since,
   at,
-  ...agents.length > 0 ? { agents } : {}
+  ...shared.agents && shared.agents.length > 0 ? { agents: shared.agents } : {},
+  ...shared.plan ? { plan: shared.plan } : {}
 });
 const bodyOf = (beat) => ({
   project: beat.project,
@@ -3014,6 +3025,16 @@ const agentsIn = (value, now) => (Array.isArray(value) ? value.filter(isShared) 
   minutes: Math.max(0, Math.floor((now - a.startedAt) / MINUTE$3)),
   costUsd: Number.isFinite(a.costUsd) ? Number(a.costUsd) : 0
 }));
+const isCount = (value) => Number.isInteger(value) && Number(value) >= 0;
+const planIn = (value) => {
+  if (typeof value !== "object" || value === null)
+    return;
+  const v = value;
+  const isShaped = isCount(v.done) && isCount(v.total) && isCount(v.at) && typeof v.step === "string";
+  if (!isShaped || Number(v.done) > Number(v.total) || Number(v.at) > Number(v.total))
+    return;
+  return { done: Number(v.done), total: Number(v.total), at: Number(v.at), step: String(v.step) };
+};
 const isStale = (beat, now) => now - beat.at > STALE_MS;
 function scanOf(entries, own, now) {
   const chats = [];
@@ -3027,7 +3048,8 @@ function scanOf(entries, own, now) {
     }
     const minutes = Math.max(0, Math.floor((now - value.since) / MINUTE$3));
     const agents = agentsIn(value.agents, now);
-    chats.push({ id: key.slice(KEY_PREFIX.length), project: value.project, title: value.title, state: value.state, minutes, ...agents.length > 0 ? { agents } : {} });
+    const plan = planIn(value.plan);
+    chats.push({ id: key.slice(KEY_PREFIX.length), project: value.project, title: value.title, state: value.state, minutes, ...agents.length > 0 ? { agents } : {}, ...plan ? { plan } : {} });
   }
   chats.sort((a, b) => RANK[a.state] - RANK[b.state] || b.minutes - a.minutes || a.id.localeCompare(b.id));
   return { chats, gone };
@@ -8033,6 +8055,9 @@ async function change($, fn) {
   await update($, self, (current) => current ? settle(current, fn(current), at) : current);
   return true;
 }
+const planNow = ($) => $.state.get({ plugin: "plan-steps", key: "tasks" }).then((got) => got.value, () => {
+  return;
+});
 async function publish($, isBeat) {
   const mine = await read($, self);
   if (!mine)
@@ -8040,7 +8065,7 @@ async function publish($, isBeat) {
   const id = await $.session.id();
   if (id === mine.endedId)
     return;
-  const beat = beatOf(mine, await $.clock.now(), sharedOf(await read($, agents$1)));
+  const beat = beatOf(mine, await $.clock.now(), { agents: sharedOf(await read($, agents$1)), plan: sharedPlanOf(await planNow($)) });
   if (!isBeat && id === mine.id && isSame(bodyOf(beat), mine.sent))
     return;
   if (mine.id && mine.id !== id)

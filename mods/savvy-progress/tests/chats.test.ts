@@ -1,6 +1,6 @@
 import { expect } from 'claude-code/testing'
 
-import { HEARTBEAT_MS, SCAN_MS, STALE_MS, TITLE_MAX, isHeartbeat, scanOf, titleOf } from '../hooks/chats'
+import { HEARTBEAT_MS, SCAN_MS, STALE_MS, TITLE_MAX, isHeartbeat, scanOf, sharedPlanOf, titleOf } from '../hooks/chats'
 import { test, SECOND, finish, mainEnd, mainStart, setup, spawn, tool } from './fixtures'
 
 // Other chats on this machine: each session's heartbeat in the shared store, who waits on the
@@ -154,6 +154,46 @@ test('a running agent reaches the heartbeat within a quick look, and leaves it w
   await finish($, agentId)
   await clock.advance(SCAN_MS)
   expect((world.store.get(OWN) as { agents?: unknown }).agents).toBeUndefined()
+})
+
+// Stands for plan-steps: only an owner writes its value.
+const PLAN = {
+  name: 'plan-steps',
+  register(on: any) {
+    on('command.run', { command: 'plan-set' }, async ($: any, e: any) => {
+      await $.state.set({ plugin: 'plan-steps', key: 'tasks' }, JSON.parse(e.args))
+      return {}
+    })
+  },
+}
+
+test('the plan rides on the next beat that goes out, and never adds a write of its own', { plugins: [PLAN] }, async ($, on) => {
+  const { world, clock } = await setup($, on)
+  await $.command.run({ command: 'plan-set', args: JSON.stringify([{ subject: 'Read', status: 'completed' }, { subject: 'Draw the village', status: 'in_progress' }, { subject: 'Ship', status: 'pending' }]) } as never)
+  await clock.advance(SCAN_MS)
+  expect((world.store.get(OWN) as { plan?: unknown }).plan).toBeUndefined()
+  await clock.advance(HEARTBEAT_MS - SCAN_MS)
+  expect((world.store.get(OWN) as { plan?: unknown }).plan).toEqual({ done: 1, total: 3, at: 2, step: 'Draw the village' })
+})
+
+test("a plan is said as steps done, all, and the step it stands at, its name masked like a title", () => {
+  expect(sharedPlanOf(undefined)).toBeUndefined()
+  expect(sharedPlanOf([])).toBeUndefined()
+  expect(sharedPlanOf([{ subject: 'A', status: 'completed' }, { subject: 'B', status: 'pending' }])).toEqual({ done: 1, total: 2, at: 2, step: 'B' })
+  expect(sharedPlanOf([{ subject: 'A', status: 'completed' }, { subject: 'B', status: 'completed' }])).toEqual({ done: 2, total: 2, at: 2, step: 'B' })
+  expect(sharedPlanOf([{ subject: `Use ${KEY_LIKE}`, status: 'in_progress' }, { title: 'not a step' }])?.step).toBe('Use •••')
+})
+
+test("another chat's plan is read back; an old beat without one and a malformed one keep the chat, plan left out", () => {
+  const plan = { done: 2, total: 5, at: 3, step: 'Tests' }
+  const found = scanOf([
+    ['sessions/A', beat({ plan })],
+    ['sessions/B', beat()],
+    ['sessions/C', beat({ plan: { done: 9, total: 2, at: 1, step: 'x' } })],
+    ['sessions/D', beat({ plan: 'soon' })],
+  ], OWN, 0)
+  expect(found.chats.map(chat => [chat.id, chat.plan])).toEqual([['A', plan], ['B', undefined], ['C', undefined], ['D', undefined]])
+  expect(found.gone).toEqual([])
 })
 
 test('another session\'s new agent is read within a quick look while the Agents pane is open, else on the slow beat', WITH_READER, async ($, on) => {

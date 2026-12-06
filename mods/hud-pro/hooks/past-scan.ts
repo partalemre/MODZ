@@ -1,11 +1,10 @@
-import { addRow, closeLog, dayKey, dayStart, DAYS_KEPT, GRACE_MS, LOG_VERSION, openFrom, openLog, parseLine } from './past-log'
+import { addRow, closeLog, dayKey, dayStart, DAYS_KEPT, LOG_VERSION, openLog, parseLine } from './past-log'
 import type { LogRow } from './past-log'
 import type { HudLog } from '../types'
 
 // Reading the session transcripts under `<config>/projects`, the cheap way: only files touched within the range,
-// only those changed since the last read (size or mtime), each from where the last read stopped, and through `awk`,
-// which hands back a short JSON object per reply instead of the reply's whole record (a month of transcripts runs to
-// gigabytes). Read only.
+// only those changed since the last read (size or mtime), and through `awk`, which hands back a short JSON object
+// per reply instead of the reply's whole record (a month of transcripts runs to gigabytes). Read only.
 
 export type ScanEntry = { name: string; kind: string; size: number; mtimeMs: number }
 export type ScanStream = AsyncIterable<{ stream: string; text: string }> & { readonly result: Promise<{ code: number | null }> }
@@ -25,30 +24,17 @@ const BATCH = 200
 // first keys), its whole usage object whatever order the counts come in, and the record's timestamp. The usage and
 // timestamp are the last of their keys in the line: the reply's content comes before them and a tool call's input
 // in it may hold the same keys. A line of gigabytes of transcripts is never handed over whole.
-// It reads one file's bytes from S, L of them, under LC_ALL=C so lengths are bytes. A line is taken once the next one
-// starts, the last only if a newline ends it (a live file's last line may be half written); the end prints the
-// offset of the whole lines read, `<tab>path<tab>offset`. With K the first byte is the newline before S + 1: a file
-// with anything else there is not the one read before (the engine gives no inode), and prints -1 to be read whole.
-export const AWK = String.raw`
-function last(s, key,   at, i) { at = 0; while ((i = index(substr(s, at + 1), key)) > 0) at += i; return at }
-function take(s,   head, u, t, rest, depth, n, i, c) {
-  if (!index(s, "\"type\":\"assistant\"")) return
-  if (!match(s, /"message":\{"model":"[^"]*","id":"msg_[A-Za-z0-9]+"/)) return
-  head = substr(s, RSTART + 11, RLENGTH - 11)
-  u = last(s, "\"usage\":{"); t = last(s, "\"timestamp\":\""); if (u == 0 || t == 0) return
-  rest = substr(s, u + 8); depth = 0; n = length(rest)
-  for (i = 1; i <= n; i++) { c = substr(rest, i, 1); if (c == "{") depth++; else if (c == "}" && --depth == 0) break }
-  if (depth != 0 || !match(substr(s, t), /^"timestamp":"[^"]*"/)) return
-  print F "\t{" head "," substr(s, t, RLENGTH) ",\"usage\":" substr(rest, 1, i) "}"
-}
-BEGIN { F = ENVIRON["F"]; got = K + 0 }
-NR == 1 && K + 0 { if ($0 != "") { print "\t" F "\t-1"; bad = 1; exit } next }
-{ if (has) take(prev); prev = $0; has = 1; got += length($0) + 1 }
-END { if (bad) exit; if (has && got > L) got -= length(prev) + 1; else if (has) take(prev); printf "\t%s\t%.0f\n", F, S + got }
-`
-// Per file `S L K path`: its bytes from S, at most L of them (what the listing saw). dd seeks to S without reading
-// (BSD tail -c +N reads its way there: 2 s for 75 MB) and head reads on from the shared offset.
-export const READER = 'prog=$1; shift; while [ $# -ge 4 ]; do { dd bs=1 skip="$1" count=0 2>/dev/null; head -c "$2"; } < "$4" | F="$4" LC_ALL=C awk -v S="$1" -v L="$2" -v K="$3" "$prog" || exit $?; shift 4; done'
+export const AWK = [
+  'function last(s, key,   at, i) { at = 0; while ((i = index(substr(s, at + 1), key)) > 0) at += i; return at }',
+  'index($0, "\\"type\\":\\"assistant\\"") {',
+  '  if (!match($0, /"message":\\{"model":"[^"]*","id":"msg_[A-Za-z0-9]+"/)) next; head = substr($0, RSTART + 11, RLENGTH - 11)',
+  '  u = last($0, "\\"usage\\":{"); t = last($0, "\\"timestamp\\":\\""); if (u == 0 || t == 0) next',
+  '  rest = substr($0, u + 8); depth = 0; n = length(rest)',
+  '  for (i = 1; i <= n; i++) { c = substr(rest, i, 1); if (c == "{") depth++; else if (c == "}" && --depth == 0) break }',
+  '  if (depth != 0 || !match(substr($0, t), /^"timestamp":"[^"]*"/)) next',
+  '  print FILENAME "\\t{" head "," substr($0, t, RLENGTH) ",\\"usage\\":" substr(rest, 1, i) "}"',
+  '}',
+].join('\n')
 
 const isRecent = (entry: ScanEntry, sinceMs: number): boolean => entry.kind === 'file' && entry.name.endsWith(JSONL) && entry.mtimeMs >= sinceMs
 const stampOf = (dir: string, entry: ScanEntry): Stamp => ({ path: `${dir}/${entry.name}`, size: entry.size, mtimeMs: entry.mtimeMs })
@@ -80,31 +66,11 @@ export async function transcriptFiles(io: ScanIo, root: string, sinceMs: number)
   return files
 }
 
-type Read = Stamp & { offset: number }
-
-// The argv for one run over some files, each from its offset: a file read before starts at the newline before it.
-function readerArgv(files: readonly Read[]): string[] {
-  const args = files.flatMap(file => {
-    const back = file.offset > 0 ? 1 : 0
-    const start = file.offset - back
-
-    return [String(start), String(file.size - start), String(back), file.path]
-  })
-
-  return ['sh', '-c', READER, 'sh', AWK, ...args]
-}
-
-// One run over some files, each reply it prints handed on and each file's end kept (-1: read it whole); rejects
-// unless every file was read.
-async function extract(io: ScanIo, files: readonly Read[], onRow: (row: LogRow) => void, ends: Map<string, number>): Promise<void> {
-  const stream = io.spawn(readerArgv(files))
+// One awk run over some files, each reply it prints handed on; rejects unless awk read them all.
+async function extract(io: ScanIo, paths: readonly string[], onRow: (row: LogRow) => void): Promise<void> {
+  const stream = io.spawn(['awk', AWK, ...paths])
   let rest = ''
   const take = (line: string) => {
-    if (line.startsWith('\t')) {
-      const cut = line.lastIndexOf('\t')
-      ends.set(line.slice(1, cut), Number(line.slice(cut + 1)))
-      return
-    }
     const row = parseLine(line)
     if (row !== null) onRow(row)
   }
@@ -119,41 +85,18 @@ async function extract(io: ScanIo, files: readonly Read[], onRow: (row: LogRow) 
   if (code !== 0) throw new Error(`awk ended with ${code ?? 'a signal'}`)
 }
 
-async function extractAll(io: ScanIo, files: readonly Read[], onRow: (row: LogRow) => void, ends: Map<string, number>): Promise<void> {
-  for (let index = 0; index < files.length; index += BATCH) await extract(io, files.slice(index, index + BATCH), onRow, ends)
-}
-
 const isSame = (kept: readonly number[] | undefined, file: Stamp): boolean => kept !== undefined && kept[0] === file.size && kept[1] === file.mtimeMs
 
-// Where a changed file is read from: where the last read stopped, or the start for a new file or one that shrank.
-function offsetOf(kept: readonly number[] | undefined, file: Stamp): number {
-  const offset = kept?.[2] ?? 0
-
-  return offset <= file.size ? offset : 0
-}
-
-// The log brought up to date: the changed files read on from where they stopped (a reply already counted counts
-// once), rows of the days a read before this one closed left out (copies), the days past the range dropped, and the
-// files and reply ids kept only for the days still open. Rejects when the transcripts cannot be listed or a file
-// cannot be read, so the last log stays.
+// The log brought up to date: the changed files read again (a reply already counted counts once), the days past
+// the range dropped. Rejects when the transcripts cannot be listed or a file cannot be read, so the last log stays.
 export async function scanLog(io: ScanIo, spec: { root: string; log: HudLog; nowMs: number }): Promise<HudLog> {
-  const { log, nowMs } = spec
-  const sinceMs = dayStart(nowMs, DAYS_KEPT - 1)
-  // A log never read (`at` 0) has every day open; a file untouched since before the first open day holds no row
-  // this read would add.
-  const isFirst = log.at <= 0
-  const first = isFirst ? '' : openFrom(log.at)
-  const files = await transcriptFiles(io, spec.root, isFirst ? sinceMs : Math.max(sinceMs, dayStart(log.at - GRACE_MS, 0)))
-  const open = openLog(log.days)
-  const add = (row: LogRow) => {
-    if (dayKey(row.atMs) >= first) addRow(open, row)
+  const sinceMs = dayStart(spec.nowMs, DAYS_KEPT - 1)
+  const files = await transcriptFiles(io, spec.root, sinceMs)
+  const changed = files.filter(file => !isSame(spec.log.files[file.path], file))
+  const open = openLog(spec.log.days)
+  for (let index = 0; index < changed.length; index += BATCH) {
+    await extract(io, changed.slice(index, index + BATCH).map(file => file.path), row => addRow(open, row))
   }
-  const ends = new Map<string, number>()
-  const changed = files.filter(file => !isSame(log.files[file.path], file)).map(file => ({ ...file, offset: offsetOf(log.files[file.path], file) }))
-  await extractAll(io, changed, add, ends)
-  await extractAll(io, changed.filter(file => ends.get(file.path) === -1).map(file => ({ ...file, offset: 0 })), add, ends)
-  const keepFrom = dayStart(nowMs - GRACE_MS, 0)
-  const kept = files.filter(file => file.mtimeMs >= keepFrom).map(file => [file.path, [file.size, file.mtimeMs, ends.get(file.path) ?? log.files[file.path]?.[2] ?? 0]])
 
-  return { version: LOG_VERSION, at: nowMs, days: closeLog(open, dayKey(sinceMs), openFrom(nowMs)), files: Object.fromEntries(kept) }
+  return { version: LOG_VERSION, at: spec.nowMs, days: closeLog(open, dayKey(sinceMs)), files: Object.fromEntries(files.map(file => [file.path, [file.size, file.mtimeMs]])) }
 }

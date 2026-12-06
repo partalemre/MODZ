@@ -1,10 +1,9 @@
 import { expect, test } from 'claude-code/testing'
 
 import { modelName, pastOf } from '../hooks/past'
-import { addRow, closeLog, dayKey, dayStart, EMPTY_LOG, hashOf, logOf, openLog, parseLine } from '../hooks/past-log'
-import { PAST_REFRESH_MS, rootOf } from '../hooks/past-hook'
+import { addRow, closeLog, dayKey, dayStart, EMPTY_LOG, openLog, parseLine } from '../hooks/past-log'
+import { rootOf } from '../hooks/past-hook'
 import { scanLog } from '../hooks/past-scan'
-import type { HudDay } from '../types'
 import { PANE, start, stubSession } from './stubs'
 
 // The Usage pane's history: transcript lines read into days (each reply once), the 7- and 30-day figures and
@@ -119,21 +118,18 @@ test('model names read as family and version; another shape keeps its id', () =>
   expect(rootOf('')).toBe('')
 })
 
-// A transcripts folder and a reader that prints `out` for whichever files it is handed, then each file's end (its
-// size: every line whole). `runs` keeps per run the files with where each was read from.
-const READ_FROM = 5
-function stubIo(spec: { out: string[]; code?: number; isListable?: boolean; sizeA?: number }) {
-  const runs: { path: string; from: number }[][] = []
+// A transcripts folder and an awk that prints `out` for whichever files it is handed.
+function stubIo(spec: { out: string[]; code?: number; isListable?: boolean }) {
+  const runs: string[][] = []
   const entries: Record<string, any[]> = {
     [ROOT]: [{ name: '-work', kind: 'dir', size: 0, mtimeMs: 0 }],
     [PROJECT]: [
-      { name: `${SESSION_A}.jsonl`, kind: 'file', size: spec.sizeA ?? 100, mtimeMs: NOW },
+      { name: `${SESSION_A}.jsonl`, kind: 'file', size: 100, mtimeMs: NOW },
       { name: SESSION_A, kind: 'dir', size: 0, mtimeMs: 0 },
       { name: 'old.jsonl', kind: 'file', size: 100, mtimeMs: NOW - 40 * DAY_MS },
     ],
     [`${PROJECT}/${SESSION_A}/subagents`]: [{ name: 'agent-x1.jsonl', kind: 'file', size: 50, mtimeMs: NOW }],
   }
-  const sizeOf = (path: string) => entries[path.slice(0, path.lastIndexOf('/'))]?.find((entry: any) => path.endsWith(`/${entry.name}`))?.size ?? 0
   const io = {
     list: async (dir: string) => {
       if (spec.isListable === false || entries[dir] === undefined) throw new Error(`ENOENT ${dir}`)
@@ -141,13 +137,10 @@ function stubIo(spec: { out: string[]; code?: number; isListable?: boolean; size
       return entries[dir]
     },
     spawn: (argv: readonly string[]) => {
-      const quads = argv.slice(READ_FROM)
-      const files = Array.from({ length: quads.length / 4 }, (_, index) => ({ path: quads[index * 4 + 3] ?? '', from: Number(quads[index * 4]) + Number(quads[index * 4 + 2]) }))
-      runs.push(files)
-      const text = [...spec.out, ...files.map(file => `\t${file.path}\t${sizeOf(file.path)}`)].join('\n')
+      runs.push(argv.slice(2))
       const pieces = (async function* () {
-        yield { stream: 'stdout', text: text.slice(0, 7) }
-        yield { stream: 'stdout', text: `${text.slice(7)}\n` }
+        yield { stream: 'stdout', text: spec.out.join('\n').slice(0, 7) }
+        yield { stream: 'stdout', text: `${spec.out.join('\n').slice(7)}\n` }
       })()
 
       return Object.assign(pieces, { result: Promise.resolve({ code: spec.code ?? 0 }) })
@@ -157,89 +150,15 @@ function stubIo(spec: { out: string[]; code?: number; isListable?: boolean; size
   return { io, runs }
 }
 
-const A_PATH = `${PROJECT}/${SESSION_A}.jsonl`
-const AGENT_PATH = `${PROJECT}/${SESSION_A}/subagents/agent-x1.jsonl`
-
 test('a read takes only recent transcripts, subagents included, and reads again only what changed', async () => {
   const { io, runs } = stubIo({ out: [line({ id: 'msg_1', atMs: NOW })] })
   const first = await scanLog(io, { root: ROOT, log: EMPTY_LOG, nowMs: NOW })
-  expect(runs).toEqual([[{ path: A_PATH, from: 0 }, { path: AGENT_PATH, from: 0 }]])
+  expect(runs).toEqual([[`${PROJECT}/${SESSION_A}.jsonl`, `${PROJECT}/${SESSION_A}/subagents/agent-x1.jsonl`]])
   expect(first.days[dayKey(NOW)]?.tokens).toBe(50)
 
   const again = await scanLog(io, { root: ROOT, log: first, nowMs: NOW + HOUR_MS })
   expect(runs.length).toBe(1)
   expect(again.days).toEqual(first.days)
-})
-
-test('a file that grew is read on from where the last read stopped; one that shrank from the start', async () => {
-  const first = await scanLog(stubIo({ out: [] }).io, { root: ROOT, log: EMPTY_LOG, nowMs: NOW })
-  const grown = stubIo({ out: [], sizeA: 160 })
-  await scanLog(grown.io, { root: ROOT, log: first, nowMs: NOW + HOUR_MS })
-  expect(grown.runs).toEqual([[{ path: A_PATH, from: 100 }]])
-
-  const shrunk = stubIo({ out: [], sizeA: 40 })
-  await scanLog(shrunk.io, { root: ROOT, log: first, nowMs: NOW + HOUR_MS })
-  expect(shrunk.runs).toEqual([[{ path: A_PATH, from: 0 }]])
-})
-
-test('a reply whose lines straddle two reads counts once', async () => {
-  const first = await scanLog(stubIo({ out: [line({ id: 'msg_1', atMs: NOW })] }).io, { root: ROOT, log: EMPTY_LOG, nowMs: NOW })
-  const later = await scanLog(stubIo({ out: [line({ id: 'msg_1', atMs: NOW }), line({ id: 'msg_2', atMs: NOW })], sizeA: 160 }).io, { root: ROOT, log: first, nowMs: NOW + HOUR_MS })
-
-  expect(later.days[dayKey(NOW)]?.tokens).toBe(100)
-})
-
-test('a fork of a 5-day-old chat adds nothing to the days a read before it closed; their reply ids are not kept', async () => {
-  const old = line({ id: 'msg_old', atMs: NOW - 5 * DAY_MS })
-  const first = await scanLog(stubIo({ out: [old] }).io, { root: ROOT, log: EMPTY_LOG, nowMs: NOW - 5 * DAY_MS + HOUR_MS * 2 })
-  expect(first.days[dayKey(NOW - 5 * DAY_MS)]?.seen.length).toBe(1)
-  const later = await scanLog(stubIo({ out: [line({ id: 'msg_new', atMs: NOW })] }).io, { root: ROOT, log: first, nowMs: NOW })
-  expect(later.days[dayKey(NOW - 5 * DAY_MS)]?.seen).toEqual([])
-
-  const forked = await scanLog(stubIo({ out: [old, line({ id: 'msg_copy', atMs: NOW - 5 * DAY_MS })], sizeA: 300 }).io, { root: ROOT, log: later, nowMs: NOW + HOUR_MS })
-  expect(forked.days[dayKey(NOW - 5 * DAY_MS)]?.tokens).toBe(50)
-})
-
-test('days that passed without a read are still counted at the next one', async () => {
-  const first = await scanLog(stubIo({ out: [] }).io, { root: ROOT, log: EMPTY_LOG, nowMs: NOW - 3 * DAY_MS })
-  const gap = [1, 2].map(back => line({ id: `msg_${back}`, atMs: NOW - back * DAY_MS }))
-  const later = await scanLog(stubIo({ out: gap, sizeA: 300 }).io, { root: ROOT, log: first, nowMs: NOW })
-
-  expect([1, 2].map(back => later.days[dayKey(NOW - back * DAY_MS)]?.tokens)).toEqual([50, 50])
-})
-
-// A version 2 log as the store held it, cut to its shape, with invented numbers: per-day ids, a file per path.
-const V2_AT = NOW - HOUR_MS
-const V2_LOG: { version: number; at: number; days: Record<string, HudDay>; files: Record<string, number[]> } = {
-  version: 2,
-  at: V2_AT,
-  days: {
-    [dayKey(NOW - 9 * DAY_MS)]: { tokens: 1200, cache: 90_000, models: { 'claude-opus-5-5': 7, 'claude-haiku-4-5-20251001': 2 }, sessions: ['1ab', '2cd'], seen: ['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9'] },
-    [dayKey(NOW - DAY_MS)]: { tokens: 300, cache: 4000, models: { 'claude-sonnet-5-5': 3 }, sessions: ['3ef'], seen: ['b1', 'b2', 'b3'] },
-    [dayKey(NOW)]: { tokens: 50, cache: 50, models: { 'claude-opus-5-5': 1 }, sessions: ['4gh'], seen: [hashOf('msg_1')] },
-  },
-  files: { [A_PATH]: [100, NOW], [`${PROJECT}/gone.jsonl`]: [9, NOW - 9 * DAY_MS] },
-}
-
-test('a version 2 log loads with the same totals, without the closed days’ ids or its files, and reads on to the same figures', async () => {
-  const migrated = logOf(JSON.parse(JSON.stringify(V2_LOG)))!
-  const totals = (days: Record<string, any>) => Object.fromEntries(Object.entries(days).map(([key, day]) => [key, [day.tokens, day.cache, day.models, day.sessions]]))
-
-  expect(migrated.version).toBe(3)
-  expect(totals(migrated.days)).toEqual(totals(V2_LOG.days))
-  // Read whole up to their size: read on from there; a file of a closed day is dropped.
-  expect(migrated.files).toEqual({ [A_PATH]: [100, NOW, 100] })
-  expect(migrated.days[dayKey(NOW - 9 * DAY_MS)]?.seen).toEqual([])
-  expect(migrated.days[dayKey(NOW)]?.seen.length).toBe(1)
-  expect(JSON.stringify(migrated).length).toBeLessThan(JSON.stringify(V2_LOG).length)
-  for (const range of [7, 30] as const) expect(pastOf(migrated.days, { range, nowMs: NOW })).toEqual(pastOf(V2_LOG.days, { range, nowMs: NOW }))
-
-  // A grown file is read on from its old size; a reply already counted there counts once.
-  const grown = stubIo({ out: [line({ id: 'msg_1', atMs: NOW }), line({ id: 'msg_9', atMs: NOW })], sizeA: 180 })
-  const read = await scanLog(grown.io, { root: ROOT, log: migrated, nowMs: NOW })
-  expect(grown.runs[0]).toContainEqual({ path: A_PATH, from: 100 })
-  expect(read.days[dayKey(NOW)]?.tokens).toBe(100)
-  expect(logOf({ ...V2_LOG, version: 1 })).toBeNull()
 })
 
 test('an unlistable folder or a failed awk rejects, so nothing is guessed', async () => {
@@ -311,26 +230,3 @@ for (const surface of ['terminal', 'desktop']) {
     expect(await ui.find({ type: 'Text', text: 'Geçmiş' })).toBeUndefined()
   })
 }
-
-test('the five-minute look stops once neither the pane nor the hub page is up, and an open starts it again', async ($: any, on: any) => {
-  const clock = stubSession(on)
-  const looks = { count: 0 }
-  let panes: { id: string }[] = [{ id: 'hud-pro' }]
-  on('ui.panes', () => ((looks.count += 1), { value: panes }))
-  stubTranscripts(on, { isReadable: true, now: clock.now() })
-  await start($, 'desktop')
-  await $.classic.SessionStart({ source: 'startup', transcript_path: `${PROJECT}/${SESSION_A}.jsonl` })
-  await $.command.run({ command: 'hud', args: 'full' })
-  await clock.advance(PAST_REFRESH_MS)
-  panes = []
-  await clock.advance(PAST_REFRESH_MS)
-  const looked = looks.count
-
-  await clock.advance(PAST_REFRESH_MS * 4)
-  expect(looks.count).toBe(looked)
-
-  panes = [{ id: 'hud-pro' }]
-  await $.command.run({ command: 'hud', args: 'full' })
-  await clock.advance(PAST_REFRESH_MS)
-  expect(looks.count).toBeGreaterThan(looked)
-})

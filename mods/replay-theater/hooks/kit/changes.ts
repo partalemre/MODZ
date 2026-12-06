@@ -1,11 +1,10 @@
 // MODZ kit — what a changed drawing shows moving, found by comparing its new source with the one it replaces
 // (moving.ts). Only real changes move: a meter's fill (`data-m-fill`, svg-meters.ts) slides from the width it had,
-// and a done mark (`data-m-done`, icons.ts) draws itself once when the drawing had none before. A drawing redrawn
+// and each new done mark (`data-m-done`, icons.ts) draws itself once. A drawing redrawn
 // with the same fills and marks gets nothing, so a busy pane stays calm.
 
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g
 const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g
-const HAS_DONE = /\bdata-m-done\b/
 const WIDTH = /\swidth="([\d.]+)"/
 const CLASS = /\sclass="([^"]*)"/
 const STYLE = /\sstyle="([^"]*)"/
@@ -42,11 +41,13 @@ function slideFills(before: string, now: string): string {
   })
 }
 
-// Done marks draw themselves only when the drawing turns done: it had none and now has one.
+// Only the done marks that are new draw themselves: with two ticks before and three now, the third (marks are
+// counted in drawing order, and steps finish in order).
 function drawDone(before: string, now: string): string {
-  if (HAS_DONE.test(before)) return now
+  const had = (before.match(DONE) ?? []).length
+  let index = 0
 
-  return now.replace(DONE, tag => withClass(tag, 'm-draw', ' pathLength="1"'))
+  return now.replace(DONE, tag => (index++ < had ? tag : withClass(tag, 'm-draw', ' pathLength="1"')))
 }
 
 // `now` with what changed since `before` marked to move.

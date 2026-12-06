@@ -400,7 +400,6 @@ function pendingOf(entry, spec) {
 
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
 const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
-const HAS_DONE = /\bdata-m-done\b/;
 const WIDTH$1 = /\swidth="([\d.]+)"/;
 const CLASS = /\sclass="([^"]*)"/;
 const STYLE = /\sstyle="([^"]*)"/;
@@ -428,9 +427,9 @@ function slideFills(before, now) {
   });
 }
 function drawDone(before, now) {
-  if (HAS_DONE.test(before))
-    return now;
-  return now.replace(DONE, (tag) => withClass(tag, "m-draw", ' pathLength="1"'));
+  const had = (before.match(DONE) ?? []).length;
+  let index = 0;
+  return now.replace(DONE, (tag) => index++ < had ? tag : withClass(tag, "m-draw", ' pathLength="1"'));
 }
 function markChanges(before, now) {
   return drawDone(before, slideFills(before, now));
@@ -438,24 +437,34 @@ function markChanges(before, now) {
 
 const STAGGER_MS = 45;
 const EASE = "cubic-bezier(.2,.8,.2,1)";
-const SHEEN = "#A39E93";
+const INK = (cls) => `.${cls}{fill:#fff}@media (prefers-color-scheme: light){.${cls}{fill:#000}}`;
 const RULES = {
-  "m-in": `.m-in{animation:m-in .42s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(8px)}}`,
+  "m-in": `.m-in{animation:m-in .2s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(4px)}}`,
   "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
   "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
   "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
-  "m-flash": ".m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.9}to{opacity:0}}",
+  "m-pop": `.m-pop{transform-box:fill-box;transform-origin:center;animation:m-pop .32s ${EASE}}@keyframes m-pop{40%{transform:scale(1.14)}}`,
+  "m-flash": `${INK("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
   "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
   "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
   "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
   "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s ease-out infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
-  "m-wash": `.m-wash{fill:#8E8A80;opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.12}`,
-  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .2s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
+  "m-scan": `.m-scan{animation:m-scan 1.6s ${EASE} infinite}@keyframes m-scan{0%{opacity:0}20%,70%{opacity:1}to{opacity:0;transform:translateY(var(--m-scan,8px))}}`,
+  "m-write": `.m-write{stroke-dasharray:1;animation:m-write 1.4s ${EASE} infinite}@keyframes m-write{from{stroke-dashoffset:1}60%,to{stroke-dashoffset:0}}`,
+  "m-caret": ".m-caret{animation:m-caret 1s steps(1) infinite}@keyframes m-caret{50%{opacity:0}}",
+  "m-sweep": ".m-sweep{transform-box:fill-box;transform-origin:center;animation:m-sweep 1.6s ease-in-out infinite}@keyframes m-sweep{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}",
+  "m-ticks": `.m-ticks>*{animation:m-ticks 1.8s ${EASE} infinite}.m-ticks>:nth-child(2){animation-delay:.3s}.m-ticks>:nth-child(3){animation-delay:.6s}@keyframes m-ticks{0%,8%{opacity:0;transform:translateY(2px)}24%,84%{opacity:1;transform:none}to{opacity:0}}`,
+  "m-wash": `${INK("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
+  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .12s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
 };
 const REDUCED = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+function motionRules(body) {
+  const isNew = (name) => !body.includes(`@keyframes ${name}{`) && !body.includes(`.${name}{`);
+  return Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body) && isNew(name)).map((name) => RULES[name]).join("");
+}
 function motionCss(body) {
-  const used = Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body));
-  return used.length === 0 ? "" : `${used.map((name) => RULES[name]).join("")}${REDUCED}`;
+  const rules = motionRules(body);
+  return rules === "" ? "" : `${rules}${REDUCED}`;
 }
 Object.values(RULES).join("");
 const isEntering = (cue) => cue.phase === "enter";
@@ -464,7 +473,7 @@ function entering(body, cue, kind = "in") {
     return body;
   return `<g class="m-${kind}" style="animation-delay:${cue.order * STAGGER_MS}ms">${body}</g>`;
 }
-const FLASH = `<rect x="0" y="0" width="100%" height="100%" rx="10" fill="${SHEEN}" fill-opacity=".22" class="m-flash"/>`;
+const FLASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-flash"/>';
 const WASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-wash"/>';
 
 function stableDrawings() {
@@ -572,40 +581,29 @@ function ActionRow(ui, o) {
 const AUTO = { mode: "auto", isLight: false };
 const NEUTRALS = ["card", "inset", "line", "strong", "track", "hi", "mid", "lo"];
 const ROLES = ["tide", "kiln", "iris", "moss", "amber", "flare", "orchid"];
-const DARK = {
-  card: "#1F1F1C",
-  inset: "#171715",
-  line: "#2E2E2A",
-  strong: "#45443F",
-  track: "#34332F",
-  hi: "#F0EEE8",
-  mid: "#C2BEB4",
-  lo: "#8E8A80",
-  tide: { fg: "#7FB6E8", tint: "#1E2B37", line: "#2F4A63" },
-  kiln: { fg: "#E58A5F", tint: "#38251D", line: "#6A3E2D" },
-  iris: { fg: "#B19CF3", tint: "#29243D", line: "#4A3F75" },
-  moss: { fg: "#6FC593", tint: "#1B2F25", line: "#2F5A42" },
-  amber: { fg: "#E9B949", tint: "#332D19", line: "#66552A" },
-  flare: { fg: "#F2727F", tint: "#3B2023", line: "#74343C" },
-  orchid: { fg: "#E07BC0", tint: "#351F2E", line: "#6B3A5C" }
+const ROLE_FG = {
+  tide: ["#7FB6E8", "#2464A0"],
+  kiln: ["#E58A5F", "#A94A26"],
+  iris: ["#B19CF3", "#6243C4"],
+  moss: ["#6FC593", "#1F6E43"],
+  amber: ["#E9B949", "#8A6000"],
+  flare: ["#F2727F", "#C0263A"],
+  orchid: ["#E07BC0", "#A8337F"]
 };
-const LIGHT = {
-  card: "#FFFFFF",
-  inset: "#F6F4EF",
-  line: "#E4E0D6",
-  strong: "#CFC9BC",
-  track: "#ECE8DF",
-  hi: "#1C1B19",
-  mid: "#4F4B44",
-  lo: "#77726A",
-  tide: { fg: "#2464A0", tint: "#E7F0F9", line: "#B9D3EC" },
-  kiln: { fg: "#A94A26", tint: "#FBEDE6", line: "#EFC6B4" },
-  iris: { fg: "#6243C4", tint: "#F0ECFC", line: "#CFC3F3" },
-  moss: { fg: "#1F6E43", tint: "#E4F4EA", line: "#B5DEC4" },
-  amber: { fg: "#8A6000", tint: "#FBF2D9", line: "#EBD48F" },
-  flare: { fg: "#C0263A", tint: "#FCE8EA", line: "#F1B9C0" },
-  orchid: { fg: "#A8337F", tint: "#FBE9F4", line: "#EDBFDC" }
-};
+const HEX_RADIX = 16;
+const alphaOf = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX)).join(",")},${alpha})`;
+function paletteOf(isLight) {
+  const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
+  const [tint, line] = isLight ? [0.1, 0.32] : [0.16, 0.36];
+  const swatch = (role) => {
+    const fg = ROLE_FG[role][isLight ? 1 : 0];
+    return { fg, tint: alphaOf(fg, tint), line: alphaOf(fg, line) };
+  };
+  const neutrals = isLight ? { card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.52) } : { card: ink(0.05), inset: ink(0.05), line: ink(0.14), strong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) };
+  return { ...neutrals, ...Object.fromEntries(ROLES.map((role) => [role, swatch(role)])) };
+}
+const DARK = paletteOf(false);
+const LIGHT = paletteOf(true);
 const THEME_KEY = {
   tide: "suggestion",
   kiln: "claude",
@@ -630,10 +628,8 @@ const varsOf = (palette) => [
 function themeCss() {
   return `svg,.t-dark{${varsOf(DARK)}}.t-light{${varsOf(LIGHT)}}@media (prefers-color-scheme: light){.t-auto{${varsOf(LIGHT)}}}`;
 }
-function boxColor(theme, role, part = "fg") {
-  if (theme.mode === "auto")
-    return THEME_KEY[role];
-  return (theme.isLight ? LIGHT : DARK)[role][part];
+function boxColor(role) {
+  return THEME_KEY[role];
 }
 
 const SANS = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif`;
@@ -798,10 +794,11 @@ function dotOf(spec) {
     return `<circle cx="${DOT_X}" cy="${DOT_Y}" r="4" style="fill:var(--kiln)"/>`;
   return `<circle cx="${DOT_X}" cy="${DOT_Y}" r="4" style="fill:var(--strong)"/>`;
 }
+const DOT_CLEAR = 6;
 function railOf(spec) {
-  const top = spec.isFirst ? DOT_Y : 0;
-  const bottom = spec.isLast ? DOT_Y : RAIL_H;
-  return top === bottom ? "" : line({ x1: DOT_X, y1: top, x2: DOT_X, y2: bottom, ink: "line" });
+  const above = spec.isFirst ? "" : line({ x1: DOT_X, y1: 0, x2: DOT_X, y2: DOT_Y - DOT_CLEAR, ink: "line" });
+  const below = spec.isLast ? "" : line({ x1: DOT_X, y1: DOT_Y + DOT_CLEAR, x2: DOT_X, y2: RAIL_H, ink: "line" });
+  return above + below;
 }
 const filesText = (meta) => meta.files === undefined || meta.files === 0 ? "" : words().files(meta.files);
 function railSvg(frame, spec) {
@@ -973,8 +970,7 @@ function textPane(ui, view, opts) {
     justifyContent: "space-between",
     columnGap: 1
   }, h(Text, {
-    bold: true,
-    dimColor: true
+    bold: true
   }, words().title), h(Text, {
     dimColor: true
   }, headerMeta(view, opts.now))), h(Text, null, " "), statusRow(ui, view, opts.actions), view.pending !== null && confirmText(ui, view.pending, opts), view.pending === null && view.entries.length === 0 && h(Text, {
@@ -1032,7 +1028,7 @@ function confirmCard(ui, pending, opts) {
   return h(Box, {
     flexDirection: "column",
     borderStyle: "single",
-    borderColor: boxColor(opts.look.theme, "amber", "line"),
+    borderColor: boxColor("amber"),
     paddingX: 2,
     paddingY: 1,
     rowGap: 1
@@ -1132,7 +1128,7 @@ function timeline(ui, view, opts) {
   }));
 }
 const STATUS_LOOK = {
-  busy: { dimColor: true },
+  busy: { color: "claude" },
   success: { color: "success" },
   error: { color: "error" },
   info: { dimColor: true }

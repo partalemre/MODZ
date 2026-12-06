@@ -1,5 +1,5 @@
 import { failuresOf, isFailing } from './parse'
-import { chipsOf, durationText, groupsOf, runMeta, suiteTag } from './summary'
+import { chipsOf, durationText, failureCount, failureId, groupsOf, runMeta, suiteTag } from './summary'
 import type { Tone } from './summary'
 import { THEME_KEY } from './tidemark'
 import { GLYPH, ciPart, look } from './ci-view'
@@ -73,15 +73,15 @@ function barText(ui: Ui, view: PaneView) {
 
 function rowText(ui: Ui, view: PaneView, failure: Failure) {
   const { Box, Text, Button } = ui
-  const index = failuresOf(view.badge).indexOf(failure)
+  const id = failureId(failure)
   const line = failure.line === null ? '' : String(failure.line)
   const meta = [suiteTag(failure.suite), durationText(failure.durationMs)].filter(part => part !== '').join(' · ')
   const label = clip(`${ROW_GLYPH}${line.padStart(LINE_WIDTH)}${NAME_GAP}${failure.name}`, view.columns - ROW_INDENT - meta.length - 2)
 
   return (
-    <Box key={`tb-row-${index}`} flexDirection="column" paddingLeft={ROW_INDENT}>
+    <Box key={`tb-row-${id}`} flexDirection="column" paddingLeft={ROW_INDENT}>
       <Box flexDirection="row" columnGap={1}>
-        {failure.file === null ? <Text>{label}</Text> : <Button key={`tb-open-${index}`} plain label={label} onPress={() => view.onOpen(failure)} />}
+        {failure.file === null ? <Text>{label}</Text> : <Button key={`tb-open-${id}`} plain label={label} onPress={() => view.onOpen(failure)} />}
         <Text dimColor>{meta}</Text>
       </Box>
       {failure.message !== '' && (
@@ -100,7 +100,7 @@ function failuresText(ui: Ui, view: PaneView) {
     <Box key={`tb-file-${group.file ?? '-'}`} flexDirection="column">
       <Box flexDirection="row" columnGap={1}>
         <Text bold wrap="truncate-start">{`  ${group.file ?? words().noFile}`}</Text>
-        <Text dimColor>{`· ${words().errorCount(group.failures.length)}`}</Text>
+        <Text dimColor>{`· ${failureCount(group.failures)}`}</Text>
       </Box>
       {group.failures.map(failure => rowText(ui, view, failure))}
     </Box>
@@ -136,7 +136,7 @@ export function textPane(ui: Ui, view: PaneView) {
       </Box>
       <Text> </Text>
       <Box flexDirection="row" justifyContent="space-between" columnGap={1}>
-        <Text bold dimColor>{`${badge.isRunning ? '◐ ' : ''}${says.title}`}</Text>
+        <Text bold>{badge.isRunning ? <Text color="claude">◐ </Text> : null}{says.title}</Text>
         <Text dimColor>{runMeta(badge, view.now)}</Text>
       </Box>
       {rows.map(row => (

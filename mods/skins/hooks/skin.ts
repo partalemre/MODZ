@@ -21,7 +21,12 @@ export type Skin = {
   readonly done: readonly string[]
   // Its own palette for a light background; without one, light.ts derives it.
   readonly light?: Palette
+  // Its own page, cards and words for the app (app-look.ts); without them the app's page is the band deepened.
+  readonly app?: { readonly dark: AppGround; readonly light: AppGround }
 }
+
+// The design system's anchors a skin may name for the app: the page, cards, panels, menus and three strengths of words.
+export type AppGround = Readonly<Partial<Record<'surface-0' | 'surface-1' | 'surface-2' | 'surface-3' | 'text-primary' | 'text-secondary' | 'text-muted', string>>>
 
 export type IconSet = 'unicode' | 'ascii'
 

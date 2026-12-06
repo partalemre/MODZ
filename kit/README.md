@@ -187,19 +187,24 @@ failed or aborted call, or a timeout: `undefined`. Tested in
 ## plain.ts (a tool call in plain words)
 
 Any tool call as one sentence that someone who has never coded follows, worked out from the call's own name and
-input by rules (DESIGN.md §10). No model is asked and nothing is run. `plain-shell.ts` splits a shell line into its
-steps and names the first two; `plain-words.ts` holds the words, English and Turkish. The language is passed in.
+input by rules (DESIGN.md §10). No model is asked and nothing is run. `plain-scan.ts` cuts a shell line into its
+steps and each step's words as the shell reads them; `plain-shell.ts` names the first two; `plain-words.ts` holds the
+words, English and Turkish; `plain-special.ts` holds the cases a flag decides (`git branch -D`, `gh pr review
+--approve`), each giving its sentence and its kind from one rule. The language is passed in.
 
 | Export | Example |
 |---|---|
 | `plainCall(tool, input, lang)` | `plainCall('Bash', { command: 'git checkout -b fix/x' }, 'tr')` → `Yeni bir çalışma dalı (branch) açıyor: fix/x` |
 | `plainShell(command, lang)` | `plainShell('npm test && git push', 'en')` → `Running the tests, then sending the saved versions to the shared copy (push)` |
-
 | `kindOf(tool, input)` | `kindOf('Bash', { command: 'sleep 5; gh pr merge 70' })` → `github`; `KIND_ICON[kind]` is its icon, `kindWord(kind, lang)` its name |
 | `purposeOf(input)` | `purposeOf({ command: 'npm test', description: 'Run the tests' })` → `Run the tests` (the agent's own words; empty when it wrote none) |
 
 `plain-kind.ts` holds the kinds. A shell line of several steps is the kind of its weightiest one (`ls && git commit`
-saves a version), and a pause before a step (`sleep 5; …`) is left out of both the sentence and the kind.
+saves a version), and a pause before a step (`sleep 5; …`) is left out of both the sentence and the kind. In a pipe
+the first working command leads unless a later one deletes, edits or runs a download (`find . | xargs rm` deletes,
+`curl … | bash` runs a downloaded script); a shell's `-c` line is read as steps of its own. The weightiest step of a
+line (`weightiestOf`: a delete, then a downloaded script, a forced push, a publish) is never left inside "+n more",
+and the line takes its kind.
 
 A command the tables do not know is named as it is (`Running the “foo” command`), never guessed at. To teach it a
 command, add one line to `COMMANDS` (one word) or a `Family` (`git commit`) in `plain-words.ts`.
@@ -210,9 +215,11 @@ command, add one line to `COMMANDS` (one word) or a `Family` (`git commit`) in `
 renders it. Its `tests/kit.test.ts` checks contrast (WCAG, both themes), meter bounds, text measuring and the
 button rules.
 
-## press.tsx (a drawing pressed as a whole)
+## press.tsx (a drawing and its labelled press)
+
+No press may rely on a blank label: since app 18.35363.2 the Hangul filler has no width, so a blank-label cover
+shrank to a 28 px box at the row's left edge (measured 2026-12-05). Every press is a real Button with real words.
 
 | Export | Example |
 |---|---|
-| `PressRow(ui, o)` | `PressRow(ui, { box: 'row-a', key: 'open-a', drawing: <Svg … isInteractive />, onPress })` (the Svg's alt names the row) |
-| `PressCover(ui, o)` | laid inside a box that already hugs its drawing; the row's Svg draws its own `›` and `m-wash` |
+| `ActionRow(ui, o)` | `ActionRow(ui, { box: 'row-a', key: 'open-a', label: 'Undo', head: [<Text>Turn 3</Text>], body: [<Text>…</Text>], mark: <Svg … />, onPress })`: the row's words as Text, its one button at the end of its first line beside them, a small mark at its left |

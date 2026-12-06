@@ -38,7 +38,8 @@ const run: { nextId: number; shownId: number; section: string } = { nextId: 0, s
 
 // The section hud-pro's Usage pane draws for this mod, written only when what it says changes.
 async function publish($: EngineInterface): Promise<void> {
-  const spec = { budget: await read($, budgetAtom), brakeAt: await read($, brakeAtom), isEnabled: await read($, enabledAtom), nowMs: await $.clock.now() }
+  const isWeeklyBrake = isWeekly((await read($, paceAtom)).scope)
+  const spec = { budget: await read($, budgetAtom), brakeAt: await read($, brakeAtom), isWeeklyBrake, isEnabled: await read($, enabledAtom), nowMs: await $.clock.now() }
   const section = budgetSection(spec)
   const said = JSON.stringify(section)
   if (said === run.section) return
@@ -88,7 +89,7 @@ async function setBudget($: EngineInterface, args: string): Promise<string> {
     await update($, brakeAtom, () => command.at)
     await $.store.set(BRAKE_KEY, command.at ?? false)
   }
-  if (command.kind === 'brake' || command.kind === 'brakeStatus') return words().brakeState(await read($, brakeAtom))
+  if (command.kind === 'brake' || command.kind === 'brakeStatus') return words().brakeState(await read($, brakeAtom), isWeekly((await read($, paceAtom)).scope))
   if (command.kind === 'off') {
     await update($, budgetAtom, () => null)
 
@@ -203,7 +204,9 @@ function registerFlow(on: On) {
       await recordPace($, e.rateLimits)
       const budget = await read($, budgetAtom)
       if (budget !== null) {
-        const advanced = advance(budget, reading)
+        const moved = advance(budget, reading)
+        // A budget set before the first reading counts from that reading: its pace must not include the wait.
+        const advanced = budget.base === null && moved.base !== null ? { ...moved, setAt: await $.clock.now() } : moved
         await update($, budgetAtom, () => advanced)
         if (await read($, enabledAtom)) await checkWarn($, advanced)
       }

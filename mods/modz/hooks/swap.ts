@@ -93,10 +93,7 @@ export async function openPane(io: Swap, pane: string): Promise<void> {
   if (isHeld) await io.close(HOLD_PANE)
 }
 
-// The footer toggle (footer.tsx): the hub's panes away when one is shown, else the hub on stage without the keyboard.
-export async function toggleHub(io: Swap): Promise<void> {
-  if (!isHubShown(await io.panes())) return io.show(HUB_PANE, false)
-  await io.close(HUB_PANE)
-  await io.close(MODS_PANE)
-  await closeSides(io)
-}
+// The footer's panel button (footer.tsx): the hub on stage without the keyboard, always. It never closes: the app
+// can fold its side panel by its own control while the engine still lists the hub as shown, so a close there did
+// nothing a person could see and only a second press opened it. Closing is the app's own ✕.
+export const showHub = (io: Swap): Promise<void> => io.show(HUB_PANE, false)

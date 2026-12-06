@@ -2,12 +2,15 @@ import { expect, test } from 'claude-code/testing'
 
 import { growProjects, isShown, joinCopies, LIVE_MS, spent, withClearNames, withLiveNow } from '../hooks/build'
 import { rowWidth } from '../hooks/view'
-import { headerPic, nextPic, planPic, statsPic } from '../hooks/svg-detail'
-import { mapPic, rowPic } from '../hooks/svg-rows'
+import { headerPic, nextPic, planMeterPic, statsPic } from '../hooks/svg-detail'
+import { dotPic, factsPic, mapPic } from '../hooks/svg-rows'
 import { sans } from '../hooks/kit/svg-core'
-import { leftOffOf, plainOf } from '../hooks/leftoff'
+import { chatPlanOf, leftOffOf, plainOf } from '../hooks/leftoff'
+import { chatTotals, openSteps, readChats } from '../hooks/chats'
 import { parseEstimate, percentOf } from '../hooks/percent'
-import { parseCeo, parseMarkdown } from '../hooks/plans'
+import { parseCeo, parseMarkdown, readPlans } from '../hooks/plans'
+import { spanText } from '../hooks/format'
+import { setLang } from '../hooks/kit/lang'
 import { cutWorktree, isMachinery, mergeMoved, resolveRoots } from '../hooks/roots'
 import { parseOutput, scanFiles, sessionOf } from '../hooks/scan'
 import type { ScanIo } from '../hooks/scan'
@@ -18,7 +21,7 @@ const plan = (done: number, total: number): PlanRow => ({ path: 'p.md', mtimeMs:
 const NOW = Date.parse('2026-11-04T12:00:00.000Z')
 const sum = (over: Partial<FileSum>): FileSum => ({
   path: '/c/projects/x/s1.jsonl', size: 1, mtimeMs: 0, cwd: '/w/app', title: '', first: '2026-11-04T10:00:00.000Z', last: '2026-11-04T11:00:00.000Z', tools: 0,
-  models: { opus: { input: 10, cacheWrite: 20, cacheRead: 1000, output: 30, replies: 1 } }, ...over,
+  models: { opus: { input: 10, cacheWrite: 20, cacheRead: 1000, output: 30, replies: 1 } }, hours: { '2026-11-04T10': 60 }, ...over,
 })
 
 test('a plan nobody ticked gives no number, never 0 %', () => {
@@ -52,6 +55,24 @@ test('markdown plans: boxes win over headings, headings alone are unmarked', () 
   expect(headings).toMatchObject({ title: 'f.md', done: 0, total: 2 })
 })
 
+test('one plan folder seen under two cases (a Mac disk) counts once', async () => {
+  const io = {
+    list: async (dir: string) => (/^\/p\/plans$/i.test(dir) ? [{ name: 'a.md', kind: 'file', mtimeMs: 1 }] : []),
+    read: async () => '# A\n- [x] one\n- [ ] two',
+  }
+  const rows = await readPlans('/p', io)
+
+  expect(rows.length).toBe(1)
+  expect(rows[0]?.done).toBe(1)
+})
+
+test('a helper run\'s length is said in the interface language', () => {
+  setLang('tr')
+  expect(spanText(90_000)).toBe('2 dk')
+  setLang('en')
+  expect(spanText(90_000)).toBe('2 min')
+})
+
 test('a CEO Mode plan counts tasks by status', () => {
   const text = JSON.stringify({ title: 'T', milestones: [{ tasks: [{ title: 'a', status: 'done' }, { title: 'b', status: 'queued' }] }] })
   expect(parseCeo(text, 'f')).toMatchObject({ title: 'T', done: 1, total: 2 })
@@ -59,9 +80,9 @@ test('a CEO Mode plan counts tasks by status', () => {
 })
 
 test('the scan output parses, and a cut row is left out', () => {
-  const sums = parseOutput('F\t/a/s.jsonl\t/w\tTitle\t2026\t2027\t3\nU\t/a/s.jsonl\topus\t1\t2\t3\t4\t5\nU\t/a/s.jsonl\t<synthetic>\t9\t9\t9\t9\t9\nF\tcut\n')
+  const sums = parseOutput('F\t/a/s.jsonl\t/w\tTitle\t2026\t2027\t3\nR\t/a/s.jsonl\tmsg_a\topus\t2026-11-04T10\t1\t2\t3\t4\nF\tcut\n')
   expect([...sums.keys()]).toEqual(['/a/s.jsonl'])
-  expect(sums.get('/a/s.jsonl')?.models).toEqual({ opus: { input: 1, cacheWrite: 2, cacheRead: 3, output: 4, replies: 5 } })
+  expect(sums.get('/a/s.jsonl')?.models).toEqual({ opus: { input: 1, cacheWrite: 2, cacheRead: 3, output: 4, replies: 1 } })
   expect(sessionOf('/p/x/abc.jsonl')).toBe('abc')
   expect(sessionOf('/p/x/abc/subagents/agent-1.jsonl')).toBe('abc')
 })
@@ -116,7 +137,7 @@ test('a folder without a repo or a plan gets no row', () => {
   expect(isShown(project, { home: '/h', hidden: new Set(['/h/notes']), hasPlans: true })).toBe(false)
 })
 
-test('left off: last words, closing recap and the task list as its calls left it', () => {
+test('left off: last words, closing recap and the task list as its calls left it, the wrap-up ticking it off', () => {
   const line = (row: unknown) => JSON.stringify(row)
   const tool = (name: string, input: unknown) => line({ type: 'assistant', timestamp: 't2', message: { content: [{ type: 'tool_use', name, input }] } })
   const text = [
@@ -131,7 +152,7 @@ test('left off: last words, closing recap and the task list as its calls left it
   ].join('\n')
   expect(leftOffOf(text, 'T')).toEqual({
     title: 'T', prompt: 'ship it', reply: 'all done', recap: 'Shipped a.', at: 't3',
-    tasks: [{ subject: 'a', status: 'completed' }, { subject: 'b', status: 'in_progress' }],
+    tasks: [{ subject: 'a', status: 'completed' }, { subject: 'b', status: 'completed' }],
   })
 })
 
@@ -169,7 +190,7 @@ test('a transcript gone between listing and reading costs only that file', async
 })
 
 const rowProject = (over: Partial<Project>): Project => ({
-  root: '/w/app', name: 'app', isGit: true, isLive: false, lastAt: new Date(NOW - 30 * 86_400_000).toISOString(), sessions: 1,
+  root: '/w/app', name: 'app', isGit: true, isLive: false, lastAt: new Date(NOW - 30 * 86_400_000).toISOString(), sessions: 1, chats: [],
   tokens: { input: 0, cacheWrite: 26_900_000, cacheRead: 0, output: 0 }, byModel: {}, week: 0, git: null, plans: [],
   percent: { kind: 'estimate', value: 62, at: 0, isStale: false, basis: '' }, estimate: null,
   leftOff: { title: '', prompt: '', reply: '', recap: 'Birleşik maini simülatörde uçtan uca QA etmek için cihazı hazırla ve akışları tek tek dene', tasks: [], at: '' },
@@ -186,28 +207,21 @@ const textsOf = (source: string): { x: number; anchor: string; size: number; tex
 test('a row keeps its age whole, and its token count where there is room', () => {
   for (const days of [3, 30, 365]) {
     const project = rowProject({ lastAt: new Date(NOW - days * 86_400_000).toISOString() })
-    const { source } = rowPic(project, { width: 414, nowMs: NOW })
-    expect(source).toContain(`>${days} d<`)
-    const wide = rowPic(project, { width: 549, nowMs: NOW }).source
-    expect(wide).toContain(`26.9M · ${days} d<`)
+    expect(factsPic(project, { isWide: false, nowMs: NOW }).source).toContain(`>${days} d<`)
+    expect(factsPic(project, { isWide: true, nowMs: NOW }).source).toContain(`26.9M · ${days} d<`)
   }
 })
 
-test('a row is one control tall, so one button lights all of it', () => {
-  expect(rowPic(rowProject({}), { width: 414, nowMs: NOW }).height).toBe(28)
-})
-
-test('a long name stops short of the facts on its right', () => {
-  const width = 300
-  const { source } = rowPic(rowProject({ name: 'a-very-long-project-folder-name-that-would-run-into-the-number', isLive: true }), { width, nowMs: NOW })
-  const [name, meta] = textsOf(source)
-  expect(name?.text.endsWith('…')).toBe(true)
-  expect((name?.x ?? 0) + sans(13, 560)(name?.text ?? '')).toBeLessThanOrEqual((meta?.x ?? 0) - sans(12)(meta?.text ?? ''))
+test("a row's drawings are one control tall, level with its button, and never draw the name the button says", () => {
+  const project = rowProject({ name: 'a-very-long-project-folder-name' })
+  expect(factsPic(project, { isWide: false, nowMs: NOW }).height).toBe(28)
+  expect(dotPic(project).height).toBe(28)
+  expect(factsPic(project, { isWide: true, nowMs: NOW }).source).not.toContain(project.name)
 })
 
 test('a stale estimate reads dim, a fresh one bright', () => {
-  const stale = rowPic(rowProject({ percent: { kind: 'estimate', value: 62, at: 0, isStale: true, basis: '' } }), { width: 414, nowMs: NOW }).source
-  const fresh = rowPic(rowProject({}), { width: 414, nowMs: NOW }).source
+  const stale = factsPic(rowProject({ percent: { kind: 'estimate', value: 62, at: 0, isStale: true, basis: '' } }), { isWide: false, nowMs: NOW }).source
+  const fresh = factsPic(rowProject({}), { isWide: false, nowMs: NOW }).source
   expect(stale).not.toBe(fresh)
 })
 
@@ -227,7 +241,7 @@ const NO_NUMBER = { kind: 'none', value: null, at: 0, isStale: false, basis: '' 
 
 test('every colour a drawing names is one it declares, so nothing paints as nothing', () => {
   const live = rowProject({ isLive: true, percent: NO_NUMBER })
-  const sources = [rowPic(live, { width: 414, nowMs: NOW }), rowPic(rowProject({}), { width: 414, nowMs: NOW }), headerPic(live, { width: 414, path: '~/w' }), headerPic(rowProject({}), { width: 414, path: '~/w' }), nextPic('Write the docs', 414), planPic(plan(1, 2), { width: 414, isOpen: true }), planPic(plan(0, 2), { width: 414, isOpen: false }), statsPic([{ label: 'Spent', value: '1M' }], 414), mapPic([live, rowProject({})], 414), mapPic([live], 414)].map(pic => pic.source)
+  const sources = [factsPic(live, { isWide: false, nowMs: NOW }), factsPic(rowProject({}), { isWide: true, nowMs: NOW }), dotPic(live), dotPic(rowProject({})), headerPic(live, { width: 414, path: '~/w' }), headerPic(rowProject({}), { width: 414, path: '~/w' }), nextPic('Write the docs', 414), planMeterPic(plan(1, 2)), planMeterPic(plan(2, 2)), statsPic([{ label: 'Spent', value: '1M' }], 414), mapPic([live, rowProject({})], 414), mapPic([live], 414)].map(pic => pic.source)
   for (const source of sources) {
     for (const [, name] of source.matchAll(/var\(--([\w-]+)\)/g)) expect(source).toContain(`--${name}:`)
     for (const [, paint] of source.matchAll(/class="[^"]*\b[fs]-(\w+)/g)) expect(source).toContain(`--${paint}:`)
@@ -235,7 +249,7 @@ test('every colour a drawing names is one it declares, so nothing paints as noth
 })
 
 const foundOf = (root: string, over: { isGit?: boolean; lastAt?: string; firstCommit?: string; plans?: PlanRow[]; sessions?: number } = {}): Found => ({
-  grown: { root, name: root.split('/').at(-1) ?? '', isGit: over.isGit ?? true, isLive: false, lastAt: over.lastAt ?? '2026-11-01T00:00:00.000Z', sessions: over.sessions ?? 1, tokens: { input: 1, cacheWrite: 2, cacheRead: 3, output: 4 }, byModel: {}, week: 5, kinds: [], runs: [], newest: null },
+  grown: { root, name: root.split('/').at(-1) ?? '', isGit: over.isGit ?? true, isLive: false, lastAt: over.lastAt ?? '2026-11-01T00:00:00.000Z', sessions: over.sessions ?? 1, tokens: { input: 1, cacheWrite: 2, cacheRead: 3, output: 4 }, byModel: {}, week: 5, kinds: [], runs: [], newest: null, chatFiles: [] },
   plans: over.plans ?? [],
   firstCommit: over.firstCommit ?? '',
 })
@@ -272,4 +286,40 @@ test('a same-named folder with no shared plan is a project of its own', () => {
 
 test('folders with no repo and no copy keep their own rows', () => {
   expect(joinCopies([foundOf('/a/one', { isGit: false }), foundOf('/a/two', { isGit: false })]).length).toBe(2)
+})
+
+test('a chat keeps every list it built: a new task or a finished list moves aside, a refined one is replaced', () => {
+  const tool = (name: string, input: unknown) => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name, input }] } })
+  const plan = (items: string[], scope?: string) => tool('mcp__ccd_turn__update_plan', { items: items.map(content => ({ content, status: 'pending' })), scope })
+  const text = [
+    plan(['a']), plan(['a', 'b']), tool('mcp__ccd_turn__wrap_up', { recap: 'one' }),
+    plan(['c']), plan(['d'], 'new_task'), tool('mcp__ccd_turn__update_plan', { start: 1 }),
+  ].join('\n')
+  const got = chatPlanOf(text)
+  expect(got.earlier).toEqual([[{ subject: 'a', status: 'completed' }, { subject: 'b', status: 'completed' }], [{ subject: 'c', status: 'pending' }]])
+  expect(got.tasks).toEqual([{ subject: 'd', status: 'in_progress' }])
+  expect(got.recap).toBe('one')
+})
+
+test('chats: only moved files are read, by grep; totals and open steps count every list', async () => {
+  const file = sum({ path: '/c/projects/x/s9.jsonl', title: 'Ship', mtimeMs: 5 })
+  const line = JSON.stringify({ type: 'assistant', message: { content: [{ type: 'tool_use', name: 'mcp__ccd_turn__update_plan', input: { items: [{ content: 'a', status: 'completed' }, { content: 'b', status: 'in_progress' }] } }] } })
+  const listing = JSON.stringify({ attachment: { tools: [{ name: 'mcp__ccd_turn__update_plan', description: 'x' }] } })
+  expect(chatPlanOf(listing).tasks).toEqual([])
+  let runs = 0
+  const io = { run: async () => { runs += 1; return { exitCode: 0, stdout: `${file.path}:${line}\n` } }, read: async () => '' }
+  const kept = {}
+  const chats = await readChats(io, [file], { kept, next: {}, nowMs: NOW })
+  expect(chats[0]).toMatchObject({ id: 's9', title: 'Ship', isLive: false })
+  expect(chatTotals(chats)).toEqual({ chats: 1, withSteps: 1, steps: 2, done: 1, open: 1 })
+  expect(openSteps(chats).map(step => [step.subject, step.isUnderWay])).toEqual([['b', false]])
+  await readChats(io, [file], { kept, next: {}, nowMs: NOW })
+  expect(runs).toBe(1)
+})
+
+test('working chats join their project, and copies bring theirs', () => {
+  const roots = new Map([['/w/app', { root: '/w/app', isGit: true, isOnDisk: true }]])
+  const work = sum({ path: '/c/projects/x/work.jsonl', tools: 5 })
+  const ping = sum({ path: '/c/projects/x/ping.jsonl', tools: 0 })
+  expect(growProjects([work, ping], { roots, nowMs: NOW }).get('/w/app')?.chatFiles.map(f => f.path)).toEqual([work.path])
 })

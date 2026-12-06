@@ -1,9 +1,10 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { Plan, Step } from '../hooks/match'
-import { detailLines, filesText, headline } from '../hooks/pane'
+import { detailLines, headline } from '../hooks/pane'
+import { filesText } from '../hooks/plan-files'
 import { statusText } from '../hooks/plan'
-import { anchorIndex, currentIndex, durationOf, etaOf, formatDuration, observe, progressOf, windowOf } from '../hooks/progress'
+import { anchorIndex, currentIndex, durationOf, etaOf, formatDuration, freshTracks, isNewList, observe, progressOf, windowOf } from '../hooks/progress'
 import type { Tracks } from '../hooks/progress'
 import type { StepStatus } from '../types'
 import { setLang } from '../hooks/kit/lang'
@@ -43,6 +44,29 @@ test('re-entering in progress keeps the first start', () => {
   expect(tracks.s1?.startedAt).toBe(MIN)
 })
 
+test('a step reopened in the same plan keeps its first start, its files and its helpers', () => {
+  let tracks = observe({}, planOf(['in_progress', 'pending']).steps, 0)
+  tracks = { ...tracks, s1: { ...tracks.s1!, files: ['old.ts'] } }
+  tracks = observe(tracks, planOf(['completed', 'pending']).steps, 40 * MIN)
+  tracks = observe(tracks, planOf(['in_progress', 'pending']).steps, 50 * MIN)
+
+  expect(tracks.s1).toMatchObject({ status: 'in_progress', startedAt: 0, finishedAt: null, files: ['old.ts'] })
+})
+
+test('a list is new when the old one was done or fewer than half of its titles are left; a helper at work keeps its step', () => {
+  const list = (...subjects: string[]) => subjects.map(subject => ({ subject, status: 'pending' as const }))
+  const done = (...subjects: string[]) => subjects.map(subject => ({ subject, status: 'completed' as const }))
+  expect(isNewList(done('Parse', 'Draw'), list('Draw', 'Rename the flag'))).toBe(true)
+  expect(isNewList(done('Parse', 'Draw'), [...list('Parse'), ...done('Draw')])).toBe(false)
+  expect(isNewList(list('Parse', 'Draw', 'Ship'), list('Parse', 'Draw', 'Ship', 'Tell'))).toBe(false)
+  expect(isNewList(list('Parse', 'Draw'), list('Draw', 'Rename the flag'))).toBe(false)
+  expect(isNewList(list('Parse', 'Draw', 'Ship'), list('Ship', 'Rename the flag', 'Write docs'))).toBe(true)
+  expect(isNewList([], list('Parse'))).toBe(false)
+  const idle = { status: 'completed' as const, startedAt: 0, finishedAt: 1, files: ['a.ts'], agents: [] }
+  const busy = { ...idle, agents: [{ key: 'k', description: 'd', isRunning: true, agentId: 'a' }] }
+  expect(Object.keys(freshTracks({ idle, busy }))).toEqual(['busy'])
+})
+
 test('progress counts done steps only: a running step without a checklist adds nothing', () => {
   expect(progressOf(planOf(['completed', 'completed', 'completed', 'in_progress', 'pending', 'pending', 'pending', 'pending']))).toEqual({
     done: 3, total: 8, percent: 38,
@@ -72,10 +96,10 @@ test('ETA ignores finished steps whose start was never seen', () => {
 })
 
 test('durations read short and Turkish', () => {
-  expect(formatDuration(12_000)).toBe('12sn')
-  expect(formatDuration(12 * MIN)).toBe('12dk')
-  expect(formatDuration(60 * MIN)).toBe('1sa')
-  expect(formatDuration(95 * MIN)).toBe('1sa 35dk')
+  expect(formatDuration(12_000)).toBe('12 sn')
+  expect(formatDuration(12 * MIN)).toBe('12 dk')
+  expect(formatDuration(60 * MIN)).toBe('1 sa')
+  expect(formatDuration(95 * MIN)).toBe('1 sa 35 dk')
 })
 
 test('the current step is the one begun last; the anchor falls back to the next open step', () => {

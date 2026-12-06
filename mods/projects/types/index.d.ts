@@ -12,7 +12,16 @@ export type FileSum = {
   tools: number
   models: Record<string, ModelSum>
   agent?: { type: string; description: string }
+  // What was spent by the UTC hour each answer was written in, `YYYY-MM-DDTHH`. Missing on a summary read before it
+  // was kept, which is then read again.
+  hours?: Record<string, number>
+  // The answers' short ids, space-joined: a resumed chat or a helper copies earlier answers into its own file.
+  ids?: string
+  // The counts of the answers this file copied from an earlier one, by that file's path and the answer's short id.
+  copied?: Record<string, Record<string, SharedReply>>
 }
+
+export type SharedReply = { model: string; hour: string; input: number; cacheWrite: number; cacheRead: number; output: number }
 
 export type PlanStep = { title: string; isDone: boolean }
 export type PlanRow = { path: string; mtimeMs: number; title: string; done: number; total: number; steps: PlanStep[] }
@@ -20,6 +29,10 @@ export type PlanRow = { path: string; mtimeMs: number; title: string; done: numb
 export type TaskStatus = 'pending' | 'in_progress' | 'completed'
 export type TaskItem = { subject: string; status: TaskStatus }
 export type LeftOff = { title: string; prompt: string; reply: string; recap: string; tasks: TaskItem[]; at: string }
+
+// One chat (a main session) of a project and the step lists its calls built: `tasks` is the latest, `earlier` the ones
+// it finished or left for another task.
+export type Chat = { id: string; title: string; first: string; last: string; isLive: boolean; tokens: number; tasks: TaskItem[]; earlier: TaskItem[][]; recap: string }
 
 export type Estimate = { percent: number; done: string; next: string; basis: string; at: number; head: string }
 
@@ -49,6 +62,8 @@ export type Project = {
   percent: Percent
   estimate: Estimate | null
   leftOff: LeftOff | null
+  // Newest first; chats that did no work are left out.
+  chats: Chat[]
   kinds: AgentKind[]
   runs: AgentRun[]
 }

@@ -3,11 +3,11 @@
 //
 // What counts as risky: reads a shell command line and returns its risky segments, following
 // `cd`, `pushd`, `popd` and `git -C` to where each would run, and reading the command inside
-// `bash -c`, `eval`, `xargs` and prefixes such as `sudo` or `timeout`.
+// `bash -c`, `su -c`, `eval`, `xargs`, `$( … )`, backticks and prefixes such as `sudo` or `timeout`.
 
 import { classifyGit } from './classify-git'
-import { classifyTool } from './classify-tools'
-import { commandName, joinDir, redirectTargets, splitCommands, tokenize } from './shell'
+import { classifyTool, fetchedRun, isFetcher, pipedShell } from './classify-tools'
+import { bodySubstitutions, commandName, joinDir, redirectTargets, splitParts, substitutions, tokenize } from './shell'
 
 export type GitKind = 'git-reset' | 'git-clean' | 'git-push-force' | 'git-checkout' | 'git-stash' | 'git-branch-delete' | 'git-push-delete' | 'git-worktree'
 
@@ -17,7 +17,7 @@ type Base = { label: string; dir: string | null; isFromInput?: boolean }
 // `paths`: the pathspec it is limited to (none: the whole tree); `dropsStaged`: staged changes go too.
 export type GitRisk = Base & { kind: GitKind; args: string[]; paths?: string[]; dropsStaged?: boolean }
 
-export type ToolKind = 'docker-volume' | 'docker-prune' | 'docker-compose' | 'database' | 'terraform' | 'kubectl' | 'rsync'
+export type ToolKind = 'docker-volume' | 'docker-prune' | 'docker-compose' | 'database' | 'terraform' | 'kubectl' | 'rsync' | 'shell-input'
 
 export type Risk =
   | (Base & { kind: 'rm'; targets: string[] })
@@ -52,7 +52,8 @@ const WRAPPERS: Record<string, { valued: string[]; skip: number }> = {
   builtin: { valued: [], skip: 0 },
 }
 const KEYWORDS = new Set(['then', 'do', 'else', '!', 'if', 'elif', 'while', 'until'])
-const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh'])
+// `su -c` hands its command line to the user's shell the same way.
+const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'su'])
 const XARGS_VALUED = new Set(['-I', '-L', '-n', '-P', '-s', '-d', '-E', '-a', '--arg-file', '--delimiter', '--max-args', '--max-procs', '--max-lines', '--eof'])
 // Commands that only read, so a bare word "migrate" in them isn't a migration.
 const READ_ONLY = new Set(['ls', 'cat', 'echo', 'printf', 'grep', 'rg', 'find', 'less', 'head', 'tail', 'cd', 'git'])
@@ -79,9 +80,14 @@ export function expandVars(text: string, vars: Map<string, string>): string {
   return text.replace(/\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g, (whole, braced, bare) => vars.get(braced ?? bare) ?? whole)
 }
 
+// A run of blanks this long reads as one (a newline if it holds one, so lines stay apart): tens of thousands in a
+// row made some patterns quadratic, and a hook that overran its time would refuse the command.
+const LONG_BLANKS = /\s{64,}/g
+const oneBlank = (run: string): string => (run.includes('\n') ? '\n' : ' ')
+
 /** Every risky segment of a shell command, in the order it would run them. */
 export function classifyAll(command: string): Risk[] {
-  return classifyLine(command, null, 0)
+  return classifyLine(command.replace(LONG_BLANKS, oneBlank), null, 0)
 }
 
 /** The first risky segment of a shell command, or null. */
@@ -94,7 +100,8 @@ function classifyLine(command: string, startDir: string | null, depth: number): 
   if (depth > MAX_DEPTH) return ctx.found
   const scopes: (string | null)[] = [] // dir to restore when a ( subshell ) closes
   const vars = new Map<string, string>()
-  for (const raw of splitCommands(command)) {
+  let feeder = '' // the command a pipe feeds the next one from
+  for (const { text: raw, isPiped, bodies } of splitParts(command)) {
     readAssignments(raw, vars)
     const opens = raw.match(/^\s*\(+/)?.[0].trim().length ?? 0
     // Trailing redirects and & don't hide a closing ) : `(cd sub && make) > log`.
@@ -102,7 +109,18 @@ function classifyLine(command: string, startDir: string | null, depth: number): 
     const closes = tail.match(/\)+\s*$/)?.[0].trim().length ?? 0
     for (let k = 0; k < opens; k += 1) scopes.push(ctx.dir)
     const segment = expandVars(raw, vars)
-    const move = classifyWords(commandWords(segment), ctx)
+    // What a `$( … )` runs runs first, in a subshell: a cd inside it moves nothing out here.
+    const inners = [...substitutions(segment), ...bodies.flatMap(bodySubstitutions)]
+    for (const inner of inners) ctx.found.push(...classifyLine(inner, ctx.dir, depth + 1))
+    const words = commandWords(segment)
+    const piped = isPiped ? pipedShell(words, feeder, ctx.dir) : null
+    if (piped !== null) ctx.found.push(piped)
+    // Read with its redirects kept: `<(curl …)` would go as one.
+    const fetched = fetchedRun(stripPrefixes(commandTokens(segment)), ctx.dir)
+    if (fetched !== null) ctx.found.push(fetched)
+    // `curl … | tee log | bash` still runs the download.
+    feeder = isPiped && isFetcher(feeder) ? feeder : commandName(words[0] ?? '')
+    const move = classifyWords(words, ctx)
     // A redirect after the closing ) writes where the ( subshell ) started.
     const closeAt = closes > 0 ? segment.lastIndexOf(')') : segment.length
     addWrites(segment.slice(0, closeAt), ctx)
@@ -153,8 +171,10 @@ export function stripPrefixes(input: string[]): string[] {
   return words
 }
 
+const commandTokens = (segment: string): string[] => tokenize(segment.trim().replace(/^[({]+\s*/, '').replace(/\s*[)}]+$/, ''))
+
 function commandWords(segment: string): string[] {
-  return stripPrefixes(dropRedirects(tokenize(segment.trim().replace(/^[({]+\s*/, '').replace(/\s*[)}]+$/, ''))))
+  return stripPrefixes(dropRedirects(commandTokens(segment)))
 }
 
 /** One command's words: risks go into `ctx.found`; a folder change is returned. */
@@ -187,9 +207,11 @@ function classifyWords(words: string[], ctx: Context): Move | null {
 function innerCommand(cmd: string, args: string[]): string | null {
   if (cmd === 'eval') return args.join(' ')
   if (!SHELLS.has(cmd)) return null
-  const at = args.findIndex(arg => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg))
+  const at = args.findIndex(arg => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg) || arg === '--command')
+  // `bash -c -- "…"`: the `--` only ends the options.
+  const line = args[at + 1] === '--' ? args[at + 2] : args[at + 1]
 
-  return at === -1 ? null : (args[at + 1] ?? null)
+  return at === -1 ? null : (line ?? null)
 }
 
 /** `xargs rm`, `xargs git branch -D`: the command it runs, on paths it reads from its input. */

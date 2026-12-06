@@ -22,6 +22,8 @@ export type Words = {
   kept: string
   // The MODZ panel's line while a command waits for its answer.
   hubWaiting: (command: string) => string
+  /** Its row in the MODZ panel and its pane's title: the job, not the mod's name. */
+  hubTitle: string
   // The deny reason when Cancel was pressed, read by Claude and shown in the transcript.
   cancelWhy: string
   context: (place: { where: string | null; folder: string }) => string
@@ -71,7 +73,6 @@ export type Notes = {
   refMissing: (ref: string) => string
   noDroppedCommits: (ref: string) => string
   cannotListMigrations: string
-  migrationsFailed: (argv: string) => string
   unmeasured: (reason: string) => string
   missingFolder: (dir: string) => string
   // `… | xargs rm`: what it acts on comes from its input.
@@ -81,7 +82,11 @@ export type Notes = {
   device: (path: string) => string
   // The statement or reset a database would run.
   database: (statement: string) => string
+  // A shell fed by a pipe: a download (`curl … | bash`) or other text; what it runs is only known as it runs.
+  pipedShell: (isDownloaded: boolean) => string
   toolFailed: (argv: string) => string
+  // Listing first would start a program the command names, or reach another machine.
+  toolNotTried: string
   // reset --hard to an older ref drops commits as well as the changes.
   alsoDrops: (count: number, branch: string) => string
 }

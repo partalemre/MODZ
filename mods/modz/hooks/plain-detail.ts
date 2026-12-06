@@ -5,9 +5,12 @@ import type { Lang } from './kit/lang'
 import type { StepFile } from './plain-trail'
 
 const FILES_MAX = 4
+// The terminal keeps the line to one row; the desktop wraps it whole.
 const RESULT_MAX = 110
 // A word that reads as a file: a path or name ending in an extension a project keeps its work in.
 const FILE_WORD = /(?:~|\.{1,2})?\/?[\w@.-]+(?:\/[\w@.-]+)*\.(?:tsx?|jsx?|mjs|cjs|json|md|py|sh|html|css|ya?ml|toml|swift|dart|cs|go|rs|txt|svg|png)\b/g
+// A web address is no file on this computer, however its path ends.
+const WEB_ADDRESS = /\b[a-z][\w+.-]*:\/\/\S+/gi
 const LEADING_CD = /^\s*cd\s+("([^"]+)"|'([^']+)'|(\/\S+))/
 
 const fieldsOf = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {})
@@ -25,7 +28,7 @@ export function commandFiles(input: unknown): StepFile[] {
   const command = fieldsOf(input).command
   if (typeof command !== 'string') return []
   const folder = folderOf(command)
-  const files = (command.match(FILE_WORD) ?? []).flatMap(word => {
+  const files = (command.replace(WEB_ADDRESS, ' ').match(FILE_WORD) ?? []).flatMap(word => {
     const path = word.startsWith('/') ? word : folder === undefined || word.startsWith('~') ? undefined : `${folder}/${word.replace(/^\.\//, '')}`
 
     return path === undefined ? [] : [{ name: path.split('/').at(-1) ?? path, path }]
@@ -35,12 +38,12 @@ export function commandFiles(input: unknown): StepFile[] {
 }
 
 // The words of a call's output, whatever shape the tool gave them.
-function textOf(output: unknown): string {
+export function outputText(output: unknown): string {
   if (typeof output === 'string') return output
-  if (Array.isArray(output)) return output.map(textOf).join('\n')
+  if (Array.isArray(output)) return output.map(outputText).join('\n')
   const fields = fieldsOf(output)
 
-  return ['stdout', 'stderr', 'text', 'content', 'output', 'result'].map(key => (fields[key] === undefined ? '' : textOf(fields[key]))).filter(Boolean).join('\n')
+  return ['stdout', 'stderr', 'text', 'content', 'output', 'result'].map(key => (fields[key] === undefined ? '' : outputText(fields[key]))).filter(Boolean).join('\n')
 }
 
 const WORDS = {
@@ -52,14 +55,14 @@ const WORDS = {
  * What came back from a command or a search, in one line: its first line and how much more there was. Empty
  * where there is nothing to tell (the call still runs, or it is a read or a change, whose row says it all).
  */
-export function resultLine(call: { tool: string; output?: unknown }, lang: Lang): string {
+export function resultLine(call: { tool: string; output?: unknown }, lang: Lang, opts: { isWhole?: boolean } = {}): string {
   const isSearch = call.tool === 'Grep' || call.tool === 'Glob'
   if ((call.tool !== 'Bash' && !isSearch) || call.output === undefined) return ''
   const words = WORDS[lang === 'tr' ? 'tr' : 'en']
-  const lines = textOf(call.output).split('\n').map(line => line.trim()).filter(line => line !== '')
+  const lines = outputText(call.output).split('\n').map(line => line.trim()).filter(line => line !== '')
   const first = lines[0]
   if (first === undefined) return isSearch ? `→ ${words.none}` : ''
-  const shown = first.length > RESULT_MAX ? `${first.slice(0, RESULT_MAX - 1)}…` : first
+  const shown = opts.isWhole !== true && first.length > RESULT_MAX ? `${first.slice(0, RESULT_MAX - 1)}…` : first
 
   return `→ ${shown}${lines.length > 1 ? ` ${words.more(lines.length - 1)}` : ''}`
 }

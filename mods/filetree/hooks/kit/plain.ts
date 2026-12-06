@@ -2,10 +2,11 @@
 // follows ("Dosyaların içinde “login” arıyor"), worked out from the call's own name and input by rules. No model
 // is asked and nothing is run, so it costs no tokens and can be drawn on every row. The language is passed in.
 import type { Lang } from './lang'
-import { commandKind, kindOf } from './plain-kind'
+import { commandKind, kindOf, leadsOf } from './plain-kind'
 import type { Kind } from './plain-kind'
-import { callSay, leadsOf, plainShell } from './plain-shell'
-import { fill, textOf } from './plain-words'
+import { callSay, plainShell } from './plain-shell'
+import { SHELL } from './plain-special'
+import { COMMANDS, FAMILIES, VERSION, fill, own, textOf } from './plain-words'
 import type { Entry } from './plain-words'
 
 const NAME_MAX = 48
@@ -44,6 +45,7 @@ const TOOLS: Readonly<Record<string, Tool>> = {
   BashOutput: BACKGROUND, TaskOutput: BACKGROUND, Monitor: BACKGROUND,
   KillShell: STOP, TaskStop: STOP,
   Artifact: [['Publishing a page you can open', 'Açabileceğin bir sayfa yayımlıyor']],
+  SendUserFile: [['Sending you a file', 'Sana bir dosya gönderiyor']],
   ScheduleWakeup: TIMER, CronCreate: TIMER,
   EnterWorktree: [['Making a separate copy of the project to work in', 'Çalışmak için projenin ayrı bir kopyasını açıyor']],
 }
@@ -51,13 +53,14 @@ const TOOLS: Readonly<Record<string, Tool>> = {
 const BROWSER: Entry = ['Using the browser', 'Tarayıcıyı kullanıyor']
 // Connected services (MCP servers) by a word in their name; the first that fits wins.
 const SERVERS: ReadonlyArray<readonly [RegExp, Entry]> = [
-  [/browser|chrome|playwright/i, BROWSER],
+  [/brows|chrome|playwright/i, BROWSER],
   [/computer/i, ['Using the mouse and keyboard on this computer', 'Bu bilgisayarda fareyi ve klavyeyi kullanıyor']],
   [/github/i, ['Working on GitHub', 'GitHub üzerinde çalışıyor']],
   [/context7/i, ['Reading a library’s up-to-date manual', 'Bir kütüphanenin güncel kılavuzunu okuyor']],
   [/\brea\b/i, ['Taking an app apart to see how it works', 'Bir uygulamanın içini açıp nasıl çalıştığına bakıyor']],
   [/simulator/i, ['Using the iPhone simulator', 'iPhone simülatörünü kullanıyor']],
   [/terminal/i, ['Looking at your terminal', 'Terminaline bakıyor']],
+  [/ccd_(session|sidebar|window)/i, ['Working with your chats', 'Sohbetlerinle çalışıyor']],
   [/ccd_|savvy|modz|skins|transceiver/i, ['Updating what the app shows you', 'Uygulamanın sana gösterdiklerini güncelliyor']],
 ]
 
@@ -70,6 +73,14 @@ const BROWSER_ACTS: ReadonlyArray<readonly [RegExp, Entry]> = [
   [/type|fill|form_input|select/, ['Typing into the page', 'Sayfaya yazı yazıyor']],
   [/console|network|javascript|evaluate/, ['Checking how the page runs', 'Sayfanın nasıl çalıştığını denetliyor']],
 ]
+
+// What a call to a connected service is about, when its input says: the page it opens, the words it looks for.
+const AIMED = {
+  browserOpen: ['Opening {x} in the browser', 'Tarayıcıda {x} sayfasını açıyor'],
+  browserAsk: ['Searching for “{x}” in the browser', 'Tarayıcıda “{x}” arıyor'],
+  serviceOpen: ['Opening {x} through the connected “{s}” service', 'Bağlı “{s}” servisiyle {x} adresini açıyor'],
+  serviceAsk: ['Searching for “{x}” through the connected “{s}” service', 'Bağlı “{s}” servisiyle “{x}” arıyor'],
+} as const satisfies Record<string, Entry>
 
 const OTHER = {
   service: ['Using the connected “{x}” service', 'Bağlı “{x}” servisini kullanıyor'],
@@ -91,15 +102,49 @@ function namedOf(value: unknown, as: Tool[2]): string {
   return clip(text)
 }
 
+const URL_FIELDS = ['url', 'uri', 'href', 'page_url'] as const
+const ASK_FIELDS = ['query', 'q', 'search', 'search_query'] as const
+// A browser script names the page it opens: `await page.goto('https://x.com/a')`.
+const GOTO = /\bgoto\(\s*['"`]([^'"`]+)/
+
+// A database's `query` is a command to it, not words looked for.
+const SQL = /^\s*(select|insert|update|delete|with|create|alter|drop)\b/i
+
+type Aim = { open: string } | { ask: string } | undefined
+
+// The page a call opens (its host, without "www.") or the words it searches for, read from its input.
+function aimOf(fields: Fields): Aim {
+  const texts = Object.values(fields).filter((value): value is string => typeof value === 'string')
+  const url = URL_FIELDS.map(key => fields[key]).find(value => typeof value === 'string') ?? texts.map(text => GOTO.exec(text)?.[1]).find(Boolean)
+  const host = namedOf(url, 'host').replace(/^www\./, '')
+  if (host !== '') return { open: host }
+  const ask = ASK_FIELDS.map(key => fields[key]).find(value => typeof value === 'string' && value.trim() !== '' && !SQL.test(value))
+
+  return typeof ask === 'string' ? { ask: namedOf(ask, undefined) } : undefined
+}
+
+function aimedSay(aim: NonNullable<Aim>, server: string, lang: Lang): string {
+  const isBrowser = server === ''
+  const entry = 'open' in aim ? (isBrowser ? AIMED.browserOpen : AIMED.serviceOpen) : isBrowser ? AIMED.browserAsk : AIMED.serviceAsk
+
+  return fill(textOf(entry, lang).replace('{s}', server), 'open' in aim ? aim.open : aim.ask)
+}
+
 // `mcp__github__search_code` is the server `github` and the tool `search_code`.
-function serviceSay(tool: string, lang: Lang): string {
+function serviceSay(tool: string, fields: Fields, lang: Lang): string {
   const [, server = '', ...rest] = tool.split('__')
   const name = rest.join(' ')
+  // A service's tool that is one of Claude's own under another name (`update_plan`) is said as that one.
+  if (own(TOOLS, rest.join('__')) !== undefined) return plainCall(rest.join('__'), fields, lang)
   const known = SERVERS.find(([pattern]) => pattern.test(server))?.[1]
-  if (known === BROWSER) return textOf(BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1] ?? BROWSER, lang)
+  const aim = aimOf(fields)
+  const act = BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1]
+  // A browser step that clicks or types says so; one that opens a page or runs a script names the page.
+  if (known === BROWSER) return aim !== undefined && (act === undefined || act === BROWSER_ACTS[0]?.[1]) ? aimedSay(aim, '', lang) : textOf(act ?? BROWSER, lang)
   if (known !== undefined) return textOf(known, lang)
   // A server named by an id says nothing; its tool's own name says more.
   const isId = /^[0-9a-f-]{20,}$/i.test(server)
+  if (aim !== undefined) return aimedSay(aim, (isId ? name : server).replace(/[_-]+/g, ' '), lang)
 
   return fill(textOf(isId ? OTHER.tool : OTHER.service, lang), clip((isId ? name : server).replace(/[_-]+/g, ' ')))
 }
@@ -116,8 +161,8 @@ export function plainCall(tool: string, input: unknown, lang: Lang): string {
 
     return command.trim() === '' ? textOf(OTHER.command, lang) : plainShell(command, lang)
   }
-  if (tool.startsWith('mcp__')) return serviceSay(tool, lang)
-  const known = TOOLS[tool]
+  if (tool.startsWith('mcp__')) return serviceSay(tool, fields, lang)
+  const known = own(TOOLS, tool)
   if (known === undefined) return fill(textOf(OTHER.tool, lang), clip(tool))
   const [entry, field, as] = known
   const named = field === undefined ? '' : namedOf(fields[field], as)
@@ -143,6 +188,14 @@ export function partsOf(tool: string, input: unknown, lang: Lang): Part[] {
   return unique.length > 1 ? unique : [{ kind: kindOf(tool, input), text: plainCall(tool, input, lang) }]
 }
 
+/** Every sentence the layer can say, for the test that checks each has a done form (plain-done.ts). */
+export const SENTENCES: readonly Entry[] = [
+  ...Object.values(TOOLS).map(([entry]) => entry), ...SERVERS.map(([, entry]) => entry), ...BROWSER_ACTS.map(([, entry]) => entry),
+  ...Object.values(AIMED), ...Object.values(OTHER), VERSION, ...Object.values(COMMANDS), ...Object.values(FAMILIES).flatMap(family => [family.rest, ...Object.values(family.sub)]),
+  ...Object.entries(SHELL).filter(([name]) => name !== 'then' && name !== 'more').map(([, entry]) => entry),
+]
+
+export { doneOf } from './plain-done'
 export { plainShell } from './plain-shell'
 export { KIND_ICON, kindOf, kindWord, purposeOf, reasonOf } from './plain-kind'
 export type { Kind } from './plain-kind'

@@ -8,7 +8,7 @@ type Labels = Readonly<Record<string, string>>
 
 const SHORT: Readonly<Record<Lang, Labels>> = {
   en: { five_hour: '5h', seven_day: 'week', spend_limit: 'spend', context: 'memory' },
-  tr: { five_hour: '5s', seven_day: 'hafta', spend_limit: 'harcama', context: 'hafıza' },
+  tr: { five_hour: '5sa', seven_day: 'hafta', spend_limit: 'harcama', context: 'hafıza' },
 }
 
 const LONG: Readonly<Record<Lang, Labels>> = {
@@ -16,15 +16,10 @@ const LONG: Readonly<Record<Lang, Labels>> = {
   tr: { five_hour: '5 saatlik hak', seven_day: 'haftalık hak', spend_limit: 'harcama sınırı', context: 'sohbet hafızası' },
 }
 
-// The MODZ card's one line: as short as the band's labels, but whole words.
-const CARD: Readonly<Record<Lang, Labels>> = {
-  en: { five_hour: '5-hour', seven_day: 'weekly', spend_limit: 'spend', context: 'memory' },
-  tr: { five_hour: '5 saatlik', seven_day: 'haftalık', spend_limit: 'harcama', context: 'hafıza' },
-}
-
 export const shortLabels = (): Labels => pick(SHORT)
-export const cardLabels = (): Labels => pick(CARD)
 export const longLabels = (): Labels => pick(LONG)
+// What a percent of an allowance counts, said after it on the hub's row.
+export const usedWord = (): string => pick({ en: 'used', tr: 'kullanıldı' })
 
 // How numbers read: the decimal mark, where the percent sign goes, a full window, the countdown units.
 export type Units = { decimalMark: string; percent: (rounded: number) => string; full: string; day: string; hour: string; minute: string; billion: string }
@@ -78,6 +73,7 @@ type PastSpec = { active: number; range: number; sessions: number; tokens: strin
 type Words = {
   paneTitle: string
   limits: string
+  refilled: string
   compact: string
   session: string
   sessionCost: string
@@ -89,13 +85,13 @@ type Words = {
   commandDescription: string
   bandSet: (mode: string) => string
   bandUsage: string
+  hudUsage: string
   timeToCompact: string
   readings: (count: number) => string
   sessionAt: (cost: string) => string
   range: (low: string, high: string) => string
   ahead: (points: number) => string
   pace: (percent: string) => string
-  free: (spec: FreeSpec) => string
   lastTurnTokens: (spec: FreeSpec) => string
   turn: (spec: TurnSpec) => string
   resetsIn: (reset: string) => string
@@ -133,7 +129,8 @@ type Words = {
 
 const EN: Words = {
   paneTitle: 'Usage',
-  limits: 'Limits',
+  limits: 'Current usage',
+  refilled: 'refilled',
   compact: 'Summarize',
   session: 'session',
   sessionCost: 'session cost',
@@ -145,13 +142,13 @@ const EN: Words = {
   commandDescription: 'Show or hide the usage line above your message box; "/hud full" opens the details; "/hud band auto|always|alerts" picks when it shows',
   bandSet: mode => `Usage line: ${mode}${mode === 'auto' ? ' (only warnings in the desktop app, which shows your allowances itself; the full line in the terminal)' : ''}.`,
   bandUsage: 'Write one of: /hud band auto | always | alerts',
+  hudUsage: 'Write one of: /hud (show or hide the line) | /hud full | /hud band auto | always | alerts',
   timeToCompact: 'worth summarizing now',
   readings: count => plural(count, 'reading', 'readings'),
   sessionAt: cost => `session ${cost}`,
   range: (low, high) => `range ${low}–${high}`,
   ahead: points => `${plural(points, 'point', 'points')} ahead of an even pace`,
   pace: percent => `even pace ${percent}`,
-  free: spec => `room for ${spec.tokens} more ${nouns(spec.count, 'token')}`,
   lastTurnTokens: spec => `last turn ${spec.tokens} ${nouns(spec.count, 'token')}`,
   turn: spec =>
     `last turn: read ${spec.input} · wrote ${spec.output} · ${spec.cache} reused · ${plural(spec.requests, 'model call', 'model calls')}`,
@@ -192,7 +189,8 @@ const EN: Words = {
 
 const TR: Words = {
   paneTitle: 'Kullanım',
-  limits: 'Limitler',
+  limits: 'Şu anki kullanım',
+  refilled: 'sıfırlandı',
   compact: 'Özetle',
   session: 'oturum',
   sessionCost: 'oturum maliyeti',
@@ -204,13 +202,13 @@ const TR: Words = {
   commandDescription: 'Mesaj kutusunun üstündeki kullanım satırını aç/kapat; "/hud full" ayrıntıları açar; "/hud band auto|always|alerts" ne zaman görüneceğini seçer',
   bandSet: mode => `Kullanım satırı: ${mode}${mode === 'auto' ? ' (masaüstü uygulamasında yalnızca uyarılar, kullanım haklarını uygulama zaten gösteriyor; terminalde tam satır)' : ''}.`,
   bandUsage: 'Şunlardan biri: /hud band auto | always | alerts',
+  hudUsage: 'Şunlardan biri: /hud (satırı göster ya da gizle) | /hud full | /hud band auto | always | alerts',
   timeToCompact: 'özetlemek iyi olur',
   readings: count => `${count} ölçüm`,
   sessionAt: cost => `oturum ${cost}`,
   range: (low, high) => `aralık ${low}–${high}`,
   ahead: points => `eşit hızdan ${points} puan önde`,
   pace: percent => `eşit hızda ${percent}`,
-  free: spec => `${spec.tokens} token daha sığar`,
   lastTurnTokens: spec => `son tur ${spec.tokens} token`,
   turn: spec => `son tur: okunan ${spec.input} · yazılan ${spec.output} · ${spec.cache} hazır sohbetten · ${spec.requests} model çağrısı`,
   resetsIn: reset => `yenilenme ${reset}`,
@@ -228,8 +226,8 @@ const TR: Words = {
   compacted: 'Özetlendi',
   compactedFrom: spec => `Özetlendi: ${spec.before} → ${spec.after}`,
   estimate: (used, total) => `~${used} / ${total}`,
-  fullAt: time => `~${time} civarında dolar`,
-  fullAtShort: time => `~dolar ${time}`,
+  fullAt: time => `~${time} civarında tükenir`,
+  fullAtShort: time => `~${time} biter`,
   turnsLeft: count => `~${count} tur kaldı`,
   turnsShort: count => `~${count} tur`,
   lastTurns: count => `son ${count} tur`,

@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 
 import { DEFAULT_PREFS, parsePrefs, runSkinCommand } from '../hooks/command'
 import { skinNames } from '../hooks/custom'
-import { BAND_OFF_KEY, bandOffWrites } from '../hooks/migrate'
+import { BAND_OFF_KEY, TABLES_OFF_KEY, bandOffWrites, tablesOffWrites } from '../hooks/migrate'
 import { SKINS } from '../hooks/themes'
 
 const NAMES = skinNames({})
@@ -19,6 +19,14 @@ test('the usage band starts off and /skin band on turns it on', async () => {
   expect(DEFAULT_PREFS.band).toBe(false)
   expect(parsePrefs(undefined, NAMES).band).toBe(false)
   expect(runSkinCommand('band on', DEFAULT_PREFS, NAMES).prefs.band).toBe(true)
+})
+
+test('tables are drawn by the app by default, so they can be copied; /skin tables on brings the cards back', async () => {
+  expect(DEFAULT_PREFS.tables).toBe(false)
+  expect(parsePrefs(undefined, NAMES).tables).toBe(false)
+  expect(runSkinCommand('tables on', DEFAULT_PREFS, NAMES).prefs.tables).toBe(true)
+  expect(tablesOffWrites(undefined, { skin: 'nord', tables: true }, undefined)).toEqual([['prefs', { skin: 'nord', tables: false }], [TABLES_OFF_KEY, true]])
+  expect(tablesOffWrites(true, { tables: true }, undefined)).toEqual([])
 })
 
 test('the band migration writes back only the keys that hold prefs, then the marker', async () => {
@@ -48,11 +56,20 @@ test('on load the band migration runs once, so a band turned back on stays on', 
   on('tool.register', () => ({ value: { tool: 'mcp__skins__design' } }))
 
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
-  expect(store.prefs).toEqual({ skin: 'dracula', band: false })
-  expect(store.folders).toEqual({ '/work': { band: false } })
+  expect(store.prefs).toEqual({ skin: 'dracula', band: false, tables: false })
+  expect(store.folders).toEqual({ '/work': { band: false, tables: false } })
   expect(store[BAND_OFF_KEY]).toBe(true)
+  expect(store[TABLES_OFF_KEY]).toBe(true)
 
-  store.prefs = { skin: 'dracula', band: true }
+  store.prefs = { skin: 'dracula', band: true, tables: true }
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
-  expect(store.prefs).toEqual({ skin: 'dracula', band: true })
+  expect(store.prefs).toEqual({ skin: 'dracula', band: true, tables: true })
+})
+
+test('a store saved before the sky existed loads with the sky off', async () => {
+  const saved = { skin: 'nord', rail: false, app: true, scene: 'off' }
+
+  expect(parsePrefs(saved, NAMES).sky).toBe(false)
+  expect(parsePrefs({ ...saved, sky: 'yes' }, NAMES).sky).toBe(false)
+  expect(parsePrefs({ ...saved, sky: true }, NAMES).sky).toBe(true)
 })

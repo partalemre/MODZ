@@ -2,10 +2,7 @@ import { expect } from 'claude-code/testing'
 import { test } from './fixtures'
 
 import { BUILTIN_TYPES, blankDraft, chosenOf, describe, mergeTypes, offered, parseAgentFile, sourceWord } from '../hooks/agent-types'
-import { headerSvg } from '../hooks/header-svg'
-import type { HeaderData } from '../hooks/header-svg'
 import { ALL_STRINGS, setLang, t } from '../hooks/i18n'
-import { cardHeadSvg, pillPart } from '../hooks/card-svg'
 import { reconcile } from '../hooks/roster'
 import type { AgentRun } from '../types'
 
@@ -47,25 +44,26 @@ test('the form picks the chosen type or the first; an offer keeps its first line
 test('roster: a waiting or idle agent counts as alive; failed and completed close as such', () => {
   const added = reconcile([], [info('a1', 'pending'), info('a2', 'idle'), info('a3', 'waiting')], 4)
   expect(added.map(a => `${a.id}:${a.status}:${a.look}`)).toEqual(['a1:running:0', 'a2:running:1', 'a3:running:2'])
-  const closed = reconcile([run('a1'), run('a2')], [info('a1', 'failed'), info('a2', 'completed')], 9)
-  expect(closed.map(a => `${a.status}:${a.endReason ?? ''}:${a.endedAt}`)).toEqual(['failed::9', 'done::9'])
+  const closed = reconcile([run('a1'), run('a2')], [info('a1', 'failed'), info('a2', 'completed')], 9000)
+  expect(closed.map(a => `${a.status}:${a.endReason ?? ''}:${a.endedAt}`)).toEqual(['failed::1', 'done::1'])
 })
 
 test('roster: an ended run is left as it ended; another type with the same words is not adopted', () => {
   const ended = [run('a1', { status: 'done', endedAt: 3 })]
-  expect(reconcile(ended, [info('a1', 'killed')], 9)).toBe(ended)
+  expect(reconcile(ended, [info('a1', 'killed')], 9000)[0]).toMatchObject({ status: 'done', endedAt: 3 })
   const waiting = [run('task-1', { agentId: undefined, type: 'Explore' })]
   const next = reconcile(waiting, [info('a7', 'running')], 2)
   expect(next.map(a => a.id)).toEqual(['task-1', 'a7'])
   expect(next[0]?.agentId).toBeUndefined()
 })
 
-test('roster: a run known by its own id is matched, and the list stays capped', () => {
-  const byId = [run('a1', { agentId: undefined })]
-  expect(reconcile(byId, [info('a1', 'running')], 2)).toBe(byId)
+test('roster: a run known by its own id is matched; the roster never drops a run, the write queue caps the list', () => {
+  const byId = reconcile([run('a1', { agentId: undefined })], [info('a1', 'running')], 9000)
+  expect(byId).toMatchObject([{ id: 'a1', isListed: true }])
+  expect(reconcile(byId, [info('a1', 'running')], 9500)).toBe(byId)
   const full = Array.from({ length: 200 }, (_, i) => run(`r${i}`))
   const next = reconcile(full, [info('new', 'running')], 5)
-  expect(next).toHaveLength(200)
+  expect(next).toHaveLength(201)
   expect(next.at(-1)?.id).toBe('new')
 })
 
@@ -86,32 +84,15 @@ test('Turkish names take their case by vowel harmony', () => {
   setLang('tr')
 })
 
-const HEADER: HeaderData = {
-  eyebrow: 'Ajanlar', counts: '2 çalışıyor', headline: 'Launch kit', percent: '—', tone: 'run', meter: null,
-  stats: [{ label: 'Maliyet', value: '≈$1,68' }, { label: 'Token', value: '387k' }, { label: 'Süre', value: '0:56' }, { label: '5 saatlik haktan', value: '≈%5,9' }],
-}
-
-test('the header lays its four figures in a row when they fit, two by two when not; an unknown percent is not drawn', () => {
-  const wide = headerSvg(600, HEADER)
-  const narrow = headerSvg(300, HEADER)
-  expect(narrow.height).toBeGreaterThan(wide.height)
-  expect(wide.source).toContain('5 saatlik haktan')
-  expect(wide.source).not.toContain('letter-spacing')
-  expect(narrow.source).not.toContain('…')
-  expect(wide.source).not.toContain('>—<')
-  expect(headerSvg(600, { ...HEADER, percent: '%40' }).source).toMatch(/<text class="t"[^>]*>%40<\/text>/)
-  expect(headerSvg(600, { ...HEADER, percent: '%40', tone: 'warn' }).source).toMatch(/<text class="f-warn"[^>]*>%40<\/text>/)
-})
-
-test('a card head keeps the task whole when it fits and gives way in the task', () => {
-  const head = { name: 'Nori', title: 'Build the landing page', pill: { text: 'çalışıyor', role: 'run' as const } }
-  expect(cardHeadSvg(400, head)).toContain('Build the landing page')
-  const tight = cardHeadSvg(200, head)
-  expect(tight).toContain('Nori')
-  expect(tight).not.toContain('Build the landing page')
-  // The pill rests on the neutral track; only its state's ink colours it, and live work breathes in the accent.
-  expect(pillPart({ text: 'sessiz 3 dk', role: 'warn' }, 0, 0).body).toContain('<rect class="k"')
-  expect(pillPart({ text: 'sessiz 3 dk', role: 'warn' }, 0, 0).body).toContain('class="f-warn"')
-  expect(pillPart({ text: 'çalışıyor', role: 'run' }, 0, 0).body).toContain('class="f-edit live"')
-  expect(cardHeadSvg(400, head)).toContain('class="chev"')
+test('the head says the crew once, each count with its Turkish suffix', () => {
+  const s = ALL_STRINGS.tr
+  const of = (running: number, done: number, failed: number) => s.crewSay({ total: running + done + failed, running, done, failed })
+  expect(of(1, 1, 1)).toBe("3 yardımcı ajandan 1'i çalışıyor, 1'i bitti, 1'i başarısız")
+  expect(of(2, 3, 0)).toBe("5 yardımcı ajandan 2'si çalışıyor, 3'ü bitti")
+  expect(of(6, 10, 0)).toBe("16 yardımcı ajandan 6'sı çalışıyor, 10'u bitti")
+  expect(of(1, 0, 0)).toBe('1 yardımcı ajan çalışıyor')
+  expect(of(0, 3, 0)).toBe('3 yardımcı ajanın hepsi bitti')
+  expect(ALL_STRINGS.en.crewSay({ total: 3, running: 1, done: 1, failed: 1 })).toBe('Of 3 helper agents, 1 working, 1 done, 1 failed')
+  expect(ALL_STRINGS.en.crewSay({ total: 3, running: 1, done: 1, failed: 0, stopped: 1 })).toBe('Of 3 helper agents, 1 working, 1 done, 1 stopped')
+  expect(ALL_STRINGS.en.crewSay({ total: 3, running: 0, done: 3, failed: 0 })).toBe('All 3 helper agents done')
 })

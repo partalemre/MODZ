@@ -10,18 +10,28 @@ export type Words = {
   modeLabel: string
   modeName: Record<EffortMode, string>
   modeLine: Record<EffortMode, string>
+  // How the small model judged the message, under its own column heading; `looked` says it where no heading is.
   className: Record<RouteClass, string>
+  classHead: string
+  looked: (cls: string) => string
+  // The column headings of the wide list.
+  messageHead: string
+  levelHead: string
+  modelHead: string
+  // The engine's effort levels in the words every MODZ mod uses for them (savvy-progress lang-*.ts `efforts`).
+  level: Record<string, string>
   unjudged: string
   noTurns: string
   waiting: string
   continuation: string
-  lastN: (count: number) => string
-  lastTurns: (count: number) => string
+  // How many of the last `window` turns went at the newest one's level.
+  sameIn: (count: number, window: number) => string
+  recentTurns: string
   latest: (effort: string, model: string) => string
   lowered: (from: string) => string
   // The band's line after a lowered turn, and its button.
   loweredBand: (sent: string, asked: string) => string
-  resend: (asked: string) => string
+  resend: string
   ago: (ms: number) => string
   off: string
 }
@@ -44,20 +54,26 @@ const EN: Words = {
   modeName: { show: 'Show only', auto: 'Auto', off: 'Off' },
   modeLine: {
     show: 'Shows the thinking level each turn was sent with. Uses no tokens.',
-    auto: 'Simple messages go at a low thinking level; the rest keep your setting. A small model (Haiku) reads each message to decide: one call per message.',
+    auto: 'Simple messages go with light thinking; the rest keep your setting. A small model (Haiku) reads each message to decide: one call per message.',
     off: 'The thinking level is neither shown nor changed.',
   },
-  className: { light: 'light', normal: 'normal', deep: 'deep' },
+  className: { light: 'simple', normal: 'usual', deep: 'hard' },
+  classHead: 'Looked',
+  looked: cls => `looked ${cls}`,
+  messageHead: 'Message',
+  levelHead: 'Thinking level',
+  modelHead: 'Model',
+  level: { low: 'light thinking', medium: 'medium thinking', high: 'deep thinking', xhigh: 'very deep thinking', max: 'deepest thinking' },
   unjudged: '—',
   noTurns: 'No turns yet',
   waiting: 'The next turn shows here.',
   continuation: '(no message)',
-  lastN: count => `last ${count}`,
-  lastTurns: count => `Last ${count} turns`,
+  sameIn: (count, window) => `${count} of the last ${window}`,
+  recentTurns: 'Recent turns',
   latest: (effort, model) => `${effort} · ${model}`,
-  lowered: from => `from ${from}`,
-  loweredBand: (sent, asked) => `Sent at ${sent} thinking (yours: ${asked}): it looked simple`,
-  resend: asked => `Re-send at ${asked}`,
+  lowered: from => `yours: ${from}`,
+  loweredBand: (sent, asked) => `Sent with ${sent} (yours: ${asked}): it looked simple`,
+  resend: 'Send again at your level',
   ago: agoOf({ now: 'now', min: 'min', hour: 'h' }),
   off: 'off',
 }
@@ -70,20 +86,26 @@ const TR: Words = {
   modeName: { show: 'Yalnızca göster', auto: 'Otomatik', off: 'Kapalı' },
   modeLine: {
     show: 'Her turun hangi düşünme düzeyiyle gittiğini gösterir. Token harcamaz.',
-    auto: 'Basit mesajlar düşük düşünme düzeyiyle gider; gerisi senin ayarında kalır. Karar için küçük bir model (Haiku) her mesajı okur: mesaj başına bir çağrı.',
+    auto: 'Basit mesajlar az düşünmeyle gider; gerisi senin ayarında kalır. Karar için küçük bir model (Haiku) her mesajı okur: mesaj başına bir çağrı.',
     off: 'Düşünme düzeyi ne gösterilir ne değiştirilir.',
   },
-  className: { light: 'hafif', normal: 'olağan', deep: 'derin' },
+  className: { light: 'basit', normal: 'olağan', deep: 'zor' },
+  classHead: 'Göründü',
+  looked: cls => `${cls} göründü`,
+  messageHead: 'Mesaj',
+  levelHead: 'Düşünme düzeyi',
+  modelHead: 'Model',
+  level: { low: 'az düşünme', medium: 'orta düşünme', high: 'derin düşünme', xhigh: 'çok derin düşünme', max: 'en derin düşünme' },
   unjudged: '—',
   noTurns: 'Henüz tur yok',
   waiting: 'Sıradaki tur burada görünür.',
   continuation: '(mesaj yok)',
-  lastN: count => `son ${count}`,
-  lastTurns: count => `Son ${count} tur`,
+  sameIn: (count, window) => `son ${window} turda ${count} kez`,
+  recentTurns: 'Son turlar',
   latest: (effort, model) => `${effort} · ${model}`,
   lowered: from => `${from} yerine`,
-  loweredBand: (sent, asked) => `${sent} düşünmeyle gönderildi (seninki: ${asked}): basit göründü`,
-  resend: asked => `${asked} ile yeniden gönder`,
+  loweredBand: (sent, asked) => `Gönderildi: ${sent} (seninki: ${asked}), basit göründü`,
+  resend: 'Kendi düzeyinle yeniden gönder',
   ago: agoOf({ now: 'şimdi', min: 'dk', hour: 'sa' }),
   off: 'kapalı',
 }

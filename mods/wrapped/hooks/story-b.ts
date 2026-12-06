@@ -1,9 +1,9 @@
-import { fileLabel, projectLabels } from './card'
+import { agentLabels, fileLabel, projectLabels } from './card'
 import { agentCrab, box, C, circle, dust, ease, fitBody, fitSize, H, INNER, PAD, pop, pulse, rise, sheet, txt, W } from './film-parts'
 import type { SlideCtx } from './film-parts'
 import { counted, quote } from './story-a'
 import { storyWords } from './story-words'
-import { compact, monthName, shortMonth } from './words'
+import { compact, monthName, shortMonth, words } from './words'
 import type { Named } from '../types'
 import { NOVEL_TOKENS } from './stats'
 
@@ -115,8 +115,9 @@ export function codeSlide({ w, t, isNamed }: SlideCtx): string {
 
 const CREW = { max: 40, columns: 8 } as const
 
-export function crewSlide({ w, t, step }: SlideCtx): string {
+export function crewSlide({ w, t, step, isNamed }: SlideCtx): string {
   const s = storyWords()
+  const names = agentLabels(w, isNamed)
   const each = Math.max(1, Math.ceil(w.agentRuns / CREW.max))
   const shown = Math.ceil(w.agentRuns / each)
   const size = INNER / CREW.columns
@@ -125,13 +126,13 @@ export function crewSlide({ w, t, step }: SlideCtx): string {
 
     return agentCrab(agent?.type ?? 'agent', index, { x: PAD + (index % CREW.columns) * size, y: 350 + Math.floor(index / CREW.columns) * size, scale: (size - 6) / CRAB_W, step: step + index })
   })
-  const top = w.agents.slice(0, 3).map((agent, index) => txt(fitBody(`${agent.type}: ${s.runs(agent.runs)}`, 25, INNER), { x: PAD, y: 700 + index * 38, size: 25, fill: index === 0 ? C.amber : C.cream }))
+  const top = w.agents.slice(0, 3).map((agent, index) => txt(fitBody(`${names.get(agent.type) ?? agent.type}: ${s.runs(agent.runs)}`, 25, INNER), { x: PAD, y: 700 + index * 38, size: 25, fill: index === 0 ? C.amber : C.cream }))
 
   return [
     sheet(C.ink),
     dust(t, C.clay),
     txt(counted(w.agentRuns, t), { x: PAD, y: 220, size: fitSize(w.agentRuns.toLocaleString('en-US'), 120, INNER), fill: C.amber, isDisplay: true }),
-    rise(txt(s.crew, { x: PAD, y: 280, size: 36, fill: C.cream, isBold: true }), ease(t, 0.5)),
+    rise(txt(s.crew(w.agentRuns), { x: PAD, y: 280, size: 36, fill: C.cream, isBold: true }), ease(t, 0.5)),
     crabs.join(''),
     rise(top.join(''), ease(t, 2)),
     rise(txt(each > 1 ? `${s.crewEach(each)} · ${s.crewMeta(w.agentTools)}` : s.crewMeta(w.agentTools), { x: PAD, y: 860, size: 21, fill: C.cream, opacity: 0.7 }), ease(t, 2.2)),
@@ -144,7 +145,7 @@ export function hardestSlide({ w, t, step, isNamed }: SlideCtx): string {
   if (hardest === null) return sheet(C.clay)
   const rank = Math.max(0, w.agents.findIndex(agent => agent.type === hardest.type))
   const scale = 8
-  const title = isNamed && hardest.description !== '' ? hardest.description : hardest.type
+  const title = isNamed && hardest.description !== '' ? hardest.description : (agentLabels(w, isNamed).get(hardest.type) ?? hardest.type)
 
   return [
     sheet(C.clay),
@@ -153,14 +154,14 @@ export function hardestSlide({ w, t, step, isNamed }: SlideCtx): string {
     rise(txt(s.hardest, { x: MID, y: 130, size: 34, fill: C.ink, isBold: true, anchor: 'middle' }), ease(t, 0)),
     rise(agentCrab(hardest.type, rank, { x: MID - (CRAB_W * scale) / 2, y: 262, scale, step }), ease(t, 0.2)),
     txt(counted(hardest.tools, t), { x: MID, y: 700, size: 110, fill: C.ink, isDisplay: true, anchor: 'middle' }),
-    rise(txt(s.hardestMeta(hardest.tokens), { x: MID, y: 755, size: 25, fill: C.ink, anchor: 'middle' }), ease(t, 1.2)),
+    rise(txt(s.hardestMeta(hardest.tools, hardest.tokens), { x: MID, y: 755, size: 25, fill: C.ink, anchor: 'middle' }), ease(t, 1.2)),
     rise(quote(title, { y: 815, fill: C.ink, size: 25, anchor: 'middle' }), ease(t, 1.5)),
   ].join('')
 }
 
 export function modelSlide({ w, t }: SlideCtx): string {
   const s = storyWords()
-  const total = Math.max(1, w.models.reduce((sum, row) => sum + row.count, 0))
+  const total = Math.max(1, w.modelReplies ?? 0, w.models.reduce((sum, row) => sum + row.count, 0))
   const top = w.models[0]
   const share = Math.round(((top?.count ?? 0) / total) * 100)
   const paints = [C.ink, C.clay, C.violet, C.moss, C.sky]
@@ -172,7 +173,7 @@ export function modelSlide({ w, t }: SlideCtx): string {
 
     return part
   })
-  const rows = w.models.slice(0, 4).map((row, index) => txt(`${row.name} · %${Math.round((row.count / total) * 100)}`, { x: PAD, y: 625 + index * 44, size: 26, fill: C.ink }))
+  const rows = w.models.slice(0, 4).map((row, index) => txt(`${row.name} · ${words().percent(Math.round((row.count / total) * 100))}`, { x: PAD, y: 625 + index * 44, size: 26, fill: C.ink }))
 
   return [
     sheet(C.cream),

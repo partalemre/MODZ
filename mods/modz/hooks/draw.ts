@@ -3,7 +3,7 @@
 // quiet line of where it runs and where it came from. Only what is unusual is marked: a broken mod in red, a
 // switched-off one dimmed with the word, an unknown state with the word.
 import type { ModInfo } from './catalog'
-import { commandsLine } from './guide'
+import { guideLine } from './guide'
 import type { ModGuide } from './guide'
 import { textWidth } from './kit/svg-metrics'
 import type { Group } from './meta'
@@ -24,6 +24,8 @@ const settled = (spec: { width: number; height: number; theme: Theme; body: stri
 const HEAD = 44
 const GROUP = 28
 const ROW = 62
+// The extra line under a row that says what the mod can be asked and set.
+const GUIDE_LINE = 16
 const TEXT_X = 16
 const GAP = 6
 
@@ -32,6 +34,7 @@ export function esc(text: string): string {
 }
 
 const MONO_EM = 0.6
+const META_SIZE = 11.5
 const WEIGHT_BODY = 500
 
 // Measured SF Pro advances (the kit's table), so a badge sits right after the name it follows.
@@ -50,12 +53,11 @@ export function fit(text: string, width: number, font: { size: number; weight?: 
   return `${chars.join('').trimEnd()}…`
 }
 
-// A group's label: sentence case, quiet ink, its count at the right. `role` is kept for callers and draws
-// nothing: a coloured label over a list is decoration.
 // The head: how many mods and whether all are on, the health at the right. The pane's tab already says "Mods".
 export function headSvg(spec: { width: number; theme: Theme; title: string; meta: string; metaRole: RoleName | null; cue?: Cue }): Drawing {
-  const meta = spec.meta === '' ? '' : `<text x="${spec.width - TEXT_X}" y="28" text-anchor="end" style="font-size:11.5px" class="num ${spec.metaRole === null ? 'lo' : `fg-${spec.metaRole}`}">${esc(spec.meta)}</text>`
-  const title = fit(spec.title, spec.width - TEXT_X * 2 - measure(spec.meta, 12) - GAP * 2, { size: 16, weight: 600 })
+  const meta = spec.meta === '' ? '' : `<text x="${spec.width - TEXT_X}" y="28" text-anchor="end" style="font-size:${META_SIZE}px" class="num ${spec.metaRole === null ? 'lo' : `fg-${spec.metaRole}`}">${esc(spec.meta)}</text>`
+  // The meta is set in the mono (.num), so its room is measured in the mono.
+  const title = fit(spec.title, spec.width - TEXT_X * 2 - monoMeasure(spec.meta, META_SIZE) - GAP * 2, { size: 16, weight: 600 })
   const body = `<text x="${TEXT_X}" y="28" style="font-size:16px;font-weight:600" class="hi">${esc(title)}</text>${meta}`
 
   return { source: settled({ width: spec.width, height: HEAD, theme: spec.theme, body, cue: spec.cue }), alt: `${catalogWords().allMods}: ${spec.title}${spec.meta === '' ? '' : ` · ${spec.meta}`}`, height: HEAD }
@@ -72,30 +74,6 @@ export function labelSvg(spec: { width: number; theme: Theme; label: string; cou
 
 export const groupSvg = (spec: { width: number; theme: Theme; group: Group; count: number; cue?: Cue }): Drawing =>
   labelSvg({ ...spec, label: catalogWords().groups[spec.group] })
-
-const GUIDE = { one: 28, two: 44 }
-
-// What a person can run and set for one installed mod: its name, its slash commands in the mono at the right, and
-// under them the options its manifest declares, which live under /plugin.
-export function guideSvg(spec: { width: number; theme: Theme; guide: ModGuide; cue?: Cue }): Drawing {
-  const { guide, width } = spec
-  const right = width - TEXT_X
-  const words = catalogWords()
-  const options = guide.options.length === 0 ? '' : words.options(guide.options.join(', '))
-  const height = options === '' ? GUIDE.one : GUIDE.two
-  const name = fit(guide.mod, (right - TEXT_X) / 2, { size: 13, weight: 560 })
-  const room = Math.floor((right - TEXT_X - measure(name, 13, 560) - GAP * 2) / (11.5 * MONO_EM))
-  const all = commandsLine(guide)
-  const commands = [...all].length <= room ? all : `${[...all].slice(0, Math.max(1, room - 1)).join('')}…`
-  const body = [
-    `<text x="${TEXT_X}" y="19" style="font-size:13px;font-weight:560" class="hi">${esc(name)}</text>`,
-    all === '' ? '' : `<text x="${right}" y="19" text-anchor="end" style="font-size:11.5px" class="num mid">${esc(commands)}</text>`,
-    options === '' ? '' : `<text x="${TEXT_X}" y="36" style="font-size:11px" class="lo">${esc(fit(options, right - TEXT_X, { size: 11 }))}</text>`,
-  ].join('')
-  const alt = [guide.mod, all === '' ? words.noCommand : all, options].filter(Boolean).join(' · ')
-
-  return { source: settled({ width, height, theme: spec.theme, body, cue: spec.cue }), alt, height }
-}
 
 // The right edge says only what is unusual, in words: broken, off, or a state that could not be read. An on mod
 // shows its version alone.
@@ -115,8 +93,10 @@ function stateLabel(mod: ModInfo): string {
   return mod.isEnabled ? words.onWord : words.offWord
 }
 
-export function rowSvg(spec: { width: number; theme: Theme; mod: ModInfo; cue?: Cue }): Drawing {
+export function rowSvg(spec: { width: number; theme: Theme; mod: ModInfo; guide?: ModGuide | null; cue?: Cue }): Drawing {
   const { mod, width } = spec
+  const asked = spec.guide === null || spec.guide === undefined ? '' : guideLine(spec.guide)
+  const height = asked === '' ? ROW : ROW + GUIDE_LINE
   const right = width - TEXT_X
   // A mod that tracks commits has no version to show.
   const versionText = mod.version === null ? '' : `v${mod.version}`
@@ -130,8 +110,9 @@ export function rowSvg(spec: { width: number; theme: Theme; mod: ModInfo; cue?: 
     edge === '' ? '' : `<text x="${right}" y="21" text-anchor="end" style="font-size:11.5px" class="num ${state?.ink ?? 'lo'}">${esc(edge)}</text>`,
     `<text x="${TEXT_X}" y="39" style="font-size:12px" class="${mod.isHealthy ? (isQuiet ? 'lo' : 'mid') : 'fg-danger'}">${esc(fit(mod.description, lineRoom, { size: 12 }))}</text>`,
     `<text x="${TEXT_X}" y="55" style="font-size:11px" class="lo">${esc(fit(placeLine(mod), lineRoom, { size: 11 }))}</text>`,
+    asked === '' ? '' : `<text x="${TEXT_X}" y="${55 + GUIDE_LINE}" style="font-size:11px" class="mid">${esc(fit(asked, lineRoom, { size: 11 }))}</text>`,
   ].join('')
-  const alt = `${[mod.name, versionText].filter(Boolean).join(' ')} · ${placeLine(mod)} · ${stateLabel(mod)} · ${mod.description}`
+  const alt = [`${[mod.name, versionText].filter(Boolean).join(' ')} · ${placeLine(mod)} · ${stateLabel(mod)} · ${mod.description}`, asked].filter(Boolean).join(' · ')
 
-  return { source: settled({ width, height: ROW, theme: spec.theme, body, cue: spec.cue }), alt, height: ROW }
+  return { source: settled({ width, height, theme: spec.theme, body, cue: spec.cue }), alt, height }
 }

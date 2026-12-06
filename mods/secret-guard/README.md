@@ -13,12 +13,13 @@ Or in one step: `/plugin install secret-guard --marketplace partalemre/MODZ`.
 
 ## What it checks
 
-It runs before every `Write`, `Edit`, `MultiEdit` and `NotebookEdit`, and before Bash `git add` and `git commit`, in every permission mode.
+It runs before every `Write`, `Edit`, `MultiEdit` and `NotebookEdit`, and before Bash `git add`, `git commit` and `git push`, in every permission mode.
 
 - `sk-...` keys (Anthropic `sk-ant-...`, OpenAI-style), Stripe `sk_live_` and `rk_live_`, AWS `AKIA...` and `ASIA...` ids and `aws_secret_access_key = ...`, GitHub `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_` and `github_pat_`, and `-----BEGIN ... PRIVATE KEY-----`.
 - Supabase `service_role` JWTs. The payload is decoded locally; `anon` keys pass.
 - Any `*KEY`, `*SECRET`, `*TOKEN` or `*PASSWORD` assignment whose value looks random (at least 12 characters, Shannon entropy of 3.5 or more, and a digit or 24 or more characters). Placeholders (`your-...`, `xxx`, `example`, `${...}`, `process.env...`, member access such as `config.secretKey`) are ignored.
-- `git add` of `.env`, `.env.local`, `.env.production` and the like, named directly or picked up by `git add .`. Templates such as `.env.example` are fine. `git commit` scans the added lines of the staged diff (plus the unstaged diff for `-a`) and any staged `.env*` names. Files staged by `git add` are scanned, up to 1 MB each and 300 files.
+- `git add` of `.env`, `.env.local`, `.env.production` and the like, named directly or picked up by `git add .`. Templates such as `.env.example` are fine. `git commit` scans the added lines of the staged diff (plus the unstaged diff for `-a`) and any staged `.env*` names. Files staged by `git add` are scanned, up to 1 MB each and 300 files. `git push` scans the added lines of each commit no remote has yet (up to 200), one by one, so a key committed and later deleted still counts, and any `.env*` file those commits add.
+- **`/ship`.** Claude Code's built-in `/ship` stages, commits and pushes without asking, and its own secret check reads file names only. It runs git through the Bash tool, so the scans above read the contents of what it stages, commits and pushes. A shell command a skill injects itself (`` !`git push` `` in a `SKILL.md`, Claude Code 2.1.332 or later) fires no tool call: the same git scan runs on it too, and as a skill cannot wait for the card, a finding refuses the command outright. If that scan fails, the command is refused too.
 
 When nobody can answer the question (a subagent's call, or a `-p` run with nothing drawing), the call is denied with the reason and nothing is moved.
 
@@ -69,13 +70,15 @@ There are no plugin options.
 
 ## Limits
 
-- It fails open: if the scan itself crashes, the call goes through and a debug line is logged, because a mod error must never block a turn.
+- It fails closed: if the scan itself crashes on a call that could carry a secret (a file write, `git add`, `git commit`, `git push`), that call is refused with the reason, so a key never slips through a broken check. Any other call goes through.
 - Only the text a call adds is scanned (`Edit`'s new string, not the old one).
-- Shell commands other than `git add` and `git commit` (for example `echo KEY=... > config.js`) are not scanned.
+- Of other shell commands, only text written into a file by a heredoc fed to `cat` or `tee`, or by `echo`/`printf` with `>` or `| tee`, is scanned. A program that writes the file itself (`node -e`, `python -c`, `sed -i`, `cp`) is not.
 - A placeholder is replaced in Bash commands only, as raw text: Claude quotes it as it would the value (a `$` inside double quotes would still expand). Other tools get the placeholder.
 - The screen still draws a tool's own output record as it came (for example a command that prints the real value); recording mode masks it, and Claude only reads the placeholder.
 - Recording mode masks what it can see in one string: a key split across differently colored pieces of a row may stay visible.
-- `git add` is dry-run from the session's working directory or `git -C dir`; a `cd` earlier in the same command is not followed.
+- Git runs where the command would run it: the session's folder, a `cd dir` earlier on the same line (`~`, `$HOME` and `$(git rev-parse --show-toplevel)` included; a `cd` inside `( … )` ends with it), or `git -C dir`, and through `sudo`, `env` or `VAR=value`. Text in quotes or a heredoc (a commit message) is never read as a command. A `cd` to a folder named by another variable (`cd "$REPO"`) or `cd -` can't be followed, so that git command is refused with the reason; Claude can run it again with `git -C` and the full path. `git commit` with paths (`git commit -m x src/a.ts`) also scans what those paths hold unstaged.
+- A push on the same line as a folder that line makes, or after a script, build, copy or download whose files the line commits, is refused: those files are not there to read before the line runs. `gh repo create … --push` counts as a push. The refusal names the folder to run `git -C <folder> push` in as a command of its own, which is scanned.
+- Known gaps: a line that writes a value from the environment into a file (`echo "K=$KEY" > f`) and commits it is not caught. A push names no branch to the scan, so `git push origin other-branch` scans the commits of the branch you are on, and only the newest 200 unpushed commits are read.
 
 Uses no model tokens: it is plain pattern matching. While the session holds a placeholder, the system prompt carries a three-sentence note (~100 input tokens, counted from its words).
 

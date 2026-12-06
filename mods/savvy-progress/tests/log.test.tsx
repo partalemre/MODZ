@@ -4,7 +4,7 @@ import { openEvent, withReason } from '../hooks/history'
 import { setLang } from '../hooks/i18n'
 import { timeOf } from '../hooks/log'
 import type { AgentRun } from '../types'
-import { test, PANE, prompt, setup, tool } from './fixtures'
+import { test, PANE, SURFACES, pageText, prompt, setup, toggleState, tool } from './fixtures'
 
 // The step-by-step log: every call an agent made, when, what for, why (the sentence it wrote before the call),
 // the tool and file behind it. Opened from the agent's card in place of its short list of latest steps.
@@ -33,7 +33,7 @@ test('what the agent wrote before a step is the reason of its calls, whether the
 })
 
 test('a step is stamped with the time of day it was made', () => {
-  expect(timeOf(new Date(2026, 10, 13, 9, 5, 7).getTime())).toBe('09:05:07')
+  expect(timeOf(new Date(2026, 10, 13, 9, 5, 7).getTime())).toBe('09:05')
 })
 
 // One model request of the main loop that says why before it calls its tools.
@@ -43,16 +43,16 @@ async function mainStep($: any, index = 0) {
   while (step.done !== true) step = await stream.next()
 }
 
-const SURFACES = ['terminal', 'desktop'] as const
+// The log's press keeps its label; beside it, the arrow and, while folded, how many steps there are.
+const logState = async (ui: any) => ({
+  label: (await ui.find({ key: 'log-main' }))?.props?.label,
+  state: await toggleState(ui, 'log-main'),
+})
 
 for (const surface of SURFACES) {
-  const text = async (ui: any) => {
-    const words = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text ?? '')
-    const labels = (await ui.findAll({ type: 'Button' })).map((b: any) => b.props?.label ?? '')
-    return [...words, ...labels].join('\n')
-  }
+  const text = pageText
 
-  test(`${surface}: the card's button opens the whole log, each step with its time, tool and file, and folds it again`, async ($, on) => {
+  test(`${surface}: the card's button opens every step, the newest first with its time, and folds them again`, async ($, on) => {
     await setup($, on)
     await prompt($, 'Ne kadar iş kaldı?')
     await mainStep($)
@@ -61,20 +61,21 @@ for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...PANE, surface })
     await ui.press({ key: 'open-main' })
     const short = await text(ui)
-    expect(short).toContain('Tüm adımları göster (11)')
+    expect(await logState(ui)).toEqual({ label: 'Tüm adımlar', state: '▸ 11' })
     expect(short).not.toContain('Adım 0')
 
     await ui.press({ key: 'log-main' })
     const log = await text(ui)
-    expect(log).toContain('Adım adım kayıt · 11 adım')
     expect(log).toContain('Adım 0')
-    expect(log).toMatch(/\d\d:\d\d:\d\d/)
-    expect(log).toContain('RELEASE_PLAN.md dosyasını okuyor')
-    expect(log).toContain('Kaydı kapat')
-    // The file is a link that opens it, written as markdown: the desktop is sent no other link to a file.
-    expect((await ui.findAll({ type: 'Markdown' })).map((m: any) => m.props.text)).toContain('[RELEASE\\_PLAN.md](<file:///w/docs/RELEASE_PLAN.md>)')
+    expect(log).toContain('RELEASE_PLAN.md dosyasını okudu')
+    expect(log.indexOf('RELEASE_PLAN.md dosyasını okudu')).toBeLessThan(log.indexOf('Adım 0'))
+    expect(log).toMatch(/Adım 0\n\d\d:\d\d/)
+    expect(await logState(ui)).toEqual({ label: 'Tüm adımlar', state: '▾' })
+    // The file it read is a link that opens it, in the files section (markdown: the desktop opens a file no other way).
+    if (surface === 'desktop') expect((await ui.findAll({ type: 'Markdown' })).map((m: any) => m.props.text)).toContain('- [RELEASE\\_PLAN.md](<file:///w/docs/RELEASE_PLAN.md>)')
 
     await ui.press({ key: 'log-main' })
     expect(await text(ui)).not.toContain('Adım 0')
+    expect(await logState(ui)).toEqual({ label: 'Tüm adımlar', state: '▸ 11' })
   })
 }

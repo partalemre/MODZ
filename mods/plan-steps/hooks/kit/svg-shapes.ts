@@ -4,15 +4,15 @@ import type { Part, SvgPic } from './svg-core'
 import type { IconName } from './icons'
 import { fitText } from './svg-metrics'
 import { eyebrowPart } from './svg-text'
-import { sparklinePart } from './svg-meters'
+import { percentText, sparklinePart } from './svg-meters'
 import { fileType } from './tokens'
 import type { Role } from './tokens'
 import { pick } from './lang'
 
 
 // ---------------------------------------------------------------------------
-// Icon: an 18 px line icon in text.mid, centred in its square. No tinted tile: a row of coloured tiles reads as
-// a template, and colour is kept for state.
+// Icon: an 18 px line icon centred in its square, in its kind's colour (rule C) or text.mid. No tinted tile: a row
+// of coloured tiles reads as a template; the colour is on the drawing itself.
 
 export type IconTileOpts = { icon: IconName; role?: Role; size?: number }
 
@@ -24,7 +24,7 @@ const SMALL_ICON_RATIO = 0.5
 export function iconTilePart(o: IconTileOpts): Part {
   const size = o.size ?? TILE
   const glyph = size >= SMALL_TILE ? TILE_ICON : Math.round(size * SMALL_ICON_RATIO)
-  const body = iconEl({ name: o.icon, x: (size - glyph) / 2, y: (size - glyph) / 2, size: glyph, paint: 'mid' })
+  const body = iconEl({ name: o.icon, x: (size - glyph) / 2, y: (size - glyph) / 2, size: glyph, paint: o.role ?? 'mid' })
 
   return { body, width: size, height: size, alt: o.icon }
 }
@@ -114,7 +114,7 @@ export const statTile = (o: StatTileOpts): SvgPic => toPic(statTilePart(o))
 export const STAT_HEIGHT = STAT_H
 
 // ---------------------------------------------------------------------------
-// File badge: 26×16, a neutral track fill and a 9.5/700 mono label in text.lo; a read/edit activity colour wins.
+// File badge: 26×16, a neutral track fill and a 9.5/700 mono label in text.mid; a read/edit activity colour wins.
 
 export type FileBadgeOpts = { name: string; activity?: 'read' | 'edit' }
 
@@ -125,7 +125,7 @@ const BADGE_TEXT = { size: 9.5, weight: 700 }
 
 export function fileBadgePart(o: FileBadgeOpts): Part {
   const type = fileType(o.name)
-  const paints = o.activity ? { fg: o.activity, tint: `${o.activity}-tint` } : { fg: 'lo', tint: 'track' }
+  const paints = o.activity ? { fg: o.activity, tint: `${o.activity}-tint` } : { fg: 'mid', tint: 'track' }
   const body = [
     rectEl({ x: 0, y: 0, width: BADGE_W, height: BADGE_H, radius: BADGE_RADIUS, paint: paints.tint }),
     textEl({ x: BADGE_W / 2, y: baseline(0, BADGE_H, BADGE_TEXT.size), text: type.label, paint: paints.fg, ...BADGE_TEXT, anchor: 'middle', isMono: true }),
@@ -154,7 +154,7 @@ export function sizeBarPart(o: SizeBarOpts): Part {
     fill > 0 ? rectEl({ ...bar, width: fill, paint: o.isStrong ? 'mid' : 'lo' }) : '',
   ]
 
-  return { body: body.join(''), width, height: SIZE_H, alt: `%${Math.round(ratio * 100)}` }
+  return { body: body.join(''), width, height: SIZE_H, alt: percentText(ratio) }
 }
 
 export const sizeBar = (o: SizeBarOpts): SvgPic => toPic(sizeBarPart(o))
@@ -170,7 +170,7 @@ const SKELETON_WIDTHS = [1, 0.82, 0.6]
 const SKELETON_STAGGER_MS = 160
 
 export function skeletonPart(o: SkeletonOpts): Part {
-  const lines = o.lines ?? SKELETON_WIDTHS.length
+  const lines = Math.max(1, o.lines ?? SKELETON_WIDTHS.length)
   const bars = Array.from({ length: lines }, (_, i) => {
     const share = SKELETON_WIDTHS[i % SKELETON_WIDTHS.length] ?? 1
     const style = ` style="animation-delay:${i * SKELETON_STAGGER_MS}ms"`

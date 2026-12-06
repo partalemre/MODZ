@@ -3,6 +3,8 @@ import { expect, mock, test } from 'claude-code/testing'
 import { cardText, fileLabel, projectLabels, rowsOf, standalone } from '../hooks/card'
 import { projectKindOf, projectKinds } from '../hooks/kinds'
 import { setLang } from '../hooks/kit/lang'
+import { modelSlide } from '../hooks/story-b'
+import { compact } from '../hooks/words'
 import { concatList, FPS, frameAt, frameCount, holdsOf } from '../hooks/film'
 import { scoreFor } from '../hooks/score'
 import { postUrl } from '../hooks/share'
@@ -11,34 +13,11 @@ import { pagePic, pageWidth, slidesFor, summaryPic } from '../hooks/story'
 import { parseOutput, rootOf, transcriptPaths } from '../hooks/scan'
 import { isWrapped, longestStreak, modelLabel, monthsOf, personaOf, weekdaysOf, wrappedOf } from '../hooks/stats'
 import type { Raw } from '../hooks/scan'
+import { OUTPUT, opened, READS, world } from './stubs'
 
 // A film test draws every frame, a few seconds of work that a busy machine stretches past the default limit.
 const FILM_TEST = { timeoutMs: 30_000 }
 
-const OUTPUT = [
-  'X\t3\t7\t123.5\t4000\t260000',
-  'P\t2026-03-01T12\t10',
-  'P\t2026-03-02T12\t20',
-  'P\t2026-03-04T12\t5',
-  'R\t2026-03-01T12\t100',
-  'T\tBash\t50',
-  'T\tAgent\t2',
-  'O\tclaude-opus-5-5-20261001\t90',
-  'O\tclaude-sonnet-5\t10',
-  'C\t/Users/me/secret-client\t35',
-  'S\t30',
-  'S\t5',
-  'F\t/Users/me/secret-client/src/pricing.ts\t9',
-  'F\t/private/tmp/scratch.ts\t99',
-  'B\tbackend\t40\t900\tFix the secret-client invoice',
-  'G\tgeneral-purpose\t8\t30\t500',
-  'G\tbackend\t2\t50\t900',
-  'N\t2026-03\tgeneral-purpose\t8',
-  'N\t2026-03\tbackend\t2',
-  'M\t2026-03\t/Users/me/secret-client\t30',
-  'M\t2026-03\t/Users/me/other\t5',
-  'garbage line',
-].join('\n')
 
 const SPEC = { year: 2026, readAt: 1 }
 const rawOf = (): Raw => parseOutput(OUTPUT)
@@ -121,6 +100,26 @@ test('the year adds its busiest weekday, hours, top lists and models', () => {
   expect(w.files.map(file => file.name)).toEqual(['pricing.ts'])
   expect(w.models).toEqual([{ name: 'Opus 5.5', count: 90 }, { name: 'Sonnet 5', count: 10 }])
   expect(modelLabel('something-else')).toBe('something-else')
+  expect(modelLabel('claude-sonnet-4-20250514')).toBe('Sonnet 4')
+  expect(modelLabel('claude-opus-4-1-20250805')).toBe('Opus 4.1')
+})
+
+test('a model\u2019s share is of every reply, not only of the models listed, and English writes 40%', () => {
+  setLang('en')
+  const w = { models: [{ name: 'Opus 5.5', count: 40 }, { name: 'Sonnet 5', count: 10 }], modelReplies: 100 } as any
+  const page = modelSlide({ w, t: 5 } as any)
+  expect(page).toContain('40% of all replies')
+  expect(page).toContain('Opus 5.5 · 40%')
+  expect(modelSlide({ w: { ...w, modelReplies: undefined }, t: 5 } as any)).toContain('80% of all replies')
+})
+
+test('a count takes its unit after rounding, with the decimal mark of the language', () => {
+  setLang('en')
+  expect(compact(999_600)).toBe('1M')
+  expect(compact(1_500)).toBe('1.5k')
+  setLang('tr')
+  expect(compact(1_500)).toBe('1,5k')
+  setLang('en')
 })
 
 test('a saved reading from before the new figures is refused, so it is read again', () => {
@@ -257,62 +256,6 @@ test('the paths take sessions from the year and subagents beside them', async ()
   expect(rootOf('')).toBe('')
 })
 
-const PANE = {
-  plugin: 'wrapped',
-  component: 'Pane',
-  requestId: 'wrapped',
-  surface: 'desktop',
-  props: { title: 'Wrapped', isFocused: true, bodyColumns: 80, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} },
-} as const
-
-const TRANSCRIPT = '/home/me/.claude/projects/-work/abc.jsonl'
-
-// The engine's edges: the transcripts' folder, awk's answer, the disk and the converter.
-function world(on: any, o: { awk: { exitCode: number; stdout: string; stderr: string }; sips?: number; ffmpeg?: number }) {
-  const store = new Map<string, unknown>()
-  const written = new Map<string, string>()
-  const runs: string[][] = []
-  mock.env(on, { MODZ_LANG: 'en', HOME: '/home/me' })
-  on('command.register', () => ({ value: { command: 'wrapped' } }))
-  on('ui.open', () => ({ value: { isPlaced: true } }))
-  on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
-  on('classic.SessionStart', () => ({}))
-  on('store.get', (_: unknown, e: any) => ({ value: store.get(e.key) }))
-  on('store.set', (_: unknown, e: any) => {
-    store.set(e.key, e.value)
-
-    return { value: undefined }
-  })
-  on('fs.list', (_: unknown, e: any) => ({ value: e.path.endsWith('projects') ? [{ name: '-work', kind: 'dir', size: 0, mtimeMs: 0 }] : [{ name: 'abc.jsonl', kind: 'file', size: 9, mtimeMs: Date.UTC(2030, 0, 2) }] }))
-  on('fs.write', (_: unknown, e: any) => {
-    written.set(e.path, e.text)
-
-    return { value: undefined }
-  })
-  on('process.run', (_: unknown, e: any) => {
-    runs.push([...e.argv])
-
-    if (e.argv[0] === 'awk') return { value: o.awk }
-    const isEncode = e.argv[0] === 'ffmpeg' && e.argv.length > 2
-
-    return { value: { exitCode: isEncode ? (o.ffmpeg ?? 0) : e.argv[0] === 'sips' ? (o.sips ?? 0) : 0, stdout: '', stderr: isEncode ? 'boom' : '' } }
-  })
-
-  return { store, written, runs }
-}
-
-async function opened($: any, on: any, o: Parameters<typeof world>[1] & { surface?: 'desktop' | 'terminal' }) {
-  const edges = world(on, o)
-  const clock = mock.clock(on)
-  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
-  await $.classic.SessionStart({ source: 'startup', transcript_path: TRANSCRIPT })
-  const ran = await $.command.run({ command: 'wrapped', args: '2026' })
-  const ui = await $.ui.mount({ ...PANE, surface: o.surface ?? 'desktop' })
-
-  return { ...edges, ran, ui, clock }
-}
-
-const READS = { exitCode: 0, stdout: OUTPUT, stderr: '' }
 
 test('/wrapped refuses a year that is not one, and reads nothing', async ($: any, on: any) => {
   const edges = world(on, { awk: READS })
@@ -329,6 +272,8 @@ test('desktop: the read shows progress, then pages that name only kinds; next mo
   for (let tick = 0; tick < 5; tick += 1) await clock.advance(1)
   expect(runs[0]?.[0]).toBe('awk')
   expect(runs[0]).toContain('YEAR=2026')
+  // The local month edges go with it, so awk cuts the year where the person's calendar does.
+  expect(runs[0]?.some(arg => arg.startsWith('BOUNDS=') && arg.split(',').length === 13)).toBe(true)
   expect(isWrapped(store.get('wrapped.2026'))).toBe(true)
   const first = (await ui.find({ type: 'Svg' }))?.props
   // A frame's own margin would push the page out past its edge.
@@ -384,6 +329,15 @@ test('a failed encode says why and still removes the frames', FILM_TEST, async (
   expect(await ui.find({ type: 'Text', text: /No video: ffmpeg/ })).toBeDefined()
   expect(runs.at(-1)?.[0]).toBe('rm')
   expect(runs.map(run => run[0])).not.toContain('open')
+})
+
+test('sharing on X with no converter opens the post but never says the image is ready to paste', async ($: any, on: any) => {
+  const { ui, clock, runs } = await opened($, on, { awk: READS, sips: 1 })
+  for (let tick = 0; tick < 5; tick += 1) await clock.advance(1)
+  await ui.press({ key: 'share-x' })
+  expect(runs.map(run => run[0])).toContain('open')
+  expect(await ui.find({ type: 'Text', text: /Cmd\+V/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Could not copy/ })).toBeDefined()
 })
 
 test('with no converter the image is not copied and its SVG is named', async ($: any, on: any) => {

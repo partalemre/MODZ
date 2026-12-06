@@ -25,6 +25,9 @@ export const SYSTEM = [
   '- "mod": a Claude Code mod (UI or behaviour plugin), as one sentence asking the assistant to make it.',
   'Prefer a rule when a sentence in CLAUDE.md would do. Skip candidates that are not worth fixing.',
   'why is one short line in the same language. from is the index of the candidate it stands on.',
+  'Write text and why for someone who has never written code: say what it does in plain words. No tool names',
+  '(Bash, Edit, Read), no event or file names (PreToolUse, PostToolUse, settings.json), no jargon such as "hook";',
+  'say "before Claude runs a command" or "a setting that ..." instead. A rule may still name a command the person uses.',
   '',
   'Answer ONLY with JSON: {"ideas": [{"type": "rule"|"hook"|"skill"|"mod", "text": "...", "why": "...", "from": 1}]}',
 ].join('\n')
@@ -75,6 +78,8 @@ export function parseIdeas(text: string, sent: Candidate[]): Idea[] | undefined 
   }
   const list = (v as { ideas?: unknown } | null)?.ideas
   if (!Array.isArray(list)) return undefined
-  const ideas = list.map(raw => ideaOf(raw, sent)).filter((i): i is Idea => i !== undefined).slice(0, MAX_IDEAS)
+  // An idea's text is its key in the pane (ideas-pane.ts), so a repeated one is dropped.
+  const ideas = list.map(raw => ideaOf(raw, sent)).filter((i): i is Idea => i !== undefined)
+    .filter((idea, k, all) => all.findIndex(one => one.text === idea.text) === k).slice(0, MAX_IDEAS)
   return ideas.length === 0 ? undefined : ideas
 }

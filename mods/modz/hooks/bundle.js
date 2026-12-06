@@ -33,7 +33,7 @@ const PATHS = {
   star: "M12 3.5l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 17l-5.4 3 1.2-6-4.5-4.2 6.1-.7z"
 };
 const ICON_NAMES = Object.keys(PATHS);
-const GLYPH = {
+const GLYPH$2 = {
   trash: "⌫",
   shield: "◈",
   key: "⚷",
@@ -69,7 +69,7 @@ const EMPTY_LAYOUT = { hidden: [], order: [] };
 const PANE_ID$1 = /^[\w-]{1,64}$/;
 const MAX_PANES = 64;
 const panesOf = (value) => Array.isArray(value) ? [...new Set(value.filter((pane) => typeof pane === "string" && PANE_ID$1.test(pane)))].slice(0, MAX_PANES) : [];
-function layoutOf(value) {
+function layoutOf$1(value) {
   if (typeof value !== "object" || value === null)
     return EMPTY_LAYOUT;
   const raw = value;
@@ -99,65 +99,71 @@ function setHidden(layout, opts) {
 }
 const isHidden = (layout, pane) => layout.hidden.includes(pane);
 
-let current = "en";
-const langOf = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
-function setLang(value) {
-  current = langOf(value);
-  return current;
+let current$5 = "en";
+const langOf$6 = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
+function setLang$6(value) {
+  current$5 = langOf$6(value);
+  return current$5;
 }
-const lang = () => current;
-const pick = (table) => table[current];
+const lang$1 = () => current$5;
+const pick$4 = (table) => table[current$5];
 
-const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const count$2 = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const FOLDED_NAMES = 2;
+const foldedLine = (titles) => {
+  const rest = titles.length - FOLDED_NAMES;
+  return `▸ ${titles.slice(0, FOLDED_NAMES).join(" · ")}${rest > 0 ? ` +${rest}` : ""}`;
+};
 const PANES = {
   en: {
-    agents: { title: "Agents", hint: "Agent status, progress and cost" },
-    files: { title: "Files", hint: "Files Claude touched" },
-    plan: { title: "Plan", hint: "The plan's steps" },
-    transceiver: { title: "Transceiver", hint: "Chat rooms with your team" },
+    agents: { title: "Agents", hint: "Helper agents: who does what, and what they found" },
+    files: { title: "Files", hint: "Files Claude read and changed" },
+    plan: { title: "Plan", hint: "The plan: where we are, what comes next" },
+    transceiver: { title: "Team messages", hint: "Chat rooms with your team (Transceiver)" },
     tests: { title: "Tests", hint: "How the last test run went" },
     checkpoints: { title: "Restore points", hint: "Take back what a turn changed" },
-    replay: { title: "Replay", hint: "Watch what the last turn changed" },
-    usage: { title: "Usage", hint: "Allowance used and what it cost" },
+    replay: { title: "Watch last turn", hint: "Step through what the last turn changed in your files" },
+    usage: { title: "Usage", hint: "How much of your allowance is used, and the cost" },
     effort: { title: "Thinking level", hint: "How hard Claude thinks each turn" },
-    handoff: { title: "Handoff", hint: "A note for your next fresh chat" },
-    skins: { title: "Look", hint: "Looks and colors" },
-    "modz-mods": { title: "Mods", hint: "Every mod and whether it works" },
-    "modz-links": { title: "Connections", hint: "Outside tools: working, waiting or broken" },
-    "modz-weight": { title: "Dead weight", hint: "Installed, but you never use it" },
+    handoff: { title: "Note for the next chat", hint: "A summary carried into a fresh chat when this one fills up" },
+    skins: { title: "Look", hint: "Theme and colors" },
+    "modz-mods": { title: "Mods", hint: "Installed mods and whether they work" },
+    "modz-links": { title: "Tool connections", hint: "Outside tools (MCP): working, waiting or broken" },
+    "modz-weight": { title: "Unused add-ons", hint: "Installed plugins and skills you never use" },
     "modz-updates": { title: "Updates", hint: "New MODZ versions, by hand or automatic" }
   },
   tr: {
-    agents: { title: "Ajanlar", hint: "Ajanlar: durum, ilerleme, maliyet" },
-    files: { title: "Dosyalar", hint: "Claude'un dokunduğu dosyalar" },
-    plan: { title: "Plan", hint: "Planın adımları" },
-    transceiver: { title: "Transceiver", hint: "Arkadaşlarla sohbet odaları" },
+    agents: { title: "Ajanlar", hint: "Yardımcı ajanlar: kim ne yapıyor, ne buldu" },
+    files: { title: "Dosyalar", hint: "Claude'un okuduğu ve değiştirdiği dosyalar" },
+    plan: { title: "Plan", hint: "Plan: nerede kaldık, sırada ne var" },
+    transceiver: { title: "Ekip mesajları", hint: "Ekibinle sohbet odaları (Transceiver)" },
     tests: { title: "Testler", hint: "Testlerin son sonucu" },
     checkpoints: { title: "Geri dönüş noktaları", hint: "Bir turun yaptıklarını geri al" },
-    replay: { title: "Tekrar", hint: "Son turun değiştirdiklerini izle" },
-    usage: { title: "Kullanım", hint: "Harcanan kullanım hakkı ve maliyet" },
+    replay: { title: "Son turu izle", hint: "Son turun dosyalarda değiştirdiklerini adım adım göster" },
+    usage: { title: "Kullanım", hint: "Kullanım hakkının ne kadarı gitti, maliyet" },
     effort: { title: "Düşünme düzeyi", hint: "Claude her turda ne kadar derin düşünüyor" },
-    handoff: { title: "Devir", hint: "Bir sonraki temiz sohbet için not" },
-    skins: { title: "Görünüm", hint: "Görünüm ve renkler" },
-    "modz-mods": { title: "Modlar", hint: "Tüm modlar ve çalışıp çalışmadıkları" },
-    "modz-links": { title: "Bağlantılar", hint: "Dış araçlar: çalışan, bekleyen, bozuk" },
-    "modz-weight": { title: "Ölü ağırlık", hint: "Kurulu ama hiç kullanmadıkların" },
+    handoff: { title: "Sonraki sohbete not", hint: "Sohbet dolunca yeni sohbete taşınan özet" },
+    skins: { title: "Görünüm", hint: "Tema ve renkler" },
+    "modz-mods": { title: "Modlar", hint: "Kurulu modlar ve çalışıp çalışmadıkları" },
+    "modz-links": { title: "Araç bağlantıları", hint: "Dış araçlar (MCP): çalışan, bekleyen, bozuk" },
+    "modz-weight": { title: "Kullanılmayan eklentiler", hint: "Kurulu ama hiç kullanmadığın eklenti ve beceriler" },
     "modz-updates": { title: "Güncellemeler", hint: "Yeni MODZ sürümleri: elle ya da otomatik" }
   }
 };
 function paneWords(pane) {
-  const table = pick(PANES);
+  const table = pick$4(PANES);
   return table[pane] ?? { title: pane, hint: "" };
 }
 const HUB = {
   en: {
-    sections: { work: "Work", safety: "Safety", meter: "Meters & settings" },
+    sections: { work: "Work", safety: "Safety", meter: "Meters & settings", upkeep: "Upkeep" },
     idleTitle: "All quiet",
     idleLine: "Agents, tests and plans show here when they move.",
     now: "Now",
+    attention: "Needs you",
+    folded: (titles) => foldedLine(titles),
     open: "Open",
     openPane: (title) => `Open ${title}`,
-    modsOn: (n) => `${count(n, "mod", "mods")} on`,
     unreadable: "the mod list could not be read",
     updateReady: "update ready",
     updateToast: "A new MODZ is out. Open Updates in the modz panel to get it.",
@@ -181,21 +187,23 @@ const HUB = {
       minutes: (n) => `${n}m`,
       hours: (h, m) => `${h}h ${String(m).padStart(2, "0")}m`
     },
-    firstRun: "Only the hub is installed. Each mod adds a row here.",
-    addMods: "Add mods",
+    firstRun: "Only this panel is installed so far. Every mod you install adds a row here.",
+    addMods: "See the mods to install",
+    panel: "modz panel",
     helpTitle: "modz: commands and settings",
     helpHub: "/modz opens the hub · /modz help prints this list",
     helpNone: "No installed mod has a command or an option.",
     helpInstall: "Not installed:"
   },
   tr: {
-    sections: { work: "Çalışma", safety: "Güvence", meter: "Ölçüm ve ayarlar" },
+    sections: { work: "Çalışma", safety: "Güvence", meter: "Ölçüm ve ayarlar", upkeep: "Bakım" },
     idleTitle: "Sakin",
     idleLine: "Ajan, test ya da plan hareketlenince burada görünür.",
     now: "Şu an",
+    attention: "Seni bekleyenler",
+    folded: (titles) => foldedLine(titles),
     open: "Aç",
     openPane: (title) => `${title} panelini aç`,
-    modsOn: (n) => `${n} mod açık`,
     unreadable: "mod listesi okunamadı",
     updateReady: "güncelleme var",
     updateToast: "MODZ'un yeni sürümü çıktı. Almak için modz panelinde Güncellemeler'i aç.",
@@ -219,22 +227,23 @@ const HUB = {
       minutes: (n) => `${n} dk`,
       hours: (h, m) => `${h} sa ${String(m).padStart(2, "0")} dk`
     },
-    firstRun: "Yalnızca ana panel kurulu. Her mod buraya bir satır ekler.",
-    addMods: "Mod ekle",
+    firstRun: "Şimdilik yalnız bu panel kurulu. Kurduğun her mod buraya bir satır ekler.",
+    addMods: "Kurulacak modları gör",
+    panel: "modz paneli",
     helpTitle: "modz: komutlar ve ayarlar",
     helpHub: "/modz ana paneli açar · /modz help bu listeyi yazar",
     helpNone: "Kurulu hiçbir modun komutu ya da seçeneği yok.",
     helpInstall: "Kurulu değil:"
   }
 };
-const hubWords = () => pick(HUB);
-const badgeWord = () => pick({ en: "Beta", tr: "Beta" });
+const hubWords = () => pick$4(HUB);
+const badgeWord = () => pick$4({ en: "Beta", tr: "Deneme" });
 const CATALOG = {
   en: {
     groups: { look: "Look", safety: "Safety", meter: "Meter", flow: "Flow", other: "Other" },
     surfaces: { desktop: "desktop", terminal: "terminal" },
     allMods: "All mods",
-    mods: (n) => count(n, "mod", "mods"),
+    mods: (n) => count$2(n, "mod", "mods"),
     allOn: "all on",
     on: (n) => `${n} on`,
     unknown: (n) => `${n} unknown`,
@@ -256,9 +265,7 @@ const CATALOG = {
     copy: "Copy",
     copied: "Copied. Paste it into the message box.",
     notCopied: "Could not copy; select the line instead.",
-    guide: "Commands and settings",
-    options: (keys) => `Options under /plugin: ${keys}`,
-    noCommand: "no command"
+    options: (keys) => `Options under /plugin: ${keys}`
   },
   tr: {
     groups: { look: "Görünüm", safety: "Koruma", meter: "Ölçüm", flow: "Akış", other: "Diğer" },
@@ -278,7 +285,7 @@ const CATALOG = {
     unreadable: "ayar dosyası (plugin.json) okunamadı",
     invalid: "mod listesindeki satırı bozuk",
     remote: "kendi projesinde tutuluyor",
-    entry: (n) => `kayıt ${n}`,
+    entry: (n) => `satır ${n}`,
     emptyTitle: "Mod listesi okunamadı",
     emptyLine: "Liste dosyası (marketplace.json) bulunamadı ya da içinde mod yok.",
     install: "Kurulu değil",
@@ -286,19 +293,18 @@ const CATALOG = {
     copy: "Kopyala",
     copied: "Kopyalandı. Mesaj kutusuna yapıştır.",
     notCopied: "Kopyalanamadı; satırı seçip kopyala.",
-    guide: "Komutlar ve ayarlar",
-    options: (keys) => `/plugin altındaki seçenekler: ${keys}`,
-    noCommand: "komut yok"
+    options: (keys) => `/plugin altındaki seçenekler: ${keys}`
   }
 };
-const catalogWords = () => pick(CATALOG);
+const catalogWords = () => pick$4(CATALOG);
 function placeLine(mod) {
   const words = catalogWords();
   const source = mod.upstream === null ? "modz" : words.from(mod.upstream);
   return `${mod.surfaces.map((surface) => words.surfaces[surface]).join(" · ")} · ${source}`;
 }
 
-const SECTIONS = ["work", "safety", "meter"];
+const SECTIONS = ["work", "safety", "meter", "upkeep"];
+const FOLDED_SECTION = "upkeep";
 const MODS_PANE = "modz-mods";
 const LINKS_PANE = "modz-links";
 const WEIGHT_PANE = "modz-weight";
@@ -306,21 +312,21 @@ const UPDATES_PANE = "modz-updates";
 const SIDE_PANES = [LINKS_PANE, WEIGHT_PANE, UPDATES_PANE];
 const HOLD_PANE = "modz-hold";
 const BASES = [
-  { pane: "agents", mod: "savvy-progress", icon: "sparkle", role: "run", section: "work" },
-  { pane: "files", mod: "filetree", icon: "folder", role: "read", section: "work" },
   { pane: "plan", mod: "plan-steps", icon: "list", role: "plan", section: "work" },
-  { pane: "transceiver", mod: "transceiver", icon: "bell", role: "read", section: "work", isBeta: true },
+  { pane: "agents", mod: "savvy-progress", icon: "sparkle", role: "plan", section: "work" },
+  { pane: "files", mod: "filetree", icon: "folder", role: "read", section: "work" },
   { pane: "replay", mod: "replay-theater", icon: "rewind", role: "plan", section: "work" },
+  { pane: "transceiver", mod: "transceiver", icon: "bell", role: "read", section: "work", isBeta: true },
   { pane: "tests", mod: "test-badge", icon: "check", role: "ok", section: "safety" },
   { pane: "checkpoints", mod: "checkpoint", icon: "bookmark", role: "ok", section: "safety" },
   { pane: "usage", mod: "hud-pro", icon: "gauge", role: "warn", section: "meter" },
   { pane: "effort", mod: "effort-router", icon: "bolt", role: "run", section: "meter" },
   { pane: "handoff", mod: "handoff", icon: "flag", role: "plan", section: "meter" },
   { pane: "skins", mod: "skins", icon: "eye", role: "edit", section: "meter" },
-  { pane: MODS_PANE, mod: "modz", icon: "cube", role: "edit", section: "meter" },
-  { pane: LINKS_PANE, mod: LINKS_PANE, icon: "plug", role: "read", section: "meter" },
-  { pane: WEIGHT_PANE, mod: WEIGHT_PANE, icon: "trash", role: "warn", section: "meter" },
-  { pane: UPDATES_PANE, mod: UPDATES_PANE, icon: "layers", role: "ok", section: "meter" }
+  { pane: MODS_PANE, mod: "modz", icon: "cube", role: "edit", section: "upkeep" },
+  { pane: LINKS_PANE, mod: LINKS_PANE, icon: "plug", role: "read", section: "upkeep" },
+  { pane: WEIGHT_PANE, mod: WEIGHT_PANE, icon: "trash", role: "warn", section: "upkeep" },
+  { pane: UPDATES_PANE, mod: UPDATES_PANE, icon: "layers", role: "ok", section: "upkeep" }
 ];
 const entries = () => BASES.map(({ isBeta, ...base }) => ({ ...base, ...paneWords(base.pane), badge: isBeta ? badgeWord() : null, isGuest: false }));
 const KNOWN_MODS = new Set(BASES.map((base) => base.mod));
@@ -329,15 +335,15 @@ function guestEntry(mod, card) {
   const section = SECTIONS.includes(card.section) ? card.section : "work";
   return { pane: card.pane, mod, title: card.title ?? mod, hint: card.hint ?? "", icon, role: "edit", section, badge: card.badge ?? null, isGuest: true };
 }
-const TONES = ["idle", "live", "ok", "warn", "bad"];
-const DETAIL_MAX = 60;
-const TITLE_MAX = 32;
+const TONES$2 = ["idle", "live", "ok", "warn", "bad"];
+const DETAIL_MAX = 200;
+const TITLE_MAX$1 = 32;
 const BADGE_MAX = 12;
 const PANE_ID = /^[\w-]{1,64}$/;
 const textOf$3 = (value, max) => typeof value === "string" && value.trim() !== "" ? value.trim().slice(0, max) : undefined;
 const LINES_MAX = 4;
 const VALUE_MAX = 16;
-function lineOf(value) {
+function lineOf$1(value) {
   if (typeof value !== "object" || value === null)
     return null;
   const line = value;
@@ -347,35 +353,34 @@ function lineOf(value) {
   const short = textOf$3(line.value, VALUE_MAX);
   return { label, ...typeof line.since === "number" && Number.isFinite(line.since) ? { since: line.since } : {}, ...short === undefined ? {} : { value: short } };
 }
-function liveOf(value) {
+function liveOf$1(value) {
   if (typeof value !== "object" || value === null)
     return;
   const live = value;
-  const lines = (Array.isArray(live.lines) ? live.lines : []).map(lineOf).filter((line) => line !== null).slice(0, LINES_MAX);
+  const lines = (Array.isArray(live.lines) ? live.lines : []).map(lineOf$1).filter((line) => line !== null).slice(0, LINES_MAX);
   if (lines.length === 0)
     return;
   return typeof live.more === "number" && Number.isInteger(live.more) && live.more > 0 ? { lines, more: live.more } : { lines };
 }
-function cardOf(value) {
+function cardOf$4(value) {
   if (typeof value !== "object" || value === null)
     return null;
   const card = value;
-  if (typeof card.pane !== "string" || !PANE_ID.test(card.pane) || typeof card.detail !== "string" || !TONES.includes(card.tone))
+  if (typeof card.pane !== "string" || !PANE_ID.test(card.pane) || typeof card.detail !== "string" || !TONES$2.includes(card.tone))
     return null;
   const own = {
-    title: textOf$3(card.title, TITLE_MAX),
+    title: textOf$3(card.title, TITLE_MAX$1),
     hint: textOf$3(card.hint, DETAIL_MAX),
-    icon: textOf$3(card.icon, TITLE_MAX),
+    icon: textOf$3(card.icon, TITLE_MAX$1),
     section: SECTIONS.includes(card.section) ? card.section : undefined,
     badge: textOf$3(card.badge, BADGE_MAX),
-    live: liveOf(card.live),
+    live: liveOf$1(card.live),
     isBandOnly: card.isBandOnly === true ? true : undefined
   };
   const named = Object.fromEntries(Object.entries(own).filter(([, v]) => v !== undefined));
   return { pane: card.pane, detail: card.detail.slice(0, DETAIL_MAX), tone: card.tone, at: Number(card.at) || 0, ...named };
 }
-const ROLE_OF_TONE = { idle: null, live: "run", ok: "ok", warn: "warn", bad: "danger" };
-const RANK$1 = { bad: 4, warn: 3, live: 2, ok: 1, idle: 0 };
+const RANK$3 = { bad: 4, warn: 3, live: 2, ok: 1, idle: 0 };
 function presenceOf(market) {
   const listed = new Map(market.mods.map((mod) => [mod.name, mod.isEnabled]));
   return (name) => {
@@ -399,7 +404,13 @@ function candidates(cards, presence) {
     return entry.pane === MODS_PANE || state === "listed" || state === "unlisted" && own(entry) !== null;
   });
   const taken = new Set(entries().map((entry) => entry.pane));
-  const guests = Object.entries(cards).filter(([mod, card]) => mod !== "modz" && !KNOWN_MODS.has(mod) && presence(mod) !== "off" && !taken.has(card.pane) && !isSilentBand(card)).map(([mod, card]) => guestEntry(mod, card));
+  const guests = [];
+  for (const [mod, card] of Object.entries(cards)) {
+    if (mod === "modz" || KNOWN_MODS.has(mod) || presence(mod) === "off" || taken.has(card.pane) || isSilentBand(card))
+      continue;
+    taken.add(card.pane);
+    guests.push(guestEntry(mod, card));
+  }
   return [...known, ...guests].map((entry) => ({ entry, card: own(entry) }));
 }
 const panedOf = (rows) => rows.map((row) => ({ ...row, pane: row.entry.pane }));
@@ -414,7 +425,7 @@ function hiddenRowsOf(cards, presence, layout) {
   return candidates(cards, presence).filter((row) => isHidden(layout, row.entry.pane)).map(({ entry, card }) => ({ entry, card, hotkey: null }));
 }
 function focusOf(rows) {
-  const ranked = rows.filter((row) => row.card !== null && row.card.detail !== "" && RANK$1[row.card.tone] >= RANK$1.live).sort((a, b) => RANK$1[b.card.tone] - RANK$1[a.card.tone] || b.card.at - a.card.at);
+  const ranked = rows.filter((row) => row.card !== null && row.card.detail !== "" && RANK$3[row.card.tone] >= RANK$3.live).sort((a, b) => RANK$3[b.card.tone] - RANK$3[a.card.tone] || b.card.at - a.card.at);
   const top = ranked[0];
   return top === undefined || top.card === null ? null : { row: top, tone: top.card.tone };
 }
@@ -442,43 +453,43 @@ const paneOf = (value) => {
   return typeof pane === "string" && pane !== "" ? pane : null;
 };
 
-const USAGE_PANE = "usage";
-const SECOND = 1000;
-const MINUTE_S = 60;
+const SECOND$7 = 1000;
+const MINUTE_S$1 = 60;
 const HOUR_M = 60;
 const STEP_S = 10;
 function elapsedText(ms) {
   const ago = hubWords().ago;
-  const seconds = Math.max(0, Math.floor(ms / SECOND));
+  const seconds = Math.max(0, Math.floor(ms / SECOND$7));
   if (seconds < STEP_S)
     return ago.now;
-  if (seconds < MINUTE_S)
+  if (seconds < MINUTE_S$1)
     return ago.seconds(Math.floor(seconds / STEP_S) * STEP_S);
-  const minutes = Math.floor(seconds / MINUTE_S);
+  const minutes = Math.floor(seconds / MINUTE_S$1);
   return minutes < HOUR_M ? ago.minutes(minutes) : ago.hours(Math.floor(minutes / HOUR_M), minutes % HOUR_M);
 }
-const RANK_BAD = 4;
-const RANK_WARN = 3;
-const RANK_LIVE = 2;
-const RANK_USAGE = 1;
-function rankOf(card) {
-  if (card.tone === "bad")
-    return RANK_BAD;
-  if (card.tone === "warn")
-    return RANK_WARN;
-  if (card.live !== undefined)
-    return RANK_LIVE;
-  return card.pane === USAGE_PANE ? RANK_USAGE : 0;
+const LIVE_FIRST = ["plan", "agents"];
+const RANK_BAD = 0;
+const RANK_WARN = 1;
+const RANK_OTHER_LIVE = LIVE_FIRST.length;
+const needsYou = (card) => card.tone === "bad" || card.tone === "warn";
+const isRunning = (card) => card.tone === "live" || card.live !== undefined;
+function rankOf$1(card) {
+  if (needsYou(card))
+    return card.tone === "bad" ? RANK_BAD : RANK_WARN;
+  const at = LIVE_FIRST.indexOf(card.pane);
+  return at === -1 ? RANK_OTHER_LIVE : at;
 }
-const isNow = (card) => card !== null && (card.detail !== "" || card.live !== undefined) && rankOf(card) > 0;
-function linesOf$1(card, now) {
+const isNow = (card) => card !== null && (card.detail !== "" || card.live !== undefined) && (needsYou(card) || isRunning(card));
+function linesOf$2(card, now) {
   return (card.live?.lines ?? []).map((line) => {
     const ran = line.since === undefined ? undefined : elapsedText(now - line.since);
     return { label: line.label, value: [ran, line.value].filter(Boolean).join(" · ") };
   });
 }
-function nowOf(rows, now) {
-  return rows.flatMap((row) => isNow(row.card) ? [{ row, lines: linesOf$1(row.card, now), more: row.card.live?.more ?? 0, rank: rankOf(row.card) }] : []).sort((a, b) => b.rank - a.rank).map(({ row, lines, more }) => ({ row, lines, more }));
+function nowOf$2(rows, now) {
+  const items = rows.flatMap((row) => isNow(row.card) ? [{ row, card: row.card }] : []);
+  const of = (wantsYou) => items.filter((item) => needsYou(item.card) === wantsYou).sort((a, b) => rankOf$1(a.card) - rankOf$1(b.card));
+  return [...of(false), ...of(true)].map(({ row, card }) => ({ row, lines: linesOf$2(card, now), more: card.live?.more ?? 0, needsYou: needsYou(card) }));
 }
 const hasRunningClock = (cards) => Object.values(cards).some((card) => card.live?.lines.some((line) => line.since !== undefined) === true);
 
@@ -525,7 +536,7 @@ function pinned(site, tree) {
   return pinNode(tree, ctx);
 }
 
-const short = (tokens, point, unit) => tokens < 1000 ? String(tokens) : `${(tokens / 1000).toFixed(1).replace(".", point)}${unit}`;
+const short$2 = (tokens, point, unit) => tokens < 1000 ? String(tokens) : `${(tokens / 1000).toFixed(1).replace(".", point)}${unit}`;
 const LINKS = {
   en: {
     lead: "Claude's doors to outside tools (MCP servers) in this chat.",
@@ -558,42 +569,42 @@ const LINKS = {
     connectedCount: (n) => `${n} çalışıyor`
   }
 };
-const linkWords = () => pick(LINKS);
+const linkWords = () => pick$4(LINKS);
 const WEIGHT$1 = {
   en: {
     lead: (days) => `Plugins and skills you have not used in ${days} days. Claude reads each one's listing in every chat.`,
-    total: (tokens) => `Without them every chat starts about ${short(tokens, ".", "k")} tokens lighter.`,
+    total: (tokens) => `Without them every chat starts about ${short$2(tokens, ".", "k")} tokens lighter.`,
     kinds: { plugin: "plugin", skill: "skill" },
     skills: (n) => `${n} ${n === 1 ? "skill" : "skills"}`,
-    tokens: (tokens) => `~${short(tokens, ".", "k")} tokens`,
+    tokens: (tokens) => `~${short$2(tokens, ".", "k")} tokens`,
     never: "never used",
     idle: (days) => `not used for ${days} days`,
     how: "Copy a line and paste it into the message box to switch that plugin off. Your own skills are folders under ~/.claude/skills.",
     copy: "Copy",
     more: (n) => `+${n} more`,
-    none: "No dead weight: everything installed gets used.",
+    none: "No unused add-ons: everything installed gets used.",
     noneShort: "everything gets used",
     unread: "Not measured yet.",
-    count: (n, tokens) => `${n} unused · ~${short(tokens, ".", "k")} tokens`
+    count: (n, tokens) => `${n} ${n === 1 ? "plugin or skill" : "plugins and skills"} unused · ~${short$2(tokens, ".", "k")} tokens in every chat`
   },
   tr: {
     lead: (days) => `${days} gündür kullanmadığın eklentiler ve beceriler. Claude her sohbette hepsinin tanıtımını okur.`,
-    total: (tokens) => `Bunlar olmasa her sohbet yaklaşık ${short(tokens, ",", " bin")} token hafif başlar.`,
+    total: (tokens) => `Bunlar olmasa her sohbet yaklaşık ${short$2(tokens, ",", " bin")} token hafif başlar.`,
     kinds: { plugin: "eklenti", skill: "beceri" },
     skills: (n) => `${n} beceri`,
-    tokens: (tokens) => `~${short(tokens, ",", " bin")} token`,
+    tokens: (tokens) => `~${short$2(tokens, ",", " bin")} token`,
     never: "hiç kullanılmadı",
     idle: (days) => `${days} gündür kullanılmadı`,
     how: "Bir satırı kopyalayıp mesaj kutusuna yapıştır; o eklenti kapanır. Kendi becerilerin ~/.claude/skills altındaki klasörlerdir.",
     copy: "Kopyala",
     more: (n) => `+${n} tane daha`,
-    none: "Ölü ağırlık yok: kurulu her şey kullanılıyor.",
+    none: "Kullanılmayan eklenti yok: kurulu her şey kullanılıyor.",
     noneShort: "her şey kullanılıyor",
     unread: "Henüz ölçülmedi.",
-    count: (n, tokens) => `${n} kullanılmıyor · ~${short(tokens, ",", " bin")} token`
+    count: (n, tokens) => `${n} eklenti ve beceri kullanılmıyor · her sohbette ~${short$2(tokens, ",", " bin")} token`
   }
 };
-const weightWords = () => pick(WEIGHT$1);
+const weightWords = () => pick$4(WEIGHT$1);
 const UPDATES = {
   en: {
     lead: "New MODZ versions come from GitHub. Nothing new runs on your computer until you take it.",
@@ -610,6 +621,7 @@ const UPDATES = {
     failed: "Could not change the setting.",
     cardNew: "new version out",
     cardAuto: "automatic · up to date",
+    cardAutoNew: "new version · comes in at the next start",
     cardCurrent: "up to date"
   },
   tr: {
@@ -627,13 +639,14 @@ const UPDATES = {
     failed: "Ayar değiştirilemedi.",
     cardNew: "yeni sürüm var",
     cardAuto: "otomatik · güncel",
+    cardAutoNew: "yeni sürüm · bir sonraki açılışta gelir",
     cardCurrent: "güncel"
   }
 };
-const updateWords = () => pick(UPDATES);
+const updateWords = () => pick$4(UPDATES);
 
 const WAIT_FRESH_MS = 24 * 60 * 60 * 1000;
-const ERROR_MAX = 80;
+const ERROR_MAX$1 = 80;
 const wireName = (name) => name.replace(/[^\w-]/g, "_");
 function linkName(name) {
   const match = /^plugin([:_])(.+?)\1(.+)$/.exec(name);
@@ -643,14 +656,14 @@ function linkName(name) {
   return server === plugin ? String(server) : `${server} (${plugin})`;
 }
 const byName = (a, b) => linkName(a).localeCompare(linkName(b));
-function waitingOf(cache, now) {
+function waitingOf$1(cache, now) {
   if (typeof cache !== "object" || cache === null)
     return [];
   return Object.entries(cache).filter(([, entry]) => now - Number(entry?.timestamp) <= WAIT_FRESH_MS).map(([name]) => name);
 }
 function searchOf(search) {
   const result = search?.result;
-  const failed = (Array.isArray(result?.failed_mcp_servers) ? result.failed_mcp_servers : []).filter((one) => typeof one?.name === "string").map((one) => ({ name: one.name, error: typeof one.error === "string" ? one.error.slice(0, ERROR_MAX) : "" }));
+  const failed = (Array.isArray(result?.failed_mcp_servers) ? result.failed_mcp_servers : []).filter((one) => typeof one?.name === "string").map((one) => ({ name: one.name, error: typeof one.error === "string" ? one.error.slice(0, ERROR_MAX$1) : "" }));
   const pending = (Array.isArray(result?.pending_mcp_servers) ? result.pending_mcp_servers : []).filter((name) => typeof name === "string");
   return { failed, pending };
 }
@@ -660,7 +673,7 @@ function linksOf$1(facts) {
   const connected = [...new Set(facts.servers)].filter((name) => !told.has(wireName(name))).sort(byName);
   for (const name of connected)
     told.add(wireName(name));
-  const waiting = waitingOf(facts.authCache, facts.now).filter((name) => !told.has(wireName(name))).sort(byName);
+  const waiting = waitingOf$1(facts.authCache, facts.now).filter((name) => !told.has(wireName(name))).sort(byName);
   return { connected, waiting, failed: failed.sort((a, b) => byName(a.name, b.name)), pending: pending.sort(byName) };
 }
 const hasLinks = (links) => links.connected.length + links.waiting.length + links.failed.length + links.pending.length > 0;
@@ -786,7 +799,7 @@ function installedCommit(installedText, key) {
   const sha = isRecord$1(first) ? first.gitCommitSha : undefined;
   return typeof sha === "string" ? sha : undefined;
 }
-function headOf(lsRemote) {
+function headOf$3(lsRemote) {
   return /^([0-9a-f]{40})\s+HEAD$/m.exec(lsRemote)?.[1];
 }
 const isNewer = (installed, head) => installed !== undefined && head !== undefined && installed !== head;
@@ -798,6 +811,8 @@ function installedFrom(installedText, market) {
 const updateCommands = (market, mods) => [`claude plugin marketplace update ${market}`, ...mods.map((mod) => `claude plugin update ${mod}@${market}`)].join(" && ");
 function updatesCard(updates, at) {
   const say = updateWords();
+  if (updates.hasNew && updates.isAuto)
+    return { pane: UPDATES_PANE, detail: say.cardAutoNew, tone: "idle", at };
   if (updates.hasNew)
     return { pane: UPDATES_PANE, detail: say.cardNew, tone: "warn", at };
   return { pane: UPDATES_PANE, detail: updates.isAuto ? say.cardAuto : say.cardCurrent, tone: "idle", at };
@@ -805,28 +820,29 @@ function updatesCard(updates, at) {
 
 const GROUPS = ["look", "safety", "meter", "flow", "other"];
 const BOTH = ["desktop", "terminal"];
-const META = {
-  skins: { group: "look", summary: { en: "Themes the transcript; /skin switches it", tr: "Transkripti temalarla çizer; /skin ile değişir" } },
-  filetree: { group: "look", summary: { en: "Files Claude touches and their git status", tr: "Claude'un dokunduğu dosyalar ve git durumu" } },
-  "replay-theater": { group: "look", upstream: "anthropics/claude-code-playground", summary: { en: "Replays the last turn's edits step by step", tr: "Son turun düzenlemelerini adım adım oynatır" } },
+const META$2 = {
+  skins: { group: "look", summary: { en: "Changes the chat's look; /skin switches it", tr: "Sohbetin görünümünü değiştirir; /skin ile seçilir" } },
+  filetree: { group: "look", summary: { en: "Files Claude touches and what changed in them", tr: "Claude'un dokunduğu dosyalar ve değişiklikleri" } },
+  "replay-theater": { group: "look", upstream: "anthropics/claude-code-playground", summary: { en: "Replays the last turn's edits step by step", tr: "Son turun değişikliklerini adım adım oynatır" } },
   wrapped: { group: "look", summary: { en: "Your year with Claude Code: a card and a video", tr: "Claude Code ile yılın: kart ve video" } },
   "terminal-browser": { group: "look", surfaces: ["terminal"], summary: { en: "A browser that runs in the terminal", tr: "Terminalde çalışan tarayıcı" } },
   modz: { group: "look", summary: { en: "This pane: the hub and a catalog of every mod", tr: "Bu panel: ana sayfa ve tüm modların kataloğu" } },
   "blast-radius": { group: "safety", upstream: "anthropics/claude-code-playground", summary: { en: "Holds risky commands, shows what they'd delete", tr: "Riskli komutları tutar, neyi sileceğini gösterir" } },
-  "secret-guard": { group: "safety", summary: { en: "Catches keys before they reach disk or git", tr: "Anahtarları diske ya da git'e düşmeden yakalar" } },
-  checkpoint: { group: "safety", summary: { en: "A quiet git snapshot before every turn", tr: "Her turdan önce sessiz git anlık görüntüsü" } },
+  "secret-guard": { group: "safety", summary: { en: "Catches secret keys before they reach disk", tr: "Gizli anahtarları diske düşmeden yakalar" } },
+  checkpoint: { group: "safety", summary: { en: "A quiet restore point before every turn", tr: "Her turdan önce sessizce bir geri dönüş noktası" } },
   "session-budget": { group: "safety", summary: { en: "Session budget: warns at 80%, asks at 100%", tr: "Oturum bütçesi: %80'de uyarır, %100'de sorar" } },
-  "cache-tax": { group: "safety", upstream: "karanb192/cache-tax", summary: { en: "Keeps the cache warm on breaks, shows the cost", tr: "Molada önbelleği sıcak tutar, bedeli gösterir" } },
-  "hud-pro": { group: "meter", summary: { en: "One line: 5h, 7d, context and cost", tr: "Tek satır: 5 saat, 7 gün, bağlam ve maliyet" } },
-  "effort-router": { group: "meter", summary: { en: "Each turn's effort; can lower it for light asks", tr: "Her turun eforu; hafif işte düşürebilir" } },
-  handoff: { group: "flow", summary: { en: "A handoff note before the context fills", tr: "Bağlam dolmadan bir devir notu" } },
-  "test-badge": { group: "meter", summary: { en: "Runs tests and lint when source changes", tr: "Kaynak değişince test ve lint çalıştırır" } },
-  "pr-card": { group: "meter", summary: { en: "A PR card with CI, review and merge state", tr: "CI, inceleme ve birleştirme durumlu PR kartı" } },
-  "savvy-progress": { group: "meter", summary: { en: "Task band and Agents pane: progress, cost", tr: "Görev bandı ve Ajanlar paneli: ilerleme, maliyet" } },
+  "cache-tax": { group: "safety", upstream: "karanb192/cache-tax", summary: { en: "Keeps the chat ready on breaks, shows the cost", tr: "Molada sohbeti hazır tutar, bedelini gösterir" } },
+  "hud-pro": { group: "meter", summary: { en: "One line: usage allowance, chat memory, cost", tr: "Tek satır: kullanım hakkı, hafıza, maliyet" } },
+  "effort-router": { group: "meter", summary: { en: "Each turn's thinking level; lower for light asks", tr: "Her turun düşünme düzeyi; hafif işte düşürür" } },
+  handoff: { group: "flow", summary: { en: "A note for the next chat before memory fills", tr: "Sohbetin hafızası dolmadan sonraki sohbete not" } },
+  "test-badge": { group: "meter", summary: { en: "Runs tests and style checks when code changes", tr: "Kod değişince testleri ve yazım denetimini koşar" } },
+  "pr-card": { group: "meter", summary: { en: "Change request card: checks, review, merge", tr: "Değişiklik isteği kartı: kontroller, inceleme" } },
+  "savvy-progress": { group: "meter", summary: { en: "Task strip and Agents pane: progress, cost", tr: "Görev şeridi ve Ajanlar paneli: ilerleme, maliyet" } },
   "savvy-flow": { group: "flow", summary: { en: "A planning model and five tiers of worker agents", tr: "Planlayan model ve beş katmanlı işçi ajan akışı" } },
-  projects: { group: "flow", summary: { en: "Every project: percent, plans, tokens, agents", tr: "Tüm projeler: yüzde, plan, token, ajan" } },
+  projects: { group: "flow", summary: { en: "Every project: percent, plans, usage, agents", tr: "Tüm projeler: yüzde, plan, kullanım, ajan" } },
   "plan-steps": { group: "flow", summary: { en: "The plan's steps and where the work is", tr: "Planın adımları ve işin nerede olduğu" } },
   "reflect-mod": { group: "flow", summary: { en: "Turns your corrections into CLAUDE.md rules", tr: "Düzeltmelerini CLAUDE.md kuralına çevirir" } },
+  "refusal-card": { group: "flow", summary: { en: "Report a false safeguards flag in one press", tr: "Yanlış güvenlik uyarısını tek basışta bildir" } },
   "done-ping": { group: "flow", summary: { en: "A ping when a long turn ends or Claude waits", tr: "Uzun tur bitince ya da Claude beklerken bildirim" } }
 };
 const GITHUB = /github\.com\/([\w.-]+)(?:\/([\w.-]+))?/;
@@ -858,14 +874,14 @@ function installedMarketRoot(install, knownText) {
     known = undefined;
   }
   const entry = isRecord(known) ? known[install.market] : undefined;
-  const location = isRecord(entry) ? text(entry.installLocation) : undefined;
+  const location = isRecord(entry) ? text$2(entry.installLocation) : undefined;
   return (location ?? `${install.pluginsDir}/marketplaces/${install.market}`).replaceAll("\\", "/").replace(/\/+$/, "");
 }
 const SAFE_NAME = /^[\w.-]+$/;
 function isRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-function text(value) {
+function text$2(value) {
   return typeof value === "string" && value !== "" ? value : undefined;
 }
 async function readJson(read, path) {
@@ -877,16 +893,16 @@ async function readJson(read, path) {
   }
 }
 function upstreamOf(name, manifest) {
-  return githubName(manifest?.repository) ?? githubName(manifest?.homepage) ?? META[name]?.upstream ?? githubName(manifest?.author?.url);
+  return githubName(manifest?.repository) ?? githubName(manifest?.homepage) ?? META$2[name]?.upstream ?? githubName(manifest?.author?.url);
 }
 function infoOf(facts) {
   const { name, entry, manifest, problem } = facts;
-  const meta = META[name];
-  const summary = meta?.summary === undefined ? undefined : pick(meta.summary);
+  const meta = META$2[name];
+  const summary = meta?.summary === undefined ? undefined : pick$4(meta.summary);
   return {
     name,
-    version: text(manifest?.version) ?? text(entry.version) ?? null,
-    description: problem ?? summary ?? text(manifest?.description) ?? text(entry.description) ?? facts.note ?? (manifest ? "" : catalogWords().unreadable),
+    version: text$2(manifest?.version) ?? text$2(entry.version) ?? null,
+    description: problem ?? summary ?? text$2(manifest?.description) ?? text$2(entry.description) ?? facts.note ?? (manifest ? "" : catalogWords().unreadable),
     group: meta?.group ?? "other",
     surfaces: meta?.surfaces ?? BOTH,
     upstream: upstreamOf(name, manifest),
@@ -904,7 +920,7 @@ async function enabledOf(spec) {
   return isLinked ? true : null;
 }
 function remoteNote(source) {
-  const repo = isRecord(source) ? text(source.repo) ?? githubName(source.url) ?? undefined : undefined;
+  const repo = isRecord(source) ? text$2(source.repo) ?? githubName(source.url) ?? undefined : undefined;
   const remote = catalogWords().remote;
   return repo === undefined ? remote : `${remote} (${repo})`;
 }
@@ -920,7 +936,7 @@ async function entryInfo(spec) {
   const { index, options, enabled } = spec;
   const hasLink = options.hasLink ?? (async () => false);
   const entry = isRecord(spec.entry) ? spec.entry : {};
-  const name = text(entry.name);
+  const name = text$2(entry.name);
   const invalid = catalogWords().invalid;
   if (name === undefined)
     return infoOf({ name: catalogWords().entry(index + 1), entry, manifest: undefined, isEnabled: null, problem: invalid });
@@ -934,14 +950,14 @@ async function entryInfo(spec) {
 }
 async function loadCatalog(options) {
   const market = await readJson(options.read, `${options.root}/.claude-plugin/marketplace.json`);
-  const name = text(market?.name) ?? "modz";
+  const name = text$2(market?.name) ?? "modz";
   const plugins = market?.plugins;
   const entries = Array.isArray(plugins) ? plugins : [];
   const enabled = Object.fromEntries(Object.entries(options.enabledPlugins ?? {}).filter(([key]) => key.endsWith(`@${name}`)).map(([key, value]) => [key.slice(0, -name.length - 1), value]));
   const mods = await Promise.all(entries.map((entry, index) => entryInfo({ entry, index, options, enabled })));
   return { name, mods };
 }
-function headline(mods) {
+function headline$1(mods) {
   const words = catalogWords();
   const known = mods.filter((mod) => mod.isEnabled !== null);
   const total = words.mods(mods.length);
@@ -967,7 +983,7 @@ async function enabledPlugins(disk) {
     return {};
   }
 }
-async function homeOf(disk) {
+async function homeOf$1(disk) {
   const home = await disk.env.home().catch(() => {
     return;
   }) || await disk.env.userProfile().catch(() => {
@@ -976,7 +992,7 @@ async function homeOf(disk) {
   return home ? home.replaceAll("\\", "/").replace(/\/+$/, "") : undefined;
 }
 async function skillLinks(disk) {
-  const home = await homeOf(disk);
+  const home = await homeOf$1(disk);
   const cwd = await disk.cwd().catch(() => {
     return;
   });
@@ -1019,7 +1035,7 @@ async function keepUpdated(disk) {
   const install = installOf(disk.root);
   if (install === undefined)
     return;
-  const home = await homeOf(disk);
+  const home = await homeOf$1(disk);
   const configDir = await disk.env.configDir() ?? (home === undefined ? undefined : `${home}/.claude`);
   if (configDir === undefined)
     return;
@@ -1035,7 +1051,7 @@ async function keepUpdated(disk) {
   disk.log(`modz: auto-update turned on for the ${install.market} marketplace`);
 }
 async function settingsPathOf(disk) {
-  const home = await homeOf(disk);
+  const home = await homeOf$1(disk);
   const configDir = await disk.env.configDir() ?? (home === undefined ? undefined : `${home}/.claude`);
   return configDir === undefined ? undefined : `${configDir}/settings.json`;
 }
@@ -1052,7 +1068,7 @@ async function updatesOf(disk, ask) {
   const known = { isInstalled: true, isAuto, mods: installedFrom(installedText, install.market), market: install.market };
   if (ask.run === undefined || url === undefined || installed === undefined)
     return { ...known, hasNew: ask.hadNew };
-  return { ...known, hasNew: isNewer(installed, headOf((await ask.run(["git", "ls-remote", url, "HEAD"])).stdout)) };
+  return { ...known, hasNew: isNewer(installed, headOf$3((await ask.run(["git", "ls-remote", url, "HEAD"])).stdout)) };
 }
 async function setAutoUpdate(disk, isOn) {
   const install = installOf(disk.root);
@@ -1086,28 +1102,27 @@ function stableDrawings() {
   };
 }
 
-const TITLE$1 = "modz";
-const STAGE$1 = { plugin: "modz", key: "stage" };
+const TITLE$3 = "modz";
+const titleOf$1 = (pane) => pane === null || pane === HUB_PANE ? TITLE$3 : `${TITLE$3} · ${paneWords(pane).title}`;
+const STAGE$3 = { plugin: "modz", key: "stage" };
 const hubDrawings = stableDrawings();
 const catalogDrawings = stableDrawings();
 const hubKept = { isHeld: false };
 const closeQuietly = ($, id) => $.ui.close({ id }).catch((cause) => $.ui.log(`modz: ${id} could not be closed: ${String(cause)}`, { to: "debug" }));
 async function show($, pane, isFocused = true) {
-  const title = pane === HUB_PANE ? TITLE$1 : paneWords(pane).title;
   hubKept.isHeld = true;
   if (pane === HUB_PANE)
     hubDrawings.reset();
   if (pane === MODS_PANE)
     catalogDrawings.reset();
-  await $.ui.open(isFocused ? { id: pane, title, focus: true } : { id: pane, title });
-  await $.state.set(STAGE$1, { pane, at: Date.now() });
-  for (const other of [HUB_PANE, MODS_PANE])
-    if (other !== pane)
-      await closeQuietly($, other);
+  const staged = paneOf((await $.state.get(STAGE$3)).value);
+  if (staged !== pane && !(pane === HUB_PANE && staged === null))
+    await $.state.set(STAGE$3, { pane, at: Date.now() });
+  await $.ui.open(isFocused ? { id: HUB_PANE, title: titleOf$1(pane), focus: true } : { id: HUB_PANE, title: titleOf$1(pane) });
   const up = new Set((await $.ui.panes().catch(() => [])).map((each) => each.id));
-  for (const side of SIDE_PANES)
-    if (side !== pane && up.has(side))
-      await closeQuietly($, side);
+  for (const own of [MODS_PANE, ...SIDE_PANES])
+    if (up.has(own))
+      await closeQuietly($, own);
 }
 const openHub = ($) => show($, HUB_PANE);
 async function copy($, text, press) {
@@ -1120,19 +1135,25 @@ async function copy($, text, press) {
   }
 }
 
-const HOME_LABEL = "← modz";
-function HomeButton(ui, onPress) {
-  const { Box, Button } = ui;
+const HOME_LABEL = "‹ modz";
+function HomeButton(ui, onPress, title) {
+  const { Box, Button, Text } = ui;
   return h(Box, {
     key: "modz-home-row",
-    flexDirection: "row"
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1
   }, h(Button, {
     key: "modz-home",
     label: HOME_LABEL,
     plain: true,
     dimColor: true,
     onPress
-  }));
+  }), title === undefined || title === "" ? null : h(Text, {
+    key: "modz-page-title",
+    weight: "semibold"
+  }, title));
 }
 function withHome(ui, tree, onHome) {
   if (onHome === null)
@@ -1193,8 +1214,7 @@ function group(ui, look, lines) {
   }, `${look.title} · ${lines.length}`), look.note === undefined ? null : h(Text, {
     dimColor: true
   }, look.note), lines.map((line) => h(Text, {
-    key: `${look.key}-${line}`,
-    wrap: "truncate"
+    key: `${look.key}-${line}`
   }, line)));
 }
 function linksBody(ui, links) {
@@ -1323,11 +1343,16 @@ function updatesBody(ui, view, updates) {
       rowGap: 1
     }, h(Text, null, updates.isAuto ? say.autoOn : say.autoOff), h(Box, {
       flexDirection: "row"
-    }, h(Button, {
-      key: "updates-auto",
-      label: updates.isAuto ? say.turnOff : say.turnOn,
-      variant: updates.isAuto ? "secondary" : "primary",
-      onPress: () => view.onAuto(!updates.isAuto)
+    }, updates.isAuto ? h(Button, {
+      key: "updates-auto-off",
+      label: say.turnOff,
+      variant: "secondary",
+      onPress: () => view.onAuto(false)
+    }) : h(Button, {
+      key: "updates-auto-on",
+      label: say.turnOn,
+      variant: "primary",
+      onPress: () => view.onAuto(true)
     })), view.isFailed ? h(Text, {
       color: "error"
     }, say.failed) : null),
@@ -1345,9 +1370,7 @@ function updatesBody(ui, view, updates) {
       label: say.copy,
       variant: "secondary",
       onPress: (press) => view.onCopy(commands, press)
-    }), h(Text, {
-      wrap: "truncate"
-    }, commands))) : null
+    }), h(Text, null, commands))) : null
   ].filter((one) => one !== null);
 }
 function updatesTree(ui, view) {
@@ -1456,7 +1479,7 @@ async function refreshUpdates($, isAsking) {
     return;
   await update($, updatesAtom$1, () => updates);
   await keepCard($, updatesCard(updates, await $.clock.now().catch(() => Date.now())));
-  if (updates.hasNew && kept?.hasNew !== true)
+  if (updates.hasNew && !updates.isAuto && kept?.hasNew !== true)
     $.ui.toast(hubWords().updateToast, { timeoutMs: TOAST_MS });
 }
 async function setAuto($, isOn) {
@@ -1475,7 +1498,7 @@ function refreshSide($, pane) {
     refreshUpdates($, false).catch(log($, "reading the updates"));
 }
 async function fill$1($) {
-  setLang(await $.env.get("MODZ_LANG").catch(() => {
+  setLang$6(await $.env.get("MODZ_LANG").catch(() => {
     return;
   }));
   await refreshLinks($, false);
@@ -1490,31 +1513,44 @@ function fillSideRows($) {
   filledAt = now;
   fill$1($).catch(log($, "filling the side rows"));
 }
+async function linksPage($, e) {
+  const onHome = () => void openHub($).catch(log($, "opening the hub"));
+  const onCheck = () => void refreshLinks($, true).catch(log($, "reading the connections"));
+  return pinned(e, linksTree($.ui.resolve(e), { links: await read($, linksAtom), onHome, onCheck }));
+}
+async function weightPage($, e) {
+  const onHome = () => void openHub($).catch(log($, "opening the hub"));
+  return pinned(e, weightTree($.ui.resolve(e), { weights: await read($, weightsAtom), now: await $.clock.now().catch(() => Date.now()), onHome, onCopy: (text, press) => copy($, text, press) }));
+}
+async function updatesPage($, e) {
+  const onHome = () => void openHub($).catch(log($, "opening the hub"));
+  const onCheck = () => void refreshUpdates($, true).catch(log($, "reading the updates"));
+  const onAuto = (isOn) => void setAuto($, isOn).catch(log($, "setting auto-update"));
+  const view = { updates: await read($, updatesAtom$1), isFailed: isAutoFailed, onHome, onCheck, onAuto, onCopy: (text, press) => copy($, text, press) };
+  return pinned(e, updatesTree($.ui.resolve(e), view));
+}
+async function sidePage($, e, page) {
+  if (page === LINKS_PANE)
+    return linksPage($, e);
+  if (page === WEIGHT_PANE)
+    return weightPage($, e);
+  if (page === UPDATES_PANE)
+    return updatesPage($, e);
+  return null;
+}
 function wireUpkeep(on) {
-  on("ui.render", { component: "Pane", requestId: LINKS_PANE }, async ($, e) => {
-    const onHome = () => void openHub($).catch(log($, "opening the hub"));
-    const onCheck = () => void refreshLinks($, true).catch(log($, "reading the connections"));
-    return pinned(e, linksTree($.ui.resolve(e), { links: await read($, linksAtom), onHome, onCheck }));
-  });
-  on("ui.render", { component: "Pane", requestId: WEIGHT_PANE }, async ($, e) => {
-    const onHome = () => void openHub($).catch(log($, "opening the hub"));
-    return pinned(e, weightTree($.ui.resolve(e), { weights: await read($, weightsAtom), now: await $.clock.now().catch(() => Date.now()), onHome, onCopy: (text, press) => copy($, text, press) }));
-  });
-  on("ui.render", { component: "Pane", requestId: UPDATES_PANE }, async ($, e) => {
-    const onHome = () => void openHub($).catch(log($, "opening the hub"));
-    const onCheck = () => void refreshUpdates($, true).catch(log($, "reading the updates"));
-    const onAuto = (isOn) => void setAuto($, isOn).catch(log($, "setting auto-update"));
-    const view = { updates: await read($, updatesAtom$1), isFailed: isAutoFailed, onHome, onCheck, onAuto, onCopy: (text, press) => copy($, text, press) };
-    return pinned(e, updatesTree($.ui.resolve(e), view));
-  });
+  on("ui.render", { component: "Pane", requestId: LINKS_PANE }, ($, e) => linksPage($, e));
+  on("ui.render", { component: "Pane", requestId: WEIGHT_PANE }, ($, e) => weightPage($, e));
+  on("ui.render", { component: "Pane", requestId: UPDATES_PANE }, ($, e) => updatesPage($, e));
 }
 
 const cardsAtom$1 = atom({ plugin: "modz", key: "cards" }, {});
+const beatAtom$1 = atom({ plugin: "modz", key: "beat" }, 0);
 const BEAT_MS = 1e4;
 let beat = null;
 async function redrawShown($) {
   if ((await $.ui.panes()).some((pane) => pane.id === HUB_PANE && pane.isShown))
-    $.ui.invalidate("ui.render");
+    await update($, beatAtom$1, (n) => n + 1);
 }
 function keepBeat($, cards) {
   if (!hasRunningClock(cards)) {
@@ -1527,7 +1563,7 @@ function keepBeat($, cards) {
 function wireCards(on) {
   on("state.set", { key: "hub" }, async ($, e, next) => {
     const done = await next(e);
-    const card = cardOf(e.value);
+    const card = cardOf$4(e.value);
     const from = e.plugin;
     if (card === null || from === "modz")
       return done;
@@ -1539,8 +1575,7 @@ function wireCards(on) {
   }).catch(($, e, next) => next(e));
 }
 
-const TOGGLE_KEY = "modz-toggle";
-const TOGGLE_LABEL = "modz";
+const PANEL_KEY = "modz-panel";
 const JOINT = " & ";
 const HUB_PANES = new Set([HUB_PANE, MODS_PANE, HOLD_PANE, ...SIDE_PANES]);
 function footerTree(ui, view) {
@@ -1553,8 +1588,8 @@ function footerTree(ui, view) {
     alignItems: "center",
     gap: 1
   }, ...labels, h(Button, {
-    key: TOGGLE_KEY,
-    label: TOGGLE_LABEL,
+    key: PANEL_KEY,
+    label: hubWords().panel,
     plain: true,
     dimColor: true,
     onPress: view.onPress
@@ -1565,7 +1600,7 @@ const isHubShown = (panes) => panes.some((pane) => pane.isShown && HUB_PANES.has
 const PROBE_MODEL = "haiku";
 const PROBE_TIMEOUT_MS = 20000;
 const PROBE_MAX_TOKENS = 8;
-const EN = {
+const EN$7 = {
   title: "MODZ check: what Claude Code answers in this chat",
   version: "Claude Code version",
   surfaces: "Where this chat draws",
@@ -1579,8 +1614,8 @@ const EN = {
   allOk: "Everything answered. If a panel is still empty, send this text to the mod author.",
   someFailed: "The lines marked ✗ are why a panel shows 0 or stays quiet. Send this text to the mod author."
 };
-const WORDS$3 = {
-  en: EN,
+const WORDS$7 = {
+  en: EN$7,
   tr: {
     title: "MODZ sınaması: Claude Code bu sohbette neye cevap veriyor",
     version: "Claude Code sürümü",
@@ -1596,10 +1631,10 @@ const WORDS$3 = {
     someFailed: "✗ işaretli satırlar bir panelin 0 göstermesinin ya da susmasının nedeni. Bu metni modun yazarına gönder."
   }
 };
-const line = (label, probe) => `${probe.isOk ? "✓" : "✗"} ${label}: ${probe.said}`;
+const line$2 = (label, probe) => `${probe.isOk ? "✓" : "✗"} ${label}: ${probe.said}`;
 function checkText(facts) {
-  const w = pick(WORDS$3);
-  const probes = [line(w.version, facts.version), line(w.surfaces, facts.surfaces), line(w.cost, facts.cost), line(w.model, facts.model)];
+  const w = pick$4(WORDS$7);
+  const probes = [line$2(w.version, facts.version), line$2(w.surfaces, facts.surfaces), line$2(w.cost, facts.cost), line$2(w.model, facts.model)];
   const isAllOk = [facts.version, facts.surfaces, facts.cost, facts.model].every((probe) => probe.isOk);
   return [w.title, "", ...probes, `  ${w.system}: ${facts.system}`, `  ${w.mods}: ${facts.mods.join(", ") || w.none}`, "", isAllOk ? w.allOk : w.someFailed].join(`
 `);
@@ -1612,7 +1647,7 @@ async function modelProbe($) {
   return { isOk: false, said: reply.reason === "api-error" ? `${reply.reason} ${reply.status ?? ""} ${reply.error ?? ""}`.trim() : reply.reason };
 }
 async function checkFacts($, mods) {
-  const w = pick(WORDS$3);
+  const w = pick$4(WORDS$7);
   const [version, surfaces, cost, model, os] = await Promise.all([
     $.session.version().then((v) => ({ isOk: true, said: v.version }), failed),
     $.session.surfaces().then((list) => list.length > 0 ? { isOk: true, said: list.join(", ") } : { isOk: false, said: w.noSurface }, failed),
@@ -1639,6 +1674,10 @@ function installsOf(market) {
   return market.mods.filter((mod) => mod.isEnabled === null && mod.isHealthy).sort((a, b) => coreRank(a) - coreRank(b)).map((mod) => ({ mod: mod.name, summary: mod.description, command: `/plugin install ${mod.name}@${market.name}` }));
 }
 const commandsLine = (guide) => guide.commands.map((command) => `/${command.name}`).join(" · ");
+function guideLine(guide) {
+  const options = guide.options.length === 0 ? "" : catalogWords().options(guide.options.join(", "));
+  return [commandsLine(guide), options].filter(Boolean).join(" · ");
+}
 function guideLines(guide) {
   const commands = guide.commands.map((command) => `  /${command.name}: ${command.description}`);
   const options = guide.options.length === 0 ? [] : [`  ${catalogWords().options(guide.options.join(", "))}`];
@@ -1652,6 +1691,11311 @@ function helpText(market, commands) {
   const rest = installs.length === 0 ? [] : ["", words.helpInstall, ...installs.map((install) => `  ${install.command}`)];
   return [words.helpTitle, words.helpHub, "", ...body, ...rest].join(`
 `);
+}
+
+const LETTERS = {
+  M: ["X...X", "XX.XX", "X.X.X", "X.X.X", "X...X", "X...X", "X...X"],
+  O: [".XXX.", "X...X", "X...X", "X...X", "X...X", "X...X", ".XXX."],
+  D: ["XXXX.", "X...X", "X...X", "X...X", "X...X", "X...X", "XXXX."],
+  Z: ["XXXXX", "....X", "...X.", "..X..", ".X...", "X....", "XXXXX"],
+  m: [".....", ".....", "XX.X.", "X.X.X", "X.X.X", "X.X.X", "X.X.X"],
+  o: [".....", ".....", ".XXX.", "X...X", "X...X", "X...X", ".XXX."],
+  d: ["....X", "....X", ".XXXX", "X...X", "X...X", "X...X", ".XXXX"],
+  z: [".....", ".....", "XXXXX", "...X.", "..X..", ".X...", "XXXXX"]
+};
+const PIXEL_GLYPHS = {
+  sparkle: ["X.....X", "X.X.X.X", ".XXXXX.", "XXXXXXX", ".X.X.X."],
+  folder: ["XXX....", "XXXXXXX", "X.....X", "X.....X", "XXXXXXX"],
+  list: ["X.XXXXX", ".......", "X.XXXXX", ".......", "X.XXX.."],
+  bell: ["X.....X", ".X...X.", "..X.X..", "...X...", "...X...", "..XXX.."],
+  check: [".....XX", "....XX.", "XX.XX..", ".XXX...", "..X...."],
+  bookmark: ["XXXXX", "XXXXX", "XXXXX", "XX.XX", "X...X"],
+  rewind: ["..X..X", ".XX.XX", "XXXXXX", ".XX.XX", "..X..X"],
+  gauge: ["....X..", "..X.X..", "..X.X.X", "X.X.X.X", "X.X.X.X"],
+  bolt: ["...XX", "..XX.", ".XXXX", "..XX.", ".XX.."],
+  flag: ["...X...", "....X..", "XXXXXX.", "....X..", "...X..."],
+  eye: ["..XXX..", ".X...X.", "X..X..X", ".X...X.", "..XXX.."],
+  cube: ["XX.XX", "XX.XX", ".....", "XX.XX", "XX.XX"],
+  layers: ["..XXXXX", ".......", ".XXXXX.", ".......", "XXXXX.."],
+  star: ["...X...", "...X...", "XXXXXXX", "..XXX..", ".XX.XX."],
+  search: [".XXX...", "X...X..", "X...X..", "X...X..", ".XXXX..", "....XX.", ".....XX"],
+  pencil: [".....XX", "....XXX", "...XXX.", "..XXX..", ".XXX...", "XX.....", "X......"],
+  terminal: ["X......", ".X.....", "..X....", ".X.....", "X..XXXX"],
+  shield: ["XXXXXXX", "XXXXX.X", "X.XX.XX", "XX..XXX", ".XXXXX.", "..XXX..", "...X..."],
+  branch: ["X....X.", "X....X.", "X....X.", "X...X..", "XXXX...", "X......", "X......"],
+  trash: ["..XXX..", "XXXXXXX", ".......", ".X.X.X.", ".X.X.X.", ".X.X.X.", ".XXXXX."],
+  globe: ["..XXX..", ".X.X.X.", "X..X..X", "XXXXXXX", "X..X..X", ".X.X.X.", "..XXX.."],
+  clock: ["..XXX..", ".X...X.", "X..X..X", "X..XX.X", "X.....X", ".X...X.", "..XXX.."],
+  plug: [".X.X.", ".X.X.", "XXXXX", "XXXXX", ".XXX.", "..X..", "..X.."]
+};
+const FALLBACK = PIXEL_GLYPHS.cube;
+const ROUND = 0.22;
+const num = (value) => String(Math.round(value * 100) / 100);
+function rectsOf(grid, o, mark, index) {
+  return grid.flatMap((row, r) => [...row].map((c, col) => c === mark ? `<rect x="${num(o.x + col * o.pitch)}" y="${num(o.y + r * o.pitch)}" width="${o.cell}" height="${o.cell}" rx="${num(o.cell * ROUND)}"${o.cellAttrs?.({ row: r, col, index, isTone: mark === "o" }) ?? ""}/>` : "")).join("");
+}
+function cells(grid, o, index = 0) {
+  const main = `<g class="${o.className}">${rectsOf(grid, o, "X", index)}</g>`;
+  const tone = o.toneClass === undefined ? "" : rectsOf(grid, o, "o", index);
+  return tone === "" ? main : `<g class="${o.toneClass}">${tone}</g>${main}`;
+}
+function pixelGrid(grid, o) {
+  const size = sizeOf(grid, o.pitch, o.cell);
+  return cells(grid, { ...o, x: o.x + (o.box - size.width) / 2, y: o.y + (o.box - size.height) / 2 });
+}
+const sizeOf = (grid, pitch, cell) => ({
+  width: Math.max(...grid.map((row) => row.length)) * pitch - (pitch - cell),
+  height: grid.length * pitch - (pitch - cell)
+});
+function pixelGlyph(name, o) {
+  return pixelGrid(PIXEL_GLYPHS[name] ?? FALLBACK, o);
+}
+function pixelWord(word, o) {
+  let x = o.x;
+  const parts = [...word].map((letter, index) => {
+    const grid = LETTERS[letter] ?? LETTERS[letter.toUpperCase()] ?? LETTERS.M;
+    const svg = cells(grid, { ...o, x }, index);
+    x += sizeOf(grid, o.pitch, o.cell).width + o.gap;
+    return svg;
+  });
+  return { svg: parts.join(""), width: Math.max(0, x - o.gap - o.x) };
+}
+
+const HEX_RADIX$6 = 16;
+const alphaOf$6 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$6)).join(",")},${alpha})`;
+const ROLE_FG$3 = {
+  read: ["#7FB6E8", "#2464A0"],
+  edit: ["#E58A5F", "#A94A26"],
+  run: ["#B19CF3", "#6243C4"],
+  search: ["#5CC8C2", "#12757A"],
+  ok: ["#6FC593", "#1F6E43"],
+  warn: ["#E9B949", "#8A6000"],
+  danger: ["#F2727F", "#C0263A"],
+  plan: ["#E07BC0", "#A8337F"]
+};
+function paletteOf$4(isLight, inks) {
+  const n = Object.fromEntries(Object.entries(inks.alphas).map(([key, alpha]) => [key, `rgba(${inks.base},${alpha})`]));
+  const roles = Object.fromEntries(Object.entries(ROLE_FG$3).map(([name, pair]) => {
+    const fg = pair[isLight ? 1 : 0];
+    return [name, { fg, tint: alphaOf$6(fg, inks.tint), line: alphaOf$6(fg, inks.line) }];
+  }));
+  return { ...n, roles };
+}
+const DARK$5 = paletteOf$4(false, {
+  base: "255,255,255",
+  tint: 0.16,
+  line: 0.36,
+  alphas: { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, strong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52 }
+});
+const LIGHT$5 = paletteOf$4(true, {
+  base: "0,0,0",
+  tint: 0.1,
+  line: 0.32,
+  alphas: { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, strong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52 }
+});
+const ROLE_NAMES$2 = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
+const FONT$4 = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif`;
+const MONO$4 = `ui-monospace, 'SF Mono', Menlo, monospace`;
+function varsOf$2(palette) {
+  const base = ["sheet", "card", "inset", "line", "strong", "track", "hi", "mid", "lo"];
+  const neutral = base.map((key) => `--${key}:${palette[key]}`);
+  const roles = ROLE_NAMES$2.flatMap((name) => {
+    const role = palette.roles[name];
+    return [`--${name}:${role.fg}`, `--${name}-t:${role.tint}`, `--${name}-l:${role.line}`];
+  });
+  return [...neutral, ...roles].join(";");
+}
+function roleClasses() {
+  return ROLE_NAMES$2.map((name) => `.fg-${name}{fill:var(--${name})}.bg-${name}{fill:var(--${name}-t)}.st-${name}{stroke:var(--${name})}.ln-${name}{stroke:var(--${name}-l)}`).join("");
+}
+const TYPE_CSS = [
+  `text{font-family:${FONT$4}}`,
+  `.num{font-family:${MONO$4};font-variant-numeric:tabular-nums}`,
+  ".hi{fill:var(--hi)}.mid{fill:var(--mid)}.lo{fill:var(--lo)}",
+  ".eb{font-size:10.5px;font-weight:700;letter-spacing:.1em}",
+  ".hl{font-size:17px;font-weight:620}.ti{font-size:13px;font-weight:600}",
+  ".lb{font-size:12px;font-weight:500}.mi{font-size:10.5px;font-weight:500}.dp{font-size:24px;font-weight:650}",
+  ".card{fill:var(--card)}.inset{fill:var(--inset)}.track{fill:var(--track)}.line{stroke:var(--line)}.strong{stroke:var(--strong)}",
+  ".f-line{fill:var(--line)}.f-strong{fill:var(--strong)}.f-mid{fill:var(--mid)}"
+].join("");
+const MOTION_CSS$1 = ".breathe{animation:breathe 1.8s ease-in-out infinite}@keyframes breathe{50%{opacity:.45}}";
+const REDUCED$2 = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+function styleOf$1() {
+  const dark = varsOf$2(DARK$5);
+  return `<style>svg{${varsOf$2(LIGHT$5)}}svg.t-dark{${dark}}@media (prefers-color-scheme: dark){svg.t-auto{${dark}}}${TYPE_CSS}${roleClasses()}${MOTION_CSS$1}${REDUCED$2}</style>`;
+}
+const SCHEME$2 = { light: "light", dark: "dark", auto: "light dark" };
+function svgDoc$5(doc) {
+  const width = Math.round(doc.width);
+  const scheme = `:root{color-scheme:${SCHEME$2[doc.theme]}}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="t-${doc.theme}" width="${width}" height="${doc.height}" viewBox="0 0 ${width} ${doc.height}">${styleOf$1()}<style>${scheme}${doc.css ?? ""}</style>${doc.body}</svg>`;
+}
+function themeOf(value) {
+  const name = String(value ?? "").toLowerCase();
+  if (name.includes("light"))
+    return "light";
+  return name.includes("dark") ? "dark" : "auto";
+}
+
+const MARK$3 = { cell: 2, pitch: 2.4, gap: 4 };
+const MARK_ROWS = 7;
+const MARK_PAD = 2;
+const ICON$3 = { box: 16, cell: 2, pitch: 2.5 };
+const ICON_PAD = 2;
+const ICON_PX = ICON$3.box + ICON_PAD * 2;
+const NAME_PX$1 = 28;
+function hubMarkSvg(theme) {
+  const height = Math.round(MARK_ROWS * MARK$3.pitch + MARK_PAD * 2);
+  const mark = pixelWord("modz", { x: MARK_PAD, y: MARK_PAD, ...MARK$3, className: "fg-edit" });
+  const width = Math.ceil(mark.width + MARK_PAD * 2);
+  return { source: svgDoc$5({ width, height, theme, body: mark.svg }), alt: "modz", width, height };
+}
+const ALARM = { warn: "warn", bad: "danger" };
+function glyphInk(role, card) {
+  const hasNews = card !== null && (card.detail !== "" || card.live !== undefined);
+  const alarm = hasNews ? ALARM[card.tone] : undefined;
+  return { ink: alarm ?? role, isLive: alarm === undefined && hasNews && card.tone === "live" };
+}
+const TILE$1 = { radius: 4, opacity: 0.16 };
+function hubIconSvg(spec) {
+  const { ink, isLive } = glyphInk(spec.role, spec.card);
+  const top = (NAME_PX$1 - ICON$3.box) / 2;
+  const tile = `<rect x="${ICON_PAD}" y="${top}" width="${ICON$3.box}" height="${ICON$3.box}" rx="${TILE$1.radius}" class="fg-${ink}" opacity="${TILE$1.opacity}"/>`;
+  const body = tile + pixelGlyph(spec.icon, { x: ICON_PAD, y: top, ...ICON$3, className: isLive ? `fg-${ink} breathe` : `fg-${ink}` });
+  return { source: svgDoc$5({ width: ICON_PX, height: NAME_PX$1, theme: spec.theme, body }), alt: "", width: ICON_PX, height: NAME_PX$1 };
+}
+
+const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
+const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
+const WIDTH$3 = /\swidth="([\d.]+)"/;
+const CLASS = /\sclass="([^"]*)"/;
+const STYLE = /\sstyle="([^"]*)"/;
+const MIN_RATIO_STEP = 0.02;
+const RATIO_DIGITS = 3;
+const widthOf$1 = (tag) => Number(WIDTH$3.exec(tag)?.[1] ?? 0);
+function withClass(tag, name, extra = "") {
+  const tagged = CLASS.test(tag) ? tag.replace(CLASS, (_, classes) => ` class="${classes} ${name}"`) : tag.replace(/\s*\/?>$/, ` class="${name}"$&`);
+  return tagged.replace(/\s*\/?>$/, `${extra}$&`);
+}
+function slideFills(before, now) {
+  const old = before.match(FILL) ?? [];
+  if (old.length !== (now.match(FILL) ?? []).length)
+    return now;
+  let index = 0;
+  return now.replace(FILL, (tag) => {
+    const was = old[index++];
+    const from = was === undefined ? 0 : widthOf$1(was);
+    const to = widthOf$1(tag);
+    if (from <= 0 || to <= 0 || Math.abs(from - to) / to < MIN_RATIO_STEP)
+      return tag;
+    const slide = `--m-from:${(from / to).toFixed(RATIO_DIGITS)}`;
+    const styled = STYLE.test(tag) ? tag.replace(STYLE, (_, rules) => ` style="${slide};${rules}"`) : tag.replace(/\s*\/?>$/, ` style="${slide}"$&`);
+    return withClass(styled, "m-from");
+  });
+}
+function drawDone(before, now) {
+  const had = (before.match(DONE) ?? []).length;
+  let index = 0;
+  return now.replace(DONE, (tag) => index++ < had ? tag : withClass(tag, "m-draw", ' pathLength="1"'));
+}
+function markChanges(before, now) {
+  return drawDone(before, slideFills(before, now));
+}
+
+const STAGGER_MS = 45;
+const EASE = "cubic-bezier(.2,.8,.2,1)";
+const INK$2 = (cls) => `.${cls}{fill:#fff}@media (prefers-color-scheme: light){.${cls}{fill:#000}}`;
+const RULES = {
+  "m-in": `.m-in{animation:m-in .2s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(4px)}}`,
+  "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
+  "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
+  "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
+  "m-pop": `.m-pop{transform-box:fill-box;transform-origin:center;animation:m-pop .32s ${EASE}}@keyframes m-pop{40%{transform:scale(1.14)}}`,
+  "m-flash": `${INK$2("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
+  "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
+  "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
+  "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
+  "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s ease-out infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
+  "m-scan": `.m-scan{animation:m-scan 1.6s ${EASE} infinite}@keyframes m-scan{0%{opacity:0}20%,70%{opacity:1}to{opacity:0;transform:translateY(var(--m-scan,8px))}}`,
+  "m-write": `.m-write{stroke-dasharray:1;animation:m-write 1.4s ${EASE} infinite}@keyframes m-write{from{stroke-dashoffset:1}60%,to{stroke-dashoffset:0}}`,
+  "m-caret": ".m-caret{animation:m-caret 1s steps(1) infinite}@keyframes m-caret{50%{opacity:0}}",
+  "m-sweep": ".m-sweep{transform-box:fill-box;transform-origin:center;animation:m-sweep 1.6s ease-in-out infinite}@keyframes m-sweep{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}",
+  "m-ticks": `.m-ticks>*{animation:m-ticks 1.8s ${EASE} infinite}.m-ticks>:nth-child(2){animation-delay:.3s}.m-ticks>:nth-child(3){animation-delay:.6s}@keyframes m-ticks{0%,8%{opacity:0;transform:translateY(2px)}24%,84%{opacity:1;transform:none}to{opacity:0}}`,
+  "m-wash": `${INK$2("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
+  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .12s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
+};
+const REDUCED$1 = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+function motionRules(body) {
+  const isNew = (name) => !body.includes(`@keyframes ${name}{`) && !body.includes(`.${name}{`);
+  return Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body) && isNew(name)).map((name) => RULES[name]).join("");
+}
+function motionCss(body) {
+  const rules = motionRules(body);
+  return rules === "" ? "" : `${rules}${REDUCED$1}`;
+}
+const MOTION_CSS = Object.values(RULES).join("");
+const isEntering = (cue) => cue.phase === "enter";
+function entering(body, cue, kind = "in") {
+  if (!isEntering(cue))
+    return body;
+  return `<g class="m-${kind}" style="animation-delay:${cue.order * STAGGER_MS}ms">${body}</g>`;
+}
+const FLASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-flash"/>';
+const WASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-wash"/>';
+
+const TAG_WIDTH = /^[\s\S]*?<svg\b[^>]*?\swidth="([\d.]+)"/;
+const SVG = /^([\s\S]*?<svg\b[^>]*>)([\s\S]*)(<\/svg>\s*)$/;
+const SCHEME$1 = "<style>:root{color-scheme:light dark}</style>";
+const SAYS_SCHEME = /(^|[^-\w])color-scheme\s*:/;
+const PASS_MS = 120;
+const MAX_ORDER = 12;
+const LIVE_MS = 30000;
+function animate(source, spec) {
+  const moved = spec.cue.phase === "change" && spec.before !== undefined ? markChanges(spec.before, source) : source;
+  const parts = SVG.exec(moved);
+  if (parts === null)
+    return source;
+  const [, open, inner = "", close] = parts;
+  const scheme = SAYS_SCHEME.test(inner) ? "" : SCHEME$1;
+  const lit = `${spec.isRow === true ? WASH : ""}${spec.cue.phase === "change" && spec.isLive !== true ? FLASH : ""}${inner}`;
+  const body = entering(lit, spec.cue);
+  const css = motionCss(body);
+  return `${open}${scheme}${css === "" ? "" : `<style>${css}</style>`}${body}${close}`;
+}
+function paneMotion() {
+  const drawings = stableDrawings();
+  const shown = new Map;
+  const pass = { at: Number.NEGATIVE_INFINITY, entered: 0 };
+  const begin = () => {
+    const now = Date.now();
+    if (now - pass.at > PASS_MS)
+      pass.entered = 0;
+    pass.at = now;
+  };
+  return {
+    reset: () => {
+      drawings.reset();
+      shown.clear();
+    },
+    pic: (key, pic, opts = {}) => {
+      begin();
+      const what = `${opts.isRow === true ? "row:" : ""}${pic.source}`;
+      const now = { shows: opts.shows === undefined ? what : JSON.stringify(opts.shows), width: String(pic.width ?? TAG_WIDTH.exec(pic.source)?.[1]), source: pic.source };
+      const source = drawings.draw(key, what, (built) => {
+        const order = built === "enter" ? Math.min(MAX_ORDER, pass.entered++) : 0;
+        const before = shown.get(key);
+        const isQuiet = before !== undefined && (before.shows === now.shows || before.width !== now.width);
+        const phase = built === "change" && isQuiet ? "still" : built;
+        const lastChange = before?.changedAt ?? Number.NEGATIVE_INFINITY;
+        const isLive = phase === "change" && pass.at - lastChange < LIVE_MS;
+        shown.set(key, { ...now, changedAt: phase === "change" ? pass.at : lastChange });
+        return animate(pic.source, { cue: { phase, order }, isRow: opts.isRow, before: before?.source, isLive });
+      });
+      return { ...pic, source, isInteractive: true };
+    }
+  };
+}
+
+const isFirstRun = (view) => !view.isEditing && view.hidden.length === 0 && view.rows.every((row) => row.entry.pane === MODS_PANE || SIDE_PANES.includes(row.entry.pane));
+function firstRun(ui, view) {
+  const { Box, Button, Text } = ui;
+  if (!isFirstRun(view))
+    return null;
+  const words = hubWords();
+  return h(Box, {
+    key: "first-run",
+    flexDirection: "column",
+    rowGap: 1
+  }, h(Text, null, words.firstRun), h(Box, {
+    flexDirection: "row"
+  }, h(Button, {
+    key: "add-mods",
+    label: words.addMods,
+    variant: "primary",
+    onPress: () => view.actions.onOpen(MODS_PANE)
+  })));
+}
+
+const TONE_COLOR = { bad: "error", warn: "warning" };
+function valueText$1(ui, opts) {
+  const { Text } = ui;
+  const color = TONE_COLOR[opts.tone];
+  return color === undefined ? h(Text, {
+    key: opts.key
+  }, opts.text) : h(Text, {
+    key: opts.key,
+    color
+  }, opts.text);
+}
+function nameLine$1(ui, view, row) {
+  const { Box, Button, Text } = ui;
+  const { pane, title, badge } = row.entry;
+  const name = view.isEditing ? h(Text, {
+    bold: true
+  }, title) : h(Button, {
+    key: `open-${pane}`,
+    label: title,
+    plain: true,
+    hover: { color: "claude" },
+    onPress: () => view.actions.onOpen(pane)
+  });
+  return h(Box, {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 1,
+    alignItems: "center"
+  }, name, badge === null ? null : h(Text, {
+    dimColor: true
+  }, badge.toLocaleLowerCase()));
+}
+function rowBox(ui, view, opts) {
+  const { Box, Svg } = ui;
+  const { row } = opts;
+  const pane = row.entry.pane;
+  const icon = hubIconSvg({ icon: row.entry.icon, role: row.entry.role, card: row.card, theme: view.theme });
+  return h(Box, {
+    key: `row-${pane}`,
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "flex-start"
+  }, h(Svg, {
+    key: `icon-${pane}`,
+    source: icon.source,
+    alt: icon.alt,
+    width: icon.width,
+    height: icon.height
+  }), h(Box, {
+    flexDirection: "column",
+    flexGrow: 1,
+    flexShrink: 1
+  }, nameLine$1(ui, view, row), opts.under), opts.controls ?? null);
+}
+function listedRow(ui, view, opts) {
+  const { Text } = ui;
+  const { row } = opts;
+  const pane = row.entry.pane;
+  const card = row.card;
+  const hint = row.entry.hint === "" ? null : h(Text, {
+    key: `hint-${pane}`,
+    dimColor: true
+  }, row.entry.hint);
+  const value = card === null || card.detail === "" ? null : valueText$1(ui, { key: `value-${pane}`, tone: card.tone, text: card.detail });
+  const controls = view.isEditing ? rowControls(ui, view, opts) : undefined;
+  return rowBox(ui, view, { row, under: [hint, value], controls });
+}
+function lineText(ui, opts) {
+  const { Text } = ui;
+  const { line } = opts;
+  return h(Text, {
+    key: opts.key
+  }, line.label, line.value === "" ? "" : h(Text, {
+    dimColor: true
+  }, ` · ${line.value}`));
+}
+function nowRow(ui, view, item) {
+  const { Text } = ui;
+  const { row } = item;
+  const pane = row.entry.pane;
+  const card = row.card;
+  const value = card === null || card.detail === "" ? null : valueText$1(ui, { key: `value-${pane}`, tone: card.tone, text: card.detail });
+  const lines = item.lines.map((line, i) => lineText(ui, { key: `now-${pane}-${i}`, line }));
+  const more = item.more > 0 ? [h(Text, {
+    key: `now-${pane}-more`,
+    dimColor: true
+  }, hubWords().more(item.more))] : [];
+  return rowBox(ui, view, { row, under: [value, ...lines, ...more] });
+}
+function heading(ui, opts) {
+  const { Text } = ui;
+  return h(Text, {
+    key: opts.key,
+    bold: true,
+    dimColor: true
+  }, opts.text);
+}
+function nowArea(ui, view) {
+  const { Box, Text } = ui;
+  const words = hubWords();
+  const now = nowRows(view);
+  if (view.isEditing || isFirstRun(view))
+    return null;
+  const running = now.filter((item) => !item.needsYou);
+  const waiting = now.filter((item) => item.needsYou);
+  const calm = now.length === 0 ? [h(Text, {
+    key: "calm",
+    dimColor: true
+  }, `${words.idleTitle}. ${words.idleLine}`)] : [];
+  return [
+    running.length === 0 && waiting.length > 0 ? null : h(Box, {
+      key: "now",
+      flexDirection: "column",
+      rowGap: 1
+    }, heading(ui, { key: "eyebrow-now", text: words.now }), calm, running.map((item) => nowRow(ui, view, item))),
+    waiting.length === 0 ? null : h(Box, {
+      key: "needs-you",
+      flexDirection: "column",
+      rowGap: 1
+    }, heading(ui, { key: "eyebrow-needs-you", text: words.attention }), waiting.map((item) => nowRow(ui, view, item)))
+  ];
+}
+function foldHeading(ui, view, group) {
+  const { Box, Button, Text } = ui;
+  if (view.isEditing)
+    return heading(ui, { key: `eyebrow-${group.key}`, text: group.label });
+  const isOpen = view.isUpkeepOpen;
+  return h(Box, {
+    key: `fold-row-${group.key}`,
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Button, {
+    key: `fold-${group.key}`,
+    label: group.label,
+    plain: true,
+    dimColor: true,
+    onPress: () => view.actions.onFold(!view.isUpkeepOpen)
+  }), h(Text, {
+    dimColor: true
+  }, isOpen ? "▾" : hubWords().folded(group.rows.map((row) => row.entry.title))));
+}
+function section(ui, view, group) {
+  const { Box } = ui;
+  const panes = group.isHiddenGroup ? null : group.rows.map((row) => row.entry.pane);
+  const isFolded = group.key === FOLDED_SECTION;
+  const isShut = isFolded && !view.isUpkeepOpen && !view.isEditing;
+  const head = isFolded ? foldHeading(ui, view, group) : heading(ui, { key: `eyebrow-${group.key}`, text: group.label });
+  return h(Box, {
+    key: `section-${group.key}`,
+    flexDirection: "column",
+    rowGap: 1
+  }, head, isShut ? null : group.rows.map((row) => listedRow(ui, view, { row, panes })));
+}
+const motion$5 = paneMotion();
+function desktopTree$1(ui, view) {
+  const { Box, Svg, Text } = ui;
+  const mark = hubMarkSvg(view.theme);
+  return h(Box, {
+    flexDirection: "column",
+    rowGap: 2,
+    paddingX: 1
+  }, h(Box, {
+    key: "head",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 2,
+    alignItems: "center"
+  }, h(Svg, {
+    key: "head",
+    ...motion$5.pic("hub-mark", mark)
+  }), view.meta === "" ? null : h(Text, {
+    dimColor: true
+  }, view.meta)), nowArea(ui, view), firstRun(ui, view), groupsOf$2(view).map((group) => section(ui, view, group)), editBar(ui, view));
+}
+
+const linesOf$1 = (item) => item.more > 0 ? [...item.lines, { label: hubWords().more(item.more), value: "" }] : item.lines;
+const ROLE_KEY = {
+  read: "suggestion",
+  edit: "claude",
+  run: "permission",
+  search: "suggestion",
+  ok: "success",
+  warn: "warning",
+  danger: "error",
+  plan: "merged"
+};
+const ALARM_KEY = { warn: "warning", bad: "error" };
+function glyphColor(row) {
+  const card = row.card;
+  const alarm = card === null || card.detail === "" ? undefined : ALARM_KEY[card.tone];
+  return alarm ?? ROLE_KEY[row.entry.role];
+}
+function detailText(ui, tone, detail) {
+  const { Text } = ui;
+  return tone === "bad" ? h(Text, {
+    color: "error",
+    wrap: "truncate"
+  }, detail) : h(Text, {
+    dimColor: true,
+    wrap: "truncate"
+  }, detail);
+}
+function terminalGroup(ui, item, button) {
+  const { Box, Text } = ui;
+  const { entry, card } = item.row;
+  const tone = card?.tone ?? "idle";
+  return h(Box, {
+    key: `row-${entry.pane}`,
+    flexDirection: "column"
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Text, {
+    color: glyphColor(item.row)
+  }, GLYPH$2[entry.icon]), h(Text, {
+    bold: true
+  }, entry.title), detailText(ui, tone, card?.detail ?? ""), h(Box, {
+    flexGrow: 1
+  }), button(item.row)), linesOf$1(item).map((line, i) => h(Box, {
+    key: `now-${entry.pane}-${i}`,
+    flexDirection: "row",
+    columnGap: 1,
+    paddingLeft: 2
+  }, h(Text, {
+    wrap: "truncate"
+  }, line.label), h(Box, {
+    flexGrow: 1
+  }), h(Text, {
+    dimColor: true
+  }, line.value))));
+}
+function nowTerminal(ui, now, button) {
+  if (now.length === 0)
+    return null;
+  const { Box, Text } = ui;
+  const running = now.filter((item) => !item.needsYou);
+  const waiting = now.filter((item) => item.needsYou);
+  return [
+    running.length === 0 ? null : h(Box, {
+      key: "now",
+      flexDirection: "column"
+    }, h(Text, {
+      bold: true,
+      dimColor: true
+    }, hubWords().now), running.map((item) => terminalGroup(ui, item, button))),
+    waiting.length === 0 ? null : h(Box, {
+      key: "needs-you",
+      flexDirection: "column"
+    }, h(Text, {
+      bold: true,
+      dimColor: true
+    }, hubWords().attention), waiting.map((item) => terminalGroup(ui, item, button)))
+  ];
+}
+
+const inSection = (rows, section) => rows.filter((row) => row.entry.section === section);
+function rowControls(ui, view, opts) {
+  const { Box, Button } = ui;
+  const { row, panes } = opts;
+  const pane = row.entry.pane;
+  const words = hubWords();
+  const edge = (controls) => h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    flexShrink: 0
+  }, controls);
+  if (panes === null)
+    return edge(h(Button, {
+      key: `show-${pane}`,
+      label: words.show,
+      variant: "secondary",
+      onPress: () => view.actions.onHide({ pane, isHidden: false })
+    }));
+  const up = panes.indexOf(pane) > 0 ? [h(Button, {
+    key: `up-${pane}`,
+    label: words.up,
+    variant: "secondary",
+    onPress: () => view.actions.onMove({ pane, panes })
+  })] : [];
+  return edge([...up, h(Button, {
+    key: `hide-${pane}`,
+    label: words.hide,
+    variant: "secondary",
+    onPress: () => view.actions.onHide({ pane, isHidden: true })
+  })]);
+}
+function editBar(ui, view) {
+  const { Box, Button, Text } = ui;
+  const words = hubWords();
+  if (!view.isEditing) {
+    return h(Box, {
+      key: "edit",
+      flexDirection: "row",
+      alignItems: "center",
+      columnGap: 2
+    }, h(Box, {
+      flexGrow: 1
+    }), h(Button, {
+      key: "customize",
+      label: words.customize,
+      plain: true,
+      dimColor: true,
+      onPress: () => view.actions.onEdit(true)
+    }));
+  }
+  return h(Box, {
+    key: "edit",
+    flexDirection: "column",
+    rowGap: 1
+  }, h(Text, {
+    key: "edit-line",
+    dimColor: true
+  }, words.editLine), h(Box, {
+    key: "edit-buttons",
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Button, {
+    key: "customize-done",
+    label: words.done,
+    variant: "primary",
+    onPress: () => view.actions.onEdit(false)
+  }), h(Button, {
+    key: "customize-reset",
+    label: words.reset,
+    variant: "secondary",
+    onPress: () => view.actions.onReset()
+  })));
+}
+const nowRows = (view) => view.isEditing ? [] : view.now;
+function sectionRows(view) {
+  const lifted = new Set(nowRows(view).map((item) => item.row.entry.pane));
+  return view.rows.filter((row) => !lifted.has(row.entry.pane));
+}
+function groupsOf$2(view) {
+  const words = hubWords();
+  const rows = sectionRows(view);
+  const sections = SECTIONS.map((section) => ({ key: section, label: words.sections[section], rows: inSection(rows, section), isHiddenGroup: false }));
+  const hidden = view.isEditing && view.hidden.length > 0 ? [{ key: "hidden", label: words.hidden, rows: view.hidden, isHiddenGroup: true }] : [];
+  return [...sections, ...hidden].filter((group) => group.rows.length > 0);
+}
+function terminalButtons(ui, view, opts) {
+  const { Button } = ui;
+  const { row, panes } = opts;
+  const pane = row.entry.pane;
+  const words = hubWords();
+  if (panes === null)
+    return h(Button, {
+      key: `show-${pane}`,
+      label: words.show,
+      variant: "secondary",
+      onPress: () => view.actions.onHide({ pane, isHidden: false })
+    });
+  if (!view.isEditing) {
+    const hotkey = row.hotkey === null ? {} : { hotkey: row.hotkey };
+    return h(Button, {
+      key: `open-${pane}`,
+      label: words.open,
+      variant: "secondary",
+      ...hotkey,
+      onPress: () => view.actions.onOpen(pane)
+    });
+  }
+  const up = panes.indexOf(pane) > 0 ? [h(Button, {
+    key: `up-${pane}`,
+    label: words.up,
+    variant: "secondary",
+    onPress: () => view.actions.onMove({ pane, panes })
+  })] : [];
+  return [...up, h(Button, {
+    key: `hide-${pane}`,
+    label: words.hide,
+    variant: "secondary",
+    onPress: () => view.actions.onHide({ pane, isHidden: true })
+  })];
+}
+function terminalRow$3(ui, view, opts) {
+  const { Box, Text } = ui;
+  const { row } = opts;
+  const card = row.card;
+  const hasDetail = card !== null && card.detail !== "";
+  return h(Box, {
+    key: `row-${row.entry.pane}`,
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Text, {
+    color: glyphColor(row)
+  }, GLYPH$2[row.entry.icon]), h(Text, {
+    bold: true
+  }, row.entry.title), row.entry.badge === null ? null : h(Text, {
+    color: "permission"
+  }, row.entry.badge), hasDetail ? detailText(ui, card.tone, card.detail) : h(Text, {
+    dimColor: true,
+    wrap: "truncate"
+  }, row.entry.hint), h(Box, {
+    flexGrow: 1
+  }), terminalButtons(ui, view, opts));
+}
+function terminalFold(ui, view, group) {
+  const { Box, Button, Text } = ui;
+  if (view.isEditing)
+    return h(Text, {
+      bold: true,
+      dimColor: true
+    }, group.label);
+  const isOpen = view.isUpkeepOpen;
+  return h(Box, {
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Button, {
+    key: `fold-${group.key}`,
+    label: group.label,
+    plain: true,
+    dimColor: true,
+    onPress: () => view.actions.onFold(!view.isUpkeepOpen)
+  }), h(Text, {
+    dimColor: true
+  }, isOpen ? "▾" : hubWords().folded(group.rows.map((row) => row.entry.title))));
+}
+function terminalTree$1(ui, view) {
+  const { Box, Button, Text } = ui;
+  const now = nowRows(view);
+  const focus = view.focus;
+  const said = now.length > 0 ? null : focus;
+  const words = hubWords();
+  return h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 2
+  }, h(Text, {
+    color: "claude",
+    bold: true
+  }, "modz"), focus === null && !isFirstRun(view) ? h(Text, {
+    dimColor: true
+  }, words.idleTitle) : null, said === null ? null : h(Text, {
+    dimColor: true
+  }, `${words.now} · ${said.row.entry.title}`), said === null ? null : detailText(ui, said.tone, said.row.card?.detail ?? ""), h(Box, {
+    flexGrow: 1
+  }), h(Text, {
+    dimColor: true
+  }, view.meta)), focus === null || view.isEditing ? null : h(Button, {
+    key: `open-focus-${focus.row.entry.pane}`,
+    label: words.openPane(focus.row.entry.title),
+    variant: "primary",
+    onPress: () => view.actions.onOpen(focus.row.entry.pane)
+  }), nowTerminal(ui, now, (row) => terminalButtons(ui, view, { row, panes: [] })), firstRun(ui, view), groupsOf$2(view).map((group) => {
+    const panes = group.isHiddenGroup ? null : group.rows.map((row) => row.entry.pane);
+    const isShut = group.key === FOLDED_SECTION && !view.isUpkeepOpen && !view.isEditing;
+    return h(Box, {
+      key: `section-${group.key}`,
+      flexDirection: "column"
+    }, group.key === FOLDED_SECTION ? terminalFold(ui, view, group) : h(Text, {
+      bold: true,
+      dimColor: true
+    }, group.label), isShut ? null : group.rows.map((row) => terminalRow$3(ui, view, { row, panes })));
+  }), editBar(ui, view));
+}
+function hubTree(ui, view) {
+  return view.surface === "desktop" && "Svg" in ui ? desktopTree$1(ui, view) : terminalTree$1(ui, view);
+}
+
+const ENGLISH = {
+  words: new Set("the a an and of to is are was were be been it its that which you your we they there their has have had will would can could should not but on at by our this these those than".split(" "))
+};
+const TURKISH = {
+  words: new Set("ve bir bu şu o da de ki ile için gibi daha çok ama veya ya mi mı mu mü ne var yok olan olarak değil kadar sonra önce her en ben sen biz siz".split(" ")),
+  letters: /[çğıöşü]/
+};
+const NAMED$1 = [
+  { pattern: /^(en|english|ingilizce)\b/i, target: undefined },
+  { pattern: /^(tr|turkish|türkçe|turkce)\b/i, target: { name: "Turkish", profile: TURKISH } }
+];
+const MIN_WORDS = 30;
+const SAMPLE_CHARS = 4000;
+const PROSE_SHARE = 0.2;
+function targetOf$1(opts) {
+  if (typeof opts.setting === "string" && opts.setting.trim() !== "") {
+    const name = opts.setting.trim();
+    const named = NAMED$1.find((entry) => entry.pattern.test(name));
+    return named ? named.target : { name };
+  }
+  return opts.uiLang === "tr" ? { name: "Turkish", profile: TURKISH } : undefined;
+}
+const wordsOf$2 = (text) => text.slice(0, SAMPLE_CHARS).toLowerCase().match(/\p{L}+/gu) ?? [];
+function shareOf$1(words, profile) {
+  const hits = words.filter((word) => profile.words.has(word) || profile.letters?.test(word) === true).length;
+  return hits / words.length;
+}
+function needsReminder(opts) {
+  const words = wordsOf$2(opts.text);
+  if (words.length < MIN_WORDS || shareOf$1(words, ENGLISH) < PROSE_SHARE)
+    return false;
+  return opts.target.profile === undefined || shareOf$1(words, opts.target.profile) < PROSE_SHARE;
+}
+const reminderOf = (target) => `Reply in ${target.name}, the user's language; keep code, paths and identifiers as they are. ` + `Write each tool call's description in ${target.name} too, in plain words.`;
+const whyReminderOf = (target) => {
+  const language = target === undefined ? "the user's language" : target.name;
+  return `The person follows your work step by step and has never coded. Before each tool call or batch of calls, write ` + `one short sentence in ${language} (at most 15 words, no sizes or file lists) saying what you are about to do and why, in everyday words. ` + `Write each tool call's description the same way: what it does and what for. ` + `End the turn with a short summary they take in at a glance: at most four lines, each one fact (what you did, ` + `the result, what is left or needs them). When the work had three or more parts or used helper agents, put a ` + `small text tree above the summary: the job, its parts with ✓ or ✗, and who did each part.`;
+};
+
+let armed;
+async function languageSetting($) {
+  try {
+    return (await $.settings.read()).language;
+  } catch (cause) {
+    $.ui.log(`modz: the language setting could not be read: ${String(cause)}`, { to: "debug" });
+    return;
+  }
+}
+const MAIN = "main";
+const unasked = new Set;
+function wireLanguageKeeper(on, options) {
+  const keepsLanguage = options.keepReplyLanguage !== false;
+  const asksWhy = options.sayWhy === true;
+  if (!keepsLanguage && !asksWhy)
+    return;
+  on("turn.start", async ($, e, next) => {
+    const agentId = e.agentId;
+    if (asksWhy)
+      unasked.add(agentId ?? MAIN);
+    if (agentId === undefined)
+      armed = targetOf$1({ setting: await languageSetting($), uiLang: lang$1() });
+    return next(e);
+  });
+  on("tool.call", async (_$, e, next) => {
+    const result = await next(e);
+    if (next.origin.plugin !== "engine")
+      return result;
+    const why = asksWhy && unasked.delete(e.agentId ?? MAIN) ? [whyReminderOf(armed)] : [];
+    const target = armed;
+    const needsLanguage = keepsLanguage && target !== undefined && e.agentId === undefined && typeof result.text === "string" && needsReminder({ text: result.text, target });
+    if (needsLanguage)
+      armed = undefined;
+    const added = [...why, ...needsLanguage && target !== undefined ? [reminderOf(target)] : []];
+    if (added.length === 0 || result.deny !== undefined)
+      return result;
+    return { ...result, context: [...result.context ?? [], ...added] };
+  });
+}
+
+let current$4 = "en";
+const langOf$5 = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
+function setLang$5(value) {
+  current$4 = langOf$5(value);
+  return current$4;
+}
+const upper$2 = (text) => text.toLocaleUpperCase(current$4);
+
+const plural$4 = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const BRAND = { chatgpt: "ChatGPT", gemini: "Gemini" };
+const STATES$3 = [
+  ["running", "working"],
+  ["waiting", "waiting"],
+  ["quiet", "quiet"],
+  ["done", "done"],
+  ["failed", "failed"],
+  ["stopped", "stopped"],
+  ["ended", "ended with no result known"]
+];
+const crewSay$2 = (c) => {
+  const parts = STATES$3.filter(([key]) => (c[key] ?? 0) > 0);
+  if (parts.length === 1)
+    return c.total === 1 ? `1 helper agent ${parts[0][1]}` : `All ${c.total} helper agents ${parts[0][1]}`;
+  return `Of ${c.total} helper agents, ${parts.map(([key, word]) => `${c[key] ?? 0} ${word}`).join(", ")}`;
+};
+const en = {
+  pane: "Agents",
+  backdropAlt: "The sky and far hills of the session strip, by the hour: embers rise while Claude works",
+  command: "Open or close the Agents panel: who is doing what, what the finished ones found; time and cost, quiet-agent warning; message, stop and new task",
+  cost: "Cost",
+  tokens: "Tokens",
+  time: "Time",
+  running: "Running",
+  silentGroup: "Quiet",
+  finished: "Finished",
+  planned: "Planned",
+  emptyTitle: "No agents yet",
+  paneFailed: "The pane could not be drawn; here is the plain list.",
+  moreAgents: (n) => `+${n} more ${n === 1 ? "agent" : "agents"}`,
+  empty: "Hand out a task and a crab gets to work: its status, progress and cost show here live.",
+  round: "round",
+  failed: "failed",
+  aborted: "stopped",
+  tokensWord: "tokens",
+  isRunning: "running",
+  isFinished: "done",
+  opened: "Agents panel opened.",
+  closed: "Agents panel closed.",
+  done: "Done",
+  plan: "Plan",
+  design: "Design",
+  tasks: "Tasks",
+  review: "Review",
+  agents: "Agents",
+  busy: "running",
+  total: "total",
+  completed: "completed",
+  starting: "starting",
+  mainName: "Main session",
+  mainType: "this chat",
+  mainTask: "The work in this chat",
+  dismiss: "Close",
+  brief: "Task",
+  history: "Steps",
+  context: "memory",
+  efforts: { minimal: "minimal thinking", low: "light thinking", medium: "medium thinking", high: "deep thinking", xhigh: "very deep thinking", max: "deepest thinking" },
+  cheerFailed: "(×_×) did not finish",
+  show: "Show",
+  details: "Details",
+  thinking: "Thinking",
+  doing: { read: "Reading", edit: "Editing", run: "Running a command", agent: "Working with an agent", other: "Using a tool" },
+  files: "Files",
+  moreFiles: (n) => `+${plural$4(n, "more file", "more files")}`,
+  showAll: "Show all",
+  stepsWord: "steps",
+  modelWord: "model",
+  saysEnded: "How it ended",
+  ago: (span) => `${span} ago`,
+  now: "now",
+  look: "Look",
+  failedNow: "failed",
+  newTask: "New task",
+  agentLabel: "Agent",
+  taskLabel: "Task",
+  taskHint: "Describe the work, Enter starts it",
+  start: "start",
+  cancel: "Cancel",
+  noTypes: "No agent types known yet.",
+  noDescription: "No description.",
+  spawnFailed: "Could not start the agent",
+  builtins: { "general-purpose": "Research, search and multi-step work", Explore: "Scans the code fast, changes nothing", Plan: "Plans how the work will be done" },
+  sources: { "built-in": "built-in", plugin: "plugin", project: "project", user: "user" },
+  shareOf: (share) => `≈${share}% of the 5-hour usage allowance`,
+  logOpen: "Every step",
+  after: (list) => `after ${list}`,
+  tools: (n) => plural$4(n, "step", "steps"),
+  errors: (n) => `${n} failed`,
+  crew: (n) => plural$4(n, "helper agent", "helper agents"),
+  stripCost: "cost",
+  stripTokens: "tokens",
+  stripTime: "working time",
+  rowDoing: { read: "reading", search: "searching", edit: "writing", run: "running a command", test: "checking", save: "saving a version", web: "on the internet", message: "sending word", agent: "leading agents", wait: "waiting", other: "thinking" },
+  trades: { read: "reading", write: "writing", search: "searching", scout: "exploring", build: "coding", run: "commands", test: "checking", ship: "saving and sending", web: "web research", radio: "messaging", lead: "team lead", plan: "planning", review: "review", design: "design", guard: "security", cook: "general work" },
+  rowStep: (done, total) => `step ${done}/${total}`,
+  rowPlan: (at, of, subject) => `Step ${at} of ${of}: ${subject}`,
+  aboutWhy: "Why",
+  headerWhy: (at, of, subject) => `Working on step ${at} of ${of}: ${subject}`,
+  aboutForRequest: "for the task you gave in this chat",
+  aboutLog: "Its record",
+  aboutLogText: "on your computer, in this file",
+  aboutLearns: "Does it learn",
+  aboutLearnsText: (written) => `it remembers within this chat; nothing reaches other chats by itself. What stays is the files it wrote${written > 0 ? ` (${written})` : ""}.`,
+  rowEnded: { done: "finished", failed: "failed", stopped: "stopped", gone: "ended with no result known" },
+  stripPlan: "Plan",
+  stripPlanDone: (total) => `all ${plural$4(total, "step", "steps")} done`,
+  stripPlanAt: (at, total) => `Step ${at} of ${total}`,
+  stripWeek: "weekly allowance",
+  stripFive: "5-hour allowance",
+  stripRunsOut: (when) => `at this pace runs out ${when}`,
+  stripResets: (when) => `resets ${when}`,
+  stripFull: "used up",
+  stripUsed: (n) => `${n}% used`,
+  stripHelpers: (n) => `${plural$4(n, "helper agent", "helper agents")} working`,
+  andMore: (first, n) => `${first} and ${plural$4(n, "more task", "more tasks")}`,
+  stripTeamPress: "Team messages",
+  stripDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+  stripResting: { sleeping: "asleep", working: "working", happy: "pleased", worried: "uneasy" },
+  stripCard: { done: "done", now: "under way now", next: "up next", by: "Worked on by", task: "Task", where: "Where", doing: "Now", time: "Time", cost: "Cost", main: "Claude, this chat itself", ended: "finished, leaving", failed: "failed, leaving", stopped: "stopped, leaving", gone: "ended with no result known, leaving" },
+  stripTeam: {
+    fresh: (n) => `${n} new`,
+    away: (name) => `${name} is not working right now`,
+    working: "working now",
+    isWorking: (name) => `${name} is working now`,
+    worked: (name, ago) => `${name} worked ${ago}`,
+    on: (branch) => `on the line of work ${branch}`,
+    more: (n) => `and ${n} more on this project`,
+    wrote: (name) => `${name} wrote`,
+    aiWrote: (name) => `${name}'s AI wrote`
+  },
+  hubCrew: (running, ended) => `${running} ${running === 1 ? "helper agent" : "helper agents"} working${ended > 0 ? ` · ${ended} done` : ""}`,
+  pct: (n) => `${n}%`,
+  minutes: (n) => `${n} min`,
+  seconds: (n) => `${n}s`,
+  hours: (n) => `${n} h`,
+  quiet: (span) => `no word for ${span}`,
+  waits: { own: "waiting on its own background work", message: "waiting for a message", child: (name) => `waiting on its sub-agent: ${name}` },
+  stopWho: (name) => `Stop ${name}`,
+  messageTo: (name) => `Message ${name}, Enter sends`,
+  you: "You",
+  answering: (name) => `${name} is answering…`,
+  followUp: (name) => `Ask ${name} a follow-up, Enter sends`,
+  launched: (name) => `${name} got to work`,
+  denied: (reason) => `Refused: ${reason}`,
+  decimal: ".",
+  crewSay: crewSay$2,
+  inChat: (said) => `This chat: ${said}`,
+  inAsk: (said) => `This request: ${said}`,
+  soloSay: (isRunning) => isRunning ? "Claude is doing this itself, with no helper agents" : "No helper agents in this chat",
+  spentBy: (isCrew) => isCrew ? "These agents" : "This chat",
+  shareUsed: (pct) => `${pct} of the 5-hour allowance`,
+  atLeast: (sum) => `at least ${sum}`,
+  saysNow: "Now",
+  lastSaid: "Last said",
+  saysFound: "Result",
+  saysStopped: "Last step",
+  agentShare: (pct) => `this agent's share of the 5-hour allowance ${pct}`,
+  message: "Message",
+  send: "send",
+  stop: "Stop",
+  delivered: "Message delivered",
+  stopAsked: "Stop requested",
+  stopRefused: "Stop refused",
+  stopFailed: "Could not stop this agent",
+  notDelivered: (reason) => `Not delivered: ${reason}`,
+  chats: {
+    title: "Other chats",
+    waitingTitle: "Waiting on you",
+    waiting: (span) => span ? `waiting ${span}` : "waiting",
+    states: { working: "working", idle: "idle" },
+    untitled: "New chat",
+    more: (n) => `+${n} more`,
+    agentsTitle: "Agents in other chats",
+    emptyHere: "No agents in this chat",
+    hubWaits: (n) => n === 1 ? "1 chat waits" : `${n} chats wait`,
+    hubWorks: (n) => n === 1 ? "1 chat working" : `${n} chats working`
+  },
+  outside: {
+    badges: { chatgpt: "ChatGPT", gemini: "Gemini" },
+    states: { starting: "starting", running: "working", done: "done", failed: "failed" },
+    maybeWaiting: (app) => `may be waiting for your permission, or running one long command: look at the ${app} window`,
+    left: (app) => `the Claude helper left; ${app} was still working when last seen`,
+    short: { wait: "may be waiting", left: "last seen working" },
+    hint: { wait: (app) => `Waiting for your permission, or running one long command? Look at the ${app} window`, left: (app) => `the Claude helper left; ${app} may still be at work on its own` },
+    where: {
+      codex: "this Mac's command line (Codex)",
+      notInApp: "it does not show in the ChatGPT app",
+      agy: (title) => title ? `in the Antigravity app, in the chat '${title}'` : "in the Antigravity app"
+    },
+    lands: "the result will be written to",
+    report: "Report",
+    lastMessage: "Codex's last message",
+    tokens: (app, n) => `${app} used ${n} tokens`,
+    helperModel: (model) => `Claude helper: ${model}`,
+    stopNote: (app) => `Stopping ends only the Claude helper; the work in ${app} goes on`,
+    handed: (counts) => counts.map(([n, worker], i) => i === 0 ? `${n} of them handed the work to ${BRAND[worker]}` : `${n} to ${BRAND[worker]}`).join(", ")
+  },
+  crab: {
+    moods: { sleeping: "napping", working: "working", happy: "happy", worried: "worried" }
+  }
+};
+
+const STATES$2 = [
+  ["running", "работает", "работают"],
+  ["waiting", "ждёт", "ждут"],
+  ["quiet", "молчит", "молчат"],
+  ["done", "закончил", "закончили"],
+  ["failed", "не справился", "не справились"],
+  ["stopped", "остановлен", "остановлены"],
+  ["ended", "закрыт без итога", "закрыты без итога"]
+];
+const crewSay$1 = (c) => {
+  const parts = STATES$2.filter(([key]) => (c[key] ?? 0) > 0);
+  if (parts.length === 1)
+    return c.total === 1 ? `1 агент-помощник ${parts[0][1]}` : `Все агенты-помощники (${c.total}) ${parts[0][2]}`;
+  return `Из ${c.total} агентов-помощников: ${parts.map(([key, one, many]) => `${c[key] === 1 ? one : many} ${c[key] ?? 0}`).join(", ")}`;
+};
+const ru = {
+  ...en,
+  pane: "Агенты",
+  backdropAlt: "Небо и дальние холмы полосы сеанса по времени суток: пока Claude работает, поднимаются искры",
+  command: "Открыть или закрыть панель агентов: кто что делает и что нашли завершённые; время и стоимость, предупреждение о молчащем агенте; сообщение, остановка и новая задача",
+  cost: "Стоимость",
+  tokens: "Токены",
+  time: "Время",
+  running: "Работают",
+  silentGroup: "Молчат",
+  finished: "Завершены",
+  planned: "Запланированы",
+  emptyTitle: "Агентов пока нет",
+  paneFailed: "Панель не отрисовалась, вот простой список.",
+  moreAgents: (n) => `ещё агентов: ${n}`,
+  empty: "Дай задачу, и краб возьмётся за дело: статус, прогресс и стоимость появятся здесь.",
+  round: "раунд",
+  failed: "не справился",
+  aborted: "остановлен",
+  tokensWord: "токенов",
+  isRunning: "работает",
+  isFinished: "завершён",
+  opened: "Панель агентов открыта.",
+  closed: "Панель агентов закрыта.",
+  done: "Готово",
+  plan: "План",
+  design: "Дизайн",
+  tasks: "Задачи",
+  review: "Ревью",
+  agents: "Агенты",
+  busy: "в работе",
+  total: "всего",
+  completed: "готово",
+  starting: "запуск",
+  mainName: "Главная сессия",
+  mainType: "этот чат",
+  mainTask: "Работа в этом чате",
+  dismiss: "Закрыть",
+  brief: "Задача",
+  history: "Шаги",
+  context: "память",
+  thinking: "Думает",
+  doing: { read: "Читает", edit: "Правит", run: "Выполняет команду", agent: "Работает с агентом", other: "Использует инструмент" },
+  files: "Файлы",
+  moreFiles: (n) => `ещё файлов: ${n}`,
+  showAll: "Показать всё",
+  stepsWord: "шаги",
+  modelWord: "модель",
+  saysEnded: "Чем закончилось",
+  ago: (span) => `${span} назад`,
+  efforts: { minimal: "минимальное обдумывание", low: "лёгкое обдумывание", medium: "среднее обдумывание", high: "глубокое обдумывание", xhigh: "очень глубокое обдумывание", max: "самое глубокое обдумывание" },
+  cheerFailed: "(×_×) не вышло",
+  show: "Показать",
+  details: "Подробнее",
+  now: "сейчас",
+  look: "Открыть",
+  failedNow: "не справился",
+  newTask: "Новая задача",
+  agentLabel: "Агент",
+  taskLabel: "Задача",
+  taskHint: "Опиши работу, Enter запустит",
+  start: "запустить",
+  cancel: "Отмена",
+  noTypes: "Типы агентов пока не известны.",
+  noDescription: "Без описания.",
+  spawnFailed: "Не удалось запустить агента",
+  builtins: { "general-purpose": "Исследование, поиск и многошаговая работа", Explore: "Быстрый поиск по коду, только чтение", Plan: "Составляет план реализации" },
+  sources: { "built-in": "встроенный", plugin: "плагин", project: "проект", user: "пользователь" },
+  shareOf: (share) => `≈${share}% лимита 5ч`,
+  logOpen: "Все шаги",
+  after: (list) => `после ${list}`,
+  tools: (n) => `шагов: ${n}`,
+  errors: (n) => `не справились: ${n}`,
+  crew: (n) => `агентов-помощников: ${n}`,
+  stripCost: "стоимость",
+  stripTokens: "токены",
+  stripTime: "время работы",
+  rowDoing: { read: "читает", search: "ищет", edit: "пишет", run: "выполняет команду", test: "проверяет", save: "сохраняет версию", web: "в интернете", message: "передаёт сообщение", agent: "ведёт агентов", wait: "ждёт", other: "думает" },
+  trades: { read: "чтение", write: "тексты", search: "поиск", scout: "разведка", build: "код", run: "команды", test: "проверка", ship: "сохранение и отправка", web: "поиск в интернете", radio: "связь", lead: "руководство", plan: "планирование", review: "разбор", design: "дизайн", guard: "безопасность", cook: "общая работа" },
+  rowStep: (done, total) => `шаг ${done}/${total}`,
+  rowPlan: (at, of, subject) => `Шаг ${at} из ${of}: ${subject}`,
+  aboutWhy: "Зачем",
+  headerWhy: (at, of, subject) => `Работают над шагом ${at} из ${of}: ${subject}`,
+  aboutForRequest: "для задачи из этого чата",
+  aboutLog: "Запись",
+  aboutLogText: "на вашем компьютере, в этом файле",
+  aboutLearns: "Учится ли он",
+  aboutLearnsText: (written) => `помнит в этом чате; в другие чаты само ничего не переходит. Остаются его файлы${written > 0 ? ` (${written})` : ""}.`,
+  rowEnded: { done: "закончил", failed: "не справился", stopped: "остановлен", gone: "закрыт без итога" },
+  stripPlan: "План",
+  stripPlanDone: (total) => `все шаги готовы (${total})`,
+  stripPlanAt: (at, total) => `Шаг ${at} из ${total}`,
+  stripWeek: "недельный лимит",
+  stripFive: "лимит на 5 часов",
+  stripRunsOut: (when) => `при таком темпе кончится ${when}`,
+  stripResets: (when) => `обновится ${when}`,
+  stripFull: "исчерпан",
+  stripUsed: (n) => `использовано ${n}%`,
+  stripHelpers: (n) => `помощников за работой: ${n}`,
+  andMore: (first, n) => `${first} и ещё задач: ${n}`,
+  stripTeamPress: "Сообщения команды",
+  stripDays: ["вс", "пн", "вт", "ср", "чт", "пт", "сб"],
+  stripResting: { sleeping: "спит", working: "работает", happy: "доволен", worried: "встревожен" },
+  stripCard: { done: "готово", now: "идёт сейчас", next: "следующий", by: "Работали", task: "Задача", where: "Где", doing: "Сейчас", time: "Время", cost: "Стоимость", main: "Claude, сам этот чат", ended: "закончил, уходит", failed: "не справился, уходит", stopped: "остановлен, уходит", gone: "закрыт без итога, уходит" },
+  stripTeam: {
+    fresh: (n) => `новых: ${n}`,
+    away: (name) => `${name} сейчас не работает`,
+    working: "работает сейчас",
+    isWorking: (name) => `${name} работает сейчас`,
+    worked: (name, ago) => `${name} работал(а) ${ago}`,
+    on: (branch) => `ветка работы ${branch}`,
+    more: (n) => `и ещё ${n} в этом проекте`,
+    wrote: (name) => `${name} написал(а)`,
+    aiWrote: (name) => `ИИ пользователя ${name} написал`
+  },
+  hubCrew: (running, ended) => `работает агентов-помощников: ${running}${ended > 0 ? ` · готово: ${ended}` : ""}`,
+  minutes: (n) => `${n} мин`,
+  seconds: (n) => `${n} с`,
+  hours: (n) => `${n} ч`,
+  quiet: (span) => `нет вестей ${span}`,
+  waits: { own: "ждёт свою фоновую работу", message: "ждёт сообщения", child: (name) => `ждёт своего под-агента: ${name}` },
+  stopWho: (name) => `Остановить ${name}`,
+  messageTo: (name) => `Написать ${name}, Enter отправит`,
+  you: "Вы",
+  answering: (name) => `${name} отвечает…`,
+  followUp: (name) => `Задать ${name} ещё вопрос, Enter отправит`,
+  launched: (name) => `${name} взялся за дело`,
+  denied: (reason) => `Отклонено: ${reason}`,
+  decimal: ",",
+  crewSay: crewSay$1,
+  inChat: (said) => `В этом чате: ${said}`,
+  inAsk: (said) => `В этом запросе: ${said}`,
+  soloSay: (isRunning) => isRunning ? "Claude делает это сам, без агентов-помощников" : "В этом чате нет агентов-помощников",
+  spentBy: (isCrew) => isCrew ? "Эти агенты" : "Этот чат",
+  shareUsed: (pct) => `${pct} от 5-часового лимита`,
+  atLeast: (sum) => `не менее ${sum}`,
+  saysNow: "Сейчас",
+  lastSaid: "Последнее сообщение",
+  saysFound: "Итог",
+  saysStopped: "Последний шаг",
+  agentShare: (pct) => `доля этого агента в 5-часовом лимите ${pct}`,
+  message: "Сообщение",
+  send: "отправить",
+  stop: "Остановить",
+  delivered: "Сообщение доставлено",
+  stopAsked: "Остановка запрошена",
+  stopRefused: "Остановка отклонена",
+  stopFailed: "Не удалось остановить агента",
+  notDelivered: (reason) => `Не доставлено: ${reason}`,
+  chats: {
+    title: "Другие чаты",
+    waitingTitle: "Ждут тебя",
+    waiting: (span) => span ? `ждёт ${span}` : "ждёт",
+    states: { working: "работает", idle: "свободен" },
+    untitled: "Новый чат",
+    more: (n) => `+${n} ещё`,
+    agentsTitle: "Агенты в других чатах",
+    emptyHere: "В этом чате агентов нет",
+    hubWaits: (n) => `чатов ждёт: ${n}`,
+    hubWorks: (n) => `чатов в работе: ${n}`
+  },
+  outside: {
+    badges: { chatgpt: "ChatGPT", gemini: "Gemini" },
+    states: { starting: "запускается", running: "работает", done: "готово", failed: "не справился" },
+    maybeWaiting: (app) => `возможно, ждёт вашего разрешения или выполняет одну долгую команду: загляните в окно ${app}`,
+    left: (app) => `помощник Claude завершился; ${app} при последней проверке ещё работал`,
+    short: { wait: "возможно, ждёт", left: "при последней проверке работал" },
+    hint: { wait: (app) => `Ждёт разрешения или выполняет долгую команду? Загляните в окно ${app}`, left: (app) => `помощник Claude завершился; ${app} может работать дальше сам` },
+    where: {
+      codex: "командная строка этого Mac (Codex)",
+      notInApp: "в приложении ChatGPT не видно",
+      agy: (title) => title ? `в приложении Antigravity, в чате «${title}»` : "в приложении Antigravity"
+    },
+    lands: "результат будет записан в",
+    report: "Отчёт",
+    lastMessage: "Последнее сообщение Codex",
+    tokens: (app, n) => `${app}: израсходовано токенов ${n}`,
+    helperModel: (model) => `Помощник Claude: ${model}`,
+    stopNote: (app) => `Остановка завершит только помощника Claude; работа в ${app} продолжится`,
+    handed: (counts) => `Передали работу: ${counts.map(([n, worker]) => `в ${BRAND[worker]} — ${n}`).join(", ")}`
+  },
+  crab: {
+    moods: { sleeping: "спит", working: "работает", happy: "доволен", worried: "волнуется" }
+  }
+};
+
+const VOWELS = "aeıioöuü";
+const HARMONY = { a: "ı", ı: "ı", e: "i", i: "i", o: "u", u: "u", ö: "ü", ü: "ü" };
+const BACK = "aıou";
+const lastVowel = (lower) => [...lower].reverse().find((ch) => VOWELS.includes(ch)) ?? "i";
+const suffixed = (name, pick) => {
+  const lower = name.toLocaleLowerCase("tr");
+  const buffer = VOWELS.includes(lower.at(-1) ?? "") ? "y" : "";
+  return `${name}'${buffer}${pick(lastVowel(lower))}`;
+};
+const SAID_ACCUSATIVE = { ChatGPT: "ChatGPT'yi" };
+const accusative = (name) => SAID_ACCUSATIVE[name] ?? suffixed(name, (vowel) => HARMONY[vowel] ?? "i");
+const dative = (name) => suffixed(name, (vowel) => BACK.includes(vowel) ? "a" : "e");
+const ONES = ["", "i", "si", "ü", "ü", "i", "sı", "si", "i", "u"];
+const TENS = ["", "u", "si", "u", "ı", "si", "ı", "i", "i", "ı"];
+const HUNDRED = 100;
+const TEN = 10;
+const ofThem = (n) => {
+  const suffix = n % TEN ? ONES[n % TEN] : n % HUNDRED ? TENS[Math.floor(n % HUNDRED / TEN)] : "ü";
+  return `${n}'${suffix}`;
+};
+const TO = { chatgpt: "ChatGPT'ye", gemini: "Gemini'ye" };
+const STATES$1 = [
+  ["running", "çalışıyor"],
+  ["waiting", "bekliyor"],
+  ["quiet", "sessiz"],
+  ["done", "bitti"],
+  ["failed", "başarısız"],
+  ["stopped", "durduruldu"],
+  ["ended", "sonucu bilinmeden kapandı"]
+];
+const SINCE = { sn: "'dir", dk: "'dır", sa: "'tir" };
+const forSpan = (span) => `${span}${SINCE[span.split(" ").at(-1) ?? ""] ?? ""}`;
+const crewSay = (c) => {
+  const parts = STATES$1.filter(([key]) => (c[key] ?? 0) > 0);
+  if (parts.length === 1)
+    return c.total === 1 ? `1 yardımcı ajan ${parts[0][1]}` : `${c.total} yardımcı ajanın hepsi ${parts[0][1]}`;
+  return `${c.total} yardımcı ajandan ${parts.map(([key, word]) => `${ofThem(c[key] ?? 0)} ${word}`).join(", ")}`;
+};
+const tr = {
+  pane: "Ajanlar",
+  backdropAlt: "Oturum şeridinin gökyüzü ve uzak tepeleri, günün saatine göre: Claude çalışırken kıvılcımlar yükselir",
+  command: "Ajanlar panelini aç/kapat: kim ne yapıyor, bitenler ne buldu; süre ve maliyet, sessiz ajan uyarısı; mesaj, durdur ve yeni görev",
+  cost: "Maliyet",
+  tokens: "Token",
+  time: "Süre",
+  running: "Çalışıyor",
+  silentGroup: "Sessiz",
+  finished: "Bitti",
+  planned: "Planlı",
+  emptyTitle: "Henüz ajan yok",
+  paneFailed: "Panel çizilemedi, düz liste gösteriliyor.",
+  moreAgents: (n) => `+${n} ajan daha`,
+  empty: "Bir görev ver, bir yengeç işe koyulsun: durumu, ilerlemesi ve maliyeti burada canlı görünür.",
+  round: "tur",
+  failed: "başarısız",
+  aborted: "durduruldu",
+  tokensWord: "token",
+  isRunning: "çalışıyor",
+  isFinished: "bitti",
+  opened: "Ajanlar paneli açıldı.",
+  closed: "Ajanlar paneli kapandı.",
+  done: "Bitti",
+  plan: "Plan",
+  design: "Tasarım",
+  tasks: "Görevler",
+  review: "Gözden geçirme",
+  agents: "Ajanlar",
+  busy: "çalışıyor",
+  total: "toplam",
+  completed: "tamamlandı",
+  starting: "başlıyor",
+  mainName: "Ana oturum",
+  mainType: "bu sohbet",
+  mainTask: "Bu sohbetteki iş",
+  dismiss: "Kapat",
+  brief: "Görev",
+  history: "Adımlar",
+  context: "hafıza",
+  efforts: { minimal: "en az düşünme", low: "az düşünme", medium: "orta düşünme", high: "derin düşünme", xhigh: "çok derin düşünme", max: "en derin düşünme" },
+  cheerFailed: "(×_×) olmadı",
+  show: "Göster",
+  details: "Detay",
+  thinking: "Düşünüyor",
+  doing: { read: "Okuyor", edit: "Düzenliyor", run: "Komut çalıştırıyor", agent: "Ajanla çalışıyor", other: "Araç kullanıyor" },
+  files: "Dosyalar",
+  moreFiles: (n) => `+${n} dosya daha`,
+  showAll: "Tamamını göster",
+  stepsWord: "adım",
+  modelWord: "model",
+  saysEnded: "Nasıl bitti",
+  ago: (span) => `${span} önce`,
+  now: "şimdi",
+  look: "Bak",
+  failedNow: "başarısız",
+  newTask: "Yeni görev",
+  agentLabel: "Ajan",
+  taskLabel: "Görev",
+  taskHint: "İşi anlat, Enter başlatır",
+  start: "başlat",
+  cancel: "Vazgeç",
+  noTypes: "Henüz bilinen ajan türü yok.",
+  noDescription: "Açıklama yok.",
+  spawnFailed: "Ajan başlatılamadı",
+  builtins: { "general-purpose": "Araştırma, arama ve çok adımlı iş", Explore: "Kodu hızlıca tarar, hiçbir şeyi değiştirmez", Plan: "İşin nasıl yapılacağını planlar" },
+  sources: { "built-in": "yerleşik", plugin: "eklenti", project: "proje", user: "kullanıcı" },
+  shareOf: (share) => `5 saatlik hakkın ≈%${share} kadarı`,
+  logOpen: "Tüm adımlar",
+  after: (list) => `${list} sonrası`,
+  tools: (n) => `${n} adım`,
+  errors: (n) => `${n} başarısız`,
+  crew: (n) => `${n} yardımcı ajan`,
+  stripCost: "maliyet",
+  stripTokens: "token",
+  stripTime: "çalışma süresi",
+  rowDoing: { read: "okuyor", search: "arıyor", edit: "yazıyor", run: "komut çalıştırıyor", test: "kontrol ediyor", save: "sürüm kaydediyor", web: "internette", message: "haber gönderiyor", agent: "ajan yönetiyor", wait: "bekliyor", other: "düşünüyor" },
+  trades: { read: "okuma", write: "belge yazımı", search: "arama", scout: "keşif", build: "kod yazımı", run: "komut çalıştırma", test: "kontrol", ship: "kaydetme ve gönderme", web: "internet araştırması", radio: "haberleşme", lead: "ekip yönetimi", plan: "planlama", review: "inceleme", design: "tasarım", guard: "güvenlik", cook: "genel iş" },
+  rowStep: (done, total) => `adım ${done}/${total}`,
+  rowPlan: (at, of, subject) => `Adım ${at}/${of}: ${subject}`,
+  aboutWhy: "Neden",
+  headerWhy: (at, of, subject) => `Adım ${at}/${of} için çalışıyorlar: ${subject}`,
+  aboutForRequest: "bu sohbette verdiğin iş için",
+  aboutLog: "Kaydı",
+  aboutLogText: "bilgisayarında, bu dosyada",
+  aboutLearns: "Öğreniyor mu",
+  aboutLearnsText: (written) => `bu sohbette hatırlar; başka sohbete kendiliğinden geçmez. Kalan, yazdığı dosyalardır${written > 0 ? ` (${written} dosya)` : ""}.`,
+  rowEnded: { done: "işini bitirdi", failed: "başarısız", stopped: "durduruldu", gone: "sonucu bilinmeden kapandı" },
+  stripPlan: "Plan",
+  stripPlanDone: (total) => `${total} adımın hepsi bitti`,
+  stripPlanAt: (at, total) => `Adım ${at}/${total}`,
+  stripWeek: "haftalık hak",
+  stripFive: "5 saatlik hak",
+  stripRunsOut: (when) => `bu hızla ${when} biter`,
+  stripResets: (when) => `${when} yenilenir`,
+  stripFull: "doldu",
+  stripUsed: (n) => `%${n} kullanıldı`,
+  stripHelpers: (n) => `${n} yardımcı ajan çalışıyor`,
+  andMore: (first, n) => `${first} ve ${n} iş daha`,
+  stripTeamPress: "Ekip mesajları",
+  stripDays: ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"],
+  stripResting: { sleeping: "uyuyor", working: "çalışıyor", happy: "keyifli", worried: "tedirgin" },
+  stripCard: { done: "bitti", now: "şu an sürüyor", next: "sırada", by: "Çalışan", task: "Görevi", where: "Nerede", doing: "Şu an", time: "Süre", cost: "Maliyet", main: "Claude, bu sohbetin kendisi", ended: "işini bitirdi, ayrılıyor", failed: "başarısız, ayrılıyor", stopped: "durduruldu, ayrılıyor", gone: "sonucu bilinmeden kapandı, ayrılıyor" },
+  stripTeam: {
+    fresh: (n) => `${n} yeni`,
+    away: (name) => `${name} şu an çalışmıyor`,
+    working: "şimdi çalışıyor",
+    isWorking: (name) => `${name} şimdi çalışıyor`,
+    worked: (name, ago) => `${name} ${ago} çalıştı`,
+    on: (branch) => `çalışma dalı ${branch}`,
+    more: (n) => `bu projede ${n} kişi daha`,
+    wrote: (name) => `${name} yazdı`,
+    aiWrote: (name) => `${name} adlı kişinin yapay zekâsı yazdı`
+  },
+  hubCrew: (running, ended) => `${running} yardımcı ajan çalışıyor${ended > 0 ? ` · ${ended} bitti` : ""}`,
+  pct: (n) => `%${n}`,
+  minutes: (n) => `${n} dk`,
+  seconds: (n) => `${n} sn`,
+  hours: (n) => `${n} sa`,
+  quiet: (span) => `${forSpan(span)} ses yok`,
+  waits: { own: "kendi arka plan işini bekliyor", message: "mesaj bekliyor", child: (name) => `alt ajanını bekliyor: ${name}` },
+  stopWho: (name) => `${accusative(name)} durdur`,
+  messageTo: (name) => `${dative(name)} yaz, Enter gönderir`,
+  you: "Sen",
+  answering: (name) => `${name} yanıtlıyor…`,
+  followUp: (name) => `${dative(name)} devam sorusu sor, Enter gönderir`,
+  launched: (name) => `${name} işe koyuldu`,
+  denied: (reason) => `Reddedildi: ${reason}`,
+  decimal: ",",
+  crewSay,
+  inChat: (said) => `Bu sohbette: ${said}`,
+  inAsk: (said) => `Bu istekte: ${said}`,
+  soloSay: (isRunning) => isRunning ? "Claude bu işi kendisi yapıyor, yardımcı ajan yok" : "Bu sohbette yardımcı ajan yok",
+  spentBy: (isCrew) => isCrew ? "Bu ajanlar" : "Bu sohbet",
+  shareUsed: (pct) => `5 saatlik haktan ${pct}`,
+  atLeast: (sum) => `en az ${sum}`,
+  saysNow: "Şimdi",
+  lastSaid: "Son söylediği",
+  saysFound: "Sonuç",
+  saysStopped: "Son adımı",
+  agentShare: (pct) => `bu ajanın 5 saatlik haktan payı ${pct}`,
+  message: "Mesaj",
+  send: "gönder",
+  stop: "Durdur",
+  delivered: "Mesaj iletildi",
+  stopAsked: "Durdurma istendi",
+  stopRefused: "Durdurma reddedildi",
+  stopFailed: "Bu ajan durdurulamadı",
+  notDelivered: (reason) => `İletilemedi: ${reason}`,
+  chats: {
+    title: "Diğer sohbetler",
+    waitingTitle: "Seni bekliyor",
+    waiting: (span) => span ? `${span} bekliyor` : "bekliyor",
+    states: { working: "çalışıyor", idle: "boşta" },
+    untitled: "Yeni sohbet",
+    more: (n) => `+${n} daha`,
+    agentsTitle: "Diğer sohbetlerdeki ajanlar",
+    emptyHere: "Bu sohbette ajan yok",
+    hubWaits: (n) => `${n} sohbet bekliyor`,
+    hubWorks: (n) => `${n} sohbet çalışıyor`
+  },
+  outside: {
+    badges: { chatgpt: "ChatGPT", gemini: "Gemini" },
+    states: { starting: "başlıyor", running: "çalışıyor", done: "bitti", failed: "başarısız" },
+    maybeWaiting: (app) => `izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: ${app} penceresine bak`,
+    left: (app) => `Claude yardımcısı ayrıldı; ${app} son görüldüğünde hâlâ çalışıyordu`,
+    short: { wait: "izin bekliyor olabilir", left: "son görüldüğünde çalışıyordu" },
+    hint: { wait: (app) => `İzin mi bekliyor, uzun bir komut mu çalıştırıyor? ${app} penceresine bak`, left: (app) => `Claude yardımcısı ayrıldı; ${app} kendi başına sürüyor olabilir` },
+    where: {
+      codex: "bu Mac'te, komut satırında (Codex)",
+      notInApp: "ChatGPT uygulamasında görünmez",
+      agy: (title) => title ? `Antigravity uygulamasında, '${title}' adlı sohbette` : "Antigravity uygulamasında"
+    },
+    lands: "sonuç şuraya yazılacak",
+    report: "Rapor",
+    lastMessage: "Codex'in son mesajı",
+    tokens: (app, n) => `${app} ${n} token kullandı`,
+    helperModel: (model) => `Claude yardımcısı: ${model}`,
+    stopNote: (app) => `Durdurursan yalnız Claude yardımcısı durur; ${app} penceresindeki iş sürer`,
+    handed: (counts) => `Bunlardan ${counts.map(([n, worker], i) => `${ofThem(n)} ${i === 0 ? "işi " : ""}${TO[worker]}`).join(", ")} verdi`
+  },
+  crab: {
+    moods: { sleeping: "uyuyor", working: "çalışıyor", happy: "mutlu", worried: "endişeli" }
+  }
+};
+
+const STRINGS = { tr, en, ru };
+let lang = "en";
+const t = () => STRINGS[lang];
+const tradeWord = (a) => a.trade === undefined ? "" : t().trades[a.trade];
+const jobWord = (a) => a.trade === "cook" ? "" : tradeWord(a);
+const setLang$4 = (next) => {
+  lang = next;
+  setLang$5(next);
+};
+const plainLang = () => lang === "tr" ? "tr" : "en";
+const langOf$4 = (value) => {
+  if (typeof value !== "string" || !value.trim())
+    return null;
+  if (/^(tr|turk|türk)/i.test(value.trim()))
+    return "tr";
+  if (/^(ru|russian|рус)/i.test(value.trim()))
+    return "ru";
+  return "en";
+};
+
+const KILO = 1000;
+const MEGA = 1e6;
+const COST_WIDE = 10;
+const SECOND$6 = 1000;
+const MINUTE_S = 60;
+const HOUR_S = 3600;
+const fixed = (n, digits) => n.toFixed(digits).replace(".", t().decimal);
+const fmtTokens = (n) => {
+  if (n >= MEGA || Math.round(n / KILO) >= KILO)
+    return `${fixed(n / MEGA, 1)}M`;
+  if (n >= KILO)
+    return `${Math.round(n / KILO)}k`;
+  return `${Math.round(n)}`;
+};
+const fmtCost = (usd) => `$${usd < COST_WIDE ? fixed(usd, 2) : fixed(usd, 1)}`;
+const fmtTime = (ms) => {
+  const s = Math.max(0, Math.round(ms / SECOND$6));
+  const h = Math.floor(s / HOUR_S);
+  const m = Math.floor(s % HOUR_S / MINUTE_S);
+  const ss = String(s % MINUTE_S).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+};
+const modelName = (id) => {
+  const m = /(fable|mythos|opus|sonnet|haiku)-(\d+)(?:-(\d{1,2})(?!\d))?/i.exec(id);
+  const [, family = "", major = "", minor] = m ?? [];
+  if (!family)
+    return id.replace(/^claude-/, "").replace(/\[.*\]$/, "") || "—";
+  return `${family.charAt(0).toUpperCase()}${family.slice(1).toLowerCase()} ${major}${minor ? "." + minor : ""}`;
+};
+const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const PATH_DEPTH = 3;
+const shortPath$1 = (path, depth = PATH_DEPTH) => {
+  const parts = path.split("/").filter(Boolean);
+  const tail = parts.slice(-depth).join("/");
+  return parts.length > depth ? `…/${tail}` : path;
+};
+
+const DEFAULT_TYPE = "general-purpose";
+const BUILTIN_TYPES = [
+  { name: DEFAULT_TYPE, description: "Research, search and multi-step work", source: "built-in" },
+  { name: "Explore", description: "Fast, read-only code search", source: "built-in" },
+  { name: "Plan", description: "Drafts an implementation plan", source: "built-in" }
+];
+const chosenOf = (types, draft) => types.find((type) => type.name === draft?.type) ?? types[0];
+const describe = (type) => t().builtins[type.name] ?? (type.description || t().noDescription);
+const sourceWord = (source) => t().sources[source] ?? source;
+
+const restingCrab = (turns) => ({ mood: "sleeping", turns, endedAt: 0 });
+
+const BARE = ["onChats", "onNewTask", "onCancelTask"];
+const ONE = ["onToggle", "onLook", "onBrief", "onReport", "onStop", "onLog", "onPickType", "onStartTask"];
+const SEND = "onSend";
+function pageHandlers(act) {
+  const bare = Object.fromEntries(BARE.map((name) => [name, () => act(name)]));
+  const one = Object.fromEntries(ONE.map((name) => [name, (arg) => act(name, arg)]));
+  return { ...bare, ...one, onSend: (id, text) => act(SEND, JSON.stringify([id, text])) };
+}
+
+const SHELLS$2 = ["#D97757", "#4FA3C7", "#6BB26F", "#B07CC6", "#E07A9A", "#7C93B8", "#4DB6A0", "#B8977A"];
+const EYES = ["dot", "tall", "wide", "wink"];
+const NAMES$1 = ["Pip", "Mako", "Nori", "Kiko", "Kelp", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
+const CLAY$1 = SHELLS$2[0] ?? "#D97757";
+const OUTSIDE_SHELL = { chatgpt: "#10A37F", gemini: "#5B8DEF" };
+const hashOf = (id) => [...id].reduce((sum, ch) => sum * 31 + ch.charCodeAt(0) >>> 0, 7);
+const nameAt = (slot) => {
+  const name = NAMES$1[slot % NAMES$1.length] ?? "Pip";
+  const round = Math.floor(slot / NAMES$1.length) + 1;
+  return round === 1 ? name : `${name} ${round}`;
+};
+const lookAt = (slot) => ({
+  shell: SHELLS$2[slot % SHELLS$2.length] ?? CLAY$1,
+  eyes: EYES[Math.floor(slot / SHELLS$2.length) % EYES.length] ?? "dot",
+  name: nameAt(slot)
+});
+const lookOf$2 = (a) => {
+  const look = lookAt(a.look ?? hashOf(a.id) % NAMES$1.length);
+  if (a.outside)
+    return { ...look, shell: OUTSIDE_SHELL[a.outside.worker], name: `${t().outside.badges[a.outside.worker]} · ${look.name}` };
+  return a.isMain === true ? { ...look, name: t().mainName } : look;
+};
+
+const QUIET_MS$1 = 2 * 60000;
+const ENGINE_ENDED = ["completed", "failed", "killed"];
+const PAUSED = ["waiting", "idle"];
+const AGENT_CALLS = ["Agent", "Task"];
+const HELD_MAX_MS = 30 * 60000;
+const MISS_POLLS = 3;
+const OPEN$1 = ["working", "waiting", "silent"];
+const time = (value) => Number.isFinite(value) ? value : 0;
+const lastEventOf = (a) => Math.max(time(a.heardAt), time(a.startedAt), time(a.wokeAt), time(a.answeredAt), time(a.endedAt));
+const lastHeard = (a) => Math.max(time(a.heardAt), time(a.startedAt), time(a.wokeAt));
+function answeredOf(a) {
+  if (a.status === "done")
+    return a.answeredAt ?? a.endedAt ?? lastHeard(a);
+  if (a.status !== "running" || a.answeredAt !== undefined || a.answer === undefined)
+    return;
+  const last = a.thread?.at(-1);
+  return last?.from === "agent" && last.at >= (a.heardAt ?? 0) && (a.wokeAt ?? 0) <= last.at ? last.at : undefined;
+}
+const isHeld = (a, after) => a.engine !== undefined && a.engine.since >= after && !ENGINE_ENDED.includes(a.engine.status) && (a.misses ?? 0) < MISS_POLLS;
+function openChildOf(a, list) {
+  if (a.agentId === undefined)
+    return;
+  const child = list.filter((kid) => kid.parentId === a.agentId && kid.status === "running").at(-1);
+  return child === undefined ? undefined : lookOf$2(child).name;
+}
+function afterAnswer(a, answered, o) {
+  const child = openChildOf(a, o.list);
+  if (child !== undefined)
+    return { kind: "waiting", since: answered, waitsOn: "child", child };
+  if (isHeld(a, answered) && o.at - lastEventOf(a) < HELD_MAX_MS)
+    return { kind: "waiting", since: answered, waitsOn: "own" };
+  return { kind: "done", since: a.endedAt ?? answered };
+}
+const callState = (e) => ({ kind: "working", since: e.at, tool: e.tool });
+const UNLISTED_STALE_MS = 2 * 60 * 60000;
+function isStaleWork(a, at) {
+  const quiet = at - lastEventOf(a);
+  if (a.isListed !== true)
+    return quiet >= UNLISTED_STALE_MS;
+  return a.engine !== undefined && a.engine.status !== "running" && quiet >= HELD_MAX_MS;
+}
+function atWork(a, at, list) {
+  const isStale = isStaleWork(a, at) && openChildOf(a, list) === undefined;
+  const open = isStale ? [] : (a.history ?? []).filter((e) => e.endAt === undefined);
+  const work = open.find((e) => !AGENT_CALLS.includes(e.tool));
+  if (work !== undefined)
+    return callState(work);
+  if (a.stepAt !== undefined && !isStale)
+    return { kind: "working", since: a.stepAt };
+  const first = open[0];
+  if (first !== undefined) {
+    const child = openChildOf(a, list);
+    return child === undefined ? callState(first) : { kind: "waiting", since: first.at, waitsOn: "child", child };
+  }
+  const heard = lastHeard(a);
+  const word = a.engine;
+  if (word !== undefined && PAUSED.includes(word.status) && word.since >= heard && (a.misses ?? 0) < MISS_POLLS) {
+    return { kind: "waiting", since: word.since, waitsOn: word.status === "idle" ? "message" : "own" };
+  }
+  return at - heard < QUIET_MS$1 ? { kind: "working", since: heard } : { kind: "silent", since: heard };
+}
+function stateOf$4(a, at, list = []) {
+  const ended = a.endedAt ?? lastHeard(a);
+  if (a.status === "failed")
+    return { kind: a.endReason === "aborted" ? "stopped" : "failed", since: ended };
+  if (a.status === "ended")
+    return { kind: "ended", since: ended };
+  if (a.isMain === true)
+    return a.status === "running" ? { kind: "working", since: lastHeard(a) } : { kind: "done", since: ended };
+  const answered = answeredOf(a);
+  return answered === undefined ? atWork(a, at, list) : afterAnswer(a, answered, { at, list });
+}
+const crewStateOf = (a) => a.crew ?? stateOf$4(a, lastHeard(a));
+const kindOf$3 = (a) => crewStateOf(a).kind;
+const isWorking = (a) => kindOf$3(a) === "working";
+const isOpen = (a) => OPEN$1.includes(kindOf$3(a));
+
+const textOf$1 = (entry, lang) => entry[lang === "tr" ? 1 : 0];
+const own = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
+function fill(template, x = "") {
+  const named = x.trim();
+  return template.replace(/\[([^\]]*)\]/g, (_, part) => named ? part : "").replace(/\{x\}/g, named);
+}
+const READ$1 = ["Reading a file[: {x}]", "Bir dosyayı okuyor[: {x}]", "file"];
+const SEARCH = ["Searching inside files[ for “{x}”]", "Dosyaların içinde[ “{x}”] arıyor", "arg"];
+const TESTS = ["Running the tests", "Testleri çalıştırıyor"];
+const BUILD = ["Building the project", "Projeyi derliyor (çalışır hale getiriyor)"];
+const INSTALL = ["Installing the packages the project needs", "Projenin ihtiyaç duyduğu paketleri kuruyor"];
+const LINT = ["Checking the code against the style rules", "Kodun yazım kurallarına uyduğunu denetliyor"];
+const TYPES$2 = ["Checking the code for type errors", "Kodda tip hatası var mı diye denetliyor"];
+const FORMAT = ["Tidying the code’s layout", "Kodun biçimini düzeltiyor"];
+const SCRIPT = ["Running a script[: {x}]", "Bir betik (küçük program) çalıştırıyor[: {x}]", "first"];
+const SHAPE = ["Tidying a command’s output", "Bir komutun çıktısını düzenliyor"];
+const PROCESSES = ["Looking at the running programs", "Çalışan programlara bakıyor"];
+const DATABASE = ["Querying the database", "Veritabanını sorguluyor"];
+const ARCHIVE = ["Working with an archive file", "Arşiv (sıkıştırılmış) dosyasıyla çalışıyor"];
+const VERSION = ["Checking which version is installed", "Kurulu sürüme bakıyor"];
+const VENV = ["Making a separate place for the project’s Python packages", "Projenin Python paketleri için ayrı bir ortam oluşturuyor"];
+const MACHINE = ["Checking how this computer is doing", "Bu bilgisayarın durumuna bakıyor"];
+const SCAN = ["Checking the code for security holes", "Kodda güvenlik açığı arıyor"];
+const CLEAN = ["Clearing the old build files", "Eski derleme dosyalarını temizliyor"];
+const SERVICE = ["Working with the {x} service", "{x} servisiyle çalışıyor"];
+const COMMANDS$1 = {
+  cat: READ$1,
+  head: READ$1,
+  tail: READ$1,
+  less: READ$1,
+  more: READ$1,
+  bat: READ$1,
+  grep: SEARCH,
+  rg: SEARCH,
+  ag: SEARCH,
+  ack: SEARCH,
+  ls: ["Listing the files in a folder", "Bir klasördeki dosyaları listeliyor"],
+  tree: ["Listing the files in a folder", "Bir klasördeki dosyaları listeliyor"],
+  find: ["Looking for files", "Dosya arıyor"],
+  fd: ["Looking for files", "Dosya arıyor"],
+  wc: ["Counting lines", "Satırları sayıyor"],
+  diff: ["Comparing two files", "İki dosyayı karşılaştırıyor"],
+  sed: ["Reading part of a file[: {x}]", "Bir dosyanın bir bölümünü okuyor[: {x}]", "file"],
+  awk: SHAPE,
+  sort: SHAPE,
+  uniq: SHAPE,
+  cut: SHAPE,
+  tr: SHAPE,
+  xargs: SHAPE,
+  tee: SHAPE,
+  column: SHAPE,
+  jq: ["Reading JSON data", "JSON verisini okuyor"],
+  cd: ["Moving to another folder", "Başka bir klasöre geçiyor"],
+  pwd: ["Checking which folder it is in", "Hangi klasörde olduğuna bakıyor"],
+  mkdir: ["Making a new folder[: {x}]", "Yeni bir klasör oluşturuyor[: {x}]", "file"],
+  touch: ["Making an empty file[: {x}]", "Boş bir dosya oluşturuyor[: {x}]", "file"],
+  cp: ["Copying files", "Dosya kopyalıyor"],
+  mv: ["Moving or renaming files", "Dosya taşıyor ya da adını değiştiriyor"],
+  rm: ["Deleting a file[: {x}]", "Dosya siliyor[: {x}]", "file"],
+  rmdir: ["Deleting an empty folder", "Boş bir klasörü siliyor"],
+  ln: ["Making a shortcut to a file", "Bir dosyaya kısayol oluşturuyor"],
+  chmod: ["Changing who may use a file", "Bir dosyanın izinlerini değiştiriyor"],
+  chown: ["Changing who owns a file", "Bir dosyanın sahibini değiştiriyor"],
+  echo: ["Printing a line of text[: “{x}”]", "Ekrana bir yazı yazdırıyor[: “{x}”]", "arg"],
+  printf: ["Printing a line of text[: “{x}”]", "Ekrana bir yazı yazdırıyor[: “{x}”]", "arg"],
+  curl: ["Fetching data from the internet[: {x}]", "İnternetten veri alıyor[: {x}]", "host"],
+  wget: ["Downloading from the internet[: {x}]", "İnternetten indiriyor[: {x}]", "host"],
+  kill: ["Stopping a running program", "Çalışan bir programı durduruyor"],
+  pkill: ["Stopping a running program", "Çalışan bir programı durduruyor"],
+  killall: ["Stopping a running program", "Çalışan bir programı durduruyor"],
+  ps: PROCESSES,
+  top: PROCESSES,
+  lsof: PROCESSES,
+  pgrep: PROCESSES,
+  sleep: ["Waiting a moment", "Kısa bir süre bekliyor"],
+  open: ["Opening a file or an app", "Bir dosyayı ya da uygulamayı açıyor"],
+  which: ["Checking whether a tool is installed", "Bir aracın kurulu olup olmadığına bakıyor"],
+  type: ["Checking whether a tool is installed", "Bir aracın kurulu olup olmadığına bakıyor"],
+  env: ["Looking at the environment settings", "Ortam ayarlarına bakıyor"],
+  printenv: ["Looking at the environment settings", "Ortam ayarlarına bakıyor"],
+  date: ["Checking the date and time", "Tarihe ve saate bakıyor"],
+  tar: ARCHIVE,
+  zip: ARCHIVE,
+  unzip: ARCHIVE,
+  gzip: ARCHIVE,
+  gunzip: ARCHIVE,
+  ssh: ["Connecting to another computer", "Başka bir bilgisayara bağlanıyor"],
+  scp: ["Copying files to another computer", "Başka bir bilgisayara dosya kopyalıyor"],
+  rsync: ["Copying files, only what changed", "Dosyaları kopyalıyor (yalnızca değişenleri)"],
+  sqlite3: DATABASE,
+  psql: DATABASE,
+  mysql: DATABASE,
+  du: ["Checking how much disk space is used", "Ne kadar disk alanı kullanıldığına bakıyor"],
+  df: ["Checking how much disk space is free", "Ne kadar boş disk alanı olduğuna bakıyor"],
+  stat: ["Looking at a file’s details", "Bir dosyanın bilgilerine bakıyor"],
+  file: ["Looking at a file’s details", "Bir dosyanın bilgilerine bakıyor"],
+  shasum: ["Taking a file’s fingerprint", "Bir dosyanın parmak izini (özetini) alıyor"],
+  md5: ["Taking a file’s fingerprint", "Bir dosyanın parmak izini (özetini) alıyor"],
+  screencapture: ["Taking a screenshot", "Ekran görüntüsü alıyor"],
+  ffmpeg: ["Processing a video or sound file", "Bir video ya da ses dosyasını işliyor"],
+  osascript: ["Driving a Mac app with a script", "Bir Mac uygulamasını betikle yönetiyor"],
+  tsc: TYPES$2,
+  eslint: LINT,
+  biome: LINT,
+  ruff: LINT,
+  prettier: FORMAT,
+  jest: TESTS,
+  vitest: TESTS,
+  pytest: TESTS,
+  mocha: TESTS,
+  playwright: TESTS,
+  python: SCRIPT,
+  python3: SCRIPT,
+  node: SCRIPT,
+  deno: SCRIPT,
+  ruby: SCRIPT,
+  perl: SCRIPT,
+  bash: SCRIPT,
+  sh: SCRIPT,
+  zsh: SCRIPT,
+  pip: INSTALL,
+  pip3: INSTALL,
+  poetry: INSTALL,
+  pod: INSTALL,
+  gem: INSTALL,
+  gradle: BUILD,
+  gradlew: BUILD,
+  venv: VENV,
+  "http.server": ["Starting a small web server on this computer", "Bu bilgisayarda küçük bir web sunucusu başlatıyor"],
+  uptime: MACHINE,
+  sysctl: MACHINE,
+  vm_stat: MACHINE,
+  memory_pressure: MACHINE,
+  sw_vers: MACHINE,
+  system_profiler: MACHINE,
+  sips: ["Resizing or converting a picture", "Bir resmi boyutlandırıyor ya da dönüştürüyor"],
+  ffprobe: ["Looking at a video or sound file’s details", "Bir video ya da ses dosyasının bilgilerine bakıyor"],
+  strings: ["Looking at the words inside a file", "Bir dosyanın içindeki yazılara bakıyor"],
+  readlink: ["Looking at a file’s details", "Bir dosyanın bilgilerine bakıyor"],
+  realpath: ["Looking at a file’s details", "Bir dosyanın bilgilerine bakıyor"],
+  paste: SHAPE,
+  basename: SHAPE,
+  dirname: SHAPE,
+  diskutil: ["Looking at the disks", "Disklere bakıyor"],
+  gitleaks: SCAN,
+  "osv-scanner": SCAN,
+  trivy: SCAN,
+  semgrep: SCAN,
+  kubectl: ["Working with the servers the app runs on", "Uygulamanın çalıştığı sunucularla çalışıyor"],
+  supabase: SERVICE,
+  vercel: SERVICE,
+  wrangler: SERVICE,
+  firebase: SERVICE,
+  netlify: SERVICE,
+  aws: SERVICE,
+  gcloud: SERVICE
+};
+const UNSTAGE = ["Taking back the changes picked for saving", "Kayıt için seçilen değişiklikleri geri çekiyor"];
+const DISCARD = ["Putting files back as they were (unsaved edits are lost)", "Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)"];
+const GIT = {
+  rest: ["Working with the project’s saved history (git)", "Projenin kayıtlı geçmişiyle (git) çalışıyor"],
+  sub: {
+    status: ["Checking which files have changed", "Hangi dosyaların değiştiğine bakıyor"],
+    diff: ["Looking over the changes made", "Yapılan değişiklikleri inceliyor"],
+    log: ["Looking at the earlier saved versions", "Daha önce kaydedilmiş sürümlere bakıyor"],
+    show: ["Looking at an earlier saved version", "Daha önce kaydedilmiş bir sürüme bakıyor"],
+    blame: ["Checking who last changed each line", "Her satırı en son kimin değiştirdiğine bakıyor"],
+    add: ["Picking the changes to save", "Kaydedilecek değişiklikleri seçiyor"],
+    commit: ["Saving the changes as a new version (commit)", "Değişiklikleri yeni bir sürüm olarak kaydediyor (commit)"],
+    push: ["Sending the saved versions to the shared copy (push)", "Kaydedilen sürümleri ortak kopyaya gönderiyor (push)"],
+    pull: ["Bringing in what is new in the shared copy", "Ortak kopyadaki yenilikleri alıyor"],
+    fetch: ["Checking what is new in the shared copy", "Ortak kopyada ne yeni diye bakıyor"],
+    checkout: ["Switching to another line of work (branch)", "Başka bir çalışma dalına (branch) geçiyor"],
+    switch: ["Switching to another line of work (branch)", "Başka bir çalışma dalına (branch) geçiyor"],
+    branch: ["Looking at the lines of work (branches)", "Çalışma dallarına (branch) bakıyor"],
+    merge: ["Joining two lines of work", "İki çalışma dalını birleştiriyor"],
+    rebase: ["Moving its saved versions onto the newest code", "Kendi kayıtlarını en güncel kodun üstüne taşıyor"],
+    "cherry-pick": ["Copying one saved change onto this branch", "Kaydedilmiş tek bir değişikliği bu dala kopyalıyor"],
+    stash: ["Setting unfinished changes aside", "Yarım kalan değişiklikleri kenara koyuyor"],
+    reset: UNSTAGE,
+    restore: DISCARD,
+    revert: ["Undoing an earlier saved version", "Daha önce kaydedilmiş bir sürümü geri alıyor"],
+    clean: ["Deleting files that were never saved", "Hiç kaydedilmemiş dosyaları siliyor"],
+    clone: ["Downloading a project", "Bir projeyi indiriyor"],
+    init: ["Starting to keep this folder’s history", "Bu klasörün geçmişini tutmaya başlıyor"],
+    worktree: ["Working with a separate copy of the project", "Projenin ayrı bir çalışma kopyasıyla çalışıyor"],
+    tag: ["Naming a saved version", "Kaydedilmiş bir sürüme ad veriyor"],
+    remote: ["Looking at where the shared copy lives", "Ortak kopyanın nerede durduğuna bakıyor"],
+    mv: ["Moving or renaming files", "Dosya taşıyor ya da adını değiştiriyor"],
+    "rev-parse": ["Looking up where the project’s history stands", "Projenin kayıt bilgisine bakıyor"],
+    "ls-files": ["Listing the files the project keeps", "Projede kayıtlı dosyaları listeliyor"],
+    config: ["Looking at or changing git’s settings", "Git ayarlarına bakıyor ya da onları değiştiriyor"],
+    reflog: ["Looking at the record of recent moves", "Son hareketlerin kaydına bakıyor"],
+    "ls-remote": ["Checking what the shared copy holds", "Ortak kopyada neler olduğuna bakıyor"],
+    "for-each-ref": ["Looking at the lines of work (branches)", "Çalışma dallarına (branch) bakıyor"],
+    bisect: ["Hunting for the version that broke something", "Bir şeyi bozan sürümü arıyor"]
+  }
+};
+const GH = {
+  rest: ["Working with GitHub", "GitHub ile çalışıyor"],
+  sub: {
+    pr: ["Looking at the change requests (PRs) on GitHub", "GitHub’daki değişiklik isteklerine (PR) bakıyor"],
+    issue: ["Looking at the open notes (issues) on GitHub", "GitHub’daki açık kayıtlara (issue) bakıyor"],
+    run: ["Checking GitHub’s automatic checks", "GitHub’daki otomatik kontrollerin sonucuna bakıyor"],
+    workflow: ["Checking GitHub’s automatic checks", "GitHub’daki otomatik kontrollerin sonucuna bakıyor"],
+    api: ["Asking GitHub for information", "GitHub’dan bilgi alıyor"],
+    repo: ["Looking at a project on GitHub", "GitHub’daki bir projeye bakıyor"],
+    release: ["Working with a published version on GitHub", "GitHub’da yayımlanmış bir sürümle çalışıyor"],
+    auth: ["Checking its sign-in to GitHub", "GitHub oturumuna bakıyor"]
+  }
+};
+const PACKAGE = {
+  rest: ["Running one of the project’s own jobs[: {x}]", "Projenin hazır işlerinden birini çalıştırıyor[: {x}]"],
+  sub: {
+    "": INSTALL,
+    install: INSTALL,
+    i: INSTALL,
+    add: INSTALL,
+    ci: INSTALL,
+    update: INSTALL,
+    upgrade: INSTALL,
+    version: ["Raising the package’s version number", "Paketin sürüm numarasını artırıyor"],
+    uninstall: ["Removing a package", "Bir paketi kaldırıyor"],
+    remove: ["Removing a package", "Bir paketi kaldırıyor"],
+    test: TESTS,
+    t: TESTS,
+    build: BUILD,
+    dev: ["Starting the app to try it out", "Uygulamayı denemek için başlatıyor"],
+    start: ["Starting the app", "Uygulamayı başlatıyor"],
+    serve: ["Starting the app", "Uygulamayı başlatıyor"],
+    lint: LINT,
+    typecheck: TYPES$2,
+    "type-check": TYPES$2,
+    check: LINT,
+    format: FORMAT,
+    publish: ["Publishing the package for everyone", "Paketi herkesin kullanımına yayımlıyor"],
+    audit: ["Checking the packages for known security holes", "Paketlerde bilinen güvenlik açığı arıyor"],
+    outdated: ["Looking for packages with newer versions", "Yeni sürümü çıkmış paketlere bakıyor"],
+    ls: ["Looking at the installed packages", "Kurulu paketlere bakıyor"],
+    list: ["Looking at the installed packages", "Kurulu paketlere bakıyor"]
+  }
+};
+const DOCKER = {
+  rest: ["Working with a container (a boxed-up app)", "Bir kapsayıcıyla (kutulanmış uygulama) çalışıyor"],
+  sub: {
+    build: ["Packing the app into a container", "Uygulamayı bir kapsayıcıya paketliyor"],
+    run: ["Starting a container (a boxed-up app)", "Bir kapsayıcıyı (kutulanmış uygulama) başlatıyor"],
+    ps: ["Looking at the running containers", "Çalışan kapsayıcılara bakıyor"],
+    logs: ["Reading a container’s log", "Bir kapsayıcının kayıtlarını okuyor"],
+    compose: ["Starting or stopping the app’s containers", "Uygulamanın kapsayıcılarını başlatıyor ya da durduruyor"],
+    exec: ["Running a command inside a container", "Bir kapsayıcının içinde komut çalıştırıyor"],
+    stop: ["Stopping a container", "Bir kapsayıcıyı durduruyor"],
+    rm: ["Deleting a container", "Bir kapsayıcıyı siliyor"],
+    rmi: ["Deleting a container image", "Bir kapsayıcı kalıbını siliyor"],
+    images: ["Looking at the container images", "Kapsayıcı kalıplarına bakıyor"],
+    info: ["Checking how Docker is doing", "Docker’ın durumuna bakıyor"]
+  }
+};
+const CLAUDE = {
+  rest: ["Running a Claude Code command", "Bir Claude Code komutu çalıştırıyor"],
+  sub: {
+    test: ["Running the mod’s tests", "Modun testlerini çalıştırıyor"],
+    validate: ["Checking that the mod follows the rules", "Modun kurallara uyduğunu denetliyor"],
+    install: ["Installing a mod", "Bir mod kuruyor"],
+    marketplace: ["Looking at where mods are installed from", "Modların kurulduğu kaynağa bakıyor"]
+  }
+};
+const FLUTTER = {
+  rest: ["Running a Flutter command", "Bir Flutter komutu çalıştırıyor"],
+  sub: {
+    run: ["Starting the app on a phone or simulator", "Uygulamayı telefonda ya da simülatörde başlatıyor"],
+    build: BUILD,
+    test: TESTS,
+    analyze: LINT,
+    format: FORMAT,
+    pub: INSTALL,
+    clean: CLEAN,
+    doctor: ["Checking the Flutter setup", "Flutter kurulumunu denetliyor"],
+    devices: ["Looking at the phones and simulators it can use", "Kullanabileceği telefonlara ve simülatörlere bakıyor"]
+  }
+};
+const DART = {
+  rest: ["Running a Dart command", "Bir Dart komutu çalıştırıyor"],
+  sub: {
+    format: FORMAT,
+    fix: FORMAT,
+    analyze: LINT,
+    test: TESTS,
+    pub: INSTALL,
+    compile: BUILD,
+    build_runner: ["Generating code from the project’s rules", "Projenin kurallarından kod üretiyor"]
+  }
+};
+const TOOLCHAIN = { rest: BUILD, sub: { test: TESTS, run: SCRIPT, install: INSTALL, fmt: FORMAT, clippy: LINT, vet: LINT } };
+const SWIFT = { rest: SCRIPT, sub: { build: BUILD, test: TESTS, run: ["Starting the app", "Uygulamayı başlatıyor"], package: INSTALL } };
+const MAKE = {
+  rest: ["Running one of the project’s own jobs[: {x}]", "Projenin hazır işlerinden birini çalıştırıyor[: {x}]"],
+  sub: { "": BUILD, all: BUILD, build: BUILD, test: TESTS, check: TESTS, lint: LINT, install: INSTALL, clean: CLEAN }
+};
+const UV = { rest: INSTALL, sub: { run: SCRIPT, venv: VENV, pip: INSTALL, add: INSTALL, sync: INSTALL } };
+const XCODE = {
+  rest: BUILD,
+  sub: { build: BUILD, test: TESTS, clean: CLEAN, archive: ["Packing the app for the App Store", "Uygulamayı App Store için paketliyor"] }
+};
+const BREW_LOOK = ["Looking at the tools on this Mac", "Bu Mac’teki araçlara bakıyor"];
+const BREW_GET = ["Installing or updating a tool on this Mac", "Bu Mac’e bir araç kuruyor ya da güncelliyor"];
+const BREW_DROP = ["Removing a tool from this Mac", "Bu Mac’ten bir aracı kaldırıyor"];
+const BREW = {
+  rest: BREW_GET,
+  sub: {
+    install: BREW_GET,
+    reinstall: BREW_GET,
+    upgrade: BREW_GET,
+    update: BREW_GET,
+    tap: BREW_GET,
+    uninstall: BREW_DROP,
+    remove: BREW_DROP,
+    rm: BREW_DROP,
+    list: BREW_LOOK,
+    ls: BREW_LOOK,
+    info: BREW_LOOK,
+    search: BREW_LOOK,
+    outdated: BREW_LOOK,
+    doctor: BREW_LOOK,
+    config: BREW_LOOK,
+    "--version": BREW_LOOK,
+    services: ["Starting or stopping a service in the background", "Arka planda çalışan bir servisi başlatıyor ya da durduruyor"],
+    cleanup: ["Clearing old downloads of tools", "Araçların eski indirmelerini temizliyor"]
+  }
+};
+const FAMILIES = {
+  git: GIT,
+  gh: GH,
+  npm: PACKAGE,
+  pnpm: PACKAGE,
+  yarn: PACKAGE,
+  bun: PACKAGE,
+  docker: DOCKER,
+  "docker-compose": DOCKER,
+  claude: CLAUDE,
+  flutter: FLUTTER,
+  dart: DART,
+  cargo: TOOLCHAIN,
+  go: TOOLCHAIN,
+  swift: SWIFT,
+  make: MAKE,
+  brew: BREW,
+  uv: UV,
+  xcodebuild: XCODE
+};
+
+const WRAPPERS = new Set(["sudo", "time", "command", "exec", "nohup", "env", "timeout", "nice", "then", "do", "else", "if", "while", "until", "!"]);
+const NO_VALUES = new Set;
+const WRAPPER_VALUES = {
+  sudo: new Set(["-u", "-g", "-U", "-C", "-h", "-p", "-r", "-t", "-D", "-R", "-T"]),
+  env: new Set(["-u", "-C", "-S", "-P"]),
+  nice: new Set(["-n"]),
+  timeout: new Set(["-s", "-k"]),
+  exec: new Set(["-a"])
+};
+const DURATION = /^\d+(\.\d+)?[smhd]?$/;
+const XARGS_VALUES = new Set(["-I", "-n", "-P", "-L", "-s", "-d", "-E"]);
+const GIT_VALUES = new Set(["-C", "-c"]);
+const base = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
+const isFlag = (word) => word.startsWith("-");
+const withoutHeredocs = (command) => command.replace(/\\\n/g, " ").replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n(?:[\s\S]*?\n)?\s*\2(?=\s|$)/g, "<< $3");
+const isEscaped = (line, i) => {
+  let count = 0;
+  while (line[i - 1 - count] === "\\")
+    count += 1;
+  return count % 2 === 1;
+};
+const isKept = (line, i) => /[$<>=)]\s*$/.test(line.slice(0, i));
+const isInKept = (scan) => scan.groups.some((group) => group.isKept);
+function isOpenAt(scan, line, i) {
+  const ch = line[i] ?? "";
+  if (scan.quote === '"' && ch === "(" && line[i - 1] === "$") {
+    scan.groups.push({ isKept: true, quote: '"' });
+    scan.quote = "";
+    return false;
+  }
+  if (scan.quote !== "") {
+    if (ch === scan.quote && (ch === "'" || !isEscaped(line, i)))
+      scan.quote = "";
+    return false;
+  }
+  if ((ch === '"' || ch === "'" || ch === "`") && !isEscaped(line, i))
+    scan.quote = ch;
+  else if (ch === "(" || ch === "{")
+    scan.groups.push({ isKept: isKept(line, i) || isInKept(scan), quote: "" });
+  else if (ch === ")" || ch === "}")
+    scan.quote = scan.groups.pop()?.quote ?? "";
+  return scan.quote === "" && !isInKept(scan);
+}
+function stepsOf$1(command) {
+  const line = withoutHeredocs(command);
+  const scan = { quote: "", groups: [] };
+  const steps = [[]];
+  let word = "";
+  const close = (isStepEnd) => {
+    steps.at(-1)?.push(word.trim());
+    word = "";
+    if (isStepEnd)
+      steps.push([]);
+  };
+  for (let i = 0;i < line.length; i += 1) {
+    const ch = line[i] ?? "";
+    const two = line.slice(i, i + 2);
+    if (!isOpenAt(scan, line, i))
+      word += ch;
+    else if (ch === "\\") {
+      word += two;
+      i += 1;
+    } else if (two === "&&" || two === "||") {
+      close(true);
+      i += 1;
+    } else if (ch === ";" || ch === `
+`)
+      close(true);
+    else if (ch === "|")
+      close(false);
+    else if (ch === "&" && line[i - 1] !== ">" && line[i + 1] !== ">")
+      close(true);
+    else
+      word += ch;
+  }
+  close(false);
+  return steps.map((pipe) => pipe.filter(Boolean)).filter((pipe) => pipe.length > 0);
+}
+function rawWordsOf(command) {
+  const scan = { quote: "", groups: [] };
+  const words = [];
+  let word = "";
+  for (let i = 0;i < command.length; i += 1) {
+    const ch = command[i] ?? "";
+    if (!isOpenAt(scan, command, i) || !/\s/.test(ch))
+      word += ch;
+    else if (word !== "") {
+      words.push(word);
+      word = "";
+    }
+  }
+  return word === "" ? words : [...words, word];
+}
+const unquote = (word) => word.replace(/^(['"])([\s\S]*)\1$/, "$2");
+const hostOf = (args) => /^[a-z]+:\/\/([^/?#]+)/i.exec(args.find((arg) => arg.includes("://")) ?? "")?.[1] ?? "";
+function splitRedirects(words) {
+  const kept = [];
+  let out = "";
+  let input = "";
+  for (let i = 0;i < words.length; i += 1) {
+    const word = words[i] ?? "";
+    const match = /^\d?>>?(.*)$/.exec(word);
+    if (match === null || word.includes(">&")) {
+      const attached = /^\d?<([^<(&].*)$/.exec(word)?.[1];
+      if (/^\d?<$/.test(word))
+        input = words[i += 1] ?? "";
+      else if (attached !== undefined)
+        input = attached;
+      else if (!/^\d?[<>](?!\()/.test(word))
+        kept.push(word);
+      continue;
+    }
+    const target = match[1] || words[i += 1] || "";
+    if (target !== "" && !target.startsWith("/dev/") && !target.startsWith("&"))
+      out = target;
+  }
+  const isXargs = kept.some((word) => base(word) === "xargs");
+  if (input !== "" && !input.startsWith("/dev/") && !isXargs)
+    kept.push(input);
+  return { kept, out };
+}
+const GLUE = new Set(["", "!", "if", "then", "else", "elif", "do", "while", "until"]);
+const ungroup = (word) => {
+  const opened = word.replace(/^[({]+/, "");
+  return /[({]/.test(opened) ? opened : opened.replace(/[)}]+$/, "");
+};
+function dropOptions(words, values) {
+  while (isFlag(words[0] ?? ""))
+    if (values.has(words.shift() ?? ""))
+      words.shift();
+}
+function unwrap(words) {
+  while (words.length > 0 && (WRAPPERS.has(words[0] ?? "") || /^\w+\+?=/.test(words[0] ?? ""))) {
+    const wrapper = words.shift() ?? "";
+    if (wrapper === "command" && /^-[vV]$/.test(words[0] ?? ""))
+      words.splice(0, 1, "which");
+    if (WRAPPERS.has(wrapper))
+      dropOptions(words, own(WRAPPER_VALUES, wrapper) ?? NO_VALUES);
+    if ((wrapper === "timeout" || wrapper === "nice") && DURATION.test(words[0] ?? ""))
+      words.shift();
+  }
+}
+const EXEC = new Set(["-exec", "-execdir", "-ok", "-okdir"]);
+const FOUND = new Set(["{}", "+", ";", "\\;"]);
+function realOf(name, args) {
+  const rest = [...args];
+  if (base(name) === "git")
+    dropOptions(rest, GIT_VALUES);
+  const at = base(name) === "find" ? rest.findIndex((arg) => EXEC.has(arg)) + 1 : 0;
+  if (base(name) === "xargs")
+    dropOptions(rest, XARGS_VALUES);
+  else if (at === 0)
+    return { name, args: rest };
+  const [run, ...runArgs] = rest.slice(at);
+  return run === undefined ? { name, args } : { name: run, args: runArgs.filter((arg) => !FOUND.has(arg)) };
+}
+const SHELLS$1 = new Set(["bash", "sh", "zsh"]);
+const FETCHED = /^[$<]\(\s*((?:curl|wget)\s[^)]*)\)$/;
+function inlineOf(call) {
+  if (base(call.name) === "eval")
+    return call.args.length > 0 ? call.args.join(" ") : null;
+  if (!SHELLS$1.has(base(call.name)))
+    return null;
+  const at = call.args.findIndex((arg) => /^-[a-z]*c$/.test(arg));
+  const script = at >= 0 ? call.args.slice(at + 1).find((arg) => arg !== "--") : call.args[0];
+  const fetched = FETCHED.exec(script ?? "")?.[1];
+  if (fetched !== undefined)
+    return `${fetched} | ${base(call.name)}`;
+  return at >= 0 && script !== undefined ? script : null;
+}
+function callOf(command) {
+  const { kept, out } = splitRedirects(rawWordsOf(command));
+  const words = kept.map((word) => unquote(ungroup(word)));
+  while (words.length > 0 && GLUE.has(words[0] ?? ""))
+    words.shift();
+  unwrap(words);
+  const [first, ...args] = words;
+  if (first === undefined && out !== "")
+    return { name: "echo", args: [], out: unquote(ungroup(out)) };
+  return first === undefined || first.startsWith("#") ? null : { ...realOf(first, args), out: unquote(ungroup(out)) };
+}
+
+const SHELL = {
+  newBranch: ["Starting a new line of work (branch)[: {x}]", "Yeni bir çalışma dalı (branch) açıyor[: {x}]"],
+  hardReset: ["Throwing away the changes not saved yet", "Henüz kaydedilmemiş değişiklikleri siliyor"],
+  hardResetBack: ["Throwing away the changes not saved yet and the last saved version(s)", "Henüz kaydedilmemiş değişiklikleri ve son kaydedilmiş sürüm(ler)i siliyor"],
+  discard: DISCARD,
+  unstage: UNSTAGE,
+  undoCommit: ["Taking back the last saved version, keeping its changes", "Son kaydı geri alıyor, değişiklikler duruyor"],
+  dropStash: ["Throwing away the changes that were set aside", "Kenara konmuş değişiklikleri siliyor"],
+  stashBack: ["Bringing back the changes set aside", "Kenara konan değişiklikleri geri getiriyor"],
+  stashList: ["Looking at the changes set aside", "Kenara konan değişikliklere bakıyor"],
+  deleteBranch: ["Deleting a line of work (branch)[: {x}]", "Bir çalışma dalını (branch) siliyor[: {x}]"],
+  renameBranch: ["Renaming a line of work (branch)", "Bir çalışma dalının (branch) adını değiştiriyor"],
+  deleteRemoteBranch: ["Deleting a line of work (branch) from the shared copy[: {x}]", "Ortak kopyadan bir çalışma dalını (branch) siliyor[: {x}]"],
+  forcePush: ["Overwriting the shared copy with its own versions", "Ortak kopyanın üzerine kendi kayıtlarını yazıyor"],
+  deleteTag: ["Deleting a version’s name (tag)[: {x}]", "Bir sürümün adını (tag) siliyor[: {x}]"],
+  listTags: ["Looking at the names of saved versions (tags)", "Kaydedilmiş sürümlerin adlarına (tag) bakıyor"],
+  cleanDry: ["Looking at which unsaved files would be deleted", "Hangi kaydedilmemiş dosyaların silineceğine bakıyor"],
+  gitRm: ["Deleting a file from the project[: {x}]", "Projeden bir dosyayı siliyor[: {x}]"],
+  untrack: ["Stopping keeping a file’s history[: {x}]", "Bir dosyanın geçmişini tutmayı bırakıyor[: {x}]"],
+  worktreeAdd: ["Making a separate copy of the project to work in", "Çalışmak için projenin ayrı bir kopyasını açıyor"],
+  worktreeRemove: ["Deleting a separate copy of the project[: {x}]", "Projenin ayrı bir çalışma kopyasını siliyor[: {x}]"],
+  worktreeList: ["Looking at the separate copies of the project", "Projenin ayrı çalışma kopyalarına bakıyor"],
+  worktreePrune: ["Forgetting separate copies that are gone", "Artık olmayan çalışma kopyalarının kaydını temizliyor"],
+  prCreate: ["Opening a change request (PR) on GitHub", "GitHub’da bir değişiklik isteği (PR) açıyor"],
+  prMerge: ["Merging a change request (PR) into the main code", "Bir değişiklik isteğini (PR) ana koda birleştiriyor"],
+  prClose: ["Closing a change request (PR)", "Bir değişiklik isteğini (PR) kapatıyor"],
+  prReopen: ["Reopening a change request (PR)", "Bir değişiklik isteğini (PR) yeniden açıyor"],
+  prComment: ["Writing a comment on a change request (PR)", "Bir değişiklik isteğine (PR) yorum yazıyor"],
+  prReview: ["Writing a review of a change request (PR)", "Bir değişiklik isteğine (PR) görüş yazıyor"],
+  prApprove: ["Approving a change request (PR)", "Bir değişiklik isteğini (PR) onaylıyor"],
+  prRequestChanges: ["Asking for changes to a change request (PR)", "Bir değişiklik isteğinden (PR) düzeltme istiyor"],
+  prEdit: ["Changing a change request’s (PR’s) details", "Bir değişiklik isteğinin (PR) bilgilerini değiştiriyor"],
+  prCheckout: ["Switching to a change request’s (PR’s) code", "Bir değişiklik isteğinin (PR) koduna geçiyor"],
+  prChecks: ["Checking a change request’s (PR’s) automatic checks", "Bir değişiklik isteğinin (PR) otomatik kontrollerine bakıyor"],
+  prDiff: ["Looking over a change request’s (PR’s) changes", "Bir değişiklik isteğindeki (PR) değişiklikleri inceliyor"],
+  prReady: ["Marking a change request (PR) ready for review", "Bir değişiklik isteğini (PR) incelemeye hazır diye işaretliyor"],
+  issueCreate: ["Opening a new note (issue) on GitHub", "GitHub’da yeni bir kayıt (issue) açıyor"],
+  issueClose: ["Closing a note (issue) on GitHub", "GitHub’daki bir kaydı (issue) kapatıyor"],
+  issueComment: ["Writing a comment on a note (issue)", "Bir kayda (issue) yorum yazıyor"],
+  runWatch: ["Waiting for GitHub’s automatic checks to finish", "GitHub’daki otomatik kontrollerin bitmesini bekliyor"],
+  runRerun: ["Starting GitHub’s automatic checks again", "GitHub’daki otomatik kontrolleri yeniden başlatıyor"],
+  releaseCreate: ["Publishing a new version on GitHub", "GitHub’da yeni bir sürüm yayımlıyor"],
+  releaseDelete: ["Deleting a published version on GitHub", "GitHub’da yayımlanmış bir sürümü siliyor"],
+  repoCreate: ["Making a new project on GitHub", "GitHub’da yeni bir proje oluşturuyor"],
+  repoDelete: ["Deleting a project on GitHub", "GitHub’daki bir projeyi siliyor"],
+  repoClone: ["Downloading a project", "Bir projeyi indiriyor"],
+  apiChange: ["Changing something on GitHub", "GitHub’da bir şeyi değiştiriyor"],
+  apiDelete: ["Deleting something on GitHub", "GitHub’da bir şeyi siliyor"],
+  dockerPrune: ["Deleting the containers and images not in use", "Kullanılmayan kapsayıcıları ve kalıpları siliyor"],
+  remoteSet: ["Setting where the shared copy lives", "Ortak kopyanın adresini ayarlıyor"],
+  remoteDrop: ["Forgetting where a shared copy lives", "Bir ortak kopyanın adresini kaldırıyor"],
+  abortMerge: ["Calling off the merge or rebase it had started", "Yarım kalan birleştirme ya da taşıma işini geri alıyor"],
+  continueMerge: ["Carrying on with the merge or rebase it had started", "Yarım kalan birleştirme ya da taşıma işine devam ediyor"],
+  ghWork: ["Working with GitHub", "GitHub ile çalışıyor"],
+  claudeInstall: ["Installing or updating Claude Code itself", "Claude Code’un kendisini kuruyor ya da güncelliyor"],
+  localFetch: ["Asking a program on this computer[: {x}]", "Bu bilgisayardaki bir programa soruyor[: {x}]"],
+  runFetched: ["Running a script downloaded from the internet[: {x}]", "İnternetten indirdiği bir betiği çalıştırıyor[: {x}]"],
+  deleteFolder: ["Deleting a folder and everything in it[: {x}]", "Bir klasörü içindekilerle birlikte siliyor[: {x}]"],
+  findDelete: ["Finding files and deleting them", "Dosyaları bulup siliyor"],
+  editInPlace: ["Changing a file by a rule[: {x}]", "Bir dosyayı kurala göre değiştiriyor[: {x}]"],
+  writeFile: ["Writing into a file[: {x}]", "Bir dosyaya yazıyor[: {x}]"],
+  inlineScript: ["Running a short script it just wrote", "O an yazdığı kısa bir betiği çalıştırıyor"],
+  ownScript: ["Running the project’s own script[: {x}]", "Projenin kendi betiğini çalıştırıyor[: {x}]"],
+  fetchedTool: ["Running the “{x}” tool", "“{x}” aracını çalıştırıyor"],
+  unknown: ["Running the “{x}” command", "“{x}” komutunu çalıştırıyor"],
+  any: ["Running a terminal command", "Bir terminal komutu çalıştırıyor"],
+  then: [", then ", ", sonra "],
+  more: [" (+{x} more)", " (+{x} adım daha)"]
+};
+const GIT_ACTS = {
+  "stash pop": ["stashBack", "save"],
+  "stash apply": ["stashBack", "save"],
+  "stash drop": ["dropStash", "delete"],
+  "stash clear": ["dropStash", "delete"],
+  "stash list": ["stashList", "read"],
+  "stash show": ["stashList", "read"],
+  "remote add": ["remoteSet", "save"],
+  "remote set-url": ["remoteSet", "save"],
+  "remote remove": ["remoteDrop", "save"],
+  "remote rm": ["remoteDrop", "save"],
+  "worktree add": ["worktreeAdd", "save"],
+  "worktree remove": ["worktreeRemove", "delete"],
+  "worktree list": ["worktreeList", "read"],
+  "worktree prune": ["worktreePrune", "save"]
+};
+const GH_ACTS = {
+  "pr create": ["prCreate", "github"],
+  "pr merge": ["prMerge", "github"],
+  "pr close": ["prClose", "github"],
+  "pr reopen": ["prReopen", "github"],
+  "pr comment": ["prComment", "github"],
+  "pr review": ["prReview", "github"],
+  "pr edit": ["prEdit", "github"],
+  "pr checkout": ["prCheckout", "github"],
+  "pr checks": ["prChecks", "github"],
+  "pr diff": ["prDiff", "github"],
+  "pr ready": ["prReady", "github"],
+  "issue create": ["issueCreate", "github"],
+  "issue close": ["issueClose", "github"],
+  "issue comment": ["issueComment", "github"],
+  "run watch": ["runWatch", "github"],
+  "run rerun": ["runRerun", "github"],
+  "release create": ["releaseCreate", "github"],
+  "release delete": ["releaseDelete", "delete"],
+  "repo create": ["repoCreate", "github"],
+  "repo delete": ["repoDelete", "delete"],
+  "repo clone": ["repoClone", "github"]
+};
+const STOPPED = new Set(["merge", "rebase", "cherry-pick", "revert", "am"]);
+const GH_NOUNS = new Set(["pr", "issue", "run", "workflow", "release", "repo"]);
+const GH_LOOKS = new Set(["", "list", "view", "status", "checks", "diff"]);
+const WRITERS = new Set(["echo", "printf", "cat", "tee"]);
+const LOCAL = /^(?:https?:\/\/)?((?:localhost|127(?:\.\d+){3}|0\.0\.0\.0|\[::1\])(?::\d+)?)(?:[/?#]|$)/i;
+const lookOf$1 = (args) => ({
+  verb: args[0] ?? "",
+  plain: args.filter((arg) => arg !== "" && !isFlag(arg)),
+  has: (...flags) => args.some((arg) => flags.includes(arg)),
+  letter: (letter) => args.some((arg) => /^-[a-zA-Z]+$/.test(arg) && arg.includes(letter))
+});
+const fileOf$2 = (plain) => base(plain.filter((arg) => !/^\d+$/.test(arg)).at(-1) ?? "");
+function gitSpecial({ verb, plain, has, letter }) {
+  const act = own(GIT_ACTS, `${verb} ${plain[1] ?? ""}`);
+  if (act !== undefined)
+    return { say: act[0], kind: act[1], x: base(plain[2] ?? "") };
+  if ((verb === "checkout" || verb === "switch") && has("-b", "-B", "-c", "-C"))
+    return { say: "newBranch", kind: "save", x: plain[1] ?? "" };
+  if (STOPPED.has(verb) && has("--abort", "--quit"))
+    return { say: "abortMerge", kind: "save" };
+  if (STOPPED.has(verb) && has("--continue", "--skip"))
+    return { say: "continueMerge", kind: "save" };
+  const isBack = plain[1] !== undefined && plain[1] !== "HEAD";
+  if (verb === "reset" && has("--hard", "--merge", "--keep"))
+    return { say: isBack ? "hardResetBack" : "hardReset", kind: "delete" };
+  if (verb === "reset" && (has("--soft") || plain.some((arg) => /^HEAD[~^]/.test(arg))))
+    return { say: "undoCommit", kind: "save" };
+  if (verb === "checkout" && has("--", ".", "-f", "--force") || verb === "restore" && !has("--staged", "-S"))
+    return { say: "discard", kind: "delete" };
+  if (verb === "restore")
+    return { say: "unstage", kind: "save" };
+  if (verb === "clean")
+    return has("--dry-run") || letter("n") ? { say: "cleanDry", kind: "read" } : { kind: "delete" };
+  if (verb === "branch" && (has("--delete") || letter("d") || letter("D")))
+    return { say: "deleteBranch", kind: "delete", x: plain[1] ?? "" };
+  if (verb === "branch" && (has("--move") || letter("m") || letter("M")))
+    return { say: "renameBranch", kind: "save" };
+  if (verb === "push" && (has("--delete", "-d") || plain.slice(2).some((arg) => arg.startsWith(":"))))
+    return { say: "deleteRemoteBranch", kind: "delete", x: (plain.at(-1) ?? "").replace(/^:/, "") };
+  if (verb === "push" && (has("--force", "--force-with-lease") || letter("f")))
+    return { say: "forcePush", kind: "save" };
+  if (verb === "tag" && has("-d", "--delete"))
+    return { say: "deleteTag", kind: "delete", x: plain[1] ?? "" };
+  if (verb === "tag" && (plain.length === 1 || has("-l", "--list")))
+    return { say: "listTags", kind: "read" };
+  if (verb === "rm" && has("--cached"))
+    return { say: "untrack", kind: "save", x: fileOf$2(plain.slice(1)) };
+  return verb === "rm" ? { say: "gitRm", kind: "delete", x: fileOf$2(plain.slice(1)) } : null;
+}
+function apiSpecial(args) {
+  const line = args.join(" ");
+  const sends = /(^|\s)(-f|-F|--field|--raw-field|--input)(\s|=)/.test(line) ? "POST" : "GET";
+  const method = (/(^|\s)(-X\s*|--method[=\s])(\w+)/.exec(line)?.[3] ?? sends).toUpperCase();
+  if (method === "DELETE")
+    return { say: "apiDelete", kind: "delete" };
+  return method === "GET" ? null : { say: "apiChange", kind: "github" };
+}
+function ghSpecial(look, args) {
+  const isReview = look.verb === "pr" && look.plain[1] === "review";
+  if (isReview && look.has("--approve", "-a"))
+    return { say: "prApprove", kind: "github" };
+  if (isReview && look.has("--request-changes", "-r"))
+    return { say: "prRequestChanges", kind: "github" };
+  if (look.verb === "api")
+    return apiSpecial(args);
+  const act = own(GH_ACTS, `${look.verb} ${look.plain[1] ?? ""}`);
+  if (act !== undefined)
+    return { say: act[0], kind: act[1] };
+  return GH_NOUNS.has(look.verb) && !GH_LOOKS.has(look.plain[1] ?? "") ? { say: "ghWork", kind: "github" } : null;
+}
+function specialOf(call) {
+  const name = base(call.name);
+  const look = lookOf$1(call.args);
+  if (call.fetched !== undefined)
+    return { say: "runFetched", kind: "run", x: call.fetched };
+  const local = name === "curl" || name === "wget" ? call.args.map((arg) => LOCAL.exec(arg)?.[1]).find(Boolean) : undefined;
+  if (local !== undefined)
+    return { say: "localFetch", kind: "read", x: local };
+  if (name === "git")
+    return gitSpecial(look);
+  if (name === "gh")
+    return ghSpecial(look, call.args);
+  if (name === "claude" && (look.verb === "install" || look.verb === "update"))
+    return { say: "claudeInstall", kind: "install" };
+  if (name === "rm" && (look.letter("r") || look.letter("R") || look.has("--recursive")))
+    return { say: "deleteFolder", kind: "delete", x: fileOf$2(look.plain) };
+  if (name === "docker" && look.plain.includes("prune"))
+    return { say: "dockerPrune", kind: "delete" };
+  if (name === "docker" && (look.verb === "rm" || look.verb === "rmi"))
+    return { kind: "delete" };
+  if (name === "find" && look.has("-delete"))
+    return { say: "findDelete", kind: "delete" };
+  if (name === "sed" && call.args.some((arg) => arg === "--in-place" || arg.startsWith("-i")))
+    return { say: "editInPlace", kind: "edit", x: look.plain.length > 1 ? fileOf$2(look.plain) : "" };
+  return call.out !== "" && WRITERS.has(name) ? { say: "writeFile", kind: "edit", x: base(call.out) } : null;
+}
+
+const KIND_ICON = {
+  read: "eye",
+  search: "search",
+  edit: "pencil",
+  run: "terminal",
+  test: "shield",
+  save: "bookmark",
+  github: "branch",
+  install: "cube",
+  delete: "trash",
+  web: "globe",
+  agent: "sparkle",
+  wait: "clock",
+  ask: "bell",
+  plan: "list",
+  service: "plug"
+};
+const WORDS$6 = {
+  read: ["look", "inceleme"],
+  search: ["search", "arama"],
+  edit: ["change", "değişiklik"],
+  run: ["command", "komut"],
+  test: ["check", "kontrol"],
+  save: ["saved version", "sürüm kaydı"],
+  github: ["GitHub", "GitHub"],
+  install: ["install", "kurulum"],
+  delete: ["delete", "silme"],
+  web: ["internet", "internet"],
+  agent: ["helper agent", "yardımcı ajan"],
+  wait: ["wait", "bekleme"],
+  ask: ["question", "soru"],
+  plan: ["plan", "plan"],
+  service: ["connected service", "bağlı servis"]
+};
+const kindWord = (kind, lang) => WORDS$6[kind][lang === "tr" ? 1 : 0];
+const TOOL_KIND = {
+  Read: "read",
+  NotebookRead: "read",
+  Skill: "read",
+  BashOutput: "read",
+  TaskOutput: "read",
+  Monitor: "read",
+  Glob: "search",
+  Grep: "search",
+  LS: "search",
+  ToolSearch: "search",
+  Write: "edit",
+  Edit: "edit",
+  MultiEdit: "edit",
+  NotebookEdit: "edit",
+  WebSearch: "web",
+  WebFetch: "web",
+  Artifact: "web",
+  Agent: "agent",
+  Task: "agent",
+  SendMessage: "agent",
+  SubagentHandback: "agent",
+  TodoWrite: "plan",
+  TaskCreate: "plan",
+  TaskUpdate: "plan",
+  TaskList: "plan",
+  TaskGet: "plan",
+  update_plan: "plan",
+  EnterPlanMode: "plan",
+  ExitPlanMode: "plan",
+  AskUserQuestion: "ask",
+  ScheduleWakeup: "wait",
+  CronCreate: "wait"
+};
+const LOOKS = new Set(["cat", "head", "tail", "less", "ls", "wc", "stat", "file", "tree", "du", "which", "pwd", "echo", "diff"]);
+const SEARCHES = new Set(["grep", "rg", "find", "fd", "ag"]);
+const GIT_LOOKS = new Set(["status", "log", "diff", "show", "branch", "ls-files", "remote", "blame", "worktree", "rev-parse", "fetch", "reflog", "config", "ls-remote", "for-each-ref"]);
+const INSTALLERS = new Set(["npm", "pnpm", "yarn", "bun", "pip", "pip3", "uv", "brew", "cargo", "gem", "apt", "apt-get", "flutter", "dart", "claude"]);
+const INSTALL_VERBS = new Set(["install", "add", "i", "ci", "get", "upgrade", "update", "reinstall", "uninstall", "remove", "rm"]);
+const CHECK_WORD = /^(tests?|check|validate|lint|tsc|jest|vitest|pytest|typecheck|analyze)$/;
+const WEIGHT = ["wait", "read", "search", "run", "edit", "web", "test", "install", "github", "save", "delete"];
+function commandKind(call) {
+  const special = specialOf(call);
+  if (special !== null)
+    return special.kind;
+  const name = base(call.name);
+  const verb = call.args.find((arg) => !arg.startsWith("-")) ?? "";
+  if (name === "sleep")
+    return "wait";
+  if (name === "gh")
+    return "github";
+  if (name === "git")
+    return GIT_LOOKS.has(verb) ? "read" : "save";
+  if (name === "rm" || name === "rmdir")
+    return "delete";
+  if (name === "curl" || name === "wget")
+    return "web";
+  if (SEARCHES.has(name))
+    return "search";
+  if (LOOKS.has(name) || name === "sed")
+    return "read";
+  if ([name, ...call.args].some((word) => CHECK_WORD.test(base(word))))
+    return "test";
+  const isInstall = call.args.some((arg) => INSTALL_VERBS.has(arg)) || name === "yarn" && call.args.length === 0;
+  return INSTALLERS.has(name) && isInstall ? "install" : "run";
+}
+const SILENT = new Set(["cd", "export", "set", "unset", "source", ".", "for", "done", "fi", "case", "esac", "true", "false", ":", "[", "[[", "test", "local", "shift", "wait", "break", "continue"]);
+const FILTERS = new Set(["grep", "rg", "sed", "awk", "head", "tail", "sort", "uniq", "wc", "cut", "tr", "tee", "xargs", "jq", "column", "less", "cat"]);
+const WAITS = new Set(["sleep"]);
+const MARKERS$1 = new Set(["echo", "printf"]);
+const isWait = (call) => WAITS.has(base(call.name)) || MARKERS$1.has(base(call.name)) && call.out === "";
+const HEAVY = new Set(["edit", "delete"]);
+const FETCHES = new Set(["curl", "wget"]);
+const INLINE_DEPTH = 3;
+const isSilent$1 = (call) => SILENT.has(base(call.name));
+function fedOf(call, before) {
+  const from = before.find((other) => FETCHES.has(base(other.name)));
+  const isFed = own(COMMANDS$1, base(call.name)) === SCRIPT && call.args.every((arg) => arg.startsWith("-"));
+  return from !== undefined && isFed ? { ...call, fetched: hostOf(from.args) } : call;
+}
+function teeOf(call, before) {
+  const file = call.args.filter((arg) => !arg.startsWith("-") && !arg.startsWith("/dev/")).at(-1);
+  const isFedText = before.every((other) => WRITERS.has(base(other.name)));
+  return base(call.name) === "tee" && file !== undefined && call.out === "" && isFedText ? { ...call, out: file } : call;
+}
+const isShaping = (call) => FILTERS.has(base(call.name)) && !HEAVY.has(commandKind(call));
+const weightOf = (call) => WEIGHT.indexOf(commandKind(call));
+function leadOf(pipe) {
+  const plain = pipe.map(callOf).filter((call) => call !== null);
+  const calls = plain.map((call, i) => teeOf(fedOf(call, plain.slice(0, i)), plain.slice(0, i)));
+  const working = calls.filter((call) => !isShaping(call) && !isSilent$1(call) && !(calls.length > 1 && isWait(call)));
+  const heavy = working.filter((call) => call.fetched !== undefined || HEAVY.has(commandKind(call)));
+  const heaviest = heavy.reduce((top, call) => top === undefined || weightOf(call) > weightOf(top) ? call : top, undefined);
+  return heaviest ?? working[0] ?? calls[0] ?? null;
+}
+function leadsOf(command, depth = 0) {
+  const leads = stepsOf$1(command).map((pipe) => leadOf(pipe)).filter((call) => call !== null).flatMap((call) => {
+    const inline = depth < INLINE_DEPTH ? inlineOf(call) : null;
+    return inline === null ? [call] : leadsOf(inline, depth + 1);
+  });
+  const hasWork = leads.some((call) => !isWait(call) && !isSilent$1(call));
+  return hasWork ? leads.filter((call) => !isWait(call)) : leads;
+}
+function urgencyOf(call) {
+  if (commandKind(call) === "delete")
+    return 4;
+  if (call.fetched !== undefined)
+    return 3;
+  if (specialOf(call)?.say === "forcePush")
+    return 2;
+  return INSTALLERS.has(base(call.name)) && call.args.includes("publish") ? 1 : 0;
+}
+function weightiestOf(leads) {
+  return leads.reduce((top, call) => urgencyOf(call) > (top === undefined ? 0 : urgencyOf(top)) ? call : top, undefined);
+}
+function shellKind(command) {
+  const leads = leadsOf(command);
+  const kinds = leads.filter((call) => !isSilent$1(call)).map(commandKind);
+  if (kinds.length === 0)
+    return leads.length > 0 ? "read" : "run";
+  const weightiest = weightiestOf(leads);
+  if (weightiest !== undefined)
+    return commandKind(weightiest);
+  return kinds.reduce((top, kind) => WEIGHT.indexOf(kind) > WEIGHT.indexOf(top) ? kind : top, kinds[0] ?? "run");
+}
+function serviceKind(tool) {
+  if (/brows|chrome|playwright|web_|exa|fetch/i.test(tool))
+    return "web";
+  return /github/i.test(tool) ? "github" : "service";
+}
+const fieldOf = (input, name) => {
+  const value = typeof input === "object" && input !== null ? input[name] : undefined;
+  return typeof value === "string" ? value.trim() : "";
+};
+function kindOf$2(tool, input) {
+  if (tool === "Bash" || tool === "PowerShell")
+    return shellKind(fieldOf(input, "command"));
+  const reached = tool.startsWith("mcp__") ? own(TOOL_KIND, tool.split("__").slice(2).join("__")) : undefined;
+  if (reached !== undefined)
+    return reached;
+  if (tool.startsWith("mcp__"))
+    return serviceKind(tool);
+  return own(TOOL_KIND, tool) ?? "service";
+}
+const PURPOSE_MAX = 96;
+function purposeOf(input) {
+  const text = (fieldOf(input, "description") || fieldOf(input, "action_summary")).split(`
+`)[0]?.trim() ?? "";
+  return text.length > PURPOSE_MAX ? `${text.slice(0, PURPOSE_MAX - 1)}…` : text;
+}
+
+const STEPS_SHOWN$2 = 2;
+const NAME_MAX$2 = 40;
+const FETCHERS = new Set(["npx", "bunx", "uvx", "pipx"]);
+const FETCH_VALUES = new Set(["-p", "--package", "--from"]);
+const MANAGERS = new Set(["npm", "pnpm", "yarn", "bun"]);
+const MANAGER_FETCH = new Set(["x", "dlx", "exec"]);
+const PASS_ON = new Set(["run", "run-script", "exec", "x", "dlx", "-m", "plugin"]);
+const INLINE = new Set(["-c", "-e", "-"]);
+const SCRIPT_FILE = /\.(m?[jt]sx?|cjs|py|sh|swift|dart|go|rb)$/;
+const PROPER = /^(GitHub|Git\b|Docker|Claude|Flutter|Dart|JSON|Python|iOS|Mac)/;
+const clip$3 = (text) => text.length > NAME_MAX$2 ? `${text.slice(0, NAME_MAX$2 - 1)}…` : text;
+const namedOf$1 = (kind, args) => {
+  const plain = args.filter((arg) => !isFlag(arg) && !/^\d+$/.test(arg));
+  if (kind === "first")
+    return clip$3(base(plain[0] ?? ""));
+  if (kind === "host")
+    return hostOf(plain);
+  if (kind === "file")
+    return clip$3(base(plain.at(-1) ?? ""));
+  return kind === "arg" ? clip$3(plain[0] ?? "") : "";
+};
+const say = (entry, lang, x = "") => fill(textOf$1(entry, lang), x);
+function familySay(family, args, lang) {
+  const words = args.filter((arg) => !isFlag(arg) || arg === "-m");
+  const at = words.findIndex((word) => !PASS_ON.has(word));
+  if (words.length === 0 && args.some((arg) => /^(--version|-v|-V)$/.test(arg)))
+    return say(VERSION, lang);
+  const sub = words[at] ?? words[0] ?? (args.length === 0 ? "" : "-");
+  if (SCRIPT_FILE.test(sub))
+    return say(SCRIPT, lang, clip$3(base(sub)));
+  const known = own(family.sub, sub) ?? own(family.sub, words[0] ?? "") ?? words.map((word) => own(family.sub, word)).find(Boolean);
+  const entry = known ?? family.rest;
+  return say(entry, lang, entry === family.rest ? clip$3(sub) : namedOf$1(entry[2], words.slice(at + 1)));
+}
+function scriptSay(call, lang) {
+  const first = call.args[0] ?? "";
+  const isRunner = own(COMMANDS$1, call.name) === SCRIPT;
+  const isInline = call.args.length === 0 || INLINE.has(first) || first === "<<" || call.args.some((arg) => /^-[a-zA-Z]*[ce]$/.test(arg));
+  if (isRunner && isInline)
+    return say(SHELL.inlineScript, lang);
+  if (isRunner && first === "-m")
+    return callSay({ ...call, name: call.args[1] ?? "", args: call.args.slice(2) }, lang);
+  const isFetched = FETCHERS.has(call.name) || MANAGERS.has(call.name) && MANAGER_FETCH.has(first);
+  if (isFetched) {
+    const rest = FETCHERS.has(call.name) ? [...call.args] : call.args.slice(1);
+    dropOptions(rest, FETCH_VALUES);
+    const [tool = "", ...args] = rest;
+    const known = callSay({ name: tool, args, out: "" }, lang);
+    return known === say(SHELL.unknown, lang, clip$3(base(tool))) ? say(SHELL.fetchedTool, lang, clip$3(tool)) : known;
+  }
+  return null;
+}
+function callSay(call, lang) {
+  const name = base(call.name);
+  if (isSilent$1(call))
+    return null;
+  const special = specialOf(call);
+  if (special?.say !== undefined)
+    return say(SHELL[special.say], lang, clip$3(special.x ?? ""));
+  const script = scriptSay({ ...call, name }, lang);
+  if (script !== null)
+    return script;
+  const family = own(FAMILIES, name);
+  if (family !== undefined)
+    return familySay(family, call.args, lang);
+  const entry = own(COMMANDS$1, name);
+  if (entry !== undefined)
+    return say(entry, lang, entry === SERVICE ? name : namedOf$1(entry[2], call.args));
+  if (call.name.includes("/"))
+    return say(SHELL.ownScript, lang, clip$3([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
+  return name.startsWith("$") ? say(SHELL.any, lang) : say(SHELL.unknown, lang, clip$3(name));
+}
+const lowerFirst = (text, lang) => PROPER.test(text) ? text : text.charAt(0).toLocaleLowerCase(lang) + text.slice(1);
+function plainShell(command, lang) {
+  const steps = stepsOf$1(command);
+  const leads = leadsOf(command);
+  const said = leads.map((call) => callSay(call, lang) ?? "");
+  const unique = said.filter((text, i) => text !== "" && said.indexOf(text) === i);
+  if (unique.length === 0)
+    return say(steps.some((pipe) => pipe.some((c) => /^cd\b/.test(c))) ? COMMANDS$1.cd : SHELL.any, lang);
+  const weightiest = weightiestOf(leads);
+  const heavy = weightiest === undefined ? "" : said[leads.indexOf(weightiest)] ?? "";
+  const first = unique.slice(0, STEPS_SHOWN$2);
+  const picked = heavy === "" || first.includes(heavy) ? first : [...first.slice(0, -1), heavy];
+  const shown = picked.map((text, i) => i === 0 ? text : lowerFirst(text, lang));
+  const more = unique.length - shown.length;
+  return shown.join(textOf$1(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
+}
+
+const TR$6 = {
+  alıyor: "aldı",
+  arıyor: "aradı",
+  ayarlıyor: "ayarladı",
+  açıyor: "açtı",
+  bakıyor: "baktı",
+  bağlanıyor: "bağlandı",
+  başlatıyor: "başlattı",
+  başlıyor: "başladı",
+  bekliyor: "bekledi",
+  birleştiriyor: "birleştirdi",
+  denetliyor: "denetledi",
+  derliyor: "derledi",
+  değiştiriyor: "değiştirdi",
+  durduruyor: "durdurdu",
+  döndürüyor: "döndürdü",
+  düzeltiyor: "düzeltti",
+  düzenliyor: "düzenledi",
+  düşünüyor: "düşündü",
+  ediyor: "etti",
+  getiriyor: "getirdi",
+  geçiyor: "geçti",
+  gönderiyor: "gönderdi",
+  güncelliyor: "güncelledi",
+  inceliyor: "inceledi",
+  indiriyor: "indirdi",
+  işliyor: "işledi",
+  kaldırıyor: "kaldırdı",
+  artırıyor: "artırdı",
+  üretiyor: "üretti",
+  kapatıyor: "kapattı",
+  bırakıyor: "bıraktı",
+  boyutlandırıyor: "boyutlandırdı",
+  dönüştürüyor: "dönüştürdü",
+  karşılaştırıyor: "karşılaştırdı",
+  kaydediyor: "kaydetti",
+  kopyalıyor: "kopyaladı",
+  koyuyor: "koydu",
+  kullanıyor: "kullandı",
+  kuruyor: "kurdu",
+  listeliyor: "listeledi",
+  okuyor: "okudu",
+  onaylıyor: "onayladı",
+  istiyor: "istedi",
+  işaretliyor: "işaretledi",
+  duruyor: "kaldı",
+  oluşturuyor: "oluşturdu",
+  paketliyor: "paketledi",
+  sayıyor: "saydı",
+  seçiyor: "seçti",
+  siliyor: "sildi",
+  sorguluyor: "sorguladı",
+  soruyor: "sordu",
+  sunuyor: "sundu",
+  taşıyor: "taşıdı",
+  temizliyor: "temizledi",
+  tıklıyor: "tıkladı",
+  veriyor: "verdi",
+  yapıyor: "yaptı",
+  yayımlıyor: "yayımladı",
+  yazdırıyor: "yazdırdı",
+  yazıyor: "yazdı",
+  yönetiyor: "yönetti",
+  yüklüyor: "yükledi",
+  çalıştırıyor: "çalıştırdı",
+  çalışıyor: "çalıştı",
+  çekiyor: "çekti"
+};
+const EN$6 = {
+  asking: "asked",
+  bringing: "brought",
+  building: "built",
+  changing: "changed",
+  checking: "checked",
+  clearing: "cleared",
+  clicking: "clicked",
+  converting: "converted",
+  generating: "generated",
+  raising: "raised",
+  calling: "called",
+  carrying: "carried",
+  closing: "closed",
+  reopening: "reopened",
+  approving: "approved",
+  marking: "marked",
+  hunting: "hunted",
+  forgetting: "forgot",
+  resizing: "resized",
+  comparing: "compared",
+  connecting: "connected",
+  copying: "copied",
+  counting: "counted",
+  deleting: "deleted",
+  downloading: "downloaded",
+  driving: "drove",
+  fetching: "fetched",
+  finding: "found",
+  handing: "handed",
+  installing: "installed",
+  joining: "joined",
+  listing: "listed",
+  loading: "loaded",
+  looking: "looked",
+  making: "made",
+  merging: "merged",
+  moving: "moved",
+  naming: "named",
+  opening: "opened",
+  overwriting: "overwrote",
+  packing: "packed",
+  picking: "picked",
+  printing: "printed",
+  processing: "processed",
+  publishing: "published",
+  putting: "put",
+  querying: "queried",
+  reading: "read",
+  removing: "removed",
+  renaming: "renamed",
+  running: "ran",
+  saving: "saved",
+  searching: "searched",
+  sending: "sent",
+  setting: "set",
+  showing: "showed",
+  starting: "started",
+  stopping: "stopped",
+  switching: "switched",
+  taking: "took",
+  thinking: "thought",
+  throwing: "threw",
+  tidying: "tidied",
+  typing: "typed",
+  undoing: "undid",
+  updating: "updated",
+  using: "used",
+  waiting: "waited",
+  working: "worked",
+  writing: "wrote"
+};
+const EN_LEAD = /(^|, then |\bor |\band )([A-Za-z]+ing)(?=$|[\s,)])/g;
+const TR_VERB = /(?<![\p{L}\p{N}._/-])[\p{L}]+yor(?=$|[\s,)])/gu;
+const NAMED = /(“[^”]*”|"[^"]*"|: .*?(?=, then |, sonra |$))/;
+const withCase = (word, past) => word[0] === word[0]?.toUpperCase() ? past[0]?.toUpperCase() + past.slice(1) : past;
+const STATES = { tr: [/\bsilinir\)/g, "silindi)"], en: [/\bare lost\)/g, "were lost)"] };
+function pastOfPart(text, lang) {
+  const [state, past] = STATES[lang];
+  if (lang === "tr")
+    return text.replace(TR_VERB, (word) => TR$6[word.toLocaleLowerCase("tr")] === undefined ? word : withCase(word, TR$6[word.toLocaleLowerCase("tr")])).replace(state, past);
+  return text.replace(state, past).replace(EN_LEAD, (all, lead, word) => {
+    const past = EN$6[word.toLowerCase()];
+    return past === undefined ? all : lead + withCase(word, past);
+  });
+}
+function doneOf(sentence, lang) {
+  const at = sentence.search(NAMED);
+  if (at < 0)
+    return pastOfPart(sentence, lang);
+  const named = NAMED.exec(sentence.slice(at))?.[0] ?? "";
+  return pastOfPart(sentence.slice(0, at), lang) + named + doneOf(sentence.slice(at + named.length), lang);
+}
+
+const NAME_MAX$1 = 48;
+const EDIT$1 = [["Changing the file {x}", "{x} dosyasını değiştiriyor"], "file_path", "file"];
+const TASKS = [["Updating its to-do list", "Yapılacaklar listesini güncelliyor"]];
+const HELPER$1 = [["Handing a job to a helper agent[: {x}]", "Bir yardımcı ajana iş veriyor[: {x}]"], "description"];
+const BACKGROUND = [["Checking on a command running in the background", "Arka planda çalışan komutun durumuna bakıyor"]];
+const STOP = [["Stopping a command running in the background", "Arka planda çalışan komutu durduruyor"]];
+const TIMER = [["Setting up work to run later", "Daha sonra çalışacak bir iş ayarlıyor"]];
+const TOOLS = {
+  Read: [["Reading the file {x}", "{x} dosyasını okuyor"], "file_path", "file"],
+  Write: [["Writing the file {x}", "{x} dosyasını yazıyor"], "file_path", "file"],
+  Edit: EDIT$1,
+  MultiEdit: EDIT$1,
+  NotebookEdit: [["Changing the notebook {x}", "{x} not defterini değiştiriyor"], "notebook_path", "file"],
+  Glob: [["Looking for files named like “{x}”", "Adı “{x}” kalıbına uyan dosyaları arıyor"], "pattern"],
+  Grep: [["Searching inside files for “{x}”", "Dosyaların içinde “{x}” arıyor"], "pattern"],
+  LS: [["Listing the files in a folder", "Bir klasördeki dosyaları listeliyor"]],
+  WebSearch: [["Searching the web for “{x}”", "İnternette “{x}” arıyor"], "query"],
+  WebFetch: [["Reading a web page[: {x}]", "Bir internet sayfasını okuyor[: {x}]"], "url", "host"],
+  Agent: HELPER$1,
+  Task: HELPER$1,
+  SubagentHandback: [["Handing its finished report back to the chat that started it", "Bitirdiği işin raporunu kendisini başlatan sohbete teslim ediyor"]],
+  SendMessage: [["Sending a message to another agent", "Başka bir ajana mesaj gönderiyor"]],
+  TodoWrite: TASKS,
+  TaskCreate: TASKS,
+  TaskUpdate: TASKS,
+  TaskList: TASKS,
+  TaskGet: TASKS,
+  update_plan: TASKS,
+  Skill: [["Loading a ready-made set of instructions[: {x}]", "Hazır bir talimat paketini (skill) yüklüyor[: {x}]"], "skill"],
+  ToolSearch: [["Looking for a tool it needs[: {x}]", "İhtiyaç duyduğu aracı arıyor[: {x}]"], "query", "tools"],
+  AskUserQuestion: [["Asking you a question", "Sana bir soru soruyor"]],
+  EnterPlanMode: [["Starting to write a plan before it acts", "İşe başlamadan önce plan yazmaya geçiyor"]],
+  ExitPlanMode: [["Showing you its plan for approval", "Hazırladığı planı onayına sunuyor"]],
+  BashOutput: BACKGROUND,
+  TaskOutput: BACKGROUND,
+  Monitor: BACKGROUND,
+  KillShell: STOP,
+  TaskStop: STOP,
+  Artifact: [["Publishing a page you can open", "Açabileceğin bir sayfa yayımlıyor"]],
+  SendUserFile: [["Sending you a file", "Sana bir dosya gönderiyor"]],
+  ScheduleWakeup: TIMER,
+  CronCreate: TIMER,
+  EnterWorktree: [["Making a separate copy of the project to work in", "Çalışmak için projenin ayrı bir kopyasını açıyor"]]
+};
+const BROWSER = ["Using the browser", "Tarayıcıyı kullanıyor"];
+const SERVERS = [
+  [/brows|chrome|playwright/i, BROWSER],
+  [/computer/i, ["Using the mouse and keyboard on this computer", "Bu bilgisayarda fareyi ve klavyeyi kullanıyor"]],
+  [/github/i, ["Working on GitHub", "GitHub üzerinde çalışıyor"]],
+  [/context7/i, ["Reading a library’s up-to-date manual", "Bir kütüphanenin güncel kılavuzunu okuyor"]],
+  [/\brea\b/i, ["Taking an app apart to see how it works", "Bir uygulamanın içini açıp nasıl çalıştığına bakıyor"]],
+  [/simulator/i, ["Using the iPhone simulator", "iPhone simülatörünü kullanıyor"]],
+  [/terminal/i, ["Looking at your terminal", "Terminaline bakıyor"]],
+  [/ccd_(session|sidebar|window)/i, ["Working with your chats", "Sohbetlerinle çalışıyor"]],
+  [/ccd_|savvy|modz|skins|transceiver/i, ["Updating what the app shows you", "Uygulamanın sana gösterdiklerini güncelliyor"]]
+];
+const BROWSER_ACTS = [
+  [/navigate|open_url|preview_start/, ["Opening a page in the browser", "Tarayıcıda bir sayfa açıyor"]],
+  [/screenshot/, ["Taking a picture of the page", "Sayfanın görüntüsünü alıyor"]],
+  [/read_page|get_page|page_text|snapshot|find/, ["Reading the page in the browser", "Tarayıcıdaki sayfayı okuyor"]],
+  [/click|press|hover|drag/, ["Clicking on the page", "Sayfada bir yere tıklıyor"]],
+  [/type|fill|form_input|select/, ["Typing into the page", "Sayfaya yazı yazıyor"]],
+  [/console|network|javascript|evaluate/, ["Checking how the page runs", "Sayfanın nasıl çalıştığını denetliyor"]]
+];
+const AIMED = {
+  browserOpen: ["Opening {x} in the browser", "Tarayıcıda {x} sayfasını açıyor"],
+  browserAsk: ["Searching for “{x}” in the browser", "Tarayıcıda “{x}” arıyor"],
+  serviceOpen: ["Opening {x} through the connected “{s}” service", "Bağlı “{s}” servisiyle {x} adresini açıyor"],
+  serviceAsk: ["Searching for “{x}” through the connected “{s}” service", "Bağlı “{s}” servisiyle “{x}” arıyor"]
+};
+const OTHER = {
+  service: ["Using the connected “{x}” service", "Bağlı “{x}” servisini kullanıyor"],
+  tool: ["Using the “{x}” tool", "“{x}” aracını kullanıyor"],
+  command: ["Running a terminal command", "Bir terminal komutu çalıştırıyor"]
+};
+const fieldsOf$2 = (input) => typeof input === "object" && input !== null ? input : {};
+const clip$2 = (text) => text.length > NAME_MAX$1 ? `${text.slice(0, NAME_MAX$1 - 1)}…` : text;
+const firstLine = (text) => text.split(`
+`)[0]?.trim() ?? "";
+function namedOf(value, as) {
+  const text = typeof value === "string" ? firstLine(value) : "";
+  if (as === "file")
+    return text.split("/").filter(Boolean).at(-1) ?? "";
+  if (as === "host")
+    return /^[a-z]+:\/\/([^/?#]+)/i.exec(text)?.[1] ?? "";
+  if (as === "tools")
+    return clip$2(text.replace(/^select:/, "").split(",").map((name) => (name.split("__").at(-1) ?? name).replace(/_+/g, " ").trim()).join(", "));
+  return clip$2(text);
+}
+const URL_FIELDS = ["url", "uri", "href", "page_url"];
+const ASK_FIELDS = ["query", "q", "search", "search_query"];
+const GOTO = /\bgoto\(\s*['"`]([^'"`]+)/;
+const SQL = /^\s*(select|insert|update|delete|with|create|alter|drop)\b/i;
+function aimOf(fields) {
+  const texts = Object.values(fields).filter((value) => typeof value === "string");
+  const url = URL_FIELDS.map((key) => fields[key]).find((value) => typeof value === "string") ?? texts.map((text) => GOTO.exec(text)?.[1]).find(Boolean);
+  const host = namedOf(url, "host").replace(/^www\./, "");
+  if (host !== "")
+    return { open: host };
+  const ask = ASK_FIELDS.map((key) => fields[key]).find((value) => typeof value === "string" && value.trim() !== "" && !SQL.test(value));
+  return typeof ask === "string" ? { ask: namedOf(ask, undefined) } : undefined;
+}
+function aimedSay(aim, server, lang) {
+  const isBrowser = server === "";
+  const entry = "open" in aim ? isBrowser ? AIMED.browserOpen : AIMED.serviceOpen : isBrowser ? AIMED.browserAsk : AIMED.serviceAsk;
+  return fill(textOf$1(entry, lang).replace("{s}", server), "open" in aim ? aim.open : aim.ask);
+}
+function serviceSay(tool, fields, lang) {
+  const [, server = "", ...rest] = tool.split("__");
+  const name = rest.join(" ");
+  if (own(TOOLS, rest.join("__")) !== undefined)
+    return plainCall(rest.join("__"), fields, lang);
+  const known = SERVERS.find(([pattern]) => pattern.test(server))?.[1];
+  const aim = aimOf(fields);
+  const act = BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1];
+  if (known === BROWSER)
+    return aim !== undefined && (act === undefined || act === BROWSER_ACTS[0]?.[1]) ? aimedSay(aim, "", lang) : textOf$1(act ?? BROWSER, lang);
+  if (known !== undefined)
+    return textOf$1(known, lang);
+  const isId = /^[0-9a-f-]{20,}$/i.test(server);
+  if (aim !== undefined)
+    return aimedSay(aim, (isId ? name : server).replace(/[_-]+/g, " "), lang);
+  return fill(textOf$1(isId ? OTHER.tool : OTHER.service, lang), clip$2((isId ? name : server).replace(/[_-]+/g, " ")));
+}
+function plainCall(tool, input, lang) {
+  const fields = fieldsOf$2(input);
+  if (tool === "Bash" || tool === "PowerShell") {
+    const command = typeof fields.command === "string" ? fields.command : "";
+    return command.trim() === "" ? textOf$1(OTHER.command, lang) : plainShell(command, lang);
+  }
+  if (tool.startsWith("mcp__"))
+    return serviceSay(tool, fields, lang);
+  const known = own(TOOLS, tool);
+  if (known === undefined)
+    return fill(textOf$1(OTHER.tool, lang), clip$2(tool));
+  const [entry, field, as] = known;
+  const named = field === undefined ? "" : namedOf(fields[field], as);
+  const template = textOf$1(entry, lang);
+  return named === "" && /(^|[^[])\{x\}/.test(template.replace(/\[[^\]]*\]/g, "")) ? fill(textOf$1(OTHER.tool, lang), tool) : fill(template, named);
+}
+[
+  ...Object.values(TOOLS).map(([entry]) => entry),
+  ...SERVERS.map(([, entry]) => entry),
+  ...BROWSER_ACTS.map(([, entry]) => entry),
+  ...Object.values(AIMED),
+  ...Object.values(OTHER),
+  VERSION,
+  ...Object.values(COMMANDS$1),
+  ...Object.values(FAMILIES).flatMap((family) => [family.rest, ...Object.values(family.sub)]),
+  ...Object.entries(SHELL).filter(([name]) => name !== "then" && name !== "more").map(([, entry]) => entry)
+];
+
+const fold = (text) => text.normalize("NFC").replace(/İ/g, "i").toLowerCase().replace(/ı/g, "i");
+const stems = (...list) => list.length === 0 ? /(?!)/ : new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.map((stem) => fold(stem).replace(/\$$/, "(?![\\p{L}\\p{N}])")).join("|")})`, "u");
+const WORDS$5 = [
+  ["guard", stems("secur", "güvenli", "vulnerab", "secret", "leak", "sızıntı", "sızdır", "cve$", "xss$", "csrf$", "sql injection", "prompt injection", "pentest", "exploit", "безопас", "уязвим"), stems(), stems("permission", "izin", "auth$", "gizli")],
+  [
+    "review",
+    stems("review", "denetle", "critique", "eleştir", "değerlendir", "assess", "рецензи", "ревью"),
+    stems("denetim", "incele", "audit", "verdict", "second opinion", "аудит"),
+    stems("look over")
+  ],
+  [
+    "test",
+    stems("verif", "doğrula", "validat", "sına(?!v)", "провер"),
+    stems("test", "qa$", "e2e$", "smoke", "тест"),
+    stems("check$", "checks$", "checking$", "kontrol", "lint$", "typecheck")
+  ],
+  [
+    "design",
+    stems("design", "redesign", "restyle", "tasarla", "дизайн"),
+    stems("tasarım", "ui$", "ux$", "css$", "style", "svg$", "icon", "ikon", "layout", "animat", "animasyon", "hareket", "motion", "görsel", "visual", "logo", "mockup", "figma", "arayüz", "renk", "colou?r", "font", "çerçeve"),
+    stems("theme$", "tema$", "stil$", "card", "kart")
+  ],
+  [
+    "web",
+    stems("browse", "web$", "internet", "online", "website", "tarayıcı", "интернет"),
+    stems("google", "reddit", "youtube", "сайт"),
+    stems("fetch", "url$", "site$")
+  ],
+  [
+    "ship",
+    stems("commit", "publish", "yayınla", "merge", "ship$", "teslim et", "опублик", "коммит"),
+    stems("pull request", "pr$", "release(?! notes)", "sürüm(?! not)", "deploy", "деплой", "релиз"),
+    stems("push")
+  ],
+  [
+    "radio",
+    stems("notify", "bildir(?!im)", "reply", "yanıtla", "cevapla", "relay", "haber ver", "ilet(?!iş)", "сообщи"),
+    stems("message", "mesaj", "mail", "e-posta", "eposta", "slack", "courier", "kurye", "сообщ"),
+    stems("send", "gönder", "tell$", "söyle")
+  ],
+  ["lead", stems("coordinat", "koordin", "orchestrat", "delegat", "devret", "координ"), stems(), stems()],
+  ["plan", stems("planla", "спланир"), stems("architect", "mimari", "spec$", "specification", "roadmap", "yol harita", "görev listesi", "task list", "breakdown", "strateg"), stems("plan", "план")],
+  ["write", stems("belgele"), stems("readme", "changelog", "release notes", "sürüm not", "docs$", "document", "belge", "rapor", "report", "makale", "article", "blog", "отчет", "отчёт", "документ"), stems("write", "yaz(?!ilim)", "draft", "taslak", "metin", "напиш")],
+  ["search", stems("find$", "finds$", "search", "analy[sz]", "analiz", "investigat", "debug", "research", "araştır", "исслед", "root cause", "kök neden", "bul$", "bulun", "bulup", "bulmak", "ara$", "arama", "hata ayıkla", "locate", "track down", "найд", "найт", "поиск", "отлад"), stems("bug$", "hata"), stems("why$", "neden$")],
+  [
+    "scout",
+    stems("explore", "exploration", "keşf", "keşif", "survey", "обзор"),
+    stems("map$", "overview", "genel bakış", "harita", "envanter", "inventory", "codebase", "kod taban"),
+    stems("repo$", "structure")
+  ],
+  [
+    "read",
+    stems("summar", "özetle", "expla", "açıkla", "объясн"),
+    stems("read$", "reading$", "oku", "özet", "study", "прочит", "читай"),
+    stems("incele", "look at", "bak$")
+  ],
+  [
+    "run",
+    stems("execute", "install", "kurulum", "compile", "derle", "запуст", "установ"),
+    stems("command", "komut", "script"),
+    stems("run$", "running$", "çalıştır", "kur$", "kurun")
+  ],
+  [
+    "build",
+    stems("implement", "fix", "refactor", "düzelt", "onar", "uygula(?!ma)", "geliştir", "kodla", "bağla(?![mn])", "wire$", "hook up", "исправ", "реализ"),
+    stems(),
+    stems("build$", "building$", "add$", "adds$", "ekle", "update", "güncelle", "change", "değiştir", "create", "oluştur", "make$", "yap(?!ay)", "remove", "delete", "migrat", "upgrade", "kaldır", "sil$", "silin", "silme", "rename", "taşı", "move$", "connect", "добав", "удал")
+  ]
+];
+const TIERS = [3, 2, 1];
+const TYPES$1 = [
+  ["review", /review|verifier/],
+  ["write", /documenter|writer/],
+  ["design", /^impeccable-|frontend-architect|ui-designer|ux-architect|designer/],
+  ["scout", /^explore$/],
+  ["plan", /^plan$|backend-architect|system-architect|planner/],
+  ["ship", /devops|deploy|release/],
+  ["guard", /secur/],
+  ["test", /quality-engineer|tester|^qa-/],
+  ["search", /root-cause|debugger/],
+  ["web", /research|web-fetch/],
+  ["lead", /coordinator|orchestrat/],
+  ["build", /builder/],
+  ["read", /^claude-code-guide$/]
+];
+const TYPE_POINTS = 100;
+const LABEL_SHARE = 2;
+const BRIEF_SHARE = 1 / (TIERS.reduce((sum, tier) => sum + tier, 0) + 1);
+const BRIEF_OPENING = 300;
+const LABEL = /^\s*([^\s:]+(?:\s+[^\s:]+)?)\s*:\s*([\s\S]*)$/;
+function addWords(score, text, share) {
+  const folded = fold(text);
+  for (const [trade, ...tiers] of WORDS$5) {
+    const points = tiers.reduce((sum, words, i) => sum + (words.test(folded) ? TIERS[i] ?? 0 : 0), 0);
+    if (points)
+      score.set(trade, (score.get(trade) ?? 0) + points * share);
+  }
+}
+function tradeOfTask(who) {
+  const score = new Map;
+  const typed = TYPES$1.find(([, pattern]) => pattern.test(who.type.replace(/^.*:/, "").toLowerCase()))?.[0];
+  if (typed)
+    score.set(typed, TYPE_POINTS);
+  const [, label = "", rest = who.description] = LABEL.exec(who.description) ?? [];
+  addWords(score, label, LABEL_SHARE);
+  addWords(score, rest, 1);
+  addWords(score, (who.brief ?? "").slice(0, BRIEF_OPENING), BRIEF_SHARE);
+  return bestOf(score) ?? "cook";
+}
+function bestOf(score) {
+  let best;
+  let top = 0;
+  for (const [trade] of WORDS$5) {
+    if ((score.get(trade) ?? 0) > top)
+      [best, top] = [trade, score.get(trade) ?? 0];
+  }
+  return best;
+}
+
+const QUIET_MS = 45000;
+const CODEX = /(?:^|[\s;&|(])(?:\S*\/)?codex\s+exec\b/;
+const AGY = /(?:^|[\s;&|(])(?:\S*\/)?agy\s+(?:is|new-conversation|api)\b/;
+const AGY_TASK = /(?:^|[\s;&|(])(?:\S*\/)?agy\s+(?:is|new-conversation)\b/;
+const TOKENS = /tokens used\s*:?\s*(\d[\d.,]*)/i;
+const CODEX_FAILED = /^\s*ERROR\b|\berror:|usage limit|rate.?limit/im;
+const CONVERSATION = /conversationId\\?"\s*:\s*\\?"([0-9a-f][0-9a-f-]{7,})/g;
+const RUN_STATE = /"runState"\s*:\s*"RUN_STATE_([A-Z_]+)"/g;
+const UPDATE_TIME = /"updateTime"\s*:\s*"([^"]+)"/g;
+const REPORT = /(?<![\w./-])(?:rapor|report)[^\s/]*[^/\n]{0,80}?(\/[^\s"'`)]+?\.md)(?=$|[\s"'`),;:]|\.(?:[\s"'`]|$))/i;
+const OUTSIDE$1 = [
+  { worker: "chatgpt", prefix: "Sol", app: "Codex", isCommand: (c) => CODEX.test(c), read: readCodex },
+  { worker: "gemini", prefix: "Neon", app: "Antigravity", isCommand: (c) => AGY.test(c), read: readAgy }
+];
+const kindOf$1 = (worker) => OUTSIDE$1.find((k) => k.worker === worker);
+function argOf(command, flags) {
+  const m = new RegExp(`(?:^|\\s)(?:${flags})(?:=|\\s+)(?:"([^"]*)"|'([^']*)'|([^\\s;&|]+))`).exec(command);
+  return m ? m[1] ?? m[2] ?? m[3] : undefined;
+}
+const cdOf = (command) => /(?:^|[;&]\s*)cd\s+(?:"([^"]*)"|'([^']*)'|(\S+))\s*&&/.exec(command)?.slice(1).find(Boolean);
+const resolve = (path, dir) => path.startsWith("/") || !dir ? path : `${dir.replace(/\/+$/, "")}/${path.replace(/^\.\//, "")}`;
+const lastOf = (text, pattern) => [...text.matchAll(pattern)].at(-1)?.[1];
+const codexPart = (command) => command.slice(CODEX.exec(command)?.index ?? 0);
+const configFlag = (command, key) => new RegExp(`(?:^|\\s)(?:-c|--config)\\s+["']?${key}=["']*([\\w.:-]+)`).exec(command)?.[1];
+function codexFlags(o, command) {
+  const own = codexPart(command);
+  const model = argOf(own, "-m|--model") ?? configFlag(own, "model") ?? o.model;
+  const effort = configFlag(own, "model_reasoning_effort") ?? o.effort;
+  const isNamed = model !== undefined && effort !== undefined;
+  const configFrom = o.isConfigRead || isNamed ? o.configFrom : { profile: argOf(own, "-p|--profile") };
+  return { ...o, model, effort, configFrom };
+}
+const AGY_IS = /(?:^|[\s;&|(])((?:\S*\/)?agy)\s+is\s+(?:"([^"]*)"|'([^']*)'|(\S+))/;
+const tokensUsed = (output) => {
+  const figure = TOKENS.exec(output)?.[1];
+  return figure ? Number(figure.replace(/\D/g, "")) : undefined;
+};
+function readCodex(o, { command, output, at }) {
+  const report = argOf(command, "-o|--output-last-message");
+  const seen = {
+    ...codexFlags(o, command),
+    reportPath: report ? resolve(report, argOf(command, "-C|--cd") ?? cdOf(command)) : o.reportPath,
+    updatedAt: at
+  };
+  if (output === undefined)
+    return { ...seen, state: "running" };
+  const tokens = tokensUsed(output);
+  if (tokens !== undefined)
+    return { ...seen, tokens, state: "done" };
+  return CODEX_FAILED.test(output) ? { ...seen, state: "failed" } : seen;
+}
+function polled(o, output, at) {
+  const runState = lastOf(output, RUN_STATE);
+  const stamp = lastOf(output, UPDATE_TIME);
+  const updated = stamp === undefined ? undefined : Date.parse(stamp);
+  const updatedAt = updated !== undefined && Number.isFinite(updated) ? updated : o.updatedAt;
+  if (runState === "IDLE")
+    return { ...o, state: "done", updatedAt };
+  if (runState && /ERROR|FAIL|CANCEL/.test(runState))
+    return { ...o, state: "failed", updatedAt };
+  if (runState !== "RUNNING")
+    return { ...o, updatedAt };
+  const isFrozen = updated !== undefined && updated === o.updatedAt && at - updated >= QUIET_MS;
+  return { ...o, state: isFrozen ? "maybe-waiting" : "running", updatedAt };
+}
+function readAgy(o, { command, output, at }) {
+  const isTask = AGY_TASK.test(command);
+  const conversationId = lastOf(`${command}
+${output ?? ""}`, CONVERSATION) ?? o.conversationId;
+  const asked = AGY_IS.exec(command);
+  const model = (isTask ? argOf(command, "--model") : undefined) ?? o.model;
+  const script = asked?.[1]?.includes("/") && model === undefined && !o.isConfigRead ? { script: asked[1] } : o.configFrom;
+  const seen = {
+    ...o,
+    conversationId,
+    reportPath: (isTask ? REPORT.exec(command)?.[1] : undefined) ?? o.reportPath,
+    model,
+    title: o.title ?? (isTask ? argOf(command, "--title") ?? asked?.slice(2).find((w) => w !== undefined) : undefined),
+    configFrom: script
+  };
+  if (output === undefined)
+    return seen;
+  const isStarted = conversationId !== undefined && seen.state === "starting";
+  return polled(isStarted ? { ...seen, state: "running", updatedAt: at } : seen, output, at);
+}
+const FAMILY = { gpt: "GPT-", gemini: "Gemini " };
+const WORKER_MODEL = /^(gpt|gemini)-(\d+(?:\.\d+)?)((?:-[a-z]+)*)$/i;
+function workerModelName(id) {
+  const [, family = "", version = "", rest = ""] = WORKER_MODEL.exec(id) ?? [];
+  if (!family)
+    return id;
+  const names = rest.split("-").filter(Boolean).map((w) => `${w.charAt(0).toUpperCase()}${w.slice(1)}`);
+  return [`${FAMILY[family.toLowerCase()]}${version}`, ...names].join(" ");
+}
+const specOf = (o, t) => [o.model === undefined ? "" : workerModelName(o.model), o.effort === undefined ? "" : t.efforts[o.effort] ?? ""].filter(Boolean).join(" · ");
+const TONE$1 = { starting: "work", running: "work", done: "done", failed: "failed" };
+function outsideWords(run, t) {
+  const o = run.outside;
+  const kind = o && kindOf$1(o.worker);
+  if (!o || !kind)
+    return;
+  const words = t.outside;
+  const reportLabel = o.state !== "done" ? words.lands : o.worker === "chatgpt" ? words.lastMessage : words.report;
+  const path = o.state === "failed" ? undefined : o.reportPath;
+  const report = { report: o.state === "done" ? path : undefined, reportPath: path, reportName: path?.split("/").at(-1) ?? "", reportLabel };
+  const place = o.worker === "chatgpt" ? words.where.codex : words.where.agy(o.title);
+  const where = o.worker === "chatgpt" ? `${place}; ${words.where.notInApp}` : place;
+  const view = { badge: words.badges[o.worker], app: kind.app, ...report, tokens: o.tokens, spec: specOf(o, t), where, place };
+  const isAtWork = o.state === "running" || o.state === "maybe-waiting";
+  if (run.status !== "running" && isAtWork)
+    return { ...view, state: words.left(kind.app), short: words.short.left, hint: words.hint.left(kind.app), tone: "left" };
+  if (o.state === "maybe-waiting")
+    return { ...view, state: words.maybeWaiting(kind.app), short: words.short.wait, hint: words.hint.wait(kind.app), tone: "wait" };
+  return { ...view, state: words.states[o.state], short: words.states[o.state], hint: "", tone: TONE$1[o.state] };
+}
+
+const PRICES_5 = {
+  "fable-5-2": [8, 40, 0.2, 16],
+  "mythos-5-2": [8, 40, 0.2, 16],
+  "fable-5-1": [10, 50, 0.25, 20],
+  "mythos-5-1": [10, 50, 0.25, 20],
+  "fable-5": [10, 50, 1, 20],
+  "mythos-5": [10, 50, 1, 20],
+  "opus-5-5": [4, 20, 0.2, 8],
+  "opus-5": [5, 25, 0.5, 10],
+  "sonnet-5-5": [2, 10, 0.1, 4],
+  "sonnet-5": [2, 10, 0.2, 4],
+  "haiku-5-5": [0.1, 0.5, 0.01, 0.2]
+};
+const GEN_5 = /(fable|mythos|opus|sonnet|haiku)-((?:[5-9]|[1-9]\d)(?:-\d{1,2})?)(?!\d)/;
+const EARLIER = [
+  [/opus-4(?:-[01])?(?:$|[^-\d]|-20\d{6})/, [15, 75, 1.5, 30]],
+  ["opus-4", [5, 25, 0.5, 10]],
+  ["sonnet", [3, 15, 0.3, 6]],
+  ["3-5-haiku", [0.8, 4, 0.08, 1.6]],
+  ["haiku-3-5", [0.8, 4, 0.08, 1.6]],
+  ["haiku", [1, 5, 0.1, 2]]
+];
+const LONG_PROMPT = 1e5;
+const LONG_PRICES = { "haiku-5-5": [0.5, 2.5, 0.05, 1] };
+const priceOf = (model, prompt) => {
+  const id = model.toLowerCase().replace(/[\s.]+/g, "-");
+  const gen5 = GEN_5.exec(id);
+  if (gen5) {
+    const key = `${gen5[1]}-${gen5[2]}`;
+    return (prompt > LONG_PROMPT ? LONG_PRICES[key] : undefined) ?? PRICES_5[key] ?? null;
+  }
+  return EARLIER.find(([family]) => typeof family === "string" ? id.includes(family) : family.test(id))?.[1] ?? null;
+};
+const isPriced = (model) => priceOf(model, 0) !== null;
+const costText$2 = (a) => isPriced(a.model) ? `≈${fmtCost(a.costUsd)}` : "";
+
+const countTasks = (list) => ({
+  done: list.filter((task) => task.status === "completed").length,
+  active: list.filter((task) => task.status === "in_progress").length,
+  total: list.length
+});
+
+const elapsed = (a, at) => (a.endedAt ?? Math.max(at, a.startedAt)) - a.startedAt;
+const ctxOf = (a) => a.contextMax ? Math.min(100, Math.round(a.contextTokens / a.contextMax * 100)) : 0;
+const totals = (list, at) => {
+  if (!list.length)
+    return { cost: 0, tokens: 0, time: 0 };
+  const start = Math.min(...list.map((a) => a.startedAt));
+  const end = Math.max(...list.map((a) => a.endedAt ?? Math.max(at, a.startedAt)));
+  return {
+    cost: list.reduce((sum, a) => sum + a.costUsd, 0),
+    tokens: list.reduce((sum, a) => sum + a.tokens, 0),
+    time: end - start
+  };
+};
+
+const plannedOf = (f, list) => {
+  if (!f || f.isFinished)
+    return [];
+  const started = new Set(list.filter((a) => a.startedAt >= (f.startedAt ?? 0)).map((a) => norm(a.description)));
+  return (f.tasks ?? []).map((task, i) => ({ ...task, n: i + 1 })).filter((task) => !started.has(norm(task.title)));
+};
+
+const SECOND$5 = 1000;
+const MINUTE$3 = 60 * SECOND$5;
+const HOUR$3 = 60 * MINUTE$3;
+const FAILURE_FRESH_MS = 10 * MINUTE$3;
+const roughSpan = (ms) => {
+  const s = t();
+  if (ms < MINUTE$3)
+    return s.seconds(Math.floor(ms / SECOND$5));
+  if (ms < HOUR$3)
+    return s.minutes(Math.floor(ms / MINUTE$3));
+  return s.hours(Math.floor(ms / HOUR$3));
+};
+function stuckOf(a, at) {
+  const state = crewStateOf(a);
+  return state.kind === "silent" ? { reason: t().quiet(roughSpan(Math.max(0, at - state.since))), since: state.since, isQuiet: true } : null;
+}
+const isSilent = (a, at) => stuckOf(a, at)?.isQuiet === true;
+const attention = (a, reason, role) => ({
+  agentId: a.id,
+  name: lookOf$2(a).name,
+  title: a.description || a.type,
+  reason,
+  role
+});
+const isFreshFailure = (a, at) => kindOf$3(a) === "failed" && a.endedAt !== undefined && at - a.endedAt < FAILURE_FRESH_MS;
+function attentionOf(list, at) {
+  const stuck = list.map((a) => ({ a, why: stuckOf(a, at) })).filter((x) => x.why !== null).sort((x, y) => x.why.since - y.why.since)[0];
+  if (stuck)
+    return attention(stuck.a, stuck.why.reason, "warn");
+  const failed = list.filter((a) => isFreshFailure(a, at)).sort((x, y) => (y.endedAt ?? 0) - (x.endedAt ?? 0))[0];
+  return failed ? attention(failed, t().failedNow, "danger") : null;
+}
+
+const MIN_POINTS = 0.5;
+const MIN_USD = 0.05;
+const TENTH = 0.1;
+const ONE_DECIMAL_BELOW = 10;
+const rateBetween = (track) => {
+  const points = track.percent - track.basePercent;
+  const usd = track.usd - track.baseUsd;
+  return points >= MIN_POINTS && usd >= MIN_USD ? points / usd : null;
+};
+const rateOf = (track) => track ? rateBetween(track) ?? track.carriedRate ?? null : null;
+const WHOLE = 100;
+const shareOf = (costUsd, track) => {
+  const rate = rateOf(track);
+  const share = rate === null ? null : costUsd * rate;
+  return share === null || share > WHOLE ? null : share;
+};
+const shareNumber = (points) => {
+  if (points < TENTH)
+    return `<${fixed(TENTH, 1)}`;
+  return points < ONE_DECIMAL_BELOW ? fixed(points, 1) : String(Math.round(points));
+};
+
+const isMain = (a) => a.isMain === true;
+const crewOf = (list) => list.filter((a) => !isMain(a));
+
+const homeOf = (crab) => ({ mood: crab.mood });
+function paneDataOf(state) {
+  const { list } = state;
+  const at = Math.max(state.now, ...list.map((a) => a.startedAt), 0);
+  const ended = (a) => a.endedAt ?? a.startedAt;
+  const live = list.filter(isOpen).reverse();
+  const running = [...live.filter(isMain), ...live.filter((a) => !isMain(a))];
+  return {
+    list,
+    running,
+    finished: list.filter((a) => !isOpen(a)).sort((a, b) => ended(b) - ended(a)),
+    planned: plannedOf(state.flow, list),
+    at,
+    panel: state.panel,
+    limit: state.limit,
+    attention: attentionOf(list, at),
+    types: state.types,
+    home: homeOf(state.crab),
+    chats: state.chats,
+    ...state.gone === undefined ? {} : { gone: state.gone }
+  };
+}
+const NO_GONE = { done: 0, failed: 0, stopped: 0, ended: 0 };
+const crewCountOf = (crew, gone = NO_GONE) => {
+  const count = (kind) => crew.filter((a) => kindOf$3(a) === kind).length;
+  return {
+    total: crew.length + gone.done + gone.failed + gone.stopped + gone.ended,
+    running: count("working"),
+    waiting: count("waiting"),
+    quiet: count("silent"),
+    done: count("done") + gone.done,
+    failed: count("failed") + gone.failed,
+    stopped: count("stopped") + gone.stopped,
+    ended: count("ended") + gone.ended
+  };
+};
+const spentOf = (d, crew) => {
+  const s = t();
+  const whose = crew.length > 0 ? crew : d.list;
+  if (whose.length === 0)
+    return null;
+  const sum = totals(whose, d.at);
+  const isPricedSum = whose.some((a) => isPriced(a.model));
+  const isLeast = whose.some((a) => !isPriced(a.model) && a.tokens > 0);
+  const hedged = (text) => isLeast ? s.atLeast(text) : `≈${text}`;
+  const share = isPricedSum ? shareOf(sum.cost, d.limit) : null;
+  const facts = [[s.time.toLocaleLowerCase(), fmtTime(sum.time)]];
+  if (isPricedSum)
+    facts.push([s.cost.toLocaleLowerCase(), hedged(fmtCost(sum.cost))]);
+  facts.push([s.tokensWord, fmtTokens(sum.tokens)]);
+  if (share !== null)
+    facts.push(["", s.shareUsed(hedged(s.pct(shareNumber(share))))]);
+  return { lead: s.spentBy(crew.length > 0), facts };
+};
+function headOf$2(d) {
+  const s = t();
+  const crew = crewOf(d.list);
+  const title = crew.length > 0 ? s.inChat(s.crewSay(crewCountOf(crew, d.gone))) : s.soloSay(d.running.length > 0);
+  return { title, ...handedOf(crew), ...whyOf(d), spent: spentOf(d, crew) };
+}
+const WORKERS = ["chatgpt", "gemini"];
+const handedOf = (crew) => {
+  const counts = WORKERS.map((worker) => [crew.filter((a) => a.outside?.worker === worker).length, worker]).filter(([n]) => n > 0);
+  return counts.length > 0 ? { handed: t().outside.handed(counts) } : {};
+};
+const headStepOf = (d) => {
+  const steps = new Set(d.running.filter((a) => a.isMain !== true).map((a) => a.planStep?.subject));
+  const step = d.running.find((a) => a.isMain !== true && a.planStep !== undefined)?.planStep;
+  return steps.size === 1 ? step : undefined;
+};
+const whyOf = (d) => {
+  const step = headStepOf(d);
+  return step !== undefined ? { why: t().headerWhy(step.at, step.of, step.subject) } : {};
+};
+
+const waitingOf = (chats) => chats.filter((chat) => chat.state === "waiting");
+const crewedOf = (chats) => chats.filter((chat) => (chat.agents?.length ?? 0) > 0);
+const quietOf = (chats) => chats.filter((chat) => chat.state !== "waiting");
+const CHATS_MAX = 8;
+const CHAT_AGENTS_MAX = 6;
+function listedChats(chats) {
+  const listed = chats.slice(0, CHATS_MAX).map((chat) => chat.agents && chat.agents.length > CHAT_AGENTS_MAX ? { ...chat, agents: chat.agents.slice(0, CHAT_AGENTS_MAX) } : chat);
+  return { chats: listed, more: chats.length - listed.length };
+}
+
+const INK$1 = "#1F1E1D";
+const stamp$3 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => {
+  for (const run of row.matchAll(/(.)\1*/g)) {
+    const c = map[run[0][0] ?? ""];
+    if (c)
+      f([x + (run.index ?? 0), y + dy, run[0].length, 1], c, cls);
+  }
+});
+const TIDE$1 = { m: "#7FB6E8", d: "#2464A0" };
+const KILN$1 = { m: "#E58A5F", d: "#A94A26" };
+const IRIS$1 = { m: "#B19CF3", d: "#6243C4" };
+const LAGOON$1 = { m: "#5CC8C2", d: "#12757A" };
+const MOSS$1 = { m: "#6FC593", d: "#1F6E43" };
+const ORCHID$1 = { m: "#E07BC0", d: "#A8337F" };
+const AMBER$1 = { m: "#E9B949", d: "#8A6000" };
+const FLARE$1 = { m: "#F2727F", d: "#C0263A" };
+const WHITE = "#F4F3EE";
+const EDGE$2 = "#B4B2A6";
+const STEEL = { s: "#9AA1AB", h: "#D5DAE0", d: "#6E757F" };
+const WOOD = { m: "#B07A45", d: "#6E4421" };
+const eyesOf = (f, kind) => {
+  const isWide = kind === "wide";
+  const isTall = kind === "tall";
+  const y = isTall ? 11 : 12;
+  const h = isTall ? 3 : 2;
+  f([isWide ? 8 : 9, y, 2, h], INK$1);
+  if (kind === "wink")
+    f([19, 13, 3, 1], INK$1);
+  else
+    f([isWide ? 20 : 19, y, 2, h], INK$1);
+};
+const crabBody = (f, arm, look) => {
+  const c = look.shell;
+  f([7, 10, 16, 12], c);
+  f([3, 14, 4, 4], c);
+  f([23, 14 + (arm.front ?? 0), 4, 4], c, arm.cls);
+  const face = arm.face ?? look.face;
+  if (face)
+    face.forEach((box) => f(box, INK$1));
+  else
+    eyesOf(f, look.eyes);
+  f([7, 22, 2, 4], c, "la");
+  f([17, 22, 2, 4], c, "la");
+  f([11, 22, 2, 4], c, "lb");
+  f([21, 22, 2, 4], c, "lb");
+};
+
+const CLAY_RIM = "#8A5F30";
+const WORK_COLOR = {
+  read: AMBER$1.m,
+  write: AMBER$1.m,
+  test: MOSS$1.d,
+  ship: AMBER$1.m,
+  radio: AMBER$1.m,
+  lead: AMBER$1.m,
+  plan: AMBER$1.m,
+  review: AMBER$1.m,
+  design: AMBER$1.m,
+  guard: AMBER$1.d
+};
+const mortarboard = (f, t) => {
+  stamp$3(f, { x: 4, y: 3, rows: ["..........hh..........", ".....hhhhhhhhhhhh.....", "kkkkkkkkkkkkkkkkkkkkkk", "....kkkkkkkkkkkkkk....", "......dddddddddd......", ".....dddddddddddd.....", "....dddddddddddddd...."], map: { k: TIDE$1.d, h: TIDE$1.m, d: "#17426B" } });
+  f([5, 6, 1, 2], t);
+  f([4, 8, 3, 2], t);
+};
+const WORK_COSTUMES = {
+  read: (f, t, look) => {
+    crabBody(f, {}, look);
+    mortarboard(f, t);
+    stamp$3(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmmm......mmmmm", "mmmmmm....mmmmmm", "mmmmmmm..mmmmmmm", "mmmmmmmmmmmmmmmm", "mdmdmdmdmdmdmdmd", "dddddddddddddddd"], map: { m: TIDE$1.m, d: TIDE$1.d } });
+    stamp$3(f, { x: 23, y: 8, rows: ["ttttttt", "twwtggt", "twgtggt", "twwtggt", "twgtggt", "ttttttt"], map: { t: TIDE$1.d, w: WHITE, g: EDGE$2 } });
+    stamp$3(f, { x: 27, y: 9, rows: ["ww", "gw", "ww", "gw"], map: { w: WHITE, g: EDGE$2 }, cls: "pg" });
+  },
+  write: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$3(f, { x: 4, y: 3, rows: ["......kkkkkkkkkk......", ".....kkkkllkkkkkk.....", ".....kkkkkkkkwwwk.....", ".....bbbbbbbbwtwb.....", "kkkkkkkkkkkkkkkkkkkkkk", ".dddddddddddddddddddd."], map: { k: KILN$1.d, l: "#C8673F", b: KILN$1.m, d: "#6E2C12", w: WHITE, t } });
+    stamp$3(f, { x: 7, y: 15, rows: ["dwwddwwddwwddwwd", "dwwddwwddwwddwwd", "..dd............", "..ww............", "..dd............", "..ww............", "..mm............"], map: { m: KILN$1.m, d: KILN$1.d, w: WHITE } });
+    stamp$3(f, { x: 23, y: 0, rows: [".....ww", "....www", "...wwwg", "...wwg.", "..wwg..", "..wg...", ".wg....", ".g.....", "k......", "k......"], map: { w: WHITE, g: KILN$1.d, k: INK$1 }, cls: "it" });
+    stamp$3(f, { x: 0, y: 7, rows: ["ggggg", "gwwwg", "gwtwg", "gwwwg", "gwtwg", "gwwwg", "ggggg"], map: { w: WHITE, g: EDGE$2, t: KILN$1.d } });
+  },
+  test: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$3(f, { x: 5, y: 3, rows: ["...o..oo...o..oo..o.", ".owwwwwwwwwwwwwwwwo.", "owwwowwwwwwwwwwowwwo", "owwwwwwwwwwwwwwwwwwo", "owowwwwwwwwwwwwwwowo", "owowwwwwwwwwwwwwwowo", "oo................oo", "o..................o"], map: { w: WHITE, o: EDGE$2 } });
+    stamp$3(f, { x: 7, y: 6, rows: [".ffffff..ffffff.", "kfccccfkkfccccfk", "kfccccfkkfccccfk", ".ffffff..ffffff."], map: { f: MOSS$1.d, c: "#A9D6F5", k: INK$1 } });
+    stamp$3(f, { x: 7, y: 15, rows: ["wwmm........mmww", "wwwmm......mmwww", "wwwwwmmmmmmwwwww", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwwwwwe", "eeeeeeeeeeeeeeee"], map: { w: WHITE, e: EDGE$2, m: MOSS$1.m, t } });
+    stamp$3(f, { x: 23, y: 3, rows: ["..gg..", "..gg..", "..gg..", ".gllg.", "gllllg", "gllllg", "gggggg"], map: { g: "#B7C6D4", l: MOSS$1.m }, cls: "it" });
+    f([25, 1, 1, 1], MOSS$1.m, "bub");
+    f([27, 0, 1, 1], MOSS$1.m, "bub");
+  },
+  ship: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "box" }, look);
+    stamp$3(f, { x: 6, y: 4, rows: [".....mmmmmmmm.....", "...mmmmmmmmmmmm...", "..mmmmmttmmmmmmm..", "..mmmmmttmmmmmmm..", "..mmmmmmmmmmmmmm..", "dddddddddddddddddd"], map: { m: WOOD.m, d: WOOD.d, t } });
+    stamp$3(f, { x: 9, y: 15, rows: ["..........ss", "........ss..", "......ss....", "....ss......", "..ss........", "ss.........."], map: { s: WOOD.d } });
+    stamp$3(f, { x: 6, y: 18, rows: ["aaaaaa", "bbbbbb", "bbbbbb", "dddddd"], map: { a: AMBER$1.m, b: WOOD.m, d: WOOD.d } });
+    stamp$3(f, { x: 22, y: 5, rows: ["bbbtbbb", "bbbtbbb", "ttttttt", "bbbtbbb", "bbbtbbb", "ddddddd"], map: { b: "#C8955A", d: CLAY_RIM, t: AMBER$1.m }, cls: "box" });
+  },
+  radio: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$3(f, { x: 5, y: 5, rows: [".....kkkkkkkkkk.....", "...kkk........kkk...", "..kk............kk..", ".kk..............kk.", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt"], map: { k: IRIS$1.d, t: IRIS$1.m } });
+    f([7, 13, 1, 2], IRIS$1.d);
+    f([8, 15, 2, 1], IRIS$1.d);
+    stamp$3(f, { x: 9, y: 15, rows: [".k........k.", "..k......k..", "...k....k...", "...wwwwww...", "...wttttw...", "...wwwwww..."], map: { k: IRIS$1.d, w: WHITE, t } });
+    stamp$3(f, { x: 23, y: 2, rows: ["a....", "a....", "dddd.", "dlld.", "dddd.", "dssd.", "dssd.", "dddd."], map: { a: STEEL.s, d: IRIS$1.d, s: IRIS$1.m, l: "#CFE9FF" }, cls: "it" });
+    f([24, 5, 2, 1], "#CFE9FF", "ant");
+    stamp$3(f, { x: 26, y: 0, rows: ["s...", ".s..", ".s.s", "s..s", "...s"], map: { s: IRIS$1.m }, cls: "sig" });
+  },
+  lead: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$3(f, { x: 5, y: 3, rows: ["....wwwwwwwwwwww....", "..wwwwwwwwwwwwwwww..", ".wwwwwwwwwwwwwwwwww.", ".eeeeeeeeyyeeeeeeee.", "..nnnnnnnyynnnnnnn..", "..nnnnnnnnnnnnnnnn..", "kkkkkkkkkkkkkkkkkkkk"], map: { w: WHITE, e: EDGE$2, n: ORCHID$1.d, y: t, k: "#5E1A45" } });
+    stamp$3(f, { x: 7, y: 15, rows: ["mmmmmmwwwwmmmmmm", "mmmmmmmwwmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: ORCHID$1.m, d: ORCHID$1.d, w: WHITE, a: AMBER$1.m } });
+    stamp$3(f, { x: 21, y: 3, rows: [".....rr", "...wwrr", ".wwwwrr", "kwwwwrr", "kwwwwrr", ".wwwwrr", "...wwrr", ".....rr"], map: { r: ORCHID$1.d, w: WHITE, k: INK$1 }, cls: "it" });
+    stamp$3(f, { x: 28, y: 4, rows: ["s.", ".s", ".s", ".s", ".s", "s."], map: { s: ORCHID$1.m }, cls: "sig" });
+  },
+  plan: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$3(f, { x: 5, y: 5, rows: ["......gggggggggg....", "....gggggggggggggg..", "...ggghggghggghgggg.", "..ggggggggggggggggg.", "dddddddddddddddd...."], map: { g: ORCHID$1.m, h: "#F2B3DE", d: ORCHID$1.d } });
+    f([14, 4, 2, 1], t);
+    stamp$3(f, { x: 7, y: 15, rows: ["dddd........dddd", "dddda......adddd", "ddddd......ddddd", "dddda......adddd", "dddddd....dddddd", "dddddd....dddddd", ".ddddd....ddddd."], map: { d: ORCHID$1.d, a: ORCHID$1.m } });
+    stamp$3(f, { x: 21, y: 2, rows: ["bbbbbbbbb", "bwwwwwbwb", "bwbbbwbwb", "bwbbbwwwb", "bwwwwwbbb", "bbbbbbbwb", "bbwwwwwwb", "bbbbbbbbb"], map: { b: TIDE$1.d, w: "#CFE3FF" }, cls: "it" });
+  },
+  review: (f, t, look) => {
+    crabBody(f, {}, look);
+    stamp$3(f, { x: 4, y: 4, rows: ["......oooooooooo......", "....oowwgwwgwwgwoo....", "...owgwwwgwwwwgwwgo...", "..owwwwwwwwwwwwwwwwo..", "..ogwwwwwwwwwwwwwwgo..", ".owwwwwwwwwwwwwwwwwwo.", ".ogw..............wgo.", ".oww..............wwo.", ".ogw..............wgo.", ".ooo..............ooo."], map: { w: WHITE, g: "#D2D1C8", o: EDGE$2 } });
+    stamp$3(f, { x: 7, y: 15, rows: ["mmmmmwwwwwwmmmmm", "mmmmmmwwwwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmmmmmmmmmmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: FLARE$1.d, d: "#8A1626", w: WHITE } });
+    f([27, 8, 1, 7], WOOD.m, "it");
+    stamp$3(f, { x: 25, y: 5, rows: ["ddtdd", "ddtdd", "ddtdd"], map: { d: WOOD.d, t }, cls: "it" });
+  },
+  design: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$3(f, { x: 5, y: 2, rows: [".........d..........", ".........d..........", ".....rrrrrrrr.......", "..rrrrrrrrrrrrrr....", ".rrrrhhrrrrrrrrrrr..", "rrrrrrrrrrrrrrrrrrr.", "rrrrrrrrrrrrrrrrrr..", "..dddddddddddddddd.."], map: { r: FLARE$1.m, h: "#F8B3BA", d: FLARE$1.d } });
+    stamp$3(f, { x: 7, y: 15, rows: ["eeeeeeeeeeeeeeee", "ewwwwwwwwwwwwwwe", "ewwbbwwwwwwwwwwe", "ewwwwwwwwyywwwwe", "ewrrwwwwwwwwwwwe", "ewwwwwwwwwggwwwe", "eeeeeeeeeeeeeeee"], map: { e: EDGE$2, w: WHITE, b: TIDE$1.m, y: AMBER$1.m, r: FLARE$1.m, g: MOSS$1.m } });
+    stamp$3(f, { x: 23, y: 0, rows: ["....tt.", "...ttt.", "...ss..", "...h...", "..hh...", "..h....", ".hh....", ".h.....", ".h.....", ".h....."], map: { t, s: STEEL.h, h: WOOD.m }, cls: "it" });
+    stamp$3(f, { x: 0, y: 8, rows: [".pppp.", "pypprp", "pp..pp", "pbppgp", ".pppp."], map: { p: "#D9B382", y: AMBER$1.m, r: FLARE$1.m, b: TIDE$1.m, g: MOSS$1.m } });
+  },
+  guard: (f, t, look) => {
+    crabBody(f, {}, look);
+    stamp$3(f, { x: 6, y: 0, rows: ["........rrr.......", ".......rrrrr......", ".......rrrrrrr....", "....ssssrrrsss....", "..sshsssssssssss..", ".sshssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".yyyyyyyyyyyyyyyy.", "ss..............sd", "ss..............sd", "ss..............sd", "s................d"], map: { ...STEEL, r: FLARE$1.m, y: AMBER$1.m } });
+    stamp$3(f, { x: 7, y: 15, rows: ["ssssssssssssssss", "shshshshshshshsh", "ssssssssssssssss", "hshshshshshshshs", "ssssssssssssssss", "yyyyyyyttyyyyyyy", "dddddddddddddddd"], map: { ...STEEL, y: WOOD.d, t } });
+    stamp$3(f, { x: 0, y: 10, rows: ["ddddddd", "dtttttd", "dtwwwtd", "dtwwwtd", "dttwttd", "dttwttd", ".dtttd.", "..dtd..", "...d..."], map: { d: STEEL.d, t: FLARE$1.m, w: WHITE }, cls: "sh" });
+  }
+};
+const WORK_CSS = `.c-read:is(.run,.act) .pg{transform-origin:0 50%;animation:leaf 1s ease-in-out infinite}
+@keyframes leaf{40%,60%{transform:scaleX(.15)}}
+.c-write:is(.run,.act) .it{transform-origin:15% 100%;animation:pen .5s ease-in-out infinite}
+@keyframes pen{50%{transform:rotate(-9deg)}}
+.c-test:is(.run,.act) .it{transform-origin:50% 100%;animation:pen 1s ease-in-out infinite}
+.c-test:is(.run,.act) .bub{animation:fizz 1s ease-out infinite}
+@keyframes fizz{0%{opacity:0;transform:translateY(2px)}40%{opacity:1}100%{opacity:0;transform:translateY(-2px)}}
+.c-ship:is(.run,.act) .box{animation:float 1s ease-in-out infinite}
+.c-radio:is(.run,.act) .ant{animation:blink 1s steps(1) infinite}
+:is(.c-radio,.c-lead):is(.run,.act) .sig{animation:blink .5s steps(1) infinite -.25s}
+:is(.c-lead,.c-plan):is(.run,.act) .it{transform-origin:0 100%;animation:tilt 1s ease-in-out infinite}
+.c-review:is(.run,.act) .it{transform-origin:50% 100%;animation:fence .5s ease-in-out infinite}
+.c-design:is(.run,.act) .it{transform-origin:15% 100%;animation:fence .5s ease-in-out infinite}
+.c-guard:is(.run,.act) .sh{animation:float 1s ease-in-out infinite}
+`;
+
+const CRAB_CSS = `<style>
+.run .la{animation:st .5s steps(1) infinite}.run .lb{animation:st .5s steps(1) infinite -.25s}
+.run .bd{animation:bob .5s steps(1) infinite -.125s}
+:is(.run,.act) g{transform-box:fill-box}
+@keyframes st{50%{transform:translateY(-1px)}}@keyframes bob{50%{transform:translateY(1px)}}
+.c-fable:is(.run,.act){animation:float 1s ease-in-out infinite}
+.c-fable.run .la,.c-fable.run .lb,.c-fable.run .bd{animation:none}
+.c-fable:is(.run,.act) .ant{animation:blink 1s steps(1) infinite}
+.c-fable:is(.run,.act) .star{animation:blink .5s steps(1) infinite -.25s}
+@keyframes float{50%{transform:translateY(-2px)}}@keyframes blink{50%{opacity:.15}}
+.c-heavy:is(.run,.act) .it{animation:scan 1s steps(1) infinite}
+.c-heavy:is(.run,.act) .gl{animation:blink 1s steps(1) infinite -.5s}
+@keyframes scan{25%{transform:translate(-1px,1px)}50%{transform:translate(-2px,2px)}75%{transform:translate(-1px,1px)}}
+.c-careful:is(.run,.act) .it{transform-origin:50% 100%;animation:twist .5s ease-in-out infinite}
+@keyframes twist{50%{transform:rotate(-30deg)}}
+.c-medium:is(.run,.act) .pan{transform-origin:0 50%;animation:tilt 1s ease-in-out infinite}
+.c-medium:is(.run,.act) .egg{animation:flip 1s ease-in-out infinite}
+@keyframes tilt{20%,40%{transform:rotate(-12deg)}}@keyframes flip{30%{transform:translateY(-5px) scaleY(-1)}60%{transform:translateY(0)}}
+.c-light.run .la{animation-duration:.25s}.c-light.run .lb{animation-duration:.25s;animation-delay:-.125s}
+.c-light:is(.run,.act) .flag{transform-origin:0 50%;animation:wave .25s steps(1) infinite}
+@keyframes wave{50%{transform:skewY(-12deg) scaleX(.85)}}
+.c-explore:is(.run,.act) .it{transform-origin:50% 100%;animation:fence .5s ease-in-out infinite}
+@keyframes fence{50%{transform:rotate(25deg)}}
+.c-other:is(.run,.act) .it{animation:float 1s ease-in-out infinite}
+${WORK_CSS}@media (prefers-reduced-motion: reduce){.run,.run g,.act,.act g{animation:none!important}}
+</style>`;
+const everyday$1 = (f, t, look) => {
+  crabBody(f, { front: -4, cls: "it" }, look);
+  stamp$3(f, { x: 7, y: 2, rows: [".......ww.......", "......wwww......", "....mmmmmmmm....", "..mmdmmdmmdmmd..", ".mmdmmdmmdmmdmm.", "mmdmmdmmdmmdmmdm", "mmmmmmmmmmmmmmmm", "cccccccccccccccc", "eeeeeeeeeeeeeeee"], map: { m: FLARE$1.m, d: FLARE$1.d, w: WHITE, c: WHITE, e: EDGE$2 } });
+  stamp$3(f, { x: 7, y: 14, rows: [".ss..........ss.", ".ss..........ss.", "..ss........ss..", "...dddddddddd...", "...dllttllld...", "dddddddddddddddd", "dddddddddddddddd", "llllllllllllllll"], map: { s: TIDE$1.d, d: TIDE$1.d, l: TIDE$1.m, t } });
+  stamp$3(f, { x: 23, y: 4, rows: [".kkkk.", "ekkkke", "wwwwee", "wkkw.e", "wwwwee", "eeee.."], map: { k: "#6B3E1F", w: WHITE, e: EDGE$2 }, cls: "it" });
+};
+const COSTUMES = {
+  fable: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    f([6, 8, 18, 14], "rgba(169,214,245,.28)");
+    stamp$3(f, { x: 7, y: 17, rows: ["llllllwwwwllllll", "ddddddwttwdddddd"], map: { l: LAGOON$1.m, d: LAGOON$1.d, w: WHITE, t } });
+    f([6, 7, 18, 1], "#E6E8EE");
+    f([5, 8, 1, 14], "#E6E8EE");
+    f([24, 8, 1, 14], "#E6E8EE");
+    f([6, 22, 18, 1], "#C9CCD2");
+    f([8, 9, 2, 1], "#fff");
+    f([8, 10, 1, 2], "#fff");
+    f([14, 4, 2, 3], "#C9CCD2");
+    f([13, 2, 4, 2], LAGOON$1.m, "ant");
+    stamp$3(f, { x: 24, y: 4, rows: ["..ll..", ".llll.", "aaaaaa", ".lddl.", "..dd.."], map: { l: LAGOON$1.m, d: LAGOON$1.d, a: AMBER$1.m }, cls: "it" });
+    f([28, 0, 1, 3], AMBER$1.m, "star");
+    f([27, 1, 3, 1], AMBER$1.m, "star");
+  },
+  heavy: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$3(f, { x: 6, y: 3, rows: ["......bbbbbb......", "....bbcbbcbbbb....", "...bbbbbbbbbbbb...", "..bcbbcbbcbbcbbb..", ".bbbbbbbbbbbbbbbb.", "dddddddddddddddddd"], map: { b: LAGOON$1.m, c: LAGOON$1.d, d: LAGOON$1.d } });
+    f([6, 9, 18, 1], t);
+    stamp$3(f, { x: 7, y: 15, rows: ["dddddddddddddddd", "dmmmmmmmmmmmmmmd", "dmmmmmmmmmmmmmmd", ".dddddddddddddd."], map: { m: LAGOON$1.d, d: "#0B4A4D" } });
+    stamp$3(f, { x: 22, y: 0, rows: [".aaaa.", "agggga", "agggga", "agggga", "agggga", ".aaaa."], map: { a: AMBER$1.m, g: "rgba(169,214,245,.75)" }, cls: "it" });
+    f([24, 6, 2, 4], WOOD.d, "it");
+    f([23, 1, 1, 2], "#fff", "gl");
+  },
+  careful: (f, t, look) => {
+    crabBody(f, {}, look);
+    stamp$3(f, { x: 6, y: 2, rows: ["......mmmmmm......", "....mmmmllmmmm....", "...mmmmmllmmmmm...", "..mmmmmmllmmmmmmm.", "..mmmmmmmmmmmmmmm.", ".mmmmmmmmmmmmmmmmm", "dddddddddddddddddd", "dddddddddddddddddd"], map: { m: KILN$1.m, l: "#F6C2A6", d: KILN$1.d } });
+    f([10, 6, 3, 2], t);
+    stamp$3(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmm........mmmm", "wwww........wwww", "mmmm........mmmm", "mmmmm......mmmmm", "wwwww......wwwww", "ddddd......ddddd"], map: { m: KILN$1.d, w: WHITE, d: "#6E2C12" } });
+    stamp$3(f, { x: 3, y: 7, rows: ["h..h", "hhhh", ".ss.", ".ss.", ".ss.", ".ss.", ".dd."], map: { h: STEEL.h, s: STEEL.s, d: STEEL.d }, cls: "it" });
+  },
+  medium: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "pan" }, look);
+    stamp$3(f, { x: 6, y: 0, rows: ["........lll.......", ".......lllll......", ".wwwwgwwwwwwgwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwgwwwwwggwwwww", ".wwwwgwwwwwggwwwww", ".bbbbbbbbbbbbbbbb.", ".eeeeeeeeeeeeeeee."], map: { w: WHITE, l: "#FBFAF6", g: "#D2D1C8", b: "#E4E2DA", e: EDGE$2 } });
+    stamp$3(f, { x: 7, y: 15, rows: ["tttttttttttttttt", "ewwwwwttttwwwwwe", "ewwwwwwttwwwwwwe", "ewwkwwwwwwwwkwwe", "ewwwwwwwwwwwwwwe", "ewwkwwwwwwwwkwwe", "eeeeeeeeeeeeeeee"], map: { t, w: WHITE, e: EDGE$2, k: STEEL.d } });
+    f([22, 8, 7, 2], "#4A4A48", "pan");
+    f([22, 8, 7, 1], "#77777A", "pan");
+    f([26, 10, 1, 1], "#4A4A48", "pan");
+    f([24, 7, 3, 1], "#F5B731", "egg");
+  },
+  light: (f, t, look) => {
+    crabBody(f, { front: -4 }, look);
+    stamp$3(f, { x: 6, y: 4, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".dddddddddddddddd.", ".kkkkkkkkkkkkkkkkr"], map: { r: IRIS$1.m, w: WHITE, d: IRIS$1.d, k: INK$1 } });
+    f([7, 15, 2, 7], IRIS$1.m);
+    f([21, 15, 2, 7], IRIS$1.m);
+    stamp$3(f, { x: 11, y: 15, rows: ["eeeeeeee", "ewwwkwwe", "ewwkkwwe", "ewwwkwwe", "ewwwkwwe", "eeeeeeee"], map: { e: EDGE$2, w: WHITE, k: t } });
+    f([25, 0, 1, 10], STEEL.s);
+    stamp$3(f, { x: 26, y: 0, rows: ["wkwk", "kwkw", "wkwk", "kwkw"], map: { w: "#F8F6F1", k: INK$1 }, cls: "flag" });
+  },
+  explore: (f, t, look) => {
+    crabBody(f, {}, look);
+    stamp$3(f, { x: 5, y: 3, rows: [".kk..............kk.", ".kkk....kkkk....kkk.", "..kkkkkkkwwkkkkkkk..", "..kkkkkkkkkkkkkkkk..", ".gggggggggggggggggg."], map: { k: LAGOON$1.d, w: WHITE, g: AMBER$1.m } });
+    f([8, 10, 14, 1], INK$1);
+    f([18, 11, 4, 3], INK$1);
+    stamp$3(f, { x: 7, y: 15, rows: ["wwwwwwwwwwwwwwww", "llllllllllllllll", "wwwwwwwwwwwwwwww", "tttttttttttttttt", "tttttttttttttttt", "ttwwwwwwwwwwwwww", "tt.............."], map: { w: WHITE, l: LAGOON$1.m, t } });
+    f([27, 5, 1, 9], STEEL.h, "it");
+    f([28, 6, 1, 8], STEEL.d, "it");
+    f([26, 14, 4, 1], AMBER$1.m, "it");
+  },
+  other: everyday$1,
+  mate: (f, _t, look) => {
+    crabBody(f, {}, look);
+    stamp$3(f, { x: 7, y: 3, rows: [".......ww.......", "......wwww......", "....bbbbbbbb....", "..bbbbbbbbbbbb..", ".bbbbbbbbbbbbbb.", ".bbbbbbbbbbbbbb.", "rrrrrrrrrrrrrrrr"], map: { w: WHITE, b: "#3E8E7E", r: "#2E6B5F" } });
+    stamp$3(f, { x: 7, y: 15, rows: ["bbbbbbbbbbbbbbbb", "rrrrrrrrrrrrrrrr", "..bb............", "..rr............", "..ww............"], map: { b: "#3E8E7E", r: "#2E6B5F", w: WHITE } });
+  }
+};
+const FACES = {
+  sleeping: [[9, 13, 2, 1], [19, 13, 2, 1]],
+  working: undefined,
+  happy: [[9, 12, 2, 1], [8, 13, 1, 1], [11, 13, 1, 1], [19, 12, 2, 1], [18, 13, 1, 1], [21, 13, 1, 1]],
+  worried: [[9, 13, 2, 2], [19, 13, 2, 2]]
+};
+const SWEAT = TIDE$1.m;
+const CRAB_SCALE$1 = 1.1;
+const outfitOf = (costume) => COSTUMES[costume] ?? WORK_COSTUMES[costume] ?? everyday$1;
+const ACCENT = { fable: LAGOON$1.d, heavy: AMBER$1.m, careful: AMBER$1.m, medium: "#D8433B", light: IRIS$1.d, explore: "#D8433B", other: AMBER$1.m };
+const overlaps = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+function addBox(layers, box, c) {
+  const at = layers.findLastIndex((l) => l.c === c);
+  const isCovered = at < 0 || layers.slice(at + 1).some((l) => l.boxes.some((b) => overlaps(b, box)));
+  if (isCovered)
+    layers.push({ c, boxes: [box] });
+  else
+    layers[at]?.boxes.push(box);
+}
+const crab = (x, y, opts) => {
+  const groups = new Map([["bd", []]]);
+  const f = (box, c, cls = "bd") => {
+    const layers = groups.get(cls) ?? [];
+    groups.set(cls, layers);
+    addBox(layers, box, c);
+  };
+  const isKnown = Object.hasOwn(COSTUMES, opts.costume) || Object.hasOwn(WORK_COSTUMES, opts.costume);
+  const key = isKnown ? opts.costume : "other";
+  const worn = { ...opts.look ?? lookAt(0), face: opts.mood && FACES[opts.mood] };
+  outfitOf(key)(f, opts.accent ?? ACCENT[key] ?? WORK_COLOR[key] ?? KILN$1.m, worn);
+  if (opts.mood === "worried") {
+    f([13, 10, 1, 1], SWEAT);
+    f([12, 11, 2, 2], SWEAT);
+  }
+  const drawn = (cls) => (groups.get(cls) ?? []).map((l) => `<path fill="${l.c}" d="${l.boxes.map(([bx, by, w, h]) => `M${bx} ${by}h${w}v${h}h-${w}z`).join("")}"/>`).join("");
+  const group = (cls) => `<g class="${cls}">${drawn(cls)}</g>`;
+  const props = [...groups.keys()].filter((k) => k !== "bd" && k !== "la" && k !== "lb");
+  const body = `<g class="bd">${drawn("bd")}${props.map(group).join("")}</g>`;
+  const walk = opts.isWalking ? " run" : opts.isBusy ? " act" : "";
+  return `<g transform="translate(${x},${y}) scale(${opts.scale ?? CRAB_SCALE$1})" opacity="${opts.isDim ? 0.45 : 1}" shape-rendering="crispEdges"><g class="c-${key}${walk}">${body}${group("la")}${group("lb")}</g></g>`;
+};
+
+const FONT$3 = "-apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,system-ui,sans-serif";
+const ink$1 = (light, dark) => [`rgba(0,0,0,${light})`, `rgba(255,255,255,${dark})`];
+const HI = ink$1(0.9, 0.92);
+const MID = ink$1(0.68, 0.72);
+const LO = ink$1(0.52, 0.52);
+const TRACK$1 = ink$1(0.08, 0.1);
+const NEUTRALS$3 = {
+  t: HI,
+  s: MID,
+  m: LO,
+  k: TRACK$1,
+  card: ink$1(0.04, 0.05),
+  chip: ink$1(0.04, 0.05)
+};
+const STROKES = {
+  ln: ink$1(0.14, 0.14),
+  "i-m": LO,
+  "i-s": MID,
+  rk: TRACK$1
+};
+const HEX_RADIX$5 = 16;
+const TINT$2 = ["0.1", "0.16"];
+const LINE$2 = ["0.32", "0.36"];
+const alphaOf$5 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$5)).join(",")},${alpha})`;
+const role$1 = (light, dark) => ({
+  fg: [light, dark],
+  tint: [alphaOf$5(light, TINT$2[0]), alphaOf$5(dark, TINT$2[1])],
+  line: [alphaOf$5(light, LINE$2[0]), alphaOf$5(dark, LINE$2[1])]
+});
+const ROLES$5 = {
+  read: role$1("#2464A0", "#7FB6E8"),
+  edit: role$1("#A94A26", "#E58A5F"),
+  plan: role$1("#A8337F", "#E07BC0"),
+  run: role$1("#6243C4", "#B19CF3"),
+  search: role$1("#12757A", "#5CC8C2"),
+  ok: role$1("#1F6E43", "#6FC593"),
+  warn: role$1("#8A6000", "#E9B949"),
+  danger: role$1("#C0263A", "#F2727F")
+};
+const rulesOf = (side) => {
+  const fills = Object.entries(NEUTRALS$3).map(([cls, pair]) => `.${cls}{fill:${pair[side]}}`);
+  const strokes = Object.entries(STROKES).map(([cls, pair]) => `.${cls}{stroke:${pair[side]}}`);
+  const roles = Object.entries(ROLES$5).map(([role, c]) => `.f-${role}{fill:${c.fg[side]}}.b-${role}{fill:${c.tint[side]}}.l-${role}{stroke:${c.line[side]}}.i-${role}{stroke:${c.fg[side]}}`);
+  return [...fills, ...strokes, ...roles].join("");
+};
+const TIDEMARK_CSS = `<style>
+${rulesOf(0)}
+@media (prefers-color-scheme: dark){${rulesOf(1)}}
+.live{animation:p 1.8s ease-in-out infinite}@keyframes p{50%{opacity:.35}}
+.chev{transition:transform .16s cubic-bezier(.2,.8,.2,1)}svg:hover .chev{transform:translateX(2px)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>`;
+const paneSvg = (W, H, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${TIDEMARK_CSS}${CRAB_CSS}${body}</svg>`;
+
+const HOME_LOOK = lookAt(0);
+const SNOOZE = { x1: 27, y1: 6, x2: 30, y2: 2.6, size1: 4.8, size2: 3.5, min1: 9, min2: 7 };
+const snoozeSvg = (x, y, scale) => {
+  const big = Math.max(SNOOZE.min1, SNOOZE.size1 * scale);
+  const small = Math.max(SNOOZE.min2, SNOOZE.size2 * scale);
+  const z = (zx, zy, size) => `<text class="m" x="${x + zx * scale}" y="${y + zy * scale}" font-family="${FONT$3}" font-size="${size}" font-weight="700">z</text>`;
+  return z(SNOOZE.x1, SNOOZE.y1, big) + z(SNOOZE.x2, SNOOZE.y2, small);
+};
+const homeCrab = (x, y, opts) => {
+  const { mood } = opts.home;
+  const body = crab(x, y, { costume: "other", look: HOME_LOOK, mood, scale: opts.scale });
+  return mood === "sleeping" ? body + snoozeSvg(x, y, opts.scale) : body;
+};
+
+const TIER_COLOR = {
+  fable: "#7F77DD",
+  heavy: "#D85A30",
+  careful: "#BA7517",
+  medium: "#378ADD",
+  light: "#1D9E75",
+  other: "#888780"
+};
+const TIER_MODEL = {
+  fable: "Fable · high",
+  heavy: "Opus · xhigh",
+  careful: "Opus · high",
+  medium: "Opus · medium",
+  light: "Opus · low"
+};
+const EFFORT_TIER = {
+  max: "heavy",
+  xhigh: "heavy",
+  high: "careful",
+  medium: "medium",
+  low: "light"
+};
+const colorOf$1 = (tier) => TIER_COLOR[tier] ?? "#888780";
+const savvyTierOf = (type) => {
+  const bare = type.replace(/^[^:]*:/, "");
+  const tier = bare.replace(/^savvy-/, "").toLowerCase();
+  return bare.startsWith("savvy-") && Object.hasOwn(TIER_MODEL, tier) ? tier : null;
+};
+const effortTierOf = (effort = "") => Object.hasOwn(EFFORT_TIER, effort) ? EFFORT_TIER[effort] ?? null : null;
+const tierOf = (a) => savvyTierOf(a.type) ?? effortTierOf(a.effort) ?? "other";
+const TRADE_COSTUME = { search: "heavy", scout: "explore", build: "careful", run: "light", web: "fable", cook: "medium" };
+const dressOf = (a) => {
+  if (a.trade === undefined)
+    return { costume: "other" };
+  const tier = tierOf(a);
+  return { costume: TRADE_COSTUME[a.trade] ?? a.trade, accent: tier === "other" ? undefined : colorOf$1(tier) };
+};
+const effortWord = (effort = "") => t().efforts[effort] ?? effort;
+const plannedTierOf = (tier) => Object.hasOwn(TIER_MODEL, tier) ? tier : "other";
+
+const CRAB$1 = { w: 36, h: 32 };
+const PULSE = 12;
+const PULSE_CORE = 3;
+const stepsOf = (a) => {
+  if (a.stepTotal)
+    return `${a.stepDone ?? 0}/${a.stepTotal}${a.stepNote ? " · " + a.stepNote : ""}`;
+  const own = countTasks(a.todos ?? []);
+  if (!own.total)
+    return "";
+  const active = (a.todos ?? []).find((task) => task.status === "in_progress");
+  return `${own.done}/${own.total}${active && isWorking(a) ? " · " + active.title : ""}`;
+};
+const UNNAMED = ["", "inherit"];
+const hasModelName = (a) => !UNNAMED.includes(a.model ?? "");
+const modelLine = (a) => {
+  const round = a.round > 1 ? `${t().round} ${a.round}` : "";
+  const model = hasModelName(a) ? modelName(a.model) : "";
+  return [model, effortWord(a.effort), round].filter(Boolean).join(" · ");
+};
+const crabSvg$1 = (opts) => paneSvg(CRAB$1.w, CRAB$1.h, crab(1, 0, opts));
+const CARD_CRAB = { w: 30, h: 28, scale: 0.92 };
+const cardCrabSvg = (opts) => paneSvg(CARD_CRAB.w, CARD_CRAB.h, crab(1, 0, { ...opts, scale: CARD_CRAB.scale }));
+const HERO_CRAB = { w: 70, h: 66, scale: 2.3 };
+const heroCrabSvg = (home) => paneSvg(HERO_CRAB.w, HERO_CRAB.h, homeCrab(0, 2, { home, scale: HERO_CRAB.scale }));
+const pulseSvg = () => {
+  const c = PULSE / 2;
+  return paneSvg(PULSE, PULSE, `<circle class="f-edit live" cx="${c}" cy="${c}" r="${PULSE_CORE}"/>`);
+};
+const OUTCOME = 12;
+const outcomeSvg = (isOk) => {
+  const path = isOk ? "M2.5 6.4 5 8.8 9.6 3.4" : "M3 3 9 9M9 3 3 9";
+  return paneSvg(OUTCOME, OUTCOME, `<path class="${isOk ? "i-m" : "i-danger"} m-draw" d="${path}" pathLength="1" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`);
+};
+const plannedLine = (p) => {
+  const [model = "", effort] = (TIER_MODEL[plannedTierOf(p.tier)] ?? "").split(" · ");
+  const parts = [model, effort === undefined ? "" : effortWord(effort)];
+  if (p.after.length)
+    parts.push(t().after(p.after.join(", ")));
+  return parts.filter(Boolean).join(" · ");
+};
+const STEP_ICON = 16;
+const STEP_CELL = 1.8;
+const STEP_PITCH = 2.2;
+const STEP_LOOK = {
+  read: ["eye", "read"],
+  search: ["search", "search"],
+  web: ["globe", "search"],
+  service: ["plug", "search"],
+  edit: ["pencil", "edit"],
+  save: ["bookmark", "edit"],
+  run: ["terminal", "run"],
+  install: ["cube", "run"],
+  github: ["branch", "run"],
+  test: ["check", "ok"],
+  agent: ["sparkle", "plan"],
+  plan: ["list", "plan"],
+  wait: ["clock", "warn"],
+  ask: ["bell", "warn"],
+  delete: ["trash", "danger"]
+};
+const stepIconSvg = (kind) => {
+  const [glyph, role] = STEP_LOOK[kind];
+  return paneSvg(STEP_ICON, STEP_ICON, pixelGlyph(glyph, { x: 0, y: 0, box: STEP_ICON, cell: STEP_CELL, pitch: STEP_PITCH, className: `f-${role}` }));
+};
+
+const motion$4 = paneMotion();
+function picture$2(ui, placed) {
+  const { Svg } = ui;
+  return h(Svg, {
+    key: placed.key,
+    ...motion$4.pic(placed.at, placed.pic, placed.opts)
+  });
+}
+
+const homeAlt = (home) => `${HOME_LOOK.name}, ${t().crab.moods[home.mood]}`;
+function headTree(ui, view) {
+  const { Box, Button, Text } = ui;
+  const { d, on } = view;
+  const head = headOf$2(d);
+  const isDrafting = d.panel.draft?.isOpen === true;
+  return h(Box, {
+    key: "head",
+    flexDirection: "column",
+    rowGap: view.layout.isDesktop ? 1 : 0
+  }, h(Box, {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    columnGap: 2,
+    rowGap: 1
+  }, h(Box, {
+    flexShrink: 1
+  }, h(Text, {
+    size: "heading",
+    weight: "semibold"
+  }, head.title)), h(Box, {
+    flexShrink: 0
+  }, h(Button, {
+    key: "new-task",
+    plain: true,
+    dimColor: isDrafting,
+    label: `＋ ${t().newTask}`,
+    onPress: on.onNewTask
+  }))), head.why ? h(Text, null, head.why) : null, head.handed ? h(Text, {
+    dimColor: true
+  }, head.handed) : null, head.spent ? factsRow(ui, { key: "spent", lead: head.spent.lead, facts: head.spent.facts }) : null);
+}
+function attentionTree(ui, view) {
+  const { Box, Button, Text } = ui;
+  const att = view.d.attention;
+  if (!att)
+    return null;
+  return h(Box, {
+    key: "attention",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    columnGap: 2
+  }, h(Box, {
+    flexShrink: 1
+  }, h(Text, null, h(Text, {
+    bold: true
+  }, att.name), h(Text, {
+    color: att.role === "warn" ? "warning" : "error"
+  }, ` ${att.reason}`), h(Text, {
+    dimColor: true
+  }, ` · ${att.title}`))), h(Box, {
+    flexShrink: 0
+  }, h(Button, {
+    key: `look-${att.agentId}`,
+    plain: true,
+    label: t().look,
+    onPress: () => view.on.onLook(att.agentId)
+  })));
+}
+function factsRow(ui, o) {
+  const { Box, Text } = ui;
+  return h(Box, {
+    key: o.key,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 2
+  }, o.lead ? h(Text, {
+    key: "lead",
+    dimColor: true
+  }, `${o.lead}:`) : null, o.facts.map(([label, value], i) => h(Text, {
+    key: `fact-${i}`
+  }, label ? h(Text, {
+    dimColor: true
+  }, `${label} `) : null, h(Text, null, value))));
+}
+function sectionHead(ui, label) {
+  const { Text } = ui;
+  return h(Text, {
+    key: `h-${label}`,
+    dimColor: true,
+    weight: "semibold"
+  }, label);
+}
+function emptyTree$1(ui, view) {
+  const { Box, Button, Text } = ui;
+  const { layout, on } = view;
+  const home = view.d.home;
+  const s = t();
+  const crab = layout.isDesktop && picture$2(ui, { key: "crab", at: "hero-crab", pic: { source: heroCrabSvg(home), alt: homeAlt(home), width: HERO_CRAB.w, height: HERO_CRAB.h } });
+  return h(Box, {
+    key: "empty",
+    flexDirection: "row",
+    columnGap: 2,
+    alignItems: "center"
+  }, crab, h(Box, {
+    flexDirection: "column",
+    rowGap: 1,
+    flexShrink: 1
+  }, h(Text, {
+    size: "heading",
+    weight: "semibold"
+  }, crewedOf(view.d.chats).length > 0 ? s.chats.emptyHere : s.emptyTitle), h(Text, {
+    dimColor: true
+  }, s.empty), h(Box, {
+    flexDirection: "row"
+  }, h(Button, {
+    key: "new-task",
+    variant: "primary",
+    label: `＋ ${s.newTask}`,
+    onPress: on.onNewTask
+  }))));
+}
+
+function toggleTree(ui, o) {
+  const { Box, Button, Text } = ui;
+  const state = [o.isOpen ? "▾" : "▸", o.note].filter(Boolean).join(" ");
+  return h(Box, {
+    key: `${o.key}-row`,
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1
+  }, h(Button, {
+    key: o.key,
+    plain: true,
+    dimColor: true,
+    label: o.label,
+    onPress: o.onPress
+  }), h(Text, {
+    dimColor: true
+  }, state));
+}
+
+const MAX_WAITING_ROWS = 3;
+const MINUTES_PER_HOUR$1 = 60;
+const spanOf$2 = (minutes) => {
+  const s = t();
+  if (minutes >= MINUTES_PER_HOUR$1)
+    return s.hours(Math.floor(minutes / MINUTES_PER_HOUR$1));
+  return minutes >= 1 ? s.minutes(minutes) : "";
+};
+const wrapOf$1 = (layout) => layout.isDesktop ? "wrap" : "truncate-end";
+function waitingTree(ui, chats, layout) {
+  const { Box, Text } = ui;
+  const s = t().chats;
+  const waiting = waitingOf(chats);
+  if (!waiting.length)
+    return null;
+  const shown = waiting.slice(0, MAX_WAITING_ROWS);
+  const rest = waiting.length - shown.length;
+  return h(Box, {
+    key: "chats-waiting",
+    flexDirection: "column"
+  }, sectionHead(ui, s.waitingTitle), shown.map((chat) => h(Text, {
+    key: `wait-${chat.id}`,
+    wrap: wrapOf$1(layout)
+  }, h(Text, {
+    bold: true
+  }, chat.project), h(Text, {
+    dimColor: true
+  }, ` · ${chat.title || s.untitled} · `), h(Text, {
+    color: "warning"
+  }, s.waiting(spanOf$2(chat.minutes))))), rest > 0 && h(Text, {
+    dimColor: true
+  }, s.more(rest)));
+}
+const agentLine = (agent) => [agent.name, agent.title, spanOf$2(agent.minutes), agent.costUsd > 0 ? `≈${fmtCost(agent.costUsd)}` : ""].filter(Boolean).join(" · ");
+function crewTree(ui, chats, layout) {
+  const { Box, Text } = ui;
+  const s = t().chats;
+  const crewed = crewedOf(chats);
+  if (!crewed.length)
+    return null;
+  return h(Box, {
+    key: "chats-crew",
+    flexDirection: "column"
+  }, sectionHead(ui, s.agentsTitle), crewed.map((chat) => h(Box, {
+    key: `crew-${chat.id}`,
+    flexDirection: "column"
+  }, h(Text, {
+    wrap: wrapOf$1(layout)
+  }, h(Text, {
+    bold: true
+  }, chat.project), h(Text, {
+    dimColor: true
+  }, ` · ${chat.title || s.untitled}`)), chat.agents?.map((agent) => h(Text, {
+    key: `crew-${chat.id}-${agent.id}`,
+    dimColor: true,
+    wrap: wrapOf$1(layout)
+  }, `  ${agentLine(agent)}`)))));
+}
+function quietTree(ui, view) {
+  const { Box, Text } = ui;
+  const s = t().chats;
+  const quiet = quietOf(view.chats).filter((chat) => !chat.agents?.length);
+  if (!quiet.length)
+    return null;
+  const shown = view.isOpen ? quiet : quiet.filter((chat) => chat.state === "working");
+  return h(Box, {
+    key: "chats-quiet",
+    flexDirection: "column"
+  }, toggleTree(ui, { key: "chats", label: s.title, isOpen: view.isOpen, note: String(quiet.length), onPress: view.onToggle }), shown.map((chat) => h(Text, {
+    key: `chat-${chat.id}`,
+    wrap: wrapOf$1(view.layout)
+  }, h(Text, {
+    bold: true
+  }, chat.project), h(Text, {
+    dimColor: true
+  }, ` · ${chat.title || s.untitled} · ${chat.state === "working" ? spanOf$2(chat.minutes) || s.states.working : s.states.idle}`))));
+}
+
+const draftHead = (ui) => sectionHead(ui, t().newTask);
+function draftTree(ui, view, on) {
+  const { Box, Button, Input, Select, Text } = ui;
+  const s = t();
+  const chosen = chosenOf(view.types, view.draft);
+  const frame = view.layout.isDesktop ? { borderStyle: "round", paddingX: 2, paddingY: 1 } : {};
+  return h(Box, {
+    key: "draft",
+    flexDirection: "column",
+    rowGap: 1,
+    ...frame
+  }, draftHead(ui), !chosen && h(Text, {
+    dimColor: true
+  }, s.noTypes), chosen && Select && h(Select, {
+    key: "dispatch-type",
+    label: s.agentLabel,
+    options: view.types.map((type) => ({ value: type.name, label: type.name })),
+    value: chosen.name,
+    onSelect: on.onPickType
+  }), chosen && h(Text, {
+    dimColor: true,
+    wrap: "truncate-end"
+  }, `${sourceWord(chosen.source)} · ${describe(chosen)}`), chosen && Input && h(Input, {
+    key: "dispatch-task",
+    label: s.taskLabel,
+    placeholder: s.taskHint,
+    value: "",
+    submitLabel: s.start,
+    autoFocus: true,
+    onSubmit: on.onStartTask
+  }), view.draft?.notice && h(Text, {
+    color: "warning"
+  }, view.draft.notice), h(Box, {
+    flexDirection: "row"
+  }, h(Button, {
+    key: "dispatch-cancel",
+    plain: true,
+    dimColor: true,
+    label: s.cancel,
+    onPress: on.onCancelTask
+  })));
+}
+
+let mainTranscript = "";
+const agentLogPath = (transcript, agentId) => transcript.endsWith(".jsonl") && agentId ? `${transcript.slice(0, -".jsonl".length)}/subagents/agent-${agentId}.jsonl` : "";
+const linkOf$1 = (path) => `[${path.split("/").at(-1) ?? path}](<file://${encodeURI(path)}>)`;
+const writtenOf = (a) => (a.files ?? []).filter((file) => file.edits > 0).length;
+function aboutTree(ui, a, planSaid) {
+  const { Box, Text, Markdown } = ui;
+  if (a.isMain === true)
+    return null;
+  const s = t();
+  const step = a.planStep;
+  const why = step === undefined ? s.aboutForRequest : s.rowPlan(step.at, step.of, step.subject);
+  const path = agentLogPath(mainTranscript, a.agentId);
+  const line = (label, text) => h(Text, {
+    wrap: "wrap"
+  }, h(Text, {
+    dimColor: true
+  }, `${label}: `), h(Text, null, text));
+  return h(Box, {
+    key: `about-${a.id}`,
+    flexDirection: "column",
+    rowGap: 0
+  }, isWorking(a) && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why), path !== "" && Markdown ? h(Markdown, {
+    key: `about-log-${a.id}`,
+    dimColor: true,
+    text: `${s.aboutLog}: ${s.aboutLogText}: ${linkOf$1(path)}`
+  }) : null, line(s.aboutLearns, s.aboutLearnsText(writtenOf(a))));
+}
+
+const SENTENCES = 1;
+const MAX_CHARS = 200;
+const ROOTED = /(?<![\p{L}\p{N}_.:/-])(?:~|\.{1,2})?\/(?:[\p{L}\p{N}_.@*{},-]+\/)+[\p{L}\p{N}_.@*{},-]+/gu;
+const RELATIVE = /(?<![\p{L}\p{N}_.:/-])(?:[\p{L}\p{N}_.@-]+\/){2,}[\p{L}\p{N}_@-]+\.[\p{L}\p{N}]+/gu;
+const fileName = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
+const shortenPaths = (text) => text.replace(ROOTED, fileName).replace(RELATIVE, fileName);
+const SENTENCE_END = /[.!?…](?=\s|$)/g;
+const plainOf = (text) => text.split(`
+`).filter((line) => !/^\s*#{1,6}\s/.test(line)).map((line) => line.replace(/^\s*(>\s*|[-*+]\s+|\d+[.)]\s+)/, "").trim()).filter((line) => line !== "" && !/^(```|---|\|)/.test(line)).join(" ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "").replace(/\s+/g, " ").trim();
+const atWord = (text, max) => {
+  if (text.length <= max)
+    return text;
+  const cut = text.slice(0, max);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > 0 ? cut.slice(0, space) : cut).replace(/[,;:]$/, "")}…`;
+};
+function findingOf(answer) {
+  const text = shortenPaths(plainOf(answer ?? ""));
+  if (text === "")
+    return "";
+  const ends = [...text.matchAll(SENTENCE_END)].map((m) => (m.index ?? 0) + 1);
+  const end = ends[SENTENCES - 1] ?? text.length;
+  return atWord(text.slice(0, end), MAX_CHARS);
+}
+const LONG_RUN = /[^\s]{28,}/g;
+const WRAP_AFTER = /([/,_=&])/g;
+const ZERO_WIDTH_SPACE = "​";
+const breakable = (text) => text.replace(LONG_RUN, (run) => run.replace(WRAP_AFTER, `$1${ZERO_WIDTH_SPACE}`));
+const BRIEF_LINES = 3;
+const BRIEF_CHARS = 240;
+function briefFold(brief) {
+  const lines = brief.split(`
+`).filter((line) => line.trim() !== "");
+  const head = lines.slice(0, BRIEF_LINES).join(`
+`);
+  if (head.length <= BRIEF_CHARS && lines.length <= BRIEF_LINES)
+    return { text: brief, isFolded: false };
+  if (head.length <= BRIEF_CHARS)
+    return { text: head, isFolded: true };
+  const ends = [...head.slice(0, BRIEF_CHARS).matchAll(SENTENCE_END)].map((m) => (m.index ?? 0) + 1);
+  const end = ends.at(-1) ?? 0;
+  return { text: end > BRIEF_CHARS / 2 ? head.slice(0, end) : atWord(head, BRIEF_CHARS), isFolded: true };
+}
+const REPORT_CHARS = 420;
+const REPORT_BLOCKS = 3;
+function reportFold(report) {
+  const blocks = [];
+  for (const part of report.trim().split(/\n\s*\n/)) {
+    const last = blocks.at(-1);
+    const isOpenFence = last !== undefined && (last.match(/^```/gm)?.length ?? 0) % 2 === 1;
+    if (isOpenFence)
+      blocks[blocks.length - 1] = `${last}
+
+${part}`;
+    else
+      blocks.push(part);
+  }
+  const kept = [];
+  let size = 0;
+  for (const block of blocks) {
+    if (kept.length > 0 && (size + block.length > REPORT_CHARS || kept.length >= REPORT_BLOCKS))
+      break;
+    kept.push(block);
+    size += block.length;
+  }
+  return kept.length < blocks.length ? { text: kept.join(`
+
+`), isFolded: true } : { text: report, isFolded: false };
+}
+
+function sectionTree$1(ui, o) {
+  const { Box, Text } = ui;
+  return h(Box, {
+    key: o.key,
+    flexDirection: "column",
+    rowGap: 0
+  }, h(Text, {
+    dimColor: true,
+    weight: "semibold",
+    size: "footnote"
+  }, o.title), o.body);
+}
+const foldPress = (ui, o) => toggleTree(ui, { key: o.key, label: t().showAll, isOpen: o.isOpen, onPress: o.onPress });
+function briefTree(ui, a, ctx) {
+  const { Box, Text } = ui;
+  if (!a.brief)
+    return null;
+  const s = t();
+  const isWhole = ctx.briefOpen === a.id;
+  const fold = briefFold(a.brief);
+  const text = isWhole || !fold.isFolded ? a.brief : fold.text;
+  const body = h(Box, {
+    flexDirection: "column",
+    rowGap: 0
+  }, h(Text, null, ctx.isDesktop ? breakable(text) : text), fold.isFolded && foldPress(ui, { key: `brief-${a.id}`, isOpen: isWhole, onPress: () => ctx.onBrief(a.id) }));
+  return sectionTree$1(ui, { key: `brief-box-${a.id}`, title: a.isAsked ? s.you : s.brief, body });
+}
+const turnsOf = (a) => a.thread ?? (a.answer && a.status === "done" ? [{ from: "agent", text: a.answer, at: a.endedAt ?? a.startedAt }] : []);
+function answerTree(ui, a, o) {
+  const { Box, Text } = ui;
+  const isWhole = o.ctx.reportOpen === a.id;
+  const fold = o.isLast ? reportFold(o.turn.text) : { text: o.turn.text, isFolded: false };
+  const text = isWhole ? o.turn.text : fold.text;
+  const words = ui.Markdown ? h(ui.Markdown, {
+    key: `${o.key}-md`,
+    text
+  }) : h(Text, null, text);
+  if (!fold.isFolded)
+    return words;
+  return h(Box, {
+    key: o.key,
+    flexDirection: "column",
+    rowGap: 0
+  }, words, foldPress(ui, { key: `report-${a.id}`, isOpen: isWhole, onPress: () => o.ctx.onReport(a.id) }));
+}
+function turnTree(ui, a, o) {
+  const { Box, Text } = ui;
+  const key = `turn-${o.i}`;
+  const answer = o.turn.from === "agent" && answerTree(ui, a, { turn: o.turn, key: `${key}-words`, isLast: o.isLast, ctx: o.ctx });
+  if (o.turn.from === "agent" && o.i === 0)
+    return h(Box, {
+      key,
+      flexDirection: "column"
+    }, answer);
+  const who = o.turn.from === "you" ? t().you : lookOf$2(a).name;
+  return h(Box, {
+    key,
+    flexDirection: "column"
+  }, h(Text, {
+    bold: true
+  }, who), answer || h(Text, null, o.ctx.isDesktop ? breakable(o.turn.text) : o.turn.text));
+}
+const isAwaited = (a, turns, isNowShown) => turns.at(-1)?.from === "you" || isWorking(a) && !isNowShown && a.outside === undefined;
+function tailTree$1(ui, a, o) {
+  const { turns, isNowShown } = o;
+  const { Text } = ui;
+  const s = t();
+  const isQuiet = stuckOf(a, o.at)?.isQuiet === true;
+  if (a.status !== "failed" && !isQuiet && isAwaited(a, turns, isNowShown))
+    return h(Text, {
+      key: "tail",
+      color: "claude"
+    }, `● ${s.answering(lookOf$2(a).name)}`);
+  if (a.status !== "failed" || isNowShown)
+    return null;
+  return h(Text, {
+    key: "tail",
+    color: "error"
+  }, `${s.cheerFailed} · ${a.endReason === "aborted" ? s.aborted : s.failedNow}`);
+}
+function answersTree(ui, a, ctx) {
+  const turns = turnsOf(a);
+  const lastAgent = turns.map((turn) => turn.from).lastIndexOf("agent");
+  return [
+    ...turns.map((turn, i) => turnTree(ui, a, { turn, i, isLast: i === lastAgent, ctx })),
+    tailTree$1(ui, a, { turns, isNowShown: ctx.isNowShown, at: ctx.at })
+  ].filter(Boolean);
+}
+
+const READ = ["Read", "Grep", "Glob", "LS", "WebFetch", "WebSearch", "NotebookRead"];
+const EDIT = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
+const RUN = ["Bash", "BashOutput", "KillShell", "Monitor"];
+const AGENT = ["Agent", "Task", "SendMessage"];
+const kindOf = (tool) => {
+  if (READ.includes(tool))
+    return "read";
+  if (EDIT.includes(tool))
+    return "edit";
+  if (RUN.includes(tool))
+    return "run";
+  return AGENT.includes(tool) ? "agent" : "other";
+};
+const KIND_GLYPH = { read: "◇", edit: "✎", run: "❯", agent: "◆", other: "•" };
+
+const pad$1 = (n) => String(n).padStart(2, "0");
+const timeOf = (at) => {
+  const date = new Date(at);
+  return `${pad$1(date.getHours())}:${pad$1(date.getMinutes())}`;
+};
+const nameOf$1 = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
+const hrefOf$1 = (path) => `file://${encodeURI(path)}`;
+const linkOf = (path) => `[${nameOf$1(path).replace(/([\\`*_[\]<>])/g, "\\$1")}](<${hrefOf$1(path)}>)`;
+const filesMarkdown = (paths) => paths.filter((path) => path.startsWith("/")).map(linkOf).join(" · ");
+
+const SECOND$4 = 1000;
+const PATH$1 = /^[~.]?\//;
+const agoOf = (ms) => ms < SECOND$4 ? t().now : t().ago(roughSpan(ms));
+const AT_REST = { done: "done", failed: "failed", stopped: "failed", ended: "ended", silent: "quiet", waiting: "waiting" };
+const stateOf$3 = (a, last) => {
+  const rest = AT_REST[crewStateOf(a).kind];
+  if (rest !== undefined)
+    return rest;
+  if (!last)
+    return "starting";
+  return last.endAt === undefined ? "call" : "thinking";
+};
+const waitWord = (crew) => {
+  const words = t().waits;
+  if (crew.waitsOn === "child" && crew.child !== undefined)
+    return words.child(crew.child);
+  return crew.waitsOn === "message" ? words.message : words.own;
+};
+const verbOf = (a, now) => {
+  const { state, kind, at } = now;
+  const s = t();
+  const last = a.history?.at(-1);
+  if (state === "call")
+    return last?.why ?? last?.plain ?? s.doing[kind];
+  if (state === "thinking")
+    return s.thinking;
+  if (state === "starting")
+    return s.starting;
+  if (state === "quiet")
+    return stuckOf(a, at)?.reason ?? s.thinking;
+  if (state === "waiting")
+    return waitWord(crewStateOf(a));
+  if (state === "ended")
+    return s.rowEnded.gone;
+  if (state === "done")
+    return s.completed;
+  return a.endReason === "aborted" ? s.aborted : s.failedNow;
+};
+function nowOf$1(a, at) {
+  const last = a.history?.at(-1);
+  const state = stateOf$3(a, last);
+  const kind = last ? kindOf(last.tool) : "other";
+  const isLatest = last !== undefined && last.tool === a.lastTool;
+  const target = (isLatest ? a.lastDetail : undefined) ?? last?.target ?? "";
+  const verb = verbOf(a, { state, kind, at });
+  if (!last)
+    return { state, kind, verb, tool: "", target: "", isPath: false, span: "" };
+  const span = state === "call" ? roughSpan(at - last.at) : state === "quiet" || state === "waiting" ? "" : agoOf(at - last.at);
+  const said = state === "call" ? undefined : last.why ?? (last.plain && doneOf(last.plain, plainLang()));
+  if (said)
+    return { state, kind, verb, tool: said, target: "", isPath: false, span };
+  return { state, kind, verb, tool: last.tool, target, isPath: PATH$1.test(target), span };
+}
+
+const filesShown = (files) => {
+  const latest = [...files].sort((x, y) => y.at - x.at);
+  return [...latest.filter((f) => f.edits > 0), ...latest.filter((f) => f.edits === 0)];
+};
+
+const STEPS_SHOWN$1 = 5;
+const FILES_SHOWN$2 = 6;
+const NOW_KEY = { call: "claude", thinking: "claude", starting: "claude", quiet: "warning", failed: "error" };
+const AIM_MAX = 160;
+const capital = (s) => upper$2(s.charAt(0)) + s.slice(1);
+const wrapOf = (ctx) => ctx.isDesktop ? "wrap" : "truncate-end";
+function nowTree(ui, a, ctx) {
+  const { Box, Text } = ui;
+  const now = nowOf$1(a, ctx.at);
+  const stuck = stuckOf(a, ctx.at);
+  const quiet = stuck?.isQuiet === true ? stuck.reason : undefined;
+  const key = quiet === undefined ? NOW_KEY[now.state] : "warning";
+  const steps = stepsOf(a);
+  return h(Box, {
+    key: `now-${a.id}`,
+    flexDirection: "column"
+  }, h(Text, {
+    wrap: wrapOf(ctx)
+  }, h(Text, {
+    bold: true,
+    ...key === undefined ? {} : { color: key }
+  }, capital(quiet ?? now.verb)), now.span && quiet === undefined ? h(Text, {
+    dimColor: true
+  }, ` · ${now.span}`) : null), steps ? h(Text, {
+    wrap: wrapOf(ctx)
+  }, h(Text, {
+    dimColor: true
+  }, `${t().tasks} `), h(Text, null, steps)) : null);
+}
+const outcomeOf = (e, isLive) => {
+  if (e.endAt !== undefined)
+    return e.isError ? { glyph: "✗", key: "error" } : { glyph: "✓", key: "success" };
+  return isLive ? { glyph: "…", key: "claude" } : { glyph: "—" };
+};
+const KIND_KEY = { read: "suggestion", edit: "claude", run: "permission", agent: "merged" };
+function glyphOf$3(ui, tool) {
+  const kind = kindOf(tool);
+  const key = KIND_KEY[kind];
+  return h(ui.Text, {
+    ...key === undefined ? { dimColor: true } : { color: key }
+  }, KIND_GLYPH[kind]);
+}
+function kindIcon(ui, e) {
+  const kind = kindOf$2(e.tool, { command: e.target, file_path: e.path });
+  return h(ui.Svg, {
+    key: "kind",
+    source: stepIconSvg(kind),
+    alt: kindWord(kind, plainLang()),
+    width: STEP_ICON,
+    height: STEP_ICON
+  });
+}
+function aimCard(ui, e) {
+  const { Box, Text } = ui;
+  const aim = (e.path ?? e.target).slice(0, AIM_MAX);
+  if (!aim && !e.because)
+    return null;
+  return h(Box, {
+    display: "none",
+    hover: { display: "flex" },
+    flexDirection: "column",
+    borderStyle: "round",
+    borderDimColor: true,
+    paddingX: 1
+  }, h(Text, {
+    wrap: "wrap"
+  }, h(Text, {
+    dimColor: true
+  }, `${e.tool} `), h(Text, null, aim)), e.because ? h(Text, {
+    dimColor: true,
+    wrap: "wrap"
+  }, e.because.slice(0, AIM_MAX)) : null);
+}
+function stepTree(ui, e, ctx) {
+  const { Box, Text } = ui;
+  const outcome = outcomeOf(e, ctx.isLive);
+  const plain = e.plain && e.endAt !== undefined ? doneOf(e.plain, plainLang()) : e.plain;
+  const said = e.why ?? plain ?? [e.tool, e.target].filter(Boolean).join(" ");
+  const key = e.id ?? String(ctx.index);
+  const icon = ctx.isDesktop && ui.Svg ? kindIcon(ui, e) : glyphOf$3(ui, e.tool);
+  return h(Box, {
+    key: `ev-${key}`,
+    flexDirection: "column"
+  }, h(Box, {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    columnGap: 1
+  }, h(Box, {
+    flexShrink: 0
+  }, icon), h(Box, {
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0
+  }, h(Text, {
+    wrap: wrapOf(ctx)
+  }, ctx.isDesktop ? breakable(said) : said)), h(Box, {
+    flexShrink: 0
+  }, h(Text, {
+    dimColor: true,
+    size: "footnote"
+  }, timeOf(e.at))), h(Box, {
+    flexShrink: 0
+  }, h(Text, {
+    ...outcome.key === undefined ? { dimColor: true } : { color: outcome.key }
+  }, outcome.glyph))), ctx.isDesktop ? aimCard(ui, e) : null);
+}
+function stepsTree(ui, a, ctx) {
+  const { Box } = ui;
+  const list = a.history ?? [];
+  const isAll = ctx.logOpen === a.id;
+  const first = isAll ? 0 : Math.max(0, list.length - STEPS_SHOWN$1);
+  const isLive = isOpen(a);
+  const count = list.length < a.toolCount ? `${list.length}/${a.toolCount}` : String(list.length);
+  const shown = list.slice(first).map((e, i) => ({ e, index: first + i })).reverse();
+  return h(Box, {
+    key: `steps-${a.id}`,
+    flexDirection: "column",
+    rowGap: ctx.isDesktop ? 1 : 0
+  }, shown.map(({ e, index }) => stepTree(ui, e, { ...ctx, id: a.id, isLive, index })), list.length > STEPS_SHOWN$1 && toggleTree(ui, { key: `log-${a.id}`, label: t().logOpen, isOpen: isAll, note: isAll ? "" : count, onPress: () => ctx.onLog(a.id) }));
+}
+function fileText(ui, f) {
+  const { Text } = ui;
+  const kind = f.edits ? "edit" : "read";
+  const counts = [f.edits ? `${KIND_GLYPH.edit}${f.edits}` : "", f.reads ? `${KIND_GLYPH.read}${f.reads}` : ""].filter(Boolean).join(" ");
+  return h(Text, {
+    key: `file-${f.path}`,
+    wrap: "truncate-middle"
+  }, h(Text, {
+    dimColor: true
+  }, `${KIND_GLYPH[kind]} `), h(Text, null, shortPath$1(f.path)), h(Text, {
+    dimColor: true
+  }, `  ${counts}`));
+}
+function filesTree(ui, a, ctx) {
+  const { Box, Text } = ui;
+  const all = filesShown(a.files ?? []);
+  if (!all.length)
+    return null;
+  const shown = all.slice(0, FILES_SHOWN$2);
+  const more = all.length - shown.length;
+  const links = shown.map((f) => filesMarkdown([f.path])).filter(Boolean).map((link) => `- ${link}`).join(`
+`);
+  const isLinks = ctx.isDesktop && ui.Markdown && links !== "";
+  return h(Box, {
+    key: `files-${a.id}`,
+    flexDirection: "column"
+  }, isLinks ? h(ui.Markdown, {
+    key: `file-links-${a.id}`,
+    text: links
+  }) : shown.map((f) => fileText(ui, f)), more > 0 && h(Text, {
+    dimColor: true
+  }, t().moreFiles(more)));
+}
+
+const limitShareOf = (a, limit) => shareOf(a.costUsd, limit);
+const metricsLine = (a, facts) => {
+  const s = t();
+  const cost = costText$2(a);
+  const share = cost === "" ? null : limitShareOf(a, facts.limit);
+  return [
+    `${s.context} ${s.pct(ctxOf(a))}`,
+    `${fmtTokens(a.tokens)} ${s.tokensWord}`,
+    share === null ? "" : s.agentShare(`≈${s.pct(shareNumber(share))}`)
+  ].filter(Boolean).join(" · ");
+};
+
+const SIDE_BY_SIDE_PX = 480;
+function metricsTree(ui, a, ctx) {
+  const { Text } = ui;
+  const helper = a.outside && modelLine(a) !== "" ? t().outside.helperModel(modelLine(a)) : "";
+  const line = [helper, metricsLine(a, { limit: ctx.limit, at: ctx.at })].filter(Boolean).join(" · ");
+  return h(Text, {
+    dimColor: true,
+    wrap: ctx.isDesktop ? "wrap" : "truncate-end"
+  }, line);
+}
+function actionsTree(ui, a, ctx) {
+  const { Box, Button, Input } = ui;
+  if (a.isMain === true)
+    return null;
+  const s = t();
+  const name = lookOf$2(a).name;
+  const isRunning = isOpen(a);
+  const field = a.outside === undefined && Input && h(Input, {
+    key: `send-${a.id}`,
+    label: s.message,
+    placeholder: isRunning ? s.messageTo(name) : s.followUp(name),
+    value: "",
+    submitLabel: s.send,
+    onSubmit: (text) => ctx.onSend(a.id, text)
+  });
+  if (!isRunning)
+    return field ? h(Box, {
+      key: `actions-${a.id}`,
+      flexDirection: "column"
+    }, field) : null;
+  const button = h(Button, {
+    key: `stop-${a.id}`,
+    variant: "secondary",
+    label: s.stopWho(name),
+    onPress: () => ctx.onStop(a.id)
+  });
+  const stop = stopWithNote(ui, a, button);
+  if (!ctx.isDesktop || ctx.inner < SIDE_BY_SIDE_PX) {
+    return h(Box, {
+      key: `actions-${a.id}`,
+      flexDirection: "column",
+      rowGap: ctx.isDesktop ? 1 : 0
+    }, field, h(Box, {
+      flexDirection: "row",
+      justifyContent: ctx.isDesktop ? "flex-end" : "flex-start"
+    }, stop));
+  }
+  return h(Box, {
+    key: `actions-${a.id}`,
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1
+  }, field && h(Box, {
+    flexDirection: "column",
+    flexGrow: 1,
+    flexShrink: 1
+  }, field), stop);
+}
+function stopWithNote(ui, a, button) {
+  const { Box, Text } = ui;
+  const view = a.outside?.worker === "gemini" ? outsideWords(a, t()) : undefined;
+  if (view === undefined)
+    return button;
+  return h(Box, {
+    flexDirection: "column",
+    alignItems: "flex-end",
+    flexShrink: 1
+  }, button, h(Text, {
+    dimColor: true
+  }, t().outside.stopNote(view.app)));
+}
+const isNowShown = (a) => (a.history?.length ?? 0) > 0 && a.outside === undefined && (a.status !== "done" || !a.answer);
+function nowSection(ui, a, ctx) {
+  if (!isNowShown(a))
+    return null;
+  return sectionTree$1(ui, { key: `now-box-${a.id}`, title: isOpen(a) ? t().saysNow : t().saysEnded, body: nowTree(ui, a, ctx) });
+}
+function resultTree(ui, a, ctx) {
+  const { Box } = ui;
+  const s = t();
+  const answers = answersTree(ui, a, { ...ctx, isNowShown: isNowShown(a) });
+  if (answers.length === 0)
+    return null;
+  const title = isOpen(a) ? s.lastSaid : kindOf$3(a) === "done" ? s.saysFound : s.saysEnded;
+  return sectionTree$1(ui, { key: `result-${a.id}`, title, body: h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, answers) });
+}
+function footTree(ui, a, ctx) {
+  const { Box } = ui;
+  return h(Box, {
+    key: `foot-${a.id}`,
+    flexDirection: "column",
+    rowGap: 0
+  }, aboutTree(ui, a, ctx.planSaid), metricsTree(ui, a, ctx));
+}
+function detailTree(ui, a, ctx) {
+  const { Box } = ui;
+  const s = t();
+  const files = filesTree(ui, a, ctx);
+  const hasWork = (a.history?.length ?? 0) > 0;
+  const isDone = kindOf$3(a) === "done";
+  return h(Box, {
+    key: `detail-${a.id}`,
+    flexDirection: "column",
+    rowGap: ctx.isDesktop ? 2 : 1,
+    marginTop: 1
+  }, nowSection(ui, a, ctx), isDone && resultTree(ui, a, ctx), briefTree(ui, a, ctx), hasWork && sectionTree$1(ui, { key: `steps-box-${a.id}`, title: s.history, body: stepsTree(ui, a, ctx) }), !isDone && resultTree(ui, a, ctx), files && sectionTree$1(ui, { key: `files-box-${a.id}`, title: s.files, body: files }), actionsTree(ui, a, ctx), footTree(ui, a, ctx));
+}
+
+const TONE_KEY = { work: "claude", wait: "warning", failed: "error" };
+function reportTree(ui, view, key) {
+  const { Text } = ui;
+  if (view.reportPath === undefined)
+    return null;
+  const link = filesMarkdown([view.reportPath]);
+  if (ui.Markdown && link !== "")
+    return h(ui.Markdown, {
+      key,
+      dimColor: true,
+      text: `${view.reportLabel}: ${link}`
+    });
+  return h(Text, {
+    key,
+    dimColor: true
+  }, `${view.reportLabel}: ${view.reportName}`);
+}
+function outsideState(ui, a) {
+  const { Text } = ui;
+  const view = outsideWords(a, t());
+  if (view === undefined)
+    return null;
+  const tone = TONE_KEY[view.tone];
+  return h(Text, {
+    ...tone === undefined ? {} : { color: tone }
+  }, view.short);
+}
+function outsideTree(ui, a, key, isStateSaid = false) {
+  const { Box, Text } = ui;
+  const view = outsideWords(a, t());
+  if (view === undefined)
+    return null;
+  const words = t().outside;
+  const tone = TONE_KEY[view.tone];
+  return h(Box, {
+    key,
+    flexDirection: "column"
+  }, h(Text, {
+    wrap: "wrap"
+  }, h(Text, {
+    dimColor: true
+  }, `↗ ${view.where}`), isStateSaid ? null : h(Text, {
+    dimColor: true
+  }, " · "), isStateSaid ? null : h(Text, {
+    ...tone === undefined ? {} : { color: tone }
+  }, view.short)), view.hint === "" ? null : h(Text, {
+    dimColor: true
+  }, view.hint), view.tokens === undefined ? null : h(Text, {
+    dimColor: true
+  }, words.tokens(view.app, fmtTokens(view.tokens))), reportTree(ui, view, `${key}-report`));
+}
+
+const FRAME_PX = 34;
+const FRAME_COLS = 4;
+const GLYPH$1 = { running: "●", waiting: "◌", done: "✓", failed: "✗", ended: "–" };
+const statusWord = (a, stuck) => {
+  const s = t();
+  if (stuck)
+    return stuck.reason;
+  const crew = crewStateOf(a);
+  const words = { working: s.isRunning, waiting: waitWord(crew), silent: s.isRunning, done: s.isFinished, stopped: s.aborted, failed: s.failedNow, ended: s.rowEnded.gone };
+  return words[crew.kind];
+};
+const KIND_STATUS = { working: "running", waiting: "waiting", silent: "running", done: "done", stopped: "failed", failed: "failed", ended: "ended" };
+const statusProps = (a, stuck) => {
+  if (stuck)
+    return { color: "warning" };
+  const kind = kindOf$3(a);
+  if (kind === "working")
+    return { color: "claude" };
+  return kind === "failed" ? { color: "error" } : { dimColor: true };
+};
+const doingOf = (a) => {
+  const said = a.reason?.text.split(`
+`).find((line) => line.trim())?.trim();
+  const call = a.lastPlain ?? (a.lastTool ? [a.lastTool, a.lastTarget].filter(Boolean).join(" ") : t().starting);
+  return [stepsOf(a), shortenPaths(said ?? call)].filter(Boolean).join(" · ");
+};
+const lastStepSay = (a) => ({ lead: t().saysStopped, text: a.lastPlain ? doneOf(a.lastPlain, plainLang()) : a.lastTool ?? statusWord(a, null) });
+function sayOf(a) {
+  const s = t();
+  if (isOpen(a))
+    return { lead: s.saysNow, text: doingOf(a) };
+  if (kindOf$3(a) === "done")
+    return { lead: s.saysFound, text: findingOf(a.answer) || stepsOf(a) || s.completed };
+  return lastStepSay(a);
+}
+const courierSay = (a) => a.status === "done" && findingOf(a.answer) ? sayOf(a) : null;
+function factsOf(a, at) {
+  const s = t();
+  const cost = costText$2(a);
+  const model = a.outside ? outsideWords(a, s)?.spec ?? "" : hasModelName(a) ? modelLine(a) : "";
+  const facts = model ? [[s.modelWord, model]] : [];
+  facts.push([s.time.toLocaleLowerCase(), fmtTime(elapsed(a, at))]);
+  if (cost)
+    facts.push([s.cost.toLocaleLowerCase(), cost]);
+  if (a.toolCount)
+    facts.push([s.stepsWord, String(a.toolCount)]);
+  return facts;
+}
+const metaOf$4 = (a, at) => {
+  const facts = factsOf(a, at);
+  const [first, ...rest] = facts;
+  return (first?.[0] === t().modelWord ? [...rest, first] : facts).map((f) => f.join(" ")).join(" · ");
+};
+function factsTree(ui, a, ctx) {
+  const { Box, Text } = ui;
+  if (!ctx.isDesktop)
+    return h(Text, {
+      dimColor: true,
+      wrap: "truncate-end"
+    }, metaOf$4(a, ctx.at));
+  const facts = factsOf(a, ctx.at);
+  const model = facts[0]?.[0] === t().modelWord ? facts[0] : undefined;
+  return h(Box, {
+    key: "facts",
+    flexDirection: "column"
+  }, model ? h(Text, {
+    wrap: "wrap"
+  }, h(Text, {
+    dimColor: true
+  }, `${model[0]} `), h(Text, null, model[1])) : null, factsRow(ui, { key: "numbers", facts: model ? facts.slice(1) : facts }));
+}
+function markOf$1(ui, a, ctx, stuck) {
+  const { Box, Text } = ui;
+  if (!ctx.isDesktop)
+    return h(Text, {
+      ...statusProps(a, stuck)
+    }, GLYPH$1[KIND_STATUS[kindOf$3(a)]] ?? "●");
+  const crab = cardCrabSvg({ ...dressOf(a), look: lookOf$2(a) });
+  const alt = [lookOf$2(a).name, tradeWord(a)].filter(Boolean).join(" · ");
+  return h(Box, {
+    flexShrink: 0
+  }, picture$2(ui, { key: "crab", at: `crab-${a.id}`, pic: { source: crab, alt, width: CARD_CRAB.w, height: CARD_CRAB.h } }));
+}
+function nameLine(ui, a, ctx, stuck) {
+  const { Box, Text } = ui;
+  const tone = a.outside ? outsideWords(a, t())?.tone : undefined;
+  const isLive = ctx.isDesktop && isWorking(a) && !stuck && tone !== "wait" && tone !== "failed";
+  const pulse = { source: pulseSvg(), alt: t().isRunning, width: PULSE, height: PULSE };
+  return h(Box, {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    columnGap: 1
+  }, h(Box, {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1,
+    flexShrink: 1,
+    minWidth: 0
+  }, h(Text, {
+    bold: true,
+    hover: { underline: true }
+  }, lookOf$2(a).name), a.outside || jobWord(a) === "" ? null : h(Text, {
+    dimColor: true,
+    hover: { dimColor: false }
+  }, `· ${jobWord(a)} ·`), isLive && picture$2(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), a.outside ? outsideState(ui, a) : h(Text, {
+    ...statusProps(a, stuck)
+  }, statusWord(a, stuck))), h(Box, {
+    flexShrink: 0
+  }, toggleTree(ui, { key: `open-${a.id}`, label: t().details, isOpen: ctx.selected === a.id, onPress: () => ctx.onToggle(a.id) })));
+}
+function sayTree(ui, a, ctx) {
+  const { Box, Text } = ui;
+  const isQuiet = stuckOf(a, ctx.at)?.isQuiet === true;
+  const quietSay = isQuiet && (a.lastPlain || a.lastTool) ? lastStepSay(a) : null;
+  const say = a.outside ? courierSay(a) : isQuiet ? quietSay : sayOf(a);
+  if (say === null || ctx.selected === a.id)
+    return null;
+  const isEnded = !isOpen(a) || isQuiet;
+  const mark = ctx.isDesktop && !isOpen(a) && picture$2(ui, { key: "end", at: `end-${a.id}`, pic: { source: outcomeSvg(kindOf$3(a) === "done"), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } });
+  const line = h(Text, {
+    dimColor: isEnded,
+    maxLines: ctx.isDesktop ? 2 : 1,
+    wrap: ctx.isDesktop ? "wrap" : "truncate-end"
+  }, ctx.isDesktop ? say.text : `${say.lead}: ${say.text}`);
+  if (!mark)
+    return line;
+  return h(Box, {
+    key: "say",
+    flexDirection: "row",
+    alignItems: "flex-start",
+    columnGap: 1
+  }, h(Box, {
+    flexShrink: 0,
+    paddingTop: 0
+  }, mark), h(Box, {
+    flexShrink: 1,
+    minWidth: 0
+  }, line));
+}
+function rowBody(ui, a, ctx) {
+  const { Box, Text } = ui;
+  const stuck = stuckOf(a, ctx.at);
+  return h(Box, {
+    key: "row",
+    flexDirection: "row",
+    columnGap: ctx.isDesktop ? 2 : 1
+  }, markOf$1(ui, a, ctx, stuck), h(Box, {
+    flexDirection: "column",
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0,
+    rowGap: 0
+  }, nameLine(ui, a, ctx, stuck), h(Text, null, a.description || a.type), outsideTree(ui, a, `outside-${a.id}`, true), sayTree(ui, a, ctx), factsTree(ui, a, ctx), ctx.selected === a.id && detailTree(ui, a, ctx)));
+}
+function agentRow(ui, a, ctx) {
+  const { Box } = ui;
+  const isOpen = ctx.selected === a.id;
+  const frame = isOpen && !ctx.isDesktop ? { borderStyle: "round", paddingX: 1 } : {};
+  const inner = isOpen && !ctx.isDesktop ? ctx.inner - FRAME_COLS : ctx.inner;
+  return h(Box, {
+    key: a.id,
+    flexDirection: "column",
+    ...frame
+  }, rowBody(ui, a, { ...ctx, inner }));
+}
+function plannedRow(ui, p, ctx) {
+  const { Box, Text } = ui;
+  const tier = plannedTierOf(p.tier);
+  const trade = tradeOfTask({ type: "", description: p.title });
+  const crab = { source: crabSvg$1({ ...dressOf({ type: `savvy-${tier}`, trade }), isDim: true }), alt: t().trades[trade], width: CRAB$1.w, height: CRAB$1.h };
+  return h(Box, {
+    key: `plan-${p.n}`,
+    flexDirection: "row",
+    columnGap: ctx.isDesktop ? 2 : 1
+  }, ctx.isDesktop ? picture$2(ui, { key: "crab", at: `plan-crab-${p.n}`, pic: crab }) : h(Text, {
+    dimColor: true
+  }, "○"), h(Box, {
+    flexDirection: "column",
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0
+  }, h(Text, {
+    dimColor: true
+  }, `${p.n}. ${p.title}`), plannedLine(p) === "" ? null : h(Text, {
+    dimColor: true
+  }, plannedLine(p))));
+}
+
+const MIN_W = 240;
+const MAX_W = 900;
+const PX_PER_COL$2 = 9;
+const ROWS_MAX = 12;
+function listTree(ui, view) {
+  const { Box, Text } = ui;
+  const { d, layout, on } = view;
+  const s = t();
+  const ctx = { ...on, at: d.at, isDesktop: layout.isDesktop, inner: layout.isDesktop ? layout.W : layout.inner, limit: d.limit, selected: d.panel.selected, briefOpen: d.panel.briefOpen, reportOpen: d.panel.reportOpen, logOpen: d.panel.logOpen, planSaid: headStepOf(d)?.subject };
+  const quiet = d.running.filter((a) => isSilent(a, d.at));
+  const running = d.running.filter((a) => !isSilent(a, d.at)).slice(0, ROWS_MAX);
+  const silent = quiet.slice(0, ROWS_MAX - running.length);
+  const finished = d.finished.slice(0, ROWS_MAX - running.length - silent.length);
+  const planned = d.planned.slice(0, ROWS_MAX - running.length - silent.length - finished.length);
+  const drawn = running.length + silent.length + finished.length + planned.length;
+  const more = d.running.length + d.finished.length + d.planned.length - drawn;
+  const gap = layout.isDesktop ? 2 : 1;
+  const group = (id, label, rows) => rows.length > 0 && h(Box, {
+    key: `g-${id}`,
+    flexDirection: "column",
+    rowGap: gap
+  }, sectionHead(ui, label), rows);
+  return h(Box, {
+    key: "list",
+    flexDirection: "column",
+    rowGap: gap + 1
+  }, group("running", s.running, running.map((a) => agentRow(ui, a, ctx))), group("silent", s.silentGroup, silent.map((a) => agentRow(ui, a, ctx))), group("finished", s.finished, finished.map((a) => agentRow(ui, a, ctx))), group("planned", s.planned, planned.map((p) => plannedRow(ui, p, ctx))), more > 0 && h(Text, {
+    key: "more",
+    dimColor: true
+  }, s.moreAgents(more)));
+}
+function paneTree$3(ui, view) {
+  const { Box } = ui;
+  const { d, layout, on } = view;
+  const isDrafting = d.panel.draft?.isOpen === true;
+  const form = isDrafting && draftTree(ui, { draft: d.panel.draft, types: d.types, layout }, on);
+  if (d.list.length === 0 && d.planned.length === 0) {
+    return h(Box, {
+      flexDirection: "column",
+      rowGap: 2
+    }, isDrafting ? form : emptyTree$1(ui, view));
+  }
+  return h(Box, {
+    flexDirection: "column",
+    rowGap: layout.isDesktop ? 2 : 1
+  }, headTree(ui, view), attentionTree(ui, view), form, listTree(ui, view));
+}
+function agentsTree(ui, view) {
+  const { Box, Text } = ui;
+  const { d, layout, on } = view;
+  const listed = listedChats(d.chats);
+  const quiet = quietTree(ui, { chats: listed.chats, layout, isOpen: d.panel.isChatsOpen === true, onToggle: on.onChats });
+  return h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, waitingTree(ui, d.chats, layout), paneTree$3(ui, view), crewTree(ui, listed.chats, layout), quiet, listed.more > 0 && h(Text, {
+    key: "chats-more",
+    dimColor: true
+  }, t().chats.more(listed.more)));
+}
+const layoutOf = (isDesktop, columns) => {
+  if (!isDesktop)
+    return { isDesktop, W: 0, inner: columns, cols: columns };
+  const W = Math.max(MIN_W, Math.min(MAX_W, columns * PX_PER_COL$2));
+  return { isDesktop, W, inner: W - FRAME_PX, cols: columns - FRAME_COLS };
+};
+
+const AGENTS = { plugin: "savvy-progress", key: "agents" };
+const FLOW = { plugin: "savvy-progress", key: "flow" };
+const PANEL = { plugin: "savvy-progress", key: "panel" };
+const LIMIT = { plugin: "savvy-progress", key: "limit" };
+const TYPES = { plugin: "savvy-progress", key: "types" };
+const CRAB = { plugin: "savvy-progress", key: "crab" };
+const CHATS = { plugin: "savvy-progress", key: "chats" };
+const GONE = { plugin: "savvy-progress", key: "crewGone" };
+async function speakHubLang($) {
+  setLang$4(langOf$4(await $.env.get("MODZ_LANG").catch(() => {
+    return;
+  })) ?? "en");
+}
+async function agentsPage($, ui, site, act) {
+  await speakHubLang($);
+  const kept = {
+    list: (await $.state.get(AGENTS)).value ?? [],
+    flow: (await $.state.get(FLOW)).value ?? null,
+    now: await $.clock.now(),
+    panel: (await $.state.get(PANEL)).value ?? {},
+    limit: (await $.state.get(LIMIT)).value ?? null,
+    types: (await $.state.get(TYPES)).value ?? BUILTIN_TYPES,
+    crab: (await $.state.get(CRAB)).value ?? restingCrab(0),
+    chats: (await $.state.get(CHATS)).value ?? [],
+    gone: (await $.state.get(GONE)).value ?? undefined
+  };
+  const isDesktop = site.surface === "desktop" && "Svg" in ui;
+  return agentsTree(ui, { d: paneDataOf(kept), layout: layoutOf(isDesktop, site.columns), on: pageHandlers(act) });
+}
+
+let current$3 = "en";
+const langOf$3 = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
+function setLang$3(value) {
+  current$3 = langOf$3(value);
+  return current$3;
+}
+const pick$3 = (table) => table[current$3];
+const upper$1 = (text) => text.toLocaleUpperCase(current$3);
+
+function ActionRow(ui, o) {
+  const { Box, Button } = ui;
+  const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
+  return h(Box, {
+    key: o.box,
+    flexDirection: "row",
+    columnGap: 1,
+    paddingBottom: o.spaceBelow ?? 0
+  }, o.mark ?? null, h(Box, {
+    flexDirection: "column",
+    flexGrow: 1,
+    flexShrink: 1
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    flexWrap: "wrap",
+    flexGrow: 1,
+    flexShrink: 1
+  }, o.head), h(Box, {
+    flexShrink: 0
+  }, h(Button, {
+    key: o.key,
+    label: o.label,
+    variant: "secondary",
+    ...hotkey,
+    onPress: o.onPress
+  }))), o.body ?? null));
+}
+
+const AUTO$1 = { mode: "auto", isLight: false };
+const NEUTRALS$2 = ["card", "inset", "line", "strong", "track", "hi", "mid", "lo"];
+const ROLES$4 = ["tide", "kiln", "iris", "moss", "amber", "flare", "orchid"];
+const ROLE_FG$2 = {
+  tide: ["#7FB6E8", "#2464A0"],
+  kiln: ["#E58A5F", "#A94A26"],
+  iris: ["#B19CF3", "#6243C4"],
+  moss: ["#6FC593", "#1F6E43"],
+  amber: ["#E9B949", "#8A6000"],
+  flare: ["#F2727F", "#C0263A"],
+  orchid: ["#E07BC0", "#A8337F"]
+};
+const HEX_RADIX$4 = 16;
+const alphaOf$4 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$4)).join(",")},${alpha})`;
+function paletteOf$3(isLight) {
+  const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
+  const [tint, line] = isLight ? [0.1, 0.32] : [0.16, 0.36];
+  const swatch = (role) => {
+    const fg = ROLE_FG$2[role][isLight ? 1 : 0];
+    return { fg, tint: alphaOf$4(fg, tint), line: alphaOf$4(fg, line) };
+  };
+  const neutrals = isLight ? { card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.52) } : { card: ink(0.05), inset: ink(0.05), line: ink(0.14), strong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) };
+  return { ...neutrals, ...Object.fromEntries(ROLES$4.map((role) => [role, swatch(role)])) };
+}
+const DARK$4 = paletteOf$3(false);
+const LIGHT$4 = paletteOf$3(true);
+const THEME_KEY$1 = {
+  tide: "suggestion",
+  kiln: "claude",
+  iris: "permission",
+  moss: "success",
+  amber: "warning",
+  flare: "error",
+  orchid: "merged"
+};
+const varsOf$1 = (palette) => [
+  ...NEUTRALS$2.map((name) => `--${name}:${palette[name]}`),
+  ...ROLES$4.flatMap((role) => [`--${role}:${palette[role].fg}`, `--${role}-t:${palette[role].tint}`, `--${role}-l:${palette[role].line}`])
+].join(";");
+function themeCss$1() {
+  return `svg,.t-dark{${varsOf$1(DARK$4)}}.t-light{${varsOf$1(LIGHT$4)}}@media (prefers-color-scheme: light){.t-auto{${varsOf$1(LIGHT$4)}}}`;
+}
+function boxColor(role) {
+  return THEME_KEY$1[role];
+}
+
+const SANS$1 = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif`;
+const MONO$3 = `ui-monospace, 'SF Mono', Menlo, monospace`;
+const PX_PER_COLUMN$3 = 9;
+const MONO_EM$2 = 0.6;
+const BOLD_FROM$1 = 600;
+const BOLD_WIDEN$1 = 1.06;
+const ENTITIES$1 = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
+const MOTION$1 = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+const esc$2 = (text) => text.replace(/[&<>"]/g, (ch) => ENTITIES$1[ch] ?? ch);
+const px$2 = (value) => String(Math.round(value * 10) / 10);
+const NARROW_CHAR = /[\s.,:;'|!il1()[\]ıjtf`]/;
+const WIDE_CHAR = /[A-ZÇĞİÖŞÜmwMW@%]/;
+const NARROW_EM$1 = 0.3;
+const WIDE_EM$2 = 0.72;
+const PLAIN_EM = 0.56;
+function charEm$2(ch) {
+  if (NARROW_CHAR.test(ch))
+    return NARROW_EM$1;
+  return WIDE_CHAR.test(ch) ? WIDE_EM$2 : PLAIN_EM;
+}
+function measure$4(text, font) {
+  const chars = [...text];
+  const em = font.isMono === true ? chars.length * MONO_EM$2 : chars.reduce((sum, ch) => sum + charEm$2(ch), 0);
+  const widen = (font.weight ?? 0) >= BOLD_FROM$1 ? BOLD_WIDEN$1 : 1;
+  return em * font.size * widen;
+}
+function cut$1(text, box) {
+  const { width, font, isFromStart } = box;
+  if (measure$4(text, font) <= width)
+    return text;
+  const chars = [...text];
+  while (chars.length > 1 && measure$4(`${chars.join("")}…`, font) > width) {
+    if (isFromStart)
+      chars.shift();
+    else
+      chars.pop();
+  }
+  return isFromStart ? `…${chars.join("")}` : `${chars.join("")}…`;
+}
+const fit$3 = (text, width, font) => cut$1(text, { width, font, isFromStart: false });
+const fitStart$1 = (text, width, font) => cut$1(text, { width, font, isFromStart: true });
+function wrap(text, width, spec) {
+  const lines = [];
+  let current = "";
+  for (const word of text.split(/\s+/).filter((part) => part !== "")) {
+    const next = current === "" ? word : `${current} ${word}`;
+    if (current === "" || measure$4(next, spec.font) <= width)
+      current = next;
+    else {
+      lines.push(current);
+      current = word;
+    }
+  }
+  if (current !== "")
+    lines.push(current);
+  if (lines.length <= spec.maxLines)
+    return lines.map((line) => fit$3(line, width, spec.font));
+  const kept = lines.slice(0, spec.maxLines);
+  const last = kept.length - 1;
+  return kept.map((line, index) => index === last ? fit$3(`${line} ${lines.slice(spec.maxLines).join(" ")}`, width, spec.font) : line);
+}
+function svgWidth$1(columns, range) {
+  const room = (columns - (range.reserve ?? 0)) * PX_PER_COLUMN$3;
+  return Math.round(Math.max(range.min, Math.min(range.max, room)));
+}
+function svgDoc$4(spec) {
+  const { width, height } = spec;
+  const style = `${themeCss$1()}text{font-family:${SANS$1};font-variant-numeric:tabular-nums}.mono{font-family:${MONO$3}}${MOTION$1}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="t-${spec.mode}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><style>${style}</style>${spec.body}</svg>`;
+}
+function text$1(spec) {
+  const attrs = [`x="${px$2(spec.x)}"`, `y="${px$2(spec.y)}"`, `font-size="${spec.size}"`];
+  if (spec.weight !== undefined)
+    attrs.push(`font-weight="${spec.weight}"`);
+  if (spec.anchor !== undefined && spec.anchor !== "start")
+    attrs.push(`text-anchor="${spec.anchor}"`);
+  if (spec.isMono === true)
+    attrs.push('class="mono"');
+  return `<text ${attrs.join(" ")} style="fill:var(--${spec.ink})">${esc$2(spec.text)}</text>`;
+}
+function runs$1(spec) {
+  const spans = spec.parts.map((part) => {
+    const weight = part.weight === undefined ? "" : ` font-weight="${part.weight}"`;
+    const mono = part.isMono === true ? ' class="mono"' : "";
+    return `<tspan${weight}${mono} style="fill:var(--${part.ink})">${esc$2(part.text)}</tspan>`;
+  });
+  return `<text x="${px$2(spec.x)}" y="${px$2(spec.y)}" font-size="${spec.size}">${spans.join("")}</text>`;
+}
+function rect$1(spec) {
+  const fill = spec.fill === undefined ? "fill:none" : `fill:var(--${spec.fill})`;
+  const stroke = spec.stroke === undefined ? "" : `;stroke:var(--${spec.stroke})`;
+  const cls = spec.className === undefined ? "" : ` class="${spec.className}"`;
+  return `<rect${cls} x="${px$2(spec.x)}" y="${px$2(spec.y)}" width="${px$2(spec.w)}" height="${px$2(spec.h)}" rx="${spec.rx ?? 0}" style="${fill}${stroke}"/>`;
+}
+function line$1(spec) {
+  const dash = spec.dash === undefined ? "" : ` stroke-dasharray="${spec.dash}"`;
+  return `<line x1="${px$2(spec.x1)}" y1="${px$2(spec.y1)}" x2="${px$2(spec.x2)}" y2="${px$2(spec.y2)}" stroke-width="1"${dash} style="stroke:var(--${spec.ink})"/>`;
+}
+function fileBadge$1(spec) {
+  const name = spec.path.split("/").pop() ?? spec.path;
+  const dot = name.lastIndexOf(".");
+  const ext = dot > 0 ? name.slice(dot + 1) : "";
+  const label = upper$1(ext === "" ? "·" : ext.slice(0, 3));
+  return rect$1({ x: spec.x, y: spec.y, w: 26, h: 16, rx: 4, fill: "track" }) + text$1({ size: 9.5, weight: 600, isMono: true, x: spec.x + 13, y: spec.y + 11.5, text: label, ink: "lo", anchor: "middle" });
+}
+function monogram(spec) {
+  return rect$1({ x: spec.x, y: spec.y, w: 16, h: 16, rx: 4, fill: "track" }) + text$1({ size: 10, weight: 600, isMono: true, x: spec.x + 8, y: spec.y + 11.5, text: spec.glyph, ink: "lo", anchor: "middle" });
+}
+function bar$2(spec) {
+  const radius = spec.height / 2;
+  const track = rect$1({ x: spec.x, y: spec.y, w: spec.width, h: spec.height, rx: radius, fill: "track" });
+  let left = spec.x;
+  const fills = spec.parts.filter((part) => part.value > 0).map((part) => {
+    const width = Math.max(spec.height, spec.width * part.value / Math.max(1, spec.total) - 2);
+    const drawn = rect$1({ x: left, y: spec.y, w: width, h: spec.height, rx: radius, fill: part.ink });
+    left += width + 2;
+    return drawn;
+  });
+  return track + fills.join("");
+}
+
+const SECOND$3 = 1000;
+const MINUTE$2 = 60 * SECOND$3;
+const HOUR$2 = 60 * MINUTE$2;
+const DAY = 24 * HOUR$2;
+const plural$3 = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+function agoEn(ms) {
+  if (ms < MINUTE$2)
+    return "just now";
+  if (ms < HOUR$2)
+    return `${Math.round(ms / MINUTE$2)}m ago`;
+  if (ms < DAY)
+    return `${Math.round(ms / HOUR$2)}h ago`;
+  return `${Math.round(ms / DAY)}d ago`;
+}
+function agoTr(ms) {
+  if (ms < MINUTE$2)
+    return `${Math.max(0, Math.round(ms / SECOND$3))} sn önce`;
+  if (ms < HOUR$2)
+    return `${Math.round(ms / MINUTE$2)} dk önce`;
+  if (ms < DAY)
+    return `${Math.round(ms / HOUR$2)} sa önce`;
+  return `${Math.round(ms / DAY)} g önce`;
+}
+const EN$5 = {
+  title: "Restore points",
+  ago: agoEn,
+  hubDetail: (count) => count === 1 ? "1 restore point" : `${count} restore points`,
+  headerMeta: (count, ago) => `${count} saved · newest ${ago}`,
+  newest: (ago) => `newest ${ago}`,
+  emptyLead: "No restore points yet",
+  emptyRest: "one is saved quietly before the first file change",
+  turnsSaved: (turns) => `${plural$3(turns, "turn", "turns")} saved`,
+  turn: (number) => `Turn ${number}`,
+  saved: "Restore point",
+  beforeUndo: "Before undo",
+  safetyPrefix: "before undo: ",
+  undo: "Undo",
+  undoMeta: "the current state is saved first",
+  question: (target) => `Go back to before ${target}?`,
+  changed: (count) => `${plural$3(count, "file", "files")} will change`,
+  confirm: { label: "Restore files", hotkey: "r" },
+  cancel: { label: "Cancel", hotkey: "c" },
+  redo: "Redo",
+  files: (count) => `+${plural$3(count, "file", "files")}`,
+  tools: (glyphs) => `tools ${glyphs.join(" ")}`,
+  undone: "undone",
+  willDelete: "will be deleted",
+  moreFiles: (count) => `+ ${plural$3(count, "more file", "more files")}`,
+  more: (count) => `+ ${count} more`,
+  toRestore: (count) => `${count} to restore`,
+  toDelete: (count) => `${count} to delete`,
+  lines: "lines",
+  summary: (restore, remove) => [`${plural$3(restore, "file", "files")} will be restored`, remove > 0 ? `${plural$3(remove, "new file", "new files")} will be deleted` : ""].filter(Boolean).join(", ") + ". The current state is saved first.",
+  checking: "Checking…",
+  undoing: "Undoing…",
+  noRepo: "This folder has no version history (git).",
+  alreadyThere: "The files already match this restore point.",
+  failed: "Couldn't undo; the reason is in Claude Code's log (debug log).",
+  planChanged: "The files changed after you were asked, so nothing was undone. Check the new count below and press again.",
+  failedHalfway: "The undo stopped partway, so some files may already be back. The state before it was saved first: press Redo to return to it.",
+  commitsKept: (count) => `${plural$3(count, "saved version", "saved versions")} (commits) made since this point stay in the history; the undo shows up as new changes on top.`,
+  indexBack: "Files marked for the next saved version (staged) go back as they were too.",
+  ignoredKept: "Files git is told to skip (such as the secrets file .env) are not covered and stay as they are.",
+  restored: (count, target) => `Restored ${plural$3(count, "file", "files")} to before ${target}.`,
+  toggled: (isOn) => `restore points ${isOn ? "on" : "off"}`,
+  toggleLine: "Quietly saves a restore point before each turn's first file change: on/off",
+  paneLine: "Lists the restore points; undoes a turn",
+  promptFallback: "turn"
+};
+const TR$5 = {
+  title: "Geri dönüş noktaları",
+  ago: agoTr,
+  hubDetail: (count) => `${count} geri dönüş noktası`,
+  headerMeta: (count, ago) => `${count} nokta · en yenisi ${ago}`,
+  newest: (ago) => `en yenisi ${ago}`,
+  emptyLead: "Henüz geri dönüş noktası yok",
+  emptyRest: "ilk dosya değişikliğinden önce sessizce alınır",
+  turnsSaved: (turns) => `${turns} tur kayıtlı`,
+  turn: (number) => `Tur ${number}`,
+  saved: "Geri dönüş noktası",
+  beforeUndo: "Geri almadan önce",
+  safetyPrefix: "geri almadan önce: ",
+  undo: "Geri al",
+  undoMeta: "şimdiki hal önce kaydedilir",
+  question: (target) => `${target} öncesine dönülsün mü?`,
+  changed: (count) => `${count} dosya değişecek`,
+  confirm: { label: "Dosyaları geri al", hotkey: "g" },
+  cancel: { label: "Vazgeç", hotkey: "v" },
+  redo: "Yinele",
+  files: (count) => `+${count} dosya`,
+  tools: (glyphs) => `araçlar ${glyphs.join(" ")}`,
+  undone: "geri alındı",
+  willDelete: "silinecek",
+  moreFiles: (count) => `+${count} dosya daha`,
+  more: (count) => `+${count} daha`,
+  toRestore: (count) => `${count} geri yüklenecek`,
+  toDelete: (count) => `${count} silinecek`,
+  lines: "satır",
+  summary: (restore, remove) => [`${restore} dosya geri yüklenecek`, remove > 0 ? `${remove} yeni dosya silinecek` : ""].filter(Boolean).join(", ") + ". Önce şimdiki hal kaydedilir.",
+  checking: "Denetleniyor…",
+  undoing: "Geri alınıyor…",
+  noRepo: "Bu klasörün sürüm geçmişi (git) yok.",
+  alreadyThere: "Dosyalar zaten bu noktadaki gibi.",
+  failed: "Geri alınamadı; nedeni Claude Code günlüğünde (debug log).",
+  planChanged: "Dosyalar size sorulduktan sonra değişti, bu yüzden hiçbir şey geri alınmadı. Aşağıdaki yeni sayıya bakıp yeniden basın.",
+  failedHalfway: "Geri alma yarıda kaldı, bazı dosyalar geri dönmüş olabilir. Önceki durum önceden kaydedildi: ona dönmek için Yinele'ye basın.",
+  commitsKept: (count) => `Bu noktadan sonraki ${count} kayıt (commit) geçmişte kalır; geri alma bunların üstüne yeni değişiklik olarak görünür.`,
+  indexBack: "Sonraki kayda hazırlanan (staged) dosyalar da eski haline döner.",
+  ignoredKept: "Git'in atladığı dosyalar (gizli ayar dosyası .env gibi) kapsanmaz, olduğu gibi kalır.",
+  restored: (count, target) => `${count} dosya ${target} öncesine döndü.`,
+  toggled: (isOn) => `geri dönüş noktaları ${isOn ? "açık" : "kapalı"}`,
+  toggleLine: "Her turun ilk dosya değişikliğinden önce sessizce geri dönüş noktası alır: aç/kapa",
+  paneLine: "Geri dönüş noktalarını listeler; bir turu geri alır",
+  promptFallback: "tur"
+};
+const SAFETY_PREFIXES = [EN$5.safetyPrefix, TR$5.safetyPrefix];
+const words$4 = () => pick$3({ en: EN$5, tr: TR$5 });
+
+const HEAD_LEAD_Y = 18;
+const HEAD_PAD_BOTTOM = 6;
+const SUB_LINE_H = 18;
+const LEAD = { size: 16, weight: 600 };
+const SUB$1 = { size: 12 };
+const LABEL_LINES = 2;
+const drawing = (frame, spec) => ({ source: svgDoc$4({ width: frame.width, height: spec.height, mode: frame.mode, body: spec.body }), width: frame.width, height: spec.height, alt: spec.alt });
+function headLines(room, spec) {
+  const joiner = spec.joiner ?? " ";
+  const isRestInline = spec.rest === "" || measure$4(`${spec.lead}${joiner}${spec.rest}`, LEAD) <= room;
+  const rest = isRestInline ? [] : wrap(spec.rest, room, { font: SUB$1, maxLines: LABEL_LINES }).map((part) => ({ text: part, ink: "mid" }));
+  const meta = spec.meta === "" ? [] : [{ text: fit$3(spec.meta, room, SUB$1), ink: "lo" }];
+  return { inline: isRestInline && spec.rest !== "" ? `${joiner}${spec.rest}` : "", sub: [...rest, ...meta] };
+}
+function headSvg$1(frame, spec) {
+  const room = frame.width;
+  const lines = headLines(room, spec);
+  const lead = fit$3(spec.lead, room, LEAD);
+  const subs = lines.sub.map((part, index) => text$1({ ...SUB$1, x: 0, y: HEAD_LEAD_Y + SUB_LINE_H * (index + 1), text: part.text, ink: part.ink }));
+  const body = runs$1({ x: 0, y: HEAD_LEAD_Y, size: LEAD.size, parts: [{ text: lead, ink: "hi", weight: LEAD.weight }, { text: lines.inline, ink: "mid", weight: 500 }] }) + subs.join("");
+  const height = HEAD_LEAD_Y + SUB_LINE_H * lines.sub.length + HEAD_PAD_BOTTOM;
+  const meta = spec.meta === "" ? "" : ` · ${spec.meta}`;
+  const rest = spec.rest === "" ? "" : `${spec.joiner ?? " "}${spec.rest}`;
+  return drawing(frame, { height, body, alt: `${spec.label}: ${spec.lead}${rest}${meta}` });
+}
+const DOT_X$1 = 8;
+const DOT_Y = 15;
+const RAIL_W = 16;
+const RAIL_H = 400;
+const CHIP = 16;
+const CHIP_GAP = 4;
+function dotOf$1(spec) {
+  const { meta } = spec;
+  if (meta.isSafety === true)
+    return rect$1({ x: DOT_X$1 - 3.5, y: DOT_Y - 3.5, w: 7, h: 7, rx: 1.5, fill: "card", stroke: "lo" });
+  if (meta.isUndone === true)
+    return `<circle cx="${DOT_X$1}" cy="${DOT_Y}" r="4" stroke-dasharray="2 1.6" style="fill:var(--card);stroke:var(--lo)"/>`;
+  if (spec.isNewest)
+    return `<circle cx="${DOT_X$1}" cy="${DOT_Y}" r="4" style="fill:var(--kiln)"/>`;
+  return `<circle cx="${DOT_X$1}" cy="${DOT_Y}" r="4" style="fill:var(--strong)"/>`;
+}
+const DOT_CLEAR = 6;
+function railOf(spec) {
+  const above = spec.isFirst ? "" : line$1({ x1: DOT_X$1, y1: 0, x2: DOT_X$1, y2: DOT_Y - DOT_CLEAR, ink: "line" });
+  const below = spec.isLast ? "" : line$1({ x1: DOT_X$1, y1: DOT_Y + DOT_CLEAR, x2: DOT_X$1, y2: RAIL_H, ink: "line" });
+  return above + below;
+}
+const filesText$1 = (meta) => meta.files === undefined || meta.files === 0 ? "" : words$4().files(meta.files);
+function railSvg(frame, spec) {
+  return drawing({ ...frame, width: RAIL_W }, { height: RAIL_H, body: railOf(spec) + dotOf$1(spec), alt: spec.meta.isUndone === true ? words$4().undone : "" });
+}
+function chipsSvg(frame, meta) {
+  const tools = meta.tools ?? [];
+  if (tools.length === 0)
+    return null;
+  const width = tools.length * (CHIP + CHIP_GAP) - CHIP_GAP;
+  return drawing({ ...frame, width }, { height: CHIP, body: tools.map((glyph, index) => monogram({ x: index * (CHIP + CHIP_GAP), y: 0, glyph })).join(""), alt: words$4().tools(tools) });
+}
+const META$1 = { size: 11, isMono: true };
+const STAT_LINE_Y = 17;
+const STAT_NOTE_Y = 37;
+const STAT_BAR_W = 60;
+const STAT_GAP = 12;
+const FILE_X = 34;
+const FILE_ROW_H = 24;
+const FILE_ROW_TALL = 38;
+const FILE_NAME = { size: 12.5 };
+const FILE_DIR = { size: 11 };
+const TAG = { size: 11 };
+const countsOf$1 = (file) => `+${file.added} −${file.removed}`;
+const rightOfFile = (file) => measure$4(countsOf$1(file), META$1) + (file.isRemoved ? measure$4(words$4().willDelete, TAG) + STAT_GAP : 0);
+const fileFits = (frame, file) => FILE_X + measure$4(file.path, FILE_NAME) + STAT_GAP + rightOfFile(file) <= frame.width;
+function fileRow(frame, file, at) {
+  const countsW = measure$4(countsOf$1(file), META$1);
+  const room = frame.width - FILE_X - STAT_GAP - rightOfFile(file);
+  const cut = file.path.lastIndexOf("/");
+  const name = at.isTall && cut >= 0 ? file.path.slice(cut + 1) : file.path;
+  const folder = at.isTall && cut >= 0 ? file.path.slice(0, cut + 1) : "";
+  const tag = file.isRemoved ? text$1({ ...TAG, x: frame.width - countsW - STAT_GAP, y: at.y + 15, text: words$4().willDelete, ink: "flare", anchor: "end" }) : "";
+  const under = folder === "" ? "" : text$1({ ...FILE_DIR, x: FILE_X, y: at.y + 30, text: fitStart$1(folder, frame.width - FILE_X, FILE_DIR), ink: "lo" });
+  return fileBadge$1({ x: 0, y: at.y + 3, path: file.path }) + text$1({ ...FILE_NAME, x: FILE_X, y: at.y + 15, text: fitStart$1(name, room, FILE_NAME), ink: "hi" }) + under + tag + runs$1({ x: frame.width - countsW, y: at.y + 15, size: META$1.size, parts: [{ text: `+${file.added}`, ink: countInk(file.added, "moss"), isMono: true }, { text: ` −${file.removed}`, ink: countInk(file.removed, "flare"), isMono: true }] });
+}
+const countInk = (count, ink) => count === 0 ? "lo" : ink;
+const MORE_H = 22;
+function moreOf(pending, y) {
+  const more = pending.restore + pending.remove - pending.files.length;
+  if (more <= 0)
+    return { svg: "", height: 0, text: "" };
+  const said = words$4().moreFiles(more);
+  return { svg: text$1({ size: 11.5, x: FILE_X, y: y + 15, text: said, ink: "lo" }), height: MORE_H, text: said };
+}
+function diffstatSvg(frame, pending) {
+  const total = pending.added + pending.removed;
+  const sumFont = { size: 13, isMono: true };
+  const summary = runs$1({ x: 0, y: STAT_LINE_Y, size: sumFont.size, parts: [{ text: `+${pending.added}`, ink: "moss", weight: 650, isMono: true }, { text: ` −${pending.removed}`, ink: "flare", weight: 650, isMono: true }] });
+  const sumW = measure$4(`+${pending.added} −${pending.removed}`, sumFont) + STAT_GAP;
+  const blocks = bar$2({ x: sumW, y: STAT_LINE_Y - 8, width: STAT_BAR_W, height: 6, total: Math.max(1, total), parts: [{ value: pending.added, ink: "moss" }, { value: pending.removed, ink: "flare" }] });
+  const parts = [words$4().toRestore(pending.restore), pending.remove > 0 ? words$4().toDelete(pending.remove) : ""].filter((part) => part !== "").join(" · ");
+  const noteX = sumW + STAT_BAR_W + STAT_GAP;
+  const isNoteBeside = noteX + measure$4(parts, { size: 11.5 }) <= frame.width;
+  const note = text$1({ size: 11.5, x: isNoteBeside ? noteX : 0, y: isNoteBeside ? STAT_LINE_Y : STAT_NOTE_Y, text: parts, ink: "lo" });
+  const statH = (isNoteBeside ? STAT_LINE_Y : STAT_NOTE_Y) + 13;
+  const isTall = pending.files.some((file) => !fileFits(frame, file));
+  const rowH = isTall ? FILE_ROW_TALL : FILE_ROW_H;
+  const files = pending.files.map((file, index) => fileRow(frame, file, { y: statH + index * rowH, isTall }));
+  const more = moreOf(pending, statH + pending.files.length * rowH);
+  const height = statH + pending.files.length * rowH + more.height;
+  const listed = [...pending.files.map((file) => file.path), ...more.text === "" ? [] : [more.text]].join(", ");
+  return drawing(frame, { height, body: summary + blocks + note + files.join("") + more.svg, alt: `+${pending.added} −${pending.removed} ${words$4().lines}, ${parts}: ${listed}` });
+}
+
+const summaryText$1 = (pending) => words$4().summary(pending.restore, pending.remove);
+function confirmText(ui, pending, opts) {
+  const { Box, Text, Button } = ui;
+  const more = pending.restore + pending.remove - pending.files.length;
+  const said = words$4();
+  const confirm = confirmOf();
+  return h(Box, {
+    flexDirection: "column",
+    borderStyle: "single",
+    borderColor: "warning",
+    paddingX: 1
+  }, h(Text, {
+    color: "warning",
+    bold: true,
+    wrap: "truncate"
+  }, `${questionOf(pending)} ${changedText(pending)}`), h(Box, {
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Text, {
+    color: "success"
+  }, `+${pending.added}`), h(Text, {
+    color: "error"
+  }, `−${pending.removed}`), h(Text, null, summaryText$1(pending))), pending.files.map((file, index) => h(Text, {
+    key: `cp-path-${index}`,
+    dimColor: true,
+    wrap: "truncate-start"
+  }, `› ${file.path}${file.isRemoved ? ` (${said.willDelete})` : ""}`)), more > 0 && h(Text, {
+    dimColor: true
+  }, said.more(more)), notesOf(pending).map((note, index) => h(Text, {
+    key: `cp-note-${index}`,
+    dimColor: true,
+    wrap: "wrap"
+  }, note)), h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    marginTop: 1
+  }, h(Button, {
+    key: "cp-confirm",
+    variant: "secondary",
+    hotkey: confirm.hotkey,
+    label: confirm.label,
+    onPress: opts.actions.onConfirm
+  }), h(Button, {
+    key: "cp-cancel",
+    variant: "secondary",
+    hotkey: said.cancel.hotkey,
+    label: said.cancel.label,
+    autoFocus: true,
+    onPress: opts.actions.onCancel
+  })));
+}
+function glyphOf$2(meta) {
+  if (meta.isSafety === true)
+    return "◆";
+  return meta.isUndone === true ? "○" : "●";
+}
+function rowText$1(ui, view, spec) {
+  const { Box, Text, Button } = ui;
+  const entry = view.entries[spec.index];
+  if (entry === undefined)
+    return null;
+  const meta = spec.opts.meta[entry.ref] ?? {};
+  const named = rowWords(entry, spec.opts.meta);
+  const isUndone = meta.isUndone === true;
+  const glyph = glyphOf$2(meta);
+  const facts = [ago$1(spec.opts.now - entry.at), meta.files ? words$4().files(meta.files) : "", (meta.tools ?? []).join(" ")].filter((part) => part !== "");
+  return h(Box, {
+    key: `cp-row-${entry.ref}`,
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Text, {
+    ...spec.index === 0 && !isUndone ? { color: "claude" } : { dimColor: true }
+  }, glyph), h(Box, {
+    flexDirection: "column",
+    flexGrow: 1
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Text, {
+    bold: !isUndone,
+    dimColor: isUndone,
+    strikethrough: isUndone,
+    wrap: "truncate"
+  }, named.lead), h(Text, {
+    dimColor: true
+  }, facts.join(" · "))), named.kind === null ? null : h(Text, {
+    wrap: "truncate",
+    dimColor: true,
+    strikethrough: isUndone
+  }, named.kind)), h(Button, {
+    key: `cp-undo-${entry.ref}`,
+    variant: "secondary",
+    dimColor: view.isBusy,
+    label: words$4().undo,
+    onPress: () => spec.opts.actions.onUndo(entry)
+  }));
+}
+function textPane$1(ui, view, opts) {
+  const { Box, Text } = ui;
+  return h(Box, {
+    flexDirection: "column"
+  }, h(Box, {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    columnGap: 1
+  }, h(Text, {
+    bold: true
+  }, words$4().title), h(Text, {
+    dimColor: true
+  }, headerMeta(view, opts.now))), h(Text, null, " "), statusRow(ui, view, opts.actions), view.pending !== null && confirmText(ui, view.pending, opts), view.pending === null && view.entries.length === 0 && h(Text, {
+    dimColor: true
+  }, emptyText()), view.pending === null && view.entries.map((_, index) => rowText$1(ui, view, { index, opts })));
+}
+
+const RAIL_COLS = 2;
+const LABEL_MAX = 60;
+const WIDTH$2 = { min: 240, max: 860 };
+const CARD_RESERVE = 6;
+const ago$1 = (ms) => words$4().ago(ms);
+function clip$1(text, max = LABEL_MAX) {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+const changedText = (pending) => words$4().changed(pending.restore + pending.remove);
+const confirmOf = () => words$4().confirm;
+function notesOf(pending) {
+  const said = words$4();
+  return [pending.commits > 0 ? said.commitsKept(pending.commits) : "", pending.isIndexMoved ? said.indexBack : "", said.ignoredKept].filter((note) => note !== "");
+}
+const emptyText = () => `${words$4().emptyLead} · ${words$4().emptyRest}`;
+const targetOf = (turn, label, max = LABEL_MAX) => turn === null || turn === undefined ? `"${clip$1(label, max)}"` : words$4().turn(turn);
+const QUESTION_LABEL_MAX = 40;
+const questionOf = (pending) => words$4().question(targetOf(pending.turn, pending.entry.label, QUESTION_LABEL_MAX));
+function titleOf(entry, meta) {
+  const own = meta[entry.ref] ?? {};
+  const prefix = SAFETY_PREFIXES.find((start) => entry.label.startsWith(start));
+  if (own.isSafety === true || prefix !== undefined)
+    return { title: words$4().beforeUndo, label: entry.label.slice((prefix ?? words$4().safetyPrefix).length) };
+  return { title: own.turn === undefined ? words$4().saved : words$4().turn(own.turn), label: entry.label };
+}
+function rowWords(entry, meta) {
+  const { title, label } = titleOf(entry, meta);
+  const isBare = label.trim() === "";
+  if (isBare || title === words$4().beforeUndo)
+    return { lead: title, kind: isBare ? null : label };
+  return { lead: label, kind: title };
+}
+const headerMeta = (view, now) => view.entries[0] === undefined ? "" : words$4().headerMeta(view.entries.length, ago$1(now - view.entries[0].at));
+const motion$3 = paneMotion();
+function picture$1(ui, drawing, key, opts) {
+  const { Svg } = ui;
+  return h(Svg, {
+    key,
+    ...motion$3.pic(key, drawing, opts)
+  });
+}
+function confirmCard(ui, pending, opts) {
+  const { Box, Button } = ui;
+  const frame = { width: svgWidth$1(opts.look.columns, { ...WIDTH$2, reserve: CARD_RESERVE }), mode: opts.look.theme.mode };
+  const said = words$4();
+  const head = headSvg$1(frame, { label: said.undo, meta: said.undoMeta, lead: questionOf(pending), rest: changedText(pending) });
+  const confirm = confirmOf();
+  return h(Box, {
+    flexDirection: "column",
+    borderStyle: "single",
+    borderColor: boxColor("amber"),
+    paddingX: 2,
+    paddingY: 1,
+    rowGap: 1
+  }, picture$1(ui, head, "cp-card-head"), picture$1(ui, diffstatSvg(frame, pending), "cp-card-stat"), notesOf(pending).map((note, index) => h(ui.Text, {
+    key: `cp-note-${index}`,
+    dimColor: true,
+    wrap: "wrap"
+  }, note)), h(Box, {
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Button, {
+    key: "cp-confirm",
+    variant: "secondary",
+    hotkey: confirm.hotkey,
+    label: confirm.label,
+    onPress: opts.actions.onConfirm
+  }), h(Button, {
+    key: "cp-cancel",
+    variant: "secondary",
+    hotkey: said.cancel.hotkey,
+    label: said.cancel.label,
+    autoFocus: true,
+    onPress: opts.actions.onCancel
+  })));
+}
+function railMark(ui, spec, at) {
+  const { Box, Svg } = ui;
+  const rail = railSvg({ width: RAIL_W, mode: at.mode }, spec);
+  return h(Box, {
+    key: "mark",
+    width: RAIL_COLS
+  }, h(Box, {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: RAIL_COLS,
+    overflow: "hidden"
+  }, h(Svg, {
+    key: "rail",
+    ...motion$3.pic(`cp-rail-${at.ref}`, { ...rail, height: RAIL_H }, { shows: spec })
+  })));
+}
+function factsLine(ui, entry, opts) {
+  const { Box, Text } = ui;
+  const meta = opts.meta[entry.ref] ?? {};
+  const chips = chipsSvg({ width: 0, mode: opts.look.theme.mode }, meta);
+  const files = filesText$1(meta);
+  if (chips === null && files === "")
+    return null;
+  return h(Box, {
+    key: "facts",
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, chips === null ? null : picture$1(ui, chips, `cp-chips-${entry.ref}`), files === "" ? null : h(Text, {
+    dimColor: true,
+    size: "footnote"
+  }, files));
+}
+function checkpointRow(ui, entry, opts) {
+  const space = opts.spec.isLast ? 0 : 1;
+  const { Text } = ui;
+  const { lead, kind } = rowWords(entry, opts.meta);
+  const isUndone = opts.spec.meta.isUndone === true;
+  const struck = isUndone ? { strikethrough: true, dimColor: true } : {};
+  const head = [
+    h(Text, {
+      key: "title",
+      weight: "semibold",
+      ...struck
+    }, lead),
+    h(Text, {
+      key: "when",
+      dimColor: true
+    }, ago$1(opts.now - entry.at)),
+    isUndone ? h(Text, {
+      key: "undone",
+      dimColor: true
+    }, `· ${words$4().undone}`) : null
+  ];
+  const body = [kind === null ? null : h(Text, {
+    key: "label",
+    dimColor: true,
+    ...struck
+  }, kind), factsLine(ui, entry, opts)];
+  return ActionRow(ui, { box: `cp-row-${entry.ref}`, key: `cp-undo-${entry.ref}`, label: words$4().undo, mark: railMark(ui, opts.spec, { ref: entry.ref, mode: opts.look.theme.mode }), head, body, spaceBelow: space, onPress: () => opts.actions.onUndo(entry) });
+}
+function timeline(ui, view, opts) {
+  const { Box } = ui;
+  const last = view.entries.length - 1;
+  return h(Box, {
+    flexDirection: "column"
+  }, view.entries.map((entry, index) => {
+    const spec = { meta: opts.meta[entry.ref] ?? {}, isNewest: index === 0, isFirst: index === 0, isLast: index === last };
+    return checkpointRow(ui, entry, { ...opts, spec });
+  }));
+}
+const STATUS_LOOK = {
+  busy: { color: "claude" },
+  success: { color: "success" },
+  error: { color: "error" },
+  info: { dimColor: true }
+};
+function statusRow(ui, view, actions) {
+  const { Box, Text, Button } = ui;
+  const status = view.status;
+  if (status === null)
+    return null;
+  const look = STATUS_LOOK[status.tone];
+  const glyph = { busy: "◐", success: "✓", error: "✕", info: "›" }[status.tone];
+  const redo = status.redo;
+  return h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Text, {
+    ...look
+  }, glyph), h(Text, null, status.text), redo !== undefined && h(Button, {
+    key: "cp-redo",
+    plain: true,
+    hotkey: "y",
+    label: words$4().redo,
+    onPress: () => actions.onUndo(redo)
+  }));
+}
+function paneTree$2(ui, view, opts) {
+  const { Box } = ui;
+  if (!opts.look.isRich)
+    return textPane$1(ui, view, opts);
+  const frame = { width: svgWidth$1(opts.look.columns, WIDTH$2), mode: opts.look.theme.mode };
+  const count = view.entries.length;
+  const said = words$4();
+  const turns = view.entries.filter((entry) => titleOf(entry, opts.meta).title !== said.beforeUndo).length;
+  const lead = count === 0 ? { lead: said.emptyLead, rest: said.emptyRest, joiner: " · " } : { lead: said.turnsSaved(turns), rest: "" };
+  const newest = view.entries[0];
+  const meta = newest !== undefined && turns === count ? said.newest(ago$1(opts.now - newest.at)) : headerMeta(view, opts.now);
+  const head = headSvg$1(frame, { label: said.title, meta, ...lead });
+  return h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, picture$1(ui, head, "cp-head", { shows: { lead, turns, count, frame } }), statusRow(ui, view, opts.actions), view.pending !== null && confirmCard(ui, view.pending, opts), view.pending === null && count > 0 && timeline(ui, view, opts));
+}
+
+const CP_VIEW = { plugin: "checkpoint", key: "view" };
+const CP_META = { plugin: "checkpoint", key: "meta" };
+const CP_THEME = { plugin: "checkpoint", key: "theme" };
+const EMPTY_VIEW = { entries: [], status: null, isBusy: false, pending: null };
+async function checkpointsPage($, ui, site, act) {
+  setLang$3(lang$1());
+  const view = (await $.state.get(CP_VIEW)).value ?? EMPTY_VIEW;
+  const meta = (await $.state.get(CP_META)).value ?? {};
+  const theme = (await $.state.get(CP_THEME)).value ?? AUTO$1;
+  const actions = {
+    onUndo: (entry) => act("undo", entry.ref),
+    onConfirm: () => act("confirm"),
+    onCancel: () => act("cancel")
+  };
+  const look = { theme, columns: site.columns, isRich: site.surface !== "terminal" };
+  return paneTree$2(ui, view, { now: await $.clock.now(), meta, look, actions });
+}
+
+const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+function mix(a, b, t) {
+  const from = channels(a);
+  const to = channels(b);
+  return `#${from.map((v, i) => Math.round(v + ((to[i] ?? v) - v) * t).toString(16).padStart(2, "0")).join("")}`;
+}
+const DARK_LO = "#8E8A80";
+const LIGHT_LO = "#77726A";
+const DARK$3 = {
+  sheet: "#191917",
+  card: "#1F1F1C",
+  inset: "#171715",
+  line: "#2E2E2A",
+  lineStrong: "#45443F",
+  track: "#34332F",
+  hi: "#F0EEE8",
+  mid: "#C2BEB4",
+  lo: DARK_LO,
+  roles: {
+    read: { fg: "#7FB6E8", tint: "#1E2B37", line: "#2F4A63" },
+    edit: { fg: "#E58A5F", tint: "#38251D", line: "#6A3E2D" },
+    run: { fg: "#B19CF3", tint: "#29243D", line: "#4A3F75" },
+    ok: { fg: "#6FC593", tint: "#1B2F25", line: "#2F5A42" },
+    warn: { fg: "#E9B949", tint: "#332D19", line: "#66552A" },
+    danger: { fg: "#F2727F", tint: "#3B2023", line: "#74343C" },
+    plan: { fg: "#E07BC0", tint: "#351F2E", line: "#6B3A5C" },
+    note: { fg: mix("#B19CF3", DARK_LO, 0.4), tint: "#25222F", line: "#3B3650" },
+    neutral: { fg: DARK_LO, tint: "#2A2A27", line: "#3A3935" }
+  }
+};
+const LIGHT$3 = {
+  sheet: "#F4F2EC",
+  card: "#FFFFFF",
+  inset: "#F6F4EF",
+  line: "#E4E0D6",
+  lineStrong: "#CFC9BC",
+  track: "#ECE8DF",
+  hi: "#1C1B19",
+  mid: "#4F4B44",
+  lo: LIGHT_LO,
+  roles: {
+    read: { fg: "#2464A0", tint: "#E7F0F9", line: "#B9D3EC" },
+    edit: { fg: "#A94A26", tint: "#FBEDE6", line: "#EFC6B4" },
+    run: { fg: "#6243C4", tint: "#F0ECFC", line: "#CFC3F3" },
+    ok: { fg: "#1F6E43", tint: "#E4F4EA", line: "#B5DEC4" },
+    warn: { fg: "#8A6000", tint: "#FBF2D9", line: "#EBD48F" },
+    danger: { fg: "#C0263A", tint: "#FCE8EA", line: "#F1B9C0" },
+    plan: { fg: "#A8337F", tint: "#FBE9F4", line: "#EDBFDC" },
+    note: { fg: mix("#6243C4", LIGHT_LO, 0.35), tint: "#F2EFFA", line: "#D9D2EE" },
+    neutral: { fg: LIGHT_LO, tint: "#EFECE5", line: "#DCD7CC" }
+  }
+};
+const paletteOf$2 = (isLight) => isLight ? LIGHT$3 : DARK$3;
+const TONE_ROLE = {
+  purple: "read",
+  blue: "read",
+  cyan: "read",
+  orange: "edit",
+  green: "ok",
+  teal: "ok",
+  iris: "run",
+  red: "danger"
+};
+const roleOfTone = (tone) => TONE_ROLE[tone ?? ""] ?? "edit";
+const SHIMMER_STEPS = [0, 0.3, 0.58, 0.85];
+const LIGHT_STEPS = [0, 0.22, 0.4, 0.55];
+const DIM_MIX = 0.55;
+function shimmerTones(p, isLight) {
+  const steps = isLight ? LIGHT_STEPS : SHIMMER_STEPS;
+  const out = {};
+  for (const [tone, role] of Object.entries(TONE_ROLE)) {
+    const fg = p.roles[role].fg;
+    const bright = steps.map((s) => mix(fg, "#FFFFFF", s));
+    out[tone] = { bright, dim: bright.map((c) => mix(c, p.lo, DIM_MIX)) };
+  }
+  return out;
+}
+
+const FONT$2 = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif`;
+const MONO$2 = `ui-monospace, 'SF Mono', Menlo, monospace`;
+const BOLD_WIDTH = 1.07;
+const escape$1 = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+function measure$3(text, size, isBold = false) {
+  const plain = [...text].reduce((sum, ch) => {
+    if ("iljtfıI.,:;|!'` ".includes(ch))
+      return sum + size * 0.3;
+    if ("mwMW@%".includes(ch))
+      return sum + size * 0.84;
+    return sum + (ch >= "A" && ch <= "Z" ? size * 0.65 : size * 0.55);
+  }, 0);
+  return isBold ? plain * BOLD_WIDTH : plain;
+}
+function fitMiddle(text, width, font) {
+  const { size, isBold = false } = font;
+  if (measure$3(text, size, isBold) <= width)
+    return text;
+  const chars = [...text];
+  let keep = chars.length - 1;
+  while (keep > 2) {
+    const head = Math.ceil(keep / 2);
+    const cut = `${chars.slice(0, head).join("")}…${chars.slice(chars.length - (keep - head)).join("")}`;
+    if (measure$3(cut, size, isBold) <= width)
+      return cut;
+    keep -= 1;
+  }
+  return `${chars[0] ?? ""}…`;
+}
+const ROLE_NAMES$1 = Object.keys(DARK$3.roles);
+function rules$1(p) {
+  const base = `.hi{fill:${p.hi}}.mid{fill:${p.mid}}.lo{fill:${p.lo}}.card{fill:${p.card};stroke:${p.line}}.track{fill:${p.track}}.s-mid{stroke:${p.mid}}`;
+  const roles = ROLE_NAMES$1.map((r) => {
+    const c = p.roles[r];
+    return `.f-${r}{fill:${c.fg}}.t-${r}{fill:${c.tint}}.l-${r}{stroke:${c.line}}.s-${r}{stroke:${c.fg}}`;
+  });
+  return base + roles.join("");
+}
+function style(look) {
+  const fonts = `text{font-family:${FONT$2}}.num{font-family:${MONO$2};font-variant-numeric:tabular-nums}`;
+  const breathe = ".breathe{animation:breathe 1.8s ease-in-out infinite}@keyframes breathe{50%{opacity:.35}}";
+  const motion = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+  const scheme = look.isAuto ? `@media (prefers-color-scheme: light){${rules$1(LIGHT$3)}}@media (prefers-color-scheme: dark){${rules$1(DARK$3)}}` : "";
+  return `<style>${fonts}${breathe}${rules$1(paletteOf$2(look.isLight))}${scheme}${motion}</style>`;
+}
+const svgDoc$3 = ({ width, height }, look, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${style(look)}${body}</svg>`;
+const ICONS$1 = {
+  eye: '<path d="M2.5 12c2.2-4.3 5.4-6.5 9.5-6.5s7.3 2.2 9.5 6.5c-2.2 4.3-5.4 6.5-9.5 6.5S4.7 16.3 2.5 12z"/><circle cx="12" cy="12" r="3.2"/>',
+  pencil: '<path d="M15.2 4.8l4 4L8.6 19.4 3.8 20.2l.8-4.8z"/><path d="M13 7l4 4"/>',
+  check: '<path d="M4.5 12.8l4.6 4.4L19.5 6.8"/>',
+  sparkle: '<path d="M12 3.5c.7 4.6 3 6.9 7.5 7.5-4.5.6-6.8 2.9-7.5 7.5-.7-4.6-3-6.9-7.5-7.5 4.5-.6 6.8-2.9 7.5-7.5z"/>',
+  branch: '<circle cx="6.5" cy="5.5" r="2.2"/><circle cx="6.5" cy="18.5" r="2.2"/><circle cx="17.5" cy="7.5" r="2.2"/><path d="M6.5 7.7v8.6M17.5 9.7c0 4.6-5.2 4.2-9.6 7.2"/>'
+};
+function icon$1(name, { x, y, size }) {
+  const scale = size / 24;
+  return `<g transform="translate(${x} ${y}) scale(${scale})" fill="none" class="s-mid" stroke-width="${1.5 / scale}" stroke-linecap="round" stroke-linejoin="round">${ICONS$1[name]}</g>`;
+}
+const groupLabel$1 = (text, { x, y, anchor = "start" }) => `<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="12" font-weight="600" class="lo">${escape$1(text)}</text>`;
+
+let current$2 = "en";
+const langOf$2 = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
+function setLang$2(value) {
+  current$2 = langOf$2(value);
+  return current$2;
+}
+const pick$2 = (table) => table[current$2];
+
+const count$1 = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const files = (n) => count$1(n, "file", "files");
+const EN$4 = {
+  title: "Files",
+  command: "Opens the file tree; add a folder to show it instead (empty: the current folder)",
+  needsFullscreen: "The file tree opens in a side panel, which needs the full-screen layout. Run /tui fullscreen, then /filetree.",
+  needsColumns: (min) => `The file tree opens in a side panel, which needs a terminal window at least ${min} characters wide. Widen the window, then run /filetree.`,
+  opened: (path, isFollowing) => `File tree: ${path}${isFollowing ? " (following the working folder)" : ""}.`,
+  cutShort: (kind) => `${kind} cut short`,
+  copied: (text) => `Copied: ${text}`,
+  notCopied: "Could not copy the path",
+  notOpened: (path, app) => `Could not open ${path} (${app})`,
+  exitCode: (code) => `error code ${code}`,
+  notListed: (dir, why) => `Could not list ${dir}: ${why}`,
+  now: "Now",
+  done: "Done",
+  liveOne: { read: ["Claude is reading ", ""], edit: ["Claude is editing ", ""], commit: ["Claude saved ", " in a new version"] },
+  liveMany: { read: (n) => `Claude is reading ${files(n)}`, edit: (n) => `Claude is editing ${files(n)}`, commit: (n) => `Claude saved ${files(n)} in a new version` },
+  inDir: (dir) => `in ${dir}`,
+  inRoot: "in the main project folder",
+  openedFiles: (n) => `opened ${files(n)}`,
+  editedFiles: (n) => `edited ${files(n)}`,
+  noTouchYet: "no files touched yet",
+  onBranch: (branch) => `on ${branch}`,
+  toBranch: (branch) => `to ${branch}`,
+  committedN: (n) => `Claude saved ${files(n)} in a new version`,
+  editedN: (n) => `Claude edited ${files(n)}`,
+  readN: (n) => `Claude read ${files(n)}`,
+  untouched: "Claude didn't touch any files",
+  untouchedSub: "No files read or edited last turn.",
+  committing: "Claude is saving a new version",
+  thinking: "Claude is thinking",
+  waiting: "Claude is waiting",
+  waitingSub: "No files touched this session yet",
+  pillLive: { read: "Reading", edit: "Editing", commit: "Saved" },
+  pillDone: { read: "Opened", edit: "Edited", commit: "Saved" },
+  rowLive: { read: "reading", edit: "editing" },
+  rowCommitted: "saved",
+  rowStaged: "picked to save",
+  emptyFolder: "empty folder",
+  changes: (n) => count$1(n, "change", "changes"),
+  cleanNoChanges: "all saved, no changes",
+  notSent: (n, upstream) => `${count$1(n, "saved version", "saved versions")} not sent to the shared copy (${upstream}) yet`,
+  notHere: (n) => `${count$1(n, "new saved version", "new saved versions")} in the shared copy, not brought in yet`,
+  clean: "all saved",
+  touchedTitle: (n) => `Touched by Claude · ${files(n)}`,
+  noTouchThisTurn: "No files touched this turn yet.",
+  moreFiles: (n) => `+${n} more ${n === 1 ? "file" : "files"}`,
+  noneYet: "none yet",
+  legend: { read: "read", edit: "edited", warn: "not saved yet" },
+  allFiles: "All files",
+  noRepo: "no version history (git) here · changes show once there is one",
+  find: "Find a file",
+  findGo: "Go",
+  findOpen: "Open",
+  clear: "Clear",
+  selected: "selected: ",
+  tools: {
+    refresh: "Refresh",
+    collapse: "Collapse",
+    sizes: "Sizes",
+    up: "Parent folder",
+    cwd: "Back to project",
+    hidden: "Hidden files",
+    unselect: "Clear selection",
+    more: "More"
+  },
+  whileFocused: "With the tree focused:",
+  shortcuts: ["refresh", "collapse", "size/date", "hidden", "parent folder", "project", "clear selection"],
+  months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  day: (day, month) => `${month} ${day}`,
+  dayOfYear: (dayText, year) => `${dayText}, ${year}`,
+  decimal: ".",
+  thousands: ",",
+  tokUnit: "tokens",
+  costTurn: ["", " tokens read this turn"],
+  costNone: "No reads counted this turn",
+  costSession: (n) => `session ${n}`,
+  hubLive: (touched, edited) => edited > 0 ? `${edited} changed this turn` : `${files(touched)} read this turn`,
+  hubEditedLast: (n) => `${files(n)} edited last turn`,
+  hubNoRepo: "no file changed yet",
+  hubUncommitted: (n) => `${count$1(n, "unsaved change", "unsaved changes")}`,
+  hubCommit: "latest changes saved",
+  hubClean: "all saved"
+};
+const TR$4 = {
+  title: "Dosyalar",
+  command: "Dosya ağacını açar; başka bir klasör göstermek için onu yaz (boşsa şu anki klasör)",
+  needsFullscreen: "Dosya ağacı yan panelde açılır; bunun için tam ekran düzen gerekir. Önce /tui fullscreen, sonra /filetree çalıştır.",
+  needsColumns: (min) => `Dosya ağacı yan panelde açılır; terminal penceresi en az ${min} karakter genişliğinde olmalı. Pencereyi genişletip /filetree çalıştır.`,
+  opened: (path, isFollowing) => `Dosya ağacı: ${path}${isFollowing ? " (çalışma klasörünü izliyor)" : ""}.`,
+  cutShort: (kind) => `${kind} yarıda kaldı`,
+  copied: (text) => `Kopyalandı: ${text}`,
+  notCopied: "Yol kopyalanamadı",
+  notOpened: (path, app) => `${path} açılamadı (${app})`,
+  exitCode: (code) => `hata kodu ${code}`,
+  notListed: (dir, why) => `${dir} listelenemedi: ${why}`,
+  now: "Şu an",
+  done: "Bitti",
+  liveOne: { read: ["Claude ", " dosyasını okuyor"], edit: ["Claude ", " dosyasını düzenliyor"], commit: ["Claude ", " dosyasını yeni sürüm olarak kaydetti"] },
+  liveMany: { read: (n) => `Claude ${n} dosyayı okuyor`, edit: (n) => `Claude ${n} dosyayı düzenliyor`, commit: (n) => `Claude ${n} dosyayı yeni sürüm olarak kaydetti` },
+  inDir: (dir) => `${dir} klasöründe`,
+  inRoot: "proje ana klasöründe",
+  openedFiles: (n) => `${n} dosya açtı`,
+  editedFiles: (n) => `${n} dosya düzenledi`,
+  noTouchYet: "henüz dosyaya dokunmadı",
+  onBranch: (branch) => `${branch} çalışma dalında`,
+  toBranch: (branch) => `${branch} çalışma dalına`,
+  committedN: (n) => `Claude ${n} dosyayı yeni sürüm olarak kaydetti`,
+  editedN: (n) => `Claude ${n} dosyayı düzenledi`,
+  readN: (n) => `Claude ${n} dosyayı okudu`,
+  untouched: "Claude dosyalara dokunmadı",
+  untouchedSub: "Son turda dosya okumadı, düzenlemedi.",
+  committing: "Claude yeni sürüm kaydediyor",
+  thinking: "Claude düşünüyor",
+  waiting: "Claude bekliyor",
+  waitingSub: "Bu oturumda henüz dosyaya dokunmadı",
+  pillLive: { read: "Okunuyor", edit: "Düzenleniyor", commit: "Kaydedildi" },
+  pillDone: { read: "Açıldı", edit: "Düzenlendi", commit: "Kaydedildi" },
+  rowLive: { read: "okunuyor", edit: "düzenleniyor" },
+  rowCommitted: "kaydedildi",
+  rowStaged: "kayda seçildi",
+  emptyFolder: "boş klasör",
+  changes: (n) => `${n} değişiklik`,
+  cleanNoChanges: "hepsi kayıtlı, değişiklik yok",
+  notSent: (n, upstream) => `${n} kayıt henüz ortak kopyaya (${upstream}) gönderilmedi`,
+  notHere: (n) => `ortak kopyada henüz alınmamış ${n} yeni kayıt var`,
+  clean: "hepsi kayıtlı",
+  touchedTitle: (n) => `Claude'un dokundukları · ${n} dosya`,
+  noTouchThisTurn: "Bu turda henüz dosyaya dokunmadı.",
+  moreFiles: (n) => `+${n} dosya daha`,
+  noneYet: "henüz yok",
+  legend: { read: "okudu", edit: "düzenledi", warn: "henüz kaydedilmedi" },
+  allFiles: "Tüm dosyalar",
+  noRepo: "burada sürüm geçmişi (git) yok · olunca değişiklikler görünür",
+  find: "Dosya bul",
+  findGo: "Bul",
+  findOpen: "Aç",
+  clear: "Temizle",
+  selected: "seçili: ",
+  tools: {
+    refresh: "Yenile",
+    collapse: "Daralt",
+    sizes: "Boyutlar",
+    up: "Üst klasör",
+    cwd: "Projeye dön",
+    hidden: "Gizli dosyalar",
+    unselect: "Seçimi kaldır",
+    more: "Daha fazla"
+  },
+  whileFocused: "Ağaç seçiliyken:",
+  shortcuts: ["yenile", "daralt", "boyut/tarih", "gizliler", "üst klasör", "proje", "seçimi kaldır"],
+  months: ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"],
+  day: (day, month) => `${day} ${month}`,
+  dayOfYear: (dayText, year) => `${dayText} ${year}`,
+  decimal: ",",
+  thousands: ".",
+  tokUnit: "token",
+  costTurn: ["Bu turda okunanlar ", " token"],
+  costNone: "Bu turda sayılan okuma yok",
+  costSession: (n) => `oturum ${n}`,
+  hubLive: (touched, edited) => edited > 0 ? `bu turda ${edited} dosya değişti` : `bu turda ${touched} dosya okundu`,
+  hubEditedLast: (n) => `son turda ${n} dosya değişti`,
+  hubNoRepo: "henüz dosya değişmedi",
+  hubUncommitted: (n) => `${n} değişiklik kaydedilmedi`,
+  hubCommit: "son değişiklikler kaydedildi",
+  hubClean: "hepsi kayıtlı"
+};
+const words$3 = () => pick$2({ en: EN$4, tr: TR$4 });
+
+const PAD$4 = 2;
+const GAP$1 = 12;
+const TITLE$2 = 13;
+const SUB = 12;
+const ROW$1 = 13;
+const LINE$1 = 22;
+const TITLE_Y = 15;
+const LINES_TOP = TITLE_Y;
+const ICON_INDENT = 20;
+const ICON$2 = 14;
+const ICON_LIFT = 11.5;
+const DOT_R$1 = 3;
+const MIN_SUB = 56;
+function fitEnd(text, width, font) {
+  const { size, isBold = false } = font;
+  if (measure$3(text, size, isBold) <= width)
+    return text;
+  const chars = [...text];
+  while (chars.length > 1 && measure$3(`${chars.join("")}…`, size, isBold) > width)
+    chars.pop();
+  return `${chars.join("")}…`;
+}
+function spans(parts, width, size) {
+  let used = 0;
+  const out = [];
+  for (const p of parts) {
+    const room = width - used;
+    if (room < size)
+      break;
+    const text = fitEnd(p.text, room, { size, isBold: p.isBold });
+    used += measure$3(text, size, p.isBold);
+    const weight = p.isBold ? ' font-weight="650"' : "";
+    out.push(`<tspan class="${p.cls}${p.isNum ? " num" : ""}"${weight}>${escape$1(text)}</tspan>`);
+    if (text !== p.text)
+      break;
+  }
+  return out.join("");
+}
+function titleRows(hero, width) {
+  const font = { size: TITLE$2, isBold: true };
+  const rows = [];
+  for (const word of `${hero.title.lead}${hero.title.name}${hero.title.tail}`.split(" ").filter(Boolean)) {
+    const last = rows.at(-1);
+    if (last !== undefined && measure$3(`${last} ${word}`, TITLE$2, true) <= width)
+      rows[rows.length - 1] = `${last} ${word}`;
+    else
+      rows.push(measure$3(word, TITLE$2, true) <= width ? word : fitMiddle(word, width, font));
+  }
+  return rows;
+}
+function gitLine(git, y, w) {
+  const said = words$3();
+  const status = git.changed ? [
+    ...git.add ? [{ text: `+${git.add} `, cls: "f-ok", isNum: true }] : [],
+    ...git.del ? [{ text: `−${git.del} `, cls: "f-danger", isNum: true }] : [],
+    ...git.add || git.del ? [{ text: "· ", cls: "lo" }] : [],
+    { text: said.changes(git.changed), cls: "f-warn" }
+  ] : [{ text: said.cleanNoChanges, cls: "mid" }];
+  const statusW = status.reduce((s, p) => s + measure$3(p.text, ROW$1, p.isBold), 0);
+  const nameRoom = w - 2 * PAD$4 - ICON_INDENT - statusW - GAP$1;
+  const name = fitMiddle(git.branch, Math.max(40, nameRoom), { size: ROW$1, isBold: true });
+  const branch = `<text x="${PAD$4 + ICON_INDENT}" y="${y}" font-size="${ROW$1}"><tspan font-weight="560" class="hi">${escape$1(name)}</tspan></text>`;
+  const right = `<text x="${w - PAD$4}" y="${y}" text-anchor="end" font-size="${ROW$1}">${spans(status, statusW + 4, ROW$1)}</text>`;
+  return `${icon$1("branch", { x: PAD$4, y: y - ICON_LIFT, size: ICON$2 })}${branch}${right}`;
+}
+function costLine(cost, y, w) {
+  const said = words$3();
+  const [lead = "", tail = ""] = said.costTurn;
+  const left = cost.turn ? [{ text: lead, cls: "mid" }, { text: cost.turn, cls: "hi", isBold: true, isNum: true }, { text: tail, cls: "mid" }] : [{ text: said.costNone, cls: "lo" }];
+  const leftW = left.reduce((s, p) => s + measure$3(p.text, ROW$1, p.isBold), 0);
+  const room = w - 2 * PAD$4 - ICON_INDENT;
+  const right = cost.session ? said.costSession(cost.session) : "";
+  const rightW = right ? measure$3(right, 12) + GAP$1 : 0;
+  const isRightShown = right !== "" && leftW + rightW <= room;
+  const head = `<text x="${PAD$4 + ICON_INDENT}" y="${y}" font-size="${ROW$1}">${spans(left, room - (isRightShown ? rightW : 0), ROW$1)}</text>`;
+  const tailText = isRightShown ? `<text x="${w - PAD$4}" y="${y}" text-anchor="end" font-size="12" class="lo">${escape$1(right)}</text>` : "";
+  return `${icon$1("eye", { x: PAD$4, y: y - ICON_LIFT, size: ICON$2 })}${head}${tailText}`;
+}
+function legendLine(items, { y, w }) {
+  let x = PAD$4 + ICON_INDENT;
+  return items.map((item) => {
+    if (x + 11 + measure$3(item.label, 12) > w - PAD$4)
+      return "";
+    const dot = `<circle cx="${x + 3}" cy="${y - 4}" r="3" class="f-${item.role}"/>`;
+    const label = `<text x="${x + 11}" y="${y}" font-size="12" class="lo">${escape$1(item.label)}</text>`;
+    x += 11 + measure$3(item.label, 12) + 14;
+    return dot + label;
+  }).join("");
+}
+const leadDot = (hero) => `<circle cx="${PAD$4 + ICON$2 / 2}" cy="${TITLE_Y - 4.5}" r="${DOT_R$1}" class="${hero.isLive === true ? "f-edit breathe" : "lo"}"/>`;
+function nowLine$1(hero, w) {
+  const x = PAD$4 + ICON_INDENT;
+  const width = w - x - PAD$4;
+  const rows = titleRows(hero, width);
+  const head = rows.map((row, i) => `<text x="${x}" y="${TITLE_Y + i * LINE$1}" font-size="${TITLE$2}" font-weight="600" class="hi">${escape$1(row)}</text>`).join("");
+  const lastY = TITLE_Y + (rows.length - 1) * LINE$1;
+  const used = measure$3(rows.at(-1) ?? "", TITLE$2, true) + 8;
+  const room = width - used;
+  const sub = hero.sub.length && room >= MIN_SUB ? `<text x="${x + used}" y="${lastY}" font-size="${SUB}">${spans(hero.sub, room, SUB)}</text>` : "";
+  return { svg: head + sub, lines: rows.length };
+}
+function heroCard(hero, { git, cost, legend }, { look, w }) {
+  const rows = [];
+  const now = nowLine$1(hero, w);
+  let y = LINES_TOP + (now.lines - 1) * LINE$1;
+  if (git)
+    rows.push(gitLine(git, y += LINE$1, w));
+  if (cost)
+    rows.push(costLine(cost, y += LINE$1, w));
+  if (legend.length)
+    rows.push(legendLine(legend, { y: y += LINE$1, w }));
+  const h = y + 8;
+  const [lead = "", tail = ""] = words$3().costTurn;
+  const costAlt = cost?.turn ? ` · ${lead}${cost.turn}${tail}` : "";
+  const alt = `${hero.label}: ${hero.title.lead}${hero.title.name}${hero.title.tail}. ${hero.sub.map((p) => p.text).join("")}${costAlt}`;
+  return { source: svgDoc$3({ width: w, height: h }, look, leadDot(hero) + now.svg + rows.join("")), width: w, height: h, alt };
+}
+const ROW_H$1 = 24;
+const HEAD_H = 22;
+const MAX_ROWS = 6;
+const ROW_BASE = 16;
+function touchedRow(r, y, w) {
+  const wordW = measure$3(r.pill.text, 12);
+  const diff = r.diff ? `${r.diff[0] ? `+${r.diff[0]}` : ""}${r.diff[0] && r.diff[1] ? " " : ""}${r.diff[1] ? `−${r.diff[1]}` : ""}` : "";
+  const diffW = diff ? measure$3(diff, 12) + GAP$1 : 0;
+  const unit = r.cost ? ` ${words$3().tokUnit}` : "";
+  const costW = r.cost ? measure$3(`${r.cost}${unit}`, 12) + GAP$1 : 0;
+  const room = w - 2 * PAD$4 - wordW - diffW - costW - GAP$1;
+  const name = fitMiddle(r.name, Math.max(48, room * 0.7), { size: ROW$1 });
+  const dirRoom = room - measure$3(name, ROW$1) - 8;
+  const dir = r.dir && dirRoom > 24 ? fitMiddle(r.dir, dirRoom, { size: 12 }) : "";
+  const base = y + ROW_BASE;
+  const parts = [
+    `<text x="${PAD$4}" y="${base}" font-size="${ROW$1}"><tspan class="hi">${escape$1(name)}</tspan>${dir ? `<tspan dx="8" font-size="12" class="lo">${escape$1(dir)}</tspan>` : ""}</text>`,
+    `<text x="${w - PAD$4}" y="${base}" text-anchor="end" font-size="12" class="${r.pill.role ? `f-${r.pill.role}` : "lo"}">${escape$1(r.pill.text)}</text>`
+  ];
+  if (diff) {
+    const [add = 0, del = 0] = r.diff ?? [];
+    const plus = add ? `<tspan class="f-ok">+${add}</tspan>` : "";
+    const minus = del ? `<tspan class="f-danger">${add ? " " : ""}−${del}</tspan>` : "";
+    parts.push(`<text x="${w - PAD$4 - wordW - GAP$1}" y="${base}" text-anchor="end" font-size="12" class="num">${plus}${minus}</text>`);
+  }
+  if (r.cost) {
+    const tokens = `<tspan class="num mid">${escape$1(r.cost)}</tspan><tspan class="lo">${escape$1(unit)}</tspan>`;
+    parts.push(`<text x="${w - PAD$4 - wordW - diffW - GAP$1}" y="${base}" text-anchor="end" font-size="12">${tokens}</text>`);
+  }
+  return parts.join("");
+}
+function touchedCard(rows, look, w) {
+  const said = words$3();
+  const title = said.touchedTitle(rows.length);
+  const shown = rows.slice(0, MAX_ROWS);
+  const more = rows.length - shown.length;
+  const body = shown.length ? shown.map((r, i) => touchedRow(r, HEAD_H + i * ROW_H$1, w)).join("") : `<text x="2" y="${HEAD_H + 16}" font-size="${SUB}" class="lo">${escape$1(said.noTouchThisTurn)}</text>`;
+  const listH = shown.length ? HEAD_H + shown.length * ROW_H$1 : HEAD_H + 22;
+  const moreLine = more > 0 ? `<text x="2" y="${listH + 14}" font-size="12" class="lo">${escape$1(said.moreFiles(more))}</text>` : "";
+  const h = listH + (more > 0 ? 20 : 0);
+  const head = groupLabel$1(title, { x: PAD$4, y: 15 });
+  const alt = `${title}: ${rows.map((r) => `${r.name} ${r.pill.text}${r.cost ? ` ${r.cost} ${said.tokUnit}` : ""}`).join(", ") || said.noneYet}`;
+  return { source: svgDoc$3({ width: w, height: h }, look, head + body + moreLine), width: w, height: h, alt };
+}
+function sectionLine({ label, name }, { look, w }) {
+  const h = 22;
+  const fitted = fitMiddle(name, w - 2 * PAD$4, { size: 12, isBold: true });
+  return { source: svgDoc$3({ width: w, height: h }, look, groupLabel$1(fitted, { x: PAD$4, y: 15 })), width: w, height: h, alt: `${label} · ${name}` };
+}
+
+const mem = {
+  isLooked: false,
+  look: { isWindows: false, isRemote: async () => false },
+  quick: { hasRepo: false, changed: 0 },
+  blink: null,
+  themePoll: null,
+  themeMtime: null,
+  generation: 0,
+  lastPress: { key: "", at: 0 },
+  noNerd: false,
+  glyphSetting: "auto",
+  follow: true,
+  followClaude: true,
+  queuedReads: [],
+  showReads: true,
+  showWrites: true,
+  searchIndex: null,
+  activityId: 0,
+  pointer: true,
+  view: { from: 0, max: 0 },
+  lastSync: 0,
+  noDock: false,
+  home: "",
+  dirty: { root: "", files: {} },
+  lastRoot: "",
+  freshPick: "",
+  freshPickAt: 0,
+  sizeDefault: false,
+  sizeEpoch: 0,
+  sizeQueue: [],
+  background: new Map,
+  loops: new Map,
+  rate: { tokens: 0, chars: 0 }
+};
+
+const DEFAULT_THEME = {
+  fg: "",
+  accent: "#5b9bd5",
+  muted: "#808a96",
+  urgent: "#d0605e",
+  selection: "#6b7280",
+  bg: ""
+};
+function emptyTree(root) {
+  return {
+    root,
+    nodes: [],
+    expanded: [],
+    cursor: "",
+    selected: "",
+    query: "",
+    showHidden: true,
+    showSize: false,
+    dirSizes: {},
+    git: {},
+    diff: {},
+    ignored: [],
+    untrackedDirs: [],
+    top: "",
+    prefix: "",
+    branch: null,
+    counts: {},
+    flash: [],
+    flashDim: [],
+    flashOn: false,
+    flashTones: {},
+    scroll: null,
+    showTools: false
+  };
+}
+function dirname(path) {
+  const i = path.lastIndexOf("/");
+  return i <= 0 ? "/" : path.slice(0, i);
+}
+function inside(root, path) {
+  return path === root || path.startsWith(root.endsWith("/") ? root : `${root}/`);
+}
+function underAny(id, set, root) {
+  if (set.size === 0)
+    return false;
+  let cur = id;
+  while (cur.length >= root.length) {
+    if (set.has(cur))
+      return true;
+    const up = dirname(cur);
+    if (up === cur)
+      break;
+    cur = up;
+  }
+  return false;
+}
+function ancestorsOf(id, root) {
+  const out = [];
+  if (!root)
+    return out;
+  for (let dir = dirname(id), prev = id;dir !== prev && dir !== root && inside(root, dir); prev = dir, dir = dirname(dir))
+    out.push(dir);
+  return out;
+}
+function relative(root, path) {
+  return path === root ? "" : path.slice(root.endsWith("/") ? root.length : root.length + 1);
+}
+function visibleRows(t) {
+  const kids = new Map;
+  for (const n of t.nodes) {
+    if (!t.showHidden && n.hidden)
+      continue;
+    const list = kids.get(n.parent);
+    if (list)
+      list.push(n);
+    else
+      kids.set(n.parent, [n]);
+  }
+  const q = t.query.trim().toLowerCase();
+  let keep = null;
+  if (q) {
+    keep = new Set;
+    for (const n of t.nodes) {
+      if (!relative(t.root, n.id).toLowerCase().includes(q))
+        continue;
+      keep.add(n.id);
+      for (const a of ancestorsOf(n.id, t.root))
+        keep.add(a);
+    }
+  }
+  const open = new Set(t.expanded);
+  const rows = [];
+  const walk = (dir, depth) => {
+    for (const n of kids.get(dir) ?? []) {
+      if (keep && !keep.has(n.id))
+        continue;
+      const isOpen = n.kind === "dir" && (keep ? kids.has(n.id) : open.has(n.id));
+      rows.push({ node: n, depth, open: isOpen });
+      if (isOpen)
+        walk(n.id, depth + 1);
+    }
+  };
+  walk(t.root, 0);
+  return rows;
+}
+function stamp$2(ms, now = Date.now()) {
+  if (!ms)
+    return "";
+  const d = new Date(ms);
+  const today = new Date(now);
+  const p = (v) => String(v).padStart(2, "0");
+  if (d.toDateString() === today.toDateString())
+    return `${p(d.getHours())}:${p(d.getMinutes())}`;
+  const w = words$3();
+  const day = w.day(d.getDate(), w.months[d.getMonth()] ?? "");
+  return d.getFullYear() === today.getFullYear() ? day : w.dayOfYear(day, d.getFullYear());
+}
+function formatSize(bytes) {
+  if (bytes < 0)
+    return "?";
+  if (bytes < 1024)
+    return `${bytes} B`;
+  const units = ["K", "M", "G", "T"];
+  let v = bytes / 1024;
+  let i = 0;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i++;
+  }
+  return `${v < 100 ? v.toFixed(1).replace(".", words$3().decimal) : Math.round(v)} ${units[i]}`;
+}
+const unsized = (t, rows) => rows.filter((r) => r.node.kind === "dir" && !(r.node.id in t.dirSizes)).map((r) => r.node.id);
+
+function shortPath(path) {
+  return path;
+}
+
+const relOrShort = (t, id) => id !== t.root && inside(t.root, id) ? id.slice(t.root.endsWith("/") ? t.root.length : t.root.length + 1) : shortPath(id);
+function activityChip(ui, a, look) {
+  const { Box, Text } = ui;
+  const state = { failed: "red", running: "orange", done: a.tone };
+  const color = look.colorOf(state[a.state]);
+  const hash = a.state === "done" && a.kind === "git commit" ? a.detail.split(" ")[0] ?? "" : "";
+  return h(Box, {
+    flexDirection: "row",
+    marginLeft: 2
+  }, h(Text, {
+    color
+  }, (look.unicode ? a.plain : a.nerd) + " "), h(Text, {
+    bold: a.state === "running",
+    color
+  }, a.state === "running" ? `${a.label}…` : a.label), hash && h(Text, {
+    dimColor: true
+  }, ` ${hash}`));
+}
+function footer(ui, s, chip) {
+  const { Box, Text } = ui;
+  if (!s.t.selected && !s.latest)
+    return null;
+  return h(Box, {
+    flexDirection: "row"
+  }, s.t.selected ? h(Box, {
+    flexShrink: 1
+  }, h(Text, {
+    dimColor: true,
+    wrap: "truncate-start"
+  }, words$3().selected, relOrShort(s.t, s.t.selected))) : null, h(Box, {
+    flexGrow: 1
+  }), chip);
+}
+
+const RANK$2 = { exact: 0, share: 1, guess: 2 };
+const NO_COST = { tokens: 0, kind: "exact", reads: 0 };
+function merge(a, b) {
+  if (!a)
+    return b;
+  return { tokens: a.tokens + b.tokens, kind: RANK$2[b.kind] > RANK$2[a.kind] ? b.kind : a.kind, reads: a.reads + b.reads };
+}
+const sumOf = (costs) => costs.reduce((acc, c) => merge(acc, c), NO_COST);
+
+const MARK$2 = { exact: "", share: "≈", guess: "~" };
+const THOUSAND$1 = 1000;
+const DECIMAL_BELOW = 100;
+const grouped = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, words$3().thousands);
+function short$1(n) {
+  if (n < THOUSAND$1)
+    return String(Math.round(n));
+  const k = n / THOUSAND$1;
+  return k < DECIMAL_BELOW ? `${k.toFixed(1).replace(".", words$3().decimal)}k` : `${Math.round(k)}k`;
+}
+const costText$1 = (c, isShort = false) => `${MARK$2[c.kind]}${isShort ? short$1(c.tokens) : grouped(c.tokens)}`;
+function turnCost(turn) {
+  const all = Object.values(turn.costs ?? {});
+  return all.length ? sumOf(all) : null;
+}
+function rowCost(turn, id) {
+  const c = turn.costs?.[id];
+  return c ? `${costText$1(c, true)} ${words$3().tokUnit}` : "";
+}
+
+const ROLE = { read: "read", edit: "edit", commit: "ok" };
+const baseName$1 = (id) => id.slice(id.lastIndexOf("/") + 1);
+function relDir(id, root) {
+  const rel = id.startsWith(`${root}/`) ? id.slice(root.length + 1) : id;
+  const cut = rel.lastIndexOf("/");
+  return cut < 0 ? "" : rel.slice(0, cut);
+}
+const relPath = (id, root) => id.startsWith(`${root}/`) ? id.slice(root.length + 1) : id;
+const where = (id, root) => {
+  const dir = relDir(id, root);
+  return { text: dir ? words$3().inDir(dir) : words$3().inRoot, cls: "mid" };
+};
+function diffParts(diff) {
+  if (!diff || diff[0] === 0 && diff[1] === 0)
+    return [];
+  return [
+    ...diff[0] ? [{ text: ` +${diff[0]}`, cls: "f-ok", isNum: true }] : [],
+    ...diff[1] ? [{ text: ` −${diff[1]}`, cls: "f-danger", isNum: true }] : []
+  ];
+}
+const count = (turn, role) => turn.touches.filter((t) => t.role === role).length;
+function tally(turn) {
+  const w = words$3();
+  const parts = [
+    count(turn, "read") ? w.openedFiles(count(turn, "read")) : "",
+    count(turn, "edit") ? w.editedFiles(count(turn, "edit")) : ""
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : w.noTouchYet;
+}
+function liveHero(input, latest) {
+  const same = input.turn.touches.filter((t) => t.role === latest.role && input.live.has(t.id));
+  const w = words$3();
+  const [lead = "", tail = ""] = w.liveOne[latest.role];
+  const isMany = same.length > 1;
+  const title = isMany ? { lead: w.liveMany[latest.role](same.length), name: "", tail: "" } : { lead, name: baseName$1(latest.id), tail };
+  const sub = latest.role === "commit" ? shaParts(input) : [where(latest.id, input.root)];
+  return { label: w.now, title, sub };
+}
+function shaParts(input) {
+  const sha = input.turn.sha ? [{ text: input.turn.sha, cls: "mid", isNum: true }] : [];
+  const branch = input.branch ? [{ text: `${sha.length ? " · " : ""}${words$3().onBranch(input.branch)}`, cls: "lo" }] : [];
+  return [...sha, ...branch];
+}
+const quiet$1 = (label, lead, sub) => ({
+  label,
+  title: { lead, name: "", tail: "" },
+  sub: [{ text: sub, cls: "mid" }]
+});
+function names(touches) {
+  return touches.map((t) => baseName$1(t.id)).join(", ");
+}
+function doneHero(input) {
+  const { turn, root } = input;
+  const w = words$3();
+  const commits = count(turn, "commit");
+  if (commits || turn.committed) {
+    const n = Math.max(commits, turn.committed);
+    return { label: w.done, title: { lead: w.committedN(n), name: "", tail: "" }, sub: shaParts(input) };
+  }
+  const edits = turn.touches.filter((t) => t.role === "edit");
+  const reads = count(turn, "read");
+  const opened = reads ? [{ text: ` · ${w.openedFiles(reads)}`, cls: "lo" }] : [];
+  if (edits.length) {
+    const first = edits[0];
+    const sub = edits.length === 1 ? [{ text: relPath(first.id, root), cls: "mid" }, ...diffParts(input.diff[first.id])] : [{ text: names(edits), cls: "mid" }];
+    return { label: w.done, title: { lead: w.editedN(edits.length), name: "", tail: "" }, sub: [...sub, ...opened] };
+  }
+  if (reads) {
+    const sub = [{ text: names(turn.touches), cls: "mid" }];
+    return { label: w.done, title: { lead: w.readN(reads), name: "", tail: "" }, sub };
+  }
+  return quiet$1(w.done, w.untouched, w.untouchedSub);
+}
+function runningHero(input) {
+  const { turn } = input;
+  const w = words$3();
+  const latest = [...turn.touches].filter((t) => input.live.has(t.id)).sort((a, b) => a.at - b.at).pop();
+  if (latest)
+    return liveHero(input, latest);
+  if (input.isCommitting) {
+    const sub = input.branch ? [{ text: w.toBranch(input.branch), cls: "mid" }] : [];
+    return { label: w.now, title: { lead: w.committing, name: "", tail: "" }, sub };
+  }
+  return quiet$1(w.now, w.thinking, tally(turn));
+}
+function heroOf$1(input) {
+  const { turn } = input;
+  if (turn.isRunning)
+    return { ...runningHero(input), isLive: true };
+  if (!turn.hasRun)
+    return quiet$1(words$3().now, words$3().waiting, words$3().waitingSub);
+  return doneHero(input);
+}
+const heroText = (h) => `${h.title.lead}${h.title.name}${h.title.tail}`;
+const subText = (h) => h.sub.map((p) => p.text).join("");
+function touchedRows(input) {
+  const { turn, root } = input;
+  const w = words$3();
+  return turn.touches.map((t) => {
+    const isLive = turn.isRunning && input.live.has(t.id);
+    const diff = t.role === "read" ? undefined : input.diff[t.id];
+    const cost = turn.costs?.[t.id];
+    return {
+      name: baseName$1(t.id),
+      dir: relDir(t.id, root),
+      pill: { text: (isLive ? w.pillLive : w.pillDone)[t.role], role: isLive ? ROLE[t.role] : null },
+      ...diff && (diff[0] || diff[1]) ? { diff } : {},
+      ...cost ? { cost: costText$1(cost) } : {}
+    };
+  });
+}
+
+const ICON$1 = {
+  commit: { nerd: "", plain: "●" },
+  push: { nerd: "\uDB81\uDD52", plain: "↑" },
+  pull: { nerd: "\uDB81\uDD53", plain: "↓" },
+  branch: { nerd: "", plain: "⑂" },
+  merge: { nerd: "", plain: "⑃" },
+  pr: { nerd: "", plain: "⇄" },
+  github: { nerd: "", plain: "◎" },
+  stash: { nerd: "\uDB80\uDDBC", plain: "≡" },
+  undo: { nerd: "\uDB81\uDD4C", plain: "↶" },
+  tag: { nerd: "", plain: "⌖" },
+  git: { nerd: "", plain: "±" }
+};
+const TONES$1 = {
+  orange: { bright: ["#f97316", "#fb923c", "#fdba74", "#ffedd5"], dim: ["#8a4316", "#a3562a", "#bd7444", "#d29267"], solid: "#f97316" },
+  green: { bright: ["#22c55e", "#4ade80", "#86efac", "#dcfce7"], dim: ["#14532d", "#166534", "#2f7a47", "#4f9a66"], solid: "#4ade80" },
+  teal: { bright: ["#14b8a6", "#2dd4bf", "#5eead4", "#ccfbf1"], dim: ["#0f5e57", "#16786f", "#2a9488", "#4fb3a8"], solid: "#2dd4bf" },
+  blue: { bright: ["#3b82f6", "#60a5fa", "#93c5fd", "#dbeafe"], dim: ["#1e3a8a", "#1d4ed8", "#3b6fd1", "#6b93dc"], solid: "#60a5fa" },
+  iris: { bright: ["#a855f7", "#c084fc", "#d8b4fe", "#f3e8ff"], dim: ["#581c87", "#6b21a8", "#8b47c4", "#a874d6"], solid: "#c084fc" },
+  purple: { bright: ["#a855f7", "#c084fc", "#d8b4fe", "#f3e8ff"], dim: ["#581c87", "#6b21a8", "#8b47c4", "#a874d6"], solid: "#c084fc" },
+  cyan: { bright: ["#06b6d4", "#22d3ee", "#67e8f9", "#cffafe"], dim: ["#155e75", "#0e7490", "#2b8ea3", "#5aa9b8"], solid: "#22d3ee" },
+  red: { bright: ["#ef4444", "#f87171", "#fca5a5", "#fee2e2"], dim: ["#7f1d1d", "#991b1b", "#b54040", "#c96a6a"], solid: "#f87171" }
+};
+const BRANCH_ICON = ICON$1.branch;
+
+const cp = (n) => String.fromCodePoint(n);
+const CHEVRON_OPEN = cp(62588);
+const CHEVRON_CLOSED = cp(62560);
+const NAMES = {
+  "agents.md": 983892,
+  "changelog.md": 983892,
+  "contributing.md": 983892,
+  "todo.md": 983892,
+  "readme.md": 983892,
+  license: 58890,
+  dockerfile: 985192,
+  makefile: 987236,
+  "cmakelists.txt": 987236,
+  justfile: 984503,
+  gemfile: 986413,
+  rakefile: 986413,
+  "cargo.toml": 59058,
+  "cargo.lock": 59058,
+  "pyproject.toml": 59058,
+  "requirements.txt": 988686,
+  "go.mod": 985850,
+  "go.sum": 985043,
+  "package.json": 984614,
+  "package-lock.json": 984614,
+  "tsconfig.json": 984614,
+  ".prettierrc": 984614,
+  ".eslintrc": 984614,
+  "pnpm-lock.yaml": 59048,
+  "yarn.lock": 59048,
+  ".gitignore": 983714,
+  ".gitmodules": 984211,
+  ".editorconfig": 58962
+};
+const EXTS = {
+  lua: 58912,
+  py: 58886,
+  pyi: 58886,
+  js: 58892,
+  mjs: 58892,
+  cjs: 58892,
+  ts: 58920,
+  jsx: 58917,
+  tsx: 59322,
+  json: 58891,
+  jsonc: 58891,
+  yaml: 59048,
+  yml: 59048,
+  sh: 59285,
+  bash: 59285,
+  zsh: 59285,
+  fish: 59285,
+  md: 983892,
+  markdown: 983892,
+  css: 59064,
+  scss: 983836,
+  html: 59190,
+  htm: 59190,
+  go: 58919,
+  rs: 59019,
+  rb: 59281,
+  php: 58888,
+  java: 59192,
+  cs: 983835,
+  sql: 59142,
+  graphql: 61966,
+  gql: 61966,
+  xml: 984512,
+  toml: 59058,
+  ini: 986050,
+  conf: 984211,
+  pdf: 60139,
+  svg: 984865,
+  jpg: 983589,
+  jpeg: 983589,
+  png: 58893,
+  gif: 986488,
+  webp: 983583,
+  mp4: 983595,
+  mkv: 983595,
+  mov: 983595,
+  mp3: 983587,
+  wav: 983587,
+  flac: 983587,
+  zip: 984516,
+  gz: 984516,
+  xz: 984516,
+  tar: 984516,
+  qml: 62325,
+  cpp: 58909,
+  cc: 58909,
+  cxx: 58909,
+  c: 58910,
+  h: 985845,
+  hpp: 985845,
+  vue: 59040,
+  svelte: 59031,
+  csv: 58954,
+  txt: 985514
+};
+function fileIcon(n, open, isRepo) {
+  if (n.kind === "link")
+    return cp(62593);
+  if (n.kind === "dir" && isRepo)
+    return cp(983714);
+  if (n.kind === "dir")
+    return cp(open ? 58878 : 58879);
+  const lower = n.name.toLowerCase();
+  const named = NAMES[lower];
+  if (named)
+    return cp(named);
+  const dot = lower.lastIndexOf(".");
+  const ext = dot >= 0 ? lower.slice(dot + 1) : "";
+  return cp(EXTS[ext] ?? 983572);
+}
+const GIT_COLOR = {
+  A: "#98c379",
+  "?": "#98c379",
+  R: "#61afef",
+  C: "#61afef",
+  M: "#e5c07b",
+  T: "#e5c07b"
+};
+
+const ADD_COLOR$1 = "#98c379";
+const DEL_COLOR$1 = "#e06c75";
+const PX_PER_COL$1 = 9;
+const NAME_PX = 14;
+const LEVEL_CELLS = 2;
+const RIGHT_GAP_PX = 10;
+const MIN_NAME_PX = 72;
+function clean(segs) {
+  for (const seg of segs)
+    for (const k of Object.keys(seg))
+      if (seg[k] === undefined)
+        delete seg[k];
+  return segs;
+}
+function countSegs(c, theme) {
+  if (!c)
+    return [];
+  const out = [];
+  if (c[0] > 0)
+    out.push({ t: ` ?:${c[0]}`, c: GIT_COLOR["?"] });
+  if (c[1] > 0)
+    out.push({ t: ` M:${c[1]}`, c: GIT_COLOR.M });
+  if (c[2] > 0)
+    out.push({ t: ` D:${c[2]}`, c: theme.urgent });
+  return out;
+}
+function statusOf(ctx, id) {
+  return ctx.t.git[id] ?? (underAny(dirname(id), ctx.untracked, ctx.t.root) ? "?" : undefined);
+}
+function metaOf$3(ctx, r) {
+  const { t } = ctx;
+  const n = r.node;
+  if (t.showSize) {
+    if (n.kind === "dir")
+      return n.id in t.dirSizes ? formatSize(t.dirSizes[n.id] ?? -1) : "…";
+    return n.kind === "file" || n.kind === "link" && n.size > 0 ? formatSize(n.size) : "";
+  }
+  return t.diff[n.id] || n.kind !== "file" ? "" : stamp$2(n.mtime, ctx.now);
+}
+const fit$2 = (name, cols) => name.length > cols ? name.slice(0, Math.max(1, cols - 1)) + "…" : name;
+function gitColorOf(status, theme) {
+  if (status === "D" || status === "U")
+    return theme.urgent;
+  return status ? GIT_COLOR[status] ?? theme.muted : undefined;
+}
+function terminalColors(theme, n, git) {
+  if (git.isIgnored)
+    return { icon: theme.muted, name: theme.muted };
+  if (git.color !== undefined)
+    return { icon: git.color, name: git.color };
+  if (n.hidden)
+    return { icon: theme.muted, name: theme.muted };
+  return { icon: n.kind === "dir" ? theme.accent : theme.muted, name: theme.fg || undefined };
+}
+function badgeText(ctx, s) {
+  if (s.hasCounts)
+    return "";
+  if (s.status)
+    return ` ${s.status}`;
+  if (!s.isIgnored)
+    return "  ";
+  return ctx.unicode ? " ⊘" : " ";
+}
+function caretOf(r, unicode) {
+  if (r.node.kind !== "dir")
+    return "  ";
+  if (unicode)
+    return (r.open ? "▾" : "▸") + " ";
+  return (r.open ? CHEVRON_OPEN : CHEVRON_CLOSED) + " ";
+}
+function glyphOf$1(ctx, r) {
+  const n = r.node;
+  if (!ctx.unicode)
+    return fileIcon(n, r.open, n.kind === "dir" && n.id === ctx.t.top);
+  return n.kind === "dir" ? "■" : "·";
+}
+function terminalRow$2(ctx, r) {
+  const { t, theme, unicode } = ctx;
+  const n = r.node;
+  const status = statusOf(ctx, n.id);
+  const isIgnored = !status && underAny(n.id, ctx.ignored, t.root);
+  const gitColor = gitColorOf(status, theme);
+  const isBright = ctx.bright.has(n.id);
+  const isDim = !isBright && ctx.dimmed.has(n.id);
+  const tone = t.flashTones[n.id] ?? "orange";
+  const colors = terminalColors(theme, n, { color: gitColor, isIgnored });
+  const loc = t.diff[n.id];
+  const meta = metaOf$3(ctx, r);
+  const cost = ctx.costOf(n.id);
+  const locText = loc ? `${loc[0] ? ` +${loc[0]}` : ""}${loc[1] ? ` -${loc[1]}` : ""}` : "";
+  const dirCounts = n.kind === "dir" ? countSegs(t.counts[n.id], theme) : [];
+  const badge = badgeText(ctx, { status, isIgnored, hasCounts: dirCounts.length > 0 });
+  const countsText = dirCounts.map((c) => c.t).join("");
+  const cols = Math.max(4, ctx.width - r.depth * 2 - 6 - (meta ? meta.length + 1 : 0) - (cost ? cost.length + 1 : 0) - locText.length - badge.length - countsText.length);
+  const caret = caretOf(r, unicode);
+  const glyph = glyphOf$1(ctx, r);
+  const lit = isBright || isDim;
+  const left = [
+    { t: "  ".repeat(r.depth) },
+    { t: caret, c: theme.muted },
+    lit ? { t: glyph + " ", sh: tone, dim: isDim, one: true } : { t: glyph + " ", c: colors.icon },
+    lit ? { t: fit$2(n.name, cols), sh: tone, dim: isDim, b: isBright } : { t: fit$2(n.name, cols), c: colors.name, b: n.id === t.selected, s: status === "D" && n.kind !== "dir" }
+  ];
+  const right = [];
+  if (cost)
+    right.push({ t: ` ${cost}`, c: TONES$1.blue?.solid ?? theme.accent });
+  if (meta)
+    right.push({ t: ` ${meta}`, c: theme.muted });
+  if (loc && loc[0] > 0)
+    right.push({ t: ` +${loc[0]}`, c: ADD_COLOR$1 });
+  if (loc && loc[1] > 0)
+    right.push({ t: ` -${loc[1]}`, c: DEL_COLOR$1 });
+  right.push(...dirCounts);
+  if (badge)
+    right.push({ t: badge, c: status ? gitColor : theme.muted, b: true });
+  return { id: n.id, left: clean(left), right: clean(right) };
+}
+const changesIn = (ctx, n) => n.kind === "dir" ? (ctx.t.counts[n.id] ?? [0, 0, 0]).reduce((a, b) => a + b, 0) : 0;
+function desktopPrefix(ctx, r, role) {
+  const { pal } = ctx;
+  const chevron = r.node.kind === "dir" ? r.open ? "⌄" : "›" : "";
+  const guides = Array.from({ length: r.depth }, () => ({ t: "│", c: pal.lineStrong, cells: LEVEL_CELLS }));
+  return [...guides, { t: chevron, c: role ? pal.roles[role].fg : pal.lo, cells: LEVEL_CELLS }];
+}
+function desktopRight(ctx, r, role) {
+  const { t, pal } = ctx;
+  const n = r.node;
+  const live = role ? ctx.pillOf(n.id, role) : "";
+  if (role && live)
+    return { must: [{ t: ` ${live}`, c: pal.roles[role].fg }], may: [] };
+  const changes = changesIn(ctx, n);
+  if (changes && !t.showSize)
+    return { must: [{ t: ` ${changes}`, c: pal.roles.warn.fg }], may: [] };
+  const loc = t.diff[n.id];
+  const must = [];
+  if (loc && !t.showSize) {
+    if (loc[0] > 0)
+      must.push({ t: ` +${loc[0]}`, c: pal.roles.ok.fg });
+    if (loc[1] > 0)
+      must.push({ t: ` −${loc[1]}`, c: pal.roles.danger.fg });
+  }
+  const cost = ctx.costOf(n.id);
+  const meta = metaOf$3(ctx, r);
+  return { must, may: [...cost ? [{ t: ` ${cost}`, c: pal.mid }] : [], ...meta ? [{ t: ` ${meta}`, c: pal.lo }] : []] };
+}
+const widthOf = (segs) => measure$3(segs.map((x) => x.t).join(""), NAME_PX);
+function fitRow(ctx, r, right, isBold) {
+  const room = (ctx.width - (r.depth + 1) * LEVEL_CELLS) * PX_PER_COL$1;
+  const whole = measure$3(r.node.name, NAME_PX, isBold);
+  const must = room - widthOf(right.must) < MIN_NAME_PX ? [] : right.must;
+  const kept = [...must];
+  for (const seg of right.may)
+    if (whole + widthOf([...kept, seg]) + RIGHT_GAP_PX <= room)
+      kept.push(seg);
+  return { name: fitMiddle(r.node.name, Math.max(MIN_NAME_PX, room - widthOf(kept) - RIGHT_GAP_PX), { size: NAME_PX, isBold }), right: kept };
+}
+function nameColor(ctx, id, isHidden) {
+  const { pal } = ctx;
+  const status = statusOf(ctx, id);
+  if (status === "D" || status === "U")
+    return pal.roles.danger.fg;
+  if (status)
+    return pal.roles.warn.fg;
+  return isHidden || underAny(id, ctx.ignored, ctx.t.root) ? pal.lo : pal.hi;
+}
+function desktopRow(ctx, r) {
+  const { t } = ctx;
+  const n = r.node;
+  const isBright = ctx.bright.has(n.id);
+  const isDim = !isBright && ctx.dimmed.has(n.id);
+  const tone = t.flashTones[n.id] ?? "orange";
+  const role = isBright ? roleOfTone(tone) : null;
+  const isBold = isBright || isDim || n.id === t.selected;
+  const { name, right } = fitRow(ctx, r, desktopRight(ctx, r, role), isBold);
+  const status = statusOf(ctx, n.id);
+  const label = isBright || isDim ? { t: name, sh: tone, dim: isDim, b: true } : { t: name, c: nameColor(ctx, n.id, n.hidden), b: n.id === t.selected, s: status === "D" && n.kind !== "dir" };
+  return { id: n.id, left: clean([...desktopPrefix(ctx, r, role), label]), right: clean(right), ...role ? { bg: ctx.pal.roles[role].tint } : {} };
+}
+
+const BRANCH_ROW = "#branch";
+
+const NO_TURN$1 = { isRunning: false, hasRun: false, touches: [], sha: "", committed: 0, costs: {} };
+
+const ACTIVITY_TTL_MS = 45000;
+
+const RUNNING_MAX_MS = 600000;
+const LIVE_SPREAD_MS = 1500;
+const PIN_SHARE = 3;
+const MIN_REST = 3;
+function sceneFrom(p) {
+  const { t, now } = p;
+  const live = p.activities.filter((a) => now - a.at < (a.state === "running" ? RUNNING_MAX_MS : ACTIVITY_TTL_MS));
+  return {
+    t,
+    theme: p.theme ?? DEFAULT_THEME,
+    now,
+    latest: [...live].reverse().find((a) => a.state === "running") ?? live[live.length - 1],
+    bright: new Set(t.flashOn ? t.flash : []),
+    dimmed: new Set(t.flashOn ? t.flashDim : []),
+    turn: p.turn,
+    readTotal: p.readTotal,
+    look: p.look ?? { isLight: false, isAuto: true },
+    isCommitting: live.some((a) => a.kind === "git commit" && a.state === "running"),
+    feel: p.feel
+  };
+}
+function liveOf(s) {
+  const lit = s.turn.touches.filter((x) => s.bright.has(x.id));
+  const latest = [...lit].sort((a, b) => a.at - b.at).pop();
+  if (!latest || !s.turn.isRunning)
+    return new Set;
+  return new Set(lit.filter((x) => x.role === latest.role && latest.at - x.at <= LIVE_SPREAD_MS).map((x) => x.id));
+}
+function heroInput(s) {
+  return { turn: s.turn, live: liveOf(s), root: s.t.root, isCommitting: s.isCommitting, branch: s.t.branch?.head ?? "", diff: s.t.diff };
+}
+function rowCtx(s, width, unicode) {
+  const commits = new Set(s.turn.touches.filter((x) => x.role === "commit").map((x) => x.id));
+  const live = liveOf(s);
+  const w = words$3();
+  const pills = w.rowLive;
+  const pillOf = (id, role) => {
+    if (role === "ok")
+      return commits.has(id) ? w.rowCommitted : w.rowStaged;
+    return live.has(id) ? pills[role] ?? "" : "";
+  };
+  const { t } = s;
+  const costOf = (id) => rowCost(s.turn, id);
+  return { t, bright: s.bright, dimmed: s.dimmed, ignored: new Set(t.ignored), untracked: new Set(t.untrackedDirs), width, now: s.now, unicode, theme: s.theme, pal: paletteOf$2(s.look.isLight), pillOf, costOf };
+}
+function spanOf$1(s, rows, room) {
+  const { t } = s;
+  if (t.scroll !== null)
+    return { from: Math.max(0, Math.min(t.scroll, Math.max(0, rows.length - room))), pinned: [] };
+  const isFollowing = s.feel.followClaude && t.flashOn;
+  const isLit = (id) => s.bright.has(id) || s.dimmed.has(id);
+  const focus = isFollowing ? [...t.flash].reverse().find((id) => id !== BRANCH_ROW) ?? t.cursor : t.cursor;
+  const at = Math.max(0, rows.findIndex((r) => r.node.id === focus));
+  const lit = isFollowing ? rows.findIndex((r) => isLit(r.node.id)) : -1;
+  const cap = Math.max(1, Math.floor(room / PIN_SHARE));
+  const centered = lit >= 0 && at - lit < room - 2 ? Math.max(0, lit - 1) : at - Math.floor(room / 2);
+  let from = Math.max(0, Math.min(centered, rows.length - room));
+  let pinned = isFollowing ? rows.slice(0, from).filter((r) => isLit(r.node.id)).slice(-cap) : [];
+  if (pinned.length) {
+    const rest = Math.max(MIN_REST, room - pinned.length);
+    from = Math.max(0, Math.min(at - Math.floor(rest / 2), rows.length - rest));
+    pinned = rows.slice(0, from).filter((r) => isLit(r.node.id)).slice(-cap);
+  }
+  return { from, pinned };
+}
+function treeWindow(s, room, draw) {
+  const rows = visibleRows(s.t);
+  const { from, pinned } = spanOf$1(s, rows, room);
+  const max = Math.max(0, rows.length - room);
+  mem.view = { from, max };
+  const shown = rows.slice(from, from + room - pinned.length);
+  const { toSpec, colors } = draw;
+  const note = (text) => ({ id: "", left: [{ t: text, c: colors.note }], right: [] });
+  const specs = [...rows.length === 0 ? [note(words$3().emptyFolder)] : [], ...pinned.map(toSpec), ...pinned.length > 0 ? [note("  ⋮")] : [], ...shown.map(toSpec)];
+  const barSize = Math.max(1, Math.round(specs.length * shown.length / Math.max(1, rows.length)));
+  const bar = { pos: max ? Math.round(from / max * (specs.length - barSize)) : 0, size: barSize, thumb: colors.thumb, track: colors.track };
+  return { rows: [...pinned, ...shown], specs, ...rows.length > shown.length + pinned.length ? { bar } : {} };
+}
+
+const MORE_KEYS = ["size", "hidden", "up", "cwd", "unselect"];
+function toolLabels() {
+  const { tools } = words$3();
+  return { refresh: tools.refresh, collapse: tools.collapse, size: tools.sizes, up: tools.up, cwd: tools.cwd, hidden: tools.hidden, unselect: tools.unselect, more: tools.more };
+}
+const isOnOf = (t) => ({ size: t.showSize, hidden: t.showHidden, more: t.showTools });
+const SHORTCUT_KEYS = ["r", "c", "s", ".", "u", "p", "x"];
+const shortcuts = () => SHORTCUT_KEYS.map((key, i) => [key, words$3().shortcuts[i] ?? ""]);
+function drawFind(ui, bar) {
+  const { Box, Button, Input } = ui;
+  const { t } = bar;
+  const w = words$3();
+  return h(Box, {
+    flexDirection: "row",
+    gap: 1,
+    alignItems: "center"
+  }, h(Box, {
+    flexGrow: 1,
+    flexShrink: 1
+  }, h(Input, {
+    key: "q",
+    placeholder: w.find,
+    submitLabel: w.findOpen,
+    autoFocus: true,
+    value: t.query,
+    onInput: bar.search.onInput,
+    onSubmit: bar.search.onSubmit
+  })), t.query ? h(Button, {
+    key: "clear",
+    plain: true,
+    dimColor: true,
+    label: w.clear,
+    onPress: () => bar.search.onInput("")
+  }) : null);
+}
+function drawActions(ui, bar) {
+  const { Box, Button } = ui;
+  const { t, act } = bar;
+  const labels = toolLabels();
+  return h(Box, {
+    flexDirection: "row",
+    flexShrink: 0,
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Button, {
+    key: "collapse",
+    plain: true,
+    dimColor: true,
+    label: labels.collapse,
+    onPress: act.collapse
+  }), h(Button, {
+    key: "refresh",
+    plain: true,
+    dimColor: true,
+    label: labels.refresh,
+    onPress: act.refresh
+  }), h(Button, {
+    key: "more",
+    plain: true,
+    dimColor: !isOnOf(t).more,
+    label: labels.more,
+    onPress: act.more
+  }));
+}
+function drawMore(ui, bar) {
+  const { Box, Button, Text } = ui;
+  const { t, act } = bar;
+  if (!t.showTools)
+    return null;
+  const labels = toolLabels();
+  const isOn = isOnOf(t);
+  const w = words$3();
+  const more = MORE_KEYS.filter((k) => k !== "unselect" || t.selected);
+  return h(Box, {
+    flexDirection: "column",
+    gap: 1
+  }, h(Box, {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 1
+  }, more.map((k) => h(Button, {
+    key: k,
+    plain: true,
+    dimColor: isOn[k] !== true,
+    label: labels[k],
+    onPress: act[k]
+  }))), h(Box, {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 2
+  }, h(Text, {
+    dimColor: true
+  }, w.whileFocused), shortcuts().map(([key, what]) => h(Text, {
+    dimColor: true
+  }, h(Text, {
+    bold: true
+  }, key), " ", what))));
+}
+
+const ROW_PX = 18;
+const MIN_SVG_W = 240;
+const MAX_SVG_W = 900;
+const TOOLBAR_ROWS = 3;
+const TOOLBAR_OPEN_ROWS = 9;
+const FOOTER_ROWS = 2;
+const MIN_BODY$1 = 5;
+const ACTIONS_PX = 260;
+const MIN_NAME_W = 90;
+function gitRowOf(t) {
+  if (!t.top || !t.branch)
+    return null;
+  const [add, del] = t.diff[t.root] ?? [0, 0];
+  const changed = (t.counts[t.root] ?? [0, 0, 0]).reduce((a, b) => a + b, 0);
+  return { branch: t.branch.head, upstream: t.branch.upstream, ahead: t.branch.ahead, behind: t.branch.behind, changed, add, del };
+}
+function syncNote(ui, t, color) {
+  const b = t.top ? t.branch : null;
+  if (!b || b.ahead === 0 && b.behind === 0)
+    return null;
+  const said = words$3();
+  const parts = [b.ahead > 0 ? said.notSent(b.ahead, b.upstream) : "", b.behind > 0 ? said.notHere(b.behind) : ""];
+  return h(ui.Text, {
+    key: "ft-sync",
+    color,
+    wrap: "wrap"
+  }, parts.filter(Boolean).join(" · "));
+}
+const syncRows = (t) => t.top && t.branch && (t.branch.ahead > 0 || t.branch.behind > 0) ? 3 : 0;
+function costRowOf(s) {
+  const total = s.readTotal;
+  if (!total || total.reads === 0)
+    return null;
+  const turn = turnCost(s.turn);
+  return { turn: turn ? costText$1(turn) : null, session: total.reads > (turn?.reads ?? 0) ? costText$1(total) : null };
+}
+function legendOf(s, git) {
+  const tones = s.t.flashOn ? Object.values(s.t.flashTones).map(roleOfTone) : [];
+  const has = (role) => tones.includes(role) || s.turn.isRunning && s.turn.touches.some((x) => x.role === role);
+  const { legend } = words$3();
+  return [
+    ...has("read") ? [{ role: "read", label: legend.read }] : [],
+    ...has("edit") ? [{ role: "edit", label: legend.edit }] : [],
+    ...git?.changed ? [{ role: "warn", label: legend.warn }] : []
+  ];
+}
+const motion$2 = paneMotion();
+function cardsOf(s, w) {
+  const { t, look } = s;
+  const input = heroInput(s);
+  const git = gitRowOf(t);
+  const cost = costRowOf(s);
+  const hero = heroOf$1(input);
+  const legend = legendOf(s, git);
+  const touchedList = touchedRows(input);
+  const section = sectionLine({ label: words$3().allFiles, name: (t.top ? t.top : t.root).split("/").pop() ?? "" }, { look, w: w - ACTIONS_PX >= MIN_NAME_W ? w - ACTIONS_PX : w });
+  return {
+    hero: { drawn: heroCard(hero, { git, cost, legend }, { look, w }), shows: { hero, git, legend, isCounted: Boolean(cost?.turn), isSummed: Boolean(cost?.session), look, w } },
+    touched: touchedList.length ? { drawn: touchedCard(touchedList, look, w), shows: { rows: touchedList.map(({ cost: c, ...row }) => ({ ...row, isCounted: c !== undefined })), look, w } } : null,
+    section: { drawn: section }
+  };
+}
+function drawDesktop(ui, frame, act) {
+  const { Box, Client, Svg } = ui;
+  const { s, room, home } = frame;
+  const { t, look } = s;
+  const pal = paletteOf$2(look.isLight);
+  const { hero, touched, section } = cardsOf(s, Math.max(MIN_SVG_W, Math.min(MAX_SVG_W, room.width * PX_PER_COL$1)));
+  const lines = (px) => Math.ceil(px / ROW_PX) + 1;
+  const toolRows = t.showTools ? TOOLBAR_OPEN_ROWS : TOOLBAR_ROWS;
+  const fixed = lines(hero.drawn.height) + syncRows(t) + (touched ? lines(touched.drawn.height) : 0) + lines(section.drawn.height) + toolRows + FOOTER_ROWS;
+  const ctx = rowCtx(s, room.width - 1, true);
+  const win = treeWindow(s, Math.max(MIN_BODY$1, room.bodyRows - fixed), { toSpec: (r) => desktopRow(ctx, r), colors: { thumb: pal.lineStrong, track: pal.line, note: pal.lo } });
+  const bar = win.bar ? { ...win.bar, isOverlay: true } : null;
+  if (t.showSize)
+    act.sizes(unsized(t, win.rows));
+  const chip = s.latest ? activityChip(ui, s.latest, { unicode: true, colorOf: (tone) => pal.roles[roleOfTone(tone)].fg }) : null;
+  const svg = (key, card) => h(Svg, {
+    key,
+    ...motion$2.pic(key, card.drawn, { shows: card.shows })
+  });
+  const find = { onInput: act.find, onSubmit: act.jump };
+  const rows = { rows: win.specs, active: t.cursor, activeBg: pal.line, hoverBg: mix(pal.line, pal.sheet, 0.5), tones: shimmerTones(pal, look.isLight), pointer: s.feel.pointer, ...bar ? { bar } : {} };
+  const tools = { t, act: act.tool, search: find };
+  return h(Box, {
+    flexDirection: "column",
+    gap: 1,
+    minHeight: Math.max(1, room.bodyRows)
+  }, home, svg("ft-hero", hero), syncNote(ui, t, pal.mid), drawFind(ui, tools), touched ? svg("ft-touched", touched) : null, h(Box, {
+    flexDirection: "column"
+  }, h(Box, {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between"
+  }, svg("ft-section", section), drawActions(ui, tools)), drawMore(ui, tools), h(Client, {
+    key: "rows",
+    module: "./rows.tsx",
+    props: rows
+  })), h(Box, {
+    flexGrow: 1
+  }), footer(ui, s, chip) ?? h(Box, {
+    height: 1
+  }));
+}
+
+const TERMINAL_TONE = { purple: "blue", iris: "purple" };
+const SHIMMER = Object.fromEntries(Object.keys(TONES$1).map((k) => {
+  const v = TONES$1[TERMINAL_TONE[k] ?? k] ?? TONES$1[k];
+  return [k, { bright: v?.bright ?? [], dim: v?.dim ?? [] }];
+}));
+const ADD_COLOR = "#98c379";
+const DEL_COLOR = "#e06c75";
+const HEAD_ROWS = 2;
+const MIN_BODY = 5;
+const FAINT_BASE = 38;
+const FAINT_SHARE = 0.3;
+const SESSION_COST_COLS = 70;
+function faint(hex) {
+  const v = parseInt(hex.slice(1), 16);
+  const ch = (shift) => Math.round(FAINT_BASE + ((v >> shift & 255) - FAINT_BASE) * FAINT_SHARE);
+  return `#${[16, 8, 0].map((x) => ch(x).toString(16).padStart(2, "0")).join("")}`;
+}
+function branchTotals(ui, s) {
+  const { Box, Text } = ui;
+  const { t, theme } = s;
+  const totals = t.diff[t.root] ?? [0, 0];
+  const rootCounts = countSegs(t.counts[t.root], theme);
+  return h(Box, {
+    flexDirection: "row",
+    flexShrink: 0
+  }, totals[0] > 0 && h(Text, {
+    color: ADD_COLOR
+  }, ` +${totals[0]}`), totals[1] > 0 && h(Text, {
+    color: DEL_COLOR
+  }, ` -${totals[1]}`), rootCounts.map((c) => h(Text, {
+    color: c.c
+  }, c.t)), rootCounts.length === 0 && totals[0] === 0 && totals[1] === 0 && h(Text, {
+    color: theme.muted
+  }, ` ${words$3().clean}`));
+}
+function terminalBranch(ui, s, unicode) {
+  const { Box, Text } = ui;
+  const { t, theme } = s;
+  if (!t.top || !t.branch)
+    return null;
+  const b = t.branch;
+  const isFlash = s.bright.has(BRANCH_ROW);
+  const tone = TONES$1[t.flashTones[BRANCH_ROW] ?? "teal"]?.solid;
+  return h(Box, {
+    flexDirection: "row",
+    height: 1,
+    overflow: "hidden"
+  }, h(Box, {
+    flexDirection: "row",
+    flexShrink: 0
+  }, h(Text, {
+    color: isFlash ? tone ?? theme.accent : theme.accent
+  }, (unicode ? BRANCH_ICON.plain : BRANCH_ICON.nerd) + " "), h(Text, {
+    bold: true,
+    color: isFlash ? tone ?? (theme.fg || undefined) : theme.fg || undefined
+  }, b.head), b.ahead > 0 && h(Text, {
+    color: "success"
+  }, ` ↑${b.ahead}`), b.behind > 0 && h(Text, {
+    color: "warning"
+  }, ` ↓${b.behind}`)), b.upstream && h(Box, {
+    flexShrink: 1,
+    overflow: "hidden"
+  }, h(Text, {
+    color: theme.muted,
+    wrap: "truncate-end"
+  }, ` ${b.upstream}`)), h(Box, {
+    flexGrow: 1
+  }), branchTotals(ui, s));
+}
+function searchRow(ui, at) {
+  const { Box, Button, Input } = ui;
+  const { t } = at;
+  return h(Box, {
+    flexDirection: "row",
+    gap: 1
+  }, h(Box, {
+    flexGrow: 1
+  }, h(Input, {
+    key: "q",
+    ...at.label ? { label: at.label } : {},
+    placeholder: words$3().find,
+    submitLabel: words$3().findGo,
+    autoFocus: true,
+    value: t.query,
+    onInput: at.act.find,
+    onSubmit: at.act.jump
+  })), t.query ? h(Button, {
+    key: "clear",
+    plain: true,
+    dimColor: true,
+    label: at.clear,
+    onPress: () => at.act.find("")
+  }) : null);
+}
+function headRow(ui, at) {
+  const { Box, Text, Button } = ui;
+  const { t, theme, unicode, act } = at;
+  const header = t.top ? [t.top.split("/").pop() ?? t.top, t.prefix.replace(/\/$/, "")].filter(Boolean).join("/") : t.root.split("/").pop() || t.root;
+  const icon = (key, glyph, isDim = true) => h(Button, {
+    key,
+    plain: true,
+    dimColor: isDim,
+    label: unicode ? glyph.plain : glyph.nerd,
+    onPress: act[key]
+  });
+  return h(Box, {
+    flexDirection: "row"
+  }, h(Text, {
+    bold: true,
+    color: theme.accent,
+    wrap: "truncate-start"
+  }, header), h(Box, {
+    flexGrow: 1
+  }), h(Box, {
+    flexDirection: "row",
+    gap: 2
+  }, icon("up", { plain: "↑", nerd: "\uDB80\uDC5D" }), icon("cwd", { plain: "⌂", nerd: "\uDB80\uDEDC" }, !at.isFollowing), icon("refresh", { plain: "↻", nerd: "\uDB81\uDC50" }), icon("hidden", { plain: "◉", nerd: "\uDB80\uDE08" }, !t.showHidden), icon("size", { plain: "Σ", nerd: "\uDB80\uDECA" }, !t.showSize), icon("collapse", { plain: "⊟", nerd: "" }), t.selected ? icon("unselect", { plain: "⊘", nerd: "\uDB81\uDF77" }, false) : null, h(Text, null, " ")));
+}
+function costLabel(s, width) {
+  const turn = turnCost(s.turn);
+  const total = s.readTotal;
+  const said = words$3();
+  const parts = [
+    turn ? `${costText$1(turn)} ${said.tokUnit}` : "",
+    total && total.reads > (turn?.reads ?? 0) && width >= SESSION_COST_COLS ? said.costSession(costText$1(total, true)) : ""
+  ];
+  return parts.filter(Boolean).join(" · ");
+}
+function nowLine(ui, s, width) {
+  const { Box, Text } = ui;
+  const hero = heroOf$1(heroInput(s));
+  const cost = costLabel(s, width);
+  return h(Box, {
+    flexDirection: "row",
+    height: 1,
+    overflow: "hidden"
+  }, h(Box, {
+    flexDirection: "row",
+    flexShrink: 1,
+    overflow: "hidden"
+  }, h(Text, {
+    bold: true,
+    dimColor: true
+  }, `${hero.label}  `), h(Text, {
+    wrap: "truncate-end"
+  }, heroText(hero)), h(Text, {
+    dimColor: true,
+    wrap: "truncate-end"
+  }, ` · ${subText(hero)}`)), h(Box, {
+    flexGrow: 1
+  }), cost ? h(Text, {
+    color: "suggestion"
+  }, ` ${cost}`) : null);
+}
+function fixedRows(s) {
+  const { t } = s;
+  return HEAD_ROWS + Number(!t.top || Boolean(t.branch)) + Number(Boolean(t.selected || s.latest)) + Number(s.turn.hasRun);
+}
+function drawTerminal(ui, frame, act) {
+  const { Box, Text, Client } = ui;
+  const { s, room, home } = frame;
+  const { t, theme } = s;
+  const { glyphs, noNerd } = s.feel;
+  const unicode = glyphs === "plain" || glyphs === "auto" && noNerd;
+  const ctx = rowCtx(s, room.width, unicode);
+  const win = treeWindow(s, Math.max(MIN_BODY, room.bodyRows - fixedRows(s)), { toSpec: (r) => terminalRow$2(ctx, r), colors: { thumb: theme.accent, track: theme.muted, note: theme.muted } });
+  if (t.showSize)
+    act.sizes(unsized(t, win.rows));
+  const chip = s.latest ? activityChip(ui, s.latest, { unicode, colorOf: (tone) => TONES$1[tone]?.solid ?? theme.accent }) : null;
+  const rows = { rows: win.specs, active: t.cursor, activeBg: theme.selection, hoverBg: faint(theme.selection), tones: SHIMMER, pointer: s.feel.pointer, ...win.bar ? { bar: win.bar } : {} };
+  return h(Box, {
+    flexDirection: "column",
+    minHeight: Math.max(1, room.bodyRows),
+    backgroundColor: theme.bg || undefined
+  }, home, headRow(ui, { t, theme, unicode, isFollowing: s.feel.follow, act: act.tool }), terminalBranch(ui, s, unicode), !t.top && h(Text, {
+    color: theme.muted
+  }, unicode ? "± " : " ", words$3().noRepo), s.turn.hasRun && nowLine(ui, s, room.width), searchRow(ui, { t, act, label: "/ ", clear: unicode ? "×" : "\uDB80\uDD56" }), h(Client, {
+    key: "rows",
+    module: "./rows.tsx",
+    props: rows
+  }), h(Box, {
+    flexGrow: 1
+  }), footer(ui, s, chip));
+}
+
+const TREE = { plugin: "filetree", key: "tree" };
+const THEME$1 = { plugin: "filetree", key: "theme" };
+const ACTIVITY = { plugin: "filetree", key: "activity" };
+const TURN$1 = { plugin: "filetree", key: "turn" };
+const READS = { plugin: "filetree", key: "reads" };
+const LOOK = { plugin: "filetree", key: "look" };
+const FEEL = { plugin: "filetree", key: "feel" };
+const STAGE$2 = { plugin: "modz", key: "stage" };
+const ACT$1 = { plugin: "modz", key: "act" };
+const PAGE = "files";
+const MIN_WIDTH = 24;
+const FEEL_DEFAULT = { glyphs: "auto", noNerd: false, pointer: true, followClaude: true, follow: true };
+const shown = { at: -1, isLoaded: false };
+async function filesPage($, ui, site, act) {
+  setLang$2(lang$1());
+  const t = { ...emptyTree(""), ...(await $.state.get(TREE)).value };
+  const parts = {
+    theme: (await $.state.get(THEME$1)).value,
+    activities: (await $.state.get(ACTIVITY)).value ?? [],
+    turn: { ...NO_TURN$1, ...(await $.state.get(TURN$1)).value },
+    readTotal: (await $.state.get(READS)).value,
+    look: (await $.state.get(LOOK)).value,
+    feel: { ...FEEL_DEFAULT, ...(await $.state.get(FEEL)).value }
+  };
+  const staged = (await $.state.get(STAGE$2)).value;
+  const at = typeof staged?.at === "number" ? staged.at : -1;
+  const isLoaded = t.nodes.length > 0;
+  if (at !== shown.at || isLoaded !== shown.isLoaded)
+    motion$2.reset();
+  Object.assign(shown, { at, isLoaded });
+  const s = sceneFrom({ ...parts, t, now: await $.clock.now() });
+  const tool = Object.fromEntries(Object.keys(toolLabels()).map((key) => [key, () => act(key)]));
+  const acts = { tool, find: (v) => act("find", v), jump: (v) => act("jump", v), sizes: () => {
+    return;
+  } };
+  const frame = { s, room: { width: Math.max(MIN_WIDTH, site.columns), bodyRows: site.rows }, home: null };
+  return site.surface === "desktop" ? drawDesktop(ui, frame, acts) : drawTerminal(ui, frame, acts);
+}
+async function isFilesUp($) {
+  return paneOf((await $.state.get(STAGE$2)).value) === PAGE;
+}
+async function handOn($, action, sent) {
+  await $.state.set(ACT$1, { page: PAGE, action, arg: JSON.stringify({ ...sent, view: mem.view }), at: Date.now() });
+}
+function wireFilesPage(on) {
+  on("ui.message", async ($, e, next) => {
+    if (e.requestId !== HUB_PANE || e.element !== "rows" || !await isFilesUp($))
+      return next(e);
+    await handOn($, "rows", { data: e.data, surface: e.surface });
+    return {};
+  });
+  on("ui.scroll", { component: "Pane", requestId: HUB_PANE }, async ($, e, next) => {
+    if (!await isFilesUp($))
+      return next(e);
+    await handOn($, "scroll", { by: e.by });
+    return {};
+  });
+  on("ui.focus", { component: "Pane", requestId: HUB_PANE }, async ($, e, next) => {
+    const done = await next(e);
+    if (await isFilesUp($))
+      await handOn($, "focus", {});
+    return done;
+  });
+}
+
+const plural$2 = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const EN$3 = {
+  units: { second: "s", minute: "m", hour: "h" },
+  left: (duration) => `about ${duration} left (estimate)`,
+  headline: (done, total) => `${done}/${plural$2(total, "step", "steps")}`,
+  drawnCount: (done, total) => done === total ? `All ${plural$2(total, "step", "steps")} done` : `${done} of ${plural$2(total, "step", "steps")} done`,
+  hubDone: (total) => `${total} of ${total} done`,
+  hubUnstarted: (total) => `${plural$2(total, "step", "steps")} · not started`,
+  hubWaiting: (done, total) => `${done} of ${plural$2(total, "step", "steps")} · waiting`,
+  hubLive: (done, total) => `${done} of ${plural$2(total, "step", "steps")}`,
+  checks: (done, total) => `${done}/${plural$2(total, "item", "items")}`,
+  files: (n) => plural$2(n, "file", "files"),
+  agentsDone: (n) => `${plural$2(n, "helper agent", "helper agents")} done`,
+  moreSteps: (n) => plural$2(n, "more step", "more steps"),
+  earlierSteps: (n) => plural$2(n, "earlier step", "earlier steps"),
+  notStarted: "not started",
+  waitingSince: (duration) => `waiting · ${duration} ago`,
+  waiting: "waiting",
+  tickedAtOnce: "ticked at once",
+  tickedTogether: (n) => `These ${n} steps were marked done together; when each was done was not seen`,
+  allDone: "done",
+  paneFailed: "The plan could not be drawn; here is the plain list.",
+  emptyLead: "No plan yet",
+  emptyHow: "Steps show up here once a task list or an approved plan arrives.",
+  tasksLabel: "task list",
+  approvedLabel: "approved plan",
+  subagent: "helper agent",
+  stepTitle: (n) => `Step ${n}`,
+  command: "Open the panel that shows the plan steps and where the work is",
+  finishEyebrow: "Plan",
+  finishHeadline: (open, total) => `${open} of ${plural$2(total, "step", "steps")} still open`,
+  finishNext: (title) => `Next: ${title}`,
+  finishContinue: "Continue the plan",
+  finishMarkDone: "Stop tracking this plan",
+  finishNotNow: "Not now",
+  continuePrompt: (title) => `Continue the plan with the next open step: ${title}. Keep the task list current as you go.`,
+  stepHead: (at, of) => `Step ${at} of ${of} under way`,
+  stepsHead: (count, of) => `${count} of ${of} steps under way at once`,
+  nextHead: (at, of) => `Next up: step ${at} of ${of}`,
+  waitHead: (at, of) => `Waiting at step ${at} of ${of}`,
+  quietSince: (duration) => `last moved ${duration} ago`,
+  outsideBadges: { chatgpt: "ChatGPT", gemini: "Gemini" },
+  doneAgo: (span) => `done ${span} ago`,
+  helperOn: (task) => `A helper agent is on it: ${task}`,
+  helpersOn: (n) => `${n} helper agents are on it:`,
+  claudeOn: "Claude is working on this step itself",
+  runningFor: (span) => `under way for ${span}`,
+  from: (source) => `Source: ${source}`
+};
+const TR$3 = {
+  units: { second: " sn", minute: " dk", hour: " sa" },
+  left: (duration) => `tahmini kalan süre ~${duration}`,
+  headline: (done, total) => `${done}/${total} adım`,
+  drawnCount: (done, total) => done === total ? `${total} adımın hepsi bitti` : `${done}/${total} adım bitti`,
+  hubDone: (total) => `${total}/${total} bitti`,
+  hubUnstarted: (total) => `${total} adım · başlamadı`,
+  hubWaiting: (done, total) => `${done}/${total} adım · bekliyor`,
+  hubLive: (done, total) => `${done}/${total} adım`,
+  checks: (done, total) => `${done}/${total} madde`,
+  files: (n) => `${n} dosya`,
+  agentsDone: (n) => `${n} yardımcı ajan bitti`,
+  moreSteps: (n) => `${n} adım daha`,
+  earlierSteps: (n) => `Önceki ${n} adım`,
+  notStarted: "başlamadı",
+  waitingSince: (duration) => `bekliyor · ${duration} önce`,
+  waiting: "bekliyor",
+  tickedAtOnce: "toplu işaretlendi",
+  tickedTogether: (n) => `Bu ${n} adım birlikte bitti diye işaretlendi; ne zaman yapıldıkları görülmedi`,
+  allDone: "tamam",
+  paneFailed: "Plan çizilemedi, düz liste gösteriliyor.",
+  emptyLead: "Henüz plan yok",
+  emptyHow: "Görev listesi ya da onaylı bir plan gelince adımlar burada belirir.",
+  tasksLabel: "görev listesi",
+  approvedLabel: "onaylı plan",
+  subagent: "yardımcı ajan",
+  stepTitle: (n) => `Adım ${n}`,
+  command: "Plandaki adımları ve işin nerede olduğunu gösteren paneli aç",
+  finishEyebrow: "Plan",
+  finishHeadline: (open, total) => `${open}/${total} adım hâlâ açık`,
+  finishNext: (title) => `Sıradaki: ${title}`,
+  finishContinue: "Plana devam et",
+  finishMarkDone: "Planı takipten çıkar",
+  finishNotNow: "Şimdi değil",
+  continuePrompt: (title) => `Plana sıradaki açık adımla devam et: ${title}. Görev listesini ilerledikçe güncel tut.`,
+  stepHead: (at, of) => `Adım ${at}/${of} sürüyor`,
+  stepsHead: (count, of) => `${of} adımdan ${count} tanesi aynı anda sürüyor`,
+  nextHead: (at, of) => `Sıradaki: adım ${at}/${of}`,
+  waitHead: (at, of) => `Adım ${at}/${of} bekliyor`,
+  quietSince: (duration) => `son hareket ${duration} önce`,
+  outsideBadges: { chatgpt: "ChatGPT", gemini: "Gemini" },
+  doneAgo: (span) => `${span} önce bitti`,
+  helperOn: (task) => `Bir yardımcı ajan bu adımda çalışıyor: ${task}`,
+  helpersOn: (n) => `${n} yardımcı ajan bu adımda çalışıyor:`,
+  claudeOn: "Claude bu adımda kendisi çalışıyor",
+  runningFor: (span) => `${span} sürüyor`,
+  from: (source) => `Kaynak: ${source}`
+};
+const WORDS$4 = { en: EN$3, tr: TR$3 };
+const words$2 = () => pick$4(WORDS$4);
+
+const MARKERS = { task: "task", görev: "task", step: "step", adım: "step", phase: "phase", aşama: "phase" };
+const markerOf = (word) => MARKERS[word.toLocaleLowerCase("tr")] ?? "";
+function baseName(path) {
+  return path.split("/").pop() ?? path;
+}
+
+const MATCH_MIN = 0.6;
+const MIN_WORD = 3;
+const FOLD = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u", â: "a", î: "i", û: "u" };
+const NUMBER_REF = /\b(task|step|adım|görev|phase|aşama)\s*(\d+)\b/i;
+const NUMBER_LEAD = /^\s*(\d+)[.):]\s/;
+const RANK$1 = { pending: 0, in_progress: 1, completed: 2 };
+function normalize(text) {
+  return text.toLocaleLowerCase("tr").replace(/[çğıöşüâîû]/g, (char) => FOLD[char] ?? char).replace(/\b(?:task|step|adim|gorev|phase|asama)\s*\d+\b/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+}
+function wordSet(text) {
+  return new Set(normalize(text).split(" ").filter((word) => word.length >= MIN_WORD));
+}
+function numbered(text) {
+  const ref = NUMBER_REF.exec(text);
+  if (ref !== null)
+    return { number: Number(ref[2]), marker: markerOf(ref[1] ?? "") };
+  const lead = NUMBER_LEAD.exec(text);
+  return lead === null ? null : { number: Number(lead[1]), marker: "" };
+}
+function similarity(a, b) {
+  const left = wordSet(a);
+  const right = wordSet(b);
+  const smaller = Math.min(left.size, right.size);
+  if (smaller === 0)
+    return normalize(a) !== "" && normalize(a) === normalize(b) ? 1 : 0;
+  let shared = 0;
+  for (const word of left)
+    if (right.has(word))
+      shared += 1;
+  return shared / smaller;
+}
+function score(step, task) {
+  const found = numbered(task.subject);
+  const shared = similarity(step.title, task.subject);
+  const isSameNumber = step.number !== null && found?.number === step.number;
+  const isSameWord = step.marker === undefined || (step.marker === "" ? shared > 0 : step.marker === found?.marker);
+  return isSameNumber && isSameWord ? 1 : shared;
+}
+function matchTasks(steps, tasks) {
+  const pairs = [];
+  steps.forEach((step, stepIndex) => tasks.forEach((task, taskIndex) => {
+    const value = score(step, task);
+    if (value >= MATCH_MIN)
+      pairs.push({ step: stepIndex, task: taskIndex, value });
+  }));
+  pairs.sort((a, b) => b.value - a.value);
+  const matched = new Map;
+  const usedTasks = new Set;
+  for (const pair of pairs) {
+    const task = tasks[pair.task];
+    if (matched.has(pair.step) || usedTasks.has(pair.task) || task === undefined)
+      continue;
+    matched.set(pair.step, task);
+    usedTasks.add(pair.task);
+  }
+  return matched;
+}
+function slug(text) {
+  return text.toLocaleLowerCase("tr").replace(/[çğıöşüâîû]/g, (char) => FOLD[char] ?? char).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+function uniqueKey(title, seen) {
+  const base = slug(title) || "step";
+  let key = base;
+  for (let index = 2;seen.has(key); index += 1)
+    key = `${base}-${index}`;
+  seen.add(key);
+  return key;
+}
+function docStatus(step) {
+  if (step.isChecked || step.checksTotal > 0 && step.checksDone === step.checksTotal)
+    return "completed";
+  return step.checksDone > 0 ? "in_progress" : "pending";
+}
+function creditOf(status, step) {
+  if (status === "completed")
+    return 1;
+  return status === "in_progress" && step.checksTotal > 0 ? step.checksDone / step.checksTotal : 0;
+}
+function fromTasks(tasks) {
+  const seen = new Set;
+  const steps = tasks.map((task) => ({
+    key: uniqueKey(task.subject, seen),
+    title: task.subject,
+    status: task.status,
+    credit: creditOf(task.status, { checksDone: 0, checksTotal: 0 }),
+    checksDone: 0,
+    checksTotal: 0
+  }));
+  return { steps, source: words$2().tasksLabel };
+}
+function fromDoc(doc, matched) {
+  const seen = new Set;
+  return doc.steps.map((step, index) => {
+    const fromTask = matched.get(index)?.status ?? "pending";
+    const fromDocument = docStatus(step);
+    const status = RANK$1[fromTask] >= RANK$1[fromDocument] ? fromTask : fromDocument;
+    const checks = { checksDone: step.checksDone, checksTotal: step.checksTotal };
+    return { key: uniqueKey(step.title, seen), title: step.title, status, credit: creditOf(status, checks), ...checks };
+  });
+}
+function resolvePlan(tasks, doc) {
+  if (doc === null || doc.steps.length === 0)
+    return tasks.length === 0 ? null : fromTasks(tasks);
+  if (tasks.length === 0)
+    return { steps: fromDoc(doc, new Map), source: doc.label };
+  const matched = matchTasks(doc.steps, tasks);
+  const needed = Math.ceil(Math.min(doc.steps.length, tasks.length) / 2);
+  if (matched.size < needed)
+    return fromTasks(tasks);
+  return { steps: fromDoc(doc, matched), source: `${doc.label} · ${words$2().tasksLabel}` };
+}
+
+const SECOND$2 = 1000;
+const MINUTE$1 = 60 * SECOND$2;
+const HOUR$1 = 60 * MINUTE$1;
+const PERCENT$2 = 100;
+const ETA_MIN_DONE = 3;
+const isTickedUnseen = (track) => track !== undefined && track.status === "completed" && track.startedAt === null && track.finishedAt !== null;
+function currentIndex(steps, tracks) {
+  let best = -1;
+  let bestStart = -1 / 0;
+  steps.forEach((step, index) => {
+    const start = tracks[step.key]?.startedAt ?? 0;
+    if (step.status === "in_progress" && start > bestStart) {
+      best = index;
+      bestStart = start;
+    }
+  });
+  return best;
+}
+function anchorIndex(steps, tracks) {
+  const current = currentIndex(steps, tracks);
+  if (current >= 0)
+    return current;
+  const next = steps.findIndex((step) => step.status !== "completed");
+  return next >= 0 ? next : Math.max(0, steps.length - 1);
+}
+function progressOf(plan) {
+  const total = plan.steps.length;
+  const done = plan.steps.filter((step) => step.status === "completed").length;
+  const credit = plan.steps.reduce((sum, step) => sum + step.credit, 0);
+  const percent = total === 0 ? 0 : Math.round(credit / total * PERCENT$2);
+  return { done, total, percent };
+}
+function durationOf(track, now) {
+  if (track === undefined || track.startedAt === null)
+    return null;
+  const end = track.status === "completed" ? track.finishedAt : now;
+  return end === null ? null : Math.max(0, end - track.startedAt);
+}
+function etaOf(plan, tracks) {
+  const measured = plan.steps.filter((step) => step.status === "completed").map((step) => durationOf(tracks[step.key], 0)).filter((ms) => ms !== null);
+  const remaining = plan.steps.filter((step) => step.status !== "completed").length;
+  if (measured.length < ETA_MIN_DONE || remaining === 0)
+    return null;
+  const average = measured.reduce((sum, ms) => sum + ms, 0) / measured.length;
+  return average * remaining;
+}
+function formatDuration(ms) {
+  const unit = words$2().units;
+  if (ms < MINUTE$1)
+    return `${Math.max(1, Math.round(ms / SECOND$2))}${unit.second}`;
+  if (ms < HOUR$1)
+    return `${Math.round(ms / MINUTE$1)}${unit.minute}`;
+  const hours = Math.floor(ms / HOUR$1);
+  const minutes = Math.round(ms % HOUR$1 / MINUTE$1);
+  return minutes === 0 ? `${hours}${unit.hour}` : `${hours}${unit.hour} ${minutes}${unit.minute}`;
+}
+function windowOf(total, anchor, room) {
+  if (total <= room)
+    return { start: 0, end: total };
+  const inner = Math.max(1, room - 2);
+  const lead = Math.min(anchor, Math.max(1, Math.floor(inner / 4)));
+  const end = Math.min(total, anchor - lead + inner);
+  const start = Math.max(0, end - inner);
+  return { start, end };
+}
+
+const STALE_MS = 30 * 60000;
+function planState(plan, at) {
+  if (plan === null || plan.steps.length === 0)
+    return "none";
+  if (plan.steps.every((step) => step.status === "completed"))
+    return "done";
+  if (plan.steps.every((step) => step.status === "pending"))
+    return "unstarted";
+  if (at.isBusy === true)
+    return "live";
+  return at.now - at.touchedAt >= STALE_MS ? "stale" : "live";
+}
+const hasRunningAgent = (tracks) => Object.values(tracks).some((track) => track.agents.some((agent) => agent.isRunning));
+function stateNote(state, at) {
+  if (state === "unstarted")
+    return words$2().notStarted;
+  if (state === "stale")
+    return at.touchedAt < 0 ? words$2().waiting : words$2().waitingSince(formatDuration(at.now - at.touchedAt));
+  return "";
+}
+
+const FILES_SHOWN$1 = 2;
+function filesText(files) {
+  if (files.length === 0)
+    return "";
+  const names = files.slice(-FILES_SHOWN$1).reverse().map(baseName).join(", ");
+  const more = files.length > FILES_SHOWN$1 ? ` +${files.length - FILES_SHOWN$1}` : "";
+  return `${words$2().files(files.length)}: ${names}${more}`;
+}
+
+const NONE = { fresh: [], arrived: 0 };
+function cueKeeper() {
+  let last = null;
+  return {
+    reset: () => {
+      last = null;
+    },
+    cuesOf: (sig, seen) => {
+      if (last !== null && last.sig === sig)
+        return last.cues;
+      const before = last?.seen.plan === seen.plan ? last.seen : null;
+      const cues = before === null ? NONE : {
+        ...before.stand !== seen.stand ? { from: before.stand } : {},
+        fresh: seen.done.flatMap((isDone, i) => isDone && before.done[i] !== true ? [i] : []),
+        arrived: before.stand === seen.stand ? Math.max(0, seen.helpers - before.helpers) : 0
+      };
+      last = { sig, seen, cues };
+      return cues;
+    }
+  };
+}
+
+const LAND = { h: 92, base: 66, fadeEnd: 4 };
+const STEP = 8;
+const groundY = (x) => LAND.base + 3.4 * Math.sin(x / 61 + 1.3) + 1.8 * Math.sin(x / 23 + 0.4);
+const hillY = (x) => LAND.base - 13 + 6 * Math.sin(x / 97 + 0.2) + 3 * Math.sin(x / 41 + 2);
+const farY = (x) => LAND.base - 25 + 8 * Math.sin(x / 151 + 2.4) + 3 * Math.sin(x / 67 + 0.9);
+const curve = (y, from, to, lift = 0) => {
+  const xs = Array.from({ length: Math.max(1, Math.ceil((to - from) / STEP)) + 1 }, (_, i) => Math.min(to, from + i * STEP));
+  return xs.map((x, i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${(y(x) + lift).toFixed(1)}`).join("");
+};
+const groundLine = (from, to, lift) => curve(groundY, from, to, lift);
+const rnd = (i, salt) => {
+  const v = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
+  return v - Math.floor(v);
+};
+const px$1 = (cls, box) => `<rect class="${cls}" x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}"/>`;
+const PINE = [[-1, -2, 2, 2], [-4, -5, 8, 3], [-3, -8, 6, 3], [-2, -11, 4, 3], [-1, -13, 2, 2]];
+const PINE_STEP = 52;
+const pines = (width) => {
+  let out = "";
+  for (let i = 0;24 + i * PINE_STEP < width - 12; i += 1) {
+    if (rnd(i, 7) < 0.45)
+      continue;
+    const x = 24 + i * PINE_STEP + rnd(i, 8) * 24;
+    const size = 0.7 + rnd(i, 9) * 0.45;
+    out += `<g transform="translate(${x.toFixed(1)},${(hillY(x) + 1).toFixed(1)}) scale(${size.toFixed(2)})" shape-rendering="crispEdges">${PINE.map((box) => px$1("pine", box)).join("")}</g>`;
+  }
+  return out;
+};
+const LAND_CSS = ".hill{fill:var(--lo);opacity:.07}.hill2{fill:var(--lo);opacity:.11}.pine{fill:var(--lo);opacity:.22}" + ".sg{stop-color:var(--track)}.turf{stroke:var(--line2)}";
+function landSvg(width) {
+  const under = (y) => `${curve(y, 0, width)}L${width} ${LAND.h}L0 ${LAND.h}Z`;
+  const fade = `<linearGradient id="sof" gradientUnits="userSpaceOnUse" x1="0" y1="${LAND.base - 4}" x2="0" y2="${LAND.h - LAND.fadeEnd}"><stop class="sg" offset="0"/><stop class="sg" offset="1" stop-opacity="0"/></linearGradient>`;
+  const sides = `<linearGradient id="edge" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".12" stop-color="#fff"/><stop offset=".88" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="edges"><rect width="${width}" height="${LAND.h}" fill="url(#edge)"/></mask>`;
+  const back = `<g mask="url(#edges)"><path class="hill" d="${under(farY)}"/><path class="hill2" d="${under(hillY)}"/>${pines(width)}<path d="${under(groundY)}" fill="url(#sof)"/><path class="turf" d="${curve(groundY, 0, width)}" fill="none" stroke-width="1.2" stroke-linecap="round"/></g>`;
+  return `<defs>${fade}${sides}</defs>${back}`;
+}
+const INK = "#1F1E1D";
+const OUTFIT = {
+  knit: "#F2727F",
+  knitDark: "#C0263A",
+  denim: "#7FB6E8",
+  denimDark: "#2464A0",
+  white: "#F4F3EE",
+  edge: "#B4B2A6",
+  coffee: "#6B3E1F",
+  button: "#E9B949"
+};
+const CRAB_GRID = { w: 30, feet: 26 };
+const HAPPY_EYES = [[9, 12, 2, 1], [8, 13, 1, 1], [11, 13, 1, 1], [19, 12, 2, 1], [18, 13, 1, 1], [21, 13, 1, 1]];
+const CLAW_Y = 10;
+function stamp$1(f, at) {
+  at.rows.forEach((row, dy) => {
+    for (const run of row.matchAll(/(.)\1*/g)) {
+      const colour = at.map[run[0][0] ?? ""];
+      if (colour)
+        f([at.x + (run.index ?? 0), at.y + dy, run[0].length, 1], colour);
+    }
+  });
+}
+function everyday(f) {
+  const o = OUTFIT;
+  stamp$1(f, { x: 7, y: 2, rows: [".......ww.......", "......wwww......", "....mmmmmmmm....", "..mmdmmdmmdmmd..", ".mmdmmdmmdmmdmm.", "mmdmmdmmdmmdmmdm", "mmmmmmmmmmmmmmmm", "cccccccccccccccc", "eeeeeeeeeeeeeeee"], map: { m: o.knit, d: o.knitDark, w: o.white, c: o.white, e: o.edge } });
+  stamp$1(f, { x: 7, y: 14, rows: [".ss..........ss.", ".ss..........ss.", "..ss........ss..", "...dddddddddd...", "...dllttllld...", "dddddddddddddddd", "dddddddddddddddd", "llllllllllllllll"], map: { s: o.denimDark, d: o.denimDark, l: o.denim, t: o.button } });
+  stamp$1(f, { x: 23, y: 4, rows: [".kkkk.", "ekkkke", "wwwwee", "wkkw.e", "wwwwee", "eeee.."], map: { k: o.coffee, w: o.white, e: o.edge } });
+}
+function crabSvg(shell, face = "awake") {
+  const runs = new Map;
+  const f = ([x, y, w, h], colour, group = "bd") => {
+    const key = `${group} ${colour}`;
+    runs.set(key, `${runs.get(key) ?? ""}M${x} ${y}h${w}v${h}h${-w}z`);
+  };
+  f([7, 10, 16, 12], shell);
+  f([3, 14, 4, 4], shell);
+  f([23, CLAW_Y, 4, 4], shell);
+  const eyes = face === "happy" ? HAPPY_EYES : [[9, 12, 2, 2], [19, 12, 2, 2]];
+  eyes.forEach((box) => f(box, INK));
+  everyday(f);
+  for (const x of [7, 17])
+    f([x, 22, 2, 4], shell, "la");
+  for (const x of [11, 21])
+    f([x, 22, 2, 4], shell, "lb");
+  const group = (name) => [...runs].filter(([key]) => key.startsWith(`${name} `)).map(([key, d]) => `<path fill="${key.slice(name.length + 1)}" d="${d}"/>`).join("");
+  return `<g transform="translate(0,${-CRAB_GRID.feet})" shape-rendering="crispEdges"><g class="bd">${group("bd")}</g><g class="la">${group("la")}</g><g class="lb">${group("lb")}</g></g>`;
+}
+
+const DARK$2 = {
+  line: "rgba(255,255,255,.14)",
+  lineStrong: "rgba(255,255,255,.24)",
+  track: "rgba(255,255,255,.10)",
+  hi: "rgba(255,255,255,.92)",
+  mid: "rgba(255,255,255,.72)",
+  lo: "rgba(255,255,255,.52)",
+  on: "rgba(0,0,0,.72)"
+};
+const LIGHT$2 = {
+  line: "rgba(0,0,0,.14)",
+  lineStrong: "rgba(0,0,0,.22)",
+  track: "rgba(0,0,0,.08)",
+  hi: "rgba(0,0,0,.90)",
+  mid: "rgba(0,0,0,.68)",
+  lo: "rgba(0,0,0,.52)",
+  on: "#FFFFFF"
+};
+const HEX_RADIX$3 = 16;
+const TINT$1 = 0.16;
+const LINE = 0.36;
+const alphaOf$3 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$3)).join(",")},${alpha})`;
+const tone = (fg) => ({ fg, tint: alphaOf$3(fg, TINT$1), line: alphaOf$3(fg, LINE) });
+const ROLES$3 = {
+  run: { dark: tone("#B19CF3"), light: tone("#6243C4") },
+  ok: { dark: tone("#6FC593"), light: tone("#1F6E43") },
+  danger: { dark: tone("#F2727F"), light: tone("#C0263A") },
+  edit: { dark: tone("#E58A5F"), light: tone("#A94A26") },
+  amber: { dark: tone("#E9B949"), light: tone("#8A6000") },
+  tide: { dark: tone("#7FB6E8"), light: tone("#2464A0") },
+  plan: { dark: tone("#E07BC0"), light: tone("#A8337F") }
+};
+const ROLE_NAMES = Object.keys(ROLES$3);
+function palette$1(isLight) {
+  const mode = isLight ? "light" : "dark";
+  const roles = Object.fromEntries(ROLE_NAMES.map((role) => [role, ROLES$3[role][mode]]));
+  return { ...isLight ? LIGHT$2 : DARK$2, ...roles };
+}
+function vars(p) {
+  const tones = ROLE_NAMES.map((role) => `--${role}:${p[role].fg};--${role}-t:${p[role].tint};--${role}-l:${p[role].line}`);
+  return [
+    `--line:${p.line};--line2:${p.lineStrong};--track:${p.track}`,
+    `--hi:${p.hi};--mid:${p.mid};--lo:${p.lo};--on:${p.on}`,
+    ...tones
+  ].join(";");
+}
+const FONT$1 = `-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,system-ui,sans-serif`;
+const MONO_FONT = `ui-monospace,"SF Mono",Menlo,Consolas,monospace`;
+const TYPE = [
+  `text{font-family:${FONT$1};font-variant-numeric:tabular-nums}`,
+  `.mono{font-family:${MONO_FONT}}`,
+  ".headline{font-size:16px;font-weight:600}",
+  ".title{font-size:13.5px;font-weight:600}",
+  ".label{font-size:12px;font-weight:500}",
+  ".micro{font-size:10.5px;font-weight:500}",
+  ".hi{fill:var(--hi)}.mid{fill:var(--mid)}.lo{fill:var(--lo)}",
+  ".f-edit{fill:var(--edit)}.f-ok{fill:var(--ok)}.f-danger{fill:var(--danger)}.f-run{fill:var(--run)}.f-amber{fill:var(--amber)}.f-tide{fill:var(--tide)}.f-plan{fill:var(--plan)}"
+].join("");
+const CALM = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+function svgStyle$1(extra = "") {
+  const dark = vars(palette$1(false));
+  const light = vars(palette$1(true));
+  return `<style>svg{${dark}}svg.t-light{${light}}@media (prefers-color-scheme: light){svg.t-auto{${light}}}${TYPE}${extra}${CALM}</style>`;
+}
+function svgDoc$2(size, body, extraCss = "") {
+  const { width, height, theme } = size;
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="t-${theme}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${svgStyle$1(extraCss)}${body}</svg>`;
+}
+
+const PAD$3 = 12;
+const EDGE$1 = 22;
+const GOAL_INSET = 12;
+const GOAL_ROOM = 22;
+const LIFT = 7;
+const MIN_GAP = 13;
+const CRAB_SCALE = 1.2;
+const HELPER = { scale: 0.7, gap: 17, behind: 27, shown: 3 };
+const CLAY = "#D97757";
+const SHELLS = ["#4FA3C7", "#6BB26F", "#B07CC6"];
+const OUTSIDE = { chatgpt: "#10A37F", gemini: "#5B8DEF" };
+const WALK = { delay: 0.55, min: 1.1, max: 2.8, perPx: 1 / 180, stride: 0.3, samples: 8 };
+const HOP_DELAY = 0.2;
+const HOP_STAGGER = 0.12;
+const SCHEME = "<style>:root{color-scheme:light dark}</style>";
+function layOf(spec) {
+  const n = spec.steps.length;
+  const x0 = PAD$3 + EDGE$1;
+  const goal = spec.width - PAD$3 - GOAL_INSET;
+  const x1 = Math.max(x0, goal - GOAL_ROOM);
+  const at = (i) => n <= 1 ? (x0 + x1) / 2 : x0 + (x1 - x0) * i / (n - 1);
+  const standX = spec.stand >= n ? goal - EDGE$1 : at(spec.stand);
+  return { x0, x1, goal, at, standX, hasStones: n <= 1 || (x1 - x0) / (n - 1) >= MIN_GAP };
+}
+const f1 = (n) => n.toFixed(1);
+const xml = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const onPath = (x) => `translate(${f1(x)},${f1(groundY(x) + LIFT)})`;
+const CHECK$1 = "M-2.3 .2L-.7 1.8L2.4-1.5";
+function stoneSvg(spec, i, o) {
+  const step = spec.steps[i];
+  const isFresh = o.cues.fresh.includes(i);
+  const tip = `<title>${xml(spec.tip(i + 1, step.title))}</title><circle r="10" fill="transparent"/>`;
+  let mark = '<circle r="3.6" fill="none" stroke="var(--line2)" stroke-width="1.4"/>';
+  if (step.isDone)
+    mark = `<g${isFresh ? ' class="pop"' : ""}><circle r="5" class="f-ok"/><path d="${CHECK$1}"${isFresh ? ' class="tk" pathLength="1"' : ""} fill="none" stroke="var(--on)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+  else if (i === spec.stand && spec.isLive)
+    mark = '<circle r="5.5" fill="none" stroke="var(--edit)" stroke-width="1.2" class="ring"/><circle r="5" fill="none" stroke="var(--edit)" stroke-width="1.6"/><circle r="2.3" class="f-edit"/>';
+  else if (i === spec.stand)
+    mark = '<circle r="5" fill="none" stroke="var(--lo)" stroke-width="1.6"/><circle r="2.3" fill="var(--lo)"/>';
+  return `<g transform="${onPath(o.lay.at(i))}"><g class="st">${tip}${mark}</g></g>`;
+}
+function pathSvg(spec, o) {
+  const { lay, cues } = o;
+  const isReached = spec.stand >= spec.steps.length;
+  const end = isReached ? lay.goal : lay.standX;
+  const holes = lay.hasStones ? spec.steps.map((_, i) => `<circle cx="${f1(lay.at(i))}" cy="${f1(groundY(lay.at(i)) + LIFT)}" r="7.5" fill="#000"/>`).join("") : "";
+  const mask = `<mask id="gaps" maskUnits="userSpaceOnUse"><rect width="${spec.width}" height="${LAND.h}" fill="#fff"/>${holes}</mask>`;
+  const way = `<path d="${groundLine(lay.x0, lay.goal, LIFT)}" fill="none" stroke="var(--line2)" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="1.5 4.5"/>`;
+  const fromX = cues.from === undefined ? end : cues.from >= spec.steps.length ? lay.goal : lay.at(cues.from);
+  const settled = Math.min(fromX, end);
+  const walked = settled > lay.x0 ? `<path d="${groundLine(lay.x0, settled, LIFT)}" fill="none" class="lit" stroke-width="2.2" stroke-linecap="round"/>` : "";
+  const grows = end > settled ? `<path d="${groundLine(settled, end, LIFT)}" pathLength="1" fill="none" class="lit grow" stroke-width="2.2" stroke-linecap="round" style="animation-duration:${o.walk.toFixed(2)}s"/>` : "";
+  return `<defs>${mask}</defs><g mask="url(#gaps)">${way}${walked}${grows}</g>`;
+}
+const goalSvg = (x, isReached) => `<g transform="translate(${f1(x)},${f1(groundY(x))})" shape-rendering="crispEdges"><rect fill="var(--lo)" x="0" y="-17" width="1.5" height="17"/><rect class="${isReached ? "f-ok" : "flag"}" x="1.5" y="-17" width="8" height="5.5"/></g>`;
+const eased = (f) => f * f * (3 - 2 * f);
+function walkCss(fromX, home, seconds) {
+  const frames = Array.from({ length: WALK.samples + 1 }, (_, k) => {
+    const x = fromX + (home - fromX) * eased(k / WALK.samples);
+    return `${f1(100 * k / WALK.samples)}%{transform:translate(${f1(x - home)}px,${f1(groundY(x) - groundY(home))}px)}`;
+  }).join("");
+  const strides = Math.max(1, Math.round(seconds / WALK.stride));
+  return `.walkin{animation:walkin ${seconds.toFixed(2)}s linear ${WALK.delay}s both}@keyframes walkin{${frames}}` + `.walkin .la{animation:st ${WALK.stride}s steps(1) ${WALK.delay}s ${strides}}.walkin .lb{animation:st ${WALK.stride}s steps(1) ${(WALK.delay + WALK.stride / 2).toFixed(2)}s ${strides}}`;
+}
+const standing = (x, scale, inner) => `<g transform="translate(${f1(x - CRAB_GRID.w * scale / 2)},${f1(groundY(x) + 1)}) scale(${scale})">${inner}</g>`;
+function helpersSvg(spec, lay, o) {
+  const { cues } = o;
+  const after = cues.from === undefined ? HOP_DELAY : WALK.delay + o.walk;
+  const shown = spec.helpers.slice(0, HELPER.shown);
+  const isRoomLeft = lay.standX - HELPER.behind - shown.length * HELPER.gap > PAD$3;
+  return shown.map((helper, k) => {
+    const x = isRoomLeft ? lay.standX - HELPER.behind - k * HELPER.gap : lay.standX + HELPER.behind + k * HELPER.gap;
+    const shell = helper.outside === null ? SHELLS[k % SHELLS.length] : OUTSIDE[helper.outside];
+    const isNew = cues.from !== undefined || k >= shown.length - cues.arrived;
+    const body = `<g class="wk">${crabSvg(shell)}</g>`;
+    const hop = `<g class="hop" style="animation-delay:${(after + k * HOP_STAGGER).toFixed(2)}s">${body}</g>`;
+    return `<g class="st"><title>${xml(helper.task)}</title>${standing(x, HELPER.scale, isNew ? hop : body)}</g>`;
+  }).join("");
+}
+function leadSvg(spec, lay, o) {
+  const isReached = spec.stand >= spec.steps.length;
+  const crab = crabSvg(CLAY, isReached ? "happy" : "awake");
+  const breath = spec.isLive && !isReached ? `<g class="br">${crab}</g>` : crab;
+  const inner = o.cues.from === undefined ? breath : `<g class="walkin">${breath}</g>`;
+  return standing(lay.standX, CRAB_SCALE, inner);
+}
+const CSS = [
+  LAND_CSS,
+  ".lit{stroke:var(--ok);opacity:.85}.flag{fill:var(--lo);opacity:.6}",
+  ".st{transform-box:fill-box;transform-origin:center;transition:transform .18s cubic-bezier(.2,.8,.2,1)}.st:hover{transform:scale(1.3)}",
+  ".ring{transform-box:fill-box;transform-origin:center;animation:ring 2.4s cubic-bezier(.2,.7,.3,1) infinite}@keyframes ring{0%{opacity:.75;transform:scale(.8)}70%,100%{opacity:0;transform:scale(2)}}",
+  ".br{animation:br 2.8s ease-in-out infinite}@keyframes br{50%{transform:translateY(-1px)}}",
+  ".wk .la{animation:st .5s steps(1) infinite}.wk .lb{animation:st .5s steps(1) -.25s infinite}@keyframes st{50%{transform:translateY(-1px)}}",
+  ".pop{transform-box:fill-box;transform-origin:center;animation:pop .45s cubic-bezier(.3,1.5,.5,1) both}@keyframes pop{from{transform:scale(.3);opacity:0}}",
+  ".tk{stroke-dasharray:1;animation:tk .35s cubic-bezier(.2,.8,.2,1) .3s both}@keyframes tk{from{stroke-dashoffset:1}}",
+  `.grow{stroke-dasharray:1;animation:grow 1s cubic-bezier(.45,0,.25,1) ${WALK.delay}s both}@keyframes grow{from{stroke-dashoffset:1}}`,
+  ".hop{animation:hop .5s cubic-bezier(.3,1.4,.5,1) both}@keyframes hop{from{transform:translateY(-12px);opacity:0}}"
+].join("");
+function heroSvg(spec, cues) {
+  const lay = layOf(spec);
+  const fromX = cues.from === undefined ? lay.standX : cues.from >= spec.steps.length ? lay.goal - EDGE$1 : lay.at(cues.from);
+  const walk = Math.min(WALK.max, WALK.min + Math.abs(lay.standX - fromX) * WALK.perPx);
+  const stones = lay.hasStones ? spec.steps.map((_, i) => stoneSvg(spec, i, { lay, cues })).join("") : "";
+  const css = CSS + (cues.from === undefined ? "" : walkCss(fromX, lay.standX, walk));
+  const body = SCHEME + landSvg(spec.width) + pathSvg(spec, { lay, cues, walk }) + goalSvg(lay.goal, spec.stand >= spec.steps.length) + stones + helpersSvg(spec, lay, { cues, walk }) + leadSvg(spec, lay, { cues, walk });
+  return { source: svgDoc$2({ width: spec.width, height: LAND.h, theme: spec.theme }, body, css), alt: spec.alt, width: spec.width, height: LAND.h };
+}
+
+const CHECK = { left: 4.5, low: 3.5, right: 5, rise: 3.5, dip: 1.5 };
+const SMALL_R = 3.5;
+const LIVE_R = 3;
+const RING_R = 6.5;
+function checkMark(cx, cy) {
+  const path = `M${cx - CHECK.left} ${cy + 0.25}L${cx - CHECK.dip} ${cy + CHECK.low}L${cx + CHECK.right} ${cy - CHECK.rise}`;
+  return `<path d="${path}" data-m-done="" fill="none" stroke="var(--ok)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+function hollowRing(cx, cy) {
+  return `<circle cx="${cx}" cy="${cy}" r="${SMALL_R}" fill="none" stroke="var(--line2)" stroke-width="1.5"/>`;
+}
+function stepDot(dot) {
+  const { cx, cy, state } = dot;
+  if (state === "done")
+    return checkMark(cx, cy);
+  if (state === "next")
+    return hollowRing(cx, cy);
+  if (dot.isLive === false)
+    return `<circle cx="${cx}" cy="${cy}" r="${SMALL_R}" fill="var(--lo)"/>`;
+  return `<circle cx="${cx}" cy="${cy}" r="${RING_R}" fill="none" stroke="var(--edit-l)"/><circle cx="${cx}" cy="${cy}" r="${LIVE_R}" class="f-edit breathe"/>`;
+}
+
+const heroCues = cueKeeper();
+const MARK_COLS = 3;
+const MARK$1 = { w: 16, h: 20, cx: 8, cy: 10 };
+const PAGE_PAD = 1;
+const ROOM_STEPS = 12;
+const PX_PER_COL = 8.5;
+const HERO_W = { min: 200, max: 720 };
+function entriesOf(view) {
+  const { steps } = view.plan;
+  const current = currentIndex(steps, view.tracks);
+  const shown = windowOf(steps.length, anchorIndex(steps, view.tracks), ROOM_STEPS);
+  const stateOf = (step, index) => {
+    if (index === current || step.status === "in_progress")
+      return "current";
+    return step.status === "completed" ? "done" : "next";
+  };
+  const rows = steps.slice(shown.start, shown.end).map((step, offset) => {
+    const state = stateOf(step, shown.start + offset);
+    return { key: step.key, state, isDone: state === "done", step };
+  });
+  const above = shown.start > 0 ? [{ key: "more-above", state: "done", isDone: true, more: words$2().earlierSteps(shown.start) }] : [];
+  const below = shown.end < steps.length ? [{ key: "more-below", state: "next", isDone: false, more: words$2().moreSteps(steps.length - shown.end) }] : [];
+  return [...above, ...rows, ...below];
+}
+function headOf$1(plan, tracks, isWaiting = false) {
+  const say = words$2();
+  const { steps } = plan;
+  const current = currentIndex(steps, tracks);
+  const underWay = steps.filter((step) => step.status === "in_progress").length;
+  if (current >= 0 && isWaiting)
+    return say.waitHead(current + 1, steps.length);
+  if (underWay > 1)
+    return say.stepsHead(underWay, steps.length);
+  if (current >= 0)
+    return say.stepHead(current + 1, steps.length);
+  const next = steps.findIndex((step) => step.status !== "completed");
+  if (next < 0)
+    return say.drawnCount(steps.length, steps.length);
+  return say.nextHead(next + 1, steps.length);
+}
+function metaOf$2(view) {
+  const eta = etaOf(view.plan, view.tracks);
+  const right = view.note !== "" ? view.note : eta === null ? "" : words$2().left(formatDuration(eta));
+  const { steps } = view.plan;
+  const done = steps.filter((step) => step.status === "completed").length;
+  const count = done > 0 && done < steps.length ? words$2().drawnCount(done, steps.length) : "";
+  return [words$2().from(view.plan.source), count, right].filter(Boolean).join(" · ");
+}
+function tickedRuns(steps, tracks) {
+  const runs = new Map;
+  let run = 0;
+  steps.forEach((step, index) => {
+    run = step.status === "completed" && isTickedUnseen(tracks[step.key]) ? run + 1 : 0;
+    const isLast = run > 0 && !(steps[index + 1]?.status === "completed" && isTickedUnseen(tracks[steps[index + 1]?.key ?? ""]));
+    if (isLast)
+      runs.set(step.key, run);
+  });
+  return runs;
+}
+function doneLine(step, view) {
+  const track = view.tracks[step.key];
+  if (isTickedUnseen(track)) {
+    const run = tickedRuns(view.plan.steps, view.tracks).get(step.key) ?? 0;
+    if (run === 0)
+      return "";
+    return run === 1 ? words$2().tickedAtOnce : words$2().tickedTogether(run);
+  }
+  return track?.finishedAt ? words$2().doneAgo(formatDuration(Math.max(0, view.now - track.finishedAt))) : "";
+}
+function outsideOfAgents(agents) {
+  const map = {};
+  for (const run of Array.isArray(agents) ? agents : []) {
+    const o = run;
+    const worker = o?.outside?.worker;
+    if (typeof o?.toolUseId === "string" && (worker === "chatgpt" || worker === "gemini"))
+      map[o.toolUseId] = { worker, task: String(o.outside?.task ?? "") };
+  }
+  return map;
+}
+function helperTask(agent, outside) {
+  const o = outside[agent.key];
+  return o === undefined ? agent.description : `↗ ${words$2().outsideBadges[o.worker]}: ${o.task || agent.description}`;
+}
+function whoOf(helpers, isLive) {
+  const say = words$2();
+  if (helpers.length === 1)
+    return [say.helperOn(helpers[0])];
+  if (helpers.length > 1)
+    return [say.helpersOn(helpers.length), ...helpers.map((task) => `•  ${task}`)];
+  return isLive ? [say.claudeOn] : [];
+}
+function currentLines(ui, step, view) {
+  const { Text } = ui;
+  const say = words$2();
+  const track = view.tracks[step.key];
+  const running = (track?.agents ?? []).filter((agent) => agent.isRunning);
+  const done = (track?.agents ?? []).length - running.length;
+  const elapsed = durationOf(track, view.now);
+  const who = whoOf(running.map((agent) => helperTask(agent, view.outside)), view.isLive);
+  const meta = [
+    step.checksTotal > 0 ? say.checks(step.checksDone, step.checksTotal) : "",
+    elapsed === null || view.isWaiting === true ? "" : say.runningFor(formatDuration(elapsed)),
+    done > 0 ? say.agentsDone(done) : ""
+  ].filter(Boolean);
+  const files = filesText(track?.files ?? []);
+  return [
+    ...who.map((line, n) => h(Text, {
+      key: `who-${n}`
+    }, line)),
+    meta.length > 0 ? h(Text, {
+      key: "meta",
+      dimColor: true
+    }, meta.join(" · ")) : null,
+    files !== "" ? h(Text, {
+      key: "files",
+      dimColor: true
+    }, files) : null
+  ];
+}
+function wordsOf$1(ui, entry, view) {
+  const { Text } = ui;
+  if (entry.more !== undefined)
+    return [h(Text, {
+      key: "more",
+      dimColor: true
+    }, entry.more)];
+  const step = entry.step;
+  if (entry.state === "current")
+    return [h(Text, {
+      key: "title",
+      weight: "semibold"
+    }, step.title), ...currentLines(ui, step, view)];
+  if (entry.state === "next")
+    return [h(Text, {
+      key: "title"
+    }, step.title)];
+  const when = doneLine(step, view);
+  return [h(Text, {
+    key: "title",
+    dimColor: true
+  }, step.title), when !== "" ? h(Text, {
+    key: "when",
+    dimColor: true,
+    size: "footnote"
+  }, when) : null];
+}
+function markOf(ui, entry, view) {
+  const { Box, Svg } = ui;
+  if (entry.more !== undefined)
+    return h(Box, {
+      key: "mark",
+      width: MARK_COLS,
+      flexShrink: 0
+    });
+  const isClay = entry.state === "current" && view.isLive;
+  const dot = isClay ? `<circle cx="${MARK$1.cx}" cy="${MARK$1.cy}" r="3.5" class="f-edit"/>` : stepDot({ cx: MARK$1.cx, cy: MARK$1.cy, state: entry.state, isLive: false });
+  const source = svgDoc$2({ width: MARK$1.w, height: MARK$1.h, theme: view.theme }, dot);
+  return h(Box, {
+    key: "mark",
+    width: MARK_COLS,
+    flexShrink: 0
+  }, h(Svg, {
+    key: "mark",
+    source,
+    alt: entry.state,
+    width: MARK$1.w,
+    height: MARK$1.h
+  }));
+}
+const PEEK = { lines: 8, cells: 76 };
+function peekOf$1(ui, entry, view) {
+  const { Box, Text } = ui;
+  if (entry.state !== "done" || entry.step === undefined)
+    return null;
+  const track = view.tracks[entry.step.key];
+  const helpers = (track?.agents ?? []).filter((agent) => !agent.isRunning).map((agent) => `•  ${helperTask(agent, view.outside)}`);
+  const files = filesText(track?.files ?? []);
+  if (helpers.length === 0 && files === "")
+    return null;
+  const lines = [...helpers, files].filter(Boolean).slice(0, PEEK.lines).map((line) => line.slice(0, PEEK.cells));
+  return h(Box, {
+    display: "none",
+    hover: { display: "flex" },
+    flexDirection: "column",
+    borderStyle: "round",
+    borderDimColor: true,
+    paddingX: 1
+  }, helpers.length > 0 ? h(Text, {
+    key: "peek-head",
+    dimColor: true
+  }, words$2().agentsDone(helpers.length)) : null, lines.map((line, n) => h(Text, {
+    key: `peek-${n}`
+  }, line)));
+}
+function rowOf(ui, entry, view) {
+  const { Box } = ui;
+  const isCurrent = entry.state === "current" && entry.more === undefined;
+  return h(Box, {
+    key: `step-${entry.key}`,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    ...isCurrent ? { borderStyle: "round", borderDimColor: true, paddingX: 1, paddingY: 1, marginX: -1 } : {}
+  }, markOf(ui, entry, view), h(Box, {
+    flexDirection: "column",
+    flexGrow: 1,
+    flexShrink: 1
+  }, wordsOf$1(ui, entry, view), peekOf$1(ui, entry, view)));
+}
+function helpersOf(view, index) {
+  const step = view.plan.steps[index];
+  const running = step === undefined ? [] : (view.tracks[step.key]?.agents ?? []).filter((agent) => agent.isRunning);
+  return running.map((agent) => ({ task: helperTask(agent, view.outside), outside: view.outside[agent.key]?.worker ?? null }));
+}
+function heroOf(ui, view) {
+  const { Svg } = ui;
+  const { steps } = view.plan;
+  const current = currentIndex(steps, view.tracks);
+  const next = steps.findIndex((step) => step.status !== "completed");
+  const stand = current >= 0 ? current : next < 0 ? steps.length : next;
+  const width = Math.round(Math.min(HERO_W.max, Math.max(HERO_W.min, (view.columns - 2 * PAGE_PAD) * PX_PER_COL)));
+  const helpers = current >= 0 ? helpersOf(view, current) : [];
+  const done = steps.map((step) => step.status === "completed");
+  const seen = { plan: `${view.plan.source}:${steps[0]?.key ?? ""}:${steps.length}`, stand, done, helpers: helpers.length };
+  const { isLive } = view;
+  const sig = JSON.stringify([width, view.theme, isLive, steps.map((step) => [step.title, step.status]), helpers]);
+  const say = words$2();
+  const spec = { width, steps: steps.map((step, i) => ({ title: step.title, isDone: done[i] === true })), stand, isLive, helpers, theme: view.theme, alt: headOf$1(view.plan, view.tracks, view.isWaiting), tip: (at, title) => `${say.stepTitle(at)}: ${title}` };
+  const hero = heroSvg(spec, heroCues.cuesOf(sig, seen));
+  return h(Svg, {
+    key: "journey",
+    source: hero.source,
+    alt: hero.alt,
+    width: hero.width,
+    height: hero.height,
+    isInteractive: true
+  });
+}
+function deskPlan(ui, view) {
+  const { Box, Text } = ui;
+  const entries = entriesOf(view);
+  const meta = metaOf$2(view);
+  return h(Box, {
+    flexDirection: "column",
+    paddingX: PAGE_PAD,
+    paddingBottom: 1,
+    rowGap: 2
+  }, h(Box, {
+    key: "hero",
+    flexDirection: "column"
+  }, heroOf(ui, view)), h(Box, {
+    key: "head",
+    flexDirection: "column",
+    rowGap: 1
+  }, h(Text, {
+    size: "heading",
+    weight: "semibold"
+  }, headOf$1(view.plan, view.tracks, view.isWaiting)), meta !== "" && h(Text, {
+    dimColor: true
+  }, meta)), h(Box, {
+    key: "path",
+    flexDirection: "column",
+    rowGap: 1
+  }, entries.map((entry) => rowOf(ui, entry, view))));
+}
+
+const GLYPH_CELLS = 2;
+const PAD$2 = 1;
+const BAR_MIN$3 = 8;
+const CHROME_ROWS = 3;
+const AGENTS_SHOWN = 3;
+const MIN_STEP_ROWS = 3;
+const TITLE_MAX = 160;
+function header(ui, left, right) {
+  const { Box, Text } = ui;
+  return h(Box, {
+    key: "head",
+    flexDirection: "row",
+    justifyContent: "space-between"
+  }, h(Text, {
+    bold: true,
+    wrap: "truncate-end"
+  }, left), h(Box, {
+    flexShrink: 1,
+    marginLeft: 2
+  }, h(Text, {
+    dimColor: true,
+    wrap: "truncate-start"
+  }, right)));
+}
+function bar$1(ui, view) {
+  const { Box, Text } = ui;
+  const width = Math.max(BAR_MIN$3, view.columns - 2 * PAD$2 - (view.eta === "" ? 0 : view.eta.length + 2));
+  const filled = Math.round(width * view.percent / 100);
+  return h(Box, {
+    key: "bar",
+    flexDirection: "row"
+  }, h(Text, {
+    color: view.percent >= 100 ? "success" : undefined
+  }, "━".repeat(filled)), h(Text, {
+    dimColor: true
+  }, "━".repeat(width - filled)), view.eta !== "" && h(Text, {
+    dimColor: true
+  }, `  ${view.eta}`));
+}
+function checksText(step) {
+  return step.checksTotal > 0 ? `${step.checksDone}/${step.checksTotal}` : "";
+}
+function lookOf(step, context) {
+  const elapsed = durationOf(context.track, context.now);
+  const time = elapsed === null ? "" : formatDuration(elapsed);
+  if (step.status === "completed")
+    return { glyph: "✓", glyphColor: "success", isDim: true, isBold: false, right: isTickedUnseen(context.track) ? words$2().tickedAtOnce : time };
+  if (step.status === "in_progress") {
+    const right = context.isCurrent ? time : [checksText(step), time].filter(Boolean).join(" · ");
+    const live = context.isLive ? "claude" : undefined;
+    return { glyph: "◐", glyphColor: live, isDim: !context.isCurrent, isBold: context.isCurrent, right, rightColor: context.isCurrent ? live : undefined };
+  }
+  return { glyph: "○", isDim: false, isBold: false, right: checksText(step) };
+}
+function stepRow$1(ui, step, look) {
+  const { Box, Text } = ui;
+  return h(Box, {
+    key: `step-${step.key}`,
+    flexDirection: "row"
+  }, h(Box, {
+    width: GLYPH_CELLS,
+    flexShrink: 0
+  }, h(Text, {
+    color: look.glyphColor,
+    dimColor: look.glyphColor === undefined && look.isDim
+  }, look.glyph)), h(Box, {
+    flexGrow: 1,
+    flexShrink: 1
+  }, h(Text, {
+    wrap: "truncate-end",
+    bold: look.isBold,
+    dimColor: look.isDim
+  }, step.title.slice(0, TITLE_MAX))), look.right !== "" && h(Box, {
+    flexShrink: 0,
+    marginLeft: 1
+  }, h(Text, {
+    color: look.rightColor,
+    dimColor: look.rightColor === undefined
+  }, look.right)));
+}
+function detailLines(step, track, outside = {}) {
+  const done = track?.agents.filter((agent) => !agent.isRunning).length ?? 0;
+  const parts = [
+    step.checksTotal > 0 ? words$2().checks(step.checksDone, step.checksTotal) : "",
+    filesText(track?.files ?? []),
+    done > 0 ? words$2().agentsDone(done) : ""
+  ];
+  const running = (track?.agents ?? []).filter((agent) => agent.isRunning).map((agent) => helperTask(agent, outside));
+  return { summary: parts.filter(Boolean).join(" · "), agents: running.slice(0, AGENTS_SHOWN) };
+}
+function details(ui, lines) {
+  const { Box, Text } = ui;
+  return [
+    lines.summary !== "" && h(Box, {
+      key: "detail-summary",
+      flexDirection: "row",
+      paddingLeft: GLYPH_CELLS
+    }, h(Text, {
+      dimColor: true,
+      wrap: "truncate-end"
+    }, `› ${lines.summary}`)),
+    ...lines.agents.map((agent, index) => h(Box, {
+      key: `detail-agent-${index}`,
+      flexDirection: "row",
+      paddingLeft: GLYPH_CELLS
+    }, h(Text, {
+      color: "claude"
+    }, "● "), h(Text, {
+      dimColor: true,
+      wrap: "truncate-end"
+    }, agent)))
+  ];
+}
+function more(ui, key, text) {
+  const { Box, Text } = ui;
+  return h(Box, {
+    key
+  }, h(Text, {
+    dimColor: true
+  }, `  ${text}`));
+}
+function detailCount(lines) {
+  return (lines.summary === "" ? 0 : 1) + lines.agents.length;
+}
+function stepList(ui, view, rows) {
+  const { steps } = view.plan;
+  const isLive = isLiveView(view);
+  const current = currentIndex(steps, view.tracks);
+  const currentStep = steps[current];
+  const lines = currentStep === undefined ? { summary: "", agents: [] } : detailLines(currentStep, view.tracks[currentStep.key], view.outside);
+  const room = Math.max(MIN_STEP_ROWS, rows - CHROME_ROWS - detailCount(lines));
+  const shown = windowOf(steps.length, anchorIndex(steps, view.tracks), room);
+  const out = [];
+  if (shown.start > 0)
+    out.push(more(ui, "more-above", `✓ ${words$2().moreSteps(shown.start)}`));
+  steps.slice(shown.start, shown.end).forEach((step, offset) => {
+    const isCurrent = shown.start + offset === current;
+    out.push(stepRow$1(ui, step, lookOf(step, { track: view.tracks[step.key], now: view.now, isCurrent, isLive })));
+    if (isCurrent)
+      out.push(...details(ui, lines));
+  });
+  if (shown.end < steps.length)
+    out.push(more(ui, "more-below", `+${words$2().moreSteps(steps.length - shown.end)}`));
+  return out;
+}
+function headline(plan) {
+  const progress = progressOf(plan);
+  return `Plan · ${words$2().headline(progress.done, progress.total)}`;
+}
+function emptyPane(ui) {
+  const { Box, Text } = ui;
+  return h(Box, {
+    flexDirection: "column",
+    paddingX: PAD$2
+  }, h(Text, {
+    bold: true
+  }, "Plan"), h(Box, {
+    key: "empty",
+    flexDirection: "row",
+    flexWrap: "wrap"
+  }, h(Text, {
+    wrap: "wrap"
+  }, h(Text, {
+    bold: true
+  }, words$2().emptyLead), h(Text, {
+    dimColor: true
+  }, ` · ${words$2().emptyHow}`))));
+}
+function deskEmpty(ui) {
+  const { Box, Text } = ui;
+  return h(Box, {
+    flexDirection: "column",
+    paddingX: 1,
+    paddingY: 1,
+    rowGap: 1
+  }, h(Text, {
+    size: "heading",
+    weight: "semibold"
+  }, words$2().emptyLead), h(Text, {
+    dimColor: true
+  }, words$2().emptyHow));
+}
+function desktopPane(ui, view, columns) {
+  const plan = view.plan;
+  if (plan === null || plan.steps.length === 0)
+    return deskEmpty(ui);
+  const state = stateOf$2({ ...view, plan });
+  const isWaiting = state === "stale";
+  const shown = { plan, tracks: view.tracks, now: view.now, theme: view.theme, outside: view.outside ?? {}, columns };
+  return deskPlan(ui, { ...shown, note: isWaiting ? quietNote(view) : noteOf$1(view), isLive: state === "live", isWaiting });
+}
+function quietNote(view) {
+  const touchedAt = view.touchedAt ?? -1;
+  return touchedAt < 0 ? "" : words$2().quietSince(formatDuration(view.now - touchedAt));
+}
+function stateOf$2(view) {
+  const isBusy = hasRunningAgent(view.tracks);
+  if (view.touchedAt === null && !isBusy)
+    return null;
+  return planState(view.plan, { now: view.now, touchedAt: view.touchedAt ?? view.now, isBusy });
+}
+const isLiveView = (view) => stateOf$2(view) === "live";
+function noteOf$1(view) {
+  if (view.touchedAt === null)
+    return "";
+  const at = { now: view.now, touchedAt: view.touchedAt, isBusy: hasRunningAgent(view.tracks) };
+  return stateNote(planState(view.plan, at), at);
+}
+function planPane(ui, view, layout) {
+  if (layout.surface !== "terminal" && "Svg" in ui)
+    return desktopPane(ui, view, layout.columns);
+  const { Box, Text } = ui;
+  const plan = view.plan;
+  if (plan === null || plan.steps.length === 0)
+    return emptyPane(ui);
+  const eta = etaOf(plan, view.tracks);
+  return h(Box, {
+    flexDirection: "column",
+    paddingX: PAD$2
+  }, header(ui, headline(plan), [plan.source, noteOf$1(view)].filter(Boolean).join(" · ")), bar$1(ui, { percent: progressOf(plan).percent, columns: layout.columns, eta: eta === null || noteOf$1(view) !== "" ? "" : words$2().left(formatDuration(eta)) }), h(Text, null, " "), stepList(ui, { ...view, plan }, layout.rows));
+}
+
+function touchedOf(card, now) {
+  if (typeof card !== "object" || card === null)
+    return null;
+  return card.tone === "live" ? now : -1;
+}
+
+const PLAN_TASKS = { plugin: "plan-steps", key: "tasks" };
+const PLAN_DOC = { plugin: "plan-steps", key: "doc" };
+const PLAN_TRACKS = { plugin: "plan-steps", key: "tracks" };
+const PLAN_HUB = { plugin: "plan-steps", key: "hub" };
+const SAVVY_AGENTS$1 = { plugin: "savvy-progress", key: "agents" };
+async function planPage($, ui, site) {
+  const tasks = (await $.state.get(PLAN_TASKS)).value ?? [];
+  const doc = (await $.state.get(PLAN_DOC)).value ?? null;
+  const tracks = (await $.state.get(PLAN_TRACKS)).value ?? {};
+  const outside = outsideOfAgents((await $.state.get(SAVVY_AGENTS$1)).value);
+  const now = await $.clock.now();
+  const view = { plan: resolvePlan(tasks, doc), tracks, now, theme: "auto", touchedAt: touchedOf((await $.state.get(PLAN_HUB)).value, now), outside };
+  return planPane(ui, view, site);
+}
+
+let current$1 = "en";
+const langOf$1 = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
+function setLang$1(value) {
+  current$1 = langOf$1(value);
+  return current$1;
+}
+const pick$1 = (table) => table[current$1];
+const upper = (text) => text.toLocaleUpperCase(current$1);
+
+const EMPTY = { tests: null, lint: null, root: null, finishedAt: null, durationMs: 0, isRunning: false };
+
+const plural$1 = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+const TR$2 = {
+  ago: { s: (n) => `${n} sn önce`, m: (n) => `${n} dk önce`, h: (n) => `${n} sa önce` },
+  took: (seconds) => `${seconds} sn sürdü`,
+  seconds: (ms, second) => `${(ms / second).toFixed(1).replace(".", ",")} sn`,
+  testsCount: (passed, total) => `testler ${passed}/${total}`,
+  testsTimeout: "testler çok uzun sürdü",
+  testsNotStarted: "testler başlamadı",
+  testsPassed: "testler geçti",
+  testsFailed: "testler başarısız",
+  testsNone: "hiç test çalışmadı",
+  testsRunning: "testler çalışıyor…",
+  runningTail: "çalışıyor…",
+  running: "çalışıyor",
+  testTimeout: "test çok uzun sürdü",
+  testNotStarted: "test başlamadı",
+  testPassed: "test geçti",
+  testFailed: "testler başarısız",
+  testRunning: "test çalışıyor",
+  passedOf: (passed, total) => `${passed}/${total} geçti`,
+  failedOf: (failed, total) => `${failed}/${total} başarısız`,
+  lintTimeout: "yazım kuralları çok uzun sürdü",
+  lintNotStarted: "yazım kuralları başlamadı",
+  lintClean: "yazım kuralları tamam",
+  lintErrors: (errors) => `yazım kuralları: ${errors} hata`,
+  lintFailed: "yazım kuralları sorun buldu",
+  verdict: {
+    running: "Testler çalışıyor…",
+    notRun: "Henüz test çalıştırılmadı",
+    noCommand: "Test komutu bulunamadı",
+    everything: "Her şey yolunda",
+    passHere: "Bu bilgisayarda tüm testler geçti",
+    noneRan: "Hiç test çalışmadı: test komutu çalıştırılacak test bulamadı",
+    passGithubBusy: "Testler geçti, GitHub hâlâ kontrol ediyor",
+    lintClean: "Yazım kuralları denetimi temiz",
+    failing: (n) => `${n} test başarısız`,
+    testsFailing: "Testler başarısız",
+    testsTooLong: "Testler çok uzun sürdü, durduruldu",
+    testsNoStart: "Testler başlatılamadı",
+    lintProblems: (n) => `${n} yazım kuralı sorunu`,
+    lintFailing: "Yazım kuralları denetimi sorun buldu",
+    lintTooLong: "Yazım kuralları denetimi çok uzun sürdü, durduruldu",
+    lintNoStart: "Yazım kuralları denetimi başlatılamadı",
+    githubFailing: (n) => `GitHub'da ${n} otomatik kontrol başarısız`,
+    both: (tests, checks) => `${tests} test ve GitHub'da ${checks} otomatik kontrol başarısız`
+  },
+  local: {
+    title: "Bu bilgisayarda",
+    tests: "Testler",
+    lint: "Yazım kuralları denetimi (lint)",
+    notRun: "henüz çalışmadı",
+    running: "çalışıyor…",
+    passed: "geçti",
+    nPassed: (n) => `${n} test geçti`,
+    nFailed: (failed, total) => `${failed}/${total} başarısız`,
+    failed: "başarısız",
+    noneRan: "hiç test çalışmadı",
+    failedYet: (passed) => `başarısız · ${passed} geçti`,
+    clean: "temiz",
+    problems: (n) => `${n} sorun`,
+    tooLong: "çok uzun sürdü",
+    noStart: "başlatılamadı",
+    when: "Claude bir kaynak dosyayı değiştirince kendiliğinden çalışır.",
+    none: "Bu projede test komutu yok. Bakılan yerler: package.json, pyproject.toml, go.mod, Cargo.toml, pubspec.yaml, phpunit.xml. Claude'dan test eklemesini isteyin ya da bu modun ayarlarına bir test komutu yazın.",
+    runBoth: "Testleri ve yazım kuralları denetimini çalıştır",
+    runTests: "Testleri çalıştır",
+    runLint: "Yazım kuralları denetimini çalıştır",
+    lookAgain: "Yeniden ara"
+  },
+  github: {
+    title: "GitHub'da",
+    checked: (when) => `${when} bakıldı`,
+    pr: (n) => `Değişiklik isteği #${n}`,
+    noPr: "Bu çalışma dalı için izlenen bir değişiklik isteği (pull request) yok. Biri açılınca GitHub'daki otomatik kontrolleri burada görünür.",
+    asking: "GitHub'a soruluyor…",
+    starting: "Henüz kontrol görünmüyor; GitHub başlatıyor olabilir.",
+    noChecks: "GitHub bu değişiklik isteği için hiç otomatik kontrol bildirmedi. Yani orada hiçbir şey test edilmedi; geçerli olan yalnızca bu bilgisayardaki testler.",
+    allSkipped: "GitHub bu değişiklik isteği için bütün kontrolleri atladı.",
+    failing: (failing, total) => `${total} kontrolün ${failing} tanesi başarısız.`,
+    running: (done, total) => `${total} kontrolün ${done} tanesi bitti, gerisi sürüyor.`,
+    allPassed: (total) => `${total} kontrolün hepsi geçti.`,
+    stopped: (passed, total) => `${total} kontrolün ${passed} tanesi geçti; 90 dakika sonra izleme durdu.`,
+    merged: "Bu değişiklik isteği ana çalışma dalına katıldı.",
+    closed: "Bu değişiklik isteği kapatıldı."
+  },
+  chips: { all: "Hepsi", unit: "Birim", e2e: "Akış", lint: "Yazım kuralları", typecheck: "Tür" },
+  suites: { unit: "birim testi", e2e: "akış testi", lint: "yazım kuralları denetimi", typecheck: "tür denetimi" },
+  checkNames: { tests: "testler", lint: "yazım kuralları denetimi" },
+  whyTimeout: "zaman aşımına uğradı",
+  whyNotStarted: "başlatılamadı",
+  whyUnread: "başarısız; hatanın yeri okunamadı",
+  noFile: "dosya belirtilmemiş",
+  openAt: "Hatanın yerini aç",
+  testCount: (count) => `${count} test başarısız`,
+  problemCount: (count) => `${count} sorun`,
+  details: "Ayrıntı",
+  compileError: "kod derlenemedi",
+  paneTitle: "Testler",
+  openCopied: (place) => `Açılamadı, kopyalandı: ${place}`,
+  openFailed: (place) => `Açılamadı: ${place}`,
+  commandRunning: "test-badge: testler ve yazım kuralları denetimi çalışıyor",
+  commandDetails: "test-badge: ayrıntılar açıldı",
+  commandSwitched: (isOn) => `test-badge ${isOn ? "açık" : "kapalı"}`,
+  commandHelp: "Claude kodu düzenleyince testleri ve yazım kuralları denetimini kendiliğinden çalıştırır: aç/kapa; run şimdi başlatır, details sonuçları gösterir",
+  consent: {
+    header: "Testler",
+    question: (commands, root) => `Kod düzenlenen her turdan sonra ${root} içinde şunlar kendiliğinden çalışsın mı?
+${commands.join(`
+`)}`,
+    yes: "Evet, çalıştır",
+    no: "Hayır"
+  },
+  fixSuggestion: "test-badge’in bulduğu başarısız testleri düzelt",
+  fixContext: (command, root) => `test-badge, ${root} içinde \`${command}\` çalıştırdı ve kaldı. Çıktı:`,
+  ci: {
+    eyebrow: "GitHub",
+    allPassed: (passed, total) => `GitHub ${passed}/${total} geçti`,
+    failing: (passed, total, failing) => `GitHub ${passed}/${total} · ${failing} başarısız`,
+    running: (passed, total, pending) => `GitHub ${passed}/${total} · ${pending} sürüyor`,
+    ended: (passed, total) => `GitHub ${passed}/${total} · izleme durdu`,
+    waiting: "GitHub bekleniyor",
+    merged: (n) => `Değişiklik isteği #${n} birleşti`,
+    closed: (n) => `Değişiklik isteği #${n} kapandı`,
+    states: { pending: "sürüyor", pass: "geçti", fail: "başarısız", skipped: "atlandı" },
+    newTalk: (count) => `${count} yeni inceleme/yorum`,
+    logs: "Ayrıntı",
+    openPr: "Değişiklik isteğini aç",
+    askFix: "Claude düzeltsin",
+    dismiss: "Kapat",
+    cardHeadline: (names) => `GitHub'daki otomatik kontroller başarısız: ${names}`,
+    more: (count) => `+${count}`,
+    notifyPassed: (n, passed, total) => `GitHub'daki otomatik kontroller geçti · #${n} · ${passed}/${total}`,
+    notifyFailed: (n, names) => `GitHub'daki otomatik kontroller başarısız: ${names} · #${n}`,
+    fixPrompt: (n, url, lines) => `PR #${n} için CI kaldı (${url}). Kalan kontroller:
+${lines}
+Nedenini bul (örneğin gh pr checks ${n} ve gh run view --log-failed ile) ve düzelt.`
+  }
+};
+const EN$2 = {
+  ago: { s: (n) => `${n}s ago`, m: (n) => `${n}m ago`, h: (n) => `${n}h ago` },
+  took: (seconds) => `took ${seconds}s`,
+  seconds: (ms, second) => `${(ms / second).toFixed(1)} s`,
+  testsCount: (passed, total) => `tests ${passed}/${total}`,
+  testsTimeout: "tests took too long",
+  testsNotStarted: "tests didn't start",
+  testsPassed: "tests passed",
+  testsFailed: "tests failed",
+  testsNone: "no tests ran",
+  testsRunning: "tests running…",
+  runningTail: "running…",
+  running: "running",
+  testTimeout: "tests took too long",
+  testNotStarted: "tests didn't start",
+  testPassed: "tests passed",
+  testFailed: "tests failed",
+  testRunning: "tests running",
+  passedOf: (passed, total) => `${passed}/${total} passed`,
+  failedOf: (failed, total) => `${failed}/${total} failed`,
+  lintTimeout: "style rules took too long",
+  lintNotStarted: "style rules didn't start",
+  lintClean: "style rules ok",
+  lintErrors: (errors) => `style rules: ${plural$1(errors, "error", "errors")}`,
+  lintFailed: "style rules failed",
+  verdict: {
+    running: "Running your tests…",
+    notRun: "No tests run yet",
+    noCommand: "No test command found",
+    everything: "Everything passes",
+    passHere: "All tests pass on this computer",
+    noneRan: "No tests ran: the test command found no tests to run",
+    passGithubBusy: "Tests pass, GitHub is still checking",
+    lintClean: "The style-rule check is clean",
+    failing: (n) => plural$1(n, "test", "tests") + " failing",
+    testsFailing: "Tests are failing",
+    testsTooLong: "Tests took too long and were stopped",
+    testsNoStart: "Tests couldn't start",
+    lintProblems: (n) => plural$1(n, "style-rule problem", "style-rule problems"),
+    lintFailing: "The style-rule check found problems",
+    lintTooLong: "The style-rule check took too long and was stopped",
+    lintNoStart: "The style-rule check couldn't start",
+    githubFailing: (n) => `${plural$1(n, "automatic check", "automatic checks")} failing on GitHub`,
+    both: (tests, checks) => `${plural$1(tests, "test", "tests")} and ${plural$1(checks, "automatic check", "automatic checks")} on GitHub failing`
+  },
+  local: {
+    title: "On this computer",
+    tests: "Tests",
+    lint: "Style-rule check (lint)",
+    notRun: "not run yet",
+    running: "running…",
+    passed: "passed",
+    nPassed: (n) => `${plural$1(n, "test", "tests")} passed`,
+    nFailed: (failed, total) => `${failed} of ${total} failed`,
+    failed: "failed",
+    noneRan: "no tests ran",
+    failedYet: (passed) => `failed · ${passed} passed`,
+    clean: "clean",
+    problems: (n) => plural$1(n, "problem", "problems"),
+    tooLong: "took too long",
+    noStart: "couldn't start",
+    when: "Runs by itself after Claude changes a source file.",
+    none: "This project has no test command. Looked in package.json, pyproject.toml, go.mod, Cargo.toml, pubspec.yaml and phpunit.xml. Ask Claude to add tests, or set a test command in this mod's settings.",
+    runBoth: "Run tests and style-rule check",
+    runTests: "Run tests",
+    runLint: "Run style-rule check",
+    lookAgain: "Look again"
+  },
+  github: {
+    title: "On GitHub",
+    checked: (when) => `checked ${when}`,
+    pr: (n) => `Change request #${n}`,
+    noPr: "No change request (pull request) is being followed for this line of work. Once one is open, its automatic checks on GitHub show up here.",
+    asking: "Asking GitHub…",
+    starting: "No checks yet; GitHub may still be starting them.",
+    noChecks: "GitHub reported no automatic checks for this change request. So nothing was tested there; only the tests on this computer count.",
+    allSkipped: "GitHub skipped every check on this change request.",
+    failing: (failing, total) => `${failing} of ${total} checks failed.`,
+    running: (done, total) => `${done} of ${total} checks done, the rest still running.`,
+    allPassed: (total) => total === 1 ? "The one check passed." : `All ${total} checks passed.`,
+    stopped: (passed, total) => `${passed} of ${total} checks passed; stopped watching after 90 minutes.`,
+    merged: "This change request was merged into the main line of work.",
+    closed: "This change request was closed."
+  },
+  chips: { all: "All", unit: "Unit", e2e: "Full-flow", lint: "Style rules", typecheck: "Types" },
+  suites: { unit: "unit test", e2e: "full-flow test", lint: "style-rule check", typecheck: "type check" },
+  checkNames: { tests: "tests", lint: "style-rule check" },
+  whyTimeout: "timed out",
+  whyNotStarted: "couldn't start",
+  whyUnread: "failed; couldn't tell where",
+  noFile: "no file given",
+  openAt: "Open where it failed",
+  testCount: (count) => `${plural$1(count, "test", "tests")} failed`,
+  problemCount: (count) => plural$1(count, "problem", "problems"),
+  details: "Details",
+  compileError: "code wouldn't build",
+  paneTitle: "Tests",
+  openCopied: (place) => `Couldn't open it, so copied ${place}`,
+  openFailed: (place) => `Couldn't open ${place}`,
+  commandRunning: "test-badge: running the tests and the style-rule check",
+  commandDetails: "test-badge: details opened",
+  commandSwitched: (isOn) => `test-badge ${isOn ? "on" : "off"}`,
+  commandHelp: "Runs the tests and the style-rule check by themselves after Claude edits code: on or off; run starts them now, details shows the results",
+  consent: {
+    header: "Tests",
+    question: (commands, root) => `After each turn that edits code, run these on their own in ${root}?
+${commands.join(`
+`)}`,
+    yes: "Yes, run them",
+    no: "No"
+  },
+  fixSuggestion: "Fix the failing checks test-badge found",
+  fixContext: (command, root) => `test-badge ran \`${command}\` in ${root} and it failed. Output:`,
+  ci: {
+    eyebrow: "GitHub",
+    allPassed: (passed, total) => `GitHub ${passed}/${total} passed`,
+    failing: (passed, total, failing) => `GitHub ${passed}/${total} · ${failing} failing`,
+    running: (passed, total, pending) => `GitHub ${passed}/${total} · ${pending} running`,
+    ended: (passed, total) => `GitHub ${passed}/${total} · stopped watching`,
+    waiting: "Waiting for GitHub",
+    merged: (n) => `Change request #${n} merged`,
+    closed: (n) => `Change request #${n} closed`,
+    states: { pending: "running", pass: "passed", fail: "failed", skipped: "skipped" },
+    newTalk: (count) => `${count} new ${count === 1 ? "review or comment" : "reviews or comments"}`,
+    logs: "Details",
+    openPr: "Open change request",
+    askFix: "Ask Claude to fix",
+    dismiss: "Dismiss",
+    cardHeadline: (names) => `Automatic checks on GitHub failed: ${names}`,
+    more: (count) => `+${count}`,
+    notifyPassed: (n, passed, total) => `Automatic checks on GitHub passed · #${n} · ${passed}/${total}`,
+    notifyFailed: (n, names) => `Automatic checks on GitHub failed: ${names} · #${n}`,
+    fixPrompt: (n, url, lines) => `CI failed on PR #${n} (${url}). Failing checks:
+${lines}
+Find the cause (for example with gh pr checks ${n} and gh run view --log-failed) and fix it.`
+  }
+};
+const words$1 = () => pick$1({ en: EN$2, tr: TR$2 });
+
+const SECOND$1 = 1000;
+const MINUTE = 60 * SECOND$1;
+const HOUR = 60 * MINUTE;
+const ranNone = (outcome) => outcome.status === "pass" && outcome.total === 0;
+function ago(ms) {
+  const { ago: says } = words$1();
+  if (ms < MINUTE)
+    return says.s(Math.max(0, Math.round(ms / SECOND$1)));
+  if (ms < HOUR)
+    return says.m(Math.round(ms / MINUTE));
+  return says.h(Math.round(ms / HOUR));
+}
+function isFailing(badge) {
+  return [badge.tests, badge.lint].some((outcome) => outcome !== null && outcome.status !== "pass");
+}
+function failuresOf(badge) {
+  return [...badge.tests?.failures ?? [], ...badge.lint?.failures ?? []];
+}
+
+const AUTO = { mode: "auto", isLight: false };
+const NEUTRALS$1 = ["card", "inset", "line", "strong", "track", "hi", "mid", "lo", "on"];
+const ROLES$2 = ["tide", "kiln", "iris", "moss", "amber", "flare", "orchid"];
+const ROLE_FG$1 = {
+  tide: ["#7FB6E8", "#2464A0"],
+  kiln: ["#E58A5F", "#A94A26"],
+  iris: ["#B19CF3", "#6243C4"],
+  moss: ["#6FC593", "#1F6E43"],
+  amber: ["#E9B949", "#8A6000"],
+  flare: ["#F2727F", "#C0263A"],
+  orchid: ["#E07BC0", "#A8337F"]
+};
+const HEX_RADIX$2 = 16;
+const alphaOf$2 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$2)).join(",")},${alpha})`;
+function paletteOf$1(isLight) {
+  const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
+  const [tint, line] = isLight ? [0.1, 0.32] : [0.16, 0.36];
+  const swatch = (role) => {
+    const fg = ROLE_FG$1[role][isLight ? 1 : 0];
+    return { fg, tint: alphaOf$2(fg, tint), line: alphaOf$2(fg, line) };
+  };
+  const neutrals = isLight ? { on: "#FFFFFF", card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.52) } : { on: "rgba(0,0,0,.84)", card: ink(0.05), inset: ink(0.05), line: ink(0.14), strong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) };
+  return { ...neutrals, ...Object.fromEntries(ROLES$2.map((role) => [role, swatch(role)])) };
+}
+const DARK$1 = paletteOf$1(false);
+const LIGHT$1 = paletteOf$1(true);
+const THEME_KEY = {
+  tide: "suggestion",
+  kiln: "claude",
+  iris: "permission",
+  moss: "success",
+  amber: "warning",
+  flare: "error",
+  orchid: "merged"
+};
+const varsOf = (palette) => [
+  ...NEUTRALS$1.map((name) => `--${name}:${palette[name]}`),
+  ...ROLES$2.flatMap((role) => [`--${role}:${palette[role].fg}`, `--${role}-t:${palette[role].tint}`, `--${role}-l:${palette[role].line}`])
+].join(";");
+function themeCss() {
+  return `svg,.t-dark{${varsOf(DARK$1)}}.t-light{${varsOf(LIGHT$1)}}@media (prefers-color-scheme: light){.t-auto{${varsOf(LIGHT$1)}}}`;
+}
+
+function countsOf(checks) {
+  const count = (state) => checks.filter((check) => check.state === state).length;
+  const passed = count("pass");
+  const failing = count("fail");
+  const pending = count("pending");
+  return { passed, failing, pending, total: passed + failing + pending };
+}
+const newTalkOf = (watch) => Math.max(0, watch.talk - watch.talkAtStart);
+
+const CHECK_ROLE = { pending: "kiln", pass: "moss", fail: "flare", skipped: "lo" };
+
+const SANS = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif`;
+const MONO$1 = `ui-monospace, 'SF Mono', Menlo, monospace`;
+const PX_PER_COLUMN$2 = 7;
+const PANE_PX_PER_COLUMN = 9;
+const MONO_EM$1 = 0.6;
+const BOLD_FROM = 600;
+const BOLD_WIDEN = 1.06;
+const ICON_GRID = 24;
+const LABEL_FONT = { size: 12, weight: 600 };
+const LIVE_DOT = 3;
+const LIVE_GAP = 8;
+const ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
+const MOTION = [
+  "@keyframes tm-breathe{0%,100%{opacity:1}50%{opacity:.45}}.breathe{animation:tm-breathe 1.8s ease-in-out infinite}",
+  "@keyframes tm-shimmer{0%,100%{opacity:.5}50%{opacity:1}}.shimmer{animation:tm-shimmer 1.4s linear infinite}",
+  "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}"
+].join("");
+const ICONS = {
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  x: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+  bell: '<path d="M18 16.5V11a6 6 0 1 0-12 0v5.5l-1.5 2h15z"/><path d="M10 21.2a2.3 2.3 0 0 0 4 0"/>',
+  history: '<path d="M4.6 12.4a7.5 7.5 0 1 0 2.3-5.6"/><path d="M4.5 4.2v4.3h4.3"/><path d="M12 8.2V12l2.8 1.8"/>',
+  flask: '<path d="M9.5 3.5h5M10.5 3.5v6.2L5.3 18.4a1.5 1.5 0 0 0 1.3 2.1h10.8a1.5 1.5 0 0 0 1.3-2.1l-5.2-8.7V3.5"/><path d="M7.6 15h8.8"/>',
+  clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.8V12l3 2"/>',
+  play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+  chevron: '<path d="M10 7l5 5-5 5"/>'
+};
+const esc$1 = (text) => text.replace(/[&<>"]/g, (ch) => ENTITIES[ch] ?? ch);
+const px = (value) => String(Math.round(value * 10) / 10);
+const NARROW_EM = 0.3;
+const WIDE_EM$1 = 0.72;
+const OTHER_EM = 0.56;
+function charEm$1(ch) {
+  if (/[\s.,:;'|!il1()[\]ıjtf`]/.test(ch))
+    return NARROW_EM;
+  return /[A-ZÇĞİÖŞÜmwMW@%]/.test(ch) ? WIDE_EM$1 : OTHER_EM;
+}
+function measure$2(text, font) {
+  const chars = [...text];
+  const em = font.isMono === true ? chars.length * MONO_EM$1 : chars.reduce((sum, ch) => sum + charEm$1(ch), 0);
+  const widen = (font.weight ?? 0) >= BOLD_FROM ? BOLD_WIDEN : 1;
+  return em * font.size * widen;
+}
+function fit$1(text, width, font) {
+  if (measure$2(text, font) <= width)
+    return text;
+  const chars = [...text];
+  while (chars.length > 1 && measure$2(`${chars.join("")}…`, font) > width)
+    chars.pop();
+  return `${chars.join("")}…`;
+}
+function fitStart(text, width, font) {
+  if (measure$2(text, font) <= width)
+    return text;
+  const chars = [...text];
+  while (chars.length > 1 && measure$2(`…${chars.join("")}`, font) > width)
+    chars.shift();
+  return `…${chars.join("")}`;
+}
+function breakWord(word, width, font) {
+  const pieces = [];
+  let piece = "";
+  for (const ch of word) {
+    if (piece !== "" && measure$2(piece + ch, font) > width) {
+      pieces.push(piece);
+      piece = "";
+    }
+    piece += ch;
+  }
+  return piece === "" ? pieces : [...pieces, piece];
+}
+function wrapText(text, box) {
+  const lines = [];
+  let line = "";
+  for (const word of text.split(/\s+/).filter(Boolean).flatMap((part) => breakWord(part, box.width, box.font))) {
+    const tried = line === "" ? word : `${line} ${word}`;
+    if (line !== "" && measure$2(tried, box.font) > box.width) {
+      lines.push(line);
+      line = word;
+    } else
+      line = tried;
+  }
+  if (line !== "")
+    lines.push(line);
+  if (lines.length <= box.maxLines)
+    return lines;
+  const kept = lines.slice(0, box.maxLines);
+  kept[box.maxLines - 1] = fit$1(`${kept[box.maxLines - 1]} ${lines[box.maxLines]}`, box.width, box.font);
+  return kept;
+}
+function svgWidth(columns, range) {
+  const room = (columns - (range.reserve ?? 0)) * (range.isBand === true ? PX_PER_COLUMN$2 : PANE_PX_PER_COLUMN);
+  return Math.round(Math.max(range.min, Math.min(range.max, room)));
+}
+function svgDoc$1(spec) {
+  const { width, height } = spec;
+  const style = `${themeCss()}text{font-family:${SANS};font-variant-numeric:tabular-nums}.mono{font-family:${MONO$1}}${MOTION}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="t-${spec.mode}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><style>${style}</style>${spec.body}</svg>`;
+}
+function text(spec) {
+  const attrs = [`x="${px(spec.x)}"`, `y="${px(spec.y)}"`, `font-size="${spec.size}"`];
+  if (spec.weight !== undefined)
+    attrs.push(`font-weight="${spec.weight}"`);
+  if (spec.anchor !== undefined && spec.anchor !== "start")
+    attrs.push(`text-anchor="${spec.anchor}"`);
+  if (spec.isMono === true)
+    attrs.push('class="mono"');
+  return `<text ${attrs.join(" ")} style="fill:var(--${spec.ink})">${esc$1(spec.text)}</text>`;
+}
+function runs(spec) {
+  const spans = spec.parts.map((part) => {
+    const weight = part.weight === undefined ? "" : ` font-weight="${part.weight}"`;
+    const mono = part.isMono === true ? ' class="mono"' : "";
+    return `<tspan${weight}${mono} style="fill:var(--${part.ink})">${esc$1(part.text)}</tspan>`;
+  });
+  return `<text x="${px(spec.x)}" y="${px(spec.y)}" font-size="${spec.size}">${spans.join("")}</text>`;
+}
+function rect(spec) {
+  const fill = spec.fill === undefined ? "fill:none" : `fill:var(--${spec.fill})`;
+  const stroke = spec.stroke === undefined ? "" : `;stroke:var(--${spec.stroke})`;
+  const cls = spec.className === undefined ? "" : ` class="${spec.className}"`;
+  return `<rect${cls} x="${px(spec.x)}" y="${px(spec.y)}" width="${px(spec.w)}" height="${px(spec.h)}" rx="${spec.rx ?? 0}" style="${fill}${stroke}"/>`;
+}
+function line(spec) {
+  const dash = spec.dash === undefined ? "" : ` stroke-dasharray="${spec.dash}"`;
+  return `<line x1="${px(spec.x1)}" y1="${px(spec.y1)}" x2="${px(spec.x2)}" y2="${px(spec.y2)}" stroke-width="1"${dash} style="stroke:var(--${spec.ink})"/>`;
+}
+function icon(name, at) {
+  const scale = at.size / ICON_GRID;
+  const width = (at.stroke ?? 1.75) / scale;
+  return `<g transform="translate(${px(at.x)} ${px(at.y)}) scale(${scale})" fill="none" stroke-width="${px(width)}" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--${at.ink})">${ICONS[name]}</g>`;
+}
+function eyebrow(spec) {
+  const isLive = spec.isLive === true;
+  const dot = isLive ? `<circle class="breathe" cx="${px(spec.x + LIVE_DOT)}" cy="${px(spec.y - 4)}" r="${LIVE_DOT}" style="fill:var(--kiln)"/>` : "";
+  const meta = spec.meta ?? "";
+  const right = meta === "" ? "" : text({ size: 12, x: spec.x + spec.width, y: spec.y, text: meta, ink: "lo", anchor: "end" });
+  return dot + text({ ...LABEL_FONT, x: spec.x + (isLive ? LIVE_DOT * 2 + LIVE_GAP : 0), y: spec.y, text: spec.label, ink: "lo" }) + right;
+}
+const PART_H = 36;
+const partHead = (spec) => line({ x1: 0, y1: 0.5, x2: spec.width, y2: 0.5, ink: "line" }) + eyebrow({ x: 0, y: 25, width: spec.width, label: spec.label, meta: spec.meta, isLive: spec.isLive });
+function fileBadge(spec) {
+  const name = spec.path.split("/").pop() ?? spec.path;
+  const dot = name.lastIndexOf(".");
+  const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
+  const label = upper(ext === "" ? "·" : ext.slice(0, 3));
+  return rect({ x: spec.x, y: spec.y, w: 26, h: 16, rx: 4, fill: "track" }) + text({ size: 9.5, weight: 700, isMono: true, x: spec.x + 13, y: spec.y + 11.5, text: label, ink: "lo", anchor: "middle" });
+}
+function bar(spec) {
+  const radius = spec.height / 2;
+  const track = rect({ x: spec.x, y: spec.y, w: spec.width, h: spec.height, rx: radius, fill: "track" });
+  if (spec.value <= 0)
+    return track;
+  const width = Math.max(spec.height, spec.width * Math.min(spec.value, spec.total) / Math.max(1, spec.total));
+  return track + rect({ x: spec.x, y: spec.y, w: width, h: spec.height, rx: radius, fill: spec.ink }).replace("<rect", '<rect data-m-fill=""');
+}
+
+const SECOND = 1000;
+const SUITE_ORDER = ["unit", "e2e", "typecheck", "lint"];
+const CHIPS = ["all", "unit", "e2e", "lint", "typecheck"];
+const suiteTag = (suite) => words$1().suites[suite];
+function failedOf(outcome) {
+  if (outcome.passed === null || outcome.total === null)
+    return null;
+  const failed = outcome.total - outcome.passed;
+  return outcome.status === "fail" && failed <= 0 ? null : failed;
+}
+function runMeta(badge, now) {
+  if (badge.isRunning || badge.finishedAt === null)
+    return "";
+  return `${ago(now - badge.finishedAt)} · ${words$1().took(Math.max(1, Math.round(badge.durationMs / SECOND)))}`;
+}
+function chipsOf(badge, current = "all") {
+  const all = failuresOf(badge);
+  const counted = CHIPS.map((filter) => ({ filter, label: words$1().chips[filter], count: filter === "all" ? all.length : all.filter((item) => item.suite === filter).length }));
+  return counted.filter((chip) => chip.filter === "all" || chip.filter === current || chip.count > 0);
+}
+function groupsOf$1(badge, filter) {
+  const kept = failuresOf(badge).filter((item) => filter === "all" || item.suite === filter);
+  const sorted = [...kept].sort((a, b) => SUITE_ORDER.indexOf(a.suite) - SUITE_ORDER.indexOf(b.suite));
+  const files = [...new Set(sorted.map((item) => item.file))];
+  return files.map((file) => ({ file, failures: sorted.filter((item) => item.file === file) }));
+}
+function failureCount(failures) {
+  const says = words$1();
+  return failures.every((item) => item.suite === "unit" || item.suite === "e2e") ? says.testCount(failures.length) : says.problemCount(failures.length);
+}
+function durationText(ms) {
+  if (ms === null || ms === undefined)
+    return "";
+  if (ms < 1)
+    return "<1 ms";
+  return ms < SECOND ? `${Math.round(ms)} ms` : words$1().seconds(ms, SECOND);
+}
+function spanOf(failure) {
+  const name = (failure.file ?? "").split("/").pop() ?? "";
+  if (name === "")
+    return failure.line === null ? "—" : `:${failure.line}`;
+  return failure.line === null ? name : `${name}:${failure.line}`;
+}
+const HASH_SEED = 5381;
+const HASH_MUL = 33;
+const ID_RADIX = 36;
+function failureId(failure) {
+  const words = `${failure.suite}:${failure.file ?? "-"}:${failure.line ?? "-"}:${failure.name}:${failure.message}`;
+  let hash = HASH_SEED;
+  for (const char of words)
+    hash = hash * HASH_MUL + char.charCodeAt(0) >>> 0;
+  return hash.toString(ID_RADIX);
+}
+
+const hasNoCommand = (commands) => commands !== null && commands.test === null && commands.lint === null;
+function commandText(argv) {
+  if (argv === null)
+    return null;
+  return argv[0] === "/bin/sh" ? argv[2] ?? "" : argv.join(" ");
+}
+const isOver = (ci) => ci.phase === "merged" || ci.phase === "closed";
+const failingOnGithub = (ci) => ci === null || isOver(ci) ? 0 : countsOf(ci.checks).failing;
+function localTrouble({ tests, lint }) {
+  const says = words$1().verdict;
+  if (tests?.status === "timeout")
+    return { sentence: says.testsTooLong, tone: "amber", failed: null };
+  if (tests?.status === "error")
+    return { sentence: says.testsNoStart, tone: "amber", failed: null };
+  if (tests?.status === "fail") {
+    const failed = failedOf(tests);
+    return { sentence: failed === null ? says.testsFailing : says.failing(failed), tone: "flare", failed };
+  }
+  if (lint === null || lint.status === "pass")
+    return null;
+  if (lint.status === "timeout")
+    return { sentence: says.lintTooLong, tone: "amber", failed: null };
+  if (lint.status === "error")
+    return { sentence: says.lintNoStart, tone: "amber", failed: null };
+  return { sentence: lint.errors !== null && lint.errors > 0 ? says.lintProblems(lint.errors) : says.lintFailing, tone: "amber", failed: null };
+}
+function passing({ badge, ci }) {
+  const says = words$1().verdict;
+  if (badge.tests !== null && ranNone(badge.tests))
+    return { sentence: says.noneRan, tone: "amber" };
+  if (ci !== null && (ci.phase === "passed" || ci.phase === "merged"))
+    return { sentence: says.everything, tone: "moss" };
+  if (ci !== null && countsOf(ci.checks).pending > 0)
+    return { sentence: says.passGithubBusy, tone: "neutral" };
+  return { sentence: badge.tests === null ? says.lintClean : says.passHere, tone: "moss" };
+}
+function verdictOf(state) {
+  const says = words$1().verdict;
+  const { badge, ci, commands } = state;
+  if (badge.isRunning)
+    return { sentence: says.running, tone: "kiln" };
+  const onGithub = failingOnGithub(ci);
+  const trouble = localTrouble(badge);
+  if (trouble !== null)
+    return trouble.failed !== null && onGithub > 0 ? { sentence: says.both(trouble.failed, onGithub), tone: "flare" } : { sentence: trouble.sentence, tone: trouble.tone };
+  if (onGithub > 0)
+    return { sentence: says.githubFailing(onGithub), tone: "flare" };
+  if (badge.finishedAt === null)
+    return { sentence: hasNoCommand(commands) ? says.noCommand : says.notRun, tone: "neutral" };
+  return passing(state);
+}
+function testsResult(outcome) {
+  const says = words$1().local;
+  if (outcome.status === "timeout")
+    return { result: says.tooLong, state: "fail", role: "amber" };
+  if (outcome.status === "error")
+    return { result: says.noStart, state: "fail", role: "amber" };
+  if (ranNone(outcome))
+    return { result: says.noneRan, state: "skipped", role: "amber" };
+  if (outcome.status === "pass")
+    return { result: outcome.total === null ? says.passed : says.nPassed(outcome.total), state: "pass", role: "moss" };
+  const failed = failedOf(outcome);
+  if (failed !== null)
+    return { result: says.nFailed(failed, outcome.total), state: "fail", role: "flare" };
+  return { result: outcome.passed === null ? says.failed : says.failedYet(outcome.passed), state: "fail", role: "flare" };
+}
+function lintResult(outcome) {
+  const says = words$1().local;
+  if (outcome.status === "timeout")
+    return { result: says.tooLong, state: "fail", role: "amber" };
+  if (outcome.status === "error")
+    return { result: says.noStart, state: "fail", role: "amber" };
+  if (outcome.status === "pass")
+    return { result: says.clean, state: "pass", role: "moss" };
+  return { result: outcome.errors !== null && outcome.errors > 0 ? says.problems(outcome.errors) : says.failed, state: "fail", role: "amber" };
+}
+const IDLE = () => ({ result: words$1().local.notRun, state: "skipped", role: "lo" });
+const RUNNING = () => ({ result: words$1().local.running, state: "pending", role: "kiln" });
+function localRowsOf({ badge, commands }) {
+  const says = words$1().local;
+  if (hasNoCommand(commands) && badge.finishedAt === null)
+    return [];
+  const testCommand = commandText(commands?.test ?? null);
+  const lintCommand = commandText(commands?.lint ?? null);
+  const hasLint = lintCommand !== null || badge.lint !== null;
+  const hasTests = testCommand !== null || badge.tests !== null || commands === null;
+  const tests = { name: says.tests, command: testCommand, ...badge.isRunning ? RUNNING() : badge.tests === null ? IDLE() : testsResult(badge.tests) };
+  const lint = { name: says.lint, command: lintCommand, ...badge.isRunning ? RUNNING() : badge.lint === null ? IDLE() : lintResult(badge.lint) };
+  return [...hasTests ? [tests] : [], ...hasLint ? [lint] : []];
+}
+function runLabelOf(commands) {
+  const says = words$1().local;
+  if (hasNoCommand(commands))
+    return says.lookAgain;
+  if (commands?.test === null)
+    return says.runLint;
+  return commands === null || commands.lint === null ? says.runTests : says.runBoth;
+}
+function checksSentence(ci) {
+  const says = words$1().github;
+  const { passed, failing, pending, total } = countsOf(ci.checks);
+  if (ci.phase === "merged")
+    return says.merged;
+  if (ci.phase === "closed")
+    return says.closed;
+  if (ci.checks.length > 0 && total === 0)
+    return says.allSkipped;
+  if (total === 0) {
+    if (ci.phase === "watching")
+      return ci.checkedAt === null ? says.asking : says.starting;
+    return says.noChecks;
+  }
+  if (failing > 0)
+    return says.failing(failing, total);
+  if (ci.phase === "ended")
+    return says.stopped(passed, total);
+  return pending > 0 ? says.running(total - pending, total) : says.allPassed(total);
+}
+function githubSentence(ci) {
+  const talk = newTalkOf(ci);
+  return talk > 0 ? `${checksSentence(ci)} ${words$1().ci.newTalk(talk)}.` : checksSentence(ci);
+}
+
+const NAME$1 = { size: 13, weight: 500 };
+const STATE = { size: 12 };
+const PR = { size: 13, weight: 560 };
+const BODY$1 = { size: 12 };
+const BODY_LINE = 17;
+const PR_BASE = 16;
+const BODY_GAP = 19;
+const TITLE_LINES = 2;
+const SENTENCE_LINES = 6;
+const BOTTOM$1 = 6;
+const WRAP_SLACK$1 = 12;
+const ROW_H = 24;
+const DOT_X = 5;
+const DOT_R = 4;
+const NAME_X = 20;
+const STATE_GAP = 12;
+const wrapped = (lines, spec) => lines.map((one, n) => text({ ...BODY$1, x: 0, y: spec.y + n * BODY_LINE, text: one, ink: spec.ink })).join("");
+function ciHeadSvg(frame, spec) {
+  const { watch } = spec;
+  const says = words$1().github;
+  const meta = watch.checkedAt === null ? "" : says.checked(ago(spec.now - watch.checkedAt));
+  const pr = says.pr(watch.number);
+  const box = { width: frame.width - WRAP_SLACK$1, font: BODY$1 };
+  const titles = wrapText(watch.title, { ...box, maxLines: TITLE_LINES });
+  const sentence = githubSentence(watch);
+  const sentences = wrapText(sentence, { ...box, maxLines: SENTENCE_LINES });
+  const titleY = PART_H + PR_BASE + BODY_GAP;
+  const sentenceY = titleY + titles.length * BODY_LINE + (BODY_GAP - BODY_LINE);
+  const height = sentenceY + (sentences.length - 1) * BODY_LINE + BOTTOM$1;
+  const body = partHead({ width: frame.width, label: says.title, meta, isLive: watch.phase === "watching" }) + text({ ...PR, x: 0, y: PART_H + PR_BASE, text: pr, ink: "hi" }) + wrapped(titles, { y: titleY, ink: "mid" }) + wrapped(sentences, { y: sentenceY, ink: "mid" });
+  return { source: svgDoc$1({ width: frame.width, height, mode: frame.mode, body }), width: frame.width, height, alt: `${says.title}. ${pr}: ${watch.title}. ${sentence}` };
+}
+function noPrSvg(frame) {
+  const says = words$1().github;
+  const lines = wrapText(says.noPr, { width: frame.width - WRAP_SLACK$1, font: BODY$1, maxLines: SENTENCE_LINES });
+  const height = PART_H + PR_BASE + (lines.length - 1) * BODY_LINE + BOTTOM$1;
+  const body = partHead({ width: frame.width, label: says.title }) + wrapped(lines, { y: PART_H + PR_BASE, ink: "lo" });
+  return { source: svgDoc$1({ width: frame.width, height, mode: frame.mode, body }), width: frame.width, height, alt: `${says.title}. ${says.noPr}` };
+}
+function dotOf(state, at) {
+  const mid = at.cy;
+  const role = at.role ?? CHECK_ROLE[state];
+  if (state === "pending") {
+    return `<circle cx="${DOT_X}" cy="${mid}" r="${DOT_R - 0.75}" fill="none" stroke-width="1.5" style="stroke:var(--${role})"/>` + `<circle class="breathe" cx="${DOT_X}" cy="${mid}" r="1.75" style="fill:var(--${role})"/>`;
+  }
+  if (state === "skipped") {
+    return `<circle cx="${DOT_X}" cy="${mid}" r="${DOT_R - 0.75}" fill="none" stroke-width="1.5" style="stroke:var(--strong)"/>` + line({ x1: DOT_X - 1.75, y1: mid, x2: DOT_X + 1.75, y2: mid, ink: "lo" });
+  }
+  const glyph = icon(state === "pass" ? "check" : "x", { x: DOT_X - 3, y: mid - 3, size: 6, ink: "on", stroke: 1.5 });
+  return `<circle cx="${DOT_X}" cy="${mid}" r="${DOT_R}" style="fill:var(--${role})"/>${glyph}`;
+}
+function checkRowSvg(frame, spec) {
+  const { check } = spec;
+  const label = words$1().ci.states[check.state];
+  const room = frame.width - NAME_X - measure$2(label, STATE) - STATE_GAP;
+  const rails = [
+    spec.isFirst ? "" : rect({ x: DOT_X - 0.5, y: 0, w: 1, h: ROW_H / 2 - DOT_R - 1, fill: "strong" }),
+    spec.isLast ? "" : rect({ x: DOT_X - 0.5, y: ROW_H / 2 + DOT_R + 1, w: 1, h: ROW_H / 2 - DOT_R - 1, fill: "strong" })
+  ].join("");
+  const body = rails + dotOf(check.state, { cy: ROW_H / 2 }) + text({ ...NAME$1, x: NAME_X, y: 16.5, text: fit$1(check.name, room, NAME$1), ink: check.state === "skipped" ? "lo" : "hi" }) + text({ ...STATE, x: frame.width, y: 16.5, text: label, ink: check.state === "pass" ? "lo" : CHECK_ROLE[check.state], anchor: "end" });
+  const source = svgDoc$1({ width: frame.width, height: ROW_H, mode: frame.mode, body });
+  return { source, width: frame.width, height: ROW_H, alt: `${check.name}: ${label}` };
+}
+
+const motion$1 = paneMotion();
+function picture(ui, drawing, key, opts) {
+  const { Svg } = ui;
+  return h(Svg, {
+    key,
+    ...motion$1.pic(key, drawing, opts)
+  });
+}
+
+const WIDTH$1 = { min: 300, max: 880 };
+const ROW_WIDTH = { min: 220, max: 860, reserve: 8 };
+const GLYPH = { pending: "◐", pass: "✓", fail: "✕", skipped: "–" };
+const look = (role) => role === "lo" ? { dimColor: true } : { color: THEME_KEY[role] };
+const logsLink = (ui, check, index) => {
+  const { Link } = ui;
+  return check.link === null ? null : h(Link, {
+    key: `tb-ci-link-${index}`,
+    href: check.link,
+    label: words$1().ci.logs
+  });
+};
+const headShows = (ci, frame) => ({ frame, number: ci.number, title: ci.title, phase: ci.phase, checks: ci.checks, talk: newTalkOf(ci), isChecked: ci.checkedAt !== null });
+function richSection(ui, view) {
+  const { Box, Link } = ui;
+  const frame = { width: svgWidth(view.columns, WIDTH$1), mode: view.theme.mode };
+  const rowFrame = { width: svgWidth(view.columns, ROW_WIDTH), mode: view.theme.mode };
+  const { checks } = view.ci;
+  return h(Box, {
+    key: "tb-ci",
+    flexDirection: "column",
+    rowGap: 1
+  }, picture(ui, ciHeadSvg(frame, { watch: view.ci, now: view.now }), "tb-ci-head", { shows: headShows(view.ci, frame) }), checks.length > 0 && h(Box, {
+    key: "tb-ci-checks",
+    flexDirection: "column"
+  }, checks.map((check, index) => h(Box, {
+    key: `tb-ci-row-${index}`,
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1
+  }, picture(ui, checkRowSvg(rowFrame, { check, isFirst: index === 0, isLast: index === checks.length - 1 }), `tb-ci-svg-${check.name}`), logsLink(ui, check, index)))), h(Box, {
+    flexDirection: "row"
+  }, h(Link, {
+    key: "tb-ci-pr",
+    href: view.ci.url,
+    label: words$1().ci.openPr
+  })));
+}
+function textSection(ui, view) {
+  const { Box, Text, Link } = ui;
+  const { ci } = view;
+  const says = words$1().github;
+  return h(Box, {
+    key: "tb-ci",
+    flexDirection: "column"
+  }, h(Box, {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    columnGap: 1
+  }, h(Text, {
+    bold: true
+  }, ci.phase === "watching" ? h(Text, {
+    color: "claude"
+  }, "◐ ") : null, says.title), h(Text, {
+    dimColor: true
+  }, ci.checkedAt === null ? "" : says.checked(ago(view.now - ci.checkedAt)))), h(Text, {
+    bold: true
+  }, says.pr(ci.number)), h(Text, {
+    wrap: "truncate"
+  }, ci.title), h(Text, {
+    dimColor: true,
+    wrap: "wrap"
+  }, githubSentence(ci)), ci.checks.map((check, index) => h(Box, {
+    key: `tb-ci-row-${index}`,
+    flexDirection: "row",
+    columnGap: 1,
+    paddingLeft: 2
+  }, h(Text, {
+    ...look(CHECK_ROLE[check.state])
+  }, GLYPH[check.state]), h(Box, {
+    flexShrink: 1
+  }, h(Text, {
+    wrap: "truncate",
+    dimColor: check.state === "skipped"
+  }, check.name)), h(Text, {
+    dimColor: true
+  }, words$1().ci.states[check.state]), logsLink(ui, check, index))), h(Box, {
+    flexDirection: "row"
+  }, h(Link, {
+    key: "tb-ci-pr",
+    href: ci.url,
+    label: words$1().ci.openPr
+  })));
+}
+function ciPart(ui, view) {
+  const { ci } = view;
+  if (ci !== null)
+    return view.isRich ? richSection(ui, { ...view, ci }) : textSection(ui, { ...view, ci });
+  const { Box, Text } = ui;
+  if (view.isRich)
+    return picture(ui, noPrSvg({ width: svgWidth(view.columns, WIDTH$1), mode: view.theme.mode }), "tb-ci-none");
+  return h(Box, {
+    key: "tb-ci",
+    flexDirection: "column"
+  }, h(Text, {
+    bold: true
+  }, words$1().github.title), h(Text, {
+    dimColor: true,
+    wrap: "wrap"
+  }, words$1().github.noPr));
+}
+
+const VERDICT = { size: 16, weight: 600 };
+const VERDICT_LINE = 22;
+const VERDICT_BASE = 18;
+const VERDICT_LINES = 3;
+const NAME = { size: 13, weight: 500 };
+const RESULT = { size: 12 };
+const COMMAND = { size: 11.5, isMono: true };
+const NOTE = { size: 12 };
+const NOTE_LINE = 17;
+const NOTE_LINES = 8;
+const LOCAL_ROW_H = 42;
+const BARE_ROW_H = 26;
+const LOCAL_NAME_BASE = 16;
+const LOCAL_COMMAND_BASE = 33;
+const LOCAL_DOT_Y = 12;
+const LOCAL_NAME_X = 20;
+const LOCAL_GAP = 12;
+const METER_H = 4;
+const METER_ROOM = 10;
+const WRAP_SLACK = 12;
+const NOTE_GAP = 18;
+const BOTTOM = 6;
+const TITLE$1 = { size: 13, weight: 560 };
+const META = { size: 12 };
+const PATH = { size: 13, weight: 560 };
+const FILE_H = 26;
+const EDGE = 8;
+const inkOf = (tone) => tone === "neutral" ? "hi" : tone;
+function verdictSvg(frame, verdict) {
+  const lines = wrapText(verdict.sentence, { width: frame.width, font: VERDICT, maxLines: VERDICT_LINES });
+  const body = lines.map((line, n) => text({ ...VERDICT, x: 0, y: VERDICT_BASE + n * VERDICT_LINE, text: line, ink: inkOf(verdict.tone) }));
+  const height = VERDICT_BASE + (lines.length - 1) * VERDICT_LINE + BOTTOM;
+  return { source: svgDoc$1({ width: frame.width, height, mode: frame.mode, body: body.join("") }), width: frame.width, height, alt: verdict.sentence };
+}
+function localRow(frame, row, spec) {
+  const { top, meter } = spec;
+  const room = frame.width - LOCAL_NAME_X - measure$2(row.result, RESULT) - LOCAL_GAP;
+  const command = row.command === null ? "" : text({ ...COMMAND, x: LOCAL_NAME_X, y: top + LOCAL_COMMAND_BASE, text: fit$1(row.command, frame.width - LOCAL_NAME_X, COMMAND), ink: "lo" });
+  const svg = dotOf(row.state, { cy: top + LOCAL_DOT_Y, role: row.role }) + text({ ...NAME, x: LOCAL_NAME_X, y: top + LOCAL_NAME_BASE, text: fit$1(row.name, room, NAME), ink: "hi" }) + text({ ...RESULT, x: frame.width, y: top + LOCAL_NAME_BASE, text: row.result, ink: row.role, anchor: "end" }) + command;
+  const height = row.command === null ? BARE_ROW_H : LOCAL_ROW_H;
+  if (meter === null)
+    return { svg, height };
+  const drawn = bar({ x: LOCAL_NAME_X, y: top + height - METER_H / 2, width: frame.width - LOCAL_NAME_X, height: METER_H, total: meter.total, value: meter.passed, ink: meter.passed === meter.total ? "moss" : "lo" });
+  return { svg: svg + drawn, height: height + METER_ROOM };
+}
+function localPartSvg(frame, part) {
+  const rows = [];
+  let y = PART_H;
+  for (const [index, row] of part.rows.entries()) {
+    const drawn = localRow(frame, row, { top: y, meter: index === 0 ? part.meter : null });
+    rows.push(drawn.svg);
+    y += drawn.height;
+  }
+  const notes = wrapText(part.note, { width: frame.width - WRAP_SLACK, font: NOTE, maxLines: NOTE_LINES });
+  const noteSvg = notes.map((line, n) => text({ ...NOTE, x: 0, y: y + NOTE_GAP + n * NOTE_LINE, text: line, ink: part.rows.length === 0 ? "mid" : "lo" }));
+  const height = y + NOTE_GAP + (notes.length - 1) * NOTE_LINE + BOTTOM;
+  const body = partHead({ width: frame.width, label: part.title, meta: part.meta, isLive: part.isLive }) + rows.join("") + noteSvg.join("");
+  const said = part.rows.map((row) => `${row.name}${row.command === null ? "" : ` (${row.command})`}: ${row.result}`);
+  return { source: svgDoc$1({ width: frame.width, height, mode: frame.mode, body }), width: frame.width, height, alt: [part.title, ...said, part.note].join(". ") };
+}
+function fileHeadSvg(frame, spec) {
+  const { count } = spec;
+  const room = frame.width - 34 - measure$2(count, META) - EDGE;
+  const path = spec.file ?? words$1().noFile;
+  const cut = path.lastIndexOf("/");
+  const name = fit$1(path.slice(cut + 1), room, PATH);
+  const dir = fitStart(path.slice(0, cut + 1), Math.max(0, room - measure$2(name, PATH)), { size: PATH.size });
+  const body = fileBadge({ x: 0, y: 5, path }) + runs({ x: 34, y: 17.5, size: PATH.size, parts: [{ text: dir === "…" ? "" : dir, ink: "lo", weight: 500 }, { text: name, ink: "hi", weight: PATH.weight }] }) + text({ ...META, x: frame.width - EDGE, y: 17.5, text: count, ink: "lo", anchor: "end" });
+  return { source: svgDoc$1({ width: frame.width, height: FILE_H, mode: frame.mode, body }), width: frame.width, height: FILE_H, alt: `${path}: ${count}` };
+}
+function tailHeadSvg(frame, title) {
+  const body = icon("x", { x: 0, y: 5, size: 16, ink: "flare", stroke: 1.5 }) + text({ ...TITLE$1, x: 24, y: 16.5, text: fit$1(title, frame.width - 24, TITLE$1), ink: "hi" });
+  return { source: svgDoc$1({ width: frame.width, height: FILE_H, mode: frame.mode, body }), width: frame.width, height: FILE_H, alt: title };
+}
+
+const LINE_WIDTH = 4;
+const ROW_INDENT$1 = 4;
+const ROW_GLYPH = "› ";
+const NAME_GAP = "  ";
+const MESSAGE_INDENT = ROW_GLYPH.length + LINE_WIDTH + NAME_GAP.length;
+const BAR_MAX$2 = 40;
+const BAR_MIN$2 = 8;
+const colorOf = (tone) => tone === "neutral" ? { dimColor: true } : { color: THEME_KEY[tone] };
+const clip = (text, max) => text.length > max ? `${text.slice(0, Math.max(1, max - 1))}…` : text;
+function unplacedOf(spec) {
+  const { outcome } = spec;
+  if (outcome === null || outcome.status === "pass" || outcome.failures.length > 0)
+    return null;
+  const says = words$1();
+  const why = { timeout: says.whyTimeout, error: says.whyNotStarted };
+  return { title: `${says.checkNames[spec.name]} ${why[outcome.status] ?? says.whyUnread}`, lines: outcome.tail };
+}
+function chipRow(ui, view) {
+  const { Box, Button } = ui;
+  return h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    flexWrap: "wrap"
+  }, chipsOf(view.badge, view.filter).map((chip) => h(Button, {
+    key: `tb-filter-${chip.filter}`,
+    label: `${chip.label} ${chip.count}`,
+    plain: true,
+    dimColor: chip.filter !== view.filter,
+    onPress: () => view.onFilter(chip.filter)
+  })));
+}
+function rerunRow(ui, view) {
+  const { Box, Button } = ui;
+  return h(Box, {
+    flexDirection: "row"
+  }, h(Button, {
+    key: "tb-rerun",
+    variant: "secondary",
+    hotkey: "r",
+    label: runLabelOf(view.commands),
+    onPress: view.onRerun
+  }));
+}
+function barText(ui, view) {
+  const { Box, Text } = ui;
+  const tests = view.badge.tests;
+  if (tests === null || tests.total === null || tests.passed === null || tests.total === 0)
+    return null;
+  const width = Math.max(BAR_MIN$2, Math.min(BAR_MAX$2, view.columns - 2));
+  const passed = Math.round(width * tests.passed / tests.total);
+  return h(Box, {
+    flexDirection: "row"
+  }, h(Text, {
+    color: "success"
+  }, "━".repeat(passed)), h(Text, {
+    color: "error"
+  }, "━".repeat(width - passed)));
+}
+function rowText(ui, view, failure) {
+  const { Box, Text, Button } = ui;
+  const id = failureId(failure);
+  const line = failure.line === null ? "" : String(failure.line);
+  const meta = [suiteTag(failure.suite), durationText(failure.durationMs)].filter((part) => part !== "").join(" · ");
+  const label = clip(`${ROW_GLYPH}${line.padStart(LINE_WIDTH)}${NAME_GAP}${failure.name}`, view.columns - ROW_INDENT$1 - meta.length - 2);
+  return h(Box, {
+    key: `tb-row-${id}`,
+    flexDirection: "column",
+    paddingLeft: ROW_INDENT$1
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1
+  }, failure.file === null ? h(Text, null, label) : h(Button, {
+    key: `tb-open-${id}`,
+    plain: true,
+    label,
+    onPress: () => view.onOpen(failure)
+  }), h(Text, {
+    dimColor: true
+  }, meta)), failure.message !== "" && h(Box, {
+    paddingLeft: MESSAGE_INDENT
+  }, h(Text, {
+    dimColor: true,
+    wrap: "wrap"
+  }, failure.message)));
+}
+function failuresText(ui, view) {
+  const { Box, Text } = ui;
+  return groupsOf$1(view.badge, view.filter).map((group) => h(Box, {
+    key: `tb-file-${group.file ?? "-"}`,
+    flexDirection: "column"
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Text, {
+    bold: true,
+    wrap: "truncate-start"
+  }, `  ${group.file ?? words$1().noFile}`), h(Text, {
+    dimColor: true
+  }, `· ${failureCount(group.failures)}`)), group.failures.map((failure) => rowText(ui, view, failure))));
+}
+function tailText(ui, spec) {
+  const { Box, Text } = ui;
+  const unplaced = unplacedOf(spec);
+  if (unplaced === null)
+    return null;
+  return h(Box, {
+    key: `tb-tail-${spec.name}`,
+    flexDirection: "column"
+  }, h(Text, {
+    bold: true
+  }, unplaced.title), unplaced.lines.map((line, index) => h(Text, {
+    key: `tb-tail-${spec.name}-${index}`,
+    dimColor: true,
+    wrap: "wrap"
+  }, `   ${line}`)));
+}
+function textPane(ui, view) {
+  const { Box, Text } = ui;
+  const { badge } = view;
+  const state = { badge, ci: view.ci, commands: view.commands };
+  const verdict = verdictOf(state);
+  const rows = localRowsOf(state);
+  const says = words$1().local;
+  return h(Box, {
+    flexDirection: "column"
+  }, h(Box, {
+    key: "tb-verdict"
+  }, h(Text, {
+    bold: true,
+    wrap: "wrap",
+    ...verdict.tone === "neutral" ? {} : colorOf(verdict.tone)
+  }, verdict.sentence)), h(Text, null, " "), h(Box, {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    columnGap: 1
+  }, h(Text, {
+    bold: true
+  }, badge.isRunning ? h(Text, {
+    color: "claude"
+  }, "◐ ") : null, says.title), h(Text, {
+    dimColor: true
+  }, runMeta(badge, view.now))), rows.map((row) => h(Box, {
+    key: `tb-local-${row.name}`,
+    flexDirection: "column"
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Text, {
+    ...look(row.role)
+  }, GLYPH[row.state]), h(Text, null, row.name), h(Text, {
+    ...look(row.role)
+  }, row.result)), row.command !== null && h(Text, {
+    dimColor: true,
+    wrap: "truncate"
+  }, `  ${row.command}`))), barText(ui, view), h(Text, {
+    dimColor: true,
+    wrap: "wrap"
+  }, rows.length === 0 ? says.none : says.when), h(Text, null, " "), isFailing(badge) && chipRow(ui, view), isFailing(badge) && failuresText(ui, view), isFailing(badge) && view.filter === "all" && tailText(ui, { name: "tests", outcome: badge.tests }), isFailing(badge) && view.filter === "all" && tailText(ui, { name: "lint", outcome: badge.lint }), isFailing(badge) && h(Text, null, " "), rerunRow(ui, view), h(Text, null, " "), ciPart(ui, view));
+}
+
+const ROW_INDENT = 2;
+const WIDTH = { min: 300, max: 880 };
+function failureRow(ui, view, failure) {
+  const { Box, Text } = ui;
+  const meta = [suiteTag(failure.suite), durationText(failure.durationMs)].filter((part) => part !== "").join(" · ");
+  const head = [
+    h(Text, {
+      key: "name"
+    }, h(Text, {
+      mono: true,
+      dimColor: true,
+      size: "footnote"
+    }, `${spanOf(failure)}  `), h(Text, {
+      weight: "semibold"
+    }, failure.name))
+  ];
+  const body = [
+    meta === "" ? null : h(Text, {
+      key: "meta",
+      dimColor: true,
+      size: "footnote"
+    }, meta),
+    failure.message === "" ? null : h(Text, {
+      key: "message",
+      mono: true,
+      dimColor: true,
+      size: "footnote"
+    }, failure.message)
+  ];
+  const id = failureId(failure);
+  if (failure.file === null)
+    return h(Box, {
+      key: `tb-press-${id}`,
+      flexDirection: "column"
+    }, h(Box, {
+      flexDirection: "row",
+      columnGap: 1,
+      flexWrap: "wrap"
+    }, head), body);
+  return ActionRow(ui, { box: `tb-press-${id}`, key: `tb-open-${id}`, label: words$1().openAt, head, body, onPress: () => view.onOpen(failure) });
+}
+function groupTree(ui, view, group) {
+  const { Box } = ui;
+  const head = fileHeadSvg({ width: svgWidth(view.columns, WIDTH), mode: view.theme.mode }, { file: group.file, count: failureCount(group.failures) });
+  return h(Box, {
+    key: `tb-file-${group.file ?? "-"}`,
+    flexDirection: "column"
+  }, picture(ui, head, `tb-head-${group.file ?? "-"}`), group.failures.map((failure) => h(Box, {
+    key: `tb-row-${failureId(failure)}`,
+    flexDirection: "column",
+    paddingLeft: ROW_INDENT,
+    paddingBottom: 1
+  }, failureRow(ui, view, failure))));
+}
+function tailTree(ui, view, spec) {
+  const { Box, Text } = ui;
+  const unplaced = unplacedOf(spec);
+  if (unplaced === null)
+    return null;
+  const drawing = tailHeadSvg({ width: svgWidth(view.columns, WIDTH), mode: view.theme.mode }, unplaced.title);
+  return h(Box, {
+    key: `tb-tail-${spec.name}`,
+    flexDirection: "column"
+  }, picture(ui, drawing, `tb-tail-head-${spec.name}`), unplaced.lines.map((line, index) => h(Text, {
+    key: `tb-tail-${spec.name}-${index}`,
+    dimColor: true,
+    wrap: "wrap"
+  }, `   ${line}`)));
+}
+function failuresTree(ui, view) {
+  const { Box } = ui;
+  if (!isFailing(view.badge))
+    return null;
+  return h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, chipRow(ui, view), groupsOf$1(view.badge, view.filter).map((group) => groupTree(ui, view, group)), view.filter === "all" && tailTree(ui, view, { name: "tests", outcome: view.badge.tests }), view.filter === "all" && tailTree(ui, view, { name: "lint", outcome: view.badge.lint }));
+}
+function meterOf({ tests, ...badge }) {
+  if (badge.isRunning || tests === null || tests.total === null || tests.passed === null || tests.total === 0)
+    return null;
+  return { passed: tests.passed, total: tests.total };
+}
+function localPart(ui, view, state) {
+  const frame = { width: svgWidth(view.columns, WIDTH), mode: view.theme.mode };
+  const says = words$1().local;
+  const rows = localRowsOf(state);
+  const part = { title: says.title, meta: runMeta(view.badge, view.now), isLive: view.badge.isRunning, rows, meter: meterOf(view.badge), note: rows.length === 0 ? says.none : says.when };
+  return picture(ui, localPartSvg(frame, part), "tb-local", { shows: { frame, part: { ...part, meta: view.badge.finishedAt } } });
+}
+function paneTree$1(ui, view) {
+  const { Box } = ui;
+  if (!view.isRich)
+    return textPane(ui, view);
+  const state = { badge: view.badge, ci: view.ci, commands: view.commands };
+  const frame = { width: svgWidth(view.columns, WIDTH), mode: view.theme.mode };
+  return h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, picture(ui, verdictSvg(frame, verdictOf(state)), "tb-verdict"), localPart(ui, view, state), failuresTree(ui, view), rerunRow(ui, view), ciPart(ui, view));
+}
+
+const BADGE = { plugin: "test-badge", key: "badge" };
+const FILTER = { plugin: "test-badge", key: "filter" };
+const THEME = { plugin: "test-badge", key: "theme" };
+const CI = { plugin: "test-badge", key: "ci" };
+const COMMANDS = { plugin: "test-badge", key: "commands" };
+async function testsPage($, ui, site, act) {
+  setLang$1(lang$1());
+  const badge = (await $.state.get(BADGE)).value ?? EMPTY;
+  const view = {
+    badge,
+    now: await $.clock.now(),
+    columns: site.columns,
+    filter: (await $.state.get(FILTER)).value ?? "all",
+    theme: (await $.state.get(THEME)).value ?? AUTO,
+    isRich: site.surface !== "terminal",
+    onOpen: (failure) => act("open", JSON.stringify([failuresOf(badge).indexOf(failure), site.surface])),
+    onRerun: () => act("rerun"),
+    onFilter: (filter) => act("filter", filter),
+    ci: (await $.state.get(CI)).value ?? null,
+    commands: (await $.state.get(COMMANDS)).value ?? null
+  };
+  return paneTree$1(ui, view);
+}
+
+let current = "en";
+const langOf = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
+function setLang(value) {
+  current = langOf(value);
+  return current;
+}
+const pick = (table) => table[current];
+
+const SHORT = {
+  en: { five_hour: "5h", seven_day: "week", spend_limit: "spend", context: "memory" },
+  tr: { five_hour: "5sa", seven_day: "hafta", spend_limit: "harcama", context: "hafıza" }
+};
+const LONG = {
+  en: { five_hour: "5-hour allowance", seven_day: "weekly allowance", spend_limit: "spend limit", context: "chat memory" },
+  tr: { five_hour: "5 saatlik hak", seven_day: "haftalık hak", spend_limit: "harcama sınırı", context: "sohbet hafızası" }
+};
+const shortLabels = () => pick(SHORT);
+const longLabels = () => pick(LONG);
+const UNITS = {
+  en: { decimalMark: ".", percent: (rounded) => `${rounded}%`, full: "full", day: "d", hour: "h", minute: "m", billion: "B" },
+  tr: { decimalMark: ",", percent: (rounded) => `%${rounded}`, full: "dolu", day: "g", hour: "sa", minute: "dk", billion: "Mr" }
+};
+const units = () => pick(UNITS);
+const WEEKDAYS = {
+  en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+  tr: ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"]
+};
+const weekdays = () => pick(WEEKDAYS);
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+const nouns = (count, one) => count === 1 ? one : `${one}s`;
+const EN$1 = {
+  paneTitle: "Usage",
+  limits: "Current usage",
+  refilled: "refilled",
+  compact: "Summarize",
+  session: "session",
+  sessionCost: "session cost",
+  thisSession: "this session",
+  noReadings: "Nothing measured yet; the numbers arrive with the first answer.",
+  hidden: "Usage line hidden.",
+  shown: "Usage line shown.",
+  commandFailed: "The /hud command did not work.",
+  commandDescription: 'Show or hide the usage line above your message box; "/hud full" opens the details; "/hud band auto|always|alerts" picks when it shows',
+  bandSet: (mode) => `Usage line: ${mode}${mode === "auto" ? " (only warnings in the desktop app, which shows your allowances itself; the full line in the terminal)" : ""}.`,
+  bandUsage: "Write one of: /hud band auto | always | alerts",
+  hudUsage: "Write one of: /hud (show or hide the line) | /hud full | /hud band auto | always | alerts",
+  timeToCompact: "worth summarizing now",
+  readings: (count) => plural(count, "reading", "readings"),
+  sessionAt: (cost) => `session ${cost}`,
+  range: (low, high) => `range ${low}–${high}`,
+  ahead: (points) => `${plural(points, "point", "points")} ahead of an even pace`,
+  pace: (percent) => `even pace ${percent}`,
+  lastTurnTokens: (spec) => `last turn ${spec.tokens} ${nouns(spec.count, "token")}`,
+  turn: (spec) => `last turn: read ${spec.input} · wrote ${spec.output} · ${spec.cache} reused · ${plural(spec.requests, "model call", "model calls")}`,
+  resetsIn: (reset) => `refills in ${reset}`,
+  resetsAfter: (reset) => `refills in ${reset}`,
+  limitFull: (label) => `${label} used up`,
+  limitAt: (label, value) => `${label}: ${value} used`,
+  compactFailed: (message) => `Could not summarize the chat (compact): ${message}`,
+  contextTitle: "Chat memory (context)",
+  other: "Other",
+  freeSpace: "Free",
+  reserve: "Set aside",
+  compactNow: "Summarize now",
+  compacting: "Summarizing…",
+  noBreakdown: "No breakdown yet.",
+  compacted: "Summarized",
+  compactedFrom: (spec) => `Summarized ${spec.before} → ${spec.after}`,
+  estimate: (used, total) => `~${used} / ${total}`,
+  fullAt: (time) => `~full at ${time}`,
+  fullAtShort: (time) => `~full ${time}`,
+  turnsLeft: (count) => `~${plural(count, "turn", "turns")} left`,
+  turnsShort: (count) => `~${plural(count, "turn", "turns")}`,
+  lastTurns: (count) => `last ${plural(count, "turn", "turns")}`,
+  pastTitle: "History",
+  activeDays: "active days",
+  sessions: "sessions",
+  tokens: "tokens",
+  tokensApart: (cache) => `tokens · ${cache} kept ready`,
+  topModel: "most used",
+  rangeLabel: (days) => `${days} days`,
+  lastDays: (days) => `last ${days} days`,
+  pastLine: (spec) => [`${spec.active}/${spec.range} active days`, plural(spec.sessions, "session", "sessions"), `${spec.tokens} tokens read and written`, `${spec.cache} kept ready`, spec.model === null ? "" : `mostly ${spec.model}`].filter((part) => part !== "").join(" · "),
+  dayTokens: (day, tokens) => `${day}: ${tokens} tokens`
+};
+const TR$1 = {
+  paneTitle: "Kullanım",
+  limits: "Şu anki kullanım",
+  refilled: "sıfırlandı",
+  compact: "Özetle",
+  session: "oturum",
+  sessionCost: "oturum maliyeti",
+  thisSession: "bu oturum",
+  noReadings: "Henüz ölçüm yok; sayılar ilk yanıtla gelir.",
+  hidden: "Kullanım satırı gizlendi.",
+  shown: "Kullanım satırı gösteriliyor.",
+  commandFailed: "/hud komutu çalışmadı.",
+  commandDescription: 'Mesaj kutusunun üstündeki kullanım satırını aç/kapat; "/hud full" ayrıntıları açar; "/hud band auto|always|alerts" ne zaman görüneceğini seçer',
+  bandSet: (mode) => `Kullanım satırı: ${mode}${mode === "auto" ? " (masaüstü uygulamasında yalnızca uyarılar, kullanım haklarını uygulama zaten gösteriyor; terminalde tam satır)" : ""}.`,
+  bandUsage: "Şunlardan biri: /hud band auto | always | alerts",
+  hudUsage: "Şunlardan biri: /hud (satırı göster ya da gizle) | /hud full | /hud band auto | always | alerts",
+  timeToCompact: "özetlemek iyi olur",
+  readings: (count) => `${count} ölçüm`,
+  sessionAt: (cost) => `oturum ${cost}`,
+  range: (low, high) => `aralık ${low}–${high}`,
+  ahead: (points) => `eşit hızdan ${points} puan önde`,
+  pace: (percent) => `eşit hızda ${percent}`,
+  lastTurnTokens: (spec) => `son tur ${spec.tokens} token`,
+  turn: (spec) => `son tur: okunan ${spec.input} · yazılan ${spec.output} · ${spec.cache} hazır sohbetten · ${spec.requests} model çağrısı`,
+  resetsIn: (reset) => `yenilenme ${reset}`,
+  resetsAfter: (reset) => `${reset} sonra yenilenir`,
+  limitFull: (label) => `${label} doldu`,
+  limitAt: (label, value) => `${label}: ${value} kullanıldı`,
+  compactFailed: (message) => `Sohbet özetlenemedi (compact): ${message}`,
+  contextTitle: "Sohbet hafızası (context)",
+  other: "Diğer",
+  freeSpace: "Boş",
+  reserve: "Yedek pay",
+  compactNow: "Şimdi özetle",
+  compacting: "Özetleniyor…",
+  noBreakdown: "Henüz döküm yok.",
+  compacted: "Özetlendi",
+  compactedFrom: (spec) => `Özetlendi: ${spec.before} → ${spec.after}`,
+  estimate: (used, total) => `~${used} / ${total}`,
+  fullAt: (time) => `~${time} civarında tükenir`,
+  fullAtShort: (time) => `~${time} biter`,
+  turnsLeft: (count) => `~${count} tur kaldı`,
+  turnsShort: (count) => `~${count} tur`,
+  lastTurns: (count) => `son ${count} tur`,
+  pastTitle: "Geçmiş",
+  activeDays: "kullanılan gün",
+  sessions: "oturum",
+  tokens: "token",
+  tokensApart: (cache) => `token · ${cache} hazır tutulan`,
+  topModel: "en çok",
+  rangeLabel: (days) => `${days} gün`,
+  lastDays: (days) => `son ${days} gün`,
+  pastLine: (spec) => [`${spec.active}/${spec.range} kullanılan gün`, `${spec.sessions} oturum`, `${spec.tokens} token okunup yazıldı`, `${spec.cache} hazır tutulan`, spec.model === null ? "" : `çoğunlukla ${spec.model}`].filter((part) => part !== "").join(" · "),
+  dayTokens: (day, tokens) => `${day}: ${tokens} token`
+};
+const WORDS$3 = { en: EN$1, tr: TR$1 };
+const words = () => pick(WORDS$3);
+
+const THOUSAND = 1000;
+const MILLION = 1e6;
+const BILLION = 1e9;
+const PERCENT$1 = 100;
+const MS_PER_MINUTE = 60000;
+const MINUTES_PER_HOUR = 60;
+const MINUTES_PER_DAY = 1440;
+const MS_PER_HOUR = 3600000;
+const HOURS_PER_DAY = 24;
+const AHEAD_POINTS = 10;
+const DANGER_PERCENT = 95;
+const CONTEXT_WARN = 70;
+const NO_PACE_WARN = 80;
+const CONTEXT = "context";
+const FIVE_HOUR = "five_hour";
+const WINDOW_MS = {
+  five_hour: 5 * MS_PER_HOUR,
+  seven_day: 7 * HOURS_PER_DAY * MS_PER_HOUR
+};
+const labelOf = (id) => shortLabels()[id] ?? id.replace(/_/g, " ");
+const longLabelOf = (id) => longLabels()[id] ?? id.replace(/_/g, " ");
+function paceOf$1(gauge, nowMs) {
+  const windowMs = WINDOW_MS[gauge.id];
+  if (windowMs === undefined || gauge.resetsAt === null)
+    return null;
+  const resetMs = Date.parse(gauge.resetsAt);
+  if (Number.isNaN(resetMs))
+    return null;
+  const elapsed = windowMs - Math.max(0, resetMs - nowMs);
+  return Math.max(0, Math.min(PERCENT$1, elapsed / windowMs * PERCENT$1));
+}
+function toneOf(spec) {
+  if (spec.percent >= DANGER_PERCENT)
+    return "danger";
+  if (spec.pace !== null)
+    return spec.percent >= spec.pace + AHEAD_POINTS ? "warn" : "neutral";
+  return spec.percent >= (spec.id === CONTEXT ? CONTEXT_WARN : NO_PACE_WARN) ? "warn" : "neutral";
+}
+const decimal = (value, digits) => value.toFixed(digits).replace(".", units().decimalMark);
+const short = (value) => value.toFixed(1).replace(/\.0$/, "").replace(".", units().decimalMark);
+const percentText = (percent) => units().percent(Math.round(percent));
+const isFull = (percent) => percent >= PERCENT$1;
+const valueText = (percent) => isFull(percent) ? units().full : percentText(percent);
+const RESET_MARK = "↻";
+const resetText = (reset) => `${RESET_MARK} ${reset}`;
+const costText = (usd) => `≈$${decimal(usd, 2)}`;
+function compact(count) {
+  const tenths = (unit) => Math.round(count / unit * 10) / 10;
+  if (tenths(MILLION) >= THOUSAND)
+    return `${short(count / BILLION)}${units().billion}`;
+  if (tenths(THOUSAND) >= THOUSAND)
+    return `${short(count / MILLION)}M`;
+  if (Math.round(count) >= THOUSAND)
+    return `${short(count / THOUSAND)}k`;
+  return String(Math.round(count));
+}
+function cachePercent(turn) {
+  if (turn.input === 0)
+    return 0;
+  return Math.round(turn.cacheRead / turn.input * PERCENT$1);
+}
+function filledCells(percent, width) {
+  const clamped = Math.max(0, Math.min(PERCENT$1, percent));
+  if (clamped === 0)
+    return 0;
+  return Math.max(1, Math.round(clamped / PERCENT$1 * width));
+}
+function untilReset(resetsAt, nowMs) {
+  if (resetsAt === null)
+    return "";
+  const resetMs = Date.parse(resetsAt);
+  if (Number.isNaN(resetMs))
+    return "";
+  const minutes = Math.max(0, Math.round((resetMs - nowMs) / MS_PER_MINUTE));
+  const days = Math.floor(minutes / MINUTES_PER_DAY);
+  const hours = Math.floor(minutes % MINUTES_PER_DAY / MINUTES_PER_HOUR);
+  const unit = units();
+  if (days > 0)
+    return `${days}${unit.day} ${hours}${unit.hour}`;
+  if (hours > 0)
+    return `${hours}${unit.hour} ${minutes % MINUTES_PER_HOUR}${unit.minute}`;
+  return `${minutes}${unit.minute}`;
+}
+const SPARK_CELLS = 16;
+const SPARK$1 = "▁▂▃▄▅▆▇█";
+function sparkText(series, max) {
+  if (series.length < 2 || max <= 0)
+    return "";
+  return series.slice(-SPARK_CELLS).map((value) => SPARK$1[Math.max(0, Math.min(SPARK$1.length - 1, Math.round(value / max * (SPARK$1.length - 1))))]).join("");
+}
+
+const PACE_MIN_SAMPLES = 3;
+const PACE_MIN_SPAN_MS = 10 * 60000;
+const PACE_LOOKBACK_MS = 60 * 60000;
+const FULL_WARN_MS = 60 * 60000;
+const TURNS_MIN_SAMPLES = 3;
+const TURNS_WARN = 5;
+const TWO_DIGITS = 2;
+function pointsOf(history, id) {
+  return history.flatMap((sample) => {
+    const value = sample.percents[id];
+    return value === undefined ? [] : [{ t: sample.t, value }];
+  });
+}
+function sinceLastDrop(items, valueOf) {
+  let start = 0;
+  for (let index = 1;index < items.length; index += 1) {
+    const item = items[index];
+    const before = items[index - 1];
+    if (item !== undefined && before !== undefined && valueOf(item) < valueOf(before))
+      start = index;
+  }
+  return items.slice(start);
+}
+function slopeOf(points) {
+  const meanT = points.reduce((sum, point) => sum + point.t, 0) / points.length;
+  const meanV = points.reduce((sum, point) => sum + point.value, 0) / points.length;
+  const top = points.reduce((sum, point) => sum + (point.t - meanT) * (point.value - meanV), 0);
+  const bottom = points.reduce((sum, point) => sum + (point.t - meanT) ** 2, 0);
+  return bottom === 0 ? 0 : top / bottom;
+}
+const recentOf = (spec) => sinceLastDrop(spec.points.filter((point) => spec.nowMs - point.t <= (spec.lookbackMs ?? PACE_LOOKBACK_MS)), (point) => point.value);
+function burnOf(spec) {
+  const recent = recentOf(spec);
+  const first = recent[0];
+  const last = recent[recent.length - 1];
+  if (first === undefined || last === undefined || recent.length < PACE_MIN_SAMPLES)
+    return null;
+  return last.t - first.t < PACE_MIN_SPAN_MS ? null : slopeOf(recent);
+}
+function fullAtOf(spec) {
+  const resetMs = spec.resetsAt === null ? Number.NaN : Date.parse(spec.resetsAt);
+  if (Number.isNaN(resetMs) || spec.percent >= PERCENT$1)
+    return null;
+  const slope = burnOf(spec);
+  if (slope === null || slope <= 0)
+    return null;
+  const fullAt = spec.nowMs + (PERCENT$1 - spec.percent) / slope;
+  return fullAt < resetMs ? Math.round(fullAt) : null;
+}
+function turnsLeftOf(turns, limit) {
+  const recent = sinceLastDrop(turns, (tokens) => tokens);
+  const first = recent[0];
+  const last = recent[recent.length - 1];
+  if (first === undefined || last === undefined || recent.length < TURNS_MIN_SAMPLES)
+    return null;
+  const growth = (last - first) / (recent.length - 1);
+  if (growth <= 0 || last >= limit)
+    return null;
+  return Math.max(1, Math.floor((limit - last) / growth));
+}
+const pad = (value) => String(value).padStart(TWO_DIGITS, "0");
+function clockText(atMs, nowMs) {
+  const at = new Date(atMs);
+  const time = `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+  if (at.toDateString() === new Date(nowMs).toDateString())
+    return time;
+  return `${weekdays()[at.getDay()] ?? ""} ${time}`;
+}
+
+let compactAt = null;
+function forecastsFrom(input) {
+  const limit = (input.compactAt === undefined ? compactAt : input.compactAt) ?? input.usage?.context?.window ?? null;
+  return { history: input.history, turnsLeft: limit === null ? null : turnsLeftOf(input.turns, limit) };
+}
+
+const SEVEN_DAY = "seven_day";
+const HOUR_MS = 3600000;
+const DAY_HOURS = 24;
+const WEEK_HOURS = 7 * DAY_HOURS;
+const WEEK_MIN_EVEN_PERCENT = 5;
+const LOOKBACK_MS = { [FIVE_HOUR]: HOUR_MS, [SEVEN_DAY]: DAY_HOURS * HOUR_MS };
+function paceWindow(usage) {
+  const gauges = usage?.gauges ?? [];
+  return gauges.find((gauge) => gauge.id === FIVE_HOUR) ?? gauges.find((gauge) => gauge.id === SEVEN_DAY) ?? null;
+}
+function weekPaceOf(gauge, nowMs) {
+  const even = paceOf$1(gauge, nowMs);
+  if (even === null || even < WEEK_MIN_EVEN_PERCENT || gauge.resetsAt === null)
+    return { perHour: null, fullAt: null };
+  const perHour = gauge.percent / (even / PERCENT$1 * WEEK_HOURS);
+  if (perHour <= 0 || gauge.percent >= PERCENT$1)
+    return { perHour, fullAt: null };
+  const fullAt = nowMs + (PERCENT$1 - gauge.percent) / perHour * HOUR_MS;
+  return { perHour, fullAt: fullAt < Date.parse(gauge.resetsAt) ? Math.round(fullAt) : null };
+}
+function paceOf(spec) {
+  const gauge = paceWindow(spec.usage);
+  if (gauge === null)
+    return null;
+  if (gauge.resetsAt !== null && Date.parse(gauge.resetsAt) <= spec.nowMs)
+    return { gauge, readings: 0, perHour: null, fullAt: null };
+  const burn = { points: pointsOf(spec.history, gauge.id), nowMs: spec.nowMs, lookbackMs: LOOKBACK_MS[gauge.id] ?? HOUR_MS };
+  const readings = recentOf(burn).length;
+  if (gauge.id === SEVEN_DAY)
+    return { gauge, readings, ...weekPaceOf(gauge, spec.nowMs) };
+  const slope = burnOf(burn);
+  return {
+    gauge,
+    readings,
+    perHour: slope === null ? null : slope * HOUR_MS,
+    fullAt: fullAtOf({ ...burn, percent: gauge.percent, resetsAt: gauge.resetsAt })
+  };
+}
+
+const EN = {
+  paceTitle: "Pace",
+  rate: (window, percent, rate) => `${window} ${percent} used · rising ${rate} an hour`,
+  fills: (time, reset) => `At this pace it runs out ${time}, before it refills at ${reset}`,
+  lasts: (reset) => `At this pace it lasts until it refills at ${reset}`,
+  tooFew: (count, needed, minutes) => `Not enough measurements to tell the pace yet: ${count} of ${needed}, over at least ${minutes} min. It shows after a few turns.`,
+  tooShort: (minutes) => `The measurements so far span less than ${minutes} min, too short to tell the pace. It shows once they span ${minutes} min.`,
+  weekNew: (percent) => `The week has only just begun; its pace shows once ${percent} of it has passed.`,
+  lastTurn: (share, window) => `Last turn used ${share} of the ${window}`,
+  before: (shares) => `Turns before, newest first: ${shares}`,
+  sharesNote: "A share is how much of the allowance went while the turn ran; your other chats on the account count too.",
+  noTurns: "How much each turn used shows here once a turn ends.",
+  noWindow: "This account has no 5-hour or weekly allowance, so there is no pace to show. Cost shows under Current usage.",
+  listPrice: "estimate at list prices"
+};
+const TR = {
+  paceTitle: "Hız",
+  rate: (window, percent, rate) => `${window} ${percent} kullanıldı · saatte ${rate} artıyor`,
+  fills: (time, reset) => `Bu hızla ${time} biter; yenilenme ${reset}`,
+  lasts: (reset) => `Bu hızla yenilenmeye (${reset}) kadar yeter`,
+  tooFew: (count, needed, minutes) => `Hızı söylemek için ölçüm az: ${needed} ölçümden ${count}, en az ${minutes} dk içinde. Birkaç turdan sonra görünür.`,
+  tooShort: (minutes) => `Ölçümler henüz ${minutes} dakikayı bulmadı; hız için kısa. Ölçümler ${minutes} dakikayı geçince görünür.`,
+  weekNew: (percent) => `Hafta yeni başladı; hızı, haftanın ${percent} kadarı geçince görünür.`,
+  lastTurn: (share, window) => `Son tur ${window}tan ${share} kullandı`,
+  before: (shares) => `Önceki turlar, yeniden eskiye: ${shares}`,
+  sharesNote: "Pay, tur sürerken kullanım hakkından ne kadar gittiğidir; hesaptaki öbür sohbetlerin de sayılır.",
+  noTurns: "Bir tur bitince her turun ne kadar kullandığı burada görünür.",
+  noWindow: "Bu hesapta 5 saatlik ya da haftalık kullanım hakkı yok; gösterilecek hız yok. Maliyet Şu anki kullanım altında.",
+  listPrice: "liste fiyatıyla tahmin"
+};
+const usageWords = () => pick({ en: EN, tr: TR });
+
+const MINUTE_MS = 60000;
+const TENTHS = 10;
+const BEFORE_SEPARATOR = " · ";
+function rateText(perHour) {
+  const rate = Math.max(0, perHour);
+  if (rate >= TENTHS)
+    return percentText(rate);
+  return units().percent(Math.round(rate * TENTHS) / TENTHS).replace(".", units().decimalMark);
+}
+function whyNoPace(pace) {
+  const says = usageWords();
+  const minutes = PACE_MIN_SPAN_MS / MINUTE_MS;
+  if (pace.gauge.id !== FIVE_HOUR && pace.gauge.resetsAt !== null)
+    return says.weekNew(percentText(WEEK_MIN_EVEN_PERCENT));
+  if (pace.gauge.id !== FIVE_HOUR || pace.readings < PACE_MIN_SAMPLES)
+    return says.tooFew(pace.readings, PACE_MIN_SAMPLES, minutes);
+  return says.tooShort(minutes);
+}
+function rateLines(pace, nowMs) {
+  const says = usageWords();
+  if (pace.perHour === null)
+    return [whyNoPace(pace)];
+  const head = says.rate(longLabelOf(pace.gauge.id), percentText(pace.gauge.percent), rateText(pace.perHour));
+  const resetMs = pace.gauge.resetsAt === null ? Number.NaN : Date.parse(pace.gauge.resetsAt);
+  if (Number.isNaN(resetMs))
+    return [head];
+  const reset = clockText(resetMs, nowMs);
+  return [head, pace.fullAt === null ? says.lasts(reset) : says.fills(clockText(pace.fullAt, nowMs), reset)];
+}
+function shareLines(pace, shares) {
+  const says = usageWords();
+  const mine = shares.filter((share) => share.window === pace.gauge.id);
+  const last = mine[mine.length - 1];
+  if (last === undefined)
+    return [says.noTurns];
+  const before = mine.slice(0, -1).reverse().map((share) => percentText(share.share));
+  const head = says.lastTurn(percentText(last.share), longLabelOf(last.window));
+  return [head, ...before.length === 0 ? [] : [says.before(before.join(BEFORE_SEPARATOR))], says.sharesNote];
+}
+function paceSection(spec) {
+  const base = { id: "pace", title: usageWords().paceTitle, at: 0 };
+  const pace = spec.pace;
+  if (pace === null)
+    return { ...base, lines: [usageWords().noWindow], tone: "neutral", isEmpty: true };
+  const isEmpty = pace.perHour === null && !spec.shares.some((share) => share.window === pace.gauge.id);
+  return { ...base, lines: [...rateLines(pace, spec.nowMs), ...shareLines(pace, spec.shares)], tone: pace.fullAt === null ? "neutral" : "warn", isEmpty };
+}
+
+function seriesOf(history, id) {
+  return history.map((sample) => sample.percents[id]).filter((value) => value !== undefined);
+}
+function costSeries(history) {
+  return history.map((sample) => sample.cost).filter((value) => value !== undefined);
+}
+
+const motion = paneMotion();
+
+const ink = (dark, light) => ({ dark: `rgba(255,255,255,${dark})`, light: `rgba(0,0,0,${light})` });
+const NEUTRALS = {
+  sheet: ink(0, 0),
+  card: ink(0.05, 0.04),
+  inset: ink(0.05, 0.04),
+  line: ink(0.14, 0.14),
+  strong: ink(0.24, 0.22),
+  track: ink(0.1, 0.08),
+  hi: ink(0.92, 0.9),
+  mid: ink(0.72, 0.68),
+  lo: ink(0.52, 0.52)
+};
+const HEX_RADIX$1 = 16;
+const alphaOf$1 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$1)).join(",")},${alpha})`;
+const TINT = { dark: 0.16, light: 0.1 };
+const ROLE_LINE = { dark: 0.36, light: 0.32 };
+const role = ([dark, light]) => ({
+  fg: { dark, light },
+  tint: { dark: alphaOf$1(dark, TINT.dark), light: alphaOf$1(light, TINT.light) },
+  line: { dark: alphaOf$1(dark, ROLE_LINE.dark), light: alphaOf$1(light, ROLE_LINE.light) }
+});
+const ROLES$1 = {
+  read: role(["#7FB6E8", "#2464A0"]),
+  edit: role(["#E58A5F", "#A94A26"]),
+  run: role(["#B19CF3", "#6243C4"]),
+  ok: role(["#6FC593", "#1F6E43"]),
+  warn: role(["#E9B949", "#8A6000"]),
+  danger: role(["#F2727F", "#C0263A"]),
+  plan: role(["#E07BC0", "#A8337F"])
+};
+const TERMINAL_KEY = {
+  read: "suggestion",
+  edit: "claude",
+  run: "permission",
+  ok: "success",
+  warn: "warning",
+  danger: "error",
+  plan: "merged"
+};
+const FONT = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif`;
+const MONO = `ui-monospace, 'SF Mono', Menlo, monospace`;
+function rules(scheme) {
+  const neutral = Object.entries(NEUTRALS).map(([name, pair]) => `.f-${name}{fill:${pair[scheme]}}.s-${name}{stroke:${pair[scheme]}}`);
+  const roles = Object.entries(ROLES$1).map(([name, colors]) => [
+    `.f-${name}{fill:${colors.fg[scheme]}}.s-${name}{stroke:${colors.fg[scheme]}}`,
+    `.f-${name}-t{fill:${colors.tint[scheme]}}.s-${name}-l{stroke:${colors.line[scheme]}}`
+  ].join(""));
+  return [...neutral, ...roles].join("");
+}
+function svgStyle(extra = "") {
+  return [
+    "<style>",
+    `text{font-family:${FONT}}.num{font-family:${MONO};font-variant-numeric:tabular-nums}.tab{font-variant-numeric:tabular-nums}`,
+    rules("dark"),
+    `@media (prefers-color-scheme: light){${rules("light")}}`,
+    extra,
+    "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}",
+    "</style>"
+  ].join("");
+}
+const fillOf = (tone, neutral = "hi") => tone === "neutral" ? `f-${neutral}` : `f-${tone}`;
+const strokeOf = (tone, neutral = "mid") => tone === "neutral" ? `s-${neutral}` : `s-${tone}`;
+const terminalColor = (tone) => tone === "neutral" ? undefined : TERMINAL_KEY[tone];
+
+const AREA_OPACITY = 0.12;
+const LABEL_SIZE = 12;
+const LABEL_WEIGHT = 600;
+const PERCENT = 100;
+const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const NARROW = "iljtf.,:;|!'` ·";
+const WIDE = "mwMW@%";
+const DIGIT_EM = 0.6;
+function measure$1(text, size, isMono = false) {
+  if (isMono)
+    return [...text].length * size * 0.6;
+  return [...text].reduce((sum, char) => {
+    if (NARROW.includes(char))
+      return sum + size * 0.3;
+    if (WIDE.includes(char))
+      return sum + size * 0.82;
+    if (char >= "0" && char <= "9")
+      return sum + size * DIGIT_EM;
+    return sum + (char >= "A" && char <= "Z" ? size * 0.66 : size * 0.55);
+  }, 0);
+}
+function svgDoc(spec) {
+  const width = Math.ceil(spec.width);
+  const height = Math.ceil(spec.height);
+  const open = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`;
+  return { source: `${open}${svgStyle(spec.css)}${spec.body}</svg>`, alt: spec.alt, width, height };
+}
+const clampPercent = (value) => Math.max(0, Math.min(PERCENT, value));
+const filledOf = (spec) => spec.percent <= 0 ? 0 : Math.max(spec.height, clampPercent(spec.percent) / PERCENT * spec.width);
+function meter(spec) {
+  const { x, y, width, height } = spec;
+  const filled = filledOf(spec);
+  const parts = [
+    `<rect class="f-track" x="${x}" y="${y}" width="${width}" height="${height}" rx="${height / 2}"/>`,
+    filled > 0 ? `<rect data-m-fill="" class="${fillOf(spec.tone, "mid")}" x="${x}" y="${y}" width="${filled.toFixed(1)}" height="${height}" rx="${height / 2}"/>` : ""
+  ];
+  if (spec.pace !== null) {
+    const tickX = x + clampPercent(spec.pace) / PERCENT * width;
+    parts.push(`<rect class="f-hi" x="${(tickX - 0.5).toFixed(1)}" y="${y - 2}" width="1.5" height="${height + 4}" rx=".75"/>`);
+  }
+  return parts.join("");
+}
+function sparkline(spec) {
+  if (spec.values.length < 2 || spec.max <= 0)
+    return "";
+  const stepX = spec.width / (spec.values.length - 1);
+  const points = spec.values.map((value, index) => {
+    const ratio = Math.max(0, Math.min(1, value / spec.max));
+    return `${(spec.x + index * stepX).toFixed(1)} ${(spec.y + spec.height - ratio * spec.height).toFixed(1)}`;
+  });
+  const bottom = spec.y + spec.height;
+  const area = `M${spec.x} ${bottom} L${points.join(" L")} L${spec.x + spec.width} ${bottom} Z`;
+  return [
+    `<path class="${fillOf(spec.tone, "mid")}" fill-opacity="${AREA_OPACITY}" d="${area}"/>`,
+    `<path class="${strokeOf(spec.tone)}" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" d="M${points.join(" L")}"/>`
+  ].join("");
+}
+function groupLabel(text, at) {
+  return `<text class="f-lo" x="${at.x}" y="${at.y}" font-size="${LABEL_SIZE}" font-weight="${LABEL_WEIGHT}">${escape(text)}</text>`;
+}
+
+const PAD$1 = 0;
+const LABEL_Y$1 = 13;
+const BAR$2 = { y: 26, h: 8 };
+const LEGEND = { top: 54, row: 18, size: 11.5, swatch: 8, gap: 16, inner: 6 };
+const SPARK = { w: 120, h: 22, gap: 12 };
+const NOTE_SIZE = 11.5;
+const FOOT_H = 40;
+const EMPTY_H = 22;
+const BOTTOM_PAD$1 = 4;
+const USED_OPACITY = [1, 0.72, 0.5, 0.34];
+const OTHER_OPACITY = 0.2;
+function paintOf(segment, rank, isSwatch = false) {
+  if (segment.kind === "free")
+    return isSwatch ? 'class="f-track s-strong"' : 'class="f-track"';
+  if (segment.kind === "reserve")
+    return 'class="f-strong"';
+  const opacity = segment.kind === "other" ? OTHER_OPACITY : USED_OPACITY[rank] ?? OTHER_OPACITY;
+  return `class="f-mid" fill-opacity="${opacity}"`;
+}
+function barSvg(view, width) {
+  let x = PAD$1;
+  const parts = view.segments.map((segment, rank) => {
+    const share = segment.tokens / view.total * width;
+    const drawn = `<rect ${paintOf(segment, rank)} x="${x.toFixed(1)}" y="${BAR$2.y}" width="${share.toFixed(1)}" height="${BAR$2.h}"/>`;
+    x += share;
+    return drawn;
+  });
+  const clip = `<clipPath id="ctx-bar"><rect x="${PAD$1}" y="${BAR$2.y}" width="${width}" height="${BAR$2.h}" rx="${BAR$2.h / 2}"/></clipPath>`;
+  return `${clip}<g clip-path="url(#ctx-bar)"><rect class="f-track" x="${PAD$1}" y="${BAR$2.y}" width="${width}" height="${BAR$2.h}"/>${parts.join("")}</g>`;
+}
+function legendSvg(view, width) {
+  let x = PAD$1;
+  let row = 0;
+  const body = view.segments.map((segment, rank) => {
+    const label = `${segment.label} `;
+    const value = compact(segment.tokens);
+    const itemW = LEGEND.swatch + LEGEND.inner + measure$1(label, LEGEND.size) + measure$1(value, LEGEND.size, true);
+    if (x > PAD$1 && x + itemW > PAD$1 + width) {
+      row += 1;
+      x = PAD$1;
+    }
+    const y = LEGEND.top + row * LEGEND.row;
+    const swatch = `<rect ${paintOf(segment, rank, true)} x="${x + 0.5}" y="${y - LEGEND.swatch + 0.5}" width="${LEGEND.swatch - 1}" height="${LEGEND.swatch - 1}" rx="2"/>`;
+    const textX = x + LEGEND.swatch + LEGEND.inner;
+    const text = `<text x="${textX.toFixed(1)}" y="${y}" font-size="${LEGEND.size}"><tspan class="f-mid">${escape(label)}</tspan><tspan class="f-hi num">${value}</tspan></text>`;
+    x += itemW + LEGEND.gap;
+    return swatch + text;
+  });
+  return { body: body.join(""), rows: row + 1 };
+}
+function footSvg(spec, top) {
+  const max = Math.max(...spec.turns, 1);
+  const spark = sparkline({ x: PAD$1, y: top, width: SPARK.w, height: SPARK.h, values: spec.turns, max, tone: "neutral" });
+  const hasSpark = spark !== "";
+  const noteX = hasSpark ? PAD$1 + SPARK.w + SPARK.gap : PAD$1;
+  const caption = spec.turns.length > 1 ? words().lastTurns(spec.turns.length) : "";
+  const note = spec.forecast === "" ? "" : `<text class="f-hi" x="${noteX}" y="${top + 10}" font-size="${NOTE_SIZE}" font-weight="600">${escape(spec.forecast)}</text>`;
+  const captionY = spec.forecast === "" ? top + 10 : top + SPARK.h + 2;
+  const captionText = caption === "" ? "" : `<text class="f-lo" x="${noteX}" y="${captionY}" font-size="10.5">${escape(caption)}</text>`;
+  return spark + note + captionText;
+}
+function contextSvg(spec) {
+  const inner = spec.width - PAD$1 * 2;
+  const head = [
+    groupLabel(words().contextTitle, { x: PAD$1, y: LABEL_Y$1 }),
+    `<text class="f-lo num" x="${spec.width - PAD$1}" y="${LABEL_Y$1}" font-size="10.5" text-anchor="end">${escape(spec.meta)}</text>`
+  ].join("");
+  const legend = spec.view === null ? null : legendSvg(spec.view, inner);
+  const middle = spec.view === null || legend === null ? `<text class="f-lo" x="${PAD$1}" y="${BAR$2.y + BAR$2.h}" font-size="${NOTE_SIZE}">${escape(words().noBreakdown)}</text>` : barSvg(spec.view, inner) + legend.body;
+  const footTop = legend === null ? BAR$2.y + EMPTY_H : LEGEND.top + (legend.rows - 1) * LEGEND.row + LEGEND.row;
+  const hasFoot = spec.turns.length > 1 || spec.forecast !== "";
+  const height = (hasFoot ? footTop + FOOT_H : footTop) + BOTTOM_PAD$1 - LEGEND.row / 2;
+  const foot = hasFoot ? footSvg(spec, footTop) : "";
+  const alt = [words().contextTitle, spec.meta, ...spec.view?.segments.map((segment) => `${segment.label} ${compact(segment.tokens)}`) ?? [], spec.forecast].filter((part) => part !== "").join(" · ");
+  return svgDoc({ width: spec.width, height, body: head + middle + foot, alt });
+}
+
+const BAR_MIN$1 = 16;
+const BAR_MAX$1 = 48;
+const BAR_CHROME = 4;
+const USED_GLYPHS = ["█", "▓", "▒", "░"];
+const OTHER_GLYPH = "░";
+const FREE_GLYPH = "─";
+const RESERVE_GLYPH = "┄";
+function glyphOf(segment, rank) {
+  if (segment.kind === "free")
+    return FREE_GLYPH;
+  if (segment.kind === "reserve")
+    return RESERVE_GLYPH;
+  return segment.kind === "other" ? OTHER_GLYPH : USED_GLYPHS[rank] ?? OTHER_GLYPH;
+}
+function cellsOf$1(view, width) {
+  const cells = view.segments.map((segment) => Math.max(1, Math.round(segment.tokens / view.total * width)));
+  const largest = cells.indexOf(Math.max(...cells));
+  const drift = width - cells.reduce((sum, count) => sum + count, 0);
+  if (largest >= 0)
+    cells[largest] = Math.max(1, (cells[largest] ?? 0) + drift);
+  return cells;
+}
+const isAccent = (segment) => segment.kind === "used";
+function terminalBar(ui, view, columns) {
+  const { Box, Text } = ui;
+  const width = Math.max(BAR_MIN$1, Math.min(BAR_MAX$1, columns - BAR_CHROME));
+  const cells = cellsOf$1(view, width);
+  return h(Box, {
+    flexDirection: "row"
+  }, view.segments.map((segment, rank) => {
+    const glyphs = glyphOf(segment, rank).repeat(cells[rank] ?? 0);
+    return isAccent(segment) ? h(Text, {
+      key: `bar-${rank}`
+    }, glyphs) : h(Text, {
+      key: `bar-${rank}`,
+      dimColor: true
+    }, glyphs);
+  }));
+}
+function legendLines(view) {
+  const entries = view.segments.map((segment, rank) => ({ segment, text: `${glyphOf(segment, rank)} ${segment.label} ${compact(segment.tokens)}` }));
+  const isFilled = (segment) => segment.kind === "used" || segment.kind === "other";
+  return [entries.filter((entry) => isFilled(entry.segment)), entries.filter((entry) => !isFilled(entry.segment))].map((group) => group.map((entry) => entry.text).join(" · ")).filter((line) => line !== "");
+}
+function metaOf$1(card) {
+  if (card.view !== null)
+    return words().estimate(compact(card.view.usedTokens), compact(card.view.total));
+  if (card.context !== null)
+    return `${compact(card.context.tokens)} / ${compact(card.context.window)}`;
+  return "";
+}
+function compactedText(last) {
+  if (last === null)
+    return "";
+  if (last.before === null || last.after === null)
+    return words().compacted;
+  return words().compactedFrom({ before: compact(last.before), after: compact(last.after) });
+}
+function actions(ui, card) {
+  const { Box, Button, Text } = ui;
+  const result = compactedText(card.lastCompact);
+  if (card.context === null && result === "")
+    return null;
+  return h(Box, {
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 2,
+    marginTop: 1
+  }, card.context !== null && !card.isCompacting && h(Button, {
+    key: "compact-now",
+    label: words().compactNow,
+    onPress: card.compact
+  }), card.isCompacting && h(Text, {
+    dimColor: true
+  }, words().compacting), result !== "" && h(Text, {
+    dimColor: true
+  }, result));
+}
+function terminalCard$1(ui, card) {
+  const { Box, Text } = ui;
+  const spark = sparkText(card.turns, Math.max(...card.turns, 1));
+  return h(Box, {
+    flexDirection: "column"
+  }, h(Box, {
+    flexDirection: "row",
+    justifyContent: "space-between"
+  }, h(Text, {
+    bold: true
+  }, words().contextTitle), h(Text, {
+    dimColor: true
+  }, metaOf$1(card))), card.view === null ? h(Text, {
+    dimColor: true
+  }, words().noBreakdown) : terminalBar(ui, card.view, card.columns), card.view !== null && legendLines(card.view).map((line, index) => h(Text, {
+    key: `legend-${index}`,
+    dimColor: true
+  }, line)), (spark !== "" || card.forecast !== "") && h(Box, {
+    flexDirection: "row",
+    columnGap: 1
+  }, spark !== "" && h(Text, {
+    dimColor: true
+  }, `${words().lastTurns(card.turns.length)} ${spark}`), card.forecast !== "" && h(Text, null, card.forecast)));
+}
+function bodyOf(ui, card) {
+  const Svg = card.svg;
+  if (Svg === undefined || card.width === undefined)
+    return terminalCard$1(ui, card);
+  const spec = { view: card.view, turns: card.turns, forecast: card.forecast, meta: metaOf$1(card), width: card.width };
+  return h(Svg, {
+    key: "hud-context",
+    ...motion.pic("hud-context", contextSvg(spec), { shows: spec })
+  });
+}
+function contextCard(ui, card) {
+  const { Box } = ui;
+  return h(Box, {
+    key: "context-card",
+    flexDirection: "column",
+    marginTop: 1
+  }, bodyOf(ui, card), actions(ui, card));
+}
+
+const NO_ESTIMATE = { forecast: "", alert: "" };
+function estimateOf(gauge, nowMs, forecasts) {
+  if (gauge.id === CONTEXT) {
+    const turns = forecasts.turnsLeft;
+    if (turns === null)
+      return NO_ESTIMATE;
+    return { forecast: words().turnsLeft(turns), alert: turns <= TURNS_WARN ? words().turnsShort(turns) : "" };
+  }
+  if (gauge.id !== FIVE_HOUR)
+    return NO_ESTIMATE;
+  const fullAt = fullAtOf({ points: pointsOf(forecasts.history, gauge.id), percent: gauge.percent, resetsAt: gauge.resetsAt, nowMs });
+  if (fullAt === null)
+    return NO_ESTIMATE;
+  const time = clockText(fullAt, nowMs);
+  return { forecast: words().fullAt(time), alert: fullAt - nowMs <= FULL_WARN_MS ? words().fullAtShort(time) : "" };
+}
+const isPastReset = (gauge, nowMs) => gauge.resetsAt !== null && Date.parse(gauge.resetsAt) <= nowMs;
+function gaugeViews(usage, nowMs, forecasts) {
+  return usage.gauges.map((gauge) => {
+    const head = { id: gauge.id, short: labelOf(gauge.id), long: longLabelOf(gauge.id) };
+    if (isPastReset(gauge, nowMs))
+      return { ...head, percent: 0, pace: null, tone: "neutral", reset: "", ...NO_ESTIMATE, isReset: true };
+    const pace = paceOf$1(gauge, nowMs);
+    return {
+      ...head,
+      percent: gauge.percent,
+      pace,
+      tone: toneOf({ id: gauge.id, percent: gauge.percent, pace }),
+      reset: untilReset(gauge.resetsAt, nowMs),
+      ...forecasts === undefined ? NO_ESTIMATE : estimateOf(gauge, nowMs, forecasts),
+      isReset: false
+    };
+  });
+}
+const gaugeValue = (gauge) => gauge.isReset ? words().refilled : valueText(gauge.percent);
+
+const BAR$1 = "━";
+const TRACK = "─";
+const TICK$1 = "┊";
+function toneText(ui, spec) {
+  const { Text } = ui;
+  const color = terminalColor(spec.tone);
+  return color === undefined ? h(Text, {
+    dimColor: true
+  }, spec.text) : h(Text, {
+    color
+  }, spec.text);
+}
+function barTree(ui, spec) {
+  const { Box, Text } = ui;
+  const filled = filledCells(spec.gauge.percent, spec.width);
+  const paceCell = spec.gauge.pace === null ? -1 : Math.min(spec.width - 1, Math.floor(spec.gauge.pace / 100 * spec.width));
+  const track = Array.from({ length: spec.width - filled }, (_, index) => filled + index === paceCell ? TICK$1 : TRACK).join("");
+  return h(Box, {
+    flexDirection: "row"
+  }, filled > 0 && h(Text, {
+    color: terminalColor(spec.gauge.tone)
+  }, BAR$1.repeat(filled)), track !== "" && h(Text, {
+    dimColor: true
+  }, track));
+}
+
+const RANGES = [7, 30];
+function pastViewOf(pasts, spec) {
+  if (pasts === null)
+    return null;
+  return { past: spec.range === 30 ? pasts.month : pasts.week, choose: spec.choose };
+}
+const LEVELS = 4;
+
+const PAD = 0;
+const LABEL_Y = 13;
+const TOP = 28;
+const STAT = { w: 104, h: 48, value: 17, label: 10.5, labelY: 34 };
+const STAT_COLUMNS = 2;
+const CELL = { size: 11, gap: 3, radius: 2 };
+const DAYS_PER_WEEK = 7;
+const HEAT_GAP = 16;
+const BOTTOM_PAD = 2;
+const LEVEL_OPACITY = [0, 0.3, 0.5, 0.75, 1];
+const stride = CELL.size + CELL.gap;
+const weeksOf = (cells) => Math.ceil(((cells[0]?.weekday ?? 0) + cells.length) / DAYS_PER_WEEK);
+function statsOf(past) {
+  return [
+    { value: `${past.activeDays}/${past.range}`, label: words().activeDays },
+    { value: String(past.sessions), label: words().sessions },
+    { value: compact(past.tokens), label: words().tokensApart(compact(past.cache)) },
+    { value: past.model ?? "—", label: words().topModel }
+  ];
+}
+function statsSvg(past, top) {
+  return statsOf(past).map((stat, index) => {
+    const x = PAD + index % STAT_COLUMNS * STAT.w;
+    const y = top + Math.floor(index / STAT_COLUMNS) * STAT.h;
+    const value = `<text class="f-hi num" x="${x}" y="${y + STAT.value + 2}" font-size="${STAT.value}" font-weight="620">${escape(stat.value)}</text>`;
+    return `${value}<text class="f-lo" x="${x}" y="${y + STAT.labelY}" font-size="${STAT.label}">${escape(stat.label)}</text>`;
+  }).join("");
+}
+function cellSvg(cell, at) {
+  const paint = cell.level === 0 ? 'class="f-track"' : `class="f-mid" fill-opacity="${LEVEL_OPACITY[Math.min(LEVELS, cell.level)]}"`;
+  const tip = escape(words().dayTokens(cell.day, compact(cell.tokens)));
+  return `<rect ${paint} x="${at.x}" y="${at.y}" width="${CELL.size}" height="${CELL.size}" rx="${CELL.radius}"><title>${tip}</title></rect>`;
+}
+function heatSvg(cells, origin) {
+  const first = cells[0]?.weekday ?? 0;
+  return cells.map((cell, index) => {
+    const place = first + index;
+    const x = origin.x + Math.floor(place / DAYS_PER_WEEK) * stride;
+    const y = origin.y + place % DAYS_PER_WEEK * stride;
+    return cellSvg(cell, { x, y });
+  }).join("");
+}
+function pastSvg(spec) {
+  const { past, width } = spec;
+  const statsW = STAT_COLUMNS * STAT.w;
+  const heatW = weeksOf(past.cells) * stride - CELL.gap;
+  const heatH = DAYS_PER_WEEK * stride - CELL.gap;
+  const isBeside = PAD + statsW + HEAT_GAP + heatW + PAD <= width;
+  const statsH = Math.ceil(statsOf(past).length / STAT_COLUMNS) * STAT.h;
+  const heatAt = isBeside ? { x: width - PAD - heatW, y: TOP } : { x: PAD, y: TOP + statsH };
+  const height = (isBeside ? TOP + Math.max(statsH, heatH) : heatAt.y + heatH) + BOTTOM_PAD;
+  const range = words().lastDays(past.range);
+  const head = [
+    groupLabel(words().pastTitle, { x: PAD, y: LABEL_Y }),
+    `<text class="f-lo" x="${width - PAD}" y="${LABEL_Y}" font-size="12" text-anchor="end">${escape(range)}</text>`
+  ].join("");
+  const alt = [words().pastTitle, range, ...statsOf(past).map((stat) => `${stat.label} ${stat.value}`)].join(" · ");
+  return svgDoc({ width, height, body: head + statsSvg(past, TOP) + heatSvg(past.cells, heatAt), alt });
+}
+
+const LEVEL_GLYPHS = ["·", "░", "▒", "▓", "█"];
+const lineOf = (past) => words().pastLine({ active: past.activeDays, range: past.range, sessions: past.sessions, tokens: compact(past.tokens), cache: compact(past.cache), model: past.model });
+const stripOf = (past) => past.cells.map((cell) => LEVEL_GLYPHS[cell.level] ?? LEVEL_GLYPHS[0]).join("");
+function switchOf(ui, card) {
+  const { Box, Button } = ui;
+  return h(Box, {
+    flexDirection: "row",
+    columnGap: 1
+  }, RANGES.map((range) => {
+    const isShown = range === card.past.range;
+    const look = isShown ? { variant: "secondary" } : { plain: true, dimColor: true };
+    return h(Button, {
+      key: `past-${range}`,
+      label: words().rangeLabel(range),
+      ...look,
+      onPress: () => card.choose(range)
+    });
+  }));
+}
+function terminalCard(ui, card) {
+  const { Box, Text } = ui;
+  return h(Box, {
+    flexDirection: "column"
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Text, {
+    bold: true
+  }, words().pastTitle), h(Text, {
+    dimColor: true
+  }, lineOf(card.past))), h(Box, {
+    flexDirection: "row",
+    columnGap: 2,
+    alignItems: "center"
+  }, h(Text, null, stripOf(card.past)), switchOf(ui, card)));
+}
+function pastCard(ui, card) {
+  const { Box } = ui;
+  const Svg = card.svg;
+  if (Svg === undefined || card.width === undefined) {
+    return h(Box, {
+      key: "past-card",
+      marginTop: 1
+    }, terminalCard(ui, card));
+  }
+  const spec = { past: card.past, width: card.width };
+  return h(Box, {
+    key: "past-card",
+    flexDirection: "column",
+    marginTop: 1
+  }, h(Svg, {
+    key: "hud-past",
+    ...motion.pic("hud-past", pastSvg(spec), { shows: spec })
+  }), h(Box, {
+    marginTop: 1
+  }, switchOf(ui, card)));
+}
+
+const ORDER = ["pace", "budget", "cache", "effort"];
+const rankOf = (section) => {
+  const rank = ORDER.indexOf(section.id);
+  return rank === -1 ? ORDER.length : rank;
+};
+const TONES = ["neutral", "warn", "danger"];
+const isText = (value) => typeof value === "string";
+function isSection(value) {
+  if (typeof value !== "object" || value === null)
+    return false;
+  const section = value;
+  const actions = section.actions ?? [];
+  const isAction = (action) => typeof action === "object" && action !== null && isText(action.id) && isText(action.label);
+  return isText(section.id) && isText(section.title) && Array.isArray(section.lines) && section.lines.every(isText) && TONES.includes(section.tone) && Array.isArray(actions) && actions.every(isAction);
+}
+const ordered = (sections) => [...sections].sort((a, b) => rankOf(a) - rankOf(b));
+function actionsRow(ui, section, press) {
+  const { Box, Button } = ui;
+  const actions = section.actions ?? [];
+  if (actions.length === 0)
+    return null;
+  return h(Box, {
+    key: `usage-${section.id}-actions`,
+    flexDirection: "row",
+    columnGap: 1,
+    marginTop: 1
+  }, actions.map((action) => h(Button, {
+    key: `usage-${section.id}-${action.id}`,
+    label: action.label,
+    variant: action.isOn === true ? "primary" : "secondary",
+    onPress: () => press(section.id, action.id)
+  })));
+}
+function sectionTree(ui, section, press) {
+  const { Box, Text } = ui;
+  const color = terminalColor(section.tone);
+  return h(Box, {
+    key: `usage-${section.id}`,
+    flexDirection: "column",
+    marginTop: 1
+  }, color === undefined ? h(Text, {
+    bold: true
+  }, section.title) : h(Text, {
+    bold: true,
+    color
+  }, section.title), section.lines.map((line, index) => h(Text, {
+    key: `usage-${section.id}-${index}`,
+    dimColor: section.isEmpty === true || index > 0,
+    wrap: "wrap"
+  }, line)), actionsRow(ui, section, press));
+}
+function sectionsTree(ui, view) {
+  const { Box } = ui;
+  return h(Box, {
+    flexDirection: "column"
+  }, ordered(view.sections).map((section) => sectionTree(ui, section, view.press)));
+}
+
+const TILE = { minW: 168, maxW: 260, h: 132, bareH: 80, gap: 28, rowGap: 24 };
+const BAR = { top: 42, height: 6 };
+const HEADER_H = 44;
+const LIVE$1 = { r: 3, gap: 9 };
+const BREATHE_CSS = ".breathe{animation:breathe 1.8s ease-in-out infinite}@keyframes breathe{50%{opacity:.35}}";
+const SPARK_H = 30;
+const COLUMN_CHOICES = [4, 2, 1];
+function columnsFor(count, maxWidth) {
+  const fits = (cols) => cols * TILE.minW + (cols - 1) * TILE.gap <= maxWidth;
+  const cols = Math.min(count, COLUMN_CHOICES.find(fits) ?? 1);
+  const tileW = Math.min(TILE.maxW, (maxWidth - (cols - 1) * TILE.gap) / cols);
+  return { cols, tileW: Math.max(TILE.minW, Math.floor(tileW)) };
+}
+const textAt = (spec) => `<text class="${spec.cls}" x="${spec.x}" y="${spec.y}" font-size="${spec.size}" font-weight="${spec.weight ?? 500}"${spec.anchor === undefined ? "" : ` text-anchor="${spec.anchor}"`}>${escape(spec.value)}</text>`;
+function valueAndMeter(tile, spec) {
+  const value = textAt({ x: spec.x, y: spec.y + 28, cls: `${fillOf(tile.tone)} num`, size: 24, value: tile.value, weight: 650 });
+  if (tile.arc === null)
+    return value;
+  const bar = { x: spec.x, y: spec.y + BAR.top, width: spec.width, height: BAR.height, percent: tile.arc.percent };
+  return value + meter({ ...bar, tone: tile.tone, pace: tile.arc.pace });
+}
+const hasChart = (tile) => tile.series.length >= 2 && tile.seriesMax > 0;
+function chartSvg(tile, box) {
+  const { x, y, width } = box;
+  const sparkTop = y + 84;
+  return [
+    sparkline({ x, y: sparkTop, width, height: SPARK_H, values: tile.series, max: tile.seriesMax, tone: tile.tone }),
+    `<rect class="f-line" x="${x}" y="${sparkTop + SPARK_H}" width="${width}" height="1"/>`,
+    textAt({ x, y: y + TILE.h - 4, cls: "f-lo", size: 10.5, value: tile.caption })
+  ].join("");
+}
+function tileSvg(tile, box) {
+  const { x, y, width } = box;
+  const right = x + width;
+  return [
+    groupLabel(tile.label, { x, y: y + 10 }),
+    textAt({ x: right, y: y + 10, cls: "f-lo num", size: 10.5, value: tile.meta, anchor: "end" }),
+    valueAndMeter(tile, { x, y: y + 16, width }),
+    textAt({ x, y: y + 76, cls: fillOf(tile.noteTone, "lo"), size: 11, value: tile.note }),
+    hasChart(tile) ? chartSvg(tile, box) : ""
+  ].join("");
+}
+function headerSvg(spec, width) {
+  const isLive = spec.isLive === true;
+  const titleX = isLive ? LIVE$1.r * 2 + LIVE$1.gap : 0;
+  const dot = isLive ? `<circle class="f-edit breathe" cx="${LIVE$1.r}" cy="15" r="${LIVE$1.r}"/>` : "";
+  return [
+    dot,
+    textAt({ x: titleX, y: 20, cls: "f-hi", size: 16, value: spec.title, weight: 600 }),
+    textAt({ x: width, y: 20, cls: "f-lo", size: 12, value: spec.meta, anchor: "end" })
+  ].join("");
+}
+function tilesSvg(spec) {
+  const { cols, tileW } = columnsFor(spec.tiles.length, spec.maxWidth);
+  const rows = Math.ceil(spec.tiles.length / cols);
+  const width = cols * tileW + (cols - 1) * TILE.gap;
+  const rowHeights = Array.from({ length: rows }, (_, row) => spec.tiles.slice(row * cols, (row + 1) * cols).some(hasChart) ? TILE.h : TILE.bareH);
+  const rowTops = rowHeights.map((_, row) => HEADER_H + rowHeights.slice(0, row).reduce((sum, h) => sum + h + TILE.rowGap, 0));
+  const tiles = spec.tiles.map((tile, index) => tileSvg(tile, { x: index % cols * (tileW + TILE.gap), y: rowTops[Math.floor(index / cols)] ?? HEADER_H, width: tileW }));
+  const alt = [spec.title, ...spec.tiles.map((tile) => `${tile.label} ${tile.value} · ${tile.note} · ${tile.caption}`)].join("; ");
+  return svgDoc({ width, height: (rowTops[rows - 1] ?? HEADER_H) + (rowHeights[rows - 1] ?? 0) + TILE.rowGap / 2, body: headerSvg(spec, width) + tiles.join(""), alt, css: BREATHE_CSS });
+}
+
+const PX_PER_COLUMN$1 = 9;
+const BAR_MAX = 24;
+const BAR_MIN = 8;
+const ROW_CHROME = 48;
+const LABEL_WIDTH = 7;
+const COST_HEADROOM = 1.15;
+function rangeText(series) {
+  if (series.length < 2)
+    return "";
+  return words().range(percentText(Math.min(...series)), percentText(Math.max(...series)));
+}
+function noteOf(gauge) {
+  if (gauge.id !== CONTEXT && gauge.forecast !== "")
+    return { note: gauge.forecast, noteTone: gauge.tone };
+  if (gauge.pace !== null) {
+    const ahead = Math.round(gauge.percent - gauge.pace);
+    if (ahead >= AHEAD_POINTS)
+      return { note: words().ahead(ahead), noteTone: gauge.tone };
+    return { note: words().pace(percentText(gauge.pace)), noteTone: "neutral" };
+  }
+  if (gauge.id === CONTEXT && gauge.tone !== "neutral")
+    return { note: words().timeToCompact, noteTone: gauge.tone };
+  return { note: "", noteTone: "neutral" };
+}
+function gaugeTile(gauge, view) {
+  const series = seriesOf(view.history, gauge.id);
+  const context = view.usage?.context ?? null;
+  const reset = gauge.reset === "" ? "" : resetText(gauge.reset);
+  const meta = gauge.id === CONTEXT && context !== null ? `${compact(context.tokens)} / ${compact(context.window)}` : reset;
+  return {
+    label: gauge.long,
+    meta,
+    value: gaugeValue(gauge),
+    ...noteOf(gauge),
+    tone: gauge.tone,
+    arc: { percent: gauge.percent, pace: gauge.pace === null ? null : Math.round(gauge.pace) },
+    series,
+    seriesMax: 100,
+    caption: rangeText(series)
+  };
+}
+const isSubscriber = (view) => view.usage?.gauges.some((gauge) => gauge.id !== CONTEXT) === true;
+function costTile(usd, view) {
+  const series = costSeries(view.history);
+  const turn = view.turn;
+  const turnTokens = turn === null ? 0 : turn.input + turn.output;
+  return {
+    label: words().sessionCost,
+    meta: "",
+    value: costText(usd),
+    note: turn === null ? "" : words().lastTurnTokens({ tokens: compact(turnTokens), count: turnTokens }),
+    noteTone: "neutral",
+    tone: "neutral",
+    arc: null,
+    series,
+    seriesMax: Math.max(...series, usd) * COST_HEADROOM,
+    caption: [isSubscriber(view) ? usageWords().listPrice : "", words().thisSession, series.length < 2 ? "" : words().readings(series.length)].filter((part) => part !== "").join(" · ")
+  };
+}
+function stillTile(tile, gauge) {
+  const isCountdown = gauge !== undefined && gauge.reset !== "";
+  const isPaceNote = gauge !== undefined && gauge.pace !== null && tile.note !== gauge.forecast;
+  return { ...tile, meta: isCountdown ? "" : tile.meta, note: isPaceNote ? "" : tile.note, arc: tile.arc?.percent ?? null };
+}
+function summaryText(view, hasCostTile) {
+  const cost = hasCostTile ? null : view.usage?.costUsd ?? null;
+  return [words().readings(view.history.length), cost === null ? "" : words().sessionAt(costText(cost))].filter((part) => part !== "").join(" · ");
+}
+function turnText(turn) {
+  return words().turn({ input: compact(turn.input), output: compact(turn.output), cache: percentText(cachePercent(turn)), requests: turn.requests });
+}
+function terminalRow$1(ui, gauge, view) {
+  const { Box, Text } = ui;
+  const width = Math.max(BAR_MIN, Math.min(BAR_MAX, view.columns - ROW_CHROME));
+  const series = seriesOf(view.history, gauge.id);
+  const forecast = gauge.id === CONTEXT ? "" : gauge.forecast;
+  const extras = [forecast, gauge.reset === "" ? "" : words().resetsIn(gauge.reset), forecast === "" ? rangeText(series) : ""].filter((part) => part !== "");
+  return h(Box, {
+    key: `gauge-${gauge.id}`,
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Text, {
+    dimColor: true
+  }, gauge.short.padEnd(LABEL_WIDTH)), barTree(ui, { gauge, width }), toneText(ui, { text: gaugeValue(gauge), tone: gauge.tone }), extras.length > 0 && h(Text, {
+    dimColor: true
+  }, `· ${extras.join(" · ")}`), series.length > 1 && h(Text, {
+    dimColor: true
+  }, sparkText(series, 100)));
+}
+function cardOf$3(view, gauges, width) {
+  const forecast = gauges.find((gauge) => gauge.id === CONTEXT)?.forecast ?? "";
+  return {
+    ...view.card,
+    forecast,
+    context: view.usage?.context ?? null,
+    columns: view.columns,
+    ...width === undefined || view.svg === undefined ? {} : { width, svg: view.svg }
+  };
+}
+function terminalBody(ui, view, gauges) {
+  const { Box, Text } = ui;
+  return h(Box, {
+    flexDirection: "column"
+  }, h(Box, {
+    flexDirection: "row",
+    justifyContent: "space-between"
+  }, h(Text, {
+    bold: true
+  }, words().limits), h(Text, {
+    dimColor: true
+  }, summaryText(view, false))), h(Box, {
+    flexDirection: "column",
+    marginTop: 1
+  }, gauges.map((gauge) => terminalRow$1(ui, gauge, view))), sectionsTree(ui, restOf(view)), contextCard(ui, cardOf$3(view, gauges)), view.past !== null && pastCard(ui, view.past));
+}
+function body(ui, view, usage) {
+  const { Box } = ui;
+  const gauges = gaugeViews(usage, view.nowMs, view.forecasts);
+  if (view.svg === undefined)
+    return terminalBody(ui, view, gauges);
+  const tiles = [...gauges.map((gauge) => gaugeTile(gauge, view)), ...usage.costUsd === null ? [] : [costTile(usage.costUsd, view)]];
+  const spec = { title: words().limits, meta: summaryText(view, usage.costUsd !== null), tiles, maxWidth: view.columns * PX_PER_COLUMN$1 };
+  const drawn = tilesSvg({ ...spec, isLive: view.isLive });
+  const shows = { ...spec, tiles: tiles.map((tile, index) => stillTile(tile, gauges[index])) };
+  const Svg = view.svg;
+  return h(Box, {
+    flexDirection: "column"
+  }, h(Svg, {
+    key: "hud-tiles",
+    ...motion.pic("hud-tiles", drawn, { shows })
+  }), sectionsTree(ui, restOf(view)), contextCard(ui, cardOf$3(view, gauges, drawn.width)), view.past !== null && pastCard(ui, { ...view.past, width: drawn.width, svg: Svg }));
+}
+const ledOf = (view) => view.sections.sections.find((section) => section.id === view.focus);
+const restOf = (view) => ({ ...view.sections, sections: ordered(view.sections.sections).filter((section) => section !== ledOf(view)) });
+const isUnreadOf = (usage) => usage === null || usage.gauges.length === 0 && usage.costUsd === null;
+function paneTree(ui, view) {
+  const { Box, Text } = ui;
+  const usage = view.usage;
+  const led = ledOf(view);
+  const isUnread = isUnreadOf(usage);
+  return h(Box, {
+    flexDirection: "column"
+  }, led !== undefined && sectionTree(ui, led, view.sections.press), isUnread || usage === null ? h(Text, {
+    dimColor: true
+  }, words().noReadings) : body(ui, view, usage), isUnread && sectionsTree(ui, restOf(view)), !isUnread && view.turn !== null && view.turn.requests > 0 && h(Box, {
+    marginTop: 1
+  }, h(Text, {
+    dimColor: true
+  }, turnText(view.turn))));
+}
+
+const BEAT$1 = { plugin: "hud-pro", key: "beat" };
+const USAGE = { plugin: "hud-pro", key: "usage" };
+const TURN = { plugin: "hud-pro", key: "turn" };
+const LAST_TURN = { plugin: "hud-pro", key: "lastTurn" };
+const HISTORY = { plugin: "hud-pro", key: "history" };
+const COMPACTING = { plugin: "hud-pro", key: "isCompacting" };
+const CONTEXT_TURNS = { plugin: "hud-pro", key: "contextTurns" };
+const LAST_COMPACT = { plugin: "hud-pro", key: "lastCompact" };
+const LIVE = { plugin: "hud-pro", key: "isLive" };
+const PAST = { plugin: "hud-pro", key: "past" };
+const RANGE = { plugin: "hud-pro", key: "pastRange" };
+const SHARES = { plugin: "hud-pro", key: "shares" };
+const FOCUS = { plugin: "hud-pro", key: "focus" };
+const BREAKDOWN = { plugin: "hud-pro", key: "breakdown" };
+const BUDGET = { plugin: "session-budget", key: "section" };
+const CACHE = { plugin: "cache-tax", key: "section" };
+const EFFORT = { plugin: "effort-router", key: "section" };
+const NO_TURN = { requests: 0, input: 0, output: 0, cacheRead: 0 };
+const WEEK = 7;
+async function sectionsOf($, o) {
+  const published = [(await $.state.get(BUDGET)).value, (await $.state.get(CACHE)).value, (await $.state.get(EFFORT)).value];
+  const pace = paceOf({ usage: o.usage, history: o.history, nowMs: o.nowMs });
+  const shares = (await $.state.get(SHARES)).value ?? [];
+  const own = o.usage === null ? [] : [paceSection({ pace, shares, nowMs: o.nowMs })];
+  return [...own, ...published.filter(isSection)];
+}
+async function cardOf$2($, act) {
+  const breakdown = (await $.state.get(BREAKDOWN)).value ?? null;
+  const card = {
+    view: breakdown?.view ?? null,
+    turns: (await $.state.get(CONTEXT_TURNS)).value ?? [],
+    lastCompact: (await $.state.get(LAST_COMPACT)).value ?? null,
+    isCompacting: (await $.state.get(COMPACTING)).value === true,
+    compact: () => act("compact")
+  };
+  return { card, compactAt: breakdown?.compactAt ?? null };
+}
+async function usagePage($, ui, site, act) {
+  setLang(lang$1());
+  await $.state.get(BEAT$1);
+  const nowMs = await $.clock.now();
+  const usage = (await $.state.get(USAGE)).value ?? null;
+  const history = (await $.state.get(HISTORY)).value ?? [];
+  const turn = (await $.state.get(TURN)).value ?? NO_TURN;
+  const { card, compactAt } = await cardOf$2($, act);
+  const choose = (range) => act("range", String(range));
+  const view = {
+    usage,
+    history,
+    turn: turn.requests > 0 ? turn : (await $.state.get(LAST_TURN)).value ?? null,
+    columns: site.columns,
+    nowMs,
+    card,
+    isLive: (await $.state.get(LIVE)).value === true,
+    forecasts: forecastsFrom({ history, turns: card.turns, usage, compactAt }),
+    past: pastViewOf((await $.state.get(PAST)).value ?? null, { range: (await $.state.get(RANGE)).value ?? WEEK, choose }),
+    sections: { sections: await sectionsOf($, { usage, history, nowMs }), press: (section, action) => act("press", JSON.stringify([section, action])) },
+    focus: (await $.state.get(FOCUS)).value ?? null,
+    ...site.surface !== "terminal" && "Svg" in ui ? { svg: ui.Svg } : {}
+  };
+  return paneTree(ui, view);
+}
+
+const HUB_DRAWN = ["plan", "agents", "checkpoints", "files", "tests", "usage"];
+async function pageOf($, o) {
+  switch (o.page) {
+    case "plan":
+      return planPage($, o.ui, o.site);
+    case "agents":
+      return agentsPage($, o.ui, o.site, o.act);
+    case "checkpoints":
+      return checkpointsPage($, o.ui, o.site, o.act);
+    case "files":
+      return filesPage($, o.ui, o.site, o.act);
+    case "tests":
+      return testsPage($, o.ui, o.site, o.act);
+    case "usage":
+      return usagePage($, o.ui, o.site, o.act);
+    default:
+      return null;
+  }
+}
+const BEAT = { plugin: "modz", key: "beat" };
+const ACT = { plugin: "modz", key: "act" };
+const HOME_ROWS = 2;
+const DEFAULT_ROWS = 24;
+async function pageTree($, e, o) {
+  await $.state.get(BEAT);
+  const rows = e.props.scroll?.bodyRows || e.viewport?.rows || DEFAULT_ROWS;
+  const site = { columns: o.columns, rows: Math.max(rows - HOME_ROWS, 1), surface: o.surface };
+  const act = (action, arg) => void $.state.set(ACT, { page: o.page, action, ...arg === undefined ? {} : { arg }, at: Date.now() }).catch((cause) => $.ui.log(`modz: the ${o.page} page's ${action} could not be handed on: ${String(cause)}`, { to: "debug" }));
+  const page = await pageOf($, { page: o.page, ui: o.ui, site, act });
+  const { Box } = o.ui;
+  return h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, HomeButton(o.ui, o.onHome, paneWords(o.page).title), page);
+}
+
+const KEPT = 300;
+const KEY_MAX = 48;
+const ID_SHOWN = 8;
+const ERROR_MAX = 200;
+const FILE = "modz-presses.log";
+const waiting = [];
+const nowOf = ($) => $.clock.now().catch(() => Date.now());
+const stamp = (ms) => new Date(ms).toISOString();
+async function fileOf$1($) {
+  const disk = diskOf($);
+  const dir = await disk.env.configDir().catch(() => {
+    return;
+  }) ?? await homeOf$1(disk).then((home) => home === undefined ? undefined : `${home}/.claude`);
+  return dir === undefined ? undefined : `${dir}/${FILE}`;
+}
+async function flush($) {
+  const path = await fileOf$1($);
+  if (path === undefined || waiting.length === 0)
+    return;
+  const id = (await $.session.id().catch(() => "")).slice(0, ID_SHOWN);
+  const fresh = waiting.splice(0).map((line) => `${line} #${id}`);
+  const kept = (await $.fs.read(path).catch(() => "")).split(`
+`).filter(Boolean);
+  await $.fs.write(path, `${[...kept, ...fresh].slice(-KEPT).join(`
+`)}
+`);
+}
+const quiet = ($) => (cause) => $.ui.log(`modz: the press record could not be written: ${String(cause)}`, { to: "debug" });
+const noteEngineUp = async ($) => {
+  waiting.push(`${stamp(await nowOf($))} engine up`);
+};
+function wirePressLog(on) {
+  on("ui.press", { plugin: "*" }, async ($, e, next) => {
+    const at = await nowOf($);
+    const line = (end) => {
+      waiting.push(`${stamp(at)} ${e.plugin} ${e.element.slice(0, KEY_MAX)} @${e.component} ${end}`);
+      return flush($).catch(quiet($));
+    };
+    try {
+      const pressed = await next(e);
+      line(`ok ${await nowOf($) - at}ms`);
+      return pressed;
+    } catch (cause) {
+      line(`failed: ${String(cause).slice(0, ERROR_MAX)}`);
+      throw cause;
+    }
+  });
+}
+
+const PANE$1 = HUB_PANE;
+const OWN_PANES = [PANE$1, MODS_PANE, ...SIDE_PANES];
+const STAGE$1 = { plugin: "modz", key: "stage" };
+const ON = { plugin: "modz", key: "isOn" };
+const DRAWN = { plugin: "modz", key: "drawn" };
+const layoutAtom$1 = atom({ plugin: "modz", key: "layout" }, EMPTY_LAYOUT);
+const LAYOUT_KEY$1 = "layout";
+function wireLife(on, options) {
+  on("session.start", async ($, e, next) => {
+    setLang$6(await $.env.get("MODZ_LANG").catch(() => {
+      return;
+    }));
+    const started = await next(e);
+    await noteEngineUp($);
+    const saved = layoutOf$1(await $.store.get(LAYOUT_KEY$1).catch(() => {
+      return;
+    }));
+    await update($, layoutAtom$1, () => saved);
+    await $.state.set(ON, true);
+    await $.state.set(DRAWN, HUB_DRAWN);
+    await $.command.register({ name: "modz", description: hubWords().command });
+    fillSideRows($);
+    if (options.openOnStart === true) {
+      hubDrawings.reset();
+      hubKept.isHeld = true;
+      const staged = paneOf((await $.state.get(STAGE$1)).value);
+      await $.ui.open({ id: PANE$1, title: titleOf$1(staged !== null && HUB_DRAWN.includes(staged) ? staged : null) });
+    }
+    if (options.keepUpdated === true) {
+      keepUpdated(diskOf($)).catch((cause) => $.ui.log(`modz: auto-update could not be turned on: ${String(cause)}`, { to: "debug" }));
+    }
+    return started;
+  });
+  on("session.attach", async ($, e, next) => {
+    const done = await next(e);
+    const isDesktop = e.surface === "desktop";
+    const staged = paneOf((await $.state.get(STAGE$1)).value);
+    const isModStaged = staged !== null && !OWN_PANES.includes(staged);
+    if (isDesktop && options.openOnStart === true && !isModStaged && (await $.ui.panes()).length === 0)
+      await show($, PANE$1, false);
+    if (isDesktop)
+      $.ui.invalidate("ui.render");
+    return done;
+  }).catch(($, e, next) => next(e));
 }
 
 const CHARS = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" + "çğıİöşüÇĞÖŞÜâîû·…—–≈−×’“”‘€₺°→←↑↓✓✕•";
@@ -1961,129 +13305,18 @@ function textWidth(text, size, weight = WEIGHT_LOW) {
   return Math.max(0, (advance + chars.length * trackingAt(size)) * size);
 }
 
-const STAGGER_MS = 45;
-const EASE = "cubic-bezier(.2,.8,.2,1)";
-const RULES = {
-  "m-in": `.m-in{animation:m-in .42s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(8px)}}`,
-  "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
-  "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
-  "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
-  "m-flash": ".m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.9}to{opacity:0}}",
-  "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
-  "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
-  "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
-  "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s ease-out infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
-  "m-wash": `.m-wash{fill:#8E8A80;opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.12}`,
-  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .2s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
-};
-const REDUCED$2 = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
-function motionCss(body) {
-  const used = Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body));
-  return used.length === 0 ? "" : `${used.map((name) => RULES[name]).join("")}${REDUCED$2}`;
-}
-const MOTION_CSS$1 = Object.values(RULES).join("");
-const isEntering = (cue) => cue.phase === "enter";
-function entering(body, cue, kind = "in") {
-  if (!isEntering(cue))
-    return body;
-  return `<g class="m-${kind}" style="animation-delay:${cue.order * STAGGER_MS}ms">${body}</g>`;
-}
-const delayOf = (cue, step) => `animation-delay:${cue.order * STAGGER_MS + step}ms`;
-
-const DARK$1 = {
-  sheet: "#191917",
-  card: "#1F1F1C",
-  inset: "#171715",
-  line: "#2E2E2A",
-  strong: "#45443F",
-  track: "#34332F",
-  hi: "#F0EEE8",
-  mid: "#C2BEB4",
-  lo: "#8E8A80",
-  roles: {
-    read: { fg: "#7FB6E8", tint: "#1E2B37", line: "#2F4A63" },
-    edit: { fg: "#E58A5F", tint: "#38251D", line: "#6A3E2D" },
-    run: { fg: "#B19CF3", tint: "#29243D", line: "#4A3F75" },
-    ok: { fg: "#6FC593", tint: "#1B2F25", line: "#2F5A42" },
-    warn: { fg: "#E9B949", tint: "#332D19", line: "#66552A" },
-    danger: { fg: "#F2727F", tint: "#3B2023", line: "#74343C" },
-    plan: { fg: "#E07BC0", tint: "#351F2E", line: "#6B3A5C" }
-  }
-};
-const LIGHT$1 = {
-  sheet: "#F4F2EC",
-  card: "#FFFFFF",
-  inset: "#F6F4EF",
-  line: "#E4E0D6",
-  strong: "#CFC9BC",
-  track: "#ECE8DF",
-  hi: "#1C1B19",
-  mid: "#4F4B44",
-  lo: "#77726A",
-  roles: {
-    read: { fg: "#2464A0", tint: "#E7F0F9", line: "#B9D3EC" },
-    edit: { fg: "#A94A26", tint: "#FBEDE6", line: "#EFC6B4" },
-    run: { fg: "#6243C4", tint: "#F0ECFC", line: "#CFC3F3" },
-    ok: { fg: "#1F6E43", tint: "#E4F4EA", line: "#B5DEC4" },
-    warn: { fg: "#8A6000", tint: "#FBF2D9", line: "#EBD48F" },
-    danger: { fg: "#C0263A", tint: "#FCE8EA", line: "#F1B9C0" },
-    plan: { fg: "#A8337F", tint: "#FBE9F4", line: "#EDBFDC" }
-  }
-};
-const ROLE_NAMES = ["read", "edit", "run", "ok", "warn", "danger", "plan"];
-const FONT$1 = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif`;
-const MONO$1 = `ui-monospace, 'SF Mono', Menlo, monospace`;
-function varsOf(palette) {
-  const base = ["sheet", "card", "inset", "line", "strong", "track", "hi", "mid", "lo"];
-  const neutral = base.map((key) => `--${key}:${palette[key]}`);
-  const roles = ROLE_NAMES.flatMap((name) => {
-    const role = palette.roles[name];
-    return [`--${name}:${role.fg}`, `--${name}-t:${role.tint}`, `--${name}-l:${role.line}`];
-  });
-  return [...neutral, ...roles].join(";");
-}
-function roleClasses() {
-  return ROLE_NAMES.map((name) => `.fg-${name}{fill:var(--${name})}.bg-${name}{fill:var(--${name}-t)}.st-${name}{stroke:var(--${name})}.ln-${name}{stroke:var(--${name}-l)}`).join("");
-}
-const TYPE_CSS = [
-  `text{font-family:${FONT$1}}`,
-  `.num{font-family:${MONO$1};font-variant-numeric:tabular-nums}`,
-  ".hi{fill:var(--hi)}.mid{fill:var(--mid)}.lo{fill:var(--lo)}",
-  ".eb{font-size:10.5px;font-weight:700;letter-spacing:.1em}",
-  ".hl{font-size:17px;font-weight:620}.ti{font-size:13px;font-weight:600}",
-  ".lb{font-size:12px;font-weight:500}.mi{font-size:10.5px;font-weight:500}.dp{font-size:24px;font-weight:650}",
-  ".card{fill:var(--card)}.inset{fill:var(--inset)}.track{fill:var(--track)}.line{stroke:var(--line)}.strong{stroke:var(--strong)}",
-  ".f-line{fill:var(--line)}.f-strong{fill:var(--strong)}.f-mid{fill:var(--mid)}"
-].join("");
-const MOTION_CSS = ".breathe{animation:breathe 1.8s ease-in-out infinite}@keyframes breathe{50%{opacity:.45}}";
-const REDUCED$1 = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
-function styleOf() {
-  const dark = varsOf(DARK$1);
-  return `<style>svg{${varsOf(LIGHT$1)}}svg.t-dark{${dark}}@media (prefers-color-scheme: dark){svg.t-auto{${dark}}}${TYPE_CSS}${roleClasses()}${MOTION_CSS}${REDUCED$1}</style>`;
-}
-const SCHEME$1 = { light: "light", dark: "dark", auto: "light dark" };
-function svgDoc(doc) {
-  const width = Math.round(doc.width);
-  const scheme = `:root{color-scheme:${SCHEME$1[doc.theme]}}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="t-${doc.theme}" width="${width}" height="${doc.height}" viewBox="0 0 ${width} ${doc.height}">${styleOf()}<style>${scheme}${doc.css ?? ""}</style>${doc.body}</svg>`;
-}
-function themeOf(value) {
-  const name = String(value ?? "").toLowerCase();
-  if (name.includes("light"))
-    return "light";
-  return name.includes("dark") ? "dark" : "auto";
-}
-
-const settled = (spec) => spec.cue === undefined ? svgDoc(spec) : svgDoc({ width: spec.width, height: spec.height, theme: spec.theme, body: entering(spec.body, spec.cue), css: MOTION_CSS$1 });
+const settled = (spec) => spec.cue === undefined ? svgDoc$5(spec) : svgDoc$5({ width: spec.width, height: spec.height, theme: spec.theme, body: entering(spec.body, spec.cue), css: MOTION_CSS });
 const HEAD = 44;
 const GROUP = 28;
 const ROW = 62;
+const GUIDE_LINE = 16;
 const TEXT_X = 16;
-const GAP$1 = 6;
+const GAP = 6;
 function esc(text) {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 const MONO_EM = 0.6;
+const META_SIZE = 11.5;
 const WEIGHT_BODY = 500;
 function measure(text, size, weight = WEIGHT_BODY) {
   return textWidth(text, size, weight);
@@ -2099,8 +13332,8 @@ function fit(text, width, font) {
   return `${chars.join("").trimEnd()}…`;
 }
 function headSvg(spec) {
-  const meta = spec.meta === "" ? "" : `<text x="${spec.width - TEXT_X}" y="28" text-anchor="end" style="font-size:11.5px" class="num ${spec.metaRole === null ? "lo" : `fg-${spec.metaRole}`}">${esc(spec.meta)}</text>`;
-  const title = fit(spec.title, spec.width - TEXT_X * 2 - measure(spec.meta, 12) - GAP$1 * 2, { size: 16, weight: 600 });
+  const meta = spec.meta === "" ? "" : `<text x="${spec.width - TEXT_X}" y="28" text-anchor="end" style="font-size:${META_SIZE}px" class="num ${spec.metaRole === null ? "lo" : `fg-${spec.metaRole}`}">${esc(spec.meta)}</text>`;
+  const title = fit(spec.title, spec.width - TEXT_X * 2 - monoMeasure(spec.meta, META_SIZE) - GAP * 2, { size: 16, weight: 600 });
   const body = `<text x="${TEXT_X}" y="28" style="font-size:16px;font-weight:600" class="hi">${esc(title)}</text>${meta}`;
   return { source: settled({ width: spec.width, height: HEAD, theme: spec.theme, body, cue: spec.cue }), alt: `${catalogWords().allMods}: ${spec.title}${spec.meta === "" ? "" : ` · ${spec.meta}`}`, height: HEAD };
 }
@@ -2111,25 +13344,6 @@ function labelSvg(spec) {
   return { source: settled({ width: spec.width, height: GROUP, theme: spec.theme, body, cue: spec.cue }), alt: `${label}: ${count}`, height: GROUP };
 }
 const groupSvg = (spec) => labelSvg({ ...spec, label: catalogWords().groups[spec.group] });
-const GUIDE = { one: 28, two: 44 };
-function guideSvg(spec) {
-  const { guide, width } = spec;
-  const right = width - TEXT_X;
-  const words = catalogWords();
-  const options = guide.options.length === 0 ? "" : words.options(guide.options.join(", "));
-  const height = options === "" ? GUIDE.one : GUIDE.two;
-  const name = fit(guide.mod, (right - TEXT_X) / 2, { size: 13, weight: 560 });
-  const room = Math.floor((right - TEXT_X - measure(name, 13, 560) - GAP$1 * 2) / (11.5 * MONO_EM));
-  const all = commandsLine(guide);
-  const commands = [...all].length <= room ? all : `${[...all].slice(0, Math.max(1, room - 1)).join("")}…`;
-  const body = [
-    `<text x="${TEXT_X}" y="19" style="font-size:13px;font-weight:560" class="hi">${esc(name)}</text>`,
-    all === "" ? "" : `<text x="${right}" y="19" text-anchor="end" style="font-size:11.5px" class="num mid">${esc(commands)}</text>`,
-    options === "" ? "" : `<text x="${TEXT_X}" y="36" style="font-size:11px" class="lo">${esc(fit(options, right - TEXT_X, { size: 11 }))}</text>`
-  ].join("");
-  const alt = [guide.mod, all === "" ? words.noCommand : all, options].filter(Boolean).join(" · ");
-  return { source: settled({ width, height, theme: spec.theme, body, cue: spec.cue }), alt, height };
-}
 function stateWord(mod) {
   const words = catalogWords();
   if (!mod.isHealthy)
@@ -2148,766 +13362,46 @@ function stateLabel(mod) {
 }
 function rowSvg(spec) {
   const { mod, width } = spec;
+  const asked = spec.guide === null || spec.guide === undefined ? "" : guideLine(spec.guide);
+  const height = asked === "" ? ROW : ROW + GUIDE_LINE;
   const right = width - TEXT_X;
   const versionText = mod.version === null ? "" : `v${mod.version}`;
   const state = stateWord(mod);
   const edge = [state?.text, versionText].filter(Boolean).join(" · ");
-  const name = fit(mod.name, right - TEXT_X - monoMeasure(edge, 11.5) - GAP$1 * 2, { size: 13, weight: 560 });
+  const name = fit(mod.name, right - TEXT_X - monoMeasure(edge, 11.5) - GAP * 2, { size: 13, weight: 560 });
   const isQuiet = mod.isEnabled === false;
   const lineRoom = right - TEXT_X;
   const body = [
     `<text x="${TEXT_X}" y="21" style="font-size:13px;font-weight:560" class="${isQuiet ? "lo" : "hi"}">${esc(name)}</text>`,
     edge === "" ? "" : `<text x="${right}" y="21" text-anchor="end" style="font-size:11.5px" class="num ${state?.ink ?? "lo"}">${esc(edge)}</text>`,
     `<text x="${TEXT_X}" y="39" style="font-size:12px" class="${mod.isHealthy ? isQuiet ? "lo" : "mid" : "fg-danger"}">${esc(fit(mod.description, lineRoom, { size: 12 }))}</text>`,
-    `<text x="${TEXT_X}" y="55" style="font-size:11px" class="lo">${esc(fit(placeLine(mod), lineRoom, { size: 11 }))}</text>`
+    `<text x="${TEXT_X}" y="55" style="font-size:11px" class="lo">${esc(fit(placeLine(mod), lineRoom, { size: 11 }))}</text>`,
+    asked === "" ? "" : `<text x="${TEXT_X}" y="${55 + GUIDE_LINE}" style="font-size:11px" class="mid">${esc(fit(asked, lineRoom, { size: 11 }))}</text>`
   ].join("");
-  const alt = `${[mod.name, versionText].filter(Boolean).join(" ")} · ${placeLine(mod)} · ${stateLabel(mod)} · ${mod.description}`;
-  return { source: settled({ width, height: ROW, theme: spec.theme, body, cue: spec.cue }), alt, height: ROW };
-}
-
-const LETTERS = {
-  M: ["X...X", "XX.XX", "X.X.X", "X.X.X", "X...X", "X...X", "X...X"],
-  O: [".XXX.", "X...X", "X...X", "X...X", "X...X", "X...X", ".XXX."],
-  D: ["XXXX.", "X...X", "X...X", "X...X", "X...X", "X...X", "XXXX."],
-  Z: ["XXXXX", "....X", "...X.", "..X..", ".X...", "X....", "XXXXX"],
-  m: [".....", ".....", "XX.X.", "X.X.X", "X.X.X", "X.X.X", "X.X.X"],
-  o: [".....", ".....", ".XXX.", "X...X", "X...X", "X...X", ".XXX."],
-  d: ["....X", "....X", ".XXXX", "X...X", "X...X", "X...X", ".XXXX"],
-  z: [".....", ".....", "XXXXX", "...X.", "..X..", ".X...", "XXXXX"]
-};
-const PIXEL_GLYPHS = {
-  sparkle: ["X.....X", "X.X.X.X", ".XXXXX.", "XXXXXXX", ".X.X.X."],
-  folder: ["XXX....", "XXXXXXX", "X.....X", "X.....X", "XXXXXXX"],
-  list: ["X.XXXXX", ".......", "X.XXXXX", ".......", "X.XXX.."],
-  bell: ["X.....X", ".X...X.", "..X.X..", "...X...", "...X...", "..XXX.."],
-  check: [".....XX", "....XX.", "XX.XX..", ".XXX...", "..X...."],
-  bookmark: ["XXXXX", "XXXXX", "XXXXX", "XX.XX", "X...X"],
-  rewind: ["..X..X", ".XX.XX", "XXXXXX", ".XX.XX", "..X..X"],
-  gauge: ["....X..", "..X.X..", "..X.X.X", "X.X.X.X", "X.X.X.X"],
-  bolt: ["...XX", "..XX.", ".XXXX", "..XX.", ".XX.."],
-  flag: ["...X...", "....X..", "XXXXXX.", "....X..", "...X..."],
-  eye: ["..XXX..", ".X...X.", "X..X..X", ".X...X.", "..XXX.."],
-  cube: ["XX.XX", "XX.XX", ".....", "XX.XX", "XX.XX"],
-  layers: ["..XXXXX", ".......", ".XXXXX.", ".......", "XXXXX.."],
-  star: ["...X...", "...X...", "XXXXXXX", "..XXX..", ".XX.XX."],
-  search: [".XXX...", "X...X..", "X...X..", "X...X..", ".XXXX..", "....XX.", ".....XX"],
-  pencil: [".....XX", "....XXX", "...XXX.", "..XXX..", ".XXX...", "XX.....", "X......"],
-  terminal: ["X......", ".X.....", "..X....", ".X.....", "X..XXXX"],
-  shield: ["XXXXXXX", "XXXXX.X", "X.XX.XX", "XX..XXX", ".XXXXX.", "..XXX..", "...X..."],
-  branch: ["X....X.", "X....X.", "X....X.", "X...X..", "XXXX...", "X......", "X......"],
-  trash: ["..XXX..", "XXXXXXX", ".......", ".X.X.X.", ".X.X.X.", ".X.X.X.", ".XXXXX."],
-  globe: ["..XXX..", ".X.X.X.", "X..X..X", "XXXXXXX", "X..X..X", ".X.X.X.", "..XXX.."],
-  clock: ["..XXX..", ".X...X.", "X..X..X", "X..XX.X", "X.....X", ".X...X.", "..XXX.."],
-  plug: [".X.X.", ".X.X.", "XXXXX", "XXXXX", ".XXX.", "..X..", "..X.."]
-};
-const FALLBACK = PIXEL_GLYPHS.cube;
-const ROUND = 0.22;
-const num$1 = (value) => String(Math.round(value * 100) / 100);
-function cells(grid, o, index = 0) {
-  const rects = grid.flatMap((row, r) => [...row].map((c, col) => c === "X" ? `<rect x="${num$1(o.x + col * o.pitch)}" y="${num$1(o.y + r * o.pitch)}" width="${o.cell}" height="${o.cell}" rx="${num$1(o.cell * ROUND)}"${o.cellAttrs?.({ row: r, col, index }) ?? ""}/>` : ""));
-  return `<g class="${o.className}">${rects.join("")}</g>`;
-}
-const sizeOf = (grid, pitch, cell) => ({
-  width: Math.max(...grid.map((row) => row.length)) * pitch - (pitch - cell),
-  height: grid.length * pitch - (pitch - cell)
-});
-function pixelGlyph(name, o) {
-  const grid = PIXEL_GLYPHS[name] ?? FALLBACK;
-  const size = sizeOf(grid, o.pitch, o.cell);
-  return cells(grid, { ...o, x: o.x + (o.box - size.width) / 2, y: o.y + (o.box - size.height) / 2 });
-}
-function pixelWord(word, o) {
-  let x = o.x;
-  const parts = [...word].map((letter, index) => {
-    const grid = LETTERS[letter] ?? LETTERS[letter.toUpperCase()] ?? LETTERS.M;
-    const svg = cells(grid, { ...o, x }, index);
-    x += sizeOf(grid, o.pitch, o.cell).width + o.gap;
-    return svg;
-  });
-  return { svg: parts.join(""), width: x - o.gap - o.x };
-}
-
-const NARROW = 280;
-const WIDE = 520;
-const between = (k, from, to) => Math.round((from + (to - from) * k) * 10) / 10;
-function sizesOf(width) {
-  const k = Math.max(0, Math.min(1, (width - NARROW) / (WIDE - NARROW)));
-  const row = Math.round(between(k, 30, 38));
-  const inset = between(k, 16, 22);
-  const icon = between(k, 16, 20);
-  const title = between(k, 13, 15);
-  return {
-    row,
-    line: Math.round(between(k, 24, 28)),
-    section: Math.round(between(k, 30, 38)),
-    head: Math.round(between(k, 46, 58)),
-    inset,
-    icon,
-    textX: inset + icon + between(k, 12, 14),
-    baseline: row / 2 + title * 0.35,
-    glyph: { cell: between(k, 2, 2.5), pitch: between(k, 2.5, 3.1) },
-    mark: { cell: between(k, 2.6, 3.3), pitch: between(k, 3.1, 3.9), gap: between(k, 5, 6.2) },
-    title: { size: title, weight: 500 },
-    value: { size: between(k, 12, 13.5), weight: 400 },
-    label: between(k, 11, 12),
-    meta: between(k, 11, 12.5)
-  };
-}
-const LETTER_MS = 70;
-const ROW_MS = 32;
-const COLUMN_MS = 8;
-const VALUE_GAP = 16;
-const BADGE_GAP = 6;
-const HUB_CSS = [
-  "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}"
-].join("");
-const doc = (spec) => svgDoc({ ...spec, css: motionCss(spec.body) || HUB_CSS });
-const LIVE_DOT = { r: 3, gap: 9 };
-function valueOf(card) {
-  if (card === null || card.detail === "")
-    return null;
-  return { text: card.detail, ink: card.tone === "bad" ? "fg-danger" : "lo", isLive: card.tone === "live" };
-}
-function glyphInk(card) {
-  if (card === null || card.detail === "")
-    return "f-mid";
-  const role = card.tone === "live" ? "edit" : card.tone === "warn" || card.tone === "bad" ? ROLE_OF_TONE[card.tone] : null;
-  return role === null ? "f-mid" : `fg-${role}`;
-}
-function hubHeadSvg(spec) {
-  const isDropping = isEntering(spec.cue);
-  const cellAttrs = isDropping ? (at) => ` class="m-px" style="${delayOf(spec.cue, at.index * LETTER_MS + at.row * ROW_MS + at.col * COLUMN_MS)}"` : undefined;
-  const z = sizesOf(spec.width);
-  const mark = pixelWord("modz", { x: z.inset, y: (z.head - 7 * z.mark.pitch) / 2, ...z.mark, className: "fg-edit", cellAttrs });
-  const meta = `<text x="${spec.width - z.inset}" y="${z.head / 2 + 4}" text-anchor="end" style="font-size:${z.meta}px" class="num lo">${esc(spec.meta)}</text>`;
-  const body = mark.svg + entering(meta, { ...spec.cue, order: spec.cue.order + 4 }, "fade");
-  const css = HUB_CSS + motionCss(body);
-  return { source: svgDoc({ width: spec.width, height: z.head, theme: spec.theme, body, css }), alt: `modz · ${spec.meta}`, height: z.head };
-}
-function sectionSvg(spec) {
-  const z = sizesOf(spec.width);
-  const body = `<text x="${z.inset}" y="${z.section - 8}" style="font-size:${z.label}px;font-weight:600" class="lo">${esc(spec.label)}</text>`;
-  return { source: doc({ width: spec.width, height: z.section, theme: spec.theme, body: entering(body, spec.cue, "fade") }), alt: spec.label, height: z.section };
-}
-function rowIcon(row, z) {
-  const glyph = pixelGlyph(row.entry.icon, { x: z.inset, y: (z.row - z.icon) / 2, box: z.icon, ...z.glyph, className: glyphInk(row.card) });
-  return isLive(row.card) ? `<g class="m-breathe">${glyph}</g>` : glyph;
-}
-const isLive = (card) => card !== null && card.detail !== "" && card.tone === "live";
-function titleOf(row, z) {
-  const title = row.entry.title;
-  const titleEnd = z.textX + measure(title, z.title.size, z.title.weight);
-  const text = `<text x="${z.textX}" y="${z.baseline}" style="font-size:${z.title.size}px;font-weight:500" class="hi">${esc(title)}</text>`;
-  const badge = row.entry.badge;
-  if (badge === null)
-    return { svg: text, end: titleEnd };
-  const word = badge.toLocaleLowerCase();
-  const tag = `<text x="${titleEnd + BADGE_GAP}" y="${z.baseline}" style="font-size:${z.label}px;font-weight:500" class="lo">${esc(word)}</text>`;
-  return { svg: text + tag, end: titleEnd + BADGE_GAP + measure(word, z.label, 500) };
-}
-const NARROW_VALUE = { size: 12, weight: 400 };
-function shortValue(text, width, font = NARROW_VALUE) {
-  const fits = (candidate) => measure(candidate, font.size, font.weight) <= width;
-  if (fits(text))
-    return text;
-  const first = text.split(" · ")[0] ?? text;
-  const words = first.split(" ");
-  if (words.length === 1)
-    return fit(first, width, font);
-  for (let n = words.length;n >= 2; n--) {
-    const kept = words.slice(0, n).join(" ");
-    if (fits(kept))
-      return kept;
-  }
-  return "";
-}
-function valueSvg(value, room) {
-  if (value === null)
-    return "";
-  const text = shortValue(value.text, room.to - room.from, room.z.value);
-  if (text === "")
-    return "";
-  const words = `<text x="${room.to}" y="${room.z.baseline}" text-anchor="end" style="font-size:${room.z.value.size}px;font-variant-numeric:tabular-nums" class="${value.ink}">${esc(text)}</text>`;
-  if (!value.isLive)
-    return words;
-  const x = room.to - measure(text, room.z.value.size, room.z.value.weight) - LIVE_DOT.gap;
-  const y = room.z.row / 2;
-  const dot = (cls) => `<circle cx="${x}" cy="${y}" r="${LIVE_DOT.r}" class="fg-edit${cls}"/>`;
-  return dot(" m-ring") + dot("") + words;
-}
-function hubRowSvg(spec) {
-  const { width, row } = spec;
-  const z = sizesOf(width);
-  const title = titleOf(row, z);
-  const value = spec.buttonRoom > 0 ? null : valueOf(row.card);
-  const body = [
-    rowIcon(row, z),
-    title.svg,
-    valueSvg(value, { from: title.end + VALUE_GAP + (value?.isLive ? LIVE_DOT.gap + LIVE_DOT.r * 2 : 0), to: width - z.inset, z })
-  ].join("");
-  const alt = `${row.entry.title}${row.entry.badge === null ? "" : ` (${row.entry.badge})`}${value === null ? "" : `: ${value.text}`}`;
-  return { source: doc({ width, height: z.row, theme: spec.theme, body: entering(body, spec.cue) }), alt, height: z.row };
-}
-function hubLineSvg(spec) {
-  const z = sizesOf(spec.width);
-  const right = spec.width - z.inset;
-  const { value } = spec.line;
-  const room = right - z.textX - (value === "" ? 0 : measure(value, z.label, 400) + VALUE_GAP);
-  const label = fit(spec.line.label, room, { size: z.value.size, weight: 400 });
-  const y = z.line / 2 + z.value.size * 0.35;
-  const body = [
-    `<text x="${z.textX}" y="${y}" style="font-size:${z.value.size}px" class="mid">${esc(label)}</text>`,
-    value === "" ? "" : `<text x="${right}" y="${y}" text-anchor="end" style="font-size:${z.label}px;font-variant-numeric:tabular-nums" class="lo">${esc(value)}</text>`
-  ].join("");
-  return { source: doc({ width: spec.width, height: z.line, theme: spec.theme, body: entering(body, spec.cue) }), alt: [spec.line.label, value].filter(Boolean).join(": "), height: z.line };
-}
-
-const DESKTOP_FOOT$1 = { paddingX: 2, marginTop: 1 };
-const isFirstRun = (view) => !view.isEditing && view.hidden.length === 0 && view.rows.every((row) => row.entry.pane === MODS_PANE);
-function firstRun(ui, view) {
-  const { Box, Button, Text } = ui;
-  if (!isFirstRun(view))
-    return null;
-  const words = hubWords();
-  return h(Box, {
-    key: "first-run",
-    flexDirection: "column",
-    rowGap: 1
-  }, h(Text, {
-    dimColor: true
-  }, words.firstRun), h(Box, {
-    flexDirection: "row"
-  }, h(Button, {
-    key: "add-mods",
-    label: words.addMods,
-    variant: "primary",
-    onPress: () => view.actions.onOpen(MODS_PANE)
-  })));
-}
-function firstRunRow(ui, view, pen) {
-  const { Box, Text } = ui;
-  if (!isFirstRun(view))
-    return null;
-  const words = hubWords();
-  const { width, theme } = pen;
-  const row = { entry: { pane: MODS_PANE, mod: "modz", title: words.addMods, icon: "layers", role: "edit", section: "meter", hint: "", badge: null, isGuest: false }, card: null, hotkey: null };
-  const built = pen.keep("row-add-mods", { width, theme, title: words.addMods }, (cue) => hubRowSvg({ width, theme, row, buttonRoom: 0, cue }));
-  return h(Box, {
-    key: "first-run",
-    flexDirection: "column"
-  }, h(Box, {
-    ...DESKTOP_FOOT$1,
-    marginBottom: 1
-  }, h(Text, {
-    dimColor: true
-  }, words.firstRun)), pen.press({ box: "row-add-mods", key: "add-mods", drawing: built, pane: MODS_PANE }));
-}
-
-const BLANK = "ㅤ";
-const CELL_PX = 11.9;
-const BUTTON_PX = 28;
-const RUN_SPAN = 2;
-const LINE_SPAN = "400%";
-function PressCover(ui, o) {
-  const { Box, Button } = ui;
-  const lines = Math.max(1, Math.floor(o.height / (BUTTON_PX * 2)));
-  const label = BLANK.repeat(Math.ceil(o.width * RUN_SPAN / CELL_PX));
-  const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
-  return h(Box, {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: "column",
-    justifyContent: "center",
-    overflow: "hidden"
-  }, Array.from({ length: lines }, (_, i) => h(Box, {
-    key: `${o.key}~line${i}`,
-    flexDirection: "row",
-    width: LINE_SPAN,
-    marginLeft: -1,
-    flexShrink: 0
-  }, h(Button, {
-    key: i === 0 ? o.key : `${o.key}~${i}`,
-    label,
-    plain: true,
-    ...i === 0 ? hotkey : {},
-    onPress: o.onPress
-  }))));
-}
-const STILL = "<style>*{animation:none!important;transition:none!important}</style>";
-const stillSource = (source) => source.replace(/<\/svg>\s*$/, `${STILL}</svg>`);
-function stillSvg(ui, drawing) {
-  if (drawing.type !== "Svg")
-    return drawing;
-  const { Svg } = ui;
-  const { key, source, alt, width, height } = drawing.props;
-  return h(Svg, {
-    key,
-    source: stillSource(source),
-    alt,
-    width,
-    height
-  });
-}
-const FALLBACK_PX = 52;
-const FALLBACK_WIDTH_PX = 360;
-function PressRow(ui, o) {
-  const { Box } = ui;
-  const props = o.drawing.type === "Svg" ? o.drawing.props : {};
-  const width = props.width ?? FALLBACK_WIDTH_PX;
-  const height = props.height ?? FALLBACK_PX;
-  return h(Box, {
-    key: o.box,
-    alignSelf: "flex-start"
-  }, stillSvg(ui, o.drawing), PressCover(ui, { key: o.key, width, height, hotkey: o.hotkey, onPress: o.onPress }));
-}
-
-const linesOf = (item) => item.more > 0 ? [...item.lines, { label: hubWords().more(item.more), value: "" }] : item.lines;
-function desktopGroup$1(item, tools) {
-  const { width, theme, keep, press } = tools;
-  const { row } = item;
-  const pane = row.entry.pane;
-  const shows = { width, theme, entry: row.entry, detail: row.card?.detail, tone: row.card?.tone };
-  const head = keep(`row-${pane}`, shows, (cue) => hubRowSvg({ width, theme, row, buttonRoom: 0, cue }));
-  const lines = linesOf(item).map((line, i) => {
-    const drawing = keep(`now-line-${pane}-${i}`, { width, theme, line }, (cue) => hubLineSvg({ width, theme, line, cue }));
-    return press({ box: `now-${pane}-${i}`, key: `now-open-${pane}-${i}`, drawing, pane });
-  });
-  return [press({ box: `row-${pane}`, key: `open-${pane}`, drawing: head, pane }), ...lines];
-}
-function nowDesktop(ui, now, tools) {
-  if (now.length === 0)
-    return null;
-  const { Box } = ui;
-  const { width, theme } = tools;
-  const label = hubWords().now;
-  const eyebrow = tools.keep("eyebrow-now", { width, theme, label }, (cue) => sectionSvg({ width, theme, label, cue }));
-  return h(Box, {
-    key: "now",
-    flexDirection: "column"
-  }, tools.label(eyebrow, "eyebrow-now"), now.flatMap((item) => desktopGroup$1(item, tools)));
-}
-const GLYPH_COLOR = { live: "claude", warn: "warning", bad: "error" };
-function detailText(ui, tone, detail) {
-  const { Text } = ui;
-  return tone === "bad" ? h(Text, {
-    color: "error",
-    wrap: "truncate"
-  }, detail) : h(Text, {
-    dimColor: true,
-    wrap: "truncate"
-  }, detail);
-}
-function terminalGroup(ui, item, button) {
-  const { Box, Text } = ui;
-  const { entry, card } = item.row;
-  const tone = card?.tone ?? "idle";
-  const color = GLYPH_COLOR[tone];
-  return h(Box, {
-    key: `row-${entry.pane}`,
-    flexDirection: "column"
-  }, h(Box, {
-    flexDirection: "row",
-    columnGap: 1
-  }, color === undefined ? h(Text, {
-    dimColor: true
-  }, GLYPH[entry.icon]) : h(Text, {
-    color
-  }, GLYPH[entry.icon]), h(Text, {
-    bold: true
-  }, entry.title), detailText(ui, tone, card?.detail ?? ""), h(Box, {
-    flexGrow: 1
-  }), button(item.row)), linesOf(item).map((line, i) => h(Box, {
-    key: `now-${entry.pane}-${i}`,
-    flexDirection: "row",
-    columnGap: 1,
-    paddingLeft: 2
-  }, h(Text, {
-    wrap: "truncate"
-  }, line.label), h(Box, {
-    flexGrow: 1
-  }), h(Text, {
-    dimColor: true
-  }, line.value))));
-}
-function nowTerminal(ui, now, button) {
-  if (now.length === 0)
-    return null;
-  const { Box, Text } = ui;
-  return h(Box, {
-    key: "now",
-    flexDirection: "column"
-  }, h(Text, {
-    bold: true,
-    dimColor: true
-  }, hubWords().now), now.map((item) => terminalGroup(ui, item, button)));
-}
-
-const PX_PER_COLUMN$1 = 9;
-const WIDTH_MIN$1 = 240;
-const WIDTH_MAX$1 = 640;
-const EDIT_BUTTON_ROOM = 136;
-const INSET = 1;
-const hubWidth = (columns) => Math.max(WIDTH_MIN$1, Math.min(WIDTH_MAX$1, columns * PX_PER_COLUMN$1 - PX_PER_COLUMN$1));
-const inSection = (rows, section) => rows.filter((row) => row.entry.section === section);
-function rowControls(ui, view, opts) {
-  const { Box, Button } = ui;
-  const { row, panes } = opts;
-  const pane = row.entry.pane;
-  const words = hubWords();
-  const edge = (controls) => h(Box, {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    right: INSET,
-    alignItems: "center",
-    flexDirection: "row",
-    columnGap: 1
-  }, controls);
-  if (panes === null)
-    return edge(h(Button, {
-      key: `show-${pane}`,
-      label: words.show,
-      variant: "secondary",
-      onPress: () => view.actions.onHide({ pane, isHidden: false })
-    }));
-  const up = panes.indexOf(pane) > 0 ? [h(Button, {
-    key: `up-${pane}`,
-    label: words.up,
-    variant: "secondary",
-    onPress: () => view.actions.onMove({ pane, panes })
-  })] : [];
-  return edge([...up, h(Button, {
-    key: `hide-${pane}`,
-    label: words.hide,
-    variant: "secondary",
-    onPress: () => view.actions.onHide({ pane, isHidden: true })
-  })]);
-}
-const DESKTOP_FOOT = { paddingX: 2, marginTop: 1 };
-function editBar(ui, view) {
-  const { Box, Button, Text } = ui;
-  const words = hubWords();
-  if (!view.isEditing) {
-    return h(Box, {
-      key: "edit",
-      flexDirection: "row",
-      alignItems: "center",
-      columnGap: 2,
-      ...view.surface === "desktop" ? DESKTOP_FOOT : {}
-    }, h(Box, {
-      flexGrow: 1
-    }), h(Button, {
-      key: "customize",
-      label: words.customize,
-      plain: true,
-      dimColor: true,
-      onPress: () => view.actions.onEdit(true)
-    }));
-  }
-  return h(Box, {
-    key: "edit",
-    flexDirection: "column",
-    rowGap: 1
-  }, h(Text, {
-    key: "edit-line",
-    dimColor: true
-  }, words.editLine), h(Box, {
-    key: "edit-buttons",
-    flexDirection: "row",
-    columnGap: 1
-  }, h(Button, {
-    key: "customize-done",
-    label: words.done,
-    variant: "primary",
-    onPress: () => view.actions.onEdit(false)
-  }), h(Button, {
-    key: "customize-reset",
-    label: words.reset,
-    variant: "secondary",
-    onPress: () => view.actions.onReset()
-  })));
-}
-const nowRows = (view) => view.isEditing ? [] : view.now;
-function sectionRows(view) {
-  const lifted = new Set(nowRows(view).map((item) => item.row.entry.pane));
-  return view.rows.filter((row) => !lifted.has(row.entry.pane));
-}
-function groupsOf$1(view) {
-  const words = hubWords();
-  const rows = sectionRows(view);
-  const sections = SECTIONS.map((section) => ({ key: section, label: words.sections[section], rows: inSection(rows, section), isHiddenGroup: false }));
-  const hidden = view.isEditing && view.hidden.length > 0 ? [{ key: "hidden", label: words.hidden, rows: view.hidden, isHiddenGroup: true }] : [];
-  return [...sections, ...hidden].filter((group) => group.rows.length > 0);
-}
-function rowShows(row, look) {
-  const card = row.card === null ? null : { detail: row.card.detail, tone: row.card.tone };
-  return { ...look, entry: row.entry, card };
-}
-function overlaid(ui, opts) {
-  const { Box } = ui;
-  return h(Box, {
-    key: opts.key,
-    alignSelf: "flex-start"
-  }, opts.drawing, opts.controls);
-}
-function pressRow(ui, view, opts) {
-  const { Svg } = ui;
-  const { drawing, width, pane } = opts;
-  const svg = h(Svg, {
-    source: drawing.source,
-    alt: drawing.alt,
-    width,
-    height: drawing.height
-  });
-  return PressRow(ui, { box: opts.box, key: opts.key, drawing: svg, onPress: () => view.actions.onOpen(pane) });
-}
-function desktopGroup(ui, view, opts) {
-  const { Box } = ui;
-  const { group, pen } = opts;
-  const { width, theme } = pen;
-  const buttonRoom = view.isEditing ? EDIT_BUTTON_ROOM : 0;
-  const panes = group.isHiddenGroup ? null : group.rows.map((row) => row.entry.pane);
-  const eyebrow = pen.keep(`eyebrow-${group.key}`, { width, theme, label: group.label }, (cue) => sectionSvg({ width, theme, label: group.label, cue }));
-  return h(Box, {
-    key: `section-${group.key}`,
-    flexDirection: "column"
-  }, pen.label(eyebrow, `eyebrow-${group.key}`), group.rows.map((row) => {
-    const pane = row.entry.pane;
-    const built = pen.keep(`row-${pane}`, rowShows(row, { width, theme, buttonRoom }), (cue) => hubRowSvg({ width, theme, row, buttonRoom, cue }));
-    if (!view.isEditing && panes !== null)
-      return pen.press({ box: `row-${pane}`, key: `open-${pane}`, drawing: built, pane });
-    return overlaid(ui, { key: `row-${pane}`, drawing: pen.label(built, `svg-${pane}`), controls: rowControls(ui, view, { row, panes }) });
-  }));
-}
-function desktopTree$1(ui, view) {
-  const { Box, Svg } = ui;
-  const width = hubWidth(view.columns);
-  const { theme } = view;
-  let order = 0;
-  const pen = {
-    width,
-    theme,
-    keep: (key, what, build) => {
-      const at = order++;
-      return view.stable.draw(key, what, (phase) => build({ phase, order: at }));
-    },
-    label: (drawing, key) => h(Svg, {
-      key,
-      source: drawing.source,
-      alt: drawing.alt,
-      width,
-      height: drawing.height,
-      isInteractive: true
-    }),
-    press: (opts) => pressRow(ui, view, { ...opts, width })
-  };
-  const head = pen.keep("head", { width, theme, meta: view.meta }, (cue) => hubHeadSvg({ width, theme, meta: view.meta, cue }));
-  return h(Box, {
-    flexDirection: "column"
-  }, pen.label(head, "head"), nowDesktop(ui, nowRows(view), pen), groupsOf$1(view).map((group) => desktopGroup(ui, view, { group, pen })), firstRunRow(ui, view, pen), editBar(ui, view));
-}
-function terminalButtons(ui, view, opts) {
-  const { Button } = ui;
-  const { row, panes } = opts;
-  const pane = row.entry.pane;
-  const words = hubWords();
-  if (panes === null)
-    return h(Button, {
-      key: `show-${pane}`,
-      label: words.show,
-      variant: "secondary",
-      onPress: () => view.actions.onHide({ pane, isHidden: false })
-    });
-  if (!view.isEditing) {
-    const hotkey = row.hotkey === null ? {} : { hotkey: row.hotkey };
-    return h(Button, {
-      key: `open-${pane}`,
-      label: words.open,
-      variant: "secondary",
-      ...hotkey,
-      onPress: () => view.actions.onOpen(pane)
-    });
-  }
-  const up = panes.indexOf(pane) > 0 ? [h(Button, {
-    key: `up-${pane}`,
-    label: words.up,
-    variant: "secondary",
-    onPress: () => view.actions.onMove({ pane, panes })
-  })] : [];
-  return [...up, h(Button, {
-    key: `hide-${pane}`,
-    label: words.hide,
-    variant: "secondary",
-    onPress: () => view.actions.onHide({ pane, isHidden: true })
-  })];
-}
-function terminalRow$1(ui, view, opts) {
-  const { Box, Text } = ui;
-  const { row } = opts;
-  const card = row.card;
-  const hasDetail = card !== null && card.detail !== "";
-  const glyphColor = hasDetail ? GLYPH_COLOR[card.tone] : undefined;
-  return h(Box, {
-    key: `row-${row.entry.pane}`,
-    flexDirection: "row",
-    columnGap: 1
-  }, glyphColor === undefined ? h(Text, {
-    dimColor: true
-  }, GLYPH[row.entry.icon]) : h(Text, {
-    color: glyphColor
-  }, GLYPH[row.entry.icon]), h(Text, {
-    bold: true
-  }, row.entry.title), row.entry.badge === null ? null : h(Text, {
-    color: "permission"
-  }, row.entry.badge), hasDetail ? detailText(ui, card.tone, card.detail) : h(Text, {
-    dimColor: true,
-    wrap: "truncate"
-  }, row.entry.hint), h(Box, {
-    flexGrow: 1
-  }), terminalButtons(ui, view, opts));
-}
-function terminalTree$1(ui, view) {
-  const { Box, Button, Text } = ui;
-  const now = nowRows(view);
-  const focus = view.focus;
-  const said = now.length > 0 ? null : focus;
-  const words = hubWords();
-  return h(Box, {
-    flexDirection: "column",
-    rowGap: 1
-  }, h(Box, {
-    flexDirection: "row",
-    columnGap: 2
-  }, h(Text, {
-    color: "claude",
-    bold: true
-  }, "modz"), focus === null ? h(Text, {
-    dimColor: true
-  }, words.idleTitle) : null, said === null ? null : h(Text, {
-    dimColor: true
-  }, `${words.now} · ${said.row.entry.title}`), said === null ? null : detailText(ui, said.tone, said.row.card?.detail ?? ""), h(Box, {
-    flexGrow: 1
-  }), h(Text, {
-    dimColor: true
-  }, view.meta)), focus === null || view.isEditing ? null : h(Button, {
-    key: "open-focus",
-    label: words.openPane(focus.row.entry.title),
-    variant: "primary",
-    onPress: () => view.actions.onOpen(focus.row.entry.pane)
-  }), nowTerminal(ui, now, (row) => terminalButtons(ui, view, { row, panes: [] })), groupsOf$1(view).map((group) => {
-    const panes = group.isHiddenGroup ? null : group.rows.map((row) => row.entry.pane);
-    return h(Box, {
-      key: `section-${group.key}`,
-      flexDirection: "column"
-    }, h(Text, {
-      bold: true,
-      dimColor: true
-    }, group.label), group.rows.map((row) => terminalRow$1(ui, view, { row, panes })));
-  }), firstRun(ui, view), editBar(ui, view));
-}
-function hubTree(ui, view) {
-  return view.surface === "desktop" && "Svg" in ui ? desktopTree$1(ui, view) : terminalTree$1(ui, view);
-}
-
-const ENGLISH = {
-  words: new Set("the a an and of to is are was were be been it its that which you your we they there their has have had will would can could should not but on at by our this these those than".split(" "))
-};
-const TURKISH = {
-  words: new Set("ve bir bu şu o da de ki ile için gibi daha çok ama veya ya mi mı mu mü ne var yok olan olarak değil kadar sonra önce her en ben sen biz siz".split(" ")),
-  letters: /[çğıöşü]/
-};
-const NAMED = [
-  { pattern: /^(en|english|ingilizce)\b/i, target: undefined },
-  { pattern: /^(tr|turkish|türkçe|turkce)\b/i, target: { name: "Turkish", profile: TURKISH } }
-];
-const MIN_WORDS = 30;
-const SAMPLE_CHARS = 4000;
-const PROSE_SHARE = 0.2;
-function targetOf(opts) {
-  if (typeof opts.setting === "string" && opts.setting.trim() !== "") {
-    const name = opts.setting.trim();
-    const named = NAMED.find((entry) => entry.pattern.test(name));
-    return named ? named.target : { name };
-  }
-  return opts.uiLang === "tr" ? { name: "Turkish", profile: TURKISH } : undefined;
-}
-const wordsOf$2 = (text) => text.slice(0, SAMPLE_CHARS).toLowerCase().match(/\p{L}+/gu) ?? [];
-function shareOf(words, profile) {
-  const hits = words.filter((word) => profile.words.has(word) || profile.letters?.test(word) === true).length;
-  return hits / words.length;
-}
-function needsReminder(opts) {
-  const words = wordsOf$2(opts.text);
-  if (words.length < MIN_WORDS || shareOf(words, ENGLISH) < PROSE_SHARE)
-    return false;
-  return opts.target.profile === undefined || shareOf(words, opts.target.profile) < PROSE_SHARE;
-}
-const reminderOf = (target) => `Reply in ${target.name}, the user's language; keep code, paths and identifiers as they are. ` + `Write each tool call's description in ${target.name} too, in plain words.`;
-const whyReminderOf = (target) => {
-  const language = target === undefined ? "the user's language" : target.name;
-  return `The person follows your work step by step and has never coded. Before each tool call or batch of calls, write ` + `one short sentence in ${language} (at most 15 words, no sizes or file lists) saying what you are about to do and why, in everyday words. ` + `Write each tool call's description the same way: what it does and what for. ` + `End the turn with a short summary they take in at a glance: at most four lines, each one fact (what you did, ` + `the result, what is left or needs them). When the work had three or more parts or used helper agents, put a ` + `small text tree above the summary: the job, its parts with ✓ or ✗, and who did each part.`;
-};
-
-let armed;
-async function languageSetting($) {
-  try {
-    return (await $.settings.read()).language;
-  } catch (cause) {
-    $.ui.log(`modz: the language setting could not be read: ${String(cause)}`, { to: "debug" });
-    return;
-  }
-}
-const MAIN = "main";
-const unasked = new Set;
-function wireLanguageKeeper(on, options) {
-  const keepsLanguage = options.keepReplyLanguage !== false;
-  const asksWhy = options.sayWhy !== false;
-  if (!keepsLanguage && !asksWhy)
-    return;
-  on("turn.start", async ($, e, next) => {
-    const agentId = e.agentId;
-    if (asksWhy)
-      unasked.add(agentId ?? MAIN);
-    if (agentId === undefined)
-      armed = targetOf({ setting: await languageSetting($), uiLang: lang() });
-    return next(e);
-  });
-  on("tool.call", async (_$, e, next) => {
-    const result = await next(e);
-    if (next.origin.plugin !== "engine")
-      return result;
-    const why = asksWhy && unasked.delete(e.agentId ?? MAIN) ? [whyReminderOf(armed)] : [];
-    const target = armed;
-    const needsLanguage = keepsLanguage && target !== undefined && e.agentId === undefined && typeof result.text === "string" && needsReminder({ text: result.text, target });
-    if (needsLanguage)
-      armed = undefined;
-    const added = [...why, ...needsLanguage && target !== undefined ? [reminderOf(target)] : []];
-    if (added.length === 0 || result.deny !== undefined)
-      return result;
-    return { ...result, context: [...result.context ?? [], ...added] };
-  });
+  const alt = [`${[mod.name, versionText].filter(Boolean).join(" ")} · ${placeLine(mod)} · ${stateLabel(mod)} · ${mod.description}`, asked].filter(Boolean).join(" · ");
+  return { source: settled({ width, height, theme: spec.theme, body, cue: spec.cue }), alt, height };
 }
 
 const PX_PER_COLUMN = 9;
 const WIDTH_MIN = 320;
 const WIDTH_MAX = 900;
-function groupsOf(mods) {
+function groupsOf(view) {
+  const mods = view.market.mods;
   return GROUPS.map((group) => [group, mods.filter((mod) => mod.group === group)]).filter(([, list]) => list.length > 0);
 }
+const guideFor = (guides, mod) => guides.find((guide) => guide.mod === mod.name) ?? null;
 function stateOf$1(mod) {
   const words = catalogWords();
   if (!mod.isHealthy)
     return { glyph: "✕", color: "error", word: words.brokenWord };
   if (mod.isEnabled === null)
-    return { glyph: "◌", color: "subtle", word: "" };
-  return mod.isEnabled ? { glyph: "●", color: "success", word: "" } : { glyph: "○", color: "subtle", word: words.offWord };
+    return { glyph: "◌", word: "" };
+  return mod.isEnabled ? { glyph: "●", color: "success", word: "" } : { glyph: "○", word: words.offWord };
 }
-function terminalRow(ui, mod) {
+function terminalRow(ui, mod, guide) {
   const { Box, Text } = ui;
   const state = stateOf$1(mod);
+  const asked = guide === null ? "" : guideLine(guide);
   return h(Box, {
     key: `mod-${mod.name}`,
     flexDirection: "column"
@@ -2915,14 +13409,16 @@ function terminalRow(ui, mod) {
     flexDirection: "row",
     columnGap: 1
   }, h(Text, {
-    color: state.color
+    color: state.color,
+    dimColor: state.color === undefined
   }, state.glyph), h(Text, {
     bold: true,
     dimColor: mod.isEnabled === false
   }, mod.name), mod.version === null ? null : h(Text, {
     dimColor: true
   }, `v${mod.version}`), state.word === "" ? null : h(Text, {
-    color: state.color
+    color: state.color,
+    dimColor: state.color === undefined
   }, state.word), h(Box, {
     flexGrow: 1
   }), h(Text, {
@@ -2936,7 +13432,12 @@ function terminalRow(ui, mod) {
   }, mod.description) : h(Text, {
     color: "error",
     wrap: "truncate"
-  }, mod.description)));
+  }, mod.description)), asked === "" ? null : h(Box, {
+    paddingLeft: 2
+  }, h(Text, {
+    dimColor: true,
+    wrap: "truncate"
+  }, asked)));
 }
 function installRow(ui, view, install) {
   const { Box, Button, Text } = ui;
@@ -2979,23 +13480,6 @@ function installSection(ui, view, head) {
     dimColor: true
   }, catalogWords().installLine), installs.map((install) => installRow(ui, view, install))));
 }
-function terminalGuide(ui, guide) {
-  const { Box, Text } = ui;
-  return h(Box, {
-    key: `guide-${guide.mod}`,
-    flexDirection: "column"
-  }, h(Box, {
-    flexDirection: "row",
-    columnGap: 1
-  }, h(Text, {
-    bold: true
-  }, guide.mod), h(Text, null, commandsLine(guide))), guide.options.length === 0 ? null : h(Box, {
-    paddingLeft: 2
-  }, h(Text, {
-    dimColor: true,
-    wrap: "truncate"
-  }, catalogWords().options(guide.options.join(", ")))));
-}
 function terminalTree(ui, view) {
   const { Box, Text } = ui;
   const health = healthOf(view.market.mods);
@@ -3010,7 +13494,7 @@ function terminalTree(ui, view) {
   }, h(Text, {
     color: "claude",
     bold: true
-  }, words.allMods), h(Text, null, headline(view.market.mods)), h(Box, {
+  }, words.allMods), h(Text, null, headline$1(view.market.mods)), h(Box, {
     flexGrow: 1
   }), health.isBad ? h(Text, {
     color: "error"
@@ -3019,19 +13503,13 @@ function terminalTree(ui, view) {
   }, health.text)), installSection(ui, view, h(Text, {
     bold: true,
     dimColor: true
-  }, `${words.install} · ${installsOf(view.market).length}`)), guides.length === 0 ? null : h(Box, {
-    key: "guide",
-    flexDirection: "column"
-  }, h(Text, {
-    bold: true,
-    dimColor: true
-  }, `${words.guide} · ${guides.length}`), guides.map((guide) => terminalGuide(ui, guide))), groupsOf(view.market.mods).map(([group, list]) => h(Box, {
+  }, `${words.install} · ${installsOf(view.market).length}`)), groupsOf(view).map(([group, list]) => h(Box, {
     key: `group-${group}`,
     flexDirection: "column"
   }, h(Text, {
     bold: true,
     dimColor: true
-  }, `${words.groups[group]} · ${list.length}`), list.map((mod) => terminalRow(ui, mod)))));
+  }, `${words.groups[group]} · ${list.length}`), list.map((mod) => terminalRow(ui, mod, guideFor(guides, mod))))));
 }
 function desktopTree(ui, view) {
   const { Box, Svg } = ui;
@@ -3050,24 +13528,22 @@ function desktopTree(ui, view) {
       isInteractive: true
     });
   };
-  const title = headline(view.market.mods);
+  const title = headline$1(view.market.mods);
   const words = catalogWords();
   const guides = guideOf(view.market, view.commands);
   const label = (key, text, count) => draw(`eyebrow-${key}`, [text, count], (cue) => labelSvg({ width, theme: view.theme, label: text, count, cue }));
   return h(Box, {
     flexDirection: "column",
     rowGap: 1
-  }, draw("head", [title, health], (cue) => headSvg({ width, theme: view.theme, title, meta: health.text, metaRole: health.isBad ? "danger" : null, cue })), installSection(ui, view, label("install", words.install, installsOf(view.market).length)), guides.length === 0 ? null : h(Box, {
-    key: "guide",
-    flexDirection: "column"
-  }, label("guide", words.guide, guides.length), guides.map((guide) => h(Box, {
-    key: `guide-${guide.mod}`
-  }, draw(`guide-row-${guide.mod}`, guide, (cue) => guideSvg({ width, theme: view.theme, guide, cue }))))), groupsOf(view.market.mods).map(([group, list]) => h(Box, {
+  }, draw("head", [title, health], (cue) => headSvg({ width, theme: view.theme, title, meta: health.text, metaRole: health.isBad ? "danger" : null, cue })), installSection(ui, view, label("install", words.install, installsOf(view.market).length)), groupsOf(view).map(([group, list]) => h(Box, {
     key: `group-${group}`,
     flexDirection: "column"
-  }, draw(`eyebrow-${group}`, [group, list.length], (cue) => groupSvg({ width, theme: view.theme, group, count: list.length, cue })), list.map((mod) => h(Box, {
-    key: `mod-${mod.name}`
-  }, draw(`row-${mod.name}`, mod, (cue) => rowSvg({ width, theme: view.theme, mod, cue })))))));
+  }, draw(`eyebrow-${group}`, [group, list.length], (cue) => groupSvg({ width, theme: view.theme, group, count: list.length, cue })), list.map((mod) => {
+    const guide = guideFor(guides, mod);
+    return h(Box, {
+      key: `mod-${mod.name}`
+    }, draw(`row-${mod.name}`, [mod, guide], (cue) => rowSvg({ width, theme: view.theme, mod, guide, cue })));
+  }))));
 }
 const modzTree = (ui, view) => withHome(ui, catalogTree(ui, view), view.onHome);
 function catalogTree(ui, view) {
@@ -3086,817 +13562,126 @@ function catalogTree(ui, view) {
   return view.surface === "desktop" ? desktopTree(ui, view) : terminalTree(ui, view);
 }
 
-const textOf$1 = (entry, lang) => entry[lang === "tr" ? 1 : 0];
-function fill(template, x = "") {
-  const named = x.trim();
-  return template.replace(/\[([^\]]*)\]/g, (_, part) => named ? part : "").replace(/\{x\}/g, named);
-}
-const READ = ["Reading a file[: {x}]", "Bir dosyayı okuyor[: {x}]", "file"];
-const SEARCH = ["Searching inside files[ for “{x}”]", "Dosyaların içinde[ “{x}”] arıyor", "arg"];
-const TESTS = ["Running the tests", "Testleri çalıştırıyor"];
-const BUILD = ["Building the project", "Projeyi derliyor (çalışır hale getiriyor)"];
-const INSTALL = ["Installing the packages the project needs", "Projenin ihtiyaç duyduğu paketleri kuruyor"];
-const LINT = ["Checking the code against the style rules", "Kodun yazım kurallarına uyduğunu denetliyor"];
-const TYPES = ["Checking the code for type errors", "Kodda tip hatası var mı diye denetliyor"];
-const FORMAT = ["Tidying the code’s layout", "Kodun biçimini düzeltiyor"];
-const SCRIPT = ["Running a script[: {x}]", "Bir betik (küçük program) çalıştırıyor[: {x}]", "first"];
-const SHAPE = ["Tidying a command’s output", "Bir komutun çıktısını düzenliyor"];
-const PROCESSES = ["Looking at the running programs", "Çalışan programlara bakıyor"];
-const DATABASE = ["Querying the database", "Veritabanını sorguluyor"];
-const ARCHIVE = ["Working with an archive file", "Arşiv (sıkıştırılmış) dosyasıyla çalışıyor"];
-const SERVICE = ["Working with the {x} service", "{x} servisiyle çalışıyor"];
-const COMMANDS = {
-  cat: READ,
-  head: READ,
-  tail: READ,
-  less: READ,
-  more: READ,
-  bat: READ,
-  grep: SEARCH,
-  rg: SEARCH,
-  ag: SEARCH,
-  ack: SEARCH,
-  ls: ["Listing the files in a folder", "Bir klasördeki dosyaları listeliyor"],
-  tree: ["Listing the files in a folder", "Bir klasördeki dosyaları listeliyor"],
-  find: ["Looking for files", "Dosya arıyor"],
-  fd: ["Looking for files", "Dosya arıyor"],
-  wc: ["Counting lines", "Satırları sayıyor"],
-  diff: ["Comparing two files", "İki dosyayı karşılaştırıyor"],
-  sed: ["Reading part of a file[: {x}]", "Bir dosyanın bir bölümünü okuyor[: {x}]", "file"],
-  awk: SHAPE,
-  sort: SHAPE,
-  uniq: SHAPE,
-  cut: SHAPE,
-  tr: SHAPE,
-  xargs: SHAPE,
-  tee: SHAPE,
-  column: SHAPE,
-  jq: ["Reading JSON data", "JSON verisini okuyor"],
-  cd: ["Moving to another folder", "Başka bir klasöre geçiyor"],
-  pwd: ["Checking which folder it is in", "Hangi klasörde olduğuna bakıyor"],
-  mkdir: ["Making a new folder[: {x}]", "Yeni bir klasör oluşturuyor[: {x}]", "file"],
-  touch: ["Making an empty file[: {x}]", "Boş bir dosya oluşturuyor[: {x}]", "file"],
-  cp: ["Copying files", "Dosya kopyalıyor"],
-  mv: ["Moving or renaming files", "Dosya taşıyor ya da adını değiştiriyor"],
-  rm: ["Deleting a file[: {x}]", "Dosya siliyor[: {x}]", "file"],
-  rmdir: ["Deleting an empty folder", "Boş bir klasörü siliyor"],
-  ln: ["Making a shortcut to a file", "Bir dosyaya kısayol oluşturuyor"],
-  chmod: ["Changing who may use a file", "Bir dosyanın izinlerini değiştiriyor"],
-  chown: ["Changing who owns a file", "Bir dosyanın sahibini değiştiriyor"],
-  echo: ["Printing a line of text[: “{x}”]", "Ekrana bir yazı yazdırıyor[: “{x}”]", "arg"],
-  printf: ["Printing a line of text[: “{x}”]", "Ekrana bir yazı yazdırıyor[: “{x}”]", "arg"],
-  curl: ["Fetching data from the internet[: {x}]", "İnternetten veri alıyor[: {x}]", "host"],
-  wget: ["Downloading from the internet[: {x}]", "İnternetten indiriyor[: {x}]", "host"],
-  kill: ["Stopping a running program", "Çalışan bir programı durduruyor"],
-  pkill: ["Stopping a running program", "Çalışan bir programı durduruyor"],
-  killall: ["Stopping a running program", "Çalışan bir programı durduruyor"],
-  ps: PROCESSES,
-  top: PROCESSES,
-  lsof: PROCESSES,
-  pgrep: PROCESSES,
-  sleep: ["Waiting a moment", "Kısa bir süre bekliyor"],
-  open: ["Opening a file or an app", "Bir dosyayı ya da uygulamayı açıyor"],
-  which: ["Checking whether a tool is installed", "Bir aracın kurulu olup olmadığına bakıyor"],
-  type: ["Checking whether a tool is installed", "Bir aracın kurulu olup olmadığına bakıyor"],
-  env: ["Looking at the environment settings", "Ortam ayarlarına bakıyor"],
-  printenv: ["Looking at the environment settings", "Ortam ayarlarına bakıyor"],
-  date: ["Checking the date and time", "Tarihe ve saate bakıyor"],
-  tar: ARCHIVE,
-  zip: ARCHIVE,
-  unzip: ARCHIVE,
-  gzip: ARCHIVE,
-  gunzip: ARCHIVE,
-  ssh: ["Connecting to another computer", "Başka bir bilgisayara bağlanıyor"],
-  scp: ["Copying files to another computer", "Başka bir bilgisayara dosya kopyalıyor"],
-  rsync: ["Copying files, only what changed", "Dosyaları kopyalıyor (yalnızca değişenleri)"],
-  sqlite3: DATABASE,
-  psql: DATABASE,
-  mysql: DATABASE,
-  du: ["Checking how much disk space is used", "Ne kadar disk alanı kullanıldığına bakıyor"],
-  df: ["Checking how much disk space is free", "Ne kadar boş disk alanı olduğuna bakıyor"],
-  stat: ["Looking at a file’s details", "Bir dosyanın bilgilerine bakıyor"],
-  file: ["Looking at a file’s details", "Bir dosyanın bilgilerine bakıyor"],
-  shasum: ["Taking a file’s fingerprint", "Bir dosyanın parmak izini (özetini) alıyor"],
-  md5: ["Taking a file’s fingerprint", "Bir dosyanın parmak izini (özetini) alıyor"],
-  screencapture: ["Taking a screenshot", "Ekran görüntüsü alıyor"],
-  ffmpeg: ["Processing a video or sound file", "Bir video ya da ses dosyasını işliyor"],
-  osascript: ["Driving a Mac app with a script", "Bir Mac uygulamasını betikle yönetiyor"],
-  tsc: TYPES,
-  eslint: LINT,
-  biome: LINT,
-  ruff: LINT,
-  prettier: FORMAT,
-  jest: TESTS,
-  vitest: TESTS,
-  pytest: TESTS,
-  mocha: TESTS,
-  playwright: TESTS,
-  python: SCRIPT,
-  python3: SCRIPT,
-  node: SCRIPT,
-  deno: SCRIPT,
-  ruby: SCRIPT,
-  bash: SCRIPT,
-  sh: SCRIPT,
-  zsh: SCRIPT,
-  swift: SCRIPT,
-  pip: INSTALL,
-  pip3: INSTALL,
-  uv: INSTALL,
-  poetry: INSTALL,
-  pod: INSTALL,
-  gem: INSTALL,
-  brew: ["Installing or updating a tool on this Mac", "Bu Mac’e bir araç kuruyor ya da güncelliyor"],
-  make: BUILD,
-  xcodebuild: BUILD,
-  gradle: BUILD,
-  gradlew: BUILD,
-  kubectl: ["Working with the servers the app runs on", "Uygulamanın çalıştığı sunucularla çalışıyor"],
-  supabase: SERVICE,
-  vercel: SERVICE,
-  wrangler: SERVICE,
-  firebase: SERVICE,
-  netlify: SERVICE,
-  aws: SERVICE,
-  gcloud: SERVICE
-};
-const GIT = {
-  rest: ["Working with the project’s saved history (git)", "Projenin kayıtlı geçmişiyle (git) çalışıyor"],
-  sub: {
-    status: ["Checking which files have changed", "Hangi dosyaların değiştiğine bakıyor"],
-    diff: ["Looking over the changes made", "Yapılan değişiklikleri inceliyor"],
-    log: ["Looking at the earlier saved versions", "Daha önce kaydedilmiş sürümlere bakıyor"],
-    show: ["Looking at an earlier saved version", "Daha önce kaydedilmiş bir sürüme bakıyor"],
-    blame: ["Checking who last changed each line", "Her satırı en son kimin değiştirdiğine bakıyor"],
-    add: ["Picking the changes to save", "Kaydedilecek değişiklikleri seçiyor"],
-    commit: ["Saving the changes as a new version (commit)", "Değişiklikleri yeni bir sürüm olarak kaydediyor (commit)"],
-    push: ["Sending the saved versions to the shared copy (push)", "Kaydedilen sürümleri ortak kopyaya gönderiyor (push)"],
-    pull: ["Bringing in what is new in the shared copy", "Ortak kopyadaki yenilikleri alıyor"],
-    fetch: ["Checking what is new in the shared copy", "Ortak kopyada ne yeni diye bakıyor"],
-    checkout: ["Switching to another line of work (branch)", "Başka bir çalışma dalına (branch) geçiyor"],
-    switch: ["Switching to another line of work (branch)", "Başka bir çalışma dalına (branch) geçiyor"],
-    branch: ["Looking at the lines of work (branches)", "Çalışma dallarına (branch) bakıyor"],
-    merge: ["Joining two lines of work", "İki çalışma dalını birleştiriyor"],
-    rebase: ["Moving its saved versions onto the newest code", "Kendi kayıtlarını en güncel kodun üstüne taşıyor"],
-    "cherry-pick": ["Copying one saved change onto this branch", "Kaydedilmiş tek bir değişikliği bu dala kopyalıyor"],
-    stash: ["Setting unfinished changes aside", "Yarım kalan değişiklikleri kenara koyuyor"],
-    reset: ["Taking back the changes picked for saving", "Kayıt için seçilen değişiklikleri geri çekiyor"],
-    restore: ["Putting files back as they were (unsaved edits are lost)", "Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)"],
-    revert: ["Undoing an earlier saved version", "Daha önce kaydedilmiş bir sürümü geri alıyor"],
-    clean: ["Deleting files that were never saved", "Hiç kaydedilmemiş dosyaları siliyor"],
-    clone: ["Downloading a project", "Bir projeyi indiriyor"],
-    init: ["Starting to keep this folder’s history", "Bu klasörün geçmişini tutmaya başlıyor"],
-    worktree: ["Working with a separate copy of the project", "Projenin ayrı bir çalışma kopyasıyla çalışıyor"],
-    tag: ["Naming a saved version", "Kaydedilmiş bir sürüme ad veriyor"],
-    remote: ["Looking at where the shared copy lives", "Ortak kopyanın nerede durduğuna bakıyor"]
-  }
-};
-const GH = {
-  rest: ["Working with GitHub", "GitHub ile çalışıyor"],
-  sub: {
-    pr: ["Looking at the change requests (PRs) on GitHub", "GitHub’daki değişiklik isteklerine (PR) bakıyor"],
-    issue: ["Looking at the open notes (issues) on GitHub", "GitHub’daki açık kayıtlara (issue) bakıyor"],
-    run: ["Checking GitHub’s automatic checks", "GitHub’daki otomatik kontrollerin sonucuna bakıyor"],
-    workflow: ["Checking GitHub’s automatic checks", "GitHub’daki otomatik kontrollerin sonucuna bakıyor"],
-    api: ["Asking GitHub for information", "GitHub’dan bilgi alıyor"],
-    repo: ["Looking at a project on GitHub", "GitHub’daki bir projeye bakıyor"],
-    release: ["Working with a published version on GitHub", "GitHub’da yayımlanmış bir sürümle çalışıyor"]
-  }
-};
-const PACKAGE = {
-  rest: ["Running one of the project’s own jobs[: {x}]", "Projenin hazır işlerinden birini çalıştırıyor[: {x}]"],
-  sub: {
-    install: INSTALL,
-    i: INSTALL,
-    add: INSTALL,
-    ci: INSTALL,
-    update: INSTALL,
-    upgrade: INSTALL,
-    uninstall: ["Removing a package", "Bir paketi kaldırıyor"],
-    remove: ["Removing a package", "Bir paketi kaldırıyor"],
-    test: TESTS,
-    t: TESTS,
-    build: BUILD,
-    dev: ["Starting the app to try it out", "Uygulamayı denemek için başlatıyor"],
-    start: ["Starting the app", "Uygulamayı başlatıyor"],
-    serve: ["Starting the app", "Uygulamayı başlatıyor"],
-    lint: LINT,
-    typecheck: TYPES,
-    "type-check": TYPES,
-    check: LINT,
-    format: FORMAT,
-    publish: ["Publishing the package for everyone", "Paketi herkesin kullanımına yayımlıyor"]
-  }
-};
-const DOCKER = {
-  rest: ["Working with a container (a boxed-up app)", "Bir kapsayıcıyla (kutulanmış uygulama) çalışıyor"],
-  sub: {
-    build: ["Packing the app into a container", "Uygulamayı bir kapsayıcıya paketliyor"],
-    run: ["Starting a container (a boxed-up app)", "Bir kapsayıcıyı (kutulanmış uygulama) başlatıyor"],
-    ps: ["Looking at the running containers", "Çalışan kapsayıcılara bakıyor"],
-    logs: ["Reading a container’s log", "Bir kapsayıcının kayıtlarını okuyor"],
-    compose: ["Starting or stopping the app’s containers", "Uygulamanın kapsayıcılarını başlatıyor ya da durduruyor"]
-  }
-};
-const CLAUDE = {
-  rest: ["Running a Claude Code command", "Bir Claude Code komutu çalıştırıyor"],
-  sub: {
-    test: ["Running the mod’s tests", "Modun testlerini çalıştırıyor"],
-    validate: ["Checking that the mod follows the rules", "Modun kurallara uyduğunu denetliyor"],
-    install: ["Installing a mod", "Bir mod kuruyor"],
-    marketplace: ["Looking at where mods are installed from", "Modların kurulduğu kaynağa bakıyor"]
-  }
-};
-const FLUTTER = {
-  rest: ["Running a Flutter command", "Bir Flutter komutu çalıştırıyor"],
-  sub: {
-    run: ["Starting the app on a phone or simulator", "Uygulamayı telefonda ya da simülatörde başlatıyor"],
-    build: BUILD,
-    test: TESTS,
-    analyze: LINT,
-    format: FORMAT,
-    pub: INSTALL,
-    clean: ["Clearing the old build files", "Eski derleme dosyalarını temizliyor"]
-  }
-};
-const TOOLCHAIN = { rest: BUILD, sub: { test: TESTS, run: SCRIPT, install: INSTALL, fmt: FORMAT, clippy: LINT, vet: LINT } };
-const FAMILIES = {
-  git: GIT,
-  gh: GH,
-  npm: PACKAGE,
-  pnpm: PACKAGE,
-  yarn: PACKAGE,
-  bun: PACKAGE,
-  docker: DOCKER,
-  "docker-compose": DOCKER,
-  claude: CLAUDE,
-  flutter: FLUTTER,
-  dart: FLUTTER,
-  cargo: TOOLCHAIN,
-  go: TOOLCHAIN
-};
-const SHELL = {
-  newBranch: ["Starting a new line of work (branch)[: {x}]", "Yeni bir çalışma dalı (branch) açıyor[: {x}]"],
-  hardReset: ["Throwing away the changes not saved yet", "Henüz kaydedilmemiş değişiklikleri siliyor"],
-  discard: ["Putting files back as they were (unsaved edits are lost)", "Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)"],
-  dropStash: ["Throwing away the changes that were set aside", "Kenara konmuş değişiklikleri siliyor"],
-  deleteBranch: ["Deleting a line of work (branch)[: {x}]", "Bir çalışma dalını (branch) siliyor[: {x}]"],
-  forcePush: ["Overwriting the shared copy with its own versions", "Ortak kopyanın üzerine kendi kayıtlarını yazıyor"],
-  prCreate: ["Opening a change request (PR) on GitHub", "GitHub’da bir değişiklik isteği (PR) açıyor"],
-  prMerge: ["Merging a change request (PR) into the main code", "Bir değişiklik isteğini (PR) ana koda birleştiriyor"],
-  deleteFolder: ["Deleting a folder and everything in it[: {x}]", "Bir klasörü içindekilerle birlikte siliyor[: {x}]"],
-  findDelete: ["Finding files and deleting them", "Dosyaları bulup siliyor"],
-  editInPlace: ["Changing a file by a rule[: {x}]", "Bir dosyayı kurala göre değiştiriyor[: {x}]"],
-  writeFile: ["Writing into a file[: {x}]", "Bir dosyaya yazıyor[: {x}]"],
-  inlineScript: ["Running a short script it just wrote", "O an yazdığı kısa bir betiği çalıştırıyor"],
-  ownScript: ["Running the project’s own script[: {x}]", "Projenin kendi betiğini çalıştırıyor[: {x}]"],
-  fetchedTool: ["Running the “{x}” tool", "“{x}” aracını çalıştırıyor"],
-  unknown: ["Running the “{x}” command", "“{x}” komutunu çalıştırıyor"],
-  any: ["Running a terminal command", "Bir terminal komutu çalıştırıyor"],
-  then: [", then ", ", sonra "],
-  more: [" (+{x} more)", " (+{x} adım daha)"]
-};
-
-const STEPS_SHOWN$1 = 2;
-const NAME_MAX$2 = 40;
-const WRAPPERS = new Set(["sudo", "time", "command", "exec", "nohup", "env", "then", "do", "else", "if", "while", "until", "!"]);
-const SILENT = new Set(["cd", "export", "set", "unset", "source", ".", "for", "done", "fi", "true", "false", ":", "[", "[[", "test", "local", "shift", "wait"]);
-const FILTERS = new Set(["grep", "rg", "sed", "awk", "head", "tail", "sort", "uniq", "wc", "cut", "tr", "tee", "xargs", "jq", "column", "less", "cat"]);
-const FETCHERS = new Set(["npx", "bunx", "uvx", "pipx"]);
-const PASS_ON = new Set(["run", "run-script", "exec", "x", "dlx", "-m", "plugin"]);
-const INLINE = new Set(["-c", "-e", "-"]);
-const PROPER = /^(GitHub|Git\b|Docker|Claude|Flutter|JSON|Python|iOS|Mac)/;
-const base = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
-const clip$1 = (text) => text.length > NAME_MAX$2 ? `${text.slice(0, NAME_MAX$2 - 1)}…` : text;
-const isFlag = (word) => word.startsWith("-");
-const withoutHeredocs = (command) => command.replace(/\\\n/g, " ").replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2(?=\s|$)/g, "<<");
-function isOpenAt(scan, line, i) {
-  const ch = line[i] ?? "";
-  if (scan.quote !== "") {
-    if (ch === scan.quote && line[i - 1] !== "\\")
-      scan.quote = "";
-    return false;
-  }
-  if (ch === '"' || ch === "'" || ch === "`")
-    scan.quote = ch;
-  else if (ch === "(" || ch === "{")
-    scan.depth += 1;
-  else if (ch === ")" || ch === "}")
-    scan.depth = Math.max(0, scan.depth - 1);
-  return scan.quote === "" && scan.depth === 0;
-}
-function stepsOf(command) {
-  const line = withoutHeredocs(command);
-  const scan = { quote: "", depth: 0 };
-  const steps = [[]];
-  let word = "";
-  const close = (isStepEnd) => {
-    steps.at(-1)?.push(word.trim());
-    word = "";
-    if (isStepEnd)
-      steps.push([]);
-  };
-  for (let i = 0;i < line.length; i += 1) {
-    const ch = line[i] ?? "";
-    const two = line.slice(i, i + 2);
-    if (!isOpenAt(scan, line, i))
-      word += ch;
-    else if (two === "&&" || two === "||") {
-      close(true);
-      i += 1;
-    } else if (ch === ";" || ch === `
-`)
-      close(true);
-    else if (ch === "|")
-      close(false);
-    else if (ch === "&" && line[i - 1] !== ">" && line[i + 1] !== ">")
-      close(true);
-    else
-      word += ch;
-  }
-  close(false);
-  return steps.map((pipe) => pipe.filter(Boolean)).filter((pipe) => pipe.length > 0);
-}
-function wordsOf$1(command) {
-  const found = command.match(/(?:\$\([^)]*\)|"(?:\\.|[^"\\])*"|'[^']*'|\S)+/g) ?? [];
-  return found.map((word) => word.replace(/^(['"])([\s\S]*)\1$/, "$2"));
-}
-function splitRedirects(words) {
-  const kept = [];
-  let out = "";
-  for (let i = 0;i < words.length; i += 1) {
-    const word = words[i] ?? "";
-    const match = /^\d?>>?(.*)$/.exec(word);
-    if (match === null || word.includes(">&")) {
-      if (!/^\d?[<>]/.test(word))
-        kept.push(word);
-      continue;
-    }
-    const target = match[1] || words[i += 1] || "";
-    if (target !== "" && !target.startsWith("/dev/") && !target.startsWith("&"))
-      out = target;
-  }
-  return { kept, out };
-}
-function callOf(command) {
-  const { kept, out } = splitRedirects(wordsOf$1(command));
-  const words = [...kept];
-  while (words.length > 0 && (WRAPPERS.has(words[0] ?? "") || /^\w+\+?=/.test(words[0] ?? "")))
-    words.shift();
-  const [first, ...args] = words;
-  return first === undefined || first.startsWith("#") ? null : { name: first, args, out };
-}
-const namedOf$1 = (kind, args) => {
-  const plain = args.filter((arg) => !isFlag(arg) && !/^\d+$/.test(arg));
-  if (kind === "first")
-    return clip$1(base(plain[0] ?? ""));
-  if (kind === "host")
-    return /^[a-z]+:\/\/([^/?#]+)/i.exec(plain.find((arg) => arg.includes("://")) ?? "")?.[1] ?? "";
-  if (kind === "file")
-    return clip$1(base(plain.at(-1) ?? ""));
-  return kind === "arg" ? clip$1(plain[0] ?? "") : "";
-};
-const say = (entry, lang, x = "") => fill(textOf$1(entry, lang), x);
-function familySay(family, args, lang) {
-  const words = args.filter((arg) => !isFlag(arg) || arg === "-m");
-  const at = words.findIndex((word) => !PASS_ON.has(word));
-  const sub = words[at] ?? words[0] ?? "";
-  const entry = family.sub[sub] ?? family.sub[words[0] ?? ""] ?? family.rest;
-  return say(entry, lang, entry === family.rest ? clip$1(sub) : namedOf$1(entry[2], words.slice(at + 1)));
-}
-function specialSay(call, lang) {
-  const { name, args } = call;
-  const has = (...flags) => args.some((arg) => flags.includes(arg));
-  const combined = (letter) => args.some((arg) => /^-[a-zA-Z]+$/.test(arg) && arg.includes(letter));
-  const second = args.filter((arg) => !isFlag(arg))[1] ?? "";
-  if (name === "git" && (args[0] === "checkout" || args[0] === "switch") && has("-b", "-B", "-c"))
-    return say(SHELL.newBranch, lang, clip$1(args.filter((arg) => !isFlag(arg))[1] ?? ""));
-  if (name === "git" && args[0] === "reset" && has("--hard", "--merge", "--keep"))
-    return say(SHELL.hardReset, lang);
-  if (name === "git" && args[0] === "checkout" && (has("--", ".") || has("-f", "--force")))
-    return say(SHELL.discard, lang);
-  if (name === "git" && args[0] === "stash" && (second === "drop" || second === "clear"))
-    return say(SHELL.dropStash, lang);
-  if (name === "git" && args[0] === "branch" && (has("-D", "--delete") || combined("d")))
-    return say(SHELL.deleteBranch, lang, clip$1(args.filter((arg) => !isFlag(arg))[1] ?? ""));
-  if (name === "git" && args[0] === "push" && (has("--force", "--force-with-lease") || combined("f")))
-    return say(SHELL.forcePush, lang);
-  if (name === "gh" && args[0] === "pr" && second === "create")
-    return say(SHELL.prCreate, lang);
-  if (name === "gh" && args[0] === "pr" && second === "merge")
-    return say(SHELL.prMerge, lang);
-  if (name === "rm" && (combined("r") || combined("R") || has("--recursive")))
-    return say(SHELL.deleteFolder, lang, namedOf$1("file", args));
-  if (name === "find" && has("-delete"))
-    return say(SHELL.findDelete, lang);
-  if (name === "sed" && (has("-i", "--in-place") || args.some((arg) => arg.startsWith("-i"))))
-    return say(SHELL.editInPlace, lang, namedOf$1("file", args));
-  if (call.out !== "" && (name === "echo" || name === "printf" || name === "cat"))
-    return say(SHELL.writeFile, lang, clip$1(base(call.out)));
-  return null;
-}
-function scriptSay(call, lang) {
-  const first = call.args[0] ?? "";
-  const isRunner = COMMANDS[call.name] === SCRIPT;
-  if (isRunner && (call.args.length === 0 || INLINE.has(first) || first === "<<"))
-    return say(SHELL.inlineScript, lang);
-  if (isRunner && first === "-m")
-    return callSay({ ...call, name: call.args[1] ?? "", args: call.args.slice(2) }, lang);
-  if (FETCHERS.has(call.name)) {
-    const tool = call.args.find((arg) => !isFlag(arg)) ?? "";
-    const known = callSay({ name: tool, args: call.args.slice(call.args.indexOf(tool) + 1), out: "" }, lang);
-    return known === say(SHELL.unknown, lang, clip$1(base(tool))) ? say(SHELL.fetchedTool, lang, clip$1(tool)) : known;
-  }
-  return null;
-}
-function callSay(call, lang) {
-  const name = base(call.name);
-  if (SILENT.has(name))
-    return null;
-  const special = specialSay({ ...call, name }, lang) ?? scriptSay({ ...call, name }, lang);
-  if (special !== null)
-    return special;
-  const family = FAMILIES[name];
-  if (family !== undefined)
-    return familySay(family, call.args, lang);
-  const entry = COMMANDS[name];
-  if (entry !== undefined)
-    return say(entry, lang, entry === SERVICE ? name : namedOf$1(entry[2], call.args));
-  if (call.name.includes("/"))
-    return say(SHELL.ownScript, lang, clip$1([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
-  return say(SHELL.unknown, lang, clip$1(name));
-}
-function leadOf(pipe) {
-  const calls = pipe.map(callOf).filter((call) => call !== null);
-  return calls.find((call) => !FILTERS.has(base(call.name)) && !SILENT.has(base(call.name))) ?? calls[0] ?? null;
-}
-const WAITS = new Set(["sleep"]);
-const MARKERS = new Set(["echo", "printf"]);
-const isWait = (call) => WAITS.has(base(call.name)) || MARKERS.has(base(call.name)) && call.out === "";
-function leadsOf(command) {
-  const leads = stepsOf(command).map((pipe) => leadOf(pipe)).filter((call) => call !== null);
-  const hasWork = leads.some((call) => !isWait(call) && !SILENT.has(base(call.name)));
-  return hasWork ? leads.filter((call) => !isWait(call)) : leads;
-}
-const lowerFirst = (text, lang) => PROPER.test(text) ? text : text.charAt(0).toLocaleLowerCase(lang) + text.slice(1);
-function plainShell(command, lang) {
-  const steps = stepsOf(command);
-  const said = leadsOf(command).map((call) => callSay(call, lang) ?? "");
-  const unique = said.filter((text, i) => text !== "" && said.indexOf(text) === i);
-  if (unique.length === 0)
-    return say(steps.some((pipe) => pipe.some((c) => /^cd\b/.test(c))) ? COMMANDS.cd : SHELL.any, lang);
-  const shown = unique.slice(0, STEPS_SHOWN$1).map((text, i) => i === 0 ? text : lowerFirst(text, lang));
-  const more = unique.length - shown.length;
-  return shown.join(textOf$1(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
-}
-
-const KIND_ICON = {
-  read: "eye",
-  search: "search",
-  edit: "pencil",
-  run: "terminal",
-  test: "shield",
-  save: "bookmark",
-  github: "branch",
-  install: "cube",
-  delete: "trash",
-  web: "globe",
-  agent: "sparkle",
-  wait: "clock",
-  ask: "bell",
-  plan: "list",
-  service: "plug"
-};
-const WORDS$2 = {
-  read: ["look", "inceleme"],
-  search: ["search", "arama"],
-  edit: ["change", "değişiklik"],
-  run: ["command", "komut"],
-  test: ["check", "kontrol"],
-  save: ["saved version", "sürüm kaydı"],
-  github: ["GitHub", "GitHub"],
-  install: ["install", "kurulum"],
-  delete: ["delete", "silme"],
-  web: ["internet", "internet"],
-  agent: ["helper agent", "yardımcı ajan"],
-  wait: ["wait", "bekleme"],
-  ask: ["question", "soru"],
-  plan: ["plan", "plan"],
-  service: ["connected service", "bağlı servis"]
-};
-const kindWord = (kind, lang) => WORDS$2[kind][lang === "tr" ? 1 : 0];
-const TOOL_KIND = {
-  Read: "read",
-  NotebookRead: "read",
-  Skill: "read",
-  BashOutput: "read",
-  TaskOutput: "read",
-  Monitor: "read",
-  Glob: "search",
-  Grep: "search",
-  LS: "search",
-  ToolSearch: "search",
-  Write: "edit",
-  Edit: "edit",
-  MultiEdit: "edit",
-  NotebookEdit: "edit",
-  WebSearch: "web",
-  WebFetch: "web",
-  Artifact: "web",
-  Agent: "agent",
-  Task: "agent",
-  SendMessage: "agent",
-  SubagentHandback: "agent",
-  TodoWrite: "plan",
-  TaskCreate: "plan",
-  TaskUpdate: "plan",
-  TaskList: "plan",
-  TaskGet: "plan",
-  EnterPlanMode: "plan",
-  ExitPlanMode: "plan",
-  AskUserQuestion: "ask",
-  ScheduleWakeup: "wait",
-  CronCreate: "wait"
-};
-const LOOKS = new Set(["cat", "head", "tail", "less", "ls", "wc", "stat", "file", "tree", "du", "which", "pwd", "echo", "diff"]);
-const SEARCHES = new Set(["grep", "rg", "find", "fd", "ag"]);
-const GIT_LOOKS = new Set(["status", "log", "diff", "show", "branch", "ls-files", "remote", "blame", "worktree", "rev-parse", "fetch"]);
-const INSTALLERS = new Set(["npm", "pnpm", "yarn", "bun", "pip", "pip3", "brew", "cargo", "gem", "apt", "apt-get", "flutter", "dart"]);
-const INSTALL_VERBS = new Set(["install", "add", "i", "ci", "get", "upgrade"]);
-const CHECK_WORD = /^(tests?|check|validate|lint|tsc|jest|vitest|pytest|typecheck|analyze)$/;
-const WEIGHT = ["wait", "read", "search", "run", "web", "test", "install", "github", "save", "delete"];
-const last = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
-function commandKind(call) {
-  const name = last(call.name);
-  const verb = call.args.find((arg) => !arg.startsWith("-")) ?? "";
-  if (name === "sleep")
-    return "wait";
-  if (name === "gh")
-    return "github";
-  if (name === "git")
-    return GIT_LOOKS.has(verb) ? "read" : "save";
-  if (name === "rm" || name === "rmdir" || name === "find" && call.args.includes("-delete"))
-    return "delete";
-  if (name === "curl" || name === "wget")
-    return "web";
-  if ([name, ...call.args].some((word) => CHECK_WORD.test(last(word))))
-    return "test";
-  if (INSTALLERS.has(name) && call.args.some((arg) => INSTALL_VERBS.has(arg)))
-    return "install";
-  if (SEARCHES.has(name))
-    return "search";
-  return LOOKS.has(name) ? "read" : "run";
-}
-function shellKind(command) {
-  const kinds = leadsOf(command).map(commandKind);
-  return kinds.reduce((top, kind) => WEIGHT.indexOf(kind) > WEIGHT.indexOf(top) ? kind : top, kinds[0] ?? "run");
-}
-function serviceKind(tool) {
-  if (/browser|chrome|playwright|web_|exa|fetch/i.test(tool))
-    return "web";
-  return /github/i.test(tool) ? "github" : "service";
-}
-const fieldOf = (input, name) => {
-  const value = typeof input === "object" && input !== null ? input[name] : undefined;
-  return typeof value === "string" ? value.trim() : "";
-};
-function kindOf(tool, input) {
-  if (tool === "Bash" || tool === "PowerShell")
-    return shellKind(fieldOf(input, "command"));
-  if (tool.startsWith("mcp__"))
-    return serviceKind(tool);
-  return TOOL_KIND[tool] ?? "service";
-}
-const PURPOSE_MAX = 96;
-function purposeOf(input) {
-  const text = (fieldOf(input, "description") || fieldOf(input, "action_summary")).split(`
-`)[0]?.trim() ?? "";
-  return text.length > PURPOSE_MAX ? `${text.slice(0, PURPOSE_MAX - 1)}…` : text;
-}
-
-const NAME_MAX$1 = 48;
-const EDIT = [["Changing the file {x}", "{x} dosyasını değiştiriyor"], "file_path", "file"];
-const TASKS = [["Updating its to-do list", "Yapılacaklar listesini güncelliyor"]];
-const HELPER = [["Handing a job to a helper agent[: {x}]", "Bir yardımcı ajana iş veriyor[: {x}]"], "description"];
-const BACKGROUND = [["Checking on a command running in the background", "Arka planda çalışan komutun durumuna bakıyor"]];
-const STOP = [["Stopping a command running in the background", "Arka planda çalışan komutu durduruyor"]];
-const TIMER = [["Setting up work to run later", "Daha sonra çalışacak bir iş ayarlıyor"]];
-const TOOLS = {
-  Read: [["Reading the file {x}", "{x} dosyasını okuyor"], "file_path", "file"],
-  Write: [["Writing the file {x}", "{x} dosyasını yazıyor"], "file_path", "file"],
-  Edit: EDIT,
-  MultiEdit: EDIT,
-  NotebookEdit: [["Changing the notebook {x}", "{x} not defterini değiştiriyor"], "notebook_path", "file"],
-  Glob: [["Looking for files named like “{x}”", "Adı “{x}” kalıbına uyan dosyaları arıyor"], "pattern"],
-  Grep: [["Searching inside files for “{x}”", "Dosyaların içinde “{x}” arıyor"], "pattern"],
-  LS: [["Listing the files in a folder", "Bir klasördeki dosyaları listeliyor"]],
-  WebSearch: [["Searching the web for “{x}”", "İnternette “{x}” arıyor"], "query"],
-  WebFetch: [["Reading a web page[: {x}]", "Bir internet sayfasını okuyor[: {x}]"], "url", "host"],
-  Agent: HELPER,
-  Task: HELPER,
-  SubagentHandback: [["Handing its finished report back to the chat that started it", "Bitirdiği işin raporunu kendisini başlatan sohbete teslim ediyor"]],
-  SendMessage: [["Sending a message to another agent", "Başka bir ajana mesaj gönderiyor"]],
-  TodoWrite: TASKS,
-  TaskCreate: TASKS,
-  TaskUpdate: TASKS,
-  TaskList: TASKS,
-  TaskGet: TASKS,
-  update_plan: TASKS,
-  Skill: [["Loading a ready-made set of instructions[: {x}]", "Hazır bir talimat paketini (skill) yüklüyor[: {x}]"], "skill"],
-  ToolSearch: [["Looking for a tool it needs[: {x}]", "İhtiyaç duyduğu aracı arıyor[: {x}]"], "query", "tools"],
-  AskUserQuestion: [["Asking you a question", "Sana bir soru soruyor"]],
-  EnterPlanMode: [["Starting to write a plan before it acts", "İşe başlamadan önce plan yazmaya geçiyor"]],
-  ExitPlanMode: [["Showing you its plan for approval", "Hazırladığı planı onayına sunuyor"]],
-  BashOutput: BACKGROUND,
-  TaskOutput: BACKGROUND,
-  Monitor: BACKGROUND,
-  KillShell: STOP,
-  TaskStop: STOP,
-  Artifact: [["Publishing a page you can open", "Açabileceğin bir sayfa yayımlıyor"]],
-  ScheduleWakeup: TIMER,
-  CronCreate: TIMER,
-  EnterWorktree: [["Making a separate copy of the project to work in", "Çalışmak için projenin ayrı bir kopyasını açıyor"]]
-};
-const BROWSER = ["Using the browser", "Tarayıcıyı kullanıyor"];
-const SERVERS = [
-  [/browser|chrome|playwright/i, BROWSER],
-  [/computer/i, ["Using the mouse and keyboard on this computer", "Bu bilgisayarda fareyi ve klavyeyi kullanıyor"]],
-  [/github/i, ["Working on GitHub", "GitHub üzerinde çalışıyor"]],
-  [/context7/i, ["Reading a library’s up-to-date manual", "Bir kütüphanenin güncel kılavuzunu okuyor"]],
-  [/\brea\b/i, ["Taking an app apart to see how it works", "Bir uygulamanın içini açıp nasıl çalıştığına bakıyor"]],
-  [/simulator/i, ["Using the iPhone simulator", "iPhone simülatörünü kullanıyor"]],
-  [/terminal/i, ["Looking at your terminal", "Terminaline bakıyor"]],
-  [/ccd_|savvy|modz|skins|transceiver/i, ["Updating what the app shows you", "Uygulamanın sana gösterdiklerini güncelliyor"]]
-];
-const BROWSER_ACTS = [
-  [/navigate|open_url|preview_start/, ["Opening a page in the browser", "Tarayıcıda bir sayfa açıyor"]],
-  [/screenshot/, ["Taking a picture of the page", "Sayfanın görüntüsünü alıyor"]],
-  [/read_page|get_page|page_text|snapshot|find/, ["Reading the page in the browser", "Tarayıcıdaki sayfayı okuyor"]],
-  [/click|press|hover|drag/, ["Clicking on the page", "Sayfada bir yere tıklıyor"]],
-  [/type|fill|form_input|select/, ["Typing into the page", "Sayfaya yazı yazıyor"]],
-  [/console|network|javascript|evaluate/, ["Checking how the page runs", "Sayfanın nasıl çalıştığını denetliyor"]]
-];
-const OTHER = {
-  service: ["Using the connected “{x}” service", "Bağlı “{x}” servisini kullanıyor"],
-  tool: ["Using the “{x}” tool", "“{x}” aracını kullanıyor"],
-  command: ["Running a terminal command", "Bir terminal komutu çalıştırıyor"]
-};
-const fieldsOf$1 = (input) => typeof input === "object" && input !== null ? input : {};
-const clip = (text) => text.length > NAME_MAX$1 ? `${text.slice(0, NAME_MAX$1 - 1)}…` : text;
-const firstLine = (text) => text.split(`
-`)[0]?.trim() ?? "";
-function namedOf(value, as) {
-  const text = typeof value === "string" ? firstLine(value) : "";
-  if (as === "file")
-    return text.split("/").filter(Boolean).at(-1) ?? "";
-  if (as === "host")
-    return /^[a-z]+:\/\/([^/?#]+)/i.exec(text)?.[1] ?? "";
-  if (as === "tools")
-    return clip(text.replace(/^select:/, "").split(",").map((name) => (name.split("__").at(-1) ?? name).replace(/_+/g, " ").trim()).join(", "));
-  return clip(text);
-}
-function serviceSay(tool, lang) {
-  const [, server = "", ...rest] = tool.split("__");
-  const name = rest.join(" ");
-  const known = SERVERS.find(([pattern]) => pattern.test(server))?.[1];
-  if (known === BROWSER)
-    return textOf$1(BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1] ?? BROWSER, lang);
-  if (known !== undefined)
-    return textOf$1(known, lang);
-  const isId = /^[0-9a-f-]{20,}$/i.test(server);
-  return fill(textOf$1(isId ? OTHER.tool : OTHER.service, lang), clip((isId ? name : server).replace(/[_-]+/g, " ")));
-}
-function plainCall(tool, input, lang) {
-  const fields = fieldsOf$1(input);
-  if (tool === "Bash" || tool === "PowerShell") {
-    const command = typeof fields.command === "string" ? fields.command : "";
-    return command.trim() === "" ? textOf$1(OTHER.command, lang) : plainShell(command, lang);
-  }
-  if (tool.startsWith("mcp__"))
-    return serviceSay(tool, lang);
-  const known = TOOLS[tool];
-  if (known === undefined)
-    return fill(textOf$1(OTHER.tool, lang), clip(tool));
-  const [entry, field, as] = known;
-  const named = field === undefined ? "" : namedOf(fields[field], as);
-  const template = textOf$1(entry, lang);
-  return named === "" && /(^|[^[])\{x\}/.test(template.replace(/\[[^\]]*\]/g, "")) ? fill(textOf$1(OTHER.tool, lang), tool) : fill(template, named);
-}
-function partsOf$1(tool, input, lang) {
-  const command = tool === "Bash" || tool === "PowerShell" ? fieldsOf$1(input).command : undefined;
-  const parts = typeof command === "string" ? leadsOf(command).map((call) => ({ kind: commandKind(call), text: callSay(call, lang) ?? "" })) : [];
-  const unique = parts.filter((part, i) => part.text !== "" && parts.findIndex((other) => other.text === part.text) === i);
-  return unique.length > 1 ? unique : [{ kind: kindOf(tool, input), text: plainCall(tool, input, lang) }];
-}
-
 const FILES_MAX = 4;
 const RESULT_MAX = 110;
 const FILE_WORD = /(?:~|\.{1,2})?\/?[\w@.-]+(?:\/[\w@.-]+)*\.(?:tsx?|jsx?|mjs|cjs|json|md|py|sh|html|css|ya?ml|toml|swift|dart|cs|go|rs|txt|svg|png)\b/g;
+const WEB_ADDRESS = /\b[a-z][\w+.-]*:\/\/\S+/gi;
 const LEADING_CD = /^\s*cd\s+("([^"]+)"|'([^']+)'|(\/\S+))/;
-const fieldsOf = (value) => typeof value === "object" && value !== null ? value : {};
+const fieldsOf$1 = (value) => typeof value === "object" && value !== null ? value : {};
 function folderOf(command) {
   const moved = LEADING_CD.exec(command);
   const folder = moved?.[2] ?? moved?.[3] ?? moved?.[4];
   return folder?.startsWith("/") === true ? folder.replace(/[;&]+$/, "").replace(/\/$/, "") : undefined;
 }
 function commandFiles(input) {
-  const command = fieldsOf(input).command;
+  const command = fieldsOf$1(input).command;
   if (typeof command !== "string")
     return [];
   const folder = folderOf(command);
-  const files = (command.match(FILE_WORD) ?? []).flatMap((word) => {
+  const files = (command.replace(WEB_ADDRESS, " ").match(FILE_WORD) ?? []).flatMap((word) => {
     const path = word.startsWith("/") ? word : folder === undefined || word.startsWith("~") ? undefined : `${folder}/${word.replace(/^\.\//, "")}`;
     return path === undefined ? [] : [{ name: path.split("/").at(-1) ?? path, path }];
   });
   return files.filter((file, i) => files.findIndex((other) => other.path === file.path) === i).slice(0, FILES_MAX);
 }
-function textOf(output) {
+function outputText(output) {
   if (typeof output === "string")
     return output;
   if (Array.isArray(output))
-    return output.map(textOf).join(`
+    return output.map(outputText).join(`
 `);
-  const fields = fieldsOf(output);
-  return ["stdout", "stderr", "text", "content", "output", "result"].map((key) => fields[key] === undefined ? "" : textOf(fields[key])).filter(Boolean).join(`
+  const fields = fieldsOf$1(output);
+  return ["stdout", "stderr", "text", "content", "output", "result"].map((key) => fields[key] === undefined ? "" : outputText(fields[key])).filter(Boolean).join(`
 `);
 }
-const WORDS$1 = {
+const WORDS$2 = {
   en: { none: "found nothing", more: (n) => `(+${n} more ${n === 1 ? "line" : "lines"})` },
   tr: { none: "hiçbir şey bulamadı", more: (n) => `(+${n} satır daha)` }
 };
-function resultLine(call, lang) {
+function resultLine(call, lang, opts = {}) {
   const isSearch = call.tool === "Grep" || call.tool === "Glob";
   if (call.tool !== "Bash" && !isSearch || call.output === undefined)
     return "";
-  const words = WORDS$1[lang === "tr" ? "tr" : "en"];
-  const lines = textOf(call.output).split(`
+  const words = WORDS$2[lang === "tr" ? "tr" : "en"];
+  const lines = outputText(call.output).split(`
 `).map((line) => line.trim()).filter((line) => line !== "");
   const first = lines[0];
   if (first === undefined)
     return isSearch ? `→ ${words.none}` : "";
-  const shown = first.length > RESULT_MAX ? `${first.slice(0, RESULT_MAX - 1)}…` : first;
+  const shown = opts.isWhole !== true && first.length > RESULT_MAX ? `${first.slice(0, RESULT_MAX - 1)}…` : first;
   return `→ ${shown}${lines.length > 1 ? ` ${words.more(lines.length - 1)}` : ""}`;
 }
 
-const ROLES = ["read", "edit", "run", "ok", "warn", "danger", "plan"];
-const role = (fg, tint, line) => ({ fg, tint, line });
-const DARK = {
-  sheet: "#191917",
-  card: "#1F1F1C",
-  inset: "#171715",
-  line: "#2E2E2A",
-  lineStrong: "#45443F",
-  track: "#34332F",
-  hi: "#F0EEE8",
-  mid: "#C2BEB4",
-  lo: "#8E8A80",
-  roles: {
-    read: role("#7FB6E8", "#1E2B37", "#2F4A63"),
-    edit: role("#E58A5F", "#38251D", "#6A3E2D"),
-    run: role("#B19CF3", "#29243D", "#4A3F75"),
-    ok: role("#6FC593", "#1B2F25", "#2F5A42"),
-    warn: role("#E9B949", "#332D19", "#66552A"),
-    danger: role("#F2727F", "#3B2023", "#74343C"),
-    plan: role("#E07BC0", "#351F2E", "#6B3A5C")
-  }
+const TONE_BG = { removed: "diffRemovedDimmed", added: "diffAddedDimmed", plain: undefined, quiet: undefined };
+function peekCard(ui, peek) {
+  const { Box, Text } = ui;
+  return h(Box, {
+    display: "none",
+    hover: { display: "flex" },
+    flexDirection: "column",
+    borderStyle: "round",
+    borderDimColor: true,
+    paddingX: 1
+  }, h(Text, {
+    dimColor: true,
+    wrap: "truncate-end"
+  }, peek.head), peek.lines.map((line, i) => h(Text, {
+    key: `l${i}`,
+    backgroundColor: TONE_BG[line.tone],
+    dimColor: line.tone === "quiet",
+    wrap: "truncate-end"
+  }, line.text)));
+}
+
+const ROLES = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
+const DARK_ALPHA = { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, lineStrong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52, tint: 0.16, roleLine: 0.36 };
+const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52, tint: 0.1, roleLine: 0.32 };
+const HEX_RADIX = 16;
+function alphaOf(hex, alpha) {
+  const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX));
+  return `rgba(${channels.join(",")},${alpha})`;
+}
+const ROLE_FG = {
+  read: ["#7FB6E8", "#2464A0"],
+  edit: ["#E58A5F", "#A94A26"],
+  run: ["#B19CF3", "#6243C4"],
+  search: ["#5CC8C2", "#12757A"],
+  ok: ["#6FC593", "#1F6E43"],
+  warn: ["#E9B949", "#8A6000"],
+  danger: ["#F2727F", "#C0263A"],
+  plan: ["#E07BC0", "#A8337F"]
 };
-const LIGHT = {
-  sheet: "#F4F2EC",
-  card: "#FFFFFF",
-  inset: "#F6F4EF",
-  line: "#E4E0D6",
-  lineStrong: "#CFC9BC",
-  track: "#ECE8DF",
-  hi: "#1C1B19",
-  mid: "#4F4B44",
-  lo: "#77726A",
-  roles: {
-    read: role("#2464A0", "#E7F0F9", "#B9D3EC"),
-    edit: role("#A94A26", "#FBEDE6", "#EFC6B4"),
-    run: role("#6243C4", "#F0ECFC", "#CFC3F3"),
-    ok: role("#1F6E43", "#E4F4EA", "#B5DEC4"),
-    warn: role("#8A6000", "#FBF2D9", "#EBD48F"),
-    danger: role("#C0263A", "#FCE8EA", "#F1B9C0"),
-    plan: role("#A8337F", "#FBE9F4", "#EDBFDC")
-  }
-};
-const palette = (isLight) => isLight ? LIGHT : DARK;
+function paletteOf(isLight) {
+  const a = isLight ? LIGHT_ALPHA : DARK_ALPHA;
+  const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
+  const roles = Object.fromEntries(ROLES.map((name) => {
+    const fg = ROLE_FG[name][isLight ? 1 : 0];
+    return [name, { fg, tint: alphaOf(fg, a.tint), line: alphaOf(fg, a.roleLine) }];
+  }));
+  return {
+    sheet: ink(a.sheet),
+    card: ink(a.card),
+    inset: ink(a.inset),
+    line: ink(a.line),
+    lineStrong: ink(a.lineStrong),
+    track: ink(a.track),
+    hi: ink(a.hi),
+    mid: ink(a.mid),
+    lo: ink(a.lo),
+    onRole: isLight ? "#FFFFFF" : "rgba(0,0,0,.84)",
+    roles
+  };
+}
+const DARK = paletteOf(false);
+const LIGHT = paletteOf(true);
+const palette = (isLight) => DARK;
 const OWN_BADGES = {
-  doc: { dark: { fg: "#B8AADA", tint: "#252230" }, light: { fg: "#5A4691", tint: "#F6F4FD" } },
-  misc: { dark: { fg: DARK.lo, tint: DARK.inset }, light: { fg: LIGHT.mid, tint: LIGHT.track } }
-};
-const MOTION = {
-  quickMs: 120,
-  stateMs: 200,
-  travelMs: 320,
-  ease: "cubic-bezier(.2,.8,.2,1)",
-  breatheS: 1.8,
-  shimmerS: 1.4,
-  breatheLow: 0.45
+  doc: { dark: { fg: "#B8AADA", tint: alphaOf("#B8AADA", DARK_ALPHA.tint) }, light: { fg: "#5A4691", tint: alphaOf("#5A4691", LIGHT_ALPHA.tint) } },
+  misc: { dark: { fg: DARK.mid, tint: DARK.track }, light: { fg: LIGHT.mid, tint: LIGHT.track } }
 };
 const kebab = (name) => name.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`);
 function paintVars(isLight) {
-  const p = palette(isLight);
+  const p = palette();
   const vars = {};
   const { roles, ...neutrals } = p;
   for (const [name, hex] of Object.entries(neutrals))
@@ -3907,107 +13692,354 @@ function paintVars(isLight) {
     vars[`${name}-line`] = roles[name].line;
   }
   for (const kind of ["doc", "misc"]) {
-    const own = OWN_BADGES[kind][isLight ? "light" : "dark"];
+    const own = OWN_BADGES[kind]["dark"];
     vars[`file-${kind}`] = own.fg;
     vars[`file-${kind}-tint`] = own.tint;
   }
   return vars;
 }
-const PAINTS = Object.keys(paintVars(false));
-const LOOPS = {
-  breathe: `@keyframes breathe{50%{opacity:${MOTION.breatheLow}}}.breathe{animation:breathe ${MOTION.breatheS}s ease-in-out infinite}`,
-  shimmer: `@keyframes shimmer{0%,100%{opacity:1}50%{opacity:.4}}.shimmer{animation:shimmer ${MOTION.shimmerS}s linear infinite}`
+Object.keys(paintVars());
+
+const NOT_XML = /[\x00-\x08\x0B\x0C\x0E-\x1F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const escapeXml = (text) => text.replace(NOT_XML, "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
+
+const STEP_GLYPHS = {
+  read: { work: "scan", grid: ["oooooX.", "oooooXX", "ooooooo", "oXXXXoo", "ooooooo", "oXXXXXo", "ooooooo"] },
+  edit: { work: "write", grid: [".....XX", "....oXX", "...ooo.", "..ooo..", ".Xoo...", "XX.....", "X.oooo."] },
+  run: { work: "caret", grid: ["XXXXXXX", "ooooooo", "oXooooo", "ooXoooo", "oXoXXXo", "ooooooo"] },
+  search: { work: "sweep", grid: [".XXX...", "XoooX..", "XoooX..", "XoooX..", ".XXXX..", "....XX.", ".....XX"] },
+  web: { work: "spin", grid: ["..XXX..", ".XoXoX.", "XooXooX", "XXXXXXX", "XooXooX", ".XoXoX.", "..XXX.."] },
+  test: { work: "ticks", grid: ["ooooooo", "ooooooX", "oXoooXo", "ooXoXoo", ".ooXoo.", "..ooo..", "...o..."] },
+  save: { work: "breathe", grid: ["XXXXX", "ooooo", "ooooo", "ooooo", "ooooo", "oo.oo", "o...o"] },
+  github: { work: "breathe", grid: ["X....X.", "o....o.", "o....o.", "o...o..", "oooo...", "o......", "X......"] },
+  install: { work: "breathe", grid: ["oooXooo", "oooXooo", "oXoXoXo", "ooXXXoo", "oooXooo", "ooooooo", "XXXXXXX"] },
+  delete: { work: "breathe", grid: ["..XXX..", "XXXXXXX", ".......", ".oXoXo.", ".oXoXo.", ".oXoXo.", ".ooooo."] },
+  agent: { work: "twinkle", grid: ["o..X...", "...X..o", "..XXX..", "XXXXXXX", "..XXX..", "o..X...", "...X..o"] },
+  wait: { work: "breathe", grid: ["..ooo..", ".ooXoo.", "oooXooo", "oooXXXo", "ooooooo", ".ooooo.", "..ooo.."] },
+  ask: { work: "breathe", grid: ["...X...", "..ooo..", ".ooooo.", ".ooooo.", "ooooooo", "XXXXXXX", "...X..."] },
+  plan: { work: "list", grid: ["X.ooooo", ".......", "X.oooo.", ".......", "X.ooooo", ".......", "X.ooo.."] },
+  service: { work: "breathe", grid: [".X.X.", ".X.X.", "XXXXX", "ooooo", ".ooo.", "..X..", "..X.."] }
 };
-const FONT = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', system-ui, sans-serif`;
-const MONO = `ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace`;
+const TICK = ["......X", ".....XX", "X...XX.", "XX.XX..", ".XXX...", "..X...."];
+
+const LOOP_S = {
+  scan: 1.4,
+  write: 1.6,
+  caret: 1,
+  sweep: 1.6,
+  spin: 1.4,
+  ticks: 1.6,
+  list: 1.6,
+  twinkle: 1.6,
+  breathe: 1.8,
+  tick: 1.1
+};
+const TICK_SPAN = 0.3;
+const BREATHE_LOW = 0.45;
+const PCT = 100;
+const EPS = 0.01;
+const pct = (share) => `${Math.round(share * PCT * PCT) / PCT}%`;
+const cls = (name) => ` class="${name}"`;
+function cellsOf(grid) {
+  return grid.flatMap((line, row) => [...line].flatMap((c, col) => c === "X" || c === "o" ? [{ row, col, isTone: c === "o" }] : []));
+}
+function castOf(work, grid) {
+  const all = cellsOf(grid);
+  const lowest = Math.max(...all.filter((cell) => !cell.isTone).map((cell) => cell.row));
+  const tones = all.filter((cell) => cell.isTone);
+  const lastRow = grid.length - 1;
+  if (work === "write")
+    return { isIn: (c) => c.isTone && c.row === lastRow, place: (c) => c.col };
+  if (work === "caret")
+    return { isIn: (c) => !c.isTone && c.row === lowest && c.col >= grid[lowest].indexOf("X", 2), place: () => 0 };
+  if (work === "spin")
+    return { isIn: (c) => c.isTone, place: (c) => c.col };
+  if (work === "ticks" || work === "tick")
+    return { isIn: (c) => !c.isTone, place: (c) => c.col };
+  if (work === "list")
+    return { isIn: (c) => c.isTone, place: (c) => c.row };
+  if (work === "twinkle")
+    return { isIn: (c) => c.isTone, place: (c) => tones.findIndex((t) => t.row === c.row && t.col === c.col) };
+  return null;
+}
+function ranks(work, grid) {
+  const cast = castOf(work, grid);
+  if (cast === null)
+    return null;
+  const order = [...new Set(cellsOf(grid).filter(cast.isIn).map(cast.place))].sort((a, b) => a - b);
+  return { cast, order };
+}
+const SCAN_BAR = '<rect x="1" y="1" width="14" height="2" class="k w-scan" fill-opacity=".5"/>';
+function workOf(work, grid) {
+  if (work === "scan")
+    return { overlay: SCAN_BAR };
+  if (work === "sweep")
+    return { cellAttrs: () => cls("w-sw") };
+  if (work === "breathe")
+    return { cellAttrs: () => cls("w-br") };
+  const ranked = ranks(work, grid);
+  if (ranked === null)
+    return {};
+  const { cast, order } = ranked;
+  const named = (at) => cast.isIn(at) ? cls(`w-${work}${order.indexOf(cast.place(at))}`) : "";
+  if (work === "spin" || work === "list" || work === "twinkle")
+    return { lit: (at) => named({ ...at, isTone: true }) };
+  return { cellAttrs: (at) => cast.isIn(at) ? cls(`w-${work}${order.indexOf(cast.place(at))}`) : "" };
+}
+function revealRule(name, at, seconds, isLoop) {
+  return `.${name}{animation:${name} ${seconds}s linear ${isLoop ? "infinite" : "both"}}@keyframes ${name}{0%,${pct(at)}{opacity:0}${pct(at + EPS / PCT)},100%{opacity:1}}`;
+}
+function litRule(name, from, to, seconds) {
+  const head = from === 0 ? "" : `0%,${pct(from)}{opacity:0}`;
+  const lit = `${from === 0 ? "0%" : pct(from + EPS / PCT)},${pct(to)}{opacity:1}`;
+  return `.${name}{opacity:0;animation:${name} ${seconds}s linear infinite}@keyframes ${name}{${head}${lit}${pct(to + EPS / PCT)},100%{opacity:0}}`;
+}
+const FIXED = {
+  scan: (s) => `.w-scan{animation:w-scan ${s}s steps(6,end) infinite}@keyframes w-scan{from{transform:translateY(0)}to{transform:translateY(12px)}}`,
+  sweep: (s) => `.w-sw{animation:w-sw ${s}s steps(1,end) infinite}@keyframes w-sw{0%{transform:translate(-1px,0)}25%{transform:translate(0,-1px)}50%{transform:translate(1px,0)}75%{transform:translate(0,1px)}}`,
+  breathe: (s) => `.w-br{animation:w-br ${s}s ease-in-out infinite}@keyframes w-br{50%{opacity:${BREATHE_LOW}}}`,
+  caret: (s) => `.w-caret0{animation:w-caret0 ${s}s steps(1,end) infinite}@keyframes w-caret0{50%{opacity:0}}`
+};
+function workCss(work, grid) {
+  const seconds = LOOP_S[work];
+  const fixed = FIXED[work];
+  if (fixed !== undefined)
+    return fixed(seconds);
+  const ranked = ranks(work, grid);
+  if (ranked === null)
+    return "";
+  const n = ranked.order.length;
+  const isLit = work === "spin" || work === "list" || work === "twinkle";
+  return ranked.order.map((_, i) => {
+    const name = `w-${work}${i}`;
+    if (isLit)
+      return litRule(name, i / n, (i + 1) / n, seconds);
+    const span = work === "tick" ? TICK_SPAN : 1;
+    return revealRule(name, (i + 1) / (n + 1) * span, seconds, work !== "tick");
+  }).join("");
+}
+
+const ICON = 16;
+const TIDE = ["#7FB6E8", "#2464A0"];
+const KILN = ["#E58A5F", "#A94A26"];
+const IRIS = ["#B19CF3", "#6243C4"];
+const LAGOON = ["#5CC8C2", "#12757A"];
+const MOSS = ["#6FC593", "#1F6E43"];
+const ORCHID = ["#E07BC0", "#A8337F"];
+const AMBER = ["#E9B949", "#8A6000"];
+const FLARE = ["#F2727F", "#C0263A"];
+const QUIET = ["rgba(255,255,255,.52)", "rgba(0,0,0,.52)"];
+const KIND_HUE = {
+  read: TIDE,
+  edit: KILN,
+  run: IRIS,
+  search: LAGOON,
+  web: LAGOON,
+  service: LAGOON,
+  test: MOSS,
+  save: MOSS,
+  agent: ORCHID,
+  plan: ORCHID,
+  wait: AMBER,
+  ask: AMBER,
+  delete: FLARE,
+  github: IRIS,
+  install: IRIS
+};
+function hueOf(kind, state) {
+  if (state === "failed")
+    return FLARE;
+  if (state === "stopped")
+    return QUIET;
+  return KIND_HUE[kind];
+}
+const TONE = 0.45;
+const CELLS$1 = { cell: 2, pitch: 2 };
 const REDUCED = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
-const varBlock = (vars, names) => `svg{${names.map((name) => `--${name}:${vars[name]}`).join(";")}}`;
-function svgStyle(body) {
-  const used = body === undefined ? PAINTS : PAINTS.filter((name) => new RegExp(`[fs]-${name}\\b(?!-)`).test(body));
-  const rules = used.map((name) => `.f-${name}{fill:var(--${name})}.s-${name}{stroke:var(--${name})}`).join("");
-  const loops = Object.keys(LOOPS).filter((name) => body === undefined || body.includes(name)).map((name) => LOOPS[name]).join("");
+function styleOf(hue, extra) {
+  const vars = (h, at) => `--c:${h[at]};--ok:${MOSS[at]}`;
   return [
-    varBlock(paintVars(false), used),
-    `@media (prefers-color-scheme: light){${varBlock(paintVars(true), used)}}`,
-    `text{font-family:${FONT}}.mono{font-family:${MONO};font-variant-numeric:tabular-nums}`,
-    rules,
-    loops,
+    ":root{color-scheme:light dark}",
+    `svg{${vars(hue, 0)}}@media (prefers-color-scheme: light){svg{${vars(hue, 1)}}}`,
+    `.k{fill:var(--c)}.t{fill:var(--c);fill-opacity:${TONE}}.ok{fill:var(--ok)}`,
+    extra,
     REDUCED
   ].join("");
 }
-
-const CAP_EM = 0.7;
-const DECIMALS = 100;
-const num = (value) => String(Math.round(value * DECIMALS) / DECIMALS);
-const escapeXml = (text) => text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
-const sans = (size, weight) => (text) => textWidth(text, size, weight);
-const baseline = (top, height, size) => Math.round(top + height / 2 + size * CAP_EM / 2);
-const SCHEME = ":root{color-scheme:light dark}";
-function toPic(part) {
-  const { width, height } = part;
-  const source = [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"`,
-    ` role="img" aria-label="${escapeXml(part.alt)}"><style>${SCHEME}${svgStyle(part.body)}</style>${part.body}</svg>`
+function svgOf(body, css, alt) {
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${ICON}" height="${ICON}" viewBox="0 0 ${ICON} ${ICON}"`,
+    ` role="img" aria-label="${escapeXml(alt)}"><style>${css}</style>${body}</svg>`
   ].join("");
-  return { source, width, height, alt: part.alt };
 }
-function textEl(t) {
-  const classes = [`f-${t.paint}`, t.isMono ? "mono" : "", t.className ?? ""].filter(Boolean).join(" ");
-  const attrs = [
-    `x="${num(t.x)}" y="${num(t.y)}" class="${classes}" font-size="${t.size}"`,
-    t.weight === undefined ? "" : ` font-weight="${t.weight}"`,
-    t.anchor === undefined || t.anchor === "start" ? "" : ` text-anchor="${t.anchor}"`,
-    t.tracking === undefined ? "" : ` letter-spacing="${num(t.tracking)}"`
-  ].join("");
-  return `<text ${attrs}>${escapeXml(t.text)}</text>`;
+const glyphBody = (kind, work) => {
+  const grid = STEP_GLYPHS[kind].grid;
+  const moving = work === undefined ? undefined : workOf(work, grid);
+  const picture = pixelGrid(grid, { x: 0, y: 0, box: ICON, ...CELLS$1, className: "k", toneClass: "t", cellAttrs: moving?.cellAttrs });
+  const lit = moving?.lit === undefined ? "" : pixelGrid(grid.map((line) => line.replace(/X/g, ".").replace(/o/g, "X")), { x: 0, y: 0, box: ICON, ...CELLS$1, className: "k", cellAttrs: moving.lit });
+  return picture + lit + (moving?.overlay ?? "");
+};
+const TICK_CSS = [
+  ".w-back{animation:w-back 1.1s cubic-bezier(.2,.8,.2,1) both}@keyframes w-back{15%,70%{opacity:.18}}",
+  ".w-tick{opacity:0;animation:w-tick 1.1s linear both}@keyframes w-tick{0%,75%{opacity:1}100%{opacity:0}}"
+].join("");
+function finishedBody(kind) {
+  const tick = workOf("tick", TICK);
+  const mark = pixelGrid(TICK, { x: 0, y: 0, box: ICON, ...CELLS$1, className: "ok", cellAttrs: tick.cellAttrs });
+  return { body: `<g class="w-back">${glyphBody(kind)}</g><g class="w-tick">${mark}</g>`, css: TICK_CSS + workCss("tick", TICK) };
 }
-const rectEl = (r, extra = "") => `<rect x="${num(r.x)}" y="${num(r.y)}" width="${num(Math.max(0, r.width))}" height="${num(r.height)}"${r.radius ? ` rx="${num(r.radius)}"` : ""} class="f-${r.paint}${r.className ? ` ${r.className}` : ""}"${extra}/>`;
+const ENTER_CSS = ".w-in{animation:w-in .2s cubic-bezier(.2,.8,.2,1) both}@keyframes w-in{from{opacity:0;transform:translateY(4px)}}";
+function liveBody(kind) {
+  const { work, grid } = STEP_GLYPHS[kind];
+  return { body: `<g class="w-in">${glyphBody(kind, work)}</g>`, css: ENTER_CSS + workCss(work, grid) };
+}
+function kindPic(kind, state, phase = "still") {
+  const alt = kindWord(kind, lang$1());
+  const moving = phase === "live" && state === "live" ? liveBody(kind) : phase === "finished" && state === "done" ? finishedBody(kind) : undefined;
+  const body = moving?.body ?? glyphBody(kind);
+  const source = svgOf(body, styleOf(hueOf(kind, state), moving?.css ?? ""), alt);
+  const pic = { source, width: ICON, height: ICON, alt };
+  return phase === "live" && state === "live" ? { ...pic, isInteractive: true } : pic;
+}
 
-const ICON = 16;
-const HEIGHT = 20;
-const JOIN = 10;
-const GAP = 6;
-const LABEL = { size: 11.5, weight: 500 };
-const COUNT = { size: 11, weight: 600 };
-const LABEL_GAP = 4;
-const STOPS_SHOWN = 6;
-const PAINT = { done: "mid", live: "edit", failed: "danger", stopped: "lo" };
-const CELLS = { cell: 1.8, pitch: 2.2 };
-const glyphAt = (kind, state, x, y) => pixelGlyph(KIND_ICON[kind], { x, y, box: ICON, ...CELLS, className: `f-${PAINT[state]}` });
-function kindPic(kind, state) {
-  const body = glyphAt(kind, state, 0, 0);
-  return toPic({ body, width: ICON, height: ICON, alt: kindWord(kind, lang()) });
+const ROWS = 12;
+const CELLS = 76;
+const BODY = ROWS - 1;
+const WORDS$1 = {
+  en: {
+    changed: (n) => `${n} ${n === 1 ? "line" : "lines"} changed`,
+    created: (n) => `new file · ${n} ${n === 1 ? "line" : "lines"}`,
+    range: (from, to) => from === to ? `line ${from}` : `lines ${from}–${to}`,
+    from: (from) => `from line ${from}`,
+    more: (n) => `… +${n} more ${n === 1 ? "line" : "lines"}`,
+    secret: "may hold a secret, no preview",
+    printed: "output",
+    failed: "failed",
+    read: (n) => `${n} ${n === 1 ? "line" : "lines"} read`,
+    found: (n) => `${n} ${n === 1 ? "result" : "results"}`
+  },
+  tr: {
+    changed: (n) => `${n} satır değişti`,
+    created: (n) => `yeni dosya · ${n} satır`,
+    range: (from, to) => from === to ? `satır ${from}` : `satır ${from}–${to}`,
+    from: (from) => `satır ${from} ve sonrası`,
+    more: (n) => `… +${n} satır daha`,
+    secret: "gizli olabilir, önizleme yok",
+    printed: "çıktı",
+    failed: "hata verdi",
+    read: (n) => `${n} satır okundu`,
+    found: (n) => `${n} sonuç`
+  }
+};
+const SECRET_PATH = /(^|\/)\.env(\.|$)|\.(pem|key|p12|pfx)$|(^|\/)id_(rsa|dsa|ecdsa|ed25519)|credentials|secrets?\.(json|ya?ml|toml)$|\.netrc$/i;
+const SECRET_ENV = /\b[A-Z0-9_]*(KEY|TOKEN|SECRET|PASSWORD|PASSWD)[A-Z0-9_]*\s*=/;
+const SECRET_QUOTED = /\b\w*(api_?key|access_?token|auth_?token|secret|password|passwd)\w*\s*[=:]\s*['"`][^'"`\s]{6,}/i;
+const SECRET_SHAPE = /authorization:|bearer\s+\S|--(token|password|api-key|secret)\b|-----BEGIN [A-Z ]*PRIVATE KEY|\b(sk|ghp|gho|xox[bp])[-_][\w-]{8,}/i;
+const isSecret = (texts) => texts.some((text) => SECRET_PATH.test(text) || SECRET_ENV.test(text) || SECRET_QUOTED.test(text) || SECRET_SHAPE.test(text));
+const fieldsOf = (value) => typeof value === "object" && value !== null ? value : {};
+const textOf = (value) => typeof value === "string" ? value : "";
+const linesOf = (text) => text === "" ? [] : text.replace(/\r/g, "").replace(/\t/g, "  ").split(`
+`);
+const cut = (text, width = CELLS) => [...text].length > width ? `${[...text].slice(0, width - 1).join("")}…` : text;
+function headOf(path, fact) {
+  const room = CELLS - [...` · ${fact}`].length;
+  const short = [...path].length > room ? `…${[...path].slice(-(room - 1)).join("")}` : path;
+  return `${short} · ${fact}`;
 }
-function stopAt(stop, x) {
-  const icon = glyphAt(stop.kind, stop.state, x, (HEIGHT - ICON) / 2);
-  const word = kindWord(stop.kind, lang());
-  const wordX = x + ICON + LABEL_GAP;
-  const label = textEl({ x: wordX, y: baseline(0, HEIGHT, LABEL.size), text: word, paint: "mid", ...LABEL });
-  const end = wordX + sans(LABEL.size, LABEL.weight)(word);
-  if (stop.count < 2)
-    return { body: icon + label, x: end };
-  const times = `×${stop.count}`;
-  const count = textEl({ x: end + LABEL_GAP, y: baseline(0, HEIGHT, COUNT.size), text: times, paint: "lo", ...COUNT });
-  return { body: icon + label + count, x: end + LABEL_GAP + sans(COUNT.size, COUNT.weight)(times) };
+function changedPart(before, after) {
+  let start = 0;
+  while (start < before.length && start < after.length && before[start] === after[start])
+    start++;
+  let end = 0;
+  while (end < before.length - start && end < after.length - start && before[before.length - 1 - end] === after[after.length - 1 - end])
+    end++;
+  return { removed: before.slice(start, before.length - end), added: after.slice(start, after.length - end) };
 }
-const joinAt = (x) => ({
-  body: rectEl({ x: x + GAP, y: HEIGHT / 2 - 0.5, width: JOIN, height: 1, paint: "line-strong" }),
-  x: x + GAP + JOIN + GAP
-});
-const altOf = (flow) => flow.map((stop) => stop.count > 1 ? `${kindWord(stop.kind, lang())} ×${stop.count}` : kindWord(stop.kind, lang())).join(" → ");
-function flowPic(flow) {
-  if (flow.length < 2)
+function diffBody(removed, added, lang) {
+  const room = removed.length + added.length > BODY ? BODY - 1 : BODY;
+  const half = Math.ceil(room / 2);
+  const shownRemoved = Math.min(removed.length, Math.max(half, room - added.length));
+  const shownAdded = Math.min(added.length, room - shownRemoved);
+  const hidden = removed.length + added.length - shownRemoved - shownAdded;
+  const lines = [
+    ...removed.slice(0, shownRemoved).map((line) => ({ text: cut(`- ${line}`), tone: "removed" })),
+    ...added.slice(0, shownAdded).map((line) => ({ text: cut(`+ ${line}`), tone: "added" }))
+  ];
+  return hidden > 0 ? [...lines, { text: WORDS$1[lang].more(hidden), tone: "plain" }] : lines;
+}
+function editPeek(path, edits, lang) {
+  const parts = edits.map((edit) => changedPart(linesOf(textOf(edit.old_string)), linesOf(textOf(edit.new_string))));
+  const removed = parts.flatMap((part) => part.removed);
+  const added = parts.flatMap((part) => part.added);
+  const changed = parts.reduce((sum, part) => sum + Math.max(part.removed.length, part.added.length), 0);
+  return { head: headOf(path, WORDS$1[lang].changed(changed)), lines: diffBody(removed, added, lang) };
+}
+function plainBody(lines, lang, opts) {
+  const max = opts.rows ?? BODY;
+  const rows = opts.isWrapped ? lines.flatMap((line) => line === "" ? [""] : line.match(new RegExp(`.{1,${CELLS}}`, "gu")) ?? [line]) : lines.map((line) => cut(line));
+  const room = rows.length > max ? max - 1 : max;
+  const shown = rows.slice(0, room).map((text) => ({ text, tone: "plain" }));
+  return rows.length > room ? [...shown, { text: WORDS$1[lang].more(rows.length - room), tone: "plain" }] : shown;
+}
+const NUMBERED = /^\s*\d+(→| {2})/;
+const readLines = (output) => {
+  const file = fieldsOf(fieldsOf(output).file);
+  return typeof file.content === "string" ? linesOf(file.content) : linesOf(outputText(output)).map((line) => line.replace(NUMBERED, ""));
+};
+function readPeek(path, fields, output, lang) {
+  const offset = typeof fields.offset === "number" ? fields.offset : undefined;
+  const limit = typeof fields.limit === "number" ? fields.limit : undefined;
+  const lines = output === undefined ? [] : readLines(output);
+  if (offset === undefined && limit === undefined && lines.length === 0)
     return null;
-  const shown = flow.slice(0, STOPS_SHOWN);
-  const drawn = shown.reduce((sofar, stop, i) => {
-    const from = i === 0 ? sofar : joinAt(sofar.x);
-    const at = stopAt(stop, from.x);
-    return { body: sofar.body + (i === 0 ? "" : from.body) + at.body, x: at.x };
-  }, { body: "", x: 0 });
-  const rest = flow.length - shown.length;
-  const more = rest > 0 ? textEl({ x: drawn.x + GAP * 2, y: baseline(0, HEIGHT, COUNT.size), text: `+${rest}`, paint: "lo", ...COUNT }) : "";
-  const width = Math.ceil(drawn.x + (rest > 0 ? GAP * 2 + sans(COUNT.size, COUNT.weight)(`+${rest}`) : 0));
-  return toPic({ body: drawn.body + more, width, height: HEIGHT, alt: altOf(flow) });
+  const from = offset ?? 1;
+  const range = limit === undefined ? offset === undefined ? WORDS$1[lang].read(lines.length) : WORDS$1[lang].from(from) : WORDS$1[lang].range(from, from + limit - 1);
+  return { head: headOf(path, range), lines: plainBody(lines, lang, { isWrapped: false }) };
+}
+const COMMAND_ROWS = 4;
+function bashPeek(fields, call, lang) {
+  const description = textOf(fields.description).trim();
+  const command = plainBody(linesOf(textOf(fields.command)), lang, { isWrapped: true, rows: COMMAND_ROWS });
+  const printed = call.output === undefined ? [] : linesOf(outputText(call.output).trimEnd());
+  if (printed.length === 0)
+    return { head: cut(description), lines: command };
+  const label = { text: call.isErrored === true ? WORDS$1[lang].failed : WORDS$1[lang].printed, tone: "quiet" };
+  const body = plainBody(printed, lang, { isWrapped: false, rows: BODY - command.length - 1 });
+  return { head: cut(description), lines: [...command, label, ...body] };
+}
+function searchPeek(fields, output, lang) {
+  const found = output === undefined ? [] : linesOf(outputText(output).trim()).filter((line) => line !== "");
+  const pattern = textOf(fields.pattern);
+  if (found.length === 0 || pattern === "")
+    return null;
+  return { head: cut(`${pattern} · ${WORDS$1[lang].found(found.length)}`), lines: plainBody(found, lang, { isWrapped: false }) };
+}
+const shownOf = (fields) => ["file_path", "notebook_path", "old_string", "new_string", "content", "command", "description"].map((key) => textOf(fields[key])).concat((Array.isArray(fields.edits) ? fields.edits : []).flatMap((edit) => [textOf(fieldsOf(edit).old_string), textOf(fieldsOf(edit).new_string)]));
+function peekOf(call, lang) {
+  const fields = fieldsOf(call.input);
+  textOf(fields.file_path);
+  const peek = cardOf$1(call, fields, lang);
+  if (peek === null)
+    return null;
+  const shown = [...shownOf(fields), ...peek.lines.map((line) => line.text)];
+  return isSecret(shown) ? { head: WORDS$1[lang].secret, lines: [] } : peek;
+}
+function cardOf$1(call, fields, lang) {
+  const { tool } = call;
+  const path = textOf(fields.file_path);
+  if (tool === "Edit" && path !== "")
+    return editPeek(path, [fields], lang);
+  if (tool === "MultiEdit" && path !== "" && Array.isArray(fields.edits))
+    return editPeek(path, fields.edits.map(fieldsOf), lang);
+  if (tool === "Write" && path !== "") {
+    const lines = linesOf(textOf(fields.content));
+    return { head: headOf(path, WORDS$1[lang].created(lines.length)), lines: plainBody(lines, lang, { isWrapped: false }) };
+  }
+  if (tool === "Bash" && textOf(fields.command) !== "")
+    return bashPeek(fields, call, lang);
+  if (tool === "Grep" || tool === "Glob")
+    return searchPeek(fields, call.output, lang);
+  return tool === "Read" && path !== "" ? readPeek(path, fields, call.output, lang) : null;
 }
 
 const HOUSEKEEPING = /^mcp__(ccd_|savvy-progress__)/;
@@ -4032,7 +14064,7 @@ function stateOf(call) {
 }
 const worst = (states) => states.reduce((top, state) => RANK.indexOf(state) > RANK.indexOf(top) ? state : top, "done");
 const unique = (list) => list.filter((item, i) => list.indexOf(item) === i);
-function nameOf(input) {
+function nameOf(input, isWhole) {
   const fields = typeof input === "object" && input !== null ? input : {};
   const field = NAMED_BY.find((key) => typeof fields[key] === "string" && fields[key] !== "");
   if (field === undefined)
@@ -4041,7 +14073,7 @@ function nameOf(input) {
   if (field === "url")
     return value.replace(/^\w+:\/\//, "").split("/")[0] ?? value;
   const name = field === "pattern" || field === "query" ? `“${value}”` : value.split("/").filter(Boolean).at(-1) ?? value;
-  return name.length > NAME_MAX ? `${name.slice(0, NAME_MAX - 1)}…` : name;
+  return !isWhole && name.length > NAME_MAX ? `${name.slice(0, NAME_MAX - 1)}…` : name;
 }
 function fileOf(input) {
   const fields = typeof input === "object" && input !== null ? input : {};
@@ -4050,13 +14082,14 @@ function fileOf(input) {
     return;
   return { name: path.split("/").filter(Boolean).at(-1) ?? path, path };
 }
-const toldOf = (call, lang) => ({
-  kind: kindOf(call.tool, call.input),
+const toldOf = (call, lang, isWhole) => ({
+  kind: kindOf$2(call.tool, call.input),
   why: purposeOf(call.input),
   said: plainCall(call.tool, call.input, lang),
-  name: nameOf(call.input),
+  name: nameOf(call.input, isWhole),
   file: fileOf(call.input),
-  state: stateOf(call)
+  state: stateOf(call),
+  call
 });
 const keyOf = (told) => {
   if (told.why !== "")
@@ -4065,35 +14098,28 @@ const keyOf = (told) => {
 };
 const listOf = (names) => names.slice(0, NAMES_SHOWN).join(", ") + (names.length > NAMES_SHOWN ? ` +${names.length - NAMES_SHOWN}` : "");
 function stepOf(bucket, lang) {
+  const own = { ids: bucket.flatMap((told) => told.call.tool_use_id === undefined ? [] : [told.call.tool_use_id]), call: bucket.length === 1 ? bucket[0]?.call : undefined };
+  return { ...sayStep(bucket, lang), ...own };
+}
+function sayStep(bucket, lang) {
   const first = bucket[0];
   const state = worst(bucket.map((told) => told.state));
   const files = bucket.flatMap((told) => told.file === undefined ? [] : [told.file]).filter((file, i, all) => all.findIndex((other) => other.path === file.path) === i);
   if (first.why !== "")
-    return { kind: first.kind, text: first.why, note: first.said.includes(first.why) ? "" : first.said, count: bucket.length, state, files };
+    return { kind: first.kind, text: first.why, note: "", count: bucket.length, state, files };
   const names = unique(bucket.map((told) => told.name).filter((name) => name !== ""));
   const many = MANY[first.kind];
   if (many !== undefined && names.length > 1)
     return { kind: first.kind, text: many[lang](names.length), note: listOf(names), count: 1, state, files };
   return { kind: first.kind, text: first.said, note: "", count: bucket.length, state, files };
 }
-function flowOf(told) {
-  const flow = [];
-  for (const { kind, state } of told) {
-    const stop = flow.at(-1);
-    if (stop?.kind === kind)
-      Object.assign(stop, { count: stop.count + 1, state: worst([stop.state, state]) });
-    else
-      flow.push({ kind, count: 1, state });
-  }
-  return flow;
-}
-function trailOf(calls, lang) {
-  const all = calls.filter((call) => isTold(call.tool)).map((call) => toldOf(call, lang));
+function trailOf(calls, lang, isWhole = false) {
+  const all = calls.filter((call) => isTold(call.tool)).map((call) => toldOf(call, lang, isWhole));
   const working = all.filter((told) => told.kind !== "wait");
   const told = working.length > 0 ? working : all;
   const keys = unique(told.map(keyOf));
   const steps = keys.map((key) => stepOf(told.filter((item) => keyOf(item) === key), lang));
-  return { steps: steps.slice(0, STEPS_SHOWN), more: Math.max(0, steps.length - STEPS_SHOWN), flow: flowOf(told) };
+  return { steps: steps.slice(0, STEPS_SHOWN), more: Math.max(0, steps.length - STEPS_SHOWN) };
 }
 
 const WORDS = {
@@ -4103,29 +14129,53 @@ const WORDS = {
 const MARK = { done: "✓", live: "●", failed: "✗", stopped: "—" };
 const MARK_KEY = { done: undefined, live: "claude", failed: "error", stopped: undefined };
 function endOf(state) {
-  const words = pick(WORDS);
+  const words = pick$4(WORDS);
   if (state === "failed")
     return `${MARK.failed} ${words.failed}`;
   return state === "stopped" ? `${MARK.stopped} ${words.stopped}` : MARK[state];
 }
 function stepOfCall(call) {
   const file = fileOf(call.input);
-  return { kind: kindOf(call.tool, call.input), text: plainCall(call.tool, call.input, lang()), note: "", count: 1, state: stateOf(call), files: file === undefined ? [] : [file] };
+  const ids = call.tool_use_id === undefined ? [] : [call.tool_use_id];
+  return { kind: kindOf$2(call.tool, call.input), text: plainCall(call.tool, call.input, lang$1()), note: "", count: 1, state: stateOf(call), files: file === undefined ? [] : [file], ids, call };
 }
-function iconOf(draw, step) {
+const seenLive = new Map;
+const SEEN_MAX = 256;
+const FINISH_MS = 4000;
+function phaseOf(step, hasFrame) {
+  const now = Date.now();
+  const ids = step.ids ?? [];
+  if (step.state === "live") {
+    for (const id of ids) {
+      seenLive.delete(id);
+      seenLive.set(id, now);
+    }
+    while (seenLive.size > SEEN_MAX)
+      seenLive.delete(seenLive.keys().next().value);
+    return hasFrame ? "live" : "still";
+  }
+  const isJustDone = step.state === "done" && ids.some((id) => now - (seenLive.get(id) ?? Number.NEGATIVE_INFINITY) < FINISH_MS);
+  return isJustDone ? "finished" : "still";
+}
+function iconOf(draw, step, hasFrame) {
   const { Svg, Text } = draw.ui;
   if (draw.isText)
     return h(Text, {
       dimColor: true
-    }, GLYPH[KIND_ICON[step.kind]]);
-  const pic = kindPic(step.kind, step.state);
+    }, GLYPH$2[KIND_ICON[step.kind]]);
+  const pic = kindPic(step.kind, step.state, phaseOf(step, hasFrame));
   return h(Svg, {
     source: pic.source,
     alt: pic.alt,
     width: pic.width,
-    height: pic.height
+    height: pic.height,
+    isInteractive: pic.isInteractive
   });
 }
+const cardOf = (draw, step) => {
+  const peek = draw.isText || step.call === undefined ? null : peekOf(step.call, lang$1());
+  return peek === null ? null : peekCard(draw.ui, peek);
+};
 const FILES_SHOWN = 3;
 const MARKDOWN_MARKS = /([\\`*_{}[\]<>#|~])/g;
 const hrefOf = (file) => `file://${encodeURI(file.path)}`;
@@ -4157,7 +14207,7 @@ function named(draw, text, step) {
     href: hrefOf(file)
   }, file.name), text.slice(at + file.name.length)];
 }
-function wordsOf(draw, step, key) {
+function wordsOf(draw, step, key, hasCard) {
   const { Markdown, Text } = draw.ui;
   if (!draw.isText && step.files.length > 0 && Markdown !== undefined)
     return h(Markdown, {
@@ -4174,21 +14224,29 @@ function wordsOf(draw, step, key) {
   const { Box } = draw.ui;
   return h(Box, {
     flexDirection: "column"
-  }, h(Text, null, step.text), step.note === "" ? null : h(Text, {
+  }, h(Text, {
+    hover: hasCard ? { underline: true } : undefined
+  }, step.text), step.note === "" ? null : h(Text, {
     dimColor: true
   }, step.note));
 }
-function stepRow(draw, step, key, hasEnd) {
+function stepRow(draw, said, key, opts) {
   const { Box, Text } = draw.ui;
+  const { hasEnd, hasFrame, card } = opts;
+  const step = said.state === "done" ? { ...said, text: doneOf(said.text, lang$1()) } : said;
   const tail = [step.count > 1 ? `×${step.count}` : "", hasEnd ? endOf(step.state) : ""].filter(Boolean).join(" ");
   return h(Box, {
     key,
     flexDirection: "row",
     alignItems: draw.isText ? "center" : "flex-start",
     columnGap: 1
-  }, iconOf(draw, step), h(Box, {
+  }, iconOf(draw, step, hasFrame), card === null ? h(Box, {
     flexShrink: 1
-  }, wordsOf(draw, step, key)), tail === "" ? null : h(Box, {
+  }, wordsOf(draw, step, key, false)) : h(Box, {
+    key: `${key}-peek`,
+    flexShrink: 1,
+    flexDirection: "column"
+  }, wordsOf(draw, step, key, true), card), tail === "" ? null : h(Box, {
     flexShrink: 0
   }, h(Text, {
     color: MARK_KEY[step.state],
@@ -4201,39 +14259,43 @@ function under(draw, row, trail) {
     flexDirection: "column"
   }, row, trail);
 }
+const RESULT_ROWS = 3;
 function callTrail(draw, call) {
   const { Text } = draw.ui;
   const step = stepOfCall(call);
   const hasEnd = step.state === "failed" || step.state === "stopped";
-  const parts = partsOf$1(call.tool, call.input, lang());
   const why = purposeOf(call.input);
   const files = step.files.length > 0 ? step.files : commandFiles(call.input);
-  const isSaid = why === "" || step.text.includes(why);
-  const lead = isSaid ? [] : [stepRow(draw, { ...step, text: why, note: "", files }, "plain-why", false)];
-  const told = parts.length < 2 ? [stepRow(draw, isSaid ? { ...step, files } : { ...step, files: [] }, "plain-0", hasEnd)] : parts.map((part, i) => stepRow(draw, { ...step, kind: part.kind, text: `${i + 1}. ${part.text}`, files: [] }, `plain-${i}`, hasEnd && i === parts.length - 1));
-  const result = resultLine(call, lang());
-  return [...lead, ...told, ...result === "" ? [] : [h(Text, {
+  const text = draw.isText && why !== "" ? why : step.text;
+  const isSaidAbove = !draw.isText && text === why;
+  const told = isSaidAbove && !hasEnd ? [] : [stepRow(draw, { ...step, text, note: "", files }, "plain-0", { hasEnd, hasFrame: true, card: cardOf(draw, step) })];
+  const result = resultLine(call, lang$1(), { isWhole: !draw.isText });
+  return [...told, ...result === "" ? [] : [h(Text, {
     key: "plain-result",
-    dimColor: true
+    dimColor: true,
+    maxLines: draw.isText ? undefined : RESULT_ROWS
   }, result)]];
 }
-function groupTrail(draw, calls) {
-  const { Svg, Text } = draw.ui;
-  const trail = trailOf(calls, lang());
-  const flow = draw.isText ? null : flowPic(trail.flow);
+const isAgentCall = (tool) => tool === "Agent" || tool === "Task";
+const SAVVY_AGENTS = { plugin: "savvy-progress", key: "agents" };
+async function cardedOf($, calls) {
+  if (!calls.some((call) => isAgentCall(call.tool)))
+    return new Set;
+  const value = (await $.state.get(SAVVY_AGENTS)).value;
+  return new Set((Array.isArray(value) ? value : []).flatMap((run) => typeof run?.toolUseId === "string" ? [run.toolUseId] : []));
+}
+const isCarded = (call, carded) => isAgentCall(call.tool) && call.tool_use_id !== undefined && carded.has(call.tool_use_id);
+function groupTrail(draw, calls, carded) {
+  const { Text } = draw.ui;
+  const told = draw.isText ? calls : calls.filter((call) => !isCarded(call, carded));
+  const trail = trailOf(told, lang$1(), !draw.isText);
+  const framed = trail.steps.findIndex((step) => step.state === "live");
   return [
-    flow === null ? null : h(Svg, {
-      key: "plain-flow",
-      source: flow.source,
-      alt: flow.alt,
-      width: flow.width,
-      height: flow.height
-    }),
-    ...trail.steps.map((step, i) => stepRow(draw, step, `plain-${i}`, true)),
+    ...trail.steps.map((step, i) => stepRow(draw, step, `plain-${i}`, { hasEnd: true, hasFrame: i === framed, card: cardOf(draw, step) })),
     trail.more > 0 ? h(Text, {
       key: "plain-more",
       dimColor: true
-    }, pick(WORDS).more(trail.more)) : null
+    }, pick$4(WORDS).more(trail.more)) : null
   ].filter((part) => part !== null);
 }
 const drawOf = ($, e) => {
@@ -4246,13 +14308,15 @@ function wirePlainRows(on, options) {
   on("ui.render", { component: "ToolUse" }, async ($, e, next) => {
     const row = await next(e);
     const draw = drawOf($, e);
-    return isTold(e.props.tool) ? under(draw, row, callTrail(draw, e.props)) : row;
+    const isCard = !draw.isText && isCarded(e.props, await cardedOf($, [e.props]));
+    const trail = isTold(e.props.tool) && !isCard ? callTrail(draw, e.props) : [];
+    return trail.length === 0 ? row : pinned(e, under(draw, row, trail));
   }).catch(($, e, next) => next(e));
   on("ui.render", { component: "ToolGroup" }, async ($, e, next) => {
     const row = await next(e);
     const draw = drawOf($, e);
-    const trail = e.props.isExpanded ? [] : groupTrail(draw, e.props.calls);
-    return trail.length === 0 ? row : under(draw, row, trail);
+    const trail = e.props.isExpanded ? [] : groupTrail(draw, e.props.calls, draw.isText ? new Set : await cardedOf($, e.props.calls));
+    return trail.length === 0 ? row : pinned(e, under(draw, row, trail));
   }).catch(($, e, next) => next(e));
 }
 
@@ -4311,42 +14375,42 @@ async function openPane(io, pane) {
   if (isHeld)
     await io.close(HOLD_PANE);
 }
-async function toggleHub(io) {
-  if (!isHubShown(await io.panes()))
-    return io.show(HUB_PANE, false);
-  await io.close(HUB_PANE);
-  await io.close(MODS_PANE);
-  await closeSides(io);
-}
+const showHub = (io) => io.show(HUB_PANE, false);
 
 function metaOf(market, hasUpdate) {
   if (market.mods.length === 0)
     return hubWords().unreadable;
-  const on = hubWords().modsOn(market.mods.filter((mod) => mod.isEnabled === true).length);
-  return hasUpdate ? `${on} · ${hubWords().updateReady}` : on;
+  return hasUpdate ? hubWords().updateReady : "";
 }
 function viewOf(parts, frame) {
   const presence = withHosted(presenceOf(parts.market), parts.isUsageHosting);
   const rows = withUnanswered(rowsOf(parts.cards, presence, parts.layout), parts.unanswered, hubWords().noAnswer);
   const hidden = hiddenRowsOf(parts.cards, presence, parts.layout);
-  return { rows, hidden, focus: focusOf(rows), now: nowOf(rows, parts.now), meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, ...frame };
+  const view = { rows, hidden, focus: focusOf(rows), now: nowOf$2(rows, parts.now), meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, isUpkeepOpen: parts.isUpkeepOpen === true, ...frame };
+  return withDigits(view);
+}
+function withDigits(view) {
+  const isShut = (key) => key === FOLDED_SECTION && !view.isUpkeepOpen && !view.isEditing;
+  const order = [...nowRows(view).map((item) => item.row), ...groupsOf$2(view).filter((group) => !group.isHiddenGroup && !isShut(group.key)).flatMap((group) => group.rows)].map((row) => row.entry.pane);
+  const digit = (row) => ({ ...row, hotkey: HOTKEYS[order.indexOf(row.entry.pane)] ?? null });
+  return { ...view, rows: view.rows.map(digit), now: view.now.map((item) => ({ ...item, row: digit(item.row) })) };
 }
 function plainViewOf(parts, frame) {
   const rows = rowsOf(parts.cards, withHosted(presenceOf(parts.market), parts.isUsageHosting));
-  return { rows, hidden: [], focus: null, now: [], meta: hubWords().plain, isEditing: false, ...frame, surface: "plain", theme: "auto" };
+  return { rows, hidden: [], focus: null, now: [], meta: hubWords().plain, isEditing: false, isUpkeepOpen: true, ...frame, surface: "plain", theme: "auto" };
 }
 
 const PANE = HUB_PANE;
 const TITLE = "modz";
 const OPEN = { plugin: "modz", key: "open" };
 const STAGE = { plugin: "modz", key: "stage" };
-const OWN_PANES = [PANE, MODS_PANE, ...SIDE_PANES];
 const cardsAtom = atom({ plugin: "modz", key: "cards" }, {});
 const layoutAtom = atom({ plugin: "modz", key: "layout" }, EMPTY_LAYOUT);
 const editingAtom = atom({ plugin: "modz", key: "isEditing" }, false);
+const upkeepAtom = atom({ plugin: "modz", key: "isUpkeepOpen" }, false);
+const beatAtom = atom({ plugin: "modz", key: "beat" }, 0);
 const updatesAtom = atom({ plugin: "modz", key: "updates" }, null);
 const unansweredAtom = atom({ plugin: "modz", key: "unanswered" }, null);
-const ON = { plugin: "modz", key: "isOn" };
 const LAYOUT_KEY = "layout";
 const DEFAULT_COLUMNS = 80;
 async function themeNow($) {
@@ -4370,8 +14434,19 @@ async function saveLayout($, change) {
   await update($, layoutAtom, () => next);
   await $.store.set(LAYOUT_KEY, next);
 }
+async function showPage($, page) {
+  hubKept.isHeld = true;
+  await $.state.set(STAGE, { pane: page, at: Date.now() });
+  await $.ui.open({ id: PANE, title: titleOf$1(page), focus: true });
+  const up = new Set((await $.ui.panes().catch(() => [])).map((each) => each.id));
+  for (const own of OWN_PANES)
+    if (own !== PANE && up.has(own))
+      await closeQuietly($, own);
+}
 async function openOrPoint($, pane) {
   const [mod, card] = Object.entries(await read($, cardsAtom)).find(([, each]) => each.pane === pane && each.isBandOnly === true) ?? [];
+  if (HUB_DRAWN.includes(pane))
+    return showPage($, pane);
   if (card === undefined)
     return openPane(swapOf($), pane);
   $.ui.toast(hubWords().inBand(card.title ?? String(mod)));
@@ -4383,49 +14458,16 @@ function actionsOf($) {
     onEdit: (isEditing) => run("customizing", () => update($, editingAtom, () => isEditing)),
     onMove: (opts) => run("moving a row", () => saveLayout($, (layout) => moveUp(layout, opts))),
     onHide: (opts) => run("hiding a row", () => saveLayout($, (layout) => setHidden(layout, opts))),
-    onReset: () => run("resetting the hub", () => saveLayout($, () => EMPTY_LAYOUT))
+    onReset: () => run("resetting the hub", () => saveLayout($, () => EMPTY_LAYOUT)),
+    onFold: (isOpen) => run("folding upkeep", () => update($, upkeepAtom, () => isOpen))
   };
 }
-const frameOf = async ($, site) => ({ ...site, theme: await themeNow($), actions: actionsOf($), stable: hubDrawings });
+const frameOf = async ($, site) => ({ ...site, theme: await themeNow($), actions: actionsOf($) });
 async function partsOf($) {
+  await read($, beatAtom);
   const [cards, layout, isEditing] = [await read($, cardsAtom), await read($, layoutAtom), await read($, editingAtom)];
   const host = await $.state.get({ plugin: "hud-pro", key: "host" }).catch(() => ({ value: false }));
-  return { market: await marketSoon(diskOf($)), cards, layout, isEditing, unanswered: await read($, unansweredAtom), now: await $.clock.now().catch(() => Date.now()), isUsageHosting: host.value === true, hasUpdate: (await read($, updatesAtom))?.hasNew === true };
-}
-function startHooks(on, options) {
-  on("session.start", async ($, e, next) => {
-    setLang(await $.env.get("MODZ_LANG").catch(() => {
-      return;
-    }));
-    const started = await next(e);
-    const saved = layoutOf(await $.store.get(LAYOUT_KEY).catch(() => {
-      return;
-    }));
-    await update($, layoutAtom, () => saved);
-    await $.state.set(ON, true);
-    await $.command.register({ name: "modz", description: hubWords().command });
-    fillSideRows($);
-    if (options.openOnStart === true) {
-      hubDrawings.reset();
-      hubKept.isHeld = true;
-      await $.ui.open({ id: PANE, title: TITLE });
-    }
-    if (options.keepUpdated === true) {
-      keepUpdated(diskOf($)).catch((cause) => $.ui.log(`modz: auto-update could not be turned on: ${String(cause)}`, { to: "debug" }));
-    }
-    return started;
-  });
-  on("session.attach", async ($, e, next) => {
-    const done = await next(e);
-    const isDesktop = e.surface === "desktop";
-    const staged = paneOf((await $.state.get(STAGE)).value);
-    const isModStaged = staged !== null && !OWN_PANES.includes(staged);
-    if (isDesktop && options.openOnStart === true && !isModStaged && (await $.ui.panes()).length === 0)
-      await show($, PANE, false);
-    if (isDesktop)
-      $.ui.invalidate("ui.render");
-    return done;
-  }).catch(($, e, next) => next(e));
+  return { market: await marketSoon(diskOf($)), cards, layout, isEditing, unanswered: await read($, unansweredAtom), now: await $.clock.now().catch(() => Date.now()), isUsageHosting: host.value === true, hasUpdate: (await read($, updatesAtom))?.hasNew === true, isUpkeepOpen: await read($, upkeepAtom) };
 }
 function stageHooks(on) {
   on("state.set", { key: "home" }, async ($, e, next) => {
@@ -4433,7 +14475,7 @@ function stageHooks(on) {
     const from = e.plugin;
     if (from !== "modz") {
       const pane = paneOf(e.value);
-      const go = () => pane === null ? openHub($) : openPane(swapOf($), pane);
+      const go = () => pane === null ? openHub($) : openOrPoint($, pane);
       $.clock.after(0, () => void go().catch((cause) => $.ui.log(`modz: the hub could not come back: ${String(cause)}`, { to: "debug" })));
     }
     return done;
@@ -4472,6 +14514,16 @@ async function reopenKept($) {
 }
 function paneHooks(on) {
   on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
+    const staged = paneOf((await $.state.get(STAGE)).value);
+    if (staged === MODS_PANE)
+      return catalogPage($, e);
+    const side = staged !== null && SIDE_PANES.includes(staged) ? await sidePage($, e, staged) : null;
+    if (side !== null)
+      return side;
+    if (staged !== null && HUB_DRAWN.includes(staged)) {
+      const onHome = () => void openHub($).catch((cause) => $.ui.log(`modz: the hub could not come back: ${String(cause)}`, { to: "debug" }));
+      return pinned(e, await pageTree($, e, { page: staged, ui: $.ui.resolve(e), columns: e.props.bodyColumns || DEFAULT_COLUMNS, surface: e.surface, onHome }));
+    }
     if (!hubKept.isHeld) {
       hubKept.isHeld = true;
       $.clock.after(0, () => void reopenKept($).catch((cause) => $.ui.log(`modz: the kept hub tab could not be opened: ${String(cause)}`, { to: "debug" })));
@@ -4489,33 +14541,36 @@ function paneHooks(on) {
     const { Box } = $.ui.resolve(e);
     return h(Box, null);
   });
-  on("ui.render", { component: "Pane", requestId: MODS_PANE }, async ($, e) => {
-    const ui = $.ui.resolve(e);
-    const columns = e.props.bodyColumns || e.viewport?.columns || DEFAULT_COLUMNS;
-    const onHome = () => void openHub($).catch((cause) => $.ui.log(`modz: the hub could not be opened: ${String(cause)}`, { to: "debug" }));
-    const market = await marketOf(diskOf($));
-    keepMarket(market);
-    const commands = await $.command.list().catch(() => []);
-    return pinned(e, modzTree(ui, { market, commands, surface: e.surface, columns, theme: await themeNow($), onHome, onCopy: (text, press) => copy($, text, press), stable: catalogDrawings }));
-  });
+  on("ui.render", { component: "Pane", requestId: MODS_PANE }, ($, e) => catalogPage($, e));
+}
+async function catalogPage($, e) {
+  const ui = $.ui.resolve(e);
+  const columns = e.props.bodyColumns || e.viewport?.columns || DEFAULT_COLUMNS;
+  const onHome = () => void openHub($).catch((cause) => $.ui.log(`modz: the hub could not be opened: ${String(cause)}`, { to: "debug" }));
+  const market = await marketOf(diskOf($));
+  keepMarket(market);
+  const commands = await $.command.list().catch(() => []);
+  return pinned(e, modzTree(ui, { market, commands, surface: e.surface, columns, theme: await themeNow($), onHome, onCopy: (text, press) => copy($, text, press), stable: catalogDrawings }));
 }
 function footerHooks(on) {
   on("ui.render", { component: "SessionMode" }, async ($, e, next) => {
     if (e.surface !== "desktop")
       return next(e);
-    const onPress = () => void toggleHub(swapOf($)).catch((cause) => $.ui.log(`modz: the footer toggle failed: ${String(cause)}`, { to: "debug" }));
+    const onPress = () => showHub(swapOf($)).catch((cause) => $.ui.log(`modz: the footer's panel button failed: ${String(cause)}`, { to: "debug" }));
     return pinned(e, footerTree($.ui.resolve(e), { modes: e.props.modes, onPress }));
-  });
+  }).catch(($, e, next) => next(e));
 }
 const register = (on, options) => {
-  startHooks(on, options);
+  wireLife(on, options);
   stageHooks(on);
   wireCards(on);
   wireUpkeep(on);
   paneHooks(on);
+  wireFilesPage(on);
   footerHooks(on);
   wireLanguageKeeper(on, options);
   wirePlainRows(on, options);
+  wirePressLog(on);
 };
 
 export { register };

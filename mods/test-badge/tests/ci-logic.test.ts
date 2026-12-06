@@ -3,6 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import { checksOf, isGitPush, isPrCreate, prInfoOf, prPollOf, prRefOf } from '../hooks/ci-parse'
 import { intervalOf, newWatch, stepOf } from '../hooks/ci-state'
 import type { Poll } from '../hooks/ci-state'
+import { cardHeadSvg } from '../hooks/ci-svg'
 import { fixPrompt, notifyText } from '../hooks/ci-text'
 import { hubWith } from '../hooks/hub'
 import { setLang } from '../hooks/lang'
@@ -140,4 +141,13 @@ test('"Ask Claude to fix" names each failing check with its link, and the notifi
   setLang('tr')
   expect(fixPrompt({ id: 1, number: 7, url: PR.url, failing })).toContain('PR #7 için CI kaldı')
   setLang('en')
+})
+
+test('a narrow card wraps its headline: the failing checks are named, not cut off', () => {
+  setLang('tr')
+  const card = { id: 1, number: 7, url: PR.url, failing: [check('unit tests', 'fail'), check('e2e · chromium', 'fail')] }
+  const narrow = cardHeadSvg({ width: 260, mode: 'dark' }, { card, title: PR.title })
+  expect(narrow.source).toContain('tests, e2e · chromium')
+  expect(narrow.source).not.toContain('…')
+  expect(narrow.height).toBeGreaterThan(cardHeadSvg({ width: 1200, mode: 'dark' }, { card, title: PR.title }).height)
 })

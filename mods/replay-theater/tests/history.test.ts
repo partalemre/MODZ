@@ -29,6 +29,9 @@ test('the person’s words are prompts; what the engine wrote in their place is 
   expect(promptText('<system-reminder>x</system-reminder>')).toBe('')
   expect(promptText('<local-command-stdout>done</local-command-stdout>')).toBe('')
   expect(promptText('[Request interrupted by user]')).toBe('')
+  // A message the person typed may start with a tag; it is still their turn.
+  expect(promptText('<div> is misaligned, fix it')).toBe('<div> is misaligned, fix it')
+  expect(promptText('<ide_opened_file>a.ts</ide_opened_file>')).toBe('')
 })
 
 test('torn lines are skipped and counted; results are parsed only for kept calls', () => {
@@ -56,8 +59,8 @@ test('a session folds into the turns that edited files, with what was said and t
   expect(first?.edits[1]).toMatchObject({ agent: 'x1', said: 'Updating the guide' })
   expect(second?.edits.map(edit => edit.id)).toEqual(['w1', 'w2', 'w3'])
   expect(turnRows(session)).toEqual([
-    { n: 2, ask: 'Add a changelog', at: Date.UTC(2026, 9, 12, 12, 10), edits: 3, files: 3 },
-    { n: 1, ask: 'Rename greet to welcome everywhere', at: Date.UTC(2026, 9, 12, 12, 0), edits: 2, files: 2 },
+    { n: 2, id: 'w1', ask: 'Add a changelog', at: Date.UTC(2026, 9, 12, 12, 10), edits: 3, files: 3 },
+    { n: 1, id: 'e1', ask: 'Rename greet to welcome everywhere', at: Date.UTC(2026, 9, 12, 12, 0), edits: 2, files: 2 },
   ])
 })
 

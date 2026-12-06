@@ -1,6 +1,5 @@
 import { expect } from 'claude-code/testing'
 
-import { noticeSvg } from '../hooks/card-svg'
 import { HEARTBEAT_MS, SCAN_MS, STALE_MS, TITLE_MAX, isHeartbeat, scanOf, titleOf } from '../hooks/chats'
 import { test, SECOND, finish, mainEnd, mainStart, setup, spawn, tool } from './fixtures'
 
@@ -18,7 +17,7 @@ const READER = {
   },
 }
 const WITH_READER = { plugins: [READER] }
-const chatsOf = async ($: any) => JSON.parse((await $.command.run({ command: 'read-chats', args: '' })).text)
+const chatsOf = async ($: any) => JSON.parse((await $.command.run({ command: 'read-chats', args: '' })).text ?? '[]')
 
 test('a session writes its heartbeat under its own key at start: its project, idle, no title yet', async ($, on) => {
   const { world } = await setup($, on)
@@ -157,14 +156,12 @@ test('a running agent reaches the heartbeat within a quick look, and leaves it w
   expect((world.store.get(OWN) as { agents?: unknown }).agents).toBeUndefined()
 })
 
-test('another session\'s new agent is read within a quick look', WITH_READER, async ($, on) => {
+test('another session\'s new agent is read within a quick look while the Agents pane is open, else on the slow beat', WITH_READER, async ($, on) => {
   const { world, clock } = await setup($, on)
   world.store.set('sessions/X', beat({ agents: [{ id: 'a', name: 'Pip', title: 'Lines', startedAt: 0 }] }))
   await clock.advance(SCAN_MS)
+  expect(await chatsOf($)).toEqual([])
+  world.panes.push({ id: 'savvy-agents' })
+  await clock.advance(SCAN_MS)
   expect((await chatsOf($))[0].agents).toEqual([{ id: 'a', name: 'Pip', title: 'Lines', minutes: 0, costUsd: 0 }])
-})
-
-test('every chevron drawing is well formed: an attribute closes before the next starts', () => {
-  const source = noticeSvg(320, { name: 'Pip', reason: 'quiet 2 min', title: 'Lines', role: 'warn' })
-  expect(source).not.toMatch(/="[^"]*"[^\s/>?]/)
 })

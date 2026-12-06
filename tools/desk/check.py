@@ -1,13 +1,13 @@
 """End-to-end check of the MODZ mods on the desktop engine, the way the Code tab drives them.
 
-A session starts in the repo with every linked mod, a desktop attaches, and the MODZ hub stays closed until the strip's modz chip is pressed. Each hub
+A session starts in the repo with every linked mod, a desktop attaches, and the MODZ hub stays closed until the strip's "Open panel" button is pressed. Each hub
 row is pressed on a tree drawn before a redraw (what a desktop click is) and must swap the one panel to that mod:
 its pane open, the hub closed, nothing else left as a tab, also when the hub holds the keyboard (a desktop click into its
 body) and when the row is pressed a second time. A client that leaves and comes back finds the same pane. That pane must draw a tree of its own, keep each button's
-press handle across a focus flip, and offer "← MODZ", whose press swaps the panel back to the hub alone. Its Svgs
+press handle across a focus flip, and offer "‹ modz", whose press swaps the panel back to the hub alone. Its Svgs
 (save a pressed row's still image, kit/press.tsx) must be interactive frames that entered as it opened, say their colour scheme and keep their very sources on a
 redraw (kit/moving.ts), else the desktop rebuilds each frame and its loops restart. The band must draw a tree of its
-own too, and the prompt footer (SessionMode) the engine's labels plus a "MODZ" toggle: a press on the tree drawn before
+own too, and the prompt footer (SessionMode) the engine's labels plus a "modz panel" button: a press on the tree drawn before
 a redraw takes the hub away, the next brings it back alone. In the band only this repo's mods are held to the
 pinned-handle rule; another plugin's buttons there are named, not failed. The catalog must list another mod's slash
 commands: the engine itself enumerates them, so the hub keeps no table of its own.
@@ -78,36 +78,51 @@ def check_site(desk, inst, comp='Pane'):
     return None if handles(first) == handles(again) else f'{comp} {inst}: press handles changed on a redraw'
 
 
-# A pressed row's buttons wear a blank Hangul-filler label (kit/press.tsx): the drawing beneath them is a plain image.
-BLANK = '\u3164'
+# A pressed row: a row box whose own drawing (an icon) stands beside the button that row presses (a hub row: the
+# icon, then its name as a button). That drawing is a plain still picture by design; every other drawing is held to
+# the frame rules. Only the row's direct Svg children count, never a drawing deeper in the tree under some button.
+ROW_BUTTON_DEPTH = 3
 
 
-def is_press_row(tree):
-    """A box holding a drawing and the blank buttons of kit/press.tsx over it."""
-    return any(str(p.get('props', {}).get('label', '')).startswith(BLANK) for p in buttons(tree))
-
-
-def has_cover(tree):
-    """A box whose drawing lies under a control: kit/press.tsx's blank buttons, or a button in a box laid over it
-    (the "← MODZ" over a pane's head line). A frame there would take the click, so the drawing is a plain image."""
-    over = [c for c in tree.get('children') or [] if isinstance(c, dict) and c.get('type') == 'Box' and c.get('props', {}).get('position') == 'absolute']
-    return is_press_row(tree) or any(buttons(box) for box in over)
-
-
-def buttons(tree):
+def buttons(tree, depth=None):
+    """The Buttons in a tree, to `depth` levels below it when given."""
     if not isinstance(tree, dict):
         return []
     own = [tree] if tree.get('type') == 'Button' else []
-    return own + [b for child in tree.get('children') or [] for b in buttons(child)]
+    if depth == 0:
+        return own
+    deeper = None if depth is None else depth - 1
+    return own + [b for child in tree.get('children') or [] for b in buttons(child, deeper)]
+
+
+def is_press_row(tree):
+    """A row box holding a drawing of its own and, within a few levels, the button the row is pressed by."""
+    if not isinstance(tree, dict) or tree.get('type') != 'Box' or tree.get('props', {}).get('flexDirection') != 'row':
+        return False
+    kids = [c for c in tree.get('children') or [] if isinstance(c, dict)]
+    return any(c.get('type') == 'Svg' for c in kids) and len(buttons(tree, ROW_BUTTON_DEPTH)) > 0
+
+
+def has_cover(tree):
+    """A box whose drawing lies under a control laid over it (the "‹ modz" over a pane's head line). A frame there
+    would take the click, so the drawing is a plain image."""
+    over = [c for c in tree.get('children') or [] if isinstance(c, dict) and c.get('type') == 'Box' and c.get('props', {}).get('position') == 'absolute']
+    return any(buttons(box) for box in over)
 
 
 def svgs(tree, is_pressed=False):
-    """(alt, props, is_pressed) for every Svg in a tree, in document order; `is_pressed`: under a press row."""
+    """(alt, props, is_pressed) for every Svg in a tree, in document order; `is_pressed`: the direct drawing of a
+    pressed row, or under a control laid over it."""
     if not isinstance(tree, dict):
         return []
-    is_pressed = is_pressed or (tree.get('type') == 'Box' and has_cover(tree) and any(c.get('type') == 'Svg' for c in tree.get('children') or [] if isinstance(c, dict)))
     own = [(tree['props'].get('alt'), tree['props'], is_pressed)] if tree.get('type') == 'Svg' else []
-    return own + [svg for child in tree.get('children') or [] for svg in svgs(child, is_pressed)]
+    is_row = tree.get('type') == 'Box' and is_press_row(tree)
+    is_covered = is_pressed or (tree.get('type') == 'Box' and has_cover(tree))
+    found = []
+    for child in tree.get('children') or []:
+        is_direct_svg = isinstance(child, dict) and child.get('type') == 'Svg'
+        found += svgs(child, is_covered or (is_row and is_direct_svg))
+    return own + found
 
 
 def check_motion(desk, inst):
@@ -134,19 +149,32 @@ def ids(engine):
 
 
 def check_home(desk, engine, inst):
-    """The panel's way back: a "← MODZ" press that leaves the hub alone in the panel."""
+    """The panel's way back: a "‹ modz" press that leaves the hub alone in the panel."""
     tree = desk.render(inst)
     if 'modz-home' not in [key for key, _ in walk(tree, 'Button')]:
-        return f'Pane {inst}: no ← MODZ button'
+        return f'Pane {inst}: no ‹ modz button'
     if not desk.press('modz-home', tree=tree).get('handled'):
-        return f'Pane {inst}: the ← MODZ press was dropped'
-    return None if wait(lambda: ids(engine) == [HUB], OPEN_WAIT_S) else f'Pane {inst}: ← MODZ left {ids(engine)} (want the hub alone)'
+        return f'Pane {inst}: the ‹ modz press was dropped'
+    back = wait(lambda: ids(engine) == [HUB] and shows_rows(desk), OPEN_WAIT_S)
+    return None if back else f'Pane {inst}: ‹ modz left {ids(engine)} (want the hub alone, drawing its rows)'
+
+
+# Rows whose page the hub draws in its own pane (mods/modz/hooks/pages/): the panel stays the hub's.
+HUB_PAGES = ('open-plan', 'open-agents', 'open-checkpoints', 'open-files', 'open-tests', 'open-usage', 'open-modz-mods', 'open-modz-links', 'open-modz-weight', 'open-modz-updates')
+
+
+def shows_rows(desk):
+    """Whether the hub's pane draws the hub (its rows), not one of the pages it draws."""
+    return any(key.startswith('open-') for key, _ in walk(desk.render(HUB), 'Button'))
 
 
 def bring_hub(desk, engine):
-    """The hub alone in the panel, by /modz when a check left something else there."""
+    """The hub alone in the panel, by "‹ modz" on a page it draws or /modz when a check left something else there."""
     if ids(engine) == [HUB]:
-        return True
+        if shows_rows(desk):
+            return True
+        desk.press('modz-home', tree=desk.render(HUB))
+        return wait(lambda: shows_rows(desk), OPEN_WAIT_S)
     engine.say('/modz')
     return wait(lambda: HUB in ids(engine), OPEN_WAIT_S * 2)
 
@@ -159,6 +187,9 @@ def press_row(desk, engine, row):
     desk.render(HUB, props={'isFocused': False, 'bodyColumns': 80})
     if not desk.press(row, tree=stale).get('handled'):
         return f'hub {row}: a press on the earlier tree was dropped'
+    if row in HUB_PAGES:
+        paged = wait(lambda: ids(engine) == [HUB] and not shows_rows(desk), OPEN_WAIT_S)
+        return None if paged else f'hub {row}: the hub\'s pane did not turn to the page (panel {ids(engine)})'
     swapped = wait(lambda: len(ids(engine)) == 1 and ids(engine) != [HUB], OPEN_WAIT_S)
     return None if swapped else f'hub {row}: the panel holds {ids(engine)}, want only the row\'s pane'
 
@@ -200,16 +231,24 @@ def check_reattach(desk, engine, row):
 
 
 CATALOG = 'modz-mods'
-# A guide row's alt (mods/modz/hooks/draw.ts guideSvg): the mod, then its commands; the hub's own does not count.
-GUIDE_ROW = re.compile(r'^(?!modz\b)[\w-]+ · /[\w-]+')
+# A catalog row's alt (mods/modz/hooks/draw.ts rowSvg): the mod and what it is, its commands last ("files v1 · … ·
+# /files"); the hub's own row does not count.
+GUIDE_ROW = re.compile(r'^(?!modz\s)[\w-]+\s.* · /[\w-]+')
 
 
 def check_guide(desk, engine):
     """The catalog's index of commands: at least one other mod's command, as the engine lists it."""
+    # The catalog's row sits in the Upkeep group, folded at first: open the group, then press the row.
+    if not bring_hub(desk, engine):
+        return 'guide: the hub could not be brought back'
+    tree = desk.render(HUB)
+    if 'fold-upkeep' in [key for key, _ in walk(tree, 'Button')] and f'open-{CATALOG}' not in [key for key, _ in walk(tree, 'Button')]:
+        desk.press('fold-upkeep', tree=tree)
+        time.sleep(SETTLE_S)
     problem = press_row(desk, engine, f'open-{CATALOG}')
     if problem:
         return f'guide: {problem}'
-    rows = [alt for alt, _, _ in svgs(desk.render(CATALOG)) if GUIDE_ROW.match(str(alt))]
+    rows = [alt for alt, _, _ in svgs(desk.render(HUB)) if GUIDE_ROW.match(str(alt))]
     return None if rows else 'guide: the catalog lists no other mod\'s slash command'
 
 
@@ -217,7 +256,7 @@ FOOTER_PROPS = {'modes': ['focus']}
 
 
 def check_footer(desk, engine):
-    """The footer keeps the engine's labels and its "MODZ" toggle takes the hub away and brings it back."""
+    """The footer keeps the engine's labels and its "modz panel" button shows the hub, and never takes it away."""
     if not bring_hub(desk, engine):
         return 'footer: the hub could not be brought back first'
     tree = desk.render('session-mode', 'SessionMode', FOOTER_PROPS)
@@ -227,35 +266,31 @@ def check_footer(desk, engine):
         return 'footer: the engine\'s labels were dropped'
     if handles(tree) != handles(desk.render('session-mode', 'SessionMode', FOOTER_PROPS)):
         return 'footer: press handles changed on a redraw'
-    for want, label in (([], 'away'), ([HUB], 'back')):
+    for label in ('first', 'second'):
         stale = desk.tree
         desk.render('session-mode', 'SessionMode', FOOTER_PROPS)
-        if not desk.press('modz-toggle', tree=stale).get('handled'):
-            return f'footer: the toggle press ({label}) was dropped'
-        if not want:
-            # A late draw of the hub this engine closed is not a kept tab: it must stay away.
-            desk.render(HUB)
-            time.sleep(SETTLE_S)
-            desk.render('session-mode', 'SessionMode', FOOTER_PROPS)
-        if not wait(lambda: ids(engine) == want, OPEN_WAIT_S):
-            return f'footer: the toggle ({label}) left {ids(engine)}, want {want}'
+        if not desk.press('modz-panel', tree=stale).get('handled'):
+            return f'footer: the panel press ({label}) was dropped'
+        if not wait(lambda: ids(engine) == [HUB], OPEN_WAIT_S):
+            return f'footer: the {label} press left {ids(engine)}, want {[HUB]}'
     return None
 
 
-CHIP = 'savvy-chip-press-modz'
+# The strip's way to the panel: a named button (savvy-progress hooks/strip-row.tsx).
+CHIP = 'savvy-panel'
 
 
 def check_start(desk, engine, is_new_home=False):
-    """The hub stays closed at session start, and one press on the strip's modz chip opens it."""
+    """The hub stays closed at session start, and one press on the strip's "Open panel" button opens it."""
     time.sleep(SETTLE_S)
     if ids(engine):
         return f'start: the panel opened by itself with {ids(engine)}'
     band = desk.render('above-prompt', 'AbovePrompt')
     if CHIP not in [key for key, _ in walk(band, 'Button')]:
-        return None if is_new_home and bring_hub(desk, engine) else 'start: the strip drew no modz chip'
+        return None if is_new_home and bring_hub(desk, engine) else 'start: the strip drew no "Open panel" button'
     if not desk.press(CHIP, tree=band).get('handled'):
-        return 'start: the modz chip press was dropped'
-    return None if wait(lambda: ids(engine) == [HUB], OPEN_WAIT_S) else f'start: the modz chip left {ids(engine)}, want the hub'
+        return 'start: the "Open panel" press was dropped'
+    return None if wait(lambda: ids(engine) == [HUB], OPEN_WAIT_S) else f'start: the "Open panel" press left {ids(engine)}, want the hub'
 
 
 def check_kept_tab(engine):
@@ -274,7 +309,9 @@ def is_linked_here(repo):
     return os.path.realpath(link) == os.path.realpath(os.path.join(repo, 'mods', 'modz'))
 
 
-RELOAD_ROW = 'open-checkpoints'
+# A row whose mod opens a pane of its own (the hub draws the Tests, Usage, Restore points and Plan pages itself).
+RELOAD_ROW = 'open-handoff'
+RELOAD_PANE = 'handoff'
 RELOADED = 'modz@skills-dir reloaded in'
 
 
@@ -293,8 +330,8 @@ def swap_then_reload(engine, desk, home, log):
         return 'reload: the hub could not be brought up'
     stale = desk.render(HUB)
     desk.hold(HUB)
-    if not desk.press(RELOAD_ROW, tree=stale).get('handled') or not wait(lambda: ids(engine) == ['checkpoints'], OPEN_WAIT_S):
-        return f'reload: {RELOAD_ROW} left {ids(engine)}, want the checkpoints pane alone'
+    if not desk.press(RELOAD_ROW, tree=stale).get('handled') or not wait(lambda: ids(engine) == [RELOAD_PANE], OPEN_WAIT_S):
+        return f'reload: {RELOAD_ROW} left {ids(engine)}, want the {RELOAD_PANE} pane alone'
     before = reloads(log)
     with open(os.path.join(home, 'skills', HUB, 'hooks', 'bundle.js'), 'a') as bundle:
         bundle.write(f'\n// rebuilt {time.time()}\n')
@@ -303,7 +340,7 @@ def swap_then_reload(engine, desk, home, log):
     time.sleep(SETTLE_S)
     desk.render(HUB)
     time.sleep(SETTLE_S)
-    return None if ids(engine) == ['checkpoints'] else f'reload: a draw of the reloaded hub left {ids(engine)}, want the checkpoints pane alone'
+    return None if ids(engine) == [RELOAD_PANE] else f'reload: a draw of the reloaded hub left {ids(engine)}, want the {RELOAD_PANE} pane alone'
 
 
 def check_hub_reload(repo):

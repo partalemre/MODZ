@@ -6,7 +6,7 @@
 /** The model the cache was written with, and the one the next send would use, as the engine names them. */
 export type ModelSwitch = { from: string; to: string }
 
-const FAMILY = /(fable|opus|sonnet|haiku)-(\d{1,2})(?:-(\d{1,2}))?(?!\d)/
+const FAMILY = /(fable|mythos|opus|sonnet|haiku)-(\d{1,2})(?:-(\d{1,2}))?(?!\d)/
 
 type Parsed = { family: string; version: string }
 

@@ -57,7 +57,7 @@ export async function openList(io: PaneIo, list: ListMode): Promise<void> {
   if (!(await io.open(PANE_ROWS_MAX))) await io.view.set(view => ({ ...view, inBand: true }))
 }
 
-async function watchTurn(io: PaneIo, turn: number): Promise<void> {
+async function watchTurn(io: PaneIo, turn: string): Promise<void> {
   const session = (await io.turns.get())?.session ?? io.where().current
   if (await loadPast(io, { session, turn })) await io.browse.set(browse => ({ ...browse, mode: 'replay', source: 'past' }))
 }
@@ -88,15 +88,15 @@ export function handlersOf(io: PaneIo, browse: ReplayBrowse) {
   const close = () => void closeReplay(io)
 
   return {
-    onPrev: () => void step(io, -1),
-    onNext: () => void step(io, 1),
+    onPrev: () => step(io, -1),
+    onNext: () => step(io, 1),
     onFinish: browse.source === 'past' ? turns : close,
     onTurns: turns,
-    onSessions: () => void openList(io, { mode: 'sessions' }),
-    onThisSession: () => void openList(io, { mode: 'turns', session: io.where().current }),
-    onSession: (id: string) => void openList(io, { mode: 'turns', session: id }),
-    onTurn: (n: number) => void watchTurn(io, n),
-    onMore: () => void io.browse.set(current => ({ ...current, shown: current.shown + LIST_PAGE })),
+    onSessions: () => openList(io, { mode: 'sessions' }),
+    onThisSession: () => openList(io, { mode: 'turns', session: io.where().current }),
+    onSession: (id: string) => openList(io, { mode: 'turns', session: id }),
+    onTurn: (id: string) => watchTurn(io, id),
+    onMore: () => io.browse.set(current => ({ ...current, shown: current.shown + LIST_PAGE })),
     onClose: close,
   }
 }

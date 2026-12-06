@@ -61,8 +61,9 @@ function noteErrors(row: Row, uses: Map<string, Use>, out: Signals) {
     if (b.type !== 'tool_result' || b.is_error !== true) continue
     const use = typeof b.tool_use_id === 'string' ? uses.get(b.tool_use_id) : undefined
     const text = textOf(b.content)
-    if (HELD.test(text)) out.holds.push(use?.tool ?? '?')
-    else if (use?.command !== undefined && FAILED_EXIT.test(text)) out.failures.push(commandKey(use.command))
+    // A command that ran and failed comes first: its own output may say "Permission denied" without any hold.
+    if (use?.command !== undefined && FAILED_EXIT.test(text)) out.failures.push(commandKey(use.command))
+    else if (HELD.test(text)) out.holds.push(use?.tool ?? '?')
   }
 }
 

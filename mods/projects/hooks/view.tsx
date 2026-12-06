@@ -8,6 +8,7 @@ import type { Busy, Snapshot } from '../types'
 export type PaneActions = {
   select: (root: string) => void
   togglePlan: (path: string) => void
+  openChat: (id: string) => void
   toggleFold: (name: string) => void
   openBoard: () => void
   estimate: () => void

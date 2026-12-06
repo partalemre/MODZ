@@ -30,6 +30,11 @@ export function costumeFor(type: string, rank: number): string {
 }
 
 const INK = '#1F1E1D'
+// The everyday outfit's colours, as the Agents pane's crab-parts.ts names them.
+const TIDE = { m: '#7FB6E8', d: '#2464A0' }
+const FLARE = { m: '#F2727F', d: '#C0263A' }
+const WHITE = '#F4F3EE'
+const EDGE = '#B4B2A6'
 
 type Box = [x: number, y: number, w: number, h: number]
 
@@ -113,7 +118,14 @@ const COSTUMES: Record<string, (f: Fill, t: string, look: Look) => void> = {
     f([7, 11, 11, 1], INK); f([18, 11, 4, 3], INK)
     f([27, 6, 1, 9], '#C9CCD2', 'it'); f([26, 15, 3, 1], '#7A4A26', 'it')
   },
-  other: (f, _t, look) => crabBody(f, {}, look),
+  // The everyday outfit, for a crab with no job of its own (never a bare shell): a red knit beanie, denim dungarees and
+  // a mug of coffee; the Agents pane's everyday outfit (mods/savvy-progress/hooks/crabs.ts), pixel for pixel.
+  other: (f, t, look) => {
+    crabBody(f, { front: -4 }, look)
+    stamp(f, { x: 7, y: 2, rows: ['.......ww.......', '......wwww......', '....mmmmmmmm....', '..mmdmmdmmdmmd..', '.mmdmmdmmdmmdmm.', 'mmdmmdmmdmmdmmdm', 'mmmmmmmmmmmmmmmm', 'cccccccccccccccc', 'eeeeeeeeeeeeeeee'], map: { m: FLARE.m, d: FLARE.d, w: WHITE, c: WHITE, e: EDGE } })
+    stamp(f, { x: 7, y: 14, rows: ['.ss..........ss.', '.ss..........ss.', '..ss........ss..', '...dddddddddd...', '...dllttllld...', 'dddddddddddddddd', 'dddddddddddddddd', 'llllllllllllllll'], map: { s: TIDE.d, d: TIDE.d, l: TIDE.m, t } })
+    stamp(f, { x: 23, y: 4, rows: ['.kkkk.', 'ekkkke', 'wwwwee', 'wkkw.e', 'wwwwee', 'eeee..'], map: { k: '#6B3E1F', w: WHITE, e: EDGE } })
+  },
 }
 
 export type CrabOptions = { costume: string; look: Look; scale: number; step?: number }

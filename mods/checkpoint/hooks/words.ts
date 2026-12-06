@@ -22,10 +22,12 @@ export type Words = {
   undoMeta: string
   question: (target: string) => string
   changed: (count: number) => string
-  confirm: (count: number) => { label: string; hotkey: string }
+  confirm: { label: string; hotkey: string }
   cancel: { label: string; hotkey: string }
   redo: string
   files: (count: number) => string
+  // The tool chips' name for a reader: their monograms in a row.
+  tools: (glyphs: string[]) => string
   undone: string
   willDelete: string
   moreFiles: (count: number) => string
@@ -39,6 +41,10 @@ export type Words = {
   noRepo: string
   alreadyThere: string
   failed: string
+  // The files changed after the person was asked: nothing was done, the new card asks again.
+  planChanged: string
+  // An undo that stopped partway: the state before it was saved first, and Redo brings it back.
+  failedHalfway: string
   // Lines under the confirm card: what an undo leaves alone, and what else it brings back.
   commitsKept: (count: number) => string
   indexBack: string
@@ -78,7 +84,7 @@ function agoTr(ms: number): string {
 const EN: Words = {
   title: 'Restore points',
   ago: agoEn,
-  hubDetail: count => `${count} saved`,
+  hubDetail: count => (count === 1 ? '1 restore point' : `${count} restore points`),
   headerMeta: (count, ago) => `${count} saved · newest ${ago}`,
   newest: ago => `newest ${ago}`,
   emptyLead: 'No restore points yet',
@@ -92,10 +98,11 @@ const EN: Words = {
   undoMeta: 'the current state is saved first',
   question: target => `Go back to before ${target}?`,
   changed: count => `${plural(count, 'file', 'files')} will change`,
-  confirm: count => ({ label: `Restore ${plural(count, 'file', 'files')}`, hotkey: 'r' }),
+  confirm: { label: 'Restore files', hotkey: 'r' },
   cancel: { label: 'Cancel', hotkey: 'c' },
   redo: 'Redo',
   files: count => `+${plural(count, 'file', 'files')}`,
+  tools: glyphs => `tools ${glyphs.join(' ')}`,
   undone: 'undone',
   willDelete: 'will be deleted',
   moreFiles: count => `+ ${plural(count, 'more file', 'more files')}`,
@@ -109,6 +116,8 @@ const EN: Words = {
   noRepo: 'This folder has no version history (git).',
   alreadyThere: 'The files already match this restore point.',
   failed: 'Couldn\'t undo; the reason is in Claude Code\'s log (debug log).',
+  planChanged: 'The files changed after you were asked, so nothing was undone. Check the new count below and press again.',
+  failedHalfway: 'The undo stopped partway, so some files may already be back. The state before it was saved first: press Redo to return to it.',
   commitsKept: count => `${plural(count, 'saved version', 'saved versions')} (commits) made since this point stay in the history; the undo shows up as new changes on top.`,
   indexBack: 'Files marked for the next saved version (staged) go back as they were too.',
   ignoredKept: 'Files git is told to skip (such as the secrets file .env) are not covered and stay as they are.',
@@ -122,7 +131,7 @@ const EN: Words = {
 const TR: Words = {
   title: 'Geri dönüş noktaları',
   ago: agoTr,
-  hubDetail: count => `${count} nokta`,
+  hubDetail: count => `${count} geri dönüş noktası`,
   headerMeta: (count, ago) => `${count} nokta · en yenisi ${ago}`,
   newest: ago => `en yenisi ${ago}`,
   emptyLead: 'Henüz geri dönüş noktası yok',
@@ -136,10 +145,11 @@ const TR: Words = {
   undoMeta: 'şimdiki hal önce kaydedilir',
   question: target => `${target} öncesine dönülsün mü?`,
   changed: count => `${count} dosya değişecek`,
-  confirm: count => ({ label: `${count} dosyayı geri al`, hotkey: 'g' }),
+  confirm: { label: 'Dosyaları geri al', hotkey: 'g' },
   cancel: { label: 'Vazgeç', hotkey: 'v' },
   redo: 'Yinele',
   files: count => `+${count} dosya`,
+  tools: glyphs => `araçlar ${glyphs.join(' ')}`,
   undone: 'geri alındı',
   willDelete: 'silinecek',
   moreFiles: count => `+${count} dosya daha`,
@@ -153,6 +163,8 @@ const TR: Words = {
   noRepo: 'Bu klasörün sürüm geçmişi (git) yok.',
   alreadyThere: 'Dosyalar zaten bu noktadaki gibi.',
   failed: 'Geri alınamadı; nedeni Claude Code günlüğünde (debug log).',
+  planChanged: 'Dosyalar size sorulduktan sonra değişti, bu yüzden hiçbir şey geri alınmadı. Aşağıdaki yeni sayıya bakıp yeniden basın.',
+  failedHalfway: 'Geri alma yarıda kaldı, bazı dosyalar geri dönmüş olabilir. Önceki durum önceden kaydedildi: ona dönmek için Yinele\'ye basın.',
   commitsKept: count => `Bu noktadan sonraki ${count} kayıt (commit) geçmişte kalır; geri alma bunların üstüne yeni değişiklik olarak görünür.`,
   indexBack: 'Sonraki kayda hazırlanan (staged) dosyalar da eski haline döner.',
   ignoredKept: 'Git\'in atladığı dosyalar (gizli ayar dosyası .env gibi) kapsanmaz, olduğu gibi kalır.',

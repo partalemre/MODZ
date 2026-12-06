@@ -1,6 +1,8 @@
 import { pick } from './kit/lang'
 import type { Merge, PrState, Review } from '../types'
 
+const DAY_MIN = 24 * 60
+
 const EN = {
   state: { open: 'Open', merged: 'Merged', closed: 'Closed' } as Record<PrState, string>,
   draft: 'Draft',
@@ -20,7 +22,8 @@ const EN = {
   noGh: "The GitHub tool (gh) isn't installed, so only the link is known",
   failed1: "Couldn't read this change request from GitHub",
   stale: (ago: string) => `Could not refresh · last read ${ago}`,
-  ago: (minutes: number) => (minutes < 1 ? 'just now' : minutes < 60 ? `${minutes} min ago` : `${Math.floor(minutes / 60)} h ago`),
+  ago: (minutes: number) => (minutes < 1 ? 'just now' : minutes < 60 ? `${minutes} min ago` : minutes < DAY_MIN ? `${Math.floor(minutes / 60)} h ago` : `${Math.floor(minutes / DAY_MIN)} d ago`),
+  when: { opened: (ago: string) => `opened ${ago}`, merged: (ago: string) => `merged ${ago}`, closed: (ago: string) => `closed ${ago}` },
   refresh: 'Refresh',
 }
 
@@ -45,7 +48,8 @@ const TR: Words = {
   noGh: 'GitHub aracı (gh) kurulu değil; yalnızca bağlantı biliniyor',
   failed1: 'Bu değişiklik isteği GitHub’dan okunamadı',
   stale: ago => `Yenilenemedi · son okuma ${ago}`,
-  ago: minutes => (minutes < 1 ? 'az önce' : minutes < 60 ? `${minutes} dk önce` : `${Math.floor(minutes / 60)} sa önce`),
+  ago: minutes => (minutes < 1 ? 'az önce' : minutes < 60 ? `${minutes} dk önce` : minutes < DAY_MIN ? `${Math.floor(minutes / 60)} sa önce` : `${Math.floor(minutes / DAY_MIN)} gün önce`),
+  when: { opened: ago => `${ago} açıldı`, merged: ago => `${ago} birleşti`, closed: ago => `${ago} kapandı` },
   refresh: 'Yenile',
 }
 

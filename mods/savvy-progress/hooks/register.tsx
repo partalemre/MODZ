@@ -1,12 +1,13 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { AgentType } from '../types'
+import type { AgentRun, AgentType } from '../types'
 import { BUILTIN_TYPES, mergeTypes, parseAgentFile } from './agent-types'
-import { isRunning } from './agents'
+import { kindOf, withStates } from './crew-state'
 import { crewOf } from './main-run'
+import { onBackdrop } from './backdrop'
 import { onBand } from './band'
-import { onDispatch } from './dispatch'
+import { onDispatch } from './offer'
 import { onEvents } from './events'
 import { PHASES, TIERS } from './flow'
 import { hubCardOf, isShowing } from './hub'
@@ -19,10 +20,13 @@ import { reconcile } from './roster'
 import { isSame } from './same'
 import { HUB_PANE } from './state'
 import { onTranscript } from './transcript'
+import { setMainTranscript } from './about'
+import { isCrewBehind, withoutGone, writeAgents } from './crew-view'
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
+const transcriptAtom = atom({ plugin: 'savvy-progress', key: 'transcript' } as const, '')
 const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
-const now = atom({ plugin: 'savvy-progress', key: 'now' } as const, 0)
+const minute = atom({ plugin: 'savvy-progress', key: 'minute' } as const, 0)
 const limit = atom({ plugin: 'savvy-progress', key: 'limit' } as const, null)
 const flow = atom({ plugin: 'savvy-progress', key: 'flow' } as const, null)
 const job = atom({ plugin: 'savvy-progress', key: 'job' } as const, null)
@@ -34,6 +38,7 @@ const chats = atom({ plugin: 'savvy-progress', key: 'chats' } as const, [])
 type On = Parameters<Register>[0]
 
 const TICK_MS = 1000
+const MINUTE_MS = 60_000
 // With nothing running, the engine's roster is asked every this many beats: an agent this mod missed still shows within seconds.
 const IDLE_ROSTER_BEATS = 5
 // The project's agents folder (from the working directory), and the same folder under $HOME.
@@ -154,33 +159,41 @@ async function scanTypes($: EngineInterface): Promise<void> {
 // A timer's write runs none of this mod's own state hooks, so the hub card is brought in line here.
 async function syncRoster($: EngineInterface): Promise<void> {
   try {
-    const roster = await $.agent.list()
+    const listed = await $.agent.list().catch(() => null)
+    const roster = listed === null ? null : await withoutGone($, listed)
     const at = await $.clock.now()
     const prev = await read($, agents)
-    if (reconcile(prev, roster, at) === prev) return
-    await update($, agents, list => reconcile(list, roster, at))
+    // A failed read is no roster (nobody counted missing for it); the states still move on with the clock.
+    const fold = (list: AgentRun[]): AgentRun[] => withStates(roster === null ? list : reconcile(list, roster, at), at)
+    // A card write that failed earlier is retried here: the list itself may not move again for hours.
+    if (fold(prev) === prev && !isCrewBehind()) return
+    await writeAgents($, fold)
     await syncHub($)
   } catch (error) {
     $.ui.log(`savvy-progress: no agent list this beat (${String(error)})`, { to: 'debug' })
   }
 }
 
-// One beat a second: the roster is folded in, and the running agents' clocks tick while any runs.
-// Idle, the roster is asked only every few beats; a spawn seen here makes a run at once, so the next beat is busy.
+// One beat a second while a helper works or is silent: the roster is folded in, each state brought up to the clock
+// (a silent one crosses its threshold here, once), and the minute moves. Otherwise (none, or only waiting ones) the
+// roster is asked every few beats; a spawn seen here makes a run at once, so the next beat is busy.
 function startBeat($: EngineInterface): void {
   let idleBeats = 0
   $.clock.every(TICK_MS, () => {
     void (async () => {
-      const isBusy = crewOf(await read($, agents)).some(isRunning)
+      const isBusy = crewOf(await read($, agents)).some(a => kindOf(a) === 'working' || kindOf(a) === 'silent')
       idleBeats = isBusy ? 0 : idleBeats + 1
       if (isBusy || idleBeats >= IDLE_ROSTER_BEATS) {
         idleBeats = 0
         await syncRoster($)
       }
       const list = await read($, agents)
-      if (!list.some(isRunning)) return
+      // Only a working or silent helper's words say a time ("12 dk'dır ses yok"): a waiting one moves no minute.
+      if (!list.some(a => kindOf(a) === 'working' || kindOf(a) === 'silent')) return
+      // Only the minute is written: no draw reads a clock that moves each second (a redraw a second cost the strip).
       const at = await $.clock.now()
-      await update($, now, () => at)
+      const whole = Math.floor(at / MINUTE_MS) * MINUTE_MS
+      if ((await read($, minute)) !== whole) await update($, minute, () => whole)
     })()
   })
 }
@@ -222,8 +235,17 @@ function onHubSources(on: On): void {
 }
 
 export const register: Register = (on, options) => {
+  // The transcript's path comes with the classic start, and again after /clear, a resume or a fork.
+  // Kept in state as well, since a reload runs session.start again but not the classic start.
+  on('classic.SessionStart', async ($, e, next) => {
+    const path = typeof e.transcript_path === 'string' ? e.transcript_path : ''
+    setMainTranscript(path)
+    await update($, transcriptAtom, () => path)
+    return next(e)
+  }).catch(($, e, next) => next(e))
   on('session.start', async ($, e, next) => {
     setLang(await detectLang($, options.language))
+    setMainTranscript(await read($, transcriptAtom))
     const started = await next(e)
     await $.tool.register(PROGRESS_SPEC)
     await $.tool.register(STEP_SPEC)
@@ -232,6 +254,9 @@ export const register: Register = (on, options) => {
       description: t().command,
     })
     startBeat($)
+    // A reload (a new build of this mod) heals at once: the engine's agent list folded in, the rows' cards written.
+    await syncRoster($)
+    await writeAgents($, list => list)
     await seedLimit($)
     await scanTypes($)
     await syncHub($, true)
@@ -242,6 +267,7 @@ export const register: Register = (on, options) => {
   onPane(on)
   onDispatch(on)
   onBand(on, { isCrabInBand: options.crabInBand === true })
+  onBackdrop(on)
   onPresence(on)
   onHubSources(on)
   onTranscript(on)

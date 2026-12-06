@@ -52,12 +52,6 @@ function projectNamer(places: Record<string, number>): (path: string) => string 
   return path => best.get(foldName(baseName(path)))?.name ?? baseName(path)
 }
 
-function namedFrom(table: Record<string, number>, isKept: (path: string) => boolean): Named | null {
-  const top = topOf(Object.fromEntries(Object.entries(table).filter(([path]) => isKept(path))))
-
-  return top === null ? null : { ...top, name: baseName(top.name) }
-}
-
 // The longest run of days in a row, each with a prompt.
 export function longestStreak(days: readonly string[]): number {
   const sorted = days.map(day => Date.parse(`${day}T12:00:00Z`)).sort((a, b) => a - b)
@@ -126,9 +120,9 @@ export function weekdaysOf(days: Record<string, number>): number[] {
   return week
 }
 
-// `claude-opus-5-5-20261001` reads Opus 5.5; a name it does not know stays as it came.
+// `claude-opus-5-5-20261001` reads Opus 5.5 and `claude-sonnet-4-20250514` Sonnet 4 (a date is no minor version); a name it does not know stays as it came.
 export function modelLabel(id: string): string {
-  const parts = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?/.exec(id)
+  const parts = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2})(?!\d))?(?:-\d{8})?/.exec(id)
   if (parts === null) return id
   const family = parts[1] ?? ''
 
@@ -171,6 +165,7 @@ export function wrappedOf(raw: Raw, spec: { year: number; readAt: number }): Wra
   const agentCalls = sumOf(Object.entries(raw.tools).filter(([name]) => AGENT_TOOLS.has(name)).map(([, count]) => count))
   const nightShare = night / prompts
   const peak = Math.max(...hours)
+  const files = topRows(Object.fromEntries(Object.entries(raw.files).filter(([path]) => !SCRATCH.test(path))), baseName)
 
   return {
     ...spec,
@@ -190,7 +185,6 @@ export function wrappedOf(raw: Raw, spec: { year: number; readAt: number }): Wra
     toolCalls: sumOf(Object.values(raw.tools)),
     agentCalls,
     topTool: topOf(raw.tools),
-    topFile: namedFrom(raw.files, path => !SCRATCH.test(path)),
     topProject: topRows(raw.places, projectNamer(raw.places))[0] ?? null,
     longestChat: Math.max(0, ...raw.chats),
     linesAdded: raw.linesAdded,
@@ -200,8 +194,11 @@ export function wrappedOf(raw: Raw, spec: { year: number; readAt: number }): Wra
     weekdays: weekdaysOf(days),
     projects: topRows(raw.places, projectNamer(raw.places)),
     tools: topRows(raw.tools),
-    files: topRows(Object.fromEntries(Object.entries(raw.files).filter(([path]) => !SCRATCH.test(path))), baseName),
+    files,
+    // The busiest file is the first row of the same list the code page draws, so the two never disagree.
+    topFile: files[0] ?? null,
     models: topRows(raw.models, modelLabel),
+    modelReplies: sumOf(Object.values(raw.models)),
     agentRuns: sumOf(raw.agents.map(agent => agent.runs)),
     agentTools: sumOf(raw.agents.map(agent => agent.tools)),
     agentTokens: sumOf(raw.agents.map(agent => agent.tokens)),

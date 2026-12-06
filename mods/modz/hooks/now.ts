@@ -1,16 +1,15 @@
-// The hub's "Now" area: what fails or waits, what runs, and the usage, read without leaving the hub. Each is a
-// mod's own row lifted to the top, with the lines of its live payload (HubLive) under it. Pure: no `$`.
+// The hub's top, answering "what is happening now?": the plan's current step, the agents at work, anything else that
+// runs, then what needs the person (a failure, a held command, a limit near). Each is a mod's own row lifted to the
+// top, with the lines of its live payload (HubLive) under it. Pure: no `$`.
 import type { HubCard } from '../types'
 import type { HubRow } from './hub'
 import { hubWords } from './words'
 
-// Usage is always worth a glance, so its row stands in the area whenever its mod reports.
-export const USAGE_PANE = 'usage'
-
 export type NowLine = { label: string; value: string }
 
 // A row in the area, its live lines and how many more its mod has than the lines say.
-export type NowRow = { row: HubRow; lines: NowLine[]; more: number }
+// `needsYou`: a failure or a warning, drawn under its own heading after the running work.
+export type NowRow = { row: HubRow; lines: NowLine[]; more: number; needsYou: boolean }
 
 const SECOND = 1_000
 const MINUTE_S = 60
@@ -29,21 +28,24 @@ export function elapsedText(ms: number): string {
   return minutes < HOUR_M ? ago.minutes(minutes) : ago.hours(Math.floor(minutes / HOUR_M), minutes % HOUR_M)
 }
 
-// What leads: a failure, then a warning (a held command, a limit near), then running work, then the usage.
-const RANK_BAD = 4
-const RANK_WARN = 3
-const RANK_LIVE = 2
-const RANK_USAGE = 1
+// The running work in the order a person asks of it: where the plan is, who works on it, then the rest. What needs
+// the person follows, a failure before a warning.
+const LIVE_FIRST = ['plan', 'agents']
+const RANK_BAD = 0
+const RANK_WARN = 1
+const RANK_OTHER_LIVE = LIVE_FIRST.length
+
+const needsYou = (card: HubCard): boolean => card.tone === 'bad' || card.tone === 'warn'
+const isRunning = (card: HubCard): boolean => card.tone === 'live' || card.live !== undefined
 
 function rankOf(card: HubCard): number {
-  if (card.tone === 'bad') return RANK_BAD
-  if (card.tone === 'warn') return RANK_WARN
-  if (card.live !== undefined) return RANK_LIVE
+  if (needsYou(card)) return card.tone === 'bad' ? RANK_BAD : RANK_WARN
+  const at = LIVE_FIRST.indexOf(card.pane)
 
-  return card.pane === USAGE_PANE ? RANK_USAGE : 0
+  return at === -1 ? RANK_OTHER_LIVE : at
 }
 
-const isNow = (card: HubCard | null): card is HubCard => card !== null && (card.detail !== '' || card.live !== undefined) && rankOf(card) > 0
+const isNow = (card: HubCard | null): card is HubCard => card !== null && (card.detail !== '' || card.live !== undefined) && (needsYou(card) || isRunning(card))
 
 function linesOf(card: HubCard, now: number): NowLine[] {
   return (card.live?.lines ?? []).map(line => {
@@ -53,12 +55,12 @@ function linesOf(card: HubCard, now: number): NowLine[] {
   })
 }
 
-// The area's rows, the most pressing first; rows of one rank keep the hub's own order.
+// The area's rows: the running ones first in their order, then what needs the person; one rank keeps the hub's order.
 export function nowOf(rows: HubRow[], now: number): NowRow[] {
-  return rows
-    .flatMap(row => (isNow(row.card) ? [{ row, lines: linesOf(row.card, now), more: row.card.live?.more ?? 0, rank: rankOf(row.card) }] : []))
-    .sort((a, b) => b.rank - a.rank)
-    .map(({ row, lines, more }) => ({ row, lines, more }))
+  const items = rows.flatMap(row => (isNow(row.card) ? [{ row, card: row.card }] : []))
+  const of = (wantsYou: boolean) => items.filter(item => needsYou(item.card) === wantsYou).sort((a, b) => rankOf(a.card) - rankOf(b.card))
+
+  return [...of(false), ...of(true)].map(({ row, card }) => ({ row, lines: linesOf(card, now), more: card.live?.more ?? 0, needsYou: needsYou(card) }))
 }
 
 // Whether any card shows a time that runs: only then does the hub redraw on its own beat.

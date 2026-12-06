@@ -1,5 +1,5 @@
-import { costText, filledCells, resetText, valueText } from './format'
-import { hasReset, isCritical } from './model'
+import { costText, filledCells, resetText } from './format'
+import { gaugeValue, hasReset, isCritical } from './model'
 import type { GaugeView, Resets } from './model'
 import { terminalColor } from './theme'
 import type { Tone } from './theme'
@@ -63,7 +63,7 @@ function gaugeTree(ui: Ui, gauge: GaugeView, layout: Layout) {
     <Box key={`gauge-${gauge.id}`} flexDirection="row" columnGap={1}>
       <Text dimColor>{gauge.short}</Text>
       {layout.barWidth > 0 && barTree(ui, { gauge, width: layout.barWidth })}
-      {toneText(ui, { text: valueText(gauge.percent), tone: gauge.tone })}
+      {toneText(ui, { text: gaugeValue(gauge), tone: gauge.tone })}
       {layout.hasAlert && gauge.alert !== '' && <Text>{gauge.alert}</Text>}
       {showsReset && toneText(ui, { text: resetText(gauge.reset), tone: resetTone })}
     </Box>

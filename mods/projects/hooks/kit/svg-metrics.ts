@@ -88,7 +88,8 @@ export type Measure = (text: string) => number
 
 // `text` cut to `max` px with an ellipsis, or whole when it fits.
 export function fitText(text: string, max: number, measure: Measure): string {
-  if (measure(text) <= max) return text
+  // No room given (NaN) cuts nothing rather than everything.
+  if (Number.isNaN(max) || measure(text) <= max) return text
 
   const chars = [...text]
 
@@ -102,7 +103,8 @@ export type WrapOpts = { max: number; maxLines: number; measure: Measure }
 // Words laid into at most `maxLines` lines of `max` px; the last line ends in an ellipsis
 // when text is left over. A word longer than a line is cut.
 export function wrapText(text: string, o: WrapOpts): string[] {
-  const { max, maxLines, measure } = o
+  const { max, measure } = o
+  const maxLines = Math.max(1, o.maxLines)
   const words = text.split(/\s+/).filter(Boolean)
   const lines: string[] = []
   let line = ''
@@ -115,7 +117,7 @@ export function wrapText(text: string, o: WrapOpts): string[] {
       continue
     }
     if (lines.length === maxLines - 1) return [...lines, fitText(`${line} ${words.slice(i).join(' ')}`, max, measure)]
-    lines.push(line)
+    lines.push(fitText(line, max, measure))
     line = word
   }
 

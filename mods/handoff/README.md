@@ -17,7 +17,7 @@ Or in one step: `/plugin install handoff --marketplace partalemre/MODZ`.
 
 - **Before any compaction** of the main conversation (`/compact`, automatic at the engine's threshold, idle compaction
   before the prompt cache runs out, or another mod's): the working notes are written to
-  `.claude/handoff/<yyyy-mm-dd-hhmm>-compact.md` before the engine summarizes, with no model call. A compaction never
+  `.claude/handoff/<yyyy-mm-dd-hhmmss>-compact.md` before the engine summarizes, with no model call. A compaction never
   takes your context with it unsaved. They are not handed to the next chat: that stays the handoff's job.
 - **After a compaction:** one line above the prompt, `Compacted (automatic) · 182k → 24k tokens · working notes saved`
   (sizes when the engine reports them), with **Restore working notes** and **Dismiss**. Only the press puts the notes
@@ -45,9 +45,13 @@ Or in one step: `/plugin install handoff --marketplace partalemre/MODZ`.
 
 ## What a note holds
 
-Written to `.claude/handoff/<yyyy-mm-dd-hhmm>.md` in the main repository, even from a worktree, so the note
-outlives the worktree (add `.claude/handoff/` to `.gitignore` if you do not
-want the notes committed):
+**Read this first:** a note holds the last three prompts you typed, word for word (trimmed). The notes folder is
+**not** ignored by git unless you ignore it yourself, so `git add .` or `git add -A` puts your prompts into a saved
+version (commit), and a push puts them on GitHub. If that is not what you want, add the line `.claude/handoff/` to
+the repository's `.gitignore` once.
+
+Written to `.claude/handoff/<yyyy-mm-dd-hhmmss>.md` in the main repository, even from a worktree, so the note
+outlives the worktree:
 
 - the last three prompts you typed (the goal), trimmed;
 - the open steps of the plan, when [plan-steps](../plan-steps) runs;

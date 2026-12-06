@@ -8,7 +8,7 @@ import type { Candidate, Idea, IdeasView } from '../types'
 import type { Look } from './card'
 import { headSvg } from './ideas-svg'
 import { paneMotion } from './kit/moving'
-import { mineWords } from './mine-words'
+import { mineWords, plainTool } from './mine-words'
 import { MAX_CHATS } from './transcripts'
 import { TERMINAL, palette } from './theme'
 import type { Palette } from './theme'
@@ -74,11 +74,15 @@ function action(ink: Ink, c: PaneInput, i: number): RenderElement {
   const says = mineWords()
   const idea = c.view.ideas[i] as Idea
   const state = c.states[i]
+  // Keyed by the idea's text, its identity here, and labelled the same in every state: a desktop replays a press
+  // after waking only onto a button of that key whose label did not change (kit/press.tsx), and a new /mine run
+  // replaces the list, so an index would land the press on another idea.
   if (idea.type !== 'rule') {
-    const label = c.copied === idea.text ? says.copied : says.copy
-    return ink.ui.Button({ key: `idea-copy:${i}`, label, plain: true, dimColor: true, onPress: press => c.on.copy(i, press.surface) })
+    const copy = ink.ui.Button({ key: `idea-copy:${idea.text}`, label: says.copy, plain: true, dimColor: true, onPress: press => c.on.copy(i, press.surface) })
+    if (c.copied !== idea.text) return copy
+    return ink.ui.Box({ flexDirection: 'row', gap: 1, alignItems: 'center', children: [ink.ui.Text({ ...tone(ink, 'lo'), children: [says.copied] }), copy] })
   }
-  if (state === undefined) return ink.ui.Button({ key: `idea-save:${i}`, label: says.save, plain: true, onPress: () => c.on.save(i) })
+  if (state === undefined) return ink.ui.Button({ key: `idea-save:${idea.text}`, label: says.save, plain: true, onPress: () => c.on.save(i) })
   const text = { waiting: says.waiting, known: says.known, saved: says.saved }[state]
   const check = ink.ui.Text({ color: ink.isDesktop ? ink.p.role.ok.fg : TERMINAL.ok, children: ['✓'] }) // the result itself: the one place Moss stays
   return ink.ui.Text({ ...tone(ink, 'mid'), children: [check, ` ${text}`] })
@@ -94,7 +98,7 @@ function ideaRow(ink: Ink, c: PaneInput, i: number): RenderElement {
   const { Box, Text } = ink.ui
   const idea = c.view.ideas[i] as Idea
   const says = mineWords()
-  return frame(ink, { key: `idea:${i}`, children: [
+  return frame(ink, { key: `idea:${idea.text}`, children: [
     Text({ wrap: 'wrap', children: [tag(ink, says.type[idea.type]), Text({ bold: true, ...tone(ink, 'hi'), children: [idea.text] })] }),
     Text({ wrap: 'wrap', ...tone(ink, 'mid'), children: [idea.why] }),
     Box({ flexDirection: 'row', gap: 1, flexWrap: 'wrap', alignItems: 'center', children: [
@@ -106,7 +110,7 @@ function ideaRow(ink: Ink, c: PaneInput, i: number): RenderElement {
 function candidateRow(ink: Ink, cand: Candidate, i: number): RenderElement {
   const says = mineWords()
   return frame(ink, { key: `cand:${i}`, children: [
-    ink.ui.Text({ wrap: 'wrap', children: [tag(ink, says.kind[cand.kind]), ink.ui.Text({ ...tone(ink, 'hi'), children: [cand.sample] })] }),
+    ink.ui.Text({ wrap: 'wrap', children: [tag(ink, says.kind[cand.kind]), ink.ui.Text({ ...tone(ink, 'hi'), children: [cand.kind === 'held' ? plainTool(cand.sample) : cand.sample] })] }),
     ink.ui.Text({ ...tone(ink, 'lo'), children: [says.seen(cand.count, cand.chats)] }),
   ] })
 }

@@ -1,52 +1,78 @@
 // Built by `bin/modz build` from the files beside it. Never edited by hand.
 import { atom, update, read } from 'claude-code';
 
-const ROLES = ["read", "edit", "run", "ok", "warn", "danger", "plan"];
-const role = (fg, tint, line) => ({ fg, tint, line });
-const DARK = {
-  sheet: "#191917",
-  card: "#1F1F1C",
-  inset: "#171715",
-  line: "#2E2E2A",
-  lineStrong: "#45443F",
-  track: "#34332F",
-  hi: "#F0EEE8",
-  mid: "#C2BEB4",
-  lo: "#8E8A80",
-  roles: {
-    read: role("#7FB6E8", "#1E2B37", "#2F4A63"),
-    edit: role("#E58A5F", "#38251D", "#6A3E2D"),
-    run: role("#B19CF3", "#29243D", "#4A3F75"),
-    ok: role("#6FC593", "#1B2F25", "#2F5A42"),
-    warn: role("#E9B949", "#332D19", "#66552A"),
-    danger: role("#F2727F", "#3B2023", "#74343C"),
-    plan: role("#E07BC0", "#351F2E", "#6B3A5C")
-  }
+const EASE = "cubic-bezier(.2,.8,.2,1)";
+const INK$1 = (cls) => `.${cls}{fill:#fff}@media (prefers-color-scheme: light){.${cls}{fill:#000}}`;
+const RULES$1 = {
+  "m-in": `.m-in{animation:m-in .2s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(4px)}}`,
+  "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
+  "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
+  "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
+  "m-pop": `.m-pop{transform-box:fill-box;transform-origin:center;animation:m-pop .32s ${EASE}}@keyframes m-pop{40%{transform:scale(1.14)}}`,
+  "m-flash": `${INK$1("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
+  "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
+  "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
+  "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
+  "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s ease-out infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
+  "m-scan": `.m-scan{animation:m-scan 1.6s ${EASE} infinite}@keyframes m-scan{0%{opacity:0}20%,70%{opacity:1}to{opacity:0;transform:translateY(var(--m-scan,8px))}}`,
+  "m-write": `.m-write{stroke-dasharray:1;animation:m-write 1.4s ${EASE} infinite}@keyframes m-write{from{stroke-dashoffset:1}60%,to{stroke-dashoffset:0}}`,
+  "m-caret": ".m-caret{animation:m-caret 1s steps(1) infinite}@keyframes m-caret{50%{opacity:0}}",
+  "m-sweep": ".m-sweep{transform-box:fill-box;transform-origin:center;animation:m-sweep 1.6s ease-in-out infinite}@keyframes m-sweep{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}",
+  "m-ticks": `.m-ticks>*{animation:m-ticks 1.8s ${EASE} infinite}.m-ticks>:nth-child(2){animation-delay:.3s}.m-ticks>:nth-child(3){animation-delay:.6s}@keyframes m-ticks{0%,8%{opacity:0;transform:translateY(2px)}24%,84%{opacity:1;transform:none}to{opacity:0}}`,
+  "m-wash": `${INK$1("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
+  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .12s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
 };
-const LIGHT = {
-  sheet: "#F4F2EC",
-  card: "#FFFFFF",
-  inset: "#F6F4EF",
-  line: "#E4E0D6",
-  lineStrong: "#CFC9BC",
-  track: "#ECE8DF",
-  hi: "#1C1B19",
-  mid: "#4F4B44",
-  lo: "#77726A",
-  roles: {
-    read: role("#2464A0", "#E7F0F9", "#B9D3EC"),
-    edit: role("#A94A26", "#FBEDE6", "#EFC6B4"),
-    run: role("#6243C4", "#F0ECFC", "#CFC3F3"),
-    ok: role("#1F6E43", "#E4F4EA", "#B5DEC4"),
-    warn: role("#8A6000", "#FBF2D9", "#EBD48F"),
-    danger: role("#C0263A", "#FCE8EA", "#F1B9C0"),
-    plan: role("#A8337F", "#FBE9F4", "#EDBFDC")
-  }
+function motionRules(body) {
+  const isNew = (name) => !body.includes(`@keyframes ${name}{`) && !body.includes(`.${name}{`);
+  return Object.keys(RULES$1).filter((name) => new RegExp(`\\b${name}\\b`).test(body) && isNew(name)).map((name) => RULES$1[name]).join("");
+}
+Object.values(RULES$1).join("");
+
+const ROLES = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
+const DARK_ALPHA = { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, lineStrong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52, tint: 0.16, roleLine: 0.36 };
+const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52, tint: 0.1, roleLine: 0.32 };
+const HEX_RADIX = 16;
+function alphaOf(hex, alpha) {
+  const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX));
+  return `rgba(${channels.join(",")},${alpha})`;
+}
+const ROLE_FG = {
+  read: ["#7FB6E8", "#2464A0"],
+  edit: ["#E58A5F", "#A94A26"],
+  run: ["#B19CF3", "#6243C4"],
+  search: ["#5CC8C2", "#12757A"],
+  ok: ["#6FC593", "#1F6E43"],
+  warn: ["#E9B949", "#8A6000"],
+  danger: ["#F2727F", "#C0263A"],
+  plan: ["#E07BC0", "#A8337F"]
 };
+function paletteOf(isLight) {
+  const a = isLight ? LIGHT_ALPHA : DARK_ALPHA;
+  const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
+  const roles = Object.fromEntries(ROLES.map((name) => {
+    const fg = ROLE_FG[name][isLight ? 1 : 0];
+    return [name, { fg, tint: alphaOf(fg, a.tint), line: alphaOf(fg, a.roleLine) }];
+  }));
+  return {
+    sheet: ink(a.sheet),
+    card: ink(a.card),
+    inset: ink(a.inset),
+    line: ink(a.line),
+    lineStrong: ink(a.lineStrong),
+    track: ink(a.track),
+    hi: ink(a.hi),
+    mid: ink(a.mid),
+    lo: ink(a.lo),
+    onRole: isLight ? "#FFFFFF" : "rgba(0,0,0,.84)",
+    roles
+  };
+}
+const DARK = paletteOf(false);
+const LIGHT = paletteOf(true);
 const palette = (isLight) => isLight ? LIGHT : DARK;
 const OWN_BADGES = {
-  doc: { dark: { fg: "#B8AADA", tint: "#252230" }, light: { fg: "#5A4691", tint: "#F6F4FD" } },
-  misc: { dark: { fg: DARK.lo, tint: DARK.inset }, light: { fg: LIGHT.mid, tint: LIGHT.track } }
+  doc: { dark: { fg: "#B8AADA", tint: alphaOf("#B8AADA", DARK_ALPHA.tint) }, light: { fg: "#5A4691", tint: alphaOf("#5A4691", LIGHT_ALPHA.tint) } },
+  misc: { dark: { fg: DARK.mid, tint: DARK.track }, light: { fg: LIGHT.mid, tint: LIGHT.track } }
 };
 const MOTION = {
   quickMs: 120,
@@ -95,6 +121,7 @@ function svgStyle(body) {
     `text{font-family:${FONT}}.mono{font-family:${MONO};font-variant-numeric:tabular-nums}`,
     rules,
     loops,
+    body === undefined ? "" : motionRules(body),
     REDUCED
   ].join("");
 }
@@ -231,10 +258,6 @@ function projectNamer(places) {
   }
   return (path) => best.get(foldName(baseName(path)))?.name ?? baseName(path);
 }
-function namedFrom(table, isKept) {
-  const top = topOf(Object.fromEntries(Object.entries(table).filter(([path]) => isKept(path))));
-  return top === null ? null : { ...top, name: baseName(top.name) };
-}
 function longestStreak(days) {
   const sorted = days.map((day) => Date.parse(`${day}T12:00:00Z`)).sort((a, b) => a - b);
   let best = 0;
@@ -295,7 +318,7 @@ function weekdaysOf(days) {
   return week;
 }
 function modelLabel(id) {
-  const parts = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?/.exec(id);
+  const parts = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2})(?!\d))?(?:-\d{8})?/.exec(id);
   if (parts === null)
     return id;
   const family = parts[1] ?? "";
@@ -331,6 +354,7 @@ function wrappedOf(raw, spec) {
   const agentCalls = sumOf(Object.entries(raw.tools).filter(([name]) => AGENT_TOOLS.has(name)).map(([, count]) => count));
   const nightShare = night / prompts;
   const peak = Math.max(...hours);
+  const files = topRows(Object.fromEntries(Object.entries(raw.files).filter(([path]) => !SCRATCH.test(path))), baseName);
   return {
     ...spec,
     firstDay: dayNames[0],
@@ -349,7 +373,6 @@ function wrappedOf(raw, spec) {
     toolCalls: sumOf(Object.values(raw.tools)),
     agentCalls,
     topTool: topOf(raw.tools),
-    topFile: namedFrom(raw.files, (path) => !SCRATCH.test(path)),
     topProject: topRows(raw.places, projectNamer(raw.places))[0] ?? null,
     longestChat: Math.max(0, ...raw.chats),
     linesAdded: raw.linesAdded,
@@ -359,8 +382,10 @@ function wrappedOf(raw, spec) {
     weekdays: weekdaysOf(days),
     projects: topRows(raw.places, projectNamer(raw.places)),
     tools: topRows(raw.tools),
-    files: topRows(Object.fromEntries(Object.entries(raw.files).filter(([path]) => !SCRATCH.test(path))), baseName),
+    files,
+    topFile: files[0] ?? null,
     models: topRows(raw.models, modelLabel),
+    modelReplies: sumOf(Object.values(raw.models)),
     agentRuns: sumOf(raw.agents.map((agent) => agent.runs)),
     agentTools: sumOf(raw.agents.map((agent) => agent.tools)),
     agentTokens: sumOf(raw.agents.map((agent) => agent.tokens)),
@@ -374,268 +399,6 @@ function wrappedOf(raw, spec) {
 function isWrapped(value) {
   const w = value;
   return typeof w === "object" && w !== null && typeof w.year === "number" && typeof w.prompts === "number" && typeof w.persona === "string" && typeof w.days === "object" && w.days !== null && Array.isArray(w.agents) && Array.isArray(w.months) && Array.isArray(w.projects) && Array.isArray(w.hours) && Array.isArray(w.models) && typeof w.projectKinds === "object" && w.projectKinds !== null;
-}
-
-let current = "en";
-const langOf = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
-function setLang(value) {
-  current = langOf(value);
-  return current;
-}
-const pick = (table) => table[current];
-
-const THOUSAND = 1000;
-const MILLION = 1e6;
-function compact(value) {
-  if (value >= MILLION)
-    return `${(value / MILLION).toFixed(1).replace(/\.0$/, "")}M`;
-  if (value >= 10 * THOUSAND)
-    return `${Math.round(value / THOUSAND)}k`;
-  if (value >= THOUSAND)
-    return `${(value / THOUSAND).toFixed(1).replace(/\.0$/, "")}k`;
-  return String(Math.round(value));
-}
-const some = (value, one, other) => `${compact(value)} ${Math.round(value) === 1 ? one : other}`;
-const MONTHS = {
-  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
-  tr: ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"]
-};
-function shortDay(day) {
-  const [, month, date] = day.split("-");
-  const name = pick(MONTHS)[Number(month) - 1] ?? "";
-  return pick({ en: `${name} ${Number(date)}`, tr: `${Number(date)} ${name}` });
-}
-const PERSONAS = {
-  commander: {
-    en: ["The Commander", "I rarely go alone. I send agents."],
-    tr: ["Komutan", "Tek başıma gitmiyorum. Ajan gönderiyorum."]
-  },
-  owl: {
-    en: ["The Night Owl", "My best work starts after midnight."],
-    tr: ["Gece Kuşu", "En iyi işlerim gece yarısından sonra başlıyor."]
-  },
-  marathoner: {
-    en: ["The Marathoner", "I stay in one chat until it is done."],
-    tr: ["Maratoncu", "Bir sohbete girince iş bitmeden çıkmıyorum."]
-  },
-  director: {
-    en: ["The Director", "Cut. Again. My hand stays on the stop button."],
-    tr: ["Yönetmen", "Kestik, baştan. Elim hep durdur düğmesinde."]
-  },
-  sprinter: {
-    en: ["The Sprinter", "Ask, get it, close the chat. Next."],
-    tr: ["Sprinter", "Sor, al, sohbeti kapat. Sıradaki."]
-  },
-  builder: {
-    en: ["The Builder", "Steady chats, steady work. Things get shipped."],
-    tr: ["Yapıcı", "Düzenli sohbet, düzenli iş. Bir şeyler çıkıyor."]
-  }
-};
-const personaName = (persona) => pick(PERSONAS[persona])[0];
-const personaLine = (persona) => pick(PERSONAS[persona])[1];
-const hourText = (hour) => `${String(hour).padStart(2, "0")}:00`;
-const longMonths = {
-  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
-  tr: ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
-};
-const monthName = (month) => pick(longMonths)[Number(month.split("-")[1]) - 1] ?? month;
-const shortMonth = (month) => pick(MONTHS)[Number(month.split("-")[1]) - 1] ?? month;
-const words = () => pick({
-  en: {
-    agentsTitle: "Agents",
-    agentsLine: (runs, tools) => `${some(runs, "run", "runs")}, ${some(tools, "tool call", "tool calls")}`,
-    agentRun: (runs) => `${some(runs, "run", "runs")}`,
-    agentMeta: (tools, tokens) => `${some(tools, "tool", "tools")} · ${some(tokens, "token", "tokens")}`,
-    monthsTitle: "Month by month",
-    monthMeta: (prompts, runs) => `${some(prompts, "prompt", "prompts")} · ${some(runs, "agent", "agents")}`,
-    projectKind: (kind) => ({ claude: "Claude tool", game: "Game", mobile: "Mobile app", web: "Web app", tool: "Code tool", writing: "Research", other: "Project" })[kind],
-    fileKind: ({ kind, language }) => language !== null ? `${language} file` : { test: "Test file", agent: "Agent instructions", doc: "Document", config: "Settings file", style: "Stylesheet", data: "Data file", script: "Shell script", code: "Code file" }[kind],
-    filmMake: "Make the video",
-    filmMaking: (made, total) => `Making the video: ${made}/${total} frames…`,
-    filmReady: (path) => `Video saved: ${path}`,
-    filmFailed: (reason) => `No video: ${reason}`,
-    filmNoFfmpeg: "ffmpeg is needed (brew install ffmpeg); macOS draws the frames.",
-    paneTitle: "Wrapped",
-    commandHelp: "Your year with Claude Code: a card and a video. /wrapped 2025 picks a year",
-    hubHint: "Your year with Claude Code on one card",
-    hubDetail: (w) => `${w.year}: ${personaName(w.persona)}, ${some(w.prompts, "prompt", "prompts")}`,
-    opened: "Wrapped pane opened.",
-    badYear: "Give a year like 2026, or nothing for this one.",
-    reading: (year) => `Reading your ${year} transcripts…`,
-    readingHint: "A few minutes at most on a big archive. You can keep working.",
-    idle: "Nothing read yet.",
-    empty: (year) => `No prompts from ${year} in the transcripts on this machine.`,
-    emptyHint: "Claude Code removes old transcripts after 30 days unless cleanupPeriodDays in settings keeps them.",
-    failed: "The transcripts could not be read",
-    noRoot: "Their folder is not known yet: send a prompt, then try again.",
-    title: (year) => `My ${year} with Claude Code`,
-    range: (w) => `${shortDay(w.firstDay)} to ${shortDay(w.lastDay)}, from the transcripts on my machine`,
-    prompts: "prompts",
-    sessions: "chats",
-    activeDays: "active days",
-    streak: "day streak",
-    linesAdded: "lines added",
-    apiValue: "at API prices",
-    rightRow: "Claude said I was right",
-    rightValue: (count) => `${some(count, "time", "times")}`,
-    stopsRow: "I stopped Claude",
-    stopsValue: (count) => `${some(count, "time", "times")}`,
-    hourRow: "Busiest hour",
-    hourValue: hourText,
-    nightRow: "Prompts after midnight",
-    percent: (value) => `${value}%`,
-    toolRow: "Favorite tool",
-    toolValue: (name, count) => `${name}, ${some(count, "time", "times")}`,
-    novelsRow: "Claude wrote about",
-    novelsValue: (count) => `${some(count, "novel", "novels")}`,
-    fileRow: "Most-edited file",
-    fileValue: (name, count) => `${name}, ${some(count, "edit", "edits")}`,
-    projectRow: "Top project",
-    projectValue: (name, count) => `${name}, ${some(count, "prompt", "prompts")}`,
-    chatRow: "Longest chat",
-    chatValue: (count) => `${some(count, "prompt", "prompts")}`,
-    made: "made with MODZ",
-    showNames: "Show real names",
-    hideNames: "Back to categories",
-    readAgain: "Read again",
-    readAt: (when) => `Read on ${when}.`
-  },
-  tr: {
-    agentsTitle: "Ajanlar",
-    agentsLine: (runs, tools) => `${compact(runs)} çalıştırma, ${compact(tools)} araç çağrısı`,
-    agentRun: (runs) => `${compact(runs)} görev`,
-    agentMeta: (tools, tokens) => `${compact(tools)} araç · ${compact(tokens)} token`,
-    monthsTitle: "Ay ay",
-    monthMeta: (prompts, runs) => `${compact(prompts)} mesaj · ${compact(runs)} ajan`,
-    projectKind: (kind) => ({ claude: "Claude aracı", game: "Oyun", mobile: "Mobil uygulama", web: "Web uygulaması", tool: "Kod aracı", writing: "Araştırma", other: "Proje" })[kind],
-    fileKind: ({ kind, language }) => language !== null ? `${language} dosyası` : { test: "Test dosyası", agent: "Ajan talimatı", doc: "Doküman", config: "Ayar dosyası", style: "Stil dosyası", data: "Veri dosyası", script: "Kabuk betiği", code: "Kod dosyası" }[kind],
-    filmMake: "Video yap",
-    filmMaking: (made, total) => `Video yapılıyor: ${made}/${total} kare…`,
-    filmReady: (path) => `Video kaydedildi: ${path}`,
-    filmFailed: (reason) => `Video yok: ${reason}`,
-    filmNoFfmpeg: "ffmpeg gerekiyor (brew install ffmpeg); kareleri macOS çiziyor.",
-    paneTitle: "Wrapped",
-    commandHelp: "Claude Code ile yılın: kart ve video. /wrapped 2025 başka bir yılı seçer",
-    hubHint: "Claude Code ile yılın tek kartta",
-    hubDetail: (w) => `${w.year}: ${personaName(w.persona)}, ${compact(w.prompts)} mesaj`,
-    opened: "Wrapped paneli açıldı.",
-    badYear: "Yılı 2026 gibi yaz; bu yıl için boş bırak.",
-    reading: (year) => `${year} kayıtların okunuyor…`,
-    readingHint: "Büyük arşivde en fazla birkaç dakika sürer. Çalışmaya devam edebilirsin.",
-    idle: "Henüz okunmadı.",
-    empty: (year) => `Bu makinedeki kayıtlarda ${year} yılına ait mesaj yok.`,
-    emptyHint: "Claude Code eski kayıtları 30 gün sonra siler; ayarlardaki cleanupPeriodDays bunu uzatır.",
-    failed: "Kayıtlar okunamadı",
-    noRoot: "Klasörleri henüz bilinmiyor: bir mesaj gönderip yeniden dene.",
-    title: (year) => `Claude Code ile ${year} yılım`,
-    range: (w) => `${shortDay(w.firstDay)} – ${shortDay(w.lastDay)}, makinemdeki kayıtlardan`,
-    prompts: "mesaj",
-    sessions: "sohbet",
-    activeDays: "aktif gün",
-    streak: "gün üst üste",
-    linesAdded: "satır eklendi",
-    apiValue: "API fiyatıyla",
-    rightRow: "Claude bana hak verdi",
-    rightValue: (count) => `${compact(count)} kez`,
-    stopsRow: "Claude'u durdurdum",
-    stopsValue: (count) => `${compact(count)} kez`,
-    hourRow: "En yoğun saat",
-    hourValue: hourText,
-    nightRow: "Gece yarısından sonra",
-    percent: (value) => `%${value}`,
-    toolRow: "En sevilen araç",
-    toolValue: (name, count) => `${name}, ${compact(count)} kez`,
-    novelsRow: "Claude şu kadar yazdı",
-    novelsValue: (count) => `${compact(count)} roman`,
-    fileRow: "En çok düzenlenen dosya",
-    fileValue: (name, count) => `${name}, ${compact(count)} düzenleme`,
-    projectRow: "Başlıca proje",
-    projectValue: (name, count) => `${name}, ${compact(count)} mesaj`,
-    chatRow: "En uzun sohbet",
-    chatValue: (count) => `${compact(count)} mesaj`,
-    made: "MODZ ile yapıldı",
-    showNames: "Gerçek adları göster",
-    hideNames: "Kategorilere dön",
-    readAgain: "Yeniden oku",
-    readAt: (when) => `${when} tarihinde okundu.`
-  }
-});
-
-const PERCENT = 100;
-const CARD_AGENTS = 4;
-function namedRows(spec) {
-  const { wrapped: w, isNamed } = spec;
-  const t = words();
-  const file = w.topFile;
-  const project = w.topProject;
-  const rows = [];
-  if (file !== null)
-    rows.push({ label: t.fileRow, value: t.fileValue(fileLabel(file.name, isNamed), file.count) });
-  if (project !== null)
-    rows.push({ label: t.projectRow, value: t.projectValue(projectLabels(w, isNamed).get(project.name) ?? project.name, project.count) });
-  return rows;
-}
-function rowsOf(spec) {
-  const { wrapped: w } = spec;
-  const t = words();
-  const rows = [
-    { label: t.rightRow, value: t.rightValue(w.rightCount) },
-    { label: t.stopsRow, value: t.stopsValue(w.stops) }
-  ];
-  if (w.topHour !== null)
-    rows.push({ label: t.hourRow, value: t.hourValue(w.topHour) });
-  rows.push({ label: t.nightRow, value: t.percent(Math.round(w.nightShare * PERCENT)) });
-  if (w.topTool !== null)
-    rows.push({ label: t.toolRow, value: t.toolValue(w.topTool.name, w.topTool.count) });
-  if (w.outputTokens > 0)
-    rows.push({ label: t.novelsRow, value: `~${t.novelsValue(Math.max(1, Math.round(w.outputTokens / NOVEL_TOKENS)))}` });
-  rows.push({ label: t.chatRow, value: t.chatValue(w.longestChat) }, ...namedRows(spec));
-  return rows;
-}
-function statsOf(w) {
-  const t = words();
-  const stats = [
-    { value: compact(w.prompts), label: t.prompts },
-    { value: compact(w.sessions), label: t.sessions },
-    { value: String(w.activeDays), label: t.activeDays },
-    { value: String(w.streak), label: t.streak }
-  ];
-  if (w.linesAdded > 0)
-    stats.push({ value: compact(w.linesAdded), label: t.linesAdded });
-  if (w.costUsd > 0)
-    stats.push({ value: `~$${compact(w.costUsd)}`, label: t.apiValue });
-  return stats;
-}
-const fileLabel = (name, isNamed) => isNamed ? name : words().fileKind(fileKindOf(name));
-function projectLabels(w, isNamed) {
-  const labels = new Map;
-  const seen = new Map;
-  for (const name of [w.topProject?.name ?? null, ...w.projects.map((row) => row.name), ...w.months.map((month) => month.project)]) {
-    if (name === null || labels.has(name))
-      continue;
-    const kind = words().projectKind(w.projectKinds[name] ?? "other");
-    const nth = (seen.get(kind) ?? 0) + 1;
-    seen.set(kind, nth);
-    labels.set(name, isNamed ? name : nth === 1 ? kind : `${kind} ${nth}`);
-  }
-  return labels;
-}
-function standalone(pic) {
-  const vars = paintVars(false);
-  const noStyle = pic.source.replace(/<style>[\s\S]*?<\/style>/, "").replace("<svg ", `<svg font-family="${FONT.replaceAll("'", "")}" `);
-  return noStyle.replace(/class="f-([a-z-]+)( mono)?"/g, (whole, name) => vars[name] === undefined ? whole : `fill="${vars[name]}"`);
-}
-function cardText(spec) {
-  const { wrapped: w } = spec;
-  const t = words();
-  const stats = statsOf(w).map((stat) => `${stat.value} ${stat.label}`).join(" · ");
-  const rows = rowsOf(spec).map((row) => `${row.label}: ${row.value}`);
-  const agents = w.agents.slice(0, CARD_AGENTS).map((row) => `${row.type}: ${t.agentRun(row.runs)}, ${t.agentMeta(row.tools, row.tokens)}`);
-  const labels = projectLabels(w, spec.isNamed);
-  const months = w.months.map((month) => `${monthName(month.month)}: ${month.project === null ? "—" : labels.get(month.project) ?? "—"}, ${t.monthMeta(month.prompts, month.runs)}`);
-  const crew = w.agentRuns === 0 ? [] : [`${t.agentsTitle}: ${t.agentsLine(w.agentRuns, w.agentTools)}`, ...agents, ""];
-  return [t.title(w.year), `${personaName(w.persona)}: ${personaLine(w.persona)}`, "", stats, "", ...rows, "", ...crew, t.monthsTitle, ...months, "", t.range(w)].join(`
-`);
 }
 
 const SHELLS = ["#D97757", "#4FA3C7", "#6BB26F", "#B07CC6", "#E07A9A", "#7C93B8", "#4DB6A0", "#B8977A"];
@@ -659,6 +422,10 @@ function costumeFor(type, rank) {
   return BY_RANK[rank % BY_RANK.length] ?? "other";
 }
 const INK = "#1F1E1D";
+const TIDE = { m: "#7FB6E8", d: "#2464A0" };
+const FLARE = { m: "#F2727F", d: "#C0263A" };
+const WHITE = "#F4F3EE";
+const EDGE = "#B4B2A6";
 const stamp = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => [...row].forEach((ch, dx) => map[ch] && f([x + dx, y + dy, 1, 1], map[ch] ?? "", cls)));
 const eyesOf = (f, kind) => {
   const isWide = kind === "wide";
@@ -737,7 +504,12 @@ const COSTUMES = {
     f([27, 6, 1, 9], "#C9CCD2", "it");
     f([26, 15, 3, 1], "#7A4A26", "it");
   },
-  other: (f, _t, look) => crabBody(f, {}, look)
+  other: (f, t, look) => {
+    crabBody(f, { front: -4 }, look);
+    stamp(f, { x: 7, y: 2, rows: [".......ww.......", "......wwww......", "....mmmmmmmm....", "..mmdmmdmmdmmd..", ".mmdmmdmmdmmdmm.", "mmdmmdmmdmmdmmdm", "mmmmmmmmmmmmmmmm", "cccccccccccccccc", "eeeeeeeeeeeeeeee"], map: { m: FLARE.m, d: FLARE.d, w: WHITE, c: WHITE, e: EDGE } });
+    stamp(f, { x: 7, y: 14, rows: [".ss..........ss.", ".ss..........ss.", "..ss........ss..", "...dddddddddd...", "...dllttllld...", "dddddddddddddddd", "dddddddddddddddd", "llllllllllllllll"], map: { s: TIDE.d, d: TIDE.d, l: TIDE.m, t } });
+    stamp(f, { x: 23, y: 4, rows: [".kkkk.", "ekkkke", "wwwwee", "wkkw.e", "wwwwee", "eeee.."], map: { k: "#6B3E1F", w: WHITE, e: EDGE } });
+  }
 };
 const CELL_ROW = 'shape-rendering="crispEdges"';
 function crab(x, y, o) {
@@ -756,9 +528,19 @@ function crab(x, y, o) {
 const CHARS = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" + "çğıİöşüÇĞÖŞÜâîû·…—–≈−×’“”‘€₺°→←↑↓✓✕•";
 new Map([...CHARS].map((char, i) => [char, i]));
 
+let current = "en";
+const langOf = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
+function setLang(value) {
+  current = langOf(value);
+  return current;
+}
+const lang = () => current;
+const pick = (table) => table[current];
+
 const DECIMALS = 100;
 const num = (value) => String(Math.round(value * DECIMALS) / DECIMALS);
-const escapeXml = (text) => text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
+const NOT_XML = /[\x00-\x08\x0B\x0C\x0E-\x1F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const escapeXml = (text) => text.replace(NOT_XML, "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
 const SCHEME = ":root{color-scheme:light dark}";
 function toPic(part) {
   const { width, height } = part;
@@ -905,6 +687,720 @@ function pixelText(text, o) {
 }
 function agentCrab(type, rank, o) {
   return crab(o.x, o.y, { costume: costumeFor(type, rank), look: lookAt(rank), scale: o.scale, step: o.step });
+}
+
+const THOUSAND = 1000;
+const MILLION = 1e6;
+const tenths = (value) => value.toFixed(1).replace(/\.0$/, "").replace(".", lang() === "tr" ? "," : ".");
+function compact(value) {
+  if (value >= MILLION - THOUSAND / 2)
+    return `${tenths(value / MILLION)}M`;
+  if (value >= 10 * THOUSAND)
+    return `${Math.round(value / THOUSAND)}k`;
+  if (value >= THOUSAND)
+    return `${tenths(value / THOUSAND)}k`;
+  return String(Math.round(value));
+}
+const some = (value, one, other) => `${compact(value)} ${noun(value, one, other)}`;
+const noun = (value, one, other) => Math.round(value) === 1 ? one : other;
+const MONTHS$1 = {
+  en: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+  tr: ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"]
+};
+function shortDay(day) {
+  const [, month, date] = day.split("-");
+  const name = pick(MONTHS$1)[Number(month) - 1] ?? "";
+  return pick({ en: `${name} ${Number(date)}`, tr: `${Number(date)} ${name}` });
+}
+const PERSONAS = {
+  commander: {
+    en: ["The Commander", "I rarely go alone. I send helper agents."],
+    tr: ["Komutan", "Tek başıma gitmiyorum. Yardımcı ajan gönderiyorum."]
+  },
+  owl: {
+    en: ["The Night Owl", "My best work starts after midnight."],
+    tr: ["Gece Kuşu", "En iyi işlerim gece yarısından sonra başlıyor."]
+  },
+  marathoner: {
+    en: ["The Marathoner", "I stay in one chat until it is done."],
+    tr: ["Maratoncu", "Bir sohbete girince iş bitmeden çıkmıyorum."]
+  },
+  director: {
+    en: ["The Director", "Cut. Again. My hand stays on the stop button."],
+    tr: ["Yönetmen", "Kestik, baştan. Elim hep durdur düğmesinde."]
+  },
+  sprinter: {
+    en: ["The Sprinter", "Ask, get it, close the chat. Next."],
+    tr: ["Kısa Mesafeci", "Sor, al, sohbeti kapat. Sıradaki."]
+  },
+  builder: {
+    en: ["The Builder", "Steady chats, steady work. Things get shipped."],
+    tr: ["Yapıcı", "Düzenli sohbet, düzenli iş. Bir şeyler çıkıyor."]
+  }
+};
+const personaName = (persona) => pick(PERSONAS[persona])[0];
+const personaLine = (persona) => pick(PERSONAS[persona])[1];
+const hourText = (hour) => `${String(hour).padStart(2, "0")}:00`;
+const longMonths = {
+  en: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
+  tr: ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
+};
+const monthName = (month) => pick(longMonths)[Number(month.split("-")[1]) - 1] ?? month;
+const shortMonth = (month) => pick(MONTHS$1)[Number(month.split("-")[1]) - 1] ?? month;
+const words = () => pick({
+  en: {
+    agentsTitle: "Helper agents",
+    ownAgent: (nth) => nth === 1 ? "Your own agent" : `Your own agent ${nth}`,
+    agentsLine: (runs, tools) => `${some(runs, "helper agent", "helper agents")}, ${some(tools, "tool call", "tool calls")}`,
+    agentRun: (runs) => `${some(runs, "run", "runs")}`,
+    agentMeta: (tools, tokens) => `${some(tools, "tool", "tools")} · ${some(tokens, "token", "tokens")}`,
+    monthsTitle: "Month by month",
+    monthMeta: (prompts, runs) => `${some(prompts, "prompt", "prompts")} · ${some(runs, "helper agent", "helper agents")}`,
+    projectKind: (kind) => ({ claude: "Claude tool", game: "Game", mobile: "Mobile app", web: "Web app", tool: "Code tool", writing: "Research", other: "Project" })[kind],
+    fileKind: ({ kind, language }) => language !== null ? `${language} file` : { test: "Test file", agent: "Agent instructions", doc: "Document", config: "Settings file", style: "Stylesheet", data: "Data file", script: "Shell script", code: "Code file" }[kind],
+    filmMake: "Make the video",
+    filmMaking: (made, total) => `Making the video: ${made}/${total} frames…`,
+    filmReady: (path) => `Video saved: ${path}`,
+    filmFailed: (reason) => `No video: ${reason}`,
+    filmNoFfmpeg: "ffmpeg is needed (brew install ffmpeg); macOS draws the frames.",
+    paneTitle: "Wrapped",
+    commandHelp: "Your year with Claude Code: a card and a video. /wrapped 2025 picks a year",
+    hubHint: "Your year with Claude Code on one card",
+    hubDetail: (w) => `${w.year}: ${personaName(w.persona)}, ${some(w.prompts, "prompt", "prompts")}`,
+    opened: "Wrapped pane opened.",
+    busy: (year) => `Still reading ${year}: ask for another year when it is done.`,
+    badYear: "Give a year like 2026, or nothing for this one.",
+    reading: (year) => `Reading your ${year} transcripts…`,
+    readingHint: "A few minutes at most on a big archive. You can keep working.",
+    idle: "Nothing read yet.",
+    empty: (year) => `No prompts from ${year} in the transcripts on this machine.`,
+    emptyHint: "Claude Code removes old transcripts after 30 days unless cleanupPeriodDays in settings keeps them.",
+    failed: "The transcripts could not be read",
+    noRoot: "Their folder is not known yet: send a prompt, then try again.",
+    title: (year) => `My ${year} with Claude Code`,
+    range: (w) => `${shortDay(w.firstDay)} to ${shortDay(w.lastDay)}, from the transcripts on my machine`,
+    prompts: (count) => noun(count, "prompt", "prompts"),
+    sessions: (count) => noun(count, "chat", "chats"),
+    activeDays: (count) => noun(count, "active day", "active days"),
+    streak: "day streak",
+    linesAdded: "lines added",
+    apiValue: "at API prices",
+    rightRow: "Claude said I was right",
+    rightValue: (count) => `${some(count, "time", "times")}`,
+    stopsRow: "I stopped Claude",
+    stopsValue: (count) => `${some(count, "time", "times")}`,
+    hourRow: "Busiest hour",
+    hourValue: hourText,
+    nightRow: "Prompts after midnight",
+    percent: (value) => `${value}%`,
+    toolRow: "Favorite tool",
+    toolValue: (name, count) => `${name}, ${some(count, "time", "times")}`,
+    novelsRow: "Claude wrote about",
+    novelsValue: (count) => `${some(count, "novel", "novels")}`,
+    fileRow: "Most-edited file",
+    fileValue: (name, count) => `${name}, ${some(count, "edit", "edits")}`,
+    projectRow: "Top project",
+    projectValue: (name, count) => `${name}, ${some(count, "prompt", "prompts")}`,
+    chatRow: "Longest chat",
+    chatValue: (count) => `${some(count, "prompt", "prompts")}`,
+    made: "made with MODZ",
+    names: "Real names",
+    namesOn: "shown",
+    namesOff: "hidden",
+    readAgain: "Read again",
+    readAt: (when) => `Read on ${when}.`
+  },
+  tr: {
+    agentsTitle: "Yardımcı ajanlar",
+    ownAgent: (nth) => nth === 1 ? "Kendi ajanın" : `Kendi ajanın ${nth}`,
+    agentsLine: (runs, tools) => `${compact(runs)} yardımcı ajan, ${compact(tools)} araç çağrısı`,
+    agentRun: (runs) => `${compact(runs)} kez`,
+    agentMeta: (tools, tokens) => `${compact(tools)} araç · ${compact(tokens)} token`,
+    monthsTitle: "Ay ay",
+    monthMeta: (prompts, runs) => `${compact(prompts)} mesaj · ${compact(runs)} yardımcı ajan`,
+    projectKind: (kind) => ({ claude: "Claude aracı", game: "Oyun", mobile: "Mobil uygulama", web: "Web uygulaması", tool: "Kod aracı", writing: "Araştırma", other: "Proje" })[kind],
+    fileKind: ({ kind, language }) => language !== null ? `${language} dosyası` : { test: "Test dosyası", agent: "Ajan talimatı", doc: "Doküman", config: "Ayar dosyası", style: "Stil dosyası", data: "Veri dosyası", script: "Kabuk betiği", code: "Kod dosyası" }[kind],
+    filmMake: "Video yap",
+    filmMaking: (made, total) => `Video yapılıyor: ${made}/${total} kare…`,
+    filmReady: (path) => `Video kaydedildi: ${path}`,
+    filmFailed: (reason) => `Video yok: ${reason}`,
+    filmNoFfmpeg: "ffmpeg gerekiyor (brew install ffmpeg); kareleri macOS çiziyor.",
+    paneTitle: "Wrapped",
+    commandHelp: "Claude Code ile yılın: kart ve video. /wrapped 2025 başka bir yılı seçer",
+    hubHint: "Claude Code ile yılın tek kartta",
+    hubDetail: (w) => `${w.year}: ${personaName(w.persona)}, ${compact(w.prompts)} mesaj`,
+    opened: "Wrapped paneli açıldı.",
+    busy: (year) => `${year} yılı hâlâ okunuyor: bitince başka bir yılı iste.`,
+    badYear: "Yılı 2026 gibi yaz; bu yıl için boş bırak.",
+    reading: (year) => `${year} yılının kayıtları okunuyor…`,
+    readingHint: "Büyük arşivde en fazla birkaç dakika sürer. Çalışmaya devam edebilirsin.",
+    idle: "Henüz okunmadı.",
+    empty: (year) => `Bu makinedeki kayıtlarda ${year} yılına ait mesaj yok.`,
+    emptyHint: "Claude Code eski kayıtları 30 gün sonra siler; ayarlardaki cleanupPeriodDays bunu uzatır.",
+    failed: "Kayıtlar okunamadı",
+    noRoot: "Klasörleri henüz bilinmiyor: bir mesaj gönderip yeniden dene.",
+    title: (year) => `Claude Code ile ${year} yılım`,
+    range: (w) => `${shortDay(w.firstDay)} – ${shortDay(w.lastDay)}, makinemdeki kayıtlardan`,
+    prompts: (_count) => "mesaj",
+    sessions: (_count) => "sohbet",
+    activeDays: (_count) => "aktif gün",
+    streak: "gün üst üste",
+    linesAdded: "satır eklendi",
+    apiValue: "API fiyatıyla",
+    rightRow: "Claude bana hak verdi",
+    rightValue: (count) => `${compact(count)} kez`,
+    stopsRow: "Claude'u durdurdum",
+    stopsValue: (count) => `${compact(count)} kez`,
+    hourRow: "En yoğun saat",
+    hourValue: hourText,
+    nightRow: "Gece yarısından sonra",
+    percent: (value) => `%${value}`,
+    toolRow: "En sevilen araç",
+    toolValue: (name, count) => `${name}, ${compact(count)} kez`,
+    novelsRow: "Claude şu kadar yazdı",
+    novelsValue: (count) => `${compact(count)} roman`,
+    fileRow: "En çok düzenlenen dosya",
+    fileValue: (name, count) => `${name}, ${compact(count)} düzenleme`,
+    projectRow: "Başlıca proje",
+    projectValue: (name, count) => `${name}, ${compact(count)} mesaj`,
+    chatRow: "En uzun sohbet",
+    chatValue: (count) => `${compact(count)} mesaj`,
+    made: "MODZ ile yapıldı",
+    names: "Gerçek adlar",
+    namesOn: "görünüyor",
+    namesOff: "gizli",
+    readAgain: "Yeniden oku",
+    readAt: (when) => `${when} tarihinde okundu.`
+  }
+});
+
+const WEEKDAYS = {
+  en: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+  tr: ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
+};
+const DAY_SHORT = { en: ["M", "T", "W", "T", "F", "S", "S"], tr: ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"] };
+const weekdayName = (index) => pick(WEEKDAYS)[index] ?? "";
+const weekdayShort = (index) => pick(DAY_SHORT)[index] ?? "";
+const storyWords = () => pick({
+  en: {
+    intro: "with Claude Code",
+    introSub: (chats) => `${some(chats, "chat", "chats")} later, here is your year.`,
+    prompts: (count) => noun(count, "prompt you sent this year", "prompts you sent this year"),
+    promptsSub: (perDay) => `About ${compact(perDay)} a day. Claude never got bored.`,
+    replies: (count) => `Claude answered ${some(count, "time", "times")}.`,
+    day: "Your busiest day",
+    dayCount: (count) => `${some(count, "prompt", "prompts")}`,
+    daySub: (count) => count >= 200 ? "Did you eat that day?" : "A good day to have a good day.",
+    weekday: "Your favorite day to build",
+    streak: (days) => `${some(days, "day", "days")} in a row`,
+    active: (days) => `${some(days, "active day", "active days")} in all`,
+    hour: "Your busiest hour",
+    night: (share) => `${share}% of your prompts came after midnight.`,
+    projects: "Where you spent your year",
+    promptsCount: (count) => `${some(count, "prompt", "prompts")}`,
+    months: "How the year went",
+    monthPeak: (project, count) => `${project}, ${some(count, "prompt", "prompts")}`,
+    tools: "Your favorite tool",
+    times: (count) => `${some(count, "time", "times")}`,
+    lines: "lines added",
+    file: "The file you could not leave alone",
+    fileCount: (count) => `${some(count, "edit", "edits")}`,
+    novels: (count) => `Claude wrote about ${some(count, "novel", "novels")} of text.`,
+    crew: (count) => noun(count, "helper agent went to work", "helper agents went to work"),
+    crewEach: (each) => `each crab is ${some(each, "helper agent", "helper agents")}`,
+    crewMeta: (tools) => `${some(tools, "tool call", "tool calls")} between them`,
+    runs: (count) => `${some(count, "run", "runs")}`,
+    hardest: "Hardest single shift",
+    hardestMeta: (tools, tokens) => `${noun(tools, "tool call", "tool calls")}, ${some(tokens, "token", "tokens")}, one helper agent`,
+    model: "Who you talked to most",
+    modelShare: (share) => `${share}% of all replies`,
+    funRight: (count) => noun(count, "time Claude said you were right", "times Claude said you were right"),
+    funStops: (count) => noun(count, "time you stopped Claude", "times you stopped Claude"),
+    funChat: (count) => noun(count, "prompt in your longest chat", "prompts in your longest chat"),
+    funCost: (_count) => "at API prices",
+    persona: "This year you were",
+    shareTitle: (year) => `My ${year} with Claude Code`,
+    shareProjects: "Top projects",
+    shareTools: "Top tools",
+    stats: {
+      prompts: (count) => noun(count, "prompt", "prompts"),
+      chats: (count) => noun(count, "chat", "chats"),
+      days: (count) => noun(count, "active day", "active days"),
+      streak: (_count) => "day streak",
+      lines: (count) => noun(count, "line added", "lines added"),
+      agents: (count) => noun(count, "helper agent", "helper agents")
+    }
+  },
+  tr: {
+    intro: "Claude Code ile",
+    introSub: (chats) => `${compact(chats)} sohbet sonra, işte yılın.`,
+    prompts: (_count) => "mesaj gönderdin bu yıl",
+    promptsSub: (perDay) => `Günde yaklaşık ${compact(perDay)} mesaj. Claude hiç sıkılmadı.`,
+    replies: (count) => `Claude ${compact(count)} kez cevap verdi.`,
+    day: "En yoğun günün",
+    dayCount: (count) => `${compact(count)} mesaj`,
+    daySub: (count) => count >= 200 ? "O gün yemek yedin mi?" : "İyi bir gün olmuş.",
+    weekday: "En çok çalıştığın gün",
+    streak: (days) => `${days} gün üst üste`,
+    active: (days) => `toplam ${days} aktif gün`,
+    hour: "En yoğun saatin",
+    night: (share) => `Mesajlarının %${share} kadarı gece yarısından sonra.`,
+    projects: "Yılın nereye gitti",
+    promptsCount: (count) => `${compact(count)} mesaj`,
+    months: "Yıl nasıl geçti",
+    monthPeak: (project, count) => `${project}, ${compact(count)} mesaj`,
+    tools: "En sevdiğin araç",
+    times: (count) => `${compact(count)} kez`,
+    lines: "satır eklendi",
+    file: "Peşini bırakmadığın dosya",
+    fileCount: (count) => `${compact(count)} düzenleme`,
+    novels: (count) => `Claude yaklaşık ${compact(count)} roman yazdı.`,
+    crew: (_count) => "yardımcı ajan işe çıktı",
+    crewEach: (each) => `her yengeç ${compact(each)} yardımcı ajan`,
+    crewMeta: (tools) => `aralarında ${compact(tools)} araç çağrısı`,
+    runs: (count) => `${compact(count)} kez`,
+    hardest: "En uzun tek mesai",
+    hardestMeta: (_tools, tokens) => `araç çağrısı, ${compact(tokens)} token, tek yardımcı ajan`,
+    model: "En çok kiminle konuştun",
+    modelShare: (share) => `tüm cevapların %${share} kadarı`,
+    funRight: (_count) => "kez Claude sana hak verdi",
+    funStops: (_count) => "kez Claude'u durdurdun",
+    funChat: (_count) => "mesaj en uzun sohbetinde",
+    funCost: (_count) => "API fiyatıyla",
+    persona: "Bu yıl şuydun",
+    shareTitle: (year) => `Claude Code ile ${year} yılım`,
+    shareProjects: "Başlıca projeler",
+    shareTools: "Başlıca araçlar",
+    stats: {
+      prompts: (_count) => "mesaj",
+      chats: (_count) => "sohbet",
+      days: (_count) => "aktif gün",
+      streak: (_count) => "gün üst üste",
+      lines: (_count) => "satır",
+      agents: (_count) => "yardımcı ajan"
+    }
+  }
+});
+const panelWords = () => pick({
+  en: {
+    copyImage: "Copy image",
+    shareX: "Share on X",
+    back: "Back",
+    next: "Next",
+    page: (at, of) => `${at} / ${of}`,
+    namesShown: "Real project, file and agent names show on the pages and in what you share.",
+    namesHidden: "Only kinds show, like Game or TypeScript file, and agents you named yourself read Your own agent, in the video and the image too. Real names stay on this computer.",
+    copiedImage: (path) => `Copied: paste it anywhere. Also at ${path}`,
+    copyFailed: (path) => `Could not copy; the image is at ${path}`,
+    sharedX: "The post is ready in your browser: press Cmd+V there to add the image.",
+    reveal: "Show in Finder",
+    post: (year, persona, prompts, days, agents) => `My ${year} with Claude Code: ${persona}. ${some(prompts, "prompt", "prompts")}, ${some(days, "active day", "active days")}, ${some(agents, "helper agent", "helper agents")}. Made with /wrapped from MODZ`
+  },
+  tr: {
+    copyImage: "Görseli kopyala",
+    shareX: "X'te paylaş",
+    back: "Geri",
+    next: "İleri",
+    page: (at, of) => `${at} / ${of}`,
+    namesShown: "Gerçek proje, dosya ve ajan adları sayfalarda ve paylaştığında görünür.",
+    namesHidden: 'Yalnızca tür görünür, Oyun ya da TypeScript dosyası gibi; kendi adlandırdığın ajanlar "Kendi ajanın" olur. Video ve görselde de böyle. Gerçek adlar bu bilgisayarda kalır.',
+    copiedImage: (path) => `Kopyalandı, istediğin yere yapıştır. Ayrıca: ${path}`,
+    copyFailed: (path) => `Kopyalanamadı; görsel burada: ${path}`,
+    sharedX: "Gönderi tarayıcıda hazır: görseli eklemek için orada Cmd+V yap.",
+    reveal: "Finder'da göster",
+    post: (year, persona, prompts, days, agents) => `Claude Code ile ${year} yılım: ${persona}. ${compact(prompts)} mesaj, ${days} aktif gün, ${compact(agents)} yardımcı ajan. MODZ /wrapped ile yapıldı`
+  }
+});
+
+const MID$2 = W / 2;
+const COUNT_S = 1.3;
+const DAY_MS = 86400000;
+const CELL_MAX = 30;
+const DAYS = 7;
+const INTRO_RADIUS = 250;
+function counted(value, t, span = COUNT_S) {
+  return Math.round(value * ease(t, 0.2, span)).toLocaleString("en-US").replaceAll(",", pick({ en: ",", tr: "." }));
+}
+function quote(text, o) {
+  const size = o.size ?? 25;
+  const x = o.anchor === "middle" ? MID$2 : PAD;
+  return wrapBody(text, { size, room: INNER, lines: o.lines ?? 2 }).map((line, index) => txt(line, { x, y: o.y + index * size * 1.28, size, fill: o.fill, anchor: o.anchor })).join("");
+}
+function introSlide({ w, t, step }) {
+  const s = storyWords();
+  const walkers = w.agents.slice(0, 4).map((agent, index) => {
+    const x = PAD + 6 + index * 118 - (1 - ease(t, 0.5 + 0.14 * index, 1)) * W;
+    return agentCrab(agent.type, index, { x, y: 760, scale: 3.3, step: step + index });
+  });
+  return [
+    sheet(C$1.ink),
+    dust(t, C$1.cream),
+    circle(MID$2, 370, INTRO_RADIUS * ease(t, 0, 0.9) + pulse(t) * 12, C$1.clay),
+    pop(txt(String(w.year), { x: MID$2, y: 420, size: fitSize(String(w.year), 190, INNER), fill: C$1.ink, isDisplay: true, anchor: "middle" }), t, { start: 0.25, x: MID$2, y: 370 }),
+    rise(txt(s.intro, { x: MID$2, y: 480, size: 38, fill: C$1.ink, isBold: true, anchor: "middle" }), ease(t, 0.5)),
+    rise(quote(s.introSub(w.sessions), { y: 720, fill: C$1.cream, anchor: "middle" }), ease(t, 0.8)),
+    walkers.join("")
+  ].join("");
+}
+function rings(cx, cy, t, fill) {
+  return [0, 1, 2, 3].map((index) => `<circle cx="${cx}" cy="${cy}" r="${(120 + index * 110 + pulse(t + index * 0.125) * 16).toFixed(1)}" fill="none" stroke="${fill}" stroke-opacity="0.22" stroke-width="30"/>`).join("");
+}
+function promptsSlide({ w, t }) {
+  const s = storyWords();
+  const total = counted(w.prompts, t);
+  return [
+    sheet(C$1.clay),
+    rings(W, H, t, C$1.ink),
+    txt(total, { x: PAD, y: 400, size: fitSize(w.prompts.toLocaleString("en-US"), 170, INNER), fill: C$1.ink, isDisplay: true }),
+    rise(txt(s.prompts(w.prompts), { x: PAD, y: 462, size: 34, fill: C$1.ink, isBold: true }), ease(t, 0.5)),
+    rise(quote(s.promptsSub(Math.round(w.prompts / Math.max(1, w.activeDays))), { y: 590, fill: C$1.ink }), ease(t, 1.2)),
+    rise(quote(s.replies(w.replies), { y: 680, fill: C$1.ink }), ease(t, 1.6))
+  ].join("");
+}
+function calendar(c, o) {
+  const { w, t } = c;
+  const firstMs = Date.parse(`${w.firstDay}T12:00:00Z`);
+  const lastMs = Date.parse(`${w.lastDay}T12:00:00Z`);
+  const lead = (new Date(firstMs).getUTCDay() + 6) % DAYS;
+  const weeks = Math.ceil(((lastMs - firstMs) / DAY_MS + lead + 1) / DAYS);
+  const stride = Math.min(INNER / weeks, CELL_MAX);
+  const most = w.busiestDay?.count ?? 1;
+  let body = "";
+  for (let place = lead;place < weeks * DAYS; place += 1) {
+    const at = firstMs + (place - lead) * DAY_MS;
+    if (at > lastMs)
+      break;
+    const key = new Date(at).toISOString().slice(0, 10);
+    const count = w.days[key] ?? 0;
+    const week = Math.floor(place / DAYS);
+    const isPeak = key === w.busiestDay?.name;
+    const shade = isPeak ? 1 : count === 0 ? 0.14 : 0.4 + 0.6 * Math.min(1, count / most);
+    body += box({ x: PAD + week * stride, y: o.y + place % DAYS * stride, w: stride - 2, h: stride - 2, r: 2.5, fill: isPeak ? o.peak : o.on, opacity: shade * ease(t, 0.3 + week * 0.03, 0.3) });
+  }
+  return body;
+}
+function daySlide(c) {
+  const { w, t } = c;
+  const s = storyWords();
+  const best = w.busiestDay;
+  if (best === null)
+    return sheet(C$1.violet);
+  const day = shortDay(best.name);
+  return [
+    sheet(C$1.violet),
+    circle(W - 40, 170, 150 + pulse(t) * 16, C$1.rose, 0.9),
+    rise(txt(s.day, { x: PAD, y: 250, size: 34, fill: C$1.cream, isBold: true }), ease(t, 0)),
+    pop(txt(day, { x: PAD, y: 400, size: fitSize(day, 128, INNER), fill: C$1.cream, isDisplay: true }), t, { start: 0.3, x: PAD, y: 400 }),
+    rise(txt(s.dayCount(best.count), { x: PAD, y: 480, size: 54, fill: C$1.amber, isDisplay: true }), ease(t, 0.7)),
+    rise(quote(s.daySub(best.count), { y: 545, fill: C$1.cream }), ease(t, 1.1)),
+    calendar(c, { y: 620, on: C$1.cream, peak: C$1.amber })
+  ].join("");
+}
+function weekdaySlide({ w, t }) {
+  const s = storyWords();
+  const peak = Math.max(1, ...w.weekdays);
+  const best = w.weekdays.indexOf(Math.max(...w.weekdays));
+  const name = weekdayName(best);
+  const barW = INNER / DAYS;
+  const bars = w.weekdays.map((count, index) => {
+    const height = 230 * (count / peak) * ease(t, 0.5 + index * 0.08, 0.7);
+    const fill = index === best ? C$1.amber : C$1.cream;
+    return box({ x: PAD + index * barW, y: 640 - height, w: barW - 8, h: height, r: 6, fill }) + txt(weekdayShort(index), { x: PAD + index * barW + (barW - 8) / 2, y: 672, size: 21, fill: C$1.cream, anchor: "middle" });
+  });
+  return [
+    sheet(C$1.moss),
+    circle(W, 0, 200 + pulse(t) * 16, C$1.amber, 0.18),
+    dust(t, C$1.cream),
+    rise(txt(s.weekday, { x: PAD, y: 160, size: 32, fill: C$1.cream, isBold: true }), ease(t, 0)),
+    pop(txt(name, { x: PAD, y: 280, size: fitSize(name, 96, INNER), fill: C$1.amber, isDisplay: true }), t, { start: 0.25, x: PAD, y: 280 }),
+    bars.join(""),
+    rise(txt(s.streak(w.streak), { x: PAD, y: 790, size: fitSize(s.streak(w.streak), 50, INNER), fill: C$1.cream, isDisplay: true }), ease(t, 1.3)),
+    rise(txt(s.active(w.activeDays), { x: PAD, y: 840, size: 26, fill: C$1.cream }), ease(t, 1.5))
+  ].join("");
+}
+const pad2 = (value) => String(value).padStart(2, "0");
+const CLOCK = { x: MID$2, y: 450, inner: 112, reach: 128, width: 17 };
+function hourSlide({ w, t }) {
+  const s = storyWords();
+  const peak = Math.max(1, ...w.hours);
+  const best = w.hours.indexOf(Math.max(...w.hours));
+  const spokes = w.hours.map((count, hour) => {
+    const turn = hour / 24 * 2 * Math.PI - Math.PI / 2;
+    const length = (10 + CLOCK.reach * (count / peak)) * ease(t, 0.3 + hour * 0.03, 0.6);
+    const cos = Math.cos(turn);
+    const sin = Math.sin(turn);
+    const from = CLOCK.inner;
+    const to = from + length;
+    return `<line x1="${(CLOCK.x + cos * from).toFixed(1)}" y1="${(CLOCK.y + sin * from).toFixed(1)}" x2="${(CLOCK.x + cos * to).toFixed(1)}" y2="${(CLOCK.y + sin * to).toFixed(1)}" stroke="${hour === best ? C$1.amber : C$1.cream}" stroke-opacity="${hour === best ? 1 : 0.55}" stroke-width="${CLOCK.width}" stroke-linecap="round"/>`;
+  });
+  return [
+    sheet(C$1.ink),
+    dust(t, C$1.amber),
+    circle(CLOCK.x, CLOCK.y, CLOCK.inner - 14 + pulse(t) * 8, C$1.violet, 0.5),
+    rise(txt(s.hour, { x: PAD, y: 130, size: 34, fill: C$1.cream, isBold: true }), ease(t, 0)),
+    spokes.join(""),
+    rise(txt(`${pad2(best)}:00`, { x: CLOCK.x, y: CLOCK.y + 20, size: 58, fill: C$1.amber, isDisplay: true, anchor: "middle" }), ease(t, 0.9)),
+    rise(quote(s.night(Math.round(w.nightShare * 100)), { y: 800, fill: C$1.cream, size: 27 }), ease(t, 1.5))
+  ].join("");
+}
+
+const MID$1 = W / 2;
+const CRAB_W$1 = 30;
+const toolName = (name) => name.split("__").at(-1) ?? name;
+function rankedRows(rows, t, o) {
+  return rows.map((row, index) => {
+    const y = o.y + index * o.rowH;
+    const body = [
+      txt(String(index + 1), { x: PAD, y: y + 40, size: 56, fill: o.rank, isDisplay: true }),
+      txt(fitBody(row.title, 31, INNER - 76), { x: PAD + 76, y: y + 18, size: 31, fill: o.title, isBold: true }),
+      txt(row.meta, { x: PAD + 76, y: y + 52, size: 23, fill: o.meta })
+    ].join("");
+    return rise(body, ease(t, o.start + index * 0.3));
+  }).join("");
+}
+function projectsSlide({ w, t, isNamed }) {
+  const s = storyWords();
+  const labels = projectLabels(w, isNamed);
+  const rows = w.projects.map((row) => ({ title: labels.get(row.name) ?? row.name, meta: s.promptsCount(row.count) }));
+  return [
+    sheet(C$1.cream),
+    circle(W, 90, 170 + pulse(t) * 16, C$1.clay),
+    circle(0, H, 120 + pulse(t + 0.25) * 12, C$1.amber),
+    rise(txt(s.projects, { x: PAD, y: 200, size: fitSize(s.projects, 46, INNER), fill: C$1.ink, isDisplay: true }), ease(t, 0)),
+    rankedRows(rows, t, { y: 275, rowH: 122, title: C$1.ink, meta: C$1.ink, rank: C$1.clay, start: 0.4 })
+  ].join("");
+}
+function monthsSlide({ w, t, isNamed }) {
+  const s = storyWords();
+  const labels = projectLabels(w, isNamed);
+  const most = Math.max(1, ...w.months.map((month) => month.prompts));
+  const peak = w.months.find((month) => month.prompts === most);
+  const each = INNER / Math.max(1, w.months.length);
+  const bars = w.months.map((month, index) => {
+    const height = 370 * (month.prompts / most) * ease(t, 0.4 + index * 0.1, 0.7);
+    const x = PAD + index * each;
+    return box({ x, y: 810 - height, w: each - 8, h: height, r: 8, fill: month === peak ? C$1.amber : C$1.cream }) + txt(shortMonth(month.month), { x: x + (each - 8) / 2, y: 846, size: 20, fill: C$1.cream, anchor: "middle" });
+  });
+  const name = peak === undefined ? "" : monthName(peak.month);
+  const project = peak?.project === null || peak === undefined ? "—" : labels.get(peak.project) ?? "—";
+  return [
+    sheet(C$1.sky),
+    circle(W, 60, 150 + pulse(t) * 16, C$1.violet, 0.45),
+    dust(t, C$1.cream),
+    rise(txt(s.months, { x: PAD, y: 130, size: 34, fill: C$1.cream, isBold: true }), ease(t, 0)),
+    pop(txt(name, { x: PAD, y: 245, size: fitSize(name, 92, INNER), fill: C$1.amber, isDisplay: true }), t, { start: 0.25, x: PAD, y: 245 }),
+    rise(txt(fitBody(s.monthPeak(project, peak?.prompts ?? 0), 27, INNER), { x: PAD, y: 300, size: 27, fill: C$1.cream }), ease(t, 0.5)),
+    bars.join("")
+  ].join("");
+}
+function toolsSlide({ w, t }) {
+  const s = storyWords();
+  const top = w.tools[0];
+  const most = Math.max(1, w.tools[1]?.count ?? 1);
+  const rows = w.tools.slice(1).map((row, index) => {
+    const y = 470 + index * 92;
+    const width = INNER * (row.count / most) * ease(t, 0.7 + index * 0.2, 0.7);
+    return rise(txt(fitBody(toolName(row.name), 28, INNER - 110), { x: PAD, y, size: 28, fill: C$1.ink, isBold: true }) + txt(compact(row.count), { x: W - PAD, y, size: 25, fill: C$1.ink, anchor: "end" }), ease(t, 0.6 + index * 0.2)) + box({ x: PAD, y: y + 16, w: INNER, h: 16, r: 8, fill: C$1.ink, opacity: 0.15 }) + box({ x: PAD, y: y + 16, w: width, h: 16, r: 8, fill: C$1.ink });
+  });
+  const name = toolName(top?.name ?? "—");
+  return [
+    sheet(C$1.amber),
+    circle(W, H, 190 + pulse(t) * 16, C$1.clay, 0.85),
+    dust(t, C$1.ink),
+    rise(txt(s.tools, { x: PAD, y: 150, size: 34, fill: C$1.ink, isBold: true }), ease(t, 0)),
+    pop(txt(name, { x: PAD, y: 280, size: fitSize(name, 112, INNER), fill: C$1.ink, isDisplay: true }), t, { start: 0.25, x: PAD, y: 280 }),
+    rise(txt(s.times(top?.count ?? 0), { x: PAD, y: 345, size: 36, fill: C$1.ink }), ease(t, 0.5)),
+    rows.join("")
+  ].join("");
+}
+function codeSlide({ w, t, isNamed }) {
+  const s = storyWords();
+  const file = w.files[0];
+  const fileName = file === undefined ? "" : fileLabel(file.name, isNamed);
+  return [
+    sheet(C$1.rose),
+    circle(0, H, 170 + pulse(t) * 16, C$1.violet),
+    circle(W, 40, 110 + pulse(t + 0.25) * 12, C$1.amber, 0.9),
+    txt(counted(w.linesAdded, t), { x: PAD, y: 300, size: fitSize(w.linesAdded.toLocaleString("en-US"), 120, INNER), fill: C$1.ink, isDisplay: true }),
+    rise(txt(s.lines, { x: PAD, y: 360, size: 36, fill: C$1.ink, isBold: true }), ease(t, 0.6)),
+    file === undefined ? "" : rise(txt(s.file, { x: PAD, y: 490, size: 28, fill: C$1.ink }) + txt(fitBody(fileName, 40, INNER), { x: PAD, y: 545, size: 40, fill: C$1.cream, isBold: true }) + txt(s.fileCount(file.count), { x: PAD, y: 590, size: 28, fill: C$1.ink }), ease(t, 1)),
+    rise(quote(s.novels(Math.max(1, Math.round(w.outputTokens / NOVEL_TOKENS))), { y: 700, fill: C$1.ink, size: 27 }), ease(t, 1.5))
+  ].join("");
+}
+const CREW = { max: 40, columns: 8 };
+function crewSlide({ w, t, step, isNamed }) {
+  const s = storyWords();
+  const names = agentLabels(w, isNamed);
+  const each = Math.max(1, Math.ceil(w.agentRuns / CREW.max));
+  const shown = Math.ceil(w.agentRuns / each);
+  const size = INNER / CREW.columns;
+  const crabs = Array.from({ length: Math.ceil(shown * ease(t, 0.7, 1.8)) }, (_, index) => {
+    const agent = w.agents[index % Math.max(1, w.agents.length)];
+    return agentCrab(agent?.type ?? "agent", index, { x: PAD + index % CREW.columns * size, y: 350 + Math.floor(index / CREW.columns) * size, scale: (size - 6) / CRAB_W$1, step: step + index });
+  });
+  const top = w.agents.slice(0, 3).map((agent, index) => txt(fitBody(`${names.get(agent.type) ?? agent.type}: ${s.runs(agent.runs)}`, 25, INNER), { x: PAD, y: 700 + index * 38, size: 25, fill: index === 0 ? C$1.amber : C$1.cream }));
+  return [
+    sheet(C$1.ink),
+    dust(t, C$1.clay),
+    txt(counted(w.agentRuns, t), { x: PAD, y: 220, size: fitSize(w.agentRuns.toLocaleString("en-US"), 120, INNER), fill: C$1.amber, isDisplay: true }),
+    rise(txt(s.crew(w.agentRuns), { x: PAD, y: 280, size: 36, fill: C$1.cream, isBold: true }), ease(t, 0.5)),
+    crabs.join(""),
+    rise(top.join(""), ease(t, 2)),
+    rise(txt(each > 1 ? `${s.crewEach(each)} · ${s.crewMeta(w.agentTools)}` : s.crewMeta(w.agentTools), { x: PAD, y: 860, size: 21, fill: C$1.cream, opacity: 0.7 }), ease(t, 2.2))
+  ].join("");
+}
+function hardestSlide({ w, t, step, isNamed }) {
+  const s = storyWords();
+  const hardest = w.hardest;
+  if (hardest === null)
+    return sheet(C$1.clay);
+  const rank = Math.max(0, w.agents.findIndex((agent) => agent.type === hardest.type));
+  const scale = 8;
+  const title = isNamed && hardest.description !== "" ? hardest.description : agentLabels(w, isNamed).get(hardest.type) ?? hardest.type;
+  return [
+    sheet(C$1.clay),
+    circle(MID$1, 370, 250 + pulse(t) * 20, C$1.amber, 0.35),
+    circle(MID$1, 370, 190 + pulse(t) * 14, C$1.amber),
+    rise(txt(s.hardest, { x: MID$1, y: 130, size: 34, fill: C$1.ink, isBold: true, anchor: "middle" }), ease(t, 0)),
+    rise(agentCrab(hardest.type, rank, { x: MID$1 - CRAB_W$1 * scale / 2, y: 262, scale, step }), ease(t, 0.2)),
+    txt(counted(hardest.tools, t), { x: MID$1, y: 700, size: 110, fill: C$1.ink, isDisplay: true, anchor: "middle" }),
+    rise(txt(s.hardestMeta(hardest.tools, hardest.tokens), { x: MID$1, y: 755, size: 25, fill: C$1.ink, anchor: "middle" }), ease(t, 1.2)),
+    rise(quote(title, { y: 815, fill: C$1.ink, size: 25, anchor: "middle" }), ease(t, 1.5))
+  ].join("");
+}
+function modelSlide({ w, t }) {
+  const s = storyWords();
+  const total = Math.max(1, w.modelReplies ?? 0, w.models.reduce((sum, row) => sum + row.count, 0));
+  const top = w.models[0];
+  const share = Math.round((top?.count ?? 0) / total * 100);
+  const paints = [C$1.ink, C$1.clay, C$1.violet, C$1.moss, C$1.sky];
+  let x = PAD;
+  const stack = w.models.map((row, index) => {
+    const width = INNER * row.count / total;
+    const part = box({ x, y: 500, w: Math.max(0, width * ease(t, 0.7, 0.8) - 3), h: 54, fill: paints[index % paints.length], r: 6 });
+    x += width;
+    return part;
+  });
+  const rows = w.models.slice(0, 4).map((row, index) => txt(`${row.name} · ${words().percent(Math.round(row.count / total * 100))}`, { x: PAD, y: 625 + index * 44, size: 26, fill: C$1.ink }));
+  return [
+    sheet(C$1.cream),
+    circle(W, 0, 180 + pulse(t) * 16, C$1.violet, 0.9),
+    dust(t, C$1.ink),
+    rise(txt(s.model, { x: PAD, y: 160, size: 34, fill: C$1.ink, isBold: true }), ease(t, 0)),
+    pop(txt(top?.name ?? "—", { x: PAD, y: 300, size: fitSize(top?.name ?? "—", 92, INNER), fill: C$1.violet, isDisplay: true }), t, { start: 0.25, x: PAD, y: 300 }),
+    rise(txt(s.modelShare(share), { x: PAD, y: 365, size: 30, fill: C$1.ink }), ease(t, 0.5)),
+    stack.join(""),
+    rise(rows.join(""), ease(t, 1.3))
+  ].join("");
+}
+
+const PERCENT = 100;
+const CARD_AGENTS = 4;
+function namedRows(spec) {
+  const { wrapped: w, isNamed } = spec;
+  const t = words();
+  const file = w.topFile;
+  const project = w.topProject;
+  const rows = [];
+  if (file !== null)
+    rows.push({ label: t.fileRow, value: t.fileValue(fileLabel(file.name, isNamed), file.count) });
+  if (project !== null)
+    rows.push({ label: t.projectRow, value: t.projectValue(projectLabels(w, isNamed).get(project.name) ?? project.name, project.count) });
+  return rows;
+}
+function rowsOf(spec) {
+  const { wrapped: w } = spec;
+  const t = words();
+  const rows = [
+    { label: t.rightRow, value: t.rightValue(w.rightCount) },
+    { label: t.stopsRow, value: t.stopsValue(w.stops) }
+  ];
+  if (w.topHour !== null)
+    rows.push({ label: t.hourRow, value: t.hourValue(w.topHour) });
+  rows.push({ label: t.nightRow, value: t.percent(Math.round(w.nightShare * PERCENT)) });
+  if (w.topTool !== null)
+    rows.push({ label: t.toolRow, value: t.toolValue(toolName(w.topTool.name), w.topTool.count) });
+  if (w.outputTokens > 0)
+    rows.push({ label: t.novelsRow, value: `~${t.novelsValue(Math.max(1, Math.round(w.outputTokens / NOVEL_TOKENS)))}` });
+  rows.push({ label: t.chatRow, value: t.chatValue(w.longestChat) }, ...namedRows(spec));
+  return rows;
+}
+function statsOf(w) {
+  const t = words();
+  const stats = [
+    { value: compact(w.prompts), label: t.prompts(w.prompts) },
+    { value: compact(w.sessions), label: t.sessions(w.sessions) },
+    { value: String(w.activeDays), label: t.activeDays(w.activeDays) },
+    { value: String(w.streak), label: t.streak }
+  ];
+  if (w.linesAdded > 0)
+    stats.push({ value: compact(w.linesAdded), label: t.linesAdded });
+  if (w.costUsd > 0)
+    stats.push({ value: `~$${compact(w.costUsd)}`, label: t.apiValue });
+  return stats;
+}
+const fileLabel = (name, isNamed) => isNamed ? name : words().fileKind(fileKindOf(name));
+function projectLabels(w, isNamed) {
+  const labels = new Map;
+  const seen = new Map;
+  for (const name of [w.topProject?.name ?? null, ...w.projects.map((row) => row.name), ...w.months.map((month) => month.project)]) {
+    if (name === null || labels.has(name))
+      continue;
+    const kind = words().projectKind(w.projectKinds[name] ?? "other");
+    const nth = (seen.get(kind) ?? 0) + 1;
+    seen.set(kind, nth);
+    labels.set(name, isNamed ? name : nth === 1 ? kind : `${kind} ${nth}`);
+  }
+  return labels;
+}
+const BUILT_IN_AGENTS = new Set([
+  "agent",
+  "general-purpose",
+  "Explore",
+  "Plan",
+  "claude",
+  "web-fetch",
+  "workflow-subagent",
+  "statusline-setup",
+  "claude-code-guide",
+  "output-style-setup",
+  "fork",
+  "savvy-flow:savvy-light",
+  "savvy-flow:savvy-medium",
+  "savvy-flow:savvy-careful",
+  "savvy-flow:savvy-heavy",
+  "savvy-flow:savvy-fable"
+]);
+function agentLabels(w, isNamed) {
+  const labels = new Map;
+  let own = 0;
+  for (const type of [w.hardest?.type ?? null, ...w.agents.map((row) => row.type), ...w.months.map((month) => month.agent)]) {
+    if (type === null || labels.has(type))
+      continue;
+    const isOwn = !isNamed && !BUILT_IN_AGENTS.has(type);
+    if (isOwn)
+      own += 1;
+    labels.set(type, isOwn ? words().ownAgent(own) : type);
+  }
+  return labels;
+}
+function standalone(pic) {
+  const vars = paintVars(false);
+  const noStyle = pic.source.replace(/<style>[\s\S]*?<\/style>/, "").replace("<svg ", `<svg font-family="${FONT.replaceAll("'", "")}" `);
+  return noStyle.replace(/class="f-([a-z-]+)( mono)?"/g, (whole, name) => vars[name] === undefined ? whole : `fill="${vars[name]}"`);
+}
+function cardText(spec) {
+  const { wrapped: w } = spec;
+  const t = words();
+  const stats = statsOf(w).map((stat) => `${stat.value} ${stat.label}`).join(" · ");
+  const rows = rowsOf(spec).map((row) => `${row.label}: ${row.value}`);
+  const names = agentLabels(w, spec.isNamed);
+  const agents = w.agents.slice(0, CARD_AGENTS).map((row) => `${names.get(row.type) ?? row.type}: ${t.agentRun(row.runs)}, ${t.agentMeta(row.tools, row.tokens)}`);
+  const labels = projectLabels(w, spec.isNamed);
+  const months = w.months.map((month) => `${monthName(month.month)}: ${month.project === null ? "—" : labels.get(month.project) ?? "—"}, ${t.monthMeta(month.prompts, month.runs)}`);
+  const crew = w.agentRuns === 0 ? [] : [`${t.agentsTitle}: ${t.agentsLine(w.agentRuns, w.agentTools)}`, ...agents, ""];
+  return [t.title(w.year), `${personaName(w.persona)}: ${personaLine(w.persona)}`, "", stats, "", ...rows, "", ...crew, t.monthsTitle, ...months, "", t.range(w)].join(`
+`);
 }
 
 const RATE = 44100;
@@ -1239,411 +1735,6 @@ function scoreFor(pages) {
   return wavBase64(mixdown(b));
 }
 
-const WEEKDAYS = {
-  en: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
-  tr: ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
-};
-const DAY_SHORT = { en: ["M", "T", "W", "T", "F", "S", "S"], tr: ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"] };
-const weekdayName = (index) => pick(WEEKDAYS)[index] ?? "";
-const weekdayShort = (index) => pick(DAY_SHORT)[index] ?? "";
-const storyWords = () => pick({
-  en: {
-    intro: "with Claude Code",
-    introSub: (chats) => `${some(chats, "chat", "chats")} later, here is your year.`,
-    prompts: "prompts you sent this year",
-    promptsSub: (perDay) => `About ${compact(perDay)} a day. Claude never got bored.`,
-    replies: (count) => `Claude answered ${some(count, "time", "times")}.`,
-    day: "Your busiest day",
-    dayCount: (count) => `${some(count, "prompt", "prompts")}`,
-    daySub: (count) => count >= 200 ? "Did you eat that day?" : "A good day to have a good day.",
-    weekday: "Your favorite day to build",
-    streak: (days) => `${some(days, "day", "days")} in a row`,
-    active: (days) => `${some(days, "active day", "active days")} in all`,
-    hour: "Your busiest hour",
-    night: (share) => `${share}% of your prompts came after midnight.`,
-    projects: "Where you spent your year",
-    promptsCount: (count) => `${some(count, "prompt", "prompts")}`,
-    months: "How the year went",
-    monthPeak: (project, count) => `${project}, ${some(count, "prompt", "prompts")}`,
-    tools: "Your favorite tool",
-    times: (count) => `${some(count, "time", "times")}`,
-    lines: "lines added",
-    file: "The file you could not leave alone",
-    fileCount: (count) => `${some(count, "edit", "edits")}`,
-    novels: (count) => `Claude wrote about ${some(count, "novel", "novels")} of text.`,
-    crew: "agents went to work",
-    crewEach: (each) => `each crab is ${some(each, "agent", "agents")}`,
-    crewMeta: (tools) => `${some(tools, "tool call", "tool calls")} between them`,
-    runs: (count) => `${some(count, "run", "runs")}`,
-    hardest: "Hardest single shift",
-    hardestMeta: (tokens) => `tool calls, ${some(tokens, "token", "tokens")}, one agent`,
-    model: "Who you talked to most",
-    modelShare: (share) => `${share}% of all replies`,
-    funRight: "times Claude said you were right",
-    funStops: "times you stopped Claude",
-    funChat: "prompts in your longest chat",
-    funCost: "at API prices",
-    persona: "This year you were",
-    shareTitle: (year) => `My ${year} with Claude Code`,
-    shareProjects: "Top projects",
-    shareTools: "Top tools",
-    stats: { prompts: "prompts", chats: "chats", days: "active days", streak: "day streak", lines: "lines added", agents: "agents" }
-  },
-  tr: {
-    intro: "Claude Code ile",
-    introSub: (chats) => `${compact(chats)} sohbet sonra, işte yılın.`,
-    prompts: "mesaj gönderdin bu yıl",
-    promptsSub: (perDay) => `Günde yaklaşık ${compact(perDay)} mesaj. Claude hiç sıkılmadı.`,
-    replies: (count) => `Claude ${compact(count)} kez cevap verdi.`,
-    day: "En yoğun günün",
-    dayCount: (count) => `${compact(count)} mesaj`,
-    daySub: (count) => count >= 200 ? "O gün yemek yedin mi?" : "İyi bir gün olmuş.",
-    weekday: "En çok çalıştığın gün",
-    streak: (days) => `${days} gün üst üste`,
-    active: (days) => `toplam ${days} aktif gün`,
-    hour: "En yoğun saatin",
-    night: (share) => `Mesajlarının %${share} kadarı gece yarısından sonra.`,
-    projects: "Yılın nereye gitti",
-    promptsCount: (count) => `${compact(count)} mesaj`,
-    months: "Yıl nasıl geçti",
-    monthPeak: (project, count) => `${project}, ${compact(count)} mesaj`,
-    tools: "En sevdiğin araç",
-    times: (count) => `${compact(count)} kez`,
-    lines: "satır eklendi",
-    file: "Peşini bırakmadığın dosya",
-    fileCount: (count) => `${compact(count)} düzenleme`,
-    novels: (count) => `Claude yaklaşık ${compact(count)} roman yazdı.`,
-    crew: "ajan işe çıktı",
-    crewEach: (each) => `her yengeç ${compact(each)} ajan`,
-    crewMeta: (tools) => `aralarında ${compact(tools)} araç çağrısı`,
-    runs: (count) => `${compact(count)} görev`,
-    hardest: "En uzun tek mesai",
-    hardestMeta: (tokens) => `araç çağrısı, ${compact(tokens)} token, tek ajan`,
-    model: "En çok kiminle konuştun",
-    modelShare: (share) => `tüm cevapların %${share} kadarı`,
-    funRight: "kez Claude sana hak verdi",
-    funStops: "kez Claude'u durdurdun",
-    funChat: "mesaj en uzun sohbetinde",
-    funCost: "API fiyatıyla",
-    persona: "Bu yıl şuydun",
-    shareTitle: (year) => `Claude Code ile ${year} yılım`,
-    shareProjects: "Başlıca projeler",
-    shareTools: "Başlıca araçlar",
-    stats: { prompts: "mesaj", chats: "sohbet", days: "aktif gün", streak: "gün üst üste", lines: "satır", agents: "ajan" }
-  }
-});
-const panelWords = () => pick({
-  en: {
-    copyImage: "Copy image",
-    shareX: "Share on X",
-    back: "Back",
-    next: "Next",
-    page: (at, of) => `${at} / ${of}`,
-    namesShown: "Real project and file names show on the pages and in what you share.",
-    namesHidden: "Only kinds show, like Game or TypeScript file, in the video and the image too. Real names stay on this computer.",
-    copiedImage: (path) => `Copied: paste it anywhere. Also at ${path}`,
-    copyFailed: (path) => `Could not copy; the image is at ${path}`,
-    sharedX: "The post is ready in your browser: press Cmd+V there to add the image.",
-    reveal: "Show in Finder",
-    post: (year, persona, prompts, days, agents) => `My ${year} with Claude Code: ${persona}. ${compact(prompts)} prompts, ${days} active days, ${compact(agents)} agents. Made with /wrapped from MODZ`
-  },
-  tr: {
-    copyImage: "Görseli kopyala",
-    shareX: "X'te paylaş",
-    back: "Geri",
-    next: "İleri",
-    page: (at, of) => `${at} / ${of}`,
-    namesShown: "Gerçek proje ve dosya adları sayfalarda ve paylaştığında görünür.",
-    namesHidden: "Yalnızca tür görünür, Oyun ya da TypeScript dosyası gibi; video ve görselde de. Gerçek adlar bu bilgisayarda kalır.",
-    copiedImage: (path) => `Kopyalandı, istediğin yere yapıştır. Ayrıca: ${path}`,
-    copyFailed: (path) => `Kopyalanamadı; görsel burada: ${path}`,
-    sharedX: "Gönderi tarayıcıda hazır: görseli eklemek için orada Cmd+V yap.",
-    reveal: "Finder'da göster",
-    post: (year, persona, prompts, days, agents) => `Claude Code ile ${year} yılım: ${persona}. ${compact(prompts)} mesaj, ${days} aktif gün, ${compact(agents)} ajan. MODZ /wrapped ile yapıldı`
-  }
-});
-
-const MID$2 = W / 2;
-const COUNT_S = 1.3;
-const DAY_MS = 86400000;
-const CELL_MAX = 30;
-const DAYS = 7;
-const INTRO_RADIUS = 250;
-function counted(value, t, span = COUNT_S) {
-  return Math.round(value * ease(t, 0.2, span)).toLocaleString("en-US").replaceAll(",", pick({ en: ",", tr: "." }));
-}
-function quote(text, o) {
-  const size = o.size ?? 25;
-  const x = o.anchor === "middle" ? MID$2 : PAD;
-  return wrapBody(text, { size, room: INNER, lines: o.lines ?? 2 }).map((line, index) => txt(line, { x, y: o.y + index * size * 1.28, size, fill: o.fill, anchor: o.anchor })).join("");
-}
-function introSlide({ w, t, step }) {
-  const s = storyWords();
-  const walkers = w.agents.slice(0, 4).map((agent, index) => {
-    const x = PAD + 6 + index * 118 - (1 - ease(t, 0.5 + 0.14 * index, 1)) * W;
-    return agentCrab(agent.type, index, { x, y: 760, scale: 3.3, step: step + index });
-  });
-  return [
-    sheet(C$1.ink),
-    dust(t, C$1.cream),
-    circle(MID$2, 370, INTRO_RADIUS * ease(t, 0, 0.9) + pulse(t) * 12, C$1.clay),
-    pop(txt(String(w.year), { x: MID$2, y: 420, size: fitSize(String(w.year), 190, INNER), fill: C$1.ink, isDisplay: true, anchor: "middle" }), t, { start: 0.25, x: MID$2, y: 370 }),
-    rise(txt(s.intro, { x: MID$2, y: 480, size: 38, fill: C$1.ink, isBold: true, anchor: "middle" }), ease(t, 0.5)),
-    rise(quote(s.introSub(w.sessions), { y: 720, fill: C$1.cream, anchor: "middle" }), ease(t, 0.8)),
-    walkers.join("")
-  ].join("");
-}
-function rings(cx, cy, t, fill) {
-  return [0, 1, 2, 3].map((index) => `<circle cx="${cx}" cy="${cy}" r="${(120 + index * 110 + pulse(t + index * 0.125) * 16).toFixed(1)}" fill="none" stroke="${fill}" stroke-opacity="0.22" stroke-width="30"/>`).join("");
-}
-function promptsSlide({ w, t }) {
-  const s = storyWords();
-  const total = counted(w.prompts, t);
-  return [
-    sheet(C$1.clay),
-    rings(W, H, t, C$1.ink),
-    txt(total, { x: PAD, y: 400, size: fitSize(w.prompts.toLocaleString("en-US"), 170, INNER), fill: C$1.ink, isDisplay: true }),
-    rise(txt(s.prompts, { x: PAD, y: 462, size: 34, fill: C$1.ink, isBold: true }), ease(t, 0.5)),
-    rise(quote(s.promptsSub(Math.round(w.prompts / Math.max(1, w.activeDays))), { y: 590, fill: C$1.ink }), ease(t, 1.2)),
-    rise(quote(s.replies(w.replies), { y: 680, fill: C$1.ink }), ease(t, 1.6))
-  ].join("");
-}
-function calendar(c, o) {
-  const { w, t } = c;
-  const firstMs = Date.parse(`${w.firstDay}T12:00:00Z`);
-  const lastMs = Date.parse(`${w.lastDay}T12:00:00Z`);
-  const lead = (new Date(firstMs).getUTCDay() + 6) % DAYS;
-  const weeks = Math.ceil(((lastMs - firstMs) / DAY_MS + lead + 1) / DAYS);
-  const stride = Math.min(INNER / weeks, CELL_MAX);
-  const most = w.busiestDay?.count ?? 1;
-  let body = "";
-  for (let place = lead;place < weeks * DAYS; place += 1) {
-    const at = firstMs + (place - lead) * DAY_MS;
-    if (at > lastMs)
-      break;
-    const key = new Date(at).toISOString().slice(0, 10);
-    const count = w.days[key] ?? 0;
-    const week = Math.floor(place / DAYS);
-    const isPeak = key === w.busiestDay?.name;
-    const shade = isPeak ? 1 : count === 0 ? 0.14 : 0.4 + 0.6 * Math.min(1, count / most);
-    body += box({ x: PAD + week * stride, y: o.y + place % DAYS * stride, w: stride - 2, h: stride - 2, r: 2.5, fill: isPeak ? o.peak : o.on, opacity: shade * ease(t, 0.3 + week * 0.03, 0.3) });
-  }
-  return body;
-}
-function daySlide(c) {
-  const { w, t } = c;
-  const s = storyWords();
-  const best = w.busiestDay;
-  if (best === null)
-    return sheet(C$1.violet);
-  const day = shortDay(best.name);
-  return [
-    sheet(C$1.violet),
-    circle(W - 40, 170, 150 + pulse(t) * 16, C$1.rose, 0.9),
-    rise(txt(s.day, { x: PAD, y: 250, size: 34, fill: C$1.cream, isBold: true }), ease(t, 0)),
-    pop(txt(day, { x: PAD, y: 400, size: fitSize(day, 128, INNER), fill: C$1.cream, isDisplay: true }), t, { start: 0.3, x: PAD, y: 400 }),
-    rise(txt(s.dayCount(best.count), { x: PAD, y: 480, size: 54, fill: C$1.amber, isDisplay: true }), ease(t, 0.7)),
-    rise(quote(s.daySub(best.count), { y: 545, fill: C$1.cream }), ease(t, 1.1)),
-    calendar(c, { y: 620, on: C$1.cream, peak: C$1.amber })
-  ].join("");
-}
-function weekdaySlide({ w, t }) {
-  const s = storyWords();
-  const peak = Math.max(1, ...w.weekdays);
-  const best = w.weekdays.indexOf(Math.max(...w.weekdays));
-  const name = weekdayName(best);
-  const barW = INNER / DAYS;
-  const bars = w.weekdays.map((count, index) => {
-    const height = 230 * (count / peak) * ease(t, 0.5 + index * 0.08, 0.7);
-    const fill = index === best ? C$1.amber : C$1.cream;
-    return box({ x: PAD + index * barW, y: 640 - height, w: barW - 8, h: height, r: 6, fill }) + txt(weekdayShort(index), { x: PAD + index * barW + (barW - 8) / 2, y: 672, size: 21, fill: C$1.cream, anchor: "middle" });
-  });
-  return [
-    sheet(C$1.moss),
-    circle(W, 0, 200 + pulse(t) * 16, C$1.amber, 0.18),
-    dust(t, C$1.cream),
-    rise(txt(s.weekday, { x: PAD, y: 160, size: 32, fill: C$1.cream, isBold: true }), ease(t, 0)),
-    pop(txt(name, { x: PAD, y: 280, size: fitSize(name, 96, INNER), fill: C$1.amber, isDisplay: true }), t, { start: 0.25, x: PAD, y: 280 }),
-    bars.join(""),
-    rise(txt(s.streak(w.streak), { x: PAD, y: 790, size: fitSize(s.streak(w.streak), 50, INNER), fill: C$1.cream, isDisplay: true }), ease(t, 1.3)),
-    rise(txt(s.active(w.activeDays), { x: PAD, y: 840, size: 26, fill: C$1.cream }), ease(t, 1.5))
-  ].join("");
-}
-const pad2 = (value) => String(value).padStart(2, "0");
-const CLOCK = { x: MID$2, y: 450, inner: 112, reach: 128, width: 17 };
-function hourSlide({ w, t }) {
-  const s = storyWords();
-  const peak = Math.max(1, ...w.hours);
-  const best = w.hours.indexOf(Math.max(...w.hours));
-  const spokes = w.hours.map((count, hour) => {
-    const turn = hour / 24 * 2 * Math.PI - Math.PI / 2;
-    const length = (10 + CLOCK.reach * (count / peak)) * ease(t, 0.3 + hour * 0.03, 0.6);
-    const cos = Math.cos(turn);
-    const sin = Math.sin(turn);
-    const from = CLOCK.inner;
-    const to = from + length;
-    return `<line x1="${(CLOCK.x + cos * from).toFixed(1)}" y1="${(CLOCK.y + sin * from).toFixed(1)}" x2="${(CLOCK.x + cos * to).toFixed(1)}" y2="${(CLOCK.y + sin * to).toFixed(1)}" stroke="${hour === best ? C$1.amber : C$1.cream}" stroke-opacity="${hour === best ? 1 : 0.55}" stroke-width="${CLOCK.width}" stroke-linecap="round"/>`;
-  });
-  return [
-    sheet(C$1.ink),
-    dust(t, C$1.amber),
-    circle(CLOCK.x, CLOCK.y, CLOCK.inner - 14 + pulse(t) * 8, C$1.violet, 0.5),
-    rise(txt(s.hour, { x: PAD, y: 130, size: 34, fill: C$1.cream, isBold: true }), ease(t, 0)),
-    spokes.join(""),
-    rise(txt(`${pad2(best)}:00`, { x: CLOCK.x, y: CLOCK.y + 20, size: 58, fill: C$1.amber, isDisplay: true, anchor: "middle" }), ease(t, 0.9)),
-    rise(quote(s.night(Math.round(w.nightShare * 100)), { y: 800, fill: C$1.cream, size: 27 }), ease(t, 1.5))
-  ].join("");
-}
-
-const MID$1 = W / 2;
-const CRAB_W$1 = 30;
-const toolName = (name) => name.split("__").at(-1) ?? name;
-function rankedRows(rows, t, o) {
-  return rows.map((row, index) => {
-    const y = o.y + index * o.rowH;
-    const body = [
-      txt(String(index + 1), { x: PAD, y: y + 40, size: 56, fill: o.rank, isDisplay: true }),
-      txt(fitBody(row.title, 31, INNER - 76), { x: PAD + 76, y: y + 18, size: 31, fill: o.title, isBold: true }),
-      txt(row.meta, { x: PAD + 76, y: y + 52, size: 23, fill: o.meta })
-    ].join("");
-    return rise(body, ease(t, o.start + index * 0.3));
-  }).join("");
-}
-function projectsSlide({ w, t, isNamed }) {
-  const s = storyWords();
-  const labels = projectLabels(w, isNamed);
-  const rows = w.projects.map((row) => ({ title: labels.get(row.name) ?? row.name, meta: s.promptsCount(row.count) }));
-  return [
-    sheet(C$1.cream),
-    circle(W, 90, 170 + pulse(t) * 16, C$1.clay),
-    circle(0, H, 120 + pulse(t + 0.25) * 12, C$1.amber),
-    rise(txt(s.projects, { x: PAD, y: 200, size: fitSize(s.projects, 46, INNER), fill: C$1.ink, isDisplay: true }), ease(t, 0)),
-    rankedRows(rows, t, { y: 275, rowH: 122, title: C$1.ink, meta: C$1.ink, rank: C$1.clay, start: 0.4 })
-  ].join("");
-}
-function monthsSlide({ w, t, isNamed }) {
-  const s = storyWords();
-  const labels = projectLabels(w, isNamed);
-  const most = Math.max(1, ...w.months.map((month) => month.prompts));
-  const peak = w.months.find((month) => month.prompts === most);
-  const each = INNER / Math.max(1, w.months.length);
-  const bars = w.months.map((month, index) => {
-    const height = 370 * (month.prompts / most) * ease(t, 0.4 + index * 0.1, 0.7);
-    const x = PAD + index * each;
-    return box({ x, y: 810 - height, w: each - 8, h: height, r: 8, fill: month === peak ? C$1.amber : C$1.cream }) + txt(shortMonth(month.month), { x: x + (each - 8) / 2, y: 846, size: 20, fill: C$1.cream, anchor: "middle" });
-  });
-  const name = peak === undefined ? "" : monthName(peak.month);
-  const project = peak?.project === null || peak === undefined ? "—" : labels.get(peak.project) ?? "—";
-  return [
-    sheet(C$1.sky),
-    circle(W, 60, 150 + pulse(t) * 16, C$1.violet, 0.45),
-    dust(t, C$1.cream),
-    rise(txt(s.months, { x: PAD, y: 130, size: 34, fill: C$1.cream, isBold: true }), ease(t, 0)),
-    pop(txt(name, { x: PAD, y: 245, size: fitSize(name, 92, INNER), fill: C$1.amber, isDisplay: true }), t, { start: 0.25, x: PAD, y: 245 }),
-    rise(txt(fitBody(s.monthPeak(project, peak?.prompts ?? 0), 27, INNER), { x: PAD, y: 300, size: 27, fill: C$1.cream }), ease(t, 0.5)),
-    bars.join("")
-  ].join("");
-}
-function toolsSlide({ w, t }) {
-  const s = storyWords();
-  const top = w.tools[0];
-  const most = Math.max(1, w.tools[1]?.count ?? 1);
-  const rows = w.tools.slice(1).map((row, index) => {
-    const y = 470 + index * 92;
-    const width = INNER * (row.count / most) * ease(t, 0.7 + index * 0.2, 0.7);
-    return rise(txt(fitBody(toolName(row.name), 28, INNER - 110), { x: PAD, y, size: 28, fill: C$1.ink, isBold: true }) + txt(compact(row.count), { x: W - PAD, y, size: 25, fill: C$1.ink, anchor: "end" }), ease(t, 0.6 + index * 0.2)) + box({ x: PAD, y: y + 16, w: INNER, h: 16, r: 8, fill: C$1.ink, opacity: 0.15 }) + box({ x: PAD, y: y + 16, w: width, h: 16, r: 8, fill: C$1.ink });
-  });
-  const name = toolName(top?.name ?? "—");
-  return [
-    sheet(C$1.amber),
-    circle(W, H, 190 + pulse(t) * 16, C$1.clay, 0.85),
-    dust(t, C$1.ink),
-    rise(txt(s.tools, { x: PAD, y: 150, size: 34, fill: C$1.ink, isBold: true }), ease(t, 0)),
-    pop(txt(name, { x: PAD, y: 280, size: fitSize(name, 112, INNER), fill: C$1.ink, isDisplay: true }), t, { start: 0.25, x: PAD, y: 280 }),
-    rise(txt(s.times(top?.count ?? 0), { x: PAD, y: 345, size: 36, fill: C$1.ink }), ease(t, 0.5)),
-    rows.join("")
-  ].join("");
-}
-function codeSlide({ w, t, isNamed }) {
-  const s = storyWords();
-  const file = w.files[0];
-  const fileName = file === undefined ? "" : fileLabel(file.name, isNamed);
-  return [
-    sheet(C$1.rose),
-    circle(0, H, 170 + pulse(t) * 16, C$1.violet),
-    circle(W, 40, 110 + pulse(t + 0.25) * 12, C$1.amber, 0.9),
-    txt(counted(w.linesAdded, t), { x: PAD, y: 300, size: fitSize(w.linesAdded.toLocaleString("en-US"), 120, INNER), fill: C$1.ink, isDisplay: true }),
-    rise(txt(s.lines, { x: PAD, y: 360, size: 36, fill: C$1.ink, isBold: true }), ease(t, 0.6)),
-    file === undefined ? "" : rise(txt(s.file, { x: PAD, y: 490, size: 28, fill: C$1.ink }) + txt(fitBody(fileName, 40, INNER), { x: PAD, y: 545, size: 40, fill: C$1.cream, isBold: true }) + txt(s.fileCount(file.count), { x: PAD, y: 590, size: 28, fill: C$1.ink }), ease(t, 1)),
-    rise(quote(s.novels(Math.max(1, Math.round(w.outputTokens / NOVEL_TOKENS))), { y: 700, fill: C$1.ink, size: 27 }), ease(t, 1.5))
-  ].join("");
-}
-const CREW = { max: 40, columns: 8 };
-function crewSlide({ w, t, step }) {
-  const s = storyWords();
-  const each = Math.max(1, Math.ceil(w.agentRuns / CREW.max));
-  const shown = Math.ceil(w.agentRuns / each);
-  const size = INNER / CREW.columns;
-  const crabs = Array.from({ length: Math.ceil(shown * ease(t, 0.7, 1.8)) }, (_, index) => {
-    const agent = w.agents[index % Math.max(1, w.agents.length)];
-    return agentCrab(agent?.type ?? "agent", index, { x: PAD + index % CREW.columns * size, y: 350 + Math.floor(index / CREW.columns) * size, scale: (size - 6) / CRAB_W$1, step: step + index });
-  });
-  const top = w.agents.slice(0, 3).map((agent, index) => txt(fitBody(`${agent.type}: ${s.runs(agent.runs)}`, 25, INNER), { x: PAD, y: 700 + index * 38, size: 25, fill: index === 0 ? C$1.amber : C$1.cream }));
-  return [
-    sheet(C$1.ink),
-    dust(t, C$1.clay),
-    txt(counted(w.agentRuns, t), { x: PAD, y: 220, size: fitSize(w.agentRuns.toLocaleString("en-US"), 120, INNER), fill: C$1.amber, isDisplay: true }),
-    rise(txt(s.crew, { x: PAD, y: 280, size: 36, fill: C$1.cream, isBold: true }), ease(t, 0.5)),
-    crabs.join(""),
-    rise(top.join(""), ease(t, 2)),
-    rise(txt(each > 1 ? `${s.crewEach(each)} · ${s.crewMeta(w.agentTools)}` : s.crewMeta(w.agentTools), { x: PAD, y: 860, size: 21, fill: C$1.cream, opacity: 0.7 }), ease(t, 2.2))
-  ].join("");
-}
-function hardestSlide({ w, t, step, isNamed }) {
-  const s = storyWords();
-  const hardest = w.hardest;
-  if (hardest === null)
-    return sheet(C$1.clay);
-  const rank = Math.max(0, w.agents.findIndex((agent) => agent.type === hardest.type));
-  const scale = 8;
-  const title = isNamed && hardest.description !== "" ? hardest.description : hardest.type;
-  return [
-    sheet(C$1.clay),
-    circle(MID$1, 370, 250 + pulse(t) * 20, C$1.amber, 0.35),
-    circle(MID$1, 370, 190 + pulse(t) * 14, C$1.amber),
-    rise(txt(s.hardest, { x: MID$1, y: 130, size: 34, fill: C$1.ink, isBold: true, anchor: "middle" }), ease(t, 0)),
-    rise(agentCrab(hardest.type, rank, { x: MID$1 - CRAB_W$1 * scale / 2, y: 262, scale, step }), ease(t, 0.2)),
-    txt(counted(hardest.tools, t), { x: MID$1, y: 700, size: 110, fill: C$1.ink, isDisplay: true, anchor: "middle" }),
-    rise(txt(s.hardestMeta(hardest.tokens), { x: MID$1, y: 755, size: 25, fill: C$1.ink, anchor: "middle" }), ease(t, 1.2)),
-    rise(quote(title, { y: 815, fill: C$1.ink, size: 25, anchor: "middle" }), ease(t, 1.5))
-  ].join("");
-}
-function modelSlide({ w, t }) {
-  const s = storyWords();
-  const total = Math.max(1, w.models.reduce((sum, row) => sum + row.count, 0));
-  const top = w.models[0];
-  const share = Math.round((top?.count ?? 0) / total * 100);
-  const paints = [C$1.ink, C$1.clay, C$1.violet, C$1.moss, C$1.sky];
-  let x = PAD;
-  const stack = w.models.map((row, index) => {
-    const width = INNER * row.count / total;
-    const part = box({ x, y: 500, w: Math.max(0, width * ease(t, 0.7, 0.8) - 3), h: 54, fill: paints[index % paints.length], r: 6 });
-    x += width;
-    return part;
-  });
-  const rows = w.models.slice(0, 4).map((row, index) => txt(`${row.name} · %${Math.round(row.count / total * 100)}`, { x: PAD, y: 625 + index * 44, size: 26, fill: C$1.ink }));
-  return [
-    sheet(C$1.cream),
-    circle(W, 0, 180 + pulse(t) * 16, C$1.violet, 0.9),
-    dust(t, C$1.ink),
-    rise(txt(s.model, { x: PAD, y: 160, size: 34, fill: C$1.ink, isBold: true }), ease(t, 0)),
-    pop(txt(top?.name ?? "—", { x: PAD, y: 300, size: fitSize(top?.name ?? "—", 92, INNER), fill: C$1.violet, isDisplay: true }), t, { start: 0.25, x: PAD, y: 300 }),
-    rise(txt(s.modelShare(share), { x: PAD, y: 365, size: 30, fill: C$1.ink }), ease(t, 0.5)),
-    stack.join(""),
-    rise(rows.join(""), ease(t, 1.3))
-  ].join("");
-}
-
 const MID = W / 2;
 const CRAB_W = 30;
 const SEGMENT = { y: 24, h: 5, gap: 4 };
@@ -1651,10 +1742,10 @@ const REVEAL_S = 2;
 function funSlide({ w, t }) {
   const s = storyWords();
   const rows = [
-    { value: compact(w.rightCount), label: s.funRight, on: w.rightCount > 0 },
-    { value: compact(w.stops), label: s.funStops, on: w.stops > 0 },
-    { value: compact(w.longestChat), label: s.funChat, on: true },
-    { value: `~$${compact(w.costUsd)}`, label: s.funCost, on: w.costUsd > 0 }
+    { value: compact(w.rightCount), label: s.funRight(w.rightCount), on: w.rightCount > 0 },
+    { value: compact(w.stops), label: s.funStops(w.stops), on: w.stops > 0 },
+    { value: compact(w.longestChat), label: s.funChat(w.longestChat), on: true },
+    { value: `~$${compact(w.costUsd)}`, label: s.funCost(w.costUsd), on: w.costUsd > 0 }
   ].filter((row) => row.on);
   const body = rows.map((row, index) => {
     const y = 120 + index * 200;
@@ -1680,12 +1771,12 @@ function personaSlide({ w, t, step }) {
 function statGrid(w, y) {
   const s = storyWords().stats;
   const stats = [
-    { value: compact(w.prompts), label: s.prompts },
-    { value: compact(w.sessions), label: s.chats },
-    { value: String(w.activeDays), label: s.days },
-    { value: String(w.streak), label: s.streak },
-    { value: compact(w.linesAdded), label: s.lines },
-    { value: compact(w.agentRuns), label: s.agents }
+    { value: compact(w.prompts), label: s.prompts(w.prompts) },
+    { value: compact(w.sessions), label: s.chats(w.sessions) },
+    { value: String(w.activeDays), label: s.days(w.activeDays) },
+    { value: String(w.streak), label: s.streak(w.streak) },
+    { value: w.linesAdded > 0 ? compact(w.linesAdded) : "—", label: s.lines(w.linesAdded) },
+    { value: compact(w.agentRuns), label: s.agents(w.agentRuns) }
   ];
   return stats.map((stat, index) => {
     const x = PAD + index % 3 * (INNER / 3);
@@ -1695,7 +1786,7 @@ function statGrid(w, y) {
 }
 function topList(o) {
   const room = INNER / 2 - 14;
-  const rows = o.rows.map((row, index) => txt(fitBody(`${index + 1}  ${row}`, 24, room), { x: o.x, y: o.y + 40 + index * 36, size: 24, fill: C$1.cream, isBold: index === 0 }));
+  const rows = o.rows.map((row, index) => txt(fitBody(`${index + 1}. ${row}`, 24, room), { x: o.x, y: o.y + 40 + index * 36, size: 24, fill: C$1.cream, isBold: index === 0 }));
   return txt(o.title, { x: o.x, y: o.y, size: 21, fill: C$1.cream, opacity: 0.65 }) + rows.join("");
 }
 function summarySlide({ w, t, isNamed, step }) {
@@ -1891,19 +1982,22 @@ function linesOf(view) {
   return { title: t.idle };
 }
 
-const HOME_LABEL = "← modz";
-function HomeButton(ui, onPress) {
-  const { Box, Button } = ui;
+const HOME_LABEL = "‹ modz";
+function HomeButton(ui, onPress, title) {
+  const { Box, Button, Text } = ui;
   return h(Box, {
     key: "modz-home-row",
-    flexDirection: "row"
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1
   }, h(Button, {
     key: "modz-home",
     label: HOME_LABEL,
     plain: true,
     dimColor: true,
     onPress
-  }));
+  }), null );
 }
 function withHome(ui, tree, onHome) {
   if (onHome === null)
@@ -2010,7 +2104,7 @@ async function shareOnX(io, spec) {
   if (copied.kind === "failed")
     return copied;
   const ran = await io.run(["open", postUrl(spec)], TIMEOUT_MS).catch(() => null);
-  return ran?.exitCode === 0 ? { kind: "posted", path: copied.path } : copied;
+  return ran?.exitCode === 0 && copied.kind === "copied" ? { kind: "posted", path: copied.path } : copied;
 }
 function sharedLine(shared) {
   const t = panelWords();
@@ -2029,7 +2123,9 @@ function value(frag) { sub(/^"[^"]*":"?/, "", frag); sub(/"$/, "", frag); return
 function hour(line) { return substr(value(grab("\"timestamp\":\"[^\"]*\"", line)), 1, 13) }
 function isStop(line) { return index(line, "\"text\":\"[Request interrupted by user") || index(line, "\"content\":\"[Request interrupted by user") }
 function isRight(line) { return index(line, "absolutely right") || index(line, "You\047re right") || index(line, "akl\304\261s\304\261n") }
-BEGIN { FS = "\n"; while ((getline path < "-") > 0) ARGV[ARGC++] = path }
+function inYear(h) { return h >= B[1] && h < B[13] }
+function monthOf(h,  i) { for (i = 12; i > 1; i--) if (h >= B[i]) break; return YEAR "-" sprintf("%02d", i) }
+BEGIN { FS = "\n"; split(BOUNDS, B, ","); while ((getline path < "-") > 0) ARGV[ARGC++] = path }
 FNR == 1 { inAgent = FILENAME ~ /\/subagents\// }
 FILENAME ~ /\.meta\.json$/ {
   key = FILENAME; sub(/\.meta\.json$/, ".jsonl", key)
@@ -2045,23 +2141,23 @@ index($0, "\"type\":\"cost-state\"") {
   next
 }
 index($0, "\"type\":\"user\"") {
-  h = hour($0); if (substr(h, 1, 4) != YEAR) next
-  if (inAgent) { if (!(FILENAME in runMonth)) runMonth[FILENAME] = substr(h, 1, 7); next }
+  h = hour($0); if (!inYear(h)) next
+  if (inAgent) { if (!(FILENAME in runMonth)) runMonth[FILENAME] = monthOf(h); next }
   if (index($0, "\"isSidechain\":true") || index($0, "\"isMeta\":true")) next
   id = value(grab("\"uuid\":\"[^\"]*\"", $0)); if (id != "" && seen[id]++) next
   if (isStop($0)) { stops++; next }
   if (index($0, "\"toolUseResult\"") || index($0, "\"tool_result\"") || index($0, "\"promptSource\":\"system\"")) next
   if (index($0, "\"origin\":{\"kind\":\"") && !index($0, "\"origin\":{\"kind\":\"human\"")) next
   prompts[h]++; promptsOf[FILENAME]++
-  c = value(grab("\"cwd\":\"[^\"]*\"", $0)); if (c != "") { sub(/\/\.claude\/worktrees\/.*/, "", c); place[c]++; monthPlace[substr(h, 1, 7) SUBSEP c]++ }
+  c = value(grab("\"cwd\":\"[^\"]*\"", $0)); if (c != "") { sub(/\/\.claude\/worktrees\/.*/, "", c); place[c]++; monthPlace[monthOf(h) SUBSEP c]++ }
   next
 }
 index($0, "\"type\":\"assistant\"") {
-  h = hour($0); if (substr(h, 1, 4) != YEAR) next
+  h = hour($0); if (!inYear(h)) next
   isActive[FILENAME] = 1
   id = value(grab("\"id\":\"msg_[A-Za-z0-9]+\"", $0))
   if (id != "" && !seen[id]++) { replies[h]++; m = value(grab("\"model\":\"claude-[^\"]*\"", $0)); if (m != "") models[m]++; k = value(grab("\"output_tokens\":[0-9]+", $0)) + 0; out += k; if (inAgent) workTokens[FILENAME] += k }
-  if (index($0, "\"content\":[{\"type\":\"text\",\"text\":\"") && isRight($0) && !said[id]++) right++
+  if (index($0, "\"content\":[{\"type\":\"text\",\"text\":\"") && !inAgent && isRight($0) && !said[id]++) right++
   rest = $0
   while (match(rest, /"type":"tool_use","id":"toolu_[A-Za-z0-9_-]+","name":"[^"]+"/)) {
     use = substr(rest, RSTART, RLENGTH); rest = substr(rest, RSTART + RLENGTH)
@@ -2094,6 +2190,11 @@ END {
   for (f in files) if (files[f] > 1) print "F\t" f "\t" files[f]
 }
 `;
+const MONTHS = 12;
+const utcHour = (ms) => new Date(ms).toISOString().slice(0, 13);
+function yearBounds(year) {
+  return Array.from({ length: MONTHS + 1 }, (_, month) => utcHour(new Date(year, month, 1).getTime()));
+}
 async function projectFiles(list, dir, sinceMs) {
   const entries = await list(dir);
   const paths = [];
@@ -2188,8 +2289,8 @@ async function scanYear($, year) {
   const root = await read($, rootAtom);
   if (root === "")
     throw new Error(words().noRoot);
-  const paths = await transcriptPaths((dir) => $.fs.list(dir), root, Date.UTC(year, 0, 1));
-  const ran = await $.process.run(["awk", "-v", `YEAR=${year}`, AWK], { stdin: paths.join(`
+  const paths = await transcriptPaths((dir) => $.fs.list(dir), root, new Date(year, 0, 1).getTime());
+  const ran = await $.process.run(["awk", "-v", `YEAR=${year}`, "-v", `BOUNDS=${yearBounds(year).join(",")}`, AWK], { stdin: paths.join(`
 `), timeoutMs: SCAN_TIMEOUT_MS });
   if (ran.exitCode !== 0)
     throw new Error(ran.stderr.trim().slice(0, 200) || `awk ended with ${ran.exitCode}`);
@@ -2347,20 +2448,23 @@ function shareTree($, ui, view) {
   })), h(Box, {
     flexDirection: "row",
     columnGap: 1,
-    flexWrap: "wrap"
+    flexWrap: "wrap",
+    alignItems: "center"
   }, h(Button, {
-    key: "names",
-    label: spec.isNamed ? t.hideNames : t.showNames,
-    plain: true,
-    dimColor: true,
-    onPress: () => update($, namedAtom, (is) => !is)
-  }), h(Button, {
     key: "again",
     label: t.readAgain,
     plain: true,
     dimColor: true,
     onPress: () => rereadYear($, spec.wrapped.year)
-  })), h(Text, {
+  }), h(Button, {
+    key: "names",
+    label: t.names,
+    plain: true,
+    dimColor: true,
+    onPress: () => update($, namedAtom, (is) => !is)
+  }), h(Text, {
+    dimColor: true
+  }, spec.isNamed ? t.namesOn : t.namesOff)), h(Text, {
     dimColor: true
   }, spec.isNamed ? p.namesShown : p.namesHidden), shared !== null && h(Text, {
     dimColor: true
@@ -2417,8 +2521,10 @@ const register = (on) => {
     const asked = e.args.trim();
     if (asked !== "" && !YEAR.test(asked))
       return { text: words().badYear };
-    await openPane($, asked === "" ? yearOf(await $.clock.now()) : Number(asked));
-    return { text: words().opened };
+    const year = asked === "" ? yearOf(await $.clock.now()) : Number(asked);
+    const current = await read($, viewAtom);
+    await openPane($, year);
+    return { text: current.status === "reading" && current.year !== year ? words().busy(current.year) : words().opened };
   });
   on("state.set", { plugin: "modz", key: "open" }, async ($, e, next) => {
     const done = await next(e);

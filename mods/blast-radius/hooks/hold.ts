@@ -23,6 +23,8 @@ export type Held = {
   isExpanded: boolean
   // Only a delete strikes its rows before it runs.
   canStrike: boolean
+  // Why the hold broke, when decision is 'error': said in the refusal, so the next time is understood.
+  error?: string
 }
 
 // The hold loop's calls on `$`, as closures from the hooks module.
@@ -127,8 +129,9 @@ export async function hold(io: HoldIo, mine: Held, options: HoldOptions): Promis
       io.redraw()
       await pause(io, STRIKE_SECONDS)
     }
-  } catch {
+  } catch (cause) {
     mine.decision = 'error'
+    mine.error = cause instanceof Error ? cause.message : String(cause)
   } finally {
     if (held === mine) held = null
     io.redraw()

@@ -1,7 +1,7 @@
-// The hub's motion on the desktop: each drawing is an interactive frame whose source changes only with what it
-// shows, so unchanged rows keep their frames (and their loops) across redraws, a changed row lights up once, and
-// the drawings enter again when the hub is put back in the panel.
-import { expect, test } from 'claude-code/testing'
+// The kit's kept drawings (a drawing built once per what it shows), and the hub's row marks on the desktop: a mark's
+// source changes only with its row's state, so an unchanged row is drawn the same.
+import { expect } from 'claude-code/testing'
+import { test } from './budget'
 
 import { stableDrawings } from '../hooks/kit/stable'
 import type { HubCard } from '../types'
@@ -41,34 +41,34 @@ const testsMod = {
 
 const card = (detail: string, tone: HubCard['tone'], at: number): HubCard => ({ pane: 'tests', detail, tone, at })
 
-const sources = async (ui: any) => Object.fromEntries((await ui.findAll({ type: 'Svg' })).map((svg: any) => [svg.props.alt, svg.props.source]))
+// Each row's mark by its row's key: a row is a keyed Box whose first picture is its pixel mark.
+const firstSvg = (node: any): any => (node?.type === 'Svg' ? node : (node?.children ?? []).map(firstSvg).find(Boolean))
+const marks = async (ui: any): Promise<Record<string, string>> => Object.fromEntries((await ui.findAll({ type: 'Box' }))
+  .filter((box: any) => /^row-/.test(String(box.props.key)))
+  .map((box: any) => [String(box.props.key).replace(/^row-/, 'icon-'), String(firstSvg(box)?.props.source)]))
 
-test('a changed card redraws only its own row; the rest keep their sources, pressed rows held still', { timeoutMs: 20_000, plugins: [testsMod] }, async ($: any, on: any) => {
+test('a changed card changes only its own row: the other marks keep their sources', { timeoutMs: 20_000, plugins: [testsMod] }, async ($: any, on: any) => {
   stubWorld(on)
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
   const say = (value: HubCard) => $.command.run({ command: 'say', args: JSON.stringify(value) })
   await say(card('41/42 geçti', 'bad', 1))
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  const svgs = await ui.findAll({ type: 'Svg' })
-  // Section labels are frames that enter; rows are images under their buttons, so they never animate.
-  expect(svgs.some((svg: any) => svg.props.isInteractive === true && /class="m-fade"/.test(svg.props.source))).toBe(true)
-  expect(svgs.filter((svg: any) => svg.props.isInteractive !== true).every((svg: any) => /animation:none!important/.test(svg.props.source))).toBe(true)
-  const before = await sources(ui)
+  const before = await marks(ui)
 
   await say(card('42/42 geçti', 'ok', 2))
-  const after = await sources(ui)
-  const changed = Object.keys(after).filter(alt => after[alt] !== before[alt])
+  const after = await marks(ui)
 
-  expect(changed).toEqual(['Testler: 42/42 geçti'])
+  expect(Object.keys(after).filter(key => after[key] !== before[key])).toEqual(['icon-tests'])
+  expect(await ui.find({ type: 'Text', text: /^42\/42 geçti$/ })).toBeDefined()
 })
 
-test('live work lights its glyph; a quiet row stays in the quiet ink', { timeoutMs: 20_000, plugins: [testsMod] }, async ($: any, on: any) => {
+test('every mark wears the colour of its mod; live work breathes, a quiet row is still', { timeoutMs: 20_000, plugins: [testsMod] }, async ($: any, on: any) => {
   stubWorld(on)
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
   await $.command.run({ command: 'say', args: JSON.stringify(card('Çalışıyor 12/42', 'live', 1)) })
-  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  const all = await sources(ui)
+  const all = await marks(await $.ui.mount({ ...PANE, surface: 'desktop' }))
 
-  expect(all[Object.keys(all).find(alt => alt.startsWith('Testler')) ?? '']).toMatch(/<g class="fg-edit"><rect/)
-  expect(all[Object.keys(all).find(alt => alt.startsWith('Geri dönüş')) ?? '']).toMatch(/<g class="f-mid"><rect/)
+  expect(all['icon-tests']).toMatch(/<g class="fg-ok breathe"><rect/)
+  expect(all['icon-checkpoints']).toMatch(/<g class="fg-ok"><rect/)
+  expect(all['icon-plan']).toMatch(/<g class="fg-plan"><rect/)
 })

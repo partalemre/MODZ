@@ -1,4 +1,5 @@
 import { countsOf, newTalkOf } from './ci-state'
+import { ranNone } from './parse'
 import { failedOf } from './summary'
 import type { Tone } from './summary'
 import type { Role } from './tidemark'
@@ -46,6 +47,7 @@ function localTrouble({ tests, lint }: TestBadge): Trouble | null {
 
 function passing({ badge, ci }: PaneState): Verdict {
   const says = words().verdict
+  if (badge.tests !== null && ranNone(badge.tests)) return { sentence: says.noneRan, tone: 'amber' }
   if (ci !== null && (ci.phase === 'passed' || ci.phase === 'merged')) return { sentence: says.everything, tone: 'moss' }
   if (ci !== null && countsOf(ci.checks).pending > 0) return { sentence: says.passGithubBusy, tone: 'neutral' }
 
@@ -69,6 +71,7 @@ function testsResult(outcome: CheckOutcome): Pick<LocalRow, 'result' | 'state' |
   const says = words().local
   if (outcome.status === 'timeout') return { result: says.tooLong, state: 'fail', role: 'amber' }
   if (outcome.status === 'error') return { result: says.noStart, state: 'fail', role: 'amber' }
+  if (ranNone(outcome)) return { result: says.noneRan, state: 'skipped', role: 'amber' }
   if (outcome.status === 'pass') return { result: outcome.total === null ? says.passed : says.nPassed(outcome.total), state: 'pass', role: 'moss' }
   const failed = failedOf(outcome)
   if (failed !== null) return { result: says.nFailed(failed, outcome.total), state: 'fail', role: 'flare' }

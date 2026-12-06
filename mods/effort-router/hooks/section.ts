@@ -12,7 +12,7 @@ const SECTION_TURNS = 5
 function turnLine(row: TurnRow): string {
   const said = words()
   const snippet = row.snippet === '' ? said.continuation : row.snippet
-  const from = isLowered(row) ? ` ${said.lowered(effortText(row.asked))}` : ''
+  const from = isLowered(row) ? ` (${said.lowered(effortText(row.asked))})` : ''
 
   return `${effortText(row.sent)}${from} · ${shortModel(row.model)} · ${snippet}`
 }
@@ -29,7 +29,7 @@ export function effortSection(turns: readonly TurnRow[], mode: EffortMode): Usag
 }
 
 // The shared line's notice while a lowered turn's row waits for its re-send (expiresAt 0: until it is cleared).
-export const loweredNotice = (lowered: Lowered) => ({ id: 1, text: words().loweredBand(String(lowered.sent), String(lowered.asked)), expiresAt: 0 })
+export const loweredNotice = (lowered: Lowered) => ({ id: 1, text: words().loweredBand(effortText(lowered.sent), effortText(lowered.asked)), expiresAt: 0 })
 
 // A notice of the shared line holds it until its `expiresAt`; one without (or 0) until it is cleared.
 export function isLive(notice: unknown, nowMs: number): boolean {

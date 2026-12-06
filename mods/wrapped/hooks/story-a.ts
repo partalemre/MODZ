@@ -58,7 +58,7 @@ export function promptsSlide({ w, t }: SlideCtx): string {
     sheet(C.clay),
     rings(W, H, t, C.ink),
     txt(total, { x: PAD, y: 400, size: fitSize(w.prompts.toLocaleString('en-US'), 170, INNER), fill: C.ink, isDisplay: true }),
-    rise(txt(s.prompts, { x: PAD, y: 462, size: 34, fill: C.ink, isBold: true }), ease(t, 0.5)),
+    rise(txt(s.prompts(w.prompts), { x: PAD, y: 462, size: 34, fill: C.ink, isBold: true }), ease(t, 0.5)),
     rise(quote(s.promptsSub(Math.round(w.prompts / Math.max(1, w.activeDays))), { y: 590, fill: C.ink }), ease(t, 1.2)),
     rise(quote(s.replies(w.replies), { y: 680, fill: C.ink }), ease(t, 1.6)),
   ].join('')

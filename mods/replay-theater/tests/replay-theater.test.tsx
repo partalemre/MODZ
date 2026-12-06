@@ -42,8 +42,10 @@ for (const surface of SURFACES) {
     expect(world.modelCalls[0].prompt).toContain('### 1: src/hello.js')
     expect(world.modelCalls[0].prompt).not.toContain('README.md')
 
-    expect((await pane.find({ key: 'rt-next' }))?.props?.label).toBe('Bitir')
-    await pane.press({ key: 'rt-next' })
+    expect((await pane.find({ key: 'rt-finish' }))?.props?.label).toBe('Bitir')
+    // The step before kept its own key and label: the label of one key never changes (DESIGN §0.5b).
+    expect(await pane.find({ key: 'rt-next' })).toBeUndefined()
+    await pane.press({ key: 'rt-finish' })
     expect(world.closed).toEqual(['replay-theater'])
   })
 

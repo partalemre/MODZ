@@ -11,11 +11,15 @@ const lang = () => current;
 const pick = (table) => table[current];
 
 const OPEN_MS = 8000;
-const PAGE_FILES = ["index.html", "page.css", "words.js", "page.js"];
+const PAGE_FILES = ["index.html", "page.css", "words.js", "live.js", "page.js"];
 const OPENERS = { darwin: ["open"], win32: ["cmd", "/c", "start", ""], linux: ["xdg-open"] };
 const dataScript = (snapshot, language) => `window.BOARD=${JSON.stringify({ ...snapshot, language }).replace(/<\//g, "<\\/")};window.onBoard&&window.onBoard();`;
 async function writeData(io, own, snapshot) {
   await io.write(`${own}/data.js`, dataScript(snapshot, lang()));
+}
+async function openLink(io, spec) {
+  const opener = OPENERS[spec.platform] ?? OPENERS.linux ?? [];
+  await io.run([...opener, spec.link], OPEN_MS);
 }
 async function openBoard(io, spec) {
   for (const name of PAGE_FILES)
@@ -23,6 +27,101 @@ async function openBoard(io, spec) {
   const opener = OPENERS[spec.platform] ?? OPENERS.linux ?? [];
   await io.run([...opener, `${spec.own}/index.html`], OPEN_MS);
 }
+
+const SHORT_ID = 6;
+const shortId = (id) => id.slice(-SHORT_ID);
+const idsOf = (file) => file.ids ? file.ids.split(" ") : [];
+function folderOf$1(path) {
+  const parts = path.split("/");
+  const agents = parts.lastIndexOf("subagents");
+  return parts.slice(0, agents >= 0 ? agents - 1 : -1).join("/");
+}
+const msOf$1 = (iso) => Date.parse(iso) || 0;
+const writtenFirst = (a, b) => msOf$1(a.first) - msOf$1(b.first) || a.path.localeCompare(b.path);
+function writers(files) {
+  const owner = new Map;
+  for (const file of [...files].sort(writtenFirst)) {
+    const folder = folderOf$1(file.path);
+    for (const id of idsOf(file))
+      if (!owner.has(`${folder}:${id}`))
+        owner.set(`${folder}:${id}`, file.path);
+  }
+  return owner;
+}
+function copiedOf(path, replies, ctx) {
+  const copied = {};
+  const folder = folderOf$1(path);
+  for (const [id, reply] of replies) {
+    const source = ctx.owner.get(`${folder}:${id}`);
+    if (source !== undefined && source !== path)
+      copied[source] = { ...copied[source], [id]: reply };
+  }
+  for (const [source, held] of Object.entries(ctx.before))
+    if (copied[source] === undefined && ctx.next[source] !== undefined)
+      copied[source] = held;
+  return copied;
+}
+function keepCopies(next, fresh, kept) {
+  if (fresh.size === 0)
+    return;
+  const owner = writers(Object.values(next));
+  for (const [path, { replies }] of fresh) {
+    const file = next[path];
+    if (file === undefined)
+      continue;
+    const { copied: _old, ...rest } = file;
+    const copied = copiedOf(path, replies, { owner, before: kept[path]?.copied ?? {}, next });
+    next[path] = Object.keys(copied).length === 0 ? rest : { ...rest, copied };
+  }
+}
+function takeOff(file, copies) {
+  const models = { ...file.models };
+  const hours = { ...file.hours };
+  for (const copy of copies) {
+    const held = models[copy.model];
+    if (held === undefined)
+      continue;
+    models[copy.model] = {
+      input: Math.max(0, held.input - copy.input),
+      cacheWrite: Math.max(0, held.cacheWrite - copy.cacheWrite),
+      cacheRead: Math.max(0, held.cacheRead - copy.cacheRead),
+      output: Math.max(0, held.output - copy.output),
+      replies: Math.max(0, held.replies - 1)
+    };
+    const hour = hours[copy.hour];
+    if (hour !== undefined)
+      hours[copy.hour] = Math.max(0, hour - copy.input - copy.cacheWrite - copy.output);
+  }
+  return { ...file, models, hours };
+}
+function withoutCopies(files) {
+  const present = new Set(files.map((file) => file.path));
+  return files.map((file) => {
+    const copies = new Map;
+    for (const [source, held] of Object.entries(file.copied ?? {}))
+      if (present.has(source))
+        for (const [id, reply] of Object.entries(held))
+          copies.set(id, reply);
+    return copies.size === 0 ? file : takeOff(file, [...copies.values()]);
+  });
+}
+function fitIds(files, max) {
+  const ids = Object.fromEntries(Object.values(files).filter((file) => file.ids).map((file) => [file.path, file.ids ?? ""]));
+  let excess = JSON.stringify(ids).length - max;
+  let dropped = 0;
+  for (const file of Object.values(files).sort((a, b) => msOf$1(a.last) - msOf$1(b.last))) {
+    if (excess <= 0)
+      break;
+    if (ids[file.path] === undefined)
+      continue;
+    excess -= (ids[file.path]?.length ?? 0) + file.path.length + 6;
+    delete ids[file.path];
+    dropped += 1;
+  }
+  return { text: JSON.stringify(ids), dropped };
+}
+const withoutIds = (files) => Object.fromEntries(Object.entries(files).map(([path, { ids: _ids, ...rest }]) => [path, rest]));
+const withIds = (files, ids) => Object.fromEntries(Object.entries(files).map(([path, file]) => [path, file.hours === undefined ? file : { ...file, ids: ids[path] ?? "" }]));
 
 const USAGE = '"usage":{"input_tokens":';
 const MODEL = /"model":"([^"]*)","id":"(msg_[A-Za-z0-9]+)"/;
@@ -32,8 +131,9 @@ const CUSTOM_TITLE = /"customTitle":"([^"]*)"/;
 const AI_TITLE = /"aiTitle":"([^"]*)"/;
 const STAMP = '"timestamp":"';
 const STAMP_LENGTH = 24;
+const HOUR_LENGTH = 13;
 const grab = (line, pattern) => pattern.exec(line)?.[1] ?? "";
-function replyOf(line) {
+function replyOf(line, hour) {
   const at = line.indexOf(USAGE);
   if (at < 0)
     return null;
@@ -41,19 +141,7 @@ function replyOf(line) {
   const counts = COUNTS.exec(line.slice(at));
   if (named === null || counts === null)
     return null;
-  return { id: named[2] ?? "", reply: { model: named[1] ?? "", counts: [Number(counts[1]), Number(counts[2]), Number(counts[3]), Number(counts[4])] } };
-}
-function usageRows(path, replies) {
-  const models = new Map;
-  for (const { model, counts } of replies.values()) {
-    const sum = models.get(model) ?? [0, 0, 0, 0, 0];
-    counts.forEach((count, index) => {
-      sum[index] = (sum[index] ?? 0) + count;
-    });
-    sum[4] = (sum[4] ?? 0) + 1;
-    models.set(model, sum);
-  }
-  return [...models].map(([model, sum]) => ["U", path, model, ...sum].join("\t"));
+  return { id: named[2] ?? "", reply: { model: named[1] ?? "", hour, counts: [Number(counts[1]), Number(counts[2]), Number(counts[3]), Number(counts[4])] } };
 }
 function plainRows(path, text) {
   if (text === "")
@@ -65,8 +153,8 @@ function plainRows(path, text) {
     if (fact.cwd === "" && line.includes('"cwd":"'))
       fact.cwd = grab(line, CWD);
     const stamp = line.indexOf(STAMP);
+    const at = stamp >= 0 ? line.slice(stamp + STAMP.length, stamp + STAMP.length + STAMP_LENGTH) : "";
     if (stamp >= 0) {
-      const at = line.slice(stamp + STAMP.length, stamp + STAMP.length + STAMP_LENGTH);
       if (fact.first === "")
         fact.first = at;
       fact.last = at;
@@ -79,26 +167,26 @@ function plainRows(path, text) {
       continue;
     if (line.includes('"type":"tool_use"'))
       fact.tools += 1;
-    const found = replyOf(line);
+    const found = replyOf(line, at.slice(0, HOUR_LENGTH));
     if (found !== null)
       replies.set(found.id, found.reply);
   }
-  return [["F", path, fact.cwd, fact.title, fact.first, fact.last, fact.tools].join("\t"), ...usageRows(path, replies)].join(`
+  const rows = [...replies].map(([id, { model, hour, counts }]) => ["R", path, id, model, hour, ...counts].join("\t"));
+  return [["F", path, fact.cwd, fact.title, fact.first, fact.last, fact.tools].join("\t"), ...rows].join(`
 `) + `
 `;
 }
 
 const JSONL = ".jsonl";
-const BATCH = 200;
+const BATCH$1 = 200;
 const TAB = "\t";
 const SYNTHETIC = "<synthetic>";
 const AWK = String.raw`
-function flush(   id, m, key) {
+function flush(   id) {
   if (file == "") return
   print "F\t" file "\t" cwd "\t" title "\t" first "\t" last "\t" tools
-  for (id in model) { m = model[id]; n[m]++; a[m] += ui[id]; b[m] += uc[id]; c[m] += ur[id]; d[m] += uo[id] }
-  for (m in n) print "U\t" file "\t" m "\t" a[m] "\t" b[m] "\t" c[m] "\t" d[m] "\t" n[m]
-  split("", model); split("", ui); split("", uc); split("", ur); split("", uo); split("", n); split("", a); split("", b); split("", c); split("", d)
+  for (id in model) print "R\t" file "\t" id "\t" model[id] "\t" hour[id] "\t" ui[id] "\t" uc[id] "\t" ur[id] "\t" uo[id]
+  split("", model); split("", hour); split("", ui); split("", uc); split("", ur); split("", uo)
 }
 function grab(text, re, skip) { return match(text, re) ? substr(text, RSTART + skip, RLENGTH - skip - 1) : "" }
 FNR == 1 { flush(); file = FILENAME; cwd = ""; title = ""; first = ""; last = ""; tools = 0 }
@@ -117,7 +205,7 @@ FNR == 1 { flush(); file = FILENAME; cwd = ""; title = ""; first = ""; last = ""
   rest = substr($0, u)
   if (!match(rest, /"usage":\{"input_tokens":[0-9]+,"cache_creation_input_tokens":[0-9]+,"cache_read_input_tokens":[0-9]+,"output_tokens":[0-9]+/)) next
   split(substr(rest, RSTART, RLENGTH), v, /[:,]/)
-  model[id] = parts[1]; ui[id] = v[3]; uc[id] = v[5]; ur[id] = v[7]; uo[id] = v[9]
+  model[id] = parts[1]; hour[id] = p ? substr(t, 1, 13) : ""; ui[id] = v[3]; uc[id] = v[5]; ur[id] = v[7]; uo[id] = v[9]
 }
 END { flush() }
 `;
@@ -126,7 +214,20 @@ const isAgentFile = (path) => path.includes(AGENT_FOLDER);
 function sessionOf(path) {
   const parts = path.split("/");
   const name = parts.at(-1) ?? "";
-  return isAgentFile(path) ? parts.at(-3) ?? "" : name.slice(0, -JSONL.length);
+  return isAgentFile(path) ? parts[parts.lastIndexOf("subagents") - 1] ?? "" : name.slice(0, -JSONL.length);
+}
+function addReply(sum, id, reply) {
+  const held = sum.models[reply.model] ?? { input: 0, cacheWrite: 0, cacheRead: 0, output: 0, replies: 0 };
+  sum.models[reply.model] = {
+    input: held.input + reply.input,
+    cacheWrite: held.cacheWrite + reply.cacheWrite,
+    cacheRead: held.cacheRead + reply.cacheRead,
+    output: held.output + reply.output,
+    replies: held.replies + 1
+  };
+  if (reply.hour !== "")
+    sum.hours[reply.hour] = (sum.hours[reply.hour] ?? 0) + reply.input + reply.cacheWrite + reply.output;
+  sum.replies.set(shortId(id), reply);
 }
 function parseOutput(text) {
   const sums = new Map;
@@ -135,16 +236,29 @@ function parseOutput(text) {
     const cells = line.split(TAB);
     if (cells[0] === "F" && cells.length === 7) {
       const [, path = "", cwd = "", title = "", first = "", last = "", tools = "0"] = cells;
-      sums.set(path, { path, cwd: cwd.replaceAll("\\\\", "\\"), title, first, last, tools: Number(tools), models: {} });
-    } else if (cells[0] === "U" && cells.length === 8) {
-      const [, path = "", model = "", ...counts] = cells;
+      sums.set(path, { path, cwd: cwd.replaceAll("\\\\", "\\"), title, first, last, tools: Number(tools), models: {}, hours: {}, ids: "", replies: new Map });
+    } else if (cells[0] === "R" && cells.length === 9) {
+      const [, path = "", id = "", model = "", hour = "", ...counts] = cells;
       const sum = sums.get(path);
-      const [input, cacheWrite, cacheRead, output, replies] = counts.map(Number);
+      const [input, cacheWrite, cacheRead, output] = counts.map(Number);
       if (sum !== undefined && model !== SYNTHETIC)
-        sum.models[model] = { input, cacheWrite, cacheRead, output, replies };
+        addReply(sum, id, { model, hour, input, cacheWrite, cacheRead, output });
     }
   }
+  for (const sum of sums.values())
+    sum.ids = [...sum.replies.keys()].sort().join(" ");
   return sums;
+}
+const WORKFLOWS = "workflows";
+async function workflowFiles(io, dir, stamp) {
+  for (const run of await io.list(dir).catch(() => [])) {
+    if (run.kind !== "dir")
+      continue;
+    const inside = `${dir}/${run.name}`;
+    for (const entry of await io.list(inside).catch(() => []))
+      if (entry.kind === "file" && entry.name.endsWith(JSONL))
+        stamp(inside, entry);
+  }
 }
 async function allFiles(io, root) {
   const files = [];
@@ -161,9 +275,12 @@ async function allFiles(io, root) {
       if (entry.kind !== "dir")
         continue;
       const agents = `${dir}/${entry.name}/subagents`;
-      for (const inside of await io.list(agents).catch(() => []))
+      for (const inside of await io.list(agents).catch(() => [])) {
         if (isTranscript(inside))
           stamp(agents, inside);
+        if (inside.kind === "dir" && inside.name === WORKFLOWS)
+          await workflowFiles(io, `${agents}/${WORKFLOWS}`, stamp);
+      }
     }
   }
   return files;
@@ -212,7 +329,7 @@ async function agentOf(io, path) {
     return { type: "", description: "" };
   }
 }
-const isUnchanged = (kept, file) => kept !== undefined && kept.size === file.size && kept.mtimeMs === file.mtimeMs;
+const isUnchanged = (kept, file) => kept !== undefined && kept.ids !== undefined && kept.size === file.size && kept.mtimeMs === file.mtimeMs;
 async function scanFiles(io, root, kept) {
   const files = await allFiles(io, root);
   const next = {};
@@ -224,16 +341,20 @@ async function scanFiles(io, root, kept) {
     else
       changed.push(file);
   }
-  for (let index = 0;index < changed.length; index += BATCH) {
-    const batch = changed.slice(index, index + BATCH);
+  const fresh = new Map;
+  for (let index = 0;index < changed.length; index += BATCH$1) {
+    const batch = changed.slice(index, index + BATCH$1);
     const sums = parseOutput(await readBatch(io, batch.map((file) => file.path)));
     for (const file of batch) {
       const sum = sums.get(file.path);
       if (sum === undefined)
         continue;
-      next[file.path] = { ...sum, size: file.size, mtimeMs: file.mtimeMs, ...isAgentFile(file.path) ? { agent: await agentOf(io, file.path) } : {} };
+      fresh.set(file.path, sum);
+      const { replies: _replies, ...rest } = sum;
+      next[file.path] = { ...rest, size: file.size, mtimeMs: file.mtimeMs, ...isAgentFile(file.path) ? { agent: await agentOf(io, file.path) } : {} };
     }
   }
+  keepCopies(next, fresh, kept);
   return next;
 }
 
@@ -329,6 +450,8 @@ const msOf = (iso) => {
   const ms = Date.parse(iso);
   return Number.isNaN(ms) ? 0 : ms;
 };
+const HOUR_START = ":00:00.000Z";
+const weekOf = (file, nowMs) => Object.entries(file.hours ?? {}).reduce((sum, [hour, tokens]) => nowMs - msOf(`${hour}${HOUR_START}`) < WEEK_MS ? sum + tokens : sum, 0);
 const isWork = (file) => file.tools >= WORK_TOOLS || sumOf(file).output >= WORK_OUTPUT;
 const later = (a, b) => msOf(a) >= msOf(b) ? a : b;
 const samePlan = (a, b) => a.path === b.path && a.title === b.title;
@@ -366,6 +489,7 @@ function joinTwo(lead, other) {
     kinds: joinKinds(a.kinds, b.kinds),
     runs: runs.slice(0, MAX_RUNS$1),
     newest: isNewer ? b.newest : a.newest,
+    chatFiles: [...a.chatFiles, ...b.chatFiles],
     also: [...a.also ?? [], b.root, ...b.also ?? []]
   };
   return { grown, plans: lead.plans.length > 0 ? lead.plans : other.plans, firstCommit: lead.firstCommit };
@@ -402,7 +526,8 @@ const fresh = (root, isGit) => ({
   week: 0,
   kinds: [],
   runs: [],
-  newest: null
+  newest: null,
+  chatFiles: []
 });
 function runOf(file, nowMs) {
   return {
@@ -444,8 +569,7 @@ function growProjects(files, ctx) {
     project.tokens = add(project.tokens, tokens);
     for (const [model, sum] of Object.entries(file.models))
       project.byModel[model] = add(project.byModel[model] ?? NO_TOKENS, sum);
-    if (nowMs - msOf(file.last) < WEEK_MS)
-      project.week += spent(tokens);
+    project.week += weekOf(file, nowMs);
     project.lastAt = later(project.lastAt, file.last);
     if (nowMs - file.mtimeMs < LIVE_MS$1)
       project.isLive = true;
@@ -453,6 +577,8 @@ function growProjects(files, ctx) {
       allRuns.set(info.root, [...allRuns.get(info.root) ?? [], runOf(file, nowMs)]);
     } else {
       project.sessions += 1;
+      if (isWork(file))
+        project.chatFiles.push(file);
       if (isWork(file) && (project.newest === null || msOf(file.last) > msOf(project.newest.last)))
         project.newest = file;
     }
@@ -473,7 +599,12 @@ function isShown(project, ctx) {
     return false;
   return project.isGit || ctx.hasPlans;
 }
-const withLiveNow = (snapshot, nowMs) => nowMs - snapshot.at < LIVE_MS$1 ? snapshot : { ...snapshot, projects: snapshot.projects.map((project) => ({ ...project, isLive: false })) };
+function withLiveNow(snapshot, nowMs) {
+  if (nowMs - snapshot.at < LIVE_MS$1)
+    return snapshot;
+  const still = (one) => ({ ...one, isLive: false });
+  return { ...snapshot, projects: snapshot.projects.map((project) => ({ ...still(project), chats: project.chats.map(still), runs: project.runs.map(still) })) };
+}
 const byRecent = (a, b) => msOf(b.lastAt) - msOf(a.lastAt);
 const leftOffStamp = (file) => `v2:${file.path}:${file.size}:${file.mtimeMs}`;
 const isLeftOffEmpty = (left) => left.prompt === "" && left.reply === "" && left.recap === "";
@@ -524,6 +655,8 @@ function applyTool(tasks, block) {
   const input = block.input ?? {};
   if (block.name === LIST_TOOLS.desk)
     return deskPlan(tasks, input);
+  if (block.name === LIST_TOOLS.wrap)
+    return tasks.map((task) => ({ ...task, status: "completed" }));
   if (block.name === LIST_TOOLS.todo && Array.isArray(input.todos))
     return input.todos.map((todo) => ({ subject: String(todo.content ?? ""), status: statusOf(todo.status) }));
   if (block.name === LIST_TOOLS.create)
@@ -534,6 +667,29 @@ function applyTool(tasks, block) {
   }
   return tasks;
 }
+const isNewList = (tasks, block) => block.name === LIST_TOOLS.desk && Array.isArray(block.input?.items) && tasks.length > 0 && (block.input?.scope === "new_task" || tasks.every((task) => task.status === "completed"));
+const toolUses = (text) => text.split(`
+`).flatMap((line) => {
+  try {
+    const row = JSON.parse(line);
+    const content = row.message?.content;
+    return row.type === "assistant" && row.isSidechain !== true && Array.isArray(content) ? content.filter((block) => block.type === "tool_use") : [];
+  } catch {
+    return [];
+  }
+});
+function chatPlanOf(text) {
+  const out = { tasks: [], earlier: [], recap: "" };
+  for (const block of toolUses(text)) {
+    if (isNewList(out.tasks, block))
+      out.earlier.push(out.tasks);
+    out.tasks = applyTool(out.tasks, block);
+    if (block.name === LIST_TOOLS.wrap && typeof block.input?.recap === "string")
+      out.recap = clip$1(plainOf(block.input.recap), MAX_REPLY);
+  }
+  return out;
+}
+const LIST_TOOL_NAMES = Object.values(LIST_TOOLS);
 const isOwnPrompt = (text) => {
   const start = text.trimStart();
   return start !== "" && !start.startsWith("<") && !start.startsWith("[Request interrupted");
@@ -575,6 +731,98 @@ function leftOffOf(text, title) {
   }
   return out;
 }
+
+const MAX_CHATS = 60;
+const BATCH = 20;
+const GREP_MS = 120000;
+const GREP_ANSWERED = new Set([0, 1, 2]);
+const CALLS = LIST_TOOL_NAMES.map((name) => `"name":"${name}","input"`);
+const mentions = (line) => CALLS.some((call) => line.includes(call));
+function splitGrep(stdout, paths) {
+  const byPath = new Map(paths.map((path) => [path, []]));
+  for (const line of stdout.split(`
+`)) {
+    const path = paths.find((one) => line.startsWith(`${one}:`));
+    if (path !== undefined)
+      byPath.get(path)?.push(line.slice(path.length + 1));
+  }
+  return byPath;
+}
+async function linesOf(io, paths) {
+  const argv = ["env", "LC_ALL=C", "grep", "-F", "-H", ...CALLS.flatMap((call) => ["-e", call]), "--", ...paths];
+  const done = await io.run(argv, GREP_MS).catch(() => ({ exitCode: -1, stdout: "" }));
+  if (GREP_ANSWERED.has(done.exitCode))
+    return splitGrep(done.stdout, paths);
+  const byPath = new Map;
+  for (const path of paths)
+    byPath.set(path, (await io.read(path).catch(() => "")).split(`
+`).filter(mentions));
+  return byPath;
+}
+const newestFirst = (a, b) => (Date.parse(b.last) || 0) - (Date.parse(a.last) || 0);
+async function readChats(io, files, ctx) {
+  const shown = [...files].sort(newestFirst).slice(0, MAX_CHATS);
+  const stale = shown.filter((file) => ctx.kept[file.path]?.stamp !== leftOffStamp(file)).map((file) => file.path);
+  for (let index = 0;index < stale.length; index += BATCH) {
+    for (const [path, lines] of await linesOf(io, stale.slice(index, index + BATCH))) {
+      const file = shown.find((one) => one.path === path);
+      if (file !== undefined)
+        ctx.kept[path] = { stamp: leftOffStamp(file), plan: chatPlanOf(lines.join(`
+`)) };
+    }
+  }
+  return shown.map((file) => {
+    const held = ctx.kept[file.path] ?? { stamp: "", plan: { tasks: [], earlier: [], recap: "" } };
+    ctx.next[file.path] = held;
+    return {
+      id: sessionOf(file.path),
+      title: file.title,
+      first: file.first,
+      last: file.last,
+      isLive: ctx.nowMs - file.mtimeMs < LIVE_MS$1,
+      tokens: spent(sumOf(file)),
+      ...held.plan
+    };
+  });
+}
+const CHAT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const chatLink = (id) => CHAT_ID.test(id) ? `claude://resume?session=${id}` : null;
+function chatTotals(chats) {
+  const lists = chats.flatMap((chat) => [...chat.earlier, chat.tasks]);
+  const steps = lists.flat();
+  const done = steps.filter((step) => step.status === "completed").length;
+  return { chats: chats.length, withSteps: chats.filter((chat) => chat.tasks.length > 0).length, steps: steps.length, done, open: steps.length - done };
+}
+const openSteps = (chats) => chats.flatMap((chat) => chat.tasks.filter((task) => task.status !== "completed").map((task) => ({ chat, subject: task.subject, isUnderWay: chat.isLive && task.status === "in_progress" })));
+
+const BUSY = new Set(["overloaded", "server_error"]);
+const LIMIT = new Set(["rate_limit", "billing_error"]);
+const REFUSED = new Set(["authentication_failed", "oauth_org_not_allowed", "account_on_hold", "verification_required", "cloud_credential_error"]);
+function failKindOf(reply) {
+  if (reply.reason === "aborted")
+    return "timeout";
+  if (reply.reason === "empty-reply")
+    return "empty";
+  const error = reply.error ?? "";
+  if (BUSY.has(error))
+    return "busy";
+  if (LIMIT.has(error))
+    return "limit";
+  if (REFUSED.has(error))
+    return "refused";
+  if (reply.reason === "api-error" && reply.status === null)
+    return "network";
+  return "unknown";
+}
+
+class EstimateFailure extends Error {
+  kind;
+  constructor(kind, raw) {
+    super(raw);
+    this.kind = kind;
+  }
+}
+const kindOfError = (error) => error instanceof EstimateFailure ? error.kind : "unknown";
 
 const PERCENT = 100;
 const JSON_BLOCK = /\{[\s\S]*\}/;
@@ -703,7 +951,8 @@ async function candidates(root, io) {
       if (entry.name === "tasks.md")
         found.push({ path: `${SPEC_DIR}/${spec.name}/tasks.md`, mtimeMs: entry.mtimeMs });
   }
-  return found.sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, MAX_PLANS);
+  const unique = [...new Map(found.map((file) => [file.path.toLowerCase(), file])).values()];
+  return unique.sort((a, b) => b.mtimeMs - a.mtimeMs).slice(0, MAX_PLANS);
 }
 async function readPlans(root, io) {
   const rows = [];
@@ -720,6 +969,7 @@ async function readPlans(root, io) {
 }
 
 const ESTIMATES_KEY = "projects.estimates";
+const IDS_FILE = "ids.json";
 const HIDDEN_KEY = "projects.hidden";
 const TAIL_BYTES = 2000000;
 const README_CHARS = 1800;
@@ -729,6 +979,7 @@ const COMMITS_SHOWN = 15;
 const ESTIMATE_TOKENS = 400;
 const ESTIMATE_TIMEOUT_MS = 45000;
 const RUN_MS = 8000;
+const FILE_MAX_CHARS = 3500000;
 const pathsOf = (transcript, home) => {
   if (!transcript.endsWith(".jsonl"))
     return null;
@@ -797,6 +1048,10 @@ async function readLeftOff(io, grown, cache) {
   cache.leftOff[grown.root] = { stamp, left };
   return left;
 }
+function withWholeTasks(left, chats, newest) {
+  const chat = newest === null ? undefined : chats.find((one) => one.id === sessionOf(newest.path));
+  return left === null || chat === undefined ? left : { ...left, tasks: chat.tasks };
+}
 function bestEstimate(grown, estimates) {
   const others = (grown.also ?? []).flatMap((root) => estimates[root] ?? []).sort((a, b) => b.at - a.at);
   return estimates[grown.root] ?? others[0] ?? null;
@@ -807,23 +1062,26 @@ async function firstCommitOf(io, grown) {
 async function complete(io, grown, spec) {
   const git = grown.isGit ? await readGit(io, grown.root).catch(() => null) : null;
   const estimate = bestEstimate(grown, spec.estimates);
-  const { newest: _newest, ...rest } = grown;
+  const { newest, chatFiles, ...rest } = grown;
+  const chats = await readChats(io, chatFiles, { kept: spec.cache.chats ?? {}, next: spec.chats, nowMs: spec.nowMs }).catch(() => []);
   return {
     ...rest,
     git,
     plans: spec.plans,
     estimate,
     percent: percentOf(spec.plans, estimate ?? undefined, git?.head ?? ""),
-    leftOff: await readLeftOff(io, grown, spec.cache).catch(() => null)
+    leftOff: withWholeTasks(await readLeftOff(io, grown, spec.cache).catch(() => null), chats, newest),
+    chats
   };
 }
 async function collect(io, paths, onStep) {
-  const cachePath = `${paths.own}/cache.json`;
-  const cacheText = await io.read(cachePath).catch(() => "");
+  const cacheText = await io.read(`${paths.own}/cache.json`).catch(() => "");
   const cache = parseJson(cacheText, { files: {}, leftOff: {} });
+  const idsText = await io.read(`${paths.own}/${IDS_FILE}`).catch(() => "");
+  cache.files = withIds(cache.files, parseJson(idsText, {}));
   const files = await scanFiles(io, `${paths.config}/projects`, cache.files);
   cache.files = files;
-  const list = Object.values(files);
+  const list = withoutCopies(Object.values(files));
   const cwds = [...new Set(list.map((file) => file.cwd).filter((cwd) => cwd !== ""))];
   const started = new Set(list.filter((file) => !isAgentFile(file.path)).map((file) => file.cwd));
   const roots = await resolveRoots(cwds, started, { io, home: paths.home });
@@ -835,20 +1093,35 @@ async function collect(io, paths, onStep) {
   let otherFolders = 0;
   let otherTokens = 0;
   const found = [];
+  const chats = {};
   for (const one of grown.values())
     found.push({ grown: one, plans: await readPlans(one.root, io), firstCommit: await firstCommitOf(io, one) });
   for (const { grown: one, plans } of joinCopies(found)) {
     if (isShown(one, { home: paths.home, hidden, hasPlans: plans.length > 0 })) {
-      projects.push(await complete(io, one, { plans, estimates, cache }));
+      projects.push(await complete(io, one, { plans, estimates, cache, chats, nowMs }));
     } else {
       otherFolders += 1;
       otherTokens += spent(one.tokens);
     }
   }
-  const nextCache = JSON.stringify(cache);
-  if (nextCache !== cacheText)
-    await io.write(cachePath, nextCache);
+  cache.chats = chats;
+  await saveCache(io, paths.own, { cache, before: [cacheText, idsText] });
   return { at: nowMs, projects: withClearNames(projects).sort(byRecent), other: { folders: otherFolders, tokens: otherTokens }, hidden: hidden.size };
+}
+async function saveCache(io, own, spec) {
+  const ids = fitIds(spec.cache.files, FILE_MAX_CHARS);
+  if (ids.dropped > 0)
+    io.log?.(`projects: answer ids of the ${ids.dropped} oldest transcripts left out to stay under 4 MiB`);
+  const text = JSON.stringify({ ...spec.cache, files: withoutIds(spec.cache.files) });
+  const writes = [[`${own}/cache.json`, text, spec.before[0]], [`${own}/${IDS_FILE}`, ids.text, spec.before[1]]];
+  for (const [path, next, before] of writes) {
+    if (next === before)
+      continue;
+    if (next.length > FILE_MAX_CHARS)
+      io.log?.(`projects: ${path} is over 4 MiB and was not written; the next read starts from the last one`);
+    else
+      await io.write(path, next).catch((error) => io.log?.(`projects: ${path} not written (${error instanceof Error ? error.message : String(error)})`));
+  }
 }
 const estimatesOf = async (io) => await io.storeGet(ESTIMATES_KEY).catch(() => {
   return;
@@ -883,24 +1156,26 @@ async function saveEstimate(io, root, estimate) {
 }
 const needsEstimate = (project) => project.percent.kind !== "estimate" || project.percent.isStale;
 
-const HOME_LABEL = "← modz";
-function HomeButton(ui, onPress) {
-  const { Box, Button } = ui;
+const HOME_LABEL = "‹ modz";
+function HomeButton(ui, onPress, title) {
+  const { Box, Button, Text } = ui;
   return h(Box, {
     key: "modz-home-row",
-    flexDirection: "row"
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1
   }, h(Button, {
     key: "modz-home",
     label: HOME_LABEL,
     plain: true,
     dimColor: true,
     onPress
-  }));
+  }), null );
 }
 
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
 const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
-const HAS_DONE = /\bdata-m-done\b/;
 const WIDTH = /\swidth="([\d.]+)"/;
 const CLASS = /\sclass="([^"]*)"/;
 const STYLE = /\sstyle="([^"]*)"/;
@@ -928,9 +1203,9 @@ function slideFills(before, now) {
   });
 }
 function drawDone(before, now) {
-  if (HAS_DONE.test(before))
-    return now;
-  return now.replace(DONE, (tag) => withClass(tag, "m-draw", ' pathLength="1"'));
+  const had = (before.match(DONE) ?? []).length;
+  let index = 0;
+  return now.replace(DONE, (tag) => index++ < had ? tag : withClass(tag, "m-draw", ' pathLength="1"'));
 }
 function markChanges(before, now) {
   return drawDone(before, slideFills(before, now));
@@ -938,24 +1213,34 @@ function markChanges(before, now) {
 
 const STAGGER_MS = 45;
 const EASE = "cubic-bezier(.2,.8,.2,1)";
-const SHEEN = "#A39E93";
+const INK = (cls) => `.${cls}{fill:#fff}@media (prefers-color-scheme: light){.${cls}{fill:#000}}`;
 const RULES = {
-  "m-in": `.m-in{animation:m-in .42s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(8px)}}`,
+  "m-in": `.m-in{animation:m-in .2s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(4px)}}`,
   "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
   "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
   "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
-  "m-flash": ".m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.9}to{opacity:0}}",
+  "m-pop": `.m-pop{transform-box:fill-box;transform-origin:center;animation:m-pop .32s ${EASE}}@keyframes m-pop{40%{transform:scale(1.14)}}`,
+  "m-flash": `${INK("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
   "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
   "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
   "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
   "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s ease-out infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
-  "m-wash": `.m-wash{fill:#8E8A80;opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.12}`,
-  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .2s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
+  "m-scan": `.m-scan{animation:m-scan 1.6s ${EASE} infinite}@keyframes m-scan{0%{opacity:0}20%,70%{opacity:1}to{opacity:0;transform:translateY(var(--m-scan,8px))}}`,
+  "m-write": `.m-write{stroke-dasharray:1;animation:m-write 1.4s ${EASE} infinite}@keyframes m-write{from{stroke-dashoffset:1}60%,to{stroke-dashoffset:0}}`,
+  "m-caret": ".m-caret{animation:m-caret 1s steps(1) infinite}@keyframes m-caret{50%{opacity:0}}",
+  "m-sweep": ".m-sweep{transform-box:fill-box;transform-origin:center;animation:m-sweep 1.6s ease-in-out infinite}@keyframes m-sweep{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}",
+  "m-ticks": `.m-ticks>*{animation:m-ticks 1.8s ${EASE} infinite}.m-ticks>:nth-child(2){animation-delay:.3s}.m-ticks>:nth-child(3){animation-delay:.6s}@keyframes m-ticks{0%,8%{opacity:0;transform:translateY(2px)}24%,84%{opacity:1;transform:none}to{opacity:0}}`,
+  "m-wash": `${INK("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
+  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .12s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
 };
 const REDUCED$1 = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+function motionRules(body) {
+  const isNew = (name) => !body.includes(`@keyframes ${name}{`) && !body.includes(`.${name}{`);
+  return Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body) && isNew(name)).map((name) => RULES[name]).join("");
+}
 function motionCss(body) {
-  const used = Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body));
-  return used.length === 0 ? "" : `${used.map((name) => RULES[name]).join("")}${REDUCED$1}`;
+  const rules = motionRules(body);
+  return rules === "" ? "" : `${rules}${REDUCED$1}`;
 }
 Object.values(RULES).join("");
 const isEntering = (cue) => cue.phase === "enter";
@@ -964,7 +1249,7 @@ function entering(body, cue, kind = "in") {
     return body;
   return `<g class="m-${kind}" style="animation-delay:${cue.order * STAGGER_MS}ms">${body}</g>`;
 }
-const FLASH = `<rect x="0" y="0" width="100%" height="100%" rx="10" fill="${SHEEN}" fill-opacity=".22" class="m-flash"/>`;
+const FLASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-flash"/>';
 const WASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-wash"/>';
 
 function stableDrawings() {
@@ -1398,7 +1683,7 @@ function textWidth(text, size, weight = WEIGHT_LOW) {
   return Math.max(0, (advance + chars.length * trackingAt(size)) * size);
 }
 function fitText(text, max, measure) {
-  if (measure(text) <= max)
+  if (Number.isNaN(max) || measure(text) <= max)
     return text;
   const chars = [...text];
   while (chars.length > 0 && measure(`${chars.join("").trimEnd()}…`) > max)
@@ -1406,7 +1691,8 @@ function fitText(text, max, measure) {
   return chars.length === 0 ? "" : `${chars.join("").trimEnd()}…`;
 }
 function wrapText(text, o) {
-  const { max, maxLines, measure } = o;
+  const { max, measure } = o;
+  const maxLines = Math.max(1, o.maxLines);
   const words = text.split(/\s+/).filter(Boolean);
   const lines = [];
   let line = "";
@@ -1418,58 +1704,57 @@ function wrapText(text, o) {
     }
     if (lines.length === maxLines - 1)
       return [...lines, fitText(`${line} ${words.slice(i).join(" ")}`, max, measure)];
-    lines.push(line);
+    lines.push(fitText(line, max, measure));
     line = word;
   }
   return line ? [...lines, fitText(line, max, measure)] : lines;
 }
 
-const ROLES = ["read", "edit", "run", "ok", "warn", "danger", "plan"];
-const role = (fg, tint, line) => ({ fg, tint, line });
-const DARK = {
-  sheet: "#191917",
-  card: "#1F1F1C",
-  inset: "#171715",
-  line: "#2E2E2A",
-  lineStrong: "#45443F",
-  track: "#34332F",
-  hi: "#F0EEE8",
-  mid: "#C2BEB4",
-  lo: "#8E8A80",
-  roles: {
-    read: role("#7FB6E8", "#1E2B37", "#2F4A63"),
-    edit: role("#E58A5F", "#38251D", "#6A3E2D"),
-    run: role("#B19CF3", "#29243D", "#4A3F75"),
-    ok: role("#6FC593", "#1B2F25", "#2F5A42"),
-    warn: role("#E9B949", "#332D19", "#66552A"),
-    danger: role("#F2727F", "#3B2023", "#74343C"),
-    plan: role("#E07BC0", "#351F2E", "#6B3A5C")
-  }
+const ROLES = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
+const DARK_ALPHA = { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, lineStrong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52, tint: 0.16, roleLine: 0.36 };
+const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52, tint: 0.1, roleLine: 0.32 };
+const HEX_RADIX = 16;
+function alphaOf(hex, alpha) {
+  const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX));
+  return `rgba(${channels.join(",")},${alpha})`;
+}
+const ROLE_FG = {
+  read: ["#7FB6E8", "#2464A0"],
+  edit: ["#E58A5F", "#A94A26"],
+  run: ["#B19CF3", "#6243C4"],
+  search: ["#5CC8C2", "#12757A"],
+  ok: ["#6FC593", "#1F6E43"],
+  warn: ["#E9B949", "#8A6000"],
+  danger: ["#F2727F", "#C0263A"],
+  plan: ["#E07BC0", "#A8337F"]
 };
-const LIGHT = {
-  sheet: "#F4F2EC",
-  card: "#FFFFFF",
-  inset: "#F6F4EF",
-  line: "#E4E0D6",
-  lineStrong: "#CFC9BC",
-  track: "#ECE8DF",
-  hi: "#1C1B19",
-  mid: "#4F4B44",
-  lo: "#77726A",
-  roles: {
-    read: role("#2464A0", "#E7F0F9", "#B9D3EC"),
-    edit: role("#A94A26", "#FBEDE6", "#EFC6B4"),
-    run: role("#6243C4", "#F0ECFC", "#CFC3F3"),
-    ok: role("#1F6E43", "#E4F4EA", "#B5DEC4"),
-    warn: role("#8A6000", "#FBF2D9", "#EBD48F"),
-    danger: role("#C0263A", "#FCE8EA", "#F1B9C0"),
-    plan: role("#A8337F", "#FBE9F4", "#EDBFDC")
-  }
-};
+function paletteOf(isLight) {
+  const a = isLight ? LIGHT_ALPHA : DARK_ALPHA;
+  const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
+  const roles = Object.fromEntries(ROLES.map((name) => {
+    const fg = ROLE_FG[name][isLight ? 1 : 0];
+    return [name, { fg, tint: alphaOf(fg, a.tint), line: alphaOf(fg, a.roleLine) }];
+  }));
+  return {
+    sheet: ink(a.sheet),
+    card: ink(a.card),
+    inset: ink(a.inset),
+    line: ink(a.line),
+    lineStrong: ink(a.lineStrong),
+    track: ink(a.track),
+    hi: ink(a.hi),
+    mid: ink(a.mid),
+    lo: ink(a.lo),
+    onRole: isLight ? "#FFFFFF" : "rgba(0,0,0,.84)",
+    roles
+  };
+}
+const DARK = paletteOf(false);
+const LIGHT = paletteOf(true);
 const palette = (isLight) => isLight ? LIGHT : DARK;
 const OWN_BADGES = {
-  doc: { dark: { fg: "#B8AADA", tint: "#252230" }, light: { fg: "#5A4691", tint: "#F6F4FD" } },
-  misc: { dark: { fg: DARK.lo, tint: DARK.inset }, light: { fg: LIGHT.mid, tint: LIGHT.track } }
+  doc: { dark: { fg: "#B8AADA", tint: alphaOf("#B8AADA", DARK_ALPHA.tint) }, light: { fg: "#5A4691", tint: alphaOf("#5A4691", LIGHT_ALPHA.tint) } },
+  misc: { dark: { fg: DARK.mid, tint: DARK.track }, light: { fg: LIGHT.mid, tint: LIGHT.track } }
 };
 const MOTION = {
   quickMs: 120,
@@ -1518,6 +1803,7 @@ function svgStyle(body) {
     `text{font-family:${FONT}}.mono{font-family:${MONO};font-variant-numeric:tabular-nums}`,
     rules,
     loops,
+    body === undefined ? "" : motionRules(body),
     REDUCED
   ].join("");
 }
@@ -1534,7 +1820,8 @@ const TYPE = {
   micro: { size: 10.5, weight: 500 }
 };
 const num = (value) => String(Math.round(value * DECIMALS) / DECIMALS);
-const escapeXml = (text) => text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
+const NOT_XML = /[\x00-\x08\x0B\x0C\x0E-\x1F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const escapeXml = (text) => text.replace(NOT_XML, "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
 const sans = (size, weight) => (text) => textWidth(text, size, weight);
 const baseline = (top, height, size) => Math.round(top + height / 2 + size * CAP_EM / 2);
 const SCHEME = ":root{color-scheme:light dark}";
@@ -1557,7 +1844,7 @@ function textEl(t) {
   return `<text ${attrs}>${escapeXml(t.text)}</text>`;
 }
 const rectEl = (r, extra = "") => `<rect x="${num(r.x)}" y="${num(r.y)}" width="${num(Math.max(0, r.width))}" height="${num(r.height)}"${r.radius ? ` rx="${num(r.radius)}"` : ""} class="f-${r.paint}${r.className ? ` ${r.className}` : ""}"${extra}/>`;
-const outlineEl = (r, opacity = 1) => `<rect x="${num(r.x + 0.5)}" y="${num(r.y + 0.5)}" width="${num(r.width - 1)}" height="${num(r.height - 1)}"${r.radius ? ` rx="${num(r.radius - 0.5)}"` : ""} fill="none" class="s-${r.paint}"${opacity < 1 ? ` stroke-opacity="${opacity}"` : ""}/>`;
+const outlineEl = (r, opacity = 1) => `<rect x="${num(r.x + 0.5)}" y="${num(r.y + 0.5)}" width="${num(Math.max(0, r.width - 1))}" height="${num(Math.max(0, r.height - 1))}"${r.radius ? ` rx="${num(Math.max(0, r.radius - 0.5))}"` : ""} fill="none" class="s-${r.paint}"${opacity < 1 ? ` stroke-opacity="${opacity}"` : ""}/>`;
 
 const EYEBROW_H = 16;
 const DOT = 6;
@@ -1591,19 +1878,21 @@ const EN = {
   hubHint: "Percent, plans, usage and helper agents of every project",
   hubDetail: (count, live) => `${many(count, "project", "projects")}${live > 0 ? ` · ${live} live` : ""}`,
   openBoard: "Open full board",
-  estimateAll: (count) => `Estimate ${many(count, "percent", "percents")} · ${many(count, "model call", "model calls")}`,
+  estimateAll: "Estimate the missing percents",
+  estimateCost: (count) => `${many(count, "percent", "percents")} · ${many(count, "model call", "model calls")}`,
   estimatedAgo: (when) => `estimated ${when}`,
   estimate: "Estimate",
   estimateAgain: "Estimate again",
   estimating: (done, total) => `Estimating ${done}/${total}…`,
   scanning: "Reading saved conversations…",
   scanningFirst: "First read of every saved conversation: about two minutes, once.",
-  back: "← Projects",
+  back: "‹ Projects",
   alsoAt: (root) => `Also at ${root}`,
   empty: "No project with version history (git) or a plan yet.",
   live: "live",
   ago: { now: "just now", min: (n) => `${n} min ago`, hour: (n) => `${n} h ago`, day: (n) => `${n} d ago` },
   agoShort: { now: "now", min: (n) => `${n} min`, hour: (n) => `${n} h`, day: (n) => `${n} d` },
+  span: { second: (n) => `${n} s`, min: (n) => `${n} min`, hour: (n) => `${n} h` },
   none: "No number yet",
   noneHow: "No ticked plan to count. Press Estimate: a small model call reads the README, plans and saved versions.",
   basisEstimate: (when, basis) => `Claude's estimate, ${when}${basis === "" ? "" : `: ${basis}`}`,
@@ -1611,8 +1900,7 @@ const EN = {
   basisOld: "Over a week old; estimate again to refresh.",
   basisTicks: (basis) => `${basis} ticked plan steps`,
   leftOff: "Where it stopped",
-  readMore: "Read more",
-  readLess: "Show less",
+  fullText: "Full text",
   lastAsked: "Last asked",
   lastSaid: "Last said",
   taskList: (done, total) => `Last task list ${done}/${total}`,
@@ -1622,14 +1910,11 @@ const EN = {
   lastCommit: "Last saved version",
   plans: (count) => `Plans (${count})`,
   noPlans: "No plan file found in this project.",
-  allPlans: (count) => `Show all ${count}`,
-  fewerPlans: "Show fewer",
-  unmarked: "not ticked",
+  allPlans: "All plans",
+  unmarked: (steps) => `${many(steps, "step", "steps")}, not ticked`,
   usage: "Usage and helper agents",
   agentRuns: "Helper agent runs",
-  moreDetails: "Show details",
-  lessDetails: "Hide details",
-  tokens: "Tokens",
+  moreDetails: "Details",
   spent: "Spent",
   output: "Written",
   week: "Last 7 days",
@@ -1640,12 +1925,30 @@ const EN = {
   agentLine: (runs, tokens, time) => `${many(runs, "run", "runs")} · ${tokens} · ${time}`,
   recent: "Latest runs",
   hide: "Hide from the list",
-  showHidden: (count) => `Show ${count} hidden`,
-  other: (folders, tokens) => `${many(folders, "other folder", "other folders")}, ${tokens}: no version history or plan`,
+  showHidden: "Show hidden",
+  hiddenCount: (count) => `${count} hidden`,
+  moreRows: (count) => `${many(count, "more project", "more projects")} on the full board`,
+  other: (folders, tokens) => `${many(folders, "other folder", "other folders")}, ${tokens} tokens: no version history or plan`,
   mapHint: "Hover a column for details",
   mapAlt: "Each column is a project; the fill is its percent.",
   noPercentShort: "no number",
-  failed: (why) => `Read failed: ${why}`
+  failed: (why) => `Read failed: ${why}`,
+  noEstimate: (names) => `Could not estimate: ${names}. Try again later.`,
+  why: { busy: "Claude is busy", limit: "usage limit reached", timeout: "took too long", network: "no connection", refused: "sign-in refused", empty: "no usable answer", unknown: "an unknown problem" },
+  chats: (count) => `Chats (${count})`,
+  chatsSum: (chats, done, steps) => `${many(chats, "chat", "chats")} · ${done} of ${many(steps, "step", "steps")} done`,
+  chatsHow: "Counted from the step list each chat kept (the desktop plan or its task list), earlier lists included. It is not the project percent.",
+  noChats: "No chat in this project did work yet.",
+  openSteps: (count) => `Still open across chats (${count})`,
+  allOpen: "All of them",
+  underWay: "under way",
+  leftOpen: "left open",
+  earlierList: "Earlier list",
+  noSteps: "no step list",
+  untitled: "Untitled chat",
+  chatsPress: "Press a chat to open it; the arrow shows its steps here.",
+  allChats: "All chats",
+  steps: "Steps"
 };
 const TR = {
   title: "Projeler",
@@ -1654,19 +1957,21 @@ const TR = {
   hubHint: "Her projenin yüzdesi, planları, kullanımı ve yardımcı ajanları",
   hubDetail: (count, live) => `${count} proje${live > 0 ? ` · ${live} canlı` : ""}`,
   openBoard: "Büyük ekranı aç",
-  estimateAll: (count) => `${count} yüzdeyi hesapla · ${count} model çağrısı`,
+  estimateAll: "Eksik yüzdeleri hesapla",
+  estimateCost: (count) => `${count} yüzde · ${count} model çağrısı`,
   estimatedAgo: (when) => `${when} hesaplandı`,
   estimate: "Hesapla",
   estimateAgain: "Yeniden hesapla",
   estimating: (done, total) => `Hesaplanıyor ${done}/${total}…`,
   scanning: "Sohbet kayıtları okunuyor…",
   scanningFirst: "Tüm sohbet kayıtlarının ilk okuması yaklaşık iki dakika sürer, bir kez olur.",
-  back: "← Projeler",
+  back: "‹ Projeler",
   alsoAt: (root) => `Ayrıca: ${root}`,
   empty: "Henüz sürüm geçmişi (git) ya da planı olan proje yok.",
   live: "canlı",
   ago: { now: "az önce", min: (n) => `${n} dk önce`, hour: (n) => `${n} sa önce`, day: (n) => `${n} gün önce` },
   agoShort: { now: "şimdi", min: (n) => `${n} dk`, hour: (n) => `${n} sa`, day: (n) => `${n} gün` },
+  span: { second: (n) => `${n} sn`, min: (n) => `${n} dk`, hour: (n) => `${n} sa` },
   none: "Henüz sayı yok",
   noneHow: "Sayılacak işaretli plan yok. Hesapla düğmesi küçük bir model çağrısıyla README, plan ve kayıtları (commit) okur.",
   basisEstimate: (when, basis) => `Claude'un tahmini, ${when}${basis === "" ? "" : `: ${basis}`}`,
@@ -1674,8 +1979,7 @@ const TR = {
   basisOld: "Bir haftadan eski; güncellemek için yeniden hesapla.",
   basisTicks: (basis) => `işaretli plan adımı: ${basis}`,
   leftOff: "Nerede kalındı",
-  readMore: "Devamını oku",
-  readLess: "Daha az göster",
+  fullText: "Tamamı",
   lastAsked: "Son istek",
   lastSaid: "Son cevap",
   taskList: (done, total) => `Son görev listesi ${done}/${total}`,
@@ -1685,14 +1989,11 @@ const TR = {
   lastCommit: "Son kayıt",
   plans: (count) => `Planlar (${count})`,
   noPlans: "Bu projede plan dosyası bulunamadı.",
-  allPlans: (count) => `${count} planın tümünü göster`,
-  fewerPlans: "Daha az göster",
-  unmarked: "işaretlenmemiş",
+  allPlans: "Tüm planlar",
+  unmarked: (steps) => `${steps} adım, işaretsiz`,
   usage: "Kullanım ve yardımcı ajanlar",
   agentRuns: "Yardımcı ajan işi",
-  moreDetails: "Ayrıntıları göster",
-  lessDetails: "Ayrıntıları gizle",
-  tokens: "Token",
+  moreDetails: "Ayrıntılar",
   spent: "Harcanan",
   output: "Yazılan",
   week: "Son 7 gün",
@@ -1703,12 +2004,30 @@ const TR = {
   agentLine: (runs, tokens, time) => `${runs} çalışma · ${tokens} · ${time}`,
   recent: "Son çalışmalar",
   hide: "Listeden çıkar",
-  showHidden: (count) => `${count} gizliyi göster`,
-  other: (folders, tokens) => `${folders} başka klasör, ${tokens}: sürüm geçmişi ya da plan yok`,
+  showHidden: "Gizlileri göster",
+  hiddenCount: (count) => `${count} gizli`,
+  moreRows: (count) => `${count} proje daha büyük ekranda`,
+  other: (folders, tokens) => `${folders} başka klasör, ${tokens} token: sürüm geçmişi ya da plan yok`,
   mapHint: "Ayrıntı için bir sütunun üstüne gel",
   mapAlt: "Her sütun bir proje; doluluk yüzdesi.",
   noPercentShort: "sayı yok",
-  failed: (why) => `Okunamadı: ${why}`
+  failed: (why) => `Okunamadı: ${why}`,
+  noEstimate: (names) => `Yüzde hesaplanamadı: ${names}. Biraz sonra yeniden dene.`,
+  why: { busy: "Claude şu an çok yoğun", limit: "kullanım sınırı doldu", timeout: "cevap çok gecikti", network: "bağlantı yok", refused: "hesap girişi reddedildi", empty: "kullanılabilir cevap gelmedi", unknown: "bilinmeyen bir sorun" },
+  chats: (count) => `Sohbetler (${count})`,
+  chatsSum: (chats, done, steps) => `${chats} sohbet · ${steps} adım, ${done} tamam`,
+  chatsHow: "Her sohbetin tuttuğu adım listesinden (masaüstü planı ya da görev listesi) sayılır, önceki listeler dahil. Proje yüzdesi değildir.",
+  noChats: "Bu projede iş yapılan bir sohbet henüz yok.",
+  openSteps: (count) => `Sohbetlerde açık kalan adımlar (${count})`,
+  allOpen: "Tamamı",
+  underWay: "sürüyor",
+  leftOpen: "açık kaldı",
+  earlierList: "Önceki liste",
+  noSteps: "adım listesi yok",
+  untitled: "Adsız sohbet",
+  chatsPress: "Sohbete basınca o sohbet açılır; yanındaki ok adımlarını burada gösterir.",
+  allChats: "Tüm sohbetler",
+  steps: "Adımlar"
 };
 const words = () => pick({ en: EN, tr: TR });
 
@@ -1754,11 +2073,12 @@ function agoShortText(thenMs, nowMs) {
   return agoShort.day(Math.floor(gap / DAY_MS));
 }
 function spanText(ms) {
+  const { span } = words();
   if (ms < MIN_MS)
-    return `${Math.round(ms / 1000)} s`;
+    return span.second(Math.round(ms / 1000));
   if (ms < HOUR_MS)
-    return `${Math.round(ms / MIN_MS)} min`;
-  return `${trimmed(ms / HOUR_MS)} h`;
+    return span.min(Math.round(ms / MIN_MS));
+  return span.hour(trimmed(ms / HOUR_MS));
 }
 function percentText(percent) {
   if (percent.value === null)
@@ -1793,77 +2113,183 @@ function foldText(text, chars) {
   return { text: `${text.slice(0, space > 0 ? space : chars).trimEnd()}…`, isCut: true };
 }
 
-const BLANK = "ㅤ";
-const CELL_PX = 11.9;
-const BUTTON_PX = 28;
-const RUN_SPAN = 2;
-const LINE_SPAN = "400%";
-function PressCover(ui, o) {
-  const { Box, Button } = ui;
-  const lines = Math.max(1, Math.floor(o.height / (BUTTON_PX * 2)));
-  const label = BLANK.repeat(Math.ceil(o.width * RUN_SPAN / CELL_PX));
-  const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
-  return h(Box, {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: "column",
-    justifyContent: "center",
-    overflow: "hidden"
-  }, Array.from({ length: lines }, (_, i) => h(Box, {
-    key: `${o.key}~line${i}`,
-    flexDirection: "row",
-    width: LINE_SPAN,
-    marginLeft: -1,
-    flexShrink: 0
-  }, h(Button, {
-    key: i === 0 ? o.key : `${o.key}~${i}`,
-    label,
-    plain: true,
-    ...i === 0 ? hotkey : {},
-    onPress: o.onPress
-  }))));
-}
-const STILL = "<style>*{animation:none!important;transition:none!important}</style>";
-const stillSource = (source) => source.replace(/<\/svg>\s*$/, `${STILL}</svg>`);
-function stillSvg(ui, drawing) {
-  if (drawing.type !== "Svg")
-    return drawing;
-  const { Svg } = ui;
-  const { key, source, alt, width, height } = drawing.props;
-  return h(Svg, {
-    key,
-    source: stillSource(source),
-    alt,
-    width,
-    height
-  });
-}
-const FALLBACK_PX = 52;
-const FALLBACK_WIDTH_PX = 360;
-function PressRow(ui, o) {
+const PX_PER_COLUMN = 9;
+const WIDTH_MIN = 240;
+const WIDTH_MAX = 640;
+const rowWidth = (columns) => Math.max(WIDTH_MIN, Math.min(WIDTH_MAX, (columns - 1) * PX_PER_COLUMN));
+const busyText = (busy) => {
+  const say = words();
+  return busy.label === "estimate" ? say.estimating(busy.done, busy.total) : say.scanning;
+};
+const flush = (ui, key, button) => {
   const { Box } = ui;
-  const props = o.drawing.type === "Svg" ? o.drawing.props : {};
-  const width = props.width ?? FALLBACK_WIDTH_PX;
-  const height = props.height ?? FALLBACK_PX;
   return h(Box, {
-    key: o.box,
-    alignSelf: "flex-start"
-  }, stillSvg(ui, o.drawing), PressCover(ui, { key: o.key, width, height, hotkey: o.hotkey, onPress: o.onPress }));
+    key,
+    flexDirection: "row"
+  }, button);
+};
+const groupLabel = (ui, view, text) => {
+  const { Svg, Text } = ui;
+  if (view.isText)
+    return h(Text, {
+      key: "label",
+      bold: true
+    }, text);
+  return h(Svg, {
+    key: "label",
+    ...view.motion.pic(`label:${text}`, eyebrow({ text, width: rowWidth(view.columns) }))
+  });
+};
+
+const CHATS_SHOWN = 6;
+const OPEN_SHOWN = 8;
+const FOLD$1 = { chats: "chats", open: "chats-open" };
+const chatKey = (chat) => `chat:${chat.id}`;
+const mark = (status) => status === "completed" ? "✓" : status === "in_progress" ? "●" : "○";
+const titleOf = (chat) => chat.title || words().untitled;
+const fold = (ui, view, spec) => {
+  const { Box, Button, Text } = ui;
+  const isOpen = view.unfolded.includes(spec.name);
+  return flush(ui, `fold:${spec.name}:row`, h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Button, {
+    key: `fold:${spec.name}`,
+    label: spec.label,
+    plain: true,
+    dimColor: true,
+    onPress: () => view.acts.toggleFold(spec.name)
+  }), h(Text, {
+    dimColor: true
+  }, isOpen ? "▾" : "▸")));
+};
+const stepLines = (ui, key, tasks) => {
+  const { Text } = ui;
+  return tasks.map((task, index) => h(Text, {
+    key: `${key}:${index}`,
+    dimColor: task.status === "completed"
+  }, mark(task.status), " ", task.subject));
+};
+function chatRow(ui, view, chat) {
+  const { Box, Button, Text } = ui;
+  const say = words();
+  const key = chatKey(chat);
+  const isOpen = view.openPlan === key;
+  const done = chat.tasks.filter((task) => task.status === "completed").length;
+  const count = chat.tasks.length > 0 ? `${done}/${chat.tasks.length}` : say.noSteps;
+  const age = chat.isLive ? say.live : agoText(Date.parse(chat.last) || 0, view.nowMs);
+  return h(Box, {
+    key,
+    flexDirection: "column",
+    alignItems: "flex-start"
+  }, h(Box, {
+    key: `${key}:row`,
+    flexDirection: "row",
+    gap: 1,
+    alignItems: "center"
+  }, h(Button, {
+    key: `${key}:b`,
+    label: titleOf(chat),
+    plain: true,
+    onPress: () => view.acts.openChat(chat.id)
+  }), h(Text, {
+    key: `${key}:meta`,
+    dimColor: true
+  }, `${count} · ${age}`), h(Button, {
+    key: `${key}:steps`,
+    label: say.steps,
+    plain: true,
+    dimColor: true,
+    onPress: () => view.acts.togglePlan(key)
+  }), h(Text, {
+    key: `${key}:arrow`,
+    dimColor: true
+  }, isOpen ? "▾" : "▸")), isOpen ? chat.earlier.map((list, index) => h(Box, {
+    key: `${key}:e${index}`,
+    flexDirection: "column"
+  }, h(Text, {
+    key: "label",
+    dimColor: true
+  }, say.earlierList), stepLines(ui, `${key}:e${index}`, list))) : null, isOpen ? stepLines(ui, `${key}:now`, chat.tasks) : null, isOpen && chat.recap !== "" ? h(Text, {
+    key: `${key}:recap`,
+    dimColor: true
+  }, chat.recap) : null);
+}
+function openBlock(ui, view, chats) {
+  const { Box, Text } = ui;
+  const say = words();
+  const open = openSteps(chats);
+  if (open.length === 0)
+    return null;
+  const isAll = view.unfolded.includes(FOLD$1.open);
+  const shown = isAll ? open : open.slice(0, OPEN_SHOWN);
+  return h(Box, {
+    key: "open",
+    flexDirection: "column",
+    alignItems: "flex-start"
+  }, h(Text, {
+    key: "label",
+    bold: true
+  }, say.openSteps(open.length)), shown.map((step, index) => h(Text, {
+    key: `o${index}`,
+    color: step.isUnderWay ? "claude" : undefined
+  }, step.isUnderWay ? "●" : "○", " ", step.subject, " ", h(Text, {
+    dimColor: true
+  }, "· ", titleOf(step.chat), " · ", step.isUnderWay ? say.underWay : say.leftOpen))), open.length > OPEN_SHOWN ? fold(ui, view, { name: FOLD$1.open, label: say.allOpen }) : null);
+}
+function chatsBlock(ui, view, project) {
+  const { Box, Text } = ui;
+  const say = words();
+  const chats = project.chats ?? [];
+  const totals = chatTotals(chats);
+  const isAll = view.unfolded.includes(FOLD$1.chats);
+  const shown = isAll ? chats : chats.slice(0, CHATS_SHOWN);
+  const body = chats.length === 0 ? [h(Text, {
+    key: "none",
+    dimColor: true
+  }, say.noChats)] : [
+    h(Box, {
+      key: "sum",
+      flexDirection: "column"
+    }, h(Text, {
+      key: "line"
+    }, say.chatsSum(totals.chats, totals.done, totals.steps)), h(Text, {
+      key: "how",
+      dimColor: true
+    }, say.chatsHow), h(Text, {
+      key: "press",
+      dimColor: true
+    }, say.chatsPress)),
+    openBlock(ui, view, chats),
+    h(Box, {
+      key: "rows",
+      flexDirection: "column",
+      alignItems: "flex-start"
+    }, shown.map((chat) => chatRow(ui, view, chat))),
+    chats.length > CHATS_SHOWN ? fold(ui, view, { name: FOLD$1.chats, label: say.allChats }) : null
+  ];
+  return h(Box, {
+    key: "chats",
+    flexDirection: "column",
+    gap: 1
+  }, groupLabel(ui, view, say.chats(chats.length)), h(Box, {
+    key: "body",
+    flexDirection: "column",
+    gap: 1,
+    alignItems: "flex-start"
+  }, body));
 }
 
 const ROW_H = 28;
 const NAME_Y$1 = 18;
 const DOT_R = 3;
-const NAME_X = 14;
+const RING_W = 1.25;
 const PERCENT_W = 40;
 const METER_W = 40;
 const METER_H = 4;
 const METER_MID = 14;
 const COLUMN_GAP = 12;
-const TEXT_GAP = 12;
 const WIDE_ROW = 480;
 const FULL = 100;
 const paintOf = (project) => {
@@ -1871,7 +2297,7 @@ const paintOf = (project) => {
     return "edit";
   if (project.percent.value === FULL)
     return "ok";
-  return "mid";
+  return "lo";
 };
 const stoppedAt = (project) => {
   const left = project.leftOff;
@@ -1897,24 +2323,36 @@ function rowMeter(project, x) {
     return `<line x1="${x}" x2="${x + METER_W}" y1="${METER_MID}" y2="${METER_MID}" class="s-line" stroke-width="1" stroke-dasharray="3 4"/>`;
   return meterOf(value / FULL, { x, y, width: METER_W, height: METER_H, paint: paintOf(project) });
 }
-function rowPic(project, spec) {
-  const { width, nowMs } = spec;
+function dotOf(project) {
+  const at = `cx="${DOT_R}" cy="${METER_MID}"`;
+  if (project.isLive)
+    return `<circle ${at} r="${DOT_R}" class="f-edit breathe"/>`;
+  if (project.percent.value === FULL)
+    return `<circle ${at} r="${DOT_R}" class="f-ok"/>`;
+  if (project.percent.value === null)
+    return `<circle ${at} r="${DOT_R - RING_W / 2}" fill="none" class="s-lo" stroke-width="${RING_W}"/>`;
+  return `<circle ${at} r="${DOT_R}" class="f-lo"/>`;
+}
+function dotPic(project) {
+  const body = dotOf(project);
+  return toPic({ body, width: DOT_R * 2, height: ROW_H, alt: project.isLive ? words().live : "" });
+}
+function factsPic(project, spec) {
+  const { nowMs } = spec;
   const say = words();
   const age = project.isLive ? say.live : agoShortText(Date.parse(project.lastAt) || 0, nowMs);
-  const meta = width >= WIDE_ROW ? `${tokensText(spent(project.tokens))} · ${age}` : age;
+  const meta = spec.isWide ? `${tokensText(spent(project.tokens))} · ${age}` : age;
   const shown = percentText(project.percent);
-  const meterX = width - PERCENT_W - METER_W;
-  const metaX = meterX - COLUMN_GAP;
-  const name = fitText(project.name, metaX - sans(12)(meta) - NAME_X - TEXT_GAP, sans(13, 560));
+  const metaW = sans(12)(meta);
+  const width = metaW + COLUMN_GAP + METER_W + PERCENT_W;
+  const meterX = metaW + COLUMN_GAP;
   const body = [
-    `<circle cx="${DOT_R}" cy="${METER_MID}" r="${DOT_R}" class="f-${project.isLive ? "edit" : project.percent.value === FULL ? "ok" : "track"}"/>`,
-    textEl({ x: NAME_X, y: NAME_Y$1, text: name, size: 13, weight: 560, paint: "hi" }),
-    textEl({ x: metaX, y: NAME_Y$1, text: meta, size: 12, paint: "lo", anchor: "end" }),
+    textEl({ x: metaW, y: NAME_Y$1, text: meta, size: 12, paint: "lo", anchor: "end" }),
     rowMeter(project, meterX),
     textEl({ x: width, y: NAME_Y$1, text: shown, size: 12, weight: 500, paint: project.percent.value === null || isFaded(project.percent, nowMs) ? "lo" : "hi", anchor: "end", isMono: true })
   ].join("");
   const judged = project.percent.kind === "estimate" && project.percent.at > 0 ? ` (${say.estimatedAgo(agoText(project.percent.at, nowMs))})` : "";
-  return toPic({ body, width, height: ROW_H, alt: `${project.name}, ${shown}${judged}, ${stoppedAt(project)}` });
+  return toPic({ body, width, height: ROW_H, alt: `${shown}${judged}, ${age}, ${stoppedAt(project)}` });
 }
 const HEAD_H$1 = 28;
 const HEAD_Y = 18;
@@ -2002,33 +2440,11 @@ function nextPic(text, width) {
 }
 const PLAN_H = 28;
 const PLAN_Y = 18;
-const CHEVRON_W = 14;
-const PLAN_GAP = 12;
-const PLAN_SIZE = 13;
-const PLAN_WEIGHT = 500;
 const PLAN_METER_W = 36;
 const PLAN_METER_H = 4;
-const METER_GAP = 8;
-const COUNT_W = 40;
-const CHEVRON = { closed: "M2 9.5 L6 13.5 L2 17.5", open: "M0 11.5 L4 15.5 L8 11.5" };
-const planCount = (plan) => plan.done > 0 ? `${plan.done}/${plan.total}` : `${plan.total} · ${words().unmarked}`;
-const planCountW = (plan) => Math.max(plan.done > 0 ? COUNT_W : 0, sans(12)(planCount(plan)));
-const planTitleRoom = (plan, width) => {
-  const meter = plan.done > 0 ? PLAN_METER_W + METER_GAP : 0;
-  return width - CHEVRON_W - PLAN_GAP - meter - planCountW(plan);
-};
-const isPlanTitleCut = (plan, width) => fitText(plan.title, planTitleRoom(plan, width), sans(PLAN_SIZE, PLAN_WEIGHT)) !== plan.title;
-function planPic(plan, spec) {
-  const { width, isOpen } = spec;
-  const count = planCount(plan);
-  const meter = plan.done > 0 ? meterOf(plan.done / plan.total, { x: width - planCountW(plan) - METER_GAP - PLAN_METER_W, y: PLAN_Y - 8, width: PLAN_METER_W, height: PLAN_METER_H, paint: plan.done === plan.total ? "ok" : "mid" }) : "";
-  const body = [
-    `<path d="${isOpen ? CHEVRON.open : CHEVRON.closed}" fill="none" class="s-lo" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`,
-    textEl({ x: CHEVRON_W, y: PLAN_Y, text: fitText(plan.title, planTitleRoom(plan, width), sans(PLAN_SIZE, PLAN_WEIGHT)), size: PLAN_SIZE, weight: PLAN_WEIGHT, paint: "hi" }),
-    meter,
-    textEl({ x: width, y: PLAN_Y, text: count, size: 12, paint: "lo", anchor: "end" })
-  ].join("");
-  return toPic({ body, width, height: PLAN_H, alt: `${plan.title}, ${count}` });
+function planMeterPic(plan) {
+  const body = meterOf(plan.done / Math.max(1, plan.total), { x: 0, y: PLAN_Y - 8, width: PLAN_METER_W, height: PLAN_METER_H, paint: plan.done === plan.total ? "ok" : "mid" });
+  return toPic({ body, width: PLAN_METER_W, height: PLAN_H, alt: `${plan.done}/${plan.total}` });
 }
 const STAT_H = 40;
 const STAT_LABEL_Y = 12;
@@ -2043,49 +2459,28 @@ function statsPic(stats, width) {
   return toPic({ body, width, height: STAT_H, alt: stats.map((stat) => `${stat.label} ${stat.value}`).join(", ") });
 }
 
-const PX_PER_COLUMN = 9;
-const WIDTH_MIN = 240;
-const WIDTH_MAX = 640;
-const rowWidth = (columns) => Math.max(WIDTH_MIN, Math.min(WIDTH_MAX, (columns - 1) * PX_PER_COLUMN));
-const busyText = (busy) => {
-  const say = words();
-  return busy.label === "estimate" ? say.estimating(busy.done, busy.total) : say.scanning;
-};
-const flush = (ui, key, button) => {
-  const { Box } = ui;
-  return h(Box, {
-    key,
-    flexDirection: "row"
-  }, button);
-};
-const groupLabel = (ui, view, text) => {
-  const { Svg, Text } = ui;
-  if (view.isText)
-    return h(Text, {
-      key: "label",
-      bold: true
-    }, text);
-  return h(Svg, {
-    key: "label",
-    ...view.motion.pic(`label:${text}`, eyebrow({ text, width: rowWidth(view.columns) }))
-  });
-};
-
 const MAX_RUNS = 8;
 const PLANS_SHOWN = 5;
 const STORY_LINES = 4;
 const CHARS_PER_COLUMN = 1.2;
 const FOLD = { story: "story", plans: "plans", details: "details" };
 const foldButton = (ui, view, spec) => {
-  const { Button } = ui;
+  const { Box, Button, Text } = ui;
   const isOpen = view.unfolded.includes(spec.name);
-  return flush(ui, `fold:${spec.name}:row`, h(Button, {
+  return h(Box, {
+    key: `fold:${spec.name}:row`,
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Button, {
     key: `fold:${spec.name}`,
-    label: isOpen ? spec.open : spec.closed,
+    label: spec.label,
     plain: true,
     dimColor: true,
     onPress: () => view.acts.toggleFold(spec.name)
-  }));
+  }), h(Text, {
+    dimColor: true
+  }, isOpen ? "▾" : "▸"));
 };
 const section = (ui, view, spec, children) => {
   const { Box } = ui;
@@ -2117,7 +2512,7 @@ function estimateControl(ui, view, project) {
       onPress: press
     });
   return flush(ui, "one-row", h(Button, {
-    key: "one",
+    key: "one-again",
     label: say.estimateAgain,
     plain: true,
     dimColor: true,
@@ -2218,32 +2613,47 @@ function leftOffBlock(ui, view, project) {
       key: `task${index}`,
       dimColor: task.status !== "in_progress"
     }, taskMark(task.status), " ", task.subject))),
-    canFold ? foldButton(ui, view, { name: FOLD.story, closed: say.readMore, open: say.readLess }) : null
+    canFold ? foldButton(ui, view, { name: FOLD.story, label: say.fullText }) : null
   ]);
 }
 function planRow(ui, view, plan) {
   const { Box, Button, Svg, Text } = ui;
   const say = words();
-  const width = rowWidth(view.columns);
   const isOpen = view.openPlan === plan.path;
   const press = () => view.acts.togglePlan(plan.path);
-  const count = plan.done > 0 ? `${plan.done}/${plan.total}` : `${plan.total} · ${say.unmarked}`;
+  const count = plan.done > 0 ? `${plan.done}/${plan.total}` : say.unmarked(plan.total);
+  const meter = view.isText || plan.done === 0 ? null : h(Svg, {
+    key: `${plan.path}:m`,
+    ...view.motion.pic(`${plan.path}:m`, planMeterPic(plan))
+  });
   const row = view.isText ? flush(ui, `${plan.path}:row`, h(Button, {
     key: `${plan.path}:b`,
     label: `${isOpen ? "▾" : "▸"} ${plan.title} (${count})`,
     plain: true,
     onPress: press
-  })) : PressRow(ui, { box: `${plan.path}:row`, key: `${plan.path}:b`, drawing: h(Svg, {
-    key: `${plan.path}:s`,
-    ...planPic(plan, { width, isOpen })
-  }), onPress: press });
+  })) : h(Box, {
+    key: `${plan.path}:row`,
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Text, {
+    dimColor: true
+  }, isOpen ? "▾" : "▸"), h(Box, {
+    flexDirection: "row",
+    flexShrink: 1
+  }, h(Button, {
+    key: `${plan.path}:b`,
+    label: plan.title,
+    plain: true,
+    onPress: press
+  })), meter, h(Text, {
+    dimColor: true
+  }, count));
   return h(Box, {
     key: plan.path,
     flexDirection: "column",
     alignItems: "flex-start"
-  }, row, isOpen && !view.isText && isPlanTitleCut(plan, width) ? h(Text, {
-    key: "title"
-  }, plan.title) : null, isOpen ? plan.steps.map((step, index) => h(Text, {
+  }, row, isOpen ? plan.steps.map((step, index) => h(Text, {
     key: `${plan.path}:${index}`,
     dimColor: step.isDone
   }, plan.done > 0 ? step.isDone ? "✓ " : "○ " : "· ", step.title)) : null);
@@ -2265,7 +2675,7 @@ function plansBlock(ui, view, project) {
       flexDirection: "column",
       alignItems: "flex-start"
     }, shown.map((plan) => planRow(ui, view, plan))),
-    plans.length > PLANS_SHOWN ? foldButton(ui, view, { name: FOLD.plans, closed: say.allPlans(plans.length), open: say.fewerPlans }) : null
+    plans.length > PLANS_SHOWN ? foldButton(ui, view, { name: FOLD.plans, label: say.allPlans }) : null
   ]);
 }
 function detailsBlock(ui, project) {
@@ -2322,7 +2732,7 @@ function usageBlock(ui, view, project) {
       ...view.motion.pic(`stats:${project.root}`, statsPic(stats, rowWidth(view.columns)))
     }),
     view.unfolded.includes(FOLD.details) ? detailsBlock(ui, project) : null,
-    foldButton(ui, view, { name: FOLD.details, closed: say.moreDetails, open: say.lessDetails })
+    foldButton(ui, view, { name: FOLD.details, label: say.moreDetails })
   ]);
 }
 function detailPane(ui, view, project) {
@@ -2335,13 +2745,13 @@ function detailPane(ui, view, project) {
   }, view.error === "" ? null : h(Text, {
     key: "err",
     color: "error"
-  }, say.failed(view.error)), flush(ui, "back-row", h(Button, {
+  }, view.error), flush(ui, "back-row", h(Button, {
     key: "back",
     label: say.back,
     plain: true,
     dimColor: true,
     onPress: () => view.acts.select("")
-  })), headBlock(ui, view, project), nextBlock(ui, view, project), leftOffBlock(ui, view, project), plansBlock(ui, view, project), usageBlock(ui, view, project), flush(ui, "hide-row", h(Button, {
+  })), headBlock(ui, view, project), nextBlock(ui, view, project), leftOffBlock(ui, view, project), chatsBlock(ui, view, project), plansBlock(ui, view, project), usageBlock(ui, view, project), flush(ui, "hide-row", h(Button, {
     key: "hide",
     label: say.hide,
     plain: true,
@@ -2374,7 +2784,7 @@ function headLine(ui, view, text) {
   }, view.home));
 }
 function listHead(ui, view) {
-  const { Box, Button } = ui;
+  const { Box, Button, Text } = ui;
   const say = words();
   const projects = view.snapshot?.projects ?? [];
   const live = projects.filter((project) => project.isLive).length;
@@ -2385,13 +2795,17 @@ function listHead(ui, view) {
     key: "head"
   }, headLine(ui, view, text), h(Box, {
     flexDirection: "row",
-    flexWrap: "wrap"
+    flexWrap: "wrap",
+    alignItems: "center"
   }, view.missing > 0 && view.busy === null ? h(Button, {
     key: "estimate",
-    label: say.estimateAll(view.missing),
+    label: say.estimateAll,
     plain: true,
     onPress: view.acts.estimate
-  }) : null, h(Button, {
+  }) : null, view.missing > 0 && view.busy === null ? h(Text, {
+    key: "estimate-cost",
+    dimColor: true
+  }, say.estimateCost(view.missing)) : null, h(Button, {
     key: "board",
     label: say.openBoard,
     plain: true,
@@ -2415,10 +2829,53 @@ function rowOf(ui, view, project, width) {
       dimColor: true
     }, `       ${tokensText(spent(project.tokens))} · ${stoppedAt(project).slice(0, 60)}`));
   }
-  return PressRow(ui, { box: key, key: `${key}:b`, drawing: h(Svg, {
+  return h(Box, {
+    key,
+    flexDirection: "column"
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Svg, {
+    key: `${key}:dot`,
+    ...budgeted(view.motion.pic(`${key}:dot`, dotPic(project)), project)
+  }), h(Box, {
+    flexDirection: "row",
+    flexGrow: 1,
+    flexShrink: 1
+  }, h(Button, {
+    key: `${key}:b`,
+    label: project.name,
+    plain: true,
+    onPress: press
+  })), h(Svg, {
     key: `${key}:s`,
-    ...rowPic(project, { width, nowMs: view.nowMs })
-  }), onPress: press });
+    ...budgeted(view.motion.pic(`${key}:s`, factsPic(project, { isWide: width >= WIDE_ROW, nowMs: view.nowMs })), project)
+  })), peekOf(ui, project, view.nowMs));
+}
+function budgeted(pic, project) {
+  if (project.isLive)
+    return pic;
+  const { isInteractive: _frame, ...still } = pic;
+  return still;
+}
+const PEEK_CELLS = 76;
+function peekOf(ui, project, nowMs) {
+  const { Box, Text } = ui;
+  const stopped = stoppedAt(project);
+  if (stopped === "")
+    return null;
+  const when = project.isLive ? words().live : agoText(Date.parse(project.lastAt) || 0, nowMs);
+  return h(Box, {
+    display: "none",
+    hover: { display: "flex" },
+    flexDirection: "column",
+    borderStyle: "round",
+    borderDimColor: true,
+    paddingX: 1
+  }, h(Text, {
+    dimColor: true
+  }, when), h(Text, null, stopped.slice(0, PEEK_CELLS)));
 }
 function listPane(ui, view) {
   const { Box, Text, Svg, Button } = ui;
@@ -2431,7 +2888,7 @@ function listPane(ui, view) {
       gap: 1
     }, view.home, h(Text, null, say.scanning), h(Text, {
       dimColor: true
-    }, view.error === "" ? say.scanningFirst : say.failed(view.error)));
+    }, view.error === "" ? say.scanningFirst : view.error));
   }
   const projects = snapshot.projects;
   return h(Box, {
@@ -2440,7 +2897,7 @@ function listPane(ui, view) {
   }, listHead(ui, view), view.error === "" ? null : h(Text, {
     key: "err",
     color: "error"
-  }, say.failed(view.error)), projects.length === 0 ? h(Text, {
+  }, view.error), projects.length === 0 ? h(Text, {
     key: "none",
     dimColor: true
   }, say.empty) : null, !view.isText && projects.length > 1 ? h(Svg, {
@@ -2449,16 +2906,27 @@ function listPane(ui, view) {
   }) : null, h(Box, {
     key: "rows",
     flexDirection: "column"
-  }, projects.slice(0, MAX_ROWS).map((project) => rowOf(ui, view, project, width))), snapshot.other.folders > 0 ? h(Text, {
+  }, projects.slice(0, MAX_ROWS).map((project) => rowOf(ui, view, project, width))), projects.length > MAX_ROWS ? h(Text, {
+    key: "more",
+    dimColor: true
+  }, say.moreRows(projects.length - MAX_ROWS)) : null, snapshot.other.folders > 0 ? h(Text, {
     key: "other",
     dimColor: true
-  }, say.other(snapshot.other.folders, tokensText(snapshot.other.tokens))) : null, snapshot.hidden > 0 ? flush(ui, "shown-row", h(Button, {
+  }, say.other(snapshot.other.folders, tokensText(snapshot.other.tokens))) : null, snapshot.hidden > 0 ? h(Box, {
+    key: "shown-row",
+    flexDirection: "row",
+    gap: 1,
+    alignItems: "center"
+  }, h(Button, {
     key: "shown",
-    label: say.showHidden(snapshot.hidden),
+    label: say.showHidden,
     plain: true,
     dimColor: true,
     onPress: view.acts.showHidden
-  })) : null);
+  }), h(Text, {
+    key: "shown-count",
+    dimColor: true
+  }, say.hiddenCount(snapshot.hidden))) : null);
 }
 function paneTree(ui, view) {
   const project = view.snapshot?.projects.find((one) => one.root === view.selected);
@@ -2475,7 +2943,7 @@ const PANE = "projects";
 const HUB_PANE = "projects";
 const REFRESH_MS = 120000;
 const DEFAULT_COLUMNS = 48;
-const kept = { paths: null, isReading: false, hasReadError: false, timer: null, platform: "darwin", written: "" };
+const kept = { paths: null, isReading: false, waitingEstimate: null, hasReadError: false, timer: null, platform: "darwin", written: "", wasDrawn: false, ticket: 0, isEnded: false };
 const motion = paneMotion();
 const why = (error) => error instanceof Error ? error.message : String(error);
 function ioOf($) {
@@ -2483,6 +2951,7 @@ function ioOf($) {
     list: (dir) => $.fs.list(dir),
     read: (path) => $.fs.read(path),
     write: (path, text) => $.fs.write(path, text),
+    log: (text) => $.ui.log(text, { to: "debug" }),
     exists: (path) => $.fs.exists(path),
     isDir: async (path) => (await $.fs.stat(path)).kind === "dir",
     spawn: (argv) => $.process.spawn({ argv, env: { LC_ALL: "C" } }),
@@ -2493,7 +2962,7 @@ function ioOf($) {
     complete: async (request) => {
       const reply = await $.model.complete({ model: "haiku", effort: "low", ...request });
       if (!reply.isAnswered)
-        throw new Error(`model: ${reply.reason === "api-error" ? reply.error ?? reply.reason : reply.reason}`);
+        throw new EstimateFailure(failKindOf(reply), `model: ${reply.reason === "api-error" ? reply.error ?? reply.reason : reply.reason}`);
       return reply.text;
     }
   };
@@ -2536,19 +3005,28 @@ async function refresh($, isQuiet = false) {
     kept.hasReadError = false;
   } catch (error) {
     kept.hasReadError = true;
-    await update($, errorAtom, () => why(error));
+    await update($, errorAtom, () => words().failed(why(error)));
     $.ui.log(`projects: read failed (${why(error)})`, { to: "debug" });
   } finally {
     kept.isReading = false;
     if (!isQuiet)
       await update($, busyAtom, () => null);
   }
+  const waiting = kept.waitingEstimate;
+  kept.waitingEstimate = null;
+  if (waiting !== null)
+    await estimate($, waiting);
 }
 async function estimate($, roots) {
   const snapshot = await read($, snapshotAtom);
-  if (snapshot === null || kept.isReading || kept.paths === null)
+  if (snapshot === null || kept.paths === null)
     return;
+  if (kept.isReading) {
+    kept.waitingEstimate = roots;
+    return;
+  }
   kept.isReading = true;
+  const failed = [];
   try {
     for (const [index, root] of roots.entries()) {
       await update($, busyAtom, () => ({ label: "estimate", done: index, total: roots.length }));
@@ -2558,14 +3036,14 @@ async function estimate($, roots) {
       try {
         const made = await estimateOne(ioOf($), project);
         if (made === null)
-          throw new Error("the model gave no usable answer");
+          throw new EstimateFailure("empty", "the model gave no usable answer");
         await saveEstimate(ioOf($), root, made);
-        await update($, errorAtom, () => "");
       } catch (error) {
-        await update($, errorAtom, () => `${project.name}: ${why(error)}`);
+        failed.push(`${project.name} (${words().why[kindOfError(error)]})`);
         $.ui.log(`projects: estimate failed for ${project.name} (${why(error)})`, { to: "debug" });
       }
     }
+    await update($, errorAtom, () => failed.length === 0 ? "" : words().noEstimate(failed.join(", ")));
   } finally {
     kept.isReading = false;
     await update($, busyAtom, () => null);
@@ -2573,13 +3051,28 @@ async function estimate($, roots) {
   await refresh($);
 }
 async function openPane($) {
+  if (kept.isEnded)
+    return;
+  const ticket = kept.ticket;
   motion.reset();
   const opened = await $.ui.open({ id: PANE, title: words().title, focus: true });
+  if (ticket !== kept.ticket || kept.isEnded)
+    return;
   if (opened.isPlaced && (await $.state.get({ plugin: "modz", key: "isOn" })).value === true) {
     await $.state.set({ plugin: "projects", key: "shown" }, shownOf(HUB_PANE, await $.clock.now()));
   }
+  if (ticket !== kept.ticket || kept.isEnded)
+    return;
   refresh($);
-  kept.timer ??= $.clock.every(REFRESH_MS, () => void refresh($, true));
+  kept.timer ??= $.clock.every(REFRESH_MS, () => void timedRefresh($));
+}
+async function timedRefresh($) {
+  const isListed = await $.ui.panes().then((panes) => panes.some((pane) => pane.id === PANE), () => true);
+  const isUp = isListed || kept.wasDrawn;
+  kept.wasDrawn = false;
+  if (isUp)
+    return refresh($, true);
+  stopTimer();
 }
 function actionsOf($, snapshot) {
   const all = snapshot?.projects ?? [];
@@ -2588,12 +3081,17 @@ function actionsOf($, snapshot) {
       update($, unfoldedAtom, () => []).then(() => update($, selectedAtom, () => root));
     },
     togglePlan: (path) => void update($, openPlanAtom, (open) => open === path ? "" : path),
+    openChat: (id) => {
+      const link = chatLink(id);
+      if (link !== null)
+        openLink(ioOf($), { link, platform: kept.platform }).catch((error) => update($, errorAtom, () => words().failed(why(error))));
+    },
     toggleFold: (name) => void update($, unfoldedAtom, (open) => open.includes(name) ? open.filter((one) => one !== name) : [...open, name]),
     openBoard: () => {
       if (kept.paths === null || snapshot === null)
         return;
       const { own } = kept.paths;
-      writeData(ioOf($), own, snapshot).then(() => openBoard(ioOf($), { own, pluginRoot: $.plugin.root, platform: kept.platform })).catch((error) => update($, errorAtom, () => why(error)));
+      writeData(ioOf($), own, snapshot).then(() => openBoard(ioOf($), { own, pluginRoot: $.plugin.root, platform: kept.platform })).catch((error) => update($, errorAtom, () => words().failed(why(error))));
     },
     estimate: () => void estimate($, all.filter(needsEstimate).map((project) => project.root)),
     estimateOne: (root) => void estimate($, [root]),
@@ -2604,6 +3102,7 @@ function actionsOf($, snapshot) {
   };
 }
 function stopTimer() {
+  kept.ticket += 1;
   kept.timer?.cancel();
   kept.timer = null;
 }
@@ -2612,6 +3111,7 @@ const goHome = async ($) => {
 };
 const register = (on) => {
   on("session.start", async ($, e, next) => {
+    kept.isEnded = false;
     setLang(await $.env.get("MODZ_LANG").catch(() => {
       return;
     }));
@@ -2659,11 +3159,17 @@ const register = (on) => {
     }
     return done;
   }).catch(($, e, next) => next(e));
+  on("session.end", ($, e, next) => {
+    kept.isEnded = true;
+    stopTimer();
+    return next(e);
+  });
   on("ui.close", { id: PANE }, ($, e, next) => {
     stopTimer();
     return next(e);
   }).catch(($, e, next) => next(e));
   on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
+    kept.wasDrawn = true;
     const ui = $.ui.resolve(e);
     const nowMs = await $.clock.now();
     const held = await read($, snapshotAtom);

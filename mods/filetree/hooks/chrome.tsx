@@ -12,7 +12,9 @@ const relOrShort = (t: FileTree, id: string): string => (id !== t.root && inside
 
 export function activityChip(ui: Ui, a: Activity, look: { unicode: boolean; colorOf: (tone: string) => string }) {
   const { Box, Text } = ui
-  const color = look.colorOf(a.state === 'failed' ? 'red' : a.tone)
+  // A running action takes the live accent (orange is the edit role); its own tone is the finished result.
+  const state = { failed: 'red', running: 'orange', done: a.tone }
+  const color = look.colorOf(state[a.state])
   const hash = a.state === 'done' && a.kind === 'git commit' ? (a.detail.split(' ')[0] ?? '') : ''
   return (
     <Box flexDirection="row" marginLeft={2}>

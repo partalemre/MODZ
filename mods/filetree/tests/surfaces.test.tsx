@@ -125,14 +125,15 @@ test('macOS Claude Code app: desktop pane draws, selects, opens with open', { ti
   const clock = world(on, {
     os: 'darwin', env: { HOME: '/Users/k', TMPDIR: '/var/folders/x/T/' }, cwd: root, top: root,
     dirs: { [root]: [['src', 'dir'], ['README.md', 'file'], ['notes.md', 'file']], [`${root}/src`]: [['a.ts', 'file']] },
-    status: '## main...origin/main\0 M src/a.ts\0?? notes.md\0', numstat: '3\t1\tsrc/a.ts\0',
+    status: '## main...origin/main [ahead 1]\0 M src/a.ts\0?? notes.md\0', numstat: '3\t1\tsrc/a.ts\0',
   }, ran)
   await $.session.start({ cwd: root, surface: 'desktop', isInteractive: true })
   await clock.settle()
   const ui = await $.ui.mount({ plugin: 'filetree', surface: 'desktop', component: 'Pane', requestId: 'filetree', props: paneProps(60) })
   await clock.settle()
   const shown = await texts(ui)
-  for (const word of ['README.md', 'notes.md', 'src', 'main', 'origin/main']) expect(shown).toContain(word)
+  for (const word of ['README.md', 'notes.md', 'src', 'main', '1 kayıt henüz ortak kopyaya (origin/main) gönderilmedi']) expect(shown).toContain(word)
+  expect(shown).not.toContain('↑1')
   expect(NERD.test(shown)).toBe(false)
   await ui.post({ press: `${root}/README.md` }, { in: 'rows' })
   await clock.settle()
@@ -255,13 +256,18 @@ test('macOS app: every header button and the search box work on the desktop surf
   const ui = await $.ui.mount({ plugin: 'filetree', surface: 'desktop', component: 'Pane', requestId: 'filetree', props: paneProps(60) })
   await clock.settle()
   expect(await texts(ui)).toContain('.env')
-  expect(await texts(ui)).not.toContain('Gizlileri gizle')
+  expect(await texts(ui)).not.toContain('Gizli dosyalar')
   await ui.press({ key: 'more' })
   await clock.settle()
-  expect(await texts(ui)).toContain('Gizlileri gizle')
+  expect(await texts(ui)).toContain('Gizli dosyalar')
+  // A desktop replays a press after waking only onto an unchanged label (kit/press.tsx): the switch keeps its noun
+  // and shows its state by its strength.
+  const hiddenOf = async () => ((await ui.find({ key: 'hidden' })) as any)?.props
+  expect(await hiddenOf()).toMatchObject({ label: 'Gizli dosyalar', dimColor: false })
   await ui.press({ key: 'hidden' })
   await clock.settle()
   expect(await texts(ui)).not.toContain('.env')
+  expect(await hiddenOf()).toMatchObject({ label: 'Gizli dosyalar', dimColor: true })
   await ui.press({ key: 'hidden' })
   await ui.input({ key: 'q', text: 'a.ts' })
   await clock.settle()
@@ -896,4 +902,22 @@ test('calm: a session start opens no pane; /filetree opens it in the desktop app
   await clock.settle()
   expect(JSON.stringify(r)).toContain('Dosya ağacı: ~/proj')
   expect(opens.slice(before).some((o: any) => o.id === 'filetree' && o.focus === true && o.title === 'Dosyalar')).toBe(true)
+})
+
+// DESIGN.md §0.5b: the hidden-files button keeps one label; on or off shows in its strength, not a new glyph.
+test('terminal: the hidden-files button keeps its label whether hidden files show or not', { timeoutMs: 20_000 }, async ($, on) => {
+  const root = '/Users/k/scratch'
+  const clock = world(on, { os: 'darwin', env: { HOME: '/Users/k' }, cwd: root, top: '', dirs: { [root]: [['a.ts', 'file']] }, status: '', numstat: '' }, [])
+  await $.session.start({ cwd: root, surface: 'terminal', isInteractive: true })
+  await clock.settle()
+  const ui = await $.ui.mount({ plugin: 'filetree', surface: 'terminal', component: 'Pane', requestId: 'filetree', props: paneProps(60) })
+  await clock.settle()
+  const hidden = async () => (await ui.findAll({ type: 'Button' })).find((b: any) => b.key === 'hidden')?.props
+  const before = await hidden()
+  await ui.press({ key: 'hidden' })
+  await clock.settle()
+  const after = await hidden()
+  expect(after?.label).toBe(before?.label)
+  expect(after?.dimColor).not.toBe(before?.dimColor)
+  await ui.unmount()
 })

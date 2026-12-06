@@ -1,12 +1,12 @@
 import type { RenderElement } from 'claude-code'
 
-import { groupRow, toolRow } from './row-tool'
+import { groupRow, leadOf, toolRow } from './row-tool'
 import { pinned } from './pin'
 import { clippedOutput, metaOf, resultCard } from './tool-result'
 import { kindOf, summarize } from './tools'
 import { DEFAULT_COLUMNS } from './view'
 import type { Drawing } from './view'
-import { withBeneath } from './beneath'
+import { saidBeneath, withBeneath } from './beneath'
 
 export async function toolUseView({ view, e, pass }: Drawing<'ToolUse'>): Promise<RenderElement> {
   const kind = kindOf(e.props.tool)
@@ -20,8 +20,36 @@ export async function toolUseView({ view, e, pass }: Drawing<'ToolUse'>): Promis
   const target = summarize(e.props.tool, e.props.input, await view.cwd())
 
   const look = view.look(active)
+  const beneath = await pass(e)
+  const line = { call: e.props, kind, target, meta: metaOf(e.props, ms) }
 
-  return withBeneath(look, toolRow(look, { call: e.props, kind, target, meta: metaOf(e.props, ms) }), await pass(e))
+  // Only the desktop row says the sentence; the terminal row shows the command, and the line under it the agent's words.
+  if (look.svg === undefined) return withBeneath(look, toolRow(look, line), beneath)
+  const said = saidBeneath(beneath, leadOf(e.props))
+  const row = toolRow(look, { ...line, linked: said.linked })
+
+  return withBeneath(look, said.icon === undefined ? row : withIcon(row, said.icon), said.beneath, said.card)
+}
+
+type Node = { type?: unknown; props?: Record<string, unknown>; children?: unknown[] }
+
+// The row's first picture swapped for modz's step icon, when the line that carried it was taken into the row: the
+// sentence is said once, and its icon keeps the step's colour (and its motion while the call runs).
+export function withIcon(row: RenderElement, icon: RenderElement): RenderElement {
+  let isSwapped = false
+  const swap = (node: unknown): unknown => {
+    const el = node as Node
+    if (isSwapped || typeof el !== 'object' || el === null) return node
+    if (el.type === 'Svg') {
+      isSwapped = true
+
+      return { ...el, props: { ...el.props, ...(icon as Node).props } }
+    }
+
+    return el.children === undefined ? node : { ...el, children: el.children.map(swap) }
+  }
+
+  return swap(row) as RenderElement
 }
 
 export async function toolGroupView({ view, e, pass }: Drawing<'ToolGroup'>): Promise<RenderElement> {
@@ -32,6 +60,12 @@ export async function toolGroupView({ view, e, pass }: Drawing<'ToolGroup'>): Pr
   }
 
   const look = view.look(active)
+
+  // The desktop keeps its own fold line whatever a mod draws ("Ran 4 commands, read 2 files"), so the counts would
+  // stand under it as a second telling of the same run (owner, 2026-12-05: the conversation read as cluttered).
+  if (look.svg !== undefined) {
+    return pass(e)
+  }
 
   return withBeneath(look, groupRow(look, e.props.calls), await pass(e))
 }

@@ -101,7 +101,8 @@ function noteOf(shownCount: number, hidden: number): string {
 
 export function diffSvg(model: DiffModel): DiffDrawing {
   const shown = model.lines.slice(0, MAX_DIFF_LINES)
-  const hidden = model.lines.length - shown.length
+  // A `⋯` gap marker is not a line of the file: it is never counted as one.
+  const hidden = model.lines.slice(MAX_DIFF_LINES).filter(line => line.op !== '~').length
   const extra = hidden > 0 || shown.length === 0 ? 1 : 0
   const boxH = PAD_Y * 2 + (shown.length + extra) * ROW_H
   const longest = Math.min(LINE_CHARS_MAX, Math.max(0, ...shown.map(charsOf)))

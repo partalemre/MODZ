@@ -181,6 +181,8 @@ const EN$1 = {
   emptyFolder: "empty folder",
   changes: (n) => count$1(n, "change", "changes"),
   cleanNoChanges: "all saved, no changes",
+  notSent: (n, upstream) => `${count$1(n, "saved version", "saved versions")} not sent to the shared copy (${upstream}) yet`,
+  notHere: (n) => `${count$1(n, "new saved version", "new saved versions")} in the shared copy, not brought in yet`,
   clean: "all saved",
   touchedTitle: (n) => `Touched by Claude · ${files(n)}`,
   noTouchThisTurn: "No files touched this turn yet.",
@@ -197,14 +199,11 @@ const EN$1 = {
   tools: {
     refresh: "Refresh",
     collapse: "Collapse",
-    showDates: "Show dates",
-    showSizes: "Show sizes",
+    sizes: "Sizes",
     up: "Parent folder",
     cwd: "Back to project",
-    hideHidden: "Hide hidden files",
-    showHidden: "Show hidden files",
+    hidden: "Hidden files",
     unselect: "Clear selection",
-    less: "Less",
     more: "More"
   },
   whileFocused: "With the tree focused:",
@@ -214,15 +213,15 @@ const EN$1 = {
   dayOfYear: (dayText, year) => `${dayText}, ${year}`,
   decimal: ".",
   thousands: ",",
-  tokUnit: "tok",
+  tokUnit: "tokens",
   costTurn: ["", " tokens read this turn"],
-  costNone: "No reads this turn",
+  costNone: "No reads counted this turn",
   costSession: (n) => `session ${n}`,
   hubLive: (touched, edited) => edited > 0 ? `${edited} changed this turn` : `${files(touched)} read this turn`,
   hubEditedLast: (n) => `${files(n)} edited last turn`,
-  hubNoRepo: "no version history",
+  hubNoRepo: "no file changed yet",
   hubUncommitted: (n) => `${count$1(n, "unsaved change", "unsaved changes")}`,
-  hubCommit: "new version saved · all saved",
+  hubCommit: "latest changes saved",
   hubClean: "all saved"
 };
 const TR$1 = {
@@ -265,6 +264,8 @@ const TR$1 = {
   emptyFolder: "boş klasör",
   changes: (n) => `${n} değişiklik`,
   cleanNoChanges: "hepsi kayıtlı, değişiklik yok",
+  notSent: (n, upstream) => `${n} kayıt henüz ortak kopyaya (${upstream}) gönderilmedi`,
+  notHere: (n) => `ortak kopyada henüz alınmamış ${n} yeni kayıt var`,
   clean: "hepsi kayıtlı",
   touchedTitle: (n) => `Claude'un dokundukları · ${n} dosya`,
   noTouchThisTurn: "Bu turda henüz dosyaya dokunmadı.",
@@ -274,21 +275,18 @@ const TR$1 = {
   allFiles: "Tüm dosyalar",
   noRepo: "burada sürüm geçmişi (git) yok · olunca değişiklikler görünür",
   find: "Dosya bul",
-  findGo: "git",
+  findGo: "Bul",
   findOpen: "Aç",
   clear: "Temizle",
   selected: "seçili: ",
   tools: {
     refresh: "Yenile",
     collapse: "Daralt",
-    showDates: "Tarihleri göster",
-    showSizes: "Boyutları göster",
+    sizes: "Boyutlar",
     up: "Üst klasör",
     cwd: "Projeye dön",
-    hideHidden: "Gizlileri gizle",
-    showHidden: "Gizlileri göster",
+    hidden: "Gizli dosyalar",
     unselect: "Seçimi kaldır",
-    less: "Daha az",
     more: "Daha fazla"
   },
   whileFocused: "Ağaç seçiliyken:",
@@ -300,13 +298,13 @@ const TR$1 = {
   thousands: ".",
   tokUnit: "token",
   costTurn: ["Bu turda okunanlar ", " token"],
-  costNone: "Bu turda okuma yok",
+  costNone: "Bu turda sayılan okuma yok",
   costSession: (n) => `oturum ${n}`,
-  hubLive: (touched, edited) => edited > 0 ? `${edited} dosya değişti` : `${touched} dosya okundu`,
-  hubEditedLast: (n) => `son tur ${n} dosya düzenlendi`,
-  hubNoRepo: "sürüm geçmişi yok",
+  hubLive: (touched, edited) => edited > 0 ? `bu turda ${edited} dosya değişti` : `bu turda ${touched} dosya okundu`,
+  hubEditedLast: (n) => `son turda ${n} dosya değişti`,
+  hubNoRepo: "henüz dosya değişmedi",
   hubUncommitted: (n) => `${n} değişiklik kaydedilmedi`,
-  hubCommit: "yeni sürüm kaydedildi · hepsi kayıtlı",
+  hubCommit: "son değişiklikler kaydedildi",
   hubClean: "hepsi kayıtlı"
 };
 const words = () => pick({ en: EN$1, tr: TR$1 });
@@ -530,6 +528,7 @@ function formatSize(bytes) {
   }
   return `${v < 100 ? v.toFixed(1).replace(".", words().decimal) : Math.round(v)} ${units[i]}`;
 }
+const unsized = (t, rows) => rows.filter((r) => r.node.kind === "dir" && !(r.node.id in t.dirSizes)).map((r) => r.node.id);
 
 const LETTERS = ["D", "M", "R", "C", "A", "T"];
 const MIN_RECORD = 4;
@@ -871,7 +870,7 @@ function guess(chars, rate) {
   const perChar = rate.chars >= RATE_MIN_CHARS ? rate.tokens / rate.chars : 1 / DEFAULT_CHARS_PER_TOKEN;
   return Math.max(1, Math.round(chars * perChar));
 }
-const guessed = (reads, rate) => reads.map((r) => ({ file: r.file, cost: { tokens: guess(r.chars, rate), kind: "guess", reads: 1 } }));
+const guessed = (reads, rate) => reads.filter((r) => r.chars > 0).map((r) => ({ file: r.file, cost: { tokens: guess(r.chars, rate), kind: "guess", reads: 1 } }));
 const ownChars = (r, b) => r.chars > 0 ? Math.min(r.chars, b.chars) : b.chars;
 function attribute(step, rate) {
   const { reads, added, grown } = step;
@@ -879,14 +878,14 @@ function attribute(step, rate) {
   if (!added || grown <= 0 || total <= 0 || added.blocks.some((b) => b.isOpaque))
     return guessed(reads, rate);
   const isAlone = reads.length === 1 && added.blocks.length === 1 && !added.hasThinking;
-  return reads.map((r) => {
+  return reads.flatMap((r) => {
     const b = added.blocks.find((x) => x.id === r.id);
     if (!b)
-      return guessed([r], rate)[0];
+      return guessed([r], rate);
     const own = ownChars(r, b);
     if (isAlone && own === b.chars)
-      return { file: r.file, cost: { tokens: grown, kind: "exact", reads: 1 } };
-    return { file: r.file, cost: { tokens: Math.max(1, Math.round(grown * own / total)), kind: "share", reads: 1 } };
+      return [{ file: r.file, cost: { tokens: grown, kind: "exact", reads: 1 } }];
+    return [{ file: r.file, cost: { tokens: Math.max(1, Math.round(grown * own / total)), kind: "share", reads: 1 } }];
   });
 }
 function rateAfter(rate, step) {
@@ -1492,6 +1491,1668 @@ async function jump(h, query) {
   });
 }
 
+const MARK = { exact: "", share: "≈", guess: "~" };
+const THOUSAND = 1000;
+const DECIMAL_BELOW = 100;
+const grouped = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, words().thousands);
+function short(n) {
+  if (n < THOUSAND)
+    return String(Math.round(n));
+  const k = n / THOUSAND;
+  return k < DECIMAL_BELOW ? `${k.toFixed(1).replace(".", words().decimal)}k` : `${Math.round(k)}k`;
+}
+const costText = (c, isShort = false) => `${MARK[c.kind]}${isShort ? short(c.tokens) : grouped(c.tokens)}`;
+function turnCost(turn) {
+  const all = Object.values(turn.costs ?? {});
+  return all.length ? sumOf(all) : null;
+}
+function rowCost(turn, id) {
+  const c = turn.costs?.[id];
+  return c ? `${costText(c, true)} ${words().tokUnit}` : "";
+}
+
+const EN_VERBS = {
+  commit: { running: "saving a new version", done: "new version saved" },
+  push: { running: "sending to the shared copy", done: "sent to the shared copy" },
+  pull: { running: "bringing in from the shared copy", done: "brought in from the shared copy" },
+  fetch: { running: "checking the shared copy", done: "checked the shared copy" },
+  checkout: { running: "switching version", done: "switched version" },
+  switch: { running: "switching line of work", done: "switched line of work" },
+  branch: { running: "starting a line of work", done: "line of work started" },
+  merge: { running: "joining lines of work", done: "lines of work joined" },
+  rebase: { running: "moving onto the newest code", done: "moved onto the newest code" },
+  "cherry-pick": { running: "copying a saved version", done: "saved version copied" },
+  stash: { running: "setting changes aside", done: "changes set aside" },
+  reset: { running: "going back to a saved version", done: "back at a saved version" },
+  restore: { running: "restoring", done: "restored" },
+  revert: { running: "undoing a saved version", done: "saved version undone" },
+  add: { running: "picking changes to save", done: "picked to save" },
+  rm: { running: "removing", done: "removed" },
+  mv: { running: "moving", done: "moved" },
+  tag: { running: "labelling a version", done: "version labelled" },
+  init: { running: "starting version history", done: "version history started" },
+  clone: { running: "downloading a copy", done: "copy downloaded" },
+  "pr create": { running: "opening a change request", done: "change request opened" },
+  "pr merge": { running: "accepting a change request", done: "change request accepted" },
+  "pr checkout": { running: "getting a change request", done: "change request here" },
+  "pr comment": { running: "commenting on a change request", done: "commented on a change request" },
+  "pr review": { running: "reviewing a change request", done: "change request reviewed" },
+  "repo clone": { running: "downloading a copy", done: "copy downloaded" },
+  "release create": { running: "publishing a release", done: "release published" },
+  "issue create": { running: "opening an issue", done: "issue opened" }
+};
+const TR_VERBS = {
+  commit: { running: "yeni sürüm kaydediliyor", done: "yeni sürüm kaydedildi" },
+  push: { running: "ortak kopyaya gönderiliyor", done: "ortak kopyaya gönderildi" },
+  pull: { running: "ortak kopyadan alınıyor", done: "ortak kopyadan alındı" },
+  fetch: { running: "ortak kopyaya bakılıyor", done: "ortak kopyaya bakıldı" },
+  checkout: { running: "sürüm değiştiriliyor", done: "sürüm değiştirildi" },
+  switch: { running: "çalışma dalı değiştiriliyor", done: "çalışma dalı değiştirildi" },
+  branch: { running: "çalışma dalı açılıyor", done: "çalışma dalı açıldı" },
+  merge: { running: "çalışma dalları birleştiriliyor", done: "çalışma dalları birleşti" },
+  rebase: { running: "en güncel kodun üstüne taşınıyor", done: "en güncel kodun üstüne taşındı" },
+  "cherry-pick": { running: "bir kayıt kopyalanıyor", done: "kayıt kopyalandı" },
+  stash: { running: "değişiklikler kenara konuyor", done: "değişiklikler kenara kondu" },
+  reset: { running: "bir kayda dönülüyor", done: "kayda dönüldü" },
+  restore: { running: "geri yükleniyor", done: "geri yüklendi" },
+  revert: { running: "bir kayıt geri alınıyor", done: "kayıt geri alındı" },
+  add: { running: "kaydedilecekler seçiliyor", done: "kayda seçildi" },
+  rm: { running: "siliniyor", done: "silindi" },
+  mv: { running: "taşınıyor", done: "taşındı" },
+  tag: { running: "sürüm etiketleniyor", done: "sürüm etiketlendi" },
+  init: { running: "sürüm geçmişi başlatılıyor", done: "sürüm geçmişi başladı" },
+  clone: { running: "kopya indiriliyor", done: "kopya indirildi" },
+  "pr create": { running: "değişiklik isteği açılıyor", done: "değişiklik isteği açıldı" },
+  "pr merge": { running: "değişiklik isteği kabul ediliyor", done: "değişiklik isteği kabul edildi" },
+  "pr checkout": { running: "değişiklik isteği alınıyor", done: "değişiklik isteği alındı" },
+  "pr comment": { running: "değişiklik isteğine yorum yazılıyor", done: "değişiklik isteğine yorum yazıldı" },
+  "pr review": { running: "değişiklik isteği inceleniyor", done: "değişiklik isteği incelendi" },
+  "repo clone": { running: "kopya indiriliyor", done: "kopya indirildi" },
+  "release create": { running: "sürüm yayımlanıyor", done: "sürüm yayımlandı" },
+  "issue create": { running: "sorun kaydı açılıyor", done: "sorun kaydı açıldı" }
+};
+const EN = {
+  reasons: {
+    nothing: "no changes to save",
+    identity: "git does not know your name and email yet",
+    notRepo: "no version history (git) here",
+    conflicts: "clashing changes not settled yet",
+    sign: "could not sign the version",
+    emptyMessage: "the version has no description",
+    locked: "git is busy with another job (index.lock)",
+    hook: "a project check stopped it (git hook)"
+  },
+  committed: "new version saved",
+  committedIn: (place) => `new version saved · ${place}`,
+  noCommit: (reason) => `not saved: ${reason}`,
+  noCommitMade: "no new version saved",
+  commitRan: "tried to save a new version",
+  failed: (doing) => `Did not work: ${doing}`,
+  ran: (doing) => `Ran: ${doing}`
+};
+const TR = {
+  reasons: {
+    nothing: "kaydedilecek değişiklik yok",
+    identity: "git adını ve e-postanı henüz bilmiyor",
+    notRepo: "burada sürüm geçmişi (git) yok",
+    conflicts: "çakışan değişiklikler henüz çözülmedi",
+    sign: "sürüm imzalanamadı",
+    emptyMessage: "kaydın açıklaması boş",
+    locked: "git başka bir işle meşgul (index.lock)",
+    hook: "bir proje denetimi durdurdu (git hook)"
+  },
+  committed: "yeni sürüm kaydedildi",
+  committedIn: (place) => `yeni sürüm kaydedildi · ${place}`,
+  noCommit: (reason) => `kaydedilmedi: ${reason}`,
+  noCommitMade: "yeni sürüm kaydedilmedi",
+  commitRan: "yeni sürüm kaydetmeyi denedi",
+  failed: (doing) => `Olmadı: ${doing}`,
+  ran: (doing) => `Çalıştı: ${doing}`
+};
+const gitWords = () => pick({ en: EN, tr: TR });
+const saidOf = (verb) => pick({ en: EN_VERBS, tr: TR_VERBS })[verb] ?? { running: verb, done: verb };
+
+const SHA_SHOWN = 7;
+const ASSIGN = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s;
+const UNSURE = /[$`*?]|^~[^/]|^-$/;
+const SUBSHELL_HEADS = new Set(["pushd", "popd", "source", ".", "eval", "sh", "bash", "zsh"]);
+const REASONS = [
+  [/nothing to commit|nothing added to commit|no changes added to commit/i, "nothing"],
+  [/please tell me who you are|author identity unknown|empty ident name/i, "identity"],
+  [/not a git repository/i, "notRepo"],
+  [/unmerged files|fix conflicts|not concluded your merge/i, "conflicts"],
+  [/gpg failed|failed to sign/i, "sign"],
+  [/empty commit message/i, "emptyMessage"],
+  [/index\.lock/i, "locked"],
+  [/hook (failed|exited|declined)|pre-commit|commit-msg/i, "hook"]
+];
+function commitReason(text) {
+  const reason = REASONS.find(([pattern]) => pattern.test(text))?.[1];
+  return reason === undefined ? "" : gitWords().reasons[reason];
+}
+function expand(token, vars) {
+  return token.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g, (whole, braced, bare) => vars[braced ?? bare] ?? whole);
+}
+function step(dir, to, home) {
+  if (!to || UNSURE.test(to))
+    return null;
+  const isRooted = isAbsolute(to) || to === "~" || to.startsWith("~/");
+  if (!dir && !isRooted)
+    return null;
+  return resolve(dir || "/", to, home);
+}
+function gitDirOf(command, at) {
+  const vars = at.home ? { HOME: at.home } : {};
+  let dir = at.cwd;
+  let first;
+  for (const raw of segments(command)) {
+    const tokens = raw.map((t) => expand(t, vars));
+    const assigns = tokens.map((t) => ASSIGN.exec(t));
+    if (assigns.every(Boolean)) {
+      for (const m of assigns)
+        if (m)
+          vars[m[1] ?? ""] = m[2] ?? "";
+      continue;
+    }
+    const words = stripGlobals(tokens);
+    const head = words[0]?.split("/").pop() ?? "";
+    if (SUBSHELL_HEADS.has(head) || head.startsWith("("))
+      return null;
+    if (head === "cd")
+      dir = dir === null ? null : step(dir, words[1], at.home);
+    if (head !== "git")
+      continue;
+    const run = gitCall(words, dir, at.home);
+    if (run.verb === "commit")
+      return run.dir;
+    if (first === undefined)
+      first = run.dir;
+  }
+  return first ?? null;
+}
+function gitCall(words, dir, home) {
+  let at = dir;
+  let i = 1;
+  while (i < words.length && (words[i] ?? "").startsWith("-")) {
+    if (words[i] === "-C")
+      at = at === null ? null : step(at, words[i + 1], home);
+    if (words[i] === "-C" || words[i] === "-c")
+      i++;
+    i++;
+  }
+  return { verb: words[i] ?? "", dir: at === "" ? null : at };
+}
+function placeOf(dir, home) {
+  if (dir === null)
+    return { isHere: !home.isAgent, name: "" };
+  if (home.top && inside(home.top, dir))
+    return { isHere: true, name: "" };
+  return { isHere: false, name: dir.slice(dir.lastIndexOf("/") + 1) || dir };
+}
+function commitOutcome(f) {
+  const w = gitWords();
+  if (f.sha)
+    return { state: "done", label: f.place ? w.committedIn(f.place) : w.committed, detail: f.sha.slice(0, SHA_SHOWN) };
+  const reason = commitReason(f.text);
+  if (reason)
+    return { state: "failed", label: w.noCommit(reason), detail: "" };
+  if (f.isDirKnown || f.hasFailed)
+    return { state: "failed", label: w.noCommitMade, detail: "" };
+  return { state: "done", label: w.commitRan, detail: "" };
+}
+
+const ICON$1 = {
+  commit: { nerd: "", plain: "●" },
+  push: { nerd: "\uDB81\uDD52", plain: "↑" },
+  pull: { nerd: "\uDB81\uDD53", plain: "↓" },
+  branch: { nerd: "", plain: "⑂" },
+  merge: { nerd: "", plain: "⑃" },
+  pr: { nerd: "", plain: "⇄" },
+  github: { nerd: "", plain: "◎" },
+  stash: { nerd: "\uDB80\uDDBC", plain: "≡" },
+  undo: { nerd: "\uDB81\uDD4C", plain: "↶" },
+  tag: { nerd: "", plain: "⌖" },
+  git: { nerd: "", plain: "±" }
+};
+const TONES = {
+  orange: { bright: ["#f97316", "#fb923c", "#fdba74", "#ffedd5"], dim: ["#8a4316", "#a3562a", "#bd7444", "#d29267"], solid: "#f97316" },
+  green: { bright: ["#22c55e", "#4ade80", "#86efac", "#dcfce7"], dim: ["#14532d", "#166534", "#2f7a47", "#4f9a66"], solid: "#4ade80" },
+  teal: { bright: ["#14b8a6", "#2dd4bf", "#5eead4", "#ccfbf1"], dim: ["#0f5e57", "#16786f", "#2a9488", "#4fb3a8"], solid: "#2dd4bf" },
+  blue: { bright: ["#3b82f6", "#60a5fa", "#93c5fd", "#dbeafe"], dim: ["#1e3a8a", "#1d4ed8", "#3b6fd1", "#6b93dc"], solid: "#60a5fa" },
+  iris: { bright: ["#a855f7", "#c084fc", "#d8b4fe", "#f3e8ff"], dim: ["#581c87", "#6b21a8", "#8b47c4", "#a874d6"], solid: "#c084fc" },
+  purple: { bright: ["#a855f7", "#c084fc", "#d8b4fe", "#f3e8ff"], dim: ["#581c87", "#6b21a8", "#8b47c4", "#a874d6"], solid: "#c084fc" },
+  cyan: { bright: ["#06b6d4", "#22d3ee", "#67e8f9", "#cffafe"], dim: ["#155e75", "#0e7490", "#2b8ea3", "#5aa9b8"], solid: "#22d3ee" },
+  red: { bright: ["#ef4444", "#f87171", "#fca5a5", "#fee2e2"], dim: ["#7f1d1d", "#991b1b", "#b54040", "#c96a6a"], solid: "#f87171" }
+};
+const GIT_VERBS = {
+  commit: { verb: "commit", tone: "green", icon: ICON$1.commit },
+  push: { verb: "push", tone: "teal", icon: ICON$1.push },
+  pull: { verb: "pull", tone: "blue", icon: ICON$1.pull },
+  fetch: { verb: "fetch", tone: "blue", icon: ICON$1.pull },
+  checkout: { verb: "checkout", tone: "blue", icon: ICON$1.branch },
+  switch: { verb: "switch", tone: "blue", icon: ICON$1.branch },
+  branch: { verb: "branch", tone: "blue", icon: ICON$1.branch },
+  merge: { verb: "merge", tone: "iris", icon: ICON$1.merge },
+  rebase: { verb: "rebase", tone: "iris", icon: ICON$1.merge },
+  "cherry-pick": { verb: "cherry-pick", tone: "iris", icon: ICON$1.merge },
+  stash: { verb: "stash", tone: "orange", icon: ICON$1.stash },
+  reset: { verb: "reset", tone: "red", icon: ICON$1.undo },
+  restore: { verb: "restore", tone: "red", icon: ICON$1.undo },
+  revert: { verb: "revert", tone: "red", icon: ICON$1.undo },
+  add: { verb: "add", tone: "green", icon: ICON$1.git },
+  rm: { verb: "rm", tone: "red", icon: ICON$1.git },
+  mv: { verb: "mv", tone: "orange", icon: ICON$1.git },
+  tag: { verb: "tag", tone: "iris", icon: ICON$1.tag },
+  init: { verb: "init", tone: "green", icon: ICON$1.git, init: true },
+  clone: { verb: "clone", tone: "blue", icon: ICON$1.pull, init: true }
+};
+const GH_VERBS = {
+  "pr create": { verb: "pr create", tone: "iris", icon: ICON$1.pr },
+  "pr merge": { verb: "pr merge", tone: "iris", icon: ICON$1.merge },
+  "pr checkout": { verb: "pr checkout", tone: "blue", icon: ICON$1.pr },
+  "pr comment": { verb: "pr comment", tone: "iris", icon: ICON$1.pr },
+  "pr review": { verb: "pr review", tone: "iris", icon: ICON$1.pr },
+  "repo clone": { verb: "repo clone", tone: "blue", icon: ICON$1.github, init: true },
+  "release create": { verb: "release create", tone: "iris", icon: ICON$1.tag },
+  "issue create": { verb: "issue create", tone: "iris", icon: ICON$1.github }
+};
+const READ_ONLY_GIT = new Set(["status", "log", "diff", "show", "blame", "rev-parse", "ls-files", "grep", "describe", "config", "remote", "reflog", "shortlog", "help", "version", "check-ignore"]);
+function gitVerb(tokens) {
+  let i = 1;
+  while (i < tokens.length && (tokens[i] ?? "").startsWith("-")) {
+    if (tokens[i] === "-C" || tokens[i] === "-c")
+      i++;
+    i++;
+  }
+  return i;
+}
+function gitReadOnly(verb, rest) {
+  if (!verb || READ_ONLY_GIT.has(verb))
+    return true;
+  if (verb === "stash")
+    return ["list", "show"].includes(rest[0] ?? "");
+  if (verb === "branch")
+    return rest.every((t) => t.startsWith("-"));
+  if (verb === "tag")
+    return rest.length === 0 || rest.some((t) => /^(-l|--list|-n\d*|--contains|--points-at|--merged|--no-merged|-v|--verify)$/.test(t));
+  return false;
+}
+function chainOf(command) {
+  const seps = [];
+  const size = segments(command, seps).length;
+  return { size, and: seps.every((s) => s === "&&") };
+}
+function gitActions(command) {
+  const out = [];
+  for (const raw of segments(command)) {
+    const tokens = stripGlobals(raw);
+    const head = tokens[0]?.split("/").pop();
+    if (head === "git") {
+      const i = gitVerb(tokens);
+      const verb = tokens[i] ?? "";
+      const rest = tokens.slice(i + 1);
+      if (gitReadOnly(verb, rest))
+        continue;
+      const spec = verb === "checkout" && rest.includes("--") ? GIT_VERBS.restore : GIT_VERBS[verb];
+      if (spec)
+        out.push({ kind: `git ${verb}`, ...spec, ...saidOf(spec.verb) });
+    } else if (head === "gh") {
+      const pair = `${tokens[1] ?? ""} ${tokens[2] ?? ""}`;
+      const spec = GH_VERBS[pair];
+      if (spec)
+        out.push({ kind: `gh ${pair}`, ...spec, ...saidOf(spec.verb) });
+    }
+  }
+  return out;
+}
+const BRANCH_ICON = ICON$1.branch;
+const READERS = new Set(["rg", "grep", "egrep", "fgrep", "find", "fd", "fdfind", "cat", "head", "tail", "bat", "less", "more", "ls", "eza", "tree", "wc", "sed", "awk", "jq"]);
+const PATTERN_FIRST = new Set(["rg", "grep", "egrep", "fgrep", "sed", "awk", "jq"]);
+const OUTPUT_PATHS = new Set(["rg", "grep", "egrep", "fgrep", "find", "fd", "fdfind"]);
+const WRITE_FLAGS = /^-(delete|exec|execdir|ok|okdir|fprint\w*|fls|x|X|-exec|-exec-batch)$/;
+function readOnly(command) {
+  const bare = ` ${command}`.replace(/\d*>&\d/g, " ").replace(/(\d*|&)>>?\s*\/dev\/null/g, " ");
+  if (/[^>]>[^>&]|>>/.test(bare))
+    return false;
+  return segments(command).every((raw) => {
+    const tokens = stripGlobals(raw);
+    const head = tokens[0]?.split("/").pop() ?? "";
+    if (head === "cd" || head === "echo" || head === "printf" || head === "true" || head === "pwd")
+      return true;
+    if (head === "git") {
+      const i = gitVerb(tokens);
+      return gitReadOnly(tokens[i] ?? "", tokens.slice(i + 1));
+    }
+    if (head === "sed")
+      return !tokens.some((t) => /^-i/.test(t));
+    if (head === "find" || head === "fd" || head === "fdfind")
+      return !tokens.some((t) => WRITE_FLAGS.test(t));
+    return READERS.has(head);
+  });
+}
+const COUNTED = new Set(["head", "tail"]);
+function readTargets(command, at) {
+  const { stdout, home = "" } = at;
+  let cwd = at.cwd;
+  const out = new Set;
+  let listsPaths = false;
+  for (const raw of segments(command)) {
+    const tokens = stripGlobals(raw).map((t) => posix(t.replace(/^["']|["']$/g, "")));
+    const head = tokens[0]?.split("/").pop() ?? "";
+    if (head === "cd" && tokens[1]) {
+      cwd = resolve(cwd, tokens[1], home);
+      continue;
+    }
+    if (!READERS.has(head))
+      continue;
+    if (head === "sed" && tokens.some((t) => /^-i/.test(t)))
+      continue;
+    if (OUTPUT_PATHS.has(head))
+      listsPaths = true;
+    const args = tokens.slice(1);
+    let skipPattern = PATTERN_FIRST.has(head) && !args.some((t) => t === "-e" || t === "-f" || t === "--files");
+    for (let i = 0;i < args.length; i++) {
+      const a = args[i] ?? "";
+      if (a.startsWith("-")) {
+        if (/^-(e|f|g|t|T|m|A|B|C|-glob|-type|-max-count|name|iname|maxdepth|mindepth)$/.test(a))
+          i++;
+        else if (COUNTED.has(head) && /^-(n|c)$/.test(a))
+          i++;
+        continue;
+      }
+      if (skipPattern) {
+        skipPattern = false;
+        continue;
+      }
+      if (/[*?<>|]/.test(a))
+        continue;
+      out.add(resolve(cwd, a, home));
+    }
+  }
+  if (listsPaths) {
+    for (const line of stdout.split(`
+`).slice(0, 400)) {
+      const path = posix(line).match(drivesOn() ? /^((?:[A-Za-z]:)?[^:\0]+?)(?::\d+[:-]|$|:)/ : /^([^:\0]+?)(?::\d+[:-]|$|:)/)?.[1]?.trim();
+      if (path && !path.includes(" "))
+        out.add(resolve(cwd, path, home));
+    }
+  }
+  return [...out].slice(0, 60);
+}
+
+const textOf = (entry, lang) => entry[lang === "tr" ? 1 : 0];
+const own = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
+function fill(template, x = "") {
+  const named = x.trim();
+  return template.replace(/\[([^\]]*)\]/g, (_, part) => named ? part : "").replace(/\{x\}/g, named);
+}
+const READ = ["Reading a file[: {x}]", "Bir dosyayı okuyor[: {x}]", "file"];
+const SEARCH = ["Searching inside files[ for “{x}”]", "Dosyaların içinde[ “{x}”] arıyor", "arg"];
+const TESTS = ["Running the tests", "Testleri çalıştırıyor"];
+const BUILD = ["Building the project", "Projeyi derliyor (çalışır hale getiriyor)"];
+const INSTALL = ["Installing the packages the project needs", "Projenin ihtiyaç duyduğu paketleri kuruyor"];
+const LINT = ["Checking the code against the style rules", "Kodun yazım kurallarına uyduğunu denetliyor"];
+const TYPES = ["Checking the code for type errors", "Kodda tip hatası var mı diye denetliyor"];
+const FORMAT = ["Tidying the code’s layout", "Kodun biçimini düzeltiyor"];
+const SCRIPT = ["Running a script[: {x}]", "Bir betik (küçük program) çalıştırıyor[: {x}]", "first"];
+const SHAPE = ["Tidying a command’s output", "Bir komutun çıktısını düzenliyor"];
+const PROCESSES = ["Looking at the running programs", "Çalışan programlara bakıyor"];
+const DATABASE = ["Querying the database", "Veritabanını sorguluyor"];
+const ARCHIVE = ["Working with an archive file", "Arşiv (sıkıştırılmış) dosyasıyla çalışıyor"];
+const VERSION = ["Checking which version is installed", "Kurulu sürüme bakıyor"];
+const VENV = ["Making a separate place for the project’s Python packages", "Projenin Python paketleri için ayrı bir ortam oluşturuyor"];
+const MACHINE = ["Checking how this computer is doing", "Bu bilgisayarın durumuna bakıyor"];
+const SCAN = ["Checking the code for security holes", "Kodda güvenlik açığı arıyor"];
+const CLEAN = ["Clearing the old build files", "Eski derleme dosyalarını temizliyor"];
+const SERVICE = ["Working with the {x} service", "{x} servisiyle çalışıyor"];
+const COMMANDS = {
+  cat: READ,
+  head: READ,
+  tail: READ,
+  less: READ,
+  more: READ,
+  bat: READ,
+  grep: SEARCH,
+  rg: SEARCH,
+  ag: SEARCH,
+  ack: SEARCH,
+  ls: ["Listing the files in a folder", "Bir klasördeki dosyaları listeliyor"],
+  tree: ["Listing the files in a folder", "Bir klasördeki dosyaları listeliyor"],
+  find: ["Looking for files", "Dosya arıyor"],
+  fd: ["Looking for files", "Dosya arıyor"],
+  wc: ["Counting lines", "Satırları sayıyor"],
+  diff: ["Comparing two files", "İki dosyayı karşılaştırıyor"],
+  sed: ["Reading part of a file[: {x}]", "Bir dosyanın bir bölümünü okuyor[: {x}]", "file"],
+  awk: SHAPE,
+  sort: SHAPE,
+  uniq: SHAPE,
+  cut: SHAPE,
+  tr: SHAPE,
+  xargs: SHAPE,
+  tee: SHAPE,
+  column: SHAPE,
+  jq: ["Reading JSON data", "JSON verisini okuyor"],
+  cd: ["Moving to another folder", "Başka bir klasöre geçiyor"],
+  pwd: ["Checking which folder it is in", "Hangi klasörde olduğuna bakıyor"],
+  mkdir: ["Making a new folder[: {x}]", "Yeni bir klasör oluşturuyor[: {x}]", "file"],
+  touch: ["Making an empty file[: {x}]", "Boş bir dosya oluşturuyor[: {x}]", "file"],
+  cp: ["Copying files", "Dosya kopyalıyor"],
+  mv: ["Moving or renaming files", "Dosya taşıyor ya da adını değiştiriyor"],
+  rm: ["Deleting a file[: {x}]", "Dosya siliyor[: {x}]", "file"],
+  rmdir: ["Deleting an empty folder", "Boş bir klasörü siliyor"],
+  ln: ["Making a shortcut to a file", "Bir dosyaya kısayol oluşturuyor"],
+  chmod: ["Changing who may use a file", "Bir dosyanın izinlerini değiştiriyor"],
+  chown: ["Changing who owns a file", "Bir dosyanın sahibini değiştiriyor"],
+  echo: ["Printing a line of text[: “{x}”]", "Ekrana bir yazı yazdırıyor[: “{x}”]", "arg"],
+  printf: ["Printing a line of text[: “{x}”]", "Ekrana bir yazı yazdırıyor[: “{x}”]", "arg"],
+  curl: ["Fetching data from the internet[: {x}]", "İnternetten veri alıyor[: {x}]", "host"],
+  wget: ["Downloading from the internet[: {x}]", "İnternetten indiriyor[: {x}]", "host"],
+  kill: ["Stopping a running program", "Çalışan bir programı durduruyor"],
+  pkill: ["Stopping a running program", "Çalışan bir programı durduruyor"],
+  killall: ["Stopping a running program", "Çalışan bir programı durduruyor"],
+  ps: PROCESSES,
+  top: PROCESSES,
+  lsof: PROCESSES,
+  pgrep: PROCESSES,
+  sleep: ["Waiting a moment", "Kısa bir süre bekliyor"],
+  open: ["Opening a file or an app", "Bir dosyayı ya da uygulamayı açıyor"],
+  which: ["Checking whether a tool is installed", "Bir aracın kurulu olup olmadığına bakıyor"],
+  type: ["Checking whether a tool is installed", "Bir aracın kurulu olup olmadığına bakıyor"],
+  env: ["Looking at the environment settings", "Ortam ayarlarına bakıyor"],
+  printenv: ["Looking at the environment settings", "Ortam ayarlarına bakıyor"],
+  date: ["Checking the date and time", "Tarihe ve saate bakıyor"],
+  tar: ARCHIVE,
+  zip: ARCHIVE,
+  unzip: ARCHIVE,
+  gzip: ARCHIVE,
+  gunzip: ARCHIVE,
+  ssh: ["Connecting to another computer", "Başka bir bilgisayara bağlanıyor"],
+  scp: ["Copying files to another computer", "Başka bir bilgisayara dosya kopyalıyor"],
+  rsync: ["Copying files, only what changed", "Dosyaları kopyalıyor (yalnızca değişenleri)"],
+  sqlite3: DATABASE,
+  psql: DATABASE,
+  mysql: DATABASE,
+  du: ["Checking how much disk space is used", "Ne kadar disk alanı kullanıldığına bakıyor"],
+  df: ["Checking how much disk space is free", "Ne kadar boş disk alanı olduğuna bakıyor"],
+  stat: ["Looking at a file’s details", "Bir dosyanın bilgilerine bakıyor"],
+  file: ["Looking at a file’s details", "Bir dosyanın bilgilerine bakıyor"],
+  shasum: ["Taking a file’s fingerprint", "Bir dosyanın parmak izini (özetini) alıyor"],
+  md5: ["Taking a file’s fingerprint", "Bir dosyanın parmak izini (özetini) alıyor"],
+  screencapture: ["Taking a screenshot", "Ekran görüntüsü alıyor"],
+  ffmpeg: ["Processing a video or sound file", "Bir video ya da ses dosyasını işliyor"],
+  osascript: ["Driving a Mac app with a script", "Bir Mac uygulamasını betikle yönetiyor"],
+  tsc: TYPES,
+  eslint: LINT,
+  biome: LINT,
+  ruff: LINT,
+  prettier: FORMAT,
+  jest: TESTS,
+  vitest: TESTS,
+  pytest: TESTS,
+  mocha: TESTS,
+  playwright: TESTS,
+  python: SCRIPT,
+  python3: SCRIPT,
+  node: SCRIPT,
+  deno: SCRIPT,
+  ruby: SCRIPT,
+  perl: SCRIPT,
+  bash: SCRIPT,
+  sh: SCRIPT,
+  zsh: SCRIPT,
+  pip: INSTALL,
+  pip3: INSTALL,
+  poetry: INSTALL,
+  pod: INSTALL,
+  gem: INSTALL,
+  gradle: BUILD,
+  gradlew: BUILD,
+  venv: VENV,
+  "http.server": ["Starting a small web server on this computer", "Bu bilgisayarda küçük bir web sunucusu başlatıyor"],
+  uptime: MACHINE,
+  sysctl: MACHINE,
+  vm_stat: MACHINE,
+  memory_pressure: MACHINE,
+  sw_vers: MACHINE,
+  system_profiler: MACHINE,
+  sips: ["Resizing or converting a picture", "Bir resmi boyutlandırıyor ya da dönüştürüyor"],
+  ffprobe: ["Looking at a video or sound file’s details", "Bir video ya da ses dosyasının bilgilerine bakıyor"],
+  strings: ["Looking at the words inside a file", "Bir dosyanın içindeki yazılara bakıyor"],
+  readlink: ["Looking at a file’s details", "Bir dosyanın bilgilerine bakıyor"],
+  realpath: ["Looking at a file’s details", "Bir dosyanın bilgilerine bakıyor"],
+  paste: SHAPE,
+  basename: SHAPE,
+  dirname: SHAPE,
+  diskutil: ["Looking at the disks", "Disklere bakıyor"],
+  gitleaks: SCAN,
+  "osv-scanner": SCAN,
+  trivy: SCAN,
+  semgrep: SCAN,
+  kubectl: ["Working with the servers the app runs on", "Uygulamanın çalıştığı sunucularla çalışıyor"],
+  supabase: SERVICE,
+  vercel: SERVICE,
+  wrangler: SERVICE,
+  firebase: SERVICE,
+  netlify: SERVICE,
+  aws: SERVICE,
+  gcloud: SERVICE
+};
+const UNSTAGE = ["Taking back the changes picked for saving", "Kayıt için seçilen değişiklikleri geri çekiyor"];
+const DISCARD = ["Putting files back as they were (unsaved edits are lost)", "Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)"];
+const GIT = {
+  rest: ["Working with the project’s saved history (git)", "Projenin kayıtlı geçmişiyle (git) çalışıyor"],
+  sub: {
+    status: ["Checking which files have changed", "Hangi dosyaların değiştiğine bakıyor"],
+    diff: ["Looking over the changes made", "Yapılan değişiklikleri inceliyor"],
+    log: ["Looking at the earlier saved versions", "Daha önce kaydedilmiş sürümlere bakıyor"],
+    show: ["Looking at an earlier saved version", "Daha önce kaydedilmiş bir sürüme bakıyor"],
+    blame: ["Checking who last changed each line", "Her satırı en son kimin değiştirdiğine bakıyor"],
+    add: ["Picking the changes to save", "Kaydedilecek değişiklikleri seçiyor"],
+    commit: ["Saving the changes as a new version (commit)", "Değişiklikleri yeni bir sürüm olarak kaydediyor (commit)"],
+    push: ["Sending the saved versions to the shared copy (push)", "Kaydedilen sürümleri ortak kopyaya gönderiyor (push)"],
+    pull: ["Bringing in what is new in the shared copy", "Ortak kopyadaki yenilikleri alıyor"],
+    fetch: ["Checking what is new in the shared copy", "Ortak kopyada ne yeni diye bakıyor"],
+    checkout: ["Switching to another line of work (branch)", "Başka bir çalışma dalına (branch) geçiyor"],
+    switch: ["Switching to another line of work (branch)", "Başka bir çalışma dalına (branch) geçiyor"],
+    branch: ["Looking at the lines of work (branches)", "Çalışma dallarına (branch) bakıyor"],
+    merge: ["Joining two lines of work", "İki çalışma dalını birleştiriyor"],
+    rebase: ["Moving its saved versions onto the newest code", "Kendi kayıtlarını en güncel kodun üstüne taşıyor"],
+    "cherry-pick": ["Copying one saved change onto this branch", "Kaydedilmiş tek bir değişikliği bu dala kopyalıyor"],
+    stash: ["Setting unfinished changes aside", "Yarım kalan değişiklikleri kenara koyuyor"],
+    reset: UNSTAGE,
+    restore: DISCARD,
+    revert: ["Undoing an earlier saved version", "Daha önce kaydedilmiş bir sürümü geri alıyor"],
+    clean: ["Deleting files that were never saved", "Hiç kaydedilmemiş dosyaları siliyor"],
+    clone: ["Downloading a project", "Bir projeyi indiriyor"],
+    init: ["Starting to keep this folder’s history", "Bu klasörün geçmişini tutmaya başlıyor"],
+    worktree: ["Working with a separate copy of the project", "Projenin ayrı bir çalışma kopyasıyla çalışıyor"],
+    tag: ["Naming a saved version", "Kaydedilmiş bir sürüme ad veriyor"],
+    remote: ["Looking at where the shared copy lives", "Ortak kopyanın nerede durduğuna bakıyor"],
+    mv: ["Moving or renaming files", "Dosya taşıyor ya da adını değiştiriyor"],
+    "rev-parse": ["Looking up where the project’s history stands", "Projenin kayıt bilgisine bakıyor"],
+    "ls-files": ["Listing the files the project keeps", "Projede kayıtlı dosyaları listeliyor"],
+    config: ["Looking at or changing git’s settings", "Git ayarlarına bakıyor ya da onları değiştiriyor"],
+    reflog: ["Looking at the record of recent moves", "Son hareketlerin kaydına bakıyor"],
+    "ls-remote": ["Checking what the shared copy holds", "Ortak kopyada neler olduğuna bakıyor"],
+    "for-each-ref": ["Looking at the lines of work (branches)", "Çalışma dallarına (branch) bakıyor"],
+    bisect: ["Hunting for the version that broke something", "Bir şeyi bozan sürümü arıyor"]
+  }
+};
+const GH = {
+  rest: ["Working with GitHub", "GitHub ile çalışıyor"],
+  sub: {
+    pr: ["Looking at the change requests (PRs) on GitHub", "GitHub’daki değişiklik isteklerine (PR) bakıyor"],
+    issue: ["Looking at the open notes (issues) on GitHub", "GitHub’daki açık kayıtlara (issue) bakıyor"],
+    run: ["Checking GitHub’s automatic checks", "GitHub’daki otomatik kontrollerin sonucuna bakıyor"],
+    workflow: ["Checking GitHub’s automatic checks", "GitHub’daki otomatik kontrollerin sonucuna bakıyor"],
+    api: ["Asking GitHub for information", "GitHub’dan bilgi alıyor"],
+    repo: ["Looking at a project on GitHub", "GitHub’daki bir projeye bakıyor"],
+    release: ["Working with a published version on GitHub", "GitHub’da yayımlanmış bir sürümle çalışıyor"],
+    auth: ["Checking its sign-in to GitHub", "GitHub oturumuna bakıyor"]
+  }
+};
+const PACKAGE = {
+  rest: ["Running one of the project’s own jobs[: {x}]", "Projenin hazır işlerinden birini çalıştırıyor[: {x}]"],
+  sub: {
+    "": INSTALL,
+    install: INSTALL,
+    i: INSTALL,
+    add: INSTALL,
+    ci: INSTALL,
+    update: INSTALL,
+    upgrade: INSTALL,
+    version: ["Raising the package’s version number", "Paketin sürüm numarasını artırıyor"],
+    uninstall: ["Removing a package", "Bir paketi kaldırıyor"],
+    remove: ["Removing a package", "Bir paketi kaldırıyor"],
+    test: TESTS,
+    t: TESTS,
+    build: BUILD,
+    dev: ["Starting the app to try it out", "Uygulamayı denemek için başlatıyor"],
+    start: ["Starting the app", "Uygulamayı başlatıyor"],
+    serve: ["Starting the app", "Uygulamayı başlatıyor"],
+    lint: LINT,
+    typecheck: TYPES,
+    "type-check": TYPES,
+    check: LINT,
+    format: FORMAT,
+    publish: ["Publishing the package for everyone", "Paketi herkesin kullanımına yayımlıyor"],
+    audit: ["Checking the packages for known security holes", "Paketlerde bilinen güvenlik açığı arıyor"],
+    outdated: ["Looking for packages with newer versions", "Yeni sürümü çıkmış paketlere bakıyor"],
+    ls: ["Looking at the installed packages", "Kurulu paketlere bakıyor"],
+    list: ["Looking at the installed packages", "Kurulu paketlere bakıyor"]
+  }
+};
+const DOCKER = {
+  rest: ["Working with a container (a boxed-up app)", "Bir kapsayıcıyla (kutulanmış uygulama) çalışıyor"],
+  sub: {
+    build: ["Packing the app into a container", "Uygulamayı bir kapsayıcıya paketliyor"],
+    run: ["Starting a container (a boxed-up app)", "Bir kapsayıcıyı (kutulanmış uygulama) başlatıyor"],
+    ps: ["Looking at the running containers", "Çalışan kapsayıcılara bakıyor"],
+    logs: ["Reading a container’s log", "Bir kapsayıcının kayıtlarını okuyor"],
+    compose: ["Starting or stopping the app’s containers", "Uygulamanın kapsayıcılarını başlatıyor ya da durduruyor"],
+    exec: ["Running a command inside a container", "Bir kapsayıcının içinde komut çalıştırıyor"],
+    stop: ["Stopping a container", "Bir kapsayıcıyı durduruyor"],
+    rm: ["Deleting a container", "Bir kapsayıcıyı siliyor"],
+    rmi: ["Deleting a container image", "Bir kapsayıcı kalıbını siliyor"],
+    images: ["Looking at the container images", "Kapsayıcı kalıplarına bakıyor"],
+    info: ["Checking how Docker is doing", "Docker’ın durumuna bakıyor"]
+  }
+};
+const CLAUDE = {
+  rest: ["Running a Claude Code command", "Bir Claude Code komutu çalıştırıyor"],
+  sub: {
+    test: ["Running the mod’s tests", "Modun testlerini çalıştırıyor"],
+    validate: ["Checking that the mod follows the rules", "Modun kurallara uyduğunu denetliyor"],
+    install: ["Installing a mod", "Bir mod kuruyor"],
+    marketplace: ["Looking at where mods are installed from", "Modların kurulduğu kaynağa bakıyor"]
+  }
+};
+const FLUTTER = {
+  rest: ["Running a Flutter command", "Bir Flutter komutu çalıştırıyor"],
+  sub: {
+    run: ["Starting the app on a phone or simulator", "Uygulamayı telefonda ya da simülatörde başlatıyor"],
+    build: BUILD,
+    test: TESTS,
+    analyze: LINT,
+    format: FORMAT,
+    pub: INSTALL,
+    clean: CLEAN,
+    doctor: ["Checking the Flutter setup", "Flutter kurulumunu denetliyor"],
+    devices: ["Looking at the phones and simulators it can use", "Kullanabileceği telefonlara ve simülatörlere bakıyor"]
+  }
+};
+const DART = {
+  rest: ["Running a Dart command", "Bir Dart komutu çalıştırıyor"],
+  sub: {
+    format: FORMAT,
+    fix: FORMAT,
+    analyze: LINT,
+    test: TESTS,
+    pub: INSTALL,
+    compile: BUILD,
+    build_runner: ["Generating code from the project’s rules", "Projenin kurallarından kod üretiyor"]
+  }
+};
+const TOOLCHAIN = { rest: BUILD, sub: { test: TESTS, run: SCRIPT, install: INSTALL, fmt: FORMAT, clippy: LINT, vet: LINT } };
+const SWIFT = { rest: SCRIPT, sub: { build: BUILD, test: TESTS, run: ["Starting the app", "Uygulamayı başlatıyor"], package: INSTALL } };
+const MAKE = {
+  rest: ["Running one of the project’s own jobs[: {x}]", "Projenin hazır işlerinden birini çalıştırıyor[: {x}]"],
+  sub: { "": BUILD, all: BUILD, build: BUILD, test: TESTS, check: TESTS, lint: LINT, install: INSTALL, clean: CLEAN }
+};
+const UV = { rest: INSTALL, sub: { run: SCRIPT, venv: VENV, pip: INSTALL, add: INSTALL, sync: INSTALL } };
+const XCODE = {
+  rest: BUILD,
+  sub: { build: BUILD, test: TESTS, clean: CLEAN, archive: ["Packing the app for the App Store", "Uygulamayı App Store için paketliyor"] }
+};
+const BREW_LOOK = ["Looking at the tools on this Mac", "Bu Mac’teki araçlara bakıyor"];
+const BREW_GET = ["Installing or updating a tool on this Mac", "Bu Mac’e bir araç kuruyor ya da güncelliyor"];
+const BREW_DROP = ["Removing a tool from this Mac", "Bu Mac’ten bir aracı kaldırıyor"];
+const BREW = {
+  rest: BREW_GET,
+  sub: {
+    install: BREW_GET,
+    reinstall: BREW_GET,
+    upgrade: BREW_GET,
+    update: BREW_GET,
+    tap: BREW_GET,
+    uninstall: BREW_DROP,
+    remove: BREW_DROP,
+    rm: BREW_DROP,
+    list: BREW_LOOK,
+    ls: BREW_LOOK,
+    info: BREW_LOOK,
+    search: BREW_LOOK,
+    outdated: BREW_LOOK,
+    doctor: BREW_LOOK,
+    config: BREW_LOOK,
+    "--version": BREW_LOOK,
+    services: ["Starting or stopping a service in the background", "Arka planda çalışan bir servisi başlatıyor ya da durduruyor"],
+    cleanup: ["Clearing old downloads of tools", "Araçların eski indirmelerini temizliyor"]
+  }
+};
+const FAMILIES = {
+  git: GIT,
+  gh: GH,
+  npm: PACKAGE,
+  pnpm: PACKAGE,
+  yarn: PACKAGE,
+  bun: PACKAGE,
+  docker: DOCKER,
+  "docker-compose": DOCKER,
+  claude: CLAUDE,
+  flutter: FLUTTER,
+  dart: DART,
+  cargo: TOOLCHAIN,
+  go: TOOLCHAIN,
+  swift: SWIFT,
+  make: MAKE,
+  brew: BREW,
+  uv: UV,
+  xcodebuild: XCODE
+};
+
+const WRAPPERS = new Set(["sudo", "time", "command", "exec", "nohup", "env", "timeout", "nice", "then", "do", "else", "if", "while", "until", "!"]);
+const NO_VALUES = new Set;
+const WRAPPER_VALUES = {
+  sudo: new Set(["-u", "-g", "-U", "-C", "-h", "-p", "-r", "-t", "-D", "-R", "-T"]),
+  env: new Set(["-u", "-C", "-S", "-P"]),
+  nice: new Set(["-n"]),
+  timeout: new Set(["-s", "-k"]),
+  exec: new Set(["-a"])
+};
+const DURATION = /^\d+(\.\d+)?[smhd]?$/;
+const XARGS_VALUES = new Set(["-I", "-n", "-P", "-L", "-s", "-d", "-E"]);
+const GIT_VALUES = new Set(["-C", "-c"]);
+const base = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
+const isFlag = (word) => word.startsWith("-");
+const withoutHeredocs = (command) => command.replace(/\\\n/g, " ").replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n(?:[\s\S]*?\n)?\s*\2(?=\s|$)/g, "<< $3");
+const isEscaped = (line, i) => {
+  let count = 0;
+  while (line[i - 1 - count] === "\\")
+    count += 1;
+  return count % 2 === 1;
+};
+const isKept = (line, i) => /[$<>=)]\s*$/.test(line.slice(0, i));
+const isInKept = (scan) => scan.groups.some((group) => group.isKept);
+function isOpenAt(scan, line, i) {
+  const ch = line[i] ?? "";
+  if (scan.quote === '"' && ch === "(" && line[i - 1] === "$") {
+    scan.groups.push({ isKept: true, quote: '"' });
+    scan.quote = "";
+    return false;
+  }
+  if (scan.quote !== "") {
+    if (ch === scan.quote && (ch === "'" || !isEscaped(line, i)))
+      scan.quote = "";
+    return false;
+  }
+  if ((ch === '"' || ch === "'" || ch === "`") && !isEscaped(line, i))
+    scan.quote = ch;
+  else if (ch === "(" || ch === "{")
+    scan.groups.push({ isKept: isKept(line, i) || isInKept(scan), quote: "" });
+  else if (ch === ")" || ch === "}")
+    scan.quote = scan.groups.pop()?.quote ?? "";
+  return scan.quote === "" && !isInKept(scan);
+}
+function stepsOf(command) {
+  const line = withoutHeredocs(command);
+  const scan = { quote: "", groups: [] };
+  const steps = [[]];
+  let word = "";
+  const close = (isStepEnd) => {
+    steps.at(-1)?.push(word.trim());
+    word = "";
+    if (isStepEnd)
+      steps.push([]);
+  };
+  for (let i = 0;i < line.length; i += 1) {
+    const ch = line[i] ?? "";
+    const two = line.slice(i, i + 2);
+    if (!isOpenAt(scan, line, i))
+      word += ch;
+    else if (ch === "\\") {
+      word += two;
+      i += 1;
+    } else if (two === "&&" || two === "||") {
+      close(true);
+      i += 1;
+    } else if (ch === ";" || ch === `
+`)
+      close(true);
+    else if (ch === "|")
+      close(false);
+    else if (ch === "&" && line[i - 1] !== ">" && line[i + 1] !== ">")
+      close(true);
+    else
+      word += ch;
+  }
+  close(false);
+  return steps.map((pipe) => pipe.filter(Boolean)).filter((pipe) => pipe.length > 0);
+}
+function rawWordsOf(command) {
+  const scan = { quote: "", groups: [] };
+  const words = [];
+  let word = "";
+  for (let i = 0;i < command.length; i += 1) {
+    const ch = command[i] ?? "";
+    if (!isOpenAt(scan, command, i) || !/\s/.test(ch))
+      word += ch;
+    else if (word !== "") {
+      words.push(word);
+      word = "";
+    }
+  }
+  return word === "" ? words : [...words, word];
+}
+const unquote = (word) => word.replace(/^(['"])([\s\S]*)\1$/, "$2");
+const hostOf$1 = (args) => /^[a-z]+:\/\/([^/?#]+)/i.exec(args.find((arg) => arg.includes("://")) ?? "")?.[1] ?? "";
+function splitRedirects(words) {
+  const kept = [];
+  let out = "";
+  let input = "";
+  for (let i = 0;i < words.length; i += 1) {
+    const word = words[i] ?? "";
+    const match = /^\d?>>?(.*)$/.exec(word);
+    if (match === null || word.includes(">&")) {
+      const attached = /^\d?<([^<(&].*)$/.exec(word)?.[1];
+      if (/^\d?<$/.test(word))
+        input = words[i += 1] ?? "";
+      else if (attached !== undefined)
+        input = attached;
+      else if (!/^\d?[<>](?!\()/.test(word))
+        kept.push(word);
+      continue;
+    }
+    const target = match[1] || words[i += 1] || "";
+    if (target !== "" && !target.startsWith("/dev/") && !target.startsWith("&"))
+      out = target;
+  }
+  const isXargs = kept.some((word) => base(word) === "xargs");
+  if (input !== "" && !input.startsWith("/dev/") && !isXargs)
+    kept.push(input);
+  return { kept, out };
+}
+const GLUE = new Set(["", "!", "if", "then", "else", "elif", "do", "while", "until"]);
+const ungroup = (word) => {
+  const opened = word.replace(/^[({]+/, "");
+  return /[({]/.test(opened) ? opened : opened.replace(/[)}]+$/, "");
+};
+function dropOptions(words, values) {
+  while (isFlag(words[0] ?? ""))
+    if (values.has(words.shift() ?? ""))
+      words.shift();
+}
+function unwrap(words) {
+  while (words.length > 0 && (WRAPPERS.has(words[0] ?? "") || /^\w+\+?=/.test(words[0] ?? ""))) {
+    const wrapper = words.shift() ?? "";
+    if (wrapper === "command" && /^-[vV]$/.test(words[0] ?? ""))
+      words.splice(0, 1, "which");
+    if (WRAPPERS.has(wrapper))
+      dropOptions(words, own(WRAPPER_VALUES, wrapper) ?? NO_VALUES);
+    if ((wrapper === "timeout" || wrapper === "nice") && DURATION.test(words[0] ?? ""))
+      words.shift();
+  }
+}
+const EXEC = new Set(["-exec", "-execdir", "-ok", "-okdir"]);
+const FOUND = new Set(["{}", "+", ";", "\\;"]);
+function realOf(name, args) {
+  const rest = [...args];
+  if (base(name) === "git")
+    dropOptions(rest, GIT_VALUES);
+  const at = base(name) === "find" ? rest.findIndex((arg) => EXEC.has(arg)) + 1 : 0;
+  if (base(name) === "xargs")
+    dropOptions(rest, XARGS_VALUES);
+  else if (at === 0)
+    return { name, args: rest };
+  const [run, ...runArgs] = rest.slice(at);
+  return run === undefined ? { name, args } : { name: run, args: runArgs.filter((arg) => !FOUND.has(arg)) };
+}
+const SHELLS = new Set(["bash", "sh", "zsh"]);
+const FETCHED = /^[$<]\(\s*((?:curl|wget)\s[^)]*)\)$/;
+function inlineOf(call) {
+  if (base(call.name) === "eval")
+    return call.args.length > 0 ? call.args.join(" ") : null;
+  if (!SHELLS.has(base(call.name)))
+    return null;
+  const at = call.args.findIndex((arg) => /^-[a-z]*c$/.test(arg));
+  const script = at >= 0 ? call.args.slice(at + 1).find((arg) => arg !== "--") : call.args[0];
+  const fetched = FETCHED.exec(script ?? "")?.[1];
+  if (fetched !== undefined)
+    return `${fetched} | ${base(call.name)}`;
+  return at >= 0 && script !== undefined ? script : null;
+}
+function callOf(command) {
+  const { kept, out } = splitRedirects(rawWordsOf(command));
+  const words = kept.map((word) => unquote(ungroup(word)));
+  while (words.length > 0 && GLUE.has(words[0] ?? ""))
+    words.shift();
+  unwrap(words);
+  const [first, ...args] = words;
+  if (first === undefined && out !== "")
+    return { name: "echo", args: [], out: unquote(ungroup(out)) };
+  return first === undefined || first.startsWith("#") ? null : { ...realOf(first, args), out: unquote(ungroup(out)) };
+}
+
+const SHELL = {
+  newBranch: ["Starting a new line of work (branch)[: {x}]", "Yeni bir çalışma dalı (branch) açıyor[: {x}]"],
+  hardReset: ["Throwing away the changes not saved yet", "Henüz kaydedilmemiş değişiklikleri siliyor"],
+  hardResetBack: ["Throwing away the changes not saved yet and the last saved version(s)", "Henüz kaydedilmemiş değişiklikleri ve son kaydedilmiş sürüm(ler)i siliyor"],
+  discard: DISCARD,
+  unstage: UNSTAGE,
+  undoCommit: ["Taking back the last saved version, keeping its changes", "Son kaydı geri alıyor, değişiklikler duruyor"],
+  dropStash: ["Throwing away the changes that were set aside", "Kenara konmuş değişiklikleri siliyor"],
+  stashBack: ["Bringing back the changes set aside", "Kenara konan değişiklikleri geri getiriyor"],
+  stashList: ["Looking at the changes set aside", "Kenara konan değişikliklere bakıyor"],
+  deleteBranch: ["Deleting a line of work (branch)[: {x}]", "Bir çalışma dalını (branch) siliyor[: {x}]"],
+  renameBranch: ["Renaming a line of work (branch)", "Bir çalışma dalının (branch) adını değiştiriyor"],
+  deleteRemoteBranch: ["Deleting a line of work (branch) from the shared copy[: {x}]", "Ortak kopyadan bir çalışma dalını (branch) siliyor[: {x}]"],
+  forcePush: ["Overwriting the shared copy with its own versions", "Ortak kopyanın üzerine kendi kayıtlarını yazıyor"],
+  deleteTag: ["Deleting a version’s name (tag)[: {x}]", "Bir sürümün adını (tag) siliyor[: {x}]"],
+  listTags: ["Looking at the names of saved versions (tags)", "Kaydedilmiş sürümlerin adlarına (tag) bakıyor"],
+  cleanDry: ["Looking at which unsaved files would be deleted", "Hangi kaydedilmemiş dosyaların silineceğine bakıyor"],
+  gitRm: ["Deleting a file from the project[: {x}]", "Projeden bir dosyayı siliyor[: {x}]"],
+  untrack: ["Stopping keeping a file’s history[: {x}]", "Bir dosyanın geçmişini tutmayı bırakıyor[: {x}]"],
+  worktreeAdd: ["Making a separate copy of the project to work in", "Çalışmak için projenin ayrı bir kopyasını açıyor"],
+  worktreeRemove: ["Deleting a separate copy of the project[: {x}]", "Projenin ayrı bir çalışma kopyasını siliyor[: {x}]"],
+  worktreeList: ["Looking at the separate copies of the project", "Projenin ayrı çalışma kopyalarına bakıyor"],
+  worktreePrune: ["Forgetting separate copies that are gone", "Artık olmayan çalışma kopyalarının kaydını temizliyor"],
+  prCreate: ["Opening a change request (PR) on GitHub", "GitHub’da bir değişiklik isteği (PR) açıyor"],
+  prMerge: ["Merging a change request (PR) into the main code", "Bir değişiklik isteğini (PR) ana koda birleştiriyor"],
+  prClose: ["Closing a change request (PR)", "Bir değişiklik isteğini (PR) kapatıyor"],
+  prReopen: ["Reopening a change request (PR)", "Bir değişiklik isteğini (PR) yeniden açıyor"],
+  prComment: ["Writing a comment on a change request (PR)", "Bir değişiklik isteğine (PR) yorum yazıyor"],
+  prReview: ["Writing a review of a change request (PR)", "Bir değişiklik isteğine (PR) görüş yazıyor"],
+  prApprove: ["Approving a change request (PR)", "Bir değişiklik isteğini (PR) onaylıyor"],
+  prRequestChanges: ["Asking for changes to a change request (PR)", "Bir değişiklik isteğinden (PR) düzeltme istiyor"],
+  prEdit: ["Changing a change request’s (PR’s) details", "Bir değişiklik isteğinin (PR) bilgilerini değiştiriyor"],
+  prCheckout: ["Switching to a change request’s (PR’s) code", "Bir değişiklik isteğinin (PR) koduna geçiyor"],
+  prChecks: ["Checking a change request’s (PR’s) automatic checks", "Bir değişiklik isteğinin (PR) otomatik kontrollerine bakıyor"],
+  prDiff: ["Looking over a change request’s (PR’s) changes", "Bir değişiklik isteğindeki (PR) değişiklikleri inceliyor"],
+  prReady: ["Marking a change request (PR) ready for review", "Bir değişiklik isteğini (PR) incelemeye hazır diye işaretliyor"],
+  issueCreate: ["Opening a new note (issue) on GitHub", "GitHub’da yeni bir kayıt (issue) açıyor"],
+  issueClose: ["Closing a note (issue) on GitHub", "GitHub’daki bir kaydı (issue) kapatıyor"],
+  issueComment: ["Writing a comment on a note (issue)", "Bir kayda (issue) yorum yazıyor"],
+  runWatch: ["Waiting for GitHub’s automatic checks to finish", "GitHub’daki otomatik kontrollerin bitmesini bekliyor"],
+  runRerun: ["Starting GitHub’s automatic checks again", "GitHub’daki otomatik kontrolleri yeniden başlatıyor"],
+  releaseCreate: ["Publishing a new version on GitHub", "GitHub’da yeni bir sürüm yayımlıyor"],
+  releaseDelete: ["Deleting a published version on GitHub", "GitHub’da yayımlanmış bir sürümü siliyor"],
+  repoCreate: ["Making a new project on GitHub", "GitHub’da yeni bir proje oluşturuyor"],
+  repoDelete: ["Deleting a project on GitHub", "GitHub’daki bir projeyi siliyor"],
+  repoClone: ["Downloading a project", "Bir projeyi indiriyor"],
+  apiChange: ["Changing something on GitHub", "GitHub’da bir şeyi değiştiriyor"],
+  apiDelete: ["Deleting something on GitHub", "GitHub’da bir şeyi siliyor"],
+  dockerPrune: ["Deleting the containers and images not in use", "Kullanılmayan kapsayıcıları ve kalıpları siliyor"],
+  remoteSet: ["Setting where the shared copy lives", "Ortak kopyanın adresini ayarlıyor"],
+  remoteDrop: ["Forgetting where a shared copy lives", "Bir ortak kopyanın adresini kaldırıyor"],
+  abortMerge: ["Calling off the merge or rebase it had started", "Yarım kalan birleştirme ya da taşıma işini geri alıyor"],
+  continueMerge: ["Carrying on with the merge or rebase it had started", "Yarım kalan birleştirme ya da taşıma işine devam ediyor"],
+  ghWork: ["Working with GitHub", "GitHub ile çalışıyor"],
+  claudeInstall: ["Installing or updating Claude Code itself", "Claude Code’un kendisini kuruyor ya da güncelliyor"],
+  localFetch: ["Asking a program on this computer[: {x}]", "Bu bilgisayardaki bir programa soruyor[: {x}]"],
+  runFetched: ["Running a script downloaded from the internet[: {x}]", "İnternetten indirdiği bir betiği çalıştırıyor[: {x}]"],
+  deleteFolder: ["Deleting a folder and everything in it[: {x}]", "Bir klasörü içindekilerle birlikte siliyor[: {x}]"],
+  findDelete: ["Finding files and deleting them", "Dosyaları bulup siliyor"],
+  editInPlace: ["Changing a file by a rule[: {x}]", "Bir dosyayı kurala göre değiştiriyor[: {x}]"],
+  writeFile: ["Writing into a file[: {x}]", "Bir dosyaya yazıyor[: {x}]"],
+  inlineScript: ["Running a short script it just wrote", "O an yazdığı kısa bir betiği çalıştırıyor"],
+  ownScript: ["Running the project’s own script[: {x}]", "Projenin kendi betiğini çalıştırıyor[: {x}]"],
+  fetchedTool: ["Running the “{x}” tool", "“{x}” aracını çalıştırıyor"],
+  unknown: ["Running the “{x}” command", "“{x}” komutunu çalıştırıyor"],
+  any: ["Running a terminal command", "Bir terminal komutu çalıştırıyor"],
+  then: [", then ", ", sonra "],
+  more: [" (+{x} more)", " (+{x} adım daha)"]
+};
+const GIT_ACTS = {
+  "stash pop": ["stashBack", "save"],
+  "stash apply": ["stashBack", "save"],
+  "stash drop": ["dropStash", "delete"],
+  "stash clear": ["dropStash", "delete"],
+  "stash list": ["stashList", "read"],
+  "stash show": ["stashList", "read"],
+  "remote add": ["remoteSet", "save"],
+  "remote set-url": ["remoteSet", "save"],
+  "remote remove": ["remoteDrop", "save"],
+  "remote rm": ["remoteDrop", "save"],
+  "worktree add": ["worktreeAdd", "save"],
+  "worktree remove": ["worktreeRemove", "delete"],
+  "worktree list": ["worktreeList", "read"],
+  "worktree prune": ["worktreePrune", "save"]
+};
+const GH_ACTS = {
+  "pr create": ["prCreate", "github"],
+  "pr merge": ["prMerge", "github"],
+  "pr close": ["prClose", "github"],
+  "pr reopen": ["prReopen", "github"],
+  "pr comment": ["prComment", "github"],
+  "pr review": ["prReview", "github"],
+  "pr edit": ["prEdit", "github"],
+  "pr checkout": ["prCheckout", "github"],
+  "pr checks": ["prChecks", "github"],
+  "pr diff": ["prDiff", "github"],
+  "pr ready": ["prReady", "github"],
+  "issue create": ["issueCreate", "github"],
+  "issue close": ["issueClose", "github"],
+  "issue comment": ["issueComment", "github"],
+  "run watch": ["runWatch", "github"],
+  "run rerun": ["runRerun", "github"],
+  "release create": ["releaseCreate", "github"],
+  "release delete": ["releaseDelete", "delete"],
+  "repo create": ["repoCreate", "github"],
+  "repo delete": ["repoDelete", "delete"],
+  "repo clone": ["repoClone", "github"]
+};
+const STOPPED = new Set(["merge", "rebase", "cherry-pick", "revert", "am"]);
+const GH_NOUNS = new Set(["pr", "issue", "run", "workflow", "release", "repo"]);
+const GH_LOOKS = new Set(["", "list", "view", "status", "checks", "diff"]);
+const WRITERS = new Set(["echo", "printf", "cat", "tee"]);
+const LOCAL = /^(?:https?:\/\/)?((?:localhost|127(?:\.\d+){3}|0\.0\.0\.0|\[::1\])(?::\d+)?)(?:[/?#]|$)/i;
+const lookOf = (args) => ({
+  verb: args[0] ?? "",
+  plain: args.filter((arg) => arg !== "" && !isFlag(arg)),
+  has: (...flags) => args.some((arg) => flags.includes(arg)),
+  letter: (letter) => args.some((arg) => /^-[a-zA-Z]+$/.test(arg) && arg.includes(letter))
+});
+const fileOf$1 = (plain) => base(plain.filter((arg) => !/^\d+$/.test(arg)).at(-1) ?? "");
+function gitSpecial({ verb, plain, has, letter }) {
+  const act = own(GIT_ACTS, `${verb} ${plain[1] ?? ""}`);
+  if (act !== undefined)
+    return { say: act[0], kind: act[1], x: base(plain[2] ?? "") };
+  if ((verb === "checkout" || verb === "switch") && has("-b", "-B", "-c", "-C"))
+    return { say: "newBranch", kind: "save", x: plain[1] ?? "" };
+  if (STOPPED.has(verb) && has("--abort", "--quit"))
+    return { say: "abortMerge", kind: "save" };
+  if (STOPPED.has(verb) && has("--continue", "--skip"))
+    return { say: "continueMerge", kind: "save" };
+  const isBack = plain[1] !== undefined && plain[1] !== "HEAD";
+  if (verb === "reset" && has("--hard", "--merge", "--keep"))
+    return { say: isBack ? "hardResetBack" : "hardReset", kind: "delete" };
+  if (verb === "reset" && (has("--soft") || plain.some((arg) => /^HEAD[~^]/.test(arg))))
+    return { say: "undoCommit", kind: "save" };
+  if (verb === "checkout" && has("--", ".", "-f", "--force") || verb === "restore" && !has("--staged", "-S"))
+    return { say: "discard", kind: "delete" };
+  if (verb === "restore")
+    return { say: "unstage", kind: "save" };
+  if (verb === "clean")
+    return has("--dry-run") || letter("n") ? { say: "cleanDry", kind: "read" } : { kind: "delete" };
+  if (verb === "branch" && (has("--delete") || letter("d") || letter("D")))
+    return { say: "deleteBranch", kind: "delete", x: plain[1] ?? "" };
+  if (verb === "branch" && (has("--move") || letter("m") || letter("M")))
+    return { say: "renameBranch", kind: "save" };
+  if (verb === "push" && (has("--delete", "-d") || plain.slice(2).some((arg) => arg.startsWith(":"))))
+    return { say: "deleteRemoteBranch", kind: "delete", x: (plain.at(-1) ?? "").replace(/^:/, "") };
+  if (verb === "push" && (has("--force", "--force-with-lease") || letter("f")))
+    return { say: "forcePush", kind: "save" };
+  if (verb === "tag" && has("-d", "--delete"))
+    return { say: "deleteTag", kind: "delete", x: plain[1] ?? "" };
+  if (verb === "tag" && (plain.length === 1 || has("-l", "--list")))
+    return { say: "listTags", kind: "read" };
+  if (verb === "rm" && has("--cached"))
+    return { say: "untrack", kind: "save", x: fileOf$1(plain.slice(1)) };
+  return verb === "rm" ? { say: "gitRm", kind: "delete", x: fileOf$1(plain.slice(1)) } : null;
+}
+function apiSpecial(args) {
+  const line = args.join(" ");
+  const sends = /(^|\s)(-f|-F|--field|--raw-field|--input)(\s|=)/.test(line) ? "POST" : "GET";
+  const method = (/(^|\s)(-X\s*|--method[=\s])(\w+)/.exec(line)?.[3] ?? sends).toUpperCase();
+  if (method === "DELETE")
+    return { say: "apiDelete", kind: "delete" };
+  return method === "GET" ? null : { say: "apiChange", kind: "github" };
+}
+function ghSpecial(look, args) {
+  const isReview = look.verb === "pr" && look.plain[1] === "review";
+  if (isReview && look.has("--approve", "-a"))
+    return { say: "prApprove", kind: "github" };
+  if (isReview && look.has("--request-changes", "-r"))
+    return { say: "prRequestChanges", kind: "github" };
+  if (look.verb === "api")
+    return apiSpecial(args);
+  const act = own(GH_ACTS, `${look.verb} ${look.plain[1] ?? ""}`);
+  if (act !== undefined)
+    return { say: act[0], kind: act[1] };
+  return GH_NOUNS.has(look.verb) && !GH_LOOKS.has(look.plain[1] ?? "") ? { say: "ghWork", kind: "github" } : null;
+}
+function specialOf(call) {
+  const name = base(call.name);
+  const look = lookOf(call.args);
+  if (call.fetched !== undefined)
+    return { say: "runFetched", kind: "run", x: call.fetched };
+  const local = name === "curl" || name === "wget" ? call.args.map((arg) => LOCAL.exec(arg)?.[1]).find(Boolean) : undefined;
+  if (local !== undefined)
+    return { say: "localFetch", kind: "read", x: local };
+  if (name === "git")
+    return gitSpecial(look);
+  if (name === "gh")
+    return ghSpecial(look, call.args);
+  if (name === "claude" && (look.verb === "install" || look.verb === "update"))
+    return { say: "claudeInstall", kind: "install" };
+  if (name === "rm" && (look.letter("r") || look.letter("R") || look.has("--recursive")))
+    return { say: "deleteFolder", kind: "delete", x: fileOf$1(look.plain) };
+  if (name === "docker" && look.plain.includes("prune"))
+    return { say: "dockerPrune", kind: "delete" };
+  if (name === "docker" && (look.verb === "rm" || look.verb === "rmi"))
+    return { kind: "delete" };
+  if (name === "find" && look.has("-delete"))
+    return { say: "findDelete", kind: "delete" };
+  if (name === "sed" && call.args.some((arg) => arg === "--in-place" || arg.startsWith("-i")))
+    return { say: "editInPlace", kind: "edit", x: look.plain.length > 1 ? fileOf$1(look.plain) : "" };
+  return call.out !== "" && WRITERS.has(name) ? { say: "writeFile", kind: "edit", x: base(call.out) } : null;
+}
+
+const LOOKS = new Set(["cat", "head", "tail", "less", "ls", "wc", "stat", "file", "tree", "du", "which", "pwd", "echo", "diff"]);
+const SEARCHES = new Set(["grep", "rg", "find", "fd", "ag"]);
+const GIT_LOOKS = new Set(["status", "log", "diff", "show", "branch", "ls-files", "remote", "blame", "worktree", "rev-parse", "fetch", "reflog", "config", "ls-remote", "for-each-ref"]);
+const INSTALLERS = new Set(["npm", "pnpm", "yarn", "bun", "pip", "pip3", "uv", "brew", "cargo", "gem", "apt", "apt-get", "flutter", "dart", "claude"]);
+const INSTALL_VERBS = new Set(["install", "add", "i", "ci", "get", "upgrade", "update", "reinstall", "uninstall", "remove", "rm"]);
+const CHECK_WORD = /^(tests?|check|validate|lint|tsc|jest|vitest|pytest|typecheck|analyze)$/;
+const WEIGHT = ["wait", "read", "search", "run", "edit", "web", "test", "install", "github", "save", "delete"];
+function commandKind(call) {
+  const special = specialOf(call);
+  if (special !== null)
+    return special.kind;
+  const name = base(call.name);
+  const verb = call.args.find((arg) => !arg.startsWith("-")) ?? "";
+  if (name === "sleep")
+    return "wait";
+  if (name === "gh")
+    return "github";
+  if (name === "git")
+    return GIT_LOOKS.has(verb) ? "read" : "save";
+  if (name === "rm" || name === "rmdir")
+    return "delete";
+  if (name === "curl" || name === "wget")
+    return "web";
+  if (SEARCHES.has(name))
+    return "search";
+  if (LOOKS.has(name) || name === "sed")
+    return "read";
+  if ([name, ...call.args].some((word) => CHECK_WORD.test(base(word))))
+    return "test";
+  const isInstall = call.args.some((arg) => INSTALL_VERBS.has(arg)) || name === "yarn" && call.args.length === 0;
+  return INSTALLERS.has(name) && isInstall ? "install" : "run";
+}
+const SILENT = new Set(["cd", "export", "set", "unset", "source", ".", "for", "done", "fi", "case", "esac", "true", "false", ":", "[", "[[", "test", "local", "shift", "wait", "break", "continue"]);
+const FILTERS = new Set(["grep", "rg", "sed", "awk", "head", "tail", "sort", "uniq", "wc", "cut", "tr", "tee", "xargs", "jq", "column", "less", "cat"]);
+const WAITS = new Set(["sleep"]);
+const MARKERS = new Set(["echo", "printf"]);
+const isWait = (call) => WAITS.has(base(call.name)) || MARKERS.has(base(call.name)) && call.out === "";
+const HEAVY = new Set(["edit", "delete"]);
+const FETCHES = new Set(["curl", "wget"]);
+const INLINE_DEPTH = 3;
+const isSilent = (call) => SILENT.has(base(call.name));
+function fedOf(call, before) {
+  const from = before.find((other) => FETCHES.has(base(other.name)));
+  const isFed = own(COMMANDS, base(call.name)) === SCRIPT && call.args.every((arg) => arg.startsWith("-"));
+  return from !== undefined && isFed ? { ...call, fetched: hostOf$1(from.args) } : call;
+}
+function teeOf(call, before) {
+  const file = call.args.filter((arg) => !arg.startsWith("-") && !arg.startsWith("/dev/")).at(-1);
+  const isFedText = before.every((other) => WRITERS.has(base(other.name)));
+  return base(call.name) === "tee" && file !== undefined && call.out === "" && isFedText ? { ...call, out: file } : call;
+}
+const isShaping = (call) => FILTERS.has(base(call.name)) && !HEAVY.has(commandKind(call));
+const weightOf = (call) => WEIGHT.indexOf(commandKind(call));
+function leadOf(pipe) {
+  const plain = pipe.map(callOf).filter((call) => call !== null);
+  const calls = plain.map((call, i) => teeOf(fedOf(call, plain.slice(0, i)), plain.slice(0, i)));
+  const working = calls.filter((call) => !isShaping(call) && !isSilent(call) && !(calls.length > 1 && isWait(call)));
+  const heavy = working.filter((call) => call.fetched !== undefined || HEAVY.has(commandKind(call)));
+  const heaviest = heavy.reduce((top, call) => top === undefined || weightOf(call) > weightOf(top) ? call : top, undefined);
+  return heaviest ?? working[0] ?? calls[0] ?? null;
+}
+function leadsOf(command, depth = 0) {
+  const leads = stepsOf(command).map((pipe) => leadOf(pipe)).filter((call) => call !== null).flatMap((call) => {
+    const inline = depth < INLINE_DEPTH ? inlineOf(call) : null;
+    return inline === null ? [call] : leadsOf(inline, depth + 1);
+  });
+  const hasWork = leads.some((call) => !isWait(call) && !isSilent(call));
+  return hasWork ? leads.filter((call) => !isWait(call)) : leads;
+}
+function urgencyOf(call) {
+  if (commandKind(call) === "delete")
+    return 4;
+  if (call.fetched !== undefined)
+    return 3;
+  if (specialOf(call)?.say === "forcePush")
+    return 2;
+  return INSTALLERS.has(base(call.name)) && call.args.includes("publish") ? 1 : 0;
+}
+function weightiestOf(leads) {
+  return leads.reduce((top, call) => urgencyOf(call) > (top === undefined ? 0 : urgencyOf(top)) ? call : top, undefined);
+}
+
+const STEPS_SHOWN = 2;
+const NAME_MAX = 40;
+const FETCHERS = new Set(["npx", "bunx", "uvx", "pipx"]);
+const FETCH_VALUES = new Set(["-p", "--package", "--from"]);
+const MANAGERS = new Set(["npm", "pnpm", "yarn", "bun"]);
+const MANAGER_FETCH = new Set(["x", "dlx", "exec"]);
+const PASS_ON = new Set(["run", "run-script", "exec", "x", "dlx", "-m", "plugin"]);
+const INLINE = new Set(["-c", "-e", "-"]);
+const SCRIPT_FILE = /\.(m?[jt]sx?|cjs|py|sh|swift|dart|go|rb)$/;
+const PROPER = /^(GitHub|Git\b|Docker|Claude|Flutter|Dart|JSON|Python|iOS|Mac)/;
+const clip = (text) => text.length > NAME_MAX ? `${text.slice(0, NAME_MAX - 1)}…` : text;
+const namedOf = (kind, args) => {
+  const plain = args.filter((arg) => !isFlag(arg) && !/^\d+$/.test(arg));
+  if (kind === "first")
+    return clip(base(plain[0] ?? ""));
+  if (kind === "host")
+    return hostOf$1(plain);
+  if (kind === "file")
+    return clip(base(plain.at(-1) ?? ""));
+  return kind === "arg" ? clip(plain[0] ?? "") : "";
+};
+const say = (entry, lang, x = "") => fill(textOf(entry, lang), x);
+function familySay(family, args, lang) {
+  const words = args.filter((arg) => !isFlag(arg) || arg === "-m");
+  const at = words.findIndex((word) => !PASS_ON.has(word));
+  if (words.length === 0 && args.some((arg) => /^(--version|-v|-V)$/.test(arg)))
+    return say(VERSION, lang);
+  const sub = words[at] ?? words[0] ?? (args.length === 0 ? "" : "-");
+  if (SCRIPT_FILE.test(sub))
+    return say(SCRIPT, lang, clip(base(sub)));
+  const known = own(family.sub, sub) ?? own(family.sub, words[0] ?? "") ?? words.map((word) => own(family.sub, word)).find(Boolean);
+  const entry = known ?? family.rest;
+  return say(entry, lang, entry === family.rest ? clip(sub) : namedOf(entry[2], words.slice(at + 1)));
+}
+function scriptSay(call, lang) {
+  const first = call.args[0] ?? "";
+  const isRunner = own(COMMANDS, call.name) === SCRIPT;
+  const isInline = call.args.length === 0 || INLINE.has(first) || first === "<<" || call.args.some((arg) => /^-[a-zA-Z]*[ce]$/.test(arg));
+  if (isRunner && isInline)
+    return say(SHELL.inlineScript, lang);
+  if (isRunner && first === "-m")
+    return callSay({ ...call, name: call.args[1] ?? "", args: call.args.slice(2) }, lang);
+  const isFetched = FETCHERS.has(call.name) || MANAGERS.has(call.name) && MANAGER_FETCH.has(first);
+  if (isFetched) {
+    const rest = FETCHERS.has(call.name) ? [...call.args] : call.args.slice(1);
+    dropOptions(rest, FETCH_VALUES);
+    const [tool = "", ...args] = rest;
+    const known = callSay({ name: tool, args, out: "" }, lang);
+    return known === say(SHELL.unknown, lang, clip(base(tool))) ? say(SHELL.fetchedTool, lang, clip(tool)) : known;
+  }
+  return null;
+}
+function callSay(call, lang) {
+  const name = base(call.name);
+  if (isSilent(call))
+    return null;
+  const special = specialOf(call);
+  if (special?.say !== undefined)
+    return say(SHELL[special.say], lang, clip(special.x ?? ""));
+  const script = scriptSay({ ...call, name }, lang);
+  if (script !== null)
+    return script;
+  const family = own(FAMILIES, name);
+  if (family !== undefined)
+    return familySay(family, call.args, lang);
+  const entry = own(COMMANDS, name);
+  if (entry !== undefined)
+    return say(entry, lang, entry === SERVICE ? name : namedOf(entry[2], call.args));
+  if (call.name.includes("/"))
+    return say(SHELL.ownScript, lang, clip([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
+  return name.startsWith("$") ? say(SHELL.any, lang) : say(SHELL.unknown, lang, clip(name));
+}
+const lowerFirst = (text, lang) => PROPER.test(text) ? text : text.charAt(0).toLocaleLowerCase(lang) + text.slice(1);
+function plainShell(command, lang) {
+  const steps = stepsOf(command);
+  const leads = leadsOf(command);
+  const said = leads.map((call) => callSay(call, lang) ?? "");
+  const unique = said.filter((text, i) => text !== "" && said.indexOf(text) === i);
+  if (unique.length === 0)
+    return say(steps.some((pipe) => pipe.some((c) => /^cd\b/.test(c))) ? COMMANDS.cd : SHELL.any, lang);
+  const weightiest = weightiestOf(leads);
+  const heavy = weightiest === undefined ? "" : said[leads.indexOf(weightiest)] ?? "";
+  const first = unique.slice(0, STEPS_SHOWN);
+  const picked = heavy === "" || first.includes(heavy) ? first : [...first.slice(0, -1), heavy];
+  const shown = picked.map((text, i) => i === 0 ? text : lowerFirst(text, lang));
+  const more = unique.length - shown.length;
+  return shown.join(textOf(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
+}
+
+const EDIT = [["Changing the file {x}", "{x} dosyasını değiştiriyor"], "file_path", "file"];
+const TASKS = [["Updating its to-do list", "Yapılacaklar listesini güncelliyor"]];
+const HELPER = [["Handing a job to a helper agent[: {x}]", "Bir yardımcı ajana iş veriyor[: {x}]"], "description"];
+const BACKGROUND = [["Checking on a command running in the background", "Arka planda çalışan komutun durumuna bakıyor"]];
+const STOP = [["Stopping a command running in the background", "Arka planda çalışan komutu durduruyor"]];
+const TIMER = [["Setting up work to run later", "Daha sonra çalışacak bir iş ayarlıyor"]];
+const TOOLS = {
+  Read: [["Reading the file {x}", "{x} dosyasını okuyor"], "file_path", "file"],
+  Write: [["Writing the file {x}", "{x} dosyasını yazıyor"], "file_path", "file"],
+  Edit: EDIT,
+  MultiEdit: EDIT,
+  NotebookEdit: [["Changing the notebook {x}", "{x} not defterini değiştiriyor"], "notebook_path", "file"],
+  Glob: [["Looking for files named like “{x}”", "Adı “{x}” kalıbına uyan dosyaları arıyor"], "pattern"],
+  Grep: [["Searching inside files for “{x}”", "Dosyaların içinde “{x}” arıyor"], "pattern"],
+  LS: [["Listing the files in a folder", "Bir klasördeki dosyaları listeliyor"]],
+  WebSearch: [["Searching the web for “{x}”", "İnternette “{x}” arıyor"], "query"],
+  WebFetch: [["Reading a web page[: {x}]", "Bir internet sayfasını okuyor[: {x}]"], "url", "host"],
+  Agent: HELPER,
+  Task: HELPER,
+  SubagentHandback: [["Handing its finished report back to the chat that started it", "Bitirdiği işin raporunu kendisini başlatan sohbete teslim ediyor"]],
+  SendMessage: [["Sending a message to another agent", "Başka bir ajana mesaj gönderiyor"]],
+  TodoWrite: TASKS,
+  TaskCreate: TASKS,
+  TaskUpdate: TASKS,
+  TaskList: TASKS,
+  TaskGet: TASKS,
+  update_plan: TASKS,
+  Skill: [["Loading a ready-made set of instructions[: {x}]", "Hazır bir talimat paketini (skill) yüklüyor[: {x}]"], "skill"],
+  ToolSearch: [["Looking for a tool it needs[: {x}]", "İhtiyaç duyduğu aracı arıyor[: {x}]"], "query", "tools"],
+  AskUserQuestion: [["Asking you a question", "Sana bir soru soruyor"]],
+  EnterPlanMode: [["Starting to write a plan before it acts", "İşe başlamadan önce plan yazmaya geçiyor"]],
+  ExitPlanMode: [["Showing you its plan for approval", "Hazırladığı planı onayına sunuyor"]],
+  BashOutput: BACKGROUND,
+  TaskOutput: BACKGROUND,
+  Monitor: BACKGROUND,
+  KillShell: STOP,
+  TaskStop: STOP,
+  Artifact: [["Publishing a page you can open", "Açabileceğin bir sayfa yayımlıyor"]],
+  SendUserFile: [["Sending you a file", "Sana bir dosya gönderiyor"]],
+  ScheduleWakeup: TIMER,
+  CronCreate: TIMER,
+  EnterWorktree: [["Making a separate copy of the project to work in", "Çalışmak için projenin ayrı bir kopyasını açıyor"]]
+};
+const BROWSER = ["Using the browser", "Tarayıcıyı kullanıyor"];
+const SERVERS = [
+  [/brows|chrome|playwright/i, BROWSER],
+  [/computer/i, ["Using the mouse and keyboard on this computer", "Bu bilgisayarda fareyi ve klavyeyi kullanıyor"]],
+  [/github/i, ["Working on GitHub", "GitHub üzerinde çalışıyor"]],
+  [/context7/i, ["Reading a library’s up-to-date manual", "Bir kütüphanenin güncel kılavuzunu okuyor"]],
+  [/\brea\b/i, ["Taking an app apart to see how it works", "Bir uygulamanın içini açıp nasıl çalıştığına bakıyor"]],
+  [/simulator/i, ["Using the iPhone simulator", "iPhone simülatörünü kullanıyor"]],
+  [/terminal/i, ["Looking at your terminal", "Terminaline bakıyor"]],
+  [/ccd_(session|sidebar|window)/i, ["Working with your chats", "Sohbetlerinle çalışıyor"]],
+  [/ccd_|savvy|modz|skins|transceiver/i, ["Updating what the app shows you", "Uygulamanın sana gösterdiklerini güncelliyor"]]
+];
+const BROWSER_ACTS = [
+  [/navigate|open_url|preview_start/, ["Opening a page in the browser", "Tarayıcıda bir sayfa açıyor"]],
+  [/screenshot/, ["Taking a picture of the page", "Sayfanın görüntüsünü alıyor"]],
+  [/read_page|get_page|page_text|snapshot|find/, ["Reading the page in the browser", "Tarayıcıdaki sayfayı okuyor"]],
+  [/click|press|hover|drag/, ["Clicking on the page", "Sayfada bir yere tıklıyor"]],
+  [/type|fill|form_input|select/, ["Typing into the page", "Sayfaya yazı yazıyor"]],
+  [/console|network|javascript|evaluate/, ["Checking how the page runs", "Sayfanın nasıl çalıştığını denetliyor"]]
+];
+const AIMED = {
+  browserOpen: ["Opening {x} in the browser", "Tarayıcıda {x} sayfasını açıyor"],
+  browserAsk: ["Searching for “{x}” in the browser", "Tarayıcıda “{x}” arıyor"],
+  serviceOpen: ["Opening {x} through the connected “{s}” service", "Bağlı “{s}” servisiyle {x} adresini açıyor"],
+  serviceAsk: ["Searching for “{x}” through the connected “{s}” service", "Bağlı “{s}” servisiyle “{x}” arıyor"]
+};
+const OTHER = {
+  service: ["Using the connected “{x}” service", "Bağlı “{x}” servisini kullanıyor"],
+  tool: ["Using the “{x}” tool", "“{x}” aracını kullanıyor"],
+  command: ["Running a terminal command", "Bir terminal komutu çalıştırıyor"]
+};
+[
+  ...Object.values(TOOLS).map(([entry]) => entry),
+  ...SERVERS.map(([, entry]) => entry),
+  ...BROWSER_ACTS.map(([, entry]) => entry),
+  ...Object.values(AIMED),
+  ...Object.values(OTHER),
+  VERSION,
+  ...Object.values(COMMANDS),
+  ...Object.values(FAMILIES).flatMap((family) => [family.rest, ...Object.values(family.sub)]),
+  ...Object.entries(SHELL).filter(([name]) => name !== "then" && name !== "more").map(([, entry]) => entry)
+];
+
+const ACTIVITY_TTL_MS = 45000;
+const SWEEP_SLACK_MS = 500;
+const PROOF = {
+  push: (op) => Boolean(op.push),
+  merge: (op) => op.branch?.action === "merged",
+  rebase: (op) => op.branch?.action === "rebased",
+  "pr create": (op) => op.pr?.action === "created",
+  "pr merge": (op) => op.pr?.action === "merged",
+  "pr comment": (op) => op.pr?.action === "commented"
+};
+async function startGit(h, actions) {
+  const now = await h.now();
+  const ids = actions.map(() => ++mem.activityId);
+  const started = actions.map((a, i) => ({
+    id: ids[i] ?? 0,
+    kind: a.kind,
+    label: a.running,
+    state: "running",
+    detail: "",
+    at: now,
+    tone: a.tone,
+    nerd: a.icon.nerd,
+    plain: a.icon.plain
+  }));
+  await h.setActivities((cur) => [...cur.filter((a) => a.state === "running" || now - a.at < ACTIVITY_TTL_MS), ...started]);
+  return ids;
+}
+async function outcomes(h, p, run) {
+  const chain = chainOf(p.command);
+  const isCommit = p.actions.some((a) => a.verb === "commit");
+  const after = isCommit && !run.op?.commit && p.dir !== null ? await headOf(h, p.dir) : "";
+  return p.actions.map((a) => {
+    if (a.verb === "commit") {
+      const sha = run.op?.commit?.sha || (after && after !== p.head ? after : "");
+      return commitOutcome({ sha, place: p.place.name, isDirKnown: p.dir !== null, hasFailed: !run.ok && chain.and && chain.size === 1, text: run.text });
+    }
+    if (run.op && PROOF[a.verb]?.(run.op) || run.ok && chain.and)
+      return { state: "done", label: a.done, detail: "" };
+    if (!run.ok && chain.and && chain.size === 1)
+      return { state: "failed", label: gitWords().failed(plainShell(a.kind, lang())), detail: "" };
+    return { state: "done", label: gitWords().ran(plainShell(a.kind, lang())), detail: "" };
+  });
+}
+async function pendingOf(h, call) {
+  const t = await h.tree();
+  const dir = gitDirOf(call.command, { cwd: call.cwd, home: mem.home });
+  const isCommit = call.actions.some((a) => a.verb === "commit");
+  const head = isCommit && dir !== null ? await headOf(h, dir) : "";
+  const place = placeOf(dir, { top: t.top || t.root || call.cwd, isAgent: !call.cwd });
+  return { actions: call.actions, ids: await startGit(h, call.actions), command: call.command, dir, head, place };
+}
+async function finishGit(h, p, results) {
+  const now = await h.now();
+  await h.setActivities((cur) => cur.map((a) => {
+    const i = p.ids.indexOf(a.id);
+    const result = i < 0 ? undefined : results[i];
+    return result ? { ...a, ...result, at: now } : a;
+  }));
+  h.after(ACTIVITY_TTL_MS + SWEEP_SLACK_MS, () => void h.setActivities((cur) => cur.filter((a) => a.state === "running" || a.at > now)));
+}
+function failAll(p) {
+  return p.actions.map((a) => ({ state: "failed", label: gitWords().failed(plainShell(a.kind, lang())), detail: "" }));
+}
+function proven(p, results) {
+  return p && p.place.isHere ? p.actions.filter((_, i) => results[i]?.state !== "failed") : [];
+}
+function taskEnds(text) {
+  return [...text.matchAll(/<task-notification>([\s\S]*?)<\/task-notification>/g)].flatMap((m) => {
+    const id = /<task-id>([^<]*)<\/task-id>/.exec(m[1] ?? "")?.[1]?.trim();
+    const status = /<status>([^<]*)<\/status>/.exec(m[1] ?? "")?.[1]?.trim();
+    return id && status ? [[id, status]] : [];
+  });
+}
+
+const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+function mix(a, b, t) {
+  const from = channels(a);
+  const to = channels(b);
+  return `#${from.map((v, i) => Math.round(v + ((to[i] ?? v) - v) * t).toString(16).padStart(2, "0")).join("")}`;
+}
+const DARK_LO = "#8E8A80";
+const LIGHT_LO = "#77726A";
+const DARK = {
+  sheet: "#191917",
+  card: "#1F1F1C",
+  inset: "#171715",
+  line: "#2E2E2A",
+  lineStrong: "#45443F",
+  track: "#34332F",
+  hi: "#F0EEE8",
+  mid: "#C2BEB4",
+  lo: DARK_LO,
+  roles: {
+    read: { fg: "#7FB6E8", tint: "#1E2B37", line: "#2F4A63" },
+    edit: { fg: "#E58A5F", tint: "#38251D", line: "#6A3E2D" },
+    run: { fg: "#B19CF3", tint: "#29243D", line: "#4A3F75" },
+    ok: { fg: "#6FC593", tint: "#1B2F25", line: "#2F5A42" },
+    warn: { fg: "#E9B949", tint: "#332D19", line: "#66552A" },
+    danger: { fg: "#F2727F", tint: "#3B2023", line: "#74343C" },
+    plan: { fg: "#E07BC0", tint: "#351F2E", line: "#6B3A5C" },
+    note: { fg: mix("#B19CF3", DARK_LO, 0.4), tint: "#25222F", line: "#3B3650" },
+    neutral: { fg: DARK_LO, tint: "#2A2A27", line: "#3A3935" }
+  }
+};
+const LIGHT = {
+  sheet: "#F4F2EC",
+  card: "#FFFFFF",
+  inset: "#F6F4EF",
+  line: "#E4E0D6",
+  lineStrong: "#CFC9BC",
+  track: "#ECE8DF",
+  hi: "#1C1B19",
+  mid: "#4F4B44",
+  lo: LIGHT_LO,
+  roles: {
+    read: { fg: "#2464A0", tint: "#E7F0F9", line: "#B9D3EC" },
+    edit: { fg: "#A94A26", tint: "#FBEDE6", line: "#EFC6B4" },
+    run: { fg: "#6243C4", tint: "#F0ECFC", line: "#CFC3F3" },
+    ok: { fg: "#1F6E43", tint: "#E4F4EA", line: "#B5DEC4" },
+    warn: { fg: "#8A6000", tint: "#FBF2D9", line: "#EBD48F" },
+    danger: { fg: "#C0263A", tint: "#FCE8EA", line: "#F1B9C0" },
+    plan: { fg: "#A8337F", tint: "#FBE9F4", line: "#EDBFDC" },
+    note: { fg: mix("#6243C4", LIGHT_LO, 0.35), tint: "#F2EFFA", line: "#D9D2EE" },
+    neutral: { fg: LIGHT_LO, tint: "#EFECE5", line: "#DCD7CC" }
+  }
+};
+const paletteOf = (isLight) => isLight ? LIGHT : DARK;
+const TONE_ROLE = {
+  purple: "read",
+  blue: "read",
+  cyan: "read",
+  orange: "edit",
+  green: "ok",
+  teal: "ok",
+  iris: "run",
+  red: "danger"
+};
+const roleOfTone = (tone) => TONE_ROLE[tone ?? ""] ?? "edit";
+const SHIMMER_STEPS = [0, 0.3, 0.58, 0.85];
+const LIGHT_STEPS = [0, 0.22, 0.4, 0.55];
+const DIM_MIX = 0.55;
+function shimmerTones(p, isLight) {
+  const steps = isLight ? LIGHT_STEPS : SHIMMER_STEPS;
+  const out = {};
+  for (const [tone, role] of Object.entries(TONE_ROLE)) {
+    const fg = p.roles[role].fg;
+    const bright = steps.map((s) => mix(fg, "#FFFFFF", s));
+    out[tone] = { bright, dim: bright.map((c) => mix(c, p.lo, DIM_MIX)) };
+  }
+  return out;
+}
+function lightByName(value) {
+  const name = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (name.includes("light"))
+    return true;
+  return name.includes("dark") ? false : undefined;
+}
+
+const THEME_FILE = ".local/state/omarchy/current/theme/colors.toml";
+async function refreshLook(h) {
+  let theme;
+  try {
+    theme = (await h.config()).find((row) => row.key === "theme")?.value;
+  } catch {
+    theme = undefined;
+  }
+  const named = lightByName(theme);
+  const dark = named === undefined ? await systemDark(h) : undefined;
+  const look = named === undefined ? { isLight: dark === false, isAuto: true } : { isLight: named, isAuto: false };
+  const cur = await h.look();
+  if (cur?.isLight !== look.isLight || cur?.isAuto !== look.isAuto)
+    await h.setLook(look);
+}
+async function loadTheme(h) {
+  const path = `${await h.homeEnv() ?? ""}/${THEME_FILE}`;
+  try {
+    const stat = await h.stat(path);
+    if (stat.kind !== "file")
+      throw new Error("no theme file");
+    if (stat.mtimeMs === mem.themeMtime)
+      return;
+    await h.setTheme(parseTheme(String(await h.read(path))));
+    mem.themeMtime = stat.mtimeMs;
+  } catch {
+    if (mem.themeMtime === 0)
+      return;
+    await h.setTheme(DEFAULT_THEME);
+    mem.themeMtime = 0;
+  }
+}
+
+const RUNNING_MAX_MS = 600000;
+const LIVE_SPREAD_MS = 1500;
+const PIN_SHARE = 3;
+const MIN_REST = 3;
+const feelNow = () => ({ glyphs: mem.glyphSetting, noNerd: mem.noNerd, pointer: mem.pointer, followClaude: mem.followClaude, follow: mem.follow });
+function sceneFrom(p) {
+  const { t, now } = p;
+  const live = p.activities.filter((a) => now - a.at < (a.state === "running" ? RUNNING_MAX_MS : ACTIVITY_TTL_MS));
+  return {
+    t,
+    theme: p.theme ?? DEFAULT_THEME,
+    now,
+    latest: [...live].reverse().find((a) => a.state === "running") ?? live[live.length - 1],
+    bright: new Set(t.flashOn ? t.flash : []),
+    dimmed: new Set(t.flashOn ? t.flashDim : []),
+    turn: p.turn,
+    readTotal: p.readTotal,
+    look: p.look ?? { isLight: false, isAuto: true },
+    isCommitting: live.some((a) => a.kind === "git commit" && a.state === "running"),
+    feel: p.feel
+  };
+}
+async function sceneOf(h, isDesktop) {
+  const parts = { t: await h.tree(), now: await h.now(), activities: await h.activities(), readTotal: await h.readTotal() };
+  const stored = isDesktop ? await h.look() : undefined;
+  if (isDesktop && !stored)
+    refreshLook(h);
+  return sceneFrom({ ...parts, theme: await h.theme(), turn: await h.turn(), look: stored, feel: feelNow() });
+}
+function liveOf(s) {
+  const lit = s.turn.touches.filter((x) => s.bright.has(x.id));
+  const latest = [...lit].sort((a, b) => a.at - b.at).pop();
+  if (!latest || !s.turn.isRunning)
+    return new Set;
+  return new Set(lit.filter((x) => x.role === latest.role && latest.at - x.at <= LIVE_SPREAD_MS).map((x) => x.id));
+}
+function heroInput(s) {
+  return { turn: s.turn, live: liveOf(s), root: s.t.root, isCommitting: s.isCommitting, branch: s.t.branch?.head ?? "", diff: s.t.diff };
+}
+function rowCtx(s, width, unicode) {
+  const commits = new Set(s.turn.touches.filter((x) => x.role === "commit").map((x) => x.id));
+  const live = liveOf(s);
+  const w = words();
+  const pills = w.rowLive;
+  const pillOf = (id, role) => {
+    if (role === "ok")
+      return commits.has(id) ? w.rowCommitted : w.rowStaged;
+    return live.has(id) ? pills[role] ?? "" : "";
+  };
+  const { t } = s;
+  const costOf = (id) => rowCost(s.turn, id);
+  return { t, bright: s.bright, dimmed: s.dimmed, ignored: new Set(t.ignored), untracked: new Set(t.untrackedDirs), width, now: s.now, unicode, theme: s.theme, pal: paletteOf(s.look.isLight), pillOf, costOf };
+}
+function spanOf(s, rows, room) {
+  const { t } = s;
+  if (t.scroll !== null)
+    return { from: Math.max(0, Math.min(t.scroll, Math.max(0, rows.length - room))), pinned: [] };
+  const isFollowing = s.feel.followClaude && t.flashOn;
+  const isLit = (id) => s.bright.has(id) || s.dimmed.has(id);
+  const focus = isFollowing ? [...t.flash].reverse().find((id) => id !== BRANCH_ROW) ?? t.cursor : t.cursor;
+  const at = Math.max(0, rows.findIndex((r) => r.node.id === focus));
+  const lit = isFollowing ? rows.findIndex((r) => isLit(r.node.id)) : -1;
+  const cap = Math.max(1, Math.floor(room / PIN_SHARE));
+  const centered = lit >= 0 && at - lit < room - 2 ? Math.max(0, lit - 1) : at - Math.floor(room / 2);
+  let from = Math.max(0, Math.min(centered, rows.length - room));
+  let pinned = isFollowing ? rows.slice(0, from).filter((r) => isLit(r.node.id)).slice(-cap) : [];
+  if (pinned.length) {
+    const rest = Math.max(MIN_REST, room - pinned.length);
+    from = Math.max(0, Math.min(at - Math.floor(rest / 2), rows.length - rest));
+    pinned = rows.slice(0, from).filter((r) => isLit(r.node.id)).slice(-cap);
+  }
+  return { from, pinned };
+}
+function treeWindow(s, room, draw) {
+  const rows = visibleRows(s.t);
+  const { from, pinned } = spanOf(s, rows, room);
+  const max = Math.max(0, rows.length - room);
+  mem.view = { from, max };
+  const shown = rows.slice(from, from + room - pinned.length);
+  const { toSpec, colors } = draw;
+  const note = (text) => ({ id: "", left: [{ t: text, c: colors.note }], right: [] });
+  const specs = [...rows.length === 0 ? [note(words().emptyFolder)] : [], ...pinned.map(toSpec), ...pinned.length > 0 ? [note("  ⋮")] : [], ...shown.map(toSpec)];
+  const barSize = Math.max(1, Math.round(specs.length * shown.length / Math.max(1, rows.length)));
+  const bar = { pos: max ? Math.round(from / max * (specs.length - barSize)) : 0, size: barSize, thumb: colors.thumb, track: colors.track };
+  return { rows: [...pinned, ...shown], specs, ...rows.length > shown.length + pinned.length ? { bar } : {} };
+}
+
 const SIZE_TIMEOUT_MS = 15000;
 const SIZE_JOBS = 2;
 const SIZE_WALK_LIMIT = 50000;
@@ -1559,7 +3220,6 @@ function pumpSizes(h) {
     });
   }
 }
-const unsized = (t, rows) => rows.filter((r) => r.node.kind === "dir" && !(r.node.id in t.dirSizes)).map((r) => r.node.id);
 function wantSizes(h, dirs) {
   for (const dir of dirs)
     if (!sizing.has(dir) && !mem.sizeQueue.includes(dir))
@@ -1588,8 +3248,15 @@ const SYNC_MS = 2000;
 async function cwdOf(h) {
   return posix(await h.cwd());
 }
+async function saveFeel(h) {
+  const feel = feelNow();
+  if (JSON.stringify(await h.feel()) !== JSON.stringify(feel))
+    await h.setFeel(feel);
+}
 async function showPane(h, isAsked) {
-  if (isAsked) {
+  if (isAsked && await h.isHubDrawing())
+    await h.goHome(HUB_PANE);
+  else if (isAsked) {
     if ((await h.openPane(true)).isPlaced)
       await h.reportShown();
   } else if (!mem.noDock && await h.isPaneOpen())
@@ -1713,101 +3380,24 @@ async function home(h) {
   mem.follow = true;
   await reset(h, await cwdOf(h));
 }
-function actionsOf(h, t) {
+function toolWork(h, t) {
   return {
-    refresh: () => void refresh(h),
-    collapse: () => void patch(h, (cur) => ({ expanded: [], nodes: dropBelow(cur.nodes, cur.nodes.filter((x) => x.parent === cur.root && x.kind === "dir").map((x) => x.id)) })),
-    size: () => void patch(h, (cur) => ({ showSize: !cur.showSize })),
-    up: () => void up(h, t),
-    cwd: () => void home(h),
-    hidden: () => void patch(h, (cur) => ({ showHidden: !cur.showHidden })),
-    unselect: () => void patch(h, () => ({ selected: "" })),
-    more: () => void patch(h, (cur) => ({ showTools: !cur.showTools }))
+    refresh: () => refresh(h),
+    collapse: () => patch(h, (cur) => ({ expanded: [], nodes: dropBelow(cur.nodes, cur.nodes.filter((x) => x.parent === cur.root && x.kind === "dir").map((x) => x.id)) })),
+    size: () => patch(h, (cur) => ({ showSize: !cur.showSize })),
+    up: () => up(h, t),
+    cwd: () => home(h),
+    hidden: () => patch(h, (cur) => ({ showHidden: !cur.showHidden })),
+    unselect: () => patch(h, () => ({ selected: "" })),
+    more: () => patch(h, (cur) => ({ showTools: !cur.showTools }))
   };
 }
-
-const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-function mix(a, b, t) {
-  const from = channels(a);
-  const to = channels(b);
-  return `#${from.map((v, i) => Math.round(v + ((to[i] ?? v) - v) * t).toString(16).padStart(2, "0")).join("")}`;
+function actionsOf(h, t) {
+  const work = toolWork(h, t);
+  return Object.fromEntries(Object.entries(work).map(([key, run]) => [key, () => void run()]));
 }
-const DARK_LO = "#8E8A80";
-const LIGHT_LO = "#77726A";
-const DARK = {
-  sheet: "#191917",
-  card: "#1F1F1C",
-  inset: "#171715",
-  line: "#2E2E2A",
-  lineStrong: "#45443F",
-  track: "#34332F",
-  hi: "#F0EEE8",
-  mid: "#C2BEB4",
-  lo: DARK_LO,
-  roles: {
-    read: { fg: "#7FB6E8", tint: "#1E2B37", line: "#2F4A63" },
-    edit: { fg: "#E58A5F", tint: "#38251D", line: "#6A3E2D" },
-    run: { fg: "#B19CF3", tint: "#29243D", line: "#4A3F75" },
-    ok: { fg: "#6FC593", tint: "#1B2F25", line: "#2F5A42" },
-    warn: { fg: "#E9B949", tint: "#332D19", line: "#66552A" },
-    danger: { fg: "#F2727F", tint: "#3B2023", line: "#74343C" },
-    plan: { fg: "#E07BC0", tint: "#351F2E", line: "#6B3A5C" },
-    note: { fg: mix("#B19CF3", DARK_LO, 0.4), tint: "#25222F", line: "#3B3650" },
-    neutral: { fg: DARK_LO, tint: "#2A2A27", line: "#3A3935" }
-  }
-};
-const LIGHT = {
-  sheet: "#F4F2EC",
-  card: "#FFFFFF",
-  inset: "#F6F4EF",
-  line: "#E4E0D6",
-  lineStrong: "#CFC9BC",
-  track: "#ECE8DF",
-  hi: "#1C1B19",
-  mid: "#4F4B44",
-  lo: LIGHT_LO,
-  roles: {
-    read: { fg: "#2464A0", tint: "#E7F0F9", line: "#B9D3EC" },
-    edit: { fg: "#A94A26", tint: "#FBEDE6", line: "#EFC6B4" },
-    run: { fg: "#6243C4", tint: "#F0ECFC", line: "#CFC3F3" },
-    ok: { fg: "#1F6E43", tint: "#E4F4EA", line: "#B5DEC4" },
-    warn: { fg: "#8A6000", tint: "#FBF2D9", line: "#EBD48F" },
-    danger: { fg: "#C0263A", tint: "#FCE8EA", line: "#F1B9C0" },
-    plan: { fg: "#A8337F", tint: "#FBE9F4", line: "#EDBFDC" },
-    note: { fg: mix("#6243C4", LIGHT_LO, 0.35), tint: "#F2EFFA", line: "#D9D2EE" },
-    neutral: { fg: LIGHT_LO, tint: "#EFECE5", line: "#DCD7CC" }
-  }
-};
-const paletteOf = (isLight) => isLight ? LIGHT : DARK;
-const TONE_ROLE = {
-  purple: "read",
-  blue: "read",
-  cyan: "read",
-  orange: "edit",
-  green: "ok",
-  teal: "ok",
-  iris: "run",
-  red: "danger"
-};
-const roleOfTone = (tone) => TONE_ROLE[tone ?? ""] ?? "edit";
-const SHIMMER_STEPS = [0, 0.3, 0.58, 0.85];
-const LIGHT_STEPS = [0, 0.22, 0.4, 0.55];
-const DIM_MIX = 0.55;
-function shimmerTones(p, isLight) {
-  const steps = isLight ? LIGHT_STEPS : SHIMMER_STEPS;
-  const out = {};
-  for (const [tone, role] of Object.entries(TONE_ROLE)) {
-    const fg = p.roles[role].fg;
-    const bright = steps.map((s) => mix(fg, "#FFFFFF", s));
-    out[tone] = { bright, dim: bright.map((c) => mix(c, p.lo, DIM_MIX)) };
-  }
-  return out;
-}
-function lightByName(value) {
-  const name = typeof value === "string" ? value.trim().toLowerCase() : "";
-  if (name.includes("light"))
-    return true;
-  return name.includes("dark") ? false : undefined;
+function filesActs(h, t) {
+  return { tool: actionsOf(h, t), find: (v) => void search(h, v), jump: (v) => void jump(h, v), sizes: (dirs) => wantSizes(h, dirs) };
 }
 
 const FONT = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif`;
@@ -1878,7 +3468,7 @@ const LINE = 22;
 const TITLE_Y = 15;
 const LINES_TOP = TITLE_Y;
 const ICON_INDENT = 20;
-const ICON$1 = 14;
+const ICON = 14;
 const ICON_LIFT = 11.5;
 const DOT_R = 3;
 const MIN_SUB = 56;
@@ -1907,12 +3497,17 @@ function spans(parts, width, size) {
   }
   return out.join("");
 }
-function titleLine(hero, { x, y, width }) {
-  const { lead, name, tail } = hero.title;
-  const room = width - measure$1(lead + tail, TITLE, true);
-  const fitted = name ? fitMiddle(name, Math.max(TITLE * 3, room), { size: TITLE, isBold: true }) : "";
-  const full = fitEnd(`${lead}${fitted}${tail}`, width, { size: TITLE, isBold: true });
-  return `<text x="${x}" y="${y}" font-size="${TITLE}" font-weight="600" class="hi">${escape(full)}</text>`;
+function titleRows(hero, width) {
+  const font = { size: TITLE, isBold: true };
+  const rows = [];
+  for (const word of `${hero.title.lead}${hero.title.name}${hero.title.tail}`.split(" ").filter(Boolean)) {
+    const last = rows.at(-1);
+    if (last !== undefined && measure$1(`${last} ${word}`, TITLE, true) <= width)
+      rows[rows.length - 1] = `${last} ${word}`;
+    else
+      rows.push(measure$1(word, TITLE, true) <= width ? word : fitMiddle(word, width, font));
+  }
+  return rows;
 }
 function gitLine(git, y, w) {
   const said = words();
@@ -1923,14 +3518,11 @@ function gitLine(git, y, w) {
     { text: said.changes(git.changed), cls: "f-warn" }
   ] : [{ text: said.cleanNoChanges, cls: "mid" }];
   const statusW = status.reduce((s, p) => s + measure$1(p.text, ROW, p.isBold), 0);
-  const moves = `${git.ahead ? ` ↑${git.ahead}` : ""}${git.behind ? ` ↓${git.behind}` : ""}`;
-  const nameRoom = w - 2 * PAD - ICON_INDENT - statusW - measure$1(moves, ROW, true) - GAP;
+  const nameRoom = w - 2 * PAD - ICON_INDENT - statusW - GAP;
   const name = fitMiddle(git.branch, Math.max(40, nameRoom), { size: ROW, isBold: true });
-  const upRoom = nameRoom - measure$1(name, ROW, true) - 10;
-  const upstream = git.upstream && upRoom > 40 ? `<tspan dx="8" font-size="12" class="lo">${escape(fitMiddle(git.upstream, upRoom, { size: 12 }))}</tspan>` : "";
-  const branch = `<text x="${PAD + ICON_INDENT}" y="${y}" font-size="${ROW}"><tspan font-weight="560" class="hi">${escape(name)}</tspan>${git.ahead ? `<tspan font-weight="650" class="mid"> ↑${git.ahead}</tspan>` : ""}${git.behind ? `<tspan font-weight="650" class="f-warn"> ↓${git.behind}</tspan>` : ""}${upstream}</text>`;
+  const branch = `<text x="${PAD + ICON_INDENT}" y="${y}" font-size="${ROW}"><tspan font-weight="560" class="hi">${escape(name)}</tspan></text>`;
   const right = `<text x="${w - PAD}" y="${y}" text-anchor="end" font-size="${ROW}">${spans(status, statusW + 4, ROW)}</text>`;
-  return `${icon("branch", { x: PAD, y: y - ICON_LIFT, size: ICON$1 })}${branch}${right}`;
+  return `${icon("branch", { x: PAD, y: y - ICON_LIFT, size: ICON })}${branch}${right}`;
 }
 function costLine(cost, y, w) {
   const said = words();
@@ -1943,7 +3535,7 @@ function costLine(cost, y, w) {
   const isRightShown = right !== "" && leftW + rightW <= room;
   const head = `<text x="${PAD + ICON_INDENT}" y="${y}" font-size="${ROW}">${spans(left, room - (isRightShown ? rightW : 0), ROW)}</text>`;
   const tailText = isRightShown ? `<text x="${w - PAD}" y="${y}" text-anchor="end" font-size="12" class="lo">${escape(right)}</text>` : "";
-  return `${icon("eye", { x: PAD, y: y - ICON_LIFT, size: ICON$1 })}${head}${tailText}`;
+  return `${icon("eye", { x: PAD, y: y - ICON_LIFT, size: ICON })}${head}${tailText}`;
 }
 function legendLine(items, { y, w }) {
   let x = PAD + ICON_INDENT;
@@ -1956,20 +3548,22 @@ function legendLine(items, { y, w }) {
     return dot + label;
   }).join("");
 }
-const leadDot = (hero) => `<circle cx="${PAD + ICON$1 / 2}" cy="${TITLE_Y - 4.5}" r="${DOT_R}" class="${hero.isLive === true ? "f-edit breathe" : "lo"}"/>`;
+const leadDot = (hero) => `<circle cx="${PAD + ICON / 2}" cy="${TITLE_Y - 4.5}" r="${DOT_R}" class="${hero.isLive === true ? "f-edit breathe" : "lo"}"/>`;
 function nowLine$1(hero, w) {
   const x = PAD + ICON_INDENT;
   const width = w - x - PAD;
-  const head = titleLine(hero, { x, y: TITLE_Y, width });
-  const said = `${hero.title.lead}${hero.title.name}${hero.title.tail}`;
-  const used = measure$1(said, TITLE, true) + 8;
+  const rows = titleRows(hero, width);
+  const head = rows.map((row, i) => `<text x="${x}" y="${TITLE_Y + i * LINE}" font-size="${TITLE}" font-weight="600" class="hi">${escape(row)}</text>`).join("");
+  const lastY = TITLE_Y + (rows.length - 1) * LINE;
+  const used = measure$1(rows.at(-1) ?? "", TITLE, true) + 8;
   const room = width - used;
-  const sub = hero.sub.length && room >= MIN_SUB ? `<text x="${x + used}" y="${TITLE_Y}" font-size="${SUB}">${spans(hero.sub, room, SUB)}</text>` : "";
-  return head + sub;
+  const sub = hero.sub.length && room >= MIN_SUB ? `<text x="${x + used}" y="${lastY}" font-size="${SUB}">${spans(hero.sub, room, SUB)}</text>` : "";
+  return { svg: head + sub, lines: rows.length };
 }
 function heroCard(hero, { git, cost, legend }, { look, w }) {
   const rows = [];
-  let y = LINES_TOP;
+  const now = nowLine$1(hero, w);
+  let y = LINES_TOP + (now.lines - 1) * LINE;
   if (git)
     rows.push(gitLine(git, y += LINE, w));
   if (cost)
@@ -1980,7 +3574,7 @@ function heroCard(hero, { git, cost, legend }, { look, w }) {
   const [lead = "", tail = ""] = words().costTurn;
   const costAlt = cost?.turn ? ` · ${lead}${cost.turn}${tail}` : "";
   const alt = `${hero.label}: ${hero.title.lead}${hero.title.name}${hero.title.tail}. ${hero.sub.map((p) => p.text).join("")}${costAlt}`;
-  return { source: svgDoc({ width: w, height: h }, look, leadDot(hero) + nowLine$1(hero, w) + rows.join("")), width: w, height: h, alt };
+  return { source: svgDoc({ width: w, height: h }, look, leadDot(hero) + now.svg + rows.join("")), width: w, height: h, alt };
 }
 const ROW_H = 24;
 const HEAD_H = 22;
@@ -2035,7 +3629,8 @@ function sectionLine({ label, name }, { look, w }) {
 const relOrShort = (t, id) => id !== t.root && inside(t.root, id) ? id.slice(t.root.endsWith("/") ? t.root.length : t.root.length + 1) : shortPath(id);
 function activityChip(ui, a, look) {
   const { Box, Text } = ui;
-  const color = look.colorOf(a.state === "failed" ? "red" : a.tone);
+  const state = { failed: "red", running: "orange", done: a.tone };
+  const color = look.colorOf(state[a.state]);
   const hash = a.state === "done" && a.kind === "git commit" ? a.detail.split(" ")[0] ?? "" : "";
   return h(Box, {
     flexDirection: "row",
@@ -2065,29 +3660,8 @@ function footer(ui, s, chip) {
   }), chip);
 }
 
-const MARK = { exact: "", share: "≈", guess: "~" };
-const THOUSAND = 1000;
-const DECIMAL_BELOW = 100;
-const grouped = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, words().thousands);
-function short(n) {
-  if (n < THOUSAND)
-    return String(Math.round(n));
-  const k = n / THOUSAND;
-  return k < DECIMAL_BELOW ? `${k.toFixed(1).replace(".", words().decimal)}k` : `${Math.round(k)}k`;
-}
-const costText = (c, isShort = false) => `${MARK[c.kind]}${isShort ? short(c.tokens) : grouped(c.tokens)}`;
-function turnCost(turn) {
-  const all = Object.values(turn.costs ?? {});
-  return all.length ? sumOf(all) : null;
-}
-function rowCost(turn, id) {
-  const c = turn.costs?.[id];
-  return c ? `${costText(c, true)} ${words().tokUnit}` : "";
-}
-
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
 const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
-const HAS_DONE = /\bdata-m-done\b/;
 const WIDTH = /\swidth="([\d.]+)"/;
 const CLASS = /\sclass="([^"]*)"/;
 const STYLE = /\sstyle="([^"]*)"/;
@@ -2115,9 +3689,9 @@ function slideFills(before, now) {
   });
 }
 function drawDone(before, now) {
-  if (HAS_DONE.test(before))
-    return now;
-  return now.replace(DONE, (tag) => withClass(tag, "m-draw", ' pathLength="1"'));
+  const had = (before.match(DONE) ?? []).length;
+  let index = 0;
+  return now.replace(DONE, (tag) => index++ < had ? tag : withClass(tag, "m-draw", ' pathLength="1"'));
 }
 function markChanges(before, now) {
   return drawDone(before, slideFills(before, now));
@@ -2125,24 +3699,34 @@ function markChanges(before, now) {
 
 const STAGGER_MS = 45;
 const EASE = "cubic-bezier(.2,.8,.2,1)";
-const SHEEN = "#A39E93";
+const INK = (cls) => `.${cls}{fill:#fff}@media (prefers-color-scheme: light){.${cls}{fill:#000}}`;
 const RULES = {
-  "m-in": `.m-in{animation:m-in .42s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(8px)}}`,
+  "m-in": `.m-in{animation:m-in .2s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(4px)}}`,
   "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
   "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
   "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
-  "m-flash": ".m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.9}to{opacity:0}}",
+  "m-pop": `.m-pop{transform-box:fill-box;transform-origin:center;animation:m-pop .32s ${EASE}}@keyframes m-pop{40%{transform:scale(1.14)}}`,
+  "m-flash": `${INK("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
   "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
   "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
   "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
   "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s ease-out infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
-  "m-wash": `.m-wash{fill:#8E8A80;opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.12}`,
-  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .2s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
+  "m-scan": `.m-scan{animation:m-scan 1.6s ${EASE} infinite}@keyframes m-scan{0%{opacity:0}20%,70%{opacity:1}to{opacity:0;transform:translateY(var(--m-scan,8px))}}`,
+  "m-write": `.m-write{stroke-dasharray:1;animation:m-write 1.4s ${EASE} infinite}@keyframes m-write{from{stroke-dashoffset:1}60%,to{stroke-dashoffset:0}}`,
+  "m-caret": ".m-caret{animation:m-caret 1s steps(1) infinite}@keyframes m-caret{50%{opacity:0}}",
+  "m-sweep": ".m-sweep{transform-box:fill-box;transform-origin:center;animation:m-sweep 1.6s ease-in-out infinite}@keyframes m-sweep{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}",
+  "m-ticks": `.m-ticks>*{animation:m-ticks 1.8s ${EASE} infinite}.m-ticks>:nth-child(2){animation-delay:.3s}.m-ticks>:nth-child(3){animation-delay:.6s}@keyframes m-ticks{0%,8%{opacity:0;transform:translateY(2px)}24%,84%{opacity:1;transform:none}to{opacity:0}}`,
+  "m-wash": `${INK("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
+  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .12s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
 };
 const REDUCED = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+function motionRules(body) {
+  const isNew = (name) => !body.includes(`@keyframes ${name}{`) && !body.includes(`.${name}{`);
+  return Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body) && isNew(name)).map((name) => RULES[name]).join("");
+}
 function motionCss(body) {
-  const used = Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body));
-  return used.length === 0 ? "" : `${used.map((name) => RULES[name]).join("")}${REDUCED}`;
+  const rules = motionRules(body);
+  return rules === "" ? "" : `${rules}${REDUCED}`;
 }
 Object.values(RULES).join("");
 const isEntering = (cue) => cue.phase === "enter";
@@ -2151,7 +3735,7 @@ function entering(body, cue, kind = "in") {
     return body;
   return `<g class="m-${kind}" style="animation-delay:${cue.order * STAGGER_MS}ms">${body}</g>`;
 }
-const FLASH = `<rect x="0" y="0" width="100%" height="100%" rx="10" fill="${SHEEN}" fill-opacity=".22" class="m-flash"/>`;
+const FLASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-flash"/>';
 const WASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-wash"/>';
 
 function stableDrawings() {
@@ -2335,283 +3919,6 @@ function touchedRows(input) {
   });
 }
 
-const EN_VERBS = {
-  commit: { running: "saving a new version", done: "new version saved" },
-  push: { running: "sending to the shared copy", done: "sent to the shared copy" },
-  pull: { running: "bringing in from the shared copy", done: "brought in from the shared copy" },
-  fetch: { running: "checking the shared copy", done: "checked the shared copy" },
-  checkout: { running: "switching version", done: "switched version" },
-  switch: { running: "switching line of work", done: "switched line of work" },
-  branch: { running: "starting a line of work", done: "line of work started" },
-  merge: { running: "joining lines of work", done: "lines of work joined" },
-  rebase: { running: "moving onto the newest code", done: "moved onto the newest code" },
-  "cherry-pick": { running: "copying a saved version", done: "saved version copied" },
-  stash: { running: "setting changes aside", done: "changes set aside" },
-  reset: { running: "going back to a saved version", done: "back at a saved version" },
-  restore: { running: "restoring", done: "restored" },
-  revert: { running: "undoing a saved version", done: "saved version undone" },
-  add: { running: "picking changes to save", done: "picked to save" },
-  rm: { running: "removing", done: "removed" },
-  mv: { running: "moving", done: "moved" },
-  tag: { running: "labelling a version", done: "version labelled" },
-  init: { running: "starting version history", done: "version history started" },
-  clone: { running: "downloading a copy", done: "copy downloaded" },
-  "pr create": { running: "opening a change request", done: "change request opened" },
-  "pr merge": { running: "accepting a change request", done: "change request accepted" },
-  "pr checkout": { running: "getting a change request", done: "change request here" },
-  "pr comment": { running: "commenting on a change request", done: "commented on a change request" },
-  "pr review": { running: "reviewing a change request", done: "change request reviewed" },
-  "repo clone": { running: "downloading a copy", done: "copy downloaded" },
-  "release create": { running: "publishing a release", done: "release published" },
-  "issue create": { running: "opening an issue", done: "issue opened" }
-};
-const TR_VERBS = {
-  commit: { running: "yeni sürüm kaydediliyor", done: "yeni sürüm kaydedildi" },
-  push: { running: "ortak kopyaya gönderiliyor", done: "ortak kopyaya gönderildi" },
-  pull: { running: "ortak kopyadan alınıyor", done: "ortak kopyadan alındı" },
-  fetch: { running: "ortak kopyaya bakılıyor", done: "ortak kopyaya bakıldı" },
-  checkout: { running: "sürüm değiştiriliyor", done: "sürüm değiştirildi" },
-  switch: { running: "çalışma dalı değiştiriliyor", done: "çalışma dalı değiştirildi" },
-  branch: { running: "çalışma dalı açılıyor", done: "çalışma dalı açıldı" },
-  merge: { running: "çalışma dalları birleştiriliyor", done: "çalışma dalları birleşti" },
-  rebase: { running: "en güncel kodun üstüne taşınıyor", done: "en güncel kodun üstüne taşındı" },
-  "cherry-pick": { running: "bir kayıt kopyalanıyor", done: "kayıt kopyalandı" },
-  stash: { running: "değişiklikler kenara konuyor", done: "değişiklikler kenara kondu" },
-  reset: { running: "bir kayda dönülüyor", done: "kayda dönüldü" },
-  restore: { running: "geri yükleniyor", done: "geri yüklendi" },
-  revert: { running: "bir kayıt geri alınıyor", done: "kayıt geri alındı" },
-  add: { running: "kaydedilecekler seçiliyor", done: "kayda seçildi" },
-  rm: { running: "siliniyor", done: "silindi" },
-  mv: { running: "taşınıyor", done: "taşındı" },
-  tag: { running: "sürüm etiketleniyor", done: "sürüm etiketlendi" },
-  init: { running: "sürüm geçmişi başlatılıyor", done: "sürüm geçmişi başladı" },
-  clone: { running: "kopya indiriliyor", done: "kopya indirildi" },
-  "pr create": { running: "değişiklik isteği açılıyor", done: "değişiklik isteği açıldı" },
-  "pr merge": { running: "değişiklik isteği kabul ediliyor", done: "değişiklik isteği kabul edildi" },
-  "pr checkout": { running: "değişiklik isteği alınıyor", done: "değişiklik isteği alındı" },
-  "pr comment": { running: "değişiklik isteğine yorum yazılıyor", done: "değişiklik isteğine yorum yazıldı" },
-  "pr review": { running: "değişiklik isteği inceleniyor", done: "değişiklik isteği incelendi" },
-  "repo clone": { running: "kopya indiriliyor", done: "kopya indirildi" },
-  "release create": { running: "sürüm yayımlanıyor", done: "sürüm yayımlandı" },
-  "issue create": { running: "sorun kaydı açılıyor", done: "sorun kaydı açıldı" }
-};
-const EN = {
-  reasons: {
-    nothing: "no changes to save",
-    identity: "git does not know your name and email yet",
-    notRepo: "no version history (git) here",
-    conflicts: "clashing changes not settled yet",
-    sign: "could not sign the version",
-    emptyMessage: "the version has no description",
-    locked: "git is busy with another job (index.lock)",
-    hook: "a project check stopped it (git hook)"
-  },
-  committed: "new version saved",
-  committedIn: (place) => `new version saved · ${place}`,
-  noCommit: (reason) => `not saved: ${reason}`,
-  noCommitMade: "no new version saved",
-  commitRan: "tried to save a new version",
-  failed: (doing) => `Did not work: ${doing}`,
-  ran: (doing) => `Ran: ${doing}`
-};
-const TR = {
-  reasons: {
-    nothing: "kaydedilecek değişiklik yok",
-    identity: "git adını ve e-postanı henüz bilmiyor",
-    notRepo: "burada sürüm geçmişi (git) yok",
-    conflicts: "çakışan değişiklikler henüz çözülmedi",
-    sign: "sürüm imzalanamadı",
-    emptyMessage: "kaydın açıklaması boş",
-    locked: "git başka bir işle meşgul (index.lock)",
-    hook: "bir proje denetimi durdurdu (git hook)"
-  },
-  committed: "yeni sürüm kaydedildi",
-  committedIn: (place) => `yeni sürüm kaydedildi · ${place}`,
-  noCommit: (reason) => `kaydedilmedi: ${reason}`,
-  noCommitMade: "yeni sürüm kaydedilmedi",
-  commitRan: "yeni sürüm kaydetmeyi denedi",
-  failed: (doing) => `Olmadı: ${doing}`,
-  ran: (doing) => `Çalıştı: ${doing}`
-};
-const gitWords = () => pick({ en: EN, tr: TR });
-const saidOf = (verb) => pick({ en: EN_VERBS, tr: TR_VERBS })[verb] ?? { running: verb, done: verb };
-
-const ICON = {
-  commit: { nerd: "", plain: "●" },
-  push: { nerd: "\uDB81\uDD52", plain: "↑" },
-  pull: { nerd: "\uDB81\uDD53", plain: "↓" },
-  branch: { nerd: "", plain: "⑂" },
-  merge: { nerd: "", plain: "⑃" },
-  pr: { nerd: "", plain: "⇄" },
-  github: { nerd: "", plain: "◎" },
-  stash: { nerd: "\uDB80\uDDBC", plain: "≡" },
-  undo: { nerd: "\uDB81\uDD4C", plain: "↶" },
-  tag: { nerd: "", plain: "⌖" },
-  git: { nerd: "", plain: "±" }
-};
-const TONES = {
-  orange: { bright: ["#f97316", "#fb923c", "#fdba74", "#ffedd5"], dim: ["#8a4316", "#a3562a", "#bd7444", "#d29267"], solid: "#f97316" },
-  green: { bright: ["#22c55e", "#4ade80", "#86efac", "#dcfce7"], dim: ["#14532d", "#166534", "#2f7a47", "#4f9a66"], solid: "#4ade80" },
-  teal: { bright: ["#14b8a6", "#2dd4bf", "#5eead4", "#ccfbf1"], dim: ["#0f5e57", "#16786f", "#2a9488", "#4fb3a8"], solid: "#2dd4bf" },
-  blue: { bright: ["#3b82f6", "#60a5fa", "#93c5fd", "#dbeafe"], dim: ["#1e3a8a", "#1d4ed8", "#3b6fd1", "#6b93dc"], solid: "#60a5fa" },
-  iris: { bright: ["#a855f7", "#c084fc", "#d8b4fe", "#f3e8ff"], dim: ["#581c87", "#6b21a8", "#8b47c4", "#a874d6"], solid: "#c084fc" },
-  purple: { bright: ["#a855f7", "#c084fc", "#d8b4fe", "#f3e8ff"], dim: ["#581c87", "#6b21a8", "#8b47c4", "#a874d6"], solid: "#c084fc" },
-  cyan: { bright: ["#06b6d4", "#22d3ee", "#67e8f9", "#cffafe"], dim: ["#155e75", "#0e7490", "#2b8ea3", "#5aa9b8"], solid: "#22d3ee" },
-  red: { bright: ["#ef4444", "#f87171", "#fca5a5", "#fee2e2"], dim: ["#7f1d1d", "#991b1b", "#b54040", "#c96a6a"], solid: "#f87171" }
-};
-const GIT_VERBS = {
-  commit: { verb: "commit", tone: "green", icon: ICON.commit },
-  push: { verb: "push", tone: "teal", icon: ICON.push },
-  pull: { verb: "pull", tone: "blue", icon: ICON.pull },
-  fetch: { verb: "fetch", tone: "blue", icon: ICON.pull },
-  checkout: { verb: "checkout", tone: "blue", icon: ICON.branch },
-  switch: { verb: "switch", tone: "blue", icon: ICON.branch },
-  branch: { verb: "branch", tone: "blue", icon: ICON.branch },
-  merge: { verb: "merge", tone: "iris", icon: ICON.merge },
-  rebase: { verb: "rebase", tone: "iris", icon: ICON.merge },
-  "cherry-pick": { verb: "cherry-pick", tone: "iris", icon: ICON.merge },
-  stash: { verb: "stash", tone: "orange", icon: ICON.stash },
-  reset: { verb: "reset", tone: "red", icon: ICON.undo },
-  restore: { verb: "restore", tone: "red", icon: ICON.undo },
-  revert: { verb: "revert", tone: "red", icon: ICON.undo },
-  add: { verb: "add", tone: "green", icon: ICON.git },
-  rm: { verb: "rm", tone: "red", icon: ICON.git },
-  mv: { verb: "mv", tone: "orange", icon: ICON.git },
-  tag: { verb: "tag", tone: "iris", icon: ICON.tag },
-  init: { verb: "init", tone: "green", icon: ICON.git, init: true },
-  clone: { verb: "clone", tone: "blue", icon: ICON.pull, init: true }
-};
-const GH_VERBS = {
-  "pr create": { verb: "pr create", tone: "iris", icon: ICON.pr },
-  "pr merge": { verb: "pr merge", tone: "iris", icon: ICON.merge },
-  "pr checkout": { verb: "pr checkout", tone: "blue", icon: ICON.pr },
-  "pr comment": { verb: "pr comment", tone: "iris", icon: ICON.pr },
-  "pr review": { verb: "pr review", tone: "iris", icon: ICON.pr },
-  "repo clone": { verb: "repo clone", tone: "blue", icon: ICON.github, init: true },
-  "release create": { verb: "release create", tone: "iris", icon: ICON.tag },
-  "issue create": { verb: "issue create", tone: "iris", icon: ICON.github }
-};
-const READ_ONLY_GIT = new Set(["status", "log", "diff", "show", "blame", "rev-parse", "ls-files", "grep", "describe", "config", "remote", "reflog", "shortlog", "help", "version", "check-ignore"]);
-function gitVerb(tokens) {
-  let i = 1;
-  while (i < tokens.length && (tokens[i] ?? "").startsWith("-")) {
-    if (tokens[i] === "-C" || tokens[i] === "-c")
-      i++;
-    i++;
-  }
-  return i;
-}
-function gitReadOnly(verb, rest) {
-  if (!verb || READ_ONLY_GIT.has(verb))
-    return true;
-  if (verb === "stash")
-    return ["list", "show"].includes(rest[0] ?? "");
-  if (verb === "branch")
-    return rest.every((t) => t.startsWith("-"));
-  if (verb === "tag")
-    return rest.length === 0 || rest.some((t) => /^(-l|--list|-n\d*|--contains|--points-at|--merged|--no-merged|-v|--verify)$/.test(t));
-  return false;
-}
-function chainOf(command) {
-  const seps = [];
-  const size = segments(command, seps).length;
-  return { size, and: seps.every((s) => s === "&&") };
-}
-function gitActions(command) {
-  const out = [];
-  for (const raw of segments(command)) {
-    const tokens = stripGlobals(raw);
-    const head = tokens[0]?.split("/").pop();
-    if (head === "git") {
-      const i = gitVerb(tokens);
-      const verb = tokens[i] ?? "";
-      const rest = tokens.slice(i + 1);
-      if (gitReadOnly(verb, rest))
-        continue;
-      const spec = verb === "checkout" && rest.includes("--") ? GIT_VERBS.restore : GIT_VERBS[verb];
-      if (spec)
-        out.push({ kind: `git ${verb}`, ...spec, ...saidOf(spec.verb) });
-    } else if (head === "gh") {
-      const pair = `${tokens[1] ?? ""} ${tokens[2] ?? ""}`;
-      const spec = GH_VERBS[pair];
-      if (spec)
-        out.push({ kind: `gh ${pair}`, ...spec, ...saidOf(spec.verb) });
-    }
-  }
-  return out;
-}
-const BRANCH_ICON = ICON.branch;
-const READERS = new Set(["rg", "grep", "egrep", "fgrep", "find", "fd", "fdfind", "cat", "head", "tail", "bat", "less", "more", "ls", "eza", "tree", "wc", "sed", "awk", "jq"]);
-const PATTERN_FIRST = new Set(["rg", "grep", "egrep", "fgrep", "sed", "awk", "jq"]);
-const OUTPUT_PATHS = new Set(["rg", "grep", "egrep", "fgrep", "find", "fd", "fdfind"]);
-const WRITE_FLAGS = /^-(delete|exec|execdir|ok|okdir|fprint\w*|fls|x|X|-exec|-exec-batch)$/;
-function readOnly(command) {
-  const bare = ` ${command}`.replace(/\d*>&\d/g, " ").replace(/(\d*|&)>>?\s*\/dev\/null/g, " ");
-  if (/[^>]>[^>&]|>>/.test(bare))
-    return false;
-  return segments(command).every((raw) => {
-    const tokens = stripGlobals(raw);
-    const head = tokens[0]?.split("/").pop() ?? "";
-    if (head === "cd" || head === "echo" || head === "printf" || head === "true" || head === "pwd")
-      return true;
-    if (head === "git") {
-      const i = gitVerb(tokens);
-      return gitReadOnly(tokens[i] ?? "", tokens.slice(i + 1));
-    }
-    if (head === "sed")
-      return !tokens.some((t) => /^-i/.test(t));
-    if (head === "find" || head === "fd" || head === "fdfind")
-      return !tokens.some((t) => WRITE_FLAGS.test(t));
-    return READERS.has(head);
-  });
-}
-function readTargets(command, at) {
-  const { stdout, home = "" } = at;
-  let cwd = at.cwd;
-  const out = new Set;
-  let listsPaths = false;
-  for (const raw of segments(command)) {
-    const tokens = stripGlobals(raw).map((t) => posix(t.replace(/^["']|["']$/g, "")));
-    const head = tokens[0]?.split("/").pop() ?? "";
-    if (head === "cd" && tokens[1]) {
-      cwd = resolve(cwd, tokens[1], home);
-      continue;
-    }
-    if (!READERS.has(head))
-      continue;
-    if (head === "sed" && tokens.some((t) => /^-i/.test(t)))
-      continue;
-    if (OUTPUT_PATHS.has(head))
-      listsPaths = true;
-    const args = tokens.slice(1);
-    let skipPattern = PATTERN_FIRST.has(head) && !args.some((t) => t === "-e" || t === "-f" || t === "--files");
-    for (let i = 0;i < args.length; i++) {
-      const a = args[i] ?? "";
-      if (a.startsWith("-")) {
-        if (/^-(e|f|g|t|T|m|A|B|C|-glob|-type|-max-count|name|iname|maxdepth|mindepth)$/.test(a))
-          i++;
-        continue;
-      }
-      if (skipPattern) {
-        skipPattern = false;
-        continue;
-      }
-      if (/[*?<>|]/.test(a))
-        continue;
-      out.add(resolve(cwd, a, home));
-    }
-  }
-  if (listsPaths) {
-    for (const line of stdout.split(`
-`).slice(0, 400)) {
-      const path = posix(line).match(drivesOn() ? /^((?:[A-Za-z]:)?[^:\0]+?)(?::\d+[:-]|$|:)/ : /^([^:\0]+?)(?::\d+[:-]|$|:)/)?.[1]?.trim();
-      if (path && !path.includes(" "))
-        out.add(resolve(cwd, path, home));
-    }
-  }
-  return [...out].slice(0, 60);
-}
-
 const ADD_COLOR$1 = "#98c379";
 const DEL_COLOR$1 = "#e06c75";
 const PX_PER_COL = 9;
@@ -2791,764 +4098,13 @@ function desktopRow(ctx, r) {
   return { id: n.id, left: clean([...desktopPrefix(ctx, r, role), label]), right: clean(right), ...role ? { bg: ctx.pal.roles[role].tint } : {} };
 }
 
-const SHA_SHOWN = 7;
-const ASSIGN = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s;
-const UNSURE = /[$`*?]|^~[^/]|^-$/;
-const SUBSHELL_HEADS = new Set(["pushd", "popd", "source", ".", "eval", "sh", "bash", "zsh"]);
-const REASONS = [
-  [/nothing to commit|nothing added to commit|no changes added to commit/i, "nothing"],
-  [/please tell me who you are|author identity unknown|empty ident name/i, "identity"],
-  [/not a git repository/i, "notRepo"],
-  [/unmerged files|fix conflicts|not concluded your merge/i, "conflicts"],
-  [/gpg failed|failed to sign/i, "sign"],
-  [/empty commit message/i, "emptyMessage"],
-  [/index\.lock/i, "locked"],
-  [/hook (failed|exited|declined)|pre-commit|commit-msg/i, "hook"]
-];
-function commitReason(text) {
-  const reason = REASONS.find(([pattern]) => pattern.test(text))?.[1];
-  return reason === undefined ? "" : gitWords().reasons[reason];
-}
-function expand(token, vars) {
-  return token.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)/g, (whole, braced, bare) => vars[braced ?? bare] ?? whole);
-}
-function step(dir, to, home) {
-  if (!to || UNSURE.test(to))
-    return null;
-  const isRooted = isAbsolute(to) || to === "~" || to.startsWith("~/");
-  if (!dir && !isRooted)
-    return null;
-  return resolve(dir || "/", to, home);
-}
-function gitDirOf(command, at) {
-  const vars = at.home ? { HOME: at.home } : {};
-  let dir = at.cwd;
-  let first;
-  for (const raw of segments(command)) {
-    const tokens = raw.map((t) => expand(t, vars));
-    const assigns = tokens.map((t) => ASSIGN.exec(t));
-    if (assigns.every(Boolean)) {
-      for (const m of assigns)
-        if (m)
-          vars[m[1] ?? ""] = m[2] ?? "";
-      continue;
-    }
-    const words = stripGlobals(tokens);
-    const head = words[0]?.split("/").pop() ?? "";
-    if (SUBSHELL_HEADS.has(head) || head.startsWith("("))
-      return null;
-    if (head === "cd")
-      dir = dir === null ? null : step(dir, words[1], at.home);
-    if (head !== "git")
-      continue;
-    const run = gitCall(words, dir, at.home);
-    if (run.verb === "commit")
-      return run.dir;
-    if (first === undefined)
-      first = run.dir;
-  }
-  return first ?? null;
-}
-function gitCall(words, dir, home) {
-  let at = dir;
-  let i = 1;
-  while (i < words.length && (words[i] ?? "").startsWith("-")) {
-    if (words[i] === "-C")
-      at = at === null ? null : step(at, words[i + 1], home);
-    if (words[i] === "-C" || words[i] === "-c")
-      i++;
-    i++;
-  }
-  return { verb: words[i] ?? "", dir: at === "" ? null : at };
-}
-function placeOf(dir, home) {
-  if (dir === null)
-    return { isHere: !home.isAgent, name: "" };
-  if (home.top && inside(home.top, dir))
-    return { isHere: true, name: "" };
-  return { isHere: false, name: dir.slice(dir.lastIndexOf("/") + 1) || dir };
-}
-function commitOutcome(f) {
-  const w = gitWords();
-  if (f.sha)
-    return { state: "done", label: f.place ? w.committedIn(f.place) : w.committed, detail: f.sha.slice(0, SHA_SHOWN) };
-  const reason = commitReason(f.text);
-  if (reason)
-    return { state: "failed", label: w.noCommit(reason), detail: "" };
-  if (f.isDirKnown || f.hasFailed)
-    return { state: "failed", label: w.noCommitMade, detail: "" };
-  return { state: "done", label: w.commitRan, detail: "" };
-}
-
-const textOf = (entry, lang) => entry[lang === "tr" ? 1 : 0];
-function fill(template, x = "") {
-  const named = x.trim();
-  return template.replace(/\[([^\]]*)\]/g, (_, part) => named ? part : "").replace(/\{x\}/g, named);
-}
-const READ = ["Reading a file[: {x}]", "Bir dosyayı okuyor[: {x}]", "file"];
-const SEARCH = ["Searching inside files[ for “{x}”]", "Dosyaların içinde[ “{x}”] arıyor", "arg"];
-const TESTS = ["Running the tests", "Testleri çalıştırıyor"];
-const BUILD = ["Building the project", "Projeyi derliyor (çalışır hale getiriyor)"];
-const INSTALL = ["Installing the packages the project needs", "Projenin ihtiyaç duyduğu paketleri kuruyor"];
-const LINT = ["Checking the code against the style rules", "Kodun yazım kurallarına uyduğunu denetliyor"];
-const TYPES = ["Checking the code for type errors", "Kodda tip hatası var mı diye denetliyor"];
-const FORMAT = ["Tidying the code’s layout", "Kodun biçimini düzeltiyor"];
-const SCRIPT = ["Running a script[: {x}]", "Bir betik (küçük program) çalıştırıyor[: {x}]", "first"];
-const SHAPE = ["Tidying a command’s output", "Bir komutun çıktısını düzenliyor"];
-const PROCESSES = ["Looking at the running programs", "Çalışan programlara bakıyor"];
-const DATABASE = ["Querying the database", "Veritabanını sorguluyor"];
-const ARCHIVE = ["Working with an archive file", "Arşiv (sıkıştırılmış) dosyasıyla çalışıyor"];
-const SERVICE = ["Working with the {x} service", "{x} servisiyle çalışıyor"];
-const COMMANDS = {
-  cat: READ,
-  head: READ,
-  tail: READ,
-  less: READ,
-  more: READ,
-  bat: READ,
-  grep: SEARCH,
-  rg: SEARCH,
-  ag: SEARCH,
-  ack: SEARCH,
-  ls: ["Listing the files in a folder", "Bir klasördeki dosyaları listeliyor"],
-  tree: ["Listing the files in a folder", "Bir klasördeki dosyaları listeliyor"],
-  find: ["Looking for files", "Dosya arıyor"],
-  fd: ["Looking for files", "Dosya arıyor"],
-  wc: ["Counting lines", "Satırları sayıyor"],
-  diff: ["Comparing two files", "İki dosyayı karşılaştırıyor"],
-  sed: ["Reading part of a file[: {x}]", "Bir dosyanın bir bölümünü okuyor[: {x}]", "file"],
-  awk: SHAPE,
-  sort: SHAPE,
-  uniq: SHAPE,
-  cut: SHAPE,
-  tr: SHAPE,
-  xargs: SHAPE,
-  tee: SHAPE,
-  column: SHAPE,
-  jq: ["Reading JSON data", "JSON verisini okuyor"],
-  cd: ["Moving to another folder", "Başka bir klasöre geçiyor"],
-  pwd: ["Checking which folder it is in", "Hangi klasörde olduğuna bakıyor"],
-  mkdir: ["Making a new folder[: {x}]", "Yeni bir klasör oluşturuyor[: {x}]", "file"],
-  touch: ["Making an empty file[: {x}]", "Boş bir dosya oluşturuyor[: {x}]", "file"],
-  cp: ["Copying files", "Dosya kopyalıyor"],
-  mv: ["Moving or renaming files", "Dosya taşıyor ya da adını değiştiriyor"],
-  rm: ["Deleting a file[: {x}]", "Dosya siliyor[: {x}]", "file"],
-  rmdir: ["Deleting an empty folder", "Boş bir klasörü siliyor"],
-  ln: ["Making a shortcut to a file", "Bir dosyaya kısayol oluşturuyor"],
-  chmod: ["Changing who may use a file", "Bir dosyanın izinlerini değiştiriyor"],
-  chown: ["Changing who owns a file", "Bir dosyanın sahibini değiştiriyor"],
-  echo: ["Printing a line of text[: “{x}”]", "Ekrana bir yazı yazdırıyor[: “{x}”]", "arg"],
-  printf: ["Printing a line of text[: “{x}”]", "Ekrana bir yazı yazdırıyor[: “{x}”]", "arg"],
-  curl: ["Fetching data from the internet[: {x}]", "İnternetten veri alıyor[: {x}]", "host"],
-  wget: ["Downloading from the internet[: {x}]", "İnternetten indiriyor[: {x}]", "host"],
-  kill: ["Stopping a running program", "Çalışan bir programı durduruyor"],
-  pkill: ["Stopping a running program", "Çalışan bir programı durduruyor"],
-  killall: ["Stopping a running program", "Çalışan bir programı durduruyor"],
-  ps: PROCESSES,
-  top: PROCESSES,
-  lsof: PROCESSES,
-  pgrep: PROCESSES,
-  sleep: ["Waiting a moment", "Kısa bir süre bekliyor"],
-  open: ["Opening a file or an app", "Bir dosyayı ya da uygulamayı açıyor"],
-  which: ["Checking whether a tool is installed", "Bir aracın kurulu olup olmadığına bakıyor"],
-  type: ["Checking whether a tool is installed", "Bir aracın kurulu olup olmadığına bakıyor"],
-  env: ["Looking at the environment settings", "Ortam ayarlarına bakıyor"],
-  printenv: ["Looking at the environment settings", "Ortam ayarlarına bakıyor"],
-  date: ["Checking the date and time", "Tarihe ve saate bakıyor"],
-  tar: ARCHIVE,
-  zip: ARCHIVE,
-  unzip: ARCHIVE,
-  gzip: ARCHIVE,
-  gunzip: ARCHIVE,
-  ssh: ["Connecting to another computer", "Başka bir bilgisayara bağlanıyor"],
-  scp: ["Copying files to another computer", "Başka bir bilgisayara dosya kopyalıyor"],
-  rsync: ["Copying files, only what changed", "Dosyaları kopyalıyor (yalnızca değişenleri)"],
-  sqlite3: DATABASE,
-  psql: DATABASE,
-  mysql: DATABASE,
-  du: ["Checking how much disk space is used", "Ne kadar disk alanı kullanıldığına bakıyor"],
-  df: ["Checking how much disk space is free", "Ne kadar boş disk alanı olduğuna bakıyor"],
-  stat: ["Looking at a file’s details", "Bir dosyanın bilgilerine bakıyor"],
-  file: ["Looking at a file’s details", "Bir dosyanın bilgilerine bakıyor"],
-  shasum: ["Taking a file’s fingerprint", "Bir dosyanın parmak izini (özetini) alıyor"],
-  md5: ["Taking a file’s fingerprint", "Bir dosyanın parmak izini (özetini) alıyor"],
-  screencapture: ["Taking a screenshot", "Ekran görüntüsü alıyor"],
-  ffmpeg: ["Processing a video or sound file", "Bir video ya da ses dosyasını işliyor"],
-  osascript: ["Driving a Mac app with a script", "Bir Mac uygulamasını betikle yönetiyor"],
-  tsc: TYPES,
-  eslint: LINT,
-  biome: LINT,
-  ruff: LINT,
-  prettier: FORMAT,
-  jest: TESTS,
-  vitest: TESTS,
-  pytest: TESTS,
-  mocha: TESTS,
-  playwright: TESTS,
-  python: SCRIPT,
-  python3: SCRIPT,
-  node: SCRIPT,
-  deno: SCRIPT,
-  ruby: SCRIPT,
-  bash: SCRIPT,
-  sh: SCRIPT,
-  zsh: SCRIPT,
-  swift: SCRIPT,
-  pip: INSTALL,
-  pip3: INSTALL,
-  uv: INSTALL,
-  poetry: INSTALL,
-  pod: INSTALL,
-  gem: INSTALL,
-  brew: ["Installing or updating a tool on this Mac", "Bu Mac’e bir araç kuruyor ya da güncelliyor"],
-  make: BUILD,
-  xcodebuild: BUILD,
-  gradle: BUILD,
-  gradlew: BUILD,
-  kubectl: ["Working with the servers the app runs on", "Uygulamanın çalıştığı sunucularla çalışıyor"],
-  supabase: SERVICE,
-  vercel: SERVICE,
-  wrangler: SERVICE,
-  firebase: SERVICE,
-  netlify: SERVICE,
-  aws: SERVICE,
-  gcloud: SERVICE
-};
-const GIT = {
-  rest: ["Working with the project’s saved history (git)", "Projenin kayıtlı geçmişiyle (git) çalışıyor"],
-  sub: {
-    status: ["Checking which files have changed", "Hangi dosyaların değiştiğine bakıyor"],
-    diff: ["Looking over the changes made", "Yapılan değişiklikleri inceliyor"],
-    log: ["Looking at the earlier saved versions", "Daha önce kaydedilmiş sürümlere bakıyor"],
-    show: ["Looking at an earlier saved version", "Daha önce kaydedilmiş bir sürüme bakıyor"],
-    blame: ["Checking who last changed each line", "Her satırı en son kimin değiştirdiğine bakıyor"],
-    add: ["Picking the changes to save", "Kaydedilecek değişiklikleri seçiyor"],
-    commit: ["Saving the changes as a new version (commit)", "Değişiklikleri yeni bir sürüm olarak kaydediyor (commit)"],
-    push: ["Sending the saved versions to the shared copy (push)", "Kaydedilen sürümleri ortak kopyaya gönderiyor (push)"],
-    pull: ["Bringing in what is new in the shared copy", "Ortak kopyadaki yenilikleri alıyor"],
-    fetch: ["Checking what is new in the shared copy", "Ortak kopyada ne yeni diye bakıyor"],
-    checkout: ["Switching to another line of work (branch)", "Başka bir çalışma dalına (branch) geçiyor"],
-    switch: ["Switching to another line of work (branch)", "Başka bir çalışma dalına (branch) geçiyor"],
-    branch: ["Looking at the lines of work (branches)", "Çalışma dallarına (branch) bakıyor"],
-    merge: ["Joining two lines of work", "İki çalışma dalını birleştiriyor"],
-    rebase: ["Moving its saved versions onto the newest code", "Kendi kayıtlarını en güncel kodun üstüne taşıyor"],
-    "cherry-pick": ["Copying one saved change onto this branch", "Kaydedilmiş tek bir değişikliği bu dala kopyalıyor"],
-    stash: ["Setting unfinished changes aside", "Yarım kalan değişiklikleri kenara koyuyor"],
-    reset: ["Taking back the changes picked for saving", "Kayıt için seçilen değişiklikleri geri çekiyor"],
-    restore: ["Putting files back as they were (unsaved edits are lost)", "Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)"],
-    revert: ["Undoing an earlier saved version", "Daha önce kaydedilmiş bir sürümü geri alıyor"],
-    clean: ["Deleting files that were never saved", "Hiç kaydedilmemiş dosyaları siliyor"],
-    clone: ["Downloading a project", "Bir projeyi indiriyor"],
-    init: ["Starting to keep this folder’s history", "Bu klasörün geçmişini tutmaya başlıyor"],
-    worktree: ["Working with a separate copy of the project", "Projenin ayrı bir çalışma kopyasıyla çalışıyor"],
-    tag: ["Naming a saved version", "Kaydedilmiş bir sürüme ad veriyor"],
-    remote: ["Looking at where the shared copy lives", "Ortak kopyanın nerede durduğuna bakıyor"]
-  }
-};
-const GH = {
-  rest: ["Working with GitHub", "GitHub ile çalışıyor"],
-  sub: {
-    pr: ["Looking at the change requests (PRs) on GitHub", "GitHub’daki değişiklik isteklerine (PR) bakıyor"],
-    issue: ["Looking at the open notes (issues) on GitHub", "GitHub’daki açık kayıtlara (issue) bakıyor"],
-    run: ["Checking GitHub’s automatic checks", "GitHub’daki otomatik kontrollerin sonucuna bakıyor"],
-    workflow: ["Checking GitHub’s automatic checks", "GitHub’daki otomatik kontrollerin sonucuna bakıyor"],
-    api: ["Asking GitHub for information", "GitHub’dan bilgi alıyor"],
-    repo: ["Looking at a project on GitHub", "GitHub’daki bir projeye bakıyor"],
-    release: ["Working with a published version on GitHub", "GitHub’da yayımlanmış bir sürümle çalışıyor"]
-  }
-};
-const PACKAGE = {
-  rest: ["Running one of the project’s own jobs[: {x}]", "Projenin hazır işlerinden birini çalıştırıyor[: {x}]"],
-  sub: {
-    install: INSTALL,
-    i: INSTALL,
-    add: INSTALL,
-    ci: INSTALL,
-    update: INSTALL,
-    upgrade: INSTALL,
-    uninstall: ["Removing a package", "Bir paketi kaldırıyor"],
-    remove: ["Removing a package", "Bir paketi kaldırıyor"],
-    test: TESTS,
-    t: TESTS,
-    build: BUILD,
-    dev: ["Starting the app to try it out", "Uygulamayı denemek için başlatıyor"],
-    start: ["Starting the app", "Uygulamayı başlatıyor"],
-    serve: ["Starting the app", "Uygulamayı başlatıyor"],
-    lint: LINT,
-    typecheck: TYPES,
-    "type-check": TYPES,
-    check: LINT,
-    format: FORMAT,
-    publish: ["Publishing the package for everyone", "Paketi herkesin kullanımına yayımlıyor"]
-  }
-};
-const DOCKER = {
-  rest: ["Working with a container (a boxed-up app)", "Bir kapsayıcıyla (kutulanmış uygulama) çalışıyor"],
-  sub: {
-    build: ["Packing the app into a container", "Uygulamayı bir kapsayıcıya paketliyor"],
-    run: ["Starting a container (a boxed-up app)", "Bir kapsayıcıyı (kutulanmış uygulama) başlatıyor"],
-    ps: ["Looking at the running containers", "Çalışan kapsayıcılara bakıyor"],
-    logs: ["Reading a container’s log", "Bir kapsayıcının kayıtlarını okuyor"],
-    compose: ["Starting or stopping the app’s containers", "Uygulamanın kapsayıcılarını başlatıyor ya da durduruyor"]
-  }
-};
-const CLAUDE = {
-  rest: ["Running a Claude Code command", "Bir Claude Code komutu çalıştırıyor"],
-  sub: {
-    test: ["Running the mod’s tests", "Modun testlerini çalıştırıyor"],
-    validate: ["Checking that the mod follows the rules", "Modun kurallara uyduğunu denetliyor"],
-    install: ["Installing a mod", "Bir mod kuruyor"],
-    marketplace: ["Looking at where mods are installed from", "Modların kurulduğu kaynağa bakıyor"]
-  }
-};
-const FLUTTER = {
-  rest: ["Running a Flutter command", "Bir Flutter komutu çalıştırıyor"],
-  sub: {
-    run: ["Starting the app on a phone or simulator", "Uygulamayı telefonda ya da simülatörde başlatıyor"],
-    build: BUILD,
-    test: TESTS,
-    analyze: LINT,
-    format: FORMAT,
-    pub: INSTALL,
-    clean: ["Clearing the old build files", "Eski derleme dosyalarını temizliyor"]
-  }
-};
-const TOOLCHAIN = { rest: BUILD, sub: { test: TESTS, run: SCRIPT, install: INSTALL, fmt: FORMAT, clippy: LINT, vet: LINT } };
-const FAMILIES = {
-  git: GIT,
-  gh: GH,
-  npm: PACKAGE,
-  pnpm: PACKAGE,
-  yarn: PACKAGE,
-  bun: PACKAGE,
-  docker: DOCKER,
-  "docker-compose": DOCKER,
-  claude: CLAUDE,
-  flutter: FLUTTER,
-  dart: FLUTTER,
-  cargo: TOOLCHAIN,
-  go: TOOLCHAIN
-};
-const SHELL = {
-  newBranch: ["Starting a new line of work (branch)[: {x}]", "Yeni bir çalışma dalı (branch) açıyor[: {x}]"],
-  hardReset: ["Throwing away the changes not saved yet", "Henüz kaydedilmemiş değişiklikleri siliyor"],
-  discard: ["Putting files back as they were (unsaved edits are lost)", "Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)"],
-  dropStash: ["Throwing away the changes that were set aside", "Kenara konmuş değişiklikleri siliyor"],
-  deleteBranch: ["Deleting a line of work (branch)[: {x}]", "Bir çalışma dalını (branch) siliyor[: {x}]"],
-  forcePush: ["Overwriting the shared copy with its own versions", "Ortak kopyanın üzerine kendi kayıtlarını yazıyor"],
-  prCreate: ["Opening a change request (PR) on GitHub", "GitHub’da bir değişiklik isteği (PR) açıyor"],
-  prMerge: ["Merging a change request (PR) into the main code", "Bir değişiklik isteğini (PR) ana koda birleştiriyor"],
-  deleteFolder: ["Deleting a folder and everything in it[: {x}]", "Bir klasörü içindekilerle birlikte siliyor[: {x}]"],
-  findDelete: ["Finding files and deleting them", "Dosyaları bulup siliyor"],
-  editInPlace: ["Changing a file by a rule[: {x}]", "Bir dosyayı kurala göre değiştiriyor[: {x}]"],
-  writeFile: ["Writing into a file[: {x}]", "Bir dosyaya yazıyor[: {x}]"],
-  inlineScript: ["Running a short script it just wrote", "O an yazdığı kısa bir betiği çalıştırıyor"],
-  ownScript: ["Running the project’s own script[: {x}]", "Projenin kendi betiğini çalıştırıyor[: {x}]"],
-  fetchedTool: ["Running the “{x}” tool", "“{x}” aracını çalıştırıyor"],
-  unknown: ["Running the “{x}” command", "“{x}” komutunu çalıştırıyor"],
-  any: ["Running a terminal command", "Bir terminal komutu çalıştırıyor"],
-  then: [", then ", ", sonra "],
-  more: [" (+{x} more)", " (+{x} adım daha)"]
-};
-
-const STEPS_SHOWN = 2;
-const NAME_MAX = 40;
-const WRAPPERS = new Set(["sudo", "time", "command", "exec", "nohup", "env", "then", "do", "else", "if", "while", "until", "!"]);
-const SILENT = new Set(["cd", "export", "set", "unset", "source", ".", "for", "done", "fi", "true", "false", ":", "[", "[[", "test", "local", "shift", "wait"]);
-const FILTERS = new Set(["grep", "rg", "sed", "awk", "head", "tail", "sort", "uniq", "wc", "cut", "tr", "tee", "xargs", "jq", "column", "less", "cat"]);
-const FETCHERS = new Set(["npx", "bunx", "uvx", "pipx"]);
-const PASS_ON = new Set(["run", "run-script", "exec", "x", "dlx", "-m", "plugin"]);
-const INLINE = new Set(["-c", "-e", "-"]);
-const PROPER = /^(GitHub|Git\b|Docker|Claude|Flutter|JSON|Python|iOS|Mac)/;
-const base = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
-const clip = (text) => text.length > NAME_MAX ? `${text.slice(0, NAME_MAX - 1)}…` : text;
-const isFlag = (word) => word.startsWith("-");
-const withoutHeredocs = (command) => command.replace(/\\\n/g, " ").replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2(?=\s|$)/g, "<<");
-function isOpenAt(scan, line, i) {
-  const ch = line[i] ?? "";
-  if (scan.quote !== "") {
-    if (ch === scan.quote && line[i - 1] !== "\\")
-      scan.quote = "";
-    return false;
-  }
-  if (ch === '"' || ch === "'" || ch === "`")
-    scan.quote = ch;
-  else if (ch === "(" || ch === "{")
-    scan.depth += 1;
-  else if (ch === ")" || ch === "}")
-    scan.depth = Math.max(0, scan.depth - 1);
-  return scan.quote === "" && scan.depth === 0;
-}
-function stepsOf(command) {
-  const line = withoutHeredocs(command);
-  const scan = { quote: "", depth: 0 };
-  const steps = [[]];
-  let word = "";
-  const close = (isStepEnd) => {
-    steps.at(-1)?.push(word.trim());
-    word = "";
-    if (isStepEnd)
-      steps.push([]);
-  };
-  for (let i = 0;i < line.length; i += 1) {
-    const ch = line[i] ?? "";
-    const two = line.slice(i, i + 2);
-    if (!isOpenAt(scan, line, i))
-      word += ch;
-    else if (two === "&&" || two === "||") {
-      close(true);
-      i += 1;
-    } else if (ch === ";" || ch === `
-`)
-      close(true);
-    else if (ch === "|")
-      close(false);
-    else if (ch === "&" && line[i - 1] !== ">" && line[i + 1] !== ">")
-      close(true);
-    else
-      word += ch;
-  }
-  close(false);
-  return steps.map((pipe) => pipe.filter(Boolean)).filter((pipe) => pipe.length > 0);
-}
-function wordsOf(command) {
-  const found = command.match(/(?:\$\([^)]*\)|"(?:\\.|[^"\\])*"|'[^']*'|\S)+/g) ?? [];
-  return found.map((word) => word.replace(/^(['"])([\s\S]*)\1$/, "$2"));
-}
-function splitRedirects(words) {
-  const kept = [];
-  let out = "";
-  for (let i = 0;i < words.length; i += 1) {
-    const word = words[i] ?? "";
-    const match = /^\d?>>?(.*)$/.exec(word);
-    if (match === null || word.includes(">&")) {
-      if (!/^\d?[<>]/.test(word))
-        kept.push(word);
-      continue;
-    }
-    const target = match[1] || words[i += 1] || "";
-    if (target !== "" && !target.startsWith("/dev/") && !target.startsWith("&"))
-      out = target;
-  }
-  return { kept, out };
-}
-function callOf(command) {
-  const { kept, out } = splitRedirects(wordsOf(command));
-  const words = [...kept];
-  while (words.length > 0 && (WRAPPERS.has(words[0] ?? "") || /^\w+\+?=/.test(words[0] ?? "")))
-    words.shift();
-  const [first, ...args] = words;
-  return first === undefined || first.startsWith("#") ? null : { name: first, args, out };
-}
-const namedOf = (kind, args) => {
-  const plain = args.filter((arg) => !isFlag(arg) && !/^\d+$/.test(arg));
-  if (kind === "first")
-    return clip(base(plain[0] ?? ""));
-  if (kind === "host")
-    return /^[a-z]+:\/\/([^/?#]+)/i.exec(plain.find((arg) => arg.includes("://")) ?? "")?.[1] ?? "";
-  if (kind === "file")
-    return clip(base(plain.at(-1) ?? ""));
-  return kind === "arg" ? clip(plain[0] ?? "") : "";
-};
-const say = (entry, lang, x = "") => fill(textOf(entry, lang), x);
-function familySay(family, args, lang) {
-  const words = args.filter((arg) => !isFlag(arg) || arg === "-m");
-  const at = words.findIndex((word) => !PASS_ON.has(word));
-  const sub = words[at] ?? words[0] ?? "";
-  const entry = family.sub[sub] ?? family.sub[words[0] ?? ""] ?? family.rest;
-  return say(entry, lang, entry === family.rest ? clip(sub) : namedOf(entry[2], words.slice(at + 1)));
-}
-function specialSay(call, lang) {
-  const { name, args } = call;
-  const has = (...flags) => args.some((arg) => flags.includes(arg));
-  const combined = (letter) => args.some((arg) => /^-[a-zA-Z]+$/.test(arg) && arg.includes(letter));
-  const second = args.filter((arg) => !isFlag(arg))[1] ?? "";
-  if (name === "git" && (args[0] === "checkout" || args[0] === "switch") && has("-b", "-B", "-c"))
-    return say(SHELL.newBranch, lang, clip(args.filter((arg) => !isFlag(arg))[1] ?? ""));
-  if (name === "git" && args[0] === "reset" && has("--hard", "--merge", "--keep"))
-    return say(SHELL.hardReset, lang);
-  if (name === "git" && args[0] === "checkout" && (has("--", ".") || has("-f", "--force")))
-    return say(SHELL.discard, lang);
-  if (name === "git" && args[0] === "stash" && (second === "drop" || second === "clear"))
-    return say(SHELL.dropStash, lang);
-  if (name === "git" && args[0] === "branch" && (has("-D", "--delete") || combined("d")))
-    return say(SHELL.deleteBranch, lang, clip(args.filter((arg) => !isFlag(arg))[1] ?? ""));
-  if (name === "git" && args[0] === "push" && (has("--force", "--force-with-lease") || combined("f")))
-    return say(SHELL.forcePush, lang);
-  if (name === "gh" && args[0] === "pr" && second === "create")
-    return say(SHELL.prCreate, lang);
-  if (name === "gh" && args[0] === "pr" && second === "merge")
-    return say(SHELL.prMerge, lang);
-  if (name === "rm" && (combined("r") || combined("R") || has("--recursive")))
-    return say(SHELL.deleteFolder, lang, namedOf("file", args));
-  if (name === "find" && has("-delete"))
-    return say(SHELL.findDelete, lang);
-  if (name === "sed" && (has("-i", "--in-place") || args.some((arg) => arg.startsWith("-i"))))
-    return say(SHELL.editInPlace, lang, namedOf("file", args));
-  if (call.out !== "" && (name === "echo" || name === "printf" || name === "cat"))
-    return say(SHELL.writeFile, lang, clip(base(call.out)));
-  return null;
-}
-function scriptSay(call, lang) {
-  const first = call.args[0] ?? "";
-  const isRunner = COMMANDS[call.name] === SCRIPT;
-  if (isRunner && (call.args.length === 0 || INLINE.has(first) || first === "<<"))
-    return say(SHELL.inlineScript, lang);
-  if (isRunner && first === "-m")
-    return callSay({ ...call, name: call.args[1] ?? "", args: call.args.slice(2) }, lang);
-  if (FETCHERS.has(call.name)) {
-    const tool = call.args.find((arg) => !isFlag(arg)) ?? "";
-    const known = callSay({ name: tool, args: call.args.slice(call.args.indexOf(tool) + 1), out: "" }, lang);
-    return known === say(SHELL.unknown, lang, clip(base(tool))) ? say(SHELL.fetchedTool, lang, clip(tool)) : known;
-  }
-  return null;
-}
-function callSay(call, lang) {
-  const name = base(call.name);
-  if (SILENT.has(name))
-    return null;
-  const special = specialSay({ ...call, name }, lang) ?? scriptSay({ ...call, name }, lang);
-  if (special !== null)
-    return special;
-  const family = FAMILIES[name];
-  if (family !== undefined)
-    return familySay(family, call.args, lang);
-  const entry = COMMANDS[name];
-  if (entry !== undefined)
-    return say(entry, lang, entry === SERVICE ? name : namedOf(entry[2], call.args));
-  if (call.name.includes("/"))
-    return say(SHELL.ownScript, lang, clip([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
-  return say(SHELL.unknown, lang, clip(name));
-}
-function leadOf(pipe) {
-  const calls = pipe.map(callOf).filter((call) => call !== null);
-  return calls.find((call) => !FILTERS.has(base(call.name)) && !SILENT.has(base(call.name))) ?? calls[0] ?? null;
-}
-const WAITS = new Set(["sleep"]);
-const MARKERS = new Set(["echo", "printf"]);
-const isWait = (call) => WAITS.has(base(call.name)) || MARKERS.has(base(call.name)) && call.out === "";
-function leadsOf(command) {
-  const leads = stepsOf(command).map((pipe) => leadOf(pipe)).filter((call) => call !== null);
-  const hasWork = leads.some((call) => !isWait(call) && !SILENT.has(base(call.name)));
-  return hasWork ? leads.filter((call) => !isWait(call)) : leads;
-}
-const lowerFirst = (text, lang) => PROPER.test(text) ? text : text.charAt(0).toLocaleLowerCase(lang) + text.slice(1);
-function plainShell(command, lang) {
-  const steps = stepsOf(command);
-  const said = leadsOf(command).map((call) => callSay(call, lang) ?? "");
-  const unique = said.filter((text, i) => text !== "" && said.indexOf(text) === i);
-  if (unique.length === 0)
-    return say(steps.some((pipe) => pipe.some((c) => /^cd\b/.test(c))) ? COMMANDS.cd : SHELL.any, lang);
-  const shown = unique.slice(0, STEPS_SHOWN).map((text, i) => i === 0 ? text : lowerFirst(text, lang));
-  const more = unique.length - shown.length;
-  return shown.join(textOf(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
-}
-
-const ACTIVITY_TTL_MS = 45000;
-const SWEEP_SLACK_MS = 500;
-const PROOF = {
-  push: (op) => Boolean(op.push),
-  merge: (op) => op.branch?.action === "merged",
-  rebase: (op) => op.branch?.action === "rebased",
-  "pr create": (op) => op.pr?.action === "created",
-  "pr merge": (op) => op.pr?.action === "merged",
-  "pr comment": (op) => op.pr?.action === "commented"
-};
-async function startGit(h, actions) {
-  const now = await h.now();
-  const ids = actions.map(() => ++mem.activityId);
-  const started = actions.map((a, i) => ({
-    id: ids[i] ?? 0,
-    kind: a.kind,
-    label: a.running,
-    state: "running",
-    detail: "",
-    at: now,
-    tone: a.tone,
-    nerd: a.icon.nerd,
-    plain: a.icon.plain
-  }));
-  await h.setActivities((cur) => [...cur.filter((a) => a.state === "running" || now - a.at < ACTIVITY_TTL_MS), ...started]);
-  return ids;
-}
-async function outcomes(h, p, run) {
-  const chain = chainOf(p.command);
-  const isCommit = p.actions.some((a) => a.verb === "commit");
-  const after = isCommit && !run.op?.commit && p.dir !== null ? await headOf(h, p.dir) : "";
-  return p.actions.map((a) => {
-    if (a.verb === "commit") {
-      const sha = run.op?.commit?.sha || (after && after !== p.head ? after : "");
-      return commitOutcome({ sha, place: p.place.name, isDirKnown: p.dir !== null, hasFailed: !run.ok && chain.and && chain.size === 1, text: run.text });
-    }
-    if (run.op && PROOF[a.verb]?.(run.op) || run.ok && chain.and)
-      return { state: "done", label: a.done, detail: "" };
-    if (!run.ok && chain.and && chain.size === 1)
-      return { state: "failed", label: gitWords().failed(plainShell(a.kind, lang())), detail: "" };
-    return { state: "done", label: gitWords().ran(plainShell(a.kind, lang())), detail: "" };
-  });
-}
-async function pendingOf(h, call) {
-  const t = await h.tree();
-  const dir = gitDirOf(call.command, { cwd: call.cwd, home: mem.home });
-  const isCommit = call.actions.some((a) => a.verb === "commit");
-  const head = isCommit && dir !== null ? await headOf(h, dir) : "";
-  const place = placeOf(dir, { top: t.top || t.root || call.cwd, isAgent: !call.cwd });
-  return { actions: call.actions, ids: await startGit(h, call.actions), command: call.command, dir, head, place };
-}
-async function finishGit(h, p, results) {
-  const now = await h.now();
-  await h.setActivities((cur) => cur.map((a) => {
-    const i = p.ids.indexOf(a.id);
-    const result = i < 0 ? undefined : results[i];
-    return result ? { ...a, ...result, at: now } : a;
-  }));
-  h.after(ACTIVITY_TTL_MS + SWEEP_SLACK_MS, () => void h.setActivities((cur) => cur.filter((a) => a.state === "running" || a.at > now)));
-}
-function failAll(p) {
-  return p.actions.map((a) => ({ state: "failed", label: gitWords().failed(plainShell(a.kind, lang())), detail: "" }));
-}
-function proven(p, results) {
-  return p && p.place.isHere ? p.actions.filter((_, i) => results[i]?.state !== "failed") : [];
-}
-function taskEnds(text) {
-  return [...text.matchAll(/<task-notification>([\s\S]*?)<\/task-notification>/g)].flatMap((m) => {
-    const id = /<task-id>([^<]*)<\/task-id>/.exec(m[1] ?? "")?.[1]?.trim();
-    const status = /<status>([^<]*)<\/status>/.exec(m[1] ?? "")?.[1]?.trim();
-    return id && status ? [[id, status]] : [];
-  });
-}
-
-const THEME_FILE = ".local/state/omarchy/current/theme/colors.toml";
-async function refreshLook(h) {
-  let theme;
-  try {
-    theme = (await h.config()).find((row) => row.key === "theme")?.value;
-  } catch {
-    theme = undefined;
-  }
-  const named = lightByName(theme);
-  const dark = named === undefined ? await systemDark(h) : undefined;
-  const look = named === undefined ? { isLight: dark === false, isAuto: true } : { isLight: named, isAuto: false };
-  const cur = await h.look();
-  if (cur?.isLight !== look.isLight || cur?.isAuto !== look.isAuto)
-    await h.setLook(look);
-}
-async function loadTheme(h) {
-  const path = `${await h.homeEnv() ?? ""}/${THEME_FILE}`;
-  try {
-    const stat = await h.stat(path);
-    if (stat.kind !== "file")
-      throw new Error("no theme file");
-    if (stat.mtimeMs === mem.themeMtime)
-      return;
-    await h.setTheme(parseTheme(String(await h.read(path))));
-    mem.themeMtime = stat.mtimeMs;
-  } catch {
-    if (mem.themeMtime === 0)
-      return;
-    await h.setTheme(DEFAULT_THEME);
-    mem.themeMtime = 0;
-  }
-}
-
-const RUNNING_MAX_MS = 600000;
-const LIVE_SPREAD_MS = 1500;
-const PIN_SHARE = 3;
-const MIN_REST = 3;
-async function sceneOf(h, isDesktop) {
-  const t = await h.tree();
-  const now = await h.now();
-  const live = (await h.activities()).filter((a) => now - a.at < (a.state === "running" ? RUNNING_MAX_MS : ACTIVITY_TTL_MS));
-  const readTotal = await h.readTotal();
-  const stored = isDesktop ? await h.look() : undefined;
-  if (isDesktop && !stored)
-    refreshLook(h);
-  return {
-    t,
-    theme: await h.theme() ?? DEFAULT_THEME,
-    now,
-    latest: [...live].reverse().find((a) => a.state === "running") ?? live[live.length - 1],
-    bright: new Set(t.flashOn ? t.flash : []),
-    dimmed: new Set(t.flashOn ? t.flashDim : []),
-    turn: await h.turn(),
-    readTotal,
-    look: stored ?? { isLight: false, isAuto: true },
-    isCommitting: live.some((a) => a.kind === "git commit" && a.state === "running")
-  };
-}
-function liveOf(s) {
-  const lit = s.turn.touches.filter((x) => s.bright.has(x.id));
-  const latest = [...lit].sort((a, b) => a.at - b.at).pop();
-  if (!latest || !s.turn.isRunning)
-    return new Set;
-  return new Set(lit.filter((x) => x.role === latest.role && latest.at - x.at <= LIVE_SPREAD_MS).map((x) => x.id));
-}
-function heroInput(s) {
-  return { turn: s.turn, live: liveOf(s), root: s.t.root, isCommitting: s.isCommitting, branch: s.t.branch?.head ?? "", diff: s.t.diff };
-}
-function rowCtx(s, width, unicode) {
-  const commits = new Set(s.turn.touches.filter((x) => x.role === "commit").map((x) => x.id));
-  const live = liveOf(s);
-  const w = words();
-  const pills = w.rowLive;
-  const pillOf = (id, role) => {
-    if (role === "ok")
-      return commits.has(id) ? w.rowCommitted : w.rowStaged;
-    return live.has(id) ? pills[role] ?? "" : "";
-  };
-  const { t } = s;
-  const costOf = (id) => rowCost(s.turn, id);
-  return { t, bright: s.bright, dimmed: s.dimmed, ignored: new Set(t.ignored), untracked: new Set(t.untrackedDirs), width, now: s.now, unicode, theme: s.theme, pal: paletteOf(s.look.isLight), pillOf, costOf };
-}
-function spanOf(s, rows, room) {
-  const { t } = s;
-  if (t.scroll !== null)
-    return { from: Math.max(0, Math.min(t.scroll, Math.max(0, rows.length - room))), pinned: [] };
-  const isFollowing = mem.followClaude && t.flashOn;
-  const isLit = (id) => s.bright.has(id) || s.dimmed.has(id);
-  const focus = isFollowing ? [...t.flash].reverse().find((id) => id !== BRANCH_ROW) ?? t.cursor : t.cursor;
-  const at = Math.max(0, rows.findIndex((r) => r.node.id === focus));
-  const lit = isFollowing ? rows.findIndex((r) => isLit(r.node.id)) : -1;
-  const cap = Math.max(1, Math.floor(room / PIN_SHARE));
-  const centered = lit >= 0 && at - lit < room - 2 ? Math.max(0, lit - 1) : at - Math.floor(room / 2);
-  let from = Math.max(0, Math.min(centered, rows.length - room));
-  let pinned = isFollowing ? rows.slice(0, from).filter((r) => isLit(r.node.id)).slice(-cap) : [];
-  if (pinned.length) {
-    const rest = Math.max(MIN_REST, room - pinned.length);
-    from = Math.max(0, Math.min(at - Math.floor(rest / 2), rows.length - rest));
-    pinned = rows.slice(0, from).filter((r) => isLit(r.node.id)).slice(-cap);
-  }
-  return { from, pinned };
-}
-function treeWindow(s, room, draw) {
-  const rows = visibleRows(s.t);
-  const { from, pinned } = spanOf(s, rows, room);
-  const max = Math.max(0, rows.length - room);
-  mem.view = { from, max };
-  const shown = rows.slice(from, from + room - pinned.length);
-  const { toSpec, colors } = draw;
-  const note = (text) => ({ id: "", left: [{ t: text, c: colors.note }], right: [] });
-  const specs = [...rows.length === 0 ? [note(words().emptyFolder)] : [], ...pinned.map(toSpec), ...pinned.length > 0 ? [note("  ⋮")] : [], ...shown.map(toSpec)];
-  const barSize = Math.max(1, Math.round(specs.length * shown.length / Math.max(1, rows.length)));
-  const bar = { pos: max ? Math.round(from / max * (specs.length - barSize)) : 0, size: barSize, thumb: colors.thumb, track: colors.track };
-  return { rows: [...pinned, ...shown], specs, ...rows.length > shown.length + pinned.length ? { bar } : {} };
-}
-
 const TOOL_KEYS = { r: "refresh", c: "collapse", s: "size", u: "up", p: "cwd", ".": "hidden", x: "unselect" };
 const MORE_KEYS = ["size", "hidden", "up", "cwd", "unselect"];
-function toolLabels(t) {
+function toolLabels() {
   const { tools } = words();
-  return {
-    refresh: tools.refresh,
-    collapse: tools.collapse,
-    size: t.showSize ? tools.showDates : tools.showSizes,
-    up: tools.up,
-    cwd: tools.cwd,
-    hidden: t.showHidden ? tools.hideHidden : tools.showHidden,
-    unselect: tools.unselect,
-    more: t.showTools ? tools.less : tools.more
-  };
+  return { refresh: tools.refresh, collapse: tools.collapse, size: tools.sizes, up: tools.up, cwd: tools.cwd, hidden: tools.hidden, unselect: tools.unselect, more: tools.more };
 }
+const isOnOf = (t) => ({ size: t.showSize, hidden: t.showHidden, more: t.showTools });
 const SHORTCUT_KEYS = ["r", "c", "s", ".", "u", "p", "x"];
 const shortcuts = () => SHORTCUT_KEYS.map((key, i) => [key, words().shortcuts[i] ?? ""]);
 function drawFind(ui, bar) {
@@ -3581,7 +4137,7 @@ function drawFind(ui, bar) {
 function drawActions(ui, bar) {
   const { Box, Button } = ui;
   const { t, act } = bar;
-  const labels = toolLabels(t);
+  const labels = toolLabels();
   return h(Box, {
     flexDirection: "row",
     flexShrink: 0,
@@ -3602,7 +4158,7 @@ function drawActions(ui, bar) {
   }), h(Button, {
     key: "more",
     plain: true,
-    dimColor: !t.showTools,
+    dimColor: !isOnOf(t).more,
     label: labels.more,
     onPress: act.more
   }));
@@ -3612,7 +4168,8 @@ function drawMore(ui, bar) {
   const { t, act } = bar;
   if (!t.showTools)
     return null;
-  const labels = toolLabels(t);
+  const labels = toolLabels();
+  const isOn = isOnOf(t);
   const w = words();
   const more = MORE_KEYS.filter((k) => k !== "unselect" || t.selected);
   return h(Box, {
@@ -3625,7 +4182,7 @@ function drawMore(ui, bar) {
   }, more.map((k) => h(Button, {
     key: k,
     plain: true,
-    dimColor: true,
+    dimColor: isOn[k] !== true,
     label: labels[k],
     onPress: act[k]
   }))), h(Box, {
@@ -3657,6 +4214,19 @@ function gitRowOf(t) {
   const changed = (t.counts[t.root] ?? [0, 0, 0]).reduce((a, b) => a + b, 0);
   return { branch: t.branch.head, upstream: t.branch.upstream, ahead: t.branch.ahead, behind: t.branch.behind, changed, add, del };
 }
+function syncNote(ui, t, color) {
+  const b = t.top ? t.branch : null;
+  if (!b || b.ahead === 0 && b.behind === 0)
+    return null;
+  const said = words();
+  const parts = [b.ahead > 0 ? said.notSent(b.ahead, b.upstream) : "", b.behind > 0 ? said.notHere(b.behind) : ""];
+  return h(ui.Text, {
+    key: "ft-sync",
+    color,
+    wrap: "wrap"
+  }, parts.filter(Boolean).join(" · "));
+}
+const syncRows = (t) => t.top && t.branch && (t.branch.ahead > 0 || t.branch.behind > 0) ? 3 : 0;
 function costRowOf(s) {
   const total = s.readTotal;
   if (!total || total.reads === 0)
@@ -3666,7 +4236,7 @@ function costRowOf(s) {
 }
 function legendOf(s, git) {
   const tones = s.t.flashOn ? Object.values(s.t.flashTones).map(roleOfTone) : [];
-  const has = (role) => s.turn.touches.some((x) => x.role === role) || tones.includes(role);
+  const has = (role) => tones.includes(role) || s.turn.isRunning && s.turn.touches.some((x) => x.role === role);
   const { legend } = words();
   return [
     ...has("read") ? [{ role: "read", label: legend.read }] : [],
@@ -3694,7 +4264,7 @@ function cardsOf(s, w) {
     section: { drawn: section }
   };
 }
-function drawDesktop(host, ui, frame) {
+function drawDesktop(ui, frame, act) {
   const { Box, Client, Svg } = ui;
   const { s, room, home } = frame;
   const { t, look } = s;
@@ -3702,25 +4272,25 @@ function drawDesktop(host, ui, frame) {
   const { hero, touched, section } = cardsOf(s, Math.max(MIN_SVG_W, Math.min(MAX_SVG_W, room.width * PX_PER_COL)));
   const lines = (px) => Math.ceil(px / ROW_PX) + 1;
   const toolRows = t.showTools ? TOOLBAR_OPEN_ROWS : TOOLBAR_ROWS;
-  const fixed = lines(hero.drawn.height) + (touched ? lines(touched.drawn.height) : 0) + lines(section.drawn.height) + toolRows + FOOTER_ROWS;
+  const fixed = lines(hero.drawn.height) + syncRows(t) + (touched ? lines(touched.drawn.height) : 0) + lines(section.drawn.height) + toolRows + FOOTER_ROWS;
   const ctx = rowCtx(s, room.width - 1, true);
   const win = treeWindow(s, Math.max(MIN_BODY$1, room.bodyRows - fixed), { toSpec: (r) => desktopRow(ctx, r), colors: { thumb: pal.lineStrong, track: pal.line, note: pal.lo } });
   const bar = win.bar ? { ...win.bar, isOverlay: true } : null;
   if (t.showSize)
-    wantSizes(host, unsized(t, win.rows));
+    act.sizes(unsized(t, win.rows));
   const chip = s.latest ? activityChip(ui, s.latest, { unicode: true, colorOf: (tone) => pal.roles[roleOfTone(tone)].fg }) : null;
   const svg = (key, card) => h(Svg, {
     key,
     ...motion.pic(key, card.drawn, { shows: card.shows })
   });
-  const find = { onInput: (v) => void search(host, v), onSubmit: (v) => void jump(host, v) };
-  const rows = { rows: win.specs, active: t.cursor, activeBg: pal.line, hoverBg: mix(pal.line, pal.sheet, 0.5), tones: shimmerTones(pal, look.isLight), pointer: mem.pointer, ...bar ? { bar } : {} };
-  const tools = { t, act: actionsOf(host, t), search: find };
+  const find = { onInput: act.find, onSubmit: act.jump };
+  const rows = { rows: win.specs, active: t.cursor, activeBg: pal.line, hoverBg: mix(pal.line, pal.sheet, 0.5), tones: shimmerTones(pal, look.isLight), pointer: s.feel.pointer, ...bar ? { bar } : {} };
+  const tools = { t, act: act.tool, search: find };
   return h(Box, {
     flexDirection: "column",
     gap: 1,
     minHeight: Math.max(1, room.bodyRows)
-  }, home, svg("ft-hero", hero), drawFind(ui, tools), touched ? svg("ft-touched", touched) : null, h(Box, {
+  }, home, svg("ft-hero", hero), syncNote(ui, t, pal.mid), drawFind(ui, tools), touched ? svg("ft-touched", touched) : null, h(Box, {
     flexDirection: "column"
   }, h(Box, {
     flexDirection: "row",
@@ -3738,19 +4308,22 @@ function drawDesktop(host, ui, frame) {
   }));
 }
 
-const HOME_LABEL = "← modz";
-function HomeButton(ui, onPress) {
-  const { Box, Button } = ui;
+const HOME_LABEL = "‹ modz";
+function HomeButton(ui, onPress, title) {
+  const { Box, Button, Text } = ui;
   return h(Box, {
     key: "modz-home-row",
-    flexDirection: "row"
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1
   }, h(Button, {
     key: "modz-home",
     label: HOME_LABEL,
     plain: true,
     dimColor: true,
     onPress
-  }));
+  }), null );
 }
 
 const PAGE = 10;
@@ -3837,6 +4410,60 @@ async function scrollBy(h, by) {
     await patch(h, () => ({ scroll: to }));
 }
 
+const SIZE_ROWS = 60;
+function actOf(value) {
+  if (typeof value !== "object" || value === null)
+    return null;
+  const { page, action, arg } = value;
+  if (page !== HUB_PANE || typeof action !== "string")
+    return null;
+  return { action, arg: typeof arg === "string" ? arg : "" };
+}
+function sentOf(arg) {
+  try {
+    const sent = JSON.parse(arg);
+    return typeof sent === "object" && sent !== null ? sent : {};
+  } catch {
+    return {};
+  }
+}
+function takeView(view) {
+  const { from, max } = view ?? {};
+  if (typeof from === "number" && typeof max === "number" && from >= 0 && max >= 0)
+    mem.view = { from, max };
+}
+async function runAct(h, act) {
+  const { action, arg } = act;
+  const tools = toolWork(h, await h.tree());
+  if (Object.hasOwn(tools, action))
+    return tools[action]();
+  if (action === "find") {
+    await search(h, arg);
+    return;
+  }
+  if (action === "jump")
+    return jump(h, arg);
+  if (action === "focus") {
+    await sync(h);
+    if (await h.look())
+      await refreshLook(h);
+    return;
+  }
+  const sent = sentOf(arg);
+  takeView(sent.view);
+  if (action === "rows" && typeof sent.data === "object" && sent.data !== null)
+    await onRows(h, sent.data, typeof sent.surface === "string" ? sent.surface : undefined);
+  else if (action === "scroll" && typeof sent.by === "number")
+    await scrollBy(h, sent.by);
+}
+async function onHubAct(h, act) {
+  await runAct(h, act);
+  await saveFeel(h);
+  const t = await h.tree();
+  if (t.showSize)
+    wantSizes(h, unsized(t, visibleRows(t).slice(mem.view.from, mem.view.from + SIZE_ROWS)));
+}
+
 const NO_REPO_DEPTH = 4;
 const FIND_LIMIT = 200;
 const READ_REVEAL_LIMIT = 12;
@@ -3914,23 +4541,28 @@ async function lightReads(h, pass, reads) {
       tones[r] = "purple";
   await noteTouches(h, found.filter((r) => shown.has(r)), "read");
 }
+async function lightPaths(h, paths, tones) {
+  await revealPaths(h, paths);
+  const shown = new Set((await h.tree()).nodes.map((n) => n.id));
+  for (const x of paths)
+    if (shown.has(x))
+      tones[x] = "green";
+}
 async function lightGit(h, pass, actions) {
   const { ignored, tones } = pass;
   const final = await h.tree();
   const committed = actions.some((a) => a.verb === "commit");
   if ((committed || actions.some((a) => a.verb === "add")) && final.top) {
     const all = (await gitPaths(h, { root: final.root, prefix: final.prefix }, committed)).filter((x) => !underAny(x, ignored, final.root));
-    const paths = all.slice(0, READ_REVEAL_LIMIT);
-    await revealPaths(h, paths);
-    const shown = new Set((await h.tree()).nodes.map((n) => n.id));
-    for (const x of paths)
-      if (shown.has(x))
-        tones[x] = "green";
+    if (mem.showWrites)
+      await lightPaths(h, all.slice(0, READ_REVEAL_LIMIT), tones);
     if (committed) {
       await noteTouches(h, all, "commit");
       await noteCommit(h, { committed: all.length });
     }
   }
+  if (!mem.showWrites)
+    return;
   const pushLike = actions.find((a) => BRANCH_VERBS.includes(a.verb) || a.kind.startsWith("gh "));
   if (pushLike)
     tones[BRANCH_ROW] = pushLike.tone;
@@ -3956,7 +4588,7 @@ async function afterBash$1(h, jobs) {
     await lightWrites(h, pass, { since, before, actions });
   if (mem.showReads)
     await lightReads(h, pass, reads);
-  if (mem.showWrites && actions.length)
+  if (actions.length)
     await lightGit(h, pass, actions);
   await flash(h, pass.tones);
 }
@@ -4119,6 +4751,7 @@ const paneOf = (value) => {
   const pane = value.pane;
   return typeof pane === "string" && pane !== "" ? pane : null;
 };
+const isAskedFor = (value, pane) => paneOf(value) === pane;
 function isOffStage(value, pane) {
   const staged = paneOf(value);
   return staged !== null && staged !== pane;
@@ -4229,6 +4862,14 @@ async function openByCommand(h, e) {
   await reset(h, root, true);
   return w.opened(shortPath(root), mem.follow);
 }
+async function showInHub(h) {
+  mem.noDock = false;
+  if (await prepareLook(h))
+    await settleTree(h);
+  else if ((await h.tree()).nodes.length === 0)
+    await reset(h, await cwdOf(h));
+  await saveFeel(h);
+}
 async function openForHub(h) {
   await prepareLook(h);
   await openFromHub(h);
@@ -4303,7 +4944,7 @@ function terminalBranch(ui, s, unicode) {
     flexGrow: 1
   }), branchTotals(ui, s));
 }
-function searchRow(host, ui, at) {
+function searchRow(ui, at) {
   const { Box, Button, Input } = ui;
   const { t } = at;
   return h(Box, {
@@ -4318,14 +4959,14 @@ function searchRow(host, ui, at) {
     submitLabel: words().findGo,
     autoFocus: true,
     value: t.query,
-    onInput: (v) => void search(host, v),
-    onSubmit: (v) => void jump(host, v)
+    onInput: at.act.find,
+    onSubmit: at.act.jump
   })), t.query ? h(Button, {
     key: "clear",
     plain: true,
     dimColor: true,
     label: at.clear,
-    onPress: () => void search(host, "")
+    onPress: () => at.act.find("")
   }) : null);
 }
 function headRow(ui, at) {
@@ -4350,7 +4991,7 @@ function headRow(ui, at) {
   }), h(Box, {
     flexDirection: "row",
     gap: 2
-  }, icon("up", { plain: "↑", nerd: "\uDB80\uDC5D" }), icon("cwd", { plain: "⌂", nerd: "\uDB80\uDEDC" }, !mem.follow), icon("refresh", { plain: "↻", nerd: "\uDB81\uDC50" }), icon("hidden", t.showHidden ? { plain: "◉", nerd: "\uDB80\uDE08" } : { plain: "○", nerd: "\uDB80\uDE09" }, !t.showHidden), icon("size", { plain: "Σ", nerd: "\uDB80\uDECA" }, !t.showSize), icon("collapse", { plain: "⊟", nerd: "" }), t.selected ? icon("unselect", { plain: "⊘", nerd: "\uDB81\uDF77" }, false) : null, h(Text, null, " ")));
+  }, icon("up", { plain: "↑", nerd: "\uDB80\uDC5D" }), icon("cwd", { plain: "⌂", nerd: "\uDB80\uDEDC" }, !at.isFollowing), icon("refresh", { plain: "↻", nerd: "\uDB81\uDC50" }), icon("hidden", { plain: "◉", nerd: "\uDB80\uDE08" }, !t.showHidden), icon("size", { plain: "Σ", nerd: "\uDB80\uDECA" }, !t.showSize), icon("collapse", { plain: "⊟", nerd: "" }), t.selected ? icon("unselect", { plain: "⊘", nerd: "\uDB81\uDF77" }, false) : null, h(Text, null, " ")));
 }
 function costLabel(s, width) {
   const turn = turnCost(s.turn);
@@ -4392,24 +5033,25 @@ function fixedRows(s) {
   const { t } = s;
   return HEAD_ROWS + Number(!t.top || Boolean(t.branch)) + Number(Boolean(t.selected || s.latest)) + Number(s.turn.hasRun);
 }
-function drawTerminal(host, ui, frame) {
+function drawTerminal(ui, frame, act) {
   const { Box, Text, Client } = ui;
   const { s, room, home } = frame;
   const { t, theme } = s;
-  const unicode = mem.glyphSetting === "plain" || mem.glyphSetting === "auto" && mem.noNerd;
+  const { glyphs, noNerd } = s.feel;
+  const unicode = glyphs === "plain" || glyphs === "auto" && noNerd;
   const ctx = rowCtx(s, room.width, unicode);
   const win = treeWindow(s, Math.max(MIN_BODY, room.bodyRows - fixedRows(s)), { toSpec: (r) => terminalRow(ctx, r), colors: { thumb: theme.accent, track: theme.muted, note: theme.muted } });
   if (t.showSize)
-    wantSizes(host, unsized(t, win.rows));
+    act.sizes(unsized(t, win.rows));
   const chip = s.latest ? activityChip(ui, s.latest, { unicode, colorOf: (tone) => TONES[tone]?.solid ?? theme.accent }) : null;
-  const rows = { rows: win.specs, active: t.cursor, activeBg: theme.selection, hoverBg: faint(theme.selection), tones: SHIMMER, pointer: mem.pointer, ...win.bar ? { bar: win.bar } : {} };
+  const rows = { rows: win.specs, active: t.cursor, activeBg: theme.selection, hoverBg: faint(theme.selection), tones: SHIMMER, pointer: s.feel.pointer, ...win.bar ? { bar: win.bar } : {} };
   return h(Box, {
     flexDirection: "column",
     minHeight: Math.max(1, room.bodyRows),
     backgroundColor: theme.bg || undefined
-  }, home, headRow(ui, { t, theme, unicode, act: actionsOf(host, t) }), terminalBranch(ui, s, unicode), !t.top && h(Text, {
+  }, home, headRow(ui, { t, theme, unicode, isFollowing: s.feel.follow, act: act.tool }), terminalBranch(ui, s, unicode), !t.top && h(Text, {
     color: theme.muted
-  }, unicode ? "± " : " ", words().noRepo), s.turn.hasRun && nowLine(ui, s, room.width), searchRow(host, ui, { t, label: "/ ", clear: unicode ? "×" : "\uDB80\uDD56" }), h(Client, {
+  }, unicode ? "± " : " ", words().noRepo), s.turn.hasRun && nowLine(ui, s, room.width), searchRow(ui, { t, act, label: "/ ", clear: unicode ? "×" : "\uDB80\uDD56" }), h(Client, {
     key: "rows",
     module: "./rows.tsx",
     props: rows
@@ -4494,6 +5136,7 @@ const TURN = { plugin: "filetree", key: "turn" };
 const READS = { plugin: "filetree", key: "reads" };
 const LOOK = { plugin: "filetree", key: "look" };
 const HUB = { plugin: "filetree", key: "hub" };
+const FEEL = { plugin: "filetree", key: "feel" };
 const PANE = "filetree";
 const ACTIVITY_KEEP = 6;
 const GIT_SETTLE_MS = 300;
@@ -4530,14 +5173,15 @@ function stateOf($) {
     setTheme: async (theme) => {
       await $.state.set(THEME, theme);
     },
-    isHubOn: async () => (await $.state.get({ plugin: "modz", key: "isOn" })).value === true,
-    goHome: async () => {
-      try {
-        await $.state.set({ plugin: "filetree", key: "home" }, { at: await $.clock.now() });
-      } catch (error) {
-        $.ui.log(`filetree: home failed (${String(error)})`, { to: "debug" });
-      }
+    feel: async () => (await $.state.get(FEEL)).value,
+    setFeel: async (feel) => {
+      await $.state.set(FEEL, feel);
     },
+    isHubOn: async () => (await $.state.get({ plugin: "modz", key: "isOn" })).value === true,
+    isHubDrawing: async () => [(await $.state.get({ plugin: "modz", key: "drawn" })).value].flat().includes(HUB_PANE),
+    goHome: (pane) => $.clock.now().then((at) => $.state.set({ plugin: "filetree", key: "home" }, { at, ...pane ? { pane } : {} })).then(() => {
+      return;
+    }, (error) => $.ui.log(`filetree: home failed (${String(error)})`, { to: "debug" })),
     reportShown: async () => {
       try {
         if ((await $.state.get({ plugin: "modz", key: "isOn" })).value !== true)
@@ -4599,8 +5243,18 @@ function onStart(on) {
   }).catch(($, e, next) => next(e));
   on("state.set", { plugin: "modz", key: "stage" }, async ($, e, next) => {
     const done = await next(e);
-    if (isOffStage(e.value, HUB_PANE))
+    const isInHub = isAskedFor(e.value, HUB_PANE) && await hostOf($).isHubDrawing();
+    if (isOffStage(e.value, HUB_PANE) || isInHub)
       await $.ui.close({ id: PANE });
+    if (isInHub)
+      $.clock.after(0, () => void showInHub(hostOf($)));
+    return done;
+  }).catch(($, e, next) => next(e));
+  on("state.set", { plugin: "modz", key: "act" }, async ($, e, next) => {
+    const done = await next(e);
+    const act = actOf(e.value);
+    if (act !== null)
+      $.clock.after(0, () => void onHubAct(hostOf($), act).catch((cause) => $.ui.log(`filetree: the hub's ${act.action} failed (${String(cause)})`, { to: "debug" })));
     return done;
   }).catch(($, e, next) => next(e));
   on("session.start", async ($, e, next) => {
@@ -4736,14 +5390,13 @@ function onRender(on) {
     const s = await sceneOf(host, e.surface === "desktop");
     const isHubOn = await host.isHubOn();
     const room = { width: Math.max(MIN_WIDTH, e.props.bodyColumns), bodyRows: (e.props.scroll?.bodyRows ?? DEFAULT_ROWS) - (isHubOn ? HOME_ROWS : 0) };
+    const act = filesActs(host, s.t);
     if (e.surface === "desktop") {
       const desk = $.ui.resolve(e);
-      const home = isHubOn ? HomeButton(desk, () => void host.goHome()) : null;
-      return pinned(e, drawDesktop(host, desk, { s, room, home }));
+      return pinned(e, drawDesktop(desk, { s, room, home: isHubOn ? HomeButton(desk, () => void host.goHome()) : null }, act));
     }
     const ui = $.ui.resolve(e);
-    const home = isHubOn ? HomeButton(ui, () => void host.goHome()) : null;
-    return pinned(e, drawTerminal(host, ui, { s, room, home }));
+    return pinned(e, drawTerminal(ui, { s, room, home: isHubOn ? HomeButton(ui, () => void host.goHome()) : null }, act));
   });
 }
 const register = (on, options) => {

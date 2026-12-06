@@ -64,7 +64,7 @@ for (const surface of ['desktop', 'terminal'] as const) {
     await clock.settle()
     const shown = await drawnText(ui)
     // 23,371 − 10,000 − 50 for a.ts; the next 1,250 split 300 : 600 between b.ts and c.ts.
-    expect(shown).toContain(surface === 'desktop' ? '13,321' : '13.3k tok')
+    expect(shown).toContain(surface === 'desktop' ? '13,321' : '13.3k tokens')
     expect(shown).toContain('≈417')
     expect(shown).toContain('≈833')
     expect(shown).toContain('≈14,571')
@@ -92,5 +92,24 @@ test("a subagent's read counts toward the turn, and a read no request followed i
   // b.ts's 300 characters at the rate a.ts measured (2,221 tokens for 900 characters).
   expect(shown).toContain('~740')
   expect(shown).toContain('~2,961')
+  await ui.unmount()
+})
+
+// DESIGN.md §0.3: the legend names a colour only while a row shows it; once the read's light fades, no "okudu" dot.
+test('desktop: the legend names the read colour during the turn, and not once the turn ends and its light fades', { timeoutMs: 20_000 }, async ($, on) => {
+  const { clock } = engine(on)
+  await $.session.start({ cwd: ROOT, surface: 'desktop', isInteractive: true })
+  await clock.settle()
+  const ui = await $.ui.mount({ plugin: 'filetree', surface: 'desktop', component: 'Pane', requestId: 'filetree', props: { ...props, title: 'Dosyalar' } })
+  const hero = async () => String((await ui.find({ type: 'Svg' }))?.props.source)
+  await ($ as any).turn.start({ text: 'go', turnId: 't1' })
+  await $.tool.call({ tool: 'Read', file_path: `${ROOT}/a.ts` } as any)
+  await clock.settle()
+  const legend = /class="lo">(read|okudu)</
+  expect(await hero()).toMatch(legend)
+  await ($ as any).turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
+  await clock.advance(5_000)
+  await clock.settle()
+  expect(await hero()).not.toMatch(legend)
   await ui.unmount()
 })

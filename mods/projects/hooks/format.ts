@@ -43,10 +43,11 @@ export function agoShortText(thenMs: number, nowMs: number): string {
 }
 
 export function spanText(ms: number): string {
-  if (ms < MIN_MS) return `${Math.round(ms / 1000)} s`
-  if (ms < HOUR_MS) return `${Math.round(ms / MIN_MS)} min`
+  const { span } = words()
+  if (ms < MIN_MS) return span.second(Math.round(ms / 1000))
+  if (ms < HOUR_MS) return span.min(Math.round(ms / MIN_MS))
 
-  return `${trimmed(ms / HOUR_MS)} h`
+  return span.hour(trimmed(ms / HOUR_MS))
 }
 
 // `~` marks a number that is a judgment (DESIGN.md §1.2); a counted one has none, and no number is a dash.

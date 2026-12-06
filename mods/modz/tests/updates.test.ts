@@ -1,4 +1,5 @@
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './budget'
 
 import { headOf, installedCommit, installedFrom, isNewer, remoteOf, updateCommands, updatesCard } from '../hooks/updates'
 
@@ -48,5 +49,7 @@ test('the row says a new version first, then whether updates are automatic', () 
 
   expect(updatesCard({ ...base, hasNew: true }, 0).tone).toBe('warn')
   expect(updatesCard({ ...base, isAuto: true }, 0).tone).toBe('idle')
+  // With automatic updates on, a new version needs nothing from the person: it does not wait for them.
+  expect(updatesCard({ ...base, hasNew: true, isAuto: true }, 0).tone).toBe('idle')
   expect(updatesCard({ ...base, isAuto: true }, 0).detail).not.toBe(updatesCard(base, 0).detail)
 })

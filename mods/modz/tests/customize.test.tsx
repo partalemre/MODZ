@@ -1,6 +1,7 @@
 // The person arranges the hub (move a row up, hide it, show it again, reset), kept across sessions; a mod the
-// hub does not know gets a row from its own card; Transceiver wears its Beta badge; any mod's "← modz" brings the hub back.
-import { expect, mock, test } from 'claude-code/testing'
+// hub does not know gets a row from its own card; Transceiver wears its Beta badge; any mod's "‹ modz" brings the hub back.
+import { expect, mock } from 'claude-code/testing'
+import { test } from './budget'
 
 import { cardOf, rowsOf } from '../hooks/hub'
 import { ICON_NAMES } from '../hooks/kit/icons'
@@ -50,6 +51,9 @@ test('a mod the hub does not know gets a row from its own card, but never takes 
   expect(rows.filter(each => each.entry.pane === 'agents')).toEqual([])
   expect(cardOf({ pane: 'bad pane!', detail: '', tone: 'idle' })).toBeNull()
   expect(rowsOf({ 'deploy-watch': guest as HubCard }, mod => (mod === 'deploy-watch' ? 'off' : 'listed')).map(each => each.entry.pane)).not.toContain('deploys')
+  // Two unknown mods naming one pane get one row, not two rows behind one press key.
+  const twin = rowsOf({ 'deploy-watch': guest as HubCard, 'deploy-twin': guest as HubCard }, () => 'unlisted')
+  expect(twin.filter(each => each.entry.pane === 'deploys').length).toBe(1)
 })
 
 test('Transceiver wears its Beta badge on the hub', () => {
@@ -64,11 +68,11 @@ for (const surface of ['terminal', 'desktop'] as const) {
     mock.store(on)
     await $.session.start({ surface, isInteractive: true, cwd: '/work' })
     const ui = await $.ui.mount({ ...PANE, surface })
-    expect(await ui.find({ key: 'up-agents' })).toBeUndefined()
+    expect(await ui.find({ key: 'up-plan' })).toBeUndefined()
 
     await ui.press({ key: 'customize' })
     expect(await ui.find({ key: 'open-tests' })).toBeUndefined()
-    expect(await ui.find({ key: 'up-agents' })).toBeUndefined()
+    expect(await ui.find({ key: 'up-plan' })).toBeUndefined()
     expect((await ui.find({ key: 'up-files' }))?.props.label).toBe('Up')
 
     await ui.press({ key: 'hide-tests' })
@@ -98,7 +102,7 @@ test('a layout kept from an earlier session arranges the hub as it starts', asyn
   expect(keys).not.toContain('"open-tests"')
 })
 
-// A mod's "← modz" button writes its own `home` value; the hub opens itself, with the keyboard, in answer.
+// A mod's "‹ modz" button writes its own `home` value; the hub opens itself, with the keyboard, in answer.
 const homeMod = {
   name: 'checkpoint',
   register(on: any) {
@@ -129,7 +133,7 @@ test('the catalog tab has its own way back to the hub', async ($: any, on: any) 
   const ui = await $.ui.mount({ ...PANE, requestId: 'modz-mods', surface: 'desktop' })
   const before = world.opened.length
 
-  expect((await ui.find({ key: 'modz-home' }))?.props.label).toBe('← modz')
+  expect((await ui.find({ key: 'modz-home' }))?.props.label).toBe('‹ modz')
   await ui.press({ key: 'modz-home' })
   expect(world.opened.slice(before)).toContain('modz')
 })

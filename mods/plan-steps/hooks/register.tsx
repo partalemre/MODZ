@@ -1,19 +1,20 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On, Register } from 'claude-code'
 
-import { isShown, planState, STALE_MS } from './freshness'
+import { hasRunningAgent, isShown, planState, STALE_MS } from './freshness'
 import { withoutRestored } from './carry'
-import { wireCarry } from './carry-hooks'
+import { leavePlan, wireCarry } from './carry-hooks'
 import { wireFinish } from './finish-hooks'
 import { HUB_PANE, hubOf, isShowing } from './hub'
 import type { CurrentStep, HubShown } from './hub'
 import { resolvePlan } from './match'
 import type { Plan } from './match'
+import { noteCall, resetNudge, wireNudge } from './nudge'
 import { wirePane } from './pane-hook'
 import { baseName } from './parse'
-import { addAgent, addFile, currentIndex, observe, progressOf, settleAgents } from './progress'
+import { addAgent, addFile, currentIndex, freshTracks, isNewList, observe, progressOf, settleAgents } from './progress'
 import { approvedDoc, fileDoc, isReplacing, mayHoldPlan, statusText } from './plan'
-import { createdId, createTask, finished, fromDeskPlan, fromTodos, updateTask } from './tasks'
+import { createdId, createTask, finished, fromDeskPlan, fromTodos, replayDesk, updateTask } from './tasks'
 import type { HubCard, PlanDoc, PlanTask, StepTrack } from '../types'
 import { setLang } from './kit/lang'
 import { words } from './words'
@@ -34,7 +35,7 @@ type Timer = { cancel: () => void }
 
 // Session-local facts. `isSettled`: a finished plan's status line was cleared. `touchedAt`: the last
 // time the plan or the step under way moved; `quiet` re-checks the status line once that goes stale.
-const flags = { cwd: '', isSettled: false, touchedAt: 0, quiet: null as Timer | null, status: null as string | undefined | null }
+const flags = { cwd: '', isWrapUpPending: false, isStatusLine: false, isSettled: false, touchedAt: -1, quiet: null as Timer | null, status: null as string | undefined | null }
 
 // Every sync recomputes the status line; it is sent only when its words change.
 function showStatus($: EngineInterface, text: string | undefined): void {
@@ -79,9 +80,10 @@ async function sync($: EngineInterface): Promise<void> {
   const now = await $.clock.now()
   const tracks = await update($, tracksAtom, before => (plan === null ? before : observe(before, plan.steps, now)))
   const progress = plan === null ? null : progressOf(plan)
-  const state = planState(plan, { now, touchedAt: flags.touchedAt })
+  const state = planState(plan, { now, touchedAt: flags.touchedAt, isBusy: hasRunningAgent(tracks) })
   if (progress === null || progress.done < progress.total) flags.isSettled = false
-  showStatus($, flags.isSettled || !isShown(state) ? undefined : statusText(plan, tracks))
+  // The session strip already shows the plan; the footer line repeats it only when asked.
+  showStatus($, !flags.isStatusLine || flags.isSettled || !isShown(state) ? undefined : statusText(plan, tracks))
   await writeHub($, hubOf(progress, state, plan === null ? null : currentStep(plan, tracks)))
 }
 
@@ -92,14 +94,18 @@ async function touch($: EngineInterface): Promise<void> {
   flags.quiet = $.clock.after(STALE_MS, () => void sync($))
 }
 
+// A list that replaces the plan drops the old steps' times and files, so a new step of an old title starts clean.
 async function setTasks($: EngineInterface, change: (tasks: PlanTask[]) => PlanTask[]): Promise<void> {
-  await update($, tasksAtom, change)
+  const before = await read($, tasksAtom)
+  const after = await update($, tasksAtom, change)
+  if (isNewList(before, after)) await update($, tracksAtom, freshTracks)
+  resetNudge()
   await touch($)
   await sync($)
 }
 
-async function offerDoc($: EngineInterface, doc: PlanDoc | null): Promise<void> {
-  if (doc === null || !isReplacing(await read($, docAtom), doc)) return
+async function offerDoc($: EngineInterface, doc: PlanDoc | null, isRead = false): Promise<void> {
+  if (doc === null || !isReplacing(await read($, docAtom), doc, isRead)) return
   await update($, docAtom, () => doc)
   await touch($)
   await sync($)
@@ -132,11 +138,27 @@ async function afterFile($: EngineInterface, call: Call): Promise<void> {
   const path = call.file_path ?? call.notebook_path
   if (typeof path !== 'string') return
   if (EDIT_TOOLS.includes(call.tool)) await onCurrent($, track => addFile(track, relative(path)))
-  if (!mayHoldPlan(path)) return
+  // A helper reading a plan (another chat's, one it reviews) does not make it this chat's plan; one it writes does.
+  const isHelperRead = call.agentId !== undefined && !EDIT_TOOLS.includes(call.tool)
+  if (isHelperRead || !mayHoldPlan(path)) return
   try {
-    await offerDoc($, fileDoc(path, await $.fs.read(path)))
+    await offerDoc($, fileDoc(path, await $.fs.read(path)), !EDIT_TOOLS.includes(call.tool))
   } catch (error) {
     $.ui.log(`plan-steps: could not read ${baseName(path)} (${error instanceof Error ? error.message : 'unknown'})`, { to: 'debug' })
+  }
+}
+
+// The desktop list as the main conversation's earlier update_plan and wrap_up calls built it; [] if unreadable.
+async function deskTasks($: EngineInterface, skipId?: unknown, isTurnOver = false): Promise<PlanTask[]> {
+  try {
+    const uses = (await $.session.messages()).flatMap(message => (message.role === 'assistant' ? (message.toolUses ?? []) : []))
+    const calls = uses.filter(use => (use.tool === DESK_PLAN || use.tool === DESK_WRAP_UP) && use.tool_use_id !== skipId && use.isError !== true)
+
+    return replayDesk(calls.map(use => ({ isWrapUp: use.tool === DESK_WRAP_UP, plan: use.input })), { isTurnOver })
+  } catch (error) {
+    $.ui.log(`plan-steps: transcript not readable (${error instanceof Error ? error.message : 'unknown'})`, { to: 'debug' })
+
+    return []
   }
 }
 
@@ -144,8 +166,12 @@ async function afterFile($: EngineInterface, call: Call): Promise<void> {
 async function afterTasks($: EngineInterface, call: Call, ran: Ran): Promise<void> {
   const isMainLoop = call.agentId === undefined
   if (call.tool === 'TodoWrite' && isMainLoop) await setTasks($, () => fromTodos(call.todos))
-  if (call.tool === DESK_PLAN && isMainLoop) await setTasks($, tasks => fromDeskPlan(tasks, call))
-  if (call.tool === DESK_WRAP_UP && isMainLoop && (await read($, tasksAtom)).length > 0) await setTasks($, finished)
+  if (call.tool === DESK_PLAN && isMainLoop) {
+    const before = await deskTasks($, call.tool_use_id)
+    await setTasks($, tasks => fromDeskPlan(before.length > 0 ? before : tasks, call))
+  }
+  // The app ticks its list off when the turn ends after a wrap-up (turn.complete below), not at the call itself.
+  if (call.tool === DESK_WRAP_UP && isMainLoop) flags.isWrapUpPending = true
   if (call.tool === 'TaskCreate') {
     const subject = String(call.subject ?? '')
     await setTasks($, tasks => createTask(withoutRestored(tasks), { id: createdId(ran.result, withoutRestored(tasks)), subject }))
@@ -169,6 +195,7 @@ async function endAgent($: EngineInterface, call: Call, ran: Ran): Promise<void>
 
 async function onToolCall<R extends Ran>($: EngineInterface, call: Call, run: () => Promise<R>): Promise<R> {
   if (call.tool === 'Agent') await startAgent($, call)
+  await noteCall($, call)
   const ran = await run()
   if (call.tool === 'Agent') await endAgent($, call, ran)
   if (!isOk(ran)) return ran
@@ -179,9 +206,11 @@ async function onToolCall<R extends Ran>($: EngineInterface, call: Call, run: ()
   return ran
 }
 
+// The document goes first: emptied while the document stood, the task list would leave the kept plan (carry-hooks.ts)
+// as the bare document, every step back to not started, and /clear would bring that back.
 async function reset($: EngineInterface): Promise<void> {
-  await update($, tasksAtom, () => [])
   await update($, docAtom, () => null)
+  await update($, tasksAtom, () => [])
   await update($, tracksAtom, () => ({}))
   flags.isSettled = false
   flags.quiet?.cancel()
@@ -196,6 +225,12 @@ function lifecycle(on: On): void {
     setLang(await $.env.get('MODZ_LANG').catch(() => undefined))
     flags.cwd = e.cwd.replace(/\/$/, '')
     flags.status = null
+    // A resumed or restarted session holds its desktop list only in the transcript. When it last moved is unknown,
+    // so it is not said to run (a days-old plan would read live); the next move of the step brings it back.
+    if ((await read($, tasksAtom)).length === 0 && (await $.session.turns().catch(() => 0)) > 0) {
+      const rebuilt = await deskTasks($, undefined, true)
+      if (rebuilt.length > 0) await update($, tasksAtom, () => rebuilt)
+    }
     const plan = await currentPlan($)
     const state = planState(plan, { now: await $.clock.now(), touchedAt: flags.touchedAt })
     await writeHub($, hubOf(plan === null ? null : progressOf(plan), state, plan === null ? null : currentStep(plan, await read($, tracksAtom))))
@@ -209,7 +244,9 @@ function lifecycle(on: On): void {
   })
 
   on('session.end', async ($, e, next) => {
-    if (e.reason === 'clear') await reset($)
+    // A /resume goes on as another chat: the left one's plan must not be kept under the arriving id.
+    if (e.reason === 'clear' || e.reason === 'resume') await reset($)
+    if (e.reason !== 'clear') await leavePlan($, e.sessionId)
 
     return next(e)
   }).catch(($, e, next) => next(e))
@@ -223,12 +260,16 @@ function tracking(on: On): void {
     if (agentId !== undefined) {
       await update($, tracksAtom, tracks => settleAgents(tracks, agent => agent.agentId === agentId, { isRunning: false }))
     }
+    const isWrapped = agentId === undefined && flags.isWrapUpPending
+    if (agentId === undefined) flags.isWrapUpPending = false
+    if (isWrapped && e.reason === 'answer' && (await read($, tasksAtom)).length > 0) await setTasks($, finished)
 
     return next(e)
   }).catch(($, e, next) => next(e))
 
   // A finished plan keeps its line until the person moves on.
   on('prompt.submit', async ($, e, next) => {
+    flags.isWrapUpPending = false
     flags.isSettled = (await currentPlan($))?.steps.every(step => step.status === 'completed') ?? false
     if (flags.isSettled) await sync($)
 
@@ -245,9 +286,11 @@ function tracking(on: On): void {
 }
 
 export const register: Register = (on, options) => {
+  flags.isStatusLine = options.statusLine === true
   lifecycle(on)
   tracking(on)
   wireCarry(on)
   wireFinish(on, { touchedAt: () => flags.touchedAt, isStrict: options.holdFinish === true })
   wirePane(on, { touchedAt: () => flags.touchedAt })
+  wireNudge(on)
 }

@@ -41,6 +41,13 @@ export function installsOf(market: Market): Install[] {
 
 export const commandsLine = (guide: ModGuide): string => guide.commands.map(command => `/${command.name}`).join(' · ')
 
+// Under a mod's catalog row: its slash commands, then where its options are set.
+export function guideLine(guide: ModGuide): string {
+  const options = guide.options.length === 0 ? '' : catalogWords().options(guide.options.join(', '))
+
+  return [commandsLine(guide), options].filter(Boolean).join(' · ')
+}
+
 function guideLines(guide: ModGuide): string[] {
   const commands = guide.commands.map(command => `  /${command.name}: ${command.description}`)
   const options = guide.options.length === 0 ? [] : [`  ${catalogWords().options(guide.options.join(', '))}`]

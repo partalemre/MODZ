@@ -1,8 +1,10 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import { openBoard, writeData } from './board'
+import { openBoard, openLink, writeData } from './board'
+import { chatLink } from './chats'
 import { withLiveNow } from './build'
+import { EstimateFailure, failKindOf, kindOfError } from './fail'
 import { collect, estimateOne, hiddenOf, needsEstimate, pathsOf, saveEstimate, setHidden } from './collect'
 import type { Io, Paths } from './collect'
 import { HomeButton } from './kit/home'
@@ -30,7 +32,7 @@ const REFRESH_MS = 120_000
 const DEFAULT_COLUMNS = 48
 
 type Timer = { cancel: () => void }
-const kept = { paths: null as Paths | null, isReading: false, hasReadError: false, timer: null as Timer | null, platform: 'darwin', written: '' }
+const kept = { paths: null as Paths | null, isReading: false, waitingEstimate: null as readonly string[] | null, hasReadError: false, timer: null as Timer | null, platform: 'darwin', written: '', wasDrawn: false, ticket: 0, isEnded: false }
 const motion = paneMotion()
 
 const why = (error: unknown): string => (error instanceof Error ? error.message : String(error))
@@ -40,6 +42,7 @@ function ioOf($: EngineInterface): Io {
     list: dir => $.fs.list(dir),
     read: path => $.fs.read(path),
     write: (path, text) => $.fs.write(path, text),
+    log: text => $.ui.log(text, { to: 'debug' }),
     exists: path => $.fs.exists(path),
     isDir: async path => (await $.fs.stat(path)).kind === 'dir',
     spawn: argv => $.process.spawn({ argv, env: { LC_ALL: 'C' } }),
@@ -50,7 +53,7 @@ function ioOf($: EngineInterface): Io {
     complete: async request => {
       const reply = await $.model.complete({ model: 'haiku', effort: 'low', ...request })
 
-      if (!reply.isAnswered) throw new Error(`model: ${reply.reason === 'api-error' ? reply.error ?? reply.reason : reply.reason}`)
+      if (!reply.isAnswered) throw new EstimateFailure(failKindOf(reply), `model: ${reply.reason === 'api-error' ? reply.error ?? reply.reason : reply.reason}`)
 
       return reply.text
     },
@@ -96,18 +99,27 @@ async function refresh($: EngineInterface, isQuiet = false): Promise<void> {
     kept.hasReadError = false
   } catch (error) {
     kept.hasReadError = true
-    await update($, errorAtom, () => why(error))
+    await update($, errorAtom, () => words().failed(why(error)))
     $.ui.log(`projects: read failed (${why(error)})`, { to: 'debug' })
   } finally {
     kept.isReading = false
     if (!isQuiet) await update($, busyAtom, () => null)
   }
+  const waiting = kept.waitingEstimate
+  kept.waitingEstimate = null
+  if (waiting !== null) await estimate($, waiting)
 }
 
 async function estimate($: EngineInterface, roots: readonly string[]): Promise<void> {
   const snapshot = await read($, snapshotAtom)
-  if (snapshot === null || kept.isReading || kept.paths === null) return
+  if (snapshot === null || kept.paths === null) return
+  // A press during the timed read is kept for when it ends, not dropped with the button still showing.
+  if (kept.isReading) {
+    kept.waitingEstimate = roots
+    return
+  }
   kept.isReading = true
+  const failed: string[] = []
   try {
     for (const [index, root] of roots.entries()) {
       await update($, busyAtom, () => ({ label: 'estimate', done: index, total: roots.length }))
@@ -115,15 +127,15 @@ async function estimate($: EngineInterface, roots: readonly string[]): Promise<v
       if (project === undefined) continue
       try {
         const made = await estimateOne(ioOf($), project)
-        if (made === null) throw new Error('the model gave no usable answer')
+        if (made === null) throw new EstimateFailure('empty', 'the model gave no usable answer')
         await saveEstimate(ioOf($), root, made)
-        await update($, errorAtom, () => '')
       } catch (error) {
-        // One project's failure must not stop the rest, nor pass in silence.
-        await update($, errorAtom, () => `${project.name}: ${why(error)}`)
+        // One project's failure must not stop the rest, nor be wiped by the next one's success.
+        failed.push(`${project.name} (${words().why[kindOfError(error)]})`)
         $.ui.log(`projects: estimate failed for ${project.name} (${why(error)})`, { to: 'debug' })
       }
     }
+    await update($, errorAtom, () => (failed.length === 0 ? '' : words().noEstimate(failed.join(', '))))
   } finally {
     kept.isReading = false
     await update($, busyAtom, () => null)
@@ -131,14 +143,30 @@ async function estimate($: EngineInterface, roots: readonly string[]): Promise<v
   await refresh($)
 }
 
+// An open still on its way when the pane closes or the session ends starts nothing: each close takes a new ticket.
 async function openPane($: EngineInterface): Promise<void> {
+  if (kept.isEnded) return
+  const ticket = kept.ticket
   motion.reset()
   const opened = await $.ui.open({ id: PANE, title: words().title, focus: true })
+  if (ticket !== kept.ticket || kept.isEnded) return
   if (opened.isPlaced && (await $.state.get({ plugin: 'modz', key: 'isOn' })).value === true) {
     await $.state.set({ plugin: 'projects', key: 'shown' }, shownOf(HUB_PANE, await $.clock.now()))
   }
+  if (ticket !== kept.ticket || kept.isEnded) return
   void refresh($)
-  kept.timer ??= $.clock.every(REFRESH_MS, () => void refresh($, true))
+  kept.timer ??= $.clock.every(REFRESH_MS, () => void timedRefresh($))
+}
+
+// A pane can go without this mod hearing a close (the app restarted, the engine's own close): the timed read that
+// finds it neither listed nor drawn since the last one stops, and the next open starts it again. A tab the desktop
+// kept draws while the engine no longer lists it, so a drawing counts as up.
+async function timedRefresh($: EngineInterface): Promise<void> {
+  const isListed = await $.ui.panes().then(panes => panes.some(pane => pane.id === PANE), () => true)
+  const isUp = isListed || kept.wasDrawn
+  kept.wasDrawn = false
+  if (isUp) return refresh($, true)
+  stopTimer()
 }
 
 function actionsOf($: EngineInterface, snapshot: Snapshot | null): PaneActions {
@@ -149,11 +177,15 @@ function actionsOf($: EngineInterface, snapshot: Snapshot | null): PaneActions {
       void update($, unfoldedAtom, () => []).then(() => update($, selectedAtom, () => root))
     },
     togglePlan: path => void update($, openPlanAtom, open => (open === path ? '' : path)),
+    openChat: id => {
+      const link = chatLink(id)
+      if (link !== null) void openLink(ioOf($), { link, platform: kept.platform }).catch((error: unknown) => update($, errorAtom, () => words().failed(why(error))))
+    },
     toggleFold: name => void update($, unfoldedAtom, open => (open.includes(name) ? open.filter(one => one !== name) : [...open, name])),
     openBoard: () => {
       if (kept.paths === null || snapshot === null) return
       const { own } = kept.paths
-      void writeData(ioOf($), own, snapshot).then(() => openBoard(ioOf($), { own, pluginRoot: $.plugin.root, platform: kept.platform })).catch((error: unknown) => update($, errorAtom, () => why(error)))
+      void writeData(ioOf($), own, snapshot).then(() => openBoard(ioOf($), { own, pluginRoot: $.plugin.root, platform: kept.platform })).catch((error: unknown) => update($, errorAtom, () => words().failed(why(error))))
     },
     estimate: () => void estimate($, all.filter(needsEstimate).map(project => project.root)),
     estimateOne: root => void estimate($, [root]),
@@ -165,6 +197,7 @@ function actionsOf($: EngineInterface, snapshot: Snapshot | null): PaneActions {
 }
 
 function stopTimer(): void {
+  kept.ticket += 1
   kept.timer?.cancel()
   kept.timer = null
 }
@@ -175,6 +208,8 @@ const goHome = async ($: EngineInterface): Promise<void> => {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
+    // /clear ends a session and starts the next in the same engine.
+    kept.isEnded = false
     setLang(await $.env.get('MODZ_LANG').catch(() => undefined))
     await $.command.register({ name: 'projects', description: words().command }).catch(() => undefined)
 
@@ -222,6 +257,13 @@ export const register: Register = on => {
     return done
   }).catch(($, e, next) => next(e))
 
+  on('session.end', ($, e, next) => {
+    kept.isEnded = true
+    stopTimer()
+
+    return next(e)
+  })
+
   on('ui.close', { id: PANE }, ($, e, next) => {
     stopTimer()
 
@@ -229,6 +271,7 @@ export const register: Register = on => {
   }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    kept.wasDrawn = true
     const ui = $.ui.resolve(e)
     const nowMs = await $.clock.now()
     const held = await read($, snapshotAtom)

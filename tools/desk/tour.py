@@ -29,7 +29,7 @@ FAMILY_MAX = 3
 # What leaves the panel, costs a model call or changes what the mod is meant to keep: named in the report, never pressed.
 # Its own repo's mod, so this checkout does not hold it; the hub sees the real home's link and offers its row.
 SKIP_ROWS = {'open-transceiver'}
-SKIP_KEY = re.compile(r'modz-home|modz-toggle|estimate|judge|uninstall|disable|turn-off', re.I)
+SKIP_KEY = re.compile(r'modz-home|modz-panel|estimate|judge|uninstall|disable|turn-off', re.I)
 # "Close" shuts the pane the tour is walking, in either language (replay's rt-close): named once, not pressed.
 SKIP_LABEL = re.compile(r'estimate|tahmin|commit|push|gönder|uninstall|kaldır|disable|kapat$|^close$', re.I)
 # Programs a press could reach out of the throwaway world with: answered by a stub on PATH.
@@ -187,11 +187,16 @@ class Tour:
             for line in self.new_log_lines():
                 self.fail(where, f'{key}: {line}')
 
+    def is_page(self):
+        """Whether the hub's pane shows a page of a mod's rather than its own list."""
+        tree = self.d.render(HUB)
+        return isinstance(tree, dict) and 'modz-home' in dict(walk(tree, 'Button'))
+
     def hub(self):
-        if self.ids() == [HUB]:
+        if self.ids() == [HUB] and not self.is_page():
             return True
         self.e.say('/modz')
-        return wait(lambda: HUB in self.ids(), OPEN_WAIT_S * 2)
+        return wait(lambda: HUB in self.ids() and not self.is_page(), OPEN_WAIT_S * 2)
 
     def visit(self, row):
         where = row.removeprefix('open-')
@@ -203,8 +208,10 @@ class Tour:
         if not self.d.press(row, tree=stale).get('handled'):
             self.fail(where, 'the hub row press was dropped')
             return
-        if not wait(lambda: len(self.ids()) == 1 and self.ids() != [HUB], OPEN_WAIT_S):
-            self.fail(where, f'the panel holds {self.ids()}, want the row\'s pane alone')
+        # One pane in the panel: the row's own, or the hub itself drawing the row's page (hooks/pages/: a page
+        # carries the "‹ modz" button, the hub's own list never does).
+        if not wait(lambda: len(self.ids()) == 1 and (self.ids() != [HUB] or self.is_page()), OPEN_WAIT_S):
+            self.fail(where, f'the panel holds {self.ids()}, want the row\'s page or pane alone')
             return
         pane = self.ids()[0]
         time.sleep(SETTLE_S)
@@ -217,8 +224,8 @@ class Tour:
         tree = self.d.render(pane) if self.ids() else None
         if tree and 'modz-home' in dict(walk(tree, 'Button')):
             self.d.press('modz-home', tree=tree)
-            if not wait(lambda: self.ids() == [HUB], OPEN_WAIT_S):
-                self.fail(where, f'← MODZ left {self.ids()}')
+            if not wait(lambda: self.ids() == [HUB] and not self.is_page(), OPEN_WAIT_S):
+                self.fail(where, f'‹ modz left {self.ids()}')
         print(f'    {self.presses - before} presses')
 
     def close_by_hand(self):
@@ -248,6 +255,9 @@ def main(repo, only):
         # A mod that writes its hub row from the first message's hook has written it once one has gone by.
         engine.say('/modz')
         time.sleep(OPEN_WAIT_S / 2)
+        # The hub's own upkeep rows wait in a folded section: opened once, it stays open for the tour.
+        if 'fold-upkeep' in dict(walk(desk.render(HUB), 'Button')):
+            tour.press('fold-upkeep', desk.render(HUB), HUB, 'hub')
         rows = [key for key, _ in walk(desk.render(HUB), 'Button') if key.startswith('open-') and key != 'open-focus' and key not in SKIP_ROWS]
         print('rows:', ', '.join(row.removeprefix('open-') for row in rows))
         for row in rows:

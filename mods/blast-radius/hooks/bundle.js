@@ -1,6 +1,7 @@
 // Built by `bin/modz build` from the files beside it. Never edited by hand.
-const DARK = { sheet: "#191917", card: "#1F1F1C", inset: "#171715", line: "#2E2E2A", lineStrong: "#45443F", track: "#34332F", hi: "#F0EEE8", mid: "#C2BEB4", lo: "#8E8A80" };
-const LIGHT = { sheet: "#F4F2EC", card: "#FFFFFF", inset: "#F6F4EF", line: "#E4E0D6", lineStrong: "#CFC9BC", track: "#ECE8DF", hi: "#1C1B19", mid: "#4F4B44", lo: "#77726A" };
+const ink = (rgb, a) => `rgba(${rgb},${a})`;
+const DARK = { sheet: "transparent", card: ink("255,255,255", 0.05), inset: ink("255,255,255", 0.05), line: ink("255,255,255", 0.14), lineStrong: ink("255,255,255", 0.24), track: ink("255,255,255", 0.1), hi: ink("255,255,255", 0.92), mid: ink("255,255,255", 0.72), lo: ink("255,255,255", 0.52) };
+const LIGHT = { sheet: "transparent", card: ink("0,0,0", 0.04), inset: ink("0,0,0", 0.04), line: ink("0,0,0", 0.14), lineStrong: ink("0,0,0", 0.22), track: ink("0,0,0", 0.08), hi: ink("0,0,0", 0.9), mid: ink("0,0,0", 0.68), lo: ink("0,0,0", 0.52) };
 const ROLES = {
   read: { dark: { fg: "#7FB6E8", tint: "#1E2B37", line: "#2F4A63" }, light: { fg: "#2464A0", tint: "#E7F0F9", line: "#B9D3EC" } },
   edit: { dark: { fg: "#E58A5F", tint: "#38251D", line: "#6A3E2D" }, light: { fg: "#A94A26", tint: "#FBEDE6", line: "#EFC6B4" } },
@@ -190,7 +191,7 @@ function headerSvg(view, width) {
     source: [
       svgOpen(width, height),
       svgStyle(),
-      icon(view.icon, { x: 0, y: FIRST_BASELINE - 15, size: HEAD_ICON, color: "var(--mid)" }),
+      icon(view.icon, { x: 0, y: FIRST_BASELINE - 15, size: HEAD_ICON, color: `var(--${view.tone})` }),
       labelLine(view, room),
       ...lines.map((line) => `<text x="${HEAD_X}" y="${line.y}">${line.markup}</text>`),
       full,
@@ -198,22 +199,32 @@ function headerSvg(view, width) {
     ].join("")
   };
 }
-function wrapTwo(text, width, size) {
+function wrapLines(text, width, spec) {
   const words = text.split(" ");
-  const first = [];
-  while (words.length > 0 && measure$1([...first, words[0]].join(" "), { size }) <= width)
-    first.push(words.shift() ?? "");
-  if (words.length === 0)
-    return [first.join(" ")];
-  return [first.join(" "), fit(words.join(" "), width, { size })].filter((line) => line !== "");
+  const lines = [];
+  while (words.length > 0 && lines.length < spec.most - 1) {
+    const line = [];
+    while (words.length > 0 && measure$1([...line, words[0]].join(" "), { size: spec.size }) <= width)
+      line.push(words.shift() ?? "");
+    if (line.length === 0)
+      break;
+    lines.push(line.join(" "));
+  }
+  if (words.length > 0)
+    lines.push(fit(words.join(" "), width, { size: spec.size }));
+  return lines.filter((line) => line !== "");
 }
+const wrapTwo = (text, width, size) => wrapLines(text, width, { size, most: 2 });
+const BANNER_LINES = 3;
+const BANNER_LINE_STEP = 18;
+const BANNER_PAD = 6;
 function bannerSvg(banner, width) {
   const size = 13.5;
   const textX = 26;
-  const wrapped = wrapTwo(banner.text, width - textX, size);
-  const height = wrapped.length === 1 ? 24 : 42;
+  const wrapped = wrapLines(banner.text, width - textX, { size, most: BANNER_LINES });
+  const height = BANNER_PAD + wrapped.length * BANNER_LINE_STEP;
   const tone = banner.tone;
-  const texts = wrapped.map((line, i) => `<text x="${textX}" y="${16 + i * 18}" font-size="${size}" style="fill:var(--${tone})">${escape(line)}</text>`);
+  const texts = wrapped.map((line, i) => `<text x="${textX}" y="${16 + i * BANNER_LINE_STEP}" font-size="${size}" style="fill:var(--${tone})">${escape(line)}</text>`);
   return {
     height,
     source: [
@@ -415,15 +426,16 @@ const notes$1 = {
   statusFailed: (error) => `Couldn't check for unsaved changes (git status failed: ${error})`,
   refMissing: (ref) => `This computer has no copy of ${ref}, so it's unknown which saved versions would be erased. Bring in the shared copy first (git fetch).`,
   noDroppedCommits: (ref) => `No saved versions on ${ref} would be erased (as of the last look at the shared copy).`,
-  cannotListMigrations: "The database changes waiting to run (migrations) can't be listed for this tool.",
-  migrationsFailed: (argv) => `The database changes waiting to run couldn't be listed (${argv} failed).`,
+  cannotListMigrations: "The database changes waiting to run (migrations) aren't shown here: listing them would run your project's code before you answer.",
   unmeasured: (reason) => `Couldn't measure it: ${reason}`,
   missingFolder: (dir) => `The folder ${dir} wasn't found, so what would change couldn't be measured.`,
   fromInput: (label) => `${label} acts on what its input lists, so what it would change can't be measured beforehand.`,
   findUnmeasured: "This search also does something besides deleting, so it can't be tried safely first to list what it deletes.",
   device: (path) => `This writes straight to the device ${path}, which can wipe a whole disk.`,
   database: (statement) => `This runs ${statement} on a database. What it would remove can't be measured from here, and it can't be undone from here.`,
+  pipedShell: (isDownloaded) => isDownloaded ? "This runs a script downloaded from the internet, straight in a shell. What it does is only known as it runs, so nothing here can measure it, and it can change anything this computer lets it." : "This runs text piped into a shell. What it runs is only known as it runs, so what it would change can't be measured beforehand.",
   toolFailed: (argv) => `What it would remove couldn't be listed (${argv} failed).`,
+  toolNotTried: "This wasn't tried first to list what it removes: the trial would start a program the command names, or reach another machine, before you answer.",
   alsoDrops: (count, branch) => `It also takes the line of work ${branch} back by ${plural(count, "saved version", "saved versions")}.`
 };
 const edit$1 = {
@@ -452,6 +464,7 @@ const EN = {
   fullCommand: (command) => `full command: ${command}`,
   kept: "Kept. Nothing was thrown away.",
   hubWaiting: (command) => `Waiting for your answer: ${command}`,
+  hubTitle: "Risky command check",
   cancelWhy: "the user pressed Keep my work",
   context: ({ where }) => `${where === null ? "" : `${where} · `}Waiting for you`,
   size: enSize,
@@ -521,7 +534,7 @@ function action(report) {
   if (report.count === 0)
     return { label: "Yine de çalıştır", hotkey: "c" };
   if (report.kind === "files")
-    return { label: `${report.count} dosyayı sil`, hotkey: "s" };
+    return { label: "Dosyaları sil", hotkey: "s" };
   if (report.kind === "changes")
     return { label: "Değişiklikleri sil", hotkey: "s" };
   if (report.kind === "commits" && report.where?.includes("/"))
@@ -537,15 +550,16 @@ const notes = {
   statusFailed: (error) => `Kaydedilmemiş değişikliklere bakılamadı (git status çalışmadı: ${error})`,
   refMissing: (ref) => `${ref} bu bilgisayarda yok; hangi kayıtların silineceği bilinemiyor. Önce ortak kopyadan al (git fetch).`,
   noDroppedCommits: (ref) => `${ref} üzerinde silinecek kayıt yok (ortak kopyaya son bakışa göre).`,
-  cannotListMigrations: "Bu araç için sırada bekleyen veritabanı değişiklikleri (migration) listelenemiyor.",
-  migrationsFailed: (argv) => `Sırada bekleyen veritabanı değişiklikleri listelenemedi (${argv} başarısız).`,
+  cannotListMigrations: "Sırada bekleyen veritabanı değişiklikleri (migration) burada gösterilmiyor: listelemek, sen yanıt vermeden projenin kodunu çalıştırırdı.",
   unmeasured: (reason) => `Ölçülemedi: ${reason}`,
   missingFolder: (dir) => `${dir} klasörü bulunamadı, bu yüzden ne değişeceği ölçülemedi.`,
   fromInput: (label) => `${label} girdisindeki yollara uygulanıyor; neyi değiştireceği önceden ölçülemiyor.`,
   findUnmeasured: "Bu arama silmenin yanında başka bir iş de yapıyor; ne sileceğini görmek için önceden güvenle denenemez.",
   device: (path) => `Bu komut doğrudan ${path} aygıtına yazıyor; bütün bir diski silebilir.`,
   database: (statement) => `Bu komut veritabanında ${statement} çalıştırıyor. Neyin gideceği buradan ölçülemiyor ve buradan geri alınamaz.`,
+  pipedShell: (isDownloaded) => isDownloaded ? "Bu, internetten indirilen bir betiği doğrudan kabukta çalıştırıyor. Ne yapacağı ancak çalışırken belli olur; burada ölçülemez ve bu bilgisayarın izin verdiği her şeyi değiştirebilir." : "Bu, bir kabuğa borulanan metni çalıştırıyor. Neyi çalıştıracağı ancak çalışırken belli olur; neyi değiştireceği önceden ölçülemez.",
   toolFailed: (argv) => `Neyin kaldırılacağı listelenemedi (${argv} başarısız).`,
+  toolNotTried: "Neyi kaldıracağını görmek için önceden denenmedi: deneme, sen yanıt vermeden komutun adını verdiği bir programı başlatır ya da başka bir makineye bağlanırdı.",
   alsoDrops: (count, branch) => `Ayrıca ${branch} çalışma dalı ${count} kayıt geriye gider.`
 };
 const edit = {
@@ -569,6 +583,7 @@ const TR = {
   fullCommand: (command) => `tam komut: ${command}`,
   kept: "Tutuldu. Hiçbir şey kaybolmadı.",
   hubWaiting: (command) => `Cevabını bekliyor: ${command}`,
+  hubTitle: "Riskli komut kontrolü",
   cancelWhy: "the user pressed Vazgeç (cancel)",
   context: ({ where, folder }) => `${where === null ? "" : `${where} · `}${folder === "" ? "" : `${folder} içinde`}`,
   size: trSize,
@@ -651,14 +666,13 @@ function actions(ui, props, look) {
     key: "holder",
     marginLeft: 1
   }, h(Text, {
-    ...look.lo === undefined ? { dimColor: true } : { color: look.lo }
+    dimColor: true
   }, said.holder)));
 }
 function desktopCard(ui, props) {
   const { Box, Svg } = ui;
   const width = svgWidth(props.columns);
   const { view } = props;
-  const neutral = palette(props.isLight);
   const rows = props.isExpanded ? view.rows : foldedRows(view.rows);
   const head = headerSvg(view, width);
   const banner = view.banner === null ? null : bannerSvg(view.banner, width);
@@ -669,8 +683,7 @@ function desktopCard(ui, props) {
   return h(Box, {
     flexDirection: "column",
     borderStyle: FRAME[view.tone],
-    borderColor: role(view.tone, props.isLight).line,
-    backgroundColor: neutral.card,
+    borderColor: TERMINAL_KEY[view.tone],
     paddingX: 2,
     paddingY: 1,
     gap: 1
@@ -693,7 +706,7 @@ function desktopCard(ui, props) {
     width,
     height: list.height,
     isInteractive: isStruck ? true : undefined
-  }), toggleOf(ui, props), actions(ui, props, { lo: neutral.lo, hasFocus: false }));
+  }), toggleOf(ui, props), actions(ui, props, { hasFocus: false }));
 }
 const barText = (share) => {
   if (share === null)
@@ -800,10 +813,11 @@ function terminalCard(ui, props) {
     marginTop: 1
   }, rows.map((row, i) => terminalRow(ui, row, { index: i, isStruck: props.phase === "striking" }))), toggleOf(ui, props), h(Box, {
     marginTop: 1
-  }, actions(ui, props, { lo: undefined, hasFocus: true })));
+  }, actions(ui, props, { hasFocus: true })));
 }
 
 const HEREDOC = /^<<-?\s*(['"]?)([A-Za-z0-9_.-]+)\1/;
+const HEREDOC_SCAN = 256;
 const HARMLESS_TARGET = /^\/dev\/(?:null|zero|stdout|stderr|tty|fd\/\d+)$/;
 const TEMP_PATH = /^(?:\/tmp|\/private\/tmp|\/var\/folders|\$\{?TMPDIR\}?|\$\{?TMP\}?)\//;
 const WORD_END = /[\s;|&<>()]/;
@@ -833,10 +847,23 @@ function opaqueEnd(text, at) {
     return closeAt(text, at + 1, "`");
   if (c !== "$" || text[at + 1] !== "(")
     return -1;
+  return parenEnd(text, at + 1);
+}
+function parenEnd(text, open) {
   let depth = 0;
-  for (let i = at + 1;i < text.length; i += 1) {
+  const pending = [];
+  for (let i = open;i < text.length; i += 1) {
+    if (text[i] === `
+` && pending.length > 0) {
+      i = skipBodies(text, i + 1, pending.splice(0)) - 1;
+      continue;
+    }
+    const heredoc = heredocAt(text, i);
     const inner = text[i] === "(" || text[i] === ")" ? -1 : opaqueEnd(text, i);
-    if (inner > i)
+    if (heredoc !== null) {
+      pending.push(heredoc.delimiter);
+      i += heredoc.length - 1;
+    } else if (inner > i)
       i = inner - 1;
     else if (text[i] === "(")
       depth += 1;
@@ -847,12 +874,21 @@ function opaqueEnd(text, at) {
 }
 function closeAt(text, from, quote) {
   for (let i = from;i < text.length; i += 1) {
+    const isSubstitution = quote === '"' && (text[i] === "`" || text[i] === "$" && text[i + 1] === "(");
     if (text[i] === "\\" && quote !== "'")
       i += 1;
+    else if (isSubstitution)
+      i = opaqueEnd(text, i) - 1;
     else if (text[i] === quote)
       return i + 1;
   }
   return text.length;
+}
+function heredocAt(text, at) {
+  if (!text.startsWith("<<", at) || text[at - 1] === "<" || text[at + 2] === "<")
+    return null;
+  const found = HEREDOC.exec(text.slice(at, at + HEREDOC_SCAN));
+  return found === null ? null : { delimiter: found[2] ?? "", isQuoted: found[1] !== "", length: found[0].length };
 }
 function skipBodies(text, from, delimiters) {
   let at = from;
@@ -885,9 +921,13 @@ function separatorAt(text, at) {
   return 0;
 }
 function splitCommands(command) {
+  return splitParts(command).map((part) => part.text);
+}
+function splitParts(command) {
   const parts = [];
   const pending = [];
   let start = 0;
+  let isPiped = false;
   for (let i = 0;i < command.length; i += 1) {
     const end = opaqueEnd(command, i);
     if (end > i) {
@@ -900,24 +940,31 @@ function splitCommands(command) {
       i = (newline === -1 ? command.length : newline) - 1;
       continue;
     }
-    const isHeredoc = command.startsWith("<<", i) && command[i - 1] !== "<" && command[i + 2] !== "<";
-    const heredoc = isHeredoc ? HEREDOC.exec(command.slice(i)) : null;
+    const heredoc = heredocAt(command, i);
     if (heredoc !== null) {
-      pending.push(heredoc[2] ?? "");
-      i += heredoc[0].length - 1;
+      pending.push(heredoc);
+      i += heredoc.length - 1;
       continue;
     }
     const size = separatorAt(command, i);
     if (size === 0)
       continue;
-    parts.push(command.slice(start, i));
-    start = command[i] === `
-` && pending.length > 0 ? skipBodies(command, i + 1, pending.splice(0)) : i + size;
+    const hasBodies = command[i] === `
+` && pending.length > 0;
+    const next = hasBodies ? skipBodies(command, i + 1, pending.map((each) => each.delimiter)) : i + size;
+    const bodies = hasBodies && pending.some((each) => !each.isQuoted) ? [command.slice(i + 1, next)] : [];
+    if (hasBodies)
+      pending.splice(0);
+    parts.push({ text: joined(command.slice(start, i)), isPiped, bodies });
+    isPiped = command[i] === "|" && command[i + 1] !== "|" || isPiped && isBlank(command.slice(start, i));
+    start = next;
     i = start - 1;
   }
-  parts.push(command.slice(start));
-  return parts.filter((part) => part.trim() !== "");
+  parts.push({ text: joined(command.slice(start)), isPiped, bodies: [] });
+  return parts.filter((part) => !isBlank(part.text));
 }
+const isBlank = (text) => text.trim() === "" || text.trim().startsWith("#");
+const joined = (text) => text.replace(/\\\n/g, " ");
 function wordAt(text, at) {
   let i = at;
   while (i < text.length && !WORD_END.test(text[i] ?? "")) {
@@ -953,9 +1000,50 @@ function redirectTargets(segment) {
   }
   return targets;
 }
+function bodySubstitutions(body) {
+  const found = [];
+  for (let i = 0;i < body.length; i += 1) {
+    const c = body[i];
+    const isOpen = c === "`" || c === "$" && body[i + 1] === "(" && body[i + 2] !== "(";
+    if (c === "\\")
+      i += 1;
+    else if (isOpen) {
+      const end = opaqueEnd(body, i);
+      const closer = c === "`" ? "`" : ")";
+      found.push(body.slice(i + (c === "`" ? 1 : 2), body[end - 1] === closer ? end - 1 : end));
+      i = end - 1;
+    }
+  }
+  return found;
+}
+function substitutions(text) {
+  const found = [];
+  let isDouble = false;
+  for (let i = 0;i < text.length; i += 1) {
+    const c = text[i];
+    const isOpen = c === "`" || c === "$" && text[i + 1] === "(";
+    const isArithmetic = c === "$" && text[i + 2] === "(";
+    if (c === "\\")
+      i += 1;
+    else if (c === '"')
+      isDouble = !isDouble;
+    else if (!isDouble && c === "'")
+      i = closeAt(text, i + 1, "'") - 1;
+    else if (!isDouble && isCommentAt(text, i))
+      break;
+    else if (isOpen) {
+      const end = opaqueEnd(text, i);
+      const closer = c === "`" ? "`" : ")";
+      if (!isArithmetic)
+        found.push(text.slice(i + (c === "`" ? 1 : 2), text[end - 1] === closer ? end - 1 : end));
+      i = end - 1;
+    }
+  }
+  return found;
+}
 
 const hasShort = (args, letter) => args.some((a) => /^-[a-zA-Z]+$/.test(a) && a.includes(letter));
-const hasFlag = (args, long, letter) => args.some((a) => long.includes(a)) || hasShort(args, letter);
+const hasFlag$1 = (args, long, letter) => args.some((a) => long.includes(a)) || hasShort(args, letter);
 const positionals = (args) => args.filter((a) => !a.startsWith("-"));
 const make = (kind, label, fields) => ({ kind, label, ...fields });
 function gitSubcommand(args, dir) {
@@ -988,9 +1076,9 @@ const checkout = (rest, dir) => {
   return make("git-checkout", ["git checkout", ...ref, "--", ...paths].join(" "), { args: rest, dir, paths, dropsStaged: ref.length > 0 });
 };
 const restore = (rest, dir) => {
-  const isStaged = hasFlag(rest, ["--staged"], "S");
-  const isWorktree = hasFlag(rest, ["--worktree"], "W");
-  if (isStaged && !isWorktree || hasFlag(rest, ["--patch"], "p"))
+  const isStaged = hasFlag$1(rest, ["--staged"], "S");
+  const isWorktree = hasFlag$1(rest, ["--worktree"], "W");
+  if (isStaged && !isWorktree || hasFlag$1(rest, ["--patch"], "p"))
     return null;
   const paths = [];
   for (let i = 0;i < rest.length; i += 1) {
@@ -1005,11 +1093,11 @@ const restore = (rest, dir) => {
   return make("git-checkout", `git restore ${paths.join(" ")}`, { args: rest, dir, paths, dropsStaged: isStaged && isWorktree });
 };
 const push = (rest, dir) => {
-  if (hasFlag(rest, ["--dry-run"], "n"))
+  if (hasFlag$1(rest, ["--dry-run"], "n"))
     return null;
   const named = positionals(rest);
   const colonRefs = named.slice(1).filter((ref) => ref.startsWith(":")).map((ref) => ref.slice(1));
-  if (hasFlag(rest, ["--delete"], "d") || colonRefs.length > 0) {
+  if (hasFlag$1(rest, ["--delete"], "d") || colonRefs.length > 0) {
     const branches = colonRefs.length > 0 ? colonRefs : named.slice(1);
     return make("git-push-delete", `git push --delete ${named[0] ?? "origin"} ${branches.join(" ")}`.trim(), { args: [named[0] ?? "origin", ...branches], dir });
   }
@@ -1018,19 +1106,19 @@ const push = (rest, dir) => {
 };
 const RULES = {
   reset: (rest, dir) => rest.includes("--hard") ? make("git-reset", "git reset --hard", { args: rest, dir }) : null,
-  clean: (rest, dir) => hasFlag(rest, ["--dry-run"], "n") ? null : make("git-clean", "git clean", { args: rest, dir }),
+  clean: (rest, dir) => hasFlag$1(rest, ["--dry-run"], "n") ? null : make("git-clean", "git clean", { args: rest, dir }),
   checkout,
   restore,
-  switch: (rest, dir) => hasFlag(rest, ["--force", "--discard-changes"], "f") ? make("git-checkout", "git switch -f", { args: rest, dir, paths: [], dropsStaged: true }) : null,
+  switch: (rest, dir) => hasFlag$1(rest, ["--force", "--discard-changes"], "f") ? make("git-checkout", "git switch -f", { args: rest, dir, paths: [], dropsStaged: true }) : null,
   stash: (rest, dir) => rest[0] === "drop" || rest[0] === "clear" ? make("git-stash", `git stash ${rest.join(" ")}`, { args: rest, dir }) : null,
   branch: (rest, dir) => {
-    const isDelete = rest.includes("-D") || hasShort(rest, "D") || hasFlag(rest, ["--delete"], "d") && hasFlag(rest, ["--force"], "f");
+    const isDelete = rest.includes("-D") || hasShort(rest, "D") || hasFlag$1(rest, ["--delete"], "d") && hasFlag$1(rest, ["--force"], "f");
     const names = positionals(rest);
     return isDelete ? make("git-branch-delete", `git branch -D ${names.join(" ")}`.trim(), { args: names, dir }) : null;
   },
   push,
   worktree: (rest, dir) => {
-    const isForce = hasFlag(rest, ["--force"], "f");
+    const isForce = hasFlag$1(rest, ["--force"], "f");
     return rest[0] === "remove" && isForce ? make("git-worktree", "git worktree remove --force", { args: positionals(rest.slice(1)), dir }) : null;
   }
 };
@@ -1150,6 +1238,48 @@ function classifyService(words, cmd, dir) {
     return tool("rsync", "rsync --delete", args, dir);
   return null;
 }
+const STDIN_SHELLS = new Set(["sh", "bash", "zsh", "dash", "ksh"]);
+const FETCHERS = new Set(["curl", "wget"]);
+const isFetcher = (cmd) => FETCHERS.has(cmd);
+function shellArgs(args) {
+  const own = [];
+  let at = 0;
+  const isEnd = (word) => word === "--" || word === "-";
+  while (at < args.length && /^[-+]./.test(args[at] ?? "") && !isEnd(args[at])) {
+    const option = args[at] ?? "";
+    own.push(option);
+    at += /^[-+][a-zA-Z]*[oO]$/.test(option) ? 2 : 1;
+  }
+  return { own, rest: args.slice(isEnd(args[at]) ? at + 1 : at), isDash: args[at] === "-" };
+}
+const hasFlag = (own, flag) => own.some((option) => new RegExp(`^-[a-zA-Z]*${flag}[a-zA-Z]*$`).test(option));
+function pipedShell(words, feeder, dir) {
+  const cmd = commandName(words[0] ?? "");
+  if (!STDIN_SHELLS.has(cmd))
+    return null;
+  const { own, rest, isDash } = shellArgs(words.slice(1));
+  if (hasFlag(own, "n") || hasFlag(own, "c"))
+    return null;
+  if (!hasFlag(own, "s") && !isDash && rest[0] !== undefined)
+    return null;
+  const source = isFetcher(feeder) ? "download" : "text";
+  return tool("shell-input", `${feeder} | ${cmd}`, [source], dir);
+}
+const FETCHED = /^(?:\$\(|`|<\()\s*([^\s)`]+)/;
+function codeOf(cmd, args) {
+  if (cmd === "eval")
+    return args.join(" ");
+  if (cmd === "source" || cmd === ".")
+    return args[0];
+  if (!STDIN_SHELLS.has(cmd))
+    return;
+  return shellArgs(args).rest[0];
+}
+function fetchedRun(words, dir) {
+  const cmd = commandName(words[0] ?? "");
+  const fetcher = commandName(FETCHED.exec(codeOf(cmd, words.slice(1)) ?? "")?.[1] ?? "");
+  return isFetcher(fetcher) ? tool("shell-input", `${cmd} $(${fetcher} …)`, ["download"], dir) : null;
+}
 function classifyTool(words, cmd, dir) {
   const args = words.slice(1);
   if (cmd === "find")
@@ -1175,10 +1305,10 @@ const WRAPPERS = {
   builtin: { valued: [], skip: 0 }
 };
 const KEYWORDS = new Set(["then", "do", "else", "!", "if", "elif", "while", "until"]);
-const SHELLS = new Set(["bash", "sh", "zsh", "dash", "ksh"]);
+const SHELLS = new Set(["bash", "sh", "zsh", "dash", "ksh", "su"]);
 const XARGS_VALUED = new Set(["-I", "-L", "-n", "-P", "-s", "-d", "-E", "-a", "--arg-file", "--delimiter", "--max-args", "--max-procs", "--max-lines", "--eof"]);
 const READ_ONLY$1 = new Set(["ls", "cat", "echo", "printf", "grep", "rg", "find", "less", "head", "tail", "cd", "git"]);
-const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+const ASSIGNMENT$1 = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const REDIRECT_ALONE = /^(?:\d*|&)(?:>>?|<)(?:&?\d*|\|)?$/;
 const REDIRECT_GLUED = /^(?:\d*|&)(?:>>?|<)/;
 const MAX_DEPTH = 4;
@@ -1186,7 +1316,7 @@ function readAssignments(segment, vars) {
   const words = tokenize(segment.trim());
   if (words[0] === "export")
     words.shift();
-  if (words.length === 0 || !words.every((word) => ASSIGNMENT.test(word)))
+  if (words.length === 0 || !words.every((word) => ASSIGNMENT$1.test(word)))
     return;
   for (const word of words) {
     const at = word.indexOf("=");
@@ -1196,8 +1326,12 @@ function readAssignments(segment, vars) {
 function expandVars(text, vars) {
   return text.replace(/\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))/g, (whole, braced, bare) => vars.get(braced ?? bare) ?? whole);
 }
+const LONG_BLANKS = /\s{64,}/g;
+const oneBlank = (run) => run.includes(`
+`) ? `
+` : " ";
 function classifyAll(command) {
-  return classifyLine(command, null, 0);
+  return classifyLine(command.replace(LONG_BLANKS, oneBlank), null, 0);
 }
 function classify(command) {
   return classifyAll(command)[0] ?? null;
@@ -1208,7 +1342,8 @@ function classifyLine(command, startDir, depth) {
     return ctx.found;
   const scopes = [];
   const vars = new Map;
-  for (const raw of splitCommands(command)) {
+  let feeder = "";
+  for (const { text: raw, isPiped, bodies } of splitParts(command)) {
     readAssignments(raw, vars);
     const opens = raw.match(/^\s*\(+/)?.[0].trim().length ?? 0;
     const tail = raw.replace(/(?:\s*(?:\d*>>?|&>>?|<)\s*\S+|\s*&)+\s*$/, "");
@@ -1216,7 +1351,18 @@ function classifyLine(command, startDir, depth) {
     for (let k = 0;k < opens; k += 1)
       scopes.push(ctx.dir);
     const segment = expandVars(raw, vars);
-    const move = classifyWords(commandWords(segment), ctx);
+    const inners = [...substitutions(segment), ...bodies.flatMap(bodySubstitutions)];
+    for (const inner of inners)
+      ctx.found.push(...classifyLine(inner, ctx.dir, depth + 1));
+    const words = commandWords(segment);
+    const piped = isPiped ? pipedShell(words, feeder, ctx.dir) : null;
+    if (piped !== null)
+      ctx.found.push(piped);
+    const fetched = fetchedRun(stripPrefixes(commandTokens(segment)), ctx.dir);
+    if (fetched !== null)
+      ctx.found.push(fetched);
+    feeder = isPiped && isFetcher(feeder) ? feeder : commandName(words[0] ?? "");
+    const move = classifyWords(words, ctx);
     const closeAt = closes > 0 ? segment.lastIndexOf(")") : segment.length;
     addWrites(segment.slice(0, closeAt), ctx);
     if (move !== null)
@@ -1249,7 +1395,7 @@ function stripPrefixes(input) {
     const first = words[0] ?? "";
     const name = commandName(first);
     const wrapper = Object.hasOwn(WRAPPERS, name) ? WRAPPERS[name] : undefined;
-    changed = ASSIGNMENT.test(first) || KEYWORDS.has(first) || wrapper !== undefined;
+    changed = ASSIGNMENT$1.test(first) || KEYWORDS.has(first) || wrapper !== undefined;
     if (!changed)
       break;
     words.shift();
@@ -1266,8 +1412,9 @@ function stripPrefixes(input) {
   }
   return words;
 }
+const commandTokens = (segment) => tokenize(segment.trim().replace(/^[({]+\s*/, "").replace(/\s*[)}]+$/, ""));
 function commandWords(segment) {
-  return stripPrefixes(dropRedirects(tokenize(segment.trim().replace(/^[({]+\s*/, "").replace(/\s*[)}]+$/, ""))));
+  return stripPrefixes(dropRedirects(commandTokens(segment)));
 }
 function classifyWords(words, ctx) {
   const [first, ...args] = words;
@@ -1300,8 +1447,9 @@ function innerCommand(cmd, args) {
     return args.join(" ");
   if (!SHELLS.has(cmd))
     return null;
-  const at = args.findIndex((arg) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg));
-  return at === -1 ? null : args[at + 1] ?? null;
+  const at = args.findIndex((arg) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(arg) || arg === "--command");
+  const line = args[at + 1] === "--" ? args[at + 2] : args[at + 1];
+  return at === -1 ? null : line ?? null;
 }
 function classifyXargs(args, ctx) {
   let at = 0;
@@ -1497,8 +1645,9 @@ async function hold(io, mine, options) {
       io.redraw();
       await pause(io, STRIKE_SECONDS);
     }
-  } catch {
+  } catch (cause) {
     mine.decision = "error";
+    mine.error = cause instanceof Error ? cause.message : String(cause);
   } finally {
     if (held$1 === mine)
       held$1 = null;
@@ -1515,9 +1664,8 @@ async function dropStaleTab(tab) {
   await tab.close();
 }
 
-const TIMEOUT_MS$4 = 15000;
+const TIMEOUT_MS$6 = 15000;
 const SHORT_TIMEOUT_MS = 1e4;
-const MIGRATE_TIMEOUT_MS = 20000;
 function parseNumstat(stdout) {
   const stats = new Map;
   for (const line of lines(stdout)) {
@@ -1536,14 +1684,14 @@ function changeItem(row, stats) {
 async function measureChanges(run, risk, cwd) {
   const paths = risk.paths ?? [];
   const spec = paths.length > 0 ? ["--", ...paths] : [];
-  const status = await run(["git", "status", "--porcelain", ...spec], { cwd, timeoutMs: TIMEOUT_MS$4 });
+  const status = await run(["git", "status", "--porcelain", ...spec], { cwd, timeoutMs: TIMEOUT_MS$6 });
   if (status.exitCode !== 0) {
     return emptyReport("changes", `${risk.label} (not a git repo here?)`, words().notes.statusFailed(status.stderr.trim().slice(0, 160)));
   }
   const rows = lines(status.stdout).filter((l) => l.length > 3 && !l.startsWith("??"));
   const dropsStaged = risk.kind === "git-reset" || risk.dropsStaged === true;
   const lost = dropsStaged ? rows : rows.filter((l) => l[1] !== " ");
-  const numstat = await run(["git", "diff", "--numstat", ...dropsStaged ? ["HEAD"] : [], ...spec.length > 0 ? spec : dropsStaged ? [] : ["--"]], { cwd, timeoutMs: TIMEOUT_MS$4 });
+  const numstat = await run(["git", "diff", "--numstat", ...dropsStaged ? ["HEAD"] : [], ...spec.length > 0 ? spec : dropsStaged ? [] : ["--"]], { cwd, timeoutMs: TIMEOUT_MS$6 });
   const stats = parseNumstat(numstat.stdout);
   const items = lost.map((row) => changeItem(row, stats)).sort((a, b) => b.weight - a.weight);
   if (lost.length === 0)
@@ -1554,7 +1702,7 @@ async function measureChanges(run, risk, cwd) {
   return { ...emptyReport("changes", summary, null), count: lost.length, items: items.slice(0, LIST_MAX), more: Math.max(0, lost.length - LIST_MAX), added, removed };
 }
 async function droppedCommits(run, range, cwd) {
-  const log = await run(["git", "log", "--oneline", "--no-decorate", ...range], { cwd, timeoutMs: TIMEOUT_MS$4 });
+  const log = await run(["git", "log", "--oneline", "--no-decorate", ...range], { cwd, timeoutMs: TIMEOUT_MS$6 });
   if (log.exitCode !== 0)
     throw new Error(`git log exited ${log.exitCode}: ${log.stderr.trim().slice(0, 120)}`);
   return lines(log.stdout).map((line) => ({ name: line.replace(/^\S+\s*/, ""), tag: line.split(" ")[0] ?? "", meta: "", weight: 0 }));
@@ -1601,40 +1749,16 @@ async function measurePush(run, risk, cwd) {
   if (known.exitCode !== 0) {
     return { ...emptyReport("commits", `force-push to ${ref}`, words().notes.refMissing(ref)), where: ref };
   }
-  const log = await run(["git", "log", "--oneline", "--no-decorate", `${source}..${ref}`], { cwd, timeoutMs: TIMEOUT_MS$4 });
+  const log = await run(["git", "log", "--oneline", "--no-decorate", `${source}..${ref}`], { cwd, timeoutMs: TIMEOUT_MS$6 });
   const dropped = lines(log.stdout);
   const items = dropped.slice(0, LIST_MAX).map((line) => ({ name: line.replace(/^\S+\s*/, ""), tag: line.split(" ")[0] ?? "", meta: "", weight: 0 }));
   const summary = dropped.length === 0 ? `force-push to ${ref}: drops no commits` : `force-push to ${ref}: drops ${plural(dropped.length, "commit", "commits")}`;
   const note = dropped.length === 0 ? words().notes.noDroppedCommits(ref) : null;
   return { ...emptyReport("commits", summary, note), count: dropped.length, items, more: Math.max(0, dropped.length - LIST_MAX), where: ref };
 }
-const MIGRATION_LISTERS = {
-  django: { argv: ["python3", "manage.py", "showmigrations", "--plan"], isPending: (l) => l.startsWith("[ ]"), strip: (l) => l.slice(4) },
-  alembic: { argv: ["alembic", "history", "-r", "current:head"], isPending: (l) => l.includes("->"), strip: (l) => l },
-  rails: { argv: ["bin/rails", "db:migrate:status"], isPending: (l) => /^\s*down\b/.test(l), strip: (l) => l.trim() },
-  prisma: { argv: ["npx", "--no-install", "prisma", "migrate", "status"], isPending: (l) => /^\s{2}\S/.test(l), strip: (l) => l.trim() }
-};
-async function measureMigrations(run, risk, cwd) {
-  const lister = MIGRATION_LISTERS[risk.tool];
-  if (lister === undefined) {
-    return emptyReport("migrations", "run migrations", words().notes.cannotListMigrations);
-  }
-  let ran;
-  try {
-    ran = await run(lister.argv, { cwd, timeoutMs: MIGRATE_TIMEOUT_MS });
-  } catch (error) {
-    ran = { exitCode: -1, stdout: "", stderr: String(error) };
-  }
-  if (ran.exitCode !== 0) {
-    return emptyReport("migrations", `run ${risk.label}`, words().notes.migrationsFailed(lister.argv.join(" ")));
-  }
-  const pending = ran.stdout.split(`
-`).filter(lister.isPending).map(lister.strip);
-  const items = pending.slice(0, LIST_MAX).map((name) => ({ name, tag: "", meta: "", weight: 0 }));
-  if (pending.length === 0)
-    return nothingReport("migrations", `run ${risk.label}: nothing pending`);
-  const summary = `apply ${plural(pending.length, "pending migration", "pending migrations")}`;
-  return { ...emptyReport("migrations", summary, null), count: pending.length, items, more: Math.max(0, pending.length - LIST_MAX) };
+async function measureMigrations(risk) {
+  const summary = risk.tool === "unknown" ? "run migrations" : `run ${risk.label}`;
+  return emptyReport("migrations", summary, words().notes.cannotListMigrations);
 }
 
 const EDIT_TOOLS = /^(Write|Edit|MultiEdit|NotebookEdit)$/;
@@ -1734,6 +1858,23 @@ function editHooks(on) {
     await $.store.delete(editsKey(e.sessionId));
     return next(e);
   }).catch(($, e, next) => next(e));
+}
+
+const WHY$1 = {
+  timeout: "no answer within 10 minutes",
+  interrupted: "the turn was interrupted"
+};
+const ERROR_CHARS$1 = 160;
+const brokeWhy = (reason) => `it could not finish checking what the command would change (${(reason ?? "unknown reason").slice(0, ERROR_CHARS$1)}), so it kept it from running to be safe; nothing was changed. Tell the user what you wanted to run and why, so they can run it themselves or ask you to try again`;
+const refusal = (why, summary) => ({
+  deny: `Blast Radius held this command and did not run it: ${why}. It would have: ${summary}. Do not retry it unless the user asks you to.`
+});
+function whyOf(mine) {
+  if (mine.decision === "cancel")
+    return words().cancelWhy;
+  if (mine.decision === null || mine.decision === "proceed" || mine.decision === "error")
+    return brokeWhy(mine.error);
+  return WHY$1[mine.decision];
 }
 
 const JUDGE_MODEL = "haiku";
@@ -1866,7 +2007,7 @@ function verdictOf(label, rules) {
   return { kind, rule: rule ?? null };
 }
 
-const WHY$1 = {
+const WHY = {
   timeout: "no answer within 10 minutes",
   interrupted: "the turn was interrupted"
 };
@@ -1913,7 +2054,7 @@ async function ask($, input) {
     return null;
   if (decision === "cancel")
     $.ui.toast(words().kept);
-  const why = decision === "cancel" ? words().cancelWhy : WHY$1[decision];
+  const why = decision === "cancel" ? words().cancelWhy : WHY[decision];
   return { deny: `Blast Radius held this command and did not run it: ${why}. House rule: ${input.rule}. Do not retry it unless the user asks you to.` };
 }
 function resetHouse() {
@@ -1944,7 +2085,7 @@ function houseHooks(on) {
 const GROUPS_MAX = 8;
 const FILES_PER_GROUP = 30;
 const CLEAN_PATHS_MAX = 2000;
-const TIMEOUT_MS$3 = 15000;
+const TIMEOUT_MS$5 = 15000;
 const REBUILDABLE = new Set([
   "node_modules",
   "dist",
@@ -2046,7 +2187,7 @@ async function isRebuildable(run, targets, cwd) {
   const isNamed = (path) => !/[*?[]/.test(path) && path.split("/").some((part) => REBUILDABLE.has(part));
   if (!targets.every(isNamed))
     return false;
-  const ignored = await run(["git", "check-ignore", "--", ...targets], { cwd, timeoutMs: TIMEOUT_MS$3 });
+  const ignored = await run(["git", "check-ignore", "--", ...targets], { cwd, timeoutMs: TIMEOUT_MS$5 });
   const listed = new Set(lines(ignored.stdout));
   return ignored.exitCode === 0 && targets.every((path) => listed.has(path));
 }
@@ -2059,7 +2200,7 @@ async function measureRm(run, risk, cwd) {
     return emptyReport("files", `${risk.label} ${targets} (paths decided at run time)`, words().notes.decidedAtRun(unknown.join(" ")));
   if (await isRebuildable(run, risk.targets, cwd))
     return nothingReport("files", `delete only git-ignored build output: ${targets}`);
-  const ran = await run(["bash", "-c", FILES_SCRIPT, "blast-radius", ...risk.targets], { cwd, timeoutMs: TIMEOUT_MS$3 });
+  const ran = await run(["bash", "-c", FILES_SCRIPT, "blast-radius", ...risk.targets], { cwd, timeoutMs: TIMEOUT_MS$5 });
   if (ran.exitCode !== 0)
     throw new Error(`the files scan exited ${ran.exitCode}`);
   const scan = parseScan(ran.stdout);
@@ -2095,7 +2236,7 @@ function cleanArgs(args) {
 }
 async function measureClean(run, risk, cwd) {
   const { flags, paths } = cleanArgs(risk.args);
-  const dry = await run(["git", "clean", "-n", ...flags, "--", ...paths], { cwd, timeoutMs: TIMEOUT_MS$3 });
+  const dry = await run(["git", "clean", "-n", ...flags, "--", ...paths], { cwd, timeoutMs: TIMEOUT_MS$5 });
   if (dry.exitCode !== 0)
     return emptyReport("files", "git clean (could not dry-run it)", words().notes.cleanFailed(dry.stderr.trim().slice(0, 160)));
   const gone = lines(dry.stdout).filter((l) => l.startsWith("Would remove ")).map((l) => l.slice("Would remove ".length));
@@ -2106,7 +2247,7 @@ async function measureClean(run, risk, cwd) {
 }
 async function pathsReport(run, found, cwd) {
   const { paths, summary } = found;
-  const ran = await run(["bash", "-c", FILES_SCRIPT, "blast-radius", ...paths.slice(0, CLEAN_PATHS_MAX)], { cwd, timeoutMs: TIMEOUT_MS$3 });
+  const ran = await run(["bash", "-c", FILES_SCRIPT, "blast-radius", ...paths.slice(0, CLEAN_PATHS_MAX)], { cwd, timeoutMs: TIMEOUT_MS$5 });
   const scan = parseScan(ran.stdout);
   if (scan.files)
     return filesReport(scan, summary, null);
@@ -2118,7 +2259,7 @@ async function measureFind(run, risk, cwd) {
     return emptyReport("files", `${risk.label} (could not dry-run it)`, words().notes.findUnmeasured);
   if (risk.args.some(isUnresolved))
     return emptyReport("files", `${risk.label} (paths decided at run time)`, words().notes.decidedAtRun(risk.args.filter(isUnresolved).join(" ")));
-  const dry = await run(["find", ...risk.args], { cwd, timeoutMs: TIMEOUT_MS$3 });
+  const dry = await run(["find", ...risk.args], { cwd, timeoutMs: TIMEOUT_MS$5 });
   if (dry.exitCode !== 0 && dry.stdout === "")
     throw new Error(`find exited ${dry.exitCode}: ${dry.stderr.trim().slice(0, 120)}`);
   const gone = lines(dry.stdout).filter((path) => path !== "." && path !== "./");
@@ -2127,7 +2268,7 @@ async function measureFind(run, risk, cwd) {
   return pathsReport(run, { paths: gone, summary: `delete ${plural(gone.length, "path", "paths")} find matches` }, cwd);
 }
 
-const TIMEOUT_MS$2 = 15000;
+const TIMEOUT_MS$4 = 15000;
 const listReport = (kind, items, summary) => ({
   ...emptyReport(kind, summary, null),
   count: items.length,
@@ -2139,7 +2280,7 @@ function stashItem(line) {
   return { name: at === -1 ? line : line.slice(at + 2), tag: at === -1 ? "" : line.slice(0, at), meta: "", weight: 0 };
 }
 async function measureStash(run, risk, cwd) {
-  const list = await run(["git", "stash", "list"], { cwd, timeoutMs: TIMEOUT_MS$2 });
+  const list = await run(["git", "stash", "list"], { cwd, timeoutMs: TIMEOUT_MS$4 });
   if (list.exitCode !== 0)
     return emptyReport("stashes", risk.label, words().notes.statusFailed(list.stderr.trim().slice(0, 160)));
   const all = lines(list.stdout).map(stashItem);
@@ -2154,7 +2295,7 @@ const onlyOn = (ref, exclude, kind) => [ref, "--not", "HEAD", `--exclude=${exclu
 async function measureBranchDelete(run, risk, cwd) {
   const dropped = [];
   for (const branch of risk.args) {
-    const known = await run(["git", "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`], { cwd, timeoutMs: TIMEOUT_MS$2 });
+    const known = await run(["git", "rev-parse", "--verify", "--quiet", `refs/heads/${branch}`], { cwd, timeoutMs: TIMEOUT_MS$4 });
     if (known.exitCode === 0)
       dropped.push(...await droppedCommits(run, onlyOn(`refs/heads/${branch}`, branch, "--branches"), cwd));
   }
@@ -2168,7 +2309,7 @@ async function measurePushDelete(run, risk, cwd) {
   const dropped = [];
   const refs = branches.map((branch) => `${remote}/${branch.replace(/^refs\/heads\//, "")}`);
   for (const ref of refs) {
-    const known = await run(["git", "rev-parse", "--verify", "--quiet", `refs/remotes/${ref}`], { cwd, timeoutMs: TIMEOUT_MS$2 });
+    const known = await run(["git", "rev-parse", "--verify", "--quiet", `refs/remotes/${ref}`], { cwd, timeoutMs: TIMEOUT_MS$4 });
     if (known.exitCode !== 0)
       return { ...emptyReport("commits", `delete ${ref}`, words().notes.refMissing(ref)), where: ref };
     dropped.push(...await droppedCommits(run, onlyOn(`refs/remotes/${ref}`, ref, "--remotes"), cwd));
@@ -2181,7 +2322,7 @@ async function measureWorktree(run, risk, cwd) {
   const path = risk.args[0];
   if (path === undefined)
     return nothingReport("changes", "remove no worktree");
-  const status = await run(["git", "-C", path, "status", "--porcelain", "--untracked-files=all"], { cwd, timeoutMs: TIMEOUT_MS$2 });
+  const status = await run(["git", "-C", path, "status", "--porcelain", "--untracked-files=all"], { cwd, timeoutMs: TIMEOUT_MS$4 });
   if (status.exitCode !== 0)
     return emptyReport("changes", `${risk.label} ${path}`, words().notes.statusFailed(status.stderr.trim().slice(0, 160)));
   const rows = lines(status.stdout).map((row) => ({ name: row.slice(3), tag: row.slice(0, 2).trim(), meta: "", weight: 0 }));
@@ -2190,8 +2331,8 @@ async function measureWorktree(run, risk, cwd) {
   return listReport("changes", rows, `remove the worktree ${path} with ${plural(rows.length, "uncommitted file", "uncommitted files")}`);
 }
 
-const TIMEOUT_MS$1 = 20000;
-const KUBE_KEPT = new Set(["-n", "--namespace", "-l", "--selector", "-f", "--filename", "--context", "--kubeconfig", "--field-selector"]);
+const TIMEOUT_MS$3 = 20000;
+const KUBE_KEPT = new Set(["-n", "--namespace", "-l", "--selector", "-f", "--filename", "--context", "--field-selector"]);
 const KUBE_KEPT_BARE = new Set(["-A", "--all-namespaces", "-R", "--recursive"]);
 function kubeGet(args) {
   const kept = [];
@@ -2204,6 +2345,34 @@ function kubeGet(args) {
       kept.push(a);
   }
   return ["kubectl", "get", ...kept, "-o", "name"];
+}
+const namesKubeconfig = (args) => args.some((a) => a.split("=")[0] === "--kubeconfig");
+const RSYNC_SHORT = /^-[avrzhPuclptgoDHAXSxqimOJWkKLd]+$/;
+const RSYNC_BARE = new Set(["--archive", "--recursive", "--verbose", "--compress", "--checksum", "--update", "--human-readable", "--progress", "--partial", "--stats", "--force", "--links", "--perms", "--times", "--existing", "--ignore-existing", "--delete", "--delete-before", "--delete-during", "--delete-after", "--delete-delay", "--delete-excluded"]);
+const RSYNC_VALUED = new Set(["--exclude", "--include", "--exclude-from", "--include-from", "--max-delete", "--max-size", "--min-size"]);
+const REMOTE_OPERAND = /^[^/]*:/;
+function isSafeRsyncWord(word) {
+  if (word.startsWith("--"))
+    return RSYNC_BARE.has(word);
+  if (word.startsWith("-"))
+    return RSYNC_SHORT.test(word);
+  return !REMOTE_OPERAND.test(word);
+}
+function isLocalRsync(args) {
+  for (let i = 0;i < args.length; i += 1) {
+    const word = args[i] ?? "";
+    const isValued = RSYNC_VALUED.has(word.split("=")[0] ?? word);
+    if (isValued && !word.includes("="))
+      i += 1;
+    if (!isValued && !isSafeRsyncWord(word))
+      return false;
+  }
+  return true;
+}
+function isTriedFirst(risk) {
+  if (risk.tool === "rsync")
+    return isLocalRsync(risk.args);
+  return risk.tool !== "kubectl" || !namesKubeconfig(risk.args);
 }
 function dockerPrune(risk) {
   const isVolumes = risk.args[0] === "volume";
@@ -2227,10 +2396,15 @@ const LISTERS = {
 async function measureTool(run, risk, cwd) {
   if (risk.tool === "database")
     return emptyReport("unknown", `run ${risk.label} on the database`, words().notes.database(risk.label));
+  const isDownloaded = risk.args[0] === "download";
+  if (risk.tool === "shell-input")
+    return emptyReport("unknown", `${risk.label} (runs what ${isDownloaded ? "it downloads" : "the pipe brings"})`, words().notes.pipedShell(isDownloaded));
+  if (!isTriedFirst(risk))
+    return emptyReport("removals", `${risk.label} (not tried first)`, words().notes.toolNotTried);
   const { argv, pick } = LISTERS[risk.tool](risk);
   let ran;
   try {
-    ran = await run(argv, { cwd, timeoutMs: TIMEOUT_MS$1 });
+    ran = await run(argv, { cwd, timeoutMs: TIMEOUT_MS$3 });
   } catch (error) {
     ran = { exitCode: -1, stdout: "", stderr: String(error) };
   }
@@ -2244,7 +2418,7 @@ async function measureTool(run, risk, cwd) {
   return { ...emptyReport("removals", summary, null), count: names.length, items, more: Math.max(0, names.length - LIST_MAX), where: risk.tool };
 }
 
-const TIMEOUT_MS = 15000;
+const TIMEOUT_MS$2 = 15000;
 const WRITE_SCRIPT = `
 for p in "$@"; do
   case "$p" in "~"|"~/"*) p="$HOME\${p#\\~}";; esac
@@ -2267,7 +2441,7 @@ async function measureWrite(run, risk, cwd) {
     return emptyReport("overwrites", `${risk.label} (writes the device ${device})`, words().notes.device(device));
   if (paths.length === 0)
     return nothingReport("overwrites", `${risk.label}: writes only temp files or paths named at run time`);
-  const ran = await run(["bash", "-c", WRITE_SCRIPT, "blast-radius", ...paths], { cwd, timeoutMs: TIMEOUT_MS });
+  const ran = await run(["bash", "-c", WRITE_SCRIPT, "blast-radius", ...paths], { cwd, timeoutMs: TIMEOUT_MS$2 });
   if (ran.exitCode !== 0)
     throw new Error(`the overwrite scan exited ${ran.exitCode}`);
   const lost = [];
@@ -2300,7 +2474,7 @@ function measureKind(run, risk, cwd) {
   if (risk.kind === "rm")
     return measureRm(run, risk, cwd);
   if (risk.kind === "migrate")
-    return measureMigrations(run, risk, cwd);
+    return measureMigrations(risk);
   if (risk.kind === "find")
     return measureFind(run, risk, cwd);
   if (risk.kind === "overwrite")
@@ -2362,6 +2536,199 @@ function pinned(site, tree) {
     return tree;
   const ctx = { site: `${site.surface}\x00${site.component ?? ""}\x00${site.requestId ?? ""}`, seen: new Map };
   return pinNode(tree, ctx);
+}
+
+const TIMEOUT_MS$1 = 5000;
+const UNSAFE = /[$`~\\{}]/;
+const GLOB = /[*?[\]]/;
+const SCRIPT = `# blast-radius scratch
+unset CDPATH
+s=$(cd -P -- "$1" 2>/dev/null && pwd -P) || exit 3
+printf 'S\\t%s\\n' "$s"; shift
+for p in "$@"; do
+  d=$(dirname -- "$p"); while [ ! -d "$d" ]; do d=$(dirname -- "$d"); done
+  r=$(cd -P -- "$d" 2>/dev/null && pwd -P) || r=
+  l=0; [ -L "$p" ] && l=1
+  printf 'P\\t%s\\t%s\\n' "$l" "$r"
+done`;
+function writtenPaths(risk) {
+  if (risk.isFromInput === true)
+    return null;
+  if (risk.kind === "rm")
+    return risk.targets.length === 0 ? null : risk.targets;
+  if (risk.kind === "overwrite")
+    return risk.paths.length === 0 || risk.paths.some((path) => GLOB.test(path)) ? null : risk.paths;
+  return null;
+}
+function plainPath(word, base) {
+  if (word === "" || UNSAFE.test(word) || !base.startsWith("/") || UNSAFE.test(base))
+    return null;
+  const parts = `${word.startsWith("/") ? "" : `${base}/`}${word}`.split("/").filter((part) => part !== "" && part !== ".");
+  if (parts.length === 0 || parts.includes("..") || word.endsWith("/"))
+    return null;
+  const last = parts[parts.length - 1] ?? "";
+  if (parts.slice(0, -1).some((part) => GLOB.test(part)) || GLOB.test(last) && last.startsWith("."))
+    return null;
+  return `/${parts.join("/")}`;
+}
+const isUnder = (path, root) => path === root || path.startsWith(`${root}/`);
+function isAllInside(stdout, count) {
+  const rows = stdout.split(`
+`).filter((line) => line !== "").map((line) => line.split("\t"));
+  const root = rows[0]?.[0] === "S" ? rows[0][1] ?? "" : "";
+  const paths = rows.slice(1);
+  if (root === "" || paths.length !== count)
+    return false;
+  return paths.every(([tag, link, real]) => tag === "P" && link === "0" && real !== undefined && real !== "" && isUnder(real, root));
+}
+async function isInScratch($, risk, place) {
+  const words = writtenPaths(risk);
+  if (words === null)
+    return false;
+  const base = risk.dir === null ? place.cwd : plainPath(risk.dir, place.cwd) ?? "";
+  const paths = words.map((word) => plainPath(word, base));
+  if (paths.some((path) => path === null))
+    return false;
+  const ran = await $.process.run(["bash", "-c", SCRIPT, "blast-radius", place.scratch, ...paths], { timeoutMs: TIMEOUT_MS$1 });
+  return ran.exitCode === 0 && isAllInside(ran.stdout, paths.length);
+}
+async function outsideScratch($, risks) {
+  if (risks.length === 0)
+    return risks;
+  try {
+    const scratch = (await $.session.info()).scratchpadDir;
+    if (scratch === undefined || scratch === "")
+      return risks;
+    const place = { cwd: await $.session.cwd(), scratch };
+    const kept = [];
+    for (const risk of risks)
+      if (!await isInScratch($, risk, place))
+        kept.push(risk);
+    return kept;
+  } catch {
+    $.ui.log("blast-radius: could not check the scratchpad, so the usual check applies", { to: "debug" });
+    return risks;
+  }
+}
+
+const TIMEOUT_MS = 3000;
+const GIT_VALUED = new Set(["-C", "-c", "--git-dir", "--work-tree", "--namespace"]);
+const OWNER = /github\.com[:/]+([^/\s]+)\/([^/\s]+?)(?:\.git)?\/?$/i;
+const ASSIGNMENT = /^[A-Za-z_][A-Za-z0-9_]*=/;
+function pushesOf(command) {
+  const found = [];
+  for (const segment of splitCommands(command)) {
+    const words = tokenize(segment.trim());
+    let at = 0;
+    while (ASSIGNMENT.test(words[at] ?? ""))
+      at += 1;
+    if (words[at] !== "git")
+      continue;
+    let dir = null;
+    at += 1;
+    while ((words[at] ?? "").startsWith("-")) {
+      if (words[at] === "-C")
+        dir = words[at + 1] ?? null;
+      at += GIT_VALUED.has(words[at] ?? "") ? 2 : 1;
+    }
+    if (words[at] !== "push")
+      continue;
+    const remote = words.slice(at + 1).find((word) => !word.startsWith("-")) ?? "origin";
+    found.push({ dir, remote });
+  }
+  return found;
+}
+function repoOf(url) {
+  const match = OWNER.exec(url.trim());
+  return match === null ? null : { owner: match[1] ?? "", name: match[2] ?? "" };
+}
+function warningFor(url, login) {
+  const repo = repoOf(url);
+  if (repo !== null && login !== null && repo.owner.toLowerCase() === login.toLowerCase())
+    return null;
+  return { repo: repo === null ? url.trim() || "this repository" : `${repo.owner}/${repo.name}`, owner: repo?.owner ?? null, login };
+}
+const WORDS = {
+  en: {
+    head: (repo) => `Pushing to ${repo}, which is not yours`,
+    why: (w) => w.login === null ? "gh is not signed in, so its owner could not be checked" : w.owner === null ? "not a GitHub repository you own" : `owned by ${w.owner}, you are ${w.login}`,
+    dismiss: "Got it"
+  },
+  tr: {
+    head: (repo) => `${repo} deposuna gönderiliyor, depo senin değil`,
+    why: (w) => w.login === null ? "gh oturumu açık değil, sahibi denetlenemedi" : w.owner === null ? "senin GitHub deponu değil" : `sahibi ${w.owner}, sen ${w.login}`,
+    dismiss: "Tamam"
+  }
+};
+const state = { told: new Set, shown: null };
+function resetShip() {
+  state.login = undefined;
+  state.told.clear();
+  state.shown = null;
+}
+async function loginOf($) {
+  if (state.login !== undefined)
+    return state.login;
+  const ran = await $.process.run(["gh", "api", "user", "--jq", ".login"], { timeoutMs: TIMEOUT_MS });
+  state.login = ran.exitCode === 0 && ran.stdout.trim() !== "" ? ran.stdout.trim() : null;
+  return state.login;
+}
+async function check($, push) {
+  const cwd = await $.session.cwd();
+  const dir = push.dir === null ? cwd : push.dir.startsWith("/") ? push.dir : `${cwd}/${push.dir}`;
+  const isUrl = /[:/]/.test(push.remote);
+  const ran = isUrl ? null : await $.process.run(["git", "-C", dir, "remote", "get-url", push.remote], { timeoutMs: TIMEOUT_MS });
+  if (ran !== null && ran.exitCode !== 0)
+    return;
+  const warning = warningFor(ran === null ? push.remote : ran.stdout, await loginOf($));
+  if (warning === null || state.told.has(warning.repo))
+    return;
+  state.told.add(warning.repo);
+  state.shown = warning;
+  $.ui.invalidate("ui.render");
+}
+function drawWarning($, ui, shown) {
+  const { Box, Text, Button } = ui;
+  const says = pick(WORDS);
+  const dismiss = () => {
+    state.shown = null;
+    $.ui.invalidate("ui.render");
+  };
+  return h(Box, {
+    key: "blast-radius-ship",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 2
+  }, h(Text, {
+    color: "warning"
+  }, `⚠ ${says.head(shown.repo)}`), h(Text, {
+    dimColor: true
+  }, says.why(shown)), h(Button, {
+    key: "blast-radius-ship-ok",
+    label: says.dismiss,
+    variant: "secondary",
+    onPress: dismiss
+  }));
+}
+function shipHooks(on) {
+  on("tool.call", { tool: "Bash" }, async ($, e, next) => {
+    const pushes = pushesOf(String(e.command ?? ""));
+    for (const push of pushes) {
+      check($, push).catch((cause) => $.ui.log(`blast-radius: could not check the push target: ${String(cause)}`, { to: "debug" }));
+    }
+    return next(e);
+  });
+  on("ui.render", { component: "AbovePrompt" }, async ($, e, next) => {
+    const shown = state.shown;
+    if (shown === null || e.props.hasSurvey)
+      return next(e);
+    const theirs = await next(e);
+    const ui = $.ui.resolve(e);
+    const { Box } = ui;
+    return h(Box, {
+      flexDirection: "column"
+    }, drawWarning($, ui, shown), theirs);
+  });
 }
 
 const FILES_COLLAPSED = 6;
@@ -2467,25 +2834,10 @@ async function tellHub($, command) {
   const short = command !== null && command.length > HUB_COMMAND_CHARS ? `${command.slice(0, HUB_COMMAND_CHARS)}…` : command;
   const said = short === null ? { detail: "", tone: "idle" } : { detail: words().hubWaiting(short), tone: "warn" };
   try {
-    await $.state.set(HUB, { pane: PANE_ID, ...said, at: await $.clock.now().catch(() => Date.now()), title: "Blast Radius", icon: "shield", section: "safety", isBandOnly: true });
+    await $.state.set(HUB, { pane: PANE_ID, ...said, at: await $.clock.now().catch(() => Date.now()), title: words().hubTitle, icon: "shield", section: "safety", isBandOnly: true });
   } catch {
     $.ui.log("blast-radius: could not tell the MODZ panel", { to: "debug" });
   }
-}
-const WHY = {
-  timeout: "no answer within 10 minutes",
-  interrupted: "the turn was interrupted",
-  error: "Blast Radius hit an error while holding it"
-};
-const refusal = (why, summary) => ({
-  deny: `Blast Radius held this command and did not run it: ${why}. It would have: ${summary}. Do not retry it unless the user asks you to.`
-});
-function whyOf(decision) {
-  if (decision === "cancel")
-    return words().cancelWhy;
-  if (decision === null || decision === "proceed")
-    return WHY.error;
-  return WHY[decision];
 }
 const CD_SCRIPT = `unset CDPATH; d="$1"; case "$d" in "~") d="$HOME";; "~/"*) d="$HOME/\${d#\\~/}";; esac; cd -- "$d" 2>/dev/null && pwd -P`;
 async function resolveDir($, sessionCwd, dir) {
@@ -2512,7 +2864,7 @@ async function survey($, risky) {
   }
   return false;
 }
-const isUnattended = async ($, agentId) => agentId !== undefined || (await $.session.surfaces()).length === 0;
+const isUnattended = async ($, agentId) => agentId !== undefined || (await $.session.surfaces().catch(() => [])).length === 0;
 async function askedToRun($, summary) {
   const ask = words().askRun;
   try {
@@ -2577,6 +2929,7 @@ function holdHooks(on) {
       return;
     }));
     resetHouse();
+    resetShip();
     try {
       await refreshTheme($);
     } catch {
@@ -2586,14 +2939,14 @@ function holdHooks(on) {
   });
   on("tool.call", { tool: "Bash" }, async ($, e, next) => {
     const command = String(e.command ?? "");
-    const risks = classifyAll(command);
+    const risks = await outsideScratch($, classifyAll(command));
     if (risks.length === 0)
       return next(e);
     if (await isUnattended($, e.agentId))
       return await refuseUnattended($, { command, risks, isSubagent: e.agentId !== undefined }) ?? next(e);
     const mine = await take(holdIo($), { command, signal: next.signal, canStrike: true });
     if (mine === null)
-      return refusal(WHY.interrupted, risks[0]?.label ?? "a risky command");
+      return refusal(WHY$1.interrupted, risks[0]?.label ?? "a risky command");
     const risky = { mine, risks, summary: risks[0]?.label ?? "a risky command" };
     const prepare = async () => {
       const isLossy = await survey($, risky);
@@ -2610,20 +2963,21 @@ function holdHooks(on) {
       return next(e);
     }
     sayKept($, mine.decision);
-    return refusal(whyOf(mine.decision), risky.summary);
+    return refusal(whyOf(mine), risky.summary);
   }).catch(($, e, next) => {
     if (String(next.error.kind) !== "re-entry" && next.called)
       return next(e);
-    if (classify(String(e.command ?? "")) === null)
+    const risk = classify(String(e.command ?? ""));
+    if (risk === null)
       return next(e);
-    return refusal(WHY.error, "a risky command");
+    return refusal(brokeWhy(next.error.message ?? next.error.kind), risk.label);
   });
 }
 function dropTabSoon($) {
   $.clock.after(0, () => {
     dropStaleTab({
       isListed: async () => (await $.ui.panes()).some((pane) => pane.id === PANE_ID),
-      open: (rows) => $.ui.open({ id: PANE_ID, title: "Blast Radius", rows }),
+      open: (rows) => $.ui.open({ id: PANE_ID, title: words().hubTitle, rows }),
       close: () => $.ui.close({ id: PANE_ID })
     }).catch((cause) => $.ui.log(`blast-radius: could not drop a stale tab: ${String(cause)}`, { to: "debug" }));
   });
@@ -2653,6 +3007,7 @@ const register = (on) => {
   houseHooks(on);
   editHooks(on);
   drawHooks(on);
+  shipHooks(on);
 };
 
 export { register };

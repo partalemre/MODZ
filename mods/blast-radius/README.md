@@ -35,18 +35,24 @@ When Claude calls Bash with one of the commands below, the call stops and a card
 | `git worktree remove --force` | Uncommitted and untracked files in that worktree. |
 | `> file`, `cp`/`mv` onto a file, `truncate`, `dd of=`, `shred`, `tee` | Existing files whose contents git can't bring back. A missing file, one git has unchanged, a temp file or an ignored log runs with no card; `dd` to a disk is always held. |
 | `docker volume rm`, `docker volume prune`, `docker system prune`, `docker compose down -v` | The volumes, or the space per kind, it would remove. |
-| `terraform destroy`, `kubectl delete`, `rsync --delete` | The resources (`terraform state list`), objects (`kubectl get`) or files (`rsync --dry-run`) it would remove. |
+| `terraform destroy`, `kubectl delete`, `rsync --delete` | The resources (`terraform state list`), objects (`kubectl get`) or files (`rsync --dry-run`) it would remove. An rsync that names its own remote shell, another machine or an option outside the plain copy flags, and a kubectl that names its own `--kubeconfig`, are held without being tried first. |
 | `psql`/`mysql`/`sqlite3` with `DROP`, `TRUNCATE` or `DELETE` without `WHERE`; `supabase db reset`, `prisma migrate reset`, `db:drop`, `manage.py flush` | The statement, named: a database can't be measured from here, so it is always held. |
-| `manage.py migrate`, `db:migrate`, `alembic upgrade`, `prisma migrate` | The pending migrations, from the tool's own status command. `prisma migrate status` and `migrate --plan` run. |
+| `manage.py migrate`, `db:migrate`, `alembic upgrade`, `prisma migrate` | Held with the command named. Pending migrations are not listed: every status command loads the project's code. `prisma migrate status` and `migrate --plan` run. |
 | any other `migrate` | A note that pending migrations can't be listed for that tool. |
 
-A command that would lose nothing runs with no card. Every other command runs as normal. Blast Radius reads the command inside `bash -c`, `sh -c`, `eval` and `xargs`, and through `sudo`, `env`, `timeout`, `nice`, `ionice`, `nohup` and `VAR=value`; text inside quotes or a heredoc is never read as a command. The card follows `cd dir &&`, `pushd`/`popd` and `git -C dir` on the same line and measures in that folder; on a line with several risky parts, the first that would lose something is the card.
+A command that would lose nothing runs with no card. Every other command runs as normal. Blast Radius reads the command inside `bash -c`, `sh -c`, `su -c`, `eval`, `xargs`, `$(...)` and backticks (inside double quotes too), and through `sudo`, `env`, `timeout`, `nice`, `ionice`, `nohup` and `VAR=value`; text inside quotes or a quoted heredoc (`<<'EOF'`) is never read as a command, while a `$(...)` in an unquoted heredoc is. A shell fed by a pipe (`curl … | bash`, `echo "…" | sh`) is always held: what it runs is only known as it runs, and the card says so, naming a downloaded script as such. The card follows `cd dir &&`, `pushd`/`popd` and `git -C dir` on the same line and measures in that folder; on a line with several risky parts, the first that would lose something is the card.
+
+**This session's scratchpad.** A delete or overwrite whose every path lies inside the session's own scratchpad (the `scratchpad_dir` Claude Code gives each session, such as `/private/tmp/claude-<uid>/<project>/<session>/scratchpad`) runs with no card, from a subagent too: those are the session's own working files. Only that one folder counts, read through symlinks (`/tmp` is `/private/tmp`): another session's scratchpad, a sibling folder, a path with `..`, `~` or a variable, a symlink inside it that leads out, and `find -L` keep the usual check. Other temp files are as before: a write over one runs, a delete is measured.
 
 A risky call nobody can answer is refused at once, never held: from a subagent (only the main chat can answer a card) or in a chat with no screen attached (`claude -p`, the SDK, and also a desktop chat left in the background or driven over Remote Control). Claude is told the command and what it would have lost, and to tell you. If it would lose nothing, it runs.
 
 While a command waits for your answer, the MODZ panel says so at its top (`rm -rf build is waiting`); the line goes once you answer. Blast Radius has no pane of its own, so pressing the line tells you the card is by the prompt. A write (`>`, `cp`, `mv`) to a path only known when the command runs, such as `cp "$a" "$b"`, is not measured and runs.
 
 On the desktop app the card is drawn as a picture; in the terminal it is text. In a terminal too narrow for a side pane (under about 144 columns) the card moves into the band above the prompt. Focus the band first (click it, or ctrl+x then tab); letters never answer from the prompt, so a stray keystroke can't delete anything.
+
+## A push to a repository that isn't yours
+
+When Claude pushes (`git push`, which is also how `/ship` sends a branch), Blast Radius looks at the remote it pushes to. If its GitHub owner is not the account `gh` is signed in as, an amber line above the prompt says so (`Pushing to acme/payments, which is not yours · owned by acme, you are partalemre`) with **Got it**. It never holds or refuses the push, and it is said once per repository per session. "Yours" means only that the owner matches your `gh` login: an organisation you belong to, a non-GitHub remote, or no `gh` login counts as not yours. The lookups (`git remote get-url`, `gh api user`, once per session) run beside the push and never delay it.
 
 ## House rules
 
@@ -81,7 +87,7 @@ The notes live in the plugin's own store under `~/.claude`, one entry per chat, 
 
 ## Limits
 
-- It reads the command text and does not parse shell fully. `$(...)`, aliases, `eval`, `bash -c "..."`, `xargs rm`, `find -delete`, scripts that call `rm`, and wrappers such as `timeout 5 rm` or `doas rm` are not caught.
+- It reads the command text and does not parse shell fully. Aliases, scripts that call `rm`, programs that delete on their own (`node -e`, `python -c`), a plain `rm file` without `-r` or `-f`, and in-place edits such as `sed -i` are not caught.
 - Only the first risky part of a command line is measured. **Run anyway** runs the whole line as written.
 - One command is held at a time; a second risky call (a subagent's) waits for the first answer.
 - If nobody answers within 10 minutes, or you interrupt the turn, the command is refused. If the hook itself fails, a risky command is refused too.
@@ -89,7 +95,7 @@ The notes live in the plugin's own store under `~/.claude`, one entry per chat, 
 - The edit guard sees chats on this machine only, and only edits made through Claude's file tools; a file another chat changed with a shell command is not noted.
 - Counts are approximate. Sizes come from `du -k` and `wc -c`; a very large tree can take a few seconds to measure.
 - The force-push list uses your last fetch of the remote branch; without one it says it can't list the dropped commits.
-- Migration status commands (for example `python3 manage.py showmigrations`) load your project's code before you answer.
+- Measuring never runs your project's code or a program the command names: migrations, and rsync or kubectl commands that would do so, are held unmeasured.
 - Needs `bash`, `git`, `find` and `du` on your `PATH`.
 - This is a safety net, not a permission system. Use [permission rules](https://code.claude.com/docs/en/settings) for a hard block.
 

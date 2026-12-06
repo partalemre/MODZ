@@ -1,4 +1,4 @@
-import { ago, failuresOf } from './parse'
+import { ago, failuresOf, ranNone } from './parse'
 import type { Role } from './tidemark'
 import type { CheckOutcome, Failure, Suite, SuiteFilter, TestBadge } from '../types'
 import { words } from './words'
@@ -15,7 +15,7 @@ const CHIPS: SuiteFilter[] = ['all', 'unit', 'e2e', 'lint', 'typecheck']
 export const suiteTag = (suite: Suite): string => words().suites[suite]
 
 // How many tests failed, when the runner counted them. A failing run with none counted as failed
-// (a coverage gate, a crash after the last test) has no count to show: it reads "kaldı" alone.
+// (a coverage gate, a crash after the last test) has no count to show: it reads "başarısız" alone.
 export function failedOf(outcome: CheckOutcome): number | null {
   if (outcome.passed === null || outcome.total === null) return null
   const failed = outcome.total - outcome.passed
@@ -27,6 +27,7 @@ function testsPill(outcome: CheckOutcome): BadgePill {
   const says = words()
   if (outcome.status === 'timeout') return { tone: 'amber', glyph: 'x', label: says.testTimeout }
   if (outcome.status === 'error') return { tone: 'amber', glyph: 'x', label: says.testNotStarted }
+  if (ranNone(outcome)) return { tone: 'amber', label: says.testsNone }
   const failed = failedOf(outcome)
   if (outcome.status === 'pass') return { tone: 'moss', glyph: 'check', label: failed === null ? says.testPassed : says.passedOf(outcome.passed, outcome.total) }
 
@@ -75,6 +76,13 @@ export function groupsOf(badge: TestBadge, filter: SuiteFilter): { file: string 
   return files.map(file => ({ file, failures: sorted.filter(item => item.file === file) }))
 }
 
+// The count beside a file's failures: a failed test is not an error, a style-rule or type finding is a problem.
+export function failureCount(failures: Failure[]): string {
+  const says = words()
+
+  return failures.every(item => item.suite === 'unit' || item.suite === 'e2e') ? says.testCount(failures.length) : says.problemCount(failures.length)
+}
+
 export function durationText(ms: number | null | undefined): string {
   if (ms === null || ms === undefined) return ''
 
@@ -89,4 +97,19 @@ export function spanOf(failure: Failure): string {
   if (name === '') return failure.line === null ? '—' : `:${failure.line}`
 
   return failure.line === null ? name : `${name}:${failure.line}`
+}
+
+// A failure moves with itself, not its place: its words hashed to a short key, so a fix above it leaves its row's
+// key as it was and a press replayed after a wake lands on the same failure.
+// shortcut: two failures alike in suite, file, line, name and message share a key; none has been seen yet.
+const HASH_SEED = 5381
+const HASH_MUL = 33
+const ID_RADIX = 36
+
+export function failureId(failure: Failure): string {
+  const words = `${failure.suite}:${failure.file ?? '-'}:${failure.line ?? '-'}:${failure.name}:${failure.message}`
+  let hash = HASH_SEED
+  for (const char of words) hash = (hash * HASH_MUL + char.charCodeAt(0)) >>> 0
+
+  return hash.toString(ID_RADIX)
 }

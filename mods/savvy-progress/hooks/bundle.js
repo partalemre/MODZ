@@ -1,5 +1,5 @@
 // Built by `bin/modz build` from the files beside it. Never edited by hand.
-import { atom, read, update } from 'claude-code';
+import { atom, update, read } from 'claude-code';
 
 let current = "en";
 const langOf$1 = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
@@ -10,15 +10,31 @@ function setLang$1(value) {
 const upper = (text) => text.toLocaleUpperCase(current);
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const BRAND = { chatgpt: "ChatGPT", gemini: "Gemini" };
+const STATES$4 = [
+  ["running", "working"],
+  ["waiting", "waiting"],
+  ["quiet", "quiet"],
+  ["done", "done"],
+  ["failed", "failed"],
+  ["stopped", "stopped"],
+  ["ended", "ended with no result known"]
+];
+const crewSay$2 = (c) => {
+  const parts = STATES$4.filter(([key]) => (c[key] ?? 0) > 0);
+  if (parts.length === 1)
+    return c.total === 1 ? `1 helper agent ${parts[0][1]}` : `All ${c.total} helper agents ${parts[0][1]}`;
+  return `Of ${c.total} helper agents, ${parts.map(([key, word]) => `${c[key] ?? 0} ${word}`).join(", ")}`;
+};
 const en = {
   pane: "Agents",
-  command: "Open or close the Agents panel: running, done and planned helper agents; progress, cost, timeline, quiet-agent warning; message, stop and new task",
+  backdropAlt: "The sky and far hills of the session strip, by the hour: embers rise while Claude works",
+  command: "Open or close the Agents panel: who is doing what, what the finished ones found; time and cost, quiet-agent warning; message, stop and new task",
   cost: "Cost",
   tokens: "Tokens",
   time: "Time",
-  collapse: "Collapse",
-  expand: "Expand",
   running: "Running",
+  silentGroup: "Quiet",
   finished: "Finished",
   planned: "Planned",
   emptyTitle: "No agents yet",
@@ -29,10 +45,8 @@ const en = {
   failed: "failed",
   aborted: "stopped",
   tokensWord: "tokens",
-  agentsCount: "agents",
   isRunning: "running",
   isFinished: "done",
-  isPlanned: "planned",
   opened: "Agents panel opened.",
   closed: "Agents panel closed.",
   done: "Done",
@@ -50,26 +64,21 @@ const en = {
   mainTask: "The work in this chat",
   dismiss: "Close",
   brief: "Task",
-  history: "Work history",
+  history: "Steps",
   context: "memory",
-  limit: "5h allowance",
-  limitTile: "of 5h allowance",
-  kinds: { read: "read", edit: "edit", run: "run", agent: "agent", other: "other" },
-  efforts: { low: "light thinking", medium: "medium thinking", high: "deep thinking", xhigh: "very deep thinking", max: "deepest thinking" },
+  efforts: { minimal: "minimal thinking", low: "light thinking", medium: "medium thinking", high: "deep thinking", xhigh: "very deep thinking", max: "deepest thinking" },
   cheerFailed: "(×_×) did not finish",
   show: "Show",
-  hide: "Hide",
   details: "Details",
-  current: "Now",
   thinking: "Thinking",
-  lastStep: "Last step",
   doing: { read: "Reading", edit: "Editing", run: "Running a command", agent: "Working with an agent", other: "Using a tool" },
-  files: "Files touched",
+  files: "Files",
   moreFiles: (n) => `+${plural(n, "more file", "more files")}`,
   showAll: "Show all",
-  showLess: "Show less",
+  stepsWord: "steps",
+  modelWord: "model",
+  saysEnded: "How it ended",
   ago: (span) => `${span} ago`,
-  timeline: "Timeline",
   now: "now",
   look: "Look",
   failedNow: "failed",
@@ -85,35 +94,41 @@ const en = {
   builtins: { "general-purpose": "Research, search and multi-step work", Explore: "Scans the code fast, changes nothing", Plan: "Plans how the work will be done" },
   sources: { "built-in": "built-in", plugin: "plugin", project: "project", user: "user" },
   shareOf: (share) => `≈${share}% of the 5-hour usage allowance`,
-  earlier: (n) => `${plural(n, "earlier step", "earlier steps")} hidden`,
-  logOpen: (n) => `Show every step (${n})`,
-  logClose: "Close the log",
-  log: "Step-by-step log",
-  because: "Why",
+  logOpen: "Every step",
   after: (list) => `after ${list}`,
   tools: (n) => plural(n, "step", "steps"),
   errors: (n) => `${n} failed`,
-  crew: (n) => plural(n, "agent", "agents"),
+  crew: (n) => plural(n, "helper agent", "helper agents"),
   stripCost: "cost",
   stripTokens: "tokens",
-  stripTime: "agent time",
-  stripLast: (cost) => `last turn ${cost}`,
-  stripTurns: (n) => plural(n, "turn", "turns"),
-  stripPerTurn: (span) => `${span} per turn`,
-  stripDoing: { read: "reading", edit: "writing", run: "command", agent: "leading agents", other: "thinking" },
+  stripTime: "working time",
   rowDoing: { read: "reading", search: "searching", edit: "writing", run: "running a command", test: "checking", save: "saving a version", web: "on the internet", message: "sending word", agent: "leading agents", wait: "waiting", other: "thinking" },
+  trades: { read: "reading", write: "writing", search: "searching", scout: "exploring", build: "coding", run: "commands", test: "checking", ship: "saving and sending", web: "web research", radio: "messaging", lead: "team lead", plan: "planning", review: "review", design: "design", guard: "security", cook: "general work" },
   rowStep: (done, total) => `step ${done}/${total}`,
-  rowPlan: (at, of, subject) => `plan step ${at}/${of}: ${subject}`,
-  rowEnded: { done: "finished", failed: "did not finish" },
-  stripPlan: "plan",
-  stripPlanDone: "done",
-  stripWeek: "week",
-  stripFive: "5 hours",
-  stripRunsOut: (when) => `runs out ${when}`,
+  rowPlan: (at, of, subject) => `Step ${at} of ${of}: ${subject}`,
+  aboutWhy: "Why",
+  headerWhy: (at, of, subject) => `Working on step ${at} of ${of}: ${subject}`,
+  aboutForRequest: "for the task you gave in this chat",
+  aboutLog: "Its record",
+  aboutLogText: "on your computer, in this file",
+  aboutLearns: "Does it learn",
+  aboutLearnsText: (written) => `it remembers within this chat; nothing reaches other chats by itself. What stays is the files it wrote${written > 0 ? ` (${written})` : ""}.`,
+  rowEnded: { done: "finished", failed: "failed", stopped: "stopped", gone: "ended with no result known" },
+  stripPlan: "Plan",
+  stripPlanDone: (total) => `all ${plural(total, "step", "steps")} done`,
+  stripPlanAt: (at, total) => `Step ${at} of ${total}`,
+  stripWeek: "weekly allowance",
+  stripFive: "5-hour allowance",
+  stripRunsOut: (when) => `at this pace runs out ${when}`,
+  stripResets: (when) => `resets ${when}`,
   stripFull: "used up",
+  stripUsed: (n) => `${n}% used`,
+  stripHelpers: (n) => `${plural(n, "helper agent", "helper agents")} working`,
+  andMore: (first, n) => `${first} and ${plural(n, "more task", "more tasks")}`,
+  stripTeamPress: "Team messages",
   stripDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   stripResting: { sleeping: "asleep", working: "working", happy: "pleased", worried: "uneasy" },
-  stripStep: (n, subject) => `Step ${n}: ${subject}`,
+  stripCard: { done: "done", now: "under way now", next: "up next", by: "Worked on by", task: "Task", where: "Where", doing: "Now", time: "Time", cost: "Cost", main: "Claude, this chat itself", ended: "finished, leaving", failed: "failed, leaving", stopped: "stopped, leaving", gone: "ended with no result known, leaving" },
   stripTeam: {
     fresh: (n) => `${n} new`,
     away: (name) => `${name} is not working right now`,
@@ -125,13 +140,13 @@ const en = {
     wrote: (name) => `${name} wrote`,
     aiWrote: (name) => `${name}'s AI wrote`
   },
-  hubCrew: (n) => `${n} running`,
+  hubCrew: (running, ended) => `${running} ${running === 1 ? "helper agent" : "helper agents"} working${ended > 0 ? ` · ${ended} done` : ""}`,
   pct: (n) => `${n}%`,
   minutes: (n) => `${n} min`,
   seconds: (n) => `${n}s`,
   hours: (n) => `${n} h`,
-  quiet: (span) => `quiet ${span}`,
-  longTool: (_tool, span) => `one step running ${span}`,
+  quiet: (span) => `no word for ${span}`,
+  waits: { own: "waiting on its own background work", message: "waiting for a message", child: (name) => `waiting on its sub-agent: ${name}` },
   stopWho: (name) => `Stop ${name}`,
   messageTo: (name) => `Message ${name}, Enter sends`,
   you: "You",
@@ -140,6 +155,18 @@ const en = {
   launched: (name) => `${name} got to work`,
   denied: (reason) => `Refused: ${reason}`,
   decimal: ".",
+  crewSay: crewSay$2,
+  inChat: (said) => `This chat: ${said}`,
+  inAsk: (said) => `This request: ${said}`,
+  soloSay: (isRunning) => isRunning ? "Claude is doing this itself, with no helper agents" : "No helper agents in this chat",
+  spentBy: (isCrew) => isCrew ? "These agents" : "This chat",
+  shareUsed: (pct) => `${pct} of the 5-hour allowance`,
+  atLeast: (sum) => `at least ${sum}`,
+  saysNow: "Now",
+  lastSaid: "Last said",
+  saysFound: "Result",
+  saysStopped: "Last step",
+  agentShare: (pct) => `this agent's share of the 5-hour allowance ${pct}`,
   message: "Message",
   send: "send",
   stop: "Stop",
@@ -147,10 +174,6 @@ const en = {
   stopAsked: "Stop requested",
   stopRefused: "Stop refused",
   stopFailed: "Could not stop this agent",
-  allDone: "All done",
-  liveCount: (n) => `${n} running`,
-  endedCount: (n) => `${n} done`,
-  plannedCount: (n) => `${n} planned`,
   notDelivered: (reason) => `Not delivered: ${reason}`,
   chats: {
     title: "Other chats",
@@ -164,22 +187,56 @@ const en = {
     hubWaits: (n) => n === 1 ? "1 chat waits" : `${n} chats wait`,
     hubWorks: (n) => n === 1 ? "1 chat working" : `${n} chats working`
   },
+  outside: {
+    badges: { chatgpt: "ChatGPT", gemini: "Gemini" },
+    states: { starting: "starting", running: "working", done: "done", failed: "failed" },
+    maybeWaiting: (app) => `may be waiting for your permission, or running one long command: look at the ${app} window`,
+    left: (app) => `the Claude helper left; ${app} was still working when last seen`,
+    short: { wait: "may be waiting", left: "last seen working" },
+    hint: { wait: (app) => `Waiting for your permission, or running one long command? Look at the ${app} window`, left: (app) => `the Claude helper left; ${app} may still be at work on its own` },
+    where: {
+      codex: "this Mac's command line (Codex)",
+      notInApp: "it does not show in the ChatGPT app",
+      agy: (title) => title ? `in the Antigravity app, in the chat '${title}'` : "in the Antigravity app"
+    },
+    lands: "the result will be written to",
+    report: "Report",
+    lastMessage: "Codex's last message",
+    tokens: (app, n) => `${app} used ${n} tokens`,
+    helperModel: (model) => `Claude helper: ${model}`,
+    stopNote: (app) => `Stopping ends only the Claude helper; the work in ${app} goes on`,
+    handed: (counts) => counts.map(([n, worker], i) => i === 0 ? `${n} of them handed the work to ${BRAND[worker]}` : `${n} to ${BRAND[worker]}`).join(", ")
+  },
   crab: {
-    moods: { sleeping: "napping", working: "working", happy: "happy", worried: "worried" },
-    level: (n) => `Lv ${n}`
+    moods: { sleeping: "napping", working: "working", happy: "happy", worried: "worried" }
   }
 };
 
+const STATES$3 = [
+  ["running", "работает", "работают"],
+  ["waiting", "ждёт", "ждут"],
+  ["quiet", "молчит", "молчат"],
+  ["done", "закончил", "закончили"],
+  ["failed", "не справился", "не справились"],
+  ["stopped", "остановлен", "остановлены"],
+  ["ended", "закрыт без итога", "закрыты без итога"]
+];
+const crewSay$1 = (c) => {
+  const parts = STATES$3.filter(([key]) => (c[key] ?? 0) > 0);
+  if (parts.length === 1)
+    return c.total === 1 ? `1 агент-помощник ${parts[0][1]}` : `Все агенты-помощники (${c.total}) ${parts[0][2]}`;
+  return `Из ${c.total} агентов-помощников: ${parts.map(([key, one, many]) => `${c[key] === 1 ? one : many} ${c[key] ?? 0}`).join(", ")}`;
+};
 const ru = {
   ...en,
   pane: "Агенты",
-  command: "Открыть или закрыть панель агентов: работающие, завершённые и запланированные субагенты; прогресс, стоимость, хронология, предупреждение о молчащем агенте; сообщение, остановка и новая задача",
+  backdropAlt: "Небо и дальние холмы полосы сеанса по времени суток: пока Claude работает, поднимаются искры",
+  command: "Открыть или закрыть панель агентов: кто что делает и что нашли завершённые; время и стоимость, предупреждение о молчащем агенте; сообщение, остановка и новая задача",
   cost: "Стоимость",
   tokens: "Токены",
   time: "Время",
-  collapse: "Свернуть",
-  expand: "Развернуть",
   running: "Работают",
+  silentGroup: "Молчат",
   finished: "Завершены",
   planned: "Запланированы",
   emptyTitle: "Агентов пока нет",
@@ -187,13 +244,11 @@ const ru = {
   moreAgents: (n) => `ещё агентов: ${n}`,
   empty: "Дай задачу, и краб возьмётся за дело: статус, прогресс и стоимость появятся здесь.",
   round: "раунд",
-  failed: "ошибка",
+  failed: "не справился",
   aborted: "остановлен",
   tokensWord: "токенов",
-  agentsCount: "агентов",
   isRunning: "работает",
   isFinished: "завершён",
-  isPlanned: "запланирована",
   opened: "Панель агентов открыта.",
   closed: "Панель агентов закрыта.",
   done: "Готово",
@@ -211,29 +266,24 @@ const ru = {
   mainTask: "Работа в этом чате",
   dismiss: "Закрыть",
   brief: "Задача",
-  history: "История работы",
+  history: "Шаги",
   context: "память",
-  limit: "5ч",
-  limitTile: "доля 5ч",
-  current: "Сейчас",
   thinking: "Думает",
-  lastStep: "Последний шаг",
   doing: { read: "Читает", edit: "Правит", run: "Выполняет команду", agent: "Работает с агентом", other: "Использует инструмент" },
-  files: "Затронутые файлы",
+  files: "Файлы",
   moreFiles: (n) => `ещё файлов: ${n}`,
-  showAll: "Показать целиком",
-  showLess: "Свернуть",
+  showAll: "Показать всё",
+  stepsWord: "шаги",
+  modelWord: "модель",
+  saysEnded: "Чем закончилось",
   ago: (span) => `${span} назад`,
-  kinds: { read: "чтение", edit: "правка", run: "команда", agent: "агент", other: "другое" },
-  efforts: { low: "лёгкое обдумывание", medium: "среднее обдумывание", high: "глубокое обдумывание", xhigh: "очень глубокое обдумывание", max: "самое глубокое обдумывание" },
+  efforts: { minimal: "минимальное обдумывание", low: "лёгкое обдумывание", medium: "среднее обдумывание", high: "глубокое обдумывание", xhigh: "очень глубокое обдумывание", max: "самое глубокое обдумывание" },
   cheerFailed: "(×_×) не вышло",
   show: "Показать",
-  hide: "Скрыть",
   details: "Подробнее",
-  timeline: "Хронология",
   now: "сейчас",
   look: "Открыть",
-  failedNow: "упал с ошибкой",
+  failedNow: "не справился",
   newTask: "Новая задача",
   agentLabel: "Агент",
   taskLabel: "Задача",
@@ -246,35 +296,41 @@ const ru = {
   builtins: { "general-purpose": "Исследование, поиск и многошаговая работа", Explore: "Быстрый поиск по коду, только чтение", Plan: "Составляет план реализации" },
   sources: { "built-in": "встроенный", plugin: "плагин", project: "проект", user: "пользователь" },
   shareOf: (share) => `≈${share}% лимита 5ч`,
-  earlier: (n) => `скрыто ранних шагов: ${n}`,
-  logOpen: (n) => `Показать все шаги (${n})`,
-  logClose: "Закрыть журнал",
-  log: "Пошаговый журнал",
-  because: "Зачем",
+  logOpen: "Все шаги",
   after: (list) => `после ${list}`,
   tools: (n) => `шагов: ${n}`,
-  errors: (n) => `ошибок: ${n}`,
-  crew: (n) => `агентов: ${n}`,
+  errors: (n) => `не справились: ${n}`,
+  crew: (n) => `агентов-помощников: ${n}`,
   stripCost: "стоимость",
   stripTokens: "токены",
-  stripTime: "время агентов",
-  stripLast: (cost) => `последний ход ${cost}`,
-  stripTurns: (n) => `ходов: ${n}`,
-  stripPerTurn: (span) => `${span} за ход`,
-  stripDoing: { read: "читает", edit: "пишет", run: "команда", agent: "ведёт агентов", other: "думает" },
+  stripTime: "время работы",
   rowDoing: { read: "читает", search: "ищет", edit: "пишет", run: "выполняет команду", test: "проверяет", save: "сохраняет версию", web: "в интернете", message: "передаёт сообщение", agent: "ведёт агентов", wait: "ждёт", other: "думает" },
+  trades: { read: "чтение", write: "тексты", search: "поиск", scout: "разведка", build: "код", run: "команды", test: "проверка", ship: "сохранение и отправка", web: "поиск в интернете", radio: "связь", lead: "руководство", plan: "планирование", review: "разбор", design: "дизайн", guard: "безопасность", cook: "общая работа" },
   rowStep: (done, total) => `шаг ${done}/${total}`,
-  rowPlan: (at, of, subject) => `шаг плана ${at}/${of}: ${subject}`,
-  rowEnded: { done: "закончил", failed: "не закончил" },
-  stripPlan: "план",
-  stripPlanDone: "готов",
-  stripWeek: "неделя",
-  stripFive: "5 часов",
-  stripRunsOut: (when) => `кончится ${when}`,
+  rowPlan: (at, of, subject) => `Шаг ${at} из ${of}: ${subject}`,
+  aboutWhy: "Зачем",
+  headerWhy: (at, of, subject) => `Работают над шагом ${at} из ${of}: ${subject}`,
+  aboutForRequest: "для задачи из этого чата",
+  aboutLog: "Запись",
+  aboutLogText: "на вашем компьютере, в этом файле",
+  aboutLearns: "Учится ли он",
+  aboutLearnsText: (written) => `помнит в этом чате; в другие чаты само ничего не переходит. Остаются его файлы${written > 0 ? ` (${written})` : ""}.`,
+  rowEnded: { done: "закончил", failed: "не справился", stopped: "остановлен", gone: "закрыт без итога" },
+  stripPlan: "План",
+  stripPlanDone: (total) => `все шаги готовы (${total})`,
+  stripPlanAt: (at, total) => `Шаг ${at} из ${total}`,
+  stripWeek: "недельный лимит",
+  stripFive: "лимит на 5 часов",
+  stripRunsOut: (when) => `при таком темпе кончится ${when}`,
+  stripResets: (when) => `обновится ${when}`,
   stripFull: "исчерпан",
+  stripUsed: (n) => `использовано ${n}%`,
+  stripHelpers: (n) => `помощников за работой: ${n}`,
+  andMore: (first, n) => `${first} и ещё задач: ${n}`,
+  stripTeamPress: "Сообщения команды",
   stripDays: ["вс", "пн", "вт", "ср", "чт", "пт", "сб"],
   stripResting: { sleeping: "спит", working: "работает", happy: "доволен", worried: "встревожен" },
-  stripStep: (n, subject) => `Шаг ${n}: ${subject}`,
+  stripCard: { done: "готово", now: "идёт сейчас", next: "следующий", by: "Работали", task: "Задача", where: "Где", doing: "Сейчас", time: "Время", cost: "Стоимость", main: "Claude, сам этот чат", ended: "закончил, уходит", failed: "не справился, уходит", stopped: "остановлен, уходит", gone: "закрыт без итога, уходит" },
   stripTeam: {
     fresh: (n) => `новых: ${n}`,
     away: (name) => `${name} сейчас не работает`,
@@ -286,12 +342,12 @@ const ru = {
     wrote: (name) => `${name} написал(а)`,
     aiWrote: (name) => `ИИ пользователя ${name} написал`
   },
-  hubCrew: (n) => `агентов: ${n}`,
+  hubCrew: (running, ended) => `работает агентов-помощников: ${running}${ended > 0 ? ` · готово: ${ended}` : ""}`,
   minutes: (n) => `${n} мин`,
   seconds: (n) => `${n} с`,
   hours: (n) => `${n} ч`,
-  quiet: (span) => `молчит ${span}`,
-  longTool: (_tool, span) => `один шаг идёт ${span}`,
+  quiet: (span) => `нет вестей ${span}`,
+  waits: { own: "ждёт свою фоновую работу", message: "ждёт сообщения", child: (name) => `ждёт своего под-агента: ${name}` },
   stopWho: (name) => `Остановить ${name}`,
   messageTo: (name) => `Написать ${name}, Enter отправит`,
   you: "Вы",
@@ -300,6 +356,18 @@ const ru = {
   launched: (name) => `${name} взялся за дело`,
   denied: (reason) => `Отклонено: ${reason}`,
   decimal: ",",
+  crewSay: crewSay$1,
+  inChat: (said) => `В этом чате: ${said}`,
+  inAsk: (said) => `В этом запросе: ${said}`,
+  soloSay: (isRunning) => isRunning ? "Claude делает это сам, без агентов-помощников" : "В этом чате нет агентов-помощников",
+  spentBy: (isCrew) => isCrew ? "Эти агенты" : "Этот чат",
+  shareUsed: (pct) => `${pct} от 5-часового лимита`,
+  atLeast: (sum) => `не менее ${sum}`,
+  saysNow: "Сейчас",
+  lastSaid: "Последнее сообщение",
+  saysFound: "Итог",
+  saysStopped: "Последний шаг",
+  agentShare: (pct) => `доля этого агента в 5-часовом лимите ${pct}`,
   message: "Сообщение",
   send: "отправить",
   stop: "Остановить",
@@ -307,10 +375,6 @@ const ru = {
   stopAsked: "Остановка запрошена",
   stopRefused: "Остановка отклонена",
   stopFailed: "Не удалось остановить агента",
-  allDone: "Всё готово",
-  liveCount: (n) => `работают: ${n}`,
-  endedCount: (n) => `завершено: ${n}`,
-  plannedCount: (n) => `в плане: ${n}`,
   notDelivered: (reason) => `Не доставлено: ${reason}`,
   chats: {
     title: "Другие чаты",
@@ -324,9 +388,28 @@ const ru = {
     hubWaits: (n) => `чатов ждёт: ${n}`,
     hubWorks: (n) => `чатов в работе: ${n}`
   },
+  outside: {
+    badges: { chatgpt: "ChatGPT", gemini: "Gemini" },
+    states: { starting: "запускается", running: "работает", done: "готово", failed: "не справился" },
+    maybeWaiting: (app) => `возможно, ждёт вашего разрешения или выполняет одну долгую команду: загляните в окно ${app}`,
+    left: (app) => `помощник Claude завершился; ${app} при последней проверке ещё работал`,
+    short: { wait: "возможно, ждёт", left: "при последней проверке работал" },
+    hint: { wait: (app) => `Ждёт разрешения или выполняет долгую команду? Загляните в окно ${app}`, left: (app) => `помощник Claude завершился; ${app} может работать дальше сам` },
+    where: {
+      codex: "командная строка этого Mac (Codex)",
+      notInApp: "в приложении ChatGPT не видно",
+      agy: (title) => title ? `в приложении Antigravity, в чате «${title}»` : "в приложении Antigravity"
+    },
+    lands: "результат будет записан в",
+    report: "Отчёт",
+    lastMessage: "Последнее сообщение Codex",
+    tokens: (app, n) => `${app}: израсходовано токенов ${n}`,
+    helperModel: (model) => `Помощник Claude: ${model}`,
+    stopNote: (app) => `Остановка завершит только помощника Claude; работа в ${app} продолжится`,
+    handed: (counts) => `Передали работу: ${counts.map(([n, worker]) => `в ${BRAND[worker]} — ${n}`).join(", ")}`
+  },
   crab: {
-    moods: { sleeping: "спит", working: "работает", happy: "доволен", worried: "волнуется" },
-    level: (n) => `Ур ${n}`
+    moods: { sleeping: "спит", working: "работает", happy: "доволен", worried: "волнуется" }
   }
 };
 
@@ -339,17 +422,44 @@ const suffixed = (name, pick) => {
   const buffer = VOWELS.includes(lower.at(-1) ?? "") ? "y" : "";
   return `${name}'${buffer}${pick(lastVowel(lower))}`;
 };
-const accusative = (name) => suffixed(name, (vowel) => HARMONY[vowel] ?? "i");
+const SAID_ACCUSATIVE = { ChatGPT: "ChatGPT'yi" };
+const accusative = (name) => SAID_ACCUSATIVE[name] ?? suffixed(name, (vowel) => HARMONY[vowel] ?? "i");
 const dative = (name) => suffixed(name, (vowel) => BACK.includes(vowel) ? "a" : "e");
+const ONES = ["", "i", "si", "ü", "ü", "i", "sı", "si", "i", "u"];
+const TENS = ["", "u", "si", "u", "ı", "si", "ı", "i", "i", "ı"];
+const HUNDRED = 100;
+const TEN = 10;
+const ofThem = (n) => {
+  const suffix = n % TEN ? ONES[n % TEN] : n % HUNDRED ? TENS[Math.floor(n % HUNDRED / TEN)] : "ü";
+  return `${n}'${suffix}`;
+};
+const TO = { chatgpt: "ChatGPT'ye", gemini: "Gemini'ye" };
+const STATES$2 = [
+  ["running", "çalışıyor"],
+  ["waiting", "bekliyor"],
+  ["quiet", "sessiz"],
+  ["done", "bitti"],
+  ["failed", "başarısız"],
+  ["stopped", "durduruldu"],
+  ["ended", "sonucu bilinmeden kapandı"]
+];
+const SINCE = { sn: "'dir", dk: "'dır", sa: "'tir" };
+const forSpan = (span) => `${span}${SINCE[span.split(" ").at(-1) ?? ""] ?? ""}`;
+const crewSay = (c) => {
+  const parts = STATES$2.filter(([key]) => (c[key] ?? 0) > 0);
+  if (parts.length === 1)
+    return c.total === 1 ? `1 yardımcı ajan ${parts[0][1]}` : `${c.total} yardımcı ajanın hepsi ${parts[0][1]}`;
+  return `${c.total} yardımcı ajandan ${parts.map(([key, word]) => `${ofThem(c[key] ?? 0)} ${word}`).join(", ")}`;
+};
 const tr = {
   pane: "Ajanlar",
-  command: "Ajanlar panelini aç/kapat: çalışan, biten ve planlı yardımcı ajanlar; ilerleme, maliyet, zaman çizelgesi, sessiz ajan uyarısı; mesaj, durdur ve yeni görev",
+  backdropAlt: "Oturum şeridinin gökyüzü ve uzak tepeleri, günün saatine göre: Claude çalışırken kıvılcımlar yükselir",
+  command: "Ajanlar panelini aç/kapat: kim ne yapıyor, bitenler ne buldu; süre ve maliyet, sessiz ajan uyarısı; mesaj, durdur ve yeni görev",
   cost: "Maliyet",
   tokens: "Token",
   time: "Süre",
-  collapse: "Daralt",
-  expand: "Genişlet",
   running: "Çalışıyor",
+  silentGroup: "Sessiz",
   finished: "Bitti",
   planned: "Planlı",
   emptyTitle: "Henüz ajan yok",
@@ -357,13 +467,11 @@ const tr = {
   moreAgents: (n) => `+${n} ajan daha`,
   empty: "Bir görev ver, bir yengeç işe koyulsun: durumu, ilerlemesi ve maliyeti burada canlı görünür.",
   round: "tur",
-  failed: "hata",
+  failed: "başarısız",
   aborted: "durduruldu",
   tokensWord: "token",
-  agentsCount: "ajan",
   isRunning: "çalışıyor",
   isFinished: "bitti",
-  isPlanned: "planlı",
   opened: "Ajanlar paneli açıldı.",
   closed: "Ajanlar paneli kapandı.",
   done: "Bitti",
@@ -381,29 +489,24 @@ const tr = {
   mainTask: "Bu sohbetteki iş",
   dismiss: "Kapat",
   brief: "Görev",
-  history: "İş geçmişi",
+  history: "Adımlar",
   context: "hafıza",
-  limit: "5 saatlik hak",
-  limitTile: "5 saatlik haktan",
-  kinds: { read: "okuma", edit: "düzenleme", run: "komut", agent: "ajan", other: "diğer" },
-  efforts: { low: "az düşünme", medium: "orta düşünme", high: "derin düşünme", xhigh: "çok derin düşünme", max: "en derin düşünme" },
+  efforts: { minimal: "en az düşünme", low: "az düşünme", medium: "orta düşünme", high: "derin düşünme", xhigh: "çok derin düşünme", max: "en derin düşünme" },
   cheerFailed: "(×_×) olmadı",
   show: "Göster",
-  hide: "Gizle",
   details: "Detay",
-  current: "Şu an",
   thinking: "Düşünüyor",
-  lastStep: "Son adım",
   doing: { read: "Okuyor", edit: "Düzenliyor", run: "Komut çalıştırıyor", agent: "Ajanla çalışıyor", other: "Araç kullanıyor" },
-  files: "Dokunduğu dosyalar",
+  files: "Dosyalar",
   moreFiles: (n) => `+${n} dosya daha`,
   showAll: "Tamamını göster",
-  showLess: "Kısalt",
+  stepsWord: "adım",
+  modelWord: "model",
+  saysEnded: "Nasıl bitti",
   ago: (span) => `${span} önce`,
-  timeline: "Zaman çizelgesi",
   now: "şimdi",
   look: "Bak",
-  failedNow: "hata verdi",
+  failedNow: "başarısız",
   newTask: "Yeni görev",
   agentLabel: "Ajan",
   taskLabel: "Görev",
@@ -415,36 +518,42 @@ const tr = {
   spawnFailed: "Ajan başlatılamadı",
   builtins: { "general-purpose": "Araştırma, arama ve çok adımlı iş", Explore: "Kodu hızlıca tarar, hiçbir şeyi değiştirmez", Plan: "İşin nasıl yapılacağını planlar" },
   sources: { "built-in": "yerleşik", plugin: "eklenti", project: "proje", user: "kullanıcı" },
-  shareOf: (share) => `5 saatlik kullanım hakkının ≈%${share} kadarı`,
-  earlier: (n) => `${n} önceki adım gizli`,
-  logOpen: (n) => `Tüm adımları göster (${n})`,
-  logClose: "Kaydı kapat",
-  log: "Adım adım kayıt",
-  because: "Neden",
+  shareOf: (share) => `5 saatlik hakkın ≈%${share} kadarı`,
+  logOpen: "Tüm adımlar",
   after: (list) => `${list} sonrası`,
   tools: (n) => `${n} adım`,
-  errors: (n) => `${n} hata`,
-  crew: (n) => `${n} ajan`,
+  errors: (n) => `${n} başarısız`,
+  crew: (n) => `${n} yardımcı ajan`,
   stripCost: "maliyet",
   stripTokens: "token",
-  stripTime: "ajan süresi",
-  stripLast: (cost) => `son tur ${cost}`,
-  stripTurns: (n) => `${n} tur`,
-  stripPerTurn: (span) => `tur başına ${span}`,
-  stripDoing: { read: "okuyor", edit: "yazıyor", run: "komut", agent: "ajan yönetiyor", other: "düşünüyor" },
+  stripTime: "çalışma süresi",
   rowDoing: { read: "okuyor", search: "arıyor", edit: "yazıyor", run: "komut çalıştırıyor", test: "kontrol ediyor", save: "sürüm kaydediyor", web: "internette", message: "haber gönderiyor", agent: "ajan yönetiyor", wait: "bekliyor", other: "düşünüyor" },
+  trades: { read: "okuma", write: "belge yazımı", search: "arama", scout: "keşif", build: "kod yazımı", run: "komut çalıştırma", test: "kontrol", ship: "kaydetme ve gönderme", web: "internet araştırması", radio: "haberleşme", lead: "ekip yönetimi", plan: "planlama", review: "inceleme", design: "tasarım", guard: "güvenlik", cook: "genel iş" },
   rowStep: (done, total) => `adım ${done}/${total}`,
-  rowPlan: (at, of, subject) => `planın ${at}/${of}. adımı: ${subject}`,
-  rowEnded: { done: "işini bitirdi", failed: "işi yarıda kaldı" },
-  stripPlan: "plan",
-  stripPlanDone: "tamam",
-  stripWeek: "hafta",
-  stripFive: "5 saat",
-  stripRunsOut: (when) => `${when} biter`,
+  rowPlan: (at, of, subject) => `Adım ${at}/${of}: ${subject}`,
+  aboutWhy: "Neden",
+  headerWhy: (at, of, subject) => `Adım ${at}/${of} için çalışıyorlar: ${subject}`,
+  aboutForRequest: "bu sohbette verdiğin iş için",
+  aboutLog: "Kaydı",
+  aboutLogText: "bilgisayarında, bu dosyada",
+  aboutLearns: "Öğreniyor mu",
+  aboutLearnsText: (written) => `bu sohbette hatırlar; başka sohbete kendiliğinden geçmez. Kalan, yazdığı dosyalardır${written > 0 ? ` (${written} dosya)` : ""}.`,
+  rowEnded: { done: "işini bitirdi", failed: "başarısız", stopped: "durduruldu", gone: "sonucu bilinmeden kapandı" },
+  stripPlan: "Plan",
+  stripPlanDone: (total) => `${total} adımın hepsi bitti`,
+  stripPlanAt: (at, total) => `Adım ${at}/${total}`,
+  stripWeek: "haftalık hak",
+  stripFive: "5 saatlik hak",
+  stripRunsOut: (when) => `bu hızla ${when} biter`,
+  stripResets: (when) => `${when} yenilenir`,
   stripFull: "doldu",
+  stripUsed: (n) => `%${n} kullanıldı`,
+  stripHelpers: (n) => `${n} yardımcı ajan çalışıyor`,
+  andMore: (first, n) => `${first} ve ${n} iş daha`,
+  stripTeamPress: "Ekip mesajları",
   stripDays: ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"],
   stripResting: { sleeping: "uyuyor", working: "çalışıyor", happy: "keyifli", worried: "tedirgin" },
-  stripStep: (n, subject) => `${n}. adım: ${subject}`,
+  stripCard: { done: "bitti", now: "şu an sürüyor", next: "sırada", by: "Çalışan", task: "Görevi", where: "Nerede", doing: "Şu an", time: "Süre", cost: "Maliyet", main: "Claude, bu sohbetin kendisi", ended: "işini bitirdi, ayrılıyor", failed: "başarısız, ayrılıyor", stopped: "durduruldu, ayrılıyor", gone: "sonucu bilinmeden kapandı, ayrılıyor" },
   stripTeam: {
     fresh: (n) => `${n} yeni`,
     away: (name) => `${name} şu an çalışmıyor`,
@@ -456,13 +565,13 @@ const tr = {
     wrote: (name) => `${name} yazdı`,
     aiWrote: (name) => `${name} adlı kişinin yapay zekâsı yazdı`
   },
-  hubCrew: (n) => `${n} ajan`,
+  hubCrew: (running, ended) => `${running} yardımcı ajan çalışıyor${ended > 0 ? ` · ${ended} bitti` : ""}`,
   pct: (n) => `%${n}`,
   minutes: (n) => `${n} dk`,
   seconds: (n) => `${n} sn`,
   hours: (n) => `${n} sa`,
-  quiet: (span) => `sessiz ${span}`,
-  longTool: (_tool, span) => `tek adım ${span} sürüyor`,
+  quiet: (span) => `${forSpan(span)} ses yok`,
+  waits: { own: "kendi arka plan işini bekliyor", message: "mesaj bekliyor", child: (name) => `alt ajanını bekliyor: ${name}` },
   stopWho: (name) => `${accusative(name)} durdur`,
   messageTo: (name) => `${dative(name)} yaz, Enter gönderir`,
   you: "Sen",
@@ -471,6 +580,18 @@ const tr = {
   launched: (name) => `${name} işe koyuldu`,
   denied: (reason) => `Reddedildi: ${reason}`,
   decimal: ",",
+  crewSay,
+  inChat: (said) => `Bu sohbette: ${said}`,
+  inAsk: (said) => `Bu istekte: ${said}`,
+  soloSay: (isRunning) => isRunning ? "Claude bu işi kendisi yapıyor, yardımcı ajan yok" : "Bu sohbette yardımcı ajan yok",
+  spentBy: (isCrew) => isCrew ? "Bu ajanlar" : "Bu sohbet",
+  shareUsed: (pct) => `5 saatlik haktan ${pct}`,
+  atLeast: (sum) => `en az ${sum}`,
+  saysNow: "Şimdi",
+  lastSaid: "Son söylediği",
+  saysFound: "Sonuç",
+  saysStopped: "Son adımı",
+  agentShare: (pct) => `bu ajanın 5 saatlik haktan payı ${pct}`,
   message: "Mesaj",
   send: "gönder",
   stop: "Durdur",
@@ -478,10 +599,6 @@ const tr = {
   stopAsked: "Durdurma istendi",
   stopRefused: "Durdurma reddedildi",
   stopFailed: "Bu ajan durdurulamadı",
-  allDone: "Hepsi bitti",
-  liveCount: (n) => `${n} çalışıyor`,
-  endedCount: (n) => `${n} bitti`,
-  plannedCount: (n) => `${n} planlı`,
   notDelivered: (reason) => `İletilemedi: ${reason}`,
   chats: {
     title: "Diğer sohbetler",
@@ -495,15 +612,37 @@ const tr = {
     hubWaits: (n) => `${n} sohbet bekliyor`,
     hubWorks: (n) => `${n} sohbet çalışıyor`
   },
+  outside: {
+    badges: { chatgpt: "ChatGPT", gemini: "Gemini" },
+    states: { starting: "başlıyor", running: "çalışıyor", done: "bitti", failed: "başarısız" },
+    maybeWaiting: (app) => `izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: ${app} penceresine bak`,
+    left: (app) => `Claude yardımcısı ayrıldı; ${app} son görüldüğünde hâlâ çalışıyordu`,
+    short: { wait: "izin bekliyor olabilir", left: "son görüldüğünde çalışıyordu" },
+    hint: { wait: (app) => `İzin mi bekliyor, uzun bir komut mu çalıştırıyor? ${app} penceresine bak`, left: (app) => `Claude yardımcısı ayrıldı; ${app} kendi başına sürüyor olabilir` },
+    where: {
+      codex: "bu Mac'te, komut satırında (Codex)",
+      notInApp: "ChatGPT uygulamasında görünmez",
+      agy: (title) => title ? `Antigravity uygulamasında, '${title}' adlı sohbette` : "Antigravity uygulamasında"
+    },
+    lands: "sonuç şuraya yazılacak",
+    report: "Rapor",
+    lastMessage: "Codex'in son mesajı",
+    tokens: (app, n) => `${app} ${n} token kullandı`,
+    helperModel: (model) => `Claude yardımcısı: ${model}`,
+    stopNote: (app) => `Durdurursan yalnız Claude yardımcısı durur; ${app} penceresindeki iş sürer`,
+    handed: (counts) => `Bunlardan ${counts.map(([n, worker], i) => `${ofThem(n)} ${i === 0 ? "işi " : ""}${TO[worker]}`).join(", ")} verdi`
+  },
   crab: {
-    moods: { sleeping: "uyuyor", working: "çalışıyor", happy: "mutlu", worried: "endişeli" },
-    level: (n) => `Sv ${n}`
+    moods: { sleeping: "uyuyor", working: "çalışıyor", happy: "mutlu", worried: "endişeli" }
   }
 };
 
 const STRINGS = { tr, en, ru };
 let lang = "en";
 const t = () => STRINGS[lang];
+const currentLang = () => lang;
+const tradeWord = (a) => a.trade === undefined ? "" : t().trades[a.trade];
+const jobWord = (a) => a.trade === "cook" ? "" : tradeWord(a);
 const setLang = (next) => {
   lang = next;
   setLang$1(next);
@@ -524,7 +663,7 @@ const TARGET_MAX = 40;
 const KILO = 1000;
 const MEGA = 1e6;
 const COST_WIDE = 10;
-const SECOND$5 = 1000;
+const SECOND$4 = 1000;
 const MINUTE_S = 60;
 const HOUR_S = 3600;
 const EM_NARROW = 0.3;
@@ -555,28 +694,9 @@ const fitText = (s, size, maxW) => {
   }
   return out + "…";
 };
-const fitStart = (s, size, maxW) => {
-  if (textWidth(s, size) <= maxW)
-    return s;
-  const chars = [...s];
-  while (chars.length && textWidth("…" + chars.join(""), size) > maxW)
-    chars.shift();
-  return chars.length ? "…" + chars.join("") : "";
-};
-const MONO_EM$2 = 0.62;
-const monoWidth = (s, size) => [...s].length * MONO_EM$2 * size;
-const fitMono = (s, opts) => {
-  const room = Math.floor(opts.maxW / (MONO_EM$2 * opts.size));
-  const chars = [...s];
-  if (chars.length <= room)
-    return s;
-  if (room < 2)
-    return "";
-  return opts.isFromStart ? "…" + chars.slice(-(room - 1)).join("") : chars.slice(0, room - 1).join("") + "…";
-};
 const fixed = (n, digits) => n.toFixed(digits).replace(".", t().decimal);
 const fmtTokens = (n) => {
-  if (n >= MEGA)
+  if (n >= MEGA || Math.round(n / KILO) >= KILO)
     return `${fixed(n / MEGA, 1)}M`;
   if (n >= KILO)
     return `${Math.round(n / KILO)}k`;
@@ -584,7 +704,7 @@ const fmtTokens = (n) => {
 };
 const fmtCost = (usd) => `$${usd < COST_WIDE ? fixed(usd, 2) : fixed(usd, 1)}`;
 const fmtTime = (ms) => {
-  const s = Math.max(0, Math.round(ms / SECOND$5));
+  const s = Math.max(0, Math.round(ms / SECOND$4));
   const h = Math.floor(s / HOUR_S);
   const m = Math.floor(s % HOUR_S / MINUTE_S);
   const ss = String(s % MINUTE_S).padStart(2, "0");
@@ -601,9 +721,9 @@ const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const toolName = (tool) => tool.startsWith("mcp__") ? tool.split("__").at(-1) || tool : tool;
 const lastSegments = (path) => path.split("/").filter(Boolean).slice(-2).join("/");
 const TARGET_KEYS = ["command", "pattern", "query", "description", "subject", "skill", "prompt"];
-const DETAIL_MAX$1 = 160;
+const DETAIL_MAX = 160;
 const PATH_DEPTH = 3;
-const aimOf = (input) => {
+const aimOf$1 = (input) => {
   const str = (key) => typeof input[key] === "string" ? String(input[key]).trim() : "";
   const key = TARGET_KEYS.find((k) => str(k));
   return {
@@ -614,7 +734,7 @@ const aimOf = (input) => {
   };
 };
 function toolTarget(input) {
-  const aim = aimOf(input);
+  const aim = aimOf$1(input);
   if (aim.path)
     return clip$2(lastSegments(aim.path), TARGET_MAX);
   if (aim.url)
@@ -622,8 +742,8 @@ function toolTarget(input) {
   return clip$2(aim.text, TARGET_MAX);
 }
 const toolDetail = (input) => {
-  const aim = aimOf(input);
-  return clip$2(aim.path || aim.url || aim.text, DETAIL_MAX$1);
+  const aim = aimOf$1(input);
+  return clip$2(aim.path || aim.url || aim.text, DETAIL_MAX);
 };
 const shortPath = (path, depth = PATH_DEPTH) => {
   const parts = path.split("/").filter(Boolean);
@@ -664,23 +784,137 @@ const offered = (e) => ({
   source: e.source
 });
 
-const SHELLS = ["#D97757", "#4FA3C7", "#6BB26F", "#B07CC6", "#E07A9A", "#7C93B8", "#4DB6A0", "#B8977A"];
+const SHELLS$1 = ["#D97757", "#4FA3C7", "#6BB26F", "#B07CC6", "#E07A9A", "#7C93B8", "#4DB6A0", "#B8977A"];
 const EYES = ["dot", "tall", "wide", "wink"];
-const NAMES = ["Pip", "Mako", "Nori", "Kiko", "Sol", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
-const CLAY = SHELLS[0] ?? "#D97757";
+const NAMES = ["Pip", "Mako", "Nori", "Kiko", "Kelp", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
+const CLAY = SHELLS$1[0] ?? "#D97757";
+const OUTSIDE_SHELL = { chatgpt: "#10A37F", gemini: "#5B8DEF" };
 const hashOf = (id) => [...id].reduce((sum, ch) => sum * 31 + ch.charCodeAt(0) >>> 0, 7);
+const nameAt = (slot) => {
+  const name = NAMES[slot % NAMES.length] ?? "Pip";
+  const round = Math.floor(slot / NAMES.length) + 1;
+  return round === 1 ? name : `${name} ${round}`;
+};
 const lookAt = (slot) => ({
-  shell: SHELLS[slot % SHELLS.length] ?? CLAY,
-  eyes: EYES[Math.floor(slot / SHELLS.length) % EYES.length] ?? "dot",
-  name: NAMES[slot % NAMES.length] ?? "Pip"
+  shell: SHELLS$1[slot % SHELLS$1.length] ?? CLAY,
+  eyes: EYES[Math.floor(slot / SHELLS$1.length) % EYES.length] ?? "dot",
+  name: nameAt(slot)
 });
-const lookOf = (a) => {
-  const look = lookAt(a.look ?? hashOf(a.id));
+const lookOf$1 = (a) => {
+  const look = lookAt(a.look ?? hashOf(a.id) % NAMES.length);
+  if (a.outside)
+    return { ...look, shell: OUTSIDE_SHELL[a.outside.worker], name: `${t().outside.badges[a.outside.worker]} · ${look.name}` };
   return a.isMain === true ? { ...look, name: t().mainName } : look;
 };
 const nextLook = (list) => list.reduce((top, a) => Math.max(top, (a.look ?? -1) + 1), 0);
 
-const textOf = (entry, lang) => entry[lang === "tr" ? 1 : 0];
+function isSame(a, b) {
+  if (Object.is(a, b))
+    return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null)
+    return false;
+  if (Array.isArray(a) !== Array.isArray(b))
+    return false;
+  const left = a;
+  const right = b;
+  const keys = Object.keys(left);
+  if (keys.length !== Object.keys(right).length)
+    return false;
+  return keys.every((key) => Object.prototype.hasOwnProperty.call(right, key) && isSame(left[key], right[key]));
+}
+
+const QUIET_MS$1 = 2 * 60000;
+const ENGINE_ENDED = ["completed", "failed", "killed"];
+const PAUSED = ["waiting", "idle"];
+const AGENT_CALLS = ["Agent", "Task"];
+const HELD_MAX_MS = 30 * 60000;
+const MISS_POLLS = 3;
+const FINAL = ["stopped", "done", "failed", "ended"];
+const OPEN = ["working", "waiting", "silent"];
+const time = (value) => Number.isFinite(value) ? value : 0;
+const lastEventOf = (a) => Math.max(time(a.heardAt), time(a.startedAt), time(a.wokeAt), time(a.answeredAt), time(a.endedAt));
+const lastHeard = (a) => Math.max(time(a.heardAt), time(a.startedAt), time(a.wokeAt));
+function answeredOf(a) {
+  if (a.status === "done")
+    return a.answeredAt ?? a.endedAt ?? lastHeard(a);
+  if (a.status !== "running" || a.answeredAt !== undefined || a.answer === undefined)
+    return;
+  const last = a.thread?.at(-1);
+  return last?.from === "agent" && last.at >= (a.heardAt ?? 0) && (a.wokeAt ?? 0) <= last.at ? last.at : undefined;
+}
+const isHeld = (a, after) => a.engine !== undefined && a.engine.since >= after && !ENGINE_ENDED.includes(a.engine.status) && (a.misses ?? 0) < MISS_POLLS;
+function openChildOf(a, list) {
+  if (a.agentId === undefined)
+    return;
+  const child = list.filter((kid) => kid.parentId === a.agentId && kid.status === "running").at(-1);
+  return child === undefined ? undefined : lookOf$1(child).name;
+}
+function afterAnswer(a, answered, o) {
+  const child = openChildOf(a, o.list);
+  if (child !== undefined)
+    return { kind: "waiting", since: answered, waitsOn: "child", child };
+  if (isHeld(a, answered) && o.at - lastEventOf(a) < HELD_MAX_MS)
+    return { kind: "waiting", since: answered, waitsOn: "own" };
+  return { kind: "done", since: a.endedAt ?? answered };
+}
+const callState = (e) => ({ kind: "working", since: e.at, tool: e.tool });
+const UNLISTED_STALE_MS = 2 * 60 * 60000;
+function isStaleWork(a, at) {
+  const quiet = at - lastEventOf(a);
+  if (a.isListed !== true)
+    return quiet >= UNLISTED_STALE_MS;
+  return a.engine !== undefined && a.engine.status !== "running" && quiet >= HELD_MAX_MS;
+}
+const isInFlight = (a, at) => (a.stepAt !== undefined || (a.history ?? []).some((e) => e.endAt === undefined)) && !isStaleWork(a, at);
+function atWork(a, at, list) {
+  const isStale = isStaleWork(a, at) && openChildOf(a, list) === undefined;
+  const open = isStale ? [] : (a.history ?? []).filter((e) => e.endAt === undefined);
+  const work = open.find((e) => !AGENT_CALLS.includes(e.tool));
+  if (work !== undefined)
+    return callState(work);
+  if (a.stepAt !== undefined && !isStale)
+    return { kind: "working", since: a.stepAt };
+  const first = open[0];
+  if (first !== undefined) {
+    const child = openChildOf(a, list);
+    return child === undefined ? callState(first) : { kind: "waiting", since: first.at, waitsOn: "child", child };
+  }
+  const heard = lastHeard(a);
+  const word = a.engine;
+  if (word !== undefined && PAUSED.includes(word.status) && word.since >= heard && (a.misses ?? 0) < MISS_POLLS) {
+    return { kind: "waiting", since: word.since, waitsOn: word.status === "idle" ? "message" : "own" };
+  }
+  return at - heard < QUIET_MS$1 ? { kind: "working", since: heard } : { kind: "silent", since: heard };
+}
+function stateOf$3(a, at, list = []) {
+  const ended = a.endedAt ?? lastHeard(a);
+  if (a.status === "failed")
+    return { kind: a.endReason === "aborted" ? "stopped" : "failed", since: ended };
+  if (a.status === "ended")
+    return { kind: "ended", since: ended };
+  if (a.isMain === true)
+    return a.status === "running" ? { kind: "working", since: lastHeard(a) } : { kind: "done", since: ended };
+  const answered = answeredOf(a);
+  return answered === undefined ? atWork(a, at, list) : afterAnswer(a, answered, { at, list });
+}
+function withStates(list, at) {
+  let isMoved = false;
+  const next = list.map((a) => {
+    const crew = stateOf$3(a, at, list);
+    if (isSame(crew, a.crew))
+      return a;
+    isMoved = true;
+    return { ...a, crew };
+  });
+  return isMoved ? next : list;
+}
+const crewStateOf = (a) => a.crew ?? stateOf$3(a, lastHeard(a));
+const kindOf$3 = (a) => crewStateOf(a).kind;
+const isWorking$1 = (a) => kindOf$3(a) === "working";
+const isOpen = (a) => OPEN.includes(kindOf$3(a));
+
+const textOf$1 = (entry, lang) => entry[lang === "tr" ? 1 : 0];
+const own = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
 function fill(template, x = "") {
   const named = x.trim();
   return template.replace(/\[([^\]]*)\]/g, (_, part) => named ? part : "").replace(/\{x\}/g, named);
@@ -691,13 +925,18 @@ const TESTS = ["Running the tests", "Testleri çalıştırıyor"];
 const BUILD = ["Building the project", "Projeyi derliyor (çalışır hale getiriyor)"];
 const INSTALL = ["Installing the packages the project needs", "Projenin ihtiyaç duyduğu paketleri kuruyor"];
 const LINT = ["Checking the code against the style rules", "Kodun yazım kurallarına uyduğunu denetliyor"];
-const TYPES = ["Checking the code for type errors", "Kodda tip hatası var mı diye denetliyor"];
+const TYPES$1 = ["Checking the code for type errors", "Kodda tip hatası var mı diye denetliyor"];
 const FORMAT = ["Tidying the code’s layout", "Kodun biçimini düzeltiyor"];
 const SCRIPT = ["Running a script[: {x}]", "Bir betik (küçük program) çalıştırıyor[: {x}]", "first"];
 const SHAPE = ["Tidying a command’s output", "Bir komutun çıktısını düzenliyor"];
 const PROCESSES = ["Looking at the running programs", "Çalışan programlara bakıyor"];
 const DATABASE = ["Querying the database", "Veritabanını sorguluyor"];
 const ARCHIVE = ["Working with an archive file", "Arşiv (sıkıştırılmış) dosyasıyla çalışıyor"];
+const VERSION = ["Checking which version is installed", "Kurulu sürüme bakıyor"];
+const VENV = ["Making a separate place for the project’s Python packages", "Projenin Python paketleri için ayrı bir ortam oluşturuyor"];
+const MACHINE = ["Checking how this computer is doing", "Bu bilgisayarın durumuna bakıyor"];
+const SCAN = ["Checking the code for security holes", "Kodda güvenlik açığı arıyor"];
+const CLEAN = ["Clearing the old build files", "Eski derleme dosyalarını temizliyor"];
 const SERVICE = ["Working with the {x} service", "{x} servisiyle çalışıyor"];
 const COMMANDS = {
   cat: READ$1,
@@ -775,7 +1014,7 @@ const COMMANDS = {
   screencapture: ["Taking a screenshot", "Ekran görüntüsü alıyor"],
   ffmpeg: ["Processing a video or sound file", "Bir video ya da ses dosyasını işliyor"],
   osascript: ["Driving a Mac app with a script", "Bir Mac uygulamasını betikle yönetiyor"],
-  tsc: TYPES,
+  tsc: TYPES$1,
   eslint: LINT,
   biome: LINT,
   ruff: LINT,
@@ -790,21 +1029,38 @@ const COMMANDS = {
   node: SCRIPT,
   deno: SCRIPT,
   ruby: SCRIPT,
+  perl: SCRIPT,
   bash: SCRIPT,
   sh: SCRIPT,
   zsh: SCRIPT,
-  swift: SCRIPT,
   pip: INSTALL,
   pip3: INSTALL,
-  uv: INSTALL,
   poetry: INSTALL,
   pod: INSTALL,
   gem: INSTALL,
-  brew: ["Installing or updating a tool on this Mac", "Bu Mac’e bir araç kuruyor ya da güncelliyor"],
-  make: BUILD,
-  xcodebuild: BUILD,
   gradle: BUILD,
   gradlew: BUILD,
+  venv: VENV,
+  "http.server": ["Starting a small web server on this computer", "Bu bilgisayarda küçük bir web sunucusu başlatıyor"],
+  uptime: MACHINE,
+  sysctl: MACHINE,
+  vm_stat: MACHINE,
+  memory_pressure: MACHINE,
+  sw_vers: MACHINE,
+  system_profiler: MACHINE,
+  sips: ["Resizing or converting a picture", "Bir resmi boyutlandırıyor ya da dönüştürüyor"],
+  ffprobe: ["Looking at a video or sound file’s details", "Bir video ya da ses dosyasının bilgilerine bakıyor"],
+  strings: ["Looking at the words inside a file", "Bir dosyanın içindeki yazılara bakıyor"],
+  readlink: ["Looking at a file’s details", "Bir dosyanın bilgilerine bakıyor"],
+  realpath: ["Looking at a file’s details", "Bir dosyanın bilgilerine bakıyor"],
+  paste: SHAPE,
+  basename: SHAPE,
+  dirname: SHAPE,
+  diskutil: ["Looking at the disks", "Disklere bakıyor"],
+  gitleaks: SCAN,
+  "osv-scanner": SCAN,
+  trivy: SCAN,
+  semgrep: SCAN,
   kubectl: ["Working with the servers the app runs on", "Uygulamanın çalıştığı sunucularla çalışıyor"],
   supabase: SERVICE,
   vercel: SERVICE,
@@ -814,6 +1070,8 @@ const COMMANDS = {
   aws: SERVICE,
   gcloud: SERVICE
 };
+const UNSTAGE = ["Taking back the changes picked for saving", "Kayıt için seçilen değişiklikleri geri çekiyor"];
+const DISCARD = ["Putting files back as they were (unsaved edits are lost)", "Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)"];
 const GIT = {
   rest: ["Working with the project’s saved history (git)", "Projenin kayıtlı geçmişiyle (git) çalışıyor"],
   sub: {
@@ -834,15 +1092,23 @@ const GIT = {
     rebase: ["Moving its saved versions onto the newest code", "Kendi kayıtlarını en güncel kodun üstüne taşıyor"],
     "cherry-pick": ["Copying one saved change onto this branch", "Kaydedilmiş tek bir değişikliği bu dala kopyalıyor"],
     stash: ["Setting unfinished changes aside", "Yarım kalan değişiklikleri kenara koyuyor"],
-    reset: ["Taking back the changes picked for saving", "Kayıt için seçilen değişiklikleri geri çekiyor"],
-    restore: ["Putting files back as they were (unsaved edits are lost)", "Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)"],
+    reset: UNSTAGE,
+    restore: DISCARD,
     revert: ["Undoing an earlier saved version", "Daha önce kaydedilmiş bir sürümü geri alıyor"],
     clean: ["Deleting files that were never saved", "Hiç kaydedilmemiş dosyaları siliyor"],
     clone: ["Downloading a project", "Bir projeyi indiriyor"],
     init: ["Starting to keep this folder’s history", "Bu klasörün geçmişini tutmaya başlıyor"],
     worktree: ["Working with a separate copy of the project", "Projenin ayrı bir çalışma kopyasıyla çalışıyor"],
     tag: ["Naming a saved version", "Kaydedilmiş bir sürüme ad veriyor"],
-    remote: ["Looking at where the shared copy lives", "Ortak kopyanın nerede durduğuna bakıyor"]
+    remote: ["Looking at where the shared copy lives", "Ortak kopyanın nerede durduğuna bakıyor"],
+    mv: ["Moving or renaming files", "Dosya taşıyor ya da adını değiştiriyor"],
+    "rev-parse": ["Looking up where the project’s history stands", "Projenin kayıt bilgisine bakıyor"],
+    "ls-files": ["Listing the files the project keeps", "Projede kayıtlı dosyaları listeliyor"],
+    config: ["Looking at or changing git’s settings", "Git ayarlarına bakıyor ya da onları değiştiriyor"],
+    reflog: ["Looking at the record of recent moves", "Son hareketlerin kaydına bakıyor"],
+    "ls-remote": ["Checking what the shared copy holds", "Ortak kopyada neler olduğuna bakıyor"],
+    "for-each-ref": ["Looking at the lines of work (branches)", "Çalışma dallarına (branch) bakıyor"],
+    bisect: ["Hunting for the version that broke something", "Bir şeyi bozan sürümü arıyor"]
   }
 };
 const GH = {
@@ -854,18 +1120,21 @@ const GH = {
     workflow: ["Checking GitHub’s automatic checks", "GitHub’daki otomatik kontrollerin sonucuna bakıyor"],
     api: ["Asking GitHub for information", "GitHub’dan bilgi alıyor"],
     repo: ["Looking at a project on GitHub", "GitHub’daki bir projeye bakıyor"],
-    release: ["Working with a published version on GitHub", "GitHub’da yayımlanmış bir sürümle çalışıyor"]
+    release: ["Working with a published version on GitHub", "GitHub’da yayımlanmış bir sürümle çalışıyor"],
+    auth: ["Checking its sign-in to GitHub", "GitHub oturumuna bakıyor"]
   }
 };
 const PACKAGE = {
   rest: ["Running one of the project’s own jobs[: {x}]", "Projenin hazır işlerinden birini çalıştırıyor[: {x}]"],
   sub: {
+    "": INSTALL,
     install: INSTALL,
     i: INSTALL,
     add: INSTALL,
     ci: INSTALL,
     update: INSTALL,
     upgrade: INSTALL,
+    version: ["Raising the package’s version number", "Paketin sürüm numarasını artırıyor"],
     uninstall: ["Removing a package", "Bir paketi kaldırıyor"],
     remove: ["Removing a package", "Bir paketi kaldırıyor"],
     test: TESTS,
@@ -875,11 +1144,15 @@ const PACKAGE = {
     start: ["Starting the app", "Uygulamayı başlatıyor"],
     serve: ["Starting the app", "Uygulamayı başlatıyor"],
     lint: LINT,
-    typecheck: TYPES,
-    "type-check": TYPES,
+    typecheck: TYPES$1,
+    "type-check": TYPES$1,
     check: LINT,
     format: FORMAT,
-    publish: ["Publishing the package for everyone", "Paketi herkesin kullanımına yayımlıyor"]
+    publish: ["Publishing the package for everyone", "Paketi herkesin kullanımına yayımlıyor"],
+    audit: ["Checking the packages for known security holes", "Paketlerde bilinen güvenlik açığı arıyor"],
+    outdated: ["Looking for packages with newer versions", "Yeni sürümü çıkmış paketlere bakıyor"],
+    ls: ["Looking at the installed packages", "Kurulu paketlere bakıyor"],
+    list: ["Looking at the installed packages", "Kurulu paketlere bakıyor"]
   }
 };
 const DOCKER = {
@@ -889,7 +1162,13 @@ const DOCKER = {
     run: ["Starting a container (a boxed-up app)", "Bir kapsayıcıyı (kutulanmış uygulama) başlatıyor"],
     ps: ["Looking at the running containers", "Çalışan kapsayıcılara bakıyor"],
     logs: ["Reading a container’s log", "Bir kapsayıcının kayıtlarını okuyor"],
-    compose: ["Starting or stopping the app’s containers", "Uygulamanın kapsayıcılarını başlatıyor ya da durduruyor"]
+    compose: ["Starting or stopping the app’s containers", "Uygulamanın kapsayıcılarını başlatıyor ya da durduruyor"],
+    exec: ["Running a command inside a container", "Bir kapsayıcının içinde komut çalıştırıyor"],
+    stop: ["Stopping a container", "Bir kapsayıcıyı durduruyor"],
+    rm: ["Deleting a container", "Bir kapsayıcıyı siliyor"],
+    rmi: ["Deleting a container image", "Bir kapsayıcı kalıbını siliyor"],
+    images: ["Looking at the container images", "Kapsayıcı kalıplarına bakıyor"],
+    info: ["Checking how Docker is doing", "Docker’ın durumuna bakıyor"]
   }
 };
 const CLAUDE = {
@@ -910,10 +1189,60 @@ const FLUTTER = {
     analyze: LINT,
     format: FORMAT,
     pub: INSTALL,
-    clean: ["Clearing the old build files", "Eski derleme dosyalarını temizliyor"]
+    clean: CLEAN,
+    doctor: ["Checking the Flutter setup", "Flutter kurulumunu denetliyor"],
+    devices: ["Looking at the phones and simulators it can use", "Kullanabileceği telefonlara ve simülatörlere bakıyor"]
+  }
+};
+const DART = {
+  rest: ["Running a Dart command", "Bir Dart komutu çalıştırıyor"],
+  sub: {
+    format: FORMAT,
+    fix: FORMAT,
+    analyze: LINT,
+    test: TESTS,
+    pub: INSTALL,
+    compile: BUILD,
+    build_runner: ["Generating code from the project’s rules", "Projenin kurallarından kod üretiyor"]
   }
 };
 const TOOLCHAIN = { rest: BUILD, sub: { test: TESTS, run: SCRIPT, install: INSTALL, fmt: FORMAT, clippy: LINT, vet: LINT } };
+const SWIFT = { rest: SCRIPT, sub: { build: BUILD, test: TESTS, run: ["Starting the app", "Uygulamayı başlatıyor"], package: INSTALL } };
+const MAKE = {
+  rest: ["Running one of the project’s own jobs[: {x}]", "Projenin hazır işlerinden birini çalıştırıyor[: {x}]"],
+  sub: { "": BUILD, all: BUILD, build: BUILD, test: TESTS, check: TESTS, lint: LINT, install: INSTALL, clean: CLEAN }
+};
+const UV = { rest: INSTALL, sub: { run: SCRIPT, venv: VENV, pip: INSTALL, add: INSTALL, sync: INSTALL } };
+const XCODE = {
+  rest: BUILD,
+  sub: { build: BUILD, test: TESTS, clean: CLEAN, archive: ["Packing the app for the App Store", "Uygulamayı App Store için paketliyor"] }
+};
+const BREW_LOOK = ["Looking at the tools on this Mac", "Bu Mac’teki araçlara bakıyor"];
+const BREW_GET = ["Installing or updating a tool on this Mac", "Bu Mac’e bir araç kuruyor ya da güncelliyor"];
+const BREW_DROP = ["Removing a tool from this Mac", "Bu Mac’ten bir aracı kaldırıyor"];
+const BREW = {
+  rest: BREW_GET,
+  sub: {
+    install: BREW_GET,
+    reinstall: BREW_GET,
+    upgrade: BREW_GET,
+    update: BREW_GET,
+    tap: BREW_GET,
+    uninstall: BREW_DROP,
+    remove: BREW_DROP,
+    rm: BREW_DROP,
+    list: BREW_LOOK,
+    ls: BREW_LOOK,
+    info: BREW_LOOK,
+    search: BREW_LOOK,
+    outdated: BREW_LOOK,
+    doctor: BREW_LOOK,
+    config: BREW_LOOK,
+    "--version": BREW_LOOK,
+    services: ["Starting or stopping a service in the background", "Arka planda çalışan bir servisi başlatıyor ya da durduruyor"],
+    cleanup: ["Clearing old downloads of tools", "Araçların eski indirmelerini temizliyor"]
+  }
+};
 const FAMILIES = {
   git: GIT,
   gh: GH,
@@ -925,63 +1254,62 @@ const FAMILIES = {
   "docker-compose": DOCKER,
   claude: CLAUDE,
   flutter: FLUTTER,
-  dart: FLUTTER,
+  dart: DART,
   cargo: TOOLCHAIN,
-  go: TOOLCHAIN
-};
-const SHELL = {
-  newBranch: ["Starting a new line of work (branch)[: {x}]", "Yeni bir çalışma dalı (branch) açıyor[: {x}]"],
-  hardReset: ["Throwing away the changes not saved yet", "Henüz kaydedilmemiş değişiklikleri siliyor"],
-  discard: ["Putting files back as they were (unsaved edits are lost)", "Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)"],
-  dropStash: ["Throwing away the changes that were set aside", "Kenara konmuş değişiklikleri siliyor"],
-  deleteBranch: ["Deleting a line of work (branch)[: {x}]", "Bir çalışma dalını (branch) siliyor[: {x}]"],
-  forcePush: ["Overwriting the shared copy with its own versions", "Ortak kopyanın üzerine kendi kayıtlarını yazıyor"],
-  prCreate: ["Opening a change request (PR) on GitHub", "GitHub’da bir değişiklik isteği (PR) açıyor"],
-  prMerge: ["Merging a change request (PR) into the main code", "Bir değişiklik isteğini (PR) ana koda birleştiriyor"],
-  deleteFolder: ["Deleting a folder and everything in it[: {x}]", "Bir klasörü içindekilerle birlikte siliyor[: {x}]"],
-  findDelete: ["Finding files and deleting them", "Dosyaları bulup siliyor"],
-  editInPlace: ["Changing a file by a rule[: {x}]", "Bir dosyayı kurala göre değiştiriyor[: {x}]"],
-  writeFile: ["Writing into a file[: {x}]", "Bir dosyaya yazıyor[: {x}]"],
-  inlineScript: ["Running a short script it just wrote", "O an yazdığı kısa bir betiği çalıştırıyor"],
-  ownScript: ["Running the project’s own script[: {x}]", "Projenin kendi betiğini çalıştırıyor[: {x}]"],
-  fetchedTool: ["Running the “{x}” tool", "“{x}” aracını çalıştırıyor"],
-  unknown: ["Running the “{x}” command", "“{x}” komutunu çalıştırıyor"],
-  any: ["Running a terminal command", "Bir terminal komutu çalıştırıyor"],
-  then: [", then ", ", sonra "],
-  more: [" (+{x} more)", " (+{x} adım daha)"]
+  go: TOOLCHAIN,
+  swift: SWIFT,
+  make: MAKE,
+  brew: BREW,
+  uv: UV,
+  xcodebuild: XCODE
 };
 
-const STEPS_SHOWN = 2;
-const NAME_MAX$2 = 40;
-const WRAPPERS = new Set(["sudo", "time", "command", "exec", "nohup", "env", "then", "do", "else", "if", "while", "until", "!"]);
-const SILENT = new Set(["cd", "export", "set", "unset", "source", ".", "for", "done", "fi", "true", "false", ":", "[", "[[", "test", "local", "shift", "wait"]);
-const FILTERS = new Set(["grep", "rg", "sed", "awk", "head", "tail", "sort", "uniq", "wc", "cut", "tr", "tee", "xargs", "jq", "column", "less", "cat"]);
-const FETCHERS = new Set(["npx", "bunx", "uvx", "pipx"]);
-const PASS_ON = new Set(["run", "run-script", "exec", "x", "dlx", "-m", "plugin"]);
-const INLINE = new Set(["-c", "-e", "-"]);
-const PROPER = /^(GitHub|Git\b|Docker|Claude|Flutter|JSON|Python|iOS|Mac)/;
+const WRAPPERS = new Set(["sudo", "time", "command", "exec", "nohup", "env", "timeout", "nice", "then", "do", "else", "if", "while", "until", "!"]);
+const NO_VALUES = new Set;
+const WRAPPER_VALUES = {
+  sudo: new Set(["-u", "-g", "-U", "-C", "-h", "-p", "-r", "-t", "-D", "-R", "-T"]),
+  env: new Set(["-u", "-C", "-S", "-P"]),
+  nice: new Set(["-n"]),
+  timeout: new Set(["-s", "-k"]),
+  exec: new Set(["-a"])
+};
+const DURATION = /^\d+(\.\d+)?[smhd]?$/;
+const XARGS_VALUES = new Set(["-I", "-n", "-P", "-L", "-s", "-d", "-E"]);
+const GIT_VALUES = new Set(["-C", "-c"]);
 const base = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
-const clip$1 = (text) => text.length > NAME_MAX$2 ? `${text.slice(0, NAME_MAX$2 - 1)}…` : text;
 const isFlag = (word) => word.startsWith("-");
-const withoutHeredocs = (command) => command.replace(/\\\n/g, " ").replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2(?=\s|$)/g, "<<");
+const withoutHeredocs = (command) => command.replace(/\\\n/g, " ").replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n(?:[\s\S]*?\n)?\s*\2(?=\s|$)/g, "<< $3");
+const isEscaped = (line, i) => {
+  let count = 0;
+  while (line[i - 1 - count] === "\\")
+    count += 1;
+  return count % 2 === 1;
+};
+const isKept = (line, i) => /[$<>=)]\s*$/.test(line.slice(0, i));
+const isInKept = (scan) => scan.groups.some((group) => group.isKept);
 function isOpenAt(scan, line, i) {
   const ch = line[i] ?? "";
+  if (scan.quote === '"' && ch === "(" && line[i - 1] === "$") {
+    scan.groups.push({ isKept: true, quote: '"' });
+    scan.quote = "";
+    return false;
+  }
   if (scan.quote !== "") {
-    if (ch === scan.quote && line[i - 1] !== "\\")
+    if (ch === scan.quote && (ch === "'" || !isEscaped(line, i)))
       scan.quote = "";
     return false;
   }
-  if (ch === '"' || ch === "'" || ch === "`")
+  if ((ch === '"' || ch === "'" || ch === "`") && !isEscaped(line, i))
     scan.quote = ch;
   else if (ch === "(" || ch === "{")
-    scan.depth += 1;
+    scan.groups.push({ isKept: isKept(line, i) || isInKept(scan), quote: "" });
   else if (ch === ")" || ch === "}")
-    scan.depth = Math.max(0, scan.depth - 1);
-  return scan.quote === "" && scan.depth === 0;
+    scan.quote = scan.groups.pop()?.quote ?? "";
+  return scan.quote === "" && !isInKept(scan);
 }
 function stepsOf$1(command) {
   const line = withoutHeredocs(command);
-  const scan = { quote: "", depth: 0 };
+  const scan = { quote: "", groups: [] };
   const steps = [[]];
   let word = "";
   const close = (isStepEnd) => {
@@ -995,7 +1323,10 @@ function stepsOf$1(command) {
     const two = line.slice(i, i + 2);
     if (!isOpenAt(scan, line, i))
       word += ch;
-    else if (two === "&&" || two === "||") {
+    else if (ch === "\\") {
+      word += two;
+      i += 1;
+    } else if (two === "&&" || two === "||") {
       close(true);
       i += 1;
     } else if (ch === ";" || ch === `
@@ -1011,18 +1342,37 @@ function stepsOf$1(command) {
   close(false);
   return steps.map((pipe) => pipe.filter(Boolean)).filter((pipe) => pipe.length > 0);
 }
-function wordsOf$1(command) {
-  const found = command.match(/(?:\$\([^)]*\)|"(?:\\.|[^"\\])*"|'[^']*'|\S)+/g) ?? [];
-  return found.map((word) => word.replace(/^(['"])([\s\S]*)\1$/, "$2"));
+function rawWordsOf(command) {
+  const scan = { quote: "", groups: [] };
+  const words = [];
+  let word = "";
+  for (let i = 0;i < command.length; i += 1) {
+    const ch = command[i] ?? "";
+    if (!isOpenAt(scan, command, i) || !/\s/.test(ch))
+      word += ch;
+    else if (word !== "") {
+      words.push(word);
+      word = "";
+    }
+  }
+  return word === "" ? words : [...words, word];
 }
+const unquote = (word) => word.replace(/^(['"])([\s\S]*)\1$/, "$2");
+const hostOf = (args) => /^[a-z]+:\/\/([^/?#]+)/i.exec(args.find((arg) => arg.includes("://")) ?? "")?.[1] ?? "";
 function splitRedirects(words) {
   const kept = [];
   let out = "";
+  let input = "";
   for (let i = 0;i < words.length; i += 1) {
     const word = words[i] ?? "";
     const match = /^\d?>>?(.*)$/.exec(word);
     if (match === null || word.includes(">&")) {
-      if (!/^\d?[<>]/.test(word))
+      const attached = /^\d?<([^<(&].*)$/.exec(word)?.[1];
+      if (/^\d?<$/.test(word))
+        input = words[i += 1] ?? "";
+      else if (attached !== undefined)
+        input = attached;
+      else if (!/^\d?[<>](?!\()/.test(word))
         kept.push(word);
       continue;
     }
@@ -1030,120 +1380,295 @@ function splitRedirects(words) {
     if (target !== "" && !target.startsWith("/dev/") && !target.startsWith("&"))
       out = target;
   }
+  const isXargs = kept.some((word) => base(word) === "xargs");
+  if (input !== "" && !input.startsWith("/dev/") && !isXargs)
+    kept.push(input);
   return { kept, out };
 }
-function callOf(command) {
-  const { kept, out } = splitRedirects(wordsOf$1(command));
-  const words = [...kept];
-  while (words.length > 0 && (WRAPPERS.has(words[0] ?? "") || /^\w+\+?=/.test(words[0] ?? "")))
-    words.shift();
-  const [first, ...args] = words;
-  return first === undefined || first.startsWith("#") ? null : { name: first, args, out };
-}
-const namedOf$1 = (kind, args) => {
-  const plain = args.filter((arg) => !isFlag(arg) && !/^\d+$/.test(arg));
-  if (kind === "first")
-    return clip$1(base(plain[0] ?? ""));
-  if (kind === "host")
-    return /^[a-z]+:\/\/([^/?#]+)/i.exec(plain.find((arg) => arg.includes("://")) ?? "")?.[1] ?? "";
-  if (kind === "file")
-    return clip$1(base(plain.at(-1) ?? ""));
-  return kind === "arg" ? clip$1(plain[0] ?? "") : "";
+const GLUE = new Set(["", "!", "if", "then", "else", "elif", "do", "while", "until"]);
+const ungroup = (word) => {
+  const opened = word.replace(/^[({]+/, "");
+  return /[({]/.test(opened) ? opened : opened.replace(/[)}]+$/, "");
 };
-const say = (entry, lang, x = "") => fill(textOf(entry, lang), x);
-function familySay(family, args, lang) {
-  const words = args.filter((arg) => !isFlag(arg) || arg === "-m");
-  const at = words.findIndex((word) => !PASS_ON.has(word));
-  const sub = words[at] ?? words[0] ?? "";
-  const entry = family.sub[sub] ?? family.sub[words[0] ?? ""] ?? family.rest;
-  return say(entry, lang, entry === family.rest ? clip$1(sub) : namedOf$1(entry[2], words.slice(at + 1)));
+function dropOptions(words, values) {
+  while (isFlag(words[0] ?? ""))
+    if (values.has(words.shift() ?? ""))
+      words.shift();
 }
-function specialSay(call, lang) {
-  const { name, args } = call;
-  const has = (...flags) => args.some((arg) => flags.includes(arg));
-  const combined = (letter) => args.some((arg) => /^-[a-zA-Z]+$/.test(arg) && arg.includes(letter));
-  const second = args.filter((arg) => !isFlag(arg))[1] ?? "";
-  if (name === "git" && (args[0] === "checkout" || args[0] === "switch") && has("-b", "-B", "-c"))
-    return say(SHELL.newBranch, lang, clip$1(args.filter((arg) => !isFlag(arg))[1] ?? ""));
-  if (name === "git" && args[0] === "reset" && has("--hard", "--merge", "--keep"))
-    return say(SHELL.hardReset, lang);
-  if (name === "git" && args[0] === "checkout" && (has("--", ".") || has("-f", "--force")))
-    return say(SHELL.discard, lang);
-  if (name === "git" && args[0] === "stash" && (second === "drop" || second === "clear"))
-    return say(SHELL.dropStash, lang);
-  if (name === "git" && args[0] === "branch" && (has("-D", "--delete") || combined("d")))
-    return say(SHELL.deleteBranch, lang, clip$1(args.filter((arg) => !isFlag(arg))[1] ?? ""));
-  if (name === "git" && args[0] === "push" && (has("--force", "--force-with-lease") || combined("f")))
-    return say(SHELL.forcePush, lang);
-  if (name === "gh" && args[0] === "pr" && second === "create")
-    return say(SHELL.prCreate, lang);
-  if (name === "gh" && args[0] === "pr" && second === "merge")
-    return say(SHELL.prMerge, lang);
-  if (name === "rm" && (combined("r") || combined("R") || has("--recursive")))
-    return say(SHELL.deleteFolder, lang, namedOf$1("file", args));
-  if (name === "find" && has("-delete"))
-    return say(SHELL.findDelete, lang);
-  if (name === "sed" && (has("-i", "--in-place") || args.some((arg) => arg.startsWith("-i"))))
-    return say(SHELL.editInPlace, lang, namedOf$1("file", args));
-  if (call.out !== "" && (name === "echo" || name === "printf" || name === "cat"))
-    return say(SHELL.writeFile, lang, clip$1(base(call.out)));
-  return null;
-}
-function scriptSay(call, lang) {
-  const first = call.args[0] ?? "";
-  const isRunner = COMMANDS[call.name] === SCRIPT;
-  if (isRunner && (call.args.length === 0 || INLINE.has(first) || first === "<<"))
-    return say(SHELL.inlineScript, lang);
-  if (isRunner && first === "-m")
-    return callSay({ ...call, name: call.args[1] ?? "", args: call.args.slice(2) }, lang);
-  if (FETCHERS.has(call.name)) {
-    const tool = call.args.find((arg) => !isFlag(arg)) ?? "";
-    const known = callSay({ name: tool, args: call.args.slice(call.args.indexOf(tool) + 1), out: "" }, lang);
-    return known === say(SHELL.unknown, lang, clip$1(base(tool))) ? say(SHELL.fetchedTool, lang, clip$1(tool)) : known;
+function unwrap(words) {
+  while (words.length > 0 && (WRAPPERS.has(words[0] ?? "") || /^\w+\+?=/.test(words[0] ?? ""))) {
+    const wrapper = words.shift() ?? "";
+    if (wrapper === "command" && /^-[vV]$/.test(words[0] ?? ""))
+      words.splice(0, 1, "which");
+    if (WRAPPERS.has(wrapper))
+      dropOptions(words, own(WRAPPER_VALUES, wrapper) ?? NO_VALUES);
+    if ((wrapper === "timeout" || wrapper === "nice") && DURATION.test(words[0] ?? ""))
+      words.shift();
   }
-  return null;
 }
-function callSay(call, lang) {
-  const name = base(call.name);
-  if (SILENT.has(name))
+const EXEC = new Set(["-exec", "-execdir", "-ok", "-okdir"]);
+const FOUND = new Set(["{}", "+", ";", "\\;"]);
+function realOf(name, args) {
+  const rest = [...args];
+  if (base(name) === "git")
+    dropOptions(rest, GIT_VALUES);
+  const at = base(name) === "find" ? rest.findIndex((arg) => EXEC.has(arg)) + 1 : 0;
+  if (base(name) === "xargs")
+    dropOptions(rest, XARGS_VALUES);
+  else if (at === 0)
+    return { name, args: rest };
+  const [run, ...runArgs] = rest.slice(at);
+  return run === undefined ? { name, args } : { name: run, args: runArgs.filter((arg) => !FOUND.has(arg)) };
+}
+const SHELLS = new Set(["bash", "sh", "zsh"]);
+const FETCHED = /^[$<]\(\s*((?:curl|wget)\s[^)]*)\)$/;
+function inlineOf(call) {
+  if (base(call.name) === "eval")
+    return call.args.length > 0 ? call.args.join(" ") : null;
+  if (!SHELLS.has(base(call.name)))
     return null;
-  const special = specialSay({ ...call, name }, lang) ?? scriptSay({ ...call, name }, lang);
-  if (special !== null)
-    return special;
-  const family = FAMILIES[name];
-  if (family !== undefined)
-    return familySay(family, call.args, lang);
-  const entry = COMMANDS[name];
-  if (entry !== undefined)
-    return say(entry, lang, entry === SERVICE ? name : namedOf$1(entry[2], call.args));
-  if (call.name.includes("/"))
-    return say(SHELL.ownScript, lang, clip$1([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
-  return say(SHELL.unknown, lang, clip$1(name));
+  const at = call.args.findIndex((arg) => /^-[a-z]*c$/.test(arg));
+  const script = at >= 0 ? call.args.slice(at + 1).find((arg) => arg !== "--") : call.args[0];
+  const fetched = FETCHED.exec(script ?? "")?.[1];
+  if (fetched !== undefined)
+    return `${fetched} | ${base(call.name)}`;
+  return at >= 0 && script !== undefined ? script : null;
 }
-function leadOf$1(pipe) {
-  const calls = pipe.map(callOf).filter((call) => call !== null);
-  return calls.find((call) => !FILTERS.has(base(call.name)) && !SILENT.has(base(call.name))) ?? calls[0] ?? null;
-}
-const WAITS = new Set(["sleep"]);
-const MARKERS = new Set(["echo", "printf"]);
-const isWait = (call) => WAITS.has(base(call.name)) || MARKERS.has(base(call.name)) && call.out === "";
-function leadsOf(command) {
-  const leads = stepsOf$1(command).map((pipe) => leadOf$1(pipe)).filter((call) => call !== null);
-  const hasWork = leads.some((call) => !isWait(call) && !SILENT.has(base(call.name)));
-  return hasWork ? leads.filter((call) => !isWait(call)) : leads;
-}
-const lowerFirst = (text, lang) => PROPER.test(text) ? text : text.charAt(0).toLocaleLowerCase(lang) + text.slice(1);
-function plainShell(command, lang) {
-  const steps = stepsOf$1(command);
-  const said = leadsOf(command).map((call) => callSay(call, lang) ?? "");
-  const unique = said.filter((text, i) => text !== "" && said.indexOf(text) === i);
-  if (unique.length === 0)
-    return say(steps.some((pipe) => pipe.some((c) => /^cd\b/.test(c))) ? COMMANDS.cd : SHELL.any, lang);
-  const shown = unique.slice(0, STEPS_SHOWN).map((text, i) => i === 0 ? text : lowerFirst(text, lang));
-  const more = unique.length - shown.length;
-  return shown.join(textOf(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
+function callOf(command) {
+  const { kept, out } = splitRedirects(rawWordsOf(command));
+  const words = kept.map((word) => unquote(ungroup(word)));
+  while (words.length > 0 && GLUE.has(words[0] ?? ""))
+    words.shift();
+  unwrap(words);
+  const [first, ...args] = words;
+  if (first === undefined && out !== "")
+    return { name: "echo", args: [], out: unquote(ungroup(out)) };
+  return first === undefined || first.startsWith("#") ? null : { ...realOf(first, args), out: unquote(ungroup(out)) };
 }
 
+const SHELL$1 = {
+  newBranch: ["Starting a new line of work (branch)[: {x}]", "Yeni bir çalışma dalı (branch) açıyor[: {x}]"],
+  hardReset: ["Throwing away the changes not saved yet", "Henüz kaydedilmemiş değişiklikleri siliyor"],
+  hardResetBack: ["Throwing away the changes not saved yet and the last saved version(s)", "Henüz kaydedilmemiş değişiklikleri ve son kaydedilmiş sürüm(ler)i siliyor"],
+  discard: DISCARD,
+  unstage: UNSTAGE,
+  undoCommit: ["Taking back the last saved version, keeping its changes", "Son kaydı geri alıyor, değişiklikler duruyor"],
+  dropStash: ["Throwing away the changes that were set aside", "Kenara konmuş değişiklikleri siliyor"],
+  stashBack: ["Bringing back the changes set aside", "Kenara konan değişiklikleri geri getiriyor"],
+  stashList: ["Looking at the changes set aside", "Kenara konan değişikliklere bakıyor"],
+  deleteBranch: ["Deleting a line of work (branch)[: {x}]", "Bir çalışma dalını (branch) siliyor[: {x}]"],
+  renameBranch: ["Renaming a line of work (branch)", "Bir çalışma dalının (branch) adını değiştiriyor"],
+  deleteRemoteBranch: ["Deleting a line of work (branch) from the shared copy[: {x}]", "Ortak kopyadan bir çalışma dalını (branch) siliyor[: {x}]"],
+  forcePush: ["Overwriting the shared copy with its own versions", "Ortak kopyanın üzerine kendi kayıtlarını yazıyor"],
+  deleteTag: ["Deleting a version’s name (tag)[: {x}]", "Bir sürümün adını (tag) siliyor[: {x}]"],
+  listTags: ["Looking at the names of saved versions (tags)", "Kaydedilmiş sürümlerin adlarına (tag) bakıyor"],
+  cleanDry: ["Looking at which unsaved files would be deleted", "Hangi kaydedilmemiş dosyaların silineceğine bakıyor"],
+  gitRm: ["Deleting a file from the project[: {x}]", "Projeden bir dosyayı siliyor[: {x}]"],
+  untrack: ["Stopping keeping a file’s history[: {x}]", "Bir dosyanın geçmişini tutmayı bırakıyor[: {x}]"],
+  worktreeAdd: ["Making a separate copy of the project to work in", "Çalışmak için projenin ayrı bir kopyasını açıyor"],
+  worktreeRemove: ["Deleting a separate copy of the project[: {x}]", "Projenin ayrı bir çalışma kopyasını siliyor[: {x}]"],
+  worktreeList: ["Looking at the separate copies of the project", "Projenin ayrı çalışma kopyalarına bakıyor"],
+  worktreePrune: ["Forgetting separate copies that are gone", "Artık olmayan çalışma kopyalarının kaydını temizliyor"],
+  prCreate: ["Opening a change request (PR) on GitHub", "GitHub’da bir değişiklik isteği (PR) açıyor"],
+  prMerge: ["Merging a change request (PR) into the main code", "Bir değişiklik isteğini (PR) ana koda birleştiriyor"],
+  prClose: ["Closing a change request (PR)", "Bir değişiklik isteğini (PR) kapatıyor"],
+  prReopen: ["Reopening a change request (PR)", "Bir değişiklik isteğini (PR) yeniden açıyor"],
+  prComment: ["Writing a comment on a change request (PR)", "Bir değişiklik isteğine (PR) yorum yazıyor"],
+  prReview: ["Writing a review of a change request (PR)", "Bir değişiklik isteğine (PR) görüş yazıyor"],
+  prApprove: ["Approving a change request (PR)", "Bir değişiklik isteğini (PR) onaylıyor"],
+  prRequestChanges: ["Asking for changes to a change request (PR)", "Bir değişiklik isteğinden (PR) düzeltme istiyor"],
+  prEdit: ["Changing a change request’s (PR’s) details", "Bir değişiklik isteğinin (PR) bilgilerini değiştiriyor"],
+  prCheckout: ["Switching to a change request’s (PR’s) code", "Bir değişiklik isteğinin (PR) koduna geçiyor"],
+  prChecks: ["Checking a change request’s (PR’s) automatic checks", "Bir değişiklik isteğinin (PR) otomatik kontrollerine bakıyor"],
+  prDiff: ["Looking over a change request’s (PR’s) changes", "Bir değişiklik isteğindeki (PR) değişiklikleri inceliyor"],
+  prReady: ["Marking a change request (PR) ready for review", "Bir değişiklik isteğini (PR) incelemeye hazır diye işaretliyor"],
+  issueCreate: ["Opening a new note (issue) on GitHub", "GitHub’da yeni bir kayıt (issue) açıyor"],
+  issueClose: ["Closing a note (issue) on GitHub", "GitHub’daki bir kaydı (issue) kapatıyor"],
+  issueComment: ["Writing a comment on a note (issue)", "Bir kayda (issue) yorum yazıyor"],
+  runWatch: ["Waiting for GitHub’s automatic checks to finish", "GitHub’daki otomatik kontrollerin bitmesini bekliyor"],
+  runRerun: ["Starting GitHub’s automatic checks again", "GitHub’daki otomatik kontrolleri yeniden başlatıyor"],
+  releaseCreate: ["Publishing a new version on GitHub", "GitHub’da yeni bir sürüm yayımlıyor"],
+  releaseDelete: ["Deleting a published version on GitHub", "GitHub’da yayımlanmış bir sürümü siliyor"],
+  repoCreate: ["Making a new project on GitHub", "GitHub’da yeni bir proje oluşturuyor"],
+  repoDelete: ["Deleting a project on GitHub", "GitHub’daki bir projeyi siliyor"],
+  repoClone: ["Downloading a project", "Bir projeyi indiriyor"],
+  apiChange: ["Changing something on GitHub", "GitHub’da bir şeyi değiştiriyor"],
+  apiDelete: ["Deleting something on GitHub", "GitHub’da bir şeyi siliyor"],
+  dockerPrune: ["Deleting the containers and images not in use", "Kullanılmayan kapsayıcıları ve kalıpları siliyor"],
+  remoteSet: ["Setting where the shared copy lives", "Ortak kopyanın adresini ayarlıyor"],
+  remoteDrop: ["Forgetting where a shared copy lives", "Bir ortak kopyanın adresini kaldırıyor"],
+  abortMerge: ["Calling off the merge or rebase it had started", "Yarım kalan birleştirme ya da taşıma işini geri alıyor"],
+  continueMerge: ["Carrying on with the merge or rebase it had started", "Yarım kalan birleştirme ya da taşıma işine devam ediyor"],
+  ghWork: ["Working with GitHub", "GitHub ile çalışıyor"],
+  claudeInstall: ["Installing or updating Claude Code itself", "Claude Code’un kendisini kuruyor ya da güncelliyor"],
+  localFetch: ["Asking a program on this computer[: {x}]", "Bu bilgisayardaki bir programa soruyor[: {x}]"],
+  runFetched: ["Running a script downloaded from the internet[: {x}]", "İnternetten indirdiği bir betiği çalıştırıyor[: {x}]"],
+  deleteFolder: ["Deleting a folder and everything in it[: {x}]", "Bir klasörü içindekilerle birlikte siliyor[: {x}]"],
+  findDelete: ["Finding files and deleting them", "Dosyaları bulup siliyor"],
+  editInPlace: ["Changing a file by a rule[: {x}]", "Bir dosyayı kurala göre değiştiriyor[: {x}]"],
+  writeFile: ["Writing into a file[: {x}]", "Bir dosyaya yazıyor[: {x}]"],
+  inlineScript: ["Running a short script it just wrote", "O an yazdığı kısa bir betiği çalıştırıyor"],
+  ownScript: ["Running the project’s own script[: {x}]", "Projenin kendi betiğini çalıştırıyor[: {x}]"],
+  fetchedTool: ["Running the “{x}” tool", "“{x}” aracını çalıştırıyor"],
+  unknown: ["Running the “{x}” command", "“{x}” komutunu çalıştırıyor"],
+  any: ["Running a terminal command", "Bir terminal komutu çalıştırıyor"],
+  then: [", then ", ", sonra "],
+  more: [" (+{x} more)", " (+{x} adım daha)"]
+};
+const GIT_ACTS = {
+  "stash pop": ["stashBack", "save"],
+  "stash apply": ["stashBack", "save"],
+  "stash drop": ["dropStash", "delete"],
+  "stash clear": ["dropStash", "delete"],
+  "stash list": ["stashList", "read"],
+  "stash show": ["stashList", "read"],
+  "remote add": ["remoteSet", "save"],
+  "remote set-url": ["remoteSet", "save"],
+  "remote remove": ["remoteDrop", "save"],
+  "remote rm": ["remoteDrop", "save"],
+  "worktree add": ["worktreeAdd", "save"],
+  "worktree remove": ["worktreeRemove", "delete"],
+  "worktree list": ["worktreeList", "read"],
+  "worktree prune": ["worktreePrune", "save"]
+};
+const GH_ACTS = {
+  "pr create": ["prCreate", "github"],
+  "pr merge": ["prMerge", "github"],
+  "pr close": ["prClose", "github"],
+  "pr reopen": ["prReopen", "github"],
+  "pr comment": ["prComment", "github"],
+  "pr review": ["prReview", "github"],
+  "pr edit": ["prEdit", "github"],
+  "pr checkout": ["prCheckout", "github"],
+  "pr checks": ["prChecks", "github"],
+  "pr diff": ["prDiff", "github"],
+  "pr ready": ["prReady", "github"],
+  "issue create": ["issueCreate", "github"],
+  "issue close": ["issueClose", "github"],
+  "issue comment": ["issueComment", "github"],
+  "run watch": ["runWatch", "github"],
+  "run rerun": ["runRerun", "github"],
+  "release create": ["releaseCreate", "github"],
+  "release delete": ["releaseDelete", "delete"],
+  "repo create": ["repoCreate", "github"],
+  "repo delete": ["repoDelete", "delete"],
+  "repo clone": ["repoClone", "github"]
+};
+const STOPPED = new Set(["merge", "rebase", "cherry-pick", "revert", "am"]);
+const GH_NOUNS = new Set(["pr", "issue", "run", "workflow", "release", "repo"]);
+const GH_LOOKS = new Set(["", "list", "view", "status", "checks", "diff"]);
+const WRITERS = new Set(["echo", "printf", "cat", "tee"]);
+const LOCAL = /^(?:https?:\/\/)?((?:localhost|127(?:\.\d+){3}|0\.0\.0\.0|\[::1\])(?::\d+)?)(?:[/?#]|$)/i;
+const lookOf = (args) => ({
+  verb: args[0] ?? "",
+  plain: args.filter((arg) => arg !== "" && !isFlag(arg)),
+  has: (...flags) => args.some((arg) => flags.includes(arg)),
+  letter: (letter) => args.some((arg) => /^-[a-zA-Z]+$/.test(arg) && arg.includes(letter))
+});
+const fileOf = (plain) => base(plain.filter((arg) => !/^\d+$/.test(arg)).at(-1) ?? "");
+function gitSpecial({ verb, plain, has, letter }) {
+  const act = own(GIT_ACTS, `${verb} ${plain[1] ?? ""}`);
+  if (act !== undefined)
+    return { say: act[0], kind: act[1], x: base(plain[2] ?? "") };
+  if ((verb === "checkout" || verb === "switch") && has("-b", "-B", "-c", "-C"))
+    return { say: "newBranch", kind: "save", x: plain[1] ?? "" };
+  if (STOPPED.has(verb) && has("--abort", "--quit"))
+    return { say: "abortMerge", kind: "save" };
+  if (STOPPED.has(verb) && has("--continue", "--skip"))
+    return { say: "continueMerge", kind: "save" };
+  const isBack = plain[1] !== undefined && plain[1] !== "HEAD";
+  if (verb === "reset" && has("--hard", "--merge", "--keep"))
+    return { say: isBack ? "hardResetBack" : "hardReset", kind: "delete" };
+  if (verb === "reset" && (has("--soft") || plain.some((arg) => /^HEAD[~^]/.test(arg))))
+    return { say: "undoCommit", kind: "save" };
+  if (verb === "checkout" && has("--", ".", "-f", "--force") || verb === "restore" && !has("--staged", "-S"))
+    return { say: "discard", kind: "delete" };
+  if (verb === "restore")
+    return { say: "unstage", kind: "save" };
+  if (verb === "clean")
+    return has("--dry-run") || letter("n") ? { say: "cleanDry", kind: "read" } : { kind: "delete" };
+  if (verb === "branch" && (has("--delete") || letter("d") || letter("D")))
+    return { say: "deleteBranch", kind: "delete", x: plain[1] ?? "" };
+  if (verb === "branch" && (has("--move") || letter("m") || letter("M")))
+    return { say: "renameBranch", kind: "save" };
+  if (verb === "push" && (has("--delete", "-d") || plain.slice(2).some((arg) => arg.startsWith(":"))))
+    return { say: "deleteRemoteBranch", kind: "delete", x: (plain.at(-1) ?? "").replace(/^:/, "") };
+  if (verb === "push" && (has("--force", "--force-with-lease") || letter("f")))
+    return { say: "forcePush", kind: "save" };
+  if (verb === "tag" && has("-d", "--delete"))
+    return { say: "deleteTag", kind: "delete", x: plain[1] ?? "" };
+  if (verb === "tag" && (plain.length === 1 || has("-l", "--list")))
+    return { say: "listTags", kind: "read" };
+  if (verb === "rm" && has("--cached"))
+    return { say: "untrack", kind: "save", x: fileOf(plain.slice(1)) };
+  return verb === "rm" ? { say: "gitRm", kind: "delete", x: fileOf(plain.slice(1)) } : null;
+}
+function apiSpecial(args) {
+  const line = args.join(" ");
+  const sends = /(^|\s)(-f|-F|--field|--raw-field|--input)(\s|=)/.test(line) ? "POST" : "GET";
+  const method = (/(^|\s)(-X\s*|--method[=\s])(\w+)/.exec(line)?.[3] ?? sends).toUpperCase();
+  if (method === "DELETE")
+    return { say: "apiDelete", kind: "delete" };
+  return method === "GET" ? null : { say: "apiChange", kind: "github" };
+}
+function ghSpecial(look, args) {
+  const isReview = look.verb === "pr" && look.plain[1] === "review";
+  if (isReview && look.has("--approve", "-a"))
+    return { say: "prApprove", kind: "github" };
+  if (isReview && look.has("--request-changes", "-r"))
+    return { say: "prRequestChanges", kind: "github" };
+  if (look.verb === "api")
+    return apiSpecial(args);
+  const act = own(GH_ACTS, `${look.verb} ${look.plain[1] ?? ""}`);
+  if (act !== undefined)
+    return { say: act[0], kind: act[1] };
+  return GH_NOUNS.has(look.verb) && !GH_LOOKS.has(look.plain[1] ?? "") ? { say: "ghWork", kind: "github" } : null;
+}
+function specialOf(call) {
+  const name = base(call.name);
+  const look = lookOf(call.args);
+  if (call.fetched !== undefined)
+    return { say: "runFetched", kind: "run", x: call.fetched };
+  const local = name === "curl" || name === "wget" ? call.args.map((arg) => LOCAL.exec(arg)?.[1]).find(Boolean) : undefined;
+  if (local !== undefined)
+    return { say: "localFetch", kind: "read", x: local };
+  if (name === "git")
+    return gitSpecial(look);
+  if (name === "gh")
+    return ghSpecial(look, call.args);
+  if (name === "claude" && (look.verb === "install" || look.verb === "update"))
+    return { say: "claudeInstall", kind: "install" };
+  if (name === "rm" && (look.letter("r") || look.letter("R") || look.has("--recursive")))
+    return { say: "deleteFolder", kind: "delete", x: fileOf(look.plain) };
+  if (name === "docker" && look.plain.includes("prune"))
+    return { say: "dockerPrune", kind: "delete" };
+  if (name === "docker" && (look.verb === "rm" || look.verb === "rmi"))
+    return { kind: "delete" };
+  if (name === "find" && look.has("-delete"))
+    return { say: "findDelete", kind: "delete" };
+  if (name === "sed" && call.args.some((arg) => arg === "--in-place" || arg.startsWith("-i")))
+    return { say: "editInPlace", kind: "edit", x: look.plain.length > 1 ? fileOf(look.plain) : "" };
+  return call.out !== "" && WRITERS.has(name) ? { say: "writeFile", kind: "edit", x: base(call.out) } : null;
+}
+
+const WORDS$1 = {
+  read: ["look", "inceleme"],
+  search: ["search", "arama"],
+  edit: ["change", "değişiklik"],
+  run: ["command", "komut"],
+  test: ["check", "kontrol"],
+  save: ["saved version", "sürüm kaydı"],
+  github: ["GitHub", "GitHub"],
+  install: ["install", "kurulum"],
+  delete: ["delete", "silme"],
+  web: ["internet", "internet"],
+  agent: ["helper agent", "yardımcı ajan"],
+  wait: ["wait", "bekleme"],
+  ask: ["question", "soru"],
+  plan: ["plan", "plan"],
+  service: ["connected service", "bağlı servis"]
+};
+const kindWord = (kind, lang) => WORDS$1[kind][lang === "tr" ? 1 : 0];
 const TOOL_KIND = {
   Read: "read",
   NotebookRead: "read",
@@ -1171,6 +1696,7 @@ const TOOL_KIND = {
   TaskUpdate: "plan",
   TaskList: "plan",
   TaskGet: "plan",
+  update_plan: "plan",
   EnterPlanMode: "plan",
   ExitPlanMode: "plan",
   AskUserQuestion: "ask",
@@ -1179,14 +1705,16 @@ const TOOL_KIND = {
 };
 const LOOKS = new Set(["cat", "head", "tail", "less", "ls", "wc", "stat", "file", "tree", "du", "which", "pwd", "echo", "diff"]);
 const SEARCHES = new Set(["grep", "rg", "find", "fd", "ag"]);
-const GIT_LOOKS = new Set(["status", "log", "diff", "show", "branch", "ls-files", "remote", "blame", "worktree", "rev-parse", "fetch"]);
-const INSTALLERS = new Set(["npm", "pnpm", "yarn", "bun", "pip", "pip3", "brew", "cargo", "gem", "apt", "apt-get", "flutter", "dart"]);
-const INSTALL_VERBS = new Set(["install", "add", "i", "ci", "get", "upgrade"]);
+const GIT_LOOKS = new Set(["status", "log", "diff", "show", "branch", "ls-files", "remote", "blame", "worktree", "rev-parse", "fetch", "reflog", "config", "ls-remote", "for-each-ref"]);
+const INSTALLERS = new Set(["npm", "pnpm", "yarn", "bun", "pip", "pip3", "uv", "brew", "cargo", "gem", "apt", "apt-get", "flutter", "dart", "claude"]);
+const INSTALL_VERBS = new Set(["install", "add", "i", "ci", "get", "upgrade", "update", "reinstall", "uninstall", "remove", "rm"]);
 const CHECK_WORD = /^(tests?|check|validate|lint|tsc|jest|vitest|pytest|typecheck|analyze)$/;
-const WEIGHT = ["wait", "read", "search", "run", "web", "test", "install", "github", "save", "delete"];
-const last = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
+const WEIGHT = ["wait", "read", "search", "run", "edit", "web", "test", "install", "github", "save", "delete"];
 function commandKind(call) {
-  const name = last(call.name);
+  const special = specialOf(call);
+  if (special !== null)
+    return special.kind;
+  const name = base(call.name);
   const verb = call.args.find((arg) => !arg.startsWith("-")) ?? "";
   if (name === "sleep")
     return "wait";
@@ -1194,41 +1722,100 @@ function commandKind(call) {
     return "github";
   if (name === "git")
     return GIT_LOOKS.has(verb) ? "read" : "save";
-  if (name === "rm" || name === "rmdir" || name === "find" && call.args.includes("-delete"))
+  if (name === "rm" || name === "rmdir")
     return "delete";
   if (name === "curl" || name === "wget")
     return "web";
-  if ([name, ...call.args].some((word) => CHECK_WORD.test(last(word))))
-    return "test";
-  if (INSTALLERS.has(name) && call.args.some((arg) => INSTALL_VERBS.has(arg)))
-    return "install";
   if (SEARCHES.has(name))
     return "search";
-  return LOOKS.has(name) ? "read" : "run";
+  if (LOOKS.has(name) || name === "sed")
+    return "read";
+  if ([name, ...call.args].some((word) => CHECK_WORD.test(base(word))))
+    return "test";
+  const isInstall = call.args.some((arg) => INSTALL_VERBS.has(arg)) || name === "yarn" && call.args.length === 0;
+  return INSTALLERS.has(name) && isInstall ? "install" : "run";
+}
+const SILENT = new Set(["cd", "export", "set", "unset", "source", ".", "for", "done", "fi", "case", "esac", "true", "false", ":", "[", "[[", "test", "local", "shift", "wait", "break", "continue"]);
+const FILTERS = new Set(["grep", "rg", "sed", "awk", "head", "tail", "sort", "uniq", "wc", "cut", "tr", "tee", "xargs", "jq", "column", "less", "cat"]);
+const WAITS = new Set(["sleep"]);
+const MARKERS = new Set(["echo", "printf"]);
+const isWait = (call) => WAITS.has(base(call.name)) || MARKERS.has(base(call.name)) && call.out === "";
+const HEAVY = new Set(["edit", "delete"]);
+const FETCHES = new Set(["curl", "wget"]);
+const INLINE_DEPTH = 3;
+const isSilent$1 = (call) => SILENT.has(base(call.name));
+function fedOf(call, before) {
+  const from = before.find((other) => FETCHES.has(base(other.name)));
+  const isFed = own(COMMANDS, base(call.name)) === SCRIPT && call.args.every((arg) => arg.startsWith("-"));
+  return from !== undefined && isFed ? { ...call, fetched: hostOf(from.args) } : call;
+}
+function teeOf(call, before) {
+  const file = call.args.filter((arg) => !arg.startsWith("-") && !arg.startsWith("/dev/")).at(-1);
+  const isFedText = before.every((other) => WRITERS.has(base(other.name)));
+  return base(call.name) === "tee" && file !== undefined && call.out === "" && isFedText ? { ...call, out: file } : call;
+}
+const isShaping = (call) => FILTERS.has(base(call.name)) && !HEAVY.has(commandKind(call));
+const weightOf = (call) => WEIGHT.indexOf(commandKind(call));
+function leadOf$1(pipe) {
+  const plain = pipe.map(callOf).filter((call) => call !== null);
+  const calls = plain.map((call, i) => teeOf(fedOf(call, plain.slice(0, i)), plain.slice(0, i)));
+  const working = calls.filter((call) => !isShaping(call) && !isSilent$1(call) && !(calls.length > 1 && isWait(call)));
+  const heavy = working.filter((call) => call.fetched !== undefined || HEAVY.has(commandKind(call)));
+  const heaviest = heavy.reduce((top, call) => top === undefined || weightOf(call) > weightOf(top) ? call : top, undefined);
+  return heaviest ?? working[0] ?? calls[0] ?? null;
+}
+function leadsOf(command, depth = 0) {
+  const leads = stepsOf$1(command).map((pipe) => leadOf$1(pipe)).filter((call) => call !== null).flatMap((call) => {
+    const inline = depth < INLINE_DEPTH ? inlineOf(call) : null;
+    return inline === null ? [call] : leadsOf(inline, depth + 1);
+  });
+  const hasWork = leads.some((call) => !isWait(call) && !isSilent$1(call));
+  return hasWork ? leads.filter((call) => !isWait(call)) : leads;
+}
+function urgencyOf(call) {
+  if (commandKind(call) === "delete")
+    return 4;
+  if (call.fetched !== undefined)
+    return 3;
+  if (specialOf(call)?.say === "forcePush")
+    return 2;
+  return INSTALLERS.has(base(call.name)) && call.args.includes("publish") ? 1 : 0;
+}
+function weightiestOf(leads) {
+  return leads.reduce((top, call) => urgencyOf(call) > (top === undefined ? 0 : urgencyOf(top)) ? call : top, undefined);
 }
 function shellKind(command) {
-  const kinds = leadsOf(command).map(commandKind);
+  const leads = leadsOf(command);
+  const kinds = leads.filter((call) => !isSilent$1(call)).map(commandKind);
+  if (kinds.length === 0)
+    return leads.length > 0 ? "read" : "run";
+  const weightiest = weightiestOf(leads);
+  if (weightiest !== undefined)
+    return commandKind(weightiest);
   return kinds.reduce((top, kind) => WEIGHT.indexOf(kind) > WEIGHT.indexOf(top) ? kind : top, kinds[0] ?? "run");
 }
 function serviceKind(tool) {
-  if (/browser|chrome|playwright|web_|exa|fetch/i.test(tool))
+  if (/brows|chrome|playwright|web_|exa|fetch/i.test(tool))
     return "web";
   return /github/i.test(tool) ? "github" : "service";
 }
-const fieldOf = (input, name) => {
+const fieldOf$1 = (input, name) => {
   const value = typeof input === "object" && input !== null ? input[name] : undefined;
   return typeof value === "string" ? value.trim() : "";
 };
-function kindOf$1(tool, input) {
+function kindOf$2(tool, input) {
   if (tool === "Bash" || tool === "PowerShell")
-    return shellKind(fieldOf(input, "command"));
+    return shellKind(fieldOf$1(input, "command"));
+  const reached = tool.startsWith("mcp__") ? own(TOOL_KIND, tool.split("__").slice(2).join("__")) : undefined;
+  if (reached !== undefined)
+    return reached;
   if (tool.startsWith("mcp__"))
     return serviceKind(tool);
-  return TOOL_KIND[tool] ?? "service";
+  return own(TOOL_KIND, tool) ?? "service";
 }
 const PURPOSE_MAX = 96;
 function purposeOf(input) {
-  const text = (fieldOf(input, "description") || fieldOf(input, "action_summary")).split(`
+  const text = (fieldOf$1(input, "description") || fieldOf$1(input, "action_summary")).split(`
 `)[0]?.trim() ?? "";
   return text.length > PURPOSE_MAX ? `${text.slice(0, PURPOSE_MAX - 1)}…` : text;
 }
@@ -1238,6 +1825,257 @@ function reasonOf(answer) {
 `).map((part) => part.replace(/[*_`#>]+/g, "").trim()).filter((part) => part !== "").at(-1) ?? "";
   const text = line.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/[:：]$/, "").trim();
   return text.length > REASON_MAX ? `${text.slice(0, REASON_MAX - 1)}…` : text;
+}
+
+const STEPS_SHOWN$1 = 2;
+const NAME_MAX$2 = 40;
+const FETCHERS = new Set(["npx", "bunx", "uvx", "pipx"]);
+const FETCH_VALUES = new Set(["-p", "--package", "--from"]);
+const MANAGERS = new Set(["npm", "pnpm", "yarn", "bun"]);
+const MANAGER_FETCH = new Set(["x", "dlx", "exec"]);
+const PASS_ON = new Set(["run", "run-script", "exec", "x", "dlx", "-m", "plugin"]);
+const INLINE = new Set(["-c", "-e", "-"]);
+const SCRIPT_FILE = /\.(m?[jt]sx?|cjs|py|sh|swift|dart|go|rb)$/;
+const PROPER = /^(GitHub|Git\b|Docker|Claude|Flutter|Dart|JSON|Python|iOS|Mac)/;
+const clip$1 = (text) => text.length > NAME_MAX$2 ? `${text.slice(0, NAME_MAX$2 - 1)}…` : text;
+const namedOf$1 = (kind, args) => {
+  const plain = args.filter((arg) => !isFlag(arg) && !/^\d+$/.test(arg));
+  if (kind === "first")
+    return clip$1(base(plain[0] ?? ""));
+  if (kind === "host")
+    return hostOf(plain);
+  if (kind === "file")
+    return clip$1(base(plain.at(-1) ?? ""));
+  return kind === "arg" ? clip$1(plain[0] ?? "") : "";
+};
+const say = (entry, lang, x = "") => fill(textOf$1(entry, lang), x);
+function familySay(family, args, lang) {
+  const words = args.filter((arg) => !isFlag(arg) || arg === "-m");
+  const at = words.findIndex((word) => !PASS_ON.has(word));
+  if (words.length === 0 && args.some((arg) => /^(--version|-v|-V)$/.test(arg)))
+    return say(VERSION, lang);
+  const sub = words[at] ?? words[0] ?? (args.length === 0 ? "" : "-");
+  if (SCRIPT_FILE.test(sub))
+    return say(SCRIPT, lang, clip$1(base(sub)));
+  const known = own(family.sub, sub) ?? own(family.sub, words[0] ?? "") ?? words.map((word) => own(family.sub, word)).find(Boolean);
+  const entry = known ?? family.rest;
+  return say(entry, lang, entry === family.rest ? clip$1(sub) : namedOf$1(entry[2], words.slice(at + 1)));
+}
+function scriptSay(call, lang) {
+  const first = call.args[0] ?? "";
+  const isRunner = own(COMMANDS, call.name) === SCRIPT;
+  const isInline = call.args.length === 0 || INLINE.has(first) || first === "<<" || call.args.some((arg) => /^-[a-zA-Z]*[ce]$/.test(arg));
+  if (isRunner && isInline)
+    return say(SHELL$1.inlineScript, lang);
+  if (isRunner && first === "-m")
+    return callSay({ ...call, name: call.args[1] ?? "", args: call.args.slice(2) }, lang);
+  const isFetched = FETCHERS.has(call.name) || MANAGERS.has(call.name) && MANAGER_FETCH.has(first);
+  if (isFetched) {
+    const rest = FETCHERS.has(call.name) ? [...call.args] : call.args.slice(1);
+    dropOptions(rest, FETCH_VALUES);
+    const [tool = "", ...args] = rest;
+    const known = callSay({ name: tool, args, out: "" }, lang);
+    return known === say(SHELL$1.unknown, lang, clip$1(base(tool))) ? say(SHELL$1.fetchedTool, lang, clip$1(tool)) : known;
+  }
+  return null;
+}
+function callSay(call, lang) {
+  const name = base(call.name);
+  if (isSilent$1(call))
+    return null;
+  const special = specialOf(call);
+  if (special?.say !== undefined)
+    return say(SHELL$1[special.say], lang, clip$1(special.x ?? ""));
+  const script = scriptSay({ ...call, name }, lang);
+  if (script !== null)
+    return script;
+  const family = own(FAMILIES, name);
+  if (family !== undefined)
+    return familySay(family, call.args, lang);
+  const entry = own(COMMANDS, name);
+  if (entry !== undefined)
+    return say(entry, lang, entry === SERVICE ? name : namedOf$1(entry[2], call.args));
+  if (call.name.includes("/"))
+    return say(SHELL$1.ownScript, lang, clip$1([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
+  return name.startsWith("$") ? say(SHELL$1.any, lang) : say(SHELL$1.unknown, lang, clip$1(name));
+}
+const lowerFirst = (text, lang) => PROPER.test(text) ? text : text.charAt(0).toLocaleLowerCase(lang) + text.slice(1);
+function plainShell(command, lang) {
+  const steps = stepsOf$1(command);
+  const leads = leadsOf(command);
+  const said = leads.map((call) => callSay(call, lang) ?? "");
+  const unique = said.filter((text, i) => text !== "" && said.indexOf(text) === i);
+  if (unique.length === 0)
+    return say(steps.some((pipe) => pipe.some((c) => /^cd\b/.test(c))) ? COMMANDS.cd : SHELL$1.any, lang);
+  const weightiest = weightiestOf(leads);
+  const heavy = weightiest === undefined ? "" : said[leads.indexOf(weightiest)] ?? "";
+  const first = unique.slice(0, STEPS_SHOWN$1);
+  const picked = heavy === "" || first.includes(heavy) ? first : [...first.slice(0, -1), heavy];
+  const shown = picked.map((text, i) => i === 0 ? text : lowerFirst(text, lang));
+  const more = unique.length - shown.length;
+  return shown.join(textOf$1(SHELL$1.then, lang)) + (more > 0 ? say(SHELL$1.more, lang, String(more)) : "");
+}
+
+const TR = {
+  alıyor: "aldı",
+  arıyor: "aradı",
+  ayarlıyor: "ayarladı",
+  açıyor: "açtı",
+  bakıyor: "baktı",
+  bağlanıyor: "bağlandı",
+  başlatıyor: "başlattı",
+  başlıyor: "başladı",
+  bekliyor: "bekledi",
+  birleştiriyor: "birleştirdi",
+  denetliyor: "denetledi",
+  derliyor: "derledi",
+  değiştiriyor: "değiştirdi",
+  durduruyor: "durdurdu",
+  döndürüyor: "döndürdü",
+  düzeltiyor: "düzeltti",
+  düzenliyor: "düzenledi",
+  düşünüyor: "düşündü",
+  ediyor: "etti",
+  getiriyor: "getirdi",
+  geçiyor: "geçti",
+  gönderiyor: "gönderdi",
+  güncelliyor: "güncelledi",
+  inceliyor: "inceledi",
+  indiriyor: "indirdi",
+  işliyor: "işledi",
+  kaldırıyor: "kaldırdı",
+  artırıyor: "artırdı",
+  üretiyor: "üretti",
+  kapatıyor: "kapattı",
+  bırakıyor: "bıraktı",
+  boyutlandırıyor: "boyutlandırdı",
+  dönüştürüyor: "dönüştürdü",
+  karşılaştırıyor: "karşılaştırdı",
+  kaydediyor: "kaydetti",
+  kopyalıyor: "kopyaladı",
+  koyuyor: "koydu",
+  kullanıyor: "kullandı",
+  kuruyor: "kurdu",
+  listeliyor: "listeledi",
+  okuyor: "okudu",
+  onaylıyor: "onayladı",
+  istiyor: "istedi",
+  işaretliyor: "işaretledi",
+  duruyor: "kaldı",
+  oluşturuyor: "oluşturdu",
+  paketliyor: "paketledi",
+  sayıyor: "saydı",
+  seçiyor: "seçti",
+  siliyor: "sildi",
+  sorguluyor: "sorguladı",
+  soruyor: "sordu",
+  sunuyor: "sundu",
+  taşıyor: "taşıdı",
+  temizliyor: "temizledi",
+  tıklıyor: "tıkladı",
+  veriyor: "verdi",
+  yapıyor: "yaptı",
+  yayımlıyor: "yayımladı",
+  yazdırıyor: "yazdırdı",
+  yazıyor: "yazdı",
+  yönetiyor: "yönetti",
+  yüklüyor: "yükledi",
+  çalıştırıyor: "çalıştırdı",
+  çalışıyor: "çalıştı",
+  çekiyor: "çekti"
+};
+const EN = {
+  asking: "asked",
+  bringing: "brought",
+  building: "built",
+  changing: "changed",
+  checking: "checked",
+  clearing: "cleared",
+  clicking: "clicked",
+  converting: "converted",
+  generating: "generated",
+  raising: "raised",
+  calling: "called",
+  carrying: "carried",
+  closing: "closed",
+  reopening: "reopened",
+  approving: "approved",
+  marking: "marked",
+  hunting: "hunted",
+  forgetting: "forgot",
+  resizing: "resized",
+  comparing: "compared",
+  connecting: "connected",
+  copying: "copied",
+  counting: "counted",
+  deleting: "deleted",
+  downloading: "downloaded",
+  driving: "drove",
+  fetching: "fetched",
+  finding: "found",
+  handing: "handed",
+  installing: "installed",
+  joining: "joined",
+  listing: "listed",
+  loading: "loaded",
+  looking: "looked",
+  making: "made",
+  merging: "merged",
+  moving: "moved",
+  naming: "named",
+  opening: "opened",
+  overwriting: "overwrote",
+  packing: "packed",
+  picking: "picked",
+  printing: "printed",
+  processing: "processed",
+  publishing: "published",
+  putting: "put",
+  querying: "queried",
+  reading: "read",
+  removing: "removed",
+  renaming: "renamed",
+  running: "ran",
+  saving: "saved",
+  searching: "searched",
+  sending: "sent",
+  setting: "set",
+  showing: "showed",
+  starting: "started",
+  stopping: "stopped",
+  switching: "switched",
+  taking: "took",
+  thinking: "thought",
+  throwing: "threw",
+  tidying: "tidied",
+  typing: "typed",
+  undoing: "undid",
+  updating: "updated",
+  using: "used",
+  waiting: "waited",
+  working: "worked",
+  writing: "wrote"
+};
+const EN_LEAD = /(^|, then |\bor |\band )([A-Za-z]+ing)(?=$|[\s,)])/g;
+const TR_VERB = /(?<![\p{L}\p{N}._/-])[\p{L}]+yor(?=$|[\s,)])/gu;
+const NAMED = /(“[^”]*”|"[^"]*"|: .*?(?=, then |, sonra |$))/;
+const withCase = (word, past) => word[0] === word[0]?.toUpperCase() ? past[0]?.toUpperCase() + past.slice(1) : past;
+const STATES$1 = { tr: [/\bsilinir\)/g, "silindi)"], en: [/\bare lost\)/g, "were lost)"] };
+function pastOfPart(text, lang) {
+  const [state, past] = STATES$1[lang];
+  if (lang === "tr")
+    return text.replace(TR_VERB, (word) => TR[word.toLocaleLowerCase("tr")] === undefined ? word : withCase(word, TR[word.toLocaleLowerCase("tr")])).replace(state, past);
+  return text.replace(state, past).replace(EN_LEAD, (all, lead, word) => {
+    const past = EN[word.toLowerCase()];
+    return past === undefined ? all : lead + withCase(word, past);
+  });
+}
+function doneOf(sentence, lang) {
+  const at = sentence.search(NAMED);
+  if (at < 0)
+    return pastOfPart(sentence, lang);
+  const named = NAMED.exec(sentence.slice(at))?.[0] ?? "";
+  return pastOfPart(sentence.slice(0, at), lang) + named + doneOf(sentence.slice(at + named.length), lang);
 }
 
 const NAME_MAX$1 = 48;
@@ -1279,19 +2117,21 @@ const TOOLS = {
   KillShell: STOP,
   TaskStop: STOP,
   Artifact: [["Publishing a page you can open", "Açabileceğin bir sayfa yayımlıyor"]],
+  SendUserFile: [["Sending you a file", "Sana bir dosya gönderiyor"]],
   ScheduleWakeup: TIMER,
   CronCreate: TIMER,
   EnterWorktree: [["Making a separate copy of the project to work in", "Çalışmak için projenin ayrı bir kopyasını açıyor"]]
 };
 const BROWSER = ["Using the browser", "Tarayıcıyı kullanıyor"];
 const SERVERS = [
-  [/browser|chrome|playwright/i, BROWSER],
+  [/brows|chrome|playwright/i, BROWSER],
   [/computer/i, ["Using the mouse and keyboard on this computer", "Bu bilgisayarda fareyi ve klavyeyi kullanıyor"]],
   [/github/i, ["Working on GitHub", "GitHub üzerinde çalışıyor"]],
   [/context7/i, ["Reading a library’s up-to-date manual", "Bir kütüphanenin güncel kılavuzunu okuyor"]],
   [/\brea\b/i, ["Taking an app apart to see how it works", "Bir uygulamanın içini açıp nasıl çalıştığına bakıyor"]],
   [/simulator/i, ["Using the iPhone simulator", "iPhone simülatörünü kullanıyor"]],
   [/terminal/i, ["Looking at your terminal", "Terminaline bakıyor"]],
+  [/ccd_(session|sidebar|window)/i, ["Working with your chats", "Sohbetlerinle çalışıyor"]],
   [/ccd_|savvy|modz|skins|transceiver/i, ["Updating what the app shows you", "Uygulamanın sana gösterdiklerini güncelliyor"]]
 ];
 const BROWSER_ACTS = [
@@ -1302,6 +2142,12 @@ const BROWSER_ACTS = [
   [/type|fill|form_input|select/, ["Typing into the page", "Sayfaya yazı yazıyor"]],
   [/console|network|javascript|evaluate/, ["Checking how the page runs", "Sayfanın nasıl çalıştığını denetliyor"]]
 ];
+const AIMED = {
+  browserOpen: ["Opening {x} in the browser", "Tarayıcıda {x} sayfasını açıyor"],
+  browserAsk: ["Searching for “{x}” in the browser", "Tarayıcıda “{x}” arıyor"],
+  serviceOpen: ["Opening {x} through the connected “{s}” service", "Bağlı “{s}” servisiyle {x} adresini açıyor"],
+  serviceAsk: ["Searching for “{x}” through the connected “{s}” service", "Bağlı “{s}” servisiyle “{x}” arıyor"]
+};
 const OTHER = {
   service: ["Using the connected “{x}” service", "Bağlı “{x}” servisini kullanıyor"],
   tool: ["Using the “{x}” tool", "“{x}” aracını kullanıyor"],
@@ -1321,35 +2167,70 @@ function namedOf(value, as) {
     return clip(text.replace(/^select:/, "").split(",").map((name) => (name.split("__").at(-1) ?? name).replace(/_+/g, " ").trim()).join(", "));
   return clip(text);
 }
-function serviceSay(tool, lang) {
+const URL_FIELDS = ["url", "uri", "href", "page_url"];
+const ASK_FIELDS = ["query", "q", "search", "search_query"];
+const GOTO = /\bgoto\(\s*['"`]([^'"`]+)/;
+const SQL = /^\s*(select|insert|update|delete|with|create|alter|drop)\b/i;
+function aimOf(fields) {
+  const texts = Object.values(fields).filter((value) => typeof value === "string");
+  const url = URL_FIELDS.map((key) => fields[key]).find((value) => typeof value === "string") ?? texts.map((text) => GOTO.exec(text)?.[1]).find(Boolean);
+  const host = namedOf(url, "host").replace(/^www\./, "");
+  if (host !== "")
+    return { open: host };
+  const ask = ASK_FIELDS.map((key) => fields[key]).find((value) => typeof value === "string" && value.trim() !== "" && !SQL.test(value));
+  return typeof ask === "string" ? { ask: namedOf(ask, undefined) } : undefined;
+}
+function aimedSay(aim, server, lang) {
+  const isBrowser = server === "";
+  const entry = "open" in aim ? isBrowser ? AIMED.browserOpen : AIMED.serviceOpen : isBrowser ? AIMED.browserAsk : AIMED.serviceAsk;
+  return fill(textOf$1(entry, lang).replace("{s}", server), "open" in aim ? aim.open : aim.ask);
+}
+function serviceSay(tool, fields, lang) {
   const [, server = "", ...rest] = tool.split("__");
   const name = rest.join(" ");
+  if (own(TOOLS, rest.join("__")) !== undefined)
+    return plainCall(rest.join("__"), fields, lang);
   const known = SERVERS.find(([pattern]) => pattern.test(server))?.[1];
+  const aim = aimOf(fields);
+  const act = BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1];
   if (known === BROWSER)
-    return textOf(BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1] ?? BROWSER, lang);
+    return aim !== undefined && (act === undefined || act === BROWSER_ACTS[0]?.[1]) ? aimedSay(aim, "", lang) : textOf$1(act ?? BROWSER, lang);
   if (known !== undefined)
-    return textOf(known, lang);
+    return textOf$1(known, lang);
   const isId = /^[0-9a-f-]{20,}$/i.test(server);
-  return fill(textOf(isId ? OTHER.tool : OTHER.service, lang), clip((isId ? name : server).replace(/[_-]+/g, " ")));
+  if (aim !== undefined)
+    return aimedSay(aim, (isId ? name : server).replace(/[_-]+/g, " "), lang);
+  return fill(textOf$1(isId ? OTHER.tool : OTHER.service, lang), clip((isId ? name : server).replace(/[_-]+/g, " ")));
 }
 function plainCall(tool, input, lang) {
   const fields = fieldsOf(input);
   if (tool === "Bash" || tool === "PowerShell") {
     const command = typeof fields.command === "string" ? fields.command : "";
-    return command.trim() === "" ? textOf(OTHER.command, lang) : plainShell(command, lang);
+    return command.trim() === "" ? textOf$1(OTHER.command, lang) : plainShell(command, lang);
   }
   if (tool.startsWith("mcp__"))
-    return serviceSay(tool, lang);
-  const known = TOOLS[tool];
+    return serviceSay(tool, fields, lang);
+  const known = own(TOOLS, tool);
   if (known === undefined)
-    return fill(textOf(OTHER.tool, lang), clip(tool));
+    return fill(textOf$1(OTHER.tool, lang), clip(tool));
   const [entry, field, as] = known;
   const named = field === undefined ? "" : namedOf(fields[field], as);
-  const template = textOf(entry, lang);
-  return named === "" && /(^|[^[])\{x\}/.test(template.replace(/\[[^\]]*\]/g, "")) ? fill(textOf(OTHER.tool, lang), tool) : fill(template, named);
+  const template = textOf$1(entry, lang);
+  return named === "" && /(^|[^[])\{x\}/.test(template.replace(/\[[^\]]*\]/g, "")) ? fill(textOf$1(OTHER.tool, lang), tool) : fill(template, named);
 }
+[
+  ...Object.values(TOOLS).map(([entry]) => entry),
+  ...SERVERS.map(([, entry]) => entry),
+  ...BROWSER_ACTS.map(([, entry]) => entry),
+  ...Object.values(AIMED),
+  ...Object.values(OTHER),
+  VERSION,
+  ...Object.values(COMMANDS),
+  ...Object.values(FAMILIES).flatMap((family) => [family.rest, ...Object.values(family.sub)]),
+  ...Object.entries(SHELL$1).filter(([name]) => name !== "then" && name !== "more").map(([, entry]) => entry)
+];
 
-const FROM = {
+const FROM$1 = {
   read: "read",
   search: "search",
   edit: "edit",
@@ -1367,7 +2248,361 @@ const FROM = {
   plan: "other"
 };
 const MESSAGE = /SendMessage|transceiver|send_message|start_session|slack|(^|_)(send|reply|ask|inbox)$/i;
-const workKindOf = (tool, input) => MESSAGE.test(tool) ? "message" : FROM[kindOf$1(tool, input)] ?? "other";
+const workKindOf = (tool, input) => MESSAGE.test(tool) ? "message" : FROM$1[kindOf$2(tool, input)] ?? "other";
+const IS_HANDS_ON = {
+  read: false,
+  search: false,
+  edit: true,
+  run: true,
+  test: true,
+  save: true,
+  web: false,
+  message: false,
+  agent: false,
+  wait: false,
+  other: false
+};
+
+const fold = (text) => text.normalize("NFC").replace(/İ/g, "i").toLowerCase().replace(/ı/g, "i");
+const stems = (...list) => list.length === 0 ? /(?!)/ : new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.map((stem) => fold(stem).replace(/\$$/, "(?![\\p{L}\\p{N}])")).join("|")})`, "u");
+const WORDS = [
+  ["guard", stems("secur", "güvenli", "vulnerab", "secret", "leak", "sızıntı", "sızdır", "cve$", "xss$", "csrf$", "sql injection", "prompt injection", "pentest", "exploit", "безопас", "уязвим"), stems(), stems("permission", "izin", "auth$", "gizli")],
+  [
+    "review",
+    stems("review", "denetle", "critique", "eleştir", "değerlendir", "assess", "рецензи", "ревью"),
+    stems("denetim", "incele", "audit", "verdict", "second opinion", "аудит"),
+    stems("look over")
+  ],
+  [
+    "test",
+    stems("verif", "doğrula", "validat", "sına(?!v)", "провер"),
+    stems("test", "qa$", "e2e$", "smoke", "тест"),
+    stems("check$", "checks$", "checking$", "kontrol", "lint$", "typecheck")
+  ],
+  [
+    "design",
+    stems("design", "redesign", "restyle", "tasarla", "дизайн"),
+    stems("tasarım", "ui$", "ux$", "css$", "style", "svg$", "icon", "ikon", "layout", "animat", "animasyon", "hareket", "motion", "görsel", "visual", "logo", "mockup", "figma", "arayüz", "renk", "colou?r", "font", "çerçeve"),
+    stems("theme$", "tema$", "stil$", "card", "kart")
+  ],
+  [
+    "web",
+    stems("browse", "web$", "internet", "online", "website", "tarayıcı", "интернет"),
+    stems("google", "reddit", "youtube", "сайт"),
+    stems("fetch", "url$", "site$")
+  ],
+  [
+    "ship",
+    stems("commit", "publish", "yayınla", "merge", "ship$", "teslim et", "опублик", "коммит"),
+    stems("pull request", "pr$", "release(?! notes)", "sürüm(?! not)", "deploy", "деплой", "релиз"),
+    stems("push")
+  ],
+  [
+    "radio",
+    stems("notify", "bildir(?!im)", "reply", "yanıtla", "cevapla", "relay", "haber ver", "ilet(?!iş)", "сообщи"),
+    stems("message", "mesaj", "mail", "e-posta", "eposta", "slack", "courier", "kurye", "сообщ"),
+    stems("send", "gönder", "tell$", "söyle")
+  ],
+  ["lead", stems("coordinat", "koordin", "orchestrat", "delegat", "devret", "координ"), stems(), stems()],
+  ["plan", stems("planla", "спланир"), stems("architect", "mimari", "spec$", "specification", "roadmap", "yol harita", "görev listesi", "task list", "breakdown", "strateg"), stems("plan", "план")],
+  ["write", stems("belgele"), stems("readme", "changelog", "release notes", "sürüm not", "docs$", "document", "belge", "rapor", "report", "makale", "article", "blog", "отчет", "отчёт", "документ"), stems("write", "yaz(?!ilim)", "draft", "taslak", "metin", "напиш")],
+  ["search", stems("find$", "finds$", "search", "analy[sz]", "analiz", "investigat", "debug", "research", "araştır", "исслед", "root cause", "kök neden", "bul$", "bulun", "bulup", "bulmak", "ara$", "arama", "hata ayıkla", "locate", "track down", "найд", "найт", "поиск", "отлад"), stems("bug$", "hata"), stems("why$", "neden$")],
+  [
+    "scout",
+    stems("explore", "exploration", "keşf", "keşif", "survey", "обзор"),
+    stems("map$", "overview", "genel bakış", "harita", "envanter", "inventory", "codebase", "kod taban"),
+    stems("repo$", "structure")
+  ],
+  [
+    "read",
+    stems("summar", "özetle", "expla", "açıkla", "объясн"),
+    stems("read$", "reading$", "oku", "özet", "study", "прочит", "читай"),
+    stems("incele", "look at", "bak$")
+  ],
+  [
+    "run",
+    stems("execute", "install", "kurulum", "compile", "derle", "запуст", "установ"),
+    stems("command", "komut", "script"),
+    stems("run$", "running$", "çalıştır", "kur$", "kurun")
+  ],
+  [
+    "build",
+    stems("implement", "fix", "refactor", "düzelt", "onar", "uygula(?!ma)", "geliştir", "kodla", "bağla(?![mn])", "wire$", "hook up", "исправ", "реализ"),
+    stems(),
+    stems("build$", "building$", "add$", "adds$", "ekle", "update", "güncelle", "change", "değiştir", "create", "oluştur", "make$", "yap(?!ay)", "remove", "delete", "migrat", "upgrade", "kaldır", "sil$", "silin", "silme", "rename", "taşı", "move$", "connect", "добав", "удал")
+  ]
+];
+const TIERS$1 = [3, 2, 1];
+const TYPES = [
+  ["review", /review|verifier/],
+  ["write", /documenter|writer/],
+  ["design", /^impeccable-|frontend-architect|ui-designer|ux-architect|designer/],
+  ["scout", /^explore$/],
+  ["plan", /^plan$|backend-architect|system-architect|planner/],
+  ["ship", /devops|deploy|release/],
+  ["guard", /secur/],
+  ["test", /quality-engineer|tester|^qa-/],
+  ["search", /root-cause|debugger/],
+  ["web", /research|web-fetch/],
+  ["lead", /coordinator|orchestrat/],
+  ["build", /builder/],
+  ["read", /^claude-code-guide$/]
+];
+const TYPE_POINTS = 100;
+const LABEL_SHARE = 2;
+const BRIEF_SHARE = 1 / (TIERS$1.reduce((sum, tier) => sum + tier, 0) + 1);
+const BRIEF_OPENING = 300;
+const LABEL = /^\s*([^\s:]+(?:\s+[^\s:]+)?)\s*:\s*([\s\S]*)$/;
+function addWords(score, text, share) {
+  const folded = fold(text);
+  for (const [trade, ...tiers] of WORDS) {
+    const points = tiers.reduce((sum, words, i) => sum + (words.test(folded) ? TIERS$1[i] ?? 0 : 0), 0);
+    if (points)
+      score.set(trade, (score.get(trade) ?? 0) + points * share);
+  }
+}
+function tradeOfTask(who) {
+  const score = new Map;
+  const typed = TYPES.find(([, pattern]) => pattern.test(who.type.replace(/^.*:/, "").toLowerCase()))?.[0];
+  if (typed)
+    score.set(typed, TYPE_POINTS);
+  const [, label = "", rest = who.description] = LABEL.exec(who.description) ?? [];
+  addWords(score, label, LABEL_SHARE);
+  addWords(score, rest, 1);
+  addWords(score, (who.brief ?? "").slice(0, BRIEF_OPENING), BRIEF_SHARE);
+  return bestOf(score) ?? "cook";
+}
+function bestOf(score) {
+  let best;
+  let top = 0;
+  for (const [trade] of WORDS) {
+    if ((score.get(trade) ?? 0) > top)
+      [best, top] = [trade, score.get(trade) ?? 0];
+  }
+  return best;
+}
+function purposeTrade(input) {
+  const score = new Map;
+  addWords(score, purposeOf(input), 1);
+  return bestOf(score);
+}
+const FROM = {
+  read: "read",
+  search: "search",
+  edit: "build",
+  delete: "build",
+  run: "run",
+  install: "run",
+  test: "test",
+  save: "ship",
+  github: "ship",
+  web: "web",
+  service: null,
+  agent: "lead",
+  plan: "plan",
+  wait: null,
+  ask: null
+};
+const BY_NAME = [
+  [null, /update_plan|mark_chapter|savvy-progress|ccd_|^ToolSearch$/],
+  ["guard", /secur|secret_scan|guvenlik|güvenlik/i],
+  ["review", /(^|[_:-])(code-?)?review/i],
+  ["design", /figma|canva|image|design|impeccable/i],
+  ["ship", /publish|deploy|pull_request|push_files/i]
+];
+const FILES = [
+  ["test", /\.(test|spec)\.|(^|\/)(tests?|__tests__)\//],
+  ["design", /\.(css|scss|sass|less|svg|html?|png|jpe?g|gif|webp|ico)$|(^|\/)design\//i],
+  ["write", /\.(md|mdx|txt|rst)$|(^|\/)(readme|changelog|license)[^/]*$|(^|\/)docs\//i]
+];
+const SHELL = [
+  ["guard", ["read", "search", "run", "test", "install", "web"], /(^|[\s/;&|])(gitleaks|semgrep|trivy|osv-scanner|bandit|snyk)\b|\b(npm|pnpm|yarn) audit\b|guvenlik\/tara/],
+  ["review", ["read", "github", "run"], /\bgit(?: -C \S+)? (diff|show)\b|\bgit log\b[^|;&\n]{0,200}\s(-p|--patch)\b|\bgh pr (diff|view|checks)\b/]
+];
+const STAND_INS = { "web-fetch": "web" };
+const fieldOf = (input, name) => {
+  const value = typeof input === "object" && input !== null ? input[name] : undefined;
+  return typeof value === "string" ? value : "";
+};
+function tradeOfCall(tool, input) {
+  const named = BY_NAME.find(([, pattern]) => pattern.test(tool) || pattern.test(fieldOf(input, "skill")));
+  if (named)
+    return named[0];
+  const kind = kindOf$2(tool, input);
+  if (kind === "ask" || kind === "wait")
+    return null;
+  if (workKindOf(tool, input) === "message")
+    return "radio";
+  const standIn = kind === "agent" ? STAND_INS[fieldOf(input, "subagent_type")] : undefined;
+  if (standIn)
+    return standIn;
+  const command = fieldOf(input, "command");
+  const shell = SHELL.find(([, kinds, pattern]) => kinds.includes(kind) && pattern.test(command));
+  if (shell)
+    return shell[0];
+  const path = fieldOf(input, "file_path") || fieldOf(input, "notebook_path");
+  const file = kind === "edit" ? FILES.find(([, pattern]) => pattern.test(path)) : undefined;
+  const said = kind === "run" ? purposeTrade(input) : undefined;
+  return file?.[0] ?? said ?? FROM[kind] ?? null;
+}
+const TRAIL = 6;
+function settled$1(prev, seen) {
+  if (seen === null)
+    return prev;
+  const tradeTrail = [...prev.tradeTrail ?? [], seen].slice(-TRAIL);
+  const seenTimes = (trade) => tradeTrail.filter((one) => one === trade).length;
+  const isChange = !prev.trade || seen === "lead" || seenTimes(seen) > seenTimes(prev.trade);
+  return { trade: isChange ? seen : prev.trade, tradeTrail };
+}
+
+const QUIET_MS = 45000;
+const CODEX = /(?:^|[\s;&|(])(?:\S*\/)?codex\s+exec\b/;
+const AGY = /(?:^|[\s;&|(])(?:\S*\/)?agy\s+(?:is|new-conversation|api)\b/;
+const AGY_TASK = /(?:^|[\s;&|(])(?:\S*\/)?agy\s+(?:is|new-conversation)\b/;
+const TOKENS = /tokens used\s*:?\s*(\d[\d.,]*)/i;
+const CODEX_FAILED = /^\s*ERROR\b|\berror:|usage limit|rate.?limit/im;
+const CONVERSATION = /conversationId\\?"\s*:\s*\\?"([0-9a-f][0-9a-f-]{7,})/g;
+const RUN_STATE = /"runState"\s*:\s*"RUN_STATE_([A-Z_]+)"/g;
+const UPDATE_TIME = /"updateTime"\s*:\s*"([^"]+)"/g;
+const REPORT$1 = /(?<![\w./-])(?:rapor|report)[^\s/]*[^/\n]{0,80}?(\/[^\s"'`)]+?\.md)(?=$|[\s"'`),;:]|\.(?:[\s"'`]|$))/i;
+const OUTSIDE = [
+  { worker: "chatgpt", prefix: "Sol", app: "Codex", isCommand: (c) => CODEX.test(c), read: readCodex },
+  { worker: "gemini", prefix: "Neon", app: "Antigravity", isCommand: (c) => AGY.test(c), read: readAgy }
+];
+const kindOf$1 = (worker) => OUTSIDE.find((k) => k.worker === worker);
+function argOf(command, flags) {
+  const m = new RegExp(`(?:^|\\s)(?:${flags})(?:=|\\s+)(?:"([^"]*)"|'([^']*)'|([^\\s;&|]+))`).exec(command);
+  return m ? m[1] ?? m[2] ?? m[3] : undefined;
+}
+const cdOf = (command) => /(?:^|[;&]\s*)cd\s+(?:"([^"]*)"|'([^']*)'|(\S+))\s*&&/.exec(command)?.slice(1).find(Boolean);
+const resolve = (path, dir) => path.startsWith("/") || !dir ? path : `${dir.replace(/\/+$/, "")}/${path.replace(/^\.\//, "")}`;
+const lastOf = (text, pattern) => [...text.matchAll(pattern)].at(-1)?.[1];
+const codexPart = (command) => command.slice(CODEX.exec(command)?.index ?? 0);
+const configFlag = (command, key) => new RegExp(`(?:^|\\s)(?:-c|--config)\\s+["']?${key}=["']*([\\w.:-]+)`).exec(command)?.[1];
+function codexFlags(o, command) {
+  const own = codexPart(command);
+  const model = argOf(own, "-m|--model") ?? configFlag(own, "model") ?? o.model;
+  const effort = configFlag(own, "model_reasoning_effort") ?? o.effort;
+  const isNamed = model !== undefined && effort !== undefined;
+  const configFrom = o.isConfigRead || isNamed ? o.configFrom : { profile: argOf(own, "-p|--profile") };
+  return { ...o, model, effort, configFrom };
+}
+const AGY_IS = /(?:^|[\s;&|(])((?:\S*\/)?agy)\s+is\s+(?:"([^"]*)"|'([^']*)'|(\S+))/;
+const tokensUsed = (output) => {
+  const figure = TOKENS.exec(output)?.[1];
+  return figure ? Number(figure.replace(/\D/g, "")) : undefined;
+};
+function readCodex(o, { command, output, at }) {
+  const report = argOf(command, "-o|--output-last-message");
+  const seen = {
+    ...codexFlags(o, command),
+    reportPath: report ? resolve(report, argOf(command, "-C|--cd") ?? cdOf(command)) : o.reportPath,
+    updatedAt: at
+  };
+  if (output === undefined)
+    return { ...seen, state: "running" };
+  const tokens = tokensUsed(output);
+  if (tokens !== undefined)
+    return { ...seen, tokens, state: "done" };
+  return CODEX_FAILED.test(output) ? { ...seen, state: "failed" } : seen;
+}
+function polled(o, output, at) {
+  const runState = lastOf(output, RUN_STATE);
+  const stamp = lastOf(output, UPDATE_TIME);
+  const updated = stamp === undefined ? undefined : Date.parse(stamp);
+  const updatedAt = updated !== undefined && Number.isFinite(updated) ? updated : o.updatedAt;
+  if (runState === "IDLE")
+    return { ...o, state: "done", updatedAt };
+  if (runState && /ERROR|FAIL|CANCEL/.test(runState))
+    return { ...o, state: "failed", updatedAt };
+  if (runState !== "RUNNING")
+    return { ...o, updatedAt };
+  const isFrozen = updated !== undefined && updated === o.updatedAt && at - updated >= QUIET_MS;
+  return { ...o, state: isFrozen ? "maybe-waiting" : "running", updatedAt };
+}
+function readAgy(o, { command, output, at }) {
+  const isTask = AGY_TASK.test(command);
+  const conversationId = lastOf(`${command}
+${output ?? ""}`, CONVERSATION) ?? o.conversationId;
+  const asked = AGY_IS.exec(command);
+  const model = (isTask ? argOf(command, "--model") : undefined) ?? o.model;
+  const script = asked?.[1]?.includes("/") && model === undefined && !o.isConfigRead ? { script: asked[1] } : o.configFrom;
+  const seen = {
+    ...o,
+    conversationId,
+    reportPath: (isTask ? REPORT$1.exec(command)?.[1] : undefined) ?? o.reportPath,
+    model,
+    title: o.title ?? (isTask ? argOf(command, "--title") ?? asked?.slice(2).find((w) => w !== undefined) : undefined),
+    configFrom: script
+  };
+  if (output === undefined)
+    return seen;
+  const isStarted = conversationId !== undefined && seen.state === "starting";
+  return polled(isStarted ? { ...seen, state: "running", updatedAt: at } : seen, output, at);
+}
+function outsideOf(description) {
+  for (const kind of OUTSIDE) {
+    const m = new RegExp(`^\\s*${kind.prefix}\\s*:\\s*`, "i").exec(description);
+    if (m)
+      return { worker: kind.worker, task: description.slice(m[0].length).trim() || description, state: "starting" };
+  }
+  return;
+}
+function textOf(result) {
+  if (typeof result === "string")
+    return result;
+  const r = result ?? {};
+  return [r.stdout, r.stderr].filter((s) => typeof s === "string").join(`
+`);
+}
+function outsideCall(a, { call, at, result, isClosed }) {
+  const kind = a.outside && kindOf$1(a.outside.worker);
+  const command = typeof call.command === "string" ? call.command : "";
+  if (!a.outside || !kind || call.tool !== "Bash" || !kind.isCommand(command))
+    return a;
+  return { ...a, outside: kind.read({ ...a.outside, isSeen: true }, { command, output: isClosed ? textOf(result) : undefined, at }) };
+}
+function outsideEnded(o, isAnswered) {
+  if (o.isSeen !== true)
+    return;
+  if (o.state === "done" || o.state === "failed")
+    return o;
+  if (o.state === "starting")
+    return { ...o, state: "failed" };
+  if (o.worker === "gemini")
+    return o;
+  return { ...o, state: isAnswered ? "done" : "failed" };
+}
+const FAMILY = { gpt: "GPT-", gemini: "Gemini " };
+const WORKER_MODEL = /^(gpt|gemini)-(\d+(?:\.\d+)?)((?:-[a-z]+)*)$/i;
+function workerModelName(id) {
+  const [, family = "", version = "", rest = ""] = WORKER_MODEL.exec(id) ?? [];
+  if (!family)
+    return id;
+  const names = rest.split("-").filter(Boolean).map((w) => `${w.charAt(0).toUpperCase()}${w.slice(1)}`);
+  return [`${FAMILY[family.toLowerCase()]}${version}`, ...names].join(" ");
+}
+const specOf$1 = (o, t) => [o.model === undefined ? "" : workerModelName(o.model), o.effort === undefined ? "" : t.efforts[o.effort] ?? ""].filter(Boolean).join(" · ");
+const TONE = { starting: "work", running: "work", done: "done", failed: "failed" };
+function outsideWords(run, t) {
+  const o = run.outside;
+  const kind = o && kindOf$1(o.worker);
+  if (!o || !kind)
+    return;
+  const words = t.outside;
+  const reportLabel = o.state !== "done" ? words.lands : o.worker === "chatgpt" ? words.lastMessage : words.report;
+  const path = o.state === "failed" ? undefined : o.reportPath;
+  const report = { report: o.state === "done" ? path : undefined, reportPath: path, reportName: path?.split("/").at(-1) ?? "", reportLabel };
+  const place = o.worker === "chatgpt" ? words.where.codex : words.where.agy(o.title);
+  const where = o.worker === "chatgpt" ? `${place}; ${words.where.notInApp}` : place;
+  const view = { badge: words.badges[o.worker], app: kind.app, ...report, tokens: o.tokens, spec: specOf$1(o, t), where, place };
+  const isAtWork = o.state === "running" || o.state === "maybe-waiting";
+  if (run.status !== "running" && isAtWork)
+    return { ...view, state: words.left(kind.app), short: words.short.left, hint: words.hint.left(kind.app), tone: "left" };
+  if (o.state === "maybe-waiting")
+    return { ...view, state: words.maybeWaiting(kind.app), short: words.short.wait, hint: words.hint.wait(kind.app), tone: "wait" };
+  return { ...view, state: words.states[o.state], short: words.states[o.state], hint: "", tone: TONE[o.state] };
+}
 
 const PRICES_5 = {
   "fable-5-2": [8, 40, 0.2, 16],
@@ -1418,12 +2653,6 @@ const costOf = (model, u, isRequest) => {
 const costText = (a) => isPriced(a.model) ? `≈${fmtCost(a.costUsd)}` : "";
 const tokensOf = (u) => (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
 const windowOf = (model) => /haiku-4|claude-3/i.test(model) ? SMALL_WINDOW : LARGE_WINDOW;
-
-const TOOL = "mcp__savvy-progress__progress";
-const STEP_TOOL = "mcp__savvy-progress__step";
-const PANE = "savvy-agents";
-const HUB_PANE = "agents";
-const MAX_RUNS = 200;
 
 const TASK_TOOLS = ["TodoWrite", "TaskCreate", "TaskUpdate"];
 const STATUSES = ["pending", "in_progress", "completed"];
@@ -1479,20 +2708,48 @@ function planStepOf(plan) {
   const subject = steps[at]?.subject;
   return typeof subject === "string" ? { subject, at: at + 1, of: steps.length } : undefined;
 }
+const MOVE_GRACE_MS = 2 * 60000;
+function servedStep(run, { steps, current, now }) {
+  const own = run.planStep ?? run.heldStep;
+  if (run.status !== "running" || own === undefined)
+    return { planStep: run.planStep, heldStep: run.heldStep };
+  const isEarly = now - run.startedAt <= MOVE_GRACE_MS;
+  const index = steps.findIndex((one) => one?.subject === own.subject);
+  if (index === -1) {
+    if (!isEarly || steps.length === 0)
+      return {};
+    return current === undefined ? { heldStep: own } : { planStep: current };
+  }
+  if (steps[index]?.status === "completed" && isEarly && current !== undefined)
+    return { planStep: current };
+  return { planStep: own.at === index + 1 && own.of === steps.length ? own : { subject: own.subject, at: index + 1, of: steps.length } };
+}
+function movedOn(list, plan, now) {
+  const current = planStepOf(plan);
+  const steps = Array.isArray(plan) ? plan : [];
+  const next = list.map((run) => servedStep(run, { steps, current, now }));
+  const isSame = (run, step) => step?.planStep === run.planStep && step?.heldStep === run.heldStep;
+  if (next.every((step, i) => list[i] !== undefined && isSame(list[i], step)))
+    return list;
+  return list.map((run, i) => isSame(run, next[i]) ? run : { ...run, planStep: next[i]?.planStep, heldStep: next[i]?.heldStep });
+}
 function addRun(list, spawn) {
-  const same = list.filter((a) => spawn.description && norm(a.description) === norm(spawn.description));
+  const outside = outsideOf(spawn.description);
+  const description = outside?.task ?? spawn.description;
+  const same = list.filter((a) => description && norm(a.description) === norm(description));
   const run = {
     id: spawn.id,
     agentId: spawn.agentId,
     toolUseId: spawn.toolUseId,
     parentId: spawn.parentId,
     type: spawn.type,
-    description: spawn.description,
+    description,
     model: spawn.model,
     effort: spawn.effort,
     brief: spawn.brief?.trim() ? clip$2(spawn.brief.trim(), BRIEF_MAX) : undefined,
     isAsked: spawn.isAsked,
     planStep: spawn.planStep,
+    trade: tradeOfTask({ type: spawn.type, description, brief: spawn.brief }),
     status: "running",
     startedAt: spawn.at,
     contextTokens: 0,
@@ -1502,9 +2759,10 @@ function addRun(list, spawn) {
     steps: 0,
     round: 1 + same.length,
     look: list.find((a) => a.id === spawn.id)?.look ?? nextLook(list),
-    toolCount: 0
+    toolCount: 0,
+    outside
   };
-  return [...list.filter((a) => a.id !== run.id), run].slice(-MAX_RUNS);
+  return [...list.filter((a) => a.id !== run.id), run];
 }
 const withTurn = (a, turn) => ({ ...a, thread: [...a.thread ?? [], turn].slice(-THREAD_MAX) });
 const askedAgain = (a, text, at) => withTurn(a, { from: "you", text: clip$2(text.trim(), BRIEF_MAX), at });
@@ -1513,39 +2771,51 @@ const stepUsage = (a, facts) => ({
   ...a,
   model: facts.model,
   effort: typeof facts.effort === "string" ? facts.effort : a.effort,
-  status: "running",
-  endedAt: undefined,
-  endReason: undefined,
   contextTokens: tokensOf(facts.usage),
   contextMax: windowOf(facts.model),
   tokens: a.tokens + tokensOf(facts.usage),
   costUsd: a.costUsd + (costOf(facts.model, facts.usage, true) ?? 0),
   steps: a.steps + 1
 });
+const ENDED_HISTORY = 20;
+const keptEnded = (a) => (a.history?.length ?? 0) > ENDED_HISTORY ? { ...a, history: a.history?.slice(-ENDED_HISTORY) } : a;
 const endRun = (a, facts) => {
   const isAnswered = facts.reason === "answer";
+  if (isAnswered && a.status === "failed" && a.endReason === "aborted")
+    return a;
   const usage = a.steps === 0 ? facts.usage : undefined;
   const model = usage?.model || a.model;
   const answer = facts.answer?.trim() ? clip$2(facts.answer.trim(), ANSWER_MAX) : undefined;
-  const told = isAnswered && answer ? withTurn(a, { from: "agent", text: answer, at: facts.at }) : a;
+  const isTold = a.thread?.at(-1)?.text === answer;
+  const told = isAnswered && answer && !isTold ? withTurn(a, { from: "agent", text: answer, at: facts.at }) : a;
+  const isAgain = isAnswered && a.status === "done";
+  const ended = isAgain ? a.endedAt ?? facts.at : facts.at;
   return {
-    ...told,
+    ...keptEnded(told),
     status: isAnswered ? "done" : "failed",
     endReason: isAnswered ? undefined : facts.reason,
-    endedAt: facts.at,
+    endedAt: ended,
+    ...isAnswered ? { answeredAt: isAgain ? a.answeredAt ?? ended : facts.at, engine: undefined, misses: 0 } : {},
     answer: answer ?? a.answer,
+    outside: a.outside && outsideEnded(a.outside, isAnswered),
     ...usage ? { model, tokens: tokensOf(usage), costUsd: costOf(model, usage, false) ?? 0 } : {}
   };
 };
-const toolActivity = (a, call) => ({
-  ...a,
-  toolCount: (a.toolCount || 0) + 1,
-  lastTool: toolName(String(call.tool ?? "")),
-  lastKind: workKindOf(String(call.tool ?? ""), call),
-  lastTarget: toolTarget(call) || undefined,
-  lastDetail: toolDetail(call) || undefined,
-  lastPlain: purposeOf(call) || plainCall(String(call.tool ?? ""), call, plainLang())
-});
+const toolActivity = (a, call) => {
+  const tool = String(call.tool ?? "");
+  const dressed = a.isMain === true ? settled$1(a, tradeOfCall(tool, call)) : a;
+  return {
+    ...a,
+    toolCount: (a.toolCount || 0) + 1,
+    lastTool: toolName(tool),
+    lastKind: workKindOf(tool, call),
+    trade: dressed.trade,
+    tradeTrail: dressed.tradeTrail,
+    lastTarget: toolTarget(call) || undefined,
+    lastDetail: toolDetail(call) || undefined,
+    lastPlain: purposeOf(call) || plainCall(tool, call, plainLang())
+  };
+};
 const ownTasks = (a, call, result) => ({
   ...a,
   todos: applyTaskTool(a.todos ?? [], call, result)
@@ -1556,7 +2826,7 @@ const stepReport = (a, input) => {
   return { ...a, stepTotal: total, stepDone: total ? Math.min(total, done) : done, stepNote: input.note?.trim() || undefined };
 };
 const heard = (a, at) => ({ ...a, heardAt: Math.max(a.heardAt ?? 0, at) });
-const isRunning = (a) => a.status === "running";
+const wake = (a, at) => a.isMain === true || a.status === "running" && answeredOf(a) === undefined ? a : { ...a, status: "running", endReason: undefined, endedAt: undefined, wokeAt: at, round: a.round + 1, engine: undefined, misses: 0, heardAt: Math.max(a.heardAt ?? 0, at) };
 const KEY_TAIL = 240;
 const KEY_MARK = "text:";
 function textKey(text) {
@@ -1578,8 +2848,8 @@ const totals = (list, at) => {
   };
 };
 
-const ENDED = ["completed", "failed", "killed"];
-const isEnded = (info) => ENDED.includes(info.status);
+const isEnded = (info) => ENGINE_ENDED.includes(info.status);
+const ROSTER_LAG_MS = 2000;
 const arrival = (info, list, at) => ({
   id: info.id,
   agentId: info.id,
@@ -1596,14 +2866,46 @@ const arrival = (info, list, at) => ({
   steps: 0,
   round: 1,
   look: nextLook(list),
+  trade: tradeOfTask({ type: info.type, description: info.description }),
   toolCount: 0
 });
-const settled = (a, info, at) => ({
-  ...a,
+const settled = (a, info) => ({
+  ...keptEnded(a),
   status: info.status === "completed" ? "done" : "failed",
   endReason: info.status === "killed" ? "aborted" : a.endReason,
-  endedAt: a.endedAt ?? at
+  endedAt: a.endedAt ?? lastEventOf(a)
 });
+function seen(a, info, at) {
+  const isNewWord = a.engine?.status !== info.status;
+  const name = info.name ?? a.engineName;
+  if (!isNewWord && a.isListed === true && (a.misses ?? 0) === 0 && name === a.engineName)
+    return a;
+  return { ...a, isListed: true, misses: 0, ...name === undefined ? {} : { engineName: name }, engine: isNewWord ? { status: info.status, since: at } : a.engine };
+}
+const isLostUnlisted = (a, at) => a.status === "running" && at - lastEventOf(a) >= HELD_MAX_MS && stateOf$3(a, at).kind === "silent";
+function missed(a, at) {
+  const misses = a.misses ?? 0;
+  if (a.isListed !== true && !isLostUnlisted(a, at))
+    return a;
+  if (misses >= MISS_POLLS)
+    return a;
+  const next = { ...a, misses: misses + 1 };
+  const isGone = next.misses >= MISS_POLLS && a.status === "running" && answeredOf(a) === undefined;
+  return isGone ? { ...keptEnded(next), status: "ended", endedAt: lastEventOf(a) } : next;
+}
+const back = (a, info) => a.status === "ended" && !isEnded(info) ? { ...a, status: "running", endedAt: undefined } : a;
+const WAKE_GRACE_MS = 30000;
+const isSettleable = (a, at) => !isInFlight(a, at) && (a.wokeAt === undefined || at - a.wokeAt >= WAKE_GRACE_MS);
+function foldOne(a, info, at) {
+  if (a.isMain === true)
+    return a;
+  if (at - lastEventOf(a) < ROSTER_LAG_MS)
+    return a;
+  if (info === undefined)
+    return missed(a, at);
+  const next = back(seen(a, info, at), info);
+  return next.status === "running" && isEnded(info) && answeredOf(next) === undefined && isSettleable(next, at) ? settled(next, info) : next;
+}
 const sameWords = (a, info) => a.agentId === undefined && a.status === "running" && a.description === info.description && a.type === info.type;
 const adopt = (a, info) => ({ ...a, agentId: info.id, parentId: a.parentId ?? info.parentId });
 const reopen = (a) => a.status === "running" || a.endReason === "aborted" ? a : { ...a, status: "running", endReason: undefined, endedAt: undefined };
@@ -1615,22 +2917,25 @@ function reconcile(list, roster, at) {
     if (waiting)
       next = next.map((a) => a === waiting ? adopt(a, info) : a);
     else if (!known && !isEnded(info))
-      next = [...next, arrival(info, next, at)].slice(-MAX_RUNS);
-    else if (known?.status === "running" && isEnded(info))
-      next = next.map((a) => a === known ? settled(a, info, at) : a);
-    else if (known && info.status === "waiting" && reopen(known) !== known)
-      next = next.map((a) => a === known ? reopen(a) : a);
+      next = [...next, arrival(info, next, at)];
   }
-  return next;
+  const listed = new Map(roster.map((info) => [info.id, info]));
+  const folded = next.map((a) => foldOne(a, listed.get(a.agentId ?? a.id), at));
+  return folded.every((a, i) => a === next[i]) ? next : folded;
 }
 
 const MAIN_ID = "main";
 const TITLE_MAX$1 = 80;
+const HEAD_MAX = 20000;
 const isMain = (a) => a.isMain === true;
 const crewOf$1 = (list) => list.filter((a) => !isMain(a));
+const TAG_LINE = /^<\/?[\w-]+(\s[^>]*)?>$/;
+const HARNESS = /<(system-reminder|ide_[\w-]+|local-command-[\w-]+)\b[^>]*>[\s\S]*?<\/\1>/gi;
+const HANDED = /^\s*Background \(from the session that started this one\):[\s\S]*?\n\s*Task:[ \t]*\n/;
 const titleOf$1 = (prompt) => {
-  const line = prompt.split(`
-`).find((text) => text.trim())?.trim() ?? "";
+  const unwrapped = prompt.slice(0, HEAD_MAX).replace(HARNESS, "").replace(HANDED, "").replace(/^\s*<[\w-]+(\s[^>]*)?>/, "").replace(/<\/[\w-]+>\s*$/, "");
+  const line = unwrapped.split(`
+`).map((text) => text.trim()).find((text) => text !== "" && !TAG_LINE.test(text)) ?? "";
   return line.startsWith("/") ? "" : clip$2(line, TITLE_MAX$1);
 };
 function mainAwake(list, start) {
@@ -1639,298 +2944,112 @@ function mainAwake(list, start) {
     return known.status === "running" ? list : list.map((a) => a === known ? reopen(a) : a);
   const description = start.title || known?.description || t().mainTask;
   const spawn = { id: MAIN_ID, agentId: MAIN_ID, type: t().mainType, description, model: known?.model ?? "", at: start.at };
-  return addRun(list, spawn).map((a) => a.id === MAIN_ID ? { ...a, isMain: true } : a);
+  return addRun(list, spawn).map((a) => a.id === MAIN_ID ? { ...a, isMain: true, trade: undefined } : a);
 }
 
-const TIER_COLOR = {
-  fable: "#7F77DD",
-  heavy: "#D85A30",
-  careful: "#BA7517",
-  medium: "#378ADD",
-  light: "#1D9E75",
-  other: "#888780"
+const SECOND$3 = 1000;
+const MINUTE$3 = 60 * SECOND$3;
+const HEARTBEAT_MS = 30 * SECOND$3;
+const SCAN_MS = 5 * SECOND$3;
+const STALE_MS = 2 * MINUTE$3;
+const KEY_PREFIX = "sessions/";
+const TITLE_MAX = 40;
+const SECRET_LIKE = /\b(?=[A-Za-z0-9_\-]*\d)(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{20,}\b/g;
+const MASK = "•••";
+const WRAPPED = /<([a-z][\w-]*)[^>]*>[\s\S]*?<\/\1>/gi;
+const TAG = /<\/?[a-z][\w-]*[^>]*>/gi;
+const STATES = ["working", "waiting", "idle"];
+const RANK = { waiting: 0, working: 1, idle: 2 };
+const keyOf = (id) => `${KEY_PREFIX}${id}`;
+const stateOf$2 = (self) => {
+  if (self.asks.length > 0)
+    return "waiting";
+  return self.isWorking ? "working" : "idle";
 };
-const TIER_MODEL = {
-  fable: "Fable · high",
-  heavy: "Opus · xhigh",
-  careful: "Opus · high",
-  medium: "Opus · medium",
-  light: "Opus · low"
+const titleOf = (text) => {
+  const said = text.replace(WRAPPED, " ").replace(HANDED, "").replace(TAG, " ");
+  const line = said.split(`
+`).map((part) => part.trim()).find(Boolean) ?? "";
+  return clip$2(line.replace(/\s+/g, " ").replace(SECRET_LIKE, MASK), TITLE_MAX);
 };
-const EFFORT_TIER = {
-  max: "heavy",
-  xhigh: "heavy",
-  high: "careful",
-  medium: "medium",
-  low: "light"
+const projectOf = (path) => path.replace(/\/+$/, "").split("/").at(-1) || path;
+const blankSelf = (at) => ({ id: "", project: "", title: "", isWorking: false, asks: [], since: at });
+const settle = (prev, next, at) => stateOf$2(prev) === stateOf$2(next) ? next : { ...next, since: at };
+const withAsk = (self, id) => self.asks.includes(id) ? self : { ...self, asks: [...self.asks, id] };
+const withoutAsk = (self, id) => self.asks.includes(id) ? { ...self, asks: self.asks.filter((ask) => ask !== id) } : self;
+const sharedOf = (list) => list.filter((a) => isWorking$1(a) && a.isMain !== true).map((a) => ({ id: a.id, name: lookOf$1(a).name, title: titleOf(a.description || a.type), startedAt: a.startedAt, costUsd: a.costUsd }));
+const beatOf = (self, at, agents = []) => ({
+  project: self.project,
+  title: self.title,
+  state: stateOf$2(self),
+  since: self.since,
+  at,
+  ...agents.length > 0 ? { agents } : {}
+});
+const bodyOf = (beat) => ({
+  project: beat.project,
+  title: beat.title,
+  state: beat.state,
+  since: beat.since,
+  ...beat.agents ? { agents: beat.agents.map(({ costUsd: _cost, ...who }) => who) } : {}
+});
+const isHeartbeat = (value) => {
+  if (typeof value !== "object" || value === null)
+    return false;
+  const v = value;
+  const isText = typeof v.project === "string" && typeof v.title === "string";
+  const isTime = Number.isFinite(v.since) && Number.isFinite(v.at);
+  return isText && isTime && STATES.includes(v.state);
 };
-const colorOf = (tier) => TIER_COLOR[tier] ?? "#888780";
-const savvyTierOf = (type) => {
-  const bare = type.replace(/^[^:]*:/, "");
-  const tier = bare.replace(/^savvy-/, "").toLowerCase();
-  return bare.startsWith("savvy-") && Object.hasOwn(TIER_MODEL, tier) ? tier : null;
+const isShared = (value) => {
+  if (typeof value !== "object" || value === null)
+    return false;
+  const v = value;
+  return typeof v.id === "string" && typeof v.name === "string" && typeof v.title === "string" && Number.isFinite(v.startedAt);
 };
-const effortTierOf = (effort = "") => Object.hasOwn(EFFORT_TIER, effort) ? EFFORT_TIER[effort] ?? null : null;
-const tierOf = (a) => savvyTierOf(a.type) ?? effortTierOf(a.effort) ?? "other";
-const costumeOf = (a) => savvyTierOf(a.type) ?? (a.type === "Explore" ? "explore" : tierOf(a));
-const effortWord = (effort = "") => t().efforts[effort] ?? effort;
-const tierWordOf = (a) => savvyTierOf(a.type) ?? (effortTierOf(a.effort) ? effortWord(a.effort) : a.type);
-const plannedTierOf = (tier) => Object.hasOwn(TIER_MODEL, tier) ? tier : "other";
-
-const INK = "#1F1E1D";
-const stamp$1 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => [...row].forEach((ch, dx) => map[ch] && f([x + dx, y + dy, 1, 1], map[ch] ?? "", cls)));
-const eyesOf = (f, kind) => {
-  const isWide = kind === "wide";
-  const isTall = kind === "tall";
-  const y = isTall ? 11 : 12;
-  const h = isTall ? 3 : 2;
-  f([isWide ? 8 : 9, y, 2, h], INK);
-  if (kind === "wink")
-    f([19, 13, 3, 1], INK);
-  else
-    f([isWide ? 20 : 19, y, 2, h], INK);
-};
-const crabBody = (f, arm, look) => {
-  const c = look.shell;
-  f([7, 10, 16, 12], c);
-  f([3, 14, 4, 4], c);
-  f([23, 14 + (arm.front ?? 0), 4, 4], c, arm.cls);
-  if (arm.face)
-    arm.face.forEach((box) => f(box, INK));
-  else
-    eyesOf(f, look.eyes);
-  f([7, 22, 2, 4], c, "la");
-  f([17, 22, 2, 4], c, "la");
-  f([11, 22, 2, 4], c, "lb");
-  f([21, 22, 2, 4], c, "lb");
-};
-const CRAB_CSS = `<style>
-.run .la{animation:st .5s steps(1) infinite}.run .lb{animation:st .5s steps(1) infinite -.25s}
-.run .bd{animation:bob .5s steps(1) infinite -.125s}
-.run g{transform-box:fill-box}
-@keyframes st{50%{transform:translateY(-1px)}}@keyframes bob{50%{transform:translateY(1px)}}
-.c-fable.run{animation:float 1s ease-in-out infinite}
-.c-fable.run .la,.c-fable.run .lb,.c-fable.run .bd{animation:none}
-.c-fable.run .ant{animation:blink 1s steps(1) infinite}
-.c-fable.run .star{animation:blink .5s steps(1) infinite -.25s}
-@keyframes float{50%{transform:translateY(-2px)}}@keyframes blink{50%{opacity:.15}}
-.c-heavy.run .it{animation:scan 1s steps(1) infinite}
-.c-heavy.run .gl{animation:blink 1s steps(1) infinite -.5s}
-@keyframes scan{25%{transform:translate(-1px,1px)}50%{transform:translate(-2px,2px)}75%{transform:translate(-1px,1px)}}
-.c-careful.run .it{transform-origin:100% 100%;animation:twist .5s ease-in-out infinite}
-@keyframes twist{50%{transform:rotate(-35deg)}}
-.c-medium.run .pan{transform-origin:0 50%;animation:tilt 1s ease-in-out infinite}
-.c-medium.run .egg{animation:flip 1s ease-in-out infinite}
-@keyframes tilt{20%,40%{transform:rotate(-12deg)}}@keyframes flip{30%{transform:translateY(-5px) scaleY(-1)}60%{transform:translateY(0)}}
-.c-light.run .la{animation-duration:.25s}.c-light.run .lb{animation-duration:.25s;animation-delay:-.125s}
-.c-light.run .flag{transform-origin:0 50%;animation:wave .25s steps(1) infinite}
-@keyframes wave{50%{transform:skewY(-12deg) scaleX(.85)}}
-.c-explore.run .it{transform-origin:50% 100%;animation:fence .5s ease-in-out infinite}
-@keyframes fence{50%{transform:rotate(25deg)}}
-@media (prefers-reduced-motion: reduce){.run,.run g{animation:none!important}}
-</style>`;
-const COSTUMES = {
-  fable: (f, t, look) => {
-    crabBody(f, {}, look);
-    f([6, 7, 18, 1], "#E6E8EE");
-    f([5, 8, 1, 14], "#E6E8EE");
-    f([24, 8, 1, 14], "#E6E8EE");
-    f([6, 22, 18, 1], "#C9CCD2");
-    f([6, 8, 18, 14], "rgba(169,214,245,.32)");
-    f([8, 9, 2, 1], "#fff");
-    f([8, 10, 1, 2], "#fff");
-    f([14, 4, 2, 3], "#C9CCD2");
-    f([14, 2, 2, 2], t, "ant");
-    f([13, 18, 4, 2], t);
-    f([27, 3, 1, 3], "#F5C542", "star");
-    f([26, 4, 3, 1], "#F5C542", "star");
-  },
-  heavy: (f, t, look) => {
-    crabBody(f, { front: -4, cls: "it" }, look);
-    stamp$1(f, { x: 6, y: 3, rows: ["......bbbbbb......", "....bbcbbcbbbb....", "...bbbbbbbbbbbb...", "..bcbbcbbcbbcbbb..", ".bbbbbbbbbbbbbbbb.", "dddddddddddddddddd"], map: { b: "#7A4A26", c: "#A0703F", d: "#5A3519" } });
-    f([6, 9, 18, 1], t);
-    stamp$1(f, { x: 23, y: 1, rows: [".kkk.", "k...k", "k...k", "k...k", ".kkk."], map: { k: "#3A3A3C" }, cls: "it" });
-    f([24, 2, 3, 3], "rgba(169,214,245,.7)", "it");
-    f([25, 6, 1, 4], "#7A4A26", "it");
-    f([24, 2, 1, 1], "#fff", "gl");
-  },
-  careful: (f, t, look) => {
-    crabBody(f, {}, look);
-    stamp$1(f, { x: 6, y: 4, rows: [".....yyyyyyyy.....", "...yyyyyhhyyyyy...", "..yyyyyyhhyyyyyy..", "..yyyyyyhhyyyyyy..", ".yyyyyyyhhyyyyyyy.", "dddddddddddddddddd"], map: { y: "#F5C542", h: "#FBE08A", d: "#C99A1E" } });
-    f([13, 5, 4, 2], t);
-    stamp$1(f, { x: 0, y: 10, rows: [".s.s", "sss.", ".s..", ".s.."], map: { s: "#8E929A" }, cls: "it" });
-  },
-  medium: (f, t, look) => {
-    crabBody(f, { front: -4, cls: "pan" }, look);
-    stamp$1(f, { x: 6, y: 0, rows: ["........lll.......", ".......lllll......", ".wwwwgwwwwwwgwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwgwwwwwggwwwww", ".wwwwgwwwwwggwwwww", ".dddbbbbbbbbbbbbb.", ".dddbbbbbbbbbbbbb.", ".dddbbbbbbbbbbbbb."], map: { w: "#F4F3EE", l: "#F7F6F2", g: "#D2D1C8", b: t, d: "#B45F43" } });
-    f([22, 8, 7, 2], "#4A4A48", "pan");
-    f([26, 10, 1, 1], "#4A4A48", "pan");
-    f([24, 7, 3, 1], "#F5B731", "egg");
-  },
-  light: (f, t, look) => {
-    crabBody(f, { front: -4 }, look);
-    stamp$1(f, { x: 6, y: 5, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".kkkkkkkkkkkkkkkkr"], map: { r: t, w: "#F8F6F1", k: INK } });
-    f([25, 1, 1, 9], "#8E929A");
-    stamp$1(f, { x: 26, y: 1, rows: ["wkwk", "kwkw", "wkwk"], map: { w: "#F8F6F1", k: INK }, cls: "flag" });
-  },
-  explore: (f, _t, look) => {
-    crabBody(f, {}, look);
-    stamp$1(f, { x: 5, y: 3, rows: [".kk..............kk.", ".kkk....kkkk....kkk.", "..kkkkkkkwwkkkkkkk..", "..kkkkkkkkkkkkkkkk..", ".gggggggggggggggggg."], map: { k: "#55514C", w: "#F8F6F1", g: "#F5C542" } });
-    f([7, 11, 11, 1], INK);
-    f([18, 11, 4, 3], INK);
-    f([27, 6, 1, 9], "#C9CCD2", "it");
-    f([26, 15, 3, 1], "#7A4A26", "it");
-  },
-  other: (f, _t, look) => crabBody(f, {}, look),
-  mate: (f, _t, look) => {
-    crabBody(f, {}, look);
-    stamp$1(f, { x: 7, y: 3, rows: [".......ww.......", "......wwww......", "....bbbbbbbb....", "..bbbbbbbbbbbb..", ".bbbbbbbbbbbbbb.", ".bbbbbbbbbbbbbb.", "rrrrrrrrrrrrrrrr"], map: { w: "#F4F3EE", b: "#3E8E7E", r: "#2E6B5F" } });
+const agentsIn = (value, now) => (Array.isArray(value) ? value.filter(isShared) : []).map((a) => ({
+  id: a.id,
+  name: a.name,
+  title: a.title,
+  minutes: Math.max(0, Math.floor((now - a.startedAt) / MINUTE$3)),
+  costUsd: Number.isFinite(a.costUsd) ? Number(a.costUsd) : 0
+}));
+const isStale = (beat, now) => now - beat.at > STALE_MS;
+function scanOf(entries, own, now) {
+  const chats = [];
+  const gone = [];
+  for (const [key, value] of entries) {
+    if (!key.startsWith(KEY_PREFIX) || key === own)
+      continue;
+    if (!isHeartbeat(value) || isStale(value, now)) {
+      gone.push(key);
+      continue;
+    }
+    const minutes = Math.max(0, Math.floor((now - value.since) / MINUTE$3));
+    const agents = agentsIn(value.agents, now);
+    chats.push({ id: key.slice(KEY_PREFIX.length), project: value.project, title: value.title, state: value.state, minutes, ...agents.length > 0 ? { agents } : {} });
   }
-};
-const FACES$1 = {
-  sleeping: [[9, 13, 2, 1], [19, 13, 2, 1]],
-  working: undefined,
-  happy: [[9, 12, 2, 1], [8, 13, 1, 1], [11, 13, 1, 1], [19, 12, 2, 1], [18, 13, 1, 1], [21, 13, 1, 1]],
-  worried: [[9, 13, 2, 2], [19, 13, 2, 2]]
-};
-const SWEAT = "#7FB6E8";
-const HAPPY_CLAW = -4;
-const moodBody = (f, look, mood) => {
-  crabBody(f, { front: mood === "happy" ? HAPPY_CLAW : undefined, face: FACES$1[mood] }, look);
-  if (mood !== "worried")
-    return;
-  f([4, 8, 1, 1], SWEAT);
-  f([3, 9, 3, 2], SWEAT);
-};
-const CRAB_SCALE = 1.1;
-const crab$4 = (x, y, opts) => {
-  const groups = new Map([["bd", []]]);
-  const f = ([cx, cy, w, h], c, cls = "bd") => {
-    if (!groups.has(cls))
-      groups.set(cls, []);
-    groups.get(cls)?.push(`<rect x="${cx}" y="${cy}" width="${w}" height="${h}" fill="${c}"/>`);
-  };
-  const look = opts.look ?? lookAt(0);
-  const draw = COSTUMES[opts.costume] ?? ((g, _t, l) => crabBody(g, {}, l));
-  const mood = opts.mood;
-  if (mood)
-    moodBody(f, look, mood);
-  else
-    draw(f, colorOf(opts.costume), look);
-  const group = (cls) => `<g class="${cls}">${(groups.get(cls) ?? []).join("")}</g>`;
-  const props = [...groups.keys()].filter((k) => k !== "bd" && k !== "la" && k !== "lb");
-  const body = `<g class="bd">${(groups.get("bd") ?? []).join("")}${props.map(group).join("")}</g>`;
-  const walk = opts.isWalking ? " run" : "";
-  return `<g transform="translate(${x},${y}) scale(${opts.scale ?? CRAB_SCALE})" opacity="${opts.isDim ? 0.45 : 1}" shape-rendering="crispEdges"><g class="c-${opts.costume}${walk}">${body}${group("la")}${group("lb")}</g></g>`;
-};
-
-const FONT = "-apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,system-ui,sans-serif";
-const MONO = "ui-monospace,'SF Mono',Menlo,monospace";
-const NEUTRALS = {
-  t: ["#1C1B19", "#F0EEE8"],
-  s: ["#4F4B44", "#C2BEB4"],
-  m: ["#706B63", "#8E8A80"],
-  k: ["#ECE8DF", "#34332F"],
-  card: ["#FFFFFF", "#1F1F1C"],
-  chip: ["#F6F4EF", "#171715"]
-};
-const STROKES = {
-  ln: ["#E4E0D6", "#2E2E2A"],
-  "i-m": ["#706B63", "#8E8A80"],
-  "i-s": ["#4F4B44", "#C2BEB4"],
-  rk: ["#ECE8DF", "#34332F"]
-};
-const ROLES = {
-  read: { fg: ["#2464A0", "#7FB6E8"], tint: ["#E7F0F9", "#1E2B37"], line: ["#B9D3EC", "#2F4A63"] },
-  edit: { fg: ["#A94A26", "#E58A5F"], tint: ["#FBEDE6", "#38251D"], line: ["#EFC6B4", "#6A3E2D"] },
-  plan: { fg: ["#A8337F", "#E07BC0"], tint: ["#FBE9F4", "#351F2E"], line: ["#EDBFDC", "#6B3A5C"] },
-  run: { fg: ["#6243C4", "#B19CF3"], tint: ["#F0ECFC", "#29243D"], line: ["#CFC3F3", "#4A3F75"] },
-  ok: { fg: ["#1F6E43", "#6FC593"], tint: ["#E4F4EA", "#1B2F25"], line: ["#B5DEC4", "#2F5A42"] },
-  warn: { fg: ["#8A6000", "#E9B949"], tint: ["#FBF2D9", "#332D19"], line: ["#EBD48F", "#66552A"] },
-  danger: { fg: ["#C0263A", "#F2727F"], tint: ["#FCE8EA", "#3B2023"], line: ["#F1B9C0", "#74343C"] }
-};
-const rulesOf = (side) => {
-  const fills = Object.entries(NEUTRALS).map(([cls, pair]) => `.${cls}{fill:${pair[side]}}`);
-  const strokes = Object.entries(STROKES).map(([cls, pair]) => `.${cls}{stroke:${pair[side]}}`);
-  const roles = Object.entries(ROLES).map(([role, c]) => `.f-${role}{fill:${c.fg[side]}}.b-${role}{fill:${c.tint[side]}}.l-${role}{stroke:${c.line[side]}}.i-${role}{stroke:${c.fg[side]}}`);
-  return [...fills, ...strokes, ...roles].join("");
-};
-const TIDEMARK_CSS = `<style>
-${rulesOf(0)}
-@media (prefers-color-scheme: dark){${rulesOf(1)}}
-.live{animation:p 1.8s ease-in-out infinite}@keyframes p{50%{opacity:.35}}
-.chev{transition:transform .16s cubic-bezier(.2,.8,.2,1)}svg:hover .chev{transform:translateX(2px)}
-@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
-</style>`;
-const paneSvg = (W, H, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${TIDEMARK_CSS}${CRAB_CSS}${body}</svg>`;
-
-const HOME_LOOK = lookAt(0);
-const SNOOZE$1 = { x1: 27, y1: 6, x2: 30, y2: 2.6, size1: 4.8, size2: 3.5, min1: 9, min2: 7 };
-const snoozeSvg = (x, y, scale) => {
-  const big = Math.max(SNOOZE$1.min1, SNOOZE$1.size1 * scale);
-  const small = Math.max(SNOOZE$1.min2, SNOOZE$1.size2 * scale);
-  const z = (zx, zy, size) => `<text class="m" x="${x + zx * scale}" y="${y + zy * scale}" font-family="${FONT}" font-size="${size}" font-weight="700">z</text>`;
-  return z(SNOOZE$1.x1, SNOOZE$1.y1, big) + z(SNOOZE$1.x2, SNOOZE$1.y2, small);
-};
-const homeCrab = (x, y, opts) => {
-  const { mood, isMoving } = opts.home;
-  const body = crab$4(x, y, { costume: "other", look: HOME_LOOK, mood, isWalking: isMoving && mood === "working", scale: opts.scale });
-  return mood === "sleeping" ? body + snoozeSvg(x, y, opts.scale) : body;
-};
-const LEVEL_PILL = { h: 16, padX: 7, size: 10 };
-const BOLD$8 = 1.06;
-const levelWidth = (text) => Math.ceil(textWidth(text, LEVEL_PILL.size) * BOLD$8 + LEVEL_PILL.padX * 2);
-const levelPill = (text, x, y) => {
-  const w = levelWidth(text);
-  const r = (LEVEL_PILL.h - 1) / 2;
-  return `<rect class="chip ln" x="${x + 0.5}" y="${y + 0.5}" width="${w - 1}" height="${LEVEL_PILL.h - 1}" rx="${r}" stroke-width="1"/><text class="s" x="${x + w / 2}" y="${y + LEVEL_PILL.h / 2 + LEVEL_PILL.size * 0.35}" text-anchor="middle" font-family="${FONT}" font-size="${LEVEL_PILL.size}" font-weight="600" font-variant-numeric="tabular-nums">${xml(text)}</text>`;
-};
-const FACES = { sleeping: "(-_-) zz", working: "(•_•)", happy: "(^_^)", worried: "(°_°;)" };
-
-const GAP$4 = 3;
-const MIN_SEG = 6;
-const classOf = (view, i) => {
-  const ok = view.done - view.failed;
-  if (i < ok)
-    return "m";
-  if (i < view.done)
-    return "f-danger";
-  return i < view.done + view.active ? "f-edit" : "k";
-};
-const RUN_SHARE = 0.34;
-const rect = (track, { x, w, cls }) => `<rect class="${cls}" x="${x.toFixed(1)}" y="${track.y}" width="${Math.max(0, w).toFixed(1)}" height="${track.h}" rx="${track.h / 2}"/>`;
-const solid = (view, track) => {
-  const unit = track.w / Math.max(1, view.units);
-  const ok = view.done - view.failed;
-  const parts = [rect(track, { x: track.x, w: track.w, cls: "k" })];
-  const spans = [[0, ok, "m"], [ok, view.done, "f-danger"], [view.done, view.done + view.active, "f-edit"]];
-  for (const [from, to, cls] of spans)
-    if (to > from)
-      parts.push(rect(track, { x: track.x + from * unit, w: (to - from) * unit, cls }));
-  return parts.join("");
-};
-const running = (track, x, w) => rect(track, { x, w, cls: "k" }) + rect(track, { x, w: w * RUN_SHARE, cls: "f-edit live" });
-const meterSvg = (view, track) => {
-  const units = view.units;
-  if (units < 1)
-    return rect(track, { x: track.x, w: track.w, cls: "k" });
-  const seg = (track.w - GAP$4 * (units - 1)) / units;
-  if (seg < MIN_SEG)
-    return solid(view, track);
-  return Array.from({ length: units }, (_, i) => {
-    const x = track.x + i * (seg + GAP$4);
-    const cls = classOf(view, i);
-    return cls === "f-edit" ? running(track, x, seg) : rect(track, { x, w: seg, cls });
-  }).join("");
-};
+  chats.sort((a, b) => RANK[a.state] - RANK[b.state] || b.minutes - a.minutes || a.id.localeCompare(b.id));
+  return { chats, gone };
+}
+const waitingOf = (chats) => chats.filter((chat) => chat.state === "waiting");
+const crewedOf = (chats) => chats.filter((chat) => (chat.agents?.length ?? 0) > 0);
+const quietOf = (chats) => chats.filter((chat) => chat.state !== "waiting");
+const CHATS_MAX = 8;
+const CHAT_AGENTS_MAX = 6;
+function listedChats(chats) {
+  const listed = chats.slice(0, CHATS_MAX).map((chat) => chat.agents && chat.agents.length > CHAT_AGENTS_MAX ? { ...chat, agents: chat.agents.slice(0, CHAT_AGENTS_MAX) } : chat);
+  return { chats: listed, more: chats.length - listed.length };
+}
 
 const PHASES = ["plan", "design", "delegate", "review", "close"];
 const TIERS = ["fable", "heavy", "careful", "medium", "light"];
 const MAX_TASKS = 200;
 const MAX_AFTER = 20;
 const MAX_TITLE = 120;
+const UNTITLED = "savvy-flow";
 const blankFlow = () => ({
-  title: "savvy-flow",
+  title: UNTITLED,
   total: 0,
   done: 0,
   phase: "plan",
@@ -1965,14 +3084,161 @@ const mergeFlow = (prev, input) => {
 const plannedOf = (f, list) => {
   if (!f || f.isFinished)
     return [];
-  const started = new Set(list.map((a) => norm(a.description)));
+  const started = new Set(list.filter((a) => a.startedAt >= (f.startedAt ?? 0)).map((a) => norm(a.description)));
   return (f.tasks ?? []).map((task, i) => ({ ...task, n: i + 1 })).filter((task) => !started.has(norm(task.title)));
 };
 
+const SECOND$2 = 1000;
+const MINUTE$2 = 60 * SECOND$2;
+const HOUR$2 = 60 * MINUTE$2;
+const FAILURE_FRESH_MS = 10 * MINUTE$2;
+const roughSpan = (ms) => {
+  const s = t();
+  if (ms < MINUTE$2)
+    return s.seconds(Math.floor(ms / SECOND$2));
+  if (ms < HOUR$2)
+    return s.minutes(Math.floor(ms / MINUTE$2));
+  return s.hours(Math.floor(ms / HOUR$2));
+};
+function stuckOf(a, at) {
+  const state = crewStateOf(a);
+  return state.kind === "silent" ? { reason: t().quiet(roughSpan(Math.max(0, at - state.since))), since: state.since, isQuiet: true } : null;
+}
+const isSilent = (a, at) => stuckOf(a, at)?.isQuiet === true;
+const attention = (a, reason, role) => ({
+  agentId: a.id,
+  name: lookOf$1(a).name,
+  title: a.description || a.type,
+  reason,
+  role
+});
+const isFreshFailure = (a, at) => kindOf$3(a) === "failed" && a.endedAt !== undefined && at - a.endedAt < FAILURE_FRESH_MS;
+function attentionOf(list, at) {
+  const stuck = list.map((a) => ({ a, why: stuckOf(a, at) })).filter((x) => x.why !== null).sort((x, y) => x.why.since - y.why.since)[0];
+  if (stuck)
+    return attention(stuck.a, stuck.why.reason, "warn");
+  const failed = list.filter((a) => isFreshFailure(a, at)).sort((x, y) => (y.endedAt ?? 0) - (x.endedAt ?? 0))[0];
+  return failed ? attention(failed, t().failedNow, "danger") : null;
+}
+
+const FIVE_HOUR$1 = "five_hour";
+const MIN_POINTS = 0.5;
+const MIN_USD = 0.05;
+const TENTH = 0.1;
+const ONE_DECIMAL_BELOW = 10;
+const readingOf = (rateLimits, usd) => {
+  const window = rateLimits.find((limit) => limit.kind === FIVE_HOUR$1);
+  if (!window || usd === undefined)
+    return null;
+  return { percent: window.percentUsed, usd, resetsAt: window.resetsAt };
+};
+const rateBetween = (track) => {
+  const points = track.percent - track.basePercent;
+  const usd = track.usd - track.baseUsd;
+  return points >= MIN_POINTS && usd >= MIN_USD ? points / usd : null;
+};
+const trackLimit = (prev, reading) => {
+  if (!prev)
+    return { basePercent: reading.percent, baseUsd: reading.usd, percent: reading.percent, usd: reading.usd, resetsAt: reading.resetsAt };
+  const hasReset = reading.resetsAt !== undefined && prev.resetsAt !== undefined && reading.resetsAt !== prev.resetsAt;
+  if (!hasReset)
+    return { ...prev, percent: reading.percent, usd: reading.usd, resetsAt: reading.resetsAt ?? prev.resetsAt };
+  const carried = rateBetween(prev) ?? prev.carriedRate;
+  return { basePercent: reading.percent, baseUsd: reading.usd, percent: reading.percent, usd: reading.usd, resetsAt: reading.resetsAt, carriedRate: carried };
+};
+const rateOf = (track) => track ? rateBetween(track) ?? track.carriedRate ?? null : null;
+const WHOLE = 100;
+const shareOf = (costUsd, track) => {
+  const rate = rateOf(track);
+  const share = rate === null ? null : costUsd * rate;
+  return share === null || share > WHOLE ? null : share;
+};
+const shareNumber = (points) => {
+  if (points < TENTH)
+    return `<${fixed(TENTH, 1)}`;
+  return points < ONE_DECIMAL_BELOW ? fixed(points, 1) : String(Math.round(points));
+};
+
+const homeOf$1 = (crab) => ({ mood: crab.mood });
+function paneDataOf(state) {
+  const { list } = state;
+  const at = Math.max(state.now, ...list.map((a) => a.startedAt), 0);
+  const ended = (a) => a.endedAt ?? a.startedAt;
+  const live = list.filter(isOpen).reverse();
+  const running = [...live.filter(isMain), ...live.filter((a) => !isMain(a))];
+  return {
+    list,
+    running,
+    finished: list.filter((a) => !isOpen(a)).sort((a, b) => ended(b) - ended(a)),
+    planned: plannedOf(state.flow, list),
+    at,
+    panel: state.panel,
+    limit: state.limit,
+    attention: attentionOf(list, at),
+    types: state.types,
+    home: homeOf$1(state.crab),
+    chats: state.chats,
+    ...state.gone === undefined ? {} : { gone: state.gone }
+  };
+}
+const NO_GONE = { done: 0, failed: 0, stopped: 0, ended: 0 };
+const crewCountOf = (crew, gone = NO_GONE) => {
+  const count = (kind) => crew.filter((a) => kindOf$3(a) === kind).length;
+  return {
+    total: crew.length + gone.done + gone.failed + gone.stopped + gone.ended,
+    running: count("working"),
+    waiting: count("waiting"),
+    quiet: count("silent"),
+    done: count("done") + gone.done,
+    failed: count("failed") + gone.failed,
+    stopped: count("stopped") + gone.stopped,
+    ended: count("ended") + gone.ended
+  };
+};
+const spentOf = (d, crew) => {
+  const s = t();
+  const whose = crew.length > 0 ? crew : d.list;
+  if (whose.length === 0)
+    return null;
+  const sum = totals(whose, d.at);
+  const isPricedSum = whose.some((a) => isPriced(a.model));
+  const isLeast = whose.some((a) => !isPriced(a.model) && a.tokens > 0);
+  const hedged = (text) => isLeast ? s.atLeast(text) : `≈${text}`;
+  const share = isPricedSum ? shareOf(sum.cost, d.limit) : null;
+  const facts = [[s.time.toLocaleLowerCase(), fmtTime(sum.time)]];
+  if (isPricedSum)
+    facts.push([s.cost.toLocaleLowerCase(), hedged(fmtCost(sum.cost))]);
+  facts.push([s.tokensWord, fmtTokens(sum.tokens)]);
+  if (share !== null)
+    facts.push(["", s.shareUsed(hedged(s.pct(shareNumber(share))))]);
+  return { lead: s.spentBy(crew.length > 0), facts };
+};
+function headOf(d) {
+  const s = t();
+  const crew = crewOf$1(d.list);
+  const title = crew.length > 0 ? s.inChat(s.crewSay(crewCountOf(crew, d.gone))) : s.soloSay(d.running.length > 0);
+  return { title, ...handedOf(crew), ...whyOf$1(d), spent: spentOf(d, crew) };
+}
+const WORKERS = ["chatgpt", "gemini"];
+const handedOf = (crew) => {
+  const counts = WORKERS.map((worker) => [crew.filter((a) => a.outside?.worker === worker).length, worker]).filter(([n]) => n > 0);
+  return counts.length > 0 ? { handed: t().outside.handed(counts) } : {};
+};
+const headStepOf = (d) => {
+  const steps = new Set(d.running.filter((a) => a.isMain !== true).map((a) => a.planStep?.subject));
+  const step = d.running.find((a) => a.isMain !== true && a.planStep !== undefined)?.planStep;
+  return steps.size === 1 ? step : undefined;
+};
+const whyOf$1 = (d) => {
+  const step = headStepOf(d);
+  return step !== undefined ? { why: t().headerWhy(step.at, step.of, step.subject) } : {};
+};
+
 const NEAR_DONE = 0.99;
-const PERCENT$2 = 100;
+const PERCENT = 100;
+const isBusy = (a) => kindOf$3(a) === "working" || kindOf$3(a) === "silent";
 const partialOf = (a) => {
-  if (a.status !== "running")
+  if (!isBusy(a))
     return null;
   if (a.stepTotal)
     return Math.min(1, (a.stepDone ?? 0) / a.stepTotal);
@@ -1992,16 +3258,20 @@ const ratioOf = ({ done, credit, total, isFinished }) => {
   const ratio = Math.min(NEAR_DONE, (done + credit.sum) / total);
   return ratio > 0 ? ratio : null;
 };
+const helpersOf$1 = (list) => list.filter((a) => a.isMain !== true);
+const sinceFlow = (f, list) => list.filter((a) => a.startedAt >= (f.startedAt ?? 0));
 const jobAgents = (input) => {
   const { job } = input;
   if (!job || job.isHidden)
     return [];
   return input.agents.filter((a) => job.agentIds.includes(a.id));
 };
-const agentsTitle = (list) => {
+const agentsTitle = (list, asked) => {
+  if (asked)
+    return asked;
   const first = list[0];
   const name = first ? first.description || first.type : t().agents;
-  return list.length > 1 ? `${name} +${list.length - 1}` : name;
+  return list.length > 1 ? t().andMore(name, list.length - 1) : name;
 };
 const reportLabel = (f, running) => {
   const s = t();
@@ -2017,15 +3287,15 @@ const reportLabel = (f, running) => {
   return running ? `${word} · ${running} ${s.busy}` : word;
 };
 function reportView(f, list, input) {
-  const running = list.filter((a) => a.status === "running");
+  const running = list.filter(isBusy);
   const credit = f.total ? creditOf(running) : NO_CREDIT;
   const handed = new Set(list.map((a) => norm(a.description))).size;
   const launched = f.total ? Math.min(f.total, Math.max(f.done + running.length, handed)) / f.total : 0;
   const done = f.isFinished ? f.total : Math.min(f.done, f.total);
   return {
     source: "report",
-    title: f.title,
-    label: reportLabel(f, running.length),
+    title: f.title === UNTITLED ? agentsTitle(list, input.job?.asked) : f.title,
+    label: reportLabel(f, running.filter(isWorking$1).length),
     ratio: ratioOf({ done: f.done, credit, total: f.total, isFinished: f.isFinished }),
     isEstimate: credit.isEstimate && !f.isFinished,
     launched: f.isFinished ? 1 : launched,
@@ -2034,17 +3304,17 @@ function reportView(f, list, input) {
     active: f.isFinished ? 0 : Math.max(0, Math.round(launched * f.total) - done),
     isFinished: f.isFinished,
     isWorking: running.length > 0,
-    crew: input.agents.length + plannedOf(f, input.agents).length,
+    crew: helpersOf$1(input.job ? list : sinceFlow(f, input.agents)).length + plannedOf(f, input.agents).length,
     failed: 0
   };
 }
-function tasksView(tasks, list) {
+function tasksView(tasks, list, asked) {
   const count = countTasks(tasks);
-  const running = list.filter((a) => a.status === "running").length;
+  const running = list.filter(isBusy).length;
   const isFinished = count.done === count.total && running === 0;
   return {
     source: "tasks",
-    title: agentsTitle(list),
+    title: agentsTitle(list, asked),
     label: isFinished ? t().done : `${t().tasks} ${count.done}/${count.total}`,
     ratio: ratioOf({ done: count.done, credit: NO_CREDIT, total: count.total, isFinished }),
     isEstimate: false,
@@ -2058,18 +3328,18 @@ function tasksView(tasks, list) {
     failed: 0
   };
 }
-function agentsView(list) {
+function agentsView(list, asked) {
   const s = t();
-  const running = list.filter((a) => a.status === "running");
+  const running = list.filter(isBusy);
   const ended = list.length - running.length;
-  const failed = list.filter((a) => a.status === "failed").length;
+  const count = crewCountOf(list);
   const isFinished = running.length === 0;
   const credit = creditOf(running);
-  const done = failed ? `${s.done} · ${s.errors(failed)}` : s.done;
+  const done = count.failed > 0 ? `${s.done} · ${s.errors(count.failed)}` : s.done;
   return {
     source: "agents",
-    title: agentsTitle(list),
-    label: isFinished ? done : `${s.agents} ${ended}/${list.length}`,
+    title: agentsTitle(list, asked),
+    label: isFinished && !count.waiting ? done : s.inAsk(s.crewSay(count)),
     ratio: ratioOf({ done: ended, credit, total: list.length, isFinished }),
     isEstimate: credit.isEstimate && !isFinished,
     launched: 1,
@@ -2079,7 +3349,7 @@ function agentsView(list) {
     isFinished,
     isWorking: !isFinished,
     crew: list.length,
-    failed
+    failed: count.failed
   };
 }
 function deriveJob(input) {
@@ -2088,194 +3358,35 @@ function deriveJob(input) {
     return reportView(input.flow, list, input);
   if (!list.length)
     return null;
-  return input.tasks.length ? tasksView(input.tasks, list) : agentsView(list);
+  const asked = input.job?.asked;
+  return input.tasks.length ? tasksView(input.tasks, list, asked) : agentsView(list, asked);
 }
 const percentText = (view) => {
   if (view.ratio === null)
     return "—";
-  const n = Math.max(1, Math.round(view.ratio * PERCENT$2));
+  const n = Math.max(1, Math.round(view.ratio * PERCENT));
   return `${view.isEstimate ? "~" : ""}${t().pct(n)}`;
 };
-const joinJob = (prev, id, at) => {
+const joinJob = (prev, id, at, asked) => {
   if (!prev || prev.isSealed)
-    return { agentIds: [id], startedAt: at, isSealed: false, isHidden: false };
+    return { agentIds: [id], startedAt: at, isSealed: false, isHidden: false, ...asked ? { asked } : {} };
   return { ...prev, agentIds: [...prev.agentIds.filter((other) => other !== id), id] };
 };
 const sealJob = (prev, list) => {
   if (!prev)
     return null;
-  const isBusy = list.some((a) => prev.agentIds.includes(a.id) && a.status === "running");
-  return isBusy ? prev : { ...prev, isSealed: true };
+  return list.some((a) => prev.agentIds.includes(a.id) && isBusy(a)) ? prev : { ...prev, isSealed: true };
 };
 
-const BAND_H = 26;
-const BASELINE$2 = 17.5;
-const TITLE_X = 11;
-const TITLE_SIZE = 13;
-const TITLE_MIN = 64;
-const BOLD$7 = 1.06;
-const GAP$3 = 8;
-const PILL$1 = { y: 3, h: 20, padX: 9, size: 11 };
-const METER$2 = { h: 6, min: 36, max: 360 };
-const PERCENT_SIZE = 12.5;
-const MONO_EM$1 = 0.6;
-const CRAB$2 = { w: 24, y: 2, scale: 0.8 };
-const UNKNOWN$1 = "—";
-const pillRole = (view) => {
-  if (!view.isFinished)
-    return "run";
-  return view.failed ? "warn" : "ok";
-};
-const PILL_INK$1 = { run: "f-edit", ok: "s", warn: "f-warn", danger: "f-danger" };
-const pillSvg = ({ label, role, x, w }) => `<rect class="k" x="${x}" y="${PILL$1.y}" width="${w}" height="${PILL$1.h}" rx="${PILL$1.h / 2}"/>
-<text class="${PILL_INK$1[role]}" x="${x + w / 2}" y="${BASELINE$2 - 0.5}" text-anchor="middle" font-family="${FONT}" font-size="${PILL$1.size}" font-weight="600">${xml(label)}</text>`;
-const planOf$1 = (view, maxW) => {
-  const pillW = Math.ceil(textWidth(view.label, PILL$1.size) * BOLD$7 + PILL$1.padX * 2);
-  const pctW = percentText(view) === UNKNOWN$1 ? 0 : Math.ceil(percentText(view).length * PERCENT_SIZE * MONO_EM$1);
-  const avail = maxW - TITLE_X - pillW - pctW - CRAB$2.w - GAP$3 * 4;
-  const natural = Math.ceil(textWidth(view.title, TITLE_SIZE) * BOLD$7);
-  if (avail - natural >= METER$2.min)
-    return { title: view.title, titleW: natural, meterW: Math.min(METER$2.max, avail - natural), pillW, pctW };
-  const titleW = Math.max(TITLE_MIN, avail - METER$2.min);
-  const meterW = avail - titleW;
-  const fits = meterW >= METER$2.min;
-  const room = fits ? titleW : Math.max(TITLE_MIN, avail + GAP$3);
-  const title = fitText(view.title, TITLE_SIZE * BOLD$7, room);
-  return { title, titleW: Math.min(room, Math.ceil(textWidth(title, TITLE_SIZE) * BOLD$7)), meterW: fits ? meterW : 0, pillW, pctW };
-};
-const bandCrab = (x, mood) => crab$4(x, CRAB$2.y, { costume: "other", look: HOME_LOOK, mood, scale: CRAB$2.scale });
-const bandSvg = (view, maxW, mood) => {
-  const plan = planOf$1(view, maxW);
-  const pillX = TITLE_X + plan.titleW + GAP$3;
-  const meterX = pillX + plan.pillW + GAP$3;
-  const pctX = meterX + (plan.meterW ? plan.meterW + GAP$3 : 0);
-  const crabX = pctX + (plan.pctW ? plan.pctW + GAP$3 : 0);
-  const width = Math.ceil(mood ? crabX + CRAB$2.w : crabX - GAP$3);
-  const body = [
-    `<text class="t" x="${TITLE_X}" y="${BASELINE$2}" font-family="${FONT}" font-size="${TITLE_SIZE}" font-weight="600">${xml(plan.title)}</text>`,
-    pillSvg({ label: view.label, role: pillRole(view), x: pillX, w: plan.pillW }),
-    plan.meterW ? meterSvg(view, { x: meterX, y: (BAND_H - METER$2.h) / 2, w: plan.meterW, h: METER$2.h }) : "",
-    plan.pctW ? `<text class="t" x="${pctX}" y="${BASELINE$2}" font-family="${MONO}" font-size="${PERCENT_SIZE}" font-weight="650">${xml(percentText(view))}</text>` : "",
-    mood ? bandCrab(crabX, mood) : ""
-  ];
-  return { source: paneSvg(width, BAND_H, body.join(`
-`)), width };
-};
+const TOOL = "mcp__savvy-progress__progress";
+const STEP_TOOL = "mcp__savvy-progress__step";
+const PANE = "savvy-agents";
+const HUB_PANE = "agents";
+const MAX_RUNS = 200;
 
-const SECOND$4 = 1000;
-const MINUTE$4 = 60 * SECOND$4;
-const HEARTBEAT_MS = 30 * SECOND$4;
-const SCAN_MS = 5 * SECOND$4;
-const STALE_MS = 2 * MINUTE$4;
-const KEY_PREFIX = "sessions/";
-const TITLE_MAX = 40;
-const SECRET_LIKE = /\b(?=[A-Za-z0-9_\-]*\d)(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{20,}\b/g;
-const MASK = "•••";
-const WRAPPED = /<([a-z][\w-]*)[^>]*>[\s\S]*?<\/\1>/gi;
-const TAG = /<\/?[a-z][\w-]*[^>]*>/gi;
-const STATES = ["working", "waiting", "idle"];
-const RANK = { waiting: 0, working: 1, idle: 2 };
-const keyOf = (id) => `${KEY_PREFIX}${id}`;
-const stateOf$1 = (self) => {
-  if (self.asks.length > 0)
-    return "waiting";
-  return self.isWorking ? "working" : "idle";
-};
-const titleOf = (text) => {
-  const said = text.replace(WRAPPED, " ").replace(TAG, " ");
-  const line = said.split(`
-`).map((part) => part.trim()).find(Boolean) ?? "";
-  return clip$2(line.replace(/\s+/g, " ").replace(SECRET_LIKE, MASK), TITLE_MAX);
-};
-const projectOf = (path) => path.replace(/\/+$/, "").split("/").at(-1) || path;
-const blankSelf = (at) => ({ id: "", project: "", title: "", isWorking: false, asks: [], since: at });
-const settle = (prev, next, at) => stateOf$1(prev) === stateOf$1(next) ? next : { ...next, since: at };
-const withAsk = (self, id) => self.asks.includes(id) ? self : { ...self, asks: [...self.asks, id] };
-const withoutAsk = (self, id) => self.asks.includes(id) ? { ...self, asks: self.asks.filter((ask) => ask !== id) } : self;
-const sharedOf = (list) => list.filter((a) => isRunning(a) && a.isMain !== true).map((a) => ({ id: a.id, name: lookOf(a).name, title: titleOf(a.description || a.type), startedAt: a.startedAt, costUsd: a.costUsd }));
-const beatOf = (self, at, agents = []) => ({
-  project: self.project,
-  title: self.title,
-  state: stateOf$1(self),
-  since: self.since,
-  at,
-  ...agents.length > 0 ? { agents } : {}
-});
-const bodyOf = (beat) => ({
-  project: beat.project,
-  title: beat.title,
-  state: beat.state,
-  since: beat.since,
-  ...beat.agents ? { agents: beat.agents.map(({ costUsd: _cost, ...who }) => who) } : {}
-});
-const isHeartbeat = (value) => {
-  if (typeof value !== "object" || value === null)
-    return false;
-  const v = value;
-  const isText = typeof v.project === "string" && typeof v.title === "string";
-  const isTime = Number.isFinite(v.since) && Number.isFinite(v.at);
-  return isText && isTime && STATES.includes(v.state);
-};
-const isShared = (value) => {
-  if (typeof value !== "object" || value === null)
-    return false;
-  const v = value;
-  return typeof v.id === "string" && typeof v.name === "string" && typeof v.title === "string" && Number.isFinite(v.startedAt);
-};
-const agentsIn = (value, now) => (Array.isArray(value) ? value.filter(isShared) : []).map((a) => ({
-  id: a.id,
-  name: a.name,
-  title: a.title,
-  minutes: Math.max(0, Math.floor((now - a.startedAt) / MINUTE$4)),
-  costUsd: Number.isFinite(a.costUsd) ? Number(a.costUsd) : 0
-}));
-const isStale = (beat, now) => now - beat.at > STALE_MS;
-function scanOf(entries, own, now) {
-  const chats = [];
-  const gone = [];
-  for (const [key, value] of entries) {
-    if (!key.startsWith(KEY_PREFIX) || key === own)
-      continue;
-    if (!isHeartbeat(value) || isStale(value, now)) {
-      gone.push(key);
-      continue;
-    }
-    const minutes = Math.max(0, Math.floor((now - value.since) / MINUTE$4));
-    const agents = agentsIn(value.agents, now);
-    chats.push({ id: key.slice(KEY_PREFIX.length), project: value.project, title: value.title, state: value.state, minutes, ...agents.length > 0 ? { agents } : {} });
-  }
-  chats.sort((a, b) => RANK[a.state] - RANK[b.state] || b.minutes - a.minutes || a.id.localeCompare(b.id));
-  return { chats, gone };
-}
-const waitingOf = (chats) => chats.filter((chat) => chat.state === "waiting");
-const crewedOf = (chats) => chats.filter((chat) => (chat.agents?.length ?? 0) > 0);
-const quietOf = (chats) => chats.filter((chat) => chat.state !== "waiting");
-const CHATS_MAX = 8;
-const CHAT_AGENTS_MAX = 6;
-function listedChats(chats) {
-  const listed = chats.slice(0, CHATS_MAX).map((chat) => chat.agents && chat.agents.length > CHAT_AGENTS_MAX ? { ...chat, agents: chat.agents.slice(0, CHAT_AGENTS_MAX) } : chat);
-  return { chats: listed, more: chats.length - listed.length };
-}
-
-function isSame(a, b) {
-  if (Object.is(a, b))
-    return true;
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null)
-    return false;
-  if (Array.isArray(a) !== Array.isArray(b))
-    return false;
-  const left = a;
-  const right = b;
-  const keys = Object.keys(left);
-  if (keys.length !== Object.keys(right).length)
-    return false;
-  return keys.every((key) => Object.prototype.hasOwnProperty.call(right, key) && isSame(left[key], right[key]));
-}
-
-const DETAIL_MAX = 40;
 const SEP = " · ";
 const isOwnOpen = (value) => typeof value === "object" && value !== null && value.pane === HUB_PANE;
-const toneOf$1 = (view) => {
+const toneOf = (view) => {
   if (!view)
     return "idle";
   if (!view.isFinished)
@@ -2284,27 +3395,38 @@ const toneOf$1 = (view) => {
 };
 const hubDetailOf = (view, running, others = {}) => {
   const { waiting = 0, working = 0 } = others;
-  const crew = running > 0 ? `${SEP}${t().hubCrew(running)}` : "";
-  const jobPart = view ? `${view.label}${crew}` : "";
+  const jobPart = view ? jobWords(view, running) : "";
   const works = working > 0 ? t().chats.hubWorks(working) : "";
   const waits = waiting > 0 ? t().chats.hubWaits(waiting) : works;
-  if (!waits)
-    return clip$2(jobPart, DETAIL_MAX);
-  if (!view)
-    return clip$2(waits, DETAIL_MAX);
-  const room = DETAIL_MAX - waits.length - SEP.length;
-  const lead = jobPart.length <= room ? jobPart : clip$2(view.label, room);
-  return `${lead}${SEP}${waits}`;
+  return [jobPart, waits].filter(Boolean).join(SEP);
 };
+function jobWords(view, running) {
+  if (view.isFinished)
+    return view.label;
+  if (view.source !== "agents")
+    return running > 0 ? `${view.label}${SEP}${t().hubCrew(running, 0)}` : view.label;
+  const ended = view.done - view.failed;
+  const failed = view.failed > 0 ? `${SEP}${t().errors(view.failed)}` : "";
+  return `${t().hubCrew(view.active, ended)}${failed}`;
+}
 const LIVE_LINES = 3;
-const LABEL_MAX = 48;
+const LABEL_MAX = 160;
+const LABEL_MIN = 40;
 const COST_MIN = 0.005;
+const lineLabel = (a) => {
+  const task = isMain(a) && a.lastPlain || a.description || a.type;
+  const view = outsideWords(a, t());
+  if (view === undefined)
+    return clip$2(task, LABEL_MAX);
+  const head = view.tone === "wait" ? `↗ ${view.badge} · ${view.short}: ` : `↗ ${view.badge}: `;
+  return `${head}${clip$2(task, Math.max(LABEL_MIN, LABEL_MAX - head.length))}`;
+};
 const hubLiveOf = (agents) => {
-  const running = [...agents.filter((a) => isRunning(a) && isMain(a)), ...crewOf$1(agents).filter(isRunning)];
+  const running = [...agents.filter((a) => isWorking$1(a) && isMain(a)), ...crewOf$1(agents).filter(isWorking$1)];
   if (running.length === 0)
     return;
   const lines = running.slice(0, LIVE_LINES).map((a) => ({
-    label: clip$2(isMain(a) && a.lastPlain || a.description || a.type, LABEL_MAX),
+    label: lineLabel(a),
     since: a.startedAt,
     ...a.costUsd >= COST_MIN ? { value: fmtCost(a.costUsd) } : {}
   }));
@@ -2314,8 +3436,8 @@ const hubCardOf = (src) => {
   const view = deriveJob({ flow: src.flow, agents: src.agents, job: src.job, tasks: src.tasks });
   const others = { waiting: waitingOf(src.chats).length, working: quietOf(src.chats).filter((chat) => chat.state === "working").length };
   const live = hubLiveOf(src.agents);
-  const tone = !view && (others.working > 0 || live !== undefined) ? "live" : toneOf$1(view);
-  return { detail: hubDetailOf(view, crewOf$1(src.agents).filter(isRunning).length, others), tone, ...live ? { live } : {} };
+  const tone = !view && (others.working > 0 || live !== undefined) ? "live" : toneOf(view);
+  return { detail: hubDetailOf(view, crewOf$1(src.agents).filter(isWorking$1).length, others), tone, ...live ? { live } : {} };
 };
 const isShowing = (card, shown) => card.detail === shown.detail && card.tone === shown.tone && isSame(card.live, shown.live);
 
@@ -2410,27 +3532,8 @@ function isOffStage(value, pane) {
 }
 const shownOf = (pane, at) => ({ pane, at });
 
-const MINUTE$3 = 60 * 1000;
-const REST_MS = 10 * MINUTE$3;
-const LEVELS = [10, 50, 200, 1000];
-const TURNS_KEY = "crab/turns";
-const restingCrab = (turns) => ({ mood: "sleeping", turns, endedAt: 0 });
-const levelOf = (turns) => 1 + LEVELS.filter((threshold) => turns >= threshold).length;
-const started = (crab) => ({ ...crab, mood: "working" });
-const ended = (crab, end) => {
-  const isAnswer = end.reason === "answer";
-  return { mood: isAnswer ? "happy" : "worried", turns: crab.turns + (isAnswer ? 1 : 0), endedAt: end.at };
-};
-const rested = (crab, now) => {
-  const isAwake = crab.mood === "happy" || crab.mood === "worried";
-  return isAwake && now - crab.endedAt >= REST_MS ? { ...crab, mood: "sleeping" } : crab;
-};
-const isIdleMood = (mood) => mood !== "working";
-const turnsFrom = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
-
-const FILL$1 = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
+const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
 const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
-const HAS_DONE = /\bdata-m-done\b/;
 const WIDTH = /\swidth="([\d.]+)"/;
 const CLASS = /\sclass="([^"]*)"/;
 const STYLE = /\sstyle="([^"]*)"/;
@@ -2442,11 +3545,11 @@ function withClass(tag, name, extra = "") {
   return tagged.replace(/\s*\/?>$/, `${extra}$&`);
 }
 function slideFills(before, now) {
-  const old = before.match(FILL$1) ?? [];
-  if (old.length !== (now.match(FILL$1) ?? []).length)
+  const old = before.match(FILL) ?? [];
+  if (old.length !== (now.match(FILL) ?? []).length)
     return now;
   let index = 0;
-  return now.replace(FILL$1, (tag) => {
+  return now.replace(FILL, (tag) => {
     const was = old[index++];
     const from = was === undefined ? 0 : widthOf$2(was);
     const to = widthOf$2(tag);
@@ -2458,9 +3561,9 @@ function slideFills(before, now) {
   });
 }
 function drawDone(before, now) {
-  if (HAS_DONE.test(before))
-    return now;
-  return now.replace(DONE, (tag) => withClass(tag, "m-draw", ' pathLength="1"'));
+  const had = (before.match(DONE) ?? []).length;
+  let index = 0;
+  return now.replace(DONE, (tag) => index++ < had ? tag : withClass(tag, "m-draw", ' pathLength="1"'));
 }
 function markChanges(before, now) {
   return drawDone(before, slideFills(before, now));
@@ -2468,24 +3571,34 @@ function markChanges(before, now) {
 
 const STAGGER_MS = 45;
 const EASE = "cubic-bezier(.2,.8,.2,1)";
-const SHEEN = "#A39E93";
+const INK$2 = (cls) => `.${cls}{fill:#fff}@media (prefers-color-scheme: light){.${cls}{fill:#000}}`;
 const RULES = {
-  "m-in": `.m-in{animation:m-in .42s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(8px)}}`,
+  "m-in": `.m-in{animation:m-in .2s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(4px)}}`,
   "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
   "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
   "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
-  "m-flash": ".m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.9}to{opacity:0}}",
+  "m-pop": `.m-pop{transform-box:fill-box;transform-origin:center;animation:m-pop .32s ${EASE}}@keyframes m-pop{40%{transform:scale(1.14)}}`,
+  "m-flash": `${INK$2("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
   "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
   "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
   "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
   "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s ease-out infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
-  "m-wash": `.m-wash{fill:#8E8A80;opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.12}`,
-  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .2s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
+  "m-scan": `.m-scan{animation:m-scan 1.6s ${EASE} infinite}@keyframes m-scan{0%{opacity:0}20%,70%{opacity:1}to{opacity:0;transform:translateY(var(--m-scan,8px))}}`,
+  "m-write": `.m-write{stroke-dasharray:1;animation:m-write 1.4s ${EASE} infinite}@keyframes m-write{from{stroke-dashoffset:1}60%,to{stroke-dashoffset:0}}`,
+  "m-caret": ".m-caret{animation:m-caret 1s steps(1) infinite}@keyframes m-caret{50%{opacity:0}}",
+  "m-sweep": ".m-sweep{transform-box:fill-box;transform-origin:center;animation:m-sweep 1.6s ease-in-out infinite}@keyframes m-sweep{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}",
+  "m-ticks": `.m-ticks>*{animation:m-ticks 1.8s ${EASE} infinite}.m-ticks>:nth-child(2){animation-delay:.3s}.m-ticks>:nth-child(3){animation-delay:.6s}@keyframes m-ticks{0%,8%{opacity:0;transform:translateY(2px)}24%,84%{opacity:1;transform:none}to{opacity:0}}`,
+  "m-wash": `${INK$2("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
+  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .12s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
 };
 const REDUCED = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+function motionRules(body) {
+  const isNew = (name) => !body.includes(`@keyframes ${name}{`) && !body.includes(`.${name}{`);
+  return Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body) && isNew(name)).map((name) => RULES[name]).join("");
+}
 function motionCss(body) {
-  const used = Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body));
-  return used.length === 0 ? "" : `${used.map((name) => RULES[name]).join("")}${REDUCED}`;
+  const rules = motionRules(body);
+  return rules === "" ? "" : `${rules}${REDUCED}`;
 }
 Object.values(RULES).join("");
 const isEntering = (cue) => cue.phase === "enter";
@@ -2494,8 +3607,8 @@ function entering(body, cue, kind = "in") {
     return body;
   return `<g class="m-${kind}" style="animation-delay:${cue.order * STAGGER_MS}ms">${body}</g>`;
 }
-const FLASH = `<rect x="0" y="0" width="100%" height="100%" rx="10" fill="${SHEEN}" fill-opacity=".22" class="m-flash"/>`;
-const WASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-wash"/>';
+const FLASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-flash"/>';
+const WASH$1 = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-wash"/>';
 
 function stableDrawings() {
   const kept = new Map;
@@ -2527,7 +3640,7 @@ function animate(source, spec) {
     return source;
   const [, open, inner = "", close] = parts;
   const scheme = SAYS_SCHEME.test(inner) ? "" : SCHEME$1;
-  const lit = `${spec.isRow === true ? WASH : ""}${spec.cue.phase === "change" && spec.isLive !== true ? FLASH : ""}${inner}`;
+  const lit = `${spec.isRow === true ? WASH$1 : ""}${spec.cue.phase === "change" && spec.isLive !== true ? FLASH : ""}${inner}`;
   const body = entering(lit, spec.cue);
   const css = motionCss(body);
   return `${open}${scheme}${css === "" ? "" : `<style>${css}</style>`}${body}${close}`;
@@ -2577,838 +3690,153 @@ function picture(ui, placed) {
 
 const paneHeld = paneKept();
 
-const FIRST_PINNED = 1e9;
-const pins = new Map;
-function handleFor(id) {
-  let handle = pins.get(id);
-  if (handle === undefined) {
-    handle = FIRST_PINNED + pins.size;
-    pins.set(id, handle);
+const now$1 = atom({ plugin: "savvy-progress", key: "now" }, 0);
+const HOME$1 = { plugin: "savvy-progress", key: "home" };
+async function reportShown($, at) {
+  try {
+    if ((await $.state.get({ plugin: "modz", key: "isOn" })).value !== true)
+      return;
+    await $.state.set({ plugin: "savvy-progress", key: "shown" }, shownOf(HUB_PANE, at));
+  } catch (cause) {
+    $.ui.log(`savvy-progress: could not tell MODZ the pane is shown: ${String(cause)}`, { to: "debug" });
   }
-  return handle;
 }
-const UNDRAWABLE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ud800-\udfff\u{10eeee}]/gu;
-const drawable = (text) => text.replace(UNDRAWABLE, "");
-function drawableProps(el) {
-  const props = el.props;
-  if (typeof props !== "object" || props === null)
-    return el;
-  const cleaned = Object.entries(props).filter(([name, value]) => name !== "key" && typeof value === "string" && drawable(value) !== value);
-  if (cleaned.length === 0)
-    return el;
-  return { ...el, props: { ...props, ...Object.fromEntries(cleaned.map(([name, value]) => [name, drawable(value)])) } };
+async function openPane($) {
+  paneHeld.isHeld = true;
+  const at = await $.clock.now();
+  await update($, now$1, () => at);
+  motion.reset();
+  const opened = await $.ui.open({ id: PANE, title: t().pane, focus: true });
+  if (opened.isPlaced)
+    await reportShown($, at);
 }
-function pinNode(node, ctx) {
-  if (typeof node === "string")
-    return drawable(node);
-  if (typeof node !== "object" || node === null)
-    return node;
-  const el = drawableProps(node);
-  const children = el.children?.map((child) => pinNode(child, ctx));
-  const withKids = children === undefined ? el : { ...el, children };
-  if (el.press?.plugin !== "" || typeof el.props?.key !== "string")
-    return withKids;
-  const base = `${ctx.site}\x00${el.type}\x00${el.props.key}`;
-  const nth = ctx.seen.get(base) ?? 0;
-  ctx.seen.set(base, nth + 1);
-  return { ...withKids, press: { plugin: "", handle: handleFor(`${base}\x00${nth}`) } };
+let isWatchingPane = false;
+const BEAT_LOOKS = HEARTBEAT_MS / SCAN_MS;
+async function reopenPane$1($) {
+  const opened = await $.ui.open({ id: PANE, title: t().pane });
+  if (opened.isPlaced)
+    await reportShown($, await $.clock.now());
 }
-function pinned(site, tree) {
-  if (tree === null || tree === undefined)
-    return tree;
-  const ctx = { site: `${site.surface}\x00${site.component ?? ""}\x00${site.requestId ?? ""}`, seen: new Map };
-  return pinNode(tree, ctx);
-}
-
-const HOUR$2 = 3600000;
-const DAY = 24 * HOUR$2;
-const FIVE_HOUR$1 = "five_hour";
-const SEVEN_DAY = "seven_day";
-const SPAN_MS = { [FIVE_HOUR$1]: 5 * HOUR$2, [SEVEN_DAY]: 7 * DAY };
-const MIN_ELAPSED = 0.05;
-const MIN_PERCENT = 3;
-const FULL$2 = 100;
-const TWO_DIGITS = 2;
-function runwayOf(limit, now) {
-  const span = SPAN_MS[limit.kind];
-  if (span === undefined)
-    return null;
-  const reset = limit.resetsAt === undefined ? Number.NaN : Date.parse(limit.resetsAt);
-  if (Number.isNaN(reset))
-    return { kind: limit.kind, percent: limit.percentUsed, resetsAt: null, endsAt: null };
-  const base = { kind: limit.kind, percent: limit.percentUsed, resetsAt: reset };
-  if (limit.percentUsed >= FULL$2)
-    return { ...base, endsAt: now };
-  const elapsed = now - (reset - span);
-  if (elapsed < span * MIN_ELAPSED || limit.percentUsed < MIN_PERCENT)
-    return { ...base, endsAt: null };
-  const endsAt = now + elapsed * (FULL$2 - limit.percentUsed) / limit.percentUsed;
-  return { ...base, endsAt: endsAt < reset ? endsAt : null };
-}
-function whenText(at, now) {
-  const moment = new Date(at);
-  const clock = `${String(moment.getHours()).padStart(TWO_DIGITS, "0")}:${String(moment.getMinutes()).padStart(TWO_DIGITS, "0")}`;
-  const isToday = moment.toDateString() === new Date(now).toDateString();
-  return isToday ? clock : `${t().stripDays[moment.getDay()] ?? ""} ${clock}`.trim();
-}
-
-const CHIP_H = 28;
-const CHIP_GAP$1 = 0;
-const BUTTON_PAD = 28;
-const CELL_PX$1 = 11.9;
-const PAD$3 = 12;
-const GAP$2 = 6;
-const BASELINE$1 = 18.5;
-const LABEL_SIZE = 11.5;
-const VALUE_SIZE = 13;
-const BOLD$6 = 1.14;
-const VALUE_SLACK = 3;
-const METER$1 = { w: 34, h: 4 };
-const WARN_AT = 70;
-const DANGER_AT = 90;
-const FULL$1 = 100;
-const LABEL_SLACK = 1.08;
-const LETTERS = {
-  m: [".....", ".....", "XX.X.", "X.X.X", "X.X.X", "X.X.X", "X.X.X"],
-  o: [".....", ".....", ".XXX.", "X...X", "X...X", "X...X", ".XXX."],
-  d: ["....X", "....X", ".XXXX", "X...X", "X...X", "X...X", ".XXXX"],
-  z: [".....", ".....", "XXXXX", "...X.", "..X..", ".X...", "XXXXX"]
-};
-const PIXEL$1 = { pitch: 2.3, cell: 1.9, cols: 5, rows: 7, gap: 1 };
-const label = (cls, s) => ({
-  w: Math.ceil(textWidth(s, LABEL_SIZE) * LABEL_SLACK),
-  draw: (x) => `<text class="${cls}" x="${x}" y="${BASELINE$1}" font-family="${FONT}" font-size="${LABEL_SIZE}">${xml(s)}</text>`
+const keepNouns = ($) => ({
+  isListed: async () => (await $.ui.panes()).some((p) => p.id === PANE),
+  reopen: () => reopenPane$1($),
+  redraw: () => $.ui.invalidate("ui.render"),
+  note: {
+    read: async () => $.store.get(noteKey(await $.session.id())),
+    write: async (at) => {
+      const key = noteKey(await $.session.id());
+      return at === undefined ? $.store.delete(key) : $.store.set(key, at);
+    }
+  },
+  now: () => $.clock.now(),
+  log: (text) => $.ui.log(`savvy-progress: ${text}`, { to: "debug" })
 });
-const value = (cls, s, widest = s) => ({
-  w: Math.ceil(Math.max(textWidth(s, VALUE_SIZE), textWidth(widest, VALUE_SIZE)) * BOLD$6) + VALUE_SLACK,
-  draw: (x) => `<text class="${cls}" x="${x}" y="${BASELINE$1}" font-family="${FONT}" font-size="${VALUE_SIZE}" font-weight="600" style="font-variant-numeric:tabular-nums">${xml(s)}</text>`
-});
-const wordmark = (word) => {
-  const advance = (PIXEL$1.cols + PIXEL$1.gap) * PIXEL$1.pitch;
-  const top = (CHIP_H - PIXEL$1.rows * PIXEL$1.pitch) / 2 - 1;
-  return {
-    w: Math.ceil([...word].length * advance - PIXEL$1.gap * PIXEL$1.pitch),
-    draw: (x) => [...word].flatMap((ch, i) => (LETTERS[ch] ?? []).flatMap((row, r) => [...row].flatMap((cell, c) => cell === "X" ? [`<rect class="f-edit" x="${(x + i * advance + c * PIXEL$1.pitch).toFixed(1)}" y="${(top + r * PIXEL$1.pitch).toFixed(1)}" width="${PIXEL$1.cell}" height="${PIXEL$1.cell}" rx=".4"/>`] : []))).join("")
-  };
-};
-const meterTone = (percent) => {
-  if (percent >= DANGER_AT)
-    return "f-danger";
-  return percent >= WARN_AT ? "f-warn" : "s";
-};
-const meter = (percent) => ({
-  w: METER$1.w,
-  draw: (x) => {
-    const y = (CHIP_H - METER$1.h) / 2;
-    const filled = Math.max(METER$1.h, METER$1.w * Math.min(FULL$1, percent) / FULL$1);
-    const r = METER$1.h / 2;
-    return `<rect class="m" x="${x}" y="${y}" width="${METER$1.w}" height="${METER$1.h}" rx="${r}" opacity=".3"/><rect class="${meterTone(percent)}" x="${x}" y="${y}" width="${filled.toFixed(1)}" height="${METER$1.h}" rx="${r}"/>`;
+async function pruneNotes($) {
+  try {
+    const entries = [];
+    for (const key of await $.store.keys())
+      if (key.startsWith(NOTE_PREFIX))
+        entries.push([key, await $.store.get(key)]);
+    for (const key of staleNotes(entries, { own: noteKey(await $.session.id()), now: await $.clock.now() }))
+      await $.store.delete(key);
+  } catch (cause) {
+    $.ui.log(`savvy-progress: could not drop old pane notes: ${String(cause)}`, { to: "debug" });
   }
-});
-const partsOf = (chip, note) => {
-  if (chip.isWordmark === true)
-    return [wordmark(chip.value)];
-  const ink = chip.tone === undefined ? "t" : `f-${chip.tone}`;
-  return [
-    ...chip.label === "" ? [] : [label("m", chip.label)],
-    value(ink, chip.value, chip.widest),
-    ...chip.meter === undefined ? [] : [meter(chip.meter)],
-    ...note === "" ? [] : [label(chip.tone === undefined ? "s" : ink, note)]
-  ];
-};
-const widthOf$1 = (parts) => Math.ceil(PAD$3 * 2 + parts.reduce((sum, part) => sum + part.w, 0) + GAP$2 * (parts.length - 1));
-const chipCells = (width) => Math.max(1, Math.floor((width - BUTTON_PAD) / CELL_PX$1));
-const chipWidth$1 = (chip) => widthOf$1(partsOf(chip, chip.note ?? ""));
-function wordsThatFit(chip, maxW) {
-  const words = (chip.note ?? "").split(" ");
-  for (let n = words.length;n > 0; n--) {
-    const note = n === words.length ? words.join(" ") : `${words.slice(0, n).join(" ")}…`;
-    if (widthOf$1(partsOf(chip, note)) <= maxW)
-      return note;
-  }
-  return "";
 }
-function chipSvg(chip, maxW = Number.POSITIVE_INFINITY) {
-  const whole = chip.note ?? "";
-  const fitted = widthOf$1(partsOf(chip, whole)) <= maxW ? whole : chip.id === "plan" ? wordsThatFit(chip, maxW) : "";
-  const parts = partsOf(chip, fitted);
-  const width = widthOf$1(parts);
-  let x = PAD$3;
-  const drawn = parts.map((part) => {
-    const at = x;
-    x += part.w + GAP$2;
-    return part.draw(at);
+function startWatch($) {
+  let looks = 0;
+  $.clock.every(SCAN_MS, () => void watchPane(paneHeld, keepNouns($), ++looks % BEAT_LOOKS === 0));
+}
+async function isHubDrawn($) {
+  const drawn = (await $.state.get({ plugin: "modz", key: "drawn" })).value;
+  return Array.isArray(drawn) && drawn.includes(HUB_PANE);
+}
+async function askHub($) {
+  await $.state.set(HOME$1, { pane: HUB_PANE, at: await $.clock.now() });
+}
+async function togglePane($) {
+  if (await isHubDrawn($)) {
+    await askHub($);
+    return true;
+  }
+  const isOpen = (await $.ui.panes()).some((p) => p.id === PANE);
+  if (isOpen) {
+    paneHeld.isHeld = true;
+    await $.ui.close({ id: PANE });
+    return false;
+  }
+  await openPane($);
+  return true;
+}
+async function showPane($) {
+  if (await isHubDrawn($))
+    return askHub($);
+  await openPane($);
+}
+function onOpen(on) {
+  on("command.run", { command: "agents-info" }, async ($) => {
+    const isOpen = await togglePane($);
+    return { text: isOpen ? t().opened : t().closed };
   });
-  const alt = [chip.label, chip.value, chip.note ?? ""].filter(Boolean).join(" ");
-  return { source: paneSvg(width, CHIP_H, drawn.join("")), width, alt };
+  on("session.attach", async ($, e, next) => {
+    const done = await next(e);
+    if (e.surface !== "desktop")
+      return done;
+    await restorePane(paneHeld, keepNouns($));
+    if (!isWatchingPane) {
+      isWatchingPane = true;
+      await pruneNotes($);
+      startWatch($);
+    }
+    return done;
+  }).catch(($, e, next) => next(e));
+  on("state.set", { plugin: "modz", key: "open" }, async ($, e, next) => {
+    const done = await next(e);
+    if (!isOwnOpen(e.value))
+      return done;
+    if (await isHubDrawn($))
+      $.clock.after(0, () => void askHub($).catch((cause) => $.ui.log(`savvy-progress: could not ask MODZ for the page: ${String(cause)}`, { to: "debug" })));
+    else
+      await openPane($);
+    return done;
+  }).catch(($, e, next) => next(e));
+  on("state.set", { plugin: "modz", key: "stage" }, async ($, e, next) => {
+    const done = await next(e);
+    if (isOffStage(e.value, HUB_PANE) || paneOf(e.value) === HUB_PANE && await isHubDrawn($)) {
+      paneHeld.isHeld = true;
+      await $.ui.close({ id: PANE });
+    }
+    return done;
+  }).catch(($, e, next) => next(e));
 }
 
-const PLAN_MIN = 150;
-const PLAN_MAX = 340;
-const withoutNote = (slot) => {
-  const { note: _dropped, ...chip } = slot.chip;
-  return slot.isNoteKept === true ? slot : { ...slot, chip };
+const MINUTE$1 = 60 * 1000;
+const REST_MS = 10 * MINUTE$1;
+const TURNS_KEY = "crab/turns";
+const restingCrab = (turns) => ({ mood: "sleeping", turns, endedAt: 0 });
+const started$1 = (crab) => ({ ...crab, mood: "working" });
+const ended = (crab, end) => {
+  const isAnswer = end.reason === "answer";
+  return { mood: isAnswer ? "happy" : "worried", turns: crab.turns + (isAnswer ? 1 : 0), endedAt: end.at };
 };
-const drawingOf = (slot, maxW) => {
-  if (slot.art === undefined)
-    return chipSvg(slot.chip, maxW);
-  return slot.art[slot.tier ?? "full"];
+const rested = (crab, now) => {
+  const isAwake = crab.mood === "happy" || crab.mood === "worried";
+  return isAwake && now - crab.endedAt >= REST_MS ? { ...crab, mood: "sleeping" } : crab;
 };
-const fitW = (slot) => {
-  if (slot.art !== undefined)
-    return drawingOf(slot, 0).width;
-  return slot.chip.id === "plan" ? PLAN_MIN : chipWidth$1(slot.chip);
-};
-const rowW = (row) => row.reduce((sum, slot) => sum + fitW(slot), 0) + CHIP_GAP$1 * Math.max(0, row.length - 1);
-function trimmed(slots, width) {
-  let row = rowW(slots) > width ? slots.map(withoutNote) : [...slots];
-  while (rowW(row) > width && row.some((slot) => slot.rank > 0)) {
-    const top = Math.max(...row.map((slot) => slot.rank));
-    row = row.filter((slot) => slot.rank !== top);
-  }
-  return row;
-}
-const quiet = (row) => row.map(withoutNote);
-function withTeam(slots, width) {
-  const team = slots.find((slot) => slot.art !== undefined);
-  const others = slots.filter((slot) => slot !== team);
-  if (team === undefined)
-    return trimmed(others, width);
-  const yielding = quiet(others.filter((slot) => slot.rank < team.rank));
-  const tries = [[others, "full"], [others, "bare"], [quiet(others), "bare"], [quiet(others), "face"], [yielding, "face"]];
-  const hit = tries.find(([row, tier]) => rowW([...row, { ...team, tier }]) <= width);
-  if (hit === undefined)
-    return trimmed(others, width);
-  const [row, tier] = hit;
-  return slots.flatMap((slot) => slot === team ? [{ ...team, tier }] : row.filter((kept) => kept.chip.id === slot.chip.id));
-}
-function fitRow(slots, width) {
-  const row = withTeam(slots, width);
-  const left = Math.max(0, width - rowW(row));
-  return row.map((slot) => ({ slot, maxW: slot.chip.id === "plan" ? Math.min(PLAN_MAX, PLAN_MIN + left) : Number.POSITIVE_INFINITY }));
-}
-
-const HISTORY_MAX = 150;
-const READ = ["Read", "Grep", "Glob", "LS", "WebFetch", "WebSearch", "NotebookRead"];
-const EDIT = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
-const RUN = ["Bash", "BashOutput", "KillShell", "Monitor"];
-const AGENT = ["Agent", "Task", "SendMessage"];
-const kindOf = (tool) => {
-  if (READ.includes(tool))
-    return "read";
-  if (EDIT.includes(tool))
-    return "edit";
-  if (RUN.includes(tool))
-    return "run";
-  return AGENT.includes(tool) ? "agent" : "other";
-};
-const KIND_GLYPH = { read: "◇", edit: "✎", run: "❯", agent: "◆", other: "•" };
-const pathOf$1 = (call) => {
-  const value = call.file_path ?? call.notebook_path;
-  return typeof value === "string" && value.startsWith("/") ? value : undefined;
-};
-const openEvent = (a, facts) => {
-  const tool = String(facts.call.tool ?? "");
-  const owed = a.reason !== undefined && a.reason.left > 0 ? a.reason : undefined;
-  const event = { id: facts.id, tool: toolName(tool), target: toolTarget(facts.call), plain: plainCall(tool, facts.call, plainLang()), why: purposeOf(facts.call) || undefined, because: owed?.text, path: pathOf$1(facts.call), at: facts.at };
-  return { ...a, reason: owed ? { ...owed, left: owed.left - 1 } : a.reason, history: [...a.history ?? [], event].slice(-HISTORY_MAX) };
-};
-const withReason = (a, step) => {
-  const text = reasonOf(step.answer);
-  if (text === "" || step.calls === 0)
-    return a.reason ? { ...a, reason: undefined } : a;
-  const list = a.history ?? [];
-  const opened = list.filter((e) => e.at >= step.sentAt).slice(-step.calls);
-  const history = list.map((e) => opened.includes(e) ? { ...e, because: text } : e);
-  return { ...a, history, reason: { text, left: step.calls - opened.length } };
-};
-const closeEvent = (a, facts) => {
-  const list = a.history ?? [];
-  const name = toolName(facts.tool);
-  const isOpen = (e) => e.endAt === undefined && (facts.id ? e.id === facts.id : e.tool === name);
-  const index = list.map(isOpen).lastIndexOf(true);
-  if (index < 0)
-    return a;
-  const closed = list.map((e, i) => i === index ? { ...e, endAt: facts.at, isError: facts.isError } : e);
-  return { ...a, history: closed };
-};
-
-const SCENE_H = 84;
-const BASE = 60;
-const STEP = 8;
-const RADIUS$1 = 12;
-const FADE_END = 8;
-const groundY = (x) => BASE + 4 * Math.sin(x / 61 + 1.3) + 2.2 * Math.sin(x / 23 + 0.4);
-const hillY = (x) => BASE - 12 + 6 * Math.sin(x / 97 + 0.2) + 3 * Math.sin(x / 41 + 2);
-const farY = (x) => BASE - 24 + 9 * Math.sin(x / 151 + 2.4) + 3 * Math.sin(x / 67 + 0.9);
-const curve = (y, from, to, lift = 0) => {
-  const xs = Array.from({ length: Math.max(1, Math.ceil((to - from) / STEP)) + 1 }, (_, i) => Math.min(to, from + i * STEP));
-  return xs.map((x, i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${(y(x) + lift).toFixed(1)}`).join("");
-};
-const groundLine = (from, to, lift) => curve(groundY, from, to, lift);
-const SKY = {
-  dawn: { light: ["#C9D4F2", "#FFD9C2", 0.95], dark: ["#3A4470", "#C9826A", 0.42] },
-  day: { light: ["#BBDCFA", "#EAF6FF", 0.95], dark: ["#3F78B8", "#7FB2DC", 0.44] },
-  dusk: { light: ["#B9B4E6", "#FFC9A6", 0.95], dark: ["#2E2A5C", "#D9774F", 0.46] },
-  night: { light: ["#1E2A52", "#3B4A7A", 0.5], dark: ["#02040A", "#141C36", 0.78] }
-};
-const landCss = (phase) => {
-  const { light, dark } = SKY[phase];
-  return `<style>
-.s0{stop-color:${light[0]}}.s1{stop-color:${light[1]}}.sky{opacity:${light[2]}}.hill{fill:#5A6B7A;opacity:.1}.hill2{fill:#5A6B7A;opacity:.16}
-.pine{fill:#52647A;opacity:.4}.sg{stop-color:#E6E0D2}.turf{stroke:#C4BCAA}.speck{fill:#000;opacity:.14}.bird{stroke:#5A6B7A;opacity:.6}
-.tuft{fill:#5E9B5A}.rock{fill:#A8A294}.stem{fill:#D8D2C4}.cloud{fill:#fff;opacity:.95}.star{fill:#fff}
-.veil{fill:#7F8A99;opacity:.3}.drop{stroke:#4F6F96}.flake{fill:#7C8FA6}.fg{stop-color:#B8C0CA}.fog{opacity:.6}
-@media (prefers-color-scheme: dark){.s0{stop-color:${dark[0]}}.s1{stop-color:${dark[1]}}.sky{opacity:${dark[2]}}.hill{fill:#fff;opacity:.04}.hill2{fill:#0B0E14;opacity:.3}
-.pine{fill:#0B0E14;opacity:.5}.sg{stop-color:#36342D}.turf{stroke:#5A564C}.speck{fill:#fff;opacity:.06}.bird{stroke:#fff;opacity:.45}
-.tuft{fill:#5FA86A}.rock{fill:#6B675E}.stem{fill:#CFCABD}.cloud{opacity:.12}
-.veil{fill:#3C434D;opacity:.5}.drop{stroke:#A9C2E0}.flake{fill:#fff}.fg{stop-color:#AEB6C0}.fog{opacity:.3}}
-</style>`;
-};
-const rnd = (i, salt) => {
-  const v = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
-  return v - Math.floor(v);
-};
-const px = (cls, box) => `<rect class="${cls}" x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}"/>`;
-const THINGS = [
-  { isFront: true, isSwaying: true, draw: () => px("tuft", [-3, -4, 1.5, 4]) + px("tuft", [0, -6, 1.5, 6]) + px("tuft", [3, -3, 1.5, 3]) },
-  { draw: () => px("rock", [-4, -3, 8, 3]) + px("rock", [-2, -5, 4, 2]) },
-  { isSwaying: true, draw: (i) => px("tuft", [0, -7, 1.2, 7]) + px(i % 2 === 0 ? "f-plan" : "f-warn", [-1.4, -10, 4, 3.4]) },
-  { draw: () => px("stem", [-1, -4, 2, 4]) + px("f-danger", [-3.5, -7, 7, 3]) + px("f-danger", [-2, -8.5, 4, 1.5]) },
-  { isFront: true, isSwaying: true, draw: () => px("tuft", [-2, -3, 1.5, 3]) + px("tuft", [1, -5, 1.5, 5]) },
-  { draw: () => px("tuft", [-6, -5, 12, 5]) + px("tuft", [-4, -8, 8, 3]) }
-];
-const SPACING = 54;
-const JITTER = 30;
-function decorOf(width) {
-  const layers = { back: "", front: "" };
-  for (let i = 0;40 + i * SPACING < width - 24; i += 1) {
-    const x = 40 + i * SPACING + rnd(i, 1) * JITTER;
-    const thing = THINGS[(i * 5 + Math.floor(rnd(i, 2) * 2)) % THINGS.length];
-    if (thing === undefined)
-      continue;
-    const inner = thing.isSwaying === true ? `<g class="sway" style="animation-delay:-${(rnd(i, 3) * 4).toFixed(1)}s">${thing.draw(i)}</g>` : thing.draw(i);
-    layers[thing.isFront === true ? "front" : "back"] += `<g transform="translate(${x.toFixed(1)},${(groundY(x) + 0.5).toFixed(1)})" shape-rendering="crispEdges">${inner}</g>`;
-  }
-  return layers;
-}
-const STARS = 16;
-const stars = (width) => Array.from({ length: STARS }, (_, i) => {
-  const size = rnd(i, 6) > 0.7 ? 1.8 : 1.2;
-  return `<rect class="star tw${i % 3}" x="${(16 + rnd(i, 4) * (width - 32)).toFixed(1)}" y="${(5 + rnd(i, 5) * 30).toFixed(1)}" width="${size}" height="${size}"/>`;
-}).join("");
-const cloud = (x, y, cls) => `<g class="${cls}"><g transform="translate(${x},${y})" shape-rendering="crispEdges">${px("cloud", [0, 4, 26, 5])}${px("cloud", [5, 0, 12, 5])}${px("cloud", [15, 2, 7, 3])}</g></g>`;
-const SUN = "#F5C542";
-const LOW_SUN = "#F08A4B";
-const MOON = "#E8E6DA";
-const glow = (x, y, r, color) => `<circle class="halo" cx="${x.toFixed(1)}" cy="${y}" r="${r}" fill="url(#glow)" color="${color}"/>`;
-const sun = (x, y, r, color) => `${glow(x, y, r * 3.2, color)}<circle cx="${x.toFixed(1)}" cy="${y}" r="${r}" fill="${color}" opacity=".92"/>`;
-const bird = (x, y, cls) => `<g class="${cls}"><path class="bird" d="M${x} ${y}l3.5 2.2 3.5-2.2" fill="none" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
-const ARC = { side: 56, low: BASE - 25, high: 16 };
-const arcAt = (at, width) => ({
-  x: ARC.side + at * (width - 2 * ARC.side),
-  y: Math.round(ARC.low - (ARC.low - ARC.high) * Math.sin(Math.PI * at))
-});
-const CLOUDS = {
-  day: [[0.3, 8], [0.62, 15]],
-  low: [[0.45, 10], [0.8, 20]],
-  dull: [[0.06, 7], [0.22, 14], [0.38, 5], [0.54, 13], [0.7, 6], [0.86, 15]]
-};
-const cloudsAt = (places, width) => places.map(([at, y], i) => cloud(width * at, y, i % 2 === 0 ? "drift" : "drift drift2")).join("");
-const isDullOf = (weather) => weather !== undefined && weather !== "clear" && weather !== "cloudy";
-function heavens(sky, width) {
-  const { x, y } = arcAt(sky.at, width);
-  const isNight = sky.phase === "night";
-  const isDull = isDullOf(sky.weather);
-  const moon = `${glow(x, y, 20, MOON)}<path fill="${MOON}" transform="translate(${x.toFixed(1)},${y})" d="M0-7a7 7 0 1 0 7 7 5.4 5.4 0 0 1-7-7z"/>`;
-  const light = isNight ? moon : sky.phase === "day" ? sun(x, y, 6, SUN) : sun(x, y, 9, LOW_SUN);
-  const fall = `<line class="shoot" x1="${(width * 0.62).toFixed(0)}" y1="8" x2="${(width * 0.62 + 16).toFixed(0)}" y2="2" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>`;
-  const fair = isNight ? [] : sky.phase === "day" ? CLOUDS.day : CLOUDS.low;
-  const clouds = sky.weather === "clear" ? "" : cloudsAt(isDull ? CLOUDS.dull : fair, width);
-  if (isDull)
-    return `<g opacity=".35">${light}</g><rect class="veil" width="${width}" height="${SCENE_H}"/>${clouds}`;
-  const birds = sky.phase === "day" ? `${bird(width * 0.46, 22, "drift drift2")}${bird(width * 0.46 + 12, 17, "drift drift2")}` : "";
-  return (isNight ? stars(width) + fall : "") + light + clouds + birds;
-}
-const FALLS = {
-  rain: { cls: "drop", every: 13, seconds: 0.7 },
-  storm: { cls: "drop", every: 9, seconds: 0.55 },
-  snow: { cls: "flake", every: 16, seconds: 4.5 }
-};
-const falling = (weather, width) => {
-  const fall = weather === undefined ? undefined : FALLS[weather];
-  if (fall === undefined)
-    return "";
-  let out = "";
-  for (let i = 0;i * fall.every < width; i += 1) {
-    const x = ((i + rnd(i, 12)) * fall.every).toFixed(1);
-    const y = (4 + rnd(i, 13) * (BASE - 12)).toFixed(1);
-    const beat = `style="animation-duration:${(fall.seconds * (0.8 + rnd(i, 14) * 0.4)).toFixed(2)}s;animation-delay:-${(rnd(i, 15) * fall.seconds).toFixed(2)}s"`;
-    out += fall.cls === "drop" ? `<path class="drop" d="M${x} ${y}l-1.6 5" fill="none" stroke-width="1" stroke-linecap="round" ${beat}/>` : `<rect class="flake" x="${x}" y="${y}" width="1.8" height="1.8" ${beat}/>`;
-  }
-  const bolt = weather === "storm" ? `<rect class="bolt" width="${width}" height="${SCENE_H}" fill="#fff" opacity="0"/>` : "";
-  return out + bolt;
-};
-const FOG = { top: BASE - 42, h: 54 };
-const fog = (width) => `<rect class="fog" y="${FOG.top}" width="${width}" height="${FOG.h}" fill="url(#fogg)"/>`;
-const PINE = [
-  [-1, -2, 2, 2],
-  [-4, -5, 8, 3],
-  [-3, -8, 6, 3],
-  [-2, -11, 4, 3],
-  [-1, -13, 2, 2]
-];
-const PINE_STEP = 46;
-const pines = (width) => {
-  let out = "";
-  for (let i = 0;20 + i * PINE_STEP < width - 10; i += 1) {
-    if (rnd(i, 7) < 0.42)
-      continue;
-    const x = 20 + i * PINE_STEP + rnd(i, 8) * 24;
-    const size = 0.75 + rnd(i, 9) * 0.5;
-    out += `<g transform="translate(${x.toFixed(1)},${(hillY(x) + 1).toFixed(1)}) scale(${size.toFixed(2)})" shape-rendering="crispEdges">${PINE.map((box) => px("pine", box)).join("")}</g>`;
-  }
-  return out;
-};
-const SPECKS = 26;
-const specks = (width) => Array.from({ length: SPECKS }, (_, i) => {
-  const x = 10 + rnd(i, 10) * (width - 20);
-  return `<rect class="speck" x="${x.toFixed(1)}" y="${(groundY(x) + 4 + rnd(i, 11) * 9).toFixed(1)}" width="1.6" height="1.6"/>`;
-}).join("");
-const fireflies = (width) => [0.24, 0.58, 0.83].map((at, i) => `<circle class="fly fly${i}" cx="${(width * at).toFixed(0)}" cy="${(groundY(width * at) - 12).toFixed(1)}" r="1.3" fill="#F5E07A"/>`).join("");
-function landOf(width, sky) {
-  const { phase } = sky;
-  const under = (y) => `${curve(y, 0, width)}L${width} ${SCENE_H}L0 ${SCENE_H}Z`;
-  const fadeOut = `<stop offset="0" stop-color="#fff"/><stop offset=".66" stop-color="#fff" stop-opacity=".6"/><stop offset=".9" stop-color="#fff" stop-opacity="0"/>`;
-  const defs = `<defs><clipPath id="win"><rect width="${width}" height="${SCENE_H}" rx="${RADIUS$1}"/></clipPath><linearGradient id="skf" x1="0" y1="0" x2="0" y2="1">${fadeOut}</linearGradient><mask id="skm"><rect width="${width}" height="${SCENE_H}" fill="url(#skf)"/></mask><linearGradient id="skc" x1="0" y1="0" x2="0" y2="1"><stop class="s0" offset="0"/><stop class="s1" offset=".72"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="currentColor" stop-opacity=".5"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient><linearGradient id="fogg" x1="0" y1="0" x2="0" y2="1"><stop class="fg" offset="0" stop-opacity="0"/><stop class="fg" offset=".55"/><stop class="fg" offset="1" stop-opacity="0"/></linearGradient><linearGradient id="sof" gradientUnits="userSpaceOnUse" x1="0" y1="${BASE - 6}" x2="0" y2="${SCENE_H - FADE_END}"><stop class="sg" offset="0"/><stop class="sg" offset="1" stop-opacity="0"/></linearGradient></defs>`;
-  const decor = decorOf(width);
-  const air = `<g mask="url(#skm)"><rect class="sky" width="${width}" height="${SCENE_H}" fill="url(#skc)"/>${heavens(sky, width)}<path class="hill" d="${under(farY)}"/><path class="hill2" d="${under(hillY)}"/>${pines(width)}</g>`;
-  const ground = `<path d="${under(groundY)}" fill="url(#sof)"/>${specks(width)}<path class="turf" d="${curve(groundY, 0, width)}" fill="none" stroke-width="1.5" stroke-linecap="round"/>`;
-  return { open: `${landCss(phase)}${defs}<g clip-path="url(#win)">${air}${ground}`, back: decor.back, front: decor.front + (phase === "night" && !isDullOf(sky.weather) ? fireflies(width) : "") + (sky.weather === "fog" ? fog(width) : "") + falling(sky.weather, width), close: "</g>" };
-}
-
-const SECOND$3 = 1000;
-const MINUTE$2 = 60 * SECOND$3;
-const HOUR$1 = 60 * MINUTE$2;
-const QUIET_MS = 2 * MINUTE$2;
-const LONG_TOOL_MS = 15 * MINUTE$2;
-const FAILURE_FRESH_MS = 10 * MINUTE$2;
-const roughSpan = (ms) => {
-  const s = t();
-  if (ms < MINUTE$2)
-    return s.seconds(Math.floor(ms / SECOND$3));
-  if (ms < HOUR$1)
-    return s.minutes(Math.floor(ms / MINUTE$2));
-  return s.hours(Math.floor(ms / HOUR$1));
-};
-function stuckOf(a, at) {
-  if (a.status !== "running" || a.isMain === true)
-    return null;
-  const open = (a.history ?? []).find((e) => e.endAt === undefined);
-  if (open)
-    return at - open.at >= LONG_TOOL_MS ? { reason: t().longTool(open.tool, roughSpan(at - open.at)), since: open.at } : null;
-  if (a.stepAt !== undefined)
-    return at - a.stepAt >= LONG_TOOL_MS ? { reason: t().quiet(roughSpan(at - a.stepAt)), since: a.stepAt } : null;
-  const heard = Math.max(a.heardAt ?? 0, a.startedAt);
-  return at - heard >= QUIET_MS ? { reason: t().quiet(roughSpan(at - heard)), since: heard } : null;
-}
-const attention = (a, reason, role) => ({
-  agentId: a.id,
-  name: lookOf(a).name,
-  title: a.description || a.type,
-  reason,
-  role
-});
-const isFreshFailure = (a, at) => a.status === "failed" && a.endReason !== "aborted" && a.endedAt !== undefined && at - a.endedAt < FAILURE_FRESH_MS;
-function attentionOf(list, at) {
-  const stuck = list.map((a) => ({ a, why: stuckOf(a, at) })).filter((x) => x.why !== null).sort((x, y) => x.why.since - y.why.since)[0];
-  if (stuck)
-    return attention(stuck.a, stuck.why.reason, "warn");
-  const failed = list.filter((a) => isFreshFailure(a, at)).sort((x, y) => (y.endedAt ?? 0) - (x.endedAt ?? 0))[0];
-  return failed ? attention(failed, t().failedNow, "danger") : null;
-}
-
-const WORKING_MS = 10 * 60000;
-const TEAM_W = { full: 208, bare: 112, face: 40 };
-const PAD$2 = 12;
-const GAP$1 = 6;
-const BASELINE = 18.5;
-const NAME_SIZE$1 = 13;
-const SIDE_SIZE = 11.5;
-const NAME_MAX = 64;
-const BOLD$5 = 1.14;
-const FACE = { r: 7.5, size: 9.5 };
-const DOT = { r: 2.75, off: 5.5 };
-const CRAB$1 = ["X.....X", "XX...XX", ".XXXXX.", "XXXXXXX", ".X.X.X."];
-const PIXEL = { pitch: 1.9, cell: 1.6 };
-const isText = (v) => typeof v === "string" && v.trim() !== "";
-const mateFrom = (one) => {
-  const m = one;
-  if (!isText(m?.name) || typeof m.at !== "number")
-    return [];
-  return [{ name: m.name, at: m.at, ...isText(m.branch) ? { branch: m.branch } : {} }];
-};
-const lastFrom = (value) => {
-  const l = value;
-  if (!isText(l?.name) || !isText(l.text))
-    return null;
-  return { name: l.name, text: oneLine(l.text), isAgent: l.isAgent === true };
-};
-const oneLine = (s) => s.replace(/\s+/g, " ").trim();
-const mineFrom = (recent) => {
-  const newest = Array.isArray(recent) ? recent.at(-1) : undefined;
-  if (newest?.isMine !== true || !isText(newest.text) || typeof newest.ts !== "number")
-    return null;
-  return { text: oneLine(newest.text), ts: newest.ts };
-};
-function teamFrom(value) {
-  const v = value;
-  const [first, ...rest] = Array.isArray(v?.mates) ? v.mates.flatMap(mateFrom) : [];
-  if (first === undefined || !isText(v?.roomId))
-    return null;
-  return { roomId: v.roomId, mates: [first, ...rest], unread: typeof v?.unread === "number" ? v.unread : 0, last: lastFrom(v?.last), mine: mineFrom(v?.recent) };
-}
-const put = (ink, svg, w) => {
-  ink.out.push(svg);
-  ink.x += w + GAP$1;
-};
-const text$1 = (o, x) => `<text class="${o.cls}" x="${x.toFixed(1)}" y="${BASELINE}" font-family="${FONT}" font-size="${o.size}"${o.isBold === true ? ' font-weight="600"' : ""}>${xml(o.s)}</text>`;
-function face(ink, o) {
-  const cx = ink.x + FACE.r;
-  const initial = upper([...o.name][0] ?? "");
-  const disc = `<circle class="${o.isNew === true ? "b-edit" : "k"}" cx="${cx}" cy="${CHIP_H / 2}" r="${FACE.r}"/>`;
-  const letter = `<text class="${o.isNew === true ? "f-edit" : "s"}" x="${cx}" y="${CHIP_H / 2 + FACE.size * 0.36}" text-anchor="middle" font-family="${FONT}" font-size="${FACE.size}" font-weight="700">${xml(initial)}</text>`;
-  const dot = o.isWorking === true ? `<circle class="f-edit" cx="${cx + DOT.off}" cy="${CHIP_H / 2 + DOT.off}" r="${DOT.r}"/>` : "";
-  put(ink, disc + letter + dot, FACE.r * 2);
-}
-function name(ink, o) {
-  const s = fitText(o.s, NAME_SIZE$1, NAME_MAX / BOLD$5);
-  put(ink, text$1({ cls: o.cls, s, size: NAME_SIZE$1, isBold: true }, ink.x), Math.ceil(textWidth(s, NAME_SIZE$1) * BOLD$5));
-}
-function crab$3(ink) {
-  const top = (CHIP_H - CRAB$1.length * PIXEL.pitch) / 2;
-  const cells = CRAB$1.flatMap((row, r) => [...row].flatMap((c, i) => c === "X" ? [`<rect class="f-edit" x="${(ink.x + i * PIXEL.pitch).toFixed(1)}" y="${(top + r * PIXEL.pitch).toFixed(1)}" width="${PIXEL.cell}" height="${PIXEL.cell}"/>`] : []));
-  put(ink, cells.join(""), Math.max(...CRAB$1.map((row) => row.length)) * PIXEL.pitch);
-}
-const SIDE_MIN = 24;
-function side(ink, o) {
-  const room = o.width - PAD$2 - ink.x;
-  if (room < SIDE_MIN)
-    return;
-  put(ink, text$1({ cls: o.cls, s: fitText(o.s, SIDE_SIZE, room), size: SIDE_SIZE }, ink.x), room);
-}
-const isWorking = (at, now) => now - at < WORKING_MS;
-function talkOf(team, now) {
-  const [mate] = team.mates;
-  const mine = team.mine !== null && isWorking(team.mine.ts, now) ? team.mine.text : null;
-  const said = mine === null && team.unread > 0 ? team.last : null;
-  return { name: mate.name, isWorking: isWorking(mate.at, now), said, mine };
-}
-function presence(team, o) {
-  const [mate, ...others] = team.mates;
-  const ink = { x: PAD$2, out: [] };
-  const working = isWorking(mate.at, o.now);
-  const ago = t().ago(roughSpan(Math.max(0, o.now - mate.at)));
-  face(ink, { name: mate.name, isWorking: working });
-  if (o.tier !== "face")
-    name(ink, { s: mate.name, cls: "t" });
-  const more = `+${others.length}`;
-  if (o.tier !== "face" && others.length > 0)
-    put(ink, text$1({ cls: "s", s: more, size: SIDE_SIZE, isBold: true }, ink.x), Math.ceil(textWidth(more, SIDE_SIZE) * BOLD$5) + GAP$1);
-  if (o.tier === "full")
-    side(ink, { s: working ? mate.branch ?? t().stripTeam.working : ago, cls: "m", width: TEAM_W.full });
-  const said = working ? t().stripTeam.isWorking(mate.name) : t().stripTeam.worked(mate.name, ago);
-  const alt = [said, working && mate.branch !== undefined ? t().stripTeam.on(mate.branch) : "", others.length > 0 ? t().stripTeam.more(others.length) : ""];
-  return { body: ink.out.join(""), alt: alt.filter(Boolean).join(", ") };
-}
-function message(last, o) {
-  const { tier } = o;
-  const ink = { x: PAD$2, out: [] };
-  face(ink, { name: last.name, isNew: tier !== "full" });
-  if (tier !== "face")
-    name(ink, { s: last.name, cls: tier === "full" ? "t" : "f-edit" });
-  if (tier !== "face" && last.isAgent)
-    crab$3(ink);
-  if (tier === "full")
-    side(ink, { s: t().stripTeam.fresh(o.unread), cls: "f-edit", width: TEAM_W.full });
-  const who = last.isAgent ? t().stripTeam.aiWrote(last.name) : t().stripTeam.wrote(last.name);
-  return { body: ink.out.join(""), alt: `${who}: ${last.text}` };
-}
-function drawn(team, o) {
-  const said = team.unread > 0 && team.last !== null ? message(team.last, { tier: o.tier, unread: team.unread }) : presence(team, o);
-  const width = TEAM_W[o.tier];
-  return { source: paneSvg(width, CHIP_H, said.body), width, alt: said.alt };
-}
-const teamArt = (team, now) => ({
-  full: drawn(team, { now, tier: "full" }),
-  bare: drawn(team, { now, tier: "bare" }),
-  face: drawn(team, { now, tier: "face" })
-});
-
-const MATE_LOOK = { shell: "#A8A29A", eyes: "dot", name: "" };
-const MATE_W = 30;
-const FEET = 26;
-const SPEECH = { h: 16, size: 10, pad: 6, gap: 4, max: 240, min: 72, tail: 12, lift: 3 };
-const BOLD$4 = 1.14;
-const EDGE$1 = 4;
-function mateX(g) {
-  const gaps = g.at.slice(1).map((x, i) => (x + (g.at[i] ?? x)) / 2);
-  const spots = g.at.length < 2 ? [g.x0, g.x1] : gaps;
-  return spots.reduce((best, x) => Math.abs(x - g.stand) >= Math.abs(best - g.stand) ? x : best);
-}
-const mark = (x) => CRAB$1.flatMap((row, r) => [...row].flatMap((c, i) => c === "X" ? [`<rect class="f-edit" x="${(x + i * PIXEL.pitch).toFixed(1)}" y="${(4 + r * PIXEL.pitch).toFixed(1)}" width="${PIXEL.cell}" height="${PIXEL.cell}"/>`] : [])).join("");
-const MARK_W = Math.max(...CRAB$1.map((row) => row.length)) * PIXEL.pitch;
-const widthOf = (said, maxW) => {
-  const lead = said.name === "" ? 0 : textWidth(said.name, SPEECH.size) * BOLD$4 + SPEECH.gap;
-  const want = SPEECH.pad * 2 + lead + (said.isAgent ? MARK_W + SPEECH.gap : 0) + textWidth(said.text, SPEECH.size);
-  const w = Math.ceil(Math.min(SPEECH.max, maxW, want));
-  return w < SPEECH.min ? 0 : w;
-};
-function words(said, w) {
-  const y = SPEECH.h / 2 + SPEECH.size * 0.36;
-  const name = said.name === "" ? "" : fitText(said.name, SPEECH.size, w / 3 / BOLD$4);
-  const nameW = name === "" ? 0 : textWidth(name, SPEECH.size) * BOLD$4 + SPEECH.gap;
-  const markAt = SPEECH.pad + nameW;
-  const textAt = markAt + (said.isAgent ? MARK_W + SPEECH.gap : 0);
-  const text = fitText(said.text, SPEECH.size, w - textAt - SPEECH.pad);
-  const who = name === "" ? "" : `<text class="t" x="${SPEECH.pad}" y="${y.toFixed(1)}" font-family="${FONT}" font-size="${SPEECH.size}" font-weight="600">${xml(name)}</text>`;
-  return `${who}${said.isAgent ? mark(markAt) : ""}<text class="s" x="${textAt.toFixed(1)}" y="${y.toFixed(1)}" font-family="${FONT}" font-size="${SPEECH.size}">${xml(text)}</text>`;
-}
-const bubbleAt = (said, o) => {
-  const { h } = SPEECH;
-  const tip = `M${o.tail - 3} ${h - 0.5}L${o.tail} ${h + SPEECH.lift + 1}L${o.tail + 3} ${h - 0.5}`;
-  return `<g transform="translate(${o.x.toFixed(1)},${o.y.toFixed(1)})"><path class="card ln" d="${tip}" stroke-width="1"/><rect class="card ln" x=".5" y=".5" width="${o.w - 1}" height="${h - 1}" rx="6" stroke-width="1"/><rect class="card" x="${o.tail - 2.4}" y="${h - 1.5}" width="4.8" height="1.6"/>${words(said, o.w)}</g>`;
-};
-function ownBubble(text, o) {
-  const said = { name: "", text, isAgent: false };
-  const w = widthOf(said, o.maxW);
-  return w === 0 ? "" : bubbleAt(said, { x: o.from, y: o.top - SPEECH.h - SPEECH.lift, w, tail: SPEECH.tail });
-}
-const ownRoom = (o) => (o.mate === undefined ? o.width - EDGE$1 : o.mate - MATE_W) - o.from;
-function mateBubble(said, m) {
-  const isLeftward = m.x > m.stand;
-  const room = isLeftward ? m.x - m.stand - MATE_W * 2 : m.stand - m.x - MATE_W * 2;
-  const w = widthOf(said, room);
-  if (w === 0)
-    return "";
-  const tail = isLeftward ? w - SPEECH.tail : SPEECH.tail;
-  const x = Math.min(m.width - EDGE$1 - w, Math.max(EDGE$1, m.x - tail));
-  return bubbleAt(said, { x, y: groundY(m.x) + 1 - FEET - SPEECH.h - SPEECH.lift - 1, w, tail: m.x - x });
-}
-function mateSvg(m) {
-  const { talk } = m;
-  const body = crab$4(0, -FEET, { costume: "mate", look: MATE_LOOK, isDim: !talk.isWorking, scale: 1 });
-  const state = talk.isWorking ? t().stripTeam.isWorking(talk.name) : t().stripTeam.away(talk.name);
-  const figure = `<g transform="translate(${(m.x - MATE_W / 2).toFixed(1)},${(groundY(m.x) + 1).toFixed(1)})"><title>${xml(state)}</title><g class="${talk.isWorking ? "br" : ""}">${body}</g></g>`;
-  const said = talk.said === null ? "" : `${talk.said.isAgent ? t().stripTeam.aiWrote(talk.said.name) : t().stripTeam.wrote(talk.said.name)}: ${talk.said.text}`;
-  return { svg: figure + (talk.said === null ? "" : mateBubble(talk.said, m)), alt: [state, said].filter(Boolean).join(" · ") };
-}
-
-const STROLL_S = 24;
-const WALKS = [
-  [12, 32],
-  [58, 78]
-];
-const STEPS$1 = 10;
-const SAMPLES = 8;
-const eased = (f) => f * f * (3 - 2 * f);
-const wayFrames = (way) => Array.from({ length: SAMPLES + 1 }, (_, k) => {
-  const x = way.fromX + (way.toX - way.fromX) * eased(k / SAMPLES);
-  const at = way.t0 + (way.t1 - way.t0) * k / SAMPLES;
-  return `${at.toFixed(1)}%{transform:translate(${(x - way.home).toFixed(1)}px,${(groundY(x) - groundY(way.home)).toFixed(1)}px)}`;
-}).join("");
-const WALK_S = { min: 1.2, max: 3.2, perPx: 1 / 200 };
-const walkInCss = (fromX, home) => {
-  const seconds = Math.min(WALK_S.max, WALK_S.min + Math.abs(home - fromX) * WALK_S.perPx);
-  return `<style>.walkin{animation:walkin ${seconds.toFixed(2)}s linear both}@keyframes walkin{${wayFrames({ fromX, toX: home, home, t0: 0, t1: 100 })}}</style>`;
-};
-const strollCss = (home, distance) => {
-  const [out, back] = WALKS;
-  if (out === undefined || back === undefined)
-    return "";
-  const far = home + distance;
-  return `<style>@keyframes amble{${wayFrames({ fromX: home, toX: far, home, t0: out[0], t1: out[1] })}${wayFrames({ fromX: far, toX: home, home, t0: back[0], t1: back[1] })}}</style>`;
-};
-const legFrames = (isFirstPair) => WALKS.flatMap(([from, to]) => Array.from({ length: STEPS$1 + 1 }, (_, k) => {
-  const isUp = k < STEPS$1 && k % 2 === 0 === isFirstPair;
-  return `${(from + (to - from) * k / STEPS$1).toFixed(1)}%{transform:translateY(${isUp ? -1 : 0}px)}`;
-})).join("");
-const SCENE_CSS = `<style>
-.br{animation:br 2.8s ease-in-out infinite}.sl{animation:br 4.6s ease-in-out infinite}
-@keyframes br{50%{transform:translateY(-1.5px)}}
-.lift{transition:transform .2s cubic-bezier(.2,.8,.2,1)}.who:hover .lift{transform:translateY(-4px)}
-.tip{opacity:0;pointer-events:none;transition:opacity .12s ease-out}.who:hover .tip{opacity:1}
-.st{transform-box:fill-box;transform-origin:center;transition:transform .18s cubic-bezier(.2,.8,.2,1)}.st:hover{transform:scale(1.6)}
-.now{transform-box:fill-box;transform-origin:center;animation:now 2.2s ease-in-out infinite}
-@keyframes now{50%{transform:scale(1.35);opacity:.5}}
-.d1,.d2,.d3{animation:dot 1.6s ease-in-out infinite}.d2{animation-delay:.2s}.d3{animation-delay:.4s}
-@keyframes dot{0%,60%,100%{transform:translateY(0);opacity:.6}30%{transform:translateY(-2.5px);opacity:1}}
-.car{animation:car 1.1s steps(1) infinite}@keyframes car{50%{opacity:0}}
-.ty1{animation:ty1 2.4s steps(1) infinite}.ty2{animation:ty2 2.4s steps(1) infinite}.ty3{animation:ty3 2.4s steps(1) infinite}
-@keyframes ty1{0%,92%{opacity:1}93%,100%{opacity:0}}
-@keyframes ty2{0%,24%{opacity:0}25%,92%{opacity:1}93%,100%{opacity:0}}
-@keyframes ty3{0%,49%{opacity:0}50%,92%{opacity:1}93%,100%{opacity:0}}
-.chk{stroke-dasharray:14;animation:chk .7s cubic-bezier(.2,.8,.2,1) both}@keyframes chk{from{stroke-dashoffset:14}}
-.zz{animation:zz 3.4s ease-in infinite}.zz2{animation-delay:-1.7s}
-@keyframes zz{0%{transform:translate(0,2px);opacity:0}25%{opacity:.9}100%{transform:translate(5px,-8px);opacity:0}}
-.amble{animation:amble ${STROLL_S}s linear infinite}
-.sway{transform-box:fill-box;transform-origin:50% 100%;animation:sway 4s ease-in-out infinite}
-@keyframes sway{0%,100%{transform:skewX(-5deg)}50%{transform:skewX(6deg)}}
-.drift{animation:drift 46s ease-in-out infinite alternate}.drift2{animation-duration:64s;animation-delay:-20s}
-@keyframes drift{to{transform:translateX(18px)}}
-.shoot{animation:shoot 13s ease-in infinite}
-@keyframes shoot{0%,90%{opacity:0;transform:translate(0,0)}92%{opacity:.9}100%{opacity:0;transform:translate(-70px,26px)}}
-.halo{transform-box:fill-box;transform-origin:center;animation:halo 6s ease-in-out infinite}
-@keyframes halo{50%{transform:scale(1.12);opacity:.75}}
-.tw0,.tw1,.tw2{animation:tw 4.2s ease-in-out infinite}.tw1{animation-delay:-1.4s}.tw2{animation-delay:-2.8s;animation-duration:5.6s}
-@keyframes tw{0%,100%{opacity:.9}50%{opacity:.25}}
-.fly{animation:fly 9s ease-in-out infinite}.fly1{animation-delay:-3s;animation-duration:11s}.fly2{animation-delay:-6s;animation-duration:13s}
-@keyframes fly{0%,100%{transform:translate(0,0);opacity:0}20%{opacity:.9}50%{transform:translate(14px,-9px);opacity:.3}75%{transform:translate(26px,-3px);opacity:.9}}
-.drop{animation:drop .7s linear infinite}.flake{animation:flake 4.5s linear infinite}
-@keyframes drop{from{transform:translate(4px,-14px);opacity:0}20%,80%{opacity:.8}to{transform:translate(-4px,14px);opacity:0}}
-@keyframes flake{from{transform:translate(-3px,-12px);opacity:0}20%,80%{opacity:.9}to{transform:translate(4px,12px);opacity:0}}
-.bolt{animation:bolt 11s steps(1) infinite}@keyframes bolt{0%,100%{opacity:0}90%{opacity:.16}91%{opacity:0}93%{opacity:.1}94%{opacity:0}}
-.wave{transform-box:fill-box;transform-origin:0 50%;animation:wave 2.4s ease-in-out infinite}
-@keyframes wave{50%{transform:skewY(-9deg) scaleX(.88)}}
-.amble .la{animation:la ${STROLL_S}s steps(1) infinite}.amble .lb{animation:lb ${STROLL_S}s steps(1) infinite}
-@keyframes la{0%{transform:translateY(0)}${legFrames(true)}}
-@keyframes lb{0%{transform:translateY(0)}${legFrames(false)}}
-</style>`;
-
-const PAD$1 = 14;
-const EDGE = 36;
-const PATH_LIFT = 8;
-const GRID$1 = { w: 30, feet: 26 };
-const LEAD_SCALE = 1.3;
-const LEAD_W = GRID$1.w * LEAD_SCALE;
-const AMBLE_MAX = 240;
-const STONES_MAX = 24;
-const PIPS = { shown: 4, size: 3, step: 4.5, y: 6.5 };
-const SCHEME = "<style>:root{color-scheme:light dark}</style>";
-const isDone = (step) => step.status === "completed";
-const standIndexOf = (steps) => {
-  const current = steps.findIndex((step) => step.status === "in_progress");
-  if (current >= 0)
-    return current;
-  const next = steps.findIndex((step) => !isDone(step));
-  return next >= 0 ? next : steps.length - 1;
-};
-function layoutOf$1(spec) {
-  const x0 = PAD$1 + EDGE;
-  const x1 = Math.max(x0, spec.width - PAD$1 - EDGE);
-  const last = spec.steps.length - 1;
-  const at = spec.steps.map((_, i) => last <= 0 ? (x0 + x1) / 2 : x0 + (x1 - x0) * i / last);
-  const standIndex = standIndexOf(spec.steps);
-  return { x0, x1, at, stand: Math.round(at[standIndex] ?? x0), standIndex };
-}
-const titled = (title, body) => `<title>${xml(title)}</title>${body}`;
-const markOf = (step, isCurrent) => {
-  if (isDone(step))
-    return '<circle class="f-ok" r="3.5"/>';
-  if (isCurrent)
-    return '<circle class="i-run now" r="5" fill="none" stroke-width="1.5"/><circle class="f-run" r="2.5"/>';
-  return '<circle class="card i-m" r="3" stroke-width="1.2"/>';
-};
-const stone = (step, i, lay) => {
-  const x = lay.at[i] ?? lay.x0;
-  const crew = (step.crew ?? []).slice(0, PIPS.shown);
-  const pips = crew.map((a, k) => `<rect x="${((k - (crew.length - 1) / 2) * PIPS.step - PIPS.size / 2).toFixed(1)}" y="${PIPS.y}" width="${PIPS.size}" height="${PIPS.size}" rx=".6" fill="${a.shell}"/>`).join("");
-  const names = (step.crew ?? []).map((a) => a.name).join(", ");
-  const said = names === "" ? t().stripStep(i + 1, step.subject) : `${t().stripStep(i + 1, step.subject)} · ${names}`;
-  const body = `<circle r="9" fill="transparent"/>${markOf(step, i === lay.standIndex)}${pips}`;
-  return `<g transform="translate(${x.toFixed(1)},${(groundY(x) + PATH_LIFT).toFixed(1)})"><g class="st">${titled(said, body)}</g></g>`;
-};
-const goal = (x, isReached) => `<g transform="translate(${x.toFixed(1)},${groundY(x).toFixed(1)})" shape-rendering="crispEdges"><rect class="m" x="0" y="-17" width="1.5" height="17"/><g class="wave"><rect class="${isReached ? "f-ok" : "m"}" x="1.5" y="-17" width="8" height="5.5"/></g></g>`;
-function trackSvg(spec, lay) {
-  if (spec.steps.length === 0)
-    return "";
-  const line = (cls, to, more = "") => `<path class="${cls}" d="${groundLine(lay.x0, to, PATH_LIFT)}" fill="none" stroke-width="2" stroke-linecap="round"${more}/>`;
-  const isReached = spec.steps.every(isDone);
-  const stones = spec.steps.length > STONES_MAX ? "" : spec.steps.map((step, i) => stone(step, i, lay)).join("");
-  return line("i-m", lay.x1, ' opacity=".4"') + (isReached || lay.stand > lay.x0 ? line("i-ok", isReached ? lay.x1 : lay.stand) : "") + stones + goal(lay.x1 + EDGE + 2, isReached);
-}
-const THOUGHT = {
-  other: [7, 12, 17].map((cx, i) => `<circle class="s d${i + 1}" cx="${cx}" cy="7.5" r="1.6"/>`).join(""),
-  read: `<rect class="i-read" x="7" y="2.5" width="10" height="10" rx="1.5" fill="none" stroke-width="1.2"/>${[5, 7.5, 10].map((y, i) => `<rect class="f-read ty${i + 1}" x="9.5" y="${y}" width="5" height="1"/>`).join("")}`,
-  edit: [5.5, 10.25, 15].map((x, i) => `<rect class="f-edit ty${i + 1}" x="${x}" y="5.5" width="3.5" height="4" rx=".8"/>`).join(""),
-  run: '<polyline class="i-run" points="6.5,4.5 10,7.5 6.5,10.5" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect class="f-run car" x="12.5" y="9" width="5.5" height="1.6"/>',
-  agent: [6, 11, 16].map((x, i) => `<rect class="f-plan d${i + 1}" x="${x}" y="6" width="3" height="3"/>`).join("")
-};
-const HAPPY = '<path class="i-ok chk" d="M7.5 7.8l3 3 6-6.2" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
-const WORRIED = '<rect class="f-warn live" x="11" y="3" width="2" height="6" rx="1"/><rect class="f-warn live" x="11" y="10.4" width="2" height="2" rx="1"/>';
-const BUBBLE = { x: -19, y: -45, w: 24, h: 15 };
-const bubble = (inner) => `<g transform="translate(${BUBBLE.x},${BUBBLE.y})"><rect class="card ln" x=".5" y=".5" width="${BUBBLE.w - 1}" height="${BUBBLE.h - 1}" rx="7" stroke-width="1"/><circle class="card ln" cx="21" cy="17.5" r="1.8" stroke-width="1"/><circle class="card ln" cx="24.5" cy="21" r="1.1" stroke-width="1"/>${inner}</g>`;
-const SNOOZE = [
-  { x: 34, y: -31, size: 9, cls: "zz" },
-  { x: 39, y: -37, size: 7, cls: "zz zz2" }
-].map((z) => `<text class="m ${z.cls}" x="${z.x}" y="${z.y}" font-size="${z.size}" font-weight="700" font-family="sans-serif">z</text>`).join("");
-const RESTING = { sleeping: SNOOZE, working: bubble(THOUGHT.other), happy: bubble(HAPPY), worried: bubble(WORRIED) };
-const IS_BUSY = { read: false, run: true, edit: true, agent: false, other: false };
-function leadOf(spec, isWalkingIn) {
-  const main = spec.crew.find((a) => a.isMain === true);
-  if (main === undefined) {
-    const isAwake = spec.mood === "happy" || spec.mood === "worried";
-    const body = crab$4(0, -GRID$1.feet * LEAD_SCALE, { costume: "other", look: HOME_LOOK, mood: spec.mood, isWalking: isWalkingIn, scale: LEAD_SCALE });
-    return { body, extra: RESTING[spec.mood], title: `${t().mainName} · ${t().stripResting[spec.mood]}`, breath: spec.mood === "sleeping" ? "sl" : "br", canAmble: isAwake && spec.steps.length === 0 };
-  }
-  const kind = kindOf(main.lastTool ?? "");
-  const body = crab$4(0, -GRID$1.feet * LEAD_SCALE, { costume: costumeOf(main), look: lookOf(main), isWalking: IS_BUSY[kind] || isWalkingIn, scale: LEAD_SCALE });
-  return { body, extra: bubble(THOUGHT[kind]), title: `${t().mainName} · ${main.lastPlain || t().stripDoing[kind]}`, breath: IS_BUSY[kind] ? "" : "br", canAmble: false };
-}
-const TIP = { h: 18, size: 10.5, pad: 7, max: 40, gap: 6 };
-const tip = (text, at) => {
-  const said = clip$2(text, TIP.max);
-  const w = Math.ceil(textWidth(said, TIP.size)) + TIP.pad * 2;
-  return `<g class="tip" transform="translate(${at.isLeft ? at.x - w : at.x},${at.y})"><rect class="card ln" x=".5" y=".5" width="${w - 1}" height="${TIP.h - 1}" rx="5" stroke-width="1"/><text class="t" x="${TIP.pad}" y="12.5" font-family="${FONT}" font-size="${TIP.size}">${xml(said)}</text></g>`;
-};
-const standing = (x, w, body) => `<g transform="translate(${(x - w / 2).toFixed(1)},${(groundY(x) + 1).toFixed(1)})">${body}</g>`;
-const OWN_FROM = 22;
-const strollOf = (spec, lay, mate) => {
-  const isTalking = spec.talk !== undefined && (spec.talk.said !== null || spec.talk.mine !== null);
-  if (isTalking)
-    return 0;
-  const reach = mate === undefined ? lay.x1 - lay.x0 : mate - MATE_W - LEAD_W - lay.stand;
-  return Math.min(AMBLE_MAX, reach);
-};
-function leadSvg(spec, lay, mate) {
-  const isWalkingIn = spec.from !== undefined && Math.round(spec.from) !== lay.stand;
-  const lead = leadOf(spec, isWalkingIn);
-  const isLeft = lay.stand > spec.width * 0.6;
-  const said = tip(lead.title, { x: isLeft ? BUBBLE.x - TIP.gap : LEAD_W + TIP.gap, y: -GRID$1.feet * LEAD_SCALE + 4, isLeft });
-  const mine = spec.talk?.mine ?? null;
-  const room = ownRoom({ from: lay.stand - LEAD_W / 2 + OWN_FROM, mate, width: spec.width });
-  const own = mine === null ? "" : ownBubble(mine, { from: OWN_FROM, top: -GRID$1.feet * LEAD_SCALE, maxW: room });
-  const who = `<g class="who"><g class="lift"><g class="${lead.breath}">${lead.body}</g>${lead.extra}${own}</g>${said}</g>`;
-  const distance = strollOf(spec, lay, mate);
-  const stroll = lead.canAmble && distance > 0 ? strollCss(lay.stand, distance) : "";
-  const amble = stroll === "" ? who : `${stroll}<g class="amble">${who}</g>`;
-  const walk = isWalkingIn && spec.from !== undefined ? `${walkInCss(spec.from, lay.stand)}<g class="walkin">${amble}</g>` : amble;
-  return standing(lay.stand, LEAD_W, walk);
-}
-function sceneSvg(spec) {
-  const lay = layoutOf$1(spec);
-  const land = landOf(spec.width, spec.sky);
-  const done = spec.steps.filter(isDone).length;
-  const plan = spec.steps.length === 0 ? "" : `${t().stripPlan} ${done}/${spec.steps.length}`;
-  const names = spec.crew.map((a) => lookOf(a).name).join(", ");
-  const alt = [plan, names === "" ? `${t().mainName} · ${t().stripResting[spec.mood]}` : names].filter(Boolean).join(" · ");
-  const x = spec.talk === undefined ? undefined : mateX(lay);
-  const mate = spec.talk === undefined || x === undefined ? undefined : mateSvg({ talk: spec.talk, x, stand: lay.stand, width: spec.width });
-  const body = land.open + land.back + trackSvg(spec, lay) + (mate?.svg ?? "") + leadSvg(spec, lay, x) + land.front + land.close;
-  return { source: paneSvg(spec.width, SCENE_H, SCHEME + SCENE_CSS + body), alt: [alt, mate?.alt ?? ""].filter(Boolean).join(" · ") };
-}
+const isIdleMood = (mood) => mood !== "working";
+const turnsFrom = (value) => typeof value === "number" && Number.isInteger(value) && value >= 0 ? value : 0;
 
 const NO_TALLY = { tokens: 0, busyMs: 0, turns: 0, lastCost: 0, costBefore: 0 };
-const SECOND$2 = 1000;
-const MINUTE$1 = 60;
-const HOUR = 60 * MINUTE$1;
+const SECOND$1 = 1000;
+const MINUTE = 60;
+const HOUR$1 = 60 * MINUTE;
 const spanText = (ms) => {
-  const s = Math.round(ms / SECOND$2);
+  const s = Math.round(ms / SECOND$1);
   const words = t();
-  if (s >= HOUR)
-    return `${words.hours(Math.floor(s / HOUR))} ${words.minutes(Math.floor(s % HOUR / MINUTE$1))}`;
-  if (s >= MINUTE$1)
-    return `${words.minutes(Math.floor(s / MINUTE$1))} ${words.seconds(s % MINUTE$1)}`;
+  if (s >= HOUR$1)
+    return `${words.hours(Math.floor(s / HOUR$1))} ${words.minutes(Math.floor(s % HOUR$1 / MINUTE))}`;
+  if (s >= MINUTE)
+    return `${words.minutes(Math.floor(s / MINUTE))} ${words.seconds(s % MINUTE)}`;
   return words.seconds(s);
 };
 
@@ -3475,231 +3903,6 @@ function placeOfZone(zoneTab, zone) {
   return { lat: degrees(latSign, latDeg, latMin, latSec), lon: degrees(lonSign, lonDeg, lonMin, lonSec) };
 }
 
-const PX_PER_COL$2 = 8.8;
-const DEFAULT_COLS$2 = 100;
-const FULL = 100;
-const PLAN_PANE = "plan";
-const USAGE_PANE = "usage";
-const TEAM_PANE = "transceiver";
-const HUB_CHIP = "modz";
-const COMMAND = { [PLAN_PANE]: { command: "steps" }, [USAGE_PANE]: { command: "hud", args: "full" }, [TEAM_PANE]: { command: "transceiver" } };
-const TEAM_RANK = 5;
-const stepsFrom = (value) => Array.isArray(value) ? value.flatMap((one) => {
-  const step = one;
-  return typeof step?.subject === "string" && typeof step.status === "string" ? [{ subject: step.subject, status: step.status }] : [];
-}) : [];
-const withPace = (limits, pace) => {
-  const told = pace;
-  if (typeof told?.window !== "string" || told.fullAt !== null && typeof told.fullAt !== "number")
-    return limits;
-  return limits.map((run) => run.kind === told.window && run.percent < FULL ? { ...run, endsAt: told.fullAt } : run);
-};
-async function factsOf(io) {
-  const usage = await io.usage().catch(() => {
-    return;
-  });
-  const now = await io.now();
-  return {
-    cost: usage?.cost?.usd ?? 0,
-    tally: { ...NO_TALLY, ...await io.tally() },
-    crew: (await io.agents()).filter((a) => a.status === "running"),
-    mood: await io.mood(),
-    steps: stepsFrom(await io.plan().catch(() => {
-      return;
-    })),
-    limits: withPace((usage?.rateLimits ?? []).flatMap((limit) => runwayOf(limit, now) ?? []), await io.pace().catch(() => {
-      return;
-    })),
-    now,
-    isHubOn: await io.isHubOn().catch(() => false),
-    team: teamFrom(await io.team().catch(() => {
-      return;
-    }))
-  };
-}
-function planSlot(facts, presses) {
-  if (facts.steps.length === 0)
-    return [];
-  const done = facts.steps.filter((step) => step.status === "completed").length;
-  const current = facts.steps.find((step) => step.status === "in_progress") ?? facts.steps.find((step) => step.status !== "completed");
-  const base = { id: "plan", label: t().stripPlan, value: `${done}/${facts.steps.length}`, widest: `${facts.steps.length}/${facts.steps.length}` };
-  const chip = current === undefined ? { ...base, note: t().stripPlanDone, tone: "ok" } : { ...base, note: current.subject };
-  return [{ chip, rank: 0, isNoteKept: true, press: presses.open(PLAN_PANE) }];
-}
-function limitSlot(run, facts, presses) {
-  const isWeek = run.kind === SEVEN_DAY;
-  const base = { id: run.kind, label: isWeek ? t().stripWeek : t().stripFive, value: t().pct(Math.round(run.percent)), widest: widest().percent, meter: run.percent };
-  const rank = isWeek ? 2 : 5;
-  const press = presses.open(USAGE_PANE);
-  if (run.percent >= FULL)
-    return { chip: { ...base, note: t().stripFull, tone: "danger" }, rank, isNoteKept: true, press };
-  if (run.endsAt === null)
-    return { chip: base, rank, press };
-  return { chip: { ...base, note: t().stripRunsOut(whenText(run.endsAt, facts.now)), tone: "warn" }, rank, isNoteKept: true, press };
-}
-const widest = () => ({ cost: fmtCost(8888.8), tokens: fmtTokens(888800000), time: spanText(3599000), percent: t().pct(100) });
-function slotsOf(facts, presses) {
-  const helpers = facts.crew.filter((a) => a.isMain !== true).length;
-  const { tally: counted } = facts;
-  const usage = presses.open(USAGE_PANE);
-  const windows = [SEVEN_DAY, FIVE_HOUR$1].flatMap((kind) => facts.limits.find((run) => run.kind === kind) ?? []);
-  const room = widest();
-  return [
-    ...planSlot(facts, presses),
-    { chip: { id: "cost", label: t().stripCost, value: fmtCost(facts.cost), widest: room.cost }, rank: 1, press: usage },
-    { chip: { id: "tokens", label: t().stripTokens, value: fmtTokens(counted.tokens), widest: room.tokens }, rank: 3, press: usage },
-    { chip: { id: "time", label: t().stripTime, value: spanText(counted.busyMs), widest: room.time, ...helpers > 0 ? { note: t().crew(helpers) } : {} }, rank: 4, press: presses.onAgents },
-    ...windows.map((run) => limitSlot(run, facts, presses)),
-    ...facts.team === null ? [] : [{ chip: { id: "team", label: "", value: "" }, rank: TEAM_RANK, press: presses.open(TEAM_PANE), art: teamArt(facts.team, facts.now) }],
-    ...presses.onHub === null ? [] : [{ chip: { id: HUB_CHIP, label: "", value: "modz", isWordmark: true }, rank: 0, press: presses.onHub }]
-  ];
-}
-const worked = new Map;
-function withCrew(steps, crew) {
-  const current = steps.find((step) => step.status === "in_progress");
-  for (const subject of worked.keys())
-    if (!steps.some((step) => step.subject === subject))
-      worked.delete(subject);
-  if (current !== undefined) {
-    const seen = worked.get(current.subject) ?? new Map;
-    for (const a of crew)
-      if (a.isMain !== true)
-        seen.set(a.id, { name: lookOf(a).name, shell: lookOf(a).shell });
-    worked.set(current.subject, seen);
-  }
-  return steps.map((step) => ({ ...step, crew: [...worked.get(step.subject)?.values() ?? []] }));
-}
-const WALK_MS = 3600;
-const stood = { x: Number.NaN, from: Number.NaN, at: 0 };
-function walkFrom(x, now) {
-  if (!Number.isNaN(stood.x) && x !== stood.x) {
-    stood.from = stood.x;
-    stood.at = now;
-  }
-  stood.x = x;
-  return now - stood.at < WALK_MS ? stood.from : undefined;
-}
-function pressesOf(io, facts) {
-  const failed = (cause) => io.log(`a strip chip could not open its pane: ${String(cause)}`);
-  const viaHub = (pane) => async () => io.home(pane === undefined ? { at: await io.now() } : { at: await io.now(), pane }).catch(failed);
-  const viaCommand = (pane) => () => {
-    const command = COMMAND[pane];
-    return command === undefined ? undefined : io.run(command).catch(failed);
-  };
-  return { open: facts.isHubOn ? viaHub : viaCommand, onAgents: io.onAgents, onHub: facts.isHubOn ? viaHub() : null };
-}
-function stripText(facts) {
-  const done = facts.steps.filter((step) => step.status === "completed").length;
-  const week = facts.limits.find((run) => run.kind === SEVEN_DAY);
-  return [
-    facts.steps.length === 0 ? "" : `${t().stripPlan} ${done}/${facts.steps.length}`,
-    `${t().stripCost} ${fmtCost(facts.cost)}`,
-    `${t().stripTokens} ${fmtTokens(facts.tally.tokens)}`,
-    `${t().stripTime} ${spanText(facts.tally.busyMs)}`,
-    week === undefined ? "" : `${t().stripWeek} ${t().pct(Math.round(week.percent))}`
-  ].filter(Boolean).join(" · ");
-}
-const BLANK$1 = "ㅤ";
-function chipPress(ui, slot, maxW) {
-  const { Box, Button, Svg } = ui;
-  const drawing = drawingOf(slot, maxW);
-  const { id } = slot.chip;
-  return h(Box, {
-    key: `savvy-chip-${id}`,
-    flexShrink: 0,
-    alignSelf: "flex-start"
-  }, h(Svg, {
-    key: `savvy-chip-pic-${id}`,
-    source: drawing.source,
-    alt: drawing.alt,
-    width: drawing.width,
-    height: CHIP_H
-  }), h(Box, {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center"
-  }, h(Button, {
-    key: `savvy-chip-press-${id}`,
-    label: BLANK$1.repeat(chipCells(drawing.width)),
-    plain: true,
-    onPress: slot.press
-  })));
-}
-function springAt(row, hasHub) {
-  const team = row.findIndex(({ slot }) => slot.art !== undefined);
-  if (team > 0)
-    return team;
-  return hasHub ? row.length : row.length - 1;
-}
-async function sayShown(io, roomId) {
-  const said = await io.teamShown.read().catch(() => {
-    return;
-  });
-  if ((said?.roomId ?? null) === roomId && said !== undefined)
-    return;
-  io.teamShown.write(roomId === null ? null : { roomId });
-}
-async function stripOf(io, ui, site) {
-  const seen = await factsOf(io);
-  const facts = { ...seen, steps: withCrew(seen.steps, seen.crew) };
-  if (!site.isDesktop) {
-    await sayShown(io, null);
-    const { Text } = ui;
-    return h(Text, {
-      key: "savvy-strip",
-      dimColor: true
-    }, stripText(facts));
-  }
-  const { Box, Svg } = ui;
-  const width = Math.floor((site.cols || DEFAULT_COLS$2) * PX_PER_COL$2);
-  const from = facts.steps.length === 0 ? undefined : walkFrom(layoutOf$1({ width, steps: facts.steps }).stand, facts.now);
-  const sky = { ...skyOf(facts.now, await io.place().catch(() => {
-    return;
-  })), weather: await io.weather().catch(() => {
-    return;
-  }) };
-  const talk = facts.team === null ? {} : { talk: talkOf(facts.team, facts.now) };
-  const scene = sceneSvg({ width, crew: facts.crew.filter((a) => a.isMain === true), mood: facts.mood, steps: facts.steps, sky, ...from === undefined ? {} : { from }, ...talk });
-  const fitted = fitRow(slotsOf(facts, pressesOf(io, facts)), width);
-  const hub = fitted.find(({ slot }) => slot.chip.id === HUB_CHIP);
-  const row = fitted.filter((one) => one !== hub);
-  await sayShown(io, facts.team !== null && row.some(({ slot }) => slot.art !== undefined) ? facts.team.roomId : null);
-  const at = springAt(row, hub !== undefined);
-  const chips = row.flatMap(({ slot, maxW }, i) => [...i > 0 && i === at ? [h(Box, {
-    key: "savvy-chip-spring",
-    flexGrow: 1
-  })] : [], chipPress(ui, slot, maxW)]);
-  return h(Box, {
-    key: "savvy-strip",
-    flexDirection: "column"
-  }, h(Svg, {
-    key: "savvy-scene",
-    source: scene.source,
-    alt: scene.alt,
-    width,
-    height: SCENE_H,
-    isInteractive: true
-  }), h(Box, {
-    key: "savvy-chips",
-    flexDirection: "row"
-  }, h(Box, {
-    key: "savvy-chips-fit",
-    flexDirection: "row",
-    flexGrow: 1,
-    flexShrink: 1,
-    minWidth: 0,
-    overflow: "hidden"
-  }, chips, at === row.length ? h(Box, {
-    key: "savvy-chip-spring",
-    flexGrow: 1
-  }) : null), hub === undefined ? null : chipPress(ui, hub.slot, hub.maxW)));
-}
-
 const WEATHER_EVERY_MS = 30 * 60000;
 const weatherUrl = (place) => `https://api.open-meteo.com/v1/forecast?latitude=${place.lat.toFixed(1)}&longitude=${place.lon.toFixed(1)}&current=weather_code`;
 const KINDS = [
@@ -3726,19 +3929,2052 @@ function weatherOfText(text) {
   return KINDS.findLast(([from]) => code >= from)?.[1];
 }
 
-const agents$5 = atom({ plugin: "savvy-progress", key: "agents" }, []);
-const flow$4 = atom({ plugin: "savvy-progress", key: "flow" }, null);
-const job$4 = atom({ plugin: "savvy-progress", key: "job" }, null);
-const tasks$4 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
-const now$3 = atom({ plugin: "savvy-progress", key: "now" }, 0);
-const crab$2 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
+const agents$8 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const crab$6 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
 const tally$1 = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
-const HOME$1 = { plugin: "savvy-progress", key: "home" };
+const HOME = { plugin: "savvy-progress", key: "home" };
 const TEAM_SHOWN = { plugin: "savvy-progress", key: "teamShown" };
-const PX_PER_COL$1 = 8;
-const BUTTONS_PX = 128;
+const ZONE_TAB = "/usr/share/zoneinfo/zone.tab";
+let placeFound;
+const placeOf = async ($) => placeFromText(await $.env.get("MODZ_PLACE")) ?? placeOfZone(await $.fs.read(ZONE_TAB), Intl.DateTimeFormat().resolvedOptions().timeZone);
+let weatherSeen = { at: 0, kind: undefined };
+async function askWeather($) {
+  if (await $.env.get("MODZ_WEATHER") !== "on")
+    return;
+  const place = await (placeFound ??= placeOf($));
+  if (place === undefined)
+    return;
+  const kind = weatherOfText((await $.http.fetch(weatherUrl(place))).text);
+  if (kind === weatherSeen.kind)
+    return;
+  weatherSeen = { ...weatherSeen, kind };
+  await $.ui.invalidate("ui.render");
+}
+const weatherOf = ($, now) => {
+  if (now - weatherSeen.at >= WEATHER_EVERY_MS) {
+    weatherSeen = { ...weatherSeen, at: now };
+    askWeather($).catch((cause) => $.ui.log(`savvy-progress: the weather could not be read: ${String(cause)}`, { to: "debug" }));
+  }
+  return weatherSeen.kind;
+};
+const stripIo = ($) => ({
+  usage: () => $.session.usage(),
+  now: () => $.clock.now(),
+  place: () => placeFound ??= placeOf($),
+  weather: async () => weatherOf($, await $.clock.now()),
+  plan: async () => (await $.state.get({ plugin: "plan-steps", key: "tasks" })).value,
+  isHubOn: async () => (await $.state.get({ plugin: "modz", key: "isOn" })).value === true,
+  pace: async () => (await $.state.get({ plugin: "hud-pro", key: "pace" })).value,
+  team: async () => (await $.state.get({ plugin: "transceiver", key: "team" })).value,
+  tally: () => read($, tally$1),
+  agents: () => read($, agents$8),
+  mood: async () => (await read($, crab$6)).mood,
+  home: (value) => $.state.set(HOME, value),
+  teamShown: {
+    read: async () => (await $.state.get(TEAM_SHOWN)).value,
+    write: (value) => {
+      const failed = (cause) => $.ui.log(`savvy-progress: the teammate chip could not say its room: ${String(cause)}`, { to: "debug" });
+      $.clock.after(0, () => void $.state.set(TEAM_SHOWN, value).catch(failed));
+    }
+  },
+  run: (command) => $.command.run(command),
+  log: (text) => $.ui.log(`savvy-progress: ${text}`, { to: "debug" }),
+  onAgents: () => showPane($)
+});
+
+const SCENE_H = 120;
+const BASE = 92;
+const STEP$1 = 8;
+const RADIUS$1 = 12;
+const FADE_END = 8;
+const groundY = (x) => BASE + 4 * Math.sin(x / 61 + 1.3) + 2.2 * Math.sin(x / 23 + 0.4);
+const hillY = (x) => BASE - 12 + 6 * Math.sin(x / 97 + 0.2) + 3 * Math.sin(x / 41 + 2);
+const farY$1 = (x) => BASE - 24 + 9 * Math.sin(x / 151 + 2.4) + 3 * Math.sin(x / 67 + 0.9);
+const curve = (y, from, to, lift = 0) => {
+  const xs = Array.from({ length: Math.max(1, Math.ceil((to - from) / STEP$1)) + 1 }, (_, i) => Math.min(to, from + i * STEP$1));
+  return xs.map((x, i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${(y(x) + lift).toFixed(1)}`).join("");
+};
+const groundLine = (from, to, lift) => curve(groundY, from, to, lift);
+const SKY = {
+  dawn: { light: ["#C9D4F2", "#FFD9C2", 0.95], dark: ["#3A4470", "#C9826A", 0.42] },
+  day: { light: ["#BBDCFA", "#EAF6FF", 0.95], dark: ["#3F78B8", "#7FB2DC", 0.44] },
+  dusk: { light: ["#B9B4E6", "#FFC9A6", 0.95], dark: ["#2E2A5C", "#D9774F", 0.46] },
+  night: { light: ["#1E2A52", "#3B4A7A", 0.5], dark: ["#02040A", "#141C36", 0.78] }
+};
+const landCss = (phase) => {
+  const { light, dark } = SKY[phase];
+  return `<style>
+.s0{stop-color:${light[0]}}.s1{stop-color:${light[1]}}.sky{opacity:${light[2]}}.hill{fill:#000;opacity:.06}.hill2{fill:#000;opacity:.1}
+.pine{fill:#000;opacity:.28}.sg{stop-color:rgba(0,0,0,.06)}.turf{stroke:rgba(0,0,0,.14)}.speck{fill:#000;opacity:.14}.bird{stroke:#000;opacity:.52}
+.tuft{fill:#5E9B5A}.rock{fill:#000;opacity:.3}.stem{fill:#000;opacity:.14}.cloud{fill:#fff;opacity:.95}.star{fill:#fff}
+.veil{fill:#000;opacity:.12}.drop{stroke:#4F6F96}.flake{fill:#7C8FA6}.fg{stop-color:#B8C0CA}.fog{opacity:.6}
+@media (prefers-color-scheme: dark){.s0{stop-color:${dark[0]}}.s1{stop-color:${dark[1]}}.sky{opacity:${dark[2]}}.hill{fill:#fff;opacity:.04}.hill2{fill:#000;opacity:.3}
+.pine{fill:#000;opacity:.5}.sg{stop-color:rgba(255,255,255,.05)}.turf{stroke:rgba(255,255,255,.14)}.speck{fill:#fff;opacity:.06}.bird{stroke:#fff;opacity:.52}
+.tuft{fill:#5FA86A}.rock{fill:#fff;opacity:.22}.stem{fill:#fff;opacity:.52}.cloud{opacity:.12}
+.veil{fill:#000;opacity:.3}.drop{stroke:#A9C2E0}.flake{fill:#fff}.fg{stop-color:#AEB6C0}.fog{opacity:.3}}
+</style>`;
+};
+const rnd = (i, salt) => {
+  const v = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
+  return v - Math.floor(v);
+};
+const px = (cls, box) => `<rect class="${cls}" x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}"/>`;
+const THINGS = [
+  { isFront: true, draw: () => px("tuft", [-3, -4, 1.5, 4]) + px("tuft", [0, -6, 1.5, 6]) + px("tuft", [3, -3, 1.5, 3]) },
+  { draw: () => px("rock", [-4, -3, 8, 3]) + px("rock", [-2, -5, 4, 2]) },
+  { draw: (i) => px("tuft", [0, -7, 1.2, 7]) + px(i % 2 === 0 ? "f-plan" : "f-warn", [-1.4, -10, 4, 3.4]) },
+  { draw: () => px("stem", [-1, -4, 2, 4]) + px("f-danger", [-3.5, -7, 7, 3]) + px("f-danger", [-2, -8.5, 4, 1.5]) },
+  { isFront: true, draw: () => px("tuft", [-2, -3, 1.5, 3]) + px("tuft", [1, -5, 1.5, 5]) },
+  { draw: () => px("tuft", [-6, -5, 12, 5]) + px("tuft", [-4, -8, 8, 3]) }
+];
+const SPACING = 54;
+const JITTER = 30;
+function decorOf(width) {
+  const layers = { back: "", front: "" };
+  for (let i = 0;40 + i * SPACING < width - 24; i += 1) {
+    const x = 40 + i * SPACING + rnd(i, 1) * JITTER;
+    const thing = THINGS[(i * 5 + Math.floor(rnd(i, 2) * 2)) % THINGS.length];
+    if (thing === undefined)
+      continue;
+    const inner = thing.draw(i);
+    const sway = thing.isFront === true ? `<g class="sw${i % 2 === 0 ? "" : " sw2"}">${inner}</g>` : inner;
+    layers[thing.isFront === true ? "front" : "back"] += `<g transform="translate(${x.toFixed(1)},${(groundY(x) + 0.5).toFixed(1)})" shape-rendering="crispEdges">${sway}</g>`;
+  }
+  return layers;
+}
+const STARS$1 = 16;
+const stars$1 = (width) => Array.from({ length: STARS$1 }, (_, i) => {
+  const size = rnd(i, 6) > 0.7 ? 1.8 : 1.2;
+  return `<rect class="star tw${i % 3 === 0 ? "" : i % 3 === 1 ? " tw2" : " tw3"}" x="${(16 + rnd(i, 4) * (width - 32)).toFixed(1)}" y="${(5 + rnd(i, 5) * 30).toFixed(1)}" width="${size}" height="${size}"/>`;
+}).join("");
+const cloud$1 = (x, y, i) => `<g class="dr${i % 2 === 1 ? " dr2" : ""}"><g transform="translate(${x},${y})" shape-rendering="crispEdges">${px("cloud", [0, 4, 26, 5])}${px("cloud", [5, 0, 12, 5])}${px("cloud", [15, 2, 7, 3])}</g></g>`;
+const SUN$1 = "#F5C542";
+const LOW_SUN = "#F08A4B";
+const MOON = "#E8E6DA";
+const glow = (x, y, r, color) => `<circle class="gl" cx="${x.toFixed(1)}" cy="${y}" r="${r}" fill="url(#glow)" color="${color}"/>`;
+const sun = (x, y, r, color) => `${glow(x, y, r * 3.2, color)}<circle cx="${x.toFixed(1)}" cy="${y}" r="${r}" fill="${color}" opacity=".92"/>`;
+const bird = (x, y) => `<g class="fl"><path class="bird" d="M${x} ${y}l3.5 2.2 3.5-2.2" fill="none" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+const ARC$1 = { side: 56, low: BASE - 25, high: 16 };
+const arcAt = (at, width) => ({
+  x: ARC$1.side + at * (width - 2 * ARC$1.side),
+  y: Math.round(ARC$1.low - (ARC$1.low - ARC$1.high) * Math.sin(Math.PI * at))
+});
+const CLOUDS$1 = {
+  day: [[0.3, 8], [0.62, 15]],
+  low: [[0.45, 10], [0.8, 20]],
+  dull: [[0.06, 7], [0.22, 14], [0.38, 5], [0.54, 13], [0.7, 6], [0.86, 15]]
+};
+const cloudsAt = (places, width) => places.map(([at, y], i) => cloud$1(width * at, y, i)).join("");
+const isDullOf$1 = (weather) => weather !== undefined && weather !== "clear" && weather !== "cloudy";
+function heavens(sky, width) {
+  const { x, y } = arcAt(sky.at, width);
+  const isNight = sky.phase === "night";
+  const isDull = isDullOf$1(sky.weather);
+  const moon = `${glow(x, y, 20, MOON)}<path fill="${MOON}" transform="translate(${x.toFixed(1)},${y})" d="M0-7a7 7 0 1 0 7 7 5.4 5.4 0 0 1-7-7z"/>`;
+  const light = isNight ? moon : sky.phase === "day" ? sun(x, y, 6, SUN$1) : sun(x, y, 9, LOW_SUN);
+  const fair = isNight ? [] : sky.phase === "day" ? CLOUDS$1.day : CLOUDS$1.low;
+  const clouds = sky.weather === "clear" ? "" : cloudsAt(isDull ? CLOUDS$1.dull : fair, width);
+  if (isDull)
+    return `<g opacity=".35">${light}</g><rect class="veil" width="${width}" height="${SCENE_H}"/>${clouds}`;
+  const birds = sky.phase === "day" ? `${bird(width * 0.46, 22)}${bird(width * 0.46 + 12, 17)}` : "";
+  return (isNight ? stars$1(width) : "") + light + clouds + birds;
+}
+const FALLS$1 = {
+  rain: { cls: "drop", every: 13, seconds: 0.7 },
+  storm: { cls: "drop", every: 9, seconds: 0.55 },
+  snow: { cls: "flake", every: 16, seconds: 4.5 }
+};
+const falling$1 = (weather, width) => {
+  const fall = weather === undefined ? undefined : FALLS$1[weather];
+  if (fall === undefined)
+    return "";
+  let out = "";
+  for (let i = 0;i * fall.every < width; i += 1) {
+    const x = ((i + rnd(i, 12)) * fall.every).toFixed(1);
+    const y = (4 + rnd(i, 13) * (BASE - 12)).toFixed(1);
+    const beat = `style="animation-duration:${(fall.seconds * (0.8 + rnd(i, 14) * 0.4)).toFixed(2)}s;animation-delay:-${(rnd(i, 15) * fall.seconds).toFixed(2)}s"`;
+    out += fall.cls === "drop" ? `<path class="drop" d="M${x} ${y}l-1.6 5" fill="none" stroke-width="1" stroke-linecap="round" ${beat}/>` : `<rect class="flake" x="${x}" y="${y}" width="1.8" height="1.8" ${beat}/>`;
+  }
+  const bolt = weather === "storm" ? `<rect class="bolt" width="${width}" height="${SCENE_H}" fill="#fff" opacity="0"/>` : "";
+  return out + bolt;
+};
+const FOG = { top: BASE - 42, h: 54 };
+const fog = (width) => `<rect class="fog" y="${FOG.top}" width="${width}" height="${FOG.h}" fill="url(#fogg)"/>`;
+const PINE$1 = [
+  [-1, -2, 2, 2],
+  [-4, -5, 8, 3],
+  [-3, -8, 6, 3],
+  [-2, -11, 4, 3],
+  [-1, -13, 2, 2]
+];
+const PINE_STEP = 46;
+const pines$1 = (width) => {
+  let out = "";
+  for (let i = 0;20 + i * PINE_STEP < width - 10; i += 1) {
+    if (rnd(i, 7) < 0.42)
+      continue;
+    const x = 20 + i * PINE_STEP + rnd(i, 8) * 24;
+    const size = 0.75 + rnd(i, 9) * 0.5;
+    out += `<g transform="translate(${x.toFixed(1)},${(hillY(x) + 1).toFixed(1)}) scale(${size.toFixed(2)})" shape-rendering="crispEdges">${PINE$1.map((box) => px("pine", box)).join("")}</g>`;
+  }
+  return out;
+};
+const SPECKS = 26;
+const specks = (width) => Array.from({ length: SPECKS }, (_, i) => {
+  const x = 10 + rnd(i, 10) * (width - 20);
+  return `<rect class="speck" x="${x.toFixed(1)}" y="${(groundY(x) + 4 + rnd(i, 11) * 9).toFixed(1)}" width="1.6" height="1.6"/>`;
+}).join("");
+const LIGHT = { dawn: ["#FF9E6B", 0.07], dusk: ["#FF7A45", 0.1], night: ["#0A1236", 0.22] };
+function landOf(width, sky) {
+  const { phase } = sky;
+  const under = (y) => `${curve(y, 0, width)}L${width} ${SCENE_H}L0 ${SCENE_H}Z`;
+  const fadeOut = `<stop offset="0" stop-color="#fff"/><stop offset=".66" stop-color="#fff" stop-opacity=".6"/><stop offset=".9" stop-color="#fff" stop-opacity="0"/>`;
+  const defs = `<defs><clipPath id="win"><rect width="${width}" height="${SCENE_H}" rx="${RADIUS$1}"/></clipPath><linearGradient id="skf" x1="0" y1="0" x2="0" y2="1">${fadeOut}</linearGradient><mask id="skm"><rect width="${width}" height="${SCENE_H}" fill="url(#skf)"/></mask><linearGradient id="skc" x1="0" y1="0" x2="0" y2="1"><stop class="s0" offset="0"/><stop class="s1" offset=".72"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="currentColor" stop-opacity=".5"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient><linearGradient id="fogg" x1="0" y1="0" x2="0" y2="1"><stop class="fg" offset="0" stop-opacity="0"/><stop class="fg" offset=".55"/><stop class="fg" offset="1" stop-opacity="0"/></linearGradient><linearGradient id="sof" gradientUnits="userSpaceOnUse" x1="0" y1="${BASE - 6}" x2="0" y2="${SCENE_H - FADE_END}"><stop class="sg" offset="0"/><stop class="sg" offset="1" stop-opacity="0"/></linearGradient></defs>`;
+  const decor = decorOf(width);
+  const air = `<g mask="url(#skm)"><rect class="sky" width="${width}" height="${SCENE_H}" fill="url(#skc)"/>${heavens(sky, width)}<g class="pf"><path class="hill" d="${under(farY$1)}"/></g><g class="pn"><path class="hill2" d="${under(hillY)}"/>${pines$1(width)}</g></g>`;
+  const ground = `<path d="${under(groundY)}" fill="url(#sof)"/>${specks(width)}<path class="turf" d="${curve(groundY, 0, width)}" fill="none" stroke-width="1.5" stroke-linecap="round"/>`;
+  const light = LIGHT[phase] === undefined ? "" : `<rect width="${width}" height="${SCENE_H}" fill="${LIGHT[phase]?.[0]}" opacity="${LIGHT[phase]?.[1]}" pointer-events="none"/>`;
+  return { open: `${landCss(phase)}${defs}<g clip-path="url(#win)">${air}${ground}`, back: decor.back, front: decor.front + light + (sky.weather === "fog" ? fog(width) : "") + falling$1(sky.weather, width), close: "</g>" };
+}
+
+const SKY_SCENE = "modz-sky";
+const W$1 = 1600;
+const H = 1000;
+const HORIZON = 868;
+const WASH = { dark: 0.5, light: 0.3 };
+const ARC = { side: 120, high: 240, clear: 6 };
+const ARC_STEPS = 24;
+const farY = (x) => HORIZON - 58 + 34 * Math.sin(x / 330 + 2.4) + 12 * Math.sin(x / 140 + 0.9);
+const midY = (x) => HORIZON - 16 + 24 * Math.sin(x / 260 + 5.1) + 9 * Math.sin(x / 96 + 1.7);
+const nearY = (x) => HORIZON + 24 + 20 * Math.sin(x / 210 + 0.2) + 9 * Math.sin(x / 88 + 2);
+const STEP = 20;
+const under = (y) => {
+  const points = Array.from({ length: W$1 / STEP + 1 }, (_, i) => `L${i * STEP} ${y(i * STEP).toFixed(1)}`).join("");
+  return `M0 ${H}${points}L${W$1} ${H}Z`;
+};
+const box = (cls, at) => `<rect class="${cls}" x="${at[0]}" y="${at[1]}" width="${at[2]}" height="${at[3]}"/>`;
+const PINE = [
+  [-1, -2, 2, 2],
+  [-4, -5, 8, 3],
+  [-3, -8, 6, 3],
+  [-2, -11, 4, 3],
+  [-1, -13, 2, 2]
+];
+const PINES = { every: 78, skip: 0.3, size: 2.2, grow: 1.9 };
+const pines = () => {
+  let out = "";
+  for (let i = 0;30 + i * PINES.every < W$1 - 20; i += 1) {
+    if (rnd(i, 21) < PINES.skip)
+      continue;
+    const x = 30 + i * PINES.every + rnd(i, 22) * 60;
+    const size = PINES.size + rnd(i, 23) * PINES.grow;
+    out += `<g transform="translate(${x.toFixed(0)},${(nearY(x) + 2).toFixed(0)}) scale(${size.toFixed(2)})">${PINE.map((at) => box("b-pine", at)).join("")}</g>`;
+  }
+  return out;
+};
+const STARS = 64;
+const stars = () => Array.from({ length: STARS }, (_, i) => {
+  const size = rnd(i, 26) > 0.72 ? 3.4 : 2.2;
+  const beat = i % 3 === 0 ? ` class="b-tw" style="animation-duration:${5 + i % 5}s;animation-delay:-${(rnd(i, 27) * 9).toFixed(1)}s"` : "";
+  return `<rect${beat} x="${(20 + rnd(i, 24) * (W$1 - 40)).toFixed(0)}" y="${(16 + rnd(i, 25) * (HORIZON - 150)).toFixed(0)}" width="${size}" height="${size}" opacity="${(0.35 + rnd(i, 28) * 0.5).toFixed(2)}"/>`;
+}).join("");
+const CLOUD = { scale: 4, width: 104 };
+const CLOUDS = {
+  day: [[0.12, 170], [0.47, 120], [0.8, 215]],
+  low: [[0.28, 250], [0.72, 180]],
+  dull: [[0.03, 140], [0.18, 232], [0.33, 110], [0.5, 206], [0.65, 128], [0.8, 248], [0.93, 166]]
+};
+const CROSS_S = 480;
+const TRAVEL = W$1 + CLOUD.width;
+const cloud = (place, i, seconds) => {
+  const x = Math.round(W$1 * place[0]);
+  const out = ((W$1 - x) / TRAVEL * 100).toFixed(2);
+  const shape = box("b-cloud", [0, 4, 26, 5]) + box("b-cloud", [5, 0, 12, 5]) + box("b-cloud", [15, 2, 7, 3]);
+  return {
+    css: `.b-c${i}{animation:b-c${i} ${CROSS_S}s linear -${seconds}s infinite}@keyframes b-c${i}{${out}%{transform:translateX(${W$1 - x}px);animation-timing-function:steps(1,end)}${(Number(out) + 0.01).toFixed(2)}%{transform:translateX(${-x - CLOUD.width}px)}}`,
+    svg: `<g class="b-c${i}"><g transform="translate(${x},${place[1]}) scale(${CLOUD.scale})">${shape}</g></g>`
+  };
+};
+const isDullOf = (weather) => weather !== undefined && weather !== "clear" && weather !== "cloudy";
+const cloudsOf = (sky, seconds) => {
+  const fair = sky.phase === "night" ? [] : sky.phase === "day" ? CLOUDS.day : CLOUDS.low;
+  const places = sky.weather === "clear" ? [] : isDullOf(sky.weather) ? CLOUDS.dull : fair;
+  const drawn = places.map((place, i) => cloud(place, i, seconds));
+  return { css: drawn.map((one) => one.css).join(""), svg: drawn.map((one) => one.svg).join("") };
+};
+const SUN = { day: "#F5C542", low: "#F08A4B", moon: "#E8E6DA" };
+const MOON_R = 23;
+const MOON_GLOW = 70;
+const SUN_GLOW = 4.2;
+const glowDef = (id, color) => `<radialGradient id="${id}"><stop offset="0" stop-color="${color}" stop-opacity=".4"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>`;
+function lightOf(sky) {
+  const at = Math.round(sky.at * ARC_STEPS) / ARC_STEPS;
+  const [r, color] = sky.phase === "night" ? [MOON_R, SUN.moon] : sky.phase === "day" ? [22, SUN.day] : [30, SUN.low];
+  const x = Math.round(ARC.side + at * (W$1 - 2 * ARC.side));
+  const low = farY(x) - r - ARC.clear;
+  const y = Math.round(low - (low - ARC.high) * Math.sin(Math.PI * at));
+  const glow = (reach) => `${glowDef("b-g-sun", color)}<circle cx="${x}" cy="${y}" r="${reach}" fill="url(#b-g-sun)"/>`;
+  if (sky.phase === "night") {
+    return `${glow(MOON_GLOW)}<path class="b-sun b-moon" transform="translate(${x},${y}) scale(3.2)" d="M0-7a7 7 0 1 0 7 7 5.4 5.4 0 0 1-7-7z"/>`;
+  }
+  return `${glow(r * SUN_GLOW)}<circle class="b-sun" cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`;
+}
+const MOOD = { working: "#E58A5F", happy: "#6FC593", worried: "#F2727F" };
+const EMBERS = 18;
+const embers = () => Array.from({ length: EMBERS }, (_, i) => {
+  const x = (40 + (i + rnd(i, 31)) * (W$1 - 80) / EMBERS).toFixed(0);
+  const size = rnd(i, 32) > 0.6 ? 6 : 4;
+  const beat = `animation-duration:${(6 + rnd(i, 33) * 5).toFixed(1)}s;animation-delay:-${(rnd(i, 34) * 11).toFixed(1)}s`;
+  return `<rect class="b-em" x="${x}" y="${(midY(Number(x)) - 6).toFixed(0)}" width="${size}" height="${size}" style="${beat};--b-rise:${(-150 - rnd(i, 35) * 170).toFixed(0)}px"/>`;
+}).join("");
+const FALLS = {
+  rain: { count: 30, seconds: 1.5, isSnow: false },
+  storm: { count: 44, seconds: 1.2, isSnow: false },
+  snow: { count: 36, seconds: 11, isSnow: true }
+};
+const falling = (weather) => {
+  const fall = weather === undefined ? undefined : FALLS[weather];
+  if (fall === undefined)
+    return "";
+  return Array.from({ length: fall.count }, (_, i) => {
+    const x = ((i + rnd(i, 41)) * W$1 / fall.count).toFixed(0);
+    const y = (rnd(i, 42) * (HORIZON - 120)).toFixed(0);
+    const beat = `style="animation-duration:${(fall.seconds * (0.8 + rnd(i, 43) * 0.4)).toFixed(2)}s;animation-delay:-${(rnd(i, 44) * fall.seconds).toFixed(2)}s"`;
+    return fall.isSnow ? `<rect class="b-fall b-flake" x="${x}" y="${y}" width="4" height="4" ${beat}/>` : `<path class="b-fall b-drop" d="M${x} ${y}l-5 16" ${beat}/>`;
+  }).join("");
+};
+const css = (phase, moving) => {
+  const { light, dark } = SKY[phase];
+  return `<style>:root{color-scheme:light dark}
+.b-s0{stop-color:${light[0]}}.b-s1{stop-color:${light[1]}}.b-sky{opacity:${(light[2] * WASH.light).toFixed(2)}}
+.b-far{fill:#000;opacity:.04}.b-mid{fill:#000;opacity:.05}.b-near{fill:#000;opacity:.07}.b-pine{fill:#000;opacity:.2}
+.b-cloud{fill:#fff;opacity:.9}.b-star{fill:#fff;opacity:0}.b-sun{opacity:.5}.b-hz{opacity:.16}.b-veil{fill:#000;opacity:.05}
+.b-drop{stroke:#4F6F96}.b-flake{fill:#7C8FA6}.b-moon{fill:#7C88B0}
+@media (prefers-color-scheme: dark){.b-s0{stop-color:${dark[0]}}.b-s1{stop-color:${dark[1]}}.b-sky{opacity:${(dark[2] * WASH.dark).toFixed(2)}}
+.b-far{fill:#fff;opacity:.03}.b-mid{fill:#000;opacity:.22}.b-near{fill:#000;opacity:.42}.b-pine{fill:#000;opacity:.55}
+.b-cloud{opacity:.1}.b-star{opacity:1}.b-sun{opacity:.55}.b-hz{opacity:.26}.b-veil{opacity:.22}
+.b-drop{stroke:#A9C2E0}.b-flake{fill:#fff}.b-moon{fill:${SUN.moon}}}
+.b-art{shape-rendering:crispEdges}
+.b-em{fill:#E58A5F;opacity:0;animation:b-em 8s ease-out infinite}
+@keyframes b-em{0%{transform:translateY(0);opacity:0}12%{opacity:.85}100%{transform:translateY(var(--b-rise));opacity:0}}
+.b-tw{animation:b-tw 6s ease-in-out infinite}@keyframes b-tw{50%{opacity:.15}}
+.b-breath{animation:b-breath 6s ease-in-out infinite}@keyframes b-breath{50%{opacity:.5}}
+.b-fall{opacity:.5;animation:b-fall 1.5s linear infinite}.b-drop{fill:none;stroke-width:2;stroke-linecap:round}
+@keyframes b-fall{0%{transform:translate(18px,-60px);opacity:0}15%,85%{opacity:.5}100%{transform:translate(-18px,60px);opacity:0}}
+.b-in{animation:b-in 1.4s ease-out backwards}@keyframes b-in{from{opacity:0}}
+${moving}
+@media (prefers-reduced-motion: reduce){*{animation:none!important}}
+</style>`;
+};
+const SKY_DEF = `<linearGradient id="b-sky" x1="0" y1="0" x2="0" y2="1"><stop class="b-s0" offset=".26" stop-opacity="0"/><stop class="b-s0" offset=".64" stop-opacity=".6"/><stop class="b-s1" offset="${(HORIZON / H).toFixed(2)}"/></linearGradient>`;
+const backdropKey = ({ sky, mood }) => [sky.phase, Math.round(sky.at * ARC_STEPS), sky.weather ?? "", mood].join(" ");
+const SECOND_MS = 1000;
+function backdropSvg({ sky, mood, at = 0 }) {
+  const isWorking = mood === "working";
+  const isDull = isDullOf(sky.weather);
+  const clouds = cloudsOf(sky, Math.floor(at / SECOND_MS) % CROSS_S);
+  const tint = MOOD[mood];
+  const horizon = tint === undefined ? "" : `${glowDef("b-g-mood", tint)}<ellipse class="b-hz${isWorking ? " b-breath" : " b-in"}" cx="${W$1 / 2}" cy="${HORIZON}" rx="${W$1 * 0.6}" ry="170" fill="url(#b-g-mood)"/>`;
+  const heavens = `${sky.phase === "night" && !isDull ? `<g class="b-star">${stars()}</g>` : ""}<g${isDull ? ' opacity=".35"' : ""}>${lightOf(sky)}</g>${isDull ? `<rect class="b-veil" width="${W$1}" height="${H}"/>` : ""}${clouds.svg}`;
+  const land = `<path class="b-far" d="${under(farY)}"/>${horizon}<path class="b-mid" d="${under(midY)}"/>${isWorking ? embers() : ""}<path class="b-near" d="${under(nearY)}"/>${pines()}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W$1} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMax slice">${css(sky.phase, clouds.css)}<defs>${SKY_DEF}</defs><g class="b-art"><rect class="b-sky" width="${W$1}" height="${H}" fill="url(#b-sky)"/>${heavens}${land}${falling(sky.weather)}</g></svg>`;
+}
+
+const crab$5 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
+const skyStep = atom({ plugin: "savvy-progress", key: "skyStep" }, "");
+const PAINTER = "skins";
+const LOOK_MS = 5 * 60000;
+const specOf = async ($) => {
+  const io = stripIo($);
+  const at = await io.now();
+  return { sky: { ...skyOf(at, await io.place().catch(() => {
+    return;
+  })), weather: await io.weather().catch(() => {
+    return;
+  }) }, mood: (await read($, crab$5)).mood, at };
+};
+let drawn$1;
+let isWatching = false;
+function watch($) {
+  if (isWatching)
+    return;
+  isWatching = true;
+  $.clock.every(LOOK_MS, () => {
+    (async () => {
+      const key = backdropKey(await specOf($));
+      if (key !== await read($, skyStep))
+        await update($, skyStep, () => key);
+    })().catch((cause) => $.ui.log(`savvy-progress: the sky did not look at the hour: ${String(cause)}`, { to: "debug" }));
+  });
+}
+function onBackdrop(on) {
+  on("ui.render", { component: "Backdrop" }, async ($, e, next) => {
+    const ui = $.ui.resolve(e);
+    const asked = e.props;
+    if (asked.scene !== SKY_SCENE || asked.plugin !== PAINTER || !("Svg" in ui))
+      return next(e);
+    const { Svg } = ui;
+    watch($);
+    await read($, skyStep);
+    const spec = await specOf($);
+    const key = backdropKey(spec);
+    if (drawn$1?.key !== key)
+      drawn$1 = { key, source: backdropSvg(spec) };
+    return h(Svg, {
+      source: drawn$1.source,
+      alt: t().backdropAlt,
+      isInteractive: true
+    });
+  }).catch(($, e, next) => next(e));
+}
+
+const INK$1 = "#1F1E1D";
+const stamp$1 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => {
+  for (const run of row.matchAll(/(.)\1*/g)) {
+    const c = map[run[0][0] ?? ""];
+    if (c)
+      f([x + (run.index ?? 0), y + dy, run[0].length, 1], c, cls);
+  }
+});
+const TIDE = { m: "#7FB6E8", d: "#2464A0" };
+const KILN = { m: "#E58A5F", d: "#A94A26" };
+const IRIS = { m: "#B19CF3", d: "#6243C4" };
+const LAGOON = { m: "#5CC8C2", d: "#12757A" };
+const MOSS = { m: "#6FC593", d: "#1F6E43" };
+const ORCHID = { m: "#E07BC0", d: "#A8337F" };
+const AMBER = { m: "#E9B949", d: "#8A6000" };
+const FLARE = { m: "#F2727F", d: "#C0263A" };
+const WHITE = "#F4F3EE";
+const EDGE$3 = "#B4B2A6";
+const STEEL = { s: "#9AA1AB", h: "#D5DAE0", d: "#6E757F" };
+const WOOD = { m: "#B07A45", d: "#6E4421" };
+const eyesOf = (f, kind) => {
+  const isWide = kind === "wide";
+  const isTall = kind === "tall";
+  const y = isTall ? 11 : 12;
+  const h = isTall ? 3 : 2;
+  f([isWide ? 8 : 9, y, 2, h], INK$1);
+  if (kind === "wink")
+    f([19, 13, 3, 1], INK$1);
+  else
+    f([isWide ? 20 : 19, y, 2, h], INK$1);
+};
+const crabBody = (f, arm, look) => {
+  const c = look.shell;
+  f([7, 10, 16, 12], c);
+  f([3, 14, 4, 4], c);
+  f([23, 14 + (arm.front ?? 0), 4, 4], c, arm.cls);
+  const face = arm.face ?? look.face;
+  if (face)
+    face.forEach((box) => f(box, INK$1));
+  else
+    eyesOf(f, look.eyes);
+  f([7, 22, 2, 4], c, "la");
+  f([17, 22, 2, 4], c, "la");
+  f([11, 22, 2, 4], c, "lb");
+  f([21, 22, 2, 4], c, "lb");
+};
+
+const CLAY_RIM = "#8A5F30";
+const WORK_COLOR = {
+  read: AMBER.m,
+  write: AMBER.m,
+  test: MOSS.d,
+  ship: AMBER.m,
+  radio: AMBER.m,
+  lead: AMBER.m,
+  plan: AMBER.m,
+  review: AMBER.m,
+  design: AMBER.m,
+  guard: AMBER.d
+};
+const mortarboard = (f, t) => {
+  stamp$1(f, { x: 4, y: 3, rows: ["..........hh..........", ".....hhhhhhhhhhhh.....", "kkkkkkkkkkkkkkkkkkkkkk", "....kkkkkkkkkkkkkk....", "......dddddddddd......", ".....dddddddddddd.....", "....dddddddddddddd...."], map: { k: TIDE.d, h: TIDE.m, d: "#17426B" } });
+  f([5, 6, 1, 2], t);
+  f([4, 8, 3, 2], t);
+};
+const WORK_COSTUMES = {
+  read: (f, t, look) => {
+    crabBody(f, {}, look);
+    mortarboard(f, t);
+    stamp$1(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmmm......mmmmm", "mmmmmm....mmmmmm", "mmmmmmm..mmmmmmm", "mmmmmmmmmmmmmmmm", "mdmdmdmdmdmdmdmd", "dddddddddddddddd"], map: { m: TIDE.m, d: TIDE.d } });
+    stamp$1(f, { x: 23, y: 8, rows: ["ttttttt", "twwtggt", "twgtggt", "twwtggt", "twgtggt", "ttttttt"], map: { t: TIDE.d, w: WHITE, g: EDGE$3 } });
+    stamp$1(f, { x: 27, y: 9, rows: ["ww", "gw", "ww", "gw"], map: { w: WHITE, g: EDGE$3 }, cls: "pg" });
+  },
+  write: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$1(f, { x: 4, y: 3, rows: ["......kkkkkkkkkk......", ".....kkkkllkkkkkk.....", ".....kkkkkkkkwwwk.....", ".....bbbbbbbbwtwb.....", "kkkkkkkkkkkkkkkkkkkkkk", ".dddddddddddddddddddd."], map: { k: KILN.d, l: "#C8673F", b: KILN.m, d: "#6E2C12", w: WHITE, t } });
+    stamp$1(f, { x: 7, y: 15, rows: ["dwwddwwddwwddwwd", "dwwddwwddwwddwwd", "..dd............", "..ww............", "..dd............", "..ww............", "..mm............"], map: { m: KILN.m, d: KILN.d, w: WHITE } });
+    stamp$1(f, { x: 23, y: 0, rows: [".....ww", "....www", "...wwwg", "...wwg.", "..wwg..", "..wg...", ".wg....", ".g.....", "k......", "k......"], map: { w: WHITE, g: KILN.d, k: INK$1 }, cls: "it" });
+    stamp$1(f, { x: 0, y: 7, rows: ["ggggg", "gwwwg", "gwtwg", "gwwwg", "gwtwg", "gwwwg", "ggggg"], map: { w: WHITE, g: EDGE$3, t: KILN.d } });
+  },
+  test: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$1(f, { x: 5, y: 3, rows: ["...o..oo...o..oo..o.", ".owwwwwwwwwwwwwwwwo.", "owwwowwwwwwwwwwowwwo", "owwwwwwwwwwwwwwwwwwo", "owowwwwwwwwwwwwwwowo", "owowwwwwwwwwwwwwwowo", "oo................oo", "o..................o"], map: { w: WHITE, o: EDGE$3 } });
+    stamp$1(f, { x: 7, y: 6, rows: [".ffffff..ffffff.", "kfccccfkkfccccfk", "kfccccfkkfccccfk", ".ffffff..ffffff."], map: { f: MOSS.d, c: "#A9D6F5", k: INK$1 } });
+    stamp$1(f, { x: 7, y: 15, rows: ["wwmm........mmww", "wwwmm......mmwww", "wwwwwmmmmmmwwwww", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwwwwwe", "eeeeeeeeeeeeeeee"], map: { w: WHITE, e: EDGE$3, m: MOSS.m, t } });
+    stamp$1(f, { x: 23, y: 3, rows: ["..gg..", "..gg..", "..gg..", ".gllg.", "gllllg", "gllllg", "gggggg"], map: { g: "#B7C6D4", l: MOSS.m }, cls: "it" });
+    f([25, 1, 1, 1], MOSS.m, "bub");
+    f([27, 0, 1, 1], MOSS.m, "bub");
+  },
+  ship: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "box" }, look);
+    stamp$1(f, { x: 6, y: 4, rows: [".....mmmmmmmm.....", "...mmmmmmmmmmmm...", "..mmmmmttmmmmmmm..", "..mmmmmttmmmmmmm..", "..mmmmmmmmmmmmmm..", "dddddddddddddddddd"], map: { m: WOOD.m, d: WOOD.d, t } });
+    stamp$1(f, { x: 9, y: 15, rows: ["..........ss", "........ss..", "......ss....", "....ss......", "..ss........", "ss.........."], map: { s: WOOD.d } });
+    stamp$1(f, { x: 6, y: 18, rows: ["aaaaaa", "bbbbbb", "bbbbbb", "dddddd"], map: { a: AMBER.m, b: WOOD.m, d: WOOD.d } });
+    stamp$1(f, { x: 22, y: 5, rows: ["bbbtbbb", "bbbtbbb", "ttttttt", "bbbtbbb", "bbbtbbb", "ddddddd"], map: { b: "#C8955A", d: CLAY_RIM, t: AMBER.m }, cls: "box" });
+  },
+  radio: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$1(f, { x: 5, y: 5, rows: [".....kkkkkkkkkk.....", "...kkk........kkk...", "..kk............kk..", ".kk..............kk.", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt"], map: { k: IRIS.d, t: IRIS.m } });
+    f([7, 13, 1, 2], IRIS.d);
+    f([8, 15, 2, 1], IRIS.d);
+    stamp$1(f, { x: 9, y: 15, rows: [".k........k.", "..k......k..", "...k....k...", "...wwwwww...", "...wttttw...", "...wwwwww..."], map: { k: IRIS.d, w: WHITE, t } });
+    stamp$1(f, { x: 23, y: 2, rows: ["a....", "a....", "dddd.", "dlld.", "dddd.", "dssd.", "dssd.", "dddd."], map: { a: STEEL.s, d: IRIS.d, s: IRIS.m, l: "#CFE9FF" }, cls: "it" });
+    f([24, 5, 2, 1], "#CFE9FF", "ant");
+    stamp$1(f, { x: 26, y: 0, rows: ["s...", ".s..", ".s.s", "s..s", "...s"], map: { s: IRIS.m }, cls: "sig" });
+  },
+  lead: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$1(f, { x: 5, y: 3, rows: ["....wwwwwwwwwwww....", "..wwwwwwwwwwwwwwww..", ".wwwwwwwwwwwwwwwwww.", ".eeeeeeeeyyeeeeeeee.", "..nnnnnnnyynnnnnnn..", "..nnnnnnnnnnnnnnnn..", "kkkkkkkkkkkkkkkkkkkk"], map: { w: WHITE, e: EDGE$3, n: ORCHID.d, y: t, k: "#5E1A45" } });
+    stamp$1(f, { x: 7, y: 15, rows: ["mmmmmmwwwwmmmmmm", "mmmmmmmwwmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: ORCHID.m, d: ORCHID.d, w: WHITE, a: AMBER.m } });
+    stamp$1(f, { x: 21, y: 3, rows: [".....rr", "...wwrr", ".wwwwrr", "kwwwwrr", "kwwwwrr", ".wwwwrr", "...wwrr", ".....rr"], map: { r: ORCHID.d, w: WHITE, k: INK$1 }, cls: "it" });
+    stamp$1(f, { x: 28, y: 4, rows: ["s.", ".s", ".s", ".s", ".s", "s."], map: { s: ORCHID.m }, cls: "sig" });
+  },
+  plan: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$1(f, { x: 5, y: 5, rows: ["......gggggggggg....", "....gggggggggggggg..", "...ggghggghggghgggg.", "..ggggggggggggggggg.", "dddddddddddddddd...."], map: { g: ORCHID.m, h: "#F2B3DE", d: ORCHID.d } });
+    f([14, 4, 2, 1], t);
+    stamp$1(f, { x: 7, y: 15, rows: ["dddd........dddd", "dddda......adddd", "ddddd......ddddd", "dddda......adddd", "dddddd....dddddd", "dddddd....dddddd", ".ddddd....ddddd."], map: { d: ORCHID.d, a: ORCHID.m } });
+    stamp$1(f, { x: 21, y: 2, rows: ["bbbbbbbbb", "bwwwwwbwb", "bwbbbwbwb", "bwbbbwwwb", "bwwwwwbbb", "bbbbbbbwb", "bbwwwwwwb", "bbbbbbbbb"], map: { b: TIDE.d, w: "#CFE3FF" }, cls: "it" });
+  },
+  review: (f, t, look) => {
+    crabBody(f, {}, look);
+    stamp$1(f, { x: 4, y: 4, rows: ["......oooooooooo......", "....oowwgwwgwwgwoo....", "...owgwwwgwwwwgwwgo...", "..owwwwwwwwwwwwwwwwo..", "..ogwwwwwwwwwwwwwwgo..", ".owwwwwwwwwwwwwwwwwwo.", ".ogw..............wgo.", ".oww..............wwo.", ".ogw..............wgo.", ".ooo..............ooo."], map: { w: WHITE, g: "#D2D1C8", o: EDGE$3 } });
+    stamp$1(f, { x: 7, y: 15, rows: ["mmmmmwwwwwwmmmmm", "mmmmmmwwwwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmmmmmmmmmmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: FLARE.d, d: "#8A1626", w: WHITE } });
+    f([27, 8, 1, 7], WOOD.m, "it");
+    stamp$1(f, { x: 25, y: 5, rows: ["ddtdd", "ddtdd", "ddtdd"], map: { d: WOOD.d, t }, cls: "it" });
+  },
+  design: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$1(f, { x: 5, y: 2, rows: [".........d..........", ".........d..........", ".....rrrrrrrr.......", "..rrrrrrrrrrrrrr....", ".rrrrhhrrrrrrrrrrr..", "rrrrrrrrrrrrrrrrrrr.", "rrrrrrrrrrrrrrrrrr..", "..dddddddddddddddd.."], map: { r: FLARE.m, h: "#F8B3BA", d: FLARE.d } });
+    stamp$1(f, { x: 7, y: 15, rows: ["eeeeeeeeeeeeeeee", "ewwwwwwwwwwwwwwe", "ewwbbwwwwwwwwwwe", "ewwwwwwwwyywwwwe", "ewrrwwwwwwwwwwwe", "ewwwwwwwwwggwwwe", "eeeeeeeeeeeeeeee"], map: { e: EDGE$3, w: WHITE, b: TIDE.m, y: AMBER.m, r: FLARE.m, g: MOSS.m } });
+    stamp$1(f, { x: 23, y: 0, rows: ["....tt.", "...ttt.", "...ss..", "...h...", "..hh...", "..h....", ".hh....", ".h.....", ".h.....", ".h....."], map: { t, s: STEEL.h, h: WOOD.m }, cls: "it" });
+    stamp$1(f, { x: 0, y: 8, rows: [".pppp.", "pypprp", "pp..pp", "pbppgp", ".pppp."], map: { p: "#D9B382", y: AMBER.m, r: FLARE.m, b: TIDE.m, g: MOSS.m } });
+  },
+  guard: (f, t, look) => {
+    crabBody(f, {}, look);
+    stamp$1(f, { x: 6, y: 0, rows: ["........rrr.......", ".......rrrrr......", ".......rrrrrrr....", "....ssssrrrsss....", "..sshsssssssssss..", ".sshssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".yyyyyyyyyyyyyyyy.", "ss..............sd", "ss..............sd", "ss..............sd", "s................d"], map: { ...STEEL, r: FLARE.m, y: AMBER.m } });
+    stamp$1(f, { x: 7, y: 15, rows: ["ssssssssssssssss", "shshshshshshshsh", "ssssssssssssssss", "hshshshshshshshs", "ssssssssssssssss", "yyyyyyyttyyyyyyy", "dddddddddddddddd"], map: { ...STEEL, y: WOOD.d, t } });
+    stamp$1(f, { x: 0, y: 10, rows: ["ddddddd", "dtttttd", "dtwwwtd", "dtwwwtd", "dttwttd", "dttwttd", ".dtttd.", "..dtd..", "...d..."], map: { d: STEEL.d, t: FLARE.m, w: WHITE }, cls: "sh" });
+  }
+};
+const WORK_CSS = `.c-read:is(.run,.act) .pg{transform-origin:0 50%;animation:leaf 1s ease-in-out infinite}
+@keyframes leaf{40%,60%{transform:scaleX(.15)}}
+.c-write:is(.run,.act) .it{transform-origin:15% 100%;animation:pen .5s ease-in-out infinite}
+@keyframes pen{50%{transform:rotate(-9deg)}}
+.c-test:is(.run,.act) .it{transform-origin:50% 100%;animation:pen 1s ease-in-out infinite}
+.c-test:is(.run,.act) .bub{animation:fizz 1s ease-out infinite}
+@keyframes fizz{0%{opacity:0;transform:translateY(2px)}40%{opacity:1}100%{opacity:0;transform:translateY(-2px)}}
+.c-ship:is(.run,.act) .box{animation:float 1s ease-in-out infinite}
+.c-radio:is(.run,.act) .ant{animation:blink 1s steps(1) infinite}
+:is(.c-radio,.c-lead):is(.run,.act) .sig{animation:blink .5s steps(1) infinite -.25s}
+:is(.c-lead,.c-plan):is(.run,.act) .it{transform-origin:0 100%;animation:tilt 1s ease-in-out infinite}
+.c-review:is(.run,.act) .it{transform-origin:50% 100%;animation:fence .5s ease-in-out infinite}
+.c-design:is(.run,.act) .it{transform-origin:15% 100%;animation:fence .5s ease-in-out infinite}
+.c-guard:is(.run,.act) .sh{animation:float 1s ease-in-out infinite}
+`;
+
+const CRAB_CSS = `<style>
+.run .la{animation:st .5s steps(1) infinite}.run .lb{animation:st .5s steps(1) infinite -.25s}
+.run .bd{animation:bob .5s steps(1) infinite -.125s}
+:is(.run,.act) g{transform-box:fill-box}
+@keyframes st{50%{transform:translateY(-1px)}}@keyframes bob{50%{transform:translateY(1px)}}
+.c-fable:is(.run,.act){animation:float 1s ease-in-out infinite}
+.c-fable.run .la,.c-fable.run .lb,.c-fable.run .bd{animation:none}
+.c-fable:is(.run,.act) .ant{animation:blink 1s steps(1) infinite}
+.c-fable:is(.run,.act) .star{animation:blink .5s steps(1) infinite -.25s}
+@keyframes float{50%{transform:translateY(-2px)}}@keyframes blink{50%{opacity:.15}}
+.c-heavy:is(.run,.act) .it{animation:scan 1s steps(1) infinite}
+.c-heavy:is(.run,.act) .gl{animation:blink 1s steps(1) infinite -.5s}
+@keyframes scan{25%{transform:translate(-1px,1px)}50%{transform:translate(-2px,2px)}75%{transform:translate(-1px,1px)}}
+.c-careful:is(.run,.act) .it{transform-origin:50% 100%;animation:twist .5s ease-in-out infinite}
+@keyframes twist{50%{transform:rotate(-30deg)}}
+.c-medium:is(.run,.act) .pan{transform-origin:0 50%;animation:tilt 1s ease-in-out infinite}
+.c-medium:is(.run,.act) .egg{animation:flip 1s ease-in-out infinite}
+@keyframes tilt{20%,40%{transform:rotate(-12deg)}}@keyframes flip{30%{transform:translateY(-5px) scaleY(-1)}60%{transform:translateY(0)}}
+.c-light.run .la{animation-duration:.25s}.c-light.run .lb{animation-duration:.25s;animation-delay:-.125s}
+.c-light:is(.run,.act) .flag{transform-origin:0 50%;animation:wave .25s steps(1) infinite}
+@keyframes wave{50%{transform:skewY(-12deg) scaleX(.85)}}
+.c-explore:is(.run,.act) .it{transform-origin:50% 100%;animation:fence .5s ease-in-out infinite}
+@keyframes fence{50%{transform:rotate(25deg)}}
+.c-other:is(.run,.act) .it{animation:float 1s ease-in-out infinite}
+${WORK_CSS}@media (prefers-reduced-motion: reduce){.run,.run g,.act,.act g{animation:none!important}}
+</style>`;
+const everyday = (f, t, look) => {
+  crabBody(f, { front: -4, cls: "it" }, look);
+  stamp$1(f, { x: 7, y: 2, rows: [".......ww.......", "......wwww......", "....mmmmmmmm....", "..mmdmmdmmdmmd..", ".mmdmmdmmdmmdmm.", "mmdmmdmmdmmdmmdm", "mmmmmmmmmmmmmmmm", "cccccccccccccccc", "eeeeeeeeeeeeeeee"], map: { m: FLARE.m, d: FLARE.d, w: WHITE, c: WHITE, e: EDGE$3 } });
+  stamp$1(f, { x: 7, y: 14, rows: [".ss..........ss.", ".ss..........ss.", "..ss........ss..", "...dddddddddd...", "...dllttllld...", "dddddddddddddddd", "dddddddddddddddd", "llllllllllllllll"], map: { s: TIDE.d, d: TIDE.d, l: TIDE.m, t } });
+  stamp$1(f, { x: 23, y: 4, rows: [".kkkk.", "ekkkke", "wwwwee", "wkkw.e", "wwwwee", "eeee.."], map: { k: "#6B3E1F", w: WHITE, e: EDGE$3 }, cls: "it" });
+};
+const COSTUMES = {
+  fable: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    f([6, 8, 18, 14], "rgba(169,214,245,.28)");
+    stamp$1(f, { x: 7, y: 17, rows: ["llllllwwwwllllll", "ddddddwttwdddddd"], map: { l: LAGOON.m, d: LAGOON.d, w: WHITE, t } });
+    f([6, 7, 18, 1], "#E6E8EE");
+    f([5, 8, 1, 14], "#E6E8EE");
+    f([24, 8, 1, 14], "#E6E8EE");
+    f([6, 22, 18, 1], "#C9CCD2");
+    f([8, 9, 2, 1], "#fff");
+    f([8, 10, 1, 2], "#fff");
+    f([14, 4, 2, 3], "#C9CCD2");
+    f([13, 2, 4, 2], LAGOON.m, "ant");
+    stamp$1(f, { x: 24, y: 4, rows: ["..ll..", ".llll.", "aaaaaa", ".lddl.", "..dd.."], map: { l: LAGOON.m, d: LAGOON.d, a: AMBER.m }, cls: "it" });
+    f([28, 0, 1, 3], AMBER.m, "star");
+    f([27, 1, 3, 1], AMBER.m, "star");
+  },
+  heavy: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "it" }, look);
+    stamp$1(f, { x: 6, y: 3, rows: ["......bbbbbb......", "....bbcbbcbbbb....", "...bbbbbbbbbbbb...", "..bcbbcbbcbbcbbb..", ".bbbbbbbbbbbbbbbb.", "dddddddddddddddddd"], map: { b: LAGOON.m, c: LAGOON.d, d: LAGOON.d } });
+    f([6, 9, 18, 1], t);
+    stamp$1(f, { x: 7, y: 15, rows: ["dddddddddddddddd", "dmmmmmmmmmmmmmmd", "dmmmmmmmmmmmmmmd", ".dddddddddddddd."], map: { m: LAGOON.d, d: "#0B4A4D" } });
+    stamp$1(f, { x: 22, y: 0, rows: [".aaaa.", "agggga", "agggga", "agggga", "agggga", ".aaaa."], map: { a: AMBER.m, g: "rgba(169,214,245,.75)" }, cls: "it" });
+    f([24, 6, 2, 4], WOOD.d, "it");
+    f([23, 1, 1, 2], "#fff", "gl");
+  },
+  careful: (f, t, look) => {
+    crabBody(f, {}, look);
+    stamp$1(f, { x: 6, y: 2, rows: ["......mmmmmm......", "....mmmmllmmmm....", "...mmmmmllmmmmm...", "..mmmmmmllmmmmmmm.", "..mmmmmmmmmmmmmmm.", ".mmmmmmmmmmmmmmmmm", "dddddddddddddddddd", "dddddddddddddddddd"], map: { m: KILN.m, l: "#F6C2A6", d: KILN.d } });
+    f([10, 6, 3, 2], t);
+    stamp$1(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmm........mmmm", "wwww........wwww", "mmmm........mmmm", "mmmmm......mmmmm", "wwwww......wwwww", "ddddd......ddddd"], map: { m: KILN.d, w: WHITE, d: "#6E2C12" } });
+    stamp$1(f, { x: 3, y: 7, rows: ["h..h", "hhhh", ".ss.", ".ss.", ".ss.", ".ss.", ".dd."], map: { h: STEEL.h, s: STEEL.s, d: STEEL.d }, cls: "it" });
+  },
+  medium: (f, t, look) => {
+    crabBody(f, { front: -4, cls: "pan" }, look);
+    stamp$1(f, { x: 6, y: 0, rows: ["........lll.......", ".......lllll......", ".wwwwgwwwwwwgwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwwwwwwwwwwwwww", "wwwwwgwwwwwggwwwww", ".wwwwgwwwwwggwwwww", ".bbbbbbbbbbbbbbbb.", ".eeeeeeeeeeeeeeee."], map: { w: WHITE, l: "#FBFAF6", g: "#D2D1C8", b: "#E4E2DA", e: EDGE$3 } });
+    stamp$1(f, { x: 7, y: 15, rows: ["tttttttttttttttt", "ewwwwwttttwwwwwe", "ewwwwwwttwwwwwwe", "ewwkwwwwwwwwkwwe", "ewwwwwwwwwwwwwwe", "ewwkwwwwwwwwkwwe", "eeeeeeeeeeeeeeee"], map: { t, w: WHITE, e: EDGE$3, k: STEEL.d } });
+    f([22, 8, 7, 2], "#4A4A48", "pan");
+    f([22, 8, 7, 1], "#77777A", "pan");
+    f([26, 10, 1, 1], "#4A4A48", "pan");
+    f([24, 7, 3, 1], "#F5B731", "egg");
+  },
+  light: (f, t, look) => {
+    crabBody(f, { front: -4 }, look);
+    stamp$1(f, { x: 6, y: 4, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".dddddddddddddddd.", ".kkkkkkkkkkkkkkkkr"], map: { r: IRIS.m, w: WHITE, d: IRIS.d, k: INK$1 } });
+    f([7, 15, 2, 7], IRIS.m);
+    f([21, 15, 2, 7], IRIS.m);
+    stamp$1(f, { x: 11, y: 15, rows: ["eeeeeeee", "ewwwkwwe", "ewwkkwwe", "ewwwkwwe", "ewwwkwwe", "eeeeeeee"], map: { e: EDGE$3, w: WHITE, k: t } });
+    f([25, 0, 1, 10], STEEL.s);
+    stamp$1(f, { x: 26, y: 0, rows: ["wkwk", "kwkw", "wkwk", "kwkw"], map: { w: "#F8F6F1", k: INK$1 }, cls: "flag" });
+  },
+  explore: (f, t, look) => {
+    crabBody(f, {}, look);
+    stamp$1(f, { x: 5, y: 3, rows: [".kk..............kk.", ".kkk....kkkk....kkk.", "..kkkkkkkwwkkkkkkk..", "..kkkkkkkkkkkkkkkk..", ".gggggggggggggggggg."], map: { k: LAGOON.d, w: WHITE, g: AMBER.m } });
+    f([8, 10, 14, 1], INK$1);
+    f([18, 11, 4, 3], INK$1);
+    stamp$1(f, { x: 7, y: 15, rows: ["wwwwwwwwwwwwwwww", "llllllllllllllll", "wwwwwwwwwwwwwwww", "tttttttttttttttt", "tttttttttttttttt", "ttwwwwwwwwwwwwww", "tt.............."], map: { w: WHITE, l: LAGOON.m, t } });
+    f([27, 5, 1, 9], STEEL.h, "it");
+    f([28, 6, 1, 8], STEEL.d, "it");
+    f([26, 14, 4, 1], AMBER.m, "it");
+  },
+  other: everyday,
+  mate: (f, _t, look) => {
+    crabBody(f, {}, look);
+    stamp$1(f, { x: 7, y: 3, rows: [".......ww.......", "......wwww......", "....bbbbbbbb....", "..bbbbbbbbbbbb..", ".bbbbbbbbbbbbbb.", ".bbbbbbbbbbbbbb.", "rrrrrrrrrrrrrrrr"], map: { w: WHITE, b: "#3E8E7E", r: "#2E6B5F" } });
+    stamp$1(f, { x: 7, y: 15, rows: ["bbbbbbbbbbbbbbbb", "rrrrrrrrrrrrrrrr", "..bb............", "..rr............", "..ww............"], map: { b: "#3E8E7E", r: "#2E6B5F", w: WHITE } });
+  }
+};
+const FACES$1 = {
+  sleeping: [[9, 13, 2, 1], [19, 13, 2, 1]],
+  working: undefined,
+  happy: [[9, 12, 2, 1], [8, 13, 1, 1], [11, 13, 1, 1], [19, 12, 2, 1], [18, 13, 1, 1], [21, 13, 1, 1]],
+  worried: [[9, 13, 2, 2], [19, 13, 2, 2]]
+};
+const SWEAT = TIDE.m;
+const CRAB_SCALE = 1.1;
+const outfitOf = (costume) => COSTUMES[costume] ?? WORK_COSTUMES[costume] ?? everyday;
+const ACCENT = { fable: LAGOON.d, heavy: AMBER.m, careful: AMBER.m, medium: "#D8433B", light: IRIS.d, explore: "#D8433B", other: AMBER.m };
+const overlaps = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+function addBox(layers, box, c) {
+  const at = layers.findLastIndex((l) => l.c === c);
+  const isCovered = at < 0 || layers.slice(at + 1).some((l) => l.boxes.some((b) => overlaps(b, box)));
+  if (isCovered)
+    layers.push({ c, boxes: [box] });
+  else
+    layers[at]?.boxes.push(box);
+}
+const crab$4 = (x, y, opts) => {
+  const groups = new Map([["bd", []]]);
+  const f = (box, c, cls = "bd") => {
+    const layers = groups.get(cls) ?? [];
+    groups.set(cls, layers);
+    addBox(layers, box, c);
+  };
+  const isKnown = Object.hasOwn(COSTUMES, opts.costume) || Object.hasOwn(WORK_COSTUMES, opts.costume);
+  const key = isKnown ? opts.costume : "other";
+  const worn = { ...opts.look ?? lookAt(0), face: opts.mood && FACES$1[opts.mood] };
+  outfitOf(key)(f, opts.accent ?? ACCENT[key] ?? WORK_COLOR[key] ?? KILN.m, worn);
+  if (opts.mood === "worried") {
+    f([13, 10, 1, 1], SWEAT);
+    f([12, 11, 2, 2], SWEAT);
+  }
+  const drawn = (cls) => (groups.get(cls) ?? []).map((l) => `<path fill="${l.c}" d="${l.boxes.map(([bx, by, w, h]) => `M${bx} ${by}h${w}v${h}h-${w}z`).join("")}"/>`).join("");
+  const group = (cls) => `<g class="${cls}">${drawn(cls)}</g>`;
+  const props = [...groups.keys()].filter((k) => k !== "bd" && k !== "la" && k !== "lb");
+  const body = `<g class="bd">${drawn("bd")}${props.map(group).join("")}</g>`;
+  const walk = opts.isWalking ? " run" : opts.isBusy ? " act" : "";
+  return `<g transform="translate(${x},${y}) scale(${opts.scale ?? CRAB_SCALE})" opacity="${opts.isDim ? 0.45 : 1}" shape-rendering="crispEdges"><g class="c-${key}${walk}">${body}${group("la")}${group("lb")}</g></g>`;
+};
+
+const FONT = "-apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,system-ui,sans-serif";
+const ink = (light, dark) => [`rgba(0,0,0,${light})`, `rgba(255,255,255,${dark})`];
+const HI = ink(0.9, 0.92);
+const MID = ink(0.68, 0.72);
+const LO = ink(0.52, 0.52);
+const TRACK = ink(0.08, 0.1);
+const NEUTRALS = {
+  t: HI,
+  s: MID,
+  m: LO,
+  k: TRACK,
+  card: ink(0.04, 0.05),
+  chip: ink(0.04, 0.05)
+};
+const STROKES = {
+  ln: ink(0.14, 0.14),
+  "i-m": LO,
+  "i-s": MID,
+  rk: TRACK
+};
+const HEX_RADIX = 16;
+const TINT = ["0.1", "0.16"];
+const LINE$1 = ["0.32", "0.36"];
+const alphaOf = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX)).join(",")},${alpha})`;
+const role = (light, dark) => ({
+  fg: [light, dark],
+  tint: [alphaOf(light, TINT[0]), alphaOf(dark, TINT[1])],
+  line: [alphaOf(light, LINE$1[0]), alphaOf(dark, LINE$1[1])]
+});
+const ROLES = {
+  read: role("#2464A0", "#7FB6E8"),
+  edit: role("#A94A26", "#E58A5F"),
+  plan: role("#A8337F", "#E07BC0"),
+  run: role("#6243C4", "#B19CF3"),
+  search: role("#12757A", "#5CC8C2"),
+  ok: role("#1F6E43", "#6FC593"),
+  warn: role("#8A6000", "#E9B949"),
+  danger: role("#C0263A", "#F2727F")
+};
+const rulesOf = (side) => {
+  const fills = Object.entries(NEUTRALS).map(([cls, pair]) => `.${cls}{fill:${pair[side]}}`);
+  const strokes = Object.entries(STROKES).map(([cls, pair]) => `.${cls}{stroke:${pair[side]}}`);
+  const roles = Object.entries(ROLES).map(([role, c]) => `.f-${role}{fill:${c.fg[side]}}.b-${role}{fill:${c.tint[side]}}.l-${role}{stroke:${c.line[side]}}.i-${role}{stroke:${c.fg[side]}}`);
+  return [...fills, ...strokes, ...roles].join("");
+};
+const TIDEMARK_CSS = `<style>
+${rulesOf(0)}
+@media (prefers-color-scheme: dark){${rulesOf(1)}}
+.live{animation:p 1.8s ease-in-out infinite}@keyframes p{50%{opacity:.35}}
+.chev{transition:transform .16s cubic-bezier(.2,.8,.2,1)}svg:hover .chev{transform:translateX(2px)}
+@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>`;
+const paneSvg = (W, H, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${TIDEMARK_CSS}${CRAB_CSS}${body}</svg>`;
+
+const HOME_LOOK = lookAt(0);
+const SNOOZE$1 = { x1: 27, y1: 6, x2: 30, y2: 2.6, size1: 4.8, size2: 3.5, min1: 9, min2: 7 };
+const snoozeSvg = (x, y, scale) => {
+  const big = Math.max(SNOOZE$1.min1, SNOOZE$1.size1 * scale);
+  const small = Math.max(SNOOZE$1.min2, SNOOZE$1.size2 * scale);
+  const z = (zx, zy, size) => `<text class="m" x="${x + zx * scale}" y="${y + zy * scale}" font-family="${FONT}" font-size="${size}" font-weight="700">z</text>`;
+  return z(SNOOZE$1.x1, SNOOZE$1.y1, big) + z(SNOOZE$1.x2, SNOOZE$1.y2, small);
+};
+const homeCrab = (x, y, opts) => {
+  const { mood } = opts.home;
+  const body = crab$4(x, y, { costume: "other", look: HOME_LOOK, mood, scale: opts.scale });
+  return mood === "sleeping" ? body + snoozeSvg(x, y, opts.scale) : body;
+};
+const FACES = { sleeping: "(-_-) zz", working: "(•_•)", happy: "(^_^)", worried: "(°_°;)" };
+
+const BAND_H = 26;
+const CRAB$3 = { w: 24, y: 2, scale: 0.8 };
+const bandCrabSvg = (mood) => ({
+  source: paneSvg(CRAB$3.w, BAND_H, crab$4(0, CRAB$3.y, { costume: "other", look: HOME_LOOK, mood, scale: CRAB$3.scale })),
+  width: CRAB$3.w,
+  height: BAND_H
+});
+
+const FIRST_PINNED = 1e9;
+const pins = new Map;
+function handleFor(id) {
+  let handle = pins.get(id);
+  if (handle === undefined) {
+    handle = FIRST_PINNED + pins.size;
+    pins.set(id, handle);
+  }
+  return handle;
+}
+const UNDRAWABLE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ud800-\udfff\u{10eeee}]/gu;
+const drawable = (text) => text.replace(UNDRAWABLE, "");
+function drawableProps(el) {
+  const props = el.props;
+  if (typeof props !== "object" || props === null)
+    return el;
+  const cleaned = Object.entries(props).filter(([name, value]) => name !== "key" && typeof value === "string" && drawable(value) !== value);
+  if (cleaned.length === 0)
+    return el;
+  return { ...el, props: { ...props, ...Object.fromEntries(cleaned.map(([name, value]) => [name, drawable(value)])) } };
+}
+function pinNode(node, ctx) {
+  if (typeof node === "string")
+    return drawable(node);
+  if (typeof node !== "object" || node === null)
+    return node;
+  const el = drawableProps(node);
+  const children = el.children?.map((child) => pinNode(child, ctx));
+  const withKids = children === undefined ? el : { ...el, children };
+  if (el.press?.plugin !== "" || typeof el.props?.key !== "string")
+    return withKids;
+  const base = `${ctx.site}\x00${el.type}\x00${el.props.key}`;
+  const nth = ctx.seen.get(base) ?? 0;
+  ctx.seen.set(base, nth + 1);
+  return { ...withKids, press: { plugin: "", handle: handleFor(`${base}\x00${nth}`) } };
+}
+function pinned(site, tree) {
+  if (tree === null || tree === undefined)
+    return tree;
+  const ctx = { site: `${site.surface}\x00${site.component ?? ""}\x00${site.requestId ?? ""}`, seen: new Map };
+  return pinNode(tree, ctx);
+}
+
+const HOUR = 3600000;
+const DAY = 24 * HOUR;
+const FIVE_HOUR = "five_hour";
+const SEVEN_DAY = "seven_day";
+const SPAN_MS = { [FIVE_HOUR]: 5 * HOUR, [SEVEN_DAY]: 7 * DAY };
+const MIN_ELAPSED = 0.05;
+const MIN_PERCENT = 3;
+const FULL$1 = 100;
+const TWO_DIGITS = 2;
+function runwayOf(limit, now) {
+  const span = SPAN_MS[limit.kind];
+  if (span === undefined)
+    return null;
+  const reset = limit.resetsAt === undefined ? Number.NaN : Date.parse(limit.resetsAt);
+  if (Number.isNaN(reset))
+    return { kind: limit.kind, percent: limit.percentUsed, resetsAt: null, endsAt: null };
+  const base = { kind: limit.kind, percent: limit.percentUsed, resetsAt: reset };
+  if (limit.percentUsed >= FULL$1)
+    return { ...base, endsAt: now };
+  const elapsed = now - (reset - span);
+  if (elapsed < span * MIN_ELAPSED || limit.percentUsed < MIN_PERCENT)
+    return { ...base, endsAt: null };
+  const endsAt = now + elapsed * (FULL$1 - limit.percentUsed) / limit.percentUsed;
+  return { ...base, endsAt: endsAt < reset ? endsAt : null };
+}
+function whenText(at, now) {
+  const moment = new Date(at);
+  const clock = `${String(moment.getHours()).padStart(TWO_DIGITS, "0")}:${String(moment.getMinutes()).padStart(TWO_DIGITS, "0")}`;
+  const isToday = moment.toDateString() === new Date(now).toDateString();
+  return isToday ? clock : `${t().stripDays[moment.getDay()] ?? ""} ${clock}`.trim();
+}
+
+const CHIP_H = 28;
+const TYPE_PX = 14;
+const SLACK = 1.08;
+const BUTTON_PAD = 28;
+const FACT_GAP_CELLS = 2;
+const PX_PER_CELL = 8.8;
+const FACT_GAP = FACT_GAP_CELLS * PX_PER_CELL;
+const PANEL = "modz";
+const wordsW = (s) => Math.ceil(textWidth(s, TYPE_PX) * SLACK);
+const buttonW = (label) => wordsW(label) + BUTTON_PAD;
+const valueText = (chip) => [chip.value, chip.note ?? ""].filter(Boolean).join(" · ");
+const valueW = (chip) => Math.max(wordsW(valueText(chip)), wordsW(valueText({ ...chip, value: chip.widest ?? chip.value })));
+const chipWidth = (chip) => buttonW(chip.label) + valueW(chip);
+
+const withoutNote = (slot) => {
+  const { note: _dropped, ...chip } = slot.chip;
+  return slot.isNoteKept === true ? slot : { ...slot, chip };
+};
+const drawingOf = (slot) => slot.art?.[slot.tier ?? "full"];
+const artW = (drawn) => drawn.width + buttonW(t().stripTeamPress);
+const fitW = (slot) => {
+  const drawn = drawingOf(slot);
+  if (drawn !== undefined)
+    return artW(drawn);
+  return slot.chip.value === "" ? buttonW(slot.chip.label) : chipWidth(slot.chip);
+};
+const rowW = (row) => row.reduce((sum, slot) => sum + fitW(slot), 0) + FACT_GAP * Math.max(0, row.length - 1);
+function trimmed(slots, width) {
+  let row = rowW(slots) > width ? slots.map(withoutNote) : [...slots];
+  while (rowW(row) > width && row.some((slot) => slot.rank > 0)) {
+    const top = Math.max(...row.map((slot) => slot.rank));
+    row = row.filter((slot) => slot.rank !== top);
+  }
+  return row;
+}
+const quiet = (row) => row.map(withoutNote);
+function withTeam(slots, width) {
+  const team = slots.find((slot) => slot.art !== undefined);
+  const others = slots.filter((slot) => slot !== team);
+  if (team === undefined)
+    return trimmed(others, width);
+  const yielding = quiet(others.filter((slot) => slot.rank < team.rank));
+  const tries = [[others, "full"], [others, "bare"], [quiet(others), "bare"], [quiet(others), "face"], [yielding, "face"]];
+  const hit = tries.find(([row, tier]) => rowW([...row, { ...team, tier }]) <= width);
+  if (hit === undefined)
+    return trimmed(others, width);
+  const [row, tier] = hit;
+  return slots.flatMap((slot) => slot === team ? [{ ...team, tier }] : row.filter((kept) => kept.chip.id === slot.chip.id));
+}
+function fitRow(slots, width) {
+  return withTeam(slots, width);
+}
+
+function planWords(steps) {
+  if (steps.length === 0)
+    return null;
+  const live = steps.findIndex((step) => step.status === "in_progress");
+  const index = live === -1 ? steps.findIndex((step) => step.status !== "completed") : live;
+  const current = steps[index];
+  if (current === undefined)
+    return { at: t().stripPlanDone(steps.length), subject: "" };
+  return { at: t().stripPlanAt(index + 1, steps.length), subject: current.subject };
+}
+const INK = { ok: "success", warn: "warning", danger: "error" };
+const SEVERITY = { ok: 1, warn: 2, danger: 3 };
+const loudest = (row) => row.reduce((top, slot) => {
+  const tone = slot.chip.tone;
+  if (tone === undefined)
+    return top;
+  return top?.chip.tone !== undefined && SEVERITY[top.chip.tone] >= SEVERITY[tone] ? top : slot;
+}, undefined);
+function factOf(ui, slot, isLoud) {
+  const { Box, Button, Svg, Text } = ui;
+  const { id, label, tone } = slot.chip;
+  const drawing = drawingOf(slot);
+  if (drawing !== undefined) {
+    return h(Box, {
+      key: `savvy-chip-${id}`,
+      flexDirection: "row",
+      alignItems: "center",
+      flexShrink: 0
+    }, h(Svg, {
+      key: `savvy-chip-pic-${id}`,
+      source: drawing.source,
+      alt: drawing.alt,
+      width: drawing.width,
+      height: CHIP_H
+    }), h(Button, {
+      key: `savvy-chip-press-${id}`,
+      label: t().stripTeamPress,
+      plain: true,
+      dimColor: true,
+      onPress: slot.press
+    }));
+  }
+  return h(Box, {
+    key: `savvy-chip-${id}`,
+    flexDirection: "row",
+    alignItems: "center",
+    flexShrink: 0
+  }, h(Button, {
+    key: `savvy-chip-press-${id}`,
+    label,
+    plain: true,
+    dimColor: true,
+    onPress: slot.press
+  }), h(Text, {
+    tabular: true,
+    ...tone === undefined || !isLoud ? {} : { color: INK[tone] }
+  }, valueText(slot.chip)));
+}
+function planLine(ui, steps, onPress) {
+  const plan = planWords(steps);
+  if (plan === null)
+    return null;
+  const { Box, Button, Text } = ui;
+  return h(Box, {
+    key: "savvy-plan",
+    flexDirection: "row",
+    alignItems: "center"
+  }, h(Button, {
+    key: "savvy-chip-press-plan",
+    label: t().stripPlan,
+    plain: true,
+    dimColor: true,
+    onPress
+  }), h(Box, {
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0
+  }, h(Text, null, plan.subject === "" ? h(Text, {
+    color: INK.ok
+  }, "✓ ") : "", h(Text, {
+    bold: true
+  }, plan.at), plan.subject === "" ? "" : `: ${plan.subject}`)));
+}
+function panelButton(ui, panel) {
+  const { Button, Text } = ui;
+  return h(Button, {
+    key: "savvy-panel",
+    label: PANEL,
+    plain: true,
+    onPress: panel.press
+  }, h(Text, {
+    color: "claude",
+    bold: true
+  }, PANEL));
+}
+function factsRow$1(ui, row) {
+  const { Box } = ui;
+  const panel = row.find((slot) => slot.chip.id === PANEL);
+  const left = row.filter((slot) => slot !== panel && slot.art === undefined);
+  const right = row.filter((slot) => slot.art !== undefined);
+  const loud = loudest(left);
+  return h(Box, {
+    key: "savvy-facts",
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: FACT_GAP_CELLS
+  }, left.map((slot) => factOf(ui, slot, slot === loud)), h(Box, {
+    key: "savvy-facts-spring",
+    flexGrow: 1
+  }), right.map((slot) => factOf(ui, slot, false)), panel === undefined ? null : panelButton(ui, panel));
+}
+
+const worked = new Map;
+function withCrew(steps, crew) {
+  const current = steps.find((step) => step.status === "in_progress");
+  for (const subject of worked.keys())
+    if (!steps.some((step) => step.subject === subject))
+      worked.delete(subject);
+  for (const a of crew) {
+    const subject = a.planStep?.subject ?? current?.subject;
+    if (a.isMain === true || subject === undefined)
+      continue;
+    const seen = worked.get(subject) ?? new Map;
+    seen.set(a.id, { name: lookOf$1(a).name, shell: lookOf$1(a).shell });
+    worked.set(subject, seen);
+  }
+  return steps.map((step) => ({ ...step, crew: [...worked.get(step.subject)?.values() ?? []] }));
+}
+const WALK_MS = 3600;
+const stood = { x: Number.NaN, from: Number.NaN, at: 0 };
+function walkFrom(x, now) {
+  if (!Number.isNaN(stood.x) && x !== stood.x) {
+    stood.from = stood.x;
+    stood.at = now;
+  }
+  stood.x = x;
+  return now - stood.at < WALK_MS ? stood.from : undefined;
+}
+const TICK_MS$1 = 2500;
+const ticks = new Map;
+function tickedOf(steps, now) {
+  for (const step of steps) {
+    const seen = ticks.get(step.subject);
+    if (step.status !== "completed")
+      ticks.set(step.subject, 0);
+    else if (seen === 0)
+      ticks.set(step.subject, now);
+    else if (seen === undefined)
+      ticks.set(step.subject, -1);
+  }
+  return steps.flatMap((step, i) => {
+    const at = ticks.get(step.subject) ?? -1;
+    return step.status === "completed" && at > 0 && now - at < TICK_MS$1 ? [i] : [];
+  });
+}
+const ARRIVE_MS = 2000;
+const LEAVE_MS = 2600;
+function helpersOf(agents, now) {
+  return agents.flatMap((run) => {
+    if (run.isMain === true)
+      return [];
+    if (isOpen(run))
+      return [{ run, motion: now - run.startedAt < ARRIVE_MS ? "arrive" : "" }];
+    return run.endedAt !== undefined && now - run.endedAt < LEAVE_MS ? [{ run, motion: "leave" }] : [];
+  });
+}
+
+const THOUGHT = {
+  other: [7, 12, 17].map((cx, i) => `<circle class="s d${i + 1}" cx="${cx}" cy="7.5" r="1.6"/>`).join(""),
+  read: `<rect class="i-read" x="7" y="2.5" width="10" height="10" rx="1.5" fill="none" stroke-width="1.2"/>${[5, 7.5, 10].map((y, i) => `<rect class="f-read ty${i + 1}" x="9.5" y="${y}" width="5" height="1"/>`).join("")}`,
+  edit: [5.5, 10.25, 15].map((x, i) => `<rect class="f-edit ty${i + 1}" x="${x}" y="5.5" width="3.5" height="4" rx=".8"/>`).join(""),
+  run: '<polyline class="i-run" points="6.5,4.5 10,7.5 6.5,10.5" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect class="f-run car" x="12.5" y="9" width="5.5" height="1.6"/>',
+  agent: [6, 11, 16].map((x, i) => `<rect class="f-plan d${i + 1}" x="${x}" y="6" width="3" height="3"/>`).join("")
+};
+const HAPPY = '<path class="i-ok chk" d="M7.5 7.8l3 3 6-6.2" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>';
+const WORRIED = '<rect class="f-warn live" x="11" y="3" width="2" height="6" rx="1"/><rect class="f-warn live" x="11" y="10.4" width="2" height="2" rx="1"/>';
+const BUBBLE = { x: -19, y: -45, w: 24, h: 15 };
+const bubble = (inner) => `<g transform="translate(${BUBBLE.x},${BUBBLE.y})"><rect class="card ln" x=".5" y=".5" width="${BUBBLE.w - 1}" height="${BUBBLE.h - 1}" rx="7" stroke-width="1"/><circle class="card ln" cx="21" cy="17.5" r="1.8" stroke-width="1"/><circle class="card ln" cx="24.5" cy="21" r="1.1" stroke-width="1"/>${inner}</g>`;
+const overhead = (inner, top) => `<g transform="translate(${-BUBBLE.w / 2},${top - BUBBLE.h - 6})"><rect class="card ln" x=".5" y=".5" width="${BUBBLE.w - 1}" height="${BUBBLE.h - 1}" rx="7" stroke-width="1"/><circle class="card ln" cx="${BUBBLE.w / 2}" cy="${BUBBLE.h + 2.2}" r="1.5" stroke-width="1"/>${inner}</g>`;
+
+const stroke = (cls, d, width = 1.3) => `<path class="${cls}" d="${d}" fill="none" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const MORE = {
+  search: `<g class="swp"><circle class="i-read" cx="10.5" cy="6.8" r="3.2" fill="none" stroke-width="1.4"/>${stroke("i-read", "M12.9 9.2l2.6 2.6", 1.6)}</g>`,
+  test: [4.5, 9.5, 14.5].map((x, i) => stroke(`i-ok ty${i + 1}`, `M${x} 7.6l1.6 1.6 3-3.4`, 1.5)).join(""),
+  save: '<path class="f-warn dropin" d="M9 2.8h6v9.6l-3-2.4-3 2.4z"/>',
+  web: `<circle class="i-read" cx="12" cy="7.5" r="4.6" fill="none" stroke-width="1.2"/>${stroke("i-read", "M7.4 7.5h9.2", 1)}<ellipse class="i-read spin" cx="12" cy="7.5" rx="2.2" ry="4.6" fill="none" stroke-width="1"/>`,
+  message: `${stroke("i-plan trail", "M3.2 6h2M2.6 9h2.6", 1)}<g class="fly"><rect class="i-plan" x="7" y="4" width="10" height="7" rx="1" fill="none" stroke-width="1.2"/>${stroke("i-plan", "M7.5 4.6l4.5 3.6 4.5-3.6", 1.2)}</g>`,
+  wait: `<circle class="i-m" cx="12" cy="7.5" r="4.6" fill="none" stroke-width="1.2"/>${stroke("i-m hand", "M12 7.5V4.4")}`
+};
+const thoughtOf = (kind) => kind === "read" || kind === "edit" || kind === "run" || kind === "agent" || kind === "other" ? THOUGHT[kind] : MORE[kind];
+const ROW_CSS = `<style>
+.swp{animation:swp 1.8s ease-in-out infinite}@keyframes swp{0%,100%{transform:translateX(-2.5px)}50%{transform:translateX(3px)}}
+.dropin{animation:dropin 1.8s cubic-bezier(.3,1.4,.5,1) infinite}@keyframes dropin{0%{transform:translateY(-5px);opacity:0}35%,100%{transform:translateY(0);opacity:1}}
+.spin{transform-box:fill-box;transform-origin:center;animation:spin 2.2s ease-in-out infinite}@keyframes spin{50%{transform:scaleX(.15)}}
+.fly{animation:fly 1.8s ease-in infinite}@keyframes fly{0%{transform:translateX(-3px);opacity:0}20%{opacity:1}70%{transform:translateX(2px);opacity:1}100%{transform:translateX(8px);opacity:0}}
+.trail{animation:trail 1.8s ease-in infinite}@keyframes trail{0%,55%{opacity:0}75%{opacity:.9}100%{opacity:0}}
+.hand{transform-box:fill-box;transform-origin:50% 100%;animation:hand 4s steps(12) infinite}@keyframes hand{to{transform:rotate(360deg)}}
+.mv-read,.mv-web{animation:hops 3.4s ease-in-out infinite}.mv-search{animation:hops 1.7s ease-in-out infinite}
+.mv-edit,.mv-run,.mv-test,.mv-save{animation:hops 1.3s ease-in-out infinite}.mv-agent,.mv-other{animation:hops 4.2s ease-in-out infinite}
+@keyframes hops{0%,100%{transform:translate(0,0)}12%{transform:translate(2.5px,-5px)}25%{transform:translate(5px,0)}37%{transform:translate(7.5px,-5px)}50%{transform:translate(10px,0)}62%{transform:translate(7.5px,-5px)}75%{transform:translate(5px,0)}87%{transform:translate(2.5px,-5px)}}
+.mv-message{animation:nod 2s ease-out infinite}@keyframes nod{0%,30%,100%{transform:translateY(0)}12%{transform:translateY(-5px)}}
+.wig{transform-box:fill-box;transform-origin:50% 100%}.who:hover .wig{animation:wig .45s ease-in-out 2}
+@keyframes wig{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
+.born{transform-box:fill-box;transform-origin:50% 100%;animation:born .5s cubic-bezier(.3,1.5,.5,1) both}
+@keyframes born{from{transform:scale(0);opacity:0}}
+.hop{animation:hop .5s ease-out both}@keyframes hop{40%{transform:translateY(-5px)}}
+.once,.once *{animation-iteration-count:2!important}
+</style>`;
+
+const SIZE = 12.5;
+const LINE = 16;
+const PAD$2 = { x: 10, y: 8 };
+const RADIUS = 8;
+const GAP$1 = 8;
+const EDGE$2 = 4;
+const MAX_W$1 = 300;
+const BOLD$2 = 1.08;
+function wrap(text, maxW, max) {
+  const lines = [];
+  let line = "";
+  for (const word of text.split(/\s+/).filter(Boolean).map((one) => fitText(one, SIZE, maxW))) {
+    const next = line === "" ? word : `${line} ${word}`;
+    if (textWidth(next, SIZE) <= maxW || line === "")
+      line = next;
+    else {
+      lines.push(line);
+      line = word;
+    }
+  }
+  if (line !== "")
+    lines.push(line);
+  if (lines.length <= max)
+    return lines;
+  const kept = lines.slice(0, max);
+  kept[max - 1] = fitText(`${kept[max - 1]}…`, SIZE, maxW);
+  return kept;
+}
+const widthOf$1 = (line) => textWidth(line.label === undefined ? line.text : `${line.label}  ${line.text}`, SIZE) * (line.isBold ? BOLD$2 : 1);
+function lay(lines, innerW) {
+  return lines.flatMap((line) => {
+    const labelW = line.label === undefined ? 0 : textWidth(`${line.label}  `, SIZE);
+    const parts = wrap(line.text, innerW - labelW, line.max ?? 1);
+    return parts.map((text, i) => ({ text, isBold: line.isBold === true, ...i === 0 && line.label !== undefined ? { label: line.label } : {}, ...line.tone === undefined ? {} : { tone: line.tone } }));
+  });
+}
+const tspan = (l) => {
+  const label = l.label === undefined ? "" : `<tspan class="cl">${xml(l.label)}</tspan><tspan>  </tspan>`;
+  const cls = l.tone ?? "ct";
+  return `${label}<tspan class="${cls}"${l.isBold ? ' font-weight="600"' : ""}>${xml(l.text)}</tspan>`;
+};
+function placed(target, size, box) {
+  const right = box.width - (target.x + target.halfW + GAP$1) - EDGE$2;
+  const left = target.x - target.halfW - GAP$1 - EDGE$2;
+  const x = right >= size.w || right >= left ? target.x + target.halfW + GAP$1 : target.x - target.halfW - GAP$1 - size.w;
+  const clampX = Math.min(Math.max(EDGE$2, x), box.width - EDGE$2 - size.w);
+  const y = Math.min(Math.max(EDGE$2, target.y - size.h / 2), box.height - EDGE$2 - size.h);
+  return { x: clampX, y };
+}
+function cardSvg(id, lines, target, box) {
+  const room = Math.max(box.width / 2 - target.halfW - GAP$1 - EDGE$2 * 2, 140);
+  const natural = Math.max(...lines.map(widthOf$1)) + PAD$2.x * 2;
+  const w = Math.ceil(Math.min(MAX_W$1, room, natural));
+  const laid = lay(lines, w - PAD$2.x * 2);
+  const h = laid.length * LINE + PAD$2.y * 2 - 2;
+  const at = placed(target, { w, h }, box);
+  const text = laid.map((l, i) => `<text x="${PAD$2.x}" y="${PAD$2.y + 11.5 + i * LINE}">${tspan(l)}</text>`).join("");
+  return `<g class="cd cd-${id}" transform="translate(${at.x.toFixed(1)},${at.y.toFixed(1)})"><rect class="cbg" width="${w}" height="${h}" rx="${RADIUS}" filter="url(#csh)"/><g font-family="${FONT}" font-size="${SIZE}">${text}</g></g>`;
+}
+const hoverPair = (target, card) => `<rect class="hk" x="${(target.x - target.halfW).toFixed(1)}" y="${(target.y - target.halfH).toFixed(1)}" width="${(target.halfW * 2).toFixed(1)}" height="${(target.halfH * 2).toFixed(1)}" rx="6"/>${card}`;
+const CARD_DEFS = '<filter id="csh" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity=".22"/></filter>';
+const CARD_CSS = `<style>
+.hk{fill:currentColor;color:#000;fill-opacity:0;cursor:default;transition:fill-opacity .12s ease-out}.hk:hover{fill-opacity:.06}
+.cd{opacity:0;pointer-events:none;transition:opacity .12s ease-out}.hk:hover+.cd{opacity:1;transition-delay:.06s}
+.cbg{fill:rgba(255,255,255,.96);stroke:rgba(0,0,0,.14);stroke-width:1}.ct{fill:rgba(0,0,0,.9)}.cl{fill:rgba(0,0,0,.52)}
+@media (prefers-color-scheme: dark){.hk{color:#fff}.cbg{fill:rgba(12,14,20,.9);stroke:rgba(255,255,255,.14)}.ct{fill:rgba(255,255,255,.92)}.cl{fill:rgba(255,255,255,.52)}}
+</style>`;
+
+const PIXEL_GLYPHS = {
+  sparkle: ["X.....X", "X.X.X.X", ".XXXXX.", "XXXXXXX", ".X.X.X."],
+  folder: ["XXX....", "XXXXXXX", "X.....X", "X.....X", "XXXXXXX"],
+  list: ["X.XXXXX", ".......", "X.XXXXX", ".......", "X.XXX.."],
+  bell: ["X.....X", ".X...X.", "..X.X..", "...X...", "...X...", "..XXX.."],
+  check: [".....XX", "....XX.", "XX.XX..", ".XXX...", "..X...."],
+  bookmark: ["XXXXX", "XXXXX", "XXXXX", "XX.XX", "X...X"],
+  rewind: ["..X..X", ".XX.XX", "XXXXXX", ".XX.XX", "..X..X"],
+  gauge: ["....X..", "..X.X..", "..X.X.X", "X.X.X.X", "X.X.X.X"],
+  bolt: ["...XX", "..XX.", ".XXXX", "..XX.", ".XX.."],
+  flag: ["...X...", "....X..", "XXXXXX.", "....X..", "...X..."],
+  eye: ["..XXX..", ".X...X.", "X..X..X", ".X...X.", "..XXX.."],
+  cube: ["XX.XX", "XX.XX", ".....", "XX.XX", "XX.XX"],
+  layers: ["..XXXXX", ".......", ".XXXXX.", ".......", "XXXXX.."],
+  star: ["...X...", "...X...", "XXXXXXX", "..XXX..", ".XX.XX."],
+  search: [".XXX...", "X...X..", "X...X..", "X...X..", ".XXXX..", "....XX.", ".....XX"],
+  pencil: [".....XX", "....XXX", "...XXX.", "..XXX..", ".XXX...", "XX.....", "X......"],
+  terminal: ["X......", ".X.....", "..X....", ".X.....", "X..XXXX"],
+  shield: ["XXXXXXX", "XXXXX.X", "X.XX.XX", "XX..XXX", ".XXXXX.", "..XXX..", "...X..."],
+  branch: ["X....X.", "X....X.", "X....X.", "X...X..", "XXXX...", "X......", "X......"],
+  trash: ["..XXX..", "XXXXXXX", ".......", ".X.X.X.", ".X.X.X.", ".X.X.X.", ".XXXXX."],
+  globe: ["..XXX..", ".X.X.X.", "X..X..X", "XXXXXXX", "X..X..X", ".X.X.X.", "..XXX.."],
+  clock: ["..XXX..", ".X...X.", "X..X..X", "X..XX.X", "X.....X", ".X...X.", "..XXX.."],
+  plug: [".X.X.", ".X.X.", "XXXXX", "XXXXX", ".XXX.", "..X..", "..X.."]
+};
+const FALLBACK = PIXEL_GLYPHS.cube;
+const ROUND = 0.22;
+const num = (value) => String(Math.round(value * 100) / 100);
+function rectsOf(grid, o, mark, index) {
+  return grid.flatMap((row, r) => [...row].map((c, col) => c === mark ? `<rect x="${num(o.x + col * o.pitch)}" y="${num(o.y + r * o.pitch)}" width="${o.cell}" height="${o.cell}" rx="${num(o.cell * ROUND)}"${o.cellAttrs?.({ row: r, col, index, isTone: mark === "o" }) ?? ""}/>` : "")).join("");
+}
+function cells(grid, o, index = 0) {
+  const main = `<g class="${o.className}">${rectsOf(grid, o, "X", index)}</g>`;
+  const tone = o.toneClass === undefined ? "" : rectsOf(grid, o, "o", index);
+  return tone === "" ? main : `<g class="${o.toneClass}">${tone}</g>${main}`;
+}
+function pixelGrid(grid, o) {
+  const size = sizeOf(grid, o.pitch, o.cell);
+  return cells(grid, { ...o, x: o.x + (o.box - size.width) / 2, y: o.y + (o.box - size.height) / 2 });
+}
+const sizeOf = (grid, pitch, cell) => ({
+  width: Math.max(...grid.map((row) => row.length)) * pitch - (pitch - cell),
+  height: grid.length * pitch - (pitch - cell)
+});
+function pixelGlyph(name, o) {
+  return pixelGrid(PIXEL_GLYPHS[name] ?? FALLBACK, o);
+}
+
+const TIER_COLOR = {
+  fable: "#7F77DD",
+  heavy: "#D85A30",
+  careful: "#BA7517",
+  medium: "#378ADD",
+  light: "#1D9E75",
+  other: "#888780"
+};
+const TIER_MODEL = {
+  fable: "Fable · high",
+  heavy: "Opus · xhigh",
+  careful: "Opus · high",
+  medium: "Opus · medium",
+  light: "Opus · low"
+};
+const EFFORT_TIER = {
+  max: "heavy",
+  xhigh: "heavy",
+  high: "careful",
+  medium: "medium",
+  low: "light"
+};
+const colorOf = (tier) => TIER_COLOR[tier] ?? "#888780";
+const savvyTierOf = (type) => {
+  const bare = type.replace(/^[^:]*:/, "");
+  const tier = bare.replace(/^savvy-/, "").toLowerCase();
+  return bare.startsWith("savvy-") && Object.hasOwn(TIER_MODEL, tier) ? tier : null;
+};
+const effortTierOf = (effort = "") => Object.hasOwn(EFFORT_TIER, effort) ? EFFORT_TIER[effort] ?? null : null;
+const tierOf = (a) => savvyTierOf(a.type) ?? effortTierOf(a.effort) ?? "other";
+const TRADE_COSTUME = { search: "heavy", scout: "explore", build: "careful", run: "light", web: "fable", cook: "medium" };
+const dressOf = (a) => {
+  if (a.trade === undefined)
+    return { costume: "other" };
+  const tier = tierOf(a);
+  return { costume: TRADE_COSTUME[a.trade] ?? a.trade, accent: tier === "other" ? undefined : colorOf(tier) };
+};
+const effortWord = (effort = "") => t().efforts[effort] ?? effort;
+const plannedTierOf = (tier) => Object.hasOwn(TIER_MODEL, tier) ? tier : "other";
+
+const CRAB$2 = { w: 36, h: 32 };
+const PULSE = 12;
+const PULSE_CORE = 3;
+const stepsOf = (a) => {
+  if (a.stepTotal)
+    return `${a.stepDone ?? 0}/${a.stepTotal}${a.stepNote ? " · " + a.stepNote : ""}`;
+  const own = countTasks(a.todos ?? []);
+  if (!own.total)
+    return "";
+  const active = (a.todos ?? []).find((task) => task.status === "in_progress");
+  return `${own.done}/${own.total}${active && isWorking$1(a) ? " · " + active.title : ""}`;
+};
+const UNNAMED = ["", "inherit"];
+const hasModelName = (a) => !UNNAMED.includes(a.model ?? "");
+const modelLine = (a) => {
+  const round = a.round > 1 ? `${t().round} ${a.round}` : "";
+  const model = hasModelName(a) ? modelName(a.model) : "";
+  return [model, effortWord(a.effort), round].filter(Boolean).join(" · ");
+};
+const crabSvg = (opts) => paneSvg(CRAB$2.w, CRAB$2.h, crab$4(1, 0, opts));
+const CARD_CRAB = { w: 30, h: 28, scale: 0.92 };
+const cardCrabSvg = (opts) => paneSvg(CARD_CRAB.w, CARD_CRAB.h, crab$4(1, 0, { ...opts, scale: CARD_CRAB.scale }));
+const HERO_CRAB = { w: 70, h: 66, scale: 2.3 };
+const heroCrabSvg = (home) => paneSvg(HERO_CRAB.w, HERO_CRAB.h, homeCrab(0, 2, { home, scale: HERO_CRAB.scale }));
+const pulseSvg = () => {
+  const c = PULSE / 2;
+  return paneSvg(PULSE, PULSE, `<circle class="f-edit live" cx="${c}" cy="${c}" r="${PULSE_CORE}"/>`);
+};
+const OUTCOME = 12;
+const outcomeSvg = (isOk) => {
+  const path = isOk ? "M2.5 6.4 5 8.8 9.6 3.4" : "M3 3 9 9M9 3 3 9";
+  return paneSvg(OUTCOME, OUTCOME, `<path class="${isOk ? "i-m" : "i-danger"} m-draw" d="${path}" pathLength="1" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`);
+};
+const plannedLine = (p) => {
+  const [model = "", effort] = (TIER_MODEL[plannedTierOf(p.tier)] ?? "").split(" · ");
+  const parts = [model, effort === undefined ? "" : effortWord(effort)];
+  if (p.after.length)
+    parts.push(t().after(p.after.join(", ")));
+  return parts.filter(Boolean).join(" · ");
+};
+const STEP_ICON = 16;
+const STEP_CELL = 1.8;
+const STEP_PITCH = 2.2;
+const STEP_LOOK = {
+  read: ["eye", "read"],
+  search: ["search", "search"],
+  web: ["globe", "search"],
+  service: ["plug", "search"],
+  edit: ["pencil", "edit"],
+  save: ["bookmark", "edit"],
+  run: ["terminal", "run"],
+  install: ["cube", "run"],
+  github: ["branch", "run"],
+  test: ["check", "ok"],
+  agent: ["sparkle", "plan"],
+  plan: ["list", "plan"],
+  wait: ["clock", "warn"],
+  ask: ["bell", "warn"],
+  delete: ["trash", "danger"]
+};
+const stepIconSvg = (kind) => {
+  const [glyph, role] = STEP_LOOK[kind];
+  return paneSvg(STEP_ICON, STEP_ICON, pixelGlyph(glyph, { x: 0, y: 0, box: STEP_ICON, cell: STEP_CELL, pitch: STEP_PITCH, className: `f-${role}` }));
+};
+
+const HISTORY_MAX = 150;
+const READ = ["Read", "Grep", "Glob", "LS", "WebFetch", "WebSearch", "NotebookRead"];
+const EDIT = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
+const RUN = ["Bash", "BashOutput", "KillShell", "Monitor"];
+const AGENT = ["Agent", "Task", "SendMessage"];
+const kindOf = (tool) => {
+  if (READ.includes(tool))
+    return "read";
+  if (EDIT.includes(tool))
+    return "edit";
+  if (RUN.includes(tool))
+    return "run";
+  return AGENT.includes(tool) ? "agent" : "other";
+};
+const KIND_GLYPH = { read: "◇", edit: "✎", run: "❯", agent: "◆", other: "•" };
+const pathOf$1 = (call) => {
+  const value = call.file_path ?? call.notebook_path;
+  return typeof value === "string" && value.startsWith("/") ? value : undefined;
+};
+const openEvent = (a, facts) => {
+  const tool = String(facts.call.tool ?? "");
+  const owed = a.reason !== undefined && a.reason.left > 0 ? a.reason : undefined;
+  const event = { id: facts.id, tool: toolName(tool), target: toolTarget(facts.call), plain: plainCall(tool, facts.call, plainLang()), why: purposeOf(facts.call) || undefined, because: owed?.text, path: pathOf$1(facts.call), at: facts.at };
+  return { ...a, reason: owed ? { ...owed, left: owed.left - 1 } : a.reason, history: [...a.history ?? [], event].slice(-HISTORY_MAX) };
+};
+const withReason = (a, step) => {
+  const text = reasonOf(step.answer);
+  if (text === "" || step.calls === 0)
+    return a.reason ? { ...a, reason: undefined } : a;
+  const list = a.history ?? [];
+  const opened = list.filter((e) => e.at >= step.sentAt).slice(-step.calls);
+  const history = list.map((e) => opened.includes(e) ? { ...e, because: text } : e);
+  return { ...a, history, reason: { text, left: step.calls - opened.length } };
+};
+const closeEvent = (a, facts) => {
+  const list = a.history ?? [];
+  const name = toolName(facts.tool);
+  const isOpen = (e) => e.endAt === undefined && (facts.id ? e.id === facts.id : e.tool === name);
+  const index = list.map(isOpen).lastIndexOf(true);
+  if (index < 0)
+    return a;
+  const closed = list.map((e, i) => i === index ? { ...e, endAt: facts.at, isError: facts.isError } : e);
+  return { ...a, history: closed };
+};
+
+const SECOND = 1000;
+const PATH = /^[~.]?\//;
+const agoOf = (ms) => ms < SECOND ? t().now : t().ago(roughSpan(ms));
+const AT_REST = { done: "done", failed: "failed", stopped: "failed", ended: "ended", silent: "quiet", waiting: "waiting" };
+const stateOf$1 = (a, last) => {
+  const rest = AT_REST[crewStateOf(a).kind];
+  if (rest !== undefined)
+    return rest;
+  if (!last)
+    return "starting";
+  return last.endAt === undefined ? "call" : "thinking";
+};
+const waitWord = (crew) => {
+  const words = t().waits;
+  if (crew.waitsOn === "child" && crew.child !== undefined)
+    return words.child(crew.child);
+  return crew.waitsOn === "message" ? words.message : words.own;
+};
+const verbOf = (a, now) => {
+  const { state, kind, at } = now;
+  const s = t();
+  const last = a.history?.at(-1);
+  if (state === "call")
+    return last?.why ?? last?.plain ?? s.doing[kind];
+  if (state === "thinking")
+    return s.thinking;
+  if (state === "starting")
+    return s.starting;
+  if (state === "quiet")
+    return stuckOf(a, at)?.reason ?? s.thinking;
+  if (state === "waiting")
+    return waitWord(crewStateOf(a));
+  if (state === "ended")
+    return s.rowEnded.gone;
+  if (state === "done")
+    return s.completed;
+  return a.endReason === "aborted" ? s.aborted : s.failedNow;
+};
+function nowOf(a, at) {
+  const last = a.history?.at(-1);
+  const state = stateOf$1(a, last);
+  const kind = last ? kindOf(last.tool) : "other";
+  const isLatest = last !== undefined && last.tool === a.lastTool;
+  const target = (isLatest ? a.lastDetail : undefined) ?? last?.target ?? "";
+  const verb = verbOf(a, { state, kind, at });
+  if (!last)
+    return { state, kind, verb, tool: "", target: "", isPath: false, span: "" };
+  const span = state === "call" ? roughSpan(at - last.at) : state === "quiet" || state === "waiting" ? "" : agoOf(at - last.at);
+  const said = state === "call" ? undefined : last.why ?? (last.plain && doneOf(last.plain, plainLang()));
+  if (said)
+    return { state, kind, verb, tool: said, target: "", isPath: false, span };
+  return { state, kind, verb, tool: last.tool, target, isPath: PATH.test(target), span };
+}
+
+const SCALE = 0.9;
+const FEET$1 = 26;
+const W = 30 * SCALE;
+const SPACE = 4;
+const CLEAR = { right: 28, left: 41 };
+const SHOWN = 6;
+const HIT$1 = { halfW: 15, halfH: 20 };
+const CARD = { task: 2, doing: 1 };
+function stepOf(run, spec) {
+  const step = run.planStep;
+  if (step === undefined)
+    return spec.standIndex;
+  const bySubject = spec.steps.findIndex((s) => s.subject === step.subject);
+  if (bySubject >= 0)
+    return bySubject;
+  return step.at >= 1 && step.at <= spec.steps.length ? step.at - 1 : spec.standIndex;
+}
+const offsetOf = (k, isLeadThere) => {
+  const side = k % 2 === 0 ? 1 : -1;
+  const rank = Math.floor(k / 2);
+  if (isLeadThere)
+    return side * ((side > 0 ? CLEAR.right : CLEAR.left) + SPACE + W / 2 + rank * (W + SPACE));
+  const fan = Math.ceil(k / 2);
+  return k === 0 ? 0 : (k % 2 === 1 ? 1 : -1) * fan * (W + SPACE);
+};
+function placesOf(spec) {
+  const shown = spec.helpers.slice(-SHOWN);
+  const counts = new Map;
+  return shown.map((helper) => {
+    const index = spec.steps.length === 0 ? -1 : stepOf(helper.run, spec);
+    const k = counts.get(index) ?? 0;
+    counts.set(index, k + 1);
+    const base = index < 0 ? spec.stand : spec.at[index] ?? spec.stand;
+    const x = base + offsetOf(k, index < 0 || index === spec.standIndex);
+    return { helper, x: Math.min(Math.max(W / 2 + SPACE, x), spec.box.width - W / 2 - SPACE) };
+  });
+}
+const isLeaving = (h) => h.motion === "leave";
+function bubbleOf(h) {
+  if (isLeaving(h))
+    return overhead(kindOf$3(h.run) === "failed" || kindOf$3(h.run) === "stopped" ? WORRIED : HAPPY, -FEET$1 * SCALE);
+  const words = outsideWords(h.run, t());
+  return overhead(thoughtOf(words === undefined ? h.run.lastKind ?? "other" : "message"), -FEET$1 * SCALE);
+}
+function minutesText(ms) {
+  const minutes = Math.max(1, Math.floor(ms / 60000));
+  const hours = Math.floor(minutes / 60);
+  return hours > 0 ? `${t().hours(hours)} ${t().minutes(minutes % 60)}` : t().minutes(minutes);
+}
+const TENTHS = 10;
+const roughCost = (usd) => {
+  const rounded = Math.round(usd * TENTHS) / TENTHS;
+  return usd > 0 && rounded === 0 ? `<${fmtCost(1 / TENTHS)}` : fmtCost(rounded);
+};
+const restOf = (run, now) => {
+  const crew = crewStateOf(run);
+  if (crew.kind === "waiting")
+    return waitWord(crew);
+  return stuckOf(run, now)?.reason;
+};
+function linesOf$1(h, now) {
+  const { run } = h;
+  const words = outsideWords(run, t());
+  const card = t().stripCard;
+  const spec = words === undefined ? [hasModelName(run) ? modelName(run.model) : "", run.effort === undefined ? "" : effortWord(run.effort)] : [words.spec];
+  const head = [lookOf$1(run).name, ...spec].filter(Boolean).join(" · ");
+  const ends = { stopped: card.stopped, failed: card.failed, ended: card.gone };
+  const leaving = ends[kindOf$3(run)] ?? card.ended;
+  const doing = isLeaving(h) ? leaving : words?.state ?? restOf(run, now) ?? t().rowDoing[run.lastKind ?? "other"];
+  const job = words === undefined ? jobWord(run) : "";
+  return [
+    { text: head, isBold: true },
+    ...job === "" ? [] : [{ text: job }],
+    ...words === undefined ? [] : [{ label: card.where, text: words.place }],
+    { label: card.task, text: run.outside?.task ?? run.description, max: job === "" && words === undefined ? CARD.task : 1 },
+    { label: card.doing, text: doing, max: CARD.doing },
+    { label: card.time, text: minutesText((run.endedAt ?? now) - run.startedAt) },
+    ...isPriced(run.model) ? [{ label: card.cost, text: roughCost(run.costUsd) }] : []
+  ];
+}
+const MOTION = { arrive: "arr", leave: "lv", "": "" };
+function crewSvg(spec) {
+  let svg = "";
+  let hovers = "";
+  for (const { helper, x } of placesOf(spec)) {
+    const { run } = helper;
+    const isAtWork = isWorking$1(run) && !isLeaving(helper);
+    const body = crab$4(-W / 2, -FEET$1 * SCALE, { ...dressOf(run), look: lookOf$1(run), isWalking: isAtWork && IS_HANDS_ON[run.lastKind ?? "other"], isBusy: isAtWork, scale: SCALE });
+    const breath = isAtWork && !IS_HANDS_ON[run.lastKind ?? "other"] ? "br" : "";
+    const y = groundY(x) + 1;
+    svg += `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><g class="${MOTION[helper.motion]}"><g class="${breath}">${body}</g>${bubbleOf(helper)}</g></g>`;
+    const target = { x, y: y - HIT$1.halfH, ...HIT$1 };
+    hovers += hoverPair(target, cardSvg(`h${run.id.replace(/[^\w-]/g, "")}`, linesOf$1(helper, spec.now), target, spec.box));
+  }
+  return { svg, hovers };
+}
+
+const WORKING_MS = 10 * 60000;
+const TEAM_W = { full: 208, bare: 112, face: 40 };
+const PAD$1 = 12;
+const GAP = 6;
+const BASELINE = 18.5;
+const NAME_SIZE = 13;
+const SIDE_SIZE = 11.5;
+const NAME_MAX = 64;
+const BOLD$1 = 1.14;
+const FACE = { r: 7.5, size: 9.5 };
+const DOT = { r: 2.75, off: 5.5 };
+const CRAB$1 = ["X.....X", "XX...XX", ".XXXXX.", "XXXXXXX", ".X.X.X."];
+const PIXEL = { pitch: 1.9, cell: 1.6 };
+const isText = (v) => typeof v === "string" && v.trim() !== "";
+const mateFrom = (one) => {
+  const m = one;
+  if (!isText(m?.name) || typeof m.at !== "number")
+    return [];
+  return [{ name: m.name, at: m.at, ...isText(m.branch) ? { branch: m.branch } : {} }];
+};
+const lastFrom = (value) => {
+  const l = value;
+  if (!isText(l?.name) || !isText(l.text))
+    return null;
+  return { name: l.name, text: oneLine(l.text), isAgent: l.isAgent === true };
+};
+const oneLine = (s) => s.replace(/\s+/g, " ").trim();
+const mineFrom = (recent) => {
+  const newest = Array.isArray(recent) ? recent.at(-1) : undefined;
+  if (newest?.isMine !== true || !isText(newest.text) || typeof newest.ts !== "number")
+    return null;
+  return { text: oneLine(newest.text), ts: newest.ts };
+};
+function teamFrom(value) {
+  const v = value;
+  const [first, ...rest] = Array.isArray(v?.mates) ? v.mates.flatMap(mateFrom) : [];
+  if (first === undefined || !isText(v?.roomId))
+    return null;
+  return { roomId: v.roomId, mates: [first, ...rest], unread: typeof v?.unread === "number" ? v.unread : 0, last: lastFrom(v?.last), mine: mineFrom(v?.recent) };
+}
+const put = (ink, svg, w) => {
+  ink.out.push(svg);
+  ink.x += w + GAP;
+};
+const text = (o, x) => `<text class="${o.cls}" x="${x.toFixed(1)}" y="${BASELINE}" font-family="${FONT}" font-size="${o.size}"${o.isBold === true ? ' font-weight="600"' : ""}>${xml(o.s)}</text>`;
+function face(ink, o) {
+  const cx = ink.x + FACE.r;
+  const initial = upper([...o.name][0] ?? "");
+  const disc = `<circle class="${o.isNew === true ? "b-edit" : "k"}" cx="${cx}" cy="${CHIP_H / 2}" r="${FACE.r}"/>`;
+  const letter = `<text class="${o.isNew === true ? "f-edit" : "s"}" x="${cx}" y="${CHIP_H / 2 + FACE.size * 0.36}" text-anchor="middle" font-family="${FONT}" font-size="${FACE.size}" font-weight="700">${xml(initial)}</text>`;
+  const dot = o.isWorking === true ? `<circle class="f-edit" cx="${cx + DOT.off}" cy="${CHIP_H / 2 + DOT.off}" r="${DOT.r}"/>` : "";
+  put(ink, disc + letter + dot, FACE.r * 2);
+}
+function name(ink, o) {
+  const s = fitText(o.s, NAME_SIZE, NAME_MAX / BOLD$1);
+  put(ink, text({ cls: o.cls, s, size: NAME_SIZE, isBold: true }, ink.x), Math.ceil(textWidth(s, NAME_SIZE) * BOLD$1));
+}
+function crab$3(ink) {
+  const top = (CHIP_H - CRAB$1.length * PIXEL.pitch) / 2;
+  const cells = CRAB$1.flatMap((row, r) => [...row].flatMap((c, i) => c === "X" ? [`<rect class="f-edit" x="${(ink.x + i * PIXEL.pitch).toFixed(1)}" y="${(top + r * PIXEL.pitch).toFixed(1)}" width="${PIXEL.cell}" height="${PIXEL.cell}"/>`] : []));
+  put(ink, cells.join(""), Math.max(...CRAB$1.map((row) => row.length)) * PIXEL.pitch);
+}
+const SIDE_MIN = 24;
+function side(ink, o) {
+  const room = o.width - PAD$1 - ink.x;
+  if (room < SIDE_MIN)
+    return;
+  put(ink, text({ cls: o.cls, s: fitText(o.s, SIDE_SIZE, room), size: SIDE_SIZE }, ink.x), room);
+}
+const isWorking = (at, now) => now - at < WORKING_MS;
+function talkOf(team, now) {
+  const [mate] = team.mates;
+  const mine = team.mine !== null && isWorking(team.mine.ts, now) ? team.mine.text : null;
+  const said = mine === null && team.unread > 0 ? team.last : null;
+  return { name: mate.name, isWorking: isWorking(mate.at, now), said, mine };
+}
+function presence(team, o) {
+  const [mate, ...others] = team.mates;
+  const ink = { x: PAD$1, out: [] };
+  const working = isWorking(mate.at, o.now);
+  const ago = t().ago(roughSpan(Math.max(0, o.now - mate.at)));
+  face(ink, { name: mate.name, isWorking: working });
+  if (o.tier !== "face")
+    name(ink, { s: mate.name, cls: "t" });
+  const more = `+${others.length}`;
+  if (o.tier !== "face" && others.length > 0)
+    put(ink, text({ cls: "s", s: more, size: SIDE_SIZE, isBold: true }, ink.x), Math.ceil(textWidth(more, SIDE_SIZE) * BOLD$1) + GAP);
+  if (o.tier === "full")
+    side(ink, { s: working ? mate.branch ?? t().stripTeam.working : ago, cls: "m", width: TEAM_W.full });
+  const said = working ? t().stripTeam.isWorking(mate.name) : t().stripTeam.worked(mate.name, ago);
+  const alt = [said, working && mate.branch !== undefined ? t().stripTeam.on(mate.branch) : "", others.length > 0 ? t().stripTeam.more(others.length) : ""];
+  return { body: ink.out.join(""), alt: alt.filter(Boolean).join(", ") };
+}
+function message(last, o) {
+  const { tier } = o;
+  const ink = { x: PAD$1, out: [] };
+  face(ink, { name: last.name, isNew: tier !== "full" });
+  if (tier !== "face")
+    name(ink, { s: last.name, cls: tier === "full" ? "t" : "f-edit" });
+  if (tier !== "face" && last.isAgent)
+    crab$3(ink);
+  if (tier === "full")
+    side(ink, { s: t().stripTeam.fresh(o.unread), cls: "f-edit", width: TEAM_W.full });
+  const who = last.isAgent ? t().stripTeam.aiWrote(last.name) : t().stripTeam.wrote(last.name);
+  return { body: ink.out.join(""), alt: `${who}: ${last.text}` };
+}
+function drawn(team, o) {
+  const said = team.unread > 0 && team.last !== null ? message(team.last, { tier: o.tier, unread: team.unread }) : presence(team, o);
+  const width = TEAM_W[o.tier];
+  return { source: paneSvg(width, CHIP_H, said.body), width, alt: said.alt };
+}
+const teamArt = (team, now) => ({
+  full: drawn(team, { now, tier: "full" }),
+  bare: drawn(team, { now, tier: "bare" }),
+  face: drawn(team, { now, tier: "face" })
+});
+
+const MATE_LOOK = { shell: "#A3ADB9", eyes: "dot", name: "" };
+const MATE_W = 30;
+const FEET = 26;
+const SPEECH = { h: 16, size: 10, pad: 6, gap: 4, max: 240, min: 72, tail: 12, lift: 3 };
+const BOLD = 1.14;
+const EDGE$1 = 4;
+function mateX(g) {
+  const gaps = g.at.slice(1).map((x, i) => (x + (g.at[i] ?? x)) / 2);
+  const spots = g.at.length < 2 ? [g.x0, g.x1] : gaps;
+  return spots.reduce((best, x) => Math.abs(x - g.stand) >= Math.abs(best - g.stand) ? x : best);
+}
+const mark = (x) => CRAB$1.flatMap((row, r) => [...row].flatMap((c, i) => c === "X" ? [`<rect class="f-edit" x="${(x + i * PIXEL.pitch).toFixed(1)}" y="${(4 + r * PIXEL.pitch).toFixed(1)}" width="${PIXEL.cell}" height="${PIXEL.cell}"/>`] : [])).join("");
+const MARK_W = Math.max(...CRAB$1.map((row) => row.length)) * PIXEL.pitch;
+const widthOf = (said, maxW) => {
+  const lead = said.name === "" ? 0 : textWidth(said.name, SPEECH.size) * BOLD + SPEECH.gap;
+  const want = SPEECH.pad * 2 + lead + (said.isAgent ? MARK_W + SPEECH.gap : 0) + textWidth(said.text, SPEECH.size);
+  const w = Math.ceil(Math.min(SPEECH.max, maxW, want));
+  return w < SPEECH.min ? 0 : w;
+};
+function words(said, w) {
+  const y = SPEECH.h / 2 + SPEECH.size * 0.36;
+  const name = said.name === "" ? "" : fitText(said.name, SPEECH.size, w / 3 / BOLD);
+  const nameW = name === "" ? 0 : textWidth(name, SPEECH.size) * BOLD + SPEECH.gap;
+  const markAt = SPEECH.pad + nameW;
+  const textAt = markAt + (said.isAgent ? MARK_W + SPEECH.gap : 0);
+  const text = fitText(said.text, SPEECH.size, w - textAt - SPEECH.pad);
+  const who = name === "" ? "" : `<text class="t" x="${SPEECH.pad}" y="${y.toFixed(1)}" font-family="${FONT}" font-size="${SPEECH.size}" font-weight="600">${xml(name)}</text>`;
+  return `${who}${said.isAgent ? mark(markAt) : ""}<text class="s" x="${textAt.toFixed(1)}" y="${y.toFixed(1)}" font-family="${FONT}" font-size="${SPEECH.size}">${xml(text)}</text>`;
+}
+const bubbleAt = (said, o) => {
+  const { h } = SPEECH;
+  const tip = `M${o.tail - 3} ${h - 0.5}L${o.tail} ${h + SPEECH.lift + 1}L${o.tail + 3} ${h - 0.5}`;
+  return `<g transform="translate(${o.x.toFixed(1)},${o.y.toFixed(1)})"><path class="card ln" d="${tip}" stroke-width="1"/><rect class="card ln" x=".5" y=".5" width="${o.w - 1}" height="${h - 1}" rx="6" stroke-width="1"/><rect class="card" x="${o.tail - 2.4}" y="${h - 1.5}" width="4.8" height="1.6"/>${words(said, o.w)}</g>`;
+};
+function ownBubble(text, o) {
+  const said = { name: "", text, isAgent: false };
+  const w = widthOf(said, o.maxW);
+  return w === 0 ? "" : bubbleAt(said, { x: o.from, y: o.top - SPEECH.h - SPEECH.lift, w, tail: SPEECH.tail });
+}
+const ownRoom = (o) => (o.mate === undefined || o.mate < o.from ? o.width - EDGE$1 : o.mate - MATE_W) - o.from;
+function mateBubble(said, m) {
+  const isLeftward = m.x > m.stand;
+  const room = isLeftward ? m.x - m.stand - MATE_W * 2 : m.stand - m.x - MATE_W * 2;
+  const w = widthOf(said, room);
+  if (w === 0)
+    return "";
+  const tail = isLeftward ? w - SPEECH.tail : SPEECH.tail;
+  const x = Math.min(m.width - EDGE$1 - w, Math.max(EDGE$1, m.x - tail));
+  return bubbleAt(said, { x, y: groundY(m.x) + 1 - FEET - SPEECH.h - SPEECH.lift - 1, w, tail: m.x - x });
+}
+function mateSvg(m) {
+  const { talk } = m;
+  const body = crab$4(0, -FEET, { costume: "mate", look: MATE_LOOK, isDim: !talk.isWorking, scale: 1 });
+  const state = talk.isWorking ? t().stripTeam.isWorking(talk.name) : t().stripTeam.away(talk.name);
+  const figure = `<g transform="translate(${(m.x - MATE_W / 2).toFixed(1)},${(groundY(m.x) + 1).toFixed(1)})"><title>${xml(state)}</title><g class="${talk.isWorking ? "br" : ""}">${body}</g></g>`;
+  const said = talk.said === null ? "" : `${talk.said.isAgent ? t().stripTeam.aiWrote(talk.said.name) : t().stripTeam.wrote(talk.said.name)}: ${talk.said.text}`;
+  return { svg: figure + (talk.said === null ? "" : mateBubble(talk.said, m)), alt: [state, said].filter(Boolean).join(" · ") };
+}
+
+const SAMPLES = 8;
+const eased = (f) => f * f * (3 - 2 * f);
+const wayFrames = (way) => Array.from({ length: SAMPLES + 1 }, (_, k) => {
+  const x = way.fromX + (way.toX - way.fromX) * eased(k / SAMPLES);
+  const at = way.t0 + (way.t1 - way.t0) * k / SAMPLES;
+  return `${at.toFixed(1)}%{transform:translate(${(x - way.home).toFixed(1)}px,${(groundY(x) - groundY(way.home)).toFixed(1)}px)}`;
+}).join("");
+const WALK_S = { min: 1.2, max: 3.2, perPx: 1 / 200 };
+const walkInCss = (fromX, home) => {
+  const seconds = Math.min(WALK_S.max, WALK_S.min + Math.abs(home - fromX) * WALK_S.perPx);
+  return `<style>.walkin{animation:walkin ${seconds.toFixed(2)}s linear both}@keyframes walkin{${wayFrames({ fromX, toX: home, home, t0: 0, t1: 100 })}}</style>`;
+};
+const REST_LOOPS = 3;
+const ONCE = `
+.arr{animation:arr .7s cubic-bezier(.2,.8,.2,1) both}@keyframes arr{from{transform:translateY(9px);opacity:0}}
+.lv{animation:lv .9s cubic-bezier(.4,0,1,1) .6s both}@keyframes lv{to{transform:translateY(8px);opacity:0}}
+.tk{stroke-dasharray:8;animation:tk .6s cubic-bezier(.2,.8,.2,1) .2s both}@keyframes tk{from{stroke-dashoffset:8}}
+`;
+const SCENE_CSS = `<style>${ONCE}
+.br{animation:br 2.8s ease-in-out infinite}.sl{animation:br 4.6s ease-in-out ${REST_LOOPS}}
+@keyframes br{50%{transform:translateY(-1.5px)}}
+.lift{transition:transform .2s cubic-bezier(.2,.8,.2,1)}.who:hover .lift{transform:translateY(-4px)}
+.now{transform-box:fill-box;transform-origin:center;animation:now 1.8s ease-in-out infinite}
+@keyframes now{50%{transform:scale(1.35);opacity:.5}}
+.d1,.d2,.d3{animation:dot 1.6s ease-in-out infinite}.d2{animation-delay:.2s}.d3{animation-delay:.4s}
+@keyframes dot{0%,60%,100%{transform:translateY(0);opacity:.6}30%{transform:translateY(-2.5px);opacity:1}}
+.car{animation:car 1.1s steps(1) infinite}@keyframes car{50%{opacity:0}}
+.ty1{animation:ty1 2s steps(1) infinite}.ty2{animation:ty2 2s steps(1) infinite}.ty3{animation:ty3 2s steps(1) infinite}
+@keyframes ty1{0%,92%{opacity:1}93%,100%{opacity:0}}
+@keyframes ty2{0%,24%{opacity:0}25%,92%{opacity:1}93%,100%{opacity:0}}
+@keyframes ty3{0%,49%{opacity:0}50%,92%{opacity:1}93%,100%{opacity:0}}
+.chk{stroke-dasharray:14;animation:chk .7s cubic-bezier(.2,.8,.2,1) both}@keyframes chk{from{stroke-dashoffset:14}}
+.zz{animation:zz 3.4s ease-in ${REST_LOOPS} both}.zz2{animation-delay:-1.7s}
+@keyframes zz{0%{transform:translate(0,2px);opacity:0}25%{opacity:.9}100%{transform:translate(5px,-8px);opacity:0}}
+</style>`;
+
+const PATH_LIFT = 8;
+const EDGE = 36;
+const STONES_MAX = 24;
+const PIPS = { shown: 4, size: 3, step: 4.5, y: 7.5 };
+const HIT = { half: 12, min: 5 };
+const SUBJECT_LINES = 3;
+const isDone$1 = (step) => step.status === "completed";
+const markOf$1 = (step, mark) => {
+  if (isDone$1(step))
+    return `<circle class="b-ok" r="5"/><path class="i-ok${mark.isTicked ? " tk" : ""}" d="M-2.5 .1l1.7 1.8 3.3-3.6" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+  if (mark.isCurrent)
+    return `<circle class="i-run${mark.isLive ? " now" : ""}" r="5.5" fill="none" stroke-width="1.5"/><circle class="f-run" r="2.6"/>`;
+  return '<circle class="card i-m" r="3" stroke-width="1.2"/>';
+};
+const stoneY = (x) => groundY(x) + PATH_LIFT;
+function stone(step, i, lay, track) {
+  const x = lay.at[i] ?? lay.x0;
+  const crew = (step.crew ?? []).slice(0, PIPS.shown);
+  const pips = crew.map((a, k) => `<rect x="${((k - (crew.length - 1) / 2) * PIPS.step - PIPS.size / 2).toFixed(1)}" y="${PIPS.y}" width="${PIPS.size}" height="${PIPS.size}" rx=".6" fill="${a.shell}"/>`).join("");
+  return `<g transform="translate(${x.toFixed(1)},${stoneY(x).toFixed(1)})">${markOf$1(step, { isCurrent: i === lay.standIndex && step.status === "in_progress", isTicked: track.ticked.includes(i), isLive: track.isLive })}${pips}</g>`;
+}
+function stateOf(step, i, lay) {
+  const card = t().stripCard;
+  if (isDone$1(step))
+    return { text: card.done, tone: "f-ok" };
+  return i === lay.standIndex && step.status === "in_progress" ? { text: card.now, tone: "f-run" } : { text: card.next };
+}
+function stoneLines(step, i, lay) {
+  const state = stateOf(step, i, lay);
+  const names = (step.crew ?? []).map((a) => a.name);
+  const isWorked = isDone$1(step) || state.tone === "f-run";
+  const by = names.length > 0 ? names.join(", ") : isWorked ? "Claude" : "";
+  return [
+    { text: `${t().stripPlanAt(i + 1, lay.at.length)} · ${state.text}`, isBold: true, ...state.tone === undefined ? {} : { tone: state.tone } },
+    { text: step.subject, max: SUBJECT_LINES },
+    ...by === "" ? [] : [{ label: t().stripCard.by, text: by, max: 2 }]
+  ];
+}
+function stoneHovers(steps, lay, box) {
+  if (steps.length > STONES_MAX)
+    return "";
+  const gap = steps.length < 2 ? HIT.half * 2 : ((lay.at[1] ?? 0) - (lay.at[0] ?? 0)) / 2;
+  const half = Math.max(HIT.min, Math.min(HIT.half, gap));
+  return steps.map((step, i) => {
+    const x = lay.at[i] ?? lay.x0;
+    const target = { x, y: stoneY(x), halfW: half, halfH: HIT.half };
+    return hoverPair(target, cardSvg(`s${i + 1}`, stoneLines(step, i, lay), target, box));
+  }).join("");
+}
+const goal = (x, isReached) => `<g transform="translate(${x.toFixed(1)},${groundY(x).toFixed(1)})" shape-rendering="crispEdges"><rect class="m" x="0" y="-17" width="1.5" height="17"/><g class="wave"><rect class="${isReached ? "f-ok" : "m"}" x="1.5" y="-17" width="8" height="5.5"/></g></g>`;
+function trackSvg(steps, lay, track) {
+  if (steps.length === 0)
+    return "";
+  const line = (cls, to, more = "") => `<path class="${cls}" d="${groundLine(lay.x0, to, PATH_LIFT)}" fill="none" stroke-width="2" stroke-linecap="round"${more}/>`;
+  const isReached = steps.every(isDone$1);
+  const stones = steps.length > STONES_MAX ? "" : steps.map((step, i) => stone(step, i, lay, track)).join("");
+  return line("i-m", lay.x1, ' opacity=".4"') + (isReached || lay.standIndex > 0 ? line("i-ok", isReached ? lay.x1 : lay.stand) : "") + stones + goal(lay.x1 + EDGE + 2, isReached);
+}
+
+const PAD = 14;
+const GRID$1 = { w: 30, feet: 26 };
+const LEAD_SCALE = 1.3;
+const LEAD_W = GRID$1.w * LEAD_SCALE;
+const LEAD_HIT = { halfW: 20, halfH: 22 };
+const SCHEME = "<style>:root{color-scheme:light dark}</style>";
+const standIndexOf = (steps) => {
+  const current = steps.findIndex((step) => step.status === "in_progress");
+  if (current >= 0)
+    return current;
+  const next = steps.findIndex((step) => !isDone$1(step));
+  return next >= 0 ? next : steps.length - 1;
+};
+function layoutOf$1(spec) {
+  const x0 = PAD + EDGE;
+  const x1 = Math.max(x0, spec.width - PAD - EDGE);
+  const last = spec.steps.length - 1;
+  const at = spec.steps.map((_, i) => last <= 0 ? (x0 + x1) / 2 : x0 + (x1 - x0) * i / last);
+  const standIndex = standIndexOf(spec.steps);
+  return { x0, x1, at, stand: Math.round(at[standIndex] ?? (x0 + x1) / 2), standIndex };
+}
+const SNOOZE = [
+  { x: 34, y: -31, size: 9 },
+  { x: 39, y: -37, size: 7 }
+].map((z) => `<text class="m" x="${z.x}" y="${z.y}" font-size="${z.size}" font-weight="700" font-family="sans-serif">z</text>`).join("");
+const still = (inner) => inner.replace(/ (d[123]|live|chk)(?=")/g, "");
+const RESTING = { sleeping: SNOOZE, working: bubble(still(THOUGHT.other)), happy: bubble(still(HAPPY)), worried: bubble(still(WORRIED)) };
+function leadOf(spec, isWalkingIn) {
+  const main = spec.crew.find((a) => a.isMain === true);
+  if (main === undefined) {
+    const body = crab$4(0, -GRID$1.feet * LEAD_SCALE, { costume: "other", look: HOME_LOOK, mood: spec.mood, isWalking: isWalkingIn, scale: LEAD_SCALE });
+    return { body, extra: RESTING[spec.mood], doing: t().stripResting[spec.mood], breath: "sl" };
+  }
+  const kind = main.lastKind ?? "other";
+  const body = crab$4(0, -GRID$1.feet * LEAD_SCALE, { ...dressOf(main), look: lookOf$1(main), isWalking: IS_HANDS_ON[kind] || isWalkingIn, isBusy: true, scale: LEAD_SCALE });
+  return { body, extra: bubble(thoughtOf(kind)), doing: t().rowDoing[kind], breath: IS_HANDS_ON[kind] ? "" : "br" };
+}
+function leadLines(spec, lay, doing) {
+  const card = t().stripCard;
+  const step = spec.steps[lay.standIndex];
+  const plan = step === undefined ? [] : [{ label: t().stripPlan, text: `${t().stripPlanAt(lay.standIndex + 1, spec.steps.length)}: ${step.subject}`, max: 2 }];
+  const lead = spec.lead === undefined ? [] : [{ label: card.time, text: minutesText(spec.lead.busyMs) }, { label: card.cost, text: roughCost(spec.lead.cost) }];
+  return [{ text: card.main, isBold: true }, { label: card.doing, text: doing }, ...plan, ...lead];
+}
+const standing = (x, w, body) => `<g transform="translate(${(x - w / 2).toFixed(1)},${(groundY(x) + 1).toFixed(1)})">${body}</g>`;
+const OWN_FROM = 22;
+function leadSvg(spec, lay, mate) {
+  const isWalkingIn = spec.from !== undefined && Math.round(spec.from) !== lay.stand;
+  const lead = leadOf(spec, isWalkingIn);
+  const mine = spec.talk?.mine ?? null;
+  const room = ownRoom({ from: lay.stand - LEAD_W / 2 + OWN_FROM, mate, width: spec.width });
+  const own = mine === null ? "" : ownBubble(mine, { from: OWN_FROM, top: -GRID$1.feet * LEAD_SCALE, maxW: room });
+  const who = `<g class="${lead.breath}">${lead.body}</g>${lead.extra}${own}`;
+  const walk = isWalkingIn && spec.from !== undefined ? `${walkInCss(spec.from, lay.stand)}<g class="walkin">${who}</g>` : who;
+  const target = { x: lay.stand, y: groundY(lay.stand) - LEAD_HIT.halfH, ...LEAD_HIT };
+  const hover = hoverPair(target, cardSvg("lead", leadLines(spec, lay, lead.doing), target, { width: spec.width, height: SCENE_H }));
+  return { svg: standing(lay.stand, LEAD_W, walk), hover };
+}
+function altOf(spec) {
+  const done = spec.steps.filter(isDone$1).length;
+  const plan = spec.steps.length === 0 ? "" : `${t().stripPlan} ${done}/${spec.steps.length}`;
+  const names = [...spec.crew, ...(spec.helpers ?? []).map((h) => h.run)].map((a) => [lookOf$1(a).name, tradeWord(a)].filter(Boolean).join(" · ")).join(", ");
+  return [plan, names === "" ? `${t().mainName} · ${t().stripResting[spec.mood]}` : names].filter(Boolean).join(" · ");
+}
+function sceneSvg(spec) {
+  const lay = layoutOf$1(spec);
+  const box = { width: spec.width, height: SCENE_H };
+  const land = landOf(spec.width, spec.sky);
+  const x = spec.talk === undefined ? undefined : mateX(lay);
+  const mate = spec.talk === undefined || x === undefined ? undefined : mateSvg({ talk: spec.talk, x, stand: lay.stand, width: spec.width });
+  const crew = crewSvg({ box, at: lay.at, standIndex: lay.standIndex, stand: lay.stand, steps: spec.steps, helpers: spec.helpers ?? [], now: spec.now ?? 0 });
+  const lead = leadSvg(spec, lay, x);
+  const top = stoneHovers(spec.steps, lay, box) + crew.hovers + lead.hover;
+  const body = `<defs>${CARD_DEFS}</defs>${land.open}${land.back}${trackSvg(spec.steps, lay, { ticked: spec.ticked ?? [], isLive: spec.crew.some((a) => a.isMain === true) })}${mate?.svg ?? ""}${crew.svg}${lead.svg}${land.front}${top}${land.close}`;
+  return { source: paneSvg(spec.width, SCENE_H, SCHEME + SCENE_CSS + ROW_CSS + CARD_CSS + body), alt: [altOf(spec), mate?.alt ?? ""].filter(Boolean).join(" · ") };
+}
+
+const PX_PER_COL$1 = PX_PER_CELL;
+const DEFAULT_COLS$2 = 100;
+const FULL = 100;
+const WARN_AT = 70;
+const DANGER_AT = 90;
+const PLAN_PANE = "plan";
+const USAGE_PANE = "usage";
+const TEAM_PANE = "transceiver";
+const COMMAND = { [PLAN_PANE]: { command: "steps" }, [USAGE_PANE]: { command: "hud", args: "full" }, [TEAM_PANE]: { command: "transceiver" } };
+const TEAM_RANK = 5;
+const PANEL_RANK = 2.5;
+const MINUTE_MS$1 = 60000;
+const stepsFrom = (value) => Array.isArray(value) ? value.flatMap((one) => {
+  const step = one;
+  return typeof step?.subject === "string" && typeof step.status === "string" ? [{ subject: step.subject, status: step.status }] : [];
+}) : [];
+const withPace = (limits, pace) => {
+  const told = pace;
+  if (typeof told?.window !== "string" || told.fullAt !== null && typeof told.fullAt !== "number")
+    return limits;
+  const fullAt = told.fullAt;
+  const isBeforeReset = (run) => fullAt === null || run.resetsAt === null || fullAt < run.resetsAt;
+  return limits.map((run) => run.kind === told.window && run.percent < FULL && isBeforeReset(run) ? { ...run, endsAt: fullAt } : run);
+};
+async function factsOf$1(io) {
+  const usage = await io.usage().catch(() => {
+    return;
+  });
+  const now = await io.now();
+  const all = await io.agents();
+  return {
+    cost: usage?.cost?.usd ?? 0,
+    tally: { ...NO_TALLY, ...await io.tally() },
+    all,
+    crew: all.filter(isWorking$1),
+    mood: await io.mood(),
+    steps: stepsFrom(await io.plan().catch(() => {
+      return;
+    })),
+    limits: withPace((usage?.rateLimits ?? []).flatMap((limit) => runwayOf(limit, now) ?? []), await io.pace().catch(() => {
+      return;
+    })),
+    now,
+    isHubOn: await io.isHubOn().catch(() => false),
+    team: teamFrom(await io.team().catch(() => {
+      return;
+    }))
+  };
+}
+const busyOf = (tally, now) => tally.busyMs + (tally.turnAt ? Math.max(0, now - tally.turnAt) : 0);
+const limitTone = (run) => {
+  if (run.percent >= DANGER_AT)
+    return "danger";
+  return run.percent >= WARN_AT || run.endsAt !== null ? "warn" : undefined;
+};
+function limitSlot(run, facts, presses) {
+  const isWeek = run.kind === SEVEN_DAY;
+  const tone = limitTone(run);
+  const base = { id: run.kind, label: isWeek ? t().stripWeek : t().stripFive, value: t().stripUsed(Math.round(run.percent)), widest: t().stripUsed(FULL), ...tone === undefined ? {} : { tone } };
+  const rank = isWeek ? 1 : TEAM_RANK;
+  const press = presses.open(USAGE_PANE);
+  const resets = run.resetsAt === null ? "" : t().stripResets(whenText(run.resetsAt, facts.now));
+  if (run.percent >= FULL)
+    return { chip: { ...base, note: resets || t().stripFull }, rank, isNoteKept: resets === "", press };
+  if (run.endsAt !== null)
+    return { chip: { ...base, note: t().stripRunsOut(whenText(run.endsAt, facts.now)) }, rank, isNoteKept: true, press };
+  return resets === "" ? { chip: base, rank, press } : { chip: { ...base, note: resets }, rank, press };
+}
+const widest = () => ({ cost: fmtCost(8888.8), tokens: fmtTokens(888800000), time: spanText(3599000) });
+function slotsOf(facts, presses, isCrewSaid) {
+  const helpers = isCrewSaid ? 0 : facts.crew.filter((a) => a.isMain !== true).length;
+  const { tally: counted } = facts;
+  const usage = presses.open(USAGE_PANE);
+  const windows = [SEVEN_DAY, FIVE_HOUR].flatMap((kind) => facts.limits.find((run) => run.kind === kind) ?? []);
+  const room = widest();
+  return [
+    ...windows.map((run) => limitSlot(run, facts, presses)),
+    { chip: { id: "cost", label: t().stripCost, value: fmtCost(facts.cost), widest: room.cost }, rank: 2, press: usage },
+    { chip: { id: "tokens", label: t().stripTokens, value: fmtTokens(counted.tokens), widest: room.tokens }, rank: 4, press: usage },
+    { chip: { id: "time", label: t().stripTime, value: spanText(busyOf(counted, facts.now)), widest: room.time, ...helpers > 0 ? { note: t().stripHelpers(helpers) } : {} }, rank: 3, press: presses.onAgents },
+    ...facts.team === null ? [] : [{ chip: { id: "team", label: "", value: "" }, rank: TEAM_RANK, press: presses.open(TEAM_PANE), art: teamArt(facts.team, facts.now) }],
+    ...presses.onHub === null ? [] : [{ chip: { id: PANEL, label: PANEL, value: "" }, rank: PANEL_RANK, press: presses.onHub }]
+  ];
+}
+function pressesOf(io, facts) {
+  const failed = (cause) => io.log(`a strip fact could not open its pane: ${String(cause)}`);
+  const viaHub = (pane) => async () => io.home(pane === undefined ? { at: await io.now() } : { at: await io.now(), pane }).catch(failed);
+  const viaCommand = (pane) => () => {
+    const command = COMMAND[pane];
+    return command === undefined ? undefined : io.run(command).catch(failed);
+  };
+  return { open: facts.isHubOn ? viaHub : viaCommand, onAgents: io.onAgents, onHub: facts.isHubOn ? viaHub() : null };
+}
+function stripText(facts) {
+  const plan = planWords(facts.steps);
+  const week = facts.limits.find((run) => run.kind === SEVEN_DAY);
+  return [
+    plan === null ? "" : `${t().stripPlan}: ${plan.at}`,
+    `${t().stripCost} ${fmtCost(facts.cost)}`,
+    `${t().stripTokens} ${fmtTokens(facts.tally.tokens)}`,
+    `${t().stripTime} ${spanText(busyOf(facts.tally, facts.now))}`,
+    week === undefined ? "" : `${t().stripWeek} ${t().stripUsed(Math.round(week.percent))}`
+  ].filter(Boolean).join(" · ");
+}
+async function sayShown(io, roomId) {
+  const said = await io.teamShown.read().catch(() => {
+    return;
+  });
+  if ((said?.roomId ?? null) === roomId && said !== undefined)
+    return;
+  io.teamShown.write(roomId === null ? null : { roomId });
+}
+async function stripOf(io, ui, site) {
+  const seen = await factsOf$1(io);
+  const facts = { ...seen, steps: withCrew(seen.steps, seen.crew) };
+  if (!site.isDesktop) {
+    await sayShown(io, null);
+    const { Text } = ui;
+    return h(Text, {
+      key: "savvy-strip",
+      dimColor: true
+    }, stripText(facts));
+  }
+  const { Box, Svg } = ui;
+  const width = Math.floor((site.cols || DEFAULT_COLS$2) * PX_PER_COL$1);
+  const from = facts.steps.length === 0 ? undefined : walkFrom(layoutOf$1({ width, steps: facts.steps }).stand, facts.now);
+  const sky = { ...skyOf(facts.now, await io.place().catch(() => {
+    return;
+  })), weather: await io.weather().catch(() => {
+    return;
+  }) };
+  const talk = facts.team === null ? {} : { talk: talkOf(facts.team, facts.now) };
+  const minute = Math.floor(facts.now / MINUTE_MS$1) * MINUTE_MS$1;
+  const scene = sceneSvg({
+    width,
+    crew: facts.crew.filter((a) => a.isMain === true),
+    mood: facts.mood,
+    steps: facts.steps,
+    sky,
+    ...from === undefined ? {} : { from },
+    ...talk,
+    helpers: helpersOf(facts.all, facts.now),
+    ticked: tickedOf(facts.steps, facts.now),
+    lead: { busyMs: busyOf(facts.tally, minute), cost: facts.cost },
+    now: minute
+  });
+  const presses = pressesOf(io, facts);
+  const row = fitRow(slotsOf(facts, presses, site.isCrewSaid === true), width - FACT_GAP);
+  await sayShown(io, facts.team !== null && row.some((slot) => slot.art !== undefined) ? facts.team.roomId : null);
+  return h(Box, {
+    key: "savvy-strip",
+    flexDirection: "column"
+  }, h(Svg, {
+    key: "savvy-scene",
+    source: scene.source,
+    alt: scene.alt,
+    width,
+    height: SCENE_H,
+    isInteractive: true
+  }), planLine(ui, facts.steps, presses.open(PLAN_PANE)), factsRow$1(ui, row));
+}
+
+const agents$7 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const flow$4 = atom({ plugin: "savvy-progress", key: "flow" }, null);
+const job$3 = atom({ plugin: "savvy-progress", key: "job" }, null);
+const tasks$3 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
+const crab$2 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
 const DEFAULT_COLS$1 = 100;
-const TERM = { dot: 2, buttons: 12, gaps: 5, titleMin: 8, meterMin: 8, meterMax: 40, segMin: 3 };
+const TERM = { dot: 2, buttons: 20, gaps: 6, titleMin: 8, meterMin: 8, meterMax: 40, segMin: 3 };
 const CELL = {
   ok: { key: "subtle", glyph: "━" },
   danger: { key: "error", glyph: "━" },
@@ -3752,88 +5988,27 @@ const unitKind = (view, i) => {
     return "danger";
   return i < view.done + view.active ? "run" : "wait";
 };
-const pillKey = (view) => {
+const stateInk = (view) => {
   if (!view.isFinished)
-    return "claude";
-  return view.failed ? "warning" : "subtle";
+    return { color: "claude" };
+  return view.failed ? { color: "error" } : { dimColor: true };
 };
-async function reportShown($, at) {
-  try {
-    if ((await $.state.get({ plugin: "modz", key: "isOn" })).value !== true)
-      return;
-    await $.state.set({ plugin: "savvy-progress", key: "shown" }, shownOf(HUB_PANE, at));
-  } catch (cause) {
-    $.ui.log(`savvy-progress: could not tell MODZ the pane is shown: ${String(cause)}`, { to: "debug" });
-  }
-}
-async function openPane($) {
-  paneHeld.isHeld = true;
-  const at = await $.clock.now();
-  await update($, now$3, () => at);
-  motion.reset();
-  const opened = await $.ui.open({ id: PANE, title: t().pane, focus: true });
-  if (opened.isPlaced)
-    await reportShown($, at);
-}
-let isWatchingPane = false;
-const BEAT_LOOKS = HEARTBEAT_MS / SCAN_MS;
-async function reopenPane$1($) {
-  const opened = await $.ui.open({ id: PANE, title: t().pane });
-  if (opened.isPlaced)
-    await reportShown($, await $.clock.now());
-}
-const keepNouns = ($) => ({
-  isListed: async () => (await $.ui.panes()).some((p) => p.id === PANE),
-  reopen: () => reopenPane$1($),
-  redraw: () => $.ui.invalidate("ui.render"),
-  note: {
-    read: async () => $.store.get(noteKey(await $.session.id())),
-    write: async (at) => {
-      const key = noteKey(await $.session.id());
-      return at === undefined ? $.store.delete(key) : $.store.set(key, at);
-    }
-  },
-  now: () => $.clock.now(),
-  log: (text) => $.ui.log(`savvy-progress: ${text}`, { to: "debug" })
-});
-async function pruneNotes($) {
-  try {
-    const entries = [];
-    for (const key of await $.store.keys())
-      if (key.startsWith(NOTE_PREFIX))
-        entries.push([key, await $.store.get(key)]);
-    for (const key of staleNotes(entries, { own: noteKey(await $.session.id()), now: await $.clock.now() }))
-      await $.store.delete(key);
-  } catch (cause) {
-    $.ui.log(`savvy-progress: could not drop old pane notes: ${String(cause)}`, { to: "debug" });
-  }
-}
-function startWatch($) {
-  let looks = 0;
-  $.clock.every(SCAN_MS, () => void watchPane(paneHeld, keepNouns($), ++looks % BEAT_LOOKS === 0));
-}
-async function togglePane($) {
-  const isOpen = (await $.ui.panes()).some((p) => p.id === PANE);
-  if (isOpen) {
-    paneHeld.isHeld = true;
-    await $.ui.close({ id: PANE });
-    return false;
-  }
-  await openPane($);
-  return true;
-}
 async function dismiss($) {
   await update($, flow$4, () => null);
-  await update($, job$4, (prev) => prev ? { ...prev, isSealed: true, isHidden: true } : prev);
+  await update($, job$3, (prev) => prev ? { ...prev, isSealed: true, isHidden: true } : prev);
 }
 function buttons(ui, $, view) {
-  const { Button } = ui;
+  const { Button, Text } = ui;
   return [
+    view.source === "agents" ? null : h(Text, {
+      key: "savvy-agents-count",
+      dimColor: true
+    }, t().crew(view.crew)),
     h(Button, {
       key: "savvy-agents",
-      label: t().crew(view.crew),
+      label: t().pane,
       plain: true,
-      onPress: () => void togglePane($)
+      onPress: () => showPane($)
     }),
     h(Button, {
       key: "savvy-dismiss",
@@ -3844,20 +6019,37 @@ function buttons(ui, $, view) {
     })
   ];
 }
-function desktopBand(ui, $, { view, cols, mood }) {
-  const { Box, Svg } = ui;
-  const drawing = bandSvg(view, (cols || DEFAULT_COLS$1) * PX_PER_COL$1 - BUTTONS_PX, mood);
+function desktopBand(ui, $, { view, mood }) {
+  const { Box, Svg, Text } = ui;
+  const face = mood === undefined ? null : bandCrabSvg(mood);
   return h(Box, {
     key: "savvy-band",
     flexDirection: "row",
     alignItems: "center",
+    columnGap: 2
+  }, h(Box, {
+    key: "savvy-band-words",
+    flexDirection: "column",
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0
+  }, h(Text, {
+    bold: true
+  }, view.title), h(Box, {
+    key: "savvy-band-state",
+    flexDirection: "row",
+    alignItems: "center",
     columnGap: 1
-  }, h(Svg, {
-    source: drawing.source,
-    alt: `${view.title}: ${view.label}, ${percentText(view)}`,
-    width: drawing.width,
-    height: BAND_H
-  }), buttons(ui, $, view));
+  }, face === null ? null : h(Svg, {
+    key: "savvy-band-crab",
+    source: face.source,
+    alt: "",
+    width: face.width,
+    height: face.height
+  }), h(Text, {
+    size: "footnote",
+    ...stateInk(view)
+  }, view.label))), buttons(ui, $, view));
 }
 const termCells = (view, width) => {
   const units = Math.max(1, view.units);
@@ -3909,12 +6101,12 @@ function terminalBand(ui, $, { view, cols, mood }) {
     width: plan.titleW + TERM.dot,
     flexShrink: 0
   }, h(Text, {
-    color: pillKey(view)
+    ...stateInk(view)
   }, "● "), h(Text, {
     bold: true,
     wrap: "truncate-end"
   }, view.title)), h(Text, {
-    color: pillKey(view)
+    ...stateInk(view)
   }, view.label), plan.meterW > 0 && meterText(ui, termCells(view, plan.meterW)), h(Text, {
     bold: true
   }, percentText(view)), face !== "" && h(Text, {
@@ -3922,39 +6114,7 @@ function terminalBand(ui, $, { view, cols, mood }) {
   }, face), buttons(ui, $, view));
 }
 async function viewOf($) {
-  return deriveJob({ flow: await read($, flow$4), agents: await read($, agents$5), job: await read($, job$4), tasks: await read($, tasks$4) });
-}
-function onOpen(on) {
-  on("command.run", { command: "agents-info" }, async ($) => {
-    const isOpen = await togglePane($);
-    return { text: isOpen ? t().opened : t().closed };
-  });
-  on("session.attach", async ($, e, next) => {
-    const done = await next(e);
-    if (e.surface !== "desktop")
-      return done;
-    await restorePane(paneHeld, keepNouns($));
-    if (!isWatchingPane) {
-      isWatchingPane = true;
-      await pruneNotes($);
-      startWatch($);
-    }
-    return done;
-  }).catch(($, e, next) => next(e));
-  on("state.set", { plugin: "modz", key: "open" }, async ($, e, next) => {
-    const done = await next(e);
-    if (isOwnOpen(e.value))
-      await openPane($);
-    return done;
-  }).catch(($, e, next) => next(e));
-  on("state.set", { plugin: "modz", key: "stage" }, async ($, e, next) => {
-    const done = await next(e);
-    if (isOffStage(e.value, HUB_PANE)) {
-      paneHeld.isHeld = true;
-      await $.ui.close({ id: PANE });
-    }
-    return done;
-  }).catch(($, e, next) => next(e));
+  return deriveJob({ flow: await read($, flow$4), agents: await read($, agents$7), job: await read($, job$3), tasks: await read($, tasks$3) });
 }
 async function bandMood($, isCrabInBand) {
   if (!isCrabInBand)
@@ -3962,53 +6122,6 @@ async function bandMood($, isCrabInBand) {
   const { mood } = await read($, crab$2);
   return isIdleMood(mood) ? mood : undefined;
 }
-const ZONE_TAB = "/usr/share/zoneinfo/zone.tab";
-let placeFound;
-const placeOf = async ($) => placeFromText(await $.env.get("MODZ_PLACE")) ?? placeOfZone(await $.fs.read(ZONE_TAB), Intl.DateTimeFormat().resolvedOptions().timeZone);
-let weatherSeen = { at: 0, kind: undefined };
-async function askWeather($) {
-  if (await $.env.get("MODZ_WEATHER") !== "on")
-    return;
-  const place = await (placeFound ??= placeOf($));
-  if (place === undefined)
-    return;
-  const kind = weatherOfText((await $.http.fetch(weatherUrl(place))).text);
-  if (kind === weatherSeen.kind)
-    return;
-  weatherSeen = { ...weatherSeen, kind };
-  await $.ui.invalidate("ui.render");
-}
-const weatherOf = ($, now) => {
-  if (now - weatherSeen.at >= WEATHER_EVERY_MS) {
-    weatherSeen = { ...weatherSeen, at: now };
-    askWeather($).catch((cause) => $.ui.log(`savvy-progress: the weather could not be read: ${String(cause)}`, { to: "debug" }));
-  }
-  return weatherSeen.kind;
-};
-const stripIo = ($) => ({
-  usage: () => $.session.usage(),
-  now: () => $.clock.now(),
-  place: () => placeFound ??= placeOf($),
-  weather: async () => weatherOf($, await $.clock.now()),
-  plan: async () => (await $.state.get({ plugin: "plan-steps", key: "tasks" })).value,
-  isHubOn: async () => (await $.state.get({ plugin: "modz", key: "isOn" })).value === true,
-  pace: async () => (await $.state.get({ plugin: "hud-pro", key: "pace" })).value,
-  team: async () => (await $.state.get({ plugin: "transceiver", key: "team" })).value,
-  tally: () => read($, tally$1),
-  agents: () => read($, agents$5),
-  mood: async () => (await read($, crab$2)).mood,
-  home: (value) => $.state.set(HOME$1, value),
-  teamShown: {
-    read: async () => (await $.state.get(TEAM_SHOWN)).value,
-    write: (value) => {
-      const failed = (cause) => $.ui.log(`savvy-progress: the teammate chip could not say its room: ${String(cause)}`, { to: "debug" });
-      $.clock.after(0, () => void $.state.set(TEAM_SHOWN, value).catch(failed));
-    }
-  },
-  run: (command) => $.command.run(command),
-  log: (text) => $.ui.log(`savvy-progress: ${text}`, { to: "debug" }),
-  onAgents: () => void togglePane($)
-});
 function onBand(on, opts) {
   onOpen(on);
   on("ui.render", { component: "AbovePrompt" }, async ($, e, next) => {
@@ -4021,88 +6134,761 @@ function onBand(on, opts) {
     const view = await viewOf($);
     const input = view === null ? null : { view, cols: e.props.bodyColumns, mood: await bandMood($, opts.isCrabInBand) };
     const job = input === null ? null : isDesktop ? desktopBand(ui, $, input) : terminalBand(ui, $, input);
-    const strip = await stripOf(stripIo($), ui, { isDesktop, cols: e.props.bodyColumns });
+    const strip = await stripOf(stripIo($), ui, { isDesktop, cols: e.props.bodyColumns, isCrewSaid: job !== null });
     return h(Box, {
       flexDirection: "column"
     }, job === null ? null : pinned(e, job), pinned(e, strip), theirs);
   });
 }
 
-const PILL = { h: 20, padX: 9, size: 11, dot: 3, dotGap: 6 };
-const BOLD$3 = 1.06;
-const LABEL$3 = { size: 12, weight: 600 };
-const HEAD = { h: 28, size: 13.5, gap: 10, nameGap: 7 };
-const CHEVRON_ROOM = 22;
-const CHEVRON = 4.5;
-const STROKE$1 = 1.5;
-const SECTION_H = 18;
-const HEAD_H = HEAD.h;
-const PILL_INK = {
-  run: { dot: "f-edit live", text: "f-edit" },
-  ok: { dot: "m", text: "s" },
-  warn: { dot: "f-warn", text: "f-warn" },
-  danger: { dot: "f-danger", text: "f-danger" }
-};
-const pillPart = (pill, x, y) => {
-  const width = Math.ceil(textWidth(pill.text, PILL.size) * BOLD$3 + PILL.padX * 2 + PILL.dot * 2 + PILL.dotGap);
-  const mid = y + PILL.h / 2;
-  const ink = PILL_INK[pill.role];
-  const body = [
-    `<rect class="k" x="${x}" y="${y}" width="${width}" height="${PILL.h}" rx="${PILL.h / 2}"/>`,
-    `<circle class="${ink.dot}" cx="${x + PILL.padX + PILL.dot}" cy="${mid}" r="${PILL.dot}"/>`,
-    `<text class="${ink.text}" x="${x + PILL.padX + PILL.dot * 2 + PILL.dotGap}" y="${mid + PILL.size * 0.35}" font-family="${FONT}" font-size="${PILL.size}" font-weight="600">${xml(pill.text)}</text>`
-  ];
-  return { body: body.join(""), width };
-};
-const chevronSvg = (x, y) => `<g class="chev"><path d="M${x} ${y - CHEVRON}l${CHEVRON} ${CHEVRON}-${CHEVRON} ${CHEVRON}" fill="none" stroke-width="${STROKE$1}" stroke-linecap="round" stroke-linejoin="round" class="i-m"/></g>`;
-const cardHeadSvg = (W, head, inset = 0) => {
-  const right = W - CHEVRON_ROOM;
-  const probe = pillPart(head.pill, 0, 0);
-  const pill = pillPart(head.pill, right - probe.width, (HEAD.h - PILL.h) / 2);
-  const nameW = textWidth(head.name, HEAD.size) * BOLD$3;
-  const title = fitText(head.title, HEAD.size, right - probe.width - HEAD.gap - nameW - HEAD.nameGap - inset);
-  const titleSpan = title === "…" ? "" : `<tspan class="s" dx="${HEAD.nameGap}">${xml(title)}</tspan>`;
-  const y = HEAD.h / 2 + HEAD.size * 0.35;
-  const body = [
-    `<text x="${inset}" y="${y}" font-family="${FONT}" font-size="${HEAD.size}"><tspan class="t" font-weight="620">${xml(head.name)}</tspan>${titleSpan}</text>`,
-    pill.body,
-    chevronSvg(W - CHEVRON_ROOM / 2 - CHEVRON / 2, HEAD.h / 2)
-  ];
-  return paneSvg(W, HEAD.h, body.join(""));
-};
-const sectionSvg = (W, section) => {
-  const label = `<text class="m" x="0" y="${SECTION_H / 2 + LABEL$3.size * 0.36}" font-family="${FONT}" font-size="${LABEL$3.size}" font-weight="${LABEL$3.weight}">${xml(fitText(section.label, LABEL$3.size * BOLD$3, W))}</text>`;
-  return paneSvg(W, SECTION_H, label);
-};
-const SECTION_SVG_H = SECTION_H;
-const NOTICE = { h: 32, padX: 8, dot: 3, gap: 9, size: 13 };
-const noticeSvg = (W, notice) => {
-  const mid = NOTICE.h / 2;
-  const x = NOTICE.padX + NOTICE.dot * 2 + NOTICE.gap;
-  const lead = `${notice.name} `;
-  const reason = notice.reason;
-  const used = textWidth(lead, NOTICE.size) * BOLD$3 + textWidth(reason, NOTICE.size) * BOLD$3;
-  const title = fitText(` · ${notice.title}`, NOTICE.size, Math.max(0, W - x - CHEVRON_ROOM - used));
-  const body = [
-    `<circle class="f-${notice.role}" cx="${NOTICE.padX + NOTICE.dot}" cy="${mid}" r="${NOTICE.dot}"/>`,
-    `<text x="${x}" y="${mid + NOTICE.size * 0.35}" font-family="${FONT}" font-size="${NOTICE.size}" font-weight="560"><tspan class="t">${xml(lead)}</tspan><tspan class="f-${notice.role}">${xml(reason)}</tspan><tspan class="s" font-weight="400">${xml(title === "…" ? "" : title)}</tspan></text>`,
-    chevronSvg(W - CHEVRON_ROOM / 2 - CHEVRON / 2, mid)
-  ];
-  return paneSvg(W, NOTICE.h, body.join(""));
-};
-const NOTICE_H = NOTICE.h;
-
 const types$2 = atom({ plugin: "savvy-progress", key: "types" }, BUILTIN_TYPES);
-function draftHead(ui, layout) {
-  const { Text } = ui;
-  const label = t().newTask;
-  if (!layout.isDesktop)
-    return h(Text, {
-      bold: true,
-      dimColor: true
-    }, label);
-  return picture(ui, { key: "draft-head", at: "draft-head", pic: { source: sectionSvg(layout.inner, { label }), alt: label, width: layout.inner, height: SECTION_SVG_H } });
+function onDispatch(on) {
+  on("agent.offer", async ($, e, next) => {
+    const answer = await next(e);
+    const type = offered(e);
+    if (!(await read($, types$2)).some((known) => known.name === type.name))
+      await update($, types$2, (current) => mergeTypes(current, [type]));
+    return answer;
+  }).catch(($, e, next) => next(e));
 }
+
+const agents$6 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const crewIndex$1 = atom({ plugin: "savvy-progress", key: "crewIndex" }, []);
+const crewGone$1 = atom({ plugin: "savvy-progress", key: "crewGone" }, { done: 0, failed: 0, stopped: 0, ended: 0 });
+const crewGoneIds = atom({ plugin: "savvy-progress", key: "crewGoneIds" }, []);
+const GONE_IDS_MAX = 500;
+const CARD_STEPS = 12;
+const crewIndexOf = (list) => list.filter((run) => run.isMain !== true).map((run) => ({ id: run.id, ...run.toolUseId === undefined ? {} : { toolUseId: run.toolUseId }, status: run.status, kind: kindOf$3(run) }));
+const cardRunOf = (run) => {
+  const { files: _files, thread: _thread, todos: _todos, ...rest } = run;
+  return (run.history?.length ?? 0) > CARD_STEPS ? { ...rest, history: run.history?.slice(-CARD_STEPS) } : rest;
+};
+function evicted(list) {
+  let over = list.length - MAX_RUNS;
+  if (over <= 0)
+    return { list, gone: [] };
+  const gone = list.filter((run) => {
+    const isDropped = over > 0 && run.isMain !== true && FINAL.includes(kindOf$3(run));
+    if (isDropped)
+      over -= 1;
+    return isDropped;
+  });
+  return { list: list.filter((run) => !gone.includes(run)), gone };
+}
+const tallied = (tally, gone) => gone.reduce((sum, run) => {
+  const kind = kindOf$3(run);
+  const key = kind === "done" || kind === "failed" || kind === "stopped" ? kind : "ended";
+  return { ...sum, [key]: sum[key] + 1 };
+}, tally);
+const written = new Map;
+let isBehind = false;
+const isCrewBehind = () => isBehind;
+async function syncCard($, run) {
+  const card = cardRunOf(run);
+  if (!written.has(run.id))
+    written.set(run.id, (await $.state.get({ plugin: "savvy-progress", key: "crewCard", id: run.id })).value ?? {});
+  if (isSame(card, written.get(run.id)))
+    return;
+  await $.state.set({ plugin: "savvy-progress", key: "crewCard", id: run.id }, card);
+  written.set(run.id, card);
+}
+async function syncCrew($, list, gone = []) {
+  const index = crewIndexOf(list);
+  if (!isSame(index, await read($, crewIndex$1)))
+    await update($, crewIndex$1, () => index);
+  for (const run of list)
+    if (run.isMain !== true)
+      await syncCard($, run);
+  for (const run of gone) {
+    await $.state.set({ plugin: "savvy-progress", key: "crewCard", id: run.id }, null);
+    written.delete(run.id);
+  }
+}
+let started = 0;
+async function writeNow($, fn) {
+  const mine = ++started;
+  isBehind = true;
+  const at = await $.clock.now();
+  let gone = [];
+  const next = await update($, agents$6, (list) => {
+    const kept = evicted(withStates(fn(list), at));
+    gone = kept.gone;
+    return kept.list;
+  });
+  if (gone.length > 0) {
+    await update($, crewGone$1, (tally) => tallied(tally, gone));
+    await update($, crewGoneIds, (ids) => [...ids, ...gone.map((run) => run.agentId ?? run.id)].slice(-GONE_IDS_MAX));
+  }
+  await syncCrew($, next, gone);
+  isBehind = mine !== started;
+  return next;
+}
+let tail = Promise.resolve();
+const WRITE_WAIT_MS = 5000;
+const settledOrLate = ($, before) => new Promise((resolve) => {
+  const timer = $.clock.after(WRITE_WAIT_MS, () => resolve());
+  before.then(() => {
+    timer.cancel();
+    resolve();
+  });
+});
+function writeAgents($, fn) {
+  const turn = settledOrLate($, tail).then(() => writeNow($, fn));
+  tail = turn.catch(() => {
+    return;
+  });
+  return turn;
+}
+async function withoutGone($, roster) {
+  const ids = await read($, crewGoneIds);
+  if (ids.length === 0)
+    return [...roster];
+  const gone = new Set(ids);
+  return roster.filter((info) => !gone.has(info.id));
+}
+async function cardsOf($, spots) {
+  const runs = await Promise.all(spots.map(async (spot) => (await $.state.get({ plugin: "savvy-progress", key: "crewCard", id: spot.id })).value));
+  return runs.filter((run) => run !== null && run !== undefined);
+}
+
+const agents$5 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const runNamed = (list, to) => list.find((a) => a.isMain !== true && (a.agentId === to || a.engineName === to || a.id === to));
+async function agentIdOf($, to) {
+  const known = runNamed(await read($, agents$5), to);
+  if (known?.agentId !== undefined)
+    return known.agentId;
+  const roster = await $.agent.list().catch(() => []);
+  return roster.find((info) => info.name === to || info.id === to)?.id;
+}
+async function onAgent($, to, fn) {
+  if (typeof to !== "string" || to === "")
+    return;
+  const id = await agentIdOf($, to);
+  if (id === undefined)
+    return;
+  const at = await $.clock.now();
+  await writeAgents($, (list) => patchRun(list, id, (a) => fn(a, at)));
+}
+const isDone = (result) => result.deny === undefined && result.isError !== true;
+const tag = (text, name) => new RegExp(`<${name}>\\s*([^<\\s]+)\\s*</${name}>`).exec(text)?.[1];
+function noticeOf(text) {
+  if (!text.includes("<task-notification>"))
+    return null;
+  const status = tag(text, "status");
+  if (status === undefined)
+    return null;
+  const taskId = tag(text, "task-id");
+  const toolUseId = tag(text, "tool-use-id");
+  return { status, ...taskId === undefined ? {} : { taskId }, ...toolUseId === undefined ? {} : { toolUseId } };
+}
+const REASON = { completed: "answer", failed: "error", killed: "aborted" };
+function byNotice(a, notice, at) {
+  const reason = REASON[notice.status];
+  const isOpenNow = isInFlight(a, at);
+  if (reason === undefined || a.status !== "running" || answeredOf(a) !== undefined)
+    return a;
+  if (reason !== "aborted" && (isOpenNow || at - lastEventOf(a) < ROSTER_LAG_MS))
+    return a;
+  return endRun(a, { reason, at });
+}
+async function noticed($, text) {
+  const notice = noticeOf(text);
+  if (notice === null)
+    return;
+  const at = await $.clock.now();
+  const isNamed = (a) => notice.taskId !== undefined && a.agentId === notice.taskId || notice.toolUseId !== undefined && a.toolUseId === notice.toolUseId;
+  await writeAgents($, (list) => list.map((a) => a.isMain !== true && isNamed(a) ? byNotice(a, notice, at) : a));
+}
+function onWakes(on) {
+  on("tool.call", { tool: "SendMessage" }, async ($, e, next) => {
+    const result = await next(e);
+    if (isDone(result))
+      await onAgent($, e.to, wake);
+    return result;
+  }).catch(($, e, next) => next(e));
+  on("tool.call", { tool: "TaskStop" }, async ($, e, next) => {
+    const result = await next(e);
+    const call = e;
+    if (isDone(result))
+      await onAgent($, call.task_id ?? call.shell_id, (a, at) => a.status === "running" ? endRun(a, { reason: "aborted", at }) : a);
+    return result;
+  }).catch(($, e, next) => next(e));
+}
+
+const agents$4 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const NAME = /^[\w.:-]{1,64}$/;
+const KEY = /^\s*(model|model_reasoning_effort)\s*=\s*(?:"([^"\n]*)"|'([^'\n]*)')\s*(?:#.*)?$/;
+const TABLE = /^\s*\[/;
+const PINNED = /--model=["']?([\w.:-]{1,64})/;
+const TITLE_TAIL = /--title="\$2([^"$`\\\n]{0,40})"/;
+const PROFILE = /^[\w.-]{1,64}$/;
+const KEEP_MS = 5 * 60000;
+function topKeys(text) {
+  const facts = {};
+  for (const line of text.split(`
+`)) {
+    if (TABLE.test(line))
+      break;
+    const m = KEY.exec(line);
+    const value = m?.[2] ?? m?.[3];
+    if (!m || value === undefined || !NAME.test(value))
+      continue;
+    if (m[1] === "model")
+      facts.model ??= value;
+    else
+      facts.effort ??= value;
+  }
+  return facts;
+}
+function scriptFacts(text) {
+  const model = PINNED.exec(text)?.[1];
+  const tail = TITLE_TAIL.exec(text)?.[1];
+  return { ...model ? { model } : {}, ...tail ? { title: tail } : {} };
+}
+const kept = new Map;
+async function factsAt($, path, at, parse) {
+  const hit = kept.get(path);
+  if (hit && at - hit.at < KEEP_MS)
+    return hit.facts;
+  const facts = await $.fs.read(path).then((text) => parse(String(text)), () => ({}));
+  kept.set(path, { at, facts });
+  return facts;
+}
+const homeOf = async ($) => await $.env.get("HOME") || undefined;
+async function codexFacts($, profile, at) {
+  const home = await $.env.get("CODEX_HOME") || await homeOf($) && `${await homeOf($)}/.codex`;
+  if (!home)
+    return {};
+  const own = profile && PROFILE.test(profile) ? await factsAt($, `${home}/${profile}.config.toml`, at, topKeys) : {};
+  const base = await factsAt($, `${home}/config.toml`, at, topKeys);
+  return { model: own.model ?? base.model, effort: own.effort ?? base.effort };
+}
+async function agyFacts($, script, at) {
+  const home = await homeOf($);
+  const path = script.startsWith("~/") ? home ? `${home}${script.slice(1)}` : "" : script;
+  return path.startsWith("/") ? factsAt($, path, at, scriptFacts) : {};
+}
+const defined = (facts) => Object.fromEntries(Object.entries(facts).filter(([, v]) => v !== undefined));
+async function configOf($, o, at) {
+  const from = o.configFrom;
+  const read = from?.script ? await agyFacts($, from.script, at) : from ? await codexFacts($, from.profile, at) : {};
+  const title = o.title !== undefined && read.title ? `${o.title}${read.title}` : o.title;
+  return defined({ model: o.model ?? read.model, effort: o.effort ?? read.effort, title });
+}
+async function settleOutside($, agentId) {
+  try {
+    const o = (await read($, agents$4)).find((a) => a.agentId === agentId)?.outside;
+    if (!o?.configFrom || o.isConfigRead)
+      return;
+    const facts = await configOf($, o, await $.clock.now());
+    await writeAgents($, (list) => patchRun(list, agentId, (a) => a.outside ? { ...a, outside: { ...a.outside, ...facts, isConfigRead: true } } : a));
+  } catch (error) {
+    $.ui.log(`savvy-progress: outside worker's model not read (${String(error)})`, { to: "debug" });
+  }
+}
+
+const FILES_MAX = 40;
+const READS = ["Read", "NotebookRead"];
+const EDITS = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
+const pathOf = (call) => {
+  const value = call.file_path ?? call.notebook_path;
+  return typeof value === "string" ? value.trim() : "";
+};
+const touchFile = (a, facts) => {
+  const tool = toolName(String(facts.call.tool ?? ""));
+  const isRead = READS.includes(tool);
+  const path = pathOf(facts.call);
+  if (!path || !isRead && !EDITS.includes(tool))
+    return a;
+  const list = a.files ?? [];
+  const prev = list.find((f) => f.path === path);
+  const next = {
+    path,
+    reads: (prev?.reads ?? 0) + (isRead ? 1 : 0),
+    edits: (prev?.edits ?? 0) + (isRead ? 0 : 1),
+    at: facts.at
+  };
+  return { ...a, files: [...list.filter((f) => f.path !== path), next].slice(-FILES_MAX) };
+};
+const filesShown = (files) => {
+  const latest = [...files].sort((x, y) => y.at - x.at);
+  return [...latest.filter((f) => f.edits > 0), ...latest.filter((f) => f.edits === 0)];
+};
+
+const OPEN_SHOWN_MS = 500;
+const opened = (facts) => (a) => outsideCall(heard(openEvent(touchFile(toolActivity(a, facts.call), facts), facts), facts.at), facts);
+function trackCall($, who, facts) {
+  let opening;
+  const timer = $.clock.after(OPEN_SHOWN_MS, () => {
+    const isBash = facts.call.tool === "Bash";
+    opening = writeAgents($, (list) => patchRun(list, who, opened(facts))).then(() => isBash ? settleOutside($, who) : undefined);
+  });
+  return async (result) => {
+    timer.cancel();
+    if (opening)
+      await opening;
+    const closing = { id: facts.id, tool: String(facts.call.tool), at: await $.clock.now(), isError: result.deny !== undefined || result.isError === true };
+    const seen = { call: facts.call, at: closing.at, result: result.result, isClosed: true };
+    const isTasks = TASK_TOOLS.includes(closing.tool) && !closing.isError;
+    const close = (a) => {
+      const done = outsideCall(heard(closeEvent(opening ? a : opened(facts)(a), closing), closing.at), seen);
+      return isTasks && who !== MAIN_ID ? ownTasks(done, facts.call, result.result) : done;
+    };
+    await writeAgents($, (list) => patchRun(list, who, close));
+  };
+}
+
+const tally = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
+const agents$3 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const flow$3 = atom({ plugin: "savvy-progress", key: "flow" }, null);
+const job$2 = atom({ plugin: "savvy-progress", key: "job" }, null);
+const now = atom({ plugin: "savvy-progress", key: "now" }, 0);
+const tasks$2 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
+const crewRow$1 = atom({ plugin: "savvy-progress", key: "crewRow" }, "");
+const NO_ROW = /^mcp__(ccd_|savvy-progress__)/;
+const limit$2 = atom({ plugin: "savvy-progress", key: "limit" }, null);
+const launchEffort = new Map;
+let asked;
+const STEP_BRIEF = `
+
+Progress reporting: before any other work, call \`${STEP_TOOL}\` with \`total\` (your plan in 3-8 steps) and \`done: 0\`; call it again with \`done\` and a few-word \`note\` as each step finishes. It only draws a progress bar.`;
+const NOTES_IN = {
+  en: "",
+  tr: `
+
+Write your task-list items, progress notes and the description of every tool call in Turkish, in plain words: the person follows them on screen.`,
+  ru: `
+
+Write your task-list items, progress notes and the description of every tool call in Russian, in plain words: the person follows them on screen.`
+};
+async function stamp($) {
+  const at = await $.clock.now();
+  await update($, now, () => at);
+  return at;
+}
+function onReports(on) {
+  on("tool.call", { tool: TOOL }, async ($, e) => {
+    if (e.agentId)
+      return { result: "ignored: only the main session reports the flow" };
+    const input = e;
+    const prev = await read($, flow$3);
+    const startedAt = isNewFlow(prev, input) ? await $.clock.now() : prev?.startedAt;
+    const next = await update($, flow$3, (p) => ({ ...mergeFlow(p, input), ...startedAt === undefined ? {} : { startedAt } }));
+    const view = deriveJob({ flow: next, agents: [], job: null, tasks: [] });
+    return { result: `ok: ${view?.label ?? ""}` };
+  });
+  on("tool.call", { tool: STEP_TOOL }, async ($, e) => {
+    const agentId = e.agentId;
+    if (!agentId)
+      return { result: "ignored: only subagents report steps" };
+    const input = e;
+    const at = await $.clock.now();
+    const list = await writeAgents($, (all) => patchRun(all, agentId, (a) => heard(stepReport(a, input), at)));
+    return { result: list.some((a) => a.agentId === agentId) ? "ok" : `ignored: no panel row for agent ${agentId}` };
+  });
+}
+const planOf = async ($) => (await $.state.get({ plugin: "plan-steps", key: "tasks" })).value;
+function onLaunches(on) {
+  on("tool.call", { tool: "Agent" }, async ($, e, next) => {
+    if (typeof e.effort === "string" && e.tool_use_id)
+      launchEffort.set(e.tool_use_id, e.effort);
+    try {
+      return await next(e);
+    } finally {
+      launchEffort.delete(e.tool_use_id ?? "");
+    }
+  });
+  on("agent.spawn", async ($, e, next) => {
+    const isUnbriefed = savvyTierOf(e.subagentType) !== null && !e.prompt.includes(STEP_TOOL);
+    const brief = (isUnbriefed ? STEP_BRIEF : "") + NOTES_IN[currentLang()];
+    const started = await next(brief === "" ? e : { ...e, prompt: e.prompt + brief });
+    if (started.deny !== undefined)
+      return started;
+    const at = await stamp($);
+    const id = started.agentId ?? e.tool_use_id;
+    if (!e.parentAgentId && e.tool_use_id)
+      await update($, crewRow$1, () => e.tool_use_id);
+    const spawn = { id, agentId: started.agentId, toolUseId: e.tool_use_id, parentId: e.parentAgentId, at };
+    const who = { type: e.subagentType, description: e.description, brief: e.prompt, model: started.model, effort: launchEffort.get(e.tool_use_id) };
+    const plan = e.parentAgentId ? undefined : await planOf($).catch(() => {
+      return;
+    });
+    await writeAgents($, (list) => addRun(list, { ...spawn, ...who, planStep: planStepOf(plan) }));
+    if (!e.parentAgentId) {
+      const main = (await read($, agents$3)).find((a) => a.isMain === true && isOpen(a))?.description;
+      const asked = main === t().mainTask ? undefined : main;
+      await update($, job$2, (prev) => joinJob(prev, id, at, asked));
+    }
+    return started;
+  });
+  on("state.set", { plugin: "plan-steps", key: "tasks" }, async ($, e, next) => {
+    const result = await next(e);
+    const at = await $.clock.now();
+    const list = await read($, agents$3);
+    if (movedOn(list, e.value, at) !== list)
+      await writeAgents($, (runs) => movedOn(runs, e.value, at));
+    return result;
+  });
+  on("prompt.submit", async ($, e, next) => {
+    const result = await next(e);
+    if (e.origin.kind === "task-notification") {
+      await noticed($, e.text);
+      return result;
+    }
+    asked = titleOf$1(e.text);
+    const list = await read($, agents$3);
+    const before = await read($, job$2);
+    const kept = isSame(sealJob(before, list), before) ? before : await update($, job$2, (prev) => sealJob(prev, list));
+    const open = await read($, tasks$2);
+    if ((!kept || kept.isSealed) && !isSame(openTasks(open), open))
+      await update($, tasks$2, openTasks);
+    if ((await read($, flow$3))?.isFinished)
+      await update($, flow$3, (f) => f?.isFinished ? null : f);
+    return result;
+  });
+}
+function onActivity(on) {
+  on("tool.call", async ($, e, next) => {
+    const call = e;
+    const name = String(e.tool);
+    const agentId = e.agentId;
+    const who = agentId ?? MAIN_ID;
+    const id = typeof call.tool_use_id === "string" ? call.tool_use_id : undefined;
+    const isModelCall = next.origin.plugin === "engine";
+    const list = await read($, agents$3);
+    const isNewRow = isModelCall && agentId === undefined && id !== undefined && !NO_ROW.test(name) && await read($, crewRow$1) !== id;
+    if (isNewRow && list.some((a) => a.isMain !== true && isWorking$1(a)))
+      await update($, crewRow$1, () => id ?? "");
+    const isTracked = isModelCall && name !== STEP_TOOL && list.some((a) => a.agentId === who);
+    const at = await $.clock.now();
+    const closeCall = isTracked ? trackCall($, who, { call, at, id }) : undefined;
+    const result = await next(e);
+    await closeCall?.(result);
+    if (isTracked && name === "Bash")
+      await settleOutside($, who);
+    if (!TASK_TOOLS.includes(name) || result.deny !== undefined || result.isError)
+      return result;
+    if (agentId && !isTracked)
+      await writeAgents($, (all) => patchRun(all, agentId, (a) => ownTasks(a, call, result.result)));
+    else if (!agentId)
+      await update($, tasks$2, (all) => applyTaskTool(all, call, result.result));
+    return result;
+  }).catch(($, e, next) => next(e));
+}
+async function countTurn$1($, e) {
+  const isMain = e.agentId === undefined;
+  const cost = isMain ? (await $.session.usage().catch(() => {
+    return;
+  }))?.cost?.usd ?? 0 : 0;
+  await update($, tally, (x) => {
+    const was = { ...NO_TALLY, ...x };
+    if (!isMain)
+      return was;
+    return { ...was, busyMs: was.busyMs + (e.durationMs ?? 0), turns: was.turns + 1, lastCost: was.costBefore > 0 ? Math.max(0, cost - was.costBefore) : 0, costBefore: cost, turnAt: 0 };
+  });
+}
+async function foldRoster($, at) {
+  const listed = await $.agent.list().catch(() => null);
+  const roster = listed && await withoutGone($, listed);
+  const list = await read($, agents$3);
+  if (roster && reconcile(list, roster, at) !== list)
+    await writeAgents($, (runs) => reconcile(runs, roster, at));
+}
+function onSteps(on) {
+  on("turn.step", async function* ($, e, next) {
+    const agentId = e.agentId ?? MAIN_ID;
+    const sent = await $.clock.now();
+    if (!e.agentId && e.index === 0) {
+      const title = asked;
+      asked = undefined;
+      await writeAgents($, (list) => mainAwake(list, { title, at: sent }));
+      await update($, tally, (x) => ({ ...NO_TALLY, ...x, turnAt: sent }));
+      await foldRoster($, sent);
+    }
+    await writeAgents($, (list) => patchRun(list, agentId, (a) => ({ ...heard(wake(a, sent), sent), stepAt: sent })));
+    let result;
+    try {
+      result = yield* next(e);
+    } catch (error) {
+      await writeAgents($, (list) => patchRun(list, agentId, (a) => ({ ...a, stepAt: undefined })));
+      throw error;
+    }
+    const usage = result.usage;
+    const facts = usage && { model: usage.model || e.model, effort: e.effort, usage };
+    const at = await $.clock.now();
+    if (usage)
+      await update($, tally, (x) => ({ ...NO_TALLY, ...x, tokens: (x?.tokens ?? 0) + tokensOf(usage) }));
+    const step = { answer: result.answer, calls: result.toolUses.length, sentAt: sent };
+    const wrote = e.agentId ? "" : textKey(result.answer);
+    if (wrote !== "" && (await read($, agents$3)).some((a) => a.isMain !== true && isWorking$1(a)))
+      await update($, crewRow$1, () => wrote);
+    const isAnswer = e.agentId !== undefined && result.stopReason === "end_turn" && result.toolUses.length === 0;
+    const stepped = (a) => heard({ ...withReason(facts ? stepUsage(a, facts) : a, step), stepAt: undefined }, at);
+    await writeAgents($, (list) => patchRun(list, agentId, (a) => isAnswer ? endRun(stepped(a), { reason: "answer", at, answer: result.answer }) : stepped(a)));
+    return result;
+  });
+  on("turn.complete", async ($, e, next) => {
+    const agentId = e.agentId ?? MAIN_ID;
+    const at = await stamp($);
+    await writeAgents($, (list) => patchRun(list, agentId, (a) => endRun(a, { reason: e.reason, at, answer: e.answer, usage: e.usage })));
+    await countTurn$1($, e).catch((cause) => $.ui.log(`savvy-progress: could not count the turn: ${String(cause)}`, { to: "debug" }));
+    return next(e);
+  });
+}
+async function follow($, reading) {
+  if (!reading)
+    return;
+  const prev = await read($, limit$2);
+  if (!isSame(trackLimit(prev, reading), prev))
+    await update($, limit$2, (p) => trackLimit(p, reading));
+}
+function onLimit(on) {
+  on("session.measure", async ($, e, next) => {
+    await follow($, readingOf(e.rateLimits, e.cost?.usd));
+    return next(e);
+  });
+}
+function onEvents(on) {
+  onLimit(on);
+  onReports(on);
+  onLaunches(on);
+  onActivity(on);
+  onSteps(on);
+  onWakes(on);
+}
+
+const HOME_LABEL = "‹ modz";
+function HomeButton(ui, onPress, title) {
+  const { Box, Button, Text } = ui;
+  return h(Box, {
+    key: "modz-home-row",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1
+  }, h(Button, {
+    key: "modz-home",
+    label: HOME_LABEL,
+    plain: true,
+    dimColor: true,
+    onPress
+  }), null );
+}
+
+const homeAlt = (home) => `${HOME_LOOK.name}, ${t().crab.moods[home.mood]}`;
+function headTree(ui, view) {
+  const { Box, Button, Text } = ui;
+  const { d, on } = view;
+  const head = headOf(d);
+  const isDrafting = d.panel.draft?.isOpen === true;
+  return h(Box, {
+    key: "head",
+    flexDirection: "column",
+    rowGap: view.layout.isDesktop ? 1 : 0
+  }, h(Box, {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    columnGap: 2,
+    rowGap: 1
+  }, h(Box, {
+    flexShrink: 1
+  }, h(Text, {
+    size: "heading",
+    weight: "semibold"
+  }, head.title)), h(Box, {
+    flexShrink: 0
+  }, h(Button, {
+    key: "new-task",
+    plain: true,
+    dimColor: isDrafting,
+    label: `＋ ${t().newTask}`,
+    onPress: on.onNewTask
+  }))), head.why ? h(Text, null, head.why) : null, head.handed ? h(Text, {
+    dimColor: true
+  }, head.handed) : null, head.spent ? factsRow(ui, { key: "spent", lead: head.spent.lead, facts: head.spent.facts }) : null);
+}
+function attentionTree(ui, view) {
+  const { Box, Button, Text } = ui;
+  const att = view.d.attention;
+  if (!att)
+    return null;
+  return h(Box, {
+    key: "attention",
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    columnGap: 2
+  }, h(Box, {
+    flexShrink: 1
+  }, h(Text, null, h(Text, {
+    bold: true
+  }, att.name), h(Text, {
+    color: att.role === "warn" ? "warning" : "error"
+  }, ` ${att.reason}`), h(Text, {
+    dimColor: true
+  }, ` · ${att.title}`))), h(Box, {
+    flexShrink: 0
+  }, h(Button, {
+    key: `look-${att.agentId}`,
+    plain: true,
+    label: t().look,
+    onPress: () => view.on.onLook(att.agentId)
+  })));
+}
+function factsRow(ui, o) {
+  const { Box, Text } = ui;
+  return h(Box, {
+    key: o.key,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 2
+  }, o.lead ? h(Text, {
+    key: "lead",
+    dimColor: true
+  }, `${o.lead}:`) : null, o.facts.map(([label, value], i) => h(Text, {
+    key: `fact-${i}`
+  }, label ? h(Text, {
+    dimColor: true
+  }, `${label} `) : null, h(Text, null, value))));
+}
+function sectionHead(ui, label) {
+  const { Text } = ui;
+  return h(Text, {
+    key: `h-${label}`,
+    dimColor: true,
+    weight: "semibold"
+  }, label);
+}
+function emptyTree(ui, view) {
+  const { Box, Button, Text } = ui;
+  const { layout, on } = view;
+  const home = view.d.home;
+  const s = t();
+  const crab = layout.isDesktop && picture(ui, { key: "crab", at: "hero-crab", pic: { source: heroCrabSvg(home), alt: homeAlt(home), width: HERO_CRAB.w, height: HERO_CRAB.h } });
+  return h(Box, {
+    key: "empty",
+    flexDirection: "row",
+    columnGap: 2,
+    alignItems: "center"
+  }, crab, h(Box, {
+    flexDirection: "column",
+    rowGap: 1,
+    flexShrink: 1
+  }, h(Text, {
+    size: "heading",
+    weight: "semibold"
+  }, crewedOf(view.d.chats).length > 0 ? s.chats.emptyHere : s.emptyTitle), h(Text, {
+    dimColor: true
+  }, s.empty), h(Box, {
+    flexDirection: "row"
+  }, h(Button, {
+    key: "new-task",
+    variant: "primary",
+    label: `＋ ${s.newTask}`,
+    onPress: on.onNewTask
+  }))));
+}
+
+function toggleTree(ui, o) {
+  const { Box, Button, Text } = ui;
+  const state = [o.isOpen ? "▾" : "▸", o.note].filter(Boolean).join(" ");
+  return h(Box, {
+    key: `${o.key}-row`,
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 1
+  }, h(Button, {
+    key: o.key,
+    plain: true,
+    dimColor: true,
+    label: o.label,
+    onPress: o.onPress
+  }), h(Text, {
+    dimColor: true
+  }, state));
+}
+
+const MAX_WAITING_ROWS = 3;
+const MINUTES_PER_HOUR = 60;
+const spanOf = (minutes) => {
+  const s = t();
+  if (minutes >= MINUTES_PER_HOUR)
+    return s.hours(Math.floor(minutes / MINUTES_PER_HOUR));
+  return minutes >= 1 ? s.minutes(minutes) : "";
+};
+const wrapOf$1 = (layout) => layout.isDesktop ? "wrap" : "truncate-end";
+function waitingTree(ui, chats, layout) {
+  const { Box, Text } = ui;
+  const s = t().chats;
+  const waiting = waitingOf(chats);
+  if (!waiting.length)
+    return null;
+  const shown = waiting.slice(0, MAX_WAITING_ROWS);
+  const rest = waiting.length - shown.length;
+  return h(Box, {
+    key: "chats-waiting",
+    flexDirection: "column"
+  }, sectionHead(ui, s.waitingTitle), shown.map((chat) => h(Text, {
+    key: `wait-${chat.id}`,
+    wrap: wrapOf$1(layout)
+  }, h(Text, {
+    bold: true
+  }, chat.project), h(Text, {
+    dimColor: true
+  }, ` · ${chat.title || s.untitled} · `), h(Text, {
+    color: "warning"
+  }, s.waiting(spanOf(chat.minutes))))), rest > 0 && h(Text, {
+    dimColor: true
+  }, s.more(rest)));
+}
+const agentLine = (agent) => [agent.name, agent.title, spanOf(agent.minutes), agent.costUsd > 0 ? `≈${fmtCost(agent.costUsd)}` : ""].filter(Boolean).join(" · ");
+function crewTree(ui, chats, layout) {
+  const { Box, Text } = ui;
+  const s = t().chats;
+  const crewed = crewedOf(chats);
+  if (!crewed.length)
+    return null;
+  return h(Box, {
+    key: "chats-crew",
+    flexDirection: "column"
+  }, sectionHead(ui, s.agentsTitle), crewed.map((chat) => h(Box, {
+    key: `crew-${chat.id}`,
+    flexDirection: "column"
+  }, h(Text, {
+    wrap: wrapOf$1(layout)
+  }, h(Text, {
+    bold: true
+  }, chat.project), h(Text, {
+    dimColor: true
+  }, ` · ${chat.title || s.untitled}`)), chat.agents?.map((agent) => h(Text, {
+    key: `crew-${chat.id}-${agent.id}`,
+    dimColor: true,
+    wrap: wrapOf$1(layout)
+  }, `  ${agentLine(agent)}`)))));
+}
+function quietTree(ui, view) {
+  const { Box, Text } = ui;
+  const s = t().chats;
+  const quiet = quietOf(view.chats).filter((chat) => !chat.agents?.length);
+  if (!quiet.length)
+    return null;
+  const shown = view.isOpen ? quiet : quiet.filter((chat) => chat.state === "working");
+  return h(Box, {
+    key: "chats-quiet",
+    flexDirection: "column"
+  }, toggleTree(ui, { key: "chats", label: s.title, isOpen: view.isOpen, note: String(quiet.length), onPress: view.onToggle }), shown.map((chat) => h(Text, {
+    key: `chat-${chat.id}`,
+    wrap: wrapOf$1(view.layout)
+  }, h(Text, {
+    bold: true
+  }, chat.project), h(Text, {
+    dimColor: true
+  }, ` · ${chat.title || s.untitled} · ${chat.state === "working" ? spanOf(chat.minutes) || s.states.working : s.states.idle}`))));
+}
+
+const draftHead = (ui) => sectionHead(ui, t().newTask);
 function draftTree(ui, view, on) {
   const { Box, Button, Input, Select, Text } = ui;
   const s = t();
@@ -4113,7 +6899,7 @@ function draftTree(ui, view, on) {
     flexDirection: "column",
     rowGap: 1,
     ...frame
-  }, draftHead(ui, view.layout), !chosen && h(Text, {
+  }, draftHead(ui), !chosen && h(Text, {
     dimColor: true
   }, s.noTypes), chosen && Select && h(Select, {
     key: "dispatch-type",
@@ -4144,1553 +6930,327 @@ function draftTree(ui, view, on) {
     onPress: on.onCancelTask
   })));
 }
-function onDispatch(on) {
-  on("agent.offer", async ($, e, next) => {
-    const answer = await next(e);
-    const type = offered(e);
-    if (!(await read($, types$2)).some((known) => known.name === type.name))
-      await update($, types$2, (current) => mergeTypes(current, [type]));
-    return answer;
-  }).catch(($, e, next) => next(e));
-}
 
-const FIVE_HOUR = "five_hour";
-const MIN_POINTS = 0.5;
-const MIN_USD = 0.05;
-const TENTH = 0.1;
-const ONE_DECIMAL_BELOW = 10;
-const readingOf = (rateLimits, usd) => {
-  const window = rateLimits.find((limit) => limit.kind === FIVE_HOUR);
-  if (!window || usd === undefined)
+let mainTranscript = "";
+const setMainTranscript = (path) => {
+  mainTranscript = path;
+};
+const agentLogPath = (transcript, agentId) => transcript.endsWith(".jsonl") && agentId ? `${transcript.slice(0, -".jsonl".length)}/subagents/agent-${agentId}.jsonl` : "";
+const linkOf$1 = (path) => `[${path.split("/").at(-1) ?? path}](<file://${encodeURI(path)}>)`;
+const writtenOf = (a) => (a.files ?? []).filter((file) => file.edits > 0).length;
+function aboutTree(ui, a, planSaid) {
+  const { Box, Text, Markdown } = ui;
+  if (a.isMain === true)
     return null;
-  return { percent: window.percentUsed, usd, resetsAt: window.resetsAt };
-};
-const rateBetween = (track) => {
-  const points = track.percent - track.basePercent;
-  const usd = track.usd - track.baseUsd;
-  return points >= MIN_POINTS && usd >= MIN_USD ? points / usd : null;
-};
-const trackLimit = (prev, reading) => {
-  if (!prev)
-    return { basePercent: reading.percent, baseUsd: reading.usd, percent: reading.percent, usd: reading.usd, resetsAt: reading.resetsAt };
-  const hasReset = reading.resetsAt !== undefined && prev.resetsAt !== undefined && reading.resetsAt !== prev.resetsAt;
-  if (!hasReset)
-    return { ...prev, percent: reading.percent, usd: reading.usd, resetsAt: reading.resetsAt ?? prev.resetsAt };
-  const carried = rateBetween(prev) ?? prev.carriedRate;
-  return { basePercent: reading.percent, baseUsd: reading.usd, percent: reading.percent, usd: reading.usd, resetsAt: reading.resetsAt, carriedRate: carried };
-};
-const rateOf = (track) => track ? rateBetween(track) ?? track.carriedRate ?? null : null;
-const shareOf = (costUsd, track) => {
-  const rate = rateOf(track);
-  return rate === null ? null : costUsd * rate;
-};
-const shareNumber = (points) => {
-  if (points < TENTH)
-    return `<${fixed(TENTH, 1)}`;
-  return points < ONE_DECIMAL_BELOW ? fixed(points, 1) : String(Math.round(points));
-};
-
-const FILES_MAX = 40;
-const READS = ["Read", "NotebookRead"];
-const EDITS = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
-const pathOf = (call) => {
-  const value = call.file_path ?? call.notebook_path;
-  return typeof value === "string" ? value.trim() : "";
-};
-const touchFile = (a, facts) => {
-  const tool = toolName(String(facts.call.tool ?? ""));
-  const isRead = READS.includes(tool);
-  const path = pathOf(facts.call);
-  if (!path || !isRead && !EDITS.includes(tool))
-    return a;
-  const list = a.files ?? [];
-  const prev = list.find((f) => f.path === path);
-  const next = {
-    path,
-    reads: (prev?.reads ?? 0) + (isRead ? 1 : 0),
-    edits: (prev?.edits ?? 0) + (isRead ? 0 : 1),
-    at: facts.at
-  };
-  return { ...a, files: [...list.filter((f) => f.path !== path), next].slice(-FILES_MAX) };
-};
-const filesShown = (files) => {
-  const latest = [...files].sort((x, y) => y.at - x.at);
-  return [...latest.filter((f) => f.edits > 0), ...latest.filter((f) => f.edits === 0)];
-};
-const EXT = /\.([a-z0-9]{1,5})$/i;
-const extOf = (path) => (EXT.exec(path)?.[1] ?? "").toUpperCase();
-
-const tally = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
-const agents$4 = atom({ plugin: "savvy-progress", key: "agents" }, []);
-const flow$3 = atom({ plugin: "savvy-progress", key: "flow" }, null);
-const job$3 = atom({ plugin: "savvy-progress", key: "job" }, null);
-const now$2 = atom({ plugin: "savvy-progress", key: "now" }, 0);
-const tasks$3 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
-const crewRow$1 = atom({ plugin: "savvy-progress", key: "crewRow" }, "");
-const NO_ROW = /^mcp__(ccd_|savvy-progress__)/;
-const limit$2 = atom({ plugin: "savvy-progress", key: "limit" }, null);
-const launchEffort = new Map;
-let asked;
-const STEP_BRIEF = `
-
-Progress reporting: before any other work, call \`${STEP_TOOL}\` with \`total\` (your plan in 3-8 steps) and \`done: 0\`; call it again with \`done\` and a few-word \`note\` as each step finishes. It only draws a progress bar.`;
-async function stamp($) {
-  const at = await $.clock.now();
-  await update($, now$2, () => at);
-  return at;
-}
-function onReports(on) {
-  on("tool.call", { tool: TOOL }, async ($, e) => {
-    if (e.agentId)
-      return { result: "ignored: only the main session reports the flow" };
-    const input = e;
-    const prev = await read($, flow$3);
-    if (isNewFlow(prev, input) && input.title !== undefined)
-      await update($, agents$4, (list) => list.filter(isRunning));
-    const next = await update($, flow$3, (p) => mergeFlow(p, input));
-    const view = deriveJob({ flow: next, agents: [], job: null, tasks: [] });
-    return { result: `ok: ${view?.label ?? ""}` };
-  });
-  on("tool.call", { tool: STEP_TOOL }, async ($, e) => {
-    const agentId = e.agentId;
-    if (!agentId)
-      return { result: "ignored: only subagents report steps" };
-    const input = e;
-    const at = await $.clock.now();
-    const list = await update($, agents$4, (all) => patchRun(all, agentId, (a) => heard(stepReport(a, input), at)));
-    return { result: list.some((a) => a.agentId === agentId) ? "ok" : `ignored: no panel row for agent ${agentId}` };
-  });
-}
-const planOf = async ($) => (await $.state.get({ plugin: "plan-steps", key: "tasks" })).value;
-function onLaunches(on) {
-  on("tool.call", { tool: "Agent" }, async ($, e, next) => {
-    if (typeof e.effort === "string" && e.tool_use_id)
-      launchEffort.set(e.tool_use_id, e.effort);
-    try {
-      return await next(e);
-    } finally {
-      launchEffort.delete(e.tool_use_id ?? "");
-    }
-  });
-  on("agent.spawn", async ($, e, next) => {
-    const isUnbriefed = savvyTierOf(e.subagentType) !== null && !e.prompt.includes(STEP_TOOL);
-    const started = await next(isUnbriefed ? { ...e, prompt: e.prompt + STEP_BRIEF } : e);
-    if (started.deny !== undefined)
-      return started;
-    const at = await stamp($);
-    const id = started.agentId ?? e.tool_use_id;
-    if (!e.parentAgentId && e.tool_use_id)
-      await update($, crewRow$1, () => e.tool_use_id);
-    const spawn = { id, agentId: started.agentId, toolUseId: e.tool_use_id, parentId: e.parentAgentId, at };
-    const who = { type: e.subagentType, description: e.description, brief: e.prompt, model: started.model, effort: launchEffort.get(e.tool_use_id) };
-    const plan = e.parentAgentId ? undefined : await planOf($).catch(() => {
-      return;
-    });
-    await update($, agents$4, (list) => addRun(list, { ...spawn, ...who, planStep: planStepOf(plan) }));
-    if (!e.parentAgentId)
-      await update($, job$3, (prev) => joinJob(prev, id, at));
-    return started;
-  });
-  on("prompt.submit", async ($, e, next) => {
-    const result = await next(e);
-    if (e.origin.kind === "task-notification")
-      return result;
-    asked = titleOf$1(e.text);
-    const list = await read($, agents$4);
-    const before = await read($, job$3);
-    const kept = isSame(sealJob(before, list), before) ? before : await update($, job$3, (prev) => sealJob(prev, list));
-    const open = await read($, tasks$3);
-    if ((!kept || kept.isSealed) && !isSame(openTasks(open), open))
-      await update($, tasks$3, openTasks);
-    if ((await read($, flow$3))?.isFinished)
-      await update($, flow$3, (f) => f?.isFinished ? null : f);
-    return result;
-  });
-}
-function onActivity(on) {
-  on("tool.call", async ($, e, next) => {
-    const call = e;
-    const name = String(e.tool);
-    const agentId = e.agentId;
-    const who = agentId ?? MAIN_ID;
-    const id = typeof call.tool_use_id === "string" ? call.tool_use_id : undefined;
-    const isModelCall = next.origin.plugin === "engine";
-    const isNewRow = isModelCall && agentId === undefined && id !== undefined && !NO_ROW.test(name) && await read($, crewRow$1) !== id;
-    if (isNewRow && (await read($, agents$4)).some((a) => a.isMain !== true && isRunning(a)))
-      await update($, crewRow$1, () => id ?? "");
-    const isTracked = isModelCall && name !== STEP_TOOL && (await read($, agents$4)).some((a) => a.agentId === who);
-    if (isTracked) {
-      const at = await $.clock.now();
-      const facts = { call, at, id };
-      await update($, agents$4, (list) => patchRun(list, who, (a) => heard(openEvent(touchFile(toolActivity(a, call), facts), facts), at)));
-    }
-    const result = await next(e);
-    if (isTracked) {
-      const facts = { id, tool: name, at: await $.clock.now(), isError: result.deny !== undefined || result.isError === true };
-      await update($, agents$4, (list) => patchRun(list, who, (a) => heard(closeEvent(a, facts), facts.at)));
-    }
-    if (!TASK_TOOLS.includes(name) || result.deny !== undefined || result.isError)
-      return result;
-    if (agentId)
-      await update($, agents$4, (list) => patchRun(list, agentId, (a) => ownTasks(a, call, result.result)));
-    else
-      await update($, tasks$3, (list) => applyTaskTool(list, call, result.result));
-    return result;
-  }).catch(($, e, next) => next(e));
-}
-async function countTurn$1($, e) {
-  const used = e.usage === undefined ? 0 : tokensOf(e.usage);
-  const isMain = e.agentId === undefined;
-  const cost = isMain ? (await $.session.usage().catch(() => {
-    return;
-  }))?.cost?.usd ?? 0 : 0;
-  await update($, tally, (x) => {
-    const was = { ...NO_TALLY, ...x };
-    if (!isMain)
-      return { ...was, tokens: was.tokens + used };
-    return { tokens: was.tokens + used, busyMs: was.busyMs + (e.durationMs ?? 0), turns: was.turns + 1, lastCost: was.costBefore > 0 ? Math.max(0, cost - was.costBefore) : 0, costBefore: cost };
-  });
-}
-function onSteps(on) {
-  on("turn.step", async function* ($, e, next) {
-    const agentId = e.agentId ?? MAIN_ID;
-    const sent = await $.clock.now();
-    if (!e.agentId && e.index === 0) {
-      const title = asked;
-      asked = undefined;
-      await update($, agents$4, (list) => mainAwake(list, { title, at: sent }));
-    }
-    await update($, agents$4, (list) => patchRun(list, agentId, (a) => ({ ...heard(a, sent), stepAt: sent })));
-    const result = yield* next(e);
-    const usage = result.usage;
-    const facts = usage && { model: usage.model || e.model, effort: e.effort, usage };
-    const at = await $.clock.now();
-    const step = { answer: result.answer, calls: result.toolUses.length, sentAt: sent };
-    const wrote = e.agentId ? "" : textKey(result.answer);
-    if (wrote !== "" && (await read($, agents$4)).some((a) => a.isMain !== true && isRunning(a)))
-      await update($, crewRow$1, () => wrote);
-    await update($, agents$4, (list) => patchRun(list, agentId, (a) => heard({ ...withReason(facts ? stepUsage(reopen(a), facts) : a, step), stepAt: undefined }, at)));
-    return result;
-  });
-  on("turn.complete", async ($, e, next) => {
-    const agentId = e.agentId ?? MAIN_ID;
-    const at = await stamp($);
-    await update($, agents$4, (list) => patchRun(list, agentId, (a) => endRun(a, { reason: e.reason, at, answer: e.answer, usage: e.usage })));
-    await countTurn$1($, e).catch((cause) => $.ui.log(`savvy-progress: could not count the turn: ${String(cause)}`, { to: "debug" }));
-    return next(e);
-  });
-}
-async function follow($, reading) {
-  if (!reading)
-    return;
-  const prev = await read($, limit$2);
-  if (!isSame(trackLimit(prev, reading), prev))
-    await update($, limit$2, (p) => trackLimit(p, reading));
-}
-function onLimit(on) {
-  on("session.measure", async ($, e, next) => {
-    await follow($, readingOf(e.rateLimits, e.cost?.usd));
-    return next(e);
-  });
-}
-function onEvents(on) {
-  onLimit(on);
-  onReports(on);
-  onLaunches(on);
-  onActivity(on);
-  onSteps(on);
-}
-
-const CARD = { padX: 14, rx: 10, labelY: 24, firstRowY: 48, rowH: 22, bottom: 14 };
-const LABEL$2 = { size: 12, weight: 600 };
-const ROW$1 = { size: 13, waitSize: 12, gap: 10 };
-const BOLD$2 = 1.06;
-const rowSvg = (row, y, W) => {
-  const right = W - CARD.padX;
-  const waitW = Math.ceil(textWidth(row.wait, ROW$1.waitSize) * BOLD$2);
-  const room = right - waitW - ROW$1.gap - CARD.padX;
-  const project = fitText(row.project, ROW$1.size * BOLD$2, room);
-  const titleRoom = room - textWidth(project, ROW$1.size) * BOLD$2;
-  const title = row.title ? fitText(` · ${row.title}`, ROW$1.size, titleRoom) : "";
-  const titleSpan = title && title !== "…" ? `<tspan class="s" font-weight="400">${xml(title)}</tspan>` : "";
-  return [
-    `<text x="${CARD.padX}" y="${y}" font-family="${FONT}" font-size="${ROW$1.size}" font-weight="560"><tspan class="t">${xml(project)}</tspan>${titleSpan}</text>`,
-    `<text class="f-warn" x="${right}" y="${y}" text-anchor="end" font-family="${FONT}" font-size="${ROW$1.waitSize}" font-weight="600">${xml(row.wait)}</text>`
-  ].join("");
-};
-const chatsCardSvg = (W, card) => {
-  const lines = card.rows.length + (card.more ? 1 : 0);
-  const height = CARD.firstRowY + (lines - 1) * CARD.rowH + CARD.bottom;
-  const rows = card.rows.map((row, i) => rowSvg(row, CARD.firstRowY + i * CARD.rowH, W));
-  const moreY = CARD.firstRowY + card.rows.length * CARD.rowH;
-  const more = card.more ? `<text class="m" x="${CARD.padX}" y="${moreY}" font-family="${FONT}" font-size="${ROW$1.waitSize}">${xml(card.more)}</text>` : "";
-  const body = [
-    `<rect class="card ln" x="0.5" y="0.5" width="${W - 1}" height="${height - 1}" rx="${CARD.rx}" stroke-width="1"/>`,
-    `<text class="m" x="${CARD.padX}" y="${CARD.labelY}" font-family="${FONT}" font-size="${LABEL$2.size}" font-weight="${LABEL$2.weight}">${xml(fitText(card.title, LABEL$2.size * BOLD$2, W - CARD.padX * 2))}</text>`,
-    ...rows,
-    more
-  ];
-  const alt = [card.title, ...card.rows.map((row) => [row.project, row.title, row.wait].filter(Boolean).join(" · ")), card.more].filter(Boolean).join(", ");
-  return { source: paneSvg(W, height, body.join("")), height, alt };
-};
-const LIST = { rowH: 24, size: 13, sizeSmall: 12, dot: 3, indent: 13, chipGap: 10 };
-const lineSvg = (line, y, W) => {
-  const base = y + LIST.rowH / 2 + LIST.size * 0.35;
-  const x = line.kind === "agent" ? LIST.indent : LIST.dot * 2 + 7;
-  const size = line.kind === "agent" ? LIST.sizeSmall : LIST.size;
-  const endW = line.end ? Math.ceil(textWidth(line.end, LIST.sizeSmall)) + LIST.chipGap : 0;
-  const room = W - x - endW;
-  const lead = fitText(line.lead, size * BOLD$2, room);
-  const rest = fitText(` · ${line.text}`, size, room - textWidth(lead, size) * BOLD$2);
-  const dot = line.kind === "chat" ? `<circle class="${line.isLive ? "f-edit live" : "m"}" cx="${LIST.dot}" cy="${y + LIST.rowH / 2}" r="${LIST.dot}"/>` : "";
-  const end = line.end ? `<text class="m" x="${W}" y="${base}" text-anchor="end" font-family="${FONT}" font-size="${LIST.sizeSmall}" font-variant-numeric="tabular-nums">${xml(line.end)}</text>` : "";
-  const restSpan = line.text && rest !== "…" ? `<tspan class="m">${xml(rest)}</tspan>` : "";
-  return `${dot}<text x="${x}" y="${base}" font-family="${FONT}" font-size="${size}"><tspan class="${line.kind === "chat" ? "t" : "s"}" font-weight="560">${xml(lead)}</tspan>${restSpan}</text>${end}`;
-};
-const chatLinesSvg = (W, lines) => {
-  const height = lines.length * LIST.rowH;
-  const alt = lines.map((line) => [line.lead, line.text, line.end].filter(Boolean).join(" · ")).join(", ");
-  return { source: paneSvg(W, height, lines.map((line, i) => lineSvg(line, i * LIST.rowH, W)).join("")), height, alt };
-};
-
-const PAD = 16;
-const RADIUS = 10;
-const LABEL$1 = { size: 12, weight: 600, y: 27 };
-const HEADLINE = { size: 17, y: 56 };
-const PERCENT$1 = { size: 26, y: 58 };
-const MONO_EM = 0.6;
-const METER = { y: 70, h: 6 };
-const DIVIDER_Y = 92;
-const STATS = { top: 104, label: 11, value: 31, valueSize: 15, labelSize: 12, rule: 34, pitch: 46 };
-const BOLD$1 = 1.06;
-const DOT_R$1 = 3;
-const GAP = 12;
-const HOME = { y: 11, scale: 1.5, room: 58 };
-const PILL_GAP = 8;
-const PILL_DROP = 4;
-const PERCENT_CLASS = { run: "t", ok: "t", warn: "f-warn", idle: "m" };
-const UNKNOWN = "—";
-const needOf = (stat) => Math.max(textWidth(stat.label, STATS.labelSize), textWidth(stat.value, STATS.valueSize) * BOLD$1) + GAP * 2;
-const columnsOf = (inner, stats) => {
-  const need = Math.max(0, ...stats.map(needOf));
-  const fits = (cols) => inner / cols >= need;
-  if (fits(stats.length))
-    return stats.length;
-  return fits(2) ? 2 : 1;
-};
-const statSvg = (stat, { x, y, w }) => `<text class="m" x="${x}" y="${y + STATS.label}" font-family="${FONT}" font-size="${STATS.labelSize}">${xml(fitText(stat.label, STATS.labelSize, w))}</text>
-<text class="t" x="${x}" y="${y + STATS.value}" font-family="${FONT}" font-size="${STATS.valueSize}" font-weight="650" font-variant-numeric="tabular-nums">${xml(fitText(stat.value, STATS.valueSize, w))}</text>`;
-const statsSvg = (stats, inner) => {
-  const cols = columnsOf(inner, stats);
-  const rows = Math.ceil(stats.length / cols);
-  const colW = inner / cols;
-  const parts = stats.map((stat, i) => {
-    const col = i % cols;
-    const y = STATS.top + Math.floor(i / cols) * STATS.pitch;
-    const x = PAD + col * colW;
-    return statSvg(stat, { x, y, w: colW - GAP });
-  });
-  return { body: parts.join(`
-`), height: STATS.top + (rows - 1) * STATS.pitch + STATS.rule + PAD };
-};
-const homeParts = (data, eyebrowEnd) => {
-  if (!data.home)
-    return { body: "", room: 0 };
-  const crab = homeCrab(PAD, HOME.y, { home: data.home, scale: HOME.scale });
-  const pill = levelPill(data.home.level, eyebrowEnd + PILL_GAP, LABEL$1.y - LEVEL_PILL.h + PILL_DROP);
-  return { body: crab + pill, room: PILL_GAP + levelWidth(data.home.level) };
-};
-const headerSvg = (W, data) => {
-  const inner = W - PAD * 2;
-  const left = PAD + (data.home ? HOME.room : 0);
-  const isLive = data.tone === "run";
-  const eyebrowX = left + (isLive ? DOT_R$1 * 2 + 7 : 0);
-  const eyebrowEnd = eyebrowX + textWidth(data.eyebrow, LABEL$1.size) * BOLD$1;
-  const home = homeParts(data, eyebrowEnd);
-  const isKnown = data.percent !== UNKNOWN;
-  const percentW = isKnown ? Math.ceil(data.percent.length * PERCENT$1.size * MONO_EM) : 0;
-  const isCountShown = textWidth(data.counts, LABEL$1.size) <= W - PAD - eyebrowEnd - home.room - GAP;
-  const headline = fitText(data.headline, HEADLINE.size * 1.06, W - PAD - left - percentW - (isKnown ? GAP : 0));
-  const stats = statsSvg(data.stats, inner);
-  const dot = isLive ? `<circle class="f-edit live" cx="${left + DOT_R$1}" cy="${LABEL$1.y - 4}" r="${DOT_R$1}"/>` : "";
-  const body = [
-    `<rect class="card ln" x="0.5" y="0.5" width="${W - 1}" height="${stats.height - 1}" rx="${RADIUS}" stroke-width="1"/>`,
-    home.body,
-    dot,
-    `<text class="m" x="${eyebrowX}" y="${LABEL$1.y}" font-family="${FONT}" font-size="${LABEL$1.size}" font-weight="${LABEL$1.weight}">${xml(data.eyebrow)}</text>`,
-    isCountShown ? `<text class="m" x="${W - PAD}" y="${LABEL$1.y}" text-anchor="end" font-family="${FONT}" font-size="${LABEL$1.size}" font-variant-numeric="tabular-nums">${xml(data.counts)}</text>` : "",
-    `<text class="t" x="${left}" y="${HEADLINE.y}" font-family="${FONT}" font-size="${HEADLINE.size}" font-weight="620">${xml(headline)}</text>`,
-    isKnown ? `<text class="${PERCENT_CLASS[data.tone]}" x="${W - PAD}" y="${PERCENT$1.y}" text-anchor="end" font-family="${MONO}" font-size="${PERCENT$1.size}" font-weight="650">${xml(data.percent)}</text>` : "",
-    meterSvg(data.meter ?? { units: 0, done: 0, failed: 0, active: 0 }, { x: PAD, y: METER.y, w: inner, h: METER.h }),
-    `<line class="ln" x1="${PAD}" x2="${W - PAD}" y1="${DIVIDER_Y}" y2="${DIVIDER_Y}" stroke-width="1"/>`,
-    stats.body
-  ];
-  return { source: paneSvg(W, stats.height, body.join(`
-`)), height: stats.height };
-};
-
-const BLANK = "ㅤ";
-const CELL_PX = 11.9;
-const BUTTON_PX$1 = 28;
-const RUN_SPAN = 2;
-const LINE_SPAN = "400%";
-function PressCover(ui, o) {
-  const { Box, Button } = ui;
-  const lines = Math.max(1, Math.floor(o.height / (BUTTON_PX$1 * 2)));
-  const label = BLANK.repeat(Math.ceil(o.width * RUN_SPAN / CELL_PX));
-  const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
+  const s = t();
+  const step = a.planStep;
+  const why = step === undefined ? s.aboutForRequest : s.rowPlan(step.at, step.of, step.subject);
+  const path = agentLogPath(mainTranscript, a.agentId);
+  const line = (label, text) => h(Text, {
+    wrap: "wrap"
+  }, h(Text, {
+    dimColor: true
+  }, `${label}: `), h(Text, null, text));
   return h(Box, {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
+    key: `about-${a.id}`,
     flexDirection: "column",
-    justifyContent: "center",
-    overflow: "hidden"
-  }, Array.from({ length: lines }, (_, i) => h(Box, {
-    key: `${o.key}~line${i}`,
-    flexDirection: "row",
-    width: LINE_SPAN,
-    marginLeft: -1,
-    flexShrink: 0
-  }, h(Button, {
-    key: i === 0 ? o.key : `${o.key}~${i}`,
-    label,
-    plain: true,
-    ...i === 0 ? hotkey : {},
-    onPress: o.onPress
-  }))));
-}
-const STILL = "<style>*{animation:none!important;transition:none!important}</style>";
-const stillSource = (source) => source.replace(/<\/svg>\s*$/, `${STILL}</svg>`);
-function stillSvg(ui, drawing) {
-  if (drawing.type !== "Svg")
-    return drawing;
-  const { Svg } = ui;
-  const { key, source, alt, width, height } = drawing.props;
-  return h(Svg, {
-    key,
-    source: stillSource(source),
-    alt,
-    width,
-    height
-  });
-}
-const FALLBACK_PX = 52;
-const FALLBACK_WIDTH_PX = 360;
-function PressRow(ui, o) {
-  const { Box } = ui;
-  const props = o.drawing.type === "Svg" ? o.drawing.props : {};
-  const width = props.width ?? FALLBACK_WIDTH_PX;
-  const height = props.height ?? FALLBACK_PX;
-  return h(Box, {
-    key: o.box,
-    alignSelf: "flex-start"
-  }, stillSvg(ui, o.drawing), PressCover(ui, { key: o.key, width, height, hotkey: o.hotkey, onPress: o.onPress }));
+    rowGap: 0
+  }, isWorking$1(a) && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why), path !== "" && Markdown ? h(Markdown, {
+    key: `about-log-${a.id}`,
+    dimColor: true,
+    text: `${s.aboutLog}: ${s.aboutLogText}: ${linkOf$1(path)}`
+  }) : null, line(s.aboutLearns, s.aboutLearnsText(writtenOf(a))));
 }
 
-const COMPACT_H = 32;
-const CRAB_PITCH = 36;
-const MORE_ROOM = 40;
-const LIVE_DOT = { x: 32, y: 4, r: 3 };
-const CRAB = { w: 36, h: 32 };
-const PULSE = 12;
-const PULSE_CORE = 3;
-const stepsOf = (a) => {
-  if (a.stepTotal)
-    return `${a.stepDone ?? 0}/${a.stepTotal}${a.stepNote ? " · " + a.stepNote : ""}`;
-  const own = countTasks(a.todos ?? []);
-  if (!own.total)
+const SENTENCES = 1;
+const MAX_CHARS = 200;
+const ROOTED = /(?<![\p{L}\p{N}_.:/-])(?:~|\.{1,2})?\/(?:[\p{L}\p{N}_.@*{},-]+\/)+[\p{L}\p{N}_.@*{},-]+/gu;
+const RELATIVE = /(?<![\p{L}\p{N}_.:/-])(?:[\p{L}\p{N}_.@-]+\/){2,}[\p{L}\p{N}_@-]+\.[\p{L}\p{N}]+/gu;
+const fileName = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
+const shortenPaths = (text) => text.replace(ROOTED, fileName).replace(RELATIVE, fileName);
+const SENTENCE_END = /[.!?…](?=\s|$)/g;
+const plainOf$1 = (text) => text.split(`
+`).filter((line) => !/^\s*#{1,6}\s/.test(line)).map((line) => line.replace(/^\s*(>\s*|[-*+]\s+|\d+[.)]\s+)/, "").trim()).filter((line) => line !== "" && !/^(```|---|\|)/.test(line)).join(" ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "").replace(/\s+/g, " ").trim();
+const atWord = (text, max) => {
+  if (text.length <= max)
+    return text;
+  const cut = text.slice(0, max);
+  const space = cut.lastIndexOf(" ");
+  return `${(space > 0 ? cut.slice(0, space) : cut).replace(/[,;:]$/, "")}…`;
+};
+function findingOf(answer) {
+  const text = shortenPaths(plainOf$1(answer ?? ""));
+  if (text === "")
     return "";
-  const active = (a.todos ?? []).find((task) => task.status === "in_progress");
-  return `${own.done}/${own.total}${active && a.status === "running" ? " · " + active.title : ""}`;
-};
-const activityOf = (a) => {
-  const s = t();
-  const steps = stepsOf(a);
-  if (a.status === "failed")
-    return [steps, a.endReason === "aborted" ? s.aborted : s.failed].filter(Boolean).join(" · ");
-  if (a.status === "done")
-    return steps || s.completed;
-  const tool = a.lastTool ? `› ${a.lastPlain ?? `${a.lastTool}${a.lastTarget ? " " + a.lastTarget : ""}`}` : s.starting;
-  return steps ? `${steps}  ${tool}` : tool;
-};
-const UNNAMED = ["", "inherit"];
-const modelLine = (a) => {
-  const round = a.round > 1 ? `${t().round} ${a.round}` : "";
-  const model = UNNAMED.includes(a.model) ? "" : modelName(a.model);
-  return [model, effortWord(a.effort), round].filter(Boolean).join(" · ");
-};
-const clockOf = (a, at) => {
-  const time = fmtTime(elapsed(a, at));
-  return a.status === "running" ? time : `${t().total} ${time}`;
-};
-const crabSvg = (opts) => paneSvg(CRAB.w, CRAB.h, crab$4(1, 0, opts));
-const CARD_CRAB = { w: 30, h: 28, scale: 0.92 };
-const cardCrabSvg = (opts) => paneSvg(CARD_CRAB.w, CARD_CRAB.h, crab$4(1, 0, { ...opts, scale: CARD_CRAB.scale }));
-const HERO_CRAB = { w: 76, h: 88, scale: 2.3, crabH: 66, pillGap: 4 };
-const GRID_MID = 15;
-const heroCrabSvg = (home) => {
-  const pillX = Math.max(0, Math.round(GRID_MID * HERO_CRAB.scale - levelWidth(home.level) / 2));
-  const pill = levelPill(home.level, pillX, HERO_CRAB.crabH + HERO_CRAB.pillGap);
-  return paneSvg(HERO_CRAB.w, HERO_CRAB.h, homeCrab(0, 2, { home, scale: HERO_CRAB.scale }) + pill);
-};
-const pulseSvg = () => {
-  const c = PULSE / 2;
-  return paneSvg(PULSE, PULSE, `<circle class="f-edit live" cx="${c}" cy="${c}" r="${PULSE_CORE}"/>`);
-};
-const plannedLine = (p) => {
-  const tier = plannedTierOf(p.tier);
-  const parts = [TIER_MODEL[tier] ?? ""];
-  if (p.after.length)
-    parts.push(t().after(p.after.join(", ")));
-  return parts.filter(Boolean).join(" · ");
-};
-const compactSvg = (W, icons) => {
-  const fit = Math.max(1, Math.floor((W - MORE_ROOM) / CRAB_PITCH));
-  const shown = icons.slice(0, fit);
-  const more = icons.length - shown.length;
-  const body = shown.map((ic, i) => crab$4(i * CRAB_PITCH, 0, { costume: ic.costume, look: ic.look, isDim: ic.isDim, isWalking: ic.isRunning }) + (ic.isRunning ? `<circle class="f-edit live" cx="${i * CRAB_PITCH + LIVE_DOT.x}" cy="${LIVE_DOT.y}" r="${LIVE_DOT.r}"/>` : "")).join("");
-  const plus = more ? `<text class="s" x="${shown.length * CRAB_PITCH + 4}" y="21" font-family="${FONT}" font-size="12">+${more}</text>` : "";
-  return paneSvg(W, COMPACT_H, body + plus);
-};
+  const ends = [...text.matchAll(SENTENCE_END)].map((m) => (m.index ?? 0) + 1);
+  const end = ends[SENTENCES - 1] ?? text.length;
+  return atWord(text.slice(0, end), MAX_CHARS);
+}
+const LONG_RUN = /[^\s]{28,}/g;
+const WRAP_AFTER = /([/,_=&])/g;
+const ZERO_WIDTH_SPACE = "​";
+const breakable = (text) => text.replace(LONG_RUN, (run) => run.replace(WRAP_AFTER, `$1${ZERO_WIDTH_SPACE}`));
+const BRIEF_LINES = 3;
+const BRIEF_CHARS = 240;
+function briefFold(brief) {
+  const lines = brief.split(`
+`).filter((line) => line.trim() !== "");
+  const head = lines.slice(0, BRIEF_LINES).join(`
+`);
+  if (head.length <= BRIEF_CHARS && lines.length <= BRIEF_LINES)
+    return { text: brief, isFolded: false };
+  if (head.length <= BRIEF_CHARS)
+    return { text: head, isFolded: true };
+  const ends = [...head.slice(0, BRIEF_CHARS).matchAll(SENTENCE_END)].map((m) => (m.index ?? 0) + 1);
+  const end = ends.at(-1) ?? 0;
+  return { text: end > BRIEF_CHARS / 2 ? head.slice(0, end) : atWord(head, BRIEF_CHARS), isFolded: true };
+}
+const REPORT_CHARS = 420;
+const REPORT_BLOCKS = 3;
+function reportFold(report) {
+  const blocks = [];
+  for (const part of report.trim().split(/\n\s*\n/)) {
+    const last = blocks.at(-1);
+    const isOpenFence = last !== undefined && (last.match(/^```/gm)?.length ?? 0) % 2 === 1;
+    if (isOpenFence)
+      blocks[blocks.length - 1] = `${last}
 
-const crewView = (list) => deriveJob({ flow: null, agents: list, job: { agentIds: list.map((a) => a.id), startedAt: 0, isSealed: true, isHidden: false }, tasks: [] });
-const homeOf = (crab, running) => ({
-  mood: crab.mood,
-  level: t().crab.level(levelOf(crab.turns)),
-  isMoving: running.length === 0
-});
-const DRAWN_STEP_MS = 1e4;
-const lastEventOf = (a) => Math.max(a.startedAt, a.endedAt ?? 0, ...(a.history ?? []).map((e) => Math.max(e.at, e.endAt ?? 0)));
-const drawnClockOf = (list, at) => Math.max(Math.floor(at / DRAWN_STEP_MS) * DRAWN_STEP_MS, ...list.map(lastEventOf));
-function paneDataOf(state) {
-  const { list } = state;
-  const at = Math.max(state.now, ...list.map((a) => a.startedAt), 0);
-  const view = deriveJob({ flow: state.flow, agents: list, job: state.job, tasks: state.tasks }) ?? crewView(list);
-  const ended = (a) => a.endedAt ?? a.startedAt;
-  const live = list.filter(isRunning).reverse();
-  const running = [...live.filter(isMain), ...live.filter((a) => !isMain(a))];
-  return {
-    list,
-    running,
-    finished: list.filter((a) => !isRunning(a)).sort((a, b) => ended(b) - ended(a)),
-    planned: plannedOf(state.flow, list),
-    sum: totals(list, at),
-    view,
-    at,
-    drawnAt: drawnClockOf(list, at),
-    panel: state.panel,
-    limit: state.limit,
-    attention: attentionOf(list, at),
-    types: state.types,
-    home: homeOf(state.crab, running),
-    chats: state.chats
-  };
-}
-const summaryOf = (sum) => `≈${fmtCost(sum.cost)} · ${fmtTokens(sum.tokens)} ${t().tokensWord} · ${fmtTime(sum.time)}`;
-const toneOf = (d) => {
-  if (d.running.length)
-    return "run";
-  if (!d.list.length)
-    return "idle";
-  return d.view && d.view.failed > 0 ? "warn" : "ok";
-};
-const countsOf$1 = (d) => {
-  const s = t();
-  const ended = d.list.length - d.running.length;
-  return [d.running.length && s.liveCount(d.running.length), ended && s.endedCount(ended), d.planned.length && s.plannedCount(d.planned.length)].filter(Boolean).join(" · ");
-};
-function headerOf(d) {
-  const s = t();
-  const share = shareOf(d.sum.cost, d.limit);
-  const view = d.view;
-  return {
-    eyebrow: s.pane,
-    counts: countsOf$1(d),
-    headline: view?.title || s.crew(d.list.length),
-    percent: view ? percentText(view) : "—",
-    tone: toneOf(d),
-    meter: view,
-    stats: [
-      { label: s.cost, value: `≈${fmtCost(d.sum.cost)}` },
-      { label: s.tokens, value: fmtTokens(d.sum.tokens) },
-      { label: s.time, value: fmtTime(d.sum.time) },
-      ...share === null ? [] : [{ label: s.limitTile, value: `≈${s.pct(shareNumber(share))}` }]
-    ],
-    home: d.home
-  };
-}
-const drawnHeaderOf = (d) => headerOf({ ...d, sum: totals(d.list, d.drawnAt) });
-const totalsLineOf = (data) => data.stats.map((stat) => `${stat.label} ${stat.value}`).join(" · ");
-
-const LANES_MAX = 8;
-const MIN_SPAN_MS = 30000;
-const laneOf = (a, at) => {
-  const isLive = a.status === "running";
-  const end = isLive ? at : a.endedAt ?? a.startedAt;
-  const look = lookOf(a);
-  return {
-    id: a.id,
-    name: look.name,
-    shell: look.shell,
-    title: a.description || a.type,
-    status: a.status,
-    isStuck: stuckOf(a, at) !== null,
-    start: a.startedAt,
-    end: Math.max(end, a.startedAt),
-    segments: (a.history ?? []).map((e) => ({ from: e.at, to: e.endAt ?? (isLive ? at : e.at), kind: kindOf(e.tool) }))
-  };
-};
-function timelineOf(list, at) {
-  const lanes = [...list].sort((a, b) => a.startedAt - b.startedAt).slice(-LANES_MAX).map((a) => laneOf(a, at));
-  if (lanes.length === 0)
-    return null;
-  const t0 = Math.min(...lanes.map((lane) => lane.start));
-  const t1 = Math.max(...lanes.map((lane) => lane.end));
-  return { lanes, t0, t1, span: Math.max(MIN_SPAN_MS, t1 - t0), isLive: lanes.some((lane) => lane.status === "running") };
-}
-const cellOf = (lane, from, to) => {
-  if (to <= lane.start || from > lane.end)
-    return { kind: "none" };
-  let best = null;
-  let most = 0;
-  for (const seg of lane.segments) {
-    const overlap = Math.min(to, Math.max(seg.to, seg.from + 1)) - Math.max(from, seg.from);
-    if (overlap > most)
-      [best, most] = [seg.kind, overlap];
-  }
-  return { kind: best ?? "idle" };
-};
-const laneCells = (lane, tl, width) => {
-  const slice = tl.span / Math.max(1, width);
-  return Array.from({ length: width }, (_, i) => cellOf(lane, tl.t0 + i * slice, tl.t0 + (i + 1) * slice));
-};
-const runsOf = (cells) => {
-  const runs = [];
-  for (const cell of cells) {
-    const last = runs.at(-1);
-    if (last && last.kind === cell.kind)
-      last.length += 1;
+${part}`;
     else
-      runs.push({ kind: cell.kind, length: 1 });
+      blocks.push(part);
   }
-  return runs;
-};
+  const kept = [];
+  let size = 0;
+  for (const block of blocks) {
+    if (kept.length > 0 && (size + block.length > REPORT_CHARS || kept.length >= REPORT_BLOCKS))
+      break;
+    kept.push(block);
+    size += block.length;
+  }
+  return kept.length < blocks.length ? { text: kept.join(`
 
-const TOP = 6;
-const LANE_H = 24;
-const AXIS_H = 20;
-const LABEL_W = 74;
-const RIGHT_PAD = 10;
-const NOW_ROOM = 44;
-const SEG_H = 10;
-const SEG_MIN = 3;
-const TRACK_H$1 = 2;
-const DOT_R = 4;
-const CAP_R = 3.5;
-const NAME_SIZE = 12;
-const MICRO = 10.5;
-const TICKS_MAX = 4;
-const SECOND$1 = 1000;
-const MINUTE = 60 * SECOND$1;
-const STEPS_MS = [10 * SECOND$1, 30 * SECOND$1, MINUTE, 2 * MINUTE, 5 * MINUTE, 10 * MINUTE, 15 * MINUTE, 30 * MINUTE, 60 * MINUTE];
-const CAP = { running: "f-edit", done: "m", failed: "f-danger" };
-const ENDED_OPACITY = 0.6;
-const xOf = (scale, ms) => scale.x0 + (ms - scale.t0) / scale.span * (scale.x1 - scale.x0);
-const n1 = (v) => v.toFixed(1);
-function laneSvg(lane, y, scale) {
-  const cy = y + LANE_H / 2;
-  const isLive = lane.status === "running";
-  const start = xOf(scale, lane.start);
-  const end = Math.max(start + SEG_MIN, xOf(scale, lane.end));
-  const label = `<circle cx="${DOT_R + 1}" cy="${cy}" r="${DOT_R}" fill="${lane.shell}"/><text class="${isLive ? "t" : "s"}" x="${DOT_R * 2 + 8}" y="${cy + 4}" font-family="${FONT}" font-size="${NAME_SIZE}" font-weight="600">${xml(fitText(lane.name, NAME_SIZE, LABEL_W - DOT_R * 2 - 12))}</text>`;
-  const track = `<rect class="k" x="${n1(start)}" y="${cy - TRACK_H$1 / 2}" width="${n1(end - start)}" height="${TRACK_H$1}" rx="1"/>`;
-  const segs = lane.segments.map((seg) => {
-    const x = xOf(scale, seg.from);
-    const w = Math.max(SEG_MIN, xOf(scale, seg.to) - x);
-    return `<rect class="s" x="${n1(x)}" y="${cy - SEG_H / 2}" width="${n1(w)}" height="${SEG_H}" rx="2.5"/>`;
-  }).join("");
-  const cap = `<circle class="${lane.isStuck ? "f-warn" : CAP[lane.status] ?? "f-edit"}" cx="${n1(end)}" cy="${cy}" r="${CAP_R}"/>`;
-  const notch = lane.isStuck ? `<rect class="f-warn" x="${n1(end + CAP_R + 3)}" y="${cy - SEG_H / 2 - 2}" width="3" height="${SEG_H + 4}" rx="1.5"/>` : "";
-  return `<g>${label}<g opacity="${isLive ? 1 : ENDED_OPACITY}">${track}${segs}</g>${cap}${notch}</g>`;
-}
-function axisSvg(scale, top, nowX) {
-  const step = STEPS_MS.find((ms) => scale.span / ms <= TICKS_MAX) ?? STEPS_MS.at(-1) ?? MINUTE;
-  const ticks = [];
-  for (let ms = 0;ms <= scale.span; ms += step) {
-    const x = xOf(scale, scale.t0 + ms);
-    if (nowX !== null && Math.abs(x - nowX) < NOW_ROOM && ms > 0)
-      continue;
-    const anchor = ms === 0 ? "start" : "middle";
-    ticks.push(`<rect class="k" x="${n1(x)}" y="${top}" width="1" height="4"/><text class="m" x="${n1(x)}" y="${top + 16}" text-anchor="${anchor}" font-family="${MONO}" font-size="${MICRO}">${fmtTime(ms)}</text>`);
-  }
-  return `<rect class="k" x="${scale.x0}" y="${top}" width="${n1(scale.x1 - scale.x0)}" height="1"/>${ticks.join("")}`;
-}
-const nowSvg$1 = (scale, at, rows) => {
-  const x = xOf(scale, at);
-  const anchor = x > scale.x1 - NOW_ROOM / 2 ? "end" : "middle";
-  return `<rect class="s" x="${n1(x)}" y="${rows.top - 4}" width="1" height="${rows.bottom - rows.top + 8}" opacity=".55"/>` + `<text class="s" x="${n1(anchor === "end" ? scale.x1 : x)}" y="${rows.bottom + 18}" text-anchor="${anchor}" font-family="${FONT}" font-size="${MICRO}" font-weight="600">${xml(t().now)}</text>`;
-};
-const altOf = (tl) => {
-  const s = t();
-  const words = { running: s.isRunning, done: s.isFinished, failed: s.failed };
-  return `${s.timeline}: ${tl.lanes.map((lane) => `${lane.name} ${fmtTime(lane.end - lane.start)} ${words[lane.status] ?? ""}`.trim()).join(", ")}`;
-};
-function timelineSvg(W, tl) {
-  const scale = { x0: LABEL_W, x1: W - RIGHT_PAD, t0: tl.t0, span: tl.span };
-  const bottom = TOP + tl.lanes.length * LANE_H;
-  const height = bottom + AXIS_H + 4;
-  const lanes = tl.lanes.map((lane, i) => laneSvg(lane, TOP + i * LANE_H, scale)).join("");
-  const nowX = tl.isLive ? xOf(scale, tl.t1) : null;
-  const body = lanes + axisSvg(scale, bottom + 2, nowX) + (tl.isLive ? nowSvg$1(scale, tl.t1, { top: TOP, bottom }) : "");
-  return { source: paneSvg(W, height, body), height, alt: altOf(tl) };
+`), isFolded: true } : { text: report, isFolded: false };
 }
 
-const BUTTON_PX = 76;
-const TERM_NAME = 6;
-const TERM_CLOCK = 2;
-const TIMELINE_MIN_AGENTS = 2;
-const homeAlt = (home) => `${HOME_LOOK.name}, ${t().crab.moods[home.mood]}, ${home.level}`;
-function deskHead$1(ui, d, layout) {
-  const data = drawnHeaderOf(d);
-  const { stats, ...shows } = data;
-  const head = headerSvg(layout.W, data);
-  const alt = [data.headline, data.percent, data.counts, totalsLineOf(data), homeAlt(d.home)].filter(Boolean).join(", ");
-  return picture(ui, { key: "head", at: "head", pic: { source: head.source, alt, width: layout.W, height: head.height }, opts: { shows: { ...shows, labels: stats.map((stat) => stat.label) } } });
-}
-function headTree(ui, d, layout) {
+function sectionTree(ui, o) {
   const { Box, Text } = ui;
-  if (layout.isDesktop)
-    return deskHead$1(ui, d, layout);
-  const data = headerOf(d);
-  const line = totalsLineOf(data);
   return h(Box, {
-    flexDirection: "column"
-  }, h(Text, {
-    wrap: "truncate-end"
-  }, h(Text, {
-    dimColor: true
-  }, `${FACES[d.home.mood]} `), h(Text, {
-    bold: true
-  }, data.headline), h(Text, {
-    bold: true,
-    dimColor: data.tone === "idle"
-  }, `  ${data.percent}`)), h(Text, {
-    dimColor: true
-  }, [d.home.level, data.counts].filter(Boolean).join(" · ")), h(Text, {
-    dimColor: true
-  }, line));
-}
-function toolbarTree(ui, d, on) {
-  const { Box, Button } = ui;
-  const s = t();
-  const isDrafting = d.panel.draft?.isOpen === true;
-  return h(Box, {
-    key: "toolbar",
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center"
-  }, h(Button, {
-    key: "new-task",
-    plain: true,
-    dimColor: isDrafting,
-    label: `＋ ${s.newTask}`,
-    onPress: on.onNewTask
-  }), h(Button, {
-    key: "compact",
-    label: d.panel.isCompact ? s.expand : s.collapse,
-    plain: true,
-    dimColor: true,
-    onPress: on.onCompact
-  }));
-}
-function attentionTree(ui, view) {
-  const { Box, Button, Text } = ui;
-  const { layout, on } = view;
-  const att = view.d.attention;
-  if (!att)
-    return null;
-  const onPress = () => on.onLook(att.agentId);
-  if (!layout.isDesktop) {
-    return h(Box, {
-      key: "attention",
-      flexDirection: "row",
-      columnGap: 1
-    }, h(Text, {
-      color: att.role === "warn" ? "warning" : "error",
-      wrap: "truncate-end"
-    }, `! ${att.name} ${att.reason}`, h(Text, {
-      dimColor: true
-    }, ` · ${att.title}`)), h(Button, {
-      key: "look",
-      plain: true,
-      label: t().look,
-      onPress
-    }));
-  }
-  const pic = { source: noticeSvg(layout.W, att), alt: `${att.name} ${att.reason}: ${att.title} (${t().look})`, width: layout.W, height: NOTICE_H };
-  const drawing = picture(ui, { key: "notice", at: "attention", pic, opts: { isRow: true } });
-  return PressRow(ui, { box: "attention", key: "look", drawing, onPress });
-}
-function sectionHead(ui, layout, head) {
-  const { Box, Button, Text } = ui;
-  const s = t();
-  const toggle = head.toggle;
-  if (!layout.isDesktop) {
-    if (!toggle)
-      return h(Text, {
-        key: `h-${head.label}`,
-        bold: true
-      }, head.label);
-    return h(Box, {
-      key: `h-${toggle.key}`,
-      flexDirection: "row"
-    }, h(Button, {
-      key: toggle.key,
-      plain: true,
-      label: `${toggle.isOpen ? "▾" : "▸"} ${head.label}`,
-      onPress: toggle.onPress
-    }));
-  }
-  const width = toggle ? layout.W - BUTTON_PX : layout.W;
-  const svg = picture(ui, { key: "eyebrow", at: `eyebrow-${head.id}`, pic: { source: sectionSvg(width, head), alt: head.label, width, height: SECTION_SVG_H } });
-  if (!toggle)
-    return h(Box, {
-      key: `h-${head.label}`,
-      flexDirection: "row"
-    }, svg);
-  return h(Box, {
-    key: `h-${toggle.key}`,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    columnGap: 1
-  }, svg, h(Button, {
-    key: toggle.key,
-    plain: true,
-    dimColor: true,
-    label: toggle.isOpen ? s.hide : s.show,
-    onPress: toggle.onPress
-  }));
-}
-const RUN_GLYPH = { none: " ", idle: "─" };
-function termLane(ui, runs, label) {
-  const { Text } = ui;
-  return h(Text, {
-    key: `lane-${label.name}`,
-    wrap: "truncate-end"
-  }, h(Text, {
-    bold: true
-  }, label.name.padEnd(TERM_NAME)), runs.map((run, i) => h(Text, {
-    key: `r${i}`,
-    dimColor: run.kind === "idle"
-  }, (RUN_GLYPH[run.kind] ?? "━").repeat(run.length))), h(Text, {
-    color: label.key
-  }, ` ${label.end}`));
-}
-const END_GLYPH = { running: "●", done: "✓", failed: "✗", stuck: "!" };
-const END_KEY = { running: "claude", done: "subtle", failed: "error", stuck: "warning" };
-function termTimeline(ui, tl, layout) {
-  const { Box } = ui;
-  const width = Math.max(TERM_NAME, layout.cols - TERM_NAME - TERM_CLOCK - 1);
-  return h(Box, {
-    key: "timeline",
-    flexDirection: "column"
-  }, tl.lanes.map((lane) => {
-    const end = lane.isStuck ? "stuck" : lane.status;
-    return termLane(ui, runsOf(laneCells(lane, tl, width)), { name: lane.name, end: END_GLYPH[end] ?? "●", key: END_KEY[end] ?? "subtle" });
-  }));
-}
-function deskTimeline(ui, tl, layout) {
-  const drawing = timelineSvg(layout.W, tl);
-  const shows = { lanes: tl.lanes.map((lane) => [lane.id, lane.status, lane.isStuck]), isLive: tl.isLive };
-  return picture(ui, { key: "timeline", at: "timeline", pic: { ...drawing, width: layout.W }, opts: { shows } });
-}
-function timelineTree(ui, view) {
-  const { Box } = ui;
-  const { d, layout, on } = view;
-  const tl = d.list.length >= TIMELINE_MIN_AGENTS ? timelineOf(d.list, layout.isDesktop ? d.drawnAt : d.at) : null;
-  if (!tl)
-    return null;
-  const isOpen = d.panel.isTimelineHidden !== true;
-  const head = sectionHead(ui, layout, { id: "timeline", label: t().timeline, toggle: { key: "timeline", isOpen, onPress: on.onTimeline } });
-  return h(Box, {
-    key: "timeline-section",
-    flexDirection: "column",
-    rowGap: layout.isDesktop ? 1 : 0
-  }, head, isOpen && layout.isDesktop && deskTimeline(ui, tl, layout), isOpen && !layout.isDesktop && termTimeline(ui, tl, layout));
-}
-const glyphKeyOf = (a) => {
-  if (a.status === "failed")
-    return "error";
-  return a.status === "done" ? "subtle" : "claude";
-};
-const iconsOf = (d) => [
-  ...[...d.running, ...d.finished].map((a) => ({ costume: costumeOf(a), look: lookOf(a), isRunning: a.status === "running" && !stuckOf(a, d.at), isDim: false })),
-  ...d.planned.map((p, i) => ({ costume: plannedTierOf(p.tier), look: lookAt(i), isRunning: false, isDim: true }))
-];
-function compactTree(ui, d, layout) {
-  const { Text } = ui;
-  if (layout.isDesktop) {
-    return picture(ui, { key: "compact-icons", at: "compact", pic: { source: compactSvg(layout.W, iconsOf(d)), alt: `${d.list.length} ${t().agentsCount}, ${summaryOf(d.sum)}`, width: layout.W, height: COMPACT_H } });
-  }
-  const glyphs = [...d.running, ...d.finished].map((a) => h(Text, {
-    key: a.id,
-    color: glyphKeyOf(a)
-  }, `${a.status === "done" ? "✓" : "●"} `));
-  return h(Text, {
-    wrap: "truncate-end"
-  }, glyphs, d.planned.length ? h(Text, {
-    dimColor: true
-  }, "○ ".repeat(d.planned.length)) : null);
-}
-function emptyTree(ui, view) {
-  const { Box, Button, Text } = ui;
-  const { layout, on } = view;
-  const home = view.d.home;
-  const s = t();
-  const crab = layout.isDesktop && picture(ui, { key: "crab", at: "hero-crab", pic: { source: heroCrabSvg(home), alt: homeAlt(home), width: HERO_CRAB.w, height: HERO_CRAB.h } });
-  return h(Box, {
-    key: "empty",
-    flexDirection: "row",
-    columnGap: 2,
-    alignItems: "center"
-  }, crab, h(Box, {
-    flexDirection: "column",
-    rowGap: 1,
-    flexShrink: 1
-  }, !layout.isDesktop && h(Text, {
-    dimColor: true
-  }, `${FACES[home.mood]} · ${home.level}`), h(Text, {
-    bold: true
-  }, crewedOf(view.d.chats).length > 0 ? s.chats.emptyHere : s.emptyTitle), h(Text, {
-    dimColor: true
-  }, s.empty), h(Box, {
-    flexDirection: "row"
-  }, h(Button, {
-    key: "new-task",
-    variant: "primary",
-    label: `＋ ${s.newTask}`,
-    onPress: on.onNewTask
-  }))));
-}
-
-const MAX_WAITING_ROWS = 3;
-const MINUTES_PER_HOUR = 60;
-const spanOf = (minutes) => {
-  const s = t();
-  if (minutes >= MINUTES_PER_HOUR)
-    return s.hours(Math.floor(minutes / MINUTES_PER_HOUR));
-  return minutes >= 1 ? s.minutes(minutes) : "";
-};
-const rowOf = (chat) => ({
-  project: chat.project,
-  title: chat.title || t().chats.untitled,
-  wait: t().chats.waiting(spanOf(chat.minutes))
-});
-function waitingTree(ui, chats, layout) {
-  const { Box, Text } = ui;
-  const s = t().chats;
-  const waiting = waitingOf(chats);
-  if (!waiting.length)
-    return null;
-  const rows = waiting.slice(0, MAX_WAITING_ROWS).map(rowOf);
-  const rest = waiting.length - rows.length;
-  const more = rest > 0 ? s.more(rest) : "";
-  if (layout.isDesktop) {
-    const card = chatsCardSvg(layout.W, { title: s.waitingTitle, rows, more });
-    return picture(ui, { key: "chats-waiting", at: "chats-waiting", pic: { ...card, width: layout.W } });
-  }
-  return h(Box, {
-    key: "chats-waiting",
-    flexDirection: "column"
-  }, h(Text, {
-    bold: true,
-    dimColor: true
-  }, s.waitingTitle), rows.map((row, i) => h(Text, {
-    key: `wait-${i}`,
-    wrap: "truncate-end"
-  }, h(Text, {
-    bold: true
-  }, row.project), h(Text, {
-    dimColor: true
-  }, ` · ${row.title}  `), h(Text, {
-    color: "warning"
-  }, row.wait))), more !== "" && h(Text, {
-    dimColor: true
-  }, more));
-}
-const linesPicture = (ui, at, lines, W) => {
-  const drawn = chatLinesSvg(W, lines);
-  return picture(ui, { key: at, at, pic: { source: drawn.source, alt: drawn.alt, width: W, height: drawn.height } });
-};
-const chatLine = (chat) => ({
-  kind: "chat",
-  lead: chat.project,
-  text: chat.title || t().chats.untitled,
-  end: chat.state === "working" ? spanOf(chat.minutes) : t().chats.states.idle,
-  isLive: chat.state === "working"
-});
-const agentChatLine = (agent) => ({
-  kind: "agent",
-  lead: agent.name,
-  text: agent.title,
-  end: [spanOf(agent.minutes), agent.costUsd > 0 ? `≈${fmtCost(agent.costUsd)}` : ""].filter(Boolean).join(" · "),
-  isLive: true
-});
-const agentLine = (agent) => [agent.name, agent.title, spanOf(agent.minutes), agent.costUsd > 0 ? `≈${fmtCost(agent.costUsd)}` : ""].filter(Boolean).join(" · ");
-function crewTree(ui, chats, layout) {
-  const { Box, Text } = ui;
-  const s = t().chats;
-  const crewed = crewedOf(chats);
-  if (!crewed.length)
-    return null;
-  const count = crewed.reduce((sum, chat) => sum + (chat.agents?.length ?? 0), 0);
-  return h(Box, {
-    key: "chats-crew",
+    key: o.key,
     flexDirection: "column",
     rowGap: 0
-  }, sectionHead(ui, layout, { id: "chats-crew", label: `${s.agentsTitle} · ${count}` }), layout.isDesktop && linesPicture(ui, "chats-crew-lines", crewed.flatMap((chat) => [chatLine(chat), ...(chat.agents ?? []).map(agentChatLine)]), layout.W), !layout.isDesktop && crewed.map((chat) => h(Box, {
-    key: `crew-${chat.id}`,
-    flexDirection: "column"
   }, h(Text, {
-    wrap: "truncate-end"
-  }, h(Text, {
-    bold: true
-  }, chat.project), h(Text, {
-    dimColor: true
-  }, ` · ${chat.title || s.untitled}`)), chat.agents?.map((agent) => h(Text, {
-    key: `crew-${chat.id}-${agent.id}`,
     dimColor: true,
-    wrap: "truncate-end"
-  }, `  ${agentLine(agent)}`)))));
+    weight: "semibold",
+    size: "footnote"
+  }, o.title), o.body);
 }
-function quietTree(ui, view) {
-  const { Box, Text } = ui;
-  const s = t().chats;
-  const quiet = quietOf(view.chats).filter((chat) => !chat.agents?.length);
-  if (!quiet.length)
-    return null;
-  const shown = view.isOpen ? quiet : quiet.filter((chat) => chat.state === "working");
-  const head = sectionHead(ui, view.layout, { id: "chats", label: `${s.title} · ${quiet.length}`, toggle: { key: "chats", isOpen: view.isOpen, onPress: view.onToggle } });
-  return h(Box, {
-    key: "chats-quiet",
-    flexDirection: "column",
-    rowGap: 0
-  }, head, view.layout.isDesktop && shown.length > 0 && linesPicture(ui, "chats-quiet-lines", shown.map(chatLine), view.layout.W), !view.layout.isDesktop && shown.map((chat) => h(Text, {
-    key: `chat-${chat.id}`,
-    wrap: "truncate-end"
-  }, h(Text, {
-    bold: true
-  }, chat.project), h(Text, {
-    dimColor: true
-  }, ` · ${chat.title || s.untitled} · ${s.states[chat.state === "working" ? "working" : "idle"]}`))));
-}
-
-const HOME_LABEL = "← modz";
-function HomeButton(ui, onPress) {
-  const { Box, Button } = ui;
-  return h(Box, {
-    key: "modz-home-row",
-    flexDirection: "row"
-  }, h(Button, {
-    key: "modz-home",
-    label: HOME_LABEL,
-    plain: true,
-    dimColor: true,
-    onPress
-  }));
-}
-
-const BRIEF_SHOWN = 280;
-const ANSWER_SHOWN = 900;
-function saidTree(ui, said) {
-  const { Box, Text } = ui;
-  return h(Box, {
-    key: said.key,
-    flexDirection: "column"
-  }, h(Text, {
-    bold: true
-  }, said.who), h(Box, {
-    flexDirection: "column",
-    borderStyle: "round",
-    borderDimColor: true,
-    paddingX: 1
-  }, h(Text, null, said.text)));
-}
+const foldPress = (ui, o) => toggleTree(ui, { key: o.key, label: t().showAll, isOpen: o.isOpen, onPress: o.onPress });
 function briefTree(ui, a, ctx) {
-  const { Box, Button } = ui;
+  const { Box, Text } = ui;
   if (!a.brief)
     return null;
   const s = t();
-  const isLong = a.brief.length > BRIEF_SHOWN;
-  const isWhole = !isLong || ctx.briefOpen === a.id;
-  const text = isWhole ? a.brief : clip$2(a.brief, BRIEF_SHOWN);
-  return h(Box, {
-    key: `brief-box-${a.id}`,
-    flexDirection: "column"
-  }, saidTree(ui, { key: "asked", who: a.isAsked ? s.you : s.brief, text }), isLong && h(Box, {
-    flexDirection: "row",
-    justifyContent: "flex-end"
-  }, h(Button, {
-    key: `brief-${a.id}`,
-    plain: true,
-    dimColor: true,
-    label: isWhole ? s.showLess : s.showAll,
-    onPress: () => ctx.onBrief(a.id)
-  })));
+  const isWhole = ctx.briefOpen === a.id;
+  const fold = briefFold(a.brief);
+  const text = isWhole || !fold.isFolded ? a.brief : fold.text;
+  const body = h(Box, {
+    flexDirection: "column",
+    rowGap: 0
+  }, h(Text, null, ctx.isDesktop ? breakable(text) : text), fold.isFolded && foldPress(ui, { key: `brief-${a.id}`, isOpen: isWhole, onPress: () => ctx.onBrief(a.id) }));
+  return sectionTree(ui, { key: `brief-box-${a.id}`, title: a.isAsked ? s.you : s.brief, body });
 }
 const turnsOf = (a) => a.thread ?? (a.answer && a.status === "done" ? [{ from: "agent", text: a.answer, at: a.endedAt ?? a.startedAt }] : []);
-const turnTree = (ui, a, turn, i) => turn.from === "you" ? saidTree(ui, { key: `turn-${i}`, who: t().you, text: turn.text }) : saidTree(ui, { key: `turn-${i}`, who: lookOf(a).name, text: clip$2(turn.text, ANSWER_SHOWN) });
-const isAwaited = (a, turns) => a.status === "running" || a.status === "done" && turns.at(-1)?.from === "you";
-function tailTree(ui, a, turns) {
+function answerTree(ui, a, o) {
+  const { Box, Text } = ui;
+  const isWhole = o.ctx.reportOpen === a.id;
+  const fold = o.isLast ? reportFold(o.turn.text) : { text: o.turn.text, isFolded: false };
+  const text = isWhole ? o.turn.text : fold.text;
+  const words = ui.Markdown ? h(ui.Markdown, {
+    key: `${o.key}-md`,
+    text
+  }) : h(Text, null, text);
+  if (!fold.isFolded)
+    return words;
+  return h(Box, {
+    key: o.key,
+    flexDirection: "column",
+    rowGap: 0
+  }, words, foldPress(ui, { key: `report-${a.id}`, isOpen: isWhole, onPress: () => o.ctx.onReport(a.id) }));
+}
+function turnTree(ui, a, o) {
+  const { Box, Text } = ui;
+  const key = `turn-${o.i}`;
+  const answer = o.turn.from === "agent" && answerTree(ui, a, { turn: o.turn, key: `${key}-words`, isLast: o.isLast, ctx: o.ctx });
+  if (o.turn.from === "agent" && o.i === 0)
+    return h(Box, {
+      key,
+      flexDirection: "column"
+    }, answer);
+  const who = o.turn.from === "you" ? t().you : lookOf$1(a).name;
+  return h(Box, {
+    key,
+    flexDirection: "column"
+  }, h(Text, {
+    bold: true
+  }, who), answer || h(Text, null, o.ctx.isDesktop ? breakable(o.turn.text) : o.turn.text));
+}
+const isAwaited = (a, turns, isNowShown) => turns.at(-1)?.from === "you" || isWorking$1(a) && !isNowShown && a.outside === undefined;
+function tailTree(ui, a, o) {
+  const { turns, isNowShown } = o;
   const { Text } = ui;
   const s = t();
-  if (isAwaited(a, turns))
+  const isQuiet = stuckOf(a, o.at)?.isQuiet === true;
+  if (a.status !== "failed" && !isQuiet && isAwaited(a, turns, isNowShown))
     return h(Text, {
+      key: "tail",
       color: "claude"
-    }, `● ${s.answering(lookOf(a).name)}`);
-  if (a.status !== "failed")
+    }, `● ${s.answering(lookOf$1(a).name)}`);
+  if (a.status !== "failed" || isNowShown)
     return null;
   return h(Text, {
+    key: "tail",
     color: "error"
   }, `${s.cheerFailed} · ${a.endReason === "aborted" ? s.aborted : s.failedNow}`);
 }
-function conversationTree(ui, a, ctx) {
-  const { Box } = ui;
+function answersTree(ui, a, ctx) {
   const turns = turnsOf(a);
-  return h(Box, {
-    key: `talk-${a.id}`,
-    flexDirection: "column",
-    rowGap: 1
-  }, briefTree(ui, a, ctx), turns.map((turn, i) => turnTree(ui, a, turn, i)), tailTree(ui, a, turns));
+  const lastAgent = turns.map((turn) => turn.from).lastIndexOf("agent");
+  return [
+    ...turns.map((turn, i) => turnTree(ui, a, { turn, i, isLast: i === lastAgent, ctx })),
+    tailTree(ui, a, { turns, isNowShown: ctx.isNowShown, at: ctx.at })
+  ].filter(Boolean);
 }
-
-const ICON = {
-  read: '<circle cx="7" cy="7" r="4.5"/><path d="M10.4 10.4L14 14"/>',
-  edit: '<path d="M3 13l.8-3.2L10.6 3l2.4 2.4-6.8 6.8z"/><path d="M9.2 4.4l2.4 2.4"/>',
-  run: '<path d="M3 4.5L6.5 8 3 11.5"/><path d="M8.5 12h5"/>',
-  agent: '<path d="M8 2.5L13.5 8 8 13.5 2.5 8z"/>',
-  other: '<circle cx="8" cy="8" r="5"/>',
-  thinking: '<circle cx="3.5" cy="8" r=".9"/><circle cx="8" cy="8" r=".9"/><circle cx="12.5" cy="8" r=".9"/>',
-  done: '<path d="M3 8.5l3.2 3.2L13 4.8"/>',
-  failed: '<path d="M4 4l8 8M12 4l-8 8"/>'
-};
-const ICON_SIZE = 16;
-const STROKE = 1.5;
-const iconAt = (icon, opts) => `<g class="${opts.cls}" transform="translate(${opts.x} ${opts.y}) scale(${opts.scale ?? 1})" fill="none" stroke-width="${STROKE}" stroke-linecap="round" stroke-linejoin="round">${ICON[icon]}</g>`;
-const NOW = { h: 42, textX: 26, iconY: 3, label: 12, labelY: 15, lineY: 34, line2: 13.5, mono: 12.5 };
-const BOLD = 1.06;
-const MID_BASELINE = 0.36;
-const lookOfNow = (now) => {
-  if (now.state === "done")
-    return { ink: "m", icon: "done" };
-  if (now.state === "failed")
-    return { ink: "f-danger", icon: "failed" };
-  if (now.state === "call")
-    return { ink: "f-edit", icon: now.kind };
-  return { ink: "f-edit", icon: "thinking" };
-};
-const capital$1 = (s) => upper(s.charAt(0)) + s.slice(1);
-const callLine = (now, x, room) => {
-  const tool = now.tool ? `${fitText(now.tool, NOW.line2 * BOLD, room)} ` : "";
-  const used = textWidth(tool, NOW.line2) * BOLD;
-  const shown = fitMono(now.target, { size: NOW.mono, maxW: Math.max(0, room - used), isFromStart: now.isPath });
-  return `<text x="${x}" y="${NOW.lineY}" font-family="${FONT}" font-size="${NOW.line2}" font-weight="620"><tspan class="t">${xml(tool)}</tspan><tspan class="s" font-family="${MONO}" font-size="${NOW.mono}" font-weight="450">${xml(shown)}</tspan></text>`;
-};
-const nowSvg = (W, now) => {
-  const look = lookOfNow(now);
-  const x = NOW.textX;
-  const verb = fitText(capital$1(now.verb), NOW.label * BOLD, W - x);
-  const body = [
-    iconAt(look.icon, { x: 0, y: NOW.iconY, cls: "i-s" }),
-    `<text class="${look.ink}" x="${x}" y="${NOW.labelY}" font-family="${FONT}" font-size="${NOW.label}" font-weight="600">${xml(verb)}</text>`,
-    now.tool ? callLine(now, x, W - x) : ""
-  ];
-  return paneSvg(W, NOW.h, body.join(""));
-};
-const NOW_H = NOW.h;
-const ROW = { h: 26, badgeW: 34, badgeH: 17, badgeRx: 4, badge: 9, gap: 10, path: 12.5, count: 11.5, icon: 0.72, iconGap: 3, countGap: 10 };
-const BADGE_MAX = 4;
-const badgeOf = (path, y) => {
-  const ext = extOf(path).slice(0, BADGE_MAX);
-  const mid = y + ROW.h / 2;
-  return `<rect class="k" x="0" y="${mid - ROW.badgeH / 2}" width="${ROW.badgeW}" height="${ROW.badgeH}" rx="${ROW.badgeRx}"/>` + `<text class="m" x="${ROW.badgeW / 2}" y="${mid + ROW.badge * MID_BASELINE}" text-anchor="middle" font-family="${MONO}" font-size="${ROW.badge}" font-weight="600">${xml(ext || "·")}</text>`;
-};
-const countsOf = (f) => [{ n: f.edits, icon: "edit", ink: "s" }, { n: f.reads, icon: "read", ink: "m" }].filter((c) => c.n > 0);
-const countW = (c) => ICON_SIZE * ROW.icon + ROW.iconGap + monoWidth(String(c.n), ROW.count);
-const countsSvg = (counts, opts) => {
-  let x = opts.right;
-  const mid = opts.y + ROW.h / 2;
-  const parts = [...counts].reverse().map((c) => {
-    x -= countW(c);
-    const part = iconAt(c.icon, { x, y: mid - ICON_SIZE * ROW.icon / 2, cls: `i-${c.ink}`, scale: ROW.icon }) + `<text class="${c.ink}" x="${x + ICON_SIZE * ROW.icon + ROW.iconGap}" y="${mid + ROW.count * MID_BASELINE}" font-family="${MONO}" font-size="${ROW.count}" font-weight="600">${c.n}</text>`;
-    x -= ROW.countGap;
-    return part;
-  });
-  return { body: parts.join(""), width: opts.right - x };
-};
-const pathSvg = (path, opts) => {
-  const short = shortPath(path);
-  const cut = short.lastIndexOf("/") + 1;
-  const name = fitText(short.slice(cut), ROW.path * BOLD, opts.room);
-  const dir = fitStart(short.slice(0, cut), ROW.path, opts.room - textWidth(name, ROW.path) * BOLD);
-  const y = opts.y + ROW.h / 2 + ROW.path * MID_BASELINE;
-  return `<text x="${ROW.badgeW + ROW.gap}" y="${y}" font-family="${FONT}" font-size="${ROW.path}"><tspan class="m">${xml(dir)}</tspan><tspan class="t" font-weight="560">${xml(name)}</tspan></text>`;
-};
-const filesSvg = (W, files) => {
-  const rows = files.map((f, i) => {
-    const y = i * ROW.h;
-    const counts = countsSvg(countsOf(f), { right: W, y });
-    const room = W - ROW.badgeW - ROW.gap - counts.width - ROW.gap;
-    return badgeOf(f.path, y) + pathSvg(f.path, { y, room }) + counts.body;
-  });
-  const height = Math.max(ROW.h, files.length * ROW.h);
-  return { source: paneSvg(W, height, rows.join("")), height };
-};
 
 const pad = (n) => String(n).padStart(2, "0");
 const timeOf = (at) => {
   const date = new Date(at);
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 const nameOf = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
 const hrefOf = (path) => `file://${encodeURI(path)}`;
 const linkOf = (path) => `[${nameOf(path).replace(/([\\`*_[\]<>])/g, "\\$1")}](<${hrefOf(path)}>)`;
 const filesMarkdown = (paths) => paths.filter((path) => path.startsWith("/")).map(linkOf).join(" · ");
-function fileLink(ui, e, key) {
-  const { Markdown } = ui;
-  if (!e.path || !Markdown)
-    return null;
-  return h(Markdown, {
-    key,
-    text: linkOf(e.path)
-  });
-}
-const endOf = (e, isLive) => {
-  if (e.endAt !== undefined)
-    return e.isError ? `✗ ${t().failedNow}` : "✓";
-  return isLive ? "…" : "—";
-};
-function stepTree(ui, e, ctx) {
-  const { Box, Text } = ui;
-  const said = e.why ?? e.plain ?? e.tool;
-  const because = e.because && e.because !== ctx.prev?.because ? e.because : undefined;
-  const isFailed = e.endAt !== undefined && e.isError === true;
-  return h(Box, {
-    key: `log-${ctx.index}`,
-    flexDirection: "column"
-  }, because ? h(Text, {
-    wrap: "wrap"
-  }, h(Text, {
-    bold: true
-  }, `${t().because}: `), h(Text, null, because)) : null, h(Box, {
-    flexDirection: "row",
-    columnGap: 1
-  }, h(Box, {
-    flexShrink: 0
-  }, h(Text, {
-    dimColor: true
-  }, timeOf(e.at))), h(Box, {
-    flexShrink: 0
-  }, h(Text, {
-    dimColor: true
-  }, KIND_GLYPH[kindOf(e.tool)])), h(Box, {
-    flexDirection: "column",
-    flexGrow: 1,
-    flexShrink: 1
-  }, h(Text, {
-    wrap: "wrap"
-  }, said), h(Text, {
-    dimColor: true,
-    wrap: "wrap"
-  }, [e.why && e.plain ? e.plain : "", `${e.tool}${e.path ? "" : ` ${e.target}`}`.trim()].filter(Boolean).join(" · ")), fileLink(ui, e, `log-file-${ctx.index}`)), h(Box, {
-    flexShrink: 0
-  }, h(Text, {
-    color: isFailed ? "error" : "subtle"
-  }, endOf(e, ctx.isLive)))));
-}
-function logTree(ui, a) {
-  const { Box } = ui;
-  const list = a.history ?? [];
-  const isLive = a.status === "running";
-  return h(Box, {
-    flexDirection: "column",
-    rowGap: 1
-  }, list.map((e, index) => stepTree(ui, e, { isLive, index, prev: list[index - 1] })));
-}
-function logButton(ui, a, ctx) {
-  const { Box, Button } = ui;
-  const s = t();
-  const label = ctx.logOpen === a.id ? s.logClose : s.logOpen(a.history?.length ?? 0);
-  return h(Box, {
-    flexDirection: "row"
-  }, h(Button, {
-    key: `log-${a.id}`,
-    variant: "secondary",
-    label,
-    onPress: () => ctx.onLog(a.id)
-  }));
-}
 
-const BAR_H = 18;
-const CHIPS_H = 22;
-const MIX_H = 8;
-const TRACK_H = 8;
-const PCT_GAP = 8;
-const PCT_W = 46;
-const PCT_SIZE = 12.5;
-const STRIPE = 8;
-const CHIP_GAP = 6;
-const CHIP_PAD = 9;
-const CHIP_TEXT = 11.5;
-const RING_R = 5.5;
-const RING_W = 2.2;
-const RING_SLOT = 17;
-const MIX_GAP = 2;
-const stripesOf = (filled, y, uid) => `<defs><pattern id="st${uid}" width="${STRIPE}" height="${STRIPE}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${STRIPE / 2}" height="${STRIPE}" fill="#fff" opacity=".28"/></pattern></defs><rect x="0" y="${y}" width="${filled}" height="${TRACK_H}" fill="url(#st${uid})"/>`;
-const FILL = { running: "f-edit", done: "m", failed: "f-danger" };
-const LABEL = { running: "s", done: "m", failed: "f-danger" };
-const progressBarSvg = (W, a, opts) => {
-  const y = (BAR_H - TRACK_H) / 2;
-  const barW = Math.max(TRACK_H, W - PCT_W - PCT_GAP);
-  const filled = Math.max(TRACK_H, Math.round(barW * opts.progress.value));
-  const uid = a.id.replace(/\W/g, "");
-  const track = `<rect class="k" x="0" y="${y}" width="${barW}" height="${TRACK_H}" rx="${TRACK_H / 2}"/>`;
-  const clip = `<clipPath id="cl${uid}"><rect x="0" y="${y}" width="${filled}" height="${TRACK_H}" rx="${TRACK_H / 2}"/></clipPath>`;
-  const bar = `<rect data-m-fill="" class="${FILL[a.status] ?? "f-edit"}" x="0" y="${y}" width="${filled}" height="${TRACK_H}"/>`;
-  const isRunning = a.status === "running";
-  const stripes = isRunning && opts.progress.isEstimate ? stripesOf(filled, y, uid) : "";
-  const label = `<text class="${LABEL[a.status] ?? "s"}" x="${barW + PCT_GAP}" y="${BAR_H / 2 + PCT_SIZE * 0.34}" font-family="${MONO}" font-size="${PCT_SIZE}" font-weight="650">${xml(opts.label)}</text>`;
-  return paneSvg(W, BAR_H, `${track}<defs>${clip}</defs><g clip-path="url(#cl${uid})">${bar}${stripes}</g>${label}`);
-};
-const ringOf = (x, ring) => {
-  const c = 2 * Math.PI * RING_R;
-  const dash = Math.max(0.6, Math.min(1, ring.ratio) * c);
-  const cx = x + CHIP_PAD + RING_R - 1;
-  const cy = CHIPS_H / 2;
-  return `<circle cx="${cx}" cy="${cy}" r="${RING_R}" fill="none" class="rk" stroke-width="${RING_W}"/>` + `<circle cx="${cx}" cy="${cy}" r="${RING_R}" fill="none" class="i-s" stroke-width="${RING_W}" stroke-linecap="round" stroke-dasharray="${dash.toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${cx} ${cy})"/>`;
-};
-const chipWidth = (chip) => Math.ceil(textWidth(chip.text, CHIP_TEXT)) + CHIP_PAD * 2 + (chip.ring ? RING_SLOT : 0);
-const chipsSvg = (W, chips) => {
-  let x = 0;
-  let y = 0;
-  const parts = [];
-  for (const chip of chips) {
-    const w = Math.min(W, chipWidth(chip));
-    if (x > 0 && x + w > W) {
-      x = 0;
-      y += CHIPS_H + CHIP_GAP;
-    }
-    const tx = x + CHIP_PAD + (chip.ring ? RING_SLOT : 0);
-    parts.push(`<rect class="chip" x="${x}" y="${y}" width="${w}" height="${CHIPS_H}" rx="${CHIPS_H / 2}"/>`);
-    if (chip.ring)
-      parts.push(`<g transform="translate(0,${y})">${ringOf(x, chip.ring)}</g>`);
-    parts.push(`<text class="s" x="${tx}" y="${y + CHIPS_H / 2 + 4}" font-family="${FONT}" font-size="${CHIP_TEXT}" font-weight="500" font-variant-numeric="tabular-nums">${xml(chip.text)}</text>`);
-    x += w + CHIP_GAP;
-  }
-  const height = y + CHIPS_H;
-  return { source: paneSvg(W, height, parts.join("")), height };
-};
-const mixSvg = (W, parts) => {
-  const total = parts.reduce((sum, p) => sum + p.count, 0);
-  if (!total)
-    return paneSvg(W, MIX_H, `<rect class="k" width="${W}" height="${MIX_H}" rx="${MIX_H / 2}"/>`);
-  const room = W - MIX_GAP * (parts.length - 1);
-  let x = 0;
-  const segs = parts.map((p) => {
-    const w = Math.max(MIX_H, room * p.count / total);
-    const seg = `<rect class="m" x="${x.toFixed(1)}" width="${w.toFixed(1)}" height="${MIX_H}" rx="${MIX_H / 2}"/>`;
-    x += w + MIX_GAP;
-    return seg;
-  });
-  return paneSvg(W, MIX_H, segs.join(""));
-};
-
-const SECOND = 1000;
-const PATH = /^[~.]?\//;
-const agoOf = (ms) => ms < SECOND ? t().now : t().ago(roughSpan(ms));
-const stateOf = (a, last) => {
-  if (a.status !== "running")
-    return a.status;
-  if (!last)
-    return "starting";
-  return last.endAt === undefined ? "call" : "thinking";
-};
-const verbOf = (a, state, kind) => {
-  const s = t();
-  const last = a.history?.at(-1);
-  if (state === "call")
-    return last?.why ?? last?.plain ?? s.doing[kind];
-  if (state === "thinking")
-    return s.thinking;
-  if (state === "starting")
-    return s.starting;
-  if (state === "done")
-    return s.completed;
-  return a.endReason === "aborted" ? s.aborted : s.failedNow;
-};
-function nowOf(a, at) {
-  const last = a.history?.at(-1);
-  const state = stateOf(a, last);
-  const kind = last ? kindOf(last.tool) : "other";
-  const isLatest = last !== undefined && last.tool === a.lastTool;
-  const target = (isLatest ? a.lastDetail : undefined) ?? last?.target ?? "";
-  const verb = verbOf(a, state, kind);
-  if (!last)
-    return { state, kind, verb, tool: "", target: "", isPath: false, span: "" };
-  const span = state === "call" ? roughSpan(at - last.at) : agoOf(at - last.at);
-  const said = state === "call" ? undefined : last.why ?? last.plain;
-  if (said)
-    return { state, kind, verb, tool: said, target: "", isPath: false, span };
-  return { state, kind, verb, tool: last.tool, target, isPath: PATH.test(target), span };
-}
-
-const RECENT_SHOWN = 8;
+const STEPS_SHOWN = 5;
 const FILES_SHOWN = 6;
-const KIND_ORDER = ["read", "edit", "run", "agent", "other"];
-const NOW_KEY = { call: "claude", thinking: "claude", starting: "claude", done: "subtle", failed: "error" };
+const NOW_KEY = { call: "claude", thinking: "claude", starting: "claude", quiet: "warning", failed: "error" };
+const AIM_MAX = 160;
 const capital = (s) => upper(s.charAt(0)) + s.slice(1);
-function nowText(ui, now) {
-  const { Box, Text } = ui;
-  const key = NOW_KEY[now.state];
-  const glyph = now.state === "call" ? KIND_GLYPH[now.kind] : "●";
-  return h(Box, {
-    flexDirection: "column"
-  }, h(Text, {
-    wrap: "truncate-end"
-  }, h(Text, {
-    color: key
-  }, `${glyph} `), h(Text, {
-    bold: true,
-    color: key
-  }, capital(now.verb)), now.span ? h(Text, {
-    dimColor: true
-  }, ` · ${now.span}`) : null), now.tool ? h(Box, {
-    flexDirection: "row",
-    columnGap: 1,
-    paddingLeft: 2
-  }, h(Text, {
-    bold: true
-  }, now.tool), h(Box, {
-    flexShrink: 1
-  }, h(Text, {
-    dimColor: true,
-    wrap: now.isPath ? "truncate-start" : "truncate-end"
-  }, now.target))) : null);
-}
-function deskNow(ui, a, now, ctx) {
-  const alt = [now.verb, now.span, now.tool, now.target].filter(Boolean).join(" · ");
-  return picture(ui, { key: "now", at: `now-${a.id}`, pic: { source: nowSvg(ctx.inner, now), alt, width: ctx.inner, height: NOW_H } });
-}
+const wrapOf = (ctx) => ctx.isDesktop ? "wrap" : "truncate-end";
 function nowTree(ui, a, ctx) {
   const { Box, Text } = ui;
-  const s = t();
   const now = nowOf(a, ctx.at);
+  const stuck = stuckOf(a, ctx.at);
+  const quiet = stuck?.isQuiet === true ? stuck.reason : undefined;
+  const key = quiet === undefined ? NOW_KEY[now.state] : "warning";
   const steps = stepsOf(a);
-  const heading = h(Text, {
-    bold: true
-  }, a.status === "running" ? s.current : s.lastStep);
   return h(Box, {
-    flexDirection: "column",
-    rowGap: ctx.isDesktop ? 1 : 0
-  }, ctx.isDesktop && now.span ? h(Box, {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    columnGap: 1
-  }, heading, h(Text, {
+    key: `now-${a.id}`,
+    flexDirection: "column"
+  }, h(Text, {
+    wrap: wrapOf(ctx)
+  }, h(Text, {
+    bold: true,
+    ...key === undefined ? {} : { color: key }
+  }, capital(quiet ?? now.verb)), now.span && quiet === undefined ? h(Text, {
     dimColor: true
-  }, now.span)) : heading, ctx.isDesktop ? deskNow(ui, a, now, ctx) : nowText(ui, now), steps ? h(Text, {
-    dimColor: true,
-    wrap: "truncate-end"
-  }, `${s.tasks} ${steps}`) : null);
+  }, ` · ${now.span}`) : null), steps ? h(Text, {
+    wrap: wrapOf(ctx)
+  }, h(Text, {
+    dimColor: true
+  }, `${t().tasks} `), h(Text, null, steps)) : null);
 }
 const outcomeOf = (e, isLive) => {
   if (e.endAt !== undefined)
-    return e.isError ? { glyph: "✗", key: "error" } : { glyph: "✓", key: "subtle" };
-  return { glyph: isLive ? "…" : "—", key: "subtle" };
+    return e.isError ? { glyph: "✗", key: "error" } : { glyph: "✓", key: "success" };
+  return isLive ? { glyph: "…", key: "claude" } : { glyph: "—" };
 };
-function eventTree(ui, e, ctx) {
-  const { Box, Text } = ui;
-  const kind = kindOf(e.tool);
-  const outcome = outcomeOf(e, ctx.isLive);
-  const said = e.why ?? e.plain;
-  const fine = e.why && e.plain ? ` · ${e.plain}` : `${said ? ` · ${e.tool}` : ""}${e.target ? ` ${e.target}` : ""}`;
-  const pulse = { source: pulseSvg(), alt: t().isRunning, width: PULSE, height: PULSE };
-  const end = e.endAt === undefined && ctx.isLive && ctx.isDesktop ? picture(ui, { key: "live", at: `live-${ctx.id}-${ctx.index}`, pic: pulse }) : h(Text, {
-    color: outcome.key
-  }, outcome.glyph);
-  return h(Box, {
-    key: `ev-${ctx.index}`,
-    flexDirection: "row",
-    alignItems: "center",
-    columnGap: 1
-  }, h(Text, {
-    dimColor: true
-  }, KIND_GLYPH[kind]), h(Box, {
-    flexGrow: 1,
-    flexShrink: 1
-  }, h(Text, {
-    wrap: "truncate-end"
-  }, said ? h(Text, null, said) : h(Text, {
-    bold: true
-  }, e.tool), fine ? h(Text, {
-    dimColor: true
-  }, fine) : null)), h(Box, {
-    flexShrink: 0,
-    flexDirection: "row",
-    columnGap: 1,
-    alignItems: "center"
-  }, h(Text, {
-    dimColor: true
-  }, agoOf(ctx.at - e.at)), end));
+const KIND_KEY = { read: "suggestion", edit: "claude", run: "permission", agent: "merged" };
+function glyphOf(ui, tool) {
+  const kind = kindOf(tool);
+  const key = KIND_KEY[kind];
+  return h(ui.Text, {
+    ...key === undefined ? { dimColor: true } : { color: key }
+  }, KIND_GLYPH[kind]);
 }
-const mixOf = (history) => KIND_ORDER.map((kind) => ({ kind, count: history.filter((e) => kindOf(e.tool) === kind).length })).filter((p) => p.count > 0);
-function mixTree(ui, parts, ctx) {
+function kindIcon(ui, e) {
+  const kind = kindOf$2(e.tool, { command: e.target, file_path: e.path });
+  return h(ui.Svg, {
+    key: "kind",
+    source: stepIconSvg(kind),
+    alt: kindWord(kind, plainLang()),
+    width: STEP_ICON,
+    height: STEP_ICON
+  });
+}
+function aimCard(ui, e) {
   const { Box, Text } = ui;
-  if (!parts.length)
+  const aim = (e.path ?? e.target).slice(0, AIM_MAX);
+  if (!aim && !e.because)
     return null;
-  const s = t();
-  const words = parts.map((p) => `${s.kinds[p.kind]} ${p.count}`).join(" · ");
-  const legend = parts.map((p, i) => h(Text, {
-    key: `k-${p.kind}`
+  return h(Box, {
+    display: "none",
+    hover: { display: "flex" },
+    flexDirection: "column",
+    borderStyle: "round",
+    borderDimColor: true,
+    paddingX: 1
+  }, h(Text, {
+    wrap: "wrap"
   }, h(Text, {
     dimColor: true
-  }, `${KIND_GLYPH[p.kind]} `), h(Text, {
-    dimColor: true
-  }, `${s.kinds[p.kind]} ${p.count}${i < parts.length - 1 ? "   " : ""}`)));
+  }, `${e.tool} `), h(Text, null, aim)), e.because ? h(Text, {
+    dimColor: true,
+    wrap: "wrap"
+  }, e.because.slice(0, AIM_MAX)) : null);
+}
+function stepTree(ui, e, ctx) {
+  const { Box, Text } = ui;
+  const outcome = outcomeOf(e, ctx.isLive);
+  const plain = e.plain && e.endAt !== undefined ? doneOf(e.plain, plainLang()) : e.plain;
+  const said = e.why ?? plain ?? [e.tool, e.target].filter(Boolean).join(" ");
+  const key = e.id ?? String(ctx.index);
+  const icon = ctx.isDesktop && ui.Svg ? kindIcon(ui, e) : glyphOf(ui, e.tool);
   return h(Box, {
+    key: `ev-${key}`,
+    flexDirection: "column"
+  }, h(Box, {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    columnGap: 1
+  }, h(Box, {
+    flexShrink: 0
+  }, icon), h(Box, {
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0
+  }, h(Text, {
+    wrap: wrapOf(ctx)
+  }, ctx.isDesktop ? breakable(said) : said)), h(Box, {
+    flexShrink: 0
+  }, h(Text, {
+    dimColor: true,
+    size: "footnote"
+  }, timeOf(e.at))), h(Box, {
+    flexShrink: 0
+  }, h(Text, {
+    ...outcome.key === undefined ? { dimColor: true } : { color: outcome.key }
+  }, outcome.glyph))), ctx.isDesktop ? aimCard(ui, e) : null);
+}
+function stepsTree(ui, a, ctx) {
+  const { Box } = ui;
+  const list = a.history ?? [];
+  const isAll = ctx.logOpen === a.id;
+  const first = isAll ? 0 : Math.max(0, list.length - STEPS_SHOWN);
+  const isLive = isOpen(a);
+  const count = list.length < a.toolCount ? `${list.length}/${a.toolCount}` : String(list.length);
+  const shown = list.slice(first).map((e, i) => ({ e, index: first + i })).reverse();
+  return h(Box, {
+    key: `steps-${a.id}`,
     flexDirection: "column",
     rowGap: ctx.isDesktop ? 1 : 0
-  }, ctx.isDesktop && picture(ui, { key: "mix", at: `mix-${ctx.id}`, pic: { source: mixSvg(ctx.inner, parts), alt: words, width: ctx.inner, height: MIX_H } }), h(Text, {
-    wrap: "truncate-end"
-  }, legend));
+  }, shown.map(({ e, index }) => stepTree(ui, e, { ...ctx, id: a.id, isLive, index })), list.length > STEPS_SHOWN && toggleTree(ui, { key: `log-${a.id}`, label: t().logOpen, isOpen: isAll, note: isAll ? "" : count, onPress: () => ctx.onLog(a.id) }));
 }
-function historyTree(ui, a, ctx) {
-  const { Box, Text } = ui;
-  const s = t();
-  const list = a.history ?? [];
-  const shown = list.slice(-RECENT_SHOWN);
-  const hidden = list.length - shown.length;
-  const isLive = a.status === "running";
-  const isLog = ctx.logOpen === a.id;
-  return h(Box, {
-    flexDirection: "column",
-    rowGap: 1
-  }, h(Text, {
-    bold: true
-  }, `${isLog ? s.log : s.history} · ${s.tools(list.length)}`), mixTree(ui, mixOf(list), { ...ctx, id: a.id }), isLog ? logTree(ui, a) : h(Box, {
-    flexDirection: "column"
-  }, hidden > 0 && h(Text, {
-    dimColor: true
-  }, s.earlier(hidden)), shown.map((e, i) => eventTree(ui, e, { ...ctx, id: a.id, isLive, index: hidden + i }))), logButton(ui, a, ctx));
-}
-const fileWords = (f) => {
-  const s = t();
-  return [f.edits ? `${s.kinds.edit} ${f.edits}` : "", f.reads ? `${s.kinds.read} ${f.reads}` : ""].filter(Boolean).join(" · ");
-};
 function fileText(ui, f) {
   const { Text } = ui;
   const kind = f.edits ? "edit" : "read";
@@ -5709,68 +7269,52 @@ function filesTree(ui, a, ctx) {
   const all = filesShown(a.files ?? []);
   if (!all.length)
     return null;
-  const s = t();
   const shown = all.slice(0, FILES_SHOWN);
   const more = all.length - shown.length;
-  const drawn = ctx.isDesktop ? filesSvg(ctx.inner, shown) : null;
-  const alt = shown.map((f) => `${f.path} (${fileWords(f)})`).join(", ");
-  const links = filesMarkdown(shown.map((f) => f.path));
+  const links = shown.map((f) => filesMarkdown([f.path])).filter(Boolean).map((link) => `- ${link}`).join(`
+`);
+  const isLinks = ctx.isDesktop && ui.Markdown && links !== "";
   return h(Box, {
-    flexDirection: "column",
-    rowGap: ctx.isDesktop ? 1 : 0
-  }, h(Text, {
-    bold: true
-  }, `${s.files} · ${all.length}`), drawn ? picture(ui, { key: "files", at: `files-${a.id}`, pic: { source: drawn.source, alt, width: ctx.inner, height: drawn.height } }) : shown.map((f) => fileText(ui, f)), ui.Markdown && links ? h(ui.Markdown, {
+    key: `files-${a.id}`,
+    flexDirection: "column"
+  }, isLinks ? h(ui.Markdown, {
     key: `file-links-${a.id}`,
-    dimColor: true,
     text: links
-  }) : null, more > 0 && h(Text, {
+  }) : shown.map((f) => fileText(ui, f)), more > 0 && h(Text, {
     dimColor: true
-  }, s.moreFiles(more)));
+  }, t().moreFiles(more)));
 }
 
-const PERCENT = 100;
 const limitShareOf = (a, limit) => shareOf(a.costUsd, limit);
-const usageChipsOf = (a, limit) => {
+const metricsLine = (a, facts) => {
   const s = t();
-  const ctx = ctxOf(a);
   const cost = costText(a);
-  const share = cost === "" ? null : limitShareOf(a, limit);
-  const chips = [
-    { text: `${s.context} ${s.pct(ctx)}`, ring: { ratio: ctx / PERCENT } },
-    { text: `${fmtTokens(a.tokens)} ${s.tokensWord}` },
-    ...cost === "" ? [] : [{ text: cost }]
-  ];
-  if (share !== null)
-    chips.push({ text: `${s.limit} ≈${s.pct(shareNumber(share))}`, ring: { ratio: share / PERCENT } });
-  return chips;
+  const share = cost === "" ? null : limitShareOf(a, facts.limit);
+  return [
+    `${s.context} ${s.pct(ctxOf(a))}`,
+    `${fmtTokens(a.tokens)} ${s.tokensWord}`,
+    share === null ? "" : s.agentShare(`≈${s.pct(shareNumber(share))}`)
+  ].filter(Boolean).join(" · ");
 };
-const chipsOf = (a, facts) => [{ text: `${t().time} ${fmtTime(elapsed(a, facts.at))}` }, ...usageChipsOf(a, facts.limit)];
-const metricsLine = (a, facts) => chipsOf(a, facts).map((chip) => chip.text).join(" · ");
-const progressLabel = (p) => `${p.isEstimate ? "~" : ""}${t().pct(Math.round(p.value * PERCENT))}`;
 
 const SIDE_BY_SIDE_PX = 480;
 function metricsTree(ui, a, ctx) {
   const { Text } = ui;
-  const facts = { limit: ctx.limit, at: ctx.at };
-  const line = metricsLine(a, facts);
-  if (!ctx.isDesktop)
-    return h(Text, {
-      dimColor: true,
-      wrap: "truncate-end"
-    }, line);
-  const width = ctx.inner;
-  const chips = chipsSvg(width, a.status === "running" ? usageChipsOf(a, ctx.limit) : chipsOf(a, facts));
-  return picture(ui, { key: "chips", at: `chips-${a.id}`, pic: { source: chips.source, alt: line, width, height: chips.height } });
+  const helper = a.outside && modelLine(a) !== "" ? t().outside.helperModel(modelLine(a)) : "";
+  const line = [helper, metricsLine(a, { limit: ctx.limit, at: ctx.at })].filter(Boolean).join(" · ");
+  return h(Text, {
+    dimColor: true,
+    wrap: ctx.isDesktop ? "wrap" : "truncate-end"
+  }, line);
 }
 function actionsTree(ui, a, ctx) {
   const { Box, Button, Input } = ui;
   if (a.isMain === true)
     return null;
   const s = t();
-  const name = lookOf(a).name;
-  const isRunning = a.status === "running";
-  const field = Input && h(Input, {
+  const name = lookOf$1(a).name;
+  const isRunning = isOpen(a);
+  const field = a.outside === undefined && Input && h(Input, {
     key: `send-${a.id}`,
     label: s.message,
     placeholder: isRunning ? s.messageTo(name) : s.followUp(name),
@@ -5783,12 +7327,13 @@ function actionsTree(ui, a, ctx) {
       key: `actions-${a.id}`,
       flexDirection: "column"
     }, field) : null;
-  const stop = h(Button, {
+  const button = h(Button, {
     key: `stop-${a.id}`,
     variant: "secondary",
     label: s.stopWho(name),
     onPress: () => ctx.onStop(a.id)
   });
+  const stop = stopWithNote(ui, a, button);
   if (!ctx.isDesktop || ctx.inner < SIDE_BY_SIDE_PX) {
     return h(Box, {
       key: `actions-${a.id}`,
@@ -5810,279 +7355,444 @@ function actionsTree(ui, a, ctx) {
     flexShrink: 1
   }, field), stop);
 }
+function stopWithNote(ui, a, button) {
+  const { Box, Text } = ui;
+  const view = a.outside?.worker === "gemini" ? outsideWords(a, t()) : undefined;
+  if (view === undefined)
+    return button;
+  return h(Box, {
+    flexDirection: "column",
+    alignItems: "flex-end",
+    flexShrink: 1
+  }, button, h(Text, {
+    dimColor: true
+  }, t().outside.stopNote(view.app)));
+}
+const isNowShown = (a) => (a.history?.length ?? 0) > 0 && a.outside === undefined && (a.status !== "done" || !a.answer);
+function nowSection(ui, a, ctx) {
+  if (!isNowShown(a))
+    return null;
+  return sectionTree(ui, { key: `now-box-${a.id}`, title: isOpen(a) ? t().saysNow : t().saysEnded, body: nowTree(ui, a, ctx) });
+}
+function resultTree(ui, a, ctx) {
+  const { Box } = ui;
+  const s = t();
+  const answers = answersTree(ui, a, { ...ctx, isNowShown: isNowShown(a) });
+  if (answers.length === 0)
+    return null;
+  const title = isOpen(a) ? s.lastSaid : kindOf$3(a) === "done" ? s.saysFound : s.saysEnded;
+  return sectionTree(ui, { key: `result-${a.id}`, title, body: h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, answers) });
+}
+function footTree(ui, a, ctx) {
+  const { Box } = ui;
+  return h(Box, {
+    key: `foot-${a.id}`,
+    flexDirection: "column",
+    rowGap: 0
+  }, aboutTree(ui, a, ctx.planSaid), metricsTree(ui, a, ctx));
+}
 function detailTree(ui, a, ctx) {
   const { Box } = ui;
+  const s = t();
+  const files = filesTree(ui, a, ctx);
   const hasWork = (a.history?.length ?? 0) > 0;
+  const isDone = kindOf$3(a) === "done";
   return h(Box, {
     key: `detail-${a.id}`,
     flexDirection: "column",
-    rowGap: 1,
+    rowGap: ctx.isDesktop ? 2 : 1,
     marginTop: 1
-  }, conversationTree(ui, a, ctx), actionsTree(ui, a, ctx), hasWork && nowTree(ui, a, ctx), hasWork && historyTree(ui, a, ctx), filesTree(ui, a, ctx), metricsTree(ui, a, ctx));
+  }, nowSection(ui, a, ctx), isDone && resultTree(ui, a, ctx), briefTree(ui, a, ctx), hasWork && sectionTree(ui, { key: `steps-box-${a.id}`, title: s.history, body: stepsTree(ui, a, ctx) }), !isDone && resultTree(ui, a, ctx), files && sectionTree(ui, { key: `files-box-${a.id}`, title: s.files, body: files }), actionsTree(ui, a, ctx), footTree(ui, a, ctx));
 }
 
-const CURVE_CAP = 0.9;
-const CURVE_CALLS = 8;
-const EDIT_FLOOR = 0.45;
-const TEST_FLOOR = 0.7;
-const START = 0.04;
-const TEST_WORDS = /\b(test|vitest|jest|pytest|lint|tsc|validate|check)\b/i;
-const floorOf = (a) => {
-  const history = a.history ?? [];
-  const hasTest = history.some((e) => kindOf(e.tool) === "run" && TEST_WORDS.test(e.target));
-  if (hasTest)
-    return TEST_FLOOR;
-  return history.some((e) => kindOf(e.tool) === "edit") ? EDIT_FLOOR : 0;
-};
-const estimateOf = (a) => {
-  const calls = Math.max(a.toolCount || 0, a.history?.length ?? 0);
-  const curve = CURVE_CAP * (1 - Math.exp(-calls / CURVE_CALLS));
-  return Math.min(CURVE_CAP, Math.max(START, floorOf(a), curve));
-};
-const agentProgress = (a) => {
-  if (a.status !== "running")
-    return { value: 1, isEstimate: false };
-  const measured = partialOf(a);
-  return measured === null ? { value: estimateOf(a), isEstimate: true } : { value: measured, isEstimate: false };
-};
+const TONE_KEY = { work: "claude", wait: "warning", failed: "error" };
+function reportTree(ui, view, key) {
+  const { Text } = ui;
+  if (view.reportPath === undefined)
+    return null;
+  const link = filesMarkdown([view.reportPath]);
+  if (ui.Markdown && link !== "")
+    return h(ui.Markdown, {
+      key,
+      dimColor: true,
+      text: `${view.reportLabel}: ${link}`
+    });
+  return h(Text, {
+    key,
+    dimColor: true
+  }, `${view.reportLabel}: ${view.reportName}`);
+}
+function outsideState(ui, a) {
+  const { Text } = ui;
+  const view = outsideWords(a, t());
+  if (view === undefined)
+    return null;
+  const tone = TONE_KEY[view.tone];
+  return h(Text, {
+    ...tone === undefined ? {} : { color: tone }
+  }, view.short);
+}
+function outsideTree(ui, a, key, isStateSaid = false) {
+  const { Box, Text } = ui;
+  const view = outsideWords(a, t());
+  if (view === undefined)
+    return null;
+  const words = t().outside;
+  const tone = TONE_KEY[view.tone];
+  return h(Box, {
+    key,
+    flexDirection: "column"
+  }, h(Text, {
+    wrap: "wrap"
+  }, h(Text, {
+    dimColor: true
+  }, `↗ ${view.where}`), isStateSaid ? null : h(Text, {
+    dimColor: true
+  }, " · "), isStateSaid ? null : h(Text, {
+    ...tone === undefined ? {} : { color: tone }
+  }, view.short)), view.hint === "" ? null : h(Text, {
+    dimColor: true
+  }, view.hint), view.tokens === undefined ? null : h(Text, {
+    dimColor: true
+  }, words.tokens(view.app, fmtTokens(view.tokens))), reportTree(ui, view, `${key}-report`));
+}
 
 const FRAME_PX = 34;
 const FRAME_COLS = 4;
-const GAP_PX = 8;
-const TERM_BAR_MAX = 24;
-const PCT_COLS = 6;
-const COST_COLS = 8;
-const ANSWER_LINE = 120;
-const BODY_PX = 14;
-const GLYPH = { running: "●", done: "✓", failed: "✗" };
-const STATUS_KEY = { running: "claude", done: "subtle", failed: "error" };
-const whoLine = (a) => {
-  const tier = tierWordOf(a);
-  return [tier, ...modelLine(a).split(" · ").filter((part) => part !== tier)].join(" · ");
-};
-const statusWord = (a) => {
+const GLYPH = { running: "●", waiting: "◌", done: "✓", failed: "✗", ended: "–" };
+const statusWord = (a, stuck) => {
   const s = t();
-  if (a.status === "running")
-    return s.isRunning;
-  if (a.status === "done")
-    return s.isFinished;
-  return a.endReason === "aborted" ? s.aborted : s.failed;
-};
-const pillOf = (a, stuck) => {
   if (stuck)
-    return { text: stuck.reason, role: "warn" };
-  if (a.status === "running")
-    return { text: statusWord(a), role: "run" };
-  if (a.status === "done")
-    return { text: statusWord(a), role: "ok" };
-  return { text: statusWord(a), role: a.endReason === "aborted" ? "warn" : "danger" };
+    return stuck.reason;
+  const crew = crewStateOf(a);
+  const words = { working: s.isRunning, waiting: waitWord(crew), silent: s.isRunning, done: s.isFinished, stopped: s.aborted, failed: s.failedNow, ended: s.rowEnded.gone };
+  return words[crew.kind];
 };
-const headOf = (a, stuck) => ({
-  name: lookOf(a).name,
-  title: a.description || a.type,
-  pill: pillOf(a, stuck)
-});
-const nowLine = (a, isOpen) => {
-  const answer = a.status === "done" && !isOpen ? a.answer?.split(`
-`).find((line) => line.trim()) : undefined;
-  if (answer)
-    return clip$2(answer.trim(), ANSWER_LINE);
-  if (a.status === "failed" && a.lastTool)
-    return `› ${a.lastPlain ?? `${a.lastTool}${a.lastTarget ? " " + a.lastTarget : ""}`}`;
-  return activityOf(a);
+const KIND_STATUS = { working: "running", waiting: "waiting", silent: "running", done: "done", stopped: "failed", failed: "failed", ended: "ended" };
+const statusProps = (a, stuck) => {
+  if (stuck)
+    return { color: "warning" };
+  const kind = kindOf$3(a);
+  if (kind === "working")
+    return { color: "claude" };
+  return kind === "failed" ? { color: "error" } : { dimColor: true };
 };
-const barLabel = (a, progress) => {
-  if (a.status === "failed")
-    return "✗";
-  return progress.isEstimate && !a.toolCount ? "" : progressLabel(progress);
+const doingOf = (a) => {
+  const said = a.reason?.text.split(`
+`).find((line) => line.trim())?.trim();
+  const call = a.lastPlain ?? (a.lastTool ? [a.lastTool, a.lastTarget].filter(Boolean).join(" ") : t().starting);
+  return [stepsOf(a), shortenPaths(said ?? call)].filter(Boolean).join(" · ");
 };
-const termBar = (p, width) => {
-  const filled = Math.round(width * p.value);
-  return (p.isEstimate ? "╍" : "━").repeat(filled) + "─".repeat(Math.max(0, width - filled));
+const lastStepSay = (a) => ({ lead: t().saysStopped, text: a.lastPlain ? doneOf(a.lastPlain, plainLang()) : a.lastTool ?? statusWord(a, null) });
+function sayOf(a) {
+  const s = t();
+  if (isOpen(a))
+    return { lead: s.saysNow, text: doingOf(a) };
+  if (kindOf$3(a) === "done")
+    return { lead: s.saysFound, text: findingOf(a.answer) || stepsOf(a) || s.completed };
+  return lastStepSay(a);
+}
+const courierSay = (a) => a.status === "done" && findingOf(a.answer) ? sayOf(a) : null;
+function factsOf(a, at) {
+  const s = t();
+  const cost = costText(a);
+  const model = a.outside ? outsideWords(a, s)?.spec ?? "" : hasModelName(a) ? modelLine(a) : "";
+  const facts = model ? [[s.modelWord, model]] : [];
+  facts.push([s.time.toLocaleLowerCase(), fmtTime(elapsed(a, at))]);
+  if (cost)
+    facts.push([s.cost.toLocaleLowerCase(), cost]);
+  if (a.toolCount)
+    facts.push([s.stepsWord, String(a.toolCount)]);
+  return facts;
+}
+const metaOf = (a, at) => {
+  const facts = factsOf(a, at);
+  const [first, ...rest] = facts;
+  return (first?.[0] === t().modelWord ? [...rest, first] : facts).map((f) => f.join(" ")).join(" · ");
 };
-function termBarTree(ui, a, ctx) {
+function factsTree(ui, a, ctx) {
   const { Box, Text } = ui;
-  const progress = agentProgress(a);
-  const width = Math.max(6, Math.min(TERM_BAR_MAX, ctx.inner - PCT_COLS - COST_COLS));
-  const key = STATUS_KEY[a.status] ?? "claude";
+  if (!ctx.isDesktop)
+    return h(Text, {
+      dimColor: true,
+      wrap: "truncate-end"
+    }, metaOf(a, ctx.at));
+  const facts = factsOf(a, ctx.at);
+  const model = facts[0]?.[0] === t().modelWord ? facts[0] : undefined;
+  return h(Box, {
+    key: "facts",
+    flexDirection: "column"
+  }, model ? h(Text, {
+    wrap: "wrap"
+  }, h(Text, {
+    dimColor: true
+  }, `${model[0]} `), h(Text, null, model[1])) : null, factsRow(ui, { key: "numbers", facts: model ? facts.slice(1) : facts }));
+}
+function markOf(ui, a, ctx, stuck) {
+  const { Box, Text } = ui;
+  if (!ctx.isDesktop)
+    return h(Text, {
+      ...statusProps(a, stuck)
+    }, GLYPH[KIND_STATUS[kindOf$3(a)]] ?? "●");
+  const crab = cardCrabSvg({ ...dressOf(a), look: lookOf$1(a) });
+  const alt = [lookOf$1(a).name, tradeWord(a)].filter(Boolean).join(" · ");
+  return h(Box, {
+    flexShrink: 0
+  }, picture(ui, { key: "crab", at: `crab-${a.id}`, pic: { source: crab, alt, width: CARD_CRAB.w, height: CARD_CRAB.h } }));
+}
+function nameLine(ui, a, ctx, stuck) {
+  const { Box, Text } = ui;
+  const tone = a.outside ? outsideWords(a, t())?.tone : undefined;
+  const isLive = ctx.isDesktop && isWorking$1(a) && !stuck && tone !== "wait" && tone !== "failed";
+  const pulse = { source: pulseSvg(), alt: t().isRunning, width: PULSE, height: PULSE };
   return h(Box, {
     flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     columnGap: 1
-  }, h(Text, {
-    color: key,
-    dimColor: progress.isEstimate
-  }, termBar(progress, width)), h(Text, {
-    bold: true,
-    color: key
-  }, barLabel(a, progress)), h(Text, null, costText(a)));
-}
-function termStatus(ui, a, stuck) {
-  const { Text } = ui;
-  if (stuck)
-    return h(Text, {
-      color: "warning"
-    }, `! ${stuck.reason}`);
-  return h(Text, {
-    color: STATUS_KEY[a.status] ?? "subtle"
-  }, `${GLYPH[a.status] ?? "●"} ${statusWord(a)}`);
-}
-function termSummary(ui, a, ctx) {
-  const { Box, Text, Button } = ui;
-  const isOpen = ctx.selected === a.id;
-  return h(Box, {
-    flexDirection: "column",
-    flexGrow: 1,
-    flexShrink: 1
   }, h(Box, {
     flexDirection: "row",
-    justifyContent: "space-between",
-    columnGap: 1
-  }, h(Button, {
-    key: `open-${a.id}`,
-    plain: true,
-    label: `${isOpen ? "▾" : "▸"} ${a.description || a.type}`,
-    hover: { color: "claude" },
-    onPress: () => ctx.onToggle(a.id)
-  }), termStatus(ui, a, stuckOf(a, ctx.at))), termBarTree(ui, a, ctx), h(Box, {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    columnGap: 1
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1,
+    flexShrink: 1,
+    minWidth: 0
   }, h(Text, {
-    wrap: "truncate-end"
-  }, h(Text, {
-    bold: true
-  }, lookOf(a).name), h(Text, {
-    dimColor: true
-  }, ` · ${[whoLine(a), t().tools(a.toolCount || 0)].filter(Boolean).join(" · ")}`)), h(Text, {
-    dimColor: true
-  }, clockOf(a, ctx.at))), a.status !== "done" && h(Text, {
-    wrap: "truncate-end",
-    dimColor: a.status !== "running"
-  }, activityOf(a)));
+    bold: true,
+    hover: { underline: true }
+  }, lookOf$1(a).name), a.outside || jobWord(a) === "" ? null : h(Text, {
+    dimColor: true,
+    hover: { dimColor: false }
+  }, `· ${jobWord(a)} ·`), isLive && picture(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), a.outside ? outsideState(ui, a) : h(Text, {
+    ...statusProps(a, stuck)
+  }, statusWord(a, stuck))), h(Box, {
+    flexShrink: 0
+  }, toggleTree(ui, { key: `open-${a.id}`, label: t().details, isOpen: ctx.selected === a.id, onPress: () => ctx.onToggle(a.id) })));
 }
-function termCard(ui, a, ctx) {
+function sayTree(ui, a, ctx) {
+  const { Box, Text } = ui;
+  const isQuiet = stuckOf(a, ctx.at)?.isQuiet === true;
+  const quietSay = isQuiet && (a.lastPlain || a.lastTool) ? lastStepSay(a) : null;
+  const say = a.outside ? courierSay(a) : isQuiet ? quietSay : sayOf(a);
+  if (say === null || ctx.selected === a.id)
+    return null;
+  const isEnded = !isOpen(a) || isQuiet;
+  const mark = ctx.isDesktop && !isOpen(a) && picture(ui, { key: "end", at: `end-${a.id}`, pic: { source: outcomeSvg(kindOf$3(a) === "done"), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } });
+  const line = h(Text, {
+    dimColor: isEnded,
+    maxLines: ctx.isDesktop ? 2 : 1,
+    wrap: ctx.isDesktop ? "wrap" : "truncate-end"
+  }, ctx.isDesktop ? say.text : `${say.lead}: ${say.text}`);
+  if (!mark)
+    return line;
+  return h(Box, {
+    key: "say",
+    flexDirection: "row",
+    alignItems: "flex-start",
+    columnGap: 1
+  }, h(Box, {
+    flexShrink: 0,
+    paddingTop: 0
+  }, mark), h(Box, {
+    flexShrink: 1,
+    minWidth: 0
+  }, line));
+}
+function rowBody(ui, a, ctx) {
+  const { Box, Text } = ui;
+  const stuck = stuckOf(a, ctx.at);
+  return h(Box, {
+    key: "row",
+    flexDirection: "row",
+    columnGap: ctx.isDesktop ? 2 : 1
+  }, markOf(ui, a, ctx, stuck), h(Box, {
+    flexDirection: "column",
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0,
+    rowGap: 0
+  }, nameLine(ui, a, ctx, stuck), h(Text, null, a.description || a.type), outsideTree(ui, a, `outside-${a.id}`, true), sayTree(ui, a, ctx), factsTree(ui, a, ctx), ctx.selected === a.id && detailTree(ui, a, ctx)));
+}
+function agentRow(ui, a, ctx) {
   const { Box } = ui;
   const isOpen = ctx.selected === a.id;
-  const frame = isOpen ? { borderStyle: "round", paddingX: 1 } : {};
+  const frame = isOpen && !ctx.isDesktop ? { borderStyle: "round", paddingX: 1 } : {};
+  const inner = isOpen && !ctx.isDesktop ? ctx.inner - FRAME_COLS : ctx.inner;
   return h(Box, {
     key: a.id,
     flexDirection: "column",
     ...frame
-  }, termSummary(ui, a, isOpen ? { ...ctx, inner: ctx.inner - FRAME_COLS } : ctx), isOpen && detailTree(ui, a, { ...ctx, inner: ctx.inner - FRAME_COLS }));
+  }, rowBody(ui, a, { ...ctx, inner }));
 }
-function deskHead(ui, a, ctx) {
-  const { Box } = ui;
-  const look = lookOf(a);
-  const stuck = stuckOf(a, ctx.at);
-  const isOpen = ctx.selected === a.id;
-  const head = headOf(a, stuck);
-  const headW = ctx.inner - CARD_CRAB.w;
-  const crab = cardCrabSvg({ costume: costumeOf(a), look, isWalking: a.status === "running" && !stuck });
-  const alt = `${head.title}: ${head.name} · ${whoLine(a)} · ${head.pill.text} (${isOpen ? t().hide : t().details})`;
-  return h(Box, {
-    flexDirection: "row",
-    alignItems: "center"
-  }, picture(ui, { key: "crab", at: `crab-${a.id}`, pic: { source: crab, alt: `${look.name}, ${tierWordOf(a)}`, width: CARD_CRAB.w, height: CARD_CRAB.h } }), picture(ui, { key: "head", at: `head-${a.id}`, pic: { source: cardHeadSvg(headW, head, GAP_PX), alt, width: headW, height: HEAD_H } }));
-}
-function deskFoot(ui, a, ctx) {
-  const { Box, Text } = ui;
-  const isOpen = ctx.selected === a.id;
-  const meta = [t().tools(a.toolCount || 0), clockOf(a, ctx.at), costText(a), whoLine(a)].filter(Boolean).join(" · ");
-  return h(Box, {
-    key: "foot",
-    flexDirection: "column"
-  }, h(Text, {
-    wrap: "truncate-end",
-    dimColor: a.status !== "running"
-  }, fitText(nowLine(a, isOpen), BODY_PX, ctx.inner)), h(Text, {
-    wrap: "truncate-end",
-    dimColor: true
-  }, fitText(meta, BODY_PX, ctx.inner)));
-}
-function deskBar(ui, a, ctx) {
-  const progress = agentProgress(a);
-  const label = barLabel(a, progress);
-  const pic = { source: progressBarSvg(ctx.inner, a, { progress, label }), alt: label || t().starting, width: ctx.inner, height: BAR_H };
-  return picture(ui, { key: "bar", at: `bar-${a.id}`, pic, opts: { shows: { status: a.status, isEstimate: progress.isEstimate } } });
-}
-function deskCard(ui, a, ctx) {
-  const { Box } = ui;
-  const isOpen = ctx.selected === a.id;
-  return h(Box, {
-    key: a.id,
-    flexDirection: "column"
-  }, h(Box, {
-    key: "row",
-    flexDirection: "column",
-    alignSelf: "flex-start"
-  }, h(Box, {
-    key: "head-row",
-    alignSelf: "flex-start"
-  }, deskHead(ui, a, ctx), PressCover(ui, { key: `open-${a.id}`, width: ctx.inner, height: HEAD_H, onPress: () => ctx.onToggle(a.id) })), deskBar(ui, a, ctx), deskFoot(ui, a, ctx)), isOpen && detailTree(ui, a, ctx));
-}
-const agentRow = (ui, a, ctx) => ctx.isDesktop ? deskCard(ui, a, ctx) : termCard(ui, a, ctx);
 function plannedRow(ui, p, ctx) {
   const { Box, Text } = ui;
   const tier = plannedTierOf(p.tier);
-  const crab = { source: crabSvg({ costume: tier, isDim: true }), alt: tier, width: CRAB.w, height: CRAB.h };
+  const trade = tradeOfTask({ type: "", description: p.title });
+  const crab = { source: crabSvg({ ...dressOf({ type: `savvy-${tier}`, trade }), isDim: true }), alt: t().trades[trade], width: CRAB$2.w, height: CRAB$2.h };
   return h(Box, {
     key: `plan-${p.n}`,
     flexDirection: "row",
-    columnGap: 1,
-    alignItems: "center"
+    columnGap: ctx.isDesktop ? 2 : 1
   }, ctx.isDesktop ? picture(ui, { key: "crab", at: `plan-crab-${p.n}`, pic: crab }) : h(Text, {
     dimColor: true
   }, "○"), h(Box, {
     flexDirection: "column",
-    flexGrow: 1
-  }, h(Text, {
-    dimColor: true,
-    wrap: "truncate-end"
-  }, `${p.n}. ${p.title}`), h(Text, {
-    wrap: "truncate-end"
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0
   }, h(Text, {
     dimColor: true
-  }, [tier, plannedLine(p)].filter(Boolean).join(" · ")))));
+  }, `${p.n}. ${p.title}`), plannedLine(p) === "" ? null : h(Text, {
+    dimColor: true
+  }, plannedLine(p))));
+}
+
+const MIN_W = 240;
+const MAX_W = 900;
+const PX_PER_COL = 9;
+const ROWS_MAX = 12;
+function listTree(ui, view) {
+  const { Box, Text } = ui;
+  const { d, layout, on } = view;
+  const s = t();
+  const ctx = { ...on, at: d.at, isDesktop: layout.isDesktop, inner: layout.isDesktop ? layout.W : layout.inner, limit: d.limit, selected: d.panel.selected, briefOpen: d.panel.briefOpen, reportOpen: d.panel.reportOpen, logOpen: d.panel.logOpen, planSaid: headStepOf(d)?.subject };
+  const quiet = d.running.filter((a) => isSilent(a, d.at));
+  const running = d.running.filter((a) => !isSilent(a, d.at)).slice(0, ROWS_MAX);
+  const silent = quiet.slice(0, ROWS_MAX - running.length);
+  const finished = d.finished.slice(0, ROWS_MAX - running.length - silent.length);
+  const planned = d.planned.slice(0, ROWS_MAX - running.length - silent.length - finished.length);
+  const drawn = running.length + silent.length + finished.length + planned.length;
+  const more = d.running.length + d.finished.length + d.planned.length - drawn;
+  const gap = layout.isDesktop ? 2 : 1;
+  const group = (id, label, rows) => rows.length > 0 && h(Box, {
+    key: `g-${id}`,
+    flexDirection: "column",
+    rowGap: gap
+  }, sectionHead(ui, label), rows);
+  return h(Box, {
+    key: "list",
+    flexDirection: "column",
+    rowGap: gap + 1
+  }, group("running", s.running, running.map((a) => agentRow(ui, a, ctx))), group("silent", s.silentGroup, silent.map((a) => agentRow(ui, a, ctx))), group("finished", s.finished, finished.map((a) => agentRow(ui, a, ctx))), group("planned", s.planned, planned.map((p) => plannedRow(ui, p, ctx))), more > 0 && h(Text, {
+    key: "more",
+    dimColor: true
+  }, s.moreAgents(more)));
+}
+function paneTree(ui, view) {
+  const { Box } = ui;
+  const { d, layout, on } = view;
+  const isDrafting = d.panel.draft?.isOpen === true;
+  const form = isDrafting && draftTree(ui, { draft: d.panel.draft, types: d.types, layout }, on);
+  if (d.list.length === 0 && d.planned.length === 0) {
+    return h(Box, {
+      flexDirection: "column",
+      rowGap: 2
+    }, isDrafting ? form : emptyTree(ui, view));
+  }
+  return h(Box, {
+    flexDirection: "column",
+    rowGap: layout.isDesktop ? 2 : 1
+  }, headTree(ui, view), attentionTree(ui, view), form, listTree(ui, view));
+}
+function agentsTree(ui, view) {
+  const { Box, Text } = ui;
+  const { d, layout, on } = view;
+  const listed = listedChats(d.chats);
+  const quiet = quietTree(ui, { chats: listed.chats, layout, isOpen: d.panel.isChatsOpen === true, onToggle: on.onChats });
+  return h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, waitingTree(ui, d.chats, layout), paneTree(ui, view), crewTree(ui, listed.chats, layout), quiet, listed.more > 0 && h(Text, {
+    key: "chats-more",
+    dimColor: true
+  }, t().chats.more(listed.more)));
+}
+const layoutOf = (isDesktop, columns) => {
+  if (!isDesktop)
+    return { isDesktop, W: 0, inner: columns, cols: columns };
+  const W = Math.max(MIN_W, Math.min(MAX_W, columns * PX_PER_COL));
+  return { isDesktop, W, inner: W - FRAME_PX, cols: columns - FRAME_COLS };
+};
+
+const PAGE = "agents";
+const BARE = ["onChats", "onNewTask", "onCancelTask"];
+const ONE = ["onToggle", "onLook", "onBrief", "onReport", "onStop", "onLog", "onPickType", "onStartTask"];
+const SEND = "onSend";
+const isOf = (list, action) => list.includes(action);
+const sendOf = (arg) => {
+  try {
+    const pair = JSON.parse(arg ?? "");
+    if (!Array.isArray(pair) || pair.length !== 2)
+      return null;
+    const [id, text] = pair;
+    return typeof id === "string" && typeof text === "string" ? [id, text] : null;
+  } catch {
+    return null;
+  }
+};
+function runPageAct(on, action, arg) {
+  const pair = action === SEND ? sendOf(arg) : null;
+  if (isOf(BARE, action))
+    on[action]();
+  else if (isOf(ONE, action) && typeof arg === "string")
+    on[action](arg);
+  else if (pair !== null)
+    on.onSend(...pair);
+  else
+    return false;
+  return true;
+}
+function pageActOf(value) {
+  if (typeof value !== "object" || value === null)
+    return null;
+  const { page, action, arg } = value;
+  if (page !== PAGE || typeof action !== "string")
+    return null;
+  return typeof arg === "string" ? { action, arg } : { action };
 }
 
 const deliveryText = (result) => result.isDelivered ? t().delivered : t().notDelivered(result.reason ?? "");
 
-const agents$3 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const agents$2 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$2 = atom({ plugin: "savvy-progress", key: "flow" }, null);
-const job$2 = atom({ plugin: "savvy-progress", key: "job" }, null);
-const now$1 = atom({ plugin: "savvy-progress", key: "now" }, 0);
-const panel = atom({ plugin: "savvy-progress", key: "panel" }, { isCompact: false });
-const tasks$2 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
+const minute$2 = atom({ plugin: "savvy-progress", key: "minute" }, 0);
+const panel = atom({ plugin: "savvy-progress", key: "panel" }, {});
 const limit$1 = atom({ plugin: "savvy-progress", key: "limit" }, null);
 const types$1 = atom({ plugin: "savvy-progress", key: "types" }, BUILTIN_TYPES);
 const crab$1 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
 const chats$2 = atom({ plugin: "savvy-progress", key: "chats" }, []);
-const MIN_W = 240;
-const MAX_W = 900;
-const PX_PER_COL = 9;
+const crewGone = atom({ plugin: "savvy-progress", key: "crewGone" }, { done: 0, failed: 0, stopped: 0, ended: 0 });
 const MIN_COLS = 24;
 const DEFAULT_COLS = 40;
 async function sendTo($, id, text) {
   const message = text.trim();
   if (!message)
     return;
-  const run = (await read($, agents$3)).find((a) => a.id === id);
+  const run = (await read($, agents$2)).find((a) => a.id === id);
   const sent = await $.session.send({ to: { agentId: run?.agentId ?? id }, text: message });
   if (!sent.isDelivered) {
     $.ui.toast(deliveryText(sent));
     return;
   }
   const at = await $.clock.now();
-  await update($, agents$3, (list) => list.map((a) => a.id === id ? askedAgain(a, message, at) : a));
+  await writeAgents($, (list) => list.map((a) => a.id === id ? wake(askedAgain(a, message, at), at) : a));
 }
 async function requestStop($, agentId) {
   const ran = await $.tool.call({ tool: "TaskStop", task_id: agentId });
   return ran.deny === undefined;
 }
-async function stopAgent($, agentId) {
+async function stopAgent($, id) {
   try {
-    const isStopped = await requestStop($, agentId);
+    const run = (await read($, agents$2)).find((a) => a.id === id);
+    const isStopped = await requestStop($, run?.agentId ?? id);
     $.ui.toast(isStopped ? t().stopAsked : t().stopRefused);
+    if (!isStopped)
+      return;
+    const at = await $.clock.now();
+    await writeAgents($, (list) => list.map((a) => a.id === id && a.status === "running" ? endRun(a, { reason: "aborted", at }) : a));
   } catch (error) {
     $.ui.log(`savvy-progress: stop failed (${String(error)})`, { to: "debug" });
     $.ui.toast(t().stopFailed);
@@ -6090,16 +7800,15 @@ async function stopAgent($, agentId) {
 }
 async function paneData($) {
   return paneDataOf({
-    list: await read($, agents$3),
+    list: await read($, agents$2),
     flow: await read($, flow$2),
-    job: await read($, job$2),
-    tasks: await read($, tasks$2),
-    now: await read($, now$1),
+    now: Math.max(await read($, minute$2), await $.clock.now()),
     panel: await read($, panel),
     limit: await read($, limit$1),
     types: await read($, types$1),
     crab: await read($, crab$1),
-    chats: await read($, chats$2)
+    chats: await read($, chats$2),
+    gone: await read($, crewGone)
   });
 }
 const draftOf = (draft) => draft ?? blankDraft();
@@ -6120,86 +7829,34 @@ async function startTask($, type, text) {
     const at = await $.clock.now();
     const spawn = { id: id ?? `task-${at}`, agentId: id, type, description, brief: prompt, model: started.model, isAsked: true, at };
     const isKnown = (a) => a.agentId !== undefined && a.agentId === id;
-    const list = await update($, agents$3, (prev) => prev.some(isKnown) ? prev.map((a) => isKnown(a) ? { ...a, isAsked: true } : a) : addRun(prev, spawn));
+    const list = await writeAgents($, (prev) => prev.some(isKnown) ? prev.map((a) => isKnown(a) ? { ...a, isAsked: true } : a) : addRun(prev, spawn));
     await update($, panel, (prev) => ({ ...prev, selected: spawn.id, draft: { ...draftOf(prev.draft), isOpen: false, notice: undefined } }));
     const run = list.find((a) => a.id === spawn.id);
-    $.ui.toast(t().launched(run ? lookOf(run).name : type));
+    $.ui.toast(t().launched(run ? lookOf$1(run).name : type));
   } catch (error) {
     $.ui.log(`savvy-progress: spawn failed (${String(error)})`, { to: "debug" });
     await patchDraft($, { notice: t().spawnFailed });
   }
 }
 const draftHandlers = ($, view) => ({
-  onNewTask: () => void patchDraft($, { isOpen: !draftOf(view.draft).isOpen, notice: undefined }),
-  onCancelTask: () => void patchDraft($, { isOpen: false, notice: undefined }),
-  onPickType: (name) => void patchDraft($, { type: name, notice: undefined }),
-  onStartTask: (text) => void startTask($, chosenOf(view.types, view.draft)?.name ?? DEFAULT_TYPE, text)
+  onNewTask: () => patchDraft($, { isOpen: !draftOf(view.draft).isOpen, notice: undefined }),
+  onCancelTask: () => patchDraft($, { isOpen: false, notice: undefined }),
+  onPickType: (name) => patchDraft($, { type: name, notice: undefined }),
+  onStartTask: (text) => startTask($, chosenOf(view.types, view.draft)?.name ?? DEFAULT_TYPE, text)
 });
 function handlersOf($, d) {
-  const flip = (fn) => () => void update($, panel, fn);
+  const flip = (fn) => () => update($, panel, fn);
   return {
-    onToggle: (id) => void update($, panel, (prev) => ({ ...prev, selected: prev.selected === id ? undefined : id })),
-    onLook: (id) => void update($, panel, (prev) => ({ ...prev, selected: id, isCompact: false })),
-    onBrief: (id) => void update($, panel, (prev) => ({ ...prev, briefOpen: prev.briefOpen === id ? undefined : id })),
-    onSend: (id, text) => void sendTo($, id, text),
-    onStop: (id) => void stopAgent($, id),
-    onLog: (id) => void update($, panel, (prev) => ({ ...prev, logOpen: prev.logOpen === id ? undefined : id })),
-    onCompact: flip((prev) => ({ ...prev, isCompact: !prev.isCompact })),
-    onDone: flip((prev) => ({ ...prev, isDoneOpen: !isDoneOpenIn(prev, d) })),
-    onTimeline: flip((prev) => ({ ...prev, isTimelineHidden: prev.isTimelineHidden !== true })),
+    onToggle: (id) => update($, panel, (prev) => ({ ...prev, selected: prev.selected === id ? undefined : id })),
+    onLook: (id) => update($, panel, (prev) => ({ ...prev, selected: id })),
+    onBrief: (id) => update($, panel, (prev) => ({ ...prev, briefOpen: prev.briefOpen === id ? undefined : id })),
+    onReport: (id) => update($, panel, (prev) => ({ ...prev, reportOpen: prev.reportOpen === id ? undefined : id })),
+    onSend: (id, text) => sendTo($, id, text),
+    onStop: (id) => stopAgent($, id),
+    onLog: (id) => update($, panel, (prev) => ({ ...prev, logOpen: prev.logOpen === id ? undefined : id })),
     onChats: flip((prev) => ({ ...prev, isChatsOpen: prev.isChatsOpen !== true })),
     ...draftHandlers($, { draft: d.panel.draft, types: d.types })
   };
-}
-const ROWS_MAX = 12;
-const isDoneOpenIn = (shown, d) => shown.isDoneOpen ?? d.running.length === 0;
-function listTree(ui, view) {
-  const { Box, Text } = ui;
-  const { d, layout, on } = view;
-  const s = t();
-  const ctx = { ...on, at: d.at, isDesktop: layout.isDesktop, inner: layout.isDesktop ? layout.W : layout.inner, limit: d.limit, selected: d.panel.selected, briefOpen: d.panel.briefOpen, logOpen: d.panel.logOpen };
-  const isDoneOpen = isDoneOpenIn(d.panel, d);
-  const running = d.running.slice(0, ROWS_MAX);
-  const finished = isDoneOpen ? d.finished.slice(0, ROWS_MAX - running.length) : [];
-  const planned = d.planned.slice(0, ROWS_MAX - running.length - finished.length);
-  const more = d.running.length + (isDoneOpen ? d.finished.length : 0) + d.planned.length - running.length - finished.length - planned.length;
-  return h(Box, {
-    key: "list",
-    flexDirection: "column",
-    rowGap: 1
-  }, d.running.length > 0 && sectionHead(ui, layout, { id: "running", label: `${s.running} · ${d.running.length}` }), running.map((a) => agentRow(ui, a, ctx)), d.finished.length > 0 && sectionHead(ui, layout, { id: "finished", label: `${s.finished} · ${d.finished.length}`, toggle: { key: "done", isOpen: isDoneOpen, onPress: on.onDone } }), finished.map((a) => agentRow(ui, a, ctx)), d.planned.length > 0 && sectionHead(ui, layout, { id: "planned", label: `${s.planned} · ${d.planned.length}` }), planned.map((p) => plannedRow(ui, p, ctx)), more > 0 && h(Text, {
-    key: "more",
-    dimColor: true
-  }, s.moreAgents(more)));
-}
-function withChats(ui, view) {
-  const { Box, Text } = ui;
-  const { d, layout, on } = view;
-  const listed = listedChats(d.chats);
-  const quiet = quietTree(ui, { chats: listed.chats, layout, isOpen: d.panel.isChatsOpen === true, onToggle: on.onChats });
-  return h(Box, {
-    flexDirection: "column",
-    rowGap: 1
-  }, waitingTree(ui, d.chats, layout), paneTree(ui, view), crewTree(ui, listed.chats, layout), quiet, listed.more > 0 && h(Text, {
-    key: "chats-more",
-    dimColor: true
-  }, t().chats.more(listed.more)));
-}
-function paneTree(ui, view) {
-  const { Box } = ui;
-  const { d, layout, on } = view;
-  const isDrafting = d.panel.draft?.isOpen === true;
-  const form = isDrafting && draftTree(ui, { draft: d.panel.draft, types: d.types, layout }, on);
-  if (d.list.length === 0 && d.planned.length === 0) {
-    return h(Box, {
-      flexDirection: "column",
-      rowGap: 2
-    }, isDrafting ? form : emptyTree(ui, view));
-  }
-  return h(Box, {
-    flexDirection: "column",
-    rowGap: 1
-  }, headTree(ui, d, layout), toolbarTree(ui, d, on), attentionTree(ui, view), form, d.panel.isCompact ? compactTree(ui, d, layout) : timelineTree(ui, view), !d.panel.isCompact && listTree(ui, view));
 }
 async function goHome($) {
   try {
@@ -6208,26 +7865,20 @@ async function goHome($) {
     $.ui.log(`savvy-progress: home failed (${String(error)})`, { to: "debug" });
   }
 }
-const layoutOf = (isDesktop, columns) => {
-  if (!isDesktop)
-    return { isDesktop, W: 0, inner: columns, cols: columns };
-  const W = Math.max(MIN_W, Math.min(MAX_W, columns * PX_PER_COL));
-  return { isDesktop, W, inner: W - FRAME_PX, cols: columns - FRAME_COLS };
-};
 async function drawnPane($, ui, room) {
   const { Box } = ui;
   const home = (await $.state.get({ plugin: "modz", key: "isOn" })).value === true && HomeButton(ui, () => void goHome($));
   const d = await paneData($);
-  const body = withChats(ui, { d, layout: layoutOf(room.isDesktop, room.columns), on: handlersOf($, d) });
+  const body = agentsTree(ui, { d, layout: layoutOf(room.isDesktop, room.columns), on: handlersOf($, d) });
   return h(Box, {
     flexDirection: "column",
     rowGap: 1
   }, home, body);
 }
 async function plainOf($, ui) {
-  const list = await read($, agents$3).catch(() => []);
-  const lines = [...list].sort((a, b) => Number(b.status === "running") - Number(a.status === "running"));
-  return plainPane(ui, { notice: t().paneFailed, lines: lines.map((a) => `${a.status === "running" ? "● " : ""}${a.description || a.type}`) });
+  const list = await read($, agents$2).catch(() => []);
+  const lines = [...list].sort((a, b) => Number(isWorking$1(b)) - Number(isWorking$1(a)));
+  return plainPane(ui, { notice: t().paneFailed, lines: lines.map((a) => `${isWorking$1(a) ? "● " : ""}${a.description || a.type}`) });
 }
 const logOf = ($) => (text) => $.ui.log(`savvy-progress: ${text}`, { to: "debug" });
 async function reopenPane($) {
@@ -6235,6 +7886,10 @@ async function reopenPane($) {
   if (!opened.isPlaced || (await $.state.get({ plugin: "modz", key: "isOn" })).value !== true)
     return;
   await $.state.set({ plugin: "savvy-progress", key: "shown" }, shownOf(HUB_PANE, await $.clock.now()));
+}
+async function handOn($, press) {
+  if (!runPageAct(handlersOf($, await paneData($)), press.action, press.arg))
+    $.ui.log(`savvy-progress: unknown hub press ${press.action}`, { to: "debug" });
 }
 function onPane(on) {
   on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
@@ -6253,12 +7908,20 @@ function onPane(on) {
     paneHeld.needsDraw = true;
     return pinned(e, await plainOf($, $.ui.resolve(e)));
   });
+  on("state.set", { plugin: "modz", key: "act" }, async ($, e, next) => {
+    const done = await next(e);
+    const press = pageActOf(e.value);
+    if (press !== null) {
+      $.clock.after(0, () => void handOn($, press).catch((cause) => $.ui.log(`savvy-progress: the hub's ${press.action} press failed: ${String(cause)}`, { to: "debug" })));
+    }
+    return done;
+  }).catch(($, e, next) => next(e));
 }
 
 const self = atom({ plugin: "savvy-progress", key: "self" }, null);
 const chats$1 = atom({ plugin: "savvy-progress", key: "chats" }, []);
 const crab = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
-const agents$2 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const agents$1 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$1 = atom({ plugin: "savvy-progress", key: "flow" }, null);
 const job$1 = atom({ plugin: "savvy-progress", key: "job" }, null);
 const tasks$1 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
@@ -6285,7 +7948,7 @@ async function publish($, isBeat) {
   const id = await $.session.id();
   if (id === mine.endedId)
     return;
-  const beat = beatOf(mine, await $.clock.now(), sharedOf(await read($, agents$2)));
+  const beat = beatOf(mine, await $.clock.now(), sharedOf(await read($, agents$1)));
   if (!isBeat && id === mine.id && isSame(bodyOf(beat), mine.sent))
     return;
   if (mine.id && mine.id !== id)
@@ -6317,7 +7980,7 @@ async function scan($) {
   await syncHub$1($);
 }
 async function syncHub$1($) {
-  const sources = { flow: await read($, flow$1), agents: await read($, agents$2), job: await read($, job$1), tasks: await read($, tasks$1) };
+  const sources = { flow: await read($, flow$1), agents: await read($, agents$1), job: await read($, job$1), tasks: await read($, tasks$1) };
   const shown = hubCardOf({ ...sources, chats: await read($, chats$1) });
   if (isShowing(await read($, hub$1), shown))
     return;
@@ -6339,10 +8002,16 @@ async function beat($) {
     log($, "no chat heartbeat this beat", error);
   }
 }
+async function isChatsShown($) {
+  if ((await $.ui.panes()).some((pane) => pane.id === PANE))
+    return true;
+  return (await $.state.get({ plugin: "modz", key: "stage" })).value?.pane === HUB_PANE;
+}
 async function glance($) {
   try {
     await publish($, false);
-    await scan($);
+    if (await isChatsShown($))
+      await scan($);
   } catch (error) {
     log($, "no look at the other chats this time", error);
   }
@@ -6419,7 +8088,7 @@ function onTurns(on) {
   on("turn.start", async ($, e, next) => {
     const result = await next(e);
     await changeAndPublish($, (prev) => ({ ...prev, isWorking: true, title: prev.title || titleOf(e.text) }));
-    await moveCrab($, started).catch((error) => log($, "the crab missed a turn", error));
+    await moveCrab($, started$1).catch((error) => log($, "the crab missed a turn", error));
     return result;
   }).catch(($, e, next) => next(e));
   on("turn.complete", { reason: ANY_END }, async ($, e, next) => {
@@ -6456,163 +8125,276 @@ function onPresence(on) {
   onAsks(on);
 }
 
-const stroke$1 = (cls, d, width = 1.3) => `<path class="${cls}" d="${d}" fill="none" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
-const MORE = {
-  search: `<g class="swp"><circle class="i-read" cx="10.5" cy="6.8" r="3.2" fill="none" stroke-width="1.4"/>${stroke$1("i-read", "M12.9 9.2l2.6 2.6", 1.6)}</g>`,
-  test: [4.5, 9.5, 14.5].map((x, i) => stroke$1(`i-ok ty${i + 1}`, `M${x} 7.6l1.6 1.6 3-3.4`, 1.5)).join(""),
-  save: '<path class="f-warn drop" d="M9 2.8h6v9.6l-3-2.4-3 2.4z"/>',
-  web: `<circle class="i-read" cx="12" cy="7.5" r="4.6" fill="none" stroke-width="1.2"/>${stroke$1("i-read", "M7.4 7.5h9.2", 1)}<ellipse class="i-read spin" cx="12" cy="7.5" rx="2.2" ry="4.6" fill="none" stroke-width="1"/>`,
-  message: `${stroke$1("i-plan trail", "M3.2 6h2M2.6 9h2.6", 1)}<g class="fly"><rect class="i-plan" x="7" y="4" width="10" height="7" rx="1" fill="none" stroke-width="1.2"/>${stroke$1("i-plan", "M7.5 4.6l4.5 3.6 4.5-3.6", 1.2)}</g>`,
-  wait: `<circle class="i-m" cx="12" cy="7.5" r="4.6" fill="none" stroke-width="1.2"/>${stroke$1("i-m hand", "M12 7.5V4.4")}`
-};
-const thoughtOf = (kind) => kind === "read" || kind === "edit" || kind === "run" || kind === "agent" || kind === "other" ? THOUGHT[kind] : MORE[kind];
-const along = (cls, line, lead, body) => `<g class="${cls}" style="--d:${Math.max(0, line.width - lead).toFixed(0)}px">${body}</g>`;
-const after = (line, body) => `<g transform="translate(${(line.x + line.width + 8).toFixed(1)},${line.y - 11})">${body}</g>`;
-const DOTS = [0, 6, 12].map((x, i) => `<circle class="s d${i + 1}" cx="${x + 2}" cy="7.5" r="1.6"/>`).join("");
-function lineAct(kind, line) {
-  const band = (cls, w) => `<rect class="${cls}" x="${line.x - 2}" y="${line.y - 12}" width="${w}" height="16" rx="4" opacity=".2"/>`;
-  switch (kind) {
-    case "read":
-      return along("go-read", line, 22, band("f-read", 26));
-    case "search":
-      return along("go-search", line, 8, `<g transform="translate(${line.x},${line.y - 11})"><circle class="i-read" cx="4" cy="5" r="3.6" fill="none" stroke-width="1.5"/>${stroke$1("i-read", "M6.8 7.8l3 3", 1.7)}</g>`);
-    case "web":
-      return along("go-read", line, 22, band("f-plan", 26));
-    case "edit":
-      return `<rect class="f-edit car" x="${(line.x + line.width + 3).toFixed(1)}" y="${line.y - 11}" width="1.8" height="13" rx=".9"/>`;
-    case "run":
-      return `<rect class="f-run" x="${line.x}" y="${line.y + 3.5}" width="${line.width.toFixed(0)}" height="1.6" rx=".8" opacity=".18"/>${along("go-run", line, 30, `<rect class="f-run" x="${line.x}" y="${line.y + 3.5}" width="30" height="1.6" rx=".8"/>`)}`;
-    case "test":
-      return after(line, [0, 10, 20].map((x, i) => stroke$1(`i-ok ty${i + 1}`, `M${x} 6.4l2 2 3.6-4.2`, 1.6)).join(""));
-    case "save":
-      return after(line, '<path class="f-warn drop" d="M1 1.5h7v11l-3.5-2.8L1 12.5z"/>');
-    case "message":
-      return after(line, `<g class="post"><rect class="i-plan" x="1" y="2" width="13" height="9" rx="1.2" fill="none" stroke-width="1.3"/>${stroke$1("i-plan", "M1.6 2.8l5.9 4.6 5.9-4.6")}</g>`);
-    case "wait":
-      return after(line, `<circle class="i-m" cx="6" cy="7" r="5" fill="none" stroke-width="1.3"/>${stroke$1("i-m hand", "M6 7V3.6")}`);
-    default:
-      return after(line, DOTS);
+function blocksOf(css) {
+  const blocks = [];
+  let at = 0;
+  while (at < css.length) {
+    const open = css.indexOf("{", at);
+    if (open === -1)
+      break;
+    let depth = 1;
+    let close = open + 1;
+    for (;close < css.length && depth > 0; close++)
+      depth += css[close] === "{" ? 1 : css[close] === "}" ? -1 : 0;
+    blocks.push({ prelude: css.slice(at, open).trim(), body: css.slice(open + 1, close - 1) });
+    at = close;
   }
+  return blocks;
 }
-const ROW_CSS = `<style>
-.swp{animation:swp 1.8s ease-in-out infinite}@keyframes swp{0%,100%{transform:translateX(-2.5px)}50%{transform:translateX(3px)}}
-.drop{animation:drop 1.8s cubic-bezier(.3,1.4,.5,1) infinite}@keyframes drop{0%{transform:translateY(-5px);opacity:0}35%,100%{transform:translateY(0);opacity:1}}
-.spin{transform-box:fill-box;transform-origin:center;animation:spin 2.2s ease-in-out infinite}@keyframes spin{50%{transform:scaleX(.15)}}
-.fly{animation:fly 1.8s ease-in infinite}@keyframes fly{0%{transform:translateX(-3px);opacity:0}20%{opacity:1}70%{transform:translateX(2px);opacity:1}100%{transform:translateX(8px);opacity:0}}
-.trail{animation:trail 1.8s ease-in infinite}@keyframes trail{0%,55%{opacity:0}75%{opacity:.9}100%{opacity:0}}
-.hand{transform-box:fill-box;transform-origin:50% 100%;animation:hand 4s steps(12) infinite}@keyframes hand{to{transform:rotate(360deg)}}
-.go-read{animation:go 3.4s ease-in-out infinite alternate}.go-search{animation:go 1.5s ease-in-out infinite alternate}.go-run{animation:go 1.1s ease-in-out infinite alternate}
-@keyframes go{to{transform:translateX(var(--d))}}
-.post{animation:post 2s ease-in infinite}@keyframes post{0%{transform:translateX(-4px);opacity:0}18%{opacity:1}60%{transform:translateX(10px);opacity:1}100%{transform:translateX(46px);opacity:0}}
-.mv-read,.mv-web{animation:hops 3.4s ease-in-out infinite}.mv-search{animation:hops 1.7s ease-in-out infinite}
-.mv-edit,.mv-run,.mv-test,.mv-save{animation:hops 1.3s ease-in-out infinite}.mv-agent,.mv-other{animation:hops 4.2s ease-in-out infinite}
-@keyframes hops{0%,100%{transform:translate(0,0)}12%{transform:translate(2.5px,-5px)}25%{transform:translate(5px,0)}37%{transform:translate(7.5px,-5px)}50%{transform:translate(10px,0)}62%{transform:translate(7.5px,-5px)}75%{transform:translate(5px,0)}87%{transform:translate(2.5px,-5px)}}
-.mv-message{animation:nod 2s ease-out infinite}@keyframes nod{0%,30%,100%{transform:translateY(0)}12%{transform:translateY(-5px)}}
-.wig{transform-box:fill-box;transform-origin:50% 100%}.who:hover .wig{animation:wig .45s ease-in-out 2}
-@keyframes wig{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
-.born{transform-box:fill-box;transform-origin:50% 100%;animation:born .5s cubic-bezier(.3,1.5,.5,1) both}
-@keyframes born{from{transform:scale(0);opacity:0}}
-.down{animation:down 1s ease-in-out both}
-@keyframes down{0%{transform:translate(0,-19px)}22%{transform:translate(4px,-22px)}45%{transform:translate(6px,-9px)}68%{transform:translate(3px,-13px)}100%{transform:translate(0,0)}}
-.fresh{animation:fresh .45s ease-out both}@keyframes fresh{from{opacity:0}}
-</style>`;
+function selectorsOf(prelude) {
+  const parts = [];
+  let depth = 0;
+  let from = 0;
+  for (let i = 0;i < prelude.length; i++) {
+    const ch = prelude[i];
+    if (ch === "(")
+      depth++;
+    else if (ch === ")")
+      depth--;
+    else if (ch === "," && depth === 0) {
+      parts.push(prelude.slice(from, i));
+      from = i + 1;
+    }
+  }
+  return [...parts, prelude.slice(from)];
+}
+const classesIn = (text) => [...text.matchAll(/\.([\w-]+)/g)].map((match) => match[1] ?? "");
+const isUsed = (selector, used) => {
+  const anyOf = [...selector.matchAll(/:is\(([^)]*)\)/g)].map((match) => classesIn(match[1] ?? ""));
+  const plain = classesIn(selector.replace(/:is\([^)]*\)/g, ""));
+  return plain.every((name) => used.has(name)) && anyOf.every((group) => group.some((name) => used.has(name)));
+};
+const usedClasses = (markup) => new Set([...markup.matchAll(/class="([^"]*)"/g)].flatMap((match) => (match[1] ?? "").split(/\s+/).filter(Boolean)));
+function keptRules(css, used) {
+  return blocksOf(css).flatMap((block) => {
+    if (block.prelude.startsWith("@keyframes"))
+      return [block];
+    if (!block.prelude.startsWith("@"))
+      return selectorsOf(block.prelude).some((one) => isUsed(one, used)) ? [block] : [];
+    const inner = keptRules(block.body, used);
+    return inner.length > 0 ? [{ prelude: block.prelude, body: inner.map((b) => `${b.prelude}{${b.body}}`).join("") }] : [];
+  });
+}
+const namedIn = (rules) => new Set(rules.flatMap((rule) => [...rule.body.matchAll(/animation(?:-name)?\s*:\s*([\w-]+)/g)].map((match) => match[1] ?? "")));
+function prunedCss(css, markup) {
+  const rules = keptRules(css, usedClasses(markup));
+  const plain = rules.filter((rule) => !rule.prelude.startsWith("@keyframes"));
+  const named = namedIn(plain.flatMap((rule) => rule.prelude.startsWith("@") ? blocksOf(rule.body) : [rule]));
+  const kept = rules.filter((rule) => !rule.prelude.startsWith("@keyframes") || named.has(rule.prelude.replace("@keyframes", "").trim()));
+  return kept.map((rule) => `${rule.prelude}{${rule.body}}`).join(`
+`);
+}
+const stylesOf = (source) => [...source.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((match) => match[1] ?? "").join(`
+`);
 
-const CARD_W = 520;
-const GRID = { w: 30, feet: 26 };
-const LANE = { crabX: 24, textX: 74 };
-const LINE_H = 19;
-const TITLE_Y = 14;
-const SIZE = { title: 13, line: 12.5, why: 11.5 };
-const PAD_BOTTOM = 7;
+const GRID = { feet: 26 };
+const CRAB = { w: 66, h: 44, x: 24, feetPad: 3 };
 const THOUGHT_DROP = 7;
-const ACT_ROOM = 74;
-const TEXT_W = CARD_W - LANE.textX - 6;
-const MARK_GAP = 13;
-const text = (cls, at, size, said, weight = 400) => `<text class="${cls}" x="${at.x}" y="${at.y}" font-family="${FONT}" font-size="${size}" font-weight="${weight}">${xml(said)}</text>`;
-const stroke = (cls, d) => `<path class="${cls}" d="${d}" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`;
-const DONE_MARK = stroke("i-ok", "M-3 0l2.2 2.2 4-4.4");
-const FAILED_MARK = stroke("i-danger", "M-2.6 -2.6l5.2 5.2M2.6 -2.6l-5.2 5.2");
+const REPORT = { sentences: 2, enough: 120 };
+const CODE_WORD = /^[\w-]*$/;
 const wordsOf = (event) => event.why || event.plain || event.tool;
-const pastLine = (event, y) => `<g transform="translate(${LANE.textX + 4},${y - 4})">${event.isError === true ? FAILED_MARK : DONE_MARK}</g>${text("m", { x: LANE.textX + MARK_GAP, y }, SIZE.line, fitText(wordsOf(event), SIZE.line, TEXT_W - MARK_GAP))}`;
-function liveLine(said, y, kind) {
-  const x = LANE.textX + MARK_GAP;
-  const fitted = fitText(said, SIZE.line, TEXT_W - MARK_GAP - ACT_ROOM);
-  return `<g class="fresh"><circle class="f-run live" cx="${LANE.textX + 4}" cy="${y - 4}" r="3"/>${text("t", { x, y }, SIZE.line, fitted)}${lineAct(kind, { x, y, width: textWidth(fitted, SIZE.line) })}</g>`;
+function mergedLines(history) {
+  const lines = [];
+  for (const event of history) {
+    const text = wordsOf(event);
+    const last = lines.at(-1);
+    if (last?.text === text)
+      Object.assign(last, { count: last.count + 1, isError: last.isError || event.isError === true });
+    else
+      lines.push({ text, count: 1, isError: event.isError === true });
+  }
+  return lines;
 }
-function whyOf(run, event) {
-  if (event?.because)
-    return event.because;
+const restLine = (crew, quiet) => {
+  if (crew.kind === "waiting")
+    return { text: waitWord(crew), count: 1, state: "waiting" };
+  return crew.kind === "silent" && quiet !== "" ? { text: quiet, count: 1, state: "quiet" } : undefined;
+};
+function linesOf(run, hasResult, quiet) {
+  const crew = crewStateOf(run);
+  const isOpen = crew.kind === "working" || crew.kind === "silent" || crew.kind === "waiting";
+  const lines = workLines(run, hasResult, isOpen);
+  const now = restLine(crew, quiet);
+  if (now === undefined)
+    return lines;
+  return [...lines.at(-1)?.state === "live" ? lines.slice(0, -1) : lines, now];
+}
+function workLines(run, hasResult, isOpen) {
+  const merged = mergedLines(run.history ?? []);
+  const done = (line) => ({ text: doneOf(line.text, plainLang()), count: line.count, state: line.isError ? "failed" : "done" });
+  if (!isOpen)
+    return hasResult ? [] : merged.slice(-1).map(done);
+  const now = merged.at(-1);
+  if (now === undefined)
+    return [{ text: run.lastPlain || t().rowDoing[run.lastKind ?? "other"], count: 1, state: "live" }];
+  const before = merged.at(-2);
+  return [...before === undefined ? [] : [done(before)], { text: now.text, count: now.count, state: "live" }];
+}
+function whyOf(run, isPlanSaid) {
+  if (crewStateOf(run).kind !== "working")
+    return "";
+  const because = run.history?.at(-1)?.because;
+  if (because)
+    return because;
   if (run.stepNote)
     return run.stepTotal ? `${t().rowStep(run.stepDone ?? 0, run.stepTotal)}: ${run.stepNote}` : run.stepNote;
-  return run.planStep === undefined ? "" : t().rowPlan(run.planStep.at, run.planStep.of, run.planStep.subject);
+  return run.planStep === undefined || isPlanSaid ? "" : t().rowPlan(run.planStep.at, run.planStep.of, run.planStep.subject);
+}
+const ITEM = "␞";
+const prose = (text) => text.replace(/```[\s\S]*?```/g, " ").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/^\s*\|?[\s:|-]*-[\s:|-]*\|?\s*$/gm, "").replace(/^\s*([-*+]|\d+[.)]|\|)\s+|^\s*\|/gm, ITEM).replace(/^\s*(#+|>)\s*/gm, "").replace(/\*\*|`/g, "").replace(/(?<!\w)__(?=\S)(.+?)(?<=\S)__(?![\w.])/g, "$1").replace(/(?<![\w*])\*(?=\S)|(?<=\S)\*(?![\w*])/g, "").replace(/\|/g, " ").replace(/\s+/g, " ").trim();
+function firstSentences(report) {
+  const sentences = prose(report).split(new RegExp(`(?<=[.!?…])\\s+|\\s*${ITEM}\\s*`, "u")).filter(Boolean);
+  let said = "";
+  for (const sentence of sentences.slice(0, REPORT.sentences)) {
+    if (said.length >= REPORT.enough)
+      break;
+    said = said === "" ? sentence : `${said} ${sentence}`;
+  }
+  return said;
+}
+function resultOf(run) {
+  const kind = crewStateOf(run).kind;
+  if (kind === "done")
+    return run.answer ? firstSentences(run.answer) : t().rowEnded.done;
+  if (kind === "waiting" && run.status === "done")
+    return run.answer ? firstSentences(run.answer) : "";
+  if (kind === "ended")
+    return t().rowEnded.gone;
+  if (kind === "stopped")
+    return t().rowEnded.stopped;
+  if (kind !== "failed")
+    return "";
+  const reason = CODE_WORD.test(run.endReason ?? "") ? "" : run.endReason;
+  return reason ? `${t().rowEnded.failed}: ${reason}` : t().rowEnded.failed;
 }
 function crabAt(run, stand) {
   const isWalking = stand.kind === "edit" || stand.kind === "run" || stand.kind === "test" || stand.kind === "save";
-  const body = crab$4(0, -GRID.feet, { costume: costumeOf(run), look: lookOf(run), isWalking });
+  const body = crab$4(0, -GRID.feet, { ...dressOf(run), look: lookOf$1(run), isWalking, isBusy: stand.kind !== undefined });
   const thought = stand.thought === "" ? "" : `<g transform="translate(0,${THOUGHT_DROP})">${bubble(stand.thought)}</g>`;
-  const who = `<g class="lift"><g class="wig"><g class="${isWalking ? "" : "br"}">${body}</g></g>${thought}</g>`;
-  const moving = stand.kind === undefined ? who : `<g class="mv-${stand.kind}">${who}</g>`;
-  return `<g transform="translate(${stand.x},${stand.feetY}) scale(${stand.scale})"><g class="${stand.arrival}">${moving}</g></g>`;
+  const who = `<g class="lift"><g class="wig"><g class="${isWalking || stand.kind === undefined ? "" : "br"}">${body}</g></g>${thought}</g>`;
+  const moving = `<g class="once${stand.kind === undefined ? "" : ` mv-${stand.kind}`}">${who}</g>`;
+  return `<g transform="translate(${CRAB.x},${CRAB.h - CRAB.feetPad})"><g class="${stand.arrival}">${moving}</g></g>`;
 }
-const card = (height, body) => paneSvg(CARD_W, height, SCENE_CSS + ROW_CSS + `<g class="who"><rect width="${CARD_W}" height="${height}" fill="transparent"/>${body}</g>`);
-function rowCrab(run) {
+const SOURCES = new Map;
+const SOURCES_MAX = 64;
+function sourceOf(body) {
+  const known = SOURCES.get(body);
+  if (known !== undefined)
+    return known;
+  const css = prunedCss(stylesOf(paneSvg(CRAB.w, CRAB.h, SCENE_CSS + ROW_CSS)), body);
+  const source = `<svg xmlns="http://www.w3.org/2000/svg" width="${CRAB.w}" height="${CRAB.h}" viewBox="0 0 ${CRAB.w} ${CRAB.h}"><style>${css}</style>${body}</svg>`;
+  if (SOURCES.size >= SOURCES_MAX)
+    SOURCES.delete(SOURCES.keys().next().value ?? "");
+  SOURCES.set(body, source);
+  return source;
+}
+const saidOf = (crew, kind, quiet) => {
+  const ended = t().rowEnded;
+  const words = { working: t().rowDoing[kind], waiting: waitWord(crew), silent: quiet || t().rowDoing[kind], done: ended.done, stopped: ended.stopped, failed: ended.failed, ended: ended.gone };
+  return words[crew.kind];
+};
+function crabPic(run, pose = {}) {
+  const quiet = pose.quiet ?? "";
+  const crew = crewStateOf(run);
+  const isAtWork = crew.kind === "working" && pose.isStill !== true;
   const kind = run.lastKind ?? "other";
-  const name = lookOf(run).name;
-  const history = run.history ?? [];
-  const now = history.at(-1);
-  const before = history.at(-2);
-  const nowY = TITLE_Y + (before === undefined ? 1 : 2) * LINE_H;
-  const doing = now === undefined ? run.lastPlain || t().rowDoing[kind] : wordsOf(now);
-  const why = whyOf(run, now);
-  const whyY = nowY + LINE_H - 3;
-  const lines = (before === undefined ? "" : pastLine(before, TITLE_Y + LINE_H)) + liveLine(doing, nowY, kind) + (why === "" ? "" : text("m", { x: LANE.textX + MARK_GAP, y: whyY }, SIZE.why, fitText(`↳ ${why}`, SIZE.why, TEXT_W - MARK_GAP)));
-  const height = Math.max(why === "" ? nowY : whyY, nowY + 4) + PAD_BOTTOM;
-  const title = text("t", { x: LANE.textX, y: TITLE_Y }, SIZE.title, fitText(`${name} · ${run.description}`, SIZE.title, TEXT_W), 600);
-  const stand = { x: LANE.crabX, feetY: nowY + 7, scale: 1, thought: thoughtOf(kind), kind, arrival: history.length <= 1 ? "born" : "down" };
-  return { source: card(height, title + lines + crabAt(run, stand)), alt: [name, run.description, doing, why].filter(Boolean).join(" · "), width: CARD_W, height };
+  const isNew = (run.history ?? []).length <= 1;
+  const stand = isAtWork ? { thought: thoughtOf(kind), kind, arrival: isNew ? "born" : "hop" } : { thought: "", arrival: "" };
+  const body = `<g class="who"><rect width="${CRAB.w}" height="${CRAB.h}" fill="transparent"/>${crabAt(run, stand)}</g>`;
+  const said = saidOf(crew, kind, quiet);
+  return { source: sourceOf(body), alt: [lookOf$1(run).name, tradeWord(run), said].filter(Boolean).join(" · "), width: CRAB.w, height: CRAB.h };
 }
-const BENCH = { slot: 104, h: 28, scale: 0.72, nameX: 30 };
-function benchCard(runs) {
-  const perRow = Math.floor(CARD_W / BENCH.slot);
-  const height = Math.ceil(runs.length / perRow) * BENCH.h;
-  const seats = runs.map((run, i) => {
-    const isDone = run.status === "done";
-    const at = { x: i % perRow * BENCH.slot, y: Math.floor(i / perRow) * BENCH.h };
-    const mark = `<g transform="translate(${BENCH.nameX + textWidth(lookOf(run).name, SIZE.line) + 9},${BENCH.h - 14})">${isDone ? DONE_MARK : FAILED_MARK}</g>`;
-    const seat = crabAt(run, { x: 2, feetY: BENCH.h - 3, scale: BENCH.scale, thought: "", arrival: "" });
-    return `<g transform="translate(${at.x},${at.y})"><title>${xml(`${lookOf(run).name} · ${run.description}`)}</title>${seat}${text(isDone ? "s" : "t", { x: BENCH.nameX, y: BENCH.h - 10 }, SIZE.line, lookOf(run).name, 600)}${mark}</g>`;
-  });
-  const alt = runs.map((run) => `${lookOf(run).name} · ${run.status === "done" ? t().rowEnded.done : t().rowEnded.failed}`).join(", ");
-  return { source: paneSvg(CARD_W, height, SCENE_CSS + ROW_CSS + seats.map((seat) => `<g class="who">${seat}</g>`).join("")), alt, width: CARD_W, height };
+function agentCard(run, opts = {}) {
+  const result = resultOf(run);
+  const quiet = (opts.at === undefined ? null : stuckOf(run, opts.at))?.reason ?? "";
+  return {
+    name: lookOf$1(run).name,
+    spec: run.outside ? outsideWords(run, t())?.spec ?? "" : modelLine(run),
+    task: opts.isTaskSaid === true ? "" : run.description,
+    lines: linesOf(run, result !== "" && run.status === "done" && run.answer !== undefined, quiet),
+    why: whyOf(run, opts.isPlanSaid === true),
+    result,
+    isFailed: crewStateOf(run).kind === "failed" || crewStateOf(run).kind === "stopped",
+    isMoving: crewStateOf(run).kind === "working" && opts.isStill !== true,
+    crab: crabPic(run, { quiet, isStill: opts.isStill })
+  };
 }
 
 const OWN = new Set([TOOL, STEP_TOOL]);
-const agents$1 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const crewIndex = atom({ plugin: "savvy-progress", key: "crewIndex" }, []);
 const crewRow = atom({ plugin: "savvy-progress", key: "crewRow" }, "");
+const minute$1 = atom({ plugin: "savvy-progress", key: "minute" }, 0);
+const isSameStep = (run, above) => above !== undefined && above.planStep !== undefined && above.planStep.subject === run.planStep?.subject && !above.stepNote && !above.history?.at(-1)?.because;
+const isAtWork = (run) => run.kind === undefined ? run.status === "running" : run.kind === "working";
 function crewAt(list, rows, newest) {
   const helpers = list.filter((run) => run.isMain !== true);
   const isHere = (run) => run.toolUseId !== undefined && rows.includes(run.toolUseId);
-  const atWork = helpers.filter(isRunning);
+  const atWork = helpers.filter(isAtWork);
   const following = newest === "" ? atWork.filter(isHere) : rows.includes(newest) ? atWork : [];
-  return [...following, ...helpers.filter((run) => !isRunning(run) && isHere(run))];
+  return [...following, ...helpers.filter((run) => !isAtWork(run) && isHere(run))];
 }
 const isOwnTool = (tool) => OWN.has(tool);
 const isQuietCall = (call) => isOwnTool(call.tool) && !call.isErrored && call.isInterrupted !== true;
-const framed = (ui, key, pic) => {
-  const { Svg } = ui;
-  return h(Svg, {
+const MARK = { live: "●", waiting: "◌", quiet: "◌", done: "✓", failed: "✗" };
+const MARK_COLOR = { live: "claude", waiting: undefined, quiet: "warning", done: undefined, failed: "error" };
+const lineOf = (ui, line, key) => {
+  const { Text } = ui;
+  return h(Text, {
     key,
-    source: pic.source,
-    alt: pic.alt,
-    width: pic.width,
-    height: pic.height,
-    isInteractive: true
+    weight: line.state === "live" ? "medium" : undefined
+  }, h(Text, {
+    color: MARK_COLOR[line.state],
+    dimColor: line.state === "done" || line.state === "waiting"
+  }, `${MARK[line.state]} `), breakable(line.text), line.count > 1 ? h(Text, {
+    dimColor: true
+  }, ` ×${line.count}`) : null);
+};
+const cardOf = (ui, card, run) => {
+  const { Box, Svg, Text } = ui;
+  return h(Box, {
+    key: `agent-${run.id}`,
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "flex-start"
+  }, h(Box, {
+    flexShrink: 0
+  }, h(Svg, {
+    source: card.crab.source,
+    alt: card.crab.alt,
+    width: card.crab.width,
+    height: card.crab.height,
+    isInteractive: card.isMoving
+  })), h(Box, {
+    flexDirection: "column",
+    flexShrink: 1,
+    flexGrow: 1,
+    minWidth: 0
+  }, h(Text, null, h(Text, {
+    weight: "semibold"
+  }, card.name), card.spec === "" ? null : h(Text, {
+    dimColor: true
+  }, ` · ${card.spec}`)), card.task === "" ? null : h(Text, null, breakable(card.task)), card.lines.map((line, i) => lineOf(ui, line, `line-${i}`)), card.why === "" ? null : h(Text, {
+    dimColor: true
+  }, `↳ ${breakable(card.why)}`), card.result === "" ? null : h(Text, {
+    color: card.isFailed ? "error" : undefined
+  }, card.isFailed ? `✗ ${breakable(card.result)}` : `→ ${breakable(card.result)}`), outsideTree(ui, run, `outside-${run.id}`)));
+};
+const MOVING_MAX = 4;
+const movingOf = (index) => new Set(index.filter(isAtWork).slice(-MOVING_MAX).map((spot) => spot.id));
+async function crewOf(ui, $, where) {
+  const row = where.row ?? "";
+  const at = await read($, minute$1);
+  const moving = movingOf(await read($, crewIndex));
+  const runs = new Map((await cardsOf($, where.spots)).map((run) => [run.id, run]));
+  return where.spots.flatMap((spot, i) => {
+    const run = runs.get(spot.id);
+    if (run === undefined)
+      return [];
+    const above = where.spots[i - 1];
+    const isPlanSaid = isAtWork(spot) && isSameStep(run, above === undefined ? undefined : runs.get(above.id));
+    return [cardOf(ui, agentCard(run, { isPlanSaid, isTaskSaid: row !== "" && run.toolUseId === row, at, isStill: !moving.has(run.id) }), run)];
   });
-};
-const crewOf = (ui, workers) => {
-  const ended = workers.filter((worker) => !isRunning(worker));
-  return [...workers.filter(isRunning).map((worker) => framed(ui, `crab-${worker.id}`, rowCrab(worker))), ...ended.length === 0 ? [] : [framed(ui, "crabs-ended", benchCard(ended))]];
-};
+}
 const nothing = (ui) => {
   const { Box } = ui;
   return h(Box, null);
@@ -6621,26 +8403,28 @@ function onTranscript(on) {
   on("ui.render", { component: "ToolUse" }, async ($, e, next) => {
     if (isQuietCall(e.props))
       return nothing($.ui.resolve(e));
-    const crew = e.surface === "desktop" ? crewAt(await read($, agents$1), [e.props.tool_use_id], await read($, crewRow)) : [];
+    const crew = e.surface === "desktop" ? crewAt(await read($, crewIndex), [e.props.tool_use_id], await read($, crewRow)) : [];
     if (crew.length === 0)
       return next(e);
     const ui = $.ui.resolve(e);
     const { Box } = ui;
-    return h(Box, {
-      flexDirection: "column"
-    }, await next(e), crewOf(ui, crew));
+    return pinned(e, h(Box, {
+      flexDirection: "column",
+      rowGap: 1
+    }, await next(e), await crewOf(ui, $, { spots: crew, row: e.props.tool_use_id })));
   });
   on("ui.render", { component: "AssistantMessage" }, async ($, e, next) => {
     const newest = await read($, crewRow);
     const row = textKey(e.props.text);
-    const crew = e.surface === "desktop" ? crewAt(await read($, agents$1), [isNewestWords(row, newest) ? newest : row], newest) : [];
+    const crew = e.surface === "desktop" ? crewAt(await read($, crewIndex), [isNewestWords(row, newest) ? newest : row], newest) : [];
     if (crew.length === 0)
       return next(e);
     const ui = $.ui.resolve(e);
     const { Box } = ui;
-    return h(Box, {
-      flexDirection: "column"
-    }, await next(e), crewOf(ui, crew));
+    return pinned(e, h(Box, {
+      flexDirection: "column",
+      rowGap: 1
+    }, await next(e), await crewOf(ui, $, { spots: crew })));
   });
   on("ui.render", { component: "ToolResult" }, async ($, e, next) => {
     if (!isQuietCall(e.props))
@@ -6652,19 +8436,21 @@ function onTranscript(on) {
     if (calls.length > 0 && calls.every(isQuietCall))
       return nothing($.ui.resolve(e));
     const rows = calls.flatMap((call) => call.tool_use_id ?? []);
-    const workers = e.surface === "desktop" ? crewAt(await read($, agents$1), rows, await read($, crewRow)) : [];
+    const workers = e.surface === "desktop" ? crewAt(await read($, crewIndex), rows, await read($, crewRow)) : [];
     if (workers.length === 0)
       return next(e);
     const ui = $.ui.resolve(e);
     const { Box } = ui;
-    return h(Box, {
-      flexDirection: "column"
-    }, await next(e), crewOf(ui, workers));
+    return pinned(e, h(Box, {
+      flexDirection: "column",
+      rowGap: 1
+    }, await next(e), await crewOf(ui, $, { spots: workers })));
   });
 }
 
+const transcriptAtom = atom({ plugin: "savvy-progress", key: "transcript" }, "");
 const agents = atom({ plugin: "savvy-progress", key: "agents" }, []);
-const now = atom({ plugin: "savvy-progress", key: "now" }, 0);
+const minute = atom({ plugin: "savvy-progress", key: "minute" }, 0);
 const limit = atom({ plugin: "savvy-progress", key: "limit" }, null);
 const flow = atom({ plugin: "savvy-progress", key: "flow" }, null);
 const job = atom({ plugin: "savvy-progress", key: "job" }, null);
@@ -6673,6 +8459,7 @@ const types = atom({ plugin: "savvy-progress", key: "types" }, BUILTIN_TYPES);
 const hub = atom({ plugin: "savvy-progress", key: "hub" }, { pane: HUB_PANE, detail: "", tone: "idle", at: 0 });
 const chats = atom({ plugin: "savvy-progress", key: "chats" }, []);
 const TICK_MS = 1000;
+const MINUTE_MS = 60000;
 const IDLE_ROSTER_BEATS = 5;
 const AGENTS_DIR = ".claude/agents";
 const PROGRESS_SPEC = {
@@ -6776,12 +8563,14 @@ async function scanTypes($) {
 }
 async function syncRoster($) {
   try {
-    const roster = await $.agent.list();
+    const listed = await $.agent.list().catch(() => null);
+    const roster = listed === null ? null : await withoutGone($, listed);
     const at = await $.clock.now();
     const prev = await read($, agents);
-    if (reconcile(prev, roster, at) === prev)
+    const fold = (list) => withStates(roster === null ? list : reconcile(list, roster, at), at);
+    if (fold(prev) === prev && !isCrewBehind())
       return;
-    await update($, agents, (list) => reconcile(list, roster, at));
+    await writeAgents($, fold);
     await syncHub($);
   } catch (error) {
     $.ui.log(`savvy-progress: no agent list this beat (${String(error)})`, { to: "debug" });
@@ -6791,17 +8580,19 @@ function startBeat($) {
   let idleBeats = 0;
   $.clock.every(TICK_MS, () => {
     (async () => {
-      const isBusy = crewOf$1(await read($, agents)).some(isRunning);
+      const isBusy = crewOf$1(await read($, agents)).some((a) => kindOf$3(a) === "working" || kindOf$3(a) === "silent");
       idleBeats = isBusy ? 0 : idleBeats + 1;
       if (isBusy || idleBeats >= IDLE_ROSTER_BEATS) {
         idleBeats = 0;
         await syncRoster($);
       }
       const list = await read($, agents);
-      if (!list.some(isRunning))
+      if (!list.some((a) => kindOf$3(a) === "working" || kindOf$3(a) === "silent"))
         return;
       const at = await $.clock.now();
-      await update($, now, () => at);
+      const whole = Math.floor(at / MINUTE_MS) * MINUTE_MS;
+      if (await read($, minute) !== whole)
+        await update($, minute, () => whole);
     })();
   });
 }
@@ -6836,8 +8627,15 @@ function onHubSources(on) {
   }).catch(($, e, next) => next(e));
 }
 const register = (on, options) => {
+  on("classic.SessionStart", async ($, e, next) => {
+    const path = typeof e.transcript_path === "string" ? e.transcript_path : "";
+    setMainTranscript(path);
+    await update($, transcriptAtom, () => path);
+    return next(e);
+  }).catch(($, e, next) => next(e));
   on("session.start", async ($, e, next) => {
     setLang(await detectLang($, options.language));
+    setMainTranscript(await read($, transcriptAtom));
     const started = await next(e);
     await $.tool.register(PROGRESS_SPEC);
     await $.tool.register(STEP_SPEC);
@@ -6846,6 +8644,8 @@ const register = (on, options) => {
       description: t().command
     });
     startBeat($);
+    await syncRoster($);
+    await writeAgents($, (list) => list);
     await seedLimit($);
     await scanTypes($);
     await syncHub($, true);
@@ -6855,6 +8655,7 @@ const register = (on, options) => {
   onPane(on);
   onDispatch(on);
   onBand(on, { isCrabInBand: options.crabInBand === true });
+  onBackdrop(on);
   onPresence(on);
   onHubSources(on);
   onTranscript(on);

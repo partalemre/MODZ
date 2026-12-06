@@ -1,9 +1,10 @@
 import { expect } from 'claude-code/testing'
 
-import { test, PANE, SECOND, SURFACES, setup, spawn, svgOf } from './fixtures'
+import { test, PANE, SECOND, SURFACES, setup, spawn } from './fixtures'
 
-// The Agents pane and the other chats: a card at the top only while one of them waits on the
-// person, the rest folded at the foot, and nothing at all when this is the only chat.
+// The Agents pane and the other chats, as native text on both surfaces: a group at the top only while one of them
+// waits on the person, the rest folded at the foot under a press whose label never changes, and nothing at all when
+// this is the only chat.
 
 const MINUTE = 60 * SECOND
 const NOW = 0
@@ -16,8 +17,7 @@ for (const surface of SURFACES) {
   const seen = async (ui: any) => {
     const words = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text ?? '')
     const labels = (await ui.findAll({ type: 'Button' })).map((b: any) => b.props?.label ?? '')
-    const drawn = surface === 'desktop' ? await svgOf(ui) : ''
-    return [...words, ...labels, drawn].join('\n')
+    return [...words, ...labels].join('\n')
   }
 
   test(`${surface}: the only chat on the machine shows no other chats at all`, async ($, on) => {
@@ -33,16 +33,17 @@ for (const surface of SURFACES) {
     await setup($, on, { store: sessions([['shop', 'waiting', 3], ['blog', 'idle']]) })
     const ui = await mount($)
     const all = await seen(ui)
-    expect(all).toContain(surface === 'terminal' ? 'Seni bekliyor' : 'Seni bekliyor, shop · shop work · 3 dk bekliyor')
-    expect(all).toContain('shop')
-    expect(all).toContain('shop work')
-    expect(all).toContain('3 dk bekliyor')
-    // The idle one waits folded under its own row, its title out of sight.
+    expect(all).toContain('Seni bekliyor')
+    expect(all).toContain('shop · shop work · 3 dk bekliyor')
+    // The idle one waits folded under its own row, its title out of sight; the count sits beside the press.
     expect(all).not.toContain('blog work')
-    const fold = await ui.find({ key: 'chats' })
-    expect(fold?.props?.label).toBe(surface === 'terminal' ? '▸ Diğer sohbetler · 1' : 'Göster')
+    expect((await ui.find({ key: 'chats' }))?.props?.label).toBe('Diğer sohbetler')
+    expect(all).toContain('▸ 1')
     await ui.press({ key: 'chats' })
-    expect(await seen(ui)).toContain('blog · blog work · boşta')
+    const open = await seen(ui)
+    expect(open).toContain('blog · blog work · boşta')
+    expect(open).toContain('▾ 1')
+    expect((await ui.find({ key: 'chats' }))?.props?.label).toBe('Diğer sohbetler')
   })
 
   test(`${surface}: the card names three waiting chats and counts the rest`, async ($, on) => {
@@ -60,10 +61,10 @@ for (const surface of SURFACES) {
     const all = await seen(ui)
     expect(all).not.toContain('bekliyor')
     expect(all).not.toContain('Seni bekliyor')
-    expect(await ui.find({ key: 'chats' })).toBeDefined()
-    expect(all).toContain(surface === 'terminal' ? '▸ Diğer sohbetler · 2' : 'Göster')
+    expect((await ui.find({ key: 'chats' }))?.props?.label).toBe('Diğer sohbetler')
+    expect(all).toContain('▸ 2')
     // The working one shows while folded; the idle one waits for the press.
-    expect(all).toContain(surface === 'terminal' ? 'shop · shop work · çalışıyor' : 'shop · shop work')
+    expect(all).toContain('shop · shop work · çalışıyor')
     expect(all).not.toContain('blog work')
   })
 
@@ -71,7 +72,9 @@ for (const surface of SURFACES) {
     const agents = [{ id: 'a1', name: 'Coral', title: 'Write the board lines', startedAt: NOW - 3 * MINUTE, costUsd: 0.28 }]
     await setup($, on, { store: { 'sessions/X0': { ...beat('game', 'idle'), agents } } })
     const all = await seen(await mount($))
-    expect(all).toContain('Diğer sohbetlerdeki ajanlar · 1')
+    // The group's label carries no count: the lines under it are the count.
+    expect(all).toContain('Diğer sohbetlerdeki ajanlar')
+    expect(all).not.toContain('Diğer sohbetlerdeki ajanlar ·')
     expect(all).toContain('game · game work')
     expect(all).toContain('Coral · Write the board lines · 3 dk')
     expect(all).toContain('Bu sohbette ajan yok')

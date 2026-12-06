@@ -2,6 +2,7 @@ import type { On, RenderElement } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
+import { CARDS_ON } from './world'
 import { widthOf } from '../hooks/markdown'
 
 const SURFACES = ['terminal', 'desktop'] as const
@@ -66,14 +67,14 @@ const runSkin = ($: Engine, args: string) =>
 
 // The engine's own answers, so a hook can mount without a session. A test answering
 // the environment or the store itself leaves them out.
-function stubEngine(on: On, own: { env?: boolean; store?: boolean } = {}) {
+function stubEngine(on: On, own: { env?: boolean; store?: boolean; hasCards?: boolean } = {}) {
   mock.clock(on, { now: 10_000 })
   on('session.cwd', () => ({ value: '/work' }))
   if (!own.env) {
     on('env.get', ($, e) => ({ value: e.name === 'MODZ_LANG' ? 'tr' : undefined }))
   }
   if (!own.store) {
-    on('store.get', () => ({ value: undefined }))
+    on('store.get', ($, e) => ({ value: own.hasCards === true ? CARDS_ON[e.key] : undefined }))
     on('store.set', () => ({ value: undefined }))
   }
   on('ui.toast', () => ({ value: undefined }))
@@ -83,6 +84,18 @@ function stubEngine(on: On, own: { env?: boolean; store?: boolean } = {}) {
   // The dialog must hold Claude Code's own drawing, which a real engine hands back by reference.
   on('ui.render', ($, e) => (e.component === 'AskUserQuestion' ? { type: 'engine', ref: 0 } : STOCK))
 }
+
+// The table and code cards are off by default: a test of them answers with stored prefs that turn them on
+// (`cardStubs`), then starts a session so they are loaded (`startCards`).
+function cardStubs(on: On): void {
+  stubEngine(on, { hasCards: true })
+  on('config.list', () => ({ value: [] }))
+  on('session.start', () => ({ cwd: '/work' }))
+  on('command.register', () => ({ value: { command: 'skin' } }))
+  on('tool.register', () => ({ value: { tool: 'mcp__skins__design' } }))
+}
+
+const startCards = ($: Engine) => $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
 
 // The skin's own drawing, without what the stand-in beneath it (STOCK) adds under it.
 type Tree = { type?: string; props?: Record<string, unknown>; children?: readonly Tree[] }
@@ -103,7 +116,7 @@ test('a Bash call is a node on the terminal\u2019s rail and an icon row on the d
   const desktop = await $.ui.mount(toolUse(call('Bash', { command: 'pnpm test' }), 'desktop'))
   const icon = (await desktop.find({ type: 'Svg' })) as { props: { source: string } } | undefined
   expect(icon?.props.source).toContain('M5 7l5 5-5 5')
-  expect(await desktop.find({ type: 'Text', text: /Bash {2}pnpm test/ })).toBeDefined()
+  expect(await desktop.find({ type: 'Text', text: /Bash · pnpm test/ })).toBeDefined()
   expect(await desktop.find({ type: 'Text', text: '┃' })).toBeUndefined()
   await desktop.unmount()
 
@@ -153,6 +166,16 @@ test('a folded group is one node, an expanded one keeps its rows', async ($, on)
 
   const expanded = await $.ui.mount(group(true))
   expect(await expanded.find({ type: 'Text', text: 'stock row' })).toBeDefined()
+})
+
+test('on the desktop a folded group gets no counts: its own fold line already says them', async ($, on) => {
+  stubEngine(on)
+
+  const calls = [call('Read', {}), call('Bash', { command: 'ls' })]
+  const ui = await $.ui.mount({ ...SITE, surface: 'desktop', component: 'ToolGroup', requestId: 'g3', props: { calls, isActive: false, isExpanded: false } })
+
+  expect(await ui.find({ type: 'Text', text: 'stock row' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Read 1/ })).toBeUndefined()
 })
 
 test('a folded group names each MCP server it called', async ($, on) => {
@@ -225,11 +248,12 @@ test('on the desktop a typed prompt keeps Claude Code\u2019s own message, with i
 })
 
 test('a reply with a table draws the table, a reply without one keeps its own drawing', async ($, on) => {
-  stubEngine(on)
+  cardStubs(on)
 
   const reply = (text: string) =>
     ({ ...SITE, surface: 'terminal', component: 'AssistantMessage', requestId: 'r1', props: { text, isFirstOfReply: true } }) as const
 
+  await startCards($)
   const withTable = await $.ui.mount(reply('Limits:\n\n| Route | Limit |\n|---|--:|\n| /chat | 60 |\n| /up | 10 |'))
   expect(await withTable.find({ type: 'Markdown' })).toBeDefined()
   expect(await withTable.find({ type: 'Text', text: 'Route' })).toBeDefined()
@@ -241,10 +265,11 @@ test('a reply with a table draws the table, a reply without one keeps its own dr
 })
 
 test('a terminal table sizes Korean, Chinese, Japanese and emoji cells to their full width', async ($, on) => {
-  stubEngine(on)
+  cardStubs(on)
 
   const cells = ['레일, 스피너', '中文字符', 'カタカナ', '🚀 ship']
   const text = `| Slot | Use |\n|---|---|\n${cells.map((cell, i) => `| s${i} | ${cell} |`).join('\n')}`
+  await startCards($)
   const ui = await $.ui.mount({ ...SITE, surface: 'terminal', component: 'AssistantMessage', requestId: 'cjk', props: { text, isFirstOfReply: true } })
 
   type Node = { type?: string; props?: { width?: unknown }; children?: readonly (Node | string)[] }
@@ -361,10 +386,11 @@ test('/skin with no argument opens the settings pane', async ($, on) => {
 })
 
 test('a table wider than its share spans the column instead of running off it', async ($, on) => {
-  stubEngine(on)
+  cardStubs(on)
 
   const wide = `| File | What changed |\n|---|---|\n| server.ts | ${'a long description '.repeat(6)} |`
 
+  await startCards($)
   for (const surface of ['terminal'] as const) {
     const ui = await $.ui.mount({
       ...SITE,
@@ -390,9 +416,10 @@ test('a table wider than its share spans the column instead of running off it', 
 })
 
 test('a terminal table wraps long cells within their column in full, with no …', async ($, on) => {
-  stubEngine(on)
+  cardStubs(on)
 
   const endless = 'word '.repeat(120).trim()
+  await startCards($)
   const ui = await $.ui.mount({ ...SITE, surface: 'terminal', component: 'AssistantMessage', requestId: 'wrap', props: { text: `| # | Note |\n|---|---|\n| 1 | ${endless} |`, isFirstOfReply: true } })
   const texts = (node: unknown): string[] => {
     const el = node as { type?: string; children?: readonly unknown[] } | undefined
@@ -409,11 +436,12 @@ test('a terminal table wraps long cells within their column in full, with no …
 })
 
 test('a terminal table that spans its row grows each column by its padding too, so a narrow one stays whole', async ($, on) => {
-  stubEngine(on)
+  cardStubs(on)
 
   type Node = { type?: string; props?: Record<string, unknown>; children?: readonly (Node | string)[] }
   const all = (node: Node | string | undefined): Node[] => (node === undefined || typeof node === 'string' ? [] : [node, ...(node.children ?? []).flatMap(all)])
   const step = 'Install the plugin from the marketplace, then restart Claude Code so the hooks module loads and the skin draws'
+  await startCards($)
   const ui = await $.ui.mount({ ...SITE, surface: 'terminal', component: 'AssistantMessage', requestId: 'span', props: { text: `| # | Step |\n|---|---|\n| 1 | ${step} |`, isFirstOfReply: true } })
   const row = all((await ui.find({ type: 'Box' })) as Node).find(node => node.props?.flexDirection === 'row')
   const grows = (row?.children ?? []).map(cell => (typeof cell === 'string' ? 0 : Number(cell.props?.flexGrow)))
@@ -425,12 +453,13 @@ test('a terminal table that spans its row grows each column by its padding too, 
 })
 
 test('the desktop draws a table as an animated vector card, with a tooltip on a cut cell', async ($, on) => {
-  stubEngine(on)
+  cardStubs(on)
 
   const text = `| Skin | Accent | Note |
 |---|---|---|
 | dracula | #bd93f9 | ${'a very long note '.repeat(30)} |
 | x<y | +18 −3 | ok |`
+  await startCards($)
   const ui = await $.ui.mount({
     ...SITE,
     surface: 'desktop',
@@ -468,11 +497,12 @@ test('on the desktop an edit is a diff card and a shell command a terminal card'
 })
 
 test('a code fence is a card on the desktop and stays markdown in the terminal', async ($, on) => {
-  stubEngine(on)
+  cardStubs(on)
 
   const reply = (surface: (typeof SURFACES)[number]) =>
     ({ ...SITE, surface, component: 'AssistantMessage', requestId: 'c1', props: { text: 'Run:\n\n```ts\nconst a = 1\n```', isFirstOfReply: true } }) as const
 
+  await startCards($)
   const desktop = await $.ui.mount(reply('desktop'))
   expect(((await desktop.find({ type: 'Svg' })) as { props: { source: string } } | undefined)?.props.source).toContain('const')
   await desktop.unmount()
@@ -608,7 +638,11 @@ test('/skin gallery opens a pane with every element, numbered, on both surfaces'
     const ui = await $.ui.mount({ ...PANE, requestId: 'skins-gallery', surface })
 
     expect(await ui.find({ type: 'Text', text: /^1  Senin mesajın/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /^11  Tur altı satırı/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: surface === 'desktop' ? /^10  Tur altı satırı/ : /^11  Tur altı satırı/ })).toBeDefined()
+    // The desktop keeps its own fold line for a run of calls, so its gallery shows no group row.
+    const group = await ui.find({ type: 'Text', text: /Okuma 2 · Arama 1/ })
+    if (surface === 'desktop') expect(group).toBeUndefined()
+    else expect(group).toBeDefined()
     await ui.unmount()
   }
 })
@@ -627,7 +661,7 @@ test('on a light Claude Code theme the skin draws dark text for a light backgrou
 })
 
 test('code blocks, tables and shell output get a Copy button that copies their text', async ($, on) => {
-  stubEngine(on)
+  cardStubs(on)
   const copied: string[] = []
   on('ui.copy', ($, e) => {
     copied.push(e.text)
@@ -636,6 +670,7 @@ test('code blocks, tables and shell output get a Copy button that copies their t
 
   const text = 'Run:\n\n```ts\nconst a = 1\n```\n\n| A | B |\n|---|---|\n| 1 | 2 |'
 
+  await startCards($)
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...SITE, surface, component: 'AssistantMessage', requestId: `cp-${surface}`, props: { text, isFirstOfReply: true } })
     await ui.press({ key: 'copy-1' })
@@ -656,9 +691,10 @@ test('code blocks, tables and shell output get a Copy button that copies their t
 })
 
 test('on the desktop the Copy button is laid over the card, in the corner the card leaves free', async ($, on) => {
-  stubEngine(on)
+  cardStubs(on)
   on('ui.copy', () => ({ value: { isCopied: true } }))
 
+  await startCards($)
   const ui = await $.ui.mount({
     ...SITE,
     surface: 'desktop',

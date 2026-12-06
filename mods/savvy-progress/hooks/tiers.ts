@@ -54,8 +54,8 @@ const TRADE_COSTUME: Partial<Record<Trade, string>> = { search: 'heavy', scout: 
 export type Dress = { costume: string; accent?: string }
 
 /**
- * What an agent wears: the costume of its job, with its tier's colour on it when it has a tier. Without a job yet
- * (the main loop before its first call, a run kept from before jobs were) it is a plain crab.
+ * What an agent wears: the outfit of its job, with its tier's colour on its badge when it has a tier. Without a job yet
+ * (the main loop before its first call, a run kept from before jobs were) it wears the everyday outfit, never a bare shell.
  */
 export const dressOf = (a: Who & Pick<AgentRun, 'trade'>): Dress => {
   if (a.trade === undefined) return { costume: 'other' }

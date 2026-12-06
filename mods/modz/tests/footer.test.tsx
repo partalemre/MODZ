@@ -55,6 +55,17 @@ test('a press while the hub is listed as shown keeps it, and opens it again with
   expect(w.focused).toEqual([])
 })
 
+test('a press while the hub is already listed closes and reopens it, so the app hears it and shows the panel again', { options: { openOnStart: true } }, async ($: any, on: any) => {
+  const { w, ui } = await desktop($, on)
+  w.opened.splice(0)
+
+  // An open of an open pane tells the app nothing (measured on engine 2.1.335): a folded panel would stay folded.
+  await ui.press({ key: 'modz-panel' })
+
+  expect(w.opened).toEqual(['close:modz', 'modz'])
+  expect(w.up).toEqual(['modz'])
+})
+
 test('with the hub closed one press opens it', async ($: any, on: any) => {
   const { w, ui } = await desktop($, on)
   expect(w.up).toEqual([])

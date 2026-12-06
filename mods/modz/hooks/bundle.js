@@ -14427,7 +14427,11 @@ async function openPane(io, pane) {
   if (isHeld)
     await io.close(HOLD_PANE);
 }
-const showHub = (io) => io.show(HUB_PANE, false);
+async function showHub(io) {
+  if ((await io.panes()).some((up) => up.id === HUB_PANE))
+    await io.close(HUB_PANE);
+  await io.show(HUB_PANE, false);
+}
 
 function metaOf(market, hasUpdate) {
   if (market.mods.length === 0)

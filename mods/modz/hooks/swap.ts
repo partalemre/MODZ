@@ -93,7 +93,11 @@ export async function openPane(io: Swap, pane: string): Promise<void> {
   if (isHeld) await io.close(HOLD_PANE)
 }
 
-// The footer's panel button (footer.tsx): the hub on stage without the keyboard, always. It never closes: the app
-// can fold its side panel by its own control while the engine still lists the hub as shown, so a close there did
-// nothing a person could see and only a second press opened it. Closing is the app's own ✕.
-export const showHub = (io: Swap): Promise<void> => io.show(HUB_PANE, false)
+// The footer's panel button (footer.tsx): the hub on stage without the keyboard, always; closing is the app's own ✕.
+// The app can fold its panel (or show its Activity there) while the engine still lists the hub, and an open of an
+// open pane sends the app nothing (engine 2.1.335), so the press did nothing a person could see. A hub still listed
+// closes and opens again in the same press: the app hears the pane arrive and shows the panel.
+export async function showHub(io: Swap): Promise<void> {
+  if ((await io.panes()).some(up => up.id === HUB_PANE)) await io.close(HUB_PANE)
+  await io.show(HUB_PANE, false)
+}

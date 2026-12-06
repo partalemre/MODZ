@@ -37,7 +37,8 @@ export type JobView = {
   failed: number
 }
 
-export type JobInput = { flow: Flow | null; agents: AgentRun[]; job: Job | null; tasks: TrackedTask[] }
+// `at`: the clock, so a helper silent long is counted as quiet, not as working; left out, every running one works.
+export type JobInput = { flow: Flow | null; agents: AgentRun[]; job: Job | null; tasks: TrackedTask[]; at?: number }
 
 type Credit = { sum: number; isEstimate: boolean }
 
@@ -139,11 +140,11 @@ function tasksView(tasks: TrackedTask[], list: AgentRun[], asked?: string): JobV
   }
 }
 
-function agentsView(list: AgentRun[], asked?: string): JobView {
+function agentsView(list: AgentRun[], asked?: string, at?: number): JobView {
   const s = t()
   const running = list.filter(a => a.status === 'running')
   const ended = list.length - running.length
-  const count = crewCountOf(list)
+  const count = crewCountOf(list, at)
   const isFinished = running.length === 0
   const credit = creditOf(running)
   // A helper the person stopped is no failure: only those that ended on an error are counted as failed.
@@ -152,7 +153,8 @@ function agentsView(list: AgentRun[], asked?: string): JobView {
     source: 'agents',
     title: agentsTitle(list, asked),
     // The same sentence as the Agents page's first line, so the band and the page count the helpers alike.
-    label: isFinished ? done : s.crewSay(count),
+    // This request's helpers, said as such: the Agents page counts the whole chat's.
+    label: isFinished ? done : s.inAsk(s.crewSay(count)),
     ratio: ratioOf({ done: ended, credit, total: list.length, isFinished }),
     isEstimate: credit.isEstimate && !isFinished,
     launched: 1,
@@ -171,7 +173,7 @@ export function deriveJob(input: JobInput): JobView | null {
   if (input.flow) return reportView(input.flow, list, input)
   if (!list.length) return null
   const asked = input.job?.asked
-  return input.tasks.length ? tasksView(input.tasks, list, asked) : agentsView(list, asked)
+  return input.tasks.length ? tasksView(input.tasks, list, asked) : agentsView(list, asked, input.at)
 }
 
 /** "%50", "~%40" while it leans on self-reports, "—" while nothing is measurable. */

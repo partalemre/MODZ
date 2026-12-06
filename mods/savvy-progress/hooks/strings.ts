@@ -69,7 +69,8 @@ export type CrabWords = {
 
 /** The helpers counted by state, the session's own loop left out. */
 /** `failed`: ended on an error; `stopped`: the person stopped it. Two words, never one for both. */
-export type CrewCount = { total: number; running: number; done: number; failed: number; stopped?: number }
+// `running` counts the helpers at work and heard from; `quiet` the ones still running but silent long (agents.ts `isLive`).
+export type CrewCount = { total: number; running: number; done: number; failed: number; stopped?: number; quiet?: number }
 
 export type Strings = {
   pane: string
@@ -250,6 +251,9 @@ export type Strings = {
   outside: OutsideWords
   /** The Agents page's first line: how many helpers there are and what each group is doing, said once. */
   crewSay: (c: CrewCount) => string
+  /** The count said with whose helpers it counts: the chat's all (Agents page) or this request's (the band). */
+  inChat: (said: string) => string
+  inAsk: (said: string) => string
   /** The first line with no helper at all: Claude works alone, or nothing runs. */
   soloSay: (isRunning: boolean) => string
   /** Whose time and cost the totals line adds up: the helpers, or the chat itself when there are none. */

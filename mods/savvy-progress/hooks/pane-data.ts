@@ -1,5 +1,5 @@
 import type { AgentRun, AgentType, Flow, HomeCrab, LimitTrack, OtherChat, OutsideWorker, Panel, PlanStep } from '../types'
-import { isRunning, totals } from './agents'
+import { isLive, isRunning, totals } from './agents'
 import type { Planned } from './flow'
 import { plannedOf } from './flow'
 import { fmtCost, fmtTime, fmtTokens } from './format'
@@ -70,9 +70,12 @@ export function paneDataOf(state: PaneState): PaneData {
 export type Head = { title: string; handed?: string; why?: string; spent: string }
 
 /** The helpers by state: the session's own loop is Claude itself, never counted as one. */
-export const crewCountOf = (crew: AgentRun[]): CrewCount => ({
+// `at` given: a running helper silent long counts as quiet, not as working (agents.ts `isLive`). Every helper falls in
+// exactly one bucket, so the buckets always add up to the total.
+export const crewCountOf = (crew: AgentRun[], at?: number): CrewCount => ({
   total: crew.length,
-  running: crew.filter(isRunning).length,
+  running: crew.filter(a => (at === undefined ? isRunning(a) : isLive(a, at))).length,
+  quiet: at === undefined ? 0 : crew.filter(a => isRunning(a) && !isLive(a, at)).length,
   done: crew.filter(a => a.status === 'done').length,
   failed: crew.filter(a => a.status === 'failed' && a.endReason !== 'aborted').length,
   stopped: crew.filter(a => a.status === 'failed' && a.endReason === 'aborted').length,
@@ -104,7 +107,7 @@ const spentOf = (d: PaneData, crew: AgentRun[]): string => {
 export function headOf(d: PaneData): Head {
   const s = t()
   const crew = crewOf(d.list)
-  const title = crew.length > 0 ? s.crewSay(crewCountOf(crew)) : s.soloSay(d.running.length > 0)
+  const title = crew.length > 0 ? s.inChat(s.crewSay(crewCountOf(crew, d.at))) : s.soloSay(d.running.length > 0)
   return { title, ...handedOf(crew), ...whyOf(d), spent: spentOf(d, crew) }
 }
 

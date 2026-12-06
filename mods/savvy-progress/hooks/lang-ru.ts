@@ -2,7 +2,7 @@ import { BRAND, en } from './lang-en'
 import type { CrewCount, Strings } from './strings'
 
 // Russian: every word its own; English underneath only for the percent's form ("5%").
-const STATES = [['running', 'работает', 'работают'], ['done', 'закончил', 'закончили'], ['failed', 'не справился', 'не справились'], ['stopped', 'остановлен', 'остановлены']] as const
+const STATES = [['running', 'работает', 'работают'], ['quiet', 'молчит', 'молчат'], ['done', 'закончил', 'закончили'], ['failed', 'не справился', 'не справились'], ['stopped', 'остановлен', 'остановлены']] as const
 
 // "1 агент-помощник работает", "Все агенты-помощники (3) закончили", "Из 3 агентов-помощников: работает 1, закончили 2".
 const crewSay = (c: CrewCount): string => {
@@ -141,6 +141,8 @@ export const ru: Strings = {
   denied: reason => `Отклонено: ${reason}`,
   decimal: ',',
   crewSay,
+  inChat: said => `В этом чате: ${said}`,
+  inAsk: said => `В этом запросе: ${said}`,
   soloSay: isRunning => (isRunning ? 'Claude делает это сам, без агентов-помощников' : 'В этом чате нет агентов-помощников'),
   spentBy: isCrew => (isCrew ? 'Эти агенты' : 'Этот чат'),
   shareUsed: pct => `${pct} от 5-часового лимита`,

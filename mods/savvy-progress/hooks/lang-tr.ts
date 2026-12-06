@@ -35,7 +35,7 @@ const ofThem = (n: number): string => {
 // Where a courier hands its work, with the dative a brand name takes as it is said: ChatGPT'ye, Gemini'ye.
 const TO = { chatgpt: "ChatGPT'ye", gemini: "Gemini'ye" } as const
 
-const STATES = [['running', 'çalışıyor'], ['done', 'bitti'], ['failed', 'başarısız'], ['stopped', 'durduruldu']] as const
+const STATES = [['running', 'çalışıyor'], ['quiet', 'sessiz'], ['done', 'bitti'], ['failed', 'başarısız'], ['stopped', 'durduruldu']] as const
 
 // "1 yardımcı ajan çalışıyor", "3 yardımcı ajanın hepsi bitti", "3 yardımcı ajandan 1'i çalışıyor, 2'si bitti".
 const crewSay = (c: CrewCount): string => {
@@ -174,6 +174,8 @@ export const tr: Strings = {
   denied: reason => `Reddedildi: ${reason}`,
   decimal: ',',
   crewSay,
+  inChat: said => `Bu sohbette: ${said}`,
+  inAsk: said => `Bu istekte: ${said}`,
   soloSay: isRunning => (isRunning ? 'Claude bu işi kendisi yapıyor, yardımcı ajan yok' : 'Bu sohbette yardımcı ajan yok'),
   spentBy: isCrew => (isCrew ? 'Bu ajanlar' : 'Bu sohbet'),
   shareUsed: pct => `5 saatlik haktan ${pct}`,

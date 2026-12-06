@@ -24,7 +24,7 @@ const STEPS_SHOWN = 5
 const FILES_SHOWN = 6
 
 // Live work in Claude's accent, a finish quiet, a failure red; no colour per kind of call.
-const NOW_KEY: Record<NowView['state'], ThemeKey> = { call: 'claude', thinking: 'claude', starting: 'claude', done: 'subtle', failed: 'error' }
+const NOW_KEY: Record<NowView['state'], ThemeKey> = { call: 'claude', thinking: 'claude', starting: 'claude', quiet: 'warning', done: 'subtle', failed: 'error' }
 
 const capital = (s: string): string => upper(s.charAt(0)) + s.slice(1)
 

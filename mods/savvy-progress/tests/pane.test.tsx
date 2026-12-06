@@ -40,7 +40,8 @@ for (const surface of SURFACES) {
     expect(seen).toContain('Build the landing page')
     expect(seen).not.toContain('general-purpose')
     expect(await hasText(ui, 'Nori')).toBe(true)
-    expect(await hasText(ui, 'çalışıyor')).toBe(true)
+    // Nothing heard from any of the three for 2 min 36 s: the head counts them as quiet, not as working.
+    expect(await hasText(ui, 'sessiz')).toBe(true)
     // What it does now is said in plain words, not as the tool's name.
     expect(seen).toContain(`${lead('Şimdi')}hero.tsx dosyasını değiştiriyor`)
     expect(seen).not.toContain('Edit')

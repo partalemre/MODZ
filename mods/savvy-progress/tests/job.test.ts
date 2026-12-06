@@ -19,7 +19,7 @@ const view = (agents: AgentRun[], over: Record<string, unknown> = {}) =>
 
 test('three running agents with no report read 0/3 and "—", never 0%', () => {
   const v = view([run('a'), run('b'), run('c')])
-  expect(v?.label).toBe('3 yardımcı ajanın hepsi çalışıyor')
+  expect(v?.label).toBe('Bu istekte: 3 yardımcı ajanın hepsi çalışıyor')
   expect(v?.ratio).toBeNull()
   expect(percentText(v!)).toBe('—')
   expect(v?.launched).toBe(1)
@@ -28,7 +28,7 @@ test('three running agents with no report read 0/3 and "—", never 0%', () => {
 
 test('finished agents count exactly', () => {
   const v = view([run('a', { status: 'done' }), run('b'), run('c')])
-  expect(v?.label).toBe("3 yardımcı ajandan 2'si çalışıyor, 1'i bitti")
+  expect(v?.label).toBe("Bu istekte: 3 yardımcı ajandan 2'si çalışıyor, 1'i bitti")
   expect(percentText(v!)).toBe('%33')
 })
 

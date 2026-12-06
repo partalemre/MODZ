@@ -20,6 +20,7 @@ import type { Tally } from './strip-svg'
 import { skyOf } from './sun'
 import type { Place } from './sun'
 import type { Weather } from './weather'
+import { isLive } from './agents'
 
 // The session strip above the prompt (desktop): a living scene, the plan's step in words, and a row of facts. The
 // scene shows the plan as a path and the crab at work; the words say where the plan is and the session's numbers,
@@ -152,7 +153,7 @@ const widest = () => ({ cost: fmtCost(8888.8), tokens: fmtTokens(888_800_000), t
 
 // `isCrewSaid`: the band above already counts the helpers, so the time chip does not say it a second time.
 function slotsOf(facts: Facts, presses: Presses, isCrewSaid: boolean): Slot[] {
-  const helpers = isCrewSaid ? 0 : facts.crew.filter(a => a.isMain !== true).length
+  const helpers = isCrewSaid ? 0 : facts.crew.filter(a => a.isMain !== true && isLive(a, facts.now)).length
   const { tally: counted } = facts
   const usage = presses.open(USAGE_PANE)
   const windows = [SEVEN_DAY, FIVE_HOUR].flatMap(kind => facts.limits.find(run => run.kind === kind) ?? [])

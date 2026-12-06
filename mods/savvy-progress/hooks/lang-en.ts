@@ -5,7 +5,7 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n === 1
 // The outside workers by the names people know them by.
 export const BRAND = { chatgpt: 'ChatGPT', gemini: 'Gemini' } as const
 
-const STATES = [['running', 'working'], ['done', 'done'], ['failed', 'failed'], ['stopped', 'stopped']] as const
+const STATES = [['running', 'working'], ['quiet', 'quiet'], ['done', 'done'], ['failed', 'failed'], ['stopped', 'stopped']] as const
 
 // "1 helper agent working", "All 3 helper agents done", "Of 3 helper agents, 1 working, 2 done".
 const crewSay = (c: CrewCount): string => {
@@ -144,6 +144,8 @@ export const en: Strings = {
   denied: reason => `Refused: ${reason}`,
   decimal: '.',
   crewSay,
+  inChat: said => `This chat: ${said}`,
+  inAsk: said => `This request: ${said}`,
   soloSay: isRunning => (isRunning ? 'Claude is doing this itself, with no helper agents' : 'No helper agents in this chat'),
   spentBy: isCrew => (isCrew ? 'These agents' : 'This chat'),
   shareUsed: pct => `${pct} of the 5-hour allowance`,

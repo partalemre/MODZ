@@ -134,6 +134,11 @@ function groupPick(calls: readonly Call[]): Chooser {
 const widthOf = (site: Site): number =>
   Math.max(CARD_MIN_PX, Math.min(CARD_MAX_PX, (site.viewport?.columns ?? CARD_MAX_PX) * PX_PER_COLUMN))
 
+// The state word alone takes its state's theme key (rule A); a draft or an unread PR stays quiet.
+const STATE_KEY: Record<PrView['state'], string> = { open: 'success', merged: 'merged', closed: 'error' }
+const stateInk = (view: PrView | null): { color: string } | { dimColor: true } =>
+  view === null || (view.state === 'open' && view.isDraft) ? { dimColor: true } : { color: STATE_KEY[view.state] }
+
 function terminalCard(Text: any, Box: any, entry: PrEntry, now: number): RenderElement {
   const state = stateOf(entry.view)
   const view = entry.view
@@ -142,7 +147,9 @@ function terminalCard(Text: any, Box: any, entry: PrEntry, now: number): RenderE
 
   return (
     <Box key={`t-${entry.url}`} flexDirection="column">
-      <Text bold>{state.text} {entry.repo} #{entry.number}{view === null ? '' : ` · ${view.title}`}</Text>
+      <Text bold>
+        <Text {...stateInk(view)}>{state.text}</Text> {entry.repo} #{entry.number}{view === null ? '' : ` · ${view.title}`}
+      </Text>
       {view === null || metaOf(view, now) === '' ? null : <Text dimColor>{metaOf(view, now)}</Text>}
       {view === null || view.state !== 'open' ? null : <Text dimColor>{factsOf(view).map(fact => `${fact.label}: ${fact.value}`).join(' · ')}</Text>}
       {view === null || view.checks.failing.length === 0 ? null : <Text color="error">{words().failingLabel}: {view.checks.failing.join(' · ')}</Text>}
@@ -162,12 +169,22 @@ async function entriesOf($: EngineInterface, pick: Chooser, isDesktop: boolean):
 }
 
 function desktopCard(ui: any, $: EngineInterface, card: { entry: PrEntry & { view: PrView }; now: number; width: number }): RenderElement {
-  const { Box, Button, Svg } = ui
+  const { Box, Button, Svg, Text } = ui
   const { entry } = card
+
+  const failing = entry.view.checks.failing
 
   return (
     <Box key={`c-${entry.url}`} flexDirection="column" gap={1}>
-      <Svg key={`p-${entry.url}`} {...cardSvg(entry, { now: card.now, width: card.width })} />
+      <Box key={`h-${entry.url}`} flexDirection="column">
+        <Svg key={`p-${entry.url}`} {...cardSvg(entry, { now: card.now, width: card.width })} />
+        {/* Hovering the card names the failing checks, in the flow: a chat row clips a floating card. */}
+        {failing.length === 0 ? null : (
+          <Box display="none" hover={{ display: 'flex' }} paddingTop={1}>
+            <Text wrap="wrap"><Text color="error">{words().failingLabel}:</Text> {failing.join(' · ')}</Text>
+          </Box>
+        )}
+      </Box>
       <Box flexDirection="row">
         <Button key={`r-${entry.url}`} label={words().refresh} plain dimColor onPress={() => refresh($, entry.url)} />
       </Box>

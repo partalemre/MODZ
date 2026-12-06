@@ -9,6 +9,7 @@ import type { Fake } from './stubs'
 
 const TURKISH_ONLY = /[çğıöşüİ]/i
 const SURFACES = ['terminal', 'desktop'] as const
+const UNDO_ONE = 'cp-undo-refs/checkpoints/s/1'
 const ONE = { refs: 'refs/checkpoints/s/1\tc1\t100\tfix login', diff: 'M\0a.ts\0A\0new.ts\0', numstat: '12\t3\ta.ts\0' + '0\t20\tnew.ts\0' }
 const english = (over: Partial<Fake> = {}): Fake => newFake({ env: { HOME: '/Users/x' }, ...over })
 
@@ -40,11 +41,11 @@ for (const surface of SURFACES) {
     expect(list).toContain('Undo')
     expect(TURKISH_ONLY.test(list)).toBe(false)
 
-    await pane.press({ key: 'cp-undo-0' })
+    await pane.press({ key: UNDO_ONE })
     const card = await shown(pane)
     expect(card).toContain('Go back to before "fix login"?')
     expect(card).toContain('2 files will change')
-    expect(((await pane.find({ key: 'cp-confirm' })) as any)?.props.label).toBe('Restore 2 files')
+    expect(((await pane.find({ key: 'cp-confirm' })) as any)?.props.label).toBe('Restore files')
     expect(((await pane.find({ key: 'cp-cancel' })) as any)?.props).toMatchObject({ label: 'Cancel', autoFocus: true })
     expect(TURKISH_ONLY.test(card)).toBe(false)
   })
@@ -52,7 +53,7 @@ for (const surface of SURFACES) {
   test(`${surface}: confirming says what went back and keeps an English safety label`, async ($: any, on: any) => {
     const fake = english(ONE)
     const pane = await openPane($, on, { fake, surface })
-    await pane.press({ key: 'cp-undo-0' })
+    await pane.press({ key: UNDO_ONE })
     await pane.press({ key: 'cp-confirm' })
 
     expect(fake.calls.some(call => call.argv.join(' ').includes('-m before undo: fix login'))).toBe(true)
@@ -80,5 +81,5 @@ test('/checkpoint off says so in English', async ($: any, on: any) => {
 test('the hub line counts checkpoints and carries no age that would go stale', () => {
   setLang('en')
   const entries = Array.from({ length: 13 }, (_, i) => ({ ref: `r${i}`, commit: `c${i}`, at: 0, label: 'x' }))
-  expect(hubOf(entries).detail).toBe('13 saved')
+  expect(hubOf(entries).detail).toBe('13 restore points')
 })

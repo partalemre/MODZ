@@ -2,18 +2,24 @@ import type { On } from 'claude-code'
 import { mock } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
+import { TABLES_OFF_KEY } from '../hooks/migrate'
+
 // The engine skins runs against on the desktop: a dark theme, nothing stored, 42% context used.
 
 type Opened = { id: string; title?: string; focus?: boolean }
 
 const themeRow = (value: string) => [{ key: 'theme', label: 'Theme', kind: 'enum', value, provider: { kind: 'engine' }, isLocked: false }]
 
-export function stubEngine(on: On, theme = 'dark') {
+// Table and code cards are off by default (they cannot be copied); a test of the cards stores them on, as /skin
+// tables on does, and starts a session so the prefs are loaded.
+export const CARDS_ON: Record<string, unknown> = { prefs: { tables: true }, [TABLES_OFF_KEY]: true }
+
+export function stubEngine(on: On, theme = 'dark', hasCards = false) {
   const clock = mock.clock(on, { now: 10_000 })
   const world = { opens: [] as Opened[], closes: [] as string[], cards: [] as unknown[], clock }
   on('session.cwd', () => ({ value: '/work' }))
   on('env.get', ($, e) => ({ value: e.name === 'MODZ_LANG' ? 'tr' : undefined }))
-  on('store.get', () => ({ value: undefined }))
+  on('store.get', ($, e) => ({ value: hasCards ? CARDS_ON[e.key] : undefined }))
   on('store.set', () => ({ value: undefined }))
   on('config.list', () => ({ value: themeRow(theme) as never }))
   on('ui.toast', () => ({ value: undefined }))

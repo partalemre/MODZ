@@ -16,7 +16,7 @@ test('the card names its own row and counts the effort of the last five turns', 
   const efforts = ['low', 'high', 'low', 'high', 'high', 'medium']
   for (const [i, effort] of efforts.entries()) await turn($, { text: `Prompt ${i}`, turnId: `t${i}`, effort })
   const card = await stateOf($, 'hub')
-  expect(card.detail).toBe('medium · last 5: 3 high, 1 medium, 1 low')
+  expect(card.detail).toBe('medium thinking · 1 of the last 5')
   expect(card.detail.length).toBeLessThanOrEqual(HUB_DETAIL_MAX)
 
   await step($, { turnId: 't5', effort: 'medium', index: 1 })
@@ -27,7 +27,7 @@ test('Turkish: the card and its detail in Turkish', { plugins: [spy] }, async ($
   stub(on, worldOf({ env: { MODZ_LANG: 'tr' } }))
   await begin($)
   await turn($, { text: 'Yardımcıyı yeniden adlandır', turnId: 't1', effort: 'high' })
-  expect(await stateOf($, 'hub')).toMatchObject({ title: 'Düşünme düzeyi', hint: 'Claude her turda ne kadar düşündü, hangi model', detail: 'high · son 1: 1 high' })
+  expect(await stateOf($, 'hub')).toMatchObject({ title: 'Düşünme düzeyi', hint: 'Claude her turda ne kadar düşündü, hangi model', detail: 'derin düşünme' })
 })
 
 test('off says so on the hub', { options: { mode: 'off' }, plugins: [spy] }, async ($: any, on: any) => {
@@ -36,13 +36,15 @@ test('off says so on the hub', { options: { mode: 'off' }, plugins: [spy] }, asy
   expect((await stateOf($, 'hub')).detail).toBe('off')
 })
 
-test('a detail that would pass 40 chars folds its smallest groups into "+N"', () => {
+test('the detail names the newest level and how often the last turns went at it, in 40 chars at most', () => {
   setLang('en')
-  const turns = [row('a', 'xhigh'), row('b', 'medium'), row('c', 'high'), row('d', 'low'), row('e', 'max')]
-  const { detail } = hubOf(turns, 'show')
-  expect(detail.length).toBeLessThanOrEqual(HUB_DETAIL_MAX)
-  expect(detail.startsWith('xhigh · last 5: 1 xhigh')).toBe(true)
-  expect(detail).toMatch(/\+\d$/)
+  const turns = [row('a', 'high'), row('b', 'medium'), row('c', 'high'), row('d', 'low'), row('e', 'high')]
+  expect(hubOf(turns, 'show').detail).toBe('deep thinking · 3 of the last 5')
+  setLang('tr')
+  expect(hubOf(turns, 'show').detail).toBe('derin düşünme · son 5 turda 3 kez')
+  const long = hubOf([row('a', 'xhigh'), row('b', 'max')], 'show').detail
+  expect(long.length).toBeLessThanOrEqual(HUB_DETAIL_MAX)
+  setLang('en')
   expect(hubOf([], 'auto')).toEqual({ detail: '', tone: 'idle' })
 })
 

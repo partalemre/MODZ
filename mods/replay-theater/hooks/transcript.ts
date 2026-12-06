@@ -32,13 +32,18 @@ export const newReader = (agent: string): LineReader => ({ agent, wanted: new Se
 const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value)
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : '')
 
+// The engine's own wrappers; a message the person typed may start with `<` too ("<div> is misaligned").
+const ENGINE_TEXT = /^<(command-|local-command|system-reminder|bash-|task-notification|user-prompt-submit-hook)/
+// A whole message that is one tagged element, as the engine writes its notes.
+const WRAPPED = /^<([a-z][\w-]*)\b[^>]*>[\s\S]*<\/\1>$/
+
 // The person's words, or '' for what the engine wrote in their place (reminders, command output, interrupts);
 // a slash command reads as itself.
 export function promptText(raw: string): string {
   const text = raw.trim()
   const command = text.match(COMMAND)
   if (command !== null) return [command[1], text.match(COMMAND_ARGS)?.[1] ?? ''].join(' ').trim()
-  if (text.startsWith('<') || text.startsWith(INTERRUPTED)) return ''
+  if (ENGINE_TEXT.test(text) || WRAPPED.test(text) || text.startsWith(INTERRUPTED)) return ''
 
   return text
 }

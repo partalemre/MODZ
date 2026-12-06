@@ -11,11 +11,11 @@ Shows the effort and model each turn was actually sent with. Optionally, sends a
 
 Or in one step: `/plugin install effort-router --marketplace partalemre/MODZ`.
 
-The MODZ panel (`modz`) gives it a row, "Effort", in the meter section: the latest turn's effort and a count over the last five turns, such as `high · last 5: 3 high, 2 low`.
+The MODZ panel (`modz`) gives it a row, "Effort", in the meter section: the latest turn's thinking level and how many of the last five turns went at it, such as `deep thinking · 3 of the last 5`. Levels are said in the words every MODZ mod uses: light, medium, deep, very deep and deepest thinking (`low` … `max`).
 
 ## What you see
 
-The Effort pane opens only when you ask for it: from its MODZ row or with `/effort-router`. It lists the last 8 turns, newest first. Each row shows how long ago the turn started, the first line of your prompt (cut to 40 characters, with keys and `NAME=value` pairs masked), the class the router gave it (in route mode), the effort the request went out with, and the model. When the router lowered the effort, the row says what it was lowered from ("low from high"). The head shows the latest turn and what the current mode does. Under it is the mode picker.
+The Effort pane opens only when you ask for it: from its MODZ row or with `/effort-router`. It lists the last 8 turns, newest first. Each row shows how long ago the turn started, the first line of your prompt (cut to 40 characters, with keys and `NAME=value` pairs masked), how the router judged it (in route mode: simple, usual or hard, under the heading "Looked"), the thinking level the request went out with, and the model. When the router lowered it, the row says your own level under it ("yours: deep thinking"). The head shows the latest turn and what the current mode does. Under it is the mode picker.
 
 Only the main conversation's turns are listed. Subagent requests are never changed or counted.
 
@@ -29,7 +29,7 @@ On the desktop app the head is drawn as a picture; in the terminal it is text. A
 | `auto` | Also classifies each prompt as `light`, `normal` or `deep`. A `light` turn goes at `low` effort. `normal` and `deep` keep your own setting. The effort is never raised above what you set: `deep` is only shown, and a session already at `low`, on a numeric thinking budget, or on a model without effort is left alone. | At most 1 haiku call per prompt, on your own account (effort low, a 32-token reply, the prompt cut to 2,000 characters) |
 | `off` | Does nothing. | None |
 
-In `auto`, these prompts are not classified and keep the previous turn's routing: slash commands, short follow-ups ("yes", "go on", "continue", "ok", "evet", "devam et", "tamam" and the rest of the list in `hooks/route.ts`), prompts that are not yours (task notifications, peers, plugins), and prompts delivered into a turn that is already running. If the classification fails or times out (8 seconds), the effort stays as you set it. A prompt waits for its one classification before it starts, usually about a second.
+In `auto`, these prompts are not classified and go at your own setting: slash commands, short follow-ups ("yes", "go on", "continue", "ok", "evet", "devam et", "tamam" and the rest of the list in `hooks/route.ts`), prompts that are not yours (task notifications, peers, plugins), prompts delivered into a turn that is already running, and a short prompt (12 words or fewer) while normal or deep work is under way. If the classification fails or times out (8 seconds), the effort stays as you set it. A prompt waits for its one classification before it starts, usually about a second.
 
 Pick a mode in the pane. Your pick is kept across sessions and overrides the plugin option `mode` (`show`, `auto` or `off`), which only sets the starting default.
 

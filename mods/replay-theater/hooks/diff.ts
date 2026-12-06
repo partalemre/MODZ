@@ -31,10 +31,18 @@ function lcsTable(a: string[], b: string[]): number[][] {
   return dp
 }
 
-// Small inputs get an LCS diff, so unchanged lines show as context; large ones are all removed, then all added.
-export function diffLines(oldText: unknown, newText: unknown, around = 1): DiffLine[] {
-  const a = splitLines(oldText)
-  const b = splitLines(newText)
+// The lines two texts share at their start and at their end, not overlapping.
+function sharedEnds(a: string[], b: string[]): { head: number; tail: number } {
+  let head = 0
+  while (head < a.length && head < b.length && a[head] === b[head]) head++
+  let tail = 0
+  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++
+
+  return { head, tail }
+}
+
+// The changed middle: an LCS diff when small, so unchanged lines show as context; else all removed, then all added.
+function middleDiff(a: string[], b: string[]): DiffLine[] {
   if (a.length > MAX_LCS_LINES || b.length > MAX_LCS_LINES) {
     return [...a.map(t => ({ op: '-' as const, t })), ...b.map(t => ({ op: '+' as const, t }))]
   }
@@ -52,6 +60,21 @@ export function diffLines(oldText: unknown, newText: unknown, around = 1): DiffL
   }
   while (i < a.length) out.push({ op: '-', t: a[i++] as string })
   while (j < b.length) out.push({ op: '+', t: b[j++] as string })
+
+  return out
+}
+
+// The shared start and end are cut off first, so changing one line of a long file counts one line, not the file.
+export function diffLines(oldText: unknown, newText: unknown, around = 1): DiffLine[] {
+  const a = splitLines(oldText)
+  const b = splitLines(newText)
+  const { head, tail } = sharedEnds(a, b)
+  const same = (t: string): DiffLine => ({ op: ' ', t })
+  const out = [
+    ...a.slice(0, head).map(same),
+    ...middleDiff(a.slice(head, a.length - tail), b.slice(head, b.length - tail)),
+    ...a.slice(a.length - tail).map(same),
+  ]
 
   return withSpans(trimContext(out, around))
 }

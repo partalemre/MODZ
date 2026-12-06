@@ -1,7 +1,8 @@
 import { expect } from 'claude-code/testing'
 import { test } from './fixtures'
 
-import { plainCall, plainShell } from '../hooks/kit/plain'
+import { SENTENCES, doneOf, plainCall, plainShell } from '../hooks/kit/plain'
+import { fill } from '../hooks/kit/plain-words'
 
 // The plain-language layer (kit/plain.ts): a tool call said so that someone who has never coded follows it,
 // by rules alone. These are the calls of a real session's transcript.
@@ -33,7 +34,7 @@ test('the first two steps are named, the rest counted; a step that tells nothing
 
 test('a command that can lose work says so plainly', () => {
   expect(bash('rm -rf node_modules dist')).toBe('Bir klasörü içindekilerle birlikte siliyor: dist')
-  expect(bash('git reset --hard HEAD~1')).toBe('Henüz kaydedilmemiş değişiklikleri siliyor')
+  expect(bash('git reset --hard HEAD~1')).toBe('Henüz kaydedilmemiş değişiklikleri ve son kaydedilmiş sürüm(ler)i siliyor')
   expect(bash('git push --force-with-lease')).toBe('Ortak kopyanın üzerine kendi kayıtlarını yazıyor')
   expect(bash("sed -i '' 's/a/b/' file.ts")).toBe('Bir dosyayı kurala göre değiştiriyor: file.ts')
   expect(bash('git checkout -- src/a.ts')).toBe('Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)')
@@ -63,6 +64,35 @@ test('every other tool reads as a sentence: files, searches, agents, connected s
   expect(plainCall('mcp__1a59c906-04da-521d-bda7-7f71b9f9e01c__batch', {}, 'en')).toBe('Using the “batch” tool')
 })
 
+test('a connected service says what it does from its input: the page it opens, the words it looks for', () => {
+  const browse = { code: "await page.goto('https://www.linkedin.com/jobs/view/1')\nreturn await snapshot()" }
+  expect(plainCall('mcp__browse__execute', browse, 'tr')).toBe('Tarayıcıda linkedin.com sayfasını açıyor')
+  expect(plainCall('mcp__browse__execute', browse, 'en')).toBe('Opening linkedin.com in the browser')
+  expect(plainCall('mcp__browse__execute', { code: 'return await snapshot()' }, 'tr')).toBe('Tarayıcıyı kullanıyor')
+  expect(plainCall('mcp__Claude_Browser__navigate', { url: 'https://github.com/a/b' }, 'tr')).toBe('Tarayıcıda github.com sayfasını açıyor')
+  expect(plainCall('mcp__Claude_Browser__left_click', { url: 'https://github.com/a/b' }, 'tr')).toBe('Sayfada bir yere tıklıyor')
+  expect(plainCall('mcp__exa__web_search_exa', { query: 'claude code mods' }, 'tr')).toBe('Bağlı “exa” servisiyle “claude code mods” arıyor')
+  // A database's query is a command to it, not words looked for.
+  expect(plainCall('mcp__supabase__execute_sql', { query: 'select * from users' }, 'tr')).toBe('Bağlı “supabase” servisini kullanıyor')
+})
+
+test('every sentence has a done form, and only its verb changes', () => {
+  for (const entry of SENTENCES) {
+    for (const [lang, said] of [['en', entry[0]], ['tr', entry[1]]] as const) {
+      const now = fill(said.replace('{s}', 's'), 'x')
+      expect(doneOf(now, lang)).not.toBe(now)
+    }
+  }
+  expect(doneOf('Bir dosyayı okuyor: a.ts, sonra testleri çalıştırıyor', 'tr')).toBe('Bir dosyayı okudu: a.ts, sonra testleri çalıştırdı')
+  expect(doneOf('Değişiklikleri yeni bir sürüm olarak kaydediyor (commit)', 'tr')).toBe('Değişiklikleri yeni bir sürüm olarak kaydetti (commit)')
+  expect(doneOf('Moving or renaming files', 'en')).toBe('Moved or renamed files')
+  expect(doneOf('Checking on a command running in the background', 'en')).toBe('Checked on a command running in the background')
+  // What it names stays as written: a searched word, a file after a colon.
+  expect(doneOf('Dosyaların içinde “okuyor” arıyor', 'tr')).toBe('Dosyaların içinde “okuyor” aradı')
+  expect(doneOf('Running a script: loading.sh', 'en')).toBe('Ran a script: loading.sh')
+  expect(doneOf('Run the tests', 'en')).toBe('Run the tests')
+})
+
 test('input it cannot read still gives a sentence, never a throw or a broken one', () => {
   expect(plainCall('Read', {}, 'tr')).toBe('“Read” aracını kullanıyor')
   expect(plainCall('Frobnicate', null, 'en')).toBe('Using the “Frobnicate” tool')
@@ -75,4 +105,9 @@ test('input it cannot read still gives a sentence, never a throw or a broken one
 
 test('a subagent handing its report back is said in words', () => {
   expect(plainCall('SubagentHandback', { message: 'done' }, 'tr')).toBe('Bitirdiği işin raporunu kendisini başlatan sohbete teslim ediyor')
+})
+
+test('grouping marks and shell keywords are never named as the command', () => {
+  for (const line of ['(cd /x && make)', '{ ls; }', 'if true; then npm test; fi', '! grep -q x f'])
+    expect(plainShell(line, 'tr')).not.toMatch(/"[({!]"|"(if|then)"/)
 })

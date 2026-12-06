@@ -22,9 +22,16 @@ function lcsTable(a, b) {
   }
   return dp;
 }
-function diffLines(oldText, newText, around = 1) {
-  const a = splitLines(oldText);
-  const b = splitLines(newText);
+function sharedEnds(a, b) {
+  let head = 0;
+  while (head < a.length && head < b.length && a[head] === b[head])
+    head++;
+  let tail = 0;
+  while (tail < a.length - head && tail < b.length - head && a[a.length - 1 - tail] === b[b.length - 1 - tail])
+    tail++;
+  return { head, tail };
+}
+function middleDiff(a, b) {
   if (a.length > MAX_LCS_LINES || b.length > MAX_LCS_LINES) {
     return [...a.map((t) => ({ op: "-", t })), ...b.map((t) => ({ op: "+", t }))];
   }
@@ -46,6 +53,18 @@ function diffLines(oldText, newText, around = 1) {
     out.push({ op: "-", t: a[i++] });
   while (j < b.length)
     out.push({ op: "+", t: b[j++] });
+  return out;
+}
+function diffLines(oldText, newText, around = 1) {
+  const a = splitLines(oldText);
+  const b = splitLines(newText);
+  const { head, tail } = sharedEnds(a, b);
+  const same = (t) => ({ op: " ", t });
+  const out = [
+    ...a.slice(0, head).map(same),
+    ...middleDiff(a.slice(head, a.length - tail), b.slice(head, b.length - tail)),
+    ...a.slice(a.length - tail).map(same)
+  ];
   return withSpans(trimContext(out, around));
 }
 const isChange = (line) => line !== undefined && line.op !== " ";
@@ -130,7 +149,7 @@ const pick = (table) => table[current];
 const upper = (text) => text.toLocaleUpperCase(current);
 
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const EN = {
+const EN$1 = {
   title: "Replay",
   command: 'Replay: step through the file edits of the last turn; "turns" or "sessions" to go back further',
   commandCount: (n) => `Replay: ${count(n, "edit", "edits")}`,
@@ -144,7 +163,7 @@ const EN = {
   finish: "Finish",
   close: "Close",
   unknownFile: "(unknown file)",
-  replaceAll: "replace all",
+  replaceAll: "replaced everywhere",
   editOf: (k, total) => `edit ${k}/${total}`,
   newFile: "new file",
   rewrite: "rewrite",
@@ -154,6 +173,7 @@ const EN = {
   nowOn: (k, name) => `now on edit ${k}: ${name}`,
   diffAlt: "Change: removed and added lines",
   editsAndFiles: (edits, files) => `${count(edits, "edit", "edits")} · ${count(files, "file", "files")}`,
+  hubLastTurn: (facts) => `last turn with edits: ${facts}`,
   byCommands: (n) => `${count(n, "command", "commands")} in this turn may have changed files; those changes cannot be replayed.`,
   explaining: "explaining",
   planStep: (index, total) => `Plan step ${index}/${total}`,
@@ -202,7 +222,7 @@ const EN = {
   explainAsk: "Say what each file change does in one English sentence of at most 10 words.",
   explainForm: 'Write only "<number>: <explanation>" lines and nothing else.'
 };
-const TR = {
+const TR$1 = {
   title: "Tekrar",
   command: 'Tekrar: son turdaki dosya düzenlemelerini adım adım izle; daha gerisi için "turns" ya da "sessions"',
   commandCount: (n) => `Tekrar: ${n} düzenleme`,
@@ -216,7 +236,7 @@ const TR = {
   finish: "Bitir",
   close: "Kapat",
   unknownFile: "(bilinmeyen dosya)",
-  replaceAll: "tümünü değiştir",
+  replaceAll: "her yerde değiştirildi",
   editOf: (k, total) => `düzenleme ${k}/${total}`,
   newFile: "yeni dosya",
   rewrite: "yeniden yazım",
@@ -226,7 +246,8 @@ const TR = {
   nowOn: (k, name) => `şu an ${k}. düzenleme: ${name}`,
   diffAlt: "Değişiklik: silinen ve eklenen satırlar",
   editsAndFiles: (edits, files) => `${edits} düzenleme · ${files} dosya`,
-  byCommands: (n) => `Bu turda ${n} komut dosyaları değiştirmiş olabilir; bu değişiklikler tekrar oynatılamaz.`,
+  hubLastTurn: (facts) => `düzenleme yapan son tur: ${facts}`,
+  byCommands: (n) => `Bu turda çalışan ${n} komut dosyalarda değişiklik yapmış olabilir; bu değişiklikler tekrar oynatılamaz.`,
   explaining: "açıklanıyor",
   planStep: (index, total) => `Plan adımı ${index}/${total}`,
   projectRoot: "proje ana klasörü",
@@ -274,7 +295,7 @@ const TR = {
   explainAsk: "Her dosya değişikliğinin ne işe yaradığını Türkçe, en fazla 10 kelimelik tek bir cümleyle yaz.",
   explainForm: 'Yalnızca "<numara>: <açıklama>" satırları yaz, başka hiçbir şey yazma.'
 };
-const words = () => pick({ en: EN, tr: TR });
+const words = () => pick({ en: EN$1, tr: TR$1 });
 
 const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
 function relPath(cwd, path) {
@@ -546,12 +567,14 @@ const INTERRUPTED = "[Request interrupted";
 const newReader = (agent) => ({ agent, wanted: new Set, lastAt: "", skipped: 0 });
 const isFields = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 const textOf$1 = (value) => typeof value === "string" ? value : "";
+const ENGINE_TEXT = /^<(command-|local-command|system-reminder|bash-|task-notification|user-prompt-submit-hook)/;
+const WRAPPED = /^<([a-z][\w-]*)\b[^>]*>[\s\S]*<\/\1>$/;
 function promptText(raw) {
   const text = raw.trim();
   const command = text.match(COMMAND);
   if (command !== null)
     return [command[1], text.match(COMMAND_ARGS)?.[1] ?? ""].join(" ").trim();
-  if (text.startsWith("<") || text.startsWith(INTERRUPTED))
+  if (ENGINE_TEXT.test(text) || WRAPPED.test(text) || text.startsWith(INTERRUPTED))
     return "";
   return text;
 }
@@ -690,8 +713,9 @@ function foldSession(events, owners) {
 }
 const filesOf = (turn) => new Set(turn.edits.map((edit) => stringOr(edit.input.file_path) ?? stringOr(edit.input.notebook_path) ?? "")).size;
 const editCount = (session) => session.turns.reduce((sum, turn) => sum + turn.edits.length, 0);
+const turnIdOf = (turn) => turn.edits[0]?.id ?? "";
 function turnRows(session) {
-  return session.turns.map((turn) => ({ n: turn.n, ask: turn.ask, at: turn.at, edits: turn.edits.length, files: filesOf(turn) })).reverse();
+  return session.turns.map((turn) => ({ n: turn.n, id: turnIdOf(turn), ask: turn.ask, at: turn.at, edits: turn.edits.length, files: filesOf(turn) })).reverse();
 }
 function spanNote(step) {
   if (step.tool !== "Edit" && step.tool !== "MultiEdit" || step.hasContext === true)
@@ -949,11 +973,11 @@ async function loadTurns(io, id) {
 }
 async function loadPast(io, ref) {
   const session = await readSession(io, ref.session);
-  const turn = session?.turns.find((one) => one.n === ref.turn);
+  const turn = session?.turns.find((one) => turnIdOf(one) === ref.turn);
   if (session === null || turn === undefined)
     return false;
   const steps = await stepsOfTurn(turn, io.where().cwd);
-  const origin = { session: ref.session, turn: ref.turn, title: session.title };
+  const origin = { session: ref.session, turn: turn.n, title: session.title };
   await io.past.set(() => ({ id: `${ref.session}:${ref.turn}`, steps, explain: "done", quote: "", ask: turn.ask, at: turn.at, origin }));
   await io.index.set(() => 0);
   return true;
@@ -1031,15 +1055,15 @@ function handlersOf(io, browse) {
   const turns = () => void turnsOfShown(io);
   const close = () => void closeReplay(io);
   return {
-    onPrev: () => void step(io, -1),
-    onNext: () => void step(io, 1),
+    onPrev: () => step(io, -1),
+    onNext: () => step(io, 1),
     onFinish: browse.source === "past" ? turns : close,
     onTurns: turns,
-    onSessions: () => void openList(io, { mode: "sessions" }),
-    onThisSession: () => void openList(io, { mode: "turns", session: io.where().current }),
-    onSession: (id) => void openList(io, { mode: "turns", session: id }),
-    onTurn: (n) => void watchTurn(io, n),
-    onMore: () => void io.browse.set((current) => ({ ...current, shown: current.shown + LIST_PAGE })),
+    onSessions: () => openList(io, { mode: "sessions" }),
+    onThisSession: () => openList(io, { mode: "turns", session: io.where().current }),
+    onSession: (id) => openList(io, { mode: "turns", session: id }),
+    onTurn: (id) => watchTurn(io, id),
+    onMore: () => io.browse.set((current) => ({ ...current, shown: current.shown + LIST_PAGE })),
     onClose: close
   };
 }
@@ -1097,19 +1121,22 @@ function hookEdits(on, where) {
   }).catch(($, e, next) => next(e));
 }
 
-const HOME_LABEL = "← modz";
-function HomeButton(ui, onPress) {
-  const { Box, Button } = ui;
+const HOME_LABEL = "‹ modz";
+function HomeButton(ui, onPress, title) {
+  const { Box, Button, Text } = ui;
   return h(Box, {
     key: "modz-home-row",
-    flexDirection: "row"
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1
   }, h(Button, {
     key: "modz-home",
     label: HOME_LABEL,
     plain: true,
     dimColor: true,
     onPress
-  }));
+  }), null );
 }
 function withHome(ui, tree, onHome) {
   if (onHome === null)
@@ -1122,6 +1149,7 @@ function withHome(ui, tree, onHome) {
 }
 
 const textOf = (entry, lang) => entry[lang === "tr" ? 1 : 0];
+const own = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
 function fill(template, x = "") {
   const named = x.trim();
   return template.replace(/\[([^\]]*)\]/g, (_, part) => named ? part : "").replace(/\{x\}/g, named);
@@ -1139,6 +1167,11 @@ const SHAPE = ["Tidying a command’s output", "Bir komutun çıktısını düze
 const PROCESSES = ["Looking at the running programs", "Çalışan programlara bakıyor"];
 const DATABASE = ["Querying the database", "Veritabanını sorguluyor"];
 const ARCHIVE = ["Working with an archive file", "Arşiv (sıkıştırılmış) dosyasıyla çalışıyor"];
+const VERSION = ["Checking which version is installed", "Kurulu sürüme bakıyor"];
+const VENV = ["Making a separate place for the project’s Python packages", "Projenin Python paketleri için ayrı bir ortam oluşturuyor"];
+const MACHINE = ["Checking how this computer is doing", "Bu bilgisayarın durumuna bakıyor"];
+const SCAN = ["Checking the code for security holes", "Kodda güvenlik açığı arıyor"];
+const CLEAN = ["Clearing the old build files", "Eski derleme dosyalarını temizliyor"];
 const SERVICE = ["Working with the {x} service", "{x} servisiyle çalışıyor"];
 const COMMANDS = {
   cat: READ,
@@ -1231,21 +1264,38 @@ const COMMANDS = {
   node: SCRIPT,
   deno: SCRIPT,
   ruby: SCRIPT,
+  perl: SCRIPT,
   bash: SCRIPT,
   sh: SCRIPT,
   zsh: SCRIPT,
-  swift: SCRIPT,
   pip: INSTALL,
   pip3: INSTALL,
-  uv: INSTALL,
   poetry: INSTALL,
   pod: INSTALL,
   gem: INSTALL,
-  brew: ["Installing or updating a tool on this Mac", "Bu Mac’e bir araç kuruyor ya da güncelliyor"],
-  make: BUILD,
-  xcodebuild: BUILD,
   gradle: BUILD,
   gradlew: BUILD,
+  venv: VENV,
+  "http.server": ["Starting a small web server on this computer", "Bu bilgisayarda küçük bir web sunucusu başlatıyor"],
+  uptime: MACHINE,
+  sysctl: MACHINE,
+  vm_stat: MACHINE,
+  memory_pressure: MACHINE,
+  sw_vers: MACHINE,
+  system_profiler: MACHINE,
+  sips: ["Resizing or converting a picture", "Bir resmi boyutlandırıyor ya da dönüştürüyor"],
+  ffprobe: ["Looking at a video or sound file’s details", "Bir video ya da ses dosyasının bilgilerine bakıyor"],
+  strings: ["Looking at the words inside a file", "Bir dosyanın içindeki yazılara bakıyor"],
+  readlink: ["Looking at a file’s details", "Bir dosyanın bilgilerine bakıyor"],
+  realpath: ["Looking at a file’s details", "Bir dosyanın bilgilerine bakıyor"],
+  paste: SHAPE,
+  basename: SHAPE,
+  dirname: SHAPE,
+  diskutil: ["Looking at the disks", "Disklere bakıyor"],
+  gitleaks: SCAN,
+  "osv-scanner": SCAN,
+  trivy: SCAN,
+  semgrep: SCAN,
   kubectl: ["Working with the servers the app runs on", "Uygulamanın çalıştığı sunucularla çalışıyor"],
   supabase: SERVICE,
   vercel: SERVICE,
@@ -1255,6 +1305,8 @@ const COMMANDS = {
   aws: SERVICE,
   gcloud: SERVICE
 };
+const UNSTAGE = ["Taking back the changes picked for saving", "Kayıt için seçilen değişiklikleri geri çekiyor"];
+const DISCARD = ["Putting files back as they were (unsaved edits are lost)", "Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)"];
 const GIT = {
   rest: ["Working with the project’s saved history (git)", "Projenin kayıtlı geçmişiyle (git) çalışıyor"],
   sub: {
@@ -1275,15 +1327,23 @@ const GIT = {
     rebase: ["Moving its saved versions onto the newest code", "Kendi kayıtlarını en güncel kodun üstüne taşıyor"],
     "cherry-pick": ["Copying one saved change onto this branch", "Kaydedilmiş tek bir değişikliği bu dala kopyalıyor"],
     stash: ["Setting unfinished changes aside", "Yarım kalan değişiklikleri kenara koyuyor"],
-    reset: ["Taking back the changes picked for saving", "Kayıt için seçilen değişiklikleri geri çekiyor"],
-    restore: ["Putting files back as they were (unsaved edits are lost)", "Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)"],
+    reset: UNSTAGE,
+    restore: DISCARD,
     revert: ["Undoing an earlier saved version", "Daha önce kaydedilmiş bir sürümü geri alıyor"],
     clean: ["Deleting files that were never saved", "Hiç kaydedilmemiş dosyaları siliyor"],
     clone: ["Downloading a project", "Bir projeyi indiriyor"],
     init: ["Starting to keep this folder’s history", "Bu klasörün geçmişini tutmaya başlıyor"],
     worktree: ["Working with a separate copy of the project", "Projenin ayrı bir çalışma kopyasıyla çalışıyor"],
     tag: ["Naming a saved version", "Kaydedilmiş bir sürüme ad veriyor"],
-    remote: ["Looking at where the shared copy lives", "Ortak kopyanın nerede durduğuna bakıyor"]
+    remote: ["Looking at where the shared copy lives", "Ortak kopyanın nerede durduğuna bakıyor"],
+    mv: ["Moving or renaming files", "Dosya taşıyor ya da adını değiştiriyor"],
+    "rev-parse": ["Looking up where the project’s history stands", "Projenin kayıt bilgisine bakıyor"],
+    "ls-files": ["Listing the files the project keeps", "Projede kayıtlı dosyaları listeliyor"],
+    config: ["Looking at or changing git’s settings", "Git ayarlarına bakıyor ya da onları değiştiriyor"],
+    reflog: ["Looking at the record of recent moves", "Son hareketlerin kaydına bakıyor"],
+    "ls-remote": ["Checking what the shared copy holds", "Ortak kopyada neler olduğuna bakıyor"],
+    "for-each-ref": ["Looking at the lines of work (branches)", "Çalışma dallarına (branch) bakıyor"],
+    bisect: ["Hunting for the version that broke something", "Bir şeyi bozan sürümü arıyor"]
   }
 };
 const GH = {
@@ -1295,18 +1355,21 @@ const GH = {
     workflow: ["Checking GitHub’s automatic checks", "GitHub’daki otomatik kontrollerin sonucuna bakıyor"],
     api: ["Asking GitHub for information", "GitHub’dan bilgi alıyor"],
     repo: ["Looking at a project on GitHub", "GitHub’daki bir projeye bakıyor"],
-    release: ["Working with a published version on GitHub", "GitHub’da yayımlanmış bir sürümle çalışıyor"]
+    release: ["Working with a published version on GitHub", "GitHub’da yayımlanmış bir sürümle çalışıyor"],
+    auth: ["Checking its sign-in to GitHub", "GitHub oturumuna bakıyor"]
   }
 };
 const PACKAGE = {
   rest: ["Running one of the project’s own jobs[: {x}]", "Projenin hazır işlerinden birini çalıştırıyor[: {x}]"],
   sub: {
+    "": INSTALL,
     install: INSTALL,
     i: INSTALL,
     add: INSTALL,
     ci: INSTALL,
     update: INSTALL,
     upgrade: INSTALL,
+    version: ["Raising the package’s version number", "Paketin sürüm numarasını artırıyor"],
     uninstall: ["Removing a package", "Bir paketi kaldırıyor"],
     remove: ["Removing a package", "Bir paketi kaldırıyor"],
     test: TESTS,
@@ -1320,7 +1383,11 @@ const PACKAGE = {
     "type-check": TYPES,
     check: LINT,
     format: FORMAT,
-    publish: ["Publishing the package for everyone", "Paketi herkesin kullanımına yayımlıyor"]
+    publish: ["Publishing the package for everyone", "Paketi herkesin kullanımına yayımlıyor"],
+    audit: ["Checking the packages for known security holes", "Paketlerde bilinen güvenlik açığı arıyor"],
+    outdated: ["Looking for packages with newer versions", "Yeni sürümü çıkmış paketlere bakıyor"],
+    ls: ["Looking at the installed packages", "Kurulu paketlere bakıyor"],
+    list: ["Looking at the installed packages", "Kurulu paketlere bakıyor"]
   }
 };
 const DOCKER = {
@@ -1330,7 +1397,13 @@ const DOCKER = {
     run: ["Starting a container (a boxed-up app)", "Bir kapsayıcıyı (kutulanmış uygulama) başlatıyor"],
     ps: ["Looking at the running containers", "Çalışan kapsayıcılara bakıyor"],
     logs: ["Reading a container’s log", "Bir kapsayıcının kayıtlarını okuyor"],
-    compose: ["Starting or stopping the app’s containers", "Uygulamanın kapsayıcılarını başlatıyor ya da durduruyor"]
+    compose: ["Starting or stopping the app’s containers", "Uygulamanın kapsayıcılarını başlatıyor ya da durduruyor"],
+    exec: ["Running a command inside a container", "Bir kapsayıcının içinde komut çalıştırıyor"],
+    stop: ["Stopping a container", "Bir kapsayıcıyı durduruyor"],
+    rm: ["Deleting a container", "Bir kapsayıcıyı siliyor"],
+    rmi: ["Deleting a container image", "Bir kapsayıcı kalıbını siliyor"],
+    images: ["Looking at the container images", "Kapsayıcı kalıplarına bakıyor"],
+    info: ["Checking how Docker is doing", "Docker’ın durumuna bakıyor"]
   }
 };
 const CLAUDE = {
@@ -1351,10 +1424,60 @@ const FLUTTER = {
     analyze: LINT,
     format: FORMAT,
     pub: INSTALL,
-    clean: ["Clearing the old build files", "Eski derleme dosyalarını temizliyor"]
+    clean: CLEAN,
+    doctor: ["Checking the Flutter setup", "Flutter kurulumunu denetliyor"],
+    devices: ["Looking at the phones and simulators it can use", "Kullanabileceği telefonlara ve simülatörlere bakıyor"]
+  }
+};
+const DART = {
+  rest: ["Running a Dart command", "Bir Dart komutu çalıştırıyor"],
+  sub: {
+    format: FORMAT,
+    fix: FORMAT,
+    analyze: LINT,
+    test: TESTS,
+    pub: INSTALL,
+    compile: BUILD,
+    build_runner: ["Generating code from the project’s rules", "Projenin kurallarından kod üretiyor"]
   }
 };
 const TOOLCHAIN = { rest: BUILD, sub: { test: TESTS, run: SCRIPT, install: INSTALL, fmt: FORMAT, clippy: LINT, vet: LINT } };
+const SWIFT = { rest: SCRIPT, sub: { build: BUILD, test: TESTS, run: ["Starting the app", "Uygulamayı başlatıyor"], package: INSTALL } };
+const MAKE = {
+  rest: ["Running one of the project’s own jobs[: {x}]", "Projenin hazır işlerinden birini çalıştırıyor[: {x}]"],
+  sub: { "": BUILD, all: BUILD, build: BUILD, test: TESTS, check: TESTS, lint: LINT, install: INSTALL, clean: CLEAN }
+};
+const UV = { rest: INSTALL, sub: { run: SCRIPT, venv: VENV, pip: INSTALL, add: INSTALL, sync: INSTALL } };
+const XCODE = {
+  rest: BUILD,
+  sub: { build: BUILD, test: TESTS, clean: CLEAN, archive: ["Packing the app for the App Store", "Uygulamayı App Store için paketliyor"] }
+};
+const BREW_LOOK = ["Looking at the tools on this Mac", "Bu Mac’teki araçlara bakıyor"];
+const BREW_GET = ["Installing or updating a tool on this Mac", "Bu Mac’e bir araç kuruyor ya da güncelliyor"];
+const BREW_DROP = ["Removing a tool from this Mac", "Bu Mac’ten bir aracı kaldırıyor"];
+const BREW = {
+  rest: BREW_GET,
+  sub: {
+    install: BREW_GET,
+    reinstall: BREW_GET,
+    upgrade: BREW_GET,
+    update: BREW_GET,
+    tap: BREW_GET,
+    uninstall: BREW_DROP,
+    remove: BREW_DROP,
+    rm: BREW_DROP,
+    list: BREW_LOOK,
+    ls: BREW_LOOK,
+    info: BREW_LOOK,
+    search: BREW_LOOK,
+    outdated: BREW_LOOK,
+    doctor: BREW_LOOK,
+    config: BREW_LOOK,
+    "--version": BREW_LOOK,
+    services: ["Starting or stopping a service in the background", "Arka planda çalışan bir servisi başlatıyor ya da durduruyor"],
+    cleanup: ["Clearing old downloads of tools", "Araçların eski indirmelerini temizliyor"]
+  }
+};
 const FAMILIES = {
   git: GIT,
   gh: GH,
@@ -1366,63 +1489,62 @@ const FAMILIES = {
   "docker-compose": DOCKER,
   claude: CLAUDE,
   flutter: FLUTTER,
-  dart: FLUTTER,
+  dart: DART,
   cargo: TOOLCHAIN,
-  go: TOOLCHAIN
-};
-const SHELL = {
-  newBranch: ["Starting a new line of work (branch)[: {x}]", "Yeni bir çalışma dalı (branch) açıyor[: {x}]"],
-  hardReset: ["Throwing away the changes not saved yet", "Henüz kaydedilmemiş değişiklikleri siliyor"],
-  discard: ["Putting files back as they were (unsaved edits are lost)", "Dosyaları eski haline döndürüyor (kaydedilmemiş değişiklikler silinir)"],
-  dropStash: ["Throwing away the changes that were set aside", "Kenara konmuş değişiklikleri siliyor"],
-  deleteBranch: ["Deleting a line of work (branch)[: {x}]", "Bir çalışma dalını (branch) siliyor[: {x}]"],
-  forcePush: ["Overwriting the shared copy with its own versions", "Ortak kopyanın üzerine kendi kayıtlarını yazıyor"],
-  prCreate: ["Opening a change request (PR) on GitHub", "GitHub’da bir değişiklik isteği (PR) açıyor"],
-  prMerge: ["Merging a change request (PR) into the main code", "Bir değişiklik isteğini (PR) ana koda birleştiriyor"],
-  deleteFolder: ["Deleting a folder and everything in it[: {x}]", "Bir klasörü içindekilerle birlikte siliyor[: {x}]"],
-  findDelete: ["Finding files and deleting them", "Dosyaları bulup siliyor"],
-  editInPlace: ["Changing a file by a rule[: {x}]", "Bir dosyayı kurala göre değiştiriyor[: {x}]"],
-  writeFile: ["Writing into a file[: {x}]", "Bir dosyaya yazıyor[: {x}]"],
-  inlineScript: ["Running a short script it just wrote", "O an yazdığı kısa bir betiği çalıştırıyor"],
-  ownScript: ["Running the project’s own script[: {x}]", "Projenin kendi betiğini çalıştırıyor[: {x}]"],
-  fetchedTool: ["Running the “{x}” tool", "“{x}” aracını çalıştırıyor"],
-  unknown: ["Running the “{x}” command", "“{x}” komutunu çalıştırıyor"],
-  any: ["Running a terminal command", "Bir terminal komutu çalıştırıyor"],
-  then: [", then ", ", sonra "],
-  more: [" (+{x} more)", " (+{x} adım daha)"]
+  go: TOOLCHAIN,
+  swift: SWIFT,
+  make: MAKE,
+  brew: BREW,
+  uv: UV,
+  xcodebuild: XCODE
 };
 
-const STEPS_SHOWN = 2;
-const NAME_MAX$1 = 40;
-const WRAPPERS = new Set(["sudo", "time", "command", "exec", "nohup", "env", "then", "do", "else", "if", "while", "until", "!"]);
-const SILENT = new Set(["cd", "export", "set", "unset", "source", ".", "for", "done", "fi", "true", "false", ":", "[", "[[", "test", "local", "shift", "wait"]);
-const FILTERS = new Set(["grep", "rg", "sed", "awk", "head", "tail", "sort", "uniq", "wc", "cut", "tr", "tee", "xargs", "jq", "column", "less", "cat"]);
-const FETCHERS = new Set(["npx", "bunx", "uvx", "pipx"]);
-const PASS_ON = new Set(["run", "run-script", "exec", "x", "dlx", "-m", "plugin"]);
-const INLINE = new Set(["-c", "-e", "-"]);
-const PROPER = /^(GitHub|Git\b|Docker|Claude|Flutter|JSON|Python|iOS|Mac)/;
+const WRAPPERS = new Set(["sudo", "time", "command", "exec", "nohup", "env", "timeout", "nice", "then", "do", "else", "if", "while", "until", "!"]);
+const NO_VALUES = new Set;
+const WRAPPER_VALUES = {
+  sudo: new Set(["-u", "-g", "-U", "-C", "-h", "-p", "-r", "-t", "-D", "-R", "-T"]),
+  env: new Set(["-u", "-C", "-S", "-P"]),
+  nice: new Set(["-n"]),
+  timeout: new Set(["-s", "-k"]),
+  exec: new Set(["-a"])
+};
+const DURATION = /^\d+(\.\d+)?[smhd]?$/;
+const XARGS_VALUES = new Set(["-I", "-n", "-P", "-L", "-s", "-d", "-E"]);
+const GIT_VALUES = new Set(["-C", "-c"]);
 const base = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
-const clip$1 = (text) => text.length > NAME_MAX$1 ? `${text.slice(0, NAME_MAX$1 - 1)}…` : text;
 const isFlag = (word) => word.startsWith("-");
-const withoutHeredocs = (command) => command.replace(/\\\n/g, " ").replace(/<<-?\s*(['"]?)(\w+)\1[\s\S]*?\n\s*\2(?=\s|$)/g, "<<");
+const withoutHeredocs = (command) => command.replace(/\\\n/g, " ").replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n(?:[\s\S]*?\n)?\s*\2(?=\s|$)/g, "<< $3");
+const isEscaped = (line, i) => {
+  let count = 0;
+  while (line[i - 1 - count] === "\\")
+    count += 1;
+  return count % 2 === 1;
+};
+const isKept = (line, i) => /[$<>=)]\s*$/.test(line.slice(0, i));
+const isInKept = (scan) => scan.groups.some((group) => group.isKept);
 function isOpenAt(scan, line, i) {
   const ch = line[i] ?? "";
+  if (scan.quote === '"' && ch === "(" && line[i - 1] === "$") {
+    scan.groups.push({ isKept: true, quote: '"' });
+    scan.quote = "";
+    return false;
+  }
   if (scan.quote !== "") {
-    if (ch === scan.quote && line[i - 1] !== "\\")
+    if (ch === scan.quote && (ch === "'" || !isEscaped(line, i)))
       scan.quote = "";
     return false;
   }
-  if (ch === '"' || ch === "'" || ch === "`")
+  if ((ch === '"' || ch === "'" || ch === "`") && !isEscaped(line, i))
     scan.quote = ch;
   else if (ch === "(" || ch === "{")
-    scan.depth += 1;
+    scan.groups.push({ isKept: isKept(line, i) || isInKept(scan), quote: "" });
   else if (ch === ")" || ch === "}")
-    scan.depth = Math.max(0, scan.depth - 1);
-  return scan.quote === "" && scan.depth === 0;
+    scan.quote = scan.groups.pop()?.quote ?? "";
+  return scan.quote === "" && !isInKept(scan);
 }
 function stepsOf(command) {
   const line = withoutHeredocs(command);
-  const scan = { quote: "", depth: 0 };
+  const scan = { quote: "", groups: [] };
   const steps = [[]];
   let word = "";
   const close = (isStepEnd) => {
@@ -1436,7 +1558,10 @@ function stepsOf(command) {
     const two = line.slice(i, i + 2);
     if (!isOpenAt(scan, line, i))
       word += ch;
-    else if (two === "&&" || two === "||") {
+    else if (ch === "\\") {
+      word += two;
+      i += 1;
+    } else if (two === "&&" || two === "||") {
       close(true);
       i += 1;
     } else if (ch === ";" || ch === `
@@ -1452,18 +1577,37 @@ function stepsOf(command) {
   close(false);
   return steps.map((pipe) => pipe.filter(Boolean)).filter((pipe) => pipe.length > 0);
 }
-function wordsOf(command) {
-  const found = command.match(/(?:\$\([^)]*\)|"(?:\\.|[^"\\])*"|'[^']*'|\S)+/g) ?? [];
-  return found.map((word) => word.replace(/^(['"])([\s\S]*)\1$/, "$2"));
+function rawWordsOf(command) {
+  const scan = { quote: "", groups: [] };
+  const words = [];
+  let word = "";
+  for (let i = 0;i < command.length; i += 1) {
+    const ch = command[i] ?? "";
+    if (!isOpenAt(scan, command, i) || !/\s/.test(ch))
+      word += ch;
+    else if (word !== "") {
+      words.push(word);
+      word = "";
+    }
+  }
+  return word === "" ? words : [...words, word];
 }
+const unquote = (word) => word.replace(/^(['"])([\s\S]*)\1$/, "$2");
+const hostOf = (args) => /^[a-z]+:\/\/([^/?#]+)/i.exec(args.find((arg) => arg.includes("://")) ?? "")?.[1] ?? "";
 function splitRedirects(words) {
   const kept = [];
   let out = "";
+  let input = "";
   for (let i = 0;i < words.length; i += 1) {
     const word = words[i] ?? "";
     const match = /^\d?>>?(.*)$/.exec(word);
     if (match === null || word.includes(">&")) {
-      if (!/^\d?[<>]/.test(word))
+      const attached = /^\d?<([^<(&].*)$/.exec(word)?.[1];
+      if (/^\d?<$/.test(word))
+        input = words[i += 1] ?? "";
+      else if (attached !== undefined)
+        input = attached;
+      else if (!/^\d?[<>](?!\()/.test(word))
         kept.push(word);
       continue;
     }
@@ -1471,22 +1615,376 @@ function splitRedirects(words) {
     if (target !== "" && !target.startsWith("/dev/") && !target.startsWith("&"))
       out = target;
   }
+  const isXargs = kept.some((word) => base(word) === "xargs");
+  if (input !== "" && !input.startsWith("/dev/") && !isXargs)
+    kept.push(input);
   return { kept, out };
 }
-function callOf(command) {
-  const { kept, out } = splitRedirects(wordsOf(command));
-  const words = [...kept];
-  while (words.length > 0 && (WRAPPERS.has(words[0] ?? "") || /^\w+\+?=/.test(words[0] ?? "")))
-    words.shift();
-  const [first, ...args] = words;
-  return first === undefined || first.startsWith("#") ? null : { name: first, args, out };
+const GLUE = new Set(["", "!", "if", "then", "else", "elif", "do", "while", "until"]);
+const ungroup = (word) => {
+  const opened = word.replace(/^[({]+/, "");
+  return /[({]/.test(opened) ? opened : opened.replace(/[)}]+$/, "");
+};
+function dropOptions(words, values) {
+  while (isFlag(words[0] ?? ""))
+    if (values.has(words.shift() ?? ""))
+      words.shift();
 }
+function unwrap(words) {
+  while (words.length > 0 && (WRAPPERS.has(words[0] ?? "") || /^\w+\+?=/.test(words[0] ?? ""))) {
+    const wrapper = words.shift() ?? "";
+    if (wrapper === "command" && /^-[vV]$/.test(words[0] ?? ""))
+      words.splice(0, 1, "which");
+    if (WRAPPERS.has(wrapper))
+      dropOptions(words, own(WRAPPER_VALUES, wrapper) ?? NO_VALUES);
+    if ((wrapper === "timeout" || wrapper === "nice") && DURATION.test(words[0] ?? ""))
+      words.shift();
+  }
+}
+const EXEC = new Set(["-exec", "-execdir", "-ok", "-okdir"]);
+const FOUND = new Set(["{}", "+", ";", "\\;"]);
+function realOf(name, args) {
+  const rest = [...args];
+  if (base(name) === "git")
+    dropOptions(rest, GIT_VALUES);
+  const at = base(name) === "find" ? rest.findIndex((arg) => EXEC.has(arg)) + 1 : 0;
+  if (base(name) === "xargs")
+    dropOptions(rest, XARGS_VALUES);
+  else if (at === 0)
+    return { name, args: rest };
+  const [run, ...runArgs] = rest.slice(at);
+  return run === undefined ? { name, args } : { name: run, args: runArgs.filter((arg) => !FOUND.has(arg)) };
+}
+const SHELLS = new Set(["bash", "sh", "zsh"]);
+const FETCHED = /^[$<]\(\s*((?:curl|wget)\s[^)]*)\)$/;
+function inlineOf(call) {
+  if (base(call.name) === "eval")
+    return call.args.length > 0 ? call.args.join(" ") : null;
+  if (!SHELLS.has(base(call.name)))
+    return null;
+  const at = call.args.findIndex((arg) => /^-[a-z]*c$/.test(arg));
+  const script = at >= 0 ? call.args.slice(at + 1).find((arg) => arg !== "--") : call.args[0];
+  const fetched = FETCHED.exec(script ?? "")?.[1];
+  if (fetched !== undefined)
+    return `${fetched} | ${base(call.name)}`;
+  return at >= 0 && script !== undefined ? script : null;
+}
+function callOf(command) {
+  const { kept, out } = splitRedirects(rawWordsOf(command));
+  const words = kept.map((word) => unquote(ungroup(word)));
+  while (words.length > 0 && GLUE.has(words[0] ?? ""))
+    words.shift();
+  unwrap(words);
+  const [first, ...args] = words;
+  if (first === undefined && out !== "")
+    return { name: "echo", args: [], out: unquote(ungroup(out)) };
+  return first === undefined || first.startsWith("#") ? null : { ...realOf(first, args), out: unquote(ungroup(out)) };
+}
+
+const SHELL = {
+  newBranch: ["Starting a new line of work (branch)[: {x}]", "Yeni bir çalışma dalı (branch) açıyor[: {x}]"],
+  hardReset: ["Throwing away the changes not saved yet", "Henüz kaydedilmemiş değişiklikleri siliyor"],
+  hardResetBack: ["Throwing away the changes not saved yet and the last saved version(s)", "Henüz kaydedilmemiş değişiklikleri ve son kaydedilmiş sürüm(ler)i siliyor"],
+  discard: DISCARD,
+  unstage: UNSTAGE,
+  undoCommit: ["Taking back the last saved version, keeping its changes", "Son kaydı geri alıyor, değişiklikler duruyor"],
+  dropStash: ["Throwing away the changes that were set aside", "Kenara konmuş değişiklikleri siliyor"],
+  stashBack: ["Bringing back the changes set aside", "Kenara konan değişiklikleri geri getiriyor"],
+  stashList: ["Looking at the changes set aside", "Kenara konan değişikliklere bakıyor"],
+  deleteBranch: ["Deleting a line of work (branch)[: {x}]", "Bir çalışma dalını (branch) siliyor[: {x}]"],
+  renameBranch: ["Renaming a line of work (branch)", "Bir çalışma dalının (branch) adını değiştiriyor"],
+  deleteRemoteBranch: ["Deleting a line of work (branch) from the shared copy[: {x}]", "Ortak kopyadan bir çalışma dalını (branch) siliyor[: {x}]"],
+  forcePush: ["Overwriting the shared copy with its own versions", "Ortak kopyanın üzerine kendi kayıtlarını yazıyor"],
+  deleteTag: ["Deleting a version’s name (tag)[: {x}]", "Bir sürümün adını (tag) siliyor[: {x}]"],
+  listTags: ["Looking at the names of saved versions (tags)", "Kaydedilmiş sürümlerin adlarına (tag) bakıyor"],
+  cleanDry: ["Looking at which unsaved files would be deleted", "Hangi kaydedilmemiş dosyaların silineceğine bakıyor"],
+  gitRm: ["Deleting a file from the project[: {x}]", "Projeden bir dosyayı siliyor[: {x}]"],
+  untrack: ["Stopping keeping a file’s history[: {x}]", "Bir dosyanın geçmişini tutmayı bırakıyor[: {x}]"],
+  worktreeAdd: ["Making a separate copy of the project to work in", "Çalışmak için projenin ayrı bir kopyasını açıyor"],
+  worktreeRemove: ["Deleting a separate copy of the project[: {x}]", "Projenin ayrı bir çalışma kopyasını siliyor[: {x}]"],
+  worktreeList: ["Looking at the separate copies of the project", "Projenin ayrı çalışma kopyalarına bakıyor"],
+  worktreePrune: ["Forgetting separate copies that are gone", "Artık olmayan çalışma kopyalarının kaydını temizliyor"],
+  prCreate: ["Opening a change request (PR) on GitHub", "GitHub’da bir değişiklik isteği (PR) açıyor"],
+  prMerge: ["Merging a change request (PR) into the main code", "Bir değişiklik isteğini (PR) ana koda birleştiriyor"],
+  prClose: ["Closing a change request (PR)", "Bir değişiklik isteğini (PR) kapatıyor"],
+  prReopen: ["Reopening a change request (PR)", "Bir değişiklik isteğini (PR) yeniden açıyor"],
+  prComment: ["Writing a comment on a change request (PR)", "Bir değişiklik isteğine (PR) yorum yazıyor"],
+  prReview: ["Writing a review of a change request (PR)", "Bir değişiklik isteğine (PR) görüş yazıyor"],
+  prApprove: ["Approving a change request (PR)", "Bir değişiklik isteğini (PR) onaylıyor"],
+  prRequestChanges: ["Asking for changes to a change request (PR)", "Bir değişiklik isteğinden (PR) düzeltme istiyor"],
+  prEdit: ["Changing a change request’s (PR’s) details", "Bir değişiklik isteğinin (PR) bilgilerini değiştiriyor"],
+  prCheckout: ["Switching to a change request’s (PR’s) code", "Bir değişiklik isteğinin (PR) koduna geçiyor"],
+  prChecks: ["Checking a change request’s (PR’s) automatic checks", "Bir değişiklik isteğinin (PR) otomatik kontrollerine bakıyor"],
+  prDiff: ["Looking over a change request’s (PR’s) changes", "Bir değişiklik isteğindeki (PR) değişiklikleri inceliyor"],
+  prReady: ["Marking a change request (PR) ready for review", "Bir değişiklik isteğini (PR) incelemeye hazır diye işaretliyor"],
+  issueCreate: ["Opening a new note (issue) on GitHub", "GitHub’da yeni bir kayıt (issue) açıyor"],
+  issueClose: ["Closing a note (issue) on GitHub", "GitHub’daki bir kaydı (issue) kapatıyor"],
+  issueComment: ["Writing a comment on a note (issue)", "Bir kayda (issue) yorum yazıyor"],
+  runWatch: ["Waiting for GitHub’s automatic checks to finish", "GitHub’daki otomatik kontrollerin bitmesini bekliyor"],
+  runRerun: ["Starting GitHub’s automatic checks again", "GitHub’daki otomatik kontrolleri yeniden başlatıyor"],
+  releaseCreate: ["Publishing a new version on GitHub", "GitHub’da yeni bir sürüm yayımlıyor"],
+  releaseDelete: ["Deleting a published version on GitHub", "GitHub’da yayımlanmış bir sürümü siliyor"],
+  repoCreate: ["Making a new project on GitHub", "GitHub’da yeni bir proje oluşturuyor"],
+  repoDelete: ["Deleting a project on GitHub", "GitHub’daki bir projeyi siliyor"],
+  repoClone: ["Downloading a project", "Bir projeyi indiriyor"],
+  apiChange: ["Changing something on GitHub", "GitHub’da bir şeyi değiştiriyor"],
+  apiDelete: ["Deleting something on GitHub", "GitHub’da bir şeyi siliyor"],
+  dockerPrune: ["Deleting the containers and images not in use", "Kullanılmayan kapsayıcıları ve kalıpları siliyor"],
+  remoteSet: ["Setting where the shared copy lives", "Ortak kopyanın adresini ayarlıyor"],
+  remoteDrop: ["Forgetting where a shared copy lives", "Bir ortak kopyanın adresini kaldırıyor"],
+  abortMerge: ["Calling off the merge or rebase it had started", "Yarım kalan birleştirme ya da taşıma işini geri alıyor"],
+  continueMerge: ["Carrying on with the merge or rebase it had started", "Yarım kalan birleştirme ya da taşıma işine devam ediyor"],
+  ghWork: ["Working with GitHub", "GitHub ile çalışıyor"],
+  claudeInstall: ["Installing or updating Claude Code itself", "Claude Code’un kendisini kuruyor ya da güncelliyor"],
+  localFetch: ["Asking a program on this computer[: {x}]", "Bu bilgisayardaki bir programa soruyor[: {x}]"],
+  runFetched: ["Running a script downloaded from the internet[: {x}]", "İnternetten indirdiği bir betiği çalıştırıyor[: {x}]"],
+  deleteFolder: ["Deleting a folder and everything in it[: {x}]", "Bir klasörü içindekilerle birlikte siliyor[: {x}]"],
+  findDelete: ["Finding files and deleting them", "Dosyaları bulup siliyor"],
+  editInPlace: ["Changing a file by a rule[: {x}]", "Bir dosyayı kurala göre değiştiriyor[: {x}]"],
+  writeFile: ["Writing into a file[: {x}]", "Bir dosyaya yazıyor[: {x}]"],
+  inlineScript: ["Running a short script it just wrote", "O an yazdığı kısa bir betiği çalıştırıyor"],
+  ownScript: ["Running the project’s own script[: {x}]", "Projenin kendi betiğini çalıştırıyor[: {x}]"],
+  fetchedTool: ["Running the “{x}” tool", "“{x}” aracını çalıştırıyor"],
+  unknown: ["Running the “{x}” command", "“{x}” komutunu çalıştırıyor"],
+  any: ["Running a terminal command", "Bir terminal komutu çalıştırıyor"],
+  then: [", then ", ", sonra "],
+  more: [" (+{x} more)", " (+{x} adım daha)"]
+};
+const GIT_ACTS = {
+  "stash pop": ["stashBack", "save"],
+  "stash apply": ["stashBack", "save"],
+  "stash drop": ["dropStash", "delete"],
+  "stash clear": ["dropStash", "delete"],
+  "stash list": ["stashList", "read"],
+  "stash show": ["stashList", "read"],
+  "remote add": ["remoteSet", "save"],
+  "remote set-url": ["remoteSet", "save"],
+  "remote remove": ["remoteDrop", "save"],
+  "remote rm": ["remoteDrop", "save"],
+  "worktree add": ["worktreeAdd", "save"],
+  "worktree remove": ["worktreeRemove", "delete"],
+  "worktree list": ["worktreeList", "read"],
+  "worktree prune": ["worktreePrune", "save"]
+};
+const GH_ACTS = {
+  "pr create": ["prCreate", "github"],
+  "pr merge": ["prMerge", "github"],
+  "pr close": ["prClose", "github"],
+  "pr reopen": ["prReopen", "github"],
+  "pr comment": ["prComment", "github"],
+  "pr review": ["prReview", "github"],
+  "pr edit": ["prEdit", "github"],
+  "pr checkout": ["prCheckout", "github"],
+  "pr checks": ["prChecks", "github"],
+  "pr diff": ["prDiff", "github"],
+  "pr ready": ["prReady", "github"],
+  "issue create": ["issueCreate", "github"],
+  "issue close": ["issueClose", "github"],
+  "issue comment": ["issueComment", "github"],
+  "run watch": ["runWatch", "github"],
+  "run rerun": ["runRerun", "github"],
+  "release create": ["releaseCreate", "github"],
+  "release delete": ["releaseDelete", "delete"],
+  "repo create": ["repoCreate", "github"],
+  "repo delete": ["repoDelete", "delete"],
+  "repo clone": ["repoClone", "github"]
+};
+const STOPPED = new Set(["merge", "rebase", "cherry-pick", "revert", "am"]);
+const GH_NOUNS = new Set(["pr", "issue", "run", "workflow", "release", "repo"]);
+const GH_LOOKS = new Set(["", "list", "view", "status", "checks", "diff"]);
+const WRITERS = new Set(["echo", "printf", "cat", "tee"]);
+const LOCAL = /^(?:https?:\/\/)?((?:localhost|127(?:\.\d+){3}|0\.0\.0\.0|\[::1\])(?::\d+)?)(?:[/?#]|$)/i;
+const lookOf = (args) => ({
+  verb: args[0] ?? "",
+  plain: args.filter((arg) => arg !== "" && !isFlag(arg)),
+  has: (...flags) => args.some((arg) => flags.includes(arg)),
+  letter: (letter) => args.some((arg) => /^-[a-zA-Z]+$/.test(arg) && arg.includes(letter))
+});
+const fileOf = (plain) => base(plain.filter((arg) => !/^\d+$/.test(arg)).at(-1) ?? "");
+function gitSpecial({ verb, plain, has, letter }) {
+  const act = own(GIT_ACTS, `${verb} ${plain[1] ?? ""}`);
+  if (act !== undefined)
+    return { say: act[0], kind: act[1], x: base(plain[2] ?? "") };
+  if ((verb === "checkout" || verb === "switch") && has("-b", "-B", "-c", "-C"))
+    return { say: "newBranch", kind: "save", x: plain[1] ?? "" };
+  if (STOPPED.has(verb) && has("--abort", "--quit"))
+    return { say: "abortMerge", kind: "save" };
+  if (STOPPED.has(verb) && has("--continue", "--skip"))
+    return { say: "continueMerge", kind: "save" };
+  const isBack = plain[1] !== undefined && plain[1] !== "HEAD";
+  if (verb === "reset" && has("--hard", "--merge", "--keep"))
+    return { say: isBack ? "hardResetBack" : "hardReset", kind: "delete" };
+  if (verb === "reset" && (has("--soft") || plain.some((arg) => /^HEAD[~^]/.test(arg))))
+    return { say: "undoCommit", kind: "save" };
+  if (verb === "checkout" && has("--", ".", "-f", "--force") || verb === "restore" && !has("--staged", "-S"))
+    return { say: "discard", kind: "delete" };
+  if (verb === "restore")
+    return { say: "unstage", kind: "save" };
+  if (verb === "clean")
+    return has("--dry-run") || letter("n") ? { say: "cleanDry", kind: "read" } : { kind: "delete" };
+  if (verb === "branch" && (has("--delete") || letter("d") || letter("D")))
+    return { say: "deleteBranch", kind: "delete", x: plain[1] ?? "" };
+  if (verb === "branch" && (has("--move") || letter("m") || letter("M")))
+    return { say: "renameBranch", kind: "save" };
+  if (verb === "push" && (has("--delete", "-d") || plain.slice(2).some((arg) => arg.startsWith(":"))))
+    return { say: "deleteRemoteBranch", kind: "delete", x: (plain.at(-1) ?? "").replace(/^:/, "") };
+  if (verb === "push" && (has("--force", "--force-with-lease") || letter("f")))
+    return { say: "forcePush", kind: "save" };
+  if (verb === "tag" && has("-d", "--delete"))
+    return { say: "deleteTag", kind: "delete", x: plain[1] ?? "" };
+  if (verb === "tag" && (plain.length === 1 || has("-l", "--list")))
+    return { say: "listTags", kind: "read" };
+  if (verb === "rm" && has("--cached"))
+    return { say: "untrack", kind: "save", x: fileOf(plain.slice(1)) };
+  return verb === "rm" ? { say: "gitRm", kind: "delete", x: fileOf(plain.slice(1)) } : null;
+}
+function apiSpecial(args) {
+  const line = args.join(" ");
+  const sends = /(^|\s)(-f|-F|--field|--raw-field|--input)(\s|=)/.test(line) ? "POST" : "GET";
+  const method = (/(^|\s)(-X\s*|--method[=\s])(\w+)/.exec(line)?.[3] ?? sends).toUpperCase();
+  if (method === "DELETE")
+    return { say: "apiDelete", kind: "delete" };
+  return method === "GET" ? null : { say: "apiChange", kind: "github" };
+}
+function ghSpecial(look, args) {
+  const isReview = look.verb === "pr" && look.plain[1] === "review";
+  if (isReview && look.has("--approve", "-a"))
+    return { say: "prApprove", kind: "github" };
+  if (isReview && look.has("--request-changes", "-r"))
+    return { say: "prRequestChanges", kind: "github" };
+  if (look.verb === "api")
+    return apiSpecial(args);
+  const act = own(GH_ACTS, `${look.verb} ${look.plain[1] ?? ""}`);
+  if (act !== undefined)
+    return { say: act[0], kind: act[1] };
+  return GH_NOUNS.has(look.verb) && !GH_LOOKS.has(look.plain[1] ?? "") ? { say: "ghWork", kind: "github" } : null;
+}
+function specialOf(call) {
+  const name = base(call.name);
+  const look = lookOf(call.args);
+  if (call.fetched !== undefined)
+    return { say: "runFetched", kind: "run", x: call.fetched };
+  const local = name === "curl" || name === "wget" ? call.args.map((arg) => LOCAL.exec(arg)?.[1]).find(Boolean) : undefined;
+  if (local !== undefined)
+    return { say: "localFetch", kind: "read", x: local };
+  if (name === "git")
+    return gitSpecial(look);
+  if (name === "gh")
+    return ghSpecial(look, call.args);
+  if (name === "claude" && (look.verb === "install" || look.verb === "update"))
+    return { say: "claudeInstall", kind: "install" };
+  if (name === "rm" && (look.letter("r") || look.letter("R") || look.has("--recursive")))
+    return { say: "deleteFolder", kind: "delete", x: fileOf(look.plain) };
+  if (name === "docker" && look.plain.includes("prune"))
+    return { say: "dockerPrune", kind: "delete" };
+  if (name === "docker" && (look.verb === "rm" || look.verb === "rmi"))
+    return { kind: "delete" };
+  if (name === "find" && look.has("-delete"))
+    return { say: "findDelete", kind: "delete" };
+  if (name === "sed" && call.args.some((arg) => arg === "--in-place" || arg.startsWith("-i")))
+    return { say: "editInPlace", kind: "edit", x: look.plain.length > 1 ? fileOf(look.plain) : "" };
+  return call.out !== "" && WRITERS.has(name) ? { say: "writeFile", kind: "edit", x: base(call.out) } : null;
+}
+
+const LOOKS = new Set(["cat", "head", "tail", "less", "ls", "wc", "stat", "file", "tree", "du", "which", "pwd", "echo", "diff"]);
+const SEARCHES = new Set(["grep", "rg", "find", "fd", "ag"]);
+const GIT_LOOKS = new Set(["status", "log", "diff", "show", "branch", "ls-files", "remote", "blame", "worktree", "rev-parse", "fetch", "reflog", "config", "ls-remote", "for-each-ref"]);
+const INSTALLERS = new Set(["npm", "pnpm", "yarn", "bun", "pip", "pip3", "uv", "brew", "cargo", "gem", "apt", "apt-get", "flutter", "dart", "claude"]);
+const INSTALL_VERBS = new Set(["install", "add", "i", "ci", "get", "upgrade", "update", "reinstall", "uninstall", "remove", "rm"]);
+const CHECK_WORD = /^(tests?|check|validate|lint|tsc|jest|vitest|pytest|typecheck|analyze)$/;
+const WEIGHT = ["wait", "read", "search", "run", "edit", "web", "test", "install", "github", "save", "delete"];
+function commandKind(call) {
+  const special = specialOf(call);
+  if (special !== null)
+    return special.kind;
+  const name = base(call.name);
+  const verb = call.args.find((arg) => !arg.startsWith("-")) ?? "";
+  if (name === "sleep")
+    return "wait";
+  if (name === "gh")
+    return "github";
+  if (name === "git")
+    return GIT_LOOKS.has(verb) ? "read" : "save";
+  if (name === "rm" || name === "rmdir")
+    return "delete";
+  if (name === "curl" || name === "wget")
+    return "web";
+  if (SEARCHES.has(name))
+    return "search";
+  if (LOOKS.has(name) || name === "sed")
+    return "read";
+  if ([name, ...call.args].some((word) => CHECK_WORD.test(base(word))))
+    return "test";
+  const isInstall = call.args.some((arg) => INSTALL_VERBS.has(arg)) || name === "yarn" && call.args.length === 0;
+  return INSTALLERS.has(name) && isInstall ? "install" : "run";
+}
+const SILENT = new Set(["cd", "export", "set", "unset", "source", ".", "for", "done", "fi", "case", "esac", "true", "false", ":", "[", "[[", "test", "local", "shift", "wait", "break", "continue"]);
+const FILTERS = new Set(["grep", "rg", "sed", "awk", "head", "tail", "sort", "uniq", "wc", "cut", "tr", "tee", "xargs", "jq", "column", "less", "cat"]);
+const WAITS = new Set(["sleep"]);
+const MARKERS = new Set(["echo", "printf"]);
+const isWait = (call) => WAITS.has(base(call.name)) || MARKERS.has(base(call.name)) && call.out === "";
+const HEAVY = new Set(["edit", "delete"]);
+const FETCHES = new Set(["curl", "wget"]);
+const INLINE_DEPTH = 3;
+const isSilent = (call) => SILENT.has(base(call.name));
+function fedOf(call, before) {
+  const from = before.find((other) => FETCHES.has(base(other.name)));
+  const isFed = own(COMMANDS, base(call.name)) === SCRIPT && call.args.every((arg) => arg.startsWith("-"));
+  return from !== undefined && isFed ? { ...call, fetched: hostOf(from.args) } : call;
+}
+function teeOf(call, before) {
+  const file = call.args.filter((arg) => !arg.startsWith("-") && !arg.startsWith("/dev/")).at(-1);
+  const isFedText = before.every((other) => WRITERS.has(base(other.name)));
+  return base(call.name) === "tee" && file !== undefined && call.out === "" && isFedText ? { ...call, out: file } : call;
+}
+const isShaping = (call) => FILTERS.has(base(call.name)) && !HEAVY.has(commandKind(call));
+const weightOf = (call) => WEIGHT.indexOf(commandKind(call));
+function leadOf(pipe) {
+  const plain = pipe.map(callOf).filter((call) => call !== null);
+  const calls = plain.map((call, i) => teeOf(fedOf(call, plain.slice(0, i)), plain.slice(0, i)));
+  const working = calls.filter((call) => !isShaping(call) && !isSilent(call) && !(calls.length > 1 && isWait(call)));
+  const heavy = working.filter((call) => call.fetched !== undefined || HEAVY.has(commandKind(call)));
+  const heaviest = heavy.reduce((top, call) => top === undefined || weightOf(call) > weightOf(top) ? call : top, undefined);
+  return heaviest ?? working[0] ?? calls[0] ?? null;
+}
+function leadsOf(command, depth = 0) {
+  const leads = stepsOf(command).map((pipe) => leadOf(pipe)).filter((call) => call !== null).flatMap((call) => {
+    const inline = depth < INLINE_DEPTH ? inlineOf(call) : null;
+    return inline === null ? [call] : leadsOf(inline, depth + 1);
+  });
+  const hasWork = leads.some((call) => !isWait(call) && !isSilent(call));
+  return hasWork ? leads.filter((call) => !isWait(call)) : leads;
+}
+function urgencyOf(call) {
+  if (commandKind(call) === "delete")
+    return 4;
+  if (call.fetched !== undefined)
+    return 3;
+  if (specialOf(call)?.say === "forcePush")
+    return 2;
+  return INSTALLERS.has(base(call.name)) && call.args.includes("publish") ? 1 : 0;
+}
+function weightiestOf(leads) {
+  return leads.reduce((top, call) => urgencyOf(call) > (top === undefined ? 0 : urgencyOf(top)) ? call : top, undefined);
+}
+
+const STEPS_SHOWN = 2;
+const NAME_MAX$1 = 40;
+const FETCHERS = new Set(["npx", "bunx", "uvx", "pipx"]);
+const FETCH_VALUES = new Set(["-p", "--package", "--from"]);
+const MANAGERS = new Set(["npm", "pnpm", "yarn", "bun"]);
+const MANAGER_FETCH = new Set(["x", "dlx", "exec"]);
+const PASS_ON = new Set(["run", "run-script", "exec", "x", "dlx", "-m", "plugin"]);
+const INLINE = new Set(["-c", "-e", "-"]);
+const SCRIPT_FILE = /\.(m?[jt]sx?|cjs|py|sh|swift|dart|go|rb)$/;
+const PROPER = /^(GitHub|Git\b|Docker|Claude|Flutter|Dart|JSON|Python|iOS|Mac)/;
+const clip$1 = (text) => text.length > NAME_MAX$1 ? `${text.slice(0, NAME_MAX$1 - 1)}…` : text;
 const namedOf$1 = (kind, args) => {
   const plain = args.filter((arg) => !isFlag(arg) && !/^\d+$/.test(arg));
   if (kind === "first")
     return clip$1(base(plain[0] ?? ""));
   if (kind === "host")
-    return /^[a-z]+:\/\/([^/?#]+)/i.exec(plain.find((arg) => arg.includes("://")) ?? "")?.[1] ?? "";
+    return hostOf(plain);
   if (kind === "file")
     return clip$1(base(plain.at(-1) ?? ""));
   return kind === "arg" ? clip$1(plain[0] ?? "") : "";
@@ -1495,94 +1993,230 @@ const say = (entry, lang, x = "") => fill(textOf(entry, lang), x);
 function familySay(family, args, lang) {
   const words = args.filter((arg) => !isFlag(arg) || arg === "-m");
   const at = words.findIndex((word) => !PASS_ON.has(word));
-  const sub = words[at] ?? words[0] ?? "";
-  const entry = family.sub[sub] ?? family.sub[words[0] ?? ""] ?? family.rest;
+  if (words.length === 0 && args.some((arg) => /^(--version|-v|-V)$/.test(arg)))
+    return say(VERSION, lang);
+  const sub = words[at] ?? words[0] ?? (args.length === 0 ? "" : "-");
+  if (SCRIPT_FILE.test(sub))
+    return say(SCRIPT, lang, clip$1(base(sub)));
+  const known = own(family.sub, sub) ?? own(family.sub, words[0] ?? "") ?? words.map((word) => own(family.sub, word)).find(Boolean);
+  const entry = known ?? family.rest;
   return say(entry, lang, entry === family.rest ? clip$1(sub) : namedOf$1(entry[2], words.slice(at + 1)));
-}
-function specialSay(call, lang) {
-  const { name, args } = call;
-  const has = (...flags) => args.some((arg) => flags.includes(arg));
-  const combined = (letter) => args.some((arg) => /^-[a-zA-Z]+$/.test(arg) && arg.includes(letter));
-  const second = args.filter((arg) => !isFlag(arg))[1] ?? "";
-  if (name === "git" && (args[0] === "checkout" || args[0] === "switch") && has("-b", "-B", "-c"))
-    return say(SHELL.newBranch, lang, clip$1(args.filter((arg) => !isFlag(arg))[1] ?? ""));
-  if (name === "git" && args[0] === "reset" && has("--hard", "--merge", "--keep"))
-    return say(SHELL.hardReset, lang);
-  if (name === "git" && args[0] === "checkout" && (has("--", ".") || has("-f", "--force")))
-    return say(SHELL.discard, lang);
-  if (name === "git" && args[0] === "stash" && (second === "drop" || second === "clear"))
-    return say(SHELL.dropStash, lang);
-  if (name === "git" && args[0] === "branch" && (has("-D", "--delete") || combined("d")))
-    return say(SHELL.deleteBranch, lang, clip$1(args.filter((arg) => !isFlag(arg))[1] ?? ""));
-  if (name === "git" && args[0] === "push" && (has("--force", "--force-with-lease") || combined("f")))
-    return say(SHELL.forcePush, lang);
-  if (name === "gh" && args[0] === "pr" && second === "create")
-    return say(SHELL.prCreate, lang);
-  if (name === "gh" && args[0] === "pr" && second === "merge")
-    return say(SHELL.prMerge, lang);
-  if (name === "rm" && (combined("r") || combined("R") || has("--recursive")))
-    return say(SHELL.deleteFolder, lang, namedOf$1("file", args));
-  if (name === "find" && has("-delete"))
-    return say(SHELL.findDelete, lang);
-  if (name === "sed" && (has("-i", "--in-place") || args.some((arg) => arg.startsWith("-i"))))
-    return say(SHELL.editInPlace, lang, namedOf$1("file", args));
-  if (call.out !== "" && (name === "echo" || name === "printf" || name === "cat"))
-    return say(SHELL.writeFile, lang, clip$1(base(call.out)));
-  return null;
 }
 function scriptSay(call, lang) {
   const first = call.args[0] ?? "";
-  const isRunner = COMMANDS[call.name] === SCRIPT;
-  if (isRunner && (call.args.length === 0 || INLINE.has(first) || first === "<<"))
+  const isRunner = own(COMMANDS, call.name) === SCRIPT;
+  const isInline = call.args.length === 0 || INLINE.has(first) || first === "<<" || call.args.some((arg) => /^-[a-zA-Z]*[ce]$/.test(arg));
+  if (isRunner && isInline)
     return say(SHELL.inlineScript, lang);
   if (isRunner && first === "-m")
     return callSay({ ...call, name: call.args[1] ?? "", args: call.args.slice(2) }, lang);
-  if (FETCHERS.has(call.name)) {
-    const tool = call.args.find((arg) => !isFlag(arg)) ?? "";
-    const known = callSay({ name: tool, args: call.args.slice(call.args.indexOf(tool) + 1), out: "" }, lang);
+  const isFetched = FETCHERS.has(call.name) || MANAGERS.has(call.name) && MANAGER_FETCH.has(first);
+  if (isFetched) {
+    const rest = FETCHERS.has(call.name) ? [...call.args] : call.args.slice(1);
+    dropOptions(rest, FETCH_VALUES);
+    const [tool = "", ...args] = rest;
+    const known = callSay({ name: tool, args, out: "" }, lang);
     return known === say(SHELL.unknown, lang, clip$1(base(tool))) ? say(SHELL.fetchedTool, lang, clip$1(tool)) : known;
   }
   return null;
 }
 function callSay(call, lang) {
   const name = base(call.name);
-  if (SILENT.has(name))
+  if (isSilent(call))
     return null;
-  const special = specialSay({ ...call, name }, lang) ?? scriptSay({ ...call, name }, lang);
-  if (special !== null)
-    return special;
-  const family = FAMILIES[name];
+  const special = specialOf(call);
+  if (special?.say !== undefined)
+    return say(SHELL[special.say], lang, clip$1(special.x ?? ""));
+  const script = scriptSay({ ...call, name }, lang);
+  if (script !== null)
+    return script;
+  const family = own(FAMILIES, name);
   if (family !== undefined)
     return familySay(family, call.args, lang);
-  const entry = COMMANDS[name];
+  const entry = own(COMMANDS, name);
   if (entry !== undefined)
     return say(entry, lang, entry === SERVICE ? name : namedOf$1(entry[2], call.args));
   if (call.name.includes("/"))
     return say(SHELL.ownScript, lang, clip$1([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
-  return say(SHELL.unknown, lang, clip$1(name));
-}
-function leadOf(pipe) {
-  const calls = pipe.map(callOf).filter((call) => call !== null);
-  return calls.find((call) => !FILTERS.has(base(call.name)) && !SILENT.has(base(call.name))) ?? calls[0] ?? null;
-}
-const WAITS = new Set(["sleep"]);
-const MARKERS = new Set(["echo", "printf"]);
-const isWait = (call) => WAITS.has(base(call.name)) || MARKERS.has(base(call.name)) && call.out === "";
-function leadsOf(command) {
-  const leads = stepsOf(command).map((pipe) => leadOf(pipe)).filter((call) => call !== null);
-  const hasWork = leads.some((call) => !isWait(call) && !SILENT.has(base(call.name)));
-  return hasWork ? leads.filter((call) => !isWait(call)) : leads;
+  return name.startsWith("$") ? say(SHELL.any, lang) : say(SHELL.unknown, lang, clip$1(name));
 }
 const lowerFirst = (text, lang) => PROPER.test(text) ? text : text.charAt(0).toLocaleLowerCase(lang) + text.slice(1);
 function plainShell(command, lang) {
   const steps = stepsOf(command);
-  const said = leadsOf(command).map((call) => callSay(call, lang) ?? "");
+  const leads = leadsOf(command);
+  const said = leads.map((call) => callSay(call, lang) ?? "");
   const unique = said.filter((text, i) => text !== "" && said.indexOf(text) === i);
   if (unique.length === 0)
     return say(steps.some((pipe) => pipe.some((c) => /^cd\b/.test(c))) ? COMMANDS.cd : SHELL.any, lang);
-  const shown = unique.slice(0, STEPS_SHOWN).map((text, i) => i === 0 ? text : lowerFirst(text, lang));
+  const weightiest = weightiestOf(leads);
+  const heavy = weightiest === undefined ? "" : said[leads.indexOf(weightiest)] ?? "";
+  const first = unique.slice(0, STEPS_SHOWN);
+  const picked = heavy === "" || first.includes(heavy) ? first : [...first.slice(0, -1), heavy];
+  const shown = picked.map((text, i) => i === 0 ? text : lowerFirst(text, lang));
   const more = unique.length - shown.length;
   return shown.join(textOf(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
+}
+
+const TR = {
+  alıyor: "aldı",
+  arıyor: "aradı",
+  ayarlıyor: "ayarladı",
+  açıyor: "açtı",
+  bakıyor: "baktı",
+  bağlanıyor: "bağlandı",
+  başlatıyor: "başlattı",
+  başlıyor: "başladı",
+  bekliyor: "bekledi",
+  birleştiriyor: "birleştirdi",
+  denetliyor: "denetledi",
+  derliyor: "derledi",
+  değiştiriyor: "değiştirdi",
+  durduruyor: "durdurdu",
+  döndürüyor: "döndürdü",
+  düzeltiyor: "düzeltti",
+  düzenliyor: "düzenledi",
+  düşünüyor: "düşündü",
+  ediyor: "etti",
+  getiriyor: "getirdi",
+  geçiyor: "geçti",
+  gönderiyor: "gönderdi",
+  güncelliyor: "güncelledi",
+  inceliyor: "inceledi",
+  indiriyor: "indirdi",
+  işliyor: "işledi",
+  kaldırıyor: "kaldırdı",
+  artırıyor: "artırdı",
+  üretiyor: "üretti",
+  kapatıyor: "kapattı",
+  bırakıyor: "bıraktı",
+  boyutlandırıyor: "boyutlandırdı",
+  dönüştürüyor: "dönüştürdü",
+  karşılaştırıyor: "karşılaştırdı",
+  kaydediyor: "kaydetti",
+  kopyalıyor: "kopyaladı",
+  koyuyor: "koydu",
+  kullanıyor: "kullandı",
+  kuruyor: "kurdu",
+  listeliyor: "listeledi",
+  okuyor: "okudu",
+  onaylıyor: "onayladı",
+  istiyor: "istedi",
+  işaretliyor: "işaretledi",
+  duruyor: "kaldı",
+  oluşturuyor: "oluşturdu",
+  paketliyor: "paketledi",
+  sayıyor: "saydı",
+  seçiyor: "seçti",
+  siliyor: "sildi",
+  sorguluyor: "sorguladı",
+  soruyor: "sordu",
+  sunuyor: "sundu",
+  taşıyor: "taşıdı",
+  temizliyor: "temizledi",
+  tıklıyor: "tıkladı",
+  veriyor: "verdi",
+  yapıyor: "yaptı",
+  yayımlıyor: "yayımladı",
+  yazdırıyor: "yazdırdı",
+  yazıyor: "yazdı",
+  yönetiyor: "yönetti",
+  yüklüyor: "yükledi",
+  çalıştırıyor: "çalıştırdı",
+  çalışıyor: "çalıştı",
+  çekiyor: "çekti"
+};
+const EN = {
+  asking: "asked",
+  bringing: "brought",
+  building: "built",
+  changing: "changed",
+  checking: "checked",
+  clearing: "cleared",
+  clicking: "clicked",
+  converting: "converted",
+  generating: "generated",
+  raising: "raised",
+  calling: "called",
+  carrying: "carried",
+  closing: "closed",
+  reopening: "reopened",
+  approving: "approved",
+  marking: "marked",
+  hunting: "hunted",
+  forgetting: "forgot",
+  resizing: "resized",
+  comparing: "compared",
+  connecting: "connected",
+  copying: "copied",
+  counting: "counted",
+  deleting: "deleted",
+  downloading: "downloaded",
+  driving: "drove",
+  fetching: "fetched",
+  finding: "found",
+  handing: "handed",
+  installing: "installed",
+  joining: "joined",
+  listing: "listed",
+  loading: "loaded",
+  looking: "looked",
+  making: "made",
+  merging: "merged",
+  moving: "moved",
+  naming: "named",
+  opening: "opened",
+  overwriting: "overwrote",
+  packing: "packed",
+  picking: "picked",
+  printing: "printed",
+  processing: "processed",
+  publishing: "published",
+  putting: "put",
+  querying: "queried",
+  reading: "read",
+  removing: "removed",
+  renaming: "renamed",
+  running: "ran",
+  saving: "saved",
+  searching: "searched",
+  sending: "sent",
+  setting: "set",
+  showing: "showed",
+  starting: "started",
+  stopping: "stopped",
+  switching: "switched",
+  taking: "took",
+  thinking: "thought",
+  throwing: "threw",
+  tidying: "tidied",
+  typing: "typed",
+  undoing: "undid",
+  updating: "updated",
+  using: "used",
+  waiting: "waited",
+  working: "worked",
+  writing: "wrote"
+};
+const EN_LEAD = /(^|, then |\bor |\band )([A-Za-z]+ing)(?=$|[\s,)])/g;
+const TR_VERB = /(?<![\p{L}\p{N}._/-])[\p{L}]+yor(?=$|[\s,)])/gu;
+const NAMED = /(“[^”]*”|"[^"]*"|: .*?(?=, then |, sonra |$))/;
+const withCase = (word, past) => word[0] === word[0]?.toUpperCase() ? past[0]?.toUpperCase() + past.slice(1) : past;
+const STATES = { tr: [/\bsilinir\)/g, "silindi)"], en: [/\bare lost\)/g, "were lost)"] };
+function pastOfPart(text, lang) {
+  const [state, past] = STATES[lang];
+  if (lang === "tr")
+    return text.replace(TR_VERB, (word) => TR[word.toLocaleLowerCase("tr")] === undefined ? word : withCase(word, TR[word.toLocaleLowerCase("tr")])).replace(state, past);
+  return text.replace(state, past).replace(EN_LEAD, (all, lead, word) => {
+    const past = EN[word.toLowerCase()];
+    return past === undefined ? all : lead + withCase(word, past);
+  });
+}
+function doneOf(sentence, lang) {
+  const at = sentence.search(NAMED);
+  if (at < 0)
+    return pastOfPart(sentence, lang);
+  const named = NAMED.exec(sentence.slice(at))?.[0] ?? "";
+  return pastOfPart(sentence.slice(0, at), lang) + named + doneOf(sentence.slice(at + named.length), lang);
 }
 
 const NAME_MAX = 48;
@@ -1624,19 +2258,21 @@ const TOOLS = {
   KillShell: STOP,
   TaskStop: STOP,
   Artifact: [["Publishing a page you can open", "Açabileceğin bir sayfa yayımlıyor"]],
+  SendUserFile: [["Sending you a file", "Sana bir dosya gönderiyor"]],
   ScheduleWakeup: TIMER,
   CronCreate: TIMER,
   EnterWorktree: [["Making a separate copy of the project to work in", "Çalışmak için projenin ayrı bir kopyasını açıyor"]]
 };
 const BROWSER = ["Using the browser", "Tarayıcıyı kullanıyor"];
 const SERVERS = [
-  [/browser|chrome|playwright/i, BROWSER],
+  [/brows|chrome|playwright/i, BROWSER],
   [/computer/i, ["Using the mouse and keyboard on this computer", "Bu bilgisayarda fareyi ve klavyeyi kullanıyor"]],
   [/github/i, ["Working on GitHub", "GitHub üzerinde çalışıyor"]],
   [/context7/i, ["Reading a library’s up-to-date manual", "Bir kütüphanenin güncel kılavuzunu okuyor"]],
   [/\brea\b/i, ["Taking an app apart to see how it works", "Bir uygulamanın içini açıp nasıl çalıştığına bakıyor"]],
   [/simulator/i, ["Using the iPhone simulator", "iPhone simülatörünü kullanıyor"]],
   [/terminal/i, ["Looking at your terminal", "Terminaline bakıyor"]],
+  [/ccd_(session|sidebar|window)/i, ["Working with your chats", "Sohbetlerinle çalışıyor"]],
   [/ccd_|savvy|modz|skins|transceiver/i, ["Updating what the app shows you", "Uygulamanın sana gösterdiklerini güncelliyor"]]
 ];
 const BROWSER_ACTS = [
@@ -1647,6 +2283,12 @@ const BROWSER_ACTS = [
   [/type|fill|form_input|select/, ["Typing into the page", "Sayfaya yazı yazıyor"]],
   [/console|network|javascript|evaluate/, ["Checking how the page runs", "Sayfanın nasıl çalıştığını denetliyor"]]
 ];
+const AIMED = {
+  browserOpen: ["Opening {x} in the browser", "Tarayıcıda {x} sayfasını açıyor"],
+  browserAsk: ["Searching for “{x}” in the browser", "Tarayıcıda “{x}” arıyor"],
+  serviceOpen: ["Opening {x} through the connected “{s}” service", "Bağlı “{s}” servisiyle {x} adresini açıyor"],
+  serviceAsk: ["Searching for “{x}” through the connected “{s}” service", "Bağlı “{s}” servisiyle “{x}” arıyor"]
+};
 const OTHER = {
   service: ["Using the connected “{x}” service", "Bağlı “{x}” servisini kullanıyor"],
   tool: ["Using the “{x}” tool", "“{x}” aracını kullanıyor"],
@@ -1666,15 +2308,39 @@ function namedOf(value, as) {
     return clip(text.replace(/^select:/, "").split(",").map((name) => (name.split("__").at(-1) ?? name).replace(/_+/g, " ").trim()).join(", "));
   return clip(text);
 }
-function serviceSay(tool, lang) {
+const URL_FIELDS = ["url", "uri", "href", "page_url"];
+const ASK_FIELDS = ["query", "q", "search", "search_query"];
+const GOTO = /\bgoto\(\s*['"`]([^'"`]+)/;
+const SQL = /^\s*(select|insert|update|delete|with|create|alter|drop)\b/i;
+function aimOf(fields) {
+  const texts = Object.values(fields).filter((value) => typeof value === "string");
+  const url = URL_FIELDS.map((key) => fields[key]).find((value) => typeof value === "string") ?? texts.map((text) => GOTO.exec(text)?.[1]).find(Boolean);
+  const host = namedOf(url, "host").replace(/^www\./, "");
+  if (host !== "")
+    return { open: host };
+  const ask = ASK_FIELDS.map((key) => fields[key]).find((value) => typeof value === "string" && value.trim() !== "" && !SQL.test(value));
+  return typeof ask === "string" ? { ask: namedOf(ask, undefined) } : undefined;
+}
+function aimedSay(aim, server, lang) {
+  const isBrowser = server === "";
+  const entry = "open" in aim ? isBrowser ? AIMED.browserOpen : AIMED.serviceOpen : isBrowser ? AIMED.browserAsk : AIMED.serviceAsk;
+  return fill(textOf(entry, lang).replace("{s}", server), "open" in aim ? aim.open : aim.ask);
+}
+function serviceSay(tool, fields, lang) {
   const [, server = "", ...rest] = tool.split("__");
   const name = rest.join(" ");
+  if (own(TOOLS, rest.join("__")) !== undefined)
+    return plainCall(rest.join("__"), fields, lang);
   const known = SERVERS.find(([pattern]) => pattern.test(server))?.[1];
+  const aim = aimOf(fields);
+  const act = BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1];
   if (known === BROWSER)
-    return textOf(BROWSER_ACTS.find(([pattern]) => pattern.test(name))?.[1] ?? BROWSER, lang);
+    return aim !== undefined && (act === undefined || act === BROWSER_ACTS[0]?.[1]) ? aimedSay(aim, "", lang) : textOf(act ?? BROWSER, lang);
   if (known !== undefined)
     return textOf(known, lang);
   const isId = /^[0-9a-f-]{20,}$/i.test(server);
+  if (aim !== undefined)
+    return aimedSay(aim, (isId ? name : server).replace(/[_-]+/g, " "), lang);
   return fill(textOf(isId ? OTHER.tool : OTHER.service, lang), clip((isId ? name : server).replace(/[_-]+/g, " ")));
 }
 function plainCall(tool, input, lang) {
@@ -1684,8 +2350,8 @@ function plainCall(tool, input, lang) {
     return command.trim() === "" ? textOf(OTHER.command, lang) : plainShell(command, lang);
   }
   if (tool.startsWith("mcp__"))
-    return serviceSay(tool, lang);
-  const known = TOOLS[tool];
+    return serviceSay(tool, fields, lang);
+  const known = own(TOOLS, tool);
   if (known === undefined)
     return fill(textOf(OTHER.tool, lang), clip(tool));
   const [entry, field, as] = known;
@@ -1693,6 +2359,17 @@ function plainCall(tool, input, lang) {
   const template = textOf(entry, lang);
   return named === "" && /(^|[^[])\{x\}/.test(template.replace(/\[[^\]]*\]/g, "")) ? fill(textOf(OTHER.tool, lang), tool) : fill(template, named);
 }
+[
+  ...Object.values(TOOLS).map(([entry]) => entry),
+  ...SERVERS.map(([, entry]) => entry),
+  ...BROWSER_ACTS.map(([, entry]) => entry),
+  ...Object.values(AIMED),
+  ...Object.values(OTHER),
+  VERSION,
+  ...Object.values(COMMANDS),
+  ...Object.values(FAMILIES).flatMap((family) => [family.rest, ...Object.values(family.sub)]),
+  ...Object.entries(SHELL).filter(([name]) => name !== "then" && name !== "more").map(([, entry]) => entry)
+];
 
 const NARROW = "iljtf.,:;|!'` ()[]";
 const WIDE = "mwMW@%";
@@ -1970,11 +2647,11 @@ function planPill(model, step, top) {
   const label = `<text x="28" y="${top + 16}" font-size="11.5"><tspan class="hi" font-weight="600">${escape(lead)}</tspan>${title === "" ? "" : `<tspan class="mid"> · ${escape(title)}</tspan>`}</text>`;
   return { svg: `<rect x="0.5" y="${top + 0.5}" width="${width - 1}" height="${PILL_H - 1}" rx="${PILL_H / 2}" fill="var(--track)"/>${flag}${label}`, height: PILL_H + 12 };
 }
-const doingOf = (step) => plainCall(step.tool, { file_path: step.file, notebook_path: step.file }, lang());
+const doingOf = (step) => doneOf(plainCall(step.tool, { file_path: step.file, notebook_path: step.file }, lang()), lang());
 function detailSvg(model) {
   const step = model.steps[model.index];
   const { add, del } = countChanges(step.diff);
-  const meta = [doingOf(step), step.file, step.note, step.tool].filter(Boolean).join(" · ");
+  const meta = [doingOf(step), folderOf(step.file) || words().projectRoot, step.note, step.tool].filter(Boolean).join(" · ");
   const metaLines = wrap(meta, { width: model.width, size: 12, maxLines: 2 });
   const head = [
     `<text x="0" y="22" class="group lo">${escape(words().editNumber(model.index + 1, model.steps.length))}</text>`,
@@ -1999,7 +2676,7 @@ const HUB_PANE = "replay";
 function hubOf(replay) {
   if (replay === null || replay.steps.length === 0)
     return { detail: "", tone: "idle" };
-  return { detail: editFacts(replay.steps).title, tone: "ok" };
+  return { detail: words().hubLastTurn(editFacts(replay.steps).title), tone: "ok" };
 }
 function isOpenFor(value, pane) {
   return typeof value === "object" && value !== null && value.pane === pane;
@@ -2022,13 +2699,20 @@ function buttons(ui, model, on) {
     label: w.prev,
     dimColor: isFirst,
     onPress: on.onPrev
-  }), h(Button, {
+  }), isLast ? h(Button, {
+    key: "rt-finish",
+    variant: "primary",
+    hotkey: "n",
+    label: w.finish,
+    autoFocus: true,
+    onPress: on.onFinish
+  }) : h(Button, {
     key: "rt-next",
     variant: "primary",
     hotkey: "n",
-    label: isLast ? w.finish : w.next,
+    label: w.next,
     autoFocus: true,
-    onPress: isLast ? on.onFinish : on.onNext
+    onPress: on.onNext
   }), h(Button, {
     key: "rt-turns",
     variant: "secondary",
@@ -2050,7 +2734,7 @@ function buttons(ui, model, on) {
 const MAX_DIFF_LINES = 12;
 const CODE_SIZE = 12.5;
 const CHAR = CODE_SIZE * MONO_EM;
-const ROW_H$1 = 20;
+const ROW_H = 20;
 const PAD_Y = 6;
 const SIGN_X = 12;
 const CODE_X = 28;
@@ -2076,7 +2760,7 @@ function wordRect(line, y, maxChars) {
   const end = Math.min(line.span.end, maxChars);
   if (end <= start)
     return "";
-  return `<rect x="${CODE_X + start * CHAR - 1}" y="${y + 2}" width="${(end - start) * CHAR + 2}" height="${ROW_H$1 - 4}" rx="3" fill="${WORD[line.op]}"/>`;
+  return `<rect x="${CODE_X + start * CHAR - 1}" y="${y + 2}" width="${(end - start) * CHAR + 2}" height="${ROW_H - 4}" rx="3" fill="${WORD[line.op]}"/>`;
 }
 function diffRow$1(line, y, inner) {
   if (line.op === "~")
@@ -2085,7 +2769,7 @@ function diffRow$1(line, y, inner) {
   const code = `<text x="${CODE_X}" y="${y + 14.5}" class="mono ${line.op === " " ? "lo" : "hi"}" font-size="${CODE_SIZE}" xml:space="preserve">${escape(shown)}</text>`;
   if (line.op === " ")
     return code;
-  const tint = `<rect x="1" y="${y}" width="${inner.width - 2}" height="${ROW_H$1}" fill="${TINT[line.op]}"/>`;
+  const tint = `<rect x="1" y="${y}" width="${inner.width - 2}" height="${ROW_H}" fill="${TINT[line.op]}"/>`;
   const sign = `<text x="${SIGN_X}" y="${y + 14.5}" class="mono ${SIGN_CLS[line.op]}" font-size="${CODE_SIZE}">${SIGN[line.op]}</text>`;
   return `${tint}${wordRect(line, y, inner.maxChars)}${sign}${code}`;
 }
@@ -2124,14 +2808,14 @@ function noteOf$1(shownCount, hidden) {
 }
 function diffSvg(model) {
   const shown = model.lines.slice(0, MAX_DIFF_LINES);
-  const hidden = model.lines.length - shown.length;
+  const hidden = model.lines.slice(MAX_DIFF_LINES).filter((line) => line.op !== "~").length;
   const extra = hidden > 0 || shown.length === 0 ? 1 : 0;
-  const boxH = PAD_Y * 2 + (shown.length + extra) * ROW_H$1;
+  const boxH = PAD_Y * 2 + (shown.length + extra) * ROW_H;
   const longest = Math.min(LINE_CHARS_MAX, Math.max(0, ...shown.map(charsOf)));
   const contentWidth = Math.max(model.width, Math.ceil(CODE_X + longest * CHAR + CODE_PAD_RIGHT));
   const inner = { width: contentWidth, maxChars: Math.floor((contentWidth - CODE_X - CODE_PAD_RIGHT) / CHAR) };
-  const rows = shown.map((line, n) => diffRow$1(line, PAD_Y + n * ROW_H$1, inner));
-  const tail = PAD_Y + shown.length * ROW_H$1 + 14;
+  const rows = shown.map((line, n) => diffRow$1(line, PAD_Y + n * ROW_H, inner));
+  const tail = PAD_Y + shown.length * ROW_H + 14;
   const note = noteOf$1(shown.length, hidden);
   const noteSvg = note === "" ? "" : `<text x="${CODE_X}" y="${tail}" class="lo" font-size="11.5">${note}</text>`;
   const box = `<rect x="0.5" y="0.5" width="${contentWidth - 1}" height="${boxH - 1}" rx="8" fill="var(--inset)" stroke="var(--line)"/>`;
@@ -2143,7 +2827,6 @@ function diffSvg(model) {
 
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
 const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
-const HAS_DONE = /\bdata-m-done\b/;
 const WIDTH = /\swidth="([\d.]+)"/;
 const CLASS = /\sclass="([^"]*)"/;
 const STYLE = /\sstyle="([^"]*)"/;
@@ -2171,9 +2854,9 @@ function slideFills(before, now) {
   });
 }
 function drawDone(before, now) {
-  if (HAS_DONE.test(before))
-    return now;
-  return now.replace(DONE, (tag) => withClass(tag, "m-draw", ' pathLength="1"'));
+  const had = (before.match(DONE) ?? []).length;
+  let index = 0;
+  return now.replace(DONE, (tag) => index++ < had ? tag : withClass(tag, "m-draw", ' pathLength="1"'));
 }
 function markChanges(before, now) {
   return drawDone(before, slideFills(before, now));
@@ -2181,24 +2864,34 @@ function markChanges(before, now) {
 
 const STAGGER_MS = 45;
 const EASE = "cubic-bezier(.2,.8,.2,1)";
-const SHEEN = "#A39E93";
+const INK = (cls) => `.${cls}{fill:#fff}@media (prefers-color-scheme: light){.${cls}{fill:#000}}`;
 const RULES = {
-  "m-in": `.m-in{animation:m-in .42s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(8px)}}`,
+  "m-in": `.m-in{animation:m-in .2s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(4px)}}`,
   "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
   "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
   "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
-  "m-flash": ".m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.9}to{opacity:0}}",
+  "m-pop": `.m-pop{transform-box:fill-box;transform-origin:center;animation:m-pop .32s ${EASE}}@keyframes m-pop{40%{transform:scale(1.14)}}`,
+  "m-flash": `${INK("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
   "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
   "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
   "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
   "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s ease-out infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
-  "m-wash": `.m-wash{fill:#8E8A80;opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.12}`,
-  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .2s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
+  "m-scan": `.m-scan{animation:m-scan 1.6s ${EASE} infinite}@keyframes m-scan{0%{opacity:0}20%,70%{opacity:1}to{opacity:0;transform:translateY(var(--m-scan,8px))}}`,
+  "m-write": `.m-write{stroke-dasharray:1;animation:m-write 1.4s ${EASE} infinite}@keyframes m-write{from{stroke-dashoffset:1}60%,to{stroke-dashoffset:0}}`,
+  "m-caret": ".m-caret{animation:m-caret 1s steps(1) infinite}@keyframes m-caret{50%{opacity:0}}",
+  "m-sweep": ".m-sweep{transform-box:fill-box;transform-origin:center;animation:m-sweep 1.6s ease-in-out infinite}@keyframes m-sweep{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}",
+  "m-ticks": `.m-ticks>*{animation:m-ticks 1.8s ${EASE} infinite}.m-ticks>:nth-child(2){animation-delay:.3s}.m-ticks>:nth-child(3){animation-delay:.6s}@keyframes m-ticks{0%,8%{opacity:0;transform:translateY(2px)}24%,84%{opacity:1;transform:none}to{opacity:0}}`,
+  "m-wash": `${INK("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
+  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .12s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
 };
 const REDUCED = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+function motionRules(body) {
+  const isNew = (name) => !body.includes(`@keyframes ${name}{`) && !body.includes(`.${name}{`);
+  return Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body) && isNew(name)).map((name) => RULES[name]).join("");
+}
 function motionCss(body) {
-  const used = Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body));
-  return used.length === 0 ? "" : `${used.map((name) => RULES[name]).join("")}${REDUCED}`;
+  const rules = motionRules(body);
+  return rules === "" ? "" : `${rules}${REDUCED}`;
 }
 Object.values(RULES).join("");
 const isEntering = (cue) => cue.phase === "enter";
@@ -2207,7 +2900,7 @@ function entering(body, cue, kind = "in") {
     return body;
   return `<g class="m-${kind}" style="animation-delay:${cue.order * STAGGER_MS}ms">${body}</g>`;
 }
-const FLASH = `<rect x="0" y="0" width="100%" height="100%" rx="10" fill="${SHEEN}" fill-opacity=".22" class="m-flash"/>`;
+const FLASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-flash"/>';
 const WASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-wash"/>';
 
 function stableDrawings() {
@@ -2395,6 +3088,7 @@ function terminalView(ui, model, site) {
   const shown = windowOf(model.steps.length, model.index);
   const maxDiff = site.isCompact ? Math.max(MIN_DIFF_ROWS, Math.min(MAX_DIFF_LINES, site.maxRows - BAND_CHROME_ROWS)) : MAX_DIFF_LINES;
   const lines = step.diff.slice(0, maxDiff);
+  const hidden = step.diff.slice(maxDiff).filter((line) => line.op !== "~").length;
   const w = words();
   const meta = [doingOf(step), folderOf(step.file) || w.projectRoot, step.note, step.tool].filter(Boolean).join(" · ");
   return h(Box, {
@@ -2419,10 +3113,10 @@ function terminalView(ui, model, site) {
   }, meta)), contextRows(ui, step, model.explain === "pending"), h(Box, {
     key: "rt-diff",
     flexDirection: "column"
-  }, lines.map((line, n) => diffRow(ui, line, `rt-d${n}`)), step.diff.length > maxDiff && h(Text, {
+  }, lines.map((line, n) => diffRow(ui, line, `rt-d${n}`)), hidden > 0 && h(Text, {
     key: "rt-more",
     dimColor: true
-  }, `  ${w.moreLines(step.diff.length - maxDiff)}`), step.diff.length === 0 && h(Text, {
+  }, `  ${w.moreLines(hidden)}`), step.diff.length === 0 && h(Text, {
     key: "rt-empty",
     dimColor: true
   }, `  (${w.noLineChanges})`)), buttons(ui, model, site.on));
@@ -2650,15 +3344,11 @@ function dateText(at) {
   return w.date(w.months[day.getMonth()] ?? "", day.getDate(), `${twoDigits(day.getHours())}:${twoDigits(day.getMinutes())}`);
 }
 
-const ROW_H = 48;
-const ROW_X = 12;
-const CHEVRON_ROOM = 28;
 const TITLE_SIZE = 13;
 const META_SIZE = 12;
 const LINE_H = 18;
 const NOTE_SIZE = 13;
 const NOTE_LINES_MAX = 3;
-const CHEVRON_CSS = ".chev{transition:transform .16s cubic-bezier(.2,.8,.2,1)}svg:hover .chev{transform:translateX(2px)}";
 function headSvg(head) {
   const metaWidth = head.meta === "" ? 0 : measure(head.meta, META_SIZE) + 12;
   const quote = head.quote === undefined || head.quote === "" ? "" : `<text x="0" y="42" class="mid" font-size="12.5" font-style="italic">${escape(fit(`“${head.quote}”`, head.width, 12.5))}</text>`;
@@ -2681,23 +3371,8 @@ function noteSvg(note) {
   const height = 22 + rest.length * LINE_H;
   return { source: svgDoc({ width: note.width, height, theme: note.theme }, lead + lines.join("")), height, alt: [note.lead, note.rest].filter(Boolean).join(". ") };
 }
-const chevron = (x, y) => `<g class="chev"><path d="M${x} ${y - 4.5}l4.5 4.5-4.5 4.5" fill="none" stroke="var(--lo)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></g>`;
-function rowSvg(spec) {
-  const tag = spec.tag === undefined ? "" : `<tspan class="mid" font-weight="600">${escape(spec.tag)}</tspan><tspan class="lo"> · </tspan>`;
-  const tagWidth = spec.tag === undefined ? 0 : measure(`${spec.tag} · `, META_SIZE);
-  const room = spec.width - ROW_X - (spec.isPressable ? CHEVRON_ROOM : ROW_X);
-  const title = `<text x="${ROW_X}" y="21" class="title hi">${escape(fit(spec.title, room, TITLE_SIZE))}</text>`;
-  const meta = `<text x="${ROW_X}" y="37" class="label">${tag}<tspan class="lo">${escape(fit(spec.meta, room - tagWidth, META_SIZE))}</tspan></text>`;
-  const body = `${title}${meta}${spec.isPressable ? chevron(spec.width - 18, ROW_H / 2) : ""}`;
-  return svgDoc({ width: spec.width, height: ROW_H, theme: spec.theme }, body, spec.isPressable ? CHEVRON_CSS : "");
-}
 const turnTitle = (row) => row.ask === "" ? words().untitled : `“${row.ask}”`;
 const turnMeta = (row, now) => [words().turnN(row.n), words().editsAndFiles(row.edits, row.files), ageText(row.at, now)].filter(Boolean).join(" · ");
-function turnRowSvg(row, look) {
-  const title = turnTitle(row);
-  const meta = turnMeta(row, look.now);
-  return { source: rowSvg({ width: look.width, theme: look.theme, title, meta, isPressable: true }), height: ROW_H, alt: `${title}. ${meta}` };
-}
 function sessionFacts(row) {
   const w = words();
   if (row.isUnreadable === true)
@@ -2707,74 +3382,38 @@ function sessionFacts(row) {
   const facts = row.edits === 0 ? `${w.turnCount(row.turns)} · ${w.noEdits}` : w.turnsAndEdits(row.turns, row.edits);
   return row.isCut ? `${facts} · ${w.cut}` : facts;
 }
-function sessionRowSvg(row, look) {
-  const w = words();
-  const title = row.title === "" ? w.untitled : row.title;
-  const meta = [dateText(row.at), sessionFacts(row)].filter(Boolean).join(" · ");
-  const tag = row.isCurrent ? w.thisSession : undefined;
-  const source = rowSvg({ ...look, title, meta, ...tag === undefined ? {} : { tag } });
-  return { source, height: ROW_H, alt: [tag, title, meta].filter(Boolean).join(". ") };
-}
 
-const BLANK = "ㅤ";
-const CELL_PX = 11.9;
-const BUTTON_PX = 28;
-const RUN_SPAN = 2;
-const LINE_SPAN = "400%";
-function PressCover(ui, o) {
+function ActionRow(ui, o) {
   const { Box, Button } = ui;
-  const lines = Math.max(1, Math.floor(o.height / (BUTTON_PX * 2)));
-  const label = BLANK.repeat(Math.ceil(o.width * RUN_SPAN / CELL_PX));
   const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
   return h(Box, {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: "column",
-    justifyContent: "center",
-    overflow: "hidden"
-  }, Array.from({ length: lines }, (_, i) => h(Box, {
-    key: `${o.key}~line${i}`,
+    key: o.box,
     flexDirection: "row",
-    width: LINE_SPAN,
-    marginLeft: -1,
+    columnGap: 1,
+    paddingBottom: o.spaceBelow ?? 0
+  }, o.mark ?? null, h(Box, {
+    flexDirection: "column",
+    flexGrow: 1,
+    flexShrink: 1
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    flexWrap: "wrap",
+    flexGrow: 1,
+    flexShrink: 1
+  }, o.head), h(Box, {
     flexShrink: 0
   }, h(Button, {
-    key: i === 0 ? o.key : `${o.key}~${i}`,
-    label,
-    plain: true,
-    ...i === 0 ? hotkey : {},
+    key: o.key,
+    label: o.label,
+    variant: "secondary",
+    ...hotkey,
     onPress: o.onPress
-  }))));
-}
-const STILL = "<style>*{animation:none!important;transition:none!important}</style>";
-const stillSource = (source) => source.replace(/<\/svg>\s*$/, `${STILL}</svg>`);
-function stillSvg(ui, drawing) {
-  if (drawing.type !== "Svg")
-    return drawing;
-  const { Svg } = ui;
-  const { key, source, alt, width, height } = drawing.props;
-  return h(Svg, {
-    key,
-    source: stillSource(source),
-    alt,
-    width,
-    height
-  });
-}
-const FALLBACK_PX = 52;
-const FALLBACK_WIDTH_PX = 360;
-function PressRow(ui, o) {
-  const { Box } = ui;
-  const props = o.drawing.type === "Svg" ? o.drawing.props : {};
-  const width = props.width ?? FALLBACK_WIDTH_PX;
-  const height = props.height ?? FALLBACK_PX;
-  return h(Box, {
-    key: o.box,
-    alignSelf: "flex-start"
-  }, stillSvg(ui, o.drawing), PressCover(ui, { key: o.key, width, height, hotkey: o.hotkey, onPress: o.onPress }));
+  }))), o.body ?? null));
 }
 
 const HOTKEYS = 9;
@@ -2790,12 +3429,9 @@ function noteOf(status, notes) {
 }
 function turnsBody(turns, view) {
   const w = words();
-  const look = { width: view.site.width, theme: view.site.theme, now: view.now };
   const rows = turns.rows.slice(0, view.shown).map((row) => {
-    const drawing = () => turnRowSvg(row, look);
     const text = { title: turnTitle(row), meta: turnMeta(row, view.now) };
-    const { now, ...still } = look;
-    return { key: `rt-turn-${row.n}`, drawing, shows: { row, look: still }, text, button: { label: w.watchTurn, onPress: () => view.site.on.onTurn(row.n) } };
+    return { key: `rt-turn-${row.n}`, text, button: { label: w.watchTurn, onPress: () => view.site.on.onTurn(row.id) } };
   });
   const edits = turns.rows.reduce((sum, row) => sum + row.edits, 0);
   const facts = [turns.status === "ready" ? w.turnsAndEdits(turns.prompts, edits) : "", turns.isCut ? w.cut : ""].filter(Boolean);
@@ -2806,13 +3442,11 @@ function turnsBody(turns, view) {
 }
 function sessionsBody(sessions, view) {
   const w = words();
-  const look = { width: view.site.width, theme: view.site.theme };
   const rows = sessions.rows.slice(0, view.shown).map((row) => {
     const hasEdits = row.edits === null || row.edits > 0;
-    const drawing = () => sessionRowSvg(row, { ...look, isPressable: hasEdits });
     const button = hasEdits ? { label: w.openSession, onPress: () => view.site.on.onSession(row.id) } : null;
     const meta = [row.isCurrent ? w.thisSession : "", dateText(row.at), sessionFacts(row)].filter(Boolean).join(" · ");
-    return { key: `rt-session-${row.id}`, drawing, text: { title: row.title === "" ? w.untitled : row.title, meta }, button };
+    return { key: `rt-session-${row.id}`, text: { title: row.title === "" ? w.untitled : row.title, meta }, button };
   });
   const lines = [w.sessionsSub(sessions.rows.length + sessions.older), sessions.older > 0 ? w.older(sessions.older) : ""].filter(Boolean);
   const head = { width: view.site.width, theme: view.site.theme, title: w.sessionsTitle, meta: "", lines };
@@ -2821,7 +3455,7 @@ function sessionsBody(sessions, view) {
   return { head, note, rows, more: Math.max(0, sessions.rows.length - view.shown), other };
 }
 function bottomRow(ui, body, on) {
-  const { Box, Button } = ui;
+  const { Box, Button, Text } = ui;
   const w = words();
   return h(Box, {
     key: "rt-list-buttons",
@@ -2839,9 +3473,12 @@ function bottomRow(ui, body, on) {
     plain: true,
     dimColor: true,
     hotkey: "m",
-    label: `${w.more} (${body.more})`,
+    label: w.more,
     onPress: on.onMore
-  }), h(Box, {
+  }), body.more > 0 && h(Text, {
+    key: "rt-more-count",
+    dimColor: true
+  }, `(${body.more})`), h(Box, {
     flexGrow: 1
   }), h(Button, {
     key: "rt-close",
@@ -2853,16 +3490,24 @@ function bottomRow(ui, body, on) {
   }));
 }
 const hotkeyOf = (k) => k < HOTKEYS ? { hotkey: String(k + 1) } : {};
-function desktopRow(ui, row, at) {
-  const { Box } = ui;
-  const isPressable = row.button !== null;
-  const drawing = at.draw(row.drawing(), `${row.key}-svg`, { isRow: isPressable, shows: row.shows });
+function desktopRow(ui, row) {
+  const { Box, Text } = ui;
+  const head = [h(Text, {
+    key: "title",
+    weight: "semibold"
+  }, row.text.title)];
+  const body = [h(Text, {
+    key: "meta",
+    dimColor: true,
+    size: "footnote"
+  }, row.text.meta)];
   if (row.button === null)
     return h(Box, {
       key: row.key,
-      alignSelf: "flex-start"
-    }, drawing);
-  return PressRow(ui, { box: row.key, key: `${row.key}-open`, onPress: row.button.onPress, drawing });
+      flexDirection: "column",
+      paddingBottom: 1
+    }, head, body);
+  return ActionRow(ui, { box: row.key, key: `${row.key}-open`, label: row.button.label, head, body, spaceBelow: 1, onPress: row.button.onPress });
 }
 function desktopList(ui, body, site) {
   const { Box, Svg } = ui;
@@ -2884,7 +3529,7 @@ function desktopList(ui, body, site) {
   }, draw(head, "rt-list-head"), note !== null && draw(note, "rt-list-note"), body.rows.length > 0 && h(Box, {
     key: "rt-list-rows",
     flexDirection: "column"
-  }, body.rows.map((row) => desktopRow(ui, row, { draw }))), bottomRow(ui, body, site.on));
+  }, body.rows.map((row) => desktopRow(ui, row))), bottomRow(ui, body, site.on));
 }
 function terminalRow(ui, row, k) {
   const { Box, Text, Button } = ui;
@@ -3130,6 +3775,10 @@ function hookRecording(on) {
     const byCommands = await read($, commandsAtom);
     if (e.agentId !== undefined || pending.length === 0 && byCommands === 0)
       return r;
+    if (pending.length === 0 && ((await read($, replayAtom))?.steps.length ?? 0) > 0) {
+      await update($, commandsAtom, () => 0);
+      return r;
+    }
     const turn = { quote: shortLine(e.answer ?? ""), ask: shortLine(flags.ask), at: await $.clock.now(), ...byCommands > 0 ? { byCommands } : {} };
     await update($, replayAtom, () => ({ id: e.turnId, steps: pending, explain: "none", ...turn }));
     await update($, pendingAtom, () => []);

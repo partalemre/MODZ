@@ -12,8 +12,8 @@ import { pill } from './svg-shapes'
 import { eyebrow } from './svg-text'
 import type { PillOpts, StatTileOpts } from './svg-shapes'
 import type { PaneMotion } from './moving'
-import { LINE_KEY, palette, ROLE_KEY, ROLES } from './tokens'
-import type { Palette, Role, ThemeKey } from './tokens'
+import { LINE_KEY, ROLE_KEY, ROLES } from './tokens'
+import type { Role, ThemeKey } from './tokens'
 import { planButtons } from './ui-buttons'
 import type { ButtonSpec, ButtonVariant } from './ui-buttons'
 
@@ -102,20 +102,13 @@ export function HeaderBlock(draw: DrawCtx, o: HeaderOpts): RenderElement {
 
 export type CardOpts = { header?: HeaderOpts; role?: Role; isDanger?: boolean; children?: RenderChildren }
 
-function borderOf(isText: boolean, p: Palette, role?: Role): string {
-  if (isText) return role ? ROLE_KEY[role] : LINE_KEY
-
-  return role ? p.roles[role].line : p.line
-}
-
-// Round border informs, single border asks for a consequential decision (Flare line).
+// Round border informs, single border asks for a consequential decision (Flare). Theme keys only, no fill: the card
+// sits on the app's own ground in whatever theme it wears (rule A).
 export function Card(draw: DrawCtx, o: CardOpts): RenderElement {
-  const { ui, surface, isLight } = draw
+  const { ui } = draw
   const { Box } = ui
-  const isText = isTextSurface(ui, surface)
-  const p = palette(isLight)
   const role = o.isDanger ? 'danger' : o.role
-  const borderColor = borderOf(isText, p, role)
+  const borderColor = role ? ROLE_KEY[role] : LINE_KEY
   const header = o.header ? HeaderBlock(draw, { role, ...o.header }) : null
 
   return (
@@ -123,7 +116,6 @@ export function Card(draw: DrawCtx, o: CardOpts): RenderElement {
       flexDirection="column"
       borderStyle={o.isDanger ? 'single' : 'round'}
       borderColor={borderColor}
-      backgroundColor={isText ? undefined : p.card}
       paddingX={CARD_PAD_X}
       paddingY={CARD_PAD_Y}
       gap={1}
@@ -165,15 +157,11 @@ export function ButtonRow(draw: DrawCtx, o: ButtonRowOpts): RenderElement {
 
 export type HighlightOpts = { text: string; role: Role }
 
-// Tint behind, role colour in front, not bold; one padding space each side on the desktop.
+// The role's theme key, not bold: an accent word (rule A). No hex tint behind it; a theme key follows the app.
 export function Highlight(draw: DrawCtx, o: HighlightOpts): RenderElement {
-  const { ui, surface, isLight } = draw
-  const { Text } = ui
+  const { Text } = draw.ui
 
-  if (isTextSurface(ui, surface)) return <Text color={ROLE_KEY[o.role]}>{o.text}</Text>
-
-  const c = palette(isLight).roles[o.role]
-  return <Text backgroundColor={c.tint} color={c.fg}>{` ${o.text} `}</Text>
+  return <Text color={ROLE_KEY[o.role]}>{o.text}</Text>
 }
 
 // ---------------------------------------------------------------------------

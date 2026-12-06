@@ -77,8 +77,9 @@ export function guess(chars: number, rate: Rate): number {
   return Math.max(1, Math.round(chars * perChar))
 }
 
+// A read with no text (a PDF, an image) gives a length nothing can be guessed from: it gets no figure, not "~1".
 const guessed = (reads: readonly PendingRead[], rate: Rate): Attributed[] =>
-  reads.map(r => ({ file: r.file, cost: { tokens: guess(r.chars, rate), kind: 'guess', reads: 1 } }))
+  reads.filter(r => r.chars > 0).map(r => ({ file: r.file, cost: { tokens: guess(r.chars, rate), kind: 'guess', reads: 1 } }))
 
 // A read's own characters: its result's text without the reminders the engine appended to it.
 const ownChars = (r: PendingRead, b: Block): number => (r.chars > 0 ? Math.min(r.chars, b.chars) : b.chars)
@@ -89,12 +90,12 @@ export function attribute(step: { reads: readonly PendingRead[]; added: Added | 
   const total = added?.blocks.reduce((s, b) => s + b.chars, 0) ?? 0
   if (!added || grown <= 0 || total <= 0 || added.blocks.some(b => b.isOpaque)) return guessed(reads, rate)
   const isAlone = reads.length === 1 && added.blocks.length === 1 && !added.hasThinking
-  return reads.map(r => {
+  return reads.flatMap((r): Attributed[] => {
     const b = added.blocks.find(x => x.id === r.id)
-    if (!b) return guessed([r], rate)[0] as Attributed
+    if (!b) return guessed([r], rate)
     const own = ownChars(r, b)
-    if (isAlone && own === b.chars) return { file: r.file, cost: { tokens: grown, kind: 'exact', reads: 1 } }
-    return { file: r.file, cost: { tokens: Math.max(1, Math.round((grown * own) / total)), kind: 'share', reads: 1 } }
+    if (isAlone && own === b.chars) return [{ file: r.file, cost: { tokens: grown, kind: 'exact', reads: 1 } }]
+    return [{ file: r.file, cost: { tokens: Math.max(1, Math.round((grown * own) / total)), kind: 'share', reads: 1 } }]
   })
 }
 

@@ -9,6 +9,8 @@ export type Grid = { cols: number; rows: number }
 export const state = {
   port: null as number | null,
   token: null as string | null,
+  // The program last forgotten, asked again before a new one is launched.
+  lost: null as { port: number; token: string } | null,
   open: false,
   pendingUrl: null as string | null,
   // The address last asked for, which the pane names until the first frame lands.

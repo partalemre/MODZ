@@ -95,10 +95,10 @@ export function brakeWhy(spec: BrakeSpec): string | null {
 
 const pad = (value: number): string => String(value).padStart(TWO_DIGITS, '0')
 
-// A local clock time, "14:20"; a weekly window's reset more than a day off adds the date, "14:20 12.11".
+// A local clock time, "14:20"; on another day than now it names the day, "Sal 14:20", past midnight too.
 export function clockOf(atMs: number, nowMs = atMs): string {
   const at = new Date(atMs)
   const time = `${pad(at.getHours())}:${pad(at.getMinutes())}`
 
-  return atMs - nowMs > DAY_MS ? `${time} ${pad(at.getDate())}.${pad(at.getMonth() + 1)}` : time
+  return at.toDateString() === new Date(nowMs).toDateString() ? time : `${words().weekday[at.getDay()]} ${time}`
 }

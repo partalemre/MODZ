@@ -1,4 +1,8 @@
-import { test } from 'claude-code/testing'
+import { expect, test } from 'claude-code/testing'
+
+import { bannerSvg } from '../hooks/svg-card'
+
+import { fixedInks } from './inks'
 
 import { BUILD_SCAN, EN, MINUTE, NOW, RESET_NUMSTAT, RESET_STATUS, mountBand, pass, start, stub, world } from './world'
 
@@ -8,7 +12,12 @@ import { BUILD_SCAN, EN, MINUTE, NOW, RESET_NUMSTAT, RESET_STATUS, mountBand, pa
 const NARROW_PANE = 50
 const NARROW_BAND = 65
 
-const show = async (label: string, ui: any) => (globalThis as any).console.log(`@@TREE@@${label}@@${JSON.stringify(await ui.drawn())}`)
+// Every preview tree is also held to rule A: no fixed colour on a word or a frame.
+const show = async (label: string, ui: any) => {
+  const tree = await ui.drawn()
+  expect(fixedInks(tree)).toEqual([])
+  ;(globalThis as any).console.log(`@@TREE@@${label}@@${JSON.stringify(tree)}`)
+}
 // A second size of the same site: drawn once, then let go so the next mount can take the site.
 const showOnce = async (label: string, ui: any) => {
   await show(label, ui)
@@ -56,13 +65,12 @@ const PUSH_ANSWERS = {
   'git rev-parse --abbrev-ref HEAD': 'main',
   'git log --oneline --no-decorate HEAD..origin/main': 'a1b2c3d fix: retry the token refresh once\n9e8f7a6 feat: dark mode for the settings page\n4d5e6f7 chore: bump vite to 6.2\n',
 }
-const MIGRATE_ANSWERS = { 'python3 manage.py showmigrations --plan': '[X]  auth.0001_initial\n[ ]  billing.0007_invoice_due_date\n[ ]  billing.0008_backfill_due_dates\n' }
 
 for (const theme of ['dark', 'light']) {
   const suffix = theme === 'light' ? '-light' : ''
 
   test(`preview: push, migrate, unmeasured and the open list (${theme})`, async ($, on) => {
-    const w = world({ ...EN, theme, answers: { files: BUILD_SCAN, ...PUSH_ANSWERS, ...MIGRATE_ANSWERS } })
+    const w = world({ ...EN, theme, answers: { files: BUILD_SCAN, ...PUSH_ANSWERS } })
     stub(on, w)
     await ($ as any).session.start({ surface: 'desktop', isInteractive: true, cwd: w.cwd })
     const cases: [string, string, number?][] = [['br-push', 'git push --force'], ['br-migrate', 'python3 manage.py migrate'], ['br-unset', 'rm -rf $OUT_DIR', NARROW_PANE]]
@@ -217,4 +225,11 @@ test('preview: terminal pane', async ($, on) => {
   await ui.press({ key: 'cancel' })
   await pass(w)
   await call
+})
+
+test('a narrow card keeps the whole warning sentence: its end says whether the files come back', () => {
+  const text = "This would delete 9 files (286 KB). None of them were ever saved as a version, so they can't be brought back."
+  const drawn = bannerSvg({ text, tone: 'danger' }, 352)
+  expect(drawn.source).toContain('brought back.')
+  expect(drawn.source).not.toContain('…')
 })

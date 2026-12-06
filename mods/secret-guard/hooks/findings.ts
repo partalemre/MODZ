@@ -1,7 +1,8 @@
 import { chipOf, optionsOf } from './card'
 import { isTestPath, mask } from './detect'
 import type { Secret } from './detect'
-import { gitSteps } from './git'
+import { BLIND_PUSH, MISSING_FOLDER, UNKNOWN_FOLDER, UNSCANNED_PUSH, gitSteps } from './git'
+import { pick } from './lang'
 import { words } from './words'
 import type { GuardPending } from '../types'
 
@@ -9,7 +10,7 @@ import type { GuardPending } from '../types'
 
 // `token`: a finding that is one of this session's placeholders, `value` the real secret behind it.
 export type Finding = Secret & { where: string; token?: string }
-export type Found = { secrets: Finding[]; envFiles: string[]; path: string | null; command: string }
+export type Found = { secrets: Finding[]; envFiles: string[]; path: string | null; command: string; notes?: string[] }
 
 function relative(path: string, cwd: string): string {
   return cwd !== '' && path.startsWith(`${cwd}/`) ? path.slice(cwd.length + 1) : path
@@ -20,7 +21,7 @@ function sourceOf(found: Found): GuardPending['source'] {
   if (found.path !== null) return 'write'
 
   const steps = gitSteps(found.command)
-  if (steps.some(step => step.kind === 'commit')) return 'commit'
+  if (steps.some(step => step.kind === 'commit' || step.kind === 'push')) return 'commit'
 
   return steps.length > 0 ? 'add' : 'write'
 }
@@ -61,5 +62,41 @@ export const blockedDeny = (found: Found): string =>
 export const moveYourselfDeny = (found: Found): string =>
   `The user chose to move ${summary(found)} into .env. Move each secret into the project's .env (git-ignored), reference it from the environment, then retry.`
 
-export const failedDeny = (why: string): string =>
-  `secret-guard could not check this call for secrets (${why}), so it was blocked to keep a key from leaking. Retry it; if this keeps happening, the user can turn the scan off with /secret-guard.`
+// Where to push from once the rest has run: the shell's folder is reset between calls, so the full path is named.
+// A mktemp folder has no name before the line runs.
+function pushFrom(folder: string): string {
+  if (!folder.startsWith('/')) return pick({ en: `git -C <that folder's full path> push`, tr: `git -C <o klasörün tam yolu> push` })
+
+  return `git -C ${/\s/.test(folder) ? `'${folder}'` : folder} push`
+}
+
+// A push of its own can be scanned; gh repo create pushes only with --push.
+const unscannedPushDeny = (folder: string): string =>
+  pick({
+    en: `secret-guard blocked this push: this same line makes (or may make) the folder it runs in (${folder}), so the files there could not be checked for secrets before they would leave the computer. Nothing on this line ran. Run the rest of the line without the push (gh repo create without --push), then run ${pushFrom(folder)} as its own command: that push is scanned.`,
+    tr: `secret-guard bu push'u durdurdu: çalıştığı klasörü (${folder}) bu satırın kendisi oluşturuyor (ya da oluşturuyor olabilir), bu yüzden oradaki dosyalar bilgisayardan çıkmadan önce gizli bilgi (anahtar, parola) için denetlenemedi. Bu satırdan hiçbir şey çalışmadı. Satırın geri kalanını push olmadan çalıştır (gh repo create'i --push olmadan), sonra ${pushFrom(folder)} komutunu tek başına çalıştır: o push taranır.`,
+  })
+
+const blindPushDeny = (folder: string): string =>
+  pick({
+    en: `secret-guard blocked this push: a command earlier on this line (a script, a build, a copy or a download) may have written files that could not be checked for secrets before they would leave the computer, and this line commits and pushes them: the scan reads the files before the line runs. Nothing on this line ran. Run the rest of the line without the push (gh repo create without --push), then run ${pushFrom(folder)} as its own command: that push is scanned.`,
+    tr: `secret-guard bu push'u durdurdu: bu satırda daha önce çalışan bir komut (bir betik, bir derleme, bir kopyalama ya da bir indirme) bilgisayardan çıkmadan önce gizli bilgi için denetlenemeyen dosyalar yazmış olabilir ve satır onları commit'leyip gönderiyor: tarama dosyaları satır çalışmadan önce okur. Bu satırdan hiçbir şey çalışmadı. Satırın geri kalanını push olmadan çalıştır (gh repo create'i --push olmadan), sonra ${pushFrom(folder)} komutunu tek başına çalıştır: o push taranır.`,
+  })
+
+export function failedDeny(why: string): string {
+  // Retrying the same line can't help here: only naming the folder can.
+  const folder = why.split(UNKNOWN_FOLDER)[1]
+  if (folder !== undefined) {
+    return `secret-guard could not tell which folder this git command runs in (cd ${folder}), so it could not check it for secrets and blocked it. Run it again as git -C with the folder's full path.`
+  }
+  const unscanned = why.split(UNSCANNED_PUSH)[1]
+  if (unscanned !== undefined) return unscannedPushDeny(unscanned)
+  const blind = why.split(BLIND_PUSH)[1]
+  if (blind !== undefined) return blindPushDeny(blind)
+  const missing = why.split(MISSING_FOLDER)[1]
+  if (missing !== undefined) {
+    return `secret-guard could not check this git command for secrets: the folder it runs in (${missing}) is not there, so it was blocked rather than scanning another folder. Check the folder's name; if it is right, run the command again as git -C with the folder's full path.`
+  }
+
+  return `secret-guard could not check this call for secrets (${why}), so it was blocked to keep a key from leaking. Retry it; if this keeps happening, the user can turn the scan off with /secret-guard.`
+}

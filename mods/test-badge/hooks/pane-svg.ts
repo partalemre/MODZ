@@ -1,5 +1,4 @@
 import { dotOf } from './ci-svg'
-import { durationText, spanOf, suiteTag } from './summary'
 import { PART_H, bar, fileBadge, fit, fitStart, icon, measure, partHead, runs, svgDoc, text, wrapText } from './svg'
 import type { Ink } from './svg'
 import type { Mode } from './tidemark'
@@ -38,26 +37,11 @@ const WRAP_SLACK = 12
 const NOTE_GAP = 18
 const BOTTOM = 6
 const TITLE = { size: 13, weight: 560 }
-const SPAN = { size: 11.5, isMono: true }
-const MESSAGE = { size: 11.5, isMono: true }
 const META = { size: 12 }
 const PATH = { size: 13, weight: 560 }
 const FILE_H = 26
-const ROW_BASE = 17
-const NAME_LINE = 18
-const MESSAGE_GAP = 19
-const MESSAGE_LINE = 16
-const ROW_PAD = 9
-const ROW_TOP = 4
-// Rows start inside their hover wash, level with the file name above them (view.tsx indents the row by 2 columns).
-const TEXT_INDENT = 16
-const SPAN_GAP = 10
-const CHEVRON = 14
-const CHEVRON_ROOM = 24
-// A row that opens nothing still keeps its meta off the edge.
+// The file's count keeps off the drawing's right edge.
 const EDGE = 8
-const NAME_LINES = 4
-const MESSAGE_LINES = 8
 
 const inkOf = (tone: string): Ink => (tone === 'neutral' ? 'hi' : (tone as Ink))
 
@@ -107,40 +91,18 @@ export function localPartSvg(frame: Frame, part: LocalPart): Drawing {
   return { source: svgDoc({ width: frame.width, height, mode: frame.mode, body }), width: frame.width, height, alt: [part.title, ...said, part.note].join('. ') }
 }
 
-export function fileHeadSvg(frame: Frame, spec: { file: string | null; count: number }): Drawing {
-  const count = words().errorCount(spec.count)
-  const room = frame.width - 34 - measure(count, META) - CHEVRON_ROOM
+export function fileHeadSvg(frame: Frame, spec: { file: string | null; count: string }): Drawing {
+  const { count } = spec
+  const room = frame.width - 34 - measure(count, META) - EDGE
   const path = spec.file ?? words().noFile
   const cut = path.lastIndexOf('/')
   const name = fit(path.slice(cut + 1), room, PATH)
   const dir = fitStart(path.slice(0, cut + 1), Math.max(0, room - measure(name, PATH)), { size: PATH.size })
   const body = fileBadge({ x: 0, y: 5, path })
     + runs({ x: 34, y: 17.5, size: PATH.size, parts: [{ text: dir === '…' ? '' : dir, ink: 'lo', weight: 500 }, { text: name, ink: 'hi', weight: PATH.weight }] })
-    + text({ ...META, x: frame.width - CHEVRON_ROOM, y: 17.5, text: count, ink: 'lo', anchor: 'end' })
+    + text({ ...META, x: frame.width - EDGE, y: 17.5, text: count, ink: 'lo', anchor: 'end' })
 
   return { source: svgDoc({ width: frame.width, height: FILE_H, mode: frame.mode, body }), width: frame.width, height: FILE_H, alt: `${path}: ${count}` }
-}
-
-// One failure: its `file:line` in mono, suite and time on the right, the test's name beside the place when it
-// fits and on lines of its own when not, then the error, wrapped rather than cut. `isPressable`: it opens its file.
-export function rowSvg(frame: Frame, failure: Failure, isPressable: boolean): Drawing {
-  const right = frame.width - (isPressable ? CHEVRON_ROOM : EDGE)
-  const base = ROW_TOP + ROW_BASE
-  const place = text({ ...SPAN, x: TEXT_INDENT, y: base, text: spanOf(failure), ink: 'lo' })
-  const meta = [suiteTag(failure.suite), durationText(failure.durationMs)].filter(part => part !== '').join(' · ')
-  const titleX = TEXT_INDENT + measure(spanOf(failure), SPAN) + SPAN_GAP
-  const isInline = measure(failure.name, TITLE) <= right - titleX - measure(meta, META) - 14
-  const names = isInline ? [failure.name] : wrapText(failure.name, { width: right - TEXT_INDENT * 2, font: TITLE, maxLines: NAME_LINES })
-  const title = names.map((line, n) => text({ ...TITLE, x: isInline ? titleX : TEXT_INDENT, y: base + (isInline ? 0 : (n + 1) * NAME_LINE), text: line, ink: 'hi' }))
-  const metaText = text({ ...META, x: right, y: base, text: meta, ink: 'lo', anchor: 'end' })
-  const nameBottom = base + (isInline ? 0 : names.length * NAME_LINE)
-  const messages = failure.message === '' ? [] : wrapText(failure.message, { width: right - TEXT_INDENT * 2, font: MESSAGE, maxLines: MESSAGE_LINES })
-  const message = messages.map((line, n) => text({ ...MESSAGE, x: TEXT_INDENT, y: nameBottom + MESSAGE_GAP + n * MESSAGE_LINE, text: line, ink: 'mid' }))
-  const height = (messages.length === 0 ? nameBottom : nameBottom + MESSAGE_GAP + (messages.length - 1) * MESSAGE_LINE) + ROW_PAD
-  const chevron = isPressable ? icon('chevron', { x: frame.width - CHEVRON - 4, y: (height - CHEVRON) / 2, size: CHEVRON, ink: 'lo', stroke: 1.5 }) : ''
-  const source = svgDoc({ width: frame.width, height, mode: frame.mode, body: place + title.join('') + metaText + message.join('') + chevron })
-
-  return { source, width: frame.width, height, alt: `${spanOf(failure)} ${failure.name}${failure.message === '' ? '' : `: ${failure.message}`}` }
 }
 
 export function tailHeadSvg(frame: Frame, title: string): Drawing {

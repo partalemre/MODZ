@@ -154,7 +154,9 @@ export function cardText(s: State, now: number): string {
   lines.push(row(labels.keepwarm, keepwarmRow(s, now)))
   const pings = breakEvenPings(s)
   if (pings != null) {
-    lines.push(row(labels.even, say().even(pings, { every: fmtDuration(s.every), span: fmtDuration(pings * s.every) })))
+    // The break-even can pass what one window sends; the row must not promise a break keepwarm stops short of.
+    const cap = pings > MAX_PINGS ? say().evenCap(MAX_PINGS) : ''
+    lines.push(row(labels.even, say().even(pings, { every: fmtDuration(s.every), span: fmtDuration(pings * s.every) }) + cap))
   }
   lines.push(row(labels.guard, guardRow(s)))
   const priced = s.misses.filter(m => m.usd != null)

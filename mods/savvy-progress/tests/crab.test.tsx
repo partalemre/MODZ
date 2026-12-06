@@ -64,21 +64,29 @@ for (const surface of SURFACES) {
     return [...words, drawn].join('\n')
   }
 
-  test(`${surface}: the empty pane's crab sleeps at Lv 1`, async ($, on) => {
+  // The level is gone from the page on purpose: the home crab hosts the empty page, asleep, with no "Sv".
+  test(`${surface}: the empty pane's home crab sleeps, with no level`, async ($, on) => {
     await setup($, on)
-    const all = await seen(await mount($))
-    expect(all).toContain(surface === 'terminal' ? '(-_-) zz · Sv 1' : 'Pip, uyuyor, Sv 1')
+    const ui = await mount($)
+    const all = await seen(ui)
+    expect(all).toContain('Henüz ajan yok')
+    expect(all).not.toMatch(/Sv \d|Lv \d|\(-_-\)/)
+    const drawn = (await ui.findAll({ type: 'Svg' })).map((d: any) => d.props.alt)
+    expect(drawn).toEqual(surface === 'desktop' ? ['Pip, uyuyor'] : [])
   })
 
-  test(`${surface}: the header's crab shows the mood and the level`, async ($, on) => {
+  test(`${surface}: the head carries no crab and no level once agents ran`, async ($, on) => {
     await setup($, on, { store: { [TURNS_KEY]: 9 } })
     await spawn($, 'Task 1')
     await finish($, 'a1')
     await mainStart($, 'Ship it')
     await mainEnd($)
-    const all = await seen(await mount($))
-    expect(all).toContain('Sv 2')
-    expect(all).toContain(surface === 'terminal' ? '(^_^)' : 'Pip, mutlu, Sv 2')
+    const ui = await mount($)
+    const all = await seen(ui)
+    expect(all).toContain('1 yardımcı ajan bitti')
+    expect(all).not.toMatch(/Sv \d|Lv \d|\(\^_\^\)/)
+    // Each drawing is a row's crab, named for its agent; none is the home crab's mood.
+    for (const d of await ui.findAll({ type: 'Svg' })) expect(d.props.alt).not.toMatch(/^Pip, /)
   })
 
   const band = ($: any, requestId = 'band') => $.ui.mount({ ...BAND, requestId, surface, props: { ...BAND.props, isWorking: false } })

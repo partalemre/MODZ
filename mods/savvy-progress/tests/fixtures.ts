@@ -39,6 +39,10 @@ export type World = {
   spawns: Record<string, unknown>[]
   /** What `$.agent.list()` answers; a test may change it. */
   roster: Record<string, unknown>[]
+  /** How the next model steps stop: a step mid-run calls tools; `end_turn` with none ends the turn. */
+  stepStop?: string
+  /** Set: the model request fails with this message. */
+  stepError?: string
   /** The plugin's store, shared as every session on the machine shares it; a test may write the others' keys. */
   store: Map<string, unknown>
 }
@@ -54,6 +58,8 @@ export type SetupOptions = {
   undelivered?: string
   refuse?: string[]
   lang?: 'en' | 'tr'
+  /** Where the clock starts, in ms (0 when not given). */
+  now?: number
   /** What the store holds when the session starts: other sessions' heartbeats, the crab's count. */
   store?: Record<string, unknown>
   /** The session's id (`S1` when not given). */
@@ -62,6 +68,10 @@ export type SetupOptions = {
   ask?: string[]
   /** What `session.usage` answers: cost and the usage allowances, in place of the 5-hour window at 20%. */
   usage?: { cost: { usd: number }; rateLimits: { kind: string; percentUsed: number; resetsAt?: string }[] }
+  /** What a call gives back, where it is more than "ok": a courier's Bash output, read for its worker's state. */
+  output?: (call: Record<string, unknown>) => unknown
+  /** More of the environment than the language: `HOME`, where a courier's worker keeps its config. */
+  env?: Record<string, string>
 }
 
 // Folders are found by the end of their path, so a relative `.claude/agents` matches wherever the test runs.
@@ -85,10 +95,10 @@ function fsHooks(on: any, files: Record<string, Record<string, string>>) {
 export async function setup($: any, on: any, opts: SetupOptions = {}) {
   const store = new Map<string, unknown>(Object.entries(opts.store ?? {}))
   const world: World = { opened: [], closed: [], panes: [], toasts: [], sent: [], calls: [], spawns: [], roster: [], store }
-  const clock = mock.clock(on)
+  const clock = mock.clock(on, opts.now === undefined ? undefined : { now: opts.now })
   let spawned = 0
   let created = 0
-  mock.env(on, opts.lang === 'en' ? {} : { MODZ_LANG: 'tr' })
+  mock.env(on, { ...(opts.lang === 'en' ? {} : { MODZ_LANG: 'tr' }), ...opts.env })
   on('settings.read', () => ({ value: {} }))
   on('command.register', () => ({ value: undefined }))
   on('tool.register', () => ({ value: undefined }))
@@ -106,7 +116,7 @@ export async function setup($: any, on: any, opts: SetupOptions = {}) {
   on('tool.call', (_: any, e: any) => {
     world.calls.push(e)
     if (opts.refuse?.includes(e.tool)) return { deny: 'not allowed here' }
-    return e.tool === 'TaskCreate' ? { result: { task: { id: `t${++created}`, subject: e.subject } } } : { result: 'ok' }
+    return e.tool === 'TaskCreate' ? { result: { task: { id: `t${++created}`, subject: e.subject } } } : { result: opts.output?.(e) ?? 'ok' }
   })
   on('ui.toast', (_: any, e: any) => (world.toasts.push(e.text), { value: undefined }))
   on('session.send', (_: any, e: any) => {
@@ -123,7 +133,8 @@ export async function setup($: any, on: any, opts: SetupOptions = {}) {
   on('session.end', (_: any, e: any) => ({ sessionId: e.sessionId }))
   if (opts.ask) on('tool.check', (_: any, e: any) => ({ decision: opts.ask?.includes(e.tool) ? 'ask' : 'allow' }))
   on('turn.step', async function* (_: any, e: any) {
-    return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: 'end_turn', usage: { ...USAGE, model: e.model } }
+    if (world.stepError !== undefined) throw new Error(world.stepError)
+    return { turnId: e.turnId, index: e.index, answer: '', toolUses: [], stopReason: world.stepStop ?? 'tool_use', usage: { ...USAGE, model: e.model } }
   })
   on('turn.complete', (_: any, e: any) => ({ text: e.answer }))
   on('prompt.submit', (_: any, e: any) => ({ text: e.text }))
@@ -158,6 +169,32 @@ export const mainEnd = ($: any, reason = 'answer', turnId = 'main-1') =>
   $.turn.complete({ answer: 'ok', durationMs: 1, isAborted: reason === 'aborted', turnId, reason })
 
 export const prompt = ($: any, text: string, kind = 'composer') => $.prompt.submit({ text, wait: false, origin: { kind } })
+
+// Every word on the page in drawing order: a Text whole (its nested parts joined once), a Button's label, a
+// Markdown's text. Both surfaces draw their words as these, so both are read the same way.
+const said = (node: any): string => (typeof node === 'string' ? node : (node?.children ?? []).map(said).join(''))
+const lines = (node: any): string[] => {
+  if (!node || typeof node !== 'object') return []
+  if (node.type === 'Text') return [said(node)]
+  if (node.type === 'Button') return [node.props?.label ?? '']
+  if (node.type === 'Markdown') return [node.props?.text ?? '']
+  return (node.children ?? []).flatMap(lines)
+}
+export const pageText = async (ui: any): Promise<string> => lines(await ui.drawn()).join('\n')
+
+/** The drawn node with this key, its props and children as drawn. */
+export const drawnByKey = (node: any, key: string): any => {
+  if (!node || typeof node !== 'object') return undefined
+  if (node.props?.key === key) return node
+  for (const child of node.children ?? []) {
+    const found = drawnByKey(child, key)
+    if (found) return found
+  }
+  return undefined
+}
+
+/** A toggle's state: its label never changes, the quiet text beside it does ("▸", "▾", "▸ 11"). */
+export const toggleState = async (ui: any, key: string): Promise<string> => said(drawnByKey(await ui.drawn(), `${key}-row`)?.children?.[1])
 
 export const svgOf = async (ui: any): Promise<string> => (await ui.findAll({ type: 'Svg' })).map((s: any) => `${s.props.source}\n${s.props.alt}`).join('\n')
 

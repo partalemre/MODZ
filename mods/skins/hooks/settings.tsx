@@ -33,6 +33,9 @@ export type SettingsActions = {
   gallery: () => void
 }
 
+// A slot's plain name, with its key beside it: the key is what /skin and the design tool take (DESIGN §10.7).
+const slotLabel = (slot: SkinSlot): string => `${say().slots[slot]} (${slot})`
+
 const SWATCH_SLOTS: readonly SkinSlot[] = ['user', 'ok', 'err']
 
 // The dots a skin's button carries: its accent, then its success and failure colours.
@@ -62,18 +65,20 @@ function preview(look: Look, width: number) {
   return (
     <Box flexDirection="column" borderStyle="round" borderColor={look.skin.palette.muted} paddingX={1}>
       {promptRow(look, say().samplePrompt)}
-      {toolRow(look, { call: { tool: 'Bash', input: {}, ...done }, kind: 'run', target: 'pnpm test', meta: { ms: 2140 } })}
+      {toolRow(look, { call: { tool: 'Bash', input: { command: 'pnpm test' }, ...done }, kind: 'run', target: 'pnpm test', meta: { ms: 2140 } })}
       {toolRow(look, {
-        call: { tool: 'Edit', input: {}, ...done },
+        call: { tool: 'Edit', input: { file_path: '/work/src/server.ts' }, ...done },
         kind: 'write',
         target: 'src/server.ts',
         meta: { ms: 380, added: 18, removed: 3 },
       })}
-      {groupRow(look, [
-        { tool: 'Read', input: {}, ...done },
-        { tool: 'Read', input: {}, ...done },
-        { tool: 'Grep', input: {}, ...done },
-      ])}
+      {look.svg === undefined
+        ? groupRow(look, [
+            { tool: 'Read', input: {}, ...done },
+            { tool: 'Read', input: {}, ...done },
+            { tool: 'Grep', input: {}, ...done },
+          ])
+        : null}
       {tableRows(look, sample(), { maxWidth: Math.max(20, width - 4) })}
       {footerRow(look, { word, durationMs: 41_000, stats: { tools: 6, added: 18, removed: 3 } })}
     </Box>
@@ -140,7 +145,7 @@ function skinButtons(parts: Parts) {
 
 // A toggle says on or off by its dot and its strength; the label is one string, as the desktop requires.
 function optionButtons({ look, ui, actions }: Parts) {
-  const { Box, Button } = ui
+  const { Box, Button, Text } = ui
   const { prefs } = look
   // What each toggle reads as in the pane; /skin keeps the English words.
   const labels: Readonly<Record<ToggleWord, string>> = say().toggles
@@ -156,6 +161,8 @@ function optionButtons({ look, ui, actions }: Parts) {
       {toggle('band', 'b', prefs.band)}
       {toggle('clip', 'c', prefs.clipOutput)}
       {toggle('app', 'a', prefs.app)}
+      {toggle('sky', 'k', prefs.sky)}
+      <Text key="sky-hint" dimColor>{say().skyHint}</Text>
       <Button key="icons" label={say().icons(prefs.icons)} hotkey="i" plain onPress={() => actions.icons()} />
       <Button key="scene" label={say().scene(sceneNamed(prefs.scene)?.label ?? say().off)} hotkey="w" plain dimColor={prefs.scene === 'off'} onPress={() => actions.scene()} />
       {/* Cycling to "off" walks every scene first: a scene on gets its own way out. */}
@@ -177,7 +184,7 @@ function colorControls({ look, ui, model, actions }: Parts) {
           <Text key={`swatch-${slot}`}>
             <Text backgroundColor={palette[slot]}>{'  '}</Text>
             <Text dimColor={slot !== model.editing} bold={slot === model.editing}>
-              {` ${slot}`}
+              {` ${slotLabel(slot)}`}
             </Text>
           </Text>
         ))}
@@ -187,7 +194,7 @@ function colorControls({ look, ui, model, actions }: Parts) {
           key="slot"
           label={say().color}
           value={model.editing}
-          options={SLOTS.map(slot => ({ value: slot, label: slot }))}
+          options={SLOTS.map(slot => ({ value: slot, label: slotLabel(slot) }))}
           onSelect={(value: string) => actions.edit(value as SkinSlot)}
         />
         <Input

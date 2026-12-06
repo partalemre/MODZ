@@ -6,13 +6,16 @@ export const DEFAULT_PREFS: Prefs = {
   skin: 'tidemark',
   icons: 'unicode',
   rail: true,
-  tables: true,
+  // Off by default: a table drawn as a picture cannot be selected or copied. /skin tables on.
+  tables: false,
   shimmer: true,
   // Off by default: another mod (hud-pro) shows usage. /skin band on brings it back.
   band: false,
   clipOutput: false,
   // Off by default: it repaints the whole app, which a person asks for. /skin app on.
   app: false,
+  // Off by default: a moving sky behind the chat is something a person asks for. /skin sky on.
+  sky: false,
   scene: 'off',
 }
 
@@ -24,6 +27,7 @@ export const TOGGLES = {
   band: 'band',
   clip: 'clipOutput',
   app: 'app',
+  sky: 'sky',
 } as const satisfies Record<string, keyof Prefs>
 
 export type ToggleWord = keyof typeof TOGGLES
@@ -55,6 +59,7 @@ export function parsePrefs(raw: unknown, names: readonly string[]): Prefs {
     band: flagOr(saved.band, DEFAULT_PREFS.band),
     clipOutput: flagOr(saved.clipOutput, DEFAULT_PREFS.clipOutput),
     app: flagOr(saved.app, DEFAULT_PREFS.app),
+    sky: flagOr(saved.sky, DEFAULT_PREFS.sky),
     scene: typeof saved.scene === 'string' && SCENE_NAMES.includes(saved.scene) ? saved.scene : DEFAULT_PREFS.scene,
   }
 }
@@ -77,6 +82,7 @@ export const listing = (current: Prefs, names: readonly string[]): string =>
       `band ${onOff(current.band)}`,
       `clip ${onOff(current.clipOutput)}`,
       `app ${onOff(current.app)}`,
+      `sky ${onOff(current.sky)}`,
       `scene ${current.scene}`,
     ].join(' · '),
   ].join('\n')

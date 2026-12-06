@@ -1,4 +1,6 @@
-import { mock, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
+
+import { fixedInks } from './inks'
 
 /** The test runner's console: bin/preview reads the trees it prints. */
 declare const console: { log: (text: string) => void }
@@ -64,14 +66,19 @@ async function open($: any, on: any, spec: Spec) {
   })
 }
 
-const dump = async (label: string, ui: any) => console.log(`@@TREE@@${label}@@${JSON.stringify(await ui.drawn())}`)
+// Every preview tree is also held to rule A: no fixed colour on a word or a frame.
+const dump = async (label: string, ui: any) => {
+  const tree = await ui.drawn()
+  expect(fixedInks(tree)).toEqual([])
+  console.log(`@@TREE@@${label}@@${JSON.stringify(tree)}`)
+}
 
 for (const [size, columns] of Object.entries(WIDTHS)) {
   for (const theme of ['dark', 'light']) {
     test(`preview ${size} ${theme}: timeline and confirm card`, async ($: any, on: any) => {
       const pane = await open($, on, { theme, isUndone: false, columns })
       await dump(`${size}-timeline-${theme}`, pane)
-      await pane.press({ key: 'cp-undo-2' })
+      await pane.press({ key: `cp-undo-${refOf(12)}` })
       await dump(`${size}-confirm-${theme}`, pane)
       await pane.press({ key: 'cp-confirm' })
       await dump(`${size}-done-${theme}`, pane)
@@ -79,7 +86,7 @@ for (const [size, columns] of Object.entries(WIDTHS)) {
 
     test(`preview ${size} ${theme}: a confirm card with more files than rows`, async ($: any, on: any) => {
       const pane = await open($, on, { theme, isUndone: false, columns, isMany: true })
-      await pane.press({ key: 'cp-undo-1' })
+      await pane.press({ key: `cp-undo-${refOf(13)}` })
       await dump(`${size}-confirm-many-${theme}`, pane)
     })
 
@@ -96,7 +103,7 @@ for (const [size, columns] of Object.entries(WIDTHS)) {
 test('preview terminal: timeline, confirm card and after an undo', async ($: any, on: any) => {
   const pane = await open($, on, { theme: 'dark', isUndone: false, columns: 90, surface: 'terminal' })
   await dump('terminal-timeline', pane)
-  await pane.press({ key: 'cp-undo-1' })
+  await pane.press({ key: `cp-undo-${refOf(13)}` })
   await dump('terminal-confirm', pane)
   await pane.press({ key: 'cp-confirm' })
   await dump('terminal-done', pane)

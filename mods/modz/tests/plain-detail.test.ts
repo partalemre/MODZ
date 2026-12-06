@@ -1,5 +1,6 @@
 // What a single call's trail adds so a person can follow it: the files a command touches, and what came back.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './budget'
 
 import { commandFiles, folderOf, resultLine } from '../hooks/plain-detail'
 
@@ -9,6 +10,8 @@ test('a command line names its files by whole path, its own script\'s included, 
   expect(folderOf(command)).toBe('/w/app/hooks')
   expect(commandFiles({ command }).map(file => file.name)).toEqual(['plain-trail.ts', 'index.d.ts'])
   expect(commandFiles({ command })[0]?.path).toBe('/w/app/hooks/plain-trail.ts')
+  // A web address ending in a file name is no file to open here.
+  expect(commandFiles({ command: 'curl -s https://raw.githubusercontent.com/a/b/main/package.json | head' })).toEqual([])
   // With no folder to stand in, a bare name cannot be opened, so it is left out.
   expect(commandFiles({ command: 'grep note plain-trail.ts' })).toEqual([])
   expect(commandFiles({ command: 'cat /w/a.ts /w/a.ts' }).length).toBe(1)
@@ -23,4 +26,6 @@ test('what came back is one line: its first line, how much more, and a search th
   expect(resultLine({ tool: 'Bash' }, 'tr')).toBe('')
   expect(resultLine({ tool: 'Read', output: 'file text' }, 'tr')).toBe('')
   expect(resultLine({ tool: 'Bash', output: 'x'.repeat(400) }, 'en').length).toBeLessThan(120)
+  // The desktop wraps the line whole.
+  expect(resultLine({ tool: 'Bash', output: 'x'.repeat(400) }, 'en', { isWhole: true })).toBe(`→ ${'x'.repeat(400)}`)
 })

@@ -37,7 +37,9 @@ export const TONES: Record<string, { bright: string[]; dim: string[]; solid: str
   red: { bright: ['#ef4444', '#f87171', '#fca5a5', '#fee2e2'], dim: ['#7f1d1d', '#991b1b', '#b54040', '#c96a6a'], solid: '#f87171' },
 }
 
-// What each verb says comes from gitwords.ts when it is found, in the session's language.
+// What each verb says comes from gitwords.ts when it is found, in the session's language. A verb's tone also lights
+// the files it changed (scan.ts lightWrites) and picks their row word (green reads "staged"/"committed"), so it is
+// not only a colour: while it runs the chip takes the live accent instead (chrome.tsx).
 type VerbSpec = Omit<GitAction, 'kind' | 'running' | 'done'>
 
 const GIT_VERBS: Record<string, VerbSpec> = {
@@ -145,6 +147,8 @@ export function readOnly(command: string): boolean {
   })
 }
 
+const COUNTED = new Set(['head', 'tail'])
+
 export function readTargets(command: string, at: { cwd: string; stdout: string; home?: string }): string[] {
   const { stdout, home = '' } = at
   let cwd = at.cwd
@@ -166,6 +170,8 @@ export function readTargets(command: string, at: { cwd: string; stdout: string; 
       const a = args[i] ?? ''
       if (a.startsWith('-')) {
         if (/^-(e|f|g|t|T|m|A|B|C|-glob|-type|-max-count|name|iname|maxdepth|mindepth)$/.test(a)) i++
+        // head/tail -n 5, -c 100: the number is the flag's value, not a file (grep's -n takes none).
+        else if (COUNTED.has(head) && /^-(n|c)$/.test(a)) i++
         continue
       }
       if (skipPattern) {

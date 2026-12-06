@@ -65,13 +65,14 @@ test('desktop: a diff wider than the pane keeps its scroll room and its own widt
   expect(diff.props.source).toContain('class="m-in"')
 })
 
-test('desktop: the session list rows wash on hover and cascade in again when the pane opens anew', async ($: any, on: any) => {
+test('desktop: the session list is words with buttons, and its head cascades in again when the pane opens anew', async ($: any, on: any) => {
   const clock = await startWithArchive($, on, newWorld())
   await replayCommand($, clock, 'sessions')
   const first = await draw($)
 
-  expect(first.length).toBeGreaterThan(2)
-  expect(first.filter(source => source.includes('class="m-wash"')).length).toBeGreaterThan(1)
+  // A row's press is its own button: no row drawing that washes on hover as if the picture were pressed.
+  expect(first.length).toBeGreaterThan(0)
+  expect(first.filter(source => source.includes('class="m-wash"'))).toHaveLength(0)
   expect(await draw($)).toEqual(first)
 
   await replayCommand($, clock, 'sessions')

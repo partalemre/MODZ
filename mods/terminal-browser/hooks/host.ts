@@ -8,6 +8,7 @@ export type Host = {
   run: EngineInterface['process']['run']
   fetch: EngineInterface['http']['fetch']
   sleep(ms: number): Promise<void>
+  now(): Promise<number>
   log: EngineInterface['ui']['log']
   redraw(): void
   open: EngineInterface['ui']['open']

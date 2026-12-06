@@ -1,5 +1,5 @@
 // The hub's side panes as plain lines on both surfaces, so a name or a line can be selected and copied:
-// Connections (links.ts) and Dead weight (weight.ts), each under the way back to the hub.
+// Tool connections (links.ts), Unused add-ons (weight.ts) and Updates, each under the way back to the hub.
 import type { Links, Updates, Weight, Weights } from '../types'
 import { withHome } from './kit/home'
 import { linkName } from './links'
@@ -22,7 +22,7 @@ function group(ui: Ui, look: { key: string; title: string; color?: string; note?
     <Box key={look.key} flexDirection="column">
       <Text bold color={look.color}>{`${look.title} · ${lines.length}`}</Text>
       {look.note === undefined ? null : <Text dimColor>{look.note}</Text>}
-      {lines.map(line => <Text key={`${look.key}-${line}`} wrap="truncate">{line}</Text>)}
+      {lines.map(line => <Text key={`${look.key}-${line}`}>{line}</Text>)}
     </Box>
   )
 }
@@ -136,7 +136,10 @@ function updatesBody(ui: Ui, view: UpdatesView, updates: Updates) {
     <Box key="auto" flexDirection="column" rowGap={1}>
       <Text>{updates.isAuto ? say.autoOn : say.autoOff}</Text>
       <Box flexDirection="row">
-        <Button key="updates-auto" label={updates.isAuto ? say.turnOff : say.turnOn} variant={updates.isAuto ? 'secondary' : 'primary'} onPress={() => view.onAuto(!updates.isAuto)} />
+        {/* One button per state, each with its own key, so a key's label never changes between draws. */}
+        {updates.isAuto
+          ? <Button key="updates-auto-off" label={say.turnOff} variant="secondary" onPress={() => view.onAuto(false)} />
+          : <Button key="updates-auto-on" label={say.turnOn} variant="primary" onPress={() => view.onAuto(true)} />}
       </Box>
       {view.isFailed ? <Text color="error">{say.failed}</Text> : null}
     </Box>,
@@ -145,7 +148,7 @@ function updatesBody(ui: Ui, view: UpdatesView, updates: Updates) {
         <Text dimColor>{say.byHand}</Text>
         <Box flexDirection="row" columnGap={1} alignItems="center">
           <Button key="updates-copy" label={say.copy} variant="secondary" onPress={(press: unknown) => view.onCopy(commands, press)} />
-          <Text wrap="truncate">{commands}</Text>
+          <Text>{commands}</Text>
         </Box>
       </Box>
     ) : null,

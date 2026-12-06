@@ -64,15 +64,18 @@ const notes: Notes = {
   statusFailed: error => `Couldn't check for unsaved changes (git status failed: ${error})`,
   refMissing: ref => `This computer has no copy of ${ref}, so it's unknown which saved versions would be erased. Bring in the shared copy first (git fetch).`,
   noDroppedCommits: ref => `No saved versions on ${ref} would be erased (as of the last look at the shared copy).`,
-  cannotListMigrations: 'The database changes waiting to run (migrations) can\'t be listed for this tool.',
-  migrationsFailed: argv => `The database changes waiting to run couldn't be listed (${argv} failed).`,
+  cannotListMigrations: 'The database changes waiting to run (migrations) aren\'t shown here: listing them would run your project\'s code before you answer.',
   unmeasured: reason => `Couldn't measure it: ${reason}`,
   missingFolder: dir => `The folder ${dir} wasn't found, so what would change couldn't be measured.`,
   fromInput: label => `${label} acts on what its input lists, so what it would change can't be measured beforehand.`,
   findUnmeasured: 'This search also does something besides deleting, so it can\'t be tried safely first to list what it deletes.',
   device: path => `This writes straight to the device ${path}, which can wipe a whole disk.`,
   database: statement => `This runs ${statement} on a database. What it would remove can't be measured from here, and it can't be undone from here.`,
+  pipedShell: isDownloaded => (isDownloaded
+    ? 'This runs a script downloaded from the internet, straight in a shell. What it does is only known as it runs, so nothing here can measure it, and it can change anything this computer lets it.'
+    : 'This runs text piped into a shell. What it runs is only known as it runs, so what it would change can\'t be measured beforehand.'),
   toolFailed: argv => `What it would remove couldn't be listed (${argv} failed).`,
+  toolNotTried: 'This wasn\'t tried first to list what it removes: the trial would start a program the command names, or reach another machine, before you answer.',
   alsoDrops: (count, branch) => `It also takes the line of work ${branch} back by ${plural(count, 'saved version', 'saved versions')}.`,
 }
 
@@ -104,6 +107,7 @@ export const EN: Words = {
   fullCommand: command => `full command: ${command}`,
   kept: 'Kept. Nothing was thrown away.',
   hubWaiting: command => `Waiting for your answer: ${command}`,
+  hubTitle: 'Risky command check',
   cancelWhy: 'the user pressed Keep my work',
   context: ({ where }) => `${where === null ? '' : `${where} · `}Waiting for you`,
   size: enSize,

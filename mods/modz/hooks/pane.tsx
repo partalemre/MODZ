@@ -1,10 +1,10 @@
-// The catalog pane: the lines that install what is missing (the core set first), what each installed mod can be
-// asked and set (guide.ts), then every mod in the marketplace, grouped, with its version, surfaces, source and health.
+// The catalog pane: the lines that install what is missing (the core set first), then every mod in the marketplace,
+// grouped, with its version, surfaces, source and health, and under it what it can be asked and set (guide.ts).
 import type { Market, ModInfo } from './catalog'
 import { headline, healthOf } from './catalog'
-import { groupSvg, guideSvg, headSvg, labelSvg, rowSvg } from './draw'
+import { groupSvg, headSvg, labelSvg, rowSvg } from './draw'
 import type { Drawing } from './draw'
-import { commandsLine, guideOf, installsOf } from './guide'
+import { guideLine, guideOf, installsOf } from './guide'
 import type { Command, Install, ModGuide } from './guide'
 import type { Cue } from './kit/motion'
 import type { Stable } from './kit/stable'
@@ -35,34 +35,40 @@ const PX_PER_COLUMN = 9
 const WIDTH_MIN = 320
 const WIDTH_MAX = 900
 
-function groupsOf(mods: ModInfo[]): [Group, ModInfo[]][] {
+function groupsOf(view: View): [Group, ModInfo[]][] {
+  const mods = view.market.mods
+
   return GROUPS.map(group => [group, mods.filter(mod => mod.group === group)] as [Group, ModInfo[]]).filter(([, list]) => list.length > 0)
 }
 
+const guideFor = (guides: ModGuide[], mod: ModInfo): ModGuide | null => guides.find(guide => guide.mod === mod.name) ?? null
+
 // The glyph says on/off/unknown; a problem or an off mod also gets its word, as on the desktop.
-function stateOf(mod: ModInfo): { glyph: string; color: string; word: string } {
+function stateOf(mod: ModInfo): { glyph: string; color?: string; word: string } {
   const words = catalogWords()
   if (!mod.isHealthy) return { glyph: '✕', color: 'error', word: words.brokenWord }
-  if (mod.isEnabled === null) return { glyph: '◌', color: 'subtle', word: '' }
+  if (mod.isEnabled === null) return { glyph: '◌', word: '' }
 
-  return mod.isEnabled ? { glyph: '●', color: 'success', word: '' } : { glyph: '○', color: 'subtle', word: words.offWord }
+  return mod.isEnabled ? { glyph: '●', color: 'success', word: '' } : { glyph: '○', word: words.offWord }
 }
 
-function terminalRow(ui: Ui, mod: ModInfo) {
+function terminalRow(ui: Ui, mod: ModInfo, guide: ModGuide | null) {
   const { Box, Text } = ui
   const state = stateOf(mod)
+  const asked = guide === null ? '' : guideLine(guide)
 
   return (
     <Box key={`mod-${mod.name}`} flexDirection="column">
       <Box flexDirection="row" columnGap={1}>
-        <Text color={state.color}>{state.glyph}</Text>
+        <Text color={state.color} dimColor={state.color === undefined}>{state.glyph}</Text>
         <Text bold dimColor={mod.isEnabled === false}>{mod.name}</Text>
         {mod.version === null ? null : <Text dimColor>{`v${mod.version}`}</Text>}
-        {state.word === '' ? null : <Text color={state.color}>{state.word}</Text>}
+        {state.word === '' ? null : <Text color={state.color} dimColor={state.color === undefined}>{state.word}</Text>}
         <Box flexGrow={1} />
         <Text dimColor wrap="truncate">{placeLine(mod)}</Text>
       </Box>
       <Box paddingLeft={2}>{mod.isHealthy ? <Text dimColor wrap="truncate">{mod.description}</Text> : <Text color="error" wrap="truncate">{mod.description}</Text>}</Box>
+      {asked === '' ? null : <Box paddingLeft={2}><Text dimColor wrap="truncate">{asked}</Text></Box>}
     </Box>
   )
 }
@@ -106,20 +112,6 @@ function installSection(ui: Ui, view: View, head: unknown) {
   )
 }
 
-function terminalGuide(ui: Ui, guide: ModGuide) {
-  const { Box, Text } = ui
-
-  return (
-    <Box key={`guide-${guide.mod}`} flexDirection="column">
-      <Box flexDirection="row" columnGap={1}>
-        <Text bold>{guide.mod}</Text>
-        <Text>{commandsLine(guide)}</Text>
-      </Box>
-      {guide.options.length === 0 ? null : <Box paddingLeft={2}><Text dimColor wrap="truncate">{catalogWords().options(guide.options.join(', '))}</Text></Box>}
-    </Box>
-  )
-}
-
 function terminalTree(ui: Ui, view: View) {
   const { Box, Text } = ui
   const health = healthOf(view.market.mods)
@@ -135,16 +127,10 @@ function terminalTree(ui: Ui, view: View) {
         {health.isBad ? <Text color="error">{health.text}</Text> : <Text dimColor>{health.text}</Text>}
       </Box>
       {installSection(ui, view, <Text bold dimColor>{`${words.install} · ${installsOf(view.market).length}`}</Text>)}
-      {guides.length === 0 ? null : (
-        <Box key="guide" flexDirection="column">
-          <Text bold dimColor>{`${words.guide} · ${guides.length}`}</Text>
-          {guides.map(guide => terminalGuide(ui, guide))}
-        </Box>
-      )}
-      {groupsOf(view.market.mods).map(([group, list]) => (
+      {groupsOf(view).map(([group, list]) => (
         <Box key={`group-${group}`} flexDirection="column">
           <Text bold dimColor>{`${words.groups[group]} · ${list.length}`}</Text>
-          {list.map(mod => terminalRow(ui, mod))}
+          {list.map(mod => terminalRow(ui, mod, guideFor(guides, mod)))}
         </Box>
       ))}
     </Box>
@@ -171,23 +157,21 @@ function desktopTree(ui: Ui, view: View) {
     <Box flexDirection="column" rowGap={1}>
       {draw('head', [title, health], cue => headSvg({ width, theme: view.theme, title, meta: health.text, metaRole: health.isBad ? 'danger' : null, cue }))}
       {installSection(ui, view, label('install', words.install, installsOf(view.market).length))}
-      {guides.length === 0 ? null : (
-        <Box key="guide" flexDirection="column">
-          {label('guide', words.guide, guides.length)}
-          {guides.map(guide => <Box key={`guide-${guide.mod}`}>{draw(`guide-row-${guide.mod}`, guide, cue => guideSvg({ width, theme: view.theme, guide, cue }))}</Box>)}
-        </Box>
-      )}
-      {groupsOf(view.market.mods).map(([group, list]) => (
+      {groupsOf(view).map(([group, list]) => (
         <Box key={`group-${group}`} flexDirection="column">
           {draw(`eyebrow-${group}`, [group, list.length], cue => groupSvg({ width, theme: view.theme, group, count: list.length, cue }))}
-          {list.map(mod => <Box key={`mod-${mod.name}`}>{draw(`row-${mod.name}`, mod, cue => rowSvg({ width, theme: view.theme, mod, cue }))}</Box>)}
+          {list.map(mod => {
+            const guide = guideFor(guides, mod)
+
+            return <Box key={`mod-${mod.name}`}>{draw(`row-${mod.name}`, [mod, guide], cue => rowSvg({ width, theme: view.theme, mod, guide, cue }))}</Box>
+          })}
         </Box>
       ))}
     </Box>
   )
 }
 
-// The catalog with its "← MODZ" button on top, which swaps the panel back to the hub.
+// The catalog with its "‹ modz" button on top, which swaps the panel back to the hub.
 export const modzTree = (ui: Ui, view: View) => withHome(ui, catalogTree(ui, view), view.onHome)
 
 function catalogTree(ui: Ui, view: View) {

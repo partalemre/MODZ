@@ -5,7 +5,6 @@ import type { Elements, RenderElement } from 'claude-code'
 
 import type { JustSaved, Learning } from '../types'
 import { destSvg, isStackedAt, proposalSvg, savedSvg } from './card-svg'
-import { PressRow } from './kit/press'
 import { ICONS } from './icons'
 import { TERMINAL, palette } from './theme'
 import type { Palette } from './theme'
@@ -65,9 +64,12 @@ function actionsRow(ui: TextUi, c: CardInput): RenderElement {
       Button({ key: `cancel:${id}`, label: says.cancel, plain: true, onPress: c.on.cancelReword }),
     ] })
   }
+  // One key and one label per target, the picked one first and primary; its file is on its row above. A desktop
+  // replays a press after waking only onto a button of that key whose label did not change (kit/press.tsx).
+  const save = (scope: Scope, isPicked: boolean) => Button({ key: `save-${scope}:${id}`, label: says.saveLabel[scope], variant: isPicked ? 'primary' : 'secondary', ...(isPicked ? { hotkey: says.saveKey } : {}), onPress: () => c.on.save(scope) })
   return Box({ flexDirection: 'row', gap: 1, flexWrap: 'wrap', alignItems: 'center', children: [
-    Button({ key: `save:${id}`, label: `${says.saveLabel[c.picked]} → ${c.paths[c.picked]}`, variant: 'primary', hotkey: says.saveKey, onPress: () => c.on.save(c.picked) }),
-    Button({ key: `other:${id}`, label: `${says.saveLabel[other(c.picked)]} → ${c.paths[other(c.picked)]}`, variant: 'secondary', onPress: () => c.on.save(other(c.picked)) }),
+    save(c.picked, true),
+    save(other(c.picked), false),
     Button({ key: `edit:${id}`, label: says.reword, plain: true, dimColor: true, hotkey: says.rewordKey, onPress: c.on.reword }),
     Button({ key: `skip:${id}`, label: says.skip, plain: true, dimColor: true, onPress: c.on.skip }),
   ] })
@@ -80,16 +82,17 @@ type Dest = { scope: Scope; p: Palette; width: number; isStacked: boolean }
 const stacksAt = (c: CardInput, width: number): boolean =>
   isStackedAt((['project', 'global'] as const).map(scope => ({ label: words().rowLabel[scope], path: c.paths[scope] })), width)
 
-// The whole row is the press (kit/press.tsx): the drawing shows the picked row on a wash, the native button over it
-// takes the press. A desktop paints no hotkey on that cover, so the digit keys are the terminal's.
+// Where the rule would go, one row per place with its file. On the desktop the rows are only shown: each place has
+// its own save button under them ("Save to this project", "Save to all projects"), so no row promises a press, and no
+// row is washed as picked. The terminal keeps its pick rows and digit keys (destText).
 function destDesktop(ui: Elements['desktop'], c: CardInput, d: Dest): RenderElement {
   const { scope } = d
   const label = words().rowLabel[scope]
-  const art = destSvg(d.width, { icon: ROW_ICONS[scope], label, path: c.paths[scope], isPicked: c.picked === scope, isStacked: d.isStacked }, d.p)
-  const drawing = ui.Svg({ source: art.source, alt: `${label}: ${c.paths[scope]}`, width: d.width, height: art.height })
+  const art = destSvg(d.width, { icon: ROW_ICONS[scope], label, path: c.paths[scope], isPicked: false, isStacked: d.isStacked }, d.p)
 
-  return PressRow(ui, { box: `dest-${scope}:${c.l.id}`, key: `pick-${scope}:${c.l.id}`, drawing, onPress: () => c.on.pick(scope) })
+  return ui.Box({ key: `dest-${scope}:${c.l.id}`, children: [ui.Svg({ source: art.source, alt: `${label}: ${c.paths[scope]}`, width: d.width, height: art.height })] })
 }
+
 
 const shell = (ui: Elements['desktop'], p: Palette, children: RenderElement[]): RenderElement =>
   ui.Box({ key: 'reflect:card', flexDirection: 'column', alignSelf: 'flex-start', gap: 1, paddingX: 2, paddingY: 1,
@@ -112,15 +115,23 @@ export function cardDesktop(ui: Elements['desktop'], c: CardInput, look: Look): 
 export function savedDesktop(ui: Elements['desktop'], s: JustSaved, look: Look): RenderElement {
   const p = palette(look.isLight)
   const width = contentWidth(look.columns)
-  const title = s.isNew ? words().savedTitle[s.scope] : words().alreadySaved
-  const art = savedSvg(width, { title, rule: s.rule, path: s.path, isNew: s.isNew }, p)
-  return shell(ui, p, [ui.Svg({ source: art.source, alt: `${title}: “${s.rule}”, ${s.path}`, width, height: art.height })])
+  const says = words()
+  const title = s.isNew ? says.savedTitle[s.scope] : says.alreadySaved
+  const art = savedSvg(width, title, p)
+  return shell(ui, p, [
+    ui.Svg({ source: art.source, alt: title, width, height: art.height }),
+    ui.Box({ flexDirection: 'column', minWidth: 0, children: [
+      ui.Text({ wrap: 'wrap', color: p.mid, children: [`“${s.rule}”`] }),
+      ui.Text({ wrap: 'wrap', color: p.lo, children: [`${s.isNew ? says.addedTo : says.alreadyIn}: `, ui.Text({ bold: true, color: p.hi, children: [s.path] })] }),
+      ui.Text({ wrap: 'wrap', color: p.lo, children: [says.followsNext] }),
+    ] }),
+  ])
 }
 
 function destText(ui: TextUi, c: CardInput, scope: Scope): RenderElement {
   const isPicked = c.picked === scope
   return ui.Box({ flexDirection: 'row', gap: 1, children: [
-    ui.Text({ color: isPicked ? TERMINAL.ok : undefined, children: [isPicked ? '▸' : ' '] }),
+    ui.Text({ children: [isPicked ? '✓' : ' '] }),
     ui.Button({ key: `pick-${scope}:${c.l.id}`, label: words().rowLabel[scope], plain: true, hotkey: HOTKEY[scope], dimColor: !isPicked, onPress: () => c.on.pick(scope) }),
     ui.Text({ dimColor: !isPicked, children: [c.paths[scope]] }),
   ] })
@@ -148,8 +159,7 @@ export function savedText(ui: TextUi, s: JustSaved): RenderElement {
   const says = words()
   const title = s.isNew ? says.savedTitle[s.scope] : says.alreadySaved
   return Box({ key: 'reflect:card', flexDirection: 'column', paddingX: 1, borderStyle: 'round', borderDimColor: true, children: [
-    Text({ bold: true, color: TERMINAL.ok, children: [`✓ ${says.saved}`] }),
-    Text({ bold: true, children: [title] }),
+    Text({ bold: true, children: [Text({ color: TERMINAL.ok, children: ['✓'] }), ` ${title}`] }),
     Text({ wrap: 'wrap', children: [`“${s.rule}”`] }),
     Text({ dimColor: true, children: [`${s.isNew ? says.addedTo : says.alreadyIn}: ${s.path}`] }),
   ] })

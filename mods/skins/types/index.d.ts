@@ -28,6 +28,8 @@ export type Prefs = {
   clipOutput: boolean
   // The desktop and mobile apps' own colours follow the skin (hooks/app-look.ts).
   app: boolean
+  // The moving sky the savvy-progress mod draws behind the chat on the desktop (hooks/app-look.ts).
+  sky: boolean
   // The living scene above the prompt on the desktop (hooks/scenes.ts), or 'off'.
   scene: string
 }

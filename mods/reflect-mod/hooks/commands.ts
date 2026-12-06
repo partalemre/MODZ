@@ -52,7 +52,7 @@ async function undoLast($: EngineInterface): Promise<string> {
   if (after !== before) await $.fs.write(last.path, after)
   // The undone rule leaves this session's prompt too.
   await update($, savedThisSession, rules => rules.filter(saved => saved.rule !== last.rule))
-  return words().undone(last.rule, last.path)
+  return after === before ? words().undoneGone(last.rule, last.path) : words().undone(last.rule, last.path)
 }
 
 export function wireCommands(on: On, d: CommandDeps) {

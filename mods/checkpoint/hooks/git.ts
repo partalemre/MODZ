@@ -29,6 +29,7 @@ const BIG_FILE = '+5M'
 // macOS: /usr/bin/git is an Xcode shim that fails until the Xcode license is accepted.
 const GIT_BINARIES = ['git', '/Library/Developer/CommandLineTools/usr/bin/git']
 const ARGV_CHUNK = 200
+const RADIX = 36
 const IDENTITY = {
   GIT_AUTHOR_NAME: 'checkpoint', GIT_AUTHOR_EMAIL: 'checkpoint@localhost',
   GIT_COMMITTER_NAME: 'checkpoint', GIT_COMMITTER_EMAIL: 'checkpoint@localhost',
@@ -66,15 +67,28 @@ function chunks<T>(items: T[]): T[][] {
 
 const literal = (path: string) => `:(literal)${path}`
 
+// Folders under home that collect whatever comes along, never one project ('' is home itself).
+const BROAD = ['', 'Downloads', 'Desktop', 'Documents']
+// A shadow store not written for this long is dropped: each snapshot writes its private index there (writeTree).
+export const STORE_DAYS = 30
+
+const storeOf = (home: string): string => `${home}/.cache/claude-checkpoint`
+
+// Drops the shadow stores of folders no session has snapshotted for STORE_DAYS; a real repo's refs are left alone.
+export async function dropStale(run: Run, home: string): Promise<void> {
+  if (home === '') return
+  await run(['find', storeOf(home), '-mindepth', '1', '-maxdepth', '1', '-type', 'd', '-name', '*.git', '-mtime', `+${STORE_DAYS}`, '-exec', 'rm', '-rf', '{}', '+'], { cwd: home })
+}
+
 // `isProbeOnly` finds a shadow repo made before but never makes one (a look at what exists, not a snapshot).
 export async function locate(run: Run, opts: { cwd: string; home: string; bin: string; isProbeOnly?: boolean }): Promise<Repo | null> {
   const { cwd, home, bin } = opts
   const found = await run([bin, 'rev-parse', '--show-toplevel', '--absolute-git-dir'], { cwd })
   const [root, gitDir] = found.stdout.trim().split('\n')
   if (found.exitCode === 0 && root !== undefined && gitDir !== undefined) return { root, gitDir, isShadow: false, bin }
-  // A shadow repo of a home folder or the disk root would copy far too much.
-  if (home === '' || cwd === home || cwd === '/') return null
-  const repo: Repo = { root: cwd, gitDir: `${home}/.cache/claude-checkpoint/${keyOf(cwd)}.git`, isShadow: true, bin }
+  // A shadow repo of a home folder, the disk root or a catch-all folder would copy far too much.
+  if (home === '' || cwd === '/' || BROAD.some(name => cwd === (name === '' ? home : `${home}/${name}`))) return null
+  const repo: Repo = { root: cwd, gitDir: `${storeOf(home)}/${keyOf(cwd)}.git`, isShadow: true, bin }
   const probe = await run([bin, `--git-dir=${repo.gitDir}`, 'rev-parse', '--git-dir'], { cwd })
   if (probe.exitCode !== 0 && opts.isProbeOnly === true) return null
   if (probe.exitCode !== 0) {
@@ -103,21 +117,27 @@ async function bigFiles(run: Run, repo: Repo, env: Record<string, string>): Prom
 // Writes the work tree as git sees it (ignores respected, big files left out) to a tree object,
 // through a private index so the repository's own index and branch are never touched. `index` is the
 // staging area as a tree, read from the same copy (null outside a repo, or mid-merge with conflicts).
+// The private index is this call's own: another chat's snapshot in the same folder removes its own file
+// first, and git writes an empty tree from a missing index, which an undo would read as "remove everything".
 export async function writeTree(run: Run, repo: Repo): Promise<{ tree: string; index: string | null }> {
-  const index = `${repo.gitDir}/checkpoint.index`
+  const index = `${repo.gitDir}/checkpoint-${Math.random().toString(RADIX).slice(2)}.index`
   const env = { GIT_INDEX_FILE: index }
   await run(['rm', '-f', index], { cwd: repo.root })
-  const copied = repo.isShadow ? null : await run(['cp', `${repo.gitDir}/index`, index], { cwd: repo.root })
-  const staged = copied?.exitCode === 0 ? await run(argvOf(repo, ['write-tree']), { cwd: repo.root, env }) : null
-  const big = await bigFiles(run, repo, env)
-  await gitWith(run, repo, { args: ['add', '-A', '--', '.', ...big.map(path => `:(exclude,literal)${path}`)], init: { env } })
-  for (const part of chunks(big)) {
-    await gitWith(run, repo, { args: ['rm', '--cached', '-q', '--ignore-unmatch', '--', ...part.map(literal)], init: { env } })
-  }
-  const tree = await gitWith(run, repo, { args: ['write-tree'], init: { env } })
-  await run(['rm', '-f', index], { cwd: repo.root })
+  // Removed whether the save works or not: each failure would otherwise leave a full copy of the index in .git.
+  try {
+    const copied = repo.isShadow ? null : await run(['cp', `${repo.gitDir}/index`, index], { cwd: repo.root })
+    const staged = copied?.exitCode === 0 ? await run(argvOf(repo, ['write-tree']), { cwd: repo.root, env }) : null
+    const big = await bigFiles(run, repo, env)
+    await gitWith(run, repo, { args: ['add', '-A', '--', '.', ...big.map(path => `:(exclude,literal)${path}`)], init: { env } })
+    for (const part of chunks(big)) {
+      await gitWith(run, repo, { args: ['rm', '--cached', '-q', '--ignore-unmatch', '--', ...part.map(literal)], init: { env } })
+    }
+    const tree = await gitWith(run, repo, { args: ['write-tree'], init: { env } })
 
-  return { tree, index: staged?.exitCode === 0 ? staged.stdout.trim() : null }
+    return { tree, index: staged?.exitCode === 0 ? staged.stdout.trim() : null }
+  } finally {
+    await run(['rm', '-f', index], { cwd: repo.root })
+  }
 }
 
 // The staging area rides along as a second parent (so gc keeps it); trailers say which parent is which.

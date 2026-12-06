@@ -220,6 +220,12 @@ function hookRecording(on: On): void {
     const pending = await read($, pendingAtom)
     const byCommands = await read($, commandsAtom)
     if (e.agentId !== undefined || (pending.length === 0 && byCommands === 0)) return r
+    // A turn that changed files only by command has no step to play: the last turn with edits stays on screen.
+    if (pending.length === 0 && ((await read($, replayAtom))?.steps.length ?? 0) > 0) {
+      await update($, commandsAtom, () => 0)
+
+      return r
+    }
     const turn = { quote: shortLine(e.answer ?? ''), ask: shortLine(flags.ask), at: await $.clock.now(), ...(byCommands > 0 ? { byCommands } : {}) }
     await update($, replayAtom, () => ({ id: e.turnId, steps: pending, explain: 'none' as const, ...turn }))
     await update($, pendingAtom, () => [])

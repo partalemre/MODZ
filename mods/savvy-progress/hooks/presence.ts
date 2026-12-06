@@ -7,7 +7,7 @@ import { HEARTBEAT_MS, KEY_PREFIX, SCAN_MS, beatOf, blankSelf, bodyOf, keyOf, pr
 import { TURNS_KEY, ended, rested, restingCrab, started, turnsFrom } from './mood'
 import type { TurnEnd } from './mood'
 import { isSame } from './same'
-import { HUB_PANE } from './state'
+import { HUB_PANE, PANE } from './state'
 
 // The session as the other chats on this machine and the home crab see it, the side where `$` is.
 // This session's heartbeat goes to the store when what it says changes and on each slow beat, so
@@ -110,12 +110,19 @@ async function beat($: EngineInterface): Promise<void> {
   }
 }
 
+// Whether the other chats are on screen: the Agents pane, or the hub's stage on this mod's page. Only then are they read
+// between beats; the slow beat reads them always, for the hub card's "another chat waits".
+async function isChatsShown($: EngineInterface): Promise<boolean> {
+  if ((await $.ui.panes()).some(pane => pane.id === PANE)) return true
+  return (await $.state.get({ plugin: 'modz', key: 'stage' })).value?.pane === HUB_PANE
+}
+
 // A quick look between beats: an agent that started or ended here goes out, and one elsewhere comes in. A write in
 // a hook's own frame does not raise this plugin's state.set, and a timer's neither, so the agents are read here.
 async function glance($: EngineInterface): Promise<void> {
   try {
     await publish($, false)
-    await scan($)
+    if (await isChatsShown($)) await scan($)
   } catch (error) {
     log($, 'no look at the other chats this time', error)
   }

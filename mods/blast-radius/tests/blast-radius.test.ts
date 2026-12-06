@@ -53,11 +53,24 @@ test('the view: consequence headline, untracked banner, capped rows with an hone
   expect(view.rows.filter(row => row.kind === 'file')).toHaveLength(6)
   expect(view.rows.at(-1)?.name).toBe('+3 dosya daha · 29 KB')
   expect(view.toggleCount).toBe(3)
-  expect(view.action).toEqual({ label: '9 dosyayı sil', hotkey: 's' })
+  expect(view.action).toEqual({ label: 'Dosyaları sil', hotkey: 's' })
   const expanded = viewOf({ command: 'cd x && rm -rf build', risk, report: { ...report, tracked: 9 }, cwd: '/w', isExpanded: true })
   expect(expanded.rows.filter(row => row.kind === 'file')).toHaveLength(9)
   expect(expanded.fullCommand).toBe('cd x && rm -rf build')
   expect(expanded.banner?.tone).toBe('read')
+})
+
+// A desktop replays a press after waking only onto a button whose label did not change (kit/press.tsx), and a rescan
+// can count again: Delete says the same for 9 files and for 3, the count stays in the headline.
+test('the delete button keeps its label whatever the count; the headline carries it', () => {
+  setLang('tr')
+  const scan = parseScan(BUILD_SCAN)
+  const risk = classify('rm -rf build')!
+  const viewAt = (count: number) => viewOf({ command: 'rm -rf build', risk, report: { kind: 'files' as const, summary: '', count, bytes: scan.bytes, groups: scan.groups, items: [], more: 0, tracked: 0, where: null, added: 0, removed: 0, note: null, isEmpty: false }, cwd: '/w', isExpanded: false })
+  const [nine, three] = [viewAt(9), viewAt(3)]
+
+  expect(nine.action).toEqual(three.action)
+  expect([nine.payload, three.payload]).toEqual(['9 dosya · 286 KB', '3 dosya · 286 KB'])
 })
 
 for (const surface of SURFACES) {
@@ -68,7 +81,7 @@ for (const surface of SURFACES) {
     const call = ($ as any).tool.call({ tool: 'Bash', command: 'rm -rf build' })
     await pass(w, 0)
     const ui = await mountBand($, surface)
-    expect(JSON.stringify(await ui.drawn())).toContain('9 dosyayı sil')
+    expect(JSON.stringify(await ui.drawn())).toContain('Dosyaları sil')
 
     await ui.press({ key: 'cancel' })
     await pass(w)
@@ -87,7 +100,7 @@ for (const surface of SURFACES) {
     const ui = await mountBand($, surface)
     await ui.press({ key: 'run' })
     await pass(w, 300)
-    expect(JSON.stringify(await ui.drawn())).not.toContain('9 dosyayı sil')
+    expect(JSON.stringify(await ui.drawn())).not.toContain('Dosyaları sil')
     await pass(w)
     await call
 
@@ -104,10 +117,10 @@ for (const surface of SURFACES) {
     const band = await mountBand($, surface)
     const drawn: any = await band.drawn()
 
-    expect(JSON.stringify(drawn.children?.[0])).toContain('9 dosyayı sil')
+    expect(JSON.stringify(drawn.children?.[0])).toContain('Dosyaları sil')
     expect(JSON.stringify(drawn.children?.[1])).toContain('other mod row')
     const survey = await mountBand($, surface, { hasSurvey: true })
-    expect(JSON.stringify(await survey.drawn())).not.toContain('9 dosyayı sil')
+    expect(JSON.stringify(await survey.drawn())).not.toContain('Dosyaları sil')
     await band.press({ key: 'cancel' })
     await pass(w)
     expect((await call).deny).toMatch(/did not run it/)
@@ -264,6 +277,22 @@ test('fail closed: an error while holding refuses the command', async ($, on) =>
   await start($, w)
   const result: any = await ($ as any).tool.call({ tool: 'Bash', command: 'rm -rf build' })
 
-  expect(result.deny).toMatch(/hit an error/)
+  // Said plainly: what was held, why, that nothing changed, and what to do.
+  expect(result.deny).toMatch(/could not finish checking what the command would change \(.+\).*nothing was changed/)
+  expect(result.deny).toMatch(/Tell the user what you wanted to run and why/)
+  expect(result.deny).toContain('rm -rf')
+  expect(result.deny).not.toMatch(/hit an error/)
   expect(w.ran).toHaveLength(0)
+})
+
+test('a turn with no surface to ask (a background event) is read as unattended: a harmless command runs', async ($, on) => {
+  const w = world()
+  stub(on, w)
+  await start($, w)
+  Object.defineProperty(w, 'surfaces', { get: () => { throw new Error('no surface for this turn') } })
+  const harmless: any = await ($ as any).tool.call({ tool: 'Bash', command: 'D=missing; rm -rf $D' })
+
+  // A command that would lose something takes the no-screen path measure.test.ts covers: asked, then refused plainly.
+  expect(harmless?.deny).toBeUndefined()
+  expect(w.ran).toHaveLength(1)
 })

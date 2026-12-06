@@ -117,7 +117,14 @@ export const amountOf = (budget: Budget, value: number): string =>
 
 export const stepText = (budget: Budget): string => (budget.kind === 'usd' ? `+$${stepOf(budget)}` : `+${words().percent(String(stepOf(budget)))}`)
 
-export const percentOf = (budget: Budget): string => words().percent(String(Math.round(ratioOf(budget) * PERCENT)))
+// A budget not yet full never reads "100%" on its warning row: rounding stops at 99 until it is.
+const NOT_FULL_MAX = 99
+export function percentOf(budget: Budget): string {
+  const ratio = ratioOf(budget)
+  const rounded = Math.round(ratio * PERCENT)
+
+  return words().percent(String(ratio < 1 ? Math.min(NOT_FULL_MAX, rounded) : rounded))
+}
 
 // "$4,00 / $5,00", "$4,00 / $5,00 liste fiyatıyla" on a subscription, or "5s %8,5 / %10" for a share of the 5h limit.
 export function spendText(budget: Budget): string {

@@ -3,10 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Draft, Panel } from '../types'
 import { BUILTIN_TYPES, DEFAULT_TYPE, TASK_TITLE_MAX, blankDraft, chosenOf } from './agent-types'
-import { addRun, askedAgain } from './agents'
-import { listedChats } from './chats'
-import { crewTree, quietTree, waitingTree } from './chats-tree'
-import { draftTree } from './dispatch'
+import { addRun, askedAgain, endRun, wake } from './agents'
 import { HomeButton } from './home'
 import type { DraftView } from './dispatch'
 import { clip } from './format'
@@ -15,10 +12,10 @@ import { lookOf } from './identity'
 import { restingCrab } from './mood'
 import { paneDataOf } from './pane-data'
 import type { PaneData } from './pane-data'
-import { FRAME_COLS, FRAME_PX, agentRow, plannedRow } from './rows'
-import type { RowContext, Ui } from './rows'
-import { attentionTree, compactTree, emptyTree, headTree, sectionHead, timelineTree, toolbarTree } from './sections'
-import type { Layout, PaneHandlers, PaneView } from './sections'
+import { agentsTree, layoutOf } from './pane-tree'
+import { pageActOf, runPageAct } from './page-act'
+import type { Ui } from './rows'
+import type { PaneHandlers } from './sections'
 import { pinned } from './pin'
 import { HUB_PANE, PANE } from './state'
 import { shownOf } from './stage'
@@ -26,28 +23,25 @@ import { drawSafely, plainPane, reopenKeptTab } from './kit/pane-keep'
 import { paneHeld } from './pane-held'
 import { deliveryText } from './steer'
 import type { StopNoun } from './steer'
+import { writeAgents } from './crew-view'
+import { isWorking } from './crew-state'
 
-// The Ajanlar panel: the header card, the toolbar ("Yeni görev", Daralt), the attention line, the
-// form while it is open, the timeline, then the running, finished and planned agents as rows.
+// The Ajanlar panel: the head (who works, what is done, what they used, "Yeni görev"), the attention line, the
+// form while it is open, then the running, finished and planned agents as rows (pane-tree.tsx).
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
 const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
 const flow = atom({ plugin: 'savvy-progress', key: 'flow' } as const, null)
-const job = atom({ plugin: 'savvy-progress', key: 'job' } as const, null)
-const now = atom({ plugin: 'savvy-progress', key: 'now' } as const, 0)
-const panel = atom({ plugin: 'savvy-progress', key: 'panel' } as const, { isCompact: false })
-const tasks = atom({ plugin: 'savvy-progress', key: 'tasks' } as const, [])
+const minute = atom({ plugin: 'savvy-progress', key: 'minute' } as const, 0)
+const panel = atom({ plugin: 'savvy-progress', key: 'panel' } as const, {} as Panel)
 const limit = atom({ plugin: 'savvy-progress', key: 'limit' } as const, null)
 const types = atom({ plugin: 'savvy-progress', key: 'types' } as const, BUILTIN_TYPES)
 const crab = atom({ plugin: 'savvy-progress', key: 'crab' } as const, restingCrab(0))
 const chats = atom({ plugin: 'savvy-progress', key: 'chats' } as const, [])
+const crewGone = atom({ plugin: 'savvy-progress', key: 'crewGone' } as const, { done: 0, failed: 0, stopped: 0, ended: 0 })
 
 type On = Parameters<Register>[0]
 
-const MIN_W = 240
-const MAX_W = 900
-// A desktop pane reports about 9 px a column (kit `PANE_PX_PER_CELL`).
-const PX_PER_COL = 9
 const MIN_COLS = 24
 const DEFAULT_COLS = 40
 
@@ -64,7 +58,8 @@ async function sendTo($: EngineInterface, id: string, text: string): Promise<voi
     return
   }
   const at = await $.clock.now()
-  await update($, agents, list => list.map(a => (a.id === id ? askedAgain(a, message, at) : a)))
+  // Delivered, the message wakes it at once (crew-state.ts): its first reply may take a while.
+  await writeAgents($, list => list.map(a => (a.id === id ? wake(askedAgain(a, message, at), at) : a)))
 }
 
 async function requestStop($: StopNoun, agentId: string): Promise<boolean> {
@@ -72,29 +67,35 @@ async function requestStop($: StopNoun, agentId: string): Promise<boolean> {
   return ran.deny === undefined
 }
 
-async function stopAgent($: EngineInterface, agentId: string): Promise<void> {
+// The row's id is the spawn's tool call for a run the roster adopted later; TaskStop needs the agent's own id.
+async function stopAgent($: EngineInterface, id: string): Promise<void> {
   try {
-    const isStopped = await requestStop($ as unknown as StopNoun, agentId)
+    const run = (await read($, agents)).find(a => a.id === id)
+    const isStopped = await requestStop($ as unknown as StopNoun, run?.agentId ?? id)
     $.ui.toast(isStopped ? t().stopAsked : t().stopRefused)
+    if (!isStopped) return
+    // Said stopped at once: this mod's own call may reach none of its own hooks, and the engine's word comes later.
+    const at = await $.clock.now()
+    await writeAgents($, list => list.map(a => (a.id === id && a.status === 'running' ? endRun(a, { reason: 'aborted', at }) : a)))
   } catch (error) {
     $.ui.log(`savvy-progress: stop failed (${String(error)})`, { to: 'debug' })
     $.ui.toast(t().stopFailed)
   }
 }
 
-// Every value the panel draws from; each read subscribes the pane to it.
+// Every value the panel draws from; each read subscribes the pane to it. The running clock is followed by the
+// minute, never the second: an agent's time moves on each of its steps and at least once a minute, at no redraw a second.
 async function paneData($: EngineInterface): Promise<PaneData> {
   return paneDataOf({
     list: await read($, agents),
     flow: await read($, flow),
-    job: await read($, job),
-    tasks: await read($, tasks),
-    now: await read($, now),
+    now: Math.max(await read($, minute), await $.clock.now()),
     panel: await read($, panel),
     limit: await read($, limit),
     types: await read($, types),
     crab: await read($, crab),
     chats: await read($, chats),
+    gone: await read($, crewGone),
   })
 }
 
@@ -120,7 +121,7 @@ async function startTask($: EngineInterface, type: string, text: string): Promis
     const at = await $.clock.now()
     const spawn = { id: id ?? `task-${at}`, agentId: id, type, description, brief: prompt, model: started.model, isAsked: true, at }
     const isKnown = (a: { agentId?: string }) => a.agentId !== undefined && a.agentId === id
-    const list = await update($, agents, prev => (prev.some(isKnown) ? prev.map(a => (isKnown(a) ? { ...a, isAsked: true } : a)) : addRun(prev, spawn)))
+    const list = await writeAgents($, prev => (prev.some(isKnown) ? prev.map(a => (isKnown(a) ? { ...a, isAsked: true } : a)) : addRun(prev, spawn)))
     await update($, panel, prev => ({ ...prev, selected: spawn.id, draft: { ...draftOf(prev.draft), isOpen: false, notice: undefined } }))
     const run = list.find(a => a.id === spawn.id)
     $.ui.toast(t().launched(run ? lookOf(run).name : type))
@@ -131,94 +132,25 @@ async function startTask($: EngineInterface, type: string, text: string): Promis
 }
 
 const draftHandlers = ($: EngineInterface, view: Omit<DraftView, 'layout'>): Pick<PaneHandlers, 'onNewTask' | 'onCancelTask' | 'onPickType' | 'onStartTask'> => ({
-  onNewTask: () => void patchDraft($, { isOpen: !draftOf(view.draft).isOpen, notice: undefined }),
-  onCancelTask: () => void patchDraft($, { isOpen: false, notice: undefined }),
-  onPickType: name => void patchDraft($, { type: name, notice: undefined }),
-  onStartTask: text => void startTask($, chosenOf(view.types, view.draft)?.name ?? DEFAULT_TYPE, text),
+  onNewTask: () => patchDraft($, { isOpen: !draftOf(view.draft).isOpen, notice: undefined }),
+  onCancelTask: () => patchDraft($, { isOpen: false, notice: undefined }),
+  onPickType: name => patchDraft($, { type: name, notice: undefined }),
+  onStartTask: text => startTask($, chosenOf(view.types, view.draft)?.name ?? DEFAULT_TYPE, text),
 })
 
 function handlersOf($: EngineInterface, d: PaneData): PaneHandlers {
-  const flip = (fn: (prev: Panel) => Panel) => () => void update($, panel, fn)
+  const flip = (fn: (prev: Panel) => Panel) => () => update($, panel, fn)
   return {
-    onToggle: id => void update($, panel, prev => ({ ...prev, selected: prev.selected === id ? undefined : id })),
-    onLook: id => void update($, panel, prev => ({ ...prev, selected: id, isCompact: false })),
-    onBrief: id => void update($, panel, prev => ({ ...prev, briefOpen: prev.briefOpen === id ? undefined : id })),
-    onSend: (id, text) => void sendTo($, id, text),
-    onStop: id => void stopAgent($, id),
-    onLog: id => void update($, panel, prev => ({ ...prev, logOpen: prev.logOpen === id ? undefined : id })),
-    onCompact: flip(prev => ({ ...prev, isCompact: !prev.isCompact })),
-    onDone: flip(prev => ({ ...prev, isDoneOpen: !isDoneOpenIn(prev, d) })),
-    onTimeline: flip(prev => ({ ...prev, isTimelineHidden: prev.isTimelineHidden !== true })),
+    onToggle: id => update($, panel, prev => ({ ...prev, selected: prev.selected === id ? undefined : id })),
+    onLook: id => update($, panel, prev => ({ ...prev, selected: id })),
+    onBrief: id => update($, panel, prev => ({ ...prev, briefOpen: prev.briefOpen === id ? undefined : id })),
+    onReport: id => update($, panel, prev => ({ ...prev, reportOpen: prev.reportOpen === id ? undefined : id })),
+    onSend: (id, text) => sendTo($, id, text),
+    onStop: id => stopAgent($, id),
+    onLog: id => update($, panel, prev => ({ ...prev, logOpen: prev.logOpen === id ? undefined : id })),
     onChats: flip(prev => ({ ...prev, isChatsOpen: prev.isChatsOpen !== true })),
     ...draftHandlers($, { draft: d.panel.draft, types: d.types }),
   }
-}
-
-// The rows drawn at most: a long crew costs a line saying how many more, never a pane too heavy to draw.
-const ROWS_MAX = 12
-
-// Finished agents fold away while others run and open once all are done; the person's own press wins either way.
-const isDoneOpenIn = (shown: Panel, d: PaneData): boolean => shown.isDoneOpen ?? d.running.length === 0
-
-function listTree(ui: Ui, view: PaneView) {
-  const { Box, Text } = ui
-  const { d, layout, on } = view
-  const s = t()
-  // The desktop's rows have no frame: they take the pane's whole width.
-  const ctx: RowContext = { ...on, at: d.at, isDesktop: layout.isDesktop, inner: layout.isDesktop ? layout.W : layout.inner, limit: d.limit, selected: d.panel.selected, briefOpen: d.panel.briefOpen, logOpen: d.panel.logOpen }
-  const isDoneOpen = isDoneOpenIn(d.panel, d)
-  const running = d.running.slice(0, ROWS_MAX)
-  const finished = isDoneOpen ? d.finished.slice(0, ROWS_MAX - running.length) : []
-  const planned = d.planned.slice(0, ROWS_MAX - running.length - finished.length)
-  const more = d.running.length + (isDoneOpen ? d.finished.length : 0) + d.planned.length - running.length - finished.length - planned.length
-  return (
-    <Box key="list" flexDirection="column" rowGap={1}>
-      {d.running.length > 0 && sectionHead(ui, layout, { id: 'running', label: `${s.running} · ${d.running.length}` })}
-      {running.map(a => agentRow(ui, a, ctx))}
-      {d.finished.length > 0 && sectionHead(ui, layout, { id: 'finished', label: `${s.finished} · ${d.finished.length}`, toggle: { key: 'done', isOpen: isDoneOpen, onPress: on.onDone } })}
-      {finished.map(a => agentRow(ui, a, ctx))}
-      {d.planned.length > 0 && sectionHead(ui, layout, { id: 'planned', label: `${s.planned} · ${d.planned.length}` })}
-      {planned.map(p => plannedRow(ui, p, ctx))}
-      {more > 0 && <Text key="more" dimColor>{s.moreAgents(more)}</Text>}
-    </Box>
-  )
-}
-
-// Who else on this machine waits on the person comes first; the quiet rest folds at the foot.
-function withChats(ui: Ui, view: PaneView) {
-  const { Box, Text } = ui
-  const { d, layout, on } = view
-  const listed = listedChats(d.chats)
-  const quiet = quietTree(ui, { chats: listed.chats, layout, isOpen: d.panel.isChatsOpen === true, onToggle: on.onChats })
-  return (
-    <Box flexDirection="column" rowGap={1}>
-      {waitingTree(ui, d.chats, layout)}
-      {paneTree(ui, view)}
-      {crewTree(ui, listed.chats, layout)}
-      {quiet}
-      {listed.more > 0 && <Text key="chats-more" dimColor>{t().chats.more(listed.more)}</Text>}
-    </Box>
-  )
-}
-
-function paneTree(ui: Ui, view: PaneView) {
-  const { Box } = ui
-  const { d, layout, on } = view
-  const isDrafting = d.panel.draft?.isOpen === true
-  const form = isDrafting && draftTree(ui, { draft: d.panel.draft, types: d.types, layout }, on)
-  if (d.list.length === 0 && d.planned.length === 0) {
-    return <Box flexDirection="column" rowGap={2}>{isDrafting ? form : emptyTree(ui, view)}</Box>
-  }
-  return (
-    <Box flexDirection="column" rowGap={1}>
-      {headTree(ui, d, layout)}
-      {toolbarTree(ui, d, on)}
-      {attentionTree(ui, view)}
-      {form}
-      {d.panel.isCompact ? compactTree(ui, d, layout) : timelineTree(ui, view)}
-      {!d.panel.isCompact && listTree(ui, view)}
-    </Box>
-  )
 }
 
 // Asks the hub to come forward; the hub hears this mod's own `home` value. A failure only shows in the debug log.
@@ -230,13 +162,6 @@ async function goHome($: EngineInterface): Promise<void> {
   }
 }
 
-/** The pane's room: the desktop in px (a card's inside less its frame), the terminal in cells. */
-export const layoutOf = (isDesktop: boolean, columns: number): Layout => {
-  if (!isDesktop) return { isDesktop, W: 0, inner: columns, cols: columns }
-  const W = Math.max(MIN_W, Math.min(MAX_W, columns * PX_PER_COL))
-  return { isDesktop, W, inner: W - FRAME_PX, cols: columns - FRAME_COLS }
-}
-
 type Room = { isDesktop: boolean; columns: number }
 
 // Everything the pane draws. A throw anywhere in it costs the plain list, never the tab (kit/pane-keep.tsx): an
@@ -245,15 +170,15 @@ async function drawnPane($: EngineInterface, ui: Ui, room: Room) {
   const { Box } = ui
   const home = (await $.state.get({ plugin: 'modz', key: 'isOn' })).value === true && HomeButton(ui, () => void goHome($))
   const d = await paneData($)
-  const body = withChats(ui, { d, layout: layoutOf(room.isDesktop, room.columns), on: handlersOf($, d) })
+  const body = agentsTree(ui, { d, layout: layoutOf(room.isDesktop, room.columns), on: handlersOf($, d) })
   return <Box flexDirection="column" rowGap={1}>{home}{body}</Box>
 }
 
 // The plain list: the running agents first, each by its task; with no list to read, the notice alone.
 async function plainOf($: EngineInterface, ui: Ui) {
   const list = await read($, agents).catch(() => [])
-  const lines = [...list].sort((a, b) => Number(b.status === 'running') - Number(a.status === 'running'))
-  return plainPane(ui, { notice: t().paneFailed, lines: lines.map(a => `${a.status === 'running' ? '● ' : ''}${a.description || a.type}`) })
+  const lines = [...list].sort((a, b) => Number(isWorking(b)) - Number(isWorking(a)))
+  return plainPane(ui, { notice: t().paneFailed, lines: lines.map(a => `${isWorking(a) ? '● ' : ''}${a.description || a.type}`) })
 }
 
 const logOf = ($: EngineInterface) => (text: string) => $.ui.log(`savvy-progress: ${text}`, { to: 'debug' })
@@ -264,6 +189,10 @@ async function reopenPane($: EngineInterface): Promise<void> {
   const opened = await $.ui.open({ id: PANE, title: t().pane })
   if (!opened.isPlaced || (await $.state.get({ plugin: 'modz', key: 'isOn' })).value !== true) return
   await $.state.set({ plugin: 'savvy-progress', key: 'shown' }, shownOf(HUB_PANE, await $.clock.now()))
+}
+
+async function handOn($: EngineInterface, press: { action: string; arg?: string }): Promise<void> {
+  if (!runPageAct(handlersOf($, await paneData($)), press.action, press.arg)) $.ui.log(`savvy-progress: unknown hub press ${press.action}`, { to: 'debug' })
 }
 
 export function onPane(on: On): void {
@@ -283,4 +212,14 @@ export function onPane(on: On): void {
     paneHeld.needsDraw = true
     return pinned(e, await plainOf($, $.ui.resolve(e) as Ui))
   })
+  // A press on the Agents page the MODZ hub draws (modz/hooks/pages/agents.tsx): it does what this pane's button does.
+  // Run once the hub's write has settled, so the writes it makes are heard as if pressed here.
+  on('state.set', { plugin: 'modz', key: 'act' }, async ($, e, next) => {
+    const done = await next(e)
+    const press = pageActOf(e.value)
+    if (press !== null) {
+      $.clock.after(0, () => void handOn($, press).catch(cause => $.ui.log(`savvy-progress: the hub's ${press.action} press failed: ${String(cause)}`, { to: 'debug' })))
+    }
+    return done
+  }).catch(($, e, next) => next(e))
 }

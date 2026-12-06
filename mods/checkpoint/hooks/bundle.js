@@ -1,5 +1,5 @@
 // Built by `bin/modz build` from the files beside it. Never edited by hand.
-import { atom, read, update } from 'claude-code';
+import { atom, update, read } from 'claude-code';
 
 const SLUG_MAX = 120;
 const SLUG_TAIL = 60;
@@ -11,7 +11,7 @@ const FOLD_A = 2246822507;
 const FOLD_B = 3266489909;
 const HIGH_BITS = 2097151;
 const TWO_32 = 4294967296;
-const RADIX = 36;
+const RADIX$1 = 36;
 function slug(text) {
   return text.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[-.]+|[-.]+$/g, "").slice(0, SLUG_MAX) || "root";
 }
@@ -27,7 +27,7 @@ function hash53(text) {
   b = Math.imul(b ^ b >>> 16, FOLD_A) ^ Math.imul(a ^ a >>> 13, FOLD_B);
   return TWO_32 * (HIGH_BITS & b) + (a >>> 0);
 }
-const keyOf = (path) => `${slug(path).slice(-SLUG_TAIL).replace(/^[-.]+/, "")}-${hash53(path).toString(RADIX)}`;
+const keyOf = (path) => `${slug(path).slice(-SLUG_TAIL).replace(/^[-.]+/, "")}-${hash53(path).toString(RADIX$1)}`;
 const scopeOf = (root, session) => `refs/checkpoints/${keyOf(root)}/${slug(session)}/`;
 
 const KEEP = 30;
@@ -37,6 +37,7 @@ const SHADOW_SKIP = ["node_modules/", ".venv/", "venv/", "__pycache__/", ".next/
 const BIG_FILE = "+5M";
 const GIT_BINARIES = ["git", "/Library/Developer/CommandLineTools/usr/bin/git"];
 const ARGV_CHUNK = 200;
+const RADIX = 36;
 const IDENTITY = {
   GIT_AUTHOR_NAME: "checkpoint",
   GIT_AUTHOR_EMAIL: "checkpoint@localhost",
@@ -69,6 +70,14 @@ function chunks(items) {
   return out;
 }
 const literal = (path) => `:(literal)${path}`;
+const BROAD = ["", "Downloads", "Desktop", "Documents"];
+const STORE_DAYS = 30;
+const storeOf = (home) => `${home}/.cache/claude-checkpoint`;
+async function dropStale(run, home) {
+  if (home === "")
+    return;
+  await run(["find", storeOf(home), "-mindepth", "1", "-maxdepth", "1", "-type", "d", "-name", "*.git", "-mtime", `+${STORE_DAYS}`, "-exec", "rm", "-rf", "{}", "+"], { cwd: home });
+}
 async function locate(run, opts) {
   const { cwd, home, bin } = opts;
   const found = await run([bin, "rev-parse", "--show-toplevel", "--absolute-git-dir"], { cwd });
@@ -76,9 +85,9 @@ async function locate(run, opts) {
 `);
   if (found.exitCode === 0 && root !== undefined && gitDir !== undefined)
     return { root, gitDir, isShadow: false, bin };
-  if (home === "" || cwd === home || cwd === "/")
+  if (home === "" || cwd === "/" || BROAD.some((name) => cwd === (name === "" ? home : `${home}/${name}`)))
     return null;
-  const repo = { root: cwd, gitDir: `${home}/.cache/claude-checkpoint/${keyOf(cwd)}.git`, isShadow: true, bin };
+  const repo = { root: cwd, gitDir: `${storeOf(home)}/${keyOf(cwd)}.git`, isShadow: true, bin };
   const probe = await run([bin, `--git-dir=${repo.gitDir}`, "rev-parse", "--git-dir"], { cwd });
   if (probe.exitCode !== 0 && opts.isProbeOnly === true)
     return null;
@@ -103,19 +112,22 @@ async function bigFiles(run, repo, env) {
   return big;
 }
 async function writeTree(run, repo) {
-  const index = `${repo.gitDir}/checkpoint.index`;
+  const index = `${repo.gitDir}/checkpoint-${Math.random().toString(RADIX).slice(2)}.index`;
   const env = { GIT_INDEX_FILE: index };
   await run(["rm", "-f", index], { cwd: repo.root });
-  const copied = repo.isShadow ? null : await run(["cp", `${repo.gitDir}/index`, index], { cwd: repo.root });
-  const staged = copied?.exitCode === 0 ? await run(argvOf(repo, ["write-tree"]), { cwd: repo.root, env }) : null;
-  const big = await bigFiles(run, repo, env);
-  await gitWith(run, repo, { args: ["add", "-A", "--", ".", ...big.map((path) => `:(exclude,literal)${path}`)], init: { env } });
-  for (const part of chunks(big)) {
-    await gitWith(run, repo, { args: ["rm", "--cached", "-q", "--ignore-unmatch", "--", ...part.map(literal)], init: { env } });
+  try {
+    const copied = repo.isShadow ? null : await run(["cp", `${repo.gitDir}/index`, index], { cwd: repo.root });
+    const staged = copied?.exitCode === 0 ? await run(argvOf(repo, ["write-tree"]), { cwd: repo.root, env }) : null;
+    const big = await bigFiles(run, repo, env);
+    await gitWith(run, repo, { args: ["add", "-A", "--", ".", ...big.map((path) => `:(exclude,literal)${path}`)], init: { env } });
+    for (const part of chunks(big)) {
+      await gitWith(run, repo, { args: ["rm", "--cached", "-q", "--ignore-unmatch", "--", ...part.map(literal)], init: { env } });
+    }
+    const tree = await gitWith(run, repo, { args: ["write-tree"], init: { env } });
+    return { tree, index: staged?.exitCode === 0 ? staged.stdout.trim() : null };
+  } finally {
+    await run(["rm", "-f", index], { cwd: repo.root });
   }
-  const tree = await gitWith(run, repo, { args: ["write-tree"], init: { env } });
-  await run(["rm", "-f", index], { cwd: repo.root });
-  return { tree, index: staged?.exitCode === 0 ? staged.stdout.trim() : null };
 }
 async function commitOf(run, repo, spec) {
   const found = await run(argvOf(repo, ["rev-parse", "--verify", "-q", "HEAD"]), { cwd: repo.root });
@@ -242,7 +254,7 @@ function agoTr(ms) {
 const EN = {
   title: "Restore points",
   ago: agoEn,
-  hubDetail: (count) => `${count} saved`,
+  hubDetail: (count) => count === 1 ? "1 restore point" : `${count} restore points`,
   headerMeta: (count, ago) => `${count} saved · newest ${ago}`,
   newest: (ago) => `newest ${ago}`,
   emptyLead: "No restore points yet",
@@ -256,10 +268,11 @@ const EN = {
   undoMeta: "the current state is saved first",
   question: (target) => `Go back to before ${target}?`,
   changed: (count) => `${plural(count, "file", "files")} will change`,
-  confirm: (count) => ({ label: `Restore ${plural(count, "file", "files")}`, hotkey: "r" }),
+  confirm: { label: "Restore files", hotkey: "r" },
   cancel: { label: "Cancel", hotkey: "c" },
   redo: "Redo",
   files: (count) => `+${plural(count, "file", "files")}`,
+  tools: (glyphs) => `tools ${glyphs.join(" ")}`,
   undone: "undone",
   willDelete: "will be deleted",
   moreFiles: (count) => `+ ${plural(count, "more file", "more files")}`,
@@ -273,6 +286,8 @@ const EN = {
   noRepo: "This folder has no version history (git).",
   alreadyThere: "The files already match this restore point.",
   failed: "Couldn't undo; the reason is in Claude Code's log (debug log).",
+  planChanged: "The files changed after you were asked, so nothing was undone. Check the new count below and press again.",
+  failedHalfway: "The undo stopped partway, so some files may already be back. The state before it was saved first: press Redo to return to it.",
   commitsKept: (count) => `${plural(count, "saved version", "saved versions")} (commits) made since this point stay in the history; the undo shows up as new changes on top.`,
   indexBack: "Files marked for the next saved version (staged) go back as they were too.",
   ignoredKept: "Files git is told to skip (such as the secrets file .env) are not covered and stay as they are.",
@@ -285,7 +300,7 @@ const EN = {
 const TR = {
   title: "Geri dönüş noktaları",
   ago: agoTr,
-  hubDetail: (count) => `${count} nokta`,
+  hubDetail: (count) => `${count} geri dönüş noktası`,
   headerMeta: (count, ago) => `${count} nokta · en yenisi ${ago}`,
   newest: (ago) => `en yenisi ${ago}`,
   emptyLead: "Henüz geri dönüş noktası yok",
@@ -299,10 +314,11 @@ const TR = {
   undoMeta: "şimdiki hal önce kaydedilir",
   question: (target) => `${target} öncesine dönülsün mü?`,
   changed: (count) => `${count} dosya değişecek`,
-  confirm: (count) => ({ label: `${count} dosyayı geri al`, hotkey: "g" }),
+  confirm: { label: "Dosyaları geri al", hotkey: "g" },
   cancel: { label: "Vazgeç", hotkey: "v" },
   redo: "Yinele",
   files: (count) => `+${count} dosya`,
+  tools: (glyphs) => `araçlar ${glyphs.join(" ")}`,
   undone: "geri alındı",
   willDelete: "silinecek",
   moreFiles: (count) => `+${count} dosya daha`,
@@ -316,6 +332,8 @@ const TR = {
   noRepo: "Bu klasörün sürüm geçmişi (git) yok.",
   alreadyThere: "Dosyalar zaten bu noktadaki gibi.",
   failed: "Geri alınamadı; nedeni Claude Code günlüğünde (debug log).",
+  planChanged: "Dosyalar size sorulduktan sonra değişti, bu yüzden hiçbir şey geri alınmadı. Aşağıdaki yeni sayıya bakıp yeniden basın.",
+  failedHalfway: "Geri alma yarıda kaldı, bazı dosyalar geri dönmüş olabilir. Önceki durum önceden kaydedildi: ona dönmek için Yinele'ye basın.",
   commitsKept: (count) => `Bu noktadan sonraki ${count} kayıt (commit) geçmişte kalır; geri alma bunların üstüne yeni değişiklik olarak görünür.`,
   indexBack: "Sonraki kayda hazırlanan (staged) dosyalar da eski haline döner.",
   ignoredKept: "Git'in atladığı dosyalar (gizli ayar dosyası .env gibi) kapsanmaz, olduğu gibi kalır.",
@@ -382,7 +400,6 @@ function pendingOf(entry, spec) {
 
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
 const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
-const HAS_DONE = /\bdata-m-done\b/;
 const WIDTH$1 = /\swidth="([\d.]+)"/;
 const CLASS = /\sclass="([^"]*)"/;
 const STYLE = /\sstyle="([^"]*)"/;
@@ -410,9 +427,9 @@ function slideFills(before, now) {
   });
 }
 function drawDone(before, now) {
-  if (HAS_DONE.test(before))
-    return now;
-  return now.replace(DONE, (tag) => withClass(tag, "m-draw", ' pathLength="1"'));
+  const had = (before.match(DONE) ?? []).length;
+  let index = 0;
+  return now.replace(DONE, (tag) => index++ < had ? tag : withClass(tag, "m-draw", ' pathLength="1"'));
 }
 function markChanges(before, now) {
   return drawDone(before, slideFills(before, now));
@@ -420,24 +437,34 @@ function markChanges(before, now) {
 
 const STAGGER_MS = 45;
 const EASE = "cubic-bezier(.2,.8,.2,1)";
-const SHEEN = "#A39E93";
+const INK = (cls) => `.${cls}{fill:#fff}@media (prefers-color-scheme: light){.${cls}{fill:#000}}`;
 const RULES = {
-  "m-in": `.m-in{animation:m-in .42s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(8px)}}`,
+  "m-in": `.m-in{animation:m-in .2s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(4px)}}`,
   "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
   "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
   "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
-  "m-flash": ".m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.9}to{opacity:0}}",
+  "m-pop": `.m-pop{transform-box:fill-box;transform-origin:center;animation:m-pop .32s ${EASE}}@keyframes m-pop{40%{transform:scale(1.14)}}`,
+  "m-flash": `${INK("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
   "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
   "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
   "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
   "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s ease-out infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
-  "m-wash": `.m-wash{fill:#8E8A80;opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.12}`,
-  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .2s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
+  "m-scan": `.m-scan{animation:m-scan 1.6s ${EASE} infinite}@keyframes m-scan{0%{opacity:0}20%,70%{opacity:1}to{opacity:0;transform:translateY(var(--m-scan,8px))}}`,
+  "m-write": `.m-write{stroke-dasharray:1;animation:m-write 1.4s ${EASE} infinite}@keyframes m-write{from{stroke-dashoffset:1}60%,to{stroke-dashoffset:0}}`,
+  "m-caret": ".m-caret{animation:m-caret 1s steps(1) infinite}@keyframes m-caret{50%{opacity:0}}",
+  "m-sweep": ".m-sweep{transform-box:fill-box;transform-origin:center;animation:m-sweep 1.6s ease-in-out infinite}@keyframes m-sweep{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}",
+  "m-ticks": `.m-ticks>*{animation:m-ticks 1.8s ${EASE} infinite}.m-ticks>:nth-child(2){animation-delay:.3s}.m-ticks>:nth-child(3){animation-delay:.6s}@keyframes m-ticks{0%,8%{opacity:0;transform:translateY(2px)}24%,84%{opacity:1;transform:none}to{opacity:0}}`,
+  "m-wash": `${INK("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
+  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .12s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
 };
 const REDUCED = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+function motionRules(body) {
+  const isNew = (name) => !body.includes(`@keyframes ${name}{`) && !body.includes(`.${name}{`);
+  return Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body) && isNew(name)).map((name) => RULES[name]).join("");
+}
 function motionCss(body) {
-  const used = Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body));
-  return used.length === 0 ? "" : `${used.map((name) => RULES[name]).join("")}${REDUCED}`;
+  const rules = motionRules(body);
+  return rules === "" ? "" : `${rules}${REDUCED}`;
 }
 Object.values(RULES).join("");
 const isEntering = (cue) => cue.phase === "enter";
@@ -446,7 +473,7 @@ function entering(body, cue, kind = "in") {
     return body;
   return `<g class="m-${kind}" style="animation-delay:${cue.order * STAGGER_MS}ms">${body}</g>`;
 }
-const FLASH = `<rect x="0" y="0" width="100%" height="100%" rx="10" fill="${SHEEN}" fill-opacity=".22" class="m-flash"/>`;
+const FLASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-flash"/>';
 const WASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-wash"/>';
 
 function stableDrawings() {
@@ -518,104 +545,65 @@ function paneMotion() {
   };
 }
 
-const BLANK = "ㅤ";
-const CELL_PX = 11.9;
-const BUTTON_PX = 28;
-const RUN_SPAN = 2;
-const LINE_SPAN = "400%";
-function PressCover(ui, o) {
+function ActionRow(ui, o) {
   const { Box, Button } = ui;
-  const lines = Math.max(1, Math.floor(o.height / (BUTTON_PX * 2)));
-  const label = BLANK.repeat(Math.ceil(o.width * RUN_SPAN / CELL_PX));
   const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
   return h(Box, {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: "column",
-    justifyContent: "center",
-    overflow: "hidden"
-  }, Array.from({ length: lines }, (_, i) => h(Box, {
-    key: `${o.key}~line${i}`,
+    key: o.box,
     flexDirection: "row",
-    width: LINE_SPAN,
-    marginLeft: -1,
+    columnGap: 1,
+    paddingBottom: o.spaceBelow ?? 0
+  }, o.mark ?? null, h(Box, {
+    flexDirection: "column",
+    flexGrow: 1,
+    flexShrink: 1
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    flexWrap: "wrap",
+    flexGrow: 1,
+    flexShrink: 1
+  }, o.head), h(Box, {
     flexShrink: 0
   }, h(Button, {
-    key: i === 0 ? o.key : `${o.key}~${i}`,
-    label,
-    plain: true,
-    ...i === 0 ? hotkey : {},
+    key: o.key,
+    label: o.label,
+    variant: "secondary",
+    ...hotkey,
     onPress: o.onPress
-  }))));
-}
-const STILL = "<style>*{animation:none!important;transition:none!important}</style>";
-const stillSource = (source) => source.replace(/<\/svg>\s*$/, `${STILL}</svg>`);
-function stillSvg(ui, drawing) {
-  if (drawing.type !== "Svg")
-    return drawing;
-  const { Svg } = ui;
-  const { key, source, alt, width, height } = drawing.props;
-  return h(Svg, {
-    key,
-    source: stillSource(source),
-    alt,
-    width,
-    height
-  });
-}
-const FALLBACK_PX = 52;
-const FALLBACK_WIDTH_PX = 360;
-function PressRow(ui, o) {
-  const { Box } = ui;
-  const props = o.drawing.type === "Svg" ? o.drawing.props : {};
-  const width = props.width ?? FALLBACK_WIDTH_PX;
-  const height = props.height ?? FALLBACK_PX;
-  return h(Box, {
-    key: o.box,
-    alignSelf: "flex-start"
-  }, stillSvg(ui, o.drawing), PressCover(ui, { key: o.key, width, height, hotkey: o.hotkey, onPress: o.onPress }));
+  }))), o.body ?? null));
 }
 
 const AUTO = { mode: "auto", isLight: false };
 const NEUTRALS = ["card", "inset", "line", "strong", "track", "hi", "mid", "lo"];
 const ROLES = ["tide", "kiln", "iris", "moss", "amber", "flare", "orchid"];
-const DARK = {
-  card: "#1F1F1C",
-  inset: "#171715",
-  line: "#2E2E2A",
-  strong: "#45443F",
-  track: "#34332F",
-  hi: "#F0EEE8",
-  mid: "#C2BEB4",
-  lo: "#8E8A80",
-  tide: { fg: "#7FB6E8", tint: "#1E2B37", line: "#2F4A63" },
-  kiln: { fg: "#E58A5F", tint: "#38251D", line: "#6A3E2D" },
-  iris: { fg: "#B19CF3", tint: "#29243D", line: "#4A3F75" },
-  moss: { fg: "#6FC593", tint: "#1B2F25", line: "#2F5A42" },
-  amber: { fg: "#E9B949", tint: "#332D19", line: "#66552A" },
-  flare: { fg: "#F2727F", tint: "#3B2023", line: "#74343C" },
-  orchid: { fg: "#E07BC0", tint: "#351F2E", line: "#6B3A5C" }
+const ROLE_FG = {
+  tide: ["#7FB6E8", "#2464A0"],
+  kiln: ["#E58A5F", "#A94A26"],
+  iris: ["#B19CF3", "#6243C4"],
+  moss: ["#6FC593", "#1F6E43"],
+  amber: ["#E9B949", "#8A6000"],
+  flare: ["#F2727F", "#C0263A"],
+  orchid: ["#E07BC0", "#A8337F"]
 };
-const LIGHT = {
-  card: "#FFFFFF",
-  inset: "#F6F4EF",
-  line: "#E4E0D6",
-  strong: "#CFC9BC",
-  track: "#ECE8DF",
-  hi: "#1C1B19",
-  mid: "#4F4B44",
-  lo: "#77726A",
-  tide: { fg: "#2464A0", tint: "#E7F0F9", line: "#B9D3EC" },
-  kiln: { fg: "#A94A26", tint: "#FBEDE6", line: "#EFC6B4" },
-  iris: { fg: "#6243C4", tint: "#F0ECFC", line: "#CFC3F3" },
-  moss: { fg: "#1F6E43", tint: "#E4F4EA", line: "#B5DEC4" },
-  amber: { fg: "#8A6000", tint: "#FBF2D9", line: "#EBD48F" },
-  flare: { fg: "#C0263A", tint: "#FCE8EA", line: "#F1B9C0" },
-  orchid: { fg: "#A8337F", tint: "#FBE9F4", line: "#EDBFDC" }
-};
+const HEX_RADIX = 16;
+const alphaOf = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX)).join(",")},${alpha})`;
+function paletteOf(isLight) {
+  const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
+  const [tint, line] = isLight ? [0.1, 0.32] : [0.16, 0.36];
+  const swatch = (role) => {
+    const fg = ROLE_FG[role][isLight ? 1 : 0];
+    return { fg, tint: alphaOf(fg, tint), line: alphaOf(fg, line) };
+  };
+  const neutrals = isLight ? { card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.52) } : { card: ink(0.05), inset: ink(0.05), line: ink(0.14), strong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) };
+  return { ...neutrals, ...Object.fromEntries(ROLES.map((role) => [role, swatch(role)])) };
+}
+const DARK = paletteOf(false);
+const LIGHT = paletteOf(true);
 const THEME_KEY = {
   tide: "suggestion",
   kiln: "claude",
@@ -640,10 +628,8 @@ const varsOf = (palette) => [
 function themeCss() {
   return `svg,.t-dark{${varsOf(DARK)}}.t-light{${varsOf(LIGHT)}}@media (prefers-color-scheme: light){.t-auto{${varsOf(LIGHT)}}}`;
 }
-function boxColor(theme, role, part = "fg") {
-  if (theme.mode === "auto")
-    return THEME_KEY[role];
-  return (theme.isLight ? LIGHT : DARK)[role][part];
+function boxColor(role) {
+  return THEME_KEY[role];
 }
 
 const SANS = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif`;
@@ -772,26 +758,7 @@ const HEAD_PAD_BOTTOM = 6;
 const SUB_LINE_H = 18;
 const LEAD = { size: 16, weight: 600 };
 const SUB = { size: 12 };
-const ROW_MIN_H = 48;
-const ROW_PAD_BOTTOM = 10;
-const DOT_X = 8;
-const DOT_Y = 15;
-const TEXT_X = 26;
-const TITLE_Y = 19;
-const LABEL_Y = 38;
-const LABEL_LINE_H = 17;
 const LABEL_LINES = 2;
-const CHIP = 16;
-const CHIP_GAP = 4;
-const RIGHT_GAP = 12;
-const FILES_GAP = 10;
-const TITLE = { size: 13, weight: 560 };
-const WHEN = { size: 13 };
-const LABEL = { size: 12 };
-const META = { size: 11, isMono: true };
-const STRIKE_FIT = 0.95;
-const CHEVRON_ROOM = 28;
-const CHEVRON_INSET = 18;
 const drawing = (frame, spec) => ({ source: svgDoc({ width: frame.width, height: spec.height, mode: frame.mode, body: spec.body }), width: frame.width, height: spec.height, alt: spec.alt });
 function headLines(room, spec) {
   const joiner = spec.joiner ?? " ";
@@ -811,6 +778,12 @@ function headSvg(frame, spec) {
   const rest = spec.rest === "" ? "" : `${spec.joiner ?? " "}${spec.rest}`;
   return drawing(frame, { height, body, alt: `${spec.label}: ${spec.lead}${rest}${meta}` });
 }
+const DOT_X = 8;
+const DOT_Y = 15;
+const RAIL_W = 16;
+const RAIL_H = 400;
+const CHIP = 16;
+const CHIP_GAP = 4;
 function dotOf(spec) {
   const { meta } = spec;
   if (meta.isSafety === true)
@@ -821,56 +794,24 @@ function dotOf(spec) {
     return `<circle cx="${DOT_X}" cy="${DOT_Y}" r="4" style="fill:var(--kiln)"/>`;
   return `<circle cx="${DOT_X}" cy="${DOT_Y}" r="4" style="fill:var(--strong)"/>`;
 }
-function railOf(spec, height) {
-  const top = spec.isFirst ? DOT_Y : 0;
-  const bottom = spec.isLast ? DOT_Y : height;
-  return top === bottom ? "" : line({ x1: DOT_X, y1: top, x2: DOT_X, y2: bottom, ink: "line" });
+const DOT_CLEAR = 6;
+function railOf(spec) {
+  const above = spec.isFirst ? "" : line({ x1: DOT_X, y1: 0, x2: DOT_X, y2: DOT_Y - DOT_CLEAR, ink: "line" });
+  const below = spec.isLast ? "" : line({ x1: DOT_X, y1: DOT_Y + DOT_CLEAR, x2: DOT_X, y2: RAIL_H, ink: "line" });
+  return above + below;
 }
 const filesText = (meta) => meta.files === undefined || meta.files === 0 ? "" : words().files(meta.files);
-function factsOf(meta, at) {
+function railSvg(frame, spec) {
+  return drawing({ ...frame, width: RAIL_W }, { height: RAIL_H, body: railOf(spec) + dotOf(spec), alt: spec.meta.isUndone === true ? words().undone : "" });
+}
+function chipsSvg(frame, meta) {
   const tools = meta.tools ?? [];
-  const chipsW = tools.length === 0 ? 0 : tools.length * (CHIP + CHIP_GAP) - CHIP_GAP;
-  const files = filesText(meta);
-  const filesW = files === "" ? 0 : measure(files, META);
-  const gap = chipsW > 0 && filesW > 0 ? FILES_GAP : 0;
-  const chipsX = at.isCountFirst ? at.x + filesW + gap : at.x;
-  const filesX = at.isCountFirst ? at.x : at.x + chipsW + gap;
-  const chips = tools.map((glyph, index) => monogram({ x: chipsX + index * (CHIP + CHIP_GAP), y: at.y, glyph }));
-  const label = files === "" ? "" : text({ ...META, x: filesX, y: at.y + 12, text: files, ink: meta.isUndone === true ? "lo" : "mid" });
-  return { svg: chips.join("") + label, width: chipsW + gap + filesW };
+  if (tools.length === 0)
+    return null;
+  const width = tools.length * (CHIP + CHIP_GAP) - CHIP_GAP;
+  return drawing({ ...frame, width }, { height: CHIP, body: tools.map((glyph, index) => monogram({ x: index * (CHIP + CHIP_GAP), y: 0, glyph })).join(""), alt: words().tools(tools) });
 }
-const factsWidth = (meta) => factsOf(meta, { x: 0, y: 0, isCountFirst: false }).width;
-const headWidth = (spec) => measure(spec.title, TITLE) + measure(`  ${spec.when}`, WHEN);
-function rowFits(frame, spec) {
-  const facts = factsWidth(spec.meta);
-  return facts === 0 || TEXT_X + headWidth(spec) + RIGHT_GAP + facts + CHEVRON_ROOM <= frame.width;
-}
-function struck(spec) {
-  const width = measure(spec.text, spec.font) * STRIKE_FIT;
-  const y = spec.y - spec.font.size * 0.32;
-  return line({ x1: spec.x - 1, y1: y, x2: spec.x + width + 1, y2: y, ink: "lo" });
-}
-const titleInkOf = (meta) => meta.isUndone === true ? "lo" : "hi";
-const chevron = (x, y) => `<path d="M${x} ${y - 4.5}l4.5 4.5-4.5 4.5" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="stroke:var(--lo)"/>`;
-function rowSvg(frame, spec) {
-  const { meta } = spec;
-  const isUndone = meta.isUndone === true;
-  const titleInk = titleInkOf(meta);
-  const head = runs({ x: TEXT_X, y: TITLE_Y, size: TITLE.size, parts: [{ text: spec.title, ink: titleInk, weight: TITLE.weight }, { text: `  ${spec.when}`, ink: "lo", weight: 400 }] });
-  const labels = wrap(spec.label, frame.width - TEXT_X - CHEVRON_ROOM, { font: LABEL, maxLines: LABEL_LINES });
-  const labelY = (index) => LABEL_Y + index * LABEL_LINE_H;
-  const body = labels.map((part, index) => text({ ...LABEL, x: TEXT_X, y: labelY(index), text: part, ink: isUndone ? "lo" : "mid" })).join("");
-  const lastY = labelY(Math.max(0, labels.length - 1));
-  const hasFacts = factsWidth(meta) > 0;
-  const factsTop = spec.isStacked ? lastY + ROW_PAD_BOTTOM - 2 : TITLE_Y - 15;
-  const facts = factsOf(meta, { x: spec.isStacked ? TEXT_X : frame.width - CHEVRON_ROOM - factsWidth(meta), y: factsTop, isCountFirst: !spec.isStacked });
-  const bottom = spec.isStacked && hasFacts ? factsTop + CHIP : lastY;
-  const height = Math.max(ROW_MIN_H, Math.ceil(bottom + ROW_PAD_BOTTOM));
-  const strikes = isUndone ? [struck({ x: TEXT_X, y: TITLE_Y, text: spec.title, font: TITLE }), ...labels.map((part, index) => struck({ x: TEXT_X, y: labelY(index), text: part, font: LABEL }))].join("") : "";
-  const all = railOf(spec, height) + dotOf(spec) + head + facts.svg + body + strikes + chevron(frame.width - CHEVRON_INSET, height / 2);
-  const files = filesText(meta);
-  return drawing(frame, { height, body: all, alt: `${words().undo}: ${spec.title}, ${spec.when}${isUndone ? `, ${words().undone}` : ""}${files === "" ? "" : `, ${files}`}: ${spec.label}` });
-}
+const META = { size: 11, isMono: true };
 const STAT_LINE_Y = 17;
 const STAT_NOTE_Y = 37;
 const STAT_BAR_W = 60;
@@ -928,7 +869,7 @@ function confirmText(ui, pending, opts) {
   const { Box, Text, Button } = ui;
   const more = pending.restore + pending.remove - pending.files.length;
   const said = words();
-  const confirm = confirmOf(pending);
+  const confirm = confirmOf();
   return h(Box, {
     flexDirection: "column",
     borderStyle: "single",
@@ -985,12 +926,12 @@ function rowText(ui, view, spec) {
   if (entry === undefined)
     return null;
   const meta = spec.opts.meta[entry.ref] ?? {};
-  const named = titleOf(entry, spec.opts.meta);
+  const named = rowWords(entry, spec.opts.meta);
   const isUndone = meta.isUndone === true;
   const glyph = glyphOf(meta);
   const facts = [ago(spec.opts.now - entry.at), meta.files ? words().files(meta.files) : "", (meta.tools ?? []).join(" ")].filter((part) => part !== "");
   return h(Box, {
-    key: `cp-row-${spec.index}`,
+    key: `cp-row-${entry.ref}`,
     flexDirection: "row",
     columnGap: 1
   }, h(Text, {
@@ -1004,15 +945,16 @@ function rowText(ui, view, spec) {
   }, h(Text, {
     bold: !isUndone,
     dimColor: isUndone,
-    strikethrough: isUndone
-  }, named.title), h(Text, {
+    strikethrough: isUndone,
+    wrap: "truncate"
+  }, named.lead), h(Text, {
     dimColor: true
-  }, facts.join(" · "))), h(Text, {
+  }, facts.join(" · "))), named.kind === null ? null : h(Text, {
     wrap: "truncate",
-    dimColor: isUndone,
+    dimColor: true,
     strikethrough: isUndone
-  }, named.label)), h(Button, {
-    key: `cp-undo-${spec.index}`,
+  }, named.kind)), h(Button, {
+    key: `cp-undo-${entry.ref}`,
     variant: "secondary",
     dimColor: view.isBusy,
     label: words().undo,
@@ -1028,8 +970,7 @@ function textPane(ui, view, opts) {
     justifyContent: "space-between",
     columnGap: 1
   }, h(Text, {
-    bold: true,
-    dimColor: true
+    bold: true
   }, words().title), h(Text, {
     dimColor: true
   }, headerMeta(view, opts.now))), h(Text, null, " "), statusRow(ui, view, opts.actions), view.pending !== null && confirmText(ui, view.pending, opts), view.pending === null && view.entries.length === 0 && h(Text, {
@@ -1037,6 +978,7 @@ function textPane(ui, view, opts) {
   }, emptyText()), view.pending === null && view.entries.map((_, index) => rowText(ui, view, { index, opts })));
 }
 
+const RAIL_COLS = 2;
 const LABEL_MAX = 60;
 const WIDTH = { min: 240, max: 860 };
 const CARD_RESERVE = 6;
@@ -1045,7 +987,7 @@ function clip(text, max = LABEL_MAX) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 const changedText = (pending) => words().changed(pending.restore + pending.remove);
-const confirmOf = (pending) => words().confirm(pending.restore + pending.remove);
+const confirmOf = () => words().confirm;
 function notesOf(pending) {
   const said = words();
   return [pending.commits > 0 ? said.commitsKept(pending.commits) : "", pending.isIndexMoved ? said.indexBack : "", said.ignoredKept].filter((note) => note !== "");
@@ -1061,6 +1003,13 @@ function titleOf(entry, meta) {
     return { title: words().beforeUndo, label: entry.label.slice((prefix ?? words().safetyPrefix).length) };
   return { title: own.turn === undefined ? words().saved : words().turn(own.turn), label: entry.label };
 }
+function rowWords(entry, meta) {
+  const { title, label } = titleOf(entry, meta);
+  const isBare = label.trim() === "";
+  if (isBare || title === words().beforeUndo)
+    return { lead: title, kind: isBare ? null : label };
+  return { lead: label, kind: title };
+}
 const headerMeta = (view, now) => view.entries[0] === undefined ? "" : words().headerMeta(view.entries.length, ago(now - view.entries[0].at));
 const motion = paneMotion();
 function picture(ui, drawing, key, opts) {
@@ -1075,11 +1024,11 @@ function confirmCard(ui, pending, opts) {
   const frame = { width: svgWidth(opts.look.columns, { ...WIDTH, reserve: CARD_RESERVE }), mode: opts.look.theme.mode };
   const said = words();
   const head = headSvg(frame, { label: said.undo, meta: said.undoMeta, lead: questionOf(pending), rest: changedText(pending) });
-  const confirm = confirmOf(pending);
+  const confirm = confirmOf();
   return h(Box, {
     flexDirection: "column",
     borderStyle: "single",
-    borderColor: boxColor(opts.look.theme, "amber", "line"),
+    borderColor: boxColor("amber"),
     paddingX: 2,
     paddingY: 1,
     rowGap: 1
@@ -1105,36 +1054,81 @@ function confirmCard(ui, pending, opts) {
     onPress: opts.actions.onCancel
   })));
 }
-function rowSpecs(view, opts) {
-  const last = view.entries.length - 1;
-  return view.entries.map((entry, index) => ({
-    ...titleOf(entry, opts.meta),
-    when: ago(opts.now - entry.at),
-    meta: opts.meta[entry.ref] ?? {},
-    isNewest: index === 0,
-    isFirst: index === 0,
-    isLast: index === last
-  }));
+function railMark(ui, spec, at) {
+  const { Box, Svg } = ui;
+  const rail = railSvg({ width: RAIL_W, mode: at.mode }, spec);
+  return h(Box, {
+    key: "mark",
+    width: RAIL_COLS
+  }, h(Box, {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: RAIL_COLS,
+    overflow: "hidden"
+  }, h(Svg, {
+    key: "rail",
+    ...motion.pic(`cp-rail-${at.ref}`, { ...rail, height: RAIL_H }, { shows: spec })
+  })));
 }
-function rowPicture(ui, row) {
-  const { when, ...shows } = row.spec;
-  return picture(ui, rowSvg(row.frame, { ...row.spec, isStacked: row.isStacked }), `cp-svg-${row.ref}`, { isRow: true, shows: { ...shows, isStacked: row.isStacked, frame: row.frame, isAged: when !== "" } });
+function factsLine(ui, entry, opts) {
+  const { Box, Text } = ui;
+  const meta = opts.meta[entry.ref] ?? {};
+  const chips = chipsSvg({ width: 0, mode: opts.look.theme.mode }, meta);
+  const files = filesText(meta);
+  if (chips === null && files === "")
+    return null;
+  return h(Box, {
+    key: "facts",
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, chips === null ? null : picture(ui, chips, `cp-chips-${entry.ref}`), files === "" ? null : h(Text, {
+    dimColor: true,
+    size: "footnote"
+  }, files));
+}
+function checkpointRow(ui, entry, opts) {
+  const space = opts.spec.isLast ? 0 : 1;
+  const { Text } = ui;
+  const { lead, kind } = rowWords(entry, opts.meta);
+  const isUndone = opts.spec.meta.isUndone === true;
+  const struck = isUndone ? { strikethrough: true, dimColor: true } : {};
+  const head = [
+    h(Text, {
+      key: "title",
+      weight: "semibold",
+      ...struck
+    }, lead),
+    h(Text, {
+      key: "when",
+      dimColor: true
+    }, ago(opts.now - entry.at)),
+    isUndone ? h(Text, {
+      key: "undone",
+      dimColor: true
+    }, `· ${words().undone}`) : null
+  ];
+  const body = [kind === null ? null : h(Text, {
+    key: "label",
+    dimColor: true,
+    ...struck
+  }, kind), factsLine(ui, entry, opts)];
+  return ActionRow(ui, { box: `cp-row-${entry.ref}`, key: `cp-undo-${entry.ref}`, label: words().undo, mark: railMark(ui, opts.spec, { ref: entry.ref, mode: opts.look.theme.mode }), head, body, spaceBelow: space, onPress: () => opts.actions.onUndo(entry) });
 }
 function timeline(ui, view, opts) {
   const { Box } = ui;
-  const frame = { width: svgWidth(opts.look.columns, WIDTH), mode: opts.look.theme.mode };
-  const specs = rowSpecs(view, opts);
-  const isStacked = specs.some((spec) => !rowFits(frame, spec));
+  const last = view.entries.length - 1;
   return h(Box, {
     flexDirection: "column"
   }, view.entries.map((entry, index) => {
-    const spec = specs[index];
-    const drawing = rowPicture(ui, { frame, spec, isStacked, ref: entry.ref });
-    return PressRow(ui, { box: `cp-row-${index}`, key: `cp-undo-${index}`, drawing, onPress: () => opts.actions.onUndo(entry) });
+    const spec = { meta: opts.meta[entry.ref] ?? {}, isNewest: index === 0, isFirst: index === 0, isLast: index === last };
+    return checkpointRow(ui, entry, { ...opts, spec });
   }));
 }
 const STATUS_LOOK = {
-  busy: { dimColor: true },
+  busy: { color: "claude" },
   success: { color: "success" },
   error: { color: "error" },
   info: { dimColor: true }
@@ -1179,19 +1173,22 @@ function paneTree(ui, view, opts) {
   }, picture(ui, head, "cp-head", { shows: { lead, turns, count, frame } }), statusRow(ui, view, opts.actions), view.pending !== null && confirmCard(ui, view.pending, opts), view.pending === null && count > 0 && timeline(ui, view, opts));
 }
 
-const HOME_LABEL = "← modz";
-function HomeButton(ui, onPress) {
-  const { Box, Button } = ui;
+const HOME_LABEL = "‹ modz";
+function HomeButton(ui, onPress, title) {
+  const { Box, Button, Text } = ui;
   return h(Box, {
     key: "modz-home-row",
-    flexDirection: "row"
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1
   }, h(Button, {
     key: "modz-home",
     label: HOME_LABEL,
     plain: true,
     dimColor: true,
     onPress
-  }));
+  }), null );
 }
 function withHome(ui, tree, onHome) {
   if (onHome === null)
@@ -1360,9 +1357,6 @@ function isWrite(e) {
   return call.tool === "Bash" && !isReadOnly(String(call.command ?? ""));
 }
 
-const PANE = "checkpoints";
-const TOGGLE = "checkpoint";
-const STORE_KEY = "checkpoint.enabled";
 const META_KEY = "checkpoint.meta";
 const GIT_TIMEOUT_MS = 60000;
 const EMPTY_VIEW = { entries: [], status: null, isBusy: false, pending: null };
@@ -1371,7 +1365,6 @@ const viewAtom = atom({ plugin: "checkpoint", key: "view" }, EMPTY_VIEW);
 const enabledAtom = atom({ plugin: "checkpoint", key: "isEnabled" }, true);
 const metaAtom = atom({ plugin: "checkpoint", key: "meta" }, {});
 const HUB = { plugin: "checkpoint", key: "hub" };
-const HOME = { plugin: "checkpoint", key: "home" };
 const themeAtom = atom({ plugin: "checkpoint", key: "theme" }, AUTO);
 const tools = { git: undefined };
 function runnerOf($) {
@@ -1438,6 +1431,20 @@ async function take($, label) {
     return null;
   }
 }
+
+async function planned($, repo, entry) {
+  const run = runnerOf($);
+  const changes = await plan(run, repo, entry.commit);
+  const taken = await takenWith(run, repo, entry.commit);
+  const isIndexMoved = taken.index !== null && taken.index !== changes.index;
+  if (changes.restore.length + changes.remove.length === 0 && !isIndexMoved)
+    return { changes, index: taken.index, pending: null };
+  const stats = await numstat(run, repo, { tree: changes.tree, commit: entry.commit });
+  const turnOf = (await read($, metaAtom))[entry.ref]?.turn ?? null;
+  const commits = await madeSince(run, repo, taken.head ?? null);
+  return { changes, index: taken.index, pending: pendingOf(entry, { changes, stats, turn: turnOf, commits, isIndexMoved }) };
+}
+const isSamePlan = (a, b) => JSON.stringify([a.restore, a.remove, a.added, a.removed, a.isIndexMoved, a.files]) === JSON.stringify([b.restore, b.remove, b.added, b.removed, b.isIndexMoved, b.files]);
 async function ask($, entry) {
   if ((await read($, viewAtom)).isBusy)
     return;
@@ -1445,60 +1452,66 @@ async function ask($, entry) {
   let change = { status: failed() };
   try {
     const repo = await repoOf($);
-    const changes = repo === null ? null : await plan(runnerOf($), repo, entry.commit);
-    const taken = repo === null ? null : await takenWith(runnerOf($), repo, entry.commit);
-    const isIndexMoved = taken !== null && taken.index !== null && taken.index !== changes?.index;
-    if (repo === null || changes === null)
+    const pending = repo === null ? undefined : (await planned($, repo, entry)).pending;
+    if (pending === undefined)
       change = { status: { text: words().noRepo, tone: "error" } };
-    else if (changes.restore.length + changes.remove.length === 0 && !isIndexMoved)
+    else if (pending === null)
       change = { status: { text: words().alreadyThere, tone: "info" } };
-    else {
-      const stats = await numstat(runnerOf($), repo, { tree: changes.tree, commit: entry.commit });
-      const turnOf = (await read($, metaAtom))[entry.ref]?.turn ?? null;
-      const commits = await madeSince(runnerOf($), repo, taken?.head ?? null);
-      change = { status: null, pending: pendingOf(entry, { changes, stats, turn: turnOf, commits, isIndexMoved }) };
-    }
+    else
+      change = { status: null, pending };
   } catch (error) {
     $.ui.log(`checkpoint: undo check failed (${error instanceof Error ? error.message : "unknown"})`, { to: "debug" });
   }
   await setView($, { isBusy: false, ...change });
 }
-async function restore($, entry) {
+async function restore($, shown) {
   const repo = await repoOf($);
   if (repo === null)
-    return { text: words().noRepo, tone: "error" };
+    return { status: { text: words().noRepo, tone: "error" } };
+  const { entry } = shown;
+  const { changes, index, pending } = await planned($, repo, entry);
+  if (pending === null)
+    return { status: { text: words().alreadyThere, tone: "info" } };
+  if (!isSamePlan(shown, pending))
+    return { status: { text: words().planChanged, tone: "info" }, pending };
   const run = runnerOf($);
-  const changes = await plan(run, repo, entry.commit);
-  const { index } = await takenWith(run, repo, entry.commit);
-  const total = changes.restore.length + changes.remove.length;
-  if (total === 0 && (index === null || index === changes.index))
-    return { text: words().alreadyThere, tone: "info" };
   const safety = await refName($);
   const label = `${words().safetyPrefix}${clip(entry.label)}`;
   const commit = await snapshot(run, repo, { ref: safety, label });
-  await apply(run, repo, { commit: entry.commit, plan: changes, index });
-  const entries = await prune(run, repo);
   const safetyRef = `${repo.scope}${safety}`;
+  try {
+    await apply(run, repo, { commit: entry.commit, plan: changes, index });
+  } catch (error) {
+    $.ui.log(`checkpoint: undo stopped halfway (${error instanceof Error ? error.message : "unknown"})`, { to: "debug" });
+    return { status: { text: words().failedHalfway, tone: "error", redo: { ref: safetyRef, commit, at: await $.clock.now(), label } } };
+  }
+  const entries = await prune(run, repo);
   await saveMeta($, (meta) => keepListed(markUndone(meta, { entries, target: entry, safetyRef }), entries));
   await setView($, { entries });
   await writeHub($, entries);
   const number = (await read($, metaAtom))[entry.ref]?.turn;
   const redo = entries.find((item) => item.ref === safetyRef) ?? { ref: safetyRef, commit, at: await $.clock.now(), label };
-  return { text: words().restored(total, targetOf(number, entry.label)), tone: "success", redo };
+  const total = changes.restore.length + changes.remove.length;
+  return { status: { text: words().restored(total, targetOf(number, entry.label)), tone: "success", redo } };
 }
 async function confirm($) {
   const view = await read($, viewAtom);
   if (view.isBusy || view.pending === null)
     return;
   await setView($, { isBusy: true, status: { text: words().undoing, tone: "busy" } });
-  let status = failed();
+  let change = { status: failed() };
   try {
-    status = await restore($, view.pending.entry);
+    change = await restore($, view.pending);
   } catch (error) {
     $.ui.log(`checkpoint: undo failed (${error instanceof Error ? error.message : "unknown"})`, { to: "debug" });
   }
-  await setView($, { isBusy: false, pending: null, status });
+  await setView($, { isBusy: false, pending: null, ...change });
 }
+
+const PANE = "checkpoints";
+const TOGGLE = "checkpoint";
+const STORE_KEY = "checkpoint.enabled";
+const HOME = { plugin: "checkpoint", key: "home" };
 async function wantedOn($, arg) {
   if (arg === "on")
     return true;
@@ -1512,7 +1525,7 @@ async function toggle($, arg) {
   await $.store.set(STORE_KEY, isOn);
   $.ui.toast(words().toggled(isOn));
 }
-async function openPane($, isFocused = false) {
+async function refresh($) {
   try {
     const repo = await repoOf($);
     const entries = repo === null ? [] : await list(runnerOf($), repo);
@@ -1521,6 +1534,9 @@ async function openPane($, isFocused = false) {
   } catch {
     $.ui.log("checkpoint: could not list checkpoints", { to: "debug" });
   }
+}
+async function openPane($, isFocused = false) {
+  await refresh($);
   motion.reset();
   const opened = await $.ui.open({ id: PANE, title: words().title, ...isFocused ? { focus: true } : {} });
   try {
@@ -1530,6 +1546,27 @@ async function openPane($, isFocused = false) {
   } catch (error) {
     $.ui.log(`checkpoint: shown failed (${String(error)})`, { to: "debug" });
   }
+}
+async function askForPage($, isFocused = false) {
+  const drawn = (await $.state.get({ plugin: "modz", key: "drawn" })).value;
+  if (!Array.isArray(drawn) || !drawn.includes(HUB_PANE))
+    return openPane($, isFocused);
+  await $.state.set(HOME, { pane: HUB_PANE, at: await $.clock.now() });
+}
+async function onAct($, value) {
+  const press = value ?? {};
+  if (press.page !== HUB_PANE)
+    return;
+  if (press.action === "confirm")
+    return confirm($);
+  if (press.action === "cancel")
+    return setView($, { pending: null, status: null });
+  if (press.action !== "undo")
+    return;
+  const view = await read($, viewAtom);
+  const entry = [...view.entries, ...view.status?.redo === undefined ? [] : [view.status.redo]].find((each) => each.ref === press.arg);
+  if (entry !== undefined)
+    await ask($, entry);
 }
 function hookCommands(on) {
   on("session.start", async ($, e, next) => {
@@ -1553,10 +1590,12 @@ function hookCommands(on) {
     }
     const done = await next(e);
     await greetHub($);
+    const home = await $.env.get("HOME") || await $.env.get("USERPROFILE") || "";
+    dropStale(runnerOf($), home).catch((cause) => $.ui.log(`checkpoint: old stores could not be dropped (${String(cause)})`, { to: "debug" }));
     return done;
   });
   on("command.run", { command: TOGGLE }, async ($, e) => (await toggle($, e.args.trim().toLowerCase()), {}));
-  on("command.run", { command: PANE }, async ($) => (await openPane($), {}));
+  on("command.run", { command: PANE }, async ($) => (await askForPage($), {}));
 }
 function hookTurns(on) {
   on("prompt.submit", async ($, e, next) => (armTurn(e.text), next(e))).catch(($, e, next) => next(e));
@@ -1590,14 +1629,27 @@ const register = (on) => {
   on("state.set", { plugin: "modz", key: "open" }, async ($, e, next) => {
     const done = await next(e);
     if (isOpenFor(e.value, HUB_PANE))
-      await openPane($, true);
+      await askForPage($, true);
+    return done;
+  }).catch(($, e, next) => next(e));
+  on("state.set", { plugin: "modz", key: "stage" }, async ($, e, next) => {
+    const done = await next(e);
+    const drawn = (await $.state.get({ plugin: "modz", key: "drawn" })).value;
+    if (isOpenFor(e.value, HUB_PANE) && Array.isArray(drawn) && drawn.includes(HUB_PANE))
+      await refresh($);
+    return done;
+  }).catch(($, e, next) => next(e));
+  on("state.set", { plugin: "modz", key: "act" }, async ($, e, next) => {
+    const done = await next(e);
+    const value = e.value;
+    $.clock.after(0, () => void onAct($, value).catch((cause) => $.ui.log(`checkpoint: a press on the hub's page failed (${String(cause)})`, { to: "debug" })));
     return done;
   }).catch(($, e, next) => next(e));
   on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
     const actions = {
-      onUndo: (entry) => void ask($, entry),
-      onConfirm: () => void confirm($),
-      onCancel: () => void setView($, { pending: null, status: null })
+      onUndo: (entry) => ask($, entry),
+      onConfirm: () => confirm($),
+      onCancel: () => setView($, { pending: null, status: null })
     };
     const look = { theme: await read($, themeAtom), columns: e.props.bodyColumns, isRich: e.surface !== "terminal" };
     const isHubOn = (await $.state.get({ plugin: "modz", key: "isOn" })).value === true;

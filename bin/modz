@@ -24,6 +24,9 @@ modz <command>
   shot [--pane] [--title t] [out]
                        a PNG of the Claude window, covered or not (--pane: the right panel; --title: the
                        pop-out window whose title holds t, e.g. a session opened in its own window)
+  look --title t [--hover x,y] [out]
+                       raise the pop-out window titled t, rest the pointer on x,y (window points) to open a
+                       hover card, shoot it, put the pointer back; never clicks
   sync                 bring marketplace.json in line with mods/
   import <folder>      copy a mod from a dev-mods folder into MODZ
   dev                  show every session mod under ~/.claude/dev-mods
@@ -66,7 +69,7 @@ PY
 cmd_new() {
   local name="${1:?a mod name is needed}" desc="${2:-A new mod}"
   [[ "$name" =~ ^[a-z0-9-]+$ ]] || { echo "a name holds only a-z, 0-9 and -" >&2; exit 1; }
-  [[ -e "$MODS/$name" ]] && { echo "$name zaten var" >&2; exit 1; }
+  [[ -e "$MODS/$name" ]] && { echo "$name already exists" >&2; exit 1; }
   cp -R "$ROOT/templates/blank" "$MODS/$name"
   NAME="$name" DESC="$desc" python3 - "$MODS/$name" <<'PY'
 import os, sys, pathlib
@@ -86,6 +89,9 @@ cmd_build() {
   local targets=("$@")
   [[ $# -eq 0 ]] && targets=($(mod_names))
   command -v bunx >/dev/null || { echo "modz build: bunx not found (https://bun.sh)" >&2; return 1; }
+  # The hub draws filetree's page with filetree's rows Client, whose module must be a file of modz: kept a copy here,
+  # so bundle-match fails on a copy left behind.
+  cp "$MODS/filetree/hooks/rows.tsx" "$MODS/modz/hooks/rows.tsx"
   MODZ_BUILD="${targets[*]}" bunx --bun -p "rollup@$ROLLUP_VERSION" rollup -c "$ROOT/tools/build/rollup.config.mjs" --silent
   local hooks
   for m in "${targets[@]}"; do
@@ -131,15 +137,45 @@ check_types() {
   return 1
 }
 
+# A committed bundle that the build changes while its sources are committed as they are: sessions would run
+# old code (CI's bundle-match fails the same way, but only after a push). A mod with uncommitted source edits is
+# skipped: its new bundle is expected to differ until both are committed.
+stale_bundles() {
+  local m bundle failed=0
+  for m in "$@"; do
+    bundle="mods/$m/hooks/bundle.js"
+    git -C "$ROOT" ls-files --error-unmatch "$bundle" >/dev/null 2>&1 || continue
+    git -C "$ROOT" diff --quiet HEAD -- "$bundle" && continue
+    git -C "$ROOT" diff --quiet HEAD -- "mods/$m/hooks" ":(exclude)$bundle" || continue
+    echo "✘ $bundle did not match its committed sources: commit the rebuilt bundle"
+    failed=1
+  done
+  return $failed
+}
+
 cmd_check() {
   local targets=("${1:-}") desktop
   [[ -z "${1:-}" ]] && targets=($(mod_names))
   desktop="$(desktop_engine)"
   local failed=0
   cmd_build "${targets[@]}" || return 1
+  stale_bundles "${targets[@]}" || failed=1
   # A pinned version freezes every user's copy until it is bumped; without one, each commit updates them.
   if grep -l '"version"' "$MODS"/*/.claude-plugin/plugin.json 2>/dev/null; then
     echo "✘ the files above pin a version; remove it so auto-update follows each commit"
+    failed=1
+  fi
+  # No press may rely on a blank label: the app draws the Hangul filler with no width since 18.35363.2, so a
+  # blank-label button is a 28 px box at the row's edge (kit/press.tsx). A test cannot read the sources; this can.
+  if grep -rn $'\u3164' "$ROOT/kit" "$MODS"/*/hooks --include='*.ts' --include='*.tsx' 2>/dev/null | grep -v '/bundle.js:'; then
+    echo "✘ the lines above hold the Hangul filler (U+3164): give the button real words"
+    failed=1
+  fi
+  # Words take the app's own inks (DESIGN.md §0.1, rule A): a warm-grey hex in a drawing file clashes with the theme.
+  # Caught as a literal hex or as a palette's grey (`color={p.hi}`); a cheap net, not a proof.
+  if grep -rnE '#(F0EEE8|C2BEB4|8E8A80|1C1B19|4F4B44|706B63|77726A|191917|1F1F1C|171715)\b|(color|backgroundColor)=\{[^}]*\.(hi|mid|lo|sheet|card|inset)\b' \
+      -i "$ROOT/kit" "$MODS"/*/hooks --include='*.tsx' 2>/dev/null | grep -v '/hooks/kit/'; then
+    echo "✘ the lines above give words an old grey: use bold, the default ink, dimColor or a theme key"
     failed=1
   fi
   for m in "${targets[@]}"; do
@@ -174,6 +210,50 @@ cmd_shot() {
       --cropOffset 0 $(( (w - PANE_PT) * scale )) "$out" >/dev/null
   fi
   echo "$out"
+}
+
+# A look at a pop-out session as the owner sees it: its window raised (a window behind others stops repainting and
+# gets no hover), the pointer optionally rested on a point given in window points from its top-left (to open a hover
+# card), a shot, then the pointer put back where it was. Moves the pointer only, never clicks. Needs cliclick.
+cmd_look() {
+  local title="" hover="" out wx wy at
+  while [[ "${1:-}" == --* ]]; do
+    case "$1" in --title) title="${2:?a title is needed}"; shift 2 ;; --hover) hover="${2:?x,y is needed}"; shift 2 ;; *) break ;; esac
+  done
+  [[ -n "$title" ]] || { echo "modz look: --title is needed" >&2; return 1; }
+  out="${1:-${TMPDIR:-/tmp}/modz-look.png}"
+  read -r wx wy < <(osascript -e "tell application \"System Events\" to tell process \"Claude\"
+    set w to (first window whose name contains \"$title\")
+    perform action \"AXRaise\" of w
+    set p to position of w
+    return ((item 1 of p) as text) & \" \" & ((item 2 of p) as text)
+  end tell") || { echo "modz look: no Claude window titled $title" >&2; return 1; }
+  sleep 1
+  if [[ -n "$hover" ]]; then
+    command -v cliclick >/dev/null || { echo "modz look: --hover needs cliclick (brew install cliclick)" >&2; return 1; }
+    # A hover card opens only in the key window: the window is made key for the shot, then the app and window the
+    # owner was in get the keys back.
+    IFS=$'\t' read -r front main < <(osascript -e 'tell application "System Events"
+      set a to name of first application process whose frontmost is true
+      set m to ""
+      try
+        set m to name of first window of process "Claude" whose value of attribute "AXMain" is true
+      end try
+      return a & tab & m
+    end tell')
+    osascript -e "tell application \"System Events\" to tell process \"Claude\"
+      set frontmost to true
+      set value of attribute \"AXMain\" of (first window whose name contains \"$title\") to true
+    end tell" >/dev/null
+    at="$(cliclick p)"
+    cliclick "m:$(( wx + ${hover%,*} )),$(( wy + ${hover#*,} ))"
+    sleep 2
+  fi
+  cmd_shot --title "$title" "$out"
+  [[ -n "$hover" ]] || return 0
+  cliclick "m:$at"
+  [[ -z "${main:-}" || "$main" == *"$title"* ]] || osascript -e "tell application \"System Events\" to tell process \"Claude\" to perform action \"AXRaise\" of (first window whose name is \"$main\")" >/dev/null
+  [[ "${front:-Claude}" == "Claude" ]] || osascript -e "tell application \"System Events\" to set frontmost of process \"$front\" to true" >/dev/null
 }
 
 cmd_import() {
@@ -217,16 +297,16 @@ cmd_cloud() {
     is_local_only "$m" && continue
     ln -sfn "../../mods/$m" "$PROJECT_SKILLS/$m"
   done
-  echo "cloud: $(find "$PROJECT_SKILLS" -maxdepth 1 -type l | wc -l | tr -d ' ') mod (yerel kalan:${LOCAL_ONLY% })"
+  echo "cloud: $(find "$PROJECT_SKILLS" -maxdepth 1 -type l | wc -l | tr -d ' ') mod (kept local:${LOCAL_ONLY% })"
 }
 
 link_one() {
   local m="$1" target="$SKILLS/$1"
-  [[ -d "$MODS/$m" ]] || { echo "$m yok" >&2; return 1; }
+  [[ -d "$MODS/$m" ]] || { echo "no mod named $m" >&2; return 1; }
   if [[ -L "$target" ]]; then ln -sfn "$MODS/$m" "$target"
   elif [[ -e "$target" ]]; then echo "$target is a real folder; first 'modz import $target'" >&2; return 1
   else ln -s "$MODS/$m" "$target"; fi
-  echo "aktif: $m"
+  echo "on: $m"
 }
 
 cmd_link() {
@@ -248,6 +328,7 @@ case "${1:-}" in
   desk) cmd_desk ;;
   tour) shift; cmd_tour "$@" ;;
   shot) shift; cmd_shot "$@" ;;
+  look) shift; cmd_look "$@" ;;
   sync) cmd_sync ;;
   import) shift; cmd_import "$@" ;;
   dev) cmd_dev ;;

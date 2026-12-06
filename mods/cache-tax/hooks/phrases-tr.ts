@@ -30,7 +30,7 @@ export const TR: Phrases = {
     'Yalnızca sonuçlar gerekiyorsa /clear ile başlayıp bir özet yapıştır.',
   hookTwice: 'eski hook sürümü (cache-tax@claude-code-hooks) da kurulu; mesaj iki kez uyarılır ya da ' +
     'bekletilir. Onu kaldır ya da burada /cache-tax guard warn.',
-  forkWaits: 'keepwarm açık, ama henüz tazelenecek bir sohbet yok; sonraki mesajına kadar tazeleme gitmez. ' +
+  forkWaits: '/keepwarm açık, ama henüz tazelenecek bir sohbet yok; sonraki mesajına kadar tazeleme gitmez. ' +
     'Bir mesaj daha gönder, tazelemeler başlasın.',
   firstTurn: ' · ilk tur bekleniyor',
   afterCompact: ' · sohbet özetlendikten sonraki ilk tur bekleniyor',
@@ -45,13 +45,13 @@ export const TR: Phrases = {
   armed: (t: Times): string => `sohbet ${t.span} hazır tutulacak: her duraklamada ${t.every} sonra küçük bir tazeleme ` +
     'onu baştan okutmadan hazır tutar',
   always: (span: string): string =>
-    `keepwarm hep açık: her sohbet ${span} hazır tutularak başlar; /keepwarm off kalıcı olarak kapatır`,
+    `/keepwarm hep açık: her sohbet ${span} hazır tutularak başlar; /keepwarm off kalıcı olarak kapatır`,
   keepwarmCommand: 'Aralarda sohbeti hazır tut (cache), sonraki mesaj daha ucuza gelsin: tek başına 6 saat, 90m gibi bir süre, always (ya da always 24h), off ya da status (cache-tax)',
   cacheTaxCommand: 'Sohbet hâlâ hazır tutuluyor mu, tutulmuyorsa bir mesaj kaça gelir ve bu sohbette kaç kez baştan okundu; guard warn|refuse (cache-tax)',
   keepwarm: {
-    off: 'keepwarm kapalı',
-    offAlways: 'keepwarm kapalı; sohbet başında artık kendiliğinden açılmayacak',
-    usage: 'keepwarm bir süre alır (6h, 90m) ya da always, off, status',
+    off: '/keepwarm kapalı',
+    offAlways: '/keepwarm kapalı; sohbet başında artık kendiliğinden açılmayacak',
+    usage: '/keepwarm bir süre alır (6h, 90m) ya da always, off, status',
     every: 'every 1m ile 59m arası bir süre alır',
     alwaysUsage: 'always 1h ile 168h arası tek bir süre alır, örneğin always 24h',
   },
@@ -61,11 +61,11 @@ export const TR: Phrases = {
     refuse: 'koruma: mesajı bir kez beklet. Fiyatıyla bekler, yeniden gönderince geçer',
     warn: 'koruma: yalnızca uyar. Mesaj fiyatı gösterilerek geçer',
   },
-  labels: { state: 'hazır mı', context: 'hafıza', cost: 'bedel', keepwarm: 'keepwarm', even: 'değer mi', guard: 'koruma', session: 'bu sohbet' },
+  labels: { state: 'hazır mı', context: 'hafıza', cost: 'bedel', keepwarm: '/keepwarm', even: 'değer mi', guard: 'koruma', session: 'bu sohbet' },
   noModel: 'model henüz görülmedi',
   compacted: 'sohbet özetlenince baştan başladı, ilk tur bekleniyor',
   noRequest: 'bu sohbette henüz bir şey gönderilmedi',
-  coldState: (ago: string): string => `HAYIR, Claude'a son çağrı ${ago} önce`,
+  coldState: (ago: string): string => `hayır, son mesaj ya da tazeleme ${ago} önceydi`,
   warmState: (left: string): string => `evet, ${left} kaldı`,
   context: (tokens: string): string => `${tokens} token`,
   cost: (usd: string, warm: string): string => `baştan okumak ${usd} (hazırken bir tur ${warm})`,
@@ -75,6 +75,7 @@ export const TR: Phrases = {
   off: (span: string): string => `kapalı (/keepwarm ile ${span} aç)`,
   even: (pings: number, t: Times): string =>
     `${pings} tazeleme, sohbeti bir kez baştan okumakla aynı tutar; ${t.every} arayla tazelersen yaklaşık ${t.span} uzak kalabilirsin`,
+  evenCap: (most: number): string => `, ama /keepwarm bir seferde en çok ${most} tazeleme yapar`,
   guardRefuse: 'bir kez beklet (/cache-tax guard warn ile yalnızca fiyat göster)',
   guardWarn: 'yalnızca uyar (/cache-tax guard refuse ile bir kez beklet)',
   guardFloor: (usd: string): string => `${usd} ve üstünde bir kez beklet, altında uyar (/cache-tax guard refuse her birini bekletir)`,

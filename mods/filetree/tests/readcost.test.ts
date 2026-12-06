@@ -64,6 +64,9 @@ test('with no growth to read, a read is guessed from its length, at the rate the
   expect(guess(3_000, { tokens: 2_000, chars: 4_000 })).toBe(1_500)
   const opaque: Added = { blocks: [{ id: 'a', chars: 10, isOpaque: false }, { id: 'i', chars: 0, isOpaque: true }], hasThinking: false }
   expect(attribute({ reads: [read('a', 10)], added: opaque, grown: 2_000 }, NO_RATE)[0]?.cost.kind).toBe('guess')
+  // A PDF or an image comes back with no text: no figure at all rather than a made-up "~1".
+  expect(attribute({ reads: [read('i', 0)], added: opaque, grown: 2_000 }, NO_RATE)).toEqual([])
+  expect(attribute({ reads: [read('p', 0)], added: null, grown: 0 }, NO_RATE)).toEqual([])
 })
 
 test('only a measured step that did not think teaches the rate', () => {
@@ -87,7 +90,7 @@ test('the pane writes a measured count bare and marks a shared one ≈ and a gue
   const turn = { ...NO_TURN, costs: { '/r/a.ts': { tokens: 2_221, kind: 'exact', reads: 1 }, '/r/b.ts': { tokens: 100, kind: 'share', reads: 1 } } } as const
   expect(turnCost(turn)).toEqual({ tokens: 2_321, kind: 'share', reads: 2 })
   expect(turnCost(NO_TURN)).toBe(null)
-  expect(rowCost(turn, '/r/a.ts')).toBe('2.2k tok')
+  expect(rowCost(turn, '/r/a.ts')).toBe('2.2k tokens')
   setLang('tr')
   expect(costText({ tokens: 13_321, kind: 'exact', reads: 1 })).toBe('13.321')
   expect(rowCost(turn, '/r/a.ts')).toBe('2,2k token')

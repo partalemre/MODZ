@@ -10,7 +10,8 @@ import { hubCardOf } from './hub'
 import { setLang } from './lang'
 import { DEBOUNCE_MS, DISMISS_AFTER_MS, EMPTY, PRIORITY, REFRESH_MS, TIMEOUT_MS, TIMEOUT_SLACK_MS, WRITE_TOOLS } from './limits'
 import type { Overrides } from './options'
-import { badgeText, isFailing, parseLint, parseTests } from './parse'
+import { pagePressOf } from './page-act'
+import { badgeText, isFailing, needsLook, parseLint, parseTests } from './parse'
 import { focusedDart, rootInfo, scopeOf } from './scope'
 import type { Fs } from './scope'
 import type { ParseContext } from './text'
@@ -79,10 +80,10 @@ async function check($: EngineInterface, argv: string[], how: { parse: Parse; ct
   }
 }
 
-// The status line is drawn as a warning (⚠), so it holds a failure only; a green run lives in the band and the MODZ hub.
+// The status line is drawn as a warning (⚠), so it holds a failure or a run that tested nothing; a green run lives in the band and the MODZ hub.
 async function showStatus($: EngineInterface): Promise<void> {
   const badge = await read($, badgeAtom)
-  const isShown = (await read($, enabledAtom)) && isFailing(badge)
+  const isShown = (await read($, enabledAtom)) && needsLook(badge)
   const text = isShown ? badgeText(badge, await $.clock.now()) : undefined
   // The 15 s refresh mostly finds the same words; the status line is told only when they change.
   if (text === flags.status) return
@@ -244,6 +245,14 @@ export function hookRuns(on: On, overrides: Overrides): void {
   on('state.set', { plugin: 'test-badge', key: 'rerun' }, async ($, e, next) => {
     const done = await next(e)
     void runAll($, overrides, { edited: flags.lastEdited, isAuto: false }).catch(error => debug($, `test-badge: run failed (${String(error)})`))
+
+    return done
+  }).catch(($, e, next) => next(e))
+
+  // The rerun on the Tests page the MODZ hub draws (register.tsx takes its other presses): run after the hub's write.
+  on('state.set', { plugin: 'modz', key: 'act' }, async ($, e, next) => {
+    const done = await next(e)
+    if (pagePressOf(e.value)?.kind === 'rerun') $.clock.after(0, () => void runAll($, overrides, { edited: flags.lastEdited, isAuto: false }).catch(error => debug($, `test-badge: run failed (${String(error)})`)))
 
     return done
   }).catch(($, e, next) => next(e))

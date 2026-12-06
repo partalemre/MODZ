@@ -10,6 +10,7 @@ import { BAND, start } from './world'
 // reflect's own card, Copy for the rest, and the way back to the MODZ hub.
 
 const RULE = 'Use pnpm, not npm, in this repo'
+const HOOK = 'Make a PreToolUse hook that runs pnpm test instead of npm test'
 
 const hubOn = {
   name: 'modz',
@@ -37,7 +38,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(texts).toContain(RULE)
     expect(texts).toContain('Seen 2 times in 2 chats')
     expect(texts).toContain('Seen 3 times in 2 chats')
-    expect(buttons).toEqual(['idea-save:0=Save to CLAUDE.md', 'idea-copy:1=Copy'])
+    expect(buttons).toEqual([`idea-save:${RULE}=Save to your instructions file`, `idea-copy:${HOOK}=Copy`])
   })
 
   test(`${surface}: with no repeating friction the pane says so, offers Run again, and the model is not called`, async ($, on) => {
@@ -46,7 +47,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await mine($, w)
     expect(w.mined).toEqual([])
     const drawn = await paneWords($, surface)
-    expect(JSON.stringify(drawn)).toContain('Nothing that keeps going wrong in the last 1 chat')
+    expect(JSON.stringify(drawn)).toContain('Nothing that keeps going wrong in your last chat')
     expect(drawn.buttons).toEqual(['mine-again=Run again'])
   })
 
@@ -73,14 +74,14 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await start($)
     await mine($, w)
     const pane = await $.ui.mount(paneSite(surface))
-    await pane.press({ key: 'idea-save:0' })
+    await pane.press({ key: `idea-save:${RULE}` })
     expect((await wordsOf(pane)).texts).toContain('✓ In the card above your message box')
     const band = await $.ui.mount({ plugin: 'reflect-mod', surface, ...BAND })
     const keys = (await band.findAll({ type: 'Button' })).map(b => b.key ?? '')
-    expect(keys.some(k => k.startsWith('pick-global:'))).toBe(true)
-    await band.press({ key: keys.find(k => k.startsWith('save:')) ?? '' })
+    expect(keys.some(k => k.startsWith('pick-global:'))).toBe(surface === 'terminal')
+    await band.press({ key: keys.find(k => k.startsWith('save-project:')) ?? '' })
     expect(w.files['/repo/CLAUDE.md']).toContain(`- ${RULE}`)
-    expect((await wordsOf(pane)).texts).toContain('✓ Saved to CLAUDE.md')
+    expect((await wordsOf(pane)).texts).toContain('✓ Saved to your instructions file (CLAUDE.md)')
   })
 
   test(`${surface}: Copy puts the idea on the clipboard and says Copied for a moment`, async ($, on) => {
@@ -88,14 +89,17 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await start($)
     await mine($, w)
     const pane = await $.ui.mount(paneSite(surface))
-    await pane.press({ key: 'idea-copy:1' })
-    expect(w.clipboard).toEqual(['Make a PreToolUse hook that runs pnpm test instead of npm test'])
-    expect((await wordsOf(pane)).buttons).toContain('idea-copy:1=Copied')
+    await pane.press({ key: `idea-copy:${HOOK}` })
+    expect(w.clipboard).toEqual([HOOK])
+    // The button keeps its label (kit/press.tsx); "Copied" stands beside it for a moment.
+    expect((await wordsOf(pane)).buttons).toContain(`idea-copy:${HOOK}=Copy`)
+    expect((await wordsOf(pane)).texts).toContain('Copied')
     await w.clock.advance(5000)
-    expect((await wordsOf(pane)).buttons).toContain('idea-copy:1=Copy')
+    expect((await wordsOf(pane)).buttons).toContain(`idea-copy:${HOOK}=Copy`)
+    expect((await wordsOf(pane)).texts).not.toContain('Copied')
   })
 
-  test(`${surface}: with the hub on, "← modz" heads the pane and writes home`, { plugins: [hubOn] }, async ($: any, on: any) => {
+  test(`${surface}: with the hub on, "‹ modz" heads the pane and writes home`, { plugins: [hubOn] }, async ($: any, on: any) => {
     const w = mineWorld(on, { ideas: IDEAS, lang: null })
     await start($)
     await mine($, w)
@@ -112,9 +116,9 @@ test('a rule already in CLAUDE.md is not offered again; Turkish words', async ($
   await start($)
   await mine($, w)
   const pane = await $.ui.mount(paneSite('terminal'))
-  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(["CLAUDE.md'ye kaydet", 'Kopyala'])
-  await pane.press({ key: 'idea-save:0' })
-  expect((await wordsOf(pane)).texts).toContain("✓ Zaten CLAUDE.md'de")
+  expect((await pane.findAll({ type: 'Button' })).map(b => b.props.label)).toEqual(['Talimat dosyasına kaydet', 'Kopyala'])
+  await pane.press({ key: `idea-save:${RULE}` })
+  expect((await wordsOf(pane)).texts).toContain('✓ Zaten talimat dosyanda (CLAUDE.md)')
   const band = await $.ui.mount({ plugin: 'reflect-mod', surface: 'terminal', ...BAND })
   expect(await band.findAll({ type: 'Button' })).toEqual([])
 })

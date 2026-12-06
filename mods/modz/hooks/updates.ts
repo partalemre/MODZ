@@ -61,9 +61,11 @@ export function installedFrom(installedText: string | undefined, market: string)
 export const updateCommands = (market: string, mods: string[]): string =>
   [`claude plugin marketplace update ${market}`, ...mods.map(mod => `claude plugin update ${mod}@${market}`)].join(' && ')
 
-// The row's one line; only a new version asks for attention.
+// The row's one line; only a new version the person must fetch asks for attention: with automatic updates on, the
+// app brings it in at its next start and there is nothing to do.
 export function updatesCard(updates: Updates, at: number): HubCard {
   const say = updateWords()
+  if (updates.hasNew && updates.isAuto) return { pane: UPDATES_PANE, detail: say.cardAutoNew, tone: 'idle', at }
   if (updates.hasNew) return { pane: UPDATES_PANE, detail: say.cardNew, tone: 'warn', at }
 
   return { pane: UPDATES_PANE, detail: updates.isAuto ? say.cardAuto : say.cardCurrent, tone: 'idle', at }

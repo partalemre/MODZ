@@ -1,167 +1,142 @@
 import type { ThemeKey } from 'claude-code'
 
 import type { AgentRun, ToolEvent, TouchedFile } from '../types'
-import { NOW_H, filesSvg, nowSvg } from './detail-svg'
+import { breakable } from './finding'
 import { shortPath } from './format'
-import { KIND_GLYPH, kindOf } from './history'
+import { KIND_GLYPH, kindOf as legacyKind } from './history'
 import type { Kind } from './history'
+import { stuckOf } from './insight'
+import { doneOf, kindOf, kindWord } from './kit/plain'
 import { upper } from './lang'
-import { filesMarkdown, logButton, logTree } from './log'
-import { t } from './i18n'
-import { MIX_H, mixSvg } from './metrics-svg'
-import type { MixPart } from './metrics-svg'
-import { agoOf, nowOf } from './now'
+import { filesMarkdown, timeOf } from './log'
+import { plainLang, t } from './i18n'
+import { nowOf } from './now'
 import type { NowView } from './now'
-import { picture } from './pane-motion'
-import { PULSE, pulseSvg, stepsOf } from './pane-svg'
+import { STEP_ICON, stepIconSvg, stepsOf } from './pane-svg'
 import type { RowContext, Ui } from './rows'
+import { toggleTree } from './toggle'
 import { filesShown } from './touched'
+import { isOpen } from './crew-state'
 
-// The open card's account of the work: what it does this moment, its latest calls as a readable
-// list (what, on what, how long ago, how it came back), and the files it read or changed.
+// The open card's account of the work: what it does this moment, its steps as a timeline (when, what, how it came
+// back), the newest first, and the files it read or changed, as links that open them.
 
-const RECENT_SHOWN = 8
+const STEPS_SHOWN = 5
 const FILES_SHOWN = 6
-const KIND_ORDER: Kind[] = ['read', 'edit', 'run', 'agent', 'other']
 
-// Live work in Claude's accent, a finish quiet, a failure red; no colour per kind of call.
-const NOW_KEY: Record<NowView['state'], ThemeKey> = { call: 'claude', thinking: 'claude', starting: 'claude', done: 'subtle', failed: 'error' }
+// Rule A: live work in Claude's accent, silence in the waiting colour, a failure red, a finish plain; the kind's colour
+// is on its icon, not on words.
+const NOW_KEY: Partial<Record<NowView['state'], ThemeKey>> = { call: 'claude', thinking: 'claude', starting: 'claude', quiet: 'warning', failed: 'error' }
+// The hover card under a step: at most this many cells of its aim, so it stays a glance (rule E caps it).
+const AIM_MAX = 160
 
 const capital = (s: string): string => upper(s.charAt(0)) + s.slice(1)
 
-// The terminal's "now": the verb in its state's colour with its span, the call itself beneath.
-function nowText(ui: Ui, now: NowView) {
-  const { Box, Text } = ui
-  const key = NOW_KEY[now.state]
-  const glyph = now.state === 'call' ? KIND_GLYPH[now.kind] : '●'
-  return (
-    <Box flexDirection="column">
-      <Text wrap="truncate-end">
-        <Text color={key}>{`${glyph} `}</Text>
-        <Text bold color={key}>{capital(now.verb)}</Text>
-        {now.span ? <Text dimColor>{` · ${now.span}`}</Text> : null}
-      </Text>
-      {now.tool ? (
-        <Box flexDirection="row" columnGap={1} paddingLeft={2}>
-          <Text bold>{now.tool}</Text>
-          <Box flexShrink={1}>
-            <Text dimColor wrap={now.isPath ? 'truncate-start' : 'truncate-end'}>{now.target}</Text>
-          </Box>
-        </Box>
-      ) : null}
-    </Box>
-  )
-}
+// Words wrap to the column on the desktop; the terminal keeps one line each.
+const wrapOf = (ctx: RowContext): string => (ctx.isDesktop ? 'wrap' : 'truncate-end')
 
-// The desktop draws the call and sets its span ("12 sn") as native text by the heading, so the drawing holds still
-// while the seconds count.
-function deskNow(ui: Ui, a: AgentRun, now: NowView, ctx: RowContext) {
-  const alt = [now.verb, now.span, now.tool, now.target].filter(Boolean).join(' · ')
-  return picture(ui, { key: 'now', at: `now-${a.id}`, pic: { source: nowSvg(ctx.inner, now), alt, width: ctx.inner, height: NOW_H } })
-}
-
+/** The "now": the verb in its state's colour with its span, then its own count of steps; the call itself is the
+ * newest step right under it, so it is not said here again. */
 export function nowTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const { Box, Text } = ui
-  const s = t()
   const now = nowOf(a, ctx.at)
+  // A helper nothing was heard from for hours is not thinking: its state is its silence, in the waiting colour.
+  const stuck = stuckOf(a, ctx.at)
+  const quiet = stuck?.isQuiet === true ? stuck.reason : undefined
+  const key = quiet === undefined ? NOW_KEY[now.state] : 'warning'
   const steps = stepsOf(a)
-  const heading = <Text bold>{a.status === 'running' ? s.current : s.lastStep}</Text>
   return (
-    <Box flexDirection="column" rowGap={ctx.isDesktop ? 1 : 0}>
-      {ctx.isDesktop && now.span ? <Box flexDirection="row" justifyContent="space-between" columnGap={1}>{heading}<Text dimColor>{now.span}</Text></Box> : heading}
-      {ctx.isDesktop ? deskNow(ui, a, now, ctx) : nowText(ui, now)}
-      {steps ? <Text dimColor wrap="truncate-end">{`${s.tasks} ${steps}`}</Text> : null}
+    <Box key={`now-${a.id}`} flexDirection="column">
+      <Text wrap={wrapOf(ctx)}>
+        <Text bold {...(key === undefined ? {} : { color: key })}>{capital(quiet ?? now.verb)}</Text>
+        {now.span && quiet === undefined ? <Text dimColor>{` · ${now.span}`}</Text> : null}
+      </Text>
+      {steps ? <Text wrap={wrapOf(ctx)}><Text dimColor>{`${t().tasks} `}</Text><Text>{steps}</Text></Text> : null}
     </Box>
   )
 }
 
-// How a call came back: ✓ or ✗, … while its agent still runs, — when it never answered.
-const outcomeOf = (e: ToolEvent, isLive: boolean): { glyph: string; key: ThemeKey } => {
-  if (e.endAt !== undefined) return e.isError ? { glyph: '✗', key: 'error' } : { glyph: '✓', key: 'subtle' }
-  return { glyph: isLive ? '…' : '—', key: 'subtle' }
+// How a step came back: a green tick (done takes its colour on the tick alone), a red cross, … in Claude's accent while
+// it runs, a quiet — when it never answered.
+const outcomeOf = (e: ToolEvent, isLive: boolean): { glyph: string; key?: ThemeKey } => {
+  if (e.endAt !== undefined) return e.isError ? { glyph: '✗', key: 'error' } : { glyph: '✓', key: 'success' }
+  return isLive ? { glyph: '…', key: 'claude' } : { glyph: '—' }
 }
 
-/** `id` is the agent's; `index` the call's place in its whole history. */
-type EventContext = RowContext & { id: string; isLive: boolean; index: number }
+// The terminal's stand-in for the icon: its glyph in its kind's theme colour (rule C's table).
+const KIND_KEY: Partial<Record<Kind, ThemeKey>> = { read: 'suggestion', edit: 'claude', run: 'permission', agent: 'merged' }
 
-function eventTree(ui: Ui, e: ToolEvent, ctx: EventContext) {
+function glyphOf(ui: Ui, tool: string) {
+  const kind = legacyKind(tool)
+  const key = KIND_KEY[kind]
+  return <ui.Text {...(key === undefined ? { dimColor: true } : { color: key })}>{KIND_GLYPH[kind]}</ui.Text>
+}
+
+// The step's kind as its small coloured icon: an image, never a frame: the row's pulse is its one live thing, and a
+// card of steps must not cost a frame each.
+function kindIcon(ui: Ui, e: ToolEvent) {
+  const kind = kindOf(e.tool, { command: e.target, file_path: e.path })
+  return <ui.Svg key="kind" source={stepIconSvg(kind)} alt={kindWord(kind, plainLang())} width={STEP_ICON} height={STEP_ICON} />
+}
+
+// What a hover on a step reveals (rule E): its tool, the file or command it aimed at, why it was made. Built at draw
+// time and capped, since no hook runs on hover. It opens in the flow under the step: floating, it had no ground of its
+// own and its words sat on the steps below it (seen in the app, 2026-12-06).
+function aimCard(ui: Ui, e: ToolEvent) {
   const { Box, Text } = ui
-  const kind = kindOf(e.tool)
+  const aim = (e.path ?? e.target).slice(0, AIM_MAX)
+  if (!aim && !e.because) return null
+  return (
+    <Box display="none" hover={{ display: 'flex' }} flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
+      <Text wrap="wrap"><Text dimColor>{`${e.tool} `}</Text><Text>{aim}</Text></Text>
+      {e.because ? <Text dimColor wrap="wrap">{e.because.slice(0, AIM_MAX)}</Text> : null}
+    </Box>
+  )
+}
+
+/** `id` is the agent's; `index` the step's place in its history, the key only for a step with no call id. */
+type StepContext = RowContext & { id: string; isLive: boolean; index: number }
+
+// One step: its time of day, the agent's own words for it (else the rule-made sentence, past tense once it came
+// back), how it came back.
+function stepTree(ui: Ui, e: ToolEvent, ctx: StepContext) {
+  const { Box, Text } = ui
   const outcome = outcomeOf(e, ctx.isLive)
-  // The agent's own words lead and the rule-made sentence explains them; without them the sentence leads and the
-  // tool with its target is the fine print.
-  const said = e.why ?? e.plain
-  const fine = e.why && e.plain ? ` · ${e.plain}` : `${said ? ` · ${e.tool}` : ''}${e.target ? ` ${e.target}` : ''}`
-  const pulse = { source: pulseSvg(), alt: t().isRunning, width: PULSE, height: PULSE }
-  const end = e.endAt === undefined && ctx.isLive && ctx.isDesktop
-    ? picture(ui, { key: 'live', at: `live-${ctx.id}-${ctx.index}`, pic: pulse })
-    : <Text color={outcome.key}>{outcome.glyph}</Text>
+  const plain = e.plain && e.endAt !== undefined ? doneOf(e.plain, plainLang()) : e.plain
+  const said = e.why ?? plain ?? [e.tool, e.target].filter(Boolean).join(' ')
+  // Keyed by its call: the history keeps the newest steps only, so a place in it moves once it is full. The keyed Box
+  // is the hover's anchor; the card under it is never keyed.
+  const key = e.id ?? String(ctx.index)
+  const icon = ctx.isDesktop && ui.Svg ? kindIcon(ui, e) : glyphOf(ui, e.tool)
   return (
-    <Box key={`ev-${ctx.index}`} flexDirection="row" alignItems="center" columnGap={1}>
-      <Text dimColor>{KIND_GLYPH[kind]}</Text>
-      <Box flexGrow={1} flexShrink={1}>
-        <Text wrap="truncate-end">
-          {said ? <Text>{said}</Text> : <Text bold>{e.tool}</Text>}
-          {fine ? <Text dimColor>{fine}</Text> : null}
-        </Text>
+    <Box key={`ev-${key}`} flexDirection="column">
+      <Box flexDirection="row" alignItems="flex-start" columnGap={1}>
+        <Box flexShrink={0}>{icon}</Box>
+        <Box flexGrow={1} flexShrink={1} minWidth={0}><Text wrap={wrapOf(ctx)}>{ctx.isDesktop ? breakable(said) : said}</Text></Box>
+        <Box flexShrink={0}><Text dimColor size="footnote">{timeOf(e.at)}</Text></Box>
+        <Box flexShrink={0}><Text {...(outcome.key === undefined ? { dimColor: true } : { color: outcome.key })}>{outcome.glyph}</Text></Box>
       </Box>
-      <Box flexShrink={0} flexDirection="row" columnGap={1} alignItems="center">
-        <Text dimColor>{agoOf(ctx.at - e.at)}</Text>
-        {end}
-      </Box>
+      {ctx.isDesktop ? aimCard(ui, e) : null}
     </Box>
   )
 }
 
-export const mixOf = (history: ToolEvent[]): MixPart[] =>
-  KIND_ORDER.map(kind => ({ kind, count: history.filter(e => kindOf(e.tool) === kind).length })).filter(p => p.count > 0)
-
-function mixTree(ui: Ui, parts: MixPart[], ctx: RowContext & { id: string }) {
-  const { Box, Text } = ui
-  if (!parts.length) return null
-  const s = t()
-  const words = parts.map(p => `${s.kinds[p.kind]} ${p.count}`).join(' · ')
-  const legend = parts.map((p, i) => (
-    <Text key={`k-${p.kind}`}>
-      <Text dimColor>{`${KIND_GLYPH[p.kind]} `}</Text>
-      <Text dimColor>{`${s.kinds[p.kind]} ${p.count}${i < parts.length - 1 ? '   ' : ''}`}</Text>
-    </Text>
-  ))
-  return (
-    <Box flexDirection="column" rowGap={ctx.isDesktop ? 1 : 0}>
-      {ctx.isDesktop && picture(ui, { key: 'mix', at: `mix-${ctx.id}`, pic: { source: mixSvg(ctx.inner, parts), alt: words, width: ctx.inner, height: MIX_H } })}
-      <Text wrap="truncate-end">{legend}</Text>
-    </Box>
-  )
-}
-
-/** Its latest calls, the newest last, under the mix of all it did; every call, step by step, once its log is opened. */
-export function historyTree(ui: Ui, a: AgentRun, ctx: RowContext) {
-  const { Box, Text } = ui
-  const s = t()
+/** Its steps, the newest first: a handful folded, every one once opened, with how many there are beside the press. */
+export function stepsTree(ui: Ui, a: AgentRun, ctx: RowContext) {
+  const { Box } = ui
   const list = a.history ?? []
-  const shown = list.slice(-RECENT_SHOWN)
-  const hidden = list.length - shown.length
-  const isLive = a.status === 'running'
-  const isLog = ctx.logOpen === a.id
+  const isAll = ctx.logOpen === a.id
+  const first = isAll ? 0 : Math.max(0, list.length - STEPS_SHOWN)
+  const isLive = isOpen(a)
+  // An ended helper keeps only its newest steps: the press says how many of all it made it holds ("20/193").
+  const count = list.length < a.toolCount ? `${list.length}/${a.toolCount}` : String(list.length)
+  const shown = list.slice(first).map((e, i) => ({ e, index: first + i })).reverse()
   return (
-    <Box flexDirection="column" rowGap={1}>
-      <Text bold>{`${isLog ? s.log : s.history} · ${s.tools(list.length)}`}</Text>
-      {mixTree(ui, mixOf(list), { ...ctx, id: a.id })}
-      {isLog ? logTree(ui, a) : (
-        <Box flexDirection="column">
-          {hidden > 0 && <Text dimColor>{s.earlier(hidden)}</Text>}
-          {shown.map((e, i) => eventTree(ui, e, { ...ctx, id: a.id, isLive, index: hidden + i }))}
-        </Box>
-      )}
-      {logButton(ui, a, ctx)}
+    <Box key={`steps-${a.id}`} flexDirection="column" rowGap={ctx.isDesktop ? 1 : 0}>
+      {shown.map(({ e, index }) => stepTree(ui, e, { ...ctx, id: a.id, isLive, index }))}
+      {list.length > STEPS_SHOWN && toggleTree(ui, { key: `log-${a.id}`, label: t().logOpen, isOpen: isAll, note: isAll ? '' : count, onPress: () => ctx.onLog(a.id) })}
     </Box>
   )
-}
-
-const fileWords = (f: TouchedFile): string => {
-  const s = t()
-  return [f.edits ? `${s.kinds.edit} ${f.edits}` : '', f.reads ? `${s.kinds.read} ${f.reads}` : ''].filter(Boolean).join(' · ')
 }
 
 // The terminal's file row: the glyph of what it did most to it, the path, the counts.
@@ -178,24 +153,19 @@ function fileText(ui: Ui, f: TouchedFile) {
   )
 }
 
-/** The files it read or changed, the changed ones first; none drawn when it touched none. */
+/** The files it read or changed, the changed ones first, as a list of links; none drawn when it touched none. */
 export function filesTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const { Box, Text } = ui
   const all = filesShown(a.files ?? [])
   if (!all.length) return null
-  const s = t()
   const shown = all.slice(0, FILES_SHOWN)
   const more = all.length - shown.length
-  const drawn = ctx.isDesktop ? filesSvg(ctx.inner, shown) : null
-  const alt = shown.map(f => `${f.path} (${fileWords(f)})`).join(', ')
-  // The drawing cannot be pressed, so the same files follow it as links that open them.
-  const links = filesMarkdown(shown.map(f => f.path))
+  const links = shown.map(f => filesMarkdown([f.path])).filter(Boolean).map(link => `- ${link}`).join('\n')
+  const isLinks = ctx.isDesktop && ui.Markdown && links !== ''
   return (
-    <Box flexDirection="column" rowGap={ctx.isDesktop ? 1 : 0}>
-      <Text bold>{`${s.files} · ${all.length}`}</Text>
-      {drawn ? picture(ui, { key: 'files', at: `files-${a.id}`, pic: { source: drawn.source, alt, width: ctx.inner, height: drawn.height } }) : shown.map(f => fileText(ui, f))}
-      {ui.Markdown && links ? <ui.Markdown key={`file-links-${a.id}`} dimColor text={links} /> : null}
-      {more > 0 && <Text dimColor>{s.moreFiles(more)}</Text>}
+    <Box key={`files-${a.id}`} flexDirection="column">
+      {isLinks ? <ui.Markdown key={`file-links-${a.id}`} text={links} /> : shown.map(f => fileText(ui, f))}
+      {more > 0 && <Text dimColor>{t().moreFiles(more)}</Text>}
     </Box>
   )
 }

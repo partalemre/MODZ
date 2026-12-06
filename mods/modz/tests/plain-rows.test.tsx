@@ -1,10 +1,11 @@
 // The trail in the conversation: under a tool row its sentence with a picture of the kind of work; under a folded
-// run the order of the work as one picture and its steps in the agent's own words. The engine's row is kept.
-import { expect, mock, test } from 'claude-code/testing'
+// run its steps in the agent's own words. The engine's row is kept.
+import { expect, mock } from 'claude-code/testing'
+import { test } from './budget'
 
 import { setLang } from '../hooks/kit/lang'
 import { kindOf, plainCall, purposeOf } from '../hooks/kit/plain'
-import { flowPic } from '../hooks/plain-flow'
+import { kindPic } from '../hooks/plain-flow'
 import { stepOfCall } from '../hooks/plain-rows'
 import { isTold, trailOf } from '../hooks/plain-trail'
 import { stubWorld } from './world'
@@ -20,9 +21,11 @@ const row = (props: ReturnType<typeof call>, surface: 'terminal' | 'desktop') =>
 const group = (calls: ReturnType<typeof call>[], more: { isExpanded?: boolean; surface?: 'terminal' | 'desktop' } = {}) =>
   ({ ...SITE, surface: more.surface ?? 'desktop', component: 'ToolGroup', requestId: 'group:1', props: { calls, isActive: false, isExpanded: more.isExpanded === true } }) as const
 
-// Every piece of text the drawing holds, in order, as one string; a markdown line is its text.
+// Every piece of text the drawing shows, in order, as one string; a markdown line is its text. A hover card is hidden
+// until the pointer rests on its row (plain-peek.test.tsx), so it is not what the row says.
 const leaves = (node: any): string[] => {
   if (typeof node === 'string') return [node]
+  if (node?.props?.display === 'none') return []
 
   return node?.type === 'Markdown' ? [String(node.props.text)] : (node?.children ?? []).flatMap(leaves)
 }
@@ -40,24 +43,49 @@ async function start($: any, on: any, env: Record<string, string> = { MODZ_LANG:
 test("desktop: a tool row keeps the engine's row and says the call under it, with a picture of its kind", async ($, on) => {
   await start($, on)
   const ui = await $.ui.mount(row(bash('cd /w && claude plugin test mods/skins 2>&1 | grep -E "pass|fail"'), 'desktop'))
-  expect(await said(ui)).toBe('engine row Modun testlerini çalıştırıyor')
+  expect(await said(ui)).toBe('engine row Modun testlerini çalıştırdı')
   expect(await pictures(ui)).toEqual(['kontrol'])
 })
 
 test('terminal: the same row with a glyph where the picture would be', async ($, on) => {
   await start($, on)
   const ui = await $.ui.mount(row(bash('npm test'), 'terminal'))
-  expect(await said(ui)).toBe('engine row ◈ Testleri çalıştırıyor')
+  expect(await said(ui)).toBe('engine row ◈ Testleri çalıştırdı')
   expect(await pictures(ui)).toEqual([])
 })
 
-test('a command line of several jobs tells each on its own numbered line, none hidden behind a count', async ($, on) => {
+test('a command line of several jobs is one line, never a numbered break-down', async ($, on) => {
   await start($, on)
   const ui = await $.ui.mount(row(bash('du -sh . && git status && rm -rf demo', undefined, { isErrored: true }), 'desktop'))
   const text = await said(ui)
-  expect(text).not.toContain('adım daha')
-  expect(text).toMatch(/1\. .+ 2\. .+ 3\. .+ ✗ başarısız oldu$/)
-  expect(await pictures(ui)).toEqual(['inceleme', 'inceleme', 'silme'])
+  expect(text).not.toMatch(/\b1\. /)
+  expect(text).toMatch(/✗ başarısız oldu$/)
+  expect(await pictures(ui)).toHaveLength(1)
+})
+
+test("the agent's own words for a call lead on the terminal; on the desktop, whose row shows them, the plain sentence does", async ($, on) => {
+  await start($, on)
+  const own = bash('du -sh . && git status', 'Diskte ne kadar yer kaldığına bak')
+  expect(await said(await $.ui.mount(row(own, 'terminal')))).toBe('engine row ◉ Diskte ne kadar yer kaldığına bak')
+  expect(await said(await $.ui.mount(row({ ...own, tool_use_id: 't-desk' }, 'desktop')))).toBe('engine row Ne kadar disk alanı kullanıldığına baktı, sonra hangi dosyaların değiştiğine baktı')
+  // Words the row above already says are not said again.
+  expect(await said(await $.ui.mount(row(call('Read', { file_path: 'a.ts', description: 'a.ts dosyasını okuyor' }), 'desktop')))).toBe('engine row')
+})
+
+test("desktop: an agent's call has no line of its own and no step in a run: its card under the row says it", async ($, on) => {
+  const agent = call('Agent', { description: 'Testleri gözden geçir', prompt: 'x' }, { isRunning: true })
+  const savvy = { agents: [] as { toolUseId: string }[] }
+  on('state.get', { plugin: 'savvy-progress', key: 'agents' }, () => ({ value: { value: savvy.agents, version: 1 } }))
+  await start($, on)
+  // Without savvy-progress' card for it, the line stays: nothing else would say what the agent was sent to do.
+  const bare = await $.ui.mount(row(agent, 'desktop'))
+  expect(await said(bare)).toContain('Testleri gözden geçir')
+  await bare.unmount()
+  savvy.agents = [{ toolUseId: agent.tool_use_id }]
+  expect(await said(await $.ui.mount(row(agent, 'desktop')))).toBe('engine row')
+  expect(await said(await $.ui.mount(row({ ...agent, tool_use_id: 't-term' }, 'terminal')))).toContain('Testleri gözden geçir')
+  const run = await $.ui.mount(group([agent, call('Read', { file_path: '/w/a.ts' })]))
+  expect(await said(run)).not.toContain('Testleri gözden geçir')
 })
 
 test('a call that ended badly says so after its sentence; one that went well adds no mark of its own', async ($, on) => {
@@ -69,7 +97,7 @@ test('a call that ended badly says so after its sentence; one that went well add
   expect(await said(cut)).toBe('engine row [a.ts](<file:///w/a.ts>) dosyasını okuyor — yarıda kesildi')
 })
 
-test("a folded run leads each step with the agent's own words, then what that means, and how it ended", async ($, on) => {
+test("a folded run leads each step with the agent's own words alone, and how it ended", async ($, on) => {
   await start($, on)
   const ui = await $.ui.mount(group([
     bash('gh pr view 70 --json state', 'İki isteğin birleştirilebilir olduğuna bak'),
@@ -78,37 +106,43 @@ test("a folded run leads each step with the agent's own words, then what that me
   ]))
   expect(await said(ui)).toBe([
     'engine row',
-    "İki isteğin birleştirilebilir olduğuna bak GitHub’daki değişiklik isteklerine (PR) bakıyor ✓",
-    "70 numaralı isteği main'e birleştir Bir değişiklik isteğini (PR) ana koda birleştiriyor ✓",
-    'Birleşmiş halde skins modunu dene Modun testlerini çalıştırıyor ✗ başarısız oldu',
+    'İki isteğin birleştirilebilir olduğuna bak ✓',
+    "70 numaralı isteği main'e birleştir ✓",
+    'Birleşmiş halde skins modunu dene ✗ başarısız oldu',
   ].join(' '))
-  // The first picture is the order of the work: two GitHub steps, then a check.
-  expect(await pictures(ui)).toEqual(['GitHub ×2 → kontrol', 'GitHub', 'GitHub', 'kontrol'])
+  // One picture a step, the kind of work it is. The fold line above already counts the run, so nothing sums it up again.
+  expect(await pictures(ui)).toEqual(['GitHub', 'GitHub', 'kontrol'])
+})
+
+test("a step's picture sits on whole pixels, so it is sharp and not a smudge", () => {
+  const cells = [...kindPic('test', 'done').source.matchAll(/<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)"/g)]
+  expect(cells.length).toBeGreaterThan(0)
+  expect(cells.flatMap(cell => cell.slice(1)).every(value => Number.isInteger(Number(value)))).toBe(true)
 })
 
 test('calls that say little one by one fold into one step with a count and their names', async ($, on) => {
   await start($, on, {})
   const reads = ['a', 'b', 'c', 'd', 'e'].map(name => call('Read', { file_path: `/w/${name}.ts` }))
   const ui = await $.ui.mount(group([call('Grep', { pattern: 'login' }), call('Grep', { pattern: 'login' }), ...reads], { surface: 'terminal' }))
-  expect(await said(ui)).toBe('engine row ⌕ Searching inside files for “login” ×2 ✓ ◉ Reading 5 files · a.ts, b.ts, c.ts +2 ✓')
+  expect(await said(ui)).toBe('engine row ⌕ Searched inside files for “login” ×2 ✓ ◉ Read 5 files · a.ts, b.ts, c.ts +2 ✓')
 })
 
 // The desktop is sent a link to a file only inside markdown, so a step about files is one markdown line there.
 test('desktop: a step about files names each as a link that opens the file', async ($, on) => {
   await start($, on)
   const one = await $.ui.mount(row(call('Read', { file_path: '/w/docs/RELEASE_PLAN v2.md' }), 'desktop'))
-  expect((await one.findAll({ type: 'Markdown' })).map((line: any) => line.props.text)).toEqual(['[RELEASE\\_PLAN v2.md](<file:///w/docs/RELEASE_PLAN%20v2.md>) dosyasını okuyor'])
+  expect((await one.findAll({ type: 'Markdown' })).map((line: any) => line.props.text)).toEqual(['[RELEASE\\_PLAN v2.md](<file:///w/docs/RELEASE_PLAN%20v2.md>) dosyasını okudu'])
   const reads = ['a', 'b', 'c', 'd'].map(name => call('Read', { file_path: `/w/${name}.ts` }))
   const many = await $.ui.mount(group(reads))
   expect((await many.findAll({ type: 'Markdown' })).map((line: any) => line.props.text)).toEqual([
-    '4 dosya okuyor · [a.ts](<file:///w/a.ts>), [b.ts](<file:///w/b.ts>), [c.ts](<file:///w/c.ts>) +1',
+    '4 dosya okudu · [a.ts](<file:///w/a.ts>), [b.ts](<file:///w/b.ts>), [c.ts](<file:///w/c.ts>) +1',
   ])
 })
 
 test('terminal: the file a step names is a link inside its sentence', async ($, on) => {
   await start($, on)
   const ui = await $.ui.mount(row(call('Edit', { file_path: '/w/src/app.ts' }), 'terminal'))
-  expect(await said(ui)).toBe('engine row ✎ app.ts dosyasını değiştiriyor')
+  expect(await said(ui)).toBe('engine row ✎ app.ts dosyasını değiştirdi')
   expect((await ui.findAll({ type: 'Link' })).map((link: any) => link.props.href)).toEqual(['file:///w/src/app.ts'])
 })
 
@@ -143,16 +177,6 @@ test('the kind of work is read from the call itself', () => {
   expect(kindOf('SomethingNew', {})).toBe('service')
   expect(purposeOf({ description: '  Run the tests\nsecond line ' })).toBe('Run the tests')
   expect(purposeOf({ command: 'ls' })).toBe('')
-})
-
-test('the order picture is drawn only when the run changed its kind of work', () => {
-  setLang('tr')
-  expect(flowPic(trailOf([bash('gh pr view 1'), bash('gh pr view 2')], 'tr').flow)).toBeNull()
-  const mixed = flowPic(trailOf([call('Read', { file_path: '/w/a.ts' }), call('Edit', { file_path: '/w/a.ts' }, { isErrored: true })], 'tr').flow)
-  expect(mixed?.alt).toBe('inceleme → değişiklik')
-  // Colour is state: the failed stop is the only one in Flare.
-  expect(mixed?.source.match(/f-danger/g)?.length).toBe(2)
-  setLang(undefined)
 })
 
 test('an unfolded run adds nothing: each of its rows tells its own', async ($, on) => {

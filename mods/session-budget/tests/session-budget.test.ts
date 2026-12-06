@@ -97,7 +97,9 @@ test('80% shows one amber line above the other rows on both surfaces; it clears 
 
   await measure($, 48.5)
   const terminal = await $.ui.mount(band('terminal'))
-  expect((await terminal.find({ type: 'Text', text: 'Bütçe %85 · 5 saatlik %8,5 / %10' }))?.props.color).toBe('warning')
+  // The mark and the meter carry the warning; the words stay in the default ink (rule A: one accent a line).
+  expect((await terminal.find({ type: 'Text', text: 'Bütçe %85 · 5 saatlik %8,5 / %10' }))?.props.color).toBeUndefined()
+  expect((await terminal.find({ type: 'Text', text: '!' }))?.props.color).toBe('warning')
   expect(await terminal.find({ type: 'Text', text: /┃/ })).toBeDefined()
   await terminal.unmount()
   const ui = await $.ui.mount(band('desktop'))
@@ -123,7 +125,8 @@ for (const surface of SURFACES) {
     expect(world.submitted).toEqual([])
     const ui = await $.ui.mount(band(surface))
     if (surface === 'terminal') {
-      expect((await ui.find({ type: 'Text', text: /^Durduruldu: bütçe doldu/ }))?.props.color).toBe('error')
+      expect((await ui.find({ type: 'Text', text: /^Durduruldu: bütçe doldu/ }))?.props.color).toBeUndefined()
+      expect((await ui.find({ type: 'Text', text: '■' }))?.props.color).toBe('error')
     } else {
       const svg = (await ui.find({ type: 'Svg' })) as { props: { alt: string; source: string } } | undefined
       expect(svg?.props.alt).toBe('Durduruldu: bütçe doldu · 5 saatlik %6 / %5 · /budget ile artır')

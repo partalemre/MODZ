@@ -17,9 +17,9 @@ The MODZ panel (`modz`) shows its line here: files changed this turn, uncommitte
 
 Open the pane with `/filetree`. It does not open by itself; once opened, it comes back when a session restarts.
 
-- **NOW / DONE card** at the top: the file Claude is reading, editing or committing, in one sentence, with the branch, ahead/behind counts, change status, the tokens this turn's reads put into context (and the session's, once an earlier turn read too) and a short colour legend.
+- **NOW / DONE card** at the top: the file Claude is reading, editing or committing, in one sentence that wraps rather than cutting a file name, with the branch and change status; saved versions not yet sent to the shared copy (or there and not yet brought in) are said in a sentence under the card, the tokens this turn's reads put into context (and the session's, once an earlier turn read too) and a short colour legend.
 - **Touched by Claude:** the files touched this turn, each with its folder, the tokens its reads put into context and a status label (Reading, Opened, Editing, Edited, Committed).
-- **All files:** the full tree for the working folder. The row Claude is in shimmers with a label, and the right column shows the date or the size, after a file's read tokens this turn in blue (`≈1.5k tok`). Reads are blue, writes orange, commits green, uncommitted changes amber.
+- **All files:** the full tree for the working folder. The row Claude is in shimmers with a label, and the right column shows the date or the size, after a file's read tokens this turn in blue (`≈1.5k tokens`). Reads are blue, writes orange, commits green, uncommitted changes amber; a git action still running takes the live accent. Once a turn ends and its lights fade, the legend no longer names the read and write colours.
 - **Git:** per-file status, `+N -N` line counts on modified files, and counts on folders. Commits to another repo (`cd other && git commit`) show as committed there; if git refuses a commit, the reason is shown.
 - **Toolbar:** search (it finds folders you have not opened), Collapse, Refresh, and More (size or date column, hidden files, parent folder, back to project, clear selection). With the tree focused: `r` refresh, `c` collapse, `s` size/date, `.` hidden files, `u` parent folder, `p` project, `x` clear selection, `y` copies the relative path (`Y`, the absolute one), arrow keys or `j`/`k` move, Enter opens a file or toggles a folder.
 - Click a row to select it; Ctrl-click or Shift-click opens the file in its default app, or makes a folder the
@@ -61,7 +61,7 @@ If you picked a file in the tree since your last prompt, within the last two min
 - Outside a git repository it checks once whether one exists; every git call is scoped to the working folder.
 - Clicking rows in herdr needs herdr 0.9.1 or later; on older versions the rows ignore the mouse.
 - Mods do not load in WSL sessions of the desktop app.
-- Read tokens count the Read tool only; files read through Bash (`cat`, `rg`) light up in the tree but carry no count. A turn's counts reset when the next turn starts.
+- Read tokens count the Read tool only; files read through Bash (`cat`, `rg`) light up in the tree but carry no count, and neither does a PDF or an image read (it comes back with no text to measure). A turn's counts reset when the next turn starts.
 
 Uses no model tokens beyond the one context line above.
 

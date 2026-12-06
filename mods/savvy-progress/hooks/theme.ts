@@ -1,39 +1,61 @@
 import { CRAB_CSS } from './crabs'
 
-// Tidemark (DESIGN.md §2): every colour the drawings use, light first and dark under the media
-// query, in one place. Drawings name classes, never hex, so both themes read right.
+// Tidemark v4 (DESIGN.md §2): every colour the drawings use, light first and dark under the media query, in one
+// place. Drawings name classes, never hex. Neutrals are alpha inks (black on light, white on dark) so they take the
+// hue of the app's ground (rule B); role fgs stay hex, their tint and line are the fg at a low alpha.
 
 export const FONT = "-apple-system,BlinkMacSystemFont,'SF Pro Text',Inter,system-ui,sans-serif"
 export const MONO = "ui-monospace,'SF Mono',Menlo,monospace"
 
 type Pair = readonly [light: string, dark: string]
 
+const ink = (light: number, dark: number): Pair => [`rgba(0,0,0,${light})`, `rgba(255,255,255,${dark})`]
+
+const HI = ink(0.9, 0.92)
+const MID = ink(0.68, 0.72)
+const LO = ink(0.52, 0.52)
+const TRACK = ink(0.08, 0.1)
+
 const NEUTRALS: Record<string, Pair> = {
-  t: ['#1C1B19', '#F0EEE8'],
-  s: ['#4F4B44', '#C2BEB4'],
-  m: ['#706B63', '#8E8A80'],
-  k: ['#ECE8DF', '#34332F'],
-  card: ['#FFFFFF', '#1F1F1C'],
-  chip: ['#F6F4EF', '#171715'],
+  t: HI,
+  s: MID,
+  m: LO,
+  k: TRACK,
+  card: ink(0.04, 0.05),
+  chip: ink(0.04, 0.05),
 }
 
 const STROKES: Record<string, Pair> = {
-  ln: ['#E4E0D6', '#2E2E2A'],
-  'i-m': ['#706B63', '#8E8A80'],
-  'i-s': ['#4F4B44', '#C2BEB4'],
-  rk: ['#ECE8DF', '#34332F'],
+  ln: ink(0.14, 0.14),
+  'i-m': LO,
+  'i-s': MID,
+  rk: TRACK,
 }
+
+const HEX_RADIX = 16
+const TINT: Pair = ['0.1', '0.16']
+const LINE: Pair = ['0.32', '0.36']
+
+const alphaOf = (hex: string, alpha: string): string =>
+  `rgba(${[1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), HEX_RADIX)).join(',')},${alpha})`
+
+const role = (light: string, dark: string): { fg: Pair; tint: Pair; line: Pair } => ({
+  fg: [light, dark],
+  tint: [alphaOf(light, TINT[0]), alphaOf(dark, TINT[1])],
+  line: [alphaOf(light, LINE[0]), alphaOf(dark, LINE[1])],
+})
 
 // Role colours: `f-<role>` the fill (fg), `b-<role>` its tint, `l-<role>` its line as a stroke,
 // `i-<role>` the fg as a stroke for line icons.
 const ROLES: Record<string, { fg: Pair; tint: Pair; line: Pair }> = {
-  read: { fg: ['#2464A0', '#7FB6E8'], tint: ['#E7F0F9', '#1E2B37'], line: ['#B9D3EC', '#2F4A63'] },
-  edit: { fg: ['#A94A26', '#E58A5F'], tint: ['#FBEDE6', '#38251D'], line: ['#EFC6B4', '#6A3E2D'] },
-  plan: { fg: ['#A8337F', '#E07BC0'], tint: ['#FBE9F4', '#351F2E'], line: ['#EDBFDC', '#6B3A5C'] },
-  run: { fg: ['#6243C4', '#B19CF3'], tint: ['#F0ECFC', '#29243D'], line: ['#CFC3F3', '#4A3F75'] },
-  ok: { fg: ['#1F6E43', '#6FC593'], tint: ['#E4F4EA', '#1B2F25'], line: ['#B5DEC4', '#2F5A42'] },
-  warn: { fg: ['#8A6000', '#E9B949'], tint: ['#FBF2D9', '#332D19'], line: ['#EBD48F', '#66552A'] },
-  danger: { fg: ['#C0263A', '#F2727F'], tint: ['#FCE8EA', '#3B2023'], line: ['#F1B9C0', '#74343C'] },
+  read: role('#2464A0', '#7FB6E8'),
+  edit: role('#A94A26', '#E58A5F'),
+  plan: role('#A8337F', '#E07BC0'),
+  run: role('#6243C4', '#B19CF3'),
+  search: role('#12757A', '#5CC8C2'),
+  ok: role('#1F6E43', '#6FC593'),
+  warn: role('#8A6000', '#E9B949'),
+  danger: role('#C0263A', '#F2727F'),
 }
 
 const rulesOf = (side: 0 | 1): string => {

@@ -1,22 +1,22 @@
 import type { RenderElement } from 'claude-code'
 
 import { dateText } from './age'
-import { headSvg, noteSvg, sessionFacts, sessionRowSvg, turnMeta, turnRowSvg, turnTitle } from './lists-svg'
+import { headSvg, noteSvg, sessionFacts, turnMeta, turnTitle } from './lists-svg'
 import type { Drawing, ListHead } from './lists-svg'
 import type { MoveOpts } from './kit/moving'
-import { PressRow } from './kit/press'
+import { ActionRow } from './kit/press'
 import type { Ui } from './facts'
 import { motion } from './pane'
 import type { Theme } from './ui/theme'
 import { words } from './words'
 import type { ReplaySession, ReplaySessions, ReplayTurnRow, ReplayTurns } from '../types'
 
-// The pane's two lists: a session's turns that edited files, and this project's sessions. A row that opens
-// something is pressed as a whole on the desktop (a button laid over its drawing) and has a button with 1–9 as
-// keys in the terminal; under them the way to the other list, "More" and Close.
+// The pane's two lists: a session's turns that edited files, and this project's sessions. A row's words are text; one
+// that opens something has its button at the end of its title line on the desktop and a button with 1–9 as keys in
+// the terminal; under them the way to the other list, "More" and Close.
 
 export type ListHandlers = {
-  onTurn: (n: number) => void
+  onTurn: (id: string) => void
   onSession: (id: string) => void
   onSessions: () => void
   onThisSession: () => void
@@ -24,8 +24,7 @@ export type ListHandlers = {
   onClose: () => void
 }
 export type ListSite = { surface: string; width: number; theme: Theme; isCompact: boolean; maxRows: number; on: ListHandlers }
-// `shows`: what the row's drawing shows leaving out an age that reads on ("2h ago").
-type Row = { key: string; drawing: () => Drawing; shows?: unknown; text: { title: string; meta: string }; button: { label: string; onPress: () => void } | null }
+type Row = { key: string; text: { title: string; meta: string }; button: { label: string; onPress: () => void } | null }
 type ListBody = { head: ListHead; note: { lead: string; rest: string } | null; rows: Row[]; more: number; other: { key: string; label: string; hotkey: string; onPress: () => void } }
 
 const HOTKEYS = 9
@@ -46,14 +45,10 @@ function noteOf(status: string, notes: Notes): ListBody['note'] {
 
 function turnsBody(turns: ReplayTurns, view: { shown: number; now: number; site: ListSite }): ListBody {
   const w = words()
-  const look = { width: view.site.width, theme: view.site.theme, now: view.now }
   const rows = turns.rows.slice(0, view.shown).map((row: ReplayTurnRow): Row => {
-    const drawing = () => turnRowSvg(row, look)
     const text = { title: turnTitle(row), meta: turnMeta(row, view.now) }
 
-    const { now, ...still } = look
-
-    return { key: `rt-turn-${row.n}`, drawing, shows: { row, look: still }, text, button: { label: w.watchTurn, onPress: () => view.site.on.onTurn(row.n) } }
+    return { key: `rt-turn-${row.n}`, text, button: { label: w.watchTurn, onPress: () => view.site.on.onTurn(row.id) } }
   })
   const edits = turns.rows.reduce((sum, row) => sum + row.edits, 0)
   const facts = [turns.status === 'ready' ? w.turnsAndEdits(turns.prompts, edits) : '', turns.isCut ? w.cut : ''].filter(Boolean)
@@ -66,14 +61,12 @@ function turnsBody(turns: ReplayTurns, view: { shown: number; now: number; site:
 
 function sessionsBody(sessions: ReplaySessions, view: { shown: number; site: ListSite }): ListBody {
   const w = words()
-  const look = { width: view.site.width, theme: view.site.theme }
   const rows = sessions.rows.slice(0, view.shown).map((row: ReplaySession): Row => {
     const hasEdits = row.edits === null || row.edits > 0
-    const drawing = () => sessionRowSvg(row, { ...look, isPressable: hasEdits })
     const button = hasEdits ? { label: w.openSession, onPress: () => view.site.on.onSession(row.id) } : null
     const meta = [row.isCurrent ? w.thisSession : '', dateText(row.at), sessionFacts(row)].filter(Boolean).join(' · ')
 
-    return { key: `rt-session-${row.id}`, drawing, text: { title: row.title === '' ? w.untitled : row.title, meta }, button }
+    return { key: `rt-session-${row.id}`, text: { title: row.title === '' ? w.untitled : row.title, meta }, button }
   })
   const lines = [w.sessionsSub(sessions.rows.length + sessions.older), sessions.older > 0 ? w.older(sessions.older) : ''].filter(Boolean)
   const head = { width: view.site.width, theme: view.site.theme, title: w.sessionsTitle, meta: '', lines }
@@ -84,13 +77,15 @@ function sessionsBody(sessions: ReplaySessions, view: { shown: number; site: Lis
 }
 
 function bottomRow(ui: Ui, body: ListBody, on: ListHandlers) {
-  const { Box, Button } = ui
+  const { Box, Button, Text } = ui
   const w = words()
 
   return (
     <Box key="rt-list-buttons" flexDirection="row" columnGap={2} alignItems="center">
       <Button key={body.other.key} variant="secondary" hotkey={body.other.hotkey} label={body.other.label} onPress={body.other.onPress} />
-      {body.more > 0 && <Button key="rt-more" plain dimColor hotkey="m" label={`${w.more} (${body.more})`} onPress={on.onMore} />}
+      {/* The count stands beside More: a desktop replays a press after waking only onto an unchanged label (kit/press.tsx). */}
+      {body.more > 0 && <Button key="rt-more" plain dimColor hotkey="m" label={w.more} onPress={on.onMore} />}
+      {body.more > 0 && <Text key="rt-more-count" dimColor>{`(${body.more})`}</Text>}
       <Box flexGrow={1} />
       <Button key="rt-close" plain dimColor hotkey="c" label={w.close} onPress={on.onClose} />
     </Box>
@@ -99,14 +94,14 @@ function bottomRow(ui: Ui, body: ListBody, on: ListHandlers) {
 
 const hotkeyOf = (k: number) => (k < HOTKEYS ? { hotkey: String(k + 1) } : {})
 
-// A row that opens something is one press over its drawing; one that does not is the drawing alone.
-// No digit on the desktop (as the hub's rows): a cover's hint would float in the middle of the row.
-function desktopRow(ui: Ui, row: Row, at: { draw: (drawing: Drawing, key: string, opts: MoveOpts) => RenderElement }) {
-  const { Box } = ui
-  const isPressable = row.button !== null
-  const drawing = at.draw(row.drawing(), `${row.key}-svg`, { isRow: isPressable, shows: row.shows })
-  if (row.button === null) return <Box key={row.key} alignSelf="flex-start">{drawing}</Box>
-  return PressRow(ui, { box: row.key, key: `${row.key}-open`, onPress: row.button.onPress, drawing })
+// A row's title and what it holds, its button ("Watch", "Open") at the end of the title line, so each button stands
+// beside the row it opens; one that opens nothing is its words alone. No digit on the desktop (as the hub's rows).
+function desktopRow(ui: Ui, row: Row): RenderElement {
+  const { Box, Text } = ui
+  const head = [<Text key="title" weight="semibold">{row.text.title}</Text>]
+  const body = [<Text key="meta" dimColor size="footnote">{row.text.meta}</Text>]
+  if (row.button === null) return <Box key={row.key} flexDirection="column" paddingBottom={1}>{head}{body}</Box>
+  return ActionRow(ui, { box: row.key, key: `${row.key}-open`, label: row.button.label, head, body, spaceBelow: 1, onPress: row.button.onPress })
 }
 
 function desktopList(ui: Ui, body: ListBody, site: ListSite) {
@@ -123,7 +118,7 @@ function desktopList(ui: Ui, body: ListBody, site: ListSite) {
     <Box key="rt-list" flexDirection="column" gap={1} paddingX={1} paddingY={1}>
       {draw(head, 'rt-list-head')}
       {note !== null && draw(note, 'rt-list-note')}
-      {body.rows.length > 0 && <Box key="rt-list-rows" flexDirection="column">{body.rows.map(row => desktopRow(ui, row, { draw }))}</Box>}
+      {body.rows.length > 0 && <Box key="rt-list-rows" flexDirection="column">{body.rows.map(row => desktopRow(ui, row))}</Box>}
       {bottomRow(ui, body, site.on)}
     </Box>
   )

@@ -2,8 +2,9 @@ import type { Plan } from './match'
 import { clip } from './progress'
 import type { PlanTask, StoredPlan, StoredStep } from '../types'
 
-// The plan kept on disk, one entry per project root, and the short system prompt section that brings an
-// open one back into a conversation that no longer holds it (after a compaction, a /clear, a new session).
+// The plan kept on disk, one entry per session (two chats in one project never take each other's plan), and the
+// short system prompt section that brings an open one back into a conversation that no longer holds it (after a
+// compaction, a /clear, or a new session once the session that made it has ended).
 
 export const MAX_AGE_MS = 24 * 60 * 60_000
 export const SECTION_MAX = 600
@@ -42,41 +43,97 @@ const stepsOf = (plan: Plan): StoredStep[] => plan.steps.map(step => ({ title: s
 const sameSteps = (a: readonly StoredStep[], b: readonly StoredStep[]): boolean =>
   a.length === b.length && a.every((step, k) => step.title === b[k]?.title && step.status === b[k]?.status)
 
-export const plansOf = (value: unknown): Plans => (typeof value === 'object' && value !== null ? (value as Plans) : {})
+// An entry kept by project root alone (before plans had owners) is read under that root, with no end stamp: its
+// chat may still be open, so no new chat takes it; only a /clear in that project with no plan of its own does.
+export function plansOf(value: unknown): Plans {
+  if (typeof value !== 'object' || value === null) return {}
+  const read = Object.entries(value as Record<string, StoredPlan | undefined>).map(([at, kept]): [string, StoredPlan | null] => {
+    if (typeof kept !== 'object' || kept === null || !Array.isArray(kept.steps)) return [at, null]
 
-// The store once the person marked this project's plan done.
-export function withoutPlan(plans: Plans, root: string): Plans {
-  return Object.fromEntries(Object.entries(plans).filter(([at]) => at !== root))
+    return [at, typeof kept.root === 'string' ? kept : { ...kept, root: at }]
+  })
+
+  return Object.fromEntries(read.filter((entry): entry is [string, StoredPlan] => entry[1] !== null))
+}
+
+// The plan's owner: the session that made it, in its project.
+export type Owner = { root: string; session: string }
+
+// The store once the person marked this session's plan done.
+export function withoutPlan(plans: Plans, session: string): Plans {
+  return Object.fromEntries(Object.entries(plans).filter(([at]) => at !== session))
 }
 
 function pruned(plans: Plans, now: number): Plans {
   return Object.fromEntries(Object.entries(plans).filter(([, kept]) => now - kept.at <= MAX_AGE_MS))
 }
 
-// The store after the plan in view changed: kept while open, dropped once done or marked done. An entry
-// whose steps did not change keeps its time, so a plan carried from session to session still ages out.
-export function keptPlans(plans: Plans, seen: { root: string; plan: Plan | null; dismissed: string | null; now: number }): Plans {
-  const next = pruned(plans, seen.now)
-  const { plan, root } = seen
-  if (plan === null || plan.steps.length === 0) return next
-  const steps = stepsOf(plan)
-  const before = next[root]
-  if (seen.dismissed === signatureOf(steps) || !isOpen(steps)) {
-    delete next[root]
+const isYoungOpen = (kept: StoredPlan | undefined, now: number): kept is StoredPlan =>
+  kept !== undefined && now - kept.at <= MAX_AGE_MS && isOpen(kept.steps)
 
-    return next
-  }
-  if (before !== undefined && sameSteps(before.steps, steps)) return next
+// The same plan left behind in this project by a chat no longer holding it: ended (this chat before a resume under
+// a new id) or kept by project alone. Another chat's live entry is never one, whatever its steps.
+function withoutTwins(plans: Plans, owner: Owner, signature: string): Plans {
+  const isTwin = ([at, kept]: [string, StoredPlan]): boolean =>
+    at !== owner.session && kept.root === owner.root && (kept.endedAt !== undefined || at === kept.root) && signatureOf(kept.steps) === signature
 
-  return { ...next, [root]: { title: plan.source, steps, at: seen.now } }
+  return Object.fromEntries(Object.entries(plans).filter(entry => !isTwin(entry)))
 }
 
-// An open plan of this project, young enough to bring back.
-export function freshPlan(plans: Plans, at: { root: string; now: number }): StoredPlan | null {
-  const kept = plans[at.root]
-  if (kept === undefined || at.now - kept.at > MAX_AGE_MS || !isOpen(kept.steps)) return null
+// The store after the plan in view changed: kept under its own session while open, dropped once done or
+// marked done. An entry whose steps did not change keeps its time, so a carried plan still ages out. The
+// owner writing is alive, so its end stamp goes (a chat resumed under its own id).
+export function keptPlans(plans: Plans, seen: { owner: Owner; plan: Plan | null; dismissed: string | null; now: number }): Plans {
+  const { plan, owner } = seen
+  if (plan === null || plan.steps.length === 0) return pruned(plans, seen.now)
+  const steps = stepsOf(plan)
+  const young = pruned(plans, seen.now)
+  // Only a writer with no entry yet (a chat resumed under a new id) claims a twin: one with its own plan may share
+  // step titles with another chat's ended plan, which stays for that chat or the next one in the project.
+  const next = young[owner.session] === undefined ? withoutTwins(young, owner, signatureOf(steps)) : young
+  const before = next[owner.session]
+  if (seen.dismissed === signatureOf(steps) || !isOpen(steps)) return withoutPlan(next, owner.session)
+  if (before !== undefined && sameSteps(before.steps, steps)) {
+    const alive: StoredPlan = { ...before, root: owner.root }
+    delete alive.endedAt
 
-  return kept
+    return { ...next, [owner.session]: alive }
+  }
+
+  return { ...next, [owner.session]: { title: plan.source, steps, at: seen.now, root: owner.root } }
+}
+
+// The session's own open plan, young enough to bring back (after a /clear).
+export function ownPlan(plans: Plans, at: { session: string; now: number }): StoredPlan | null {
+  const kept = plans[at.session]
+
+  return isYoungOpen(kept, at.now) ? kept : null
+}
+
+// The newest young open plan of this project whose session has ended: a live session's plan stays its own.
+export function freshPlan(plans: Plans, at: { root: string; now: number }): { session: string; plan: StoredPlan } | null {
+  const found = Object.entries(plans)
+    .filter(([, kept]) => kept.root === at.root && kept.endedAt !== undefined && isYoungOpen(kept, at.now))
+    .sort(([, a], [, b]) => b.at - a.at)[0]
+
+  return found === undefined ? null : { session: found[0], plan: found[1] }
+}
+
+// The plan passes to the session that takes it up, keeping its time; it is live again, nobody else's to take.
+export function movedPlan(plans: Plans, move: { from: string; to: string }): Plans {
+  const kept = plans[move.from]
+  if (kept === undefined) return plans
+  const alive = { ...kept }
+  delete alive.endedAt
+
+  return { ...withoutPlan(plans, move.from), [move.to]: alive }
+}
+
+// The store once a session ended: its open plan may now be taken up by a new session in the project.
+export function endedPlans(plans: Plans, at: { session: string; now: number }): Plans {
+  const kept = plans[at.session]
+
+  return kept === undefined ? plans : { ...plans, [at.session]: { ...kept, endedAt: at.now } }
 }
 
 function stepLine(step: StoredStep): string {

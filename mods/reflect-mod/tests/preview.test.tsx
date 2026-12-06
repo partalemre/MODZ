@@ -27,10 +27,7 @@ for (const [theme, size] of (['dark', 'light'] as const).flatMap(theme => SIZES.
     await say($, w, SAID)
     const ui = await draw($, `reflect-project-${theme}${size.tag}`, size.columns)
     const keyOf = async (prefix: string) => (await ui.findAll({ type: 'Button' })).find(b => b.key?.startsWith(prefix))?.key ?? ''
-    await ui.press({ key: await keyOf('pick-global:') })
-    console.log(`@@TREE@@reflect-global-${theme}${size.tag}@@` + JSON.stringify(await ui.drawn()))
-    await ui.press({ key: await keyOf('pick-project:') })
-    await ui.press({ key: await keyOf('save:') })
+    await ui.press({ key: await keyOf('save-project:') })
     console.log(`@@TREE@@reflect-saved-${theme}${size.tag}@@` + JSON.stringify(await ui.drawn()))
   })
 }
@@ -55,7 +52,7 @@ for (const [theme, size] of (['dark', 'light'] as const).flatMap(theme => PANE_S
     await (await drawPane($, at('reading'))).unmount()
     await w.clock.settle()
     const ui = await drawPane($, at('list'))
-    await ui.press({ key: 'idea-save:0' })
+    await ui.press({ key: (await ui.findAll({ type: 'Button' })).find((b: any) => b.key?.startsWith('idea-save:'))?.key ?? '' })
     console.log(`@@TREE@@ideas-offered-${theme}${size.tag}@@` + JSON.stringify(await ui.drawn()))
   })
 

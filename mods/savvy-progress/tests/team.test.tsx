@@ -2,7 +2,7 @@ import { expect } from 'claude-code/testing'
 
 import { setLang } from '../hooks/i18n'
 import { fitRow } from '../hooks/strip'
-import { CHIP_H, chipWidth } from '../hooks/strip-chips'
+import { buttonW, chipWidth, FACT_GAP } from '../hooks/strip-chips'
 import { TEAM_W, teamArt, teamFrom } from '../hooks/strip-team'
 import { test, BAND, setup, threeRunning } from './fixtures'
 
@@ -11,8 +11,6 @@ import { test, BAND, setup, threeRunning } from './fixtures'
 const MINUTE = 60_000
 const NOW = Date.parse('2026-11-17T12:00:00Z')
 const EN = { lang: 'en' } as const
-// The strip's own measure of a column on the desktop (strip.tsx).
-const PX_PER_COL = 8.8
 const DESK = { ...BAND, surface: 'desktop' } as const
 
 // Stands for transceiver (it owns `team`) and the MODZ hub (it says it runs and records the home values it hears).
@@ -114,17 +112,20 @@ test('team: a tight row takes the side value, then the notes, then the face, bef
   setLang('en')
   const slot = (id: string, rank: number, note?: string) => ({ chip: { id, label: id, value: '12345', ...(note ? { note } : {}) }, rank, press: () => undefined })
   const mate = { chip: { id: 'team', label: '', value: '' }, rank: 5, press: () => undefined, art: teamArt(teamFrom(team())!, NOW) }
-  const [cost, tokens, modz] = [slot('cost', 1, 'last turn'), slot('tokens', 3), slot('modz', 0)]
-  const used = [cost, tokens, modz].reduce((sum, one) => sum + chipWidth(one.chip), 0)
+  const [cost, tokens, modz] = [slot('cost', 1, 'up'), slot('tokens', 3), slot('modz', 0)]
+  // The facts' widths, and the gaps of a row of four (the teammate with them).
+  const used = [cost, tokens, modz].reduce((sum, one) => sum + chipWidth(one.chip), 0) + 3 * FACT_GAP
   const row = (width: number) => fitRow([cost, tokens, mate, modz], width)
-  const teamIn = (width: number) => row(width).find(one => one.slot.chip.id === 'team')?.slot
-  expect(teamIn(used + TEAM_W.full)?.tier).toBe('full')
-  expect(teamIn(used + TEAM_W.bare)?.tier).toBe('bare')
-  expect(teamIn(used + TEAM_W.face)?.tier).toBe('face')
-  expect(row(used + TEAM_W.face)[0]?.slot.chip.note).toBeUndefined()
-  const quietUsed = [{ chip: { id: 'cost', label: 'cost', value: '12345' } }, tokens, modz].reduce((sum, one) => sum + chipWidth(one.chip), 0)
-  expect(teamIn(quietUsed + TEAM_W.face - 1)).toBeUndefined()
-  expect(row(quietUsed + TEAM_W.face - 1).map(one => one.slot.chip.id)).toEqual(['cost', 'tokens', 'modz'])
+  const teamIn = (width: number) => row(width).find(one => one.chip.id === 'team')
+  // The teammate is its picture and its named button beside it.
+  const press = buttonW('Team messages')
+  expect(teamIn(used + TEAM_W.full + press)?.tier).toBe('full')
+  expect(teamIn(used + TEAM_W.bare + press)?.tier).toBe('bare')
+  expect(teamIn(used + TEAM_W.face + press)?.tier).toBe('face')
+  expect(row(used + TEAM_W.face + press)[0]?.chip.note).toBeUndefined()
+  const quietUsed = [{ chip: { id: 'cost', label: 'cost', value: '12345' } }, tokens, modz].reduce((sum, one) => sum + chipWidth(one.chip), 0) + 3 * FACT_GAP
+  expect(teamIn(quietUsed + TEAM_W.face + press - 1)).toBeUndefined()
+  expect(row(quietUsed + TEAM_W.face + press - 1).map(one => one.chip.id)).toEqual(['cost', 'tokens', 'modz'])
 })
 
 test('team: only the 5-hour allowance makes way for the face when nothing else is left', async () => {
@@ -132,10 +133,10 @@ test('team: only the 5-hour allowance makes way for the face when nothing else i
   const slot = (id: string, rank: number) => ({ chip: { id, label: id, value: '12345' }, rank, press: () => undefined })
   const mate = { chip: { id: 'team', label: '', value: '' }, rank: 5, press: () => undefined, art: teamArt(teamFrom(team())!, NOW) }
   const [cost, five, modz] = [slot('cost', 1), slot('five_hour', 5), slot('modz', 0)]
-  const used = [cost, five, modz].reduce((sum, one) => sum + chipWidth(one.chip), 0)
-  expect(fitRow([cost, five, mate, modz], used + 1).map(one => one.slot.chip.id)).toEqual(['cost', 'team', 'modz'])
-  const tight = chipWidth(cost.chip) + chipWidth(modz.chip) + 1
-  expect(fitRow([cost, five, mate, modz], tight).map(one => one.slot.chip.id)).toEqual(['cost', 'modz'])
+  const room = chipWidth(cost.chip) + chipWidth(modz.chip) + TEAM_W.face + buttonW('Team messages') + 2 * FACT_GAP
+  expect(fitRow([cost, five, mate, modz], room).map(one => one.chip.id)).toEqual(['cost', 'team', 'modz'])
+  const tight = chipWidth(cost.chip) + chipWidth(modz.chip) + FACT_GAP + 1
+  expect(fitRow([cost, five, mate, modz], tight).map(one => one.chip.id)).toEqual(['cost', 'modz'])
 })
 
 test('team: an unread line still shows at the narrow widths, in the accent', async () => {
@@ -154,6 +155,9 @@ test('team: pressing the chip asks the hub to open the Transceiver panel', PLUGI
   const ui = await $.ui.mount(DESK)
   const alts = (await ui.findAll({ type: 'Svg' })).map((n: any) => n.props.alt)
   expect(alts).toContain('Ayla wrote: Tests pass on my side, merging after lunch')
+  // No press relies on a blank label: a blank one is a 28 px box at the row's edge in the app (kit/press.tsx).
+  for (const b of await ui.findAll({ type: 'Button' })) expect(String(b.props.label)).not.toMatch(/^[\s\u3164\u2800]*$/)
+  expect((await ui.find({ key: 'savvy-chip-press-team' }))?.props?.label).toBe('Team messages')
   await ui.press({ key: 'savvy-chip-press-team' })
   const heard = await $.command.run({ command: 'heard-home', args: '' } as never)
   expect(JSON.parse((heard as { text: string }).text)).toContainEqual({ from: 'savvy-progress', value: expect.objectContaining({ pane: 'transceiver' }) })
@@ -168,11 +172,11 @@ test('team: a new line from them redraws the strip by itself', PLUGINS, async ($
   expect(alts).toContain('Ayla wrote: Tests pass on my side, merging after lunch')
 })
 
-// The worst case: every optional chip wants in (the plan's long step, helpers at work, both allowances running out,
-// a teammate with an unread line, the hub), in Turkish, the widest words. The row never runs past the strip, and the
-// way to the hub is always in it.
+// The worst case: every optional fact wants in (the plan's long step, helpers at work, both allowances running out,
+// a teammate with an unread line, the panel), in Turkish, the widest words. The step is said whole, never cut, and the
+// way to the panel is always in the row; which facts fit is fitRow's (runway.test.ts).
 for (const cols of [93, 60]) {
-  test(`strip: at ${cols} columns the busiest Turkish row fits the strip, the hub wordmark whole`, PLUGINS, async ($, on) => {
+  test(`strip: at ${cols} columns the busiest Turkish strip says the step whole and keeps the panel's button`, PLUGINS, async ($, on) => {
     const soon = (minutes: number) => new Date(NOW + minutes * MINUTE).toISOString()
     const rateLimits = [{ kind: 'five_hour', percentUsed: 97, resetsAt: soon(60) }, { kind: 'seven_day', percentUsed: 100, resetsAt: soon(3 * 24 * 60) }]
     await setup($, on, { usage: { cost: { usd: 8888.8 }, rateLimits } })
@@ -181,14 +185,78 @@ for (const cols of [93, 60]) {
     await $.command.run({ command: 'plan-set', args: '' } as never)
     await setTeam($, team({ unread: 4, isAgent: true, mates: 2 }))
     const ui = await $.ui.mount({ ...DESK, props: { ...DESK.props, bodyColumns: cols } })
-    const chips = (await ui.findAll({ type: 'Svg' })).filter((n: any) => n.props.height === CHIP_H)
-    const used = chips.reduce((sum: number, n: any) => sum + n.props.width, 0)
-    expect(chips.length).toBeGreaterThanOrEqual(3)
-    expect(used).toBeLessThanOrEqual(Math.floor(cols * PX_PER_COL))
-    expect(await ui.find({ key: 'savvy-chip-press-modz' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /Giriş formunu bağla ve hataları açık açık göster 2$/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /…/ })).toBeUndefined()
+    expect((await ui.find({ key: 'savvy-panel' }))?.props?.label).toBe('modz')
     expect(await ui.find({ key: 'savvy-chip-press-plan' })).toBeDefined()
+    // The week's allowance is the last fact to leave.
+    expect(await ui.find({ key: 'savvy-chip-press-seven_day' })).toBeDefined()
   })
 }
+
+// With the panel open the column is narrow. The way to the panel is now one short word, so in a narrow column the
+// week's allowance, the cost and the modz button all stay; only at the narrowest does the button leave before them.
+test('strip: in a narrow column the week, the cost and the modz button all stay while they fit', PLUGINS, async ($, on) => {
+  const rateLimits = [{ kind: 'seven_day', percentUsed: 57, resetsAt: new Date(NOW + 3 * 24 * 60 * MINUTE).toISOString() }]
+  await setup($, on, { usage: { cost: { usd: 0.42 }, rateLimits } })
+  await $.command.run({ command: 'hub-on', args: '' } as never)
+  const has = async (cols: number, key: string) => {
+    const ui = await $.ui.mount({ ...DESK, props: { ...DESK.props, bodyColumns: cols } })
+    const found = (await ui.find({ key })) !== undefined
+    await ui.unmount()
+    return found
+  }
+  const KEYS = ['savvy-chip-press-seven_day', 'savvy-chip-press-cost', 'savvy-panel']
+  // One mount at a time: the band takes one place on the desktop.
+  const shown = async (cols: number) => {
+    const found: boolean[] = []
+    for (const key of KEYS) found.push(await has(cols, key))
+    return found
+  }
+  expect(await shown(93)).toEqual([true, true, true])
+  expect(await shown(56)).toEqual([true, true, true])
+  // Narrower, the three no longer fit: the modz button leaves first (the panel is open when the column is this narrow).
+  expect(await shown(50)).toEqual([true, true, false])
+})
+
+// The owner (2026-12-06): the word modz itself is the button, orange, and nothing else is written. One real Button, its
+// label the same in every language, drawn by an orange bold Text; no pixel wordmark, no "open panel" words.
+for (const lang of ['tr', 'en'] as const) {
+  test(`strip: the way to the panel is one orange modz button (${lang})`, PLUGINS, async ($, on) => {
+    await setup($, on, { lang })
+    await $.command.run({ command: 'hub-on', args: '' } as never)
+    const ui = await $.ui.mount(DESK)
+    const panel = await ui.find({ key: 'savvy-panel' })
+    expect(panel?.type).toBe('Button')
+    expect(panel?.props?.label).toBe('modz')
+    expect(panel?.props?.dimColor).toBeUndefined()
+    const word = (await ui.findAll({ type: 'Text', text: 'modz' }))[0]
+    expect(word?.props).toEqual(expect.objectContaining({ color: 'claude', bold: true }))
+    expect((await ui.findAll({ type: 'Svg' })).some((svg: any) => svg.props?.alt === 'modz')).toBe(false)
+    for (const words of [/Paneli aç/, /Open panel/, /Открыть панель/]) expect(await ui.find({ type: 'Text', text: words })).toBeUndefined()
+    for (const b of await ui.findAll({ type: 'Button' })) expect(String(b.props.label)).not.toMatch(/panel|Panel|панель/)
+  })
+}
+
+// Rule A: the strip's words wear the app's own ink. A Text is strong (bold), normal or quiet (dimColor), or takes a
+// theme key; never a hex grey and never an in-between weight. The row holds at most one state colour besides modz.
+test('strip: no hex neutral and no in-between weight on a Text in the strip, one state colour at most', PLUGINS, async ($, on) => {
+  const soon = (minutes: number) => new Date(NOW + minutes * MINUTE).toISOString()
+  const rateLimits = [{ kind: 'five_hour', percentUsed: 97, resetsAt: soon(60) }, { kind: 'seven_day', percentUsed: 80, resetsAt: soon(3 * 24 * 60) }]
+  await setup($, on, { usage: { cost: { usd: 3.2 }, rateLimits } })
+  await threeRunning($)
+  await $.command.run({ command: 'hub-on', args: '' } as never)
+  await $.command.run({ command: 'plan-set', args: '' } as never)
+  const ui = await $.ui.mount(DESK)
+  const texts = await ui.findAll({ type: 'Text' })
+  expect(texts.length).toBeGreaterThan(3)
+  const words = (one: any): string => JSON.stringify(one.children ?? one.props?.children ?? '').slice(0, 60)
+  expect(texts.filter((one: any) => /^(#|rgb)/.test(String(one.props?.color ?? ''))).map(words)).toEqual([])
+  // The engine gives a bold Text its weight itself; a weight without bold is an in-between grade.
+  expect(texts.filter((one: any) => one.props?.weight !== undefined && one.props?.bold !== true).map(words)).toEqual([])
+  const accents = texts.map((one: any) => one.props?.color).filter((c: unknown) => c !== undefined && c !== 'claude')
+  expect(accents.length).toBeLessThanOrEqual(1)
+})
 
 // transceiver hides its own notice for the room whose chip the strip draws, so a line is never said twice.
 const shown = async ($: any) => JSON.parse(((await $.command.run({ command: 'team-shown', args: '' } as never)) as { text: string }).text)

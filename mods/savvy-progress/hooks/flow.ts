@@ -20,8 +20,11 @@ export type ProgressInput = {
 
 export type Planned = PlannedTask & { n: number }
 
+// The title a flow has until a progress call names it; never shown (job.ts titles it by its helpers).
+export const UNTITLED = 'savvy-flow'
+
 export const blankFlow = (): Flow => ({
-  title: 'savvy-flow',
+  title: UNTITLED,
   total: 0,
   done: 0,
   phase: 'plan',
@@ -65,9 +68,10 @@ export const mergeFlow = (prev: Flow | null, input: ProgressInput): Flow => {
   }
 }
 
-// Planned tasks no run has picked up yet: a run is matched to its task by its description.
+// Planned tasks no run of this flow has picked up yet: a run is matched to its task by its description. The list keeps
+// earlier flows' runs too, so only those started since this flow began count.
 export const plannedOf = (f: Flow | null, list: AgentRun[]): Planned[] => {
   if (!f || f.isFinished) return []
-  const started = new Set(list.map(a => norm(a.description)))
+  const started = new Set(list.filter(a => a.startedAt >= (f.startedAt ?? 0)).map(a => norm(a.description)))
   return (f.tasks ?? []).map((task, i) => ({ ...task, n: i + 1 })).filter(task => !started.has(norm(task.title)))
 }

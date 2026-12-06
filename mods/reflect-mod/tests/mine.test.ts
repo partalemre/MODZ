@@ -1,6 +1,8 @@
 import { expect, test } from 'claude-code/testing'
 
-import { MAX_IDEAS, MAX_INPUT_CHARS, ideasPrompt, parseIdeas } from '../hooks/ideas'
+import { MAX_IDEAS, MAX_INPUT_CHARS, SYSTEM, ideasPrompt, parseIdeas } from '../hooks/ideas'
+import { setLang } from '../hooks/lang'
+import { mineWords, plainTool } from '../hooks/mine-words'
 import { candidatesOf } from '../hooks/mine'
 import { signalsOf } from '../hooks/signals'
 import { MAX_CHATS, MAX_FILE_BYTES, MAX_LOOKED, MAX_SCAN_CHARS, MAX_SLUG, TAIL_BYTES, findFolder, projectSlug, projectsBase, readRecent, wholeLines } from '../hooks/transcripts'
@@ -103,6 +105,12 @@ test('a chat reads down to typed prompts, held calls and failed commands; engine
   expect(a.holds).toEqual(['Bash'])
   expect(a.failures).toEqual(['npm test', 'npm test'])
   expect(signalsOf(CHAT_B).holds).toEqual(['Bash', 'Edit'])
+  // A command that ran and failed on a locked file is a failure, not a call the person held.
+  const locked = [
+    { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'x1', name: 'Bash', input: { command: 'cat /etc/sudoers' } }] } },
+    { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'x1', is_error: true, content: 'Exit code 1\ncat: /etc/sudoers: Permission denied' }] } },
+  ].map(row => JSON.stringify(row)).join('\n')
+  expect(signalsOf(locked)).toMatchObject({ holds: [], failures: ['cat /etc/sudoers'] })
 })
 
 test('the prefilter ranks what repeats across chats, most seen first; one-offs, go-aheads and secrets stay out', () => {
@@ -137,6 +145,9 @@ test('the model answer is parsed strictly; the counts are always the local ones'
   ])
   const many = JSON.stringify({ ideas: Array.from({ length: 9 }, (_, i) => ({ type: 'rule', text: `Rule ${i}`, why: 'w', from: 1 })) })
   expect(parseIdeas(many, CANDS)).toHaveLength(MAX_IDEAS)
+  // The text keys the idea's buttons in the pane, so a repeat is dropped.
+  const twice = JSON.stringify({ ideas: [{ type: 'rule', text: 'Rule', why: 'w', from: 1 }, { type: 'hook', text: 'Rule', why: 'again', from: 2 }] })
+  expect(parseIdeas(twice, CANDS)).toEqual([{ type: 'rule', text: 'Rule', why: 'w', count: 4, chats: 3 }])
   for (const garbage of ['no json', '{"ideas": "none"}', '{"ideas": [{"type": "wish"}]}', '{broken', '{"ideas": []}'])
     expect(parseIdeas(garbage, CANDS)).toBeUndefined()
 })
@@ -148,4 +159,23 @@ test('the request holds the strongest candidates that fit, numbered from 1', () 
   expect(sent[0]).toBe(lots[0])
   expect(prompt.length).toBeLessThan(MAX_INPUT_CHARS + '<candidates>\n\n</candidates>'.length + sent.length)
   expect(prompt).toContain('"index":1,')
+})
+
+test('a held tool is named in plain words, its own name in parentheses; the model is asked for plain words', () => {
+  setLang('tr')
+  expect(plainTool('Bash')).toBe('komut çalıştırma (Bash)')
+  expect(plainTool('mcp__github__create_issue')).toBe('bağlı servis (github)')
+  expect(plainTool('SomethingNew')).toBe('SomethingNew')
+  setLang('en')
+  expect(plainTool('Edit')).toBe('changing a file (Edit)')
+  expect(SYSTEM).toContain('No tool names')
+  expect(SYSTEM).toContain('PreToolUse')
+})
+
+test('the empty Ideas pane reads "your last chat" for one chat, never "the last 1 chat"', () => {
+  setLang('en')
+  expect(mineWords().empty(1)).toBe('Nothing that keeps going wrong in your last chat')
+  expect(mineWords().empty(3)).toBe('Nothing that keeps going wrong in your last 3 chats')
+  setLang('tr')
+  expect(mineWords().empty(1)).toBe('Son sohbetinde tekrar eden bir takılma bulunmadı')
 })

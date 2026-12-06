@@ -2,7 +2,9 @@ import { expect } from 'claude-code/testing'
 import type { CommandRunInput } from 'claude-code'
 
 import { HEARTBEAT_MS, SCAN_MS } from '../hooks/chats'
-import { isOwnOpen } from '../hooks/hub'
+import { hubDetailOf, isOwnOpen } from '../hooks/hub'
+import type { JobView } from '../hooks/job'
+import { setLang } from '../hooks/i18n'
 import { test, SECOND, finish, setup, spawn, tool } from './fixtures'
 
 // The MODZ data path (DESIGN.md §9): the hub card this mod keeps, and the hub's open request.
@@ -61,12 +63,12 @@ test('the card lists the running agents for the hub: each one\'s task and start,
   expect((await card($)).live).toBeUndefined()
 })
 
-test('an agent the engine\'s own list says is done leaves the card on the next beat', WITH_HUB, async ($, on) => {
+test('an agent the engine\'s own list says is done leaves the card on the first beat past its own latest event', WITH_HUB, async ($, on) => {
   const { world, clock } = await setup($, on)
   await spawn($, 'Task 1')
   expect((await card($)).live.lines).toHaveLength(1)
   world.roster.push({ id: 'a1', type: 'general-purpose', description: 'Task 1', status: 'completed' })
-  await clock.advance(SECOND)
+  await clock.advance(3 * SECOND)
 
   expect((await card($)).live).toBeUndefined()
 })
@@ -86,10 +88,10 @@ test('a reported flow reads "Görevler 3/4 · 2 ajan" while two agents run, then
   await spawn($, 'Task 3')
   await spawn($, 'Task 4')
   await tool($, { tool: 'mcp__savvy-progress__progress', done: 2 })
-  expect(await card($)).toMatchObject({ detail: 'Görevler 2/4 · 2 ajan', tone: 'live' })
+  expect(await card($)).toMatchObject({ detail: 'Görevler 2/4 · 2 yardımcı ajan çalışıyor', tone: 'live' })
   await finish($, 'a1')
   await tool($, { tool: 'mcp__savvy-progress__progress', done: 3 })
-  expect(await card($)).toMatchObject({ detail: 'Görevler 3/4 · 1 ajan', tone: 'live' })
+  expect(await card($)).toMatchObject({ detail: 'Görevler 3/4 · 1 yardımcı ajan çalışıyor', tone: 'live' })
   await finish($, 'a2')
   await tool($, { tool: 'mcp__savvy-progress__progress', done: 4, finished: true })
   expect(await card($)).toMatchObject({ detail: 'Bitti', tone: 'ok' })
@@ -99,7 +101,7 @@ test('a job that ended with a failure turns the card amber', WITH_HUB, async ($,
   await setup($, on)
   await spawn($, 'One')
   await finish($, 'a1', 'error')
-  expect(await card($)).toMatchObject({ detail: 'Bitti · 1 hata', tone: 'warn' })
+  expect(await card($)).toMatchObject({ detail: 'Bitti · 1 başarısız', tone: 'warn' })
 })
 
 test('the card is not written again while what it says holds', WITH_HUB, async ($, on) => {
@@ -179,15 +181,14 @@ test('a chat elsewhere adds itself to the card while it waits or works, and leav
   expect(await card($)).toMatchObject({ detail: '', tone: 'idle' })
 })
 
-test('beside a job the waiting chats keep their words and the card stays within 40 characters', WITH_HUB, async ($, on) => {
+test('beside a job the waiting chats keep their words, every part said once and whole (the hub wraps it)', WITH_HUB, async ($, on) => {
   await setup($, on, { store: { 'sessions/S2': waitingElsewhere(0), 'sessions/S3': waitingElsewhere(0) } })
   await tool($, { tool: 'mcp__savvy-progress__progress', title: 'Launch kit', tasks: TASKS, phase: 'delegate' })
   await spawn($, 'Task 3')
   await spawn($, 'Task 4')
   await tool($, { tool: 'mcp__savvy-progress__progress', done: 2 })
   const { detail } = await card($)
-  expect(detail).toBe('Görevler 2/4 · 2 sohbet bekliyor')
-  expect(detail.length).toBeLessThanOrEqual(40)
+  expect(detail).toBe('Görevler 2/4 · 2 yardımcı ajan çalışıyor · 2 sohbet bekliyor')
 })
 
 test('only a request naming "agents" is ours', () => {
@@ -195,4 +196,12 @@ test('only a request naming "agents" is ours', () => {
   expect(isOwnOpen({ pane: 'progress', at: 1 })).toBe(false)
   expect(isOwnOpen(undefined)).toBe(false)
   expect(isOwnOpen('agents')).toBe(false)
+})
+
+test('agents on their own say each number once, with its verb: running, done, failed', () => {
+  setLang('tr')
+  const view = { source: 'agents', isFinished: false, label: "3 yardımcı ajandan 1'i çalışıyor, 1'i bitti, 1'i başarısız", done: 2, failed: 1, active: 1 } as unknown as JobView
+  expect(hubDetailOf(view, 1)).toBe('1 yardımcı ajan çalışıyor · 1 bitti · 1 başarısız')
+  expect(hubDetailOf({ ...view, failed: 0 }, 1)).toBe('1 yardımcı ajan çalışıyor · 2 bitti')
+  expect(hubDetailOf({ ...view, done: 0, failed: 0, active: 3 }, 3)).toBe('3 yardımcı ajan çalışıyor')
 })

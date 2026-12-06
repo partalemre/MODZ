@@ -3,46 +3,55 @@
 import { pick } from './kit/lang'
 import type { Group, Surface } from './meta'
 
-export type Section = 'work' | 'safety' | 'meter'
+export type Section = 'work' | 'safety' | 'meter' | 'upkeep'
 
 export type PaneWords = { title: string; hint: string }
 
 // "1 mod" / "3 mods": English counts take an s, Turkish ones never do.
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
+// Beside the shut upkeep fold: what it holds, by name, so the label says more than a count. Two names, then how many
+// more, fit beside the label in a narrow pane.
+const FOLDED_NAMES = 2
+const foldedLine = (titles: string[]): string => {
+  const rest = titles.length - FOLDED_NAMES
+
+  return `▸ ${titles.slice(0, FOLDED_NAMES).join(' · ')}${rest > 0 ? ` +${rest}` : ''}`
+}
+
 const PANES = {
   en: {
-    agents: { title: 'Agents', hint: 'Agent status, progress and cost' },
-    files: { title: 'Files', hint: 'Files Claude touched' },
-    plan: { title: 'Plan', hint: "The plan's steps" },
-    transceiver: { title: 'Transceiver', hint: 'Chat rooms with your team' },
+    agents: { title: 'Agents', hint: 'Helper agents: who does what, and what they found' },
+    files: { title: 'Files', hint: 'Files Claude read and changed' },
+    plan: { title: 'Plan', hint: 'The plan: where we are, what comes next' },
+    transceiver: { title: 'Team messages', hint: 'Chat rooms with your team (Transceiver)' },
     tests: { title: 'Tests', hint: 'How the last test run went' },
     checkpoints: { title: 'Restore points', hint: 'Take back what a turn changed' },
-    replay: { title: 'Replay', hint: 'Watch what the last turn changed' },
-    usage: { title: 'Usage', hint: 'Allowance used and what it cost' },
+    replay: { title: 'Watch last turn', hint: 'Step through what the last turn changed in your files' },
+    usage: { title: 'Usage', hint: 'How much of your allowance is used, and the cost' },
     effort: { title: 'Thinking level', hint: 'How hard Claude thinks each turn' },
-    handoff: { title: 'Handoff', hint: 'A note for your next fresh chat' },
-    skins: { title: 'Look', hint: 'Looks and colors' },
-    'modz-mods': { title: 'Mods', hint: 'Every mod and whether it works' },
-    'modz-links': { title: 'Connections', hint: 'Outside tools: working, waiting or broken' },
-    'modz-weight': { title: 'Dead weight', hint: 'Installed, but you never use it' },
+    handoff: { title: 'Note for the next chat', hint: 'A summary carried into a fresh chat when this one fills up' },
+    skins: { title: 'Look', hint: 'Theme and colors' },
+    'modz-mods': { title: 'Mods', hint: 'Installed mods and whether they work' },
+    'modz-links': { title: 'Tool connections', hint: 'Outside tools (MCP): working, waiting or broken' },
+    'modz-weight': { title: 'Unused add-ons', hint: 'Installed plugins and skills you never use' },
     'modz-updates': { title: 'Updates', hint: 'New MODZ versions, by hand or automatic' },
   },
   tr: {
-    agents: { title: 'Ajanlar', hint: 'Ajanlar: durum, ilerleme, maliyet' },
-    files: { title: 'Dosyalar', hint: "Claude'un dokunduğu dosyalar" },
-    plan: { title: 'Plan', hint: 'Planın adımları' },
-    transceiver: { title: 'Transceiver', hint: 'Arkadaşlarla sohbet odaları' },
+    agents: { title: 'Ajanlar', hint: 'Yardımcı ajanlar: kim ne yapıyor, ne buldu' },
+    files: { title: 'Dosyalar', hint: "Claude'un okuduğu ve değiştirdiği dosyalar" },
+    plan: { title: 'Plan', hint: 'Plan: nerede kaldık, sırada ne var' },
+    transceiver: { title: 'Ekip mesajları', hint: 'Ekibinle sohbet odaları (Transceiver)' },
     tests: { title: 'Testler', hint: 'Testlerin son sonucu' },
     checkpoints: { title: 'Geri dönüş noktaları', hint: 'Bir turun yaptıklarını geri al' },
-    replay: { title: 'Tekrar', hint: 'Son turun değiştirdiklerini izle' },
-    usage: { title: 'Kullanım', hint: 'Harcanan kullanım hakkı ve maliyet' },
+    replay: { title: 'Son turu izle', hint: 'Son turun dosyalarda değiştirdiklerini adım adım göster' },
+    usage: { title: 'Kullanım', hint: 'Kullanım hakkının ne kadarı gitti, maliyet' },
     effort: { title: 'Düşünme düzeyi', hint: 'Claude her turda ne kadar derin düşünüyor' },
-    handoff: { title: 'Devir', hint: 'Bir sonraki temiz sohbet için not' },
-    skins: { title: 'Görünüm', hint: 'Görünüm ve renkler' },
-    'modz-mods': { title: 'Modlar', hint: 'Tüm modlar ve çalışıp çalışmadıkları' },
-    'modz-links': { title: 'Bağlantılar', hint: 'Dış araçlar: çalışan, bekleyen, bozuk' },
-    'modz-weight': { title: 'Ölü ağırlık', hint: 'Kurulu ama hiç kullanmadıkların' },
+    handoff: { title: 'Sonraki sohbete not', hint: 'Sohbet dolunca yeni sohbete taşınan özet' },
+    skins: { title: 'Görünüm', hint: 'Tema ve renkler' },
+    'modz-mods': { title: 'Modlar', hint: 'Kurulu modlar ve çalışıp çalışmadıkları' },
+    'modz-links': { title: 'Araç bağlantıları', hint: 'Dış araçlar (MCP): çalışan, bekleyen, bozuk' },
+    'modz-weight': { title: 'Kullanılmayan eklentiler', hint: 'Kurulu ama hiç kullanmadığın eklenti ve beceriler' },
     'modz-updates': { title: 'Güncellemeler', hint: 'Yeni MODZ sürümleri: elle ya da otomatik' },
   },
 } as const
@@ -56,13 +65,14 @@ export function paneWords(pane: string): PaneWords {
 
 const HUB = {
   en: {
-    sections: { work: 'Work', safety: 'Safety', meter: 'Meters & settings' } as Record<Section, string>,
+    sections: { work: 'Work', safety: 'Safety', meter: 'Meters & settings', upkeep: 'Upkeep' } as Record<Section, string>,
     idleTitle: 'All quiet',
     idleLine: 'Agents, tests and plans show here when they move.',
     now: 'Now',
+    attention: 'Needs you',
+    folded: (titles: string[]) => foldedLine(titles),
     open: 'Open',
     openPane: (title: string) => `Open ${title}`,
-    modsOn: (n: number) => `${count(n, 'mod', 'mods')} on`,
     unreadable: 'the mod list could not be read',
     updateReady: 'update ready',
     updateToast: 'A new MODZ is out. Open Updates in the modz panel to get it.',
@@ -86,21 +96,23 @@ const HUB = {
       minutes: (n: number) => `${n}m`,
       hours: (h: number, m: number) => `${h}h ${String(m).padStart(2, '0')}m`,
     },
-    firstRun: 'Only the hub is installed. Each mod adds a row here.',
-    addMods: 'Add mods',
+    firstRun: 'Only this panel is installed so far. Every mod you install adds a row here.',
+    addMods: 'See the mods to install',
+    panel: 'modz panel',
     helpTitle: 'modz: commands and settings',
     helpHub: '/modz opens the hub · /modz help prints this list',
     helpNone: 'No installed mod has a command or an option.',
     helpInstall: 'Not installed:',
   },
   tr: {
-    sections: { work: 'Çalışma', safety: 'Güvence', meter: 'Ölçüm ve ayarlar' } as Record<Section, string>,
+    sections: { work: 'Çalışma', safety: 'Güvence', meter: 'Ölçüm ve ayarlar', upkeep: 'Bakım' } as Record<Section, string>,
     idleTitle: 'Sakin',
     idleLine: 'Ajan, test ya da plan hareketlenince burada görünür.',
     now: 'Şu an',
+    attention: 'Seni bekleyenler',
+    folded: (titles: string[]) => foldedLine(titles),
     open: 'Aç',
     openPane: (title: string) => `${title} panelini aç`,
-    modsOn: (n: number) => `${n} mod açık`,
     unreadable: 'mod listesi okunamadı',
     updateReady: 'güncelleme var',
     updateToast: "MODZ'un yeni sürümü çıktı. Almak için modz panelinde Güncellemeler'i aç.",
@@ -124,8 +136,9 @@ const HUB = {
       minutes: (n: number) => `${n} dk`,
       hours: (h: number, m: number) => `${h} sa ${String(m).padStart(2, '0')} dk`,
     },
-    firstRun: 'Yalnızca ana panel kurulu. Her mod buraya bir satır ekler.',
-    addMods: 'Mod ekle',
+    firstRun: 'Şimdilik yalnız bu panel kurulu. Kurduğun her mod buraya bir satır ekler.',
+    addMods: 'Kurulacak modları gör',
+    panel: 'modz paneli',
     helpTitle: 'modz: komutlar ve ayarlar',
     helpHub: '/modz ana paneli açar · /modz help bu listeyi yazar',
     helpNone: 'Kurulu hiçbir modun komutu ya da seçeneği yok.',
@@ -136,7 +149,7 @@ const HUB = {
 export const hubWords = () => pick(HUB)
 
 // The word beside a row that is still being tried out.
-export const badgeWord = (): string => pick({ en: 'Beta', tr: 'Beta' })
+export const badgeWord = (): string => pick({ en: 'Beta', tr: 'Deneme' })
 
 const CATALOG = {
   en: {
@@ -165,9 +178,7 @@ const CATALOG = {
     copy: 'Copy',
     copied: 'Copied. Paste it into the message box.',
     notCopied: 'Could not copy; select the line instead.',
-    guide: 'Commands and settings',
     options: (keys: string) => `Options under /plugin: ${keys}`,
-    noCommand: 'no command',
   },
   tr: {
     groups: { look: 'Görünüm', safety: 'Koruma', meter: 'Ölçüm', flow: 'Akış', other: 'Diğer' } as Record<Group, string>,
@@ -187,7 +198,7 @@ const CATALOG = {
     unreadable: 'ayar dosyası (plugin.json) okunamadı',
     invalid: 'mod listesindeki satırı bozuk',
     remote: 'kendi projesinde tutuluyor',
-    entry: (n: number) => `kayıt ${n}`,
+    entry: (n: number) => `satır ${n}`,
     emptyTitle: 'Mod listesi okunamadı',
     emptyLine: 'Liste dosyası (marketplace.json) bulunamadı ya da içinde mod yok.',
     install: 'Kurulu değil',
@@ -195,9 +206,7 @@ const CATALOG = {
     copy: 'Kopyala',
     copied: 'Kopyalandı. Mesaj kutusuna yapıştır.',
     notCopied: 'Kopyalanamadı; satırı seçip kopyala.',
-    guide: 'Komutlar ve ayarlar',
     options: (keys: string) => `/plugin altındaki seçenekler: ${keys}`,
-    noCommand: 'komut yok',
   },
 }
 

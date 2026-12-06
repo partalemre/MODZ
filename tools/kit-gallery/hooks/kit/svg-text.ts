@@ -75,10 +75,13 @@ function markSpans(lines: readonly string[], text: string, mark: string | undefi
   let offset = 0
 
   return lines.map(line => {
-    const visible = line.endsWith('…') ? line.length - 1 : line.length
-    const from = Math.max(start, offset) - offset
-    const to = Math.min(end, offset + visible) - offset
-    offset += line.length + 1
+    // A line cut short ("Supercal…") is found by what it shows, so the lines after it keep their place.
+    const shown = line.endsWith('…') ? line.slice(0, -1) : line
+    const found = flat.indexOf(shown, offset)
+    const at = found < 0 ? offset : found
+    const from = Math.max(start, at) - at
+    const to = Math.min(end, at + shown.length) - at
+    offset = at + shown.length
 
     return start >= 0 && to > from ? { from, to } : null
   })

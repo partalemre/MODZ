@@ -164,7 +164,6 @@ const TR$1 = {
   askAlt: (rule) => `Kural olarak kaydedilsin mi? “${rule}”`,
   said: "Söylediğin: ",
   where: "Nereye",
-  saved: "Kural kaydedildi",
   addedTo: "Eklendiği yer",
   alreadyIn: "Zaten burada",
   followsNext: "Claude bir sonraki mesajından itibaren buna uyar.",
@@ -176,6 +175,7 @@ const TR$1 = {
   undoHelp: "reflect: son kaydedilen kuralı talimat dosyasından (CLAUDE.md) geri al",
   nothingToUndo: "reflect: geri alınacak bir kayıt yok",
   undone: (rule, path) => `reflect: geri alındı “${rule}” · ${path}`,
+  undoneGone: (rule, path) => `reflect: “${rule}” ${path} içinde zaten yoktu; dosyaya dokunulmadı`,
   writtenHead: "reflect’in yazdıkları:",
   nothingHere: "Burada henüz bir şey bulunmadı.",
   status: { pending: "bekliyor", saved: "kayıtlı", skipped: "atlandı" },
@@ -202,7 +202,6 @@ const EN$1 = {
   askAlt: (rule) => `Save as a rule? “${rule}”`,
   said: "You said: ",
   where: "Where",
-  saved: "Rule saved",
   addedTo: "Added to",
   alreadyIn: "Already in",
   followsNext: "Claude follows it from your next message.",
@@ -214,6 +213,7 @@ const EN$1 = {
   undoHelp: "reflect: take the last saved rule back out of its instructions file (CLAUDE.md)",
   nothingToUndo: "reflect: nothing to undo",
   undone: (rule, path) => `reflect: took back “${rule}” · ${path}`,
+  undoneGone: (rule, path) => `reflect: “${rule}” was no longer in ${path}; the file was left as it was`,
   writtenHead: "What reflect wrote:",
   nothingHere: "Nothing found here yet.",
   status: { pending: "waiting", saved: "saved", skipped: "skipped" },
@@ -286,26 +286,14 @@ function proposalSvg(width, c, p) {
   const height = whereY + BOTTOM$1;
   return { source: doc({ width, height }, parts.join("")), height };
 }
-const RULE_LINES = 4;
-function savedSvg(width, c, p) {
-  const room = width - TEXT_X$1;
-  const quote = wrap(`“${c.rule}”`, { width: room, font: BODY, maxLines: RULE_LINES });
-  const quoteTop = HEADLINE_TOP$1 + BODY_STEP + 4;
-  const whereY = quoteTop + quote.length * BODY_STEP;
-  const says = words();
-  const lead = `${c.isNew ? says.addedTo : says.alreadyIn}: `;
-  const leadW = measure(lead, BODY);
-  const note = wrap(says.followsNext, { width: room, font: BODY, maxLines: RULE_LINES });
+const SAVED_H = 30;
+const SAVED_BASELINE = 20;
+function savedSvg(width, title, p) {
   const parts = [
-    ...head$1({ width, glyph: ICONS.check, text: says.saved, meta: "", color: p.role.ok.fg }, p),
-    text({ ...HEADLINE$1, x: TEXT_X$1, y: HEADLINE_TOP$1, fill: p.hi, text: fit(c.title, room, HEADLINE$1) }),
-    ...lines(quote, { top: quoteTop, step: BODY_STEP, font: BODY, fill: p.mid }),
-    text({ ...BODY, x: TEXT_X$1, y: whereY, fill: p.lo, text: lead }),
-    text({ ...PATH, x: TEXT_X$1 + leadW, y: whereY, fill: p.hi, weight: 600, text: fit(c.path, room - leadW, PATH) }),
-    ...lines(note, { top: whereY + BODY_STEP, step: BODY_STEP, font: BODY, fill: p.lo })
+    icon(ICONS.check, { x: 0, y: (SAVED_H - GLYPH$1) / 2, size: GLYPH$1, color: p.role.ok.fg }),
+    text({ ...HEADLINE$1, x: TEXT_X$1, y: SAVED_BASELINE, fill: p.hi, text: fit(title, width - TEXT_X$1, HEADLINE$1) })
   ];
-  const height = whereY + note.length * BODY_STEP + BOTTOM$1;
-  return { source: doc({ width, height }, parts.join("")), height };
+  return { source: doc({ width, height: SAVED_H }, parts.join("")), height: SAVED_H };
 }
 const DEST_ICON = 16;
 const DEST_PAD = 10;
@@ -313,7 +301,6 @@ const DEST_GAP = 16;
 const DEST_H = 34;
 const DEST_STACK_H = 54;
 const DEST_BASELINE = 22;
-const DEST_WASH_OPACITY = 0.55;
 const DEST_LABEL_X = DEST_PAD + DEST_ICON + 8;
 const DEST_LABEL = { size: 13, weight: 560 };
 const isStackedAt = (rows, width) => rows.some((row) => DEST_LABEL_X + measure(row.label, DEST_LABEL) + DEST_GAP + measure(row.path, PATH) + DEST_PAD > width);
@@ -322,73 +309,12 @@ function destSvg(width, d, p) {
   const room = width - DEST_LABEL_X - DEST_PAD;
   const pathSpec = d.isStacked ? { x: DEST_LABEL_X, y: DEST_BASELINE + 20 } : { x: width - DEST_PAD, y: DEST_BASELINE, anchor: "end" };
   const parts = [
-    d.isPicked ? `<rect x="0" y="0" width="${width}" height="${height}" rx="8" fill="${p.track}" opacity="${DEST_WASH_OPACITY}"/>` : "",
-    icon(d.icon, { x: DEST_PAD, y: (DEST_H - DEST_ICON) / 2, size: DEST_ICON, color: d.isPicked ? p.hi : p.lo }),
-    text({ ...DEST_LABEL, x: DEST_LABEL_X, y: DEST_BASELINE, fill: d.isPicked ? p.hi : p.mid, text: d.label }),
-    text({ ...PATH, ...pathSpec, fill: d.isPicked ? p.mid : p.lo, text: fit(d.path, room, PATH) })
+    "",
+    icon(d.icon, { x: DEST_PAD, y: (DEST_H - DEST_ICON) / 2, size: DEST_ICON, color: p.lo }),
+    text({ ...DEST_LABEL, x: DEST_LABEL_X, y: DEST_BASELINE, fill: p.mid, text: d.label }),
+    text({ ...PATH, ...pathSpec, fill: p.lo, text: fit(d.path, room, PATH) })
   ];
   return { source: doc({ width, height }, parts.join("")), height };
-}
-
-const BLANK = "ㅤ";
-const CELL_PX = 11.9;
-const BUTTON_PX = 28;
-const RUN_SPAN = 2;
-const LINE_SPAN = "400%";
-function PressCover(ui, o) {
-  const { Box, Button } = ui;
-  const lines = Math.max(1, Math.floor(o.height / (BUTTON_PX * 2)));
-  const label = BLANK.repeat(Math.ceil(o.width * RUN_SPAN / CELL_PX));
-  const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
-  return h(Box, {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: "column",
-    justifyContent: "center",
-    overflow: "hidden"
-  }, Array.from({ length: lines }, (_, i) => h(Box, {
-    key: `${o.key}~line${i}`,
-    flexDirection: "row",
-    width: LINE_SPAN,
-    marginLeft: -1,
-    flexShrink: 0
-  }, h(Button, {
-    key: i === 0 ? o.key : `${o.key}~${i}`,
-    label,
-    plain: true,
-    ...i === 0 ? hotkey : {},
-    onPress: o.onPress
-  }))));
-}
-const STILL = "<style>*{animation:none!important;transition:none!important}</style>";
-const stillSource = (source) => source.replace(/<\/svg>\s*$/, `${STILL}</svg>`);
-function stillSvg(ui, drawing) {
-  if (drawing.type !== "Svg")
-    return drawing;
-  const { Svg } = ui;
-  const { key, source, alt, width, height } = drawing.props;
-  return h(Svg, {
-    key,
-    source: stillSource(source),
-    alt,
-    width,
-    height
-  });
-}
-const FALLBACK_PX = 52;
-const FALLBACK_WIDTH_PX = 360;
-function PressRow(ui, o) {
-  const { Box } = ui;
-  const props = o.drawing.type === "Svg" ? o.drawing.props : {};
-  const width = props.width ?? FALLBACK_WIDTH_PX;
-  const height = props.height ?? FALLBACK_PX;
-  return h(Box, {
-    key: o.box,
-    alignSelf: "flex-start"
-  }, stillSvg(ui, o.drawing), PressCover(ui, { key: o.key, width, height, hotkey: o.hotkey, onPress: o.onPress }));
 }
 
 const PX_PER_COLUMN$1 = 8;
@@ -416,9 +342,10 @@ function actionsRow(ui, c) {
       Button({ key: `cancel:${id}`, label: says.cancel, plain: true, onPress: c.on.cancelReword })
     ] });
   }
+  const save = (scope, isPicked) => Button({ key: `save-${scope}:${id}`, label: says.saveLabel[scope], variant: isPicked ? "primary" : "secondary", ...isPicked ? { hotkey: says.saveKey } : {}, onPress: () => c.on.save(scope) });
   return Box({ flexDirection: "row", gap: 1, flexWrap: "wrap", alignItems: "center", children: [
-    Button({ key: `save:${id}`, label: `${says.saveLabel[c.picked]} → ${c.paths[c.picked]}`, variant: "primary", hotkey: says.saveKey, onPress: () => c.on.save(c.picked) }),
-    Button({ key: `other:${id}`, label: `${says.saveLabel[other(c.picked)]} → ${c.paths[other(c.picked)]}`, variant: "secondary", onPress: () => c.on.save(other(c.picked)) }),
+    save(c.picked, true),
+    save(other(c.picked), false),
     Button({ key: `edit:${id}`, label: says.reword, plain: true, dimColor: true, hotkey: says.rewordKey, onPress: c.on.reword }),
     Button({ key: `skip:${id}`, label: says.skip, plain: true, dimColor: true, onPress: c.on.skip })
   ] });
@@ -427,9 +354,8 @@ const stacksAt = (c, width) => isStackedAt(["project", "global"].map((scope) => 
 function destDesktop(ui, c, d) {
   const { scope } = d;
   const label = words().rowLabel[scope];
-  const art = destSvg(d.width, { icon: ROW_ICONS[scope], label, path: c.paths[scope], isPicked: c.picked === scope, isStacked: d.isStacked }, d.p);
-  const drawing = ui.Svg({ source: art.source, alt: `${label}: ${c.paths[scope]}`, width: d.width, height: art.height });
-  return PressRow(ui, { box: `dest-${scope}:${c.l.id}`, key: `pick-${scope}:${c.l.id}`, drawing, onPress: () => c.on.pick(scope) });
+  const art = destSvg(d.width, { icon: ROW_ICONS[scope], label, path: c.paths[scope], isPicked: false, isStacked: d.isStacked }, d.p);
+  return ui.Box({ key: `dest-${scope}:${c.l.id}`, children: [ui.Svg({ source: art.source, alt: `${label}: ${c.paths[scope]}`, width: d.width, height: art.height })] });
 }
 const shell = (ui, p, children) => ui.Box({
   key: "reflect:card",
@@ -459,14 +385,22 @@ function cardDesktop(ui, c, look) {
 function savedDesktop(ui, s, look) {
   const p = palette(look.isLight);
   const width = contentWidth(look.columns);
-  const title = s.isNew ? words().savedTitle[s.scope] : words().alreadySaved;
-  const art = savedSvg(width, { title, rule: s.rule, path: s.path, isNew: s.isNew }, p);
-  return shell(ui, p, [ui.Svg({ source: art.source, alt: `${title}: “${s.rule}”, ${s.path}`, width, height: art.height })]);
+  const says = words();
+  const title = s.isNew ? says.savedTitle[s.scope] : says.alreadySaved;
+  const art = savedSvg(width, title, p);
+  return shell(ui, p, [
+    ui.Svg({ source: art.source, alt: title, width, height: art.height }),
+    ui.Box({ flexDirection: "column", minWidth: 0, children: [
+      ui.Text({ wrap: "wrap", color: p.mid, children: [`“${s.rule}”`] }),
+      ui.Text({ wrap: "wrap", color: p.lo, children: [`${s.isNew ? says.addedTo : says.alreadyIn}: `, ui.Text({ bold: true, color: p.hi, children: [s.path] })] }),
+      ui.Text({ wrap: "wrap", color: p.lo, children: [says.followsNext] })
+    ] })
+  ]);
 }
 function destText(ui, c, scope) {
   const isPicked = c.picked === scope;
   return ui.Box({ flexDirection: "row", gap: 1, children: [
-    ui.Text({ color: isPicked ? TERMINAL.ok : undefined, children: [isPicked ? "▸" : " "] }),
+    ui.Text({ children: [isPicked ? "✓" : " "] }),
     ui.Button({ key: `pick-${scope}:${c.l.id}`, label: words().rowLabel[scope], plain: true, hotkey: HOTKEY[scope], dimColor: !isPicked, onPress: () => c.on.pick(scope) }),
     ui.Text({ dimColor: !isPicked, children: [c.paths[scope]] })
   ] });
@@ -492,8 +426,7 @@ function savedText(ui, s) {
   const says = words();
   const title = s.isNew ? says.savedTitle[s.scope] : says.alreadySaved;
   return Box({ key: "reflect:card", flexDirection: "column", paddingX: 1, borderStyle: "round", borderDimColor: true, children: [
-    Text({ bold: true, color: TERMINAL.ok, children: [`✓ ${says.saved}`] }),
-    Text({ bold: true, children: [title] }),
+    Text({ bold: true, children: [Text({ color: TERMINAL.ok, children: ["✓"] }), ` ${title}`] }),
     Text({ wrap: "wrap", children: [`“${s.rule}”`] }),
     Text({ dimColor: true, children: [`${s.isNew ? says.addedTo : says.alreadyIn}: ${s.path}`] })
   ] });
@@ -769,7 +702,7 @@ async function undoLast($) {
   if (after !== before)
     await $.fs.write(last.path, after);
   await update($, savedThisSession$2, (rules) => rules.filter((saved) => saved.rule !== last.rule));
-  return words().undone(last.rule, last.path);
+  return after === before ? words().undoneGone(last.rule, last.path) : words().undone(last.rule, last.path);
 }
 function wireCommands(on, d) {
   on("command.run", { command: "reflect-queue" }, async ($) => ({ text: await queueText($) }));
@@ -783,19 +716,22 @@ function wireCommands(on, d) {
   });
 }
 
-const HOME_LABEL = "← modz";
-function HomeButton(ui, onPress) {
-  const { Box, Button } = ui;
+const HOME_LABEL = "‹ modz";
+function HomeButton(ui, onPress, title) {
+  const { Box, Button, Text } = ui;
   return h(Box, {
     key: "modz-home-row",
-    flexDirection: "row"
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1
   }, h(Button, {
     key: "modz-home",
     label: HOME_LABEL,
     plain: true,
     dimColor: true,
     onPress
-  }));
+  }), null );
 }
 function withHome(ui, tree, onHome) {
   if (onHome === null)
@@ -826,6 +762,9 @@ const SYSTEM = [
   '- "mod": a Claude Code mod (UI or behaviour plugin), as one sentence asking the assistant to make it.',
   "Prefer a rule when a sentence in CLAUDE.md would do. Skip candidates that are not worth fixing.",
   "why is one short line in the same language. from is the index of the candidate it stands on.",
+  "Write text and why for someone who has never written code: say what it does in plain words. No tool names",
+  '(Bash, Edit, Read), no event or file names (PreToolUse, PostToolUse, settings.json), no jargon such as "hook";',
+  'say "before Claude runs a command" or "a setting that ..." instead. A rule may still name a command the person uses.',
   "",
   'Answer ONLY with JSON: {"ideas": [{"type": "rule"|"hook"|"skill"|"mod", "text": "...", "why": "...", "from": 1}]}'
 ].join(`
@@ -881,7 +820,7 @@ function parseIdeas(text, sent) {
   const list = v?.ideas;
   if (!Array.isArray(list))
     return;
-  const ideas = list.map((raw) => ideaOf(raw, sent)).filter((i) => i !== undefined).slice(0, MAX_IDEAS);
+  const ideas = list.map((raw) => ideaOf(raw, sent)).filter((i) => i !== undefined).filter((idea, k, all) => all.findIndex((one) => one.text === idea.text) === k).slice(0, MAX_IDEAS);
   return ideas.length === 0 ? undefined : ideas;
 }
 
@@ -930,7 +869,6 @@ function headSvg(width, h, p) {
 
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
 const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
-const HAS_DONE = /\bdata-m-done\b/;
 const WIDTH = /\swidth="([\d.]+)"/;
 const CLASS = /\sclass="([^"]*)"/;
 const STYLE = /\sstyle="([^"]*)"/;
@@ -958,9 +896,9 @@ function slideFills(before, now) {
   });
 }
 function drawDone(before, now) {
-  if (HAS_DONE.test(before))
-    return now;
-  return now.replace(DONE, (tag) => withClass(tag, "m-draw", ' pathLength="1"'));
+  const had = (before.match(DONE) ?? []).length;
+  let index = 0;
+  return now.replace(DONE, (tag) => index++ < had ? tag : withClass(tag, "m-draw", ' pathLength="1"'));
 }
 function markChanges(before, now) {
   return drawDone(before, slideFills(before, now));
@@ -968,24 +906,34 @@ function markChanges(before, now) {
 
 const STAGGER_MS = 45;
 const EASE = "cubic-bezier(.2,.8,.2,1)";
-const SHEEN = "#A39E93";
+const INK = (cls) => `.${cls}{fill:#fff}@media (prefers-color-scheme: light){.${cls}{fill:#000}}`;
 const RULES = {
-  "m-in": `.m-in{animation:m-in .42s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(8px)}}`,
+  "m-in": `.m-in{animation:m-in .2s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(4px)}}`,
   "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
   "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
   "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
-  "m-flash": ".m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.9}to{opacity:0}}",
+  "m-pop": `.m-pop{transform-box:fill-box;transform-origin:center;animation:m-pop .32s ${EASE}}@keyframes m-pop{40%{transform:scale(1.14)}}`,
+  "m-flash": `${INK("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
   "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
   "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
   "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
   "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s ease-out infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
-  "m-wash": `.m-wash{fill:#8E8A80;opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.12}`,
-  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .2s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
+  "m-scan": `.m-scan{animation:m-scan 1.6s ${EASE} infinite}@keyframes m-scan{0%{opacity:0}20%,70%{opacity:1}to{opacity:0;transform:translateY(var(--m-scan,8px))}}`,
+  "m-write": `.m-write{stroke-dasharray:1;animation:m-write 1.4s ${EASE} infinite}@keyframes m-write{from{stroke-dashoffset:1}60%,to{stroke-dashoffset:0}}`,
+  "m-caret": ".m-caret{animation:m-caret 1s steps(1) infinite}@keyframes m-caret{50%{opacity:0}}",
+  "m-sweep": ".m-sweep{transform-box:fill-box;transform-origin:center;animation:m-sweep 1.6s ease-in-out infinite}@keyframes m-sweep{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}",
+  "m-ticks": `.m-ticks>*{animation:m-ticks 1.8s ${EASE} infinite}.m-ticks>:nth-child(2){animation-delay:.3s}.m-ticks>:nth-child(3){animation-delay:.6s}@keyframes m-ticks{0%,8%{opacity:0;transform:translateY(2px)}24%,84%{opacity:1;transform:none}to{opacity:0}}`,
+  "m-wash": `${INK("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
+  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .12s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
 };
 const REDUCED = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+function motionRules(body) {
+  const isNew = (name) => !body.includes(`@keyframes ${name}{`) && !body.includes(`.${name}{`);
+  return Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body) && isNew(name)).map((name) => RULES[name]).join("");
+}
 function motionCss(body) {
-  const used = Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body));
-  return used.length === 0 ? "" : `${used.map((name) => RULES[name]).join("")}${REDUCED}`;
+  const rules = motionRules(body);
+  return rules === "" ? "" : `${rules}${REDUCED}`;
 }
 Object.values(RULES).join("");
 const isEntering = (cue) => cue.phase === "enter";
@@ -994,7 +942,7 @@ function entering(body, cue, kind = "in") {
     return body;
   return `<g class="m-${kind}" style="animation-delay:${cue.order * STAGGER_MS}ms">${body}</g>`;
 }
-const FLASH = `<rect x="0" y="0" width="100%" height="100%" rx="10" fill="${SHEEN}" fill-opacity=".22" class="m-flash"/>`;
+const FLASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-flash"/>';
 const WASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-wash"/>';
 
 function stableDrawings() {
@@ -1071,26 +1019,26 @@ const TR = {
   title: "Fikirler",
   mineHelp: "reflect: son sohbetlerinde tekrar tekrar takıldığın yerleri bul",
   eyebrow: "Geçmiş sohbetlerinden",
-  reading: (n) => `Son ${n} sohbetin okunuyor`,
+  reading: (n) => n === 1 ? "Son sohbetin okunuyor" : `Son ${n} sohbetin okunuyor`,
   thinking: "Tekrar edenler fikre dönüşüyor",
   ideasHead: (n) => `${n} fikir`,
   read: (n) => `${n} sohbet okundu`,
   partial: (n) => `${n} sonundan`,
   unread: (n) => `${n} okunamadı`,
-  empty: (n) => `Son ${n} sohbette tekrar eden bir takılma bulunmadı`,
+  empty: (n) => `${n === 1 ? "Son sohbetinde" : `Son ${n} sohbetinde`} tekrar eden bir takılma bulunmadı`,
   noChats: "Bu proje için geçmiş sohbet bulunamadı",
   unreadable: "Geçmiş sohbetlerin okunamadı",
   failedHead: (n) => `${n} şey tekrar ediyor`,
   failed: "Bunlar fikre dönüştürülemedi; tekrar edenler şunlar.",
   again: "Yeniden çalıştır",
   tryAgain: "Tekrar dene",
-  save: "CLAUDE.md'ye kaydet",
+  save: "Talimat dosyasına kaydet",
   copy: "Kopyala",
   copied: "Kopyalandı",
   copyFailed: "reflect: burada kopyalanamadı",
   waiting: "Mesaj kutusunun üstündeki kartta",
-  known: "Zaten CLAUDE.md'de",
-  saved: "CLAUDE.md'ye kaydedildi",
+  known: "Zaten talimat dosyanda (CLAUDE.md)",
+  saved: "Talimat dosyasına (CLAUDE.md) kaydedildi",
   seen: (count, chats) => `${chats} sohbette ${count} kez`,
   type: { rule: "Kural", hook: "Otomasyon", skill: "Beceri", mod: "Mod" },
   kind: {
@@ -1105,31 +1053,48 @@ const EN = {
   title: "Ideas",
   mineHelp: "reflect: find what keeps repeating in your recent chats",
   eyebrow: "From your past chats",
-  reading: (n) => `Reading your last ${plural(n, "chat", "chats")}`,
+  reading: (n) => n === 1 ? "Reading your last chat" : `Reading your last ${n} chats`,
   thinking: "Turning what repeats into ideas",
   ideasHead: (n) => plural(n, "idea", "ideas"),
   read: (n) => `${plural(n, "chat", "chats")} read`,
   partial: (n) => `${n} from the end`,
   unread: (n) => `${n} unreadable`,
-  empty: (n) => `Nothing that keeps going wrong in the last ${plural(n, "chat", "chats")}`,
+  empty: (n) => `Nothing that keeps going wrong in ${n === 1 ? "your last chat" : `your last ${n} chats`}`,
   noChats: "No past chats found for this project",
   unreadable: "Could not read your past chats",
   failedHead: (n) => `${plural(n, "thing repeats", "things repeat")}`,
   failed: "Could not turn these into ideas; here is what repeats.",
   again: "Run again",
   tryAgain: "Try again",
-  save: "Save to CLAUDE.md",
+  save: "Save to your instructions file",
   copy: "Copy",
   copied: "Copied",
   copyFailed: "reflect: could not copy here",
   waiting: "In the card above your message box",
-  known: "Already in CLAUDE.md",
-  saved: "Saved to CLAUDE.md",
+  known: "Already in your instructions file (CLAUDE.md)",
+  saved: "Saved to your instructions file (CLAUDE.md)",
   seen: (count, chats) => `Seen ${plural(count, "time", "times")} in ${plural(chats, "chat", "chats")}`,
   type: { rule: "Rule", hook: "Automation", skill: "Skill", mod: "Mod" },
   kind: { correction: "Correction", ask: "Lasting request", held: "Stopped action", failing: "Failing command", repeat: "Repeated message" }
 };
 const mineWords = () => pick({ en: EN, tr: TR });
+const TOOL_DOING = {
+  Bash: { en: "running a command", tr: "komut çalıştırma" },
+  Edit: { en: "changing a file", tr: "dosya değiştirme" },
+  MultiEdit: { en: "changing a file", tr: "dosya değiştirme" },
+  Write: { en: "writing a file", tr: "dosya yazma" },
+  NotebookEdit: { en: "changing a notebook", tr: "not defteri değiştirme" },
+  Read: { en: "reading a file", tr: "dosya okuma" },
+  WebFetch: { en: "opening a web page", tr: "internet sayfası açma" },
+  WebSearch: { en: "searching the web", tr: "internette arama" }
+};
+function plainTool(tool) {
+  const service = /^mcp__(.+?)__/.exec(tool)?.[1];
+  const doing = service === undefined ? TOOL_DOING[tool] : { en: `a connected service (${service})`, tr: `bağlı servis (${service})` };
+  if (doing === undefined)
+    return tool;
+  return service === undefined ? `${pick(doing)} (${tool})` : pick(doing);
+}
 
 const MAX_CHATS = 20;
 const MAX_LOOKED = 60;
@@ -1244,11 +1209,13 @@ function action(ink, c, i) {
   const idea = c.view.ideas[i];
   const state = c.states[i];
   if (idea.type !== "rule") {
-    const label = c.copied === idea.text ? says.copied : says.copy;
-    return ink.ui.Button({ key: `idea-copy:${i}`, label, plain: true, dimColor: true, onPress: (press) => c.on.copy(i, press.surface) });
+    const copy = ink.ui.Button({ key: `idea-copy:${idea.text}`, label: says.copy, plain: true, dimColor: true, onPress: (press) => c.on.copy(i, press.surface) });
+    if (c.copied !== idea.text)
+      return copy;
+    return ink.ui.Box({ flexDirection: "row", gap: 1, alignItems: "center", children: [ink.ui.Text({ ...tone(ink, "lo"), children: [says.copied] }), copy] });
   }
   if (state === undefined)
-    return ink.ui.Button({ key: `idea-save:${i}`, label: says.save, plain: true, onPress: () => c.on.save(i) });
+    return ink.ui.Button({ key: `idea-save:${idea.text}`, label: says.save, plain: true, onPress: () => c.on.save(i) });
   const text = { waiting: says.waiting, known: says.known, saved: says.saved }[state];
   const check = ink.ui.Text({ color: ink.isDesktop ? ink.p.role.ok.fg : TERMINAL.ok, children: ["✓"] });
   return ink.ui.Text({ ...tone(ink, "mid"), children: [check, ` ${text}`] });
@@ -1262,7 +1229,7 @@ function ideaRow(ink, c, i) {
   const { Box, Text } = ink.ui;
   const idea = c.view.ideas[i];
   const says = mineWords();
-  return frame(ink, { key: `idea:${i}`, children: [
+  return frame(ink, { key: `idea:${idea.text}`, children: [
     Text({ wrap: "wrap", children: [tag(ink, says.type[idea.type]), Text({ bold: true, ...tone(ink, "hi"), children: [idea.text] })] }),
     Text({ wrap: "wrap", ...tone(ink, "mid"), children: [idea.why] }),
     Box({ flexDirection: "row", gap: 1, flexWrap: "wrap", alignItems: "center", children: [
@@ -1275,7 +1242,7 @@ function ideaRow(ink, c, i) {
 function candidateRow(ink, cand, i) {
   const says = mineWords();
   return frame(ink, { key: `cand:${i}`, children: [
-    ink.ui.Text({ wrap: "wrap", children: [tag(ink, says.kind[cand.kind]), ink.ui.Text({ ...tone(ink, "hi"), children: [cand.sample] })] }),
+    ink.ui.Text({ wrap: "wrap", children: [tag(ink, says.kind[cand.kind]), ink.ui.Text({ ...tone(ink, "hi"), children: [cand.kind === "held" ? plainTool(cand.sample) : cand.sample] })] }),
     ink.ui.Text({ ...tone(ink, "lo"), children: [says.seen(cand.count, cand.chats)] })
   ] });
 }
@@ -1455,10 +1422,10 @@ function noteErrors(row, uses, out) {
       continue;
     const use = typeof b.tool_use_id === "string" ? uses.get(b.tool_use_id) : undefined;
     const text = textOf(b.content);
-    if (HELD.test(text))
-      out.holds.push(use?.tool ?? "?");
-    else if (use?.command !== undefined && FAILED_EXIT.test(text))
+    if (use?.command !== undefined && FAILED_EXIT.test(text))
       out.failures.push(commandKey(use.command));
+    else if (HELD.test(text))
+      out.holds.push(use?.tool ?? "?");
   }
 }
 function signalsOf(jsonl) {

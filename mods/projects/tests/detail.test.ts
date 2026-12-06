@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { fitPath, foldText, shortPath } from '../hooks/format'
-import { headerPic, isPlanTitleCut, planPic } from '../hooks/svg-detail'
+import { headerPic, planMeterPic } from '../hooks/svg-detail'
 import type { PlanRow, Project } from '../types'
 
 const plan = (done: number, total: number): PlanRow => ({ path: 'p.md', mtimeMs: 0, title: 'p', done, total, steps: [] })
@@ -25,18 +25,10 @@ test('a long text folds at a word, and one barely over stays whole', () => {
   expect(foldText('one two', 7)).toEqual({ text: 'one two', isCut: false })
 })
 
-test('an unticked plan draws no meter and says so; a ticked one shows its count', () => {
-  const none = planPic({ ...plan(0, 37), title: 'Untouched' }, { width: 351, isOpen: false }).source
-  const some = planPic({ ...plan(1, 2), title: 'Halfway' }, { width: 351, isOpen: false }).source
-  expect(none).toContain('37 · not ticked')
-  expect(none).not.toContain('f-track')
-  expect(some).toContain('1/2')
-  expect(some).toContain('f-track')
-})
-
-test('a plan title too long for its row says so, for the open plan to show whole', () => {
-  expect(isPlanTitleCut({ ...plan(1, 2), title: 'x'.repeat(200) }, 351)).toBe(true)
-  expect(isPlanTitleCut({ ...plan(1, 2), title: 'short' }, 351)).toBe(false)
+test("a ticked plan's meter is a small drawing of its own; the title and count beside it are text", () => {
+  const some = planMeterPic({ ...plan(1, 2), title: 'Halfway' })
+  expect(some.source).toContain('f-track')
+  expect(some.source).not.toContain('Halfway')
 })
 
 test('the page head keeps percent and bar on one line and names what it draws', () => {

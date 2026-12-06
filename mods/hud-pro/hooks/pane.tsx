@@ -1,24 +1,24 @@
 import type { RenderElement } from 'claude-code'
 
-import { AHEAD_POINTS, cachePercent, compact, CONTEXT, costText, percentText, resetText, sparkText, valueText } from './format'
+import { AHEAD_POINTS, cachePercent, compact, CONTEXT, costText, percentText, resetText, sparkText } from './format'
 import { costSeries, seriesOf } from './history'
 import { contextCard } from './context-card'
 import type { CardView, PaneSvg } from './context-card'
 import { HomeButton } from './home'
 import { barTree, toneText } from './line'
 import type { Ui } from './line'
-import { gaugeViews } from './model'
+import { gaugeValue, gaugeViews } from './model'
 import type { Forecasts, GaugeView } from './model'
 import { motion } from './pane-motion'
 import { pastCard } from './past-card'
 import { ordered, sectionsTree, sectionTree } from './sections'
 import type { SectionsView } from './sections'
-import type { PastView } from './past-hook'
+import type { PastView } from './past'
 import { tilesSvg } from './svg-tiles'
 import type { Tile } from './svg-tiles'
 import { usageWords } from './usage-words'
 import { words } from './words'
-import type { HudContext, HudSample, HudTurn, HudUsage } from '../types'
+import type { HudSample, HudTurn, HudUsage } from '../types'
 
 // `/hud full`: figures with meters and sparklines on the desktop, rows with text sparklines
 // on the terminal; then the context card, the history card, and the turn's tokens under both.
@@ -58,13 +58,8 @@ function rangeText(series: readonly number[]): string {
   return words().range(percentText(Math.min(...series)), percentText(Math.max(...series)))
 }
 
-function freeText(context: HudContext): string {
-  const count = Math.max(0, context.window - context.tokens)
-
-  return words().free({ tokens: compact(count), count })
-}
-
-function noteOf(gauge: GaugeView, context: HudContext | null): { note: string; noteTone: Tile['noteTone'] } {
+// The context's free room is the card's to say (with the reserve set apart), so the tile does not say a second figure.
+function noteOf(gauge: GaugeView): { note: string; noteTone: Tile['noteTone'] } {
   if (gauge.id !== CONTEXT && gauge.forecast !== '') return { note: gauge.forecast, noteTone: gauge.tone }
   if (gauge.pace !== null) {
     const ahead = Math.round(gauge.percent - gauge.pace)
@@ -73,7 +68,6 @@ function noteOf(gauge: GaugeView, context: HudContext | null): { note: string; n
     return { note: words().pace(percentText(gauge.pace)), noteTone: 'neutral' }
   }
   if (gauge.id === CONTEXT && gauge.tone !== 'neutral') return { note: words().timeToCompact, noteTone: gauge.tone }
-  if (gauge.id === CONTEXT && context !== null) return { note: freeText(context), noteTone: 'neutral' }
 
   return { note: '', noteTone: 'neutral' }
 }
@@ -87,8 +81,8 @@ function gaugeTile(gauge: GaugeView, view: PaneView): Tile {
   return {
     label: gauge.long,
     meta,
-    value: valueText(gauge.percent),
-    ...noteOf(gauge, context),
+    value: gaugeValue(gauge),
+    ...noteOf(gauge),
     tone: gauge.tone,
     // The pace tick at whole points, as its note reads it: the clock moves it every few seconds otherwise.
     arc: { percent: gauge.percent, pace: gauge.pace === null ? null : Math.round(gauge.pace) },
@@ -129,8 +123,9 @@ function stillTile(tile: Tile, gauge: GaugeView | undefined) {
   return { ...tile, meta: isCountdown ? '' : tile.meta, note: isPaceNote ? '' : tile.note, arc: tile.arc?.percent ?? null }
 }
 
-function summaryText(view: PaneView): string {
-  const cost = view.usage?.costUsd ?? null
+// The session's cost here only where no cost tile says it.
+function summaryText(view: PaneView, hasCostTile: boolean): string {
+  const cost = hasCostTile ? null : (view.usage?.costUsd ?? null)
 
   return [words().readings(view.history.length), cost === null ? '' : words().sessionAt(costText(cost))].filter(part => part !== '').join(' · ')
 }
@@ -151,7 +146,7 @@ function terminalRow(ui: Ui, gauge: GaugeView, view: PaneView) {
     <Box key={`gauge-${gauge.id}`} flexDirection="row" columnGap={1}>
       <Text dimColor>{gauge.short.padEnd(LABEL_WIDTH)}</Text>
       {barTree(ui, { gauge, width })}
-      {toneText(ui, { text: valueText(gauge.percent), tone: gauge.tone })}
+      {toneText(ui, { text: gaugeValue(gauge), tone: gauge.tone })}
       {extras.length > 0 && <Text dimColor>{`· ${extras.join(' · ')}`}</Text>}
       {series.length > 1 && <Text dimColor>{sparkText(series, 100)}</Text>}
     </Box>
@@ -177,7 +172,7 @@ function terminalBody(ui: Ui, view: PaneView, gauges: readonly GaugeView[]) {
     <Box flexDirection="column">
       <Box flexDirection="row" justifyContent="space-between">
         <Text bold>{words().limits}</Text>
-        <Text dimColor>{summaryText(view)}</Text>
+        <Text dimColor>{summaryText(view, false)}</Text>
       </Box>
       <Box flexDirection="column" marginTop={1}>
         {gauges.map(gauge => terminalRow(ui, gauge, view))}
@@ -194,7 +189,7 @@ function body(ui: Ui, view: PaneView, usage: HudUsage) {
   const gauges = gaugeViews(usage, view.nowMs, view.forecasts)
   if (view.svg === undefined) return terminalBody(ui, view, gauges)
   const tiles = [...gauges.map(gauge => gaugeTile(gauge, view)), ...(usage.costUsd === null ? [] : [costTile(usage.costUsd, view)])]
-  const spec = { title: words().limits, meta: summaryText(view), tiles, maxWidth: view.columns * PX_PER_COLUMN }
+  const spec = { title: words().limits, meta: summaryText(view, usage.costUsd !== null), tiles, maxWidth: view.columns * PX_PER_COLUMN }
   const drawn = tilesSvg({ ...spec, isLive: view.isLive })
   const shows = { ...spec, tiles: tiles.map((tile, index) => stillTile(tile, gauges[index])) }
   const Svg = view.svg
@@ -214,11 +209,14 @@ const ledOf = (view: PaneView) => view.sections.sections.find(section => section
 // The sections under Limits, less the one the pane leads with.
 const restOf = (view: PaneView): SectionsView => ({ ...view.sections, sections: ordered(view.sections.sections).filter(section => section !== ledOf(view)) })
 
+/** Nothing measured yet: no window, no context, no cost. */
+export const isUnreadOf = (usage: HudUsage | null): boolean => usage === null || (usage.gauges.length === 0 && usage.costUsd === null)
+
 export function paneTree(ui: Ui, view: PaneView) {
   const { Box, Text } = ui
   const usage = view.usage
   const led = ledOf(view)
-  const isUnread = usage === null || (usage.gauges.length === 0 && usage.costUsd === null)
+  const isUnread = isUnreadOf(usage)
 
   return (
     <Box flexDirection="column">

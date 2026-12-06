@@ -31,21 +31,22 @@ for (const surface of SURFACES) {
     const w = world(on, { lang: null, verdicts: { [SAID]: PNPM }, files: { '/repo/CLAUDE.md': '# Repo\n' } })
     await start($)
     await say($, w, SAID)
-    // The desktop's destination rows are pressed whole: their buttons carry a blank label (Hangul fillers), the drawing's alt the words.
-    const blank = (label: string) => (/^\u3164+$/.test(label) ? '~' : label)
-    const picks = surface === 'desktop' ? ['~', '~'] : ['This project only', 'All your projects']
-    expect((await buttons($, surface)).map(blank)).toEqual([...picks, '[s]Save to this project → repo/CLAUDE.md', 'Save to all projects → ~/.claude/CLAUDE.md', 'Rewrite', "Don't save"])
+    // Each destination's button carries its name on both surfaces: a blank label is no press any more (kit/press.tsx).
+    const picks = surface === 'terminal' ? ['This project only', 'All your projects'] : []
+    expect(await buttons($, surface)).toEqual([...picks, '[s]Save to this project', 'Save to all projects', 'Rewrite', "Don't save"])
     const ui = await mountOn($, surface)
     const card = JSON.stringify(await ui.drawn())
     for (const part of ['Save as a rule?', '92% sure', 'You said: ', 'Where']) expect(card).toContain(part)
     expect(card).not.toMatch(TURKISH)
     await ui.unmount()
 
-    await pressOn($, surface, 'pick-global:')
-    expect((await buttons($, surface)).filter(label => label.startsWith('['))).toEqual(['[s]Save to all projects → ~/.claude/CLAUDE.md'])
-    await pressOn($, surface, 'other:')
+    await pressOn($, 'terminal', 'pick-global:')
+    expect((await buttons($, surface)).filter(label => label.startsWith('['))).toEqual(['[s]Save to all projects'])
+    await pressOn($, surface, 'save-project:')
     const saved = JSON.stringify(await (await mountOn($, surface)).drawn())
-    for (const part of ['Rule saved', 'Saved to this project', 'Added to: ']) expect(saved).toContain(part)
+    for (const part of ['Saved to this project', 'Added to: ']) expect(saved).toContain(part)
+    // One line says what happened: no "Rule saved" over "Saved to this project".
+    expect(saved).not.toContain('Rule saved')
     expect(saved).not.toMatch(TURKISH)
   })
 }

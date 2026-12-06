@@ -118,8 +118,12 @@ const filesOf = (turn: PastTurn): number => new Set(turn.edits.map(edit => strin
 export const editCount = (session: PastSession): number => session.turns.reduce((sum, turn) => sum + turn.edits.length, 0)
 
 // The list lines of a session's turns that edited files, newest first.
+/** What a turn is known by across reads: its first edit's call id. Its number is only its place in what was read,
+ * and a big transcript read from its end numbers its turns anew as it grows. */
+export const turnIdOf = (turn: PastTurn): string => turn.edits[0]?.id ?? ''
+
 export function turnRows(session: PastSession): ReplayTurnRow[] {
-  return session.turns.map(turn => ({ n: turn.n, ask: turn.ask, at: turn.at, edits: turn.edits.length, files: filesOf(turn) })).reverse()
+  return session.turns.map(turn => ({ n: turn.n, id: turnIdOf(turn), ask: turn.ask, at: turn.at, edits: turn.edits.length, files: filesOf(turn) })).reverse()
 }
 
 // An Edit whose transcript kept only the changed span, not the file: its note says so.

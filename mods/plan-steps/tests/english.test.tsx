@@ -1,4 +1,9 @@
-import { expect, mock, test } from 'claude-code/testing'
+import { expect, mock, test as baseTest } from 'claude-code/testing'
+
+// The footer line is off by default (the session strip shows the plan); these tests read it, so it is asked for.
+const ASKED = { statusLine: true }
+const test = (name: string, a: any, b?: any) =>
+  b === undefined ? baseTest(name, { options: ASKED }, a) : baseTest(name, { ...a, options: { ...a.options, ...ASKED } }, b)
 
 // The default interface: no MODZ_LANG, so every surface reads English.
 
@@ -78,9 +83,9 @@ for (const surface of SURFACES) {
     const pane = await $.ui.mount(paneOf(surface))
     expect(await drawnText(pane)).not.toMatch(TURKISH)
     if (surface === 'desktop') {
-      const svg = String((await pane.find({ type: 'Svg' }))?.props?.source ?? '')
-      for (const part of ['1 of 3 steps done', 'task list', '4m', 'Write tests · running', '>parse.ts<']) expect(svg).toContain(part)
-      expect(String((await pane.find({ type: 'Svg' }))?.props?.alt)).toBe('Plan · 1/3 steps · now: Parser')
+      expect(await rowText(pane, 'head')).toBe('Step 2 of 3 under waySource: task list · 1 of 3 steps done')
+      expect(await rowText(pane, 'step-write-types')).toBe('Write typesdone 3m ago')
+      expect(await rowText(pane, 'step-parser')).toBe('ParserA helper agent is on it: Write testsunder way for 3m1 file: parse.ts')
 
       return
     }
@@ -93,9 +98,9 @@ for (const surface of SURFACES) {
     await setup($, on)
     const pane = await $.ui.mount(paneOf(surface))
     expect(await drawnText(pane)).not.toMatch(TURKISH)
-    const sentence = 'No plan yet · steps show up here once a task list or an approved plan arrives'
+    const sentence = 'No plan yet · Steps show up here once a task list or an approved plan arrives.'
     if (surface === 'desktop') {
-      expect((await pane.find({ type: 'Svg' }))?.props?.alt).toBe(`Plan: ${sentence}`)
+      expect((await pane.findAll({ type: 'Text' })).map((text: any) => text.text).join(' · ')).toBe(sentence)
 
       return
     }
@@ -110,7 +115,8 @@ for (const surface of SURFACES) {
     const pane = await $.ui.mount(paneOf(surface, 12))
     const text = await drawnText(pane)
     expect(text).not.toMatch(TURKISH)
-    for (const part of ['more steps', 'waiting · 31m ago']) expect(text).toContain(part)
+    const said = surface === 'terminal' ? ['more steps', 'waiting · 31m ago'] : ['more steps', 'Waiting at step 21 of 30', 'last moved 31m ago']
+    for (const part of said) expect(text).toContain(part)
     if (surface === 'terminal') expect(await rowText(pane, 'more-below')).toBe('  +4 more steps')
   })
 }

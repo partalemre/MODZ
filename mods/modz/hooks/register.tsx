@@ -13,40 +13,43 @@ import { helpText } from './guide'
 import { HOLD_PANE, MODS_PANE, SIDE_PANES } from './hub'
 import { hubTree } from './hub-pane'
 import type { HubActions } from './hub-pane'
-import { keepMarket, keepUpdated, marketOf, marketSoon } from './market'
+import { keepMarket, marketOf, marketSoon } from './market'
 import { wireLanguageKeeper } from './language-keeper'
-import { EMPTY_LAYOUT, layoutOf, moveUp, setHidden } from './layout'
+import { OWN_PANES, wireLife } from './life'
+import { EMPTY_LAYOUT, moveUp, setHidden } from './layout'
 import type { HubLayout } from './layout'
-import { setLang } from './kit/lang'
 import { HUB_PANE, paneOf } from './kit/stage'
 import { pinned } from './kit/pin'
-import { catalogDrawings, closeQuietly, copy, hubDrawings, hubKept, openHub, show } from './own-panes'
+import { catalogDrawings, closeQuietly, copy, hubKept, openHub, show, titleOf } from './own-panes'
 import { modzTree } from './pane'
+import { wireFilesPage } from './pages/files'
+import { HUB_DRAWN, pageTree } from './pages/index'
 import { wirePlainRows } from './plain-rows'
-import { noteAnswer, openPane, stepAside, toggleHub } from './swap'
+import { wirePressLog } from './press-log'
+import { noteAnswer, openPane, showHub, stepAside } from './swap'
 import type { Swap } from './swap'
 import { themeOf } from './theme'
 import { diskOf } from './disk'
-import { fillSideRows, refreshSide, wireUpkeep } from './upkeep'
+import { refreshSide, sidePage, wireUpkeep } from './upkeep'
 import type { Theme } from './theme'
 import { plainViewOf, viewOf } from './view'
 import type { Frame, Parts } from './view'
-import { catalogWords, hubWords } from './words'
+import { hubWords } from './words'
 
 const PANE = HUB_PANE
 const TITLE = 'modz'
 
 const OPEN = { plugin: 'modz', key: 'open' } as const
 const STAGE = { plugin: 'modz', key: 'stage' } as const
-const OWN_PANES: readonly string[] = [PANE, MODS_PANE, ...SIDE_PANES]
 const cardsAtom = atom({ plugin: 'modz', key: 'cards' } as const, {} as Record<string, HubCard>)
 // The person's arrangement, mirrored from `$.store` (kept across sessions) so a change redraws the hub.
 const layoutAtom = atom({ plugin: 'modz', key: 'layout' } as const, EMPTY_LAYOUT)
 const editingAtom = atom({ plugin: 'modz', key: 'isEditing' } as const, false)
-// The pane of a row whose mod did not put it up when asked (openPane's watchdog); the row says so until pressed again.
+const upkeepAtom = atom({ plugin: 'modz', key: 'isUpkeepOpen' } as const, false)
+const beatAtom = atom({ plugin: 'modz', key: 'beat' } as const, 0)
 const updatesAtom = atom({ plugin: 'modz', key: 'updates' } as const, null as Updates | null)
+// The pane of a row whose mod did not put it up when asked (openPane's watchdog); the row says so until pressed again.
 const unansweredAtom = atom({ plugin: 'modz', key: 'unanswered' } as const, null as string | null)
-const ON = { plugin: 'modz', key: 'isOn' } as const
 const LAYOUT_KEY = 'layout'
 const DEFAULT_COLUMNS = 80
 
@@ -78,9 +81,20 @@ async function saveLayout($: EngineInterface, change: (layout: HubLayout) => Hub
   await $.store.set(LAYOUT_KEY, next)
 }
 
+// A page the hub draws itself (pages.tsx): the stage names it and the one pane comes up; the hub's other panes go,
+// and a mod pane still open closes on the stage write (kit/stage.ts), so the panel never holds two.
+async function showPage($: EngineInterface, page: string): Promise<void> {
+  hubKept.isHeld = true
+  await $.state.set(STAGE, { pane: page, at: Date.now() })
+  await $.ui.open({ id: PANE, title: titleOf(page), focus: true })
+  const up = new Set((await $.ui.panes().catch(() => [])).map(each => each.id))
+  for (const own of OWN_PANES) if (own !== PANE && up.has(own)) await closeQuietly($, own)
+}
+
 // A mod with no pane answers on its card above the prompt: the press says where, and nothing is asked to open.
 async function openOrPoint($: EngineInterface, pane: string): Promise<void> {
   const [mod, card] = Object.entries(await read($, cardsAtom)).find(([, each]) => each.pane === pane && each.isBandOnly === true) ?? []
+  if (HUB_DRAWN.includes(pane)) return showPage($, pane)
   if (card === undefined) return openPane(swapOf($), pane)
   $.ui.toast(hubWords().inBand(card.title ?? String(mod)))
 }
@@ -97,66 +111,28 @@ function actionsOf($: EngineInterface): HubActions {
     onMove: opts => run('moving a row', () => saveLayout($, layout => moveUp(layout, opts))),
     onHide: opts => run('hiding a row', () => saveLayout($, layout => setHidden(layout, opts))),
     onReset: () => run('resetting the hub', () => saveLayout($, () => EMPTY_LAYOUT)),
+    onFold: isOpen => run('folding upkeep', () => update($, upkeepAtom, () => isOpen)),
   }
 }
 
 type Site = { surface: string; columns: number }
 
-const frameOf = async ($: EngineInterface, site: Site): Promise<Frame> => ({ ...site, theme: await themeNow($), actions: actionsOf($), stable: hubDrawings })
+const frameOf = async ($: EngineInterface, site: Site): Promise<Frame> => ({ ...site, theme: await themeNow($), actions: actionsOf($) })
 
 // What the hub is drawn from (view.ts), read where `$` is. A clock that cannot be read costs the running times
 // their exactness, never the hub.
 async function partsOf($: EngineInterface): Promise<Parts> {
+  // Read so the cards' beat (cards.ts) redraws the hub alone.
+  await read($, beatAtom)
   const [cards, layout, isEditing] = [await read($, cardsAtom), await read($, layoutAtom), await read($, editingAtom)]
 
   // hud-pro says when its Usage pane hosts the other meter mods; nobody saying so means nobody hosts.
   const host = await $.state.get({ plugin: 'hud-pro', key: 'host' }).catch(() => ({ value: false }))
 
-  return { market: await marketSoon(diskOf($)), cards, layout, isEditing, unanswered: await read($, unansweredAtom), now: await $.clock.now().catch(() => Date.now()), isUsageHosting: host.value === true, hasUpdate: (await read($, updatesAtom))?.hasNew === true }
+  return { market: await marketSoon(diskOf($)), cards, layout, isEditing, unanswered: await read($, unansweredAtom), now: await $.clock.now().catch(() => Date.now()), isUsageHosting: host.value === true, hasUpdate: (await read($, updatesAtom))?.hasNew === true, isUpkeepOpen: await read($, upkeepAtom) }
 }
 
 type On = Parameters<Register>[0]
-type Options = Parameters<Register>[1]
-
-// The hub's life: closed until asked for (up at the start with `openOnStart`), and back when a desktop returns.
-function startHooks(on: On, options: Options): void {
-  on('session.start', async ($, e, next) => {
-    // The interface language (kit/lang.ts). Spelled out: the engine admits an env read by a literal name only.
-    setLang(await $.env.get('MODZ_LANG').catch(() => undefined))
-    const started = await next(e)
-    const saved = layoutOf(await $.store.get(LAYOUT_KEY).catch(() => undefined))
-    await update($, layoutAtom, () => saved)
-    await $.state.set(ON, true)
-    await $.command.register({ name: 'modz', description: hubWords().command })
-    fillSideRows($)
-    if (options.openOnStart === true) {
-      hubDrawings.reset()
-      hubKept.isHeld = true
-      await $.ui.open({ id: PANE, title: TITLE })
-    }
-    if (options.keepUpdated === true) {
-      void keepUpdated(diskOf($)).catch(cause => $.ui.log(`modz: auto-update could not be turned on: ${String(cause)}`, { to: 'debug' }))
-    }
-
-    return started
-  })
-
-  // A desktop that comes back (the app restarted, a session resumed) gets no session.start, and its panes are gone:
-  // with `openOnStart` the hub comes back too, without the keyboard, unless one of its own panes is already up (a hub
-  // the person opened comes back through its kept tab, paneHooks). A client that only left
-  // and came back (the same session, the panes kept) finds a mod's pane still holding the panel: that stays.
-  on('session.attach', async ($, e, next) => {
-    const done = await next(e)
-    const isDesktop = e.surface === 'desktop'
-    const staged = paneOf((await $.state.get(STAGE)).value)
-    const isModStaged = staged !== null && !OWN_PANES.includes(staged)
-    if (isDesktop && options.openOnStart === true && !isModStaged && (await $.ui.panes()).length === 0) await show($, PANE, false)
-    // A desktop that comes back may still show a tree from before: drawn again, its rows carry presses this engine holds.
-    if (isDesktop) $.ui.invalidate('ui.render')
-
-    return done
-  }).catch(($, e, next) => next(e))
-}
 
 // Who holds the one panel: a mod's way home, a mod's pane taking it, and /modz.
 function stageHooks(on: On): void {
@@ -169,7 +145,7 @@ function stageHooks(on: On): void {
     if (from !== 'modz') {
       // A value that names a pane asks for that mod's pane, as a press on its row here would.
       const pane = paneOf(e.value)
-      const go = () => (pane === null ? openHub($) : openPane(swapOf($), pane))
+      const go = () => (pane === null ? openHub($) : openOrPoint($, pane))
       $.clock.after(0, () => void go().catch(cause => $.ui.log(`modz: the hub could not come back: ${String(cause)}`, { to: 'debug' })))
     }
 
@@ -219,6 +195,15 @@ async function reopenKept($: EngineInterface): Promise<void> {
 
 function paneHooks(on: On): void {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    const staged = paneOf((await $.state.get(STAGE)).value)
+    if (staged === MODS_PANE) return catalogPage($, e)
+    const side = staged !== null && SIDE_PANES.includes(staged) ? await sidePage($, e, staged) : null
+    if (side !== null) return side
+    if (staged !== null && HUB_DRAWN.includes(staged)) {
+      const onHome = () => void openHub($).catch(cause => $.ui.log(`modz: the hub could not come back: ${String(cause)}`, { to: 'debug' }))
+
+      return pinned(e, await pageTree($, e, { page: staged, ui: $.ui.resolve(e), columns: e.props.bodyColumns || DEFAULT_COLUMNS, surface: e.surface, onHome }))
+    }
     if (!hubKept.isHeld) {
       hubKept.isHeld = true
       $.clock.after(0, () => void reopenKept($).catch(cause => $.ui.log(`modz: the kept hub tab could not be opened: ${String(cause)}`, { to: 'debug' })))
@@ -242,37 +227,42 @@ function paneHooks(on: On): void {
     return <Box />
   })
 
-  on('ui.render', { component: 'Pane', requestId: MODS_PANE }, async ($, e) => {
-    const ui = $.ui.resolve(e)
-    const columns = e.props.bodyColumns || e.viewport?.columns || DEFAULT_COLUMNS
+  // The catalog is drawn in the hub's pane now (show); a tab an older engine left still draws.
+  on('ui.render', { component: 'Pane', requestId: MODS_PANE }, ($, e) => catalogPage($, e))
+}
 
-    const onHome = () => void openHub($).catch(cause => $.ui.log(`modz: the hub could not be opened: ${String(cause)}`, { to: 'debug' }))
+async function catalogPage($: EngineInterface, e: any) {
+  const ui = $.ui.resolve(e)
+  const columns = e.props.bodyColumns || e.viewport?.columns || DEFAULT_COLUMNS
+  const onHome = () => void openHub($).catch(cause => $.ui.log(`modz: the hub could not be opened: ${String(cause)}`, { to: 'debug' }))
+  const market = await marketOf(diskOf($))
+  keepMarket(market)
+  const commands = await $.command.list().catch(() => [])
 
-    const market = await marketOf(diskOf($))
-    keepMarket(market)
-    const commands = await $.command.list().catch(() => [])
-
-    return pinned(e, modzTree(ui, { market, commands, surface: e.surface, columns, theme: await themeNow($), onHome, onCopy: (text, press) => copy($, text, press), stable: catalogDrawings }))
-  })
+  return pinned(e, modzTree(ui, { market, commands, surface: e.surface, columns, theme: await themeNow($), onHome, onCopy: (text, press) => copy($, text, press), stable: catalogDrawings }))
 }
 
 // The desktop only: the terminal keeps its footer as the engine draws it, and /modz.
 function footerHooks(on: On): void {
   on('ui.render', { component: 'SessionMode' }, async ($, e, next) => {
+    // Always drawn on the desktop: the one way to the panel that never depends on another mod, a strip or a survey.
     if (e.surface !== 'desktop') return next(e)
-    const onPress = () => void toggleHub(swapOf($)).catch(cause => $.ui.log(`modz: the footer toggle failed: ${String(cause)}`, { to: 'debug' }))
+    const onPress = () => showHub(swapOf($)).catch(cause => $.ui.log(`modz: the footer's panel button failed: ${String(cause)}`, { to: 'debug' }))
 
     return pinned(e, footerTree($.ui.resolve(e), { modes: e.props.modes, onPress }))
-  })
+    // A failed draw leaves the app's own mode labels, not an empty footer.
+  }).catch(($, e, next) => next(e))
 }
 
 export const register: Register = (on, options) => {
-  startHooks(on, options)
+  wireLife(on, options)
   stageHooks(on)
   wireCards(on)
   wireUpkeep(on)
   paneHooks(on)
+  wireFilesPage(on)
   footerHooks(on)
   wireLanguageKeeper(on, options)
   wirePlainRows(on, options)
+  wirePressLog(on)
 }

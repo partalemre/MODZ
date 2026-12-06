@@ -43,9 +43,11 @@ export function approvedDoc(result: unknown): PlanDoc | null {
   return { kind: 'approved', label: words().approvedLabel, path, strength: STRONG, steps: parsed.steps }
 }
 
-// The plan in view gives way to one as sure or surer, or to a new read of the same file.
-export function isReplacing(before: PlanDoc | null, doc: PlanDoc): boolean {
+// The plan in view gives way to one as sure or surer, or to a new read of the same file. An approved plan does not
+// give way to another file merely read (an old plan looked up for reference); one written replaces it.
+export function isReplacing(before: PlanDoc | null, doc: PlanDoc, isRead = false): boolean {
   const isSamePath = before !== null && before.path !== null && before.path === doc.path
+  if (before === null || isSamePath) return true
 
-  return before === null || isSamePath || doc.strength >= before.strength
+  return doc.strength >= before.strength && !(isRead && before.kind === 'approved')
 }

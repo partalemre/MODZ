@@ -7,11 +7,12 @@ import { findSecrets } from './detect'
 import { blockedDeny, failedDeny, isMovable, moveYourselfDeny, pendingOf, unattendedDeny } from './findings'
 import type { Found } from './findings'
 import { gitSteps, isEnvFile, scanStep } from './git'
-import type { GitHost } from './git'
+import { gitHost } from './git-host'
 import { maskTree } from './mask'
 import { appendText, envLines, envRootOf, hasEnvIgnore, parseEnv, planEntries, rewrite, withTokens } from './move'
 import { bashCommand, scrubbedContent, withNote, withTokenNote } from './placeholders'
 import { maskedProps } from './rec'
+import { hookSkillShell } from './skill-shell'
 import { isNewStatus, statusText } from './status'
 import { fileText, isFileTool, patchedFields, pathOf } from './tools'
 import { clearVault, hasTokens, hide, sessionVault, tokenHits } from './vault'
@@ -25,7 +26,6 @@ const COMMAND = 'secret-guard'
 const REC_COMMAND = 'rec'
 const STORE_KEY = 'secret-guard.enabled'
 const DEFAULT_COLUMNS = 100
-const FILE_MAX_BYTES = 1_000_000
 
 const pendingAtom = atom({ plugin: 'secret-guard', key: 'pending' } as const, null)
 const enabledAtom = atom({ plugin: 'secret-guard', key: 'isEnabled' } as const, true)
@@ -34,29 +34,9 @@ const recordingAtom = atom({ plugin: 'secret-guard', key: 'isRecording' } as con
 // `isEnabled` mirrors the atom for the fail-closed handler, which may run where `$` calls reject.
 const session = { cwd: '', isLight: false, isEnabled: true }
 
-async function scanFile($: EngineInterface, path: string): Promise<string> {
-  try {
-    const stat = await $.fs.stat(path)
-    if (stat.kind !== 'file' || stat.size > FILE_MAX_BYTES) return ''
-
-    return await $.fs.read(path)
-  } catch {
-    return ''
-  }
-}
-
-function gitHost($: EngineInterface): GitHost {
-  const git = async (argv: string[], cwd: string) => {
-    const ran = await $.process.run(['git', ...argv], { cwd })
-
-    return ran.exitCode === 0 ? ran.stdout : ''
-  }
-
-  return { cwd: session.cwd, git, read: path => scanFile($, path) }
-}
-
-async function inspect($: EngineInterface, input: Record<string, unknown>): Promise<Found | null> {
-  const found: Found = { secrets: [], envFiles: [], path: null, command: String(input.command ?? '') }
+// `notes`: what the scan left out, told to Claude when the call runs.
+async function inspect($: EngineInterface, input: Record<string, unknown>, notes: string[]): Promise<Found | null> {
+  const found: Found = { secrets: [], envFiles: [], path: null, command: String(input.command ?? ''), notes }
   // The desktop starts a session in a parked folder and moves it to its project later, with no session.start: the
   // folder is asked for now, or git is started in one that is gone and every commit is refused.
   session.cwd = (await $.session.cwd().catch(() => '')) || session.cwd
@@ -67,7 +47,8 @@ async function inspect($: EngineInterface, input: Record<string, unknown>): Prom
     const text = fileText(input)
     found.secrets = [...findSecrets(text, path), ...tokenHits(sessionVault, text)].map(secret => ({ ...secret, where: `${path}:${secret.line}` }))
   } else if (input.tool === 'Bash' && typeof input.command === 'string') {
-    for (const step of gitSteps(input.command)) await scanStep(gitHost($), step, found)
+    const home = (await $.env.get('HOME').catch(() => undefined)) ?? ''
+    for (const step of gitSteps(input.command)) await scanStep(gitHost($, { cwd: session.cwd, home }), step, found)
     found.secrets.push(...bashWriteHits(input.command, sessionVault))
   }
   found.envFiles = [...new Set(found.envFiles)]
@@ -192,12 +173,17 @@ function hookCommand(on: On): void {
   })
 }
 
+// What the scan left out, told to Claude with the call's result.
+const withNotes = <R extends { deny?: unknown; context?: readonly string[] }>(notes: string[], ran: R): R =>
+  ran.deny === undefined && notes.length > 0 ? { ...ran, context: [...(ran.context ?? []), ...notes] } : ran
+
 function hookCall(on: On): void {
   on('tool.call', async ($, e, next) => {
     if (!(await read($, enabledAtom))) return next(e)
     const input = e as unknown as Record<string, unknown>
-    const found = await inspect($, input)
-    if (found === null) return withTokenNote(input, await next(e))
+    const notes: string[] = []
+    const found = await inspect($, input, notes)
+    if (found === null) return withNotes(notes, withTokenNote(input, await next(e)))
     if (await isUnattended($, e)) {
       // A placeholder alone puts no secret in the file, and only the card could offer to move the value behind it.
       if (found.envFiles.length > 0 || found.secrets.some(secret => secret.token === undefined)) return { deny: unattendedDeny(found) }
@@ -292,6 +278,7 @@ export const register: Register = on => {
   hookSession(on)
   hookCommand(on)
   hookCall(on)
+  hookSkillShell(on)
   hookPlaceholders(on)
   hookRender(on)
 }

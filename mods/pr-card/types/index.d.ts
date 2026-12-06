@@ -8,6 +8,10 @@ export type Checks = { passed: number; failed: number; pending: number; skipped:
 
 export type PrView = {
   title: string
+  // The login only: a name is shown as GitHub shows it.
+  author: string
+  // When it was opened, merged and closed, in ms; null where it has not happened or gh did not say.
+  at: { opened: number | null; merged: number | null; closed: number | null }
   state: PrState
   isDraft: boolean
   additions: number

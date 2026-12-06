@@ -70,7 +70,10 @@ const fileName = (path: string): string => path.slice(path.lastIndexOf('/') + 1)
 function noteButtons(view: PaneView, note: HandoffNote): ButtonSpec[] {
   const says = words()
   const canToggle = note.consumedBy === null && !isTooOld(note, view.now)
-  const toggle: ButtonSpec[] = canToggle ? [{ key: 'handoff-toggle', label: note.isInjectOn ? says.turnOff : says.turnOn, onPress: view.actions.onToggle }] : []
+  // One key per label: a desktop replays a press after waking only onto a button whose label did not change (kit/press.tsx).
+  const toggle: ButtonSpec[] = !canToggle ? [] : note.isInjectOn
+    ? [{ key: 'handoff-turn-off', label: says.turnOff, onPress: view.actions.onToggle }]
+    : [{ key: 'handoff-turn-on', label: says.turnOn, onPress: view.actions.onToggle }]
 
   return [
     ...toggle,
@@ -127,14 +130,15 @@ function aboutCard(draw: DrawCtx, view: PaneView, width: number): RenderElement 
   })
 }
 
-function noteRow(draw: DrawCtx, view: PaneView, entry: NoteEntry, index: number): RenderElement {
+function noteRow(draw: DrawCtx, view: PaneView, entry: NoteEntry): RenderElement {
   const says = words()
   const { Box, Text } = draw.ui
   const kind = entry.kind === 'compact' ? says.kindCompact(howOf(entry.trigger ?? '')) : says.kindHandoff
-  const button: ButtonSpec = { key: `handoff-drop-${index}`, label: says.drop, variant: 'plain', isDestructive: true, onPress: () => view.actions.onDrop(entry.path) }
+  // Keyed by the note, not its place: a Delete played again after a wake must remove the note that was pressed.
+  const button: ButtonSpec = { key: `handoff-drop-${entry.path}`, label: says.drop, variant: 'plain', isDestructive: true, onPress: () => view.actions.onDrop(entry.path) }
 
   return (
-    <Box key={`handoff-row-${index}`} flexDirection="column">
+    <Box key={`handoff-row-${entry.path}`} flexDirection="column">
       <Text wrap="truncate-middle">{fileName(entry.path)}</Text>
       <Text dimColor wrap="wrap">{`${kind} · ${ageText(view.now - entry.at)}`}</Text>
       {ButtonRow(draw, { buttons: [button] })}
@@ -146,7 +150,7 @@ function noteRow(draw: DrawCtx, view: PaneView, entry: NoteEntry, index: number)
 function notesCard(draw: DrawCtx, view: PaneView, width: number): RenderElement {
   const { Text } = draw.ui
   const others = view.notes.filter(entry => entry.path !== view.note?.path)
-  const rows = others.length === 0 ? [<Text key="handoff-notes-empty" dimColor>{words().notesEmpty}</Text>] : others.map((entry, index) => noteRow(draw, view, entry, index))
+  const rows = others.length === 0 ? [<Text key="handoff-notes-empty" dimColor>{words().notesEmpty}</Text>] : others.map(entry => noteRow(draw, view, entry))
 
   return Card(draw, { header: { icon: 'flag', eyebrow: words().notesEyebrow, width }, children: rows })
 }

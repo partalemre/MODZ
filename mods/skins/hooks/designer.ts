@@ -14,7 +14,7 @@ export const DESIGN_TOOL = {
     'palette ({slot: "#rrggbb"}, only the slots to change), spinner (gerunds, like "Brewing"),',
     'done (past tense, like "Brewed"), apply (default true).',
     '"apply" switches to a skin by name, "delete" removes a made one,',
-    '"settings" switches rail, tables, shimmer, band, clip, app (booleans; app colours the whole desktop app from the skin) and icons ("unicode" or "ascii").',
+    '"settings" switches rail, tables, shimmer, band, clip, app, sky (booleans; app colours the whole desktop app from the skin, sky draws the moving sky behind the chat) and icons ("unicode" or "ascii").',
     'Good skins keep fg and muted readable on a dark background, and surface and zebra one small step off it.',
   ].join(' '),
   inputSchema: {
@@ -37,6 +37,7 @@ export const DESIGN_TOOL = {
           band: { type: 'boolean' },
           clip: { type: 'boolean' },
           app: { type: 'boolean' },
+          sky: { type: 'boolean' },
           icons: { type: 'string', enum: ['unicode', 'ascii'] },
         },
       },
@@ -102,6 +103,7 @@ function settings(input: Input, state: DesignState): DesignOutcome {
     band: flag(asked.band, state.prefs.band),
     clipOutput: flag(asked.clip, state.prefs.clipOutput),
     app: flag(asked.app, state.prefs.app),
+    sky: flag(asked.sky, state.prefs.sky),
     icons,
   }
 

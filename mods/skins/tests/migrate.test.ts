@@ -65,3 +65,11 @@ test('on load the band migration runs once, so a band turned back on stays on', 
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
   expect(store.prefs).toEqual({ skin: 'dracula', band: true, tables: true })
 })
+
+test('a store saved before the sky existed loads with the sky off', async () => {
+  const saved = { skin: 'nord', rail: false, app: true, scene: 'off' }
+
+  expect(parsePrefs(saved, NAMES).sky).toBe(false)
+  expect(parsePrefs({ ...saved, sky: 'yes' }, NAMES).sky).toBe(false)
+  expect(parsePrefs({ ...saved, sky: true }, NAMES).sky).toBe(true)
+})

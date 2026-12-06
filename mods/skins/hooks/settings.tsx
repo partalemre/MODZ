@@ -145,7 +145,7 @@ function skinButtons(parts: Parts) {
 
 // A toggle says on or off by its dot and its strength; the label is one string, as the desktop requires.
 function optionButtons({ look, ui, actions }: Parts) {
-  const { Box, Button } = ui
+  const { Box, Button, Text } = ui
   const { prefs } = look
   // What each toggle reads as in the pane; /skin keeps the English words.
   const labels: Readonly<Record<ToggleWord, string>> = say().toggles
@@ -161,6 +161,8 @@ function optionButtons({ look, ui, actions }: Parts) {
       {toggle('band', 'b', prefs.band)}
       {toggle('clip', 'c', prefs.clipOutput)}
       {toggle('app', 'a', prefs.app)}
+      {toggle('sky', 'k', prefs.sky)}
+      <Text key="sky-hint" dimColor>{say().skyHint}</Text>
       <Button key="icons" label={say().icons(prefs.icons)} hotkey="i" plain onPress={() => actions.icons()} />
       <Button key="scene" label={say().scene(sceneNamed(prefs.scene)?.label ?? say().off)} hotkey="w" plain dimColor={prefs.scene === 'off'} onPress={() => actions.scene()} />
       {/* Cycling to "off" walks every scene first: a scene on gets its own way out. */}

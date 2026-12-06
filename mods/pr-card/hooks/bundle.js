@@ -472,52 +472,78 @@ function fitText(text, max, measure) {
   return chars.length === 0 ? "" : `${chars.join("").trimEnd()}…`;
 }
 
-const ROLES = ["read", "edit", "run", "ok", "warn", "danger", "plan"];
-const role = (fg, tint, line) => ({ fg, tint, line });
-const DARK = {
-  sheet: "#191917",
-  card: "#1F1F1C",
-  inset: "#171715",
-  line: "#2E2E2A",
-  lineStrong: "#45443F",
-  track: "#34332F",
-  hi: "#F0EEE8",
-  mid: "#C2BEB4",
-  lo: "#8E8A80",
-  roles: {
-    read: role("#7FB6E8", "#1E2B37", "#2F4A63"),
-    edit: role("#E58A5F", "#38251D", "#6A3E2D"),
-    run: role("#B19CF3", "#29243D", "#4A3F75"),
-    ok: role("#6FC593", "#1B2F25", "#2F5A42"),
-    warn: role("#E9B949", "#332D19", "#66552A"),
-    danger: role("#F2727F", "#3B2023", "#74343C"),
-    plan: role("#E07BC0", "#351F2E", "#6B3A5C")
-  }
+const EASE = "cubic-bezier(.2,.8,.2,1)";
+const INK = (cls) => `.${cls}{fill:#fff}@media (prefers-color-scheme: light){.${cls}{fill:#000}}`;
+const RULES = {
+  "m-in": `.m-in{animation:m-in .2s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(4px)}}`,
+  "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
+  "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
+  "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
+  "m-pop": `.m-pop{transform-box:fill-box;transform-origin:center;animation:m-pop .32s ${EASE}}@keyframes m-pop{40%{transform:scale(1.14)}}`,
+  "m-flash": `${INK("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
+  "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
+  "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
+  "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
+  "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s ease-out infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
+  "m-scan": `.m-scan{animation:m-scan 1.6s ${EASE} infinite}@keyframes m-scan{0%{opacity:0}20%,70%{opacity:1}to{opacity:0;transform:translateY(var(--m-scan,8px))}}`,
+  "m-write": `.m-write{stroke-dasharray:1;animation:m-write 1.4s ${EASE} infinite}@keyframes m-write{from{stroke-dashoffset:1}60%,to{stroke-dashoffset:0}}`,
+  "m-caret": ".m-caret{animation:m-caret 1s steps(1) infinite}@keyframes m-caret{50%{opacity:0}}",
+  "m-sweep": ".m-sweep{transform-box:fill-box;transform-origin:center;animation:m-sweep 1.6s ease-in-out infinite}@keyframes m-sweep{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}",
+  "m-ticks": `.m-ticks>*{animation:m-ticks 1.8s ${EASE} infinite}.m-ticks>:nth-child(2){animation-delay:.3s}.m-ticks>:nth-child(3){animation-delay:.6s}@keyframes m-ticks{0%,8%{opacity:0;transform:translateY(2px)}24%,84%{opacity:1;transform:none}to{opacity:0}}`,
+  "m-wash": `${INK("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
+  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .12s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
 };
-const LIGHT = {
-  sheet: "#F4F2EC",
-  card: "#FFFFFF",
-  inset: "#F6F4EF",
-  line: "#E4E0D6",
-  lineStrong: "#CFC9BC",
-  track: "#ECE8DF",
-  hi: "#1C1B19",
-  mid: "#4F4B44",
-  lo: "#77726A",
-  roles: {
-    read: role("#2464A0", "#E7F0F9", "#B9D3EC"),
-    edit: role("#A94A26", "#FBEDE6", "#EFC6B4"),
-    run: role("#6243C4", "#F0ECFC", "#CFC3F3"),
-    ok: role("#1F6E43", "#E4F4EA", "#B5DEC4"),
-    warn: role("#8A6000", "#FBF2D9", "#EBD48F"),
-    danger: role("#C0263A", "#FCE8EA", "#F1B9C0"),
-    plan: role("#A8337F", "#FBE9F4", "#EDBFDC")
-  }
+function motionRules(body) {
+  const isNew = (name) => !body.includes(`@keyframes ${name}{`) && !body.includes(`.${name}{`);
+  return Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body) && isNew(name)).map((name) => RULES[name]).join("");
+}
+Object.values(RULES).join("");
+
+const ROLES = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
+const DARK_ALPHA = { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, lineStrong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52, tint: 0.16, roleLine: 0.36 };
+const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52, tint: 0.1, roleLine: 0.32 };
+const HEX_RADIX = 16;
+function alphaOf(hex, alpha) {
+  const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX));
+  return `rgba(${channels.join(",")},${alpha})`;
+}
+const ROLE_FG = {
+  read: ["#7FB6E8", "#2464A0"],
+  edit: ["#E58A5F", "#A94A26"],
+  run: ["#B19CF3", "#6243C4"],
+  search: ["#5CC8C2", "#12757A"],
+  ok: ["#6FC593", "#1F6E43"],
+  warn: ["#E9B949", "#8A6000"],
+  danger: ["#F2727F", "#C0263A"],
+  plan: ["#E07BC0", "#A8337F"]
 };
+function paletteOf(isLight) {
+  const a = isLight ? LIGHT_ALPHA : DARK_ALPHA;
+  const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
+  const roles = Object.fromEntries(ROLES.map((name) => {
+    const fg = ROLE_FG[name][isLight ? 1 : 0];
+    return [name, { fg, tint: alphaOf(fg, a.tint), line: alphaOf(fg, a.roleLine) }];
+  }));
+  return {
+    sheet: ink(a.sheet),
+    card: ink(a.card),
+    inset: ink(a.inset),
+    line: ink(a.line),
+    lineStrong: ink(a.lineStrong),
+    track: ink(a.track),
+    hi: ink(a.hi),
+    mid: ink(a.mid),
+    lo: ink(a.lo),
+    onRole: isLight ? "#FFFFFF" : "rgba(0,0,0,.84)",
+    roles
+  };
+}
+const DARK = paletteOf(false);
+const LIGHT = paletteOf(true);
 const palette = (isLight) => isLight ? LIGHT : DARK;
 const OWN_BADGES = {
-  doc: { dark: { fg: "#B8AADA", tint: "#252230" }, light: { fg: "#5A4691", tint: "#F6F4FD" } },
-  misc: { dark: { fg: DARK.lo, tint: DARK.inset }, light: { fg: LIGHT.mid, tint: LIGHT.track } }
+  doc: { dark: { fg: "#B8AADA", tint: alphaOf("#B8AADA", DARK_ALPHA.tint) }, light: { fg: "#5A4691", tint: alphaOf("#5A4691", LIGHT_ALPHA.tint) } },
+  misc: { dark: { fg: DARK.mid, tint: DARK.track }, light: { fg: LIGHT.mid, tint: LIGHT.track } }
 };
 const EXT_KIND = {
   ts: "code",
@@ -607,6 +633,7 @@ function svgStyle(body) {
     `text{font-family:${FONT}}.mono{font-family:${MONO};font-variant-numeric:tabular-nums}`,
     rules,
     loops,
+    body === undefined ? "" : motionRules(body),
     REDUCED
   ].join("");
 }
@@ -1089,6 +1116,8 @@ function groupPick(calls) {
   return (entry) => entry.callId === null ? urls.has(entry.url) : ids.has(entry.callId);
 }
 const widthOf = (site) => Math.max(CARD_MIN_PX, Math.min(CARD_MAX_PX, (site.viewport?.columns ?? CARD_MAX_PX) * PX_PER_COLUMN));
+const STATE_KEY = { open: "success", merged: "merged", closed: "error" };
+const stateInk = (view) => view === null || view.state === "open" && view.isDraft ? { dimColor: true } : { color: STATE_KEY[view.state] };
 function terminalCard(Text, Box, entry, now) {
   const state = stateOf(entry.view);
   const view = entry.view;
@@ -1099,7 +1128,9 @@ function terminalCard(Text, Box, entry, now) {
     flexDirection: "column"
   }, h(Text, {
     bold: true
-  }, state.text, " ", entry.repo, " #", entry.number, view === null ? "" : ` · ${view.title}`), view === null || metaOf(view, now) === "" ? null : h(Text, {
+  }, h(Text, {
+    ...stateInk(view)
+  }, state.text), " ", entry.repo, " #", entry.number, view === null ? "" : ` · ${view.title}`), view === null || metaOf(view, now) === "" ? null : h(Text, {
     dimColor: true
   }, metaOf(view, now)), view === null || view.state !== "open" ? null : h(Text, {
     dimColor: true
@@ -1118,16 +1149,28 @@ async function entriesOf($, pick, isDesktop) {
   return isDesktop ? known.filter((entry) => entry.view !== null) : known;
 }
 function desktopCard(ui, $, card) {
-  const { Box, Button, Svg } = ui;
+  const { Box, Button, Svg, Text } = ui;
   const { entry } = card;
+  const failing = entry.view.checks.failing;
   return h(Box, {
     key: `c-${entry.url}`,
     flexDirection: "column",
     gap: 1
+  }, h(Box, {
+    key: `h-${entry.url}`,
+    flexDirection: "column"
   }, h(Svg, {
     key: `p-${entry.url}`,
     ...cardSvg(entry, { now: card.now, width: card.width })
-  }), h(Box, {
+  }), failing.length === 0 ? null : h(Box, {
+    display: "none",
+    hover: { display: "flex" },
+    paddingTop: 1
+  }, h(Text, {
+    wrap: "wrap"
+  }, h(Text, {
+    color: "error"
+  }, words().failingLabel, ":"), " ", failing.join(" · ")))), h(Box, {
     flexDirection: "row"
   }, h(Button, {
     key: `r-${entry.url}`,

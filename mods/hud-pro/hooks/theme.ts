@@ -9,32 +9,42 @@ export type Role = 'read' | 'edit' | 'run' | 'ok' | 'warn' | 'danger' | 'plan'
 // What a value's state asks of its color: `neutral` until it runs ahead or high.
 export type Tone = 'neutral' | Role
 
+// Rule B (v4 "Canlı"): neutrals are alpha inks (white on dark, black on light) and a role's tint and line are its fg
+// at a low alpha, so the Svgs take on the hue of whatever ground the app paints. The values kit/tokens.ts uses.
+const ink = (dark: number, light: number): Pair => ({ dark: `rgba(255,255,255,${dark})`, light: `rgba(0,0,0,${light})` })
+
 const NEUTRALS = {
-  sheet: { dark: '#191917', light: '#F4F2EC' },
-  card: { dark: '#1F1F1C', light: '#FFFFFF' },
-  inset: { dark: '#171715', light: '#F6F4EF' },
-  line: { dark: '#2E2E2A', light: '#E4E0D6' },
-  strong: { dark: '#45443F', light: '#CFC9BC' },
-  track: { dark: '#34332F', light: '#ECE8DF' },
-  hi: { dark: '#F0EEE8', light: '#1C1B19' },
-  mid: { dark: '#C2BEB4', light: '#4F4B44' },
-  lo: { dark: '#8E8A80', light: '#77726A' },
+  sheet: ink(0, 0),
+  card: ink(0.05, 0.04),
+  inset: ink(0.05, 0.04),
+  line: ink(0.14, 0.14),
+  strong: ink(0.24, 0.22),
+  track: ink(0.1, 0.08),
+  hi: ink(0.92, 0.9),
+  mid: ink(0.72, 0.68),
+  lo: ink(0.52, 0.52),
 } as const satisfies Record<string, Pair>
 
-const role = (fg: [string, string], tint: [string, string], line: [string, string]): RoleColors => ({
-  fg: { dark: fg[0], light: fg[1] },
-  tint: { dark: tint[0], light: tint[1] },
-  line: { dark: line[0], light: line[1] },
+const HEX_RADIX = 16
+const alphaOf = (hex: string, alpha: number): string =>
+  `rgba(${[1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), HEX_RADIX)).join(',')},${alpha})`
+const TINT = { dark: 0.16, light: 0.1 }
+const ROLE_LINE = { dark: 0.36, light: 0.32 }
+
+const role = ([dark, light]: [string, string]): RoleColors => ({
+  fg: { dark, light },
+  tint: { dark: alphaOf(dark, TINT.dark), light: alphaOf(light, TINT.light) },
+  line: { dark: alphaOf(dark, ROLE_LINE.dark), light: alphaOf(light, ROLE_LINE.light) },
 })
 
 const ROLES: Readonly<Record<Role, RoleColors>> = {
-  read: role(['#7FB6E8', '#2464A0'], ['#1E2B37', '#E7F0F9'], ['#2F4A63', '#B9D3EC']),
-  edit: role(['#E58A5F', '#A94A26'], ['#38251D', '#FBEDE6'], ['#6A3E2D', '#EFC6B4']),
-  run: role(['#B19CF3', '#6243C4'], ['#29243D', '#F0ECFC'], ['#4A3F75', '#CFC3F3']),
-  ok: role(['#6FC593', '#1F6E43'], ['#1B2F25', '#E4F4EA'], ['#2F5A42', '#B5DEC4']),
-  warn: role(['#E9B949', '#8A6000'], ['#332D19', '#FBF2D9'], ['#66552A', '#EBD48F']),
-  danger: role(['#F2727F', '#C0263A'], ['#3B2023', '#FCE8EA'], ['#74343C', '#F1B9C0']),
-  plan: role(['#E07BC0', '#A8337F'], ['#351F2E', '#FBE9F4'], ['#6B3A5C', '#EDBFDC']),
+  read: role(['#7FB6E8', '#2464A0']),
+  edit: role(['#E58A5F', '#A94A26']),
+  run: role(['#B19CF3', '#6243C4']),
+  ok: role(['#6FC593', '#1F6E43']),
+  warn: role(['#E9B949', '#8A6000']),
+  danger: role(['#F2727F', '#C0263A']),
+  plan: role(['#E07BC0', '#A8337F']),
 }
 
 // Terminal theme keys per role (DESIGN.md §2, terminal mapping).

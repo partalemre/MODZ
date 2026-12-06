@@ -77,7 +77,8 @@ export function warnRow(ui: Ui, spec: { budget: Budget; nowMs: number; surface: 
     <Box flexDirection="row" columnGap={1}>
       <Text color="warning">!</Text>
       {terminalMeter(ui, ratioOf(budget))}
-      <Text color="warning" wrap="truncate">{text}</Text>
+      {/* One accent a line (rule A): the mark and the meter say warning, the words stay in the default ink. */}
+      <Text wrap="truncate">{text}</Text>
     </Box>
   )
 }
@@ -89,7 +90,7 @@ export function stoppedRow(ui: Ui, spec: { text: string; spend: string; surface:
   return (
     <Box flexDirection="row" columnGap={1}>
       <Text color="error">■</Text>
-      <Text color="error" wrap="truncate">{spec.text}</Text>
+      <Text wrap="truncate">{spec.text}</Text>
     </Box>
   )
 }
@@ -103,7 +104,7 @@ export function fullCard(ui: Ui, spec: { budget: Budget; columns: number; surfac
     svgOf(ui, fullCardSvg({ spend: spendText(budget), percent: percentOf(budget), step: stepText(budget), width }))
   ) : (
     <Box flexDirection="column" borderStyle="round" borderColor="warning" paddingX={1}>
-      <Text bold dimColor>{words().eyebrow}</Text>
+      <Text dimColor>{words().eyebrow}</Text>
       <Text bold>{words().fullLine(spendText(budget), percentOf(budget))}</Text>
       <Text dimColor>{words().held(stepText(budget))}</Text>
     </Box>

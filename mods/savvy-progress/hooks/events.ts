@@ -24,6 +24,7 @@ import { onWakes, noticed } from './wakes'
 import { savvyTierOf } from './tiers'
 import { writeAgents } from './crew-view'
 import { trackCall } from './call-writes'
+import { settleOutside } from './outside-spec'
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
 // shortcut: kept in session state, so an engine restart starts tokens and time over; cost is the engine's own total.
@@ -182,6 +183,8 @@ function onActivity(on: On): void {
     const closeCall = isTracked ? trackCall($, who, { call, at, id }) : undefined
     const result = await next(e)
     await closeCall?.(result)
+    // A courier's command that left its worker's model out: read it from the worker's own files, once its call is stored.
+    if (isTracked && name === 'Bash') await settleOutside($, who)
     if (!TASK_TOOLS.includes(name) || result.deny !== undefined || result.isError) return result
     // A helper's own list went with its call's close; one not tracked here (none of its rows yet) is written alone.
     if (agentId && !isTracked) await writeAgents($, all => patchRun(all, agentId, a => ownTasks(a, call, result.result)))

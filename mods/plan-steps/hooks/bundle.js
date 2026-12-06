@@ -1123,57 +1123,84 @@ function wrapText(text, o) {
   return line ? [...lines, fitText(line, max, measure)] : lines;
 }
 
-const ROLES$1 = ["read", "edit", "run", "ok", "warn", "danger", "plan"];
-const role = (fg, tint, line) => ({ fg, tint, line });
-const DARK$1 = {
-  sheet: "#191917",
-  card: "#1F1F1C",
-  inset: "#171715",
-  line: "#2E2E2A",
-  lineStrong: "#45443F",
-  track: "#34332F",
-  hi: "#F0EEE8",
-  mid: "#C2BEB4",
-  lo: "#8E8A80",
-  roles: {
-    read: role("#7FB6E8", "#1E2B37", "#2F4A63"),
-    edit: role("#E58A5F", "#38251D", "#6A3E2D"),
-    run: role("#B19CF3", "#29243D", "#4A3F75"),
-    ok: role("#6FC593", "#1B2F25", "#2F5A42"),
-    warn: role("#E9B949", "#332D19", "#66552A"),
-    danger: role("#F2727F", "#3B2023", "#74343C"),
-    plan: role("#E07BC0", "#351F2E", "#6B3A5C")
-  }
+const EASE = "cubic-bezier(.2,.8,.2,1)";
+const INK$1 = (cls) => `.${cls}{fill:#fff}@media (prefers-color-scheme: light){.${cls}{fill:#000}}`;
+const RULES = {
+  "m-in": `.m-in{animation:m-in .2s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(4px)}}`,
+  "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
+  "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
+  "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
+  "m-pop": `.m-pop{transform-box:fill-box;transform-origin:center;animation:m-pop .32s ${EASE}}@keyframes m-pop{40%{transform:scale(1.14)}}`,
+  "m-flash": `${INK$1("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
+  "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
+  "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
+  "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
+  "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s ease-out infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
+  "m-scan": `.m-scan{animation:m-scan 1.6s ${EASE} infinite}@keyframes m-scan{0%{opacity:0}20%,70%{opacity:1}to{opacity:0;transform:translateY(var(--m-scan,8px))}}`,
+  "m-write": `.m-write{stroke-dasharray:1;animation:m-write 1.4s ${EASE} infinite}@keyframes m-write{from{stroke-dashoffset:1}60%,to{stroke-dashoffset:0}}`,
+  "m-caret": ".m-caret{animation:m-caret 1s steps(1) infinite}@keyframes m-caret{50%{opacity:0}}",
+  "m-sweep": ".m-sweep{transform-box:fill-box;transform-origin:center;animation:m-sweep 1.6s ease-in-out infinite}@keyframes m-sweep{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}",
+  "m-ticks": `.m-ticks>*{animation:m-ticks 1.8s ${EASE} infinite}.m-ticks>:nth-child(2){animation-delay:.3s}.m-ticks>:nth-child(3){animation-delay:.6s}@keyframes m-ticks{0%,8%{opacity:0;transform:translateY(2px)}24%,84%{opacity:1;transform:none}to{opacity:0}}`,
+  "m-wash": `${INK$1("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
+  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .12s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
 };
-const LIGHT$1 = {
-  sheet: "#F4F2EC",
-  card: "#FFFFFF",
-  inset: "#F6F4EF",
-  line: "#E4E0D6",
-  lineStrong: "#CFC9BC",
-  track: "#ECE8DF",
-  hi: "#1C1B19",
-  mid: "#4F4B44",
-  lo: "#77726A",
-  roles: {
-    read: role("#2464A0", "#E7F0F9", "#B9D3EC"),
-    edit: role("#A94A26", "#FBEDE6", "#EFC6B4"),
-    run: role("#6243C4", "#F0ECFC", "#CFC3F3"),
-    ok: role("#1F6E43", "#E4F4EA", "#B5DEC4"),
-    warn: role("#8A6000", "#FBF2D9", "#EBD48F"),
-    danger: role("#C0263A", "#FCE8EA", "#F1B9C0"),
-    plan: role("#A8337F", "#FBE9F4", "#EDBFDC")
-  }
+function motionRules(body) {
+  const isNew = (name) => !body.includes(`@keyframes ${name}{`) && !body.includes(`.${name}{`);
+  return Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body) && isNew(name)).map((name) => RULES[name]).join("");
+}
+Object.values(RULES).join("");
+
+const ROLES$1 = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
+const DARK_ALPHA = { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, lineStrong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52, tint: 0.16, roleLine: 0.36 };
+const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52, tint: 0.1, roleLine: 0.32 };
+const HEX_RADIX$1 = 16;
+function alphaOf$1(hex, alpha) {
+  const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$1));
+  return `rgba(${channels.join(",")},${alpha})`;
+}
+const ROLE_FG = {
+  read: ["#7FB6E8", "#2464A0"],
+  edit: ["#E58A5F", "#A94A26"],
+  run: ["#B19CF3", "#6243C4"],
+  search: ["#5CC8C2", "#12757A"],
+  ok: ["#6FC593", "#1F6E43"],
+  warn: ["#E9B949", "#8A6000"],
+  danger: ["#F2727F", "#C0263A"],
+  plan: ["#E07BC0", "#A8337F"]
 };
+function paletteOf(isLight) {
+  const a = isLight ? LIGHT_ALPHA : DARK_ALPHA;
+  const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
+  const roles = Object.fromEntries(ROLES$1.map((name) => {
+    const fg = ROLE_FG[name][isLight ? 1 : 0];
+    return [name, { fg, tint: alphaOf$1(fg, a.tint), line: alphaOf$1(fg, a.roleLine) }];
+  }));
+  return {
+    sheet: ink(a.sheet),
+    card: ink(a.card),
+    inset: ink(a.inset),
+    line: ink(a.line),
+    lineStrong: ink(a.lineStrong),
+    track: ink(a.track),
+    hi: ink(a.hi),
+    mid: ink(a.mid),
+    lo: ink(a.lo),
+    onRole: isLight ? "#FFFFFF" : "rgba(0,0,0,.84)",
+    roles
+  };
+}
+const DARK$1 = paletteOf(false);
+const LIGHT$1 = paletteOf(true);
 const palette$1 = (isLight) => isLight ? LIGHT$1 : DARK$1;
 const OWN_BADGES = {
-  doc: { dark: { fg: "#B8AADA", tint: "#252230" }, light: { fg: "#5A4691", tint: "#F6F4FD" } },
-  misc: { dark: { fg: DARK$1.lo, tint: DARK$1.inset }, light: { fg: LIGHT$1.mid, tint: LIGHT$1.track } }
+  doc: { dark: { fg: "#B8AADA", tint: alphaOf$1("#B8AADA", DARK_ALPHA.tint) }, light: { fg: "#5A4691", tint: alphaOf$1("#5A4691", LIGHT_ALPHA.tint) } },
+  misc: { dark: { fg: DARK$1.mid, tint: DARK$1.track }, light: { fg: LIGHT$1.mid, tint: LIGHT$1.track } }
 };
 const ROLE_KEY = {
   read: "suggestion",
   edit: "claude",
   run: "permission",
+  search: "suggestion",
   ok: "success",
   warn: "warning",
   danger: "error",
@@ -1227,6 +1254,7 @@ function svgStyle$1(body) {
     `text{font-family:${FONT$1}}.mono{font-family:${MONO};font-variant-numeric:tabular-nums}`,
     rules,
     loops,
+    body === undefined ? "" : motionRules(body),
     REDUCED
   ].join("");
 }
@@ -1368,7 +1396,7 @@ const SMALL_ICON_RATIO = 0.5;
 function iconTilePart(o) {
   const size = o.size ?? TILE$1;
   const glyph = size >= SMALL_TILE ? TILE_ICON : Math.round(size * SMALL_ICON_RATIO);
-  const body = iconEl({ name: o.icon, x: (size - glyph) / 2, y: (size - glyph) / 2, size: glyph, paint: "mid" });
+  const body = iconEl({ name: o.icon, x: (size - glyph) / 2, y: (size - glyph) / 2, size: glyph, paint: o.role ?? "mid" });
   return { body, width: size, height: size, alt: o.icon };
 }
 
@@ -1478,24 +1506,16 @@ function HeaderBlock(draw, o) {
     bold: true
   }, o.headline) : null, o.sub ? h(Text, null, o.sub) : null);
 }
-function borderOf(isText, p, role) {
-  if (isText)
-    return role ? ROLE_KEY[role] : LINE_KEY;
-  return role ? p.roles[role].line : p.line;
-}
 function Card(draw, o) {
-  const { ui, surface, isLight } = draw;
+  const { ui } = draw;
   const { Box } = ui;
-  const isText = isTextSurface(ui, surface);
-  const p = palette$1(isLight);
   const role = o.isDanger ? "danger" : o.role;
-  const borderColor = borderOf(isText, p, role);
+  const borderColor = role ? ROLE_KEY[role] : LINE_KEY;
   const header = o.header ? HeaderBlock(draw, { role, ...o.header }) : null;
   return h(Box, {
     flexDirection: "column",
     borderStyle: o.isDanger ? "single" : "round",
     borderColor,
-    backgroundColor: isText ? undefined : p.card,
     paddingX: CARD_PAD_X,
     paddingY: CARD_PAD_Y,
     gap: 1
@@ -1536,7 +1556,7 @@ function dot(state, cx, role) {
   const cy = DOTS_H / 2;
   const ring = (paint, extra = "") => `<circle cx="${cx}" cy="${cy}" r="${ringR}" class="s-${paint}" stroke-width="${RING_STROKE}" fill="none"${extra}/>`;
   if (state === "done")
-    return `<circle cx="${cx}" cy="${cy}" r="${DOT / 2}" class="f-mid"/>`;
+    return `<circle cx="${cx}" cy="${cy}" r="${DOT / 2}" class="f-ok"/>`;
   if (state === "active")
     return ring(role) + `<circle cx="${cx}" cy="${cy}" r="${CORE_R}" class="f-${role} breathe"/>`;
   if (state === "pending")
@@ -1548,7 +1568,7 @@ function dot(state, cx, role) {
 function link(from, isDone) {
   const x = from + DOT / 2 + LINK_GAP;
   const width = PITCH - DOT - LINK_GAP * 2;
-  return rectEl({ x, y: DOTS_H / 2, width, height: 1, paint: isDone ? "mid" : "line-strong" }, isDone ? ` fill-opacity="${LINK_DONE_OPACITY}"` : "");
+  return rectEl({ x, y: DOTS_H / 2, width, height: 1, paint: isDone ? "ok" : "line-strong" }, isDone ? ` fill-opacity="${LINK_DONE_OPACITY}"` : "");
 }
 function stepDotsPart(o) {
   const role = o.role ?? "run";
@@ -2105,46 +2125,85 @@ function landSvg(width) {
   return `<defs>${fade}${sides}</defs>${back}`;
 }
 const INK = "#1F1E1D";
+const OUTFIT = {
+  knit: "#F2727F",
+  knitDark: "#C0263A",
+  denim: "#7FB6E8",
+  denimDark: "#2464A0",
+  white: "#F4F3EE",
+  edge: "#B4B2A6",
+  coffee: "#6B3E1F",
+  button: "#E9B949"
+};
 const CRAB_GRID = { w: 30, feet: 26 };
 const HAPPY_EYES = [[9, 12, 2, 1], [8, 13, 1, 1], [11, 13, 1, 1], [19, 12, 2, 1], [18, 13, 1, 1], [21, 13, 1, 1]];
+const CLAW_Y = 10;
+function stamp(f, at) {
+  at.rows.forEach((row, dy) => {
+    for (const run of row.matchAll(/(.)\1*/g)) {
+      const colour = at.map[run[0][0] ?? ""];
+      if (colour)
+        f([at.x + (run.index ?? 0), at.y + dy, run[0].length, 1], colour);
+    }
+  });
+}
+function everyday(f) {
+  const o = OUTFIT;
+  stamp(f, { x: 7, y: 2, rows: [".......ww.......", "......wwww......", "....mmmmmmmm....", "..mmdmmdmmdmmd..", ".mmdmmdmmdmmdmm.", "mmdmmdmmdmmdmmdm", "mmmmmmmmmmmmmmmm", "cccccccccccccccc", "eeeeeeeeeeeeeeee"], map: { m: o.knit, d: o.knitDark, w: o.white, c: o.white, e: o.edge } });
+  stamp(f, { x: 7, y: 14, rows: [".ss..........ss.", ".ss..........ss.", "..ss........ss..", "...dddddddddd...", "...dllttllld...", "dddddddddddddddd", "dddddddddddddddd", "llllllllllllllll"], map: { s: o.denimDark, d: o.denimDark, l: o.denim, t: o.button } });
+  stamp(f, { x: 23, y: 4, rows: [".kkkk.", "ekkkke", "wwwwee", "wkkw.e", "wwwwee", "eeee.."], map: { k: o.coffee, w: o.white, e: o.edge } });
+}
 function crabSvg(shell, face = "awake") {
-  const rect = ([x, y, w, h], fill) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
-  const claw = face === "happy" ? 10 : 14;
-  const eyes = face === "happy" ? HAPPY_EYES.map((box) => rect(box, INK)).join("") : rect([9, 12, 2, 2], INK) + rect([19, 12, 2, 2], INK);
-  const body = rect([7, 10, 16, 12], shell) + rect([3, 14, 4, 4], shell) + rect([23, claw, 4, 4], shell) + eyes;
-  const legs = (xs) => xs.map((x) => rect([x, 22, 2, 4], shell)).join("");
-  return `<g transform="translate(0,${-CRAB_GRID.feet})" shape-rendering="crispEdges"><g class="bd">${body}</g><g class="la">${legs([7, 17])}</g><g class="lb">${legs([11, 21])}</g></g>`;
+  const runs = new Map;
+  const f = ([x, y, w, h], colour, group = "bd") => {
+    const key = `${group} ${colour}`;
+    runs.set(key, `${runs.get(key) ?? ""}M${x} ${y}h${w}v${h}h${-w}z`);
+  };
+  f([7, 10, 16, 12], shell);
+  f([3, 14, 4, 4], shell);
+  f([23, CLAW_Y, 4, 4], shell);
+  const eyes = face === "happy" ? HAPPY_EYES : [[9, 12, 2, 2], [19, 12, 2, 2]];
+  eyes.forEach((box) => f(box, INK));
+  everyday(f);
+  for (const x of [7, 17])
+    f([x, 22, 2, 4], shell, "la");
+  for (const x of [11, 21])
+    f([x, 22, 2, 4], shell, "lb");
+  const group = (name) => [...runs].filter(([key]) => key.startsWith(`${name} `)).map(([key, d]) => `<path fill="${key.slice(name.length + 1)}" d="${d}"/>`).join("");
+  return `<g transform="translate(0,${-CRAB_GRID.feet})" shape-rendering="crispEdges"><g class="bd">${group("bd")}</g><g class="la">${group("la")}</g><g class="lb">${group("lb")}</g></g>`;
 }
 
 const DARK = {
-  sheet: "#191917",
-  card: "#1F1F1C",
-  inset: "#171715",
-  line: "#2E2E2A",
-  lineStrong: "#45443F",
-  track: "#34332F",
-  hi: "#F0EEE8",
-  mid: "#C2BEB4",
-  lo: "#8E8A80"
+  line: "rgba(255,255,255,.14)",
+  lineStrong: "rgba(255,255,255,.24)",
+  track: "rgba(255,255,255,.10)",
+  hi: "rgba(255,255,255,.92)",
+  mid: "rgba(255,255,255,.72)",
+  lo: "rgba(255,255,255,.52)",
+  on: "rgba(0,0,0,.72)"
 };
 const LIGHT = {
-  sheet: "#F4F2EC",
-  card: "#FFFFFF",
-  inset: "#F6F4EF",
-  line: "#E4E0D6",
-  lineStrong: "#CFC9BC",
-  track: "#ECE8DF",
-  hi: "#1C1B19",
-  mid: "#4F4B44",
-  lo: "#77726A"
+  line: "rgba(0,0,0,.14)",
+  lineStrong: "rgba(0,0,0,.22)",
+  track: "rgba(0,0,0,.08)",
+  hi: "rgba(0,0,0,.90)",
+  mid: "rgba(0,0,0,.68)",
+  lo: "rgba(0,0,0,.52)",
+  on: "#FFFFFF"
 };
+const HEX_RADIX = 16;
+const TINT = 0.16;
+const LINE = 0.36;
+const alphaOf = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX)).join(",")},${alpha})`;
+const tone = (fg) => ({ fg, tint: alphaOf(fg, TINT), line: alphaOf(fg, LINE) });
 const ROLES = {
-  run: { dark: { fg: "#B19CF3", tint: "#29243D", line: "#4A3F75" }, light: { fg: "#6243C4", tint: "#F0ECFC", line: "#CFC3F3" } },
-  ok: { dark: { fg: "#6FC593", tint: "#1B2F25", line: "#2F5A42" }, light: { fg: "#1F6E43", tint: "#E4F4EA", line: "#B5DEC4" } },
-  danger: { dark: { fg: "#F2727F", tint: "#3B2023", line: "#74343C" }, light: { fg: "#C0263A", tint: "#FCE8EA", line: "#F1B9C0" } },
-  edit: { dark: { fg: "#E58A5F", tint: "#38251D", line: "#6A3E2D" }, light: { fg: "#A94A26", tint: "#FBEDE6", line: "#EFC6B4" } },
-  amber: { dark: { fg: "#E9B949", tint: "#332D19", line: "#66552A" }, light: { fg: "#8A6000", tint: "#FBF2D9", line: "#EBD48F" } },
-  tide: { dark: { fg: "#7FB6E8", tint: "#1E2B37", line: "#2F4A63" }, light: { fg: "#2464A0", tint: "#E7F0F9", line: "#B9D3EC" } }
+  run: { dark: tone("#B19CF3"), light: tone("#6243C4") },
+  ok: { dark: tone("#6FC593"), light: tone("#1F6E43") },
+  danger: { dark: tone("#F2727F"), light: tone("#C0263A") },
+  edit: { dark: tone("#E58A5F"), light: tone("#A94A26") },
+  amber: { dark: tone("#E9B949"), light: tone("#8A6000") },
+  tide: { dark: tone("#7FB6E8"), light: tone("#2464A0") },
+  plan: { dark: tone("#E07BC0"), light: tone("#A8337F") }
 };
 const ROLE_NAMES = Object.keys(ROLES);
 function palette(isLight) {
@@ -2161,8 +2220,8 @@ function themeOf(value) {
 function vars(p) {
   const tones = ROLE_NAMES.map((role) => `--${role}:${p[role].fg};--${role}-t:${p[role].tint};--${role}-l:${p[role].line}`);
   return [
-    `--sheet:${p.sheet};--card:${p.card};--inset:${p.inset};--line:${p.line};--line2:${p.lineStrong};--track:${p.track}`,
-    `--hi:${p.hi};--mid:${p.mid};--lo:${p.lo}`,
+    `--line:${p.line};--line2:${p.lineStrong};--track:${p.track}`,
+    `--hi:${p.hi};--mid:${p.mid};--lo:${p.lo};--on:${p.on}`,
     ...tones
   ].join(";");
 }
@@ -2176,7 +2235,7 @@ const TYPE = [
   ".label{font-size:12px;font-weight:500}",
   ".micro{font-size:10.5px;font-weight:500}",
   ".hi{fill:var(--hi)}.mid{fill:var(--mid)}.lo{fill:var(--lo)}",
-  ".f-edit{fill:var(--edit)}.f-ok{fill:var(--ok)}.f-danger{fill:var(--danger)}.f-run{fill:var(--run)}.f-amber{fill:var(--amber)}.f-tide{fill:var(--tide)}"
+  ".f-edit{fill:var(--edit)}.f-ok{fill:var(--ok)}.f-danger{fill:var(--danger)}.f-run{fill:var(--run)}.f-amber{fill:var(--amber)}.f-tide{fill:var(--tide)}.f-plan{fill:var(--plan)}"
 ].join("");
 const CALM = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
 function svgStyle(extra = "") {
@@ -2223,7 +2282,7 @@ function stoneSvg(spec, i, o) {
   const tip = `<title>${xml(spec.tip(i + 1, step.title))}</title><circle r="10" fill="transparent"/>`;
   let mark = '<circle r="3.6" fill="none" stroke="var(--line2)" stroke-width="1.4"/>';
   if (step.isDone)
-    mark = `<g${isFresh ? ' class="pop"' : ""}><circle r="5" class="f-ok"/><path d="${CHECK$1}"${isFresh ? ' class="tk" pathLength="1"' : ""} fill="none" stroke="var(--sheet)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+    mark = `<g${isFresh ? ' class="pop"' : ""}><circle r="5" class="f-ok"/><path d="${CHECK$1}"${isFresh ? ' class="tk" pathLength="1"' : ""} fill="none" stroke="var(--on)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g>`;
   else if (i === spec.stand && spec.isLive)
     mark = '<circle r="5.5" fill="none" stroke="var(--edit)" stroke-width="1.2" class="ring"/><circle r="5" fill="none" stroke="var(--edit)" stroke-width="1.6"/><circle r="2.3" class="f-edit"/>';
   else if (i === spec.stand)
@@ -2303,7 +2362,7 @@ const LIVE_R = 3;
 const RING_R = 6.5;
 function checkMark(cx, cy) {
   const path = `M${cx - CHECK.left} ${cy + 0.25}L${cx - CHECK.dip} ${cy + CHECK.low}L${cx + CHECK.right} ${cy - CHECK.rise}`;
-  return `<path d="${path}" data-m-done="" fill="none" stroke="var(--lo)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return `<path d="${path}" data-m-done="" fill="none" stroke="var(--ok)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
 function hollowRing(cx, cy) {
   return `<circle cx="${cx}" cy="${cy}" r="${SMALL_R}" fill="none" stroke="var(--line2)" stroke-width="1.5"/>`;
@@ -2489,6 +2548,31 @@ function markOf(ui, entry, view) {
     height: MARK$1.h
   }));
 }
+const PEEK = { lines: 8, cells: 76 };
+function peekOf(ui, entry, view) {
+  const { Box, Text } = ui;
+  if (entry.state !== "done" || entry.step === undefined)
+    return null;
+  const track = view.tracks[entry.step.key];
+  const helpers = (track?.agents ?? []).filter((agent) => !agent.isRunning).map((agent) => `•  ${helperTask(agent, view.outside)}`);
+  const files = filesText(track?.files ?? []);
+  if (helpers.length === 0 && files === "")
+    return null;
+  const lines = [...helpers, files].filter(Boolean).slice(0, PEEK.lines).map((line) => line.slice(0, PEEK.cells));
+  return h(Box, {
+    display: "none",
+    hover: { display: "flex" },
+    flexDirection: "column",
+    borderStyle: "round",
+    borderDimColor: true,
+    paddingX: 1
+  }, helpers.length > 0 ? h(Text, {
+    key: "peek-head",
+    dimColor: true
+  }, words().agentsDone(helpers.length)) : null, lines.map((line, n) => h(Text, {
+    key: `peek-${n}`
+  }, line)));
+}
 function rowOf(ui, entry, view) {
   const { Box } = ui;
   const isCurrent = entry.state === "current" && entry.more === undefined;
@@ -2501,7 +2585,7 @@ function rowOf(ui, entry, view) {
     flexDirection: "column",
     flexGrow: 1,
     flexShrink: 1
-  }, wordsOf(ui, entry, view)));
+  }, wordsOf(ui, entry, view), peekOf(ui, entry, view)));
 }
 function helpersOf(view, index) {
   const step = view.plan.steps[index];
@@ -2606,7 +2690,7 @@ function lookOf(step, context) {
   const elapsed = durationOf(context.track, context.now);
   const time = elapsed === null ? "" : formatDuration(elapsed);
   if (step.status === "completed")
-    return { glyph: "✓", isDim: true, isBold: false, right: isTickedUnseen(context.track) ? words().tickedAtOnce : time };
+    return { glyph: "✓", glyphColor: "success", isDim: true, isBold: false, right: isTickedUnseen(context.track) ? words().tickedAtOnce : time };
   if (step.status === "in_progress") {
     const right = context.isCurrent ? time : [checksText(step), time].filter(Boolean).join(" · ");
     const live = context.isLive ? "claude" : undefined;
@@ -2795,7 +2879,7 @@ const DEFAULT_ROWS = 24;
 const DEFAULT_COLUMNS = 48;
 const HOME_ROWS = 1;
 const MARK = { completed: "✓", in_progress: "▸", pending: "○" };
-const pane = { ticker: null, theme: "auto", isWatched: false };
+const pane = { ticker: null, theme: "auto", isWatched: false, watch: null };
 const kept = paneKept();
 const logOf = ($) => (text) => $.ui.log(`plan-steps: ${text}`, { to: "debug" });
 async function goHome($) {
@@ -2829,6 +2913,7 @@ async function openPane($, focus = true) {
   if (opened.isPlaced)
     await reportShown($);
   pane.ticker ??= $.clock.every(TICK_MS, () => void update($, tickAtom, (tick) => tick + 1));
+  watchWhileOpen($);
 }
 async function askForPage($) {
   const drawn = (await $.state.get({ plugin: "modz", key: "drawn" })).value;
@@ -2865,8 +2950,24 @@ async function startWatch($) {
   } catch (error) {
     logOf($)(`could not drop old pane notes (${String(error)})`);
   }
+  watchWhileOpen($);
+}
+function watchWhileOpen($) {
+  if (!pane.isWatched || pane.watch !== null)
+    return;
   let looks = 0;
-  $.clock.every(WATCH_MS, () => void watchPane(kept, keepNouns($), ++looks % BEAT_LOOKS === 0));
+  pane.watch = $.clock.every(WATCH_MS, () => void lookAtPane($, ++looks % BEAT_LOOKS === 0));
+}
+async function lookAtPane($, isBeat) {
+  const nouns = keepNouns($);
+  await watchPane(kept, nouns, isBeat);
+  if (await nouns.isListed().catch(() => true))
+    return;
+  pane.watch?.cancel();
+  pane.watch = null;
+  pane.ticker?.cancel();
+  pane.ticker = null;
+  nouns.redraw();
 }
 function opening(on) {
   on("command.run", { command: "steps" }, async ($) => {

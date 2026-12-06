@@ -11,17 +11,25 @@ import { crewSvg } from '../hooks/strip-crew'
 import { SCENE_H } from '../hooks/strip-land'
 import { ownRoom } from '../hooks/strip-mate'
 import { withCrew } from '../hooks/strip-memory'
-import { layoutOf } from '../hooks/strip-scene'
+import { SCENE_CSS } from '../hooks/strip-motion'
+import { layoutOf, sceneSvg } from '../hooks/strip-scene'
 import { trackSvg } from '../hooks/strip-stones'
 
 // The strip scene's small truths: what a stone, a card and a bubble say must match what is under way.
 
 const step = (subject: string, status: string) => ({ subject, status })
-const track = (steps: { subject: string; status: string }[]) => trackSvg(steps, layoutOf({ width: 600, steps }), [])
+const track = (steps: { subject: string; status: string }[], isLive = true) => trackSvg(steps, layoutOf({ width: 600, steps }), { ticked: [], isLive })
 
 test('no stone pulses as under way while no step is', () => {
   expect(track([step('a', 'completed'), step('b', 'pending'), step('c', 'pending')])).not.toContain(' now"')
   expect(track([step('a', 'completed'), step('b', 'in_progress'), step('c', 'pending')])).toContain('i-run now')
+})
+
+// Rule D: idle things are still. A step left under way while no crab works on it is a still ring.
+test('the step under way pulses only while the session works', () => {
+  const steps = [step('a', 'completed'), step('b', 'in_progress')]
+  expect(track(steps, false)).toContain('class="i-run"')
+  expect(track(steps, false)).not.toContain(' now"')
 })
 
 test('a plan of one step not yet done draws no done path', () => {
@@ -83,4 +91,21 @@ test("a working helper's card does not repeat the plan step the page's head alre
   expect(text('Formu bağla')).not.toContain('Formu bağla')
   expect(text(undefined)).toContain('Formu bağla')
   expect(JSON.stringify(aboutTree(ui, { ...helper, status: 'done' }, 'Formu bağla'))).toContain('Formu bağla')
+})
+
+// Rule D: no decoration loops. The land, the sky, the flag and the weather stand still; only work and breath move.
+test('the scene loops no decoration', () => {
+  expect(SCENE_CSS).not.toMatch(/\.(tw|dr|gl|sw|fl|wave|drop|flake|bolt|pf|pn)\{[^}]*animation/)
+  for (const loop of SCENE_CSS.matchAll(/animation:\w+ ([\d.]+)s[^;}]*infinite/g)) expect(Number(loop[1])).toBeLessThanOrEqual(4.6)
+})
+
+// The owner's Mac must not spend on an idle strip: with no crab at work, the scene's one loop is the slow breath.
+test('an idle scene loops nothing but a very slow breath', () => {
+  for (const mood of ['sleeping', 'working', 'happy', 'worried'] as const) {
+    const steps = [step('a', 'completed'), step('b', 'in_progress')]
+    const { source } = sceneSvg({ width: 600, crew: [], mood, steps, sky: { phase: 'day', at: 0 } })
+    const body = source.slice(source.lastIndexOf('</style>'))
+    expect(body).not.toMatch(/class="[^"]*\b(br|now|d[123]|live|chk|zz|car|ty[123])\b/)
+    expect(body).toContain('class="sl"')
+  }
 })

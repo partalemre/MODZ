@@ -24,6 +24,9 @@ modz <command>
   shot [--pane] [--title t] [out]
                        a PNG of the Claude window, covered or not (--pane: the right panel; --title: the
                        pop-out window whose title holds t, e.g. a session opened in its own window)
+  look --title t [--hover x,y] [out]
+                       raise the pop-out window titled t, rest the pointer on x,y (window points) to open a
+                       hover card, shoot it, put the pointer back; never clicks
   sync                 bring marketplace.json in line with mods/
   import <folder>      copy a mod from a dev-mods folder into MODZ
   dev                  show every session mod under ~/.claude/dev-mods
@@ -168,6 +171,13 @@ cmd_check() {
     echo "✘ the lines above hold the Hangul filler (U+3164): give the button real words"
     failed=1
   fi
+  # Words take the app's own inks (DESIGN.md §0.1, rule A): a warm-grey hex in a drawing file clashes with the theme.
+  # Caught as a literal hex or as a palette's grey (`color={p.hi}`); a cheap net, not a proof.
+  if grep -rnE '#(F0EEE8|C2BEB4|8E8A80|1C1B19|4F4B44|706B63|77726A|191917|1F1F1C|171715)\b|(color|backgroundColor)=\{[^}]*\.(hi|mid|lo|sheet|card|inset)\b' \
+      -i "$ROOT/kit" "$MODS"/*/hooks --include='*.tsx' 2>/dev/null | grep -v '/hooks/kit/'; then
+    echo "✘ the lines above give words an old grey: use bold, the default ink, dimColor or a theme key"
+    failed=1
+  fi
   for m in "${targets[@]}"; do
     echo "== $m"
     check_with claude "$MODS/$m" cli || failed=1
@@ -200,6 +210,50 @@ cmd_shot() {
       --cropOffset 0 $(( (w - PANE_PT) * scale )) "$out" >/dev/null
   fi
   echo "$out"
+}
+
+# A look at a pop-out session as the owner sees it: its window raised (a window behind others stops repainting and
+# gets no hover), the pointer optionally rested on a point given in window points from its top-left (to open a hover
+# card), a shot, then the pointer put back where it was. Moves the pointer only, never clicks. Needs cliclick.
+cmd_look() {
+  local title="" hover="" out wx wy at
+  while [[ "${1:-}" == --* ]]; do
+    case "$1" in --title) title="${2:?a title is needed}"; shift 2 ;; --hover) hover="${2:?x,y is needed}"; shift 2 ;; *) break ;; esac
+  done
+  [[ -n "$title" ]] || { echo "modz look: --title is needed" >&2; return 1; }
+  out="${1:-${TMPDIR:-/tmp}/modz-look.png}"
+  read -r wx wy < <(osascript -e "tell application \"System Events\" to tell process \"Claude\"
+    set w to (first window whose name contains \"$title\")
+    perform action \"AXRaise\" of w
+    set p to position of w
+    return ((item 1 of p) as text) & \" \" & ((item 2 of p) as text)
+  end tell") || { echo "modz look: no Claude window titled $title" >&2; return 1; }
+  sleep 1
+  if [[ -n "$hover" ]]; then
+    command -v cliclick >/dev/null || { echo "modz look: --hover needs cliclick (brew install cliclick)" >&2; return 1; }
+    # A hover card opens only in the key window: the window is made key for the shot, then the app and window the
+    # owner was in get the keys back.
+    IFS=$'\t' read -r front main < <(osascript -e 'tell application "System Events"
+      set a to name of first application process whose frontmost is true
+      set m to ""
+      try
+        set m to name of first window of process "Claude" whose value of attribute "AXMain" is true
+      end try
+      return a & tab & m
+    end tell')
+    osascript -e "tell application \"System Events\" to tell process \"Claude\"
+      set frontmost to true
+      set value of attribute \"AXMain\" of (first window whose name contains \"$title\") to true
+    end tell" >/dev/null
+    at="$(cliclick p)"
+    cliclick "m:$(( wx + ${hover%,*} )),$(( wy + ${hover#*,} ))"
+    sleep 2
+  fi
+  cmd_shot --title "$title" "$out"
+  [[ -n "$hover" ]] || return 0
+  cliclick "m:$at"
+  [[ -z "${main:-}" || "$main" == *"$title"* ]] || osascript -e "tell application \"System Events\" to tell process \"Claude\" to perform action \"AXRaise\" of (first window whose name is \"$main\")" >/dev/null
+  [[ "${front:-Claude}" == "Claude" ]] || osascript -e "tell application \"System Events\" to set frontmost of process \"$front\" to true" >/dev/null
 }
 
 cmd_import() {
@@ -274,6 +328,7 @@ case "${1:-}" in
   desk) cmd_desk ;;
   tour) shift; cmd_tour "$@" ;;
   shot) shift; cmd_shot "$@" ;;
+  look) shift; cmd_look "$@" ;;
   sync) cmd_sync ;;
   import) shift; cmd_import "$@" ;;
   dev) cmd_dev ;;

@@ -40,10 +40,10 @@ for (const surface of SURFACES) {
     expect(seen).toContain('Build the landing page')
     expect(seen).not.toContain('general-purpose')
     expect(await hasText(ui, 'Nori')).toBe(true)
-    // Nothing heard from any of the three for 2 min 36 s: the head counts them as quiet, not as working.
-    expect(await hasText(ui, 'sessiz')).toBe(true)
-    // What it does now is said in plain words, not as the tool's name.
-    expect(seen).toContain(`${lead('Şimdi')}hero.tsx dosyasını değiştiriyor`)
+    expect(await hasText(ui, 'sessiz 2 dk')).toBe(true)
+    // Unheard for over two minutes, its last step is said as done, never as if it still ran (Canlı rule: truth of state).
+    expect(seen).toContain(`${lead('Son adımı')}hero.tsx dosyasını değiştirdi`)
+    expect(seen).not.toContain('değiştiriyor')
     expect(seen).not.toContain('Edit')
     // Its facts, each a label with its value: model with thinking level, time, cost, steps.
     for (const fact of [/model\s+Opus 5\.5 · çok derin düşünme/, /süre 2:36/, /maliyet ≈\$0,\d\d/, /adım 1/]) expect(seen).toMatch(fact)
@@ -53,9 +53,11 @@ for (const surface of SURFACES) {
     expect(seen).not.toContain('xhigh')
     await ui.press({ key: 'open-a1' })
     expect(await text(ui)).toMatch(usage)
-    // The group's label is plain, with no count: the head said the counts once.
-    expect(await hasText(ui, 'Çalışıyor')).toBe(true)
-    expect(seen).not.toContain('Çalışıyor · 3')
+    // The group's label is plain, with no count: the head said the counts once. All three went quiet: their group is
+    // "Sessiz", never "Çalışıyor".
+    expect(await hasText(ui, 'Sessiz')).toBe(true)
+    expect(await hasText(ui, 'Çalışıyor')).toBe(false)
+    expect(seen).not.toContain('Sessiz · 3')
   })
 
   test(`${surface}: a drawing that throws leaves the plain list, not a blank tab`, { plugins: [CHATS_BREAKER] }, async ($, on) => {
@@ -107,7 +109,8 @@ for (const surface of SURFACES) {
     await threeRunning($)
     const ui = await mount($)
     expect(await hasText(ui, '3 yardımcı ajanın hepsi çalışıyor')).toBe(true)
-    expect(await ui.find({ type: 'Text', text: /^Bu ajanlar: süre \d+:\d\d · maliyet ≈\$\d+,\d\d · \d+k token$/ })).toBeDefined()
+    // Each number a quiet label with its plain value, never one grey string (rule A).
+    for (const fact of [/^süre \d+:\d\d$/, /^maliyet ≈\$\d+,\d\d$/, /^token \d+k$/]) expect(await ui.find({ type: 'Text', text: fact })).toBeDefined()
     expect((await ui.find({ key: 'new-task' }))?.props?.label).toBe('＋ Yeni görev')
     // No tiles, no compact strip and its toggle, no level.
     expect(await ui.find({ key: 'compact' })).toBeUndefined()
@@ -135,7 +138,7 @@ for (const surface of SURFACES) {
     // Each step is its time of day and its plain sentence, the newest first; no tool name as fine print.
     // A step that came back is said in the past.
     expect(open.indexOf('a.ts dosyasını okudu')).toBeLessThan(open.indexOf('hero.tsx dosyasını değiştirdi'))
-    expect(open).toMatch(/\d\d:\d\d\na\.ts dosyasını okudu/)
+    expect(open).toMatch(/a\.ts dosyasını okudu\n\d\d:\d\d/)
     expect(open).not.toContain('Read src/a.ts')
     expect(await hasReport(ui, 'ok')).toBe(true)
 

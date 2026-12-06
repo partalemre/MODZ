@@ -13,7 +13,8 @@ export { QUIET_MS } from './crew-state'
 // A failure stays on the attention line this long after it happened.
 const FAILURE_FRESH_MS = 10 * MINUTE
 
-export type Stuck = { reason: string; since: number }
+/** `isQuiet`: always true here (only silence is trouble); kept so main's callers read one shape. */
+export type Stuck = { reason: string; since: number; isQuiet: boolean }
 
 export type Attention = { agentId: string; name: string; title: string; reason: string; role: 'warn' | 'danger' }
 
@@ -28,8 +29,11 @@ export const roughSpan = (ms: number): string => {
 /** Why a helper looks stuck, or null: only one stored as silent is; `at` only words how long. */
 export function stuckOf(a: AgentRun, at: number): Stuck | null {
   const state = crewStateOf(a)
-  return state.kind === 'silent' ? { reason: t().quiet(roughSpan(Math.max(0, at - state.since))), since: state.since } : null
+  return state.kind === 'silent' ? { reason: t().quiet(roughSpan(Math.max(0, at - state.since))), since: state.since, isQuiet: true } : null
 }
+
+/** A running helper nothing has been heard from for long: it must not read as at work. */
+export const isSilent = (a: AgentRun, at: number): boolean => stuckOf(a, at)?.isQuiet === true
 
 const attention = (a: AgentRun, reason: string, role: Attention['role']): Attention => ({
   agentId: a.id,

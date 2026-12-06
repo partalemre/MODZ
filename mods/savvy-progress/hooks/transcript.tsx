@@ -4,6 +4,7 @@ import type { Register } from 'claude-code'
 import type { AgentRun, CrewKind, CrewSpot } from '../types'
 import { isNewestWords, textKey } from './agents'
 import { cardsOf } from './crew-view'
+import { breakable } from './finding'
 import { outsideTree } from './outside-view'
 import { pinned } from './pin'
 import { agentCard } from './row-crab'
@@ -74,7 +75,7 @@ const lineOf = (ui: Ui, line: CardLine, key: string) => {
   return (
     <Text key={key} weight={line.state === 'live' ? 'medium' : undefined}>
       <Text color={MARK_COLOR[line.state]} dimColor={line.state === 'done' || line.state === 'waiting'}>{`${MARK[line.state]} `}</Text>
-      {line.text}
+      {breakable(line.text)}
       {line.count > 1 ? <Text dimColor>{` ×${line.count}`}</Text> : null}
     </Text>
   )
@@ -83,22 +84,24 @@ const lineOf = (ui: Ui, line: CardLine, key: string) => {
 // One agent: the crab beside its words, which are text, so they wrap to the column and can be copied: its name with
 // its model and thinking level, its task on a line of its own, its work, and why. Only the model and the reason are
 // quiet. A courier adds its outside worker: the mark beside its name, then the worker's state, tokens and report.
+// The crab never shrinks and the words' column may (minWidth 0), with long paths and commands given places to break:
+// a running card's long step ran out of its box in the chat (seen in the app, 2026-12-06).
 const cardOf = (ui: Ui, card: AgentCard, run: AgentRun) => {
   const { Box, Svg, Text } = ui
 
   return (
     <Box key={`agent-${run.id}`} flexDirection="row" columnGap={1} alignItems="flex-start">
       {/* A live frame only while its crab plays its work; an ended, quiet or waiting helper's crab is a plain image. */}
-      <Svg source={card.crab.source} alt={card.crab.alt} width={card.crab.width} height={card.crab.height} isInteractive={card.isMoving} />
-      <Box flexDirection="column" flexShrink={1} flexGrow={1}>
+      <Box flexShrink={0}><Svg source={card.crab.source} alt={card.crab.alt} width={card.crab.width} height={card.crab.height} isInteractive={card.isMoving} /></Box>
+      <Box flexDirection="column" flexShrink={1} flexGrow={1} minWidth={0}>
         <Text>
           <Text weight="semibold">{card.name}</Text>
           {card.spec === '' ? null : <Text dimColor>{` · ${card.spec}`}</Text>}
         </Text>
-        {card.task === '' ? null : <Text>{card.task}</Text>}
+        {card.task === '' ? null : <Text>{breakable(card.task)}</Text>}
         {card.lines.map((line, i) => lineOf(ui, line, `line-${i}`))}
-        {card.why === '' ? null : <Text dimColor>{`↳ ${card.why}`}</Text>}
-        {card.result === '' ? null : <Text color={card.isFailed ? 'error' : undefined}>{card.isFailed ? `✗ ${card.result}` : `→ ${card.result}`}</Text>}
+        {card.why === '' ? null : <Text dimColor>{`↳ ${breakable(card.why)}`}</Text>}
+        {card.result === '' ? null : <Text color={card.isFailed ? 'error' : undefined}>{card.isFailed ? `✗ ${breakable(card.result)}` : `→ ${breakable(card.result)}`}</Text>}
         {outsideTree(ui, run, `outside-${run.id}`)}
       </Box>
     </Box>

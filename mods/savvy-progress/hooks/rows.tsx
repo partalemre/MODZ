@@ -8,6 +8,7 @@ import type { Planned } from './flow'
 import { fmtTime } from './format'
 import { lookOf } from './identity'
 import { outsideState, outsideTree } from './outside-view'
+import { outsideWords } from './outside'
 import { stuckOf } from './insight'
 import type { Stuck } from './insight'
 import { costText } from './pricing'
@@ -20,6 +21,7 @@ import { tradeOfTask } from './trade'
 import { toggleTree } from './toggle'
 import { crewStateOf, isOpen, isWorking, kindOf } from './crew-state'
 import { waitWord } from './now'
+import { factsRow } from './sections'
 
 // One agent as a row, the same words on both surfaces: who it is (its crab on the desktop, a glyph on the terminal)
 // and its state, the task in the person's words, one sentence of what it does now or what it found, and its time
@@ -56,8 +58,6 @@ export const FRAME_PX = 34
 export const FRAME_COLS = 4
 
 const GLYPH: Record<string, string> = { running: '●', waiting: '◌', done: '✓', failed: '✗', ended: '–' }
-// Claude's accent while running, quiet once done, red after a failure (DESIGN.md §0).
-const STATUS_KEY: Record<string, ThemeKey> = { running: 'claude', waiting: 'subtle', done: 'subtle', failed: 'error', ended: 'subtle' }
 
 // Said from the one state every surface reads (crew-state.ts).
 const statusWord = (a: AgentRun, stuck: Stuck | null): string => {
@@ -70,7 +70,14 @@ const statusWord = (a: AgentRun, stuck: Stuck | null): string => {
 
 const KIND_STATUS: Record<CrewKind, string> = { working: 'running', waiting: 'waiting', silent: 'running', done: 'done', stopped: 'failed', failed: 'failed', ended: 'ended' }
 
-const statusKey = (a: AgentRun, stuck: Stuck | null): ThemeKey => (stuck ? 'warning' : (STATUS_KEY[KIND_STATUS[kindOf(a)]] ?? 'subtle'))
+// Rule A: the state word alone takes a colour: live in Claude's accent, silent in the warning colour, a failure red. A
+// finish, a wait, an end or a stop the person asked for is no alarm: it stays quiet.
+export const statusProps = (a: AgentRun, stuck: Stuck | null): { color?: ThemeKey; dimColor?: boolean } => {
+  if (stuck) return { color: 'warning' }
+  const kind = kindOf(a)
+  if (kind === 'working') return { color: 'claude' }
+  return kind === 'failed' ? { color: 'error' } : { dimColor: true }
+}
 
 // Its own words before its latest step come first: they say why; else the rule-made sentence for the call.
 const doingOf = (a: AgentRun): string => {
@@ -92,14 +99,14 @@ const courierSay = (a: AgentRun): ReturnType<typeof sayOf> | null => (a.status =
 
 /**
  * Its model with its thinking level, its time, cost and steps, each a quiet label with its value:
- * [["model", "Opus 5.5 · orta düşünme"], ["süre", "3:28"], ["maliyet", "≈$0,08"], ["adım", "12"]]. A courier's own
- * model is not its outside worker's (the line under its name says that one), so it has none here. Until the model
- * is named the fact waits: "model derin düşünme" would read as a model called that.
+ * [["model", "Opus 5.5 · orta düşünme"], ["süre", "3:28"], ["maliyet", "≈$0,08"], ["adım", "12"]]. A courier's model
+ * is its outside worker's ("GPT-6.1 Sol · orta düşünme"), never its own Claude one (its open card says that). Until
+ * the model is named the fact waits: "model derin düşünme" would read as a model called that.
  */
 export function factsOf(a: AgentRun, at: number): [label: string, value: string][] {
   const s = t()
   const cost = costText(a)
-  const model = a.outside || !hasModelName(a) ? '' : modelLine(a)
+  const model = a.outside ? (outsideWords(a, s)?.spec ?? '') : hasModelName(a) ? modelLine(a) : ''
   const facts: [string, string][] = model ? [[s.modelWord, model]] : []
   facts.push([s.time.toLocaleLowerCase(), fmtTime(elapsed(a, at))])
   if (cost) facts.push([s.cost.toLocaleLowerCase(), cost])
@@ -117,15 +124,17 @@ export const metaOf = (a: AgentRun, at: number): string => {
   return (first?.[0] === t().modelWord ? [...rest, first] : facts).map(f => f.join(' ')).join(' · ')
 }
 
-// The facts side by side, each label quiet and its value plain; on a narrow pane they wrap as whole items.
+// The facts in two calm lines: the model on its own (its words are long), then the numbers side by side, each a quiet
+// label with its plain value; a narrow pane wraps them as whole facts, never mid-fact.
 function factsTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const { Box, Text } = ui
   if (!ctx.isDesktop) return <Text dimColor wrap="truncate-end">{metaOf(a, ctx.at)}</Text>
+  const facts = factsOf(a, ctx.at)
+  const model = facts[0]?.[0] === t().modelWord ? facts[0] : undefined
   return (
-    <Box key="facts" flexDirection="row" flexWrap="wrap" columnGap={2}>
-      {factsOf(a, ctx.at).map(([label, value]) => (
-        <Text key={`fact-${label}`} size="footnote"><Text dimColor>{`${label} `}</Text><Text>{value}</Text></Text>
-      ))}
+    <Box key="facts" flexDirection="column">
+      {model ? <Text wrap="wrap"><Text dimColor>{`${model[0]} `}</Text><Text>{model[1]}</Text></Text> : null}
+      {factsRow(ui, { key: 'numbers', facts: model ? facts.slice(1) : facts })}
     </Box>
   )
 }
@@ -133,7 +142,7 @@ function factsTree(ui: Ui, a: AgentRun, ctx: RowContext) {
 // Who it is: the crab on the desktop, standing still (it is identity, not decoration); a state glyph on the terminal.
 function markOf(ui: Ui, a: AgentRun, ctx: RowContext, stuck: Stuck | null) {
   const { Box, Text } = ui
-  if (!ctx.isDesktop) return <Text color={statusKey(a, stuck)}>{GLYPH[KIND_STATUS[kindOf(a)]] ?? '●'}</Text>
+  if (!ctx.isDesktop) return <Text {...statusProps(a, stuck)}>{GLYPH[KIND_STATUS[kindOf(a)]] ?? '●'}</Text>
   const crab = cardCrabSvg({ ...dressOf(a), look: lookOf(a) })
   const alt = [lookOf(a).name, tradeWord(a)].filter(Boolean).join(' · ')
   return <Box flexShrink={0}>{picture(ui, { key: 'crab', at: `crab-${a.id}`, pic: { source: crab, alt, width: CARD_CRAB.w, height: CARD_CRAB.h } })}</Box>
@@ -143,15 +152,18 @@ function markOf(ui: Ui, a: AgentRun, ctx: RowContext, stuck: Stuck | null) {
 // may wrap under each other on a narrow pane; the press keeps its size (minWidth 0 lets the words give way).
 function nameLine(ui: Ui, a: AgentRun, ctx: RowContext, stuck: Stuck | null) {
   const { Box, Text } = ui
-  const isLive = ctx.isDesktop && isWorking(a) && !stuck
+  // A courier waiting on its worker or failed outside says so in words; the live dot beside them would contradict it.
+  const tone = a.outside ? outsideWords(a, t())?.tone : undefined
+  const isLive = ctx.isDesktop && isWorking(a) && !stuck && tone !== 'wait' && tone !== 'failed'
   const pulse = { source: pulseSvg(), alt: t().isRunning, width: PULSE, height: PULSE }
   return (
     <Box flexDirection="row" justifyContent="space-between" alignItems="center" columnGap={1}>
       <Box flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1} flexShrink={1} minWidth={0}>
-        <Text bold>{lookOf(a).name}</Text>
-        {a.outside || jobWord(a) === '' ? null : <Text dimColor>{`· ${jobWord(a)} ·`}</Text>}
+        {/* A hover on the row answers: the name underlines, its quiet job comes up to plain (rule D). */}
+        <Text bold hover={{ underline: true }}>{lookOf(a).name}</Text>
+        {a.outside || jobWord(a) === '' ? null : <Text dimColor hover={{ dimColor: false }}>{`· ${jobWord(a)} ·`}</Text>}
         {isLive && picture(ui, { key: 'live', at: `live-${a.id}`, pic: pulse })}
-        {a.outside ? outsideState(ui, a) : <Text color={statusKey(a, stuck)}>{statusWord(a, stuck)}</Text>}
+        {a.outside ? outsideState(ui, a) : <Text {...statusProps(a, stuck)}>{statusWord(a, stuck)}</Text>}
       </Box>
       <Box flexShrink={0}>{toggleTree(ui, { key: `open-${a.id}`, label: t().details, isOpen: ctx.selected === a.id, onPress: () => ctx.onToggle(a.id) })}</Box>
     </Box>
@@ -162,10 +174,13 @@ function nameLine(ui: Ui, a: AgentRun, ctx: RowContext, stuck: Stuck | null) {
 // whole, so the row leaves it out while its card is open.
 function sayTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const { Box, Text } = ui
-  const say = a.outside ? courierSay(a) : sayOf(a)
+  const isQuiet = stuckOf(a, ctx.at)?.isQuiet === true
+  // A helper gone quiet is not doing its last step now: that step is said as done, quietly.
+  const quietSay = isQuiet && (a.lastPlain || a.lastTool) ? { lead: t().saysStopped, text: sayOf({ ...a, status: 'failed' }).text } : null
+  const say = a.outside ? courierSay(a) : isQuiet ? quietSay : sayOf(a)
   if (say === null || ctx.selected === a.id) return null
-  const isEnded = !isOpen(a)
-  const mark = ctx.isDesktop && isEnded && picture(ui, { key: 'end', at: `end-${a.id}`, pic: { source: outcomeSvg(kindOf(a) === 'done'), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } })
+  const isEnded = !isOpen(a) || isQuiet
+  const mark = ctx.isDesktop && !isOpen(a) && picture(ui, { key: 'end', at: `end-${a.id}`, pic: { source: outcomeSvg(kindOf(a) === 'done'), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } })
   const line = (
     <Text dimColor={isEnded} maxLines={ctx.isDesktop ? 2 : 1} wrap={ctx.isDesktop ? 'wrap' : 'truncate-end'}>
       {ctx.isDesktop ? say.text : `${say.lead}: ${say.text}`}
@@ -189,7 +204,7 @@ function rowBody(ui: Ui, a: AgentRun, ctx: RowContext) {
       {markOf(ui, a, ctx, stuck)}
       <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0} rowGap={0}>
         {nameLine(ui, a, ctx, stuck)}
-        <Text weight="medium">{a.description || a.type}</Text>
+        <Text>{a.description || a.type}</Text>
         {outsideTree(ui, a, `outside-${a.id}`, true)}
         {sayTree(ui, a, ctx)}
         {factsTree(ui, a, ctx)}

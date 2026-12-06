@@ -143,3 +143,22 @@ test('the terminal row, and any row with no skin on, keep modz’s drawing as it
   const { part: _part, ...tree } = bare as Node & { part?: unknown }
   expect(tree).toEqual(modzRow('read'))
 })
+
+// modz's hover card and coloured icon (2026-12-06): the skin's row says the sentence once, wears modz's icon, and
+// carries the card in the flow under it, both in one keyed Box, so resting on the row shows the changed place.
+test('a skinned edit row carries modz’s hover card and its coloured icon, the sentence said once', { plugins: [MODZ_BENEATH] }, async ($, on) => {
+  stubEngine(on)
+  await start($)
+  const drawn: any = await drawnRow($, { ...call('Edit', { file_path: '/work/src/index.js', old_string: 'const a = 1', new_string: 'const a = 2' }), tool_use_id: 'peek' })
+  const anchor = (drawn.children as any[]).find(child => child?.props?.key === 'plain-peek')
+  const cards = (anchor.children as any[]).filter(child => child?.props?.display === 'none')
+  expect(cards).toHaveLength(1)
+  expect(cards[0].props.key).toBeUndefined()
+  expect(cards[0].hover).toEqual({ display: 'flex' })
+  expect(wordsOf(cards[0])).toEqual(['/work/src/index.js · 1 satır değişti', '- const a = 1', '+ const a = 2'])
+  const hide = (node: any): any => (node?.props?.display === 'none' ? null : node?.children ? { ...node, children: node.children.map(hide).filter((c: any) => c !== null) } : node)
+  const shown = hide(drawn)
+  expect(count(wordsOf(shown), 'index.js dosyasını değiştirdi')).toBe(1)
+  expect(linksOf(shown)).toEqual(['file:///work/src/index.js'])
+  expect(JSON.stringify(shown)).toContain('--c:#E58A5F')
+})

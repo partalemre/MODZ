@@ -60,7 +60,8 @@ for (const surface of SURFACES) {
     const ui = await mount($)
     await ui.press({ key: 'open-a1' })
     const all = await text(ui)
-    const order = ['Görev\ndo it', 'Sonuç', 'Adımlar', 'Dosyalar', 'hafıza %'].map(word => all.indexOf(word))
+    // A finished helper's result is the point of it: it leads, then its task, steps, files and usage.
+    const order = ['Sonuç', 'Görev\ndo it', 'Adımlar', 'Dosyalar', 'hafıza %'].map(word => all.indexOf(word))
     expect(order.every(at => at >= 0)).toBe(true)
     expect([...order].sort((x, y) => x - y)).toEqual(order)
     // Its model and time are on the row, once; the foot does not say them again.

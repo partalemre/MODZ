@@ -18,6 +18,10 @@ export const FACT_GAP = FACT_GAP_CELLS * PX_PER_CELL
 
 export type Tone = 'ok' | 'warn' | 'danger'
 
+// The way to the modz panel: its id among the row's facts, and its label, the same word in every language and on every
+// draw (strip.tsx, strip-row.tsx).
+export const PANEL = 'modz'
+
 /** `note` follows the value after a dot and gives way when the row is tight; `widest` is the longest reading. */
 export type Chip = { id: string; label: string; value: string; widest?: string; note?: string; tone?: Tone }
 

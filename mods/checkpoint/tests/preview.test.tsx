@@ -1,4 +1,6 @@
-import { mock, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
+
+import { fixedInks } from './inks'
 
 /** The test runner's console: bin/preview reads the trees it prints. */
 declare const console: { log: (text: string) => void }
@@ -64,7 +66,12 @@ async function open($: any, on: any, spec: Spec) {
   })
 }
 
-const dump = async (label: string, ui: any) => console.log(`@@TREE@@${label}@@${JSON.stringify(await ui.drawn())}`)
+// Every preview tree is also held to rule A: no fixed colour on a word or a frame.
+const dump = async (label: string, ui: any) => {
+  const tree = await ui.drawn()
+  expect(fixedInks(tree)).toEqual([])
+  console.log(`@@TREE@@${label}@@${JSON.stringify(tree)}`)
+}
 
 for (const [size, columns] of Object.entries(WIDTHS)) {
   for (const theme of ['dark', 'light']) {

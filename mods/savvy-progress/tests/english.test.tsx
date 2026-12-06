@@ -32,7 +32,7 @@ for (const surface of SURFACES) {
     await finish($, 'a1')
     await progress($, { done: 1 })
     const seen = await words(await pane($))
-    expectAll(seen, ['Of 2 helper agents, 1 working, 1 done', 'These agents: time ', ' · cost ≈$', ' tokens', 'Planned', '＋ New task'])
+    expectAll(seen, ['Of 2 helper agents, 1 working, 1 done', 'These agents:', 'cost ≈$', 'tokens ', 'Planned', '＋ New task'])
     expect(seen).not.toContain('25%')
   })
 

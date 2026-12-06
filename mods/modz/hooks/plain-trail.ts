@@ -7,15 +7,18 @@ import { kindOf, plainCall, purposeOf } from './kit/plain'
 import type { Kind } from './kit/plain'
 
 /** One call as a row or a group hands it over. */
-export type ToldCall = { tool: string; input: unknown; isRunning?: boolean; isErrored?: boolean; isInterrupted?: boolean; output?: unknown }
+export type ToldCall = { tool: string; input: unknown; isRunning?: boolean; isErrored?: boolean; isInterrupted?: boolean; output?: unknown; tool_use_id?: string }
 
 export type StepState = 'live' | 'done' | 'failed' | 'stopped'
 
 /** A file a step reads or changes: its name as the line says it, and its whole path, so the name can be pressed open. */
 export type StepFile = { name: string; path: string }
 
-/** `note` is the quiet half of the line; `count` is how many calls the step stands for; `files` are the ones it is about. */
-export type Step = { kind: Kind; text: string; note: string; count: number; state: StepState; files: StepFile[] }
+/**
+ * `note` is the quiet half of the line; `count` is how many calls the step stands for; `files` are the ones it is about.
+ * `ids`: its calls' ids, to know a step seen running; `call`: the one call it stands for, when it stands for one.
+ */
+export type Step = { kind: Kind; text: string; note: string; count: number; state: StepState; files: StepFile[]; ids?: string[]; call?: ToldCall }
 
 export type Trail = { steps: Step[]; more: number }
 
@@ -38,7 +41,7 @@ const MANY: Partial<Record<Kind, Record<Lang, (n: number) => string>>> = {
 // The worst that happened among a step's calls is what the step shows.
 const RANK: readonly StepState[] = ['done', 'live', 'stopped', 'failed']
 
-type Told = { kind: Kind; why: string; said: string; name: string; file?: StepFile; state: StepState }
+type Told = { kind: Kind; why: string; said: string; name: string; file?: StepFile; state: StepState; call: ToldCall }
 
 export const isTold = (tool: string): boolean => !HOUSEKEEPING.test(tool)
 
@@ -82,6 +85,7 @@ const toldOf = (call: ToldCall, lang: Lang, isWhole: boolean): Told => ({
   name: nameOf(call.input, isWhole),
   file: fileOf(call.input),
   state: stateOf(call),
+  call,
 })
 
 // Calls the agent described stand each for themselves; the rest gather by kind when the kind folds, else by sentence.
@@ -95,6 +99,12 @@ const listOf = (names: readonly string[]): string =>
   names.slice(0, NAMES_SHOWN).join(', ') + (names.length > NAMES_SHOWN ? ` +${names.length - NAMES_SHOWN}` : '')
 
 function stepOf(bucket: readonly Told[], lang: Lang): Step {
+  const own = { ids: bucket.flatMap(told => (told.call.tool_use_id === undefined ? [] : [told.call.tool_use_id])), call: bucket.length === 1 ? bucket[0]?.call : undefined }
+
+  return { ...sayStep(bucket, lang), ...own }
+}
+
+function sayStep(bucket: readonly Told[], lang: Lang): Step {
   const first = bucket[0] as Told
   const state = worst(bucket.map(told => told.state))
   const files = bucket.flatMap(told => (told.file === undefined ? [] : [told.file])).filter((file, i, all) => all.findIndex(other => other.path === file.path) === i)

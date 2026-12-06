@@ -1000,8 +1000,9 @@ function confirmCard(ui, model, width) {
   }, model.headline), detailsOf(ui, model, width));
 }
 
-const DARK = { sheet: "#191917", card: "#1F1F1C", inset: "#171715", line: "#2E2E2A", lineStrong: "#45443F", track: "#34332F", hi: "#F0EEE8", mid: "#C2BEB4", lo: "#8E8A80" };
-const LIGHT = { sheet: "#F4F2EC", card: "#FFFFFF", inset: "#F6F4EF", line: "#E4E0D6", lineStrong: "#CFC9BC", track: "#ECE8DF", hi: "#1C1B19", mid: "#4F4B44", lo: "#77726A" };
+const ink = (rgb, a) => `rgba(${rgb},${a})`;
+const DARK = { sheet: "transparent", card: ink("255,255,255", 0.05), inset: ink("255,255,255", 0.05), line: ink("255,255,255", 0.14), lineStrong: ink("255,255,255", 0.24), track: ink("255,255,255", 0.1), hi: ink("255,255,255", 0.92), mid: ink("255,255,255", 0.72), lo: ink("255,255,255", 0.52) };
+const LIGHT = { sheet: "transparent", card: ink("0,0,0", 0.04), inset: ink("0,0,0", 0.04), line: ink("0,0,0", 0.14), lineStrong: ink("0,0,0", 0.22), track: ink("0,0,0", 0.08), hi: ink("0,0,0", 0.9), mid: ink("0,0,0", 0.68), lo: ink("0,0,0", 0.52) };
 const ROLES = {
   read: { dark: { fg: "#7FB6E8", tint: "#1E2B37", line: "#2F4A63" }, light: { fg: "#2464A0", tint: "#E7F0F9", line: "#B9D3EC" } },
   edit: { dark: { fg: "#E58A5F", tint: "#38251D", line: "#6A3E2D" }, light: { fg: "#A94A26", tint: "#FBEDE6", line: "#EFC6B4" } },
@@ -1147,7 +1148,7 @@ function headerSvg(pending, width) {
   const head = headlineOf(pending);
   const subject = subjectOf(pending, width);
   return [
-    icon(head.tone === "danger" ? "key" : "shield", { x: 0, y: 19, size: HEAD_ICON, color: "var(--mid)" }),
+    icon(head.tone === "danger" ? "key" : "shield", { x: 0, y: 19, size: HEAD_ICON, color: `var(--${head.tone})` }),
     `<text x="${HEAD_X}" y="13" font-size="12" font-weight="600" style="fill:var(--lo)">${escape(head.eyebrow)}</text>`,
     `<text x="${width}" y="13" text-anchor="end" class="mono" font-size="11.5" style="fill:var(--lo)">${escape(subject)}</text>`,
     `<text x="${HEAD_X}" y="35" font-size="16" font-weight="600" style="fill:var(--hi)">${escape(fit(head.title, width - HEAD_X, { size: 16, isBold: true }))}</text>`
@@ -1190,6 +1191,7 @@ function leakSvg(pending, width) {
     source: [svgOpen(width, height), svgStyle(), headerSvg(pending, width), ...rows, moreRow, "</svg>"].join("")
   };
 }
+const TONE_KEY = { danger: "error", warn: "warning" };
 function desktopCard(ui, pending, spec) {
   const { Box, Svg } = ui;
   const width = svgWidth(spec.width);
@@ -1198,8 +1200,7 @@ function desktopCard(ui, pending, spec) {
   return h(Box, {
     flexDirection: "column",
     borderStyle: "single",
-    borderColor: role(tone, spec.isLight).line,
-    backgroundColor: palette(spec.isLight).card,
+    borderColor: TONE_KEY[tone],
     paddingX: 2,
     paddingY: 1
   }, h(Svg, {

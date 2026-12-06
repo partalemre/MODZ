@@ -42,18 +42,17 @@ export type OutsideWords = {
   short: { wait: string; left: string }
   /** The rest of that sentence, under the name line: what else it may be, where to look. */
   hint: { wait: (app: string) => string; left: (app: string) => string }
-  /** Beside a courier's name: it is no Claude helper. */
-  mark: string
-  /** Before its state sentence on a row. */
-  lead: string
+  /** Where it runs, so the person knows where to look: Codex on this Mac's command line (and that the ChatGPT app,
+   * where the person may look first, does not show it), Antigravity in a chat. */
+  where: { codex: string; notInApp: string; agy: (title: string | undefined) => string }
+  /** Before the file its result will be written to, while it works. */
+  lands: string
   /** Before the link to the report it wrote. */
   report: string
   /** What Codex's `-o` file is: its last message, not a report the worker wrote. */
   lastMessage: string
   /** The tokens the outside worker itself used, said as its own (never the helpers' total). */
   tokens: (app: string, n: string) => string
-  /** Where it runs and on which model the courier asked for. */
-  runsIn: (app: string, model: string | undefined) => string
   /** Under a courier's stop: stopping it leaves a worker that runs by itself at work. */
   stopNote: (app: string) => string
   /** The courier's own Claude model, named as the helper's so it is not read as the outside worker's. */
@@ -80,6 +79,8 @@ export type Strings = {
   tokens: string
   time: string
   running: string
+  /** The group of helpers that still run but have gone quiet. */
+  silentGroup: string
   finished: string
   planned: string
   empty: string
@@ -206,14 +207,13 @@ export type Strings = {
   /** The band's title with several helpers: the first one's task, and how many more tasks there are. */
   andMore: (first: string, n: number) => string
   /** The strip's way to the modz panel: one label whether the panel is open or not. */
-  stripPanel: string
   /** The teammate chip's press: opens the team room. */
   stripTeamPress: string
   /** Short weekday names, Sunday first. */
   stripDays: string[]
   stripResting: Record<'sleeping' | 'working' | 'happy' | 'worried', string>
   /** The scene's hover cards (strip-card.ts): a step's state and who worked on it, a crab's facts, each labelled. */
-  stripCard: { done: string; now: string; next: string; by: string; task: string; doing: string; time: string; cost: string; main: string; ended: string; failed: string; stopped: string; gone: string }
+  stripCard: { done: string; now: string; next: string; by: string; task: string; where: string; doing: string; time: string; cost: string; main: string; ended: string; failed: string; stopped: string; gone: string }
   /** The teammate chip: someone else on the same project, what they last did, and what they or their AI wrote. */
   stripTeam: {
     fresh: (n: number) => string
@@ -268,6 +268,8 @@ export type Strings = {
   agentShare: (pct: string) => string
   /** Leads an agent's one sentence: what it does now, what it found, why it stopped. */
   saysNow: string
+  /** A running helper's latest message, under its own heading. */
+  lastSaid: string
   saysFound: string
   saysStopped: string
   // The decimal mark numbers are written with: "1,68" in Turkish and Russian, "1.68" in English.

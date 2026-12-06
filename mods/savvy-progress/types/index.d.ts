@@ -116,8 +116,16 @@ export type Outside = {
   reportPath?: string
   /** Antigravity's conversation id. */
   conversationId?: string
-  /** The model the command asked for (an alias such as `pro`), not checked against the worker's own record. */
+  /** The model the command asked for (an alias such as `pro`), else the one its config file or wrapper names. */
   model?: string
+  /** Codex's thinking level: `-c model_reasoning_effort=…`, else its config file's. Antigravity says none. */
+  effort?: string
+  /** Antigravity's conversation title, as its app lists it. */
+  title?: string
+  /** Where the facts the command left out are read, once (hooks/outside-spec.ts): a Codex profile, an agy script. */
+  configFrom?: { profile?: string; script?: string }
+  /** Those files were read for this run: never again. */
+  isConfigRead?: boolean
   /** Codex's own "tokens used" figure. */
   tokens?: number
   /** When the worker was last seen to move: Antigravity's updateTime, or when a Codex command was last seen. */

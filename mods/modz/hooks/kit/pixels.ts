@@ -48,17 +48,33 @@ const FALLBACK = PIXEL_GLYPHS.cube as readonly string[]
 const ROUND = 0.22
 
 // `cellAttrs`: extra attributes for one cell by its row, column and letter, for a cascade as a word drops in.
-export type PixelOpts = { x: number; y: number; cell: number; pitch: number; className: string; cellAttrs?: (at: { row: number; col: number; index: number }) => string }
+// `toneClass`: a grid may mark cells `o` for a second, softer tone of the same colour; they get a group of their own.
+export type PixelOpts = {
+  x: number; y: number; cell: number; pitch: number; className: string; toneClass?: string
+  cellAttrs?: (at: { row: number; col: number; index: number; isTone: boolean }) => string
+}
 
 const num = (value: number): string => String(Math.round(value * 100) / 100)
 
-// The cells of one grid as rects in one group.
-function cells(grid: readonly string[], o: PixelOpts, index = 0): string {
-  const rects = grid.flatMap((row, r) => [...row].map((c, col) => (c === 'X'
-    ? `<rect x="${num(o.x + col * o.pitch)}" y="${num(o.y + r * o.pitch)}" width="${o.cell}" height="${o.cell}" rx="${num(o.cell * ROUND)}"${o.cellAttrs?.({ row: r, col, index }) ?? ''}/>`
-    : '')))
+function rectsOf(grid: readonly string[], o: PixelOpts, mark: string, index: number): string {
+  return grid.flatMap((row, r) => [...row].map((c, col) => (c === mark
+    ? `<rect x="${num(o.x + col * o.pitch)}" y="${num(o.y + r * o.pitch)}" width="${o.cell}" height="${o.cell}" rx="${num(o.cell * ROUND)}"${o.cellAttrs?.({ row: r, col, index, isTone: mark === 'o' }) ?? ''}/>`
+    : ''))).join('')
+}
 
-  return `<g class="${o.className}">${rects.join('')}</g>`
+// The cells of one grid as rects in one group; its `o` cells in a second group when a tone class is given.
+function cells(grid: readonly string[], o: PixelOpts, index = 0): string {
+  const main = `<g class="${o.className}">${rectsOf(grid, o, 'X', index)}</g>`
+  const tone = o.toneClass === undefined ? '' : rectsOf(grid, o, 'o', index)
+
+  return tone === '' ? main : `<g class="${o.toneClass}">${tone}</g>${main}`
+}
+
+// A grid of any cells (not only the named glyphs) centred in a `box`-px square whose top-left is (x, y).
+export function pixelGrid(grid: readonly string[], o: PixelOpts & { box: number }): string {
+  const size = sizeOf(grid, o.pitch, o.cell)
+
+  return cells(grid, { ...o, x: o.x + (o.box - size.width) / 2, y: o.y + (o.box - size.height) / 2 })
 }
 
 const sizeOf = (grid: readonly string[], pitch: number, cell: number) => ({
@@ -68,10 +84,7 @@ const sizeOf = (grid: readonly string[], pitch: number, cell: number) => ({
 
 // A glyph centred in a `box`-px square whose top-left is (x, y).
 export function pixelGlyph(name: string, o: PixelOpts & { box: number }): string {
-  const grid = PIXEL_GLYPHS[name] ?? FALLBACK
-  const size = sizeOf(grid, o.pitch, o.cell)
-
-  return cells(grid, { ...o, x: o.x + (o.box - size.width) / 2, y: o.y + (o.box - size.height) / 2 })
+  return pixelGrid(PIXEL_GLYPHS[name] ?? FALLBACK, o)
 }
 
 // A word in the film's letters from (x, y), `gap` px between letters; its width, to place what follows it.

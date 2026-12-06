@@ -8,7 +8,7 @@ import { desktopTree } from './hub-desk'
 import { firstRun, isFirstRun } from './first-run'
 import { GLYPH } from './kit/icons'
 import type { NowRow } from './now'
-import { detailText, GLYPH_COLOR, nowTerminal } from './now-pane'
+import { detailText, glyphColor, nowTerminal } from './now-pane'
 import type { Theme } from './theme'
 import { hubWords } from './words'
 
@@ -124,11 +124,10 @@ function terminalRow(ui: Ui, view: HubView, opts: { row: HubRow; panes: string[]
   const { row } = opts
   const card = row.card
   const hasDetail = card !== null && card.detail !== ''
-  const glyphColor = hasDetail ? GLYPH_COLOR[card.tone] : undefined
 
   return (
     <Box key={`row-${row.entry.pane}`} flexDirection="row" columnGap={1}>
-      {glyphColor === undefined ? <Text dimColor>{GLYPH[row.entry.icon]}</Text> : <Text color={glyphColor}>{GLYPH[row.entry.icon]}</Text>}
+      <Text color={glyphColor(row)}>{GLYPH[row.entry.icon]}</Text>
       <Text bold>{row.entry.title}</Text>
       {row.entry.badge === null ? null : <Text color="permission">{row.entry.badge}</Text>}
       {hasDetail ? detailText(ui, card.tone, card.detail) : <Text dimColor wrap="truncate">{row.entry.hint}</Text>}

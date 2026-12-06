@@ -25,6 +25,8 @@ export type Spy = {
   // The status files other sessions keep in ~/.claude/sessions, and the pids ps says still run.
   sessions?: Record<string, unknown>[]
   alive?: number[]
+  // Calls to session.surfaces (counted from 1) that reject.
+  failSurfaces?: number[]
   // terminal-notifier's own exit code, as when its notifications are turned off; others use exitCode.
   notifierExit?: number
 }
@@ -62,7 +64,14 @@ export async function setup($: any, on: any, spy: Spy) {
   const lang = spy.lang === undefined ? 'tr' : spy.lang
   mock.env(on, { ...(lang === null ? {} : { MODZ_LANG: lang }), ...(spy.host === undefined ? {} : { __CFBundleIdentifier: spy.host }) })
   on('session.start', () => ({ cwd: '/work/eliti' }))
-  on('session.surfaces', () => ({ value: [spy.surface] }))
+  // 'none': an engine nothing is attached to (a background or -p run).
+  let surfaceCalls = 0
+  on('session.surfaces', () => {
+    surfaceCalls += 1
+    if (spy.failSurfaces?.includes(surfaceCalls)) throw new Error('surfaces unavailable')
+
+    return { value: spy.surface === ('none' as Surface) ? [] : [spy.surface] }
+  })
   on('store.get', () => ({ value: undefined }))
   on('store.set', () => ({ value: undefined }))
   on('command.register', () => ({ value: undefined }))

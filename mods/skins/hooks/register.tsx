@@ -314,7 +314,7 @@ function onAppLook(on: On): void {
     const skin = prefs.app ? resolveSkin(prefs.skin, await read($, customAtom)) : undefined
 
     try {
-      if (!(await painter.paint(theme, skin))) $.ui.toast(say().appUnfit(prefs.skin))
+      if (!(await painter.paint(theme, { skin, isSky: prefs.sky }))) $.ui.toast(say().appUnfit(prefs.skin))
     } catch (error) {
       $.ui.log(`skins: app colours not set: ${String(error)}`, { to: 'debug' })
     }

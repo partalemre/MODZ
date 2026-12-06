@@ -217,6 +217,11 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   `e.props.bodyColumns`/viewport'tan hesaplanır, taşmaz.
 - **terminal:** aynı ağaç, Svg yerine metin: eyebrow → `● ETİKET` rol renginde, ölçer → `━━━━╸┊───`,
   ikon kutusu → tek glyph. Her UI testi iki yüzeyde koşar.
+- **arka plan (masaüstü, `/skin sky on`):** şeridin göğü pencerenin tamamının arkasında
+  (`savvy-progress/hooks/backdrop-scene.ts`). Renk ufukta toplanır, pencerenin ortası (sözlerin yeri) uygulamanın kendi
+  zeminidir; figür yok. Kural D burada da geçerli: tur sürerken bulutlar hızlanır ve tepelerin ardından Kiln
+  kıvılcımları yükselir, biten turun ufku Moss, başarısızın Flare ışır, dinlenirken gök neredeyse durur. Kaynakta
+  saniyeyle değişen şey yoktur: çizim ancak saat dilimi, hava ya da durum değişince yeniden kurulur.
 
 ## 8. Kod kuralları
 Dosya ≤300 satır, fonksiyon ≤40 satır, ≤3 parametre, sihirli sayı yok, boş catch yok. Davranış testi;

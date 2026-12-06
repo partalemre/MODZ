@@ -32,7 +32,7 @@ export const groundLine = (from: number, to: number, lift: number): string => cu
 // The sky per phase, on a light panel and on a dark one: its colour overhead, its colour at the horizon and how
 // strongly it washes the panel. Day is a little lighter than the panel, night darker; dawn and dusk glow low.
 type Wash = readonly [top: string, horizon: string, opacity: number]
-const SKY: Record<Phase, { light: Wash; dark: Wash }> = {
+export const SKY: Record<Phase, { light: Wash; dark: Wash }> = {
   dawn: { light: ['#C9D4F2', '#FFD9C2', 0.95], dark: ['#3A4470', '#C9826A', 0.42] },
   day: { light: ['#BBDCFA', '#EAF6FF', 0.95], dark: ['#3F78B8', '#7FB2DC', 0.44] },
   dusk: { light: ['#B9B4E6', '#FFC9A6', 0.95], dark: ['#2E2A5C', '#D9774F', 0.46] },
@@ -55,7 +55,7 @@ const landCss = (phase: Phase): string => {
 }
 
 // A steady number in [0, 1) for a place: the same land at every draw.
-const rnd = (i: number, salt: number): number => {
+export const rnd = (i: number, salt: number): number => {
   const v = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453
 
   return v - Math.floor(v)

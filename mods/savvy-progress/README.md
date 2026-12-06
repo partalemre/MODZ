@@ -75,6 +75,8 @@ The interface is English. Set `MODZ_LANG=tr` in the `env` block of `~/.claude/se
 
 The strip's sky follows the real sun and weather where you are. The place is your time zone's main city, read from the system's own zone table; set `MODZ_PLACE="41.01,28.97"` (latitude, longitude) for the exact spot. Sunrise and sunset are worked out on your machine. The sky is fair weather unless you set `MODZ_WEATHER=on`: then the weather comes from [Open-Meteo](https://open-meteo.com) every half hour, and the only thing sent is the place rounded to a tenth of a degree. Off by default, nothing leaves your machine.
 
+The same sky can stand behind the whole conversation in the desktop app: turn it on with the skins mod's `/skin sky on`. The sky's colour gathers low over far hills and leaves the middle of the window, where the words are, as the app draws it. It also says what the session is doing: while a turn runs, clouds move faster and embers rise from behind the hills; an answered turn leaves a green glow on the horizon for a while, a failed or stopped one a red glow; at rest the sky is almost still. It stands still when your system asks for reduced motion.
+
 ## Credits
 
 Adapted from [johnnyvizz/claude-kit](https://github.com/johnnyvizz/claude-kit) (`plugins/savvy-progress`), licensed MIT. The license file is in this folder.

@@ -56,6 +56,8 @@ export type SetupOptions = {
   undelivered?: string
   refuse?: string[]
   lang?: 'en' | 'tr'
+  /** Where the clock starts, in ms (0 when not given). */
+  now?: number
   /** What the store holds when the session starts: other sessions' heartbeats, the crab's count. */
   store?: Record<string, unknown>
   /** The session's id (`S1` when not given). */
@@ -91,7 +93,7 @@ function fsHooks(on: any, files: Record<string, Record<string, string>>) {
 export async function setup($: any, on: any, opts: SetupOptions = {}) {
   const store = new Map<string, unknown>(Object.entries(opts.store ?? {}))
   const world: World = { opened: [], closed: [], panes: [], toasts: [], sent: [], calls: [], spawns: [], roster: [], store }
-  const clock = mock.clock(on)
+  const clock = mock.clock(on, opts.now === undefined ? undefined : { now: opts.now })
   let spawned = 0
   let created = 0
   mock.env(on, { ...(opts.lang === 'en' ? {} : { MODZ_LANG: 'tr' }), ...opts.env })

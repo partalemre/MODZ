@@ -1,5 +1,5 @@
 import { expect } from 'claude-code/testing'
-import { modelStep, setup, spawn, test, tool } from './fixtures'
+import { SECOND, modelStep, setup, spawn, test, tool } from './fixtures'
 
 import { ENDED_HISTORY, addRun, endRun } from '../hooks/agents'
 import { reconcile } from '../hooks/roster'
@@ -23,7 +23,7 @@ test('an ended helper keeps only its newest steps, by an answer, a stop, or the 
   expect(running().history).toHaveLength(150)
 })
 
-// Each value's version moves by one per write; a small plugin reads them (the list, the index, a1's and a2's cards).
+// Each value's version moves by one per write; a small plugin reads them (the list, the index, a1's and a2's cards, the seconds clock).
 const VERSIONS = {
   name: 'versions',
   register(on: any) {
@@ -33,6 +33,7 @@ const VERSIONS = {
         await $.state.get({ plugin: 'savvy-progress', key: 'crewIndex' }),
         await $.state.get({ plugin: 'savvy-progress', key: 'crewCard', id: 'a1' }),
         await $.state.get({ plugin: 'savvy-progress', key: 'crewCard', id: 'a2' }),
+        await $.state.get({ plugin: 'savvy-progress', key: 'now' }),
       ]
       return { text: JSON.stringify(all.map((one: any) => one.version)) }
     })
@@ -48,5 +49,14 @@ test('a quick call of a helper is one write of the list, and of its own card; th
   const before = await versions($)
   await tool($, { tool: 'Read', file_path: '/w/a.ts', agentId: 'a1' })
   const after = await versions($)
-  expect(after.map((v, i) => v - (before[i] ?? 0))).toEqual([1, 0, 1, 0])
+  expect(after.map((v, i) => v - (before[i] ?? 0))).toEqual([1, 0, 1, 0, 0])
+})
+
+test('while a helper works, the beat writes no clock that moves each second', { plugins: [VERSIONS] }, async ($, on) => {
+  const { clock } = await setup($, on)
+  await spawn($, 'Work')
+  await modelStep($, 'a1')
+  const before = await versions($)
+  await clock.advance(3 * SECOND)
+  expect(((await versions($))[4] ?? 0) - (before[4] ?? 0)).toBe(0)
 })

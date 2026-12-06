@@ -25,7 +25,6 @@ import { syncCrew, writeAgents } from './crew-view'
 // State refs live in each file that reads them: the scan follows literals, not imports.
 const transcriptAtom = atom({ plugin: 'savvy-progress', key: 'transcript' } as const, '')
 const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
-const now = atom({ plugin: 'savvy-progress', key: 'now' } as const, 0)
 const minute = atom({ plugin: 'savvy-progress', key: 'minute' } as const, 0)
 const limit = atom({ plugin: 'savvy-progress', key: 'limit' } as const, null)
 const flow = atom({ plugin: 'savvy-progress', key: 'flow' } as const, null)
@@ -184,8 +183,8 @@ function startBeat($: EngineInterface): void {
       }
       const list = await read($, agents)
       if (!list.some(isRunning)) return
+      // Only the minute is written: no draw reads a clock that moves each second (a redraw a second cost the strip).
       const at = await $.clock.now()
-      await update($, now, () => at)
       const whole = Math.floor(at / MINUTE_MS) * MINUTE_MS
       if ((await read($, minute)) !== whole) await update($, minute, () => whole)
     })()

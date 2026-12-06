@@ -11,6 +11,7 @@ import { HomeButton } from './kit/home'
 import { setLang } from './kit/lang'
 import { paneMotion } from './kit/moving'
 import { pinned } from './kit/pin'
+import { liveFiles } from './scan-delta'
 import { isOffStage, shownOf } from './kit/stage'
 import { isTextSurface } from './kit/ui'
 import { paneTree } from './pane'
@@ -32,8 +33,10 @@ const REFRESH_MS = 120_000
 const DEFAULT_COLUMNS = 48
 
 type Timer = { cancel: () => void }
-const kept = { paths: null as Paths | null, isReading: false, waitingEstimate: null as readonly string[] | null, hasReadError: false, timer: null as Timer | null, platform: 'darwin', written: '' }
+const kept = { paths: null as Paths | null, isReading: false, waitingEstimate: null as readonly string[] | null, hasReadError: false, timer: null as Timer | null, platform: 'darwin', written: '', wasDrawn: false }
 const motion = paneMotion()
+// The live transcripts' summaries, kept for the engine's life so each timed read takes only their new bytes.
+const live = liveFiles()
 
 const why = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
@@ -46,6 +49,7 @@ function ioOf($: EngineInterface): Io {
     exists: path => $.fs.exists(path),
     isDir: async path => (await $.fs.stat(path)).kind === 'dir',
     spawn: argv => $.process.spawn({ argv, env: { LC_ALL: 'C' } }),
+    live,
     run: (argv, timeoutMs) => $.process.run(argv, { timeoutMs }),
     now: () => $.clock.now(),
     storeGet: key => $.store.get(key),
@@ -150,7 +154,18 @@ async function openPane($: EngineInterface): Promise<void> {
     await $.state.set({ plugin: 'projects', key: 'shown' }, shownOf(HUB_PANE, await $.clock.now()))
   }
   void refresh($)
-  kept.timer ??= $.clock.every(REFRESH_MS, () => void refresh($, true))
+  kept.timer ??= $.clock.every(REFRESH_MS, () => void timedRefresh($))
+}
+
+// A pane can go without this mod hearing a close (the app restarted, the engine's own close): the timed read that
+// finds it neither listed nor drawn since the last one stops, and the next open starts it again. A tab the desktop
+// kept draws while the engine no longer lists it, so a drawing counts as up.
+async function timedRefresh($: EngineInterface): Promise<void> {
+  const isListed = await $.ui.panes().then(panes => panes.some(pane => pane.id === PANE), () => true)
+  const isUp = isListed || kept.wasDrawn
+  kept.wasDrawn = false
+  if (isUp) return refresh($, true)
+  stopTimer()
 }
 
 function actionsOf($: EngineInterface, snapshot: Snapshot | null): PaneActions {
@@ -238,6 +253,12 @@ export const register: Register = on => {
     return done
   }).catch(($, e, next) => next(e))
 
+  on('session.end', ($, e, next) => {
+    stopTimer()
+
+    return next(e)
+  })
+
   on('ui.close', { id: PANE }, ($, e, next) => {
     stopTimer()
 
@@ -245,6 +266,7 @@ export const register: Register = on => {
   }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    kept.wasDrawn = true
     const ui = $.ui.resolve(e)
     const nowMs = await $.clock.now()
     const held = await read($, snapshotAtom)

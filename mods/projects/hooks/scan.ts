@@ -1,4 +1,6 @@
 import { keepCopies, shortId } from './copies'
+import { readGrown } from './scan-delta'
+import type { LiveFiles } from './scan-delta'
 import { plainRows } from './scan-plain'
 import type { FileSum, ModelSum, SharedReply } from '../types'
 
@@ -11,6 +13,8 @@ export type ScanIo = {
   list: (dir: string) => Promise<ScanEntry[]>
   spawn: (argv: readonly string[]) => ScanStream
   read: (path: string) => Promise<string>
+  // The engine's live files (scan-delta.ts); without it every changed file is read whole.
+  live?: LiveFiles
 }
 
 type Stamp = { path: string; size: number; mtimeMs: number }
@@ -23,7 +27,8 @@ const SYNTHETIC = '<synthetic>'
 
 // One F row per file and one R row per answer, with the hour it was written. A reply is written once per content block
 // with the same id, so per file the last usage of an id counts once. `split("", x)` empties an array in every awk.
-export const AWK = String.raw`
+// `line()` is one transcript line, shared with scan-delta.ts's read from an offset.
+export const AWK_LINE = String.raw`
 function flush(   id) {
   if (file == "") return
   print "F\t" file "\t" cwd "\t" title "\t" first "\t" last "\t" tools
@@ -31,24 +36,28 @@ function flush(   id) {
   split("", model); split("", hour); split("", ui); split("", uc); split("", ur); split("", uo)
 }
 function grab(text, re, skip) { return match(text, re) ? substr(text, RSTART + skip, RLENGTH - skip - 1) : "" }
-FNR == 1 { flush(); file = FILENAME; cwd = ""; title = ""; first = ""; last = ""; tools = 0 }
-{
+function line() {
   if (cwd == "" && index($0, "\"cwd\":\"")) cwd = grab($0, "\"cwd\":\"[^\"]*\"", 7)
   p = index($0, "\"timestamp\":\"")
   if (p) { t = substr($0, p + 13, 24); if (first == "") first = t; last = t }
   if (index($0, "\"type\":\"custom-title\"")) title = grab($0, "\"customTitle\":\"[^\"]*\"", 15)
   else if (title == "" && index($0, "\"type\":\"ai-title\"")) title = grab($0, "\"aiTitle\":\"[^\"]*\"", 11)
-  if (!index($0, "\"type\":\"assistant\"")) next
+  if (!index($0, "\"type\":\"assistant\"")) return
   if (index($0, "\"type\":\"tool_use\"")) tools++
-  u = index($0, "\"usage\":{\"input_tokens\":"); if (u == 0) next
-  if (!match($0, /"model":"[^"]*","id":"msg_[A-Za-z0-9]+"/)) next
+  u = index($0, "\"usage\":{\"input_tokens\":"); if (u == 0) return
+  if (!match($0, /"model":"[^"]*","id":"msg_[A-Za-z0-9]+"/)) return
   head = substr($0, RSTART + 9, RLENGTH - 9)
   split(head, parts, "\""); id = parts[5]
   rest = substr($0, u)
-  if (!match(rest, /"usage":\{"input_tokens":[0-9]+,"cache_creation_input_tokens":[0-9]+,"cache_read_input_tokens":[0-9]+,"output_tokens":[0-9]+/)) next
+  if (!match(rest, /"usage":\{"input_tokens":[0-9]+,"cache_creation_input_tokens":[0-9]+,"cache_read_input_tokens":[0-9]+,"output_tokens":[0-9]+/)) return
   split(substr(rest, RSTART, RLENGTH), v, /[:,]/)
   model[id] = parts[1]; hour[id] = p ? substr(t, 1, 13) : ""; ui[id] = v[3]; uc[id] = v[5]; ur[id] = v[7]; uo[id] = v[9]
 }
+`
+
+export const AWK = String.raw`${AWK_LINE}
+FNR == 1 { flush(); file = FILENAME; cwd = ""; title = ""; first = ""; last = ""; tools = 0 }
+{ line() }
 END { flush() }
 `
 
@@ -76,6 +85,15 @@ function addReply(sum: Parsed, id: string, reply: SharedReply): void {
   // build.ts's `spent`: reads from the cache are left out there too.
   if (reply.hour !== '') sum.hours[reply.hour] = (sum.hours[reply.hour] ?? 0) + reply.input + reply.cacheWrite + reply.output
   sum.replies.set(shortId(id), reply)
+}
+
+// A file's facts with its answers added up anew: what a read from an offset leaves, its answers merged by id.
+export function summed(facts: Omit<Parsed, 'models' | 'hours' | 'ids' | 'replies'>, replies: ReadonlyMap<string, SharedReply>): Parsed {
+  const sum: Parsed = { ...facts, models: {}, hours: {}, ids: '', replies: new Map() }
+  for (const [id, reply] of replies) addReply(sum, id, reply)
+  sum.ids = [...sum.replies.keys()].sort().join(' ')
+
+  return sum
 }
 
 // The awk output into summaries by path; a broken row is left out, never guessed at.
@@ -202,17 +220,28 @@ export async function scanFiles(io: ScanIo, root: string, kept: Readonly<Record<
     else changed.push(file)
   }
   const fresh = new Map<string, Parsed>()
-  for (let index = 0; index < changed.length; index += BATCH) {
-    const batch = changed.slice(index, index + BATCH)
+  const take = async (file: Stamp, sum: Parsed | undefined) => {
+    if (sum === undefined) return
+    fresh.set(file.path, sum)
+    const { replies: _replies, ...rest } = sum
+    next[file.path] = { ...rest, size: file.size, mtimeMs: file.mtimeMs, ...(isAgentFile(file.path) ? { agent: await agentOf(io, file.path) } : {}) }
+  }
+  // A file that changed in the last read too is live: read on from where it stopped. The rest, and all of them when
+  // that cannot run, are read whole.
+  const { live } = io
+  const isLive = (file: Stamp) => live !== undefined && (live.carried.has(file.path) || live.lastChanged.has(file.path))
+  const grown = live === undefined ? null : await readGrown(io, changed.filter(isLive), live)
+  const whole = grown === null ? changed : changed.filter(file => !isLive(file))
+  for (const file of changed) if (grown?.has(file.path)) await take(file, grown.get(file.path))
+  for (let index = 0; index < whole.length; index += BATCH) {
+    const batch = whole.slice(index, index + BATCH)
     const sums = parseOutput(await readBatch(io, batch.map(file => file.path)))
     for (const file of batch) {
-      const sum = sums.get(file.path)
-      if (sum === undefined) continue
-      fresh.set(file.path, sum)
-      const { replies: _replies, ...rest } = sum
-      next[file.path] = { ...rest, size: file.size, mtimeMs: file.mtimeMs, ...(isAgentFile(file.path) ? { agent: await agentOf(io, file.path) } : {}) }
+      live?.carried.delete(file.path)
+      await take(file, sums.get(file.path))
     }
   }
+  if (live !== undefined) live.lastChanged = new Set(changed.map(file => file.path))
   keepCopies(next, fresh, kept)
 
   return next

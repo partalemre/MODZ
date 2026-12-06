@@ -11,7 +11,7 @@ const paneOf = () => ({
   props: { title: 'Projects', isFocused: false, bodyColumns: 56, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} },
 }) as const
 
-type World = { hubs: unknown[]; busy: unknown[]; isWriteBroken: boolean }
+type World = { hubs: unknown[]; busy: unknown[]; isWriteBroken: boolean; panes: string[]; scans: number; hold: Promise<void> | null }
 
 async function start($: any, on: any, world: World) {
   const clock = mock.clock(on)
@@ -19,12 +19,20 @@ async function start($: any, on: any, world: World) {
   for (const name of ['command.register', 'ui.log', 'ui.status', 'store.set']) on(name, () => ({ value: undefined }))
   on('session.start', () => ({ cwd: '/w' }))
   on('ui.render', () => ({ type: 'engine', ref: 1 }))
-  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('ui.open', (_: any, e: any) => (world.panes = [...world.panes, e.id], { value: { isPlaced: true } }))
+  on('ui.close', (_: any, e: any) => (world.panes = world.panes.filter(id => id !== e.id), { value: undefined }))
+  on('ui.panes', () => ({ value: world.panes.map(id => ({ id, isPlaced: true })) }))
   on('classic.SessionStart', () => ({}))
   on('process.run', () => ({ value: { exitCode: 0, stdout: 'Darwin', stderr: '' } }))
   on('store.get', () => ({ value: undefined }))
   on('fs.read', () => ({ value: '' }))
-  on('fs.list', () => ({ value: [] }))
+  on('fs.list', async (_: any, e: any) => {
+    if (e.path !== '/c/projects') return { value: [] }
+    world.scans += 1
+    await world.hold
+
+    return { value: [] }
+  })
   on('fs.write', () => {
     if (world.isWriteBroken) throw new Error('disk full')
 
@@ -38,7 +46,7 @@ async function start($: any, on: any, world: World) {
   return clock
 }
 
-const worldOf = (over: Partial<World> = {}): World => ({ hubs: [], busy: [], isWriteBroken: false, ...over })
+const worldOf = (over: Partial<World> = {}): World => ({ hubs: [], busy: [], isWriteBroken: false, panes: [], scans: 0, hold: null, ...over })
 
 test('a timed refresh that changes nothing neither rewrites the hub card nor says it is scanning', async ($: any, on: any) => {
   const world = worldOf()
@@ -84,4 +92,83 @@ test('git facts are read again only when HEAD, the index or the reflog moved; th
   stamp.mtimeMs = 2
   await readGit(io, '/cache/a')
   expect(argv.slice(reads + 1).some(line => line.startsWith('log'))).toBe(true)
+})
+
+// Closes the pane as the app's ✕ does: through the engine, so this mod hears ui.close.
+const closer = {
+  name: 'closer',
+  register(on: any) {
+    on('command.run', { command: 'close-projects' }, async ($: any) => (await $.ui.close({ id: 'projects' }), {}))
+  },
+}
+
+test('the timed read stops when the pane closes', { plugins: [closer] } as any, async ($: any, on: any) => {
+  const world = worldOf()
+  const clock = await start($, on, world)
+  await $.command.run({ command: 'projects', args: '' })
+  await clock.advance(REFRESH_MS)
+  await $.command.run({ command: 'close-projects', args: '' })
+  const scans = world.scans
+
+  await clock.advance(REFRESH_MS * 3)
+  expect(world.scans).toBe(scans)
+})
+
+test('the timed read stops when the pane is gone without a close (an app restart), and an open starts it again', async ($: any, on: any) => {
+  const world = worldOf()
+  const clock = await start($, on, world)
+  await $.command.run({ command: 'projects', args: '' })
+  await clock.advance(REFRESH_MS)
+  world.panes = []
+  const scans = world.scans
+
+  await clock.advance(REFRESH_MS * 3)
+  expect(world.scans).toBe(scans)
+
+  await $.command.run({ command: 'projects', args: '' })
+  await clock.advance(REFRESH_MS)
+  expect(world.scans).toBe(scans + 2)
+})
+
+test('the session ending stops the timed read', async ($: any, on: any) => {
+  const world = worldOf()
+  on('session.end', (_: any, e: any) => ({ sessionId: e.sessionId }))
+  const clock = await start($, on, world)
+  await $.command.run({ command: 'projects', args: '' })
+  await $.session.end({ reason: 'clear', sessionId: 's1', resume: { id: 's1' } })
+  // The opening read may still land; only the timed ones must stop.
+  await clock.advance(1)
+  const scans = world.scans
+
+  await clock.advance(REFRESH_MS * 3)
+  expect(world.scans).toBe(scans)
+})
+
+test('a read never starts while another still runs', async ($: any, on: any) => {
+  let release = () => {}
+  const world = worldOf({ hold: new Promise<void>(done => (release = done)) })
+  const clock = await start($, on, world)
+  await $.command.run({ command: 'projects', args: '' })
+  await $.command.run({ command: 'projects', args: '' })
+  await clock.advance(REFRESH_MS * 2)
+  expect(world.scans).toBe(1)
+
+  release()
+  await clock.advance(REFRESH_MS)
+  expect(world.scans).toBe(2)
+})
+
+test('a tab the desktop kept, drawn while the engine no longer lists its pane, keeps being read', async ($: any, on: any) => {
+  const world = worldOf()
+  const clock = await start($, on, world)
+  await $.command.run({ command: 'projects', args: '' })
+  const pane = await $.ui.mount(paneOf())
+  world.panes = []
+  const scans = world.scans
+
+  for (let tick = 0; tick < 3; tick++) {
+    await pane.redraw(paneOf().props)
+    await clock.advance(REFRESH_MS)
+  }
+  expect(world.scans).toBe(scans + 3)
 })

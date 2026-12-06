@@ -3131,6 +3131,7 @@ function fromDeskPlan(tasks, plan) {
     return start !== -1 && task.status === "in_progress" ? { ...task, status: "pending" } : task;
   });
 }
+const isLastStepLeft = (tasks) => tasks.length > 0 && tasks.at(-1)?.status === "in_progress" && tasks.slice(0, -1).every((task) => task.status === "completed");
 function finished(tasks) {
   return tasks.map((task) => ({ ...task, status: "completed" }));
 }
@@ -3151,7 +3152,7 @@ const LIVE_AGENT = ["async_launched", "teammate_spawned"];
 const DESK_PLAN = "mcp__ccd_turn__update_plan";
 const DESK_WRAP_UP = "mcp__ccd_turn__wrap_up";
 const hubRef = { plugin: "plan-steps", key: "hub" };
-const flags = { cwd: "", isWrapUpPending: false, isStatusLine: false, isSettled: false, touchedAt: -1, quiet: null, status: null };
+const flags = { cwd: "", isWrapUpPending: false, isDeskList: false, isStatusLine: false, isSettled: false, touchedAt: -1, quiet: null, status: null };
 function showStatus($, text) {
   if (text === flags.status)
     return;
@@ -3258,9 +3259,12 @@ async function deskTasks($, skipId, isTurnOver = false) {
 }
 async function afterTasks($, call, ran) {
   const isMainLoop = call.agentId === undefined;
-  if (call.tool === "TodoWrite" && isMainLoop)
+  if (call.tool === "TodoWrite" && isMainLoop) {
+    flags.isDeskList = false;
     await setTasks($, () => fromTodos(call.todos));
+  }
   if (call.tool === DESK_PLAN && isMainLoop) {
+    flags.isDeskList = true;
     const before = await deskTasks($, call.tool_use_id);
     await setTasks($, (tasks) => fromDeskPlan(before.length > 0 ? before : tasks, call));
   }
@@ -3351,7 +3355,9 @@ function tracking(on) {
     const isWrapped = agentId === undefined && flags.isWrapUpPending;
     if (agentId === undefined)
       flags.isWrapUpPending = false;
-    if (isWrapped && e.reason === "answer" && (await read($, tasksAtom)).length > 0)
+    const tasks = await read($, tasksAtom);
+    const isLastLeft = flags.isDeskList && isLastStepLeft(tasks);
+    if ((isWrapped || isLastLeft) && agentId === undefined && e.reason === "answer" && tasks.length > 0)
       await setTasks($, finished);
     return next(e);
   }).catch(($, e, next) => next(e));

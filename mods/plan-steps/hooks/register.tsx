@@ -14,7 +14,7 @@ import { wirePane } from './pane-hook'
 import { baseName } from './parse'
 import { addAgent, addFile, currentIndex, freshTracks, isNewList, observe, progressOf, settleAgents } from './progress'
 import { approvedDoc, fileDoc, isReplacing, mayHoldPlan, statusText } from './plan'
-import { createdId, createTask, finished, fromDeskPlan, fromTodos, replayDesk, updateTask } from './tasks'
+import { createdId, createTask, finished, fromDeskPlan, fromTodos, isLastStepLeft, replayDesk, updateTask } from './tasks'
 import type { HubCard, PlanDoc, PlanTask, StepTrack } from '../types'
 import { setLang } from './kit/lang'
 import { words } from './words'
@@ -35,7 +35,7 @@ type Timer = { cancel: () => void }
 
 // Session-local facts. `isSettled`: a finished plan's status line was cleared. `touchedAt`: the last
 // time the plan or the step under way moved; `quiet` re-checks the status line once that goes stale.
-const flags = { cwd: '', isWrapUpPending: false, isStatusLine: false, isSettled: false, touchedAt: -1, quiet: null as Timer | null, status: null as string | undefined | null }
+const flags = { cwd: '', isWrapUpPending: false, isDeskList: false, isStatusLine: false, isSettled: false, touchedAt: -1, quiet: null as Timer | null, status: null as string | undefined | null }
 
 // Every sync recomputes the status line; it is sent only when its words change.
 function showStatus($: EngineInterface, text: string | undefined): void {
@@ -165,8 +165,12 @@ async function deskTasks($: EngineInterface, skipId?: unknown, isTurnOver = fals
 // The task list is the main loop's own (TodoWrite); TaskCreate/TaskUpdate share one list across loops.
 async function afterTasks($: EngineInterface, call: Call, ran: Ran): Promise<void> {
   const isMainLoop = call.agentId === undefined
-  if (call.tool === 'TodoWrite' && isMainLoop) await setTasks($, () => fromTodos(call.todos))
+  if (call.tool === 'TodoWrite' && isMainLoop) {
+    flags.isDeskList = false
+    await setTasks($, () => fromTodos(call.todos))
+  }
   if (call.tool === DESK_PLAN && isMainLoop) {
+    flags.isDeskList = true
     const before = await deskTasks($, call.tool_use_id)
     await setTasks($, tasks => fromDeskPlan(before.length > 0 ? before : tasks, call))
   }
@@ -262,7 +266,11 @@ function tracking(on: On): void {
     }
     const isWrapped = agentId === undefined && flags.isWrapUpPending
     if (agentId === undefined) flags.isWrapUpPending = false
-    if (isWrapped && e.reason === 'answer' && (await read($, tasksAtom)).length > 0) await setTasks($, finished)
+    const tasks = await read($, tasksAtom)
+    // The app also ticks off the desktop list's last step left under way when the turn ends normally ("leave the
+    // last step in_progress"); kept open, the finish guard sent "continue the plan" for a step already done.
+    const isLastLeft = flags.isDeskList && isLastStepLeft(tasks)
+    if ((isWrapped || isLastLeft) && agentId === undefined && e.reason === 'answer' && tasks.length > 0) await setTasks($, finished)
 
     return next(e)
   }).catch(($, e, next) => next(e))

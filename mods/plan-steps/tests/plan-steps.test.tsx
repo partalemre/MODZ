@@ -336,6 +336,21 @@ test('the desktop task list (update_plan, wrap_up) is the plan, as TodoWrite is'
   expect(lastStatus()).toBe('plan 3/3 · tamam')
 })
 
+test('a turn that ends with only the last desktop step under way ticks it off, as the app does', async ($: any, on: any) => {
+  await setup($, on)
+  await $.tool.call({ tool: 'mcp__ccd_turn__update_plan', items: [{ content: 'A', status: 'completed' }, { content: 'B', status: 'in_progress' }] })
+  expect(lastStatus()).toBe('plan 1/2 · B')
+  await $.turn.complete({ answer: 'bitti', durationMs: 1, isAborted: false, turnId: 'main-3', reason: 'answer' })
+  expect(lastStatus()).toBe('plan 2/2 · tamam')
+})
+
+test('a turn that ends with an earlier step still open leaves the list open', async ($: any, on: any) => {
+  await setup($, on)
+  await $.tool.call({ tool: 'mcp__ccd_turn__update_plan', items: [{ content: 'A', status: 'in_progress' }, { content: 'B', status: 'pending' }] })
+  await $.turn.complete({ answer: 'bitti', durationMs: 1, isAborted: false, turnId: 'main-4', reason: 'answer' })
+  expect(lastStatus()).toBe('plan 0/2 · A')
+})
+
 test('a turn stopped after a wrap-up leaves the list as it stood', async ($: any, on: any) => {
   await setup($, on)
   await $.tool.call({ tool: 'mcp__ccd_turn__update_plan', items: [{ content: 'A', status: 'in_progress' }, { content: 'B', status: 'pending' }] })

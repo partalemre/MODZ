@@ -2252,7 +2252,11 @@ const LOG_KEY = "hud-pro.past";
 const PAST_REFRESH_MS = 300000;
 const pastAtom = atom({ plugin: "hud-pro", key: "past" }, null);
 const rootAtom = atom({ plugin: "hud-pro", key: "pastRoot" }, "");
-const kept = { log: null, isLoaded: false, isReading: false, isTicking: false, triedAt: Number.NEGATIVE_INFINITY };
+const kept = { log: null, isLoaded: false, isReading: false, timer: null, triedAt: Number.NEGATIVE_INFINITY };
+function stopTicking() {
+  kept.timer?.cancel();
+  kept.timer = null;
+}
 const folderOf = (path) => path.slice(0, Math.max(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"))));
 const rootOf = (transcript) => transcript.endsWith(".jsonl") ? folderOf(folderOf(transcript)) : "";
 const why = (error) => error instanceof Error ? error.message : String(error);
@@ -2298,11 +2302,16 @@ async function readIfOld($) {
 }
 async function tick($) {
   try {
-    const stage = (await $.state.get({ plugin: "modz", key: "stage" })).value;
-    const drawn = (await $.state.get({ plugin: "modz", key: "drawn" })).value;
+    const stage = await $.state.get({ plugin: "modz", key: "stage" }).then((got) => got.value, () => {
+      return;
+    });
+    const drawn = await $.state.get({ plugin: "modz", key: "drawn" }).then((got) => got.value, () => {
+      return;
+    });
     const isPage = stage?.pane === HUB_PANE && Array.isArray(drawn) && drawn.includes(HUB_PANE);
     if (isPage || (await $.ui.panes()).some((pane) => pane.id === PANE))
-      await readIfOld($);
+      return await readIfOld($);
+    stopTicking();
   } catch (error) {
     $.ui.log(`hud-pro: history tick failed (${why(error)})`, { to: "debug" });
   }
@@ -2310,9 +2319,7 @@ async function tick($) {
 async function startReading($) {
   try {
     await readIfOld($);
-    if (!kept.isTicking)
-      $.clock.every(PAST_REFRESH_MS, () => void tick($));
-    kept.isTicking = true;
+    kept.timer ??= $.clock.every(PAST_REFRESH_MS, () => void tick($));
   } catch (error) {
     $.ui.log(`hud-pro: history read not started (${why(error)})`, { to: "debug" });
   }
@@ -2324,6 +2331,10 @@ function onPast(on) {
       await update($, rootAtom, () => root);
     return next(e);
   }).catch(($, e, next) => next(e));
+  on("session.end", ($, e, next) => {
+    stopTicking();
+    return next(e);
+  });
   on("ui.open", async ($, e, next) => {
     const opened = await next(e);
     if (e.id === PANE)

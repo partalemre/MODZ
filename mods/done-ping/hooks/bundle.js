@@ -286,7 +286,7 @@ function othersRow(ui, others, theirs) {
   }, w.more(more)), theirs);
 }
 
-const POLL_MS = 4000;
+const POLL_MS = 15000;
 const PS_TIMEOUT_MS = 5000;
 function whereOf(s) {
   const folder = (typeof s.cwd === "string" ? s.cwd : "").split(/[\\/]/).filter(Boolean).pop() ?? "Claude";
@@ -710,7 +710,8 @@ async function showNotice($, ping) {
 }
 const others = { watcher: null };
 async function lookAtOthers($) {
-  if (!await read($, enabledAtom))
+  const surfaces = await $.session.surfaces().catch(() => null);
+  if (!await read($, enabledAtom) || surfaces?.length === 0)
     return;
   const shown = await others.watcher?.look();
   if (shown == null)
@@ -725,8 +726,9 @@ async function watchOthers($) {
     run: (argv, init) => $.process.run(argv, init),
     sessionId: () => $.session.id()
   });
-  await lookAtOthers($);
-  $.clock.every(POLL_MS, () => void lookAtOthers($).catch(() => $.ui.log("done-ping: could not read other sessions", { to: "debug" })));
+  const look = () => lookAtOthers($).catch(() => $.ui.log("done-ping: could not read other sessions", { to: "debug" }));
+  $.clock.every(POLL_MS, () => void look());
+  await look();
 }
 function ioOf($) {
   return {

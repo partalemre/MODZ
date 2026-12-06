@@ -4,7 +4,8 @@ import type { OtherNeed } from '../types'
 // Each session keeps its status in <config dir>/sessions/<pid>.json; one that crashed leaves its file behind, so `ps`
 // confirms the process still runs. Only that folder is read, and nothing is sent anywhere.
 
-export const POLL_MS = 4_000
+// No event tells this engine of another's status, so its file is read; ps runs only when one waits.
+export const POLL_MS = 15_000
 const PS_TIMEOUT_MS = 5_000
 
 type Status = { pid?: unknown; sessionId?: unknown; status?: unknown; waitingFor?: unknown; cwd?: unknown; name?: unknown; nameSource?: unknown; entrypoint?: unknown }

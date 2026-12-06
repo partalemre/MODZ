@@ -57,7 +57,8 @@ function headline(report: Report): { payload: string; tail: string } {
 
 function action(report: Report): View['action'] {
   if (report.count === 0) return { label: 'Yine de çalıştır', hotkey: 'c' }
-  if (report.kind === 'files') return { label: `${report.count} dosyayı sil`, hotkey: 's' }
+  // The count stays in the headline: a desktop replays a press after waking only onto an unchanged label (kit/press.tsx).
+  if (report.kind === 'files') return { label: 'Dosyaları sil', hotkey: 's' }
   if (report.kind === 'changes') return { label: 'Değişiklikleri sil', hotkey: 's' }
   if (report.kind === 'commits' && report.where?.includes('/')) return { label: 'Üstüne yazarak gönder', hotkey: 'z' }
   if (report.kind === 'migrations') return { label: 'Veritabanını değiştir', hotkey: 'u' }
@@ -72,15 +73,18 @@ const notes: Notes = {
   statusFailed: error => `Kaydedilmemiş değişikliklere bakılamadı (git status çalışmadı: ${error})`,
   refMissing: ref => `${ref} bu bilgisayarda yok; hangi kayıtların silineceği bilinemiyor. Önce ortak kopyadan al (git fetch).`,
   noDroppedCommits: ref => `${ref} üzerinde silinecek kayıt yok (ortak kopyaya son bakışa göre).`,
-  cannotListMigrations: 'Bu araç için sırada bekleyen veritabanı değişiklikleri (migration) listelenemiyor.',
-  migrationsFailed: argv => `Sırada bekleyen veritabanı değişiklikleri listelenemedi (${argv} başarısız).`,
+  cannotListMigrations: 'Sırada bekleyen veritabanı değişiklikleri (migration) burada gösterilmiyor: listelemek, sen yanıt vermeden projenin kodunu çalıştırırdı.',
   unmeasured: reason => `Ölçülemedi: ${reason}`,
   missingFolder: dir => `${dir} klasörü bulunamadı, bu yüzden ne değişeceği ölçülemedi.`,
   fromInput: label => `${label} girdisindeki yollara uygulanıyor; neyi değiştireceği önceden ölçülemiyor.`,
   findUnmeasured: 'Bu arama silmenin yanında başka bir iş de yapıyor; ne sileceğini görmek için önceden güvenle denenemez.',
   device: path => `Bu komut doğrudan ${path} aygıtına yazıyor; bütün bir diski silebilir.`,
   database: statement => `Bu komut veritabanında ${statement} çalıştırıyor. Neyin gideceği buradan ölçülemiyor ve buradan geri alınamaz.`,
+  pipedShell: isDownloaded => (isDownloaded
+    ? 'Bu, internetten indirilen bir betiği doğrudan kabukta çalıştırıyor. Ne yapacağı ancak çalışırken belli olur; burada ölçülemez ve bu bilgisayarın izin verdiği her şeyi değiştirebilir.'
+    : 'Bu, bir kabuğa borulanan metni çalıştırıyor. Neyi çalıştıracağı ancak çalışırken belli olur; neyi değiştireceği önceden ölçülemez.'),
   toolFailed: argv => `Neyin kaldırılacağı listelenemedi (${argv} başarısız).`,
+  toolNotTried: 'Neyi kaldıracağını görmek için önceden denenmedi: deneme, sen yanıt vermeden komutun adını verdiği bir programı başlatır ya da başka bir makineye bağlanırdı.',
   alsoDrops: (count, branch) => `Ayrıca ${branch} çalışma dalı ${count} kayıt geriye gider.`,
 }
 
@@ -106,6 +110,7 @@ export const TR: Words = {
   fullCommand: command => `tam komut: ${command}`,
   kept: 'Tutuldu. Hiçbir şey kaybolmadı.',
   hubWaiting: command => `Cevabını bekliyor: ${command}`,
+  hubTitle: 'Riskli komut kontrolü',
   cancelWhy: 'the user pressed Vazgeç (cancel)',
   context: ({ where, folder }) => `${where === null ? '' : `${where} · `}${folder === '' ? '' : `${folder} içinde`}`,
   size: trSize,

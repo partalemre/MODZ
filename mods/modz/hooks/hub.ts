@@ -25,7 +25,10 @@ export type HubEntry = {
   isGuest: boolean
 }
 
-export const SECTIONS: Section[] = ['work', 'safety', 'meter']
+export const SECTIONS: Section[] = ['work', 'safety', 'meter', 'upkeep']
+
+// The section drawn folded until the person opens it: the hub's own upkeep, seldom needed.
+export const FOLDED_SECTION: Section = 'upkeep'
 
 // The catalog is this mod's own second pane, a tab beside the hub.
 export const MODS_PANE = 'modz-mods'
@@ -42,22 +45,23 @@ export const HOLD_PANE = 'modz-hold'
 
 type EntryBase = Omit<HubEntry, 'title' | 'hint' | 'badge' | 'isGuest'> & { isBeta?: true }
 
+// Daily things first: the work, then what keeps it safe, then usage and settings; the hub's own upkeep last, folded.
 const BASES: EntryBase[] = [
-  { pane: 'agents', mod: 'savvy-progress', icon: 'sparkle', role: 'run', section: 'work' },
-  { pane: 'files', mod: 'filetree', icon: 'folder', role: 'read', section: 'work' },
   { pane: 'plan', mod: 'plan-steps', icon: 'list', role: 'plan', section: 'work' },
-  { pane: 'transceiver', mod: 'transceiver', icon: 'bell', role: 'read', section: 'work', isBeta: true },
+  { pane: 'agents', mod: 'savvy-progress', icon: 'sparkle', role: 'plan', section: 'work' },
+  { pane: 'files', mod: 'filetree', icon: 'folder', role: 'read', section: 'work' },
   { pane: 'replay', mod: 'replay-theater', icon: 'rewind', role: 'plan', section: 'work' },
+  { pane: 'transceiver', mod: 'transceiver', icon: 'bell', role: 'read', section: 'work', isBeta: true },
   { pane: 'tests', mod: 'test-badge', icon: 'check', role: 'ok', section: 'safety' },
   { pane: 'checkpoints', mod: 'checkpoint', icon: 'bookmark', role: 'ok', section: 'safety' },
   { pane: 'usage', mod: 'hud-pro', icon: 'gauge', role: 'warn', section: 'meter' },
   { pane: 'effort', mod: 'effort-router', icon: 'bolt', role: 'run', section: 'meter' },
   { pane: 'handoff', mod: 'handoff', icon: 'flag', role: 'plan', section: 'meter' },
   { pane: 'skins', mod: 'skins', icon: 'eye', role: 'edit', section: 'meter' },
-  { pane: MODS_PANE, mod: 'modz', icon: 'cube', role: 'edit', section: 'meter' },
-  { pane: LINKS_PANE, mod: LINKS_PANE, icon: 'plug', role: 'read', section: 'meter' },
-  { pane: WEIGHT_PANE, mod: WEIGHT_PANE, icon: 'trash', role: 'warn', section: 'meter' },
-  { pane: UPDATES_PANE, mod: UPDATES_PANE, icon: 'layers', role: 'ok', section: 'meter' },
+  { pane: MODS_PANE, mod: 'modz', icon: 'cube', role: 'edit', section: 'upkeep' },
+  { pane: LINKS_PANE, mod: LINKS_PANE, icon: 'plug', role: 'read', section: 'upkeep' },
+  { pane: WEIGHT_PANE, mod: WEIGHT_PANE, icon: 'trash', role: 'warn', section: 'upkeep' },
+  { pane: UPDATES_PANE, mod: UPDATES_PANE, icon: 'layers', role: 'ok', section: 'upkeep' },
 ]
 
 // The hub's own rows with their title and hint in the interface language, read when drawn.
@@ -77,7 +81,8 @@ function guestEntry(mod: string, card: HubCard): HubEntry {
 export const modsTitle = (): string => paneWords(MODS_PANE).title
 
 const TONES: HubTone[] = ['idle', 'live', 'ok', 'warn', 'bad']
-const DETAIL_MAX = 60
+// Words are drawn whole and wrap (DESIGN.md §10.5); the cap only keeps a runaway card from filling the pane.
+const DETAIL_MAX = 200
 const TITLE_MAX = 32
 const BADGE_MAX = 12
 // What `$.ui.open` admits as a pane id, so a row's keys stay well formed.
@@ -162,7 +167,7 @@ export const withHosted = (presence: (mod: string) => Presence, isHosting: boole
 const isSilentBand = (card: HubCard): boolean => card.isBandOnly === true && card.detail === ''
 
 // The terminal's row hotkeys: the digits in keyboard order, so a tenth row still gets one.
-const HOTKEYS = '1234567890'
+export const HOTKEYS = '1234567890'
 
 // A pane belongs to one mod, so only that mod's own card fills its row: a card left behind by a
 // removed mod (or another mod claiming the pane) is never drawn. The catalog is always offered; a
@@ -180,9 +185,13 @@ function candidates(cards: Record<string, HubCard>, presence: (mod: string) => P
     return entry.pane === MODS_PANE || state === 'listed' || (state === 'unlisted' && own(entry) !== null)
   })
   const taken = new Set(entries().map(entry => entry.pane))
-  const guests = Object.entries(cards)
-    .filter(([mod, card]) => mod !== 'modz' && !KNOWN_MODS.has(mod) && presence(mod) !== 'off' && !taken.has(card.pane) && !isSilentBand(card))
-    .map(([mod, card]) => guestEntry(mod, card))
+  // Two unknown mods naming one pane would draw two rows with one press key; the first keeps it.
+  const guests: HubEntry[] = []
+  for (const [mod, card] of Object.entries(cards)) {
+    if (mod === 'modz' || KNOWN_MODS.has(mod) || presence(mod) === 'off' || taken.has(card.pane) || isSilentBand(card)) continue
+    taken.add(card.pane)
+    guests.push(guestEntry(mod, card))
+  }
 
   return [...known, ...guests].map(entry => ({ entry, card: own(entry) }))
 }

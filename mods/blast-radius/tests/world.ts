@@ -20,6 +20,8 @@ export type World = {
   // The panes the engine lists, as `$.ui.panes` answers.
   panes: string[]
   ran: unknown[]
+  // Every process the mod started itself (its measuring), by key.
+  runs: string[]
   toasts: string[]
   clock: MockClock | null
   // This chat's id and project, and the surfaces drawing it (none in a -p run).
@@ -42,12 +44,15 @@ export type World = {
   // The label picked in the engine's own question dialog (null: dismissed), and every question shown.
   choice: string | null
   questions: string[]
+  // The session's scratchpad (`scratchpadDir`; none when absent), and how the scratch script answers for its paths.
+  scratch?: string
+  scratchRun?: (argv: string[]) => string
 }
 
 export const SURFACES = ['terminal', 'desktop'] as const
 
 export function world(over: Partial<World> = {}): World {
-  return { cwd: '/work/demo-app', beneath: { type: 'Text', children: [''] }, hasNoSleep: false, failing: [], isPlaced: true, theme: 'dark', env: { MODZ_LANG: 'tr' }, answers: {}, opened: [], closed: [], panes: [], ran: [], toasts: [], clock: null, sessionId: 'chat-a', root: '/work/demo-app', surfaces: ['desktop'], store: {}, links: {}, isToolError: false, logs: [], files: {}, reply: 'allow', asked: [], choice: null, questions: [], ...over }
+  return { cwd: '/work/demo-app', beneath: { type: 'Text', children: [''] }, hasNoSleep: false, failing: [], isPlaced: true, theme: 'dark', env: { MODZ_LANG: 'tr' }, answers: {}, opened: [], closed: [], panes: [], ran: [], runs: [], toasts: [], clock: null, sessionId: 'chat-a', root: '/work/demo-app', surfaces: ['desktop'], store: {}, links: {}, isToolError: false, logs: [], files: {}, reply: 'allow', asked: [], choice: null, questions: [], ...over }
 }
 
 const SECOND = 1000
@@ -76,6 +81,7 @@ const ok = (stdout: string) => ({ value: { exitCode: 0, stdout, stderr: '', isSt
 
 // The key a process run is answered by: `bash` for the files script, else the argv joined.
 function keyOf(argv: string[]): string {
+  if (argv[0] === 'bash' && argv[2]?.startsWith('# blast-radius scratch')) return 'scratch'
   if (argv[0] === 'bash' && argv[2]?.includes('compgen')) return 'files'
   if (argv[0] === 'bash' && argv[2]?.includes('ls-files --error-unmatch')) return 'writes'
   if (argv[0] === 'bash' && argv[2]?.includes('pwd -P')) return `cd ${argv[4]}`
@@ -145,6 +151,7 @@ function stubSession(on: any, w: World): void {
   on('session.end', (_: any, e: any) => ({ sessionId: e.sessionId }))
   on('session.root', () => ({ value: w.root }))
   on('session.surfaces', () => ({ value: w.surfaces }))
+  on('session.info', () => ({ value: { transcriptPath: '', ...(w.scratch === undefined ? {} : { scratchpadDir: w.scratch }) } }))
   on('fs.stat', (_: any, e: any) => {
     const path = e.path.startsWith('/') ? e.path : `${w.cwd}/${e.path}`.replace(/\/\.\//g, '/')
 
@@ -167,6 +174,7 @@ export function stub(on: any, w: World): void {
   stubUi(on, w)
   on('ui.render', () => w.beneath)
   on('process.run', async (_: any, e: any) => {
+    w.runs.push(keyOf(e.argv))
     if (e.argv[0] === 'sleep' && w.hasNoSleep) throw new Error('sleep: not found')
     if (e.argv[0] === 'sleep' || e.argv[0] === 'ping') {
       await w.clock?.sleep((e.argv[0] === 'ping' ? 1 : Number(e.argv[1])) * SECOND)
@@ -174,6 +182,7 @@ export function stub(on: any, w: World): void {
       return ok('')
     }
     if (w.failing.includes(keyOf(e.argv))) return { value: { exitCode: 127, stdout: '', stderr: 'not found' } }
+    if (keyOf(e.argv) === 'scratch' && w.scratchRun !== undefined) return ok(w.scratchRun(e.argv))
 
     return ok(w.answers[keyOf(e.argv)] ?? '')
   })

@@ -1,4 +1,4 @@
-import { pick } from './kit/lang'
+import { lang, pick } from './kit/lang'
 import type { FileLook } from './kinds'
 import type { Persona, ProjectKind, Wrapped } from '../types'
 
@@ -7,16 +7,23 @@ import type { Persona, ProjectKind, Wrapped } from '../types'
 const THOUSAND = 1000
 const MILLION = 1_000_000
 
+// One decimal, with the comma Turkish writes for it ("1,5k"; "1.5k" reads as fifteen hundred there).
+const tenths = (value: number): string => value.toFixed(1).replace(/\.0$/, '').replace('.', lang() === 'tr' ? ',' : '.')
+
+// The unit is picked after rounding, so 999,600 reads "1M", never "1000k".
 export function compact(value: number): string {
-  if (value >= MILLION) return `${(value / MILLION).toFixed(1).replace(/\.0$/, '')}M`
+  if (value >= MILLION - THOUSAND / 2) return `${tenths(value / MILLION)}M`
   if (value >= 10 * THOUSAND) return `${Math.round(value / THOUSAND)}k`
-  if (value >= THOUSAND) return `${(value / THOUSAND).toFixed(1).replace(/\.0$/, '')}k`
+  if (value >= THOUSAND) return `${tenths(value / THOUSAND)}k`
 
   return String(Math.round(value))
 }
 
 // "1 prompt", "3 prompts", "12k prompts": the short count with its word in the right number (English).
-export const some = (value: number, one: string, other: string): string => `${compact(value)} ${Math.round(value) === 1 ? one : other}`
+export const some = (value: number, one: string, other: string): string => `${compact(value)} ${noun(value, one, other)}`
+
+// The word alone, for a label drawn apart from its number: "1" over "active day", "3" over "active days".
+export const noun = (value: number, one: string, other: string): string => (Math.round(value) === 1 ? one : other)
 
 const MONTHS = {
   en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
@@ -33,8 +40,8 @@ export function shortDay(day: string): string {
 
 const PERSONAS: Record<Persona, { en: [string, string]; tr: [string, string] }> = {
   commander: {
-    en: ['The Commander', 'I rarely go alone. I send agents.'],
-    tr: ['Komutan', 'Tek başıma gitmiyorum. Ajan gönderiyorum.'],
+    en: ['The Commander', 'I rarely go alone. I send helper agents.'],
+    tr: ['Komutan', 'Tek başıma gitmiyorum. Yardımcı ajan gönderiyorum.'],
   },
   owl: {
     en: ['The Night Owl', 'My best work starts after midnight.'],
@@ -50,7 +57,7 @@ const PERSONAS: Record<Persona, { en: [string, string]; tr: [string, string] }> 
   },
   sprinter: {
     en: ['The Sprinter', 'Ask, get it, close the chat. Next.'],
-    tr: ['Sprinter', 'Sor, al, sohbeti kapat. Sıradaki.'],
+    tr: ['Kısa Mesafeci', 'Sor, al, sohbeti kapat. Sıradaki.'],
   },
   builder: {
     en: ['The Builder', 'Steady chats, steady work. Things get shipped.'],
@@ -77,12 +84,13 @@ export const shortMonth = (month: string): string => pick(MONTHS)[Number(month.s
 export const words = () =>
   pick({
     en: {
-      agentsTitle: 'Agents',
-      agentsLine: (runs: number, tools: number) => `${some(runs, 'run', 'runs')}, ${some(tools, 'tool call', 'tool calls')}`,
+      agentsTitle: 'Helper agents',
+      ownAgent: (nth: number): string => (nth === 1 ? 'Your own agent' : `Your own agent ${nth}`),
+      agentsLine: (runs: number, tools: number) => `${some(runs, 'helper agent', 'helper agents')}, ${some(tools, 'tool call', 'tool calls')}`,
       agentRun: (runs: number) => `${some(runs, 'run', 'runs')}`,
       agentMeta: (tools: number, tokens: number) => `${some(tools, 'tool', 'tools')} · ${some(tokens, 'token', 'tokens')}`,
       monthsTitle: 'Month by month',
-      monthMeta: (prompts: number, runs: number) => `${some(prompts, 'prompt', 'prompts')} · ${some(runs, 'agent', 'agents')}`,
+      monthMeta: (prompts: number, runs: number) => `${some(prompts, 'prompt', 'prompts')} · ${some(runs, 'helper agent', 'helper agents')}`,
       projectKind: (kind: ProjectKind): string => ({ claude: 'Claude tool', game: 'Game', mobile: 'Mobile app', web: 'Web app', tool: 'Code tool', writing: 'Research', other: 'Project' })[kind],
       fileKind: ({ kind, language }: FileLook): string => (language !== null ? `${language} file` : { test: 'Test file', agent: 'Agent instructions', doc: 'Document', config: 'Settings file', style: 'Stylesheet', data: 'Data file', script: 'Shell script', code: 'Code file' }[kind]),
       filmMake: 'Make the video',
@@ -95,6 +103,7 @@ export const words = () =>
       hubHint: 'Your year with Claude Code on one card',
       hubDetail: (w: Wrapped) => `${w.year}: ${personaName(w.persona)}, ${some(w.prompts, 'prompt', 'prompts')}`,
       opened: 'Wrapped pane opened.',
+      busy: (year: number) => `Still reading ${year}: ask for another year when it is done.`,
       badYear: 'Give a year like 2026, or nothing for this one.',
       reading: (year: number) => `Reading your ${year} transcripts…`,
       readingHint: 'A few minutes at most on a big archive. You can keep working.',
@@ -105,9 +114,9 @@ export const words = () =>
       noRoot: 'Their folder is not known yet: send a prompt, then try again.',
       title: (year: number) => `My ${year} with Claude Code`,
       range: (w: Wrapped) => `${shortDay(w.firstDay)} to ${shortDay(w.lastDay)}, from the transcripts on my machine`,
-      prompts: 'prompts',
-      sessions: 'chats',
-      activeDays: 'active days',
+      prompts: (count: number): string => noun(count, 'prompt', 'prompts'),
+      sessions: (count: number): string => noun(count, 'chat', 'chats'),
+      activeDays: (count: number): string => noun(count, 'active day', 'active days'),
       streak: 'day streak',
       linesAdded: 'lines added',
       apiValue: 'at API prices',
@@ -130,18 +139,20 @@ export const words = () =>
       chatRow: 'Longest chat',
       chatValue: (count: number) => `${some(count, 'prompt', 'prompts')}`,
       made: 'made with MODZ',
-      showNames: 'Show real names',
-      hideNames: 'Back to categories',
+      names: 'Real names',
+      namesOn: 'shown',
+      namesOff: 'hidden',
       readAgain: 'Read again',
       readAt: (when: string) => `Read on ${when}.`,
     },
     tr: {
-      agentsTitle: 'Ajanlar',
-      agentsLine: (runs: number, tools: number) => `${compact(runs)} çalıştırma, ${compact(tools)} araç çağrısı`,
-      agentRun: (runs: number) => `${compact(runs)} görev`,
+      agentsTitle: 'Yardımcı ajanlar',
+      ownAgent: (nth: number): string => (nth === 1 ? 'Kendi ajanın' : `Kendi ajanın ${nth}`),
+      agentsLine: (runs: number, tools: number) => `${compact(runs)} yardımcı ajan, ${compact(tools)} araç çağrısı`,
+      agentRun: (runs: number) => `${compact(runs)} kez`,
       agentMeta: (tools: number, tokens: number) => `${compact(tools)} araç · ${compact(tokens)} token`,
       monthsTitle: 'Ay ay',
-      monthMeta: (prompts: number, runs: number) => `${compact(prompts)} mesaj · ${compact(runs)} ajan`,
+      monthMeta: (prompts: number, runs: number) => `${compact(prompts)} mesaj · ${compact(runs)} yardımcı ajan`,
       projectKind: (kind: ProjectKind): string => ({ claude: 'Claude aracı', game: 'Oyun', mobile: 'Mobil uygulama', web: 'Web uygulaması', tool: 'Kod aracı', writing: 'Araştırma', other: 'Proje' })[kind],
       fileKind: ({ kind, language }: FileLook): string => (language !== null ? `${language} dosyası` : { test: 'Test dosyası', agent: 'Ajan talimatı', doc: 'Doküman', config: 'Ayar dosyası', style: 'Stil dosyası', data: 'Veri dosyası', script: 'Kabuk betiği', code: 'Kod dosyası' }[kind]),
       filmMake: 'Video yap',
@@ -154,8 +165,9 @@ export const words = () =>
       hubHint: 'Claude Code ile yılın tek kartta',
       hubDetail: (w: Wrapped) => `${w.year}: ${personaName(w.persona)}, ${compact(w.prompts)} mesaj`,
       opened: 'Wrapped paneli açıldı.',
+      busy: (year: number) => `${year} yılı hâlâ okunuyor: bitince başka bir yılı iste.`,
       badYear: 'Yılı 2026 gibi yaz; bu yıl için boş bırak.',
-      reading: (year: number) => `${year} kayıtların okunuyor…`,
+      reading: (year: number) => `${year} yılının kayıtları okunuyor…`,
       readingHint: 'Büyük arşivde en fazla birkaç dakika sürer. Çalışmaya devam edebilirsin.',
       idle: 'Henüz okunmadı.',
       empty: (year: number) => `Bu makinedeki kayıtlarda ${year} yılına ait mesaj yok.`,
@@ -164,9 +176,9 @@ export const words = () =>
       noRoot: 'Klasörleri henüz bilinmiyor: bir mesaj gönderip yeniden dene.',
       title: (year: number) => `Claude Code ile ${year} yılım`,
       range: (w: Wrapped) => `${shortDay(w.firstDay)} – ${shortDay(w.lastDay)}, makinemdeki kayıtlardan`,
-      prompts: 'mesaj',
-      sessions: 'sohbet',
-      activeDays: 'aktif gün',
+      prompts: (_count: number): string => 'mesaj',
+      sessions: (_count: number): string => 'sohbet',
+      activeDays: (_count: number): string => 'aktif gün',
       streak: 'gün üst üste',
       linesAdded: 'satır eklendi',
       apiValue: 'API fiyatıyla',
@@ -189,8 +201,9 @@ export const words = () =>
       chatRow: 'En uzun sohbet',
       chatValue: (count: number) => `${compact(count)} mesaj`,
       made: "MODZ ile yapıldı",
-      showNames: 'Gerçek adları göster',
-      hideNames: 'Kategorilere dön',
+      names: 'Gerçek adlar',
+      namesOn: 'görünüyor',
+      namesOff: 'gizli',
       readAgain: 'Yeniden oku',
       readAt: (when: string) => `${when} tarihinde okundu.`,
     },

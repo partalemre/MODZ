@@ -1,4 +1,5 @@
 // Plain string helpers behind the row builders.
+import { say } from './words'
 
 export const oneLine = (text: string): string =>
   (text.split('\n', 1)[0] ?? '').replace(/\s+/g, ' ').trim()
@@ -78,7 +79,7 @@ export function clipLines(text: string, head: number, tail: number): string {
 
   return [
     ...lines.slice(0, head),
-    `… ${hidden} lines hidden`,
+    say().linesHidden(hidden),
     ...lines.slice(lines.length - tail),
   ].join('\n')
 }

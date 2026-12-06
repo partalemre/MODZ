@@ -1,6 +1,9 @@
-import { mock, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
+
+import { fixedInks } from './inks'
 
 import { failed, newGh, passed, pending, setupCi } from './ci-world'
+import { editAndRun, newWorld, paneOf as worldPane, setup as setupWorld } from './world'
 
 /** The test runner's console: bin/preview reads the trees it prints. */
 declare const console: { log: (text: string) => void }
@@ -40,7 +43,9 @@ async function setup($: any, on: any, spec: { theme: string; run: Run; isIdle?: 
   on('fs.list', () => ({ value: spec.hasNoTests === true ? [] : [{ name: 'package.json', kind: 'file', size: 10 }] }))
   on('fs.read', () => ({ value: pkg }))
   on('fs.exists', () => ({ value: false }))
-  on('tool.call', () => ({ result: 'ok' }))
+  // The one question before the first automatic run: answered yes, or nothing runs and every preview shows "not run".
+  const yes = (spec.lang ?? 'tr') === 'tr' ? 'Evet, çalıştır' : 'Yes, run them'
+  on('tool.call', (_: any, e: any) => (e.tool === 'AskUserQuestion' ? { result: { answers: { [e.questions[0].question]: yes } } } : { result: 'ok' }))
   on('turn.complete', (_: any, e: any) => ({ text: e.answer }))
   on('process.run', async (_: any, e: any) => {
     await spec.run.hold
@@ -56,7 +61,12 @@ async function setup($: any, on: any, spec: { theme: string; run: Run; isIdle?: 
   await clock.advance(4_000)
 }
 
-const dump = async (label: string, ui: any) => console.log(`@@TREE@@${label}@@${JSON.stringify(await ui.drawn())}`)
+// Every preview tree is also held to rule A: no fixed colour on a word or a frame.
+const dump = async (label: string, ui: any) => {
+  const tree = await ui.drawn()
+  expect(fixedInks(tree)).toEqual([])
+  console.log(`@@TREE@@${label}@@${JSON.stringify(tree)}`)
+}
 
 async function dumpPanes($: any, label: string) {
   for (const [name, columns] of Object.entries(WIDTHS)) {
@@ -78,6 +88,12 @@ for (const theme of ['dark', 'light']) {
     await setup($, on, { theme, run: { test: PASS, lint: ESLINT, code: 0 } })
     await dump(`band-pass-${theme}`, await $.ui.mount(bandOf))
     await dumpPanes($, `pane-pass-${theme}`)
+  })
+
+  test(`preview ${theme}: a run that found no tests`, async ($: any, on: any) => {
+    await setup($, on, { theme, run: { test: 'Ran 0 tests in 0.000s\n\nOK', lint: '', code: 0 } })
+    await dump(`band-none-${theme}`, await $.ui.mount(bandOf))
+    await dumpPanes($, `pane-none-${theme}`)
   })
 
   test(`preview ${theme}: no run yet`, async ($: any, on: any) => {
@@ -134,6 +150,19 @@ for (const theme of ['dark', 'light']) {
       const clock = await setupCi($, on, { gh, surface: 'desktop', theme, lang, hasTests: true })
       for (let poll = 0; poll < 5; poll += 1) await clock.advance(60_000)
       await dumpPanes($, `pane-ci-none-${lang}-${theme}`)
+    })
+  }
+}
+
+// The failure rows from the flow tests' world (its run reaches a failure): each row's name beside its own "open"
+// button, in both languages and themes, at the narrow pane's width.
+for (const theme of ['dark', 'light']) {
+  for (const lang of ['tr', 'en']) {
+    test(`preview ${theme}: failure rows (${lang})`, async ($: any, on: any) => {
+      const world = newWorld({ surface: 'desktop', env: { MODZ_LANG: lang, MODZ_THEME: theme } })
+      await editAndRun($, await setupWorld($, on, world))
+      const pane = { ...worldPane('desktop'), props: { ...worldPane('desktop').props, bodyColumns: WIDTHS.narrow } }
+      await dump(`pane-rows-${lang}-${theme}`, await $.ui.mount(pane))
     })
   }
 }

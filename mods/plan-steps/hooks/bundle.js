@@ -8,15 +8,13 @@ function setLang(value) {
   return current;
 }
 const pick = (table) => table[current];
-const upper = (text) => text.toLocaleUpperCase(current);
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const EN = {
   units: { second: "s", minute: "m", hour: "h" },
-  left: (duration) => `≈${duration} left`,
+  left: (duration) => `about ${duration} left (estimate)`,
   headline: (done, total) => `${done}/${plural(total, "step", "steps")}`,
   drawnCount: (done, total) => done === total ? `All ${plural(total, "step", "steps")} done` : `${done} of ${plural(total, "step", "steps")} done`,
-  drawnPlanned: (total) => plural(total, "step", "steps"),
   hubDone: (total) => `${total} of ${total} done`,
   hubUnstarted: (total) => `${plural(total, "step", "steps")} · not started`,
   hubWaiting: (done, total) => `${done} of ${plural(total, "step", "steps")} · waiting`,
@@ -26,15 +24,15 @@ const EN = {
   agentsDone: (n) => `${plural(n, "helper agent", "helper agents")} done`,
   moreSteps: (n) => plural(n, "more step", "more steps"),
   earlierSteps: (n) => plural(n, "earlier step", "earlier steps"),
-  moreFiles: (n) => `+${plural(n, "more file", "more files")}`,
   notStarted: "not started",
   waitingSince: (duration) => `waiting · ${duration} ago`,
+  waiting: "waiting",
+  tickedAtOnce: "ticked at once",
+  tickedTogether: (n) => `These ${n} steps were marked done together; when each was done was not seen`,
   allDone: "done",
-  now: "now",
-  running: "running",
   paneFailed: "The plan could not be drawn; here is the plain list.",
   emptyLead: "No plan yet",
-  emptyHow: "steps show up here once a task list or an approved plan arrives",
+  emptyHow: "Steps show up here once a task list or an approved plan arrives.",
   tasksLabel: "task list",
   approvedLabel: "approved plan",
   subagent: "helper agent",
@@ -44,16 +42,27 @@ const EN = {
   finishHeadline: (open, total) => `${open} of ${plural(total, "step", "steps")} still open`,
   finishNext: (title) => `Next: ${title}`,
   finishContinue: "Continue the plan",
-  finishMarkDone: "Mark plan done",
+  finishMarkDone: "Stop tracking this plan",
   finishNotNow: "Not now",
-  continuePrompt: (title) => `Continue the plan with the next open step: ${title}. Keep the task list current as you go.`
+  continuePrompt: (title) => `Continue the plan with the next open step: ${title}. Keep the task list current as you go.`,
+  stepHead: (at, of) => `Step ${at} of ${of} under way`,
+  stepsHead: (count, of) => `${count} of ${of} steps under way at once`,
+  nextHead: (at, of) => `Next up: step ${at} of ${of}`,
+  waitHead: (at, of) => `Waiting at step ${at} of ${of}`,
+  quietSince: (duration) => `last moved ${duration} ago`,
+  outsideBadges: { chatgpt: "ChatGPT", gemini: "Gemini" },
+  doneAgo: (span) => `done ${span} ago`,
+  helperOn: (task) => `A helper agent is on it: ${task}`,
+  helpersOn: (n) => `${n} helper agents are on it:`,
+  claudeOn: "Claude is working on this step itself",
+  runningFor: (span) => `under way for ${span}`,
+  from: (source) => `Source: ${source}`
 };
 const TR = {
-  units: { second: "sn", minute: "dk", hour: "sa" },
-  left: (duration) => `kalan ~${duration}`,
+  units: { second: " sn", minute: " dk", hour: " sa" },
+  left: (duration) => `tahmini kalan süre ~${duration}`,
   headline: (done, total) => `${done}/${total} adım`,
   drawnCount: (done, total) => done === total ? `${total} adımın hepsi bitti` : `${done}/${total} adım bitti`,
-  drawnPlanned: (total) => `${total} adım`,
   hubDone: (total) => `${total}/${total} bitti`,
   hubUnstarted: (total) => `${total} adım · başlamadı`,
   hubWaiting: (done, total) => `${done}/${total} adım · bekliyor`,
@@ -63,15 +72,15 @@ const TR = {
   agentsDone: (n) => `${n} yardımcı ajan bitti`,
   moreSteps: (n) => `${n} adım daha`,
   earlierSteps: (n) => `Önceki ${n} adım`,
-  moreFiles: (n) => `+${n} dosya daha`,
   notStarted: "başlamadı",
   waitingSince: (duration) => `bekliyor · ${duration} önce`,
+  waiting: "bekliyor",
+  tickedAtOnce: "toplu işaretlendi",
+  tickedTogether: (n) => `Bu ${n} adım birlikte bitti diye işaretlendi; ne zaman yapıldıkları görülmedi`,
   allDone: "tamam",
-  now: "şimdi",
-  running: "çalışıyor",
   paneFailed: "Plan çizilemedi, düz liste gösteriliyor.",
   emptyLead: "Henüz plan yok",
-  emptyHow: "görev listesi ya da onaylı bir plan gelince adımlar burada belirir",
+  emptyHow: "Görev listesi ya da onaylı bir plan gelince adımlar burada belirir.",
   tasksLabel: "görev listesi",
   approvedLabel: "onaylı plan",
   subagent: "yardımcı ajan",
@@ -81,9 +90,21 @@ const TR = {
   finishHeadline: (open, total) => `${open}/${total} adım hâlâ açık`,
   finishNext: (title) => `Sıradaki: ${title}`,
   finishContinue: "Plana devam et",
-  finishMarkDone: "Planı bitti say",
+  finishMarkDone: "Planı takipten çıkar",
   finishNotNow: "Şimdi değil",
-  continuePrompt: (title) => `Plana sıradaki açık adımla devam et: ${title}. Görev listesini ilerledikçe güncel tut.`
+  continuePrompt: (title) => `Plana sıradaki açık adımla devam et: ${title}. Görev listesini ilerledikçe güncel tut.`,
+  stepHead: (at, of) => `Adım ${at}/${of} sürüyor`,
+  stepsHead: (count, of) => `${of} adımdan ${count} tanesi aynı anda sürüyor`,
+  nextHead: (at, of) => `Sıradaki: adım ${at}/${of}`,
+  waitHead: (at, of) => `Adım ${at}/${of} bekliyor`,
+  quietSince: (duration) => `son hareket ${duration} önce`,
+  outsideBadges: { chatgpt: "ChatGPT", gemini: "Gemini" },
+  doneAgo: (span) => `${span} önce bitti`,
+  helperOn: (task) => `Bir yardımcı ajan bu adımda çalışıyor: ${task}`,
+  helpersOn: (n) => `${n} yardımcı ajan bu adımda çalışıyor:`,
+  claudeOn: "Claude bu adımda kendisi çalışıyor",
+  runningFor: (span) => `${span} sürüyor`,
+  from: (source) => `Kaynak: ${source}`
 };
 const WORDS = { en: EN, tr: TR };
 const words = () => pick(WORDS);
@@ -105,6 +126,17 @@ function moved(track, status, now) {
     return { ...track, status, finishedAt: now };
   return { ...track, status, startedAt: null, finishedAt: null };
 }
+const KEEP_SHARE = 0.5;
+function isNewList(before, after) {
+  const titles = new Set(after.map((task) => task.subject.trim()));
+  const kept = before.filter((task) => titles.has(task.subject.trim())).length;
+  if (kept === before.length)
+    return false;
+  const wasDone = before.every((task) => task.status === "completed");
+  return wasDone || kept < before.length * KEEP_SHARE;
+}
+const freshTracks = (tracks) => Object.fromEntries(Object.entries(tracks).filter(([, track]) => track.agents.some((agent) => agent.isRunning)));
+const isTickedUnseen = (track) => track !== undefined && track.status === "completed" && track.startedAt === null && track.finishedAt !== null;
 function observe(tracks, steps, now) {
   const next = { ...tracks };
   for (const step of steps) {
@@ -207,14 +239,17 @@ function planState(plan, at) {
     return "done";
   if (plan.steps.every((step) => step.status === "pending"))
     return "unstarted";
+  if (at.isBusy === true)
+    return "live";
   return at.now - at.touchedAt >= STALE_MS ? "stale" : "live";
 }
+const hasRunningAgent = (tracks) => Object.values(tracks).some((track) => track.agents.some((agent) => agent.isRunning));
 const isShown = (state) => state === "live" || state === "done";
 function stateNote(state, at) {
   if (state === "unstarted")
     return words().notStarted;
   if (state === "stale")
-    return words().waitingSince(formatDuration(at.now - at.touchedAt));
+    return at.touchedAt < 0 ? words().waiting : words().waitingSince(formatDuration(at.now - at.touchedAt));
   return "";
 }
 
@@ -244,33 +279,63 @@ function signatureOf(steps) {
 const isOpen = (steps) => steps.some((step) => step.status !== "completed");
 const stepsOf = (plan) => plan.steps.map((step) => ({ title: step.title, status: step.status }));
 const sameSteps = (a, b) => a.length === b.length && a.every((step, k) => step.title === b[k]?.title && step.status === b[k]?.status);
-const plansOf = (value) => typeof value === "object" && value !== null ? value : {};
-function withoutPlan(plans, root) {
-  return Object.fromEntries(Object.entries(plans).filter(([at]) => at !== root));
+function plansOf(value) {
+  if (typeof value !== "object" || value === null)
+    return {};
+  const read = Object.entries(value).map(([at, kept]) => {
+    if (typeof kept !== "object" || kept === null || !Array.isArray(kept.steps))
+      return [at, null];
+    return [at, typeof kept.root === "string" ? kept : { ...kept, root: at }];
+  });
+  return Object.fromEntries(read.filter((entry) => entry[1] !== null));
+}
+function withoutPlan(plans, session) {
+  return Object.fromEntries(Object.entries(plans).filter(([at]) => at !== session));
 }
 function pruned(plans, now) {
   return Object.fromEntries(Object.entries(plans).filter(([, kept]) => now - kept.at <= MAX_AGE_MS));
 }
+const isYoungOpen = (kept, now) => kept !== undefined && now - kept.at <= MAX_AGE_MS && isOpen(kept.steps);
+function withoutTwins(plans, owner, signature) {
+  const isTwin = ([at, kept]) => at !== owner.session && kept.root === owner.root && (kept.endedAt !== undefined || at === kept.root) && signatureOf(kept.steps) === signature;
+  return Object.fromEntries(Object.entries(plans).filter((entry) => !isTwin(entry)));
+}
 function keptPlans(plans, seen) {
-  const next = pruned(plans, seen.now);
-  const { plan, root } = seen;
+  const { plan, owner } = seen;
   if (plan === null || plan.steps.length === 0)
-    return next;
+    return pruned(plans, seen.now);
   const steps = stepsOf(plan);
-  const before = next[root];
-  if (seen.dismissed === signatureOf(steps) || !isOpen(steps)) {
-    delete next[root];
-    return next;
+  const young = pruned(plans, seen.now);
+  const next = young[owner.session] === undefined ? withoutTwins(young, owner, signatureOf(steps)) : young;
+  const before = next[owner.session];
+  if (seen.dismissed === signatureOf(steps) || !isOpen(steps))
+    return withoutPlan(next, owner.session);
+  if (before !== undefined && sameSteps(before.steps, steps)) {
+    const alive = { ...before, root: owner.root };
+    delete alive.endedAt;
+    return { ...next, [owner.session]: alive };
   }
-  if (before !== undefined && sameSteps(before.steps, steps))
-    return next;
-  return { ...next, [root]: { title: plan.source, steps, at: seen.now } };
+  return { ...next, [owner.session]: { title: plan.source, steps, at: seen.now, root: owner.root } };
+}
+function ownPlan(plans, at) {
+  const kept = plans[at.session];
+  return isYoungOpen(kept, at.now) ? kept : null;
 }
 function freshPlan(plans, at) {
-  const kept = plans[at.root];
-  if (kept === undefined || at.now - kept.at > MAX_AGE_MS || !isOpen(kept.steps))
-    return null;
-  return kept;
+  const found = Object.entries(plans).filter(([, kept]) => kept.root === at.root && kept.endedAt !== undefined && isYoungOpen(kept, at.now)).sort(([, a], [, b]) => b.at - a.at)[0];
+  return found === undefined ? null : { session: found[0], plan: found[1] };
+}
+function movedPlan(plans, move) {
+  const kept = plans[move.from];
+  if (kept === undefined)
+    return plans;
+  const alive = { ...kept };
+  delete alive.endedAt;
+  return { ...withoutPlan(plans, move.from), [move.to]: alive };
+}
+function endedPlans(plans, at) {
+  const kept = plans[at.session];
+  return kept === undefined ? plans : { ...plans, [at.session]: { ...kept, endedAt: at.now } };
 }
 function stepLine(step) {
   return `
@@ -318,10 +383,127 @@ function isSame(a, b) {
   return keys.every((key) => Object.prototype.hasOwnProperty.call(right, key) && isSame(left[key], right[key]));
 }
 
+const PLAN_PATH = /(^|\/)(docs\/(.+\/)?plans\/[^/]+\.md|PLAN\.md|[^/]+\.plan\.md)$/i;
+const MARKDOWN = /\.(md|markdown)$/i;
+const FENCE = /^\s*(```|~~~)/;
+const STEP_HEADING = /^#{2,4}\s+(?:(task|step|adım|görev|phase|aşama)\s*(\d+)\b\s*[:.)\-–—]?\s*(.*)|(\d+)[.)]\s+(.+))$/i;
+const CHECKBOX = /^(\s*)[-*+]\s+\[([ xX])\]\s+(.*)$/;
+const NUMBERED = /^(\d+)[.)]\s+(.+)$/;
+const NESTED_INDENT = 2;
+const MIN_STEPS = 2;
+const MIN_LOOSE_CHECKBOXES = 3;
+const MARKERS = { task: "task", görev: "task", step: "step", adım: "step", phase: "phase", aşama: "phase" };
+const markerOf = (word) => MARKERS[word.toLocaleLowerCase("tr")] ?? "";
+function isPlanPath(path) {
+  return PLAN_PATH.test(path);
+}
+function isMarkdownPath(path) {
+  return MARKDOWN.test(path);
+}
+function cleanTitle(text) {
+  return text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`]+/g, "").replace(/\s+/g, " ").trim().replace(/[:.]$/, "").trim();
+}
+function visibleLines(markdown) {
+  const lines = [];
+  let isInFence = false;
+  for (const line of markdown.split(/\r?\n/)) {
+    if (FENCE.test(line))
+      isInFence = !isInFence;
+    else if (!isInFence)
+      lines.push(line);
+  }
+  return lines;
+}
+function newStep(title, number, marker = "") {
+  return { title, number, ...number === null ? {} : { marker }, isChecked: false, checksDone: 0, checksTotal: 0 };
+}
+function count(step, mark) {
+  step.checksTotal += 1;
+  if (mark !== " ")
+    step.checksDone += 1;
+}
+function fromHeadings(lines) {
+  const steps = [];
+  let current = null;
+  for (const line of lines) {
+    const heading = STEP_HEADING.exec(line.trim());
+    if (heading !== null) {
+      const number = Number(heading[2] ?? heading[4]);
+      const title = cleanTitle(heading[3] ?? heading[5] ?? "");
+      current = newStep(title === "" ? words().stepTitle(number) : title, number, markerOf(heading[1] ?? ""));
+      steps.push(current);
+    } else if (/^#{1,3}\s/.test(line.trim())) {
+      current = null;
+    } else if (current !== null) {
+      const box = CHECKBOX.exec(line);
+      if (box !== null)
+        count(current, box[2] ?? " ");
+    }
+  }
+  return steps;
+}
+function fromCheckboxes(lines) {
+  const steps = [];
+  for (const line of lines) {
+    const box = CHECKBOX.exec(line);
+    if (box === null)
+      continue;
+    const indent = (box[1] ?? "").replace(/\t/g, "  ").length;
+    const mark = box[2] ?? " ";
+    const parent = steps[steps.length - 1];
+    if (indent >= NESTED_INDENT && parent !== undefined) {
+      count(parent, mark);
+    } else {
+      const step = newStep(cleanTitle(box[3] ?? ""), null);
+      step.isChecked = mark !== " ";
+      steps.push(step);
+    }
+  }
+  return steps;
+}
+function fromNumbered(lines) {
+  let best = [];
+  let run = [];
+  for (const line of lines) {
+    const item = NUMBERED.exec(line);
+    if (item === null) {
+      if (/^#{1,6}\s/.test(line.trim()))
+        run = [];
+      continue;
+    }
+    const number = Number(item[1]);
+    if (number === 1)
+      run = [];
+    else if (number !== run.length + 1)
+      continue;
+    run.push(newStep(cleanTitle(item[2] ?? ""), number));
+    if (run.length > best.length)
+      best = run;
+  }
+  return best;
+}
+function parsePlan(markdown) {
+  const lines = visibleLines(markdown);
+  const headed = fromHeadings(lines);
+  const named = headed.filter((step) => step.marker !== "").length;
+  if (headed.length >= MIN_STEPS)
+    return { steps: headed, isStructured: named >= MIN_STEPS };
+  const boxed = fromCheckboxes(lines);
+  const boxCount = boxed.reduce((sum, step) => sum + 1 + step.checksTotal, 0);
+  if (boxed.length >= MIN_STEPS) {
+    return { steps: boxed, isStructured: boxCount >= MIN_LOOSE_CHECKBOXES };
+  }
+  const numbered = fromNumbered(lines);
+  return numbered.length >= MIN_STEPS ? { steps: numbered, isStructured: false } : null;
+}
+function baseName(path) {
+  return path.split("/").pop() ?? path;
+}
+
 const MATCH_MIN = 0.6;
 const MIN_WORD = 3;
 const FOLD = { ç: "c", ğ: "g", ı: "i", ö: "o", ş: "s", ü: "u", â: "a", î: "i", û: "u" };
-const NUMBER_REF = /\b(?:task|step|adım|görev|phase|aşama)\s*(\d+)\b/i;
+const NUMBER_REF = /\b(task|step|adım|görev|phase|aşama)\s*(\d+)\b/i;
 const NUMBER_LEAD = /^\s*(\d+)[.):]\s/;
 const RANK$1 = { pending: 0, in_progress: 1, completed: 2 };
 function normalize(text) {
@@ -330,9 +512,12 @@ function normalize(text) {
 function wordSet(text) {
   return new Set(normalize(text).split(" ").filter((word) => word.length >= MIN_WORD));
 }
-function numberOf(text) {
-  const found = NUMBER_REF.exec(text) ?? NUMBER_LEAD.exec(text);
-  return found === null ? null : Number(found[1]);
+function numbered(text) {
+  const ref = NUMBER_REF.exec(text);
+  if (ref !== null)
+    return { number: Number(ref[2]), marker: markerOf(ref[1] ?? "") };
+  const lead = NUMBER_LEAD.exec(text);
+  return lead === null ? null : { number: Number(lead[1]), marker: "" };
 }
 function similarity(a, b) {
   const left = wordSet(a);
@@ -347,10 +532,11 @@ function similarity(a, b) {
   return shared / smaller;
 }
 function score(step, task) {
-  const taskNumber = numberOf(task.subject);
-  if (step.number !== null && taskNumber === step.number)
-    return 1;
-  return similarity(step.title, task.subject);
+  const found = numbered(task.subject);
+  const shared = similarity(step.title, task.subject);
+  const isSameNumber = step.number !== null && found?.number === step.number;
+  const isSameWord = step.marker === undefined || (step.marker === "" ? shared > 0 : step.marker === found?.marker);
+  return isSameNumber && isSameWord ? 1 : shared;
 }
 function matchTasks(steps, tasks) {
   const pairs = [];
@@ -428,37 +614,41 @@ function resolvePlan(tasks, doc) {
 
 const carriedAtom$1 = atom({ plugin: "plan-steps", key: "carried" }, null);
 const dismissedAtom$1 = atom({ plugin: "plan-steps", key: "dismissed" }, null);
-const docAtom$3 = atom({ plugin: "plan-steps", key: "doc" }, null);
-const tasksAtom$3 = atom({ plugin: "plan-steps", key: "tasks" }, []);
+const docAtom$4 = atom({ plugin: "plan-steps", key: "doc" }, null);
+const tasksAtom$4 = atom({ plugin: "plan-steps", key: "tasks" }, []);
 const reason$1 = (error) => error instanceof Error ? error.message : "unknown";
 const isOpenPlan = (plan) => plan !== null && plan.steps.some((step) => step.status !== "completed");
-async function currentPlan$2($) {
-  return resolvePlan(await read($, tasksAtom$3), await read($, docAtom$3));
+async function currentPlan$3($) {
+  return resolvePlan(await read($, tasksAtom$4), await read($, docAtom$4));
 }
-async function rootOf($) {
+async function ownerOf($) {
   try {
-    return await $.session.root();
+    return { root: await $.session.root(), session: await $.session.id() };
   } catch (error) {
-    $.ui.log(`plan-steps: no project root (${reason$1(error)})`, { to: "debug" });
+    $.ui.log(`plan-steps: no session or project root (${reason$1(error)})`, { to: "debug" });
     return null;
   }
 }
 async function readPlans($) {
   return plansOf(await $.store.get(STORE_KEY));
 }
-async function keepPlan($, written) {
-  const root = await rootOf($);
-  if (root === null)
-    return;
+async function changePlans($, change) {
   try {
     const before = await readPlans($);
-    const plan = resolvePlan(written.tasks ?? await read($, tasksAtom$3), written.doc === undefined ? await read($, docAtom$3) : written.doc);
-    const next = keptPlans(before, { root, plan, dismissed: await read($, dismissedAtom$1), now: await $.clock.now() });
+    const next = change(before);
     if (!isSame(before, next))
       await $.store.set(STORE_KEY, next);
   } catch (error) {
     $.ui.log(`plan-steps: could not keep the plan (${reason$1(error)})`, { to: "debug" });
   }
+}
+async function keepPlan($, written) {
+  const owner = await ownerOf($);
+  if (owner === null)
+    return;
+  const plan = resolvePlan(written.tasks ?? await read($, tasksAtom$4), written.doc === undefined ? await read($, docAtom$4) : written.doc);
+  const seen = { owner, plan, dismissed: await read($, dismissedAtom$1), now: await $.clock.now() };
+  await changePlans($, (plans) => keptPlans(plans, seen));
 }
 async function arm($, plan, cause) {
   const signature = signatureOf(plan.steps);
@@ -467,27 +657,45 @@ async function arm($, plan, cause) {
   const carried = { text: sectionText(plan, cause), signature, at: await $.clock.now() };
   await update($, carriedAtom$1, () => carried);
 }
-async function restore($, cause) {
-  const root = await rootOf($);
-  if (root === null)
+async function planToTake($, owner, from) {
+  const plans = await readPlans($);
+  const now = await $.clock.now();
+  if (from === null)
+    return freshPlan(plans, { root: owner.root, now });
+  const at = [from, owner.root].find((session) => ownPlan(plans, { session, now }) !== null);
+  return at === undefined ? null : { session: at, plan: plans[at] };
+}
+async function wake($) {
+  const owner = await ownerOf($);
+  if (owner !== null)
+    await changePlans($, (plans) => movedPlan(plans, { from: owner.session, to: owner.session }));
+}
+async function restore($, cause, from = null) {
+  const owner = await ownerOf($);
+  if (owner === null)
     return;
   try {
-    const kept = freshPlan(await readPlans($), { root, now: await $.clock.now() });
-    if (kept === null || await read($, dismissedAtom$1) === signatureOf(kept.steps))
+    const taken = await planToTake($, owner, from);
+    if (taken === null || await read($, dismissedAtom$1) === signatureOf(taken.plan.steps))
       return;
-    await update($, tasksAtom$3, () => restoredTasks(kept));
-    await arm($, kept, cause);
+    await changePlans($, (plans) => movedPlan(plans, { from: taken.session, to: owner.session }));
+    await update($, tasksAtom$4, () => restoredTasks(taken.plan));
+    await arm($, taken.plan, cause);
   } catch (error) {
     $.ui.log(`plan-steps: could not bring the plan back (${reason$1(error)})`, { to: "debug" });
   }
 }
 async function isEmptyConversation($) {
   try {
-    return await $.session.turns() === 0 && await currentPlan$2($) === null;
+    return await $.session.turns() === 0 && await currentPlan$3($) === null;
   } catch (error) {
     $.ui.log(`plan-steps: turns not readable (${reason$1(error)})`, { to: "debug" });
     return false;
   }
+}
+async function leavePlan($, session) {
+  const now = await $.clock.now();
+  await changePlans($, (plans) => endedPlans(plans, { session, now }));
 }
 function keeping(on) {
   on("state.set", { plugin: "plan-steps", key: "tasks" }, async ($, e, next) => {
@@ -506,18 +714,25 @@ function bringingBack(on) {
     const done = await next(e);
     if (await isEmptyConversation($))
       await restore($, "fresh");
+    else
+      await wake($);
+    return done;
+  }).catch(($, e, next) => next(e));
+  on("session.end", { reason: "resume" }, async ($, e, next) => {
+    const done = await next(e);
+    await wake($);
     return done;
   }).catch(($, e, next) => next(e));
   on("session.end", { reason: "clear" }, async ($, e, next) => {
     const done = await next(e);
-    await restore($, "clear");
+    await restore($, "clear", e.sessionId);
     return done;
   }).catch(($, e, next) => next(e));
   on("session.compact", async ($, e, next) => {
     const result = await next(e);
     if (e.agentId !== undefined || e.trigger === "precompute" || result.messages === undefined)
       return result;
-    const plan = await currentPlan$2($);
+    const plan = await currentPlan$3($);
     if (isOpenPlan(plan))
       await arm($, { title: plan.source, steps: plan.steps }, "compact");
     return result;
@@ -531,7 +746,7 @@ function wireCarry(on) {
     const carried = await read($, carriedAtom$1);
     if (carried === null)
       return composed;
-    const plan = await currentPlan$2($);
+    const plan = await currentPlan$3($);
     if (!isOpenPlan(plan) || signatureOf(plan.steps) !== carried.signature)
       return composed;
     if (await read($, dismissedAtom$1) === carried.signature)
@@ -845,7 +1060,7 @@ const PER_MILLE = 1000;
 const WEIGHT_LOW = 400;
 const WEIGHT_SPAN = 300;
 const UNKNOWN_EM = 0.6;
-const WIDE_EM$1 = 1;
+const WIDE_EM = 1;
 const FIRST_WIDE = 11904;
 const TRACKING = [
   [10.5, 0.0146],
@@ -869,7 +1084,7 @@ function trackingAt(size) {
 function charEm(char, boldness) {
   const i = INDEX.get(char);
   if (i === undefined)
-    return (char.codePointAt(0) ?? 0) >= FIRST_WIDE ? WIDE_EM$1 : UNKNOWN_EM;
+    return (char.codePointAt(0) ?? 0) >= FIRST_WIDE ? WIDE_EM : UNKNOWN_EM;
   const regular = REGULAR[i] ?? UNKNOWN_EM * PER_MILLE;
   const bold = BOLD[i] ?? regular;
   return (regular + (bold - regular) * boldness) / PER_MILLE;
@@ -881,7 +1096,7 @@ function textWidth(text, size, weight = WEIGHT_LOW) {
   return Math.max(0, (advance + chars.length * trackingAt(size)) * size);
 }
 function fitText(text, max, measure) {
-  if (measure(text) <= max)
+  if (Number.isNaN(max) || measure(text) <= max)
     return text;
   const chars = [...text];
   while (chars.length > 0 && measure(`${chars.join("").trimEnd()}…`) > max)
@@ -889,7 +1104,8 @@ function fitText(text, max, measure) {
   return chars.length === 0 ? "" : `${chars.join("").trimEnd()}…`;
 }
 function wrapText(text, o) {
-  const { max, maxLines, measure } = o;
+  const { max, measure } = o;
+  const maxLines = Math.max(1, o.maxLines);
   const words = text.split(/\s+/).filter(Boolean);
   const lines = [];
   let line = "";
@@ -901,63 +1117,90 @@ function wrapText(text, o) {
     }
     if (lines.length === maxLines - 1)
       return [...lines, fitText(`${line} ${words.slice(i).join(" ")}`, max, measure)];
-    lines.push(line);
+    lines.push(fitText(line, max, measure));
     line = word;
   }
   return line ? [...lines, fitText(line, max, measure)] : lines;
 }
 
-const ROLES$1 = ["read", "edit", "run", "ok", "warn", "danger", "plan"];
-const role = (fg, tint, line) => ({ fg, tint, line });
-const DARK$1 = {
-  sheet: "#191917",
-  card: "#1F1F1C",
-  inset: "#171715",
-  line: "#2E2E2A",
-  lineStrong: "#45443F",
-  track: "#34332F",
-  hi: "#F0EEE8",
-  mid: "#C2BEB4",
-  lo: "#8E8A80",
-  roles: {
-    read: role("#7FB6E8", "#1E2B37", "#2F4A63"),
-    edit: role("#E58A5F", "#38251D", "#6A3E2D"),
-    run: role("#B19CF3", "#29243D", "#4A3F75"),
-    ok: role("#6FC593", "#1B2F25", "#2F5A42"),
-    warn: role("#E9B949", "#332D19", "#66552A"),
-    danger: role("#F2727F", "#3B2023", "#74343C"),
-    plan: role("#E07BC0", "#351F2E", "#6B3A5C")
-  }
+const EASE = "cubic-bezier(.2,.8,.2,1)";
+const INK$1 = (cls) => `.${cls}{fill:#fff}@media (prefers-color-scheme: light){.${cls}{fill:#000}}`;
+const RULES = {
+  "m-in": `.m-in{animation:m-in .2s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(4px)}}`,
+  "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
+  "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
+  "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
+  "m-pop": `.m-pop{transform-box:fill-box;transform-origin:center;animation:m-pop .32s ${EASE}}@keyframes m-pop{40%{transform:scale(1.14)}}`,
+  "m-flash": `${INK$1("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
+  "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
+  "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
+  "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
+  "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s ease-out infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
+  "m-scan": `.m-scan{animation:m-scan 1.6s ${EASE} infinite}@keyframes m-scan{0%{opacity:0}20%,70%{opacity:1}to{opacity:0;transform:translateY(var(--m-scan,8px))}}`,
+  "m-write": `.m-write{stroke-dasharray:1;animation:m-write 1.4s ${EASE} infinite}@keyframes m-write{from{stroke-dashoffset:1}60%,to{stroke-dashoffset:0}}`,
+  "m-caret": ".m-caret{animation:m-caret 1s steps(1) infinite}@keyframes m-caret{50%{opacity:0}}",
+  "m-sweep": ".m-sweep{transform-box:fill-box;transform-origin:center;animation:m-sweep 1.6s ease-in-out infinite}@keyframes m-sweep{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}",
+  "m-ticks": `.m-ticks>*{animation:m-ticks 1.8s ${EASE} infinite}.m-ticks>:nth-child(2){animation-delay:.3s}.m-ticks>:nth-child(3){animation-delay:.6s}@keyframes m-ticks{0%,8%{opacity:0;transform:translateY(2px)}24%,84%{opacity:1;transform:none}to{opacity:0}}`,
+  "m-wash": `${INK$1("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
+  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .12s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
 };
-const LIGHT$1 = {
-  sheet: "#F4F2EC",
-  card: "#FFFFFF",
-  inset: "#F6F4EF",
-  line: "#E4E0D6",
-  lineStrong: "#CFC9BC",
-  track: "#ECE8DF",
-  hi: "#1C1B19",
-  mid: "#4F4B44",
-  lo: "#77726A",
-  roles: {
-    read: role("#2464A0", "#E7F0F9", "#B9D3EC"),
-    edit: role("#A94A26", "#FBEDE6", "#EFC6B4"),
-    run: role("#6243C4", "#F0ECFC", "#CFC3F3"),
-    ok: role("#1F6E43", "#E4F4EA", "#B5DEC4"),
-    warn: role("#8A6000", "#FBF2D9", "#EBD48F"),
-    danger: role("#C0263A", "#FCE8EA", "#F1B9C0"),
-    plan: role("#A8337F", "#FBE9F4", "#EDBFDC")
-  }
+function motionRules(body) {
+  const isNew = (name) => !body.includes(`@keyframes ${name}{`) && !body.includes(`.${name}{`);
+  return Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body) && isNew(name)).map((name) => RULES[name]).join("");
+}
+Object.values(RULES).join("");
+
+const ROLES$1 = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
+const DARK_ALPHA = { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, lineStrong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52, tint: 0.16, roleLine: 0.36 };
+const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52, tint: 0.1, roleLine: 0.32 };
+const HEX_RADIX$1 = 16;
+function alphaOf$1(hex, alpha) {
+  const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$1));
+  return `rgba(${channels.join(",")},${alpha})`;
+}
+const ROLE_FG = {
+  read: ["#7FB6E8", "#2464A0"],
+  edit: ["#E58A5F", "#A94A26"],
+  run: ["#B19CF3", "#6243C4"],
+  search: ["#5CC8C2", "#12757A"],
+  ok: ["#6FC593", "#1F6E43"],
+  warn: ["#E9B949", "#8A6000"],
+  danger: ["#F2727F", "#C0263A"],
+  plan: ["#E07BC0", "#A8337F"]
 };
+function paletteOf(isLight) {
+  const a = isLight ? LIGHT_ALPHA : DARK_ALPHA;
+  const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
+  const roles = Object.fromEntries(ROLES$1.map((name) => {
+    const fg = ROLE_FG[name][isLight ? 1 : 0];
+    return [name, { fg, tint: alphaOf$1(fg, a.tint), line: alphaOf$1(fg, a.roleLine) }];
+  }));
+  return {
+    sheet: ink(a.sheet),
+    card: ink(a.card),
+    inset: ink(a.inset),
+    line: ink(a.line),
+    lineStrong: ink(a.lineStrong),
+    track: ink(a.track),
+    hi: ink(a.hi),
+    mid: ink(a.mid),
+    lo: ink(a.lo),
+    onRole: isLight ? "#FFFFFF" : "rgba(0,0,0,.84)",
+    roles
+  };
+}
+const DARK$1 = paletteOf(false);
+const LIGHT$1 = paletteOf(true);
 const palette$1 = (isLight) => isLight ? LIGHT$1 : DARK$1;
 const OWN_BADGES = {
-  doc: { dark: { fg: "#B8AADA", tint: "#252230" }, light: { fg: "#5A4691", tint: "#F6F4FD" } },
-  misc: { dark: { fg: DARK$1.lo, tint: DARK$1.inset }, light: { fg: LIGHT$1.mid, tint: LIGHT$1.track } }
+  doc: { dark: { fg: "#B8AADA", tint: alphaOf$1("#B8AADA", DARK_ALPHA.tint) }, light: { fg: "#5A4691", tint: alphaOf$1("#5A4691", LIGHT_ALPHA.tint) } },
+  misc: { dark: { fg: DARK$1.mid, tint: DARK$1.track }, light: { fg: LIGHT$1.mid, tint: LIGHT$1.track } }
 };
 const ROLE_KEY = {
   read: "suggestion",
   edit: "claude",
   run: "permission",
+  search: "suggestion",
   ok: "success",
   warn: "warning",
   danger: "error",
@@ -999,7 +1242,7 @@ const LOOPS = {
 };
 const FONT$1 = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', system-ui, sans-serif`;
 const MONO = `ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace`;
-const REDUCED$1 = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+const REDUCED = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
 const varBlock = (vars, names) => `svg{${names.map((name) => `--${name}:${vars[name]}`).join(";")}}`;
 function svgStyle$1(body) {
   const used = body === undefined ? PAINTS : PAINTS.filter((name) => new RegExp(`[fs]-${name}\\b(?!-)`).test(body));
@@ -1011,7 +1254,8 @@ function svgStyle$1(body) {
     `text{font-family:${FONT$1}}.mono{font-family:${MONO};font-variant-numeric:tabular-nums}`,
     rules,
     loops,
-    REDUCED$1
+    body === undefined ? "" : motionRules(body),
+    REDUCED
   ].join("");
 }
 const LIGHT_ANSI_BACKGROUNDS = [7, 15];
@@ -1041,7 +1285,8 @@ const TYPE$1 = {
   micro: { size: 10.5, weight: 500 }
 };
 const num = (value) => String(Math.round(value * DECIMALS) / DECIMALS);
-const escapeXml = (text) => text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
+const NOT_XML = /[\x00-\x08\x0B\x0C\x0E-\x1F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const escapeXml = (text) => text.replace(NOT_XML, "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
 const sans = (size, weight) => (text) => textWidth(text, size, weight);
 const baseline = (top, height, size) => Math.round(top + height / 2 + size * CAP_EM / 2);
 const SCHEME$1 = ":root{color-scheme:light dark}";
@@ -1053,7 +1298,7 @@ function toPic(part) {
   ].join("");
   return { source, width, height, alt: part.alt };
 }
-const place$1 = (body, x, y) => x === 0 && y === 0 ? body : `<g transform="translate(${num(x)} ${num(y)})">${body}</g>`;
+const place = (body, x, y) => x === 0 && y === 0 ? body : `<g transform="translate(${num(x)} ${num(y)})">${body}</g>`;
 function textEl(t) {
   const classes = [`f-${t.paint}`, t.isMono ? "mono" : "", t.className ?? ""].filter(Boolean).join(" ");
   const attrs = [
@@ -1077,7 +1322,7 @@ const rectEl = (r, extra = "") => `<rect x="${num(r.x)}" y="${num(r.y)}" width="
 const EYEBROW_H = 16;
 const DOT$1 = 6;
 const DOT_GAP = 7;
-const META_GAP$1 = 12;
+const META_GAP = 12;
 const META = TYPE$1.label;
 const eyebrowTracking = () => TYPE$1.eyebrow.size * TYPE$1.eyebrow.tracking;
 const eyebrowWidth = (label) => sans(TYPE$1.eyebrow.size, TYPE$1.eyebrow.weight)(label) + [...label].length * eyebrowTracking();
@@ -1085,7 +1330,7 @@ function eyebrowPart(o) {
   const y = baseline(0, EYEBROW_H, TYPE$1.eyebrow.size);
   const left = o.hasDot ? DOT$1 + DOT_GAP : 0;
   const meta = o.meta ? fitText(o.meta, o.width / 2, sans(META.size, META.weight)) : "";
-  const metaW = meta ? sans(META.size, META.weight)(meta) + META_GAP$1 : 0;
+  const metaW = meta ? sans(META.size, META.weight)(meta) + META_GAP : 0;
   const label = fitText(o.text, o.width - left - metaW, eyebrowWidth);
   const parts = [
     o.hasDot ? `<circle cx="${DOT$1 / 2}" cy="${EYEBROW_H / 2}" r="${DOT$1 / 2}" class="f-${o.role ?? "lo"}"/>` : "",
@@ -1104,10 +1349,12 @@ function markSpans(lines, text, mark) {
   const end = start + (mark?.trim().length ?? 0);
   let offset = 0;
   return lines.map((line) => {
-    const visible = line.endsWith("…") ? line.length - 1 : line.length;
-    const from = Math.max(start, offset) - offset;
-    const to = Math.min(end, offset + visible) - offset;
-    offset += line.length + 1;
+    const shown = line.endsWith("…") ? line.slice(0, -1) : line;
+    const found = flat.indexOf(shown, offset);
+    const at = found < 0 ? offset : found;
+    const from = Math.max(start, at) - at;
+    const to = Math.min(end, at + shown.length) - at;
+    offset = at + shown.length;
     return start >= 0 && to > from ? { from, to } : null;
   });
 }
@@ -1149,7 +1396,7 @@ const SMALL_ICON_RATIO = 0.5;
 function iconTilePart(o) {
   const size = o.size ?? TILE$1;
   const glyph = size >= SMALL_TILE ? TILE_ICON : Math.round(size * SMALL_ICON_RATIO);
-  const body = iconEl({ name: o.icon, x: (size - glyph) / 2, y: (size - glyph) / 2, size: glyph, paint: "mid" });
+  const body = iconEl({ name: o.icon, x: (size - glyph) / 2, y: (size - glyph) / 2, size: glyph, paint: o.role ?? "mid" });
   return { body, width: size, height: size, alt: o.icon };
 }
 
@@ -1170,9 +1417,9 @@ function headerPart(o) {
   const bottom = sub ? subTop + sub.height : titleBottom;
   const body = [
     tile ? tile.body : "",
-    place$1(eyebrow.body, textX, 0),
-    title ? place$1(title.body, textX, headlineTop) : "",
-    sub ? place$1(sub.body, textX, subTop) : ""
+    place(eyebrow.body, textX, 0),
+    title ? place(title.body, textX, headlineTop) : "",
+    sub ? place(sub.body, textX, subTop) : ""
   ];
   const alt = [eyebrow.alt, o.headline, o.sub].filter(Boolean).join(" — ");
   return { body: body.join(""), width: o.width, height: Math.max(tile ? TILE : 0, bottom), alt };
@@ -1259,24 +1506,16 @@ function HeaderBlock(draw, o) {
     bold: true
   }, o.headline) : null, o.sub ? h(Text, null, o.sub) : null);
 }
-function borderOf(isText, p, role) {
-  if (isText)
-    return role ? ROLE_KEY[role] : LINE_KEY;
-  return role ? p.roles[role].line : p.line;
-}
 function Card(draw, o) {
-  const { ui, surface, isLight } = draw;
+  const { ui } = draw;
   const { Box } = ui;
-  const isText = isTextSurface(ui, surface);
-  const p = palette$1(isLight);
   const role = o.isDanger ? "danger" : o.role;
-  const borderColor = borderOf(isText, p, role);
+  const borderColor = role ? ROLE_KEY[role] : LINE_KEY;
   const header = o.header ? HeaderBlock(draw, { role, ...o.header }) : null;
   return h(Box, {
     flexDirection: "column",
     borderStyle: o.isDanger ? "single" : "round",
     borderColor,
-    backgroundColor: isText ? undefined : p.card,
     paddingX: CARD_PAD_X,
     paddingY: CARD_PAD_Y,
     gap: 1
@@ -1311,25 +1550,25 @@ const LINK_GAP = 3;
 const LINK_DONE_OPACITY = 0.55;
 const DASH = "1.6 1.6";
 const CAPTION_GAP = 12;
-const MARK$1 = 3;
+const MARK$2 = 3;
 const ringR = DOT / 2 - RING_STROKE / 2;
 function dot(state, cx, role) {
   const cy = DOTS_H / 2;
   const ring = (paint, extra = "") => `<circle cx="${cx}" cy="${cy}" r="${ringR}" class="s-${paint}" stroke-width="${RING_STROKE}" fill="none"${extra}/>`;
   if (state === "done")
-    return `<circle cx="${cx}" cy="${cy}" r="${DOT / 2}" class="f-mid"/>`;
+    return `<circle cx="${cx}" cy="${cy}" r="${DOT / 2}" class="f-ok"/>`;
   if (state === "active")
     return ring(role) + `<circle cx="${cx}" cy="${cy}" r="${CORE_R}" class="f-${role} breathe"/>`;
   if (state === "pending")
     return ring("line-strong");
   if (state === "skipped")
     return ring("line-strong", ` stroke-dasharray="${DASH}"`);
-  return `<path d="M${cx - MARK$1} ${cy - MARK$1}l${MARK$1 * 2} ${MARK$1 * 2}M${cx + MARK$1} ${cy - MARK$1}l${-MARK$1 * 2} ${MARK$1 * 2}" class="s-danger" stroke-width="${RING_STROKE + 0.25}" stroke-linecap="round"/>`;
+  return `<path d="M${cx - MARK$2} ${cy - MARK$2}l${MARK$2 * 2} ${MARK$2 * 2}M${cx + MARK$2} ${cy - MARK$2}l${-MARK$2 * 2} ${MARK$2 * 2}" class="s-danger" stroke-width="${RING_STROKE + 0.25}" stroke-linecap="round"/>`;
 }
 function link(from, isDone) {
   const x = from + DOT / 2 + LINK_GAP;
   const width = PITCH - DOT - LINK_GAP * 2;
-  return rectEl({ x, y: DOTS_H / 2, width, height: 1, paint: isDone ? "mid" : "line-strong" }, isDone ? ` fill-opacity="${LINK_DONE_OPACITY}"` : "");
+  return rectEl({ x, y: DOTS_H / 2, width, height: 1, paint: isDone ? "ok" : "line-strong" }, isDone ? ` fill-opacity="${LINK_DONE_OPACITY}"` : "");
 }
 function stepDotsPart(o) {
   const role = o.role ?? "run";
@@ -1501,10 +1740,10 @@ function pinned(site, tree) {
 
 const carriedAtom = atom({ plugin: "plan-steps", key: "carried" }, null);
 const dismissedAtom = atom({ plugin: "plan-steps", key: "dismissed" }, null);
-const docAtom$2 = atom({ plugin: "plan-steps", key: "doc" }, null);
+const docAtom$3 = atom({ plugin: "plan-steps", key: "doc" }, null);
 const heldAtom = atom({ plugin: "plan-steps", key: "held" }, null);
 const noticeAtom = atom({ plugin: "plan-steps", key: "notice" }, null);
-const tasksAtom$2 = atom({ plugin: "plan-steps", key: "tasks" }, []);
+const tasksAtom$3 = atom({ plugin: "plan-steps", key: "tasks" }, []);
 const cacheTaxNotice = { plugin: "cache-tax", key: "notice" };
 const knowNotice = { plugin: "you-should-know", key: "notice" };
 const reflectNotice = { plugin: "reflect", key: "notice" };
@@ -1513,8 +1752,8 @@ const testBadgeNotice = { plugin: "test-badge", key: "notice" };
 const handoffNotice = { plugin: "handoff", key: "notice" };
 const turn = { startedAt: 0, isLight: false };
 const reason = (error) => error instanceof Error ? error.message : "unknown";
-async function currentPlan$1($) {
-  return resolvePlan(await read($, tasksAtom$2), await read($, docAtom$2));
+async function currentPlan$2($) {
+  return resolvePlan(await read($, tasksAtom$3), await read($, docAtom$3));
 }
 async function hasLouderNotice($) {
   const others = [
@@ -1560,7 +1799,7 @@ async function hasBackgroundWork($) {
 async function guard($, ctx) {
   if (await hasBackgroundWork($))
     return;
-  const plan = await currentPlan$1($);
+  const plan = await currentPlan$2($);
   const facts = { plan, isTouched: ctx.touchedAt() >= turn.startedAt, dismissed: await read($, dismissedAtom), held: await read($, heldAtom), isStrict: ctx.isStrict };
   const call = finishCall(facts);
   if (call === "none" || plan === null)
@@ -1580,29 +1819,29 @@ async function markDone($, signature) {
   if (await read($, carriedAtom) !== null)
     await update($, carriedAtom, () => null);
   try {
-    const root = await $.session.root();
+    const session = await $.session.id();
     const plans = plansOf(await $.store.get(STORE_KEY));
-    if (plans[root] !== undefined)
-      await $.store.set(STORE_KEY, withoutPlan(plans, root));
+    if (plans[session] !== undefined)
+      await $.store.set(STORE_KEY, withoutPlan(plans, session));
   } catch (error) {
     $.ui.log(`plan-steps: could not drop the kept plan (${reason(error)})`, { to: "debug" });
   }
 }
 function actionsFor($) {
   return {
-    onContinue: () => void (async () => {
+    onContinue: () => (async () => {
       const notice = await read($, noticeAtom);
       await clearNotice($);
       if (notice !== null)
         submit($, notice.next);
     })(),
-    onMarkDone: () => void (async () => {
+    onMarkDone: () => (async () => {
       const notice = await read($, noticeAtom);
       await clearNotice($);
       if (notice !== null)
         await markDone($, notice.signature);
     })(),
-    onNotNow: () => void clearNotice($)
+    onNotNow: () => clearNotice($)
   };
 }
 function wireFinish(on, ctx) {
@@ -1671,19 +1910,60 @@ function isOpenFor(value, pane) {
   return typeof value === "object" && value !== null && value.pane === pane;
 }
 
-const HOME_LABEL = "← modz";
-function HomeButton(ui, onPress) {
-  const { Box, Button } = ui;
+const NUDGE_CALLS = 15;
+const DESK_PLAN$1 = "mcp__ccd_turn__update_plan";
+const docAtom$2 = atom({ plugin: "plan-steps", key: "doc" }, null);
+const tasksAtom$2 = atom({ plugin: "plan-steps", key: "tasks" }, []);
+let calls = 0;
+let dueId = null;
+async function currentPlan$1($) {
+  return resolvePlan(await read($, tasksAtom$2), await read($, docAtom$2));
+}
+const resetNudge = () => {
+  calls = 0;
+  dueId = null;
+};
+async function noteCall($, call) {
+  if (call.tool === DESK_PLAN$1 || typeof call.tool_use_id !== "string")
+    return;
+  const plan = await currentPlan$1($).catch(() => null);
+  const isOpen = plan !== null && plan.steps.some((step) => step.status !== "completed");
+  if (countCall(call.agentId === undefined, isOpen))
+    dueId = call.tool_use_id;
+}
+const NUDGE_TEXT = `Plan check: ${NUDGE_CALLS} tool calls since your task list last moved. If a step is finished, tick it now with ` + "the tool that keeps your list (update_plan with advance or done/start; else TodoWrite or TaskUpdate), one step " + "at a time, so the person sees the plan as it really stands.";
+function countCall(isMainLoop, isOpenPlan) {
+  if (!isMainLoop || !isOpenPlan)
+    return false;
+  calls += 1;
+  return calls % NUDGE_CALLS === 0;
+}
+function wireNudge(on) {
+  on("classic.PostToolUse", async ($, e, next) => {
+    const result = await next(e);
+    if (dueId === null || e.tool_use_id !== dueId)
+      return result;
+    dueId = null;
+    return { ...result, additionalContext: [...result.additionalContext ?? [], NUDGE_TEXT] };
+  }).catch(($, e, next) => next(e));
+}
+
+const HOME_LABEL = "‹ modz";
+function HomeButton(ui, onPress, title) {
+  const { Box, Button, Text } = ui;
   return h(Box, {
     key: "modz-home-row",
-    flexDirection: "row"
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1
   }, h(Button, {
     key: "modz-home",
     label: HOME_LABEL,
     plain: true,
     dimColor: true,
     onPress
-  }));
+  }), null );
 }
 
 const paneKept = () => ({ isHeld: false, needsDraw: true });
@@ -1777,416 +2057,153 @@ function isOffStage(value, pane) {
 }
 const shownOf = (pane, at) => ({ pane, at });
 
-const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
-const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
-const HAS_DONE = /\bdata-m-done\b/;
-const WIDTH = /\swidth="([\d.]+)"/;
-const CLASS = /\sclass="([^"]*)"/;
-const STYLE = /\sstyle="([^"]*)"/;
-const MIN_RATIO_STEP = 0.02;
-const RATIO_DIGITS = 3;
-const widthOf = (tag) => Number(WIDTH.exec(tag)?.[1] ?? 0);
-function withClass(tag, name, extra = "") {
-  const tagged = CLASS.test(tag) ? tag.replace(CLASS, (_, classes) => ` class="${classes} ${name}"`) : tag.replace(/\s*\/?>$/, ` class="${name}"$&`);
-  return tagged.replace(/\s*\/?>$/, `${extra}$&`);
-}
-function slideFills(before, now) {
-  const old = before.match(FILL) ?? [];
-  if (old.length !== (now.match(FILL) ?? []).length)
-    return now;
-  let index = 0;
-  return now.replace(FILL, (tag) => {
-    const was = old[index++];
-    const from = was === undefined ? 0 : widthOf(was);
-    const to = widthOf(tag);
-    if (from <= 0 || to <= 0 || Math.abs(from - to) / to < MIN_RATIO_STEP)
-      return tag;
-    const slide = `--m-from:${(from / to).toFixed(RATIO_DIGITS)}`;
-    const styled = STYLE.test(tag) ? tag.replace(STYLE, (_, rules) => ` style="${slide};${rules}"`) : tag.replace(/\s*\/?>$/, ` style="${slide}"$&`);
-    return withClass(styled, "m-from");
-  });
-}
-function drawDone(before, now) {
-  if (HAS_DONE.test(before))
-    return now;
-  return now.replace(DONE, (tag) => withClass(tag, "m-draw", ' pathLength="1"'));
-}
-function markChanges(before, now) {
-  return drawDone(before, slideFills(before, now));
+const FILES_SHOWN = 2;
+function filesText(files) {
+  if (files.length === 0)
+    return "";
+  const names = files.slice(-FILES_SHOWN).reverse().map(baseName).join(", ");
+  const more = files.length > FILES_SHOWN ? ` +${files.length - FILES_SHOWN}` : "";
+  return `${words().files(files.length)}: ${names}${more}`;
 }
 
-const STAGGER_MS = 45;
-const EASE = "cubic-bezier(.2,.8,.2,1)";
-const SHEEN = "#A39E93";
-const RULES = {
-  "m-in": `.m-in{animation:m-in .42s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(8px)}}`,
-  "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
-  "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
-  "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
-  "m-flash": ".m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.9}to{opacity:0}}",
-  "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
-  "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
-  "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
-  "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s ease-out infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
-  "m-wash": `.m-wash{fill:#8E8A80;opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.12}`,
-  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .2s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
-};
-const REDUCED = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
-function motionCss(body) {
-  const used = Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body));
-  return used.length === 0 ? "" : `${used.map((name) => RULES[name]).join("")}${REDUCED}`;
-}
-Object.values(RULES).join("");
-const isEntering = (cue) => cue.phase === "enter";
-function entering(body, cue, kind = "in") {
-  if (!isEntering(cue))
-    return body;
-  return `<g class="m-${kind}" style="animation-delay:${cue.order * STAGGER_MS}ms">${body}</g>`;
-}
-const FLASH = `<rect x="0" y="0" width="100%" height="100%" rx="10" fill="${SHEEN}" fill-opacity=".22" class="m-flash"/>`;
-const WASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-wash"/>';
-
-function stableDrawings() {
-  const kept = new Map;
-  return {
-    reset: () => kept.clear(),
-    draw: (key, what, build) => {
-      const signature = typeof what === "string" ? what : JSON.stringify(what);
-      const before = kept.get(key);
-      if (before !== undefined && before.what === signature)
-        return before.drawing;
-      const drawing = build(before === undefined ? "enter" : "change");
-      kept.set(key, { what: signature, drawing });
-      return drawing;
-    }
-  };
-}
-
-const TAG_WIDTH = /^[\s\S]*?<svg\b[^>]*?\swidth="([\d.]+)"/;
-const SVG = /^([\s\S]*?<svg\b[^>]*>)([\s\S]*)(<\/svg>\s*)$/;
-const SCHEME = "<style>:root{color-scheme:light dark}</style>";
-const SAYS_SCHEME = /(^|[^-\w])color-scheme\s*:/;
-const PASS_MS = 120;
-const MAX_ORDER = 12;
-const LIVE_MS = 30000;
-function animate(source, spec) {
-  const moved = spec.cue.phase === "change" && spec.before !== undefined ? markChanges(spec.before, source) : source;
-  const parts = SVG.exec(moved);
-  if (parts === null)
-    return source;
-  const [, open, inner = "", close] = parts;
-  const scheme = SAYS_SCHEME.test(inner) ? "" : SCHEME;
-  const lit = `${spec.isRow === true ? WASH : ""}${spec.cue.phase === "change" && spec.isLive !== true ? FLASH : ""}${inner}`;
-  const body = entering(lit, spec.cue);
-  const css = motionCss(body);
-  return `${open}${scheme}${css === "" ? "" : `<style>${css}</style>`}${body}${close}`;
-}
-function paneMotion() {
-  const drawings = stableDrawings();
-  const shown = new Map;
-  const pass = { at: Number.NEGATIVE_INFINITY, entered: 0 };
-  const begin = () => {
-    const now = Date.now();
-    if (now - pass.at > PASS_MS)
-      pass.entered = 0;
-    pass.at = now;
-  };
+const NONE = { fresh: [], arrived: 0 };
+function cueKeeper() {
+  let last = null;
   return {
     reset: () => {
-      drawings.reset();
-      shown.clear();
+      last = null;
     },
-    pic: (key, pic, opts = {}) => {
-      begin();
-      const what = `${opts.isRow === true ? "row:" : ""}${pic.source}`;
-      const now = { shows: opts.shows === undefined ? what : JSON.stringify(opts.shows), width: String(pic.width ?? TAG_WIDTH.exec(pic.source)?.[1]), source: pic.source };
-      const source = drawings.draw(key, what, (built) => {
-        const order = built === "enter" ? Math.min(MAX_ORDER, pass.entered++) : 0;
-        const before = shown.get(key);
-        const isQuiet = before !== undefined && (before.shows === now.shows || before.width !== now.width);
-        const phase = built === "change" && isQuiet ? "still" : built;
-        const lastChange = before?.changedAt ?? Number.NEGATIVE_INFINITY;
-        const isLive = phase === "change" && pass.at - lastChange < LIVE_MS;
-        shown.set(key, { ...now, changedAt: phase === "change" ? pass.at : lastChange });
-        return animate(pic.source, { cue: { phase, order }, isRow: opts.isRow, before: before?.source, isLive });
-      });
-      return { ...pic, source, isInteractive: true };
+    cuesOf: (sig, seen) => {
+      if (last !== null && last.sig === sig)
+        return last.cues;
+      const before = last?.seen.plan === seen.plan ? last.seen : null;
+      const cues = before === null ? NONE : {
+        ...before.stand !== seen.stand ? { from: before.stand } : {},
+        fresh: seen.done.flatMap((isDone, i) => isDone && before.done[i] !== true ? [i] : []),
+        arrived: before.stand === seen.stand ? Math.max(0, seen.helpers - before.helpers) : 0
+      };
+      last = { sig, seen, cues };
+      return cues;
     }
   };
 }
 
-const PLAN_PATH = /(^|\/)(docs\/(.+\/)?plans\/[^/]+\.md|PLAN\.md|[^/]+\.plan\.md)$/i;
-const MARKDOWN = /\.(md|markdown)$/i;
-const FENCE = /^\s*(```|~~~)/;
-const STEP_HEADING = /^#{2,4}\s+(?:(?:task|step|adım|görev|phase|aşama)\s*(\d+)\b\s*[:.)\-–—]?\s*(.*)|(\d+)[.)]\s+(.+))$/i;
-const CHECKBOX = /^(\s*)[-*+]\s+\[([ xX])\]\s+(.*)$/;
-const NUMBERED = /^(\d+)[.)]\s+(.+)$/;
-const NESTED_INDENT = 2;
-const MIN_STEPS = 2;
-const MIN_LOOSE_CHECKBOXES = 3;
-function isPlanPath(path) {
-  return PLAN_PATH.test(path);
-}
-function isMarkdownPath(path) {
-  return MARKDOWN.test(path);
-}
-function cleanTitle(text) {
-  return text.replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`]+/g, "").replace(/\s+/g, " ").trim().replace(/[:.]$/, "").trim();
-}
-function visibleLines(markdown) {
-  const lines = [];
-  let isInFence = false;
-  for (const line of markdown.split(/\r?\n/)) {
-    if (FENCE.test(line))
-      isInFence = !isInFence;
-    else if (!isInFence)
-      lines.push(line);
-  }
-  return lines;
-}
-function newStep(title, number) {
-  return { title, number, isChecked: false, checksDone: 0, checksTotal: 0 };
-}
-function count(step, mark) {
-  step.checksTotal += 1;
-  if (mark !== " ")
-    step.checksDone += 1;
-}
-function fromHeadings(lines) {
-  const steps = [];
-  let current = null;
-  for (const line of lines) {
-    const heading = STEP_HEADING.exec(line.trim());
-    if (heading !== null) {
-      const number = Number(heading[1] ?? heading[3]);
-      const title = cleanTitle(heading[2] ?? heading[4] ?? "");
-      current = newStep(title === "" ? words().stepTitle(number) : title, number);
-      steps.push(current);
-    } else if (/^#{1,3}\s/.test(line.trim())) {
-      current = null;
-    } else if (current !== null) {
-      const box = CHECKBOX.exec(line);
-      if (box !== null)
-        count(current, box[2] ?? " ");
-    }
-  }
-  return steps;
-}
-function fromCheckboxes(lines) {
-  const steps = [];
-  for (const line of lines) {
-    const box = CHECKBOX.exec(line);
-    if (box === null)
+const LAND = { h: 92, base: 66, fadeEnd: 4 };
+const STEP = 8;
+const groundY = (x) => LAND.base + 3.4 * Math.sin(x / 61 + 1.3) + 1.8 * Math.sin(x / 23 + 0.4);
+const hillY = (x) => LAND.base - 13 + 6 * Math.sin(x / 97 + 0.2) + 3 * Math.sin(x / 41 + 2);
+const farY = (x) => LAND.base - 25 + 8 * Math.sin(x / 151 + 2.4) + 3 * Math.sin(x / 67 + 0.9);
+const curve = (y, from, to, lift = 0) => {
+  const xs = Array.from({ length: Math.max(1, Math.ceil((to - from) / STEP)) + 1 }, (_, i) => Math.min(to, from + i * STEP));
+  return xs.map((x, i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${(y(x) + lift).toFixed(1)}`).join("");
+};
+const groundLine = (from, to, lift) => curve(groundY, from, to, lift);
+const rnd = (i, salt) => {
+  const v = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
+  return v - Math.floor(v);
+};
+const px = (cls, box) => `<rect class="${cls}" x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}"/>`;
+const PINE = [[-1, -2, 2, 2], [-4, -5, 8, 3], [-3, -8, 6, 3], [-2, -11, 4, 3], [-1, -13, 2, 2]];
+const PINE_STEP = 52;
+const pines = (width) => {
+  let out = "";
+  for (let i = 0;24 + i * PINE_STEP < width - 12; i += 1) {
+    if (rnd(i, 7) < 0.45)
       continue;
-    const indent = (box[1] ?? "").replace(/\t/g, "  ").length;
-    const mark = box[2] ?? " ";
-    const parent = steps[steps.length - 1];
-    if (indent >= NESTED_INDENT && parent !== undefined) {
-      count(parent, mark);
-    } else {
-      const step = newStep(cleanTitle(box[3] ?? ""), null);
-      step.isChecked = mark !== " ";
-      steps.push(step);
-    }
+    const x = 24 + i * PINE_STEP + rnd(i, 8) * 24;
+    const size = 0.7 + rnd(i, 9) * 0.45;
+    out += `<g transform="translate(${x.toFixed(1)},${(hillY(x) + 1).toFixed(1)}) scale(${size.toFixed(2)})" shape-rendering="crispEdges">${PINE.map((box) => px("pine", box)).join("")}</g>`;
   }
-  return steps;
+  return out;
+};
+const LAND_CSS = ".hill{fill:var(--lo);opacity:.07}.hill2{fill:var(--lo);opacity:.11}.pine{fill:var(--lo);opacity:.22}" + ".sg{stop-color:var(--track)}.turf{stroke:var(--line2)}";
+function landSvg(width) {
+  const under = (y) => `${curve(y, 0, width)}L${width} ${LAND.h}L0 ${LAND.h}Z`;
+  const fade = `<linearGradient id="sof" gradientUnits="userSpaceOnUse" x1="0" y1="${LAND.base - 4}" x2="0" y2="${LAND.h - LAND.fadeEnd}"><stop class="sg" offset="0"/><stop class="sg" offset="1" stop-opacity="0"/></linearGradient>`;
+  const sides = `<linearGradient id="edge" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".12" stop-color="#fff"/><stop offset=".88" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="edges"><rect width="${width}" height="${LAND.h}" fill="url(#edge)"/></mask>`;
+  const back = `<g mask="url(#edges)"><path class="hill" d="${under(farY)}"/><path class="hill2" d="${under(hillY)}"/>${pines(width)}<path d="${under(groundY)}" fill="url(#sof)"/><path class="turf" d="${curve(groundY, 0, width)}" fill="none" stroke-width="1.2" stroke-linecap="round"/></g>`;
+  return `<defs>${fade}${sides}</defs>${back}`;
 }
-function fromNumbered(lines) {
-  let best = [];
-  let run = [];
-  for (const line of lines) {
-    const item = NUMBERED.exec(line);
-    if (item === null) {
-      if (/^#{1,6}\s/.test(line.trim()))
-        run = [];
-      continue;
+const INK = "#1F1E1D";
+const OUTFIT = {
+  knit: "#F2727F",
+  knitDark: "#C0263A",
+  denim: "#7FB6E8",
+  denimDark: "#2464A0",
+  white: "#F4F3EE",
+  edge: "#B4B2A6",
+  coffee: "#6B3E1F",
+  button: "#E9B949"
+};
+const CRAB_GRID = { w: 30, feet: 26 };
+const HAPPY_EYES = [[9, 12, 2, 1], [8, 13, 1, 1], [11, 13, 1, 1], [19, 12, 2, 1], [18, 13, 1, 1], [21, 13, 1, 1]];
+const CLAW_Y = 10;
+function stamp(f, at) {
+  at.rows.forEach((row, dy) => {
+    for (const run of row.matchAll(/(.)\1*/g)) {
+      const colour = at.map[run[0][0] ?? ""];
+      if (colour)
+        f([at.x + (run.index ?? 0), at.y + dy, run[0].length, 1], colour);
     }
-    const number = Number(item[1]);
-    if (number === 1)
-      run = [];
-    else if (number !== run.length + 1)
-      continue;
-    run.push(newStep(cleanTitle(item[2] ?? ""), number));
-    if (run.length > best.length)
-      best = run;
-  }
-  return best;
+  });
 }
-function parsePlan(markdown) {
-  const lines = visibleLines(markdown);
-  const headed = fromHeadings(lines);
-  if (headed.length >= MIN_STEPS)
-    return { steps: headed, isStructured: true };
-  const boxed = fromCheckboxes(lines);
-  const boxCount = boxed.reduce((sum, step) => sum + 1 + step.checksTotal, 0);
-  if (boxed.length >= MIN_STEPS) {
-    return { steps: boxed, isStructured: boxCount >= MIN_LOOSE_CHECKBOXES };
-  }
-  const numbered = fromNumbered(lines);
-  return numbered.length >= MIN_STEPS ? { steps: numbered, isStructured: false } : null;
+function everyday(f) {
+  const o = OUTFIT;
+  stamp(f, { x: 7, y: 2, rows: [".......ww.......", "......wwww......", "....mmmmmmmm....", "..mmdmmdmmdmmd..", ".mmdmmdmmdmmdmm.", "mmdmmdmmdmmdmmdm", "mmmmmmmmmmmmmmmm", "cccccccccccccccc", "eeeeeeeeeeeeeeee"], map: { m: o.knit, d: o.knitDark, w: o.white, c: o.white, e: o.edge } });
+  stamp(f, { x: 7, y: 14, rows: [".ss..........ss.", ".ss..........ss.", "..ss........ss..", "...dddddddddd...", "...dllttllld...", "dddddddddddddddd", "dddddddddddddddd", "llllllllllllllll"], map: { s: o.denimDark, d: o.denimDark, l: o.denim, t: o.button } });
+  stamp(f, { x: 23, y: 4, rows: [".kkkk.", "ekkkke", "wwwwee", "wkkw.e", "wwwwee", "eeee.."], map: { k: o.coffee, w: o.white, e: o.edge } });
 }
-function baseName(path) {
-  return path.split("/").pop() ?? path;
-}
-
-const NARROW = "iljtf.,:;|!'` ()[]";
-const WIDE = "mwMW@%";
-const NARROW_EM = 0.3;
-const WIDE_EM = 0.82;
-const CAPITAL_EM = 0.64;
-const LOWER_EM = 0.55;
-const MONO_EM = 0.6;
-const PX_PER_COLUMN = 9;
-function escape(text) {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-function measure(text, size, isMono = false) {
-  if (isMono)
-    return [...text].length * size * MONO_EM;
-  return [...text].reduce((sum, char) => {
-    if (NARROW.includes(char))
-      return sum + size * NARROW_EM;
-    if (WIDE.includes(char))
-      return sum + size * WIDE_EM;
-    return sum + size * (char >= "A" && char <= "Z" ? CAPITAL_EM : LOWER_EM);
-  }, 0);
-}
-function fit(text, width, font) {
-  const { size, isMono = false } = font;
-  if (measure(text, size, isMono) <= width)
-    return text;
-  const chars = [...text];
-  while (chars.length > 0 && measure(`${chars.join("")}…`, size, isMono) > width)
-    chars.pop();
-  return chars.length === 0 ? "" : `${chars.join("").trimEnd()}…`;
-}
-function wrap(text, box) {
-  const lines = [];
-  let line = "";
-  const words = text.split(/\s+/).filter(Boolean);
-  for (const [index, word] of words.entries()) {
-    const tried = line === "" ? word : `${line} ${word}`;
-    if (measure(tried, box.size) <= box.width || line === "") {
-      line = tried;
-      continue;
-    }
-    lines.push(line);
-    line = word;
-    if (lines.length === box.maxLines - 1) {
-      line = words.slice(index).join(" ");
-      break;
-    }
-  }
-  if (line !== "")
-    lines.push(line);
-  return lines.map((part) => fit(part, box.width, { size: box.size }));
-}
-function widthFor(columns, range) {
-  const fromCells = Math.floor((columns ?? 0) * PX_PER_COLUMN);
-  return Math.max(range.min, Math.min(range.max, fromCells));
-}
-
-const FILES_SHOWN$1 = 3;
-const AGENTS_SHOWN$1 = 3;
-const LINE$2 = 17;
-const FILE_ROW = 22;
-const BADGE = { w: 26, h: 16, gap: 8 };
-const NAME_SIZE = 12;
-const META_SIZE$1 = 12;
-const AGENT_INDENT = 14;
-const LINES_MAX = 3;
-const AGENT_DOT = { dx: 4, dy: 9, r: 3 };
-const DETAIL_CSS = ".badge{font-size:9.5px;font-weight:700}";
-function deskDetails(step, track) {
-  const done = track?.agents.filter((agent) => !agent.isRunning).length ?? 0;
-  const say = words();
-  const meta = [step.checksTotal > 0 ? say.checks(step.checksDone, step.checksTotal) : "", done > 0 ? say.agentsDone(done) : ""];
-  const running = (track?.agents ?? []).filter((agent) => agent.isRunning).map((agent) => agent.description);
-  return { meta: meta.filter(Boolean).join(" · "), files: [...track?.files ?? []].reverse(), running: running.slice(0, AGENTS_SHOWN$1) };
-}
-function hasDetails(details) {
-  return details.meta !== "" || details.files.length > 0 || details.running.length > 0;
-}
-function fileBadge(x, y, path) {
-  const name = baseName(path);
-  const dot = name.lastIndexOf(".");
-  const ext = dot > 0 ? name.slice(dot + 1).toLowerCase() : "";
-  const label = escape(upper(ext === "" ? "·" : ext.slice(0, 3)));
-  return `<rect x="${x}" y="${y}" width="${BADGE.w}" height="${BADGE.h}" rx="4" fill="var(--track)"/><text x="${x + BADGE.w / 2}" y="${y + 11.5}" text-anchor="middle" class="mono badge lo">${label}</text>`;
-}
-function fileRow(path, frame) {
-  const nameX = frame.x + BADGE.w + BADGE.gap;
-  const room = frame.width - (nameX - frame.x);
-  const name = fit(baseName(path), room, { size: NAME_SIZE });
-  const folder = path.slice(0, path.length - baseName(path).length);
-  const folderRoom = room - measure(name, NAME_SIZE);
-  const kept = measure(folder, NAME_SIZE) <= folderRoom ? folder : "";
-  const y = frame.top + 3;
-  return `${fileBadge(frame.x, y, path)}<text x="${nameX}" y="${y + 12}" class="label"><tspan class="lo">${escape(kept)}</tspan><tspan class="hi">${escape(name)}</tspan></text>`;
-}
-function lines(texts, at) {
-  return texts.map((line, n) => `<text x="${at.x}" y="${at.top + 13 + n * LINE$2}" class="${at.cls}">${escape(line)}</text>`).join("");
-}
-function filesBlock(files, frame) {
-  const rows = files.slice(0, FILES_SHOWN$1).map((path, n) => fileRow(path, { ...frame, top: frame.top + n * FILE_ROW }));
-  const shown = Math.min(files.length, FILES_SHOWN$1);
-  const rest = files.length - shown;
-  const more = rest > 0 ? `<text x="${frame.x + BADGE.w + BADGE.gap}" y="${frame.top + shown * FILE_ROW + 11}" class="micro lo">${words().moreFiles(rest)}</text>` : "";
-  return { svg: rows.join("") + more, height: shown * FILE_ROW + (rest > 0 ? LINE$2 : 0) };
-}
-function agentBlock(agent, frame) {
-  const texts = wrap(`${agent} · ${words().running}`, { width: frame.width - AGENT_INDENT, size: META_SIZE$1, maxLines: LINES_MAX });
-  const at = { cx: frame.x + AGENT_DOT.dx, cy: frame.top + AGENT_DOT.dy, r: AGENT_DOT.r };
-  const dot = `<circle cx="${at.cx}" cy="${at.cy}" r="${at.r}" class="f-edit breathe"/>`;
-  return { svg: dot + lines(texts, { x: frame.x + AGENT_INDENT, top: frame.top, cls: "label mid" }), height: texts.length * LINE$2 };
-}
-function detailBlock(details, frame) {
-  const parts = [];
-  let top = frame.top;
-  const push = (block) => {
-    parts.push(block);
-    top += block.height;
+function crabSvg(shell, face = "awake") {
+  const runs = new Map;
+  const f = ([x, y, w, h], colour, group = "bd") => {
+    const key = `${group} ${colour}`;
+    runs.set(key, `${runs.get(key) ?? ""}M${x} ${y}h${w}v${h}h${-w}z`);
   };
-  if (details.meta !== "") {
-    const texts = wrap(details.meta, { width: frame.width, size: META_SIZE$1, maxLines: LINES_MAX });
-    push({ svg: lines(texts, { x: frame.x, top, cls: "label lo" }), height: texts.length * LINE$2 + 2 });
-  }
-  if (details.files.length > 0)
-    push(filesBlock(details.files, { ...frame, top }));
-  for (const agent of details.running)
-    push(agentBlock(agent, { ...frame, top }));
-  return { svg: parts.map((part) => part.svg).join(""), height: top - frame.top };
+  f([7, 10, 16, 12], shell);
+  f([3, 14, 4, 4], shell);
+  f([23, CLAW_Y, 4, 4], shell);
+  const eyes = face === "happy" ? HAPPY_EYES : [[9, 12, 2, 2], [19, 12, 2, 2]];
+  eyes.forEach((box) => f(box, INK));
+  everyday(f);
+  for (const x of [7, 17])
+    f([x, 22, 2, 4], shell, "la");
+  for (const x of [11, 21])
+    f([x, 22, 2, 4], shell, "lb");
+  const group = (name) => [...runs].filter(([key]) => key.startsWith(`${name} `)).map(([key, d]) => `<path fill="${key.slice(name.length + 1)}" d="${d}"/>`).join("");
+  return `<g transform="translate(0,${-CRAB_GRID.feet})" shape-rendering="crispEdges"><g class="bd">${group("bd")}</g><g class="la">${group("la")}</g><g class="lb">${group("lb")}</g></g>`;
 }
 
 const DARK = {
-  sheet: "#191917",
-  card: "#1F1F1C",
-  inset: "#171715",
-  line: "#2E2E2A",
-  lineStrong: "#45443F",
-  track: "#34332F",
-  hi: "#F0EEE8",
-  mid: "#C2BEB4",
-  lo: "#8E8A80"
+  line: "rgba(255,255,255,.14)",
+  lineStrong: "rgba(255,255,255,.24)",
+  track: "rgba(255,255,255,.10)",
+  hi: "rgba(255,255,255,.92)",
+  mid: "rgba(255,255,255,.72)",
+  lo: "rgba(255,255,255,.52)",
+  on: "rgba(0,0,0,.72)"
 };
 const LIGHT = {
-  sheet: "#F4F2EC",
-  card: "#FFFFFF",
-  inset: "#F6F4EF",
-  line: "#E4E0D6",
-  lineStrong: "#CFC9BC",
-  track: "#ECE8DF",
-  hi: "#1C1B19",
-  mid: "#4F4B44",
-  lo: "#77726A"
+  line: "rgba(0,0,0,.14)",
+  lineStrong: "rgba(0,0,0,.22)",
+  track: "rgba(0,0,0,.08)",
+  hi: "rgba(0,0,0,.90)",
+  mid: "rgba(0,0,0,.68)",
+  lo: "rgba(0,0,0,.52)",
+  on: "#FFFFFF"
 };
+const HEX_RADIX = 16;
+const TINT = 0.16;
+const LINE = 0.36;
+const alphaOf = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX)).join(",")},${alpha})`;
+const tone = (fg) => ({ fg, tint: alphaOf(fg, TINT), line: alphaOf(fg, LINE) });
 const ROLES = {
-  run: { dark: { fg: "#B19CF3", tint: "#29243D", line: "#4A3F75" }, light: { fg: "#6243C4", tint: "#F0ECFC", line: "#CFC3F3" } },
-  ok: { dark: { fg: "#6FC593", tint: "#1B2F25", line: "#2F5A42" }, light: { fg: "#1F6E43", tint: "#E4F4EA", line: "#B5DEC4" } },
-  danger: { dark: { fg: "#F2727F", tint: "#3B2023", line: "#74343C" }, light: { fg: "#C0263A", tint: "#FCE8EA", line: "#F1B9C0" } },
-  edit: { dark: { fg: "#E58A5F", tint: "#38251D", line: "#6A3E2D" }, light: { fg: "#A94A26", tint: "#FBEDE6", line: "#EFC6B4" } },
-  amber: { dark: { fg: "#E9B949", tint: "#332D19", line: "#66552A" }, light: { fg: "#8A6000", tint: "#FBF2D9", line: "#EBD48F" } },
-  tide: { dark: { fg: "#7FB6E8", tint: "#1E2B37", line: "#2F4A63" }, light: { fg: "#2464A0", tint: "#E7F0F9", line: "#B9D3EC" } }
+  run: { dark: tone("#B19CF3"), light: tone("#6243C4") },
+  ok: { dark: tone("#6FC593"), light: tone("#1F6E43") },
+  danger: { dark: tone("#F2727F"), light: tone("#C0263A") },
+  edit: { dark: tone("#E58A5F"), light: tone("#A94A26") },
+  amber: { dark: tone("#E9B949"), light: tone("#8A6000") },
+  tide: { dark: tone("#7FB6E8"), light: tone("#2464A0") },
+  plan: { dark: tone("#E07BC0"), light: tone("#A8337F") }
 };
 const ROLE_NAMES = Object.keys(ROLES);
 function palette(isLight) {
@@ -2203,8 +2220,8 @@ function themeOf(value) {
 function vars(p) {
   const tones = ROLE_NAMES.map((role) => `--${role}:${p[role].fg};--${role}-t:${p[role].tint};--${role}-l:${p[role].line}`);
   return [
-    `--sheet:${p.sheet};--card:${p.card};--inset:${p.inset};--line:${p.line};--line2:${p.lineStrong};--track:${p.track}`,
-    `--hi:${p.hi};--mid:${p.mid};--lo:${p.lo}`,
+    `--line:${p.line};--line2:${p.lineStrong};--track:${p.track}`,
+    `--hi:${p.hi};--mid:${p.mid};--lo:${p.lo};--on:${p.on}`,
     ...tones
   ].join(";");
 }
@@ -2218,7 +2235,7 @@ const TYPE = [
   ".label{font-size:12px;font-weight:500}",
   ".micro{font-size:10.5px;font-weight:500}",
   ".hi{fill:var(--hi)}.mid{fill:var(--mid)}.lo{fill:var(--lo)}",
-  ".f-edit{fill:var(--edit)}.f-ok{fill:var(--ok)}.f-danger{fill:var(--danger)}.f-run{fill:var(--run)}.f-amber{fill:var(--amber)}.f-tide{fill:var(--tide)}"
+  ".f-edit{fill:var(--edit)}.f-ok{fill:var(--ok)}.f-danger{fill:var(--danger)}.f-run{fill:var(--run)}.f-amber{fill:var(--amber)}.f-tide{fill:var(--tide)}.f-plan{fill:var(--plan)}"
 ].join("");
 const CALM = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
 function svgStyle(extra = "") {
@@ -2231,50 +2248,121 @@ function svgDoc(size, body, extraCss = "") {
   return `<svg xmlns="http://www.w3.org/2000/svg" class="t-${theme}" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${svgStyle(extraCss)}${body}</svg>`;
 }
 
-const LEAD_BASE = 16;
-const HOW_BASE = 36;
-const HOW_SIZE = 12;
-const LINE$1 = 17;
-const HOW_LINES_MAX = 4;
-const GHOST_GAP = 18;
-const GHOST_ROW = 30;
-const GHOST_SHARES = [0.62, 0.46, 0.54];
-const DOT_X$1 = 7;
-const DOT_R = 3.5;
-const RAIL_GAP$1 = 10;
-const BAR_X = 24;
-const BAR_H = 6;
-function sentence(width) {
-  const say = words();
-  const how = wrap(`${upper(say.emptyHow.slice(0, 1))}${say.emptyHow.slice(1)}`, { width, size: HOW_SIZE, maxLines: HOW_LINES_MAX });
-  const lines = how.map((line, n) => `<text x="0" y="${HOW_BASE + n * LINE$1}" class="label lo">${escape(line)}</text>`);
-  return { svg: `<text x="0" y="${LEAD_BASE}" class="headline hi">${escape(say.emptyLead)}</text>${lines.join("")}`, bottom: HOW_BASE + (how.length - 1) * LINE$1 };
+const PAD$1 = 12;
+const EDGE = 22;
+const GOAL_INSET = 12;
+const GOAL_ROOM = 22;
+const LIFT = 7;
+const MIN_GAP = 13;
+const CRAB_SCALE = 1.2;
+const HELPER = { scale: 0.7, gap: 17, behind: 27, shown: 3 };
+const CLAY = "#D97757";
+const SHELLS = ["#4FA3C7", "#6BB26F", "#B07CC6"];
+const OUTSIDE = { chatgpt: "#10A37F", gemini: "#5B8DEF" };
+const WALK = { delay: 0.55, min: 1.1, max: 2.8, perPx: 1 / 180, stride: 0.3, samples: 8 };
+const HOP_DELAY = 0.2;
+const HOP_STAGGER = 0.12;
+const SCHEME = "<style>:root{color-scheme:light dark}</style>";
+function layOf(spec) {
+  const n = spec.steps.length;
+  const x0 = PAD$1 + EDGE;
+  const goal = spec.width - PAD$1 - GOAL_INSET;
+  const x1 = Math.max(x0, goal - GOAL_ROOM);
+  const at = (i) => n <= 1 ? (x0 + x1) / 2 : x0 + (x1 - x0) * i / (n - 1);
+  const standX = spec.stand >= n ? goal - EDGE : at(spec.stand);
+  return { x0, x1, goal, at, standX, hasStones: n <= 1 || (x1 - x0) / (n - 1) >= MIN_GAP };
 }
-function ghost(width, top) {
-  return GHOST_SHARES.map((share, n) => {
-    const cy = top + n * GHOST_ROW + DOT_R;
-    const rail = n === 0 ? "" : `<line x1="${DOT_X$1}" y1="${cy - GHOST_ROW + RAIL_GAP$1}" x2="${DOT_X$1}" y2="${cy - RAIL_GAP$1}" stroke="var(--line)"/>`;
-    const dot = `<circle cx="${DOT_X$1}" cy="${cy}" r="${DOT_R}" fill="none" stroke="var(--line2)" stroke-width="1.5"/>`;
-    const bar = `<rect x="${BAR_X}" y="${cy - BAR_H / 2}" width="${Math.round((width - BAR_X) * share)}" height="${BAR_H}" rx="3" fill="var(--track)" opacity=".7"/>`;
-    return rail + dot + bar;
+const f1 = (n) => n.toFixed(1);
+const xml = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const onPath = (x) => `translate(${f1(x)},${f1(groundY(x) + LIFT)})`;
+const CHECK$1 = "M-2.3 .2L-.7 1.8L2.4-1.5";
+function stoneSvg(spec, i, o) {
+  const step = spec.steps[i];
+  const isFresh = o.cues.fresh.includes(i);
+  const tip = `<title>${xml(spec.tip(i + 1, step.title))}</title><circle r="10" fill="transparent"/>`;
+  let mark = '<circle r="3.6" fill="none" stroke="var(--line2)" stroke-width="1.4"/>';
+  if (step.isDone)
+    mark = `<g${isFresh ? ' class="pop"' : ""}><circle r="5" class="f-ok"/><path d="${CHECK$1}"${isFresh ? ' class="tk" pathLength="1"' : ""} fill="none" stroke="var(--on)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+  else if (i === spec.stand && spec.isLive)
+    mark = '<circle r="5.5" fill="none" stroke="var(--edit)" stroke-width="1.2" class="ring"/><circle r="5" fill="none" stroke="var(--edit)" stroke-width="1.6"/><circle r="2.3" class="f-edit"/>';
+  else if (i === spec.stand)
+    mark = '<circle r="5" fill="none" stroke="var(--lo)" stroke-width="1.6"/><circle r="2.3" fill="var(--lo)"/>';
+  return `<g transform="${onPath(o.lay.at(i))}"><g class="st">${tip}${mark}</g></g>`;
+}
+function pathSvg(spec, o) {
+  const { lay, cues } = o;
+  const isReached = spec.stand >= spec.steps.length;
+  const end = isReached ? lay.goal : lay.standX;
+  const holes = lay.hasStones ? spec.steps.map((_, i) => `<circle cx="${f1(lay.at(i))}" cy="${f1(groundY(lay.at(i)) + LIFT)}" r="7.5" fill="#000"/>`).join("") : "";
+  const mask = `<mask id="gaps" maskUnits="userSpaceOnUse"><rect width="${spec.width}" height="${LAND.h}" fill="#fff"/>${holes}</mask>`;
+  const way = `<path d="${groundLine(lay.x0, lay.goal, LIFT)}" fill="none" stroke="var(--line2)" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="1.5 4.5"/>`;
+  const fromX = cues.from === undefined ? end : cues.from >= spec.steps.length ? lay.goal : lay.at(cues.from);
+  const settled = Math.min(fromX, end);
+  const walked = settled > lay.x0 ? `<path d="${groundLine(lay.x0, settled, LIFT)}" fill="none" class="lit" stroke-width="2.2" stroke-linecap="round"/>` : "";
+  const grows = end > settled ? `<path d="${groundLine(settled, end, LIFT)}" pathLength="1" fill="none" class="lit grow" stroke-width="2.2" stroke-linecap="round" style="animation-duration:${o.walk.toFixed(2)}s"/>` : "";
+  return `<defs>${mask}</defs><g mask="url(#gaps)">${way}${walked}${grows}</g>`;
+}
+const goalSvg = (x, isReached) => `<g transform="translate(${f1(x)},${f1(groundY(x))})" shape-rendering="crispEdges"><rect fill="var(--lo)" x="0" y="-17" width="1.5" height="17"/><rect class="${isReached ? "f-ok" : "flag"}" x="1.5" y="-17" width="8" height="5.5"/></g>`;
+const eased = (f) => f * f * (3 - 2 * f);
+function walkCss(fromX, home, seconds) {
+  const frames = Array.from({ length: WALK.samples + 1 }, (_, k) => {
+    const x = fromX + (home - fromX) * eased(k / WALK.samples);
+    return `${f1(100 * k / WALK.samples)}%{transform:translate(${f1(x - home)}px,${f1(groundY(x) - groundY(home))}px)}`;
+  }).join("");
+  const strides = Math.max(1, Math.round(seconds / WALK.stride));
+  return `.walkin{animation:walkin ${seconds.toFixed(2)}s linear ${WALK.delay}s both}@keyframes walkin{${frames}}` + `.walkin .la{animation:st ${WALK.stride}s steps(1) ${WALK.delay}s ${strides}}.walkin .lb{animation:st ${WALK.stride}s steps(1) ${(WALK.delay + WALK.stride / 2).toFixed(2)}s ${strides}}`;
+}
+const standing = (x, scale, inner) => `<g transform="translate(${f1(x - CRAB_GRID.w * scale / 2)},${f1(groundY(x) + 1)}) scale(${scale})">${inner}</g>`;
+function helpersSvg(spec, lay, o) {
+  const { cues } = o;
+  const after = cues.from === undefined ? HOP_DELAY : WALK.delay + o.walk;
+  const shown = spec.helpers.slice(0, HELPER.shown);
+  const isRoomLeft = lay.standX - HELPER.behind - shown.length * HELPER.gap > PAD$1;
+  return shown.map((helper, k) => {
+    const x = isRoomLeft ? lay.standX - HELPER.behind - k * HELPER.gap : lay.standX + HELPER.behind + k * HELPER.gap;
+    const shell = helper.outside === null ? SHELLS[k % SHELLS.length] : OUTSIDE[helper.outside];
+    const isNew = cues.from !== undefined || k >= shown.length - cues.arrived;
+    const body = `<g class="wk">${crabSvg(shell)}</g>`;
+    const hop = `<g class="hop" style="animation-delay:${(after + k * HOP_STAGGER).toFixed(2)}s">${body}</g>`;
+    return `<g class="st"><title>${xml(helper.task)}</title>${standing(x, HELPER.scale, isNew ? hop : body)}</g>`;
   }).join("");
 }
-function emptySvg(theme, width) {
-  const text = sentence(width);
-  const top = text.bottom + GHOST_GAP;
-  const height = top + (GHOST_SHARES.length - 1) * GHOST_ROW + 2 * DOT_R + 2;
-  const body = `${text.svg}${ghost(width, top)}`;
-  return { source: svgDoc({ width, height, theme }, body), height, alt: `Plan: ${words().emptyLead} · ${words().emptyHow}` };
+function leadSvg(spec, lay, o) {
+  const isReached = spec.stand >= spec.steps.length;
+  const crab = crabSvg(CLAY, isReached ? "happy" : "awake");
+  const breath = spec.isLive && !isReached ? `<g class="br">${crab}</g>` : crab;
+  const inner = o.cues.from === undefined ? breath : `<g class="walkin">${breath}</g>`;
+  return standing(lay.standX, CRAB_SCALE, inner);
+}
+const CSS = [
+  LAND_CSS,
+  ".lit{stroke:var(--ok);opacity:.85}.flag{fill:var(--lo);opacity:.6}",
+  ".st{transform-box:fill-box;transform-origin:center;transition:transform .18s cubic-bezier(.2,.8,.2,1)}.st:hover{transform:scale(1.3)}",
+  ".ring{transform-box:fill-box;transform-origin:center;animation:ring 2.4s cubic-bezier(.2,.7,.3,1) infinite}@keyframes ring{0%{opacity:.75;transform:scale(.8)}70%,100%{opacity:0;transform:scale(2)}}",
+  ".br{animation:br 2.8s ease-in-out infinite}@keyframes br{50%{transform:translateY(-1px)}}",
+  ".wk .la{animation:st .5s steps(1) infinite}.wk .lb{animation:st .5s steps(1) -.25s infinite}@keyframes st{50%{transform:translateY(-1px)}}",
+  ".pop{transform-box:fill-box;transform-origin:center;animation:pop .45s cubic-bezier(.3,1.5,.5,1) both}@keyframes pop{from{transform:scale(.3);opacity:0}}",
+  ".tk{stroke-dasharray:1;animation:tk .35s cubic-bezier(.2,.8,.2,1) .3s both}@keyframes tk{from{stroke-dashoffset:1}}",
+  `.grow{stroke-dasharray:1;animation:grow 1s cubic-bezier(.45,0,.25,1) ${WALK.delay}s both}@keyframes grow{from{stroke-dashoffset:1}}`,
+  ".hop{animation:hop .5s cubic-bezier(.3,1.4,.5,1) both}@keyframes hop{from{transform:translateY(-12px);opacity:0}}"
+].join("");
+function heroSvg(spec, cues) {
+  const lay = layOf(spec);
+  const fromX = cues.from === undefined ? lay.standX : cues.from >= spec.steps.length ? lay.goal - EDGE : lay.at(cues.from);
+  const walk = Math.min(WALK.max, WALK.min + Math.abs(lay.standX - fromX) * WALK.perPx);
+  const stones = lay.hasStones ? spec.steps.map((_, i) => stoneSvg(spec, i, { lay, cues })).join("") : "";
+  const css = CSS + (cues.from === undefined ? "" : walkCss(fromX, lay.standX, walk));
+  const body = SCHEME + landSvg(spec.width) + pathSvg(spec, { lay, cues, walk }) + goalSvg(lay.goal, spec.stand >= spec.steps.length) + stones + helpersSvg(spec, lay, { cues, walk }) + leadSvg(spec, lay, { cues, walk });
+  return { source: svgDoc({ width: spec.width, height: LAND.h, theme: spec.theme }, body, css), alt: spec.alt, width: spec.width, height: LAND.h };
 }
 
 const CHECK = { left: 4.5, low: 3.5, right: 5, rise: 3.5, dip: 1.5 };
 const SMALL_R = 3.5;
 const LIVE_R = 3;
 const RING_R = 6.5;
-const RAIL_GAP = 9;
 function checkMark(cx, cy) {
   const path = `M${cx - CHECK.left} ${cy + 0.25}L${cx - CHECK.dip} ${cy + CHECK.low}L${cx + CHECK.right} ${cy - CHECK.rise}`;
-  return `<path d="${path}" fill="none" stroke="var(--lo)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return `<path d="${path}" data-m-done="" fill="none" stroke="var(--ok)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
 function hollowRing(cx, cy) {
   return `<circle cx="${cx}" cy="${cy}" r="${SMALL_R}" fill="none" stroke="var(--line2)" stroke-width="1.5"/>`;
@@ -2289,171 +2377,277 @@ function stepDot(dot) {
     return `<circle cx="${cx}" cy="${cy}" r="${SMALL_R}" fill="var(--lo)"/>`;
   return `<circle cx="${cx}" cy="${cy}" r="${RING_R}" fill="none" stroke="var(--edit-l)"/><circle cx="${cx}" cy="${cy}" r="${LIVE_R}" class="f-edit breathe"/>`;
 }
-function stepRail(cx, span) {
-  const top = span.from + RAIL_GAP;
-  const bottom = span.to - RAIL_GAP;
-  if (bottom <= top)
-    return "";
-  return `<line x1="${cx}" y1="${top}" x2="${cx}" y2="${bottom}" stroke="var(${span.isWalked ? "--line2" : "--line"})"/>`;
-}
 
-const ROW = 30;
-const LINE = 17;
-const DOT_X = 7;
-const DOT_CY = 15;
-const TITLE_X = 24;
-const TITLE_BASE = 19.5;
-const MORE_H = 28;
-const MORE_BASE = 18.5;
+const heroCues = cueKeeper();
+const motion = { reset: () => heroCues.reset() };
+const MARK_COLS = 3;
+const MARK$1 = { w: 16, h: 20, cx: 8, cy: 10 };
+const PAGE_PAD = 1;
 const ROOM_STEPS = 12;
-const HEADLINE_Y = 16;
-const META_Y = 36;
-const META_SIZE = 12;
-const META_GAP = 12;
-const METER_Y = 48;
-const METER_H = 3;
-const SEGMENT_GAP = 2;
-const SEGMENT_MIN = 5;
-const HEAD_H = 62;
-const TIME_SIZE = 11;
-const TIME_GAP = 12;
-const CURRENT_SIZE = 13.5;
-const TITLE_SIZE = 13;
-const BOLD_WIDEN = 1.06;
-const CURRENT_LINES_MAX = 5;
-const OTHER_LINES_MAX = 2;
-const DETAIL_PAD = 8;
-const CSS = `${DETAIL_CSS}.step{font-size:${TITLE_SIZE}px}.breathe{animation:br 1.8s ease-in-out infinite}@keyframes br{50%{opacity:.35}}`;
-function headlineText(model) {
-  const { plan, tracks } = model;
-  const progress = progressOf(plan);
-  const isUnstarted = progress.done === 0 && currentIndex(plan.steps, tracks) < 0;
-  return isUnstarted ? words().drawnPlanned(progress.total) : words().drawnCount(progress.done, progress.total);
+const PX_PER_COL = 8.5;
+const HERO_W = { min: 200, max: 720 };
+function entriesOf(view) {
+  const { steps } = view.plan;
+  const current = currentIndex(steps, view.tracks);
+  const shown = windowOf(steps.length, anchorIndex(steps, view.tracks), ROOM_STEPS);
+  const stateOf = (step, index) => {
+    if (index === current || step.status === "in_progress")
+      return "current";
+    return step.status === "completed" ? "done" : "next";
+  };
+  const rows = steps.slice(shown.start, shown.end).map((step, offset) => {
+    const state = stateOf(step, shown.start + offset);
+    return { key: step.key, state, isDone: state === "done", step };
+  });
+  const above = shown.start > 0 ? [{ key: "more-above", state: "done", isDone: true, more: words().earlierSteps(shown.start) }] : [];
+  const below = shown.end < steps.length ? [{ key: "more-below", state: "next", isDone: false, more: words().moreSteps(steps.length - shown.end) }] : [];
+  return [...above, ...rows, ...below];
 }
-function rightOfMeta(model) {
-  if (model.note !== "")
-    return model.note;
-  const eta = etaOf(model.plan, model.tracks);
-  return eta === null ? "" : words().left(formatDuration(eta));
+function headOf(plan, tracks, isWaiting = false) {
+  const say = words();
+  const { steps } = plan;
+  const current = currentIndex(steps, tracks);
+  const underWay = steps.filter((step) => step.status === "in_progress").length;
+  if (current >= 0 && isWaiting)
+    return say.waitHead(current + 1, steps.length);
+  if (underWay > 1)
+    return say.stepsHead(underWay, steps.length);
+  if (current >= 0)
+    return say.stepHead(current + 1, steps.length);
+  const next = steps.findIndex((step) => step.status !== "completed");
+  if (next < 0)
+    return say.drawnCount(steps.length, steps.length);
+  return say.nextHead(next + 1, steps.length);
 }
-function segmentFill(model, step, isCurrent) {
-  if (isCurrent && model.note === "")
-    return "--edit";
-  if (step.status === "completed")
-    return model.plan.steps.every((one) => one.status === "completed") ? "--ok" : "--mid";
-  return step.status === "in_progress" ? "--line2" : "--track";
+function metaOf(view) {
+  const eta = etaOf(view.plan, view.tracks);
+  const right = view.note !== "" ? view.note : eta === null ? "" : words().left(formatDuration(eta));
+  const { steps } = view.plan;
+  const done = steps.filter((step) => step.status === "completed").length;
+  const count = done > 0 && done < steps.length ? words().drawnCount(done, steps.length) : "";
+  return [words().from(view.plan.source), count, right].filter(Boolean).join(" · ");
 }
-function meter(model) {
-  const { steps } = model.plan;
-  const cell = (model.width - (steps.length - 1) * SEGMENT_GAP) / steps.length;
-  const bar = (x, width, fill) => `<rect x="${x}" y="${METER_Y}" width="${width}" height="${METER_H}" rx="1.5" fill="var(${fill})"/>`;
-  if (cell >= SEGMENT_MIN) {
-    const current = currentIndex(steps, model.tracks);
-    return steps.map((step, n) => bar(n * (cell + SEGMENT_GAP), cell, segmentFill(model, step, n === current))).join("");
+function tickedRuns(steps, tracks) {
+  const runs = new Map;
+  let run = 0;
+  steps.forEach((step, index) => {
+    run = step.status === "completed" && isTickedUnseen(tracks[step.key]) ? run + 1 : 0;
+    const isLast = run > 0 && !(steps[index + 1]?.status === "completed" && isTickedUnseen(tracks[steps[index + 1]?.key ?? ""]));
+    if (isLast)
+      runs.set(step.key, run);
+  });
+  return runs;
+}
+function doneLine(step, view) {
+  const track = view.tracks[step.key];
+  if (isTickedUnseen(track)) {
+    const run = tickedRuns(view.plan.steps, view.tracks).get(step.key) ?? 0;
+    if (run === 0)
+      return "";
+    return run === 1 ? words().tickedAtOnce : words().tickedTogether(run);
   }
-  const { percent } = progressOf(model.plan);
-  const fill = Math.round(model.width * percent / 100);
-  return bar(0, model.width, "--track") + (fill > 0 ? bar(0, fill, percent >= 100 ? "--ok" : "--mid") : "");
+  return track?.finishedAt ? words().doneAgo(formatDuration(Math.max(0, view.now - track.finishedAt))) : "";
 }
-function header$1(model) {
-  const right = rightOfMeta(model);
-  const room = model.width - (right === "" ? 0 : measure(right, META_SIZE) + META_GAP);
-  const parts = [
-    `<text x="0" y="${HEADLINE_Y}" class="headline hi">${escape(headlineText(model))}</text>`,
-    `<text x="0" y="${META_Y}" class="label lo">${escape(fit(model.plan.source, room, { size: META_SIZE }))}</text>`,
-    right === "" ? "" : `<text x="${model.width}" y="${META_Y}" text-anchor="end" class="label lo">${escape(right)}</text>`,
-    meter(model)
+function outsideOfAgents(agents) {
+  const map = {};
+  for (const run of Array.isArray(agents) ? agents : []) {
+    const o = run;
+    const worker = o?.outside?.worker;
+    if (typeof o?.toolUseId === "string" && (worker === "chatgpt" || worker === "gemini"))
+      map[o.toolUseId] = { worker, task: String(o.outside?.task ?? "") };
+  }
+  return map;
+}
+function helperTask(agent, outside) {
+  const o = outside[agent.key];
+  return o === undefined ? agent.description : `↗ ${words().outsideBadges[o.worker]}: ${o.task || agent.description}`;
+}
+function whoOf(helpers, isLive) {
+  const say = words();
+  if (helpers.length === 1)
+    return [say.helperOn(helpers[0])];
+  if (helpers.length > 1)
+    return [say.helpersOn(helpers.length), ...helpers.map((task) => `•  ${task}`)];
+  return isLive ? [say.claudeOn] : [];
+}
+function currentLines(ui, step, view) {
+  const { Text } = ui;
+  const say = words();
+  const track = view.tracks[step.key];
+  const running = (track?.agents ?? []).filter((agent) => agent.isRunning);
+  const done = (track?.agents ?? []).length - running.length;
+  const elapsed = durationOf(track, view.now);
+  const who = whoOf(running.map((agent) => helperTask(agent, view.outside)), view.isLive);
+  const meta = [
+    step.checksTotal > 0 ? say.checks(step.checksDone, step.checksTotal) : "",
+    elapsed === null || view.isWaiting === true ? "" : say.runningFor(formatDuration(elapsed)),
+    done > 0 ? say.agentsDone(done) : ""
+  ].filter(Boolean);
+  const files = filesText(track?.files ?? []);
+  return [
+    ...who.map((line, n) => h(Text, {
+      key: `who-${n}`
+    }, line)),
+    meta.length > 0 ? h(Text, {
+      key: "meta",
+      dimColor: true
+    }, meta.join(" · ")) : null,
+    files !== "" ? h(Text, {
+      key: "files",
+      dimColor: true
+    }, files) : null
   ];
-  return { svg: parts.join(""), height: HEAD_H };
 }
-function rightText(model, step, isCurrent) {
-  const elapsed = durationOf(model.tracks[step.key], model.now);
-  const time = elapsed === null ? "" : formatDuration(elapsed);
-  if (step.status === "completed")
-    return { text: time, cls: "lo" };
-  if (isCurrent)
-    return { text: time, cls: model.note === "" ? "mid" : "lo" };
-  const checks = step.checksTotal > 0 ? `${step.checksDone}/${step.checksTotal}` : "";
-  return { text: [checks, step.status === "in_progress" ? time : ""].filter(Boolean).join(" · "), cls: "lo" };
+function wordsOf(ui, entry, view) {
+  const { Text } = ui;
+  if (entry.more !== undefined)
+    return [h(Text, {
+      key: "more",
+      dimColor: true
+    }, entry.more)];
+  const step = entry.step;
+  if (entry.state === "current")
+    return [h(Text, {
+      key: "title",
+      weight: "semibold"
+    }, step.title), ...currentLines(ui, step, view)];
+  if (entry.state === "next")
+    return [h(Text, {
+      key: "title"
+    }, step.title)];
+  const when = doneLine(step, view);
+  return [h(Text, {
+    key: "title",
+    dimColor: true
+  }, step.title), when !== "" ? h(Text, {
+    key: "when",
+    dimColor: true,
+    size: "footnote"
+  }, when) : null];
 }
-const TITLE_CLASS = { current: "title hi", done: "step lo", next: "step mid" };
-function dotState(row) {
-  if (row.isCurrent)
-    return "current";
-  return row.step.status === "completed" ? "done" : "next";
+function markOf(ui, entry, view) {
+  const { Box, Svg } = ui;
+  if (entry.more !== undefined)
+    return h(Box, {
+      key: "mark",
+      width: MARK_COLS,
+      flexShrink: 0
+    });
+  const isClay = entry.state === "current" && view.isLive;
+  const dot = isClay ? `<circle cx="${MARK$1.cx}" cy="${MARK$1.cy}" r="3.5" class="f-edit"/>` : stepDot({ cx: MARK$1.cx, cy: MARK$1.cy, state: entry.state, isLive: false });
+  const source = svgDoc({ width: MARK$1.w, height: MARK$1.h, theme: view.theme }, dot);
+  return h(Box, {
+    key: "mark",
+    width: MARK_COLS,
+    flexShrink: 0
+  }, h(Svg, {
+    key: "mark",
+    source,
+    alt: entry.state,
+    width: MARK$1.w,
+    height: MARK$1.h
+  }));
 }
-function rowSvg(model, row) {
-  const state = dotState(row);
-  const right = rightText(model, row.step, row.isCurrent);
-  const parts = [
-    stepDot({ cx: DOT_X, cy: row.top + DOT_CY, state, isLive: model.note === "" }),
-    ...row.title.map((line, n) => `<text x="${TITLE_X}" y="${row.top + TITLE_BASE + n * LINE}" class="${TITLE_CLASS[state]}">${escape(line)}</text>`),
-    right.text === "" ? "" : `<text x="${model.width}" y="${row.top + TITLE_BASE}" text-anchor="end" class="mono ${right.cls}" font-size="${TIME_SIZE}">${right.text}</text>`,
-    row.detail?.svg ?? ""
-  ];
-  return parts.join("");
+const PEEK = { lines: 8, cells: 76 };
+function peekOf(ui, entry, view) {
+  const { Box, Text } = ui;
+  if (entry.state !== "done" || entry.step === undefined)
+    return null;
+  const track = view.tracks[entry.step.key];
+  const helpers = (track?.agents ?? []).filter((agent) => !agent.isRunning).map((agent) => `•  ${helperTask(agent, view.outside)}`);
+  const files = filesText(track?.files ?? []);
+  if (helpers.length === 0 && files === "")
+    return null;
+  const lines = [...helpers, files].filter(Boolean).slice(0, PEEK.lines).map((line) => line.slice(0, PEEK.cells));
+  return h(Box, {
+    display: "none",
+    hover: { display: "flex" },
+    flexDirection: "column",
+    borderStyle: "round",
+    borderDimColor: true,
+    paddingX: 1
+  }, helpers.length > 0 ? h(Text, {
+    key: "peek-head",
+    dimColor: true
+  }, words().agentsDone(helpers.length)) : null, lines.map((line, n) => h(Text, {
+    key: `peek-${n}`
+  }, line)));
 }
-function titleLines(model, step, isCurrent) {
-  const right = rightText(model, step, isCurrent);
-  const rightWidth = right.text === "" ? 0 : measure(right.text, TIME_SIZE, true) + TIME_GAP;
-  const size = isCurrent ? CURRENT_SIZE * BOLD_WIDEN : TITLE_SIZE;
-  return wrap(step.title, { width: model.width - TITLE_X - rightWidth, size, maxLines: isCurrent ? CURRENT_LINES_MAX : OTHER_LINES_MAX });
+function rowOf(ui, entry, view) {
+  const { Box } = ui;
+  const isCurrent = entry.state === "current" && entry.more === undefined;
+  return h(Box, {
+    key: `step-${entry.key}`,
+    flexDirection: "row",
+    alignItems: "flex-start",
+    ...isCurrent ? { borderStyle: "round", borderDimColor: true, paddingX: 1, paddingY: 1, marginX: -1 } : {}
+  }, markOf(ui, entry, view), h(Box, {
+    flexDirection: "column",
+    flexGrow: 1,
+    flexShrink: 1
+  }, wordsOf(ui, entry, view), peekOf(ui, entry, view)));
 }
-function place(model, details, at) {
-  const { steps } = model.plan;
-  const { shown } = at;
-  const current = currentIndex(steps, model.tracks);
-  let y = at.top;
-  return steps.slice(shown.start, shown.end).map((step, offset) => {
-    const index = shown.start + offset;
-    const isCurrent = index === current;
-    const title = titleLines(model, step, isCurrent);
-    const titleHeight = ROW + (title.length - 1) * LINE;
-    const frame = { x: TITLE_X, top: y + titleHeight - 4, width: model.width - TITLE_X };
-    const detail = isCurrent && hasDetails(details) ? detailBlock(details, frame) : null;
-    const height = titleHeight + (detail === null ? 0 : detail.height + DETAIL_PAD);
-    const placed = { step, index, top: y, height, isCurrent, title, detail };
-    y += height;
-    return placed;
+function helpersOf(view, index) {
+  const step = view.plan.steps[index];
+  const running = step === undefined ? [] : (view.tracks[step.key]?.agents ?? []).filter((agent) => agent.isRunning);
+  return running.map((agent) => ({ task: helperTask(agent, view.outside), outside: view.outside[agent.key]?.worker ?? null }));
+}
+function heroOf(ui, view) {
+  const { Svg } = ui;
+  const { steps } = view.plan;
+  const current = currentIndex(steps, view.tracks);
+  const next = steps.findIndex((step) => step.status !== "completed");
+  const stand = current >= 0 ? current : next < 0 ? steps.length : next;
+  const width = Math.round(Math.min(HERO_W.max, Math.max(HERO_W.min, (view.columns - 2 * PAGE_PAD) * PX_PER_COL)));
+  const helpers = current >= 0 ? helpersOf(view, current) : [];
+  const done = steps.map((step) => step.status === "completed");
+  const seen = { plan: `${view.plan.source}:${steps[0]?.key ?? ""}:${steps.length}`, stand, done, helpers: helpers.length };
+  const { isLive } = view;
+  const sig = JSON.stringify([width, view.theme, isLive, steps.map((step) => [step.title, step.status]), helpers]);
+  const say = words();
+  const spec = { width, steps: steps.map((step, i) => ({ title: step.title, isDone: done[i] === true })), stand, isLive, helpers, theme: view.theme, alt: headOf(view.plan, view.tracks, view.isWaiting), tip: (at, title) => `${say.stepTitle(at)}: ${title}` };
+  const hero = heroSvg(spec, heroCues.cuesOf(sig, seen));
+  return h(Svg, {
+    key: "journey",
+    source: hero.source,
+    alt: hero.alt,
+    width: hero.width,
+    height: hero.height,
+    isInteractive: true
   });
 }
-function moreRow(top, glyph, text) {
-  return `${glyph}<text x="${TITLE_X}" y="${top + MORE_BASE}" class="label lo">${escape(text)}</text>`;
-}
-function planSvg(model, details) {
-  const { steps } = model.plan;
-  const head = header$1(model);
-  const shown = windowOf(steps.length, anchorIndex(steps, model.tracks), ROOM_STEPS);
-  const rows = place(model, details, { top: head.height + (shown.start > 0 ? MORE_H : 0), shown });
-  const last = rows[rows.length - 1];
-  const bottom = last === undefined ? head.height : last.top + last.height;
-  const aboveCy = head.height + MORE_H / 2;
-  const belowCy = bottom + MORE_H / 2;
-  const hasAbove = shown.start > 0;
-  const hasBelow = shown.end < steps.length;
-  const above = hasAbove ? moreRow(head.height, checkMark(DOT_X, aboveCy), words().earlierSteps(shown.start)) : "";
-  const below = hasBelow ? moreRow(bottom, hollowRing(DOT_X, belowCy), words().moreSteps(steps.length - shown.end)) : "";
-  const stops = [
-    ...hasAbove ? [{ cy: aboveCy, isDone: true }] : [],
-    ...rows.map((row) => ({ cy: row.top + DOT_CY, isDone: row.step.status === "completed" })),
-    ...hasBelow ? [{ cy: belowCy, isDone: false }] : []
-  ];
-  const rails = stops.slice(1).map((stop, n) => {
-    const from = stops[n];
-    return stepRail(DOT_X, { from: from.cy, to: stop.cy, isWalked: from.isDone });
-  });
-  const height = bottom + (hasBelow ? MORE_H : 4);
-  const body = [head.svg, ...rails, above, ...rows.map((row) => rowSvg(model, row)), below].join("");
-  return { source: svgDoc({ width: model.width, height, theme: model.theme }, body, CSS), height };
+function deskPlan(ui, view) {
+  const { Box, Text } = ui;
+  const entries = entriesOf(view);
+  const meta = metaOf(view);
+  return h(Box, {
+    flexDirection: "column",
+    paddingX: PAGE_PAD,
+    paddingBottom: 1,
+    rowGap: 2
+  }, h(Box, {
+    key: "hero",
+    flexDirection: "column"
+  }, heroOf(ui, view)), h(Box, {
+    key: "head",
+    flexDirection: "column",
+    rowGap: 1
+  }, h(Text, {
+    size: "heading",
+    weight: "semibold"
+  }, headOf(view.plan, view.tracks, view.isWaiting)), meta !== "" && h(Text, {
+    dimColor: true
+  }, meta)), h(Box, {
+    key: "path",
+    flexDirection: "column",
+    rowGap: 1
+  }, entries.map((entry) => rowOf(ui, entry, view))));
 }
 
-const SVG_RANGE = { min: 280, max: 640 };
-const GUTTER_COLUMNS = 6;
 const GLYPH_CELLS = 2;
 const PAD = 1;
 const BAR_MIN = 8;
 const CHROME_ROWS = 3;
-const FILES_SHOWN = 2;
 const AGENTS_SHOWN = 3;
 const MIN_STEP_ROWS = 3;
 const TITLE_MAX = 160;
@@ -2496,10 +2690,11 @@ function lookOf(step, context) {
   const elapsed = durationOf(context.track, context.now);
   const time = elapsed === null ? "" : formatDuration(elapsed);
   if (step.status === "completed")
-    return { glyph: "✓", isDim: true, isBold: false, right: time };
+    return { glyph: "✓", glyphColor: "success", isDim: true, isBold: false, right: isTickedUnseen(context.track) ? words().tickedAtOnce : time };
   if (step.status === "in_progress") {
     const right = context.isCurrent ? time : [checksText(step), time].filter(Boolean).join(" · ");
-    return { glyph: "◐", glyphColor: "claude", isDim: !context.isCurrent, isBold: context.isCurrent, right, rightColor: context.isCurrent ? "claude" : undefined };
+    const live = context.isLive ? "claude" : undefined;
+    return { glyph: "◐", glyphColor: live, isDim: !context.isCurrent, isBold: context.isCurrent, right, rightColor: context.isCurrent ? live : undefined };
   }
   return { glyph: "○", isDim: false, isBold: false, right: checksText(step) };
 }
@@ -2529,21 +2724,14 @@ function stepRow(ui, step, look) {
     dimColor: look.rightColor === undefined
   }, look.right)));
 }
-function filesText(files) {
-  if (files.length === 0)
-    return "";
-  const names = files.slice(-FILES_SHOWN).reverse().map(baseName).join(", ");
-  const more = files.length > FILES_SHOWN ? ` +${files.length - FILES_SHOWN}` : "";
-  return `${words().files(files.length)}: ${names}${more}`;
-}
-function detailLines(step, track) {
+function detailLines(step, track, outside = {}) {
   const done = track?.agents.filter((agent) => !agent.isRunning).length ?? 0;
   const parts = [
     step.checksTotal > 0 ? words().checks(step.checksDone, step.checksTotal) : "",
     filesText(track?.files ?? []),
     done > 0 ? words().agentsDone(done) : ""
   ];
-  const running = (track?.agents ?? []).filter((agent) => agent.isRunning).map((agent) => agent.description);
+  const running = (track?.agents ?? []).filter((agent) => agent.isRunning).map((agent) => helperTask(agent, outside));
   return { summary: parts.filter(Boolean).join(" · "), agents: running.slice(0, AGENTS_SHOWN) };
 }
 function details(ui, lines) {
@@ -2582,9 +2770,10 @@ function detailCount(lines) {
 }
 function stepList(ui, view, rows) {
   const { steps } = view.plan;
+  const isLive = isLiveView(view);
   const current = currentIndex(steps, view.tracks);
   const currentStep = steps[current];
-  const lines = currentStep === undefined ? { summary: "", agents: [] } : detailLines(currentStep, view.tracks[currentStep.key]);
+  const lines = currentStep === undefined ? { summary: "", agents: [] } : detailLines(currentStep, view.tracks[currentStep.key], view.outside);
   const room = Math.max(MIN_STEP_ROWS, rows - CHROME_ROWS - detailCount(lines));
   const shown = windowOf(steps.length, anchorIndex(steps, view.tracks), room);
   const out = [];
@@ -2592,7 +2781,7 @@ function stepList(ui, view, rows) {
     out.push(more(ui, "more-above", `✓ ${words().moreSteps(shown.start)}`));
   steps.slice(shown.start, shown.end).forEach((step, offset) => {
     const isCurrent = shown.start + offset === current;
-    out.push(stepRow(ui, step, lookOf(step, { track: view.tracks[step.key], now: view.now, isCurrent })));
+    out.push(stepRow(ui, step, lookOf(step, { track: view.tracks[step.key], now: view.now, isCurrent, isLive })));
     if (isCurrent)
       out.push(...details(ui, lines));
   });
@@ -2623,44 +2812,49 @@ function emptyPane(ui) {
     dimColor: true
   }, ` · ${words().emptyHow}`))));
 }
-const motion = paneMotion();
-function desktopPane(ui, view, layout) {
-  const { Box, Svg } = ui;
-  const width = widthFor(layout.columns - GUTTER_COLUMNS, SVG_RANGE);
-  const plan = view.plan;
-  if (plan === null || plan.steps.length === 0) {
-    const empty = emptySvg(view.theme, width);
-    return h(Box, {
-      flexDirection: "column",
-      paddingX: 1,
-      paddingY: 1
-    }, h(Svg, {
-      key: "plan-empty",
-      ...motion.pic("plan-empty", { ...empty, width })
-    }));
-  }
-  const steps = plan.steps;
-  const current = steps[currentIndex(steps, view.tracks)];
-  const details = current === undefined ? { meta: "", files: [], running: [] } : deskDetails(current, view.tracks[current.key]);
-  const drawing = planSvg({ plan, tracks: view.tracks, now: view.now, theme: view.theme, width, note: noteOf(view) }, details);
-  const alt = `${headline(plan)}${current === undefined ? "" : ` · ${words().now}: ${current.title}`}`;
-  const shows = { plan, tracks: view.tracks, theme: view.theme, width, state: planState(plan, { now: view.now, touchedAt: view.touchedAt }), details };
+function deskEmpty(ui) {
+  const { Box, Text } = ui;
   return h(Box, {
     flexDirection: "column",
     paddingX: 1,
-    paddingY: 1
-  }, h(Svg, {
-    key: "plan-svg",
-    ...motion.pic("plan-svg", { source: drawing.source, alt, width, height: drawing.height }, { shows })
-  }));
+    paddingY: 1,
+    rowGap: 1
+  }, h(Text, {
+    size: "heading",
+    weight: "semibold"
+  }, words().emptyLead), h(Text, {
+    dimColor: true
+  }, words().emptyHow));
 }
+function desktopPane(ui, view, columns) {
+  const plan = view.plan;
+  if (plan === null || plan.steps.length === 0)
+    return deskEmpty(ui);
+  const state = stateOf({ ...view, plan });
+  const isWaiting = state === "stale";
+  const shown = { plan, tracks: view.tracks, now: view.now, theme: view.theme, outside: view.outside ?? {}, columns };
+  return deskPlan(ui, { ...shown, note: isWaiting ? quietNote(view) : noteOf(view), isLive: state === "live", isWaiting });
+}
+function quietNote(view) {
+  const touchedAt = view.touchedAt ?? -1;
+  return touchedAt < 0 ? "" : words().quietSince(formatDuration(view.now - touchedAt));
+}
+function stateOf(view) {
+  const isBusy = hasRunningAgent(view.tracks);
+  if (view.touchedAt === null && !isBusy)
+    return null;
+  return planState(view.plan, { now: view.now, touchedAt: view.touchedAt ?? view.now, isBusy });
+}
+const isLiveView = (view) => stateOf(view) === "live";
 function noteOf(view) {
-  const at = { now: view.now, touchedAt: view.touchedAt };
+  if (view.touchedAt === null)
+    return "";
+  const at = { now: view.now, touchedAt: view.touchedAt, isBusy: hasRunningAgent(view.tracks) };
   return stateNote(planState(view.plan, at), at);
 }
 function planPane(ui, view, layout) {
   if (layout.surface !== "terminal" && "Svg" in ui)
-    return desktopPane(ui, view, layout);
+    return desktopPane(ui, view, layout.columns);
   const { Box, Text } = ui;
   const plan = view.plan;
   if (plan === null || plan.steps.length === 0)
@@ -2685,7 +2879,7 @@ const DEFAULT_ROWS = 24;
 const DEFAULT_COLUMNS = 48;
 const HOME_ROWS = 1;
 const MARK = { completed: "✓", in_progress: "▸", pending: "○" };
-const pane = { ticker: null, theme: "auto", isWatched: false };
+const pane = { ticker: null, theme: "auto", isWatched: false, watch: null };
 const kept = paneKept();
 const logOf = ($) => (text) => $.ui.log(`plan-steps: ${text}`, { to: "debug" });
 async function goHome($) {
@@ -2719,6 +2913,13 @@ async function openPane($, focus = true) {
   if (opened.isPlaced)
     await reportShown($);
   pane.ticker ??= $.clock.every(TICK_MS, () => void update($, tickAtom, (tick) => tick + 1));
+  watchWhileOpen($);
+}
+async function askForPage($) {
+  const drawn = (await $.state.get({ plugin: "modz", key: "drawn" })).value;
+  if (!Array.isArray(drawn) || !drawn.includes(HUB_PANE))
+    return openPane($);
+  await $.state.set({ plugin: "plan-steps", key: "home" }, { pane: HUB_PANE, at: await $.clock.now() });
 }
 const keepNouns = ($) => ({
   isListed: async () => (await $.ui.panes()).some((up) => up.id === PANE),
@@ -2749,12 +2950,28 @@ async function startWatch($) {
   } catch (error) {
     logOf($)(`could not drop old pane notes (${String(error)})`);
   }
+  watchWhileOpen($);
+}
+function watchWhileOpen($) {
+  if (!pane.isWatched || pane.watch !== null)
+    return;
   let looks = 0;
-  $.clock.every(WATCH_MS, () => void watchPane(kept, keepNouns($), ++looks % BEAT_LOOKS === 0));
+  pane.watch = $.clock.every(WATCH_MS, () => void lookAtPane($, ++looks % BEAT_LOOKS === 0));
+}
+async function lookAtPane($, isBeat) {
+  const nouns = keepNouns($);
+  await watchPane(kept, nouns, isBeat);
+  if (await nouns.isListed().catch(() => true))
+    return;
+  pane.watch?.cancel();
+  pane.watch = null;
+  pane.ticker?.cancel();
+  pane.ticker = null;
+  nouns.redraw();
 }
 function opening(on) {
   on("command.run", { command: "steps" }, async ($) => {
-    await openPane($);
+    await askForPage($);
     return {};
   });
   on("session.attach", async ($, e, next) => {
@@ -2787,7 +3004,8 @@ function opening(on) {
 async function drawnPane($, ui, o) {
   await read($, tickAtom);
   const plan = resolvePlan(await read($, tasksAtom$1), await read($, docAtom$1));
-  const view = { plan, tracks: await read($, tracksAtom$1), now: await $.clock.now(), theme: pane.theme, touchedAt: o.touchedAt };
+  const outside = outsideOfAgents((await $.state.get({ plugin: "savvy-progress", key: "agents" })).value);
+  const view = { plan, tracks: await read($, tracksAtom$1), now: await $.clock.now(), theme: pane.theme, touchedAt: o.touchedAt, outside };
   const isHubOn = (await $.state.get({ plugin: "modz", key: "isOn" })).value === true;
   if (!isHubOn)
     return planPane(ui, view, o.room);
@@ -2849,9 +3067,11 @@ function approvedDoc(result) {
   const path = typeof record.filePath === "string" ? record.filePath : null;
   return { kind: "approved", label: words().approvedLabel, path, strength: STRONG, steps: parsed.steps };
 }
-function isReplacing(before, doc) {
+function isReplacing(before, doc, isRead = false) {
   const isSamePath = before !== null && before.path !== null && before.path === doc.path;
-  return before === null || isSamePath || doc.strength >= before.strength;
+  if (before === null || isSamePath)
+    return true;
+  return doc.strength >= before.strength && !(isRead && before.kind === "approved");
 }
 
 const STATUSES = ["pending", "in_progress", "completed"];
@@ -2914,6 +3134,13 @@ function fromDeskPlan(tasks, plan) {
 function finished(tasks) {
   return tasks.map((task) => ({ ...task, status: "completed" }));
 }
+function replayDesk(calls, opts) {
+  return calls.reduce((tasks, call, index) => {
+    if (!call.isWrapUp)
+      return fromDeskPlan(tasks, call.plan);
+    return opts.isTurnOver && index === calls.length - 1 ? finished(tasks) : tasks;
+  }, []);
+}
 
 const docAtom = atom({ plugin: "plan-steps", key: "doc" }, null);
 const tasksAtom = atom({ plugin: "plan-steps", key: "tasks" }, []);
@@ -2924,7 +3151,7 @@ const LIVE_AGENT = ["async_launched", "teammate_spawned"];
 const DESK_PLAN = "mcp__ccd_turn__update_plan";
 const DESK_WRAP_UP = "mcp__ccd_turn__wrap_up";
 const hubRef = { plugin: "plan-steps", key: "hub" };
-const flags = { cwd: "", isSettled: false, touchedAt: 0, quiet: null, status: null };
+const flags = { cwd: "", isWrapUpPending: false, isStatusLine: false, isSettled: false, touchedAt: -1, quiet: null, status: null };
 function showStatus($, text) {
   if (text === flags.status)
     return;
@@ -2955,10 +3182,10 @@ async function sync($) {
   const now = await $.clock.now();
   const tracks = await update($, tracksAtom, (before) => plan === null ? before : observe(before, plan.steps, now));
   const progress = plan === null ? null : progressOf(plan);
-  const state = planState(plan, { now, touchedAt: flags.touchedAt });
+  const state = planState(plan, { now, touchedAt: flags.touchedAt, isBusy: hasRunningAgent(tracks) });
   if (progress === null || progress.done < progress.total)
     flags.isSettled = false;
-  showStatus($, flags.isSettled || !isShown(state) ? undefined : statusText(plan, tracks));
+  showStatus($, !flags.isStatusLine || flags.isSettled || !isShown(state) ? undefined : statusText(plan, tracks));
   await writeHub($, hubOf(progress, state, plan === null ? null : currentStep(plan, tracks)));
 }
 async function touch($) {
@@ -2967,12 +3194,16 @@ async function touch($) {
   flags.quiet = $.clock.after(STALE_MS, () => void sync($));
 }
 async function setTasks($, change) {
-  await update($, tasksAtom, change);
+  const before = await read($, tasksAtom);
+  const after = await update($, tasksAtom, change);
+  if (isNewList(before, after))
+    await update($, tracksAtom, freshTracks);
+  resetNudge();
   await touch($);
   await sync($);
 }
-async function offerDoc($, doc) {
-  if (doc === null || !isReplacing(await read($, docAtom), doc))
+async function offerDoc($, doc, isRead = false) {
+  if (doc === null || !isReplacing(await read($, docAtom), doc, isRead))
     return;
   await update($, docAtom, () => doc);
   await touch($);
@@ -3006,22 +3237,35 @@ async function afterFile($, call) {
     return;
   if (EDIT_TOOLS.includes(call.tool))
     await onCurrent($, (track) => addFile(track, relative(path)));
-  if (!mayHoldPlan(path))
+  const isHelperRead = call.agentId !== undefined && !EDIT_TOOLS.includes(call.tool);
+  if (isHelperRead || !mayHoldPlan(path))
     return;
   try {
-    await offerDoc($, fileDoc(path, await $.fs.read(path)));
+    await offerDoc($, fileDoc(path, await $.fs.read(path)), !EDIT_TOOLS.includes(call.tool));
   } catch (error) {
     $.ui.log(`plan-steps: could not read ${baseName(path)} (${error instanceof Error ? error.message : "unknown"})`, { to: "debug" });
+  }
+}
+async function deskTasks($, skipId, isTurnOver = false) {
+  try {
+    const uses = (await $.session.messages()).flatMap((message) => message.role === "assistant" ? message.toolUses ?? [] : []);
+    const calls = uses.filter((use) => (use.tool === DESK_PLAN || use.tool === DESK_WRAP_UP) && use.tool_use_id !== skipId && use.isError !== true);
+    return replayDesk(calls.map((use) => ({ isWrapUp: use.tool === DESK_WRAP_UP, plan: use.input })), { isTurnOver });
+  } catch (error) {
+    $.ui.log(`plan-steps: transcript not readable (${error instanceof Error ? error.message : "unknown"})`, { to: "debug" });
+    return [];
   }
 }
 async function afterTasks($, call, ran) {
   const isMainLoop = call.agentId === undefined;
   if (call.tool === "TodoWrite" && isMainLoop)
     await setTasks($, () => fromTodos(call.todos));
-  if (call.tool === DESK_PLAN && isMainLoop)
-    await setTasks($, (tasks) => fromDeskPlan(tasks, call));
-  if (call.tool === DESK_WRAP_UP && isMainLoop && (await read($, tasksAtom)).length > 0)
-    await setTasks($, finished);
+  if (call.tool === DESK_PLAN && isMainLoop) {
+    const before = await deskTasks($, call.tool_use_id);
+    await setTasks($, (tasks) => fromDeskPlan(before.length > 0 ? before : tasks, call));
+  }
+  if (call.tool === DESK_WRAP_UP && isMainLoop)
+    flags.isWrapUpPending = true;
   if (call.tool === "TaskCreate") {
     const subject = String(call.subject ?? "");
     await setTasks($, (tasks) => createTask(withoutRestored(tasks), { id: createdId(ran.result, withoutRestored(tasks)), subject }));
@@ -3043,6 +3287,7 @@ async function endAgent($, call, ran) {
 async function onToolCall($, call, run) {
   if (call.tool === "Agent")
     await startAgent($, call);
+  await noteCall($, call);
   const ran = await run();
   if (call.tool === "Agent")
     await endAgent($, call, ran);
@@ -3057,8 +3302,8 @@ async function onToolCall($, call, run) {
   return ran;
 }
 async function reset($) {
-  await update($, tasksAtom, () => []);
   await update($, docAtom, () => null);
+  await update($, tasksAtom, () => []);
   await update($, tracksAtom, () => ({}));
   flags.isSettled = false;
   flags.quiet?.cancel();
@@ -3073,6 +3318,11 @@ function lifecycle(on) {
     }));
     flags.cwd = e.cwd.replace(/\/$/, "");
     flags.status = null;
+    if ((await read($, tasksAtom)).length === 0 && await $.session.turns().catch(() => 0) > 0) {
+      const rebuilt = await deskTasks($, undefined, true);
+      if (rebuilt.length > 0)
+        await update($, tasksAtom, () => rebuilt);
+    }
     const plan = await currentPlan($);
     const state = planState(plan, { now: await $.clock.now(), touchedAt: flags.touchedAt });
     await writeHub($, hubOf(plan === null ? null : progressOf(plan), state, plan === null ? null : currentStep(plan, await read($, tracksAtom))));
@@ -3084,8 +3334,10 @@ function lifecycle(on) {
     return next(e);
   });
   on("session.end", async ($, e, next) => {
-    if (e.reason === "clear")
+    if (e.reason === "clear" || e.reason === "resume")
       await reset($);
+    if (e.reason !== "clear")
+      await leavePlan($, e.sessionId);
     return next(e);
   }).catch(($, e, next) => next(e));
 }
@@ -3096,9 +3348,15 @@ function tracking(on) {
     if (agentId !== undefined) {
       await update($, tracksAtom, (tracks) => settleAgents(tracks, (agent) => agent.agentId === agentId, { isRunning: false }));
     }
+    const isWrapped = agentId === undefined && flags.isWrapUpPending;
+    if (agentId === undefined)
+      flags.isWrapUpPending = false;
+    if (isWrapped && e.reason === "answer" && (await read($, tasksAtom)).length > 0)
+      await setTasks($, finished);
     return next(e);
   }).catch(($, e, next) => next(e));
   on("prompt.submit", async ($, e, next) => {
+    flags.isWrapUpPending = false;
     flags.isSettled = (await currentPlan($))?.steps.every((step) => step.status === "completed") ?? false;
     if (flags.isSettled)
       await sync($);
@@ -3112,11 +3370,13 @@ function tracking(on) {
   }).catch(($, e, next) => next(e));
 }
 const register = (on, options) => {
+  flags.isStatusLine = options.statusLine === true;
   lifecycle(on);
   tracking(on);
   wireCarry(on);
   wireFinish(on, { touchedAt: () => flags.touchedAt, isStrict: options.holdFinish === true });
   wirePane(on, { touchedAt: () => flags.touchedAt });
+  wireNudge(on);
 };
 
 export { register };

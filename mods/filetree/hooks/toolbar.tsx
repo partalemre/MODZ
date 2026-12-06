@@ -8,6 +8,14 @@ import type { FileTree } from '../types'
 import { words } from './words'
 
 export type ToolKey = 'refresh' | 'collapse' | 'size' | 'up' | 'cwd' | 'hidden' | 'unselect' | 'more'
+// What the pane's controls do, handed to its drawing: this mod's own pane binds them to the work, the MODZ hub's
+// page (mods/modz/hooks/pages/files.tsx) to its press bridge. `sizes` asks for the folders in view.
+export type FilesActs = {
+  tool: Record<ToolKey, () => void>
+  find: (v: string) => void
+  jump: (v: string) => void
+  sizes: (dirs: string[]) => void
+}
 export type Toolbar = {
   t: FileTree
   act: Record<ToolKey, () => void>
@@ -19,19 +27,15 @@ export const TOOL_KEYS: Record<string, ToolKey> = { r: 'refresh', c: 'collapse',
 
 const MORE_KEYS: ToolKey[] = ['size', 'hidden', 'up', 'cwd', 'unselect']
 
-export function toolLabels(t: FileTree): Record<ToolKey, string> {
+// Each label is a fixed noun; a switch shows its state by its strength (full when on, dim when off). A desktop replays
+// a press after waking only onto a button whose label did not change (kit/press.tsx).
+export function toolLabels(): Record<ToolKey, string> {
   const { tools } = words()
-  return {
-    refresh: tools.refresh,
-    collapse: tools.collapse,
-    size: t.showSize ? tools.showDates : tools.showSizes,
-    up: tools.up,
-    cwd: tools.cwd,
-    hidden: t.showHidden ? tools.hideHidden : tools.showHidden,
-    unselect: tools.unselect,
-    more: t.showTools ? tools.less : tools.more,
-  }
+  return { refresh: tools.refresh, collapse: tools.collapse, size: tools.sizes, up: tools.up, cwd: tools.cwd, hidden: tools.hidden, unselect: tools.unselect, more: tools.more }
 }
+
+// Whether a switch is on: drawn at full strength. The rest are actions and stay dim.
+const isOnOf = (t: FileTree): Partial<Record<ToolKey, boolean>> => ({ size: t.showSize, hidden: t.showHidden, more: t.showTools })
 
 // Each hint is one unit, so a narrow pane wraps between hints, never inside one; words() names them in order.
 const SHORTCUT_KEYS = ['r', 'c', 's', '.', 'u', 'p', 'x']
@@ -57,12 +61,12 @@ export function drawFind(ui: ElementTable<'desktop'>, bar: Toolbar) {
 export function drawActions(ui: ElementTable<'desktop'>, bar: Toolbar) {
   const { Box, Button } = ui
   const { t, act } = bar
-  const labels = toolLabels(t)
+  const labels = toolLabels()
   return (
     <Box flexDirection="row" flexShrink={0} columnGap={1} alignItems="center">
       <Button key="collapse" plain dimColor label={labels.collapse} onPress={act.collapse} />
       <Button key="refresh" plain dimColor label={labels.refresh} onPress={act.refresh} />
-      <Button key="more" plain dimColor={!t.showTools} label={labels.more} onPress={act.more} />
+      <Button key="more" plain dimColor={!isOnOf(t).more} label={labels.more} onPress={act.more} />
     </Box>
   )
 }
@@ -72,14 +76,15 @@ export function drawMore(ui: ElementTable<'desktop'>, bar: Toolbar) {
   const { Box, Button, Text } = ui
   const { t, act } = bar
   if (!t.showTools) return null
-  const labels = toolLabels(t)
+  const labels = toolLabels()
+  const isOn = isOnOf(t)
   const w = words()
   const more = MORE_KEYS.filter(k => k !== 'unselect' || t.selected)
   return (
     <Box flexDirection="column" gap={1}>
       <Box flexDirection="row" flexWrap="wrap" gap={1}>
         {more.map(k => (
-          <Button key={k} plain dimColor label={labels[k]} onPress={act[k]} />
+          <Button key={k} plain dimColor={isOn[k] !== true} label={labels[k]} onPress={act[k]} />
         ))}
       </Box>
       <Box flexDirection="row" flexWrap="wrap" columnGap={2}>

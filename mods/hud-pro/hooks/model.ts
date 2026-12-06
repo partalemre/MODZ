@@ -1,5 +1,5 @@
 import { clockText, FULL_WARN_MS, fullAtOf, pointsOf, TURNS_WARN } from './forecast'
-import { CONTEXT, FIVE_HOUR, labelOf, longLabelOf, paceOf, toneOf, untilReset } from './format'
+import { CONTEXT, FIVE_HOUR, labelOf, longLabelOf, paceOf, toneOf, untilReset, valueText } from './format'
 import type { Tone } from './theme'
 import { words } from './words'
 import type { HudGauge, HudSample, HudUsage } from '../types'
@@ -17,6 +17,8 @@ export type GaugeView = {
   // line reads only once it is near; '' without a basis.
   forecast: string
   alert: string
+  // Its reset time has passed and no reading came since: the old percent is gone, not a number to show.
+  isReset: boolean
 }
 
 // What the estimates are read from: the readings so far and the context's turns left.
@@ -42,19 +44,23 @@ function estimateOf(gauge: HudGauge, nowMs: number, forecasts: Forecasts): Estim
   return { forecast: words().fullAt(time), alert: fullAt - nowMs <= FULL_WARN_MS ? words().fullAtShort(time) : '' }
 }
 
+const isPastReset = (gauge: HudGauge, nowMs: number): boolean => gauge.resetsAt !== null && Date.parse(gauge.resetsAt) <= nowMs
+
 export function gaugeViews(usage: HudUsage, nowMs: number, forecasts?: Forecasts): GaugeView[] {
   return usage.gauges.map(gauge => {
+    const head = { id: gauge.id, short: labelOf(gauge.id), long: longLabelOf(gauge.id) }
+    // A 97 % kept red after its window refilled would scare for nothing: an empty meter and "refilled" instead.
+    if (isPastReset(gauge, nowMs)) return { ...head, percent: 0, pace: null, tone: 'neutral', reset: '', ...NO_ESTIMATE, isReset: true }
     const pace = paceOf(gauge, nowMs)
 
     return {
-      id: gauge.id,
-      short: labelOf(gauge.id),
-      long: longLabelOf(gauge.id),
+      ...head,
       percent: gauge.percent,
       pace,
       tone: toneOf({ id: gauge.id, percent: gauge.percent, pace }),
       reset: untilReset(gauge.resetsAt, nowMs),
       ...(forecasts === undefined ? NO_ESTIMATE : estimateOf(gauge, nowMs, forecasts)),
+      isReset: false,
     }
   })
 }
@@ -71,3 +77,6 @@ export function hasReset(gauge: GaugeView, resets: Resets): boolean {
 
   return resets === 'five' && gauge.id === FIVE_HOUR
 }
+
+/** The figure a gauge shows: its percent, or the word for a window that refilled since its last reading. */
+export const gaugeValue = (gauge: GaugeView): string => (gauge.isReset ? words().refilled : valueText(gauge.percent))

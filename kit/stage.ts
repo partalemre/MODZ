@@ -1,7 +1,7 @@
 // MODZ kit — one panel (DESIGN.md §9). The hub and every mod's pane take turns in one place instead of
 // piling up as tabs: a mod that opens its pane writes its own `{ plugin: '<mod>', key: 'shown' }` (`{ pane, at }`);
 // the hub then steps aside and writes `{ plugin: 'modz', key: 'stage' }` naming that pane, and every other mod
-// whose pane is open closes it. The hub coming back (its row, "← MODZ", /modz) writes the stage as `modz`.
+// whose pane is open closes it. The hub coming back (its row, the "‹ modz" button of kit/home.tsx, /modz) writes the stage as `modz`.
 
 export const HUB_PANE = 'modz'
 

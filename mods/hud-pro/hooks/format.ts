@@ -67,10 +67,12 @@ export const resetText = (reset: string): string => `${RESET_MARK} ${reset}`
 
 export const costText = (usd: number): string => `≈$${decimal(usd, 2)}`
 
+// The unit is picked after rounding, so 999,950 reads "1M", never "1000k".
 export function compact(count: number): string {
-  if (count >= BILLION) return `${short(count / BILLION)}${units().billion}`
-  if (count >= MILLION) return `${short(count / MILLION)}M`
-  if (count >= THOUSAND) return `${short(count / THOUSAND)}k`
+  const tenths = (unit: number): number => Math.round((count / unit) * 10) / 10
+  if (tenths(MILLION) >= THOUSAND) return `${short(count / BILLION)}${units().billion}`
+  if (tenths(THOUSAND) >= THOUSAND) return `${short(count / MILLION)}M`
+  if (Math.round(count) >= THOUSAND) return `${short(count / THOUSAND)}k`
 
   return String(Math.round(count))
 }

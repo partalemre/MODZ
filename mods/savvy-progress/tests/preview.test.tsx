@@ -179,7 +179,7 @@ test('preview: panel with a finished agent open on its result', async ($, on) =>
   await work($, clock, 'a2', READS)
   await work($, clock, 'a3', EDITS)
   await measure($, 23.5, 1)
-  await dumpPane($, 'panel-result-open', ['done', 'open-a1'])
+  await dumpPane($, 'panel-result-open', ['open-a1'])
 })
 
 test('preview: panel with a question asked from the form: its answer and a follow-up on its way', async ($, on) => {
@@ -196,7 +196,7 @@ test('preview: panel with a question asked from the form: its answer and a follo
   await dumpPane($, 'panel-asked-conversation')
 })
 
-test('preview: panel with a quiet agent: amber pill and the attention line', async ($, on) => {
+test('preview: panel with a quiet agent: its status in the warning colour and the attention line', async ($, on) => {
   const { clock } = await setup($, on)
   await threeRunning($)
   await clock.advance(3 * MINUTE)
@@ -215,7 +215,7 @@ test('preview: panel with a fresh failure on the attention line', async ($, on) 
   await dumpPane($, 'panel-failure')
 })
 
-test('preview: panel timeline of a busy crew', async ($, on) => {
+test('preview: panel of a busy crew, the finished agents listed under the running', async ($, on) => {
   const { clock } = await setup($, on)
   await spawn($, 'Map the API surface', 'Explore')
   await work($, clock, 'a1', READS)
@@ -228,13 +228,7 @@ test('preview: panel timeline of a busy crew', async ($, on) => {
   await finish($, 'a2')
   await spawn($, 'Review the change', 'savvy-heavy')
   await work($, clock, 'a4', READS)
-  await dumpPane($, 'panel-timeline', ['done'])
-})
-
-test('preview: panel compact strip', async ($, on) => {
-  const { clock } = await setup($, on)
-  await launchKit($, clock)
-  await dumpPane($, 'panel-compact', ['compact'])
+  await dumpPane($, 'panel-busy-crew')
 })
 
 test('preview: panel with agents and the form open on a refusal', async ($, on) => {

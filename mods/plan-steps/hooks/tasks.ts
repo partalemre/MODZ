@@ -81,3 +81,18 @@ export function fromDeskPlan(tasks: PlanTask[], plan: DeskPlan): PlanTask[] {
 export function finished(tasks: PlanTask[]): PlanTask[] {
   return tasks.map(task => ({ ...task, status: 'completed' }))
 }
+
+export type DeskCall = { isWrapUp: boolean; plan: DeskPlan }
+
+// The desktop list as the conversation built it, oldest call first: the list lives in the transcript,
+// so a restart that empties the store can rebuild it instead of turning `advance` into an empty plan.
+// The app checks its list off when the turn ends, not at wrap_up: a wrap-up ticks it off only as the last call of a
+// turn that is over. A model may wrap up early and move its list on after (seen 2026-12-06: "4 adımın hepsi bitti"
+// over a list with two steps open).
+export function replayDesk(calls: DeskCall[], opts: { isTurnOver: boolean }): PlanTask[] {
+  return calls.reduce<PlanTask[]>((tasks, call, index) => {
+    if (!call.isWrapUp) return fromDeskPlan(tasks, call.plan)
+
+    return opts.isTurnOver && index === calls.length - 1 ? finished(tasks) : tasks
+  }, [])
+}

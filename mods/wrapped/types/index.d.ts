@@ -40,6 +40,9 @@ export type Wrapped = {
   tools: Named[]
   files: Named[]
   models: Named[]
+  // Replies with a known model, over every model: a top row's share is taken of this, not of the rows shown.
+  // Absent in a reading saved before it was added.
+  modelReplies?: number
   agentRuns: number
   agentTools: number
   agentTokens: number

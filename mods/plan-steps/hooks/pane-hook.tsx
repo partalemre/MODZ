@@ -7,6 +7,7 @@ import { NOTE_PREFIX, drawSafely, noteKey, paneKept, plainPane, reopenKeptTab, r
 import { isOffStage, shownOf } from './kit/stage'
 import { resolvePlan } from './match'
 import { motion, planPane } from './pane'
+import { outsideOfAgents } from './plan-page'
 import { pinned } from './pin'
 import { themeOf } from './ui/theme'
 import type { Theme } from './ui/theme'
@@ -40,7 +41,7 @@ type Timer = { cancel: () => void }
 type Ui = Record<string, any>
 type Room = { columns: number; rows: number; surface: string }
 
-const pane = { ticker: null as Timer | null, theme: 'auto' as Theme, isWatched: false }
+const pane = { ticker: null as Timer | null, theme: 'auto' as Theme, isWatched: false, watch: null as Timer | null }
 const kept = paneKept()
 
 const logOf = ($: EngineInterface) => (text: string) => $.ui.log(`plan-steps: ${text}`, { to: 'debug' })
@@ -82,6 +83,14 @@ async function openPane($: EngineInterface, focus = true): Promise<void> {
   const opened = await $.ui.open(focus ? { id: PANE, title: PANE_TITLE, focus: true } : { id: PANE, title: PANE_TITLE })
   if (opened.isPlaced) await reportShown($)
   pane.ticker ??= $.clock.every(TICK_MS, () => void update($, tickAtom, tick => tick + 1))
+  watchWhileOpen($)
+}
+
+// /steps: a hub that draws the plan in its own pane is asked for it (it hears this mod's `home`); else the pane opens.
+async function askForPage($: EngineInterface): Promise<void> {
+  const drawn = (await $.state.get({ plugin: 'modz', key: 'drawn' })).value
+  if (!Array.isArray(drawn) || !drawn.includes(HUB_PANE)) return openPane($)
+  await $.state.set({ plugin: 'plan-steps', key: 'home' }, { pane: HUB_PANE, at: await $.clock.now() })
 }
 
 // What the kit asks of the engine for this pane; built here, where `$` is.
@@ -113,13 +122,33 @@ async function startWatch($: EngineInterface): Promise<void> {
   } catch (error) {
     logOf($)(`could not drop old pane notes (${String(error)})`)
   }
+  watchWhileOpen($)
+}
+
+// Looked at only while open: the look that finds the pane gone (closed, or lost with the app) clears its note and
+// stops, and the next open starts looking again. A desktop session only (`isWatched`).
+function watchWhileOpen($: EngineInterface): void {
+  if (!pane.isWatched || pane.watch !== null) return
   let looks = 0
-  $.clock.every(WATCH_MS, () => void watchPane(kept, keepNouns($), ++looks % BEAT_LOOKS === 0))
+  pane.watch = $.clock.every(WATCH_MS, () => void lookAtPane($, ++looks % BEAT_LOOKS === 0))
+}
+
+async function lookAtPane($: EngineInterface, isBeat: boolean): Promise<void> {
+  const nouns = keepNouns($)
+  await watchPane(kept, nouns, isBeat)
+  if (await nouns.isListed().catch(() => true)) return
+  pane.watch?.cancel()
+  pane.watch = null
+  // A pane lost without a close (the app restarted) has nothing left for the ticker to move. A tab the desktop kept
+  // may still show it: asked to draw, it reopens the pane (reopenKeptTab), which starts both timers again.
+  pane.ticker?.cancel()
+  pane.ticker = null
+  nouns.redraw()
 }
 
 function opening(on: On): void {
   on('command.run', { command: 'steps' }, async $ => {
-    await openPane($)
+    await askForPage($)
 
     return {}
   })
@@ -164,7 +193,8 @@ function opening(on: On): void {
 async function drawnPane($: EngineInterface, ui: Ui, o: { room: Room; touchedAt: number }) {
   await read($, tickAtom)
   const plan = resolvePlan(await read($, tasksAtom), await read($, docAtom))
-  const view = { plan, tracks: await read($, tracksAtom), now: await $.clock.now(), theme: pane.theme, touchedAt: o.touchedAt }
+  const outside = outsideOfAgents((await $.state.get({ plugin: 'savvy-progress', key: 'agents' })).value)
+  const view = { plan, tracks: await read($, tracksAtom), now: await $.clock.now(), theme: pane.theme, touchedAt: o.touchedAt, outside }
   const isHubOn = (await $.state.get({ plugin: 'modz', key: 'isOn' })).value === true
   if (!isHubOn) return planPane(ui, view, o.room)
   const { Box } = ui

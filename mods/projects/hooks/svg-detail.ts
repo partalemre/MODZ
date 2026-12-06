@@ -62,41 +62,15 @@ export function nextPic(text: string, width: number): SvgPic {
 
 const PLAN_H = 28
 const PLAN_Y = 18
-const CHEVRON_W = 14
-const PLAN_GAP = 12
-const PLAN_SIZE = 13
-const PLAN_WEIGHT = 500
 const PLAN_METER_W = 36
 const PLAN_METER_H = 4
-const METER_GAP = 8
-// Room a ticked plan's count is given, so the meters of a list line up.
-const COUNT_W = 40
-const CHEVRON = { closed: 'M2 9.5 L6 13.5 L2 17.5', open: 'M0 11.5 L4 15.5 L8 11.5' }
 
-const planCount = (plan: PlanRow): string => (plan.done > 0 ? `${plan.done}/${plan.total}` : `${plan.total} · ${words().unmarked}`)
-const planCountW = (plan: PlanRow): number => Math.max(plan.done > 0 ? COUNT_W : 0, sans(12)(planCount(plan)))
-const planTitleRoom = (plan: PlanRow, width: number): number => {
-  const meter = plan.done > 0 ? PLAN_METER_W + METER_GAP : 0
+// A ticked plan's meter, beside its count (detail.tsx). An unticked plan draws none: agents rarely tick boxes, so its
+// empty ones say nothing about how far it is.
+export function planMeterPic(plan: PlanRow): SvgPic {
+  const body = meterOf(plan.done / Math.max(1, plan.total), { x: 0, y: PLAN_Y - 8, width: PLAN_METER_W, height: PLAN_METER_H, paint: plan.done === plan.total ? 'ok' : 'mid' })
 
-  return width - CHEVRON_W - PLAN_GAP - meter - planCountW(plan)
-}
-
-export const isPlanTitleCut = (plan: PlanRow, width: number): boolean => fitText(plan.title, planTitleRoom(plan, width), sans(PLAN_SIZE, PLAN_WEIGHT)) !== plan.title
-
-// One plan: one control tall, so its one button lights all of it. An unticked plan says so and draws no meter: agents
-// rarely tick boxes, so its empty ones say nothing about how far it is.
-export function planPic(plan: PlanRow, spec: { width: number; isOpen: boolean }): SvgPic {
-  const { width, isOpen } = spec
-  const count = planCount(plan)
-  const meter = plan.done > 0 ? meterOf(plan.done / plan.total, { x: width - planCountW(plan) - METER_GAP - PLAN_METER_W, y: PLAN_Y - 8, width: PLAN_METER_W, height: PLAN_METER_H, paint: plan.done === plan.total ? 'ok' : 'mid' }) : ''
-  const body = [
-    `<path d="${isOpen ? CHEVRON.open : CHEVRON.closed}" fill="none" class="s-lo" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`,
-    textEl({ x: CHEVRON_W, y: PLAN_Y, text: fitText(plan.title, planTitleRoom(plan, width), sans(PLAN_SIZE, PLAN_WEIGHT)), size: PLAN_SIZE, weight: PLAN_WEIGHT, paint: 'hi' }),
-    meter,
-    textEl({ x: width, y: PLAN_Y, text: count, size: 12, paint: 'lo', anchor: 'end' }),
-  ].join('')
-
-  return toPic({ body, width, height: PLAN_H, alt: `${plan.title}, ${count}` })
+  return toPic({ body, width: PLAN_METER_W, height: PLAN_H, alt: `${plan.done}/${plan.total}` })
 }
 
 const STAT_H = 40

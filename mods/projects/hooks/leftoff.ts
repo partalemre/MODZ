@@ -45,6 +45,8 @@ function deskPlan(tasks: TaskItem[], input: Record<string, unknown>): TaskItem[]
 function applyTool(tasks: TaskItem[], block: Block): TaskItem[] {
   const input = block.input ?? {}
   if (block.name === LIST_TOOLS.desk) return deskPlan(tasks, input)
+  // The desktop's wrap-up checks the whole list off, as plan-steps reads it.
+  if (block.name === LIST_TOOLS.wrap) return tasks.map(task => ({ ...task, status: 'completed' }))
   if (block.name === LIST_TOOLS.todo && Array.isArray(input.todos)) return (input.todos as { content?: unknown; status?: unknown }[]).map(todo => ({ subject: String(todo.content ?? ''), status: statusOf(todo.status) }))
   if (block.name === LIST_TOOLS.create) return [...tasks, { subject: String(input.subject ?? ''), status: 'pending' }]
   if (block.name === LIST_TOOLS.update) {
@@ -55,6 +57,38 @@ function applyTool(tasks: TaskItem[], block: Block): TaskItem[] {
 
   return tasks
 }
+
+// A list a new `items` call does not refine but follows: the person moved to another task, or the last one was finished.
+const isNewList = (tasks: readonly TaskItem[], block: Block): boolean => block.name === LIST_TOOLS.desk && Array.isArray(block.input?.items) && tasks.length > 0
+  && (block.input?.scope === 'new_task' || tasks.every(task => task.status === 'completed'))
+
+const toolUses = (text: string): Block[] => text.split('\n').flatMap(line => {
+  try {
+    const row = JSON.parse(line) as Row
+    const content = row.message?.content
+
+    return row.type === 'assistant' && row.isSidechain !== true && Array.isArray(content) ? content.filter(block => block.type === 'tool_use') : []
+  } catch {
+    return []
+  }
+})
+
+export type ChatPlan = { tasks: TaskItem[]; earlier: TaskItem[][]; recap: string }
+
+// Every list one chat's calls built, its latest last; `text` needs only the lines that name a list tool.
+export function chatPlanOf(text: string): ChatPlan {
+  const out: ChatPlan = { tasks: [], earlier: [], recap: '' }
+  for (const block of toolUses(text)) {
+    if (isNewList(out.tasks, block)) out.earlier.push(out.tasks)
+    out.tasks = applyTool(out.tasks, block)
+    if (block.name === LIST_TOOLS.wrap && typeof block.input?.recap === 'string') out.recap = clip(plainOf(block.input.recap), MAX_REPLY)
+  }
+
+  return out
+}
+
+// What a line must name to matter to chatPlanOf.
+export const LIST_TOOL_NAMES: readonly string[] = Object.values(LIST_TOOLS)
 
 const isOwnPrompt = (text: string): boolean => {
   const start = text.trimStart()

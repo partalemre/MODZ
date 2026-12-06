@@ -16,12 +16,37 @@ export function emptyTrack(status: StepStatus): StepTrack {
   return { status, startedAt: null, finishedAt: null, files: [], agents: [] }
 }
 
+// A done step begun again in the same plan is reopened: it keeps its first start, files and agents. A new plan's
+// step of the same title starts clean because the tracks are dropped when the list is replaced (`isNewList`).
 function moved(track: StepTrack, status: StepStatus, now: number): StepTrack {
   if (status === 'in_progress') return { ...track, status, startedAt: track.startedAt ?? now, finishedAt: null }
   if (status === 'completed') return { ...track, status, finishedAt: now }
 
   return { ...track, status, startedAt: null, finishedAt: null }
 }
+
+const KEEP_SHARE = 0.5
+
+type Listed = { subject: string; status: StepStatus }
+
+/** The task list was replaced by another plan, not moved on: some old step is gone and the old list was finished,
+ * or fewer than half of its step titles are left. A list that keeps every old step (and maybe grows) is the same plan. */
+export function isNewList(before: readonly Listed[], after: readonly Listed[]): boolean {
+  const titles = new Set(after.map(task => task.subject.trim()))
+  const kept = before.filter(task => titles.has(task.subject.trim())).length
+  if (kept === before.length) return false
+  const wasDone = before.every(task => task.status === 'completed')
+
+  return wasDone || kept < before.length * KEEP_SHARE
+}
+
+/** The tracks a new plan starts from: none, but a helper still at work keeps its step, so it is not lost. */
+export const freshTracks = (tracks: Tracks): Tracks =>
+  Object.fromEntries(Object.entries(tracks).filter(([, track]) => track.agents.some(agent => agent.isRunning)))
+
+/** Ticked off without ever being seen under way: a batch `done` or the wrap-up, not work this session watched. */
+export const isTickedUnseen = (track: StepTrack | undefined): boolean =>
+  track !== undefined && track.status === 'completed' && track.startedAt === null && track.finishedAt !== null
 
 // Times come from status changes the session showed; a step first seen already done has no duration.
 export function observe(tracks: Tracks, steps: Step[], now: number): Tracks {

@@ -4,7 +4,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { normalizeUrl } from '../hooks/urls'
-import { PANE, bridgeState, browser, newWorld, shown, start } from './world'
+import { FIRST_PORT, PANE, bridgeState, browser, newWorld, shown, start } from './world'
 
 /** The test runner's console: bin/preview reads the trees it prints. */
 declare const console: { log: (text: string) => void }
@@ -71,9 +71,28 @@ test('before its first frame the pane says why a page stopped, and how to try ag
 
   console.log(`@@TREE@@pane-error@@${JSON.stringify(await ui.drawn())}`)
   const text = await shown(ui)
-  expect(text).toContain('net::ERR_NAME_NOT_RESOLVED')
+  expect(text).toContain('Bu adres bulunamadı (net::ERR_NAME_NOT_RESOLVED)')
   expect(text).toContain('/browser ile yeniden dene')
   expect(text).not.toContain('Sayfa yükleniyor…')
+})
+
+test('when the browser program dies the pane says so, and the next /browser starts a new one', async ($, on) => {
+  const world = newWorld()
+  const clock = await start($, on, { world, surface: 'terminal' })
+  await browser($, 'example.com')
+  expect(world.launches).toBe(1)
+  world.deadPorts.push(FIRST_PORT)
+  await clock.advance(6_000)
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+
+  console.log(`@@TREE@@pane-stopped@@${JSON.stringify(await ui.drawn())}`)
+  const text = await shown(ui)
+  expect(text).toContain('Tarayıcı programı (terminal-browser) durdu')
+  expect(text).toContain('/browser ile yeniden dene')
+  // A bare /browser over the stopped pane starts the program again on the same page; it does not close the pane.
+  expect((await browser($, ''))?.text).toBe('Tarayıcı açıldı: https://example.com')
+  expect(world.launches).toBe(2)
+  expect(world.closed).toEqual([])
 })
 
 for (const surface of ['terminal', 'desktop'] as const) {

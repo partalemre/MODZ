@@ -78,7 +78,7 @@ test('hub card: written at start, live during a turn, then what git leaves', { t
   await $.turn.start({ text: 'go', turnId: 't1' })
   await $.tool.call({ tool: 'Read', file_path: `${root}/a.ts` } as any)
   await clock.settle()
-  expect(await hub($)).toMatchObject({ detail: '1 dosya okundu', tone: 'live' })
+  expect(await hub($)).toMatchObject({ detail: 'bu turda 1 dosya okundu', tone: 'live' })
   w.status = '## main\0'
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
   await $.tool.call({ tool: 'Bash', command: 'touch c' } as any)
@@ -132,7 +132,7 @@ test('desktop toolbar: the tree header holds its actions, the rest under Daha fa
   await clock.settle()
   const shown = await texts(ui)
   for (const label of ['Daralt', 'Yenile', 'Daha fazla']) expect(shown).toContain(label)
-  for (const label of ['Boyutları göster', 'Üst klasör', 'Projeye dön', 'Gizlileri gizle']) expect(shown).not.toContain(label)
+  for (const label of ['Boyutlar', 'Üst klasör', 'Projeye dön', 'Gizli dosyalar']) expect(shown).not.toContain(label)
   expect(shown).toContain('.env')
   await ui.post({ key: '.' }, { in: 'rows' })
   await clock.settle()
@@ -140,7 +140,7 @@ test('desktop toolbar: the tree header holds its actions, the rest under Daha fa
   await ui.press({ key: 'more' })
   await clock.settle()
   const open = await texts(ui)
-  for (const label of ['Boyutları göster', 'Üst klasör', 'Projeye dön', 'Gizlileri göster', 'Daha az', 'Ağaç seçiliyken']) expect(open).toContain(label)
+  for (const label of ['Boyutlar', 'Üst klasör', 'Projeye dön', 'Gizli dosyalar', 'Daha fazla', 'Ağaç seçiliyken']) expect(open).toContain(label)
   await ui.unmount()
 })
 
@@ -156,5 +156,5 @@ test('hub card: after a turn that committed, the commit and a clean tree', { tim
   await clock.settle()
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
   await clock.settle()
-  expect(await hub($)).toMatchObject({ detail: 'yeni sürüm kaydedildi · hepsi kayıtlı', tone: 'ok' })
+  expect(await hub($)).toMatchObject({ detail: 'son değişiklikler kaydedildi', tone: 'ok' })
 })

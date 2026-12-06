@@ -2,18 +2,10 @@ import type { Kind } from './skin'
 import { toolIcon } from './icons'
 import type { Call, Look, Meta, SvgElement, Ui } from './look'
 import { formatMs } from './format'
+import { doneOf, plainCall, purposeOf } from './kit/plain'
+import { lang } from './lang'
 import { groupKindOf, mcpServer, toolLabel } from './tools'
 import { say } from './words'
-
-const KIND_LABEL: Readonly<Record<Kind, string>> = {
-  read: 'Read',
-  write: 'Edit',
-  run: 'Run',
-  search: 'Search',
-  web: 'Web',
-  mcp: 'MCP',
-  other: 'Other',
-}
 
 // The worst thing that happened to any of the calls, else how far along they are.
 function status({ skin, icons }: Look, calls: readonly Call[]) {
@@ -79,9 +71,10 @@ function withMeta(look: Look, main: ReturnType<Ui['Text']>, meta: Meta) {
     return main
   }
 
+  // The desktop row leads with a sentence, which wraps rather than lose its end (DESIGN §10.5).
   if (look.surface !== 'terminal') {
     return (
-      <Text wrap="truncate-end">
+      <Text wrap="wrap">
         {main}
         {'   '}
         {spans}
@@ -124,9 +117,13 @@ function iconRow(look: Look, { Svg, kind, calls, line }: IconLine) {
   const source = toolIcon(kind, color, calls.some(call => call.isRunning))
 
   return (
-    <Box flexDirection="row" columnGap={1} alignItems="center">
+    // The sentence wraps: its box may shrink (else the desktop clips the row at the panel's edge, DESIGN §10.5), and
+    // the icon stays by its first line.
+    <Box flexDirection="row" columnGap={1} alignItems="flex-start">
       <Svg source={source} alt={kind} width={16} height={16} />
-      {line}
+      <Box flexShrink={1} minWidth={0}>
+        {line}
+      </Box>
     </Box>
   )
 }
@@ -140,20 +137,66 @@ function outcomeWord(look: Look, call: Call) {
   return null
 }
 
-export type ToolLine = { call: Call; kind: Kind; target: string; meta: Meta }
+// `linked`: the call's sentence as markdown with its files as links, taken from the line beneath (beneath.tsx).
+export type ToolLine = { call: Call; kind: Kind; target: string; meta: Meta; linked?: string | null }
 
-export function toolRow(look: Look, { call, kind, target, meta }: ToolLine) {
+// The tool's own name and target stand behind the sentence for whoever wants them, cut short: a command can run
+// to many lines, and the sentence already says what it does.
+const DETAIL_MAX = 60
+
+/** What the call does, in words anyone follows: the agent's own description, else the kit's plain sentence, said
+ * as done once the call has ended well ("okuyor ✓" read as a contradiction to the owner). */
+export function leadOf(call: Call): string {
+  const why = purposeOf(call.input)
+  if (why !== '') return why
+  const sentence = plainCall(call.tool, call.input, lang())
+
+  return call.isRunning || call.isErrored || call.isInterrupted ? sentence : doneOf(sentence, lang())
+}
+
+function detailOf(call: Call, target: string): string {
+  const detail = target === '' ? toolLabel(call.tool) : `${toolLabel(call.tool)} · ${target}`
+
+  return detail.length > DETAIL_MAX ? `${detail.slice(0, DETAIL_MAX - 1)}…` : detail
+}
+
+// The sentence with its files as links: the desktop opens a file only from markdown, which no Text may hold, so the
+// sentence takes a line of its own and the tool, its target and the facts stand quiet under it.
+function linkedLine(look: Look, { call, target, meta, linked }: ToolLine & { linked: string }) {
+  const { Box, Markdown, Text } = look.ui
+  const outcome = outcomeWord(look, call)
+  const rest = (
+    <Text wrap="wrap">
+      {outcome}
+      <Text color={look.skin.palette.muted}>{`${outcome === null ? '' : '   '}${detailOf(call, target)}`}</Text>
+    </Text>
+  )
+
+  return (
+    <Box flexDirection="column">
+      <Markdown text={`**${linked}**`} />
+      {withMeta(look, rest, meta)}
+    </Box>
+  )
+}
+
+export function toolRow(look: Look, tool: ToolLine) {
+  const { call, kind, target, meta } = tool
   const { Text } = look.ui
   const { palette } = look.skin
 
+  if (look.svg !== undefined && typeof tool.linked === 'string') {
+    return iconRow(look, { Svg: look.svg, kind, calls: [call], line: linkedLine(look, { ...tool, linked: tool.linked }) })
+  }
+
   if (look.svg !== undefined) {
     const line = (
-      <Text wrap="truncate-end">
-        <Text color={palette[kind]} bold>
-          {toolLabel(call.tool)}
+      <Text wrap="wrap">
+        <Text color={palette.fg} bold>
+          {leadOf(call)}
         </Text>
-        <Text color={call.isErrored ? palette.err : palette.muted}>{`  ${target}`}</Text>
         {outcomeWord(look, call)}
+        <Text color={palette.muted}>{`   ${detailOf(call, target)}`}</Text>
       </Text>
     )
 
@@ -171,7 +214,7 @@ export function toolRow(look: Look, { call, kind, target, meta }: ToolLine) {
   return stack(look, withMeta(look, main, meta))
 }
 
-// A run of reads and searches on one node: `●─ Read 3 · Search 2`.
+// A run of reads and searches on one node: `●─ Read 3 · Search 2`. Terminal only: the desktop keeps its own fold line.
 export function groupRow(look: Look, calls: readonly Call[]) {
   const { Text } = look.ui
   const { palette } = look.skin
@@ -180,7 +223,7 @@ export function groupRow(look: Look, calls: readonly Call[]) {
 
   for (const call of calls) {
     const kind = groupKindOf(call.tool)
-    const label = kind === 'mcp' ? `${KIND_LABEL.mcp} ${mcpServer(call.tool)}` : KIND_LABEL[kind]
+    const label = kind === 'mcp' ? `${say().kinds.mcp} ${mcpServer(call.tool)}` : say().kinds[kind]
     const seen = counts.get(label)
     counts.set(label, { kind, count: (seen?.count ?? 0) + 1 })
   }
@@ -190,12 +233,6 @@ export function groupRow(look: Look, calls: readonly Call[]) {
     <Text color={palette[kind]}>{label}</Text>,
     <Text color={palette.muted}>{` ${count}`}</Text>,
   ])
-
-  if (look.svg !== undefined) {
-    const lead = [...counts.values()].sort((a, b) => b.count - a.count)[0]?.kind ?? 'other'
-
-    return iconRow(look, { Svg: look.svg, kind: lead, calls, line: <Text wrap="truncate-end">{parts}</Text> })
-  }
 
   return stack(
     look,

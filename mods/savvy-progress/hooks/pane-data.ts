@@ -1,33 +1,27 @@
-import type { AgentRun, AgentType, Flow, HomeCrab, Job, LimitTrack, OtherChat, Panel, TrackedTask } from '../types'
-import { isRunning, totals } from './agents'
-import type { Totals } from './agents'
+import type { AgentRun, AgentType, CrewKind, CrewTally, Flow, HomeCrab, LimitTrack, OtherChat, OutsideWorker, Panel, PlanStep } from '../types'
+import { totals } from './agents'
+import { isOpen, kindOf } from './crew-state'
 import type { Planned } from './flow'
 import { plannedOf } from './flow'
 import { fmtCost, fmtTime, fmtTokens } from './format'
-import type { HeaderData, Tone } from './header-svg'
 import { t } from './i18n'
 import { attentionOf } from './insight'
 import type { Attention } from './insight'
-import { deriveJob, percentText } from './job'
-import type { JobView } from './job'
 import { shareNumber, shareOf } from './limit'
-import { isMain } from './main-run'
-import { levelOf } from './mood'
+import { crewOf, isMain } from './main-run'
+import { isPriced } from './pricing'
 import type { HomeMark } from './mood-svg'
+import type { CrewCount } from './strings'
 
 // Everything the panel draws from, built once per draw from the state pane.tsx reads, and the
-// header card's words.
+// head's words.
 
 export type PaneData = {
   list: AgentRun[]
   running: AgentRun[]
   finished: AgentRun[]
   planned: Planned[]
-  sum: Totals
-  view: JobView | null
   at: number
-  /** The clock the desktop's drawings read (`drawnClockOf`). */
-  drawnAt: number
   panel: Panel
   limit: LimitTrack | null
   attention: Attention | null
@@ -35,108 +29,119 @@ export type PaneData = {
   home: HomeMark
   /** The other sessions on this machine, waiting first. */
   chats: OtherChat[]
+  /** Helpers dropped from a long list, still counted in the chat's total. */
+  gone?: CrewTally
 }
-
-// With no job of its own (none yet, or dismissed), the header describes the crew as a whole.
-const crewView = (list: AgentRun[]): JobView | null =>
-  deriveJob({ flow: null, agents: list, job: { agentIds: list.map(a => a.id), startedAt: 0, isSealed: true, isHidden: false }, tasks: [] })
 
 /** The values pane.tsx read from state, as they are stored. */
 export type PaneState = {
   list: AgentRun[]
   flow: Flow | null
-  job: Job | null
-  tasks: TrackedTask[]
   now: number
   panel: Panel
   limit: LimitTrack | null
   types: AgentType[]
   crab: HomeCrab
   chats: OtherChat[]
+  gone?: CrewTally
 }
 
-// The home crab walks only while no agent's crab does: one motion on the pane at a time.
-const homeOf = (crab: HomeCrab, running: AgentRun[]): HomeMark => ({
-  mood: crab.mood,
-  level: t().crab.level(levelOf(crab.turns)),
-  isMoving: running.length === 0,
-})
-
-// The desktop's drawings read the clock in steps, and at each start, call or end as it lands, so the once-a-second
-// tick does not rebuild their frames; the native text beside them keeps the seconds.
-const DRAWN_STEP_MS = 10_000
-
-const lastEventOf = (a: AgentRun): number =>
-  Math.max(a.startedAt, a.endedAt ?? 0, ...(a.history ?? []).map(e => Math.max(e.at, e.endAt ?? 0)))
-
-export const drawnClockOf = (list: AgentRun[], at: number): number =>
-  Math.max(Math.floor(at / DRAWN_STEP_MS) * DRAWN_STEP_MS, ...list.map(lastEventOf))
+// The home crab stands still: it is the page's host, not a loop to watch.
+const homeOf = (crab: HomeCrab): HomeMark => ({ mood: crab.mood })
 
 export function paneDataOf(state: PaneState): PaneData {
   const { list } = state
   const at = Math.max(state.now, ...list.map(a => a.startedAt), 0)
-  const view = deriveJob({ flow: state.flow, agents: list, job: state.job, tasks: state.tasks }) ?? crewView(list)
   const ended = (a: AgentRun) => a.endedAt ?? a.startedAt
   // The newest first, under the session's own loop.
-  const live = list.filter(isRunning).reverse()
+  // Open: working, waiting or silent. One whose loop is over is among the finished, whatever its last word was.
+  const live = list.filter(isOpen).reverse()
   const running = [...live.filter(isMain), ...live.filter(a => !isMain(a))]
   return {
     list,
     running,
-    finished: list.filter(a => !isRunning(a)).sort((a, b) => ended(b) - ended(a)),
+    finished: list.filter(a => !isOpen(a)).sort((a, b) => ended(b) - ended(a)),
     planned: plannedOf(state.flow, list),
-    sum: totals(list, at),
-    view,
     at,
-    drawnAt: drawnClockOf(list, at),
     panel: state.panel,
     limit: state.limit,
     attention: attentionOf(list, at),
     types: state.types,
-    home: homeOf(state.crab, running),
+    home: homeOf(state.crab),
     chats: state.chats,
+    ...(state.gone === undefined ? {} : { gone: state.gone }),
   }
 }
 
-export const summaryOf = (sum: Totals): string => `≈${fmtCost(sum.cost)} · ${fmtTokens(sum.tokens)} ${t().tokensWord} · ${fmtTime(sum.time)}`
+/** `spent`: whose sum it is ("Bu ajanlar"), then each number with its word as a label and a value. */
+export type Spent = { lead: string; facts: [label: string, value: string][] }
 
-const toneOf = (d: PaneData): Tone => {
-  if (d.running.length) return 'run'
-  if (!d.list.length) return 'idle'
-  return d.view && d.view.failed > 0 ? 'warn' : 'ok'
-}
+export type Head = { title: string; handed?: string; why?: string; spent: Spent | null }
 
-// "2 çalışıyor · 3 bitti · 1 planlı": only the parts that are not zero.
-const countsOf = (d: PaneData): string => {
-  const s = t()
-  const ended = d.list.length - d.running.length
-  return [d.running.length && s.liveCount(d.running.length), ended && s.endedCount(ended), d.planned.length && s.plannedCount(d.planned.length)]
-    .filter(Boolean)
-    .join(' · ')
-}
+const NO_GONE: CrewTally = { done: 0, failed: 0, stopped: 0, ended: 0 }
 
-export function headerOf(d: PaneData): HeaderData {
-  const s = t()
-  const share = shareOf(d.sum.cost, d.limit)
-  const view = d.view
+/**
+ * The helpers by the state stored with each (crew-state.ts), plus those dropped from a long list (`gone`): the
+ * session's own loop is Claude itself, never counted as one. Every helper falls in exactly one bucket, so the
+ * buckets always add up to the total.
+ */
+export const crewCountOf = (crew: AgentRun[], gone: CrewTally = NO_GONE): CrewCount => {
+  const count = (kind: CrewKind): number => crew.filter(a => kindOf(a) === kind).length
   return {
-    eyebrow: s.pane,
-    counts: countsOf(d),
-    headline: view?.title || s.crew(d.list.length),
-    percent: view ? percentText(view) : '—',
-    tone: toneOf(d),
-    meter: view,
-    stats: [
-      { label: s.cost, value: `≈${fmtCost(d.sum.cost)}` },
-      { label: s.tokens, value: fmtTokens(d.sum.tokens) },
-      { label: s.time, value: fmtTime(d.sum.time) },
-      ...(share === null ? [] : [{ label: s.limitTile, value: `≈${s.pct(shareNumber(share))}` }]),
-    ],
-    home: d.home,
+    total: crew.length + gone.done + gone.failed + gone.stopped + gone.ended,
+    running: count('working'),
+    waiting: count('waiting'),
+    quiet: count('silent'),
+    done: count('done') + gone.done,
+    failed: count('failed') + gone.failed,
+    stopped: count('stopped') + gone.stopped,
+    ended: count('ended') + gone.ended,
   }
 }
 
-/** The header as the desktop draws it: its time on the drawn clock. */
-export const drawnHeaderOf = (d: PaneData): HeaderData => headerOf({ ...d, sum: totals(d.list, d.drawnAt) })
+// What the helpers used, each number with its word; with no helper, what this chat's own loop used.
+const spentOf = (d: PaneData, crew: AgentRun[]): Spent | null => {
+  const s = t()
+  const whose = crew.length > 0 ? crew : d.list
+  if (whose.length === 0) return null
+  const sum = totals(whose, d.at)
+  // With no priced model among them there is no cost to say, and so no share of the allowance (pricing.ts).
+  const isPricedSum = whose.some(a => isPriced(a.model))
+  // One with no price that used tokens adds nothing to the sum, so the sum and its share are the least they can be.
+  // Said once: "at least $X" in place of "≈$X", never both hedges.
+  const isLeast = whose.some(a => !isPriced(a.model) && a.tokens > 0)
+  const hedged = (text: string) => (isLeast ? s.atLeast(text) : `≈${text}`)
+  const share = isPricedSum ? shareOf(sum.cost, d.limit) : null
+  const facts: [string, string][] = [[s.time.toLocaleLowerCase(), fmtTime(sum.time)]]
+  if (isPricedSum) facts.push([s.cost.toLocaleLowerCase(), hedged(fmtCost(sum.cost))])
+  facts.push([s.tokensWord, fmtTokens(sum.tokens)])
+  if (share !== null) facts.push(['', s.shareUsed(hedged(s.pct(shareNumber(share))))])
+  return { lead: s.spentBy(crew.length > 0), facts }
+}
 
-export const totalsLineOf = (data: HeaderData): string => data.stats.map(stat => `${stat.label} ${stat.value}`).join(' · ')
+/** The page's first lines: who works and what is done, said once; the plan step they serve; what they used. */
+export function headOf(d: PaneData): Head {
+  const s = t()
+  const crew = crewOf(d.list)
+  const title = crew.length > 0 ? s.inChat(s.crewSay(crewCountOf(crew, d.gone))) : s.soloSay(d.running.length > 0)
+  return { title, ...handedOf(crew), ...whyOf(d), spent: spentOf(d, crew) }
+}
+
+const WORKERS: OutsideWorker[] = ['chatgpt', 'gemini']
+
+// Who among the helpers handed the work outside Claude, counted by worker: "Bunlardan 1'i işi ChatGPT'ye verdi".
+const handedOf = (crew: AgentRun[]): { handed?: string } => {
+  const counts = WORKERS.map((worker): [number, OutsideWorker] => [crew.filter(a => a.outside?.worker === worker).length, worker]).filter(([n]) => n > 0)
+  return counts.length > 0 ? { handed: t().outside.handed(counts) } : {}
+}
+
+// The plan step the helpers at work serve, said once for them all; none when they serve no step or several.
+export const headStepOf = (d: Pick<PaneData, 'running'>): PlanStep | undefined => {
+  const steps = new Set(d.running.filter(a => a.isMain !== true).map(a => a.planStep?.subject))
+  const step = d.running.find(a => a.isMain !== true && a.planStep !== undefined)?.planStep
+  return steps.size === 1 ? step : undefined
+}
+const whyOf = (d: PaneData): { why?: string } => {
+  const step = headStepOf(d)
+  return step !== undefined ? { why: t().headerWhy(step.at, step.of, step.subject) } : {}
+}

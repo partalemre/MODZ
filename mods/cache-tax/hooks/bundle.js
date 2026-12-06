@@ -286,46 +286,29 @@ function cube({ x, y, size }, ink) {
   return `<g transform="translate(${x} ${y}) scale(${size / GRID})" fill="none">${group}</g>`;
 }
 
-const DARK = {
-  sheet: "#191917",
-  card: "#1F1F1C",
-  inset: "#171715",
-  line: "#2E2E2A",
-  lineStrong: "#45443F",
-  track: "#34332F",
-  hi: "#F0EEE8",
-  mid: "#C2BEB4",
-  lo: "#8E8A80",
-  role: {
-    read: { fg: "#7FB6E8", tint: "#1E2B37", line: "#2F4A63" },
-    edit: { fg: "#E58A5F", tint: "#38251D", line: "#6A3E2D" },
-    run: { fg: "#B19CF3", tint: "#29243D", line: "#4A3F75" },
-    ok: { fg: "#6FC593", tint: "#1B2F25", line: "#2F5A42" },
-    warn: { fg: "#E9B949", tint: "#332D19", line: "#66552A" },
-    danger: { fg: "#F2727F", tint: "#3B2023", line: "#74343C" },
-    plan: { fg: "#E07BC0", tint: "#351F2E", line: "#6B3A5C" }
-  }
+const ROLE_FG = {
+  read: ["#7FB6E8", "#2464A0"],
+  edit: ["#E58A5F", "#A94A26"],
+  run: ["#B19CF3", "#6243C4"],
+  ok: ["#6FC593", "#1F6E43"],
+  warn: ["#E9B949", "#8A6000"],
+  danger: ["#F2727F", "#C0263A"],
+  plan: ["#E07BC0", "#A8337F"]
 };
-const LIGHT = {
-  sheet: "#F4F2EC",
-  card: "#FFFFFF",
-  inset: "#F6F4EF",
-  line: "#E4E0D6",
-  lineStrong: "#CFC9BC",
-  track: "#ECE8DF",
-  hi: "#1C1B19",
-  mid: "#4F4B44",
-  lo: "#77726A",
-  role: {
-    read: { fg: "#2464A0", tint: "#E7F0F9", line: "#B9D3EC" },
-    edit: { fg: "#A94A26", tint: "#FBEDE6", line: "#EFC6B4" },
-    run: { fg: "#6243C4", tint: "#F0ECFC", line: "#CFC3F3" },
-    ok: { fg: "#1F6E43", tint: "#E4F4EA", line: "#B5DEC4" },
-    warn: { fg: "#8A6000", tint: "#FBF2D9", line: "#EBD48F" },
-    danger: { fg: "#C0263A", tint: "#FCE8EA", line: "#F1B9C0" },
-    plan: { fg: "#A8337F", tint: "#FBE9F4", line: "#EDBFDC" }
-  }
-};
+const HEX_RADIX = 16;
+const alphaOf = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX)).join(",")},${alpha})`;
+function paletteOf(isLight) {
+  const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
+  const [tint, line] = isLight ? [0.1, 0.32] : [0.16, 0.36];
+  const role = Object.fromEntries(Object.keys(ROLE_FG).map((name) => {
+    const fg = ROLE_FG[name][isLight ? 1 : 0];
+    return [name, { fg, tint: alphaOf(fg, tint), line: alphaOf(fg, line) }];
+  }));
+  const neutrals = isLight ? { sheet: ink(0), card: ink(0.04), inset: ink(0.04), line: ink(0.14), lineStrong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.52) } : { sheet: ink(0), card: ink(0.05), inset: ink(0.05), line: ink(0.14), lineStrong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) };
+  return { ...neutrals, role };
+}
+const DARK = paletteOf(false);
+const LIGHT = paletteOf(true);
 const palette = (isLight) => isLight ? LIGHT : DARK;
 const TERMINAL = {
   read: "suggestion",
@@ -436,7 +419,7 @@ const TR$1 = {
   warmCaptions: (times) => times === null ? ["sohbet hazırken"] : [`sohbet hazırken · ${times} kat ucuz`, `${times} kat ucuz`],
   tokens: (tokens) => `~${tokens} token`,
   rewritten: (rate) => [`baştan okunur · ${rate}`, "baştan okunur"],
-  keep: (auto) => `Bir kez öde, keepwarm sohbeti ${auto} hazır tutsun.`,
+  keep: (auto) => `Bir kez öde, /keepwarm sohbeti ${auto} hazır tutsun.`,
   pay: { label: "Öde ve gönder", hotkey: "o" },
   fresh: { label: "Yeni başla", hotkey: "y" },
   status: { label: "Durumu göster", hotkey: "d" },
@@ -459,7 +442,7 @@ const TR$1 = {
   tooLong: (tokens) => `bir tazeleme ${tokens} token yazdı, izin verilenden fazla`,
   gone: (g) => `tazeleme ${g.read} token okudu, ${g.wrote} tokenı baştan okumak zorunda kaldı (${g.usd}); sohbetin süresi zaten dolmuştu`,
   section: "Hazır sohbet",
-  sectionEmpty: "Henüz yanıt yok. Claude her yanıttan sonra sohbeti bir saat hazır tutar (cache), sonraki mesaj daha ucuza gelir; ilk yanıt gelince burada hâlâ hazır mı, kalan süre, hazır değilken bir mesajın kaça geleceği ve keepwarm görünür.",
+  sectionEmpty: "Henüz yanıt yok. Claude her yanıttan sonra sohbeti bir saat hazır tutar (cache), sonraki mesaj daha ucuza gelir; ilk yanıt gelince burada hâlâ hazır mı, kalan süre, hazır değilken bir mesajın kaça geleceği ve /keepwarm durumu görünür.",
   listPrice: "$ tutarları liste fiyatıyla tahmindir; abonelikte asıl ölçü kullanım hakkından alınan paydır."
 };
 const bandWords = () => pick({ en: EN$1, tr: TR$1 });
@@ -487,10 +470,8 @@ function headerSvg(width, view, p) {
   ];
   return doc({ width, height: HEADER_H }, body.join(""));
 }
-const COMPARE_H = 112;
-const PAD = 16;
+const COMPARE_H = 88;
 const GUTTER = 20;
-const RADIUS = 10;
 const BAR_H = 6;
 const MIN_BAR = 6;
 const LABEL = { size: 12, weight: 500 };
@@ -498,7 +479,7 @@ const PRICE = { size: 24, weight: 650, isMono: true };
 const CAPTION = { size: 12 };
 const CAPTION_GAP = 6;
 const DIGIT_SLACK = 1.1;
-const CY = { label: 26, price: 56, bar: 68, caption: 94 };
+const CY = { label: 14, price: 44, bar: 56, caption: 82 };
 function column(c, p) {
   const fill = c.share === null ? "" : `<rect x="${c.x}" y="${CY.bar}" width="${Math.max(MIN_BAR, c.w * c.share)}" height="${BAR_H}" rx="${BAR_H / 2}" fill="${p.mid}"/>`;
   return [
@@ -519,14 +500,13 @@ function coldCaption({ x, w }, view, p) {
   ].join("");
 }
 function compareSvg(width, view, p) {
-  const w = (width - 2 * PAD - GUTTER) / 2;
-  const right = PAD + w + GUTTER;
+  const w = (width - GUTTER) / 2;
+  const right = w + GUTTER;
   const share = view.coldUsd && view.warmUsd !== null ? Math.min(1, view.warmUsd / view.coldUsd) : null;
   const body = [
-    `<rect width="${width}" height="${COMPARE_H}" rx="${RADIUS}" fill="${p.inset}"/>`,
-    column({ x: PAD, w, label: bandWords().sendNow, usd: view.coldUsd, share: view.coldUsd === null ? null : 1, ink: p.role.warn.fg }, p),
+    column({ x: 0, w, label: bandWords().sendNow, usd: view.coldUsd, share: view.coldUsd === null ? null : 1, ink: p.role.warn.fg }, p),
     column({ x: right, w, label: bandWords().warmTurn, usd: view.warmUsd, share, ink: p.hi }, p),
-    coldCaption({ x: PAD, w }, view, p),
+    coldCaption({ x: 0, w }, view, p),
     text({ ...CAPTION, x: right, y: CY.caption, fill: p.lo, text: warmCaptions(view).find((said) => measure(said, CAPTION) <= w) ?? "" })
   ];
   return doc({ width, height: COMPARE_H }, body.join(""));
@@ -568,12 +548,13 @@ function infoRow(ui, glyph, children) {
 }
 function desktopInfo(ui, view, p) {
   const { Box, Text } = ui;
+  const waiting = { paths: ICONS.pauseCircle, color: p.role.warn.fg };
   return Box({ flexDirection: "column", children: [
-    infoRow(ui, { paths: ICONS.pauseCircle, color: p.mid }, [
-      Text({ color: p.mid, wrap: "truncate-end", children: [bandWords().held, Text({ color: p.hi, children: [heldQuote(view)] })] })
+    infoRow(ui, waiting, [
+      Text({ wrap: "truncate-end", children: [bandWords().held, Text({ bold: true, children: [heldQuote(view)] })] })
     ]),
-    view.share === null ? null : infoRow(ui, { paths: ICONS.pauseCircle, color: p.mid }, [Text({ color: p.hi, children: [bandWords().share(view.share)] })]),
-    infoRow(ui, { paths: ICONS.shieldCheck, color: p.mid }, [Text({ color: p.mid, children: [keepText(view)] })])
+    view.share === null ? null : infoRow(ui, waiting, [Text({ children: [bandWords().share(view.share)] })]),
+    infoRow(ui, { paths: ICONS.shieldCheck, color: p.role.ok.fg }, [Text({ dimColor: true, children: [keepText(view)] })])
   ] });
 }
 function holdDesktop(ui, o) {
@@ -589,8 +570,7 @@ function holdDesktop(ui, o) {
     paddingX: 2,
     paddingY: 1,
     borderStyle: "round",
-    borderColor: p.line,
-    backgroundColor: p.card,
+    borderColor: TERMINAL.warn,
     children: [
       Svg({ source: headerSvg(width, o.view, p), alt, width, height: HEADER_H }),
       Svg({ source: compareSvg(width, o.view, p), alt: `${bandWords().tokens(o.view.tokens)}, ${o.view.rate}`, width, height: COMPARE_H }),
@@ -637,7 +617,7 @@ function holdTerminal(ui, o) {
   ] });
 }
 
-const FAMILY = /(fable|opus|sonnet|haiku)-(\d{1,2})(?:-(\d{1,2}))?(?!\d)/;
+const FAMILY = /(fable|mythos|opus|sonnet|haiku)-(\d{1,2})(?:-(\d{1,2}))?(?!\d)/;
 function parse(id) {
   const m = FAMILY.exec(id.toLowerCase().replace(/\[[^\]]*\]/g, "").replace(/[\s.]+/g, "-"));
   if (!m || !m[1] || !m[2])
@@ -735,7 +715,7 @@ const EN = {
   noModel: "no model seen yet",
   compacted: "started over when the chat was summarized; waiting for the first turn",
   noRequest: "nothing sent in this chat yet",
-  coldState: (ago) => `NO, last call to Claude ${ago} ago`,
+  coldState: (ago) => `no, the last message or refresh was ${ago} ago`,
   warmState: (left) => `yes, ${left} left`,
   context: (tokens) => `${tokens} tokens`,
   cost: (usd, warm) => `full re-read ${usd} (a turn while ready ${warm})`,
@@ -744,6 +724,7 @@ const EN = {
   offUntilNext: (span) => `off until the next chat starts, then on for ${span} (always)`,
   off: (span) => `off (/keepwarm turns it on for ${span})`,
   even: (pings, t) => `up to ${plural(pings, "refresh costs", "refreshes cost")} the same as one full re-read; at one every ${t.every}, ` + `that covers ≈${t.span} away`,
+  evenCap: (most) => `, though one keepwarm window stops after ${most}`,
   guardRefuse: "hold once (/cache-tax guard warn only shows the price)",
   guardWarn: "warn only (/cache-tax guard refuse holds once)",
   guardFloor: (usd) => `hold once at ${usd} or more, warn below (/cache-tax guard refuse holds any)`,
@@ -768,7 +749,7 @@ const TR = {
   paid: (g) => `Claude sohbetin ${g.tokens} token'ını baştan okudu (${g.usd}). Bugün yeniden ödememen için sohbet ${g.auto} ` + "hazır tutuluyor; durdurmak için /keepwarm off.",
   resume: (tokens, usd) => `artık hazır tutulmayan bir sohbete dönülüyor. İlk mesajla Claude ${tokens} token'ı baştan okur, yaklaşık ${usd}. ` + "Yalnızca sonuçlar gerekiyorsa /clear ile başlayıp bir özet yapıştır.",
   hookTwice: "eski hook sürümü (cache-tax@claude-code-hooks) da kurulu; mesaj iki kez uyarılır ya da " + "bekletilir. Onu kaldır ya da burada /cache-tax guard warn.",
-  forkWaits: "keepwarm açık, ama henüz tazelenecek bir sohbet yok; sonraki mesajına kadar tazeleme gitmez. " + "Bir mesaj daha gönder, tazelemeler başlasın.",
+  forkWaits: "/keepwarm açık, ama henüz tazelenecek bir sohbet yok; sonraki mesajına kadar tazeleme gitmez. " + "Bir mesaj daha gönder, tazelemeler başlasın.",
   firstTurn: " · ilk tur bekleniyor",
   afterCompact: " · sohbet özetlendikten sonraki ilk tur bekleniyor",
   coldPing: (every) => ` · artık hazır değil; ilk tazeleme sonraki turdan ${every} sonra`,
@@ -780,13 +761,13 @@ const TR = {
   coldNow: (every) => `. Sohbet şu an hazır tutulmuyor; ilk tazeleme sonraki turdan ${every} sonra yapılır`,
   armedCold: (span) => `sohbet ${span} hazır tutulacak`,
   armed: (t) => `sohbet ${t.span} hazır tutulacak: her duraklamada ${t.every} sonra küçük bir tazeleme ` + "onu baştan okutmadan hazır tutar",
-  always: (span) => `keepwarm hep açık: her sohbet ${span} hazır tutularak başlar; /keepwarm off kalıcı olarak kapatır`,
+  always: (span) => `/keepwarm hep açık: her sohbet ${span} hazır tutularak başlar; /keepwarm off kalıcı olarak kapatır`,
   keepwarmCommand: "Aralarda sohbeti hazır tut (cache), sonraki mesaj daha ucuza gelsin: tek başına 6 saat, 90m gibi bir süre, always (ya da always 24h), off ya da status (cache-tax)",
   cacheTaxCommand: "Sohbet hâlâ hazır tutuluyor mu, tutulmuyorsa bir mesaj kaça gelir ve bu sohbette kaç kez baştan okundu; guard warn|refuse (cache-tax)",
   keepwarm: {
-    off: "keepwarm kapalı",
-    offAlways: "keepwarm kapalı; sohbet başında artık kendiliğinden açılmayacak",
-    usage: "keepwarm bir süre alır (6h, 90m) ya da always, off, status",
+    off: "/keepwarm kapalı",
+    offAlways: "/keepwarm kapalı; sohbet başında artık kendiliğinden açılmayacak",
+    usage: "/keepwarm bir süre alır (6h, 90m) ya da always, off, status",
     every: "every 1m ile 59m arası bir süre alır",
     alwaysUsage: "always 1h ile 168h arası tek bir süre alır, örneğin always 24h"
   },
@@ -796,11 +777,11 @@ const TR = {
     refuse: "koruma: mesajı bir kez beklet. Fiyatıyla bekler, yeniden gönderince geçer",
     warn: "koruma: yalnızca uyar. Mesaj fiyatı gösterilerek geçer"
   },
-  labels: { state: "hazır mı", context: "hafıza", cost: "bedel", keepwarm: "keepwarm", even: "değer mi", guard: "koruma", session: "bu sohbet" },
+  labels: { state: "hazır mı", context: "hafıza", cost: "bedel", keepwarm: "/keepwarm", even: "değer mi", guard: "koruma", session: "bu sohbet" },
   noModel: "model henüz görülmedi",
   compacted: "sohbet özetlenince baştan başladı, ilk tur bekleniyor",
   noRequest: "bu sohbette henüz bir şey gönderilmedi",
-  coldState: (ago) => `HAYIR, Claude'a son çağrı ${ago} önce`,
+  coldState: (ago) => `hayır, son mesaj ya da tazeleme ${ago} önceydi`,
   warmState: (left) => `evet, ${left} kaldı`,
   context: (tokens) => `${tokens} token`,
   cost: (usd, warm) => `baştan okumak ${usd} (hazırken bir tur ${warm})`,
@@ -809,6 +790,7 @@ const TR = {
   offUntilNext: (span) => `sonraki sohbet başına dek kapalı, sonra ${span} açılır (always)`,
   off: (span) => `kapalı (/keepwarm ile ${span} aç)`,
   even: (pings, t) => `${pings} tazeleme, sohbeti bir kez baştan okumakla aynı tutar; ${t.every} arayla tazelersen yaklaşık ${t.span} uzak kalabilirsin`,
+  evenCap: (most) => `, ama /keepwarm bir seferde en çok ${most} tazeleme yapar`,
   guardRefuse: "bir kez beklet (/cache-tax guard warn ile yalnızca fiyat göster)",
   guardWarn: "yalnızca uyar (/cache-tax guard refuse ile bir kez beklet)",
   guardFloor: (usd) => `${usd} ve üstünde bir kez beklet, altında uyar (/cache-tax guard refuse her birini bekletir)`,
@@ -929,7 +911,8 @@ function cardText(s, now) {
   lines.push(row(labels.keepwarm, keepwarmRow$1(s, now)));
   const pings = breakEvenPings(s);
   if (pings != null) {
-    lines.push(row(labels.even, say().even(pings, { every: fmtDuration(s.every), span: fmtDuration(pings * s.every) })));
+    const cap = pings > MAX_PINGS ? say().evenCap(MAX_PINGS) : "";
+    lines.push(row(labels.even, say().even(pings, { every: fmtDuration(s.every), span: fmtDuration(pings * s.every) }) + cap));
   }
   lines.push(row(labels.guard, guardRow(s)));
   const paid = s.misses.reduce((a, m) => a + (m.usd ?? 0), 0);
@@ -992,11 +975,11 @@ function lidOf(state, isLight) {
 function rowDesktop(ui, o) {
   const { Box, Svg, Text } = ui;
   const p = palette(o.isLight);
-  const color = o.noColor || o.row.state === "unknown" || o.row.state === "stopped" ? undefined : lidOf(o.row.state, o.isLight);
+  const color = terminalColor(o.row.state, o.noColor);
   const icon = o.noColor ? Text({ bold: true, children: ["[>]"] }) : Svg({ source: doc({ width: CUBE_PX, height: CUBE_PX }, cube({ x: 0, y: 0, size: CUBE_PX }, { lid: lidOf(o.row.state, o.isLight), outline: p.hi })), alt: "Cache Tax", width: CUBE_PX, height: CUBE_PX });
   return Box({ key: "cache-tax:row", flexDirection: "row", alignItems: "center", gap: 1, children: [
     Box({ flexShrink: 0, children: [icon] }),
-    Text({ color: o.noColor ? undefined : p.mid, wrap: "truncate-end", children: [
+    Text({ wrap: "truncate-end", children: [
       bandWords().cache,
       Text({ color, bold: true, children: [bandWords().states[o.row.state]] }),
       `${SEP}${fitDetail(o.row, o.columns)}`
@@ -1211,6 +1194,7 @@ function wireBand(on, c) {
     const theirs = await next(e);
     if (!s.hasBand || e.props.hasSurvey)
       return theirs;
+    await $.state.get({ plugin: "cache-tax", key: "drawn" });
     const band = { s, prefs: c.prefs, actions: actions($, s), columns: e.props.bodyColumns, now: await $.clock.now() };
     if (e.surface === "desktop")
       return pinned(e, composeBand({ surface: "desktop", ui: $.ui.resolve(e) }, theirs, band));
@@ -1486,7 +1470,7 @@ function tick($, c, now) {
   if (key === c.drawn)
     return;
   c.drawn = key;
-  $.ui.invalidate("ui.render");
+  $.state.set({ plugin: "cache-tax", key: "drawn" }, key).catch(() => $.ui.log("cache-tax: the band could not be redrawn"));
 }
 async function readPrefs($, prefs) {
   const theme = (await $.config.list()).find((row) => row.key === "theme")?.value;

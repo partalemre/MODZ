@@ -2,6 +2,7 @@ import { expect } from 'claude-code/testing'
 import { test } from './fixtures'
 
 import { setLang } from '../hooks/i18n'
+import { blankFlow } from '../hooks/flow'
 import { deriveJob, joinJob, percentText, sealJob } from '../hooks/job'
 import type { AgentRun, Flow } from '../types'
 
@@ -18,7 +19,7 @@ const view = (agents: AgentRun[], over: Record<string, unknown> = {}) =>
 
 test('three running agents with no report read 0/3 and "—", never 0%', () => {
   const v = view([run('a'), run('b'), run('c')])
-  expect(v?.label).toBe('Ajanlar 0/3')
+  expect(v?.label).toBe('Bu istekte: 3 yardımcı ajanın hepsi çalışıyor')
   expect(v?.ratio).toBeNull()
   expect(percentText(v!)).toBe('—')
   expect(v?.launched).toBe(1)
@@ -27,7 +28,7 @@ test('three running agents with no report read 0/3 and "—", never 0%', () => {
 
 test('finished agents count exactly', () => {
   const v = view([run('a', { status: 'done' }), run('b'), run('c')])
-  expect(v?.label).toBe('Ajanlar 1/3')
+  expect(v?.label).toBe("Bu istekte: 3 yardımcı ajandan 2'si çalışıyor, 1'i bitti")
   expect(percentText(v!)).toBe('%33')
 })
 
@@ -45,7 +46,7 @@ test('an agent own task list is a basis for credit too', () => {
 test('all ended: Bitti %100, failures named', () => {
   expect(view([run('a', { status: 'done' })])?.label).toBe('Bitti')
   const v = view([run('a', { status: 'done' }), run('b', { status: 'failed' })])
-  expect(v?.label).toBe('Bitti · 1 hata')
+  expect(v?.label).toBe('Bitti · 1 başarısız')
   expect(percentText(v!)).toBe('%100')
   expect(v?.failed).toBe(1)
 })
@@ -84,4 +85,20 @@ test('a sealed job starts over; a busy one keeps going', () => {
   expect(joinJob(job(['a']), 'b', 5).agentIds).toEqual(['a', 'b'])
   expect(sealJob(job(['a']), [run('a')])?.isSealed).toBe(false)
   expect(sealJob(job(['a']), [run('a', { status: 'done' })])).toEqual({ ...job(['a']), isSealed: true })
+})
+
+test('a job is named after the request it serves; without one, after its first helper', () => {
+  const two = [run('a', { description: 'Read the tests' }), run('b', { description: 'Read the hooks' })]
+  const asked = { agentIds: ['a', 'b'], startedAt: 0, isSealed: false, isHidden: false, asked: 'Compare the two mods' }
+  expect(deriveJob({ flow: null, agents: two, job: asked, tasks: [] })?.title).toBe('Compare the two mods')
+  expect(deriveJob({ flow: null, agents: two, job: { ...asked, asked: undefined }, tasks: [] })?.title).toBe('Read the tests ve 1 iş daha')
+  expect(joinJob(null, 'a', 1, 'Compare the two mods').asked).toBe('Compare the two mods')
+})
+
+test("a report's crew is this job's helpers, never the main loop or earlier jobs; an untitled one is named by them", () => {
+  const flow = { ...blankFlow(), total: 2, done: 0 }
+  const agents = [run('main', { isMain: true }), run('old', { status: 'done' }), run('a'), run('b')]
+  const v = deriveJob({ flow, agents, job: job(['main', 'a', 'b']), tasks: [] })
+  expect(v?.crew).toBe(2)
+  expect(v?.title).not.toBe('savvy-flow')
 })

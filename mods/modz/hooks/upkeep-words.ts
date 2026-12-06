@@ -52,10 +52,10 @@ const WEIGHT = {
     how: 'Copy a line and paste it into the message box to switch that plugin off. Your own skills are folders under ~/.claude/skills.',
     copy: 'Copy',
     more: (n: number) => `+${n} more`,
-    none: 'No dead weight: everything installed gets used.',
+    none: 'No unused add-ons: everything installed gets used.',
     noneShort: 'everything gets used',
     unread: 'Not measured yet.',
-    count: (n: number, tokens: number) => `${n} unused · ~${short(tokens, '.', 'k')} tokens`,
+    count: (n: number, tokens: number) => `${n} ${n === 1 ? 'plugin or skill' : 'plugins and skills'} unused · ~${short(tokens, '.', 'k')} tokens in every chat`,
   },
   tr: {
     lead: (days: number) => `${days} gündür kullanmadığın eklentiler ve beceriler. Claude her sohbette hepsinin tanıtımını okur.`,
@@ -68,10 +68,10 @@ const WEIGHT = {
     how: 'Bir satırı kopyalayıp mesaj kutusuna yapıştır; o eklenti kapanır. Kendi becerilerin ~/.claude/skills altındaki klasörlerdir.',
     copy: 'Kopyala',
     more: (n: number) => `+${n} tane daha`,
-    none: 'Ölü ağırlık yok: kurulu her şey kullanılıyor.',
+    none: 'Kullanılmayan eklenti yok: kurulu her şey kullanılıyor.',
     noneShort: 'her şey kullanılıyor',
     unread: 'Henüz ölçülmedi.',
-    count: (n: number, tokens: number) => `${n} kullanılmıyor · ~${short(tokens, ',', ' bin')} token`,
+    count: (n: number, tokens: number) => `${n} eklenti ve beceri kullanılmıyor · her sohbette ~${short(tokens, ',', ' bin')} token`,
   },
 }
 
@@ -93,6 +93,7 @@ const UPDATES = {
     failed: 'Could not change the setting.',
     cardNew: 'new version out',
     cardAuto: 'automatic · up to date',
+    cardAutoNew: 'new version · comes in at the next start',
     cardCurrent: 'up to date',
   },
   tr: {
@@ -110,6 +111,7 @@ const UPDATES = {
     failed: 'Ayar değiştirilemedi.',
     cardNew: 'yeni sürüm var',
     cardAuto: 'otomatik · güncel',
+    cardAutoNew: 'yeni sürüm · bir sonraki açılışta gelir',
     cardCurrent: 'güncel',
   },
 }

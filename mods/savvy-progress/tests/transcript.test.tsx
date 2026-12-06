@@ -2,7 +2,8 @@ import { expect } from 'claude-code/testing'
 
 import { test, OTHERS, SURFACES, setup } from './fixtures'
 import { isNewestWords, planStepOf, textKey } from '../hooks/agents'
-import { benchCard, rowCrab } from '../hooks/row-crab'
+import { agentCard, crabPic, firstSentences } from '../hooks/row-crab'
+import { setLang } from '../hooks/i18n'
 import { workKindOf } from '../hooks/work-kind'
 import { crewAt } from '../hooks/transcript'
 
@@ -101,61 +102,90 @@ const called = (plain: string, over = {}) => ({ tool: 'Bash', target: '', plain,
 
 test('every kind of work has a picture and a motion of its own, and word sent to another session is one of them', async () => {
   const kinds = ['read', 'search', 'edit', 'run', 'test', 'save', 'web', 'message', 'agent', 'wait', 'other']
-  const pictures = new Set(kinds.map(lastKind => rowCrab(helper({ lastKind })).source))
+  const pictures = new Set(kinds.map(lastKind => crabPic(helper({ lastKind })).source))
 
   expect(pictures.size).toBe(kinds.length)
   expect(workKindOf('SendMessage', {})).toBe('message')
   expect(workKindOf('mcp__transceiver__send', {})).toBe('message')
   expect(workKindOf('Grep', { pattern: 'x' })).toBe('search')
   expect(workKindOf('Read', { file_path: '/w/a.ts' })).toBe('read')
-  expect(rowCrab(helper()).source).not.toContain('<script')
+  expect(crabPic(helper()).source).not.toContain('<script')
 })
 
-test('the agent is born on its row, then walks down to each new piece of work', async () => {
-  const born = rowCrab(helper({ history: [called('ilk iş')] }))
+test('the crab is drawn from the state alone: it moves when the work changes, never on new words', async () => {
+  const born = crabPic(helper({ history: [called('ilk iş')] }))
   expect(born.source).toContain('class="born"')
-  expect(born.source).not.toContain('class="down"')
 
-  const second = rowCrab(helper({ history: [called('ilk iş'), called('ikinci iş')] }))
-  expect(second.source).toContain('class="down"')
-  expect(second.source).toContain('ilk iş')
-  expect(second.source).toContain('ikinci iş')
-  expect(second.height).toBeGreaterThan(born.height)
+  const second = crabPic(helper({ history: [called('ilk iş'), called('ikinci iş')] }))
+  expect(second.source).toContain('class="hop"')
+  // More calls of the same kind keep the very same drawing, so its frame is not redrawn and the crab stays still.
+  expect(crabPic(helper({ history: [called('ilk iş'), called('ikinci iş'), called('üçüncü iş')] })).source).toBe(second.source)
+  expect(crabPic(helper({ history: [called('ilk iş'), called('ikinci iş')], lastKind: 'read' })).source).not.toBe(second.source)
+  // Its loops stop after two turns, and an agent that ended rests with no bubble.
+  expect(second.source).toContain('.once,.once *{animation-iteration-count:2!important}')
+  expect(crabPic(helper({ status: 'done', history: [called('iş')] })).source).not.toContain('class="once mv-')
 })
 
-test('the card keeps to what the agent does and why: the work now, the one before it, and its reason', async () => {
-  const history = ['bir', 'iki', 'üç'].map(word => called(`${word}inci iş`))
-  const card = rowCrab(helper({ history: [...history, called('şimdiki iş', { because: 'kurulum bitmeden test koşulamaz' })], steps: 41 }))
+test('the card says what the agent does: the same call twice is one line with ×2, the work before it in the past', async () => {
+  setLang('tr')
+  const browse = (over = {}) => called('Tarayıcıda linkedin.com sayfasını açıyor', over)
+  const card = agentCard(helper({ history: [called('client.ts dosyasını okuyor'), browse(), browse({ because: 'kurulum bitmeden test koşulamaz' })], steps: 41 }))
 
-  expect(card.source).toContain('şimdiki iş')
-  expect(card.source).toContain('üçinci iş')
-  expect(card.source).not.toContain('ikiinci iş')
-  expect(card.source).toContain('kurulum bitmeden test koşulamaz')
+  expect(card.lines).toEqual([
+    { text: 'client.ts dosyasını okudu', count: 1, state: 'done' },
+    { text: 'Tarayıcıda linkedin.com sayfasını açıyor', count: 2, state: 'live' },
+  ])
+  expect(card.why).toBe('kurulum bitmeden test koşulamaz')
+  expect(card.task).toBe('look around')
   // No tally of steps: it says nothing about what or why.
-  expect(card.source).not.toContain('41')
+  expect(JSON.stringify({ ...card, crab: undefined })).not.toContain('41')
+  // Under the call that started it, the row above already says its task.
+  expect(agentCard(helper(), { isTaskSaid: true }).task).toBe('')
+  // Its model and thinking level stand beside its name; a courier's own model is not its outside worker's.
+  expect(agentCard(helper({ model: 'claude-opus-5-5', effort: 'medium' })).spec).toBe('Opus 5.5 · orta düşünme')
+  expect(agentCard(helper({ model: 'inherit' })).spec).toBe('')
+  expect(agentCard(helper({ model: 'claude-opus-5-5', outside: { app: 'codex' } })).spec).toBe('')
 
-  const planned = rowCrab(helper({ history, planStep: { subject: 'Fix the tests', at: 3, of: 6 } }))
-  expect(planned.source).toContain('Fix the tests')
-  const noted = rowCrab(helper({ history, stepDone: 2, stepTotal: 5, stepNote: 'writing the tests', planStep: { subject: 'Fix the tests', at: 3, of: 6 } }))
-  expect(noted.source).toContain('writing the tests')
-  expect(noted.source).not.toContain('Fix the tests')
+  const history = [called('bir iş')]
+  expect(agentCard(helper({ history, planStep: { subject: 'Fix the tests', at: 3, of: 6 } })).why).toContain('Fix the tests')
+  const noted = agentCard(helper({ history, stepDone: 2, stepTotal: 5, stepNote: 'writing the tests', planStep: { subject: 'Fix the tests', at: 3, of: 6 } }))
+  expect(noted.why).toContain('writing the tests')
+  expect(noted.why).not.toContain('Fix the tests')
   expect(planStepOf([{ subject: 'One', status: 'completed' }, { subject: 'Two', status: 'in_progress' }])).toEqual({ subject: 'Two', at: 2, of: 2 })
   expect(planStepOf(undefined)).toBe(undefined)
+  setLang('en')
 })
 
-test('agents that ended stand together in one short row, each with its name', async () => {
-  const ended = [helper({ id: 'a1', look: 1, status: 'done' }), helper({ id: 'a2', look: 2, status: 'failed' }), helper({ id: 'a3', look: 3, status: 'done' })]
-  const bench = benchCard(ended)
+test('an agent that ended says what it found: the first sentences of its report; one that failed says why', async () => {
+  setLang('tr')
+  const report = '## Sonuç\nKart artık **gerçek yazı** ile çiziliyor ve row-crab.ts 2.1.335 sürümünde denendi. Üç test eklendi. Önizlemeler kanit klasöründe.'
+  const done = agentCard(helper({ status: 'done', answer: report, history: [called('testleri çalıştırıyor')] }))
 
-  expect(bench.height).toBeLessThan(rowCrab(helper({ history: [called('bir iş')] })).height)
-  expect(bench.alt.split(', ').length).toBe(3)
-  expect(benchCard([...ended, ...ended]).height).toBeGreaterThan(bench.height)
+  expect(done.result).toBe('Sonuç Kart artık gerçek yazı ile çiziliyor ve row-crab.ts 2.1.335 sürümünde denendi. Üç test eklendi.')
+  expect(done.lines).toEqual([])
+  expect(done.why).toBe('')
+  expect(firstSentences('x'.repeat(130) + '. İkinci cümle.')).toBe('x'.repeat(130) + '.')
+  // Names keep their own marks; only paired emphasis, table rules and bars go; a list item ends a sentence.
+  expect(firstSentences('Fixed MAX_RUNS and __init__.py, 3 * 4 is **twelve**.')).toBe('Fixed MAX_RUNS and __init__.py, 3 * 4 is twelve.')
+  expect(firstSentences('|a|b|\n|---|---|\n|1|2|')).toBe('a b 1 2')
+  expect(firstSentences(`- ${'a'.repeat(300)}\n- ${'b'.repeat(300)}`)).toBe('a'.repeat(300))
+
+  const failed = agentCard(helper({ status: 'failed', endReason: 'aborted', history: [called('testleri çalıştırıyor', { isError: true })] }))
+  expect(failed.isFailed).toBe(true)
+  expect(failed.result).toContain('durduruldu')
+  expect(failed.lines).toEqual([{ text: 'testleri çalıştırdı', count: 1, state: 'failed' }])
+  // The engine's code word is not said; an error's own sentence is.
+  expect(agentCard(helper({ status: 'failed', endReason: 'error' })).result).toBe('başarısız')
+  expect(agentCard(helper({ status: 'failed', endReason: 'API isteği zaman aşımına uğradı' })).result).toBe('başarısız: API isteği zaman aşımına uğradı')
+  setLang('en')
 })
 
-test('long words are cut to the card, never drawn past it', async () => {
-  const long = rowCrab(helper({ description: 'x'.repeat(400), history: [called('y'.repeat(400), { because: 'z'.repeat(400) })] }))
-  for (const letter of ['x', 'y', 'z']) expect(long.source).not.toContain(letter.repeat(120))
-  expect(long.source).toContain('…')
+test('long words are said whole, for the column to wrap: never cut', async () => {
+  const card = agentCard(helper({ description: 'x'.repeat(400), history: [called('y'.repeat(400), { because: 'z'.repeat(400) })] }))
+  const said = JSON.stringify(card)
+
+  for (const letter of ['x', 'y', 'z']) expect(said).toContain(letter.repeat(400))
+  expect(said).not.toContain('…')
 })
 
 test('an Agent row keeps the engine row and adds the crab with its words beneath, on the desktop alone', async ($, on) => {
@@ -167,7 +197,11 @@ test('an Agent row keeps the engine row and adds the crab with its words beneath
 
   expect(drawn).toContain('"type":"Svg"')
   expect(drawn).toContain('"isInteractive":true')
-  expect(drawn).toContain('Look around')
+  // Its words are text, not a picture; its task is the row above's, so the card does not say it again.
+  expect(drawn).toContain('"type":"Text"')
+  expect(drawn).not.toContain('Look around')
+  // The words are in the text's own ink: only the model beside the name and the tick of finished work are quiet.
+  expect(drawn).not.toContain('"size":"footnote"')
   expect(await (await $.ui.mount(agentRow('terminal'))).drawn()).toEqual(OTHERS)
 
   // Folded into a run of calls its row is not drawn, so the card stands under the run's fold line.

@@ -22,7 +22,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(buttonsOf(await pane.drawn())).toEqual(['handoff-write-now'])
     await pane.press({ key: 'handoff-write-now' })
     expect(Object.keys(world.files)).toHaveLength(1)
-    expect(buttonsOf(await pane.drawn())).toEqual(['handoff-toggle', 'handoff-write-now', 'handoff-delete'])
+    expect(buttonsOf(await pane.drawn())).toEqual(['handoff-turn-off', 'handoff-write-now', 'handoff-delete'])
   })
 
   test(`${surface}: a note shows its preview and its state; the toggle and delete work`, async ($: any, on: any) => {
@@ -35,8 +35,9 @@ for (const surface of ['terminal', 'desktop'] as const) {
 
     expect((await pane.find({ type: 'Markdown' }))).toBeDefined()
     expect(await pane.find({ type: 'Button', text: "Don't hand it on" })).toBeDefined()
-    await pane.press({ key: 'handoff-toggle' })
-    expect(await pane.find({ type: 'Button', text: 'Hand it to the next chat' })).toBeDefined()
+    await pane.press({ key: 'handoff-turn-off' })
+    expect(((await pane.find({ key: 'handoff-turn-on' })) as any)?.props.label).toBe('Hand it to the next chat')
+    expect(await pane.find({ key: 'handoff-turn-off' })).toBeUndefined()
 
     const [path] = Object.keys(world.files)
     await pane.press({ key: 'handoff-delete' })
@@ -46,7 +47,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(buttonsOf(await pane.drawn())).toEqual(['handoff-write-now'])
   })
 
-  test(`${surface}: with the hub on "← modz" comes first and writes home; a hub press opens the pane`, { plugins: [modz] }, async ($: any, on: any) => {
+  test(`${surface}: with the hub on "‹ modz" comes first and writes home; a hub press opens the pane`, { plugins: [modz] }, async ($: any, on: any) => {
     const world = newWorld()
     stub(on, world)
     await start($, surface)

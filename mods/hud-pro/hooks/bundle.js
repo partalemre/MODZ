@@ -21,19 +21,15 @@ const pick = (table) => table[current];
 
 const SHORT = {
   en: { five_hour: "5h", seven_day: "week", spend_limit: "spend", context: "memory" },
-  tr: { five_hour: "5s", seven_day: "hafta", spend_limit: "harcama", context: "hafıza" }
+  tr: { five_hour: "5sa", seven_day: "hafta", spend_limit: "harcama", context: "hafıza" }
 };
 const LONG = {
   en: { five_hour: "5-hour allowance", seven_day: "weekly allowance", spend_limit: "spend limit", context: "chat memory" },
   tr: { five_hour: "5 saatlik hak", seven_day: "haftalık hak", spend_limit: "harcama sınırı", context: "sohbet hafızası" }
 };
-const CARD = {
-  en: { five_hour: "5-hour", seven_day: "weekly", spend_limit: "spend", context: "memory" },
-  tr: { five_hour: "5 saatlik", seven_day: "haftalık", spend_limit: "harcama", context: "hafıza" }
-};
 const shortLabels = () => pick(SHORT);
-const cardLabels = () => pick(CARD);
 const longLabels = () => pick(LONG);
+const usedWord = () => pick({ en: "used", tr: "kullanıldı" });
 const UNITS = {
   en: { decimalMark: ".", percent: (rounded) => `${rounded}%`, full: "full", day: "d", hour: "h", minute: "m", billion: "B" },
   tr: { decimalMark: ",", percent: (rounded) => `%${rounded}`, full: "dolu", day: "g", hour: "sa", minute: "dk", billion: "Mr" }
@@ -66,7 +62,8 @@ const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const nouns = (count, one) => count === 1 ? one : `${one}s`;
 const EN$1 = {
   paneTitle: "Usage",
-  limits: "Limits",
+  limits: "Current usage",
+  refilled: "refilled",
   compact: "Summarize",
   session: "session",
   sessionCost: "session cost",
@@ -78,13 +75,13 @@ const EN$1 = {
   commandDescription: 'Show or hide the usage line above your message box; "/hud full" opens the details; "/hud band auto|always|alerts" picks when it shows',
   bandSet: (mode) => `Usage line: ${mode}${mode === "auto" ? " (only warnings in the desktop app, which shows your allowances itself; the full line in the terminal)" : ""}.`,
   bandUsage: "Write one of: /hud band auto | always | alerts",
+  hudUsage: "Write one of: /hud (show or hide the line) | /hud full | /hud band auto | always | alerts",
   timeToCompact: "worth summarizing now",
   readings: (count) => plural(count, "reading", "readings"),
   sessionAt: (cost) => `session ${cost}`,
   range: (low, high) => `range ${low}–${high}`,
   ahead: (points) => `${plural(points, "point", "points")} ahead of an even pace`,
   pace: (percent) => `even pace ${percent}`,
-  free: (spec) => `room for ${spec.tokens} more ${nouns(spec.count, "token")}`,
   lastTurnTokens: (spec) => `last turn ${spec.tokens} ${nouns(spec.count, "token")}`,
   turn: (spec) => `last turn: read ${spec.input} · wrote ${spec.output} · ${spec.cache} reused · ${plural(spec.requests, "model call", "model calls")}`,
   resetsIn: (reset) => `refills in ${reset}`,
@@ -120,7 +117,8 @@ const EN$1 = {
 };
 const TR$1 = {
   paneTitle: "Kullanım",
-  limits: "Limitler",
+  limits: "Şu anki kullanım",
+  refilled: "sıfırlandı",
   compact: "Özetle",
   session: "oturum",
   sessionCost: "oturum maliyeti",
@@ -132,13 +130,13 @@ const TR$1 = {
   commandDescription: 'Mesaj kutusunun üstündeki kullanım satırını aç/kapat; "/hud full" ayrıntıları açar; "/hud band auto|always|alerts" ne zaman görüneceğini seçer',
   bandSet: (mode) => `Kullanım satırı: ${mode}${mode === "auto" ? " (masaüstü uygulamasında yalnızca uyarılar, kullanım haklarını uygulama zaten gösteriyor; terminalde tam satır)" : ""}.`,
   bandUsage: "Şunlardan biri: /hud band auto | always | alerts",
+  hudUsage: "Şunlardan biri: /hud (satırı göster ya da gizle) | /hud full | /hud band auto | always | alerts",
   timeToCompact: "özetlemek iyi olur",
   readings: (count) => `${count} ölçüm`,
   sessionAt: (cost) => `oturum ${cost}`,
   range: (low, high) => `aralık ${low}–${high}`,
   ahead: (points) => `eşit hızdan ${points} puan önde`,
   pace: (percent) => `eşit hızda ${percent}`,
-  free: (spec) => `${spec.tokens} token daha sığar`,
   lastTurnTokens: (spec) => `son tur ${spec.tokens} token`,
   turn: (spec) => `son tur: okunan ${spec.input} · yazılan ${spec.output} · ${spec.cache} hazır sohbetten · ${spec.requests} model çağrısı`,
   resetsIn: (reset) => `yenilenme ${reset}`,
@@ -156,8 +154,8 @@ const TR$1 = {
   compacted: "Özetlendi",
   compactedFrom: (spec) => `Özetlendi: ${spec.before} → ${spec.after}`,
   estimate: (used, total) => `~${used} / ${total}`,
-  fullAt: (time) => `~${time} civarında dolar`,
-  fullAtShort: (time) => `~dolar ${time}`,
+  fullAt: (time) => `~${time} civarında tükenir`,
+  fullAtShort: (time) => `~${time} biter`,
   turnsLeft: (count) => `~${count} tur kaldı`,
   turnsShort: (count) => `~${count} tur`,
   lastTurns: (count) => `son ${count} tur`,
@@ -222,11 +220,12 @@ const RESET_MARK = "↻";
 const resetText = (reset) => `${RESET_MARK} ${reset}`;
 const costText = (usd) => `≈$${decimal(usd, 2)}`;
 function compact(count) {
-  if (count >= BILLION)
+  const tenths = (unit) => Math.round(count / unit * 10) / 10;
+  if (tenths(MILLION) >= THOUSAND)
     return `${short(count / BILLION)}${units().billion}`;
-  if (count >= MILLION)
+  if (tenths(THOUSAND) >= THOUSAND)
     return `${short(count / MILLION)}M`;
-  if (count >= THOUSAND)
+  if (Math.round(count) >= THOUSAND)
     return `${short(count / THOUSAND)}k`;
   return String(Math.round(count));
 }
@@ -278,7 +277,10 @@ function hubTone(fivePercent) {
 }
 function hubOf(usage) {
   const gauges = HUB_GAUGES.flatMap((id) => usage?.gauges.filter((gauge) => gauge.id === id) ?? []);
-  const detail = gauges.map((gauge) => `${cardLabels()[gauge.id] ?? gauge.id.replace(/_/g, " ")} ${valueText(gauge.percent)}`).join(" · ");
+  const detail = gauges.map((gauge) => {
+    const label = longLabels()[gauge.id] ?? gauge.id.replace(/_/g, " ");
+    return isFull(gauge.percent) ? words().limitFull(label) : `${label} ${percentText(gauge.percent)} ${usedWord()}`;
+  }).join(" · ");
   const five = gauges.find((gauge) => gauge.id === FIVE_HOUR)?.percent ?? 0;
   return { detail, tone: hubTone(five) };
 }
@@ -286,7 +288,6 @@ const isOwnOpen = (value) => typeof value === "object" && value !== null && valu
 
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
 const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
-const HAS_DONE = /\bdata-m-done\b/;
 const WIDTH = /\swidth="([\d.]+)"/;
 const CLASS = /\sclass="([^"]*)"/;
 const STYLE = /\sstyle="([^"]*)"/;
@@ -314,9 +315,9 @@ function slideFills(before, now) {
   });
 }
 function drawDone(before, now) {
-  if (HAS_DONE.test(before))
-    return now;
-  return now.replace(DONE, (tag) => withClass(tag, "m-draw", ' pathLength="1"'));
+  const had = (before.match(DONE) ?? []).length;
+  let index = 0;
+  return now.replace(DONE, (tag) => index++ < had ? tag : withClass(tag, "m-draw", ' pathLength="1"'));
 }
 function markChanges(before, now) {
   return drawDone(before, slideFills(before, now));
@@ -324,24 +325,34 @@ function markChanges(before, now) {
 
 const STAGGER_MS = 45;
 const EASE = "cubic-bezier(.2,.8,.2,1)";
-const SHEEN = "#A39E93";
+const INK = (cls) => `.${cls}{fill:#fff}@media (prefers-color-scheme: light){.${cls}{fill:#000}}`;
 const RULES = {
-  "m-in": `.m-in{animation:m-in .42s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(8px)}}`,
+  "m-in": `.m-in{animation:m-in .2s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(4px)}}`,
   "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
   "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
   "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
-  "m-flash": ".m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.9}to{opacity:0}}",
+  "m-pop": `.m-pop{transform-box:fill-box;transform-origin:center;animation:m-pop .32s ${EASE}}@keyframes m-pop{40%{transform:scale(1.14)}}`,
+  "m-flash": `${INK("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
   "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
   "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
   "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
   "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s ease-out infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
-  "m-wash": `.m-wash{fill:#8E8A80;opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.12}`,
-  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .2s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
+  "m-scan": `.m-scan{animation:m-scan 1.6s ${EASE} infinite}@keyframes m-scan{0%{opacity:0}20%,70%{opacity:1}to{opacity:0;transform:translateY(var(--m-scan,8px))}}`,
+  "m-write": `.m-write{stroke-dasharray:1;animation:m-write 1.4s ${EASE} infinite}@keyframes m-write{from{stroke-dashoffset:1}60%,to{stroke-dashoffset:0}}`,
+  "m-caret": ".m-caret{animation:m-caret 1s steps(1) infinite}@keyframes m-caret{50%{opacity:0}}",
+  "m-sweep": ".m-sweep{transform-box:fill-box;transform-origin:center;animation:m-sweep 1.6s ease-in-out infinite}@keyframes m-sweep{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}",
+  "m-ticks": `.m-ticks>*{animation:m-ticks 1.8s ${EASE} infinite}.m-ticks>:nth-child(2){animation-delay:.3s}.m-ticks>:nth-child(3){animation-delay:.6s}@keyframes m-ticks{0%,8%{opacity:0;transform:translateY(2px)}24%,84%{opacity:1;transform:none}to{opacity:0}}`,
+  "m-wash": `${INK("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
+  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .12s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
 };
 const REDUCED = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+function motionRules(body) {
+  const isNew = (name) => !body.includes(`@keyframes ${name}{`) && !body.includes(`.${name}{`);
+  return Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body) && isNew(name)).map((name) => RULES[name]).join("");
+}
 function motionCss(body) {
-  const used = Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body));
-  return used.length === 0 ? "" : `${used.map((name) => RULES[name]).join("")}${REDUCED}`;
+  const rules = motionRules(body);
+  return rules === "" ? "" : `${rules}${REDUCED}`;
 }
 Object.values(RULES).join("");
 const isEntering = (cue) => cue.phase === "enter";
@@ -350,7 +361,7 @@ function entering(body, cue, kind = "in") {
     return body;
   return `<g class="m-${kind}" style="animation-delay:${cue.order * STAGGER_MS}ms">${body}</g>`;
 }
-const FLASH = `<rect x="0" y="0" width="100%" height="100%" rx="10" fill="${SHEEN}" fill-opacity=".22" class="m-flash"/>`;
+const FLASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-flash"/>';
 const WASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-wash"/>';
 
 function stableDrawings() {
@@ -424,35 +435,6 @@ function paneMotion() {
 
 const motion = paneMotion();
 
-const NOTICE_MS = 30000;
-const LOUDER = ["reflect", "you-should-know", "cache-tax", "session-budget", "effort-router"];
-const shownAt = new Map;
-function isLive(notice, nowMs) {
-  if (notice === undefined || notice === null)
-    return false;
-  const expiresAt = notice.expiresAt;
-  return typeof expiresAt !== "number" || expiresAt <= 0 || expiresAt > nowMs;
-}
-function headToDraw(queue, nowMs) {
-  const head = queue[0];
-  if (head === undefined)
-    return null;
-  if (!shownAt.has(head.id))
-    shownAt.set(head.id, nowMs);
-  return head;
-}
-function expired(queue, nowMs) {
-  const head = queue[0];
-  const since = head === undefined ? undefined : shownAt.get(head.id);
-  if (head === undefined || since === undefined || nowMs - since < NOTICE_MS)
-    return queue;
-  shownAt.delete(head.id);
-  return queue.slice(1);
-}
-function resetSlot() {
-  shownAt.clear();
-}
-
 const paneOf = (value) => {
   if (typeof value !== "object" || value === null)
     return null;
@@ -468,6 +450,8 @@ const shownOf = (pane, at) => ({ pane, at });
 const PANE$1 = "hud-pro";
 const HIDDEN_KEY = "hud-pro.hidden";
 const hiddenAtom$2 = atom({ plugin: "hud-pro", key: "isHidden" }, false);
+const focusAtom$2 = atom({ plugin: "hud-pro", key: "focus" }, null);
+const homeRef = { plugin: "hud-pro", key: "home" };
 async function toggle($) {
   await update($, hiddenAtom$2, (isHidden) => !isHidden);
   const isHidden = await read($, hiddenAtom$2);
@@ -483,11 +467,16 @@ async function reportShown($) {
     $.ui.log("hud-pro: could not tell the hub the pane is shown", { to: "debug" });
   }
 }
-const focus = { section: null };
 const SECTION_OF = { "session-budget": "budget", "cache-tax": "cache", "effort-router": "effort" };
 const EFFORT_PANE = "effort";
 async function openPane($, section = null) {
-  focus.section = section;
+  await update($, focusAtom$2, () => section);
+  const drawn = (await $.state.get({ plugin: "modz", key: "drawn" })).value;
+  if (Array.isArray(drawn) && drawn.includes(HUB_PANE)) {
+    const at = await $.clock.now();
+    $.clock.after(0, () => void $.state.set(homeRef, { pane: HUB_PANE, at }).catch(() => $.ui.log("hud-pro: could not ask the hub for the Usage page", { to: "debug" })));
+    return;
+  }
   motion.reset();
   const opened = await $.ui.open({ id: PANE$1, title: words().paneTitle, focus: true, closeOnEscape: true });
   if (opened.isPlaced)
@@ -506,8 +495,10 @@ async function runCommand($, args) {
   const arg = args.trim().toLowerCase();
   if (arg.startsWith("band"))
     return setBand($, args);
-  if (arg !== "full")
+  if (arg === "")
     return toggle($);
+  if (arg !== "full")
+    return { text: words().hudUsage };
   await openPane($);
   return {};
 }
@@ -542,18 +533,6 @@ function onUsageAsks(on) {
     const section = SECTION_OF[e.plugin];
     if (section !== undefined)
       await openPane($, section);
-    return done;
-  }).catch(($, e, next) => next(e));
-  on("state.set", { key: "section" }, async ($, e, next) => {
-    const done = await next(e);
-    if (SECTION_OF[e.plugin] !== undefined)
-      $.ui.invalidate("ui.render");
-    return done;
-  }).catch(($, e, next) => next(e));
-  on("state.set", { key: "notice" }, async ($, e, next) => {
-    const done = await next(e);
-    if (LOUDER.includes(e.plugin))
-      $.ui.invalidate("ui.render");
     return done;
   }).catch(($, e, next) => next(e));
 }
@@ -671,8 +650,9 @@ function keepLast(nowMs) {
   cached = { at: nowMs, view: cached?.view ?? null };
   return cached.view;
 }
+const compactPoint = () => compactAt;
 function forecastsFrom(input) {
-  const limit = compactAt ?? input.usage?.context?.window ?? null;
+  const limit = (input.compactAt === undefined ? compactAt : input.compactAt) ?? input.usage?.context?.window ?? null;
   return { history: input.history, turnsLeft: limit === null ? null : turnsLeftOf(input.turns, limit) };
 }
 function compactedOf(result, at) {
@@ -698,18 +678,21 @@ function estimateOf(gauge, nowMs, forecasts) {
   const time = clockText(fullAt, nowMs);
   return { forecast: words().fullAt(time), alert: fullAt - nowMs <= FULL_WARN_MS ? words().fullAtShort(time) : "" };
 }
+const isPastReset = (gauge, nowMs) => gauge.resetsAt !== null && Date.parse(gauge.resetsAt) <= nowMs;
 function gaugeViews(usage, nowMs, forecasts) {
   return usage.gauges.map((gauge) => {
+    const head = { id: gauge.id, short: labelOf(gauge.id), long: longLabelOf(gauge.id) };
+    if (isPastReset(gauge, nowMs))
+      return { ...head, percent: 0, pace: null, tone: "neutral", reset: "", ...NO_ESTIMATE, isReset: true };
     const pace = paceOf$1(gauge, nowMs);
     return {
-      id: gauge.id,
-      short: labelOf(gauge.id),
-      long: longLabelOf(gauge.id),
+      ...head,
       percent: gauge.percent,
       pace,
       tone: toneOf({ id: gauge.id, percent: gauge.percent, pace }),
       reset: untilReset(gauge.resetsAt, nowMs),
-      ...forecasts === undefined ? NO_ESTIMATE : estimateOf(gauge, nowMs, forecasts)
+      ...forecasts === undefined ? NO_ESTIMATE : estimateOf(gauge, nowMs, forecasts),
+      isReset: false
     };
   });
 }
@@ -721,31 +704,37 @@ function hasReset(gauge, resets) {
     return true;
   return resets === "five" && gauge.id === FIVE_HOUR;
 }
+const gaugeValue = (gauge) => gauge.isReset ? words().refilled : valueText(gauge.percent);
 
+const ink = (dark, light) => ({ dark: `rgba(255,255,255,${dark})`, light: `rgba(0,0,0,${light})` });
 const NEUTRALS = {
-  sheet: { dark: "#191917", light: "#F4F2EC" },
-  card: { dark: "#1F1F1C", light: "#FFFFFF" },
-  inset: { dark: "#171715", light: "#F6F4EF" },
-  line: { dark: "#2E2E2A", light: "#E4E0D6" },
-  strong: { dark: "#45443F", light: "#CFC9BC" },
-  track: { dark: "#34332F", light: "#ECE8DF" },
-  hi: { dark: "#F0EEE8", light: "#1C1B19" },
-  mid: { dark: "#C2BEB4", light: "#4F4B44" },
-  lo: { dark: "#8E8A80", light: "#77726A" }
+  sheet: ink(0, 0),
+  card: ink(0.05, 0.04),
+  inset: ink(0.05, 0.04),
+  line: ink(0.14, 0.14),
+  strong: ink(0.24, 0.22),
+  track: ink(0.1, 0.08),
+  hi: ink(0.92, 0.9),
+  mid: ink(0.72, 0.68),
+  lo: ink(0.52, 0.52)
 };
-const role = (fg, tint, line) => ({
-  fg: { dark: fg[0], light: fg[1] },
-  tint: { dark: tint[0], light: tint[1] },
-  line: { dark: line[0], light: line[1] }
+const HEX_RADIX = 16;
+const alphaOf = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX)).join(",")},${alpha})`;
+const TINT = { dark: 0.16, light: 0.1 };
+const ROLE_LINE = { dark: 0.36, light: 0.32 };
+const role = ([dark, light]) => ({
+  fg: { dark, light },
+  tint: { dark: alphaOf(dark, TINT.dark), light: alphaOf(light, TINT.light) },
+  line: { dark: alphaOf(dark, ROLE_LINE.dark), light: alphaOf(light, ROLE_LINE.light) }
 });
 const ROLES = {
-  read: role(["#7FB6E8", "#2464A0"], ["#1E2B37", "#E7F0F9"], ["#2F4A63", "#B9D3EC"]),
-  edit: role(["#E58A5F", "#A94A26"], ["#38251D", "#FBEDE6"], ["#6A3E2D", "#EFC6B4"]),
-  run: role(["#B19CF3", "#6243C4"], ["#29243D", "#F0ECFC"], ["#4A3F75", "#CFC3F3"]),
-  ok: role(["#6FC593", "#1F6E43"], ["#1B2F25", "#E4F4EA"], ["#2F5A42", "#B5DEC4"]),
-  warn: role(["#E9B949", "#8A6000"], ["#332D19", "#FBF2D9"], ["#66552A", "#EBD48F"]),
-  danger: role(["#F2727F", "#C0263A"], ["#3B2023", "#FCE8EA"], ["#74343C", "#F1B9C0"]),
-  plan: role(["#E07BC0", "#A8337F"], ["#351F2E", "#FBE9F4"], ["#6B3A5C", "#EDBFDC"])
+  read: role(["#7FB6E8", "#2464A0"]),
+  edit: role(["#E58A5F", "#A94A26"]),
+  run: role(["#B19CF3", "#6243C4"]),
+  ok: role(["#6FC593", "#1F6E43"]),
+  warn: role(["#E9B949", "#8A6000"]),
+  danger: role(["#F2727F", "#C0263A"]),
+  plan: role(["#E07BC0", "#A8337F"])
 };
 const TERMINAL_KEY = {
   read: "suggestion",
@@ -827,7 +816,7 @@ function gaugeTree(ui, gauge, layout) {
     columnGap: 1
   }, h(Text, {
     dimColor: true
-  }, gauge.short), layout.barWidth > 0 && barTree(ui, { gauge, width: layout.barWidth }), toneText(ui, { text: valueText(gauge.percent), tone: gauge.tone }), layout.hasAlert && gauge.alert !== "" && h(Text, null, gauge.alert), showsReset && toneText(ui, { text: resetText(gauge.reset), tone: resetTone }));
+  }, gauge.short), layout.barWidth > 0 && barTree(ui, { gauge, width: layout.barWidth }), toneText(ui, { text: gaugeValue(gauge), tone: gauge.tone }), layout.hasAlert && gauge.alert !== "" && h(Text, null, gauge.alert), showsReset && toneText(ui, { text: resetText(gauge.reset), tone: resetTone }));
 }
 function lineTree(ui, input) {
   const { Box, Text } = ui;
@@ -875,6 +864,8 @@ function paceOf(spec) {
   const gauge = paceWindow(spec.usage);
   if (gauge === null)
     return null;
+  if (gauge.resetsAt !== null && Date.parse(gauge.resetsAt) <= spec.nowMs)
+    return { gauge, readings: 0, perHour: null, fullAt: null };
   const burn = { points: pointsOf(spec.history, gauge.id), nowMs: spec.nowMs, lookbackMs: LOOKBACK_MS[gauge.id] ?? HOUR_MS };
   const readings = recentOf(burn).length;
   if (gauge.id === SEVEN_DAY)
@@ -987,7 +978,7 @@ const meterPiece = (gauge, width) => ({
 function gaugePill(gauge, layout) {
   const isHot = isCritical(gauge);
   const label = text({ value: layout.isLong ? gauge.long : gauge.short, cls: isHot ? "f-hi" : "f-mid", size: LABEL_SIZE });
-  const value = text({ value: valueText(gauge.percent), cls: `${fillOf(gauge.tone)} tab`, size: VALUE_SIZE, weight: 650, slot: VALUE_SLOT });
+  const value = text({ value: gaugeValue(gauge), cls: `${fillOf(gauge.tone)} tab`, size: VALUE_SIZE, weight: 650, slot: VALUE_SLOT });
   const resetCls = isHot ? "f-danger tab" : "f-lo tab";
   const reset = hasReset(gauge, layout.resets) ? [text({ value: resetText(gauge.reset), cls: resetCls, size: LABEL_SIZE })] : [];
   const alert = layout.hasAlert && gauge.alert !== "" ? [text({ value: gauge.alert, cls: "f-mid tab", size: LABEL_SIZE })] : [];
@@ -1027,7 +1018,7 @@ function pillsFor(spec, layout) {
   return layout.hasCost && spec.costUsd !== null ? [...gauges, costPill(spec.costUsd)] : gauges;
 }
 function altOf(spec) {
-  const gauges = spec.gauges.map((gauge) => [`${gauge.long} ${valueText(gauge.percent)}`, ...gauge.alert === "" ? [] : [gauge.alert], ...gauge.reset === "" ? [] : [words().resetsAfter(gauge.reset)]].join(", "));
+  const gauges = spec.gauges.map((gauge) => [`${gauge.long} ${gaugeValue(gauge)}`, ...gauge.alert === "" ? [] : [gauge.alert], ...gauge.reset === "" ? [] : [words().resetsAfter(gauge.reset)]].join(", "));
   return [...gauges, ...spec.costUsd === null ? [] : [words().sessionAt(costText(spec.costUsd))]].join(" · ");
 }
 function lineSvg(spec) {
@@ -1092,11 +1083,13 @@ const EN = {
   fills: (time, reset) => `At this pace it runs out ${time}, before it refills at ${reset}`,
   lasts: (reset) => `At this pace it lasts until it refills at ${reset}`,
   tooFew: (count, needed, minutes) => `Not enough measurements to tell the pace yet: ${count} of ${needed}, over at least ${minutes} min. It shows after a few turns.`,
+  tooShort: (minutes) => `The measurements so far span less than ${minutes} min, too short to tell the pace. It shows once they span ${minutes} min.`,
+  weekNew: (percent) => `The week has only just begun; its pace shows once ${percent} of it has passed.`,
   lastTurn: (share, window) => `Last turn used ${share} of the ${window}`,
   before: (shares) => `Turns before, newest first: ${shares}`,
   sharesNote: "A share is how much of the allowance went while the turn ran; your other chats on the account count too.",
   noTurns: "How much each turn used shows here once a turn ends.",
-  noWindow: "This account has no 5-hour or weekly allowance, so there is no pace to show. Cost shows under Limits.",
+  noWindow: "This account has no 5-hour or weekly allowance, so there is no pace to show. Cost shows under Current usage.",
   listPrice: "estimate at list prices"
 };
 const TR = {
@@ -1105,11 +1098,13 @@ const TR = {
   fills: (time, reset) => `Bu hızla ${time} biter; yenilenme ${reset}`,
   lasts: (reset) => `Bu hızla yenilenmeye (${reset}) kadar yeter`,
   tooFew: (count, needed, minutes) => `Hızı söylemek için ölçüm az: ${needed} ölçümden ${count}, en az ${minutes} dk içinde. Birkaç turdan sonra görünür.`,
+  tooShort: (minutes) => `Ölçümler henüz ${minutes} dakikayı bulmadı; hız için kısa. Ölçümler ${minutes} dakikayı geçince görünür.`,
+  weekNew: (percent) => `Hafta yeni başladı; hızı, haftanın ${percent} kadarı geçince görünür.`,
   lastTurn: (share, window) => `Son tur ${window}tan ${share} kullandı`,
   before: (shares) => `Önceki turlar, yeniden eskiye: ${shares}`,
   sharesNote: "Pay, tur sürerken kullanım hakkından ne kadar gittiğidir; hesaptaki öbür sohbetlerin de sayılır.",
   noTurns: "Bir tur bitince her turun ne kadar kullandığı burada görünür.",
-  noWindow: "Bu hesapta 5 saatlik ya da haftalık kullanım hakkı yok; gösterilecek hız yok. Maliyet Limitler altında.",
+  noWindow: "Bu hesapta 5 saatlik ya da haftalık kullanım hakkı yok; gösterilecek hız yok. Maliyet Şu anki kullanım altında.",
   listPrice: "liste fiyatıyla tahmin"
 };
 const usageWords = () => pick({ en: EN, tr: TR });
@@ -1123,10 +1118,19 @@ function rateText(perHour) {
     return percentText(rate);
   return units().percent(Math.round(rate * TENTHS) / TENTHS).replace(".", units().decimalMark);
 }
+function whyNoPace(pace) {
+  const says = usageWords();
+  const minutes = PACE_MIN_SPAN_MS / MINUTE_MS$1;
+  if (pace.gauge.id !== FIVE_HOUR && pace.gauge.resetsAt !== null)
+    return says.weekNew(percentText(WEEK_MIN_EVEN_PERCENT));
+  if (pace.gauge.id !== FIVE_HOUR || pace.readings < PACE_MIN_SAMPLES)
+    return says.tooFew(pace.readings, PACE_MIN_SAMPLES, minutes);
+  return says.tooShort(minutes);
+}
 function rateLines(pace, nowMs) {
   const says = usageWords();
   if (pace.perHour === null)
-    return [says.tooFew(pace.readings, PACE_MIN_SAMPLES, PACE_MIN_SPAN_MS / MINUTE_MS$1)];
+    return [whyNoPace(pace)];
   const head = says.rate(longLabelOf(pace.gauge.id), percentText(pace.gauge.percent), rateText(pace.perHour));
   const resetMs = pace.gauge.resetsAt === null ? Number.NaN : Date.parse(pace.gauge.resetsAt);
   if (Number.isNaN(resetMs))
@@ -1399,19 +1403,22 @@ function contextCard(ui, card) {
   }, bodyOf(ui, card), actions(ui, card));
 }
 
-const HOME_LABEL = "← modz";
-function HomeButton(ui, onPress) {
-  const { Box, Button } = ui;
+const HOME_LABEL = "‹ modz";
+function HomeButton(ui, onPress, title) {
+  const { Box, Button, Text } = ui;
   return h(Box, {
     key: "modz-home-row",
-    flexDirection: "row"
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1
   }, h(Button, {
     key: "modz-home",
     label: HOME_LABEL,
     plain: true,
     dimColor: true,
     onPress
-  }));
+  }), null );
 }
 
 const DAYS_KEPT = 30;
@@ -1505,6 +1512,11 @@ function isLog(value) {
 }
 
 const RANGES = [7, 30];
+function pastViewOf(pasts, spec) {
+  if (pasts === null)
+    return null;
+  return { past: spec.range === 30 ? pasts.month : pasts.week, choose: spec.choose };
+}
 const LEVELS = 4;
 const MODEL = /^claude-([a-z]+)-(\d+(?:-\d{1,2})*)(?:-\d{8})?$/;
 function modelName(id) {
@@ -1795,11 +1807,7 @@ function rangeText(series) {
     return "";
   return words().range(percentText(Math.min(...series)), percentText(Math.max(...series)));
 }
-function freeText(context) {
-  const count = Math.max(0, context.window - context.tokens);
-  return words().free({ tokens: compact(count), count });
-}
-function noteOf(gauge, context) {
+function noteOf(gauge) {
   if (gauge.id !== CONTEXT && gauge.forecast !== "")
     return { note: gauge.forecast, noteTone: gauge.tone };
   if (gauge.pace !== null) {
@@ -1810,8 +1818,6 @@ function noteOf(gauge, context) {
   }
   if (gauge.id === CONTEXT && gauge.tone !== "neutral")
     return { note: words().timeToCompact, noteTone: gauge.tone };
-  if (gauge.id === CONTEXT && context !== null)
-    return { note: freeText(context), noteTone: "neutral" };
   return { note: "", noteTone: "neutral" };
 }
 function gaugeTile(gauge, view) {
@@ -1822,8 +1828,8 @@ function gaugeTile(gauge, view) {
   return {
     label: gauge.long,
     meta,
-    value: valueText(gauge.percent),
-    ...noteOf(gauge, context),
+    value: gaugeValue(gauge),
+    ...noteOf(gauge),
     tone: gauge.tone,
     arc: { percent: gauge.percent, pace: gauge.pace === null ? null : Math.round(gauge.pace) },
     series,
@@ -1854,8 +1860,8 @@ function stillTile(tile, gauge) {
   const isPaceNote = gauge !== undefined && gauge.pace !== null && tile.note !== gauge.forecast;
   return { ...tile, meta: isCountdown ? "" : tile.meta, note: isPaceNote ? "" : tile.note, arc: tile.arc?.percent ?? null };
 }
-function summaryText(view) {
-  const cost = view.usage?.costUsd ?? null;
+function summaryText(view, hasCostTile) {
+  const cost = hasCostTile ? null : view.usage?.costUsd ?? null;
   return [words().readings(view.history.length), cost === null ? "" : words().sessionAt(costText(cost))].filter((part) => part !== "").join(" · ");
 }
 function turnText(turn) {
@@ -1873,7 +1879,7 @@ function terminalRow(ui, gauge, view) {
     columnGap: 1
   }, h(Text, {
     dimColor: true
-  }, gauge.short.padEnd(LABEL_WIDTH)), barTree(ui, { gauge, width }), toneText(ui, { text: valueText(gauge.percent), tone: gauge.tone }), extras.length > 0 && h(Text, {
+  }, gauge.short.padEnd(LABEL_WIDTH)), barTree(ui, { gauge, width }), toneText(ui, { text: gaugeValue(gauge), tone: gauge.tone }), extras.length > 0 && h(Text, {
     dimColor: true
   }, `· ${extras.join(" · ")}`), series.length > 1 && h(Text, {
     dimColor: true
@@ -1900,7 +1906,7 @@ function terminalBody(ui, view, gauges) {
     bold: true
   }, words().limits), h(Text, {
     dimColor: true
-  }, summaryText(view))), h(Box, {
+  }, summaryText(view, false))), h(Box, {
     flexDirection: "column",
     marginTop: 1
   }, gauges.map((gauge) => terminalRow(ui, gauge, view))), sectionsTree(ui, restOf(view)), contextCard(ui, cardOf(view, gauges)), view.past !== null && pastCard(ui, view.past));
@@ -1911,7 +1917,7 @@ function body(ui, view, usage) {
   if (view.svg === undefined)
     return terminalBody(ui, view, gauges);
   const tiles = [...gauges.map((gauge) => gaugeTile(gauge, view)), ...usage.costUsd === null ? [] : [costTile(usage.costUsd, view)]];
-  const spec = { title: words().limits, meta: summaryText(view), tiles, maxWidth: view.columns * PX_PER_COLUMN };
+  const spec = { title: words().limits, meta: summaryText(view, usage.costUsd !== null), tiles, maxWidth: view.columns * PX_PER_COLUMN };
   const drawn = tilesSvg({ ...spec, isLive: view.isLive });
   const shows = { ...spec, tiles: tiles.map((tile, index) => stillTile(tile, gauges[index])) };
   const Svg = view.svg;
@@ -1924,11 +1930,12 @@ function body(ui, view, usage) {
 }
 const ledOf = (view) => view.sections.sections.find((section) => section.id === view.focus);
 const restOf = (view) => ({ ...view.sections, sections: ordered(view.sections.sections).filter((section) => section !== ledOf(view)) });
+const isUnreadOf = (usage) => usage === null || usage.gauges.length === 0 && usage.costUsd === null;
 function paneTree(ui, view) {
   const { Box, Text } = ui;
   const usage = view.usage;
   const led = ledOf(view);
-  const isUnread = usage === null || usage.gauges.length === 0 && usage.costUsd === null;
+  const isUnread = isUnreadOf(usage);
   return h(Box, {
     flexDirection: "column"
   }, led !== undefined && sectionTree(ui, led, view.sections.press), isUnread || usage === null ? h(Text, {
@@ -1944,6 +1951,242 @@ function withHome(ui, spec) {
   return h(Box, {
     flexDirection: "column"
   }, HomeButton(ui, spec.goHome), spec.tree);
+}
+
+const FIRST_PINNED = 1e9;
+const pins = new Map;
+function handleFor(id) {
+  let handle = pins.get(id);
+  if (handle === undefined) {
+    handle = FIRST_PINNED + pins.size;
+    pins.set(id, handle);
+  }
+  return handle;
+}
+const UNDRAWABLE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ud800-\udfff\u{10eeee}]/gu;
+const drawable = (text) => text.replace(UNDRAWABLE, "");
+function drawableProps(el) {
+  const props = el.props;
+  if (typeof props !== "object" || props === null)
+    return el;
+  const cleaned = Object.entries(props).filter(([name, value]) => name !== "key" && typeof value === "string" && drawable(value) !== value);
+  if (cleaned.length === 0)
+    return el;
+  return { ...el, props: { ...props, ...Object.fromEntries(cleaned.map(([name, value]) => [name, drawable(value)])) } };
+}
+function pinNode(node, ctx) {
+  if (typeof node === "string")
+    return drawable(node);
+  if (typeof node !== "object" || node === null)
+    return node;
+  const el = drawableProps(node);
+  const children = el.children?.map((child) => pinNode(child, ctx));
+  const withKids = children === undefined ? el : { ...el, children };
+  if (el.press?.plugin !== "" || typeof el.props?.key !== "string")
+    return withKids;
+  const base = `${ctx.site}\x00${el.type}\x00${el.props.key}`;
+  const nth = ctx.seen.get(base) ?? 0;
+  ctx.seen.set(base, nth + 1);
+  return { ...withKids, press: { plugin: "", handle: handleFor(`${base}\x00${nth}`) } };
+}
+function pinned(site, tree) {
+  if (tree === null || tree === undefined)
+    return tree;
+  const ctx = { site: `${site.surface}\x00${site.component ?? ""}\x00${site.requestId ?? ""}`, seen: new Map };
+  return pinNode(tree, ctx);
+}
+
+const NOTICE_MS = 30000;
+const shownAt = new Map;
+function isLive(notice, nowMs) {
+  if (notice === undefined || notice === null)
+    return false;
+  const expiresAt = notice.expiresAt;
+  return typeof expiresAt !== "number" || expiresAt <= 0 || expiresAt > nowMs;
+}
+function headToDraw(queue, nowMs) {
+  const head = queue[0];
+  if (head === undefined)
+    return null;
+  if (!shownAt.has(head.id))
+    shownAt.set(head.id, nowMs);
+  return head;
+}
+function expired(queue, nowMs) {
+  const head = queue[0];
+  const since = head === undefined ? undefined : shownAt.get(head.id);
+  if (head === undefined || since === undefined || nowMs - since < NOTICE_MS)
+    return queue;
+  shownAt.delete(head.id);
+  return queue.slice(1);
+}
+function resetSlot() {
+  shownAt.clear();
+}
+
+const usageAtom$2 = atom({ plugin: "hud-pro", key: "usage" }, null);
+const turnAtom$1 = atom({ plugin: "hud-pro", key: "turn" }, { requests: 0, input: 0, output: 0, cacheRead: 0 });
+const lastTurnAtom$1 = atom({ plugin: "hud-pro", key: "lastTurn" }, null);
+const hiddenAtom$1 = atom({ plugin: "hud-pro", key: "isHidden" }, false);
+const historyAtom$1 = atom({ plugin: "hud-pro", key: "history" }, []);
+const compactingAtom = atom({ plugin: "hud-pro", key: "isCompacting" }, false);
+const contextTurnsAtom$2 = atom({ plugin: "hud-pro", key: "contextTurns" }, []);
+const lastCompactAtom = atom({ plugin: "hud-pro", key: "lastCompact" }, null);
+const liveAtom$1 = atom({ plugin: "hud-pro", key: "isLive" }, false);
+const pastAtom$1 = atom({ plugin: "hud-pro", key: "past" }, null);
+const rangeAtom$1 = atom({ plugin: "hud-pro", key: "pastRange" }, 7);
+const sharesAtom$1 = atom({ plugin: "hud-pro", key: "shares" }, []);
+const noticesAtom$1 = atom({ plugin: "hud-pro", key: "notices" }, []);
+const focusAtom$1 = atom({ plugin: "hud-pro", key: "focus" }, null);
+async function forecastsOf$1($, usage) {
+  return forecastsFrom({ history: await read($, historyAtom$1), turns: await read($, contextTurnsAtom$2), usage });
+}
+async function breakdownView($) {
+  const nowMs = await $.clock.now();
+  const fresh = freshBreakdown(nowMs);
+  if (fresh !== undefined)
+    return fresh;
+  try {
+    return keepBreakdown(nowMs, (await $.session.usage({ breakdown: "summary" })).context.breakdown);
+  } catch {
+    $.ui.log("hud-pro: context breakdown failed", { to: "debug" });
+    return keepLast(nowMs);
+  }
+}
+function compactNow($, then) {
+  update($, compactingAtom, () => true);
+  $.clock.after(1, () => $.session.compact().then(async (result) => {
+    forgetBreakdown();
+    const done = compactedOf(result, await $.clock.now());
+    if (done !== null)
+      await update($, lastCompactAtom, () => done);
+    await then?.();
+  }).catch((error) => $.ui.toast(words().compactFailed(reasonOf(error)))).finally(() => update($, compactingAtom, () => false)));
+}
+async function goHome($) {
+  try {
+    await $.state.set({ plugin: "hud-pro", key: "home" }, { at: await $.clock.now() });
+  } catch {
+    $.ui.log("hud-pro: could not go back to the hub", { to: "debug" });
+  }
+}
+async function cardData($) {
+  return {
+    view: await breakdownView($),
+    turns: await read($, contextTurnsAtom$2),
+    lastCompact: await read($, lastCompactAtom),
+    isCompacting: await read($, compactingAtom),
+    compact: () => compactNow($)
+  };
+}
+async function sectionsOf($, usage) {
+  const nowMs = await $.clock.now();
+  const published = [
+    (await $.state.get({ plugin: "session-budget", key: "section" })).value,
+    (await $.state.get({ plugin: "cache-tax", key: "section" })).value,
+    (await $.state.get({ plugin: "effort-router", key: "section" })).value
+  ];
+  const pace = paceOf({ usage, history: await read($, historyAtom$1), nowMs });
+  const own = isUnreadOf(usage) ? [] : [paceSection({ pace, shares: await read($, sharesAtom$1), nowMs })];
+  return [...own, ...published.filter(isSection)];
+}
+async function pressSection($, section, action) {
+  try {
+    await $.state.set({ plugin: "hud-pro", key: "press" }, { section, action, at: await $.clock.now() });
+    $.ui.invalidate("ui.render");
+  } catch {
+    $.ui.log("hud-pro: a section press failed", { to: "debug" });
+  }
+}
+function onPane(on) {
+  on("ui.render", { component: "Pane", requestId: PANE$1 }, async ($, e) => {
+    await $.state.get({ plugin: "hud-pro", key: "beat" });
+    const turn = await read($, turnAtom$1);
+    const ui = $.ui.resolve(e);
+    const isHubOn = (await $.state.get({ plugin: "modz", key: "isOn" })).value === true;
+    const usage = await read($, usageAtom$2);
+    const tree = paneTree(ui, {
+      usage,
+      history: await read($, historyAtom$1),
+      turn: turn.requests > 0 ? turn : await read($, lastTurnAtom$1),
+      columns: e.props.bodyColumns,
+      nowMs: await $.clock.now(),
+      card: await cardData($),
+      isLive: await read($, liveAtom$1),
+      forecasts: await forecastsOf$1($, usage),
+      past: pastViewOf(await read($, pastAtom$1), { range: await read($, rangeAtom$1), choose: (range) => void update($, rangeAtom$1, () => range) }),
+      sections: { sections: await sectionsOf($, usage), press: (section, action) => void pressSection($, section, action) },
+      focus: await read($, focusAtom$1),
+      ...e.surface !== "terminal" && "Svg" in ui ? { svg: ui.Svg } : {}
+    });
+    return pinned(e, isHubOn ? withHome(ui, { tree, goHome: () => void goHome($) }) : tree);
+  });
+}
+async function isOutranked($) {
+  const nowMs = await $.clock.now();
+  const values = [
+    (await $.state.get({ plugin: "reflect", key: "notice" })).value,
+    (await $.state.get({ plugin: "you-should-know", key: "notice" })).value,
+    (await $.state.get({ plugin: "cache-tax", key: "notice" })).value,
+    (await $.state.get({ plugin: "session-budget", key: "notice" })).value,
+    (await $.state.get({ plugin: "effort-router", key: "notice" })).value
+  ];
+  return values.some((value) => isLive(value, nowMs));
+}
+async function noticeRow($, ui) {
+  const queue = await read($, noticesAtom$1);
+  if (queue.length === 0 || await isOutranked($))
+    return null;
+  const head = headToDraw(queue, await $.clock.now());
+  const { Box, Text } = ui;
+  return head === null ? null : h(Box, {
+    key: "hud-pro-notice"
+  }, h(Text, {
+    dimColor: true,
+    wrap: "wrap"
+  }, head.text));
+}
+async function hudRow($, site) {
+  const usage = await read($, usageAtom$2);
+  if (usage === null || await read($, hiddenAtom$1))
+    return null;
+  const isDesktop = site.surface !== "terminal" && "Svg" in site.ui;
+  return bandRow(site.ui, {
+    usage,
+    columns: site.columns,
+    nowMs: await $.clock.now(),
+    forecasts: await forecastsOf$1($, usage),
+    isDesktop,
+    canCompact: !site.isWorking && !await read($, compactingAtom),
+    compact: () => compactNow($),
+    isAlertsOnly: isAlertsOnly(band.chosen ?? band.setting, isDesktop)
+  });
+}
+function onBand(on) {
+  on("ui.render", { component: "AbovePrompt" }, async ($, e, next) => {
+    const theirs = await next(e);
+    try {
+      if (e.props.hasSurvey)
+        return theirs;
+      await $.state.get({ plugin: "hud-pro", key: "beat" });
+      const ui = $.ui.resolve(e);
+      const notice = await noticeRow($, ui);
+      const row = await hudRow($, { ui, surface: e.surface, columns: e.props.bodyColumns, isWorking: e.props.isWorking });
+      if (notice === null && row === null)
+        return theirs;
+      const { Box } = ui;
+      return h(Box, {
+        flexDirection: "column"
+      }, notice, theirs, row === null ? null : pinned(e, row));
+    } catch {
+      $.ui.log("hud-pro: band render failed", { to: "debug" });
+      return theirs;
+    }
+  });
+}
+function onDraw(on) {
+  onPane(on);
+  onBand(on);
 }
 
 const JSONL = ".jsonl";
@@ -2021,9 +2264,13 @@ async function scanLog(io, spec) {
 const PANE = "hud-pro";
 const LOG_KEY = "hud-pro.past";
 const PAST_REFRESH_MS = 300000;
-const pastAtom$1 = atom({ plugin: "hud-pro", key: "past" }, null);
+const pastAtom = atom({ plugin: "hud-pro", key: "past" }, null);
 const rootAtom = atom({ plugin: "hud-pro", key: "pastRoot" }, "");
-const kept = { log: null, isLoaded: false, isReading: false, isTicking: false, triedAt: Number.NEGATIVE_INFINITY };
+const kept = { log: null, isLoaded: false, isReading: false, timer: null, triedAt: Number.NEGATIVE_INFINITY };
+function stopTicking() {
+  kept.timer?.cancel();
+  kept.timer = null;
+}
 const folderOf = (path) => path.slice(0, Math.max(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"))));
 const rootOf = (transcript) => transcript.endsWith(".jsonl") ? folderOf(folderOf(transcript)) : "";
 const why = (error) => error instanceof Error ? error.message : String(error);
@@ -2041,14 +2288,14 @@ async function loadLog($) {
     return;
   kept.log = saved;
   const nowMs = await $.clock.now();
-  await update($, pastAtom$1, () => pastsOf(saved.days, nowMs));
+  await update($, pastAtom, () => pastsOf(saved.days, nowMs));
 }
 async function readTranscripts($, root) {
   try {
     const nowMs = await $.clock.now();
     const log = await scanLog(scanIo($), { root, log: kept.log ?? EMPTY_LOG, nowMs });
     kept.log = log;
-    await update($, pastAtom$1, () => pastsOf(log.days, nowMs));
+    await update($, pastAtom, () => pastsOf(log.days, nowMs));
     await $.store.set(LOG_KEY, log).catch((error) => $.ui.log(`hud-pro: history not kept (${why(error)})`, { to: "debug" }));
   } catch (error) {
     $.ui.log(`hud-pro: transcripts not readable (${why(error)})`, { to: "debug" });
@@ -2069,16 +2316,27 @@ async function readIfOld($) {
 }
 async function tick($) {
   try {
-    if ((await $.ui.panes()).some((pane) => pane.id === PANE))
-      await readIfOld($);
+    const stage = await $.state.get({ plugin: "modz", key: "stage" }).then((got) => got.value, () => {
+      return;
+    });
+    const drawn = await $.state.get({ plugin: "modz", key: "drawn" }).then((got) => got.value, () => {
+      return;
+    });
+    const isPage = stage?.pane === HUB_PANE && Array.isArray(drawn) && drawn.includes(HUB_PANE);
+    if (isPage || (await $.ui.panes()).some((pane) => pane.id === PANE))
+      return await readIfOld($);
+    stopTicking();
   } catch (error) {
     $.ui.log(`hud-pro: history tick failed (${why(error)})`, { to: "debug" });
   }
 }
-function pastViewOf(pasts, spec) {
-  if (pasts === null)
-    return null;
-  return { past: spec.range === 30 ? pasts.month : pasts.week, choose: spec.choose };
+async function startReading($) {
+  try {
+    await readIfOld($);
+    kept.timer ??= $.clock.every(PAST_REFRESH_MS, () => void tick($));
+  } catch (error) {
+    $.ui.log(`hud-pro: history read not started (${why(error)})`, { to: "debug" });
+  }
 }
 function onPast(on) {
   on("classic.SessionStart", async ($, e, next) => {
@@ -2087,224 +2345,92 @@ function onPast(on) {
       await update($, rootAtom, () => root);
     return next(e);
   }).catch(($, e, next) => next(e));
+  on("session.end", ($, e, next) => {
+    stopTicking();
+    return next(e);
+  });
   on("ui.open", async ($, e, next) => {
     const opened = await next(e);
-    if (e.id !== PANE)
-      return opened;
-    try {
-      await readIfOld($);
-      if (!kept.isTicking)
-        $.clock.every(PAST_REFRESH_MS, () => void tick($));
-      kept.isTicking = true;
-    } catch (error) {
-      $.ui.log(`hud-pro: history read not started (${why(error)})`, { to: "debug" });
-    }
+    if (e.id === PANE)
+      await startReading($);
     return opened;
   }).catch(($, e, next) => next(e));
 }
 
-const FIRST_PINNED = 1e9;
-const pins = new Map;
-function handleFor(id) {
-  let handle = pins.get(id);
-  if (handle === undefined) {
-    handle = FIRST_PINNED + pins.size;
-    pins.set(id, handle);
+function sectionPress(arg) {
+  try {
+    const pair = JSON.parse(String(arg));
+    if (!Array.isArray(pair) || pair.length !== 2)
+      return null;
+    const [section, action] = pair;
+    return typeof section === "string" && typeof action === "string" ? { kind: "press", section, action } : null;
+  } catch {
+    return null;
   }
-  return handle;
 }
-const UNDRAWABLE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ud800-\udfff\u{10eeee}]/gu;
-const drawable = (text) => text.replace(UNDRAWABLE, "");
-function drawableProps(el) {
-  const props = el.props;
-  if (typeof props !== "object" || props === null)
-    return el;
-  const cleaned = Object.entries(props).filter(([name, value]) => name !== "key" && typeof value === "string" && drawable(value) !== value);
-  if (cleaned.length === 0)
-    return el;
-  return { ...el, props: { ...props, ...Object.fromEntries(cleaned.map(([name, value]) => [name, drawable(value)])) } };
-}
-function pinNode(node, ctx) {
-  if (typeof node === "string")
-    return drawable(node);
-  if (typeof node !== "object" || node === null)
-    return node;
-  const el = drawableProps(node);
-  const children = el.children?.map((child) => pinNode(child, ctx));
-  const withKids = children === undefined ? el : { ...el, children };
-  if (el.press?.plugin !== "" || typeof el.props?.key !== "string")
-    return withKids;
-  const base = `${ctx.site}\x00${el.type}\x00${el.props.key}`;
-  const nth = ctx.seen.get(base) ?? 0;
-  ctx.seen.set(base, nth + 1);
-  return { ...withKids, press: { plugin: "", handle: handleFor(`${base}\x00${nth}`) } };
-}
-function pinned(site, tree) {
-  if (tree === null || tree === undefined)
-    return tree;
-  const ctx = { site: `${site.surface}\x00${site.component ?? ""}\x00${site.requestId ?? ""}`, seen: new Map };
-  return pinNode(tree, ctx);
+function pagePressOf(value) {
+  if (typeof value !== "object" || value === null)
+    return null;
+  const { page, action, arg } = value;
+  if (page !== HUB_PANE)
+    return null;
+  if (action === "compact")
+    return { kind: "compact" };
+  if (action === "range") {
+    const range = RANGES.find((each) => String(each) === arg);
+    return range === undefined ? null : { kind: "range", range };
+  }
+  return action === "press" ? sectionPress(arg) : null;
 }
 
-const usageAtom$2 = atom({ plugin: "hud-pro", key: "usage" }, null);
-const turnAtom$1 = atom({ plugin: "hud-pro", key: "turn" }, { requests: 0, input: 0, output: 0, cacheRead: 0 });
-const lastTurnAtom$1 = atom({ plugin: "hud-pro", key: "lastTurn" }, null);
-const hiddenAtom$1 = atom({ plugin: "hud-pro", key: "isHidden" }, false);
-const historyAtom$1 = atom({ plugin: "hud-pro", key: "history" }, []);
-const compactingAtom = atom({ plugin: "hud-pro", key: "isCompacting" }, false);
-const contextTurnsAtom$2 = atom({ plugin: "hud-pro", key: "contextTurns" }, []);
-const lastCompactAtom = atom({ plugin: "hud-pro", key: "lastCompact" }, null);
-const liveAtom$1 = atom({ plugin: "hud-pro", key: "isLive" }, false);
-const pastAtom = atom({ plugin: "hud-pro", key: "past" }, null);
+const breakdownAtom = atom({ plugin: "hud-pro", key: "breakdown" }, null);
+const focusAtom = atom({ plugin: "hud-pro", key: "focus" }, null);
 const rangeAtom = atom({ plugin: "hud-pro", key: "pastRange" }, 7);
-const sharesAtom$1 = atom({ plugin: "hud-pro", key: "shares" }, []);
-const noticesAtom$1 = atom({ plugin: "hud-pro", key: "notices" }, []);
-async function forecastsOf$1($, usage) {
-  return forecastsFrom({ history: await read($, historyAtom$1), turns: await read($, contextTurnsAtom$2), usage });
+async function isPageShown($) {
+  const stage = (await $.state.get({ plugin: "modz", key: "stage" })).value;
+  const drawn = (await $.state.get({ plugin: "modz", key: "drawn" })).value;
+  return stage?.pane === HUB_PANE && Array.isArray(drawn) && drawn.includes(HUB_PANE);
 }
-async function breakdownView($) {
+async function keepPageBreakdown($, isForced = false) {
   const nowMs = await $.clock.now();
-  const fresh = freshBreakdown(nowMs);
-  if (fresh !== undefined)
-    return fresh;
+  if (!isForced && freshBreakdown(nowMs) !== undefined && await read($, breakdownAtom) !== null)
+    return;
+  let view;
   try {
-    return keepBreakdown(nowMs, (await $.session.usage({ breakdown: "summary" })).context.breakdown);
+    view = keepBreakdown(nowMs, (await $.session.usage({ breakdown: "summary" })).context.breakdown);
   } catch {
     $.ui.log("hud-pro: context breakdown failed", { to: "debug" });
-    return keepLast(nowMs);
+    view = keepLast(nowMs);
   }
+  await update($, breakdownAtom, () => ({ at: nowMs, view, compactAt: compactPoint() }));
 }
-function compactNow($) {
-  update($, compactingAtom, () => true);
-  $.clock.after(1, () => $.session.compact().then(async (result) => {
-    forgetBreakdown();
-    const done = compactedOf(result, await $.clock.now());
-    if (done !== null)
-      await update($, lastCompactAtom, () => done);
-  }).catch((error) => $.ui.toast(words().compactFailed(reasonOf(error)))).finally(() => update($, compactingAtom, () => false)));
+async function onAct($, value) {
+  const press = pagePressOf(value);
+  if (press === null)
+    return;
+  if (press.kind === "compact")
+    return compactNow($, () => keepPageBreakdown($, true));
+  if (press.kind === "range")
+    return void await update($, rangeAtom, () => press.range);
+  await pressSection($, press.section, press.action);
 }
-async function goHome($) {
-  try {
-    await $.state.set({ plugin: "hud-pro", key: "home" }, { at: await $.clock.now() });
-  } catch {
-    $.ui.log("hud-pro: could not go back to the hub", { to: "debug" });
-  }
-}
-async function cardData($) {
-  return {
-    view: await breakdownView($),
-    turns: await read($, contextTurnsAtom$2),
-    lastCompact: await read($, lastCompactAtom),
-    isCompacting: await read($, compactingAtom),
-    compact: () => compactNow($)
-  };
-}
-async function sectionsOf($, usage) {
-  const nowMs = await $.clock.now();
-  const published = [
-    (await $.state.get({ plugin: "session-budget", key: "section" })).value,
-    (await $.state.get({ plugin: "cache-tax", key: "section" })).value,
-    (await $.state.get({ plugin: "effort-router", key: "section" })).value
-  ];
-  const pace = paceOf({ usage, history: await read($, historyAtom$1), nowMs });
-  const own = usage === null ? [] : [paceSection({ pace, shares: await read($, sharesAtom$1), nowMs })];
-  return [...own, ...published.filter(isSection)];
-}
-async function pressSection($, section, action) {
-  try {
-    await $.state.set({ plugin: "hud-pro", key: "press" }, { section, action, at: await $.clock.now() });
-    $.ui.invalidate("ui.render");
-  } catch {
-    $.ui.log("hud-pro: a section press failed", { to: "debug" });
-  }
-}
-function onPane(on) {
-  on("ui.render", { component: "Pane", requestId: PANE$1 }, async ($, e) => {
-    const turn = await read($, turnAtom$1);
-    const ui = $.ui.resolve(e);
-    const isHubOn = (await $.state.get({ plugin: "modz", key: "isOn" })).value === true;
-    const usage = await read($, usageAtom$2);
-    const tree = paneTree(ui, {
-      usage,
-      history: await read($, historyAtom$1),
-      turn: turn.requests > 0 ? turn : await read($, lastTurnAtom$1),
-      columns: e.props.bodyColumns,
-      nowMs: await $.clock.now(),
-      card: await cardData($),
-      isLive: await read($, liveAtom$1),
-      forecasts: await forecastsOf$1($, usage),
-      past: pastViewOf(await read($, pastAtom), { range: await read($, rangeAtom), choose: (range) => void update($, rangeAtom, () => range) }),
-      sections: { sections: await sectionsOf($, usage), press: (section, action) => void pressSection($, section, action) },
-      focus: focus.section,
-      ...e.surface !== "terminal" && "Svg" in ui ? { svg: ui.Svg } : {}
-    });
-    return pinned(e, isHubOn ? withHome(ui, { tree, goHome: () => void goHome($) }) : tree);
-  });
-}
-async function isOutranked($) {
-  const nowMs = await $.clock.now();
-  const values = [
-    (await $.state.get({ plugin: "reflect", key: "notice" })).value,
-    (await $.state.get({ plugin: "you-should-know", key: "notice" })).value,
-    (await $.state.get({ plugin: "cache-tax", key: "notice" })).value,
-    (await $.state.get({ plugin: "session-budget", key: "notice" })).value,
-    (await $.state.get({ plugin: "effort-router", key: "notice" })).value
-  ];
-  return values.some((value) => isLive(value, nowMs));
-}
-async function noticeRow($, ui) {
-  const queue = await read($, noticesAtom$1);
-  if (queue.length === 0 || await isOutranked($))
-    return null;
-  const head = headToDraw(queue, await $.clock.now());
-  const { Box, Text } = ui;
-  return head === null ? null : h(Box, {
-    key: "hud-pro-notice"
-  }, h(Text, {
-    dimColor: true,
-    wrap: "wrap"
-  }, head.text));
-}
-async function hudRow($, site) {
-  const usage = await read($, usageAtom$2);
-  if (usage === null || await read($, hiddenAtom$1))
-    return null;
-  const isDesktop = site.surface !== "terminal" && "Svg" in site.ui;
-  return bandRow(site.ui, {
-    usage,
-    columns: site.columns,
-    nowMs: await $.clock.now(),
-    forecasts: await forecastsOf$1($, usage),
-    isDesktop,
-    canCompact: !site.isWorking && !await read($, compactingAtom),
-    compact: () => compactNow($),
-    isAlertsOnly: isAlertsOnly(band.chosen ?? band.setting, isDesktop)
-  });
-}
-function onBand(on) {
-  on("ui.render", { component: "AbovePrompt" }, async ($, e, next) => {
-    const theirs = await next(e);
-    try {
-      if (e.props.hasSurvey)
-        return theirs;
-      const ui = $.ui.resolve(e);
-      const notice = await noticeRow($, ui);
-      const row = await hudRow($, { ui, surface: e.surface, columns: e.props.bodyColumns, isWorking: e.props.isWorking });
-      if (notice === null && row === null)
-        return theirs;
-      const { Box } = ui;
-      return h(Box, {
-        flexDirection: "column"
-      }, notice, theirs, row === null ? null : pinned(e, row));
-    } catch {
-      $.ui.log("hud-pro: band render failed", { to: "debug" });
-      return theirs;
-    }
-  });
-}
-function onDraw(on) {
-  onPane(on);
-  onBand(on);
+function onPage(on) {
+  on("state.set", { plugin: "modz", key: "stage" }, async ($, e, next) => {
+    const done = await next(e);
+    if (await isPageShown($)) {
+      await $.ui.close({ id: PANE$1 });
+      await keepPageBreakdown($);
+      await startReading($);
+    } else if (e.value?.pane !== HUB_PANE && await read($, focusAtom) !== null)
+      await update($, focusAtom, () => null);
+    return done;
+  }).catch(($, e, next) => next(e));
+  on("state.set", { plugin: "modz", key: "act" }, async ($, e, next) => {
+    const done = await next(e);
+    const value = e.value;
+    $.clock.after(0, () => void onAct($, value).catch(() => $.ui.log("hud-pro: a press on the hub's Usage page failed", { to: "debug" })));
+    return done;
+  }).catch(($, e, next) => next(e));
 }
 
 function isSame(a, b) {
@@ -2463,7 +2589,7 @@ async function redrawIfMoved($) {
   if (isSame(gauges, shownGauges) && left === queue)
     return;
   shownGauges = gauges;
-  $.ui.invalidate("ui.render");
+  await $.state.set({ plugin: "hud-pro", key: "beat" }, nowMs);
 }
 async function setup($) {
   await $.state.set({ plugin: "hud-pro", key: "host" }, true);
@@ -2493,8 +2619,11 @@ function onUsage(on) {
   });
   on("session.compact", async ($, e, next) => {
     const result = await next(e);
-    if (e.agentId === undefined && e.trigger !== "precompute")
+    if (e.agentId === undefined && e.trigger !== "precompute") {
       forgetBreakdown();
+      if (await isPageShown($))
+        await keepPageBreakdown($, true);
+    }
     return result;
   });
   on("session.measure", async ($, e, next) => {
@@ -2506,6 +2635,8 @@ function onUsage(on) {
       await noticeHigh($, fresh);
       await record($, fresh);
       await noticeFill($, fresh);
+      if (await isPageShown($))
+        await keepPageBreakdown($);
     } catch {
       $.ui.log("hud-pro: measure failed", { to: "debug" });
     }
@@ -2519,6 +2650,7 @@ const register = (on, options) => {
   onCommand(on);
   band.setting = isBandMode(options?.band) ? options.band : "auto";
   onDraw(on);
+  onPage(on);
 };
 
 export { register };

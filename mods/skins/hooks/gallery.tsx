@@ -15,16 +15,17 @@ import { say } from './words'
 
 const done = { isRunning: false, isErrored: false, isInterrupted: false }
 
-const TABLE: Table = {
+// Built when drawn, so its header speaks the session's language.
+const table = (): Table => ({
   kind: 'table',
-  header: ['Skin', 'Accent', 'Time'],
+  header: galleryWords().tableHeader,
   align: ['left', 'left', 'right'],
   rows: [
     ['noir', '#f5f5f5', '41s'],
     ['tokyo-night', '#7aa2f7', '2.1s'],
     ['dracula', '#bd93f9', '340ms'],
   ],
-}
+})
 
 const CODE = ['// Rate limit per route, keyed by user', 'export function limit(route: string, perMinute = 60) {', '  return (used: number) => used < perMinute', '}'].join('\n')
 
@@ -43,11 +44,14 @@ function rowSections(look: Look): Section[] {
     [words.prompt, promptRow(look, say().samplePrompt)],
     [
       words.tools,
-      toolRow(look, { call: { tool: 'Bash', input: {}, ...done }, kind: 'run', target: 'pnpm test --filter hub', meta: { ms: 2140 } }),
-      toolRow(look, { call: { tool: 'Read', input: {}, ...done, isRunning: true }, kind: 'read', target: 'docs/protocols.md', meta: {} }),
-      toolRow(look, { call: { tool: 'Edit', input: {}, ...done, isErrored: true }, kind: 'write', target: 'apps/hub/src/server.ts', meta: {} }),
+      toolRow(look, { call: { tool: 'Bash', input: { command: 'pnpm test --filter hub' }, ...done }, kind: 'run', target: 'pnpm test --filter hub', meta: { ms: 2140 } }),
+      toolRow(look, { call: { tool: 'Read', input: { file_path: '/work/docs/protocols.md' }, ...done, isRunning: true }, kind: 'read', target: 'docs/protocols.md', meta: {} }),
+      toolRow(look, { call: { tool: 'Edit', input: { file_path: '/work/apps/hub/src/server.ts' }, ...done, isErrored: true }, kind: 'write', target: 'apps/hub/src/server.ts', meta: {} }),
     ],
-    [words.group, groupRow(look, [{ tool: 'Read', input: {}, ...done }, { tool: 'Read', input: {}, ...done }, { tool: 'Grep', input: {}, ...done }])],
+    // The desktop keeps its own fold line for a run of calls, so the skin's group row is the terminal's alone.
+    ...(look.svg === undefined
+      ? [[words.group, groupRow(look, [{ tool: 'Read', input: {}, ...done }, { tool: 'Read', input: {}, ...done }, { tool: 'Grep', input: {}, ...done }])] as Section]
+      : []),
   ]
 }
 
@@ -61,7 +65,7 @@ function terminalSections(look: Look, width: number): Section[] {
     [words.diff, <Text color={palette.muted}>{words.diffNote}</Text>],
     [words.shell, <Text color={palette.muted}>{words.shellNote}</Text>],
     [words.code, <Text color={palette.muted}>{words.codeNote}</Text>],
-    [words.table, replyRows(look, { segments: [TABLE], maxWidth: width })],
+    [words.table, replyRows(look, { segments: [table()], maxWidth: width })],
     [words.spinner, spinnerRow(look, { word: look.skin.spinner[0] ?? 'Working', frame: 3, elapsedMs: 12_000 })],
   ]
 }
@@ -77,13 +81,13 @@ function desktopSections(look: Look, svg: SvgElement, width: number): Section[] 
       terminalCard(look, { Svg: svg, output: { stdout: '', stderr: 'error TS2322: Type string is not assignable to number', interrupted: false }, isErrored: true, columns: width }),
     ],
     [words.code, codeCard(look, { lang: 'ts', code: CODE, Svg: svg, columns: width })],
-    [words.table, replyRows(look, { segments: [TABLE], maxWidth: width, Svg: svg })],
+    [words.table, replyRows(look, { segments: [table()], maxWidth: width, Svg: svg })],
     [
       words.spinnerModes,
-      desktopSpinnerRow(look, { Svg: svg, mode: 'thinking', text: 'Thinking' }),
-      desktopSpinnerRow(look, { Svg: svg, mode: 'tool-use', text: 'Running pnpm test' }),
-      desktopSpinnerRow(look, { Svg: svg, mode: 'responding', text: 'Writing the reply' }),
-      desktopSpinnerRow(look, { Svg: svg, mode: 'requesting', text: 'Waiting for the model' }),
+      desktopSpinnerRow(look, { Svg: svg, mode: 'thinking', text: words.busy.thinking }),
+      desktopSpinnerRow(look, { Svg: svg, mode: 'tool-use', text: words.busy.tool }),
+      desktopSpinnerRow(look, { Svg: svg, mode: 'responding', text: words.busy.responding }),
+      desktopSpinnerRow(look, { Svg: svg, mode: 'requesting', text: words.busy.requesting }),
     ],
   ]
 }

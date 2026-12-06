@@ -1,9 +1,9 @@
-// The Tidemark tokens (DESIGN.md §2) in one place: hex for Box/Text, CSS variables for every Svg.
+// The Tidemark tokens (DESIGN.md §2) in one place: CSS variables for every Svg. Box/Text take theme keys, not these.
 // An Svg cannot read the theme, so each carries both palettes and picks by class or system appearance.
 
 export type Theme = 'light' | 'dark' | 'auto'
 
-export type RoleName = 'read' | 'edit' | 'run' | 'ok' | 'warn' | 'danger' | 'plan'
+export type RoleName = 'read' | 'edit' | 'run' | 'search' | 'ok' | 'warn' | 'danger' | 'plan'
 
 export type Role = { fg: string; tint: string; line: string }
 
@@ -20,35 +20,47 @@ export type Palette = {
   roles: Record<RoleName, Role>
 }
 
-export const DARK: Palette = {
-  sheet: '#191917', card: '#1F1F1C', inset: '#171715', line: '#2E2E2A', strong: '#45443F', track: '#34332F',
-  hi: '#F0EEE8', mid: '#C2BEB4', lo: '#8E8A80',
-  roles: {
-    read: { fg: '#7FB6E8', tint: '#1E2B37', line: '#2F4A63' },
-    edit: { fg: '#E58A5F', tint: '#38251D', line: '#6A3E2D' },
-    run: { fg: '#B19CF3', tint: '#29243D', line: '#4A3F75' },
-    ok: { fg: '#6FC593', tint: '#1B2F25', line: '#2F5A42' },
-    warn: { fg: '#E9B949', tint: '#332D19', line: '#66552A' },
-    danger: { fg: '#F2727F', tint: '#3B2023', line: '#74343C' },
-    plan: { fg: '#E07BC0', tint: '#351F2E', line: '#6B3A5C' },
-  },
+const HEX_RADIX = 16
+
+const alphaOf = (hex: string, alpha: number): string =>
+  `rgba(${[1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), HEX_RADIX)).join(',')},${alpha})`
+
+// Role fgs per scheme; tint and line are the fg at a low alpha, so they sit on any ground (DESIGN.md §2, rule B).
+const ROLE_FG: Record<RoleName, readonly [dark: string, light: string]> = {
+  read: ['#7FB6E8', '#2464A0'],
+  edit: ['#E58A5F', '#A94A26'],
+  run: ['#B19CF3', '#6243C4'],
+  search: ['#5CC8C2', '#12757A'],
+  ok: ['#6FC593', '#1F6E43'],
+  warn: ['#E9B949', '#8A6000'],
+  danger: ['#F2727F', '#C0263A'],
+  plan: ['#E07BC0', '#A8337F'],
 }
 
-export const LIGHT: Palette = {
-  sheet: '#F4F2EC', card: '#FFFFFF', inset: '#F6F4EF', line: '#E4E0D6', strong: '#CFC9BC', track: '#ECE8DF',
-  hi: '#1C1B19', mid: '#4F4B44', lo: '#77726A',
-  roles: {
-    read: { fg: '#2464A0', tint: '#E7F0F9', line: '#B9D3EC' },
-    edit: { fg: '#A94A26', tint: '#FBEDE6', line: '#EFC6B4' },
-    run: { fg: '#6243C4', tint: '#F0ECFC', line: '#CFC3F3' },
-    ok: { fg: '#1F6E43', tint: '#E4F4EA', line: '#B5DEC4' },
-    warn: { fg: '#8A6000', tint: '#FBF2D9', line: '#EBD48F' },
-    danger: { fg: '#C0263A', tint: '#FCE8EA', line: '#F1B9C0' },
-    plan: { fg: '#A8337F', tint: '#FBE9F4', line: '#EDBFDC' },
-  },
+type Inks = { base: string; tint: number; line: number; alphas: Record<Exclude<keyof Palette, 'roles'>, number> }
+
+// Neutrals are alpha inks: white on dark, black on light, so they take the hue of whatever ground is behind them.
+function paletteOf(isLight: boolean, inks: Inks): Palette {
+  const n = Object.fromEntries(Object.entries(inks.alphas).map(([key, alpha]) => [key, `rgba(${inks.base},${alpha})`]))
+  const roles = Object.fromEntries(Object.entries(ROLE_FG).map(([name, pair]) => {
+    const fg = pair[isLight ? 1 : 0]
+    return [name, { fg, tint: alphaOf(fg, inks.tint), line: alphaOf(fg, inks.line) }]
+  }))
+
+  return { ...n, roles } as Palette
 }
 
-export const ROLE_NAMES: RoleName[] = ['read', 'edit', 'run', 'ok', 'warn', 'danger', 'plan']
+export const DARK: Palette = paletteOf(false, {
+  base: '255,255,255', tint: 0.16, line: 0.36,
+  alphas: { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, strong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52 },
+})
+
+export const LIGHT: Palette = paletteOf(true, {
+  base: '0,0,0', tint: 0.1, line: 0.32,
+  alphas: { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, strong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52 },
+})
+
+export const ROLE_NAMES: RoleName[] = ['read', 'edit', 'run', 'search', 'ok', 'warn', 'danger', 'plan']
 
 export const FONT = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif`
 export const MONO = `ui-monospace, 'SF Mono', Menlo, monospace`

@@ -1,5 +1,5 @@
-import { FIVE_HOUR, valueText } from './format'
-import { cardLabels } from './words'
+import { FIVE_HOUR, isFull, percentText } from './format'
+import { longLabels, usedWord, words } from './words'
 import type { HubCard, HubTone, HudUsage } from '../types'
 
 // The MODZ main panel's view of this mod (DESIGN.md §9): a one-line card under `hub`, and the
@@ -19,10 +19,15 @@ function hubTone(fivePercent: number): HubTone {
   return fivePercent >= WARN_PERCENT ? 'warn' : 'idle'
 }
 
-// "5 saat %44 · 7 gün %17": the long names, as a person reads them; the 5-hour window alone sets the tone, as it is the one that stops work.
+// "5 saatlik hak %44 kullanıldı · haftalık hak %17 kullanıldı": each number with its name and what it counts, as a
+// person reads it (the hub wraps it); the 5-hour window alone sets the tone, as it is the one that stops work.
 export function hubOf(usage: HudUsage | null): Pick<HubCard, 'detail' | 'tone'> {
   const gauges = HUB_GAUGES.flatMap(id => usage?.gauges.filter(gauge => gauge.id === id) ?? [])
-  const detail = gauges.map(gauge => `${cardLabels()[gauge.id] ?? gauge.id.replace(/_/g, ' ')} ${valueText(gauge.percent)}`).join(' · ')
+  const detail = gauges.map(gauge => {
+    const label = longLabels()[gauge.id] ?? gauge.id.replace(/_/g, ' ')
+
+    return isFull(gauge.percent) ? words().limitFull(label) : `${label} ${percentText(gauge.percent)} ${usedWord()}`
+  }).join(' · ')
   const five = gauges.find(gauge => gauge.id === FIVE_HOUR)?.percent ?? 0
 
   return { detail, tone: hubTone(five) }

@@ -14,9 +14,35 @@ export type Flow = {
   phase: Phase
   isFinished: boolean
   tasks: PlannedTask[]
+  /** When this flow began: only helpers started since then are its own (the list keeps every earlier one). */
+  startedAt?: number
 }
 
-export type AgentStatus = 'running' | 'done' | 'failed'
+/**
+ * A run's end as events and the engine told it: `ended` is a helper the engine dropped with no end seen (no answer,
+ * no stop, no failure), so its result is unknown. What surfaces say comes from `CrewState`, not from this alone.
+ */
+export type AgentStatus = 'running' | 'done' | 'failed' | 'ended'
+
+/** What a helper is doing as every surface says it: one bucket each, worked out by hooks/crew-state.ts `stateOf`. */
+export type CrewKind = 'working' | 'waiting' | 'silent' | 'stopped' | 'done' | 'failed' | 'ended'
+
+export type CrewState = {
+  kind: CrewKind
+  /** Since when it is so, as far as the facts tell: an open call's start, its answer, the last word heard, its end. */
+  since: number
+  /** Waiting: on its own sub-agent (`child` names it), on its own background work, or for a message. */
+  waitsOn?: 'child' | 'own' | 'message'
+  child?: string
+  /** Working in an open call: that call's tool. */
+  tool?: string
+}
+
+/** What the engine's agent list last said of a run, and when that word was first read (hooks/roster.ts). */
+export type EngineWord = { status: string; since: number }
+
+/** Helpers dropped from a long session's list to keep it small, counted by how they ended (hooks/crew-view.ts). */
+export type CrewTally = { done: number; failed: number; stopped: number; ended: number }
 
 export type TaskStatus = 'pending' | 'in_progress' | 'completed'
 
@@ -63,8 +89,48 @@ export type TouchedFile = {
 /** What an agent is doing right now, as the one picture its crab shows for it (hooks/work-kind.ts). */
 export type WorkKind = 'read' | 'search' | 'edit' | 'run' | 'test' | 'save' | 'web' | 'message' | 'agent' | 'wait' | 'other'
 
+/** The job an agent is dressed for (hooks/trade.ts): a helper's from the task it was handed, the main loop's from the work it does now. */
+export type Trade = 'read' | 'write' | 'search' | 'scout' | 'build' | 'run' | 'test' | 'ship' | 'web' | 'radio' | 'lead' | 'plan' | 'review' | 'design' | 'guard' | 'cook'
+
 /** The plan's step that was under way when an agent was sent out: its words, its place and the plan's length. */
 export type PlanStep = { subject: string; at: number; of: number }
+
+/** A worker outside Claude that a courier helper hands its task to: ChatGPT through Codex, Gemini through Antigravity. */
+export type OutsideWorker = 'chatgpt' | 'gemini'
+
+/** `maybe-waiting`: running, but its own record stopped moving; a permission prompt or a long command, nobody can tell. */
+export type OutsideState = 'starting' | 'running' | 'maybe-waiting' | 'done' | 'failed'
+
+/** What the courier's own commands and their output say about the outside worker (hooks/outside.ts). */
+export type Outside = {
+  worker: OutsideWorker
+  /** The courier's description without its `Sol:`/`Neon:` prefix. */
+  task: string
+  state: OutsideState
+  /**
+   * A recognised command (`codex exec`, a path ending `/agy`) ran in the courier's own calls. Until then the prefix
+   * only makes it a candidate: a run that ends unseen loses `outside` and reads as an ordinary helper.
+   */
+  isSeen?: boolean
+  /** The path the command itself names as output: Codex's `-o` file (its last message), Antigravity's report. */
+  reportPath?: string
+  /** Antigravity's conversation id. */
+  conversationId?: string
+  /** The model the command asked for (an alias such as `pro`), else the one its config file or wrapper names. */
+  model?: string
+  /** Codex's thinking level: `-c model_reasoning_effort=…`, else its config file's. Antigravity says none. */
+  effort?: string
+  /** Antigravity's conversation title, as its app lists it. */
+  title?: string
+  /** Where the facts the command left out are read, once (hooks/outside-spec.ts): a Codex profile, an agy script. */
+  configFrom?: { profile?: string; script?: string }
+  /** Those files were read for this run: never again. */
+  isConfigRead?: boolean
+  /** Codex's own "tokens used" figure. */
+  tokens?: number
+  /** When the worker was last seen to move: Antigravity's updateTime, or when a Codex command was last seen. */
+  updatedAt?: number
+}
 
 export type AgentRun = {
   id: string
@@ -92,8 +158,13 @@ export type AgentRun = {
   lastTool?: string
   /** The kind of work its latest call is. */
   lastKind?: WorkKind
+  /** The job it is dressed for; `tradeTrail` holds the main loop's latest calls' jobs, so a glance elsewhere changes no costume. */
+  trade?: Trade
+  tradeTrail?: Trade[]
   /** The part of the plan it was sent out for. */
   planStep?: PlanStep
+  /** Its step while a new plan has none under way: kept to re-home it, never shown (agents.ts `movedOn`). */
+  heldStep?: PlanStep
   lastTarget?: string
   /** What the agent wrote before its latest step's calls, and how many of those calls have yet to open. */
   reason?: { text: string; left: number }
@@ -123,9 +194,28 @@ export type AgentRun = {
   files?: TouchedFile[]
   /** When it was last heard from: a tool call opened or closed, a model request answered. */
   heardAt?: number
+  /** The engine's roster has listed it: once it is missing from there, its loop is gone (roster.ts `reconcile`). */
+  isListed?: boolean
+  /** The roster's last word for it, read no sooner than a moment after its own latest event. */
+  engine?: EngineWord
+  /** Beats in a row a listed run has been missing from the roster, capped (roster.ts `MISS_POLLS`). */
+  misses?: number
+  /** What SendMessage addresses it by, from the roster. */
+  engineName?: string
+  /** When it last gave its answer; a later wake leaves it, `wokeAt` then being newer. */
+  answeredAt?: number
+  /** When it was last woken: a message, its own new request, the harness's notice. */
+  wokeAt?: number
+  /** What it is doing as every surface says it: written with each write of the list (crew-view.ts `writeAgents`). */
+  crew?: CrewState
   /** When its model request now in flight went out; unset between requests. */
   stepAt?: number
+  /** A courier: the worker outside Claude that really does the task, and what is known of it. */
+  outside?: Outside
 }
+
+/** Where a helper stands in the conversation, for its rows (hooks/crew-view.ts): no words, no tools. */
+export type CrewSpot = { id: string; toolUseId?: string; status: AgentStatus; kind?: CrewKind }
 
 /** The agents the main loop launched for the current request. */
 export type Job = {
@@ -133,6 +223,8 @@ export type Job = {
   startedAt: number
   isSealed: boolean
   isHidden: boolean
+  // What the person asked when the job began: the band is named after the request, not after one helper.
+  asked?: string
 }
 
 /** The 5h window and the session's dollars: where this session started and where it is now. */
@@ -153,17 +245,17 @@ export type Draft = {
   notice?: string
 }
 
+// The Agents page's collapse bar, its timeline and its folded finished list were removed on purpose in the 2026-12
+// redesign (one list, every finished row kept in view): their fields went with them.
 export type Panel = {
-  isCompact: boolean
-  /** The person's own press on the finished list; unset, it is open only once nothing runs. */
-  isDoneOpen?: boolean
   /** The agent whose work history is open. */
   selected?: string
   /** The agent whose every step is listed, in place of its latest few. */
   logOpen?: string
   /** The agent whose task text is shown whole rather than cut short. */
   briefOpen?: string
-  isTimelineHidden?: boolean
+  /** The agent whose report is shown whole rather than folded at its first blocks. */
+  reportOpen?: string
   draft?: Draft
   /** The quiet list of other chats (working or idle) is folded until the person opens it. */
   isChatsOpen?: boolean
@@ -238,10 +330,22 @@ declare module 'claude-code' {
     'savvy-progress': {
       flow: Flow | null
       agents: AgentRun[]
+      // The main conversation's transcript path, from the classic start: helpers' records sit beside it (hooks/about.tsx).
+      transcript: string
       // The conversation's newest row of the main loop's work: where the helpers at work stand (hooks/transcript.tsx).
       crewRow: string
+      // Which helper stands at which row, and each helper's card as its row draws it (hooks/crew-view.ts): the rows
+      // read these, not the whole agents list, so a helper's call redraws its own card only.
+      crewIndex: CrewSpot[]
+      crewCard: StateFamily<AgentRun | null>
+      // Helpers dropped from the list past its cap, by how they ended: "Bu sohbette" still counts them.
+      crewGone: CrewTally
+      // Their ids (the newest GONE_IDS_MAX), so the engine's list never brings one back as new (hooks/crew-view.ts).
+      crewGoneIds: string[]
       panel: Panel
       now: number
+      // `now` moved only when its minute did: the Agents pane follows this, so a running clock redraws it once a minute.
+      minute: number
       job: Job | null
       tasks: TrackedTask[]
       limit: LimitTrack | null
@@ -255,14 +359,19 @@ declare module 'claude-code' {
       self: SelfChat | null
       chats: OtherChat[]
       crab: HomeCrab
+      // What the sky behind the conversation showed when an idle session last looked (hooks/backdrop.tsx): the phase
+      // of the day, the sun's step, the weather and the mood, so the drawing is made again when the hour moves on.
+      skyStep: string
       // The session strip's own count (hooks/strip-svg.ts): tokens, agent time, turns, the last turn's cost.
-      tally: { tokens: number; busyMs: number; turns: number; lastCost: number; costBefore: number }
+      // `turnAt`: when the main loop's turn under way began, 0 between turns, so the time shown runs with it.
+      tally: { tokens: number; busyMs: number; turns: number; lastCost: number; costBefore: number; turnAt?: number }
       // The project room whose teammate chip the strip draws now, or null; transceiver reads it so its own notice
       // above the prompt does not say the same line twice.
       teamShown: { roomId: string } | null
     }
     // The MODZ main panel's open request this mod listens for (DESIGN.md §9); modz owns and writes it.
-    modz: { open: { pane: string; at: number }; isOn: boolean; stage: { pane: string; at: number } }
+    // `drawn` lists the pages the hub draws in its own pane; `act` is a press on one of them (hooks/page-act.ts).
+    modz: { open: { pane: string; at: number }; isOn: boolean; stage: { pane: string; at: number }; drawn: readonly string[]; act: { page: string; action: string; arg?: string; at: number } }
     // The plan's steps as plan-steps keeps them; the session strip draws them as its path.
     // The Usage mod's forecast for the plan window it watches: when it runs out at its recent pace, if before the reset.
     'hud-pro': { pace: { window: string; fullAt: number | null } | null }

@@ -1,5 +1,5 @@
-import { costText, resetText, valueText } from './format'
-import { hasReset, isCritical } from './model'
+import { costText, resetText } from './format'
+import { gaugeValue, hasReset, isCritical } from './model'
 import type { GaugeView, Resets } from './model'
 import { escape, measure, meter, svgDoc } from './svg'
 import type { SvgDoc } from './svg'
@@ -74,7 +74,7 @@ const meterPiece = (gauge: GaugeView, width: number): Piece => ({
 function gaugePill(gauge: GaugeView, layout: Layout): Pill {
   const isHot = isCritical(gauge)
   const label = text({ value: layout.isLong ? gauge.long : gauge.short, cls: isHot ? 'f-hi' : 'f-mid', size: LABEL_SIZE })
-  const value = text({ value: valueText(gauge.percent), cls: `${fillOf(gauge.tone)} tab`, size: VALUE_SIZE, weight: 650, slot: VALUE_SLOT })
+  const value = text({ value: gaugeValue(gauge), cls: `${fillOf(gauge.tone)} tab`, size: VALUE_SIZE, weight: 650, slot: VALUE_SLOT })
   const resetCls = isHot ? 'f-danger tab' : 'f-lo tab'
   const reset = hasReset(gauge, layout.resets) ? [text({ value: resetText(gauge.reset), cls: resetCls, size: LABEL_SIZE })] : []
   const alert = layout.hasAlert && gauge.alert !== '' ? [text({ value: gauge.alert, cls: 'f-mid tab', size: LABEL_SIZE })] : []
@@ -128,7 +128,7 @@ function pillsFor(spec: LineSpec, layout: Layout): Pill[] {
 
 function altOf(spec: LineSpec): string {
   const gauges = spec.gauges.map(gauge =>
-    [`${gauge.long} ${valueText(gauge.percent)}`, ...(gauge.alert === '' ? [] : [gauge.alert]), ...(gauge.reset === '' ? [] : [words().resetsAfter(gauge.reset)])].join(', '),
+    [`${gauge.long} ${gaugeValue(gauge)}`, ...(gauge.alert === '' ? [] : [gauge.alert]), ...(gauge.reset === '' ? [] : [words().resetsAfter(gauge.reset)])].join(', '),
   )
 
   return [...gauges, ...(spec.costUsd === null ? [] : [words().sessionAt(costText(spec.costUsd))])].join(' · ')

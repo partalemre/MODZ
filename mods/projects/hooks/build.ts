@@ -25,7 +25,7 @@ const add = (a: Tokens, b: Tokens): Tokens => ({
   input: a.input + b.input, cacheWrite: a.cacheWrite + b.cacheWrite, cacheRead: a.cacheRead + b.cacheRead, output: a.output + b.output,
 })
 
-const sumOf = (file: FileSum): Tokens => Object.values(file.models).reduce<Tokens>((all, model) => add(all, model), NO_TOKENS)
+export const sumOf = (file: FileSum): Tokens => Object.values(file.models).reduce<Tokens>((all, model) => add(all, model), NO_TOKENS)
 
 const msOf = (iso: string): number => {
   const ms = Date.parse(iso)
@@ -33,11 +33,18 @@ const msOf = (iso: string): number => {
   return Number.isNaN(ms) ? 0 : ms
 }
 
+// An hour key, `YYYY-MM-DDTHH`, read as the start of its hour.
+const HOUR_START = ':00:00.000Z'
+
+// What a file spent in the last 7 days, answer by answer: a long chat touched today did most of its work earlier.
+const weekOf = (file: FileSum, nowMs: number): number => Object.entries(file.hours ?? {})
+  .reduce((sum, [hour, tokens]) => (nowMs - msOf(`${hour}${HOUR_START}`) < WEEK_MS ? sum + tokens : sum), 0)
+
 const isWork = (file: FileSum): boolean => file.tools >= WORK_TOOLS || sumOf(file).output >= WORK_OUTPUT
 
 const later = (a: string, b: string): string => (msOf(a) >= msOf(b) ? a : b)
 
-export type Grown = Omit<Project, 'git' | 'plans' | 'percent' | 'estimate' | 'leftOff'> & { newest: FileSum | null }
+export type Grown = Omit<Project, 'git' | 'plans' | 'percent' | 'estimate' | 'leftOff' | 'chats'> & { newest: FileSum | null; chatFiles: FileSum[] }
 
 // One project per piece of work: a clone or a plain copy of a project is another folder of it, never a second row.
 export type Found = { grown: Grown; plans: PlanRow[]; firstCommit: string }
@@ -81,6 +88,7 @@ function joinTwo(lead: Found, other: Found): Found {
     kinds: joinKinds(a.kinds, b.kinds),
     runs: runs.slice(0, MAX_RUNS),
     newest: isNewer ? b.newest : a.newest,
+    chatFiles: [...a.chatFiles, ...b.chatFiles],
     also: [...(a.also ?? []), b.root, ...(b.also ?? [])],
   }
 
@@ -111,7 +119,7 @@ export function joinCopies(found: readonly Found[]): Found[] {
 }
 
 const fresh = (root: string, isGit: boolean): Grown => ({
-  root, name: baseOf(root), isGit, isLive: false, lastAt: '', sessions: 0, tokens: NO_TOKENS, byModel: {}, week: 0, kinds: [], runs: [], newest: null,
+  root, name: baseOf(root), isGit, isLive: false, lastAt: '', sessions: 0, tokens: NO_TOKENS, byModel: {}, week: 0, kinds: [], runs: [], newest: null, chatFiles: [],
 })
 
 function runOf(file: FileSum, nowMs: number): AgentRun {
@@ -156,13 +164,14 @@ export function growProjects(files: readonly FileSum[], ctx: { roots: ReadonlyMa
     const tokens = sumOf(file)
     project.tokens = add(project.tokens, tokens)
     for (const [model, sum] of Object.entries(file.models)) project.byModel[model] = add(project.byModel[model] ?? NO_TOKENS, sum)
-    if (nowMs - msOf(file.last) < WEEK_MS) project.week += spent(tokens)
+    project.week += weekOf(file, nowMs)
     project.lastAt = later(project.lastAt, file.last)
     if (nowMs - file.mtimeMs < LIVE_MS) project.isLive = true
     if (isAgentFile(file.path)) {
       allRuns.set(info.root, [...(allRuns.get(info.root) ?? []), runOf(file, nowMs)])
     } else {
       project.sessions += 1
+      if (isWork(file)) project.chatFiles.push(file)
       if (isWork(file) && (project.newest === null || msOf(file.last) > msOf(project.newest.last))) project.newest = file
     }
   }
@@ -185,7 +194,13 @@ export function isShown(project: Grown, ctx: { home: string; hidden: ReadonlySet
 }
 
 // A snapshot says who was live when it was read: an older one, restored from disk or left by a closed pane, no longer knows.
-export const withLiveNow = (snapshot: Snapshot, nowMs: number): Snapshot => (nowMs - snapshot.at < LIVE_MS ? snapshot : { ...snapshot, projects: snapshot.projects.map(project => ({ ...project, isLive: false })) })
+// Its chats and helper runs too: the pane's detail draws their live marks from the same snapshot.
+export function withLiveNow(snapshot: Snapshot, nowMs: number): Snapshot {
+  if (nowMs - snapshot.at < LIVE_MS) return snapshot
+  const still = <T extends { isLive: boolean }>(one: T): T => ({ ...one, isLive: false })
+
+  return { ...snapshot, projects: snapshot.projects.map(project => ({ ...still(project), chats: project.chats.map(still), runs: project.runs.map(still) })) }
+}
 
 export const byRecent = <T extends { lastAt: string }>(a: T, b: T): number => msOf(b.lastAt) - msOf(a.lastAt)
 

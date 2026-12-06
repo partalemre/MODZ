@@ -1,10 +1,13 @@
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './budget'
 
 import { cardOf, focusOf, presenceOf, rowsOf } from '../hooks/hub'
 import type { Presence } from '../hooks/hub'
-import { shortValue, sizesOf } from '../hooks/hub-draw'
 import type { HubCard } from '../types'
 import { stubWorld } from './world'
+import { viewOf } from '../hooks/view'
+import { setLang } from '../hooks/kit/lang'
+import { hubWords } from '../hooks/words'
 
 const PANE = { plugin: 'modz', component: 'Pane', requestId: 'modz', viewport: { columns: 100, rows: 40 }, props: { bodyColumns: 50 } } as const
 
@@ -74,11 +77,12 @@ const transceiverReporter = {
 
 // A mod's answer to the hub's open request, as every MODZ mod gives it once its pane is open: `/shown <pane>`.
 // A stand-in loads beneath the hub and so never hears the hub's own write; the test says when it answers.
-const agentsMod = {
-  name: 'savvy-progress',
+// replay-theater's pane is its own (the Agents, Plan, Tests and other pages are drawn in the hub's pane, hooks/pages/).
+const replayMod = {
+  name: 'replay-theater',
   register(on: any) {
     on('command.run', { command: 'shown' }, async ($: any, e: any, next: any) => {
-      await $.state.set({ plugin: 'savvy-progress', key: 'shown' }, { pane: e.args, at: 1 })
+      await $.state.set({ plugin: 'replay-theater', key: 'shown' }, { pane: e.args, at: 1 })
 
       return next(e)
     })
@@ -109,11 +113,11 @@ test('by default nothing opens until /modz', async ($: any, on: any) => {
   expect(w.opened).toEqual([])
   await $.command.run({ command: 'modz', args: '' })
 
-  expect(w.opened).toEqual(['modz', 'close:modz-mods'])
+  expect(w.opened).toEqual(['modz'])
 })
 
 for (const surface of ['terminal', 'desktop'] as const) {
-  test(`pressing a row swaps the panel to that mod and the catalog swaps with the hub (${surface})`, { options: { openOnStart: true }, plugins: [agentsMod] }, async ($: any, on: any) => {
+  test(`pressing a row swaps the panel to that mod and the catalog swaps with the hub (${surface})`, { options: { openOnStart: true }, plugins: [replayMod] }, async ($: any, on: any) => {
     const w = stubWorld(on)
     const asked: unknown[] = []
     on('state.set', { plugin: 'modz', key: 'open' }, (_: unknown, e: any, next: any) => {
@@ -130,22 +134,24 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await $.session.start({ surface, isInteractive: true, cwd: '/work' })
     const ui = await $.ui.mount({ ...PANE, surface })
     w.opened.length = 0
-    await ui.press({ key: 'open-agents' })
-    expect(asked).toEqual(['agents'])
+    await ui.press({ key: 'open-replay' })
+    expect(asked).toEqual(['replay'])
     expect(w.opened).toEqual([])
-    await $.command.run({ command: 'shown', args: 'agents' })
+    await $.command.run({ command: 'shown', args: 'replay' })
     expect(w.opened).toEqual(['close:modz', 'close:modz-mods'])
     // The hub stands alone before it asks, then the mod's pane takes the stage.
-    expect(staged).toEqual(['modz', 'agents'])
+    expect(staged).toEqual(['modz', 'replay'])
 
     await $.command.run({ command: 'modz', args: '' })
-    expect(staged).toEqual(['modz', 'agents', 'modz'])
+    expect(staged).toEqual(['modz', 'replay', 'modz'])
     w.opened.length = 0
+    // The hub's own upkeep rows wait in a folded section.
+    await ui.press({ key: 'fold-upkeep' })
     await ui.press({ key: 'open-modz-mods' })
-    expect(w.opened).toEqual(['modz-mods', 'close:modz'])
-    expect(staged).toEqual(['modz', 'agents', 'modz', 'modz-mods'])
-    const catalog = await $.ui.mount({ ...PANE, requestId: 'modz-mods', surface })
-    expect(await catalog.find({ key: 'mod-savvy-progress' })).toBeDefined()
+    // The catalog is a page of the hub's one pane: the pane comes forward, nothing else opens.
+    expect(w.opened).toEqual(['modz'])
+    expect(staged).toEqual(['modz', 'replay', 'modz', 'modz-mods'])
+    expect(await ui.find({ key: 'mod-savvy-progress' })).toBeDefined()
   })
 
   test(`a mod that does not answer leaves the hub in the panel (${surface})`, { options: { openOnStart: true } }, async ($: any, on: any) => {
@@ -153,9 +159,9 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await $.session.start({ surface, isInteractive: true, cwd: '/work' })
     const ui = await $.ui.mount({ ...PANE, surface })
     w.opened.length = 0
-    await ui.press({ key: 'open-agents' })
+    await ui.press({ key: 'open-replay' })
     expect(w.opened).toEqual([])
-    expect(await ui.find({ key: 'open-agents' })).toBeDefined()
+    expect(await ui.find({ key: 'open-replay' })).toBeDefined()
   })
 }
 
@@ -211,47 +217,32 @@ function beneath(element: any): any[] {
   return children.flatMap((child: any) => [child, ...beneath(child)])
 }
 
-test('on the desktop the whole row is the press: plain blank buttons over a still drawing, live work in the glyph', { plugins: [transceiverReporter] }, async ($: any, on: any) => {
+test('on the desktop a row is real text: its name a plain button labelled with the title, its words Text, live work in the mark', { plugins: [transceiverReporter] }, async ($: any, on: any) => {
   stubWorld(on)
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
   await $.command.run({ command: 'say', args: JSON.stringify(card('transceiver', { tone: 'live', detail: '2 okunmamış' })) })
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
-  const row = await ui.find({ type: 'Box', key: 'row-transceiver' })
-  const inside = beneath(row)
-  const drawing = inside.find(element => element.type === 'Svg')
-  const over = inside.find(element => element.type === 'Box' && element.props?.position === 'absolute')
-  // A frame would sit over the buttons and take the click, so the drawing is an image, held still. (The harness
-  // does not show a box's hover; the wash is checked on the desktop with bin/modz shot.)
-  expect(drawing?.props?.isInteractive).toBeUndefined()
-  expect(String(drawing?.props?.source)).toContain('animation:none!important')
-  const buttons = beneath(over).filter(element => element.type === 'Button')
-  expect(buttons.some(button => button.props?.key === 'open-transceiver')).toBe(true)
-  // A desktop paints a button's label: each is blank Hangul fillers, never cut to "…"; the drawing's alt names it.
-  expect(buttons.every(button => button.props?.plain === true && /^\u3164+$/.test(button.props?.label))).toBe(true)
-  expect(drawing?.props?.alt).toMatch(/^Transceiver.*2 okunmamış/)
-  expect(over?.props).toMatchObject({ top: 0, bottom: 0, left: 0, right: 0 })
-  // Live work lights the row's pixel glyph in clay; the value's words stay quiet.
-  expect(String(drawing?.props?.source)).toMatch(/<g class="fg-edit"><rect/)
-  expect(String(drawing?.props?.source)).not.toContain('chev')
+  const inside = beneath(await ui.find({ type: 'Box', key: 'row-transceiver' }))
+  const button = inside.find(element => element.type === 'Button')
+  const mark = inside.find(element => element.type === 'Svg')
+
+  // The label is the title alone, the same on every draw: a woken engine replays a press only on the same label.
+  expect(button?.props).toMatchObject({ key: 'open-transceiver', label: 'Ekip mesajları', plain: true })
+  expect(await ui.find({ type: 'Text', text: /^2 okunmamış$/ })).toBeDefined()
+  // The only picture is the small pixel mark, in its mod's colour (transceiver reads: Tide); live work breathes.
+  expect(String(mark?.props?.source)).toMatch(/<g class="fg-read breathe"><rect/)
+  expect(String(mark?.props?.source)).not.toContain('<text')
 })
 
-test('on the desktop no card above the list repeats a row', { plugins: [transceiverReporter] }, async ($: any, on: any) => {
+test('on the desktop a quiet row says what it is for under its name, and no card above the list repeats a row', { plugins: [transceiverReporter] }, async ($: any, on: any) => {
   stubWorld(on)
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
   await $.command.run({ command: 'say', args: JSON.stringify(card('transceiver', { tone: 'live', detail: '2 okunmamış' })) })
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
 
-  expect(await ui.find({ type: 'Box', key: 'head-card' })).toBeUndefined()
-  expect(await ui.find({ key: 'open-focus' })).toBeUndefined()
-  expect((await ui.findAll({ type: 'Svg' })).filter((svg: any) => /2 okunmamış/.test(svg.props.alt))).toHaveLength(1)
-})
-
-test('a value too long for its row is shortened at a word, never mid-word', () => {
-  expect(shortValue('2 oda', 200)).toBe('2 oda')
-  expect(shortValue('30 nokta · son 6 sa önce', 80)).toBe('30 nokta')
-  expect(shortValue('257 değişiklik commit edilmedi', 110)).toBe('257 değişiklik')
-  expect(shortValue('30 nokta · son 6 sa önce', 30)).toBe('')
-  expect(shortValue('çokçokçokuzunbirkelime', 40).endsWith('…')).toBe(true)
+  expect(await ui.find({ type: 'Text', text: /^Bir turun yaptıklarını geri al$/ })).toBeDefined()
+  expect(await ui.findAll({ type: 'Text', text: /2 okunmamış/ })).toHaveLength(1)
+  expect(await ui.findAll({ type: 'Button', key: 'open-transceiver' })).toHaveLength(1)
 })
 
 test('a desktop that comes back with no hub gets it again; one that still has it gets no second', { options: { openOnStart: true } }, async ($: any, on: any) => {
@@ -271,16 +262,24 @@ test('a desktop that comes back with no hub gets it again; one that still has it
   expect(opens()).toBe(before + 1)
 })
 
-test('the hub grows with its pane: a wide one gets taller rows and larger type, a narrow one stays compact', () => {
-  const narrow = sizesOf(280)
-  const wide = sizesOf(640)
-  expect(narrow.row).toBe(30)
-  expect(wide.row).toBeGreaterThan(narrow.row)
-  expect(wide.title.size).toBeGreaterThan(narrow.title.size)
-  expect(sizesOf(520)).toEqual(wide)
-  // Every box between is whole pixels: a fraction of a pixel leaves the desktop pane blank.
-  for (let width = 240; width <= 700; width += 7) {
-    const z = sizesOf(width)
-    expect([z.row, z.section, z.head].every(Number.isInteger)).toBe(true)
-  }
+
+test('the terminal digits follow the drawn rows: "Now" first, then the sections; folded upkeep rows take none', () => {
+  const market = { name: 'modz', mods: ['savvy-progress', 'test-badge'].map(name => ({ name, isEnabled: true })) } as never
+  const cards = { 'savvy-progress': card('agents', { tone: 'live', detail: '1 ajan çalışıyor', at: 5 }) }
+  const parts = { market, cards, layout: { hidden: [], order: [] }, isEditing: false, unanswered: null, now: 10, isUsageHosting: false }
+  const frame = { surface: 'terminal', columns: 80, theme: 'auto', actions: {} } as never
+  const digits = (view: ReturnType<typeof viewOf>) => Object.fromEntries([...view.now.map(item => item.row), ...view.rows].map(row => [row.entry.pane, row.hotkey]))
+
+  const shut = digits(viewOf({ ...parts, isUpkeepOpen: false }, frame))
+  expect(shut['modz-mods']).toBe(null)
+  expect(Object.values(shut).filter(Boolean).sort()).toEqual(['1', '2'])
+  const open = digits(viewOf({ ...parts, isUpkeepOpen: true }, frame))
+  expect(open['modz-mods']).toBe('3')
+})
+
+test('the shut upkeep fold names two of its rows, then how many more', () => {
+  setLang('tr')
+
+  expect(hubWords().folded(['Modlar'])).toBe('▸ Modlar')
+  expect(hubWords().folded(['Modlar', 'Araç bağlantıları', 'Kullanılmayan eklentiler', 'Güncellemeler'])).toBe('▸ Modlar · Araç bağlantıları +2')
 })

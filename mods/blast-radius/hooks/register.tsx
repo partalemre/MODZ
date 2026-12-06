@@ -25,11 +25,14 @@ import type { Risk } from './classify'
 import { editHooks } from './collide'
 import { PANE_ID, SLEEP_TIMEOUT_MS, current, dropStaleTab, hold, markAnswered, take, unheld } from './hold'
 import type { Decision, Held, HoldIo } from './hold'
+import { WHY, brokeWhy, refusal, whyOf } from './refuse'
 import { houseHooks, resetHouse } from './house'
 import { setLang } from './lang'
 import { measure, missingFolder } from './measure'
 import type { Report, Run } from './report'
 import { pinned } from './pin'
+import { outsideScratch } from './scratch'
+import { resetShip, shipHooks } from './ship'
 import { resolveLight } from './theme'
 import { viewOf } from './view'
 import { words } from './words'
@@ -56,27 +59,10 @@ async function tellHub($: EngineInterface, command: string | null): Promise<void
   const short = command !== null && command.length > HUB_COMMAND_CHARS ? `${command.slice(0, HUB_COMMAND_CHARS)}…` : command
   const said = short === null ? { detail: '', tone: 'idle' as const } : { detail: words().hubWaiting(short), tone: 'warn' as const }
   try {
-    await $.state.set(HUB, { pane: PANE_ID, ...said, at: await $.clock.now().catch(() => Date.now()), title: 'Blast Radius', icon: 'shield', section: 'safety', isBandOnly: true })
+    await $.state.set(HUB, { pane: PANE_ID, ...said, at: await $.clock.now().catch(() => Date.now()), title: words().hubTitle, icon: 'shield', section: 'safety', isBandOnly: true })
   } catch {
     $.ui.log('blast-radius: could not tell the MODZ panel', { to: 'debug' })
   }
-}
-
-const WHY: Record<Exclude<Decision, 'proceed' | 'cancel'>, string> = {
-  timeout: 'no answer within 10 minutes',
-  interrupted: 'the turn was interrupted',
-  error: 'Blast Radius hit an error while holding it',
-}
-
-const refusal = (why: string, summary: string): { deny: string } => ({
-  deny: `Blast Radius held this command and did not run it: ${why}. It would have: ${summary}. Do not retry it unless the user asks you to.`,
-})
-
-function whyOf(decision: Decision | null): string {
-  if (decision === 'cancel') return words().cancelWhy
-  if (decision === null || decision === 'proceed') return WHY.error
-
-  return WHY[decision]
 }
 
 // Resolves a `cd` target to an absolute folder, or null if it doesn't exist.
@@ -120,8 +106,9 @@ async function survey($: EngineInterface, risky: Risky): Promise<boolean> {
 
 // No card can be answered in a subagent's loop or where no screen is attached: a `claude -p` run, but
 // also a desktop chat left in the background or driven over Remote Control.
+// A turn started by a background event may have no surface to ask about at all: that is no one to answer either.
 const isUnattended = async ($: EngineInterface, agentId: string | undefined): Promise<boolean> =>
-  agentId !== undefined || (await $.session.surfaces()).length === 0
+  agentId !== undefined || (await $.session.surfaces().catch(() => [])).length === 0
 
 /** True only when the person chose to run it; a dismissed dialog or a -p run (it rejects) keeps the work. */
 async function askedToRun($: EngineInterface, summary: string): Promise<boolean> {
@@ -206,6 +193,7 @@ function holdHooks(on: On): void {
   on('session.start', async ($, e, next) => {
     setLang(await $.env.get('MODZ_LANG').catch(() => undefined))
     resetHouse()
+    resetShip()
     try {
       await refreshTheme($)
     } catch {
@@ -217,7 +205,7 @@ function holdHooks(on: On): void {
 
   on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
     const command = String(e.command ?? '')
-    const risks = classifyAll(command)
+    const risks = await outsideScratch($, classifyAll(command))
     if (risks.length === 0) return next(e)
     if (await isUnattended($, e.agentId)) return (await refuseUnattended($, { command, risks, isSubagent: e.agentId !== undefined })) ?? next(e)
     const mine = await take(holdIo($), { command, signal: next.signal, canStrike: true })
@@ -238,13 +226,14 @@ function holdHooks(on: On): void {
     }
     sayKept($, mine.decision)
 
-    return refusal(whyOf(mine.decision), risky.summary)
+    return refusal(whyOf(mine), risky.summary)
   }).catch(($, e, next) => {
     // Fail closed: a hook that threw, overran or was re-entered refuses a risky command.
     if (String(next.error.kind) !== 're-entry' && next.called) return next(e)
-    if (classify(String(e.command ?? '')) === null) return next(e)
+    const risk = classify(String(e.command ?? ''))
+    if (risk === null) return next(e)
 
-    return refusal(WHY.error, 'a risky command')
+    return refusal(brokeWhy(next.error.message ?? next.error.kind), risk.label)
   })
 }
 
@@ -253,7 +242,7 @@ function dropTabSoon($: EngineInterface): void {
   $.clock.after(0, () => {
     dropStaleTab({
       isListed: async () => (await $.ui.panes()).some(pane => pane.id === PANE_ID),
-      open: rows => $.ui.open({ id: PANE_ID, title: 'Blast Radius', rows }),
+      open: rows => $.ui.open({ id: PANE_ID, title: words().hubTitle, rows }),
       close: () => $.ui.close({ id: PANE_ID }),
     }).catch(cause => $.ui.log(`blast-radius: could not drop a stale tab: ${String(cause)}`, { to: 'debug' }))
   })
@@ -291,4 +280,5 @@ export const register: Register = on => {
   houseHooks(on)
   editHooks(on)
   drawHooks(on)
+  shipHooks(on)
 }

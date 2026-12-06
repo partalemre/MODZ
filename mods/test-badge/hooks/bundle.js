@@ -69,28 +69,30 @@ const TR = {
   testsTimeout: "testler çok uzun sürdü",
   testsNotStarted: "testler başlamadı",
   testsPassed: "testler geçti",
-  testsFailed: "testler kaldı",
+  testsFailed: "testler başarısız",
+  testsNone: "hiç test çalışmadı",
   testsRunning: "testler çalışıyor…",
   runningTail: "çalışıyor…",
   running: "çalışıyor",
   testTimeout: "test çok uzun sürdü",
   testNotStarted: "test başlamadı",
   testPassed: "test geçti",
-  testFailed: "test kaldı",
+  testFailed: "testler başarısız",
   testRunning: "test çalışıyor",
   passedOf: (passed, total) => `${passed}/${total} geçti`,
-  failedOf: (failed, total) => `${failed}/${total} kaldı`,
+  failedOf: (failed, total) => `${failed}/${total} başarısız`,
   lintTimeout: "yazım kuralları çok uzun sürdü",
   lintNotStarted: "yazım kuralları başlamadı",
   lintClean: "yazım kuralları tamam",
   lintErrors: (errors) => `yazım kuralları: ${errors} hata`,
-  lintFailed: "yazım kuralları kaldı",
+  lintFailed: "yazım kuralları sorun buldu",
   verdict: {
     running: "Testler çalışıyor…",
     notRun: "Henüz test çalıştırılmadı",
     noCommand: "Test komutu bulunamadı",
     everything: "Her şey yolunda",
     passHere: "Bu bilgisayarda tüm testler geçti",
+    noneRan: "Hiç test çalışmadı: test komutu çalıştırılacak test bulamadı",
     passGithubBusy: "Testler geçti, GitHub hâlâ kontrol ediyor",
     lintClean: "Yazım kuralları denetimi temiz",
     failing: (n) => `${n} test başarısız`,
@@ -114,6 +116,7 @@ const TR = {
     nPassed: (n) => `${n} test geçti`,
     nFailed: (failed, total) => `${failed}/${total} başarısız`,
     failed: "başarısız",
+    noneRan: "hiç test çalışmadı",
     failedYet: (passed) => `başarısız · ${passed} geçti`,
     clean: "temiz",
     problems: (n) => `${n} sorun`,
@@ -147,9 +150,11 @@ const TR = {
   checkNames: { tests: "testler", lint: "yazım kuralları denetimi" },
   whyTimeout: "zaman aşımına uğradı",
   whyNotStarted: "başlatılamadı",
-  whyUnread: "kaldı; hata yeri okunamadı",
+  whyUnread: "başarısız; hatanın yeri okunamadı",
   noFile: "dosya belirtilmemiş",
-  errorCount: (count) => `${count} hata`,
+  openAt: "Hatanın yerini aç",
+  testCount: (count) => `${count} test başarısız`,
+  problemCount: (count) => `${count} sorun`,
   details: "Ayrıntı",
   compileError: "kod derlenemedi",
   paneTitle: "Testler",
@@ -167,7 +172,7 @@ ${commands.join(`
     yes: "Evet, çalıştır",
     no: "Hayır"
   },
-  fixSuggestion: "test-badge’in bulduğu kalan testleri düzelt",
+  fixSuggestion: "test-badge’in bulduğu başarısız testleri düzelt",
   fixContext: (command, root) => `test-badge, ${root} içinde \`${command}\` çalıştırdı ve kaldı. Çıktı:`,
   ci: {
     eyebrow: "GitHub",
@@ -202,6 +207,7 @@ const EN = {
   testsNotStarted: "tests didn't start",
   testsPassed: "tests passed",
   testsFailed: "tests failed",
+  testsNone: "no tests ran",
   testsRunning: "tests running…",
   runningTail: "running…",
   running: "running",
@@ -223,6 +229,7 @@ const EN = {
     noCommand: "No test command found",
     everything: "Everything passes",
     passHere: "All tests pass on this computer",
+    noneRan: "No tests ran: the test command found no tests to run",
     passGithubBusy: "Tests pass, GitHub is still checking",
     lintClean: "The style-rule check is clean",
     failing: (n) => plural(n, "test", "tests") + " failing",
@@ -246,6 +253,7 @@ const EN = {
     nPassed: (n) => `${plural(n, "test", "tests")} passed`,
     nFailed: (failed, total) => `${failed} of ${total} failed`,
     failed: "failed",
+    noneRan: "no tests ran",
     failedYet: (passed) => `failed · ${passed} passed`,
     clean: "clean",
     problems: (n) => plural(n, "problem", "problems"),
@@ -281,7 +289,9 @@ const EN = {
   whyNotStarted: "couldn't start",
   whyUnread: "failed; couldn't tell where",
   noFile: "no file given",
-  errorCount: (count) => plural(count, "error", "errors"),
+  openAt: "Open where it failed",
+  testCount: (count) => `${plural(count, "test", "tests")} failed`,
+  problemCount: (count) => plural(count, "problem", "problems"),
   details: "Details",
   compileError: "code wouldn't build",
   paneTitle: "Tests",
@@ -460,7 +470,7 @@ const eslint = (lines, ctx) => {
     const entry = /^\s+(\d+):\d+\s+error\s+(.+?)(?:\s{2,}(\S+))?\s*$/.exec(row);
     if (entry !== null)
       out.push(failure({ file, line: lineNumber(entry[1]), name: entry[2] ?? "", message: entry[3] ?? "", suite: "lint" }, ctx));
-    else if (/^(?:[A-Za-z]:)?[\\/]?[^\s:]+\.\w+$/.test(row))
+    else if (/^(?:[A-Za-z]:)?[\\/]?[^\s:>][^:]*\.\w+$/.test(row))
       file = row;
   }
   return out;
@@ -488,6 +498,7 @@ const TAIL_LINES = 6;
 const SECOND$1 = 1000;
 const MINUTE = 60 * SECOND$1;
 const HOUR = 60 * MINUTE;
+const PYTEST_NONE_EXIT = 5;
 const num = (text, re) => Number(re.exec(text)?.[1] ?? 0);
 const cargo = (text) => {
   const lines = [...text.matchAll(/test result: \w+\. (\d+) passed; (\d+) failed/g)];
@@ -523,11 +534,16 @@ const phpunit = (text) => {
   const failed = num(line[0], /Failures: (\d+)/) + num(line[0], /Errors: (\d+)/);
   return { passed: Number(line[1]) - failed, failed };
 };
-const goPackages = (text) => {
-  const passed = (text.match(/^ok\s+\S+/gm) ?? []).length;
-  const failed = (text.match(/^FAIL\s+\S+/gm) ?? []).length;
-  return passed + failed === 0 ? null : { passed, failed };
+const isGoEmpty = (text) => {
+  const goLines = text.split(`
+`).filter((line) => /^(ok|FAIL|\?)\s+\S+/.test(line));
+  return goLines.length > 0 && goLines.every((line) => /\[no test files\]|\[no tests to run\]/.test(line));
 };
+const noneRan = (text) => {
+  const said = /\bno tests ran\b|^No tests found|^No test files found|^No tests executed|^error: 0 test files matching/im.test(text);
+  return isGoEmpty(text) || said ? { passed: 0, failed: 0 } : null;
+};
+const WENT_WRONG = /^(INTERNALERROR>|ERROR\b|Error:|Pattern: \S.* - 0 matches|filter:\s|No tests match\b)/m;
 const dart = (text) => {
   const line = [...text.matchAll(/^\d+:\d+ \+(\d+)(?: ~\d+)?(?: -(\d+))?:/gm)].at(-1);
   return line === undefined ? null : { passed: Number(line[1]), failed: Number(line[2] ?? 0) };
@@ -558,7 +574,14 @@ const maven = (text) => {
   const failed = Number(line[2]) + Number(line[3]);
   return { passed: Number(line[1]) - failed - Number(line[4]), failed };
 };
-const EXTRACTORS = [cargo, jestLike, pytest, dart, mocha, tap, phpunit, rspec, xctest, unittest, deno, maven, goPackages];
+const gradle = (text) => {
+  const line = [...text.matchAll(/(\d+) tests? completed, (\d+) failed(?:, (\d+) skipped)?/g)].at(-1);
+  if (line === undefined)
+    return null;
+  const failed = Number(line[2]);
+  return { passed: Number(line[1]) - failed - Number(line[3] ?? 0), failed };
+};
+const EXTRACTORS = [cargo, jestLike, pytest, dart, mocha, tap, phpunit, rspec, xctest, unittest, deno, maven, gradle, noneRan];
 function tailOf(text, isFailing, failures) {
   if (!isFailing || failures.length > 0)
     return [];
@@ -573,6 +596,12 @@ function parseTests(output, exitCode, ctx) {
   const tail = tailOf(text, status === "fail", failures);
   if (counts === null)
     return { status, passed: null, total: null, errors: null, failures, tail };
+  const isPytestOther = /\bno tests ran in \d/.test(text) && exitCode !== PYTEST_NONE_EXIT;
+  const isGoOther = isGoEmpty(text) && exitCode !== 0;
+  const isSaidNone = noneRan(text) !== null && !WENT_WRONG.test(text) && !isPytestOther && !isGoOther;
+  const isNone = counts.passed === 0 && counts.failed === 0 && failures.length === 0 && (exitCode === 0 || isSaidNone);
+  if (isNone)
+    return { status: "pass", passed: 0, total: 0, errors: null, failures, tail: [] };
   return { status, passed: counts.passed, total: counts.passed + counts.failed, errors: null, failures, tail };
 }
 function countOf$1(match, exitCode) {
@@ -589,6 +618,7 @@ function parseLint(output, exitCode, ctx) {
   const status = exitCode === 0 && (errors ?? 0) === 0 ? "pass" : "fail";
   return { status, passed: null, total: null, errors, failures, tail: tailOf(text, status === "fail", failures) };
 }
+const ranNone = (outcome) => outcome.status === "pass" && outcome.total === 0;
 function ago(ms) {
   const { ago: says } = words();
   if (ms < MINUTE)
@@ -603,8 +633,11 @@ function testsText(outcome) {
     return says.testsTimeout;
   if (outcome.status === "error")
     return says.testsNotStarted;
-  if (outcome.total !== null)
-    return says.testsCount(outcome.passed, outcome.total);
+  if (ranNone(outcome))
+    return says.testsNone;
+  const isCounted = outcome.total !== null && !(outcome.status === "fail" && (outcome.passed ?? 0) >= outcome.total);
+  if (isCounted)
+    return says.testsCount(outcome.passed, outcome.total ?? 0);
   return outcome.status === "pass" ? says.testsPassed : says.testsFailed;
 }
 function lintText(outcome) {
@@ -629,6 +662,7 @@ function badgeText(badge, now) {
     return;
   return `${parts.join(" · ")} · ${ago(now - badge.finishedAt)}`;
 }
+const needsLook = (badge) => isFailing(badge) || badge.tests !== null && ranNone(badge.tests);
 function isFailing(badge) {
   return [badge.tests, badge.lint].some((outcome) => outcome !== null && outcome.status !== "pass");
 }
@@ -652,6 +686,8 @@ function testsPill(outcome) {
     return { tone: "amber", glyph: "x", label: says.testTimeout };
   if (outcome.status === "error")
     return { tone: "amber", glyph: "x", label: says.testNotStarted };
+  if (ranNone(outcome))
+    return { tone: "amber", label: says.testsNone };
   const failed = failedOf(outcome);
   if (outcome.status === "pass")
     return { tone: "moss", glyph: "check", label: failed === null ? says.testPassed : says.passedOf(outcome.passed, outcome.total) };
@@ -693,6 +729,10 @@ function groupsOf(badge, filter) {
   const files = [...new Set(sorted.map((item) => item.file))];
   return files.map((file) => ({ file, failures: sorted.filter((item) => item.file === file) }));
 }
+function failureCount(failures) {
+  const says = words();
+  return failures.every((item) => item.suite === "unit" || item.suite === "e2e") ? says.testCount(failures.length) : says.problemCount(failures.length);
+}
 function durationText(ms) {
   if (ms === null || ms === undefined)
     return "";
@@ -706,44 +746,43 @@ function spanOf(failure) {
     return failure.line === null ? "—" : `:${failure.line}`;
   return failure.line === null ? name : `${name}:${failure.line}`;
 }
+const HASH_SEED = 5381;
+const HASH_MUL = 33;
+const ID_RADIX = 36;
+function failureId(failure) {
+  const words = `${failure.suite}:${failure.file ?? "-"}:${failure.line ?? "-"}:${failure.name}:${failure.message}`;
+  let hash = HASH_SEED;
+  for (const char of words)
+    hash = hash * HASH_MUL + char.charCodeAt(0) >>> 0;
+  return hash.toString(ID_RADIX);
+}
 
 const AUTO = { mode: "auto", isLight: false };
-const NEUTRALS = ["card", "inset", "line", "strong", "track", "hi", "mid", "lo"];
+const NEUTRALS = ["card", "inset", "line", "strong", "track", "hi", "mid", "lo", "on"];
 const ROLES = ["tide", "kiln", "iris", "moss", "amber", "flare", "orchid"];
-const DARK = {
-  card: "#1F1F1C",
-  inset: "#171715",
-  line: "#2E2E2A",
-  strong: "#45443F",
-  track: "#34332F",
-  hi: "#F0EEE8",
-  mid: "#C2BEB4",
-  lo: "#8E8A80",
-  tide: { fg: "#7FB6E8", tint: "#1E2B37", line: "#2F4A63" },
-  kiln: { fg: "#E58A5F", tint: "#38251D", line: "#6A3E2D" },
-  iris: { fg: "#B19CF3", tint: "#29243D", line: "#4A3F75" },
-  moss: { fg: "#6FC593", tint: "#1B2F25", line: "#2F5A42" },
-  amber: { fg: "#E9B949", tint: "#332D19", line: "#66552A" },
-  flare: { fg: "#F2727F", tint: "#3B2023", line: "#74343C" },
-  orchid: { fg: "#E07BC0", tint: "#351F2E", line: "#6B3A5C" }
+const ROLE_FG = {
+  tide: ["#7FB6E8", "#2464A0"],
+  kiln: ["#E58A5F", "#A94A26"],
+  iris: ["#B19CF3", "#6243C4"],
+  moss: ["#6FC593", "#1F6E43"],
+  amber: ["#E9B949", "#8A6000"],
+  flare: ["#F2727F", "#C0263A"],
+  orchid: ["#E07BC0", "#A8337F"]
 };
-const LIGHT = {
-  card: "#FFFFFF",
-  inset: "#F6F4EF",
-  line: "#E4E0D6",
-  strong: "#CFC9BC",
-  track: "#ECE8DF",
-  hi: "#1C1B19",
-  mid: "#4F4B44",
-  lo: "#77726A",
-  tide: { fg: "#2464A0", tint: "#E7F0F9", line: "#B9D3EC" },
-  kiln: { fg: "#A94A26", tint: "#FBEDE6", line: "#EFC6B4" },
-  iris: { fg: "#6243C4", tint: "#F0ECFC", line: "#CFC3F3" },
-  moss: { fg: "#1F6E43", tint: "#E4F4EA", line: "#B5DEC4" },
-  amber: { fg: "#8A6000", tint: "#FBF2D9", line: "#EBD48F" },
-  flare: { fg: "#C0263A", tint: "#FCE8EA", line: "#F1B9C0" },
-  orchid: { fg: "#A8337F", tint: "#FBE9F4", line: "#EDBFDC" }
-};
+const HEX_RADIX = 16;
+const alphaOf = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX)).join(",")},${alpha})`;
+function paletteOf(isLight) {
+  const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
+  const [tint, line] = isLight ? [0.1, 0.32] : [0.16, 0.36];
+  const swatch = (role) => {
+    const fg = ROLE_FG[role][isLight ? 1 : 0];
+    return { fg, tint: alphaOf(fg, tint), line: alphaOf(fg, line) };
+  };
+  const neutrals = isLight ? { on: "#FFFFFF", card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.52) } : { on: "rgba(0,0,0,.84)", card: ink(0.05), inset: ink(0.05), line: ink(0.14), strong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) };
+  return { ...neutrals, ...Object.fromEntries(ROLES.map((role) => [role, swatch(role)])) };
+}
+const DARK = paletteOf(false);
+const LIGHT = paletteOf(true);
 const THEME_KEY = {
   tide: "suggestion",
   kiln: "claude",
@@ -753,12 +792,6 @@ const THEME_KEY = {
   flare: "error",
   orchid: "merged"
 };
-function cardColors(theme) {
-  if (theme.mode === "auto")
-    return null;
-  const palette = theme.isLight ? LIGHT : DARK;
-  return { card: palette.card, line: palette.line };
-}
 function themeFrom(value) {
   const name = typeof value === "string" ? value.trim().toLowerCase() : "";
   if (name === "light")
@@ -960,21 +993,37 @@ function bandAlt(badge, now) {
   const parts = bandParts(badge, now);
   return [...parts.pills.map(pillText), parts.meta].filter((part) => part !== "").join(" · ");
 }
+const isGood = (part) => part.tone === "moss" || part.tone === "neutral";
+function keptPills(pills, room) {
+  const widthOf = (part) => pill({ x: 0, y: 0, label: part.label, role: part.tone, glyph: part.glyph }).width + PILL_GAP;
+  const byWeight = [...pills.filter((part) => !isGood(part)), ...pills.filter(isGood)];
+  const fits = new Set;
+  let used = 0;
+  for (const part of byWeight) {
+    if (fits.size > 0 && used + widthOf(part) - PILL_GAP > room)
+      continue;
+    fits.add(part);
+    used += widthOf(part);
+  }
+  return pills.filter((part) => fits.has(part));
+}
 function pillsSvg(view) {
   const parts = bandParts(view.badge, view.now);
+  const room = svgWidth(view.columns, { reserve: BUTTONS_RESERVE, min: 160, max: 1200, isBand: true });
+  const kept = keptPills(parts.pills, room);
   const body = [];
   let x = 0;
-  for (const part of parts.pills) {
+  for (const part of kept) {
     const drawn = pill({ x, y: 2, label: part.label, role: part.tone, glyph: part.glyph });
     body.push(drawn.svg);
     x += drawn.width + PILL_GAP;
   }
-  const room = svgWidth(view.columns, { reserve: BUTTONS_RESERVE, min: 160, max: 1200, isBand: true });
-  if (parts.meta !== "" && x + measure(parts.meta, META_FONT) + 4 <= room) {
+  const isWhole = kept.length === parts.pills.length;
+  if (isWhole && parts.meta !== "" && x + measure(parts.meta, META_FONT) + 4 <= room) {
     body.push(text({ ...META_FONT, x: x + 2, y: 16, text: parts.meta, ink: "lo" }));
     x += measure(parts.meta, META_FONT) + 4;
   }
-  const width = Math.min(Math.ceil(x), room);
+  const width = Math.ceil(x);
   return { source: svgDoc({ width, height: ROW_H$1, mode: view.theme.mode, body: body.join("") }), width };
 }
 function pillTexts(ui, view) {
@@ -1174,6 +1223,8 @@ function localTrouble({ tests, lint }) {
 }
 function passing({ badge, ci }) {
   const says = words().verdict;
+  if (badge.tests !== null && ranNone(badge.tests))
+    return { sentence: says.noneRan, tone: "amber" };
   if (ci !== null && (ci.phase === "passed" || ci.phase === "merged"))
     return { sentence: says.everything, tone: "moss" };
   if (ci !== null && countsOf(ci.checks).pending > 0)
@@ -1201,6 +1252,8 @@ function testsResult(outcome) {
     return { result: says.tooLong, state: "fail", role: "amber" };
   if (outcome.status === "error")
     return { result: says.noStart, state: "fail", role: "amber" };
+  if (ranNone(outcome))
+    return { result: says.noneRan, state: "skipped", role: "amber" };
   if (outcome.status === "pass")
     return { result: outcome.total === null ? says.passed : says.nPassed(outcome.total), state: "pass", role: "moss" };
   const failed = failedOf(outcome);
@@ -1286,6 +1339,8 @@ const STATE_GAP = 12;
 const CARD_ICON = 16;
 const CARD_TEXT_X = 26;
 const CARD_H = 60;
+const HEADLINE_LINES = 3;
+const HEADLINE_STEP = 20;
 const prTag = (n) => `${words().ci.eyebrow} · #${n}`;
 const wrapped = (lines, spec) => lines.map((one, n) => text({ ...BODY, x: 0, y: spec.y + n * BODY_LINE, text: one, ink: spec.ink })).join("");
 function ciHeadSvg(frame, spec) {
@@ -1319,7 +1374,7 @@ function dotOf(state, at) {
   if (state === "skipped") {
     return `<circle cx="${DOT_X}" cy="${mid}" r="${DOT_R - 0.75}" fill="none" stroke-width="1.5" style="stroke:var(--strong)"/>` + line({ x1: DOT_X - 1.75, y1: mid, x2: DOT_X + 1.75, y2: mid, ink: "lo" });
   }
-  const glyph = icon(state === "pass" ? "check" : "x", { x: DOT_X - 3, y: mid - 3, size: 6, ink: "card", stroke: 1.5 });
+  const glyph = icon(state === "pass" ? "check" : "x", { x: DOT_X - 3, y: mid - 3, size: 6, ink: "on", stroke: 1.5 });
   return `<circle cx="${DOT_X}" cy="${mid}" r="${DOT_R}" style="fill:var(--${role})"/>${glyph}`;
 }
 function checkRowSvg(frame, spec) {
@@ -1337,14 +1392,16 @@ function checkRowSvg(frame, spec) {
 function cardHeadSvg(frame, spec) {
   const headline = cardHeadline(spec.card);
   const room = frame.width - CARD_TEXT_X;
-  const body = icon("x", { x: 0, y: 13 - CARD_ICON + 3, size: CARD_ICON, ink: "flare", stroke: 1.5 }) + eyebrow({ x: CARD_TEXT_X, y: 13, width: room, label: prTag(spec.card.number) }) + text({ ...HEADLINE, x: CARD_TEXT_X, y: 36, text: fit(headline, room, HEADLINE), ink: "hi" }) + text({ ...CARD_SUB, x: CARD_TEXT_X, y: 54, text: fit(spec.title, room, CARD_SUB), ink: "lo" });
-  const source = svgDoc({ width: frame.width, height: CARD_H, mode: frame.mode, body });
-  return { source, width: frame.width, height: CARD_H, alt: `${prTag(spec.card.number)}: ${headline}` };
+  const lines = wrapText(headline, { width: room, font: HEADLINE, maxLines: HEADLINE_LINES });
+  const extra = (lines.length - 1) * HEADLINE_STEP;
+  const body = icon("x", { x: 0, y: 13 - CARD_ICON + 3, size: CARD_ICON, ink: "flare", stroke: 1.5 }) + eyebrow({ x: CARD_TEXT_X, y: 13, width: room, label: prTag(spec.card.number) }) + lines.map((one, index) => text({ ...HEADLINE, x: CARD_TEXT_X, y: 36 + index * HEADLINE_STEP, text: one, ink: "hi" })).join("") + text({ ...CARD_SUB, x: CARD_TEXT_X, y: 54 + extra, text: fit(spec.title, room, CARD_SUB), ink: "lo" });
+  const height = CARD_H + extra;
+  const source = svgDoc({ width: frame.width, height, mode: frame.mode, body });
+  return { source, width: frame.width, height, alt: `${prTag(spec.card.number)}: ${headline}` };
 }
 
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
 const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
-const HAS_DONE = /\bdata-m-done\b/;
 const WIDTH$2 = /\swidth="([\d.]+)"/;
 const CLASS = /\sclass="([^"]*)"/;
 const STYLE = /\sstyle="([^"]*)"/;
@@ -1372,9 +1429,9 @@ function slideFills(before, now) {
   });
 }
 function drawDone(before, now) {
-  if (HAS_DONE.test(before))
-    return now;
-  return now.replace(DONE, (tag) => withClass(tag, "m-draw", ' pathLength="1"'));
+  const had = (before.match(DONE) ?? []).length;
+  let index = 0;
+  return now.replace(DONE, (tag) => index++ < had ? tag : withClass(tag, "m-draw", ' pathLength="1"'));
 }
 function markChanges(before, now) {
   return drawDone(before, slideFills(before, now));
@@ -1382,24 +1439,34 @@ function markChanges(before, now) {
 
 const STAGGER_MS = 45;
 const EASE = "cubic-bezier(.2,.8,.2,1)";
-const SHEEN = "#A39E93";
+const INK = (cls) => `.${cls}{fill:#fff}@media (prefers-color-scheme: light){.${cls}{fill:#000}}`;
 const RULES = {
-  "m-in": `.m-in{animation:m-in .42s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(8px)}}`,
+  "m-in": `.m-in{animation:m-in .2s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(4px)}}`,
   "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
   "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
   "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
-  "m-flash": ".m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.9}to{opacity:0}}",
+  "m-pop": `.m-pop{transform-box:fill-box;transform-origin:center;animation:m-pop .32s ${EASE}}@keyframes m-pop{40%{transform:scale(1.14)}}`,
+  "m-flash": `${INK("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
   "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
   "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
   "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
   "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s ease-out infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
-  "m-wash": `.m-wash{fill:#8E8A80;opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.12}`,
-  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .2s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
+  "m-scan": `.m-scan{animation:m-scan 1.6s ${EASE} infinite}@keyframes m-scan{0%{opacity:0}20%,70%{opacity:1}to{opacity:0;transform:translateY(var(--m-scan,8px))}}`,
+  "m-write": `.m-write{stroke-dasharray:1;animation:m-write 1.4s ${EASE} infinite}@keyframes m-write{from{stroke-dashoffset:1}60%,to{stroke-dashoffset:0}}`,
+  "m-caret": ".m-caret{animation:m-caret 1s steps(1) infinite}@keyframes m-caret{50%{opacity:0}}",
+  "m-sweep": ".m-sweep{transform-box:fill-box;transform-origin:center;animation:m-sweep 1.6s ease-in-out infinite}@keyframes m-sweep{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}",
+  "m-ticks": `.m-ticks>*{animation:m-ticks 1.8s ${EASE} infinite}.m-ticks>:nth-child(2){animation-delay:.3s}.m-ticks>:nth-child(3){animation-delay:.6s}@keyframes m-ticks{0%,8%{opacity:0;transform:translateY(2px)}24%,84%{opacity:1;transform:none}to{opacity:0}}`,
+  "m-wash": `${INK("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
+  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .12s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
 };
 const REDUCED = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+function motionRules(body) {
+  const isNew = (name) => !body.includes(`@keyframes ${name}{`) && !body.includes(`.${name}{`);
+  return Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body) && isNew(name)).map((name) => RULES[name]).join("");
+}
 function motionCss(body) {
-  const used = Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body));
-  return used.length === 0 ? "" : `${used.map((name) => RULES[name]).join("")}${REDUCED}`;
+  const rules = motionRules(body);
+  return rules === "" ? "" : `${rules}${REDUCED}`;
 }
 Object.values(RULES).join("");
 const isEntering = (cue) => cue.phase === "enter";
@@ -1408,7 +1475,7 @@ function entering(body, cue, kind = "in") {
     return body;
   return `<g class="m-${kind}" style="animation-delay:${cue.order * STAGGER_MS}ms">${body}</g>`;
 }
-const FLASH = `<rect x="0" y="0" width="100%" height="100%" rx="10" fill="${SHEEN}" fill-opacity=".22" class="m-flash"/>`;
+const FLASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-flash"/>';
 const WASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-wash"/>';
 
 function stableDrawings() {
@@ -1490,7 +1557,7 @@ function picture(ui, drawing, key, opts) {
 }
 
 const WIDTH$1 = { min: 300, max: 880 };
-const ROW_WIDTH$1 = { min: 220, max: 860, reserve: 8 };
+const ROW_WIDTH = { min: 220, max: 860, reserve: 8 };
 const CARD_WIDTH = { min: 260, max: 1200, reserve: 8 };
 const GLYPH = { pending: "◐", pass: "✓", fail: "✕", skipped: "–" };
 const look = (role) => role === "lo" ? { dimColor: true } : { color: THEME_KEY[role] };
@@ -1516,7 +1583,7 @@ const headShows = (ci, frame) => ({ frame, number: ci.number, title: ci.title, p
 function richSection(ui, view) {
   const { Box, Link } = ui;
   const frame = { width: svgWidth(view.columns, WIDTH$1), mode: view.theme.mode };
-  const rowFrame = { width: svgWidth(view.columns, ROW_WIDTH$1), mode: view.theme.mode };
+  const rowFrame = { width: svgWidth(view.columns, ROW_WIDTH), mode: view.theme.mode };
   const { checks } = view.ci;
   return h(Box, {
     key: "tb-ci",
@@ -1550,9 +1617,10 @@ function textSection(ui, view) {
     justifyContent: "space-between",
     columnGap: 1
   }, h(Text, {
-    bold: true,
-    dimColor: true
-  }, `${ci.phase === "watching" ? "◐ " : ""}${says.title}`), h(Text, {
+    bold: true
+  }, ci.phase === "watching" ? h(Text, {
+    color: "claude"
+  }, "◐ ") : null, says.title), h(Text, {
     dimColor: true
   }, ci.checkedAt === null ? "" : says.checked(ago(view.now - ci.checkedAt)))), h(Text, {
     bold: true
@@ -1594,8 +1662,7 @@ function ciPart(ui, view) {
     key: "tb-ci",
     flexDirection: "column"
   }, h(Text, {
-    bold: true,
-    dimColor: true
+    bold: true
   }, words().github.title), h(Text, {
     dimColor: true,
     wrap: "wrap"
@@ -1631,7 +1698,6 @@ function cardActions(ui, view) {
 }
 function ciCardTree(ui, view, theirs) {
   const { Box, Text } = ui;
-  const colors = cardColors(view.theme);
   const frame = { width: svgWidth(view.columns, CARD_WIDTH), mode: view.theme.mode };
   const head = view.isRich ? plainPicture(ui, cardHeadSvg(frame, { card: view.card, title: view.title }), "tb-ci-card-head") : h(Box, {
     key: "tb-ci-card-head",
@@ -1640,13 +1706,12 @@ function ciCardTree(ui, view, theirs) {
   }, h(Text, {
     color: THEME_KEY.flare
   }, "✕"), h(Text, {
-    bold: true,
     dimColor: true
   }, `${words().ci.eyebrow} · #${view.card.number}`), h(Text, {
     bold: true,
     wrap: "truncate"
   }, cardHeadline(view.card)));
-  const frameProps = view.isRich ? { borderColor: colors?.line, backgroundColor: colors?.card, paddingX: 2, paddingY: 1 } : { borderDimColor: true, paddingX: 1 };
+  const frameProps = view.isRich ? { borderColor: THEME_KEY.flare, paddingX: 2, paddingY: 1 } : { borderDimColor: true, paddingX: 1 };
   return h(Box, {
     flexDirection: "column"
   }, h(Box, {
@@ -1665,6 +1730,8 @@ function testsPart(tests) {
     return says.testTimeout;
   if (tests.status === "error")
     return says.testNotStarted;
+  if (ranNone(tests))
+    return says.testsNone;
   const isCounted = tests.passed !== null && tests.total !== null && !(tests.status === "fail" && tests.passed >= tests.total);
   if (isCounted)
     return says.passedOf(tests.passed, tests.total);
@@ -1684,7 +1751,7 @@ function toneOf(badge) {
   const outcomes = [badge.tests, badge.lint].filter((one) => one !== null);
   if (outcomes.some((one) => one.status === "fail"))
     return "bad";
-  return outcomes.some((one) => one.status !== "pass") ? "warn" : "ok";
+  return outcomes.some((one) => one.status !== "pass" || ranNone(one)) ? "warn" : "ok";
 }
 function hubOf(badge) {
   if (badge.isRunning)
@@ -1819,6 +1886,11 @@ async function askFix($, card) {
   await $.prompt.submit({ text: fixPrompt(card) }).catch((error) => $.ui.log(`test-badge: could not send the CI prompt (${String(error)})`, { to: "debug" }));
 }
 async function openDetails($) {
+  const drawn = (await $.state.get({ plugin: "modz", key: "drawn" })).value;
+  if (Array.isArray(drawn) && drawn.includes(HUB_PANE)) {
+    await $.state.set({ plugin: "test-badge", key: "home" }, { pane: HUB_PANE, at: await $.clock.now() });
+    return;
+  }
   motion.reset();
   const opened = await $.ui.open({ id: PANE$1, title: words().paneTitle, focus: true });
   try {
@@ -1839,7 +1911,7 @@ function hookBand(on) {
     const card = await read($, ciCardAtom$1);
     if (card !== null && !await isOutranked($)) {
       const title = (await read($, ciAtom$3))?.title ?? "";
-      return pinned(e, ciCardTree(ui, { ...view, card, title, onAsk: () => void askFix($, card), onDismiss: () => void clearCard$1($) }, theirs));
+      return pinned(e, ciCardTree(ui, { ...view, card, title, onAsk: () => askFix($, card), onDismiss: () => clearCard$1($) }, theirs));
     }
     const now = await $.clock.now();
     const shown = await bandOf($, now);
@@ -1851,7 +1923,7 @@ function hookBand(on) {
       badge,
       now,
       hasDetails: !badge.isRunning && isFailing(badge),
-      onDetails: () => void openDetails($),
+      onDetails: () => openDetails($).catch((error) => $.ui.log(`test-badge: the details could not open (${String(error)})`, { to: "debug" })),
       onDismiss: badge.isRunning || !isNotice ? undefined : () => void update($, noticeAtom$2, () => null)
     }, theirs));
   });
@@ -2095,23 +2167,54 @@ function hookHandoff(on) {
   }).catch(($, e, next) => next(e));
 }
 
+const FILTERS = ["all", "unit", "e2e", "lint", "typecheck"];
+const SURFACES = ["terminal", "desktop", "mobile", "vscode"];
+function openOf(arg) {
+  try {
+    const pair = JSON.parse(String(arg));
+    if (!Array.isArray(pair))
+      return null;
+    const [index, surface] = pair;
+    if (!Number.isInteger(index) || index < 0 || typeof surface !== "string" || !SURFACES.includes(surface))
+      return null;
+    return { kind: "open", index, surface };
+  } catch {
+    return null;
+  }
+}
+function pagePressOf(value) {
+  if (typeof value !== "object" || value === null)
+    return null;
+  const { page, action, arg } = value;
+  if (page !== HUB_PANE)
+    return null;
+  if (action === "rerun")
+    return { kind: "rerun" };
+  if (action === "filter")
+    return typeof arg === "string" && FILTERS.includes(arg) ? { kind: "filter", filter: arg } : null;
+  return action === "open" ? openOf(arg) : null;
+}
+
 function overridesOf(options) {
   return { test: String(options.testCommand ?? ""), lint: String(options.lintCommand ?? ""), open: String(options.openCommand ?? "") };
 }
 
-const HOME_LABEL = "← modz";
-function HomeButton(ui, onPress) {
-  const { Box, Button } = ui;
+const HOME_LABEL = "‹ modz";
+function HomeButton(ui, onPress, title) {
+  const { Box, Button, Text } = ui;
   return h(Box, {
     key: "modz-home-row",
-    flexDirection: "row"
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1
   }, h(Button, {
     key: "modz-home",
     label: HOME_LABEL,
     plain: true,
     dimColor: true,
     onPress
-  }));
+  }), null );
 }
 function withHome(ui, tree, onHome) {
   if (onHome === null)
@@ -2390,7 +2493,7 @@ ${out.stderr}`;
 }
 async function showStatus($) {
   const badge = await read($, badgeAtom$1);
-  const isShown = await read($, enabledAtom$1) && isFailing(badge);
+  const isShown = await read($, enabledAtom$1) && needsLook(badge);
   const text = isShown ? badgeText(badge, await $.clock.now()) : undefined;
   if (text === flags.status)
     return;
@@ -2540,6 +2643,12 @@ function hookRuns(on, overrides) {
     runAll($, overrides, { edited: flags.lastEdited, isAuto: false }).catch((error) => debug($, `test-badge: run failed (${String(error)})`));
     return done;
   }).catch(($, e, next) => next(e));
+  on("state.set", { plugin: "modz", key: "act" }, async ($, e, next) => {
+    const done = await next(e);
+    if (pagePressOf(e.value)?.kind === "rerun")
+      $.clock.after(0, () => void runAll($, overrides, { edited: flags.lastEdited, isAuto: false }).catch((error) => debug($, `test-badge: run failed (${String(error)})`)));
+    return done;
+  }).catch(($, e, next) => next(e));
   on("state.set", { plugin: "test-badge", key: "isEnabled" }, async ($, e, next) => {
     const done = await next(e);
     await showStatus($);
@@ -2570,24 +2679,10 @@ const WRAP_SLACK = 12;
 const NOTE_GAP = 18;
 const BOTTOM = 6;
 const TITLE = { size: 13, weight: 560 };
-const SPAN = { size: 11.5, isMono: true };
-const MESSAGE = { size: 11.5, isMono: true };
 const META = { size: 12 };
 const PATH = { size: 13, weight: 560 };
 const FILE_H = 26;
-const ROW_BASE = 17;
-const NAME_LINE = 18;
-const MESSAGE_GAP = 19;
-const MESSAGE_LINE = 16;
-const ROW_PAD = 9;
-const ROW_TOP = 4;
-const TEXT_INDENT = 16;
-const SPAN_GAP = 10;
-const CHEVRON = 14;
-const CHEVRON_ROOM = 24;
 const EDGE = 8;
-const NAME_LINES = 4;
-const MESSAGE_LINES = 8;
 const inkOf = (tone) => tone === "neutral" ? "hi" : tone;
 function verdictSvg(frame, verdict) {
   const lines = wrapText(verdict.sentence, { width: frame.width, font: VERDICT, maxLines: VERDICT_LINES });
@@ -2622,97 +2717,51 @@ function localPartSvg(frame, part) {
   return { source: svgDoc({ width: frame.width, height, mode: frame.mode, body }), width: frame.width, height, alt: [part.title, ...said, part.note].join(". ") };
 }
 function fileHeadSvg(frame, spec) {
-  const count = words().errorCount(spec.count);
-  const room = frame.width - 34 - measure(count, META) - CHEVRON_ROOM;
+  const { count } = spec;
+  const room = frame.width - 34 - measure(count, META) - EDGE;
   const path = spec.file ?? words().noFile;
   const cut = path.lastIndexOf("/");
   const name = fit(path.slice(cut + 1), room, PATH);
   const dir = fitStart(path.slice(0, cut + 1), Math.max(0, room - measure(name, PATH)), { size: PATH.size });
-  const body = fileBadge({ x: 0, y: 5, path }) + runs({ x: 34, y: 17.5, size: PATH.size, parts: [{ text: dir === "…" ? "" : dir, ink: "lo", weight: 500 }, { text: name, ink: "hi", weight: PATH.weight }] }) + text({ ...META, x: frame.width - CHEVRON_ROOM, y: 17.5, text: count, ink: "lo", anchor: "end" });
+  const body = fileBadge({ x: 0, y: 5, path }) + runs({ x: 34, y: 17.5, size: PATH.size, parts: [{ text: dir === "…" ? "" : dir, ink: "lo", weight: 500 }, { text: name, ink: "hi", weight: PATH.weight }] }) + text({ ...META, x: frame.width - EDGE, y: 17.5, text: count, ink: "lo", anchor: "end" });
   return { source: svgDoc({ width: frame.width, height: FILE_H, mode: frame.mode, body }), width: frame.width, height: FILE_H, alt: `${path}: ${count}` };
-}
-function rowSvg(frame, failure, isPressable) {
-  const right = frame.width - (isPressable ? CHEVRON_ROOM : EDGE);
-  const base = ROW_TOP + ROW_BASE;
-  const place = text({ ...SPAN, x: TEXT_INDENT, y: base, text: spanOf(failure), ink: "lo" });
-  const meta = [suiteTag(failure.suite), durationText(failure.durationMs)].filter((part) => part !== "").join(" · ");
-  const titleX = TEXT_INDENT + measure(spanOf(failure), SPAN) + SPAN_GAP;
-  const isInline = measure(failure.name, TITLE) <= right - titleX - measure(meta, META) - 14;
-  const names = isInline ? [failure.name] : wrapText(failure.name, { width: right - TEXT_INDENT * 2, font: TITLE, maxLines: NAME_LINES });
-  const title = names.map((line, n) => text({ ...TITLE, x: isInline ? titleX : TEXT_INDENT, y: base + (isInline ? 0 : (n + 1) * NAME_LINE), text: line, ink: "hi" }));
-  const metaText = text({ ...META, x: right, y: base, text: meta, ink: "lo", anchor: "end" });
-  const nameBottom = base + (isInline ? 0 : names.length * NAME_LINE);
-  const messages = failure.message === "" ? [] : wrapText(failure.message, { width: right - TEXT_INDENT * 2, font: MESSAGE, maxLines: MESSAGE_LINES });
-  const message = messages.map((line, n) => text({ ...MESSAGE, x: TEXT_INDENT, y: nameBottom + MESSAGE_GAP + n * MESSAGE_LINE, text: line, ink: "mid" }));
-  const height = (messages.length === 0 ? nameBottom : nameBottom + MESSAGE_GAP + (messages.length - 1) * MESSAGE_LINE) + ROW_PAD;
-  const chevron = isPressable ? icon("chevron", { x: frame.width - CHEVRON - 4, y: (height - CHEVRON) / 2, size: CHEVRON, ink: "lo", stroke: 1.5 }) : "";
-  const source = svgDoc({ width: frame.width, height, mode: frame.mode, body: place + title.join("") + metaText + message.join("") + chevron });
-  return { source, width: frame.width, height, alt: `${spanOf(failure)} ${failure.name}${failure.message === "" ? "" : `: ${failure.message}`}` };
 }
 function tailHeadSvg(frame, title) {
   const body = icon("x", { x: 0, y: 5, size: 16, ink: "flare", stroke: 1.5 }) + text({ ...TITLE, x: 24, y: 16.5, text: fit(title, frame.width - 24, TITLE), ink: "hi" });
   return { source: svgDoc({ width: frame.width, height: FILE_H, mode: frame.mode, body }), width: frame.width, height: FILE_H, alt: title };
 }
 
-const BLANK = "ㅤ";
-const CELL_PX = 11.9;
-const BUTTON_PX = 28;
-const RUN_SPAN = 2;
-const LINE_SPAN = "400%";
-function PressCover(ui, o) {
+function ActionRow(ui, o) {
   const { Box, Button } = ui;
-  const lines = Math.max(1, Math.floor(o.height / (BUTTON_PX * 2)));
-  const label = BLANK.repeat(Math.ceil(o.width * RUN_SPAN / CELL_PX));
   const hotkey = o.hotkey === undefined ? {} : { hotkey: o.hotkey };
   return h(Box, {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: "column",
-    justifyContent: "center",
-    overflow: "hidden"
-  }, Array.from({ length: lines }, (_, i) => h(Box, {
-    key: `${o.key}~line${i}`,
+    key: o.box,
     flexDirection: "row",
-    width: LINE_SPAN,
-    marginLeft: -1,
+    columnGap: 1,
+    paddingBottom: o.spaceBelow ?? 0
+  }, o.mark ?? null, h(Box, {
+    flexDirection: "column",
+    flexGrow: 1,
+    flexShrink: 1
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    flexWrap: "wrap",
+    flexGrow: 1,
+    flexShrink: 1
+  }, o.head), h(Box, {
     flexShrink: 0
   }, h(Button, {
-    key: i === 0 ? o.key : `${o.key}~${i}`,
-    label,
-    plain: true,
-    ...i === 0 ? hotkey : {},
+    key: o.key,
+    label: o.label,
+    variant: "secondary",
+    ...hotkey,
     onPress: o.onPress
-  }))));
-}
-const STILL = "<style>*{animation:none!important;transition:none!important}</style>";
-const stillSource = (source) => source.replace(/<\/svg>\s*$/, `${STILL}</svg>`);
-function stillSvg(ui, drawing) {
-  if (drawing.type !== "Svg")
-    return drawing;
-  const { Svg } = ui;
-  const { key, source, alt, width, height } = drawing.props;
-  return h(Svg, {
-    key,
-    source: stillSource(source),
-    alt,
-    width,
-    height
-  });
-}
-const FALLBACK_PX = 52;
-const FALLBACK_WIDTH_PX = 360;
-function PressRow(ui, o) {
-  const { Box } = ui;
-  const props = o.drawing.type === "Svg" ? o.drawing.props : {};
-  const width = props.width ?? FALLBACK_WIDTH_PX;
-  const height = props.height ?? FALLBACK_PX;
-  return h(Box, {
-    key: o.box,
-    alignSelf: "flex-start"
-  }, stillSvg(ui, o.drawing), PressCover(ui, { key: o.key, width, height, hotkey: o.hotkey, onPress: o.onPress }));
+  }))), o.body ?? null));
 }
 
 const LINE_WIDTH = 4;
@@ -2775,19 +2824,19 @@ function barText(ui, view) {
 }
 function rowText(ui, view, failure) {
   const { Box, Text, Button } = ui;
-  const index = failuresOf(view.badge).indexOf(failure);
+  const id = failureId(failure);
   const line = failure.line === null ? "" : String(failure.line);
   const meta = [suiteTag(failure.suite), durationText(failure.durationMs)].filter((part) => part !== "").join(" · ");
   const label = clip(`${ROW_GLYPH}${line.padStart(LINE_WIDTH)}${NAME_GAP}${failure.name}`, view.columns - ROW_INDENT$1 - meta.length - 2);
   return h(Box, {
-    key: `tb-row-${index}`,
+    key: `tb-row-${id}`,
     flexDirection: "column",
     paddingLeft: ROW_INDENT$1
   }, h(Box, {
     flexDirection: "row",
     columnGap: 1
   }, failure.file === null ? h(Text, null, label) : h(Button, {
-    key: `tb-open-${index}`,
+    key: `tb-open-${id}`,
     plain: true,
     label,
     onPress: () => view.onOpen(failure)
@@ -2813,7 +2862,7 @@ function failuresText(ui, view) {
     wrap: "truncate-start"
   }, `  ${group.file ?? words().noFile}`), h(Text, {
     dimColor: true
-  }, `· ${words().errorCount(group.failures.length)}`)), group.failures.map((failure) => rowText(ui, view, failure))));
+  }, `· ${failureCount(group.failures)}`)), group.failures.map((failure) => rowText(ui, view, failure))));
 }
 function tailText(ui, spec) {
   const { Box, Text } = ui;
@@ -2851,9 +2900,10 @@ function textPane(ui, view) {
     justifyContent: "space-between",
     columnGap: 1
   }, h(Text, {
-    bold: true,
-    dimColor: true
-  }, `${badge.isRunning ? "◐ " : ""}${says.title}`), h(Text, {
+    bold: true
+  }, badge.isRunning ? h(Text, {
+    color: "claude"
+  }, "◐ ") : null, says.title), h(Text, {
     dimColor: true
   }, runMeta(badge, view.now))), rows.map((row) => h(Box, {
     key: `tb-local-${row.name}`,
@@ -2876,33 +2926,57 @@ function textPane(ui, view) {
 
 const ROW_INDENT = 2;
 const WIDTH = { min: 300, max: 880 };
-const ROW_WIDTH = { min: 220, max: 880, reserve: ROW_INDENT };
-const failureKey = (failure) => `${failure.suite}:${failure.file ?? "-"}:${failure.line ?? "-"}:${failure.name}:${failure.message}`;
-function failureRow(ui, view, spec) {
-  const { failure, index } = spec;
-  const isPressable = failure.file !== null;
-  const frame = { width: spec.width, mode: view.theme.mode };
-  const drawing = picture(ui, rowSvg(frame, failure, isPressable), `tb-svg-${failureKey(failure)}`, { isRow: isPressable });
-  if (!isPressable)
-    return drawing;
-  return PressRow(ui, { box: `tb-press-${index}`, key: `tb-open-${index}`, drawing, onPress: () => view.onOpen(failure) });
+function failureRow(ui, view, failure) {
+  const { Box, Text } = ui;
+  const meta = [suiteTag(failure.suite), durationText(failure.durationMs)].filter((part) => part !== "").join(" · ");
+  const head = [
+    h(Text, {
+      key: "name"
+    }, h(Text, {
+      mono: true,
+      dimColor: true,
+      size: "footnote"
+    }, `${spanOf(failure)}  `), h(Text, {
+      weight: "semibold"
+    }, failure.name))
+  ];
+  const body = [
+    meta === "" ? null : h(Text, {
+      key: "meta",
+      dimColor: true,
+      size: "footnote"
+    }, meta),
+    failure.message === "" ? null : h(Text, {
+      key: "message",
+      mono: true,
+      dimColor: true,
+      size: "footnote"
+    }, failure.message)
+  ];
+  const id = failureId(failure);
+  if (failure.file === null)
+    return h(Box, {
+      key: `tb-press-${id}`,
+      flexDirection: "column"
+    }, h(Box, {
+      flexDirection: "row",
+      columnGap: 1,
+      flexWrap: "wrap"
+    }, head), body);
+  return ActionRow(ui, { box: `tb-press-${id}`, key: `tb-open-${id}`, label: words().openAt, head, body, onPress: () => view.onOpen(failure) });
 }
 function groupTree(ui, view, group) {
   const { Box } = ui;
-  const all = failuresOf(view.badge);
-  const width = svgWidth(view.columns, ROW_WIDTH);
-  const head = fileHeadSvg({ width: svgWidth(view.columns, WIDTH), mode: view.theme.mode }, { file: group.file, count: group.failures.length });
+  const head = fileHeadSvg({ width: svgWidth(view.columns, WIDTH), mode: view.theme.mode }, { file: group.file, count: failureCount(group.failures) });
   return h(Box, {
     key: `tb-file-${group.file ?? "-"}`,
     flexDirection: "column"
-  }, picture(ui, head, `tb-head-${group.file ?? "-"}`), group.failures.map((failure) => {
-    const index = all.indexOf(failure);
-    return h(Box, {
-      key: `tb-row-${index}`,
-      flexDirection: "row",
-      paddingLeft: ROW_INDENT
-    }, failureRow(ui, view, { failure, index, width }));
-  }));
+  }, picture(ui, head, `tb-head-${group.file ?? "-"}`), group.failures.map((failure) => h(Box, {
+    key: `tb-row-${failureId(failure)}`,
+    flexDirection: "column",
+    paddingLeft: ROW_INDENT,
+    paddingBottom: 1
+  }, failureRow(ui, view, failure))));
 }
 function tailTree(ui, view, spec) {
   const { Box, Text } = ui;
@@ -2929,7 +3003,7 @@ function failuresTree(ui, view) {
   }, chipRow(ui, view), groupsOf(view.badge, view.filter).map((group) => groupTree(ui, view, group)), view.filter === "all" && tailTree(ui, view, { name: "tests", outcome: view.badge.tests }), view.filter === "all" && tailTree(ui, view, { name: "lint", outcome: view.badge.lint }));
 }
 function meterOf({ tests, ...badge }) {
-  if (badge.isRunning || tests === null || tests.total === null || tests.passed === null)
+  if (badge.isRunning || tests === null || tests.total === null || tests.passed === null || tests.total === 0)
     return null;
   return { passed: tests.passed, total: tests.total };
 }
@@ -2996,13 +3070,33 @@ async function openPane($) {
   if (opened.isPlaced)
     await reportShown($);
 }
+async function askForPage($) {
+  const drawn = (await $.state.get({ plugin: "modz", key: "drawn" })).value;
+  if (!Array.isArray(drawn) || !drawn.includes(HUB_PANE))
+    return openPane($);
+  const at = await $.clock.now();
+  $.clock.after(0, () => void $.state.set(homeRef, { pane: HUB_PANE, at }).catch((error) => $.ui.log(`test-badge: could not ask the hub for the page (${String(error)})`, { to: "debug" })));
+}
+async function onAct($, value, overrides) {
+  const press = pagePressOf(value);
+  if (press === null)
+    return;
+  if (press.kind === "rerun")
+    return;
+  if (press.kind === "filter")
+    return void await update($, filterAtom, () => press.filter);
+  const badge = await read($, badgeAtom);
+  const failure = failuresOf(badge)[press.index];
+  if (failure !== undefined)
+    await openFailure($, failure, { root: badge.root ?? await $.session.cwd(), template: overrides.open, surface: press.surface });
+}
 async function runCommand($, arg) {
   if (arg === "run") {
     await update($, rerunAtom, (count) => count + 1);
     return words().commandRunning;
   }
   if (arg === "details") {
-    await openPane($);
+    await askForPage($);
     return words().commandDetails;
   }
   const isOn = SWITCH_ARGS.get(arg) ?? !await read($, enabledAtom);
@@ -3012,17 +3106,25 @@ async function runCommand($, arg) {
     await update($, noticeAtom, () => null);
   return words().commandSwitched(isOn);
 }
-function hookHub(on) {
+function hookHub(on, overrides) {
   on("state.set", { plugin: "modz", key: "open" }, async ($, e, next) => {
     const done = await next(e);
     if (isOpenFor(e.value, HUB_PANE))
-      await openPane($);
+      await askForPage($);
     return done;
   }).catch(($, e, next) => next(e));
   on("state.set", { plugin: "modz", key: "stage" }, async ($, e, next) => {
     const done = await next(e);
-    if (isOffStage(e.value, HUB_PANE))
+    const drawn = (await $.state.get({ plugin: "modz", key: "drawn" })).value;
+    const isInHub = paneOf(e.value) === HUB_PANE && Array.isArray(drawn) && drawn.includes(HUB_PANE);
+    if (isOffStage(e.value, HUB_PANE) || isInHub)
       await $.ui.close({ id: PANE });
+    return done;
+  }).catch(($, e, next) => next(e));
+  on("state.set", { plugin: "modz", key: "act" }, async ($, e, next) => {
+    const done = await next(e);
+    const value = e.value;
+    $.clock.after(0, () => void onAct($, value, overrides).catch((error) => $.ui.log(`test-badge: a press on the hub's page failed (${String(error)})`, { to: "debug" })));
     return done;
   }).catch(($, e, next) => next(e));
 }
@@ -3040,9 +3142,9 @@ function hookPane(on, overrides) {
       filter: await read($, filterAtom),
       theme: await read($, themeAtom),
       isRich: e.surface !== "terminal",
-      onOpen: (failure) => void openFailure($, failure, where),
-      onRerun: () => void update($, rerunAtom, (count) => count + 1),
-      onFilter: (filter) => void update($, filterAtom, () => filter),
+      onOpen: (failure) => openFailure($, failure, where),
+      onRerun: () => update($, rerunAtom, (count) => count + 1),
+      onFilter: (filter) => update($, filterAtom, () => filter),
       ci: await read($, ciAtom),
       commands: await read($, commandsAtom)
     });
@@ -3053,7 +3155,7 @@ const register = (on, options) => {
   const overrides = overridesOf(options);
   hookRuns(on, overrides);
   on("command.run", { command: COMMAND }, async ($, e) => ({ text: await runCommand($, e.args.trim().toLowerCase()) }));
-  hookHub(on);
+  hookHub(on, overrides);
   hookBand(on);
   hookPane(on, overrides);
   hookCi(on);

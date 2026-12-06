@@ -10,9 +10,8 @@ import type { DrawCtx, Ui } from './kit/ui'
 import { place, toPic } from './kit/svg-core'
 import type { SvgPic } from './kit/svg-core'
 import { eyebrow, linesPart } from './kit/svg-text'
-import { palette } from './kit/tokens'
 import { MODES } from './route'
-import { effortText, isLowered, shortModel, TURNS_KEPT } from './turns'
+import { effortText, isLowered, shortModel } from './turns'
 import { words } from './words'
 
 export type PaneView = { mode: EffortMode; turns: readonly TurnRow[]; now: number }
@@ -20,15 +19,12 @@ export type PaneLook = { ui: Ui; surface: RenderSurface; isLight: boolean; colum
 
 export const MODE_KEY = 'er-mode'
 
-// Text colours: theme keys on the terminal, the kit's hex on the desktop.
-type Tones = { lo: { color?: string; dimColor?: boolean }; mid: { color?: string }; hi: { color?: string } }
+// Text inks: the app's own on every surface (rule A): quiet meta is dimColor, the rest the default ink, which follows
+// the theme the app paints; a hex would not.
+type Tones = { lo: { dimColor: true }; mid: Record<string, never>; hi: Record<string, never> }
 
-function tonesOf(draw: DrawCtx): Tones {
-  if (isTextSurface(draw.ui, draw.surface)) return { lo: { dimColor: true }, mid: {}, hi: {} }
-  const p = palette(draw.isLight)
-
-  return { lo: { color: p.lo }, mid: { color: p.mid }, hi: { color: p.hi } }
-}
+const TONES: Tones = { lo: { dimColor: true }, mid: {}, hi: {} }
+const tonesOf = (_draw: DrawCtx): Tones => TONES
 
 function headlineOf(turns: readonly TurnRow[]): string {
   const latest = turns.find(turn => turn.model !== '')
@@ -38,8 +34,8 @@ function headlineOf(turns: readonly TurnRow[]): string {
 
 // A panel this wide lists each turn on one line in columns; a narrower one gives it two lines.
 const WIDE_COLUMNS = 72
-// Column widths in cells: "26 min", "normal", "low xhigh yerine", "sonnet-4-5".
-const CELLS = { ago: 7, cls: 7, effort: 17, model: 10 }
+// Column widths in cells: "26 min", "Göründü", "en derin düşünme yerine" (the longest line), "sonnet-4-5".
+const CELLS = { ago: 7, cls: 7, effort: 24, model: 10 }
 
 type RowCtx = { draw: DrawCtx; now: number; isWide: boolean; hasClass: boolean }
 
@@ -50,20 +46,38 @@ function rowFacts(ctx: RowCtx, row: TurnRow) {
     ago: said.ago(Math.max(0, ctx.now - row.at)),
     snippet: row.snippet === '' ? said.continuation : row.snippet,
     cls: row.cls === null ? said.unjudged : said.className[row.cls],
-    from: isLowered(row) ? ` ${said.lowered(effortText(row.asked))}` : '',
+    from: isLowered(row) ? said.lowered(effortText(row.asked)) : '',
     model: row.model === '' ? '—' : shortModel(row.model),
   }
 }
 
+// The level it went at; the one it was lowered from under it, so a long pair never runs into the model's column.
 function effortCell(ctx: RowCtx, o: { row: TurnRow; from: string }) {
-  const { Text } = ctx.draw.ui
+  const { Box, Text } = ctx.draw.ui
   const tones = tonesOf(ctx.draw)
 
   return (
-    <Text wrap="truncate">
-      <Text {...tones.hi} bold>{effortText(o.row.sent)}</Text>
-      <Text {...tones.lo}>{o.from}</Text>
-    </Text>
+    <Box flexDirection="column">
+      <Text {...tones.hi} bold wrap="truncate">{effortText(o.row.sent)}</Text>
+      {o.from === '' ? null : <Text {...tones.lo} wrap="truncate">{o.from}</Text>}
+    </Box>
+  )
+}
+
+// The wide list's column headings: without them "zor" or "—" beside a message says nothing.
+function headRow(ctx: RowCtx) {
+  const { Box, Text } = ctx.draw.ui
+  const tones = tonesOf(ctx.draw)
+  const said = words()
+
+  return (
+    <Box key="er-row-head" flexDirection="row" columnGap={2}>
+      <Box width={CELLS.ago} flexShrink={0} />
+      <Box flexGrow={1} flexShrink={1}><Text {...tones.lo}>{said.messageHead}</Text></Box>
+      {ctx.hasClass ? <Box width={CELLS.cls} flexShrink={0}><Text {...tones.lo}>{said.classHead}</Text></Box> : null}
+      <Box width={CELLS.effort} flexShrink={0}><Text {...tones.lo}>{said.levelHead}</Text></Box>
+      <Box width={CELLS.model} flexShrink={0}><Text {...tones.lo}>{said.modelHead}</Text></Box>
+    </Box>
   )
 }
 
@@ -87,7 +101,7 @@ function stackedRow(ctx: RowCtx, o: { row: TurnRow; index: number }) {
   const { Box, Text } = ctx.draw.ui
   const tones = tonesOf(ctx.draw)
   const facts = rowFacts(ctx, o.row)
-  const rest = [ctx.hasClass ? facts.cls : '', facts.model].filter(part => part !== '').join(' · ')
+  const rest = [facts.from, ctx.hasClass && o.row.cls !== null ? words().looked(facts.cls) : '', facts.model].filter(part => part !== '').join(' · ')
 
   return (
     <Box key={`er-row-${o.index}`} flexDirection="column">
@@ -97,7 +111,7 @@ function stackedRow(ctx: RowCtx, o: { row: TurnRow; index: number }) {
       </Box>
       <Text wrap="truncate">
         <Text {...tones.hi} bold>{effortText(o.row.sent)}</Text>
-        <Text {...tones.lo}>{`${facts.from} · ${rest}`}</Text>
+        <Text {...tones.lo}>{` · ${rest}`}</Text>
       </Text>
     </Box>
   )
@@ -142,18 +156,19 @@ function head(draw: DrawCtx, o: { headline: string; sub: string; width: number }
   )
 }
 
-// A group's label: sentence case, 12/600 text.lo, no dot; on the terminal a bold dim line.
+// A group's label: sentence case, 12/600 text.lo, no dot; on the terminal a quiet line.
 function groupLabel(draw: DrawCtx, o: { text: string; width: number }): RenderElement {
   const { Text } = draw.ui
   if (!isTextSurface(draw.ui, draw.surface)) return svgOf(draw.ui, 'er-group', eyebrow(o))
 
-  return <Text dimColor bold>{o.text}</Text>
+  return <Text dimColor>{o.text}</Text>
 }
 
 function turnsBlock(draw: DrawCtx, o: { view: PaneView; width: number; columns: number }) {
   const { Box, Text } = draw.ui
   const { turns, now } = o.view
-  const head = groupLabel(draw, { text: words().lastTurns(TURNS_KEPT), width: o.width })
+  // No count: three turns listed are not "the last 8", and a label that changed with each turn would enter anew.
+  const head = groupLabel(draw, { text: words().recentTurns, width: o.width })
   if (turns.length === 0) {
     return (
       <Box flexDirection="column" rowGap={1}>
@@ -168,7 +183,10 @@ function turnsBlock(draw: DrawCtx, o: { view: PaneView; width: number; columns: 
   return (
     <Box flexDirection="column" rowGap={1}>
       {head}
-      <Box flexDirection="column" rowGap={ctx.isWide ? 0 : 1}>{turns.map((row, index) => rowOf(ctx, { row, index }))}</Box>
+      <Box flexDirection="column" rowGap={ctx.isWide ? 0 : 1}>
+        {ctx.isWide ? headRow(ctx) : null}
+        {turns.map((row, index) => rowOf(ctx, { row, index }))}
+      </Box>
     </Box>
   )
 }

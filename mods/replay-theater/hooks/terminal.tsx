@@ -100,6 +100,7 @@ export function terminalView(ui: Ui, model: PaneModel, site: TerminalSite) {
   const shown = windowOf(model.steps.length, model.index)
   const maxDiff = site.isCompact ? Math.max(MIN_DIFF_ROWS, Math.min(MAX_DIFF_LINES, site.maxRows - BAND_CHROME_ROWS)) : MAX_DIFF_LINES
   const lines = step.diff.slice(0, maxDiff)
+  const hidden = step.diff.slice(maxDiff).filter(line => line.op !== '~').length
   const w = words()
   const meta = [doingOf(step), folderOf(step.file) || w.projectRoot, step.note, step.tool].filter(Boolean).join(' · ')
 
@@ -117,7 +118,7 @@ export function terminalView(ui: Ui, model: PaneModel, site: TerminalSite) {
       {contextRows(ui, step, model.explain === 'pending')}
       <Box key="rt-diff" flexDirection="column">
         {lines.map((line, n) => diffRow(ui, line, `rt-d${n}`))}
-        {step.diff.length > maxDiff && <Text key="rt-more" dimColor>{`  ${w.moreLines(step.diff.length - maxDiff)}`}</Text>}
+        {hidden > 0 && <Text key="rt-more" dimColor>{`  ${w.moreLines(hidden)}`}</Text>}
         {step.diff.length === 0 && <Text key="rt-empty" dimColor>{`  (${w.noLineChanges})`}</Text>}
       </Box>
       {buttons(ui, model, site.on)}

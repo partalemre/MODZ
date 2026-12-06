@@ -91,6 +91,10 @@ def box_style(props, theme):
     return ";".join(style)
 
 
+TEXT_SIZES = {"caption": 11, "footnote": 12.5, "body": 14, "heading": 17, "title": 22}
+TEXT_WEIGHTS = {"regular": 400, "medium": 500, "semibold": 600, "bold": 700}
+
+
 def text_style(props, theme):
     style = []
     if props.get("color"):
@@ -101,6 +105,15 @@ def text_style(props, theme):
         style.append(f"background:{color(props['backgroundColor'], theme)};border-radius:4px;padding:0 3px")
     if props.get("bold"):
         style.append("font-weight:600")
+    # Text size and weight steps (the desktop maps them to its own type scale; these sizes approximate it).
+    if props.get("size") in TEXT_SIZES:
+        style.append(f"font-size:{TEXT_SIZES[props['size']]}px;line-height:1.35")
+    if props.get("weight") in TEXT_WEIGHTS:
+        style.append(f"font-weight:{TEXT_WEIGHTS[props['weight']]}")
+    if props.get("mono"):
+        style.append("font-family:ui-monospace,Menlo")
+    if props.get("maxLines"):
+        style.append(f"display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:{props['maxLines']};overflow:hidden")
     if props.get("italic"):
         style.append("font-style:italic")
     deco = [name for name in ("underline", "strikethrough") if props.get(name)]
@@ -110,7 +123,8 @@ def text_style(props, theme):
 
 
 def button(props, theme, inner=""):
-    label = html.escape(props.get("label") or "") or inner
+    # Children (strings and Text) are drawn in the label's place, as the desktop does; the label then only names it.
+    label = inner or html.escape(props.get("label") or "")
     hotkey = props.get("hotkey")
     variant = props.get("variant")
     t = THEMES[theme]
@@ -125,6 +139,37 @@ def button(props, theme, inner=""):
         style = f"background:{t['button']};color:{ink};border:1px solid {t['button']}"
     key = f"<span style='opacity:.5;margin-left:6px'>{html.escape(hotkey)}</span>" if hotkey else ""
     return f"<button style='{style};border-radius:8px;padding:6px 14px;font:inherit;font-weight:500'>{label}{key}</button>"
+
+
+def md_inline(text):
+    """Bold, inline code and links of one markdown line, as the desktop's reply renderer shows them."""
+    out = html.escape(text)
+    out = re.sub(r"\[([^\]]*)\]\(&lt;?([^)]*?)&gt;?\)", r"<a style='color:#8ab4f8'>\1</a>", out)
+    out = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", out)
+    out = re.sub(r"`([^`]+)`", r"<code style='font:12.5px ui-monospace,Menlo;opacity:.85'>\1</code>", out)
+    return out.replace("\\_", "_")
+
+
+def markdown(source, theme):
+    """A small markdown subset (headings, lists, paragraphs, inline marks): enough to judge a report's reading."""
+    blocks, items = [], []
+    def flush():
+        if items:
+            blocks.append("<ul style='margin:2px 0 2px 18px;padding:0'>" + "".join(items) + "</ul>")
+            items.clear()
+    for line in source.split("\n"):
+        head = re.match(r"^(#{1,6})\s+(.*)", line)
+        item = re.match(r"^\s*(?:[-*+]|(\d+)[.)])\s+(.*)", line)
+        if item:
+            items.append(f"<li style='margin:1px 0'>{md_inline(item.group(2))}</li>")
+            continue
+        flush()
+        if head:
+            blocks.append(f"<div style='font-weight:600;margin:6px 0 2px'>{md_inline(head.group(2))}</div>")
+        elif line.strip():
+            blocks.append(f"<div style='margin:2px 0'>{md_inline(line)}</div>")
+    flush()
+    return f"<div style='overflow-wrap:anywhere;min-width:0'>{''.join(blocks)}</div>"
 
 
 def node(element, theme):
@@ -146,7 +191,10 @@ def node(element, theme):
     if kind == "Svg":
         dims = "".join(f"{k}:{props[k]}px;" for k in ("width", "height") if props.get(k))
         return f"<div style='{dims}display:inline-block;line-height:0'>{props.get('source', '')}</div>"
-    if kind in ("Code", "Markdown"):
+    if kind == "Markdown":
+        body = markdown(props.get("text") or "", theme)
+        return body.replace("<div style='", f"<div style='color:{THEMES[theme]['dim']};", 1) if props.get("dimColor") else body
+    if kind == "Code":
         source = html.escape(props.get("source") or props.get("text") or inner)
         return f"<pre style='margin:0;font:12.5px ui-monospace,Menlo;white-space:pre-wrap'>{source}</pre>"
     if kind in ("Input", "Select"):
@@ -175,7 +223,7 @@ def shoot(markup, out, width, theme="dark"):
         handle.write(markup)
     # MODZ_PREVIEW_SCALE=2 draws as a Retina desktop does: fine lines and pixel glyphs read as they will there.
     scale = os.environ.get("MODZ_PREVIEW_SCALE", "1")
-    subprocess.run([CHROME, "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", f"--window-size={width + 40},1400",
+    subprocess.run([CHROME, "--headless=new", "--no-sandbox", "--disable-gpu", "--hide-scrollbars", f"--window-size={width + 40},{os.environ.get('MODZ_PREVIEW_HEIGHT', '1400')}",
                     f"--force-device-scale-factor={scale}",
                     f"--blink-settings=preferredColorScheme={SCHEME[theme]}", "--force-prefers-reduced-motion",
                     f"--screenshot={out}", f"file://{handle.name}"], capture_output=True, timeout=60, check=False)
@@ -183,7 +231,11 @@ def shoot(markup, out, width, theme="dark"):
 
 
 def trim(path):
-    from PIL import Image, ImageChops
+    # Pillow only crops the empty margin: without it the picture is whole, just not cropped.
+    try:
+        from PIL import Image, ImageChops
+    except ImportError:
+        return
     image = Image.open(path).convert("RGB")
     background = Image.new("RGB", image.size, image.getpixel((0, 0)))
     box = ImageChops.difference(image, background).getbbox()

@@ -33,11 +33,11 @@ for (const surface of SURFACES) {
     expect(shown).toContain('1 tur · düzenleme yok')
     expect(shown).toContain('Big refactor')
     expect(await pane.find({ key: `rt-session-${OLD_ID}-open` })).toBeDefined()
-    // The desktop row is pressed as a whole: a plain cover whose label is a run of Hangul fillers, not an "Aç" button at its end.
+    // The desktop row's press is a real button with its own words, at the end of the row's title line.
     if (surface === 'desktop') {
-      const cover = (await pane.find({ key: `rt-session-${OLD_ID}-open` }))?.props
-      expect(cover?.plain).toBe(true)
-      expect(String(cover?.label)).toMatch(/^\u3164+$/)
+      const press = (await pane.find({ key: `rt-session-${OLD_ID}-open` }))?.props
+      expect(press?.variant).toBe('secondary')
+      expect(String(press?.label)).not.toMatch(/^[\s\u3164\u2800]*$/)
     }
     expect(await pane.find({ key: 'rt-session-s-empty-open' })).toBeUndefined()
     expect(world.spawned).toEqual([['dd', `if=${DIR}/${BIG_ID}.jsonl`, `bs=${MIB}`, 'skip=0']])
@@ -69,9 +69,9 @@ for (const surface of SURFACES) {
     expect(second).toContain('Düzenleme 2 / 2')
     expect(second).toContain('guide.md')
     expect(second).toContain('Updating the guide')
-    expect((await pane.find({ key: 'rt-next' }))?.props?.label).toBe('Bitir')
+    expect((await pane.find({ key: 'rt-finish' }))?.props?.label).toBe('Bitir')
 
-    await press(pane, clock, 'rt-next')
+    await press(pane, clock, 'rt-finish')
     expect(await pane.find({ key: 'rt-turn-2-open' })).toBeDefined()
     expect(world.closed).toEqual([])
     expect(world.modelCalls).toHaveLength(0)
@@ -155,9 +155,27 @@ test('a long list shows its newest rows first, then More shows the rest', async 
   await replayCommand($, clock, 'sessions')
   const pane = await $.ui.mount(paneOf('terminal'))
 
-  expect((await pane.find({ key: 'rt-more' }))?.props?.label).toBe('Daha fazla (2)')
+  expect((await pane.find({ key: 'rt-more' }))?.props?.label).toBe('Daha fazla')
+  expect(await shownIn(pane)).toContain('(2)')
   expect(await shownIn(pane)).not.toContain('s-extra0')
   await pane.press({ key: 'rt-more' })
   expect(await pane.find({ key: 'rt-more' })).toBeUndefined()
   expect(await shownIn(pane)).toContain('Bu proje · 10 oturum')
 })
+
+// A desktop replays a press after waking only onto a button whose label did not change (kit/press.tsx): More keeps
+// its label however many rows it holds back, and the count stands beside it.
+for (const [extraRows, held] of [[6, 2], [8, 4]] as const) {
+  test(`More says the same with ${held} rows held back; the count stands beside it`, async ($: any, on: any) => {
+    const world = newWorld()
+    const clock = await startWithArchive($, on, world)
+    const extra = Array.from({ length: extraRows }, (_, k) => ({ name: `s-extra${k}.jsonl`, kind: 'file', size: 10, mtimeMs: 1_000 + k, isLink: false }))
+    world.dirs[DIR]!.push(...extra)
+    for (const entry of extra) world.files[`${DIR}/${entry.name}`] = '{"type":"user","message":{"content":"hi"}}'
+    await replayCommand($, clock, 'sessions')
+    const pane = await $.ui.mount(paneOf('desktop'))
+
+    expect((await pane.find({ key: 'rt-more' }))?.props?.label).toBe('Daha fazla')
+    expect(await shownIn(pane)).toContain(`(${held})`)
+  })
+}

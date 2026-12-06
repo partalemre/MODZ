@@ -17,7 +17,11 @@ const EN = {
   upgrade: 'This needs a newer terminal-browser: run terminal-browser upgrade',
   install: 'Install terminal-browser first',
   noStart: 'terminal-browser could not start',
-  lost: 'The terminal-browser connection was lost',
+  lost: 'The browser program (terminal-browser) stopped',
+  noSuchAddress: 'This address was not found',
+  refused: 'Nothing answered at this address',
+  offline: 'This computer is not connected to the internet',
+  tooSlow: 'The page took too long to answer',
 }
 
 const TR: typeof EN = {
@@ -35,7 +39,11 @@ const TR: typeof EN = {
   upgrade: 'Daha yeni bir terminal-browser gerekiyor: terminal-browser upgrade çalıştır',
   install: "Önce terminal-browser'ı kur",
   noStart: 'terminal-browser başlatılamadı',
-  lost: 'terminal-browser bağlantısı koptu',
+  lost: 'Tarayıcı programı (terminal-browser) durdu',
+  noSuchAddress: 'Bu adres bulunamadı',
+  refused: 'Bu adreste yanıt veren bir şey yok',
+  offline: 'Bu bilgisayar internete bağlı değil',
+  tooSlow: 'Sayfa yanıt vermekte çok gecikti',
 }
 
 export type Word = keyof typeof EN
@@ -47,4 +55,18 @@ export function openedText(url: string, isStart: boolean): string {
   const startPage = pick({ en: 'start page', tr: 'başlangıç sayfası' })
 
   return `${word('opened')}: ${isStart ? startPage : url}`
+}
+
+// The browser's own error codes a person meets most, in plain words first; the code stays in parentheses for searching.
+const NET_ERRORS: [RegExp, Word][] = [
+  [/ERR_NAME_NOT_RESOLVED|ERR_NAME_RESOLUTION_FAILED/, 'noSuchAddress'],
+  [/ERR_CONNECTION_REFUSED/, 'refused'],
+  [/ERR_INTERNET_DISCONNECTED/, 'offline'],
+  [/ERR_(CONNECTION_)?TIMED_OUT/, 'tooSlow'],
+]
+
+export function plainError(error: string): string {
+  const known = NET_ERRORS.find(([code]) => code.test(error))?.[1]
+
+  return known === undefined ? error : `${word(known)} (${error})`
 }

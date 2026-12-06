@@ -21,12 +21,6 @@ export function isLive(notice: unknown, nowMs: number): boolean {
   return typeof expiresAt !== 'number' || expiresAt <= 0 || expiresAt > nowMs
 }
 
-export function enqueue(queue: readonly SlotNotice[], text: string): SlotNotice[] {
-  const id = Math.max(0, ...queue.map(notice => notice.id)) + 1
-
-  return [...queue, { id, text, expiresAt: 0 }]
-}
-
 // The head as a draw shows it, noting when it was first on screen.
 export function headToDraw(queue: readonly SlotNotice[], nowMs: number): SlotNotice | null {
   const head = queue[0]

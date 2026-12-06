@@ -5,7 +5,7 @@ import { words } from './words'
 const PLAN_PATH = /(^|\/)(docs\/(.+\/)?plans\/[^/]+\.md|PLAN\.md|[^/]+\.plan\.md)$/i
 const MARKDOWN = /\.(md|markdown)$/i
 const FENCE = /^\s*(```|~~~)/
-const STEP_HEADING = /^#{2,4}\s+(?:(?:task|step|adım|görev|phase|aşama)\s*(\d+)\b\s*[:.)\-–—]?\s*(.*)|(\d+)[.)]\s+(.+))$/i
+const STEP_HEADING = /^#{2,4}\s+(?:(task|step|adım|görev|phase|aşama)\s*(\d+)\b\s*[:.)\-–—]?\s*(.*)|(\d+)[.)]\s+(.+))$/i
 const CHECKBOX = /^(\s*)[-*+]\s+\[([ xX])\]\s+(.*)$/
 const NUMBERED = /^(\d+)[.)]\s+(.+)$/
 const NESTED_INDENT = 2
@@ -14,6 +14,11 @@ const MIN_LOOSE_CHECKBOXES = 3
 
 // A loose parse (two checkboxes, a numbered list) counts only in a named plan file or an approved plan.
 export type ParsedPlan = { steps: DocStep[]; isStructured: boolean }
+
+const MARKERS: Record<string, string> = { task: 'task', görev: 'task', step: 'step', adım: 'step', phase: 'phase', aşama: 'phase' }
+
+/** The family of the word that numbers a step ("Görev 3" and "Task 3" alike), '' for a bare number. */
+export const markerOf = (word: string): string => MARKERS[word.toLocaleLowerCase('tr')] ?? ''
 
 export function isPlanPath(path: string): boolean {
   return PLAN_PATH.test(path)
@@ -44,8 +49,8 @@ function visibleLines(markdown: string): string[] {
   return lines
 }
 
-function newStep(title: string, number: number | null): DocStep {
-  return { title, number, isChecked: false, checksDone: 0, checksTotal: 0 }
+function newStep(title: string, number: number | null, marker = ''): DocStep {
+  return { title, number, ...(number === null ? {} : { marker }), isChecked: false, checksDone: 0, checksTotal: 0 }
 }
 
 function count(step: DocStep, mark: string): void {
@@ -59,9 +64,9 @@ function fromHeadings(lines: string[]): DocStep[] {
   for (const line of lines) {
     const heading = STEP_HEADING.exec(line.trim())
     if (heading !== null) {
-      const number = Number(heading[1] ?? heading[3])
-      const title = cleanTitle(heading[2] ?? heading[4] ?? '')
-      current = newStep(title === '' ? words().stepTitle(number) : title, number)
+      const number = Number(heading[2] ?? heading[4])
+      const title = cleanTitle(heading[3] ?? heading[5] ?? '')
+      current = newStep(title === '' ? words().stepTitle(number) : title, number, markerOf(heading[1] ?? ''))
       steps.push(current)
     } else if (/^#{1,3}\s/.test(line.trim())) {
       current = null
@@ -118,7 +123,9 @@ function fromNumbered(lines: string[]): DocStep[] {
 export function parsePlan(markdown: string): ParsedPlan | null {
   const lines = visibleLines(markdown)
   const headed = fromHeadings(lines)
-  if (headed.length >= MIN_STEPS) return { steps: headed, isStructured: true }
+  // Only "Task N" / "Step N" headings are a plan on sight; "## 1. Overview" headings are any document's sections.
+  const named = headed.filter(step => step.marker !== '').length
+  if (headed.length >= MIN_STEPS) return { steps: headed, isStructured: named >= MIN_STEPS }
   const boxed = fromCheckboxes(lines)
   const boxCount = boxed.reduce((sum, step) => sum + 1 + step.checksTotal, 0)
   if (boxed.length >= MIN_STEPS) {

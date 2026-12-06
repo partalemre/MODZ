@@ -28,7 +28,6 @@ const PAST_TICK_MS = 31_000
 // Past a CI poll, so the watch reads the checks again.
 const PAST_POLL_MS = 60_000
 
-const STILL = '<style>*{animation:none!important;transition:none!important}</style></svg>'
 
 test('desktop: the pane cascades in as frames, and a redraw or a tick of its age keeps every source', async ($: any, on: any) => {
   const clock = await setup($, on, newWorld({ surface: 'desktop' }))
@@ -41,13 +40,10 @@ test('desktop: the pane cascades in as frames, and a redraw or a tick of its age
 
   expect(svgs.length).toBeGreaterThan(3)
   expect(svgs.every((svg: any) => svg.props.width > 0 && svg.props.height > 0)).toBe(true)
-  // A drawing under a press is a plain still image (its buttons take the press); the rest stay interactive frames.
-  const isPressed = (svg: any) => (svg.props.source as string).endsWith(STILL)
-  expect(svgs.filter(isPressed).length).toBeGreaterThan(0)
-  expect(svgs.filter(isPressed).every((svg: any) => svg.props.isInteractive !== true)).toBe(true)
-  expect(svgs.filter((svg: any) => !isPressed(svg)).every((svg: any) => svg.props.isInteractive === true)).toBe(true)
+  // Every drawing is a kept frame; a failure's press is its own labelled button, so no drawing washes like a row.
+  expect(svgs.every((svg: any) => svg.props.isInteractive === true)).toBe(true)
   expect(first.every(source => source.includes(':root{color-scheme:light dark}') && source.includes('class="m-in"'))).toBe(true)
-  expect(first.filter(source => source.includes('class="m-wash"'))).toHaveLength(3)
+  expect(first.filter(source => source.includes('class="m-wash"'))).toHaveLength(0)
   expect(await draw($)).toEqual(first)
 
   await clock.advance(PAST_TICK_MS)

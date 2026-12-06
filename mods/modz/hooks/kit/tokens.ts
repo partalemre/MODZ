@@ -1,13 +1,17 @@
 // MODZ kit (Tidemark) — source of truth is kit/ in the MODZ repo; bin/kit-sync copies it
 // into each mod's hooks/kit/. Edit there, never in a copy. Pure: no `$`, no state.
+import { motionRules } from './motion'
 
 // ---------------------------------------------------------------------------
-// Palettes: DESIGN.md §2, both themes, exactly.
+// Palettes: DESIGN.md §2 (v4 "Canlı"), both schemes. Neutrals are alpha inks (white on dark, black on light): an Svg
+// cannot read the app theme, so its greys take on the hue of whatever ground is behind them (rule B). Role fgs stay
+// hex, saturated enough for any ground; their tint and line are the fg at a low alpha for the same reason.
 
-export const ROLES = ['read', 'edit', 'run', 'ok', 'warn', 'danger', 'plan'] as const
+export const ROLES = ['read', 'edit', 'run', 'search', 'ok', 'warn', 'danger', 'plan'] as const
 export type Role = (typeof ROLES)[number]
 export type RoleColors = { fg: string; tint: string; line: string }
 
+// `onRole`: the one opaque ink, for a digit or glyph sat on a role fill (the current step's number).
 export type Neutrals = {
   sheet: string
   card: string
@@ -18,53 +22,63 @@ export type Neutrals = {
   hi: string
   mid: string
   lo: string
+  onRole: string
 }
 
 export type Palette = Neutrals & { roles: Record<Role, RoleColors> }
 
-const role = (fg: string, tint: string, line: string): RoleColors => ({ fg, tint, line })
+type Alphas = Record<Exclude<keyof Neutrals, 'onRole'>, number> & { tint: number; roleLine: number }
 
-export const DARK: Palette = {
-  sheet: '#191917',
-  card: '#1F1F1C',
-  inset: '#171715',
-  line: '#2E2E2A',
-  lineStrong: '#45443F',
-  track: '#34332F',
-  hi: '#F0EEE8',
-  mid: '#C2BEB4',
-  lo: '#8E8A80',
-  roles: {
-    read: role('#7FB6E8', '#1E2B37', '#2F4A63'),
-    edit: role('#E58A5F', '#38251D', '#6A3E2D'),
-    run: role('#B19CF3', '#29243D', '#4A3F75'),
-    ok: role('#6FC593', '#1B2F25', '#2F5A42'),
-    warn: role('#E9B949', '#332D19', '#66552A'),
-    danger: role('#F2727F', '#3B2023', '#74343C'),
-    plan: role('#E07BC0', '#351F2E', '#6B3A5C'),
-  },
+const DARK_ALPHA: Alphas = { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, lineStrong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52, tint: 0.16, roleLine: 0.36 }
+const LIGHT_ALPHA: Alphas = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52, tint: 0.1, roleLine: 0.32 }
+
+const HEX_RADIX = 16
+
+// `#RRGGBB` at `alpha` as an rgba() string.
+export function alphaOf(hex: string, alpha: number): string {
+  const channels = [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), HEX_RADIX))
+
+  return `rgba(${channels.join(',')},${alpha})`
 }
 
-export const LIGHT: Palette = {
-  sheet: '#F4F2EC',
-  card: '#FFFFFF',
-  inset: '#F6F4EF',
-  line: '#E4E0D6',
-  lineStrong: '#CFC9BC',
-  track: '#ECE8DF',
-  hi: '#1C1B19',
-  mid: '#4F4B44',
-  lo: '#77726A',
-  roles: {
-    read: role('#2464A0', '#E7F0F9', '#B9D3EC'),
-    edit: role('#A94A26', '#FBEDE6', '#EFC6B4'),
-    run: role('#6243C4', '#F0ECFC', '#CFC3F3'),
-    ok: role('#1F6E43', '#E4F4EA', '#B5DEC4'),
-    warn: role('#8A6000', '#FBF2D9', '#EBD48F'),
-    danger: role('#C0263A', '#FCE8EA', '#F1B9C0'),
-    plan: role('#A8337F', '#FBE9F4', '#EDBFDC'),
-  },
+const ROLE_FG: Record<Role, readonly [dark: string, light: string]> = {
+  read: ['#7FB6E8', '#2464A0'],
+  edit: ['#E58A5F', '#A94A26'],
+  run: ['#B19CF3', '#6243C4'],
+  search: ['#5CC8C2', '#12757A'],
+  ok: ['#6FC593', '#1F6E43'],
+  warn: ['#E9B949', '#8A6000'],
+  danger: ['#F2727F', '#C0263A'],
+  plan: ['#E07BC0', '#A8337F'],
 }
+
+function paletteOf(isLight: boolean): Palette {
+  const a = isLight ? LIGHT_ALPHA : DARK_ALPHA
+  const ink = (alpha: number): string => (isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`)
+  const roles = Object.fromEntries(
+    ROLES.map(name => {
+      const fg = ROLE_FG[name][isLight ? 1 : 0]
+      return [name, { fg, tint: alphaOf(fg, a.tint), line: alphaOf(fg, a.roleLine) }]
+    }),
+  ) as Record<Role, RoleColors>
+
+  return {
+    sheet: ink(a.sheet),
+    card: ink(a.card),
+    inset: ink(a.inset),
+    line: ink(a.line),
+    lineStrong: ink(a.lineStrong),
+    track: ink(a.track),
+    hi: ink(a.hi),
+    mid: ink(a.mid),
+    lo: ink(a.lo),
+    onRole: isLight ? '#FFFFFF' : 'rgba(0,0,0,.84)',
+    roles,
+  }
+}
+
+export const DARK: Palette = paletteOf(false)
+export const LIGHT: Palette = paletteOf(true)
 
 export const palette = (isLight: boolean): Palette => (isLight ? LIGHT : DARK)
 
@@ -84,11 +98,10 @@ const KIND_ROLE: Record<FileKind, Role | null> = {
   misc: null,
 }
 
-// Kinds with no role of their own: md/txt are a pale Iris, sh/git and the unknown are text.lo.
-// Light misc uses text.mid on track: text.lo misses 4.5:1 on every light tint.
+// Kinds with no role of their own: md/txt are a pale Iris, sh/git and the unknown are text.mid on the track.
 const OWN_BADGES: Record<'doc' | 'misc', { dark: BadgeColors; light: BadgeColors }> = {
-  doc: { dark: { fg: '#B8AADA', tint: '#252230' }, light: { fg: '#5A4691', tint: '#F6F4FD' } },
-  misc: { dark: { fg: DARK.lo, tint: DARK.inset }, light: { fg: LIGHT.mid, tint: LIGHT.track } },
+  doc: { dark: { fg: '#B8AADA', tint: alphaOf('#B8AADA', DARK_ALPHA.tint) }, light: { fg: '#5A4691', tint: alphaOf('#5A4691', LIGHT_ALPHA.tint) } },
+  misc: { dark: { fg: DARK.mid, tint: DARK.track }, light: { fg: LIGHT.mid, tint: LIGHT.track } },
 }
 
 const EXT_KIND: Record<string, FileKind> = {
@@ -112,7 +125,7 @@ export function fileType(name: string): FileType {
   const ext = (dot >= 0 ? base.slice(dot + 1) : base).toLowerCase()
   const isGit = base.toLowerCase().startsWith('.git')
   const kind = isGit ? 'misc' : EXT_KIND[ext] ?? 'misc'
-  const label = isGit ? 'GIT' : EXT_LABEL[ext] ?? ext.slice(0, BADGE_CHARS).toUpperCase()
+  const label = isGit ? 'GIT' : EXT_LABEL[ext] ?? [...ext].slice(0, BADGE_CHARS).join('').toUpperCase()
 
   return { kind, label: label || '·' }
 }
@@ -137,14 +150,18 @@ export function badgePaints(kind: FileKind): { fg: string; tint: string } {
 }
 
 // ---------------------------------------------------------------------------
-// Terminal: theme keys, never hex (DESIGN.md §2). Meta text is `dimColor`, not a key.
+// Text and Button: theme keys, never hex (DESIGN.md §0.1, rule A). Neutral words are bold (strong), the default ink
+// (normal) or `dimColor` (quiet); accents are these keys; diff previews take the `diff…` keys.
 
-export type ThemeKey = 'suggestion' | 'claude' | 'permission' | 'success' | 'warning' | 'error' | 'merged' | 'subtle'
+export type ThemeKey =
+  | 'suggestion' | 'claude' | 'permission' | 'success' | 'warning' | 'error' | 'merged' | 'subtle'
+  | 'diffAdded' | 'diffRemoved' | 'diffAddedDimmed' | 'diffRemovedDimmed' | 'diffAddedWord' | 'diffRemovedWord'
 
 export const ROLE_KEY: Record<Role, ThemeKey> = {
   read: 'suggestion',
   edit: 'claude',
   run: 'permission',
+  search: 'suggestion',
   ok: 'success',
   warn: 'warning',
   danger: 'error',
@@ -223,6 +240,7 @@ export function svgStyle(body?: string): string {
     `text{font-family:${FONT}}.mono{font-family:${MONO};font-variant-numeric:tabular-nums}`,
     rules,
     loops,
+    body === undefined ? '' : motionRules(body),
     REDUCED,
   ].join('')
 }

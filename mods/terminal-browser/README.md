@@ -37,7 +37,7 @@ Claude can control the open page with the `terminal-browser` command line progra
 - `/browser <url>` opens that address. Hosts with a port work, for example `localhost:3000` and `example.com:8080`.
 - `/browser close` closes it.
 
-If the bridge dies, the next `/browser` starts it again.
+If the browser program dies, the pane says it stopped once three reads in a row find nothing listening (a slow answer does not count), and the next `/browser` starts a new one.
 
 ## Settings
 

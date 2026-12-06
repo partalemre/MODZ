@@ -1,6 +1,8 @@
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './budget'
 
 import { headline, linkCheck, loadCatalog } from '../hooks/catalog'
+import { headSvg, measure } from '../hooks/draw'
 import type { ModInfo } from '../hooks/catalog'
 import { setLang } from '../hooks/kit/lang'
 
@@ -128,4 +130,17 @@ test('the headline counts against known mods and reports the unknown ones', () =
   expect(headline([mod(true), mod(false), mod(null), mod(null)])).toBe('4 mod · 1 açık · 2 bilinmiyor')
   expect(headline([mod(null), mod(null)])).toBe('2 mod')
   expect(headline([mod(false)])).toBe('1 mod · 0 açık')
+})
+
+test("the catalog head's title leaves room for its mono meta and the gap between them", () => {
+  setLang('en')
+  const width = 320
+  const meta = '12 broken'
+  const drawing = headSvg({ width, theme: 'dark', title: '18 mods · 3 on · 15 unknown · and more', meta, metaRole: 'danger' })
+  const title = /class="hi">([^<]*)<\/text>/.exec(drawing.source)?.[1] ?? ''
+  const monoWidth = [...meta].length * 11.5 * 0.6
+
+  expect(title.endsWith('…')).toBe(true)
+  // The drawing's own gap (GAP, twice) stays whole between them.
+  expect(measure(title, 16, 600) + monoWidth + 2 * 6).toBeLessThanOrEqual(width - 2 * 16)
 })

@@ -5,7 +5,7 @@ export type Lang = 'tr' | 'en' | 'ru'
 
 export type Kinds = Record<'read' | 'edit' | 'run' | 'agent' | 'other', string>
 
-import type { ChatState, CrabMood, WorkKind } from '../types'
+import type { ChatState, CrabMood, OutsideState, OutsideWorker, Trade, WorkKind } from '../types'
 
 /** Other chats on this machine: the card of those waiting on the person and the folded list of the rest. */
 export type ChatWords = {
@@ -29,22 +29,59 @@ export type ChatWords = {
   hubWorks: (n: number) => string
 }
 
-/** The home crab: a word for each mood (the drawing's alt and the terminal), and its level pill. */
+/** A courier's worker outside Claude (hooks/outside.ts): its name on the card and its state in plain words. */
+export type OutsideWords = {
+  /** The card's name for a courier: the product that does the work ("ChatGPT"). A Claude helper never wears these. */
+  badges: Record<OutsideWorker, string>
+  states: Record<Exclude<OutsideState, 'maybe-waiting'>, string>
+  /** Running but its record stopped moving: a permission prompt or a long command, which nothing can tell apart. */
+  maybeWaiting: (app: string) => string
+  /** The courier ended while the worker was last seen at work: only that much is known. */
+  left: (app: string) => string
+  /** The few words beside a courier's name for those two states; the sentence above goes under it. */
+  short: { wait: string; left: string }
+  /** The rest of that sentence, under the name line: what else it may be, where to look. */
+  hint: { wait: (app: string) => string; left: (app: string) => string }
+  /** Where it runs, so the person knows where to look: Codex on this Mac's command line (and that the ChatGPT app,
+   * where the person may look first, does not show it), Antigravity in a chat. */
+  where: { codex: string; notInApp: string; agy: (title: string | undefined) => string }
+  /** Before the file its result will be written to, while it works. */
+  lands: string
+  /** Before the link to the report it wrote. */
+  report: string
+  /** What Codex's `-o` file is: its last message, not a report the worker wrote. */
+  lastMessage: string
+  /** The tokens the outside worker itself used, said as its own (never the helpers' total). */
+  tokens: (app: string, n: string) => string
+  /** Under a courier's stop: stopping it leaves a worker that runs by itself at work. */
+  stopNote: (app: string) => string
+  /** The courier's own Claude model, named as the helper's so it is not read as the outside worker's. */
+  helperModel: (model: string) => string
+  /** The Agents page's second line: how many helpers handed their work to whom ([count, worker], in order). */
+  handed: (counts: Array<[number, OutsideWorker]>) => string
+}
+
+/** The home crab: a word for each mood (the drawing's alt and the terminal). */
 export type CrabWords = {
   moods: Record<CrabMood, string>
-  level: (n: number) => string
 }
+
+/** The helpers counted by state, the session's own loop left out. */
+/** `failed`: ended on an error; `stopped`: the person stopped it. Two words, never one for both. */
+// One bucket per state of crew-state.ts: `running` is working, `quiet` silent, `ended` over with no end seen.
+export type CrewCount = { total: number; running: number; done: number; failed: number; stopped?: number; quiet?: number; waiting?: number; ended?: number }
 
 export type Strings = {
   pane: string
+  backdropAlt: string
   /** The /agents-info line in the slash command menu. */
   command: string
   cost: string
   tokens: string
   time: string
-  collapse: string
-  expand: string
   running: string
+  /** The group of helpers that still run but have gone quiet. */
+  silentGroup: string
   finished: string
   planned: string
   empty: string
@@ -57,10 +94,8 @@ export type Strings = {
   failed: string
   aborted: string
   tokensWord: string
-  agentsCount: string
   isRunning: string
   isFinished: string
-  isPlanned: string
   opened: string
   closed: string
   done: string
@@ -87,34 +122,30 @@ export type Strings = {
   stopAsked: string
   stopRefused: string
   stopFailed: string
-  allDone: string
   context: string
-  limit: string
-  limitTile: string
-  kinds: Kinds
   /** The thinking level an agent runs at, by the engine's word for it. */
   efforts: Readonly<Record<string, string>>
   cheerFailed: string
   /** Section toggles and the card's disclosure. */
   show: string
-  hide: string
   details: string
-  /** The open card: what it does now, between calls, and once it ended. */
-  current: string
   thinking: string
-  lastStep: string
   /** "Komut çalıştırıyor": a call of each kind in progress. */
   doing: Kinds
   /** The files its calls read or changed, and how many more than shown. */
   files: string
   moreFiles: (n: number) => string
-  /** The task text cut short, or whole. */
+  /** The press that shows the task text whole or cut short again: one label for both, its state beside it. */
   showAll: string
-  showLess: string
+  /** A quiet label before an agent's count of steps: "adım 12". */
+  stepsWord: string
+  /** The label before an agent's model and thinking level on its row: "model Opus 5.5 · orta düşünme". */
+  modelWord: string
+  /** The open card's heading over how a stopped or failed agent ended. */
+  saysEnded: string
   /** A moment in the past: "12 sn önce". */
   ago: (span: string) => string
-  /** The timeline: its title and the "now" mark at its right edge. */
-  timeline: string
+  /** "now", the moment a span ends at. */
   now: string
   /** The attention line's button: opens the agent it names. */
   look: string
@@ -133,13 +164,8 @@ export type Strings = {
   /** The built-in agent types' own one-line descriptions. */
   builtins: Record<string, string>
   shareOf: (share: string) => string
-  earlier: (n: number) => string
-  /** The buttons that open and fold an agent's whole step-by-step log, and the log's heading. */
-  logOpen: (n: number) => string
-  logClose: string
-  log: string
-  /** Leads the sentence the agent wrote before a step: "Neden: …". */
-  because: string
+  /** The press that opens and folds an agent's whole step-by-step log (one label for both), and the log's heading. */
+  logOpen: string
   after: (list: string) => string
   tools: (n: number) => string
   errors: (n: number) => string
@@ -148,27 +174,47 @@ export type Strings = {
   stripCost: string
   stripTokens: string
   stripTime: string
-  stripLast: (cost: string) => string
-  stripTurns: (n: number) => string
-  stripPerTurn: (span: string) => string
-  /** What a crab on the strip is doing, by the kind of its last tool. */
-  stripDoing: Record<'read' | 'edit' | 'run' | 'agent' | 'other', string>
   /** An agent's crab on its own row of the conversation: its work in a word, its step, its part of the plan, its end. */
   rowDoing: Record<WorkKind, string>
+  /** The job an agent is dressed for, as the name of the work: beside its name, and its costume in words. */
+  trades: Record<Trade, string>
   rowStep: (done: number, total: number) => string
   rowPlan: (at: number, of: number, subject: string) => string
-  rowEnded: { done: string; failed: string }
+  aboutWhy: string
+  headerWhy: (at: number, of: number, subject: string) => string
+  aboutForRequest: string
+  aboutLog: string
+  aboutLogText: string
+  aboutLearns: string
+  aboutLearnsText: (written: number) => string
+  /** `gone`: the engine dropped it with no end seen, so how it ended is not known. */
+  rowEnded: { done: string; failed: string; stopped: string; gone: string }
   /** The strip's plan and plan-window chips, and what the resting crab is said to do. */
   stripPlan: string
-  stripPlanDone: string
+  stripPlanDone: (total: number) => string
+  /** Where the plan is, beside the step's own words. */
+  stripPlanAt: (at: number, total: number) => string
   stripWeek: string
   stripFive: string
+  /** The forecast: at the pace so far, the allowance is used up by then (before it resets). */
   stripRunsOut: (when: string) => string
+  /** When the allowance starts over. */
+  stripResets: (when: string) => string
   stripFull: string
+  /** How much of an allowance is used, said with its percent. */
+  stripUsed: (percent: number) => string
+  /** Helper agents at work, beside the working time. */
+  stripHelpers: (n: number) => string
+  /** The band's title with several helpers: the first one's task, and how many more tasks there are. */
+  andMore: (first: string, n: number) => string
+  /** The strip's way to the modz panel: one label whether the panel is open or not. */
+  /** The teammate chip's press: opens the team room. */
+  stripTeamPress: string
   /** Short weekday names, Sunday first. */
   stripDays: string[]
   stripResting: Record<'sleeping' | 'working' | 'happy' | 'worried', string>
-  stripStep: (n: number, subject: string) => string
+  /** The scene's hover cards (strip-card.ts): a step's state and who worked on it, a crab's facts, each labelled. */
+  stripCard: { done: string; now: string; next: string; by: string; task: string; where: string; doing: string; time: string; cost: string; main: string; ended: string; failed: string; stopped: string; gone: string }
   /** The teammate chip: someone else on the same project, what they last did, and what they or their AI wrote. */
   stripTeam: {
     fresh: (n: number) => string
@@ -181,20 +227,18 @@ export type Strings = {
     wrote: (name: string) => string
     aiWrote: (name: string) => string
   }
-  /** The hub card's running count: "2 ajan", "2 running". */
-  hubCrew: (n: number) => string
-  liveCount: (n: number) => string
-  endedCount: (n: number) => string
-  plannedCount: (n: number) => string
+  /** The hub card's agents, each number with its verb: "1 ajan çalışıyor · 2 bitti"; `ended` 0 leaves its part out. */
+  hubCrew: (running: number, ended: number) => string
   notDelivered: (reason: string) => string
   pct: (n: number | string) => string
   /** A rough span: "3 dk", "40 sn", "2 sa". */
   minutes: (n: number) => string
   seconds: (n: number) => string
   hours: (n: number) => string
-  /** A running agent that went quiet, and one whose single tool call has run long. */
+  /** A helper with no call open, no request in flight and no word for `span`: said as what is known, never as an end. */
   quiet: (span: string) => string
-  longTool: (tool: string, span: string) => string
+  /** What a waiting helper waits on: its own background work, a message, or its own sub-agent by name. */
+  waits: { own: string; message: string; child: (name: string) => string }
   /** The stop button names its agent: "Nori'yi durdur". */
   stopWho: (name: string) => string
   /** The message field's hint names its agent: "Nori'ye yaz, Enter gönderir". */
@@ -207,6 +251,28 @@ export type Strings = {
   denied: (reason: string) => string
   chats: ChatWords
   crab: CrabWords
+  outside: OutsideWords
+  /** The Agents page's first line: how many helpers there are and what each group is doing, said once. */
+  crewSay: (c: CrewCount) => string
+  /** The count said with whose helpers it counts: the chat's all (Agents page) or this request's (the band). */
+  inChat: (said: string) => string
+  inAsk: (said: string) => string
+  /** The first line with no helper at all: Claude works alone, or nothing runs. */
+  soloSay: (isRunning: boolean) => string
+  /** Whose time and cost the totals line adds up: the helpers, or the chat itself when there are none. */
+  spentBy: (isCrew: boolean) => string
+  /** The helpers' share of the 5-hour allowance, said as theirs. */
+  shareUsed: (pct: string) => string
+  /** A sum that leaves out a helper whose model has no price: the least it can be. */
+  atLeast: (sum: string) => string
+  /** One agent's own share of the 5-hour allowance, in its open card. */
+  agentShare: (pct: string) => string
+  /** Leads an agent's one sentence: what it does now, what it found, why it stopped. */
+  saysNow: string
+  /** A running helper's latest message, under its own heading. */
+  lastSaid: string
+  saysFound: string
+  saysStopped: string
   // The decimal mark numbers are written with: "1,68" in Turkish and Russian, "1.68" in English.
   decimal: string
 }

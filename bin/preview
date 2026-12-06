@@ -3,9 +3,11 @@
 # Usage: bin/preview <mod-dir> [out-dir] [--theme light]
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-MOD="$(cd "$1" && pwd)"; OUT="${2:-$MOD/.preview}"; shift; [[ $# -gt 0 && "$1" != --* ]] && shift
-DUMP="$(mktemp)"
+[[ $# -gt 0 ]] || { echo "usage: bin/preview <mod-dir> [out-dir] [--theme light]" >&2; exit 1; }
+MOD="$(cd "$1" && pwd)"; shift
+# The out-dir is optional: `bin/preview mods/x --theme light` must not make a folder named --theme.
+OUT="$MOD/.preview"; [[ $# -gt 0 && "$1" != --* ]] && { OUT="$1"; shift; }
+DUMP="$(mktemp)"; trap 'rm -f "$DUMP"' EXIT
 claude plugin test "$MOD" > "$DUMP" 2>&1 || true
 grep -E '^ *[0-9]+ (pass|fail)' "$DUMP" | tr -s ' \n' ' '; echo
 python3 -I "$ROOT/tools/preview/render.py" "$DUMP" "$OUT" "$@"
-rm -f "$DUMP"

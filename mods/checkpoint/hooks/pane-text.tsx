@@ -1,4 +1,4 @@
-import { ago, changedText, confirmOf, emptyText, headerMeta, notesOf, questionOf, statusRow, titleOf } from './pane'
+import { ago, changedText, confirmOf, emptyText, headerMeta, notesOf, questionOf, rowWords, statusRow } from './pane'
 import type { PaneOpts, Ui } from './pane'
 import { words } from './words'
 import type { CheckpointMeta, CheckpointView, PendingUndo } from '../types'
@@ -11,7 +11,7 @@ function confirmText(ui: Ui, pending: PendingUndo, opts: PaneOpts) {
   const { Box, Text, Button } = ui
   const more = pending.restore + pending.remove - pending.files.length
   const said = words()
-  const confirm = confirmOf(pending)
+  const confirm = confirmOf()
 
   return (
     <Box flexDirection="column" borderStyle="single" borderColor="warning" paddingX={1}>
@@ -45,22 +45,22 @@ function rowText(ui: Ui, view: CheckpointView, spec: { index: number; opts: Pane
   const entry = view.entries[spec.index]
   if (entry === undefined) return null
   const meta = spec.opts.meta[entry.ref] ?? {}
-  const named = titleOf(entry, spec.opts.meta)
+  const named = rowWords(entry, spec.opts.meta)
   const isUndone = meta.isUndone === true
   const glyph = glyphOf(meta)
   const facts = [ago(spec.opts.now - entry.at), meta.files ? words().files(meta.files) : '', (meta.tools ?? []).join(' ')].filter(part => part !== '')
 
   return (
-    <Box key={`cp-row-${spec.index}`} flexDirection="row" columnGap={1}>
+    <Box key={`cp-row-${entry.ref}`} flexDirection="row" columnGap={1}>
       <Text {...(spec.index === 0 && !isUndone ? { color: 'claude' } : { dimColor: true })}>{glyph}</Text>
       <Box flexDirection="column" flexGrow={1}>
         <Box flexDirection="row" columnGap={1}>
-          <Text bold={!isUndone} dimColor={isUndone} strikethrough={isUndone}>{named.title}</Text>
+          <Text bold={!isUndone} dimColor={isUndone} strikethrough={isUndone} wrap="truncate">{named.lead}</Text>
           <Text dimColor>{facts.join(' · ')}</Text>
         </Box>
-        <Text wrap="truncate" dimColor={isUndone} strikethrough={isUndone}>{named.label}</Text>
+        {named.kind === null ? null : <Text wrap="truncate" dimColor strikethrough={isUndone}>{named.kind}</Text>}
       </Box>
-      <Button key={`cp-undo-${spec.index}`} variant="secondary" dimColor={view.isBusy} label={words().undo} onPress={() => spec.opts.actions.onUndo(entry)} />
+      <Button key={`cp-undo-${entry.ref}`} variant="secondary" dimColor={view.isBusy} label={words().undo} onPress={() => spec.opts.actions.onUndo(entry)} />
     </Box>
   )
 }
@@ -71,7 +71,7 @@ export function textPane(ui: Ui, view: CheckpointView, opts: PaneOpts) {
   return (
     <Box flexDirection="column">
       <Box flexDirection="row" justifyContent="space-between" columnGap={1}>
-        <Text bold dimColor>{words().title}</Text>
+        <Text bold>{words().title}</Text>
         <Text dimColor>{headerMeta(view, opts.now)}</Text>
       </Box>
       <Text> </Text>

@@ -1,14 +1,20 @@
 // The trail in the conversation: under a tool call's row, what the call is in words anyone follows, with a small
-// picture of the kind of work it is; under a folded run of calls, the order of the work as one picture and then
-// its steps, each led by the agent's own words for it. Worked out from the calls themselves (plain-trail.ts):
-// no model call, no tokens, and the engine's row stays as it is, with the trail beneath it.
+// picture of the kind of work it is; under a folded run of calls, its steps in order, each led by the agent's own
+// words for it. The run's fold line already counts the work, so nothing sums it up a second time: a strip of the
+// kinds in order above the steps said the same thing three times over (owner, 2026-12-05). Worked out from the
+// calls themselves (plain-trail.ts): no model call, no tokens, and the engine's row stays as it is, with the trail
+// beneath it.
 import type { Register, RenderElement } from 'claude-code'
 
 import { GLYPH } from './kit/icons'
 import { lang, pick } from './kit/lang'
-import { KIND_ICON, kindOf, partsOf, plainCall, purposeOf } from './kit/plain'
+import { pinned } from './kit/pin'
+import { KIND_ICON, doneOf, kindOf, plainCall, purposeOf } from './kit/plain'
 import { commandFiles, resultLine } from './plain-detail'
-import { flowPic, kindPic } from './plain-flow'
+import { peekCard } from './plain-card'
+import { kindPic } from './plain-flow'
+import type { IconPhase } from './plain-flow'
+import { peekOf } from './plain-peek'
 import { fileOf, isTold, stateOf, trailOf } from './plain-trail'
 import type { Step, StepFile, StepState, ToldCall } from './plain-trail'
 
@@ -37,15 +43,49 @@ export function endOf(state: StepState): string {
 export function stepOfCall(call: ToldCall): Step {
   const file = fileOf(call.input)
 
-  return { kind: kindOf(call.tool, call.input), text: plainCall(call.tool, call.input, lang()), note: '', count: 1, state: stateOf(call), files: file === undefined ? [] : [file] }
+  const ids = call.tool_use_id === undefined ? [] : [call.tool_use_id]
+
+  return { kind: kindOf(call.tool, call.input), text: plainCall(call.tool, call.input, lang()), note: '', count: 1, state: stateOf(call), files: file === undefined ? [] : [file], ids, call }
 }
 
-function iconOf(draw: Draw, step: Step): RenderElement {
+// The calls seen running, by id, and when last: a step that ends soon after it was seen running draws its tick once;
+// one first seen already ended (scrolled back to, a resumed chat) is a still. Kept small: ids never come back.
+const seenLive = new Map<string, number>()
+const SEEN_MAX = 256
+const FINISH_MS = 4_000
+
+function phaseOf(step: Step, hasFrame: boolean): IconPhase {
+  const now = Date.now()
+  const ids = step.ids ?? []
+  if (step.state === 'live') {
+    // Taken out and put back, so the oldest sighting is the first to go.
+    for (const id of ids) {
+      seenLive.delete(id)
+      seenLive.set(id, now)
+    }
+    while (seenLive.size > SEEN_MAX) seenLive.delete(seenLive.keys().next().value as string)
+
+    return hasFrame ? 'live' : 'still'
+  }
+  const isJustDone = step.state === 'done' && ids.some(id => now - (seenLive.get(id) ?? Number.NEGATIVE_INFINITY) < FINISH_MS)
+
+  return isJustDone ? 'finished' : 'still'
+}
+
+// One moving picture a row at most (`hasFrame`): many frames at once slow the app down (2026-12-06).
+function iconOf(draw: Draw, step: Step, hasFrame: boolean): RenderElement {
   const { Svg, Text } = draw.ui
   if (draw.isText) return <Text dimColor>{GLYPH[KIND_ICON[step.kind]]}</Text>
-  const pic = kindPic(step.kind, step.state)
+  const pic = kindPic(step.kind, step.state, phaseOf(step, hasFrame))
 
-  return <Svg source={pic.source} alt={pic.alt} width={pic.width} height={pic.height} />
+  return <Svg source={pic.source} alt={pic.alt} width={pic.width} height={pic.height} isInteractive={pic.isInteractive} />
+}
+
+// The card a step shows on hover: only the desktop's, only for a step that stands for one call.
+const cardOf = (draw: Draw, step: Step): RenderElement | null => {
+  const peek = draw.isText || step.call === undefined ? null : peekOf(step.call, lang())
+
+  return peek === null ? null : peekCard(draw.ui, peek)
 }
 
 const FILES_SHOWN = 3
@@ -89,7 +129,7 @@ function named(draw: Draw, text: string, step: Step): Array<RenderElement | stri
   return [text.slice(0, at), <Link key={`file-${at}`} href={hrefOf(file)}>{file.name}</Link>, text.slice(at + file.name.length)]
 }
 
-function wordsOf(draw: Draw, step: Step, key: string): RenderElement {
+function wordsOf(draw: Draw, step: Step, key: string, hasCard: boolean): RenderElement {
   const { Markdown, Text } = draw.ui
   if (!draw.isText && step.files.length > 0 && Markdown !== undefined) return <Markdown key={`${key}-words`} text={stepMarkdown(step)} />
 
@@ -107,22 +147,30 @@ function wordsOf(draw: Draw, step: Step, key: string): RenderElement {
 
   return (
     <Box flexDirection="column">
-      <Text>{step.text}</Text>
+      <Text hover={hasCard ? { underline: true } : undefined}>{step.text}</Text>
       {step.note === '' ? null : <Text dimColor>{step.note}</Text>}
     </Box>
   )
 }
 
 // icon · the step in the agent's words · what that means, quiet · how many calls · how it ended. The ending sits
-// right after the words, not at the row's far edge, so the eye reads the step and its result together.
-function stepRow(draw: Draw, step: Step, key: string, hasEnd: boolean): RenderElement {
+// right after the words, not at the row's far edge, so the eye reads the step and its result together. A step that
+// is over is said as done ("okudu", "read"): "okuyor ✓" read as a contradiction to the owner.
+type RowOpts = { hasEnd: boolean; hasFrame: boolean; card: RenderElement | null }
+
+function stepRow(draw: Draw, said: Step, key: string, opts: RowOpts): RenderElement {
   const { Box, Text } = draw.ui
+  const { hasEnd, hasFrame, card } = opts
+  const step = said.state === 'done' ? { ...said, text: doneOf(said.text, lang()) } : said
   const tail = [step.count > 1 ? `×${step.count}` : '', hasEnd ? endOf(step.state) : ''].filter(Boolean).join(' ')
 
   return (
     <Box key={key} flexDirection="row" alignItems={draw.isText ? 'center' : 'flex-start'} columnGap={1}>
-      {iconOf(draw, step)}
-      <Box flexShrink={1}>{wordsOf(draw, step, key)}</Box>
+      {iconOf(draw, step, hasFrame)}
+      {card === null
+        ? <Box flexShrink={1}>{wordsOf(draw, step, key, false)}</Box>
+        // The words are the hover target, keyed alone, so passing over the chat does not open every row's card.
+        : <Box key={`${key}-peek`} flexShrink={1} flexDirection="column">{wordsOf(draw, step, key, true)}{card}</Box>}
       {tail === '' ? null : <Box flexShrink={0}><Text color={MARK_KEY[step.state]} dimColor={MARK_KEY[step.state] === undefined}>{tail}</Text></Box>}
     </Box>
   )
@@ -134,35 +182,52 @@ function under(draw: Draw, row: RenderElement, trail: RenderElement[]): RenderEl
   return <Box flexDirection="column">{row}{trail}</Box>
 }
 
-// A single row says its ending itself, so the step adds one only when the call went wrong. A command line that
-// does several jobs tells each on its own numbered line, in order, none hidden behind a count.
+// The output's first line is raw text, not a sentence: on the desktop it wraps, kept to a few rows.
+const RESULT_ROWS = 3
+
+// One line a call, with the files it touches. A row says its ending itself, so the step adds one only when the call
+// went wrong. The owner found the numbered break-down of a command and a second, quieter sentence under each step
+// too crowded (2026-11-23). On the desktop the row above already shows the agent's own words for the call, so the
+// line is the plain sentence instead, and nothing when that would only say the same again; the terminal's row shows
+// the command, so there the agent's words lead.
 function callTrail(draw: Draw, call: ToldCall): RenderElement[] {
   const { Text } = draw.ui
   const step = stepOfCall(call)
   const hasEnd = step.state === 'failed' || step.state === 'stopped'
-  const parts = partsOf(call.tool, call.input, lang())
-  // Why the call was made, in the agent's own words, leads; the files a command touches go with it, by name.
   const why = purposeOf(call.input)
   const files = step.files.length > 0 ? step.files : commandFiles(call.input)
-  // A sentence that already holds those words (a helper agent's job) says them once.
-  const isSaid = why === '' || step.text.includes(why)
-  const lead = isSaid ? [] : [stepRow(draw, { ...step, text: why, note: '', files }, 'plain-why', false)]
-  const told = parts.length < 2
-    ? [stepRow(draw, isSaid ? { ...step, files } : { ...step, files: [] }, 'plain-0', hasEnd)]
-    : parts.map((part, i) => stepRow(draw, { ...step, kind: part.kind, text: `${i + 1}. ${part.text}`, files: [] }, `plain-${i}`, hasEnd && i === parts.length - 1))
-  const result = resultLine(call, lang())
+  const text = draw.isText && why !== '' ? why : step.text
+  const isSaidAbove = !draw.isText && text === why
+  const told = isSaidAbove && !hasEnd ? [] : [stepRow(draw, { ...step, text, note: '', files }, 'plain-0', { hasEnd, hasFrame: true, card: cardOf(draw, step) })]
+  const result = resultLine(call, lang(), { isWhole: !draw.isText })
 
-  return [...lead, ...told, ...(result === '' ? [] : [<Text key="plain-result" dimColor>{result}</Text>])]
+  return [...told, ...(result === '' ? [] : [<Text key="plain-result" dimColor maxLines={draw.isText ? undefined : RESULT_ROWS}>{result}</Text>])]
 }
 
-function groupTrail(draw: Draw, calls: readonly ToldCall[]): RenderElement[] {
-  const { Svg, Text } = draw.ui
-  const trail = trailOf(calls, lang())
-  const flow = draw.isText ? null : flowPic(trail.flow)
+// An agent's card stands under its call on the desktop (savvy-progress) and already says its task: only a call that
+// mod drew a card for goes without our line, so without it (or for an agent it never saw) the line stays.
+const isAgentCall = (tool: string): boolean => tool === 'Agent' || tool === 'Task'
+const SAVVY_AGENTS = { plugin: 'savvy-progress', key: 'agents' } as const
+
+// The Agent calls savvy-progress keeps a card for, by their tool_use_id; read only where an agent call is drawn.
+async function cardedOf($: any, calls: readonly { tool: string }[]): Promise<Set<string>> {
+  if (!calls.some(call => isAgentCall(call.tool))) return new Set()
+  const value: unknown = (await $.state.get(SAVVY_AGENTS)).value
+
+  return new Set((Array.isArray(value) ? value : []).flatMap(run => (typeof run?.toolUseId === 'string' ? [run.toolUseId as string] : [])))
+}
+
+const isCarded = (call: { tool: string; tool_use_id?: string }, carded: Set<string>): boolean =>
+  isAgentCall(call.tool) && call.tool_use_id !== undefined && carded.has(call.tool_use_id)
+
+function groupTrail(draw: Draw, calls: readonly (ToldCall & { tool_use_id?: string })[], carded: Set<string>): RenderElement[] {
+  const { Text } = draw.ui
+  const told = draw.isText ? calls : calls.filter(call => !isCarded(call, carded))
+  const trail = trailOf(told, lang(), !draw.isText)
+  const framed = trail.steps.findIndex(step => step.state === 'live')
 
   return [
-    flow === null ? null : <Svg key="plain-flow" source={flow.source} alt={flow.alt} width={flow.width} height={flow.height} />,
-    ...trail.steps.map((step, i) => stepRow(draw, step, `plain-${i}`, true)),
+    ...trail.steps.map((step, i) => stepRow(draw, step, `plain-${i}`, { hasEnd: true, hasFrame: i === framed, card: cardOf(draw, step) })),
     trail.more > 0 ? <Text key="plain-more" dimColor>{pick(WORDS).more(trail.more)}</Text> : null,
   ].filter((part): part is RenderElement => part !== null)
 }
@@ -181,15 +246,18 @@ export function wirePlainRows(on: On, options: Options): void {
     const row = await next(e)
     const draw = drawOf($, e)
 
-    return isTold(e.props.tool) ? under(draw, row, callTrail(draw, e.props)) : row
+    const isCard = !draw.isText && isCarded(e.props, await cardedOf($, [e.props]))
+    const trail = isTold(e.props.tool) && !isCard ? callTrail(draw, e.props) : []
+
+    return trail.length === 0 ? row : pinned(e, under(draw, row, trail))
   }).catch(($, e, next) => next(e))
 
   // A run folded into one line tells its steps under it; unfolded, each row tells its own.
   on('ui.render', { component: 'ToolGroup' }, async ($, e, next) => {
     const row = await next(e)
     const draw = drawOf($, e)
-    const trail = e.props.isExpanded ? [] : groupTrail(draw, e.props.calls)
+    const trail = e.props.isExpanded ? [] : groupTrail(draw, e.props.calls, draw.isText ? new Set() : await cardedOf($, e.props.calls))
 
-    return trail.length === 0 ? row : under(draw, row, trail)
+    return trail.length === 0 ? row : pinned(e, under(draw, row, trail))
   }).catch(($, e, next) => next(e))
 }

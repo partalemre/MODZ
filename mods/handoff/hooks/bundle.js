@@ -27,7 +27,7 @@ const SUMMARY_MAX_TOKENS = 500;
 const SUMMARY_LINES = 12;
 const SUMMARY_TIMEOUT_MS = 30000;
 const PREVIEW_LINES = 24;
-const HUB_DETAIL_MAX = 40;
+const HUB_DETAIL_MAX = 120;
 const NOTICE_PRIORITY = 3;
 const NOTICE_FOREVER = 0;
 const LOUDER_WAIT_MS = 10 * 60000;
@@ -140,8 +140,8 @@ const EN = {
   summarized: "with summary",
   plain: "no summary",
   ago: { now: "just now", m: (n) => `${n} min ago`, h: (n) => `${n} h ago` },
-  hubContext: (n) => `Memory ${n}%`,
-  hubReady: "note ready",
+  hubContext: (n) => `chat memory ${n}% full`,
+  hubReady: "note for the next chat ready",
   noteTitle: (stamp) => `Handoff · ${stamp}`,
   compactTitle: (stamp) => `Working notes · ${stamp}`,
   noteRepo: "Project",
@@ -214,8 +214,8 @@ const TR = {
   summarized: "özetli",
   plain: "özetsiz",
   ago: { now: "az önce", m: (n) => `${n} dk önce`, h: (n) => `${n} sa önce` },
-  hubContext: (n) => `Hafıza %${n}`,
-  hubReady: "not hazır",
+  hubContext: (n) => `sohbet hafızası %${n} dolu`,
+  hubReady: "sonraki sohbete not hazır",
   noteTitle: (stamp) => `Devir · ${stamp}`,
   compactTitle: (stamp) => `Çalışma notları · ${stamp}`,
   noteRepo: "Proje",
@@ -294,7 +294,7 @@ function stampOf(ms) {
   const day = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
   const hour = pad(at.getHours());
   const minute = pad(at.getMinutes());
-  return { file: `${day}-${hour}${minute}`, label: `${day} ${hour}:${minute}` };
+  return { file: `${day}-${hour}${minute}${pad(at.getSeconds())}`, label: `${day} ${hour}:${minute}` };
 }
 const noteDir = (root) => `${root}/.claude/handoff`;
 const notePath = (root, ms, isCompaction = false) => `${noteDir(root)}/${stampOf(ms).file}${isCompaction ? "-compact" : ""}.md`;
@@ -1057,7 +1057,7 @@ function textWidth(text, size, weight = WEIGHT_LOW) {
   return Math.max(0, (advance + chars.length * trackingAt(size)) * size);
 }
 function fitText(text, max, measure) {
-  if (measure(text) <= max)
+  if (Number.isNaN(max) || measure(text) <= max)
     return text;
   const chars = [...text];
   while (chars.length > 0 && measure(`${chars.join("").trimEnd()}…`) > max)
@@ -1065,7 +1065,8 @@ function fitText(text, max, measure) {
   return chars.length === 0 ? "" : `${chars.join("").trimEnd()}…`;
 }
 function wrapText(text, o) {
-  const { max, maxLines, measure } = o;
+  const { max, measure } = o;
+  const maxLines = Math.max(1, o.maxLines);
   const words = text.split(/\s+/).filter(Boolean);
   const lines = [];
   let line = "";
@@ -1077,63 +1078,104 @@ function wrapText(text, o) {
     }
     if (lines.length === maxLines - 1)
       return [...lines, fitText(`${line} ${words.slice(i).join(" ")}`, max, measure)];
-    lines.push(line);
+    lines.push(fitText(line, max, measure));
     line = word;
   }
   return line ? [...lines, fitText(line, max, measure)] : lines;
 }
 
-const ROLES = ["read", "edit", "run", "ok", "warn", "danger", "plan"];
-const role = (fg, tint, line) => ({ fg, tint, line });
-const DARK = {
-  sheet: "#191917",
-  card: "#1F1F1C",
-  inset: "#171715",
-  line: "#2E2E2A",
-  lineStrong: "#45443F",
-  track: "#34332F",
-  hi: "#F0EEE8",
-  mid: "#C2BEB4",
-  lo: "#8E8A80",
-  roles: {
-    read: role("#7FB6E8", "#1E2B37", "#2F4A63"),
-    edit: role("#E58A5F", "#38251D", "#6A3E2D"),
-    run: role("#B19CF3", "#29243D", "#4A3F75"),
-    ok: role("#6FC593", "#1B2F25", "#2F5A42"),
-    warn: role("#E9B949", "#332D19", "#66552A"),
-    danger: role("#F2727F", "#3B2023", "#74343C"),
-    plan: role("#E07BC0", "#351F2E", "#6B3A5C")
-  }
+const STAGGER_MS = 45;
+const EASE = "cubic-bezier(.2,.8,.2,1)";
+const INK = (cls) => `.${cls}{fill:#fff}@media (prefers-color-scheme: light){.${cls}{fill:#000}}`;
+const RULES = {
+  "m-in": `.m-in{animation:m-in .2s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(4px)}}`,
+  "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
+  "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
+  "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
+  "m-pop": `.m-pop{transform-box:fill-box;transform-origin:center;animation:m-pop .32s ${EASE}}@keyframes m-pop{40%{transform:scale(1.14)}}`,
+  "m-flash": `${INK("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
+  "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
+  "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
+  "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
+  "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s ease-out infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
+  "m-scan": `.m-scan{animation:m-scan 1.6s ${EASE} infinite}@keyframes m-scan{0%{opacity:0}20%,70%{opacity:1}to{opacity:0;transform:translateY(var(--m-scan,8px))}}`,
+  "m-write": `.m-write{stroke-dasharray:1;animation:m-write 1.4s ${EASE} infinite}@keyframes m-write{from{stroke-dashoffset:1}60%,to{stroke-dashoffset:0}}`,
+  "m-caret": ".m-caret{animation:m-caret 1s steps(1) infinite}@keyframes m-caret{50%{opacity:0}}",
+  "m-sweep": ".m-sweep{transform-box:fill-box;transform-origin:center;animation:m-sweep 1.6s ease-in-out infinite}@keyframes m-sweep{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}",
+  "m-ticks": `.m-ticks>*{animation:m-ticks 1.8s ${EASE} infinite}.m-ticks>:nth-child(2){animation-delay:.3s}.m-ticks>:nth-child(3){animation-delay:.6s}@keyframes m-ticks{0%,8%{opacity:0;transform:translateY(2px)}24%,84%{opacity:1;transform:none}to{opacity:0}}`,
+  "m-wash": `${INK("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
+  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .12s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
 };
-const LIGHT = {
-  sheet: "#F4F2EC",
-  card: "#FFFFFF",
-  inset: "#F6F4EF",
-  line: "#E4E0D6",
-  lineStrong: "#CFC9BC",
-  track: "#ECE8DF",
-  hi: "#1C1B19",
-  mid: "#4F4B44",
-  lo: "#77726A",
-  roles: {
-    read: role("#2464A0", "#E7F0F9", "#B9D3EC"),
-    edit: role("#A94A26", "#FBEDE6", "#EFC6B4"),
-    run: role("#6243C4", "#F0ECFC", "#CFC3F3"),
-    ok: role("#1F6E43", "#E4F4EA", "#B5DEC4"),
-    warn: role("#8A6000", "#FBF2D9", "#EBD48F"),
-    danger: role("#C0263A", "#FCE8EA", "#F1B9C0"),
-    plan: role("#A8337F", "#FBE9F4", "#EDBFDC")
-  }
+const REDUCED$1 = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+function motionRules(body) {
+  const isNew = (name) => !body.includes(`@keyframes ${name}{`) && !body.includes(`.${name}{`);
+  return Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body) && isNew(name)).map((name) => RULES[name]).join("");
+}
+function motionCss(body) {
+  const rules = motionRules(body);
+  return rules === "" ? "" : `${rules}${REDUCED$1}`;
+}
+Object.values(RULES).join("");
+const isEntering = (cue) => cue.phase === "enter";
+function entering(body, cue, kind = "in") {
+  if (!isEntering(cue))
+    return body;
+  return `<g class="m-${kind}" style="animation-delay:${cue.order * STAGGER_MS}ms">${body}</g>`;
+}
+const FLASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-flash"/>';
+const WASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-wash"/>';
+
+const ROLES = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
+const DARK_ALPHA = { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, lineStrong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52, tint: 0.16, roleLine: 0.36 };
+const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52, tint: 0.1, roleLine: 0.32 };
+const HEX_RADIX = 16;
+function alphaOf(hex, alpha) {
+  const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX));
+  return `rgba(${channels.join(",")},${alpha})`;
+}
+const ROLE_FG = {
+  read: ["#7FB6E8", "#2464A0"],
+  edit: ["#E58A5F", "#A94A26"],
+  run: ["#B19CF3", "#6243C4"],
+  search: ["#5CC8C2", "#12757A"],
+  ok: ["#6FC593", "#1F6E43"],
+  warn: ["#E9B949", "#8A6000"],
+  danger: ["#F2727F", "#C0263A"],
+  plan: ["#E07BC0", "#A8337F"]
 };
+function paletteOf(isLight) {
+  const a = isLight ? LIGHT_ALPHA : DARK_ALPHA;
+  const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
+  const roles = Object.fromEntries(ROLES.map((name) => {
+    const fg = ROLE_FG[name][isLight ? 1 : 0];
+    return [name, { fg, tint: alphaOf(fg, a.tint), line: alphaOf(fg, a.roleLine) }];
+  }));
+  return {
+    sheet: ink(a.sheet),
+    card: ink(a.card),
+    inset: ink(a.inset),
+    line: ink(a.line),
+    lineStrong: ink(a.lineStrong),
+    track: ink(a.track),
+    hi: ink(a.hi),
+    mid: ink(a.mid),
+    lo: ink(a.lo),
+    onRole: isLight ? "#FFFFFF" : "rgba(0,0,0,.84)",
+    roles
+  };
+}
+const DARK = paletteOf(false);
+const LIGHT = paletteOf(true);
 const palette = (isLight) => isLight ? LIGHT : DARK;
 const OWN_BADGES = {
-  doc: { dark: { fg: "#B8AADA", tint: "#252230" }, light: { fg: "#5A4691", tint: "#F6F4FD" } },
-  misc: { dark: { fg: DARK.lo, tint: DARK.inset }, light: { fg: LIGHT.mid, tint: LIGHT.track } }
+  doc: { dark: { fg: "#B8AADA", tint: alphaOf("#B8AADA", DARK_ALPHA.tint) }, light: { fg: "#5A4691", tint: alphaOf("#5A4691", LIGHT_ALPHA.tint) } },
+  misc: { dark: { fg: DARK.mid, tint: DARK.track }, light: { fg: LIGHT.mid, tint: LIGHT.track } }
 };
 const ROLE_KEY = {
   read: "suggestion",
   edit: "claude",
   run: "permission",
+  search: "suggestion",
   ok: "success",
   warn: "warning",
   danger: "error",
@@ -1175,7 +1217,7 @@ const LOOPS = {
 };
 const FONT = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', system-ui, sans-serif`;
 const MONO = `ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace`;
-const REDUCED$1 = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+const REDUCED = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
 const varBlock = (vars, names) => `svg{${names.map((name) => `--${name}:${vars[name]}`).join(";")}}`;
 function svgStyle(body) {
   const used = body === undefined ? PAINTS : PAINTS.filter((name) => new RegExp(`[fs]-${name}\\b(?!-)`).test(body));
@@ -1187,7 +1229,8 @@ function svgStyle(body) {
     `text{font-family:${FONT}}.mono{font-family:${MONO};font-variant-numeric:tabular-nums}`,
     rules,
     loops,
-    REDUCED$1
+    body === undefined ? "" : motionRules(body),
+    REDUCED
   ].join("");
 }
 const LIGHT_ANSI_BACKGROUNDS = [7, 15];
@@ -1217,7 +1260,8 @@ const TYPE = {
   micro: { size: 10.5, weight: 500 }
 };
 const num = (value) => String(Math.round(value * DECIMALS) / DECIMALS);
-const escapeXml = (text) => text.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
+const NOT_XML = /[\x00-\x08\x0B\x0C\x0E-\x1F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const escapeXml = (text) => text.replace(NOT_XML, "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
 const sans = (size, weight) => (text) => textWidth(text, size, weight);
 const baseline = (top, height, size) => Math.round(top + height / 2 + size * CAP_EM / 2);
 const SCHEME$1 = ":root{color-scheme:light dark}";
@@ -1280,10 +1324,12 @@ function markSpans(lines, text, mark) {
   const end = start + (mark?.trim().length ?? 0);
   let offset = 0;
   return lines.map((line) => {
-    const visible = line.endsWith("…") ? line.length - 1 : line.length;
-    const from = Math.max(start, offset) - offset;
-    const to = Math.min(end, offset + visible) - offset;
-    offset += line.length + 1;
+    const shown = line.endsWith("…") ? line.slice(0, -1) : line;
+    const found = flat.indexOf(shown, offset);
+    const at = found < 0 ? offset : found;
+    const from = Math.max(start, at) - at;
+    const to = Math.min(end, at + shown.length) - at;
+    offset = at + shown.length;
     return start >= 0 && to > from ? { from, to } : null;
   });
 }
@@ -1321,6 +1367,7 @@ const bodyPart = (o) => linesPart({ size: TYPE.body.size, weight: TYPE.body.weig
 const AHEAD_OF_PACE = 0.1;
 const NEAR_FULL = 0.95;
 const PERCENT$1 = 100;
+const LABEL_GAP = 8;
 const fullText = () => pick({ en: "full", tr: "dolu" });
 function meterTone(ratio, pace, role) {
   if (ratio >= NEAR_FULL)
@@ -1333,13 +1380,12 @@ const clampRatio = (value, max = 1) => max > 0 && !Number.isNaN(value) ? Math.ma
 function percentText(value, max = 1) {
   if (max > 0 && value >= max)
     return fullText();
-  const percent = Math.round(clampRatio(value, max) * PERCENT$1);
+  const percent = Math.min(PERCENT$1 - 1, Math.round(clampRatio(value, max) * PERCENT$1));
   return pick({ en: `${percent}%`, tr: `%${percent}` });
 }
 const TRACK_H = 4;
 const HERO_H = 6;
 const TICK_H = 10;
-const TICK_HALO = 3;
 const BAR_ONLY_H = 12;
 const LABELLED_H = 28;
 const LABEL_BOX = 16;
@@ -1348,14 +1394,14 @@ function meterGeometry(o) {
   const ratio = clampRatio(o.value, o.max);
   const height = o.isHero ? HERO_H : TRACK_H;
   const fill = ratio > 0 ? Math.min(o.width, Math.max(height, Math.round(o.width * ratio))) : 0;
-  const pace = o.pace === undefined ? null : Math.max(0, Math.min(1, o.pace));
+  const pace = o.pace === undefined || !Number.isFinite(o.pace) ? null : Math.max(0, Math.min(1, o.pace));
   const paceX = pace === null ? null : Math.round(Math.min(o.width - 1, pace * o.width));
   return { ratio, fill, track: o.width, height, paceX, tone: meterTone(ratio, o.pace, o.role) };
 }
 function meterBar(o, g, centerY) {
   const top = centerY - g.height / 2;
   const bar = { x: 0, y: top, height: g.height, radius: g.height / 2 };
-  const tick = g.paceX === null ? "" : rectEl({ x: g.paceX - 1, y: top, width: TICK_HALO, height: g.height, paint: o.bg ?? "card" }) + rectEl({ x: g.paceX, y: centerY - TICK_H / 2, width: 1, height: TICK_H, paint: "mid" });
+  const tick = g.paceX === null ? "" : rectEl({ x: g.paceX, y: centerY - TICK_H / 2, width: 1, height: TICK_H, paint: "mid" });
   return [
     rectEl({ ...bar, width: g.track, paint: "track" }),
     g.fill > 0 ? rectEl({ ...bar, width: g.fill, paint: g.tone }, ' data-m-fill=""') : "",
@@ -1368,8 +1414,9 @@ function meterPart(o) {
   const isLabelled = o.label !== undefined || o.valueText !== undefined;
   const height = isLabelled ? LABELLED_H : BAR_ONLY_H;
   const y = baseline(0, LABEL_BOX, TYPE.label.size);
+  const labelRoom = o.width - sans(TYPE.label.size, 600)(shown) - LABEL_GAP;
   const texts = isLabelled ? [
-    o.label ? textEl({ x: 0, y, text: o.label, paint: "mid", ...TYPE.label }) : "",
+    o.label ? textEl({ x: 0, y, text: fitText(o.label, labelRoom, sans(TYPE.label.size, TYPE.label.weight)), paint: "mid", ...TYPE.label }) : "",
     textEl({ x: o.width, y, text: shown, paint: g.ratio >= NEAR_FULL ? "danger" : "hi", size: TYPE.label.size, weight: 600, anchor: "end", isMono: true })
   ].join("") : "";
   const bar = meterBar(o, g, isLabelled ? BAR_CENTER_LABELLED : BAR_ONLY_H / 2);
@@ -1384,7 +1431,7 @@ const SMALL_ICON_RATIO = 0.5;
 function iconTilePart(o) {
   const size = o.size ?? TILE$1;
   const glyph = size >= SMALL_TILE ? TILE_ICON : Math.round(size * SMALL_ICON_RATIO);
-  const body = iconEl({ name: o.icon, x: (size - glyph) / 2, y: (size - glyph) / 2, size: glyph, paint: "mid" });
+  const body = iconEl({ name: o.icon, x: (size - glyph) / 2, y: (size - glyph) / 2, size: glyph, paint: o.role ?? "mid" });
   return { body, width: size, height: size, alt: o.icon };
 }
 
@@ -1498,24 +1545,16 @@ function HeaderBlock(draw, o) {
     bold: true
   }, o.headline) : null, o.sub ? h(Text, null, o.sub) : null);
 }
-function borderOf(isText, p, role) {
-  if (isText)
-    return role ? ROLE_KEY[role] : LINE_KEY;
-  return role ? p.roles[role].line : p.line;
-}
 function Card(draw, o) {
-  const { ui, surface, isLight } = draw;
+  const { ui } = draw;
   const { Box } = ui;
-  const isText = isTextSurface(ui, surface);
-  const p = palette(isLight);
   const role = o.isDanger ? "danger" : o.role;
-  const borderColor = borderOf(isText, p, role);
+  const borderColor = role ? ROLE_KEY[role] : LINE_KEY;
   const header = o.header ? HeaderBlock(draw, { role, ...o.header }) : null;
   return h(Box, {
     flexDirection: "column",
     borderStyle: o.isDanger ? "single" : "round",
     borderColor,
-    backgroundColor: isText ? undefined : p.card,
     paddingX: CARD_PAD_X,
     paddingY: CARD_PAD_Y,
     gap: 1
@@ -1579,7 +1618,6 @@ function Meter(draw, o) {
 
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
 const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
-const HAS_DONE = /\bdata-m-done\b/;
 const WIDTH = /\swidth="([\d.]+)"/;
 const CLASS = /\sclass="([^"]*)"/;
 const STYLE = /\sstyle="([^"]*)"/;
@@ -1607,44 +1645,13 @@ function slideFills(before, now) {
   });
 }
 function drawDone(before, now) {
-  if (HAS_DONE.test(before))
-    return now;
-  return now.replace(DONE, (tag) => withClass(tag, "m-draw", ' pathLength="1"'));
+  const had = (before.match(DONE) ?? []).length;
+  let index = 0;
+  return now.replace(DONE, (tag) => index++ < had ? tag : withClass(tag, "m-draw", ' pathLength="1"'));
 }
 function markChanges(before, now) {
   return drawDone(before, slideFills(before, now));
 }
-
-const STAGGER_MS = 45;
-const EASE = "cubic-bezier(.2,.8,.2,1)";
-const SHEEN = "#A39E93";
-const RULES = {
-  "m-in": `.m-in{animation:m-in .42s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(8px)}}`,
-  "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
-  "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
-  "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
-  "m-flash": ".m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.9}to{opacity:0}}",
-  "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
-  "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
-  "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
-  "m-ring": ".m-ring{transform-box:fill-box;transform-origin:center;animation:m-ring 1.8s ease-out infinite}@keyframes m-ring{from{opacity:.55;transform:scale(1)}to{opacity:0;transform:scale(2.8)}}",
-  "m-wash": `.m-wash{fill:#8E8A80;opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.12}`,
-  "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .2s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
-};
-const REDUCED = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
-function motionCss(body) {
-  const used = Object.keys(RULES).filter((name) => new RegExp(`\\b${name}\\b`).test(body));
-  return used.length === 0 ? "" : `${used.map((name) => RULES[name]).join("")}${REDUCED}`;
-}
-Object.values(RULES).join("");
-const isEntering = (cue) => cue.phase === "enter";
-function entering(body, cue, kind = "in") {
-  if (!isEntering(cue))
-    return body;
-  return `<g class="m-${kind}" style="animation-delay:${cue.order * STAGGER_MS}ms">${body}</g>`;
-}
-const FLASH = `<rect x="0" y="0" width="100%" height="100%" rx="10" fill="${SHEEN}" fill-opacity=".22" class="m-flash"/>`;
-const WASH = '<rect x="0" y="0" width="100%" height="100%" rx="10" class="m-wash"/>';
 
 function stableDrawings() {
   const kept = new Map;
@@ -1748,7 +1755,7 @@ const fileName = (path) => path.slice(path.lastIndexOf("/") + 1);
 function noteButtons(view, note) {
   const says = words();
   const canToggle = note.consumedBy === null && !isTooOld(note, view.now);
-  const toggle = canToggle ? [{ key: "handoff-toggle", label: note.isInjectOn ? says.turnOff : says.turnOn, onPress: view.actions.onToggle }] : [];
+  const toggle = !canToggle ? [] : note.isInjectOn ? [{ key: "handoff-turn-off", label: says.turnOff, onPress: view.actions.onToggle }] : [{ key: "handoff-turn-on", label: says.turnOn, onPress: view.actions.onToggle }];
   return [
     ...toggle,
     { key: "handoff-write-now", label: says.writeNow, onPress: view.actions.onWrite },
@@ -1806,13 +1813,13 @@ function aboutCard(draw, view, width) {
     }, line))
   });
 }
-function noteRow(draw, view, entry, index) {
+function noteRow(draw, view, entry) {
   const says = words();
   const { Box, Text } = draw.ui;
   const kind = entry.kind === "compact" ? says.kindCompact(howOf(entry.trigger ?? "")) : says.kindHandoff;
-  const button = { key: `handoff-drop-${index}`, label: says.drop, variant: "plain", isDestructive: true, onPress: () => view.actions.onDrop(entry.path) };
+  const button = { key: `handoff-drop-${entry.path}`, label: says.drop, variant: "plain", isDestructive: true, onPress: () => view.actions.onDrop(entry.path) };
   return h(Box, {
-    key: `handoff-row-${index}`,
+    key: `handoff-row-${entry.path}`,
     flexDirection: "column"
   }, h(Text, {
     wrap: "truncate-middle"
@@ -1827,7 +1834,7 @@ function notesCard(draw, view, width) {
   const rows = others.length === 0 ? [h(Text, {
     key: "handoff-notes-empty",
     dimColor: true
-  }, words().notesEmpty)] : others.map((entry, index) => noteRow(draw, view, entry, index));
+  }, words().notesEmpty)] : others.map((entry) => noteRow(draw, view, entry));
   return Card(draw, { header: { icon: "flag", eyebrow: words().notesEyebrow, width }, children: rows });
 }
 function latestCard(draw, view, width) {
@@ -1941,19 +1948,22 @@ function withTheirs(draw, card, theirs) {
   }, card, theirs);
 }
 
-const HOME_LABEL = "← modz";
-function HomeButton(ui, onPress) {
-  const { Box, Button } = ui;
+const HOME_LABEL = "‹ modz";
+function HomeButton(ui, onPress, title) {
+  const { Box, Button, Text } = ui;
   return h(Box, {
     key: "modz-home-row",
-    flexDirection: "row"
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1
   }, h(Button, {
     key: "modz-home",
     label: HOME_LABEL,
     plain: true,
     dimColor: true,
     onPress
-  }));
+  }), null );
 }
 function withHome(ui, tree, onHome) {
   if (onHome === null)

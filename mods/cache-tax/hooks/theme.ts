@@ -16,33 +16,38 @@ export type Palette = {
   role: Record<Role, Tone>
 }
 
-const DARK: Palette = {
-  sheet: '#191917', card: '#1F1F1C', inset: '#171715', line: '#2E2E2A', lineStrong: '#45443F', track: '#34332F',
-  hi: '#F0EEE8', mid: '#C2BEB4', lo: '#8E8A80',
-  role: {
-    read: { fg: '#7FB6E8', tint: '#1E2B37', line: '#2F4A63' },
-    edit: { fg: '#E58A5F', tint: '#38251D', line: '#6A3E2D' },
-    run: { fg: '#B19CF3', tint: '#29243D', line: '#4A3F75' },
-    ok: { fg: '#6FC593', tint: '#1B2F25', line: '#2F5A42' },
-    warn: { fg: '#E9B949', tint: '#332D19', line: '#66552A' },
-    danger: { fg: '#F2727F', tint: '#3B2023', line: '#74343C' },
-    plan: { fg: '#E07BC0', tint: '#351F2E', line: '#6B3A5C' },
-  },
+// Rule B (v4 "Canlı"): neutrals are alpha inks (white on dark, black on light) and a role's tint and line are its fg
+// at a low alpha, so a picture takes on the hue of whatever ground the app paints. The values kit/tokens.ts uses.
+const ROLE_FG: Record<Role, readonly [dark: string, light: string]> = {
+  read: ['#7FB6E8', '#2464A0'],
+  edit: ['#E58A5F', '#A94A26'],
+  run: ['#B19CF3', '#6243C4'],
+  ok: ['#6FC593', '#1F6E43'],
+  warn: ['#E9B949', '#8A6000'],
+  danger: ['#F2727F', '#C0263A'],
+  plan: ['#E07BC0', '#A8337F'],
+}
+const HEX_RADIX = 16
+const alphaOf = (hex: string, alpha: number): string =>
+  `rgba(${[1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), HEX_RADIX)).join(',')},${alpha})`
+
+function paletteOf(isLight: boolean): Palette {
+  const ink = (alpha: number): string => (isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`)
+  const [tint, line] = isLight ? [0.1, 0.32] : [0.16, 0.36]
+  const role = Object.fromEntries((Object.keys(ROLE_FG) as Role[]).map(name => {
+    const fg = ROLE_FG[name][isLight ? 1 : 0]
+
+    return [name, { fg, tint: alphaOf(fg, tint), line: alphaOf(fg, line) }]
+  })) as Record<Role, Tone>
+  const neutrals = isLight
+    ? { sheet: ink(0), card: ink(0.04), inset: ink(0.04), line: ink(0.14), lineStrong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.52) }
+    : { sheet: ink(0), card: ink(0.05), inset: ink(0.05), line: ink(0.14), lineStrong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) }
+
+  return { ...neutrals, role }
 }
 
-const LIGHT: Palette = {
-  sheet: '#F4F2EC', card: '#FFFFFF', inset: '#F6F4EF', line: '#E4E0D6', lineStrong: '#CFC9BC', track: '#ECE8DF',
-  hi: '#1C1B19', mid: '#4F4B44', lo: '#77726A',
-  role: {
-    read: { fg: '#2464A0', tint: '#E7F0F9', line: '#B9D3EC' },
-    edit: { fg: '#A94A26', tint: '#FBEDE6', line: '#EFC6B4' },
-    run: { fg: '#6243C4', tint: '#F0ECFC', line: '#CFC3F3' },
-    ok: { fg: '#1F6E43', tint: '#E4F4EA', line: '#B5DEC4' },
-    warn: { fg: '#8A6000', tint: '#FBF2D9', line: '#EBD48F' },
-    danger: { fg: '#C0263A', tint: '#FCE8EA', line: '#F1B9C0' },
-    plan: { fg: '#A8337F', tint: '#FBE9F4', line: '#EDBFDC' },
-  },
-}
+const DARK: Palette = paletteOf(false)
+const LIGHT: Palette = paletteOf(true)
 
 export const palette = (isLight: boolean): Palette => (isLight ? LIGHT : DARK)
 

@@ -34,7 +34,11 @@ export function snippetOf(text: string): string {
 // "claude-opus-5-5" reads as "opus-5-5"; a dated id keeps its date off.
 export const shortModel = (model: string): string => model.replace(/^claude-/u, '').replace(/-\d{8}$/u, '')
 
-export const effortText = (effort: StepEffort | undefined): string => (effort === undefined ? '—' : String(effort))
+export function effortText(effort: StepEffort | undefined): string {
+  if (effort === undefined) return '—'
+
+  return words().level[String(effort)] ?? String(effort)
+}
 
 export const isLowered = (row: TurnRow): boolean => row.asked !== undefined && row.sent !== row.asked
 
@@ -66,26 +70,16 @@ export function withStep(turns: readonly TurnRow[], step: StepSeen): TurnRow[] {
 
 export type HubShown = { detail: string; tone: HubTone }
 
-// "high · last 5: 3 high, 2 low"; groups that do not fit become "+N". Nothing to say before a step.
+// "deep thinking · 3 of the last 5": the level the newest turn went at and how often the last few went at it. A
+// count per level no longer fits the hub's 40 characters once each level is said in words. Nothing before a step.
 export function hubOf(turns: readonly TurnRow[], mode: EffortMode): HubShown {
   if (mode === 'off') return { detail: words().off, tone: 'idle' }
   const sent = turns.filter(turn => turn.model !== '').slice(0, HUB_WINDOW)
   const latest = sent[0]
   if (latest === undefined) return { detail: '', tone: 'idle' }
-  const counts = new Map<string, number>()
-  for (const turn of sent) counts.set(effortText(turn.sent), (counts.get(effortText(turn.sent)) ?? 0) + 1)
-  const groups = [...counts].sort((a, b) => b[1] - a[1]).map(([effort, count]) => `${count} ${effort}`)
+  const head = effortText(latest.sent)
+  const same = sent.filter(turn => effortText(turn.sent) === head).length
+  const line = `${head} · ${words().sameIn(same, sent.length)}`
 
-  return { detail: fitGroups({ head: effortText(latest.sent), window: sent.length, groups }), tone: 'idle' }
-}
-
-function fitGroups(o: { head: string; window: number; groups: string[] }): string {
-  for (let shown = o.groups.length; shown > 0; shown -= 1) {
-    const rest = o.groups.length - shown
-    const tail = rest > 0 ? ` +${rest}` : ''
-    const line = `${o.head} · ${words().lastN(o.window)}: ${o.groups.slice(0, shown).join(', ')}${tail}`
-    if ([...line].length <= HUB_DETAIL_MAX) return line
-  }
-
-  return o.head
+  return { detail: sent.length > 1 && [...line].length <= HUB_DETAIL_MAX ? line : head, tone: 'idle' }
 }

@@ -1,23 +1,28 @@
-// MODZ kit — the way back to the hub from a mod's pane (DESIGN.md §9). While the hub runs it keeps
+// MODZ kit — the page header every pane of the hub shares (DESIGN.md §9): the way back to the hub, and the page's
+// own name beside it, as a native side pane heads itself. While the hub runs it keeps
 // `{ plugin: 'modz', key: 'isOn' }` true; a pane then draws `HomeButton` first, and its press writes the mod's
 // own `{ plugin: '<mod>', key: 'home' }` value (`{ at }`). The hub hears it, comes forward, and opens again if
-// it was closed, so the person always has a way back, even with one pane left and no tab to click. It is a quiet
-// link, not a grey pill: the way back is always there, never the thing to look at.
+// it was closed, so the person always has a way back, even with one pane left and no tab to click.
+// Import-free on purpose: nine mods carry it as a flat copy (hooks/home.tsx).
 
 // The resolved element table of the surface that draws the pane.
 type Table = Record<string, any>
 
-export const HOME_LABEL = '← modz'
+// A chevron and the hub's name: the native back control names the place it leads to. The same in every language,
+// and the same on every draw (a woken engine replays a press only on an unchanged label).
+export const HOME_LABEL = '‹ modz'
 
 // The button's box, not its text, sits on the column's edge: under the pointer the app lights that box, and a box
 // pulled a cell out of the column lit outside every other edge of the pane (owner's screenshot, 2026-11-17).
+// The title is a sibling Text, never inside the Button: it wraps under the button in a narrow pane.
 
-export function HomeButton(ui: Table, onPress: () => void) {
-  const { Box, Button } = ui
+export function HomeButton(ui: Table, onPress: () => void, title?: string) {
+  const { Box, Button, Text } = ui
 
   return (
-    <Box key="modz-home-row" flexDirection="row">
+    <Box key="modz-home-row" flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={1}>
       <Button key="modz-home" label={HOME_LABEL} plain dimColor onPress={onPress} />
+      {title === undefined || title === '' ? null : <Text key="modz-page-title" weight="semibold">{title}</Text>}
     </Box>
   )
 }

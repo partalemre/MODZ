@@ -10,19 +10,22 @@ const SAID = 'hayır, düşmanlar asla ışınlanmasın'
 
 const labels = async ($: Engine) => {
   const ui = await mount($)
-  const all = (await ui.findAll({ type: 'Button' })).filter(b => b.key?.startsWith('save:') || b.key?.startsWith('other:'))
+  const all = (await ui.findAll({ type: 'Button' })).filter(b => b.key?.startsWith('save-'))
+  const shown = JSON.stringify(await ui.drawn())
   await ui.unmount()
-  return all.map(b => b.props.label)
+  return { labels: all.map(b => b.props.label), shown }
 }
 
 const run = ($: Engine, command: string) => $.command.run({ command, args: '' } as never) as Promise<{ text: string }>
 
-test('the card picks this project whatever scope the model guessed, and the save buttons name their file', async ($, on) => {
+test('the card picks this project whatever scope the model guessed, and the rows above the saves name their file', async ($, on) => {
   const w = world(on, { verdicts: { [SAID]: GAME } })
   await start($)
   await say($, w, SAID)
-  expect(await labels($)).toEqual(['Bu projeye kaydet → repo/CLAUDE.md', 'Tüm projelere kaydet → ~/.claude/CLAUDE.md'])
-  await press($, 'save:')
+  const { labels: saves, shown } = await labels($)
+  expect(saves).toEqual(['Bu projeye kaydet', 'Tüm projelere kaydet'])
+  for (const path of ['repo/CLAUDE.md', '~/.claude/CLAUDE.md']) expect(shown).toContain(path)
+  await press($, 'save-project:')
   expect(w.files['/repo/CLAUDE.md']).toContain('- Oyunda düşmanlar asla ışınlanmasın')
   expect(w.files['/home/u/.claude/CLAUDE.md']).toBeUndefined()
 })
@@ -31,13 +34,24 @@ test('/reflect-undo takes the last saved line back out, and /reflect-queue lists
   const w = world(on, { verdicts: { [SAID]: GAME }, files: { '/repo/CLAUDE.md': '# Repo\n' } })
   await start($)
   await say($, w, SAID)
-  await press($, 'save:')
+  await press($, 'save-project:')
   const queue = await run($, 'reflect-queue')
   expect(queue.text).toContain('/repo/CLAUDE.md: Oyunda düşmanlar asla ışınlanmasın')
   const undo = await run($, 'reflect-undo')
   expect(undo.text).toContain('/repo/CLAUDE.md')
   expect(w.files['/repo/CLAUDE.md']).not.toContain('ışınlanmasın')
   expect((await run($, 'reflect-undo')).text).toBe('reflect: geri alınacak bir kayıt yok')
+})
+
+test('/reflect-undo of a rule no longer in the file says so, never "undone"', async ($, on) => {
+  const w = world(on, { verdicts: { [SAID]: GAME }, files: { '/repo/CLAUDE.md': '# Repo\n' } })
+  await start($)
+  await say($, w, SAID)
+  await press($, 'save-project:')
+  w.files['/repo/CLAUDE.md'] = '# Repo\n'
+  const undo = await run($, 'reflect-undo')
+  expect(undo.text).toBe('reflect: “Oyunda düşmanlar asla ışınlanmasın” /repo/CLAUDE.md içinde zaten yoktu; dosyaya dokunulmadı')
+  expect(undo.text).not.toContain('geri alındı')
 })
 
 test('a Turkish rule reworded only by its suffixes is the same rule', () => {

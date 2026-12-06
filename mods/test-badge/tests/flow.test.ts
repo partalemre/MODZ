@@ -14,7 +14,11 @@ function alts(tree: any): string[] {
 }
 
 const shown = async (ui: any, surface: string): Promise<string> =>
-  surface === 'desktop' ? alts(await ui.drawn()).join('\n') : (await ui.findAll({ type: 'Text' })).map((t: any) => t.text).join('\n')
+  [...(surface === 'desktop' ? alts(await ui.drawn()) : []), ...(await ui.findAll({ type: 'Text' })).map((t: any) => t.text)].join('\n')
+
+// The failure rows' open buttons, in the order they are drawn.
+const openKeys = async (pane: any): Promise<string[]> =>
+  (await pane.findAll({ type: 'Button' })).map((b: any) => String(b.props.key ?? b.key ?? '')).filter((key: string) => key.startsWith('tb-open-'))
 
 test('a turn that edited source runs tests then lint, niced, 5s after it ends', async ($: any, on: any) => {
   const world = newWorld()
@@ -45,7 +49,7 @@ for (const surface of SURFACES) {
     await editAndRun($, await setup($, on, world))
 
     const band = await $.ui.mount(bandOf(surface))
-    expect(await shown(band, surface)).toMatch(/✕ 1\/42 kaldı[\s\S]*yazım kuralları: 2 hata[\s\S]*\d sn önce/)
+    expect(await shown(band, surface)).toMatch(/✕ 1\/42 başarısız[\s\S]*yazım kuralları: 2 hata[\s\S]*\d sn önce/)
     // The other plugins' lines stay last.
     const shownChildren = (await band.drawn() as any).children
     expect(shownChildren.at(-1)).toEqual({ type: 'engine', ref: 1 })
@@ -61,10 +65,16 @@ for (const surface of SURFACES) {
     expect((await pane.find({ key: 'tb-filter-lint' }))?.text).toBe('Yazım kuralları 2')
     expect(await pane.find({ key: 'tb-filter-e2e' })).toBeUndefined()
     expect(await pane.find({ key: 'tb-filter-typecheck' })).toBeUndefined()
-    expect(await pane.find({ key: 'tb-open-0' })).toBeDefined()
+    const all = await openKeys(pane)
+    expect(all.length).toBeGreaterThan(1)
+    // No press relies on a blank label: a blank one is a 28 px box at the row's edge in the app (kit/press.tsx).
+    for (const b of await pane.findAll({ type: 'Button' })) expect(String(b.props.label)).not.toMatch(/^[\s\u3164\u2800]*$/)
     await pane.press({ key: 'tb-filter-lint' })
-    expect(await pane.find({ key: 'tb-open-0' })).toBeUndefined()
-    expect(await pane.find({ key: 'tb-open-1' })).toBeDefined()
+    // A row's key is its failure's, not its place: the lint rows left keep the keys they had in the full list.
+    const lint = await openKeys(pane)
+    expect(lint.length).toBeGreaterThan(0)
+    expect(lint.length).toBeLessThan(all.length)
+    expect(lint.every(key => all.includes(key))).toBe(true)
   })
 
   test(`${surface}: the shared notice gives way to a live reflect notice, and an expired one does not hold the line`, async ($: any, on: any) => {
@@ -97,10 +107,11 @@ for (const surface of SURFACES) {
     await editAndRun($, await setup($, on, world))
     const pane = await $.ui.mount(paneOf(surface))
 
-    await pane.press({ key: 'tb-open-1' })
+    const keys = await openKeys(pane)
+    await pane.press({ key: keys[1] })
     expect(world.runs.at(-1)).toEqual(['code', '-g', '/w/src/api/user.ts:3'])
     world.canOpen = false
-    await pane.press({ key: 'tb-open-2' })
+    await pane.press({ key: keys[2] })
     expect(world.copied).toEqual(['src/api/user.ts:9'])
     expect(world.toasts).toEqual(['Açılamadı, kopyalandı: src/api/user.ts:9'])
   })
@@ -127,7 +138,9 @@ for (const surface of SURFACES) {
     expect(await pane.find({ key: 'tb-filter-unit' })).toBeUndefined()
     if (surface === 'terminal') {
       expect((await pane.find({ type: 'Text', text: /BU BİLGİSAYARDA/ }))).toBeUndefined()
-      expect((await pane.find({ type: 'Text', text: 'Bu bilgisayarda' }))?.props?.dimColor).toBe(true)
+      // The section title is strong (bold, the default ink), not a second grey (rule A).
+      expect((await pane.find({ type: 'Text', text: 'Bu bilgisayarda' }))?.props).toMatchObject({ bold: true })
+      expect((await pane.find({ type: 'Text', text: 'Bu bilgisayarda' }))?.props?.dimColor).toBeUndefined()
       expect((await pane.find({ type: 'Text', text: /yazım kuralı sorunu/ }))?.props?.color).toBe('warning')
 
       return
@@ -139,12 +152,12 @@ for (const surface of SURFACES) {
 }
 
 for (const surface of SURFACES) {
-  test(`${surface}: a test command that fails with every test passed says "test kaldı", never "0 başarısız"`, async ($: any, on: any) => {
+  test(`${surface}: a test command that fails with every test passed says "testler başarısız", never "0 başarısız"`, async ($: any, on: any) => {
     const world = newWorld({ outs: { test: ' Tests  42 passed (42)\nERROR: Coverage for lines (71%) does not meet threshold (80%)', lint: '' }, code: 1, lintCode: 0 })
     await editAndRun($, await setup($, on, world))
 
     const band = await $.ui.mount(bandOf(surface))
-    expect(await shown(band, surface)).toMatch(/✕ test kaldı/)
+    expect(await shown(band, surface)).toMatch(/✕ testler başarısız/)
     const text = await shown(await $.ui.mount(paneOf(surface)), surface)
     expect(text).toMatch(/Testler başarısız[\s\S]*başarısız · 42 geçti/)
     expect(text).not.toContain('0 başarısız')
@@ -156,7 +169,7 @@ test('an unreadable failure shows the output tail in the pane', async ($: any, o
   world.code = 2
   await editAndRun($, await setup($, on, world))
   const pane = await $.ui.mount(paneOf('desktop'))
-  expect(await shown(pane, 'desktop')).toContain('testler kaldı; hata yeri okunamadı')
+  expect(await shown(pane, 'desktop')).toContain('testler başarısız; hatanın yeri okunamadı')
   expect(await pane.find({ type: 'Text', text: /segfault in worker 3/ })).toBeDefined()
 })
 

@@ -10,7 +10,7 @@ export const SECTION = 'plan-steps:open-plan'
 
 export type Status = 'pending' | 'in_progress' | 'completed'
 
-export const seen = { store: {} as Record<string, unknown>, turns: 0, submitted: [] as string[], clock: null as any }
+export const seen = { store: {} as Record<string, unknown>, session: 's1', turns: 0, submitted: [] as string[], clock: null as any }
 
 export function todos(list: [string, Status][]) {
   return { tool: 'TodoWrite', todos: list.map(([content, status]) => ({ content, status, activeForm: content })) }
@@ -20,7 +20,8 @@ export const UNDER_WAY = todos([['Write the types', 'completed'], ['Draw the ban
 export const ALL_DONE = todos([['Write the types', 'completed'], ['Draw the band', 'completed'], ['Write the README', 'completed']])
 export const UNSTARTED = todos([['Write the types', 'pending'], ['Draw the band', 'pending'], ['Write the README', 'pending']])
 
-export type Seed = { store?: Record<string, unknown>; turns?: number; theme?: string; lang?: string }
+// `isAgentAsync`: a helper launched in the background stays running on the step it started on.
+export type Seed = { store?: Record<string, unknown>; turns?: number; theme?: string; lang?: string; isAgentAsync?: boolean }
 
 function answerStore(on: any): void {
   on('store.get', (_: any, e: any) => ({ value: seen.store[e.key] }))
@@ -36,16 +37,25 @@ export async function world($: any, on: any, seed: Seed = {}) {
   mock.env(on, seed.lang === undefined ? {} : { MODZ_LANG: seed.lang })
   seen.store = { ...(seed.store ?? {}) }
   seen.turns = seed.turns ?? 0
+  seen.session = 's1'
   seen.submitted = []
   answerStore(on)
   on('session.start', () => ({ cwd: '/w' }))
   on('session.root', () => ({ value: '/w' }))
+  on('session.id', () => ({ value: seen.session }))
   on('session.turns', () => ({ value: seen.turns }))
   for (const name of ['command.register', 'ui.log', 'ui.status']) on(name, () => ({ value: undefined }))
   on('config.list', () => ({ value: [{ key: 'theme', value: seed.theme ?? 'dark' }] }))
   on('ui.render', () => ({ type: 'engine', ref: 1 }))
   on('session.compact', (_: any, e: any) => ({ messages: e.messages }))
-  on('session.end', (_: any, e: any) => ({ sessionId: e.sessionId }))
+  // A /clear goes on under a new session id, as the engine does (SessionEndInput).
+  on('session.end', (_: any, e: any) => {
+    if (e.reason === 'clear') seen.session = `${e.sessionId}-next`
+    // An in-session /resume: the process goes on as the chat picked, here always `r1`.
+    if (e.reason === 'resume') seen.session = 'r1'
+
+    return { sessionId: e.sessionId }
+  })
   on('prompt.compose', () => ({ sections: [{ id: 'base', text: 'You are Claude Code.', scope: 'shared' }] }))
   on('prompt.submit', (_: any, e: any) => {
     seen.submitted.push(e.text)
@@ -54,11 +64,12 @@ export async function world($: any, on: any, seed: Seed = {}) {
   })
   on('turn.start', (_: any, e: any) => ({ turnId: e.turnId }))
   on('turn.complete', () => ({ text: '' }))
-  on('tool.call', () => ({ result: 'ok' }))
+  let agents = 0
+  on('tool.call', (_: any, e: any) => (seed.isAgentAsync === true && e.tool === 'Agent' ? { result: { status: 'async_launched', agentId: `ag-${++agents}`, content: [] } } : { result: 'ok' }))
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/w' })
 }
 
-export const kept = () => (seen.store.plans as Record<string, any> | undefined)?.['/w']
+export const kept = () => (seen.store.plans as Record<string, any> | undefined)?.[seen.session]
 
 const COMPOSE = { model: 'claude-opus-5-5', promptModel: 'claude-opus-5-5', surfaces: ['terminal'], tools: [], outputStyle: null, traits: [] }
 
@@ -70,7 +81,9 @@ export async function carried($: any): Promise<any> {
   return sections.find((section: any) => section.id === SECTION)
 }
 
-export const clear = ($: any) => $.session.end({ reason: 'clear', sessionId: 's1', resume: { id: 's1' } })
+export const clear = ($: any) => $.session.end({ reason: 'clear', sessionId: seen.session, resume: { id: seen.session } })
+
+export const exit = ($: any) => $.session.end({ reason: 'prompt_input_exit', sessionId: seen.session, resume: { id: seen.session } })
 
 // Stands for the MODZ main panel, which reads the hub card as `modz` does.
 export const modz = {

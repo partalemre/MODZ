@@ -1,5 +1,6 @@
 // With no MODZ_LANG the hub and the catalog speak English, in the film's words; MODZ_LANG=tr keeps Turkish.
-import { expect, test } from 'claude-code/testing'
+import { expect } from 'claude-code/testing'
+import { test } from './budget'
 
 import { stubWorld } from './world'
 
@@ -35,23 +36,33 @@ const reporters = [
 const drawnText = async (ui: any): Promise<string> => JSON.stringify(await ui.drawn())
 
 for (const surface of ['terminal', 'desktop'] as const) {
-  test(`the hub reads WORK / SAFETY / METER with Open buttons and "N mods on" (${surface})`, { plugins: reporters }, async ($: any, on: any) => {
+  test(`the hub reads Work / Safety / Meters & settings, with the upkeep folded until asked (${surface})`, { plugins: reporters }, async ($: any, on: any) => {
     stubWorld(on, { env: ENGLISH })
     await $.session.start({ surface, isInteractive: true, cwd: '/work' })
     await $.command.run({ command: 'report', args: '' })
     const ui = await $.ui.mount({ ...PANE, surface })
     const text = await drawnText(ui)
 
-    for (const word of [/17 mods on/, /WORK|Work/, /SAFETY|Safety/, /METER|Meter/, /Agents/, /Restore points/, /Usage/, /Look/, /Mods/, /3 running/]) expect(text).toMatch(word)
-    // The terminal keeps an "Open" button per row and leads with what matters now; on the desktop the whole row is
-    // a blank cover over its drawing, and no card above the list repeats a row.
+    for (const word of [/Work/, /Safety/, /Meters & settings/, /Upkeep/, /Agents/, /Restore points/, /Usage/, /Look/, /3 running/]) expect(text).toMatch(word)
+    // The head no longer counts the mods that are on: it says nothing a person acts on.
+    expect(text).not.toMatch(/mods on/)
+    expect(await ui.find({ key: 'open-modz-mods' })).toBeUndefined()
+    expect((await ui.find({ key: 'fold-upkeep' }))?.props.label).toBe('Upkeep')
+    // Shut, the words beside it say what the section holds, not how many rows it has.
+    expect(text).toMatch(/▸ Mods/)
+    expect(text).not.toMatch(/▸ \d+ rows?/)
+    await ui.press({ key: 'fold-upkeep' })
+    expect(await drawnText(ui)).toMatch(/Mods/)
+    // The fold's label is the same open or shut: a woken engine replays a press only on the same label.
+    expect((await ui.find({ key: 'fold-upkeep' }))?.props.label).toBe('Upkeep')
     if (surface === 'terminal') {
       expect(text).toMatch(/Now/)
-      expect((await ui.find({ key: 'open-focus' }))?.props.label).toBe('Open Agents')
+      expect((await ui.find({ key: 'open-focus-agents' }))?.props.label).toBe('Open Agents')
       expect((await ui.find({ key: 'open-tests' }))?.props.label).toBe('Open')
     } else {
-      expect(await ui.find({ key: 'open-focus' })).toBeUndefined()
-      expect((await ui.find({ key: 'open-tests' }))?.props).toMatchObject({ plain: true })
+      expect(await ui.find({ key: 'open-focus-agents' })).toBeUndefined()
+      // On the desktop a row's name is the button, its label the row's title.
+      expect((await ui.find({ key: 'open-tests' }))?.props).toMatchObject({ plain: true, label: 'Tests' })
     }
     expect(text).not.toMatch(TURKISH_ONLY)
   })
@@ -61,8 +72,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await $.session.start({ surface, isInteractive: true, cwd: '/work' })
     const text = await drawnText(await $.ui.mount({ ...PANE, surface }))
 
-    // The desktop has no head: a quiet hub is its rows with nothing on their right.
-    if (surface === 'terminal') expect(text).toMatch(/All quiet/)
+    expect(text).toMatch(/All quiet/)
     expect(text).not.toMatch(TURKISH_ONLY)
   })
 
@@ -93,11 +103,15 @@ test('/modz answers in English and the catalog tab opens as Mods', async ($: any
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
   const answer = await $.command.run({ command: 'modz', args: '' })
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  // The hub's own upkeep rows wait in a folded section.
+  await ui.press({ key: 'fold-upkeep' })
   await ui.press({ key: 'open-modz-mods' })
 
   expect(answer?.text).toBe('Opened the modz panel.')
-  expect(w.titles['modz']).toBe('modz')
-  expect(w.titles['modz-mods']).toBe('Mods')
+  expect(w.titles['modz']).toBe('modz · Mods')
+  // The catalog is a page of the hub's one pane, not a tab of its own.
+  expect(w.up).toEqual(['modz'])
+  expect(await ui.find({ key: 'mod-savvy-progress' })).toBeDefined()
 })
 
 test('MODZ_LANG=tr keeps the Turkish tab title and answer', async ($: any, on: any) => {
@@ -105,9 +119,11 @@ test('MODZ_LANG=tr keeps the Turkish tab title and answer', async ($: any, on: a
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
   const answer = await $.command.run({ command: 'modz', args: '' })
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  // The hub's own upkeep rows wait in a folded section.
+  await ui.press({ key: 'fold-upkeep' })
   await ui.press({ key: 'open-modz-mods' })
 
   expect(answer?.text).toBe('modz paneli açıldı.')
-  expect(w.titles['modz-mods']).toBe('Modlar')
-  expect(await drawnText(ui)).toMatch(/17 mod açık/)
+  expect(w.up).toEqual(['modz'])
+  expect(await drawnText(ui)).toMatch(/17 mod · hepsi açık/)
 })

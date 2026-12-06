@@ -1,6 +1,6 @@
 import { expect, mock, test } from 'claude-code/testing'
 
-import { gitBinary, list, locate, parseNameStatus, parseNumstat, prune, snapshot } from '../hooks/git'
+import { dropStale, gitBinary, list, locate, parseNameStatus, parseNumstat, prune, snapshot, writeTree } from '../hooks/git'
 import { keyOf } from '../hooks/key'
 import { markUndone, pendingOf } from '../hooks/meta'
 import { setLang } from '../hooks/lang'
@@ -11,6 +11,8 @@ import type { Fake } from './stubs'
 
 const runOf = (fake: Fake): Run => async (argv, init) => fakeFor(fake)([...argv], init as never)
 const lines = (fake: Fake) => fake.calls.map(call => call.argv.join(' '))
+// Each snapshot's own index file in the git dir, so two at once never share one.
+const PRIVATE_INDEX = /^\/w\/\.git\/checkpoint-[a-z0-9]+\.index$/
 
 test('a snapshot goes through a private index and a checkpoint ref, never the real index or branch', async () => {
   const fake = newFake({ big: './assets/video.mp4\n' })
@@ -20,17 +22,38 @@ test('a snapshot goes through a private index and a checkpoint ref, never the re
 
   await snapshot(run, { ...repo!, scope: 'refs/checkpoints/k/s1/' }, { ref: '100', label: 'fix the bug' })
   const add = fake.calls.find(call => call.argv[1] === 'add')!
-  expect(add.env.GIT_INDEX_FILE).toBe('/w/.git/checkpoint.index')
+  expect(add.env.GIT_INDEX_FILE).toMatch(PRIVATE_INDEX)
   expect(add.argv).toContain(':(exclude,literal)assets/video.mp4')
   // Sizes are checked only on what git would add (untracked, not ignored), never by a walk of the whole tree.
   expect(lines(fake)).toContain('git ls-files -o --exclude-standard -z')
   expect(lines(fake)).toContain('find ./assets/video.mp4 -maxdepth 0 -type f -size +5M -print')
-  expect(fake.calls.find(call => call.argv[1] === 'write-tree')!.env.GIT_INDEX_FILE).toBe('/w/.git/checkpoint.index')
+  expect(fake.calls.find(call => call.argv[1] === 'write-tree')!.env.GIT_INDEX_FILE).toBe(add.env.GIT_INDEX_FILE)
   // The staging area rides along as a second parent, named by a trailer.
   expect(lines(fake)).toContain('git commit-tree tree1 -p head1 -p commit1 -m fix the bug -m Checkpoint-Head: head1\nCheckpoint-Index: tree1')
   expect(lines(fake)).toContain('git update-ref refs/checkpoints/k/s1/100 commit1')
   const touchesBranch = lines(fake).some(line => /git (checkout|reset|stash|commit |branch|switch)/.test(line))
   expect(touchesBranch).toBe(false)
+})
+
+test('two snapshots at once never share a private index: removing it under the other would save an empty tree', async () => {
+  const fake = newFake()
+  const run = runOf(fake)
+  const repo = (await locate(run, { cwd: '/w', home: '/Users/x', bin: 'git' }))!
+  await Promise.all([writeTree(run, repo), writeTree(run, repo)])
+
+  const indexes = new Set(fake.calls.map(call => call.env.GIT_INDEX_FILE).filter(Boolean))
+  expect(indexes.size).toBe(2)
+  const removed = fake.calls.filter(call => call.argv[0] === 'rm').map(call => call.argv[2])
+  expect(removed.every(path => indexes.has(path))).toBe(true)
+})
+
+test('a snapshot that fails still removes its private index, so failures leave no copies in .git', async () => {
+  const fake = newFake()
+  const failing: Run = async (argv, init) => (argv.includes('add') ? ok('', 128) : fakeFor(fake)([...argv], init as never))
+  const repo = (await locate(runOf(fake), { cwd: '/w', home: '/Users/x', bin: 'git' }))!
+  const index = (await writeTree(failing, repo).catch(() => null), fake.calls.find(call => call.argv[0] === 'cp')!.argv[2])
+
+  expect(fake.calls.filter(call => call.argv.join(' ') === `rm -f ${index}`)).toHaveLength(2)
 })
 
 test('a folder that is not a repo gets a shadow repo, but never the home folder', async () => {
@@ -41,6 +64,21 @@ test('a folder that is not a repo gets a shadow repo, but never the home folder'
   expect(lines(fake).some(line => line.startsWith('git init -q --bare'))).toBe(true)
 
   expect(await locate(run, { cwd: '/Users/x', home: '/Users/x', bin: 'git' })).toBeNull()
+  for (const broad of ['Downloads', 'Desktop', 'Documents']) expect(await locate(run, { cwd: `/Users/x/${broad}`, home: '/Users/x', bin: 'git' })).toBeNull()
+  // A project inside one of them is still a project.
+  expect(await locate(run, { cwd: '/Users/x/Desktop/site', home: '/Users/x', bin: 'git' })).not.toBeNull()
+})
+
+test('shadow stores no session wrote for 30 days are dropped at session start, and nothing else', async ($: any, on: any) => {
+  const fake = newFake({ isRepo: false })
+  stub(on, fake)
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/w' })
+  const sweeps = lines(fake).filter(line => line.startsWith('find /Users/x/.cache/claude-checkpoint '))
+
+  expect(sweeps).toEqual(['find /Users/x/.cache/claude-checkpoint -mindepth 1 -maxdepth 1 -type d -name *.git -mtime +30 -exec rm -rf {} +'])
+  const none = newFake()
+  await dropStale(runOf(none), '')
+  expect(none.calls).toEqual([])
 })
 
 test('only the newest 30 checkpoint refs are kept; a shadow repo is also asked to gc', async () => {
@@ -148,6 +186,7 @@ async function openPane($: any, on: any, spec: { fake: Fake; surface: string }) 
 }
 
 const ONE = { refs: 'refs/checkpoints/s/1\tc1\t100\tfix login', diff: 'M\0a.ts\0A\0new.ts\0' }
+const UNDO_ONE = 'cp-undo-refs/checkpoints/s/1'
 
 // Every Svg alt in a drawn tree, joined with what Texts show: what a person reads on the surface.
 function shownOf(tree: any): string[] {
@@ -169,17 +208,17 @@ for (const surface of SURFACES) {
     if (surface === 'desktop') expect(await shown(pane)).not.toContain('1 nokta ·')
     expect(await shown(pane)).toContain('fix login')
 
-    await pane.press({ key: 'cp-undo-0' })
+    await pane.press({ key: UNDO_ONE })
     const card = await shown(pane)
     expect(card).toContain('"fix login" öncesine dönülsün mü? 2 dosya değişecek')
-    expect(((await pane.find({ key: 'cp-confirm' })) as any)?.props.label).toBe('2 dosyayı geri al')
+    expect(((await pane.find({ key: 'cp-confirm' })) as any)?.props.label).toBe('Dosyaları geri al')
     expect(((await pane.find({ key: 'cp-cancel' })) as any)?.props.autoFocus).toBe(true)
     expect(card).toMatch(/\+12\s*−23/)
     expect(card).toMatch(/new\.ts/)
-    expect(await pane.find({ key: 'cp-undo-0' })).toBeUndefined()
+    expect(await pane.find({ key: UNDO_ONE })).toBeUndefined()
 
     await pane.press({ key: 'cp-cancel' })
-    expect(await pane.find({ key: 'cp-undo-0' })).toBeDefined()
+    expect(await pane.find({ key: UNDO_ONE })).toBeDefined()
     expect(lines(fake).some(line => line.includes('restore') || line.startsWith('rm -f --'))).toBe(false)
   })
 
@@ -187,7 +226,7 @@ for (const surface of SURFACES) {
     const fake = newFake(ONE)
     const pane = await openPane($, on, { fake, surface })
 
-    await pane.press({ key: 'cp-undo-0' })
+    await pane.press({ key: UNDO_ONE })
     await pane.press({ key: 'cp-confirm' })
     const all = lines(fake)
     const safety = all.findIndex(line => line.includes('-m geri almadan önce: fix login'))
@@ -240,4 +279,25 @@ test('the desktop card counts the files it has no row for, as the terminal card 
   const drawn = diffstatSvg({ width: 400, mode: 'dark' }, pending)
   expect(drawn.source).toContain('+2 dosya daha')
   expect(drawn.alt).toMatch(/\+2 dosya daha$/)
+})
+
+// A desktop that wakes its engine on a press plays it again only onto a button of the same key and label
+// (kit/press.tsx): the confirm says the same for one file or two, the count stays in the line above, and a row
+// is keyed by its checkpoint, so a newer one on top does not move a press onto another turn.
+for (const [diff, changed] of [['M\0a.ts\0', '1 dosya değişecek'], ['M\0a.ts\0A\0new.ts\0', '2 dosya değişecek']] as const) {
+  test(`desktop: the confirm label is the same when ${changed}`, async ($: any, on: any) => {
+    const pane = await openPane($, on, { fake: newFake({ ...ONE, diff }), surface: 'desktop' })
+    await pane.press({ key: UNDO_ONE })
+
+    expect(((await pane.find({ key: 'cp-confirm' })) as any)?.props.label).toBe('Dosyaları geri al')
+    expect(await shown(pane)).toContain(changed)
+  })
+}
+
+test('desktop: a row keeps its key when a newer checkpoint comes in on top', async ($: any, on: any) => {
+  const refs = `refs/checkpoints/s/2\tc2\t200\tadd tests\n${ONE.refs}`
+  const pane = await openPane($, on, { fake: newFake({ ...ONE, refs }), surface: 'desktop' })
+  await pane.press({ key: UNDO_ONE })
+
+  expect(await shown(pane)).toContain('"fix login" öncesine dönülsün mü?')
 })

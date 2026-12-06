@@ -44,8 +44,8 @@ export const SUMMARY_TIMEOUT_MS = 30_000
 
 // The pane's preview of the note, in lines.
 export const PREVIEW_LINES = 24
-// The hub's detail line, in characters (DESIGN.md §9).
-export const HUB_DETAIL_MAX = 40
+// The hub's detail line, in characters (DESIGN.md §9): the hub wraps it, so this only stops a runaway line.
+export const HUB_DETAIL_MAX = 120
 // The notice's place on the shared line; 0 never expires (the card stays until it is answered).
 export const NOTICE_PRIORITY = 3
 export const NOTICE_FOREVER = 0

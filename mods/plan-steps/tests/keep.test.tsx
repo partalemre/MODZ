@@ -120,6 +120,19 @@ test('a closed pane is no longer looked at; opening it again looks again', async
   expect(typeof seen.store['pane-open/s1']).toBe('number')
 })
 
+test('a pane found gone is asked to draw once before its timers stop: a tab the desktop kept draws and reopens it', async ($: any, on: any) => {
+  const state = panes(on)
+  await world($, on)
+  await $.session.attach(DESKTOP)
+  await $.command.run({ command: 'steps', args: '' })
+  await seen.clock.advance(WATCH_MS)
+  const redraws = state.redraws
+
+  state.up = []
+  await seen.clock.advance(WATCH_MS)
+  expect(state.redraws).toBe(redraws + 1)
+})
+
 test('strict mode waits while a background agent still runs, and goes on once it is done', { options: { holdFinish: true } }, async ($: any, on: any) => {
   let roster: unknown[] = [{ id: 'a1', type: 'general-purpose', status: 'running' }]
   on('agent.list', () => ({ value: roster }))

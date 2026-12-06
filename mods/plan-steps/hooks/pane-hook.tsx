@@ -139,9 +139,11 @@ async function lookAtPane($: EngineInterface, isBeat: boolean): Promise<void> {
   if (await nouns.isListed().catch(() => true)) return
   pane.watch?.cancel()
   pane.watch = null
-  // A pane lost without a close (the app restarted) has nothing left for the ticker to move.
+  // A pane lost without a close (the app restarted) has nothing left for the ticker to move. A tab the desktop kept
+  // may still show it: asked to draw, it reopens the pane (reopenKeptTab), which starts both timers again.
   pane.ticker?.cancel()
   pane.ticker = null
+  nouns.redraw()
 }
 
 function opening(on: On): void {

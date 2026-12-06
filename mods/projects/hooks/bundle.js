@@ -2897,7 +2897,7 @@ const PANE = "projects";
 const HUB_PANE = "projects";
 const REFRESH_MS = 120000;
 const DEFAULT_COLUMNS = 48;
-const kept = { paths: null, isReading: false, waitingEstimate: null, hasReadError: false, timer: null, platform: "darwin", written: "" };
+const kept = { paths: null, isReading: false, waitingEstimate: null, hasReadError: false, timer: null, platform: "darwin", written: "", wasDrawn: false, ticket: 0, isEnded: false };
 const motion = paneMotion();
 const why = (error) => error instanceof Error ? error.message : String(error);
 function ioOf($) {
@@ -3005,13 +3005,28 @@ async function estimate($, roots) {
   await refresh($);
 }
 async function openPane($) {
+  if (kept.isEnded)
+    return;
+  const ticket = kept.ticket;
   motion.reset();
   const opened = await $.ui.open({ id: PANE, title: words().title, focus: true });
+  if (ticket !== kept.ticket || kept.isEnded)
+    return;
   if (opened.isPlaced && (await $.state.get({ plugin: "modz", key: "isOn" })).value === true) {
     await $.state.set({ plugin: "projects", key: "shown" }, shownOf(HUB_PANE, await $.clock.now()));
   }
+  if (ticket !== kept.ticket || kept.isEnded)
+    return;
   refresh($);
-  kept.timer ??= $.clock.every(REFRESH_MS, () => void refresh($, true));
+  kept.timer ??= $.clock.every(REFRESH_MS, () => void timedRefresh($));
+}
+async function timedRefresh($) {
+  const isListed = await $.ui.panes().then((panes) => panes.some((pane) => pane.id === PANE), () => true);
+  const isUp = isListed || kept.wasDrawn;
+  kept.wasDrawn = false;
+  if (isUp)
+    return refresh($, true);
+  stopTimer();
 }
 function actionsOf($, snapshot) {
   const all = snapshot?.projects ?? [];
@@ -3041,6 +3056,7 @@ function actionsOf($, snapshot) {
   };
 }
 function stopTimer() {
+  kept.ticket += 1;
   kept.timer?.cancel();
   kept.timer = null;
 }
@@ -3049,6 +3065,7 @@ const goHome = async ($) => {
 };
 const register = (on) => {
   on("session.start", async ($, e, next) => {
+    kept.isEnded = false;
     setLang(await $.env.get("MODZ_LANG").catch(() => {
       return;
     }));
@@ -3096,11 +3113,17 @@ const register = (on) => {
     }
     return done;
   }).catch(($, e, next) => next(e));
+  on("session.end", ($, e, next) => {
+    kept.isEnded = true;
+    stopTimer();
+    return next(e);
+  });
   on("ui.close", { id: PANE }, ($, e, next) => {
     stopTimer();
     return next(e);
   }).catch(($, e, next) => next(e));
   on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
+    kept.wasDrawn = true;
     const ui = $.ui.resolve(e);
     const nowMs = await $.clock.now();
     const held = await read($, snapshotAtom);

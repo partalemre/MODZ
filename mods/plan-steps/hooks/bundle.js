@@ -2795,7 +2795,7 @@ const DEFAULT_ROWS = 24;
 const DEFAULT_COLUMNS = 48;
 const HOME_ROWS = 1;
 const MARK = { completed: "✓", in_progress: "▸", pending: "○" };
-const pane = { ticker: null, theme: "auto", isWatched: false };
+const pane = { ticker: null, theme: "auto", isWatched: false, watch: null };
 const kept = paneKept();
 const logOf = ($) => (text) => $.ui.log(`plan-steps: ${text}`, { to: "debug" });
 async function goHome($) {
@@ -2829,6 +2829,7 @@ async function openPane($, focus = true) {
   if (opened.isPlaced)
     await reportShown($);
   pane.ticker ??= $.clock.every(TICK_MS, () => void update($, tickAtom, (tick) => tick + 1));
+  watchWhileOpen($);
 }
 async function askForPage($) {
   const drawn = (await $.state.get({ plugin: "modz", key: "drawn" })).value;
@@ -2865,8 +2866,24 @@ async function startWatch($) {
   } catch (error) {
     logOf($)(`could not drop old pane notes (${String(error)})`);
   }
+  watchWhileOpen($);
+}
+function watchWhileOpen($) {
+  if (!pane.isWatched || pane.watch !== null)
+    return;
   let looks = 0;
-  $.clock.every(WATCH_MS, () => void watchPane(kept, keepNouns($), ++looks % BEAT_LOOKS === 0));
+  pane.watch = $.clock.every(WATCH_MS, () => void lookAtPane($, ++looks % BEAT_LOOKS === 0));
+}
+async function lookAtPane($, isBeat) {
+  const nouns = keepNouns($);
+  await watchPane(kept, nouns, isBeat);
+  if (await nouns.isListed().catch(() => true))
+    return;
+  pane.watch?.cancel();
+  pane.watch = null;
+  pane.ticker?.cancel();
+  pane.ticker = null;
+  nouns.redraw();
 }
 function opening(on) {
   on("command.run", { command: "steps" }, async ($) => {

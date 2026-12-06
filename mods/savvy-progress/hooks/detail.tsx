@@ -73,13 +73,6 @@ function stopWithNote(ui: Ui, a: AgentRun, button: unknown) {
   )
 }
 
-// A courier's card says where its work runs and on which model it was asked for (its state is on the row above).
-function outsideAbout(ui: Ui, a: AgentRun) {
-  const { Text } = ui
-  const view = outsideWords(a, t())
-  return view === undefined ? null : <Text key={`runs-in-${a.id}`} dimColor>{t().outside.runsIn(view.app, view.model)}</Text>
-}
-
 // A courier's state is its worker's, said on its row (outside-view.tsx); the Claude helper's own "thinking" would
 // contradict it.
 const isNowShown = (a: AgentRun): boolean => (a.history?.length ?? 0) > 0 && a.outside === undefined && (a.status !== 'done' || !a.answer)
@@ -120,7 +113,6 @@ export function detailTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const isDone = a.status === 'done'
   return (
     <Box key={`detail-${a.id}`} flexDirection="column" rowGap={ctx.isDesktop ? 2 : 1} marginTop={1}>
-      {outsideAbout(ui, a)}
       {/* The order a person asks in: what now and how far, then what it was asked, what it did, what it said. A
           finished helper's result is the point of it, so it comes first. */}
       {nowSection(ui, a, ctx)}

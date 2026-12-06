@@ -102,8 +102,9 @@ function linesOf(h: Helper, now: number): CardLine[] {
   const { run } = h
   const words = outsideWords(run, t())
   const card = t().stripCard
-  // An outside worker's name already says who it is ("ChatGPT"); a Claude helper's adds its model and effort.
-  const head = words === undefined ? [lookOf(run).name, hasModelName(run) ? modelName(run.model) : '', run.effort === undefined ? '' : effortWord(run.effort)].filter(Boolean).join(' · ') : lookOf(run).name
+  // The name with its model and thinking level; an outside worker's are its own ("ChatGPT · GPT-6.1 Sol · orta düşünme").
+  const spec = words === undefined ? [hasModelName(run) ? modelName(run.model) : '', run.effort === undefined ? '' : effortWord(run.effort)] : [words.spec]
+  const head = [lookOf(run).name, ...spec].filter(Boolean).join(' · ')
   // One the person stopped did not fail (pane-data.ts counts them apart too).
   const leaving = run.status !== 'failed' ? card.ended : run.endReason === 'aborted' ? card.stopped : card.failed
   const doing = isLeaving(h) ? leaving : (words?.state ?? t().rowDoing[run.lastKind ?? 'other'])
@@ -114,8 +115,10 @@ function linesOf(h: Helper, now: number): CardLine[] {
   return [
     { text: head, isBold: true },
     ...(job === '' ? [] : [{ text: job }]),
-    // With a job line the task gets one line, so the card (at most six lines) stays inside the scene.
-    { label: card.task, text: run.outside?.task ?? run.description, max: job === '' ? CARD.task : 1 },
+    // An outside worker says where it runs, so the person knows where to look for it.
+    ...(words === undefined ? [] : [{ label: card.where, text: words.place }]),
+    // With a job or a where line the task gets one line, so the card (at most six lines) stays inside the scene.
+    { label: card.task, text: run.outside?.task ?? run.description, max: job === '' && words === undefined ? CARD.task : 1 },
     { label: card.doing, text: doing, max: CARD.doing },
     { label: card.time, text: minutesText((run.endedAt ?? now) - run.startedAt) },
     // A model with no price has no cost to say (pricing.ts).

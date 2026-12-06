@@ -4,7 +4,8 @@
 
 export type Mode = 'dark' | 'light' | 'auto'
 export type Role = 'tide' | 'kiln' | 'iris' | 'moss' | 'amber' | 'flare' | 'orchid'
-export type Neutral = 'card' | 'inset' | 'line' | 'strong' | 'track' | 'hi' | 'mid' | 'lo'
+// `on`: the one opaque ink, for a glyph sat on a role fill (a check's tick); kit/tokens.ts calls it onRole.
+export type Neutral = 'card' | 'inset' | 'line' | 'strong' | 'track' | 'hi' | 'mid' | 'lo' | 'on'
 export type Theme = { mode: Mode; isLight: boolean }
 
 type Swatch = { fg: string; tint: string; line: string }
@@ -14,7 +15,7 @@ type Palette = Record<Neutral, string> & Record<Role, Swatch>
 // otherwise Svg follows the surface's color scheme.
 export const AUTO: Theme = { mode: 'auto', isLight: false }
 
-const NEUTRALS: Neutral[] = ['card', 'inset', 'line', 'strong', 'track', 'hi', 'mid', 'lo']
+const NEUTRALS: Neutral[] = ['card', 'inset', 'line', 'strong', 'track', 'hi', 'mid', 'lo', 'on']
 const ROLES: Role[] = ['tide', 'kiln', 'iris', 'moss', 'amber', 'flare', 'orchid']
 
 // Rule B (v4 "Canlı"): neutrals are alpha inks (white on dark, black on light) and a role's tint and line are its
@@ -41,8 +42,8 @@ function paletteOf(isLight: boolean): Palette {
     return { fg, tint: alphaOf(fg, tint), line: alphaOf(fg, line) }
   }
   const neutrals = isLight
-    ? { card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.52) }
-    : { card: ink(0.05), inset: ink(0.05), line: ink(0.14), strong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) }
+    ? { on: '#FFFFFF', card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.52) }
+    : { on: 'rgba(0,0,0,.84)', card: ink(0.05), inset: ink(0.05), line: ink(0.14), strong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) }
 
   return { ...neutrals, ...(Object.fromEntries(ROLES.map(role => [role, swatch(role)])) as Record<Role, Swatch>) }
 }

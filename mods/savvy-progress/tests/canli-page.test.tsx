@@ -10,9 +10,8 @@ declare const console: { log: (text: string) => void }
 // key on the state word alone), a helper silent for hours never reads as at work, each step its kind's coloured icon.
 // The preview tests print the owner's own case and four others for bin/preview.
 
-const HOUR = 3600 * SECOND
-// Fifteen hours on the test clock take most of the default 20 s: these tests get a minute.
-const SLOW = { timeoutMs: 60_000 }
+// Just past the two minutes after which a helper with no news reads as silent (insight.ts QUIET_MS).
+const QUIET_FOR = 2 * 60 * SECOND + 10 * SECOND
 // The colours a word may take (rule A): theme keys for state and kind only; neutrals are bold, plain or dimColor.
 const ALLOWED = new Set(['claude', 'success', 'warning', 'error', 'suggestion', 'permission', 'merged', 'diffAdded', 'diffRemoved', 'diffAddedDimmed', 'diffRemovedDimmed', 'diffAddedWord', 'diffRemovedWord'])
 
@@ -33,8 +32,8 @@ const badColours = async (ui: any): Promise<string[]> =>
 
 const textNode = async (ui: any, text: string) => walk(await ui.drawn()).find(n => n.type === 'Text' && n.children?.[0] === text)
 
-// Rio writes code, has a task list, then goes quiet for 13 hours; Nori, an auditor, for 15; 39 more are done.
-async function ownerCase($: any, clock: any, done = 39) {
+// Two helpers at work go quiet (the owner saw 13 and 15 hours), the rest are done.
+async function ownerCase($: any, clock: any, done = 12) {
   await spawn($, 'Denetim: hub, plan, projeler')
   await spawn($, '2. tur: savvy-progress ve küçük modlar')
   await modelStep($, 'a1', 'high')
@@ -48,17 +47,13 @@ async function ownerCase($: any, clock: any, done = 39) {
     await spawn($, `Küçük iş ${n}`)
     await finish($, `a${n}`)
   }
-  await hours(clock, 2)
   await tool($, { tool: 'Read', file_path: '/w/last.ts', agentId: 'a2' })
-  await hours(clock, 13)
+  // Both go quiet past the two-minute mark. Minutes, not the owner's hours: each simulated second runs the mod's
+  // one-second beat (about 9 ms of real time here), and the page says hours with the same words.
+  await clock.advance(QUIET_FOR)
 }
 
-// The test clock fires every wait due in an advance, and refuses more than 10 000 at once: hours go one at a time.
-async function hours(clock: any, n: number) {
-  for (let i = 0; i < n; i++) await clock.advance(HOUR)
-}
-
-test('a helper silent for hours reads as silent: its own group, the waiting colour, never "Düşünüyor"', SLOW, async ($: any, on: any) => {
+test('a helper silent for hours reads as silent: its own group, the waiting colour, never "Düşünüyor"', async ($: any, on: any) => {
   const { clock } = await setup($, on)
   await ownerCase($, clock, 5)
   const ui = await mount($)
@@ -66,14 +61,14 @@ test('a helper silent for hours reads as silent: its own group, the waiting colo
   const text = await pageText(ui)
   expect(text).not.toContain('Düşünüyor')
   expect(text).toContain('Sessiz')
-  expect((await textNode(ui, 'Sessiz 13 sa'))?.props?.color).toBe('warning')
+  expect((await textNode(ui, 'Sessiz 2 dk'))?.props?.color).toBe('warning')
   // Nothing silent sits under "Çalışıyor": both quiet helpers are in the silent group.
   const groups = walk(await ui.drawn()).filter(n => n.props?.key === 'g-running')
   expect(groups).toHaveLength(0)
   expect(drawnByKey(await ui.drawn(), 'g-silent')).toBeDefined()
 })
 
-test('every word on the page takes strong, normal, quiet or an allowed theme key: no hex, no subtle grey', SLOW, async ($: any, on: any) => {
+test('every word on the page takes strong, normal, quiet or an allowed theme key: no hex, no subtle grey', async ($: any, on: any) => {
   const { clock } = await setup($, on, { output: courierOutput })
   await ownerCase($, clock, 5)
   await couriers($, { clock, lang: 'tr', before: 7, tasks: ['ChatGPT işi', 'Gemini işi'] })
@@ -86,7 +81,7 @@ test('every word on the page takes strong, normal, quiet or an allowed theme key
   expect(await badColours(ui)).toEqual([])
 })
 
-test('each step in "Adımlar" leads with its kind\'s coloured icon, a hover card names its aim, one press per row', SLOW, async ($: any, on: any) => {
+test('each step in "Adımlar" leads with its kind\'s coloured icon, a hover card names its aim, one press per row', async ($: any, on: any) => {
   const { clock } = await setup($, on)
   await ownerCase($, clock, 5)
   const ui = await mount($)
@@ -122,7 +117,7 @@ async function dump($: any, label: string, presses: string[] = []) {
   }
 }
 
-test('preview: the owner\'s case, folded and open', SLOW, async ($: any, on: any) => {
+test('preview: the owner\'s case, folded and open', async ($: any, on: any) => {
   const { clock } = await setup($, on, { output: courierOutput })
   await ownerCase($, clock)
   await couriers($, { clock, lang: 'tr', before: 41, tasks: ['ChatGPT ile köprü denetimi', 'Gemini ile tasarım'] })

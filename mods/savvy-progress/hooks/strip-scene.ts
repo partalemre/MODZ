@@ -1,5 +1,6 @@
 import type { AgentRun, CrabMood } from '../types'
 import { crab } from './crabs'
+import type { CrabOptions } from './crabs'
 import { t, tradeWord } from './i18n'
 import { lookOf } from './identity'
 import { HOME_LOOK } from './mood-svg'
@@ -10,7 +11,7 @@ import { crewSvg, minutesText, roughCost } from './strip-crew'
 import type { Helper } from './strip-crew'
 import { groundY, landOf, SCENE_H } from './strip-land'
 import { mateSvg, mateX, ownBubble, ownRoom } from './strip-mate'
-import { DROP_CSS, SCENE_CSS, walkInCss } from './strip-motion'
+import { SCENE_CSS, walkInCss } from './strip-motion'
 import { EDGE, isDone, stoneHovers, trackSvg } from './strip-stones'
 import type { Talk } from './strip-team'
 import { bubble, HAPPY, THOUGHT, WORRIED } from './strip-thought'
@@ -55,8 +56,6 @@ export type SceneSpec = {
   ticked?: readonly number[]
   lead?: { busyMs: number; cost: number }
   now?: number
-  /** Drawn over the window's own sky and land (`/skin world on`): the ground alone under the crabs, a new helper drops in. */
-  isOpen?: boolean
 }
 
 export type Layout = { x0: number; x1: number; at: number[]; stand: number; standIndex: number }
@@ -93,16 +92,23 @@ const RESTING: Record<CrabMood, string> = { sleeping: SNOOZE, working: bubble(st
 
 type Lead = { body: string; extra: string; doing: string; breath: string }
 
+/** What the session's own crab wears: its work's costume while it works, the everyday one with its mood's face at rest. */
+export function leadDress(spec: Pick<SceneSpec, 'crew' | 'mood'>): CrabOptions {
+  const main = spec.crew.find(a => a.isMain === true)
+
+  return main === undefined ? { costume: 'other', look: HOME_LOOK, mood: spec.mood } : { ...dressOf(main), look: lookOf(main) }
+}
+
 // The session's own crab: at work in its costume (its bubble the kind of work), or resting in its mood.
 function leadOf(spec: SceneSpec, isWalkingIn: boolean): Lead {
   const main = spec.crew.find(a => a.isMain === true)
   if (main === undefined) {
-    const body = crab(0, -GRID.feet * LEAD_SCALE, { costume: 'other', look: HOME_LOOK, mood: spec.mood, isWalking: isWalkingIn, scale: LEAD_SCALE })
+    const body = crab(0, -GRID.feet * LEAD_SCALE, { ...leadDress(spec), isWalking: isWalkingIn, scale: LEAD_SCALE })
 
     return { body, extra: RESTING[spec.mood], doing: t().stripResting[spec.mood], breath: 'sl' }
   }
   const kind = main.lastKind ?? 'other'
-  const body = crab(0, -GRID.feet * LEAD_SCALE, { ...dressOf(main), look: lookOf(main), isWalking: IS_HANDS_ON[kind] || isWalkingIn, isBusy: true, scale: LEAD_SCALE })
+  const body = crab(0, -GRID.feet * LEAD_SCALE, { ...leadDress(spec), isWalking: IS_HANDS_ON[kind] || isWalkingIn, isBusy: true, scale: LEAD_SCALE })
 
   return { body, extra: bubble(thoughtOf(kind)), doing: t().rowDoing[kind], breath: IS_HANDS_ON[kind] ? '' : 'br' }
 }
@@ -115,6 +121,9 @@ function leadLines(spec: SceneSpec, lay: Layout, doing: string): CardLine[] {
 
   return [{ text: card.main, isBold: true }, { label: card.doing, text: doing }, ...plan, ...lead]
 }
+
+/** The session crab's card, for a surface that draws it apart from this scene (foot.ts). */
+export const leadCard = (spec: SceneSpec): CardLine[] => leadLines(spec, layoutOf(spec), leadOf(spec, false).doing)
 
 // Feet on the ground at `x`, the drawing `w` wide.
 const standing = (x: number, w: number, body: string): string => `<g transform="translate(${(x - w / 2).toFixed(1)},${(groundY(x) + 1).toFixed(1)})">${body}</g>`
@@ -155,15 +164,14 @@ export function sceneSvg(spec: SceneSpec): { source: string; alt: string } {
 function inner(spec: SceneSpec): { markup: string; mateAlt: string } {
   const lay = layoutOf(spec)
   const box = { width: spec.width, height: SCENE_H }
-  const isOpen = spec.isOpen === true
-  const land = landOf(spec.width, spec.sky, isOpen)
+  const land = landOf(spec.width, spec.sky)
   const x = spec.talk === undefined ? undefined : mateX(lay)
   const mate = spec.talk === undefined || x === undefined ? undefined : mateSvg({ talk: spec.talk, x, stand: lay.stand, width: spec.width })
-  const crew = crewSvg({ box, at: lay.at, standIndex: lay.standIndex, stand: lay.stand, steps: spec.steps, helpers: spec.helpers ?? [], now: spec.now ?? 0, isOpen })
+  const crew = crewSvg({ box, at: lay.at, standIndex: lay.standIndex, stand: lay.stand, steps: spec.steps, helpers: spec.helpers ?? [], now: spec.now ?? 0 })
   const lead = leadSvg(spec, lay, x)
   // Hit areas and cards go last, over everything: stones, then helpers, then the session's crab on top.
   const top = stoneHovers(spec.steps, lay, box) + crew.hovers + lead.hover
   const body = `<defs>${CARD_DEFS}</defs>${land.open}${land.back}${trackSvg(spec.steps, lay, { ticked: spec.ticked ?? [], isLive: spec.crew.some(a => a.isMain === true) })}${mate?.svg ?? ''}${crew.svg}${lead.svg}${land.front}${top}${land.close}`
 
-  return { markup: SCHEME + SCENE_CSS + (isOpen ? DROP_CSS : '') + ROW_CSS + CARD_CSS + hopCss(['lead', ...crew.keys]) + body, mateAlt: mate?.alt ?? '' }
+  return { markup: SCHEME + SCENE_CSS + ROW_CSS + CARD_CSS + hopCss(['lead', ...crew.keys]) + body, mateAlt: mate?.alt ?? '' }
 }

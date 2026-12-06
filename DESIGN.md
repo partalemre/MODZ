@@ -223,9 +223,11 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   kıvılcımları yükselir, biten turun ufku Moss, başarısızın Flare ışır, dinlenirken gök neredeyse durur. Kaynakta
   saniyeyle değişen şey yoktur: çizim ancak saat dilimi, hava ya da durum değişince yeniden kurulur.
 - **dünya (masaüstü, `/skin world on`, gökyüzünden önce gelir):** arka planda aynı gök ve pencerenin dibinde arazi;
-  mesaj kutusunun üstü boştur. Şeridin sahnesi (plan yolu, oturumun yengeci, yardımcılar; kartlar süre ve maliyetle)
-  çerçevesiz, sohbetin içinde en yeni satırın altında çizilir ve sohbet uzadıkça aşağı iner. Çalışan yardımcıların
-  kartı o satırda ayrıca çizilmez; yeni yardımcı sahneye yukarıdan düşer. Cam gökyüzününkinden açıktır (0.58).
+  mesaj kutusunun üstünde bant yoktur. Şeridin sahnesi (plan adımları, oturumun yengeci, yardımcılar; kartlar süre
+  ve maliyetle) çerçevesiz, mesaj kutusunun üst kenarında durur: sohbetin gösterdiği her şeyin, uygulamanın kendi
+  görev listesinin de altında. Motorun istem yanı alanından yüzer (`BesidePrompt`), hücrelerle çizilir ve bir
+  istemci modülü oynatır (`foot-client.tsx`): mod yeniden çizmeden yengeçler adım atar, kart imlecin altında açılır.
+  Çalışan yardımcıların kartı sohbet satırında ayrıca çizilmez; yeni yardımcı kenara yukarıdan düşer. Cam gökyüzününkinden açıktır (0.66).
 
 ## 8. Kod kuralları
 Dosya ≤300 satır, fonksiyon ≤40 satır, ≤3 parametre, sihirli sayı yok, boş catch yok. Davranış testi;

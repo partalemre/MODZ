@@ -166,8 +166,8 @@ export function onBand(on: On, opts: BandOptions): void {
     const ui = $.ui.resolve(e) as Ui
     const { Box } = ui
     const isDesktop = e.surface !== 'terminal' && 'Svg' in ui
-    // With the world behind the chat the area over the message box stays empty: the scene is in the conversation
-    // (transcript.tsx), and its helpers are its crabs.
+    // With the world behind the chat the band stays empty: the scene stands on the message box's edge (foot-hook.tsx),
+    // and its helpers are its crabs.
     if (isDesktop && (await isWorldAsked($))) {
       await sayShown(stripIo($), null)
       return theirs

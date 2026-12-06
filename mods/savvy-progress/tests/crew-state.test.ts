@@ -2,7 +2,8 @@ import { expect } from 'claude-code/testing'
 import { test } from './fixtures'
 
 import { addRun, endRun, wake } from '../hooks/agents'
-import { FINAL, HELD_MAX_MS, QUIET_MS, crewStateOf, stateOf, withStates } from '../hooks/crew-state'
+import { FINAL, HELD_MAX_MS, QUIET_MS, UNLISTED_STALE_MS, crewStateOf, stateOf, withStates } from '../hooks/crew-state'
+import { byNotice } from '../hooks/wakes'
 import { evicted, tallied } from '../hooks/crew-view'
 import { crewCountOf } from '../hooks/pane-data'
 import { MAX_RUNS } from '../hooks/state'
@@ -64,6 +65,28 @@ test('a hold after the answer is bounded: nothing of its own heard for HELD_MAX_
   // A sub-agent still running keeps it waiting however long: that wait has its own state.
   const child = run('c', { parentId: 'a', history: [call('Bash', 0)] })
   expect(stateOf(answered, 15 * 60 * MINUTE, [answered, child])).toMatchObject({ kind: 'waiting', waitsOn: 'child' })
+})
+
+test('a request or call whose close never came is not work for good: bounded by the list`s word, or by UNLISTED_STALE_MS', () => {
+  const lost = run('a', { stepAt: 0 })
+  const open = run('b', { history: [call('Bash', 0)] })
+  expect(stateOf(lost, UNLISTED_STALE_MS - 1).kind).toBe('working')
+  expect(stateOf(open, UNLISTED_STALE_MS - 1).kind).toBe('working')
+  // Listed as idle: lost after HELD_MAX_MS with no word of its own.
+  const idleSoon = { isListed: true, engine: { status: 'idle', since: MINUTE } }
+  expect(stateOf({ ...open, ...idleSoon }, HELD_MAX_MS - 1).kind).toBe('working')
+  expect(stateOf({ ...open, ...idleSoon }, HELD_MAX_MS)).toMatchObject({ kind: 'waiting', waitsOn: 'message' })
+  // Never listed, 3 hours on: silent (the roster then ends it), never at work for good.
+  expect(stateOf(lost, 180 * MINUTE).kind).toBe('silent')
+  expect(stateOf(open, 180 * MINUTE).kind).toBe('silent')
+  // Listed as idle after it: it waits for a message; listed as running: the engine vouches for the work.
+  const idle = { isListed: true, engine: { status: 'idle', since: 180 * MINUTE } }
+  expect(stateOf({ ...lost, ...idle }, 180 * MINUTE)).toMatchObject({ kind: 'waiting', waitsOn: 'message' })
+  expect(stateOf({ ...open, ...idle }, 180 * MINUTE)).toMatchObject({ kind: 'waiting', waitsOn: 'message' })
+  expect(stateOf({ ...open, isListed: true, engine: { status: 'running', since: 180 * MINUTE } }, 180 * MINUTE).kind).toBe('working')
+  // A late "completed" notice is believed of a request gone stale, not of a fresh one.
+  expect(byNotice(lost, { status: 'completed', taskId: 'a' }, 180 * MINUTE).status).toBe('done')
+  expect(byNotice(lost, { status: 'completed', taskId: 'a' }, MINUTE).status).toBe('running')
 })
 
 test('an unknown engine word, `idle` or `pending`, never ends a run', () => {

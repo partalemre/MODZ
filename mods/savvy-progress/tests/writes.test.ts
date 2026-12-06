@@ -3,7 +3,8 @@ import { SECOND, modelStep, setup, spawn, test, tool } from './fixtures'
 
 import { ENDED_HISTORY, addRun, endRun } from '../hooks/agents'
 import { reconcile } from '../hooks/roster'
-import { WRITE_WAIT_MS, isCrewBehind, writeAgents } from '../hooks/crew-view'
+import { WRITE_WAIT_MS, isCrewBehind, withoutGone, writeAgents } from '../hooks/crew-view'
+import { MAX_RUNS } from '../hooks/state'
 import type { AgentRun, ToolEvent } from '../types'
 
 // What the agents list keeps once a helper ended: the Agents page shows an ended helper's steps folded to five and
@@ -140,4 +141,29 @@ test('a write that never settles holds the queue for WRITE_WAIT_MS at most', asy
   release(undefined)
   for (let i = 0; i < 20; i++) await Promise.resolve()
   expect(isCrewBehind()).toBe(true)
+})
+
+// Past the cap, the oldest finished helper is dropped and counted apart; the engine still lists it as idle, and the
+// beat must not bring it back as a new one (it would be counted twice).
+test('a helper dropped past the cap is never brought back by the engine`s list', async () => {
+  const kept = new Map<string, unknown>()
+  const keyOf = (ref: any): string => (ref.id === undefined ? ref.key : `${ref.key}/${ref.id}`)
+  const $ = {
+    clock: { now: async () => 10_000_000, after: () => ({ cancel: () => undefined }) },
+    state: {
+      get: async (ref: any) => ({ value: kept.get(keyOf(ref)), version: 0 }),
+      set: async (ref: any, value: unknown) => (kept.set(keyOf(ref), value), { isSet: true, version: 1 }),
+    },
+  } as any
+  const done = (i: number): AgentRun => endRun(addRun([], { id: `d${i}`, agentId: `d${i}`, type: 'general-purpose', description: 'Work', model: 'm', at: i })[0]!, { reason: 'answer', at: i + 1, answer: 'ok' })
+  const list = Array.from({ length: MAX_RUNS + 1 }, (_, i) => done(i))
+  const after = await writeAgents($, () => list)
+  expect(after.some(a => a.id === 'd0')).toBe(false)
+  expect((kept.get('crewGone') as any)?.done).toBe(1)
+  const roster = [{ id: 'd0', type: 'general-purpose', description: 'Work', status: 'idle' }, { id: 'n1', type: 'general-purpose', description: 'New', status: 'running' }] as any
+  const shown = await withoutGone($, roster)
+  expect(shown.map(info => info.id)).toEqual(['n1'])
+  const next = reconcile(after, shown, 10_000_000)
+  expect(next.filter(a => a.id === 'd0')).toEqual([])
+  expect(next.some(a => a.id === 'n1')).toBe(true)
 })

@@ -52,3 +52,11 @@ test('a helper woken by a background notice ends with its reply, though no turn.
   await modelStep($, 'a1')
   expect((await agentsOf($))[0]?.status).toBe('running')
 })
+
+test('a model request that fails leaves none in flight: the helper is not at work for good', WITH_READER, async ($, on) => {
+  const { world } = await setup($, on)
+  await spawn($, 'Work')
+  world.stepError = 'connection lost'
+  await expect(modelStep($, 'a1')).rejects.toThrow()
+  expect((await agentsOf($))[0]?.stepAt).toBeUndefined()
+})

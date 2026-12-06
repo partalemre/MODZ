@@ -20,7 +20,7 @@ import { isSame } from './same'
 import { HUB_PANE } from './state'
 import { onTranscript } from './transcript'
 import { setMainTranscript } from './about'
-import { isCrewBehind, writeAgents } from './crew-view'
+import { isCrewBehind, withoutGone, writeAgents } from './crew-view'
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
 const transcriptAtom = atom({ plugin: 'savvy-progress', key: 'transcript' } as const, '')
@@ -158,7 +158,8 @@ async function scanTypes($: EngineInterface): Promise<void> {
 // A timer's write runs none of this mod's own state hooks, so the hub card is brought in line here.
 async function syncRoster($: EngineInterface): Promise<void> {
   try {
-    const roster = await $.agent.list().catch(() => null)
+    const listed = await $.agent.list().catch(() => null)
+    const roster = listed === null ? null : await withoutGone($, listed)
     const at = await $.clock.now()
     const prev = await read($, agents)
     // A failed read is no roster (nobody counted missing for it); the states still move on with the clock.

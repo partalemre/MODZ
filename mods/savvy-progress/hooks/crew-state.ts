@@ -85,11 +85,32 @@ function afterAnswer(a: AgentRun, answered: number, o: { at: number; list: reado
 
 const callState = (e: ToolEvent): CrewState => ({ kind: 'working', since: e.at, tool: e.tool })
 
+/** With no list to say otherwise, an open call or a request with no word for this long is taken as lost. */
+export const UNLISTED_STALE_MS = 2 * 60 * 60_000
+
+/**
+ * An open call or a request in flight whose close never came (an error, a reload mid-call): no longer taken for work,
+ * so the helper can wait, go silent and end instead of working for good. Listed with a word other than `running`, it
+ * is lost after HELD_MAX_MS with nothing of its own heard; never listed, after UNLISTED_STALE_MS (a long build is
+ * work); listed as running, never: the engine vouches for it.
+ */
+export function isStaleWork(a: AgentRun, at: number): boolean {
+  const quiet = at - lastEventOf(a)
+  if (a.isListed !== true) return quiet >= UNLISTED_STALE_MS
+  return a.engine !== undefined && a.engine.status !== 'running' && quiet >= HELD_MAX_MS
+}
+
+/** A request in flight or a call open, not gone stale: the run is at work whatever an older word says. */
+export const isInFlight = (a: AgentRun, at: number): boolean =>
+  (a.stepAt !== undefined || (a.history ?? []).some(e => e.endAt === undefined)) && !isStaleWork(a, at)
+
 function atWork(a: AgentRun, at: number, list: readonly AgentRun[]): CrewState {
-  const open = (a.history ?? []).filter(e => e.endAt === undefined)
+  // A parent with a sub-agent still at work is waiting on it, not lost, however long that takes.
+  const isStale = isStaleWork(a, at) && openChildOf(a, list) === undefined
+  const open = isStale ? [] : (a.history ?? []).filter(e => e.endAt === undefined)
   const work = open.find(e => !AGENT_CALLS.includes(e.tool))
   if (work !== undefined) return callState(work)
-  if (a.stepAt !== undefined) return { kind: 'working', since: a.stepAt }
+  if (a.stepAt !== undefined && !isStale) return { kind: 'working', since: a.stepAt }
   const first = open[0]
   if (first !== undefined) {
     const child = openChildOf(a, list)

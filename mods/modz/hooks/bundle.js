@@ -3326,12 +3326,20 @@ function afterAnswer(a, answered, o) {
   return { kind: "done", since: a.endedAt ?? answered };
 }
 const callState = (e) => ({ kind: "working", since: e.at, tool: e.tool });
+const UNLISTED_STALE_MS = 2 * 60 * 60000;
+function isStaleWork(a, at) {
+  const quiet = at - lastEventOf(a);
+  if (a.isListed !== true)
+    return quiet >= UNLISTED_STALE_MS;
+  return a.engine !== undefined && a.engine.status !== "running" && quiet >= HELD_MAX_MS;
+}
 function atWork(a, at, list) {
-  const open = (a.history ?? []).filter((e) => e.endAt === undefined);
+  const isStale = isStaleWork(a, at) && openChildOf(a, list) === undefined;
+  const open = isStale ? [] : (a.history ?? []).filter((e) => e.endAt === undefined);
   const work = open.find((e) => !AGENT_CALLS.includes(e.tool));
   if (work !== undefined)
     return callState(work);
-  if (a.stepAt !== undefined)
+  if (a.stepAt !== undefined && !isStale)
     return { kind: "working", since: a.stepAt };
   const first = open[0];
   if (first !== undefined) {

@@ -855,12 +855,21 @@ function afterAnswer(a, answered, o) {
   return { kind: "done", since: a.endedAt ?? answered };
 }
 const callState = (e) => ({ kind: "working", since: e.at, tool: e.tool });
+const UNLISTED_STALE_MS = 2 * 60 * 60000;
+function isStaleWork(a, at) {
+  const quiet = at - lastEventOf(a);
+  if (a.isListed !== true)
+    return quiet >= UNLISTED_STALE_MS;
+  return a.engine !== undefined && a.engine.status !== "running" && quiet >= HELD_MAX_MS;
+}
+const isInFlight = (a, at) => (a.stepAt !== undefined || (a.history ?? []).some((e) => e.endAt === undefined)) && !isStaleWork(a, at);
 function atWork(a, at, list) {
-  const open = (a.history ?? []).filter((e) => e.endAt === undefined);
+  const isStale = isStaleWork(a, at) && openChildOf(a, list) === undefined;
+  const open = isStale ? [] : (a.history ?? []).filter((e) => e.endAt === undefined);
   const work = open.find((e) => !AGENT_CALLS.includes(e.tool));
   if (work !== undefined)
     return callState(work);
-  if (a.stepAt !== undefined)
+  if (a.stepAt !== undefined && !isStale)
     return { kind: "working", since: a.stepAt };
   const first = open[0];
   if (first !== undefined) {
@@ -2882,6 +2891,8 @@ function missed(a, at) {
   return isGone ? { ...keptEnded(next), status: "ended", endedAt: lastEventOf(a) } : next;
 }
 const back = (a, info) => a.status === "ended" && !isEnded(info) ? { ...a, status: "running", endedAt: undefined } : a;
+const WAKE_GRACE_MS = 30000;
+const isSettleable = (a, at) => !isInFlight(a, at) && (a.wokeAt === undefined || at - a.wokeAt >= WAKE_GRACE_MS);
 function foldOne(a, info, at) {
   if (a.isMain === true)
     return a;
@@ -2890,7 +2901,7 @@ function foldOne(a, info, at) {
   if (info === undefined)
     return missed(a, at);
   const next = back(seen(a, info, at), info);
-  return next.status === "running" && isEnded(info) && answeredOf(next) === undefined ? settled(next, info) : next;
+  return next.status === "running" && isEnded(info) && answeredOf(next) === undefined && isSettleable(next, at) ? settled(next, info) : next;
 }
 const sameWords = (a, info) => a.agentId === undefined && a.status === "running" && a.description === info.description && a.type === info.type;
 const adopt = (a, info) => ({ ...a, agentId: info.id, parentId: a.parentId ?? info.parentId });
@@ -5950,6 +5961,8 @@ function onDispatch(on) {
 const agents$6 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const crewIndex$1 = atom({ plugin: "savvy-progress", key: "crewIndex" }, []);
 const crewGone$1 = atom({ plugin: "savvy-progress", key: "crewGone" }, { done: 0, failed: 0, stopped: 0, ended: 0 });
+const crewGoneIds = atom({ plugin: "savvy-progress", key: "crewGoneIds" }, []);
+const GONE_IDS_MAX = 500;
 const CARD_STEPS = 12;
 const crewIndexOf = (list) => list.filter((run) => run.isMain !== true).map((run) => ({ id: run.id, ...run.toolUseId === undefined ? {} : { toolUseId: run.toolUseId }, status: run.status, kind: kindOf$3(run) }));
 const cardRunOf = (run) => {
@@ -6008,8 +6021,10 @@ async function writeNow($, fn) {
     gone = kept.gone;
     return kept.list;
   });
-  if (gone.length > 0)
+  if (gone.length > 0) {
     await update($, crewGone$1, (tally) => tallied(tally, gone));
+    await update($, crewGoneIds, (ids) => [...ids, ...gone.map((run) => run.agentId ?? run.id)].slice(-GONE_IDS_MAX));
+  }
   await syncCrew($, next, gone);
   isBehind = mine !== started;
   return next;
@@ -6029,6 +6044,13 @@ function writeAgents($, fn) {
     return;
   });
   return turn;
+}
+async function withoutGone($, roster) {
+  const ids = await read($, crewGoneIds);
+  if (ids.length === 0)
+    return [...roster];
+  const gone = new Set(ids);
+  return roster.filter((info) => !gone.has(info.id));
 }
 async function cardsOf($, spots) {
   const runs = await Promise.all(spots.map(async (spot) => (await $.state.get({ plugin: "savvy-progress", key: "crewCard", id: spot.id })).value));
@@ -6068,7 +6090,7 @@ function noticeOf(text) {
 const REASON = { completed: "answer", failed: "error", killed: "aborted" };
 function byNotice(a, notice, at) {
   const reason = REASON[notice.status];
-  const isOpenNow = (a.history ?? []).some((e) => e.endAt === undefined) || a.stepAt !== undefined;
+  const isOpenNow = isInFlight(a, at);
   if (reason === undefined || a.status !== "running" || answeredOf(a) !== undefined)
     return a;
   if (reason !== "aborted" && (isOpenNow || at - lastEventOf(a) < ROSTER_LAG_MS))
@@ -6372,7 +6394,8 @@ async function countTurn$1($, e) {
   });
 }
 async function foldRoster($, at) {
-  const roster = await $.agent.list().catch(() => null);
+  const listed = await $.agent.list().catch(() => null);
+  const roster = listed && await withoutGone($, listed);
   const list = await read($, agents$3);
   if (roster && reconcile(list, roster, at) !== list)
     await writeAgents($, (runs) => reconcile(runs, roster, at));
@@ -6389,7 +6412,13 @@ function onSteps(on) {
       await foldRoster($, sent);
     }
     await writeAgents($, (list) => patchRun(list, agentId, (a) => ({ ...heard(wake(a, sent), sent), stepAt: sent })));
-    const result = yield* next(e);
+    let result;
+    try {
+      result = yield* next(e);
+    } catch (error) {
+      await writeAgents($, (list) => patchRun(list, agentId, (a) => ({ ...a, stepAt: undefined })));
+      throw error;
+    }
     const usage = result.usage;
     const facts = usage && { model: usage.model || e.model, effort: e.effort, usage };
     const at = await $.clock.now();
@@ -8340,7 +8369,8 @@ async function scanTypes($) {
 }
 async function syncRoster($) {
   try {
-    const roster = await $.agent.list().catch(() => null);
+    const listed = await $.agent.list().catch(() => null);
+    const roster = listed === null ? null : await withoutGone($, listed);
     const at = await $.clock.now();
     const prev = await read($, agents);
     const fold = (list) => withStates(roster === null ? list : reconcile(list, roster, at), at);

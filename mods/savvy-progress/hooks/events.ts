@@ -22,7 +22,7 @@ import { reconcile } from './roster'
 import { isOpen, isWorking } from './crew-state'
 import { onWakes, noticed } from './wakes'
 import { savvyTierOf } from './tiers'
-import { writeAgents } from './crew-view'
+import { withoutGone, writeAgents } from './crew-view'
 import { trackCall } from './call-writes'
 import { settleOutside } from './outside-spec'
 
@@ -210,7 +210,8 @@ async function countTurn($: EngineInterface, e: { agentId?: string; usage?: Para
 // The engine's own agent list folded in at each new turn of the main loop, besides the beat: a helper that ended while
 // this mod missed it (a compaction, an engine restart, a notice hours late) stops being drawn as at work at once.
 async function foldRoster($: EngineInterface, at: number): Promise<void> {
-  const roster = await $.agent.list().catch(() => null)
+  const listed = await $.agent.list().catch(() => null)
+  const roster = listed && (await withoutGone($, listed))
   const list = await read($, agents)
   if (roster && reconcile(list, roster, at) !== list) await writeAgents($, runs => reconcile(runs, roster, at))
 }
@@ -231,7 +232,14 @@ function onSteps(on: On): void {
     // A request in flight is heard from as it goes out: a long stream is not a quiet agent. A helper that had answered
     // or stopped is at work again from this request on, not from its reply.
     await writeAgents($, list => patchRun(list, agentId, a => ({ ...heard(wake(a, sent), sent), stepAt: sent })))
-    const result = yield* next(e)
+    let result
+    try {
+      result = yield* next(e)
+    } catch (error) {
+      // A request that failed is no longer in flight: left set, the helper would read as at work for good.
+      await writeAgents($, list => patchRun(list, agentId, a => ({ ...a, stepAt: undefined })))
+      throw error
+    }
     const usage = result.usage
     const facts = usage && { model: usage.model || e.model, effort: e.effort, usage }
     const at = await $.clock.now()

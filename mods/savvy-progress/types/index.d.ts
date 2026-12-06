@@ -340,6 +340,8 @@ declare module 'claude-code' {
       crewCard: StateFamily<AgentRun | null>
       // Helpers dropped from the list past its cap, by how they ended: "Bu sohbette" still counts them.
       crewGone: CrewTally
+      // Their ids (the newest GONE_IDS_MAX), so the engine's list never brings one back as new (hooks/crew-view.ts).
+      crewGoneIds: string[]
       panel: Panel
       now: number
       // `now` moved only when its minute did: the Agents pane follows this, so a running clock redraws it once a minute.

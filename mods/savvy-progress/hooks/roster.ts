@@ -5,7 +5,7 @@ import { windowOf } from './pricing'
 import { tradeOfTask } from './trade'
 import { nextLook } from './identity'
 import { keptEnded } from './agents'
-import { ENGINE_ENDED, HELD_MAX_MS, MISS_POLLS, answeredOf, lastEventOf, stateOf } from './crew-state'
+import { ENGINE_ENDED, HELD_MAX_MS, MISS_POLLS, answeredOf, isInFlight, lastEventOf, stateOf } from './crew-state'
 
 // The engine's own agent list, folded in at each beat. It adds a helper spawned before this mod loaded and records
 // what the engine says of each run; crew-state.ts decides what that means. Only an end the engine names
@@ -78,13 +78,21 @@ function missed(a: AgentRun, at: number): AgentRun {
 const back = (a: AgentRun, info: AgentInfo): AgentRun =>
   a.status === 'ended' && !isEnded(info) ? { ...a, status: 'running', endedAt: undefined } : a
 
+/** After a wake, an end word read within this long may be the engine's word from before it: it is not believed. */
+export const WAKE_GRACE_MS = 30_000
+
+// An end the engine names is believed of a run with no request in flight and no call open (unless gone stale), and
+// not just after a wake: a helper a message woke is at work, whatever the list still says of its last turn.
+const isSettleable = (a: AgentRun, at: number): boolean =>
+  !isInFlight(a, at) && (a.wokeAt === undefined || at - a.wokeAt >= WAKE_GRACE_MS)
+
 function foldOne(a: AgentRun, info: AgentInfo | undefined, at: number): AgentRun {
   if (a.isMain === true) return a
   // The list and the events race: a word read just after the run's own event may be older than it.
   if (at - lastEventOf(a) < ROSTER_LAG_MS) return a
   if (info === undefined) return missed(a, at)
   const next = back(seen(a, info, at), info)
-  return next.status === 'running' && isEnded(info) && answeredOf(next) === undefined ? settled(next, info) : next
+  return next.status === 'running' && isEnded(info) && answeredOf(next) === undefined && isSettleable(next, at) ? settled(next, info) : next
 }
 
 // A run whose spawn named no agent id waits under its tool call; the roster's entry with the same

@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface } from 'claude-code'
+import type { AgentInfo, EngineInterface } from 'claude-code'
 
 import type { AgentRun, CrewSpot, CrewTally } from '../types'
 import { FINAL, kindOf, withStates } from './crew-state'
@@ -16,6 +16,10 @@ import { MAX_RUNS } from './state'
 const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
 const crewIndex = atom({ plugin: 'savvy-progress', key: 'crewIndex' } as const, [])
 const crewGone = atom({ plugin: 'savvy-progress', key: 'crewGone' } as const, { done: 0, failed: 0, stopped: 0, ended: 0 })
+const crewGoneIds = atom({ plugin: 'savvy-progress', key: 'crewGoneIds' } as const, [] as string[])
+
+/** How many dropped helpers' ids are kept, newest last: enough to outlast the engine's own list of them. */
+export const GONE_IDS_MAX = 500
 
 // A card says the work before and the work now, each a run of like calls merged with its count: enough steps for that.
 const CARD_STEPS = 12
@@ -97,7 +101,10 @@ async function writeNow($: EngineInterface, fn: (list: AgentRun[]) => AgentRun[]
     gone = kept.gone
     return kept.list
   })
-  if (gone.length > 0) await update($, crewGone, tally => tallied(tally, gone))
+  if (gone.length > 0) {
+    await update($, crewGone, tally => tallied(tally, gone))
+    await update($, crewGoneIds, ids => [...ids, ...gone.map(run => run.agentId ?? run.id)].slice(-GONE_IDS_MAX))
+  }
   await syncCrew($, next, gone)
   // A late one (it outlived WRITE_WAIT_MS) leaves the beat to bring the cards back in line with the list.
   isBehind = mine !== started
@@ -126,6 +133,17 @@ export function writeAgents($: EngineInterface, fn: (list: AgentRun[]) => AgentR
   const turn = settledOrLate($, tail).then(() => writeNow($, fn))
   tail = turn.catch(() => undefined)
   return turn
+}
+
+/**
+ * The engine's list without the helpers dropped past the cap: one it still lists (idle, say) would come back as a new
+ * arrival and be counted twice, once in the list and once among the dropped.
+ */
+export async function withoutGone($: EngineInterface, roster: readonly AgentInfo[]): Promise<AgentInfo[]> {
+  const ids = await read($, crewGoneIds)
+  if (ids.length === 0) return [...roster]
+  const gone = new Set(ids)
+  return roster.filter(info => !gone.has(info.id))
 }
 
 /** For a draw: the cards of the helpers standing at a row, in the index's order; one not yet written is left out. */

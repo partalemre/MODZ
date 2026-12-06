@@ -4,7 +4,7 @@ import type { EngineInterface, Register } from 'claude-code'
 import type { AgentRun } from '../types'
 import { endRun, patchRun, wake } from './agents'
 import { writeAgents } from './crew-view'
-import { answeredOf, lastEventOf } from './crew-state'
+import { answeredOf, isInFlight, lastEventOf } from './crew-state'
 import { ROSTER_LAG_MS } from './roster'
 
 // Words the main loop or the harness says to a helper's task, which change it before its own loop says anything:
@@ -59,7 +59,7 @@ const REASON: Record<string, string> = { completed: 'answer', failed: 'error', k
 
 export function byNotice(a: AgentRun, notice: Notice, at: number): AgentRun {
   const reason = REASON[notice.status]
-  const isOpenNow = (a.history ?? []).some(e => e.endAt === undefined) || a.stepAt !== undefined
+  const isOpenNow = isInFlight(a, at)
   if (reason === undefined || a.status !== 'running' || answeredOf(a) !== undefined) return a
   if (reason !== 'aborted' && (isOpenNow || at - lastEventOf(a) < ROSTER_LAG_MS)) return a
   return endRun(a, { reason, at })

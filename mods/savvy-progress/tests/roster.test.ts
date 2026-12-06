@@ -2,8 +2,8 @@ import { expect } from 'claude-code/testing'
 import { test } from './fixtures'
 
 import { lookAt, nextLook } from '../hooks/identity'
-import { ROSTER_LAG_MS, reconcile } from '../hooks/roster'
-import { wake } from '../hooks/agents'
+import { ROSTER_LAG_MS, WAKE_GRACE_MS, reconcile } from '../hooks/roster'
+import { heard, wake } from '../hooks/agents'
 import { HELD_MAX_MS, MISS_POLLS, stateOf } from '../hooks/crew-state'
 import type { AgentRun } from '../types'
 
@@ -105,4 +105,21 @@ test('an unknown engine word is never an end', () => {
   const list = reconcile([run('a1', { heardAt: 10 })], [info('a1', 'paused-for-reasons')], LATER)
   expect(list[0]?.status).toBe('running')
   expect(stateOf(list[0]!, LATER, list).kind).toBe('working')
+})
+
+test('a helper a message woke is not ended by the list`s old "completed" while its request is out or just after the wake', () => {
+  const answered = run('a1', { status: 'done', heardAt: 60_000, answeredAt: 60_000, endedAt: 60_000, answer: 'x', isListed: true })
+  const woke = 120_000
+  const out = { ...heard(wake(answered, woke), woke), stepAt: woke }
+  // 3 s on, the list still says completed: the request is out, it works.
+  const read = reconcile([out], [info('a1', 'completed')], woke + 3000)
+  expect(read[0]).toMatchObject({ status: 'running', round: 2 })
+  expect(stateOf(read[0]!, woke + 3000).kind).toBe('working')
+  // Its reply came (no request out), still inside the grace after the wake: the old word is not believed yet.
+  const replied = { ...out, stepAt: undefined, heardAt: woke + 5000 }
+  expect(reconcile([replied], [info('a1', 'completed')], woke + 8000)[0]?.status).toBe('running')
+  // Past the grace, nothing in flight: the engine's end is believed.
+  expect(reconcile([replied], [info('a1', 'completed')], woke + WAKE_GRACE_MS + 1)[0]?.status).toBe('done')
+  // A request gone stale (no word for HELD_MAX_MS) no longer holds the end back.
+  expect(reconcile([out], [info('a1', 'completed')], woke + HELD_MAX_MS + 1)[0]?.status).toBe('done')
 })

@@ -106,7 +106,10 @@ test('client: a new helper falls in from above and settles, a helper already the
   expect(topOf(first, 'h2')).toBeLessThan(topOf(first, 'h1') - 3)
   for (let i = 0; i < 20; i++) kept.tick?.()
   const landed = draw()
-  expect(Math.abs(topOf(landed, 'h2') - topOf(landed, 'h1'))).toBeLessThan(0.2)
+  // Down on the ground beside the other, each where the land stands under it (under a row apart), and the region
+  // is the crabs' rows again.
+  expect(Math.abs(topOf(landed, 'h2') - topOf(landed, 'h1'))).toBeLessThan(1)
+  expect(JSON.parse(landed).props.height).toBe(FOOT_ROWS.rest)
   // One that joins a scene already drawn drops in too, flagged or not.
   const joined = { ...foot, helpers: [...foot.helpers, { ...(foot.helpers[0] as FootProps['helpers'][number]), id: 'h3' }] }
   expect(topOf(draw(joined), 'h3')).toBeLessThan(topOf(draw(joined), 'h1') - 3)
@@ -119,10 +122,10 @@ test('client: the card opens for the crab under the pointer and for a step, and 
   draw()
   // The session crab stands at the middle step: the middle column, on the edge.
   // At rest the region is the crabs' rows alone; with a card open it is tall, and the pointer counts from its new top.
-  kept.point?.({ type: 'move', x: 44, y: 2, fine: { x: 44.5, y: FOOT_ROWS.rest - 0.5 } })
+  kept.point?.({ type: 'move', x: 43, y: 2, fine: { x: 43.4, y: FOOT_ROWS.rest - 1.8 } })
   expect(draw()).toContain('Claude, bu sohbetin kendisi')
   expect(draw()).toContain('$4,2')
-  kept.point?.({ type: 'move', x: 2, y: 9, fine: { x: 2.8, y: FOOT_ROWS.tall - 0.3 } })
+  kept.point?.({ type: 'move', x: 3, y: 10, fine: { x: 3.1, y: FOOT_ROWS.tall - 0.5 } })
   expect(draw()).toContain('Step 1')
   expect(draw()).not.toContain('Claude, bu sohbetin kendisi')
   kept.point?.({ type: 'leave', x: 2, y: 0 })
@@ -132,12 +135,36 @@ test('client: the card opens for the crab under the pointer and for a step, and 
 test('client: the region is the crabs alone at rest and tall only for a card or a fall', () => {
   const calm = seated(footOf(scene({ helpers: [] }), CELL.cols))
   expect(JSON.parse(calm.draw()).props.height).toBe(FOOT_ROWS.rest)
-  calm.kept.point?.({ type: 'move', x: 44, y: 2, fine: { x: 44.5, y: FOOT_ROWS.rest - 0.5 } })
+  calm.kept.point?.({ type: 'move', x: 43, y: 2, fine: { x: 43.4, y: FOOT_ROWS.rest - 1.8 } })
   expect(JSON.parse(calm.draw()).props.height).toBe(FOOT_ROWS.tall)
   const falling = seated(footOf(scene(), CELL.cols))
   expect(JSON.parse(falling.draw()).props.height).toBe(FOOT_ROWS.tall)
   for (let i = 0; i < 20; i++) falling.kept.tick?.()
   expect(JSON.parse(falling.draw()).props.height).toBe(FOOT_ROWS.rest)
+})
+
+test('the foot scene stands on the strip`s own land: the same ground shape, and what grows on it in inks of its own', () => {
+  const foot = footOf(scene(), CELL.cols)
+
+  expect(foot.rise.length).toBeGreaterThan(150)
+  expect(Math.min(...foot.rise)).toBeGreaterThanOrEqual(0)
+  expect(Math.max(...foot.rise)).toBeLessThanOrEqual(12.5)
+  expect(new Set(foot.rise).size).toBeGreaterThan(8)
+  expect(foot.things.length).toBeGreaterThan(8)
+  expect(foot.things.some(thing => thing.isFront)).toBe(true)
+  for (const thing of foot.things) for (const [color] of thing.boxes) expect(color).toMatch(/^(#[0-9A-F]{6}|subtle|inactive)$/)
+})
+
+test('client: over lines of the conversation the scene draws nothing, and comes back when they are gone', () => {
+  const { surface, draw } = seated(footOf(scene({ helpers: [] }), CELL.cols))
+  const full = JSON.parse(draw())
+  expect(full.children.flat(9).length).toBeGreaterThan(100)
+  // The person scrolled up: a line of text lies under the scene's rows.
+  surface.beneath = [{ x: 10, y: FOOT_ROWS.rest - 1, columns: 40, rows: 1, kind: 'conversation' }]
+  expect(JSON.parse(draw()).children ?? []).toHaveLength(0)
+  // What the app cuts the drawing at is not the conversation's words.
+  surface.beneath = [{ x: 0, y: 0, columns: 5, rows: 1, kind: 'interface' }]
+  expect(JSON.parse(draw()).children.flat(9).length).toBeGreaterThan(100)
 })
 
 test('client: an idle scene asks for no redraw, and reduced motion stills a working one', () => {

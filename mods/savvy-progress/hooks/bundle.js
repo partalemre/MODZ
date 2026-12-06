@@ -3571,14 +3571,14 @@ function markChanges(before, now) {
 
 const STAGGER_MS = 45;
 const EASE = "cubic-bezier(.2,.8,.2,1)";
-const INK$2 = (cls) => `.${cls}{fill:#fff}@media (prefers-color-scheme: light){.${cls}{fill:#000}}`;
+const INK$3 = (cls) => `.${cls}{fill:#fff}@media (prefers-color-scheme: light){.${cls}{fill:#000}}`;
 const RULES = {
   "m-in": `.m-in{animation:m-in .2s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(4px)}}`,
   "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
   "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
   "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
   "m-pop": `.m-pop{transform-box:fill-box;transform-origin:center;animation:m-pop .32s ${EASE}}@keyframes m-pop{40%{transform:scale(1.14)}}`,
-  "m-flash": `${INK$2("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
+  "m-flash": `${INK$3("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
   "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
   "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
   "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
@@ -3588,7 +3588,7 @@ const RULES = {
   "m-caret": ".m-caret{animation:m-caret 1s steps(1) infinite}@keyframes m-caret{50%{opacity:0}}",
   "m-sweep": ".m-sweep{transform-box:fill-box;transform-origin:center;animation:m-sweep 1.6s ease-in-out infinite}@keyframes m-sweep{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}",
   "m-ticks": `.m-ticks>*{animation:m-ticks 1.8s ${EASE} infinite}.m-ticks>:nth-child(2){animation-delay:.3s}.m-ticks>:nth-child(3){animation-delay:.6s}@keyframes m-ticks{0%,8%{opacity:0;transform:translateY(2px)}24%,84%{opacity:1;transform:none}to{opacity:0}}`,
-  "m-wash": `${INK$2("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
+  "m-wash": `${INK$3("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
   "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .12s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
 };
 const REDUCED = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
@@ -3996,6 +3996,7 @@ const STEP$1 = 8;
 const RADIUS$1 = 12;
 const FADE_END = 8;
 const groundY = (x) => BASE + 4 * Math.sin(x / 61 + 1.3) + 2.2 * Math.sin(x / 23 + 0.4);
+const riseAt = (x) => BASE + 4 + 2.2 - groundY(x);
 const hillY = (x) => BASE - 12 + 6 * Math.sin(x / 97 + 0.2) + 3 * Math.sin(x / 41 + 2);
 const farY$1 = (x) => BASE - 24 + 9 * Math.sin(x / 151 + 2.4) + 3 * Math.sin(x / 67 + 0.9);
 const curve = (y, from, to, lift = 0) => {
@@ -4026,27 +4027,32 @@ const rnd = (i, salt) => {
   const v = Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453;
   return v - Math.floor(v);
 };
-const px = (cls, box) => `<rect class="${cls}" x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}"/>`;
+const px = ([cls, x, y, w, h]) => `<rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}"/>`;
 const THINGS = [
-  { isFront: true, draw: () => px("tuft", [-3, -4, 1.5, 4]) + px("tuft", [0, -6, 1.5, 6]) + px("tuft", [3, -3, 1.5, 3]) },
-  { draw: () => px("rock", [-4, -3, 8, 3]) + px("rock", [-2, -5, 4, 2]) },
-  { draw: (i) => px("tuft", [0, -7, 1.2, 7]) + px(i % 2 === 0 ? "f-plan" : "f-warn", [-1.4, -10, 4, 3.4]) },
-  { draw: () => px("stem", [-1, -4, 2, 4]) + px("f-danger", [-3.5, -7, 7, 3]) + px("f-danger", [-2, -8.5, 4, 1.5]) },
-  { isFront: true, draw: () => px("tuft", [-2, -3, 1.5, 3]) + px("tuft", [1, -5, 1.5, 5]) },
-  { draw: () => px("tuft", [-6, -5, 12, 5]) + px("tuft", [-4, -8, 8, 3]) }
+  { isFront: true, boxes: () => [["tuft", -3, -4, 1.5, 4], ["tuft", 0, -6, 1.5, 6], ["tuft", 3, -3, 1.5, 3]] },
+  { boxes: () => [["rock", -4, -3, 8, 3], ["rock", -2, -5, 4, 2]] },
+  { boxes: (i) => [["tuft", 0, -7, 1.2, 7], [i % 2 === 0 ? "f-plan" : "f-warn", -1.4, -10, 4, 3.4]] },
+  { boxes: () => [["stem", -1, -4, 2, 4], ["f-danger", -3.5, -7, 7, 3], ["f-danger", -2, -8.5, 4, 1.5]] },
+  { isFront: true, boxes: () => [["tuft", -2, -3, 1.5, 3], ["tuft", 1, -5, 1.5, 5]] },
+  { boxes: () => [["tuft", -6, -5, 12, 5], ["tuft", -4, -8, 8, 3]] }
 ];
 const SPACING = 54;
 const JITTER = 30;
+function thingsAt(width) {
+  const things = [];
+  for (let i = 0;40 + i * SPACING < width - 24; i += 1) {
+    const thing = THINGS[(i * 5 + Math.floor(rnd(i, 2) * 2)) % THINGS.length];
+    if (thing !== undefined)
+      things.push({ i, x: 40 + i * SPACING + rnd(i, 1) * JITTER, isFront: thing.isFront === true, boxes: thing.boxes(i) });
+  }
+  return things;
+}
 function decorOf(width) {
   const layers = { back: "", front: "" };
-  for (let i = 0;40 + i * SPACING < width - 24; i += 1) {
-    const x = 40 + i * SPACING + rnd(i, 1) * JITTER;
-    const thing = THINGS[(i * 5 + Math.floor(rnd(i, 2) * 2)) % THINGS.length];
-    if (thing === undefined)
-      continue;
-    const inner = thing.draw(i);
-    const sway = thing.isFront === true ? `<g class="sw${i % 2 === 0 ? "" : " sw2"}">${inner}</g>` : inner;
-    layers[thing.isFront === true ? "front" : "back"] += `<g transform="translate(${x.toFixed(1)},${(groundY(x) + 0.5).toFixed(1)})" shape-rendering="crispEdges">${sway}</g>`;
+  for (const thing of thingsAt(width)) {
+    const inner = thing.boxes.map(px).join("");
+    const sway = thing.isFront ? `<g class="sw${thing.i % 2 === 0 ? "" : " sw2"}">${inner}</g>` : inner;
+    layers[thing.isFront ? "front" : "back"] += `<g transform="translate(${thing.x.toFixed(1)},${(groundY(thing.x) + 0.5).toFixed(1)})" shape-rendering="crispEdges">${sway}</g>`;
   }
   return layers;
 }
@@ -4055,7 +4061,7 @@ const stars$1 = (width) => Array.from({ length: STARS$1 }, (_, i) => {
   const size = rnd(i, 6) > 0.7 ? 1.8 : 1.2;
   return `<rect class="star tw${i % 3 === 0 ? "" : i % 3 === 1 ? " tw2" : " tw3"}" x="${(16 + rnd(i, 4) * (width - 32)).toFixed(1)}" y="${(5 + rnd(i, 5) * 30).toFixed(1)}" width="${size}" height="${size}"/>`;
 }).join("");
-const cloud$1 = (x, y, i) => `<g class="dr${i % 2 === 1 ? " dr2" : ""}"><g transform="translate(${x},${y})" shape-rendering="crispEdges">${px("cloud", [0, 4, 26, 5])}${px("cloud", [5, 0, 12, 5])}${px("cloud", [15, 2, 7, 3])}</g></g>`;
+const cloud$1 = (x, y, i) => `<g class="dr${i % 2 === 1 ? " dr2" : ""}"><g transform="translate(${x},${y})" shape-rendering="crispEdges">${px(["cloud", 0, 4, 26, 5])}${px(["cloud", 5, 0, 12, 5])}${px(["cloud", 15, 2, 7, 3])}</g></g>`;
 const SUN$1 = "#F5C542";
 const LOW_SUN = "#F08A4B";
 const MOON = "#E8E6DA";
@@ -4123,7 +4129,7 @@ const pines$1 = (width) => {
       continue;
     const x = 20 + i * PINE_STEP + rnd(i, 8) * 24;
     const size = 0.75 + rnd(i, 9) * 0.5;
-    out += `<g transform="translate(${x.toFixed(1)},${(hillY(x) + 1).toFixed(1)}) scale(${size.toFixed(2)})" shape-rendering="crispEdges">${PINE$1.map((box) => px("pine", box)).join("")}</g>`;
+    out += `<g transform="translate(${x.toFixed(1)},${(hillY(x) + 1).toFixed(1)}) scale(${size.toFixed(2)})" shape-rendering="crispEdges">${PINE$1.map((box) => px(["pine", ...box])).join("")}</g>`;
   }
   return out;
 };
@@ -4133,7 +4139,7 @@ const specks = (width) => Array.from({ length: SPECKS }, (_, i) => {
   return `<rect class="speck" x="${x.toFixed(1)}" y="${(groundY(x) + 4 + rnd(i, 11) * 9).toFixed(1)}" width="1.6" height="1.6"/>`;
 }).join("");
 const LIGHT = { dawn: ["#FF9E6B", 0.07], dusk: ["#FF7A45", 0.1], night: ["#0A1236", 0.22] };
-function landOf(width, sky) {
+function landOf$1(width, sky) {
   const { phase } = sky;
   const under = (y) => `${curve(y, 0, width)}L${width} ${SCENE_H}L0 ${SCENE_H}Z`;
   const fadeOut = `<stop offset="0" stop-color="#fff"/><stop offset=".66" stop-color="#fff" stop-opacity=".6"/><stop offset=".9" stop-color="#fff" stop-opacity="0"/>`;
@@ -4376,7 +4382,7 @@ function onBackdrop(on) {
   }).catch(($, e, next) => next(e));
 }
 
-const INK$1 = "#1F1E1D";
+const INK$2 = "#1F1E1D";
 const stamp$1 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => {
   for (const run of row.matchAll(/(.)\1*/g)) {
     const c = map[run[0][0] ?? ""];
@@ -4401,11 +4407,11 @@ const eyesOf = (f, kind) => {
   const isTall = kind === "tall";
   const y = isTall ? 11 : 12;
   const h = isTall ? 3 : 2;
-  f([isWide ? 8 : 9, y, 2, h], INK$1);
+  f([isWide ? 8 : 9, y, 2, h], INK$2);
   if (kind === "wink")
-    f([19, 13, 3, 1], INK$1);
+    f([19, 13, 3, 1], INK$2);
   else
-    f([isWide ? 20 : 19, y, 2, h], INK$1);
+    f([isWide ? 20 : 19, y, 2, h], INK$2);
 };
 const crabBody = (f, arm, look) => {
   const c = look.shell;
@@ -4414,7 +4420,7 @@ const crabBody = (f, arm, look) => {
   f([23, 14 + (arm.front ?? 0), 4, 4], c, arm.cls);
   const face = arm.face ?? look.face;
   if (face)
-    face.forEach((box) => f(box, INK$1));
+    face.forEach((box) => f(box, INK$2));
   else
     eyesOf(f, look.eyes);
   f([7, 22, 2, 4], c, "la");
@@ -4453,13 +4459,13 @@ const WORK_COSTUMES = {
     crabBody(f, { front: -4, cls: "it" }, look);
     stamp$1(f, { x: 4, y: 3, rows: ["......kkkkkkkkkk......", ".....kkkkllkkkkkk.....", ".....kkkkkkkkwwwk.....", ".....bbbbbbbbwtwb.....", "kkkkkkkkkkkkkkkkkkkkkk", ".dddddddddddddddddddd."], map: { k: KILN.d, l: "#C8673F", b: KILN.m, d: "#6E2C12", w: WHITE, t } });
     stamp$1(f, { x: 7, y: 15, rows: ["dwwddwwddwwddwwd", "dwwddwwddwwddwwd", "..dd............", "..ww............", "..dd............", "..ww............", "..mm............"], map: { m: KILN.m, d: KILN.d, w: WHITE } });
-    stamp$1(f, { x: 23, y: 0, rows: [".....ww", "....www", "...wwwg", "...wwg.", "..wwg..", "..wg...", ".wg....", ".g.....", "k......", "k......"], map: { w: WHITE, g: KILN.d, k: INK$1 }, cls: "it" });
+    stamp$1(f, { x: 23, y: 0, rows: [".....ww", "....www", "...wwwg", "...wwg.", "..wwg..", "..wg...", ".wg....", ".g.....", "k......", "k......"], map: { w: WHITE, g: KILN.d, k: INK$2 }, cls: "it" });
     stamp$1(f, { x: 0, y: 7, rows: ["ggggg", "gwwwg", "gwtwg", "gwwwg", "gwtwg", "gwwwg", "ggggg"], map: { w: WHITE, g: EDGE$3, t: KILN.d } });
   },
   test: (f, t, look) => {
     crabBody(f, { front: -4, cls: "it" }, look);
     stamp$1(f, { x: 5, y: 3, rows: ["...o..oo...o..oo..o.", ".owwwwwwwwwwwwwwwwo.", "owwwowwwwwwwwwwowwwo", "owwwwwwwwwwwwwwwwwwo", "owowwwwwwwwwwwwwwowo", "owowwwwwwwwwwwwwwowo", "oo................oo", "o..................o"], map: { w: WHITE, o: EDGE$3 } });
-    stamp$1(f, { x: 7, y: 6, rows: [".ffffff..ffffff.", "kfccccfkkfccccfk", "kfccccfkkfccccfk", ".ffffff..ffffff."], map: { f: MOSS.d, c: "#A9D6F5", k: INK$1 } });
+    stamp$1(f, { x: 7, y: 6, rows: [".ffffff..ffffff.", "kfccccfkkfccccfk", "kfccccfkkfccccfk", ".ffffff..ffffff."], map: { f: MOSS.d, c: "#A9D6F5", k: INK$2 } });
     stamp$1(f, { x: 7, y: 15, rows: ["wwmm........mmww", "wwwmm......mmwww", "wwwwwmmmmmmwwwww", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwwwwwe", "eeeeeeeeeeeeeeee"], map: { w: WHITE, e: EDGE$3, m: MOSS.m, t } });
     stamp$1(f, { x: 23, y: 3, rows: ["..gg..", "..gg..", "..gg..", ".gllg.", "gllllg", "gllllg", "gggggg"], map: { g: "#B7C6D4", l: MOSS.m }, cls: "it" });
     f([25, 1, 1, 1], MOSS.m, "bub");
@@ -4486,7 +4492,7 @@ const WORK_COSTUMES = {
     crabBody(f, { front: -4, cls: "it" }, look);
     stamp$1(f, { x: 5, y: 3, rows: ["....wwwwwwwwwwww....", "..wwwwwwwwwwwwwwww..", ".wwwwwwwwwwwwwwwwww.", ".eeeeeeeeyyeeeeeeee.", "..nnnnnnnyynnnnnnn..", "..nnnnnnnnnnnnnnnn..", "kkkkkkkkkkkkkkkkkkkk"], map: { w: WHITE, e: EDGE$3, n: ORCHID.d, y: t, k: "#5E1A45" } });
     stamp$1(f, { x: 7, y: 15, rows: ["mmmmmmwwwwmmmmmm", "mmmmmmmwwmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: ORCHID.m, d: ORCHID.d, w: WHITE, a: AMBER.m } });
-    stamp$1(f, { x: 21, y: 3, rows: [".....rr", "...wwrr", ".wwwwrr", "kwwwwrr", "kwwwwrr", ".wwwwrr", "...wwrr", ".....rr"], map: { r: ORCHID.d, w: WHITE, k: INK$1 }, cls: "it" });
+    stamp$1(f, { x: 21, y: 3, rows: [".....rr", "...wwrr", ".wwwwrr", "kwwwwrr", "kwwwwrr", ".wwwwrr", "...wwrr", ".....rr"], map: { r: ORCHID.d, w: WHITE, k: INK$2 }, cls: "it" });
     stamp$1(f, { x: 28, y: 4, rows: ["s.", ".s", ".s", ".s", ".s", "s."], map: { s: ORCHID.m }, cls: "sig" });
   },
   plan: (f, t, look) => {
@@ -4609,18 +4615,18 @@ const COSTUMES = {
   },
   light: (f, t, look) => {
     crabBody(f, { front: -4 }, look);
-    stamp$1(f, { x: 6, y: 4, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".dddddddddddddddd.", ".kkkkkkkkkkkkkkkkr"], map: { r: IRIS.m, w: WHITE, d: IRIS.d, k: INK$1 } });
+    stamp$1(f, { x: 6, y: 4, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".dddddddddddddddd.", ".kkkkkkkkkkkkkkkkr"], map: { r: IRIS.m, w: WHITE, d: IRIS.d, k: INK$2 } });
     f([7, 15, 2, 7], IRIS.m);
     f([21, 15, 2, 7], IRIS.m);
     stamp$1(f, { x: 11, y: 15, rows: ["eeeeeeee", "ewwwkwwe", "ewwkkwwe", "ewwwkwwe", "ewwwkwwe", "eeeeeeee"], map: { e: EDGE$3, w: WHITE, k: t } });
     f([25, 0, 1, 10], STEEL.s);
-    stamp$1(f, { x: 26, y: 0, rows: ["wkwk", "kwkw", "wkwk", "kwkw"], map: { w: "#F8F6F1", k: INK$1 }, cls: "flag" });
+    stamp$1(f, { x: 26, y: 0, rows: ["wkwk", "kwkw", "wkwk", "kwkw"], map: { w: "#F8F6F1", k: INK$2 }, cls: "flag" });
   },
   explore: (f, t, look) => {
     crabBody(f, {}, look);
     stamp$1(f, { x: 5, y: 3, rows: [".kk..............kk.", ".kkk....kkkk....kkk.", "..kkkkkkkwwkkkkkkk..", "..kkkkkkkkkkkkkkkk..", ".gggggggggggggggggg."], map: { k: LAGOON.d, w: WHITE, g: AMBER.m } });
-    f([8, 10, 14, 1], INK$1);
-    f([18, 11, 4, 3], INK$1);
+    f([8, 10, 14, 1], INK$2);
+    f([18, 11, 4, 3], INK$2);
     stamp$1(f, { x: 7, y: 15, rows: ["wwwwwwwwwwwwwwww", "llllllllllllllll", "wwwwwwwwwwwwwwww", "tttttttttttttttt", "tttttttttttttttt", "ttwwwwwwwwwwwwww", "tt.............."], map: { w: WHITE, l: LAGOON.m, t } });
     f([27, 5, 1, 9], STEEL.h, "it");
     f([28, 6, 1, 8], STEEL.d, "it");
@@ -4899,7 +4905,7 @@ function planWords(steps) {
     return { at: t().stripPlanDone(steps.length), subject: "" };
   return { at: t().stripPlanAt(index + 1, steps.length), subject: current.subject };
 }
-const INK = { ok: "success", warn: "warning", danger: "error" };
+const INK$1 = { ok: "success", warn: "warning", danger: "error" };
 const SEVERITY = { ok: 1, warn: 2, danger: 3 };
 const loudest = (row) => row.reduce((top, slot) => {
   const tone = slot.chip.tone;
@@ -4944,7 +4950,7 @@ function factOf(ui, slot, isLoud) {
     onPress: slot.press
   }), h(Text, {
     tabular: true,
-    ...tone === undefined || !isLoud ? {} : { color: INK[tone] }
+    ...tone === undefined || !isLoud ? {} : { color: INK$1[tone] }
   }, valueText(slot.chip)));
 }
 function planLine(ui, steps, onPress) {
@@ -4967,7 +4973,7 @@ function planLine(ui, steps, onPress) {
     flexShrink: 1,
     minWidth: 0
   }, h(Text, null, plan.subject === "" ? h(Text, {
-    color: INK.ok
+    color: INK$1.ok
   }, "✓ ") : "", h(Text, {
     bold: true
   }, plan.at), plan.subject === "" ? "" : `: ${plan.subject}`)));
@@ -5867,7 +5873,7 @@ function sceneSvg(spec) {
 function inner(spec) {
   const lay = layoutOf$1(spec);
   const box = { width: spec.width, height: SCENE_H };
-  const land = landOf(spec.width, spec.sky);
+  const land = landOf$1(spec.width, spec.sky);
   const x = spec.talk === undefined ? undefined : mateX(lay);
   const mate = spec.talk === undefined || x === undefined ? undefined : mateSvg({ talk: spec.talk, x, stand: lay.stand, width: spec.width });
   const crew = crewSvg({ box, at: lay.at, standIndex: lay.standIndex, stand: lay.stand, steps: spec.steps, helpers: spec.helpers ?? [], now: spec.now ?? 0 });
@@ -8536,8 +8542,17 @@ function onTranscript(on) {
   });
 }
 
+const FOOT_CELL = { w: 8.4, h: 17 };
+const FOOT_SAMPLE = 4;
+
 const FOOT_STEPS_MAX = 24;
 const FOOT_HELPERS_MAX = 6;
+const INK = { tuft: "#5FA86A", rock: "subtle", stem: "inactive", "f-plan": "#E07BC0", "f-warn": "#E9B949", "f-danger": "#F2727F" };
+function landOf(wide) {
+  const rise = Array.from({ length: Math.ceil(wide / FOOT_SAMPLE) + 1 }, (_, i) => Math.round(riseAt(i * FOOT_SAMPLE) * 2) / 2);
+  const things = thingsAt(wide).map((thing) => ({ x: Math.round(thing.x), isFront: thing.isFront, boxes: thing.boxes.map(([cls, ...box]) => [INK[cls] ?? "subtle", ...box]) }));
+  return { rise, things };
+}
 const plain = (lines) => lines.map(({ text, label, isBold }) => ({ text, ...label === undefined ? {} : { label }, ...isBold ? { isBold } : {} }));
 function footOf(spec, cols) {
   const lay = layoutOf$1(spec);
@@ -8546,6 +8561,7 @@ function footOf(spec, cols) {
   const main = spec.crew.find((a) => a.isMain === true);
   return {
     cols,
+    ...landOf(cols * FOOT_CELL.w),
     steps: steps.map((step, i) => ({ state: isDone$1(step) ? "done" : i === lay.standIndex && step.status === "in_progress" ? "now" : "next", lines: plain(stoneLines(step, i, lay)) })),
     stand: spec.steps.length === 0 ? -1 : lay.standIndex / Math.max(1, spec.steps.length - 1),
     lead: { id: "lead", rects: crabRects(leadDress(spec)), lines: plain(leadCard(spec)), isMoving: main !== undefined, isNew: false, isLeaving: false },

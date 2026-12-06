@@ -1,9 +1,9 @@
 import type { ClientModule, ClientPointerEvent, ClientSurface } from 'claude-code'
 
-
-// The session's scene on the message box's top edge, drawn in the surface's own cells: boxes of colour for the crabs'
-// pixels and the plan's dots, text for the cards. It runs beside the page, so the crabs step, a new helper drops in
-// and a card opens under the pointer with no redraw of the mod's. Everything it needs comes in its props (foot.ts).
+// The session's scene on the message box's top edge, drawn in the surface's own cells: boxes of colour for the land,
+// the path, the crabs' pixels and the plan's marks, text for the cards. It runs beside the page, so the crabs step, a
+// new helper drops in and a card opens under the pointer with no redraw of the mod's. Everything it needs comes in
+// its props (foot.ts). Over lines of the conversation it draws nothing: a person who scrolled up reads them whole.
 
 // This file is loaded by itself, beside the page: it imports nothing of the mod's, and foot.ts takes its types from here.
 export type FootLine = { text: string; label?: string; isBold?: boolean }
@@ -12,24 +12,30 @@ export type FootStep = { state: 'done' | 'now' | 'next'; lines: FootLine[] }
 export type FootRect = [x: number, y: number, w: number, h: number, c: string, cls: string]
 /** `isMoving`: at work, so its legs step; `isNew`: just started, so it drops in; `isLeaving`: just ended. */
 export type FootCrab = { id: string; rects: FootRect[]; lines: FootLine[]; isMoving: boolean; isNew: boolean; isLeaving: boolean }
-/** `stand`: how far along the steps the session crab stands, 0 to 1, or -1 with no plan. */
-export type FootProps = { cols: number; steps: FootStep[]; stand: number; lead: FootCrab; helpers: FootCrab[] }
+/** A thing on the ground `x` points along: its boxes from its foot at (0, 0), y up being negative, each with its ink. */
+export type FootThing = { x: number; isFront: boolean; boxes: [c: string, x: number, y: number, w: number, h: number][] }
+/** `stand`: how far along the steps the session crab stands, 0 to 1, or -1 with no plan. `rise`: the ground's height
+ *  over its lowest point, in points, a sample every FOOT_SAMPLE points along the scene. */
+export type FootProps = { cols: number; rise: number[]; things: FootThing[]; steps: FootStep[]; stand: number; lead: FootCrab; helpers: FootCrab[] }
 
-/** Rows the scene's region takes above the message box: at rest the crabs alone, so the conversation over them keeps
- *  the pointer; tall only while a card is open or a helper falls in. */
-export const FOOT_ROWS = { rest: 3, tall: 10 }
+/** Rows the scene's region takes above the message box: at rest the land and the crabs alone, so the conversation
+ *  over them keeps the pointer; tall only while a card is open or a helper falls in. */
+export const FOOT_ROWS = { rest: 4, tall: 11 }
+/** The desktop's monospaced cell, in points of the page (measured in the app, 2026-12-07). */
+export const FOOT_CELL = { w: 8.4, h: 17 }
+/** The ground's shape is sampled this many points apart. */
+export const FOOT_SAMPLE = 4
 
-// One point of the page in cells, as the desktop's monospaced cell measures (8.4 × 17 pt, seen 2026-12-07).
-const U = 1 / 8.4
-const V = 1 / 17
+// The path lies this far over the box's edge at the ground's lowest point; the ground the crabs stand on, over the path.
+const LIFT = { path: 4, ground: 8 }
+const PATH_PT = 2
+// The steps run between these insets from the scene's ends; the flag stands past the last.
+const INSET = { from: 26, to: 44, flag: 16 }
 // A crab's grid (30 × 28, feet at row 26) and the points one of its pixels takes.
 const GRID = { w: 30, feet: 26 }
 const DOT = 1.4
-const CRAB_COLS = GRID.w * DOT * U
-const CRAB_ROWS = GRID.feet * DOT * V
-// The path lies on the box's edge; the crabs stand on it.
-const LINE = { pt: 2, pad: 2.5 }
-const GAP_COLS = CRAB_COLS * 0.86
+const CRAB_PT = GRID.w * DOT
+const GAP_PT = CRAB_PT * 0.86
 const CARD_COLS = 40
 const TICK_MS = 100
 // A leg pair is up for this many ticks, then the other.
@@ -37,14 +43,20 @@ const STEP_TICKS = 3
 // A new helper falls from this high, lands and bounces twice (points), over this many ticks.
 const DROP = { from: 96, ticks: 15, lands: 0.56, first: 7, settles: 0.82, second: 2 }
 const NEVER = -1000
+// The kinds of work's inks the strip uses (theme.ts): done, under way, and the path walked.
+const INK = { ok: '#6FC593', okDeep: '#1F6E43', run: '#B19CF3' }
 
 type Local = { hover: string; tick: number; born: Record<string, number>; ref: { props: FootProps; cols: number; beat: number } }
-// The two the types this is checked against (Claude Code 2.1.296) do not name; absent, the window is watched and moves.
-type Surface = ClientSurface<Local> & { isWindowFocused?: boolean; isMotionReduced?: boolean }
+// The three the types this is checked against (Claude Code 2.1.296) do not name; absent, the window is watched, moves
+// and has nothing under the scene.
+type Covered = { x: number; y: number; columns: number; rows: number; kind: string }
+type Surface = ClientSurface<Local> & { isWindowFocused?: boolean; isMotionReduced?: boolean; beneath?: readonly Covered[] }
 type Ui = Record<string, any>
-type Spot = { key: string; x: number; lines: FootLine[]; lift: number }
 // What a drawing is laid out in: the region's columns and rows now.
 type Room = { cols: number; rows: number }
+// A place something stands, in points: along the scene, and over the box's edge.
+type Place = { x: number; lift: number }
+type Spot = Place & { key: string; lines: FootLine[]; tall: number }
 
 const crabsOf = (props: FootProps): FootCrab[] => [props.lead, ...props.helpers]
 
@@ -71,10 +83,9 @@ function seat(props: FootProps, surface: Surface): Local {
     const cur = surface.state
     if (cur === undefined || surface.isMotionReduced === true || surface.isWindowFocused === false) return
     cur.ref.beat += 1
-    const crabs = crabsOf(cur.ref.props)
     // A fall is drawn at every tick; a step only when the legs change, so a working scene redraws three times a second.
     if (isFalling(cur, cur.ref.props)) surface.setState({ ...cur, tick: cur.tick + 1 })
-    else if (crabs.some(crab => crab.isMoving) && cur.ref.beat % STEP_TICKS === 0) surface.setState({ ...cur, tick: cur.tick + STEP_TICKS })
+    else if (crabsOf(cur.ref.props).some(crab => crab.isMoving) && cur.ref.beat % STEP_TICKS === 0) surface.setState({ ...cur, tick: cur.tick + STEP_TICKS })
   })
   surface.onPointer(event => {
     const cur = surface.state
@@ -87,100 +98,142 @@ function seat(props: FootProps, surface: Surface): Local {
   return state
 }
 
-// Where things stand, in columns: the steps from edge to edge, the session crab at its step, the helpers beside it
-// on the side with more room.
+const riseAt = (props: FootProps, x: number): number => props.rise[Math.max(0, Math.min(props.rise.length - 1, Math.round(x / FOOT_SAMPLE)))] ?? 0
+const pathAt = (props: FootProps, x: number): number => LIFT.path + riseAt(props, x)
+const groundAt = (props: FootProps, x: number): number => pathAt(props, x) + LIFT.ground
+
+// Where things stand, in points along the scene: the steps from end to end, the session crab at its step, the helpers
+// beside it on the side with more room.
 function layout(props: FootProps, cols: number): { from: number; to: number; steps: number[]; crabs: number[] } {
-  const from = LINE.pad
-  const to = Math.max(from, cols - LINE.pad)
+  const from = INSET.from
+  const to = Math.max(from, cols * FOOT_CELL.w - INSET.to)
   const last = props.steps.length - 1
   const steps = props.steps.map((_, i) => (last <= 0 ? (from + to) / 2 : from + ((to - from) * i) / last))
   const lead = props.stand < 0 ? (from + to) / 2 : from + (to - from) * props.stand
   const side = lead > (from + to) / 2 ? -1 : 1
 
-  return { from, to, steps, crabs: [lead, ...props.helpers.map((_, i) => lead + side * GAP_COLS * (i + 1))] }
+  return { from, to, steps, crabs: [lead, ...props.helpers.map((_, i) => lead + side * GAP_PT * (i + 1))] }
 }
 
 function spots(props: FootProps, cols: number): { crabs: Spot[]; steps: Spot[] } {
   const lay = layout(props, cols)
 
   return {
-    crabs: crabsOf(props).map((crab, i) => ({ key: `c:${crab.id}`, x: lay.crabs[i] ?? 0, lines: crab.lines, lift: CRAB_ROWS })),
-    steps: props.steps.map((step, i) => ({ key: `s:${i}`, x: lay.steps[i] ?? 0, lines: step.lines, lift: 1 })),
+    crabs: crabsOf(props).map((crab, i) => {
+      const x = lay.crabs[i] ?? 0
+
+      return { key: `c:${crab.id}`, x, lift: groundAt(props, x), lines: crab.lines, tall: GRID.feet * DOT }
+    }),
+    steps: props.steps.map((step, i) => {
+      const x = lay.steps[i] ?? 0
+
+      return { key: `s:${i}`, x, lift: pathAt(props, x) - 6, lines: step.lines, tall: 12 }
+    }),
   }
 }
 
-// The thing under the pointer: a crab before the step it stands on.
+// The thing under the pointer: a crab before the step it stands over.
 function spotAt(props: FootProps, room: Room, event: ClientPointerEvent): Spot | undefined {
-  const x = event.fine?.x ?? event.x + 0.5
-  const y = event.fine?.y ?? event.y + 0.5
+  const x = (event.fine?.x ?? event.x + 0.5) * FOOT_CELL.w
+  const lift = (room.rows - (event.fine?.y ?? event.y + 0.5)) * FOOT_CELL.h
   const all = spots(props, room.cols)
-  const crab = y >= room.rows - CRAB_ROWS - 0.2 ? all.crabs.find(spot => Math.abs(x - spot.x) <= CRAB_COLS / 2) : undefined
-  const reach = Math.min(1.6, all.steps.length < 2 ? 1.6 : Math.abs((all.steps[1]?.x ?? 0) - (all.steps[0]?.x ?? 0)) / 2)
+  const isOn = (spot: Spot, half: number): boolean => Math.abs(x - spot.x) <= half && lift >= spot.lift - 2 && lift <= spot.lift + spot.tall + 2
+  const reach = Math.min(12, all.steps.length < 2 ? 12 : Math.abs((all.steps[1]?.x ?? 0) - (all.steps[0]?.x ?? 0)) / 2)
 
-  return crab ?? (y >= room.rows - 1.3 ? all.steps.find(spot => Math.abs(x - spot.x) <= reach) : undefined)
+  return all.crabs.find(spot => isOn(spot, CRAB_PT / 2)) ?? all.steps.find(spot => isOn(spot, reach))
 }
 
-// A filled circle of `r` points around (`x` columns, `y` rows), a box to each point row.
-function disc(ui: Ui, at: { key: string; x: number; y: number; r: number; color: string }) {
+// One box of colour, given in points: `x` along the scene, `lift` over the box's edge to its foot.
+function ink(ui: Ui, rows: number, box: { key: string; x: number; lift: number; w: number; h: number; c: string }) {
   const { Box } = ui
-  const rows = Array.from({ length: Math.round(at.r * 2) }, (_, i) => i - at.r + 0.5)
 
-  return rows.map(dy => {
+  return <Box key={box.key} position="absolute" left={box.x / FOOT_CELL.w} top={rows - (box.lift + box.h) / FOOT_CELL.h} width={box.w / FOOT_CELL.w} height={box.h / FOOT_CELL.h} backgroundColor={box.c} />
+}
+
+// A circle of `r` points around a place, a box to each point row; with `hole`, a ring that wide.
+function round(ui: Ui, rows: number, at: Place & { key: string; r: number; c: string; hole?: number }) {
+  const lines = Array.from({ length: Math.round(at.r * 2) }, (_, i) => i - at.r + 0.5)
+
+  return lines.flatMap(dy => {
     const half = Math.sqrt(Math.max(0, at.r ** 2 - dy ** 2))
+    const inner = at.hole === undefined ? 0 : Math.sqrt(Math.max(0, at.hole ** 2 - dy ** 2))
+    const row = { lift: at.lift + dy - 0.5, h: 1, c: at.c }
+    if (inner === 0) return [ink(ui, rows, { key: `${at.key}${dy}`, x: at.x - half, w: half * 2, ...row })]
 
-    return <Box key={`${at.key}${dy}`} position="absolute" left={at.x - half * U} top={at.y + (dy - 0.5) * V} width={half * 2 * U} height={V} backgroundColor={at.color} />
+    return [ink(ui, rows, { key: `${at.key}${dy}l`, x: at.x - half, w: half - inner, ...row }), ink(ui, rows, { key: `${at.key}${dy}r`, x: at.x + inner, w: half - inner, ...row })]
   })
 }
 
-const STEP_INK = { done: 'success', now: 'permission', next: 'inactive' } as const
-const STEP_R = { done: 3.5, now: 5, next: 3 } as const
-// The step under way is a ring: a disc of the page's ink inside its dot.
-const NOW_CORE = 2.5
+// The tick of a step done, as the strip draws it: down a little, then up to the right.
+const TICK = [[-2.6, 0.2], [-1.8, -0.7], [-1, -1.6], [-0.2, -0.8], [0.6, 0.1], [1.4, 1], [2.2, 1.9]] as const
 
+function mark(ui: Ui, rows: number, at: Place & { key: string; state: FootStep['state'] }) {
+  if (at.state === 'done') return [...round(ui, rows, { ...at, r: 5, c: INK.okDeep }), ...TICK.map(([dx, dy], i) => ink(ui, rows, { key: `${at.key}t${i}`, x: at.x + dx - 0.7, lift: at.lift + dy - 0.7, w: 1.5, h: 1.5, c: INK.ok }))]
+  if (at.state === 'now') return [...round(ui, rows, { ...at, key: `${at.key}o`, r: 5.5, hole: 4, c: INK.run }), ...round(ui, rows, { ...at, key: `${at.key}i`, r: 2.5, c: INK.run })]
+
+  return round(ui, rows, { ...at, r: 3.5, hole: 2.3, c: 'inactive' })
+}
+
+// The path along the ground, a box to each run of one height: walked in green as far as the step reached.
 function path(ui: Ui, props: FootProps, room: Room) {
-  const { Box } = ui
   const lay = layout(props, room.cols)
-  const top = room.rows - LINE.pt * V
   const reached = props.steps.findLastIndex(step => step.state !== 'next')
   const until = lay.steps[reached] ?? lay.from
+  const runs: { x: number; w: number; lift: number; isWalked: boolean }[] = []
+  for (let x = lay.from; x < lay.to; x += FOOT_SAMPLE) {
+    const next = { lift: pathAt(props, x), isWalked: x < until }
+    const last = runs.at(-1)
+    if (last !== undefined && last.lift === next.lift && last.isWalked === next.isWalked) last.w += FOOT_SAMPLE
+    else runs.push({ x, w: FOOT_SAMPLE, ...next })
+  }
   const isAllDone = props.steps.length > 0 && props.steps.every(step => step.state === 'done')
+  const flag = { x: lay.to + INSET.flag, lift: groundAt(props, lay.to + INSET.flag), c: isAllDone ? INK.ok : 'inactive' }
 
   return [
-    <Box key="line" position="absolute" left={lay.from} top={top} width={lay.to - lay.from} height={LINE.pt * V} backgroundColor="subtle" />,
-    <Box key="walked" position="absolute" left={lay.from} top={top} width={Math.max(0, until - lay.from)} height={LINE.pt * V} backgroundColor="success" />,
-    ...props.steps.flatMap((step, i) => {
-      const at = { x: lay.steps[i] ?? 0, y: top + (LINE.pt / 2) * V }
-      const dot = disc(ui, { key: `d${i}`, ...at, r: STEP_R[step.state], color: STEP_INK[step.state] })
-
-      return step.state === 'now' ? [...dot, ...disc(ui, { key: `n${i}`, ...at, r: NOW_CORE, color: 'inverseText' })] : dot
-    }),
-    <Box key="pole" position="absolute" left={lay.to + 0.7} top={room.rows - 15 * V} width={1.5 * U} height={15 * V} backgroundColor={isAllDone ? 'success' : 'inactive'} />,
-    <Box key="flag" position="absolute" left={lay.to + 0.7 + 1.5 * U} top={room.rows - 15 * V} width={7 * U} height={5 * V} backgroundColor={isAllDone ? 'success' : 'inactive'} />,
+    ...runs.map((run, i) => ink(ui, room.rows, { key: `p${i}`, x: run.x, w: run.w, lift: run.lift - PATH_PT / 2, h: PATH_PT, c: run.isWalked ? INK.ok : 'subtle' })),
+    ...props.steps.flatMap((step, i) => mark(ui, room.rows, { key: `m${i}`, x: lay.steps[i] ?? 0, lift: pathAt(props, lay.steps[i] ?? 0), state: step.state })),
+    ink(ui, room.rows, { key: 'pole', ...flag, w: 1.5, h: 17 }),
+    ink(ui, room.rows, { key: 'flag', ...flag, x: flag.x + 1.5, lift: flag.lift + 11, w: 8, h: 6 }),
   ]
 }
 
+// What grows on the ground: behind the crabs, or in front of them.
+const growth = (ui: Ui, props: FootProps, at: { rows: number; isFront: boolean }) =>
+  props.things
+    .filter(thing => thing.isFront === at.isFront)
+    .flatMap((thing, i) => thing.boxes.map(([c, x, y, w, tall], k) => ink(ui, at.rows, { key: `g${at.isFront ? 'f' : 'b'}${i}-${k}`, x: thing.x + x, lift: groundAt(props, thing.x) - y - tall, w, h: tall, c })))
+
 // One crab's pixels: its legs step while it works, it rises a little under the pointer and falls in when it is new.
-function pixels(ui: Ui, crab: FootCrab, at: { x: number; rows: number; state: Local }) {
-  const { Box } = ui
+function pixels(ui: Ui, crab: FootCrab, at: Place & { rows: number; state: Local }) {
   const { state } = at
   const isUp = Math.floor(state.tick / STEP_TICKS) % 2 === 0
   const raised = (state.hover === `c:${crab.id}` ? 4 : 0) + dropAt(state.tick - (state.born[crab.id] ?? NEVER))
-  const left = at.x - CRAB_COLS / 2
-  const top = at.rows - (LINE.pt + GRID.feet * DOT + raised) * V
-  const stepOf = (group: string): number => (!crab.isMoving ? 0 : group === 'la' ? (isUp ? -1 : 0) : group === 'lb' ? (isUp ? 0 : -1) : isUp ? 0 : 1)
+  const stepOf = (group: string): number => (!crab.isMoving ? 0 : group === 'la' ? (isUp ? 1 : 0) : group === 'lb' ? (isUp ? 0 : 1) : isUp ? 0 : -1)
 
-  return crab.rects.map(([x, y, wide, tall, color, group], i) => (
-    <Box key={`${crab.id}-${i}`} position="absolute" left={left + x * DOT * U} top={top + (y + stepOf(group)) * DOT * V} width={wide * DOT * U} height={tall * DOT * V} backgroundColor={color} />
-  ))
+  return crab.rects.map(([x, y, wide, tall, c, group], i) =>
+    ink(ui, at.rows, { key: `${crab.id}-${i}`, x: at.x - CRAB_PT / 2 + x * DOT, lift: at.lift + raised + (GRID.feet - y - tall + stepOf(group)) * DOT, w: wide * DOT, h: tall * DOT, c }),
+  )
 }
 
-function card(ui: Ui, spot: Spot, cols: number) {
+// The session crab's thought while it works: a small pill over its shoulder, three dots in it.
+function thought(ui: Ui, rows: number, at: Place) {
+  const pill = { x: at.x - CRAB_PT / 2 - 16, lift: at.lift + GRID.feet * DOT - 6 }
+
+  return [
+    ink(ui, rows, { key: 'th1', x: pill.x + 2, lift: pill.lift, w: 18, h: 12, c: 'subtle' }),
+    ink(ui, rows, { key: 'th2', x: pill.x, lift: pill.lift + 2, w: 22, h: 8, c: 'subtle' }),
+    ...[5, 10, 15].map(dx => ink(ui, rows, { key: `th${dx}`, x: pill.x + dx, lift: pill.lift + 5, w: 2, h: 2, c: INK.run })),
+    ink(ui, rows, { key: 'th3', x: pill.x + 20, lift: pill.lift - 3, w: 2.5, h: 2.5, c: 'subtle' }),
+  ]
+}
+
+function card(ui: Ui, spot: Spot, room: Room) {
   const { Box, Text } = ui
-  const wide = Math.min(CARD_COLS, cols)
-  const left = Math.max(0, Math.min(cols - wide, spot.x - wide / 2))
+  const wide = Math.min(CARD_COLS, room.cols)
+  const left = Math.max(0, Math.min(room.cols - wide, spot.x / FOOT_CELL.w - wide / 2))
 
   return (
-    <Box key="card" position="absolute" left={left} bottom={spot.lift + 0.6} width={wide} flexDirection="column" borderStyle="round" borderColor="subtle" backgroundColor="inverseText" paddingX={1}>
+    <Box key="card" position="absolute" left={left} bottom={(spot.lift + spot.tall) / FOOT_CELL.h + 0.5} width={wide} flexDirection="column" borderStyle="round" borderColor="subtle" backgroundColor="inverseText" paddingX={1}>
       {spot.lines.map((line, i) => (
         <Text key={`l${i}`} bold={line.isBold}>
           {line.label === undefined ? null : <Text dimColor>{`${line.label} `}</Text>}
@@ -190,6 +243,10 @@ function card(ui: Ui, spot: Spot, cols: number) {
     </Box>
   )
 }
+
+// Lines of the conversation under the scene's own rows (not under a card's): the person scrolled up, and reads them.
+const isOverWords = (surface: Surface, rows: number): boolean =>
+  (surface.beneath ?? []).some(shape => shape.kind === 'conversation' && shape.y + shape.rows > rows - FOOT_ROWS.rest)
 
 const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
   const ui = surface.elements as Ui
@@ -204,14 +261,18 @@ const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
   seated.ref.cols = cols
   seated.born = born
   const room = { cols, rows: rowsOf(state, props) }
+  if (isOverWords(surface, room.rows)) return <Box width={cols} height={room.rows} />
   const all = spots(props, cols)
   const open = [...all.crabs, ...all.steps].find(spot => spot.key === state.hover)
 
   return (
     <Box width={cols} height={room.rows}>
+      {growth(ui, props, { rows: room.rows, isFront: false })}
       {path(ui, props, room)}
-      {crabsOf(props).map((crab, i) => pixels(ui, crab, { x: all.crabs[i]?.x ?? 0, rows: room.rows, state }))}
-      {open === undefined ? null : card(ui, open, cols)}
+      {crabsOf(props).map((crab, i) => pixels(ui, crab, { x: all.crabs[i]?.x ?? 0, lift: all.crabs[i]?.lift ?? 0, rows: room.rows, state }))}
+      {props.lead.isMoving && all.crabs[0] !== undefined ? thought(ui, room.rows, all.crabs[0]) : null}
+      {growth(ui, props, { rows: room.rows, isFront: true })}
+      {open === undefined ? null : card(ui, open, room)}
     </Box>
   )
 }

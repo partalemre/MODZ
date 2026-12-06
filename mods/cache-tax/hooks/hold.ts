@@ -48,14 +48,16 @@ function infoRow(ui: Elements['desktop'], glyph: { paths: string; color: string 
   ] })
 }
 
+// Words in the app's own inks (rule A): the quote strong, the rest normal or quiet; each glyph in its kind's colour.
 function desktopInfo(ui: Elements['desktop'], view: HoldView, p: Palette): RenderElement {
   const { Box, Text } = ui
+  const waiting = { paths: ICONS.pauseCircle, color: p.role.warn.fg }
   return Box({ flexDirection: 'column', children: [
-    infoRow(ui, { paths: ICONS.pauseCircle, color: p.mid }, [
-      Text({ color: p.mid, wrap: 'truncate-end', children: [words().held, Text({ color: p.hi, children: [heldQuote(view)] })] }),
+    infoRow(ui, waiting, [
+      Text({ wrap: 'truncate-end', children: [words().held, Text({ bold: true, children: [heldQuote(view)] })] }),
     ]),
-    view.share === null ? null : infoRow(ui, { paths: ICONS.pauseCircle, color: p.mid }, [Text({ color: p.hi, children: [words().share(view.share)] })]),
-    infoRow(ui, { paths: ICONS.shieldCheck, color: p.mid }, [Text({ color: p.mid, children: [keepText(view)] })]),
+    view.share === null ? null : infoRow(ui, waiting, [Text({ children: [words().share(view.share)] })]),
+    infoRow(ui, { paths: ICONS.shieldCheck, color: p.role.ok.fg }, [Text({ dimColor: true, children: [keepText(view)] })]),
   ] })
 }
 
@@ -65,7 +67,7 @@ export function holdDesktop(ui: Elements['desktop'], o: HoldOptions): RenderElem
   const width = contentWidth(o.columns)
   const alt = words().alt(fmtUsd(o.view.coldUsd), fmtUsd(o.view.warmUsd))
   return Box({ key: 'cache-tax:hold', flexDirection: 'column', alignSelf: 'flex-start', gap: 1, paddingX: 2, paddingY: 1, borderStyle: 'round',
-    borderColor: p.line, backgroundColor: p.card, children: [
+    borderColor: TERMINAL.warn, children: [
       Svg({ source: headerSvg(width, o.view, p), alt, width, height: HEADER_H }),
       Svg({ source: compareSvg(width, o.view, p), alt: `${words().tokens(o.view.tokens)}, ${o.view.rate}`, width, height: COMPARE_H }),
       desktopInfo(ui, o.view, p),

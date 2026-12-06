@@ -12,6 +12,7 @@ import { hubIconSvg, hubMarkSvg } from './hub-draw'
 import { paneMotion } from './kit/moving'
 import { firstRun, isFirstRun } from './first-run'
 import type { NowLine, NowRow } from './now'
+import type { Counts } from './village'
 import { hubWords } from './words'
 
 // The resolved element table of the surface that draws the pane.
@@ -162,6 +163,43 @@ function section(ui: Ui, view: HubView, group: Group) {
   )
 }
 
+// Where "See the chats" goes: the Projects panel lists this project's chats (projects/chats-block.tsx), the Agents page
+// every other chat with who waits; the first one installed and shown, else the line has no button.
+const CHAT_PANES = ['projects', 'agents']
+
+// The village, and under it one line counting its chats in words, the waiting part in the waiting colour. The counts
+// sit beside the button, never in its label: a press replays only on the same label (DESIGN.md §0.5b).
+function villageLine(ui: Ui, view: HubView, counts: Counts | null) {
+  const { Box, Button, Text } = ui
+  if (counts === null) return null
+  const words = hubWords().village
+  const target = CHAT_PANES.find(pane => view.rows.some(row => row.entry.pane === pane))
+
+  return (
+    <Box key="village-line" flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">
+      <Text>
+        {words.chats(counts.chats)}
+        {counts.working > 0 ? <Text dimColor>{` · ${words.working(counts.working)}`}</Text> : ''}
+        {counts.waiting > 0 ? <Text color="warning">{` · ${words.waiting(counts.waiting)}`}</Text> : ''}
+      </Text>
+      {target === undefined ? null : <Button key="village-chats" label={words.seeChats} plain dimColor onPress={() => view.actions.onOpen(target)} />}
+    </Box>
+  )
+}
+
+function villageArea(ui: Ui, view: HubView) {
+  const { Box, Svg } = ui
+  const village = view.village
+  if (!village) return null
+
+  return (
+    <Box key="village-area" flexDirection="column">
+      <Svg key="village" source={village.source} alt={village.alt} width={village.width} height={village.height} isInteractive />
+      {villageLine(ui, view, village.counts)}
+    </Box>
+  )
+}
+
 // The wordmark enters as the hub is drawn and keeps its frame on every redraw, so the desktop never rebuilds it
 // (kit/moving.ts); the village keeps its own while its facts stand. The row icons are still pictures beside their buttons.
 const motion = paneMotion()
@@ -176,7 +214,7 @@ export function desktopTree(ui: Ui, view: HubView) {
         <Svg key="head" {...motion.pic('hub-mark', mark)} />
         {view.meta === '' ? null : <Text dimColor>{view.meta}</Text>}
       </Box>
-      {view.village ? <Svg key="village" source={view.village.source} alt={view.village.alt} width={view.village.width} height={view.village.height} isInteractive /> : null}
+      {villageArea(ui, view)}
       {nowArea(ui, view)}
       {firstRun(ui, view)}
       {groupsOf(view).map(group => section(ui, view, group))}

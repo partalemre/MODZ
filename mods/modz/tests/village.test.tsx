@@ -29,6 +29,13 @@ const crew = {
 
       return next(e)
     })
+    // The others exactly as given, as savvy-progress keeps them from their heartbeats.
+    on('command.run', { command: 'chats-as' }, async ($: any, e: any, next: any) => {
+      await $.state.set({ plugin: 'savvy-progress', key: 'self' }, { id: 's', project: 'work', title: 'Köy', isWorking: true, asks: [], since: 1 })
+      await $.state.set({ plugin: 'savvy-progress', key: 'chats' }, JSON.parse(e.args))
+
+      return next(e)
+    })
   },
 }
 const plan = {
@@ -125,7 +132,53 @@ test("a crab's card names its chat, its state and its step", PLUGINS, async ($: 
   expect(source).toContain('font-weight="600">Öteki 0</tspan>')
 })
 
-test('the same facts give the very same source', PLUGINS, async ($: any, on: any) => {
+const other = (id: string, over: Record<string, unknown> = {}) => ({ id, project: 'work', title: `Öteki ${id}`, state: 'idle', minutes: 1, ...over })
+
+// The hub after the stand-ins said these other chats, mounted for a test to look into and press.
+async function hubWith($: any, on: any, others: unknown[]) {
+  stubWorld(on)
+  await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
+  await $.command.run({ command: 'world', args: 'on' })
+  await $.command.run({ command: 'chats-as', args: JSON.stringify(others) })
+
+  return $.ui.mount({ ...PANE, surface: 'desktop' })
+}
+
+test("another chat's crab stands as far along as its heartbeat's plan, and its card says its step", PLUGINS, async ($: any, on: any) => {
+  const ui = await hubWith($, on, [other('a', { plan: { done: 3, total: 4, at: 4, step: 'Dört' } }), other('b')])
+  const source = villageIn(await ui.findAll({ type: 'Svg' }))?.source ?? ''
+  const [, far, none] = crabXs(source)
+  expect(far).toBeGreaterThan((none ?? Infinity) + 100)
+  expect(source).toContain('Adım 4/4: Dört')
+})
+
+test('a waiting chat carries a still balloon over its crab, and its card says it waits for you first', PLUGINS, async ($: any, on: any) => {
+  const ui = await hubWith($, on, [other('a', { state: 'waiting' }), other('b')])
+  const source = villageIn(await ui.findAll({ type: 'Svg' }))?.source ?? ''
+  expect(source.match(/<g class="wait"/g)).toHaveLength(1)
+  expect(source).not.toContain('f-warn live')
+  expect(source).toContain('<tspan class="f-warn" font-weight="600">Seni bekliyor</tspan>')
+})
+
+test('under the banner one line counts the chats in words, and its button opens the page listing them', PLUGINS, async ($: any, on: any) => {
+  const ui = await hubWith($, on, [other('a', { state: 'waiting' }), other('b')])
+  const drawn = JSON.stringify(await ui.drawn())
+  expect(drawn).toContain('3 sohbet')
+  expect(drawn).toContain(' · 1 çalışıyor')
+  expect(drawn).toContain(' · 1 seni bekliyor')
+  expect((await ui.find({ key: 'village-chats' }))?.props?.label).toBe('Sohbetleri gör')
+  await ui.press({ key: 'village-chats' })
+  expect(await ui.find({ key: 'modz-home' })).toBeDefined()
+})
+
+test('this chat alone has no counting line', PLUGINS, async ($: any, on: any) => {
+  const ui = await hubWith($, on, [])
+  expect(villageIn(await ui.findAll({ type: 'Svg' }))).toBeDefined()
+  expect(await ui.find({ key: 'village-chats' })).toBeUndefined()
+  expect(JSON.stringify(await ui.drawn())).not.toContain('1 sohbet')
+})
+
+test('the same facts give the very same source',PLUGINS, async ($: any, on: any) => {
   const first = (await villageOf($, on, { done: 2 }))?.source
   const again = (await drawAgain($))?.source
   expect(first).toBeDefined()

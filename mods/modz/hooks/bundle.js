@@ -2192,13 +2192,13 @@ function section(ui, view, group) {
     rowGap: 1
   }, head, isShut ? null : group.rows.map((row) => listedRow(ui, view, { row, panes })));
 }
-const CHAT_PANES = ["projects", "agents"];
+const CHATS_PANE = "agents";
 function villageLine(ui, view, counts) {
   const { Box, Button, Text } = ui;
   if (counts === null)
     return null;
   const words = hubWords().village;
-  const target = CHAT_PANES.find((pane) => view.rows.some((row) => row.entry.pane === pane));
+  const hasChatsPage = view.rows.some((row) => row.entry.pane === CHATS_PANE);
   return h(Box, {
     key: "village-line",
     flexDirection: "row",
@@ -2209,13 +2209,13 @@ function villageLine(ui, view, counts) {
     dimColor: true
   }, ` · ${words.working(counts.working)}`) : "", counts.waiting > 0 ? h(Text, {
     color: "warning"
-  }, ` · ${words.waiting(counts.waiting)}`) : ""), target === undefined ? null : h(Button, {
+  }, ` · ${words.waiting(counts.waiting)}`) : ""), hasChatsPage ? h(Button, {
     key: "village-chats",
     label: words.seeChats,
     plain: true,
     dimColor: true,
-    onPress: () => view.actions.onOpen(target)
-  }));
+    onPress: () => view.actions.onOpen(CHATS_PANE)
+  }) : null);
 }
 function villageArea(ui, view) {
   const { Box, Svg } = ui;

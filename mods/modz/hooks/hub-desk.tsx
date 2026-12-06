@@ -163,9 +163,9 @@ function section(ui: Ui, view: HubView, group: Group) {
   )
 }
 
-// Where "See the chats" goes: the Projects panel lists this project's chats (projects/chats-block.tsx), the Agents page
-// every other chat with who waits; the first one installed and shown, else the line has no button.
-const CHAT_PANES = ['projects', 'agents']
+// Where "See the chats" goes: the Agents page lists the other chats, the waiting ones on top, in one press. The
+// Projects panel opens on its list of projects and the hub cannot pick this one there. No Agents row, no button.
+const CHATS_PANE = 'agents'
 
 // The village, and under it one line counting its chats in words, the waiting part in the waiting colour. The counts
 // sit beside the button, never in its label: a press replays only on the same label (DESIGN.md §0.5b).
@@ -173,7 +173,7 @@ function villageLine(ui: Ui, view: HubView, counts: Counts | null) {
   const { Box, Button, Text } = ui
   if (counts === null) return null
   const words = hubWords().village
-  const target = CHAT_PANES.find(pane => view.rows.some(row => row.entry.pane === pane))
+  const hasChatsPage = view.rows.some(row => row.entry.pane === CHATS_PANE)
 
   return (
     <Box key="village-line" flexDirection="row" flexWrap="wrap" columnGap={1} alignItems="center">
@@ -182,7 +182,7 @@ function villageLine(ui: Ui, view: HubView, counts: Counts | null) {
         {counts.working > 0 ? <Text dimColor>{` · ${words.working(counts.working)}`}</Text> : ''}
         {counts.waiting > 0 ? <Text color="warning">{` · ${words.waiting(counts.waiting)}`}</Text> : ''}
       </Text>
-      {target === undefined ? null : <Button key="village-chats" label={words.seeChats} plain dimColor onPress={() => view.actions.onOpen(target)} />}
+      {hasChatsPage ? <Button key="village-chats" label={words.seeChats} plain dimColor onPress={() => view.actions.onOpen(CHATS_PANE)} /> : null}
     </Box>
   )
 }

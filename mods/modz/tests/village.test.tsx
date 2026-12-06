@@ -135,8 +135,8 @@ test("a crab's card names its chat, its state and its step", PLUGINS, async ($: 
 const other = (id: string, over: Record<string, unknown> = {}) => ({ id, project: 'work', title: `Öteki ${id}`, state: 'idle', minutes: 1, ...over })
 
 // The hub after the stand-ins said these other chats, mounted for a test to look into and press.
-async function hubWith($: any, on: any, others: unknown[]) {
-  stubWorld(on)
+async function hubWith($: any, on: any, others: unknown[], enabled?: string[]) {
+  stubWorld(on, { enabled })
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
   await $.command.run({ command: 'world', args: 'on' })
   await $.command.run({ command: 'chats-as', args: JSON.stringify(others) })
@@ -169,6 +169,12 @@ test('under the banner one line counts the chats in words, and its button opens 
   expect((await ui.find({ key: 'village-chats' }))?.props?.label).toBe('Sohbetleri gör')
   await ui.press({ key: 'village-chats' })
   expect(await ui.find({ key: 'modz-home' })).toBeDefined()
+})
+
+test('with no Agents row the line still counts, with no button to a page that is not there', PLUGINS, async ($: any, on: any) => {
+  const ui = await hubWith($, on, [other('a')], ['modz', 'skins'])
+  expect(JSON.stringify(await ui.drawn())).toContain('2 sohbet')
+  expect(await ui.find({ key: 'village-chats' })).toBeUndefined()
 })
 
 test('this chat alone has no counting line', PLUGINS, async ($: any, on: any) => {

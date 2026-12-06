@@ -3296,9 +3296,11 @@ const QUIET_MS$1 = 2 * 60000;
 const ENGINE_ENDED = ["completed", "failed", "killed"];
 const PAUSED = ["waiting", "idle"];
 const AGENT_CALLS = ["Agent", "Task"];
+const HELD_MAX_MS = 30 * 60000;
 const MISS_POLLS = 3;
 const OPEN$1 = ["working", "waiting", "silent"];
 const time = (value) => Number.isFinite(value) ? value : 0;
+const lastEventOf = (a) => Math.max(time(a.heardAt), time(a.startedAt), time(a.wokeAt), time(a.answeredAt), time(a.endedAt));
 const lastHeard = (a) => Math.max(time(a.heardAt), time(a.startedAt), time(a.wokeAt));
 function answeredOf(a) {
   if (a.status === "done")
@@ -3315,11 +3317,11 @@ function openChildOf(a, list) {
   const child = list.filter((kid) => kid.parentId === a.agentId && kid.status === "running").at(-1);
   return child === undefined ? undefined : lookOf$2(child).name;
 }
-function afterAnswer(a, answered, list) {
-  const child = openChildOf(a, list);
+function afterAnswer(a, answered, o) {
+  const child = openChildOf(a, o.list);
   if (child !== undefined)
     return { kind: "waiting", since: answered, waitsOn: "child", child };
-  if (isHeld(a, answered))
+  if (isHeld(a, answered) && o.at - lastEventOf(a) < HELD_MAX_MS)
     return { kind: "waiting", since: answered, waitsOn: "own" };
   return { kind: "done", since: a.endedAt ?? answered };
 }
@@ -3352,7 +3354,7 @@ function stateOf$4(a, at, list = []) {
   if (a.isMain === true)
     return a.status === "running" ? { kind: "working", since: lastHeard(a) } : { kind: "done", since: ended };
   const answered = answeredOf(a);
-  return answered === undefined ? atWork(a, at, list) : afterAnswer(a, answered, list);
+  return answered === undefined ? atWork(a, at, list) : afterAnswer(a, answered, { at, list });
 }
 const crewStateOf = (a) => a.crew ?? stateOf$4(a, lastHeard(a));
 const kindOf$3 = (a) => crewStateOf(a).kind;
@@ -6490,13 +6492,14 @@ const doingOf = (a) => {
   const call = a.lastPlain ?? (a.lastTool ? [a.lastTool, a.lastTarget].filter(Boolean).join(" ") : t().starting);
   return [stepsOf(a), shortenPaths(said ?? call)].filter(Boolean).join(" · ");
 };
+const lastStepSay = (a) => ({ lead: t().saysStopped, text: a.lastPlain ? doneOf(a.lastPlain, plainLang()) : a.lastTool ?? statusWord(a, null) });
 function sayOf(a) {
   const s = t();
   if (isOpen(a))
     return { lead: s.saysNow, text: doingOf(a) };
   if (kindOf$3(a) === "done")
     return { lead: s.saysFound, text: findingOf(a.answer) || stepsOf(a) || s.completed };
-  return { lead: s.saysStopped, text: a.lastPlain ? doneOf(a.lastPlain, plainLang()) : a.lastTool ?? statusWord(a, null) };
+  return lastStepSay(a);
 }
 const courierSay = (a) => a.status === "done" && findingOf(a.answer) ? sayOf(a) : null;
 function factsOf(a, at) {
@@ -6578,7 +6581,7 @@ function nameLine(ui, a, ctx, stuck) {
 function sayTree(ui, a, ctx) {
   const { Box, Text } = ui;
   const isQuiet = stuckOf(a, ctx.at)?.isQuiet === true;
-  const quietSay = isQuiet && (a.lastPlain || a.lastTool) ? { lead: t().saysStopped, text: sayOf({ ...a, status: "failed" }).text } : null;
+  const quietSay = isQuiet && (a.lastPlain || a.lastTool) ? lastStepSay(a) : null;
   const say = a.outside ? courierSay(a) : isQuiet ? quietSay : sayOf(a);
   if (say === null || ctx.selected === a.id)
     return null;
@@ -6727,6 +6730,7 @@ const LIMIT = { plugin: "savvy-progress", key: "limit" };
 const TYPES = { plugin: "savvy-progress", key: "types" };
 const CRAB = { plugin: "savvy-progress", key: "crab" };
 const CHATS = { plugin: "savvy-progress", key: "chats" };
+const GONE = { plugin: "savvy-progress", key: "crewGone" };
 async function speakHubLang($) {
   setLang$4(langOf$4(await $.env.get("MODZ_LANG").catch(() => {
     return;
@@ -6742,7 +6746,8 @@ async function agentsPage($, ui, site, act) {
     limit: (await $.state.get(LIMIT)).value ?? null,
     types: (await $.state.get(TYPES)).value ?? BUILTIN_TYPES,
     crab: (await $.state.get(CRAB)).value ?? restingCrab(0),
-    chats: (await $.state.get(CHATS)).value ?? []
+    chats: (await $.state.get(CHATS)).value ?? [],
+    gone: (await $.state.get(GONE)).value ?? undefined
   };
   const isDesktop = site.surface === "desktop" && "Svg" in ui;
   return agentsTree(ui, { d: paneDataOf(kept), layout: layoutOf(isDesktop, site.columns), on: pageHandlers(act) });

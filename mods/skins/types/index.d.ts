@@ -30,6 +30,9 @@ export type Prefs = {
   app: boolean
   // The moving sky the savvy-progress mod draws behind the chat on the desktop (hooks/app-look.ts).
   sky: boolean
+  // The world savvy-progress draws behind the chat on the desktop: the sky and the land, with the session strip above
+  // the prompt drawn as its open scene alone (hooks/app-look.ts). Wins over `sky`.
+  world: boolean
   // The living scene above the prompt on the desktop (hooks/scenes.ts), or 'off'.
   scene: string
 }

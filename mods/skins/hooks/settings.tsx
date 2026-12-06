@@ -163,6 +163,8 @@ function optionButtons({ look, ui, actions }: Parts) {
       {toggle('app', 'a', prefs.app)}
       {toggle('sky', 'k', prefs.sky)}
       <Text key="sky-hint" dimColor>{say().skyHint}</Text>
+      {toggle('world', 'd', prefs.world)}
+      <Text key="world-hint" dimColor>{say().worldHint}</Text>
       <Button key="icons" label={say().icons(prefs.icons)} hotkey="i" plain onPress={() => actions.icons()} />
       <Button key="scene" label={say().scene(sceneNamed(prefs.scene)?.label ?? say().off)} hotkey="w" plain dimColor={prefs.scene === 'off'} onPress={() => actions.scene()} />
       {/* Cycling to "off" walks every scene first: a scene on gets its own way out. */}

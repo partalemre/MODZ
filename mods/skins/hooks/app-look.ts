@@ -49,13 +49,25 @@ export const SKY_SCENE = 'modz-sky'
 // The veil the app lays between the scene and its panels; no blur keeps the pixel art sharp.
 export const SKY_GLASS = { blur: 0, opacity: 0.78 }
 
-type Look = { colors?: unknown; backdrop?: { scene: string; glass: typeof SKY_GLASS } }
+export const WORLD_SCENE = 'modz-world'
+// The world needs a clearer veil than the sky's: its land carries the open strip's crabs (measured in the app).
+export const WORLD_GLASS = { blur: 0, opacity: 0.66 }
+
+type Backdrop = { scene: string; glass: typeof SKY_GLASS }
+type Look = { colors?: unknown; backdrop?: Backdrop }
 
 // `$.theme`, where the engine has one (Claude Code 2.1.319 and later).
 export type AppTheme = { set(look: Look): Promise<unknown>; clear(): Promise<unknown> }
 
-// `skin` when `app` is on; `isSky` names the moving sky that savvy-progress draws behind the chat.
-export type PaintAsk = { skin: Skin | undefined; isSky: boolean }
+// `skin` when `app` is on; `isSky` names the moving sky that savvy-progress draws behind the chat, `isWorld` the sky
+// with land at the window's foot, under the session strip drawn open.
+export type PaintAsk = { skin: Skin | undefined; isSky: boolean; isWorld: boolean }
+
+// The world wins over the sky: it is the same sky with more in it.
+function backdropOf({ isSky, isWorld }: PaintAsk): Backdrop | undefined {
+  if (isWorld) return { scene: WORLD_SCENE, glass: WORLD_GLASS }
+  return isSky ? { scene: SKY_SCENE, glass: SKY_GLASS } : undefined
+}
 
 export type AppPainter = {
   // Paints the look asked for, or gives back the app's own if this painted it. False: the skin does not fit.
@@ -68,11 +80,13 @@ export function appPainter(): AppPainter {
 
   return {
     // One set names the whole theme, so the colours and the sky go together or a later set drops one.
-    paint: async (theme, { skin, isSky }) => {
+    paint: async (theme, ask) => {
+      const { skin } = ask
       const colors = skin === undefined ? undefined : appColors(skin)
+      const backdrop = backdropOf(ask)
       const look: Look = {
         ...(colors === undefined ? {} : { colors }),
-        ...(isSky ? { backdrop: { scene: SKY_SCENE, glass: SKY_GLASS } } : {}),
+        ...(backdrop === undefined ? {} : { backdrop }),
       }
 
       if (Object.keys(look).length > 0) {

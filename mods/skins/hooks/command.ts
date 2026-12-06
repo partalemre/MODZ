@@ -16,6 +16,8 @@ export const DEFAULT_PREFS: Prefs = {
   app: false,
   // Off by default: a moving sky behind the chat is something a person asks for. /skin sky on.
   sky: false,
+  // Off by default: it changes the session strip above the prompt to its scene alone. /skin world on.
+  world: false,
   scene: 'off',
 }
 
@@ -28,6 +30,7 @@ export const TOGGLES = {
   clip: 'clipOutput',
   app: 'app',
   sky: 'sky',
+  world: 'world',
 } as const satisfies Record<string, keyof Prefs>
 
 export type ToggleWord = keyof typeof TOGGLES
@@ -60,6 +63,7 @@ export function parsePrefs(raw: unknown, names: readonly string[]): Prefs {
     clipOutput: flagOr(saved.clipOutput, DEFAULT_PREFS.clipOutput),
     app: flagOr(saved.app, DEFAULT_PREFS.app),
     sky: flagOr(saved.sky, DEFAULT_PREFS.sky),
+    world: flagOr(saved.world, DEFAULT_PREFS.world),
     scene: typeof saved.scene === 'string' && SCENE_NAMES.includes(saved.scene) ? saved.scene : DEFAULT_PREFS.scene,
   }
 }
@@ -83,6 +87,7 @@ export const listing = (current: Prefs, names: readonly string[]): string =>
       `clip ${onOff(current.clipOutput)}`,
       `app ${onOff(current.app)}`,
       `sky ${onOff(current.sky)}`,
+      `world ${onOff(current.world)}`,
       `scene ${current.scene}`,
     ].join(' · '),
   ].join('\n')

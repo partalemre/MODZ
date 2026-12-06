@@ -156,18 +156,19 @@ function wordsOf(draw: Draw, step: Step, key: string, hasCard = false): RenderEl
 // icon · the step in the agent's words · what that means, quiet · how many calls · how it ended. The ending sits
 // right after the words, not at the row's far edge, so the eye reads the step and its result together. A step that
 // is over is said as done ("okudu", "read"): "okuyor ✓" read as a contradiction to the owner.
-type RowOpts = { hasEnd: boolean; hasFrame: boolean; card: RenderElement | null }
+// `hasPeek`: a card for the step stands elsewhere (around the call's row), so its words still look hoverable.
+type RowOpts = { hasEnd: boolean; hasFrame: boolean; card: RenderElement | null; hasPeek?: boolean }
 
 function stepRow(draw: Draw, said: Step, key: string, opts: RowOpts): RenderElement {
   const { Box, Text } = draw.ui
-  const { hasEnd, hasFrame, card } = opts
+  const { hasEnd, hasFrame, card, hasPeek } = opts
   const step = said.state === 'done' ? { ...said, text: doneOf(said.text, lang()) } : said
   const tail = [step.count > 1 ? `×${step.count}` : '', hasEnd ? endOf(step.state) : ''].filter(Boolean).join(' ')
 
   return (
     <Box key={key} flexDirection="row" alignItems={draw.isText ? 'center' : 'flex-start'} columnGap={1}>
       {iconOf(draw, step, hasFrame)}
-      <Box flexShrink={1}>{wordsOf(draw, step, key, card !== null)}</Box>
+      <Box flexShrink={1}>{wordsOf(draw, step, key, card !== null || hasPeek === true)}</Box>
       {tail === '' ? null : <Box flexShrink={0}><Text color={MARK_KEY[step.state]} dimColor={MARK_KEY[step.state] === undefined}>{tail}</Text></Box>}
       {card}
     </Box>
@@ -198,7 +199,7 @@ function callTrail(draw: Draw, call: ToldCall): RenderElement[] {
   const files = step.files.length > 0 ? step.files : commandFiles(call.input)
   const text = draw.isText && why !== '' ? why : step.text
   const isSaidAbove = !draw.isText && text === why
-  const told = isSaidAbove && !hasEnd ? [] : [stepRow(draw, { ...step, text, note: '', files }, 'plain-0', { hasEnd, hasFrame: true, card: null })]
+  const told = isSaidAbove && !hasEnd ? [] : [stepRow(draw, { ...step, text, note: '', files }, 'plain-0', { hasEnd, hasFrame: true, card: null, hasPeek: cardOf(draw, step) !== null })]
   const result = resultLine(call, lang(), { isWhole: !draw.isText })
 
   return [...told, ...(result === '' ? [] : [<Text key="plain-result" dimColor maxLines={draw.isText ? undefined : RESULT_ROWS}>{result}</Text>])]

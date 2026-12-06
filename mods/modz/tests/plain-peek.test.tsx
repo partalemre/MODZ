@@ -41,6 +41,9 @@ test('a card is at most 10 lines of at most 76 cells; what is left out is counte
   expect(edit.lines.length + 1).toBeLessThanOrEqual(10)
   expect(edit.lines.filter(line => line.tone === 'removed').length).toBeGreaterThan(0)
   expect(edit.lines.filter(line => line.tone === 'added').length).toBeGreaterThan(0)
+  const deep = peekOf({ tool: 'Edit', input: { file_path: `/Users/someone/Projects/${'deep/'.repeat(12)}index.js`, old_string: 'a', new_string: 'b' } }, 'tr')!
+  expect([...deep.head].length).toBeLessThanOrEqual(76)
+  expect(deep.head.endsWith('index.js · 1 satır değişti')).toBe(true)
   const bash = peekOf({ tool: 'Bash', input: { command: 'echo '.repeat(100) } }, 'tr')!
   expect(bash.lines.every(line => [...line.text].length <= 76)).toBe(true)
   expect(bash.lines.length).toBeGreaterThan(1)
@@ -55,6 +58,11 @@ test('a card that could show a secret says so and shows nothing of it', () => {
   expect(peekOf({ tool: 'Bash', input: { command: 'curl -H "Authorization: Bearer abc" https://x' } }, 'tr')).toEqual(secret)
   expect(peekOf({ tool: 'Bash', input: { command: 'export GITHUB_TOKEN=abc && gh pr list' } }, 'tr')).toEqual(secret)
   expect(peekOf({ tool: 'Read', input: { file_path: '/w/credentials.json', offset: 1, limit: 5 } }, 'tr')).toEqual(secret)
+  expect(peekOf({ tool: 'Edit', input: { file_path: '/w/a.ts', old_string: 'x', new_string: 'const apiKey = "abcdef123456"' } }, 'tr')).toEqual(secret)
+  // Code that only mentions a key or a token is no secret.
+  for (const code of ['<Box key="plain-0">', 'const tokens = 3', "author: 'x'", '{ key: 1 }']) {
+    expect(peekOf({ tool: 'Edit', input: { file_path: '/w/a.tsx', old_string: 'x', new_string: code } }, 'tr')?.head).toBe('/w/a.tsx · 1 satır değişti')
+  }
 })
 
 async function start($: any, on: any) {

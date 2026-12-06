@@ -34,9 +34,13 @@ const WORDS = {
 
 // A secret file by its name, or a line that sets or sends a key, token, password or secret.
 const SECRET_PATH = /(^|\/)\.env(\.|$)|\.(pem|key|p12|pfx)$|(^|\/)id_(rsa|dsa|ecdsa|ed25519)|credentials|secrets?\.(json|ya?ml|toml)$|\.netrc$/i
-const SECRET_TEXT = /\b[\w-]*(key|token|secret|passw(or)?d|pwd|auth)[\w-]*\s*[=:]|authorization:|bearer\s+\S|--(token|password|api-key|secret)\b|-----BEGIN [A-Z ]*PRIVATE KEY|\b(sk|ghp|gho|xox[bp])[-_][\w-]{8,}/i
+// An env-style NAME_WITH_KEY=…, or a code name that is a secret's own (apiKey, password) given a quoted value: plain
+// code that only mentions a key (`key="plain-0"`, `const tokens = 3`, `author: 'x'`) is no secret.
+const SECRET_ENV = /\b[A-Z0-9_]*(KEY|TOKEN|SECRET|PASSWORD|PASSWD)[A-Z0-9_]*\s*=/
+const SECRET_QUOTED = /\b\w*(api_?key|access_?token|auth_?token|secret|password|passwd)\w*\s*[=:]\s*['"`][^'"`\s]{6,}/i
+const SECRET_SHAPE = /authorization:|bearer\s+\S|--(token|password|api-key|secret)\b|-----BEGIN [A-Z ]*PRIVATE KEY|\b(sk|ghp|gho|xox[bp])[-_][\w-]{8,}/i
 
-export const isSecret = (texts: readonly string[]): boolean => texts.some(text => SECRET_PATH.test(text) || SECRET_TEXT.test(text))
+export const isSecret = (texts: readonly string[]): boolean => texts.some(text => SECRET_PATH.test(text) || SECRET_ENV.test(text) || SECRET_QUOTED.test(text) || SECRET_SHAPE.test(text))
 
 const fieldsOf = (value: unknown): Record<string, unknown> => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {})
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : '')
@@ -45,8 +49,13 @@ const linesOf = (text: string): string[] => (text === '' ? [] : text.replace(/\r
 /** A line cut to the card's width, its end marked where it was cut. */
 export const cut = (text: string, width = CELLS): string => ([...text].length > width ? `${[...text].slice(0, width - 1).join('')}…` : text)
 
-// A path that keeps its end (the file's name) when it is too long.
-const shortPath = (path: string): string => ([...path].length > CELLS ? `…${[...path].slice(-(CELLS - 1)).join('')}` : path)
+// The head: a path that keeps its end (the file's name) and gives up its start, so the whole line fits the card.
+function headOf(path: string, fact: string): string {
+  const room = CELLS - [...` · ${fact}`].length
+  const short = [...path].length > room ? `…${[...path].slice(-(room - 1)).join('')}` : path
+
+  return `${short} · ${fact}`
+}
 
 // The lines both sides share at the start and the end are context, not the change: only the changed place is shown.
 function changedPart(before: string[], after: string[]): { removed: string[]; added: string[] } {
@@ -79,7 +88,7 @@ function editPeek(path: string, edits: readonly Record<string, unknown>[], lang:
   const added = parts.flatMap(part => part.added)
   const changed = parts.reduce((sum, part) => sum + Math.max(part.removed.length, part.added.length), 0)
 
-  return { head: `${shortPath(path)} · ${WORDS[lang].changed(changed)}`, lines: diffBody(removed, added, lang) }
+  return { head: headOf(path, WORDS[lang].changed(changed)), lines: diffBody(removed, added, lang) }
 }
 
 // A body of plain lines, long ones wrapped (a command) or cut (a file), with what did not fit counted.
@@ -98,7 +107,7 @@ function readPeek(path: string, fields: Record<string, unknown>, lang: Lang): Pe
   const from = offset ?? 1
   const range = limit === undefined ? WORDS[lang].from(from) : WORDS[lang].range(from, from + limit - 1)
 
-  return { head: `${shortPath(path)} · ${range}`, lines: [] }
+  return { head: headOf(path, range), lines: [] }
 }
 
 // Every string a call's card could show, for the secret check.
@@ -122,7 +131,7 @@ function cardOf(tool: string, fields: Record<string, unknown>, path: string, lan
   if (tool === 'Write' && path !== '') {
     const lines = linesOf(textOf(fields.content))
 
-    return { head: `${shortPath(path)} · ${WORDS[lang].created(lines.length)}`, lines: plainBody(lines, lang, false) }
+    return { head: headOf(path, WORDS[lang].created(lines.length)), lines: plainBody(lines, lang, false) }
   }
   if (tool === 'Bash' && textOf(fields.command) !== '') {
     const description = textOf(fields.description).trim()

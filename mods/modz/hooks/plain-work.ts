@@ -56,7 +56,7 @@ function ranks(work: Motion, grid: readonly string[]): { cast: Cast; order: numb
 }
 
 // A light runs down the page, a row at a time.
-const SCAN_BAR = '<rect x="2" y="1" width="12" height="2" class="k w-scan" fill-opacity=".5"/>'
+const SCAN_BAR = '<rect x="1" y="1" width="14" height="2" class="k w-scan" fill-opacity=".5"/>'
 
 /** The attributes and overlay that put a work on a grid's cells. */
 export function workOf(work: Motion, grid: readonly string[]): Moving {

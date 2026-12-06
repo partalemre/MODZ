@@ -252,9 +252,11 @@ const BRUSH_PT = 8
 // Whether lines of the conversation lie where the scene paints: across the land's band, or under a crab. Then the
 // person scrolled up and reads them, and the scene draws nothing. What only shares the region's empty air (the row
 // of marks under a finished reply) is no reason to hide.
-function isOverWords(surface: Surface, at: { rows: number; crabs: readonly Spot[] }): boolean {
+function isOverWords(surface: Surface, at: Room & { crabs: readonly Spot[] }): boolean {
   return (surface.beneath ?? []).some(shape => {
-    if (shape.kind !== 'conversation') return false
+    // The page's own band across the foot of the conversation is reported too, with nothing drawn in it (seen in the
+    // app, 2026-12-07): a shape as wide as the scene is no line of words.
+    if (shape.kind !== 'conversation' || shape.columns >= at.cols - 1) return false
     const foot = (at.rows - shape.y - shape.rows) * FOOT_CELL.h
     const from = shape.x * FOOT_CELL.w
     const to = from + shape.columns * FOOT_CELL.w
@@ -277,7 +279,7 @@ const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
   seated.born = born
   const room = { cols, rows: rowsOf(state, props) }
   const all = spots(props, cols)
-  if (isOverWords(surface, { rows: room.rows, crabs: all.crabs })) return <Box width={cols} height={room.rows} />
+  if (isOverWords(surface, { ...room, crabs: all.crabs })) return <Box width={cols} height={room.rows} />
   const open = [...all.crabs, ...all.steps].find(spot => spot.key === state.hover)
 
   return (

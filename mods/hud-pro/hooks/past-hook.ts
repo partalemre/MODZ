@@ -14,18 +14,15 @@ import type { HudLog } from '../types'
 // Once neither the pane nor the hub's Usage page is up the timer stops; the next open starts it again.
 
 const PANE = 'hud-pro'
-// Version 3 under a key of its own: a session still on the old bundle reads and writes only its version 2 key, so
-// neither ever reads the other's value as its own. The old value is brought over once, then removed.
-const LOG_KEY = 'hud-pro.days'
-const OLD_KEY = 'hud-pro.past'
+const LOG_KEY = 'hud-pro.past'
 // The transcripts are read again at most this often, and only while the pane is open.
 export const PAST_REFRESH_MS = 300_000
 
 const pastAtom = atom({ plugin: 'hud-pro', key: 'past' } as const, null)
 const rootAtom = atom({ plugin: 'hud-pro', key: 'pastRoot' } as const, '')
 
-type Kept = { log: HudLog | null; isLoaded: boolean; isReading: boolean; timer: { cancel: () => void } | null; triedAt: number; isNoted: boolean }
-const kept: Kept = { log: null, isLoaded: false, isReading: false, timer: null, triedAt: Number.NEGATIVE_INFINITY, isNoted: false }
+type Kept = { log: HudLog | null; isLoaded: boolean; isReading: boolean; timer: { cancel: () => void } | null; triedAt: number }
+const kept: Kept = { log: null, isLoaded: false, isReading: false, timer: null, triedAt: Number.NEGATIVE_INFINITY }
 
 // Windows writes the transcript's path with backslashes.
 const folderOf = (path: string): string => path.slice(0, Math.max(0, Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))))
@@ -36,21 +33,14 @@ export const rootOf = (transcript: string): string => (transcript.endsWith('.jso
 const why = (error: unknown): string => (error instanceof Error ? error.message : String(error))
 
 function scanIo($: EngineInterface): ScanIo {
-  const note = (text: string) => {
-    if (!kept.isNoted) $.ui.log(text, { to: 'debug' })
-    kept.isNoted = true
-  }
-
-  return { list: dir => $.fs.list(dir), spawn: argv => $.process.spawn({ argv }), note }
+  return { list: dir => $.fs.list(dir), spawn: argv => $.process.spawn({ argv }) }
 }
-
-const storedLog = async ($: EngineInterface, key: string): Promise<HudLog | null> => logOf(await $.store.get(key).catch(() => undefined))
 
 // The last log a read came to, from an earlier session: shown until the next read.
 async function loadLog($: EngineInterface): Promise<void> {
   if (kept.isLoaded) return
   kept.isLoaded = true
-  const saved = (await storedLog($, LOG_KEY)) ?? (await storedLog($, OLD_KEY))
+  const saved = logOf(await $.store.get(LOG_KEY).catch(() => undefined))
   if (saved === null) return
   kept.log = saved
   const nowMs = await $.clock.now()
@@ -60,15 +50,10 @@ async function loadLog($: EngineInterface): Promise<void> {
 async function readTranscripts($: EngineInterface, root: string): Promise<void> {
   try {
     const nowMs = await $.clock.now()
-    const read = await scanLog(scanIo($), { root, log: kept.log ?? EMPTY_LOG, nowMs })
-    // Another engine may have stored a later read meanwhile: that one is kept, never rolled back to this one.
-    const stored = await storedLog($, LOG_KEY)
-    const log = stored !== null && stored.at > read.at ? stored : read
+    const log = await scanLog(scanIo($), { root, log: kept.log ?? EMPTY_LOG, nowMs })
     kept.log = log
     await update($, pastAtom, () => pastsOf(log.days, nowMs))
-    if (log === stored) return
     await $.store.set(LOG_KEY, log).catch((error: unknown) => $.ui.log(`hud-pro: history not kept (${why(error)})`, { to: 'debug' }))
-    if ((await $.store.get(OLD_KEY).catch(() => undefined)) !== undefined) await $.store.delete(OLD_KEY).catch(() => undefined)
   } catch (error) {
     $.ui.log(`hud-pro: transcripts not readable (${why(error)})`, { to: 'debug' })
   } finally {

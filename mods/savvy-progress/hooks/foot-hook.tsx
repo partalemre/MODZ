@@ -2,11 +2,13 @@ import type { Register } from 'claude-code'
 
 import { isWorldAsked, stripIo } from './band-io'
 import { footOf } from './foot'
+import { FOOT_ROWS, land } from './foot-client'
 import { sceneFacts } from './strip'
 
 // With the skins mod's `/skin world on` (desktop only) the session's scene stands on the message box's top edge:
 // under everything the conversation shows, the app's own task list included, with no frame around it. The engine
-// floats it there from a cell beside the prompt that takes no room; hooks/foot-client.tsx draws and moves it.
+// floats it there from a cell beside the prompt that takes no room: the land is drawn here, still, and over it
+// hooks/foot-client.tsx draws and moves the crabs.
 
 type On = Parameters<Register>[0]
 type Ui = Record<string, any>
@@ -32,6 +34,9 @@ export function onFoot(on: On): void {
     return (
       <Box width={0} height={1}>
         <Box position="absolute" anchor="above" right={BOX.right} width={cols}>
+          <Box position="absolute" left={0} bottom={0} width={cols} height={FOOT_ROWS.rest}>
+            {land(ui, props, cols)}
+          </Box>
           <Client key="savvy-foot" module="./foot-client.tsx" props={props} width={cols} />
         </Box>
       </Box>

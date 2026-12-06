@@ -4,6 +4,7 @@ import { test } from './fixtures'
 import { addRun } from '../hooks/agents'
 import { prunedCss } from '../hooks/css-prune'
 import { agentCard } from '../hooks/row-crab'
+import { withStates } from '../hooks/crew-state'
 import { movingOf } from '../hooks/transcript'
 import type { AgentRun, CrewSpot } from '../types'
 
@@ -18,7 +19,8 @@ test('an ended, stopped or quiet helper`s card is a still image: no frame, no lo
     expect(card.isMoving).toBe(false)
     expect(card.crab.source).not.toContain('infinite')
   }
-  const quiet = agentCard(run({ lastKind: 'edit' }), { at: 1000 + 13 * 3_600_000 })
+  const later = 1000 + 13 * 3_600_000
+  const quiet = agentCard(withStates([run({ lastKind: 'edit' })], later)[0]!, { at: later })
   expect(quiet.isMoving).toBe(false)
   expect(quiet.crab.source).not.toContain('infinite')
 })
@@ -35,8 +37,10 @@ test('a working helper`s card is a frame with the motion of its own kind of work
 })
 
 test('with six at work only the four newest move', () => {
-  const index: CrewSpot[] = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6'].map(id => ({ id, status: 'running', saysPlan: false }))
-  expect([...movingOf([...index, { id: 'a7', status: 'done', saysPlan: false }])]).toEqual(['a3', 'a4', 'a5', 'a6'])
+  const index: CrewSpot[] = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6'].map(id => ({ id, status: 'running', kind: 'working' }))
+  const resting: CrewSpot[] = [{ id: 'a7', status: 'done', kind: 'done' }, { id: 'a8', status: 'running', kind: 'silent' }, { id: 'a9', status: 'done', kind: 'waiting' }]
+  // A silent or waiting helper is no worker: four newcomers of those leave the working ones moving.
+  expect([...movingOf([...index, ...resting])]).toEqual(['a3', 'a4', 'a5', 'a6'])
 })
 
 test('the style cutter keeps a rule the markup uses, its keyframes, and at-rules with anything kept', () => {

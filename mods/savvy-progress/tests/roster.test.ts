@@ -2,7 +2,8 @@ import { expect } from 'claude-code/testing'
 import { test } from './fixtures'
 
 import { lookAt, nextLook } from '../hooks/identity'
-import { reconcile } from '../hooks/roster'
+import { ROSTER_LAG_MS, reconcile } from '../hooks/roster'
+import { MISS_POLLS, stateOf } from '../hooks/crew-state'
 import type { AgentRun } from '../types'
 
 const info = (id: string, status: string, description = 'Work') => ({ id, type: 'general-purpose', description, status }) as any
@@ -12,24 +13,34 @@ const run = (id: string, patch: Partial<AgentRun> = {}): AgentRun => ({
   contextTokens: 0, contextMax: 1, tokens: 0, costUsd: 0, steps: 0, round: 1, toolCount: 0, ...patch,
 })
 
+// Far enough past every run's own events that the roster's word is believed.
+const LATER = 1 + ROSTER_LAG_MS + 1000
+
 test('an agent only the engine knows is added as running, an ended unknown one is not', () => {
   const next = reconcile([], [info('a1', 'running'), info('a2', 'completed')], 5)
   expect(next.map(a => a.id)).toEqual(['a1'])
   expect(next[0]).toMatchObject({ status: 'running', startedAt: 5, look: 0 })
 })
 
-test('a run whose end event never came is closed by the roster', () => {
-  const next = reconcile([run('a1')], [info('a1', 'killed')], 9)
-  expect(next[0]).toMatchObject({ status: 'failed', endReason: 'aborted', endedAt: 9 })
+test('a run whose end event never came is closed by the roster, at its last word, not now', () => {
+  const next = reconcile([run('a1', { heardAt: 50 })], [info('a1', 'killed')], LATER)
+  expect(next[0]).toMatchObject({ status: 'failed', endReason: 'aborted', endedAt: 50 })
 })
 
 test('nothing moved returns the same list; a run without an agent id adopts the roster id', () => {
-  // The first fold marks the run as one the roster lists; from then on nothing moves.
-  const list = reconcile([run('a1')], [info('a1', 'running')], 2)
-  expect(list[0]?.isListed).toBe(true)
-  expect(reconcile(list, [info('a1', 'running')], 2)).toBe(list)
+  // The first fold marks the run as listed and keeps the engine's word; from then on the same word moves nothing.
+  const list = reconcile([run('a1')], [info('a1', 'running')], LATER)
+  expect(list[0]).toMatchObject({ isListed: true, engine: { status: 'running', since: LATER } })
+  expect(reconcile(list, [info('a1', 'running')], LATER + 1000)).toBe(list)
   const waiting = [run('toolu_1', { agentId: undefined })]
   expect(reconcile(waiting, [info('a7', 'running')], 2)[0]).toMatchObject({ id: 'toolu_1', agentId: 'a7' })
+})
+
+test('a word read right after the run`s own event is not believed: the event may be newer than the list', () => {
+  const answered = [run('a1', { status: 'done', endedAt: 5000, answeredAt: 5000 })]
+  expect(reconcile(answered, [info('a1', 'running')], 5000 + ROSTER_LAG_MS - 1)).toBe(answered)
+  const later = reconcile(answered, [info('a1', 'waiting')], 5000 + ROSTER_LAG_MS)
+  expect(later[0]?.engine).toEqual({ status: 'waiting', since: 5000 + ROSTER_LAG_MS })
 })
 
 test('looks are handed out in order and 32 of them are all different', () => {
@@ -38,10 +49,37 @@ test('looks are handed out in order and 32 of them are all different', () => {
   expect(seen.size).toBe(32)
 })
 
-test('a subagent that answered and waits on its background work reads as done; its next turn reopens it, not the roster', () => {
-  const done = [run('a1', { status: 'done', endedAt: 4 })]
-  expect(reconcile(done, [info('a1', 'waiting')], 6)).toBe(done)
-  expect(reconcile(done, [info('a1', 'completed')], 6)).toBe(done)
+test('an answer is never undone by the roster: a stop stays a stop, an answer stays answered', () => {
+  const done = [run('a1', { status: 'done', endedAt: 4, answeredAt: 4 })]
+  const held = reconcile(done, [info('a1', 'waiting')], LATER)
+  expect(held[0]?.status).toBe('done')
+  expect(stateOf(held[0]!, LATER, held)).toMatchObject({ kind: 'waiting', waitsOn: 'own' })
   const stopped = [run('a2', { status: 'failed', endReason: 'aborted', endedAt: 4 })]
-  expect(reconcile(stopped, [info('a2', 'waiting')], 6)).toBe(stopped)
+  expect(reconcile(stopped, [info('a2', 'waiting')], LATER)[0]).toMatchObject({ status: 'failed', endReason: 'aborted' })
+})
+
+test('missing once or twice is no end; MISS_POLLS beats in a row is, and an unanswered one ended with no end seen', () => {
+  let list = reconcile([run('a1', { heardAt: 10 })], [info('a1', 'running')], LATER)
+  for (let beat = 1; beat < MISS_POLLS; beat++) {
+    list = reconcile(list, [], LATER + beat * 1000)
+    expect(list[0]?.status).toBe('running')
+  }
+  // Back on the list: the count starts over.
+  list = reconcile(list, [info('a1', 'running')], LATER + 5000)
+  expect(list[0]?.misses).toBe(0)
+  for (let beat = 1; beat <= MISS_POLLS; beat++) list = reconcile(list, [], LATER + 5000 + beat * 1000)
+  expect(list[0]).toMatchObject({ status: 'ended', endedAt: 10, misses: MISS_POLLS })
+  // No more writes once counted out.
+  expect(reconcile(list, [], LATER + 60_000)).toBe(list)
+})
+
+test('a run the engine never listed (a workflow`s agent) is never ended by its absence', () => {
+  const list = [run('w1', { heardAt: 10 })]
+  expect(reconcile(list, [], LATER + 3_600_000)).toBe(list)
+})
+
+test('an unknown engine word is never an end', () => {
+  const list = reconcile([run('a1', { heardAt: 10 })], [info('a1', 'paused-for-reasons')], LATER)
+  expect(list[0]?.status).toBe('running')
+  expect(stateOf(list[0]!, LATER, list).kind).toBe('working')
 })

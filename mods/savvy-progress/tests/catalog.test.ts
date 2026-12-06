@@ -44,26 +44,26 @@ test('the form picks the chosen type or the first; an offer keeps its first line
 test('roster: a waiting or idle agent counts as alive; failed and completed close as such', () => {
   const added = reconcile([], [info('a1', 'pending'), info('a2', 'idle'), info('a3', 'waiting')], 4)
   expect(added.map(a => `${a.id}:${a.status}:${a.look}`)).toEqual(['a1:running:0', 'a2:running:1', 'a3:running:2'])
-  const closed = reconcile([run('a1'), run('a2')], [info('a1', 'failed'), info('a2', 'completed')], 9)
-  expect(closed.map(a => `${a.status}:${a.endReason ?? ''}:${a.endedAt}`)).toEqual(['failed::9', 'done::9'])
+  const closed = reconcile([run('a1'), run('a2')], [info('a1', 'failed'), info('a2', 'completed')], 9000)
+  expect(closed.map(a => `${a.status}:${a.endReason ?? ''}:${a.endedAt}`)).toEqual(['failed::1', 'done::1'])
 })
 
 test('roster: an ended run is left as it ended; another type with the same words is not adopted', () => {
   const ended = [run('a1', { status: 'done', endedAt: 3 })]
-  expect(reconcile(ended, [info('a1', 'killed')], 9)).toBe(ended)
+  expect(reconcile(ended, [info('a1', 'killed')], 9000)[0]).toMatchObject({ status: 'done', endedAt: 3 })
   const waiting = [run('task-1', { agentId: undefined, type: 'Explore' })]
   const next = reconcile(waiting, [info('a7', 'running')], 2)
   expect(next.map(a => a.id)).toEqual(['task-1', 'a7'])
   expect(next[0]?.agentId).toBeUndefined()
 })
 
-test('roster: a run known by its own id is matched, and the list stays capped', () => {
-  const byId = reconcile([run('a1', { agentId: undefined })], [info('a1', 'running')], 2)
+test('roster: a run known by its own id is matched; the roster never drops a run, the write queue caps the list', () => {
+  const byId = reconcile([run('a1', { agentId: undefined })], [info('a1', 'running')], 9000)
   expect(byId).toMatchObject([{ id: 'a1', isListed: true }])
-  expect(reconcile(byId, [info('a1', 'running')], 2)).toBe(byId)
+  expect(reconcile(byId, [info('a1', 'running')], 9500)).toBe(byId)
   const full = Array.from({ length: 200 }, (_, i) => run(`r${i}`))
   const next = reconcile(full, [info('new', 'running')], 5)
-  expect(next).toHaveLength(200)
+  expect(next).toHaveLength(201)
   expect(next.at(-1)?.id).toBe('new')
 })
 

@@ -17,7 +17,7 @@ test('an ended helper keeps only its newest steps, by an answer, a stop, or the 
   expect(answered.history).toHaveLength(ENDED_HISTORY)
   expect(answered.history?.at(-1)?.id).toBe('t149')
   expect(endRun(running(), { reason: 'aborted', at: 200 }).history).toHaveLength(ENDED_HISTORY)
-  const closed = reconcile([running()], [{ id: 'a1', type: 'general-purpose', description: 'Work', status: 'completed' } as any], 300)
+  const closed = reconcile([running()], [{ id: 'a1', type: 'general-purpose', description: 'Work', status: 'completed' } as any], 3000)
   expect(closed[0]?.history).toHaveLength(ENDED_HISTORY)
   // A running one keeps its own cap (history.ts).
   expect(running().history).toHaveLength(150)

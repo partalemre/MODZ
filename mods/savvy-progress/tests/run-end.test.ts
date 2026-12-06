@@ -1,7 +1,8 @@
 import { expect } from 'claude-code/testing'
 import { test } from './fixtures'
 
-import { addRun, endRun, heard, isLive, silenceOf } from '../hooks/agents'
+import { addRun, endRun, heard } from '../hooks/agents'
+import { MISS_POLLS, kindOf, withStates } from '../hooks/crew-state'
 import { setLang } from '../hooks/i18n'
 import { MAIN_ID } from '../hooks/main-run'
 import { agentCard } from '../hooks/row-crab'
@@ -11,6 +12,8 @@ import type { AgentRun } from '../types'
 // Two helpers of one long session ("Nori", "Rio", 2026-12-05) stood as at work for 15 hours. Each answered and ended its
 // turn with background work of its own still open: the engine's roster went on calling it `waiting`, the roster fold
 // reopened it every beat, and once the engine dropped it nothing closed it. The times below are the transcript's.
+// Now: answered and still held by the engine, it is `waiting` (on its own background work); dropped, it is `done`
+// (its answer told how it ended). Never `working`.
 
 const at = (iso: string): number => Date.parse(iso)
 const HOUR = 3_600_000
@@ -25,30 +28,42 @@ function noriAnswered(): AgentRun[] {
   return working.map(a => endRun(heard(a, answered), { reason: 'answer', at: answered, answer: 'Üç modda 20 hatayı düzelttim.' }))
 }
 
-test('replay: a helper that answered with background work left open stays done while the roster says it waits', () => {
-  const done = noriAnswered()
-  const beat = reconcile(done, [listed(NORI, 'waiting')], at('2026-12-05T18:44:08.900Z'))
-  expect(beat[0]).toMatchObject({ status: 'done' })
-  // Fifteen hours of beats later, waiting still or dropped: still done, and the same list (nothing redrawn).
-  const later = at('2026-12-06T10:01:14Z')
-  expect(reconcile(beat, [listed(NORI, 'waiting')], later)).toBe(beat)
-  expect(reconcile(beat, [], later)).toBe(beat)
-})
+// Each beat as the write queue folds it: the roster's word, then every state brought up to the clock.
+const beat = (list: AgentRun[], roster: any[], when: number): AgentRun[] => withStates(reconcile(list, roster, when), when)
 
-test('replay: a run whose end was never heard is ended once the engine drops it, at the last time it was heard', () => {
+test('replay: a helper that answered with its own background work open waits, then is done once the engine drops it', () => {
   const answered = at('2026-12-05T18:44:07.743Z')
-  const stuck = noriAnswered().map(a => ({ ...a, status: 'running' as const, endedAt: undefined }))
-  const next = reconcile(stuck, [], answered + 15 * HOUR)
-  expect(next[0]).toMatchObject({ status: 'done', endedAt: answered })
-  expect(reconcile(next, [], answered + 16 * HOUR)).toBe(next)
+  let list = withStates(noriAnswered(), answered)
+  expect(kindOf(list[0]!)).toBe('done')
+  list = beat(list, [listed(NORI, 'waiting')], answered + 2500)
+  expect(list[0]?.crew).toEqual({ kind: 'waiting', since: answered, waitsOn: 'own' })
+  // Fifteen hours of beats later, still listed as waiting: still waiting, and the same list (nothing redrawn).
+  const later = at('2026-12-06T10:01:14Z')
+  expect(beat(list, [listed(NORI, 'waiting')], later)).toBe(list)
+  for (let n = 1; n <= MISS_POLLS; n++) list = beat(list, [], later + n * 1000)
+  expect(list[0]).toMatchObject({ status: 'done', endedAt: answered, crew: { kind: 'done', since: answered } })
 })
 
-test('a running run the roster calls waiting and that has said nothing for long ends; one heard just now runs on', () => {
+test('replay: the pair as an older build stored them (answered, reopened as running) wait, then end; never working', () => {
+  const answered = at('2026-12-05T18:44:07.743Z')
+  // The old roster fold reopened them: running again, the answer their conversation's last turn.
+  const stale = noriAnswered().map(a => ({ ...a, status: 'running' as const, endedAt: undefined, answeredAt: undefined }))
+  const later = answered + 15 * HOUR
+  let list = beat(stale, [listed(NORI, 'waiting')], later)
+  expect(kindOf(list[0]!)).toBe('waiting')
+  for (let n = 1; n <= MISS_POLLS; n++) {
+    list = beat(list, [], later + n * 1000)
+    expect(kindOf(list[0]!)).not.toBe('working')
+  }
+  expect(kindOf(list[0]!)).toBe('done')
+})
+
+test('a run that never answered and that the engine dropped is ended with no end seen, at its last word', () => {
   const heardAt = at('2026-12-05T20:00:54.795Z')
-  const run = { ...noriAnswered()[0]!, status: 'running' as const, endedAt: undefined, heardAt }
-  expect(reconcile([run], [listed(NORI, 'waiting')], heardAt + 13 * HOUR)[0]).toMatchObject({ status: 'done', endedAt: heardAt })
-  const list = [run]
-  expect(reconcile(list, [listed(NORI, 'waiting')], heardAt + 1000)).toBe(list)
+  const run = { ...noriAnswered()[0]!, status: 'running' as const, endedAt: undefined, answeredAt: undefined, answer: undefined, thread: undefined, heardAt }
+  let list = beat([run], [listed(NORI, 'running')], heardAt + 5000)
+  for (let n = 1; n <= MISS_POLLS; n++) list = beat(list, [], heardAt + 5000 + n * 1000)
+  expect(list[0]).toMatchObject({ status: 'ended', endedAt: heardAt, crew: { kind: 'ended' } })
 })
 
 test('a run the roster never listed is kept while it is heard from; the main loop is never the roster`s', () => {
@@ -58,25 +73,15 @@ test('a run the roster never listed is kept while it is heard from; the main loo
   expect(reconcile(main, [], 1000 + 20 * HOUR)).toBe(main)
 })
 
-test('a running helper silent for long is not live: its silence is measured from when it was last heard', () => {
-  const run = { ...noriAnswered()[0]!, status: 'running' as const, endedAt: undefined }
-  const heardAt = run.heardAt ?? 0
-  expect(isLive(run, heardAt + 30_000)).toBe(true)
-  expect(silenceOf(run, heardAt + 30_000)).toBe(0)
-  expect(isLive(run, heardAt + 13 * HOUR)).toBe(false)
-  expect(silenceOf(run, heardAt + 13 * HOUR)).toBe(13 * HOUR)
-  expect(isLive({ ...run, status: 'done' }, heardAt)).toBe(false)
-})
-
 test('the card of a helper silent for long has no live line and a still crab; a heard one is live', () => {
   setLang('tr')
-  const run = { ...noriAnswered()[0]!, status: 'running' as const, endedAt: undefined, answer: undefined, lastKind: 'other' as const }
+  const run = { ...noriAnswered()[0]!, status: 'running' as const, endedAt: undefined, answeredAt: undefined, answer: undefined, thread: undefined, lastKind: 'other' as const }
   const heardAt = run.heardAt ?? 0
-  const silent = agentCard(run, { at: heardAt + 13 * HOUR })
-  expect(silent.lines.map(line => `${line.state}:${line.text}`)).toEqual(['quiet:sessiz 13 sa'])
-  expect(silent.crab.alt).toContain('sessiz 13 sa')
+  const silent = agentCard(withStates([run], heardAt + 13 * HOUR)[0]!, { at: heardAt + 13 * HOUR })
+  expect(silent.lines.map(line => `${line.state}:${line.text}`)).toEqual(["quiet:13 sa'tir ses yok"])
+  expect(silent.crab.alt).toContain("13 sa'tir ses yok")
   expect(silent.crab.source).not.toContain('class="once mv-')
-  const live = agentCard(run, { at: heardAt + 30_000 })
+  const live = agentCard(withStates([run], heardAt + 30_000)[0]!, { at: heardAt + 30_000 })
   expect(live.lines.map(line => line.state)).toEqual(['live'])
   expect(live.crab.source).toContain('class="once mv-other"')
 })

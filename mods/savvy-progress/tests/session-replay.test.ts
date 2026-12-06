@@ -1,122 +1,112 @@
 import { expect } from 'claude-code/testing'
 import { test } from './fixtures'
 
-import { addRun, endRun, heard } from '../hooks/agents'
 import { lookOf } from '../hooks/identity'
 import { setLang } from '../hooks/i18n'
-import { deriveJob, joinJob, jobAgents, sealJob } from '../hooks/job'
+import { deriveJob, jobAgents } from '../hooks/job'
 import { restingCrab } from '../hooks/mood'
 import { crewOf } from '../hooks/main-run'
 import { crewCountOf, headOf, paneDataOf } from '../hooks/pane-data'
-import { reconcile } from '../hooks/roster'
-import type { AgentRun, Job } from '../types'
-import { SESSION } from './session-eea3'
+import { closeAll, isExplained, isOver, isTrulyWorking, movedRuns, replay, truthOf } from './replay'
+import type { EngineModel, ReplayRow, World } from './replay'
+import * as eea3 from './session-eea3'
+import * as s8c91 from './session-8c91'
+import * as s7d9e from './session-7d9e'
 
-// The owner's session of 2026-12-06 replayed through the same updates the hooks make, beat by beat. Moments are local
-// time (UTC+3): 12:50 before the morning's helpers, 13:17 with ten at work, 13:27 after six were stopped and one resumed.
-
-type World = { list: AgentRun[]; roster: Map<string, string>; job: Job | null }
-
-const BEAT_MS = 1000
-const ms = (iso: string): number => Date.parse(iso)
-
-function step(world: World, e: (typeof SESSION)[number]): void {
-  const at = ms(e.at)
-  if (e.kind === 'prompt') world.job = sealJob(world.job, world.list)
-  if (e.kind === 'spawn' && e.id) {
-    world.list = addRun(world.list, { id: e.id, agentId: e.id, toolUseId: e.toolUseId, parentId: e.parentId, type: 'general-purpose', description: e.description ?? '', model: 'claude-opus-5-5', at })
-    world.list = world.list.map(a => (a.id === e.id ? heard(a, at) : a))
-    world.roster.set(e.id, 'running')
-    if (!e.parentId) world.job = joinJob(world.job, e.id, at)
-  }
-  if (e.kind === 'end' && e.id) {
-    world.list = world.list.map(a => (a.id === e.id ? endRun(heard(a, at), { reason: e.reason ?? 'answer', at }) : a))
-    world.roster.set(e.id, e.roster ?? 'completed')
-  }
-}
-
-const rosterOf = (world: World) => [...world.roster].map(([id, status]) => ({ id, status, type: 'general-purpose', description: '' }) as any)
-
-// Each event, then a beat a second later, as the one-second roster fold does.
-function replayTo(until: string): World {
-  const world: World = { list: [], roster: new Map(), job: null }
-  for (const e of SESSION.filter(one => one.at <= until)) {
-    step(world, e)
-    world.list = reconcile(world.list, rosterOf(world), ms(e.at) + BEAT_MS)
-  }
-  world.list = reconcile(world.list, rosterOf(world), ms(until))
-
-  return world
-}
-
-const counts = (world: World) => crewCountOf(crewOf(world.list))
-
-test('replay 12:50: nobody works; last night`s two helpers that answered are done', () => {
-  const world = replayTo('2026-12-06T09:50:00Z')
-  expect(counts(world)).toEqual({ total: 41, running: 0, quiet: 0, done: 41, failed: 0, stopped: 0 })
-})
-
-test('replay 13:17: the ten helpers started this morning work, and one of their own helpers', () => {
-  const world = replayTo('2026-12-06T10:17:00Z')
-  const top = crewOf(world.list).filter(a => a.parentId === undefined && a.status === 'running')
-  expect(top).toHaveLength(10)
-  expect(counts(world)).toEqual({ total: 53, running: 11, quiet: 0, done: 42, failed: 0, stopped: 0 })
-})
-
-test('replay 13:27: four work, six stopped; the totals add up and never drop; this request counts its own ten', () => {
-  const world = replayTo('2026-12-06T10:27:00Z')
-  const c = counts(world)
-  expect(c).toEqual({ total: 53, running: 4, quiet: 0, done: 43, failed: 0, stopped: 6 })
-  expect(c.running + c.done + c.failed + (c.stopped ?? 0)).toBe(c.total)
-  expect(crewCountOf(jobAgents({ agents: world.list, job: world.job, flow: null, tasks: [] }))).toEqual({ total: 10, running: 4, quiet: 0, done: 0, failed: 0, stopped: 6 })
-})
-
-test('replay: a helper`s name is its own among the session`s helpers, and a resumed one keeps it with its round', () => {
-  const before = replayTo('2026-12-06T10:24:00Z').list.find(a => a.id === 'a0156166104d44a31')
-  const world = replayTo('2026-12-06T10:27:00Z')
-  const names = crewOf(world.list).map(a => lookOf(a).name)
-  expect(new Set(names).size).toBe(names.length)
-  const resumed = world.list.find(a => a.id === 'a0156166104d44a31')
-  expect(resumed && lookOf(resumed).name).toBe(before && lookOf(before).name)
-  expect(resumed?.round).toBe(2)
-})
-
-test('replay: the total never drops from one event to the next', () => {
-  const world: World = { list: [], roster: new Map(), job: null }
-  let total = 0
-  for (const e of SESSION) {
-    step(world, e)
-    world.list = reconcile(world.list, rosterOf(world), ms(e.at) + BEAT_MS)
-    const now = crewOf(world.list).length
-    expect(now).toBeGreaterThanOrEqual(total)
-    total = now
-  }
-})
+// Real sessions replayed through the hooks' own updates, beat by beat (tests/replay.ts). eea3 is the session whose
+// counts were wrong on screen; 8c91 and 7d9e are the review's worst (18 helpers shown done while at work, one helper's
+// state changing 23 times). Moments are local time (UTC+3).
 
 setLang('tr')
 
-// What each surface says at a moment: the Agents page's first line (the whole chat) and the band's (this request).
-function said(until: string): { page: string; band: string } {
-  const at = ms(until)
-  // The replay keeps no tool calls; every helper at work at these moments was writing its log (its transcript shows).
-  const replayed = replayTo(until)
-  const world = { ...replayed, list: replayed.list.map(a => (a.status === 'running' ? heard(a, at) : a)) }
-  const page = headOf(paneDataOf({ list: world.list, flow: null, now: at, panel: {} as any, limit: null, types: [], crab: restingCrab(0), chats: [] })).title
-  const band = deriveJob({ flow: null, agents: world.list, job: world.job, tasks: [], at })?.label ?? ''
+const at = (iso: string): number => Date.parse(iso)
+const upTo = (iso: string): World => replay({ rows: eea3.EVENTS, start: eea3.START, model: 'A', until: at(iso) })
 
+// What each surface says at a moment: the Agents page's first line (the whole chat) and the band's (this request).
+function said(iso: string): { page: string; band: string } {
+  const world = upTo(iso)
+  const page = headOf(paneDataOf({ list: world.list, flow: null, now: at(iso), panel: {} as never, limit: null, types: [], crab: restingCrab(0), chats: [], gone: world.gone })).title
+  const band = deriveJob({ flow: null, agents: world.list, job: world.job, tasks: [] })?.label ?? ''
   return { page, band }
 }
 
-test('replay: the page and the band say their own scope, and at 12:50, 13:17 and 13:27 exactly what was true', () => {
-  expect(said('2026-12-06T09:50:00Z')).toEqual({ page: 'Bu sohbette: 41 yardımcı ajanın hepsi bitti', band: 'Bitti' })
-  expect(said('2026-12-06T10:17:00Z')).toEqual({ page: "Bu sohbette: 53 yardımcı ajandan 11'i çalışıyor, 42'si bitti", band: 'Bu istekte: 10 yardımcı ajanın hepsi çalışıyor' })
-  expect(said('2026-12-06T10:27:00Z')).toEqual({ page: "Bu sohbette: 53 yardımcı ajandan 4'ü çalışıyor, 43'ü bitti, 6'sı durduruldu", band: "Bu istekte: 10 yardımcı ajandan 4'ü çalışıyor, 6'sı durduruldu" })
+test('eea3 12:50: none at work; the two that answered with their own work open wait on it, the rest are done', () => {
+  expect(crewCountOf(crewOf(upTo('2026-12-06T09:50:00Z').list))).toEqual({ total: 41, running: 0, waiting: 2, quiet: 0, done: 39, failed: 0, stopped: 0, ended: 0 })
+  expect(said('2026-12-06T09:50:00Z').page).toBe("Bu sohbette: 41 yardımcı ajandan 2'si bekliyor, 39'u bitti")
 })
 
-test('a helper still running but silent long is counted as quiet, apart from the working ones; the sum is the total', () => {
-  const world = replayTo('2026-12-06T10:17:00Z')
-  const at = ms('2026-12-06T10:17:00Z') + 13 * 3_600_000
-  const c = crewCountOf(crewOf(world.list), at)
-  expect(c).toMatchObject({ total: 53, running: 0, quiet: 11 })
-  expect(c.running + (c.quiet ?? 0) + c.done + c.failed + (c.stopped ?? 0)).toBe(c.total)
+test('eea3 13:17: ten at work, one of them a sub-agent; its parent waits on it, by name', () => {
+  const world = upTo('2026-12-06T10:17:00Z')
+  expect(crewCountOf(crewOf(world.list))).toEqual({ total: 53, running: 10, waiting: 3, quiet: 0, done: 40, failed: 0, stopped: 0, ended: 0 })
+  const parent = world.list.find(a => a.id === 'a436d25a9781a2d60')
+  expect(parent?.crew).toMatchObject({ kind: 'waiting', waitsOn: 'child' })
+  expect(said('2026-12-06T10:17:00Z')).toEqual({ page: "Bu sohbette: 53 yardımcı ajandan 10'u çalışıyor, 3'ü bekliyor, 40'ı bitti", band: "Bu istekte: 10 yardımcı ajandan 9'u çalışıyor, 1'i bekliyor" })
 })
+
+test('eea3 13:27: four at work, six stopped; the request counts its own ten', () => {
+  const world = upTo('2026-12-06T10:27:00Z')
+  expect(crewCountOf(jobAgents({ agents: world.list, job: world.job, flow: null, tasks: [] }))).toEqual({ total: 10, running: 4, waiting: 0, quiet: 0, done: 0, failed: 0, stopped: 6, ended: 0 })
+  expect(said('2026-12-06T10:27:00Z')).toEqual({ page: "Bu sohbette: 53 yardımcı ajandan 4'ü çalışıyor, 2'si bekliyor, 41'i bitti, 6'sı durduruldu", band: "Bu istekte: 10 yardımcı ajandan 4'ü çalışıyor, 6'sı durduruldu" })
+})
+
+test('eea3: a stopped helper a message woke works under its own name at once, one round on; names stay unique', () => {
+  const id = 'a0156166104d44a31'
+  const stopped = upTo('2026-12-06T10:25:00Z').list.find(a => a.id === id)
+  const woken = upTo('2026-12-06T10:25:23Z').list.find(a => a.id === id)
+  expect(stopped?.crew?.kind).toBe('stopped')
+  // The message landed at 10:25:22; its first reply came minutes later, and it is at work from the message on.
+  expect(woken?.crew?.kind).toBe('working')
+  expect(woken && lookOf(woken).name).toBe(stopped && lookOf(stopped).name)
+  expect(woken?.round).toBe(2)
+  const names = crewOf(upTo('2026-12-06T10:51:00Z').list).map(a => lookOf(a).name)
+  expect(new Set(names).size).toBe(names.length)
+})
+
+type Check = { overWhileWorking: string[]; unexplained: number; shrank: number; maxPerHelper: number }
+
+// The review's questions, asked of every poll: is a helper at work ever called over, does any state change with no
+// event of its own (or its sub-agent's, or a new word from the engine) behind it, does the chat's total ever drop?
+function checked(rows: readonly ReplayRow[], start: number, model: EngineModel): { check: Check; world: World } {
+  const truth = truthOf(rows, start)
+  const check: Check = { overWhileWorking: [], unexplained: 0, shrank: 0, maxPerHelper: 0 }
+  const kinds = new Map<string, string>()
+  const facts = new Map<string, string>()
+  const changes = new Map<string, number>()
+  let total = 0
+  const onPoll = (world: World, poll: { at: number; isEvent: boolean; row?: ReplayRow }): void => {
+    const moved = movedRuns(world, facts)
+    for (const a of world.list) {
+      const kind = a.crew?.kind ?? ''
+      // Read at the beats: two events of one moment (a reply and the next request) land one poll apart.
+      if (!poll.isEvent && isTrulyWorking(truth, a.id, poll.at) && isOver(a.crew?.kind)) check.overWhileWorking.push(`${a.id}@${new Date(poll.at).toISOString()}`)
+      const was = kinds.get(a.id)
+      if (was !== undefined && was !== kind) {
+        changes.set(a.id, (changes.get(a.id) ?? 0) + 1)
+        if (!isExplained(world, a, { poll, moved }) && !(was === 'working' && kind === 'silent')) check.unexplained++
+      }
+      kinds.set(a.id, kind)
+    }
+    const now = crewCountOf(crewOf(world.list), world.gone).total
+    if (now < total) check.shrank++
+    total = now
+  }
+  const world = replay({ rows, start, model, onPoll })
+  closeAll(world, onPoll)
+  check.maxPerHelper = Math.max(0, ...changes.values())
+  return { check, world }
+}
+
+const SESSIONS = { eea3, '8c91': s8c91, '7d9e': s7d9e }
+
+for (const [name, session] of Object.entries(SESSIONS)) {
+  for (const model of ['A', 'B'] as EngineModel[]) {
+    test(`${name} (engine ${model}): no helper over while at work, no unexplained change, no drop, nothing open at the end`, () => {
+      const { check, world } = checked(session.EVENTS, session.START, model)
+      expect(check.overWhileWorking.slice(0, 3)).toEqual([])
+      expect(check.unexplained).toBe(0)
+      expect(check.shrank).toBe(0)
+      const end = crewCountOf(crewOf(world.list), world.gone)
+      expect({ running: end.running, waiting: end.waiting, quiet: end.quiet }).toEqual({ running: 0, waiting: 0, quiet: 0 })
+    })
+  }
+}

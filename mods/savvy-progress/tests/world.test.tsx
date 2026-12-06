@@ -169,6 +169,9 @@ test('client: over lines of the conversation the scene draws nothing, and comes 
   // scene stays (it was hidden by this once, seen in the app 2026-12-07).
   surface.beneath = [{ x: 0, y: 0, columns: 22, rows: 0.6, kind: 'conversation' }]
   expect(JSON.parse(draw()).children.flat(9).length).toBeGreaterThan(100)
+  // At the conversation's very foot the app reports its own empty band, as wide as the scene: not words.
+  surface.beneath = [{ x: 0, y: FOOT_ROWS.rest - 2, columns: CELL.cols, rows: 2, kind: 'conversation' }]
+  expect(JSON.parse(draw()).children.flat(9).length).toBeGreaterThan(100)
   // Words right over the crab hide it, wherever the land is free.
   surface.beneath = [{ x: 40, y: 0.5, columns: 8, rows: 1, kind: 'conversation' }]
   expect(JSON.parse(draw()).children ?? []).toHaveLength(0)

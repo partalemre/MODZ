@@ -20,7 +20,7 @@ export type FootProps = { cols: number; rise: number[]; things: FootThing[]; ste
 
 /** Rows the scene's region takes above the message box: at rest the land and the crabs alone, so the conversation
  *  over them keeps the pointer; tall only while a card is open or a helper falls in. */
-export const FOOT_ROWS = { rest: 4, tall: 11 }
+export const FOOT_ROWS = { rest: 4, tall: 13 }
 /** The desktop's monospaced cell, in points of the page (measured in the app, 2026-12-07). */
 export const FOOT_CELL = { w: 8.4, h: 17 }
 /** The ground's shape is sampled this many points apart. */
@@ -37,6 +37,8 @@ const DOT = 1.4
 const CRAB_PT = GRID.w * DOT
 const GAP_PT = CRAB_PT * 0.86
 const CARD_COLS = 40
+// A card opens this far over the ground: past a crab's hat, the thought over it and its rise under the pointer.
+const CRAB_OVER = GRID.feet * DOT + 14
 const TICK_MS = 100
 // A leg pair is up for this many ticks, then the other.
 const STEP_TICKS = 3
@@ -56,7 +58,8 @@ type Ui = Record<string, any>
 type Room = { cols: number; rows: number }
 // A place something stands, in points: along the scene, and over the box's edge.
 type Place = { x: number; lift: number }
-type Spot = Place & { key: string; lines: FootLine[]; tall: number }
+// `over`: how far over the box's edge its card opens, clear of the crabs that may stand there.
+type Spot = Place & { key: string; lines: FootLine[]; tall: number; over: number }
 
 const crabsOf = (props: FootProps): FootCrab[] => [props.lead, ...props.helpers]
 
@@ -122,12 +125,12 @@ function spots(props: FootProps, cols: number): { crabs: Spot[]; steps: Spot[] }
     crabs: crabsOf(props).map((crab, i) => {
       const x = lay.crabs[i] ?? 0
 
-      return { key: `c:${crab.id}`, x, lift: groundAt(props, x), lines: crab.lines, tall: GRID.feet * DOT }
+      return { key: `c:${crab.id}`, x, lift: groundAt(props, x), lines: crab.lines, tall: GRID.feet * DOT, over: groundAt(props, x) + CRAB_OVER }
     }),
     steps: props.steps.map((step, i) => {
       const x = lay.steps[i] ?? 0
 
-      return { key: `s:${i}`, x, lift: pathAt(props, x) - 6, lines: step.lines, tall: 12 }
+      return { key: `s:${i}`, x, lift: pathAt(props, x) - 6, lines: step.lines, tall: 12, over: groundAt(props, x) + CRAB_OVER }
     }),
   }
 }
@@ -233,7 +236,7 @@ function card(ui: Ui, spot: Spot, room: Room) {
   const left = Math.max(0, Math.min(room.cols - wide, spot.x / FOOT_CELL.w - wide / 2))
 
   return (
-    <Box key="card" position="absolute" left={left} bottom={(spot.lift + spot.tall) / FOOT_CELL.h + 0.5} width={wide} flexDirection="column" borderStyle="round" borderColor="subtle" backgroundColor="inverseText" paddingX={1}>
+    <Box key="card" position="absolute" left={left} bottom={spot.over / FOOT_CELL.h} width={wide} flexDirection="column" borderStyle="round" borderColor="subtle" backgroundColor="inverseText" paddingX={1}>
       {spot.lines.map((line, i) => (
         <Text key={`l${i}`} bold={line.isBold}>
           {line.label === undefined ? null : <Text dimColor>{`${line.label} `}</Text>}

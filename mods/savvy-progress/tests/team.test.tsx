@@ -187,19 +187,16 @@ for (const cols of [93, 60]) {
     const ui = await $.ui.mount({ ...DESK, props: { ...DESK.props, bodyColumns: cols } })
     expect(await ui.find({ type: 'Text', text: /Giriş formunu bağla ve hataları açık açık göster 2$/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /…/ })).toBeUndefined()
-    expect((await ui.find({ key: 'savvy-panel' }))?.props?.label).toBe('Paneli aç')
-    // Beside it, MODZ's pixel wordmark while the row has room; at 60 columns the facts take it (an Svg is found by
-    // its words, not its key).
-    expect((await ui.findAll({ type: 'Svg' })).some((svg: any) => svg.props?.alt === 'modz')).toBe(cols === 93)
+    expect((await ui.find({ key: 'savvy-panel' }))?.props?.label).toBe('modz')
     expect(await ui.find({ key: 'savvy-chip-press-plan' })).toBeDefined()
     // The week's allowance is the last fact to leave.
     expect(await ui.find({ key: 'savvy-chip-press-seven_day' })).toBeDefined()
   })
 }
 
-// With the panel open the column is narrow. The way to the panel is a shortcut the app's footer holds too, so it gives
-// way before the week's allowance and the cost do (seen in the app 2026-12-06: the button's words emptied the row).
-test('strip: in a narrow column the way to the panel leaves before the week and the cost', PLUGINS, async ($, on) => {
+// With the panel open the column is narrow. The way to the panel is now one short word, so in a narrow column the
+// week's allowance, the cost and the modz button all stay; only at the narrowest does the button leave before them.
+test('strip: in a narrow column the week, the cost and the modz button all stay while they fit', PLUGINS, async ($, on) => {
   const rateLimits = [{ kind: 'seven_day', percentUsed: 57, resetsAt: new Date(NOW + 3 * 24 * 60 * MINUTE).toISOString() }]
   await setup($, on, { usage: { cost: { usd: 0.42 }, rateLimits } })
   await $.command.run({ command: 'hub-on', args: '' } as never)
@@ -217,7 +214,48 @@ test('strip: in a narrow column the way to the panel leaves before the week and 
     return found
   }
   expect(await shown(93)).toEqual([true, true, true])
+  expect(await shown(56)).toEqual([true, true, true])
+  // Narrower, the three no longer fit: the modz button leaves first (the panel is open when the column is this narrow).
   expect(await shown(50)).toEqual([true, true, false])
+})
+
+// The owner (2026-12-06): the word modz itself is the button, orange, and nothing else is written. One real Button, its
+// label the same in every language, drawn by an orange bold Text; no pixel wordmark, no "open panel" words.
+for (const lang of ['tr', 'en'] as const) {
+  test(`strip: the way to the panel is one orange modz button (${lang})`, PLUGINS, async ($, on) => {
+    await setup($, on, { lang })
+    await $.command.run({ command: 'hub-on', args: '' } as never)
+    const ui = await $.ui.mount(DESK)
+    const panel = await ui.find({ key: 'savvy-panel' })
+    expect(panel?.type).toBe('Button')
+    expect(panel?.props?.label).toBe('modz')
+    expect(panel?.props?.dimColor).toBeUndefined()
+    const word = (await ui.findAll({ type: 'Text', text: 'modz' }))[0]
+    expect(word?.props).toEqual(expect.objectContaining({ color: 'claude', bold: true }))
+    expect((await ui.findAll({ type: 'Svg' })).some((svg: any) => svg.props?.alt === 'modz')).toBe(false)
+    for (const words of [/Paneli aç/, /Open panel/, /Открыть панель/]) expect(await ui.find({ type: 'Text', text: words })).toBeUndefined()
+    for (const b of await ui.findAll({ type: 'Button' })) expect(String(b.props.label)).not.toMatch(/panel|Panel|панель/)
+  })
+}
+
+// Rule A: the strip's words wear the app's own ink. A Text is strong (bold), normal or quiet (dimColor), or takes a
+// theme key; never a hex grey and never an in-between weight. The row holds at most one state colour besides modz.
+test('strip: no hex neutral and no in-between weight on a Text in the strip, one state colour at most', PLUGINS, async ($, on) => {
+  const soon = (minutes: number) => new Date(NOW + minutes * MINUTE).toISOString()
+  const rateLimits = [{ kind: 'five_hour', percentUsed: 97, resetsAt: soon(60) }, { kind: 'seven_day', percentUsed: 80, resetsAt: soon(3 * 24 * 60) }]
+  await setup($, on, { usage: { cost: { usd: 3.2 }, rateLimits } })
+  await threeRunning($)
+  await $.command.run({ command: 'hub-on', args: '' } as never)
+  await $.command.run({ command: 'plan-set', args: '' } as never)
+  const ui = await $.ui.mount(DESK)
+  const texts = await ui.findAll({ type: 'Text' })
+  expect(texts.length).toBeGreaterThan(3)
+  const words = (one: any): string => JSON.stringify(one.children ?? one.props?.children ?? '').slice(0, 60)
+  expect(texts.filter((one: any) => /^(#|rgb)/.test(String(one.props?.color ?? ''))).map(words)).toEqual([])
+  // The engine gives a bold Text its weight itself; a weight without bold is an in-between grade.
+  expect(texts.filter((one: any) => one.props?.weight !== undefined && one.props?.bold !== true).map(words)).toEqual([])
+  const accents = texts.map((one: any) => one.props?.color).filter((c: unknown) => c !== undefined && c !== 'claude')
+  expect(accents.length).toBeLessThanOrEqual(1)
 })
 
 // transceiver hides its own notice for the room whose chip the strip draws, so a line is never said twice.

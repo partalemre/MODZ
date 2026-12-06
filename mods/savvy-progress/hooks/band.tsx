@@ -42,9 +42,10 @@ const unitKind = (view: JobView, i: number): string => {
   return i < view.done + view.active ? 'run' : 'wait'
 }
 
-const pillKey = (view: JobView): ThemeKey => {
-  if (!view.isFinished) return 'claude'
-  return view.failed ? 'error' : 'subtle'
+// The state's words: live in the brand colour, failed in red, finished in the quiet ink (no grey of its own).
+const stateInk = (view: JobView): { color: ThemeKey } | { dimColor: true } => {
+  if (!view.isFinished) return { color: 'claude' }
+  return view.failed ? { color: 'error' } : { dimColor: true }
 }
 
 // Hides the band until the next request launches agents or reports progress.
@@ -78,10 +79,10 @@ function desktopBand(ui: Ui, $: EngineInterface, { view, mood }: BandInput) {
   return (
     <Box key="savvy-band" flexDirection="row" alignItems="center" columnGap={2}>
       <Box key="savvy-band-words" flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0}>
-        <Text weight="semibold">{view.title}</Text>
+        <Text bold>{view.title}</Text>
         <Box key="savvy-band-state" flexDirection="row" alignItems="center" columnGap={1}>
           {face === null ? null : <Svg key="savvy-band-crab" source={face.source} alt="" width={face.width} height={face.height} />}
-          <Text size="footnote" color={pillKey(view)} weight="medium">{view.label}</Text>
+          <Text size="footnote" {...stateInk(view)}>{view.label}</Text>
         </Box>
       </Box>
       {buttons(ui, $, view)}
@@ -129,10 +130,10 @@ function terminalBand(ui: Ui, $: EngineInterface, { view, cols, mood }: BandInpu
   return (
     <Box key="savvy-band" flexDirection="row" columnGap={1}>
       <Box width={plan.titleW + TERM.dot} flexShrink={0}>
-        <Text color={pillKey(view)}>● </Text>
+        <Text {...stateInk(view)}>● </Text>
         <Text bold wrap="truncate-end">{view.title}</Text>
       </Box>
-      <Text color={pillKey(view)}>{view.label}</Text>
+      <Text {...stateInk(view)}>{view.label}</Text>
       {plan.meterW > 0 && meterText(ui, termCells(view, plan.meterW))}
       <Text bold>{percentText(view)}</Text>
       {face !== '' && <Text dimColor>{face}</Text>}

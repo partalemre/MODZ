@@ -4,6 +4,7 @@
 import type { HubTone } from '../types'
 import type { HubRow } from './hub'
 import { GLYPH } from './kit/icons'
+import type { RoleName } from './theme'
 import type { NowLine, NowRow } from './now'
 import { hubWords } from './words'
 
@@ -13,8 +14,19 @@ type Ui = Record<string, any>
 // A mod's lines, the last saying how many more it has than the lines show.
 const linesOf = (item: NowRow): NowLine[] => (item.more > 0 ? [...item.lines, { label: hubWords().more(item.more), value: '' }] : item.lines)
 
-// The words plain unless failing; the glyph lit only for live, warn or bad.
-export const GLYPH_COLOR: Partial<Record<HubTone, string>> = { live: 'claude', warn: 'warning', bad: 'error' }
+// The words plain unless failing. The glyph wears its mod's kind colour (rule C), as the desktop's mark does;
+// amber or red take over while the mod waits or fails.
+const ROLE_KEY: Record<RoleName, string> = {
+  read: 'suggestion', edit: 'claude', run: 'permission', search: 'suggestion', ok: 'success', warn: 'warning', danger: 'error', plan: 'merged',
+}
+const ALARM_KEY: Partial<Record<HubTone, string>> = { warn: 'warning', bad: 'error' }
+
+export function glyphColor(row: HubRow): string {
+  const card = row.card
+  const alarm = card === null || card.detail === '' ? undefined : ALARM_KEY[card.tone]
+
+  return alarm ?? ROLE_KEY[row.entry.role]
+}
 
 export function detailText(ui: Ui, tone: HubTone, detail: string) {
   const { Text } = ui
@@ -26,12 +38,11 @@ function terminalGroup(ui: Ui, item: NowRow, button: (row: HubRow) => unknown) {
   const { Box, Text } = ui
   const { entry, card } = item.row
   const tone = card?.tone ?? 'idle'
-  const color = GLYPH_COLOR[tone]
 
   return (
     <Box key={`row-${entry.pane}`} flexDirection="column">
       <Box flexDirection="row" columnGap={1}>
-        {color === undefined ? <Text dimColor>{GLYPH[entry.icon]}</Text> : <Text color={color}>{GLYPH[entry.icon]}</Text>}
+        <Text color={glyphColor(item.row)}>{GLYPH[entry.icon]}</Text>
         <Text bold>{entry.title}</Text>
         {detailText(ui, tone, card?.detail ?? '')}
         <Box flexGrow={1} />

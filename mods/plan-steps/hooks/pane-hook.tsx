@@ -41,7 +41,7 @@ type Timer = { cancel: () => void }
 type Ui = Record<string, any>
 type Room = { columns: number; rows: number; surface: string }
 
-const pane = { ticker: null as Timer | null, theme: 'auto' as Theme, isWatched: false }
+const pane = { ticker: null as Timer | null, theme: 'auto' as Theme, isWatched: false, watch: null as Timer | null }
 const kept = paneKept()
 
 const logOf = ($: EngineInterface) => (text: string) => $.ui.log(`plan-steps: ${text}`, { to: 'debug' })
@@ -83,6 +83,7 @@ async function openPane($: EngineInterface, focus = true): Promise<void> {
   const opened = await $.ui.open(focus ? { id: PANE, title: PANE_TITLE, focus: true } : { id: PANE, title: PANE_TITLE })
   if (opened.isPlaced) await reportShown($)
   pane.ticker ??= $.clock.every(TICK_MS, () => void update($, tickAtom, tick => tick + 1))
+  watchWhileOpen($)
 }
 
 // /steps: a hub that draws the plan in its own pane is asked for it (it hears this mod's `home`); else the pane opens.
@@ -121,8 +122,26 @@ async function startWatch($: EngineInterface): Promise<void> {
   } catch (error) {
     logOf($)(`could not drop old pane notes (${String(error)})`)
   }
+  watchWhileOpen($)
+}
+
+// Looked at only while open: the look that finds the pane gone (closed, or lost with the app) clears its note and
+// stops, and the next open starts looking again. A desktop session only (`isWatched`).
+function watchWhileOpen($: EngineInterface): void {
+  if (!pane.isWatched || pane.watch !== null) return
   let looks = 0
-  $.clock.every(WATCH_MS, () => void watchPane(kept, keepNouns($), ++looks % BEAT_LOOKS === 0))
+  pane.watch = $.clock.every(WATCH_MS, () => void lookAtPane($, ++looks % BEAT_LOOKS === 0))
+}
+
+async function lookAtPane($: EngineInterface, isBeat: boolean): Promise<void> {
+  const nouns = keepNouns($)
+  await watchPane(kept, nouns, isBeat)
+  if (await nouns.isListed().catch(() => true)) return
+  pane.watch?.cancel()
+  pane.watch = null
+  // A pane lost without a close (the app restarted) has nothing left for the ticker to move.
+  pane.ticker?.cancel()
+  pane.ticker = null
 }
 
 function opening(on: On): void {

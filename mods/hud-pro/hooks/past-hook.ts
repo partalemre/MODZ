@@ -2,7 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
 import { pastsOf } from './past'
-import { EMPTY_LOG, isLog } from './past-log'
+import { EMPTY_LOG, logOf } from './past-log'
 import { scanLog } from './past-scan'
 import type { ScanIo } from './past-scan'
 import { HUB_PANE } from './hub'
@@ -11,6 +11,7 @@ import type { HudLog } from '../types'
 // The Usage pane's history: the transcripts' folder from the session's own transcript path, the log kept in the
 // store across sessions, and a read of the changed transcripts as the pane opens and then at most every few
 // minutes while it stays open, in a dispatch of its own and one at a time. Until a read has worked nothing shows.
+// Once neither the pane nor the hub's Usage page is up the timer stops; the next open starts it again.
 
 const PANE = 'hud-pro'
 const LOG_KEY = 'hud-pro.past'
@@ -20,8 +21,8 @@ export const PAST_REFRESH_MS = 300_000
 const pastAtom = atom({ plugin: 'hud-pro', key: 'past' } as const, null)
 const rootAtom = atom({ plugin: 'hud-pro', key: 'pastRoot' } as const, '')
 
-type Kept = { log: HudLog | null; isLoaded: boolean; isReading: boolean; isTicking: boolean; triedAt: number }
-const kept: Kept = { log: null, isLoaded: false, isReading: false, isTicking: false, triedAt: Number.NEGATIVE_INFINITY }
+type Kept = { log: HudLog | null; isLoaded: boolean; isReading: boolean; timer: { cancel: () => void } | null; triedAt: number }
+const kept: Kept = { log: null, isLoaded: false, isReading: false, timer: null, triedAt: Number.NEGATIVE_INFINITY }
 
 // Windows writes the transcript's path with backslashes.
 const folderOf = (path: string): string => path.slice(0, Math.max(0, Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))))
@@ -39,8 +40,8 @@ function scanIo($: EngineInterface): ScanIo {
 async function loadLog($: EngineInterface): Promise<void> {
   if (kept.isLoaded) return
   kept.isLoaded = true
-  const saved = await $.store.get(LOG_KEY).catch(() => undefined)
-  if (!isLog(saved)) return
+  const saved = logOf(await $.store.get(LOG_KEY).catch(() => undefined))
+  if (saved === null) return
   kept.log = saved
   const nowMs = await $.clock.now()
   await update($, pastAtom, () => pastsOf(saved.days, nowMs))
@@ -72,13 +73,16 @@ export async function readIfOld($: EngineInterface): Promise<void> {
   $.clock.after(1, () => readTranscripts($, root))
 }
 
-// While the pane stays open, or the MODZ hub shows its Usage page, a read every few minutes; else nothing is read.
+// While the pane stays open, or the MODZ hub shows its Usage page, a read every few minutes; else the timer stops.
 async function tick($: EngineInterface): Promise<void> {
   try {
-    const stage = (await $.state.get({ plugin: 'modz', key: 'stage' })).value
-    const drawn = (await $.state.get({ plugin: 'modz', key: 'drawn' })).value
+    // Without the hub loaded there is no page: its values are refused, not missing.
+    const stage = await $.state.get({ plugin: 'modz', key: 'stage' }).then(got => got.value, () => undefined)
+    const drawn = await $.state.get({ plugin: 'modz', key: 'drawn' }).then(got => got.value, () => undefined)
     const isPage = stage?.pane === HUB_PANE && Array.isArray(drawn) && drawn.includes(HUB_PANE)
-    if (isPage || (await $.ui.panes()).some(pane => pane.id === PANE)) await readIfOld($)
+    if (isPage || (await $.ui.panes()).some(pane => pane.id === PANE)) return await readIfOld($)
+    kept.timer?.cancel()
+    kept.timer = null
   } catch (error) {
     $.ui.log(`hud-pro: history tick failed (${why(error)})`, { to: 'debug' })
   }
@@ -88,8 +92,7 @@ async function tick($: EngineInterface): Promise<void> {
 export async function startReading($: EngineInterface): Promise<void> {
   try {
     await readIfOld($)
-    if (!kept.isTicking) $.clock.every(PAST_REFRESH_MS, () => void tick($))
-    kept.isTicking = true
+    kept.timer ??= $.clock.every(PAST_REFRESH_MS, () => void tick($))
   } catch (error) {
     $.ui.log(`hud-pro: history read not started (${why(error)})`, { to: 'debug' })
   }

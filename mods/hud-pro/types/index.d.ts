@@ -35,8 +35,8 @@ export type HudCompacted = { before: number | null; after: number | null; at: nu
 // apart (they dwarf the rest), replies per model, the sessions active that day, and the hashed id of every reply
 // counted, so a repeated reply (a fork's copy, a rescan) counts once.
 export type HudDay = { tokens: number; cache: number; models: Record<string, number>; sessions: string[]; seen: string[] }
-// What the transcripts came to by day (`YYYY-MM-DD`, local), when they were read, and each file's size and mtime then.
-// `version` 2 counts cache apart; an older log is read again from the transcripts.
+// What the transcripts came to by day (`YYYY-MM-DD`, local), when they were read, and per file of the open days its
+// size and mtime then and the bytes of whole lines read (`[size, mtimeMs, offset]`). `version` 3; 2 is brought over.
 export type HudLog = { version: number; at: number; days: Record<string, HudDay>; files: Record<string, number[]> }
 
 export type HudRange = 7 | 30

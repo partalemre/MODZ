@@ -168,6 +168,9 @@ export type AgentRun = {
   outside?: Outside
 }
 
+/** Where a helper stands in the conversation, for its rows (hooks/crew-view.ts): no words, no tools. */
+export type CrewSpot = { id: string; toolUseId?: string; status: AgentStatus; planSubject?: string; saysPlan: boolean }
+
 /** The agents the main loop launched for the current request. */
 export type Job = {
   agentIds: string[]
@@ -285,6 +288,10 @@ declare module 'claude-code' {
       transcript: string
       // The conversation's newest row of the main loop's work: where the helpers at work stand (hooks/transcript.tsx).
       crewRow: string
+      // Which helper stands at which row, and each helper's card as its row draws it (hooks/crew-view.ts): the rows
+      // read these, not the whole agents list, so a helper's call redraws its own card only.
+      crewIndex: CrewSpot[]
+      crewCard: StateFamily<AgentRun | null>
       panel: Panel
       now: number
       // `now` moved only when its minute did: the Agents pane follows this, so a running clock redraws it once a minute.

@@ -23,6 +23,7 @@ import { drawSafely, plainPane, reopenKeptTab } from './kit/pane-keep'
 import { paneHeld } from './pane-held'
 import { deliveryText } from './steer'
 import type { StopNoun } from './steer'
+import { writeAgents } from './crew-view'
 
 // The Ajanlar panel: the head (who works, what is done, what they used, "Yeni görev"), the attention line, the
 // form while it is open, then the running, finished and planned agents as rows (pane-tree.tsx).
@@ -55,7 +56,7 @@ async function sendTo($: EngineInterface, id: string, text: string): Promise<voi
     return
   }
   const at = await $.clock.now()
-  await update($, agents, list => list.map(a => (a.id === id ? askedAgain(a, message, at) : a)))
+  await writeAgents($, list => list.map(a => (a.id === id ? askedAgain(a, message, at) : a)))
 }
 
 async function requestStop($: StopNoun, agentId: string): Promise<boolean> {
@@ -112,7 +113,7 @@ async function startTask($: EngineInterface, type: string, text: string): Promis
     const at = await $.clock.now()
     const spawn = { id: id ?? `task-${at}`, agentId: id, type, description, brief: prompt, model: started.model, isAsked: true, at }
     const isKnown = (a: { agentId?: string }) => a.agentId !== undefined && a.agentId === id
-    const list = await update($, agents, prev => (prev.some(isKnown) ? prev.map(a => (isKnown(a) ? { ...a, isAsked: true } : a)) : addRun(prev, spawn)))
+    const list = await writeAgents($, prev => (prev.some(isKnown) ? prev.map(a => (isKnown(a) ? { ...a, isAsked: true } : a)) : addRun(prev, spawn)))
     await update($, panel, prev => ({ ...prev, selected: spawn.id, draft: { ...draftOf(prev.draft), isOpen: false, notice: undefined } }))
     const run = list.find(a => a.id === spawn.id)
     $.ui.toast(t().launched(run ? lookOf(run).name : type))

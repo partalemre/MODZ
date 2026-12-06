@@ -5,6 +5,7 @@ import { windowOf } from './pricing'
 import { tradeOfTask } from './trade'
 import { nextLook } from './identity'
 import { MAX_RUNS } from './state'
+import { keptEnded } from './agents'
 import { LONG_TOOL_MS, QUIET_MS } from './insight'
 
 // The engine's own agent list is the truth about who exists and who ended. Events fill in the
@@ -38,7 +39,7 @@ const arrival = (info: AgentInfo, list: AgentRun[], at: number): AgentRun => ({
 
 // An ended agent never seen before is not added: its card would show a duration nobody observed.
 const settled = (a: AgentRun, info: AgentInfo, at: number): AgentRun => ({
-  ...a,
+  ...keptEnded(a),
   status: info.status === 'completed' ? 'done' : 'failed',
   endReason: info.status === 'killed' ? 'aborted' : a.endReason,
   endedAt: a.endedAt ?? at,
@@ -48,7 +49,7 @@ const lastHeard = (a: AgentRun): number => Math.max(a.heardAt ?? 0, a.startedAt)
 
 // A helper the engine holds no loop for any more is over. It ends when it was last heard, not now: a run found
 // hours later did not work all that time. Its words, if it gave any, were its answer.
-const gone = (a: AgentRun): AgentRun => ({ ...a, status: 'done', endReason: undefined, endedAt: lastHeard(a) })
+const gone = (a: AgentRun): AgentRun => ({ ...keptEnded(a), status: 'done', endReason: undefined, endedAt: lastHeard(a) })
 
 // Whether a running run the roster no longer shows a working loop for is over. `waiting` is a loop that ended its turn
 // with background work left open (the harness calls it completed): over once it has been quiet a while, since a turn

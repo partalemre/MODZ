@@ -20,6 +20,7 @@ import { isSame } from './same'
 import { HUB_PANE } from './state'
 import { onTranscript } from './transcript'
 import { setMainTranscript } from './about'
+import { syncCrew, writeAgents } from './crew-view'
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
 const transcriptAtom = atom({ plugin: 'savvy-progress', key: 'transcript' } as const, '')
@@ -162,7 +163,7 @@ async function syncRoster($: EngineInterface): Promise<void> {
     const at = await $.clock.now()
     const prev = await read($, agents)
     if (reconcile(prev, roster, at) === prev) return
-    await update($, agents, list => reconcile(list, roster, at))
+    await writeAgents($, list => reconcile(list, roster, at))
     await syncHub($)
   } catch (error) {
     $.ui.log(`savvy-progress: no agent list this beat (${String(error)})`, { to: 'debug' })
@@ -247,6 +248,9 @@ export const register: Register = (on, options) => {
       description: t().command,
     })
     startBeat($)
+    // A reload (a new build of this mod) heals at once: the engine's agent list folded in, the rows' cards written.
+    await syncRoster($)
+    await syncCrew($, await read($, agents))
     await seedLimit($)
     await scanTypes($)
     await syncHub($, true)

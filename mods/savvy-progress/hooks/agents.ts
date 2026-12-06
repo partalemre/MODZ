@@ -141,6 +141,13 @@ export const stepUsage = (a: AgentRun, facts: StepFacts): AgentRun => ({
   steps: a.steps + 1,
 })
 
+// An ended helper's steps as the Agents page can still show them: five folded, at most this many once opened.
+export const ENDED_HISTORY = 20
+
+/** An ended run as it is kept: its newest steps only. */
+export const keptEnded = (a: AgentRun): AgentRun =>
+  (a.history?.length ?? 0) > ENDED_HISTORY ? { ...a, history: a.history?.slice(-ENDED_HISTORY) } : a
+
 type EndFacts = { reason: string; at: number; answer?: string; usage?: Usage & { model?: string } }
 
 export const endRun = (a: AgentRun, facts: EndFacts): AgentRun => {
@@ -153,7 +160,7 @@ export const endRun = (a: AgentRun, facts: EndFacts): AgentRun => {
   const isTold = a.thread?.at(-1)?.text === answer
   const told = isAnswered && answer && !isTold ? withTurn(a, { from: 'agent', text: answer, at: facts.at }) : a
   return {
-    ...told,
+    ...keptEnded(told),
     status: isAnswered ? 'done' : 'failed',
     endReason: isAnswered ? undefined : facts.reason,
     endedAt: facts.at,

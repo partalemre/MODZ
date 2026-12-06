@@ -1,0 +1,52 @@
+import { expect } from 'claude-code/testing'
+import { modelStep, setup, spawn, test, tool } from './fixtures'
+
+import { ENDED_HISTORY, addRun, endRun } from '../hooks/agents'
+import { reconcile } from '../hooks/roster'
+import type { AgentRun, ToolEvent } from '../types'
+
+// What the agents list keeps once a helper ended: the Agents page shows an ended helper's steps folded to five and
+// at most ENDED_HISTORY once opened, so more is never kept (the list was 1.36 MB, 92 % of it old steps).
+
+const steps = (n: number): ToolEvent[] => Array.from({ length: n }, (_, i) => ({ id: `t${i}`, tool: 'Read', at: i, endAt: i + 1 }) as ToolEvent)
+const running = (): AgentRun => ({ ...addRun([], { id: 'a1', agentId: 'a1', type: 'general-purpose', description: 'Work', model: 'm', at: 0 })[0]!, history: steps(150) })
+
+test('an ended helper keeps only its newest steps, by an answer, a stop, or the roster', () => {
+  expect(ENDED_HISTORY).toBe(20)
+  const answered = endRun(running(), { reason: 'answer', at: 200 })
+  expect(answered.history).toHaveLength(ENDED_HISTORY)
+  expect(answered.history?.at(-1)?.id).toBe('t149')
+  expect(endRun(running(), { reason: 'aborted', at: 200 }).history).toHaveLength(ENDED_HISTORY)
+  const closed = reconcile([running()], [{ id: 'a1', type: 'general-purpose', description: 'Work', status: 'completed' } as any], 300)
+  expect(closed[0]?.history).toHaveLength(ENDED_HISTORY)
+  // A running one keeps its own cap (history.ts).
+  expect(running().history).toHaveLength(150)
+})
+
+// Each value's version moves by one per write; a small plugin reads them (the list, the index, a1's and a2's cards).
+const VERSIONS = {
+  name: 'versions',
+  register(on: any) {
+    on('command.run', { command: 'versions' }, async ($: any) => {
+      const all = [
+        await $.state.get({ plugin: 'savvy-progress', key: 'agents' }),
+        await $.state.get({ plugin: 'savvy-progress', key: 'crewIndex' }),
+        await $.state.get({ plugin: 'savvy-progress', key: 'crewCard', id: 'a1' }),
+        await $.state.get({ plugin: 'savvy-progress', key: 'crewCard', id: 'a2' }),
+      ]
+      return { text: JSON.stringify(all.map((one: any) => one.version)) }
+    })
+  },
+}
+const versions = async ($: any): Promise<number[]> => JSON.parse((await $.command.run({ command: 'versions', args: '' })).text)
+
+test('a quick call of a helper is one write of the list, and of its own card; the rows` index is left alone', { plugins: [VERSIONS] }, async ($, on) => {
+  await setup($, on)
+  await spawn($, 'Work')
+  await spawn($, 'Other work')
+  await modelStep($, 'a1')
+  const before = await versions($)
+  await tool($, { tool: 'Read', file_path: '/w/a.ts', agentId: 'a1' })
+  const after = await versions($)
+  expect(after.map((v, i) => v - (before[i] ?? 0))).toEqual([1, 0, 1, 0])
+})

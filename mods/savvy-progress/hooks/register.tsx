@@ -3,7 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { AgentRun, AgentType } from '../types'
 import { BUILTIN_TYPES, mergeTypes, parseAgentFile } from './agent-types'
-import { isOpen, kindOf, withStates } from './crew-state'
+import { kindOf, withStates } from './crew-state'
 import { crewOf } from './main-run'
 import { onBand } from './band'
 import { onDispatch } from './offer'
@@ -20,7 +20,7 @@ import { isSame } from './same'
 import { HUB_PANE } from './state'
 import { onTranscript } from './transcript'
 import { setMainTranscript } from './about'
-import { syncCrew, writeAgents } from './crew-view'
+import { isCrewBehind, writeAgents } from './crew-view'
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
 const transcriptAtom = atom({ plugin: 'savvy-progress', key: 'transcript' } as const, '')
@@ -163,7 +163,8 @@ async function syncRoster($: EngineInterface): Promise<void> {
     const prev = await read($, agents)
     // A failed read is no roster (nobody counted missing for it); the states still move on with the clock.
     const fold = (list: AgentRun[]): AgentRun[] => withStates(roster === null ? list : reconcile(list, roster, at), at)
-    if (fold(prev) === prev) return
+    // A card write that failed earlier is retried here: the list itself may not move again for hours.
+    if (fold(prev) === prev && !isCrewBehind()) return
     await writeAgents($, fold)
     await syncHub($)
   } catch (error) {
@@ -185,7 +186,8 @@ function startBeat($: EngineInterface): void {
         await syncRoster($)
       }
       const list = await read($, agents)
-      if (!list.some(isOpen)) return
+      // Only a working or silent helper's words say a time ("12 dk'dır ses yok"): a waiting one moves no minute.
+      if (!list.some(a => kindOf(a) === 'working' || kindOf(a) === 'silent')) return
       // Only the minute is written: no draw reads a clock that moves each second (a redraw a second cost the strip).
       const at = await $.clock.now()
       const whole = Math.floor(at / MINUTE_MS) * MINUTE_MS
@@ -252,7 +254,7 @@ export const register: Register = (on, options) => {
     startBeat($)
     // A reload (a new build of this mod) heals at once: the engine's agent list folded in, the rows' cards written.
     await syncRoster($)
-    await syncCrew($, await read($, agents))
+    await writeAgents($, list => list)
     await seedLimit($)
     await scanTypes($)
     await syncHub($, true)

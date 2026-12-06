@@ -58,6 +58,12 @@ export const tallied = (tally: CrewTally, gone: readonly AgentRun[]): CrewTally 
 // The cards last written, by what they held. Lost on a reload: each card is then read back once before any write.
 const written = new Map<string, AgentRun>()
 
+// A card write failed: the beat writes the list again (`writeAgents` with no change) until index and cards agree.
+let isBehind = false
+
+/** Whether a card or the index lags the list after a failed write. */
+export const isCrewBehind = (): boolean => isBehind
+
 async function syncCard($: EngineInterface, run: AgentRun): Promise<void> {
   const card = cardRunOf(run)
   if (!written.has(run.id)) written.set(run.id, (await $.state.get({ plugin: 'savvy-progress', key: 'crewCard', id: run.id })).value ?? ({} as AgentRun))
@@ -68,7 +74,7 @@ async function syncCard($: EngineInterface, run: AgentRun): Promise<void> {
 }
 
 /** Brings the index and the changed helpers' cards in line with `list`; a dropped helper's card is emptied. */
-export async function syncCrew($: EngineInterface, list: readonly AgentRun[], gone: readonly AgentRun[] = []): Promise<void> {
+async function syncCrew($: EngineInterface, list: readonly AgentRun[], gone: readonly AgentRun[] = []): Promise<void> {
   const index = crewIndexOf(list)
   if (!isSame(index, await read($, crewIndex))) await update($, crewIndex, () => index)
   for (const run of list) if (run.isMain !== true) await syncCard($, run)
@@ -79,6 +85,7 @@ export async function syncCrew($: EngineInterface, list: readonly AgentRun[], go
 }
 
 async function writeNow($: EngineInterface, fn: (list: AgentRun[]) => AgentRun[]): Promise<AgentRun[]> {
+  isBehind = true
   const at = await $.clock.now()
   let gone: AgentRun[] = []
   const next = await update($, agents, list => {
@@ -88,6 +95,7 @@ async function writeNow($: EngineInterface, fn: (list: AgentRun[]) => AgentRun[]
   })
   if (gone.length > 0) await update($, crewGone, tally => tallied(tally, gone))
   await syncCrew($, next, gone)
+  isBehind = false
   return next
 }
 

@@ -31,6 +31,10 @@ export const walkInCss = (fromX: number, home: number): string => {
   return `<style>.walkin{animation:walkin ${seconds.toFixed(2)}s linear both}@keyframes walkin{${wayFrames({ fromX, toX: home, home, t0: 0, t1: 100 })}}</style>`
 }
 
+// A resting crab breathes and dozes a few times, then holds still: a chat at rest is most of the open windows, and a
+// loop in each kept the app repainting them all (measured 2026-12-06: renderer and GPU busy with every chat idle).
+const REST_LOOPS = 3
+
 // What plays once: a helper's arrival and leaving, and a step's tick.
 const ONCE = `
 .arr{animation:arr .7s cubic-bezier(.2,.8,.2,1) both}@keyframes arr{from{transform:translateY(9px);opacity:0}}
@@ -39,7 +43,7 @@ const ONCE = `
 `
 
 export const SCENE_CSS = `<style>${ONCE}
-.br{animation:br 2.8s ease-in-out infinite}.sl{animation:br 4.6s ease-in-out infinite}
+.br{animation:br 2.8s ease-in-out infinite}.sl{animation:br 4.6s ease-in-out ${REST_LOOPS}}
 @keyframes br{50%{transform:translateY(-1.5px)}}
 .lift{transition:transform .2s cubic-bezier(.2,.8,.2,1)}.who:hover .lift{transform:translateY(-4px)}
 .now{transform-box:fill-box;transform-origin:center;animation:now 1.8s ease-in-out infinite}
@@ -52,6 +56,6 @@ export const SCENE_CSS = `<style>${ONCE}
 @keyframes ty2{0%,24%{opacity:0}25%,92%{opacity:1}93%,100%{opacity:0}}
 @keyframes ty3{0%,49%{opacity:0}50%,92%{opacity:1}93%,100%{opacity:0}}
 .chk{stroke-dasharray:14;animation:chk .7s cubic-bezier(.2,.8,.2,1) both}@keyframes chk{from{stroke-dashoffset:14}}
-.zz{animation:zz 3.4s ease-in infinite}.zz2{animation-delay:-1.7s}
+.zz{animation:zz 3.4s ease-in ${REST_LOOPS} both}.zz2{animation-delay:-1.7s}
 @keyframes zz{0%{transform:translate(0,2px);opacity:0}25%{opacity:.9}100%{transform:translate(5px,-8px);opacity:0}}
 </style>`

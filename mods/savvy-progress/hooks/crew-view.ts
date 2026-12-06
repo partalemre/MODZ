@@ -58,13 +58,11 @@ export const tallied = (tally: CrewTally, gone: readonly AgentRun[]): CrewTally 
 // The cards last written, by what they held. Lost on a reload: each card is then read back once before any write.
 const written = new Map<string, AgentRun>()
 
-const cardRef = (id: string) => ({ plugin: 'savvy-progress', key: 'crewCard', id }) as const
-
 async function syncCard($: EngineInterface, run: AgentRun): Promise<void> {
   const card = cardRunOf(run)
-  if (!written.has(run.id)) written.set(run.id, (await $.state.get(cardRef(run.id))).value ?? ({} as AgentRun))
+  if (!written.has(run.id)) written.set(run.id, (await $.state.get({ plugin: 'savvy-progress', key: 'crewCard', id: run.id })).value ?? ({} as AgentRun))
   if (isSame(card, written.get(run.id))) return
-  await $.state.set(cardRef(run.id), card)
+  await $.state.set({ plugin: 'savvy-progress', key: 'crewCard', id: run.id }, card)
   // Noted only once it is stored: a write that failed is tried again by the next one.
   written.set(run.id, card)
 }
@@ -75,7 +73,7 @@ export async function syncCrew($: EngineInterface, list: readonly AgentRun[], go
   if (!isSame(index, await read($, crewIndex))) await update($, crewIndex, () => index)
   for (const run of list) if (run.isMain !== true) await syncCard($, run)
   for (const run of gone) {
-    await $.state.set(cardRef(run.id), null)
+    await $.state.set({ plugin: 'savvy-progress', key: 'crewCard', id: run.id }, null)
     written.delete(run.id)
   }
 }
@@ -106,6 +104,6 @@ export function writeAgents($: EngineInterface, fn: (list: AgentRun[]) => AgentR
 /** For a draw: the cards of the helpers standing at a row, in the index's order; one not yet written is left out. */
 export async function cardsOf($: EngineInterface, spots: readonly CrewSpot[]): Promise<AgentRun[]> {
   // One helper's own value each: its write redraws the rows it stands at, no other.
-  const runs = await Promise.all(spots.map(async spot => (await $.state.get(cardRef(spot.id))).value))
+  const runs = await Promise.all(spots.map(async spot => (await $.state.get({ plugin: 'savvy-progress', key: 'crewCard', id: spot.id })).value))
   return runs.filter((run): run is AgentRun => run !== null && run !== undefined)
 }

@@ -83,3 +83,11 @@ test('an engine nothing is attached to reads no other session: there is no band 
 
   expect(spy.runs.some(argv => argv[0] === 'ps')).toBe(false)
 })
+
+test('a failed surfaces call on the first look still leaves the looks running', async ($, on) => {
+  const spy = spyOf({ lang: null, alive: [11], sessions: [waiting({})], failSurfaces: [1, 2, 3] })
+  await setup($, on, spy)
+  await spy.clock.advance(POLL_MS * 2)
+
+  expect(spy.runs.some(argv => argv[0] === 'ps')).toBe(true)
+})

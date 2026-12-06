@@ -58,7 +58,9 @@ const others = { watcher: null as ReturnType<typeof othersWatcher> | null }
 
 async function lookAtOthers($: EngineInterface): Promise<void> {
   // Off, or nothing attached to draw the row on (a background or -p engine): the sessions folder and `ps` are left alone.
-  if (!(await read($, enabledAtom)) || (await $.session.surfaces()).length === 0) return
+  // Unknown surfaces count as attached: looking, as before, beats never showing the row.
+  const surfaces = await $.session.surfaces().catch(() => null)
+  if (!(await read($, enabledAtom)) || surfaces?.length === 0) return
   const shown = await others.watcher?.look()
   if (shown == null) return
   await update($, othersAtom, current => (JSON.stringify(current) === JSON.stringify(shown) ? current : shown))
@@ -73,8 +75,10 @@ async function watchOthers($: EngineInterface): Promise<void> {
     run: (argv, init) => $.process.run(argv, init),
     sessionId: () => $.session.id(),
   })
-  await lookAtOthers($)
-  $.clock.every(POLL_MS, () => void lookAtOthers($).catch(() => $.ui.log('done-ping: could not read other sessions', { to: 'debug' })))
+  const look = () => lookAtOthers($).catch(() => $.ui.log('done-ping: could not read other sessions', { to: 'debug' }))
+  // The timer first: a first look that fails must not leave the session without looks.
+  $.clock.every(POLL_MS, () => void look())
+  await look()
 }
 
 function ioOf($: EngineInterface): RingIo {

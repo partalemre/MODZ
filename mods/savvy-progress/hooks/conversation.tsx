@@ -2,6 +2,7 @@ import type { AgentRun, ThreadTurn } from '../types'
 import { breakable, briefFold, reportFold } from './finding'
 import { t } from './i18n'
 import { lookOf } from './identity'
+import { stuckOf } from './insight'
 import type { RowContext, Ui } from './rows'
 import { toggleTree } from './toggle'
 
@@ -82,11 +83,13 @@ function turnTree(ui: Ui, a: AgentRun, o: { turn: ThreadTurn; i: number; isLast:
 const isAwaited = (a: AgentRun, turns: ThreadTurn[], isNowShown: boolean): boolean =>
   turns.at(-1)?.from === 'you' || (a.status === 'running' && !isNowShown && a.outside === undefined)
 
-function tailTree(ui: Ui, a: AgentRun, o: { turns: ThreadTurn[]; isNowShown: boolean }) {
+function tailTree(ui: Ui, a: AgentRun, o: { turns: ThreadTurn[]; isNowShown: boolean; at: number }) {
   const { turns, isNowShown } = o
   const { Text } = ui
   const s = t()
-  if (a.status !== 'failed' && isAwaited(a, turns, isNowShown)) return <Text key="tail" color="claude">{`● ${s.answering(lookOf(a).name)}`}</Text>
+  // A helper gone quiet is not answering: its silence is said where its state is.
+  const isQuiet = stuckOf(a, o.at)?.isQuiet === true
+  if (a.status !== 'failed' && !isQuiet && isAwaited(a, turns, isNowShown)) return <Text key="tail" color="claude">{`● ${s.answering(lookOf(a).name)}`}</Text>
   // The now line above already says how it ended ("Başarısız · şimdi"): said once.
   if (a.status !== 'failed' || isNowShown) return null
   return <Text key="tail" color="error">{`${s.cheerFailed} · ${a.endReason === 'aborted' ? s.aborted : s.failedNow}`}</Text>
@@ -98,6 +101,6 @@ export function answersTree(ui: Ui, a: AgentRun, ctx: RowContext & { isNowShown:
   const lastAgent = turns.map(turn => turn.from).lastIndexOf('agent')
   return [
     ...turns.map((turn, i) => turnTree(ui, a, { turn, i, isLast: i === lastAgent, ctx })),
-    tailTree(ui, a, { turns, isNowShown: ctx.isNowShown }),
+    tailTree(ui, a, { turns, isNowShown: ctx.isNowShown, at: ctx.at }),
   ].filter(Boolean)
 }

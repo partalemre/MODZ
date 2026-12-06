@@ -7,6 +7,9 @@ import { t } from './i18n'
 import { homeCrab } from './mood-svg'
 import type { HomeMark } from './mood-svg'
 import { countTasks } from './tasks'
+import type { Kind } from './kit/plain'
+import { pixelGlyph } from './kit/pixels'
+import type { Role } from './kit/tokens'
 import { paneSvg } from './theme'
 import { TIER_MODEL, effortWord, plannedTierOf } from './tiers'
 
@@ -72,4 +75,23 @@ export const plannedLine = (p: Planned): string => {
   const parts = [model, effort === undefined ? '' : effortWord(effort)]
   if (p.after.length) parts.push(t().after(p.after.join(', ')))
   return parts.filter(Boolean).join(' · ')
+}
+
+export const STEP_ICON = 16
+const STEP_CELL = 1.8
+const STEP_PITCH = 2.2
+
+// Each kind of step as the kit's pixel glyph in its kind's colour (rule C): read Tide, search Lagoon, edit Kiln, run
+// Iris, test Moss, plan Orchid, wait Amber, delete Flare. A still image: the row's pulse is its one live thing.
+const STEP_LOOK: Record<Kind, [glyph: string, role: Role]> = {
+  read: ['eye', 'read'], search: ['search', 'search'], web: ['globe', 'search'], service: ['plug', 'search'],
+  edit: ['pencil', 'edit'], save: ['bookmark', 'edit'], run: ['terminal', 'run'], install: ['cube', 'run'],
+  github: ['branch', 'run'], test: ['check', 'ok'], agent: ['sparkle', 'plan'], plan: ['list', 'plan'],
+  wait: ['clock', 'warn'], ask: ['bell', 'warn'], delete: ['trash', 'danger'],
+}
+
+/** A step's kind as a small coloured pixel icon; one source per kind, so a redraw replays nothing. */
+export const stepIconSvg = (kind: Kind): string => {
+  const [glyph, role] = STEP_LOOK[kind]
+  return paneSvg(STEP_ICON, STEP_ICON, pixelGlyph(glyph, { x: 0, y: 0, box: STEP_ICON, cell: STEP_CELL, pitch: STEP_PITCH, className: `f-${role}` }))
 }

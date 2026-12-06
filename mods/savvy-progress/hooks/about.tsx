@@ -30,12 +30,12 @@ export function aboutTree(ui: Ui, a: AgentRun, planSaid?: string) {
   const why = step === undefined ? s.aboutForRequest : s.rowPlan(step.at, step.of, step.subject)
   const path = agentLogPath(mainTranscript, a.agentId)
   const line = (label: string, text: string) => (
-    <Text wrap="wrap" dimColor><Text bold>{`${label}: `}</Text><Text>{text}</Text></Text>
+    <Text wrap="wrap"><Text dimColor>{`${label}: `}</Text><Text>{text}</Text></Text>
   )
   return (
     <Box key={`about-${a.id}`} flexDirection="column" rowGap={0}>
       {a.status === 'running' && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why)}
-      {path !== '' && Markdown ? <Markdown key={`about-log-${a.id}`} dimColor text={`**${s.aboutLog}:** ${s.aboutLogText}: ${linkOf(path)}`} /> : null}
+      {path !== '' && Markdown ? <Markdown key={`about-log-${a.id}`} dimColor text={`${s.aboutLog}: ${s.aboutLogText}: ${linkOf(path)}`} /> : null}
       {line(s.aboutLearns, s.aboutLearnsText(writtenOf(a)))}
     </Box>
   )

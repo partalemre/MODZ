@@ -79,6 +79,8 @@ export type Strings = {
   tokens: string
   time: string
   running: string
+  /** The group of helpers that still run but have gone quiet. */
+  silentGroup: string
   finished: string
   planned: string
   empty: string
@@ -261,6 +263,8 @@ export type Strings = {
   agentShare: (pct: string) => string
   /** Leads an agent's one sentence: what it does now, what it found, why it stopped. */
   saysNow: string
+  /** A running helper's latest message, under its own heading. */
+  lastSaid: string
   saysFound: string
   saysStopped: string
   // The decimal mark numbers are written with: "1,68" in Turkish and Russian, "1.68" in English.

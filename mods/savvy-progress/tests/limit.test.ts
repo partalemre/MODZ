@@ -46,9 +46,13 @@ test('shares read as <0.1, one decimal under 10, whole points above', () => {
   expect(shareNumber(12.6)).toBe('13')
 })
 
+// The head's spent facts as one line of words: "Bu ajanlar: süre 0:01 · maliyet ≈$0,50 · token 5".
+const flat = (spent: { lead: string; facts: [string, string][] } | null): string =>
+  spent === null ? '' : `${spent.lead}: ${spent.facts.map(f => f.join(' ').trim()).join(' · ')}`
+
 test('the Agents head says no cost and no share when no helper has a priced model', () => {
   const run = (model: string) => ({ id: model, agentId: model, type: 'general-purpose', description: 'x', model, status: 'done', startedAt: 0, endedAt: 1000, contextTokens: 0, contextMax: 1, tokens: 5, costUsd: 0, steps: 1, round: 1, toolCount: 1 })
-  const head = (model: string) => headOf({ list: [run(model)], running: [], at: 2000, limit: null } as never).spent
+  const head = (model: string) => flat(headOf({ list: [run(model)], running: [], at: 2000, limit: null } as never).spent)
   expect(head('some-unpriced-model')).not.toContain('$')
   expect(head('claude-opus-5-5')).toContain('$')
 })
@@ -56,7 +60,7 @@ test('the Agents head says no cost and no share when no helper has a priced mode
 test('a sum that leaves out a helper with no price says it is the least, its share too', () => {
   const run = (model: string, costUsd: number) => ({ id: model, agentId: model, type: 'general-purpose', description: 'x', model, status: 'done', startedAt: 0, endedAt: 1000, contextTokens: 0, contextMax: 1, tokens: 5, costUsd, steps: 1, round: 1, toolCount: 1 })
   const limit = trackLimit(trackLimit(null, at(20, 0)), at(23.5, 1))
-  const head = (list: unknown[]) => headOf({ list, running: [], at: 2000, limit } as never).spent
+  const head = (list: unknown[]) => flat(headOf({ list, running: [], at: 2000, limit } as never).spent)
   const mixed = head([run('claude-opus-5-5', 0.5), run('some-unpriced-model', 0)])
   // One hedge, said once: "at least", never "at least about".
   expect(mixed).toContain('maliyet en az $0,50')

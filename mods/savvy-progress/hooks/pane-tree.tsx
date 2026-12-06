@@ -1,5 +1,6 @@
 import { listedChats } from './chats'
 import { headStepOf } from './pane-data'
+import { isSilent } from './insight'
 import { crewTree, quietTree, waitingTree } from './chats-tree'
 import { draftTree } from './dispatch'
 import { t } from './i18n'
@@ -27,10 +28,14 @@ function listTree(ui: Ui, view: PaneView) {
   const s = t()
   // The desktop's rows have no frame: they take the pane's whole width.
   const ctx: RowContext = { ...on, at: d.at, isDesktop: layout.isDesktop, inner: layout.isDesktop ? layout.W : layout.inner, limit: d.limit, selected: d.panel.selected, briefOpen: d.panel.briefOpen, reportOpen: d.panel.reportOpen, logOpen: d.panel.logOpen, planSaid: headStepOf(d)?.subject }
-  const running = d.running.slice(0, ROWS_MAX)
-  const finished = d.finished.slice(0, ROWS_MAX - running.length)
-  const planned = d.planned.slice(0, ROWS_MAX - running.length - finished.length)
-  const more = d.running.length + d.finished.length + d.planned.length - running.length - finished.length - planned.length
+  // Helpers gone quiet are not at work: their own group under the running ones, so "Çalışıyor" says only the truth.
+  const quiet = d.running.filter(a => isSilent(a, d.at))
+  const running = d.running.filter(a => !isSilent(a, d.at)).slice(0, ROWS_MAX)
+  const silent = quiet.slice(0, ROWS_MAX - running.length)
+  const finished = d.finished.slice(0, ROWS_MAX - running.length - silent.length)
+  const planned = d.planned.slice(0, ROWS_MAX - running.length - silent.length - finished.length)
+  const drawn = running.length + silent.length + finished.length + planned.length
+  const more = d.running.length + d.finished.length + d.planned.length - drawn
   const gap = layout.isDesktop ? 2 : 1
   const group = (id: string, label: string, rows: unknown[]) =>
     rows.length > 0 && (
@@ -42,6 +47,7 @@ function listTree(ui: Ui, view: PaneView) {
   return (
     <Box key="list" flexDirection="column" rowGap={gap + 1}>
       {group('running', s.running, running.map(a => agentRow(ui, a, ctx)))}
+      {group('silent', s.silentGroup, silent.map(a => agentRow(ui, a, ctx)))}
       {group('finished', s.finished, finished.map(a => agentRow(ui, a, ctx)))}
       {group('planned', s.planned, planned.map(p => plannedRow(ui, p, ctx)))}
       {more > 0 && <Text key="more" dimColor>{s.moreAgents(more)}</Text>}

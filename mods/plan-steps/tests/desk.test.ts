@@ -8,13 +8,22 @@ const items = (statuses: string[]) => statuses.map((status, i) => ({ content: `s
 const call = (plan: Record<string, unknown>) => ({ isWrapUp: false, plan })
 
 test('the desktop list is rebuilt from its calls, so `advance` never empties a plan the store lost', () => {
-  const tasks = replayDesk([call({ items: items(['in_progress', 'pending', 'pending']) }), call({ advance: true }), call({ done: [2], start: 3 })])
+  const tasks = replayDesk([call({ items: items(['in_progress', 'pending', 'pending']) }), call({ advance: true }), call({ done: [2], start: 3 })], { isTurnOver: false })
   expect(tasks.map(task => task.status)).toEqual(['completed', 'completed', 'in_progress'])
 })
 
 test('a wrap-up ticks the list off and a new list replaces it', () => {
-  const tasks = replayDesk([call({ items: items(['in_progress', 'pending']) }), { isWrapUp: true, plan: {} }, call({ items: items(['in_progress']) })])
+  const tasks = replayDesk([call({ items: items(['in_progress', 'pending']) }), { isWrapUp: true, plan: {} }, call({ items: items(['in_progress']) })], { isTurnOver: true })
   expect(tasks.map(task => task.status)).toEqual(['in_progress'])
+  const over = replayDesk([call({ items: items(['in_progress', 'pending']) }), { isWrapUp: true, plan: {} }], { isTurnOver: true })
+  expect(over.map(task => task.status)).toEqual(['completed', 'completed'])
+})
+
+test('a wrap-up within a turn, or followed by more of the list, ticks nothing off', () => {
+  const open = [call({ items: items(['completed', 'in_progress', 'pending']) }), { isWrapUp: true, plan: {} }]
+  expect(replayDesk(open, { isTurnOver: false }).map(task => task.status)).toEqual(['completed', 'in_progress', 'pending'])
+  const after = replayDesk([...open, call({ done: [] })], { isTurnOver: true })
+  expect(after.map(task => task.status)).toEqual(['completed', 'in_progress', 'pending'])
 })
 
 test('a plan with a helper at work is not "waiting", and an unknown wait has no made-up age', () => {

@@ -35,7 +35,7 @@ type Timer = { cancel: () => void }
 
 // Session-local facts. `isSettled`: a finished plan's status line was cleared. `touchedAt`: the last
 // time the plan or the step under way moved; `quiet` re-checks the status line once that goes stale.
-const flags = { cwd: '', isStatusLine: false, isSettled: false, touchedAt: -1, quiet: null as Timer | null, status: null as string | undefined | null }
+const flags = { cwd: '', isWrapUpPending: false, isStatusLine: false, isSettled: false, touchedAt: -1, quiet: null as Timer | null, status: null as string | undefined | null }
 
 // Every sync recomputes the status line; it is sent only when its words change.
 function showStatus($: EngineInterface, text: string | undefined): void {
@@ -149,12 +149,12 @@ async function afterFile($: EngineInterface, call: Call): Promise<void> {
 }
 
 // The desktop list as the main conversation's earlier update_plan and wrap_up calls built it; [] if unreadable.
-async function deskTasks($: EngineInterface, skipId?: unknown): Promise<PlanTask[]> {
+async function deskTasks($: EngineInterface, skipId?: unknown, isTurnOver = false): Promise<PlanTask[]> {
   try {
     const uses = (await $.session.messages()).flatMap(message => (message.role === 'assistant' ? (message.toolUses ?? []) : []))
     const calls = uses.filter(use => (use.tool === DESK_PLAN || use.tool === DESK_WRAP_UP) && use.tool_use_id !== skipId && use.isError !== true)
 
-    return replayDesk(calls.map(use => ({ isWrapUp: use.tool === DESK_WRAP_UP, plan: use.input })))
+    return replayDesk(calls.map(use => ({ isWrapUp: use.tool === DESK_WRAP_UP, plan: use.input })), { isTurnOver })
   } catch (error) {
     $.ui.log(`plan-steps: transcript not readable (${error instanceof Error ? error.message : 'unknown'})`, { to: 'debug' })
 
@@ -170,7 +170,8 @@ async function afterTasks($: EngineInterface, call: Call, ran: Ran): Promise<voi
     const before = await deskTasks($, call.tool_use_id)
     await setTasks($, tasks => fromDeskPlan(before.length > 0 ? before : tasks, call))
   }
-  if (call.tool === DESK_WRAP_UP && isMainLoop && (await read($, tasksAtom)).length > 0) await setTasks($, finished)
+  // The app ticks its list off when the turn ends after a wrap-up (turn.complete below), not at the call itself.
+  if (call.tool === DESK_WRAP_UP && isMainLoop) flags.isWrapUpPending = true
   if (call.tool === 'TaskCreate') {
     const subject = String(call.subject ?? '')
     await setTasks($, tasks => createTask(withoutRestored(tasks), { id: createdId(ran.result, withoutRestored(tasks)), subject }))
@@ -227,7 +228,7 @@ function lifecycle(on: On): void {
     // A resumed or restarted session holds its desktop list only in the transcript. When it last moved is unknown,
     // so it is not said to run (a days-old plan would read live); the next move of the step brings it back.
     if ((await read($, tasksAtom)).length === 0 && (await $.session.turns().catch(() => 0)) > 0) {
-      const rebuilt = await deskTasks($)
+      const rebuilt = await deskTasks($, undefined, true)
       if (rebuilt.length > 0) await update($, tasksAtom, () => rebuilt)
     }
     const plan = await currentPlan($)
@@ -259,12 +260,16 @@ function tracking(on: On): void {
     if (agentId !== undefined) {
       await update($, tracksAtom, tracks => settleAgents(tracks, agent => agent.agentId === agentId, { isRunning: false }))
     }
+    const isWrapped = agentId === undefined && flags.isWrapUpPending
+    if (agentId === undefined) flags.isWrapUpPending = false
+    if (isWrapped && e.reason === 'answer' && (await read($, tasksAtom)).length > 0) await setTasks($, finished)
 
     return next(e)
   }).catch(($, e, next) => next(e))
 
   // A finished plan keeps its line until the person moves on.
   on('prompt.submit', async ($, e, next) => {
+    flags.isWrapUpPending = false
     flags.isSettled = (await currentPlan($))?.steps.every(step => step.status === 'completed') ?? false
     if (flags.isSettled) await sync($)
 

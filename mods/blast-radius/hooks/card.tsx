@@ -1,10 +1,11 @@
 // The confirm card, drawn in the band above the prompt: Svg parts on desktop, the same words
 // as text on the terminal, where the safe answer (Keep my work) holds the focus; a desktop
 // has a pointer, and the person may be typing in the prompt.
-// A danger card has a single Flare frame; a caution card a round Amber one (DESIGN.md §4).
+// A danger card has a single Flare frame; a caution card a round Amber one (DESIGN.md §4). Frames are theme
+// keys and the card has no fill of its own, so it sits on whatever ground the app paints (rule A).
 
 import { headerSvg, bannerSvg, listSvg } from './svg-card'
-import { palette, role, TERMINAL_KEY } from './theme'
+import { TERMINAL_KEY } from './theme'
 import type { Row, View } from './view'
 import { words } from './words'
 
@@ -55,7 +56,7 @@ function toggleOf(ui: Ui, props: CardProps) {
   )
 }
 
-function actions(ui: Ui, props: CardProps, look: { lo: string | undefined; hasFocus: boolean }) {
+function actions(ui: Ui, props: CardProps, look: { hasFocus: boolean }) {
   const { Box, Button, Text } = ui
   const said = words()
   if (props.phase === 'striking') {
@@ -68,7 +69,7 @@ function actions(ui: Ui, props: CardProps, look: { lo: string | undefined; hasFo
     <Box key="actions" flexDirection="row" flexWrap="wrap" gap={1} alignItems="center">
       <Button key="run" label={props.view.action.label} hotkey={props.view.action.hotkey} variant="secondary" onPress={props.onRun} />
       <Button key="cancel" label={props.view.cancel.label} hotkey={props.view.cancel.hotkey} variant="secondary" {...(look.hasFocus ? { autoFocus: true } : {})} onPress={props.onCancel} />
-      <Box key="holder" marginLeft={1}><Text {...(look.lo === undefined ? { dimColor: true } : { color: look.lo })}>{said.holder}</Text></Box>
+      <Box key="holder" marginLeft={1}><Text dimColor>{said.holder}</Text></Box>
     </Box>
   )
 }
@@ -77,7 +78,6 @@ export function desktopCard(ui: Ui, props: CardProps) {
   const { Box, Svg } = ui
   const width = svgWidth(props.columns)
   const { view } = props
-  const neutral = palette(props.isLight)
   const rows = props.isExpanded ? view.rows : foldedRows(view.rows)
   const head = headerSvg(view, width)
   const banner = view.banner === null ? null : bannerSvg(view.banner, width)
@@ -88,12 +88,12 @@ export function desktopCard(ui: Ui, props: CardProps) {
   const alt = rows.map(row => [row.name, row.count, row.size].filter(Boolean).join(' ')).join('; ')
 
   return (
-    <Box flexDirection="column" borderStyle={FRAME[view.tone]} borderColor={role(view.tone, props.isLight).line} backgroundColor={neutral.card} paddingX={2} paddingY={1} gap={1}>
+    <Box flexDirection="column" borderStyle={FRAME[view.tone]} borderColor={TERMINAL_KEY[view.tone]} paddingX={2} paddingY={1} gap={1}>
       <Svg key="head" source={head.source} alt={headAlt} width={width} height={head.height} />
       {banner === null ? null : <Svg key="banner" source={banner.source} alt={view.banner?.text ?? ''} width={width} height={banner.height} />}
       {rows.length === 0 ? null : <Svg key="list" source={list.source} alt={alt} width={width} height={list.height} isInteractive={isStruck ? true : undefined} />}
       {toggleOf(ui, props)}
-      {actions(ui, props, { lo: neutral.lo, hasFocus: false })}
+      {actions(ui, props, { hasFocus: false })}
     </Box>
   )
 }
@@ -185,7 +185,7 @@ export function terminalCard(ui: Ui, props: CardProps) {
       {view.banner === null ? null : <Text color={TERMINAL_KEY[view.banner.tone]}>{`! ${view.banner.text}`}</Text>}
       <Box flexDirection="column" marginTop={1}>{rows.map((row, i) => terminalRow(ui, row, { index: i, isStruck: props.phase === 'striking' }))}</Box>
       {toggleOf(ui, props)}
-      <Box marginTop={1}>{actions(ui, props, { lo: undefined, hasFocus: true })}</Box>
+      <Box marginTop={1}>{actions(ui, props, { hasFocus: true })}</Box>
     </Box>
   )
 }

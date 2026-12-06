@@ -4,13 +4,13 @@ import { t, tradeWord } from './i18n'
 import { lookOf } from './identity'
 import { HOME_LOOK } from './mood-svg'
 import { ROW_CSS, thoughtOf } from './row-acts'
-import { CARD_CSS, CARD_DEFS, cardSvg, hoverPair } from './strip-card'
+import { CARD_CSS, CARD_DEFS, cardSvg, hopCss, hoverPair } from './strip-card'
 import type { CardLine } from './strip-card'
 import { crewSvg, minutesText, roughCost } from './strip-crew'
 import type { Helper } from './strip-crew'
 import { groundY, landOf, SCENE_H } from './strip-land'
 import { mateSvg, mateX, ownBubble, ownRoom } from './strip-mate'
-import { SCENE_CSS, walkInCss } from './strip-motion'
+import { DROP_CSS, SCENE_CSS, walkInCss } from './strip-motion'
 import { EDGE, isDone, stoneHovers, trackSvg } from './strip-stones'
 import type { Talk } from './strip-team'
 import { bubble, HAPPY, THOUGHT, WORRIED } from './strip-thought'
@@ -55,6 +55,8 @@ export type SceneSpec = {
   ticked?: readonly number[]
   lead?: { busyMs: number; cost: number }
   now?: number
+  /** Drawn over the window's own sky and land (`/skin world on`): the ground alone under the crabs, a new helper drops in. */
+  isOpen?: boolean
 }
 
 export type Layout = { x0: number; x1: number; at: number[]; stand: number; standIndex: number }
@@ -127,7 +129,7 @@ function leadSvg(spec: SceneSpec, lay: Layout, mate: number | undefined): { svg:
   const mine = spec.talk?.mine ?? null
   const room = ownRoom({ from: lay.stand - LEAD_W / 2 + OWN_FROM, mate, width: spec.width })
   const own = mine === null ? '' : ownBubble(mine, { from: OWN_FROM, top: -GRID.feet * LEAD_SCALE, maxW: room })
-  const who = `<g class="${lead.breath}">${lead.body}</g>${lead.extra}${own}`
+  const who = `<g class="lift lift-lead"><g class="${lead.breath}">${lead.body}</g>${lead.extra}${own}</g>`
   const walk = isWalkingIn && spec.from !== undefined ? `${walkInCss(spec.from, lay.stand)}<g class="walkin">${who}</g>` : who
   const target = { x: lay.stand, y: groundY(lay.stand) - LEAD_HIT.halfH, ...LEAD_HIT }
   const hover = hoverPair(target, cardSvg('lead', leadLines(spec, lay, lead.doing), target, { width: spec.width, height: SCENE_H }))
@@ -145,16 +147,23 @@ function altOf(spec: SceneSpec): string {
 
 /** The scene at `width` px, and what it says in words. */
 export function sceneSvg(spec: SceneSpec): { source: string; alt: string } {
+  const { markup, mateAlt } = inner(spec)
+
+  return { source: paneSvg(spec.width, SCENE_H, markup), alt: [altOf(spec), mateAlt].filter(Boolean).join(' · ') }
+}
+
+function inner(spec: SceneSpec): { markup: string; mateAlt: string } {
   const lay = layoutOf(spec)
   const box = { width: spec.width, height: SCENE_H }
-  const land = landOf(spec.width, spec.sky)
+  const isOpen = spec.isOpen === true
+  const land = landOf(spec.width, spec.sky, isOpen)
   const x = spec.talk === undefined ? undefined : mateX(lay)
   const mate = spec.talk === undefined || x === undefined ? undefined : mateSvg({ talk: spec.talk, x, stand: lay.stand, width: spec.width })
-  const crew = crewSvg({ box, at: lay.at, standIndex: lay.standIndex, stand: lay.stand, steps: spec.steps, helpers: spec.helpers ?? [], now: spec.now ?? 0 })
+  const crew = crewSvg({ box, at: lay.at, standIndex: lay.standIndex, stand: lay.stand, steps: spec.steps, helpers: spec.helpers ?? [], now: spec.now ?? 0, isOpen })
   const lead = leadSvg(spec, lay, x)
   // Hit areas and cards go last, over everything: stones, then helpers, then the session's crab on top.
   const top = stoneHovers(spec.steps, lay, box) + crew.hovers + lead.hover
   const body = `<defs>${CARD_DEFS}</defs>${land.open}${land.back}${trackSvg(spec.steps, lay, { ticked: spec.ticked ?? [], isLive: spec.crew.some(a => a.isMain === true) })}${mate?.svg ?? ''}${crew.svg}${lead.svg}${land.front}${top}${land.close}`
 
-  return { source: paneSvg(spec.width, SCENE_H, SCHEME + SCENE_CSS + ROW_CSS + CARD_CSS + body), alt: [altOf(spec), mate?.alt ?? ''].filter(Boolean).join(' · ') }
+  return { markup: SCHEME + SCENE_CSS + (isOpen ? DROP_CSS : '') + ROW_CSS + CARD_CSS + hopCss(['lead', ...crew.keys]) + body, mateAlt: mate?.alt ?? '' }
 }

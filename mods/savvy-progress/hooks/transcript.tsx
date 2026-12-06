@@ -1,14 +1,16 @@
 import { atom, read } from 'claude-code'
-import type { Register } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
 
 import type { AgentRun } from '../types'
 import { isNewestWords, isRunning, textKey } from './agents'
+import { isWorldAsked, stripIo } from './band-io'
 import { breakable } from './finding'
 import { outsideTree } from './outside-view'
 import { pinned } from './pin'
 import { agentCard } from './row-crab'
 import type { AgentCard, CardLine } from './row-crab'
 import { STEP_TOOL, TOOL } from './state'
+import { openScene } from './strip'
 
 // The `progress` and `step` calls only feed the band and the panel, which already show what they
 // said; their rows ("savvy-progress:progress 2ms") were noise in the transcript. A call that went
@@ -23,6 +25,10 @@ const OWN = new Set<string>([TOOL, STEP_TOOL])
 const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
 
 const crewRow = atom({ plugin: 'savvy-progress', key: 'crewRow' } as const, '')
+const newestRow = atom({ plugin: 'savvy-progress', key: 'newestRow' } as const, '')
+
+// The width the open scene is drawn for: a conversation column's; a narrower one draws it smaller.
+const SCENE_W = 720
 
 /**
  * The agents that stand at some rows of the conversation. One at work follows the conversation: it stands at its
@@ -110,12 +116,34 @@ const nothing = (ui: Ui) => {
   return <Box />
 }
 
+// With the skins mod's `/skin world on` (desktop only) the session's scene is in the conversation: drawn open under
+// its newest row, and moving down with it. `newest` is read only then, so a closed look redraws no row when it moves.
+type World = { isOn: boolean; newest: string }
+const OFF: World = { isOn: false, newest: '' }
+
+async function worldOf($: EngineInterface, surface: string): Promise<World> {
+  if (surface !== 'desktop' || !(await isWorldAsked($))) return OFF
+  return { isOn: true, newest: await read($, newestRow) }
+}
+
+// The helpers at work are the scene's crabs in that look: only the ones that ended keep their cards at their rows.
+const cardsShown = (crew: readonly AgentRun[], world: World): AgentRun[] => (world.isOn ? crew.filter(run => !isRunning(run)) : [...crew])
+
+async function sceneOf($: EngineInterface, ui: Ui) {
+  const { Svg } = ui
+  const scene = await openScene(stripIo($), SCENE_W)
+
+  return <Svg key="savvy-world-scene" source={scene.source} alt={scene.alt} isInteractive />
+}
+
 export function onTranscript(on: On): void {
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     if (isQuietCall(e.props)) return nothing($.ui.resolve(e) as Ui)
+    const world = await worldOf($, e.surface)
     // Only the desktop draws pictures in a row; the engine's row stays, with the agents that stand there beneath it.
-    const crew = e.surface === 'desktop' ? crewAt(await read($, agents), [e.props.tool_use_id], await read($, crewRow)) : []
-    if (crew.length === 0) return next(e)
+    const crew = e.surface === 'desktop' ? cardsShown(crewAt(await read($, agents), [e.props.tool_use_id], await read($, crewRow)), world) : []
+    const isSceneHere = world.isOn && e.props.tool_use_id === world.newest
+    if (crew.length === 0 && !isSceneHere) return next(e)
     const ui = $.ui.resolve(e) as Ui
     const { Box } = ui
 
@@ -123,16 +151,19 @@ export function onTranscript(on: On): void {
       <Box flexDirection="column" rowGap={1}>
         {await next(e)}
         {crewOf(ui, crew, e.props.tool_use_id)}
+        {isSceneHere ? await sceneOf($, ui) : null}
       </Box>
     ))
   })
 
   // The main loop's newest words, when they are the newest thing in the conversation: the helpers at work stand under them.
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
+    const world = await worldOf($, e.surface)
     const newest = await read($, crewRow)
     const row = textKey(e.props.text)
-    const crew = e.surface === 'desktop' ? crewAt(await read($, agents), [isNewestWords(row, newest) ? newest : row], newest) : []
-    if (crew.length === 0) return next(e)
+    const crew = e.surface === 'desktop' ? cardsShown(crewAt(await read($, agents), [isNewestWords(row, newest) ? newest : row], newest), world) : []
+    const isSceneHere = world.isOn && isNewestWords(row, world.newest)
+    if (crew.length === 0 && !isSceneHere) return next(e)
     const ui = $.ui.resolve(e) as Ui
     const { Box } = ui
 
@@ -140,6 +171,7 @@ export function onTranscript(on: On): void {
       <Box flexDirection="column" rowGap={1}>
         {await next(e)}
         {crewOf(ui, crew)}
+        {isSceneHere ? await sceneOf($, ui) : null}
       </Box>
     ))
   })
@@ -156,8 +188,11 @@ export function onTranscript(on: On): void {
     if (calls.length > 0 && calls.every(isQuietCall)) return nothing($.ui.resolve(e) as Ui)
     // A folded run hides its rows, so the agents it started stand under its fold line instead.
     const rows = calls.flatMap(call => call.tool_use_id ?? [])
-    const workers = e.surface === 'desktop' ? crewAt(await read($, agents), rows, await read($, crewRow)) : []
-    if (workers.length === 0) return next(e)
+    const world = await worldOf($, e.surface)
+    const workers = e.surface === 'desktop' ? cardsShown(crewAt(await read($, agents), rows, await read($, crewRow)), world) : []
+    // Open, the run shows its rows and the newest of them carries the scene itself.
+    const isSceneHere = world.isOn && !e.props.isExpanded && rows.includes(world.newest)
+    if (workers.length === 0 && !isSceneHere) return next(e)
     const ui = $.ui.resolve(e) as Ui
     const { Box } = ui
 
@@ -165,6 +200,7 @@ export function onTranscript(on: On): void {
       <Box flexDirection="column" rowGap={1}>
         {await next(e)}
         {crewOf(ui, workers)}
+        {isSceneHere ? await sceneOf($, ui) : null}
       </Box>
     ))
   })

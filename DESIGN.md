@@ -222,6 +222,10 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   zeminidir; figür yok. Kural D burada da geçerli: tur sürerken bulutlar hızlanır ve tepelerin ardından Kiln
   kıvılcımları yükselir, biten turun ufku Moss, başarısızın Flare ışır, dinlenirken gök neredeyse durur. Kaynakta
   saniyeyle değişen şey yoktur: çizim ancak saat dilimi, hava ya da durum değişince yeniden kurulur.
+- **dünya (masaüstü, `/skin world on`, gökyüzünden önce gelir):** arka planda aynı gök ve pencerenin dibinde arazi;
+  mesaj kutusunun üstü boştur. Şeridin sahnesi (plan yolu, oturumun yengeci, yardımcılar; kartlar süre ve maliyetle)
+  çerçevesiz, sohbetin içinde en yeni satırın altında çizilir ve sohbet uzadıkça aşağı iner. Çalışan yardımcıların
+  kartı o satırda ayrıca çizilmez; yeni yardımcı sahneye yukarıdan düşer. Cam gökyüzününkinden açıktır (0.58).
 
 ## 8. Kod kuralları
 Dosya ≤300 satır, fonksiyon ≤40 satır, ≤3 parametre, sihirli sayı yok, boş catch yok. Davranış testi;

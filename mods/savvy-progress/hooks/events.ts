@@ -32,6 +32,7 @@ const job = atom({ plugin: 'savvy-progress', key: 'job' } as const, null)
 const now = atom({ plugin: 'savvy-progress', key: 'now' } as const, 0)
 const tasks = atom({ plugin: 'savvy-progress', key: 'tasks' } as const, [])
 const crewRow = atom({ plugin: 'savvy-progress', key: 'crewRow' } as const, '')
+const newestRow = atom({ plugin: 'savvy-progress', key: 'newestRow' } as const, '')
 // Calls that draw no row in the conversation (the app's own lists, this mod's progress): helpers cannot stand there.
 const NO_ROW = /^mcp__(ccd_|savvy-progress__)/
 const limit = atom({ plugin: 'savvy-progress', key: 'limit' } as const, null)
@@ -166,8 +167,11 @@ function onActivity(on: On): void {
     const id = typeof call.tool_use_id === 'string' ? call.tool_use_id : undefined
     // A mod's own background calls (transceiver polling ArtifactData) are no loop's work.
     const isModelCall = next.origin.plugin === 'engine'
+    const isMainRow = isModelCall && agentId === undefined && id !== undefined && !NO_ROW.test(name)
+    // Every new row of the main loop's own work is the conversation's newest, where the open scene stands.
+    if (isMainRow && (await read($, newestRow)) !== id) await update($, newestRow, () => id ?? '')
     // While helpers work, each new row of the main loop's own work becomes the place they stand.
-    const isNewRow = isModelCall && agentId === undefined && id !== undefined && !NO_ROW.test(name) && (await read($, crewRow)) !== id
+    const isNewRow = isMainRow && (await read($, crewRow)) !== id
     if (isNewRow && (await read($, agents)).some(a => a.isMain !== true && isRunning(a))) await update($, crewRow, () => id ?? '')
     const isTracked = isModelCall && name !== STEP_TOOL && (await read($, agents)).some(a => a.agentId === who)
     if (isTracked) {
@@ -228,6 +232,8 @@ function onSteps(on: On): void {
     const step = { answer: result.answer, calls: result.toolUses.length, sentAt: sent }
     // The main loop wrote: while helpers work, its newest words are where they stand, until its next call.
     const wrote = e.agentId ? '' : textKey(result.answer)
+    // Its newest words are the conversation's newest row, and stay so after the turn ends.
+    if (wrote !== '' && (await read($, newestRow)) !== wrote) await update($, newestRow, () => wrote)
     if (wrote !== '' && (await read($, agents)).some(a => a.isMain !== true && isRunning(a))) await update($, crewRow, () => wrote)
     await update($, agents, list => patchRun(list, agentId, a => heard({ ...withReason(facts ? stepUsage(reopen(a), facts) : a, step), stepAt: undefined }, at)))
     // A helper's reply with no calls ends its turn. A turn a background task's notice woke brings no

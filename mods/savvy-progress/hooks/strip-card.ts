@@ -97,7 +97,11 @@ export const CARD_DEFS = '<filter id="csh" x="-10%" y="-10%" width="120%" height
 // The card floats over the scene's own sky, so it is nearly opaque: its words must read over hills and crabs.
 export const CARD_CSS = `<style>
 .hk{fill:currentColor;color:#000;fill-opacity:0;cursor:default;transition:fill-opacity .12s ease-out}.hk:hover{fill-opacity:.06}
-.cd{opacity:0;pointer-events:none;transition:opacity .12s ease-out}.hk:hover+.cd{opacity:1;transition-delay:.06s}
+.cd{opacity:0;translate:0 6px;pointer-events:none;transition:opacity .14s ease-out,translate .22s cubic-bezier(.2,.8,.2,1)}.hk:hover+.cd{opacity:1;translate:0 0;transition-delay:.06s}
+.lift{transition:translate .2s cubic-bezier(.2,.8,.2,1)}
 .cbg{fill:rgba(255,255,255,.96);stroke:rgba(0,0,0,.14);stroke-width:1}.ct{fill:rgba(0,0,0,.9)}.cl{fill:rgba(0,0,0,.52)}
 @media (prefers-color-scheme: dark){.hk{color:#fff}.cbg{fill:rgba(12,14,20,.9);stroke:rgba(255,255,255,.14)}.ct{fill:rgba(255,255,255,.92)}.cl{fill:rgba(255,255,255,.52)}}
 </style>`
+
+/** The crab whose card is `key` hops while the pointer is on its hit area: the hit areas lie over the crabs, so the area answers for them. */
+export const hopCss = (keys: readonly string[]): string => `<style>${keys.map(key => `g:has(>.hk:hover+.cd-${key}) .lift-${key}{translate:0 -5px}`).join('')}</style>`

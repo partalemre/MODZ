@@ -1614,7 +1614,7 @@ function teeOf(call, before) {
 }
 const isShaping = (call) => FILTERS.has(base(call.name)) && !HEAVY.has(commandKind(call));
 const weightOf = (call) => WEIGHT.indexOf(commandKind(call));
-function leadOf$1(pipe) {
+function leadOf$2(pipe) {
   const plain = pipe.map(callOf).filter((call) => call !== null);
   const calls = plain.map((call, i) => teeOf(fedOf(call, plain.slice(0, i)), plain.slice(0, i)));
   const working = calls.filter((call) => !isShaping(call) && !isSilent$1(call) && !(calls.length > 1 && isWait(call)));
@@ -1623,7 +1623,7 @@ function leadOf$1(pipe) {
   return heaviest ?? working[0] ?? calls[0] ?? null;
 }
 function leadsOf(command, depth = 0) {
-  const leads = stepsOf$1(command).map((pipe) => leadOf$1(pipe)).filter((call) => call !== null).flatMap((call) => {
+  const leads = stepsOf$1(command).map((pipe) => leadOf$2(pipe)).filter((call) => call !== null).flatMap((call) => {
     const inline = depth < INLINE_DEPTH ? inlineOf(call) : null;
     return inline === null ? [call] : leadsOf(inline, depth + 1);
   });
@@ -3799,6 +3799,14 @@ const weatherOf = ($, now) => {
   }
   return weatherSeen.kind;
 };
+async function isWorldAsked($) {
+  try {
+    const prefs = (await $.state.get({ plugin: "skins", key: "prefs" })).value;
+    return prefs?.world === true;
+  } catch {
+    return false;
+  }
+}
 const stripIo = ($) => ({
   usage: () => $.session.usage(),
   now: () => $.clock.now(),
@@ -3967,19 +3975,32 @@ const specks = (width) => Array.from({ length: SPECKS }, (_, i) => {
   return `<rect class="speck" x="${x.toFixed(1)}" y="${(groundY(x) + 4 + rnd(i, 11) * 9).toFixed(1)}" width="1.6" height="1.6"/>`;
 }).join("");
 const LIGHT = { dawn: ["#FF9E6B", 0.07], dusk: ["#FF7A45", 0.1], night: ["#0A1236", 0.22] };
-function landOf(width, sky) {
+const SOF = (_width) => `<linearGradient id="sof" gradientUnits="userSpaceOnUse" x1="0" y1="${BASE - 6}" x2="0" y2="${SCENE_H - FADE_END}"><stop class="sg" offset="0"/><stop class="sg" offset="1" stop-opacity="0"/></linearGradient>`;
+const OPEN_FADE = { side: 0.1, top: 0.42 };
+function openLand(width, phase, parts, decor) {
+  const side = `<linearGradient id="ed-g"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="${OPEN_FADE.side}" stop-color="#fff"/><stop offset="${1 - OPEN_FADE.side}" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`;
+  const top = `<linearGradient id="ed-t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000"/><stop offset="${OPEN_FADE.top}" stop-color="#000" stop-opacity="0"/></linearGradient>`;
+  const mask = `<mask id="ed-m"><rect width="${width}" height="${SCENE_H}" fill="url(#ed-g)"/></mask><mask id="ed-a"><rect width="${width}" height="${SCENE_H}" fill="url(#ed-g)"/><rect width="${width}" height="${SCENE_H}" fill="url(#ed-t)"/></mask>`;
+  const faded = (inner) => `<g mask="url(#ed-m)">${inner}</g>`;
+  return { open: `${landCss(phase)}<defs>${side}${top}${mask}</defs><g><g mask="url(#ed-a)">${parts.air}</g>${faded(parts.ground)}`, back: faded(decor.back), front: faded(decor.front), close: "</g>" };
+}
+function landOf(width, sky, isOpen = false) {
   const { phase } = sky;
   const under = (y) => `${curve(y, 0, width)}L${width} ${SCENE_H}L0 ${SCENE_H}Z`;
   const fadeOut = `<stop offset="0" stop-color="#fff"/><stop offset=".66" stop-color="#fff" stop-opacity=".6"/><stop offset=".9" stop-color="#fff" stop-opacity="0"/>`;
-  const defs = `<defs><clipPath id="win"><rect width="${width}" height="${SCENE_H}" rx="${RADIUS$1}"/></clipPath><linearGradient id="skf" x1="0" y1="0" x2="0" y2="1">${fadeOut}</linearGradient><mask id="skm"><rect width="${width}" height="${SCENE_H}" fill="url(#skf)"/></mask><linearGradient id="skc" x1="0" y1="0" x2="0" y2="1"><stop class="s0" offset="0"/><stop class="s1" offset=".72"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="currentColor" stop-opacity=".5"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient><linearGradient id="fogg" x1="0" y1="0" x2="0" y2="1"><stop class="fg" offset="0" stop-opacity="0"/><stop class="fg" offset=".55"/><stop class="fg" offset="1" stop-opacity="0"/></linearGradient><linearGradient id="sof" gradientUnits="userSpaceOnUse" x1="0" y1="${BASE - 6}" x2="0" y2="${SCENE_H - FADE_END}"><stop class="sg" offset="0"/><stop class="sg" offset="1" stop-opacity="0"/></linearGradient></defs>`;
+  const defs = `<defs><clipPath id="win"><rect width="${width}" height="${SCENE_H}" rx="${RADIUS$1}"/></clipPath><linearGradient id="skf" x1="0" y1="0" x2="0" y2="1">${fadeOut}</linearGradient><mask id="skm"><rect width="${width}" height="${SCENE_H}" fill="url(#skf)"/></mask><linearGradient id="skc" x1="0" y1="0" x2="0" y2="1"><stop class="s0" offset="0"/><stop class="s1" offset=".72"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="currentColor" stop-opacity=".5"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient><linearGradient id="fogg" x1="0" y1="0" x2="0" y2="1"><stop class="fg" offset="0" stop-opacity="0"/><stop class="fg" offset=".55"/><stop class="fg" offset="1" stop-opacity="0"/></linearGradient>${SOF()}</defs>`;
   const decor = decorOf(width);
-  const air = `<g mask="url(#skm)"><rect class="sky" width="${width}" height="${SCENE_H}" fill="url(#skc)"/>${heavens(sky, width)}<g class="pf"><path class="hill" d="${under(farY$1)}"/></g><g class="pn"><path class="hill2" d="${under(hillY)}"/>${pines$1(width)}</g></g>`;
+  const hills = `<g class="pf"><path class="hill" d="${under(farY$1)}"/></g><g class="pn"><path class="hill2" d="${under(hillY)}"/>${pines$1(width)}</g>`;
+  const air = `<g mask="url(#skm)"><rect class="sky" width="${width}" height="${SCENE_H}" fill="url(#skc)"/>${heavens(sky, width)}${hills}</g>`;
   const ground = `<path d="${under(groundY)}" fill="url(#sof)"/>${specks(width)}<path class="turf" d="${curve(groundY, 0, width)}" fill="none" stroke-width="1.5" stroke-linecap="round"/>`;
+  if (isOpen)
+    return openLand(width, phase, { air: `${defs}<g mask="url(#skm)">${hills}</g>`, ground }, decor);
   const light = LIGHT[phase] === undefined ? "" : `<rect width="${width}" height="${SCENE_H}" fill="${LIGHT[phase]?.[0]}" opacity="${LIGHT[phase]?.[1]}" pointer-events="none"/>`;
   return { open: `${landCss(phase)}${defs}<g clip-path="url(#win)">${air}${ground}`, back: decor.back, front: decor.front + light + (sky.weather === "fog" ? fog(width) : "") + falling$1(sky.weather, width), close: "</g>" };
 }
 
 const SKY_SCENE = "modz-sky";
+const WORLD_SCENE = "modz-world";
 const W$1 = 1600;
 const H = 1000;
 const HORIZON = 868;
@@ -4121,6 +4142,44 @@ function backdropSvg({ sky, mood, at = 0 }) {
   const land = `<path class="b-far" d="${under(farY)}"/>${horizon}<path class="b-mid" d="${under(midY)}"/>${isWorking ? embers() : ""}<path class="b-near" d="${under(nearY)}"/>${pines()}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W$1} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMax slice">${css(sky.phase, clouds.css)}<defs>${SKY_DEF}</defs><g class="b-art"><rect class="b-sky" width="${W$1}" height="${H}" fill="url(#b-sky)"/>${heavens}${land}${falling(sky.weather)}</g></svg>`;
 }
+const FOOT = { ground: 150, wide: 3200 };
+const RIDGE_STEP = 24;
+const worldFar = (x) => FOOT.ground + 150 + 30 * Math.sin(x / 330 + 2.4) + 11 * Math.sin(x / 140 + 0.9);
+const worldMid = (x) => FOOT.ground + 100 + 22 * Math.sin(x / 260 + 5.1) + 8 * Math.sin(x / 96 + 1.7);
+const worldNear = (x) => FOOT.ground + 52 + 14 * Math.sin(x / 210 + 0.2) + 6 * Math.sin(x / 88 + 2);
+const worldUnder = (y) => {
+  const points = Array.from({ length: FOOT.wide / RIDGE_STEP + 1 }, (_, i) => `L${i * RIDGE_STEP} ${(-y(i * RIDGE_STEP)).toFixed(0)}`).join("");
+  return `M0 0${points}L${FOOT.wide} 0Z`;
+};
+const PINE_D = PINE.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}z`).join("");
+const WORLD_PINES = { every: 104, skip: 0.28, size: 2.4, grow: 2.2 };
+const worldPines = () => {
+  let out = "";
+  for (let i = 0;30 + i * WORLD_PINES.every < FOOT.wide; i += 1) {
+    if (rnd(i, 51) < WORLD_PINES.skip)
+      continue;
+    const x = 30 + i * WORLD_PINES.every + rnd(i, 52) * 70;
+    out += `<path class="b-pine" transform="translate(${x.toFixed(0)},${(2 - worldNear(x)).toFixed(0)}) scale(${(WORLD_PINES.size + rnd(i, 53) * WORLD_PINES.grow).toFixed(2)})" d="${PINE_D}"/>`;
+  }
+  return out;
+};
+const worldEmbers = () => Array.from({ length: EMBERS }, (_, i) => {
+  const size = rnd(i, 32) > 0.6 ? 6 : 4;
+  const beat = `animation-duration:${(6 + rnd(i, 33) * 5).toFixed(1)}s;animation-delay:-${(rnd(i, 34) * 11).toFixed(1)}s`;
+  return `<rect class="b-em" x="${((i + rnd(i, 31)) * 100 / EMBERS).toFixed(1)}%" y="${-(worldMid(i * 97) + 4).toFixed(0)}" width="${size}" height="${size}" style="${beat};--b-rise:${(-150 - rnd(i, 35) * 170).toFixed(0)}px"/>`;
+}).join("");
+const fromFoot = (inner) => `<svg x="0" y="100%" width="100%" height="1" overflow="visible">${inner}</svg>`;
+function worldSvg({ sky, mood, at = 0 }) {
+  const isWorking = mood === "working";
+  const isDull = isDullOf(sky.weather);
+  const clouds = cloudsOf(sky, Math.floor(at / SECOND_MS) % CROSS_S);
+  const tint = MOOD[mood];
+  const glow = tint === undefined ? "" : `${glowDef("b-g-mood", tint)}<ellipse class="b-hz${isWorking ? " b-breath" : " b-in"}" cx="50%" cy="${-worldMid(0)}" rx="62%" ry="170" fill="url(#b-g-mood)"/>`;
+  const heavens = `${sky.phase === "night" && !isDull ? `<g class="b-star">${stars()}</g>` : ""}<g${isDull ? ' opacity=".35"' : ""}>${lightOf(sky)}</g>${isDull ? `<rect class="b-veil" width="${W$1}" height="${H}"/>` : ""}${clouds.svg}`;
+  const air = `<svg width="100%" height="100%" viewBox="0 0 ${W$1} ${H}" preserveAspectRatio="xMidYMax slice"><g class="b-art"><rect class="b-sky" width="${W$1}" height="${H}" fill="url(#b-sky)"/>${heavens}${falling(sky.weather)}</g></svg>`;
+  const land = fromFoot(`<g class="b-art"><path class="b-far" d="${worldUnder(worldFar)}"/>${glow}<path class="b-mid" d="${worldUnder(worldMid)}"/>${isWorking ? worldEmbers() : ""}<path class="b-near" d="${worldUnder(worldNear)}"/>${worldPines()}</g>`);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">${css(sky.phase, clouds.css)}<defs>${SKY_DEF}</defs>${air}${land}</svg>`;
+}
 
 const crab$5 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
 const skyStep = atom({ plugin: "savvy-progress", key: "skyStep" }, "");
@@ -4153,15 +4212,16 @@ function onBackdrop(on) {
   on("ui.render", { component: "Backdrop" }, async ($, e, next) => {
     const ui = $.ui.resolve(e);
     const asked = e.props;
-    if (asked.scene !== SKY_SCENE || asked.plugin !== PAINTER || !("Svg" in ui))
+    const isWorld = asked.scene === WORLD_SCENE;
+    if (asked.scene !== SKY_SCENE && !isWorld || asked.plugin !== PAINTER || !("Svg" in ui))
       return next(e);
     const { Svg } = ui;
     watch($);
     await read($, skyStep);
     const spec = await specOf($);
-    const key = backdropKey(spec);
+    const key = `${String(asked.scene)} ${backdropKey(spec)}`;
     if (drawn$1?.key !== key)
-      drawn$1 = { key, source: backdropSvg(spec) };
+      drawn$1 = { key, source: isWorld ? worldSvg(spec) : backdropSvg(spec) };
     return h(Svg, {
       source: drawn$1.source,
       alt: t().backdropAlt,
@@ -4946,10 +5006,12 @@ const hoverPair = (target, card) => `<rect class="hk" x="${(target.x - target.ha
 const CARD_DEFS = '<filter id="csh" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity=".22"/></filter>';
 const CARD_CSS = `<style>
 .hk{fill:currentColor;color:#000;fill-opacity:0;cursor:default;transition:fill-opacity .12s ease-out}.hk:hover{fill-opacity:.06}
-.cd{opacity:0;pointer-events:none;transition:opacity .12s ease-out}.hk:hover+.cd{opacity:1;transition-delay:.06s}
+.cd{opacity:0;translate:0 6px;pointer-events:none;transition:opacity .14s ease-out,translate .22s cubic-bezier(.2,.8,.2,1)}.hk:hover+.cd{opacity:1;translate:0 0;transition-delay:.06s}
+.lift{transition:translate .2s cubic-bezier(.2,.8,.2,1)}
 .cbg{fill:rgba(255,255,255,.96);stroke:rgba(0,0,0,.14);stroke-width:1}.ct{fill:rgba(0,0,0,.9)}.cl{fill:rgba(0,0,0,.52)}
 @media (prefers-color-scheme: dark){.hk{color:#fff}.cbg{fill:rgba(12,14,20,.9);stroke:rgba(255,255,255,.14)}.ct{fill:rgba(255,255,255,.92)}.cl{fill:rgba(255,255,255,.52)}}
 </style>`;
+const hopCss = (keys) => `<style>${keys.map((key) => `g:has(>.hk:hover+.cd-${key}) .lift-${key}{translate:0 -5px}`).join("")}</style>`;
 
 const PIXEL_GLYPHS = {
   sparkle: ["X.....X", "X.X.X.X", ".XXXXX.", "XXXXXXX", ".X.X.X."],
@@ -5178,20 +5240,26 @@ function linesOf$1(h, now) {
   ];
 }
 const MOTION = { arrive: "arr", leave: "lv", "": "" };
+const OPEN_MOTION = { ...MOTION, arrive: "fallin" };
 function crewSvg(spec) {
   let svg = "";
   let hovers = "";
+  const keys = [];
+  const isOpen = spec.isOpen === true;
+  const motion = isOpen ? OPEN_MOTION : MOTION;
   for (const { helper, x } of placesOf(spec)) {
     const { run } = helper;
     const isAtWork = run.status === "running" && !isLeaving(helper);
     const body = crab$4(-W / 2, -FEET$1 * SCALE, { ...dressOf(run), look: lookOf$1(run), isWalking: isAtWork && IS_HANDS_ON[run.lastKind ?? "other"], isBusy: isAtWork, scale: SCALE });
     const breath = isAtWork && !IS_HANDS_ON[run.lastKind ?? "other"] ? "br" : "";
     const y = groundY(x) + 1;
-    svg += `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><g class="${MOTION[helper.motion]}"><g class="${breath}">${body}</g>${bubbleOf(helper)}</g></g>`;
+    const key = `h${run.id.replace(/[^\w-]/g, "")}`;
+    keys.push(key);
+    svg += `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><g class="${motion[helper.motion]}"><g class="lift lift-${key}"><g class="${breath}">${body}</g>${bubbleOf(helper)}</g></g></g>`;
     const target = { x, y: y - HIT$1.halfH, ...HIT$1 };
-    hovers += hoverPair(target, cardSvg(`h${run.id.replace(/[^\w-]/g, "")}`, linesOf$1(helper, spec.now), target, spec.box));
+    hovers += hoverPair(target, cardSvg(key, linesOf$1(helper, spec.now), target, spec.box));
   }
-  return { svg, hovers };
+  return { svg, hovers, keys };
 }
 
 const WORKING_MS = 10 * 60000;
@@ -5388,6 +5456,8 @@ const ONCE = `
 .lv{animation:lv .9s cubic-bezier(.4,0,1,1) .6s both}@keyframes lv{to{transform:translateY(8px);opacity:0}}
 .tk{stroke-dasharray:8;animation:tk .6s cubic-bezier(.2,.8,.2,1) .2s both}@keyframes tk{from{stroke-dashoffset:8}}
 `;
+const FALL_PX = 96;
+const DROP_CSS = `<style>.fallin{animation:fallin 1.5s both}@keyframes fallin{0%{transform:translateY(-${FALL_PX}px);animation-timing-function:cubic-bezier(.45,0,.9,.6)}56%{transform:translateY(0);animation-timing-function:ease-out}70%{transform:translateY(-7px);animation-timing-function:ease-in}82%{transform:translateY(0);animation-timing-function:ease-out}91%{transform:translateY(-2px)}100%{transform:translateY(0)}}</style>`;
 const SCENE_CSS = `<style>${ONCE}
 .br{animation:br 2.8s ease-in-out infinite}.sl{animation:br 4.6s ease-in-out ${REST_LOOPS}}
 @keyframes br{50%{transform:translateY(-1.5px)}}
@@ -5492,7 +5562,7 @@ const SNOOZE = [
 ].map((z) => `<text class="m" x="${z.x}" y="${z.y}" font-size="${z.size}" font-weight="700" font-family="sans-serif">z</text>`).join("");
 const still = (inner) => inner.replace(/ (d[123]|live|chk)(?=")/g, "");
 const RESTING = { sleeping: SNOOZE, working: bubble(still(THOUGHT.other)), happy: bubble(still(HAPPY)), worried: bubble(still(WORRIED)) };
-function leadOf(spec, isWalkingIn) {
+function leadOf$1(spec, isWalkingIn) {
   const main = spec.crew.find((a) => a.isMain === true);
   if (main === undefined) {
     const body = crab$4(0, -GRID$1.feet * LEAD_SCALE, { costume: "other", look: HOME_LOOK, mood: spec.mood, isWalking: isWalkingIn, scale: LEAD_SCALE });
@@ -5513,11 +5583,11 @@ const standing = (x, w, body) => `<g transform="translate(${(x - w / 2).toFixed(
 const OWN_FROM = 22;
 function leadSvg(spec, lay, mate) {
   const isWalkingIn = spec.from !== undefined && Math.round(spec.from) !== lay.stand;
-  const lead = leadOf(spec, isWalkingIn);
+  const lead = leadOf$1(spec, isWalkingIn);
   const mine = spec.talk?.mine ?? null;
   const room = ownRoom({ from: lay.stand - LEAD_W / 2 + OWN_FROM, mate, width: spec.width });
   const own = mine === null ? "" : ownBubble(mine, { from: OWN_FROM, top: -GRID$1.feet * LEAD_SCALE, maxW: room });
-  const who = `<g class="${lead.breath}">${lead.body}</g>${lead.extra}${own}`;
+  const who = `<g class="lift lift-lead"><g class="${lead.breath}">${lead.body}</g>${lead.extra}${own}</g>`;
   const walk = isWalkingIn && spec.from !== undefined ? `${walkInCss(spec.from, lay.stand)}<g class="walkin">${who}</g>` : who;
   const target = { x: lay.stand, y: groundY(lay.stand) - LEAD_HIT.halfH, ...LEAD_HIT };
   const hover = hoverPair(target, cardSvg("lead", leadLines(spec, lay, lead.doing), target, { width: spec.width, height: SCENE_H }));
@@ -5530,16 +5600,21 @@ function altOf(spec) {
   return [plan, names === "" ? `${t().mainName} · ${t().stripResting[spec.mood]}` : names].filter(Boolean).join(" · ");
 }
 function sceneSvg(spec) {
+  const { markup, mateAlt } = inner(spec);
+  return { source: paneSvg(spec.width, SCENE_H, markup), alt: [altOf(spec), mateAlt].filter(Boolean).join(" · ") };
+}
+function inner(spec) {
   const lay = layoutOf$1(spec);
   const box = { width: spec.width, height: SCENE_H };
-  const land = landOf(spec.width, spec.sky);
+  const isOpen = spec.isOpen === true;
+  const land = landOf(spec.width, spec.sky, isOpen);
   const x = spec.talk === undefined ? undefined : mateX(lay);
   const mate = spec.talk === undefined || x === undefined ? undefined : mateSvg({ talk: spec.talk, x, stand: lay.stand, width: spec.width });
-  const crew = crewSvg({ box, at: lay.at, standIndex: lay.standIndex, stand: lay.stand, steps: spec.steps, helpers: spec.helpers ?? [], now: spec.now ?? 0 });
+  const crew = crewSvg({ box, at: lay.at, standIndex: lay.standIndex, stand: lay.stand, steps: spec.steps, helpers: spec.helpers ?? [], now: spec.now ?? 0, isOpen });
   const lead = leadSvg(spec, lay, x);
   const top = stoneHovers(spec.steps, lay, box) + crew.hovers + lead.hover;
   const body = `<defs>${CARD_DEFS}</defs>${land.open}${land.back}${trackSvg(spec.steps, lay, { ticked: spec.ticked ?? [], isLive: spec.crew.some((a) => a.isMain === true) })}${mate?.svg ?? ""}${crew.svg}${lead.svg}${land.front}${top}${land.close}`;
-  return { source: paneSvg(spec.width, SCENE_H, SCHEME + SCENE_CSS + ROW_CSS + CARD_CSS + body), alt: [altOf(spec), mate?.alt ?? ""].filter(Boolean).join(" · ") };
+  return { markup: SCHEME + SCENE_CSS + (isOpen ? DROP_CSS : "") + ROW_CSS + CARD_CSS + hopCss(["lead", ...crew.keys]) + body, mateAlt: mate?.alt ?? "" };
 }
 
 const PX_PER_COL$1 = PX_PER_CELL;
@@ -5654,9 +5729,39 @@ async function sayShown(io, roomId) {
     return;
   io.teamShown.write(roomId === null ? null : { roomId });
 }
-async function stripOf(io, ui, site) {
+async function stripFacts(io) {
   const seen = await factsOf$1(io);
-  const facts = { ...seen, steps: withCrew(seen.steps, seen.crew) };
+  return { ...seen, steps: withCrew(seen.steps, seen.crew) };
+}
+const leadOf = (facts, spec) => ({ busyMs: busyOf(facts.tally, spec.now ?? facts.now), cost: facts.cost });
+async function sceneSpecOf(io, facts, width) {
+  const from = facts.steps.length === 0 ? undefined : walkFrom(layoutOf$1({ width, steps: facts.steps }).stand, facts.now);
+  const sky = { ...skyOf(facts.now, await io.place().catch(() => {
+    return;
+  })), weather: await io.weather().catch(() => {
+    return;
+  }) };
+  const talk = facts.team === null ? {} : { talk: talkOf(facts.team, facts.now) };
+  return {
+    width,
+    crew: facts.crew.filter((a) => a.isMain === true),
+    mood: facts.mood,
+    steps: facts.steps,
+    sky,
+    ...from === undefined ? {} : { from },
+    ...talk,
+    helpers: helpersOf(facts.all, facts.now),
+    ticked: tickedOf(facts.steps, facts.now),
+    now: Math.floor(facts.now / MINUTE_MS$1) * MINUTE_MS$1
+  };
+}
+async function openScene(io, width) {
+  const facts = await stripFacts(io);
+  const spec = await sceneSpecOf(io, facts, width);
+  return sceneSvg({ ...spec, isOpen: true, lead: leadOf(facts, spec) });
+}
+async function stripOf(io, ui, site) {
+  const facts = await stripFacts(io);
   if (!site.isDesktop) {
     await sayShown(io, null);
     const { Text } = ui;
@@ -5667,27 +5772,8 @@ async function stripOf(io, ui, site) {
   }
   const { Box, Svg } = ui;
   const width = Math.floor((site.cols || DEFAULT_COLS$2) * PX_PER_COL$1);
-  const from = facts.steps.length === 0 ? undefined : walkFrom(layoutOf$1({ width, steps: facts.steps }).stand, facts.now);
-  const sky = { ...skyOf(facts.now, await io.place().catch(() => {
-    return;
-  })), weather: await io.weather().catch(() => {
-    return;
-  }) };
-  const talk = facts.team === null ? {} : { talk: talkOf(facts.team, facts.now) };
-  const minute = Math.floor(facts.now / MINUTE_MS$1) * MINUTE_MS$1;
-  const scene = sceneSvg({
-    width,
-    crew: facts.crew.filter((a) => a.isMain === true),
-    mood: facts.mood,
-    steps: facts.steps,
-    sky,
-    ...from === undefined ? {} : { from },
-    ...talk,
-    helpers: helpersOf(facts.all, facts.now),
-    ticked: tickedOf(facts.steps, facts.now),
-    lead: { busyMs: busyOf(facts.tally, minute), cost: facts.cost },
-    now: minute
-  });
+  const spec = await sceneSpecOf(io, facts, width);
+  const scene = sceneSvg({ ...spec, lead: leadOf(facts, spec) });
   const presses = pressesOf(io, facts);
   const row = fitRow(slotsOf(facts, presses, site.isCrewSaid === true), width - FACT_GAP);
   await sayShown(io, facts.team !== null && row.some((slot) => slot.art !== undefined) ? facts.team.roomId : null);
@@ -5867,6 +5953,10 @@ function onBand(on, opts) {
     const ui = $.ui.resolve(e);
     const { Box } = ui;
     const isDesktop = e.surface !== "terminal" && "Svg" in ui;
+    if (isDesktop && await isWorldAsked($)) {
+      await sayShown(stripIo($), null);
+      return theirs;
+    }
     const view = await viewOf($);
     const input = view === null ? null : { view, cols: e.props.bodyColumns, mood: await bandMood($, opts.isCrabInBand) };
     const job = input === null ? null : isDesktop ? desktopBand(ui, $, input) : terminalBand(ui, $, input);
@@ -6040,6 +6130,7 @@ const job$2 = atom({ plugin: "savvy-progress", key: "job" }, null);
 const now$1 = atom({ plugin: "savvy-progress", key: "now" }, 0);
 const tasks$2 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
 const crewRow$1 = atom({ plugin: "savvy-progress", key: "crewRow" }, "");
+const newestRow$1 = atom({ plugin: "savvy-progress", key: "newestRow" }, "");
 const NO_ROW = /^mcp__(ccd_|savvy-progress__)/;
 const limit$2 = atom({ plugin: "savvy-progress", key: "limit" }, null);
 const launchEffort = new Map;
@@ -6149,7 +6240,10 @@ function onActivity(on) {
     const who = agentId ?? MAIN_ID;
     const id = typeof call.tool_use_id === "string" ? call.tool_use_id : undefined;
     const isModelCall = next.origin.plugin === "engine";
-    const isNewRow = isModelCall && agentId === undefined && id !== undefined && !NO_ROW.test(name) && await read($, crewRow$1) !== id;
+    const isMainRow = isModelCall && agentId === undefined && id !== undefined && !NO_ROW.test(name);
+    if (isMainRow && await read($, newestRow$1) !== id)
+      await update($, newestRow$1, () => id ?? "");
+    const isNewRow = isMainRow && await read($, crewRow$1) !== id;
     if (isNewRow && (await read($, agents$4)).some((a) => a.isMain !== true && isRunning(a)))
       await update($, crewRow$1, () => id ?? "");
     const isTracked = isModelCall && name !== STEP_TOOL && (await read($, agents$4)).some((a) => a.agentId === who);
@@ -6206,6 +6300,8 @@ function onSteps(on) {
       await update($, tally, (x) => ({ ...NO_TALLY, ...x, tokens: (x?.tokens ?? 0) + tokensOf(usage) }));
     const step = { answer: result.answer, calls: result.toolUses.length, sentAt: sent };
     const wrote = e.agentId ? "" : textKey(result.answer);
+    if (wrote !== "" && await read($, newestRow$1) !== wrote)
+      await update($, newestRow$1, () => wrote);
     if (wrote !== "" && (await read($, agents$4)).some((a) => a.isMain !== true && isRunning(a)))
       await update($, crewRow$1, () => wrote);
     await update($, agents$4, (list) => patchRun(list, agentId, (a) => heard({ ...withReason(facts ? stepUsage(reopen(a), facts) : a, step), stepAt: undefined }, at)));
@@ -7832,6 +7928,8 @@ function agentCard(run, opts = {}) {
 const OWN = new Set([TOOL, STEP_TOOL]);
 const agents$1 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const crewRow = atom({ plugin: "savvy-progress", key: "crewRow" }, "");
+const newestRow = atom({ plugin: "savvy-progress", key: "newestRow" }, "");
+const SCENE_W = 720;
 const saysPlan = (run) => run.planStep !== undefined && !run.stepNote && !run.history?.at(-1)?.because;
 const isSameStep = (run, above) => above !== undefined && saysPlan(above) && above.planStep?.subject === run.planStep?.subject;
 function crewAt(list, rows, newest) {
@@ -7896,32 +7994,53 @@ const nothing = (ui) => {
   const { Box } = ui;
   return h(Box, null);
 };
+const OFF = { isOn: false, newest: "" };
+async function worldOf($, surface) {
+  if (surface !== "desktop" || !await isWorldAsked($))
+    return OFF;
+  return { isOn: true, newest: await read($, newestRow) };
+}
+const cardsShown = (crew, world) => world.isOn ? crew.filter((run) => !isRunning(run)) : [...crew];
+async function sceneOf($, ui) {
+  const { Svg } = ui;
+  const scene = await openScene(stripIo($), SCENE_W);
+  return h(Svg, {
+    key: "savvy-world-scene",
+    source: scene.source,
+    alt: scene.alt,
+    isInteractive: true
+  });
+}
 function onTranscript(on) {
   on("ui.render", { component: "ToolUse" }, async ($, e, next) => {
     if (isQuietCall(e.props))
       return nothing($.ui.resolve(e));
-    const crew = e.surface === "desktop" ? crewAt(await read($, agents$1), [e.props.tool_use_id], await read($, crewRow)) : [];
-    if (crew.length === 0)
+    const world = await worldOf($, e.surface);
+    const crew = e.surface === "desktop" ? cardsShown(crewAt(await read($, agents$1), [e.props.tool_use_id], await read($, crewRow)), world) : [];
+    const isSceneHere = world.isOn && e.props.tool_use_id === world.newest;
+    if (crew.length === 0 && !isSceneHere)
       return next(e);
     const ui = $.ui.resolve(e);
     const { Box } = ui;
     return pinned(e, h(Box, {
       flexDirection: "column",
       rowGap: 1
-    }, await next(e), crewOf(ui, crew, e.props.tool_use_id)));
+    }, await next(e), crewOf(ui, crew, e.props.tool_use_id), isSceneHere ? await sceneOf($, ui) : null));
   });
   on("ui.render", { component: "AssistantMessage" }, async ($, e, next) => {
+    const world = await worldOf($, e.surface);
     const newest = await read($, crewRow);
     const row = textKey(e.props.text);
-    const crew = e.surface === "desktop" ? crewAt(await read($, agents$1), [isNewestWords(row, newest) ? newest : row], newest) : [];
-    if (crew.length === 0)
+    const crew = e.surface === "desktop" ? cardsShown(crewAt(await read($, agents$1), [isNewestWords(row, newest) ? newest : row], newest), world) : [];
+    const isSceneHere = world.isOn && isNewestWords(row, world.newest);
+    if (crew.length === 0 && !isSceneHere)
       return next(e);
     const ui = $.ui.resolve(e);
     const { Box } = ui;
     return pinned(e, h(Box, {
       flexDirection: "column",
       rowGap: 1
-    }, await next(e), crewOf(ui, crew)));
+    }, await next(e), crewOf(ui, crew), isSceneHere ? await sceneOf($, ui) : null));
   });
   on("ui.render", { component: "ToolResult" }, async ($, e, next) => {
     if (!isQuietCall(e.props))
@@ -7933,15 +8052,17 @@ function onTranscript(on) {
     if (calls.length > 0 && calls.every(isQuietCall))
       return nothing($.ui.resolve(e));
     const rows = calls.flatMap((call) => call.tool_use_id ?? []);
-    const workers = e.surface === "desktop" ? crewAt(await read($, agents$1), rows, await read($, crewRow)) : [];
-    if (workers.length === 0)
+    const world = await worldOf($, e.surface);
+    const workers = e.surface === "desktop" ? cardsShown(crewAt(await read($, agents$1), rows, await read($, crewRow)), world) : [];
+    const isSceneHere = world.isOn && !e.props.isExpanded && rows.includes(world.newest);
+    if (workers.length === 0 && !isSceneHere)
       return next(e);
     const ui = $.ui.resolve(e);
     const { Box } = ui;
     return pinned(e, h(Box, {
       flexDirection: "column",
       rowGap: 1
-    }, await next(e), crewOf(ui, workers)));
+    }, await next(e), crewOf(ui, workers), isSceneHere ? await sceneOf($, ui) : null));
   });
 }
 

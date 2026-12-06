@@ -34,7 +34,8 @@ const CARD = { task: 2, doing: 1 }
 
 /** A helper as the scene draws it; `motion`: it just arrived, or it just ended and is leaving. */
 export type Helper = { run: AgentRun; motion: 'arrive' | 'leave' | '' }
-export type CrewSpec = { box: Box; at: readonly number[]; standIndex: number; stand: number; steps: readonly Step[]; helpers: readonly Helper[]; now: number }
+/** `isOpen`: drawn open in the conversation (`/skin world on`): a new helper drops in from above. */
+export type CrewSpec = { box: Box; at: readonly number[]; standIndex: number; stand: number; steps: readonly Step[]; helpers: readonly Helper[]; now: number; isOpen?: boolean }
 
 // The stone of the step a helper was sent out for, by its words first (the plan may have been rewritten), else its
 // place; without either it keeps the session's crab company.
@@ -127,21 +128,28 @@ function linesOf(h: Helper, now: number): CardLine[] {
 }
 
 const MOTION = { arrive: 'arr', leave: 'lv', '': '' } as const
+const OPEN_MOTION = { ...MOTION, arrive: 'fallin' } as const
 
 /** The helpers' crabs, and their hover pairs for the scene's top layer. */
-export function crewSvg(spec: CrewSpec): { svg: string; hovers: string } {
+export function crewSvg(spec: CrewSpec): { svg: string; hovers: string; keys: string[] } {
   let svg = ''
   let hovers = ''
+  const keys: string[] = []
+  const isOpen = spec.isOpen === true
+  const motion = isOpen ? OPEN_MOTION : MOTION
   for (const { helper, x } of placesOf(spec)) {
     const { run } = helper
     const isAtWork = run.status === 'running' && !isLeaving(helper)
     const body = crab(-W / 2, -FEET * SCALE, { ...dressOf(run), look: lookOf(run), isWalking: isAtWork && IS_HANDS_ON[run.lastKind ?? 'other'], isBusy: isAtWork, scale: SCALE })
     const breath = isAtWork && !IS_HANDS_ON[run.lastKind ?? 'other'] ? 'br' : ''
     const y = groundY(x) + 1
-    svg += `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><g class="${MOTION[helper.motion]}"><g class="${breath}">${body}</g>${bubbleOf(helper)}</g></g>`
+    // The card's key names the crab too, so the crab under the pointer can answer it (strip-card.ts `hopCss`).
+    const key = `h${run.id.replace(/[^\w-]/g, '')}`
+    keys.push(key)
+    svg += `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><g class="${motion[helper.motion]}"><g class="lift lift-${key}"><g class="${breath}">${body}</g>${bubbleOf(helper)}</g></g></g>`
     const target: Target = { x, y: y - HIT.halfH, ...HIT }
-    hovers += hoverPair(target, cardSvg(`h${run.id.replace(/[^\w-]/g, '')}`, linesOf(helper, spec.now), target, spec.box))
+    hovers += hoverPair(target, cardSvg(key, linesOf(helper, spec.now), target, spec.box))
   }
 
-  return { svg, hovers }
+  return { svg, hovers, keys }
 }

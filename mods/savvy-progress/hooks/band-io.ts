@@ -45,6 +45,16 @@ const weatherOf = ($: EngineInterface, now: number): Weather | undefined => {
   return weatherSeen.kind
 }
 
+/** The skins mod's `/skin world on`, read across mods: false where that mod is not loaded or its prefs cannot be read. */
+export async function isWorldAsked($: EngineInterface): Promise<boolean> {
+  try {
+    const prefs = (await $.state.get({ plugin: 'skins', key: 'prefs' })).value as { world?: unknown } | undefined
+    return prefs?.world === true
+  } catch {
+    return false
+  }
+}
+
 // What the session strip asks of the engine (strip.tsx); built here, where `$` is.
 export const stripIo = ($: EngineInterface): StripIo => ({
   usage: () => $.session.usage(),

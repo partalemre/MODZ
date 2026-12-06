@@ -56,9 +56,9 @@ export function headTree(ui: Ui, view: PaneView) {
         <Box flexShrink={1}><Text size="heading" weight="semibold">{head.title}</Text></Box>
         <Box flexShrink={0}><Button key="new-task" plain dimColor={isDrafting} label={`＋ ${t().newTask}`} onPress={on.onNewTask} /></Box>
       </Box>
-      {head.handed ? <Text>{head.handed}</Text> : null}
       {head.why ? <Text>{head.why}</Text> : null}
-      {head.spent ? <Text dimColor>{head.spent}</Text> : null}
+      {head.handed ? <Text dimColor>{head.handed}</Text> : null}
+      {head.spent ? factsRow(ui, { key: 'spent', lead: head.spent.lead, facts: head.spent.facts }) : null}
     </Box>
   )
 }
@@ -71,12 +71,30 @@ export function attentionTree(ui: Ui, view: PaneView) {
   return (
     <Box key="attention" flexDirection="row" justifyContent="space-between" alignItems="flex-start" columnGap={2}>
       <Box flexShrink={1}>
+        {/* Rule A: the name strong, the state word alone in its colour, the task quiet. */}
         <Text>
-          <Text color={att.role === 'warn' ? 'warning' : 'error'}>{`! ${att.name} ${att.reason}`}</Text>
+          <Text bold>{att.name}</Text>
+          <Text color={att.role === 'warn' ? 'warning' : 'error'}>{` ${att.reason}`}</Text>
           <Text dimColor>{` · ${att.title}`}</Text>
         </Text>
       </Box>
       <Box flexShrink={0}><Button key={`look-${att.agentId}`} plain label={t().look} onPress={() => view.on.onLook(att.agentId)} /></Box>
+    </Box>
+  )
+}
+
+/**
+ * Facts as quiet labels with plain values, side by side; a narrow pane wraps them as whole facts, never mid-fact:
+ * "Bu ajanlar:  süre 16:19:44  maliyet ≈$243,6  token 637,1M". A fact with no label is its value alone.
+ */
+export function factsRow(ui: Ui, o: { key: string; lead?: string; facts: [string, string][] }) {
+  const { Box, Text } = ui
+  return (
+    <Box key={o.key} flexDirection="row" flexWrap="wrap" columnGap={2}>
+      {o.lead ? <Text key="lead" dimColor>{`${o.lead}:`}</Text> : null}
+      {o.facts.map(([label, value], i) => (
+        <Text key={`fact-${i}`}>{label ? <Text dimColor>{`${label} `}</Text> : null}<Text>{value}</Text></Text>
+      ))}
     </Box>
   )
 }

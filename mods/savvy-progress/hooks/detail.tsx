@@ -80,24 +80,24 @@ function outsideAbout(ui: Ui, a: AgentRun) {
   return view === undefined ? null : <Text key={`runs-in-${a.id}`} dimColor>{t().outside.runsIn(view.app, view.model)}</Text>
 }
 
-// What came back, under the heading its state names: now while it runs, the result once done, how it ended.
+// A courier's state is its worker's, said on its row (outside-view.tsx); the Claude helper's own "thinking" would
+// contradict it.
+const isNowShown = (a: AgentRun): boolean => (a.history?.length ?? 0) > 0 && a.outside === undefined && (a.status !== 'done' || !a.answer)
+
+// "Şimdi": what it does this moment (or that it went quiet, or how it ended), and how far along it is.
+function nowSection(ui: Ui, a: AgentRun, ctx: RowContext) {
+  if (!isNowShown(a)) return null
+  return sectionTree(ui, { key: `now-box-${a.id}`, title: a.status === 'running' ? t().saysNow : t().saysEnded, body: nowTree(ui, a, ctx) })
+}
+
+// What came back, under its own heading: what it last said while it runs, the result once done, how it ended.
 function resultTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const { Box } = ui
   const s = t()
-  const hasWork = (a.history?.length ?? 0) > 0
-  // A courier's state is its worker's, said on its row (outside-view.tsx); the Claude helper's own "thinking" would
-  // contradict it.
-  const isNowShown = hasWork && a.outside === undefined && (a.status !== 'done' || !a.answer)
-  const answers = answersTree(ui, a, { ...ctx, isNowShown })
-  if (!isNowShown && answers.length === 0) return null
-  const title = a.status === 'running' ? s.saysNow : a.status === 'done' ? s.saysFound : s.saysEnded
-  const body = (
-    <Box flexDirection="column" rowGap={1}>
-      {isNowShown && nowTree(ui, a, ctx)}
-      {answers}
-    </Box>
-  )
-  return sectionTree(ui, { key: `result-${a.id}`, title, body })
+  const answers = answersTree(ui, a, { ...ctx, isNowShown: isNowShown(a) })
+  if (answers.length === 0) return null
+  const title = a.status === 'running' ? s.lastSaid : a.status === 'done' ? s.saysFound : s.saysEnded
+  return sectionTree(ui, { key: `result-${a.id}`, title, body: <Box flexDirection="column" rowGap={1}>{answers}</Box> })
 }
 
 // The quiet foot: why it runs, where its record is, whether it learns, and what else it used.
@@ -117,12 +117,17 @@ export function detailTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const files = filesTree(ui, a, ctx)
   // An agent that only answered has no steps to show: no empty timeline.
   const hasWork = (a.history?.length ?? 0) > 0
+  const isDone = a.status === 'done'
   return (
     <Box key={`detail-${a.id}`} flexDirection="column" rowGap={ctx.isDesktop ? 2 : 1} marginTop={1}>
       {outsideAbout(ui, a)}
+      {/* The order a person asks in: what now and how far, then what it was asked, what it did, what it said. A
+          finished helper's result is the point of it, so it comes first. */}
+      {nowSection(ui, a, ctx)}
+      {isDone && resultTree(ui, a, ctx)}
       {briefTree(ui, a, ctx)}
-      {resultTree(ui, a, ctx)}
       {hasWork && sectionTree(ui, { key: `steps-box-${a.id}`, title: s.history, body: stepsTree(ui, a, ctx) })}
+      {!isDone && resultTree(ui, a, ctx)}
       {files && sectionTree(ui, { key: `files-box-${a.id}`, title: s.files, body: files })}
       {actionsTree(ui, a, ctx)}
       {footTree(ui, a, ctx)}

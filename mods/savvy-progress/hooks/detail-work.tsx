@@ -3,16 +3,16 @@ import type { ThemeKey } from 'claude-code'
 import type { AgentRun, ToolEvent, TouchedFile } from '../types'
 import { breakable } from './finding'
 import { shortPath } from './format'
-import { KIND_GLYPH } from './history'
+import { KIND_GLYPH, kindOf as legacyKind } from './history'
 import type { Kind } from './history'
-import { doneOf } from './kit/plain'
+import { stuckOf } from './insight'
+import { doneOf, kindOf, kindWord } from './kit/plain'
 import { upper } from './lang'
 import { filesMarkdown, timeOf } from './log'
 import { plainLang, t } from './i18n'
 import { nowOf } from './now'
 import type { NowView } from './now'
-import { picture } from './pane-motion'
-import { PULSE, pulseSvg, stepsOf } from './pane-svg'
+import { STEP_ICON, stepIconSvg, stepsOf } from './pane-svg'
 import type { RowContext, Ui } from './rows'
 import { toggleTree } from './toggle'
 import { filesShown } from './touched'
@@ -23,8 +23,10 @@ import { filesShown } from './touched'
 const STEPS_SHOWN = 5
 const FILES_SHOWN = 6
 
-// Live work in Claude's accent, a finish quiet, a failure red; no colour per kind of call.
-const NOW_KEY: Record<NowView['state'], ThemeKey> = { call: 'claude', thinking: 'claude', starting: 'claude', done: 'subtle', failed: 'error' }
+// Rule A: live work in Claude's accent, a failure red, a finish plain; the kind's colour is on its icon, not on words.
+const NOW_KEY: Partial<Record<NowView['state'], ThemeKey>> = { call: 'claude', thinking: 'claude', starting: 'claude', failed: 'error' }
+// The hover card under a step: at most this many cells of its aim, so it stays a glance (rule E caps it).
+const AIM_MAX = 160
 
 const capital = (s: string): string => upper(s.charAt(0)) + s.slice(1)
 
@@ -36,23 +38,57 @@ const wrapOf = (ctx: RowContext): string => (ctx.isDesktop ? 'wrap' : 'truncate-
 export function nowTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const { Box, Text } = ui
   const now = nowOf(a, ctx.at)
-  const key = NOW_KEY[now.state]
+  // A helper nothing was heard from for hours is not thinking: its state is its silence, in the waiting colour.
+  const stuck = stuckOf(a, ctx.at)
+  const quiet = stuck?.isQuiet === true ? stuck.reason : undefined
+  const key = quiet === undefined ? NOW_KEY[now.state] : 'warning'
   const steps = stepsOf(a)
   return (
     <Box key={`now-${a.id}`} flexDirection="column">
       <Text wrap={wrapOf(ctx)}>
-        <Text bold color={key}>{capital(now.verb)}</Text>
-        {now.span ? <Text dimColor>{` · ${now.span}`}</Text> : null}
+        <Text bold {...(key === undefined ? {} : { color: key })}>{capital(quiet ?? now.verb)}</Text>
+        {now.span && quiet === undefined ? <Text dimColor>{` · ${now.span}`}</Text> : null}
       </Text>
-      {steps ? <Text dimColor wrap={wrapOf(ctx)}>{`${t().tasks} ${steps}`}</Text> : null}
+      {steps ? <Text wrap={wrapOf(ctx)}><Text dimColor>{`${t().tasks} `}</Text><Text>{steps}</Text></Text> : null}
     </Box>
   )
 }
 
-// How a step came back: ✓ or ✗, … while its agent still runs, — when it never answered.
-const outcomeOf = (e: ToolEvent, isLive: boolean): { glyph: string; key: ThemeKey } => {
-  if (e.endAt !== undefined) return e.isError ? { glyph: '✗', key: 'error' } : { glyph: '✓', key: 'subtle' }
-  return { glyph: isLive ? '…' : '—', key: 'subtle' }
+// How a step came back: a green tick (done takes its colour on the tick alone), a red cross, … in Claude's accent while
+// it runs, a quiet — when it never answered.
+const outcomeOf = (e: ToolEvent, isLive: boolean): { glyph: string; key?: ThemeKey } => {
+  if (e.endAt !== undefined) return e.isError ? { glyph: '✗', key: 'error' } : { glyph: '✓', key: 'success' }
+  return isLive ? { glyph: '…', key: 'claude' } : { glyph: '—' }
+}
+
+// The terminal's stand-in for the icon: its glyph in its kind's theme colour (rule C's table).
+const KIND_KEY: Partial<Record<Kind, ThemeKey>> = { read: 'suggestion', edit: 'claude', run: 'permission', agent: 'merged' }
+
+function glyphOf(ui: Ui, tool: string) {
+  const kind = legacyKind(tool)
+  const key = KIND_KEY[kind]
+  return <ui.Text {...(key === undefined ? { dimColor: true } : { color: key })}>{KIND_GLYPH[kind]}</ui.Text>
+}
+
+// The step's kind as its small coloured icon: an image, never a frame: the row's pulse is its one live thing, and a
+// card of steps must not cost a frame each.
+function kindIcon(ui: Ui, e: ToolEvent) {
+  const kind = kindOf(e.tool, { command: e.target, file_path: e.path })
+  return <ui.Svg key="kind" source={stepIconSvg(kind)} alt={kindWord(kind, plainLang())} width={STEP_ICON} height={STEP_ICON} />
+}
+
+// What a hover on a step reveals (rule E): its tool, the file or command it aimed at, why it was made. Built at draw
+// time and capped, since no hook runs on hover; a floating card in the rail pane, so it moves nothing.
+function aimCard(ui: Ui, e: ToolEvent) {
+  const { Box, Text } = ui
+  const aim = (e.path ?? e.target).slice(0, AIM_MAX)
+  if (!aim && !e.because) return null
+  return (
+    <Box position="absolute" display="none" hover={{ display: 'flex' }} flexDirection="column" borderStyle="round" paddingX={1}>
+      <Text wrap="wrap"><Text dimColor>{`${e.tool} `}</Text><Text>{aim}</Text></Text>
+      {e.because ? <Text dimColor wrap="wrap">{e.because.slice(0, AIM_MAX)}</Text> : null}
+    </Box>
+  )
 }
 
 /** `id` is the agent's; `index` the step's place in its history, the key only for a step with no call id. */
@@ -65,16 +101,17 @@ function stepTree(ui: Ui, e: ToolEvent, ctx: StepContext) {
   const outcome = outcomeOf(e, ctx.isLive)
   const plain = e.plain && e.endAt !== undefined ? doneOf(e.plain, plainLang()) : e.plain
   const said = e.why ?? plain ?? [e.tool, e.target].filter(Boolean).join(' ')
-  const isOpen = e.endAt === undefined && ctx.isLive && ctx.isDesktop
-  const pulse = { source: pulseSvg(), alt: t().isRunning, width: PULSE, height: PULSE }
-  // Keyed by its call: the history keeps the newest steps only, so a place in it moves once it is full.
+  // Keyed by its call: the history keeps the newest steps only, so a place in it moves once it is full. The keyed Box
+  // is the hover's anchor; the card under it is never keyed.
   const key = e.id ?? String(ctx.index)
-  const end = isOpen ? picture(ui, { key: 'live', at: `live-${ctx.id}-${key}`, pic: pulse }) : <Text color={outcome.key}>{outcome.glyph}</Text>
+  const icon = ctx.isDesktop && ui.Svg ? kindIcon(ui, e) : glyphOf(ui, e.tool)
   return (
     <Box key={`ev-${key}`} flexDirection="row" alignItems="flex-start" columnGap={1}>
-      <Box flexShrink={0}><Text dimColor size="footnote">{timeOf(e.at)}</Text></Box>
+      <Box flexShrink={0}>{icon}</Box>
       <Box flexGrow={1} flexShrink={1} minWidth={0}><Text wrap={wrapOf(ctx)}>{ctx.isDesktop ? breakable(said) : said}</Text></Box>
-      <Box flexShrink={0}>{end}</Box>
+      <Box flexShrink={0}><Text dimColor size="footnote">{timeOf(e.at)}</Text></Box>
+      <Box flexShrink={0}><Text {...(outcome.key === undefined ? { dimColor: true } : { color: outcome.key })}>{outcome.glyph}</Text></Box>
+      {ctx.isDesktop ? aimCard(ui, e) : null}
     </Box>
   )
 }

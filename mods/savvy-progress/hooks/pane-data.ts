@@ -67,7 +67,10 @@ export function paneDataOf(state: PaneState): PaneData {
   }
 }
 
-export type Head = { title: string; handed?: string; why?: string; spent: string }
+/** `spent`: whose sum it is ("Bu ajanlar"), then each number with its word as a label and a value. */
+export type Spent = { lead: string; facts: [label: string, value: string][] }
+
+export type Head = { title: string; handed?: string; why?: string; spent: Spent | null }
 
 /** The helpers by state: the session's own loop is Claude itself, never counted as one. */
 export const crewCountOf = (crew: AgentRun[]): CrewCount => ({
@@ -79,10 +82,10 @@ export const crewCountOf = (crew: AgentRun[]): CrewCount => ({
 })
 
 // What the helpers used, each number with its word; with no helper, what this chat's own loop used.
-const spentOf = (d: PaneData, crew: AgentRun[]): string => {
+const spentOf = (d: PaneData, crew: AgentRun[]): Spent | null => {
   const s = t()
   const whose = crew.length > 0 ? crew : d.list
-  if (whose.length === 0) return ''
+  if (whose.length === 0) return null
   const sum = totals(whose, d.at)
   // With no priced model among them there is no cost to say, and so no share of the allowance (pricing.ts).
   const isPricedSum = whose.some(a => isPriced(a.model))
@@ -91,13 +94,11 @@ const spentOf = (d: PaneData, crew: AgentRun[]): string => {
   const isLeast = whose.some(a => !isPriced(a.model) && a.tokens > 0)
   const hedged = (text: string) => (isLeast ? s.atLeast(text) : `≈${text}`)
   const share = isPricedSum ? shareOf(sum.cost, d.limit) : null
-  const parts = [
-    `${s.time.toLocaleLowerCase()} ${fmtTime(sum.time)}`,
-    isPricedSum ? `${s.cost.toLocaleLowerCase()} ${hedged(fmtCost(sum.cost))}` : '',
-    `${fmtTokens(sum.tokens)} ${s.tokensWord}`,
-    share === null ? '' : s.shareUsed(hedged(s.pct(shareNumber(share)))),
-  ]
-  return `${s.spentBy(crew.length > 0)}: ${parts.filter(Boolean).join(' · ')}`
+  const facts: [string, string][] = [[s.time.toLocaleLowerCase(), fmtTime(sum.time)]]
+  if (isPricedSum) facts.push([s.cost.toLocaleLowerCase(), hedged(fmtCost(sum.cost))])
+  facts.push([s.tokensWord, fmtTokens(sum.tokens)])
+  if (share !== null) facts.push(['', s.shareUsed(hedged(s.pct(shareNumber(share))))])
+  return { lead: s.spentBy(crew.length > 0), facts }
 }
 
 /** The page's first lines: who works and what is done, said once; the plan step they serve; what they used. */

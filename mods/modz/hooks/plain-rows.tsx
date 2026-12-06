@@ -11,7 +11,10 @@ import { lang, pick } from './kit/lang'
 import { pinned } from './kit/pin'
 import { KIND_ICON, doneOf, kindOf, plainCall, purposeOf } from './kit/plain'
 import { commandFiles, resultLine } from './plain-detail'
+import { peekCard } from './plain-card'
 import { kindPic } from './plain-flow'
+import type { IconPhase } from './plain-flow'
+import { peekOf } from './plain-peek'
 import { fileOf, isTold, stateOf, trailOf } from './plain-trail'
 import type { Step, StepFile, StepState, ToldCall } from './plain-trail'
 
@@ -40,15 +43,49 @@ export function endOf(state: StepState): string {
 export function stepOfCall(call: ToldCall): Step {
   const file = fileOf(call.input)
 
-  return { kind: kindOf(call.tool, call.input), text: plainCall(call.tool, call.input, lang()), note: '', count: 1, state: stateOf(call), files: file === undefined ? [] : [file] }
+  const ids = call.tool_use_id === undefined ? [] : [call.tool_use_id]
+
+  return { kind: kindOf(call.tool, call.input), text: plainCall(call.tool, call.input, lang()), note: '', count: 1, state: stateOf(call), files: file === undefined ? [] : [file], ids, call }
 }
 
-function iconOf(draw: Draw, step: Step): RenderElement {
+// The calls seen running, by id, and when last: a step that ends soon after it was seen running draws its tick once;
+// one first seen already ended (scrolled back to, a resumed chat) is a still. Kept small: ids never come back.
+const seenLive = new Map<string, number>()
+const SEEN_MAX = 256
+const FINISH_MS = 4_000
+
+function phaseOf(step: Step, hasFrame: boolean): IconPhase {
+  const now = Date.now()
+  const ids = step.ids ?? []
+  if (step.state === 'live') {
+    // Taken out and put back, so the oldest sighting is the first to go.
+    for (const id of ids) {
+      seenLive.delete(id)
+      seenLive.set(id, now)
+    }
+    while (seenLive.size > SEEN_MAX) seenLive.delete(seenLive.keys().next().value as string)
+
+    return hasFrame ? 'live' : 'still'
+  }
+  const isJustDone = step.state === 'done' && ids.some(id => now - (seenLive.get(id) ?? Number.NEGATIVE_INFINITY) < FINISH_MS)
+
+  return isJustDone ? 'finished' : 'still'
+}
+
+// One moving picture a row at most (`hasFrame`): many frames at once slow the app down (2026-12-06).
+function iconOf(draw: Draw, step: Step, hasFrame: boolean): RenderElement {
   const { Svg, Text } = draw.ui
   if (draw.isText) return <Text dimColor>{GLYPH[KIND_ICON[step.kind]]}</Text>
-  const pic = kindPic(step.kind, step.state)
+  const pic = kindPic(step.kind, step.state, phaseOf(step, hasFrame))
 
-  return <Svg source={pic.source} alt={pic.alt} width={pic.width} height={pic.height} />
+  return <Svg source={pic.source} alt={pic.alt} width={pic.width} height={pic.height} isInteractive={pic.isInteractive} />
+}
+
+// The card a step shows on hover: only the desktop's, only for a step that stands for one call.
+const cardOf = (draw: Draw, step: Step): RenderElement | null => {
+  const peek = draw.isText || step.call === undefined ? null : peekOf(step.call, lang())
+
+  return peek === null ? null : peekCard(draw.ui, peek)
 }
 
 const FILES_SHOWN = 3
@@ -92,7 +129,7 @@ function named(draw: Draw, text: string, step: Step): Array<RenderElement | stri
   return [text.slice(0, at), <Link key={`file-${at}`} href={hrefOf(file)}>{file.name}</Link>, text.slice(at + file.name.length)]
 }
 
-function wordsOf(draw: Draw, step: Step, key: string): RenderElement {
+function wordsOf(draw: Draw, step: Step, key: string, hasCard = false): RenderElement {
   const { Markdown, Text } = draw.ui
   if (!draw.isText && step.files.length > 0 && Markdown !== undefined) return <Markdown key={`${key}-words`} text={stepMarkdown(step)} />
 
@@ -110,7 +147,7 @@ function wordsOf(draw: Draw, step: Step, key: string): RenderElement {
 
   return (
     <Box flexDirection="column">
-      <Text>{step.text}</Text>
+      <Text hover={hasCard ? { underline: true } : undefined}>{step.text}</Text>
       {step.note === '' ? null : <Text dimColor>{step.note}</Text>}
     </Box>
   )
@@ -119,24 +156,30 @@ function wordsOf(draw: Draw, step: Step, key: string): RenderElement {
 // icon · the step in the agent's words · what that means, quiet · how many calls · how it ended. The ending sits
 // right after the words, not at the row's far edge, so the eye reads the step and its result together. A step that
 // is over is said as done ("okudu", "read"): "okuyor ✓" read as a contradiction to the owner.
-function stepRow(draw: Draw, said: Step, key: string, hasEnd: boolean): RenderElement {
+type RowOpts = { hasEnd: boolean; hasFrame: boolean; card: RenderElement | null }
+
+function stepRow(draw: Draw, said: Step, key: string, opts: RowOpts): RenderElement {
   const { Box, Text } = draw.ui
+  const { hasEnd, hasFrame, card } = opts
   const step = said.state === 'done' ? { ...said, text: doneOf(said.text, lang()) } : said
   const tail = [step.count > 1 ? `×${step.count}` : '', hasEnd ? endOf(step.state) : ''].filter(Boolean).join(' ')
 
   return (
     <Box key={key} flexDirection="row" alignItems={draw.isText ? 'center' : 'flex-start'} columnGap={1}>
-      {iconOf(draw, step)}
-      <Box flexShrink={1}>{wordsOf(draw, step, key)}</Box>
+      {iconOf(draw, step, hasFrame)}
+      <Box flexShrink={1}>{wordsOf(draw, step, key, card !== null)}</Box>
       {tail === '' ? null : <Box flexShrink={0}><Text color={MARK_KEY[step.state]} dimColor={MARK_KEY[step.state] === undefined}>{tail}</Text></Box>}
+      {card}
     </Box>
   )
 }
 
-function under(draw: Draw, row: RenderElement, trail: RenderElement[]): RenderElement {
+// The card of a single call sits in the Box around the engine's row and our line, which its key makes one hover
+// scope: resting on the call's own row shows it, even where our line is not drawn.
+function under(draw: Draw, row: RenderElement, trail: RenderElement[], card: RenderElement | null = null): RenderElement {
   const { Box } = draw.ui
 
-  return <Box flexDirection="column">{row}{trail}</Box>
+  return card === null ? <Box flexDirection="column">{row}{trail}</Box> : <Box key="plain-peek" flexDirection="column">{row}{trail}{card}</Box>
 }
 
 // The output's first line is raw text, not a sentence: on the desktop it wraps, kept to a few rows.
@@ -155,7 +198,7 @@ function callTrail(draw: Draw, call: ToldCall): RenderElement[] {
   const files = step.files.length > 0 ? step.files : commandFiles(call.input)
   const text = draw.isText && why !== '' ? why : step.text
   const isSaidAbove = !draw.isText && text === why
-  const told = isSaidAbove && !hasEnd ? [] : [stepRow(draw, { ...step, text, note: '', files }, 'plain-0', hasEnd)]
+  const told = isSaidAbove && !hasEnd ? [] : [stepRow(draw, { ...step, text, note: '', files }, 'plain-0', { hasEnd, hasFrame: true, card: null })]
   const result = resultLine(call, lang(), { isWhole: !draw.isText })
 
   return [...told, ...(result === '' ? [] : [<Text key="plain-result" dimColor maxLines={draw.isText ? undefined : RESULT_ROWS}>{result}</Text>])]
@@ -181,9 +224,10 @@ function groupTrail(draw: Draw, calls: readonly (ToldCall & { tool_use_id?: stri
   const { Text } = draw.ui
   const told = draw.isText ? calls : calls.filter(call => !isCarded(call, carded))
   const trail = trailOf(told, lang(), !draw.isText)
+  const framed = trail.steps.findIndex(step => step.state === 'live')
 
   return [
-    ...trail.steps.map((step, i) => stepRow(draw, step, `plain-${i}`, true)),
+    ...trail.steps.map((step, i) => stepRow(draw, step, `plain-${i}`, { hasEnd: true, hasFrame: i === framed, card: cardOf(draw, step) })),
     trail.more > 0 ? <Text key="plain-more" dimColor>{pick(WORDS).more(trail.more)}</Text> : null,
   ].filter((part): part is RenderElement => part !== null)
 }
@@ -203,9 +247,11 @@ export function wirePlainRows(on: On, options: Options): void {
     const draw = drawOf($, e)
 
     const isCard = !draw.isText && isCarded(e.props, await cardedOf($, [e.props]))
-    const trail = isTold(e.props.tool) && !isCard ? callTrail(draw, e.props) : []
+    const isOurs = isTold(e.props.tool) && !isCard
+    const trail = isOurs ? callTrail(draw, e.props) : []
+    const card = isOurs ? cardOf(draw, stepOfCall(e.props)) : null
 
-    return trail.length === 0 ? row : pinned(e, under(draw, row, trail))
+    return trail.length === 0 && card === null ? row : pinned(e, under(draw, row, trail, card))
   }).catch(($, e, next) => next(e))
 
   // A run folded into one line tells its steps under it; unfolded, each row tells its own.

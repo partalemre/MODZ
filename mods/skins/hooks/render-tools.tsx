@@ -26,8 +26,30 @@ export async function toolUseView({ view, e, pass }: Drawing<'ToolUse'>): Promis
   // Only the desktop row says the sentence; the terminal row shows the command, and the line under it the agent's words.
   if (look.svg === undefined) return withBeneath(look, toolRow(look, line), beneath)
   const said = saidBeneath(beneath, leadOf(e.props))
+  const row = toolRow(look, { ...line, linked: said.linked })
 
-  return withBeneath(look, toolRow(look, { ...line, linked: said.linked }), said.beneath)
+  return withBeneath(look, said.icon === undefined ? row : withIcon(row, said.icon), said.beneath, said.card)
+}
+
+type Node = { type?: unknown; props?: Record<string, unknown>; children?: unknown[] }
+
+// The row's first picture swapped for modz's step icon, when the line that carried it was taken into the row: the
+// sentence is said once, and its icon keeps the step's colour (and its motion while the call runs).
+export function withIcon(row: RenderElement, icon: RenderElement): RenderElement {
+  let isSwapped = false
+  const swap = (node: unknown): unknown => {
+    const el = node as Node
+    if (isSwapped || typeof el !== 'object' || el === null) return node
+    if (el.type === 'Svg') {
+      isSwapped = true
+
+      return { ...el, props: { ...el.props, ...(icon as Node).props } }
+    }
+
+    return el.children === undefined ? node : { ...el, children: el.children.map(swap) }
+  }
+
+  return swap(row) as RenderElement
 }
 
 export async function toolGroupView({ view, e, pass }: Drawing<'ToolGroup'>): Promise<RenderElement> {

@@ -17,7 +17,7 @@ const READER = {
   },
 }
 const WITH_READER = { plugins: [READER] }
-const chatsOf = async ($: any) => JSON.parse((await $.command.run({ command: 'read-chats', args: '' })).text)
+const chatsOf = async ($: any) => JSON.parse((await $.command.run({ command: 'read-chats', args: '' })).text ?? '[]')
 
 test('a session writes its heartbeat under its own key at start: its project, idle, no title yet', async ($, on) => {
   const { world } = await setup($, on)
@@ -156,9 +156,12 @@ test('a running agent reaches the heartbeat within a quick look, and leaves it w
   expect((world.store.get(OWN) as { agents?: unknown }).agents).toBeUndefined()
 })
 
-test('another session\'s new agent is read within a quick look', WITH_READER, async ($, on) => {
+test('another session\'s new agent is read within a quick look while the Agents pane is open, else on the slow beat', WITH_READER, async ($, on) => {
   const { world, clock } = await setup($, on)
   world.store.set('sessions/X', beat({ agents: [{ id: 'a', name: 'Pip', title: 'Lines', startedAt: 0 }] }))
+  await clock.advance(SCAN_MS)
+  expect(await chatsOf($)).toEqual([])
+  world.panes.push({ id: 'savvy-agents' })
   await clock.advance(SCAN_MS)
   expect((await chatsOf($))[0].agents).toEqual([{ id: 'a', name: 'Pip', title: 'Lines', minutes: 0, costUsd: 0 }])
 })

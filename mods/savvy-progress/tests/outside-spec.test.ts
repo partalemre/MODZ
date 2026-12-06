@@ -128,13 +128,15 @@ test('the chat card, the strip tip and the Agents page say the same model line b
     setLang(lang)
     const sol = { ...courier('Sol: köprü'), outside: { ...opened('Sol: köprü', 'codex exec -p sol "g"'), model: 'gpt-6.1-sol', effort: 'medium' } }
     const card = agentCard(sol)
-    expect([card.name, card.spec]).toEqual(['ChatGPT', line])
+    // Its worker and its own name, so two couriers to one worker are told apart.
+    expect(card.name).toMatch(/^ChatGPT · \S+$/)
+    expect(card.spec).toBe(line)
     expect(factsOf(sol, 0)[0]).toEqual([words.modelWord, line])
     const steps = [{ subject: 'a', status: 'in_progress' }]
     const lay = layoutOf({ width: 800, steps })
     const { hovers } = crewSvg({ box: { width: 800, height: SCENE_H }, at: lay.at, standIndex: 0, stand: lay.stand, steps, helpers: [{ run: sol, motion: '' }], now: 60_000 })
     // Russian words run past the card's one bold line, as a Claude helper's do: the model itself still shows.
-    expect(hovers).toContain(lang === 'ru' ? 'ChatGPT · GPT-6.1 Sol' : `ChatGPT · ${line}`)
+    expect(hovers).toMatch(/ChatGPT · \S+ · GPT-6\.1 Sol/)
     expect(hovers).toContain(words.outside.where.codex)
     // Six lines at most, so the card stays inside the scene.
     expect(Number(/<rect class="cbg" width="\d+" height="(\d+)"/.exec(hovers)?.[1])).toBeLessThanOrEqual(SCENE_H)

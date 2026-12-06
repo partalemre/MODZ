@@ -1,6 +1,7 @@
 import type { AgentRun } from '../types'
 import { t } from './i18n'
 import type { Ui } from './rows'
+import { isWorking } from './crew-state'
 
 // The open card's plain answer to three questions a person asks of a helper: what is it for, where is
 // its record kept, and does it learn. Said the same for every helper, with this one's own facts.
@@ -34,7 +35,7 @@ export function aboutTree(ui: Ui, a: AgentRun, planSaid?: string) {
   )
   return (
     <Box key={`about-${a.id}`} flexDirection="column" rowGap={0}>
-      {a.status === 'running' && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why)}
+      {isWorking(a) && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why)}
       {path !== '' && Markdown ? <Markdown key={`about-log-${a.id}`} dimColor text={`${s.aboutLog}: ${s.aboutLogText}: ${linkOf(path)}`} /> : null}
       {line(s.aboutLearns, s.aboutLearnsText(writtenOf(a)))}
     </Box>

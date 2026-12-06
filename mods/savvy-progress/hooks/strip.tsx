@@ -20,6 +20,7 @@ import type { Tally } from './strip-svg'
 import { skyOf } from './sun'
 import type { Place } from './sun'
 import type { Weather } from './weather'
+import { isWorking } from './crew-state'
 
 // The session strip above the prompt (desktop): a living scene, the plan's step in words, and a row of facts. The
 // scene shows the plan as a path and the crab at work; the words say where the plan is and the session's numbers,
@@ -109,7 +110,7 @@ async function factsOf(io: StripIo): Promise<Facts> {
     cost: usage?.cost?.usd ?? 0,
     tally: { ...NO_TALLY, ...(await io.tally()) },
     all,
-    crew: all.filter(a => a.status === 'running'),
+    crew: all.filter(isWorking),
     mood: await io.mood(),
     steps: stepsFrom(await io.plan().catch(() => undefined)),
     limits: withPace((usage?.rateLimits ?? []).flatMap(limit => runwayOf(limit, now) ?? []), await io.pace().catch(() => undefined)),

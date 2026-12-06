@@ -1,4 +1,4 @@
-import type { AgentRun } from '../types'
+import type { AgentRun, CrewKind } from '../types'
 import { crab } from './crabs'
 import { fmtCost, modelName } from './format'
 import { jobWord, t } from './i18n'
@@ -14,6 +14,9 @@ import type { Step } from './strip-scene'
 import { HAPPY, overhead, WORRIED } from './strip-thought'
 import { dressOf, effortWord } from './tiers'
 import { IS_HANDS_ON } from './work-kind'
+import { crewStateOf, isWorking, kindOf } from './crew-state'
+import { stuckOf } from './insight'
+import { waitWord } from './now'
 
 // The helper agents in the strip's scene: each crab, in its costume, stands by the stone of the step it was sent out
 // for, beside the session's own crab when that is the step under way. A helper that just started hops up out of the
@@ -77,7 +80,7 @@ export function placesOf(spec: CrewSpec): { helper: Helper; x: number }[] {
 const isLeaving = (h: Helper): boolean => h.motion === 'leave'
 
 function bubbleOf(h: Helper): string {
-  if (isLeaving(h)) return overhead(h.run.status === 'failed' ? WORRIED : HAPPY, -FEET * SCALE)
+  if (isLeaving(h)) return overhead(kindOf(h.run) === 'failed' || kindOf(h.run) === 'stopped' ? WORRIED : HAPPY, -FEET * SCALE)
   const words = outsideWords(h.run, t())
 
   return overhead(thoughtOf(words === undefined ? (h.run.lastKind ?? 'other') : 'message'), -FEET * SCALE)
@@ -99,6 +102,13 @@ export const roughCost = (usd: number): string => {
   return usd > 0 && rounded === 0 ? `<${fmtCost(1 / TENTHS)}` : fmtCost(rounded)
 }
 
+// A helper in the scene that is not at work says why: what it waits on, or how long it has been silent.
+const restOf = (run: AgentRun, now: number): string | undefined => {
+  const crew = crewStateOf(run)
+  if (crew.kind === 'waiting') return waitWord(crew)
+  return stuckOf(run, now)?.reason
+}
+
 function linesOf(h: Helper, now: number): CardLine[] {
   const { run } = h
   const words = outsideWords(run, t())
@@ -107,8 +117,9 @@ function linesOf(h: Helper, now: number): CardLine[] {
   const spec = words === undefined ? [hasModelName(run) ? modelName(run.model) : '', run.effort === undefined ? '' : effortWord(run.effort)] : [words.spec]
   const head = [lookOf(run).name, ...spec].filter(Boolean).join(' · ')
   // One the person stopped did not fail (pane-data.ts counts them apart too).
-  const leaving = run.status !== 'failed' ? card.ended : run.endReason === 'aborted' ? card.stopped : card.failed
-  const doing = isLeaving(h) ? leaving : (words?.state ?? t().rowDoing[run.lastKind ?? 'other'])
+  const ends: Partial<Record<CrewKind, string>> = { stopped: card.stopped, failed: card.failed, ended: card.gone }
+  const leaving = ends[kindOf(run)] ?? card.ended
+  const doing = isLeaving(h) ? leaving : (words?.state ?? restOf(run, now) ?? t().rowDoing[run.lastKind ?? 'other'])
 
   // The job has a line of its own under the name: beside the model and effort it would be cut off.
   const job = words === undefined ? jobWord(run) : ''
@@ -139,7 +150,7 @@ export function crewSvg(spec: CrewSpec): { svg: string; hovers: string; keys: st
   const motion = isOpen ? OPEN_MOTION : MOTION
   for (const { helper, x } of placesOf(spec)) {
     const { run } = helper
-    const isAtWork = run.status === 'running' && !isLeaving(helper)
+    const isAtWork = isWorking(run) && !isLeaving(helper)
     const body = crab(-W / 2, -FEET * SCALE, { ...dressOf(run), look: lookOf(run), isWalking: isAtWork && IS_HANDS_ON[run.lastKind ?? 'other'], isBusy: isAtWork, scale: SCALE })
     const breath = isAtWork && !IS_HANDS_ON[run.lastKind ?? 'other'] ? 'br' : ''
     const y = groundY(x) + 1

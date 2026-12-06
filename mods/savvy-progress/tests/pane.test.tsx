@@ -40,7 +40,8 @@ for (const surface of SURFACES) {
     expect(seen).toContain('Build the landing page')
     expect(seen).not.toContain('general-purpose')
     expect(await hasText(ui, 'Nori')).toBe(true)
-    expect(await hasText(ui, 'sessiz 2 dk')).toBe(true)
+    // Nothing heard from any of the three for 2 min 36 s: the head counts them as quiet, not as working.
+    expect(await hasText(ui, 'sessiz')).toBe(true)
     // Unheard for over two minutes, its last step is said as done, never as if it still ran (Canlı rule: truth of state).
     expect(seen).toContain(`${lead('Son adımı')}hero.tsx dosyasını değiştirdi`)
     expect(seen).not.toContain('değiştiriyor')

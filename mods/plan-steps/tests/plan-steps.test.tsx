@@ -326,8 +326,22 @@ test('the desktop task list (update_plan, wrap_up) is the plan, as TodoWrite is'
   await $.tool.call({ tool: 'mcp__ccd_turn__update_plan', done: [2], start: 3 })
   expect(lastStatus()).toBe('plan 2/3 · Test et')
 
+  // The app ticks the list off when the turn ends after the wrap-up, not at the call: an early wrap-up and a list
+  // moved on after it leave the open steps open.
   await $.tool.call({ tool: 'mcp__ccd_turn__wrap_up', recap: 'Bitti.' })
+  expect(lastStatus()).toBe('plan 2/3 · Test et')
+  await $.tool.call({ tool: 'mcp__ccd_turn__update_plan', done: [] })
+  expect(lastStatus()).toBe('plan 2/3 · Test et')
+  await $.turn.complete({ answer: 'bitti', durationMs: 1, isAborted: false, turnId: 'main-1', reason: 'answer' })
   expect(lastStatus()).toBe('plan 3/3 · tamam')
+})
+
+test('a turn stopped after a wrap-up leaves the list as it stood', async ($: any, on: any) => {
+  await setup($, on)
+  await $.tool.call({ tool: 'mcp__ccd_turn__update_plan', items: [{ content: 'A', status: 'in_progress' }, { content: 'B', status: 'pending' }] })
+  await $.tool.call({ tool: 'mcp__ccd_turn__wrap_up', recap: 'x' })
+  await $.turn.complete({ answer: '', durationMs: 1, isAborted: true, turnId: 'main-2', reason: 'aborted' })
+  expect(lastStatus()).toBe('plan 0/2 · A')
 })
 
 test('a sync that leaves the status words the same does not send them again', async ($: any, on: any) => {

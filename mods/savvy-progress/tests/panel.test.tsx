@@ -143,9 +143,9 @@ for (const surface of SURFACES) {
     await tool($, { tool: 'Read', file_path: '/w/a.ts', agentId: 'a2' })
     await tool($, { tool: 'Read', file_path: '/w/b.ts', agentId: 'a3' })
     const seen = await words(ui)
-    expect(seen).toContain('Pip sessiz 2 dk')
-    expect(seen).not.toContain('Mako sessiz')
-    expect((await ui.findAll({ type: 'Text' })).find((t: any) => t.text === 'sessiz 2 dk')?.props?.color).toBe('warning')
+    expect(seen).toContain("Pip 2 dk'dır ses yok")
+    expect(seen).not.toContain("Mako 2 dk'dır")
+    expect((await ui.findAll({ type: 'Text' })).find((t: any) => t.text === "2 dk'dır ses yok")?.props?.color).toBe('warning')
     // The live dot breathes beside Mako and Nori only.
     if (surface === 'desktop') expect((await ui.findAll({ type: 'Svg' })).filter((d: any) => d.props.alt === 'çalışıyor')).toHaveLength(2)
     expect((await ui.find({ key: 'look-a1' }))?.props?.label).toBe('Bak')

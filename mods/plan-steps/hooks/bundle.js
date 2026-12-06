@@ -3134,8 +3134,12 @@ function fromDeskPlan(tasks, plan) {
 function finished(tasks) {
   return tasks.map((task) => ({ ...task, status: "completed" }));
 }
-function replayDesk(calls) {
-  return calls.reduce((tasks, call) => call.isWrapUp ? finished(tasks) : fromDeskPlan(tasks, call.plan), []);
+function replayDesk(calls, opts) {
+  return calls.reduce((tasks, call, index) => {
+    if (!call.isWrapUp)
+      return fromDeskPlan(tasks, call.plan);
+    return opts.isTurnOver && index === calls.length - 1 ? finished(tasks) : tasks;
+  }, []);
 }
 
 const docAtom = atom({ plugin: "plan-steps", key: "doc" }, null);
@@ -3147,7 +3151,7 @@ const LIVE_AGENT = ["async_launched", "teammate_spawned"];
 const DESK_PLAN = "mcp__ccd_turn__update_plan";
 const DESK_WRAP_UP = "mcp__ccd_turn__wrap_up";
 const hubRef = { plugin: "plan-steps", key: "hub" };
-const flags = { cwd: "", isStatusLine: false, isSettled: false, touchedAt: -1, quiet: null, status: null };
+const flags = { cwd: "", isWrapUpPending: false, isStatusLine: false, isSettled: false, touchedAt: -1, quiet: null, status: null };
 function showStatus($, text) {
   if (text === flags.status)
     return;
@@ -3242,11 +3246,11 @@ async function afterFile($, call) {
     $.ui.log(`plan-steps: could not read ${baseName(path)} (${error instanceof Error ? error.message : "unknown"})`, { to: "debug" });
   }
 }
-async function deskTasks($, skipId) {
+async function deskTasks($, skipId, isTurnOver = false) {
   try {
     const uses = (await $.session.messages()).flatMap((message) => message.role === "assistant" ? message.toolUses ?? [] : []);
     const calls = uses.filter((use) => (use.tool === DESK_PLAN || use.tool === DESK_WRAP_UP) && use.tool_use_id !== skipId && use.isError !== true);
-    return replayDesk(calls.map((use) => ({ isWrapUp: use.tool === DESK_WRAP_UP, plan: use.input })));
+    return replayDesk(calls.map((use) => ({ isWrapUp: use.tool === DESK_WRAP_UP, plan: use.input })), { isTurnOver });
   } catch (error) {
     $.ui.log(`plan-steps: transcript not readable (${error instanceof Error ? error.message : "unknown"})`, { to: "debug" });
     return [];
@@ -3260,8 +3264,8 @@ async function afterTasks($, call, ran) {
     const before = await deskTasks($, call.tool_use_id);
     await setTasks($, (tasks) => fromDeskPlan(before.length > 0 ? before : tasks, call));
   }
-  if (call.tool === DESK_WRAP_UP && isMainLoop && (await read($, tasksAtom)).length > 0)
-    await setTasks($, finished);
+  if (call.tool === DESK_WRAP_UP && isMainLoop)
+    flags.isWrapUpPending = true;
   if (call.tool === "TaskCreate") {
     const subject = String(call.subject ?? "");
     await setTasks($, (tasks) => createTask(withoutRestored(tasks), { id: createdId(ran.result, withoutRestored(tasks)), subject }));
@@ -3315,7 +3319,7 @@ function lifecycle(on) {
     flags.cwd = e.cwd.replace(/\/$/, "");
     flags.status = null;
     if ((await read($, tasksAtom)).length === 0 && await $.session.turns().catch(() => 0) > 0) {
-      const rebuilt = await deskTasks($);
+      const rebuilt = await deskTasks($, undefined, true);
       if (rebuilt.length > 0)
         await update($, tasksAtom, () => rebuilt);
     }
@@ -3344,9 +3348,15 @@ function tracking(on) {
     if (agentId !== undefined) {
       await update($, tracksAtom, (tracks) => settleAgents(tracks, (agent) => agent.agentId === agentId, { isRunning: false }));
     }
+    const isWrapped = agentId === undefined && flags.isWrapUpPending;
+    if (agentId === undefined)
+      flags.isWrapUpPending = false;
+    if (isWrapped && e.reason === "answer" && (await read($, tasksAtom)).length > 0)
+      await setTasks($, finished);
     return next(e);
   }).catch(($, e, next) => next(e));
   on("prompt.submit", async ($, e, next) => {
+    flags.isWrapUpPending = false;
     flags.isSettled = (await currentPlan($))?.steps.every((step) => step.status === "completed") ?? false;
     if (flags.isSettled)
       await sync($);

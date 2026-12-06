@@ -472,14 +472,14 @@ const RANK_BAD = 0;
 const RANK_WARN = 1;
 const RANK_OTHER_LIVE = LIVE_FIRST.length;
 const needsYou = (card) => card.tone === "bad" || card.tone === "warn";
-const isRunning$1 = (card) => card.tone === "live" || card.live !== undefined;
+const isRunning = (card) => card.tone === "live" || card.live !== undefined;
 function rankOf$1(card) {
   if (needsYou(card))
     return card.tone === "bad" ? RANK_BAD : RANK_WARN;
   const at = LIVE_FIRST.indexOf(card.pane);
   return at === -1 ? RANK_OTHER_LIVE : at;
 }
-const isNow = (card) => card !== null && (card.detail !== "" || card.live !== undefined) && (needsYou(card) || isRunning$1(card));
+const isNow = (card) => card !== null && (card.detail !== "" || card.live !== undefined) && (needsYou(card) || isRunning(card));
 function linesOf$2(card, now) {
   return (card.live?.lines ?? []).map((line) => {
     const ran = line.since === undefined ? undefined : elapsedText(now - line.since);
@@ -2568,7 +2568,15 @@ const upper$2 = (text) => text.toLocaleUpperCase(current$4);
 
 const plural$4 = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const BRAND = { chatgpt: "ChatGPT", gemini: "Gemini" };
-const STATES$3 = [["running", "working"], ["done", "done"], ["failed", "failed"], ["stopped", "stopped"]];
+const STATES$3 = [
+  ["running", "working"],
+  ["waiting", "waiting"],
+  ["quiet", "quiet"],
+  ["done", "done"],
+  ["failed", "failed"],
+  ["stopped", "stopped"],
+  ["ended", "ended with no result known"]
+];
 const crewSay$2 = (c) => {
   const parts = STATES$3.filter(([key]) => (c[key] ?? 0) > 0);
   if (parts.length === 1)
@@ -2662,7 +2670,7 @@ const en = {
   aboutLogText: "on your computer, in this file",
   aboutLearns: "Does it learn",
   aboutLearnsText: (written) => `it remembers within this chat; nothing reaches other chats by itself. What stays is the files it wrote${written > 0 ? ` (${written})` : ""}.`,
-  rowEnded: { done: "finished", failed: "failed", stopped: "stopped" },
+  rowEnded: { done: "finished", failed: "failed", stopped: "stopped", gone: "ended with no result known" },
   stripPlan: "Plan",
   stripPlanDone: (total) => `all ${plural$4(total, "step", "steps")} done`,
   stripPlanAt: (at, total) => `Step ${at} of ${total}`,
@@ -2677,7 +2685,7 @@ const en = {
   stripTeamPress: "Team messages",
   stripDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   stripResting: { sleeping: "asleep", working: "working", happy: "pleased", worried: "uneasy" },
-  stripCard: { done: "done", now: "under way now", next: "up next", by: "Worked on by", task: "Task", where: "Where", doing: "Now", time: "Time", cost: "Cost", main: "Claude, this chat itself", ended: "finished, leaving", failed: "failed, leaving", stopped: "stopped, leaving" },
+  stripCard: { done: "done", now: "under way now", next: "up next", by: "Worked on by", task: "Task", where: "Where", doing: "Now", time: "Time", cost: "Cost", main: "Claude, this chat itself", ended: "finished, leaving", failed: "failed, leaving", stopped: "stopped, leaving", gone: "ended with no result known, leaving" },
   stripTeam: {
     fresh: (n) => `${n} new`,
     away: (name) => `${name} is not working right now`,
@@ -2694,8 +2702,8 @@ const en = {
   minutes: (n) => `${n} min`,
   seconds: (n) => `${n}s`,
   hours: (n) => `${n} h`,
-  quiet: (span) => `quiet ${span}`,
-  longTool: (_tool, span) => `one step running ${span}`,
+  quiet: (span) => `no word for ${span}`,
+  waits: { own: "waiting on its own background work", message: "waiting for a message", child: (name) => `waiting on its sub-agent: ${name}` },
   stopWho: (name) => `Stop ${name}`,
   messageTo: (name) => `Message ${name}, Enter sends`,
   you: "You",
@@ -2705,6 +2713,8 @@ const en = {
   denied: (reason) => `Refused: ${reason}`,
   decimal: ".",
   crewSay: crewSay$2,
+  inChat: (said) => `This chat: ${said}`,
+  inAsk: (said) => `This request: ${said}`,
   soloSay: (isRunning) => isRunning ? "Claude is doing this itself, with no helper agents" : "No helper agents in this chat",
   spentBy: (isCrew) => isCrew ? "These agents" : "This chat",
   shareUsed: (pct) => `${pct} of the 5-hour allowance`,
@@ -2759,7 +2769,15 @@ const en = {
   }
 };
 
-const STATES$2 = [["running", "работает", "работают"], ["done", "закончил", "закончили"], ["failed", "не справился", "не справились"], ["stopped", "остановлен", "остановлены"]];
+const STATES$2 = [
+  ["running", "работает", "работают"],
+  ["waiting", "ждёт", "ждут"],
+  ["quiet", "молчит", "молчат"],
+  ["done", "закончил", "закончили"],
+  ["failed", "не справился", "не справились"],
+  ["stopped", "остановлен", "остановлены"],
+  ["ended", "закрыт без итога", "закрыты без итога"]
+];
 const crewSay$1 = (c) => {
   const parts = STATES$2.filter(([key]) => (c[key] ?? 0) > 0);
   if (parts.length === 1)
@@ -2854,7 +2872,7 @@ const ru = {
   aboutLogText: "на вашем компьютере, в этом файле",
   aboutLearns: "Учится ли он",
   aboutLearnsText: (written) => `помнит в этом чате; в другие чаты само ничего не переходит. Остаются его файлы${written > 0 ? ` (${written})` : ""}.`,
-  rowEnded: { done: "закончил", failed: "не справился", stopped: "остановлен" },
+  rowEnded: { done: "закончил", failed: "не справился", stopped: "остановлен", gone: "закрыт без итога" },
   stripPlan: "План",
   stripPlanDone: (total) => `все шаги готовы (${total})`,
   stripPlanAt: (at, total) => `Шаг ${at} из ${total}`,
@@ -2869,7 +2887,7 @@ const ru = {
   stripTeamPress: "Сообщения команды",
   stripDays: ["вс", "пн", "вт", "ср", "чт", "пт", "сб"],
   stripResting: { sleeping: "спит", working: "работает", happy: "доволен", worried: "встревожен" },
-  stripCard: { done: "готово", now: "идёт сейчас", next: "следующий", by: "Работали", task: "Задача", where: "Где", doing: "Сейчас", time: "Время", cost: "Стоимость", main: "Claude, сам этот чат", ended: "закончил, уходит", failed: "не справился, уходит", stopped: "остановлен, уходит" },
+  stripCard: { done: "готово", now: "идёт сейчас", next: "следующий", by: "Работали", task: "Задача", where: "Где", doing: "Сейчас", time: "Время", cost: "Стоимость", main: "Claude, сам этот чат", ended: "закончил, уходит", failed: "не справился, уходит", stopped: "остановлен, уходит", gone: "закрыт без итога, уходит" },
   stripTeam: {
     fresh: (n) => `новых: ${n}`,
     away: (name) => `${name} сейчас не работает`,
@@ -2885,8 +2903,8 @@ const ru = {
   minutes: (n) => `${n} мин`,
   seconds: (n) => `${n} с`,
   hours: (n) => `${n} ч`,
-  quiet: (span) => `молчит ${span}`,
-  longTool: (_tool, span) => `один шаг идёт ${span}`,
+  quiet: (span) => `нет вестей ${span}`,
+  waits: { own: "ждёт свою фоновую работу", message: "ждёт сообщения", child: (name) => `ждёт своего под-агента: ${name}` },
   stopWho: (name) => `Остановить ${name}`,
   messageTo: (name) => `Написать ${name}, Enter отправит`,
   you: "Вы",
@@ -2896,6 +2914,8 @@ const ru = {
   denied: (reason) => `Отклонено: ${reason}`,
   decimal: ",",
   crewSay: crewSay$1,
+  inChat: (said) => `В этом чате: ${said}`,
+  inAsk: (said) => `В этом запросе: ${said}`,
   soloSay: (isRunning) => isRunning ? "Claude делает это сам, без агентов-помощников" : "В этом чате нет агентов-помощников",
   spentBy: (isCrew) => isCrew ? "Эти агенты" : "Этот чат",
   shareUsed: (pct) => `${pct} от 5-часового лимита`,
@@ -2971,7 +2991,17 @@ const ofThem = (n) => {
   return `${n}'${suffix}`;
 };
 const TO = { chatgpt: "ChatGPT'ye", gemini: "Gemini'ye" };
-const STATES$1 = [["running", "çalışıyor"], ["done", "bitti"], ["failed", "başarısız"], ["stopped", "durduruldu"]];
+const STATES$1 = [
+  ["running", "çalışıyor"],
+  ["waiting", "bekliyor"],
+  ["quiet", "sessiz"],
+  ["done", "bitti"],
+  ["failed", "başarısız"],
+  ["stopped", "durduruldu"],
+  ["ended", "sonucu bilinmeden kapandı"]
+];
+const SINCE = { sn: "'dir", dk: "'dır", sa: "'tir" };
+const forSpan = (span) => `${span}${SINCE[span.split(" ").at(-1) ?? ""] ?? ""}`;
 const crewSay = (c) => {
   const parts = STATES$1.filter(([key]) => (c[key] ?? 0) > 0);
   if (parts.length === 1)
@@ -3065,7 +3095,7 @@ const tr = {
   aboutLogText: "bilgisayarında, bu dosyada",
   aboutLearns: "Öğreniyor mu",
   aboutLearnsText: (written) => `bu sohbette hatırlar; başka sohbete kendiliğinden geçmez. Kalan, yazdığı dosyalardır${written > 0 ? ` (${written} dosya)` : ""}.`,
-  rowEnded: { done: "işini bitirdi", failed: "başarısız", stopped: "durduruldu" },
+  rowEnded: { done: "işini bitirdi", failed: "başarısız", stopped: "durduruldu", gone: "sonucu bilinmeden kapandı" },
   stripPlan: "Plan",
   stripPlanDone: (total) => `${total} adımın hepsi bitti`,
   stripPlanAt: (at, total) => `Adım ${at}/${total}`,
@@ -3080,7 +3110,7 @@ const tr = {
   stripTeamPress: "Ekip mesajları",
   stripDays: ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"],
   stripResting: { sleeping: "uyuyor", working: "çalışıyor", happy: "keyifli", worried: "tedirgin" },
-  stripCard: { done: "bitti", now: "şu an sürüyor", next: "sırada", by: "Çalışan", task: "Görevi", where: "Nerede", doing: "Şu an", time: "Süre", cost: "Maliyet", main: "Claude, bu sohbetin kendisi", ended: "işini bitirdi, ayrılıyor", failed: "başarısız, ayrılıyor", stopped: "durduruldu, ayrılıyor" },
+  stripCard: { done: "bitti", now: "şu an sürüyor", next: "sırada", by: "Çalışan", task: "Görevi", where: "Nerede", doing: "Şu an", time: "Süre", cost: "Maliyet", main: "Claude, bu sohbetin kendisi", ended: "işini bitirdi, ayrılıyor", failed: "başarısız, ayrılıyor", stopped: "durduruldu, ayrılıyor", gone: "sonucu bilinmeden kapandı, ayrılıyor" },
   stripTeam: {
     fresh: (n) => `${n} yeni`,
     away: (name) => `${name} şu an çalışmıyor`,
@@ -3097,8 +3127,8 @@ const tr = {
   minutes: (n) => `${n} dk`,
   seconds: (n) => `${n} sn`,
   hours: (n) => `${n} sa`,
-  quiet: (span) => `sessiz ${span}`,
-  longTool: (_tool, span) => `tek adım ${span} sürüyor`,
+  quiet: (span) => `${forSpan(span)} ses yok`,
+  waits: { own: "kendi arka plan işini bekliyor", message: "mesaj bekliyor", child: (name) => `alt ajanını bekliyor: ${name}` },
   stopWho: (name) => `${accusative(name)} durdur`,
   messageTo: (name) => `${dative(name)} yaz, Enter gönderir`,
   you: "Sen",
@@ -3108,6 +3138,8 @@ const tr = {
   denied: (reason) => `Reddedildi: ${reason}`,
   decimal: ",",
   crewSay,
+  inChat: (said) => `Bu sohbette: ${said}`,
+  inAsk: (said) => `Bu istekte: ${said}`,
   soloSay: (isRunning) => isRunning ? "Claude bu işi kendisi yapıyor, yardımcı ajan yok" : "Bu sohbette yardımcı ajan yok",
   spentBy: (isCrew) => isCrew ? "Bu ajanlar" : "Bu sohbet",
   shareUsed: (pct) => `5 saatlik haktan ${pct}`,
@@ -3246,17 +3278,99 @@ const NAMES$1 = ["Pip", "Mako", "Nori", "Kiko", "Kelp", "Fenn", "Coral", "Rio", 
 const CLAY$1 = SHELLS$2[0] ?? "#D97757";
 const OUTSIDE_SHELL = { chatgpt: "#10A37F", gemini: "#5B8DEF" };
 const hashOf = (id) => [...id].reduce((sum, ch) => sum * 31 + ch.charCodeAt(0) >>> 0, 7);
+const nameAt = (slot) => {
+  const name = NAMES$1[slot % NAMES$1.length] ?? "Pip";
+  const round = Math.floor(slot / NAMES$1.length) + 1;
+  return round === 1 ? name : `${name} ${round}`;
+};
 const lookAt = (slot) => ({
   shell: SHELLS$2[slot % SHELLS$2.length] ?? CLAY$1,
   eyes: EYES[Math.floor(slot / SHELLS$2.length) % EYES.length] ?? "dot",
-  name: NAMES$1[slot % NAMES$1.length] ?? "Pip"
+  name: nameAt(slot)
 });
 const lookOf$2 = (a) => {
-  const look = lookAt(a.look ?? hashOf(a.id));
+  const look = lookAt(a.look ?? hashOf(a.id) % NAMES$1.length);
   if (a.outside)
-    return { ...look, shell: OUTSIDE_SHELL[a.outside.worker], name: t().outside.badges[a.outside.worker] };
+    return { ...look, shell: OUTSIDE_SHELL[a.outside.worker], name: `${t().outside.badges[a.outside.worker]} · ${look.name}` };
   return a.isMain === true ? { ...look, name: t().mainName } : look;
 };
+
+const QUIET_MS$1 = 2 * 60000;
+const ENGINE_ENDED = ["completed", "failed", "killed"];
+const PAUSED = ["waiting", "idle"];
+const AGENT_CALLS = ["Agent", "Task"];
+const HELD_MAX_MS = 30 * 60000;
+const MISS_POLLS = 3;
+const OPEN$1 = ["working", "waiting", "silent"];
+const time = (value) => Number.isFinite(value) ? value : 0;
+const lastEventOf = (a) => Math.max(time(a.heardAt), time(a.startedAt), time(a.wokeAt), time(a.answeredAt), time(a.endedAt));
+const lastHeard = (a) => Math.max(time(a.heardAt), time(a.startedAt), time(a.wokeAt));
+function answeredOf(a) {
+  if (a.status === "done")
+    return a.answeredAt ?? a.endedAt ?? lastHeard(a);
+  if (a.status !== "running" || a.answeredAt !== undefined || a.answer === undefined)
+    return;
+  const last = a.thread?.at(-1);
+  return last?.from === "agent" && last.at >= (a.heardAt ?? 0) && (a.wokeAt ?? 0) <= last.at ? last.at : undefined;
+}
+const isHeld = (a, after) => a.engine !== undefined && a.engine.since >= after && !ENGINE_ENDED.includes(a.engine.status) && (a.misses ?? 0) < MISS_POLLS;
+function openChildOf(a, list) {
+  if (a.agentId === undefined)
+    return;
+  const child = list.filter((kid) => kid.parentId === a.agentId && kid.status === "running").at(-1);
+  return child === undefined ? undefined : lookOf$2(child).name;
+}
+function afterAnswer(a, answered, o) {
+  const child = openChildOf(a, o.list);
+  if (child !== undefined)
+    return { kind: "waiting", since: answered, waitsOn: "child", child };
+  if (isHeld(a, answered) && o.at - lastEventOf(a) < HELD_MAX_MS)
+    return { kind: "waiting", since: answered, waitsOn: "own" };
+  return { kind: "done", since: a.endedAt ?? answered };
+}
+const callState = (e) => ({ kind: "working", since: e.at, tool: e.tool });
+const UNLISTED_STALE_MS = 2 * 60 * 60000;
+function isStaleWork(a, at) {
+  const quiet = at - lastEventOf(a);
+  if (a.isListed !== true)
+    return quiet >= UNLISTED_STALE_MS;
+  return a.engine !== undefined && a.engine.status !== "running" && quiet >= HELD_MAX_MS;
+}
+function atWork(a, at, list) {
+  const isStale = isStaleWork(a, at) && openChildOf(a, list) === undefined;
+  const open = isStale ? [] : (a.history ?? []).filter((e) => e.endAt === undefined);
+  const work = open.find((e) => !AGENT_CALLS.includes(e.tool));
+  if (work !== undefined)
+    return callState(work);
+  if (a.stepAt !== undefined && !isStale)
+    return { kind: "working", since: a.stepAt };
+  const first = open[0];
+  if (first !== undefined) {
+    const child = openChildOf(a, list);
+    return child === undefined ? callState(first) : { kind: "waiting", since: first.at, waitsOn: "child", child };
+  }
+  const heard = lastHeard(a);
+  const word = a.engine;
+  if (word !== undefined && PAUSED.includes(word.status) && word.since >= heard && (a.misses ?? 0) < MISS_POLLS) {
+    return { kind: "waiting", since: word.since, waitsOn: word.status === "idle" ? "message" : "own" };
+  }
+  return at - heard < QUIET_MS$1 ? { kind: "working", since: heard } : { kind: "silent", since: heard };
+}
+function stateOf$4(a, at, list = []) {
+  const ended = a.endedAt ?? lastHeard(a);
+  if (a.status === "failed")
+    return { kind: a.endReason === "aborted" ? "stopped" : "failed", since: ended };
+  if (a.status === "ended")
+    return { kind: "ended", since: ended };
+  if (a.isMain === true)
+    return a.status === "running" ? { kind: "working", since: lastHeard(a) } : { kind: "done", since: ended };
+  const answered = answeredOf(a);
+  return answered === undefined ? atWork(a, at, list) : afterAnswer(a, answered, { at, list });
+}
+const crewStateOf = (a) => a.crew ?? stateOf$4(a, lastHeard(a));
+const kindOf$3 = (a) => crewStateOf(a).kind;
+const isWorking = (a) => kindOf$3(a) === "working";
+const isOpen = (a) => OPEN$1.includes(kindOf$3(a));
 
 const textOf$1 = (entry, lang) => entry[lang === "tr" ? 1 : 0];
 const own = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
@@ -4704,7 +4818,7 @@ function bestOf(score) {
   return best;
 }
 
-const QUIET_MS$1 = 45000;
+const QUIET_MS = 45000;
 const CODEX = /(?:^|[\s;&|(])(?:\S*\/)?codex\s+exec\b/;
 const AGY = /(?:^|[\s;&|(])(?:\S*\/)?agy\s+(?:is|new-conversation|api)\b/;
 const AGY_TASK = /(?:^|[\s;&|(])(?:\S*\/)?agy\s+(?:is|new-conversation)\b/;
@@ -4766,7 +4880,7 @@ function polled(o, output, at) {
     return { ...o, state: "failed", updatedAt };
   if (runState !== "RUNNING")
     return { ...o, updatedAt };
-  const isFrozen = updated !== undefined && updated === o.updatedAt && at - updated >= QUIET_MS$1;
+  const isFrozen = updated !== undefined && updated === o.updatedAt && at - updated >= QUIET_MS;
   return { ...o, state: isFrozen ? "maybe-waiting" : "running", updatedAt };
 }
 function readAgy(o, { command, output, at }) {
@@ -4862,7 +4976,6 @@ const countTasks = (list) => ({
   total: list.length
 });
 
-const isRunning = (a) => a.status === "running";
 const elapsed = (a, at) => (a.endedAt ?? Math.max(at, a.startedAt)) - a.startedAt;
 const ctxOf = (a) => a.contextMax ? Math.min(100, Math.round(a.contextTokens / a.contextMax * 100)) : 0;
 const totals = (list, at) => {
@@ -4880,15 +4993,13 @@ const totals = (list, at) => {
 const plannedOf = (f, list) => {
   if (!f || f.isFinished)
     return [];
-  const started = new Set(list.map((a) => norm(a.description)));
+  const started = new Set(list.filter((a) => a.startedAt >= (f.startedAt ?? 0)).map((a) => norm(a.description)));
   return (f.tasks ?? []).map((task, i) => ({ ...task, n: i + 1 })).filter((task) => !started.has(norm(task.title)));
 };
 
 const SECOND$5 = 1000;
 const MINUTE$3 = 60 * SECOND$5;
 const HOUR$3 = 60 * MINUTE$3;
-const QUIET_MS = 2 * MINUTE$3;
-const LONG_TOOL_MS = 15 * MINUTE$3;
 const FAILURE_FRESH_MS = 10 * MINUTE$3;
 const roughSpan = (ms) => {
   const s = t();
@@ -4899,17 +5010,8 @@ const roughSpan = (ms) => {
   return s.hours(Math.floor(ms / HOUR$3));
 };
 function stuckOf(a, at) {
-  if (a.status !== "running" || a.isMain === true)
-    return null;
-  if (a.outside)
-    return null;
-  const open = (a.history ?? []).find((e) => e.endAt === undefined);
-  if (open)
-    return at - open.at >= LONG_TOOL_MS ? { reason: t().longTool(open.tool, roughSpan(at - open.at)), since: open.at, isQuiet: false } : null;
-  if (a.stepAt !== undefined)
-    return at - a.stepAt >= LONG_TOOL_MS ? { reason: t().quiet(roughSpan(at - a.stepAt)), since: a.stepAt, isQuiet: true } : null;
-  const heard = Math.max(a.heardAt ?? 0, a.startedAt);
-  return at - heard >= QUIET_MS ? { reason: t().quiet(roughSpan(at - heard)), since: heard, isQuiet: true } : null;
+  const state = crewStateOf(a);
+  return state.kind === "silent" ? { reason: t().quiet(roughSpan(Math.max(0, at - state.since))), since: state.since, isQuiet: true } : null;
 }
 const isSilent = (a, at) => stuckOf(a, at)?.isQuiet === true;
 const attention = (a, reason, role) => ({
@@ -4919,7 +5021,7 @@ const attention = (a, reason, role) => ({
   reason,
   role
 });
-const isFreshFailure = (a, at) => a.status === "failed" && a.endReason !== "aborted" && a.endedAt !== undefined && at - a.endedAt < FAILURE_FRESH_MS;
+const isFreshFailure = (a, at) => kindOf$3(a) === "failed" && a.endedAt !== undefined && at - a.endedAt < FAILURE_FRESH_MS;
 function attentionOf(list, at) {
   const stuck = list.map((a) => ({ a, why: stuckOf(a, at) })).filter((x) => x.why !== null).sort((x, y) => x.why.since - y.why.since)[0];
   if (stuck)
@@ -4958,12 +5060,12 @@ function paneDataOf(state) {
   const { list } = state;
   const at = Math.max(state.now, ...list.map((a) => a.startedAt), 0);
   const ended = (a) => a.endedAt ?? a.startedAt;
-  const live = list.filter(isRunning).reverse();
+  const live = list.filter(isOpen).reverse();
   const running = [...live.filter(isMain), ...live.filter((a) => !isMain(a))];
   return {
     list,
     running,
-    finished: list.filter((a) => !isRunning(a)).sort((a, b) => ended(b) - ended(a)),
+    finished: list.filter((a) => !isOpen(a)).sort((a, b) => ended(b) - ended(a)),
     planned: plannedOf(state.flow, list),
     at,
     panel: state.panel,
@@ -4971,16 +5073,24 @@ function paneDataOf(state) {
     attention: attentionOf(list, at),
     types: state.types,
     home: homeOf(state.crab),
-    chats: state.chats
+    chats: state.chats,
+    ...state.gone === undefined ? {} : { gone: state.gone }
   };
 }
-const crewCountOf = (crew) => ({
-  total: crew.length,
-  running: crew.filter(isRunning).length,
-  done: crew.filter((a) => a.status === "done").length,
-  failed: crew.filter((a) => a.status === "failed" && a.endReason !== "aborted").length,
-  stopped: crew.filter((a) => a.status === "failed" && a.endReason === "aborted").length
-});
+const NO_GONE = { done: 0, failed: 0, stopped: 0, ended: 0 };
+const crewCountOf = (crew, gone = NO_GONE) => {
+  const count = (kind) => crew.filter((a) => kindOf$3(a) === kind).length;
+  return {
+    total: crew.length + gone.done + gone.failed + gone.stopped + gone.ended,
+    running: count("working"),
+    waiting: count("waiting"),
+    quiet: count("silent"),
+    done: count("done") + gone.done,
+    failed: count("failed") + gone.failed,
+    stopped: count("stopped") + gone.stopped,
+    ended: count("ended") + gone.ended
+  };
+};
 const spentOf = (d, crew) => {
   const s = t();
   const whose = crew.length > 0 ? crew : d.list;
@@ -5002,7 +5112,7 @@ const spentOf = (d, crew) => {
 function headOf$2(d) {
   const s = t();
   const crew = crewOf(d.list);
-  const title = crew.length > 0 ? s.crewSay(crewCountOf(crew)) : s.soloSay(d.running.length > 0);
+  const title = crew.length > 0 ? s.inChat(s.crewSay(crewCountOf(crew, d.gone))) : s.soloSay(d.running.length > 0);
   return { title, ...handedOf(crew), ...whyOf(d), spent: spentOf(d, crew) };
 }
 const WORKERS = ["chatgpt", "gemini"];
@@ -5447,7 +5557,7 @@ const stepsOf = (a) => {
   if (!own.total)
     return "";
   const active = (a.todos ?? []).find((task) => task.status === "in_progress");
-  return `${own.done}/${own.total}${active && a.status === "running" ? " · " + active.title : ""}`;
+  return `${own.done}/${own.total}${active && isWorking(a) ? " · " + active.title : ""}`;
 };
 const UNNAMED = ["", "inherit"];
 const hasModelName = (a) => !UNNAMED.includes(a.model ?? "");
@@ -5788,7 +5898,7 @@ function aboutTree(ui, a, planSaid) {
     key: `about-${a.id}`,
     flexDirection: "column",
     rowGap: 0
-  }, a.status === "running" && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why), path !== "" && Markdown ? h(Markdown, {
+  }, isWorking(a) && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why), path !== "" && Markdown ? h(Markdown, {
     key: `about-log-${a.id}`,
     dimColor: true,
     text: `${s.aboutLog}: ${s.aboutLogText}: ${linkOf$1(path)}`
@@ -5927,7 +6037,7 @@ function turnTree(ui, a, o) {
     bold: true
   }, who), answer || h(Text, null, o.ctx.isDesktop ? breakable(o.turn.text) : o.turn.text));
 }
-const isAwaited = (a, turns, isNowShown) => turns.at(-1)?.from === "you" || a.status === "running" && !isNowShown && a.outside === undefined;
+const isAwaited = (a, turns, isNowShown) => turns.at(-1)?.from === "you" || isWorking(a) && !isNowShown && a.outside === undefined;
 function tailTree$1(ui, a, o) {
   const { turns, isNowShown } = o;
   const { Text } = ui;
@@ -5982,14 +6092,23 @@ const filesMarkdown = (paths) => paths.filter((path) => path.startsWith("/")).ma
 const SECOND$4 = 1000;
 const PATH$1 = /^[~.]?\//;
 const agoOf = (ms) => ms < SECOND$4 ? t().now : t().ago(roughSpan(ms));
+const AT_REST = { done: "done", failed: "failed", stopped: "failed", ended: "ended", silent: "quiet", waiting: "waiting" };
 const stateOf$3 = (a, last) => {
-  if (a.status !== "running")
-    return a.status;
+  const rest = AT_REST[crewStateOf(a).kind];
+  if (rest !== undefined)
+    return rest;
   if (!last)
     return "starting";
   return last.endAt === undefined ? "call" : "thinking";
 };
-const verbOf = (a, state, kind) => {
+const waitWord = (crew) => {
+  const words = t().waits;
+  if (crew.waitsOn === "child" && crew.child !== undefined)
+    return words.child(crew.child);
+  return crew.waitsOn === "message" ? words.message : words.own;
+};
+const verbOf = (a, now) => {
+  const { state, kind, at } = now;
   const s = t();
   const last = a.history?.at(-1);
   if (state === "call")
@@ -5998,6 +6117,12 @@ const verbOf = (a, state, kind) => {
     return s.thinking;
   if (state === "starting")
     return s.starting;
+  if (state === "quiet")
+    return stuckOf(a, at)?.reason ?? s.thinking;
+  if (state === "waiting")
+    return waitWord(crewStateOf(a));
+  if (state === "ended")
+    return s.rowEnded.gone;
   if (state === "done")
     return s.completed;
   return a.endReason === "aborted" ? s.aborted : s.failedNow;
@@ -6008,10 +6133,10 @@ function nowOf$1(a, at) {
   const kind = last ? kindOf(last.tool) : "other";
   const isLatest = last !== undefined && last.tool === a.lastTool;
   const target = (isLatest ? a.lastDetail : undefined) ?? last?.target ?? "";
-  const verb = verbOf(a, state, kind);
+  const verb = verbOf(a, { state, kind, at });
   if (!last)
     return { state, kind, verb, tool: "", target: "", isPath: false, span: "" };
-  const span = state === "call" ? roughSpan(at - last.at) : agoOf(at - last.at);
+  const span = state === "call" ? roughSpan(at - last.at) : state === "quiet" || state === "waiting" ? "" : agoOf(at - last.at);
   const said = state === "call" ? undefined : last.why ?? (last.plain && doneOf(last.plain, plainLang()));
   if (said)
     return { state, kind, verb, tool: said, target: "", isPath: false, span };
@@ -6025,7 +6150,7 @@ const filesShown = (files) => {
 
 const STEPS_SHOWN$1 = 5;
 const FILES_SHOWN$2 = 6;
-const NOW_KEY = { call: "claude", thinking: "claude", starting: "claude", failed: "error" };
+const NOW_KEY = { call: "claude", thinking: "claude", starting: "claude", quiet: "warning", failed: "error" };
 const AIM_MAX = 160;
 const capital = (s) => upper$2(s.charAt(0)) + s.slice(1);
 const wrapOf = (ctx) => ctx.isDesktop ? "wrap" : "truncate-end";
@@ -6134,13 +6259,14 @@ function stepsTree(ui, a, ctx) {
   const list = a.history ?? [];
   const isAll = ctx.logOpen === a.id;
   const first = isAll ? 0 : Math.max(0, list.length - STEPS_SHOWN$1);
-  const isLive = a.status === "running";
+  const isLive = isOpen(a);
+  const count = list.length < a.toolCount ? `${list.length}/${a.toolCount}` : String(list.length);
   const shown = list.slice(first).map((e, i) => ({ e, index: first + i })).reverse();
   return h(Box, {
     key: `steps-${a.id}`,
     flexDirection: "column",
     rowGap: ctx.isDesktop ? 1 : 0
-  }, shown.map(({ e, index }) => stepTree(ui, e, { ...ctx, id: a.id, isLive, index })), list.length > STEPS_SHOWN$1 && toggleTree(ui, { key: `log-${a.id}`, label: t().logOpen, isOpen: isAll, note: isAll ? "" : String(list.length), onPress: () => ctx.onLog(a.id) }));
+  }, shown.map(({ e, index }) => stepTree(ui, e, { ...ctx, id: a.id, isLive, index })), list.length > STEPS_SHOWN$1 && toggleTree(ui, { key: `log-${a.id}`, label: t().logOpen, isOpen: isAll, note: isAll ? "" : count, onPress: () => ctx.onLog(a.id) }));
 }
 function fileText(ui, f) {
   const { Text } = ui;
@@ -6204,7 +6330,7 @@ function actionsTree(ui, a, ctx) {
     return null;
   const s = t();
   const name = lookOf$2(a).name;
-  const isRunning = a.status === "running";
+  const isRunning = isOpen(a);
   const field = a.outside === undefined && Input && h(Input, {
     key: `send-${a.id}`,
     label: s.message,
@@ -6263,7 +6389,7 @@ const isNowShown = (a) => (a.history?.length ?? 0) > 0 && a.outside === undefine
 function nowSection(ui, a, ctx) {
   if (!isNowShown(a))
     return null;
-  return sectionTree$1(ui, { key: `now-box-${a.id}`, title: a.status === "running" ? t().saysNow : t().saysEnded, body: nowTree(ui, a, ctx) });
+  return sectionTree$1(ui, { key: `now-box-${a.id}`, title: isOpen(a) ? t().saysNow : t().saysEnded, body: nowTree(ui, a, ctx) });
 }
 function resultTree(ui, a, ctx) {
   const { Box } = ui;
@@ -6271,7 +6397,7 @@ function resultTree(ui, a, ctx) {
   const answers = answersTree(ui, a, { ...ctx, isNowShown: isNowShown(a) });
   if (answers.length === 0)
     return null;
-  const title = a.status === "running" ? s.lastSaid : a.status === "done" ? s.saysFound : s.saysEnded;
+  const title = isOpen(a) ? s.lastSaid : kindOf$3(a) === "done" ? s.saysFound : s.saysEnded;
   return sectionTree$1(ui, { key: `result-${a.id}`, title, body: h(Box, {
     flexDirection: "column",
     rowGap: 1
@@ -6290,7 +6416,7 @@ function detailTree(ui, a, ctx) {
   const s = t();
   const files = filesTree(ui, a, ctx);
   const hasWork = (a.history?.length ?? 0) > 0;
-  const isDone = a.status === "done";
+  const isDone = kindOf$3(a) === "done";
   return h(Box, {
     key: `detail-${a.id}`,
     flexDirection: "column",
@@ -6353,23 +6479,23 @@ function outsideTree(ui, a, key, isStateSaid = false) {
 
 const FRAME_PX = 34;
 const FRAME_COLS = 4;
-const GLYPH$1 = { running: "●", done: "✓", failed: "✗" };
+const GLYPH$1 = { running: "●", waiting: "◌", done: "✓", failed: "✗", ended: "–" };
 const statusWord = (a, stuck) => {
   const s = t();
   if (stuck)
     return stuck.reason;
-  if (a.status === "running")
-    return s.isRunning;
-  if (a.status === "done")
-    return s.isFinished;
-  return a.endReason === "aborted" ? s.aborted : s.failedNow;
+  const crew = crewStateOf(a);
+  const words = { working: s.isRunning, waiting: waitWord(crew), silent: s.isRunning, done: s.isFinished, stopped: s.aborted, failed: s.failedNow, ended: s.rowEnded.gone };
+  return words[crew.kind];
 };
+const KIND_STATUS = { working: "running", waiting: "waiting", silent: "running", done: "done", stopped: "failed", failed: "failed", ended: "ended" };
 const statusProps = (a, stuck) => {
   if (stuck)
     return { color: "warning" };
-  if (a.status === "running")
+  const kind = kindOf$3(a);
+  if (kind === "working")
     return { color: "claude" };
-  return a.status === "failed" && a.endReason !== "aborted" ? { color: "error" } : { dimColor: true };
+  return kind === "failed" ? { color: "error" } : { dimColor: true };
 };
 const doingOf = (a) => {
   const said = a.reason?.text.split(`
@@ -6377,13 +6503,14 @@ const doingOf = (a) => {
   const call = a.lastPlain ?? (a.lastTool ? [a.lastTool, a.lastTarget].filter(Boolean).join(" ") : t().starting);
   return [stepsOf(a), shortenPaths(said ?? call)].filter(Boolean).join(" · ");
 };
+const lastStepSay = (a) => ({ lead: t().saysStopped, text: a.lastPlain ? doneOf(a.lastPlain, plainLang()) : a.lastTool ?? statusWord(a, null) });
 function sayOf(a) {
   const s = t();
-  if (a.status === "running")
+  if (isOpen(a))
     return { lead: s.saysNow, text: doingOf(a) };
-  if (a.status === "done")
+  if (kindOf$3(a) === "done")
     return { lead: s.saysFound, text: findingOf(a.answer) || stepsOf(a) || s.completed };
-  return { lead: s.saysStopped, text: a.lastPlain ? doneOf(a.lastPlain, plainLang()) : a.lastTool ?? statusWord(a, null) };
+  return lastStepSay(a);
 }
 const courierSay = (a) => a.status === "done" && findingOf(a.answer) ? sayOf(a) : null;
 function factsOf(a, at) {
@@ -6426,7 +6553,7 @@ function markOf$1(ui, a, ctx, stuck) {
   if (!ctx.isDesktop)
     return h(Text, {
       ...statusProps(a, stuck)
-    }, GLYPH$1[a.status] ?? "●");
+    }, GLYPH$1[KIND_STATUS[kindOf$3(a)]] ?? "●");
   const crab = cardCrabSvg({ ...dressOf(a), look: lookOf$2(a) });
   const alt = [lookOf$2(a).name, tradeWord(a)].filter(Boolean).join(" · ");
   return h(Box, {
@@ -6436,7 +6563,7 @@ function markOf$1(ui, a, ctx, stuck) {
 function nameLine(ui, a, ctx, stuck) {
   const { Box, Text } = ui;
   const tone = a.outside ? outsideWords(a, t())?.tone : undefined;
-  const isLive = ctx.isDesktop && a.status === "running" && !stuck && tone !== "wait" && tone !== "failed";
+  const isLive = ctx.isDesktop && isWorking(a) && !stuck && tone !== "wait" && tone !== "failed";
   const pulse = { source: pulseSvg(), alt: t().isRunning, width: PULSE, height: PULSE };
   return h(Box, {
     flexDirection: "row",
@@ -6465,12 +6592,12 @@ function nameLine(ui, a, ctx, stuck) {
 function sayTree(ui, a, ctx) {
   const { Box, Text } = ui;
   const isQuiet = stuckOf(a, ctx.at)?.isQuiet === true;
-  const quietSay = isQuiet && (a.lastPlain || a.lastTool) ? { lead: t().saysStopped, text: sayOf({ ...a, status: "failed" }).text } : null;
+  const quietSay = isQuiet && (a.lastPlain || a.lastTool) ? lastStepSay(a) : null;
   const say = a.outside ? courierSay(a) : isQuiet ? quietSay : sayOf(a);
   if (say === null || ctx.selected === a.id)
     return null;
-  const isEnded = a.status !== "running" || isQuiet;
-  const mark = ctx.isDesktop && a.status !== "running" && picture$2(ui, { key: "end", at: `end-${a.id}`, pic: { source: outcomeSvg(a.status === "done"), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } });
+  const isEnded = !isOpen(a) || isQuiet;
+  const mark = ctx.isDesktop && !isOpen(a) && picture$2(ui, { key: "end", at: `end-${a.id}`, pic: { source: outcomeSvg(kindOf$3(a) === "done"), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } });
   const line = h(Text, {
     dimColor: isEnded,
     maxLines: ctx.isDesktop ? 2 : 1,
@@ -6614,6 +6741,7 @@ const LIMIT = { plugin: "savvy-progress", key: "limit" };
 const TYPES = { plugin: "savvy-progress", key: "types" };
 const CRAB = { plugin: "savvy-progress", key: "crab" };
 const CHATS = { plugin: "savvy-progress", key: "chats" };
+const GONE = { plugin: "savvy-progress", key: "crewGone" };
 async function speakHubLang($) {
   setLang$4(langOf$4(await $.env.get("MODZ_LANG").catch(() => {
     return;
@@ -6629,7 +6757,8 @@ async function agentsPage($, ui, site, act) {
     limit: (await $.state.get(LIMIT)).value ?? null,
     types: (await $.state.get(TYPES)).value ?? BUILTIN_TYPES,
     crab: (await $.state.get(CRAB)).value ?? restingCrab(0),
-    chats: (await $.state.get(CHATS)).value ?? []
+    chats: (await $.state.get(CHATS)).value ?? [],
+    gone: (await $.state.get(GONE)).value ?? undefined
   };
   const isDesktop = site.surface === "desktop" && "Svg" in ui;
   return agentsTree(ui, { d: paneDataOf(kept), layout: layoutOf(isDesktop, site.columns), on: pageHandlers(act) });

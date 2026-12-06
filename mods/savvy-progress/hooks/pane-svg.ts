@@ -12,6 +12,7 @@ import { pixelGlyph } from './kit/pixels'
 import type { Role } from './kit/tokens'
 import { paneSvg } from './theme'
 import { TIER_MODEL, effortWord, plannedTierOf } from './tiers'
+import { isWorking } from './crew-state'
 
 // The agents panel's small drawings: the crab and the open call's dot. The words around them are native text; each drawing keeps one source while its state holds, so its
 // motion runs on without restarting at the panel's once-a-second redraw.
@@ -25,7 +26,7 @@ export const stepsOf = (a: AgentRun): string => {
   const own = countTasks(a.todos ?? [])
   if (!own.total) return ''
   const active = (a.todos ?? []).find(task => task.status === 'in_progress')
-  return `${own.done}/${own.total}${active && a.status === 'running' ? ' · ' + active.title : ''}`
+  return `${own.done}/${own.total}${active && isWorking(a) ? ' · ' + active.title : ''}`
 }
 
 // A spawn may not name its model yet (none, or `inherit`): the line waits for the first model

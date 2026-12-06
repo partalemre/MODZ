@@ -43,6 +43,8 @@ export type World = {
   stepStop?: string
   /** What the next model steps wrote: the main loop's words, a row of the conversation. */
   stepAnswer?: string
+  /** Set: the model request fails with this message. */
+  stepError?: string
   /** The plugin's store, shared as every session on the machine shares it; a test may write the others' keys. */
   store: Map<string, unknown>
 }
@@ -133,6 +135,7 @@ export async function setup($: any, on: any, opts: SetupOptions = {}) {
   on('session.end', (_: any, e: any) => ({ sessionId: e.sessionId }))
   if (opts.ask) on('tool.check', (_: any, e: any) => ({ decision: opts.ask?.includes(e.tool) ? 'ask' : 'allow' }))
   on('turn.step', async function* (_: any, e: any) {
+    if (world.stepError !== undefined) throw new Error(world.stepError)
     return { turnId: e.turnId, index: e.index, answer: world.stepAnswer ?? '', toolUses: [], stopReason: world.stepStop ?? 'tool_use', usage: { ...USAGE, model: e.model } }
   })
   on('turn.complete', (_: any, e: any) => ({ text: e.answer }))

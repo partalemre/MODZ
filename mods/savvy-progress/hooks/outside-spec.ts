@@ -1,8 +1,9 @@
-import { atom, read, update } from 'claude-code'
+import { atom, read } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import type { AgentRun, Outside } from '../types'
 import { patchRun } from './agents'
+import { writeAgents } from './crew-view'
 
 // Which model and thinking level an outside worker runs on, for the facts its command leaves out. Codex: the profile
 // file `-p <name>` names (`<codex home>/<name>.config.toml`), then the default `config.toml`. Antigravity's `agy is`:
@@ -89,7 +90,7 @@ export async function settleOutside($: EngineInterface, agentId: string): Promis
     const o = ((await read($, agents)) as AgentRun[]).find(a => a.agentId === agentId)?.outside
     if (!o?.configFrom || o.isConfigRead) return
     const facts = await configOf($, o, await $.clock.now())
-    await update($, agents, list => patchRun(list as AgentRun[], agentId, a => (a.outside ? { ...a, outside: { ...a.outside, ...facts, isConfigRead: true } } : a)))
+    await writeAgents($, list => patchRun(list, agentId, a => (a.outside ? { ...a, outside: { ...a.outside, ...facts, isConfigRead: true } } : a)))
   } catch (error) {
     $.ui.log(`savvy-progress: outside worker's model not read (${String(error)})`, { to: 'debug' })
   }

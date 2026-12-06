@@ -1,6 +1,6 @@
 import type { ThemeKey } from 'claude-code'
 
-import type { AgentRun, LimitTrack } from '../types'
+import type { AgentRun, CrewKind, LimitTrack } from '../types'
 import { elapsed } from './agents'
 import { detailTree } from './detail'
 import { findingOf, shortenPaths } from './finding'
@@ -19,6 +19,8 @@ import { jobWord, plainLang, t, tradeWord } from './i18n'
 import { dressOf, plannedTierOf } from './tiers'
 import { tradeOfTask } from './trade'
 import { toggleTree } from './toggle'
+import { crewStateOf, isOpen, isWorking, kindOf } from './crew-state'
+import { waitWord } from './now'
 import { factsRow } from './sections'
 
 // One agent as a row, the same words on both surfaces: who it is (its crab on the desktop, a glyph on the terminal)
@@ -55,22 +57,26 @@ export type RowContext = {
 export const FRAME_PX = 34
 export const FRAME_COLS = 4
 
-const GLYPH: Record<string, string> = { running: '●', done: '✓', failed: '✗' }
+const GLYPH: Record<string, string> = { running: '●', waiting: '◌', done: '✓', failed: '✗', ended: '–' }
 
+// Said from the one state every surface reads (crew-state.ts).
 const statusWord = (a: AgentRun, stuck: Stuck | null): string => {
   const s = t()
   if (stuck) return stuck.reason
-  if (a.status === 'running') return s.isRunning
-  if (a.status === 'done') return s.isFinished
-  return a.endReason === 'aborted' ? s.aborted : s.failedNow
+  const crew = crewStateOf(a)
+  const words: Record<CrewKind, string> = { working: s.isRunning, waiting: waitWord(crew), silent: s.isRunning, done: s.isFinished, stopped: s.aborted, failed: s.failedNow, ended: s.rowEnded.gone }
+  return words[crew.kind]
 }
 
-// Rule A: the state word alone takes a colour: live in Claude's accent, quiet or long-waiting in the warning colour, a
-// failure red. A finish, or a stop the person asked for, is no alarm: it stays quiet.
+const KIND_STATUS: Record<CrewKind, string> = { working: 'running', waiting: 'waiting', silent: 'running', done: 'done', stopped: 'failed', failed: 'failed', ended: 'ended' }
+
+// Rule A: the state word alone takes a colour: live in Claude's accent, silent in the warning colour, a failure red. A
+// finish, a wait, an end or a stop the person asked for is no alarm: it stays quiet.
 export const statusProps = (a: AgentRun, stuck: Stuck | null): { color?: ThemeKey; dimColor?: boolean } => {
   if (stuck) return { color: 'warning' }
-  if (a.status === 'running') return { color: 'claude' }
-  return a.status === 'failed' && a.endReason !== 'aborted' ? { color: 'error' } : { dimColor: true }
+  const kind = kindOf(a)
+  if (kind === 'working') return { color: 'claude' }
+  return kind === 'failed' ? { color: 'error' } : { dimColor: true }
 }
 
 // Its own words before its latest step come first: they say why; else the rule-made sentence for the call.
@@ -80,12 +86,16 @@ const doingOf = (a: AgentRun): string => {
   return [stepsOf(a), shortenPaths(said ?? call)].filter(Boolean).join(' · ')
 }
 
+// Its last step, said as done.
+const lastStepSay = (a: AgentRun): { lead: string; text: string } =>
+  ({ lead: t().saysStopped, text: a.lastPlain ? doneOf(a.lastPlain, plainLang()) : (a.lastTool ?? statusWord(a, null)) })
+
 /** The row's one sentence: present while it runs, its result once done, its last step (said as done) after a stop. */
 export function sayOf(a: AgentRun): { lead: string; text: string } {
   const s = t()
-  if (a.status === 'running') return { lead: s.saysNow, text: doingOf(a) }
-  if (a.status === 'done') return { lead: s.saysFound, text: findingOf(a.answer) || stepsOf(a) || s.completed }
-  return { lead: s.saysStopped, text: a.lastPlain ? doneOf(a.lastPlain, plainLang()) : (a.lastTool ?? statusWord(a, null)) }
+  if (isOpen(a)) return { lead: s.saysNow, text: doingOf(a) }
+  if (kindOf(a) === 'done') return { lead: s.saysFound, text: findingOf(a.answer) || stepsOf(a) || s.completed }
+  return lastStepSay(a)
 }
 
 // A courier's own calls only hand work over and poll: its state sentence says more. Its result stays once it has one.
@@ -136,7 +146,7 @@ function factsTree(ui: Ui, a: AgentRun, ctx: RowContext) {
 // Who it is: the crab on the desktop, standing still (it is identity, not decoration); a state glyph on the terminal.
 function markOf(ui: Ui, a: AgentRun, ctx: RowContext, stuck: Stuck | null) {
   const { Box, Text } = ui
-  if (!ctx.isDesktop) return <Text {...statusProps(a, stuck)}>{GLYPH[a.status] ?? '●'}</Text>
+  if (!ctx.isDesktop) return <Text {...statusProps(a, stuck)}>{GLYPH[KIND_STATUS[kindOf(a)]] ?? '●'}</Text>
   const crab = cardCrabSvg({ ...dressOf(a), look: lookOf(a) })
   const alt = [lookOf(a).name, tradeWord(a)].filter(Boolean).join(' · ')
   return <Box flexShrink={0}>{picture(ui, { key: 'crab', at: `crab-${a.id}`, pic: { source: crab, alt, width: CARD_CRAB.w, height: CARD_CRAB.h } })}</Box>
@@ -148,7 +158,7 @@ function nameLine(ui: Ui, a: AgentRun, ctx: RowContext, stuck: Stuck | null) {
   const { Box, Text } = ui
   // A courier waiting on its worker or failed outside says so in words; the live dot beside them would contradict it.
   const tone = a.outside ? outsideWords(a, t())?.tone : undefined
-  const isLive = ctx.isDesktop && a.status === 'running' && !stuck && tone !== 'wait' && tone !== 'failed'
+  const isLive = ctx.isDesktop && isWorking(a) && !stuck && tone !== 'wait' && tone !== 'failed'
   const pulse = { source: pulseSvg(), alt: t().isRunning, width: PULSE, height: PULSE }
   return (
     <Box flexDirection="row" justifyContent="space-between" alignItems="center" columnGap={1}>
@@ -170,11 +180,11 @@ function sayTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const { Box, Text } = ui
   const isQuiet = stuckOf(a, ctx.at)?.isQuiet === true
   // A helper gone quiet is not doing its last step now: that step is said as done, quietly.
-  const quietSay = isQuiet && (a.lastPlain || a.lastTool) ? { lead: t().saysStopped, text: sayOf({ ...a, status: 'failed' }).text } : null
+  const quietSay = isQuiet && (a.lastPlain || a.lastTool) ? lastStepSay(a) : null
   const say = a.outside ? courierSay(a) : isQuiet ? quietSay : sayOf(a)
   if (say === null || ctx.selected === a.id) return null
-  const isEnded = a.status !== 'running' || isQuiet
-  const mark = ctx.isDesktop && a.status !== 'running' && picture(ui, { key: 'end', at: `end-${a.id}`, pic: { source: outcomeSvg(a.status === 'done'), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } })
+  const isEnded = !isOpen(a) || isQuiet
+  const mark = ctx.isDesktop && !isOpen(a) && picture(ui, { key: 'end', at: `end-${a.id}`, pic: { source: outcomeSvg(kindOf(a) === 'done'), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } })
   const line = (
     <Text dimColor={isEnded} maxLines={ctx.isDesktop ? 2 : 1} wrap={ctx.isDesktop ? 'wrap' : 'truncate-end'}>
       {ctx.isDesktop ? say.text : `${say.lead}: ${say.text}`}

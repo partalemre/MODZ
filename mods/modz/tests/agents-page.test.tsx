@@ -59,3 +59,34 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(await ui.find({ key: 'open-agents' })).toBeDefined()
   })
 }
+
+// A stand-in that keeps four helpers with their stored states and two dropped from a long list, as savvy-progress does.
+const crewOfFour = {
+  name: 'savvy-progress',
+  register(on: any) {
+    on('command.run', { command: 'crew4' }, async ($: any, e: any, next: any) => {
+      const run = (id: string, status: string, kind: string) => ({
+        id, agentId: id, type: 'general-purpose', description: `iş ${id}`, model: 'opus', status, startedAt: 1, heardAt: 1,
+        contextTokens: 0, contextMax: 200_000, tokens: 0, costUsd: 0, steps: 0, round: 1, toolCount: 0, crew: { kind, since: 1 },
+      })
+      const list = [run('w1', 'running', 'working'), run('h1', 'done', 'waiting'), run('e1', 'ended', 'ended'), run('s1', 'running', 'silent')]
+      await $.state.set({ plugin: 'savvy-progress', key: 'agents' }, list)
+      await $.state.set({ plugin: 'savvy-progress', key: 'crewGone' }, { done: 2, failed: 0, stopped: 0, ended: 0 })
+      await $.state.set({ plugin: 'savvy-progress', key: 'hub' }, { pane: 'agents', detail: '4 ajan', tone: 'live', at: 1 })
+      return next(e)
+    })
+  },
+}
+
+test('the hub counts helpers by their stored state: every bucket adds up to the total, the dropped ones included', { timeoutMs: 20_000, plugins: [crewOfFour] }, async ($: any, on: any) => {
+  stubWorld(on)
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
+  await $.command.run({ command: 'crew4', args: '' })
+  await $.command.run({ command: 'modz', args: '' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  await ui.press({ key: 'open-agents' })
+  const drawn = JSON.stringify(await ui.drawn())
+  // 1 working + 1 waiting + 1 silent + 2 done (dropped) + 1 ended = 6: a silent one is never "çalışıyor", a waiting one
+  // never "bitti", an ended one is counted.
+  expect(drawn).toContain("6 yardımcı ajandan 1'i çalışıyor, 1'i bekliyor, 1'i sessiz, 2'si bitti, 1'i sonucu bilinmeden kapandı")
+})

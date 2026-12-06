@@ -1,5 +1,7 @@
-import type { AgentRun, ToolEvent, WorkKind } from '../types'
-import { isRunning } from './agents'
+import type { AgentRun, CrewState, ToolEvent, WorkKind } from '../types'
+import { crewStateOf } from './crew-state'
+import { stuckOf } from './insight'
+import { waitWord } from './now'
 import { crab } from './crabs'
 import { plainLang, t, tradeWord } from './i18n'
 import { lookOf } from './identity'
@@ -9,6 +11,7 @@ import { doneOf } from './kit/plain'
 import { ROW_CSS, thoughtOf } from './row-acts'
 import { SCENE_CSS } from './strip-motion'
 import { bubble } from './strip-thought'
+import { prunedCss, stylesOf } from './css-prune'
 import { paneSvg } from './theme'
 import { dressOf } from './tiers'
 
@@ -26,13 +29,16 @@ const THOUGHT_DROP = 7
 const REPORT = { sentences: 2, enough: 120 }
 const CODE_WORD = /^[\w-]*$/
 
-export type LineState = 'live' | 'done' | 'failed'
+// From the one state every surface reads (crew-state.ts): `quiet` is silent, `waiting` waits on something it names;
+// neither is ever drawn as live.
+export type LineState = 'live' | 'waiting' | 'quiet' | 'done' | 'failed'
 
 /** One piece of work on the card: its words, how many calls in a row it stood for, and how it went. */
 export type CardLine = { text: string; count: number; state: LineState }
 
 /** The card's words and its crab. `spec` is its model and thinking level; `task` is empty where the row above already says it. */
-export type AgentCard = { name: string; spec: string; task: string; lines: CardLine[]; why: string; result: string; isFailed: boolean; crab: CrabPic }
+/** `isMoving`: its crab plays its work, so it is drawn as a live frame; every other card is a still image. */
+export type AgentCard = { name: string; spec: string; task: string; lines: CardLine[]; why: string; result: string; isFailed: boolean; isMoving: boolean; crab: CrabPic }
 
 export type CrabPic = { source: string; alt: string; width: number; height: number }
 
@@ -53,10 +59,25 @@ export function mergedLines(history: readonly ToolEvent[]): Array<{ text: string
 
 // At work: the work before (said as done) and the work now. Ended: only the last work, said as done, and only when
 // there is no report to say what came of it.
-function linesOf(run: AgentRun, hasResult: boolean): CardLine[] {
+const restLine = (crew: CrewState, quiet: string): CardLine | undefined => {
+  if (crew.kind === 'waiting') return { text: waitWord(crew), count: 1, state: 'waiting' }
+  return crew.kind === 'silent' && quiet !== '' ? { text: quiet, count: 1, state: 'quiet' } : undefined
+}
+
+// Silent or waiting, its last word is old news: the line says what is known instead, never "thinking".
+function linesOf(run: AgentRun, hasResult: boolean, quiet: string): CardLine[] {
+  const crew = crewStateOf(run)
+  const isOpen = crew.kind === 'working' || crew.kind === 'silent' || crew.kind === 'waiting'
+  const lines = workLines(run, hasResult, isOpen)
+  const now = restLine(crew, quiet)
+  if (now === undefined) return lines
+  return [...(lines.at(-1)?.state === 'live' ? lines.slice(0, -1) : lines), now]
+}
+
+function workLines(run: AgentRun, hasResult: boolean, isOpen: boolean): CardLine[] {
   const merged = mergedLines(run.history ?? [])
   const done = (line: (typeof merged)[number]): CardLine => ({ text: doneOf(line.text, plainLang()), count: line.count, state: line.isError ? 'failed' : 'done' })
-  if (!isRunning(run)) return hasResult ? [] : merged.slice(-1).map(done)
+  if (!isOpen) return hasResult ? [] : merged.slice(-1).map(done)
   const now = merged.at(-1)
   if (now === undefined) return [{ text: run.lastPlain || t().rowDoing[run.lastKind ?? 'other'], count: 1, state: 'live' }]
   const before = merged.at(-2)
@@ -67,7 +88,7 @@ function linesOf(run: AgentRun, hasResult: boolean): CardLine[] {
 // Why it is doing this: the sentence it wrote before the call, else its own note on its step, else its part of the
 // plan, said once for a run of helpers on the same step (`isPlanSaid`: the row above already said it).
 function whyOf(run: AgentRun, isPlanSaid: boolean): string {
-  if (!isRunning(run)) return ''
+  if (crewStateOf(run).kind !== 'working') return ''
   const because = run.history?.at(-1)?.because
   if (because) return because
   if (run.stepNote) return run.stepTotal ? `${t().rowStep(run.stepDone ?? 0, run.stepTotal)}: ${run.stepNote}` : run.stepNote
@@ -109,11 +130,15 @@ export function firstSentences(report: string): string {
 }
 
 function resultOf(run: AgentRun): string {
-  if (run.status === 'done') return run.answer ? firstSentences(run.answer) : t().rowEnded.done
-  if (run.status !== 'failed') return ''
+  const kind = crewStateOf(run).kind
+  // One that answered and waits on its own work has its answer to show already.
+  if (kind === 'done') return run.answer ? firstSentences(run.answer) : t().rowEnded.done
+  if (kind === 'waiting' && run.status === 'done') return run.answer ? firstSentences(run.answer) : ''
+  if (kind === 'ended') return t().rowEnded.gone
   // The person's stop is no failure (the Agents page counts them apart). A code word ("error", "max_turns") is the
   // engine's, not the person's: only a sentence is said after "failed".
-  if (run.endReason === 'aborted') return t().rowEnded.stopped
+  if (kind === 'stopped') return t().rowEnded.stopped
+  if (kind !== 'failed') return ''
   const reason = CODE_WORD.test(run.endReason ?? '') ? '' : run.endReason
 
   return reason ? `${t().rowEnded.failed}: ${reason}` : t().rowEnded.failed
@@ -139,31 +164,61 @@ function crabAt(run: AgentRun, stand: Stand): string {
  * The crab alone, drawn from the agent's state and nothing else: its look, the kind of work, and whether it is at
  * work, new, or ended. Words never go in, so the frame is redrawn (and its motion played) only when that changes.
  */
-export function crabPic(run: AgentRun): CrabPic {
-  const isAtWork = isRunning(run)
+export type Pose = { quiet?: string; isStill?: boolean }
+
+// The card's whole drawing with only the styles its own markup uses (css-prune.ts); the same drawing is cut once.
+const SOURCES = new Map<string, string>()
+const SOURCES_MAX = 64
+
+function sourceOf(body: string): string {
+  const known = SOURCES.get(body)
+  if (known !== undefined) return known
+  const css = prunedCss(stylesOf(paneSvg(CRAB.w, CRAB.h, SCENE_CSS + ROW_CSS)), body)
+  const source = `<svg xmlns="http://www.w3.org/2000/svg" width="${CRAB.w}" height="${CRAB.h}" viewBox="0 0 ${CRAB.w} ${CRAB.h}"><style>${css}</style>${body}</svg>`
+  if (SOURCES.size >= SOURCES_MAX) SOURCES.delete(SOURCES.keys().next().value ?? '')
+  SOURCES.set(body, source)
+  return source
+}
+
+/** `pose.quiet`: how long it has been silent; `pose.isStill`: at work, but one of too many to all move at once. */
+// What the crab's picture says it is doing, for a reader that cannot see it.
+const saidOf = (crew: CrewState, kind: WorkKind, quiet: string): string => {
+  const ended = t().rowEnded
+  const words: Record<CrewState['kind'], string> = { working: t().rowDoing[kind], waiting: waitWord(crew), silent: quiet || t().rowDoing[kind], done: ended.done, stopped: ended.stopped, failed: ended.failed, ended: ended.gone }
+  return words[crew.kind]
+}
+
+export function crabPic(run: AgentRun, pose: Pose = {}): CrabPic {
+  const quiet = pose.quiet ?? ''
+  const crew = crewStateOf(run)
+  const isAtWork = crew.kind === 'working' && pose.isStill !== true
   const kind = run.lastKind ?? 'other'
   const isNew = (run.history ?? []).length <= 1
   const stand: Stand = isAtWork ? { thought: thoughtOf(kind), kind, arrival: isNew ? 'born' : 'hop' } : { thought: '', arrival: '' }
   const body = `<g class="who"><rect width="${CRAB.w}" height="${CRAB.h}" fill="transparent"/>${crabAt(run, stand)}</g>`
-  const ended = run.status !== 'failed' ? t().rowEnded.done : run.endReason === 'aborted' ? t().rowEnded.stopped : t().rowEnded.failed
-  const said = isAtWork ? t().rowDoing[kind] : ended
+  const said = saidOf(crew, kind, quiet)
 
-  return { source: paneSvg(CRAB.w, CRAB.h, SCENE_CSS + ROW_CSS + body), alt: [lookOf(run).name, tradeWord(run), said].filter(Boolean).join(' · '), width: CRAB.w, height: CRAB.h }
+  return { source: sourceOf(body), alt: [lookOf(run).name, tradeWord(run), said].filter(Boolean).join(' · '), width: CRAB.w, height: CRAB.h }
 }
 
-/** An agent's card. `isTaskSaid`: the row above is the call that started it, which already says its task. */
-export function agentCard(run: AgentRun, opts: { isPlanSaid?: boolean; isTaskSaid?: boolean } = {}): AgentCard {
+/**
+ * An agent's card. `isTaskSaid`: the row above is the call that started it, which already says its task. `at`: the
+ * clock, only to word how long a silent helper has been silent; whether it is silent is its stored state's to say.
+ */
+export function agentCard(run: AgentRun, opts: { isPlanSaid?: boolean; isTaskSaid?: boolean; at?: number; isStill?: boolean } = {}): AgentCard {
   const result = resultOf(run)
+  const quiet = (opts.at === undefined ? null : stuckOf(run, opts.at))?.reason ?? ''
 
   return {
     name: lookOf(run).name,
     // A courier's own Claude model is not its outside worker's: the worker's model and thinking level stand here.
     spec: run.outside ? (outsideWords(run, t())?.spec ?? '') : modelLine(run),
     task: opts.isTaskSaid === true ? '' : run.description,
-    lines: linesOf(run, result !== '' && run.status === 'done' && run.answer !== undefined),
+    lines: linesOf(run, result !== '' && run.status === 'done' && run.answer !== undefined, quiet),
     why: whyOf(run, opts.isPlanSaid === true),
     result,
-    isFailed: run.status === 'failed',
-    crab: crabPic(run),
+    isFailed: crewStateOf(run).kind === 'failed' || crewStateOf(run).kind === 'stopped',
+    isMoving: crewStateOf(run).kind === 'working' && opts.isStill !== true,
+    crab: crabPic(run, { quiet, isStill: opts.isStill }),
   }
 }

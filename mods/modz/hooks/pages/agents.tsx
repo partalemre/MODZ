@@ -18,6 +18,7 @@ const LIMIT = { plugin: 'savvy-progress', key: 'limit' } as const
 const TYPES = { plugin: 'savvy-progress', key: 'types' } as const
 const CRAB = { plugin: 'savvy-progress', key: 'crab' } as const
 const CHATS = { plugin: 'savvy-progress', key: 'chats' } as const
+const GONE = { plugin: 'savvy-progress', key: 'crewGone' } as const
 
 type Ui = Record<string, any>
 // savvy-progress' own shapes, taken from its functions: its types file would bring its view of every mod's state.
@@ -40,6 +41,8 @@ export async function agentsPage($: EngineInterface, ui: Ui, site: PageSite, act
     types: ((await $.state.get(TYPES)).value ?? BUILTIN_TYPES) as Kept['types'],
     crab: ((await $.state.get(CRAB)).value ?? restingCrab(0)) as Kept['crab'],
     chats: ((await $.state.get(CHATS)).value ?? []) as Kept['chats'],
+    // Helpers dropped from a long list: still in the chat's total, as on savvy-progress' own page.
+    gone: ((await $.state.get(GONE)).value ?? undefined) as Kept['gone'],
   }
   const isDesktop = site.surface === 'desktop' && 'Svg' in ui
 

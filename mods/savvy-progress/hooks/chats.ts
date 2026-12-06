@@ -1,8 +1,8 @@
 import type { AgentRun, ChatState, Heartbeat, OtherAgent, OtherChat, SelfChat, SharedAgent } from '../types'
-import { isRunning } from './agents'
 import { clip } from './format'
 import { lookOf } from './identity'
 import { HANDED } from './main-run'
+import { isWorking } from './crew-state'
 
 // The other chats on this machine, their pure half. Each session keeps one small heartbeat in this
 // plugin's store under its own key, so two sessions never write the same value; each reads the
@@ -57,9 +57,9 @@ export const withAsk = (self: SelfChat, id: string): SelfChat =>
 export const withoutAsk = (self: SelfChat, id: string): SelfChat =>
   self.asks.includes(id) ? { ...self, asks: self.asks.filter(ask => ask !== id) } : self
 
-/** This session's running agents as the others are told; a title goes through the same mask as the chat's. */
+/** This session's helpers at work as the others are told (crew-state.ts); a title goes through the same mask as the chat's. */
 export const sharedOf = (list: readonly AgentRun[]): SharedAgent[] =>
-  list.filter(a => isRunning(a) && a.isMain !== true).map(a => ({ id: a.id, name: lookOf(a).name, title: titleOf(a.description || a.type), startedAt: a.startedAt, costUsd: a.costUsd }))
+  list.filter(a => isWorking(a) && a.isMain !== true).map(a => ({ id: a.id, name: lookOf(a).name, title: titleOf(a.description || a.type), startedAt: a.startedAt, costUsd: a.costUsd }))
 
 export const beatOf = (self: SelfChat, at: number, agents: SharedAgent[] = []): Heartbeat => ({
   project: self.project,

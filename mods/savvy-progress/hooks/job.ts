@@ -3,6 +3,7 @@ import { plannedOf, UNTITLED } from './flow'
 import { norm } from './format'
 import { t } from './i18n'
 import { crewCountOf } from './pane-data'
+import { isOpen, isWorking, kindOf } from './crew-state'
 import { countTasks } from './tasks'
 
 // What the band shows, derived only from what was observed: the orchestrator's own report,
@@ -37,14 +38,14 @@ export type JobView = {
   failed: number
 }
 
-// `at`: the clock, so a helper silent long is counted as quiet, not as working; left out, every running one works.
-export type JobInput = { flow: Flow | null; agents: AgentRun[]; job: Job | null; tasks: TrackedTask[]; at?: number }
+// Each helper is counted by the state stored with it (crew-state.ts): no clock of its own here.
+export type JobInput = { flow: Flow | null; agents: AgentRun[]; job: Job | null; tasks: TrackedTask[] }
 
 type Credit = { sum: number; isEstimate: boolean }
 
 // A running agent's own share of its work when it says so: its `step` reports, else its task list.
 export const partialOf = (a: AgentRun): number | null => {
-  if (a.status !== 'running') return null
+  if (!isOpen(a)) return null
   if (a.stepTotal) return Math.min(1, (a.stepDone ?? 0) / a.stepTotal)
   const own = countTasks(a.todos ?? [])
   return own.total ? own.done / own.total : null
@@ -68,6 +69,9 @@ const ratioOf = ({ done, credit, total, isFinished }: Progress): number | null =
 }
 
 const helpersOf = (list: AgentRun[]): AgentRun[] => list.filter(a => a.isMain !== true)
+
+// The helpers a flow handed out: the list keeps the whole chat's, so one from before the flow is not its own.
+const sinceFlow = (f: Flow, list: AgentRun[]): AgentRun[] => list.filter(a => a.startedAt >= (f.startedAt ?? 0))
 
 export const jobAgents = (input: JobInput): AgentRun[] => {
   const { job } = input
@@ -95,7 +99,7 @@ const reportLabel = (f: Flow, running: number): string => {
 }
 
 function reportView(f: Flow, list: AgentRun[], input: JobInput): JobView {
-  const running = list.filter(a => a.status === 'running')
+  const running = list.filter(isOpen)
   const credit = f.total ? creditOf(running) : NO_CREDIT
   const handed = new Set(list.map(a => norm(a.description))).size
   const launched = f.total ? Math.min(f.total, Math.max(f.done + running.length, handed)) / f.total : 0
@@ -104,7 +108,7 @@ function reportView(f: Flow, list: AgentRun[], input: JobInput): JobView {
     source: 'report',
     // A report that never named its job is titled by its helpers, never by the flow's internal name.
     title: f.title === UNTITLED ? agentsTitle(list, input.job?.asked) : f.title,
-    label: reportLabel(f, running.length),
+    label: reportLabel(f, running.filter(isWorking).length),
     ratio: ratioOf({ done: f.done, credit, total: f.total, isFinished: f.isFinished }),
     isEstimate: credit.isEstimate && !f.isFinished,
     launched: f.isFinished ? 1 : launched,
@@ -114,14 +118,14 @@ function reportView(f: Flow, list: AgentRun[], input: JobInput): JobView {
     isFinished: f.isFinished,
     isWorking: running.length > 0,
     // This job's helpers (every one known when no job tracks them), never the main loop's own row or earlier jobs'.
-    crew: helpersOf(input.job ? list : input.agents).length + plannedOf(f, input.agents).length,
+    crew: helpersOf(input.job ? list : sinceFlow(f, input.agents)).length + plannedOf(f, input.agents).length,
     failed: 0,
   }
 }
 
 function tasksView(tasks: TrackedTask[], list: AgentRun[], asked?: string): JobView {
   const count = countTasks(tasks)
-  const running = list.filter(a => a.status === 'running').length
+  const running = list.filter(isOpen).length
   const isFinished = count.done === count.total && running === 0
   return {
     source: 'tasks',
@@ -140,11 +144,11 @@ function tasksView(tasks: TrackedTask[], list: AgentRun[], asked?: string): JobV
   }
 }
 
-function agentsView(list: AgentRun[], asked?: string, at?: number): JobView {
+function agentsView(list: AgentRun[], asked?: string): JobView {
   const s = t()
-  const running = list.filter(a => a.status === 'running')
+  const running = list.filter(isOpen)
   const ended = list.length - running.length
-  const count = crewCountOf(list, at)
+  const count = crewCountOf(list)
   const isFinished = running.length === 0
   const credit = creditOf(running)
   // A helper the person stopped is no failure: only those that ended on an error are counted as failed.
@@ -173,7 +177,7 @@ export function deriveJob(input: JobInput): JobView | null {
   if (input.flow) return reportView(input.flow, list, input)
   if (!list.length) return null
   const asked = input.job?.asked
-  return input.tasks.length ? tasksView(input.tasks, list, asked) : agentsView(list, asked, input.at)
+  return input.tasks.length ? tasksView(input.tasks, list, asked) : agentsView(list, asked)
 }
 
 /** "%50", "~%40" while it leans on self-reports, "—" while nothing is measurable. */
@@ -189,10 +193,11 @@ export const joinJob = (prev: Job | null, id: string, at: number, asked?: string
   return { ...prev, agentIds: [...prev.agentIds.filter(other => other !== id), id] }
 }
 
-// A new request: a job with nothing left running is over and the next launch starts a new one,
-// but its band stays up as the last result until ✕ or that new job replaces it.
+// A new request: a job with no helper at work (working, or silent but not known over) is over and the next launch
+// starts a new one, but its band stays up as the last result until ✕ or that new job replaces it. A helper that only
+// waits (its answer given, its own background work open) holds no request open: the next one is counted on its own.
 export const sealJob = (prev: Job | null, list: AgentRun[]): Job | null => {
   if (!prev) return null
-  const isBusy = list.some(a => prev.agentIds.includes(a.id) && a.status === 'running')
+  const isBusy = list.some(a => prev.agentIds.includes(a.id) && (kindOf(a) === 'working' || kindOf(a) === 'silent'))
   return isBusy ? prev : { ...prev, isSealed: true }
 }

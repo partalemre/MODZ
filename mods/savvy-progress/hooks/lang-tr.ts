@@ -35,7 +35,19 @@ const ofThem = (n: number): string => {
 // Where a courier hands its work, with the dative a brand name takes as it is said: ChatGPT'ye, Gemini'ye.
 const TO = { chatgpt: "ChatGPT'ye", gemini: "Gemini'ye" } as const
 
-const STATES = [['running', 'çalışıyor'], ['quiet', 'sessiz'], ['done', 'bitti'], ['failed', 'başarısız'], ['stopped', 'durduruldu']] as const
+const STATES = [
+  ['running', 'çalışıyor'],
+  ['waiting', 'bekliyor'],
+  ['quiet', 'sessiz'],
+  ['done', 'bitti'],
+  ['failed', 'başarısız'],
+  ['stopped', 'durduruldu'],
+  ['ended', 'sonucu bilinmeden kapandı'],
+] as const
+
+// "3 dk'dır", "2 sa'tir": the "for" suffix as the unit's own sound takes it.
+const SINCE: Record<string, string> = { sn: "'dir", dk: "'dır", sa: "'tir" }
+const forSpan = (span: string): string => `${span}${SINCE[span.split(' ').at(-1) ?? ''] ?? ''}`
 
 // "1 yardımcı ajan çalışıyor", "3 yardımcı ajanın hepsi bitti", "3 yardımcı ajandan 1'i çalışıyor, 2'si bitti".
 const crewSay = (c: CrewCount): string => {
@@ -130,7 +142,7 @@ export const tr: Strings = {
   aboutLearns: 'Öğreniyor mu',
   aboutLearnsText: written =>
     `bu sohbette hatırlar; başka sohbete kendiliğinden geçmez. Kalan, yazdığı dosyalardır${written > 0 ? ` (${written} dosya)` : ''}.`,
-  rowEnded: { done: 'işini bitirdi', failed: 'başarısız', stopped: 'durduruldu' },
+  rowEnded: { done: 'işini bitirdi', failed: 'başarısız', stopped: 'durduruldu', gone: 'sonucu bilinmeden kapandı' },
   stripPlan: 'Plan',
   stripPlanDone: total => `${total} adımın hepsi bitti`,
   stripPlanAt: (at, total) => `Adım ${at}/${total}`,
@@ -146,7 +158,7 @@ export const tr: Strings = {
   stripTeamPress: 'Ekip mesajları',
   stripDays: ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'],
   stripResting: { sleeping: 'uyuyor', working: 'çalışıyor', happy: 'keyifli', worried: 'tedirgin' },
-  stripCard: { done: 'bitti', now: 'şu an sürüyor', next: 'sırada', by: 'Çalışan', task: 'Görevi', doing: 'Şu an', time: 'Süre', cost: 'Maliyet', main: 'Claude, bu sohbetin kendisi', ended: 'işini bitirdi, ayrılıyor', failed: 'başarısız, ayrılıyor', stopped: 'durduruldu, ayrılıyor' },
+  stripCard: { done: 'bitti', now: 'şu an sürüyor', next: 'sırada', by: 'Çalışan', task: 'Görevi', doing: 'Şu an', time: 'Süre', cost: 'Maliyet', main: 'Claude, bu sohbetin kendisi', ended: 'işini bitirdi, ayrılıyor', failed: 'başarısız, ayrılıyor', stopped: 'durduruldu, ayrılıyor', gone: 'sonucu bilinmeden kapandı, ayrılıyor' },
   stripTeam: {
     fresh: n => `${n} yeni`,
     away: name => `${name} şu an çalışmıyor`,
@@ -163,8 +175,8 @@ export const tr: Strings = {
   minutes: n => `${n} dk`,
   seconds: n => `${n} sn`,
   hours: n => `${n} sa`,
-  quiet: span => `sessiz ${span}`,
-  longTool: (_tool, span) => `tek adım ${span} sürüyor`,
+  quiet: span => `${forSpan(span)} ses yok`,
+  waits: { own: 'kendi arka plan işini bekliyor', message: 'mesaj bekliyor', child: name => `alt ajanını bekliyor: ${name}` },
   stopWho: name => `${accusative(name)} durdur`,
   messageTo: name => `${dative(name)} yaz, Enter gönderir`,
   you: 'Sen',

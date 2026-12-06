@@ -1,6 +1,6 @@
 import type { ThemeKey } from 'claude-code'
 
-import type { AgentRun, LimitTrack } from '../types'
+import type { AgentRun, CrewKind, LimitTrack } from '../types'
 import { elapsed } from './agents'
 import { detailTree } from './detail'
 import { findingOf, shortenPaths } from './finding'
@@ -18,6 +18,8 @@ import { jobWord, plainLang, t, tradeWord } from './i18n'
 import { dressOf, plannedTierOf } from './tiers'
 import { tradeOfTask } from './trade'
 import { toggleTree } from './toggle'
+import { crewStateOf, isOpen, isWorking, kindOf } from './crew-state'
+import { waitWord } from './now'
 
 // One agent as a row, the same words on both surfaces: who it is (its crab on the desktop, a glyph on the terminal)
 // and its state, the task in the person's words, one sentence of what it does now or what it found, and its time
@@ -53,19 +55,22 @@ export type RowContext = {
 export const FRAME_PX = 34
 export const FRAME_COLS = 4
 
-const GLYPH: Record<string, string> = { running: '●', done: '✓', failed: '✗' }
+const GLYPH: Record<string, string> = { running: '●', waiting: '◌', done: '✓', failed: '✗', ended: '–' }
 // Claude's accent while running, quiet once done, red after a failure (DESIGN.md §0).
-const STATUS_KEY: Record<string, ThemeKey> = { running: 'claude', done: 'subtle', failed: 'error' }
+const STATUS_KEY: Record<string, ThemeKey> = { running: 'claude', waiting: 'subtle', done: 'subtle', failed: 'error', ended: 'subtle' }
 
+// Said from the one state every surface reads (crew-state.ts).
 const statusWord = (a: AgentRun, stuck: Stuck | null): string => {
   const s = t()
   if (stuck) return stuck.reason
-  if (a.status === 'running') return s.isRunning
-  if (a.status === 'done') return s.isFinished
-  return a.endReason === 'aborted' ? s.aborted : s.failedNow
+  const crew = crewStateOf(a)
+  const words: Record<CrewKind, string> = { working: s.isRunning, waiting: waitWord(crew), silent: s.isRunning, done: s.isFinished, stopped: s.aborted, failed: s.failedNow, ended: s.rowEnded.gone }
+  return words[crew.kind]
 }
 
-const statusKey = (a: AgentRun, stuck: Stuck | null): ThemeKey => (stuck ? 'warning' : (STATUS_KEY[a.status] ?? 'subtle'))
+const KIND_STATUS: Record<CrewKind, string> = { working: 'running', waiting: 'waiting', silent: 'running', done: 'done', stopped: 'failed', failed: 'failed', ended: 'ended' }
+
+const statusKey = (a: AgentRun, stuck: Stuck | null): ThemeKey => (stuck ? 'warning' : (STATUS_KEY[KIND_STATUS[kindOf(a)]] ?? 'subtle'))
 
 // Its own words before its latest step come first: they say why; else the rule-made sentence for the call.
 const doingOf = (a: AgentRun): string => {
@@ -77,8 +82,8 @@ const doingOf = (a: AgentRun): string => {
 /** The row's one sentence: present while it runs, its result once done, its last step (said as done) after a stop. */
 export function sayOf(a: AgentRun): { lead: string; text: string } {
   const s = t()
-  if (a.status === 'running') return { lead: s.saysNow, text: doingOf(a) }
-  if (a.status === 'done') return { lead: s.saysFound, text: findingOf(a.answer) || stepsOf(a) || s.completed }
+  if (isOpen(a)) return { lead: s.saysNow, text: doingOf(a) }
+  if (kindOf(a) === 'done') return { lead: s.saysFound, text: findingOf(a.answer) || stepsOf(a) || s.completed }
   return { lead: s.saysStopped, text: a.lastPlain ? doneOf(a.lastPlain, plainLang()) : (a.lastTool ?? statusWord(a, null)) }
 }
 
@@ -128,7 +133,7 @@ function factsTree(ui: Ui, a: AgentRun, ctx: RowContext) {
 // Who it is: the crab on the desktop, standing still (it is identity, not decoration); a state glyph on the terminal.
 function markOf(ui: Ui, a: AgentRun, ctx: RowContext, stuck: Stuck | null) {
   const { Box, Text } = ui
-  if (!ctx.isDesktop) return <Text color={statusKey(a, stuck)}>{GLYPH[a.status] ?? '●'}</Text>
+  if (!ctx.isDesktop) return <Text color={statusKey(a, stuck)}>{GLYPH[KIND_STATUS[kindOf(a)]] ?? '●'}</Text>
   const crab = cardCrabSvg({ ...dressOf(a), look: lookOf(a) })
   const alt = [lookOf(a).name, tradeWord(a)].filter(Boolean).join(' · ')
   return <Box flexShrink={0}>{picture(ui, { key: 'crab', at: `crab-${a.id}`, pic: { source: crab, alt, width: CARD_CRAB.w, height: CARD_CRAB.h } })}</Box>
@@ -138,7 +143,7 @@ function markOf(ui: Ui, a: AgentRun, ctx: RowContext, stuck: Stuck | null) {
 // may wrap under each other on a narrow pane; the press keeps its size (minWidth 0 lets the words give way).
 function nameLine(ui: Ui, a: AgentRun, ctx: RowContext, stuck: Stuck | null) {
   const { Box, Text } = ui
-  const isLive = ctx.isDesktop && a.status === 'running' && !stuck
+  const isLive = ctx.isDesktop && isWorking(a) && !stuck
   const pulse = { source: pulseSvg(), alt: t().isRunning, width: PULSE, height: PULSE }
   return (
     <Box flexDirection="row" justifyContent="space-between" alignItems="center" columnGap={1}>
@@ -159,8 +164,8 @@ function sayTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const { Box, Text } = ui
   const say = a.outside ? courierSay(a) : sayOf(a)
   if (say === null || ctx.selected === a.id) return null
-  const isEnded = a.status !== 'running'
-  const mark = ctx.isDesktop && isEnded && picture(ui, { key: 'end', at: `end-${a.id}`, pic: { source: outcomeSvg(a.status === 'done'), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } })
+  const isEnded = !isOpen(a)
+  const mark = ctx.isDesktop && isEnded && picture(ui, { key: 'end', at: `end-${a.id}`, pic: { source: outcomeSvg(kindOf(a) === 'done'), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } })
   const line = (
     <Text dimColor={isEnded} maxLines={ctx.isDesktop ? 2 : 1} wrap={ctx.isDesktop ? 'wrap' : 'truncate-end'}>
       {ctx.isDesktop ? say.text : `${say.lead}: ${say.text}`}

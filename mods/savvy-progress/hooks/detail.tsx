@@ -8,6 +8,7 @@ import { metricsLine } from './metrics'
 import { outsideWords } from './outside'
 import { modelLine } from './pane-svg'
 import type { RowContext, Ui } from './rows'
+import { isOpen, kindOf } from './crew-state'
 
 // The open card reads from the top in sections, each a quiet heading with air between them: the task, what came back
 // (what it does now while it runs, its report once done, how it ended after a stop), its steps as a timeline, the
@@ -35,7 +36,7 @@ function actionsTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   if (a.isMain === true) return null
   const s = t()
   const name = lookOf(a).name
-  const isRunning = a.status === 'running'
+  const isRunning = isOpen(a)
   // A courier's messages reach the Claude helper, never ChatGPT or Gemini, and only after its long call ends: no field.
   const field = a.outside === undefined && Input && (
     <Input key={`send-${a.id}`} label={s.message} placeholder={isRunning ? s.messageTo(name) : s.followUp(name)} value="" submitLabel={s.send} onSubmit={(text: string) => ctx.onSend(a.id, text)} />
@@ -90,7 +91,8 @@ function resultTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const isNowShown = hasWork && a.outside === undefined && (a.status !== 'done' || !a.answer)
   const answers = answersTree(ui, a, { ...ctx, isNowShown })
   if (!isNowShown && answers.length === 0) return null
-  const title = a.status === 'running' ? s.saysNow : a.status === 'done' ? s.saysFound : s.saysEnded
+  const kind = kindOf(a)
+  const title = isOpen(a) ? s.saysNow : (kind === 'done' && s.saysFound) || s.saysEnded
   const body = (
     <Box flexDirection="column" rowGap={1}>
       {isNowShown && nowTree(ui, a, ctx)}

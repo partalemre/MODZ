@@ -1,5 +1,6 @@
-import type { AgentRun, AgentType, Flow, HomeCrab, LimitTrack, OtherChat, OutsideWorker, Panel, PlanStep } from '../types'
-import { isLive, isRunning, totals } from './agents'
+import type { AgentRun, AgentType, CrewKind, CrewTally, Flow, HomeCrab, LimitTrack, OtherChat, OutsideWorker, Panel, PlanStep } from '../types'
+import { totals } from './agents'
+import { isOpen, kindOf } from './crew-state'
 import type { Planned } from './flow'
 import { plannedOf } from './flow'
 import { fmtCost, fmtTime, fmtTokens } from './format'
@@ -28,6 +29,8 @@ export type PaneData = {
   home: HomeMark
   /** The other sessions on this machine, waiting first. */
   chats: OtherChat[]
+  /** Helpers dropped from a long list, still counted in the chat's total. */
+  gone?: CrewTally
 }
 
 /** The values pane.tsx read from state, as they are stored. */
@@ -40,6 +43,7 @@ export type PaneState = {
   types: AgentType[]
   crab: HomeCrab
   chats: OtherChat[]
+  gone?: CrewTally
 }
 
 // The home crab stands still: it is the page's host, not a loop to watch.
@@ -50,12 +54,13 @@ export function paneDataOf(state: PaneState): PaneData {
   const at = Math.max(state.now, ...list.map(a => a.startedAt), 0)
   const ended = (a: AgentRun) => a.endedAt ?? a.startedAt
   // The newest first, under the session's own loop.
-  const live = list.filter(isRunning).reverse()
+  // Open: working, waiting or silent. One whose loop is over is among the finished, whatever its last word was.
+  const live = list.filter(isOpen).reverse()
   const running = [...live.filter(isMain), ...live.filter(a => !isMain(a))]
   return {
     list,
     running,
-    finished: list.filter(a => !isRunning(a)).sort((a, b) => ended(b) - ended(a)),
+    finished: list.filter(a => !isOpen(a)).sort((a, b) => ended(b) - ended(a)),
     planned: plannedOf(state.flow, list),
     at,
     panel: state.panel,
@@ -64,22 +69,32 @@ export function paneDataOf(state: PaneState): PaneData {
     types: state.types,
     home: homeOf(state.crab),
     chats: state.chats,
+    ...(state.gone === undefined ? {} : { gone: state.gone }),
   }
 }
 
 export type Head = { title: string; handed?: string; why?: string; spent: string }
 
-/** The helpers by state: the session's own loop is Claude itself, never counted as one. */
-// `at` given: a running helper silent long counts as quiet, not as working (agents.ts `isLive`). Every helper falls in
-// exactly one bucket, so the buckets always add up to the total.
-export const crewCountOf = (crew: AgentRun[], at?: number): CrewCount => ({
-  total: crew.length,
-  running: crew.filter(a => (at === undefined ? isRunning(a) : isLive(a, at))).length,
-  quiet: at === undefined ? 0 : crew.filter(a => isRunning(a) && !isLive(a, at)).length,
-  done: crew.filter(a => a.status === 'done').length,
-  failed: crew.filter(a => a.status === 'failed' && a.endReason !== 'aborted').length,
-  stopped: crew.filter(a => a.status === 'failed' && a.endReason === 'aborted').length,
-})
+const NO_GONE: CrewTally = { done: 0, failed: 0, stopped: 0, ended: 0 }
+
+/**
+ * The helpers by the state stored with each (crew-state.ts), plus those dropped from a long list (`gone`): the
+ * session's own loop is Claude itself, never counted as one. Every helper falls in exactly one bucket, so the
+ * buckets always add up to the total.
+ */
+export const crewCountOf = (crew: AgentRun[], gone: CrewTally = NO_GONE): CrewCount => {
+  const count = (kind: CrewKind): number => crew.filter(a => kindOf(a) === kind).length
+  return {
+    total: crew.length + gone.done + gone.failed + gone.stopped + gone.ended,
+    running: count('working'),
+    waiting: count('waiting'),
+    quiet: count('silent'),
+    done: count('done') + gone.done,
+    failed: count('failed') + gone.failed,
+    stopped: count('stopped') + gone.stopped,
+    ended: count('ended') + gone.ended,
+  }
+}
 
 // What the helpers used, each number with its word; with no helper, what this chat's own loop used.
 const spentOf = (d: PaneData, crew: AgentRun[]): string => {
@@ -107,7 +122,7 @@ const spentOf = (d: PaneData, crew: AgentRun[]): string => {
 export function headOf(d: PaneData): Head {
   const s = t()
   const crew = crewOf(d.list)
-  const title = crew.length > 0 ? s.inChat(s.crewSay(crewCountOf(crew, d.at))) : s.soloSay(d.running.length > 0)
+  const title = crew.length > 0 ? s.inChat(s.crewSay(crewCountOf(crew, d.gone))) : s.soloSay(d.running.length > 0)
   return { title, ...handedOf(crew), ...whyOf(d), spent: spentOf(d, crew) }
 }
 

@@ -69,8 +69,8 @@ export type CrabWords = {
 
 /** The helpers counted by state, the session's own loop left out. */
 /** `failed`: ended on an error; `stopped`: the person stopped it. Two words, never one for both. */
-// `running` counts the helpers at work and heard from; `quiet` the ones still running but silent long (agents.ts `isLive`).
-export type CrewCount = { total: number; running: number; done: number; failed: number; stopped?: number; quiet?: number }
+// One bucket per state of crew-state.ts: `running` is working, `quiet` silent, `ended` over with no end seen.
+export type CrewCount = { total: number; running: number; done: number; failed: number; stopped?: number; quiet?: number; waiting?: number; ended?: number }
 
 export type Strings = {
   pane: string
@@ -185,7 +185,8 @@ export type Strings = {
   aboutLogText: string
   aboutLearns: string
   aboutLearnsText: (written: number) => string
-  rowEnded: { done: string; failed: string; stopped: string }
+  /** `gone`: the engine dropped it with no end seen, so how it ended is not known. */
+  rowEnded: { done: string; failed: string; stopped: string; gone: string }
   /** The strip's plan and plan-window chips, and what the resting crab is said to do. */
   stripPlan: string
   stripPlanDone: (total: number) => string
@@ -212,7 +213,7 @@ export type Strings = {
   stripDays: string[]
   stripResting: Record<'sleeping' | 'working' | 'happy' | 'worried', string>
   /** The scene's hover cards (strip-card.ts): a step's state and who worked on it, a crab's facts, each labelled. */
-  stripCard: { done: string; now: string; next: string; by: string; task: string; doing: string; time: string; cost: string; main: string; ended: string; failed: string; stopped: string }
+  stripCard: { done: string; now: string; next: string; by: string; task: string; doing: string; time: string; cost: string; main: string; ended: string; failed: string; stopped: string; gone: string }
   /** The teammate chip: someone else on the same project, what they last did, and what they or their AI wrote. */
   stripTeam: {
     fresh: (n: number) => string
@@ -233,9 +234,10 @@ export type Strings = {
   minutes: (n: number) => string
   seconds: (n: number) => string
   hours: (n: number) => string
-  /** A running agent that went quiet, and one whose single tool call has run long. */
+  /** A helper with no call open, no request in flight and no word for `span`: said as what is known, never as an end. */
   quiet: (span: string) => string
-  longTool: (tool: string, span: string) => string
+  /** What a waiting helper waits on: its own background work, a message, or its own sub-agent by name. */
+  waits: { own: string; message: string; child: (name: string) => string }
   /** The stop button names its agent: "Nori'yi durdur". */
   stopWho: (name: string) => string
   /** The message field's hint names its agent: "Nori'ye yaz, Enter gönderir". */

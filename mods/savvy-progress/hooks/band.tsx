@@ -19,8 +19,6 @@ const flow = atom({ plugin: 'savvy-progress', key: 'flow' } as const, null)
 const job = atom({ plugin: 'savvy-progress', key: 'job' } as const, null)
 const tasks = atom({ plugin: 'savvy-progress', key: 'tasks' } as const, [])
 const crab = atom({ plugin: 'savvy-progress', key: 'crab' } as const, restingCrab(0))
-// Moves once a minute while a helper runs: enough to count a helper gone quiet apart from the working ones.
-const minute = atom({ plugin: 'savvy-progress', key: 'minute' } as const, 0)
 
 type On = Parameters<Register>[0]
 type Ui = Record<string, any>
@@ -144,7 +142,7 @@ function terminalBand(ui: Ui, $: EngineInterface, { view, cols, mood }: BandInpu
 }
 
 async function viewOf($: EngineInterface): Promise<JobView | null> {
-  return deriveJob({ flow: await read($, flow), agents: await read($, agents), job: await read($, job), tasks: await read($, tasks), at: await read($, minute) })
+  return deriveJob({ flow: await read($, flow), agents: await read($, agents), job: await read($, job), tasks: await read($, tasks) })
 }
 
 // The band contract: the engine's and other plugins' rows are drawn first and kept;

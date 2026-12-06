@@ -1,17 +1,15 @@
 import type { AgentRun } from '../types'
 import { t } from './i18n'
 import { lookOf } from './identity'
+import { crewStateOf, kindOf } from './crew-state'
 
-// What the panel works out on its own, from what it already holds: who went quiet, whose one tool
-// call has run long, who failed a moment ago. No model is asked.
+// What the panel works out on its own, from what it already holds: who went silent, who failed a moment ago. No model
+// is asked. A call that runs long is work, never trouble: only crew-state.ts's `silent` is (no call, no request, no word).
 
 const SECOND = 1000
 const MINUTE = 60 * SECOND
 const HOUR = 60 * MINUTE
-// A running agent with no tool open and nothing heard for this long has gone quiet.
-export const QUIET_MS = 2 * MINUTE
-// One tool call open this long is worth a look, even if long builds are sometimes fine.
-export const LONG_TOOL_MS = 15 * MINUTE
+export { QUIET_MS } from './crew-state'
 // A failure stays on the attention line this long after it happened.
 const FAILURE_FRESH_MS = 10 * MINUTE
 
@@ -27,18 +25,10 @@ export const roughSpan = (ms: number): string => {
   return s.hours(Math.floor(ms / HOUR))
 }
 
-/** Why a running agent looks stuck, or null while it looks fine: its oldest open call ran long, or it went quiet. */
+/** Why a helper looks stuck, or null: only one stored as silent is; `at` only words how long. */
 export function stuckOf(a: AgentRun, at: number): Stuck | null {
-  // The session's own loop waits on the person's answers: quiet there is not trouble.
-  if (a.status !== 'running' || a.isMain === true) return null
-  // A courier sits in one long call by design; its worker's own state (hooks/outside.ts) says whether it waits.
-  if (a.outside) return null
-  const open = (a.history ?? []).find(e => e.endAt === undefined)
-  if (open) return at - open.at >= LONG_TOOL_MS ? { reason: t().longTool(open.tool, roughSpan(at - open.at)), since: open.at } : null
-  // A model request still streaming is work, not quiet, until it has run as long as a long tool call.
-  if (a.stepAt !== undefined) return at - a.stepAt >= LONG_TOOL_MS ? { reason: t().quiet(roughSpan(at - a.stepAt)), since: a.stepAt } : null
-  const heard = Math.max(a.heardAt ?? 0, a.startedAt)
-  return at - heard >= QUIET_MS ? { reason: t().quiet(roughSpan(at - heard)), since: heard } : null
+  const state = crewStateOf(a)
+  return state.kind === 'silent' ? { reason: t().quiet(roughSpan(Math.max(0, at - state.since))), since: state.since } : null
 }
 
 const attention = (a: AgentRun, reason: string, role: Attention['role']): Attention => ({
@@ -51,7 +41,7 @@ const attention = (a: AgentRun, reason: string, role: Attention['role']): Attent
 
 // A run that failed on its own (not one the person stopped) in the last few minutes.
 const isFreshFailure = (a: AgentRun, at: number): boolean =>
-  a.status === 'failed' && a.endReason !== 'aborted' && a.endedAt !== undefined && at - a.endedAt < FAILURE_FRESH_MS
+  kindOf(a) === 'failed' && a.endedAt !== undefined && at - a.endedAt < FAILURE_FRESH_MS
 
 /** The one agent that most needs a look: the longest stuck first, then the latest fresh failure. */
 export function attentionOf(list: AgentRun[], at: number): Attention | null {

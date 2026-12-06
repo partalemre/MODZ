@@ -4,6 +4,7 @@ import { t } from './i18n'
 import { lookOf } from './identity'
 import type { RowContext, Ui } from './rows'
 import { toggleTree } from './toggle'
+import { isWorking } from './crew-state'
 
 // The open card's conversation, in two of its sections: the task it was handed (or the person's question), folded
 // to its first lines, and what came back: its report drawn as markdown, folded at its first blocks, then each
@@ -80,7 +81,7 @@ function turnTree(ui: Ui, a: AgentRun, o: { turn: ThreadTurn; i: number; isLast:
 // says what it does once it has one).
 // A courier's worker answers outside Claude: its row says its state, never that the helper "is answering".
 const isAwaited = (a: AgentRun, turns: ThreadTurn[], isNowShown: boolean): boolean =>
-  turns.at(-1)?.from === 'you' || (a.status === 'running' && !isNowShown && a.outside === undefined)
+  turns.at(-1)?.from === 'you' || (isWorking(a) && !isNowShown && a.outside === undefined)
 
 function tailTree(ui: Ui, a: AgentRun, o: { turns: ThreadTurn[]; isNowShown: boolean }) {
   const { turns, isNowShown } = o

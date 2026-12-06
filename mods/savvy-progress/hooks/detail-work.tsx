@@ -16,6 +16,7 @@ import { PULSE, pulseSvg, stepsOf } from './pane-svg'
 import type { RowContext, Ui } from './rows'
 import { toggleTree } from './toggle'
 import { filesShown } from './touched'
+import { isOpen } from './crew-state'
 
 // The open card's account of the work: what it does this moment, its steps as a timeline (when, what, how it came
 // back), the newest first, and the files it read or changed, as links that open them.
@@ -24,7 +25,7 @@ const STEPS_SHOWN = 5
 const FILES_SHOWN = 6
 
 // Live work in Claude's accent, a finish quiet, a failure red; no colour per kind of call.
-const NOW_KEY: Record<NowView['state'], ThemeKey> = { call: 'claude', thinking: 'claude', starting: 'claude', quiet: 'warning', done: 'subtle', failed: 'error' }
+const NOW_KEY: Record<NowView['state'], ThemeKey> = { call: 'claude', thinking: 'claude', starting: 'claude', waiting: 'subtle', quiet: 'warning', done: 'subtle', failed: 'error', ended: 'subtle' }
 
 const capital = (s: string): string => upper(s.charAt(0)) + s.slice(1)
 
@@ -85,12 +86,14 @@ export function stepsTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const list = a.history ?? []
   const isAll = ctx.logOpen === a.id
   const first = isAll ? 0 : Math.max(0, list.length - STEPS_SHOWN)
-  const isLive = a.status === 'running'
+  const isLive = isOpen(a)
+  // An ended helper keeps only its newest steps: the press says how many of all it made it holds ("20/193").
+  const count = list.length < a.toolCount ? `${list.length}/${a.toolCount}` : String(list.length)
   const shown = list.slice(first).map((e, i) => ({ e, index: first + i })).reverse()
   return (
     <Box key={`steps-${a.id}`} flexDirection="column" rowGap={ctx.isDesktop ? 1 : 0}>
       {shown.map(({ e, index }) => stepTree(ui, e, { ...ctx, id: a.id, isLive, index }))}
-      {list.length > STEPS_SHOWN && toggleTree(ui, { key: `log-${a.id}`, label: t().logOpen, isOpen: isAll, note: isAll ? '' : String(list.length), onPress: () => ctx.onLog(a.id) })}
+      {list.length > STEPS_SHOWN && toggleTree(ui, { key: `log-${a.id}`, label: t().logOpen, isOpen: isAll, note: isAll ? '' : count, onPress: () => ctx.onLog(a.id) })}
     </Box>
   )
 }

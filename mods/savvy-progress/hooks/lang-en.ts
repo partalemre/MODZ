@@ -5,7 +5,15 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n === 1
 // The outside workers by the names people know them by.
 export const BRAND = { chatgpt: 'ChatGPT', gemini: 'Gemini' } as const
 
-const STATES = [['running', 'working'], ['quiet', 'quiet'], ['done', 'done'], ['failed', 'failed'], ['stopped', 'stopped']] as const
+const STATES = [
+  ['running', 'working'],
+  ['waiting', 'waiting'],
+  ['quiet', 'quiet'],
+  ['done', 'done'],
+  ['failed', 'failed'],
+  ['stopped', 'stopped'],
+  ['ended', 'ended with no result known'],
+] as const
 
 // "1 helper agent working", "All 3 helper agents done", "Of 3 helper agents, 1 working, 2 done".
 const crewSay = (c: CrewCount): string => {
@@ -100,7 +108,7 @@ export const en: Strings = {
   aboutLearns: 'Does it learn',
   aboutLearnsText: written =>
     `it remembers within this chat; nothing reaches other chats by itself. What stays is the files it wrote${written > 0 ? ` (${written})` : ''}.`,
-  rowEnded: { done: 'finished', failed: 'failed', stopped: 'stopped' },
+  rowEnded: { done: 'finished', failed: 'failed', stopped: 'stopped', gone: 'ended with no result known' },
   stripPlan: 'Plan',
   stripPlanDone: total => `all ${plural(total, 'step', 'steps')} done`,
   stripPlanAt: (at, total) => `Step ${at} of ${total}`,
@@ -116,7 +124,7 @@ export const en: Strings = {
   stripTeamPress: 'Team messages',
   stripDays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
   stripResting: { sleeping: 'asleep', working: 'working', happy: 'pleased', worried: 'uneasy' },
-  stripCard: { done: 'done', now: 'under way now', next: 'up next', by: 'Worked on by', task: 'Task', doing: 'Now', time: 'Time', cost: 'Cost', main: 'Claude, this chat itself', ended: 'finished, leaving', failed: 'failed, leaving', stopped: 'stopped, leaving' },
+  stripCard: { done: 'done', now: 'under way now', next: 'up next', by: 'Worked on by', task: 'Task', doing: 'Now', time: 'Time', cost: 'Cost', main: 'Claude, this chat itself', ended: 'finished, leaving', failed: 'failed, leaving', stopped: 'stopped, leaving', gone: 'ended with no result known, leaving' },
   stripTeam: {
     fresh: n => `${n} new`,
     away: name => `${name} is not working right now`,
@@ -133,8 +141,8 @@ export const en: Strings = {
   minutes: n => `${n} min`,
   seconds: n => `${n}s`,
   hours: n => `${n} h`,
-  quiet: span => `quiet ${span}`,
-  longTool: (_tool, span) => `one step running ${span}`,
+  quiet: span => `no word for ${span}`,
+  waits: { own: 'waiting on its own background work', message: 'waiting for a message', child: name => `waiting on its sub-agent: ${name}` },
   stopWho: name => `Stop ${name}`,
   messageTo: name => `Message ${name}, Enter sends`,
   you: 'You',

@@ -8715,19 +8715,25 @@ function onFoot(on) {
       position: "absolute",
       anchor: "above",
       right: BOX.right,
-      width: cols
+      width: cols,
+      height: FOOT_ROWS.rest
     }, h(Box, {
       position: "absolute",
       left: 0,
       bottom: 0,
       width: cols,
       height: FOOT_ROWS.rest
-    }, land(ui, props, cols)), h(Client, {
+    }, land(ui, props, cols)), h(Box, {
+      position: "absolute",
+      left: 0,
+      bottom: 0,
+      width: cols
+    }, h(Client, {
       key: "savvy-foot",
       module: "./foot-client.tsx",
       props,
       width: cols
-    })));
+    }))));
   }).catch(($, e, next) => next(e));
 }
 

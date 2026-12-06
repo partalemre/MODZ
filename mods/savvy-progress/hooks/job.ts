@@ -3,7 +3,7 @@ import { plannedOf, UNTITLED } from './flow'
 import { norm } from './format'
 import { t } from './i18n'
 import { crewCountOf } from './pane-data'
-import { isOpen, isWorking, kindOf } from './crew-state'
+import { isWorking, kindOf } from './crew-state'
 import { countTasks } from './tasks'
 
 // What the band shows, derived only from what was observed: the orchestrator's own report,
@@ -43,9 +43,13 @@ export type JobInput = { flow: Flow | null; agents: AgentRun[]; job: Job | null;
 
 type Credit = { sum: number; isEstimate: boolean }
 
+// At work on the request's task: working, or silent but not known to be over. One that answered and only waits on its
+// own background work has done its part: the band counts it as a finished unit, the sentence says it waits.
+const isBusy = (a: AgentRun): boolean => kindOf(a) === 'working' || kindOf(a) === 'silent'
+
 // A running agent's own share of its work when it says so: its `step` reports, else its task list.
 export const partialOf = (a: AgentRun): number | null => {
-  if (!isOpen(a)) return null
+  if (!isBusy(a)) return null
   if (a.stepTotal) return Math.min(1, (a.stepDone ?? 0) / a.stepTotal)
   const own = countTasks(a.todos ?? [])
   return own.total ? own.done / own.total : null
@@ -99,7 +103,7 @@ const reportLabel = (f: Flow, running: number): string => {
 }
 
 function reportView(f: Flow, list: AgentRun[], input: JobInput): JobView {
-  const running = list.filter(isOpen)
+  const running = list.filter(isBusy)
   const credit = f.total ? creditOf(running) : NO_CREDIT
   const handed = new Set(list.map(a => norm(a.description))).size
   const launched = f.total ? Math.min(f.total, Math.max(f.done + running.length, handed)) / f.total : 0
@@ -125,7 +129,7 @@ function reportView(f: Flow, list: AgentRun[], input: JobInput): JobView {
 
 function tasksView(tasks: TrackedTask[], list: AgentRun[], asked?: string): JobView {
   const count = countTasks(tasks)
-  const running = list.filter(isOpen).length
+  const running = list.filter(isBusy).length
   const isFinished = count.done === count.total && running === 0
   return {
     source: 'tasks',
@@ -146,7 +150,7 @@ function tasksView(tasks: TrackedTask[], list: AgentRun[], asked?: string): JobV
 
 function agentsView(list: AgentRun[], asked?: string): JobView {
   const s = t()
-  const running = list.filter(isOpen)
+  const running = list.filter(isBusy)
   const ended = list.length - running.length
   const count = crewCountOf(list)
   const isFinished = running.length === 0
@@ -158,7 +162,8 @@ function agentsView(list: AgentRun[], asked?: string): JobView {
     title: agentsTitle(list, asked),
     // The same sentence as the Agents page's first line, so the band and the page count the helpers alike.
     // This request's helpers, said as such: the Agents page counts the whole chat's.
-    label: isFinished ? done : s.inAsk(s.crewSay(count)),
+    // Finished with some still waiting on their own work: the count says so rather than a bare "Bitti".
+    label: isFinished && !count.waiting ? done : s.inAsk(s.crewSay(count)),
     ratio: ratioOf({ done: ended, credit, total: list.length, isFinished }),
     isEstimate: credit.isEstimate && !isFinished,
     launched: 1,
@@ -198,6 +203,5 @@ export const joinJob = (prev: Job | null, id: string, at: number, asked?: string
 // waits (its answer given, its own background work open) holds no request open: the next one is counted on its own.
 export const sealJob = (prev: Job | null, list: AgentRun[]): Job | null => {
   if (!prev) return null
-  const isBusy = list.some(a => prev.agentIds.includes(a.id) && (kindOf(a) === 'working' || kindOf(a) === 'silent'))
-  return isBusy ? prev : { ...prev, isSealed: true }
+  return list.some(a => prev.agentIds.includes(a.id) && isBusy(a)) ? prev : { ...prev, isSealed: true }
 }

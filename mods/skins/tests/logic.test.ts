@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { appColors, appPainter } from '../hooks/app-look'
+import { appColors, appPainter, SKY_GLASS, SKY_SCENE } from '../hooks/app-look'
 import { DEFAULT_PREFS, parsePrefs, runSkinCommand } from '../hooks/command'
 import { SKINS } from '../hooks/themes'
 import { buildCustom, resolveSkin, skinNames, withSlot } from '../hooks/custom'
@@ -161,6 +161,7 @@ test('the design tool saves, applies, changes settings and deletes', async () =>
 
   expect(quiet.state.prefs.rail).toBe(false)
   expect(quiet.state.prefs.icons).toBe('ascii')
+  expect(runDesign({ action: 'settings', settings: { sky: true } }, saved.state).state.prefs.sky).toBe(true)
 
   const gone = runDesign({ action: 'delete', name: 'ink' }, quiet.state)
 
@@ -200,6 +201,9 @@ test('/skin names a skin, switches parts, and refuses what it does not know', as
   expect(runSkinCommand('rail off', DEFAULT_PREFS, NAMES).prefs.rail).toBe(false)
   expect(runSkinCommand('clip on', DEFAULT_PREFS, NAMES).prefs.clipOutput).toBe(true)
   expect(runSkinCommand('app on', DEFAULT_PREFS, NAMES).prefs.app).toBe(true)
+  expect(runSkinCommand('sky on', DEFAULT_PREFS, NAMES).prefs.sky).toBe(true)
+  expect(runSkinCommand('sky off', { ...DEFAULT_PREFS, sky: true }, NAMES).prefs.sky).toBe(false)
+  expect(runSkinCommand('list', { ...DEFAULT_PREFS, sky: true }, NAMES).message).toContain('sky on')
   expect(runSkinCommand('shimmer maybe', DEFAULT_PREFS, NAMES).prefs).toBe(DEFAULT_PREFS)
   expect(runSkinCommand('plaid', DEFAULT_PREFS, NAMES).channel).toBe('row')
   expect(runSkinCommand('list', { ...DEFAULT_PREFS, skin: 'nord' }, NAMES).message).toContain('● nord')
@@ -425,14 +429,42 @@ test('every built-in skin makes app colours the desktop paints, and a skin too c
   expect(appColors(flat)).toBe(undefined)
 })
 
+test("the house skin keeps the app's near-black page with cards a step off it, where a plain skin's page is its band deepened", async () => {
+  const grays = (name: string) => (appColors(SKINS.find(skin => skin.name === name)!) as { inputs: { dark: Record<string, string> } }).inputs.dark
+  const tidemark = grays('tidemark')
+
+  expect(tidemark['gray-900']).toBe('#10100f')
+  expect(tidemark['gray-850']).toBe('#161615')
+  expect(new Set([tidemark['gray-900'], tidemark['gray-850'], tidemark['gray-800']]).size).toBe(3)
+  expect(grays('tokyo-night')['gray-900']).not.toBe('#10100f')
+})
+
 test('the app painter sets a skin, and clears only a theme it painted', async () => {
   const calls: string[] = []
   const theme = { set: async () => void calls.push('set'), clear: async () => void calls.push('clear') }
   const painter = appPainter()
 
-  expect(await painter.paint(theme, undefined)).toBe(true)
+  expect(await painter.paint(theme, { skin: undefined, isSky: false })).toBe(true)
   expect(calls).toEqual([])
-  expect(await painter.paint(theme, tokyoNight)).toBe(true)
-  expect(await painter.paint(theme, undefined)).toBe(true)
+  expect(await painter.paint(theme, { skin: tokyoNight, isSky: false })).toBe(true)
+  expect(await painter.paint(theme, { skin: undefined, isSky: false })).toBe(true)
   expect(calls).toEqual(['set', 'clear'])
+})
+
+test('the sky goes in the same one theme as the colours, alone when the app keeps its own', async () => {
+  const looks: unknown[] = []
+  const theme = { set: async (look: unknown) => void looks.push(look), clear: async () => void looks.push('clear') }
+  const painter = appPainter()
+  const sky = { scene: SKY_SCENE, glass: SKY_GLASS }
+  const flat = { ...tokyoNight, palette: { ...tokyoNight.palette, fg: tokyoNight.palette.surface }, light: undefined }
+
+  expect(await painter.paint(theme, { skin: undefined, isSky: true })).toBe(true)
+  expect(looks).toEqual([{ backdrop: sky }])
+  expect(await painter.paint(theme, { skin: tokyoNight, isSky: true })).toBe(true)
+  expect(looks[1]).toEqual({ colors: appColors(tokyoNight), backdrop: sky })
+  expect(await painter.paint(theme, { skin: flat, isSky: true })).toBe(false)
+  expect(looks[2]).toEqual({ backdrop: sky })
+  expect(await painter.paint(theme, { skin: undefined, isSky: false })).toBe(true)
+  expect(looks).toHaveLength(4)
+  expect(looks[3]).toBe('clear')
 })

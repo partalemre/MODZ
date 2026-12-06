@@ -58,6 +58,7 @@ const crewSay = (c: CrewCount): string => {
 
 export const tr: Strings = {
   pane: 'Ajanlar',
+  backdropAlt: 'Oturum şeridinin gökyüzü ve uzak tepeleri, günün saatine göre: Claude çalışırken kıvılcımlar yükselir',
   command: 'Ajanlar panelini aç/kapat: kim ne yapıyor, bitenler ne buldu; süre ve maliyet, sessiz ajan uyarısı; mesaj, durdur ve yeni görev',
   cost: 'Maliyet',
   tokens: 'Token',

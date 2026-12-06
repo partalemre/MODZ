@@ -2585,6 +2585,7 @@ const crewSay$2 = (c) => {
 };
 const en = {
   pane: "Agents",
+  backdropAlt: "The sky and far hills of the session strip, by the hour: embers rise while Claude works",
   command: "Open or close the Agents panel: who is doing what, what the finished ones found; time and cost, quiet-agent warning; message, stop and new task",
   cost: "Cost",
   tokens: "Tokens",
@@ -2786,6 +2787,7 @@ const crewSay$1 = (c) => {
 const ru = {
   ...en,
   pane: "Агенты",
+  backdropAlt: "Небо и дальние холмы полосы сеанса по времени суток: пока Claude работает, поднимаются искры",
   command: "Открыть или закрыть панель агентов: кто что делает и что нашли завершённые; время и стоимость, предупреждение о молчащем агенте; сообщение, остановка и новая задача",
   cost: "Стоимость",
   tokens: "Токены",
@@ -3008,6 +3010,7 @@ const crewSay = (c) => {
 };
 const tr = {
   pane: "Ajanlar",
+  backdropAlt: "Oturum şeridinin gökyüzü ve uzak tepeleri, günün saatine göre: Claude çalışırken kıvılcımlar yükselir",
   command: "Ajanlar panelini aç/kapat: kim ne yapıyor, bitenler ne buldu; süre ve maliyet, sessiz ajan uyarısı; mesaj, durdur ve yeni görev",
   cost: "Maliyet",
   tokens: "Token",

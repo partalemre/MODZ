@@ -359,6 +359,9 @@ declare module 'claude-code' {
       self: SelfChat | null
       chats: OtherChat[]
       crab: HomeCrab
+      // What the sky behind the conversation showed when an idle session last looked (hooks/backdrop.tsx): the phase
+      // of the day, the sun's step, the weather and the mood, so the drawing is made again when the hour moves on.
+      skyStep: string
       // The session strip's own count (hooks/strip-svg.ts): tokens, agent time, turns, the last turn's cost.
       // `turnAt`: when the main loop's turn under way began, 0 between turns, so the time shown runs with it.
       tally: { tokens: number; busyMs: number; turns: number; lastCost: number; costBefore: number; turnAt?: number }

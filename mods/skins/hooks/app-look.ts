@@ -33,7 +33,10 @@ const light = (palette: Palette) => ({
 // may be too close to read) or the design system cannot use.
 export function appColors(skin: Skin): unknown {
   try {
-    const { theme, problems } = makeColors({ label: skin.label, dark: dark(skin.palette), light: light(skin.light ?? toLight(skin.palette)) })
+    const made = { dark: dark(skin.palette), light: light(skin.light ?? toLight(skin.palette)) }
+    // A skin that names its own ground keeps it; the roles still come from its palette.
+    const own = skin.app === undefined ? made : { dark: { ...made.dark, gray: { anchors: skin.app.dark } }, light: { ...made.light, gray: { anchors: skin.app.light } } }
+    const { theme, problems } = makeColors({ label: skin.label, ...own })
 
     return problems.some(line => line.startsWith(UNPAINTED)) ? undefined : theme
   } catch {
@@ -42,12 +45,21 @@ export function appColors(skin: Skin): unknown {
   }
 }
 
+export const SKY_SCENE = 'modz-sky'
+// The veil the app lays between the scene and its panels; no blur keeps the pixel art sharp.
+export const SKY_GLASS = { blur: 0, opacity: 0.78 }
+
+type Look = { colors?: unknown; backdrop?: { scene: string; glass: typeof SKY_GLASS } }
+
 // `$.theme`, where the engine has one (Claude Code 2.1.319 and later).
-export type AppTheme = { set(look: { colors: unknown }): Promise<unknown>; clear(): Promise<unknown> }
+export type AppTheme = { set(look: Look): Promise<unknown>; clear(): Promise<unknown> }
+
+// `skin` when `app` is on; `isSky` names the moving sky that savvy-progress draws behind the chat.
+export type PaintAsk = { skin: Skin | undefined; isSky: boolean }
 
 export type AppPainter = {
-  // Paints `skin`, or with none gives back the app's own colours if this painted them. False: the skin does not fit.
-  paint(theme: AppTheme, skin: Skin | undefined): Promise<boolean>
+  // Paints the look asked for, or gives back the app's own if this painted it. False: the skin does not fit.
+  paint(theme: AppTheme, ask: PaintAsk): Promise<boolean>
 }
 
 export function appPainter(): AppPainter {
@@ -55,11 +67,16 @@ export function appPainter(): AppPainter {
   let isPainted = false
 
   return {
-    paint: async (theme, skin) => {
+    // One set names the whole theme, so the colours and the sky go together or a later set drops one.
+    paint: async (theme, { skin, isSky }) => {
       const colors = skin === undefined ? undefined : appColors(skin)
+      const look: Look = {
+        ...(colors === undefined ? {} : { colors }),
+        ...(isSky ? { backdrop: { scene: SKY_SCENE, glass: SKY_GLASS } } : {}),
+      }
 
-      if (colors !== undefined) {
-        await theme.set({ colors })
+      if (Object.keys(look).length > 0) {
+        await theme.set(look)
         isPainted = true
       } else if (isPainted) {
         await theme.clear()

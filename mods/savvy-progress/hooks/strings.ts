@@ -73,6 +73,7 @@ export type CrewCount = { total: number; running: number; done: number; failed: 
 
 export type Strings = {
   pane: string
+  backdropAlt: string
   /** The /agents-info line in the slash command menu. */
   command: string
   cost: string

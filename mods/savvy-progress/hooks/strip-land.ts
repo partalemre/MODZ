@@ -16,6 +16,8 @@ const FADE_END = 8
 
 /** The ground's height at `x`: two slow waves, a few pixels up and down. */
 export const groundY = (x: number): number => BASE + 4 * Math.sin(x / 61 + 1.3) + 2.2 * Math.sin(x / 23 + 0.4)
+/** How far the ground at `x` stands over its lowest point: the land's shape with no scene around it (foot.ts). */
+export const riseAt = (x: number): number => BASE + 4 + 2.2 - groundY(x)
 
 const hillY = (x: number): number => BASE - 12 + 6 * Math.sin(x / 97 + 0.2) + 3 * Math.sin(x / 41 + 2)
 const farY = (x: number): number => BASE - 24 + 9 * Math.sin(x / 151 + 2.4) + 3 * Math.sin(x / 67 + 0.9)
@@ -61,31 +63,44 @@ export const rnd = (i: number, salt: number): number => {
   return v - Math.floor(v)
 }
 
-const px = (cls: string, box: readonly [x: number, y: number, w: number, h: number]): string => `<rect class="${cls}" x="${box[0]}" y="${box[1]}" width="${box[2]}" height="${box[3]}"/>`
+/** One box of a thing on the ground, counted from its foot at (0, 0): its ink's class, then where and how big. */
+export type GroundBox = readonly [cls: string, x: number, y: number, w: number, h: number]
 
-// What grows on the ground, each drawn from its foot at (0, 0). A tuft is short enough to stand in front of the crab.
-const THINGS: readonly { isFront?: boolean; draw: (i: number) => string }[] = [
-  { isFront: true, draw: () => px('tuft', [-3, -4, 1.5, 4]) + px('tuft', [0, -6, 1.5, 6]) + px('tuft', [3, -3, 1.5, 3]) },
-  { draw: () => px('rock', [-4, -3, 8, 3]) + px('rock', [-2, -5, 4, 2]) },
-  { draw: i => px('tuft', [0, -7, 1.2, 7]) + px(i % 2 === 0 ? 'f-plan' : 'f-warn', [-1.4, -10, 4, 3.4]) },
-  { draw: () => px('stem', [-1, -4, 2, 4]) + px('f-danger', [-3.5, -7, 7, 3]) + px('f-danger', [-2, -8.5, 4, 1.5]) },
-  { isFront: true, draw: () => px('tuft', [-2, -3, 1.5, 3]) + px('tuft', [1, -5, 1.5, 5]) },
-  { draw: () => px('tuft', [-6, -5, 12, 5]) + px('tuft', [-4, -8, 8, 3]) },
+const px = ([cls, x, y, w, h]: GroundBox): string => `<rect class="${cls}" x="${x}" y="${y}" width="${w}" height="${h}"/>`
+
+// What grows on the ground. A tuft is short enough to stand in front of the crab.
+const THINGS: readonly { isFront?: boolean; boxes: (i: number) => GroundBox[] }[] = [
+  { isFront: true, boxes: () => [['tuft', -3, -4, 1.5, 4], ['tuft', 0, -6, 1.5, 6], ['tuft', 3, -3, 1.5, 3]] },
+  { boxes: () => [['rock', -4, -3, 8, 3], ['rock', -2, -5, 4, 2]] },
+  { boxes: i => [['tuft', 0, -7, 1.2, 7], [i % 2 === 0 ? 'f-plan' : 'f-warn', -1.4, -10, 4, 3.4]] },
+  { boxes: () => [['stem', -1, -4, 2, 4], ['f-danger', -3.5, -7, 7, 3], ['f-danger', -2, -8.5, 4, 1.5]] },
+  { isFront: true, boxes: () => [['tuft', -2, -3, 1.5, 3], ['tuft', 1, -5, 1.5, 5]] },
+  { boxes: () => [['tuft', -6, -5, 12, 5], ['tuft', -4, -8, 8, 3]] },
 ]
 const SPACING = 54
 const JITTER = 30
 
+export type GroundThing = { i: number; x: number; isFront: boolean; boxes: GroundBox[] }
+
+/** The things on the ground across `width`, each at its place: the same land wherever it is drawn (here, foot.ts). */
+export function thingsAt(width: number): GroundThing[] {
+  const things: GroundThing[] = []
+  for (let i = 0; 40 + i * SPACING < width - 24; i += 1) {
+    // A stride through the list, nudged by the place: neighbours differ, and no kind crowds the land.
+    const thing = THINGS[(i * 5 + Math.floor(rnd(i, 2) * 2)) % THINGS.length]
+    if (thing !== undefined) things.push({ i, x: 40 + i * SPACING + rnd(i, 1) * JITTER, isFront: thing.isFront === true, boxes: thing.boxes(i) })
+  }
+
+  return things
+}
+
 /** The things on the ground across `width`: those behind the crab and those in front of it. */
 export function decorOf(width: number): { back: string; front: string } {
   const layers = { back: '', front: '' }
-  for (let i = 0; 40 + i * SPACING < width - 24; i += 1) {
-    const x = 40 + i * SPACING + rnd(i, 1) * JITTER
-    // A stride through the list, nudged by the place: neighbours differ, and no kind crowds the land.
-    const thing = THINGS[(i * 5 + Math.floor(rnd(i, 2) * 2)) % THINGS.length]
-    if (thing === undefined) continue
-    const inner = thing.draw(i)
-    const sway = thing.isFront === true ? `<g class="sw${i % 2 === 0 ? '' : ' sw2'}">${inner}</g>` : inner
-    layers[thing.isFront === true ? 'front' : 'back'] += `<g transform="translate(${x.toFixed(1)},${(groundY(x) + 0.5).toFixed(1)})" shape-rendering="crispEdges">${sway}</g>`
+  for (const thing of thingsAt(width)) {
+    const inner = thing.boxes.map(px).join('')
+    const sway = thing.isFront ? `<g class="sw${thing.i % 2 === 0 ? '' : ' sw2'}">${inner}</g>` : inner
+    layers[thing.isFront ? 'front' : 'back'] += `<g transform="translate(${thing.x.toFixed(1)},${(groundY(thing.x) + 0.5).toFixed(1)})" shape-rendering="crispEdges">${sway}</g>`
   }
 
   return layers
@@ -100,7 +115,7 @@ const stars = (width: number): string =>
   }).join('')
 
 const cloud = (x: number, y: number, i: number): string =>
-  `<g class="dr${i % 2 === 1 ? ' dr2' : ''}"><g transform="translate(${x},${y})" shape-rendering="crispEdges">${px('cloud', [0, 4, 26, 5])}${px('cloud', [5, 0, 12, 5])}${px('cloud', [15, 2, 7, 3])}</g></g>`
+  `<g class="dr${i % 2 === 1 ? ' dr2' : ''}"><g transform="translate(${x},${y})" shape-rendering="crispEdges">${px(['cloud', 0, 4, 26, 5])}${px(['cloud', 5, 0, 12, 5])}${px(['cloud', 15, 2, 7, 3])}</g></g>`
 
 const SUN = '#F5C542'
 const LOW_SUN = '#F08A4B'
@@ -193,7 +208,7 @@ const pines = (width: number): string => {
     if (rnd(i, 7) < 0.42) continue
     const x = 20 + i * PINE_STEP + rnd(i, 8) * 24
     const size = 0.75 + rnd(i, 9) * 0.5
-    out += `<g transform="translate(${x.toFixed(1)},${(hillY(x) + 1).toFixed(1)}) scale(${size.toFixed(2)})" shape-rendering="crispEdges">${PINE.map(box => px('pine', box)).join('')}</g>`
+    out += `<g transform="translate(${x.toFixed(1)},${(hillY(x) + 1).toFixed(1)}) scale(${size.toFixed(2)})" shape-rendering="crispEdges">${PINE.map(box => px(['pine', ...box])).join('')}</g>`
   }
 
   return out

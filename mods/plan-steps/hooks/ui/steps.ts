@@ -1,5 +1,6 @@
-// The quiet status glyphs on the plan's rail: done = a bare gray check, under way = the breathing clay dot in a thin
-// ring (a still dot while the work waits), upcoming = a small hollow ring. No numbers and no fills: order is the list's.
+// The status glyphs on the plan's rail (rule C): done = a Moss check at full colour, under way = the breathing clay
+// dot in a thin ring (a still quiet dot while the work waits), upcoming = a small hollow ring. No numbers: order is
+// the list's.
 
 export type DotState = 'done' | 'current' | 'next'
 
@@ -14,7 +15,7 @@ export function checkMark(cx: number, cy: number): string {
   const path = `M${cx - CHECK.left} ${cy + 0.25}L${cx - CHECK.dip} ${cy + CHECK.low}L${cx + CHECK.right} ${cy - CHECK.rise}`
 
   // `data-m-done`: a tick that appears where there was none draws itself once (kit/changes.ts).
-  return `<path d="${path}" data-m-done="" fill="none" stroke="var(--lo)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>`
+  return `<path d="${path}" data-m-done="" fill="none" stroke="var(--ok)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>`
 }
 
 export function hollowRing(cx: number, cy: number): string {

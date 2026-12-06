@@ -60,7 +60,7 @@ function stoneSvg(spec: HeroSpec, i: number, o: { lay: Lay; cues: Cues }): strin
   const isFresh = o.cues.fresh.includes(i)
   const tip = `<title>${xml(spec.tip(i + 1, step.title))}</title><circle r="10" fill="transparent"/>`
   let mark = '<circle r="3.6" fill="none" stroke="var(--line2)" stroke-width="1.4"/>'
-  if (step.isDone) mark = `<g${isFresh ? ' class="pop"' : ''}><circle r="5" class="f-ok"/><path d="${CHECK}"${isFresh ? ' class="tk" pathLength="1"' : ''} fill="none" stroke="var(--sheet)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g>`
+  if (step.isDone) mark = `<g${isFresh ? ' class="pop"' : ''}><circle r="5" class="f-ok"/><path d="${CHECK}"${isFresh ? ' class="tk" pathLength="1"' : ''} fill="none" stroke="var(--on)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></g>`
   // Clay only while the work is known to run (DESIGN.md §0.1); a quiet or unknown plan's stone is grey.
   else if (i === spec.stand && spec.isLive) mark = '<circle r="5.5" fill="none" stroke="var(--edit)" stroke-width="1.2" class="ring"/><circle r="5" fill="none" stroke="var(--edit)" stroke-width="1.6"/><circle r="2.3" class="f-edit"/>'
   else if (i === spec.stand) mark = '<circle r="5" fill="none" stroke="var(--lo)" stroke-width="1.6"/><circle r="2.3" fill="var(--lo)"/>'

@@ -40,7 +40,7 @@ function header(ui: Ui, left: string, right: string) {
   )
 }
 
-// Ink, not colour: the bar turns green only once every step is done (DESIGN.md §0.1).
+// The bar turns green only once every step is done; a done step's own tick is green at once (rule C).
 function bar(ui: Ui, view: { percent: number; columns: number; eta: string }) {
   const { Box, Text } = ui
   const width = Math.max(BAR_MIN, view.columns - 2 * PAD - (view.eta === '' ? 0 : view.eta.length + 2))
@@ -65,7 +65,7 @@ function checksText(step: Step): string {
 function lookOf(step: Step, context: { track: StepTrack | undefined; now: number; isCurrent: boolean; isLive: boolean }): RowLook {
   const elapsed = durationOf(context.track, context.now)
   const time = elapsed === null ? '' : formatDuration(elapsed)
-  if (step.status === 'completed') return { glyph: '✓', isDim: true, isBold: false, right: isTickedUnseen(context.track) ? words().tickedAtOnce : time }
+  if (step.status === 'completed') return { glyph: '✓', glyphColor: 'success', isDim: true, isBold: false, right: isTickedUnseen(context.track) ? words().tickedAtOnce : time }
   if (step.status === 'in_progress') {
     const right = context.isCurrent ? time : [checksText(step), time].filter(Boolean).join(' · ')
 

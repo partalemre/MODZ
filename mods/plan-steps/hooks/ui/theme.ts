@@ -1,26 +1,38 @@
-// Tidemark tokens (DESIGN.md §2), this mod's copy: colour is kept for state (§0), so the one hue is Claude's clay for live work.
+// Tidemark tokens (DESIGN.md §2, rules B and C), this mod's copy: alpha neutrals and the kinds' colours.
 
 export type Theme = 'light' | 'dark' | 'auto'
 
 type Tone = { fg: string; tint: string; line: string }
-type Base = { sheet: string; card: string; inset: string; line: string; lineStrong: string; track: string; hi: string; mid: string; lo: string }
+type Base = { line: string; lineStrong: string; track: string; hi: string; mid: string; lo: string; on: string }
 
+// Neutrals are alpha inks (rule B): white on dark, black on light, so they take the hue of whatever ground is
+// behind them. No sheet or card fill: the page sits on the app's own panel colour. `on` is the ink drawn on a role
+// fill (the tick on a done stone).
 const DARK: Base = {
-  sheet: '#191917', card: '#1F1F1C', inset: '#171715', line: '#2E2E2A', lineStrong: '#45443F',
-  track: '#34332F', hi: '#F0EEE8', mid: '#C2BEB4', lo: '#8E8A80',
+  line: 'rgba(255,255,255,.14)', lineStrong: 'rgba(255,255,255,.24)', track: 'rgba(255,255,255,.10)',
+  hi: 'rgba(255,255,255,.92)', mid: 'rgba(255,255,255,.72)', lo: 'rgba(255,255,255,.52)', on: 'rgba(0,0,0,.72)',
 }
 const LIGHT: Base = {
-  sheet: '#F4F2EC', card: '#FFFFFF', inset: '#F6F4EF', line: '#E4E0D6', lineStrong: '#CFC9BC',
-  track: '#ECE8DF', hi: '#1C1B19', mid: '#4F4B44', lo: '#77726A',
+  line: 'rgba(0,0,0,.14)', lineStrong: 'rgba(0,0,0,.22)', track: 'rgba(0,0,0,.08)',
+  hi: 'rgba(0,0,0,.90)', mid: 'rgba(0,0,0,.68)', lo: 'rgba(0,0,0,.52)', on: '#FFFFFF',
 }
 
+const HEX_RADIX = 16
+const TINT = 0.16
+const LINE = 0.36
+const alphaOf = (hex: string, alpha: number): string =>
+  `rgba(${[1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), HEX_RADIX)).join(',')},${alpha})`
+const tone = (fg: string): Tone => ({ fg, tint: alphaOf(fg, TINT), line: alphaOf(fg, LINE) })
+
+// Role fgs per scheme (DESIGN.md rule C); tint and line are the fg at a low alpha, so they sit on any ground.
 const ROLES = {
-  run: { dark: { fg: '#B19CF3', tint: '#29243D', line: '#4A3F75' }, light: { fg: '#6243C4', tint: '#F0ECFC', line: '#CFC3F3' } },
-  ok: { dark: { fg: '#6FC593', tint: '#1B2F25', line: '#2F5A42' }, light: { fg: '#1F6E43', tint: '#E4F4EA', line: '#B5DEC4' } },
-  danger: { dark: { fg: '#F2727F', tint: '#3B2023', line: '#74343C' }, light: { fg: '#C0263A', tint: '#FCE8EA', line: '#F1B9C0' } },
-  edit: { dark: { fg: '#E58A5F', tint: '#38251D', line: '#6A3E2D' }, light: { fg: '#A94A26', tint: '#FBEDE6', line: '#EFC6B4' } },
-  amber: { dark: { fg: '#E9B949', tint: '#332D19', line: '#66552A' }, light: { fg: '#8A6000', tint: '#FBF2D9', line: '#EBD48F' } },
-  tide: { dark: { fg: '#7FB6E8', tint: '#1E2B37', line: '#2F4A63' }, light: { fg: '#2464A0', tint: '#E7F0F9', line: '#B9D3EC' } },
+  run: { dark: tone('#B19CF3'), light: tone('#6243C4') },
+  ok: { dark: tone('#6FC593'), light: tone('#1F6E43') },
+  danger: { dark: tone('#F2727F'), light: tone('#C0263A') },
+  edit: { dark: tone('#E58A5F'), light: tone('#A94A26') },
+  amber: { dark: tone('#E9B949'), light: tone('#8A6000') },
+  tide: { dark: tone('#7FB6E8'), light: tone('#2464A0') },
+  plan: { dark: tone('#E07BC0'), light: tone('#A8337F') },
 } satisfies Record<string, { dark: Tone; light: Tone }>
 
 type RoleName = keyof typeof ROLES
@@ -48,8 +60,8 @@ function vars(p: Palette): string {
   const tones = ROLE_NAMES.map(role => `--${role}:${p[role].fg};--${role}-t:${p[role].tint};--${role}-l:${p[role].line}`)
 
   return [
-    `--sheet:${p.sheet};--card:${p.card};--inset:${p.inset};--line:${p.line};--line2:${p.lineStrong};--track:${p.track}`,
-    `--hi:${p.hi};--mid:${p.mid};--lo:${p.lo}`,
+    `--line:${p.line};--line2:${p.lineStrong};--track:${p.track}`,
+    `--hi:${p.hi};--mid:${p.mid};--lo:${p.lo};--on:${p.on}`,
     ...tones,
   ].join(';')
 }
@@ -65,7 +77,7 @@ const TYPE = [
   '.label{font-size:12px;font-weight:500}',
   '.micro{font-size:10.5px;font-weight:500}',
   '.hi{fill:var(--hi)}.mid{fill:var(--mid)}.lo{fill:var(--lo)}',
-  '.f-edit{fill:var(--edit)}.f-ok{fill:var(--ok)}.f-danger{fill:var(--danger)}.f-run{fill:var(--run)}.f-amber{fill:var(--amber)}.f-tide{fill:var(--tide)}',
+  '.f-edit{fill:var(--edit)}.f-ok{fill:var(--ok)}.f-danger{fill:var(--danger)}.f-run{fill:var(--run)}.f-amber{fill:var(--amber)}.f-tide{fill:var(--tide)}.f-plan{fill:var(--plan)}',
 ].join('')
 
 const CALM = '@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}'

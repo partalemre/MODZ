@@ -31,7 +31,7 @@ export const FOOT_SAMPLE = 4
 const LIFT = { path: 4, ground: 8 }
 const PATH_PT = 2
 // The path's height moves in steps this fine, in points, so a stretch of one height is one box.
-const PATH_STEP = 1
+const PATH_STEP = 0.5
 // The steps run between these insets from the scene's ends; the flag stands past the last.
 const INSET = { from: 26, to: 44, flag: 16 }
 // A crab's grid (30 × 28, feet at row 26) and the points one of its pixels takes.
@@ -181,16 +181,13 @@ function ink(ui: Ui, rows: number, box: { key: string; x: number; lift: number; 
 }
 
 // A circle of `r` points around a place, a box to each point row; with `hole`, a ring that wide.
-// A circle is drawn in rows this tall, in points: half the boxes of one-point rows, the same to the eye at this size.
-const ROUND_ROW = 2
-
 function round(ui: Ui, rows: number, at: Place & { key: string; r: number; c: string; hole?: number }) {
-  const lines = Array.from({ length: Math.ceil(at.r) }, (_, i) => i * ROUND_ROW - (Math.ceil(at.r) * ROUND_ROW) / 2 + ROUND_ROW / 2)
+  const lines = Array.from({ length: Math.round(at.r * 2) }, (_, i) => i - at.r + 0.5)
 
   return lines.flatMap(dy => {
     const half = Math.sqrt(Math.max(0, at.r ** 2 - dy ** 2))
     const inner = at.hole === undefined ? 0 : Math.sqrt(Math.max(0, at.hole ** 2 - dy ** 2))
-    const row = { lift: at.lift + dy - ROUND_ROW / 2, h: ROUND_ROW, c: at.c }
+    const row = { lift: at.lift + dy - 0.5, h: 1, c: at.c }
     if (inner === 0) return [ink(ui, rows, { key: `${at.key}${dy}`, x: at.x - half, w: half * 2, ...row })]
 
     return [ink(ui, rows, { key: `${at.key}${dy}l`, x: at.x - half, w: half - inner, ...row }), ink(ui, rows, { key: `${at.key}${dy}r`, x: at.x + inner, w: half - inner, ...row })]

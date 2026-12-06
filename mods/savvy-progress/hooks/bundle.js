@@ -8547,7 +8547,7 @@ const FOOT_CELL = { w: 8.4, h: 17 };
 const FOOT_SAMPLE = 4;
 const LIFT = { path: 4, ground: 8 };
 const PATH_PT = 2;
-const PATH_STEP = 1;
+const PATH_STEP = 0.5;
 const INSET = { from: 26, to: 44, flag: 16 };
 const GRID = { w: 30, feet: 26 };
 const DOT = 1.4;
@@ -8579,13 +8579,12 @@ function ink(ui, rows, box) {
     backgroundColor: box.c
   });
 }
-const ROUND_ROW = 2;
 function round(ui, rows, at) {
-  const lines = Array.from({ length: Math.ceil(at.r) }, (_, i) => i * ROUND_ROW - Math.ceil(at.r) * ROUND_ROW / 2 + ROUND_ROW / 2);
+  const lines = Array.from({ length: Math.round(at.r * 2) }, (_, i) => i - at.r + 0.5);
   return lines.flatMap((dy) => {
     const half = Math.sqrt(Math.max(0, at.r ** 2 - dy ** 2));
     const inner = at.hole === undefined ? 0 : Math.sqrt(Math.max(0, at.hole ** 2 - dy ** 2));
-    const row = { lift: at.lift + dy - ROUND_ROW / 2, h: ROUND_ROW, c: at.c };
+    const row = { lift: at.lift + dy - 0.5, h: 1, c: at.c };
     if (inner === 0)
       return [ink(ui, rows, { key: `${at.key}${dy}`, x: at.x - half, w: half * 2, ...row })];
     return [ink(ui, rows, { key: `${at.key}${dy}l`, x: at.x - half, w: half - inner, ...row }), ink(ui, rows, { key: `${at.key}${dy}r`, x: at.x + inner, w: half - inner, ...row })];

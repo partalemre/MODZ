@@ -86,12 +86,16 @@ const doingOf = (a: AgentRun): string => {
   return [stepsOf(a), shortenPaths(said ?? call)].filter(Boolean).join(' · ')
 }
 
+// Its last step, said as done.
+const lastStepSay = (a: AgentRun): { lead: string; text: string } =>
+  ({ lead: t().saysStopped, text: a.lastPlain ? doneOf(a.lastPlain, plainLang()) : (a.lastTool ?? statusWord(a, null)) })
+
 /** The row's one sentence: present while it runs, its result once done, its last step (said as done) after a stop. */
 export function sayOf(a: AgentRun): { lead: string; text: string } {
   const s = t()
   if (isOpen(a)) return { lead: s.saysNow, text: doingOf(a) }
   if (kindOf(a) === 'done') return { lead: s.saysFound, text: findingOf(a.answer) || stepsOf(a) || s.completed }
-  return { lead: s.saysStopped, text: a.lastPlain ? doneOf(a.lastPlain, plainLang()) : (a.lastTool ?? statusWord(a, null)) }
+  return lastStepSay(a)
 }
 
 // A courier's own calls only hand work over and poll: its state sentence says more. Its result stays once it has one.
@@ -176,7 +180,7 @@ function sayTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const { Box, Text } = ui
   const isQuiet = stuckOf(a, ctx.at)?.isQuiet === true
   // A helper gone quiet is not doing its last step now: that step is said as done, quietly.
-  const quietSay = isQuiet && (a.lastPlain || a.lastTool) ? { lead: t().saysStopped, text: sayOf({ ...a, status: 'failed' }).text } : null
+  const quietSay = isQuiet && (a.lastPlain || a.lastTool) ? lastStepSay(a) : null
   const say = a.outside ? courierSay(a) : isQuiet ? quietSay : sayOf(a)
   if (say === null || ctx.selected === a.id) return null
   const isEnded = !isOpen(a) || isQuiet

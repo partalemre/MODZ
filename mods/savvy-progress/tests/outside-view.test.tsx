@@ -72,7 +72,10 @@ test('desktop: in the conversation each courier’s card says its worker, its st
   await busy($, on)
   const ui = await $.ui.mount({ plugin: 'savvy-progress', surface: 'desktop', component: 'ToolGroup', requestId: 'g-couriers', viewport: { columns: 90, rows: 40 }, props: { calls: COURIER_CALLS, isActive: true, isExpanded: false } } as any)
   const seen = await pageText(ui)
-  for (const part of ['ChatGPT · GPT-6.1 Sol · orta düşünme', 'Gemini · Gemini 4 Neon', TASKS[0], `${SOL_WHERE} · bitti`, `${NEON_WHERE} · izin bekliyor olabilir\n`, 'Codex 39k token kullandı']) expect(seen).toContain(part)
+  // Each courier by its worker and its own name, then its model line.
+  expect(seen).toMatch(/ChatGPT · \S+ · GPT-6\.1 Sol · orta düşünme/)
+  expect(seen).toMatch(/Gemini · \S+ · Gemini 4 Neon/)
+  for (const part of [TASKS[0], `${SOL_WHERE} · bitti`, `${NEON_WHERE} · izin bekliyor olabilir\n`, 'Codex 39k token kullandı']) expect(seen).toContain(part)
   // The state word alone in its colour; what else it may be is said quietly under it.
   expect(seen).toContain('İzin mi bekliyor, uzun bir komut mu çalıştırıyor? Antigravity penceresine bak')
   // One calm line: no "outside Claude" mark, no "Durum:" lead.

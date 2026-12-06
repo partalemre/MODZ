@@ -11,7 +11,7 @@ const paneOf = () => ({
   props: { title: 'Projects', isFocused: false, bodyColumns: 56, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} },
 }) as const
 
-type World = { hubs: unknown[]; busy: unknown[]; isWriteBroken: boolean; panes: string[]; scans: number; hold: Promise<void> | null }
+type World = { hubs: unknown[]; busy: unknown[]; isWriteBroken: boolean; panes: string[]; scans: number; hold: Promise<void> | null; opening: Promise<void> | null }
 
 async function start($: any, on: any, world: World) {
   const clock = mock.clock(on)
@@ -19,7 +19,12 @@ async function start($: any, on: any, world: World) {
   for (const name of ['command.register', 'ui.log', 'ui.status', 'store.set']) on(name, () => ({ value: undefined }))
   on('session.start', () => ({ cwd: '/w' }))
   on('ui.render', () => ({ type: 'engine', ref: 1 }))
-  on('ui.open', (_: any, e: any) => (world.panes = [...world.panes, e.id], { value: { isPlaced: true } }))
+  on('ui.open', async (_: any, e: any) => {
+    await world.opening
+    world.panes = [...world.panes, e.id]
+
+    return { value: { isPlaced: true } }
+  })
   on('ui.close', (_: any, e: any) => (world.panes = world.panes.filter(id => id !== e.id), { value: undefined }))
   on('ui.panes', () => ({ value: world.panes.map(id => ({ id, isPlaced: true })) }))
   on('classic.SessionStart', () => ({}))
@@ -46,7 +51,7 @@ async function start($: any, on: any, world: World) {
   return clock
 }
 
-const worldOf = (over: Partial<World> = {}): World => ({ hubs: [], busy: [], isWriteBroken: false, panes: [], scans: 0, hold: null, ...over })
+const worldOf = (over: Partial<World> = {}): World => ({ hubs: [], busy: [], isWriteBroken: false, panes: [], scans: 0, hold: null, opening: null, ...over })
 
 test('a timed refresh that changes nothing neither rewrites the hub card nor says it is scanning', async ($: any, on: any) => {
   const world = worldOf()
@@ -185,4 +190,53 @@ test('a kept tab the engine no longer lists draws after each timed read, so the 
 
   await clock.advance(REFRESH_MS * 4)
   expect(world.scans).toBe(scans + 4)
+})
+
+// Review finding 4: an open still on its way when the pane closes (or the session ends) must not start the timer.
+for (const ending of ['close', 'session end'] as const) {
+  test(`an open that resolves after a ${ending} starts no timed read`, { plugins: [closer] } as any, async ($: any, on: any) => {
+    let release = () => {}
+    const world = worldOf({ opening: new Promise<void>(done => (release = done)) })
+    on('session.end', (_: any, e: any) => ({ sessionId: e.sessionId }))
+    const clock = await start($, on, world)
+    const opened = $.command.run({ command: 'projects', args: '' })
+    await clock.advance(1)
+    if (ending === 'close') await $.command.run({ command: 'close-projects', args: '' })
+    else await $.session.end({ reason: 'clear', sessionId: 's1', resume: { id: 's1' } })
+    release()
+    await opened
+    await clock.advance(1)
+    const scans = world.scans
+
+    await clock.advance(REFRESH_MS * 3)
+    expect(world.scans).toBe(scans)
+  })
+}
+
+test('two opens on their way at once leave one timer', async ($: any, on: any) => {
+  let release = () => {}
+  const world = worldOf({ opening: new Promise<void>(done => (release = done)) })
+  const clock = await start($, on, world)
+  const both = Promise.all([$.command.run({ command: 'projects', args: '' }), $.command.run({ command: 'projects', args: '' })])
+  release()
+  await both
+  await clock.advance(1)
+  const scans = world.scans
+
+  await clock.advance(REFRESH_MS)
+  expect(world.scans).toBe(scans + 1)
+})
+
+test('after /clear the next session opens and reads again', async ($: any, on: any) => {
+  const world = worldOf()
+  on('session.end', (_: any, e: any) => ({ sessionId: e.sessionId }))
+  const clock = await start($, on, world)
+  await $.session.end({ reason: 'clear', sessionId: 's1', resume: { id: 's1' } })
+  await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/w' })
+  await $.command.run({ command: 'projects', args: '' })
+  await clock.advance(1)
+  const scans = world.scans
+
+  await clock.advance(REFRESH_MS)
+  expect(world.scans).toBe(scans + 1)
 })

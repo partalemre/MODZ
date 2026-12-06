@@ -24,7 +24,7 @@ test('desktop: the drawings cascade in as frames, live work moves, and the one-s
   // Three crabs and three live dots as frames; the open card adds its one step's kind icon, a still image (no frame).
   expect(svgs.map((svg: any) => svg.props.alt).sort()).toEqual(['Mako · tasarım', 'Nori · kod yazımı', 'Pip · arama', 'değişiklik', 'çalışıyor', 'çalışıyor', 'çalışıyor'])
   expect(svgs.filter((svg: any) => svg.props.alt !== 'değişiklik').every((svg: any) => svg.props.isInteractive === true && svg.props.width > 0 && svg.props.height > 0)).toBe(true)
-  expect(frames.every(source => source.includes(':root{color-scheme:light dark}') && source.includes('class="m-in"'))).toBe(true)
+  expect(frames.every((source: string) => source.includes(':root{color-scheme:light dark}') && source.includes('class="m-in"'))).toBe(true)
   expect(drawn.some(source => /m-shine|m-ripple/.test(source))).toBe(false)
   expect(drawn.filter(source => source.includes('f-edit live')).length).toBe(3)
   expect(pulseSvg()).toContain('f-edit live')

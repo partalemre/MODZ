@@ -30,15 +30,15 @@ test('a new file shows its first lines; a command shows itself whole with its de
   expect(peekOf({ tool: 'Grep', input: { pattern: 'x' } }, 'tr')).toBeNull()
 })
 
-test('a card is at most 10 lines of at most 76 cells; what is left out is counted', () => {
+test('a card is at most 12 lines of at most 76 cells; what is left out is counted', () => {
   const long = Array.from({ length: 30 }, (_, i) => `line ${i} ${'x'.repeat(100)}`).join('\n')
   const write = peekOf({ tool: 'Write', input: { file_path: '/w/big.txt', content: long } }, 'tr')!
-  expect(write.lines.length + 1).toBeLessThanOrEqual(10)
+  expect(write.lines.length + 1).toBeLessThanOrEqual(12)
   expect(write.lines.every(line => [...line.text].length <= 76)).toBe(true)
   expect(write.lines[0]?.text.endsWith('…')).toBe(true)
-  expect(write.lines.at(-1)?.text).toBe('… +22 satır daha')
+  expect(write.lines.at(-1)?.text).toBe('… +20 satır daha')
   const edit = peekOf({ tool: 'Edit', input: { file_path: '/w/a', old_string: long, new_string: long.replace(/x/g, 'y') } }, 'tr')!
-  expect(edit.lines.length + 1).toBeLessThanOrEqual(10)
+  expect(edit.lines.length + 1).toBeLessThanOrEqual(12)
   expect(edit.lines.filter(line => line.tone === 'removed').length).toBeGreaterThan(0)
   expect(edit.lines.filter(line => line.tone === 'added').length).toBeGreaterThan(0)
   const deep = peekOf({ tool: 'Edit', input: { file_path: `/Users/someone/Projects/${'deep/'.repeat(12)}index.js`, old_string: 'a', new_string: 'b' } }, 'tr')!
@@ -47,6 +47,27 @@ test('a card is at most 10 lines of at most 76 cells; what is left out is counte
   const bash = peekOf({ tool: 'Bash', input: { command: 'echo '.repeat(100) } }, 'tr')!
   expect(bash.lines.every(line => [...line.text].length <= 76)).toBe(true)
   expect(bash.lines.length).toBeGreaterThan(1)
+})
+
+test('what a call gave back: a command its output under a quiet line, a whole read its lines, a search its results', () => {
+  const bash = peekOf({ tool: 'Bash', input: { command: 'node index.js', description: 'Betiği çalıştır' }, output: { stdout: 'toplam 245\n', stderr: '' } }, 'tr')
+  expect(bash).toEqual({ head: 'Betiği çalıştır', lines: [{ text: 'node index.js', tone: 'plain' }, { text: 'çıktı', tone: 'quiet' }, { text: 'toplam 245', tone: 'plain' }] })
+  const failed = peekOf({ tool: 'Bash', input: { command: 'false' }, output: 'boom', isErrored: true }, 'tr')
+  expect(failed?.lines[1]).toEqual({ text: 'hata verdi', tone: 'quiet' })
+  const long = peekOf({ tool: 'Bash', input: { command: 'seq 50' }, output: Array.from({ length: 50 }, (_, i) => String(i)).join('\n') }, 'tr')!
+  expect(long.lines.length + 1).toBeLessThanOrEqual(12)
+  expect(long.lines.at(-1)?.text.startsWith('… +')).toBe(true)
+  const read = peekOf({ tool: 'Read', input: { file_path: '/w/a.ts' }, output: { type: 'text', file: { content: 'a\nb' } } }, 'tr')
+  expect(read).toEqual({ head: '/w/a.ts · 2 satır okundu', lines: [{ text: 'a', tone: 'plain' }, { text: 'b', tone: 'plain' }] })
+  expect(peekOf({ tool: 'Read', input: { file_path: '/w/a.ts' }, output: '     1\tconst a = 1' }, 'en')?.lines[0]?.text).toBe('const a = 1')
+  const grep = peekOf({ tool: 'Grep', input: { pattern: 'wirePlainRows' }, output: 'a.tsx\nb.tsx' }, 'tr')
+  expect(grep).toEqual({ head: 'wirePlainRows · 2 sonuç', lines: [{ text: 'a.tsx', tone: 'plain' }, { text: 'b.tsx', tone: 'plain' }] })
+  expect(peekOf({ tool: 'Grep', input: { pattern: 'x' }, output: '' }, 'tr')).toBeNull()
+})
+
+test('a secret in what a command printed hides the card too', () => {
+  const peek = peekOf({ tool: 'Bash', input: { command: 'cat config' }, output: 'API_KEY=abcdef123456' }, 'tr')
+  expect(peek).toEqual({ head: 'gizli olabilir, önizleme yok', lines: [] })
 })
 
 test('a card that could show a secret says so and shows nothing of it', () => {

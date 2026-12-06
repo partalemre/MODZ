@@ -7,8 +7,9 @@ import type { RenderElement } from 'claude-code'
 
 import type { Peek, PeekTone } from './plain-peek'
 
-// The app's diff keys are line backgrounds (as replay-theater draws them), so the words keep the default ink.
-const TONE_BG: Record<PeekTone, string | undefined> = { removed: 'diffRemoved', added: 'diffAdded', plain: undefined }
+// The app's dimmed diff keys as line backgrounds, so the words keep the default ink: the full ones paint the desktop's
+// solid red and green, under which the words could not be read (seen in the app, 2026-12-06).
+const TONE_BG: Record<PeekTone, string | undefined> = { removed: 'diffRemovedDimmed', added: 'diffAddedDimmed', plain: undefined, quiet: undefined }
 
 export function peekCard(ui: Record<string, any>, peek: Peek): RenderElement {
   const { Box, Text } = ui
@@ -16,7 +17,7 @@ export function peekCard(ui: Record<string, any>, peek: Peek): RenderElement {
     <Box display="none" hover={{ display: 'flex' }} flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
       <Text dimColor wrap="truncate-end">{peek.head}</Text>
       {peek.lines.map((line, i) => (
-        <Text key={`l${i}`} backgroundColor={TONE_BG[line.tone]} wrap="truncate-end">{line.text}</Text>
+        <Text key={`l${i}`} backgroundColor={TONE_BG[line.tone]} dimColor={line.tone === 'quiet'} wrap="truncate-end">{line.text}</Text>
       ))}
     </Box>
   )

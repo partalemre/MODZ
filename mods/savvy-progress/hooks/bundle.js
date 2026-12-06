@@ -6619,11 +6619,11 @@ function aimCard(ui, e) {
   if (!aim && !e.because)
     return null;
   return h(Box, {
-    position: "absolute",
     display: "none",
     hover: { display: "flex" },
     flexDirection: "column",
     borderStyle: "round",
+    borderDimColor: true,
     paddingX: 1
   }, h(Text, {
     wrap: "wrap"
@@ -6643,6 +6643,8 @@ function stepTree(ui, e, ctx) {
   const icon = ctx.isDesktop && ui.Svg ? kindIcon(ui, e) : glyphOf(ui, e.tool);
   return h(Box, {
     key: `ev-${key}`,
+    flexDirection: "column"
+  }, h(Box, {
     flexDirection: "row",
     alignItems: "flex-start",
     columnGap: 1
@@ -6663,7 +6665,7 @@ function stepTree(ui, e, ctx) {
     flexShrink: 0
   }, h(Text, {
     ...outcome.key === undefined ? { dimColor: true } : { color: outcome.key }
-  }, outcome.glyph)), ctx.isDesktop ? aimCard(ui, e) : null);
+  }, outcome.glyph))), ctx.isDesktop ? aimCard(ui, e) : null);
 }
 function stepsTree(ui, a, ctx) {
   const { Box } = ui;
@@ -7656,7 +7658,7 @@ const lineOf = (ui, line, key) => {
   }, h(Text, {
     color: MARK_COLOR[line.state],
     dimColor: line.state === "done"
-  }, `${MARK[line.state]} `), line.text, line.count > 1 ? h(Text, {
+  }, `${MARK[line.state]} `), breakable(line.text), line.count > 1 ? h(Text, {
     dimColor: true
   }, ` ×${line.count}`) : null);
 };
@@ -7667,25 +7669,28 @@ const cardOf = (ui, card, run) => {
     flexDirection: "row",
     columnGap: 1,
     alignItems: "flex-start"
+  }, h(Box, {
+    flexShrink: 0
   }, h(Svg, {
     source: card.crab.source,
     alt: card.crab.alt,
     width: card.crab.width,
     height: card.crab.height,
     isInteractive: true
-  }), h(Box, {
+  })), h(Box, {
     flexDirection: "column",
     flexShrink: 1,
-    flexGrow: 1
+    flexGrow: 1,
+    minWidth: 0
   }, h(Text, null, h(Text, {
     weight: "semibold"
   }, card.name), card.spec === "" ? null : h(Text, {
     dimColor: true
-  }, ` · ${card.spec}`)), card.task === "" ? null : h(Text, null, card.task), card.lines.map((line, i) => lineOf(ui, line, `line-${i}`)), card.why === "" ? null : h(Text, {
+  }, ` · ${card.spec}`)), card.task === "" ? null : h(Text, null, breakable(card.task)), card.lines.map((line, i) => lineOf(ui, line, `line-${i}`)), card.why === "" ? null : h(Text, {
     dimColor: true
-  }, `↳ ${card.why}`), card.result === "" ? null : h(Text, {
+  }, `↳ ${breakable(card.why)}`), card.result === "" ? null : h(Text, {
     color: card.isFailed ? "error" : undefined
-  }, card.isFailed ? `✗ ${card.result}` : `→ ${card.result}`), outsideTree(ui, run, `outside-${run.id}`)));
+  }, card.isFailed ? `✗ ${breakable(card.result)}` : `→ ${breakable(card.result)}`), outsideTree(ui, run, `outside-${run.id}`)));
 };
 const crewOf = (ui, workers, row = "") => {
   const atWork = workers.filter(isRunning);

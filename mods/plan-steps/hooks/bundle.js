@@ -2562,7 +2562,6 @@ function peekOf(ui, entry, view) {
   return h(Box, {
     display: "none",
     hover: { display: "flex" },
-    position: "absolute",
     flexDirection: "column",
     borderStyle: "round",
     borderDimColor: true,

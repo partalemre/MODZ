@@ -184,7 +184,8 @@ function markOf(ui: Ui, entry: Entry, view: DeskView) {
 }
 
 // What a done step's helpers did, revealed while the pointer is on its row (rule E): built at draw time, capped, and
-// left out when there is nothing more to tell. In the rail it floats as a card; the row says everything without it.
+// left out when there is nothing more to tell. It opens in the flow under the words: a floating card has no ground of
+// its own and its words sat on the rows below it (seen in the app, 2026-12-06).
 const PEEK = { lines: 8, cells: 76 } as const
 
 function peekOf(ui: Ui, entry: Entry, view: DeskView) {
@@ -197,7 +198,7 @@ function peekOf(ui: Ui, entry: Entry, view: DeskView) {
   const lines = [...helpers, files].filter(Boolean).slice(0, PEEK.lines).map(line => line.slice(0, PEEK.cells))
 
   return (
-    <Box display="none" hover={{ display: 'flex' }} position="absolute" flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
+    <Box display="none" hover={{ display: 'flex' }} flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
       {helpers.length > 0 ? <Text key="peek-head" dimColor>{words().agentsDone(helpers.length)}</Text> : null}
       {lines.map((line, n) => <Text key={`peek-${n}`}>{line}</Text>)}
     </Box>

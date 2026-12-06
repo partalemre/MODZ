@@ -1,15 +1,17 @@
 // What a step shows while the pointer rests on it (rule E, 2026-12-06): the changed place of an edited file, the
-// first lines of a new one, the whole command behind a sentence, the lines a read took. Built when the row is drawn,
-// from the call's own input (no hook runs on hover), and kept small: at most 10 lines of at most 76 cells. Never a
-// secret: a card whose path or words look like one is replaced by a line saying so.
+// first lines of a new one, the whole command behind a sentence and what it printed, the lines a read took, what a
+// search found (2026-12-06: the owner asked for more on hover). Built when the row is drawn, from the call's own input
+// and output (no hook runs on hover), and kept small: at most 12 lines of at most 76 cells. Never a secret: a card whose
+// path or words look like one is replaced by a line saying so.
 import type { Lang } from './kit/lang'
+import { outputText } from './plain-detail'
 
-export type PeekTone = 'removed' | 'added' | 'plain'
+export type PeekTone = 'removed' | 'added' | 'plain' | 'quiet'
 export type PeekLine = { text: string; tone: PeekTone }
 /** `head`: the quiet first line. `lines`: the body, each with its tone. */
 export type Peek = { head: string; lines: PeekLine[] }
 
-const ROWS = 10
+const ROWS = 12
 const CELLS = 76
 const BODY = ROWS - 1
 
@@ -21,6 +23,10 @@ const WORDS = {
     from: (from: number) => `from line ${from}`,
     more: (n: number) => `… +${n} more ${n === 1 ? 'line' : 'lines'}`,
     secret: 'may hold a secret, no preview',
+    printed: 'output',
+    failed: 'failed',
+    read: (n: number) => `${n} ${n === 1 ? 'line' : 'lines'} read`,
+    found: (n: number) => `${n} ${n === 1 ? 'result' : 'results'}`,
   },
   tr: {
     changed: (n: number) => `${n} satır değişti`,
@@ -29,6 +35,10 @@ const WORDS = {
     from: (from: number) => `satır ${from} ve sonrası`,
     more: (n: number) => `… +${n} satır daha`,
     secret: 'gizli olabilir, önizleme yok',
+    printed: 'çıktı',
+    failed: 'hata verdi',
+    read: (n: number) => `${n} satır okundu`,
+    found: (n: number) => `${n} sonuç`,
   },
 }
 
@@ -92,22 +102,55 @@ function editPeek(path: string, edits: readonly Record<string, unknown>[], lang:
 }
 
 // A body of plain lines, long ones wrapped (a command) or cut (a file), with what did not fit counted.
-function plainBody(lines: string[], lang: Lang, isWrapped: boolean): PeekLine[] {
-  const rows = isWrapped ? lines.flatMap(line => (line === '' ? [''] : (line.match(new RegExp(`.{1,${CELLS}}`, 'gu')) ?? [line]))) : lines.map(line => cut(line))
-  const room = rows.length > BODY ? BODY - 1 : BODY
+function plainBody(lines: string[], lang: Lang, opts: { isWrapped: boolean; rows?: number }): PeekLine[] {
+  const max = opts.rows ?? BODY
+  const rows = opts.isWrapped ? lines.flatMap(line => (line === '' ? [''] : (line.match(new RegExp(`.{1,${CELLS}}`, 'gu')) ?? [line]))) : lines.map(line => cut(line))
+  const room = rows.length > max ? max - 1 : max
   const shown = rows.slice(0, room).map(text => ({ text, tone: 'plain' as const }))
 
   return rows.length > room ? [...shown, { text: WORDS[lang].more(rows.length - room), tone: 'plain' }] : shown
 }
 
-function readPeek(path: string, fields: Record<string, unknown>, lang: Lang): Peek | null {
+// A read's own number prefix ("  12\t", "12→") is the file's, not its words; linesOf has made the tab two spaces.
+const NUMBERED = /^\s*\d+(→| {2})/
+const readLines = (output: unknown): string[] => {
+  const file = fieldsOf(fieldsOf(output).file)
+
+  // Only the numbered text form carries the prefix: a file's own content keeps a line that merely starts with a number.
+  return typeof file.content === 'string' ? linesOf(file.content) : linesOf(outputText(output)).map(line => line.replace(NUMBERED, ''))
+}
+
+function readPeek(path: string, fields: Record<string, unknown>, output: unknown, lang: Lang): Peek | null {
   const offset = typeof fields.offset === 'number' ? fields.offset : undefined
   const limit = typeof fields.limit === 'number' ? fields.limit : undefined
-  if (offset === undefined && limit === undefined) return null
+  const lines = output === undefined ? [] : readLines(output)
+  if (offset === undefined && limit === undefined && lines.length === 0) return null
   const from = offset ?? 1
-  const range = limit === undefined ? WORDS[lang].from(from) : WORDS[lang].range(from, from + limit - 1)
+  const range = limit === undefined ? (offset === undefined ? WORDS[lang].read(lines.length) : WORDS[lang].from(from)) : WORDS[lang].range(from, from + limit - 1)
 
-  return { head: headOf(path, range), lines: [] }
+  return { head: headOf(path, range), lines: plainBody(lines, lang, { isWrapped: false }) }
+}
+
+// The command whole, then what it printed under a quiet line, each kept to its share of the card.
+const COMMAND_ROWS = 4
+function bashPeek(fields: Record<string, unknown>, call: PeekCall, lang: Lang): Peek {
+  const description = textOf(fields.description).trim()
+  const command = plainBody(linesOf(textOf(fields.command)), lang, { isWrapped: true, rows: COMMAND_ROWS })
+  const printed = call.output === undefined ? [] : linesOf(outputText(call.output).trimEnd())
+  if (printed.length === 0) return { head: cut(description), lines: command }
+  const label = { text: call.isErrored === true ? WORDS[lang].failed : WORDS[lang].printed, tone: 'quiet' as const }
+  const body = plainBody(printed, lang, { isWrapped: false, rows: BODY - command.length - 1 })
+
+  return { head: cut(description), lines: [...command, label, ...body] }
+}
+
+// What a search found: its first results, counted.
+function searchPeek(fields: Record<string, unknown>, output: unknown, lang: Lang): Peek | null {
+  const found = output === undefined ? [] : linesOf(outputText(output).trim()).filter(line => line !== '')
+  const pattern = textOf(fields.pattern)
+  if (found.length === 0 || pattern === '') return null
+
+  return { head: cut(`${pattern} · ${WORDS[lang].found(found.length)}`), lines: plainBody(found, lang, { isWrapped: false }) }
 }
 
 // Every string a call's card could show, for the secret check.
@@ -115,29 +158,31 @@ const shownOf = (fields: Record<string, unknown>): string[] =>
   ['file_path', 'notebook_path', 'old_string', 'new_string', 'content', 'command', 'description'].map(key => textOf(fields[key]))
     .concat((Array.isArray(fields.edits) ? fields.edits : []).flatMap(edit => [textOf(fieldsOf(edit).old_string), textOf(fieldsOf(edit).new_string)]))
 
+type PeekCall = { tool: string; input: unknown; output?: unknown; isErrored?: boolean }
+
 /** The card for one call, or null when the call has nothing more to show than its row. */
-export function peekOf(call: { tool: string; input: unknown }, lang: Lang): Peek | null {
+export function peekOf(call: PeekCall, lang: Lang): Peek | null {
   const fields = fieldsOf(call.input)
   const path = textOf(fields.file_path)
-  const peek = cardOf(call.tool, fields, path, lang)
+  const peek = cardOf(call, fields, lang)
   if (peek === null) return null
+  const shown = [...shownOf(fields), ...peek.lines.map(line => line.text)]
 
-  return isSecret(shownOf(fields)) ? { head: WORDS[lang].secret, lines: [] } : peek
+  return isSecret(shown) ? { head: WORDS[lang].secret, lines: [] } : peek
 }
 
-function cardOf(tool: string, fields: Record<string, unknown>, path: string, lang: Lang): Peek | null {
+function cardOf(call: PeekCall, fields: Record<string, unknown>, lang: Lang): Peek | null {
+  const { tool } = call
+  const path = textOf(fields.file_path)
   if (tool === 'Edit' && path !== '') return editPeek(path, [fields], lang)
   if (tool === 'MultiEdit' && path !== '' && Array.isArray(fields.edits)) return editPeek(path, fields.edits.map(fieldsOf), lang)
   if (tool === 'Write' && path !== '') {
     const lines = linesOf(textOf(fields.content))
 
-    return { head: headOf(path, WORDS[lang].created(lines.length)), lines: plainBody(lines, lang, false) }
+    return { head: headOf(path, WORDS[lang].created(lines.length)), lines: plainBody(lines, lang, { isWrapped: false }) }
   }
-  if (tool === 'Bash' && textOf(fields.command) !== '') {
-    const description = textOf(fields.description).trim()
+  if (tool === 'Bash' && textOf(fields.command) !== '') return bashPeek(fields, call, lang)
+  if (tool === 'Grep' || tool === 'Glob') return searchPeek(fields, call.output, lang)
 
-    return { head: cut(description), lines: plainBody(linesOf(textOf(fields.command)), lang, true) }
-  }
-
-  return tool === 'Read' && path !== '' ? readPeek(path, fields, lang) : null
+  return tool === 'Read' && path !== '' ? readPeek(path, fields, call.output, lang) : null
 }

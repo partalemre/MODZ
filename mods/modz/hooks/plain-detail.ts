@@ -38,12 +38,12 @@ export function commandFiles(input: unknown): StepFile[] {
 }
 
 // The words of a call's output, whatever shape the tool gave them.
-function textOf(output: unknown): string {
+export function outputText(output: unknown): string {
   if (typeof output === 'string') return output
-  if (Array.isArray(output)) return output.map(textOf).join('\n')
+  if (Array.isArray(output)) return output.map(outputText).join('\n')
   const fields = fieldsOf(output)
 
-  return ['stdout', 'stderr', 'text', 'content', 'output', 'result'].map(key => (fields[key] === undefined ? '' : textOf(fields[key]))).filter(Boolean).join('\n')
+  return ['stdout', 'stderr', 'text', 'content', 'output', 'result'].map(key => (fields[key] === undefined ? '' : outputText(fields[key]))).filter(Boolean).join('\n')
 }
 
 const WORDS = {
@@ -59,7 +59,7 @@ export function resultLine(call: { tool: string; output?: unknown }, lang: Lang,
   const isSearch = call.tool === 'Grep' || call.tool === 'Glob'
   if ((call.tool !== 'Bash' && !isSearch) || call.output === undefined) return ''
   const words = WORDS[lang === 'tr' ? 'tr' : 'en']
-  const lines = textOf(call.output).split('\n').map(line => line.trim()).filter(line => line !== '')
+  const lines = outputText(call.output).split('\n').map(line => line.trim()).filter(line => line !== '')
   const first = lines[0]
   if (first === undefined) return isSearch ? `→ ${words.none}` : ''
   const shown = opts.isWhole !== true && first.length > RESULT_MAX ? `${first.slice(0, RESULT_MAX - 1)}…` : first

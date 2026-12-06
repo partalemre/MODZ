@@ -58,12 +58,15 @@ function rowOf(ui: Ui, view: PaneView, project: Project, width: number) {
   }
 
   // The project's own name is its button: it is what the row opens, and it never changes on a redraw. Hovering the
-  // row floats where it stopped (rule E); the row says its facts without it.
+  // row opens where it stopped under it (rule E); the row says its facts without it. The keyed column is the hover's
+  // anchor, so the card sits below the row instead of beside its facts.
   return (
-    <Box key={key} flexDirection="row" columnGap={1} alignItems="center">
-      <Svg key={`${key}:dot`} {...budgeted(view.motion.pic(`${key}:dot`, dotPic(project)), project)} />
-      <Box flexDirection="row" flexGrow={1} flexShrink={1}><Button key={`${key}:b`} label={project.name} plain onPress={press} /></Box>
-      <Svg key={`${key}:s`} {...budgeted(view.motion.pic(`${key}:s`, factsPic(project, { isWide: width >= WIDE_ROW, nowMs: view.nowMs })), project)} />
+    <Box key={key} flexDirection="column">
+      <Box flexDirection="row" columnGap={1} alignItems="center">
+        <Svg key={`${key}:dot`} {...budgeted(view.motion.pic(`${key}:dot`, dotPic(project)), project)} />
+        <Box flexDirection="row" flexGrow={1} flexShrink={1}><Button key={`${key}:b`} label={project.name} plain onPress={press} /></Box>
+        <Svg key={`${key}:s`} {...budgeted(view.motion.pic(`${key}:s`, factsPic(project, { isWide: width >= WIDE_ROW, nowMs: view.nowMs })), project)} />
+      </Box>
       {peekOf(ui, project, view.nowMs)}
     </Box>
   )
@@ -79,7 +82,8 @@ function budgeted<T extends { isInteractive: true }>(pic: T, project: Project): 
 
 const PEEK_CELLS = 76
 
-// Where the project stopped and when, built at draw time: no hook runs on hover.
+// Where the project stopped and when, built at draw time: no hook runs on hover. In the flow, not floating: a floating
+// card has no ground of its own and its words sat on the rows below it (seen in the app, 2026-12-06).
 function peekOf(ui: Ui, project: Project, nowMs: number) {
   const { Box, Text } = ui
   const stopped = stoppedAt(project)
@@ -87,7 +91,7 @@ function peekOf(ui: Ui, project: Project, nowMs: number) {
   const when = project.isLive ? words().live : agoText(Date.parse(project.lastAt) || 0, nowMs)
 
   return (
-    <Box display="none" hover={{ display: 'flex' }} position="absolute" flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
+    <Box display="none" hover={{ display: 'flex' }} flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
       <Text dimColor>{when}</Text>
       <Text>{stopped.slice(0, PEEK_CELLS)}</Text>
     </Box>

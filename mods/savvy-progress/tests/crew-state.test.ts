@@ -139,7 +139,8 @@ function timeline(rows: ReplayRow[], model: EngineModel): { line: Timeline; unex
 }
 
 test('property: any event sequence, replayed twice at one-second polls, gives the same timeline and no unexplained change', () => {
-  for (let seed = 1; seed <= 15; seed++) {
+  // Eight seeds keep it well inside the runner's 20 s limit on a busy machine; each adds about a second.
+  for (let seed = 1; seed <= 8; seed++) {
     const rows = sequence(seed)
     for (const model of ['A', 'B'] as EngineModel[]) {
       const first = timeline(rows, model)

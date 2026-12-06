@@ -4,6 +4,7 @@ import { test } from './fixtures'
 import { lookOf } from '../hooks/identity'
 import { setLang } from '../hooks/i18n'
 import { deriveJob, jobAgents } from '../hooks/job'
+import { hubCardOf } from '../hooks/hub'
 import { restingCrab } from '../hooks/mood'
 import { crewOf } from '../hooks/main-run'
 import { crewCountOf, headOf, paneDataOf } from '../hooks/pane-data'
@@ -33,6 +34,12 @@ function said(iso: string): { page: string; band: string } {
 test('eea3 12:50: none at work; the two that answered with their own work open wait on it, the rest are done', () => {
   expect(crewCountOf(crewOf(upTo('2026-12-06T09:50:00Z').list))).toEqual({ total: 41, running: 0, waiting: 2, quiet: 0, done: 39, failed: 0, stopped: 0, ended: 0 })
   expect(said('2026-12-06T09:50:00Z').page).toBe("Bu sohbette: 41 yardımcı ajandan 2'si bekliyor, 39'u bitti")
+  // The request is over (nobody at work): the band says it whole, the two waiting by name of their state, at 100 %.
+  const world = upTo('2026-12-06T09:50:00Z')
+  const view = deriveJob({ flow: null, agents: world.list, job: world.job, tasks: [] })
+  expect(view).toMatchObject({ label: "Bu istekte: 28 yardımcı ajandan 2'si bekliyor, 26'sı bitti", isFinished: true, isWorking: false, ratio: 1 })
+  // The hub lists no helper at work and has no live dot for them.
+  expect(hubCardOf({ flow: null, agents: world.list, job: world.job, tasks: [], chats: [] }).live).toBeUndefined()
 })
 
 test('eea3 13:17: ten at work, one of them a sub-agent; its parent waits on it, by name', () => {

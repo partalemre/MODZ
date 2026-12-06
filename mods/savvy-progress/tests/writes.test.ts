@@ -3,6 +3,7 @@ import { SECOND, modelStep, setup, spawn, test, tool } from './fixtures'
 
 import { ENDED_HISTORY, addRun, endRun } from '../hooks/agents'
 import { reconcile } from '../hooks/roster'
+import { isCrewBehind, writeAgents } from '../hooks/crew-view'
 import type { AgentRun, ToolEvent } from '../types'
 
 // What the agents list keeps once a helper ended: the Agents page shows an ended helper's steps folded to five and
@@ -59,4 +60,29 @@ test('while a helper works, the beat writes no clock that moves each second', { 
   const before = await versions($)
   await clock.advance(3 * SECOND)
   expect(((await versions($))[4] ?? 0) - (before[4] ?? 0)).toBe(0)
+})
+
+// A store that refuses one card write: the list is stored, the queue says it is behind, the next write catches up.
+test('a failed card write leaves the queue behind until a write brings the card in line', async () => {
+  const kept = new Map<string, unknown>()
+  const keyOf = (ref: any): string => (ref.id === undefined ? ref.key : `${ref.key}/${ref.id}`)
+  let refuse = 1
+  const $ = {
+    clock: { now: async () => 1000 },
+    state: {
+      get: async (ref: any) => ({ value: kept.get(keyOf(ref)), version: 0 }),
+      set: async (ref: any, value: unknown) => {
+        if (ref.key === 'crewCard' && refuse-- > 0) throw new Error('store busy')
+        kept.set(keyOf(ref), value)
+        return { isSet: true, version: 1 }
+      },
+    },
+  } as any
+  const add = (list: AgentRun[]) => addRun(list, { id: 'a1', agentId: 'a1', type: 'general-purpose', description: 'Work', model: 'm', at: 0 })
+  await expect(writeAgents($, add)).rejects.toThrow('store busy')
+  expect(isCrewBehind()).toBe(true)
+  expect((kept.get('agents') as AgentRun[])[0]?.id).toBe('a1')
+  await writeAgents($, list => list)
+  expect(isCrewBehind()).toBe(false)
+  expect((kept.get('crewCard/a1') as AgentRun)?.crew?.kind).toBe('working')
 })

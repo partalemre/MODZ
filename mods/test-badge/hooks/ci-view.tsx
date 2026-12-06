@@ -5,7 +5,7 @@ import { CHECK_ROLE, cardHeadline } from './ci-text'
 import { picture } from './pane-pic'
 import { ago } from './parse'
 import { svgWidth } from './svg'
-import { THEME_KEY, cardColors } from './tidemark'
+import { THEME_KEY } from './tidemark'
 import type { Role, Theme } from './tidemark'
 import { githubSentence } from './verdict'
 import { words } from './words'
@@ -131,7 +131,6 @@ function cardActions(ui: Ui, view: CardView) {
 
 export function ciCardTree(ui: Ui, view: CardView, theirs: unknown) {
   const { Box, Text } = ui
-  const colors = cardColors(view.theme)
   const frame = { width: svgWidth(view.columns, CARD_WIDTH), mode: view.theme.mode }
   const head = view.isRich ? plainPicture(ui, cardHeadSvg(frame, { card: view.card, title: view.title }), 'tb-ci-card-head') : (
     <Box key="tb-ci-card-head" flexDirection="row" columnGap={1}>
@@ -140,7 +139,8 @@ export function ciCardTree(ui: Ui, view: CardView, theirs: unknown) {
       <Text bold wrap="truncate">{cardHeadline(view.card)}</Text>
     </Box>
   )
-  const frameProps = view.isRich ? { borderColor: colors?.line, backgroundColor: colors?.card, paddingX: 2, paddingY: 1 } : { borderDimColor: true, paddingX: 1 }
+  // A failed run's card: its frame is the failure's theme key and it has no fill, so it sits on the app's ground (rule A).
+  const frameProps = view.isRich ? { borderColor: THEME_KEY.flare, paddingX: 2, paddingY: 1 } : { borderDimColor: true, paddingX: 1 }
 
   return (
     <Box flexDirection="column">

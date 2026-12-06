@@ -1,5 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
+import { fixedInks } from './inks'
+
 import { PR_URL, bandOf, bash, failed, ghCalls, hrefsOf, hubOf, modz, newGh, paneOf, passed, pending, setupCi, shownText } from './ci-world'
 
 const SURFACES = ['terminal', 'desktop'] as const
@@ -75,6 +77,7 @@ for (const surface of SURFACES) {
     expect((await hubOf($))).toMatchObject({ detail: 'GitHub 1/2 · 1 failing', tone: 'bad' })
     await band.redraw()
     expect(shownText(await band.drawn())).toContain('Automatic checks on GitHub failed: lint')
+    expect(fixedInks(await band.drawn())).toEqual([])
     expect(await hrefsOf(band)).toEqual([PR_URL])
     expect(await band.find({ key: 'tb-ci-dismiss' })).toBeDefined()
     expect((await band.drawn() as any).children.at(-1)).toEqual({ type: 'engine', ref: 1 })

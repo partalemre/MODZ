@@ -66,3 +66,20 @@ test('/done-ping turned off stops looking at other sessions: no ps, until it is 
   await spy.clock.advance(POLL_MS)
   expect(spy.runs.slice(before).some(argv => argv[0] === 'ps')).toBe(true)
 })
+
+test('other sessions are looked at no more often than every 15 seconds', async ($, on) => {
+  const spy = spyOf({ lang: null, alive: [11], sessions: [waiting({})] })
+  await setup($, on, spy)
+  const before = spy.runs.filter(argv => argv[0] === 'ps').length
+  await spy.clock.advance(60_000)
+
+  expect(spy.runs.filter(argv => argv[0] === 'ps').length - before).toBeLessThanOrEqual(4)
+})
+
+test('an engine nothing is attached to reads no other session: there is no band to show it in', async ($, on) => {
+  const spy = spyOf({ lang: null, alive: [11], sessions: [waiting({})], surface: 'none' as any })
+  await setup($, on, spy)
+  await spy.clock.advance(POLL_MS * 3)
+
+  expect(spy.runs.some(argv => argv[0] === 'ps')).toBe(false)
+})

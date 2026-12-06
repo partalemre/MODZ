@@ -62,7 +62,8 @@ export async function setup($: any, on: any, spy: Spy) {
   const lang = spy.lang === undefined ? 'tr' : spy.lang
   mock.env(on, { ...(lang === null ? {} : { MODZ_LANG: lang }), ...(spy.host === undefined ? {} : { __CFBundleIdentifier: spy.host }) })
   on('session.start', () => ({ cwd: '/work/eliti' }))
-  on('session.surfaces', () => ({ value: [spy.surface] }))
+  // 'none': an engine nothing is attached to (a background or -p run).
+  on('session.surfaces', () => ({ value: spy.surface === ('none' as Surface) ? [] : [spy.surface] }))
   on('store.get', () => ({ value: undefined }))
   on('store.set', () => ({ value: undefined }))
   on('command.register', () => ({ value: undefined }))

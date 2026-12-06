@@ -824,6 +824,7 @@ const QUIET_MS$1 = 2 * 60000;
 const ENGINE_ENDED = ["completed", "failed", "killed"];
 const PAUSED = ["waiting", "idle"];
 const AGENT_CALLS = ["Agent", "Task"];
+const HELD_MAX_MS = 30 * 60000;
 const MISS_POLLS = 3;
 const FINAL = ["stopped", "done", "failed", "ended"];
 const OPEN = ["working", "waiting", "silent"];
@@ -845,11 +846,11 @@ function openChildOf(a, list) {
   const child = list.filter((kid) => kid.parentId === a.agentId && kid.status === "running").at(-1);
   return child === undefined ? undefined : lookOf$1(child).name;
 }
-function afterAnswer(a, answered, list) {
-  const child = openChildOf(a, list);
+function afterAnswer(a, answered, o) {
+  const child = openChildOf(a, o.list);
   if (child !== undefined)
     return { kind: "waiting", since: answered, waitsOn: "child", child };
-  if (isHeld(a, answered))
+  if (isHeld(a, answered) && o.at - lastEventOf(a) < HELD_MAX_MS)
     return { kind: "waiting", since: answered, waitsOn: "own" };
   return { kind: "done", since: a.endedAt ?? answered };
 }
@@ -882,7 +883,7 @@ function stateOf$3(a, at, list = []) {
   if (a.isMain === true)
     return a.status === "running" ? { kind: "working", since: lastHeard(a) } : { kind: "done", since: ended };
   const answered = answeredOf(a);
-  return answered === undefined ? atWork(a, at, list) : afterAnswer(a, answered, list);
+  return answered === undefined ? atWork(a, at, list) : afterAnswer(a, answered, { at, list });
 }
 function withStates(list, at) {
   let isMoved = false;
@@ -2869,9 +2870,12 @@ function seen(a, info, at) {
     return a;
   return { ...a, isListed: true, misses: 0, ...name === undefined ? {} : { engineName: name }, engine: isNewWord ? { status: info.status, since: at } : a.engine };
 }
-function missed(a) {
+const isLostUnlisted = (a, at) => a.status === "running" && at - lastEventOf(a) >= HELD_MAX_MS && stateOf$3(a, at).kind === "silent";
+function missed(a, at) {
   const misses = a.misses ?? 0;
-  if (a.isListed !== true || misses >= MISS_POLLS)
+  if (a.isListed !== true && !isLostUnlisted(a, at))
+    return a;
+  if (misses >= MISS_POLLS)
     return a;
   const next = { ...a, misses: misses + 1 };
   const isGone = next.misses >= MISS_POLLS && a.status === "running" && answeredOf(a) === undefined;
@@ -2884,7 +2888,7 @@ function foldOne(a, info, at) {
   if (at - lastEventOf(a) < ROSTER_LAG_MS)
     return a;
   if (info === undefined)
-    return missed(a);
+    return missed(a, at);
   const next = back(seen(a, info, at), info);
   return next.status === "running" && isEnded(info) && answeredOf(next) === undefined ? settled(next, info) : next;
 }
@@ -6008,8 +6012,16 @@ async function writeNow($, fn) {
   return next;
 }
 let tail = Promise.resolve();
+const WRITE_WAIT_MS = 5000;
+const settledOrLate = ($, before) => new Promise((resolve) => {
+  const timer = $.clock.after(WRITE_WAIT_MS, () => resolve());
+  before.then(() => {
+    timer.cancel();
+    resolve();
+  });
+});
 function writeAgents($, fn) {
-  const turn = tail.then(() => writeNow($, fn));
+  const turn = settledOrLate($, tail).then(() => writeNow($, fn));
   tail = turn.catch(() => {
     return;
   });
@@ -7247,13 +7259,14 @@ const doingOf = (a) => {
   const call = a.lastPlain ?? (a.lastTool ? [a.lastTool, a.lastTarget].filter(Boolean).join(" ") : t().starting);
   return [stepsOf(a), shortenPaths(said ?? call)].filter(Boolean).join(" · ");
 };
+const lastStepSay = (a) => ({ lead: t().saysStopped, text: a.lastPlain ? doneOf(a.lastPlain, plainLang()) : a.lastTool ?? statusWord(a, null) });
 function sayOf(a) {
   const s = t();
   if (isOpen(a))
     return { lead: s.saysNow, text: doingOf(a) };
   if (kindOf$3(a) === "done")
     return { lead: s.saysFound, text: findingOf(a.answer) || stepsOf(a) || s.completed };
-  return { lead: s.saysStopped, text: a.lastPlain ? doneOf(a.lastPlain, plainLang()) : a.lastTool ?? statusWord(a, null) };
+  return lastStepSay(a);
 }
 const courierSay = (a) => a.status === "done" && findingOf(a.answer) ? sayOf(a) : null;
 function factsOf(a, at) {
@@ -7335,7 +7348,7 @@ function nameLine(ui, a, ctx, stuck) {
 function sayTree(ui, a, ctx) {
   const { Box, Text } = ui;
   const isQuiet = stuckOf(a, ctx.at)?.isQuiet === true;
-  const quietSay = isQuiet && (a.lastPlain || a.lastTool) ? { lead: t().saysStopped, text: sayOf({ ...a, status: "failed" }).text } : null;
+  const quietSay = isQuiet && (a.lastPlain || a.lastTool) ? lastStepSay(a) : null;
   const say = a.outside ? courierSay(a) : isQuiet ? quietSay : sayOf(a);
   if (say === null || ctx.selected === a.id)
     return null;

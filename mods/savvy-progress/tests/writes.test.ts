@@ -3,7 +3,7 @@ import { SECOND, modelStep, setup, spawn, test, tool } from './fixtures'
 
 import { ENDED_HISTORY, addRun, endRun } from '../hooks/agents'
 import { reconcile } from '../hooks/roster'
-import { isCrewBehind, writeAgents } from '../hooks/crew-view'
+import { WRITE_WAIT_MS, isCrewBehind, writeAgents } from '../hooks/crew-view'
 import type { AgentRun, ToolEvent } from '../types'
 
 // What the agents list keeps once a helper ended: the Agents page shows an ended helper's steps folded to five and
@@ -68,7 +68,7 @@ test('a failed card write leaves the queue behind until a write brings the card 
   const keyOf = (ref: any): string => (ref.id === undefined ? ref.key : `${ref.key}/${ref.id}`)
   let refuse = 1
   const $ = {
-    clock: { now: async () => 1000 },
+    clock: { now: async () => 1000, after: () => ({ cancel: () => undefined }) },
     state: {
       get: async (ref: any) => ({ value: kept.get(keyOf(ref)), version: 0 }),
       set: async (ref: any, value: unknown) => {
@@ -85,4 +85,46 @@ test('a failed card write leaves the queue behind until a write brings the card 
   await writeAgents($, list => list)
   expect(isCrewBehind()).toBe(false)
   expect((kept.get('crewCard/a1') as AgentRun)?.crew?.kind).toBe('working')
+})
+
+// A store whose first card write never returns (another mod's hook stuck on it): the next write waits WRITE_WAIT_MS at
+// most, then goes on, so no surface freezes behind it.
+test('a write that never settles holds the queue for WRITE_WAIT_MS at most', async () => {
+  const kept = new Map<string, unknown>()
+  const keyOf = (ref: any): string => (ref.id === undefined ? ref.key : `${ref.key}/${ref.id}`)
+  const timers: { ms: number; fire: () => void; isCancelled: boolean }[] = []
+  let hang = 1
+  const $ = {
+    clock: {
+      now: async () => 1000,
+      after: (ms: number, fire: () => void) => {
+        const timer = { ms, fire, isCancelled: false }
+        timers.push(timer)
+        return { cancel: () => { timer.isCancelled = true } }
+      },
+    },
+    state: {
+      get: async (ref: any) => ({ value: kept.get(keyOf(ref)), version: 0 }),
+      set: async (ref: any, value: unknown) => {
+        if (ref.key === 'crewCard' && hang-- > 0) return new Promise(() => undefined)
+        kept.set(keyOf(ref), value)
+        return { isSet: true, version: 1 }
+      },
+    },
+  } as any
+  const add = (id: string) => (list: AgentRun[]) => addRun(list, { id, agentId: id, type: 'general-purpose', description: 'Work', model: 'm', at: 0 })
+  void writeAgents($, add('s1'))
+  let isSecondDone = false
+  const second = writeAgents($, add('s2')).then(list => {
+    isSecondDone = true
+    return list
+  })
+  for (let i = 0; i < 20; i++) await Promise.resolve()
+  expect(isSecondDone).toBe(false)
+  const wait = timers.filter(t => !t.isCancelled && t.ms === WRITE_WAIT_MS).at(-1)
+  expect(wait).toBeDefined()
+  wait!.fire()
+  const list = await second
+  expect(list.map(a => a.id)).toEqual(['s1', 's2'])
+  expect((kept.get('crewCard/s2') as AgentRun)?.id).toBe('s2')
 })

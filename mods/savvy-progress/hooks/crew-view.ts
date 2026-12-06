@@ -102,9 +102,23 @@ async function writeNow($: EngineInterface, fn: (list: AgentRun[]) => AgentRun[]
 // The queue's tail: each write starts once the one before it settled, whether it was stored or failed.
 let tail: Promise<unknown> = Promise.resolve()
 
+/** A write that never settles (another mod's hook stuck on one of these values) holds the next one this long at most. */
+export const WRITE_WAIT_MS = 5000
+
+// The write before, or WRITE_WAIT_MS, whichever comes first: one stuck write must not freeze every surface. The list
+// itself is safe out of order: each write's change is applied to the list as stored when it runs.
+const settledOrLate = ($: EngineInterface, before: Promise<unknown>): Promise<void> =>
+  new Promise(resolve => {
+    const timer = $.clock.after(WRITE_WAIT_MS, () => resolve())
+    void before.then(() => {
+      timer.cancel()
+      resolve()
+    })
+  })
+
 /** The one way the agents list is written: in order, each run's state with it, the rows' index and cards after it. */
 export function writeAgents($: EngineInterface, fn: (list: AgentRun[]) => AgentRun[]): Promise<AgentRun[]> {
-  const turn = tail.then(() => writeNow($, fn))
+  const turn = settledOrLate($, tail).then(() => writeNow($, fn))
   tail = turn.catch(() => undefined)
   return turn
 }

@@ -212,6 +212,24 @@ test('client: a helper that flies or hops in starts at the scene`s end, never ou
   }
 })
 
+// A Client's drawn tree may be 100000 characters at most: past it the app draws an error line in the scene's place
+// (seen 2026-12-07 with three crabs and the land in one tree). The app's own count ran up to a fifth over this one.
+const TREE_MAX = 80_000
+
+test('client: the fullest scene, every helper arriving and a card open, stays well under the size a Client may draw', () => {
+  const crowd = Array.from({ length: 9 }, (_, i) => ({ run: run({ id: `helper-with-a-long-id-${i}`, look: i, description: LONG }), motion: 'arrive' as const }))
+  const { surface, kept, draw } = seated(footOf(scene({ steps: steps(24, 9), helpers: crowd }), 122))
+  draw()
+  for (let i = 0; i < 7; i++) kept.tick?.()
+  surface.state = { ...surface.state, hover: 'c:lead' }
+  const drawn = draw()
+
+  expect(drawn).toContain('"key":"card"')
+  expect(drawn.length).toBeLessThan(TREE_MAX)
+  // The land is not the module's to draw.
+  expect(drawn).not.toContain('"key":"p0"')
+})
+
 test('client: the region is the crabs alone at rest and tall only for a card or a fall', () => {
   const calm = seated(footOf(scene({ helpers: [] }), CELL.cols))
   expect(JSON.parse(calm.draw()).props.height).toBe(FOOT_ROWS.rest)
@@ -336,6 +354,8 @@ test('world: the scene stands on the message box, a client with the plan and the
   expect(client.props.width).toBe(89)
   expect((client.props.props as FootProps).helpers.map(helper => helper.id)).toEqual(['a1'])
   expect(said((client.props.props as FootProps).lead.lines)).toContain('Maliyet')
+  // The land is the hook's own boxes, under the client: the path's first stretch is drawn here, not by the module.
+  expect(JSON.stringify(await foot.drawn())).toContain('"p0"')
   await foot.unmount()
   // A narrow pane still gets the scene (the helpers at work have no card anywhere else), cut at its edge.
   const narrow = await $.ui.mount({ ...FOOT, props: { ...FOOT.props, floatColumns: 20 } } as never)

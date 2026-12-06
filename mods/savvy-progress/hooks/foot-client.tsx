@@ -30,6 +30,8 @@ export const FOOT_SAMPLE = 4
 // The path lies this far over the box's edge at the ground's lowest point; the ground the crabs stand on, over the path.
 const LIFT = { path: 4, ground: 8 }
 const PATH_PT = 2
+// The path's height moves in steps this fine, in points, so a stretch of one height is one box.
+const PATH_STEP = 1
 // The steps run between these insets from the scene's ends; the flag stands past the last.
 const INSET = { from: 26, to: 44, flag: 16 }
 // A crab's grid (30 × 28, feet at row 26) and the points one of its pixels takes.
@@ -168,20 +170,27 @@ function spotAt(props: FootProps, room: Room, event: ClientPointerEvent): Spot |
 }
 
 // One box of colour, given in points: `x` along the scene, `lift` over the box's edge to its foot.
+// A place in cells to a thousandth: a Client's drawn tree may be 100000 characters at most, and a long fraction on
+// each of a box's four sides is a third of a box.
+const cells = (n: number): number => Math.round(n * 1000) / 1000
+
 function ink(ui: Ui, rows: number, box: { key: string; x: number; lift: number; w: number; h: number; c: string }) {
   const { Box } = ui
 
-  return <Box key={box.key} position="absolute" left={box.x / FOOT_CELL.w} top={rows - (box.lift + box.h) / FOOT_CELL.h} width={box.w / FOOT_CELL.w} height={box.h / FOOT_CELL.h} backgroundColor={box.c} />
+  return <Box key={box.key} position="absolute" left={cells(box.x / FOOT_CELL.w)} top={cells(rows - (box.lift + box.h) / FOOT_CELL.h)} width={cells(box.w / FOOT_CELL.w)} height={cells(box.h / FOOT_CELL.h)} backgroundColor={box.c} />
 }
 
 // A circle of `r` points around a place, a box to each point row; with `hole`, a ring that wide.
+// A circle is drawn in rows this tall, in points: half the boxes of one-point rows, the same to the eye at this size.
+const ROUND_ROW = 2
+
 function round(ui: Ui, rows: number, at: Place & { key: string; r: number; c: string; hole?: number }) {
-  const lines = Array.from({ length: Math.round(at.r * 2) }, (_, i) => i - at.r + 0.5)
+  const lines = Array.from({ length: Math.ceil(at.r) }, (_, i) => i * ROUND_ROW - (Math.ceil(at.r) * ROUND_ROW) / 2 + ROUND_ROW / 2)
 
   return lines.flatMap(dy => {
     const half = Math.sqrt(Math.max(0, at.r ** 2 - dy ** 2))
     const inner = at.hole === undefined ? 0 : Math.sqrt(Math.max(0, at.hole ** 2 - dy ** 2))
-    const row = { lift: at.lift + dy - 0.5, h: 1, c: at.c }
+    const row = { lift: at.lift + dy - ROUND_ROW / 2, h: ROUND_ROW, c: at.c }
     if (inner === 0) return [ink(ui, rows, { key: `${at.key}${dy}`, x: at.x - half, w: half * 2, ...row })]
 
     return [ink(ui, rows, { key: `${at.key}${dy}l`, x: at.x - half, w: half - inner, ...row }), ink(ui, rows, { key: `${at.key}${dy}r`, x: at.x + inner, w: half - inner, ...row })]
@@ -205,7 +214,7 @@ function path(ui: Ui, props: FootProps, room: Room) {
   const until = lay.steps[reached] ?? lay.from
   const runs: { x: number; w: number; lift: number; isWalked: boolean }[] = []
   for (let x = lay.from; x < lay.to; x += FOOT_SAMPLE) {
-    const next = { lift: pathAt(props, x), isWalked: x < until }
+    const next = { lift: Math.round(pathAt(props, x) / PATH_STEP) * PATH_STEP, isWalked: x < until }
     const last = runs.at(-1)
     if (last !== undefined && last.lift === next.lift && last.isWalked === next.isWalked) last.w += FOOT_SAMPLE
     else runs.push({ x, w: FOOT_SAMPLE, ...next })
@@ -226,6 +235,17 @@ const growth = (ui: Ui, props: FootProps, at: { rows: number; isFront: boolean }
   props.things
     .filter(thing => thing.isFront === at.isFront)
     .flatMap((thing, i) => thing.boxes.map(([c, x, y, w, tall], k) => ink(ui, at.rows, { key: `g${at.isFront ? 'f' : 'b'}${i}-${k}`, x: thing.x + x, lift: groundAt(props, thing.x) - y - tall, w, h: tall, c })))
+
+/**
+ * The land: what grows on the ground, the path and the plan's marks, as boxes in a room `FOOT_ROWS.rest` tall. The hook
+ * draws it under the Client (foot-hook.tsx): it never moves, and a Client's own tree may be 100000 characters at most,
+ * which the land and three crabs together passed (seen in the app, 2026-12-07).
+ */
+export const land = (ui: Ui, props: FootProps, cols: number) => [
+  ...growth(ui, props, { rows: FOOT_ROWS.rest, isFront: false }),
+  ...path(ui, props, { cols, rows: FOOT_ROWS.rest }),
+  ...growth(ui, props, { rows: FOOT_ROWS.rest, isFront: true }),
+]
 
 // The canopy a gliding helper hangs from: three rows of cloth and two cords, gone as it lands.
 function canopy(ui: Ui, rows: number, at: Place & { key: string }) {
@@ -330,15 +350,12 @@ const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
 
   return (
     <Box width={cols} height={room.rows}>
-      {growth(ui, props, { rows: room.rows, isFront: false })}
-      {path(ui, props, room)}
       {crabsOf(props).map((crab, i) => {
         const at = all.crabs[i] ?? { x: 0, lift: 0 }
 
         return pixels(ui, crab, { x: at.x, lift: at.lift, rows: room.rows, edge: at.x < middle ? CRAB_PT / 2 - at.x : middle * 2 - at.x - CRAB_PT / 2, state })
       })}
       {props.lead.isMoving && all.crabs[0] !== undefined && open === undefined ? thought(ui, room.rows, all.crabs[0]) : null}
-      {growth(ui, props, { rows: room.rows, isFront: true })}
       {open === undefined ? null : card(ui, open, room)}
     </Box>
   )

@@ -3,6 +3,7 @@ import { isRunning } from './agents'
 import { crab } from './crabs'
 import { plainLang, t, tradeWord } from './i18n'
 import { lookOf } from './identity'
+import { outsideWords } from './outside'
 import { modelLine } from './pane-svg'
 import { doneOf } from './kit/plain'
 import { ROW_CSS, thoughtOf } from './row-acts'
@@ -156,8 +157,8 @@ export function agentCard(run: AgentRun, opts: { isPlanSaid?: boolean; isTaskSai
 
   return {
     name: lookOf(run).name,
-    // A courier's own model is not its outside worker's, which the line under its name says.
-    spec: run.outside ? '' : modelLine(run),
+    // A courier's own Claude model is not its outside worker's: the worker's model and thinking level stand here.
+    spec: run.outside ? (outsideWords(run, t())?.spec ?? '') : modelLine(run),
     task: opts.isTaskSaid === true ? '' : run.description,
     lines: linesOf(run, result !== '' && run.status === 'done' && run.answer !== undefined),
     why: whyOf(run, opts.isPlanSaid === true),

@@ -21,6 +21,7 @@ import { reopen } from './roster'
 import { savvyTierOf } from './tiers'
 import { touchFile } from './touched'
 import { outsideCall } from './outside'
+import { settleOutside } from './outside-spec'
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
 // shortcut: kept in session state, so an engine restart starts tokens and time over; cost is the engine's own total.
@@ -173,6 +174,8 @@ function onActivity(on: On): void {
       const at = await $.clock.now()
       const facts = { call, at, id }
       await update($, agents, list => patchRun(list, who, a => outsideCall(heard(openEvent(touchFile(toolActivity(a, call), facts), facts), at), facts)))
+      // A courier's command that left its worker's model out: read it from the worker's own files, once.
+      if (name === 'Bash') await settleOutside($, who)
     }
     const result = await next(e)
     if (isTracked) {

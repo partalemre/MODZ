@@ -66,6 +66,8 @@ export type SetupOptions = {
   usage?: { cost: { usd: number }; rateLimits: { kind: string; percentUsed: number; resetsAt?: string }[] }
   /** What a call gives back, where it is more than "ok": a courier's Bash output, read for its worker's state. */
   output?: (call: Record<string, unknown>) => unknown
+  /** More of the environment than the language: `HOME`, where a courier's worker keeps its config. */
+  env?: Record<string, string>
 }
 
 // Folders are found by the end of their path, so a relative `.claude/agents` matches wherever the test runs.
@@ -92,7 +94,7 @@ export async function setup($: any, on: any, opts: SetupOptions = {}) {
   const clock = mock.clock(on)
   let spawned = 0
   let created = 0
-  mock.env(on, opts.lang === 'en' ? {} : { MODZ_LANG: 'tr' })
+  mock.env(on, { ...(opts.lang === 'en' ? {} : { MODZ_LANG: 'tr' }), ...opts.env })
   on('settings.read', () => ({ value: {} }))
   on('command.register', () => ({ value: undefined }))
   on('tool.register', () => ({ value: undefined }))

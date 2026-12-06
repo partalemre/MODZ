@@ -49,7 +49,7 @@ test("a Sol courier's codex call gives the report's absolute path, the model ask
   expect(opened.outside?.state).toBe('running')
   const closed = bash(courier('Sol: incele'), SOL_COMMAND, { stdout: SOL_OUTPUT, stderr: '' }, 20)
   expect(closed.outside).toEqual({
-    worker: 'chatgpt', task: 'incele', state: 'done', isSeen: true, tokens: 39275, model: 'gpt-6.1-sol', updatedAt: 20,
+    worker: 'chatgpt', task: 'incele', state: 'done', isSeen: true, tokens: 39275, model: 'gpt-6.1-sol', effort: 'medium', updatedAt: 20,
     reportPath: '/Users/partalle/Projects/AjanEkibi/kanit/deneme-1-sol-rapor.md',
   })
   expect(bash(courier('Sol: incele'), SOL_PROFILE, '', 5).outside?.reportPath).toBe('/p/AjanEkibi/kanit/x-sol-rapor.md')
@@ -72,7 +72,7 @@ test("other commands of the courier change nothing, nor does a Neon courier's co
 test("a Neon courier's new conversation gives the report path named in the task and the conversation id", () => {
   const started = bash(courier('Neon: incele'), NEON_COMMAND, { stdout: NEON_OUTPUT, stderr: '' }, 100)
   expect(started.outside).toEqual({
-    worker: 'gemini', task: 'incele', state: 'running', isSeen: true, model: 'pro', updatedAt: 100,
+    worker: 'gemini', task: 'incele', state: 'running', isSeen: true, model: 'pro', updatedAt: 100, title: 'Deneme 1: agy betigi incelemesi (Claude verdi)',
     reportPath: '/Users/partalle/Projects/AjanEkibi/kanit/deneme-1-neon-rapor.md', conversationId: 'e7d581f1-e05a-4147-b0d4-7a075a12c78f',
   })
   expect(bash(courier('Neon: x'), 'agy is "Başlık" "Raporu /p/kanit/x-neon-rapor.md dosyasına yaz."', '', 1).outside?.reportPath).toBe('/p/kanit/x-neon-rapor.md')
@@ -133,6 +133,8 @@ test('the words: badge, plain state with its honest limits, and the report', () 
   expect(outsideWords({ ...run, status: 'done' }, tr)?.state).toBe('Claude yardımcısı ayrıldı; Antigravity son görüldüğünde hâlâ çalışıyordu')
   expect(outsideWords(courier('Sol: x'), en)).toMatchObject({ badge: 'ChatGPT', app: 'Codex', tone: 'work', state: 'starting', report: undefined })
   expect(outsideWords({ ...courier('Sol: x'), outside: { worker: 'chatgpt', task: 'x', state: 'failed' } }, tr)?.state).toBe('başarısız')
+  // A failed worker wrote nothing: no file is promised.
+  expect(outsideWords({ ...courier('Sol: x'), outside: { worker: 'chatgpt', task: 'x', state: 'failed', reportPath: '/p/s.md' } }, tr)?.reportPath).toBe(undefined)
   expect(outsideWords(courier('Plain helper'), tr)).toBe(undefined)
 })
 

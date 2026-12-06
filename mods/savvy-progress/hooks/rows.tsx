@@ -93,14 +93,14 @@ const courierSay = (a: AgentRun): ReturnType<typeof sayOf> | null => (a.status =
 
 /**
  * Its model with its thinking level, its time, cost and steps, each a quiet label with its value:
- * [["model", "Opus 5.5 · orta düşünme"], ["süre", "3:28"], ["maliyet", "≈$0,08"], ["adım", "12"]]. A courier's own
- * model is not its outside worker's (the line under its name says that one), so it has none here. Until the model
- * is named the fact waits: "model derin düşünme" would read as a model called that.
+ * [["model", "Opus 5.5 · orta düşünme"], ["süre", "3:28"], ["maliyet", "≈$0,08"], ["adım", "12"]]. A courier's model
+ * is its outside worker's ("GPT-6.1 Sol · orta düşünme"), never its own Claude one (its open card says that). Until
+ * the model is named the fact waits: "model derin düşünme" would read as a model called that.
  */
 export function factsOf(a: AgentRun, at: number): [label: string, value: string][] {
   const s = t()
   const cost = costText(a)
-  const model = a.outside || !hasModelName(a) ? '' : modelLine(a)
+  const model = a.outside ? (outsideWords(a, s)?.spec ?? '') : hasModelName(a) ? modelLine(a) : ''
   const facts: [string, string][] = model ? [[s.modelWord, model]] : []
   facts.push([s.time.toLocaleLowerCase(), fmtTime(elapsed(a, at))])
   if (cost) facts.push([s.cost.toLocaleLowerCase(), cost])

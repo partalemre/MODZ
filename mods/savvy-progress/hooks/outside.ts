@@ -59,6 +59,29 @@ const resolve = (path: string, dir: string | undefined): string =>
 
 const lastOf = (text: string, pattern: RegExp): string | undefined => [...text.matchAll(pattern)].at(-1)?.[1]
 
+// Codex's own flags only: a `-p` of a command before it (`mkdir -p kanit && codex exec …`) is not its profile.
+const codexPart = (command: string): string => command.slice(CODEX.exec(command)?.index ?? 0)
+
+// `-c key=value`, the value quoted once or twice (`-c model_reasoning_effort='"medium"'`).
+const configFlag = (command: string, key: string): string | undefined =>
+  new RegExp(`(?:^|\\s)(?:-c|--config)\\s+["']?${key}=["']*([\\w.:-]+)`).exec(command)?.[1]
+
+// The facts a command leaves out are read from its files once (outside-spec.ts): none are needed when it named both.
+// shortcut: a `-m`/`-p`/`-c model=` written inside the quoted task is taken as Codex's own when the real flag is
+// absent; a shell-word parser would tell them apart if a task ever says one.
+function codexFlags(o: Outside, command: string): Outside {
+  const own = codexPart(command)
+  const model = argOf(own, '-m|--model') ?? configFlag(own, 'model') ?? o.model
+  const effort = configFlag(own, 'model_reasoning_effort') ?? o.effort
+  const isNamed = model !== undefined && effort !== undefined
+  const configFrom = o.isConfigRead || isNamed ? o.configFrom : { profile: argOf(own, '-p|--profile') }
+
+  return { ...o, model, effort, configFrom }
+}
+
+// `agy is "<title>" "<task>"`: the title is its first word; the wrapper script it ran pins the model.
+const AGY_IS = /(?:^|[\s;&|(])((?:\S*\/)?agy)\s+is\s+(?:"([^"]*)"|'([^']*)'|(\S+))/
+
 /** Codex's "tokens used" figure, written with the locale's thousands mark ("39.275"). */
 export const tokensUsed = (output: string): number | undefined => {
   const figure = TOKENS.exec(output)?.[1]
@@ -70,9 +93,8 @@ export const tokensUsed = (output: string): number | undefined => {
 function readCodex(o: Outside, { command, output, at }: Seen): Outside {
   const report = argOf(command, '-o|--output-last-message')
   const seen: Outside = {
-    ...o,
+    ...codexFlags(o, command),
     reportPath: report ? resolve(report, argOf(command, '-C|--cd') ?? cdOf(command)) : o.reportPath,
-    model: argOf(command, '-m|--model') ?? o.model,
     updatedAt: at,
   }
   if (output === undefined) return { ...seen, state: 'running' }
@@ -102,11 +124,18 @@ function polled(o: Outside, output: string, at: number): Outside {
 function readAgy(o: Outside, { command, output, at }: Seen): Outside {
   const isTask = AGY_TASK.test(command)
   const conversationId = lastOf(`${command}\n${output ?? ''}`, CONVERSATION) ?? o.conversationId
+  const asked = AGY_IS.exec(command)
+  const model = (isTask ? argOf(command, '--model') : undefined) ?? o.model
+  // Only a script named by its path can be read: a bare `agy` could be anywhere.
+  const script = asked?.[1]?.includes('/') && model === undefined && !o.isConfigRead ? { script: asked[1] } : o.configFrom
   const seen: Outside = {
     ...o,
     conversationId,
     reportPath: (isTask ? REPORT.exec(command)?.[1] : undefined) ?? o.reportPath,
-    model: (isTask ? argOf(command, '--model') : undefined) ?? o.model,
+    model,
+    // The first title stays: the one read with its wrapper's tail is not undone when the same call closes.
+    title: o.title ?? (isTask ? (argOf(command, '--title') ?? asked?.slice(2).find(w => w !== undefined)) : undefined),
+    configFrom: script,
   }
   if (output === undefined) return seen
   // A conversation with an id has started, whichever call brought the id.
@@ -158,9 +187,30 @@ export function outsideEnded(o: Outside, isAnswered: boolean): Outside | undefin
   return { ...o, state: isAnswered ? 'done' : 'failed' }
 }
 
+// "gpt-6.1-sol" → "GPT-6.1 Sol", "gemini-4-neon" → "Gemini 4 Neon"; an id of another shape is shown as it is.
+const FAMILY: Record<string, string> = { gpt: 'GPT-', gemini: 'Gemini ' }
+const WORKER_MODEL = /^(gpt|gemini)-(\d+(?:\.\d+)?)((?:-[a-z]+)*)$/i
+
+export function workerModelName(id: string): string {
+  const [, family = '', version = '', rest = ''] = WORKER_MODEL.exec(id) ?? []
+  if (!family) return id
+  const names = rest.split('-').filter(Boolean).map(w => `${w.charAt(0).toUpperCase()}${w.slice(1)}`)
+  return [`${FAMILY[family.toLowerCase()]}${version}`, ...names].join(' ')
+}
+
+// "GPT-6.1 Sol · orta düşünme": a thinking level it has no word for is left out, never shown raw.
+const specOf = (o: Outside, t: Strings): string =>
+  [o.model === undefined ? '' : workerModelName(o.model), o.effort === undefined ? '' : (t.efforts[o.effort] ?? '')].filter(Boolean).join(' · ')
+
 /** `tone`: how the state reads at a glance (`wait`: the person may be needed, `left`: last seen at work, unwatched). */
-/** `report`: the file the command named as output, once the worker is done; `reportLabel` says what that file is. */
-export type OutsideView = { badge: string; app: string; state: string; short: string; hint: string; tone: 'work' | 'wait' | 'left' | 'done' | 'failed'; report: string | undefined; reportLabel: string; tokens: number | undefined; model: string | undefined }
+/** `report`: the file the command named as output, once the worker is done; `reportPath` before it too, where it will
+ * land, and `reportLabel` says which. `spec`: its model and thinking level, worded as a Claude helper's are. `where`:
+ * where it runs, in plain words, so the person knows where to look; `place` its first half, for a one-line glance. */
+export type OutsideView = {
+  badge: string; app: string; state: string; short: string; hint: string; tone: 'work' | 'wait' | 'left' | 'done' | 'failed'
+  report: string | undefined; reportPath: string | undefined; reportName: string; reportLabel: string; tokens: number | undefined
+  spec: string; where: string; place: string
+}
 
 const TONE: Record<Exclude<Outside['state'], 'maybe-waiting'>, OutsideView['tone']> = { starting: 'work', running: 'work', done: 'done', failed: 'failed' }
 
@@ -171,8 +221,13 @@ export function outsideWords(run: AgentRun, t: Strings): OutsideView | undefined
   if (!o || !kind) return undefined
   const words = t.outside
   // Codex's `-o` file is its last message, not a report the worker wrote; either exists only once the work is done.
-  const reportLabel = o.worker === 'chatgpt' ? words.lastMessage : words.report
-  const view = { badge: words.badges[o.worker], app: kind.app, report: o.state === 'done' ? o.reportPath : undefined, reportLabel, tokens: o.tokens, model: o.model }
+  const reportLabel = o.state !== 'done' ? words.lands : o.worker === 'chatgpt' ? words.lastMessage : words.report
+  // A failed worker writes nothing: no file is promised.
+  const path = o.state === 'failed' ? undefined : o.reportPath
+  const report = { report: o.state === 'done' ? path : undefined, reportPath: path, reportName: path?.split('/').at(-1) ?? '', reportLabel }
+  const place = o.worker === 'chatgpt' ? words.where.codex : words.where.agy(o.title)
+  const where = o.worker === 'chatgpt' ? `${place}; ${words.where.notInApp}` : place
+  const view = { badge: words.badges[o.worker], app: kind.app, ...report, tokens: o.tokens, spec: specOf(o, t), where, place }
   const isAtWork = o.state === 'running' || o.state === 'maybe-waiting'
   if (run.status !== 'running' && isAtWork) return { ...view, state: words.left(kind.app), short: words.short.left, hint: words.hint.left(kind.app), tone: 'left' }
   if (o.state === 'maybe-waiting') return { ...view, state: words.maybeWaiting(kind.app), short: words.short.wait, hint: words.hint.wait(kind.app), tone: 'wait' }

@@ -77,6 +77,10 @@ export function fromDeskPlan(tasks: PlanTask[], plan: DeskPlan): PlanTask[] {
   })
 }
 
+/** Every step done but the last, which is under way: the shape the app ticks off when the turn ends. */
+export const isLastStepLeft = (tasks: readonly PlanTask[]): boolean =>
+  tasks.length > 0 && tasks.at(-1)?.status === 'in_progress' && tasks.slice(0, -1).every(task => task.status === 'completed')
+
 // The desktop's wrap-up checks the whole list off.
 export function finished(tasks: PlanTask[]): PlanTask[] {
   return tasks.map(task => ({ ...task, status: 'completed' }))

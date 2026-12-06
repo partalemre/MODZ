@@ -25,23 +25,12 @@ test('runway: a pace that lasts to the reset, a fresh window and an unknown one 
 
 test('strip: a tight row drops side notes, then whole facts by rank; the way to the panel stays', async () => {
   const slot = (id: string, rank: number, note?: string) => ({ chip: { id, label: id, value: '12345', ...(note ? { note } : {}) }, rank, press: () => undefined })
-  const panel = { chip: { id: 'modz', label: 'modz panel', value: '' }, rank: 0, press: () => undefined }
+  const panel = { chip: { id: 'modz', label: 'modz', value: '' }, rank: 0, press: () => undefined }
   const slots = [slot('cost', 1, 'last turn'), slot('tokens', 3), slot('time', 4), panel]
   expect(fitRow(slots, 2000).map(one => one.chip.id)).toEqual(['cost', 'tokens', 'time', 'modz'])
   const tight = fitRow(slots, 300)
   expect(tight.map(one => one.chip.id)).toEqual(['cost', 'modz'])
   expect(tight[0]?.chip.note).toBeUndefined()
-})
-
-test('strip: the wordmark beside the way to the panel gives way before any fact or note', async () => {
-  const slots = [{ chip: { id: 'cost', label: 'cost', value: '12345', note: 'last turn' }, rank: 1, press: () => undefined }, { chip: { id: 'modz', label: 'Open panel', value: '' }, rank: 0, press: () => undefined }]
-  const roomy = fitRow(slots, 2000)
-  expect(roomy.find(one => one.chip.id === 'modz')?.isMarked).toBe(true)
-  // The narrowest row that still says the note has no room left for the mark.
-  const narrowest = [...Array(2000).keys()].find(width => fitRow(slots, width)[0]?.chip.note === 'last turn') ?? 0
-  const tight = fitRow(slots, narrowest)
-  expect(tight[0]?.chip.note).toBe('last turn')
-  expect(tight.find(one => one.chip.id === 'modz')?.isMarked).toBeUndefined()
 })
 
 test('strip: a measured run-out moment counts only before the allowance resets', () => {

@@ -71,9 +71,8 @@ const COMMAND: Readonly<Record<string, { command: string; args?: string }>> = { 
 // The teammate fits in the room the others leave (strip-fit.ts); of them, only the 5-hour allowance, ranked the same,
 // gives way to it.
 const TEAM_RANK = 5
-// The way to the panel is a shortcut the app's footer holds too: it leaves a tight row after the time, the tokens and
-// the teammate, but before the cost and the week's allowance. Seen in the app (2026-12-06): with the panel open the
-// column is narrow, and the button's words pushed every fact out of the row.
+// The way to the panel is one short word now: it stays in a narrow column with the week's allowance and the cost, and
+// only where even those three do not fit does it leave before them (the column is narrow when the panel is open).
 const PANEL_RANK = 2.5
 const MINUTE_MS = 60_000
 
@@ -165,7 +164,7 @@ function slotsOf(facts: Facts, presses: Presses, isCrewSaid: boolean): Slot[] {
     // The working time ticks by the second: last of the facts, so its moving width shifts nothing after it.
     { chip: { id: 'time', label: t().stripTime, value: spanText(busyOf(counted, facts.now)), widest: room.time, ...(helpers > 0 ? { note: t().stripHelpers(helpers) } : {}) }, rank: 3, press: presses.onAgents },
     ...(facts.team === null ? [] : [{ chip: { id: 'team', label: '', value: '' }, rank: TEAM_RANK, press: presses.open(TEAM_PANE), art: teamArt(facts.team, facts.now) }]),
-    ...(presses.onHub === null ? [] : [{ chip: { id: PANEL, label: t().stripPanel, value: '' }, rank: PANEL_RANK, press: presses.onHub }]),
+    ...(presses.onHub === null ? [] : [{ chip: { id: PANEL, label: PANEL, value: '' }, rank: PANEL_RANK, press: presses.onHub }]),
   ]
 }
 

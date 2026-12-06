@@ -20,22 +20,25 @@ const SUBJECT_LINES = 3
 
 export const isDone = (step: Step): boolean => step.status === 'completed'
 
-const markOf = (step: Step, isCurrent: boolean, isTicked: boolean): string => {
-  if (isDone(step)) return `<circle class="b-ok" r="5"/><path class="i-ok${isTicked ? ' tk' : ''}" d="M-2.5 .1l1.7 1.8 3.3-3.6" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`
-  if (isCurrent) return '<circle class="i-run now" r="5.5" fill="none" stroke-width="1.5"/><circle class="f-run" r="2.6"/>'
+type Mark = { isCurrent: boolean; isTicked: boolean; isLive: boolean }
+
+// The step under way pulses only while the session's crab works on it; idle, it is a still ring.
+const markOf = (step: Step, mark: Mark): string => {
+  if (isDone(step)) return `<circle class="b-ok" r="5"/><path class="i-ok${mark.isTicked ? ' tk' : ''}" d="M-2.5 .1l1.7 1.8 3.3-3.6" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`
+  if (mark.isCurrent) return `<circle class="i-run${mark.isLive ? ' now' : ''}" r="5.5" fill="none" stroke-width="1.5"/><circle class="f-run" r="2.6"/>`
 
   return '<circle class="card i-m" r="3" stroke-width="1.2"/>'
 }
 
 const stoneY = (x: number): number => groundY(x) + PATH_LIFT
 
-function stone(step: Step, i: number, lay: Layout, isTicked: boolean): string {
+function stone(step: Step, i: number, lay: Layout, track: Track): string {
   const x = lay.at[i] ?? lay.x0
   const crew = (step.crew ?? []).slice(0, PIPS.shown)
   // One small square per helper that worked on the step, in its shell's colour, under the stone.
   const pips = crew.map((a, k) => `<rect x="${((k - (crew.length - 1) / 2) * PIPS.step - PIPS.size / 2).toFixed(1)}" y="${PIPS.y}" width="${PIPS.size}" height="${PIPS.size}" rx=".6" fill="${a.shell}"/>`).join('')
 
-  return `<g transform="translate(${x.toFixed(1)},${stoneY(x).toFixed(1)})">${markOf(step, i === lay.standIndex && step.status === 'in_progress', isTicked)}${pips}</g>`
+  return `<g transform="translate(${x.toFixed(1)},${stoneY(x).toFixed(1)})">${markOf(step, { isCurrent: i === lay.standIndex && step.status === 'in_progress', isTicked: track.ticked.includes(i), isLive: track.isLive })}${pips}</g>`
 }
 
 function stateOf(step: Step, i: number, lay: Layout): { text: string; tone?: string } {
@@ -78,12 +81,15 @@ export function stoneHovers(steps: readonly Step[], lay: Layout, box: Box): stri
 const goal = (x: number, isReached: boolean): string =>
   `<g transform="translate(${x.toFixed(1)},${groundY(x).toFixed(1)})" shape-rendering="crispEdges"><rect class="m" x="0" y="-17" width="1.5" height="17"/><g class="wave"><rect class="${isReached ? 'f-ok' : 'm'}" x="1.5" y="-17" width="8" height="5.5"/></g></g>`
 
-/** The path, its stones and the flag; `ticked`: the steps just seen done, whose tick draws itself. */
-export function trackSvg(steps: readonly Step[], lay: Layout, ticked: readonly number[]): string {
+/** `ticked`: the steps just seen done, whose tick draws itself; `isLive`: the session's crab is at work. */
+export type Track = { ticked: readonly number[]; isLive: boolean }
+
+/** The path, its stones and the flag. */
+export function trackSvg(steps: readonly Step[], lay: Layout, track: Track): string {
   if (steps.length === 0) return ''
   const line = (cls: string, to: number, more = '') => `<path class="${cls}" d="${groundLine(lay.x0, to, PATH_LIFT)}" fill="none" stroke-width="2" stroke-linecap="round"${more}/>`
   const isReached = steps.every(isDone)
-  const stones = steps.length > STONES_MAX ? '' : steps.map((step, i) => stone(step, i, lay, ticked.includes(i))).join('')
+  const stones = steps.length > STONES_MAX ? '' : steps.map((step, i) => stone(step, i, lay, track)).join('')
 
   return line('i-m', lay.x1, ' opacity=".4"') + (isReached || lay.standIndex > 0 ? line('i-ok', isReached ? lay.x1 : lay.stand) : '') + stones + goal(lay.x1 + EDGE + 2, isReached)
 }

@@ -204,7 +204,6 @@ export type Strings = {
   /** The band's title with several helpers: the first one's task, and how many more tasks there are. */
   andMore: (first: string, n: number) => string
   /** The strip's way to the modz panel: one label whether the panel is open or not. */
-  stripPanel: string
   /** The teammate chip's press: opens the team room. */
   stripTeamPress: string
   /** Short weekday names, Sunday first. */

@@ -8,6 +8,7 @@ import { hubCardOf } from '../hooks/hub'
 import { restingCrab } from '../hooks/mood'
 import { crewOf } from '../hooks/main-run'
 import { crewCountOf, headOf, paneDataOf } from '../hooks/pane-data'
+import { HELD_MAX_MS, lastEventOf } from '../hooks/crew-state'
 import { closeAll, isExplained, isOver, isTrulyWorking, movedRuns, replay, truthOf } from './replay'
 import type { EngineModel, ReplayRow, World } from './replay'
 import * as eea3 from './session-eea3'
@@ -30,29 +31,29 @@ function said(iso: string, world: World = upTo(iso)): { page: string; band: stri
   return { page, band }
 }
 
-test('eea3 12:50: none at work; the two that answered with their own work open wait on it, the rest are done', () => {
+test('eea3 12:50: none at work; the two the engine held for 15 hours since their answer count done (HELD_MAX_MS), as the rest', () => {
   const world = upTo('2026-12-06T09:50:00Z')
-  expect(crewCountOf(crewOf(world.list))).toEqual({ total: 41, running: 0, waiting: 2, quiet: 0, done: 39, failed: 0, stopped: 0, ended: 0 })
-  expect(said('2026-12-06T09:50:00Z', world).page).toBe("Bu sohbette: 41 yardımcı ajandan 2'si bekliyor, 39'u bitti")
-  // The request is over (nobody at work): the band says it whole, the two waiting by name of their state, at 100 %.
+  expect(crewCountOf(crewOf(world.list))).toEqual({ total: 41, running: 0, waiting: 0, quiet: 0, done: 41, failed: 0, stopped: 0, ended: 0 })
+  expect(said('2026-12-06T09:50:00Z', world).page).toBe('Bu sohbette: 41 yardımcı ajanın hepsi bitti')
+  // The request is over (nobody at work, nobody waiting): the band says Bitti, at 100 %.
   const view = deriveJob({ flow: null, agents: world.list, job: world.job, tasks: [] })
-  expect(view).toMatchObject({ label: "Bu istekte: 28 yardımcı ajandan 2'si bekliyor, 26'sı bitti", isFinished: true, isWorking: false, ratio: 1 })
+  expect(view).toMatchObject({ label: 'Bitti', done: 28, crew: 28, isFinished: true, isWorking: false, ratio: 1 })
   // The hub lists no helper at work and has no live dot for them.
   expect(hubCardOf({ flow: null, agents: world.list, job: world.job, tasks: [], chats: [] }).live).toBeUndefined()
 })
 
 test('eea3 13:17: ten at work, one of them a sub-agent; its parent waits on it, by name', () => {
   const world = upTo('2026-12-06T10:17:00Z')
-  expect(crewCountOf(crewOf(world.list))).toEqual({ total: 53, running: 10, waiting: 3, quiet: 0, done: 40, failed: 0, stopped: 0, ended: 0 })
+  expect(crewCountOf(crewOf(world.list))).toEqual({ total: 53, running: 10, waiting: 1, quiet: 0, done: 42, failed: 0, stopped: 0, ended: 0 })
   const parent = world.list.find(a => a.id === 'a436d25a9781a2d60')
   expect(parent?.crew).toMatchObject({ kind: 'waiting', waitsOn: 'child' })
-  expect(said('2026-12-06T10:17:00Z', world)).toEqual({ page: "Bu sohbette: 53 yardımcı ajandan 10'u çalışıyor, 3'ü bekliyor, 40'ı bitti", band: "Bu istekte: 10 yardımcı ajandan 9'u çalışıyor, 1'i bekliyor" })
+  expect(said('2026-12-06T10:17:00Z', world)).toEqual({ page: "Bu sohbette: 53 yardımcı ajandan 10'u çalışıyor, 1'i bekliyor, 42'si bitti", band: "Bu istekte: 10 yardımcı ajandan 9'u çalışıyor, 1'i bekliyor" })
 })
 
 test('eea3 13:27: four at work, six stopped; the request counts its own ten', () => {
   const world = upTo('2026-12-06T10:27:00Z')
   expect(crewCountOf(jobAgents({ agents: world.list, job: world.job, flow: null, tasks: [] }))).toEqual({ total: 10, running: 4, waiting: 0, quiet: 0, done: 0, failed: 0, stopped: 6, ended: 0 })
-  expect(said('2026-12-06T10:27:00Z', world)).toEqual({ page: "Bu sohbette: 53 yardımcı ajandan 4'ü çalışıyor, 2'si bekliyor, 41'i bitti, 6'sı durduruldu", band: "Bu istekte: 10 yardımcı ajandan 4'ü çalışıyor, 6'sı durduruldu" })
+  expect(said('2026-12-06T10:27:00Z', world)).toEqual({ page: "Bu sohbette: 53 yardımcı ajandan 4'ü çalışıyor, 43'ü bitti, 6'sı durduruldu", band: "Bu istekte: 10 yardımcı ajandan 4'ü çalışıyor, 6'sı durduruldu" })
 })
 
 test('eea3: a stopped helper a message woke works under its own name at once, one round on; names stay unique', () => {
@@ -88,7 +89,9 @@ function checked(rows: readonly ReplayRow[], start: number, model: EngineModel):
       const was = kinds.get(a.id)
       if (was !== undefined && was !== kind) {
         changes.set(a.id, (changes.get(a.id) ?? 0) + 1)
-        if (!isExplained(world, a, { poll, moved }) && !(was === 'working' && kind === 'silent')) check.unexplained++
+        // The clock's own two moves: quiet past QUIET_MS, and a hold past HELD_MAX_MS with nothing of its own heard.
+        const isClock = (was === 'working' && kind === 'silent') || (was === 'waiting' && kind === 'done' && poll.at - lastEventOf(a) >= HELD_MAX_MS)
+        if (!isExplained(world, a, { poll, moved }) && !isClock) check.unexplained++
       }
       kinds.set(a.id, kind)
     }

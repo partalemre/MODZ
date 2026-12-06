@@ -2,7 +2,7 @@ import { expect } from 'claude-code/testing'
 import { test } from './fixtures'
 
 import { addRun, endRun, wake } from '../hooks/agents'
-import { FINAL, QUIET_MS, crewStateOf, stateOf, withStates } from '../hooks/crew-state'
+import { FINAL, HELD_MAX_MS, QUIET_MS, crewStateOf, stateOf, withStates } from '../hooks/crew-state'
 import { evicted, tallied } from '../hooks/crew-view'
 import { crewCountOf } from '../hooks/pane-data'
 import { MAX_RUNS } from '../hooks/state'
@@ -51,6 +51,19 @@ test('answered: done, unless the engine still holds it (its own work) or a sub-a
   expect(stateOf({ ...held, misses: 3 }, 2 * MINUTE).kind).toBe('done')
   const child = run('c', { parentId: 'a' })
   expect(stateOf(answered, 2 * MINUTE, [answered, child])).toMatchObject({ kind: 'waiting', waitsOn: 'child' })
+})
+
+test('a hold after the answer is bounded: nothing of its own heard for HELD_MAX_MS is done; a word of its own reopens the wait', () => {
+  const answered = { ...endRun(run('a'), { reason: 'answer', at: MINUTE }), engine: { status: 'waiting', since: MINUTE + 3000 } }
+  expect(stateOf(answered, MINUTE + HELD_MAX_MS - 1).kind).toBe('waiting')
+  // 15 hours held with nothing heard (Nori's case): done, never waiting for good.
+  expect(stateOf(answered, 15 * 60 * MINUTE)).toMatchObject({ kind: 'done' })
+  // Heard again (a call of its own background work): it waits again, from its answer.
+  const heard = { ...answered, heardAt: 15 * 60 * MINUTE }
+  expect(stateOf(heard, 15 * 60 * MINUTE + MINUTE)).toEqual({ kind: 'waiting', since: MINUTE, waitsOn: 'own' })
+  // A sub-agent still running keeps it waiting however long: that wait has its own state.
+  const child = run('c', { parentId: 'a', history: [call('Bash', 0)] })
+  expect(stateOf(answered, 15 * 60 * MINUTE, [answered, child])).toMatchObject({ kind: 'waiting', waitsOn: 'child' })
 })
 
 test('an unknown engine word, `idle` or `pending`, never ends a run', () => {

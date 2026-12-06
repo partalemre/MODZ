@@ -11,7 +11,7 @@ import { isSame } from './same'
 // 1. An end the events or the engine told for certain: a stop is `stopped`, an error `failed`, a helper the engine
 //    dropped with no end seen `ended` (result unknown).
 // 2. It answered: `waiting` while one of its own sub-agents still runs, or while the engine still holds its loop
-//    (background work it owns); else `done`.
+//    (background work it owns) and it was heard from within HELD_MAX_MS; else `done`.
 // 3. A call other than an Agent call is open, or a model request is in flight: `working`, however long it takes.
 // 4. Only Agent calls are open: `waiting` on its sub-agent when one is known to run, else `working`.
 // 5. The engine says it waits (a plan's approval, its own work) or idles for a message, read after its last event:
@@ -27,6 +27,13 @@ export const ENGINE_ENDED = ['completed', 'failed', 'killed']
 const PAUSED = ['waiting', 'idle']
 // Calls that only wait for a sub-agent: a parent blocked on one is not at work itself.
 const AGENT_CALLS = ['Agent', 'Task']
+
+/**
+ * An answered helper the engine still holds, with nothing of its own heard for this long, is counted done: its answer
+ * stands, and a hold with no sign of work (a loop the engine never let go of) must not keep it waiting for good.
+ * Its next event of its own reopens it.
+ */
+export const HELD_MAX_MS = 30 * 60_000
 
 /** Beats in a row a listed run must be missing from the engine's list before its loop counts as gone. */
 export const MISS_POLLS = 3
@@ -69,10 +76,10 @@ export function openChildOf(a: AgentRun, list: readonly AgentRun[]): string | un
   return child === undefined ? undefined : lookOf(child).name
 }
 
-function afterAnswer(a: AgentRun, answered: number, list: readonly AgentRun[]): CrewState {
-  const child = openChildOf(a, list)
+function afterAnswer(a: AgentRun, answered: number, o: { at: number; list: readonly AgentRun[] }): CrewState {
+  const child = openChildOf(a, o.list)
   if (child !== undefined) return { kind: 'waiting', since: answered, waitsOn: 'child', child }
-  if (isHeld(a, answered)) return { kind: 'waiting', since: answered, waitsOn: 'own' }
+  if (isHeld(a, answered) && o.at - lastEventOf(a) < HELD_MAX_MS) return { kind: 'waiting', since: answered, waitsOn: 'own' }
   return { kind: 'done', since: a.endedAt ?? answered }
 }
 
@@ -104,7 +111,7 @@ export function stateOf(a: AgentRun, at: number, list: readonly AgentRun[] = [])
   // The session's own loop waits on the person, never on a sub-agent: at work or done.
   if (a.isMain === true) return a.status === 'running' ? { kind: 'working', since: lastHeard(a) } : { kind: 'done', since: ended }
   const answered = answeredOf(a)
-  return answered === undefined ? atWork(a, at, list) : afterAnswer(a, answered, list)
+  return answered === undefined ? atWork(a, at, list) : afterAnswer(a, answered, { at, list })
 }
 
 /** The list with each run's `crew` brought up to `at`; the same array when no run's state moved. */

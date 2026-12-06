@@ -37,9 +37,11 @@ test('replay: a helper that answered with its own background work open waits, th
   expect(kindOf(list[0]!)).toBe('done')
   list = beat(list, [listed(NORI, 'waiting')], answered + 2500)
   expect(list[0]?.crew).toEqual({ kind: 'waiting', since: answered, waitsOn: 'own' })
-  // Fifteen hours of beats later, still listed as waiting: still waiting, and the same list (nothing redrawn).
+  // Ten minutes on, still listed as waiting: still waiting, and the same list (nothing redrawn).
+  expect(beat(list, [listed(NORI, 'waiting')], answered + 10 * 60_000)).toBe(list)
+  // Fifteen hours later, still listed as waiting with nothing of its own heard: the hold is bounded (HELD_MAX_MS), done.
   const later = at('2026-12-06T10:01:14Z')
-  expect(beat(list, [listed(NORI, 'waiting')], later)).toBe(list)
+  expect(beat(list, [listed(NORI, 'waiting')], later)[0]?.crew).toEqual({ kind: 'done', since: answered })
   for (let n = 1; n <= MISS_POLLS; n++) list = beat(list, [], later + n * 1000)
   expect(list[0]).toMatchObject({ status: 'done', endedAt: answered, crew: { kind: 'done', since: answered } })
 })
@@ -48,9 +50,11 @@ test('replay: the pair as an older build stored them (answered, reopened as runn
   const answered = at('2026-12-05T18:44:07.743Z')
   // The old roster fold reopened them: running again, the answer their conversation's last turn.
   const stale = noriAnswered().map(a => ({ ...a, status: 'running' as const, endedAt: undefined, answeredAt: undefined }))
-  const later = answered + 15 * HOUR
+  const later = answered + 10 * 60_000
   let list = beat(stale, [listed(NORI, 'waiting')], later)
   expect(kindOf(list[0]!)).toBe('waiting')
+  // Fifteen hours on, still listed as waiting with nothing heard: the hold is bounded, done, never waiting for good.
+  expect(kindOf(beat(list, [listed(NORI, 'waiting')], answered + 15 * HOUR)[0]!)).toBe('done')
   for (let n = 1; n <= MISS_POLLS; n++) {
     list = beat(list, [], later + n * 1000)
     expect(kindOf(list[0]!)).not.toBe('working')

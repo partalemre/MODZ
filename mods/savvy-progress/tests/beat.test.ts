@@ -21,11 +21,14 @@ test('idle, an agent only the engine knows shows within five beats, not on the n
   expect((await agentsOf($)).map((a: any) => a.id)).toEqual(['x1'])
 })
 
-test('while an agent runs, the roster is folded in on the next beat', WITH_READER, async ($, on) => {
+test('while an agent runs, the roster is folded in on the first beat past its own latest event', WITH_READER, async ($, on) => {
   const { world, clock } = await setup($, on)
   await spawn($, 'Work')
   world.roster.push({ id: 'a1', type: 'general-purpose', description: 'Work', status: 'completed' })
+  // A word read within ROSTER_LAG_MS of the spawn may predate it: the first beat after that window believes it.
   await clock.advance(SECOND)
+  expect((await agentsOf($))[0]).toMatchObject({ id: 'a1', status: 'running' })
+  await clock.advance(2 * SECOND)
   expect((await agentsOf($))[0]).toMatchObject({ id: 'a1', status: 'done' })
 })
 

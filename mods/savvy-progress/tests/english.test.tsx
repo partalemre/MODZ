@@ -54,7 +54,7 @@ for (const surface of SURFACES) {
     await tool($, { tool: 'Read', file_path: '/w/a.ts', agentId: 'a2' })
     await tool($, { tool: 'Read', file_path: '/w/b.ts', agentId: 'a3' })
     const ui = await pane($)
-    expectAll(await words(ui), ['Pip quiet 2 min', 'quiet 2 min', 'Details'])
+    expectAll(await words(ui), ['Pip no word for 2 min', 'no word for 2 min', 'Details'])
     expect((await ui.find({ key: 'look-a1' }))?.props?.label).toBe('Look')
   })
 

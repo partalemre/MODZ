@@ -63,12 +63,12 @@ test('the card lists the running agents for the hub: each one\'s task and start,
   expect((await card($)).live).toBeUndefined()
 })
 
-test('an agent the engine\'s own list says is done leaves the card on the next beat', WITH_HUB, async ($, on) => {
+test('an agent the engine\'s own list says is done leaves the card on the first beat past its own latest event', WITH_HUB, async ($, on) => {
   const { world, clock } = await setup($, on)
   await spawn($, 'Task 1')
   expect((await card($)).live.lines).toHaveLength(1)
   world.roster.push({ id: 'a1', type: 'general-purpose', description: 'Task 1', status: 'completed' })
-  await clock.advance(SECOND)
+  await clock.advance(3 * SECOND)
 
   expect((await card($)).live).toBeUndefined()
 })

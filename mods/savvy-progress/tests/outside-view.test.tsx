@@ -18,11 +18,14 @@ test('desktop: the Agents page names each courier’s worker, its state, its tok
   await busy($, on)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   const seen = await pageText(ui)
-  for (const part of ['Bunlardan 1\'i işi ChatGPT\'ye, 1\'i Gemini\'ye verdi', 'ChatGPT\nbitti', 'Gemini\nizin bekliyor', '↗ Claude dışında · Codex', '↗ Claude dışında · Antigravity', 'Codex 39k token kullandı']) expect(seen).toContain(part)
+  for (const part of ['Bunlardan 1\'i işi ChatGPT\'ye, 1\'i Gemini\'ye verdi', '↗ Claude dışında · Codex', '↗ Claude dışında · Antigravity', 'Codex 39k token kullandı']) expect(seen).toContain(part)
+  // Each courier by its worker and its own name: two to one worker are told apart.
+  expect(seen).toMatch(/ChatGPT · \S+\nbitti/)
+  expect(seen).toMatch(/Gemini · \S+\nizin bekliyor/)
   // The worker's state is said once, beside its name: no second "Durum:" line on the row.
   expect(seen).not.toContain('Durum:')
   // A few words beside the name, the rest of the sentence under it: said once, never squeezed beside the name.
-  expect(seen).toContain('Gemini\nizin bekliyor olabilir\n')
+  expect(seen).toMatch(/Gemini · \S+\nizin bekliyor olabilir\n/)
   expect(seen).toContain('İzin mi bekliyor, uzun bir komut mu çalıştırıyor? Antigravity penceresine bak')
   // The file a done worker's command named is a link that opens it, said for what it is; one still at work has none.
   const links = (await ui.findAll({ type: 'Markdown' })).map((m: any) => String(m.props.text))

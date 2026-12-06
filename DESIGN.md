@@ -1,23 +1,35 @@
-# MODZ tasarım dili v3 — "Tidemark, sessiz"
+# MODZ tasarım dili v4 — "Tidemark, canlı"
 
 Bütün modlar tek bir ürün gibi görünür. Ana yüzey Claude masaüstü uygulamasının **Code sekmesi** (`desktop`);
 terminal (`terminal`) aynı bilgiyi metinle verir. Kaynaklar: [design/RESEARCH.md](design/RESEARCH.md) (internet
 araştırması, Tidemark önerisi) ve [design/video/](design/video/) (videodaki 9 modun kare kare ölçümü).
-Hedef: Claude uygulamasının kendi parçası gibi duran, iyi bir insan tasarımcının elinden çıkmış sakin bir panel.
-v3 (2026-10-29) v2'nin şablon görünümünü söktü: renkli ikon kutuları, büyük harfli renkli "kicker" etiketleri,
-ışıma/süpürme efektleri ve satır sonundaki "Aç" düğmeleri yok. Aşağıdaki "Sessiz kurallar" her şeyden önce gelir.
+Hedef: Claude uygulamasının kendi parçası gibi duran, iyi bir insan tasarımcının elinden çıkmış canlı ama düzenli bir panel.
+v4 (2026-12-06) v3'ün "renk yalnız durum, efekt yok" kuralını sahibin isteğiyle tersine çevirdi: her iş türü kendi
+rengini resminde taşır, süren iş kendi işini oynar. Sözlerin rengi ise tek bir sistemdir: uygulamanın kendi mürekkebi.
+Aşağıdaki A–G kuralları (§0.1–§0.4) her şeyden önce gelir.
 
-## 0. Sessiz kurallar (v3)
-1. **Renk yalnızca durum içindir.** Canlı iş = vurgu (Claude kili, `edit` fg) + nefes alan 6px nokta; uyarı Amber;
-   hata/geri alınamaz Flare; başarı Moss yalnızca sonucun kendisiyse ("42/42 geçti"). Kategori renklendirmesi yok:
-   "plan pembe, testler yeşil" gibi rol rengi başlığa, etikete, ikona, rozete verilmez.
-2. **Kicker yok.** Başlığın üstünde BÜYÜK HARF, aralıklı, renkli etiket yok. Grup etiketi cümle düzeninde
-   12/600 text.lo; yanında renkli kare/nokta ya da yatay çizgi yok. Başlığı tekrar eden etiket silinir, bağlamı
-   gerekiyorsa başlığın altındaki meta satırına girer.
-3. **İkon kutusu yok.** İkonlar çıplak 16px çizgi ikon (stroke 1.5, text.mid). Monogram ve dosya rozetleri nötr
-   (track zemin, text.mid: text.lo track üstünde 4.5:1'i iki temada da tutturamıyor); okuma/düzenleme rengi yalnızca o an anlam taşıyorsa.
-4. **Efekt yok.** Işıma (radial glow), parlak süpürme, ışık şeridi, gradyan, halka dalgası yok. Değişiklik: satıra bir
-   kez solan `m-flash` (track). Canlı: nefes alan nokta (opaklık) ve hub satırında yumuşak bir halka (`m-breathe`, `m-ring`), yalnızca iş sürerken.
+## 0. Canlı kurallar (v4)
+1. **Sözler uygulamanın mürekkebiyle yazılır (kural A, kesin).** `Text` ve `Button` hiçbir zaman hex nötr almaz.
+   Üç düzey: **güçlü** = varsayılan mürekkep + `bold`, **normal** = varsayılan mürekkep (`color` yok), **sessiz** =
+   `dimColor`. Vurgu yalnız tema anahtarıyla: `claude` (canlı iş, marka), `success`, `warning`, `error`, `suggestion`
+   (bilgi), `permission` (mor), `merged` (pembe); değişiklik önizlemesi `diffAdded`/`diffRemoved` (+ `…Dimmed`, `…Word`).
+   Bir satırda en çok: bir güçlü parça, bir normal parça, sessiz meta, en çok bir vurgu. Meta = sessiz etiket + normal
+   değer ("model Opus 5.5 · süre 15:01"), asla iki ayrı gri. Durum sözü yalnız kendi rengini alır: canlı `claude`,
+   bekliyor/sessiz `warning`, hata `error`, bitti `success` yalnız tikin kendisinde. `Box` kenarı da tema anahtarıdır
+   (`subtle`, rolde rolün anahtarı); kart dolgusu yok. `bin/modz check` eski gri hex'i ya da `color={p.hi}` gibi
+   paletten gri veren `.tsx` satırını görürse düşer.
+2. **Svg nötrleri alfa mürekkeptir (kural B, kesin).** Svg temayı okuyamaz; nötrleri beyaz (koyu) ya da siyah (açık)
+   üstüne alfadır, arkasındaki zeminin tonunu alır (§2). Opak sheet/card dolgusu yok; alfa bir şeyi örtemez, maske
+   (tik halesi) çizilmez. Söz mümkünse Svg'nin içinde değil, küçük resmin yanında `Text`'tir.
+3. **Her iş türünün rengi resmindedir (kural C).** İkon ve resim türünün rengini hep taşır (biten adım da tam renkte);
+   yalnız henüz başlamamış adım sessizdir. Yanındaki sözler nötr kalır (kural A); gökkuşağı yazı yok. Piksel ikon iki ton
+   kullanabilir (fg + fg'nin %45 alfası). Renkli ikon *kutusu* yine yok: renk çizimin kendisindedir.
+4. **Her hareket ne olduğunu söyler (kural D).** Süren iş kendi işini oynar (≤2 sn döngü, küçük, satırda tek canlı şey):
+   okuma = ışık sayfada aşağı tarar, düzenleme = kalem bir satır yazar, komut = imleç yanıp söner, arama = mercek
+   süpürür, test = tikler tek tek belirir, bekleme = Amber yavaş nefes. Değişim bir kez oynar: yeni satır/adım 4 px
+   yükselerek girer (200 ms), biten adım tikini çizer (320 ms), değişen sayı bir kez zıplar. Değişmeyen çizim yeniden
+   oynamaz. Üzerine gelme 120 ms'de cevap verir. Biten ve boştaki şey durur; dekor döngüsü, yazı üstünde parlak süpürme,
+   paralaks yok. Ayrıntı §5.
 5. **Her basış gerçek sözlü bir düğmedir.** Boş etiketli kaplama yoktur: uygulama 18.35363.2'den beri Hangul dolgu
    harfini (U+3164) genişliksiz çiziyor; boş etiketli düğme satırın solunda 28 px'lik bir kutuya küçülüyor ve tıklama
    yalnız oraya düşüyordu (2026-12-05 ölçümü, basış kaydında hiçbir hub satırı basışı yok). Bu yüzden: satırın adı
@@ -51,14 +63,19 @@ v3 (2026-10-29) v2'nin şablon görünümünü söktü: renkli ikon kutuları, b
    `HomeButton` ("‹ modz", küçük harf; hub sayfalarında yanında sayfanın adı yarı kalın `Text` olarak durur, yerli bir panel başlığı gibi; dar panelde ad alta sarar); (5) kapatma `role="dismiss"` ile uygulamanın kendi kapatma düğmesi;
    (6) ızgara yerine tek sütun: seçenek listeleri alt alta, kısayol çipleri aynı hizada.
 7. **Tek seviye yüzey.** İç içe kart yok. Liste satırları kutuya değil boşluğa yaslanır; kart yalnızca bir şeyi öne
-   çıkarmak için (hub başı, karar kartı): card zemin + 1px line, rx 10.
-8. **Tipografi.** Başlık 16/600 · satır başlığı 13/560 text.hi · gövde 12 text.mid · meta 12 text.lo. Mono yalnızca
+   çıkarmak için (hub başı, karar kartı): dolgusuz, 1px kenar (`subtle` ya da rolün anahtarı), rx 10.
+8. **Tipografi.** Başlık 16/600 · satır başlığı 13/560 güçlü · gövde 12 normal · meta 12 sessiz (kural A). Mono yalnızca
    veri, kod ve ölçüde. Terminalde `● ETİKET` yerine kalın, cümle düzeninde, `dimColor` etiket.
+9. **Üzerine gelince açılan bilgi (kural E).** `key`'li `Box` bir hover alanıdır; içindeki `display="none"` +
+   `hover={{ display: 'flex' }}` çocuk, işaretçi üstündeyken görünür (`position="absolute"` ile hiçbir şeyi itmez).
+   Hover'da kanca çalışmaz: gösterilen çizim anında kurulur, ≤10 satır × 76 hücre. Satır hover olmadan da tam işe yarar.
+10. **Yengeç çıplak değildir (kural G).** Görülen her yengeç işini söyleyen kostüm giyer; işi yoksa gündelik kostüm.
+   32 px'te okunur: başlık + bir gövde parçası + elinde bir alet, 2–3 doygun renk, meslekler ilk bakışta ayrılır.
 
 ## 1. İlkeler
-1. **Sakin.** Ekranda aynı anda tek vurgu. Neon, ışıma (glow), gökkuşağı, emoji, renkli ikon kutusu yok (§0).
+1. **Canlı ama düzenli.** Renk resimde, sözler tek mürekkep. Neon, ışıma (glow), gökkuşağı yazı, emoji, renkli ikon kutusu yok (§0).
 2. **Dürüst sayı.** Ölçülemeyen değer gösterilmez ("—"); tahmin `~` ile işaretlenir ve dayanağı yoksa çizilmez.
-   Bayat veri text.lo + "· 3 dk önce".
+   Bayat veri sessiz + "· 3 dk önce".
 3. **Sıfır token varsayılan.** `$.model` yalnızca özelliğin özü gerektiriyorsa (reflect), en ucuz model, olay başına ≤1.
 4. **Sakin davranış.** Kendiliğinden açılan tek panel MODZ ana panelidir (§9); başka hiçbir mod paneli kendi açılmaz,
    odak çalmaz, rutin olay için toast atmaz. Komutu kullanıcı adına çalıştırmak (`$.command.run`) yasak: transkripte balon düşer.
@@ -67,94 +84,102 @@ v3 (2026-10-29) v2'nin şablon görünümünü söktü: renkli ikon kutuları, b
 6. **Sade dil.** Okuyan kişi hiç kod yazmamış olabilir; her etiket, ipucu, boş durum, toast ve komut açıklaması bir
    terim bilmeden anlaşılır (§10). Ajanın yaptığı her iş düz bir cümleyle söylenir, model çağrısı olmadan.
 
-## 2. Renk (hex, iki tema)
-Svg içinde iki palet `<style>` + `@media (prefers-color-scheme: …)` ile; Box/Text hex'i kit'teki `palette(isLight)`
-ile seçilir (tema: Claude `theme` ayarı → sistem görünümü; skins'in `resolveLight` mantığı).
+## 2. Renk (iki tema)
+Svg içinde iki palet `<style>` + `@media (prefers-color-scheme: …)` ile, değerler `kit/tokens.ts`'te (`DARK`, `LIGHT`;
+`mods/modz/hooks/theme.ts` ve `mods/savvy-progress/hooks/theme.ts` aynı değerleri taşır). Box/Text bu değerleri
+**almaz**: tema anahtarı, `bold`, `dimColor` (§0.1).
 
-| Token | Koyu | Açık | Kullanım |
+Nötrler alfa mürekkeptir (kural B): koyuda `rgba(255,255,255,a)`, açıkta `rgba(0,0,0,a)`.
+
+| Token | Koyu a | Açık a | Kullanım |
 |---|---|---|---|
-| sheet | #191917 | #F4F2EC | panel/pane zemini (host ≈ #151515 / #FAF9F5) |
-| card | #1F1F1C | #FFFFFF | kart dolgusu |
-| inset | #171715 | #F6F4EF | kart içi gömme alan (karşılaştırma, kod) |
-| line | #2E2E2A | #E4E0D6 | kart kenarı, ayraç |
-| line.strong | #45443F | #CFC9BC | seçili satır kenarı, input |
-| track | #34332F | #ECE8DF | ölçer izi |
-| text.hi | #F0EEE8 | #1C1B19 | başlık, değer |
-| text.mid | #C2BEB4 | #4F4B44 | gövde |
-| text.lo | #8E8A80 | #706B63 | meta |
+| hi | .92 | .90 | başlık, değer |
+| mid | .72 | .68 | gövde, nötr ikon |
+| lo | .52 | .52 | meta |
+| line | .14 | .14 | ayraç, kenar |
+| line.strong | .24 | .22 | bekleyen adım halkası, ray |
+| track | .10 | .08 | ölçer izi, rozet zemini |
+| card · inset | .05 | .04 | kart içi hafif alan |
+| sheet | 0 | 0 | opak zemin yok |
+| onRole | `rgba(0,0,0,.84)` | `#FFFFFF` | rol dolgusu üstündeki rakam (tek opak mürekkep) |
 
-Rol renkleri (`fg` · `tint` · `line`), her biri kart üstünde ≥4.5:1:
+Rol renkleri (fg hex; `tint` = fg'nin koyuda %16, açıkta %10 alfası; `line` = %36 / %32), iş türüne göre (kural C):
 
-| Rol | Koyu | Açık | Anlam |
-|---|---|---|---|
-| read · Tide | #7FB6E8 · #1E2B37 · #2F4A63 | #2464A0 · #E7F0F9 · #B9D3EC | okuma, bilgi |
-| edit · Kiln (marka) | #E58A5F · #38251D · #6A3E2D | #A94A26 · #FBEDE6 · #EFC6B4 | Claude dokundu, düzenleme |
-| run · Iris | #B19CF3 · #29243D · #4A3F75 | #6243C4 · #F0ECFC · #CFC3F3 | çalışan iş, ajan, komut |
-| ok · Moss | #6FC593 · #1B2F25 · #2F5A42 | #1F6E43 · #E4F4EA · #B5DEC4 | başarı, commit, sıcak |
-| warn · Amber | #E9B949 · #332D19 · #66552A | #8A6000 · #FBF2D9 · #EBD48F | dikkat, para, bekliyor |
-| danger · Flare | #F2727F · #3B2023 · #74343C | #C0263A · #FCE8EA · #F1B9C0 | geri alınamaz, sızıntı |
-| plan · Orchid | #E07BC0 · #351F2E · #6B3A5C | #A8337F · #FBE9F4 · #EDBFDC | plan adımı, tekrar |
+| Rol | iş | Koyu | Açık | Text anahtarı |
+|---|---|---|---|---|
+| read · Tide | okuma, bakma | #7FB6E8 | #2464A0 | `suggestion` |
+| edit · Kiln (marka) | düzenleme, yazma | #E58A5F | #A94A26 | `claude` |
+| run · Iris | komut çalıştırma | #B19CF3 | #6243C4 | `permission` |
+| search · Lagoon | arama, internet | #5CC8C2 | #12757A | `suggestion` |
+| ok · Moss | test, bitti | #6FC593 | #1F6E43 | `success` |
+| plan · Orchid | ajan, plan | #E07BC0 | #A8337F | `merged` |
+| warn · Amber | bekleme, maliyet | #E9B949 | #8A6000 | `warning` |
+| danger · Flare | tehlike, hata | #F2727F | #C0263A | `error` |
 
-Dosya rozetleri (yumuşak, tür başına): ts/js Amber, py Tide, md/txt Iris-soluk, json/csv/yaml Moss, pdf Flare,
-img Orchid, sh/git text.lo. Etkinlik rengi (okuma/düzenleme) satırda rozetin üstüne geçer.
-
-Terminal eşlemesi: read→`suggestion`, edit→`claude`, run→`permission`, ok→`success`, warn→`warning`,
-danger→`error`, plan→`merged`, meta→`dimColor`.
+Dosya rozetleri (yumuşak, tür başına): ts/js Amber, py Tide, md/txt Iris-soluk (#B8AADA · #5A4691), json/csv/yaml Moss,
+pdf Flare, img Orchid, sh/git mid. Etkinlik rengi (okuma/düzenleme) satırda rozetin üstüne geçer.
 
 ## 3. Tipografi (Svg) ve metin (Text)
 Svg font: `-apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, system-ui`; sayılar `ui-monospace, "SF Mono"`, tabular.
 - **Display** 24/650 — fiyat, büyük sayı (stat kutusu, "$0.52").
 - **Headline** 17/620 — kart başlığı ("Mesajın bekletiliyor"), pane başlığı.
 - **Title** 14/600 — satır başlığı, ajan adı.
-- **Grup etiketi** (eski adıyla eyebrow) 12/600, cümle düzeni, text.lo, harf aralığı yok; kartı açmak zorunda değil.
+- **Grup etiketi** (eski adıyla eyebrow) 12/600, cümle düzeni, lo, harf aralığı yok; kartı açmak zorunda değil.
 - **Label** 12/500 · **Micro** 10.5/500 (tick, birim).
-Text ile: başlık = bold text.hi · gövde = text.mid · meta = text.lo · vurgu = highlight span (tint zemin + fg).
+Svg'de: başlık hi · gövde mid · meta lo. Text ile (kural A): başlık = `bold` · gövde = varsayılan · meta = `dimColor` ·
+vurgu = rolün tema anahtarı (zemin yok).
 İtalik yalnızca kullanıcıdan alıntıda; üstü çizili yalnızca geri alınan/silinen işte.
 
 ## 4. Bileşenler (kit: `hooks/kit/`, her modda aynı kopya)
-- **Kart:** Box `borderStyle="round"`, `borderColor=line` (rol kartında role.line), `backgroundColor=card`,
+- **Kart:** Box `borderStyle="round"`, `borderColor="subtle"` (rol kartında rolün anahtarı), dolgu yok,
   `paddingX 2, paddingY 1, gap 1`. Sıra: başlık bloğu (ikon kutusu + eyebrow + headline + meta sağda) →
   gövde → düğme sırası. Kararlı/riskli işlemde (blast-radius, secret-guard) kenar `single` + Flare.line.
-- **İkon:** çıplak 16–18px çizgi ikon (stroke 1.5, text.mid); `iconTile` yalnızca yer tutan kareyi verir, zemin çizmez.
+- **İkon:** çıplak 16–18px çizgi ikon (stroke 1.5), iş türünün rengiyle (`iconTile({ role })`), türsüzse mid; zemin çizmez.
   İkonlar kit'te özgün çizim: trash, shield, key, eye, pencil, check, x, clock, cube, bookmark, bulb, play,
   pause, folder, file, branch, terminal, bell, sparkle, list, flag, bolt, gauge, rewind, plug, search, globe.
-- **Etiket satırı:** Svg h16: (ops. durum noktası) + cümle düzeninde text.lo etiket + sağda meta ("2 dk önce"); çizgi yok.
+- **Etiket satırı:** Svg h16: (ops. durum noktası) + cümle düzeninde lo etiket + sağda meta ("2 dk önce"); çizgi yok.
 - **Stat kutusu:** Svg ~120×58 rx 10, inset zemin: eyebrow, Display değer, birim; ops. ince alan grafiği.
-- **Pill:** Svg h20 rx 10, nötr track zemin, kenarsız, 11/600 metin (durum varsa durum rengi, yoksa text.mid).
-- **Ölçer:** iz h4 (kahraman h6) + dolgu + **tempo çentiği** (beklenen yer, 1×10 text.mid). Renk: tempoda nötr,
+- **Pill:** Svg h20 rx 10, nötr track zemin, kenarsız, 11/600 metin (durum varsa durum rengi, yoksa mid).
+- **Ölçer:** iz h4 (kahraman h6) + dolgu + **tempo çentiği** (beklenen yer, 1×10 mid). Renk: tempoda nötr,
   >%10 öndeyse Amber, ≥%95 Flare. %100'ü asla aşmaz ("dolu").
 - **Halka (segmentli yay):** 270°, 20 segment, 44px (band) / 72px (pane); ortada değer.
-- **Adım noktaları:** 8px noktalar ince çizgiyle bağlı: bitti Moss dolu ✓, aktif Iris/Orchid halka + nefes alan
+- **Adım noktaları:** 8px noktalar ince çizgiyle bağlı: bitti Moss dolu (bağı Moss), aktif rol halkası + nefes alan
   çekirdek, bekleyen line.strong halka, hata Flare ✕.
-- **Numaralı adım dairesi** (replay): 22px daire; şimdiki = rol dolgu + beyaz sayı, biten = gri ✓, gelecek = halka. Plan ekranı numara kullanmaz: ince çizgi üstünde ✓, nefes alan nokta, boş halka. Plan sayfasında her adımın işareti ayrı küçük bir Svg'dir; adım sözleri yanında `Text`. Çizgi
+- **Numaralı adım dairesi** (replay): 22px daire; şimdiki = rol dolgu + onRole sayı, biten = Moss tint + Moss ✓ (yeni
+  tik bir kez çizilir), gelecek = halka. Plan ekranı numara kullanmaz: ince çizgi üstünde ✓, nefes alan nokta, boş halka. Plan sayfasında her adımın işareti ayrı küçük bir Svg'dir; adım sözleri yanında `Text`. Çizgi
   adımdan uzun çizilir, satır kendi boyuna kırpar (`plan-rail.ts`): sözler kaç satıra sarılırsa sarılsın yol kopmaz.
-- **Dosya rozeti:** Svg 26×16 rx 4, nötr track zemin + text.mid 9.5/700 mono ("TS", "PDF"); okuma/düzenleme anında rengi.
+- **Dosya rozeti:** Svg 26×16 rx 4, nötr track zemin + mid 9.5/700 mono ("TS", "PDF"); okuma/düzenleme anında rengi.
 - **Basılabilir satır:** `Text` sözler + ilk satırın sonunda `secondary` düğme, solda küçük işaret (`kit/press.tsx` `ActionRow`, §0.5).
 - **Boyut çubuğu:** 96×6 rx 3, toplam üzerinden oran (en büyük satır değil).
-- **Highlight span:** Text `backgroundColor=role.tint`, `color=role.fg`, bold değil.
+- **Highlight span:** Text `color` = rolün tema anahtarı, bold değil, zemin yok.
 - **Düğme sırası:** en fazla bir `primary` (önerilen yol), sonra `secondary`, en sonda `plain dimColor` ("Şimdi değil").
   Tehlikede güvenli seçenek odakta (`autoFocus`), yıkıcı düğme fiil + nesne ("Dosyaları sil"; sayı etikette değil başlıkta, `kit/press.tsx`) ve harf kısayolu.
 - **Maskot:** savvy-progress yengeçleri (asıl moddan) ajan kimliğidir; başka modda maskot yok, tehlike kartında asla.
 - **Durumlar:** boş = eyebrow + tek cümle + tek eylem · yükleniyor = 1.4s parıltılı iskelet (azaltılmış harekette sabit) ·
   hata = Flare kart, "HATA" eyebrow, tek satır neden, "Tekrar dene".
 
-## 5. Hareket
+## 5. Hareket (kural D)
 Kısa 120ms (hover) · durum 200ms · yol 320ms `cubic-bezier(.2,.8,.2,1)` · nefes 1.8s · parıltı 1.4s.
-Döngü yalnızca canlı işte (nefes alan nokta); iş bitince durur, sakin yüzey kıpırdamaz. Masaüstünde her
-panenin Svg'si `isInteractive` ile kendi çerçevesinde çizilir; çerçeve, kaynağı bayt bayt aynı kaldıkça korunur ve
-döngüleri kesilmez. Bu yüzden her çizimin kaynağı gösterdiği şeye göre bir kez kurulur (`kit/moving.ts`,
-`kit/stable.ts`, `kit/motion.ts`): panel açıldıktan sonraki ilk çizim kademeli girer (45 ms arayla, yukarıdan aşağı),
-gösterdiği şey değişince bir kez solan bir track yıkaması (`m-flash`) alır, değişmeyen çizim aynı kaynağı korur.
-Değişimde yalnızca gerçekten değişen kıpırdar (`kit/changes.ts`): ölçer dolgusu eski genişliğinden yenisine kayar
-(`m-from`, 320ms; `data-m-fill`), daha önce tiki olmayan bir çizimde beliren ✓ bir kez kendini çizer (`m-draw`). Aynı
-dolgu ve işaretlerle yeniden çizilen hiçbir şey hareket etmez. İşleyen saat ("2 dk
-önce", saniyeler) tek başına değişiklik sayılmaz: süpürmesiz çizilir ya da Svg dışında kalır. Liste satırı hover'da
-yıkanır. Her Svg `:root{color-scheme:light dark}` söyler, yoksa çerçeve opak beyaz bir sayfaya oturur. Basışın
-altındaki çizim düz Svg kalır (çerçeve tıklamayı yutar); bant (AbovePrompt) düz kalır. Her Svg `<style>` sonu:
-`@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}`.
+Ortak söz dağarcığı `kit/motion.ts`'tedir (sınıf adı `m-`; kit çizimleri `svgStyle` ile, pane çizimleri `animate` ile
+kuralı bir kez alır). Her `@keyframes` dinlenme pozuna döner: hareket azaltılınca (`animation:none`) resim bitmiş hâlidir.
+- **Bir kez:** `m-in` giriş (4 px yükselip belirir, 200 ms) · `m-draw` tik çizimi (320 ms; yalnız *yeni* tikler,
+  `kit/changes.ts`) · `m-pop` değişen sayı (320 ms) · `m-from` ölçer dolgusu eski genişlikten kayar · `m-flash` değişen
+  çizimin üstünde bir kez sönen alfa mürekkep.
+- **Canlı döngüler** (`LIVE_LOOP`, yalnız iş sürerken, satırda tek): `m-scan` okuma (ışık aşağı tarar, `--m-scan` boyu) ·
+  `m-write` düzenleme (kalem çizgisi kendini yazar, `pathLength=1`) · `m-caret` komut (imleç yanıp söner) · `m-sweep`
+  arama (mercek ±14° süpürür) · `m-ticks` test (grubun tikleri tek tek belirir) · `m-breathe` bekleme (Amber nefes) ·
+  `m-ring` canlı noktanın yumuşak halkası.
+- **Üzerine gelme:** `m-wash` satırın alfa yıkaması, `m-tile` resmin 1 px kalkışı (120 ms).
+Masaüstünde her panenin Svg'si `isInteractive` ile kendi çerçevesinde çizilir; çerçeve, kaynağı bayt bayt aynı kaldıkça
+korunur ve döngüleri kesilmez. Bu yüzden her çizimin kaynağı gösterdiği şeye göre bir kez kurulur (`kit/moving.ts`,
+`kit/stable.ts`): panel açıldıktan sonraki ilk çizim kademeli girer (45 ms arayla, yukarıdan aşağı), gösterdiği şey
+değişince `m-flash` alır, değişmeyen çizim aynı kaynağı korur. İşleyen saat ("2 dk önce", saniyeler) değişiklik sayılmaz
+ve hareketli bir Svg'ye asla girmez (yeni kaynak döngüleri baştan başlatır). Her Svg `:root{color-scheme:light dark}`
+söyler, yoksa çerçeve opak beyaz bir sayfaya oturur. Basışın altındaki çizim düz Svg kalır (çerçeve tıklamayı yutar).
+Her Svg `<style>` sonu: `@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}`.
 Plan sayfasının yolculuk resmi (`plan-steps/hooks/plan-hero.ts`) şeridin diliyle çizilir: biten taşlar yeşil ve
 tikli, sürmekte olan taşın halkası yalnız iş canlıyken yayılır, kalan yol kesik ve sönük; yengeç sürmekte olan
-adımda, yardımcıları arkasında bacakları işler. Bir değişim bir kez oynar (`hero-cues.ts`): biten taş belirip tikini
+adımda, yardımcıları arkasında bacakları işler (bu kendi işini oynayan canlı döngüdür, kural D). Bir değişim bir kez oynar (`hero-cues.ts`): biten taş belirip tikini
 çizer, yengeç yeni taşa yürür ve yeşil yol altında uzar, gelen yardımcı zıplayarak gelir; sonraki her değişim bu
 ipuçlarını düşürür, panel yeniden açılınca resim yerleşmiş görünür. Adım listesi düz metindir; her adımın küçük
 işareti hareketsiz bir resimdir.
@@ -177,7 +202,7 @@ değişmeyen `plain dimColor` düğme, değeri yanında kendi genişliğinde tab
 en sonda, kayınca ardında bir şey kaymasın; en sağda markanın sözü: `modz`, küçük harf, kil renginde kalın `Text`
 çocuklu düğme). Sahne şeridin canlı yeridir ve §5'in "dekor döngüsü yok" kuralının tek istisnasıdır: yardımcı
 ajanlar (dış işçiler dahil) kostümleriyle çalıştıkları adımın taşı yanında durur, başlayınca çimden bir kez çıkar,
-bitince sonucunu gösterip bir kez çekilir; plan ilerleyince ana yengeç yürür ve tepeler hafifçe kayar (paralaks);
+bitince sonucunu gösterip bir kez çekilir; plan ilerleyince ana yengeç yürür;
 bitmiş adımın tiki görüldüğü an bir kez kendini çizer; gökyüzü saate göre (şafak, gün, akşam, gece) ışık alır;
 yıldız, bulut, kuş, ön çimen ve güneş halesi düşük genlikte, yavaş, dinlenme pozundan başlayan sessiz döngülerdir,
 çerçeve yeniden yüklense de sıçramaz. Taşın ya da yengecin üstüne gelince sahnenin içinde okunur bir kart açılır

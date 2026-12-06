@@ -168,6 +168,13 @@ cmd_check() {
     echo "✘ the lines above hold the Hangul filler (U+3164): give the button real words"
     failed=1
   fi
+  # Words take the app's own inks (DESIGN.md §0.1, rule A): a warm-grey hex in a drawing file clashes with the theme.
+  # Caught as a literal hex or as a palette's grey (`color={p.hi}`); a cheap net, not a proof.
+  if grep -rnE '#(F0EEE8|C2BEB4|8E8A80|1C1B19|4F4B44|706B63|77726A|191917|1F1F1C|171715)\b|(color|backgroundColor)=\{[^}]*\.(hi|mid|lo|sheet|card|inset)\b' \
+      -i "$ROOT/kit" "$MODS"/*/hooks --include='*.tsx' 2>/dev/null | grep -v '/hooks/kit/'; then
+    echo "✘ the lines above give words an old grey: use bold, the default ink, dimColor or a theme key"
+    failed=1
+  fi
   for m in "${targets[@]}"; do
     echo "== $m"
     check_with claude "$MODS/$m" cli || failed=1

@@ -41,6 +41,8 @@ const GAP_PT = CRAB_PT * 0.86
 // the job, the task, what it does, its time and its cost it still fits under the region's top.
 const CARD_COLS = 56
 const CARD_LINE_ROWS = 2
+// What the card's frame and padding take: rows over and under, columns left and right.
+const CARD_FRAME = { rows: 2, cols: 4 }
 // A card opens this far over the ground: past a crab's hat, the thought over it and its rise under the pointer.
 const CRAB_OVER = GRID.feet * DOT + 4
 // The surface's frame clock is asked for this often; an arrival is drawn at every frame, a step once in STRIDE frames.
@@ -78,11 +80,11 @@ const easeIn = (t: number): number => t ** 2
 const bounce = (t: number, hops: number, high: number): number => Math.abs(Math.sin(Math.PI * hops * t)) * high * (1 - t)
 
 // Where a crab is on its way in, in points off its place (`dx` along the scene, `dy` over it), `t` from 0 to 1.
-// `side`: the end of the scene it comes from, -1 left or 1 right.
-function arriving(way: Way, t: number, side: number): { dx: number; dy: number } {
+// `edge`: the way to the scene's nearer end, in points, negative to the left: nothing is drawn outside the scene.
+function arriving(way: Way, t: number, edge: number): { dx: number; dy: number } {
   if (way === 'glide') return { dx: 16 * Math.sin(Math.PI * 3 * t) * (1 - t), dy: FROM.above * (1 - easeOut(t)) }
-  if (way === 'fly') return { dx: side * FROM.side * (1 - easeOut(t)), dy: 90 * (1 - easeOut(t)) + 14 * Math.sin(Math.PI * t) }
-  if (way === 'hop') return { dx: side * FROM.side * (1 - easeOut(t)), dy: bounce(t, 4, 30) }
+  if (way === 'fly') return { dx: Math.sign(edge) * Math.min(FROM.side, Math.abs(edge)) * (1 - easeOut(t)), dy: FROM.above * (1 - easeOut(t)) + 14 * Math.sin(Math.PI * t) }
+  if (way === 'hop') return { dx: edge * (1 - easeOut(t)), dy: bounce(t, 4, 30) }
   if (way === 'rise') return t < 0.6 ? { dx: 0, dy: -FROM.under + (FROM.under + 14) * easeOut(t / 0.6) } : { dx: 0, dy: 14 * (1 - easeIn((t - 0.6) / 0.4)) }
 
   return t < 0.5 ? { dx: 0, dy: FROM.above * (1 - easeIn(t / 0.5)) } : { dx: 0, dy: bounce((t - 0.5) / 0.5, 2, 12) }
@@ -240,12 +242,12 @@ function canopy(ui: Ui, rows: number, at: Place & { key: string }) {
 
 // One crab's pixels: its legs step while it works, it rises a little under the pointer and comes in its own way when
 // it is new.
-function pixels(ui: Ui, crab: FootCrab, at: Place & { rows: number; side: number; state: Local }) {
+function pixels(ui: Ui, crab: FootCrab, at: Place & { rows: number; edge: number; state: Local }) {
   const { state } = at
   const isUp = state.stride % 2 === 0
   const age = ageOf(state, crab.id)
   const way = state.born[crab.id]?.way ?? 'fall'
-  const off = age < ARRIVE_FRAMES ? arriving(way, age / ARRIVE_FRAMES, at.side) : { dx: 0, dy: 0 }
+  const off = age < ARRIVE_FRAMES ? arriving(way, age / ARRIVE_FRAMES, at.edge) : { dx: 0, dy: 0 }
   const raised = (state.hover === `c:${crab.id}` ? 4 : 0) + off.dy
   const stepOf = (group: string): number => (!crab.isMoving ? 0 : group === 'la' ? (isUp ? 1 : 0) : group === 'lb' ? (isUp ? 0 : 1) : isUp ? 0 : -1)
   const body = crab.rects.map(([x, y, wide, tall, c, group], i) =>
@@ -267,15 +269,30 @@ function thought(ui: Ui, rows: number, at: Place) {
   ]
 }
 
+// Rows for each line of a card: one, and a second for a line too long for the card while the room over the crab
+// lasts, so the card's top never leaves the scene's region.
+function cardRows(spot: Spot, wide: number, room: Room): number[] {
+  let spare = Math.floor(room.rows - spot.over / FOOT_CELL.h) - CARD_FRAME.rows - spot.lines.length
+
+  return spot.lines.map(line => {
+    const isLong = (line.label === undefined ? 0 : line.label.length + 1) + line.text.length > wide - CARD_FRAME.cols
+    if (!isLong || spare <= 0) return 1
+    spare -= 1
+
+    return CARD_LINE_ROWS
+  })
+}
+
 function card(ui: Ui, spot: Spot, room: Room) {
   const { Box, Text } = ui
   const wide = Math.min(CARD_COLS, room.cols)
   const left = Math.max(0, Math.min(room.cols - wide, spot.x / FOOT_CELL.w - wide / 2))
+  const rows = cardRows(spot, wide, room)
 
   return (
     <Box key="card" position="absolute" left={left} bottom={spot.over / FOOT_CELL.h} width={wide} flexDirection="column" borderStyle="round" borderColor="subtle" backgroundColor="inverseText" paddingX={1}>
       {spot.lines.map((line, i) => (
-        <Text key={`l${i}`} bold={line.isBold} maxLines={CARD_LINE_ROWS}>
+        <Text key={`l${i}`} bold={line.isBold} maxLines={rows[i]}>
           {line.label === undefined ? null : <Text dimColor>{`${line.label} `}</Text>}
           {line.text}
         </Text>
@@ -318,9 +335,9 @@ const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
       {crabsOf(props).map((crab, i) => {
         const at = all.crabs[i] ?? { x: 0, lift: 0 }
 
-        return pixels(ui, crab, { x: at.x, lift: at.lift, rows: room.rows, side: at.x < middle ? -1 : 1, state })
+        return pixels(ui, crab, { x: at.x, lift: at.lift, rows: room.rows, edge: at.x < middle ? CRAB_PT / 2 - at.x : middle * 2 - at.x - CRAB_PT / 2, state })
       })}
-      {props.lead.isMoving && all.crabs[0] !== undefined ? thought(ui, room.rows, all.crabs[0]) : null}
+      {props.lead.isMoving && all.crabs[0] !== undefined && open === undefined ? thought(ui, room.rows, all.crabs[0]) : null}
       {growth(ui, props, { rows: room.rows, isFront: true })}
       {open === undefined ? null : card(ui, open, room)}
     </Box>

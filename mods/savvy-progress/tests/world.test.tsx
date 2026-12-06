@@ -169,6 +169,49 @@ test('client: the card opens for the crab under the pointer and for a step, and 
   expect(draw()).not.toContain('"key":"card"')
 })
 
+// The open card, the last thing drawn: its place in cells and the rows its lines may take.
+function cardOf(drawn: string) {
+  const card = drawn.slice(drawn.indexOf('"key":"card"'))
+  const at = (name: string): number => Number(new RegExp(`"${name}":(-?[\\d.]+)`).exec(card)?.[1])
+
+  return { left: at('left'), bottom: at('bottom'), width: at('width'), rows: [...card.matchAll(/"maxLines":(\d+)/g)].reduce((sum, found) => sum + Number(found[1]), 0) }
+}
+const LONG = 'Paneldeki sohbet şeridinin açılmama ve yavaşlık sorununun kök nedenini iki motorda ölçerek bul, sonra düzelt ve testlerini yaz'
+
+test('client: a card with the longest lines stays whole in the narrowest and the widest scene: its top, left and right inside', () => {
+  setLang('tr')
+  const long = scene({ steps: steps(7, 3).map(step => ({ ...step, subject: LONG })), helpers: [{ run: run({ id: 'h1', description: LONG, costUsd: 0.4 }), motion: '' }], lead: { busyMs: 37 * MINUTE, cost: 4.2 } })
+  for (const cols of [30, 89, 122]) {
+    const { surface, draw } = seated(footOf(long, cols))
+    draw()
+    for (const hover of ['c:lead', 'c:h1', 's:0', 's:6']) {
+      surface.state = { ...surface.state, hover }
+      const drawn = draw()
+      const card = cardOf(drawn)
+
+      expect(card.rows).toBeGreaterThan(0)
+      expect(card.left).toBeGreaterThanOrEqual(0)
+      expect(card.left + card.width).toBeLessThanOrEqual(cols)
+      // The frame takes a row over and a row under the lines.
+      expect(card.bottom + card.rows + 2).toBeLessThanOrEqual(JSON.parse(drawn).props.height)
+    }
+  }
+})
+
+test('client: a helper that flies or hops in starts at the scene`s end, never outside it', () => {
+  for (const way of ['fly', 'hop']) {
+    const { surface, kept, draw } = seated(footOf(scene(), CELL.cols))
+    draw()
+    surface.state.born.h2 = { at: surface.state.tick, way }
+    for (let i = 0; i < FRAMES; i++) {
+      const at = leftOf(draw(), 'h2')
+      expect(at).toBeGreaterThanOrEqual(0)
+      expect(at).toBeLessThan(CELL.cols)
+      kept.tick?.()
+    }
+  }
+})
+
 test('client: the region is the crabs alone at rest and tall only for a card or a fall', () => {
   const calm = seated(footOf(scene({ helpers: [] }), CELL.cols))
   expect(JSON.parse(calm.draw()).props.height).toBe(FOOT_ROWS.rest)

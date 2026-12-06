@@ -129,7 +129,7 @@ function named(draw: Draw, text: string, step: Step): Array<RenderElement | stri
   return [text.slice(0, at), <Link key={`file-${at}`} href={hrefOf(file)}>{file.name}</Link>, text.slice(at + file.name.length)]
 }
 
-function wordsOf(draw: Draw, step: Step, key: string, hasCard = false): RenderElement {
+function wordsOf(draw: Draw, step: Step, key: string, hasCard: boolean): RenderElement {
   const { Markdown, Text } = draw.ui
   if (!draw.isText && step.files.length > 0 && Markdown !== undefined) return <Markdown key={`${key}-words`} text={stepMarkdown(step)} />
 
@@ -156,31 +156,30 @@ function wordsOf(draw: Draw, step: Step, key: string, hasCard = false): RenderEl
 // icon · the step in the agent's words · what that means, quiet · how many calls · how it ended. The ending sits
 // right after the words, not at the row's far edge, so the eye reads the step and its result together. A step that
 // is over is said as done ("okudu", "read"): "okuyor ✓" read as a contradiction to the owner.
-// `hasPeek`: a card for the step stands elsewhere (around the call's row), so its words still look hoverable.
-type RowOpts = { hasEnd: boolean; hasFrame: boolean; card: RenderElement | null; hasPeek?: boolean }
+type RowOpts = { hasEnd: boolean; hasFrame: boolean; card: RenderElement | null }
 
 function stepRow(draw: Draw, said: Step, key: string, opts: RowOpts): RenderElement {
   const { Box, Text } = draw.ui
-  const { hasEnd, hasFrame, card, hasPeek } = opts
+  const { hasEnd, hasFrame, card } = opts
   const step = said.state === 'done' ? { ...said, text: doneOf(said.text, lang()) } : said
   const tail = [step.count > 1 ? `×${step.count}` : '', hasEnd ? endOf(step.state) : ''].filter(Boolean).join(' ')
 
   return (
     <Box key={key} flexDirection="row" alignItems={draw.isText ? 'center' : 'flex-start'} columnGap={1}>
       {iconOf(draw, step, hasFrame)}
-      <Box flexShrink={1}>{wordsOf(draw, step, key, card !== null || hasPeek === true)}</Box>
+      {card === null
+        ? <Box flexShrink={1}>{wordsOf(draw, step, key, false)}</Box>
+        // The words are the hover target, keyed alone, so passing over the chat does not open every row's card.
+        : <Box key={`${key}-peek`} flexShrink={1} flexDirection="column">{wordsOf(draw, step, key, true)}{card}</Box>}
       {tail === '' ? null : <Box flexShrink={0}><Text color={MARK_KEY[step.state]} dimColor={MARK_KEY[step.state] === undefined}>{tail}</Text></Box>}
-      {card}
     </Box>
   )
 }
 
-// The card of a single call sits in the Box around the engine's row and our line, which its key makes one hover
-// scope: resting on the call's own row shows it, even where our line is not drawn.
-function under(draw: Draw, row: RenderElement, trail: RenderElement[], card: RenderElement | null = null): RenderElement {
+function under(draw: Draw, row: RenderElement, trail: RenderElement[]): RenderElement {
   const { Box } = draw.ui
 
-  return card === null ? <Box flexDirection="column">{row}{trail}</Box> : <Box key="plain-peek" flexDirection="column">{row}{trail}{card}</Box>
+  return <Box flexDirection="column">{row}{trail}</Box>
 }
 
 // The output's first line is raw text, not a sentence: on the desktop it wraps, kept to a few rows.
@@ -199,7 +198,7 @@ function callTrail(draw: Draw, call: ToldCall): RenderElement[] {
   const files = step.files.length > 0 ? step.files : commandFiles(call.input)
   const text = draw.isText && why !== '' ? why : step.text
   const isSaidAbove = !draw.isText && text === why
-  const told = isSaidAbove && !hasEnd ? [] : [stepRow(draw, { ...step, text, note: '', files }, 'plain-0', { hasEnd, hasFrame: true, card: null, hasPeek: cardOf(draw, step) !== null })]
+  const told = isSaidAbove && !hasEnd ? [] : [stepRow(draw, { ...step, text, note: '', files }, 'plain-0', { hasEnd, hasFrame: true, card: cardOf(draw, step) })]
   const result = resultLine(call, lang(), { isWhole: !draw.isText })
 
   return [...told, ...(result === '' ? [] : [<Text key="plain-result" dimColor maxLines={draw.isText ? undefined : RESULT_ROWS}>{result}</Text>])]
@@ -248,11 +247,9 @@ export function wirePlainRows(on: On, options: Options): void {
     const draw = drawOf($, e)
 
     const isCard = !draw.isText && isCarded(e.props, await cardedOf($, [e.props]))
-    const isOurs = isTold(e.props.tool) && !isCard
-    const trail = isOurs ? callTrail(draw, e.props) : []
-    const card = isOurs ? cardOf(draw, stepOfCall(e.props)) : null
+    const trail = isTold(e.props.tool) && !isCard ? callTrail(draw, e.props) : []
 
-    return trail.length === 0 && card === null ? row : pinned(e, under(draw, row, trail, card))
+    return trail.length === 0 ? row : pinned(e, under(draw, row, trail))
   }).catch(($, e, next) => next(e))
 
   // A run folded into one line tells its steps under it; unfolded, each row tells its own.

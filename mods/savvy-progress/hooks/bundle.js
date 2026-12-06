@@ -11,7 +11,15 @@ const upper = (text) => text.toLocaleUpperCase(current);
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const BRAND = { chatgpt: "ChatGPT", gemini: "Gemini" };
-const STATES$4 = [["running", "working"], ["done", "done"], ["failed", "failed"], ["stopped", "stopped"]];
+const STATES$4 = [
+  ["running", "working"],
+  ["waiting", "waiting"],
+  ["quiet", "quiet"],
+  ["done", "done"],
+  ["failed", "failed"],
+  ["stopped", "stopped"],
+  ["ended", "ended with no result known"]
+];
 const crewSay$2 = (c) => {
   const parts = STATES$4.filter(([key]) => (c[key] ?? 0) > 0);
   if (parts.length === 1)
@@ -103,7 +111,7 @@ const en = {
   aboutLogText: "on your computer, in this file",
   aboutLearns: "Does it learn",
   aboutLearnsText: (written) => `it remembers within this chat; nothing reaches other chats by itself. What stays is the files it wrote${written > 0 ? ` (${written})` : ""}.`,
-  rowEnded: { done: "finished", failed: "failed", stopped: "stopped" },
+  rowEnded: { done: "finished", failed: "failed", stopped: "stopped", gone: "ended with no result known" },
   stripPlan: "Plan",
   stripPlanDone: (total) => `all ${plural(total, "step", "steps")} done`,
   stripPlanAt: (at, total) => `Step ${at} of ${total}`,
@@ -119,7 +127,7 @@ const en = {
   stripTeamPress: "Team messages",
   stripDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   stripResting: { sleeping: "asleep", working: "working", happy: "pleased", worried: "uneasy" },
-  stripCard: { done: "done", now: "under way now", next: "up next", by: "Worked on by", task: "Task", doing: "Now", time: "Time", cost: "Cost", main: "Claude, this chat itself", ended: "finished, leaving", failed: "failed, leaving", stopped: "stopped, leaving" },
+  stripCard: { done: "done", now: "under way now", next: "up next", by: "Worked on by", task: "Task", doing: "Now", time: "Time", cost: "Cost", main: "Claude, this chat itself", ended: "finished, leaving", failed: "failed, leaving", stopped: "stopped, leaving", gone: "ended with no result known, leaving" },
   stripTeam: {
     fresh: (n) => `${n} new`,
     away: (name) => `${name} is not working right now`,
@@ -136,8 +144,8 @@ const en = {
   minutes: (n) => `${n} min`,
   seconds: (n) => `${n}s`,
   hours: (n) => `${n} h`,
-  quiet: (span) => `quiet ${span}`,
-  longTool: (_tool, span) => `one step running ${span}`,
+  quiet: (span) => `no word for ${span}`,
+  waits: { own: "waiting on its own background work", message: "waiting for a message", child: (name) => `waiting on its sub-agent: ${name}` },
   stopWho: (name) => `Stop ${name}`,
   messageTo: (name) => `Message ${name}, Enter sends`,
   you: "You",
@@ -147,6 +155,8 @@ const en = {
   denied: (reason) => `Refused: ${reason}`,
   decimal: ".",
   crewSay: crewSay$2,
+  inChat: (said) => `This chat: ${said}`,
+  inAsk: (said) => `This request: ${said}`,
   soloSay: (isRunning) => isRunning ? "Claude is doing this itself, with no helper agents" : "No helper agents in this chat",
   spentBy: (isCrew) => isCrew ? "These agents" : "This chat",
   shareUsed: (pct) => `${pct} of the 5-hour allowance`,
@@ -197,7 +207,15 @@ const en = {
   }
 };
 
-const STATES$3 = [["running", "работает", "работают"], ["done", "закончил", "закончили"], ["failed", "не справился", "не справились"], ["stopped", "остановлен", "остановлены"]];
+const STATES$3 = [
+  ["running", "работает", "работают"],
+  ["waiting", "ждёт", "ждут"],
+  ["quiet", "молчит", "молчат"],
+  ["done", "закончил", "закончили"],
+  ["failed", "не справился", "не справились"],
+  ["stopped", "остановлен", "остановлены"],
+  ["ended", "закрыт без итога", "закрыты без итога"]
+];
 const crewSay$1 = (c) => {
   const parts = STATES$3.filter(([key]) => (c[key] ?? 0) > 0);
   if (parts.length === 1)
@@ -290,7 +308,7 @@ const ru = {
   aboutLogText: "на вашем компьютере, в этом файле",
   aboutLearns: "Учится ли он",
   aboutLearnsText: (written) => `помнит в этом чате; в другие чаты само ничего не переходит. Остаются его файлы${written > 0 ? ` (${written})` : ""}.`,
-  rowEnded: { done: "закончил", failed: "не справился", stopped: "остановлен" },
+  rowEnded: { done: "закончил", failed: "не справился", stopped: "остановлен", gone: "закрыт без итога" },
   stripPlan: "План",
   stripPlanDone: (total) => `все шаги готовы (${total})`,
   stripPlanAt: (at, total) => `Шаг ${at} из ${total}`,
@@ -306,7 +324,7 @@ const ru = {
   stripTeamPress: "Сообщения команды",
   stripDays: ["вс", "пн", "вт", "ср", "чт", "пт", "сб"],
   stripResting: { sleeping: "спит", working: "работает", happy: "доволен", worried: "встревожен" },
-  stripCard: { done: "готово", now: "идёт сейчас", next: "следующий", by: "Работали", task: "Задача", doing: "Сейчас", time: "Время", cost: "Стоимость", main: "Claude, сам этот чат", ended: "закончил, уходит", failed: "не справился, уходит", stopped: "остановлен, уходит" },
+  stripCard: { done: "готово", now: "идёт сейчас", next: "следующий", by: "Работали", task: "Задача", doing: "Сейчас", time: "Время", cost: "Стоимость", main: "Claude, сам этот чат", ended: "закончил, уходит", failed: "не справился, уходит", stopped: "остановлен, уходит", gone: "закрыт без итога, уходит" },
   stripTeam: {
     fresh: (n) => `новых: ${n}`,
     away: (name) => `${name} сейчас не работает`,
@@ -322,8 +340,8 @@ const ru = {
   minutes: (n) => `${n} мин`,
   seconds: (n) => `${n} с`,
   hours: (n) => `${n} ч`,
-  quiet: (span) => `молчит ${span}`,
-  longTool: (_tool, span) => `один шаг идёт ${span}`,
+  quiet: (span) => `нет вестей ${span}`,
+  waits: { own: "ждёт свою фоновую работу", message: "ждёт сообщения", child: (name) => `ждёт своего под-агента: ${name}` },
   stopWho: (name) => `Остановить ${name}`,
   messageTo: (name) => `Написать ${name}, Enter отправит`,
   you: "Вы",
@@ -333,6 +351,8 @@ const ru = {
   denied: (reason) => `Отклонено: ${reason}`,
   decimal: ",",
   crewSay: crewSay$1,
+  inChat: (said) => `В этом чате: ${said}`,
+  inAsk: (said) => `В этом запросе: ${said}`,
   soloSay: (isRunning) => isRunning ? "Claude делает это сам, без агентов-помощников" : "В этом чате нет агентов-помощников",
   spentBy: (isCrew) => isCrew ? "Эти агенты" : "Этот чат",
   shareUsed: (pct) => `${pct} от 5-часового лимита`,
@@ -404,7 +424,17 @@ const ofThem = (n) => {
   return `${n}'${suffix}`;
 };
 const TO = { chatgpt: "ChatGPT'ye", gemini: "Gemini'ye" };
-const STATES$2 = [["running", "çalışıyor"], ["done", "bitti"], ["failed", "başarısız"], ["stopped", "durduruldu"]];
+const STATES$2 = [
+  ["running", "çalışıyor"],
+  ["waiting", "bekliyor"],
+  ["quiet", "sessiz"],
+  ["done", "bitti"],
+  ["failed", "başarısız"],
+  ["stopped", "durduruldu"],
+  ["ended", "sonucu bilinmeden kapandı"]
+];
+const SINCE = { sn: "'dir", dk: "'dır", sa: "'tir" };
+const forSpan = (span) => `${span}${SINCE[span.split(" ").at(-1) ?? ""] ?? ""}`;
 const crewSay = (c) => {
   const parts = STATES$2.filter(([key]) => (c[key] ?? 0) > 0);
   if (parts.length === 1)
@@ -496,7 +526,7 @@ const tr = {
   aboutLogText: "bilgisayarında, bu dosyada",
   aboutLearns: "Öğreniyor mu",
   aboutLearnsText: (written) => `bu sohbette hatırlar; başka sohbete kendiliğinden geçmez. Kalan, yazdığı dosyalardır${written > 0 ? ` (${written} dosya)` : ""}.`,
-  rowEnded: { done: "işini bitirdi", failed: "başarısız", stopped: "durduruldu" },
+  rowEnded: { done: "işini bitirdi", failed: "başarısız", stopped: "durduruldu", gone: "sonucu bilinmeden kapandı" },
   stripPlan: "Plan",
   stripPlanDone: (total) => `${total} adımın hepsi bitti`,
   stripPlanAt: (at, total) => `Adım ${at}/${total}`,
@@ -512,7 +542,7 @@ const tr = {
   stripTeamPress: "Ekip mesajları",
   stripDays: ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"],
   stripResting: { sleeping: "uyuyor", working: "çalışıyor", happy: "keyifli", worried: "tedirgin" },
-  stripCard: { done: "bitti", now: "şu an sürüyor", next: "sırada", by: "Çalışan", task: "Görevi", doing: "Şu an", time: "Süre", cost: "Maliyet", main: "Claude, bu sohbetin kendisi", ended: "işini bitirdi, ayrılıyor", failed: "başarısız, ayrılıyor", stopped: "durduruldu, ayrılıyor" },
+  stripCard: { done: "bitti", now: "şu an sürüyor", next: "sırada", by: "Çalışan", task: "Görevi", doing: "Şu an", time: "Süre", cost: "Maliyet", main: "Claude, bu sohbetin kendisi", ended: "işini bitirdi, ayrılıyor", failed: "başarısız, ayrılıyor", stopped: "durduruldu, ayrılıyor", gone: "sonucu bilinmeden kapandı, ayrılıyor" },
   stripTeam: {
     fresh: (n) => `${n} yeni`,
     away: (name) => `${name} şu an çalışmıyor`,
@@ -529,8 +559,8 @@ const tr = {
   minutes: (n) => `${n} dk`,
   seconds: (n) => `${n} sn`,
   hours: (n) => `${n} sa`,
-  quiet: (span) => `sessiz ${span}`,
-  longTool: (_tool, span) => `tek adım ${span} sürüyor`,
+  quiet: (span) => `${forSpan(span)} ses yok`,
+  waits: { own: "kendi arka plan işini bekliyor", message: "mesaj bekliyor", child: (name) => `alt ajanını bekliyor: ${name}` },
   stopWho: (name) => `${accusative(name)} durdur`,
   messageTo: (name) => `${dative(name)} yaz, Enter gönderir`,
   you: "Sen",
@@ -540,6 +570,8 @@ const tr = {
   denied: (reason) => `Reddedildi: ${reason}`,
   decimal: ",",
   crewSay,
+  inChat: (said) => `Bu sohbette: ${said}`,
+  inAsk: (said) => `Bu istekte: ${said}`,
   soloSay: (isRunning) => isRunning ? "Claude bu işi kendisi yapıyor, yardımcı ajan yok" : "Bu sohbette yardımcı ajan yok",
   spentBy: (isCrew) => isCrew ? "Bu ajanlar" : "Bu sohbet",
   shareUsed: (pct) => `5 saatlik haktan ${pct}`,
@@ -743,18 +775,118 @@ const NAMES = ["Pip", "Mako", "Nori", "Kiko", "Kelp", "Fenn", "Coral", "Rio", "Z
 const CLAY = SHELLS$1[0] ?? "#D97757";
 const OUTSIDE_SHELL = { chatgpt: "#10A37F", gemini: "#5B8DEF" };
 const hashOf = (id) => [...id].reduce((sum, ch) => sum * 31 + ch.charCodeAt(0) >>> 0, 7);
+const nameAt = (slot) => {
+  const name = NAMES[slot % NAMES.length] ?? "Pip";
+  const round = Math.floor(slot / NAMES.length) + 1;
+  return round === 1 ? name : `${name} ${round}`;
+};
 const lookAt = (slot) => ({
   shell: SHELLS$1[slot % SHELLS$1.length] ?? CLAY,
   eyes: EYES[Math.floor(slot / SHELLS$1.length) % EYES.length] ?? "dot",
-  name: NAMES[slot % NAMES.length] ?? "Pip"
+  name: nameAt(slot)
 });
 const lookOf$1 = (a) => {
-  const look = lookAt(a.look ?? hashOf(a.id));
+  const look = lookAt(a.look ?? hashOf(a.id) % NAMES.length);
   if (a.outside)
-    return { ...look, shell: OUTSIDE_SHELL[a.outside.worker], name: t().outside.badges[a.outside.worker] };
+    return { ...look, shell: OUTSIDE_SHELL[a.outside.worker], name: `${t().outside.badges[a.outside.worker]} · ${look.name}` };
   return a.isMain === true ? { ...look, name: t().mainName } : look;
 };
 const nextLook = (list) => list.reduce((top, a) => Math.max(top, (a.look ?? -1) + 1), 0);
+
+function isSame(a, b) {
+  if (Object.is(a, b))
+    return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null)
+    return false;
+  if (Array.isArray(a) !== Array.isArray(b))
+    return false;
+  const left = a;
+  const right = b;
+  const keys = Object.keys(left);
+  if (keys.length !== Object.keys(right).length)
+    return false;
+  return keys.every((key) => Object.prototype.hasOwnProperty.call(right, key) && isSame(left[key], right[key]));
+}
+
+const QUIET_MS$1 = 2 * 60000;
+const ENGINE_ENDED = ["completed", "failed", "killed"];
+const PAUSED = ["waiting", "idle"];
+const AGENT_CALLS = ["Agent", "Task"];
+const MISS_POLLS = 3;
+const FINAL = ["stopped", "done", "failed", "ended"];
+const OPEN = ["working", "waiting", "silent"];
+const time = (value) => Number.isFinite(value) ? value : 0;
+const lastEventOf = (a) => Math.max(time(a.heardAt), time(a.startedAt), time(a.wokeAt), time(a.answeredAt), time(a.endedAt));
+const lastHeard = (a) => Math.max(time(a.heardAt), time(a.startedAt), time(a.wokeAt));
+function answeredOf(a) {
+  if (a.status === "done")
+    return a.answeredAt ?? a.endedAt ?? lastHeard(a);
+  if (a.status !== "running" || a.answeredAt !== undefined || a.answer === undefined)
+    return;
+  const last = a.thread?.at(-1);
+  return last?.from === "agent" && last.at >= (a.heardAt ?? 0) && (a.wokeAt ?? 0) <= last.at ? last.at : undefined;
+}
+const isHeld = (a, after) => a.engine !== undefined && a.engine.since >= after && !ENGINE_ENDED.includes(a.engine.status) && (a.misses ?? 0) < MISS_POLLS;
+function openChildOf(a, list) {
+  if (a.agentId === undefined)
+    return;
+  const child = list.filter((kid) => kid.parentId === a.agentId && kid.status === "running").at(-1);
+  return child === undefined ? undefined : lookOf$1(child).name;
+}
+function afterAnswer(a, answered, list) {
+  const child = openChildOf(a, list);
+  if (child !== undefined)
+    return { kind: "waiting", since: answered, waitsOn: "child", child };
+  if (isHeld(a, answered))
+    return { kind: "waiting", since: answered, waitsOn: "own" };
+  return { kind: "done", since: a.endedAt ?? answered };
+}
+const callState = (e) => ({ kind: "working", since: e.at, tool: e.tool });
+function atWork(a, at, list) {
+  const open = (a.history ?? []).filter((e) => e.endAt === undefined);
+  const work = open.find((e) => !AGENT_CALLS.includes(e.tool));
+  if (work !== undefined)
+    return callState(work);
+  if (a.stepAt !== undefined)
+    return { kind: "working", since: a.stepAt };
+  const first = open[0];
+  if (first !== undefined) {
+    const child = openChildOf(a, list);
+    return child === undefined ? callState(first) : { kind: "waiting", since: first.at, waitsOn: "child", child };
+  }
+  const heard = lastHeard(a);
+  const word = a.engine;
+  if (word !== undefined && PAUSED.includes(word.status) && word.since >= heard && (a.misses ?? 0) < MISS_POLLS) {
+    return { kind: "waiting", since: word.since, waitsOn: word.status === "idle" ? "message" : "own" };
+  }
+  return at - heard < QUIET_MS$1 ? { kind: "working", since: heard } : { kind: "silent", since: heard };
+}
+function stateOf$3(a, at, list = []) {
+  const ended = a.endedAt ?? lastHeard(a);
+  if (a.status === "failed")
+    return { kind: a.endReason === "aborted" ? "stopped" : "failed", since: ended };
+  if (a.status === "ended")
+    return { kind: "ended", since: ended };
+  if (a.isMain === true)
+    return a.status === "running" ? { kind: "working", since: lastHeard(a) } : { kind: "done", since: ended };
+  const answered = answeredOf(a);
+  return answered === undefined ? atWork(a, at, list) : afterAnswer(a, answered, list);
+}
+function withStates(list, at) {
+  let isMoved = false;
+  const next = list.map((a) => {
+    const crew = stateOf$3(a, at, list);
+    if (isSame(crew, a.crew))
+      return a;
+    isMoved = true;
+    return { ...a, crew };
+  });
+  return isMoved ? next : list;
+}
+const crewStateOf = (a) => a.crew ?? stateOf$3(a, lastHeard(a));
+const kindOf$3 = (a) => crewStateOf(a).kind;
+const isWorking$1 = (a) => kindOf$3(a) === "working";
+const isOpen = (a) => OPEN.includes(kindOf$3(a));
 
 const textOf$1 = (entry, lang) => entry[lang === "tr" ? 1 : 0];
 const own = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
@@ -2280,7 +2412,7 @@ function settled$1(prev, seen) {
   return { trade: isChange ? seen : prev.trade, tradeTrail };
 }
 
-const QUIET_MS$1 = 45000;
+const QUIET_MS = 45000;
 const CODEX = /(?:^|[\s;&|(])(?:\S*\/)?codex\s+exec\b/;
 const AGY = /(?:^|[\s;&|(])(?:\S*\/)?agy\s+(?:is|new-conversation|api)\b/;
 const AGY_TASK = /(?:^|[\s;&|(])(?:\S*\/)?agy\s+(?:is|new-conversation)\b/;
@@ -2332,7 +2464,7 @@ function polled(o, output, at) {
     return { ...o, state: "failed", updatedAt };
   if (runState !== "RUNNING")
     return { ...o, updatedAt };
-  const isFrozen = updated !== undefined && updated === o.updatedAt && at - updated >= QUIET_MS$1;
+  const isFrozen = updated !== undefined && updated === o.updatedAt && at - updated >= QUIET_MS;
   return { ...o, state: isFrozen ? "maybe-waiting" : "running", updatedAt };
 }
 function readAgy(o, { command, output, at }) {
@@ -2450,12 +2582,6 @@ const costText = (a) => isPriced(a.model) ? `≈${fmtCost(a.costUsd)}` : "";
 const tokensOf = (u) => (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
 const windowOf = (model) => /haiku-4|claude-3/i.test(model) ? SMALL_WINDOW : LARGE_WINDOW;
 
-const TOOL = "mcp__savvy-progress__progress";
-const STEP_TOOL = "mcp__savvy-progress__step";
-const PANE = "savvy-agents";
-const HUB_PANE = "agents";
-const MAX_RUNS = 200;
-
 const TASK_TOOLS = ["TodoWrite", "TaskCreate", "TaskUpdate"];
 const STATUSES = ["pending", "in_progress", "completed"];
 const statusOf = (s) => STATUSES.includes(s) ? s : "pending";
@@ -2564,7 +2690,7 @@ function addRun(list, spawn) {
     toolCount: 0,
     outside
   };
-  return [...list.filter((a) => a.id !== run.id), run].slice(-MAX_RUNS);
+  return [...list.filter((a) => a.id !== run.id), run];
 }
 const withTurn = (a, turn) => ({ ...a, thread: [...a.thread ?? [], turn].slice(-THREAD_MAX) });
 const askedAgain = (a, text, at) => withTurn(a, { from: "you", text: clip$2(text.trim(), BRIEF_MAX), at });
@@ -2573,27 +2699,31 @@ const stepUsage = (a, facts) => ({
   ...a,
   model: facts.model,
   effort: typeof facts.effort === "string" ? facts.effort : a.effort,
-  status: "running",
-  endedAt: undefined,
-  endReason: undefined,
   contextTokens: tokensOf(facts.usage),
   contextMax: windowOf(facts.model),
   tokens: a.tokens + tokensOf(facts.usage),
   costUsd: a.costUsd + (costOf(facts.model, facts.usage, true) ?? 0),
   steps: a.steps + 1
 });
+const ENDED_HISTORY = 20;
+const keptEnded = (a) => (a.history?.length ?? 0) > ENDED_HISTORY ? { ...a, history: a.history?.slice(-ENDED_HISTORY) } : a;
 const endRun = (a, facts) => {
   const isAnswered = facts.reason === "answer";
+  if (isAnswered && a.status === "failed" && a.endReason === "aborted")
+    return a;
   const usage = a.steps === 0 ? facts.usage : undefined;
   const model = usage?.model || a.model;
   const answer = facts.answer?.trim() ? clip$2(facts.answer.trim(), ANSWER_MAX) : undefined;
   const isTold = a.thread?.at(-1)?.text === answer;
   const told = isAnswered && answer && !isTold ? withTurn(a, { from: "agent", text: answer, at: facts.at }) : a;
+  const isAgain = isAnswered && a.status === "done";
+  const ended = isAgain ? a.endedAt ?? facts.at : facts.at;
   return {
-    ...told,
+    ...keptEnded(told),
     status: isAnswered ? "done" : "failed",
     endReason: isAnswered ? undefined : facts.reason,
-    endedAt: facts.at,
+    endedAt: ended,
+    ...isAnswered ? { answeredAt: isAgain ? a.answeredAt ?? ended : facts.at, engine: undefined, misses: 0 } : {},
     answer: answer ?? a.answer,
     outside: a.outside && outsideEnded(a.outside, isAnswered),
     ...usage ? { model, tokens: tokensOf(usage), costUsd: costOf(model, usage, false) ?? 0 } : {}
@@ -2624,7 +2754,7 @@ const stepReport = (a, input) => {
   return { ...a, stepTotal: total, stepDone: total ? Math.min(total, done) : done, stepNote: input.note?.trim() || undefined };
 };
 const heard = (a, at) => ({ ...a, heardAt: Math.max(a.heardAt ?? 0, at) });
-const isRunning = (a) => a.status === "running";
+const wake = (a, at) => a.isMain === true || a.status === "running" && answeredOf(a) === undefined ? a : { ...a, status: "running", endReason: undefined, endedAt: undefined, wokeAt: at, round: a.round + 1, engine: undefined, misses: 0, heardAt: Math.max(a.heardAt ?? 0, at) };
 const KEY_TAIL = 240;
 const KEY_MARK = "text:";
 function textKey(text) {
@@ -2646,8 +2776,8 @@ const totals = (list, at) => {
   };
 };
 
-const ENDED = ["completed", "failed", "killed"];
-const isEnded = (info) => ENDED.includes(info.status);
+const isEnded = (info) => ENGINE_ENDED.includes(info.status);
+const ROSTER_LAG_MS = 2000;
 const arrival = (info, list, at) => ({
   id: info.id,
   agentId: info.id,
@@ -2667,12 +2797,38 @@ const arrival = (info, list, at) => ({
   trade: tradeOfTask({ type: info.type, description: info.description }),
   toolCount: 0
 });
-const settled = (a, info, at) => ({
-  ...a,
+const settled = (a, info) => ({
+  ...keptEnded(a),
   status: info.status === "completed" ? "done" : "failed",
   endReason: info.status === "killed" ? "aborted" : a.endReason,
-  endedAt: a.endedAt ?? at
+  endedAt: a.endedAt ?? lastEventOf(a)
 });
+function seen(a, info, at) {
+  const isNewWord = a.engine?.status !== info.status;
+  const name = info.name ?? a.engineName;
+  if (!isNewWord && a.isListed === true && (a.misses ?? 0) === 0 && name === a.engineName)
+    return a;
+  return { ...a, isListed: true, misses: 0, ...name === undefined ? {} : { engineName: name }, engine: isNewWord ? { status: info.status, since: at } : a.engine };
+}
+function missed(a) {
+  const misses = a.misses ?? 0;
+  if (a.isListed !== true || misses >= MISS_POLLS)
+    return a;
+  const next = { ...a, misses: misses + 1 };
+  const isGone = next.misses >= MISS_POLLS && a.status === "running" && answeredOf(a) === undefined;
+  return isGone ? { ...keptEnded(next), status: "ended", endedAt: lastEventOf(a) } : next;
+}
+const back = (a, info) => a.status === "ended" && !isEnded(info) ? { ...a, status: "running", endedAt: undefined } : a;
+function foldOne(a, info, at) {
+  if (a.isMain === true)
+    return a;
+  if (at - lastEventOf(a) < ROSTER_LAG_MS)
+    return a;
+  if (info === undefined)
+    return missed(a);
+  const next = back(seen(a, info, at), info);
+  return next.status === "running" && isEnded(info) && answeredOf(next) === undefined ? settled(next, info) : next;
+}
 const sameWords = (a, info) => a.agentId === undefined && a.status === "running" && a.description === info.description && a.type === info.type;
 const adopt = (a, info) => ({ ...a, agentId: info.id, parentId: a.parentId ?? info.parentId });
 const reopen = (a) => a.status === "running" || a.endReason === "aborted" ? a : { ...a, status: "running", endReason: undefined, endedAt: undefined };
@@ -2684,13 +2840,11 @@ function reconcile(list, roster, at) {
     if (waiting)
       next = next.map((a) => a === waiting ? adopt(a, info) : a);
     else if (!known && !isEnded(info))
-      next = [...next, arrival(info, next, at)].slice(-MAX_RUNS);
-    else if (known?.status === "running" && isEnded(info))
-      next = next.map((a) => a === known ? settled(a, info, at) : a);
-    else if (known && info.status === "waiting" && reopen(known) !== known)
-      next = next.map((a) => a === known ? reopen(a) : a);
+      next = [...next, arrival(info, next, at)];
   }
-  return next;
+  const listed = new Map(roster.map((info) => [info.id, info]));
+  const folded = next.map((a) => foldOne(a, listed.get(a.agentId ?? a.id), at));
+  return folded.every((a, i) => a === next[i]) ? next : folded;
 }
 
 const MAIN_ID = "main";
@@ -3108,7 +3262,7 @@ const blankSelf = (at) => ({ id: "", project: "", title: "", isWorking: false, a
 const settle = (prev, next, at) => stateOf$2(prev) === stateOf$2(next) ? next : { ...next, since: at };
 const withAsk = (self, id) => self.asks.includes(id) ? self : { ...self, asks: [...self.asks, id] };
 const withoutAsk = (self, id) => self.asks.includes(id) ? { ...self, asks: self.asks.filter((ask) => ask !== id) } : self;
-const sharedOf = (list) => list.filter((a) => isRunning(a) && a.isMain !== true).map((a) => ({ id: a.id, name: lookOf$1(a).name, title: titleOf(a.description || a.type), startedAt: a.startedAt, costUsd: a.costUsd }));
+const sharedOf = (list) => list.filter((a) => isWorking$1(a) && a.isMain !== true).map((a) => ({ id: a.id, name: lookOf$1(a).name, title: titleOf(a.description || a.type), startedAt: a.startedAt, costUsd: a.costUsd }));
 const beatOf = (self, at, agents = []) => ({
   project: self.project,
   title: self.title,
@@ -3215,15 +3369,13 @@ const mergeFlow = (prev, input) => {
 const plannedOf = (f, list) => {
   if (!f || f.isFinished)
     return [];
-  const started = new Set(list.map((a) => norm(a.description)));
+  const started = new Set(list.filter((a) => a.startedAt >= (f.startedAt ?? 0)).map((a) => norm(a.description)));
   return (f.tasks ?? []).map((task, i) => ({ ...task, n: i + 1 })).filter((task) => !started.has(norm(task.title)));
 };
 
 const SECOND$2 = 1000;
 const MINUTE$2 = 60 * SECOND$2;
 const HOUR$2 = 60 * MINUTE$2;
-const QUIET_MS = 2 * MINUTE$2;
-const LONG_TOOL_MS = 15 * MINUTE$2;
 const FAILURE_FRESH_MS = 10 * MINUTE$2;
 const roughSpan = (ms) => {
   const s = t();
@@ -3234,17 +3386,8 @@ const roughSpan = (ms) => {
   return s.hours(Math.floor(ms / HOUR$2));
 };
 function stuckOf(a, at) {
-  if (a.status !== "running" || a.isMain === true)
-    return null;
-  if (a.outside)
-    return null;
-  const open = (a.history ?? []).find((e) => e.endAt === undefined);
-  if (open)
-    return at - open.at >= LONG_TOOL_MS ? { reason: t().longTool(open.tool, roughSpan(at - open.at)), since: open.at } : null;
-  if (a.stepAt !== undefined)
-    return at - a.stepAt >= LONG_TOOL_MS ? { reason: t().quiet(roughSpan(at - a.stepAt)), since: a.stepAt } : null;
-  const heard = Math.max(a.heardAt ?? 0, a.startedAt);
-  return at - heard >= QUIET_MS ? { reason: t().quiet(roughSpan(at - heard)), since: heard } : null;
+  const state = crewStateOf(a);
+  return state.kind === "silent" ? { reason: t().quiet(roughSpan(Math.max(0, at - state.since))), since: state.since } : null;
 }
 const attention = (a, reason, role) => ({
   agentId: a.id,
@@ -3253,7 +3396,7 @@ const attention = (a, reason, role) => ({
   reason,
   role
 });
-const isFreshFailure = (a, at) => a.status === "failed" && a.endReason !== "aborted" && a.endedAt !== undefined && at - a.endedAt < FAILURE_FRESH_MS;
+const isFreshFailure = (a, at) => kindOf$3(a) === "failed" && a.endedAt !== undefined && at - a.endedAt < FAILURE_FRESH_MS;
 function attentionOf(list, at) {
   const stuck = list.map((a) => ({ a, why: stuckOf(a, at) })).filter((x) => x.why !== null).sort((x, y) => x.why.since - y.why.since)[0];
   if (stuck)
@@ -3305,12 +3448,12 @@ function paneDataOf(state) {
   const { list } = state;
   const at = Math.max(state.now, ...list.map((a) => a.startedAt), 0);
   const ended = (a) => a.endedAt ?? a.startedAt;
-  const live = list.filter(isRunning).reverse();
+  const live = list.filter(isOpen).reverse();
   const running = [...live.filter(isMain), ...live.filter((a) => !isMain(a))];
   return {
     list,
     running,
-    finished: list.filter((a) => !isRunning(a)).sort((a, b) => ended(b) - ended(a)),
+    finished: list.filter((a) => !isOpen(a)).sort((a, b) => ended(b) - ended(a)),
     planned: plannedOf(state.flow, list),
     at,
     panel: state.panel,
@@ -3318,16 +3461,24 @@ function paneDataOf(state) {
     attention: attentionOf(list, at),
     types: state.types,
     home: homeOf(state.crab),
-    chats: state.chats
+    chats: state.chats,
+    ...state.gone === undefined ? {} : { gone: state.gone }
   };
 }
-const crewCountOf = (crew) => ({
-  total: crew.length,
-  running: crew.filter(isRunning).length,
-  done: crew.filter((a) => a.status === "done").length,
-  failed: crew.filter((a) => a.status === "failed" && a.endReason !== "aborted").length,
-  stopped: crew.filter((a) => a.status === "failed" && a.endReason === "aborted").length
-});
+const NO_GONE = { done: 0, failed: 0, stopped: 0, ended: 0 };
+const crewCountOf = (crew, gone = NO_GONE) => {
+  const count = (kind) => crew.filter((a) => kindOf$3(a) === kind).length;
+  return {
+    total: crew.length + gone.done + gone.failed + gone.stopped + gone.ended,
+    running: count("working"),
+    waiting: count("waiting"),
+    quiet: count("silent"),
+    done: count("done") + gone.done,
+    failed: count("failed") + gone.failed,
+    stopped: count("stopped") + gone.stopped,
+    ended: count("ended") + gone.ended
+  };
+};
 const spentOf = (d, crew) => {
   const s = t();
   const whose = crew.length > 0 ? crew : d.list;
@@ -3349,7 +3500,7 @@ const spentOf = (d, crew) => {
 function headOf(d) {
   const s = t();
   const crew = crewOf$1(d.list);
-  const title = crew.length > 0 ? s.crewSay(crewCountOf(crew)) : s.soloSay(d.running.length > 0);
+  const title = crew.length > 0 ? s.inChat(s.crewSay(crewCountOf(crew, d.gone))) : s.soloSay(d.running.length > 0);
   return { title, ...handedOf(crew), ...whyOf$1(d), spent: spentOf(d, crew) };
 }
 const WORKERS = ["chatgpt", "gemini"];
@@ -3369,8 +3520,9 @@ const whyOf$1 = (d) => {
 
 const NEAR_DONE = 0.99;
 const PERCENT = 100;
+const isBusy = (a) => kindOf$3(a) === "working" || kindOf$3(a) === "silent";
 const partialOf = (a) => {
-  if (a.status !== "running")
+  if (!isBusy(a))
     return null;
   if (a.stepTotal)
     return Math.min(1, (a.stepDone ?? 0) / a.stepTotal);
@@ -3391,6 +3543,7 @@ const ratioOf = ({ done, credit, total, isFinished }) => {
   return ratio > 0 ? ratio : null;
 };
 const helpersOf$1 = (list) => list.filter((a) => a.isMain !== true);
+const sinceFlow = (f, list) => list.filter((a) => a.startedAt >= (f.startedAt ?? 0));
 const jobAgents = (input) => {
   const { job } = input;
   if (!job || job.isHidden)
@@ -3418,7 +3571,7 @@ const reportLabel = (f, running) => {
   return running ? `${word} · ${running} ${s.busy}` : word;
 };
 function reportView(f, list, input) {
-  const running = list.filter((a) => a.status === "running");
+  const running = list.filter(isBusy);
   const credit = f.total ? creditOf(running) : NO_CREDIT;
   const handed = new Set(list.map((a) => norm(a.description))).size;
   const launched = f.total ? Math.min(f.total, Math.max(f.done + running.length, handed)) / f.total : 0;
@@ -3426,7 +3579,7 @@ function reportView(f, list, input) {
   return {
     source: "report",
     title: f.title === UNTITLED ? agentsTitle(list, input.job?.asked) : f.title,
-    label: reportLabel(f, running.length),
+    label: reportLabel(f, running.filter(isWorking$1).length),
     ratio: ratioOf({ done: f.done, credit, total: f.total, isFinished: f.isFinished }),
     isEstimate: credit.isEstimate && !f.isFinished,
     launched: f.isFinished ? 1 : launched,
@@ -3435,13 +3588,13 @@ function reportView(f, list, input) {
     active: f.isFinished ? 0 : Math.max(0, Math.round(launched * f.total) - done),
     isFinished: f.isFinished,
     isWorking: running.length > 0,
-    crew: helpersOf$1(input.job ? list : input.agents).length + plannedOf(f, input.agents).length,
+    crew: helpersOf$1(input.job ? list : sinceFlow(f, input.agents)).length + plannedOf(f, input.agents).length,
     failed: 0
   };
 }
 function tasksView(tasks, list, asked) {
   const count = countTasks(tasks);
-  const running = list.filter((a) => a.status === "running").length;
+  const running = list.filter(isBusy).length;
   const isFinished = count.done === count.total && running === 0;
   return {
     source: "tasks",
@@ -3461,7 +3614,7 @@ function tasksView(tasks, list, asked) {
 }
 function agentsView(list, asked) {
   const s = t();
-  const running = list.filter((a) => a.status === "running");
+  const running = list.filter(isBusy);
   const ended = list.length - running.length;
   const count = crewCountOf(list);
   const isFinished = running.length === 0;
@@ -3470,7 +3623,7 @@ function agentsView(list, asked) {
   return {
     source: "agents",
     title: agentsTitle(list, asked),
-    label: isFinished ? done : s.crewSay(count),
+    label: isFinished && !count.waiting ? done : s.inAsk(s.crewSay(count)),
     ratio: ratioOf({ done: ended, credit, total: list.length, isFinished }),
     isEstimate: credit.isEstimate && !isFinished,
     launched: 1,
@@ -3506,24 +3659,14 @@ const joinJob = (prev, id, at, asked) => {
 const sealJob = (prev, list) => {
   if (!prev)
     return null;
-  const isBusy = list.some((a) => prev.agentIds.includes(a.id) && a.status === "running");
-  return isBusy ? prev : { ...prev, isSealed: true };
+  return list.some((a) => prev.agentIds.includes(a.id) && isBusy(a)) ? prev : { ...prev, isSealed: true };
 };
 
-function isSame(a, b) {
-  if (Object.is(a, b))
-    return true;
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null)
-    return false;
-  if (Array.isArray(a) !== Array.isArray(b))
-    return false;
-  const left = a;
-  const right = b;
-  const keys = Object.keys(left);
-  if (keys.length !== Object.keys(right).length)
-    return false;
-  return keys.every((key) => Object.prototype.hasOwnProperty.call(right, key) && isSame(left[key], right[key]));
-}
+const TOOL = "mcp__savvy-progress__progress";
+const STEP_TOOL = "mcp__savvy-progress__step";
+const PANE = "savvy-agents";
+const HUB_PANE = "agents";
+const MAX_RUNS = 200;
 
 const SEP = " · ";
 const isOwnOpen = (value) => typeof value === "object" && value !== null && value.pane === HUB_PANE;
@@ -3563,7 +3706,7 @@ const lineLabel = (a) => {
   return `${head}${clip$2(task, Math.max(LABEL_MIN, LABEL_MAX - head.length))}`;
 };
 const hubLiveOf = (agents) => {
-  const running = [...agents.filter((a) => isRunning(a) && isMain(a)), ...crewOf$1(agents).filter(isRunning)];
+  const running = [...agents.filter((a) => isWorking$1(a) && isMain(a)), ...crewOf$1(agents).filter(isWorking$1)];
   if (running.length === 0)
     return;
   const lines = running.slice(0, LIVE_LINES).map((a) => ({
@@ -3578,7 +3721,7 @@ const hubCardOf = (src) => {
   const others = { waiting: waitingOf(src.chats).length, working: quietOf(src.chats).filter((chat) => chat.state === "working").length };
   const live = hubLiveOf(src.agents);
   const tone = !view && (others.working > 0 || live !== undefined) ? "live" : toneOf(view);
-  return { detail: hubDetailOf(view, crewOf$1(src.agents).filter(isRunning).length, others), tone, ...live ? { live } : {} };
+  return { detail: hubDetailOf(view, crewOf$1(src.agents).filter(isWorking$1).length, others), tone, ...live ? { live } : {} };
 };
 const isShowing = (card, shown) => card.detail === shown.detail && card.tone === shown.tone && isSame(card.live, shown.live);
 
@@ -3822,7 +3965,7 @@ function picture(ui, placed) {
 
 const paneHeld = paneKept();
 
-const now$2 = atom({ plugin: "savvy-progress", key: "now" }, 0);
+const now$1 = atom({ plugin: "savvy-progress", key: "now" }, 0);
 const HOME$1 = { plugin: "savvy-progress", key: "home" };
 async function reportShown($, at) {
   try {
@@ -3836,7 +3979,7 @@ async function reportShown($, at) {
 async function openPane($) {
   paneHeld.isHeld = true;
   const at = await $.clock.now();
-  await update($, now$2, () => at);
+  await update($, now$1, () => at);
   motion.reset();
   const opened = await $.ui.open({ id: PANE, title: t().pane, focus: true });
   if (opened.isPlaced)
@@ -4061,7 +4204,7 @@ function weatherOfText(text) {
   return KINDS.findLast(([from]) => code >= from)?.[1];
 }
 
-const agents$6 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const agents$7 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const crab$4 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
 const tally$1 = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
 const HOME = { plugin: "savvy-progress", key: "home" };
@@ -4099,7 +4242,7 @@ const stripIo = ($) => ({
   pace: async () => (await $.state.get({ plugin: "hud-pro", key: "pace" })).value,
   team: async () => (await $.state.get({ plugin: "transceiver", key: "team" })).value,
   tally: () => read($, tally$1),
-  agents: () => read($, agents$6),
+  agents: () => read($, agents$7),
   mood: async () => (await read($, crab$4)).mood,
   home: (value) => $.state.set(HOME, value),
   teamShown: {
@@ -4449,7 +4592,7 @@ function helpersOf(agents, now) {
   return agents.flatMap((run) => {
     if (run.isMain === true)
       return [];
-    if (run.status === "running")
+    if (isOpen(run))
       return [{ run, motion: now - run.startedAt < ARRIVE_MS ? "arrive" : "" }];
     return run.endedAt !== undefined && now - run.endedAt < LEAVE_MS ? [{ run, motion: "leave" }] : [];
   });
@@ -4575,7 +4718,7 @@ const stepsOf = (a) => {
   if (!own.total)
     return "";
   const active = (a.todos ?? []).find((task) => task.status === "in_progress");
-  return `${own.done}/${own.total}${active && a.status === "running" ? " · " + active.title : ""}`;
+  return `${own.done}/${own.total}${active && isWorking$1(a) ? " · " + active.title : ""}`;
 };
 const UNNAMED = ["", "inherit"];
 const hasModelName = (a) => !UNNAMED.includes(a.model ?? "");
@@ -4761,6 +4904,105 @@ function landOf(width, sky) {
   return { open: `${landCss(phase)}${defs}<g clip-path="url(#win)">${air}${ground}`, back: decor.back, front: decor.front + light + (sky.weather === "fog" ? fog(width) : "") + falling(sky.weather, width), close: "</g>" };
 }
 
+const HISTORY_MAX = 150;
+const READ = ["Read", "Grep", "Glob", "LS", "WebFetch", "WebSearch", "NotebookRead"];
+const EDIT = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
+const RUN = ["Bash", "BashOutput", "KillShell", "Monitor"];
+const AGENT = ["Agent", "Task", "SendMessage"];
+const kindOf = (tool) => {
+  if (READ.includes(tool))
+    return "read";
+  if (EDIT.includes(tool))
+    return "edit";
+  if (RUN.includes(tool))
+    return "run";
+  return AGENT.includes(tool) ? "agent" : "other";
+};
+const KIND_GLYPH = { read: "◇", edit: "✎", run: "❯", agent: "◆", other: "•" };
+const pathOf$1 = (call) => {
+  const value = call.file_path ?? call.notebook_path;
+  return typeof value === "string" && value.startsWith("/") ? value : undefined;
+};
+const openEvent = (a, facts) => {
+  const tool = String(facts.call.tool ?? "");
+  const owed = a.reason !== undefined && a.reason.left > 0 ? a.reason : undefined;
+  const event = { id: facts.id, tool: toolName(tool), target: toolTarget(facts.call), plain: plainCall(tool, facts.call, plainLang()), why: purposeOf(facts.call) || undefined, because: owed?.text, path: pathOf$1(facts.call), at: facts.at };
+  return { ...a, reason: owed ? { ...owed, left: owed.left - 1 } : a.reason, history: [...a.history ?? [], event].slice(-HISTORY_MAX) };
+};
+const withReason = (a, step) => {
+  const text = reasonOf(step.answer);
+  if (text === "" || step.calls === 0)
+    return a.reason ? { ...a, reason: undefined } : a;
+  const list = a.history ?? [];
+  const opened = list.filter((e) => e.at >= step.sentAt).slice(-step.calls);
+  const history = list.map((e) => opened.includes(e) ? { ...e, because: text } : e);
+  return { ...a, history, reason: { text, left: step.calls - opened.length } };
+};
+const closeEvent = (a, facts) => {
+  const list = a.history ?? [];
+  const name = toolName(facts.tool);
+  const isOpen = (e) => e.endAt === undefined && (facts.id ? e.id === facts.id : e.tool === name);
+  const index = list.map(isOpen).lastIndexOf(true);
+  if (index < 0)
+    return a;
+  const closed = list.map((e, i) => i === index ? { ...e, endAt: facts.at, isError: facts.isError } : e);
+  return { ...a, history: closed };
+};
+
+const SECOND = 1000;
+const PATH = /^[~.]?\//;
+const agoOf = (ms) => ms < SECOND ? t().now : t().ago(roughSpan(ms));
+const AT_REST = { done: "done", failed: "failed", stopped: "failed", ended: "ended", silent: "quiet", waiting: "waiting" };
+const stateOf$1 = (a, last) => {
+  const rest = AT_REST[crewStateOf(a).kind];
+  if (rest !== undefined)
+    return rest;
+  if (!last)
+    return "starting";
+  return last.endAt === undefined ? "call" : "thinking";
+};
+const waitWord = (crew) => {
+  const words = t().waits;
+  if (crew.waitsOn === "child" && crew.child !== undefined)
+    return words.child(crew.child);
+  return crew.waitsOn === "message" ? words.message : words.own;
+};
+const verbOf = (a, now) => {
+  const { state, kind, at } = now;
+  const s = t();
+  const last = a.history?.at(-1);
+  if (state === "call")
+    return last?.why ?? last?.plain ?? s.doing[kind];
+  if (state === "thinking")
+    return s.thinking;
+  if (state === "starting")
+    return s.starting;
+  if (state === "quiet")
+    return stuckOf(a, at)?.reason ?? s.thinking;
+  if (state === "waiting")
+    return waitWord(crewStateOf(a));
+  if (state === "ended")
+    return s.rowEnded.gone;
+  if (state === "done")
+    return s.completed;
+  return a.endReason === "aborted" ? s.aborted : s.failedNow;
+};
+function nowOf(a, at) {
+  const last = a.history?.at(-1);
+  const state = stateOf$1(a, last);
+  const kind = last ? kindOf(last.tool) : "other";
+  const isLatest = last !== undefined && last.tool === a.lastTool;
+  const target = (isLatest ? a.lastDetail : undefined) ?? last?.target ?? "";
+  const verb = verbOf(a, { state, kind, at });
+  if (!last)
+    return { state, kind, verb, tool: "", target: "", isPath: false, span: "" };
+  const span = state === "call" ? roughSpan(at - last.at) : state === "quiet" || state === "waiting" ? "" : agoOf(at - last.at);
+  const said = state === "call" ? undefined : last.why ?? (last.plain && doneOf(last.plain, plainLang()));
+  if (said)
+    return { state, kind, verb, tool: said, target: "", isPath: false, span };
+  return { state, kind, verb, tool: last.tool, target, isPath: PATH.test(target), span };
+}
+
 const SCALE = 0.9;
 const FEET$1 = 26;
 const W = 30 * SCALE;
@@ -4801,7 +5043,7 @@ function placesOf(spec) {
 const isLeaving = (h) => h.motion === "leave";
 function bubbleOf(h) {
   if (isLeaving(h))
-    return overhead(h.run.status === "failed" ? WORRIED : HAPPY, -FEET$1 * SCALE);
+    return overhead(kindOf$3(h.run) === "failed" || kindOf$3(h.run) === "stopped" ? WORRIED : HAPPY, -FEET$1 * SCALE);
   const words = outsideWords(h.run, t());
   return overhead(thoughtOf(words === undefined ? h.run.lastKind ?? "other" : "message"), -FEET$1 * SCALE);
 }
@@ -4815,13 +5057,20 @@ const roughCost = (usd) => {
   const rounded = Math.round(usd * TENTHS) / TENTHS;
   return usd > 0 && rounded === 0 ? `<${fmtCost(1 / TENTHS)}` : fmtCost(rounded);
 };
+const restOf = (run, now) => {
+  const crew = crewStateOf(run);
+  if (crew.kind === "waiting")
+    return waitWord(crew);
+  return stuckOf(run, now)?.reason;
+};
 function linesOf$1(h, now) {
   const { run } = h;
   const words = outsideWords(run, t());
   const card = t().stripCard;
   const head = words === undefined ? [lookOf$1(run).name, hasModelName(run) ? modelName(run.model) : "", run.effort === undefined ? "" : effortWord(run.effort)].filter(Boolean).join(" · ") : lookOf$1(run).name;
-  const leaving = run.status !== "failed" ? card.ended : run.endReason === "aborted" ? card.stopped : card.failed;
-  const doing = isLeaving(h) ? leaving : words?.state ?? t().rowDoing[run.lastKind ?? "other"];
+  const ends = { stopped: card.stopped, failed: card.failed, ended: card.gone };
+  const leaving = ends[kindOf$3(run)] ?? card.ended;
+  const doing = isLeaving(h) ? leaving : words?.state ?? restOf(run, now) ?? t().rowDoing[run.lastKind ?? "other"];
   const job = words === undefined ? jobWord(run) : "";
   return [
     { text: head, isBold: true },
@@ -4838,7 +5087,7 @@ function crewSvg(spec) {
   let hovers = "";
   for (const { helper, x } of placesOf(spec)) {
     const { run } = helper;
-    const isAtWork = run.status === "running" && !isLeaving(helper);
+    const isAtWork = isWorking$1(run) && !isLeaving(helper);
     const body = crab$5(-W / 2, -FEET$1 * SCALE, { ...dressOf(run), look: lookOf$1(run), isWalking: isAtWork && IS_HANDS_ON[run.lastKind ?? "other"], isBusy: isAtWork, scale: SCALE });
     const breath = isAtWork && !IS_HANDS_ON[run.lastKind ?? "other"] ? "br" : "";
     const y = groundY(x) + 1;
@@ -5079,9 +5328,9 @@ const STONES_MAX = 24;
 const PIPS = { shown: 4, size: 3, step: 4.5, y: 7.5 };
 const HIT = { half: 12, min: 5 };
 const SUBJECT_LINES = 3;
-const isDone = (step) => step.status === "completed";
+const isDone$1 = (step) => step.status === "completed";
 const markOf$1 = (step, isCurrent, isTicked) => {
-  if (isDone(step))
+  if (isDone$1(step))
     return `<circle class="b-ok" r="5"/><path class="i-ok${isTicked ? " tk" : ""}" d="M-2.5 .1l1.7 1.8 3.3-3.6" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
   if (isCurrent)
     return '<circle class="i-run now" r="5.5" fill="none" stroke-width="1.5"/><circle class="f-run" r="2.6"/>';
@@ -5094,16 +5343,16 @@ function stone(step, i, lay, isTicked) {
   const pips = crew.map((a, k) => `<rect x="${((k - (crew.length - 1) / 2) * PIPS.step - PIPS.size / 2).toFixed(1)}" y="${PIPS.y}" width="${PIPS.size}" height="${PIPS.size}" rx=".6" fill="${a.shell}"/>`).join("");
   return `<g transform="translate(${x.toFixed(1)},${stoneY(x).toFixed(1)})">${markOf$1(step, i === lay.standIndex && step.status === "in_progress", isTicked)}${pips}</g>`;
 }
-function stateOf$1(step, i, lay) {
+function stateOf(step, i, lay) {
   const card = t().stripCard;
-  if (isDone(step))
+  if (isDone$1(step))
     return { text: card.done, tone: "f-ok" };
   return i === lay.standIndex && step.status === "in_progress" ? { text: card.now, tone: "f-run" } : { text: card.next };
 }
 function stoneLines(step, i, lay) {
-  const state = stateOf$1(step, i, lay);
+  const state = stateOf(step, i, lay);
   const names = (step.crew ?? []).map((a) => a.name);
-  const isWorked = isDone(step) || state.tone === "f-run";
+  const isWorked = isDone$1(step) || state.tone === "f-run";
   const by = names.length > 0 ? names.join(", ") : isWorked ? "Claude" : "";
   return [
     { text: `${t().stripPlanAt(i + 1, lay.at.length)} · ${state.text}`, isBold: true, ...state.tone === undefined ? {} : { tone: state.tone } },
@@ -5127,7 +5376,7 @@ function trackSvg(steps, lay, ticked) {
   if (steps.length === 0)
     return "";
   const line = (cls, to, more = "") => `<path class="${cls}" d="${groundLine(lay.x0, to, PATH_LIFT)}" fill="none" stroke-width="2" stroke-linecap="round"${more}/>`;
-  const isReached = steps.every(isDone);
+  const isReached = steps.every(isDone$1);
   const stones = steps.length > STONES_MAX ? "" : steps.map((step, i) => stone(step, i, lay, ticked.includes(i))).join("");
   return line("i-m", lay.x1, ' opacity=".4"') + (isReached || lay.standIndex > 0 ? line("i-ok", isReached ? lay.x1 : lay.stand) : "") + stones + goal(lay.x1 + EDGE + 2, isReached);
 }
@@ -5142,7 +5391,7 @@ const standIndexOf = (steps) => {
   const current = steps.findIndex((step) => step.status === "in_progress");
   if (current >= 0)
     return current;
-  const next = steps.findIndex((step) => !isDone(step));
+  const next = steps.findIndex((step) => !isDone$1(step));
   return next >= 0 ? next : steps.length - 1;
 };
 function layoutOf$1(spec) {
@@ -5190,7 +5439,7 @@ function leadSvg(spec, lay, mate) {
   return { svg: standing(lay.stand, LEAD_W, walk), hover };
 }
 function altOf(spec) {
-  const done = spec.steps.filter(isDone).length;
+  const done = spec.steps.filter(isDone$1).length;
   const plan = spec.steps.length === 0 ? "" : `${t().stripPlan} ${done}/${spec.steps.length}`;
   const names = [...spec.crew, ...(spec.helpers ?? []).map((h) => h.run)].map((a) => [lookOf$1(a).name, tradeWord(a)].filter(Boolean).join(" · ")).join(", ");
   return [plan, names === "" ? `${t().mainName} · ${t().stripResting[spec.mood]}` : names].filter(Boolean).join(" · ");
@@ -5242,7 +5491,7 @@ async function factsOf$1(io) {
     cost: usage?.cost?.usd ?? 0,
     tally: { ...NO_TALLY, ...await io.tally() },
     all,
-    crew: all.filter((a) => a.status === "running"),
+    crew: all.filter(isWorking$1),
     mood: await io.mood(),
     steps: stepsFrom(await io.plan().catch(() => {
       return;
@@ -5370,7 +5619,7 @@ async function stripOf(io, ui, site) {
   }), planLine(ui, facts.steps, presses.open(PLAN_PANE)), factsRow(ui, row));
 }
 
-const agents$5 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const agents$6 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$4 = atom({ plugin: "savvy-progress", key: "flow" }, null);
 const job$3 = atom({ plugin: "savvy-progress", key: "job" }, null);
 const tasks$3 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
@@ -5517,7 +5766,7 @@ function terminalBand(ui, $, { view, cols, mood }) {
   }, face), buttons(ui, $, view));
 }
 async function viewOf($) {
-  return deriveJob({ flow: await read($, flow$4), agents: await read($, agents$5), job: await read($, job$3), tasks: await read($, tasks$3) });
+  return deriveJob({ flow: await read($, flow$4), agents: await read($, agents$6), job: await read($, job$3), tasks: await read($, tasks$3) });
 }
 async function bandMood($, isCrabInBand) {
   if (!isCrabInBand)
@@ -5555,50 +5804,147 @@ function onDispatch(on) {
   }).catch(($, e, next) => next(e));
 }
 
-const HISTORY_MAX = 150;
-const READ = ["Read", "Grep", "Glob", "LS", "WebFetch", "WebSearch", "NotebookRead"];
-const EDIT = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
-const RUN = ["Bash", "BashOutput", "KillShell", "Monitor"];
-const AGENT = ["Agent", "Task", "SendMessage"];
-const kindOf = (tool) => {
-  if (READ.includes(tool))
-    return "read";
-  if (EDIT.includes(tool))
-    return "edit";
-  if (RUN.includes(tool))
-    return "run";
-  return AGENT.includes(tool) ? "agent" : "other";
+const agents$5 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const crewIndex$1 = atom({ plugin: "savvy-progress", key: "crewIndex" }, []);
+const crewGone$1 = atom({ plugin: "savvy-progress", key: "crewGone" }, { done: 0, failed: 0, stopped: 0, ended: 0 });
+const CARD_STEPS = 12;
+const crewIndexOf = (list) => list.filter((run) => run.isMain !== true).map((run) => ({ id: run.id, ...run.toolUseId === undefined ? {} : { toolUseId: run.toolUseId }, status: run.status, kind: kindOf$3(run) }));
+const cardRunOf = (run) => {
+  const { files: _files, thread: _thread, todos: _todos, ...rest } = run;
+  return (run.history?.length ?? 0) > CARD_STEPS ? { ...rest, history: run.history?.slice(-CARD_STEPS) } : rest;
 };
-const KIND_GLYPH = { read: "◇", edit: "✎", run: "❯", agent: "◆", other: "•" };
-const pathOf$1 = (call) => {
-  const value = call.file_path ?? call.notebook_path;
-  return typeof value === "string" && value.startsWith("/") ? value : undefined;
-};
-const openEvent = (a, facts) => {
-  const tool = String(facts.call.tool ?? "");
-  const owed = a.reason !== undefined && a.reason.left > 0 ? a.reason : undefined;
-  const event = { id: facts.id, tool: toolName(tool), target: toolTarget(facts.call), plain: plainCall(tool, facts.call, plainLang()), why: purposeOf(facts.call) || undefined, because: owed?.text, path: pathOf$1(facts.call), at: facts.at };
-  return { ...a, reason: owed ? { ...owed, left: owed.left - 1 } : a.reason, history: [...a.history ?? [], event].slice(-HISTORY_MAX) };
-};
-const withReason = (a, step) => {
-  const text = reasonOf(step.answer);
-  if (text === "" || step.calls === 0)
-    return a.reason ? { ...a, reason: undefined } : a;
-  const list = a.history ?? [];
-  const opened = list.filter((e) => e.at >= step.sentAt).slice(-step.calls);
-  const history = list.map((e) => opened.includes(e) ? { ...e, because: text } : e);
-  return { ...a, history, reason: { text, left: step.calls - opened.length } };
-};
-const closeEvent = (a, facts) => {
-  const list = a.history ?? [];
-  const name = toolName(facts.tool);
-  const isOpen = (e) => e.endAt === undefined && (facts.id ? e.id === facts.id : e.tool === name);
-  const index = list.map(isOpen).lastIndexOf(true);
-  if (index < 0)
+function evicted(list) {
+  let over = list.length - MAX_RUNS;
+  if (over <= 0)
+    return { list, gone: [] };
+  const gone = list.filter((run) => {
+    const isDropped = over > 0 && run.isMain !== true && FINAL.includes(kindOf$3(run));
+    if (isDropped)
+      over -= 1;
+    return isDropped;
+  });
+  return { list: list.filter((run) => !gone.includes(run)), gone };
+}
+const tallied = (tally, gone) => gone.reduce((sum, run) => {
+  const kind = kindOf$3(run);
+  const key = kind === "done" || kind === "failed" || kind === "stopped" ? kind : "ended";
+  return { ...sum, [key]: sum[key] + 1 };
+}, tally);
+const written = new Map;
+let isBehind = false;
+const isCrewBehind = () => isBehind;
+async function syncCard($, run) {
+  const card = cardRunOf(run);
+  if (!written.has(run.id))
+    written.set(run.id, (await $.state.get({ plugin: "savvy-progress", key: "crewCard", id: run.id })).value ?? {});
+  if (isSame(card, written.get(run.id)))
+    return;
+  await $.state.set({ plugin: "savvy-progress", key: "crewCard", id: run.id }, card);
+  written.set(run.id, card);
+}
+async function syncCrew($, list, gone = []) {
+  const index = crewIndexOf(list);
+  if (!isSame(index, await read($, crewIndex$1)))
+    await update($, crewIndex$1, () => index);
+  for (const run of list)
+    if (run.isMain !== true)
+      await syncCard($, run);
+  for (const run of gone) {
+    await $.state.set({ plugin: "savvy-progress", key: "crewCard", id: run.id }, null);
+    written.delete(run.id);
+  }
+}
+async function writeNow($, fn) {
+  isBehind = true;
+  const at = await $.clock.now();
+  let gone = [];
+  const next = await update($, agents$5, (list) => {
+    const kept = evicted(withStates(fn(list), at));
+    gone = kept.gone;
+    return kept.list;
+  });
+  if (gone.length > 0)
+    await update($, crewGone$1, (tally) => tallied(tally, gone));
+  await syncCrew($, next, gone);
+  isBehind = false;
+  return next;
+}
+let tail = Promise.resolve();
+function writeAgents($, fn) {
+  const turn = tail.then(() => writeNow($, fn));
+  tail = turn.catch(() => {
+    return;
+  });
+  return turn;
+}
+async function cardsOf($, spots) {
+  const runs = await Promise.all(spots.map(async (spot) => (await $.state.get({ plugin: "savvy-progress", key: "crewCard", id: spot.id })).value));
+  return runs.filter((run) => run !== null && run !== undefined);
+}
+
+const agents$4 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const runNamed = (list, to) => list.find((a) => a.isMain !== true && (a.agentId === to || a.engineName === to || a.id === to));
+async function agentIdOf($, to) {
+  const known = runNamed(await read($, agents$4), to);
+  if (known?.agentId !== undefined)
+    return known.agentId;
+  const roster = await $.agent.list().catch(() => []);
+  return roster.find((info) => info.name === to || info.id === to)?.id;
+}
+async function onAgent($, to, fn) {
+  if (typeof to !== "string" || to === "")
+    return;
+  const id = await agentIdOf($, to);
+  if (id === undefined)
+    return;
+  const at = await $.clock.now();
+  await writeAgents($, (list) => patchRun(list, id, (a) => fn(a, at)));
+}
+const isDone = (result) => result.deny === undefined && result.isError !== true;
+const tag = (text, name) => new RegExp(`<${name}>\\s*([^<\\s]+)\\s*</${name}>`).exec(text)?.[1];
+function noticeOf(text) {
+  if (!text.includes("<task-notification>"))
+    return null;
+  const status = tag(text, "status");
+  if (status === undefined)
+    return null;
+  const taskId = tag(text, "task-id");
+  const toolUseId = tag(text, "tool-use-id");
+  return { status, ...taskId === undefined ? {} : { taskId }, ...toolUseId === undefined ? {} : { toolUseId } };
+}
+const REASON = { completed: "answer", failed: "error", killed: "aborted" };
+function byNotice(a, notice, at) {
+  const reason = REASON[notice.status];
+  const isOpenNow = (a.history ?? []).some((e) => e.endAt === undefined) || a.stepAt !== undefined;
+  if (reason === undefined || a.status !== "running" || answeredOf(a) !== undefined)
     return a;
-  const closed = list.map((e, i) => i === index ? { ...e, endAt: facts.at, isError: facts.isError } : e);
-  return { ...a, history: closed };
-};
+  if (reason !== "aborted" && (isOpenNow || at - lastEventOf(a) < ROSTER_LAG_MS))
+    return a;
+  return endRun(a, { reason, at });
+}
+async function noticed($, text) {
+  const notice = noticeOf(text);
+  if (notice === null)
+    return;
+  const at = await $.clock.now();
+  const isNamed = (a) => notice.taskId !== undefined && a.agentId === notice.taskId || notice.toolUseId !== undefined && a.toolUseId === notice.toolUseId;
+  await writeAgents($, (list) => list.map((a) => a.isMain !== true && isNamed(a) ? byNotice(a, notice, at) : a));
+}
+function onWakes(on) {
+  on("tool.call", { tool: "SendMessage" }, async ($, e, next) => {
+    const result = await next(e);
+    if (isDone(result))
+      await onAgent($, e.to, wake);
+    return result;
+  }).catch(($, e, next) => next(e));
+  on("tool.call", { tool: "TaskStop" }, async ($, e, next) => {
+    const result = await next(e);
+    const call = e;
+    if (isDone(result))
+      await onAgent($, call.task_id ?? call.shell_id, (a, at) => a.status === "running" ? endRun(a, { reason: "aborted", at }) : a);
+    return result;
+  }).catch(($, e, next) => next(e));
+}
 
 const FILES_MAX = 40;
 const READS = ["Read", "NotebookRead"];
@@ -5628,11 +5974,33 @@ const filesShown = (files) => {
   return [...latest.filter((f) => f.edits > 0), ...latest.filter((f) => f.edits === 0)];
 };
 
+const OPEN_SHOWN_MS = 500;
+const opened = (facts) => (a) => outsideCall(heard(openEvent(touchFile(toolActivity(a, facts.call), facts), facts), facts.at), facts);
+function trackCall($, who, facts) {
+  let opening;
+  const timer = $.clock.after(OPEN_SHOWN_MS, () => {
+    opening = writeAgents($, (list) => patchRun(list, who, opened(facts)));
+  });
+  return async (result) => {
+    timer.cancel();
+    if (opening)
+      await opening;
+    const closing = { id: facts.id, tool: String(facts.call.tool), at: await $.clock.now(), isError: result.deny !== undefined || result.isError === true };
+    const seen = { call: facts.call, at: closing.at, result: result.result, isClosed: true };
+    const isTasks = TASK_TOOLS.includes(closing.tool) && !closing.isError;
+    const close = (a) => {
+      const done = outsideCall(heard(closeEvent(opening ? a : opened(facts)(a), closing), closing.at), seen);
+      return isTasks && who !== MAIN_ID ? ownTasks(done, facts.call, result.result) : done;
+    };
+    await writeAgents($, (list) => patchRun(list, who, close));
+  };
+}
+
 const tally = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
-const agents$4 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const agents$3 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$3 = atom({ plugin: "savvy-progress", key: "flow" }, null);
 const job$2 = atom({ plugin: "savvy-progress", key: "job" }, null);
-const now$1 = atom({ plugin: "savvy-progress", key: "now" }, 0);
+const now = atom({ plugin: "savvy-progress", key: "now" }, 0);
 const tasks$2 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
 const crewRow$1 = atom({ plugin: "savvy-progress", key: "crewRow" }, "");
 const NO_ROW = /^mcp__(ccd_|savvy-progress__)/;
@@ -5653,7 +6021,7 @@ Write your task-list items, progress notes and the description of every tool cal
 };
 async function stamp($) {
   const at = await $.clock.now();
-  await update($, now$1, () => at);
+  await update($, now, () => at);
   return at;
 }
 function onReports(on) {
@@ -5662,9 +6030,8 @@ function onReports(on) {
       return { result: "ignored: only the main session reports the flow" };
     const input = e;
     const prev = await read($, flow$3);
-    if (isNewFlow(prev, input) && input.title !== undefined)
-      await update($, agents$4, (list) => list.filter(isRunning));
-    const next = await update($, flow$3, (p) => mergeFlow(p, input));
+    const startedAt = isNewFlow(prev, input) ? await $.clock.now() : prev?.startedAt;
+    const next = await update($, flow$3, (p) => ({ ...mergeFlow(p, input), ...startedAt === undefined ? {} : { startedAt } }));
     const view = deriveJob({ flow: next, agents: [], job: null, tasks: [] });
     return { result: `ok: ${view?.label ?? ""}` };
   });
@@ -5674,7 +6041,7 @@ function onReports(on) {
       return { result: "ignored: only subagents report steps" };
     const input = e;
     const at = await $.clock.now();
-    const list = await update($, agents$4, (all) => patchRun(all, agentId, (a) => heard(stepReport(a, input), at)));
+    const list = await writeAgents($, (all) => patchRun(all, agentId, (a) => heard(stepReport(a, input), at)));
     return { result: list.some((a) => a.agentId === agentId) ? "ok" : `ignored: no panel row for agent ${agentId}` };
   });
 }
@@ -5704,9 +6071,9 @@ function onLaunches(on) {
     const plan = e.parentAgentId ? undefined : await planOf($).catch(() => {
       return;
     });
-    await update($, agents$4, (list) => addRun(list, { ...spawn, ...who, planStep: planStepOf(plan) }));
+    await writeAgents($, (list) => addRun(list, { ...spawn, ...who, planStep: planStepOf(plan) }));
     if (!e.parentAgentId) {
-      const main = (await read($, agents$4)).find((a) => a.isMain === true && a.status === "running")?.description;
+      const main = (await read($, agents$3)).find((a) => a.isMain === true && isOpen(a))?.description;
       const asked = main === t().mainTask ? undefined : main;
       await update($, job$2, (prev) => joinJob(prev, id, at, asked));
     }
@@ -5715,17 +6082,19 @@ function onLaunches(on) {
   on("state.set", { plugin: "plan-steps", key: "tasks" }, async ($, e, next) => {
     const result = await next(e);
     const at = await $.clock.now();
-    const list = await read($, agents$4);
+    const list = await read($, agents$3);
     if (movedOn(list, e.value, at) !== list)
-      await update($, agents$4, (runs) => movedOn(runs, e.value, at));
+      await writeAgents($, (runs) => movedOn(runs, e.value, at));
     return result;
   });
   on("prompt.submit", async ($, e, next) => {
     const result = await next(e);
-    if (e.origin.kind === "task-notification")
+    if (e.origin.kind === "task-notification") {
+      await noticed($, e.text);
       return result;
+    }
     asked = titleOf$1(e.text);
-    const list = await read($, agents$4);
+    const list = await read($, agents$3);
     const before = await read($, job$2);
     const kept = isSame(sealJob(before, list), before) ? before : await update($, job$2, (prev) => sealJob(prev, list));
     const open = await read($, tasks$2);
@@ -5744,27 +6113,21 @@ function onActivity(on) {
     const who = agentId ?? MAIN_ID;
     const id = typeof call.tool_use_id === "string" ? call.tool_use_id : undefined;
     const isModelCall = next.origin.plugin === "engine";
+    const list = await read($, agents$3);
     const isNewRow = isModelCall && agentId === undefined && id !== undefined && !NO_ROW.test(name) && await read($, crewRow$1) !== id;
-    if (isNewRow && (await read($, agents$4)).some((a) => a.isMain !== true && isRunning(a)))
+    if (isNewRow && list.some((a) => a.isMain !== true && isWorking$1(a)))
       await update($, crewRow$1, () => id ?? "");
-    const isTracked = isModelCall && name !== STEP_TOOL && (await read($, agents$4)).some((a) => a.agentId === who);
-    if (isTracked) {
-      const at = await $.clock.now();
-      const facts = { call, at, id };
-      await update($, agents$4, (list) => patchRun(list, who, (a) => outsideCall(heard(openEvent(touchFile(toolActivity(a, call), facts), facts), at), facts)));
-    }
+    const isTracked = isModelCall && name !== STEP_TOOL && list.some((a) => a.agentId === who);
+    const at = await $.clock.now();
+    const closeCall = isTracked ? trackCall($, who, { call, at, id }) : undefined;
     const result = await next(e);
-    if (isTracked) {
-      const facts = { id, tool: name, at: await $.clock.now(), isError: result.deny !== undefined || result.isError === true };
-      const seen = { call, at: facts.at, result: result.result, isClosed: true };
-      await update($, agents$4, (list) => patchRun(list, who, (a) => outsideCall(heard(closeEvent(a, facts), facts.at), seen)));
-    }
+    await closeCall?.(result);
     if (!TASK_TOOLS.includes(name) || result.deny !== undefined || result.isError)
       return result;
-    if (agentId)
-      await update($, agents$4, (list) => patchRun(list, agentId, (a) => ownTasks(a, call, result.result)));
-    else
-      await update($, tasks$2, (list) => applyTaskTool(list, call, result.result));
+    if (agentId && !isTracked)
+      await writeAgents($, (all) => patchRun(all, agentId, (a) => ownTasks(a, call, result.result)));
+    else if (!agentId)
+      await update($, tasks$2, (all) => applyTaskTool(all, call, result.result));
     return result;
   }).catch(($, e, next) => next(e));
 }
@@ -5780,6 +6143,12 @@ async function countTurn$1($, e) {
     return { ...was, busyMs: was.busyMs + (e.durationMs ?? 0), turns: was.turns + 1, lastCost: was.costBefore > 0 ? Math.max(0, cost - was.costBefore) : 0, costBefore: cost, turnAt: 0 };
   });
 }
+async function foldRoster($, at) {
+  const roster = await $.agent.list().catch(() => null);
+  const list = await read($, agents$3);
+  if (roster && reconcile(list, roster, at) !== list)
+    await writeAgents($, (runs) => reconcile(runs, roster, at));
+}
 function onSteps(on) {
   on("turn.step", async function* ($, e, next) {
     const agentId = e.agentId ?? MAIN_ID;
@@ -5787,10 +6156,11 @@ function onSteps(on) {
     if (!e.agentId && e.index === 0) {
       const title = asked;
       asked = undefined;
-      await update($, agents$4, (list) => mainAwake(list, { title, at: sent }));
+      await writeAgents($, (list) => mainAwake(list, { title, at: sent }));
       await update($, tally, (x) => ({ ...NO_TALLY, ...x, turnAt: sent }));
+      await foldRoster($, sent);
     }
-    await update($, agents$4, (list) => patchRun(list, agentId, (a) => ({ ...heard(a, sent), stepAt: sent })));
+    await writeAgents($, (list) => patchRun(list, agentId, (a) => ({ ...heard(wake(a, sent), sent), stepAt: sent })));
     const result = yield* next(e);
     const usage = result.usage;
     const facts = usage && { model: usage.model || e.model, effort: e.effort, usage };
@@ -5799,18 +6169,17 @@ function onSteps(on) {
       await update($, tally, (x) => ({ ...NO_TALLY, ...x, tokens: (x?.tokens ?? 0) + tokensOf(usage) }));
     const step = { answer: result.answer, calls: result.toolUses.length, sentAt: sent };
     const wrote = e.agentId ? "" : textKey(result.answer);
-    if (wrote !== "" && (await read($, agents$4)).some((a) => a.isMain !== true && isRunning(a)))
+    if (wrote !== "" && (await read($, agents$3)).some((a) => a.isMain !== true && isWorking$1(a)))
       await update($, crewRow$1, () => wrote);
-    await update($, agents$4, (list) => patchRun(list, agentId, (a) => heard({ ...withReason(facts ? stepUsage(reopen(a), facts) : a, step), stepAt: undefined }, at)));
-    if (e.agentId && result.stopReason === "end_turn" && result.toolUses.length === 0) {
-      await update($, agents$4, (list) => patchRun(list, agentId, (a) => endRun(a, { reason: "answer", at, answer: result.answer })));
-    }
+    const isAnswer = e.agentId !== undefined && result.stopReason === "end_turn" && result.toolUses.length === 0;
+    const stepped = (a) => heard({ ...withReason(facts ? stepUsage(a, facts) : a, step), stepAt: undefined }, at);
+    await writeAgents($, (list) => patchRun(list, agentId, (a) => isAnswer ? endRun(stepped(a), { reason: "answer", at, answer: result.answer }) : stepped(a)));
     return result;
   });
   on("turn.complete", async ($, e, next) => {
     const agentId = e.agentId ?? MAIN_ID;
     const at = await stamp($);
-    await update($, agents$4, (list) => patchRun(list, agentId, (a) => endRun(a, { reason: e.reason, at, answer: e.answer, usage: e.usage })));
+    await writeAgents($, (list) => patchRun(list, agentId, (a) => endRun(a, { reason: e.reason, at, answer: e.answer, usage: e.usage })));
     await countTurn$1($, e).catch((cause) => $.ui.log(`savvy-progress: could not count the turn: ${String(cause)}`, { to: "debug" }));
     return next(e);
   });
@@ -5834,6 +6203,7 @@ function onEvents(on) {
   onLaunches(on);
   onActivity(on);
   onSteps(on);
+  onWakes(on);
 }
 
 const HOME_LABEL = "‹ modz";
@@ -6117,7 +6487,7 @@ function aboutTree(ui, a, planSaid) {
     key: `about-${a.id}`,
     flexDirection: "column",
     rowGap: 0
-  }, a.status === "running" && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why), path !== "" && Markdown ? h(Markdown, {
+  }, isWorking$1(a) && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why), path !== "" && Markdown ? h(Markdown, {
     key: `about-log-${a.id}`,
     dimColor: true,
     text: `**${s.aboutLog}:** ${s.aboutLogText}: ${linkOf$1(path)}`
@@ -6256,7 +6626,7 @@ function turnTree(ui, a, o) {
     bold: true
   }, who), answer || h(Text, null, o.ctx.isDesktop ? breakable(o.turn.text) : o.turn.text));
 }
-const isAwaited = (a, turns, isNowShown) => turns.at(-1)?.from === "you" || a.status === "running" && !isNowShown && a.outside === undefined;
+const isAwaited = (a, turns, isNowShown) => turns.at(-1)?.from === "you" || isWorking$1(a) && !isNowShown && a.outside === undefined;
 function tailTree(ui, a, o) {
   const { turns, isNowShown } = o;
   const { Text } = ui;
@@ -6292,48 +6662,9 @@ const hrefOf = (path) => `file://${encodeURI(path)}`;
 const linkOf = (path) => `[${nameOf(path).replace(/([\\`*_[\]<>])/g, "\\$1")}](<${hrefOf(path)}>)`;
 const filesMarkdown = (paths) => paths.filter((path) => path.startsWith("/")).map(linkOf).join(" · ");
 
-const SECOND = 1000;
-const PATH = /^[~.]?\//;
-const agoOf = (ms) => ms < SECOND ? t().now : t().ago(roughSpan(ms));
-const stateOf = (a, last) => {
-  if (a.status !== "running")
-    return a.status;
-  if (!last)
-    return "starting";
-  return last.endAt === undefined ? "call" : "thinking";
-};
-const verbOf = (a, state, kind) => {
-  const s = t();
-  const last = a.history?.at(-1);
-  if (state === "call")
-    return last?.why ?? last?.plain ?? s.doing[kind];
-  if (state === "thinking")
-    return s.thinking;
-  if (state === "starting")
-    return s.starting;
-  if (state === "done")
-    return s.completed;
-  return a.endReason === "aborted" ? s.aborted : s.failedNow;
-};
-function nowOf(a, at) {
-  const last = a.history?.at(-1);
-  const state = stateOf(a, last);
-  const kind = last ? kindOf(last.tool) : "other";
-  const isLatest = last !== undefined && last.tool === a.lastTool;
-  const target = (isLatest ? a.lastDetail : undefined) ?? last?.target ?? "";
-  const verb = verbOf(a, state, kind);
-  if (!last)
-    return { state, kind, verb, tool: "", target: "", isPath: false, span: "" };
-  const span = state === "call" ? roughSpan(at - last.at) : agoOf(at - last.at);
-  const said = state === "call" ? undefined : last.why ?? (last.plain && doneOf(last.plain, plainLang()));
-  if (said)
-    return { state, kind, verb, tool: said, target: "", isPath: false, span };
-  return { state, kind, verb, tool: last.tool, target, isPath: PATH.test(target), span };
-}
-
 const STEPS_SHOWN = 5;
 const FILES_SHOWN = 6;
-const NOW_KEY = { call: "claude", thinking: "claude", starting: "claude", done: "subtle", failed: "error" };
+const NOW_KEY = { call: "claude", thinking: "claude", starting: "claude", waiting: "subtle", quiet: "warning", done: "subtle", failed: "error", ended: "subtle" };
 const capital = (s) => upper(s.charAt(0)) + s.slice(1);
 const wrapOf = (ctx) => ctx.isDesktop ? "wrap" : "truncate-end";
 function nowTree(ui, a, ctx) {
@@ -6397,13 +6728,14 @@ function stepsTree(ui, a, ctx) {
   const list = a.history ?? [];
   const isAll = ctx.logOpen === a.id;
   const first = isAll ? 0 : Math.max(0, list.length - STEPS_SHOWN);
-  const isLive = a.status === "running";
+  const isLive = isOpen(a);
+  const count = list.length < a.toolCount ? `${list.length}/${a.toolCount}` : String(list.length);
   const shown = list.slice(first).map((e, i) => ({ e, index: first + i })).reverse();
   return h(Box, {
     key: `steps-${a.id}`,
     flexDirection: "column",
     rowGap: ctx.isDesktop ? 1 : 0
-  }, shown.map(({ e, index }) => stepTree(ui, e, { ...ctx, id: a.id, isLive, index })), list.length > STEPS_SHOWN && toggleTree(ui, { key: `log-${a.id}`, label: t().logOpen, isOpen: isAll, note: isAll ? "" : String(list.length), onPress: () => ctx.onLog(a.id) }));
+  }, shown.map(({ e, index }) => stepTree(ui, e, { ...ctx, id: a.id, isLive, index })), list.length > STEPS_SHOWN && toggleTree(ui, { key: `log-${a.id}`, label: t().logOpen, isOpen: isAll, note: isAll ? "" : count, onPress: () => ctx.onLog(a.id) }));
 }
 function fileText(ui, f) {
   const { Text } = ui;
@@ -6467,7 +6799,7 @@ function actionsTree(ui, a, ctx) {
     return null;
   const s = t();
   const name = lookOf$1(a).name;
-  const isRunning = a.status === "running";
+  const isRunning = isOpen(a);
   const field = a.outside === undefined && Input && h(Input, {
     key: `send-${a.id}`,
     label: s.message,
@@ -6538,7 +6870,8 @@ function resultTree(ui, a, ctx) {
   const answers = answersTree(ui, a, { ...ctx, isNowShown });
   if (!isNowShown && answers.length === 0)
     return null;
-  const title = a.status === "running" ? s.saysNow : a.status === "done" ? s.saysFound : s.saysEnded;
+  const kind = kindOf$3(a);
+  const title = isOpen(a) ? s.saysNow : kind === "done" && s.saysFound || s.saysEnded;
   const body = h(Box, {
     flexDirection: "column",
     rowGap: 1
@@ -6619,19 +6952,18 @@ function outsideTree(ui, a, key, isStateSaid = false) {
 
 const FRAME_PX = 34;
 const FRAME_COLS = 4;
-const GLYPH = { running: "●", done: "✓", failed: "✗" };
-const STATUS_KEY = { running: "claude", done: "subtle", failed: "error" };
+const GLYPH = { running: "●", waiting: "◌", done: "✓", failed: "✗", ended: "–" };
+const STATUS_KEY = { running: "claude", waiting: "subtle", done: "subtle", failed: "error", ended: "subtle" };
 const statusWord = (a, stuck) => {
   const s = t();
   if (stuck)
     return stuck.reason;
-  if (a.status === "running")
-    return s.isRunning;
-  if (a.status === "done")
-    return s.isFinished;
-  return a.endReason === "aborted" ? s.aborted : s.failedNow;
+  const crew = crewStateOf(a);
+  const words = { working: s.isRunning, waiting: waitWord(crew), silent: s.isRunning, done: s.isFinished, stopped: s.aborted, failed: s.failedNow, ended: s.rowEnded.gone };
+  return words[crew.kind];
 };
-const statusKey = (a, stuck) => stuck ? "warning" : STATUS_KEY[a.status] ?? "subtle";
+const KIND_STATUS = { working: "running", waiting: "waiting", silent: "running", done: "done", stopped: "failed", failed: "failed", ended: "ended" };
+const statusKey = (a, stuck) => stuck ? "warning" : STATUS_KEY[KIND_STATUS[kindOf$3(a)]] ?? "subtle";
 const doingOf = (a) => {
   const said = a.reason?.text.split(`
 `).find((line) => line.trim())?.trim();
@@ -6640,9 +6972,9 @@ const doingOf = (a) => {
 };
 function sayOf(a) {
   const s = t();
-  if (a.status === "running")
+  if (isOpen(a))
     return { lead: s.saysNow, text: doingOf(a) };
-  if (a.status === "done")
+  if (kindOf$3(a) === "done")
     return { lead: s.saysFound, text: findingOf(a.answer) || stepsOf(a) || s.completed };
   return { lead: s.saysStopped, text: a.lastPlain ? doneOf(a.lastPlain, plainLang()) : a.lastTool ?? statusWord(a, null) };
 }
@@ -6688,7 +7020,7 @@ function markOf(ui, a, ctx, stuck) {
   if (!ctx.isDesktop)
     return h(Text, {
       color: statusKey(a, stuck)
-    }, GLYPH[a.status] ?? "●");
+    }, GLYPH[KIND_STATUS[kindOf$3(a)]] ?? "●");
   const crab = cardCrabSvg({ ...dressOf(a), look: lookOf$1(a) });
   const alt = [lookOf$1(a).name, tradeWord(a)].filter(Boolean).join(" · ");
   return h(Box, {
@@ -6697,7 +7029,7 @@ function markOf(ui, a, ctx, stuck) {
 }
 function nameLine(ui, a, ctx, stuck) {
   const { Box, Text } = ui;
-  const isLive = ctx.isDesktop && a.status === "running" && !stuck;
+  const isLive = ctx.isDesktop && isWorking$1(a) && !stuck;
   const pulse = { source: pulseSvg(), alt: t().isRunning, width: PULSE, height: PULSE };
   return h(Box, {
     flexDirection: "row",
@@ -6726,8 +7058,8 @@ function sayTree(ui, a, ctx) {
   const say = a.outside ? courierSay(a) : sayOf(a);
   if (say === null || ctx.selected === a.id)
     return null;
-  const isEnded = a.status !== "running";
-  const mark = ctx.isDesktop && isEnded && picture(ui, { key: "end", at: `end-${a.id}`, pic: { source: outcomeSvg(a.status === "done"), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } });
+  const isEnded = !isOpen(a);
+  const mark = ctx.isDesktop && isEnded && picture(ui, { key: "end", at: `end-${a.id}`, pic: { source: outcomeSvg(kindOf$3(a) === "done"), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } });
   const line = h(Text, {
     dimColor: isEnded,
     maxLines: ctx.isDesktop ? 2 : 1,
@@ -6902,28 +7234,29 @@ function pageActOf(value) {
 
 const deliveryText = (result) => result.isDelivered ? t().delivered : t().notDelivered(result.reason ?? "");
 
-const agents$3 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const agents$2 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$2 = atom({ plugin: "savvy-progress", key: "flow" }, null);
-const minute$1 = atom({ plugin: "savvy-progress", key: "minute" }, 0);
+const minute$2 = atom({ plugin: "savvy-progress", key: "minute" }, 0);
 const panel = atom({ plugin: "savvy-progress", key: "panel" }, {});
 const limit$1 = atom({ plugin: "savvy-progress", key: "limit" }, null);
 const types$1 = atom({ plugin: "savvy-progress", key: "types" }, BUILTIN_TYPES);
 const crab$1 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
 const chats$2 = atom({ plugin: "savvy-progress", key: "chats" }, []);
+const crewGone = atom({ plugin: "savvy-progress", key: "crewGone" }, { done: 0, failed: 0, stopped: 0, ended: 0 });
 const MIN_COLS = 24;
 const DEFAULT_COLS = 40;
 async function sendTo($, id, text) {
   const message = text.trim();
   if (!message)
     return;
-  const run = (await read($, agents$3)).find((a) => a.id === id);
+  const run = (await read($, agents$2)).find((a) => a.id === id);
   const sent = await $.session.send({ to: { agentId: run?.agentId ?? id }, text: message });
   if (!sent.isDelivered) {
     $.ui.toast(deliveryText(sent));
     return;
   }
   const at = await $.clock.now();
-  await update($, agents$3, (list) => list.map((a) => a.id === id ? askedAgain(a, message, at) : a));
+  await writeAgents($, (list) => list.map((a) => a.id === id ? wake(askedAgain(a, message, at), at) : a));
 }
 async function requestStop($, agentId) {
   const ran = await $.tool.call({ tool: "TaskStop", task_id: agentId });
@@ -6931,9 +7264,13 @@ async function requestStop($, agentId) {
 }
 async function stopAgent($, id) {
   try {
-    const run = (await read($, agents$3)).find((a) => a.id === id);
+    const run = (await read($, agents$2)).find((a) => a.id === id);
     const isStopped = await requestStop($, run?.agentId ?? id);
     $.ui.toast(isStopped ? t().stopAsked : t().stopRefused);
+    if (!isStopped)
+      return;
+    const at = await $.clock.now();
+    await writeAgents($, (list) => list.map((a) => a.id === id && a.status === "running" ? endRun(a, { reason: "aborted", at }) : a));
   } catch (error) {
     $.ui.log(`savvy-progress: stop failed (${String(error)})`, { to: "debug" });
     $.ui.toast(t().stopFailed);
@@ -6941,14 +7278,15 @@ async function stopAgent($, id) {
 }
 async function paneData($) {
   return paneDataOf({
-    list: await read($, agents$3),
+    list: await read($, agents$2),
     flow: await read($, flow$2),
-    now: Math.max(await read($, minute$1), await $.clock.now()),
+    now: Math.max(await read($, minute$2), await $.clock.now()),
     panel: await read($, panel),
     limit: await read($, limit$1),
     types: await read($, types$1),
     crab: await read($, crab$1),
-    chats: await read($, chats$2)
+    chats: await read($, chats$2),
+    gone: await read($, crewGone)
   });
 }
 const draftOf = (draft) => draft ?? blankDraft();
@@ -6969,7 +7307,7 @@ async function startTask($, type, text) {
     const at = await $.clock.now();
     const spawn = { id: id ?? `task-${at}`, agentId: id, type, description, brief: prompt, model: started.model, isAsked: true, at };
     const isKnown = (a) => a.agentId !== undefined && a.agentId === id;
-    const list = await update($, agents$3, (prev) => prev.some(isKnown) ? prev.map((a) => isKnown(a) ? { ...a, isAsked: true } : a) : addRun(prev, spawn));
+    const list = await writeAgents($, (prev) => prev.some(isKnown) ? prev.map((a) => isKnown(a) ? { ...a, isAsked: true } : a) : addRun(prev, spawn));
     await update($, panel, (prev) => ({ ...prev, selected: spawn.id, draft: { ...draftOf(prev.draft), isOpen: false, notice: undefined } }));
     const run = list.find((a) => a.id === spawn.id);
     $.ui.toast(t().launched(run ? lookOf$1(run).name : type));
@@ -7016,9 +7354,9 @@ async function drawnPane($, ui, room) {
   }, home, body);
 }
 async function plainOf($, ui) {
-  const list = await read($, agents$3).catch(() => []);
-  const lines = [...list].sort((a, b) => Number(b.status === "running") - Number(a.status === "running"));
-  return plainPane(ui, { notice: t().paneFailed, lines: lines.map((a) => `${a.status === "running" ? "● " : ""}${a.description || a.type}`) });
+  const list = await read($, agents$2).catch(() => []);
+  const lines = [...list].sort((a, b) => Number(isWorking$1(b)) - Number(isWorking$1(a)));
+  return plainPane(ui, { notice: t().paneFailed, lines: lines.map((a) => `${isWorking$1(a) ? "● " : ""}${a.description || a.type}`) });
 }
 const logOf = ($) => (text) => $.ui.log(`savvy-progress: ${text}`, { to: "debug" });
 async function reopenPane($) {
@@ -7061,7 +7399,7 @@ function onPane(on) {
 const self = atom({ plugin: "savvy-progress", key: "self" }, null);
 const chats$1 = atom({ plugin: "savvy-progress", key: "chats" }, []);
 const crab = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
-const agents$2 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const agents$1 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$1 = atom({ plugin: "savvy-progress", key: "flow" }, null);
 const job$1 = atom({ plugin: "savvy-progress", key: "job" }, null);
 const tasks$1 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
@@ -7088,7 +7426,7 @@ async function publish($, isBeat) {
   const id = await $.session.id();
   if (id === mine.endedId)
     return;
-  const beat = beatOf(mine, await $.clock.now(), sharedOf(await read($, agents$2)));
+  const beat = beatOf(mine, await $.clock.now(), sharedOf(await read($, agents$1)));
   if (!isBeat && id === mine.id && isSame(bodyOf(beat), mine.sent))
     return;
   if (mine.id && mine.id !== id)
@@ -7120,7 +7458,7 @@ async function scan($) {
   await syncHub$1($);
 }
 async function syncHub$1($) {
-  const sources = { flow: await read($, flow$1), agents: await read($, agents$2), job: await read($, job$1), tasks: await read($, tasks$1) };
+  const sources = { flow: await read($, flow$1), agents: await read($, agents$1), job: await read($, job$1), tasks: await read($, tasks$1) };
   const shown = hubCardOf({ ...sources, chats: await read($, chats$1) });
   if (isShowing(await read($, hub$1), shown))
     return;
@@ -7142,10 +7480,16 @@ async function beat($) {
     log($, "no chat heartbeat this beat", error);
   }
 }
+async function isChatsShown($) {
+  if ((await $.ui.panes()).some((pane) => pane.id === PANE))
+    return true;
+  return (await $.state.get({ plugin: "modz", key: "stage" })).value?.pane === HUB_PANE;
+}
 async function glance($) {
   try {
     await publish($, false);
-    await scan($);
+    if (await isChatsShown($))
+      await scan($);
   } catch (error) {
     log($, "no look at the other chats this time", error);
   }
@@ -7259,6 +7603,68 @@ function onPresence(on) {
   onAsks(on);
 }
 
+function blocksOf(css) {
+  const blocks = [];
+  let at = 0;
+  while (at < css.length) {
+    const open = css.indexOf("{", at);
+    if (open === -1)
+      break;
+    let depth = 1;
+    let close = open + 1;
+    for (;close < css.length && depth > 0; close++)
+      depth += css[close] === "{" ? 1 : css[close] === "}" ? -1 : 0;
+    blocks.push({ prelude: css.slice(at, open).trim(), body: css.slice(open + 1, close - 1) });
+    at = close;
+  }
+  return blocks;
+}
+function selectorsOf(prelude) {
+  const parts = [];
+  let depth = 0;
+  let from = 0;
+  for (let i = 0;i < prelude.length; i++) {
+    const ch = prelude[i];
+    if (ch === "(")
+      depth++;
+    else if (ch === ")")
+      depth--;
+    else if (ch === "," && depth === 0) {
+      parts.push(prelude.slice(from, i));
+      from = i + 1;
+    }
+  }
+  return [...parts, prelude.slice(from)];
+}
+const classesIn = (text) => [...text.matchAll(/\.([\w-]+)/g)].map((match) => match[1] ?? "");
+const isUsed = (selector, used) => {
+  const anyOf = [...selector.matchAll(/:is\(([^)]*)\)/g)].map((match) => classesIn(match[1] ?? ""));
+  const plain = classesIn(selector.replace(/:is\([^)]*\)/g, ""));
+  return plain.every((name) => used.has(name)) && anyOf.every((group) => group.some((name) => used.has(name)));
+};
+const usedClasses = (markup) => new Set([...markup.matchAll(/class="([^"]*)"/g)].flatMap((match) => (match[1] ?? "").split(/\s+/).filter(Boolean)));
+function keptRules(css, used) {
+  return blocksOf(css).flatMap((block) => {
+    if (block.prelude.startsWith("@keyframes"))
+      return [block];
+    if (!block.prelude.startsWith("@"))
+      return selectorsOf(block.prelude).some((one) => isUsed(one, used)) ? [block] : [];
+    const inner = keptRules(block.body, used);
+    return inner.length > 0 ? [{ prelude: block.prelude, body: inner.map((b) => `${b.prelude}{${b.body}}`).join("") }] : [];
+  });
+}
+const namedIn = (rules) => new Set(rules.flatMap((rule) => [...rule.body.matchAll(/animation(?:-name)?\s*:\s*([\w-]+)/g)].map((match) => match[1] ?? "")));
+function prunedCss(css, markup) {
+  const rules = keptRules(css, usedClasses(markup));
+  const plain = rules.filter((rule) => !rule.prelude.startsWith("@keyframes"));
+  const named = namedIn(plain.flatMap((rule) => rule.prelude.startsWith("@") ? blocksOf(rule.body) : [rule]));
+  const kept = rules.filter((rule) => !rule.prelude.startsWith("@keyframes") || named.has(rule.prelude.replace("@keyframes", "").trim()));
+  return kept.map((rule) => `${rule.prelude}{${rule.body}}`).join(`
+`);
+}
+const stylesOf = (source) => [...source.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((match) => match[1] ?? "").join(`
+`);
+
 const GRID = { feet: 26 };
 const CRAB = { w: 66, h: 44, x: 24, feetPad: 3 };
 const THOUGHT_DROP = 7;
@@ -7277,10 +7683,24 @@ function mergedLines(history) {
   }
   return lines;
 }
-function linesOf(run, hasResult) {
+const restLine = (crew, quiet) => {
+  if (crew.kind === "waiting")
+    return { text: waitWord(crew), count: 1, state: "waiting" };
+  return crew.kind === "silent" && quiet !== "" ? { text: quiet, count: 1, state: "quiet" } : undefined;
+};
+function linesOf(run, hasResult, quiet) {
+  const crew = crewStateOf(run);
+  const isOpen = crew.kind === "working" || crew.kind === "silent" || crew.kind === "waiting";
+  const lines = workLines(run, hasResult, isOpen);
+  const now = restLine(crew, quiet);
+  if (now === undefined)
+    return lines;
+  return [...lines.at(-1)?.state === "live" ? lines.slice(0, -1) : lines, now];
+}
+function workLines(run, hasResult, isOpen) {
   const merged = mergedLines(run.history ?? []);
   const done = (line) => ({ text: doneOf(line.text, plainLang()), count: line.count, state: line.isError ? "failed" : "done" });
-  if (!isRunning(run))
+  if (!isOpen)
     return hasResult ? [] : merged.slice(-1).map(done);
   const now = merged.at(-1);
   if (now === undefined)
@@ -7289,7 +7709,7 @@ function linesOf(run, hasResult) {
   return [...before === undefined ? [] : [done(before)], { text: now.text, count: now.count, state: "live" }];
 }
 function whyOf(run, isPlanSaid) {
-  if (!isRunning(run))
+  if (crewStateOf(run).kind !== "working")
     return "";
   const because = run.history?.at(-1)?.because;
   if (because)
@@ -7311,12 +7731,17 @@ function firstSentences(report) {
   return said;
 }
 function resultOf(run) {
-  if (run.status === "done")
+  const kind = crewStateOf(run).kind;
+  if (kind === "done")
     return run.answer ? firstSentences(run.answer) : t().rowEnded.done;
-  if (run.status !== "failed")
-    return "";
-  if (run.endReason === "aborted")
+  if (kind === "waiting" && run.status === "done")
+    return run.answer ? firstSentences(run.answer) : "";
+  if (kind === "ended")
+    return t().rowEnded.gone;
+  if (kind === "stopped")
     return t().rowEnded.stopped;
+  if (kind !== "failed")
+    return "";
   const reason = CODE_WORD.test(run.endReason ?? "") ? "" : run.endReason;
   return reason ? `${t().rowEnded.failed}: ${reason}` : t().rowEnded.failed;
 }
@@ -7328,46 +7753,68 @@ function crabAt(run, stand) {
   const moving = `<g class="once${stand.kind === undefined ? "" : ` mv-${stand.kind}`}">${who}</g>`;
   return `<g transform="translate(${CRAB.x},${CRAB.h - CRAB.feetPad})"><g class="${stand.arrival}">${moving}</g></g>`;
 }
-function crabPic(run) {
-  const isAtWork = isRunning(run);
+const SOURCES = new Map;
+const SOURCES_MAX = 64;
+function sourceOf(body) {
+  const known = SOURCES.get(body);
+  if (known !== undefined)
+    return known;
+  const css = prunedCss(stylesOf(paneSvg(CRAB.w, CRAB.h, SCENE_CSS + ROW_CSS)), body);
+  const source = `<svg xmlns="http://www.w3.org/2000/svg" width="${CRAB.w}" height="${CRAB.h}" viewBox="0 0 ${CRAB.w} ${CRAB.h}"><style>${css}</style>${body}</svg>`;
+  if (SOURCES.size >= SOURCES_MAX)
+    SOURCES.delete(SOURCES.keys().next().value ?? "");
+  SOURCES.set(body, source);
+  return source;
+}
+const saidOf = (crew, kind, quiet) => {
+  const ended = t().rowEnded;
+  const words = { working: t().rowDoing[kind], waiting: waitWord(crew), silent: quiet || t().rowDoing[kind], done: ended.done, stopped: ended.stopped, failed: ended.failed, ended: ended.gone };
+  return words[crew.kind];
+};
+function crabPic(run, pose = {}) {
+  const quiet = pose.quiet ?? "";
+  const crew = crewStateOf(run);
+  const isAtWork = crew.kind === "working" && pose.isStill !== true;
   const kind = run.lastKind ?? "other";
   const isNew = (run.history ?? []).length <= 1;
   const stand = isAtWork ? { thought: thoughtOf(kind), kind, arrival: isNew ? "born" : "hop" } : { thought: "", arrival: "" };
   const body = `<g class="who"><rect width="${CRAB.w}" height="${CRAB.h}" fill="transparent"/>${crabAt(run, stand)}</g>`;
-  const ended = run.status !== "failed" ? t().rowEnded.done : run.endReason === "aborted" ? t().rowEnded.stopped : t().rowEnded.failed;
-  const said = isAtWork ? t().rowDoing[kind] : ended;
-  return { source: paneSvg(CRAB.w, CRAB.h, SCENE_CSS + ROW_CSS + body), alt: [lookOf$1(run).name, tradeWord(run), said].filter(Boolean).join(" · "), width: CRAB.w, height: CRAB.h };
+  const said = saidOf(crew, kind, quiet);
+  return { source: sourceOf(body), alt: [lookOf$1(run).name, tradeWord(run), said].filter(Boolean).join(" · "), width: CRAB.w, height: CRAB.h };
 }
 function agentCard(run, opts = {}) {
   const result = resultOf(run);
+  const quiet = (opts.at === undefined ? null : stuckOf(run, opts.at))?.reason ?? "";
   return {
     name: lookOf$1(run).name,
     spec: run.outside ? "" : modelLine(run),
     task: opts.isTaskSaid === true ? "" : run.description,
-    lines: linesOf(run, result !== "" && run.status === "done" && run.answer !== undefined),
+    lines: linesOf(run, result !== "" && run.status === "done" && run.answer !== undefined, quiet),
     why: whyOf(run, opts.isPlanSaid === true),
     result,
-    isFailed: run.status === "failed",
-    crab: crabPic(run)
+    isFailed: crewStateOf(run).kind === "failed" || crewStateOf(run).kind === "stopped",
+    isMoving: crewStateOf(run).kind === "working" && opts.isStill !== true,
+    crab: crabPic(run, { quiet, isStill: opts.isStill })
   };
 }
 
 const OWN = new Set([TOOL, STEP_TOOL]);
-const agents$1 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const crewIndex = atom({ plugin: "savvy-progress", key: "crewIndex" }, []);
 const crewRow = atom({ plugin: "savvy-progress", key: "crewRow" }, "");
-const saysPlan = (run) => run.planStep !== undefined && !run.stepNote && !run.history?.at(-1)?.because;
-const isSameStep = (run, above) => above !== undefined && saysPlan(above) && above.planStep?.subject === run.planStep?.subject;
+const minute$1 = atom({ plugin: "savvy-progress", key: "minute" }, 0);
+const isSameStep = (run, above) => above !== undefined && above.planStep !== undefined && above.planStep.subject === run.planStep?.subject && !above.stepNote && !above.history?.at(-1)?.because;
+const isAtWork = (run) => run.kind === undefined ? run.status === "running" : run.kind === "working";
 function crewAt(list, rows, newest) {
   const helpers = list.filter((run) => run.isMain !== true);
   const isHere = (run) => run.toolUseId !== undefined && rows.includes(run.toolUseId);
-  const atWork = helpers.filter(isRunning);
+  const atWork = helpers.filter(isAtWork);
   const following = newest === "" ? atWork.filter(isHere) : rows.includes(newest) ? atWork : [];
-  return [...following, ...helpers.filter((run) => !isRunning(run) && isHere(run))];
+  return [...following, ...helpers.filter((run) => !isAtWork(run) && isHere(run))];
 }
 const isOwnTool = (tool) => OWN.has(tool);
 const isQuietCall = (call) => isOwnTool(call.tool) && !call.isErrored && call.isInterrupted !== true;
-const MARK = { live: "●", done: "✓", failed: "✗" };
-const MARK_COLOR = { live: "claude", done: undefined, failed: "error" };
+const MARK = { live: "●", waiting: "◌", quiet: "◌", done: "✓", failed: "✗" };
+const MARK_COLOR = { live: "claude", waiting: undefined, quiet: "warning", done: undefined, failed: "error" };
 const lineOf = (ui, line, key) => {
   const { Text } = ui;
   return h(Text, {
@@ -7375,7 +7822,7 @@ const lineOf = (ui, line, key) => {
     weight: line.state === "live" ? "medium" : undefined
   }, h(Text, {
     color: MARK_COLOR[line.state],
-    dimColor: line.state === "done"
+    dimColor: line.state === "done" || line.state === "waiting"
   }, `${MARK[line.state]} `), line.text, line.count > 1 ? h(Text, {
     dimColor: true
   }, ` ×${line.count}`) : null);
@@ -7392,7 +7839,7 @@ const cardOf = (ui, card, run) => {
     alt: card.crab.alt,
     width: card.crab.width,
     height: card.crab.height,
-    isInteractive: true
+    isInteractive: card.isMoving
   }), h(Box, {
     flexDirection: "column",
     flexShrink: 1,
@@ -7407,11 +7854,22 @@ const cardOf = (ui, card, run) => {
     color: card.isFailed ? "error" : undefined
   }, card.isFailed ? `✗ ${card.result}` : `→ ${card.result}`), outsideTree(ui, run, `outside-${run.id}`)));
 };
-const crewOf = (ui, workers, row = "") => {
-  const atWork = workers.filter(isRunning);
-  const cards = [...atWork, ...workers.filter((worker) => !isRunning(worker))];
-  return cards.map((worker, i) => cardOf(ui, agentCard(worker, { isPlanSaid: isRunning(worker) && isSameStep(worker, atWork[i - 1]), isTaskSaid: row !== "" && worker.toolUseId === row }), worker));
-};
+const MOVING_MAX = 4;
+const movingOf = (index) => new Set(index.filter(isAtWork).slice(-MOVING_MAX).map((spot) => spot.id));
+async function crewOf(ui, $, where) {
+  const row = where.row ?? "";
+  const at = await read($, minute$1);
+  const moving = movingOf(await read($, crewIndex));
+  const runs = new Map((await cardsOf($, where.spots)).map((run) => [run.id, run]));
+  return where.spots.flatMap((spot, i) => {
+    const run = runs.get(spot.id);
+    if (run === undefined)
+      return [];
+    const above = where.spots[i - 1];
+    const isPlanSaid = isAtWork(spot) && isSameStep(run, above === undefined ? undefined : runs.get(above.id));
+    return [cardOf(ui, agentCard(run, { isPlanSaid, isTaskSaid: row !== "" && run.toolUseId === row, at, isStill: !moving.has(run.id) }), run)];
+  });
+}
 const nothing = (ui) => {
   const { Box } = ui;
   return h(Box, null);
@@ -7420,7 +7878,7 @@ function onTranscript(on) {
   on("ui.render", { component: "ToolUse" }, async ($, e, next) => {
     if (isQuietCall(e.props))
       return nothing($.ui.resolve(e));
-    const crew = e.surface === "desktop" ? crewAt(await read($, agents$1), [e.props.tool_use_id], await read($, crewRow)) : [];
+    const crew = e.surface === "desktop" ? crewAt(await read($, crewIndex), [e.props.tool_use_id], await read($, crewRow)) : [];
     if (crew.length === 0)
       return next(e);
     const ui = $.ui.resolve(e);
@@ -7428,12 +7886,12 @@ function onTranscript(on) {
     return pinned(e, h(Box, {
       flexDirection: "column",
       rowGap: 1
-    }, await next(e), crewOf(ui, crew, e.props.tool_use_id)));
+    }, await next(e), await crewOf(ui, $, { spots: crew, row: e.props.tool_use_id })));
   });
   on("ui.render", { component: "AssistantMessage" }, async ($, e, next) => {
     const newest = await read($, crewRow);
     const row = textKey(e.props.text);
-    const crew = e.surface === "desktop" ? crewAt(await read($, agents$1), [isNewestWords(row, newest) ? newest : row], newest) : [];
+    const crew = e.surface === "desktop" ? crewAt(await read($, crewIndex), [isNewestWords(row, newest) ? newest : row], newest) : [];
     if (crew.length === 0)
       return next(e);
     const ui = $.ui.resolve(e);
@@ -7441,7 +7899,7 @@ function onTranscript(on) {
     return pinned(e, h(Box, {
       flexDirection: "column",
       rowGap: 1
-    }, await next(e), crewOf(ui, crew)));
+    }, await next(e), await crewOf(ui, $, { spots: crew })));
   });
   on("ui.render", { component: "ToolResult" }, async ($, e, next) => {
     if (!isQuietCall(e.props))
@@ -7453,7 +7911,7 @@ function onTranscript(on) {
     if (calls.length > 0 && calls.every(isQuietCall))
       return nothing($.ui.resolve(e));
     const rows = calls.flatMap((call) => call.tool_use_id ?? []);
-    const workers = e.surface === "desktop" ? crewAt(await read($, agents$1), rows, await read($, crewRow)) : [];
+    const workers = e.surface === "desktop" ? crewAt(await read($, crewIndex), rows, await read($, crewRow)) : [];
     if (workers.length === 0)
       return next(e);
     const ui = $.ui.resolve(e);
@@ -7461,13 +7919,12 @@ function onTranscript(on) {
     return pinned(e, h(Box, {
       flexDirection: "column",
       rowGap: 1
-    }, await next(e), crewOf(ui, workers)));
+    }, await next(e), await crewOf(ui, $, { spots: workers })));
   });
 }
 
 const transcriptAtom = atom({ plugin: "savvy-progress", key: "transcript" }, "");
 const agents = atom({ plugin: "savvy-progress", key: "agents" }, []);
-const now = atom({ plugin: "savvy-progress", key: "now" }, 0);
 const minute = atom({ plugin: "savvy-progress", key: "minute" }, 0);
 const limit = atom({ plugin: "savvy-progress", key: "limit" }, null);
 const flow = atom({ plugin: "savvy-progress", key: "flow" }, null);
@@ -7581,12 +8038,13 @@ async function scanTypes($) {
 }
 async function syncRoster($) {
   try {
-    const roster = await $.agent.list();
+    const roster = await $.agent.list().catch(() => null);
     const at = await $.clock.now();
     const prev = await read($, agents);
-    if (reconcile(prev, roster, at) === prev)
+    const fold = (list) => withStates(roster === null ? list : reconcile(list, roster, at), at);
+    if (fold(prev) === prev && !isCrewBehind())
       return;
-    await update($, agents, (list) => reconcile(list, roster, at));
+    await writeAgents($, fold);
     await syncHub($);
   } catch (error) {
     $.ui.log(`savvy-progress: no agent list this beat (${String(error)})`, { to: "debug" });
@@ -7596,17 +8054,16 @@ function startBeat($) {
   let idleBeats = 0;
   $.clock.every(TICK_MS, () => {
     (async () => {
-      const isBusy = crewOf$1(await read($, agents)).some(isRunning);
+      const isBusy = crewOf$1(await read($, agents)).some((a) => kindOf$3(a) === "working" || kindOf$3(a) === "silent");
       idleBeats = isBusy ? 0 : idleBeats + 1;
       if (isBusy || idleBeats >= IDLE_ROSTER_BEATS) {
         idleBeats = 0;
         await syncRoster($);
       }
       const list = await read($, agents);
-      if (!list.some(isRunning))
+      if (!list.some((a) => kindOf$3(a) === "working" || kindOf$3(a) === "silent"))
         return;
       const at = await $.clock.now();
-      await update($, now, () => at);
       const whole = Math.floor(at / MINUTE_MS) * MINUTE_MS;
       if (await read($, minute) !== whole)
         await update($, minute, () => whole);
@@ -7661,6 +8118,8 @@ const register = (on, options) => {
       description: t().command
     });
     startBeat($);
+    await syncRoster($);
+    await writeAgents($, (list) => list);
     await seedLimit($);
     await scanTypes($);
     await syncHub($, true);

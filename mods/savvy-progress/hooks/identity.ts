@@ -34,11 +34,12 @@ export const lookAt = (slot: number): Look => ({
   name: nameAt(slot),
 })
 
-// The session's own loop is no crab with a pet name: it is called what it is. So is a courier: by the worker it serves.
+// The session's own loop is no crab with a pet name: it is called what it is. A courier is called by the worker it
+// serves, with its own name beside it: two couriers to one worker are told apart ("ChatGPT · Pip", "ChatGPT · Mako").
 export const lookOf = (a: Pick<AgentRun, 'id' | 'look' | 'isMain' | 'outside'>): Look => {
   // A run with no slot of its own (a picture of a made-up one) gets a first-round name.
   const look = lookAt(a.look ?? hashOf(a.id) % NAMES.length)
-  if (a.outside) return { ...look, shell: OUTSIDE_SHELL[a.outside.worker], name: t().outside.badges[a.outside.worker] }
+  if (a.outside) return { ...look, shell: OUTSIDE_SHELL[a.outside.worker], name: `${t().outside.badges[a.outside.worker]} · ${look.name}` }
 
   return a.isMain === true ? { ...look, name: t().mainName } : look
 }

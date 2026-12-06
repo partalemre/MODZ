@@ -136,9 +136,11 @@ test('the words: badge, plain state with its honest limits, and the report', () 
   expect(outsideWords(courier('Plain helper'), tr)).toBe(undefined)
 })
 
-test('no Claude helper is named Sol or Neon; a courier is named by its worker', () => {
+test('no Claude helper is named Sol or Neon; a courier is named by its worker, with a name of its own beside it', () => {
   const names = Array.from({ length: 64 }, (_, slot) => lookAt(slot).name)
   expect(names.some(name => name === 'Sol' || name === 'Neon')).toBe(false)
-  expect(lookOf(courier('Sol: x')).name).toBe('ChatGPT')
-  expect(lookOf(courier('Neon: x')).name).toBe('Gemini')
+  expect(lookOf({ ...courier('Sol: x'), look: 0 }).name).toBe('ChatGPT · Pip')
+  expect(lookOf({ ...courier('Neon: x'), look: 1 }).name).toBe('Gemini · Mako')
+  // Two couriers to one worker are told apart.
+  expect(lookOf({ ...courier('Sol: x'), look: 2 }).name).not.toBe(lookOf({ ...courier('Sol: y'), look: 3 }).name)
 })

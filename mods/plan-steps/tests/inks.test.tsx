@@ -69,6 +69,7 @@ test('a done step: a green tick, and its row reveals its files while hovered', a
   expect(drawn).toContain('var(--ok)')
   expect(drawn).toContain('"display":"none"')
   expect(drawn).toContain('"hover":{"display":"flex"}')
-  expect(drawn).toContain('"position":"absolute"')
+  // In the flow under the words: a floating card sat on the rows below it.
+  expect(drawn).not.toContain('"position":"absolute"')
   expect(drawn).toContain('metin.md')
 })

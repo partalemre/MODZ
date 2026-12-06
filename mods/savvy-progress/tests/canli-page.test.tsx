@@ -93,9 +93,11 @@ test('each step in "Adımlar" leads with its kind\'s coloured icon, a hover card
     expect(icon?.props?.source).toMatch(/#[0-9A-Fa-f]{6}/)
     expect(icon?.props?.isInteractive).toBeUndefined()
   }
-  // Its hover card waits hidden and floats (the drawn tree leaves `hover` out, so the reveal itself is not seen here).
+  // Its hover card waits hidden in the flow under the step, never floating over the steps below it (the drawn tree
+  // leaves `hover` out, so the reveal itself is not seen here).
   const card = walk(steps[0]).find(n => n.props?.display === 'none')
-  expect(card?.props?.position).toBe('absolute')
+  expect(card).toBeDefined()
+  expect(card?.props?.position).toBeUndefined()
   expect(card?.props?.key).toBeUndefined()
   // The row's press keeps its key and label, open or folded.
   expect((await ui.find({ key: 'open-a2' }))?.props?.label).toBe('Detay')

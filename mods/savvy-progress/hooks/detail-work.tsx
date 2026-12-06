@@ -78,13 +78,14 @@ function kindIcon(ui: Ui, e: ToolEvent) {
 }
 
 // What a hover on a step reveals (rule E): its tool, the file or command it aimed at, why it was made. Built at draw
-// time and capped, since no hook runs on hover; a floating card in the rail pane, so it moves nothing.
+// time and capped, since no hook runs on hover. It opens in the flow under the step: floating, it had no ground of its
+// own and its words sat on the steps below it (seen in the app, 2026-12-06).
 function aimCard(ui: Ui, e: ToolEvent) {
   const { Box, Text } = ui
   const aim = (e.path ?? e.target).slice(0, AIM_MAX)
   if (!aim && !e.because) return null
   return (
-    <Box position="absolute" display="none" hover={{ display: 'flex' }} flexDirection="column" borderStyle="round" paddingX={1}>
+    <Box display="none" hover={{ display: 'flex' }} flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
       <Text wrap="wrap"><Text dimColor>{`${e.tool} `}</Text><Text>{aim}</Text></Text>
       {e.because ? <Text dimColor wrap="wrap">{e.because.slice(0, AIM_MAX)}</Text> : null}
     </Box>
@@ -106,11 +107,13 @@ function stepTree(ui: Ui, e: ToolEvent, ctx: StepContext) {
   const key = e.id ?? String(ctx.index)
   const icon = ctx.isDesktop && ui.Svg ? kindIcon(ui, e) : glyphOf(ui, e.tool)
   return (
-    <Box key={`ev-${key}`} flexDirection="row" alignItems="flex-start" columnGap={1}>
-      <Box flexShrink={0}>{icon}</Box>
-      <Box flexGrow={1} flexShrink={1} minWidth={0}><Text wrap={wrapOf(ctx)}>{ctx.isDesktop ? breakable(said) : said}</Text></Box>
-      <Box flexShrink={0}><Text dimColor size="footnote">{timeOf(e.at)}</Text></Box>
-      <Box flexShrink={0}><Text {...(outcome.key === undefined ? { dimColor: true } : { color: outcome.key })}>{outcome.glyph}</Text></Box>
+    <Box key={`ev-${key}`} flexDirection="column">
+      <Box flexDirection="row" alignItems="flex-start" columnGap={1}>
+        <Box flexShrink={0}>{icon}</Box>
+        <Box flexGrow={1} flexShrink={1} minWidth={0}><Text wrap={wrapOf(ctx)}>{ctx.isDesktop ? breakable(said) : said}</Text></Box>
+        <Box flexShrink={0}><Text dimColor size="footnote">{timeOf(e.at)}</Text></Box>
+        <Box flexShrink={0}><Text {...(outcome.key === undefined ? { dimColor: true } : { color: outcome.key })}>{outcome.glyph}</Text></Box>
+      </Box>
       {ctx.isDesktop ? aimCard(ui, e) : null}
     </Box>
   )

@@ -2831,6 +2831,8 @@ function rowOf(ui, view, project, width) {
   }
   return h(Box, {
     key,
+    flexDirection: "column"
+  }, h(Box, {
     flexDirection: "row",
     columnGap: 1,
     alignItems: "center"
@@ -2849,7 +2851,7 @@ function rowOf(ui, view, project, width) {
   })), h(Svg, {
     key: `${key}:s`,
     ...budgeted(view.motion.pic(`${key}:s`, factsPic(project, { isWide: width >= WIDE_ROW, nowMs: view.nowMs })), project)
-  }), peekOf(ui, project, view.nowMs));
+  })), peekOf(ui, project, view.nowMs));
 }
 function budgeted(pic, project) {
   if (project.isLive)
@@ -2867,7 +2869,6 @@ function peekOf(ui, project, nowMs) {
   return h(Box, {
     display: "none",
     hover: { display: "flex" },
-    position: "absolute",
     flexDirection: "column",
     borderStyle: "round",
     borderDimColor: true,

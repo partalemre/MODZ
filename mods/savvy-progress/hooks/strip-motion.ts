@@ -42,6 +42,11 @@ const ONCE = `
 .tk{stroke-dasharray:8;animation:tk .6s cubic-bezier(.2,.8,.2,1) .2s both}@keyframes tk{from{stroke-dashoffset:8}}
 `
 
+// The open scene's arrival (`/skin world on`): a new helper falls in from above the scene's top edge, as if out of
+// the chat over it, and settles on landing. Once, like the closed scene's rise.
+const FALL_PX = 96
+export const DROP_CSS = `<style>.fallin{animation:fallin 1.5s both}@keyframes fallin{0%{transform:translateY(-${FALL_PX}px);animation-timing-function:cubic-bezier(.45,0,.9,.6)}56%{transform:translateY(0);animation-timing-function:ease-out}70%{transform:translateY(-7px);animation-timing-function:ease-in}82%{transform:translateY(0);animation-timing-function:ease-out}91%{transform:translateY(-2px)}100%{transform:translateY(0)}}</style>`
+
 export const SCENE_CSS = `<style>${ONCE}
 .br{animation:br 2.8s ease-in-out infinite}.sl{animation:br 4.6s ease-in-out ${REST_LOOPS}}
 @keyframes br{50%{transform:translateY(-1.5px)}}

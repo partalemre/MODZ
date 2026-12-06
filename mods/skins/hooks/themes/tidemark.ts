@@ -39,10 +39,11 @@ const skin: Skin = {
     err: '#c0263a',
     warn: '#8a6000',
   },
-  // The app's own near-black and paper, a hair warmer, with cards a clear step off the page: the strip's sky and the
-  // role colours are drawn for this ground. The app's side list takes surface-0, its conversation surface-1.
+  // Ink for the dark window: a near-black with a breath of plum, the colour of the strip's dusk sky, so the scene and
+  // the page read as one world; the side list sits a step under the conversation and cards a clear step over it.
+  // Words are a soft warm white, not paper white, to rest the eye on a dark page. Paper for the light window.
   app: {
-    dark: { 'surface-0': '#10100f', 'surface-1': '#161615', 'surface-2': '#1f1f1d', 'surface-3': '#232321', 'text-primary': '#f0eee8', 'text-secondary': '#c2beb4', 'text-muted': '#9c988e' },
+    dark: { 'surface-0': '#0e0d12', 'surface-1': '#14131a', 'surface-2': '#1c1a24', 'surface-3': '#23212d', 'text-primary': '#ece8e1', 'text-secondary': '#bfb9c4', 'text-muted': '#958fa2' },
     light: { 'surface-0': '#f4f2ec', 'surface-1': '#f9f7f2', 'surface-2': '#fdfcf9', 'text-primary': '#1c1b19', 'text-secondary': '#4f4b44', 'text-muted': '#6b665e' },
   },
   // The MODZ house skin speaks the person's language, so its words are read when drawn (getters), after

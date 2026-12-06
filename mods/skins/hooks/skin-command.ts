@@ -10,7 +10,7 @@ import { say } from './words'
 export const skinCommand = (): CommandSpec => ({
   name: 'skin',
   description: say().command,
-  argumentHint: '[gallery | name | list | off | pin | unpin | share | rail | tables | shimmer | band | clip | app | sky | icons | scene]',
+  argumentHint: '[gallery | name | list | off | pin | unpin | share | rail | tables | shimmer | band | clip | app | sky | world | icons | scene]',
   immediate: true,
 })
 

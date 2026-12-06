@@ -1087,14 +1087,23 @@ function appColors(skin) {
 }
 const SKY_SCENE = "modz-sky";
 const SKY_GLASS = { blur: 0, opacity: 0.78 };
+const WORLD_SCENE = "modz-world";
+const WORLD_GLASS = { blur: 0, opacity: 0.66 };
+function backdropOf({ isSky, isWorld }) {
+  if (isWorld)
+    return { scene: WORLD_SCENE, glass: WORLD_GLASS };
+  return isSky ? { scene: SKY_SCENE, glass: SKY_GLASS } : undefined;
+}
 function appPainter() {
   let isPainted = false;
   return {
-    paint: async (theme, { skin, isSky }) => {
+    paint: async (theme, ask) => {
+      const { skin } = ask;
       const colors = skin === undefined ? undefined : appColors(skin);
+      const backdrop = backdropOf(ask);
       const look = {
         ...colors === undefined ? {} : { colors },
-        ...isSky ? { backdrop: { scene: SKY_SCENE, glass: SKY_GLASS } } : {}
+        ...backdrop === undefined ? {} : { backdrop }
       };
       if (Object.keys(look).length > 0) {
         await theme.set(look);
@@ -1284,8 +1293,9 @@ const EN$2 = {
   samplePrompt: "add rate limiting to the hub api",
   sampleHeader: ["Route", "Limit", "Window"],
   minute: "1 min",
-  toggles: { rail: "Reply line", tables: "Table cards", shimmer: "Shimmer", band: "Usage line", clip: "Clip long output", app: "Colour the app", sky: "Sky behind the chat" },
+  toggles: { rail: "Reply line", tables: "Table cards", shimmer: "Shimmer", band: "Usage line", clip: "Clip long output", app: "Colour the app", sky: "Sky behind the chat", world: "World: the crabs and the land behind the chat (desktop)" },
   skyHint: "The session strip's sky and land, drawn behind the conversation in the desktop app (needs the Agents mod, savvy-progress)",
+  worldHint: "The sky and the land behind the chat; nothing stands above the prompt, and the session's scene (the plan's path, the crabs, their cards) moves into the conversation, under its newest row. Wins over the sky (needs the Agents mod, savvy-progress)",
   appUnfit: (skin) => `${skin} has colours too close to read across the app, so the app keeps its own`,
   off: "Off",
   icons: (style) => `Icons: ${style}`,
@@ -1351,8 +1361,9 @@ const TR$2 = {
   samplePrompt: "hub api'ye hız sınırı ekle",
   sampleHeader: ["Yol", "Sınır", "Pencere"],
   minute: "1 dk",
-  toggles: { rail: "Yanıt çizgisi", tables: "Tablo kartları", shimmer: "Parıltı", band: "Kullanım satırı", clip: "Uzun çıktıyı kırp", app: "Uygulamayı boya", sky: "Sohbetin arkasında gökyüzü" },
+  toggles: { rail: "Yanıt çizgisi", tables: "Tablo kartları", shimmer: "Parıltı", band: "Kullanım satırı", clip: "Uzun çıktıyı kırp", app: "Uygulamayı boya", sky: "Sohbetin arkasında gökyüzü", world: "Dünya: ajanlar ve arazi sohbetin arkasında (masaüstü)" },
   skyHint: "Oturum şeridinin gökyüzü ve arazisi masaüstü uygulamasında sohbetin arkasına çizilir (Ajanlar modu, savvy-progress gerekir)",
+  worldHint: "Sohbetin arkasında gökyüzü ve arazi; istemin üstü boş kalır, oturumun sahnesi (planın yolu, yengeçler, kartları) sohbetin içine, en yeni satırın altına taşınır. Gökyüzünden önce gelir (Ajanlar modu, savvy-progress gerekir)",
   appUnfit: (skin) => `${skin} renkleri uygulamanın tamamında okunmayacak kadar yakın; uygulama kendi renklerinde kaldı`,
   off: "Kapalı",
   icons: (style) => `İkonlar: ${style}`,
@@ -1380,6 +1391,7 @@ const DEFAULT_PREFS = {
   clipOutput: false,
   app: false,
   sky: false,
+  world: false,
   scene: "off"
 };
 const TOGGLES = {
@@ -1389,7 +1401,8 @@ const TOGGLES = {
   band: "band",
   clip: "clipOutput",
   app: "app",
-  sky: "sky"
+  sky: "sky",
+  world: "world"
 };
 const flagOr = (value, fallback) => typeof value === "boolean" ? value : fallback;
 function parsePrefs(raw, names) {
@@ -1405,6 +1418,7 @@ function parsePrefs(raw, names) {
     clipOutput: flagOr(saved.clipOutput, DEFAULT_PREFS.clipOutput),
     app: flagOr(saved.app, DEFAULT_PREFS.app),
     sky: flagOr(saved.sky, DEFAULT_PREFS.sky),
+    world: flagOr(saved.world, DEFAULT_PREFS.world),
     scene: typeof saved.scene === "string" && SCENE_NAMES.includes(saved.scene) ? saved.scene : DEFAULT_PREFS.scene
   };
 }
@@ -1423,6 +1437,7 @@ const listing = (current, names) => [
     `clip ${onOff(current.clipOutput)}`,
     `app ${onOff(current.app)}`,
     `sky ${onOff(current.sky)}`,
+    `world ${onOff(current.world)}`,
     `scene ${current.scene}`
   ].join(" · ")
 ].join(`
@@ -1661,7 +1676,7 @@ const skin$1 = {
     warn: "#8a6000"
   },
   app: {
-    dark: { "surface-0": "#10100f", "surface-1": "#161615", "surface-2": "#1f1f1d", "surface-3": "#232321", "text-primary": "#f0eee8", "text-secondary": "#c2beb4", "text-muted": "#9c988e" },
+    dark: { "surface-0": "#0e0d12", "surface-1": "#14131a", "surface-2": "#1c1a24", "surface-3": "#23212d", "text-primary": "#ece8e1", "text-secondary": "#bfb9c4", "text-muted": "#958fa2" },
     light: { "surface-0": "#f4f2ec", "surface-1": "#f9f7f2", "surface-2": "#fdfcf9", "text-primary": "#1c1b19", "text-secondary": "#4f4b44", "text-muted": "#6b665e" }
   },
   get spinner() {
@@ -1831,7 +1846,7 @@ const DESIGN_TOOL = {
     'palette ({slot: "#rrggbb"}, only the slots to change), spinner (gerunds, like "Brewing"),',
     'done (past tense, like "Brewed"), apply (default true).',
     '"apply" switches to a skin by name, "delete" removes a made one,',
-    '"settings" switches rail, tables, shimmer, band, clip, app, sky (booleans; app colours the whole desktop app from the skin, sky draws the moving sky behind the chat) and icons ("unicode" or "ascii").',
+    '"settings" switches rail, tables, shimmer, band, clip, app, sky, world (booleans; app colours the whole desktop app from the skin, sky draws the moving sky behind the chat, world draws the sky and the land there and leaves the session strip its scene alone) and icons ("unicode" or "ascii").',
     "Good skins keep fg and muted readable on a dark background, and surface and zebra one small step off it."
   ].join(" "),
   inputSchema: {
@@ -1855,6 +1870,7 @@ const DESIGN_TOOL = {
           clip: { type: "boolean" },
           app: { type: "boolean" },
           sky: { type: "boolean" },
+          world: { type: "boolean" },
           icons: { type: "string", enum: ["unicode", "ascii"] }
         }
       }
@@ -1901,6 +1917,7 @@ function settings(input, state) {
     clipOutput: flag(asked.clip, state.prefs.clipOutput),
     app: flag(asked.app, state.prefs.app),
     sky: flag(asked.sky, state.prefs.sky),
+    world: flag(asked.world, state.prefs.world),
     icons
   };
   return ok({ ...state, prefs }, `settings: ${JSON.stringify(prefs)}`);
@@ -5501,7 +5518,10 @@ function optionButtons({ look, ui, actions }) {
   }, toggle("rail", "r", prefs.rail), toggle("tables", "t", prefs.tables), toggle("shimmer", "s", prefs.shimmer), toggle("band", "b", prefs.band), toggle("clip", "c", prefs.clipOutput), toggle("app", "a", prefs.app), toggle("sky", "k", prefs.sky), h(Text, {
     key: "sky-hint",
     dimColor: true
-  }, say$1().skyHint), h(Button, {
+  }, say$1().skyHint), toggle("world", "d", prefs.world), h(Text, {
+    key: "world-hint",
+    dimColor: true
+  }, say$1().worldHint), h(Button, {
     key: "icons",
     label: say$1().icons(prefs.icons),
     hotkey: "i",
@@ -5722,7 +5742,7 @@ async function toolResultView({ view, e, pass }) {
 const skinCommand = () => ({
   name: "skin",
   description: say$1().command,
-  argumentHint: "[gallery | name | list | off | pin | unpin | share | rail | tables | shimmer | band | clip | app | sky | icons | scene]",
+  argumentHint: "[gallery | name | list | off | pin | unpin | share | rail | tables | shimmer | band | clip | app | sky | world | icons | scene]",
   immediate: true
 });
 async function runSkinWord(host, word) {
@@ -6077,7 +6097,7 @@ function onAppLook(on) {
     const prefs = e.value;
     const skin = prefs.app ? resolveSkin(prefs.skin, await read$1($, customAtom)) : undefined;
     try {
-      if (!await painter.paint(theme, { skin, isSky: prefs.sky }))
+      if (!await painter.paint(theme, { skin, isSky: prefs.sky, isWorld: prefs.world }))
         $.ui.toast(say$1().appUnfit(prefs.skin));
     } catch (error) {
       $.ui.log(`skins: app colours not set: ${String(error)}`, { to: "debug" });

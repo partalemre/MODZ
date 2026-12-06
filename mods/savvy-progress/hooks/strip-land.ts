@@ -212,15 +212,38 @@ const LIGHT: Partial<Record<Phase, readonly [color: string, opacity: number]>> =
 
 export type Land = { open: string; back: string; front: string; close: string }
 
-/** The world at `width` under `sky`, in the layers the scene draws its crabs between. */
-export function landOf(width: number, sky: Sky): Land {
+// The soft ground under the turf, gone by the scene's foot. `_width` keeps the call sites alike.
+const SOF = (_width: number): string =>
+  `<linearGradient id="sof" gradientUnits="userSpaceOnUse" x1="0" y1="${BASE - 6}" x2="0" y2="${SCENE_H - FADE_END}"><stop class="sg" offset="0"/><stop class="sg" offset="1" stop-opacity="0"/></linearGradient>`
+
+// How far in from each end, and down from the top, the open scene has faded in: it has no edge to meet the
+// window's own land with.
+const OPEN_FADE = { side: 0.1, top: 0.42 }
+
+// The scene for a strip drawn over the window's backdrop (backdrop-scene.ts): the same light, hills and ground with
+// no frame, no sun, moon or weather (the backdrop has them across the whole window), fading out on every side.
+function openLand(width: number, phase: Phase, parts: { air: string; ground: string }, decor: { back: string; front: string }): Land {
+  const side = `<linearGradient id="ed-g"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="${OPEN_FADE.side}" stop-color="#fff"/><stop offset="${1 - OPEN_FADE.side}" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`
+  const top = `<linearGradient id="ed-t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000"/><stop offset="${OPEN_FADE.top}" stop-color="#000" stop-opacity="0"/></linearGradient>`
+  const mask = `<mask id="ed-m"><rect width="${width}" height="${SCENE_H}" fill="url(#ed-g)"/></mask><mask id="ed-a"><rect width="${width}" height="${SCENE_H}" fill="url(#ed-g)"/><rect width="${width}" height="${SCENE_H}" fill="url(#ed-t)"/></mask>`
+  const faded = (inner: string): string => `<g mask="url(#ed-m)">${inner}</g>`
+
+  return { open: `${landCss(phase)}<defs>${side}${top}${mask}</defs><g><g mask="url(#ed-a)">${parts.air}</g>${faded(parts.ground)}`, back: faded(decor.back), front: faded(decor.front), close: '</g>' }
+}
+
+/** The world at `width` under `sky`, in the layers the scene draws its crabs between. `isOpen`: no frame, sun or weather, and every side fades out. */
+export function landOf(width: number, sky: Sky, isOpen = false): Land {
   const { phase } = sky
   const under = (y: (x: number) => number): string => `${curve(y, 0, width)}L${width} ${SCENE_H}L0 ${SCENE_H}Z`
   const fadeOut = `<stop offset="0" stop-color="#fff"/><stop offset=".66" stop-color="#fff" stop-opacity=".6"/><stop offset=".9" stop-color="#fff" stop-opacity="0"/>`
-  const defs = `<defs><clipPath id="win"><rect width="${width}" height="${SCENE_H}" rx="${RADIUS}"/></clipPath><linearGradient id="skf" x1="0" y1="0" x2="0" y2="1">${fadeOut}</linearGradient><mask id="skm"><rect width="${width}" height="${SCENE_H}" fill="url(#skf)"/></mask><linearGradient id="skc" x1="0" y1="0" x2="0" y2="1"><stop class="s0" offset="0"/><stop class="s1" offset=".72"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="currentColor" stop-opacity=".5"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient><linearGradient id="fogg" x1="0" y1="0" x2="0" y2="1"><stop class="fg" offset="0" stop-opacity="0"/><stop class="fg" offset=".55"/><stop class="fg" offset="1" stop-opacity="0"/></linearGradient><linearGradient id="sof" gradientUnits="userSpaceOnUse" x1="0" y1="${BASE - 6}" x2="0" y2="${SCENE_H - FADE_END}"><stop class="sg" offset="0"/><stop class="sg" offset="1" stop-opacity="0"/></linearGradient></defs>`
+  const defs = `<defs><clipPath id="win"><rect width="${width}" height="${SCENE_H}" rx="${RADIUS}"/></clipPath><linearGradient id="skf" x1="0" y1="0" x2="0" y2="1">${fadeOut}</linearGradient><mask id="skm"><rect width="${width}" height="${SCENE_H}" fill="url(#skf)"/></mask><linearGradient id="skc" x1="0" y1="0" x2="0" y2="1"><stop class="s0" offset="0"/><stop class="s1" offset=".72"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="currentColor" stop-opacity=".5"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient><linearGradient id="fogg" x1="0" y1="0" x2="0" y2="1"><stop class="fg" offset="0" stop-opacity="0"/><stop class="fg" offset=".55"/><stop class="fg" offset="1" stop-opacity="0"/></linearGradient>${SOF(width)}</defs>`
   const decor = decorOf(width)
-  const air = `<g mask="url(#skm)"><rect class="sky" width="${width}" height="${SCENE_H}" fill="url(#skc)"/>${heavens(sky, width)}<g class="pf"><path class="hill" d="${under(farY)}"/></g><g class="pn"><path class="hill2" d="${under(hillY)}"/>${pines(width)}</g></g>`
+  const hills = `<g class="pf"><path class="hill" d="${under(farY)}"/></g><g class="pn"><path class="hill2" d="${under(hillY)}"/>${pines(width)}</g>`
+  const air = `<g mask="url(#skm)"><rect class="sky" width="${width}" height="${SCENE_H}" fill="url(#skc)"/>${heavens(sky, width)}${hills}</g>`
   const ground = `<path d="${under(groundY)}" fill="url(#sof)"/>${specks(width)}<path class="turf" d="${curve(groundY, 0, width)}" fill="none" stroke-width="1.5" stroke-linecap="round"/>`
+
+  // Open, the window's own sky is behind the conversation: a wash of the scene's own would read as a slab on the page.
+  if (isOpen) return openLand(width, phase, { air: `${defs}<g mask="url(#skm)">${hills}</g>`, ground }, decor)
 
   const light = LIGHT[phase] === undefined ? '' : `<rect width="${width}" height="${SCENE_H}" fill="${LIGHT[phase]?.[0]}" opacity="${LIGHT[phase]?.[1]}" pointer-events="none"/>`
 

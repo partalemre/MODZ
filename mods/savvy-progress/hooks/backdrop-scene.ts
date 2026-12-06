@@ -12,6 +12,8 @@ import type { Weather } from './weather'
 
 /** The scene's name in `$.theme.set`: the skins mod names it, this mod draws it. */
 export const SKY_SCENE = 'modz-sky'
+/** The world's name the same way (`/skin world on`): the sky with the land and the session's scene at the window's foot. */
+export const WORLD_SCENE = 'modz-world'
 
 const W = 1600
 const H = 1000
@@ -214,4 +216,65 @@ export function backdropSvg({ sky, mood, at = 0 }: BackdropSpec): string {
   const land = `<path class="b-far" d="${under(farY)}"/>${horizon}<path class="b-mid" d="${under(midY)}"/>${isWorking ? embers() : ''}<path class="b-near" d="${under(nearY)}"/>${pines()}`
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMax slice">${css(sky.phase, clouds.css)}<defs>${SKY_DEF}</defs><g class="b-art"><rect class="b-sky" width="${W}" height="${H}" fill="url(#b-sky)"/>${heavens}${land}${falling(sky.weather)}</g></svg>`
+}
+
+// ---------------------------------------------------------------------------
+// The world: the same sky, with the land at the window's foot; the session's own scene stands over it in the strip
+// above the prompt (strip-scene.ts, open). The sky fills the window whatever its shape; the land is measured in real
+// pixels up from the window's bottom edge, since that is where the message box sits at every window size.
+
+// Px above the window's bottom edge: the ground runs just over the message box, and the land is drawn this far right
+// (a wider window shows sky there).
+const FOOT = { ground: 150, wide: 3200 }
+const RIDGE_STEP = 24
+
+// Three ranges behind the crabs, heights in px above the window's foot: the near one crests about at their heads.
+const worldFar = (x: number): number => FOOT.ground + 150 + 30 * Math.sin(x / 330 + 2.4) + 11 * Math.sin(x / 140 + 0.9)
+const worldMid = (x: number): number => FOOT.ground + 100 + 22 * Math.sin(x / 260 + 5.1) + 8 * Math.sin(x / 96 + 1.7)
+const worldNear = (x: number): number => FOOT.ground + 52 + 14 * Math.sin(x / 210 + 0.2) + 6 * Math.sin(x / 88 + 2)
+
+const worldUnder = (y: (x: number) => number): string => {
+  const points = Array.from({ length: FOOT.wide / RIDGE_STEP + 1 }, (_, i) => `L${i * RIDGE_STEP} ${(-y(i * RIDGE_STEP)).toFixed(0)}`).join('')
+
+  return `M0 0${points}L${FOOT.wide} 0Z`
+}
+
+const PINE_D = PINE.map(([x, y, w, h]) => `M${x} ${y}h${w}v${h}h${-w}z`).join('')
+const WORLD_PINES = { every: 104, skip: 0.28, size: 2.4, grow: 2.2 }
+
+const worldPines = (): string => {
+  let out = ''
+  for (let i = 0; 30 + i * WORLD_PINES.every < FOOT.wide; i += 1) {
+    if (rnd(i, 51) < WORLD_PINES.skip) continue
+    const x = 30 + i * WORLD_PINES.every + rnd(i, 52) * 70
+    out += `<path class="b-pine" transform="translate(${x.toFixed(0)},${(2 - worldNear(x)).toFixed(0)}) scale(${(WORLD_PINES.size + rnd(i, 53) * WORLD_PINES.grow).toFixed(2)})" d="${PINE_D}"/>`
+  }
+
+  return out
+}
+
+// Embers across the window's width, as shares of it: they rise from behind the middle range.
+const worldEmbers = (): string =>
+  Array.from({ length: EMBERS }, (_, i) => {
+    const size = rnd(i, 32) > 0.6 ? 6 : 4
+    const beat = `animation-duration:${(6 + rnd(i, 33) * 5).toFixed(1)}s;animation-delay:-${(rnd(i, 34) * 11).toFixed(1)}s`
+
+    return `<rect class="b-em" x="${(((i + rnd(i, 31)) * 100) / EMBERS).toFixed(1)}%" y="${-(worldMid(i * 97) + 4).toFixed(0)}" width="${size}" height="${size}" style="${beat};--b-rise:${(-150 - rnd(i, 35) * 170).toFixed(0)}px"/>`
+  }).join('')
+
+// A layer measured up from the window's bottom edge: its own origin is that edge's left end, y grows downward.
+const fromFoot = (inner: string): string => `<svg x="0" y="100%" width="100%" height="1" overflow="visible">${inner}</svg>`
+
+/** The window's backdrop with the land at its foot: one drawing for light and dark windows. Its key is `backdropKey`. */
+export function worldSvg({ sky, mood, at = 0 }: BackdropSpec): string {
+  const isWorking = mood === 'working'
+  const isDull = isDullOf(sky.weather)
+  const clouds = cloudsOf(sky, Math.floor(at / SECOND_MS) % CROSS_S)
+  const tint = MOOD[mood]
+  const glow = tint === undefined ? '' : `${glowDef('b-g-mood', tint)}<ellipse class="b-hz${isWorking ? ' b-breath' : ' b-in'}" cx="50%" cy="${-worldMid(0)}" rx="62%" ry="170" fill="url(#b-g-mood)"/>`
+  const heavens = `${sky.phase === 'night' && !isDull ? `<g class="b-star">${stars()}</g>` : ''}<g${isDull ? ' opacity=".35"' : ''}>${lightOf(sky)}</g>${isDull ? `<rect class="b-veil" width="${W}" height="${H}"/>` : ''}${clouds.svg}`
+  const air = `<svg width="100%" height="100%" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMax slice"><g class="b-art"><rect class="b-sky" width="${W}" height="${H}" fill="url(#b-sky)"/>${heavens}${falling(sky.weather)}</g></svg>`
+  const land = fromFoot(`<g class="b-art"><path class="b-far" d="${worldUnder(worldFar)}"/>${glow}<path class="b-mid" d="${worldUnder(worldMid)}"/>${isWorking ? worldEmbers() : ''}<path class="b-near" d="${worldUnder(worldNear)}"/>${worldPines()}</g>`)
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">${css(sky.phase, clouds.css)}<defs>${SKY_DEF}</defs>${air}${land}</svg>`
 }

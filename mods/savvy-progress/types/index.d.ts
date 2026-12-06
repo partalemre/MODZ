@@ -334,6 +334,9 @@ declare module 'claude-code' {
       transcript: string
       // The conversation's newest row of the main loop's work: where the helpers at work stand (hooks/transcript.tsx).
       crewRow: string
+      // The conversation's newest row of the main loop's work, always (a call's id, or the key of its latest words):
+      // with the skins mod's `world` on, the open scene stands under it (hooks/transcript.tsx).
+      newestRow: string
       // Which helper stands at which row, and each helper's card as its row draws it (hooks/crew-view.ts): the rows
       // read these, not the whole agents list, so a helper's call redraws its own card only.
       crewIndex: CrewSpot[]
@@ -375,6 +378,9 @@ declare module 'claude-code' {
     // The plan's steps as plan-steps keeps them; the session strip draws them as its path.
     // The Usage mod's forecast for the plan window it watches: when it runs out at its recent pace, if before the reset.
     'hud-pro': { pace: { window: string; fullAt: number | null } | null }
+    // The skins mod's prefs: with `world` on, its look names the world as the backdrop and the strip is drawn open
+    // over it (hooks/band.tsx reads it).
+    skins: { prefs: { world?: boolean } }
     'plan-steps': { tasks: { id: string; subject: string; status: string }[] }
     // Who else works on this project (transceiver's hooks/team.ts); the session strip's teammate chip reads it.
     transceiver: {

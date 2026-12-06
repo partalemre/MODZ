@@ -4,14 +4,14 @@ import type { EngineInterface, Register, ThemeKey } from 'claude-code'
 import type { CrabMood } from '../types'
 import { bandCrabSvg } from './band-svg'
 import { onOpen, showPane } from './band-pane'
-import { stripIo } from './band-io'
+import { isWorldAsked, stripIo } from './band-io'
 import { t } from './i18n'
 import type { JobView } from './job'
 import { deriveJob, percentText } from './job'
 import { isIdleMood, restingCrab } from './mood'
 import { FACES } from './mood-svg'
 import { pinned } from './pin'
-import { stripOf } from './strip'
+import { sayShown, stripOf } from './strip'
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
 const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
@@ -166,6 +166,12 @@ export function onBand(on: On, opts: BandOptions): void {
     const ui = $.ui.resolve(e) as Ui
     const { Box } = ui
     const isDesktop = e.surface !== 'terminal' && 'Svg' in ui
+    // With the world behind the chat the area over the message box stays empty: the scene is in the conversation
+    // (transcript.tsx), and its helpers are its crabs.
+    if (isDesktop && (await isWorldAsked($))) {
+      await sayShown(stripIo($), null)
+      return theirs
+    }
     const view = await viewOf($)
     const input = view === null ? null : { view, cols: e.props.bodyColumns, mood: await bandMood($, opts.isCrabInBand) }
     const job = input === null ? null : isDesktop ? desktopBand(ui, $, input) : terminalBand(ui, $, input)

@@ -10,7 +10,7 @@ import type { Slot } from './strip-fit'
 import { factsRow, PANEL, planLine, planWords } from './strip-row'
 import { helpersOf, tickedOf, walkFrom, withCrew } from './strip-memory'
 import { layoutOf, SCENE_H, sceneSvg } from './strip-scene'
-import type { Step } from './strip-scene'
+import type { SceneSpec, Step } from './strip-scene'
 import { talkOf, teamArt, teamFrom } from './strip-team'
 import type { Team } from './strip-team'
 
@@ -201,30 +201,30 @@ function stripText(facts: Facts): string {
 export type StripSite = { isDesktop: boolean; cols: number; isCrewSaid?: boolean }
 
 // Said only when it changes, so the write wakes nothing on the strip's every draw.
-async function sayShown(io: StripIo, roomId: string | null): Promise<void> {
+export async function sayShown(io: StripIo, roomId: string | null): Promise<void> {
   const said = (await io.teamShown.read().catch(() => undefined)) as { roomId?: unknown } | null | undefined
   if ((said?.roomId ?? null) === roomId && said !== undefined) return
   io.teamShown.write(roomId === null ? null : { roomId })
 }
 
-export async function stripOf(io: StripIo, ui: Ui, site: StripSite) {
+// The facts the strip draws, its plan's steps with the helpers seen at work on each.
+async function stripFacts(io: StripIo): Promise<Facts> {
   const seen = await factsOf(io)
-  const facts = { ...seen, steps: withCrew(seen.steps, seen.crew) }
-  if (!site.isDesktop) {
-    await sayShown(io, null)
-    const { Text } = ui
 
-    return <Text key="savvy-strip" dimColor>{stripText(facts)}</Text>
-  }
-  const { Box, Svg } = ui
-  const width = Math.floor((site.cols || DEFAULT_COLS) * PX_PER_COL)
+  return { ...seen, steps: withCrew(seen.steps, seen.crew) }
+}
+
+// The session crab's time and cost for its card, in whole minutes like the rest of the scene.
+const leadOf = (facts: Facts, spec: SceneSpec) => ({ busyMs: busyOf(facts.tally, spec.now ?? facts.now), cost: facts.cost })
+
+// The session's scene at `width` px from the strip's facts, the session crab's time and cost aside.
+async function sceneSpecOf(io: StripIo, facts: Facts, width: number): Promise<SceneSpec> {
   const from = facts.steps.length === 0 ? undefined : walkFrom(layoutOf({ width, steps: facts.steps }).stand, facts.now)
   const sky = { ...skyOf(facts.now, await io.place().catch(() => undefined)), weather: await io.weather().catch(() => undefined) }
   // The strip is the session's own: its helpers stand on their rows of the conversation (row-crab.ts).
   const talk = facts.team === null ? {} : { talk: talkOf(facts.team, facts.now) }
-  // The cards' times move in whole minutes, so the frame keeps its source between them (strip-scene.ts).
-  const minute = Math.floor(facts.now / MINUTE_MS) * MINUTE_MS
-  const scene = sceneSvg({
+
+  return {
     width,
     crew: facts.crew.filter(a => a.isMain === true),
     mood: facts.mood,
@@ -234,9 +234,31 @@ export async function stripOf(io: StripIo, ui: Ui, site: StripSite) {
     ...talk,
     helpers: helpersOf(facts.all, facts.now),
     ticked: tickedOf(facts.steps, facts.now),
-    lead: { busyMs: busyOf(facts.tally, minute), cost: facts.cost },
-    now: minute,
-  })
+    // The cards' times move in whole minutes, so the frame keeps its source between them (strip-scene.ts).
+    now: Math.floor(facts.now / MINUTE_MS) * MINUTE_MS,
+  }
+}
+
+/** The session's scene drawn open, for the conversation's newest row (`/skin world on`, transcript.tsx). */
+export async function openScene(io: StripIo, width: number): Promise<{ source: string; alt: string }> {
+  const facts = await stripFacts(io)
+  const spec = await sceneSpecOf(io, facts, width)
+
+  return sceneSvg({ ...spec, isOpen: true, lead: leadOf(facts, spec) })
+}
+
+export async function stripOf(io: StripIo, ui: Ui, site: StripSite) {
+  const facts = await stripFacts(io)
+  if (!site.isDesktop) {
+    await sayShown(io, null)
+    const { Text } = ui
+
+    return <Text key="savvy-strip" dimColor>{stripText(facts)}</Text>
+  }
+  const { Box, Svg } = ui
+  const width = Math.floor((site.cols || DEFAULT_COLS) * PX_PER_COL)
+  const spec = await sceneSpecOf(io, facts, width)
+  const scene = sceneSvg({ ...spec, lead: leadOf(facts, spec) })
   const presses = pressesOf(io, facts)
   // The spring between the facts and the right end takes one gap of its own.
   const row = fitRow(slotsOf(facts, presses, site.isCrewSaid === true), width - FACT_GAP)

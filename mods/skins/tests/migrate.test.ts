@@ -73,3 +73,12 @@ test('a store saved before the sky existed loads with the sky off', async () => 
   expect(parsePrefs({ ...saved, sky: 'yes' }, NAMES).sky).toBe(false)
   expect(parsePrefs({ ...saved, sky: true }, NAMES).sky).toBe(true)
 })
+
+test('a store saved before the world existed loads with the world off', async () => {
+  const saved = { skin: 'nord', rail: false, app: true, sky: true, scene: 'off' }
+
+  expect(parsePrefs(saved, NAMES).world).toBe(false)
+  expect(DEFAULT_PREFS.world).toBe(false)
+  expect(parsePrefs({ ...saved, world: 'yes' }, NAMES).world).toBe(false)
+  expect(parsePrefs({ ...saved, world: true }, NAMES).world).toBe(true)
+})

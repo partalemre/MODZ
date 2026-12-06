@@ -2,14 +2,15 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On } from 'claude-code'
 
 import { stripIo } from './band-io'
-import { backdropKey, backdropSvg, SKY_SCENE } from './backdrop-scene'
+import { backdropKey, backdropSvg, SKY_SCENE, WORLD_SCENE, worldSvg } from './backdrop-scene'
 import type { BackdropSpec } from './backdrop-scene'
 import { t } from './i18n'
 import { restingCrab } from './mood'
 import { skyOf } from './sun'
 
 // The backdrop behind the conversation (backdrop-scene.ts), drawn where the skins mod's look names this mod's scene
-// (`/skin sky on`, in its one `$.theme.set`). Any other backdrop is left to whoever set it.
+// (`/skin sky on`, in its one `$.theme.set`), or the world, the sky with land at the window's foot, under the open
+// session strip (`/skin world on`). Any other backdrop is left to whoever set it.
 
 // State refs live in each file that reads them: the scan follows literals, not imports. Reading them is what has
 // the drawing made again: `crab` when the session starts or ends a turn, `skyStep` when the sun has moved on.
@@ -51,13 +52,15 @@ export function onBackdrop(on: On): void {
   on('ui.render', { component: 'Backdrop' } as never, async ($, e, next) => {
     const ui = $.ui.resolve(e) as Ui
     const asked = e.props as { scene?: unknown; plugin?: unknown }
-    if (asked.scene !== SKY_SCENE || asked.plugin !== PAINTER || !('Svg' in ui)) return next(e)
+    const isWorld = asked.scene === WORLD_SCENE
+    if ((asked.scene !== SKY_SCENE && !isWorld) || asked.plugin !== PAINTER || !('Svg' in ui)) return next(e)
     const { Svg } = ui
     watch($)
     await read($, skyStep)
     const spec = await specOf($)
-    const key = backdropKey(spec)
-    if (drawn?.key !== key) drawn = { key, source: backdropSvg(spec) }
+    // The scene's name leads the key: the sky and the world show the same facts in different drawings.
+    const key = `${String(asked.scene)} ${backdropKey(spec)}`
+    if (drawn?.key !== key) drawn = { key, source: isWorld ? worldSvg(spec) : backdropSvg(spec) }
 
     return <Svg source={drawn.source} alt={t().backdropAlt} isInteractive />
   }).catch(($, e, next) => next(e))

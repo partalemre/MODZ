@@ -24,18 +24,17 @@ const at = (iso: string): number => Date.parse(iso)
 const upTo = (iso: string): World => replay({ rows: eea3.EVENTS, start: eea3.START, model: 'A', until: at(iso) })
 
 // What each surface says at a moment: the Agents page's first line (the whole chat) and the band's (this request).
-function said(iso: string): { page: string; band: string } {
-  const world = upTo(iso)
+function said(iso: string, world: World = upTo(iso)): { page: string; band: string } {
   const page = headOf(paneDataOf({ list: world.list, flow: null, now: at(iso), panel: {} as never, limit: null, types: [], crab: restingCrab(0), chats: [], gone: world.gone })).title
   const band = deriveJob({ flow: null, agents: world.list, job: world.job, tasks: [] })?.label ?? ''
   return { page, band }
 }
 
 test('eea3 12:50: none at work; the two that answered with their own work open wait on it, the rest are done', () => {
-  expect(crewCountOf(crewOf(upTo('2026-12-06T09:50:00Z').list))).toEqual({ total: 41, running: 0, waiting: 2, quiet: 0, done: 39, failed: 0, stopped: 0, ended: 0 })
-  expect(said('2026-12-06T09:50:00Z').page).toBe("Bu sohbette: 41 yardımcı ajandan 2'si bekliyor, 39'u bitti")
-  // The request is over (nobody at work): the band says it whole, the two waiting by name of their state, at 100 %.
   const world = upTo('2026-12-06T09:50:00Z')
+  expect(crewCountOf(crewOf(world.list))).toEqual({ total: 41, running: 0, waiting: 2, quiet: 0, done: 39, failed: 0, stopped: 0, ended: 0 })
+  expect(said('2026-12-06T09:50:00Z', world).page).toBe("Bu sohbette: 41 yardımcı ajandan 2'si bekliyor, 39'u bitti")
+  // The request is over (nobody at work): the band says it whole, the two waiting by name of their state, at 100 %.
   const view = deriveJob({ flow: null, agents: world.list, job: world.job, tasks: [] })
   expect(view).toMatchObject({ label: "Bu istekte: 28 yardımcı ajandan 2'si bekliyor, 26'sı bitti", isFinished: true, isWorking: false, ratio: 1 })
   // The hub lists no helper at work and has no live dot for them.
@@ -47,13 +46,13 @@ test('eea3 13:17: ten at work, one of them a sub-agent; its parent waits on it, 
   expect(crewCountOf(crewOf(world.list))).toEqual({ total: 53, running: 10, waiting: 3, quiet: 0, done: 40, failed: 0, stopped: 0, ended: 0 })
   const parent = world.list.find(a => a.id === 'a436d25a9781a2d60')
   expect(parent?.crew).toMatchObject({ kind: 'waiting', waitsOn: 'child' })
-  expect(said('2026-12-06T10:17:00Z')).toEqual({ page: "Bu sohbette: 53 yardımcı ajandan 10'u çalışıyor, 3'ü bekliyor, 40'ı bitti", band: "Bu istekte: 10 yardımcı ajandan 9'u çalışıyor, 1'i bekliyor" })
+  expect(said('2026-12-06T10:17:00Z', world)).toEqual({ page: "Bu sohbette: 53 yardımcı ajandan 10'u çalışıyor, 3'ü bekliyor, 40'ı bitti", band: "Bu istekte: 10 yardımcı ajandan 9'u çalışıyor, 1'i bekliyor" })
 })
 
 test('eea3 13:27: four at work, six stopped; the request counts its own ten', () => {
   const world = upTo('2026-12-06T10:27:00Z')
   expect(crewCountOf(jobAgents({ agents: world.list, job: world.job, flow: null, tasks: [] }))).toEqual({ total: 10, running: 4, waiting: 0, quiet: 0, done: 0, failed: 0, stopped: 6, ended: 0 })
-  expect(said('2026-12-06T10:27:00Z')).toEqual({ page: "Bu sohbette: 53 yardımcı ajandan 4'ü çalışıyor, 2'si bekliyor, 41'i bitti, 6'sı durduruldu", band: "Bu istekte: 10 yardımcı ajandan 4'ü çalışıyor, 6'sı durduruldu" })
+  expect(said('2026-12-06T10:27:00Z', world)).toEqual({ page: "Bu sohbette: 53 yardımcı ajandan 4'ü çalışıyor, 2'si bekliyor, 41'i bitti, 6'sı durduruldu", band: "Bu istekte: 10 yardımcı ajandan 4'ü çalışıyor, 6'sı durduruldu" })
 })
 
 test('eea3: a stopped helper a message woke works under its own name at once, one round on; names stay unique', () => {

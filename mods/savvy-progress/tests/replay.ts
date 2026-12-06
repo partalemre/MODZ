@@ -158,9 +158,16 @@ export const isTrulyWorking = (truth: Map<string, [number, number][]>, id: strin
 export const isOver = (kind: CrewKind | undefined): boolean => kind !== undefined && FINAL.includes(kind)
 
 // The runs whose stored facts (all but the state itself) moved since the last poll; `facts` is brought up to date.
+// A write keeps every untouched run the same object, so only a run that is a new object is read whole.
+const lastSeen = new WeakMap<Map<string, string>, Map<string, AgentRun>>()
+
 export function movedRuns(world: World, facts: Map<string, string>): Set<string> {
   const moved = new Set<string>()
+  const seen = lastSeen.get(facts) ?? new Map<string, AgentRun>()
+  lastSeen.set(facts, seen)
   for (const a of world.list) {
+    if (seen.get(a.id) === a) continue
+    seen.set(a.id, a)
     const fact = JSON.stringify({ ...a, crew: undefined })
     if (facts.get(a.id) !== fact) moved.add(a.id)
     facts.set(a.id, fact)

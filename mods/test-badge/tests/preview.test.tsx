@@ -1,4 +1,6 @@
-import { mock, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
+
+import { fixedInks } from './inks'
 
 import { failed, newGh, passed, pending, setupCi } from './ci-world'
 import { editAndRun, newWorld, paneOf as worldPane, setup as setupWorld } from './world'
@@ -59,7 +61,12 @@ async function setup($: any, on: any, spec: { theme: string; run: Run; isIdle?: 
   await clock.advance(4_000)
 }
 
-const dump = async (label: string, ui: any) => console.log(`@@TREE@@${label}@@${JSON.stringify(await ui.drawn())}`)
+// Every preview tree is also held to rule A: no fixed colour on a word or a frame.
+const dump = async (label: string, ui: any) => {
+  const tree = await ui.drawn()
+  expect(fixedInks(tree)).toEqual([])
+  console.log(`@@TREE@@${label}@@${JSON.stringify(tree)}`)
+}
 
 async function dumpPanes($: any, label: string) {
   for (const [name, columns] of Object.entries(WIDTHS)) {

@@ -44,12 +44,12 @@ function groupsOf(view: View): [Group, ModInfo[]][] {
 const guideFor = (guides: ModGuide[], mod: ModInfo): ModGuide | null => guides.find(guide => guide.mod === mod.name) ?? null
 
 // The glyph says on/off/unknown; a problem or an off mod also gets its word, as on the desktop.
-function stateOf(mod: ModInfo): { glyph: string; color: string; word: string } {
+function stateOf(mod: ModInfo): { glyph: string; color?: string; word: string } {
   const words = catalogWords()
   if (!mod.isHealthy) return { glyph: '✕', color: 'error', word: words.brokenWord }
-  if (mod.isEnabled === null) return { glyph: '◌', color: 'subtle', word: '' }
+  if (mod.isEnabled === null) return { glyph: '◌', word: '' }
 
-  return mod.isEnabled ? { glyph: '●', color: 'success', word: '' } : { glyph: '○', color: 'subtle', word: words.offWord }
+  return mod.isEnabled ? { glyph: '●', color: 'success', word: '' } : { glyph: '○', word: words.offWord }
 }
 
 function terminalRow(ui: Ui, mod: ModInfo, guide: ModGuide | null) {
@@ -60,10 +60,10 @@ function terminalRow(ui: Ui, mod: ModInfo, guide: ModGuide | null) {
   return (
     <Box key={`mod-${mod.name}`} flexDirection="column">
       <Box flexDirection="row" columnGap={1}>
-        <Text color={state.color}>{state.glyph}</Text>
+        <Text color={state.color} dimColor={state.color === undefined}>{state.glyph}</Text>
         <Text bold dimColor={mod.isEnabled === false}>{mod.name}</Text>
         {mod.version === null ? null : <Text dimColor>{`v${mod.version}`}</Text>}
-        {state.word === '' ? null : <Text color={state.color}>{state.word}</Text>}
+        {state.word === '' ? null : <Text color={state.color} dimColor={state.color === undefined}>{state.word}</Text>}
         <Box flexGrow={1} />
         <Text dimColor wrap="truncate">{placeLine(mod)}</Text>
       </Box>

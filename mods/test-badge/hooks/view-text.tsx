@@ -136,7 +136,7 @@ export function textPane(ui: Ui, view: PaneView) {
       </Box>
       <Text> </Text>
       <Box flexDirection="row" justifyContent="space-between" columnGap={1}>
-        <Text bold dimColor>{`${badge.isRunning ? '◐ ' : ''}${says.title}`}</Text>
+        <Text bold>{badge.isRunning ? <Text color="claude">◐ </Text> : null}{says.title}</Text>
         <Text dimColor>{runMeta(badge, view.now)}</Text>
       </Box>
       {rows.map(row => (

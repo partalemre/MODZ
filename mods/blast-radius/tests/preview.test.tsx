@@ -2,6 +2,8 @@ import { expect, test } from 'claude-code/testing'
 
 import { bannerSvg } from '../hooks/svg-card'
 
+import { fixedInks } from './inks'
+
 import { BUILD_SCAN, EN, MINUTE, NOW, RESET_NUMSTAT, RESET_STATUS, mountBand, pass, start, stub, world } from './world'
 
 // The previews draw the English card, as the film shows it.
@@ -10,7 +12,12 @@ import { BUILD_SCAN, EN, MINUTE, NOW, RESET_NUMSTAT, RESET_STATUS, mountBand, pa
 const NARROW_PANE = 50
 const NARROW_BAND = 65
 
-const show = async (label: string, ui: any) => (globalThis as any).console.log(`@@TREE@@${label}@@${JSON.stringify(await ui.drawn())}`)
+// Every preview tree is also held to rule A: no fixed colour on a word or a frame.
+const show = async (label: string, ui: any) => {
+  const tree = await ui.drawn()
+  expect(fixedInks(tree)).toEqual([])
+  ;(globalThis as any).console.log(`@@TREE@@${label}@@${JSON.stringify(tree)}`)
+}
 // A second size of the same site: drawn once, then let go so the next mount can take the site.
 const showOnce = async (label: string, ui: any) => {
   await show(label, ui)

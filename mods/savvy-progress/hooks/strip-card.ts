@@ -93,10 +93,11 @@ export const hoverPair = (target: Target, card: string): string =>
 
 export const CARD_DEFS = '<filter id="csh" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity=".22"/></filter>'
 
-// Light card on a light panel, dark on a dark one; the dim label and the text both read at body contrast.
+// Light card on a light panel, dark on a dark one, in alpha inks so they take the hue of the ground behind (rule B).
+// The card floats over the scene's own sky, so it is nearly opaque: its words must read over hills and crabs.
 export const CARD_CSS = `<style>
 .hk{fill:currentColor;color:#000;fill-opacity:0;cursor:default;transition:fill-opacity .12s ease-out}.hk:hover{fill-opacity:.06}
 .cd{opacity:0;pointer-events:none;transition:opacity .12s ease-out}.hk:hover+.cd{opacity:1;transition-delay:.06s}
-.cbg{fill:#FFFFFF;stroke:#E4E0D6;stroke-width:1}.ct{fill:#1C1B19}.cl{fill:#706B63}
-@media (prefers-color-scheme: dark){.hk{color:#fff}.cbg{fill:#26261F;stroke:#3A3A34}.ct{fill:#F0EEE8}.cl{fill:#A9A59B}}
+.cbg{fill:rgba(255,255,255,.96);stroke:rgba(0,0,0,.14);stroke-width:1}.ct{fill:rgba(0,0,0,.9)}.cl{fill:rgba(0,0,0,.52)}
+@media (prefers-color-scheme: dark){.hk{color:#fff}.cbg{fill:rgba(12,14,20,.9);stroke:rgba(255,255,255,.14)}.ct{fill:rgba(255,255,255,.92)}.cl{fill:rgba(255,255,255,.52)}}
 </style>`

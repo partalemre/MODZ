@@ -347,30 +347,35 @@ function registerBrake(on) {
   }).catch(($, e, next) => next(e));
 }
 
+const ink = (dark, light) => ({ dark: `rgba(255,255,255,${dark})`, light: `rgba(0,0,0,${light})` });
 const NEUTRALS = {
-  sheet: { dark: "#191917", light: "#F4F2EC" },
-  card: { dark: "#1F1F1C", light: "#FFFFFF" },
-  inset: { dark: "#171715", light: "#F6F4EF" },
-  line: { dark: "#2E2E2A", light: "#E4E0D6" },
-  strong: { dark: "#45443F", light: "#CFC9BC" },
-  track: { dark: "#34332F", light: "#ECE8DF" },
-  hi: { dark: "#F0EEE8", light: "#1C1B19" },
-  mid: { dark: "#C2BEB4", light: "#4F4B44" },
-  lo: { dark: "#8E8A80", light: "#77726A" }
+  sheet: ink(0, 0),
+  card: ink(0.05, 0.04),
+  inset: ink(0.05, 0.04),
+  line: ink(0.14, 0.14),
+  strong: ink(0.24, 0.22),
+  track: ink(0.1, 0.08),
+  hi: ink(0.92, 0.9),
+  mid: ink(0.72, 0.68),
+  lo: ink(0.52, 0.52)
 };
-const role = (fg, tint, line) => ({
-  fg: { dark: fg[0], light: fg[1] },
-  tint: { dark: tint[0], light: tint[1] },
-  line: { dark: line[0], light: line[1] }
+const HEX_RADIX = 16;
+const alphaOf = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX)).join(",")},${alpha})`;
+const TINT = { dark: 0.16, light: 0.1 };
+const ROLE_LINE = { dark: 0.36, light: 0.32 };
+const role = ([dark, light]) => ({
+  fg: { dark, light },
+  tint: { dark: alphaOf(dark, TINT.dark), light: alphaOf(light, TINT.light) },
+  line: { dark: alphaOf(dark, ROLE_LINE.dark), light: alphaOf(light, ROLE_LINE.light) }
 });
 const ROLES = {
-  read: role(["#7FB6E8", "#2464A0"], ["#1E2B37", "#E7F0F9"], ["#2F4A63", "#B9D3EC"]),
-  edit: role(["#E58A5F", "#A94A26"], ["#38251D", "#FBEDE6"], ["#6A3E2D", "#EFC6B4"]),
-  run: role(["#B19CF3", "#6243C4"], ["#29243D", "#F0ECFC"], ["#4A3F75", "#CFC3F3"]),
-  ok: role(["#6FC593", "#1F6E43"], ["#1B2F25", "#E4F4EA"], ["#2F5A42", "#B5DEC4"]),
-  warn: role(["#E9B949", "#8A6000"], ["#332D19", "#FBF2D9"], ["#66552A", "#EBD48F"]),
-  danger: role(["#F2727F", "#C0263A"], ["#3B2023", "#FCE8EA"], ["#74343C", "#F1B9C0"]),
-  plan: role(["#E07BC0", "#A8337F"], ["#351F2E", "#FBE9F4"], ["#6B3A5C", "#EDBFDC"])
+  read: role(["#7FB6E8", "#2464A0"]),
+  edit: role(["#E58A5F", "#A94A26"]),
+  run: role(["#B19CF3", "#6243C4"]),
+  ok: role(["#6FC593", "#1F6E43"]),
+  warn: role(["#E9B949", "#8A6000"]),
+  danger: role(["#F2727F", "#C0263A"]),
+  plan: role(["#E07BC0", "#A8337F"])
 };
 const FONT = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif`;
 const MONO = `ui-monospace, 'SF Mono', Menlo, monospace`;
@@ -428,7 +433,7 @@ const GLYPHS = {
 };
 function mark(m) {
   const scale = m.size / ICON_GRID;
-  return `<g class="s-mid" transform="translate(${m.x} ${m.y}) scale(${scale})" fill="none" stroke-width="${ICON_STROKE / scale}" stroke-linecap="round" stroke-linejoin="round">${GLYPHS[m.icon]}</g>`;
+  return `<g class="s-${m.ink}" transform="translate(${m.x} ${m.y}) scale(${scale})" fill="none" stroke-width="${ICON_STROKE / scale}" stroke-linecap="round" stroke-linejoin="round">${GLYPHS[m.icon]}</g>`;
 }
 const partWidth = (part) => measure(part.text, DETAIL, part.isMono);
 const detailWidth = (parts) => parts.reduce((sum, part) => sum + measure(SEP, DETAIL) + partWidth(part), 0);
@@ -445,7 +450,7 @@ function rowDoc(row) {
   }
   const textEnd = ROW.textX + titleW + detailWidth(parts);
   const body = [
-    mark({ x: 0, y: (ROW.h - ROW.glyph) / 2, size: ROW.glyph, icon: row.icon }),
+    mark({ x: 0, y: (ROW.h - ROW.glyph) / 2, size: ROW.glyph, icon: row.icon, ink: row.ink === "hi" ? "warn" : row.ink }),
     `<text x="${ROW.textX}" y="${ROW.baseline}" font-size="${DETAIL}"><tspan class="f-${row.ink}" font-size="${TITLE.size}" font-weight="${TITLE.weight}">${escape(row.title)}</tspan>${detailRuns(parts)}</text>`,
     row.meter === undefined ? "" : tidemarkMeter(textEnd + METER.gap, row.meter)
   ];
@@ -506,7 +511,7 @@ function fullCardSvg(card) {
   const y = (at) => CARD.padTop + at;
   const body = [
     `<rect class="f-card s-line" x=".5" y=".5" width="${card.width - 1}" height="${height - 1}" rx="${CARD.radius}"/>`,
-    mark({ x: x(0), y: y(CARD_Y.icon), size: CARD.glyph, icon: "gauge" }),
+    mark({ x: x(0), y: y(CARD_Y.icon), size: CARD.glyph, icon: "gauge", ink: "warn" }),
     `<text class="f-hi" x="${x(CARD.textX)}" y="${y(CARD_Y.headline)}" font-size="${HEADLINE}" font-weight="600">${escape(says.full)}</text>`,
     meta === "" ? "" : `<text class="f-warn num" x="${x(inner)}" y="${y(CARD_Y.headline)}" font-size="${META}" text-anchor="end">${escape(meta)}</text>`,
     ...lines.map((line, i) => `<text class="f-mid" x="${x(CARD.textX)}" y="${y(CARD_Y.body + i * CARD_Y.step)}" font-size="${BODY}">${escape(line)}</text>`)
@@ -578,7 +583,6 @@ function warnRow(ui, spec) {
   }, h(Text, {
     color: "warning"
   }, "!"), terminalMeter(ui, ratioOf(budget)), h(Text, {
-    color: "warning",
     wrap: "truncate"
   }, text));
 }
@@ -592,7 +596,6 @@ function stoppedRow(ui, spec) {
   }, h(Text, {
     color: "error"
   }, "■"), h(Text, {
-    color: "error",
     wrap: "truncate"
   }, spec.text));
 }
@@ -606,7 +609,6 @@ function fullCard(ui, spec) {
     borderColor: "warning",
     paddingX: 1
   }, h(Text, {
-    bold: true,
     dimColor: true
   }, words().eyebrow), h(Text, {
     bold: true

@@ -4,40 +4,29 @@ import { atom, read, update } from 'claude-code';
 const AUTO = { mode: "auto", isLight: false };
 const NEUTRALS = ["card", "inset", "line", "strong", "track", "hi", "mid", "lo"];
 const ROLES = ["tide", "kiln", "iris", "moss", "amber", "flare", "orchid"];
-const DARK = {
-  card: "#1F1F1C",
-  inset: "#171715",
-  line: "#2E2E2A",
-  strong: "#45443F",
-  track: "#34332F",
-  hi: "#F0EEE8",
-  mid: "#C2BEB4",
-  lo: "#8E8A80",
-  tide: { fg: "#7FB6E8", tint: "#1E2B37", line: "#2F4A63" },
-  kiln: { fg: "#E58A5F", tint: "#38251D", line: "#6A3E2D" },
-  iris: { fg: "#B19CF3", tint: "#29243D", line: "#4A3F75" },
-  moss: { fg: "#6FC593", tint: "#1B2F25", line: "#2F5A42" },
-  amber: { fg: "#E9B949", tint: "#332D19", line: "#66552A" },
-  flare: { fg: "#F2727F", tint: "#3B2023", line: "#74343C" },
-  orchid: { fg: "#E07BC0", tint: "#351F2E", line: "#6B3A5C" }
+const ROLE_FG = {
+  tide: ["#7FB6E8", "#2464A0"],
+  kiln: ["#E58A5F", "#A94A26"],
+  iris: ["#B19CF3", "#6243C4"],
+  moss: ["#6FC593", "#1F6E43"],
+  amber: ["#E9B949", "#8A6000"],
+  flare: ["#F2727F", "#C0263A"],
+  orchid: ["#E07BC0", "#A8337F"]
 };
-const LIGHT = {
-  card: "#FFFFFF",
-  inset: "#F6F4EF",
-  line: "#E4E0D6",
-  strong: "#CFC9BC",
-  track: "#ECE8DF",
-  hi: "#1C1B19",
-  mid: "#4F4B44",
-  lo: "#77726A",
-  tide: { fg: "#2464A0", tint: "#E7F0F9", line: "#B9D3EC" },
-  kiln: { fg: "#A94A26", tint: "#FBEDE6", line: "#EFC6B4" },
-  iris: { fg: "#6243C4", tint: "#F0ECFC", line: "#CFC3F3" },
-  moss: { fg: "#1F6E43", tint: "#E4F4EA", line: "#B5DEC4" },
-  amber: { fg: "#8A6000", tint: "#FBF2D9", line: "#EBD48F" },
-  flare: { fg: "#C0263A", tint: "#FCE8EA", line: "#F1B9C0" },
-  orchid: { fg: "#A8337F", tint: "#FBE9F4", line: "#EDBFDC" }
-};
+const HEX_RADIX = 16;
+const alphaOf = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX)).join(",")},${alpha})`;
+function paletteOf(isLight) {
+  const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
+  const [tint, line] = isLight ? [0.1, 0.32] : [0.16, 0.36];
+  const swatch = (role) => {
+    const fg = ROLE_FG[role][isLight ? 1 : 0];
+    return { fg, tint: alphaOf(fg, tint), line: alphaOf(fg, line) };
+  };
+  const neutrals = isLight ? { card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.52) } : { card: ink(0.05), inset: ink(0.05), line: ink(0.14), strong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) };
+  return { ...neutrals, ...Object.fromEntries(ROLES.map((role) => [role, swatch(role)])) };
+}
+const DARK = paletteOf(false);
+const LIGHT = paletteOf(true);
 function themeFrom(value) {
   const name = typeof value === "string" ? value.trim().toLowerCase() : "";
   if (name === "light")

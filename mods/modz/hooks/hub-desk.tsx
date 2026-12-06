@@ -48,7 +48,7 @@ function rowBox(ui: Ui, view: HubView, opts: { row: HubRow; under: unknown[]; co
   const { Box, Svg } = ui
   const { row } = opts
   const pane = row.entry.pane
-  const icon = hubIconSvg({ icon: row.entry.icon, card: row.card, theme: view.theme })
+  const icon = hubIconSvg({ icon: row.entry.icon, role: row.entry.role, card: row.card, theme: view.theme })
 
   return (
     <Box key={`row-${pane}`} flexDirection="row" columnGap={1} alignItems="flex-start">

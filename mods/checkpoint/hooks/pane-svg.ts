@@ -68,11 +68,15 @@ function dotOf(spec: RowSpec): string {
   return `<circle cx="${DOT_X}" cy="${DOT_Y}" r="4" style="fill:var(--strong)"/>`
 }
 
-function railOf(spec: RowSpec): string {
-  const top = spec.isFirst ? DOT_Y : 0
-  const bottom = spec.isLast ? DOT_Y : RAIL_H
+// The rail stops short of the dot on both sides: the dot's fill is an alpha ink now (rule B), so it no longer hides a
+// line drawn through it.
+const DOT_CLEAR = 6
 
-  return top === bottom ? '' : line({ x1: DOT_X, y1: top, x2: DOT_X, y2: bottom, ink: 'line' })
+function railOf(spec: RowSpec): string {
+  const above = spec.isFirst ? '' : line({ x1: DOT_X, y1: 0, x2: DOT_X, y2: DOT_Y - DOT_CLEAR, ink: 'line' })
+  const below = spec.isLast ? '' : line({ x1: DOT_X, y1: DOT_Y + DOT_CLEAR, x2: DOT_X, y2: RAIL_H, ink: 'line' })
+
+  return above + below
 }
 
 /** The files count beside the chips, as text: "+3 files". */

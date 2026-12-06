@@ -62,12 +62,13 @@ test('a changed card changes only its own row: the other marks keep their source
   expect(await ui.find({ type: 'Text', text: /^42\/42 geçti$/ })).toBeDefined()
 })
 
-test('live work lights its mark; a quiet row stays in the quiet ink', { timeoutMs: 20_000, plugins: [testsMod] }, async ($: any, on: any) => {
+test('every mark wears the colour of its mod; live work breathes, a quiet row is still', { timeoutMs: 20_000, plugins: [testsMod] }, async ($: any, on: any) => {
   stubWorld(on)
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
   await $.command.run({ command: 'say', args: JSON.stringify(card('Çalışıyor 12/42', 'live', 1)) })
   const all = await marks(await $.ui.mount({ ...PANE, surface: 'desktop' }))
 
-  expect(all['icon-tests']).toMatch(/<g class="fg-edit"><rect/)
-  expect(all['icon-checkpoints']).toMatch(/<g class="f-mid"><rect/)
+  expect(all['icon-tests']).toMatch(/<g class="fg-ok breathe"><rect/)
+  expect(all['icon-checkpoints']).toMatch(/<g class="fg-ok"><rect/)
+  expect(all['icon-plan']).toMatch(/<g class="fg-plan"><rect/)
 })

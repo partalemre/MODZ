@@ -3,18 +3,20 @@ import type { ModelForkResult, On } from 'claude-code'
 import type { Engine } from 'claude-code/testing'
 
 import { statusIcons } from '../hooks/status-icons'
+import { palette } from '../hooks/theme'
 import { HOUR, MIN, START, bandProps, prompt, run, session, themeChange, turn, usage, warm, world } from './world'
 
 tier('user')
 
 const WORD = /^(hazır|süresi doldu|bilinmiyor|durdu)$/
 const ROW = { type: 'Text', text: 'Sohbet · ' } as const
-const LO = '#8E8A80'
+const LO = palette(false).lo
 const MOSS = '#6FC593'
 const AMBER_LIGHT = '#8A6000'
-const MOSS_OF = { terminal: 'success', desktop: MOSS } as const
+// The state word takes its theme key on both surfaces (rule A); only the cube's lid is drawn in hex.
+const MOSS_OF = { terminal: 'success', desktop: 'success' } as const
 // A cold cache is a warning: Amber, never the live accent.
-const AMBER_OF = { terminal: 'warning', desktop: '#E9B949' } as const
+const AMBER_OF = { terminal: 'warning', desktop: 'warning' } as const
 
 describe('status row', () => {
   test('redraws reuse session preferences and theme changes repaint immediately', { timeoutMs: 20_000 }, async ($, on) => {
@@ -81,7 +83,7 @@ describe('status row', () => {
       await clock.advance(HOUR)
       if (surface === 'terminal') expect((await ui.find({ type }))?.props.source).toEqual({ png: statusIcons.light.cold.png })
       else expect(await lid()).toContain(`fill="${AMBER_LIGHT}"`)
-      expect((await ui.find({ type: 'Text', text: /^süresi doldu$/ }))?.props.color).toBe(surface === 'terminal' ? 'warning' : AMBER_LIGHT)
+      expect((await ui.find({ type: 'Text', text: /^süresi doldu$/ }))?.props.color).toBe('warning')
       expect(w.forks.length).toBe(1)
       await $.command.run(run('keepwarm', 'off'))
       // keepwarm is off, but a cold cache this big still earns its row.

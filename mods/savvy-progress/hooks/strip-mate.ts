@@ -7,12 +7,12 @@ import { CRAB, PIXEL } from './strip-team'
 import type { Line, Talk } from './strip-team'
 import { FONT } from './theme'
 
-// The teammate in the strip's scene: a person, so a crab in a knit cap no agent wears and a quiet grey shell, a size
+// The teammate in the strip's scene: a person, so a crab in a knit cap no agent wears and a quiet cool-grey shell, a size
 // smaller than the session's own crab, standing on open ground as far from it as the path allows. Working now it
 // breathes; away it stands dim and still. The newest line said between them shows as one speech bubble, by whoever
 // said it. Everything here follows what changed, never the clock, so the frame keeps its source between changes.
 
-const MATE_LOOK: Look = { shell: '#A8A29A', eyes: 'dot', name: '' }
+const MATE_LOOK: Look = { shell: '#A3ADB9', eyes: 'dot', name: '' }
 export const MATE_W = 30
 const FEET = 26
 const SPEECH = { h: 16, size: 10, pad: 6, gap: 4, max: 240, min: 72, tail: 12, lift: 3 }

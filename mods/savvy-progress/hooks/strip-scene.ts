@@ -10,7 +10,7 @@ import { crewSvg, minutesText, roughCost } from './strip-crew'
 import type { Helper } from './strip-crew'
 import { groundY, landOf, SCENE_H } from './strip-land'
 import { mateSvg, mateX, ownBubble, ownRoom } from './strip-mate'
-import { parallaxCss, SCENE_CSS, walkInCss } from './strip-motion'
+import { SCENE_CSS, walkInCss } from './strip-motion'
 import { EDGE, isDone, stoneHovers, trackSvg } from './strip-stones'
 import type { Talk } from './strip-team'
 import { bubble, HAPPY, THOUGHT, WORRIED } from './strip-thought'
@@ -79,11 +79,15 @@ export function layoutOf(spec: Pick<SceneSpec, 'width' | 'steps'>): Layout {
 }
 
 const SNOOZE = [
-  { x: 34, y: -31, size: 9, cls: 'zz' },
-  { x: 39, y: -37, size: 7, cls: 'zz zz2' },
-].map(z => `<text class="m ${z.cls}" x="${z.x}" y="${z.y}" font-size="${z.size}" font-weight="700" font-family="sans-serif">z</text>`).join('')
+  { x: 34, y: -31, size: 9 },
+  { x: 39, y: -37, size: 7 },
+].map(z => `<text class="m" x="${z.x}" y="${z.y}" font-size="${z.size}" font-weight="700" font-family="sans-serif">z</text>`).join('')
 
-const RESTING: Record<CrabMood, string> = { sleeping: SNOOZE, working: bubble(THOUGHT.other), happy: bubble(HAPPY), worried: bubble(WORRIED) }
+// An idle session draws still pictures: its bubbles lose their loops and once-only strokes, so the only motion left
+// while nothing works is the crab's very slow breath (rule D; the owner's Mac must not spend on an idle strip).
+const still = (inner: string): string => inner.replace(/ (d[123]|live|chk)(?=")/g, '')
+
+const RESTING: Record<CrabMood, string> = { sleeping: SNOOZE, working: bubble(still(THOUGHT.other)), happy: bubble(still(HAPPY)), worried: bubble(still(WORRIED)) }
 
 type Lead = { body: string; extra: string; doing: string; breath: string }
 
@@ -93,7 +97,7 @@ function leadOf(spec: SceneSpec, isWalkingIn: boolean): Lead {
   if (main === undefined) {
     const body = crab(0, -GRID.feet * LEAD_SCALE, { costume: 'other', look: HOME_LOOK, mood: spec.mood, isWalking: isWalkingIn, scale: LEAD_SCALE })
 
-    return { body, extra: RESTING[spec.mood], doing: t().stripResting[spec.mood], breath: spec.mood === 'sleeping' ? 'sl' : 'br' }
+    return { body, extra: RESTING[spec.mood], doing: t().stripResting[spec.mood], breath: 'sl' }
   }
   const kind = main.lastKind ?? 'other'
   const body = crab(0, -GRID.feet * LEAD_SCALE, { ...dressOf(main), look: lookOf(main), isWalking: IS_HANDS_ON[kind] || isWalkingIn, isBusy: true, scale: LEAD_SCALE })
@@ -124,7 +128,7 @@ function leadSvg(spec: SceneSpec, lay: Layout, mate: number | undefined): { svg:
   const room = ownRoom({ from: lay.stand - LEAD_W / 2 + OWN_FROM, mate, width: spec.width })
   const own = mine === null ? '' : ownBubble(mine, { from: OWN_FROM, top: -GRID.feet * LEAD_SCALE, maxW: room })
   const who = `<g class="${lead.breath}">${lead.body}</g>${lead.extra}${own}`
-  const walk = isWalkingIn && spec.from !== undefined ? `${walkInCss(spec.from, lay.stand)}${parallaxCss(Math.sign(lay.stand - spec.from))}<g class="walkin">${who}</g>` : who
+  const walk = isWalkingIn && spec.from !== undefined ? `${walkInCss(spec.from, lay.stand)}<g class="walkin">${who}</g>` : who
   const target = { x: lay.stand, y: groundY(lay.stand) - LEAD_HIT.halfH, ...LEAD_HIT }
   const hover = hoverPair(target, cardSvg('lead', leadLines(spec, lay, lead.doing), target, { width: spec.width, height: SCENE_H }))
 
@@ -150,7 +154,7 @@ export function sceneSvg(spec: SceneSpec): { source: string; alt: string } {
   const lead = leadSvg(spec, lay, x)
   // Hit areas and cards go last, over everything: stones, then helpers, then the session's crab on top.
   const top = stoneHovers(spec.steps, lay, box) + crew.hovers + lead.hover
-  const body = `<defs>${CARD_DEFS}</defs>${land.open}${land.back}${trackSvg(spec.steps, lay, spec.ticked ?? [])}${mate?.svg ?? ''}${crew.svg}${lead.svg}${land.front}${top}${land.close}`
+  const body = `<defs>${CARD_DEFS}</defs>${land.open}${land.back}${trackSvg(spec.steps, lay, { ticked: spec.ticked ?? [], isLive: spec.crew.some(a => a.isMain === true) })}${mate?.svg ?? ''}${crew.svg}${lead.svg}${land.front}${top}${land.close}`
 
   return { source: paneSvg(spec.width, SCENE_H, SCHEME + SCENE_CSS + ROW_CSS + CARD_CSS + body), alt: [altOf(spec), mate?.alt ?? ''].filter(Boolean).join(' · ') }
 }

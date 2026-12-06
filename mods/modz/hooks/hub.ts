@@ -48,7 +48,7 @@ type EntryBase = Omit<HubEntry, 'title' | 'hint' | 'badge' | 'isGuest'> & { isBe
 // Daily things first: the work, then what keeps it safe, then usage and settings; the hub's own upkeep last, folded.
 const BASES: EntryBase[] = [
   { pane: 'plan', mod: 'plan-steps', icon: 'list', role: 'plan', section: 'work' },
-  { pane: 'agents', mod: 'savvy-progress', icon: 'sparkle', role: 'run', section: 'work' },
+  { pane: 'agents', mod: 'savvy-progress', icon: 'sparkle', role: 'plan', section: 'work' },
   { pane: 'files', mod: 'filetree', icon: 'folder', role: 'read', section: 'work' },
   { pane: 'replay', mod: 'replay-theater', icon: 'rewind', role: 'plan', section: 'work' },
   { pane: 'transceiver', mod: 'transceiver', icon: 'bell', role: 'read', section: 'work', isBeta: true },

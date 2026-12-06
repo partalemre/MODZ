@@ -101,7 +101,7 @@ function confirmCard(ui: Ui, pending: PendingUndo, opts: PaneOpts) {
   const confirm = confirmOf()
 
   return (
-    <Box flexDirection="column" borderStyle="single" borderColor={boxColor(opts.look.theme, 'amber', 'line')} paddingX={2} paddingY={1} rowGap={1}>
+    <Box flexDirection="column" borderStyle="single" borderColor={boxColor('amber')} paddingX={2} paddingY={1} rowGap={1}>
       {picture(ui, head, 'cp-card-head')}
       {picture(ui, diffstatSvg(frame, pending), 'cp-card-stat')}
       {notesOf(pending).map((note, index) => <ui.Text key={`cp-note-${index}`} dimColor wrap="wrap">{note}</ui.Text>)}
@@ -178,7 +178,8 @@ function timeline(ui: Ui, view: CheckpointView, opts: PaneOpts) {
 }
 
 const STATUS_LOOK: Record<CheckpointStatus['tone'], { color: string } | { dimColor: boolean }> = {
-  busy: { dimColor: true },
+  // Live work (an undo or a snapshot under way) is the brand's colour; the rest says its state (rule A).
+  busy: { color: 'claude' },
   success: { color: 'success' },
   error: { color: 'error' },
   info: { dimColor: true },

@@ -15,7 +15,8 @@ export const LONG_TOOL_MS = 15 * MINUTE
 // A failure stays on the attention line this long after it happened.
 const FAILURE_FRESH_MS = 10 * MINUTE
 
-export type Stuck = { reason: string; since: number }
+/** `isQuiet`: nothing heard from it ("sessiz"); else one call has run long, which is work, not silence. */
+export type Stuck = { reason: string; since: number; isQuiet: boolean }
 
 export type Attention = { agentId: string; name: string; title: string; reason: string; role: 'warn' | 'danger' }
 
@@ -34,12 +35,15 @@ export function stuckOf(a: AgentRun, at: number): Stuck | null {
   // A courier sits in one long call by design; its worker's own state (hooks/outside.ts) says whether it waits.
   if (a.outside) return null
   const open = (a.history ?? []).find(e => e.endAt === undefined)
-  if (open) return at - open.at >= LONG_TOOL_MS ? { reason: t().longTool(open.tool, roughSpan(at - open.at)), since: open.at } : null
+  if (open) return at - open.at >= LONG_TOOL_MS ? { reason: t().longTool(open.tool, roughSpan(at - open.at)), since: open.at, isQuiet: false } : null
   // A model request still streaming is work, not quiet, until it has run as long as a long tool call.
-  if (a.stepAt !== undefined) return at - a.stepAt >= LONG_TOOL_MS ? { reason: t().quiet(roughSpan(at - a.stepAt)), since: a.stepAt } : null
+  if (a.stepAt !== undefined) return at - a.stepAt >= LONG_TOOL_MS ? { reason: t().quiet(roughSpan(at - a.stepAt)), since: a.stepAt, isQuiet: true } : null
   const heard = Math.max(a.heardAt ?? 0, a.startedAt)
-  return at - heard >= QUIET_MS ? { reason: t().quiet(roughSpan(at - heard)), since: heard } : null
+  return at - heard >= QUIET_MS ? { reason: t().quiet(roughSpan(at - heard)), since: heard, isQuiet: true } : null
 }
+
+/** A running helper nothing has been heard from for long: it must not read as at work. */
+export const isSilent = (a: AgentRun, at: number): boolean => stuckOf(a, at)?.isQuiet === true
 
 const attention = (a: AgentRun, reason: string, role: Attention['role']): Attention => ({
   agentId: a.id,

@@ -45,13 +45,13 @@ export type MeterOpts = {
   label?: string
   valueText?: string
   role?: Role
+  // Kept so callers compile; alpha inks cannot mask what is behind them, so nothing is painted in it.
   bg?: 'card' | 'inset' | 'sheet'
 }
 
 const TRACK_H = 4
 const HERO_H = 6
 const TICK_H = 10
-const TICK_HALO = 3
 const BAR_ONLY_H = 12
 const LABELLED_H = 28
 const LABEL_BOX = 16
@@ -75,8 +75,7 @@ function meterBar(o: MeterOpts, g: MeterGeometry, centerY: number): string {
   const tick =
     g.paceX === null
       ? ''
-      : rectEl({ x: g.paceX - 1, y: top, width: TICK_HALO, height: g.height, paint: o.bg ?? 'card' }) +
-        rectEl({ x: g.paceX, y: centerY - TICK_H / 2, width: 1, height: TICK_H, paint: 'mid' })
+      : rectEl({ x: g.paceX, y: centerY - TICK_H / 2, width: 1, height: TICK_H, paint: 'mid' })
 
   return [
     rectEl({ ...bar, width: g.track, paint: 'track' }),
@@ -162,6 +161,7 @@ export type SparklineOpts = {
   height?: number
   role?: Role
   hasArea?: boolean
+  // Kept so callers compile; alpha inks cannot mask what is behind them, so nothing is painted in it.
   bg?: 'card' | 'inset' | 'sheet'
 }
 
@@ -188,7 +188,7 @@ export function sparklinePart(o: SparklineOpts): Part {
   const body = [
     o.hasArea === false ? '' : `<path d="${line}L${num(x(last))} ${height}L${num(x(0))} ${height}Z" class="f-${paint}" fill-opacity="${AREA_OPACITY}"/>`,
     `<path d="${line}" class="s-${paint}" fill="none" stroke-width="${SPARK_STROKE}" stroke-linecap="round" stroke-linejoin="round"/>`,
-    `<circle cx="${num(x(last))}" cy="${num(y(values[last] ?? 0))}" r="${DOT_R}" class="f-${paint} s-${o.bg ?? 'card'}" stroke-width="${SPARK_STROKE}"/>`,
+    `<circle cx="${num(x(last))}" cy="${num(y(values[last] ?? 0))}" r="${DOT_R}" class="f-${paint}"/>`,
   ]
 
   return { body: body.join(''), width, height, alt: pick({ en: `${values.length} values, last ${values[last]}`, tr: `${values.length} değer, son ${values[last]}` }) }

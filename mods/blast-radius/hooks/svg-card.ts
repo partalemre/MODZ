@@ -95,7 +95,7 @@ export function headerSvg(view: View, width: number): { source: string; height: 
     source: [
       svgOpen(width, height),
       svgStyle(),
-      icon(view.icon, { x: 0, y: FIRST_BASELINE - 15, size: HEAD_ICON, color: 'var(--mid)' }),
+      icon(view.icon, { x: 0, y: FIRST_BASELINE - 15, size: HEAD_ICON, color: `var(--${view.tone})` }),
       labelLine(view, room),
       ...lines.map(line => `<text x="${HEAD_X}" y="${line.y}">${line.markup}</text>`),
       full,

@@ -229,8 +229,8 @@ test('on the desktop a row is real text: its name a plain button labelled with t
   // The label is the title alone, the same on every draw: a woken engine replays a press only on the same label.
   expect(button?.props).toMatchObject({ key: 'open-transceiver', label: 'Ekip mesajları', plain: true })
   expect(await ui.find({ type: 'Text', text: /^2 okunmamış$/ })).toBeDefined()
-  // The only picture is the small pixel mark; live work lights it in clay.
-  expect(String(mark?.props?.source)).toMatch(/<g class="fg-edit"><rect/)
+  // The only picture is the small pixel mark, in its mod's colour (transceiver reads: Tide); live work breathes.
+  expect(String(mark?.props?.source)).toMatch(/<g class="fg-read breathe"><rect/)
   expect(String(mark?.props?.source)).not.toContain('<text')
 })
 

@@ -165,6 +165,13 @@ test('client: over lines of the conversation the scene draws nothing, and comes 
   // What the app cuts the drawing at is not the conversation's words.
   surface.beneath = [{ x: 0, y: 0, columns: 5, rows: 1, kind: 'interface' }]
   expect(JSON.parse(draw()).children.flat(9).length).toBeGreaterThan(100)
+  // The row of marks under a finished reply shares only the region's empty air, off to the side of the crab: the
+  // scene stays (it was hidden by this once, seen in the app 2026-12-07).
+  surface.beneath = [{ x: 0, y: 0, columns: 22, rows: 0.6, kind: 'conversation' }]
+  expect(JSON.parse(draw()).children.flat(9).length).toBeGreaterThan(100)
+  // Words right over the crab hide it, wherever the land is free.
+  surface.beneath = [{ x: 40, y: 0.5, columns: 8, rows: 1, kind: 'conversation' }]
+  expect(JSON.parse(draw()).children ?? []).toHaveLength(0)
 })
 
 test('client: an idle scene asks for no redraw, and reduced motion stills a working one', () => {

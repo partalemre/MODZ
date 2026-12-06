@@ -244,9 +244,24 @@ function card(ui: Ui, spot: Spot, room: Room) {
   )
 }
 
-// Lines of the conversation under the scene's own rows (not under a card's): the person scrolled up, and reads them.
-const isOverWords = (surface: Surface, rows: number): boolean =>
-  (surface.beneath ?? []).some(shape => shape.kind === 'conversation' && shape.y + shape.rows > rows - FOOT_ROWS.rest)
+// The land's own band over the box's edge, in points: the path, the ground at its highest and what grows on it.
+const LAND_PT = 36
+// A crab's hat may brush what is over it by this much before the scene steps aside.
+const BRUSH_PT = 8
+
+// Whether lines of the conversation lie where the scene paints: across the land's band, or under a crab. Then the
+// person scrolled up and reads them, and the scene draws nothing. What only shares the region's empty air (the row
+// of marks under a finished reply) is no reason to hide.
+function isOverWords(surface: Surface, at: { rows: number; crabs: readonly Spot[] }): boolean {
+  return (surface.beneath ?? []).some(shape => {
+    if (shape.kind !== 'conversation') return false
+    const foot = (at.rows - shape.y - shape.rows) * FOOT_CELL.h
+    const from = shape.x * FOOT_CELL.w
+    const to = from + shape.columns * FOOT_CELL.w
+
+    return foot < LAND_PT || at.crabs.some(crab => foot < crab.lift + crab.tall - BRUSH_PT && from < crab.x + CRAB_PT / 2 && to > crab.x - CRAB_PT / 2)
+  })
+}
 
 const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
   const ui = surface.elements as Ui
@@ -261,8 +276,8 @@ const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
   seated.ref.cols = cols
   seated.born = born
   const room = { cols, rows: rowsOf(state, props) }
-  if (isOverWords(surface, room.rows)) return <Box width={cols} height={room.rows} />
   const all = spots(props, cols)
+  if (isOverWords(surface, { rows: room.rows, crabs: all.crabs })) return <Box width={cols} height={room.rows} />
   const open = [...all.crabs, ...all.steps].find(spot => spot.key === state.hover)
 
   return (

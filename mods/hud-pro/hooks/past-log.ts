@@ -8,13 +8,17 @@ export type LogRow = { session: string; model: string; id: string; atMs: number;
 
 // The longest range the pane shows; older days are dropped.
 export const DAYS_KEPT = 30
-// 3: each file read on from where the last read stopped, and reply ids kept only for the days still open. 2 (input
-// + output counted apart from cache) is brought over as it loads; any other version is read afresh.
+// 3: each file read on from where the last read stopped (`files`: size, mtime, offset, hash of the bytes before
+// it), reply ids kept only for recent days. 2 (input + output counted apart from cache, files read whole) is
+// brought over as it loads; any other version is read afresh.
 export const LOG_VERSION = 3
 const LOG_V2 = 2
 export const EMPTY_LOG: HudLog = { version: LOG_VERSION, at: 0, days: {}, files: {} }
-// A day stays open until this long after it ended: a reply written just before midnight lands a moment later.
+// A reply is written a moment after its time: a read at `at` has seen every line dated before `at - GRACE_MS`.
 export const GRACE_MS = 3_600_000
+const DAY_MS = 86_400_000
+// Where a file's check hash is not known (a version 2 log): only the newline before its offset is checked.
+export const NO_HASH = -1
 
 // What the extractor prints per reply: the file, a tab, and a small JSON object of the reply's own model, id, usage
 // and timestamp, each taken from the record wherever it stood (usage whole, whatever order its counts come in).
@@ -84,25 +88,28 @@ export function dayStart(ms: number, back: number): number {
   return at.getTime()
 }
 
-// The days as sets while rows are added; `closeLog` turns them back into plain data.
+// The days as sets while rows are added; `closeLog` turns them back into plain data. A reply's id is looked up
+// across every day kept (`all`): a time zone change files the same reply under another day.
 type OpenDay = { tokens: number; cache: number; models: Map<string, number>; sessions: Set<string>; seen: Set<string> }
-export type OpenLog = Map<string, OpenDay>
+export type OpenLog = Map<string, OpenDay> & { all: Set<string> }
 
 export function openLog(days: HudLog['days']): OpenLog {
-  const open: OpenLog = new Map()
+  const open: OpenLog = Object.assign(new Map<string, OpenDay>(), { all: new Set<string>() })
   for (const [key, day] of Object.entries(days)) {
     open.set(key, { tokens: day.tokens, cache: day.cache, models: new Map(Object.entries(day.models)), sessions: new Set(day.sessions), seen: new Set(day.seen) })
+    for (const id of day.seen) open.all.add(id)
   }
 
   return open
 }
 
 export function addRow(open: OpenLog, row: LogRow): void {
+  const id = hashOf(row.id)
+  if (open.all.has(id)) return
   const key = dayKey(row.atMs)
   const day = open.get(key) ?? { tokens: 0, cache: 0, models: new Map(), sessions: new Set(), seen: new Set() }
   open.set(key, day)
-  const id = hashOf(row.id)
-  if (day.seen.has(id)) return
+  open.all.add(id)
   day.seen.add(id)
   day.tokens += row.tokens
   day.cache += row.cache
@@ -110,12 +117,13 @@ export function addRow(open: OpenLog, row: LogRow): void {
   day.sessions.add(hashOf(row.session))
 }
 
-// The first day whose rows a read after one at `atMs` still adds: an earlier day's rows were all read by then, so
-// one that turns up again is a copy (a fork, a resume, a helper copies its parent's replies with their times).
-export const openFrom = (atMs: number): string => dayKey(atMs - GRACE_MS)
+// The first day whose reply ids a log read at `atMs` keeps: a line a later read finds dated before `atMs - GRACE_MS`
+// in a file it reads from the start is a copy (scan.ts), so only later replies can repeat. A day more covers a
+// time zone change moving them a day.
+export const seenFrom = (atMs: number): string => (atMs <= 0 ? '' : dayKey(atMs - GRACE_MS - DAY_MS))
 
 // Plain data again, without the days before `oldest` (a `YYYY-MM-DD` key: they sort as text), and without the
-// reply ids of the days before `seenFrom`, which no later read adds to.
+// reply ids of the days before `seenFrom`.
 export function closeLog(open: OpenLog, oldest: string, seenFrom = ''): HudLog['days'] {
   const days: Record<string, HudDay> = {}
   for (const [key, day] of open) {
@@ -133,17 +141,18 @@ const isShaped = (value: unknown, version: number): value is HudLog =>
   isRecord(value) && value.version === version && typeof value.at === 'number' && isRecord(value.files) && isRecord(value.days) && Object.values(value.days).every(isDay)
 
 // A log as the store gives it back, its shape checked, not trusted; null when it is none. A version 2 log keeps its
-// totals and drops what version 3 does not keep: the ids of closed days, and the files of closed days. Its files
-// were read whole up to their size, so that is where they are read on from (a size cut mid-line is caught by the
-// newline check and read whole once more).
+// totals and drops the reply ids version 3 does not keep. Its files were read whole up to their size, so that is
+// where they are read on from, their hash unknown (a size cut mid-line fails the newline check and is read whole
+// once more).
 export function logOf(value: unknown): HudLog | null {
   if (isShaped(value, LOG_VERSION)) return value
   if (!isShaped(value, LOG_V2)) return null
-  const seenFrom = openFrom(value.at)
-  const days = Object.fromEntries(Object.entries(value.days).map(([key, day]) => [key, key < seenFrom ? { ...day, seen: [] } : day]))
-  const fromMs = dayStart(value.at - GRACE_MS, 0)
+  const from = seenFrom(value.at)
+  const days = Object.fromEntries(Object.entries(value.days).map(([key, day]) => [key, key < from ? { ...day, seen: [] } : day]))
   const files: Record<string, number[]> = {}
-  for (const [path, [size, mtimeMs]] of Object.entries(value.files)) if (typeof size === 'number' && typeof mtimeMs === 'number' && mtimeMs >= fromMs) files[path] = [size, mtimeMs, size]
+  for (const [path, [size, mtimeMs]] of Object.entries(value.files)) {
+    if (typeof size === 'number' && typeof mtimeMs === 'number') files[path] = [size, mtimeMs, size, NO_HASH]
+  }
 
   return { version: LOG_VERSION, at: value.at, days, files }
 }

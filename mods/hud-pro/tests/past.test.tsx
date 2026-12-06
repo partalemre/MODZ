@@ -141,10 +141,11 @@ function stubIo(spec: { out: string[]; code?: number; isListable?: boolean; size
       return entries[dir]
     },
     spawn: (argv: readonly string[]) => {
-      const quads = argv.slice(READ_FROM)
-      const files = Array.from({ length: quads.length / 4 }, (_, index) => ({ path: quads[index * 4 + 3] ?? '', from: Number(quads[index * 4]) + Number(quads[index * 4 + 2]) }))
+      // Per file: start, length, check length, check hash, path; read from start + check.
+      const args = argv.slice(READ_FROM)
+      const files = Array.from({ length: args.length / 5 }, (_, index) => ({ path: args[index * 5 + 4] ?? '', from: Number(args[index * 5]) + Number(args[index * 5 + 2]) }))
       runs.push(files)
-      const text = [...spec.out, ...files.map(file => `\t${file.path}\t${sizeOf(file.path)}`)].join('\n')
+      const text = [...spec.out, ...files.map(file => `\t${file.path}\t${sizeOf(file.path)}\t5\t${Math.min(sizeOf(file.path), 1024)}`)].join('\n')
       const pieces = (async function* () {
         yield { stream: 'stdout', text: text.slice(0, 7) }
         yield { stream: 'stdout', text: `${text.slice(7)}\n` }
@@ -189,15 +190,13 @@ test('a reply whose lines straddle two reads counts once', async () => {
   expect(later.days[dayKey(NOW)]?.tokens).toBe(100)
 })
 
-test('a fork of a 5-day-old chat adds nothing to the days a read before it closed; their reply ids are not kept', async () => {
+test('reply ids of days well before the last read are not kept (a new file\u2019s copies of them go by date: past-reads)', async () => {
   const old = line({ id: 'msg_old', atMs: NOW - 5 * DAY_MS })
   const first = await scanLog(stubIo({ out: [old] }).io, { root: ROOT, log: EMPTY_LOG, nowMs: NOW - 5 * DAY_MS + HOUR_MS * 2 })
   expect(first.days[dayKey(NOW - 5 * DAY_MS)]?.seen.length).toBe(1)
   const later = await scanLog(stubIo({ out: [line({ id: 'msg_new', atMs: NOW })] }).io, { root: ROOT, log: first, nowMs: NOW })
   expect(later.days[dayKey(NOW - 5 * DAY_MS)]?.seen).toEqual([])
-
-  const forked = await scanLog(stubIo({ out: [old, line({ id: 'msg_copy', atMs: NOW - 5 * DAY_MS })], sizeA: 300 }).io, { root: ROOT, log: later, nowMs: NOW + HOUR_MS })
-  expect(forked.days[dayKey(NOW - 5 * DAY_MS)]?.tokens).toBe(50)
+  expect(later.days[dayKey(NOW - 5 * DAY_MS)]?.tokens).toBe(50)
 })
 
 test('days that passed without a read are still counted at the next one', async () => {
@@ -227,8 +226,8 @@ test('a version 2 log loads with the same totals, without the closed days’ ids
 
   expect(migrated.version).toBe(3)
   expect(totals(migrated.days)).toEqual(totals(V2_LOG.days))
-  // Read whole up to their size: read on from there; a file of a closed day is dropped.
-  expect(migrated.files).toEqual({ [A_PATH]: [100, NOW, 100] })
+  // Read whole up to their size: read on from there, the bytes before unknown (only the newline is checked).
+  expect(migrated.files[A_PATH]).toEqual([100, NOW, 100, -1])
   expect(migrated.days[dayKey(NOW - 9 * DAY_MS)]?.seen).toEqual([])
   expect(migrated.days[dayKey(NOW)]?.seen.length).toBe(1)
   expect(JSON.stringify(migrated).length).toBeLessThan(JSON.stringify(V2_LOG).length)

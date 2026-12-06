@@ -20,16 +20,24 @@ const OUTSIDE_SHELL = { chatgpt: '#10A37F', gemini: '#5B8DEF' } as const
 
 const hashOf = (id: string): number => [...id].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) >>> 0, 7)
 
-// Shells repeat every 8 agents, names every 16; the eyes change at each 8, so 32 looks are all different.
+// Shells repeat every 8 agents; the eyes change at each 8, so 32 looks are all different. Names come round every 16
+// with a number from the second round on ("Nori 2"): two helpers of one session never share a name.
+const nameAt = (slot: number): string => {
+  const name = NAMES[slot % NAMES.length] ?? 'Pip'
+  const round = Math.floor(slot / NAMES.length) + 1
+  return round === 1 ? name : `${name} ${round}`
+}
+
 export const lookAt = (slot: number): Look => ({
   shell: SHELLS[slot % SHELLS.length] ?? CLAY,
   eyes: EYES[Math.floor(slot / SHELLS.length) % EYES.length] ?? 'dot',
-  name: NAMES[slot % NAMES.length] ?? 'Pip',
+  name: nameAt(slot),
 })
 
 // The session's own loop is no crab with a pet name: it is called what it is. So is a courier: by the worker it serves.
 export const lookOf = (a: Pick<AgentRun, 'id' | 'look' | 'isMain' | 'outside'>): Look => {
-  const look = lookAt(a.look ?? hashOf(a.id))
+  // A run with no slot of its own (a picture of a made-up one) gets a first-round name.
+  const look = lookAt(a.look ?? hashOf(a.id) % NAMES.length)
   if (a.outside) return { ...look, shell: OUTSIDE_SHELL[a.outside.worker], name: t().outside.badges[a.outside.worker] }
 
   return a.isMain === true ? { ...look, name: t().mainName } : look

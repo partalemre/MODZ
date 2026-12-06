@@ -160,6 +160,8 @@ export type AgentRun = {
   files?: TouchedFile[]
   /** When it was last heard from: a tool call opened or closed, a model request answered. */
   heardAt?: number
+  /** The engine's roster has listed it: once it is missing from there, its loop is gone (roster.ts `reconcile`). */
+  isListed?: boolean
   /** When its model request now in flight went out; unset between requests. */
   stepAt?: number
   /** A courier: the worker outside Claude that really does the task, and what is known of it. */

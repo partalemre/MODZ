@@ -1,5 +1,6 @@
 import type { AgentRun, ToolEvent, WorkKind } from '../types'
 import { isRunning } from './agents'
+import { stuckOf } from './insight'
 import { crab } from './crabs'
 import { plainLang, t, tradeWord } from './i18n'
 import { lookOf } from './identity'
@@ -25,7 +26,8 @@ const THOUGHT_DROP = 7
 const REPORT = { sentences: 2, enough: 120 }
 const CODE_WORD = /^[\w-]*$/
 
-export type LineState = 'live' | 'done' | 'failed'
+// `quiet`: at work by its last word, but silent long (insight.ts's quiet rule): never drawn as live.
+export type LineState = 'live' | 'quiet' | 'done' | 'failed'
 
 /** One piece of work on the card: its words, how many calls in a row it stood for, and how it went. */
 export type CardLine = { text: string; count: number; state: LineState }
@@ -52,7 +54,16 @@ export function mergedLines(history: readonly ToolEvent[]): Array<{ text: string
 
 // At work: the work before (said as done) and the work now. Ended: only the last work, said as done, and only when
 // there is no report to say what came of it.
-function linesOf(run: AgentRun, hasResult: boolean): CardLine[] {
+function linesOf(run: AgentRun, hasResult: boolean, quiet: string): CardLine[] {
+  const lines = workLines(run, hasResult)
+  const last = lines.at(-1)
+  if (quiet === '' || last?.state !== 'live') return lines
+
+  // Its last word is old news: the line says how long it has been silent, not "thinking".
+  return [...lines.slice(0, -1), { text: quiet, count: 1, state: 'quiet' }]
+}
+
+function workLines(run: AgentRun, hasResult: boolean): CardLine[] {
   const merged = mergedLines(run.history ?? [])
   const done = (line: (typeof merged)[number]): CardLine => ({ text: doneOf(line.text, plainLang()), count: line.count, state: line.isError ? 'failed' : 'done' })
   if (!isRunning(run)) return hasResult ? [] : merged.slice(-1).map(done)
@@ -138,31 +149,35 @@ function crabAt(run: AgentRun, stand: Stand): string {
  * The crab alone, drawn from the agent's state and nothing else: its look, the kind of work, and whether it is at
  * work, new, or ended. Words never go in, so the frame is redrawn (and its motion played) only when that changes.
  */
-export function crabPic(run: AgentRun): CrabPic {
-  const isAtWork = isRunning(run)
+export function crabPic(run: AgentRun, quiet = ''): CrabPic {
+  const isAtWork = isRunning(run) && quiet === ''
   const kind = run.lastKind ?? 'other'
   const isNew = (run.history ?? []).length <= 1
   const stand: Stand = isAtWork ? { thought: thoughtOf(kind), kind, arrival: isNew ? 'born' : 'hop' } : { thought: '', arrival: '' }
   const body = `<g class="who"><rect width="${CRAB.w}" height="${CRAB.h}" fill="transparent"/>${crabAt(run, stand)}</g>`
   const ended = run.status !== 'failed' ? t().rowEnded.done : run.endReason === 'aborted' ? t().rowEnded.stopped : t().rowEnded.failed
-  const said = isAtWork ? t().rowDoing[kind] : ended
+  const said = isAtWork ? t().rowDoing[kind] : isRunning(run) ? quiet : ended
 
   return { source: paneSvg(CRAB.w, CRAB.h, SCENE_CSS + ROW_CSS + body), alt: [lookOf(run).name, tradeWord(run), said].filter(Boolean).join(' · '), width: CRAB.w, height: CRAB.h }
 }
 
-/** An agent's card. `isTaskSaid`: the row above is the call that started it, which already says its task. */
-export function agentCard(run: AgentRun, opts: { isPlanSaid?: boolean; isTaskSaid?: boolean } = {}): AgentCard {
+/**
+ * An agent's card. `isTaskSaid`: the row above is the call that started it, which already says its task. `at`: the
+ * clock, for a helper gone quiet ("sessiz 13 sa"), which is then drawn still and never as at work.
+ */
+export function agentCard(run: AgentRun, opts: { isPlanSaid?: boolean; isTaskSaid?: boolean; at?: number } = {}): AgentCard {
   const result = resultOf(run)
+  const quiet = (opts.at === undefined ? null : stuckOf(run, opts.at))?.reason ?? ''
 
   return {
     name: lookOf(run).name,
     // A courier's own model is not its outside worker's, which the line under its name says.
     spec: run.outside ? '' : modelLine(run),
     task: opts.isTaskSaid === true ? '' : run.description,
-    lines: linesOf(run, result !== '' && run.status === 'done' && run.answer !== undefined),
+    lines: linesOf(run, result !== '' && run.status === 'done' && run.answer !== undefined, quiet),
     why: whyOf(run, opts.isPlanSaid === true),
     result,
     isFailed: run.status === 'failed',
-    crab: crabPic(run),
+    crab: crabPic(run, quiet),
   }
 }

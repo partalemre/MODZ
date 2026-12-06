@@ -17,7 +17,7 @@ import { currentLang, t } from './i18n'
 import type { Lang } from './i18n'
 import { TASK_TOOLS, applyTaskTool, openTasks } from './tasks'
 import { isSame } from './same'
-import { reopen } from './roster'
+import { reconcile, reopen } from './roster'
 import { savvyTierOf } from './tiers'
 import { touchFile } from './touched'
 import { outsideCall } from './outside'
@@ -202,6 +202,14 @@ async function countTurn($: EngineInterface, e: { agentId?: string; usage?: Para
   })
 }
 
+// The engine's own agent list folded in at each new turn of the main loop, besides the beat: a helper that ended while
+// this mod missed it (a compaction, an engine restart, a notice hours late) stops being drawn as at work at once.
+async function foldRoster($: EngineInterface, at: number): Promise<void> {
+  const roster = await $.agent.list().catch(() => null)
+  const list = await read($, agents)
+  if (roster && reconcile(list, roster, at) !== list) await update($, agents, runs => reconcile(runs, roster, at))
+}
+
 function onSteps(on: On): void {
   // Each model request of a subagent: live context, tokens and cost.
   on('turn.step', async function* ($, e, next) {
@@ -213,6 +221,7 @@ function onSteps(on: On): void {
       asked = undefined
       await update($, agents, list => mainAwake(list, { title, at: sent }))
       await update($, tally, x => ({ ...NO_TALLY, ...x, turnAt: sent }))
+      await foldRoster($, sent)
     }
     // A request in flight is heard from as it goes out: a long stream is not a quiet agent.
     await update($, agents, list => patchRun(list, agentId, a => ({ ...heard(a, sent), stepAt: sent })))

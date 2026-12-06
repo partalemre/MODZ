@@ -1,6 +1,7 @@
 import type { AgentRun, PlanStep, ThreadTurn } from '../types'
 import { clip, norm, toolDetail, toolName, toolTarget } from './format'
 import { plainLang } from './i18n'
+import { stuckOf } from './insight'
 import { nextLook } from './identity'
 import { plainCall, purposeOf } from './kit/plain'
 import { settled, tradeOfCall, tradeOfTask } from './trade'
@@ -200,6 +201,15 @@ export const stepReport = (a: AgentRun, input: StepInput): AgentRun => {
 export const heard = (a: AgentRun, at: number): AgentRun => ({ ...a, heardAt: Math.max(a.heardAt ?? 0, at) })
 
 export const isRunning = (a: AgentRun): boolean => a.status === 'running'
+
+/** How long a running helper has gone without a word (insight.ts's quiet rule), or 0 while it is heard from. */
+export const silenceOf = (a: AgentRun, at: number): number => {
+  const stuck = stuckOf(a, at)
+  return stuck === null ? 0 : at - stuck.since
+}
+
+/** At work and heard from: what a live dot, a working word and a count of helpers at work stand for. */
+export const isLive = (a: AgentRun, at: number): boolean => isRunning(a) && silenceOf(a, at) === 0
 
 // Long enough to tell apart messages that close with the same sentence (two status notes, each ending "nothing is
 // needed from you"): a short message is named by all of it.

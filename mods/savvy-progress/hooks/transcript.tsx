@@ -22,6 +22,8 @@ const OWN = new Set<string>([TOOL, STEP_TOOL])
 const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
 
 const crewRow = atom({ plugin: 'savvy-progress', key: 'crewRow' } as const, '')
+// Moves once a minute while a helper runs: enough to tell a helper gone quiet, and no redraw each second.
+const minute = atom({ plugin: 'savvy-progress', key: 'minute' } as const, 0)
 
 /**
  * The agents that stand at some rows of the conversation. One at work follows the conversation: it stands at its
@@ -51,8 +53,8 @@ type Call = { tool: string; isErrored: boolean; isInterrupted?: boolean }
 
 export const isQuietCall = (call: Call): boolean => isOwnTool(call.tool) && !call.isErrored && call.isInterrupted !== true
 
-const MARK: Record<CardLine['state'], string> = { live: '●', done: '✓', failed: '✗' }
-const MARK_COLOR: Record<CardLine['state'], string | undefined> = { live: 'claude', done: undefined, failed: 'error' }
+const MARK: Record<CardLine['state'], string> = { live: '●', quiet: '◌', done: '✓', failed: '✗' }
+const MARK_COLOR: Record<CardLine['state'], string | undefined> = { live: 'claude', quiet: 'warning', done: undefined, failed: 'error' }
 
 // A line of work: its mark, its words, and "×N" when it stood for that many calls in a row. The words keep the
 // text's own ink whatever the state: a whole card of dim lines was hard to read (owner, 2026-12-05). The mark says
@@ -95,11 +97,12 @@ const cardOf = (ui: Ui, card: AgentCard, run: AgentRun) => {
 
 // The agents of a row or of a folded run, each on a card of its own: those at work first. `row` is the call the
 // cards stand under, when it is one: an agent it started needs no second telling of its task.
-const crewOf = (ui: Ui, workers: readonly AgentRun[], row = '') => {
+const crewOf = (ui: Ui, workers: readonly AgentRun[], where: { row?: string; at: number }) => {
+  const row = where.row ?? ''
   const atWork = workers.filter(isRunning)
   const cards = [...atWork, ...workers.filter(worker => !isRunning(worker))]
 
-  return cards.map((worker, i) => cardOf(ui, agentCard(worker, { isPlanSaid: isRunning(worker) && isSameStep(worker, atWork[i - 1]), isTaskSaid: row !== '' && worker.toolUseId === row }), worker))
+  return cards.map((worker, i) => cardOf(ui, agentCard(worker, { isPlanSaid: isRunning(worker) && isSameStep(worker, atWork[i - 1]), isTaskSaid: row !== '' && worker.toolUseId === row, at: where.at }), worker))
 }
 
 const nothing = (ui: Ui) => {
@@ -119,7 +122,7 @@ export function onTranscript(on: On): void {
     return pinned(e, (
       <Box flexDirection="column" rowGap={1}>
         {await next(e)}
-        {crewOf(ui, crew, e.props.tool_use_id)}
+        {crewOf(ui, crew, { row: e.props.tool_use_id, at: await read($, minute) })}
       </Box>
     ))
   })
@@ -136,7 +139,7 @@ export function onTranscript(on: On): void {
     return pinned(e, (
       <Box flexDirection="column" rowGap={1}>
         {await next(e)}
-        {crewOf(ui, crew)}
+        {crewOf(ui, crew, { at: await read($, minute) })}
       </Box>
     ))
   })
@@ -161,7 +164,7 @@ export function onTranscript(on: On): void {
     return pinned(e, (
       <Box flexDirection="column" rowGap={1}>
         {await next(e)}
-        {crewOf(ui, workers)}
+        {crewOf(ui, workers, { at: await read($, minute) })}
       </Box>
     ))
   })

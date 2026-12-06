@@ -58,7 +58,8 @@ test('roster: an ended run is left as it ended; another type with the same words
 })
 
 test('roster: a run known by its own id is matched, and the list stays capped', () => {
-  const byId = [run('a1', { agentId: undefined })]
+  const byId = reconcile([run('a1', { agentId: undefined })], [info('a1', 'running')], 2)
+  expect(byId).toMatchObject([{ id: 'a1', isListed: true }])
   expect(reconcile(byId, [info('a1', 'running')], 2)).toBe(byId)
   const full = Array.from({ length: 200 }, (_, i) => run(`r${i}`))
   const next = reconcile(full, [info('new', 'running')], 5)

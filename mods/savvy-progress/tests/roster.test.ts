@@ -24,7 +24,9 @@ test('a run whose end event never came is closed by the roster', () => {
 })
 
 test('nothing moved returns the same list; a run without an agent id adopts the roster id', () => {
-  const list = [run('a1')]
+  // The first fold marks the run as one the roster lists; from then on nothing moves.
+  const list = reconcile([run('a1')], [info('a1', 'running')], 2)
+  expect(list[0]?.isListed).toBe(true)
   expect(reconcile(list, [info('a1', 'running')], 2)).toBe(list)
   const waiting = [run('toolu_1', { agentId: undefined })]
   expect(reconcile(waiting, [info('a7', 'running')], 2)[0]).toMatchObject({ id: 'toolu_1', agentId: 'a7' })
@@ -36,11 +38,10 @@ test('looks are handed out in order and 32 of them are all different', () => {
   expect(seen.size).toBe(32)
 })
 
-test('a subagent waiting on its background command runs on; one the person stopped stays stopped', () => {
-  const done = run('a1', { status: 'done', endedAt: 4 })
-  expect(reconcile([done], [info('a1', 'waiting')], 6)[0]).toMatchObject({ status: 'running', endedAt: undefined })
-  const list = [done]
-  expect(reconcile(list, [info('a1', 'completed')], 6)).toBe(list)
+test('a subagent that answered and waits on its background work reads as done; its next turn reopens it, not the roster', () => {
+  const done = [run('a1', { status: 'done', endedAt: 4 })]
+  expect(reconcile(done, [info('a1', 'waiting')], 6)).toBe(done)
+  expect(reconcile(done, [info('a1', 'completed')], 6)).toBe(done)
   const stopped = [run('a2', { status: 'failed', endReason: 'aborted', endedAt: 4 })]
   expect(reconcile(stopped, [info('a2', 'waiting')], 6)).toBe(stopped)
 })

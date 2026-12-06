@@ -1,5 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
+import { fixedInks } from './inks'
 import { CALL_ID, PR_URL, altOf, groupOf, newGh, openPr, openThePr, setup, sourceOf } from './world'
 
 const MINUTE = 60_000
@@ -172,4 +173,29 @@ test('the terminal gets the facts as text', async ($: any, on: any) => {
   expect(text).toContain('Checks: 1 failed')
   expect(text).toContain('Failing: unit tests')
   expect(text).toContain('checkout.tsx')
+})
+
+test('rule A: the state word takes its theme key; no word or frame takes a fixed colour', async ($: any, on: any) => {
+  const gh = newGh({ answer: openPr({ statusCheckRollup: [{ name: 'unit tests', status: 'COMPLETED', conclusion: 'FAILURE' }] }) })
+  const clock = await setup($, on, { gh, surface: 'terminal' })
+  await openThePr($, clock)
+  const ui = await $.ui.mount(groupOf('terminal'))
+  const tree = await ui.drawn()
+
+  expect(JSON.stringify(tree)).toContain('"color":"success"')
+  expect(fixedInks(tree)).toEqual([])
+  expect(fixedInks(await (await $.ui.mount(groupOf('desktop'))).drawn())).toEqual([])
+})
+
+test('desktop: hovering a card with a failing check names it, in the flow under the picture', async ($: any, on: any) => {
+  const gh = newGh({ answer: openPr({ statusCheckRollup: [{ name: 'unit tests', status: 'COMPLETED', conclusion: 'FAILURE' }] }) })
+  const clock = await setup($, on, { gh })
+  await openThePr($, clock)
+  const ui = await $.ui.mount(groupOf('desktop'))
+  const anchor = await ui.find({ key: `h-${PR_URL}` })
+  const reveal = JSON.stringify(anchor.children.find((child: any) => child.props?.display === 'none'))
+
+  expect(reveal).toContain('"hover":{"display":"flex"}')
+  expect(reveal).not.toContain('absolute')
+  expect(reveal).toContain('unit tests')
 })

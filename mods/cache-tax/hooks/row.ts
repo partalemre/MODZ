@@ -74,12 +74,12 @@ export type RowOptions = { row: Row; isLight: boolean; noColor: boolean; columns
 export function rowDesktop(ui: Elements['desktop'], o: RowOptions): RenderElement {
   const { Box, Svg, Text } = ui
   const p = palette(o.isLight)
-  const color = o.noColor || o.row.state === 'unknown' || o.row.state === 'stopped' ? undefined : lidOf(o.row.state, o.isLight)
+  const color = terminalColor(o.row.state, o.noColor)
   const icon = o.noColor ? Text({ bold: true, children: ['[>]'] })
     : Svg({ source: doc({ width: CUBE_PX, height: CUBE_PX }, cube({ x: 0, y: 0, size: CUBE_PX }, { lid: lidOf(o.row.state, o.isLight), outline: p.hi })), alt: 'Cache Tax', width: CUBE_PX, height: CUBE_PX })
   return Box({ key: 'cache-tax:row', flexDirection: 'row', alignItems: 'center', gap: 1, children: [
     Box({ flexShrink: 0, children: [icon] }),
-    Text({ color: o.noColor ? undefined : p.mid, wrap: 'truncate-end', children: [
+    Text({ wrap: 'truncate-end', children: [
       bandWords().cache, Text({ color, bold: true, children: [bandWords().states[o.row.state]] }), `${SEP}${fitDetail(o.row, o.columns)}`,
     ] }),
   ] })

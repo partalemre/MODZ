@@ -138,7 +138,9 @@ for (const surface of SURFACES) {
     expect(await pane.find({ key: 'tb-filter-unit' })).toBeUndefined()
     if (surface === 'terminal') {
       expect((await pane.find({ type: 'Text', text: /BU BİLGİSAYARDA/ }))).toBeUndefined()
-      expect((await pane.find({ type: 'Text', text: 'Bu bilgisayarda' }))?.props?.dimColor).toBe(true)
+      // The section title is strong (bold, the default ink), not a second grey (rule A).
+      expect((await pane.find({ type: 'Text', text: 'Bu bilgisayarda' }))?.props).toMatchObject({ bold: true })
+      expect((await pane.find({ type: 'Text', text: 'Bu bilgisayarda' }))?.props?.dimColor).toBeUndefined()
       expect((await pane.find({ type: 'Text', text: /yazım kuralı sorunu/ }))?.props?.color).toBe('warning')
 
       return

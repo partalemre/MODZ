@@ -21,13 +21,13 @@ const GLYPHS = {
 } as const
 
 type Glyph = keyof typeof GLYPHS
-type Mark = { x: number; y: number; size: number; icon: Glyph }
+type Mark = { x: number; y: number; size: number; icon: Glyph; ink: Role }
 
-// A bare line icon in body ink: no tile behind it, no role colour.
+// A bare line icon in its kind's colour (rule C): Amber while the budget runs high, Flare once it stopped. No tile.
 function mark(m: Mark): string {
   const scale = m.size / ICON_GRID
 
-  return `<g class="s-mid" transform="translate(${m.x} ${m.y}) scale(${scale})" fill="none" stroke-width="${ICON_STROKE / scale}" stroke-linecap="round" stroke-linejoin="round">${GLYPHS[m.icon]}</g>`
+  return `<g class="s-${m.ink}" transform="translate(${m.x} ${m.y}) scale(${scale})" fill="none" stroke-width="${ICON_STROKE / scale}" stroke-linecap="round" stroke-linejoin="round">${GLYPHS[m.icon]}</g>`
 }
 
 // `isKept`: the fact that tells the person what to do; a narrow row drops the others first.
@@ -53,7 +53,7 @@ function rowDoc(row: RowSpec): SvgDoc {
   }
   const textEnd = ROW.textX + titleW + detailWidth(parts)
   const body = [
-    mark({ x: 0, y: (ROW.h - ROW.glyph) / 2, size: ROW.glyph, icon: row.icon }),
+    mark({ x: 0, y: (ROW.h - ROW.glyph) / 2, size: ROW.glyph, icon: row.icon, ink: row.ink === 'hi' ? 'warn' : row.ink }),
     `<text x="${ROW.textX}" y="${ROW.baseline}" font-size="${DETAIL}"><tspan class="f-${row.ink}" font-size="${TITLE.size}" font-weight="${TITLE.weight}">${escape(row.title)}</tspan>${detailRuns(parts)}</text>`,
     row.meter === undefined ? '' : tidemarkMeter(textEnd + METER.gap, row.meter),
   ]
@@ -134,7 +134,7 @@ export function fullCardSvg(card: FullCard): SvgDoc {
   const y = (at: number): number => CARD.padTop + at
   const body = [
     `<rect class="f-card s-line" x=".5" y=".5" width="${card.width - 1}" height="${height - 1}" rx="${CARD.radius}"/>`,
-    mark({ x: x(0), y: y(CARD_Y.icon), size: CARD.glyph, icon: 'gauge' }),
+    mark({ x: x(0), y: y(CARD_Y.icon), size: CARD.glyph, icon: 'gauge', ink: 'warn' }),
     `<text class="f-hi" x="${x(CARD.textX)}" y="${y(CARD_Y.headline)}" font-size="${HEADLINE}" font-weight="600">${escape(says.full)}</text>`,
     meta === '' ? '' : `<text class="f-warn num" x="${x(inner)}" y="${y(CARD_Y.headline)}" font-size="${META}" text-anchor="end">${escape(meta)}</text>`,
     ...lines.map((line, i) => `<text class="f-mid" x="${x(CARD.textX)}" y="${y(CARD_Y.body + i * CARD_Y.step)}" font-size="${BODY}">${escape(line)}</text>`),

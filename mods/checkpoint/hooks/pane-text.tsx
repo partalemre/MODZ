@@ -71,7 +71,7 @@ export function textPane(ui: Ui, view: CheckpointView, opts: PaneOpts) {
   return (
     <Box flexDirection="column">
       <Box flexDirection="row" justifyContent="space-between" columnGap={1}>
-        <Text bold dimColor>{words().title}</Text>
+        <Text bold>{words().title}</Text>
         <Text dimColor>{headerMeta(view, opts.now)}</Text>
       </Box>
       <Text> </Text>

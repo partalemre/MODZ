@@ -1,4 +1,6 @@
-import { test } from 'claude-code/testing'
+import { expect, test } from 'claude-code/testing'
+
+import { fixedInks } from './inks'
 
 import { BAND, MS_PER_HOUR, PANE, USAGE, start, stubSession, withBreakdown } from './stubs'
 
@@ -12,7 +14,12 @@ const BAND_TIGHT = 62
 const TERMINAL_NARROW = 60
 const PANE_NARROW = 62
 const PANE_WIDE = 94
-const log = async (label: string, ui: any) => console.log(`@@TREE@@${label}@@${JSON.stringify(await ui.drawn())}`)
+// Every preview tree is also held to rule A: no fixed colour on a word or a frame.
+const log = async (label: string, ui: any) => {
+  const tree = await ui.drawn()
+  expect(fixedInks(tree)).toEqual([])
+  ;console.log(`@@TREE@@${label}@@${JSON.stringify(tree)}`)
+}
 
 const limits = (five: number, seven: number) => [
   { kind: 'five_hour', percentUsed: five, resetsAt: new Date(2 * MS_PER_HOUR + 10 * 60_000).toISOString() },

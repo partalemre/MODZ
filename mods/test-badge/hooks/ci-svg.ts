@@ -85,7 +85,7 @@ export function dotOf(state: CiCheck['state'], at: { cy: number; role?: Role | '
     return `<circle cx="${DOT_X}" cy="${mid}" r="${DOT_R - 0.75}" fill="none" stroke-width="1.5" style="stroke:var(--strong)"/>`
       + line({ x1: DOT_X - 1.75, y1: mid, x2: DOT_X + 1.75, y2: mid, ink: 'lo' })
   }
-  const glyph = icon(state === 'pass' ? 'check' : 'x', { x: DOT_X - 3, y: mid - 3, size: 6, ink: 'card', stroke: 1.5 })
+  const glyph = icon(state === 'pass' ? 'check' : 'x', { x: DOT_X - 3, y: mid - 3, size: 6, ink: 'on', stroke: 1.5 })
 
   return `<circle cx="${DOT_X}" cy="${mid}" r="${DOT_R}" style="fill:var(--${role})"/>${glyph}`
 }

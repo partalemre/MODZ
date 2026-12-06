@@ -3,7 +3,7 @@
 // finding: the detector as a quiet pill, `path:line`, the masked value in the danger colour.
 // Colour is state only: the frame and the masked value say danger; the rest is ink.
 
-import { palette, role, svgStyle } from './theme'
+import { svgStyle } from './theme'
 import { escape, fit, fitMiddle, measure, svgOpen, icon } from './svg-kit'
 import type { Ui } from './confirm'
 import type { GuardPending } from '../types'
@@ -59,7 +59,7 @@ function headerSvg(pending: GuardPending, width: number): string {
   const subject = subjectOf(pending, width)
 
   return [
-    icon(head.tone === 'danger' ? 'key' : 'shield', { x: 0, y: 19, size: HEAD_ICON, color: 'var(--mid)' }),
+    icon(head.tone === 'danger' ? 'key' : 'shield', { x: 0, y: 19, size: HEAD_ICON, color: `var(--${head.tone})` }),
     `<text x="${HEAD_X}" y="13" font-size="12" font-weight="600" style="fill:var(--lo)">${escape(head.eyebrow)}</text>`,
     `<text x="${width}" y="13" text-anchor="end" class="mono" font-size="11.5" style="fill:var(--lo)">${escape(subject)}</text>`,
     `<text x="${HEAD_X}" y="35" font-size="16" font-weight="600" style="fill:var(--hi)">${escape(fit(head.title, width - HEAD_X, { size: 16, isBold: true }))}</text>`,
@@ -110,6 +110,9 @@ export function leakSvg(pending: GuardPending, width: number): { source: string;
   }
 }
 
+// The frame is a theme key and the card has no fill of its own: it sits on the app's ground (rule A).
+const TONE_KEY: Record<string, string> = { danger: 'error', warn: 'warning' }
+
 export function desktopCard(ui: Ui, pending: GuardPending, spec: { width: number; isLight: boolean }) {
   const { Box, Svg } = ui
   const width = svgWidth(spec.width)
@@ -117,7 +120,7 @@ export function desktopCard(ui: Ui, pending: GuardPending, spec: { width: number
   const tone = headlineOf(pending).tone
 
   return (
-    <Box flexDirection="column" borderStyle="single" borderColor={role(tone, spec.isLight).line} backgroundColor={palette(spec.isLight).card} paddingX={2} paddingY={1}>
+    <Box flexDirection="column" borderStyle="single" borderColor={TONE_KEY[tone]} paddingX={2} paddingY={1}>
       <Svg source={card.source} alt={card.alt} width={width} height={card.height} />
     </Box>
   )

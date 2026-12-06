@@ -1,12 +1,17 @@
-import { mock, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
+
+import { fixedInks } from './inks'
 
 /** The test runner's console: bin/preview reads the trees it prints. */
 declare const console: { log: (text: string) => void }
 
 // Visual states for bin/preview: each logs its drawn tree. The desktop Svg follows the page's
 // scheme, so the same tree is logged again for the light page; `-w<px>` names a narrow band.
+// Every preview tree is also held to rule A: no fixed colour on a word or a frame.
 const log = async (label: string, ui: any) => {
-  const tree = JSON.stringify(await ui.drawn())
+  const drawn = await ui.drawn()
+  expect(fixedInks(drawn)).toEqual([])
+  const tree = JSON.stringify(drawn)
   console.log(`@@TREE@@${label}@@${tree}`)
   if (label.includes('desktop')) console.log(`@@TREE@@${label}-light@@${tree}`)
 }

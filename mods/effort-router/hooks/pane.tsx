@@ -10,7 +10,6 @@ import type { DrawCtx, Ui } from './kit/ui'
 import { place, toPic } from './kit/svg-core'
 import type { SvgPic } from './kit/svg-core'
 import { eyebrow, linesPart } from './kit/svg-text'
-import { palette } from './kit/tokens'
 import { MODES } from './route'
 import { effortText, isLowered, shortModel } from './turns'
 import { words } from './words'
@@ -20,15 +19,12 @@ export type PaneLook = { ui: Ui; surface: RenderSurface; isLight: boolean; colum
 
 export const MODE_KEY = 'er-mode'
 
-// Text colours: theme keys on the terminal, the kit's hex on the desktop.
-type Tones = { lo: { color?: string; dimColor?: boolean }; mid: { color?: string }; hi: { color?: string } }
+// Text inks: the app's own on every surface (rule A): quiet meta is dimColor, the rest the default ink, which follows
+// the theme the app paints; a hex would not.
+type Tones = { lo: { dimColor: true }; mid: Record<string, never>; hi: Record<string, never> }
 
-function tonesOf(draw: DrawCtx): Tones {
-  if (isTextSurface(draw.ui, draw.surface)) return { lo: { dimColor: true }, mid: {}, hi: {} }
-  const p = palette(draw.isLight)
-
-  return { lo: { color: p.lo }, mid: { color: p.mid }, hi: { color: p.hi } }
-}
+const TONES: Tones = { lo: { dimColor: true }, mid: {}, hi: {} }
+const tonesOf = (_draw: DrawCtx): Tones => TONES
 
 function headlineOf(turns: readonly TurnRow[]): string {
   const latest = turns.find(turn => turn.model !== '')
@@ -160,12 +156,12 @@ function head(draw: DrawCtx, o: { headline: string; sub: string; width: number }
   )
 }
 
-// A group's label: sentence case, 12/600 text.lo, no dot; on the terminal a bold dim line.
+// A group's label: sentence case, 12/600 text.lo, no dot; on the terminal a quiet line.
 function groupLabel(draw: DrawCtx, o: { text: string; width: number }): RenderElement {
   const { Text } = draw.ui
   if (!isTextSurface(draw.ui, draw.surface)) return svgOf(draw.ui, 'er-group', eyebrow(o))
 
-  return <Text dimColor bold>{o.text}</Text>
+  return <Text dimColor>{o.text}</Text>
 }
 
 function turnsBlock(draw: DrawCtx, o: { view: PaneView; width: number; columns: number }) {

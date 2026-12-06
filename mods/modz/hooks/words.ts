@@ -109,6 +109,10 @@ const HUB = {
       otherChat: 'Another chat',
       states: { working: 'At work', waiting: 'Waiting for you', idle: 'Resting' } as Record<'working' | 'waiting' | 'idle', string>,
       step: (n: number, m: number, subject: string) => `Step ${n}/${m}: ${subject}`,
+      chats: (n: number) => `${n} chats`,
+      working: (n: number) => `${n} at work`,
+      waiting: (n: number) => `${n} waiting for you`,
+      seeChats: 'See the chats',
     },
   },
   tr: {
@@ -156,6 +160,10 @@ const HUB = {
       otherChat: 'Başka bir sohbet',
       states: { working: 'Çalışıyor', waiting: 'Seni bekliyor', idle: 'Dinleniyor' } as Record<'working' | 'waiting' | 'idle', string>,
       step: (n: number, m: number, subject: string) => `Adım ${n}/${m}: ${subject}`,
+      chats: (n: number) => `${n} sohbet`,
+      working: (n: number) => `${n} çalışıyor`,
+      waiting: (n: number) => `${n} seni bekliyor`,
+      seeChats: 'Sohbetleri gör',
     },
   },
 }

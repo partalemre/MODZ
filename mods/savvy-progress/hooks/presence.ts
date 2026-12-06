@@ -3,7 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { HomeCrab, SelfChat } from '../types'
 import { hubCardOf, isShowing } from './hub'
-import { HEARTBEAT_MS, KEY_PREFIX, SCAN_MS, beatOf, blankSelf, bodyOf, keyOf, projectOf, scanOf, settle, sharedOf, titleOf, withAsk, withoutAsk } from './chats'
+import { HEARTBEAT_MS, KEY_PREFIX, SCAN_MS, beatOf, blankSelf, bodyOf, keyOf, projectOf, scanOf, settle, sharedOf, sharedPlanOf, titleOf, withAsk, withoutAsk } from './chats'
 import { TURNS_KEY, ended, rested, restingCrab, started, turnsFrom } from './mood'
 import type { TurnEnd } from './mood'
 import { isSame } from './same'
@@ -48,6 +48,9 @@ async function change($: EngineInterface, fn: (prev: SelfChat) => SelfChat): Pro
   return true
 }
 
+// The plan as plan-steps keeps it, for the others' villages; nothing where that mod is not loaded.
+const planNow = ($: EngineInterface): Promise<unknown> => $.state.get({ plugin: 'plan-steps', key: 'tasks' }).then(got => got.value, () => undefined)
+
 // The heartbeat goes out when what it says changed, or always on a beat. A new session id
 // (after /clear) takes over from the old key; an ended one is never written again.
 async function publish($: EngineInterface, isBeat: boolean): Promise<void> {
@@ -55,7 +58,7 @@ async function publish($: EngineInterface, isBeat: boolean): Promise<void> {
   if (!mine) return
   const id = await $.session.id()
   if (id === mine.endedId) return
-  const beat = beatOf(mine, await $.clock.now(), sharedOf(await read($, agents)))
+  const beat = beatOf(mine, await $.clock.now(), { agents: sharedOf(await read($, agents)), plan: sharedPlanOf(await planNow($)) })
   if (!isBeat && id === mine.id && isSame(bodyOf(beat), mine.sent)) return
   if (mine.id && mine.id !== id) await $.store.delete(keyOf(mine.id))
   await $.store.set(keyOf(id), beat)

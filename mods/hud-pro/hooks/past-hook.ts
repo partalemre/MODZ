@@ -20,8 +20,13 @@ export const PAST_REFRESH_MS = 300_000
 const pastAtom = atom({ plugin: 'hud-pro', key: 'past' } as const, null)
 const rootAtom = atom({ plugin: 'hud-pro', key: 'pastRoot' } as const, '')
 
-type Kept = { log: HudLog | null; isLoaded: boolean; isReading: boolean; isTicking: boolean; triedAt: number }
-const kept: Kept = { log: null, isLoaded: false, isReading: false, isTicking: false, triedAt: Number.NEGATIVE_INFINITY }
+type Kept = { log: HudLog | null; isLoaded: boolean; isReading: boolean; timer: { cancel: () => void } | null; triedAt: number }
+const kept: Kept = { log: null, isLoaded: false, isReading: false, timer: null, triedAt: Number.NEGATIVE_INFINITY }
+
+function stopTicking(): void {
+  kept.timer?.cancel()
+  kept.timer = null
+}
 
 // Windows writes the transcript's path with backslashes.
 const folderOf = (path: string): string => path.slice(0, Math.max(0, Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'))))
@@ -72,13 +77,16 @@ export async function readIfOld($: EngineInterface): Promise<void> {
   $.clock.after(1, () => readTranscripts($, root))
 }
 
-// While the pane stays open, or the MODZ hub shows its Usage page, a read every few minutes; else nothing is read.
+// While the pane stays open, or the MODZ hub shows its Usage page, a read every few minutes; once neither is up the
+// timer stops, and the next open starts it again.
 async function tick($: EngineInterface): Promise<void> {
   try {
-    const stage = (await $.state.get({ plugin: 'modz', key: 'stage' })).value
-    const drawn = (await $.state.get({ plugin: 'modz', key: 'drawn' })).value
+    // Without the hub loaded there is no page: its values are refused, not missing.
+    const stage = await $.state.get({ plugin: 'modz', key: 'stage' }).then(got => got.value, () => undefined)
+    const drawn = await $.state.get({ plugin: 'modz', key: 'drawn' }).then(got => got.value, () => undefined)
     const isPage = stage?.pane === HUB_PANE && Array.isArray(drawn) && drawn.includes(HUB_PANE)
-    if (isPage || (await $.ui.panes()).some(pane => pane.id === PANE)) await readIfOld($)
+    if (isPage || (await $.ui.panes()).some(pane => pane.id === PANE)) return await readIfOld($)
+    stopTicking()
   } catch (error) {
     $.ui.log(`hud-pro: history tick failed (${why(error)})`, { to: 'debug' })
   }
@@ -88,8 +96,7 @@ async function tick($: EngineInterface): Promise<void> {
 export async function startReading($: EngineInterface): Promise<void> {
   try {
     await readIfOld($)
-    if (!kept.isTicking) $.clock.every(PAST_REFRESH_MS, () => void tick($))
-    kept.isTicking = true
+    kept.timer ??= $.clock.every(PAST_REFRESH_MS, () => void tick($))
   } catch (error) {
     $.ui.log(`hud-pro: history read not started (${why(error)})`, { to: 'debug' })
   }
@@ -105,6 +112,12 @@ export function onPast(on: On) {
 
     return next(e)
   }).catch(($, e, next) => next(e))
+
+  on('session.end', ($, e, next) => {
+    stopTicking()
+
+    return next(e)
+  })
 
   on('ui.open', async ($, e, next) => {
     const opened = await next(e)

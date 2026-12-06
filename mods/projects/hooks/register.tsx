@@ -32,7 +32,7 @@ const REFRESH_MS = 120_000
 const DEFAULT_COLUMNS = 48
 
 type Timer = { cancel: () => void }
-const kept = { paths: null as Paths | null, isReading: false, waitingEstimate: null as readonly string[] | null, hasReadError: false, timer: null as Timer | null, platform: 'darwin', written: '' }
+const kept = { paths: null as Paths | null, isReading: false, waitingEstimate: null as readonly string[] | null, hasReadError: false, timer: null as Timer | null, platform: 'darwin', written: '', wasDrawn: false, ticket: 0, isEnded: false }
 const motion = paneMotion()
 
 const why = (error: unknown): string => (error instanceof Error ? error.message : String(error))
@@ -143,14 +143,30 @@ async function estimate($: EngineInterface, roots: readonly string[]): Promise<v
   await refresh($)
 }
 
+// An open still on its way when the pane closes or the session ends starts nothing: each close takes a new ticket.
 async function openPane($: EngineInterface): Promise<void> {
+  if (kept.isEnded) return
+  const ticket = kept.ticket
   motion.reset()
   const opened = await $.ui.open({ id: PANE, title: words().title, focus: true })
+  if (ticket !== kept.ticket || kept.isEnded) return
   if (opened.isPlaced && (await $.state.get({ plugin: 'modz', key: 'isOn' })).value === true) {
     await $.state.set({ plugin: 'projects', key: 'shown' }, shownOf(HUB_PANE, await $.clock.now()))
   }
+  if (ticket !== kept.ticket || kept.isEnded) return
   void refresh($)
-  kept.timer ??= $.clock.every(REFRESH_MS, () => void refresh($, true))
+  kept.timer ??= $.clock.every(REFRESH_MS, () => void timedRefresh($))
+}
+
+// A pane can go without this mod hearing a close (the app restarted, the engine's own close): the timed read that
+// finds it neither listed nor drawn since the last one stops, and the next open starts it again. A tab the desktop
+// kept draws while the engine no longer lists it, so a drawing counts as up.
+async function timedRefresh($: EngineInterface): Promise<void> {
+  const isListed = await $.ui.panes().then(panes => panes.some(pane => pane.id === PANE), () => true)
+  const isUp = isListed || kept.wasDrawn
+  kept.wasDrawn = false
+  if (isUp) return refresh($, true)
+  stopTimer()
 }
 
 function actionsOf($: EngineInterface, snapshot: Snapshot | null): PaneActions {
@@ -181,6 +197,7 @@ function actionsOf($: EngineInterface, snapshot: Snapshot | null): PaneActions {
 }
 
 function stopTimer(): void {
+  kept.ticket += 1
   kept.timer?.cancel()
   kept.timer = null
 }
@@ -191,6 +208,8 @@ const goHome = async ($: EngineInterface): Promise<void> => {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
+    // /clear ends a session and starts the next in the same engine.
+    kept.isEnded = false
     setLang(await $.env.get('MODZ_LANG').catch(() => undefined))
     await $.command.register({ name: 'projects', description: words().command }).catch(() => undefined)
 
@@ -238,6 +257,13 @@ export const register: Register = on => {
     return done
   }).catch(($, e, next) => next(e))
 
+  on('session.end', ($, e, next) => {
+    kept.isEnded = true
+    stopTimer()
+
+    return next(e)
+  })
+
   on('ui.close', { id: PANE }, ($, e, next) => {
     stopTimer()
 
@@ -245,6 +271,7 @@ export const register: Register = on => {
   }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    kept.wasDrawn = true
     const ui = $.ui.resolve(e)
     const nowMs = await $.clock.now()
     const held = await read($, snapshotAtom)

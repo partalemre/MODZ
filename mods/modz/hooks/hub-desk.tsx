@@ -1,7 +1,8 @@
-// The hub on the desktop. Every word is Text in the app's own font, wrapping to the column and selectable; the only
-// pictures are the small wordmark and each row's pixel mark. A row's name is a plain native Button with a label that
-// never changes (a woken engine replays a press only on the same label), its key `open-<pane>`; under it the mod's
-// one-line description, dim, then the mod's own value, whole. The top answers "what is happening now?" (now.ts).
+// The hub on the desktop. Every word is Text in the app's own font, wrapping to the column and selectable; the
+// pictures are the small wordmark, each row's pixel mark and, with `/skin world on`, the village under the wordmark
+// (village.ts). A row's name is a plain native Button with a label that never changes (a woken engine replays a press
+// only on the same label), its key `open-<pane>`; under it the mod's one-line description, dim, then the mod's own
+// value, whole. The top answers "what is happening now?" (now.ts).
 import type { HubTone } from '../types'
 import type { HubRow } from './hub'
 import { FOLDED_SECTION } from './hub'
@@ -161,8 +162,8 @@ function section(ui: Ui, view: HubView, group: Group) {
   )
 }
 
-// The wordmark is the hub's one framed drawing: it enters as the hub is drawn and keeps its frame on every redraw, so
-// the desktop never rebuilds it (kit/moving.ts). The row icons are still pictures beside their buttons.
+// The wordmark enters as the hub is drawn and keeps its frame on every redraw, so the desktop never rebuilds it
+// (kit/moving.ts); the village keeps its own while its facts stand. The row icons are still pictures beside their buttons.
 const motion = paneMotion()
 
 export function desktopTree(ui: Ui, view: HubView) {
@@ -175,6 +176,7 @@ export function desktopTree(ui: Ui, view: HubView) {
         <Svg key="head" {...motion.pic('hub-mark', mark)} />
         {view.meta === '' ? null : <Text dimColor>{view.meta}</Text>}
       </Box>
+      {view.village ? <Svg key="village" source={view.village.source} alt={view.village.alt} width={view.village.width} height={view.village.height} isInteractive /> : null}
       {nowArea(ui, view)}
       {firstRun(ui, view)}
       {groupsOf(view).map(group => section(ui, view, group))}

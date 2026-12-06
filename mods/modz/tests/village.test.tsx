@@ -1,0 +1,133 @@
+// The village at the top of the hub (hooks/village.ts): drawn only with `/skin world on` on the desktop, one crab per
+// chat of this project, each as far along as its plan has got, and the same facts always the very same picture.
+// village.ts draws with savvy-progress' code, which a test file cannot import: it is read here through the hub.
+import { expect } from 'claude-code/testing'
+import { test } from './budget'
+
+import { stubWorld } from './world'
+
+// Stand-ins for skins (the world pref), savvy-progress (this chat and the others) and plan-steps (the plan). Each
+// spells its refs inside its hook: the engine runs a stand-in's hook on its own, without this file's other names.
+const skins = {
+  name: 'skins',
+  register(on: any) {
+    on('command.run', { command: 'world' }, async ($: any, e: any, next: any) => {
+      await $.state.set({ plugin: 'skins', key: 'prefs' }, { world: e.args === 'on' })
+
+      return next(e)
+    })
+  },
+}
+const crew = {
+  name: 'savvy-progress',
+  register(on: any) {
+    on('command.run', { command: 'chats' }, async ($: any, e: any, next: any) => {
+      const others = Number(e.args || '1')
+      const chat = (i: number) => ({ id: `o${i}`, project: 'work', title: `Öteki ${i}`, state: 'idle', minutes: 1 })
+      await $.state.set({ plugin: 'savvy-progress', key: 'self' }, { id: 's', project: 'work', title: 'Köy', isWorking: true, asks: [], since: 1 })
+      await $.state.set({ plugin: 'savvy-progress', key: 'chats' }, [...Array.from({ length: others }, (_, i) => chat(i)), { id: 'far', project: 'elsewhere', title: 'Uzak', state: 'idle', minutes: 1 }])
+
+      return next(e)
+    })
+  },
+}
+const plan = {
+  name: 'plan-steps',
+  register(on: any) {
+    on('command.run', { command: 'plan' }, async ($: any, e: any, next: any) => {
+      const done = Number(e.args)
+      const statusOf = (i: number) => {
+        if (i < done) return 'completed'
+        return i === done ? 'in_progress' : 'pending'
+      }
+      const steps = ['Bir', 'İki', 'Üç', 'Dört'].map((subject, i) => ({ id: String(i), subject, status: statusOf(i) }))
+      await $.state.set({ plugin: 'plan-steps', key: 'tasks' }, steps)
+
+      return next(e)
+    })
+  },
+}
+const PLUGINS = { plugins: [skins, crew, plan] }
+const PANE = { plugin: 'modz', component: 'Pane', requestId: 'modz', viewport: { columns: 100, rows: 40 }, props: { bodyColumns: 50 } } as const
+
+type Setup = { surface?: 'desktop' | 'terminal'; world?: 'on' | 'off'; others?: number; done?: number }
+
+// The village is the hub's one Svg 72 px tall (the wordmark is a framed picture too, the row marks are small).
+const VILLAGE_H = 72
+const villageIn = (svgs: any[]) => svgs.find((one: any) => one.props?.isInteractive === true && one.props?.height === VILLAGE_H)?.props as { source: string; alt: string } | undefined
+
+// The hub drawn after the stand-ins said their facts.
+async function villageOf($: any, on: any, setup: Setup = {}) {
+  const surface = setup.surface ?? 'desktop'
+  stubWorld(on)
+  await $.session.start({ surface, isInteractive: true, cwd: '/work' })
+  await $.command.run({ command: 'world', args: setup.world ?? 'on' })
+  await $.command.run({ command: 'chats', args: String(setup.others ?? 1) })
+  if (setup.done !== undefined) await $.command.run({ command: 'plan', args: String(setup.done) })
+  return drawAgain($, surface)
+}
+
+// The village as a fresh mount of the hub draws it now.
+async function drawAgain($: any, surface: 'desktop' | 'terminal' = 'desktop') {
+  const ui = await $.ui.mount({ ...PANE, surface })
+  const village = villageIn(await ui.findAll({ type: 'Svg' }))
+  await ui.unmount()
+
+  return village
+}
+
+// Each crab stands in a group moved to its feet; its x is the group's left edge plus half a crab. In the order of the
+// chats (`lift-v0` is this chat's), whatever order they are drawn in.
+const crabXs = (source: string): number[] =>
+  [...source.matchAll(/<g transform="translate\(([\d.]+),[\d.]+\)"><g class="lift lift-v(\d)/g)].sort((a, b) => Number(a[2]) - Number(b[2])).map(m => Number(m[1]) + 15)
+
+test('with the world on, the desktop hub draws the village: this chat and the others of this project', PLUGINS, async ($: any, on: any) => {
+  const village = await villageOf($, on)
+  expect(village).toBeDefined()
+  expect(village?.alt).toContain('Köy: Çalışıyor')
+  expect(village?.alt).toContain('Öteki 0: Dinleniyor')
+  // A chat of another project is not one of this village's.
+  expect(village?.alt).not.toContain('Uzak')
+  expect(crabXs(village?.source ?? '')).toHaveLength(2)
+})
+
+test('with the world off the desktop hub draws no village', PLUGINS, async ($: any, on: any) => {
+  expect(await villageOf($, on, { world: 'off' })).toBeUndefined()
+})
+
+test('the terminal hub draws no village, even with the world on', PLUGINS, async ($: any, on: any) => {
+  expect(await villageOf($, on, { surface: 'terminal' })).toBeUndefined()
+})
+
+test('one crab per chat, at most six, the rest said as +N', PLUGINS, async ($: any, on: any) => {
+  const village = await villageOf($, on, { others: 8 })
+  expect(crabXs(village?.source ?? '')).toHaveLength(6)
+  expect(village?.source).toContain('>+3</text>')
+  expect(village?.alt).toContain('+3')
+})
+
+test("this chat's crab stands as far along as its plan has got; chats with no plan start apart", PLUGINS, async ($: any, on: any) => {
+  const early = crabXs((await villageOf($, on, { done: 1, others: 3 }))?.source ?? '')
+  // This chat first, then the others at the start, each a crab's width from the last.
+  const [main, ...others] = early
+  for (let i = 1; i < others.length; i += 1) expect((others[i] ?? 0) - (others[i - 1] ?? 0)).toBeGreaterThanOrEqual(30)
+  expect(main).toBeGreaterThan(others.at(-1) ?? Infinity)
+  await $.command.run({ command: 'plan', args: '3' })
+  const later = (await drawAgain($))?.source ?? ''
+  expect(crabXs(later)[0]).toBeGreaterThan(main ?? Infinity)
+})
+
+test("a crab's card names its chat, its state and its step", PLUGINS, async ($: any, on: any) => {
+  const source = (await villageOf($, on, { done: 1 }))?.source ?? ''
+  expect(source).toContain('font-weight="600">Köy</tspan>')
+  expect(source).toContain('Çalışıyor')
+  expect(source).toContain('Adım 2/4: İki')
+  expect(source).toContain('font-weight="600">Öteki 0</tspan>')
+})
+
+test('the same facts give the very same source', PLUGINS, async ($: any, on: any) => {
+  const first = (await villageOf($, on, { done: 2 }))?.source
+  const again = (await drawAgain($))?.source
+  expect(first).toBeDefined()
+  expect(again).toBe(first)
+})

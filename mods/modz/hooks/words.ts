@@ -103,6 +103,13 @@ const HUB = {
     helpHub: '/modz opens the hub · /modz help prints this list',
     helpNone: 'No installed mod has a command or an option.',
     helpInstall: 'Not installed:',
+    village: {
+      alt: "This project's chats",
+      thisChat: 'This chat',
+      otherChat: 'Another chat',
+      states: { working: 'At work', waiting: 'Waiting for you', idle: 'Resting' } as Record<'working' | 'waiting' | 'idle', string>,
+      step: (n: number, m: number, subject: string) => `Step ${n}/${m}: ${subject}`,
+    },
   },
   tr: {
     sections: { work: 'Çalışma', safety: 'Güvence', meter: 'Ölçüm ve ayarlar', upkeep: 'Bakım' } as Record<Section, string>,
@@ -143,6 +150,13 @@ const HUB = {
     helpHub: '/modz ana paneli açar · /modz help bu listeyi yazar',
     helpNone: 'Kurulu hiçbir modun komutu ya da seçeneği yok.',
     helpInstall: 'Kurulu değil:',
+    village: {
+      alt: 'Bu projenin sohbetleri',
+      thisChat: 'Bu sohbet',
+      otherChat: 'Başka bir sohbet',
+      states: { working: 'Çalışıyor', waiting: 'Seni bekliyor', idle: 'Dinleniyor' } as Record<'working' | 'waiting' | 'idle', string>,
+      step: (n: number, m: number, subject: string) => `Adım ${n}/${m}: ${subject}`,
+    },
   },
 }
 

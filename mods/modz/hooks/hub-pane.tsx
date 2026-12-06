@@ -10,6 +10,7 @@ import { GLYPH } from './kit/icons'
 import type { NowRow } from './now'
 import { detailText, glyphColor, nowTerminal } from './now-pane'
 import type { Theme } from './theme'
+import type { Banner } from './village'
 import { hubWords } from './words'
 
 // The resolved element table of the surface that draws the pane.
@@ -39,6 +40,8 @@ export type HubView = {
   // Whether the person opened the folded upkeep section.
   isUpkeepOpen: boolean
   actions: HubActions
+  // The village (village.ts) under the wordmark: only with the world asked for, on the desktop.
+  village?: Banner | null
 }
 
 const inSection = (rows: HubRow[], section: Section) => rows.filter(row => row.entry.section === section)

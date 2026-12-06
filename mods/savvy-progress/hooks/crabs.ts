@@ -68,10 +68,10 @@ const COSTUMES: Record<string, Costume> = {
     stamp(f, { x: 22, y: 0, rows: ['.aaaa.', 'agggga', 'agggga', 'agggga', 'agggga', '.aaaa.'], map: { a: AMBER.m, g: 'rgba(169,214,245,.75)' }, cls: 'it' })
     f([24, 6, 2, 4], WOOD.d, 'it'); f([23, 1, 1, 2], '#fff', 'gl')
   },
-  // Careful · build: a builder in a hard hat and a hi-vis vest; the wrench turns a bolt.
+  // Careful · build: a builder in an orange hard hat and a striped work vest; the wrench turns a bolt.
   careful: (f, t, look) => {
     crabBody(f, {}, look)
-    stamp(f, { x: 6, y: 2, rows: ['......mmmmmm......', '....mmmmllmmmm....', '...mmmmmllmmmmm...', '..mmmmmmllmmmmmmm.', '..mmmmmmmmmmmmmmm.', '.mmmmmmmmmmmmmmmmm', 'dddddddddddddddddd', 'dddddddddddddddddd'], map: { m: AMBER.m, l: '#F7DE9A', d: AMBER.d } })
+    stamp(f, { x: 6, y: 2, rows: ['......mmmmmm......', '....mmmmllmmmm....', '...mmmmmllmmmmm...', '..mmmmmmllmmmmmmm.', '..mmmmmmmmmmmmmmm.', '.mmmmmmmmmmmmmmmmm', 'dddddddddddddddddd', 'dddddddddddddddddd'], map: { m: KILN.m, l: '#F6C2A6', d: KILN.d } })
     f([10, 6, 3, 2], t)
     stamp(f, { x: 7, y: 15, rows: ['mmmm........mmmm', 'mmmm........mmmm', 'wwww........wwww', 'mmmm........mmmm', 'mmmmm......mmmmm', 'wwwww......wwwww', 'ddddd......ddddd'], map: { m: KILN.d, w: WHITE, d: '#6E2C12' } })
     stamp(f, { x: 3, y: 7, rows: ['h..h', 'hhhh', '.ss.', '.ss.', '.ss.', '.ss.', '.dd.'], map: { h: STEEL.h, s: STEEL.s, d: STEEL.d }, cls: 'it' })
@@ -130,7 +130,7 @@ export type CrabOptions = { costume: string; look?: Look; accent?: string; isDim
 /** The outfit drawn for a costume key: its own, or the everyday one for a key no outfit has (never a bare shell). */
 export const outfitOf = (costume: string): Costume => COSTUMES[costume] ?? WORK_COSTUMES[costume] ?? everyday
 
-const ACCENT: Record<string, string> = { fable: LAGOON.d, heavy: AMBER.m, careful: KILN.d, medium: '#D8433B', light: IRIS.d, explore: '#D8433B', other: AMBER.m }
+const ACCENT: Record<string, string> = { fable: LAGOON.d, heavy: AMBER.m, careful: AMBER.m, medium: '#D8433B', light: IRIS.d, explore: '#D8433B', other: AMBER.m }
 
 // A colour's boxes share one path unless something of another colour was drawn over them since: then the new box
 // starts a path of its own, so what is painted later still lies on top.
@@ -156,7 +156,8 @@ export const crab = (x: number, y: number, opts: CrabOptions): string => {
   const key = isKnown ? opts.costume : 'other'
   const worn: Worn = { ...(opts.look ?? lookAt(0)), face: opts.mood && FACES[opts.mood] }
   outfitOf(key)(f, opts.accent ?? ACCENT[key] ?? WORK_COLOR[key] ?? KILN.m, worn)
-  if (opts.mood === 'worried') { f([5, 7, 1, 1], SWEAT); f([4, 8, 3, 2], SWEAT) }
+  // The drop sits between the eyes: every outfit keeps that spot free, and both claws may be holding something.
+  if (opts.mood === 'worried') { f([13, 10, 1, 1], SWEAT); f([12, 11, 2, 2], SWEAT) }
   const drawn = (cls: string) => (groups.get(cls) ?? []).map(l => `<path fill="${l.c}" d="${l.boxes.map(([bx, by, w, h]) => `M${bx} ${by}h${w}v${h}h-${w}z`).join('')}"/>`).join('')
   const group = (cls: string) => `<g class="${cls}">${drawn(cls)}</g>`
   const props = [...groups.keys()].filter(k => k !== 'bd' && k !== 'la' && k !== 'lb')

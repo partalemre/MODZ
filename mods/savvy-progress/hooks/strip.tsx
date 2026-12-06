@@ -239,12 +239,12 @@ async function sceneSpecOf(io: StripIo, facts: Facts, width: number): Promise<Sc
   }
 }
 
-/** The session's scene drawn open, for the conversation's newest row (`/skin world on`, transcript.tsx). */
-export async function openScene(io: StripIo, width: number): Promise<{ source: string; alt: string }> {
+/** The session's scene as facts alone, for a surface that draws them its own way (foot.ts, `/skin world on`). */
+export async function sceneFacts(io: StripIo, width: number): Promise<SceneSpec> {
   const facts = await stripFacts(io)
   const spec = await sceneSpecOf(io, facts, width)
 
-  return sceneSvg({ ...spec, isOpen: true, lead: leadOf(facts, spec) })
+  return { ...spec, lead: leadOf(facts, spec) }
 }
 
 export async function stripOf(io: StripIo, ui: Ui, site: StripSite) {

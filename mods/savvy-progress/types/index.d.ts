@@ -334,9 +334,6 @@ declare module 'claude-code' {
       transcript: string
       // The conversation's newest row of the main loop's work: where the helpers at work stand (hooks/transcript.tsx).
       crewRow: string
-      // The conversation's newest row of the main loop's work, always (a call's id, or the key of its latest words):
-      // with the skins mod's `world` on, the open scene stands under it (hooks/transcript.tsx).
-      newestRow: string
       // Which helper stands at which row, and each helper's card as its row draws it (hooks/crew-view.ts): the rows
       // read these, not the whole agents list, so a helper's call redraws its own card only.
       crewIndex: CrewSpot[]

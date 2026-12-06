@@ -144,6 +144,29 @@ function addBox(layers: Layer[], box: Box, c: string): void {
   else layers[at]?.boxes.push(box)
 }
 
+// Paints the crab `opts` names with `f`, box by box, and answers the outfit it wore.
+function paint(opts: CrabOptions, f: Fill): string {
+  const isKnown = Object.hasOwn(COSTUMES, opts.costume) || Object.hasOwn(WORK_COSTUMES, opts.costume)
+  const key = isKnown ? opts.costume : 'other'
+  const worn: Worn = { ...(opts.look ?? lookAt(0)), face: opts.mood && FACES[opts.mood] }
+  outfitOf(key)(f, opts.accent ?? ACCENT[key] ?? WORK_COLOR[key] ?? KILN.m, worn)
+  // The drop sits between the eyes: every outfit keeps that spot free, and both claws may be holding something.
+  if (opts.mood === 'worried') { f([13, 10, 1, 1], SWEAT); f([12, 11, 2, 2], SWEAT) }
+
+  return key
+}
+
+/** One box of a crab on its 30×28 grid: where, how big, its colour and its group (`bd`, the legs `la`/`lb`, a prop). */
+export type CrabRect = [x: number, y: number, w: number, h: number, c: string, cls: string]
+
+/** The same crab as boxes of colour, in painting order, for a surface that draws in cells (foot-client.tsx). */
+export function crabRects(opts: CrabOptions): CrabRect[] {
+  const rects: CrabRect[] = []
+  paint(opts, (box, c, cls = 'bd') => void rects.push([...box, c, cls]))
+
+  return rects
+}
+
 export const crab = (x: number, y: number, opts: CrabOptions): string => {
   // One path per colour per group: a scene holds nine crabs, and its source must stay small (the app caps it).
   const groups = new Map<string, Layer[]>([['bd', []]])
@@ -152,12 +175,7 @@ export const crab = (x: number, y: number, opts: CrabOptions): string => {
     groups.set(cls, layers)
     addBox(layers, box, c)
   }
-  const isKnown = Object.hasOwn(COSTUMES, opts.costume) || Object.hasOwn(WORK_COSTUMES, opts.costume)
-  const key = isKnown ? opts.costume : 'other'
-  const worn: Worn = { ...(opts.look ?? lookAt(0)), face: opts.mood && FACES[opts.mood] }
-  outfitOf(key)(f, opts.accent ?? ACCENT[key] ?? WORK_COLOR[key] ?? KILN.m, worn)
-  // The drop sits between the eyes: every outfit keeps that spot free, and both claws may be holding something.
-  if (opts.mood === 'worried') { f([13, 10, 1, 1], SWEAT); f([12, 11, 2, 2], SWEAT) }
+  const key = paint(opts, f)
   const drawn = (cls: string) => (groups.get(cls) ?? []).map(l => `<path fill="${l.c}" d="${l.boxes.map(([bx, by, w, h]) => `M${bx} ${by}h${w}v${h}h-${w}z`).join('')}"/>`).join('')
   const group = (cls: string) => `<g class="${cls}">${drawn(cls)}</g>`
   const props = [...groups.keys()].filter(k => k !== 'bd' && k !== 'la' && k !== 'lb')

@@ -1,13 +1,16 @@
 // The world look (`/skin world on`): the window's backdrop is the sky with the land at its foot
-// (hooks/backdrop-scene.ts `worldSvg`); nothing of this mod stands over the message box, and the session's scene is
-// drawn open, its hover cards kept, under the conversation's newest row, where new helpers drop in.
+// (hooks/backdrop-scene.ts `worldSvg`); nothing of this mod stands over the message box as a band, and the session's
+// scene stands on the box's top edge, drawn in cells by a client module, under everything the conversation shows.
 import { expect } from 'claude-code/testing'
 
 import type { AgentRun } from '../types'
 import { backdropKey, WORLD_SCENE, worldSvg } from '../hooks/backdrop-scene'
 import type { BackdropSpec } from '../hooks/backdrop-scene'
 import { setLang } from '../hooks/i18n'
-import { sceneSvg } from '../hooks/strip-scene'
+import { crabRects } from '../hooks/crabs'
+import { footOf } from '../hooks/foot'
+import type { FootProps } from '../hooks/foot'
+import Foot, { FOOT_ROWS } from '../hooks/foot-client'
 import type { SceneSpec } from '../hooks/strip-scene'
 import { test, BAND, SECOND, drawnByKey, pageText, setup, spawn } from './fixtures'
 
@@ -15,7 +18,6 @@ import { test, BAND, SECOND, drawnByKey, pageText, setup, spawn } from './fixtur
 const DESKTOP_ROOM = 55_000
 const NOW = 10 * 3_600_000
 const MINUTE = 60 * SECOND
-const COST_LABEL = '>Maliyet</tspan>'
 const REDUCED = /@media \(prefers-reduced-motion: reduce\)\{\*\{animation:none!important/
 
 const run = (o: Partial<AgentRun> & { id: string }): AgentRun =>
@@ -38,31 +40,108 @@ const scene = (more: Partial<SceneSpec> = {}): SceneSpec => ({
   ...more,
 })
 
-test('the open scene keeps its cards, with time and cost, and has no frame', () => {
-  setLang('tr')
-  const open = sceneSvg(scene({ isOpen: true, lead: { busyMs: 37 * MINUTE, cost: 4.2 } })).source
-  const closed = sceneSvg(scene({ lead: { busyMs: 37 * MINUTE, cost: 4.2 } })).source
+const CELL = { cols: 89 }
+const said = (lines: readonly { label?: string; text: string }[]): string => lines.map(line => `${line.label ?? ''} ${line.text}`).join('\n')
 
-  expect(open).toContain('class="cd')
-  expect(open).toContain('class="turf"')
-  expect(open).toContain('<g class="bd">')
-  expect(open).not.toContain('clip-path="url(#win)"')
-  // The session crab's card and both helpers' cards say what they cost.
-  expect(open.split(COST_LABEL).length - 1).toBe(3)
-  expect(closed).toContain('id="win"')
+test('the foot scene is plain data: the steps, the session crab at its step, the helpers with their cards and costs', () => {
+  setLang('tr')
+  const foot = footOf(scene({ lead: { busyMs: 37 * MINUTE, cost: 4.2 } }), CELL.cols)
+
+  expect(foot.steps.map(step => step.state)).toEqual(['done', 'now', 'next'])
+  expect(foot.stand).toBe(0.5)
+  expect(said(foot.lead.lines)).toContain('Maliyet $4,2')
+  expect(said(foot.lead.lines)).toContain('Adım 2/3: Step 2')
+  expect(foot.helpers.map(helper => helper.isNew)).toEqual([false, true])
+  for (const helper of foot.helpers) expect(said(helper.lines)).toContain('Maliyet')
+  expect(said(foot.steps[0]?.lines ?? [])).toContain('Step 1')
+  // It crosses to the client as JSON, well inside what a Client's props may hold.
+  expect(JSON.parse(JSON.stringify(foot))).toEqual(foot)
+  expect(JSON.stringify(foot).length).toBeLessThan(40_000)
 })
 
-test('a helper just started drops into the open scene from its top edge, once; the closed scene keeps its rise', () => {
-  setLang('tr')
-  const open = sceneSvg(scene({ isOpen: true })).source
-  const closed = sceneSvg(scene()).source
+test('a plan with no steps leaves the edge bare and stands the crab in the middle; a very long one draws no dots', () => {
+  expect(footOf(scene({ steps: [] }), CELL.cols).stand).toBe(-1)
+  expect(footOf(scene({ steps: steps(40, 3) }), CELL.cols).steps).toHaveLength(0)
+})
 
-  expect(open).toContain('<g class="fallin">')
-  expect(open).toMatch(/\.fallin\{animation:fallin [\d.]+s both\}/)
-  expect(open).toMatch(REDUCED)
-  expect(sceneSvg(scene({ isOpen: true, helpers: [{ run: run({ id: 'h1' }), motion: '' }] })).source).not.toContain('<g class="fallin">')
-  expect(closed).not.toContain('fallin')
-  expect(closed).toContain('<g class="arr">')
+test('a crab as boxes of colour stays on its grid, in every outfit a helper may wear', () => {
+  for (const costume of ['other', 'fable', 'heavy', 'explore', 'no-such-outfit']) {
+    const rects = crabRects({ costume })
+    expect(rects.length).toBeGreaterThan(20)
+    for (const [x, y, wide, tall, color] of rects) {
+      expect(x >= 0 && y >= 0 && x + wide <= 30 && y + tall <= 28).toBe(true)
+      expect(color).toMatch(/^(#|rgba\()/)
+    }
+  }
+})
+
+// The client module run by hand: a surface that keeps its state, its clock's function and its pointer's.
+function seated(props: FootProps) {
+  const kept: { tick?: () => void; point?: (event: any) => void } = {}
+  const surface: any = {
+    elements: { Box: 'Box', Text: 'Text' },
+    state: undefined,
+    columns: props.cols,
+    rows: FOOT_ROWS,
+    beneath: [],
+    isWindowFocused: true,
+    isMotionReduced: false,
+    setState: (next: unknown) => void (surface.state = next),
+    every: (_: number, fn: () => void) => ((kept.tick = fn), () => undefined),
+    onPointer: (fn: (event: any) => void) => ((kept.point = fn), () => undefined),
+  }
+  const draw = (now: FootProps = props) => JSON.stringify(Foot(now as never, surface))
+
+  return { surface, kept, draw }
+}
+// The top of a helper's first box, in rows: higher (smaller) while it falls in.
+const topOf = (drawn: string, id: string): number => Number(new RegExp(`"key":"${id}-0"[^}]*?"top":(-?[\\d.]+)`).exec(drawn)?.[1])
+
+test('client: a new helper falls in from above and settles, a helper already there just stands', () => {
+  setLang('tr')
+  const foot = footOf(scene(), CELL.cols)
+  const { kept, draw } = seated(foot)
+  const first = draw()
+
+  expect(topOf(first, 'h2')).toBeLessThan(topOf(first, 'h1') - 3)
+  for (let i = 0; i < 20; i++) kept.tick?.()
+  const landed = draw()
+  expect(Math.abs(topOf(landed, 'h2') - topOf(landed, 'h1'))).toBeLessThan(0.2)
+  // One that joins a scene already drawn drops in too, flagged or not.
+  const joined = { ...foot, helpers: [...foot.helpers, { ...(foot.helpers[0] as FootProps['helpers'][number]), id: 'h3' }] }
+  expect(topOf(draw(joined), 'h3')).toBeLessThan(topOf(draw(joined), 'h1') - 3)
+})
+
+test('client: the card opens for the crab under the pointer and for a step, and closes when the pointer leaves', () => {
+  setLang('tr')
+  const foot = footOf(scene({ lead: { busyMs: 37 * MINUTE, cost: 4.2 } }), CELL.cols)
+  const { kept, draw } = seated(foot)
+  draw()
+  // The session crab stands at the middle step: the middle column, on the edge.
+  kept.point?.({ type: 'move', x: 44, y: FOOT_ROWS - 1, fine: { x: 44.5, y: FOOT_ROWS - 1 } })
+  expect(draw()).toContain('Claude, bu sohbetin kendisi')
+  expect(draw()).toContain('$4,2')
+  kept.point?.({ type: 'move', x: 2, y: FOOT_ROWS - 1, fine: { x: 2.8, y: FOOT_ROWS - 0.3 } })
+  expect(draw()).toContain('Step 1')
+  expect(draw()).not.toContain('Claude, bu sohbetin kendisi')
+  kept.point?.({ type: 'leave', x: 2, y: 0 })
+  expect(draw()).not.toContain('"key":"card"')
+})
+
+test('client: an idle scene asks for no redraw, and reduced motion stills a working one', () => {
+  const idle = footOf(scene({ crew: [], helpers: [], mood: 'sleeping' }), CELL.cols)
+  const still = seated(idle)
+  still.draw()
+  const before = still.surface.state
+  still.kept.tick?.()
+  expect(still.surface.state).toBe(before)
+
+  const busy = seated(footOf(scene(), CELL.cols))
+  busy.draw()
+  busy.surface.isMotionReduced = true
+  const held = busy.surface.state
+  busy.kept.tick?.()
+  expect(busy.surface.state).toBe(held)
 })
 
 const HEAVIEST: BackdropSpec = { sky: { phase: 'night', at: 0.3, weather: 'storm' }, mood: 'working', at: NOW }
@@ -100,10 +179,7 @@ const SKINS = {
 }
 const askWorld = ($: any, isOn: boolean) => $.command.run({ command: 'world', args: isOn ? 'on' : 'off' } as never)
 const LAST_WORDS = 'Sonuçlar gelince bakacağım.'
-const callRow = (id: string) => ({ plugin: 'savvy-progress', surface: 'desktop' as const, component: 'ToolUse' as const, requestId: id, props: { tool_use_id: id, tool: 'Read', input: {}, isRunning: false, isErrored: false, isInterrupted: false } })
 const wordsRow = (text: string) => ({ plugin: 'savvy-progress', surface: 'desktop' as const, component: 'AssistantMessage' as const, requestId: `w-${text.length}`, props: { text } })
-// The open scene is the row's picture drawn at the conversation column's width; a helper's card has a crab of its own.
-const sceneIn = async (row: any): Promise<string | undefined> => ((await row.findAll({ type: 'Svg' })) as any[]).map(svg => svg.props?.source as string).find(source => source.includes('viewBox="0 0 720 120"'))
 // One model request of the main loop that wrote `words`.
 async function mainWrote($: any, world: { stepAnswer?: string }, words: string): Promise<void> {
   world.stepAnswer = words
@@ -138,44 +214,42 @@ test('band: with the world on the area over the message box holds nothing of thi
   expect(drawnByKey(await band.drawn(), 'savvy-band')).toBeDefined()
 })
 
-test('world: the scene stands under the newest call alone, and follows the conversation down', SKINS, async ($: any, on: any) => {
+const FOOT = { plugin: 'savvy-progress', surface: 'desktop' as const, component: 'BesidePrompt' as const, requestId: 'beside', props: { maxColumns: 2, floatColumns: 97, floatRows: 14, isWorking: true, view: {} } }
+
+test('world: the scene stands on the message box, a client with the plan and the crabs; off, narrow or short, it is left out', SKINS, async ($: any, on: any) => {
   await setup($, on)
-  await askWorld($, true)
-  await $.tool.call({ tool: 'Read', tool_use_id: 'tu-1', file_path: '/w/a.ts' })
-  const first = await $.ui.mount(callRow('tu-1'))
-  const second = await $.ui.mount(callRow('tu-2'))
-
-  expect(await sceneIn(first)).toContain('class="cd')
-  expect(await sceneIn(second)).toBeUndefined()
-  await $.tool.call({ tool: 'Read', tool_use_id: 'tu-2', file_path: '/w/b.ts' })
-  expect(await sceneIn(first)).toBeUndefined()
-  expect(await sceneIn(second)).toContain('class="cd')
-})
-
-test('world: the newest words carry the scene, earlier words and calls do not; a helper at work has no card there', SKINS, async ($: any, on: any) => {
-  const { world } = await setup($, on)
-  await askWorld($, true)
-  await $.tool.call({ tool: 'Read', tool_use_id: 'tu-1', file_path: '/w/a.ts' })
   await spawn($, 'Run the tests')
-  await mainWrote($, world, `Ara haber.\n\n${LAST_WORDS}`)
-  const words = await $.ui.mount(wordsRow(LAST_WORDS))
-  const older = await $.ui.mount(wordsRow('Önce dosyalara bakıyorum.'))
-  const call = await $.ui.mount(callRow('tu-1'))
+  await askWorld($, true)
+  const foot = await $.ui.mount(FOOT as never)
+  const client = (await foot.findAll({ type: 'Client' }))[0] as any
 
-  expect(await sceneIn(words)).toContain('<g class="bd">')
-  expect(await sceneIn(older)).toBeUndefined()
-  expect(await sceneIn(call)).toBeUndefined()
-  // The helper is a crab in the scene, not a card of its own under the row.
-  expect(drawnByKey(await words.drawn(), 'agent-a1')).toBeUndefined()
+  expect(client.props.module).toBe('hooks/foot-client.tsx')
+  expect(client.props.height).toBe(FOOT_ROWS)
+  expect(client.props.width).toBe(89)
+  expect((client.props.props as FootProps).helpers.map(helper => helper.id)).toEqual(['a1'])
+  expect(said((client.props.props as FootProps).lead.lines)).toContain('Maliyet')
+  await foot.unmount()
+  for (const props of [{ ...FOOT.props, floatColumns: 30 }, { ...FOOT.props, floatRows: 4 }]) {
+    const none = await $.ui.mount({ ...FOOT, props } as never)
+    expect((await none.drawn())?.type).toBe('engine')
+    await none.unmount()
+  }
+  const terminal = await $.ui.mount({ ...FOOT, surface: 'terminal' } as never)
+  expect((await terminal.drawn())?.type).toBe('engine')
+  await askWorld($, false)
+  const off = await $.ui.mount(FOOT as never)
+  expect((await off.drawn())?.type).toBe('engine')
 })
 
-test('closed look: no scene under any row, and the helper at work keeps its card under the newest words', SKINS, async ($: any, on: any) => {
+test('world: a helper at work is a crab on the box, not a card under the newest words; the closed look keeps its card', SKINS, async ($: any, on: any) => {
   const { world } = await setup($, on)
-  await askWorld($, false)
+  await askWorld($, true)
   await spawn($, 'Run the tests')
   await mainWrote($, world, LAST_WORDS)
-  const words = await $.ui.mount(wordsRow(LAST_WORDS))
-
-  expect(await sceneIn(words)).toBeUndefined()
-  expect(drawnByKey(await words.drawn(), 'agent-a1')).toBeDefined()
+  const open = await $.ui.mount(wordsRow(LAST_WORDS))
+  expect(drawnByKey(await open.drawn(), 'agent-a1')).toBeUndefined()
+  await open.unmount()
+  await askWorld($, false)
+  const closed = await $.ui.mount(wordsRow(LAST_WORDS))
+  expect(drawnByKey(await closed.drawn(), 'agent-a1')).toBeDefined()
 })

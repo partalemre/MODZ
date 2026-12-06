@@ -41,14 +41,15 @@ function stone(step: Step, i: number, lay: Layout, track: Track): string {
   return `<g transform="translate(${x.toFixed(1)},${stoneY(x).toFixed(1)})">${markOf(step, { isCurrent: i === lay.standIndex && step.status === 'in_progress', isTicked: track.ticked.includes(i), isLive: track.isLive })}${pips}</g>`
 }
 
-function stateOf(step: Step, i: number, lay: Layout): { text: string; tone?: string } {
+function stateOf(step: Step, i: number, lay: Pick<Layout, 'standIndex'>): { text: string; tone?: string } {
   const card = t().stripCard
   if (isDone(step)) return { text: card.done, tone: 'f-ok' }
 
   return i === lay.standIndex && step.status === 'in_progress' ? { text: card.now, tone: 'f-run' } : { text: card.next }
 }
 
-function stoneLines(step: Step, i: number, lay: Layout): CardLine[] {
+/** A plan step's card: its place and state, its words, who worked on it. */
+export function stoneLines(step: Step, i: number, lay: Pick<Layout, 'at' | 'standIndex'>): CardLine[] {
   const state = stateOf(step, i, lay)
   const names = (step.crew ?? []).map(a => a.name)
   const isWorked = isDone(step) || state.tone === 'f-run'

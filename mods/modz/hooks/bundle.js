@@ -5416,13 +5416,7 @@ function addBox(layers, box, c) {
   else
     layers[at]?.boxes.push(box);
 }
-const crab = (x, y, opts) => {
-  const groups = new Map([["bd", []]]);
-  const f = (box, c, cls = "bd") => {
-    const layers = groups.get(cls) ?? [];
-    groups.set(cls, layers);
-    addBox(layers, box, c);
-  };
+function paint(opts, f) {
   const isKnown = Object.hasOwn(COSTUMES, opts.costume) || Object.hasOwn(WORK_COSTUMES, opts.costume);
   const key = isKnown ? opts.costume : "other";
   const worn = { ...opts.look ?? lookAt(0), face: opts.mood && FACES[opts.mood] };
@@ -5431,6 +5425,16 @@ const crab = (x, y, opts) => {
     f([13, 10, 1, 1], SWEAT);
     f([12, 11, 2, 2], SWEAT);
   }
+  return key;
+}
+const crab = (x, y, opts) => {
+  const groups = new Map([["bd", []]]);
+  const f = (box, c, cls = "bd") => {
+    const layers = groups.get(cls) ?? [];
+    groups.set(cls, layers);
+    addBox(layers, box, c);
+  };
+  const key = paint(opts, f);
   const drawn = (cls) => (groups.get(cls) ?? []).map((l) => `<path fill="${l.c}" d="${l.boxes.map(([bx, by, w, h]) => `M${bx} ${by}h${w}v${h}h-${w}z`).join("")}"/>`).join("");
   const group = (cls) => `<g class="${cls}">${drawn(cls)}</g>`;
   const props = [...groups.keys()].filter((k) => k !== "bd" && k !== "la" && k !== "lb");

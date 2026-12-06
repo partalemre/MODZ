@@ -22,6 +22,7 @@ import { HUB_PANE } from './state'
 import { onTranscript } from './transcript'
 import { setMainTranscript } from './about'
 import { isCrewBehind, withoutGone, writeAgents } from './crew-view'
+import { onFoot } from './foot-hook'
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
 const transcriptAtom = atom({ plugin: 'savvy-progress', key: 'transcript' } as const, '')
@@ -268,6 +269,7 @@ export const register: Register = (on, options) => {
   onDispatch(on)
   onBand(on, { isCrabInBand: options.crabInBand === true })
   onBackdrop(on)
+  onFoot(on)
   onPresence(on)
   onHubSources(on)
   onTranscript(on)

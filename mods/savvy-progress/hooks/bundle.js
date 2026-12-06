@@ -4133,26 +4133,14 @@ const specks = (width) => Array.from({ length: SPECKS }, (_, i) => {
   return `<rect class="speck" x="${x.toFixed(1)}" y="${(groundY(x) + 4 + rnd(i, 11) * 9).toFixed(1)}" width="1.6" height="1.6"/>`;
 }).join("");
 const LIGHT = { dawn: ["#FF9E6B", 0.07], dusk: ["#FF7A45", 0.1], night: ["#0A1236", 0.22] };
-const SOF = (_width) => `<linearGradient id="sof" gradientUnits="userSpaceOnUse" x1="0" y1="${BASE - 6}" x2="0" y2="${SCENE_H - FADE_END}"><stop class="sg" offset="0"/><stop class="sg" offset="1" stop-opacity="0"/></linearGradient>`;
-const OPEN_FADE = { side: 0.1, top: 0.42 };
-function openLand(width, phase, parts, decor) {
-  const side = `<linearGradient id="ed-g"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="${OPEN_FADE.side}" stop-color="#fff"/><stop offset="${1 - OPEN_FADE.side}" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`;
-  const top = `<linearGradient id="ed-t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000"/><stop offset="${OPEN_FADE.top}" stop-color="#000" stop-opacity="0"/></linearGradient>`;
-  const mask = `<mask id="ed-m"><rect width="${width}" height="${SCENE_H}" fill="url(#ed-g)"/></mask><mask id="ed-a"><rect width="${width}" height="${SCENE_H}" fill="url(#ed-g)"/><rect width="${width}" height="${SCENE_H}" fill="url(#ed-t)"/></mask>`;
-  const faded = (inner) => `<g mask="url(#ed-m)">${inner}</g>`;
-  return { open: `${landCss(phase)}<defs>${side}${top}${mask}</defs><g><g mask="url(#ed-a)">${parts.air}</g>${faded(parts.ground)}`, back: faded(decor.back), front: faded(decor.front), close: "</g>" };
-}
-function landOf(width, sky, isOpen = false) {
+function landOf(width, sky) {
   const { phase } = sky;
   const under = (y) => `${curve(y, 0, width)}L${width} ${SCENE_H}L0 ${SCENE_H}Z`;
   const fadeOut = `<stop offset="0" stop-color="#fff"/><stop offset=".66" stop-color="#fff" stop-opacity=".6"/><stop offset=".9" stop-color="#fff" stop-opacity="0"/>`;
-  const defs = `<defs><clipPath id="win"><rect width="${width}" height="${SCENE_H}" rx="${RADIUS$1}"/></clipPath><linearGradient id="skf" x1="0" y1="0" x2="0" y2="1">${fadeOut}</linearGradient><mask id="skm"><rect width="${width}" height="${SCENE_H}" fill="url(#skf)"/></mask><linearGradient id="skc" x1="0" y1="0" x2="0" y2="1"><stop class="s0" offset="0"/><stop class="s1" offset=".72"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="currentColor" stop-opacity=".5"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient><linearGradient id="fogg" x1="0" y1="0" x2="0" y2="1"><stop class="fg" offset="0" stop-opacity="0"/><stop class="fg" offset=".55"/><stop class="fg" offset="1" stop-opacity="0"/></linearGradient>${SOF()}</defs>`;
+  const defs = `<defs><clipPath id="win"><rect width="${width}" height="${SCENE_H}" rx="${RADIUS$1}"/></clipPath><linearGradient id="skf" x1="0" y1="0" x2="0" y2="1">${fadeOut}</linearGradient><mask id="skm"><rect width="${width}" height="${SCENE_H}" fill="url(#skf)"/></mask><linearGradient id="skc" x1="0" y1="0" x2="0" y2="1"><stop class="s0" offset="0"/><stop class="s1" offset=".72"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="currentColor" stop-opacity=".5"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient><linearGradient id="fogg" x1="0" y1="0" x2="0" y2="1"><stop class="fg" offset="0" stop-opacity="0"/><stop class="fg" offset=".55"/><stop class="fg" offset="1" stop-opacity="0"/></linearGradient><linearGradient id="sof" gradientUnits="userSpaceOnUse" x1="0" y1="${BASE - 6}" x2="0" y2="${SCENE_H - FADE_END}"><stop class="sg" offset="0"/><stop class="sg" offset="1" stop-opacity="0"/></linearGradient></defs>`;
   const decor = decorOf(width);
-  const hills = `<g class="pf"><path class="hill" d="${under(farY$1)}"/></g><g class="pn"><path class="hill2" d="${under(hillY)}"/>${pines$1(width)}</g>`;
-  const air = `<g mask="url(#skm)"><rect class="sky" width="${width}" height="${SCENE_H}" fill="url(#skc)"/>${heavens(sky, width)}${hills}</g>`;
+  const air = `<g mask="url(#skm)"><rect class="sky" width="${width}" height="${SCENE_H}" fill="url(#skc)"/>${heavens(sky, width)}<g class="pf"><path class="hill" d="${under(farY$1)}"/></g><g class="pn"><path class="hill2" d="${under(hillY)}"/>${pines$1(width)}</g></g>`;
   const ground = `<path d="${under(groundY)}" fill="url(#sof)"/>${specks(width)}<path class="turf" d="${curve(groundY, 0, width)}" fill="none" stroke-width="1.5" stroke-linecap="round"/>`;
-  if (isOpen)
-    return openLand(width, phase, { air: `${defs}<g mask="url(#skm)">${hills}</g>`, ground }, decor);
   const light = LIGHT[phase] === undefined ? "" : `<rect width="${width}" height="${SCENE_H}" fill="${LIGHT[phase]?.[0]}" opacity="${LIGHT[phase]?.[1]}" pointer-events="none"/>`;
   return { open: `${landCss(phase)}${defs}<g clip-path="url(#win)">${air}${ground}`, back: decor.back, front: decor.front + light + (sky.weather === "fog" ? fog(width) : "") + falling$1(sky.weather, width), close: "</g>" };
 }
@@ -4664,13 +4652,7 @@ function addBox(layers, box, c) {
   else
     layers[at]?.boxes.push(box);
 }
-const crab$4 = (x, y, opts) => {
-  const groups = new Map([["bd", []]]);
-  const f = (box, c, cls = "bd") => {
-    const layers = groups.get(cls) ?? [];
-    groups.set(cls, layers);
-    addBox(layers, box, c);
-  };
+function paint(opts, f) {
   const isKnown = Object.hasOwn(COSTUMES, opts.costume) || Object.hasOwn(WORK_COSTUMES, opts.costume);
   const key = isKnown ? opts.costume : "other";
   const worn = { ...opts.look ?? lookAt(0), face: opts.mood && FACES$1[opts.mood] };
@@ -4679,6 +4661,21 @@ const crab$4 = (x, y, opts) => {
     f([13, 10, 1, 1], SWEAT);
     f([12, 11, 2, 2], SWEAT);
   }
+  return key;
+}
+function crabRects(opts) {
+  const rects = [];
+  paint(opts, (box, c, cls = "bd") => void rects.push([...box, c, cls]));
+  return rects;
+}
+const crab$4 = (x, y, opts) => {
+  const groups = new Map([["bd", []]]);
+  const f = (box, c, cls = "bd") => {
+    const layers = groups.get(cls) ?? [];
+    groups.set(cls, layers);
+    addBox(layers, box, c);
+  };
+  const key = paint(opts, f);
   const drawn = (cls) => (groups.get(cls) ?? []).map((l) => `<path fill="${l.c}" d="${l.boxes.map(([bx, by, w, h]) => `M${bx} ${by}h${w}v${h}h-${w}z`).join("")}"/>`).join("");
   const group = (cls) => `<g class="${cls}">${drawn(cls)}</g>`;
   const props = [...groups.keys()].filter((k) => k !== "bd" && k !== "la" && k !== "lb");
@@ -5504,13 +5501,10 @@ function linesOf$1(h, now) {
   ];
 }
 const MOTION = { arrive: "arr", leave: "lv", "": "" };
-const OPEN_MOTION = { ...MOTION, arrive: "fallin" };
 function crewSvg(spec) {
   let svg = "";
   let hovers = "";
   const keys = [];
-  const isOpen = spec.isOpen === true;
-  const motion = isOpen ? OPEN_MOTION : MOTION;
   for (const { helper, x } of placesOf(spec)) {
     const { run } = helper;
     const isAtWork = isWorking$1(run) && !isLeaving(helper);
@@ -5519,7 +5513,7 @@ function crewSvg(spec) {
     const y = groundY(x) + 1;
     const key = `h${run.id.replace(/[^\w-]/g, "")}`;
     keys.push(key);
-    svg += `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><g class="${motion[helper.motion]}"><g class="lift lift-${key}"><g class="${breath}">${body}</g>${bubbleOf(helper)}</g></g></g>`;
+    svg += `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><g class="${MOTION[helper.motion]}"><g class="lift lift-${key}"><g class="${breath}">${body}</g>${bubbleOf(helper)}</g></g></g>`;
     const target = { x, y: y - HIT$1.halfH, ...HIT$1 };
     hovers += hoverPair(target, cardSvg(key, linesOf$1(helper, spec.now), target, spec.box));
   }
@@ -5720,8 +5714,6 @@ const ONCE = `
 .lv{animation:lv .9s cubic-bezier(.4,0,1,1) .6s both}@keyframes lv{to{transform:translateY(8px);opacity:0}}
 .tk{stroke-dasharray:8;animation:tk .6s cubic-bezier(.2,.8,.2,1) .2s both}@keyframes tk{from{stroke-dashoffset:8}}
 `;
-const FALL_PX = 96;
-const DROP_CSS = `<style>.fallin{animation:fallin 1.5s both}@keyframes fallin{0%{transform:translateY(-${FALL_PX}px);animation-timing-function:cubic-bezier(.45,0,.9,.6)}56%{transform:translateY(0);animation-timing-function:ease-out}70%{transform:translateY(-7px);animation-timing-function:ease-in}82%{transform:translateY(0);animation-timing-function:ease-out}91%{transform:translateY(-2px)}100%{transform:translateY(0)}}</style>`;
 const SCENE_CSS = `<style>${ONCE}
 .br{animation:br 2.8s ease-in-out infinite}.sl{animation:br 4.6s ease-in-out ${REST_LOOPS}}
 @keyframes br{50%{transform:translateY(-1.5px)}}
@@ -5826,14 +5818,18 @@ const SNOOZE = [
 ].map((z) => `<text class="m" x="${z.x}" y="${z.y}" font-size="${z.size}" font-weight="700" font-family="sans-serif">z</text>`).join("");
 const still = (inner) => inner.replace(/ (d[123]|live|chk)(?=")/g, "");
 const RESTING = { sleeping: SNOOZE, working: bubble(still(THOUGHT.other)), happy: bubble(still(HAPPY)), worried: bubble(still(WORRIED)) };
+function leadDress(spec) {
+  const main = spec.crew.find((a) => a.isMain === true);
+  return main === undefined ? { costume: "other", look: HOME_LOOK, mood: spec.mood } : { ...dressOf(main), look: lookOf$1(main) };
+}
 function leadOf$1(spec, isWalkingIn) {
   const main = spec.crew.find((a) => a.isMain === true);
   if (main === undefined) {
-    const body = crab$4(0, -GRID$1.feet * LEAD_SCALE, { costume: "other", look: HOME_LOOK, mood: spec.mood, isWalking: isWalkingIn, scale: LEAD_SCALE });
+    const body = crab$4(0, -GRID$1.feet * LEAD_SCALE, { ...leadDress(spec), isWalking: isWalkingIn, scale: LEAD_SCALE });
     return { body, extra: RESTING[spec.mood], doing: t().stripResting[spec.mood], breath: "sl" };
   }
   const kind = main.lastKind ?? "other";
-  const body = crab$4(0, -GRID$1.feet * LEAD_SCALE, { ...dressOf(main), look: lookOf$1(main), isWalking: IS_HANDS_ON[kind] || isWalkingIn, isBusy: true, scale: LEAD_SCALE });
+  const body = crab$4(0, -GRID$1.feet * LEAD_SCALE, { ...leadDress(spec), isWalking: IS_HANDS_ON[kind] || isWalkingIn, isBusy: true, scale: LEAD_SCALE });
   return { body, extra: bubble(thoughtOf(kind)), doing: t().rowDoing[kind], breath: IS_HANDS_ON[kind] ? "" : "br" };
 }
 function leadLines(spec, lay, doing) {
@@ -5843,6 +5839,7 @@ function leadLines(spec, lay, doing) {
   const lead = spec.lead === undefined ? [] : [{ label: card.time, text: minutesText(spec.lead.busyMs) }, { label: card.cost, text: roughCost(spec.lead.cost) }];
   return [{ text: card.main, isBold: true }, { label: card.doing, text: doing }, ...plan, ...lead];
 }
+const leadCard = (spec) => leadLines(spec, layoutOf$1(spec), leadOf$1(spec, false).doing);
 const standing = (x, w, body) => `<g transform="translate(${(x - w / 2).toFixed(1)},${(groundY(x) + 1).toFixed(1)})">${body}</g>`;
 const OWN_FROM = 22;
 function leadSvg(spec, lay, mate) {
@@ -5870,15 +5867,14 @@ function sceneSvg(spec) {
 function inner(spec) {
   const lay = layoutOf$1(spec);
   const box = { width: spec.width, height: SCENE_H };
-  const isOpen = spec.isOpen === true;
-  const land = landOf(spec.width, spec.sky, isOpen);
+  const land = landOf(spec.width, spec.sky);
   const x = spec.talk === undefined ? undefined : mateX(lay);
   const mate = spec.talk === undefined || x === undefined ? undefined : mateSvg({ talk: spec.talk, x, stand: lay.stand, width: spec.width });
-  const crew = crewSvg({ box, at: lay.at, standIndex: lay.standIndex, stand: lay.stand, steps: spec.steps, helpers: spec.helpers ?? [], now: spec.now ?? 0, isOpen });
+  const crew = crewSvg({ box, at: lay.at, standIndex: lay.standIndex, stand: lay.stand, steps: spec.steps, helpers: spec.helpers ?? [], now: spec.now ?? 0 });
   const lead = leadSvg(spec, lay, x);
   const top = stoneHovers(spec.steps, lay, box) + crew.hovers + lead.hover;
   const body = `<defs>${CARD_DEFS}</defs>${land.open}${land.back}${trackSvg(spec.steps, lay, { ticked: spec.ticked ?? [], isLive: spec.crew.some((a) => a.isMain === true) })}${mate?.svg ?? ""}${crew.svg}${lead.svg}${land.front}${top}${land.close}`;
-  return { markup: SCHEME + SCENE_CSS + (isOpen ? DROP_CSS : "") + ROW_CSS + CARD_CSS + hopCss(["lead", ...crew.keys]) + body, mateAlt: mate?.alt ?? "" };
+  return { markup: SCHEME + SCENE_CSS + ROW_CSS + CARD_CSS + hopCss(["lead", ...crew.keys]) + body, mateAlt: mate?.alt ?? "" };
 }
 
 const PX_PER_COL$1 = PX_PER_CELL;
@@ -6019,10 +6015,10 @@ async function sceneSpecOf(io, facts, width) {
     now: Math.floor(facts.now / MINUTE_MS$1) * MINUTE_MS$1
   };
 }
-async function openScene(io, width) {
+async function sceneFacts(io, width) {
   const facts = await stripFacts(io);
   const spec = await sceneSpecOf(io, facts, width);
-  return sceneSvg({ ...spec, isOpen: true, lead: leadOf(facts, spec) });
+  return { ...spec, lead: leadOf(facts, spec) };
 }
 async function stripOf(io, ui, site) {
   const facts = await stripFacts(io);
@@ -6535,7 +6531,6 @@ const job$2 = atom({ plugin: "savvy-progress", key: "job" }, null);
 const now = atom({ plugin: "savvy-progress", key: "now" }, 0);
 const tasks$2 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
 const crewRow$1 = atom({ plugin: "savvy-progress", key: "crewRow" }, "");
-const newestRow$1 = atom({ plugin: "savvy-progress", key: "newestRow" }, "");
 const NO_ROW = /^mcp__(ccd_|savvy-progress__)/;
 const limit$2 = atom({ plugin: "savvy-progress", key: "limit" }, null);
 const launchEffort = new Map;
@@ -6647,10 +6642,7 @@ function onActivity(on) {
     const id = typeof call.tool_use_id === "string" ? call.tool_use_id : undefined;
     const isModelCall = next.origin.plugin === "engine";
     const list = await read($, agents$3);
-    const isMainRow = isModelCall && agentId === undefined && id !== undefined && !NO_ROW.test(name);
-    if (isMainRow && await read($, newestRow$1) !== id)
-      await update($, newestRow$1, () => id ?? "");
-    const isNewRow = isMainRow && await read($, crewRow$1) !== id;
+    const isNewRow = isModelCall && agentId === undefined && id !== undefined && !NO_ROW.test(name) && await read($, crewRow$1) !== id;
     if (isNewRow && list.some((a) => a.isMain !== true && isWorking$1(a)))
       await update($, crewRow$1, () => id ?? "");
     const isTracked = isModelCall && name !== STEP_TOOL && list.some((a) => a.agentId === who);
@@ -6714,8 +6706,6 @@ function onSteps(on) {
       await update($, tally, (x) => ({ ...NO_TALLY, ...x, tokens: (x?.tokens ?? 0) + tokensOf(usage) }));
     const step = { answer: result.answer, calls: result.toolUses.length, sentAt: sent };
     const wrote = e.agentId ? "" : textKey(result.answer);
-    if (wrote !== "" && await read($, newestRow$1) !== wrote)
-      await update($, newestRow$1, () => wrote);
     if (wrote !== "" && (await read($, agents$3)).some((a) => a.isMain !== true && isWorking$1(a)))
       await update($, crewRow$1, () => wrote);
     const isAnswer = e.agentId !== undefined && result.stopReason === "end_turn" && result.toolUses.length === 0;
@@ -8419,8 +8409,6 @@ function agentCard(run, opts = {}) {
 const OWN = new Set([TOOL, STEP_TOOL]);
 const crewIndex = atom({ plugin: "savvy-progress", key: "crewIndex" }, []);
 const crewRow = atom({ plugin: "savvy-progress", key: "crewRow" }, "");
-const newestRow = atom({ plugin: "savvy-progress", key: "newestRow" }, "");
-const SCENE_W = 720;
 const minute$1 = atom({ plugin: "savvy-progress", key: "minute" }, 0);
 const isSameStep = (run, above) => above !== undefined && above.planStep !== undefined && above.planStep.subject === run.planStep?.subject && !above.stepNote && !above.history?.at(-1)?.because;
 const isAtWork = (run) => run.kind === undefined ? run.status === "running" : run.kind === "working";
@@ -8497,53 +8485,34 @@ const nothing = (ui) => {
   const { Box } = ui;
   return h(Box, null);
 };
-const OFF = { isOn: false, newest: "" };
-async function worldOf($, surface) {
-  if (surface !== "desktop" || !await isWorldAsked($))
-    return OFF;
-  return { isOn: true, newest: await read($, newestRow) };
-}
-const cardsShown = (crew, world) => world.isOn ? crew.filter((run) => !isAtWork(run)) : crew;
-async function sceneOf($, ui) {
-  const { Svg } = ui;
-  const scene = await openScene(stripIo($), SCENE_W);
-  return h(Svg, {
-    key: "savvy-world-scene",
-    source: scene.source,
-    alt: scene.alt,
-    isInteractive: true
-  });
-}
+const isFootShown = async ($, surface) => surface === "desktop" && await isWorldAsked($);
+const cardsShown = (crew, isFoot) => isFoot ? crew.filter((run) => !isAtWork(run)) : crew;
 function onTranscript(on) {
   on("ui.render", { component: "ToolUse" }, async ($, e, next) => {
     if (isQuietCall(e.props))
       return nothing($.ui.resolve(e));
-    const world = await worldOf($, e.surface);
-    const crew = e.surface === "desktop" ? cardsShown(crewAt(await read($, crewIndex), [e.props.tool_use_id], await read($, crewRow)), world) : [];
-    const isSceneHere = world.isOn && e.props.tool_use_id === world.newest;
-    if (crew.length === 0 && !isSceneHere)
+    const crew = e.surface === "desktop" ? cardsShown(crewAt(await read($, crewIndex), [e.props.tool_use_id], await read($, crewRow)), await isFootShown($, e.surface)) : [];
+    if (crew.length === 0)
       return next(e);
     const ui = $.ui.resolve(e);
     const { Box } = ui;
     return pinned(e, h(Box, {
       flexDirection: "column",
       rowGap: 1
-    }, await next(e), await crewOf(ui, $, { spots: crew, row: e.props.tool_use_id }), isSceneHere ? await sceneOf($, ui) : null));
+    }, await next(e), await crewOf(ui, $, { spots: crew, row: e.props.tool_use_id })));
   });
   on("ui.render", { component: "AssistantMessage" }, async ($, e, next) => {
     const newest = await read($, crewRow);
     const row = textKey(e.props.text);
-    const world = await worldOf($, e.surface);
-    const crew = e.surface === "desktop" ? cardsShown(crewAt(await read($, crewIndex), [isNewestWords(row, newest) ? newest : row], newest), world) : [];
-    const isSceneHere = world.isOn && isNewestWords(row, world.newest);
-    if (crew.length === 0 && !isSceneHere)
+    const crew = e.surface === "desktop" ? cardsShown(crewAt(await read($, crewIndex), [isNewestWords(row, newest) ? newest : row], newest), await isFootShown($, e.surface)) : [];
+    if (crew.length === 0)
       return next(e);
     const ui = $.ui.resolve(e);
     const { Box } = ui;
     return pinned(e, h(Box, {
       flexDirection: "column",
       rowGap: 1
-    }, await next(e), await crewOf(ui, $, { spots: crew }), isSceneHere ? await sceneOf($, ui) : null));
+    }, await next(e), await crewOf(ui, $, { spots: crew })));
   });
   on("ui.render", { component: "ToolResult" }, async ($, e, next) => {
     if (!isQuietCall(e.props))
@@ -8555,18 +8524,75 @@ function onTranscript(on) {
     if (calls.length > 0 && calls.every(isQuietCall))
       return nothing($.ui.resolve(e));
     const rows = calls.flatMap((call) => call.tool_use_id ?? []);
-    const world = await worldOf($, e.surface);
-    const workers = e.surface === "desktop" ? cardsShown(crewAt(await read($, crewIndex), rows, await read($, crewRow)), world) : [];
-    const isSceneHere = world.isOn && !e.props.isExpanded && rows.includes(world.newest);
-    if (workers.length === 0 && !isSceneHere)
+    const workers = e.surface === "desktop" ? cardsShown(crewAt(await read($, crewIndex), rows, await read($, crewRow)), await isFootShown($, e.surface)) : [];
+    if (workers.length === 0)
       return next(e);
     const ui = $.ui.resolve(e);
     const { Box } = ui;
     return pinned(e, h(Box, {
       flexDirection: "column",
       rowGap: 1
-    }, await next(e), await crewOf(ui, $, { spots: workers }), isSceneHere ? await sceneOf($, ui) : null));
+    }, await next(e), await crewOf(ui, $, { spots: workers })));
   });
+}
+
+const FOOT_STEPS_MAX = 24;
+const FOOT_HELPERS_MAX = 6;
+const plain = (lines) => lines.map(({ text, label, isBold }) => ({ text, ...label === undefined ? {} : { label }, ...isBold ? { isBold } : {} }));
+function footOf(spec, cols) {
+  const lay = layoutOf$1(spec);
+  const now = spec.now ?? 0;
+  const steps = spec.steps.length > FOOT_STEPS_MAX ? [] : spec.steps;
+  const main = spec.crew.find((a) => a.isMain === true);
+  return {
+    cols,
+    steps: steps.map((step, i) => ({ state: isDone$1(step) ? "done" : i === lay.standIndex && step.status === "in_progress" ? "now" : "next", lines: plain(stoneLines(step, i, lay)) })),
+    stand: spec.steps.length === 0 ? -1 : lay.standIndex / Math.max(1, spec.steps.length - 1),
+    lead: { id: "lead", rects: crabRects(leadDress(spec)), lines: plain(leadCard(spec)), isMoving: main !== undefined, isNew: false, isLeaving: false },
+    helpers: (spec.helpers ?? []).slice(-FOOT_HELPERS_MAX).map((helper) => ({
+      id: helper.run.id,
+      rects: crabRects({ ...dressOf(helper.run), look: lookOf$1(helper.run) }),
+      lines: plain(linesOf$1(helper, now)),
+      isMoving: isWorking$1(helper.run) && helper.motion !== "leave",
+      isNew: helper.motion === "arrive",
+      isLeaving: helper.motion === "leave"
+    }))
+  };
+}
+
+const FOOT_ROWS = 10;
+
+const BOX = { max: 122, margin: 8, right: 1.3 };
+const COLS_MIN = 30;
+const SPEC_PX = 720;
+function onFoot(on) {
+  on("ui.render", { component: "BesidePrompt" }, async ($, e, next) => {
+    const ui = $.ui.resolve(e);
+    if (e.surface !== "desktop" || !("Client" in ui) || !await isWorldAsked($))
+      return next(e);
+    const room = e.props;
+    const cols = Math.min(BOX.max, Math.floor((room.floatColumns ?? 0) - BOX.margin));
+    if (cols < COLS_MIN || (room.floatRows ?? 0) < FOOT_ROWS)
+      return next(e);
+    const { Box, Client } = ui;
+    const props = footOf(await sceneFacts(stripIo($), SPEC_PX), cols);
+    return h(Box, {
+      width: 0,
+      height: 1
+    }, h(Box, {
+      position: "absolute",
+      anchor: "above",
+      right: BOX.right,
+      width: cols,
+      height: FOOT_ROWS
+    }, h(Client, {
+      key: "savvy-foot",
+      module: "./foot-client.tsx",
+      props,
+      width: cols,
+      height: FOOT_ROWS
+    })));
+  }).catch(($, e, next) => next(e));
 }
 
 const transcriptAtom = atom({ plugin: "savvy-progress", key: "transcript" }, "");
@@ -8777,6 +8803,7 @@ const register = (on, options) => {
   onDispatch(on);
   onBand(on, { isCrabInBand: options.crabInBand === true });
   onBackdrop(on);
+  onFoot(on);
   onPresence(on);
   onHubSources(on);
   onTranscript(on);

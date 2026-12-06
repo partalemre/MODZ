@@ -4057,7 +4057,7 @@ function lightOf(sky) {
   const y = Math.round(low - (low - ARC.high) * Math.sin(Math.PI * at));
   const glow = (reach) => `${glowDef("b-g-sun", color)}<circle cx="${x}" cy="${y}" r="${reach}" fill="url(#b-g-sun)"/>`;
   if (sky.phase === "night") {
-    return `${glow(MOON_GLOW)}<path class="b-sun" fill="${color}" transform="translate(${x},${y}) scale(3.2)" d="M0-7a7 7 0 1 0 7 7 5.4 5.4 0 0 1-7-7z"/>`;
+    return `${glow(MOON_GLOW)}<path class="b-sun b-moon" transform="translate(${x},${y}) scale(3.2)" d="M0-7a7 7 0 1 0 7 7 5.4 5.4 0 0 1-7-7z"/>`;
   }
   return `${glow(r * SUN_GLOW)}<circle class="b-sun" cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`;
 }
@@ -4091,11 +4091,11 @@ const css = (phase, moving) => {
 .b-s0{stop-color:${light[0]}}.b-s1{stop-color:${light[1]}}.b-sky{opacity:${(light[2] * WASH.light).toFixed(2)}}
 .b-far{fill:#000;opacity:.04}.b-mid{fill:#000;opacity:.05}.b-near{fill:#000;opacity:.07}.b-pine{fill:#000;opacity:.2}
 .b-cloud{fill:#fff;opacity:.9}.b-star{fill:#fff;opacity:0}.b-sun{opacity:.5}.b-hz{opacity:.16}.b-veil{fill:#000;opacity:.05}
-.b-drop{stroke:#4F6F96}.b-flake{fill:#7C8FA6}
+.b-drop{stroke:#4F6F96}.b-flake{fill:#7C8FA6}.b-moon{fill:#7C88B0}
 @media (prefers-color-scheme: dark){.b-s0{stop-color:${dark[0]}}.b-s1{stop-color:${dark[1]}}.b-sky{opacity:${(dark[2] * WASH.dark).toFixed(2)}}
 .b-far{fill:#fff;opacity:.03}.b-mid{fill:#000;opacity:.22}.b-near{fill:#000;opacity:.42}.b-pine{fill:#000;opacity:.55}
 .b-cloud{opacity:.1}.b-star{opacity:1}.b-sun{opacity:.55}.b-hz{opacity:.26}.b-veil{opacity:.22}
-.b-drop{stroke:#A9C2E0}.b-flake{fill:#fff}}
+.b-drop{stroke:#A9C2E0}.b-flake{fill:#fff}.b-moon{fill:${SUN.moon}}}
 .b-art{shape-rendering:crispEdges}
 .b-em{fill:#E58A5F;opacity:0;animation:b-em 8s ease-out infinite}
 @keyframes b-em{0%{transform:translateY(0);opacity:0}12%{opacity:.85}100%{transform:translateY(var(--b-rise));opacity:0}}

@@ -5,6 +5,7 @@ import { expect } from 'claude-code/testing'
 
 import { backdropKey, backdropSvg, farY, SKY_SCENE } from '../hooks/backdrop-scene'
 import type { BackdropSpec } from '../hooks/backdrop-scene'
+import { skyOf } from '../hooks/sun'
 import { test, SECOND, mainStart, setup } from './fixtures'
 
 // What the desktop draws of a scene of many short tags (look.md, Length): above this it can leave the scene out.
@@ -98,10 +99,13 @@ test('the noon sun stays in view in a window twice as wide as it is tall, and ne
 
 test('stars come out at night only, and a dull sky hides them', () => {
   expect(backdropSvg(NIGHT)).toContain('class="b-star"')
+  // The moon has an ink for paper too: a pale one would not show in a light window.
+  expect(backdropSvg(NIGHT)).toMatch(/\.b-moon\{fill:#7C88B0\}[^]*prefers-color-scheme: dark[^]*\.b-moon\{fill:#E8E6DA\}/)
   expect(backdropSvg({ sky: { phase: 'day', at: 0.5 }, mood: 'sleeping' })).not.toContain('class="b-star"')
   expect(backdropSvg(HEAVIEST)).not.toContain('class="b-star"')
 })
 
+const MINUTE = 60 * SECOND
 const BACKDROP = { plugin: 'savvy-progress', component: 'Backdrop', viewport: { columns: 140, rows: 40 } } as const
 const sceneProps = (scene: string) => ({ scene, plugin: 'skins', glass: false })
 
@@ -118,6 +122,23 @@ test('desktop: the scene a look names is drawn as one moving frame, kept as time
   expect((await (await mount()).find({ type: 'Svg' }))?.props?.source).toBe(svg?.props?.source)
   await mainStart($, 'devam')
   expect((await (await mount()).find({ type: 'Svg' }))?.props?.source).toContain('<rect class="b-em"')
+})
+
+test('desktop: with no turn running the sky still follows the hour', async ($: any, on: any) => {
+  // A spot on the equator, and the first minute after a noon at which its sky shows something new.
+  const place = { lat: 0, lon: 0 }
+  const keyAt = (at: number) => backdropKey({ sky: skyOf(at, place), mood: 'sleeping' })
+  const noon = Date.UTC(2026, 5, 21, 12)
+  const moves = Array.from({ length: 120 }, (_, i) => noon + i * MINUTE).find(at => keyAt(at) !== keyAt(noon)) ?? noon
+  const { clock } = await setup($, on, { now: moves - 2 * MINUTE, env: { MODZ_PLACE: '0,0' } })
+  const ui = await $.ui.mount({ ...BACKDROP, surface: 'desktop', props: sceneProps(SKY_SCENE) })
+  const sourceOf = async () => (await ui.find({ type: 'Svg' }))?.props?.source as string
+  const before = await sourceOf()
+
+  // An idle session looks at the hour every five minutes: by its next look the sun has moved a step, and the
+  // drawing on screen is made again by itself.
+  await clock.advance(6 * MINUTE)
+  expect(await sourceOf()).not.toBe(before)
 })
 
 test("desktop: another look's backdrop is left to whoever set it, whatever it is called", async ($: any, on: any) => {

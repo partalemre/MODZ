@@ -6,13 +6,14 @@ import { fitText } from './kit/svg-metrics'
 import { words } from './words'
 import type { Project } from '../types'
 
-// The list's drawings. Colour only says state (DESIGN.md §0): live is the accent, a finished project Moss, every other
-// fill neutral; a project with no number has an empty, dashed track.
+// The list's drawings. Colour says state (rule C): live is the accent, a finished project Moss, every other fill
+// neutral; a project with no number has an empty, dashed track.
 
 // One control tall, level with the row's button. Where it stopped is in the map's caption and the project's own page.
 const ROW_H = 28
 const NAME_Y = 18
 const DOT_R = 3
+const RING_W = 1.25
 const PERCENT_W = 40
 const METER_W = 40
 const METER_H = 4
@@ -26,7 +27,7 @@ export const paintOf = (project: Project): string => {
   if (project.isLive) return 'edit'
   if (project.percent.value === FULL) return 'ok'
 
-  return 'mid'
+  return 'lo'
 }
 
 export const stoppedAt = (project: Project): string => {
@@ -60,9 +61,19 @@ function rowMeter(project: Project, x: number): string {
   return meterOf(value / FULL, { x, y, width: METER_W, height: METER_H, paint: paintOf(project) })
 }
 
-// A row's mark: its state dot, accent while live, Moss once finished.
+// A row's mark, in its state's colour: the accent breathing while live, Moss once finished, the quiet ink while it
+// rests, a hollow ring while it has no number yet.
+function dotOf(project: Project): string {
+  const at = `cx="${DOT_R}" cy="${METER_MID}"`
+  if (project.isLive) return `<circle ${at} r="${DOT_R}" class="f-edit breathe"/>`
+  if (project.percent.value === FULL) return `<circle ${at} r="${DOT_R}" class="f-ok"/>`
+  if (project.percent.value === null) return `<circle ${at} r="${DOT_R - RING_W / 2}" fill="none" class="s-lo" stroke-width="${RING_W}"/>`
+
+  return `<circle ${at} r="${DOT_R}" class="f-lo"/>`
+}
+
 export function dotPic(project: Project): SvgPic {
-  const body = `<circle cx="${DOT_R}" cy="${METER_MID}" r="${DOT_R}" class="f-${project.isLive ? 'edit' : project.percent.value === FULL ? 'ok' : 'track'}"/>`
+  const body = dotOf(project)
 
   return toPic({ body, width: DOT_R * 2, height: ROW_H, alt: project.isLive ? words().live : '' })
 }

@@ -16,6 +16,7 @@ import { STEP_ICON, stepIconSvg, stepsOf } from './pane-svg'
 import type { RowContext, Ui } from './rows'
 import { toggleTree } from './toggle'
 import { filesShown } from './touched'
+import { isOpen } from './crew-state'
 
 // The open card's account of the work: what it does this moment, its steps as a timeline (when, what, how it came
 // back), the newest first, and the files it read or changed, as links that open them.
@@ -23,8 +24,9 @@ import { filesShown } from './touched'
 const STEPS_SHOWN = 5
 const FILES_SHOWN = 6
 
-// Rule A: live work in Claude's accent, a failure red, a finish plain; the kind's colour is on its icon, not on words.
-const NOW_KEY: Partial<Record<NowView['state'], ThemeKey>> = { call: 'claude', thinking: 'claude', starting: 'claude', failed: 'error' }
+// Rule A: live work in Claude's accent, silence in the waiting colour, a failure red, a finish plain; the kind's colour
+// is on its icon, not on words.
+const NOW_KEY: Partial<Record<NowView['state'], ThemeKey>> = { call: 'claude', thinking: 'claude', starting: 'claude', quiet: 'warning', failed: 'error' }
 // The hover card under a step: at most this many cells of its aim, so it stays a glance (rule E caps it).
 const AIM_MAX = 160
 
@@ -125,12 +127,14 @@ export function stepsTree(ui: Ui, a: AgentRun, ctx: RowContext) {
   const list = a.history ?? []
   const isAll = ctx.logOpen === a.id
   const first = isAll ? 0 : Math.max(0, list.length - STEPS_SHOWN)
-  const isLive = a.status === 'running'
+  const isLive = isOpen(a)
+  // An ended helper keeps only its newest steps: the press says how many of all it made it holds ("20/193").
+  const count = list.length < a.toolCount ? `${list.length}/${a.toolCount}` : String(list.length)
   const shown = list.slice(first).map((e, i) => ({ e, index: first + i })).reverse()
   return (
     <Box key={`steps-${a.id}`} flexDirection="column" rowGap={ctx.isDesktop ? 1 : 0}>
       {shown.map(({ e, index }) => stepTree(ui, e, { ...ctx, id: a.id, isLive, index }))}
-      {list.length > STEPS_SHOWN && toggleTree(ui, { key: `log-${a.id}`, label: t().logOpen, isOpen: isAll, note: isAll ? '' : String(list.length), onPress: () => ctx.onLog(a.id) })}
+      {list.length > STEPS_SHOWN && toggleTree(ui, { key: `log-${a.id}`, label: t().logOpen, isOpen: isAll, note: isAll ? '' : count, onPress: () => ctx.onLog(a.id) })}
     </Box>
   )
 }

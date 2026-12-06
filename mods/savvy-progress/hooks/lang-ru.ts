@@ -2,7 +2,15 @@ import { BRAND, en } from './lang-en'
 import type { CrewCount, Strings } from './strings'
 
 // Russian: every word its own; English underneath only for the percent's form ("5%").
-const STATES = [['running', 'работает', 'работают'], ['done', 'закончил', 'закончили'], ['failed', 'не справился', 'не справились'], ['stopped', 'остановлен', 'остановлены']] as const
+const STATES = [
+  ['running', 'работает', 'работают'],
+  ['waiting', 'ждёт', 'ждут'],
+  ['quiet', 'молчит', 'молчат'],
+  ['done', 'закончил', 'закончили'],
+  ['failed', 'не справился', 'не справились'],
+  ['stopped', 'остановлен', 'остановлены'],
+  ['ended', 'закрыт без итога', 'закрыты без итога'],
+] as const
 
 // "1 агент-помощник работает", "Все агенты-помощники (3) закончили", "Из 3 агентов-помощников: работает 1, закончили 2".
 const crewSay = (c: CrewCount): string => {
@@ -100,7 +108,7 @@ export const ru: Strings = {
   aboutLearns: 'Учится ли он',
   aboutLearnsText: written =>
     `помнит в этом чате; в другие чаты само ничего не переходит. Остаются его файлы${written > 0 ? ` (${written})` : ''}.`,
-  rowEnded: { done: 'закончил', failed: 'не справился', stopped: 'остановлен' },
+  rowEnded: { done: 'закончил', failed: 'не справился', stopped: 'остановлен', gone: 'закрыт без итога' },
   stripPlan: 'План',
   stripPlanDone: total => `все шаги готовы (${total})`,
   stripPlanAt: (at, total) => `Шаг ${at} из ${total}`,
@@ -115,7 +123,7 @@ export const ru: Strings = {
   stripTeamPress: 'Сообщения команды',
   stripDays: ['вс', 'пн', 'вт', 'ср', 'чт', 'пт', 'сб'],
   stripResting: { sleeping: 'спит', working: 'работает', happy: 'доволен', worried: 'встревожен' },
-  stripCard: { done: 'готово', now: 'идёт сейчас', next: 'следующий', by: 'Работали', task: 'Задача', where: 'Где', doing: 'Сейчас', time: 'Время', cost: 'Стоимость', main: 'Claude, сам этот чат', ended: 'закончил, уходит', failed: 'не справился, уходит', stopped: 'остановлен, уходит' },
+  stripCard: { done: 'готово', now: 'идёт сейчас', next: 'следующий', by: 'Работали', task: 'Задача', where: 'Где', doing: 'Сейчас', time: 'Время', cost: 'Стоимость', main: 'Claude, сам этот чат', ended: 'закончил, уходит', failed: 'не справился, уходит', stopped: 'остановлен, уходит', gone: 'закрыт без итога, уходит' },
   stripTeam: {
     fresh: n => `новых: ${n}`,
     away: name => `${name} сейчас не работает`,
@@ -131,8 +139,8 @@ export const ru: Strings = {
   minutes: n => `${n} мин`,
   seconds: n => `${n} с`,
   hours: n => `${n} ч`,
-  quiet: span => `молчит ${span}`,
-  longTool: (_tool, span) => `один шаг идёт ${span}`,
+  quiet: span => `нет вестей ${span}`,
+  waits: { own: 'ждёт свою фоновую работу', message: 'ждёт сообщения', child: name => `ждёт своего под-агента: ${name}` },
   stopWho: name => `Остановить ${name}`,
   messageTo: name => `Написать ${name}, Enter отправит`,
   you: 'Вы',
@@ -142,6 +150,8 @@ export const ru: Strings = {
   denied: reason => `Отклонено: ${reason}`,
   decimal: ',',
   crewSay,
+  inChat: said => `В этом чате: ${said}`,
+  inAsk: said => `В этом запросе: ${said}`,
   soloSay: isRunning => (isRunning ? 'Claude делает это сам, без агентов-помощников' : 'В этом чате нет агентов-помощников'),
   spentBy: isCrew => (isCrew ? 'Эти агенты' : 'Этот чат'),
   shareUsed: pct => `${pct} от 5-часового лимита`,

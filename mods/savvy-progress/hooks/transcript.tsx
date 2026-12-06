@@ -1,8 +1,9 @@
 import { atom, read } from 'claude-code'
 import type { Register } from 'claude-code'
 
-import type { AgentRun } from '../types'
-import { isNewestWords, isRunning, textKey } from './agents'
+import type { AgentRun, CrewKind, CrewSpot } from '../types'
+import { isNewestWords, textKey } from './agents'
+import { cardsOf } from './crew-view'
 import { breakable } from './finding'
 import { outsideTree } from './outside-view'
 import { pinned } from './pin'
@@ -20,9 +21,13 @@ type Ui = Record<string, any>
 const OWN = new Set<string>([TOOL, STEP_TOOL])
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
-const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
+// Not the agents list: which helper stands where, and each one's card on its own (hooks/crew-view.ts).
+const crewIndex = atom({ plugin: 'savvy-progress', key: 'crewIndex' } as const, [])
 
 const crewRow = atom({ plugin: 'savvy-progress', key: 'crewRow' } as const, '')
+// Moves once a minute while a helper runs: only to word how long a silent one has been silent; whether it is silent
+// is its stored state's to say (crew-state.ts), the same on every surface.
+const minute = atom({ plugin: 'savvy-progress', key: 'minute' } as const, 0)
 
 /**
  * The agents that stand at some rows of the conversation. One at work follows the conversation: it stands at its
@@ -31,19 +36,25 @@ const crewRow = atom({ plugin: 'savvy-progress', key: 'crewRow' } as const, '')
  * row that set it to work (the call that started it, or a message that woke it). One that ended stays where it
  * was set to work.
  */
-// The plan step a helper serves is said under the first of a run of helpers on it, not repeated under each: the row
+// The plan step a helper serves is said under the first of a run of helpers on it, not repeated under each: the card
 // above said it when it serves the same step and had no words of its own (a reason or a step note) to show instead.
-const saysPlan = (run: AgentRun): boolean => run.planStep !== undefined && !run.stepNote && !run.history?.at(-1)?.because
+// Read from the cards themselves, so a helper's every step does not rewrite the index and redraw every row.
 const isSameStep = (run: AgentRun, above: AgentRun | undefined): boolean =>
-  above !== undefined && saysPlan(above) && above.planStep?.subject === run.planStep?.subject
+  above !== undefined && above.planStep !== undefined && above.planStep.subject === run.planStep?.subject && !above.stepNote && !above.history?.at(-1)?.because
 
-export function crewAt(list: readonly AgentRun[], rows: readonly string[], newest: string): AgentRun[] {
+type Standing = { isMain?: boolean; toolUseId?: string; status: string; kind?: CrewKind }
+
+// Only a helper at work follows the conversation; a waiting, silent or ended one stays where it was set to work.
+// An index an older build wrote has no `kind`: its status stands in until the next write.
+const isAtWork = (run: Standing): boolean => (run.kind === undefined ? run.status === 'running' : run.kind === 'working')
+
+export function crewAt<T extends Standing>(list: readonly T[], rows: readonly string[], newest: string): T[] {
   const helpers = list.filter(run => run.isMain !== true)
-  const isHere = (run: AgentRun): boolean => run.toolUseId !== undefined && rows.includes(run.toolUseId)
-  const atWork = helpers.filter(isRunning)
+  const isHere = (run: T): boolean => run.toolUseId !== undefined && rows.includes(run.toolUseId)
+  const atWork = helpers.filter(isAtWork)
   const following = newest === '' ? atWork.filter(isHere) : rows.includes(newest) ? atWork : []
 
-  return [...following, ...helpers.filter(run => !isRunning(run) && isHere(run))]
+  return [...following, ...helpers.filter(run => !isAtWork(run) && isHere(run))]
 }
 
 export const isOwnTool = (tool: string): boolean => OWN.has(tool)
@@ -52,8 +63,8 @@ type Call = { tool: string; isErrored: boolean; isInterrupted?: boolean }
 
 export const isQuietCall = (call: Call): boolean => isOwnTool(call.tool) && !call.isErrored && call.isInterrupted !== true
 
-const MARK: Record<CardLine['state'], string> = { live: '●', done: '✓', failed: '✗' }
-const MARK_COLOR: Record<CardLine['state'], string | undefined> = { live: 'claude', done: undefined, failed: 'error' }
+const MARK: Record<CardLine['state'], string> = { live: '●', waiting: '◌', quiet: '◌', done: '✓', failed: '✗' }
+const MARK_COLOR: Record<CardLine['state'], string | undefined> = { live: 'claude', waiting: undefined, quiet: 'warning', done: undefined, failed: 'error' }
 
 // A line of work: its mark, its words, and "×N" when it stood for that many calls in a row. The words keep the
 // text's own ink whatever the state: a whole card of dim lines was hard to read (owner, 2026-12-05). The mark says
@@ -63,7 +74,7 @@ const lineOf = (ui: Ui, line: CardLine, key: string) => {
 
   return (
     <Text key={key} weight={line.state === 'live' ? 'medium' : undefined}>
-      <Text color={MARK_COLOR[line.state]} dimColor={line.state === 'done'}>{`${MARK[line.state]} `}</Text>
+      <Text color={MARK_COLOR[line.state]} dimColor={line.state === 'done' || line.state === 'waiting'}>{`${MARK[line.state]} `}</Text>
       {breakable(line.text)}
       {line.count > 1 ? <Text dimColor>{` ×${line.count}`}</Text> : null}
     </Text>
@@ -80,7 +91,8 @@ const cardOf = (ui: Ui, card: AgentCard, run: AgentRun) => {
 
   return (
     <Box key={`agent-${run.id}`} flexDirection="row" columnGap={1} alignItems="flex-start">
-      <Box flexShrink={0}><Svg source={card.crab.source} alt={card.crab.alt} width={card.crab.width} height={card.crab.height} isInteractive /></Box>
+      {/* A live frame only while its crab plays its work; an ended, quiet or waiting helper's crab is a plain image. */}
+      <Box flexShrink={0}><Svg source={card.crab.source} alt={card.crab.alt} width={card.crab.width} height={card.crab.height} isInteractive={card.isMoving} /></Box>
       <Box flexDirection="column" flexShrink={1} flexGrow={1} minWidth={0}>
         <Text>
           <Text weight="semibold">{card.name}</Text>
@@ -98,11 +110,26 @@ const cardOf = (ui: Ui, card: AgentCard, run: AgentRun) => {
 
 // The agents of a row or of a folded run, each on a card of its own: those at work first. `row` is the call the
 // cards stand under, when it is one: an agent it started needs no second telling of its task.
-const crewOf = (ui: Ui, workers: readonly AgentRun[], row = '') => {
-  const atWork = workers.filter(isRunning)
-  const cards = [...atWork, ...workers.filter(worker => !isRunning(worker))]
+// At most this many helpers' crabs move at once, the newest; the others stand still (each moving one is a document).
+export const MOVING_MAX = 4
 
-  return cards.map((worker, i) => cardOf(ui, agentCard(worker, { isPlanSaid: isRunning(worker) && isSameStep(worker, atWork[i - 1]), isTaskSaid: row !== '' && worker.toolUseId === row }), worker))
+/** The helpers whose crabs move: the newest started of those at work. */
+export const movingOf = (index: readonly CrewSpot[]): Set<string> =>
+  new Set(index.filter(isAtWork).slice(-MOVING_MAX).map(spot => spot.id))
+
+// `spots` come at work first (crewAt); each is drawn from its own card value, read here so only its writes redraw it.
+async function crewOf(ui: Ui, $: Parameters<typeof cardsOf>[0], where: { spots: readonly CrewSpot[]; row?: string }) {
+  const row = where.row ?? ''
+  const at = await read($, minute)
+  const moving = movingOf(await read($, crewIndex))
+  const runs = new Map((await cardsOf($, where.spots)).map(run => [run.id, run]))
+  return where.spots.flatMap((spot, i) => {
+    const run = runs.get(spot.id)
+    if (run === undefined) return []
+    const above = where.spots[i - 1]
+    const isPlanSaid = isAtWork(spot) && isSameStep(run, above === undefined ? undefined : runs.get(above.id))
+    return [cardOf(ui, agentCard(run, { isPlanSaid, isTaskSaid: row !== '' && run.toolUseId === row, at, isStill: !moving.has(run.id) }), run)]
+  })
 }
 
 const nothing = (ui: Ui) => {
@@ -114,7 +141,7 @@ export function onTranscript(on: On): void {
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     if (isQuietCall(e.props)) return nothing($.ui.resolve(e) as Ui)
     // Only the desktop draws pictures in a row; the engine's row stays, with the agents that stand there beneath it.
-    const crew = e.surface === 'desktop' ? crewAt(await read($, agents), [e.props.tool_use_id], await read($, crewRow)) : []
+    const crew = e.surface === 'desktop' ? crewAt(await read($, crewIndex), [e.props.tool_use_id], await read($, crewRow)) : []
     if (crew.length === 0) return next(e)
     const ui = $.ui.resolve(e) as Ui
     const { Box } = ui
@@ -122,7 +149,7 @@ export function onTranscript(on: On): void {
     return pinned(e, (
       <Box flexDirection="column" rowGap={1}>
         {await next(e)}
-        {crewOf(ui, crew, e.props.tool_use_id)}
+        {await crewOf(ui, $, { spots: crew, row: e.props.tool_use_id })}
       </Box>
     ))
   })
@@ -131,7 +158,7 @@ export function onTranscript(on: On): void {
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
     const newest = await read($, crewRow)
     const row = textKey(e.props.text)
-    const crew = e.surface === 'desktop' ? crewAt(await read($, agents), [isNewestWords(row, newest) ? newest : row], newest) : []
+    const crew = e.surface === 'desktop' ? crewAt(await read($, crewIndex), [isNewestWords(row, newest) ? newest : row], newest) : []
     if (crew.length === 0) return next(e)
     const ui = $.ui.resolve(e) as Ui
     const { Box } = ui
@@ -139,7 +166,7 @@ export function onTranscript(on: On): void {
     return pinned(e, (
       <Box flexDirection="column" rowGap={1}>
         {await next(e)}
-        {crewOf(ui, crew)}
+        {await crewOf(ui, $, { spots: crew })}
       </Box>
     ))
   })
@@ -156,7 +183,7 @@ export function onTranscript(on: On): void {
     if (calls.length > 0 && calls.every(isQuietCall)) return nothing($.ui.resolve(e) as Ui)
     // A folded run hides its rows, so the agents it started stand under its fold line instead.
     const rows = calls.flatMap(call => call.tool_use_id ?? [])
-    const workers = e.surface === 'desktop' ? crewAt(await read($, agents), rows, await read($, crewRow)) : []
+    const workers = e.surface === 'desktop' ? crewAt(await read($, crewIndex), rows, await read($, crewRow)) : []
     if (workers.length === 0) return next(e)
     const ui = $.ui.resolve(e) as Ui
     const { Box } = ui
@@ -164,7 +191,7 @@ export function onTranscript(on: On): void {
     return pinned(e, (
       <Box flexDirection="column" rowGap={1}>
         {await next(e)}
-        {crewOf(ui, workers)}
+        {await crewOf(ui, $, { spots: workers })}
       </Box>
     ))
   })

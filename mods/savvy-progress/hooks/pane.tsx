@@ -3,7 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { Draft, Panel } from '../types'
 import { BUILTIN_TYPES, DEFAULT_TYPE, TASK_TITLE_MAX, blankDraft, chosenOf } from './agent-types'
-import { addRun, askedAgain } from './agents'
+import { addRun, askedAgain, endRun, wake } from './agents'
 import { HomeButton } from './home'
 import type { DraftView } from './dispatch'
 import { clip } from './format'
@@ -23,6 +23,8 @@ import { drawSafely, plainPane, reopenKeptTab } from './kit/pane-keep'
 import { paneHeld } from './pane-held'
 import { deliveryText } from './steer'
 import type { StopNoun } from './steer'
+import { writeAgents } from './crew-view'
+import { isWorking } from './crew-state'
 
 // The Ajanlar panel: the head (who works, what is done, what they used, "Yeni görev"), the attention line, the
 // form while it is open, then the running, finished and planned agents as rows (pane-tree.tsx).
@@ -36,6 +38,7 @@ const limit = atom({ plugin: 'savvy-progress', key: 'limit' } as const, null)
 const types = atom({ plugin: 'savvy-progress', key: 'types' } as const, BUILTIN_TYPES)
 const crab = atom({ plugin: 'savvy-progress', key: 'crab' } as const, restingCrab(0))
 const chats = atom({ plugin: 'savvy-progress', key: 'chats' } as const, [])
+const crewGone = atom({ plugin: 'savvy-progress', key: 'crewGone' } as const, { done: 0, failed: 0, stopped: 0, ended: 0 })
 
 type On = Parameters<Register>[0]
 
@@ -55,7 +58,8 @@ async function sendTo($: EngineInterface, id: string, text: string): Promise<voi
     return
   }
   const at = await $.clock.now()
-  await update($, agents, list => list.map(a => (a.id === id ? askedAgain(a, message, at) : a)))
+  // Delivered, the message wakes it at once (crew-state.ts): its first reply may take a while.
+  await writeAgents($, list => list.map(a => (a.id === id ? wake(askedAgain(a, message, at), at) : a)))
 }
 
 async function requestStop($: StopNoun, agentId: string): Promise<boolean> {
@@ -69,6 +73,10 @@ async function stopAgent($: EngineInterface, id: string): Promise<void> {
     const run = (await read($, agents)).find(a => a.id === id)
     const isStopped = await requestStop($ as unknown as StopNoun, run?.agentId ?? id)
     $.ui.toast(isStopped ? t().stopAsked : t().stopRefused)
+    if (!isStopped) return
+    // Said stopped at once: this mod's own call may reach none of its own hooks, and the engine's word comes later.
+    const at = await $.clock.now()
+    await writeAgents($, list => list.map(a => (a.id === id && a.status === 'running' ? endRun(a, { reason: 'aborted', at }) : a)))
   } catch (error) {
     $.ui.log(`savvy-progress: stop failed (${String(error)})`, { to: 'debug' })
     $.ui.toast(t().stopFailed)
@@ -87,6 +95,7 @@ async function paneData($: EngineInterface): Promise<PaneData> {
     types: await read($, types),
     crab: await read($, crab),
     chats: await read($, chats),
+    gone: await read($, crewGone),
   })
 }
 
@@ -112,7 +121,7 @@ async function startTask($: EngineInterface, type: string, text: string): Promis
     const at = await $.clock.now()
     const spawn = { id: id ?? `task-${at}`, agentId: id, type, description, brief: prompt, model: started.model, isAsked: true, at }
     const isKnown = (a: { agentId?: string }) => a.agentId !== undefined && a.agentId === id
-    const list = await update($, agents, prev => (prev.some(isKnown) ? prev.map(a => (isKnown(a) ? { ...a, isAsked: true } : a)) : addRun(prev, spawn)))
+    const list = await writeAgents($, prev => (prev.some(isKnown) ? prev.map(a => (isKnown(a) ? { ...a, isAsked: true } : a)) : addRun(prev, spawn)))
     await update($, panel, prev => ({ ...prev, selected: spawn.id, draft: { ...draftOf(prev.draft), isOpen: false, notice: undefined } }))
     const run = list.find(a => a.id === spawn.id)
     $.ui.toast(t().launched(run ? lookOf(run).name : type))
@@ -168,8 +177,8 @@ async function drawnPane($: EngineInterface, ui: Ui, room: Room) {
 // The plain list: the running agents first, each by its task; with no list to read, the notice alone.
 async function plainOf($: EngineInterface, ui: Ui) {
   const list = await read($, agents).catch(() => [])
-  const lines = [...list].sort((a, b) => Number(b.status === 'running') - Number(a.status === 'running'))
-  return plainPane(ui, { notice: t().paneFailed, lines: lines.map(a => `${a.status === 'running' ? '● ' : ''}${a.description || a.type}`) })
+  const lines = [...list].sort((a, b) => Number(isWorking(b)) - Number(isWorking(a)))
+  return plainPane(ui, { notice: t().paneFailed, lines: lines.map(a => `${isWorking(a) ? '● ' : ''}${a.description || a.type}`) })
 }
 
 const logOf = ($: EngineInterface) => (text: string) => $.ui.log(`savvy-progress: ${text}`, { to: 'debug' })

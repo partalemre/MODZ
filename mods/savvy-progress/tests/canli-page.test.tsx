@@ -61,7 +61,7 @@ test('a helper silent for hours reads as silent: its own group, the waiting colo
   const text = await pageText(ui)
   expect(text).not.toContain('Düşünüyor')
   expect(text).toContain('Sessiz')
-  expect((await textNode(ui, 'Sessiz 2 dk'))?.props?.color).toBe('warning')
+  expect((await textNode(ui, "2 dk'dır ses yok"))?.props?.color).toBe('warning')
   // Nothing silent sits under "Çalışıyor": both quiet helpers are in the silent group.
   const groups = walk(await ui.drawn()).filter(n => n.props?.key === 'g-running')
   expect(groups).toHaveLength(0)

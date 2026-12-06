@@ -1,12 +1,13 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
+import type { AgentRun } from '../types'
 import type { StepInput } from './agents'
-import { addRun, endRun, heard, isRunning, movedOn, ownTasks, patchRun, planStepOf, stepReport, stepUsage, textKey, toolActivity } from './agents'
+import { addRun, endRun, heard, movedOn, ownTasks, patchRun, planStepOf, stepReport, stepUsage, textKey, wake } from './agents'
 import { isNewFlow, mergeFlow } from './flow'
 import { tokensOf } from './pricing'
 import { NO_TALLY } from './strip-svg'
-import { closeEvent, openEvent, withReason } from './history'
+import { withReason } from './history'
 import { readingOf, trackLimit } from './limit'
 import type { LimitReading } from './limit'
 import type { ProgressInput } from './flow'
@@ -17,10 +18,12 @@ import { currentLang, t } from './i18n'
 import type { Lang } from './i18n'
 import { TASK_TOOLS, applyTaskTool, openTasks } from './tasks'
 import { isSame } from './same'
-import { reopen } from './roster'
+import { reconcile } from './roster'
+import { isOpen, isWorking } from './crew-state'
+import { onWakes, noticed } from './wakes'
 import { savvyTierOf } from './tiers'
-import { touchFile } from './touched'
-import { outsideCall } from './outside'
+import { withoutGone, writeAgents } from './crew-view'
+import { trackCall } from './call-writes'
 import { settleOutside } from './outside-spec'
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
@@ -73,9 +76,9 @@ function onReports(on: On): void {
     if (e.agentId) return { result: 'ignored: only the main session reports the flow' }
     const input = e as unknown as ProgressInput
     const prev = await read($, flow)
-    // A new flow starts with a clean list; agents still running stay.
-    if (isNewFlow(prev, input) && input.title !== undefined) await update($, agents, list => list.filter(isRunning))
-    const next = await update($, flow, p => mergeFlow(p, input))
+    // A new flow keeps the list whole (the chat's count never shrinks): it knows its own helpers by when it began.
+    const startedAt = isNewFlow(prev, input) ? await $.clock.now() : prev?.startedAt
+    const next = await update($, flow, p => ({ ...mergeFlow(p, input), ...(startedAt === undefined ? {} : { startedAt }) }))
     const view = deriveJob({ flow: next, agents: [], job: null, tasks: [] })
     return { result: `ok: ${view?.label ?? ''}` }
   })
@@ -86,7 +89,7 @@ function onReports(on: On): void {
     if (!agentId) return { result: 'ignored: only subagents report steps' }
     const input = e as unknown as StepInput
     const at = await $.clock.now()
-    const list = await update($, agents, all => patchRun(all, agentId, a => heard(stepReport(a, input), at)))
+    const list = await writeAgents($, all => patchRun(all, agentId, a => heard(stepReport(a, input), at)))
     // A dropped update must not read as a success.
     return { result: list.some(a => a.agentId === agentId) ? 'ok' : `ignored: no panel row for agent ${agentId}` }
   })
@@ -119,11 +122,11 @@ function onLaunches(on: On): void {
     const who = { type: e.subagentType, description: e.description, brief: e.prompt, model: started.model, effort: launchEffort.get(e.tool_use_id) }
     // The plan belongs to the main loop, so only its own launches are part of a step of it.
     const plan = e.parentAgentId ? undefined : await planOf($).catch(() => undefined)
-    await update($, agents, list => addRun(list, { ...spawn, ...who, planStep: planStepOf(plan) }))
+    await writeAgents($, list => addRun(list, { ...spawn, ...who, planStep: planStepOf(plan) }))
     // Only the main loop's launches make up the request's job; nested ones show in the panel.
     if (!e.parentAgentId) {
       // The main row's own title, unless it only has the stand-in name (a slash command, an empty prompt).
-      const main = (await read($, agents)).find(a => a.isMain === true && a.status === 'running')?.description
+      const main = (await read($, agents)).find(a => a.isMain === true && isOpen(a))?.description
       const asked = main === t().mainTask ? undefined : main
       await update($, job, prev => joinJob(prev, id, at, asked))
     }
@@ -135,14 +138,17 @@ function onLaunches(on: On): void {
     const result = await next(e)
     const at = await $.clock.now()
     const list = await read($, agents)
-    if (movedOn(list, e.value, at) !== list) await update($, agents, runs => movedOn(runs, e.value, at))
+    if (movedOn(list, e.value, at) !== list) await writeAgents($, runs => movedOn(runs, e.value, at))
     return result
   })
 
   // A new request (anything but a background task's notice) closes a job with nothing running.
   on('prompt.submit', async ($, e, next) => {
     const result = await next(e)
-    if (e.origin.kind === 'task-notification') return result
+    if (e.origin.kind === 'task-notification') {
+      await noticed($, e.text)
+      return result
+    }
     asked = titleOf(e.text)
     const list = await read($, agents)
     // Each write redraws its readers, so one that would change nothing is left out.
@@ -166,27 +172,23 @@ function onActivity(on: On): void {
     const id = typeof call.tool_use_id === 'string' ? call.tool_use_id : undefined
     // A mod's own background calls (transceiver polling ArtifactData) are no loop's work.
     const isModelCall = next.origin.plugin === 'engine'
+    const list = await read($, agents)
     // While helpers work, each new row of the main loop's own work becomes the place they stand.
     const isNewRow = isModelCall && agentId === undefined && id !== undefined && !NO_ROW.test(name) && (await read($, crewRow)) !== id
-    if (isNewRow && (await read($, agents)).some(a => a.isMain !== true && isRunning(a))) await update($, crewRow, () => id ?? '')
-    const isTracked = isModelCall && name !== STEP_TOOL && (await read($, agents)).some(a => a.agentId === who)
-    if (isTracked) {
-      const at = await $.clock.now()
-      const facts = { call, at, id }
-      await update($, agents, list => patchRun(list, who, a => outsideCall(heard(openEvent(touchFile(toolActivity(a, call), facts), facts), at), facts)))
-      // A courier's command that left its worker's model out: read it from the worker's own files, once.
-      if (name === 'Bash') await settleOutside($, who)
-    }
+    if (isNewRow && list.some(a => a.isMain !== true && isWorking(a))) await update($, crewRow, () => id ?? '')
+    const isTracked = isModelCall && name !== STEP_TOOL && list.some(a => a.agentId === who)
+    // A call wakes no one: a new turn starts with its request (turn.step), and a call a stopped helper's reply still
+    // names after the stop is no new turn.
+    const at = await $.clock.now()
+    const closeCall = isTracked ? trackCall($, who, { call, at, id }) : undefined
     const result = await next(e)
-    if (isTracked) {
-      const facts = { id, tool: name, at: await $.clock.now(), isError: result.deny !== undefined || result.isError === true }
-      // A courier's command and its output say how the worker outside Claude is doing.
-      const seen = { call, at: facts.at, result: result.result, isClosed: true }
-      await update($, agents, list => patchRun(list, who, a => outsideCall(heard(closeEvent(a, facts), facts.at), seen)))
-    }
+    await closeCall?.(result)
+    // A courier's command that left its worker's model out: read it from the worker's own files, once its call is stored.
+    if (isTracked && name === 'Bash') await settleOutside($, who)
     if (!TASK_TOOLS.includes(name) || result.deny !== undefined || result.isError) return result
-    if (agentId) await update($, agents, list => patchRun(list, agentId, a => ownTasks(a, call, result.result)))
-    else await update($, tasks, list => applyTaskTool(list, call, result.result))
+    // A helper's own list went with its call's close; one not tracked here (none of its rows yet) is written alone.
+    if (agentId && !isTracked) await writeAgents($, all => patchRun(all, agentId, a => ownTasks(a, call, result.result)))
+    else if (!agentId) await update($, tasks, all => applyTaskTool(all, call, result.result))
     return result
   }).catch(($, e, next) => next(e))
 }
@@ -205,6 +207,15 @@ async function countTurn($: EngineInterface, e: { agentId?: string; usage?: Para
   })
 }
 
+// The engine's own agent list folded in at each new turn of the main loop, besides the beat: a helper that ended while
+// this mod missed it (a compaction, an engine restart, a notice hours late) stops being drawn as at work at once.
+async function foldRoster($: EngineInterface, at: number): Promise<void> {
+  const listed = await $.agent.list().catch(() => null)
+  const roster = listed && (await withoutGone($, listed))
+  const list = await read($, agents)
+  if (roster && reconcile(list, roster, at) !== list) await writeAgents($, runs => reconcile(runs, roster, at))
+}
+
 function onSteps(on: On): void {
   // Each model request of a subagent: live context, tokens and cost.
   on('turn.step', async function* ($, e, next) {
@@ -214,12 +225,21 @@ function onSteps(on: On): void {
     if (!e.agentId && e.index === 0) {
       const title = asked
       asked = undefined
-      await update($, agents, list => mainAwake(list, { title, at: sent }))
+      await writeAgents($, list => mainAwake(list, { title, at: sent }))
       await update($, tally, x => ({ ...NO_TALLY, ...x, turnAt: sent }))
+      await foldRoster($, sent)
     }
-    // A request in flight is heard from as it goes out: a long stream is not a quiet agent.
-    await update($, agents, list => patchRun(list, agentId, a => ({ ...heard(a, sent), stepAt: sent })))
-    const result = yield* next(e)
+    // A request in flight is heard from as it goes out: a long stream is not a quiet agent. A helper that had answered
+    // or stopped is at work again from this request on, not from its reply.
+    await writeAgents($, list => patchRun(list, agentId, a => ({ ...heard(wake(a, sent), sent), stepAt: sent })))
+    let result
+    try {
+      result = yield* next(e)
+    } catch (error) {
+      // A request that failed is no longer in flight: left set, the helper would read as at work for good.
+      await writeAgents($, list => patchRun(list, agentId, a => ({ ...a, stepAt: undefined })))
+      throw error
+    }
     const usage = result.usage
     const facts = usage && { model: usage.model || e.model, effort: e.effort, usage }
     const at = await $.clock.now()
@@ -228,20 +248,19 @@ function onSteps(on: On): void {
     const step = { answer: result.answer, calls: result.toolUses.length, sentAt: sent }
     // The main loop wrote: while helpers work, its newest words are where they stand, until its next call.
     const wrote = e.agentId ? '' : textKey(result.answer)
-    if (wrote !== '' && (await read($, agents)).some(a => a.isMain !== true && isRunning(a))) await update($, crewRow, () => wrote)
-    await update($, agents, list => patchRun(list, agentId, a => heard({ ...withReason(facts ? stepUsage(reopen(a), facts) : a, step), stepAt: undefined }, at)))
-    // A helper's reply with no calls ends its turn. A turn a background task's notice woke brings no
+    if (wrote !== '' && (await read($, agents)).some(a => a.isMain !== true && isWorking(a))) await update($, crewRow, () => wrote)
+    // A helper's reply with no calls ends its turn, in the same write. A turn a background task's notice woke brings no
     // `turn.complete`, so without this the helper stood as at work long after its answer.
-    if (e.agentId && result.stopReason === 'end_turn' && result.toolUses.length === 0) {
-      await update($, agents, list => patchRun(list, agentId, a => endRun(a, { reason: 'answer', at, answer: result.answer })))
-    }
+    const isAnswer = e.agentId !== undefined && result.stopReason === 'end_turn' && result.toolUses.length === 0
+    const stepped = (a: AgentRun): AgentRun => heard({ ...withReason(facts ? stepUsage(a, facts) : a, step), stepAt: undefined }, at)
+    await writeAgents($, list => patchRun(list, agentId, a => (isAnswer ? endRun(stepped(a), { reason: 'answer', at, answer: result.answer }) : stepped(a))))
     return result
   })
 
   on('turn.complete', async ($, e, next) => {
     const agentId = e.agentId ?? MAIN_ID
     const at = await stamp($)
-    await update($, agents, list => patchRun(list, agentId, a => endRun(a, { reason: e.reason, at, answer: e.answer, usage: e.usage })))
+    await writeAgents($, list => patchRun(list, agentId, a => endRun(a, { reason: e.reason, at, answer: e.answer, usage: e.usage })))
     await countTurn($, e).catch(cause => $.ui.log(`savvy-progress: could not count the turn: ${String(cause)}`, { to: 'debug' }))
     return next(e)
   })
@@ -268,4 +287,5 @@ export function onEvents(on: On): void {
   onLaunches(on)
   onActivity(on)
   onSteps(on)
+  onWakes(on)
 }

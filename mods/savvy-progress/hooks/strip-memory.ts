@@ -2,6 +2,7 @@ import type { AgentRun } from '../types'
 import { lookOf } from './identity'
 import type { Helper } from './strip-crew'
 import type { Step } from './strip-scene'
+import { isOpen } from './crew-state'
 
 // What the strip's scene remembers between draws, so a change plays its motion once, in the draws right after it:
 // where the session's crab stood, which steps were seen done, which helpers worked on each step.
@@ -66,7 +67,8 @@ const LEAVE_MS = 2600
 export function helpersOf(agents: readonly AgentRun[], now: number): Helper[] {
   return agents.flatMap((run): Helper[] => {
     if (run.isMain === true) return []
-    if (run.status === 'running') return [{ run, motion: now - run.startedAt < ARRIVE_MS ? 'arrive' : '' }]
+    // Every helper whose loop is still held stands in the scene; only one at work moves (strip-crew.ts).
+    if (isOpen(run)) return [{ run, motion: now - run.startedAt < ARRIVE_MS ? 'arrive' : '' }]
 
     return run.endedAt !== undefined && now - run.endedAt < LEAVE_MS ? [{ run, motion: 'leave' }] : []
   })

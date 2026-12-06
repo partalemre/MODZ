@@ -20,7 +20,10 @@ test('desktop: the Agents page names each courier’s worker, its state, its tok
   await busy($, on)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   const seen = await pageText(ui)
-  for (const part of ['Bunlardan 1\'i işi ChatGPT\'ye, 1\'i Gemini\'ye verdi', 'ChatGPT\nbitti', 'Gemini\nizin bekliyor', SOL_WHERE, NEON_WHERE, 'Codex 39k token kullandı']) expect(seen).toContain(part)
+  for (const part of ['Bunlardan 1\'i işi ChatGPT\'ye, 1\'i Gemini\'ye verdi', SOL_WHERE, NEON_WHERE, 'Codex 39k token kullandı']) expect(seen).toContain(part)
+  // Each courier by its worker and its own name: two to one worker are told apart.
+  expect(seen).toMatch(/ChatGPT · \S+\nbitti/)
+  expect(seen).toMatch(/Gemini · \S+\nizin bekliyor/)
   // Each worker's own model and thinking level, where a Claude helper's stand: the profile's, not the default file's.
   expect(seen).toContain('model GPT-6.1 Sol · orta düşünme')
   expect(seen).toContain('model Gemini 4 Neon')
@@ -28,7 +31,7 @@ test('desktop: the Agents page names each courier’s worker, its state, its tok
   // The worker's state is said once, beside its name: no second "Durum:" line on the row.
   expect(seen).not.toContain('Durum:')
   // A few words beside the name, the rest of the sentence under it: said once, never squeezed beside the name.
-  expect(seen).toContain('Gemini\nizin bekliyor olabilir\n')
+  expect(seen).toMatch(/Gemini · \S+\nizin bekliyor olabilir\n/)
   expect(seen).toContain('İzin mi bekliyor, uzun bir komut mu çalıştırıyor? Antigravity penceresine bak')
   // The file a done worker's command named is a link that opens it, said for what it is; one still at work links
   // where its result will land.
@@ -69,7 +72,10 @@ test('desktop: in the conversation each courier’s card says its worker, its st
   await busy($, on)
   const ui = await $.ui.mount({ plugin: 'savvy-progress', surface: 'desktop', component: 'ToolGroup', requestId: 'g-couriers', viewport: { columns: 90, rows: 40 }, props: { calls: COURIER_CALLS, isActive: true, isExpanded: false } } as any)
   const seen = await pageText(ui)
-  for (const part of ['ChatGPT · GPT-6.1 Sol · orta düşünme', 'Gemini · Gemini 4 Neon', TASKS[0], `${SOL_WHERE} · bitti`, `${NEON_WHERE} · izin bekliyor olabilir\n`, 'Codex 39k token kullandı']) expect(seen).toContain(part)
+  // Each courier by its worker and its own name, then its model line.
+  expect(seen).toMatch(/ChatGPT · \S+ · GPT-6\.1 Sol · orta düşünme/)
+  expect(seen).toMatch(/Gemini · \S+ · Gemini 4 Neon/)
+  for (const part of [TASKS[0], `${SOL_WHERE} · bitti`, `${NEON_WHERE} · izin bekliyor olabilir\n`, 'Codex 39k token kullandı']) expect(seen).toContain(part)
   // The state word alone in its colour; what else it may be is said quietly under it.
   expect(seen).toContain('İzin mi bekliyor, uzun bir komut mu çalıştırıyor? Antigravity penceresine bak')
   // One calm line: no "outside Claude" mark, no "Durum:" lead.

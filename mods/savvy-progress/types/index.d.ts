@@ -14,9 +14,35 @@ export type Flow = {
   phase: Phase
   isFinished: boolean
   tasks: PlannedTask[]
+  /** When this flow began: only helpers started since then are its own (the list keeps every earlier one). */
+  startedAt?: number
 }
 
-export type AgentStatus = 'running' | 'done' | 'failed'
+/**
+ * A run's end as events and the engine told it: `ended` is a helper the engine dropped with no end seen (no answer,
+ * no stop, no failure), so its result is unknown. What surfaces say comes from `CrewState`, not from this alone.
+ */
+export type AgentStatus = 'running' | 'done' | 'failed' | 'ended'
+
+/** What a helper is doing as every surface says it: one bucket each, worked out by hooks/crew-state.ts `stateOf`. */
+export type CrewKind = 'working' | 'waiting' | 'silent' | 'stopped' | 'done' | 'failed' | 'ended'
+
+export type CrewState = {
+  kind: CrewKind
+  /** Since when it is so, as far as the facts tell: an open call's start, its answer, the last word heard, its end. */
+  since: number
+  /** Waiting: on its own sub-agent (`child` names it), on its own background work, or for a message. */
+  waitsOn?: 'child' | 'own' | 'message'
+  child?: string
+  /** Working in an open call: that call's tool. */
+  tool?: string
+}
+
+/** What the engine's agent list last said of a run, and when that word was first read (hooks/roster.ts). */
+export type EngineWord = { status: string; since: number }
+
+/** Helpers dropped from a long session's list to keep it small, counted by how they ended (hooks/crew-view.ts). */
+export type CrewTally = { done: number; failed: number; stopped: number; ended: number }
 
 export type TaskStatus = 'pending' | 'in_progress' | 'completed'
 
@@ -168,11 +194,28 @@ export type AgentRun = {
   files?: TouchedFile[]
   /** When it was last heard from: a tool call opened or closed, a model request answered. */
   heardAt?: number
+  /** The engine's roster has listed it: once it is missing from there, its loop is gone (roster.ts `reconcile`). */
+  isListed?: boolean
+  /** The roster's last word for it, read no sooner than a moment after its own latest event. */
+  engine?: EngineWord
+  /** Beats in a row a listed run has been missing from the roster, capped (roster.ts `MISS_POLLS`). */
+  misses?: number
+  /** What SendMessage addresses it by, from the roster. */
+  engineName?: string
+  /** When it last gave its answer; a later wake leaves it, `wokeAt` then being newer. */
+  answeredAt?: number
+  /** When it was last woken: a message, its own new request, the harness's notice. */
+  wokeAt?: number
+  /** What it is doing as every surface says it: written with each write of the list (crew-view.ts `writeAgents`). */
+  crew?: CrewState
   /** When its model request now in flight went out; unset between requests. */
   stepAt?: number
   /** A courier: the worker outside Claude that really does the task, and what is known of it. */
   outside?: Outside
 }
+
+/** Where a helper stands in the conversation, for its rows (hooks/crew-view.ts): no words, no tools. */
+export type CrewSpot = { id: string; toolUseId?: string; status: AgentStatus; kind?: CrewKind }
 
 /** The agents the main loop launched for the current request. */
 export type Job = {
@@ -291,6 +334,14 @@ declare module 'claude-code' {
       transcript: string
       // The conversation's newest row of the main loop's work: where the helpers at work stand (hooks/transcript.tsx).
       crewRow: string
+      // Which helper stands at which row, and each helper's card as its row draws it (hooks/crew-view.ts): the rows
+      // read these, not the whole agents list, so a helper's call redraws its own card only.
+      crewIndex: CrewSpot[]
+      crewCard: StateFamily<AgentRun | null>
+      // Helpers dropped from the list past its cap, by how they ended: "Bu sohbette" still counts them.
+      crewGone: CrewTally
+      // Their ids (the newest GONE_IDS_MAX), so the engine's list never brings one back as new (hooks/crew-view.ts).
+      crewGoneIds: string[]
       panel: Panel
       now: number
       // `now` moved only when its minute did: the Agents pane follows this, so a running clock redraws it once a minute.

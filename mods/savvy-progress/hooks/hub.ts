@@ -1,5 +1,4 @@
 import type { AgentRun, Flow, HubCard, HubLive, HubTone, Job, OtherChat, TrackedTask } from '../types'
-import { isRunning } from './agents'
 import { quietOf, waitingOf } from './chats'
 import { clip, fmtCost } from './format'
 import { t } from './i18n'
@@ -9,6 +8,7 @@ import { crewOf, isMain } from './main-run'
 import { outsideWords } from './outside'
 import { isSame } from './same'
 import { HUB_PANE } from './state'
+import { isWorking } from './crew-state'
 
 // The MODZ data path (DESIGN.md §9), its pure half: whether the hub's open request names this
 // pane, and what this mod's one-line card says. The hooks live where `$` is: band.tsx opens the
@@ -78,7 +78,8 @@ const lineLabel = (a: AgentRun): string => {
  */
 export const hubLiveOf = (agents: AgentRun[]): HubLive | undefined => {
   // The main loop leads: what this chat itself does now is the first thing asked of the hub.
-  const running = [...agents.filter(a => isRunning(a) && isMain(a)), ...crewOf(agents).filter(isRunning)]
+  // At work only: the state every surface reads (crew-state.ts), so the hub never counts a silent or waiting one.
+  const running = [...agents.filter(a => isWorking(a) && isMain(a)), ...crewOf(agents).filter(isWorking)]
   if (running.length === 0) return undefined
   const lines = running.slice(0, LIVE_LINES).map(a => ({
     // The main loop's line says what it does now, in plain words; an agent's line, the task it was handed.
@@ -97,7 +98,7 @@ export const hubCardOf = (src: HubSources): HubShown => {
   const others = { waiting: waitingOf(src.chats).length, working: quietOf(src.chats).filter(chat => chat.state === 'working').length }
   const live = hubLiveOf(src.agents)
   const tone = !view && (others.working > 0 || live !== undefined) ? 'live' : toneOf(view)
-  return { detail: hubDetailOf(view, crewOf(src.agents).filter(isRunning).length, others), tone, ...(live ? { live } : {}) }
+  return { detail: hubDetailOf(view, crewOf(src.agents).filter(isWorking).length, others), tone, ...(live ? { live } : {}) }
 }
 
 /** Whether the stored card already shows this, so it is not written again. */

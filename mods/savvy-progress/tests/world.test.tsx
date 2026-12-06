@@ -94,25 +94,62 @@ function seated(props: FootProps) {
 
   return { surface, kept, draw }
 }
-// The top of a helper's first box, in rows: higher (smaller) while it falls in.
-const topOf = (drawn: string, id: string): number => Number(new RegExp(`"key":"${id}-0"[^}]*?"top":(-?[\\d.]+)`).exec(drawn)?.[1])
+// How far a helper's first box is over the box's edge, in rows: the region's height changes, its foot does not.
+const upOf = (drawn: string, id: string): number => JSON.parse(drawn).props.height - Number(new RegExp(`"key":"${id}-0"[^}]*?"top":(-?[\\d.]+)`).exec(drawn)?.[1])
 
-test('client: a new helper falls in from above and settles, a helper already there just stands', () => {
+// Where a helper's first box is, in cells.
+const leftOf = (drawn: string, id: string): number => Number(new RegExp(`"key":"${id}-0"[^}]*?"left":(-?[\\d.]+)`).exec(drawn)?.[1])
+const awayFrom = (a: string, b: string, id: string): number => Math.abs(upOf(a, id) - upOf(b, id)) + Math.abs(leftOf(a, id) - leftOf(b, id))
+const FRAMES = 80
+
+test('client: a new helper comes in from away and settles at its place, a helper already there just stands', () => {
   setLang('tr')
   const foot = footOf(scene(), CELL.cols)
   const { kept, draw } = seated(foot)
   const first = draw()
-
-  expect(topOf(first, 'h2')).toBeLessThan(topOf(first, 'h1') - 3)
-  for (let i = 0; i < 20; i++) kept.tick?.()
+  for (let i = 0; i < FRAMES; i++) kept.tick?.()
   const landed = draw()
-  // Down on the ground beside the other, each where the land stands under it (under a row apart), and the region
-  // is the crabs' rows again.
-  expect(Math.abs(topOf(landed, 'h2') - topOf(landed, 'h1'))).toBeLessThan(1)
+
+  expect(awayFrom(first, landed, 'h2')).toBeGreaterThan(3)
+  // The one already there only bobs with its step: a pixel or two.
+  expect(awayFrom(first, landed, 'h1')).toBeLessThan(0.5)
   expect(JSON.parse(landed).props.height).toBe(FOOT_ROWS.rest)
-  // One that joins a scene already drawn drops in too, flagged or not.
+  // One that joins a scene already drawn comes in too, flagged or not, and every frame of its way is a new drawing.
   const joined = { ...foot, helpers: [...foot.helpers, { ...(foot.helpers[0] as FootProps['helpers'][number]), id: 'h3' }] }
-  expect(topOf(draw(joined), 'h3')).toBeLessThan(topOf(draw(joined), 'h1') - 3)
+  const start = draw(joined)
+  kept.tick?.()
+  const next = draw(joined)
+  for (let i = 0; i < FRAMES; i++) kept.tick?.()
+  expect(awayFrom(start, next, 'h3')).toBeGreaterThan(0)
+  expect(awayFrom(start, draw(joined), 'h3')).toBeGreaterThan(3)
+})
+
+test('client: the scene stays over words; a helper that starts while the person has scrolled up climbs in from under the box', () => {
+  const foot = footOf(scene({ helpers: [] }), CELL.cols)
+  const { surface, kept, draw } = seated(foot)
+  const full = JSON.parse(draw()).children.flat(9).length
+  // The person scrolled up: a line of text lies across the land. The scene is drawn all the same.
+  surface.beneath = [{ x: 10, y: FOOT_ROWS.rest - 1, columns: 40, rows: 1, kind: 'conversation' }]
+  expect(JSON.parse(draw()).children.flat(9).length).toBe(full)
+  const joined = { ...foot, helpers: [{ ...foot.lead, id: 'h9', isNew: false }] }
+  const start = draw(joined)
+  for (let i = 0; i < FRAMES; i++) kept.tick?.()
+  const landed = draw(joined)
+  // It starts lower than it ends, straight under its place.
+  expect(upOf(start, 'h9')).toBeLessThan(upOf(landed, 'h9') - 1)
+  expect(Math.abs(leftOf(start, 'h9') - leftOf(landed, 'h9'))).toBeLessThan(0.01)
+})
+
+test('client: at the conversation`s foot the app`s own empty band is no sign of scrolling: a helper comes from above or the side', () => {
+  const foot = footOf(scene({ helpers: [] }), CELL.cols)
+  const { surface, kept, draw } = seated(foot)
+  draw()
+  surface.beneath = [{ x: 0, y: FOOT_ROWS.rest - 2, columns: CELL.cols, rows: 2, kind: 'conversation' }]
+  const joined = { ...foot, helpers: [{ ...foot.lead, id: 'h9', isNew: false }] }
+  const start = draw(joined)
+  for (let i = 0; i < FRAMES; i++) kept.tick?.()
+  // Not from under the box: it never starts lower than it ends.
+  expect(upOf(start, 'h9')).toBeGreaterThanOrEqual(upOf(draw(joined), 'h9') - 0.01)
 })
 
 test('client: the card opens for the crab under the pointer and for a step, and closes when the pointer leaves', () => {
@@ -139,7 +176,7 @@ test('client: the region is the crabs alone at rest and tall only for a card or 
   expect(JSON.parse(calm.draw()).props.height).toBe(FOOT_ROWS.tall)
   const falling = seated(footOf(scene(), CELL.cols))
   expect(JSON.parse(falling.draw()).props.height).toBe(FOOT_ROWS.tall)
-  for (let i = 0; i < 20; i++) falling.kept.tick?.()
+  for (let i = 0; i < FRAMES; i++) falling.kept.tick?.()
   expect(JSON.parse(falling.draw()).props.height).toBe(FOOT_ROWS.rest)
 })
 
@@ -153,28 +190,6 @@ test('the foot scene stands on the strip`s own land: the same ground shape, and 
   expect(foot.things.length).toBeGreaterThan(8)
   expect(foot.things.some(thing => thing.isFront)).toBe(true)
   for (const thing of foot.things) for (const [color] of thing.boxes) expect(color).toMatch(/^(#[0-9A-F]{6}|subtle|inactive)$/)
-})
-
-test('client: over lines of the conversation the scene draws nothing, and comes back when they are gone', () => {
-  const { surface, draw } = seated(footOf(scene({ helpers: [] }), CELL.cols))
-  const full = JSON.parse(draw())
-  expect(full.children.flat(9).length).toBeGreaterThan(100)
-  // The person scrolled up: a line of text lies under the scene's rows.
-  surface.beneath = [{ x: 10, y: FOOT_ROWS.rest - 1, columns: 40, rows: 1, kind: 'conversation' }]
-  expect(JSON.parse(draw()).children ?? []).toHaveLength(0)
-  // What the app cuts the drawing at is not the conversation's words.
-  surface.beneath = [{ x: 0, y: 0, columns: 5, rows: 1, kind: 'interface' }]
-  expect(JSON.parse(draw()).children.flat(9).length).toBeGreaterThan(100)
-  // The row of marks under a finished reply shares only the region's empty air, off to the side of the crab: the
-  // scene stays (it was hidden by this once, seen in the app 2026-12-07).
-  surface.beneath = [{ x: 0, y: 0, columns: 22, rows: 0.6, kind: 'conversation' }]
-  expect(JSON.parse(draw()).children.flat(9).length).toBeGreaterThan(100)
-  // At the conversation's very foot the app reports its own empty band, as wide as the scene: not words.
-  surface.beneath = [{ x: 0, y: FOOT_ROWS.rest - 2, columns: CELL.cols, rows: 2, kind: 'conversation' }]
-  expect(JSON.parse(draw()).children.flat(9).length).toBeGreaterThan(100)
-  // Words right over the crab hide it, wherever the land is free.
-  surface.beneath = [{ x: 40, y: 0.5, columns: 8, rows: 1, kind: 'conversation' }]
-  expect(JSON.parse(draw()).children ?? []).toHaveLength(0)
 })
 
 test('client: an idle scene asks for no redraw, and reduced motion stills a working one', () => {

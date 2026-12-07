@@ -10,6 +10,7 @@ import { footerRow, promptRow } from './rows'
 import { tableRows } from './row-table'
 import { groupRow, toolRow } from './row-tool'
 import { sceneNamed } from './scenes'
+import type { WeatherAnswer } from './weather-pref'
 import { say } from './words'
 
 export type PaneUi = Pick<ElementTable<'terminal' | 'desktop'>, 'Box' | 'Text' | 'Markdown' | 'Button' | 'Input' | 'Select'>
@@ -20,6 +21,8 @@ export type SettingsModel = {
   width: number
   // Each skin's own accent, success and failure colours, for the dots on its button.
   swatches: Readonly<Record<string, readonly string[]>>
+  // The real-weather answer (weather-pref.ts): asked at the pane's top while 'unasked'.
+  weather: WeatherAnswer
 }
 
 export type SettingsActions = {
@@ -31,6 +34,7 @@ export type SettingsActions = {
   edit: (slot: SkinSlot) => void
   paint: (hex: string) => void
   gallery: () => void
+  weather: (isOn: boolean) => void
 }
 
 // A slot's plain name, with its key beside it: the key is what /skin and the design tool take (DESIGN §10.7).
@@ -144,7 +148,7 @@ function skinButtons(parts: Parts) {
 }
 
 // A toggle says on or off by its dot and its strength; the label is one string, as the desktop requires.
-function optionButtons({ look, ui, actions }: Parts) {
+function optionButtons({ look, ui, model, actions }: Parts) {
   const { Box, Button, Text } = ui
   const { prefs } = look
   // What each toggle reads as in the pane; /skin keeps the English words.
@@ -165,11 +169,32 @@ function optionButtons({ look, ui, actions }: Parts) {
       <Text key="sky-hint" dimColor>{say().skyHint}</Text>
       {toggle('world', 'd', prefs.world)}
       <Text key="world-hint" dimColor>{say().worldHint}</Text>
+      {model.weather === 'unasked' ? null : (
+        <Button key="toggle-weather" label={`${model.weather === 'on' ? '●' : '○'} ${say().weatherToggle}`} hotkey="h" plain dimColor={model.weather !== 'on'} onPress={() => actions.weather(model.weather !== 'on')} />
+      )}
       <Button key="icons" label={say().icons(prefs.icons)} hotkey="i" plain onPress={() => actions.icons()} />
       <Button key="scene" label={say().scene(sceneNamed(prefs.scene)?.label ?? say().off)} hotkey="w" plain dimColor={prefs.scene === 'off'} onPress={() => actions.scene()} />
       {/* Cycling to "off" walks every scene first: a scene on gets its own way out. */}
       {prefs.scene === 'off' ? null : <Button key="scene-off" label={say().sceneOff} plain onPress={() => actions.sceneOff()} />}
     </Box>
+  )
+}
+
+// Asked once, at the pane's top, until answered: what it does, what leaves the machine, and one press for each answer.
+function weatherQuestion({ look, ui, actions }: Parts) {
+  const { Box, Button, Text } = ui
+
+  return section(
+    look,
+    { title: say().weatherTitle },
+    <Box flexDirection="column" alignItems="flex-start">
+      <Text key="weather-ask">{say().weatherAsk}</Text>
+      <Text key="weather-sends" dimColor>{say().weatherSends}</Text>
+      <Box key="weather-answers" flexDirection="row" flexWrap="wrap" columnGap={2} marginTop={1}>
+        <Button key="weather-yes" label={say().weatherYes} hotkey="y" onPress={() => actions.weather(true)} />
+        <Button key="weather-no" label={say().weatherNo} hotkey="n" plain onPress={() => actions.weather(false)} />
+      </Box>
+    </Box>,
   )
 }
 
@@ -220,6 +245,7 @@ export function settingsPane(parts: Parts) {
   return (
     <Box flexDirection="column" rowGap={1}>
       {home === undefined ? null : HomeButton(ui, home)}
+      {model.weather === 'unasked' ? weatherQuestion(parts) : null}
       {section(look, { title: say().theme, hint: say().skins(count) }, skinButtons(parts))}
       {preview(look, model.width)}
       {section(look, { title: say().options }, optionButtons(parts))}

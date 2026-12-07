@@ -14,6 +14,7 @@ export type SettingsPorts = {
   toast: (text: string) => void
   gallery: () => void
   home: () => void
+  weather: (isOn: boolean) => void
 }
 
 export function settingsActions({ prefs, custom, editing }: SettingsState, ports: SettingsPorts): SettingsActions {
@@ -21,6 +22,7 @@ export function settingsActions({ prefs, custom, editing }: SettingsState, ports
 
   return {
     gallery: ports.gallery,
+    weather: ports.weather,
     pick: name => ports.commit({ ...state, prefs: { ...prefs, skin: name } }),
     toggle: word => ports.commit({ ...state, prefs: { ...prefs, [TOGGLES[word]]: !prefs[TOGGLES[word]] } }),
     icons: () => ports.commit({ ...state, prefs: { ...prefs, icons: prefs.icons === 'unicode' ? 'ascii' : 'unicode' } }),

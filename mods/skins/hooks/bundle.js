@@ -1320,6 +1320,14 @@ const EN$2 = {
   toggles: { rail: "Reply line", tables: "Table cards", shimmer: "Shimmer", band: "Usage line", clip: "Clip long output", app: "Colour the app", sky: "Sky behind the chat", world: "World: the crabs and the land behind the chat (desktop)" },
   skyHint: "The session strip's sky and land, drawn behind the conversation in the desktop app (needs the Agents mod, savvy-progress)",
   worldHint: "The sky and the land behind the chat; nothing stands above the prompt, and the session's scene (the plan's path, the crabs, their cards) stands on the message box's top edge. Wins over the sky (needs the Agents mod, savvy-progress)",
+  weatherTitle: "Real weather?",
+  weatherAsk: "The sky behind the chat follows the real weather where you are: rain, snow, fog and storms as they come, and the time of day.",
+  weatherSends: "Only your time zone's city, rounded to a town's width, goes to Open-Meteo, a free weather service: no account, nothing else about you.",
+  weatherYes: "Yes, follow the weather",
+  weatherNo: "No, keep it as it is",
+  weatherToggle: "Real weather (Open-Meteo)",
+  weatherNudge: "Should the sky behind the chat follow the real weather? Answer once in the look settings (/skin), or /skin weather on|off.",
+  weatherSet: (isOn) => isOn ? "weather on: the sky follows the real weather" : "weather off: the sky keeps the time of day only",
   appUnfit: (skin) => `${skin} has colours too close to read across the app, so the app keeps its own`,
   off: "Off",
   icons: (style) => `Icons: ${style}`,
@@ -1388,6 +1396,14 @@ const TR$2 = {
   toggles: { rail: "Yanıt çizgisi", tables: "Tablo kartları", shimmer: "Parıltı", band: "Kullanım satırı", clip: "Uzun çıktıyı kırp", app: "Uygulamayı boya", sky: "Sohbetin arkasında gökyüzü", world: "Dünya: ajanlar ve arazi sohbetin arkasında (masaüstü)" },
   skyHint: "Oturum şeridinin gökyüzü ve arazisi masaüstü uygulamasında sohbetin arkasına çizilir (Ajanlar modu, savvy-progress gerekir)",
   worldHint: "Sohbetin arkasında gökyüzü ve arazi; istemin üstü boş kalır, oturumun sahnesi (planın yolu, yengeçler, kartları) mesaj kutusunun üst kenarında durur. Gökyüzünden önce gelir (Ajanlar modu, savvy-progress gerekir)",
+  weatherTitle: "Gerçek hava?",
+  weatherAsk: "Sohbetin arkasındaki gökyüzü bulunduğun yerin gerçek havasını izler: yağmur, kar, sis ve fırtına geldikçe, bir de günün saati.",
+  weatherSends: "Bilgisayardan yalnızca saat diliminin şehri, bir kasaba genişliğine yuvarlanmış olarak Open-Meteo’ya (ücretsiz bir hava servisi) gider: hesap yok, hakkında başka hiçbir şey yok.",
+  weatherYes: "Evet, havayı izlesin",
+  weatherNo: "Hayır, böyle kalsın",
+  weatherToggle: "Gerçek hava (Open-Meteo)",
+  weatherNudge: "Sohbetin arkasındaki gökyüzü gerçek havayı izlesin mi? Bir kez cevapla: görünüm ayarları (/skin) ya da /skin weather on|off.",
+  weatherSet: (isOn) => isOn ? "hava açık: gökyüzü gerçek havayı izliyor" : "hava kapalı: gökyüzü yalnızca günün saatini izliyor",
   appUnfit: (skin) => `${skin} renkleri uygulamanın tamamında okunmayacak kadar yakın; uygulama kendi renklerinde kaldı`,
   off: "Kapalı",
   icons: (style) => `İkonlar: ${style}`,
@@ -2084,6 +2100,23 @@ function offWrites(key, field) {
 const bandOffWrites = offWrites(BAND_OFF_KEY, "band");
 const tablesOffWrites = offWrites(TABLES_OFF_KEY, "tables");
 
+const WEATHER_KEY = "weather";
+const parseWeather = (raw) => raw === "on" || raw === "off" ? raw : "unasked";
+async function answerWeather(host, isOn) {
+  const answer = isOn ? "on" : "off";
+  await host.storeSet(WEATHER_KEY, answer);
+  await host.setWeather(answer);
+}
+function weatherWord(args) {
+  const [head, value, ...rest] = args.trim().toLowerCase().split(/\s+/);
+  if (head !== WEATHER_KEY)
+    return;
+  if (rest.length > 0 || value !== "on" && value !== "off")
+    return "usage";
+  return value === "on";
+}
+const isNudgeDue = (answer, state) => answer === "unasked" && !state.isNudged && state.surfaces.length > 0;
+
 async function activeSkin(host) {
   const prefs = await host.prefs();
   const custom = await host.custom();
@@ -2111,6 +2144,7 @@ async function load(host) {
   await host.setCustom(custom);
   await host.setPrefs(prefs);
   await host.setPinned(Object.hasOwn(folders, folder));
+  await host.setWeather(parseWeather(await host.storeGet(WEATHER_KEY)));
 }
 async function savePrefs(host, prefs) {
   if (!await host.isPinned()) {
@@ -5545,7 +5579,7 @@ function skinButtons(parts) {
     onPress: () => parts.actions.pick(OFF)
   })));
 }
-function optionButtons({ look, ui, actions }) {
+function optionButtons({ look, ui, model, actions }) {
   const { Box, Button, Text } = ui;
   const { prefs } = look;
   const labels = say$1().toggles;
@@ -5566,7 +5600,14 @@ function optionButtons({ look, ui, actions }) {
   }, say$1().skyHint), toggle("world", "d", prefs.world), h(Text, {
     key: "world-hint",
     dimColor: true
-  }, say$1().worldHint), h(Button, {
+  }, say$1().worldHint), model.weather === "unasked" ? null : h(Button, {
+    key: "toggle-weather",
+    label: `${model.weather === "on" ? "●" : "○"} ${say$1().weatherToggle}`,
+    hotkey: "h",
+    plain: true,
+    dimColor: model.weather !== "on",
+    onPress: () => actions.weather(model.weather !== "on")
+  }), h(Button, {
     key: "icons",
     label: say$1().icons(prefs.icons),
     hotkey: "i",
@@ -5585,6 +5626,35 @@ function optionButtons({ look, ui, actions }) {
     plain: true,
     onPress: () => actions.sceneOff()
   }));
+}
+function weatherQuestion({ look, ui, actions }) {
+  const { Box, Button, Text } = ui;
+  return section(look, { title: say$1().weatherTitle }, h(Box, {
+    flexDirection: "column",
+    alignItems: "flex-start"
+  }, h(Text, {
+    key: "weather-ask"
+  }, say$1().weatherAsk), h(Text, {
+    key: "weather-sends",
+    dimColor: true
+  }, say$1().weatherSends), h(Box, {
+    key: "weather-answers",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 2,
+    marginTop: 1
+  }, h(Button, {
+    key: "weather-yes",
+    label: say$1().weatherYes,
+    hotkey: "y",
+    onPress: () => actions.weather(true)
+  }), h(Button, {
+    key: "weather-no",
+    label: say$1().weatherNo,
+    hotkey: "n",
+    plain: true,
+    onPress: () => actions.weather(false)
+  }))));
 }
 function colorControls({ look, ui, model, actions }) {
   const { Box, Text, Input, Select } = ui;
@@ -5630,7 +5700,7 @@ function settingsPane(parts) {
   return h(Box, {
     flexDirection: "column",
     rowGap: 1
-  }, home === undefined ? null : HomeButton(ui, home), section(look, { title: say$1().theme, hint: say$1().skins(count) }, skinButtons(parts)), preview(look, model.width), section(look, { title: say$1().options }, optionButtons(parts)), section(look, { title: say$1().colors, hint: say$1().colorsHint }, colorControls(parts)), h(Box, {
+  }, home === undefined ? null : HomeButton(ui, home), model.weather === "unasked" ? weatherQuestion(parts) : null, section(look, { title: say$1().theme, hint: say$1().skins(count) }, skinButtons(parts)), preview(look, model.width), section(look, { title: say$1().options }, optionButtons(parts)), section(look, { title: say$1().colors, hint: say$1().colorsHint }, colorControls(parts)), h(Box, {
     flexDirection: "row",
     flexWrap: "wrap",
     columnGap: 2,
@@ -5650,6 +5720,7 @@ function settingsActions({ prefs, custom, editing }, ports) {
   const state = { prefs, custom };
   return {
     gallery: ports.gallery,
+    weather: ports.weather,
     pick: (name) => ports.commit({ ...state, prefs: { ...prefs, skin: name } }),
     toggle: (word) => ports.commit({ ...state, prefs: { ...prefs, [TOGGLES[word]]: !prefs[TOGGLES[word]] } }),
     icons: () => ports.commit({ ...state, prefs: { ...prefs, icons: prefs.icons === "unicode" ? "ascii" : "unicode" } }),
@@ -5693,7 +5764,7 @@ async function settingsView(host, e) {
   const isLight = await host.isLight();
   const names = skinNames(custom);
   const skins = names.flatMap((name) => resolveSkin(name, custom) ?? []).map((one) => forTheme(one, isLight));
-  const model = { names, editing, width: e.props.bodyColumns, swatches: swatchesOf(skins) };
+  const model = { names, editing, width: e.props.bodyColumns, swatches: swatchesOf(skins), weather: await host.weather() };
   const home = await host.isHubOn() ? host.ports.home : undefined;
   return pinned(e, settingsPane({ look, ui, model, home, actions: settingsActions({ prefs, custom, editing }, host.ports) }));
 }
@@ -5787,7 +5858,7 @@ async function toolResultView({ view, e, pass }) {
 const skinCommand = () => ({
   name: "skin",
   description: say$1().command,
-  argumentHint: "[gallery | name | list | off | pin | unpin | share | rail | tables | shimmer | band | clip | app | sky | world | icons | scene]",
+  argumentHint: "[gallery | name | list | off | pin | unpin | share | rail | tables | shimmer | band | clip | app | sky | world | weather | icons | scene]",
   immediate: true
 });
 async function runSkinWord(host, word) {
@@ -5802,6 +5873,14 @@ async function runSkinWord(host, word) {
 }
 async function runSkin(host, args) {
   if (await runSkinWord(host, args.trim().toLowerCase())) {
+    return {};
+  }
+  const weather = weatherWord(args);
+  if (weather === "usage")
+    return { text: say$1().usage("weather") };
+  if (weather !== undefined) {
+    await answerWeather(host, weather);
+    host.toast(say$1().weatherSet(weather));
     return {};
   }
   const current = await host.prefs();
@@ -5928,6 +6007,7 @@ const SETTINGS = "skins-settings";
 const GALLERY = "skins-gallery";
 const DESIGN_MATCH = /^mcp__skins__design$/;
 const NEXT_TICK_MS = 1;
+const NUDGE_MS = 15000;
 const prefsAtom = atom({ plugin: "skins", key: "prefs" }, DEFAULT_PREFS);
 const customAtom = atom({ plugin: "skins", key: "custom" }, {});
 const startedAtom = atom({ plugin: "skins", key: "startedAt" }, 0);
@@ -5941,6 +6021,8 @@ const usageAtom = atom({ plugin: "skins", key: "usage" }, { context: null, limit
 const compactingAtom = atom({ plugin: "skins", key: "compacting" }, false);
 const pinnedAtom = atom({ plugin: "skins", key: "pinned" }, false);
 const hubAtom = atom({ plugin: "skins", key: "hub" }, EMPTY_HUB);
+const weatherAtom = atom({ plugin: "skins", key: "weather" }, "unasked");
+const weatherNudgedAtom = atom({ plugin: "skins", key: "weatherNudged" }, false);
 function storeOf($) {
   return {
     storeGet: (key) => $.store.get(key),
@@ -5955,7 +6037,9 @@ function storeOf($) {
     setPinned: (isPinned) => update($, pinnedAtom, () => isPinned),
     isLight: () => read$1($, lightAtom),
     hub: () => read$1($, hubAtom),
-    setHub: (card) => update($, hubAtom, () => card)
+    setHub: (card) => update($, hubAtom, () => card),
+    weather: () => read$1($, weatherAtom),
+    setWeather: (answer) => update($, weatherAtom, () => answer)
   };
 }
 function themeOf($) {
@@ -6030,7 +6114,8 @@ function paneOf($, e) {
       commit: (state) => void commit(storeOf($), state),
       edit: (slot) => void update($, editingAtom, () => slot),
       toast: (text) => $.ui.toast(text),
-      gallery: () => void openGallery($)
+      gallery: () => void openGallery($),
+      weather: (isOn) => void answerWeather(storeOf($), isOn).catch((error) => $.ui.log(`skins: weather answer not kept: ${String(error)}`, { to: "debug" }))
     }
   };
 }
@@ -6042,6 +6127,13 @@ const sessionOf = ($) => ({
   theme: () => refreshTheme(themeOf($)).then(() => syncHub(storeOf($))),
   log: (text) => $.ui.log(text, { to: "debug" })
 });
+async function nudgeWeather($) {
+  const surfaces = await $.session.surfaces().catch(() => []);
+  if (!isNudgeDue(await read$1($, weatherAtom), { isNudged: await read$1($, weatherNudgedAtom), surfaces }))
+    return;
+  await update($, weatherNudgedAtom, () => true);
+  $.ui.toast(say$1().weatherNudge, { timeoutMs: NUDGE_MS });
+}
 function onSession(on, live, loaded) {
   on("session.start", async ($, e, next) => {
     setLang(await $.env.get("MODZ_LANG").catch(() => {
@@ -6052,6 +6144,7 @@ function onSession(on, live, loaded) {
     await waitAtMost(design.catch((error) => $.ui.log(`skins: design tool: ${String(error)}`, { to: "debug" })), DESIGN_WAIT_MS, (ms, fn) => $.clock.after(ms, fn));
     await loaded.start(sessionOf($));
     await refreshUsage($);
+    await nudgeWeather($);
     live.ticker?.cancel();
     const surfaces = await $.session.surfaces().catch(() => []);
     const isTicking = surfaces.length === 0 || surfaces.includes("terminal");

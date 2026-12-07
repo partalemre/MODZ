@@ -28,6 +28,8 @@ import { onCalls } from './call-marks'
 import type { View } from './view'
 import { setLang } from './lang'
 import { isOffStage, shownOf } from './stage'
+import { answerWeather, isNudgeDue } from './weather-pref'
+import type { WeatherAnswer } from './weather-pref'
 import { say } from './words'
 
 const SETTINGS = 'skins-settings'
@@ -35,6 +37,8 @@ const GALLERY = 'skins-gallery'
 const DESIGN_MATCH = /^mcp__skins__design$/
 // /compact starts on the next tick, in a dispatch of its own (see compact).
 const NEXT_TICK_MS = 1
+// Long enough to read two sentences.
+const NUDGE_MS = 15_000
 
 const prefsAtom = atom({ plugin: 'skins', key: 'prefs' } as const, DEFAULT_PREFS)
 const customAtom = atom({ plugin: 'skins', key: 'custom' } as const, {})
@@ -49,6 +53,8 @@ const usageAtom = atom({ plugin: 'skins', key: 'usage' } as const, { context: nu
 const compactingAtom = atom({ plugin: 'skins', key: 'compacting' } as const, false)
 const pinnedAtom = atom({ plugin: 'skins', key: 'pinned' } as const, false)
 const hubAtom = atom({ plugin: 'skins', key: 'hub' } as const, EMPTY_HUB)
+const weatherAtom = atom({ plugin: 'skins', key: 'weather' } as const, 'unasked' as WeatherAnswer)
+const weatherNudgedAtom = atom({ plugin: 'skins', key: 'weatherNudged' } as const, false)
 
 // The prefs store's port (prefs-store.ts).
 function storeOf($: EngineInterface): PrefsHost {
@@ -66,6 +72,8 @@ function storeOf($: EngineInterface): PrefsHost {
     isLight: () => read($, lightAtom),
     hub: () => read($, hubAtom),
     setHub: card => update($, hubAtom, () => card),
+    weather: () => read($, weatherAtom),
+    setWeather: answer => update($, weatherAtom, () => answer),
   }
 }
 
@@ -173,6 +181,7 @@ function paneOf($: EngineInterface, e: Frozen<RenderInput>): SettingsHost {
       edit: slot => void update($, editingAtom, () => slot),
       toast: text => $.ui.toast(text),
       gallery: () => void openGallery($),
+      weather: isOn => void answerWeather(storeOf($), isOn).catch((error: unknown) => $.ui.log(`skins: weather answer not kept: ${String(error)}`, { to: 'debug' })),
     },
   }
 }
@@ -185,6 +194,15 @@ const sessionOf = ($: EngineInterface): SessionHost => ({
   log: text => $.ui.log(text, { to: 'debug' }),
 })
 
+// While the real-weather question is unanswered, a session's start points at it once: a toast has no buttons,
+// so the answer is one press in the settings pane (or /skin weather on|off).
+async function nudgeWeather($: EngineInterface): Promise<void> {
+  const surfaces = await $.session.surfaces().catch(() => [] as readonly string[])
+  if (!isNudgeDue(await read($, weatherAtom), { isNudged: await read($, weatherNudgedAtom), surfaces })) return
+  await update($, weatherNudgedAtom, () => true)
+  $.ui.toast(say().weatherNudge, { timeoutMs: NUDGE_MS })
+}
+
 function onSession(on: On, live: Live, loaded: SessionLoad): void {
   on('session.start', async ($, e, next) => {
     // The interface language (kit/lang.ts). Spelled out: the engine admits an env read by a literal name only.
@@ -194,6 +212,7 @@ function onSession(on: On, live: Live, loaded: SessionLoad): void {
     await waitAtMost(design.catch((error: unknown) => $.ui.log(`skins: design tool: ${String(error)}`, { to: 'debug' })), DESIGN_WAIT_MS, (ms, fn) => $.clock.after(ms, fn))
     await loaded.start(sessionOf($))
     await refreshUsage($)
+    await nudgeWeather($)
 
     // Only the terminal spinner reads the frame; a desktop-only session animates its own vector and never ticks.
     live.ticker?.cancel()

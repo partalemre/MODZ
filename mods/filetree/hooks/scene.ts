@@ -58,10 +58,12 @@ export function sceneFrom(p: SceneParts): Scene {
 }
 
 export async function sceneOf(h: Host, isDesktop: boolean): Promise<Scene> {
-  const parts = { t: await h.tree(), now: await h.now(), activities: await h.activities(), readTotal: await h.readTotal() }
-  const stored = isDesktop ? await h.look() : undefined
+  // Side by side: in a busy hooks worker every await waits its turn, and the pane opens on this draw.
+  const [t, now, activities, readTotal, stored, theme, turn] = await Promise.all([
+    h.tree(), h.now(), h.activities(), h.readTotal(), isDesktop ? h.look() : undefined, h.theme(), h.turn(),
+  ])
   if (isDesktop && !stored) void refreshLook(h)
-  return sceneFrom({ ...parts, theme: await h.theme(), turn: await h.turn(), look: stored, feel: feelNow() })
+  return sceneFrom({ t, now, activities, readTotal, theme, turn, look: stored, feel: feelNow() })
 }
 
 // Live: shimmering now and part of Claude's latest step (a read is over once it edits).

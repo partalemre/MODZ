@@ -3017,6 +3017,17 @@ const TONE_ROLE = {
   red: "danger"
 };
 const roleOfTone = (tone) => TONE_ROLE[tone ?? ""] ?? "edit";
+const ROLE_INK = {
+  read: "suggestion",
+  edit: "claude",
+  run: "permission",
+  ok: "success",
+  warn: "warning",
+  danger: "error",
+  plan: "merged",
+  note: "permission",
+  neutral: undefined
+};
 const SHIMMER_STEPS = [0, 0.3, 0.58, 0.85];
 const LIGHT_STEPS = [0, 0.22, 0.4, 0.55];
 const DIM_MIX = 0.55;
@@ -3093,11 +3104,18 @@ function sceneFrom(p) {
   };
 }
 async function sceneOf(h, isDesktop) {
-  const parts = { t: await h.tree(), now: await h.now(), activities: await h.activities(), readTotal: await h.readTotal() };
-  const stored = isDesktop ? await h.look() : undefined;
+  const [t, now, activities, readTotal, stored, theme, turn] = await Promise.all([
+    h.tree(),
+    h.now(),
+    h.activities(),
+    h.readTotal(),
+    isDesktop ? h.look() : undefined,
+    h.theme(),
+    h.turn()
+  ]);
   if (isDesktop && !stored)
     refreshLook(h);
-  return sceneFrom({ ...parts, theme: await h.theme(), turn: await h.turn(), look: stored, feel: feelNow() });
+  return sceneFrom({ t, now, activities, readTotal, theme, turn, look: stored, feel: feelNow() });
 }
 function liveOf(s) {
   const lit = s.turn.touches.filter((x) => s.bright.has(x.id));
@@ -3558,11 +3576,15 @@ function nowLine$1(hero, w) {
   const width = w - x - PAD;
   const rows = titleRows(hero, width);
   const head = rows.map((row, i) => `<text x="${x}" y="${TITLE_Y + i * LINE}" font-size="${TITLE}" font-weight="600" class="hi">${escape(row)}</text>`).join("");
+  if (hero.sub.length === 0)
+    return { svg: head, lines: rows.length };
   const lastY = TITLE_Y + (rows.length - 1) * LINE;
   const used = measure$1(rows.at(-1) ?? "", TITLE, true) + 8;
-  const room = width - used;
-  const sub = hero.sub.length && room >= MIN_SUB ? `<text x="${x + used}" y="${lastY}" font-size="${SUB}">${spans(hero.sub, room, SUB)}</text>` : "";
-  return { svg: head + sub, lines: rows.length };
+  const subW = hero.sub.reduce((sum, p) => sum + measure$1(p.text, SUB, p.isBold), 0);
+  if (subW <= width - used && width - used >= MIN_SUB)
+    return { svg: head + `<text x="${x + used}" y="${lastY}" font-size="${SUB}">${spans(hero.sub, width - used, SUB)}</text>`, lines: rows.length };
+  const sub = `<text x="${x}" y="${lastY + LINE}" font-size="${SUB}">${spans(hero.sub, width, SUB)}</text>`;
+  return { svg: head + sub, lines: rows.length + 1 };
 }
 function heroCard(hero, { git, cost, legend }, { look, w }) {
   const rows = [];
@@ -4218,7 +4240,7 @@ function gitRowOf(t) {
   const changed = (t.counts[t.root] ?? [0, 0, 0]).reduce((a, b) => a + b, 0);
   return { branch: t.branch.head, upstream: t.branch.upstream, ahead: t.branch.ahead, behind: t.branch.behind, changed, add, del };
 }
-function syncNote(ui, t, color) {
+function syncNote(ui, t) {
   const b = t.top ? t.branch : null;
   if (!b || b.ahead === 0 && b.behind === 0)
     return null;
@@ -4226,7 +4248,6 @@ function syncNote(ui, t, color) {
   const parts = [b.ahead > 0 ? said.notSent(b.ahead, b.upstream) : "", b.behind > 0 ? said.notHere(b.behind) : ""];
   return h(ui.Text, {
     key: "ft-sync",
-    color,
     wrap: "wrap"
   }, parts.filter(Boolean).join(" · "));
 }
@@ -4248,6 +4269,7 @@ function legendOf(s, git) {
     ...git?.changed ? [{ role: "warn", label: legend.warn }] : []
   ];
 }
+const isSaidAbove = (s) => !s.turn.isRunning && s.latest?.kind === "git commit" && s.latest.state === "done" && s.turn.sha !== "" && s.latest.detail === s.turn.sha;
 const motion = paneMotion();
 function opening(open) {
   motion.reset();
@@ -4282,7 +4304,7 @@ function drawDesktop(ui, frame, act) {
   const bar = win.bar ? { ...win.bar, isOverlay: true } : null;
   if (t.showSize)
     act.sizes(unsized(t, win.rows));
-  const chip = s.latest ? activityChip(ui, s.latest, { unicode: true, colorOf: (tone) => pal.roles[roleOfTone(tone)].fg }) : null;
+  const chip = s.latest && !isSaidAbove(s) ? activityChip(ui, s.latest, { unicode: true, colorOf: (tone) => ROLE_INK[roleOfTone(tone)] }) : null;
   const svg = (key, card) => h(Svg, {
     key,
     ...motion.pic(key, card.drawn, { shows: card.shows })
@@ -4294,7 +4316,7 @@ function drawDesktop(ui, frame, act) {
     flexDirection: "column",
     gap: 1,
     minHeight: Math.max(1, room.bodyRows)
-  }, home, svg("ft-hero", hero), syncNote(ui, t, pal.mid), drawFind(ui, tools), touched ? svg("ft-touched", touched) : null, h(Box, {
+  }, home, svg("ft-hero", hero), syncNote(ui, t), drawFind(ui, tools), touched ? svg("ft-touched", touched) : null, h(Box, {
     flexDirection: "column"
   }, h(Box, {
     flexDirection: "row",
@@ -5396,8 +5418,7 @@ function onRender(on) {
     const host = hostOf($);
     if (!mem.isLooked)
       startPane(host);
-    const s = await sceneOf(host, e.surface === "desktop");
-    const isHubOn = await host.isHubOn();
+    const [s, isHubOn] = await Promise.all([sceneOf(host, e.surface === "desktop"), host.isHubOn()]);
     const room = { width: Math.max(MIN_WIDTH, e.props.bodyColumns), bodyRows: (e.props.scroll?.bodyRows ?? DEFAULT_ROWS) - (isHubOn ? HOME_ROWS : 0) };
     const act = filesActs(host, s.t);
     if (e.surface === "desktop") {

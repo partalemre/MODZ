@@ -3,6 +3,7 @@ import type { PaneHandlers } from './buttons'
 import { countChanges } from './diff'
 import { MAX_DIFF_LINES } from './diff-svg'
 import type { Ui } from './facts'
+import { isTurnName } from './kit/turn-name'
 import { baseName, doingOf, folderOf, totals, windowOf } from './pane-svg'
 import type { PaneModel } from './pane-svg'
 import { words } from './words'
@@ -89,7 +90,7 @@ function header(ui: Ui, model: PaneModel) {
         <Text color="success">{`+${sum.add}`}</Text>
         <Text color="error">{`−${sum.del}`}</Text>
       </Box>
-      {ask !== '' && <Text dimColor italic wrap="truncate-end">{`“${ask}”`}</Text>}
+      {ask !== '' && <Text dimColor italic={!isTurnName(ask)} wrap="truncate-end">{isTurnName(ask) ? ask : `“${ask}”`}</Text>}
     </Box>
   )
 }

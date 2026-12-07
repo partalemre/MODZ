@@ -225,6 +225,7 @@ function setLang(value) {
   current = langOf(value);
   return current;
 }
+const lang = () => current;
 const pick = (table) => table[current];
 const upper = (text) => text.toLocaleUpperCase(current);
 
@@ -395,7 +396,7 @@ function pendingOf(entry, spec) {
 }
 
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
-const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
+const DONE$1 = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
 const WIDTH$1 = /\swidth="([\d.]+)"/;
 const CLASS = /\sclass="([^"]*)"/;
 const STYLE = /\sstyle="([^"]*)"/;
@@ -423,9 +424,9 @@ function slideFills(before, now) {
   });
 }
 function drawDone(before, now) {
-  const had = (before.match(DONE) ?? []).length;
+  const had = (before.match(DONE$1) ?? []).length;
   let index = 0;
-  return now.replace(DONE, (tag) => index++ < had ? tag : withClass(tag, "m-draw", ' pathLength="1"'));
+  return now.replace(DONE$1, (tag) => index++ < had ? tag : withClass(tag, "m-draw", ' pathLength="1"'));
 }
 function markChanges(before, now) {
   return drawDone(before, slideFills(before, now));
@@ -572,6 +573,88 @@ function ActionRow(ui, o) {
     ...hotkey,
     onPress: o.onPress
   }))), o.body ?? null));
+}
+
+const ENGINE_TAGS = [
+  "task-notification",
+  "system-reminder",
+  "command-name",
+  "command-message",
+  "command-args",
+  "local-command-stdout",
+  "local-command-stderr",
+  "local-command-caveat",
+  "ci-monitor-event",
+  "side-sessions-event",
+  "scheduled-task",
+  "ide_opened_file",
+  "ide_selection",
+  "bash-input",
+  "bash-stdout",
+  "bash-stderr",
+  "user-prompt-submit-hook",
+  "persisted-output",
+  "tool_use_error"
+];
+const NOTICE_LINE = "[SYSTEM NOTIFICATION - NOT USER INPUT]";
+const ENGINE_OPEN = new RegExp(`^<(?:${ENGINE_TAGS.join("|")})(?=[\\s>/]|$)`);
+const SCAN_CHARS = 8192;
+const SUMMARY = /<summary>([^<]*)<\/summary>/;
+const COMMAND = /<command-name>\s*\/?([^<\s]+)\s*<\/command-name>/;
+const HELPER = /^Agent "(.+)" (?:was )?(\w+)/;
+const JOB = /^Background command "(.+)" (?:was )?(\w+)/;
+const EXIT = /exit code (\d+)/;
+const FAILED = /^(failed|errored|crashed)$/;
+const STOPPED = /^(stopped|killed|cancelled|canceled)$/;
+const DONE = /^(finished|completed|done)$/;
+const ENTITIES$1 = { "&lt;": "<", "&gt;": ">", "&amp;": "&", "&quot;": '"', "&#39;": "'" };
+const SAID = {
+  helperDone: ["Helper finished: {x}", "Yardımcı bitti: {x}"],
+  helperFailed: ["Helper failed: {x}", "Yardımcı başarısız oldu: {x}"],
+  helperStopped: ["Helper stopped: {x}", "Yardımcı durduruldu: {x}"],
+  helperNews: ["News from a helper: {x}", "Yardımcıdan haber: {x}"],
+  jobDone: ["Background job finished: {x}", "Arka plan işi bitti: {x}"],
+  jobFailed: ["Background job failed: {x}", "Arka plan işi başarısız oldu: {x}"],
+  jobStopped: ["Background job stopped: {x}", "Arka plan işi durduruldu: {x}"],
+  command: ["{x} command", "{x} komutu"],
+  automatic: ["Automatic turn", "Otomatik tur"]
+};
+const say = (entry, lang, name = "") => entry[lang === "tr" ? 1 : 0].replace("{x}", name.trim());
+const decoded = (text) => text.replace(/&(lt|gt|amp|quot|#39);/g, (code) => ENTITIES$1[code] ?? code);
+const NAMED = new RegExp(`^(?:${Object.values(SAID).flatMap((entry) => [...entry]).map((form) => form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace("\\{x\\}", ".+")).join("|")})$`);
+const hasEngineTag = (text) => ENGINE_OPEN.test(text.trimStart());
+const isMachineText = (text) => hasEngineTag(text) || text.trimStart().startsWith(NOTICE_LINE);
+const isTurnName = (name) => NAMED.test(name);
+function helperEntry(verb) {
+  if (FAILED.test(verb))
+    return SAID.helperFailed;
+  if (STOPPED.test(verb))
+    return SAID.helperStopped;
+  return DONE.test(verb) ? SAID.helperDone : SAID.helperNews;
+}
+function jobEntry(verb, summary) {
+  const code = summary.match(EXIT)?.[1];
+  if (FAILED.test(verb) || code !== undefined && code !== "0")
+    return SAID.jobFailed;
+  return STOPPED.test(verb) ? SAID.jobStopped : SAID.jobDone;
+}
+function summaryName(summary, lang) {
+  const helper = summary.match(HELPER);
+  if (helper !== null)
+    return say(helperEntry(helper[2]), lang, decoded(helper[1]));
+  const job = summary.match(JOB);
+  return job === null ? null : say(jobEntry(job[2], summary), lang, decoded(job[1]));
+}
+function turnName(text, lang) {
+  if (!isMachineText(text))
+    return text;
+  const head = text.slice(0, SCAN_CHARS);
+  const command = head.match(COMMAND);
+  if (command !== null)
+    return say(SAID.command, lang, `/${command[1]}`);
+  const summary = head.match(SUMMARY)?.[1];
+  const named = summary === undefined ? null : summaryName(summary.trim(), lang);
+  return named ?? say(SAID.automatic, lang);
 }
 
 const AUTO = { mode: "auto", isLight: false };
@@ -954,7 +1037,7 @@ function textPane(ui, view, opts) {
     columnGap: 1
   }, h(Text, {
     bold: true
-  }, words().title), h(Text, {
+  }, opts.isHomed === true ? "" : words().title), h(Text, {
     dimColor: true
   }, headerMeta(view, opts.now))), h(Text, null, " "), statusRow(ui, view, opts.actions), view.pending !== null && confirmText(ui, view.pending, opts), view.pending === null && view.entries.length === 0 && h(Text, {
     dimColor: true
@@ -976,15 +1059,20 @@ function notesOf(pending) {
   return [pending.commits > 0 ? said.commitsKept(pending.commits) : "", pending.isIndexMoved ? said.indexBack : "", said.ignoredKept].filter((note) => note !== "");
 }
 const emptyText = () => `${words().emptyLead} · ${words().emptyRest}`;
-const targetOf = (turn, label, max = LABEL_MAX) => turn === null || turn === undefined ? `"${clip(label, max)}"` : words().turn(turn);
+function targetOf(turn, label, max = LABEL_MAX) {
+  if (turn !== null && turn !== undefined)
+    return words().turn(turn);
+  const name = turnName(label, lang());
+  return isTurnName(name) ? clip(name, max) : `"${clip(name, max)}"`;
+}
 const QUESTION_LABEL_MAX = 40;
 const questionOf = (pending) => words().question(targetOf(pending.turn, pending.entry.label, QUESTION_LABEL_MAX));
 function titleOf(entry, meta) {
   const own = meta[entry.ref] ?? {};
   const prefix = SAFETY_PREFIXES.find((start) => entry.label.startsWith(start));
   if (own.isSafety === true || prefix !== undefined)
-    return { title: words().beforeUndo, label: entry.label.slice((prefix ?? words().safetyPrefix).length) };
-  return { title: own.turn === undefined ? words().saved : words().turn(own.turn), label: entry.label };
+    return { title: words().beforeUndo, label: turnName(entry.label.slice((prefix ?? words().safetyPrefix).length), lang()) };
+  return { title: own.turn === undefined ? words().saved : words().turn(own.turn), label: turnName(entry.label, lang()) };
 }
 function rowWords(entry, meta) {
   const { title, label } = titleOf(entry, meta);
@@ -1323,7 +1411,7 @@ const WRITE_TOOLS = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit"]);
 const PROMPT_LABEL_MAX = 100;
 const turn = { isArmed: false, label: "", pending: null, number: 0, ref: null, files: new Set, tools: new Set };
 function armTurn(text) {
-  Object.assign(turn, { isArmed: true, label: clip(text.split(`
+  Object.assign(turn, { isArmed: true, label: clip(turnName(text, lang()).split(`
 `)[0]?.trim() || words().promptFallback, PROMPT_LABEL_MAX), ref: null });
   turn.number += 1;
   turn.files.clear();
@@ -1639,8 +1727,8 @@ const register = (on) => {
     const isHubOn = isOn.value === true;
     const goHome = () => void $.clock.now().then((at) => $.state.set(HOME, { at })).catch(() => $.ui.log("checkpoint: could not go back to MODZ", { to: "debug" }));
     const ui = $.ui.resolve(e);
-    const tree = paneTree(ui, view, { now, meta, look, actions });
-    return pinned(e, withHome(ui, tree, isHubOn ? goHome : null));
+    const tree = paneTree(ui, view, { now, meta, look, actions, isHomed: isHubOn });
+    return pinned(e, withHome(ui, tree, { onHome: isHubOn ? goHome : null, title: words().title }));
   });
 };
 

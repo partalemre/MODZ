@@ -3705,7 +3705,8 @@ function endedWords(crew) {
 const LIVE_LINES = 3;
 const LABEL_MAX = 160;
 const LABEL_MIN = 40;
-const COST_MIN = 0.005;
+const COST_MIN = 1;
+const roundCost = (usd) => `≈$${Math.floor(usd)}`;
 const lineLabel = (a) => {
   const task = isMain(a) && a.lastPlain || a.description || a.type;
   const view = outsideWords(a, t());
@@ -3722,7 +3723,7 @@ const hubLiveOf = (agents, isCrewOnly = false) => {
   const lines = running.slice(0, LIVE_LINES).map((a) => ({
     label: lineLabel(a),
     since: a.startedAt,
-    ...a.costUsd >= COST_MIN ? { value: fmtCost(a.costUsd) } : {}
+    ...a.costUsd >= COST_MIN ? { value: roundCost(a.costUsd) } : {}
   }));
   return running.length > LIVE_LINES ? { lines, more: running.length - LIVE_LINES } : { lines };
 };
@@ -4247,7 +4248,7 @@ function placeOfGeocode(text, zone) {
   return found === undefined ? undefined : { lat: found.latitude, lon: found.longitude };
 }
 
-const agents$8 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const agents$9 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const crab$6 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
 const tally$1 = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
 const HOME = { plugin: "savvy-progress", key: "home" };
@@ -4332,7 +4333,7 @@ const stripIo = ($) => ({
   pace: async () => (await $.state.get({ plugin: "hud-pro", key: "pace" })).value,
   team: async () => (await $.state.get({ plugin: "transceiver", key: "team" })).value,
   tally: () => read($, tally$1),
-  agents: () => read($, agents$8),
+  agents: () => read($, agents$9),
   mood: async () => (await read($, crab$6)).mood,
   home: (value) => $.state.set(HOME, value),
   teamShown: {
@@ -6549,7 +6550,7 @@ async function stripOf(io, ui, site) {
   }), planLine(ui, facts.steps, presses.open(PLAN_PANE)), factsRow$1(ui, row));
 }
 
-const agents$7 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const agents$8 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$4 = atom({ plugin: "savvy-progress", key: "flow" }, null);
 const job$3 = atom({ plugin: "savvy-progress", key: "job" }, null);
 const tasks$3 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
@@ -6695,7 +6696,7 @@ function terminalBand(ui, $, { view, cols, mood }) {
   }, face), buttons(ui, $, view));
 }
 async function viewOf($) {
-  return deriveJob({ flow: await read($, flow$4), agents: await read($, agents$7), job: await read($, job$3), tasks: await read($, tasks$3) });
+  return deriveJob({ flow: await read($, flow$4), agents: await read($, agents$8), job: await read($, job$3), tasks: await read($, tasks$3) });
 }
 async function bandMood($, isCrabInBand) {
   if (!isCrabInBand)
@@ -6717,7 +6718,7 @@ function onBand(on, opts) {
       return theirs;
     }
     const view = await viewOf($);
-    const kind = homeKind(await read($, agents$7));
+    const kind = homeKind(await read($, agents$8));
     const input = view === null ? null : { view, cols: e.props.bodyColumns, mood: await bandMood($, opts.isCrabInBand), ...kind === undefined ? {} : { kind } };
     const job = input === null ? null : isDesktop ? desktopBand(ui, $, input) : terminalBand(ui, $, input);
     const strip = await stripOf(stripIo($), ui, { isDesktop, cols: e.props.bodyColumns, isCrewSaid: job !== null });
@@ -6805,7 +6806,7 @@ async function syncPlaces($, now, stored) {
       await setPlace($, key, place);
 }
 
-const agents$6 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const agents$7 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const crewIndex = atom({ plugin: "savvy-progress", key: "crewIndex" }, []);
 const crewRow = atom({ plugin: "savvy-progress", key: "crewRow" }, "");
 const crewGone$1 = atom({ plugin: "savvy-progress", key: "crewGone" }, { done: 0, failed: 0, stopped: 0, ended: 0 });
@@ -6871,7 +6872,7 @@ async function writeNow($, fn, row) {
   isBehind = true;
   const at = await $.clock.now();
   let gone = [];
-  const next = await update($, agents$6, (list) => {
+  const next = await update($, agents$7, (list) => {
     const kept = evicted(withStates(fn(list), at));
     gone = kept.gone;
     return kept.list;
@@ -6925,10 +6926,10 @@ async function cardsOf($, spots) {
   return runs.filter((run) => run !== null && run !== undefined);
 }
 
-const agents$5 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const agents$6 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const runNamed = (list, to) => list.find((a) => a.isMain !== true && (a.agentId === to || a.engineName === to || a.id === to));
 async function agentIdOf($, to) {
-  const known = runNamed(await read($, agents$5), to);
+  const known = runNamed(await read($, agents$6), to);
   if (known?.agentId !== undefined)
     return known.agentId;
   const roster = await $.agent.list().catch(() => []);
@@ -6989,7 +6990,7 @@ function onWakes(on) {
   }).catch(($, e, next) => next(e));
 }
 
-const agents$4 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const agents$5 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const NAME = /^[\w.:-]{1,64}$/;
 const KEY = /^\s*(model|model_reasoning_effort)\s*=\s*(?:"([^"\n]*)"|'([^'\n]*)')\s*(?:#.*)?$/;
 const TABLE = /^\s*\[/;
@@ -7051,7 +7052,7 @@ async function configOf($, o, at) {
 }
 async function settleOutside($, agentId) {
   try {
-    const o = (await read($, agents$4)).find((a) => a.agentId === agentId)?.outside;
+    const o = (await read($, agents$5)).find((a) => a.agentId === agentId)?.outside;
     if (!o?.configFrom || o.isConfigRead)
       return;
     const facts = await configOf($, o, await $.clock.now());
@@ -7114,7 +7115,7 @@ function trackCall($, who, facts) {
 }
 
 const tally = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
-const agents$3 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const agents$4 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$3 = atom({ plugin: "savvy-progress", key: "flow" }, null);
 const job$2 = atom({ plugin: "savvy-progress", key: "job" }, null);
 const now = atom({ plugin: "savvy-progress", key: "now" }, 0);
@@ -7188,7 +7189,7 @@ function onLaunches(on) {
     const row = e.parentAgentId || !e.tool_use_id ? undefined : e.tool_use_id;
     await writeAgents($, (list) => addRun(list, { ...spawn, ...who, planStep: planStepOf(plan) }), row);
     if (!e.parentAgentId) {
-      const main = (await read($, agents$3)).find((a) => a.isMain === true && isOpen(a))?.description;
+      const main = (await read($, agents$4)).find((a) => a.isMain === true && isOpen(a))?.description;
       const asked = main === t().mainTask ? undefined : main;
       await update($, job$2, (prev) => joinJob(prev, id, at, asked));
     }
@@ -7197,7 +7198,7 @@ function onLaunches(on) {
   on("state.set", { plugin: "plan-steps", key: "tasks" }, async ($, e, next) => {
     const result = await next(e);
     const at = await $.clock.now();
-    const list = await read($, agents$3);
+    const list = await read($, agents$4);
     if (movedOn(list, e.value, at) !== list)
       await writeAgents($, (runs) => movedOn(runs, e.value, at));
     return result;
@@ -7209,7 +7210,7 @@ function onLaunches(on) {
       return result;
     }
     asked = titleOf$1(e.text);
-    const list = await read($, agents$3);
+    const list = await read($, agents$4);
     const before = await read($, job$2);
     const kept = isSame(sealJob(before, list), before) ? before : await update($, job$2, (prev) => sealJob(prev, list));
     const open = await read($, tasks$2);
@@ -7228,7 +7229,7 @@ function onActivity(on) {
     const who = agentId ?? MAIN_ID;
     const id = typeof call.tool_use_id === "string" ? call.tool_use_id : undefined;
     const isModelCall = next.origin.plugin === "engine";
-    const list = await read($, agents$3);
+    const list = await read($, agents$4);
     const isNewRow = isModelCall && agentId === undefined && id !== undefined && !NO_ROW.test(name);
     if (isNewRow && list.some((a) => a.isMain !== true && isWorking$1(a)))
       await moveCrew($, id);
@@ -7263,7 +7264,7 @@ async function countTurn$1($, e) {
 async function foldRoster($, at) {
   const listed = await $.agent.list().catch(() => null);
   const roster = listed && await withoutGone($, listed);
-  const list = await read($, agents$3);
+  const list = await read($, agents$4);
   if (roster && reconcile(list, roster, at) !== list)
     await writeAgents($, (runs) => reconcile(runs, roster, at));
 }
@@ -7293,7 +7294,7 @@ function onSteps(on) {
       await update($, tally, (x) => ({ ...NO_TALLY, ...x, tokens: (x?.tokens ?? 0) + tokensOf(usage) }));
     const step = { answer: result.answer, calls: result.toolUses.length, sentAt: sent };
     const wrote = e.agentId ? "" : textKey(result.answer);
-    const row = wrote !== "" && (await read($, agents$3)).some((a) => a.isMain !== true && isWorking$1(a)) ? wrote : undefined;
+    const row = wrote !== "" && (await read($, agents$4)).some((a) => a.isMain !== true && isWorking$1(a)) ? wrote : undefined;
     const isAnswer = e.agentId !== undefined && result.stopReason === "end_turn" && result.toolUses.length === 0;
     const stepped = (a) => heard({ ...withReason(facts ? stepUsage(a, facts) : a, step), stepAt: undefined }, at);
     await writeAgents($, (list) => patchRun(list, agentId, (a) => isAnswer ? endRun(stepped(a), { reason: "answer", at, answer: result.answer }) : stepped(a)), row);
@@ -9014,7 +9015,7 @@ async function fileRefsOf($, paths) {
   return { peeks: saved.value ?? {}, isCardless, now, open: (path) => void glue.open(ioOf($), path) };
 }
 
-const agents$2 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const agents$3 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$2 = atom({ plugin: "savvy-progress", key: "flow" }, null);
 const minute$2 = atom({ plugin: "savvy-progress", key: "minute" }, 0);
 const panel = atom({ plugin: "savvy-progress", key: "panel" }, {});
@@ -9029,7 +9030,7 @@ async function sendTo($, id, text) {
   const message = text.trim();
   if (!message)
     return;
-  const run = (await read($, agents$2)).find((a) => a.id === id);
+  const run = (await read($, agents$3)).find((a) => a.id === id);
   const sent = await $.session.send({ to: { agentId: run?.agentId ?? id }, text: message });
   if (!sent.isDelivered) {
     $.ui.toast(deliveryText(sent));
@@ -9044,7 +9045,7 @@ async function requestStop($, agentId) {
 }
 async function stopAgent($, id) {
   try {
-    const run = (await read($, agents$2)).find((a) => a.id === id);
+    const run = (await read($, agents$3)).find((a) => a.id === id);
     const isStopped = await requestStop($, run?.agentId ?? id);
     $.ui.toast(isStopped ? t().stopAsked : t().stopRefused);
     if (!isStopped)
@@ -9058,7 +9059,7 @@ async function stopAgent($, id) {
 }
 async function paneData($) {
   const [list, flowNow, beat, now, panelNow, limitNow, typesNow, crabNow, chatsNow, gone] = await Promise.all([
-    read($, agents$2),
+    read($, agents$3),
     read($, flow$2),
     read($, minute$2),
     $.clock.now(),
@@ -9137,7 +9138,7 @@ async function drawnPane($, ui, room) {
   }, home, body);
 }
 async function plainOf($, ui) {
-  const list = await read($, agents$2).catch(() => []);
+  const list = await read($, agents$3).catch(() => []);
   const lines = [...list].sort((a, b) => Number(isWorking$1(b)) - Number(isWorking$1(a)));
   return plainPane(ui, { notice: t().paneFailed, lines: lines.map((a) => `${isWorking$1(a) ? "● " : ""}${a.description || a.type}`) });
 }
@@ -9258,6 +9259,18 @@ const keepTitles = (ids) => {
     if (!ids.includes(id))
       titles.delete(id);
 };
+
+const agents$2 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const village = atom({ plugin: "savvy-progress", key: "village" }, null);
+const villageSelfOf = (list) => ({
+  helpers: sharedOf(list).map(({ name, title }) => ({ name, title })),
+  dress: sharedDressOf(homeDress(list))
+});
+async function syncVillage($) {
+  const next = villageSelfOf(await read($, agents$2));
+  if (!isSame(await read($, village), next))
+    await update($, village, () => next);
+}
 
 const self = atom({ plugin: "savvy-progress", key: "self" }, null);
 const chats$1 = atom({ plugin: "savvy-progress", key: "chats" }, []);
@@ -9386,6 +9399,7 @@ async function isChatsShown($) {
 async function glance($) {
   try {
     await publish($, false);
+    await syncVillage($);
     if (await isChatsShown($))
       await scan($);
   } catch (error) {
@@ -10241,6 +10255,7 @@ function startBeat($) {
 async function syncHub($, isForced = false) {
   const sources = { flow: await read($, flow), agents: await read($, agents), job: await read($, job), tasks: await read($, tasks) };
   const shown = hubCardOf({ ...sources, chats: await read($, chats) });
+  await syncVillage($);
   if (!isForced && isShowing(await read($, hub), shown))
     return;
   const at = await $.clock.now();

@@ -204,7 +204,7 @@ async function drawnPane($: EngineInterface, ui: Ui, o: { room: Room; touchedAt:
 
   return (
     <Box flexDirection="column">
-      {HomeButton(ui, () => void goHome($))}
+      {HomeButton(ui, () => void goHome($), PANE_TITLE)}
       {planPane(ui, view, { ...o.room, rows: o.room.rows - HOME_ROWS })}
     </Box>
   )

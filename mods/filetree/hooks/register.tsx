@@ -272,10 +272,10 @@ function onRender(on: On): void {
       const desk = $.ui.resolve(e)
       const [peeks, preview] = await Promise.all([host.peeks(), host.previewEnv()])
       wantPeeks(host)
-      return pinned(e, drawDesktop(desk, { s, room, home: isHubOn ? HomeButton(desk, () => void host.goHome()) : null, peeks, isCardless: isPreviewOff(preview) }, act))
+      return pinned(e, drawDesktop(desk, { s, room, home: isHubOn ? HomeButton(desk, () => void host.goHome(), words().title) : null, peeks, isCardless: isPreviewOff(preview) }, act))
     }
     const ui = $.ui.resolve(e)
-    return pinned(e, drawTerminal(ui, { s, room, home: isHubOn ? HomeButton(ui, () => void host.goHome()) : null }, act))
+    return pinned(e, drawTerminal(ui, { s, room, home: isHubOn ? HomeButton(ui, () => void host.goHome(), words().title) : null }, act))
   })
 }
 

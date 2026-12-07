@@ -329,6 +329,9 @@ export type OtherAgent = { id: string; name: string; title: string; minutes: num
 /** The home crab's mood: no turn yet or rested, a turn runs, the last one answered, or it errored or was stopped. */
 export type CrabMood = 'sleeping' | 'working' | 'happy' | 'worried'
 
+/** This chat as the MODZ hub's village draws it: its helpers at work and how its crab is dressed. */
+export type VillageSelf = { helpers: { name: string; title: string }[]; dress: SharedDress }
+
 /** The Agents pane's own crab: its mood, every completed turn on this machine, and when the last one ended. */
 export type HomeCrab = { mood: CrabMood; turns: number; endedAt: number }
 
@@ -380,6 +383,8 @@ declare module 'claude-code' {
       shown: { pane: string; at: number }
       self: SelfChat | null
       chats: OtherChat[]
+      // This chat for the hub's village, written only when what it shows changed (hooks/village-self.ts).
+      village: VillageSelf | null
       crab: HomeCrab
       // What the sky behind the conversation showed when an idle session last looked (hooks/backdrop.tsx): the phase
       // of the day, the sun's step, the weather and the mood, so the drawing is made again when the hour moves on.

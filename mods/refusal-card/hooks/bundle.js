@@ -1,11 +1,102 @@
 // Built by `bin/modz build` from the files beside it. Never edited by hand.
+let current = "en";
+const langOf = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
+function setLang(value) {
+  current = langOf(value);
+  return current;
+}
+const lang = () => current;
+const pick = (table) => table[current];
+
+const ENGINE_TAGS = [
+  "task-notification",
+  "system-reminder",
+  "command-name",
+  "command-message",
+  "command-args",
+  "local-command-stdout",
+  "local-command-stderr",
+  "local-command-caveat",
+  "ci-monitor-event",
+  "side-sessions-event",
+  "scheduled-task",
+  "ide_opened_file",
+  "ide_selection",
+  "bash-input",
+  "bash-stdout",
+  "bash-stderr",
+  "user-prompt-submit-hook",
+  "persisted-output",
+  "tool_use_error"
+];
+const NOTICE_LINE = "[SYSTEM NOTIFICATION - NOT USER INPUT]";
+const ENGINE_OPEN = new RegExp(`^<(?:${ENGINE_TAGS.join("|")})(?=[\\s>/]|$)`);
+const SCAN_CHARS = 8192;
+const SUMMARY = /<summary>([^<]*)<\/summary>/;
+const COMMAND = /<command-name>\s*\/?([^<\s]+)\s*<\/command-name>/;
+const HELPER = /^Agent "(.+)" (?:was )?(\w+)/;
+const JOB = /^Background command "(.+)" (?:was )?(\w+)/;
+const EXIT = /exit code (\d+)/;
+const FAILED = /^(failed|errored|crashed)$/;
+const STOPPED = /^(stopped|killed|cancelled|canceled)$/;
+const DONE = /^(finished|completed|done)$/;
+const ENTITIES = { "&lt;": "<", "&gt;": ">", "&amp;": "&", "&quot;": '"', "&#39;": "'" };
+const SAID = {
+  helperDone: ["Helper finished: {x}", "Yardımcı bitti: {x}"],
+  helperFailed: ["Helper failed: {x}", "Yardımcı başarısız oldu: {x}"],
+  helperStopped: ["Helper stopped: {x}", "Yardımcı durduruldu: {x}"],
+  helperNews: ["News from a helper: {x}", "Yardımcıdan haber: {x}"],
+  jobDone: ["Background job finished: {x}", "Arka plan işi bitti: {x}"],
+  jobFailed: ["Background job failed: {x}", "Arka plan işi başarısız oldu: {x}"],
+  jobStopped: ["Background job stopped: {x}", "Arka plan işi durduruldu: {x}"],
+  command: ["{x} command", "{x} komutu"],
+  automatic: ["Automatic turn", "Otomatik tur"]
+};
+const say = (entry, lang, name = "") => entry[lang === "tr" ? 1 : 0].replace("{x}", name.trim());
+const decoded = (text) => text.replace(/&(lt|gt|amp|quot|#39);/g, (code) => ENTITIES[code] ?? code);
+const NAMED = new RegExp(`^(?:${Object.values(SAID).flatMap((entry) => [...entry]).map((form) => form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace("\\{x\\}", ".+")).join("|")})$`);
+const hasEngineTag = (text) => ENGINE_OPEN.test(text.trimStart());
+const isMachineText = (text) => hasEngineTag(text) || text.trimStart().startsWith(NOTICE_LINE);
+const isTurnName = (name) => NAMED.test(name);
+function helperEntry(verb) {
+  if (FAILED.test(verb))
+    return SAID.helperFailed;
+  if (STOPPED.test(verb))
+    return SAID.helperStopped;
+  return DONE.test(verb) ? SAID.helperDone : SAID.helperNews;
+}
+function jobEntry(verb, summary) {
+  const code = summary.match(EXIT)?.[1];
+  if (FAILED.test(verb) || code !== undefined && code !== "0")
+    return SAID.jobFailed;
+  return STOPPED.test(verb) ? SAID.jobStopped : SAID.jobDone;
+}
+function summaryName(summary, lang) {
+  const helper = summary.match(HELPER);
+  if (helper !== null)
+    return say(helperEntry(helper[2]), lang, decoded(helper[1]));
+  const job = summary.match(JOB);
+  return job === null ? null : say(jobEntry(job[2], summary), lang, decoded(job[1]));
+}
+function turnName(text, lang) {
+  if (!isMachineText(text))
+    return text;
+  const head = text.slice(0, SCAN_CHARS);
+  const command = head.match(COMMAND);
+  if (command !== null)
+    return say(SAID.command, lang, `/${command[1]}`);
+  const summary = head.match(SUMMARY)?.[1];
+  const named = summary === undefined ? null : summaryName(summary.trim(), lang);
+  return named ?? say(SAID.automatic, lang);
+}
+
 const QUOTE_CHARS = 240;
 function excerpt(text) {
   const line = text.replace(/\s+/g, " ").trim();
   return line.length > QUOTE_CHARS ? `${line.slice(0, QUOTE_CHARS - 1)}…` : line;
 }
 function feedbackLine(flag) {
-  const quoted = excerpt(flag.request);
+  const quoted = excerpt(turnName(flag.request, lang()));
   const parts = [
     "/feedback False positive: the safeguards flagged a normal request and the turn stopped.",
     quoted === "" ? "" : `Request: "${quoted}"`,
@@ -530,14 +621,6 @@ const terminalLight = (colorfgbg) => {
 };
 const resolveLight = (hints) => named(hints.override) ?? named(hints.theme) ?? terminalLight(hints.colorfgbg) ?? (hints.systemDark === undefined ? false : !hints.systemDark);
 
-let current = "en";
-const langOf = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
-function setLang(value) {
-  current = langOf(value);
-  return current;
-}
-const pick = (table) => table[current];
-
 const STROKE = 1.75;
 const CAP_EM = 0.7;
 const DECIMALS = 100;
@@ -878,6 +961,11 @@ function hookTurns(on) {
     return result;
   });
 }
+const subOf = (quoted, none) => {
+  if (quoted === "")
+    return none;
+  return isTurnName(quoted) ? quoted : `“${quoted}”`;
+};
 function hookCard(on) {
   on("ui.render", { component: "AbovePrompt" }, async ($, e, next) => {
     const flag = state.flag;
@@ -886,11 +974,11 @@ function hookCard(on) {
     const theirs = await next(e);
     const draw = { ui: $.ui.resolve(e), surface: e.surface, isLight: state.isLight };
     const says = words();
-    const quoted = excerpt(flag.request);
+    const quoted = excerpt(turnName(flag.request, lang()));
     const pressed = () => void report($, flag).catch((cause) => $.ui.log(`refusal-card: could not fill the prompt: ${String(cause)}`, { to: "debug" }));
     const card = Card(draw, {
       role: "warn",
-      header: { icon: "flag", eyebrow: says.eyebrow, headline: says.headline, sub: quoted === "" ? says.noRequest : `“${quoted}”`, width: cardInnerWidth(e.props.bodyColumns) },
+      header: { icon: "flag", eyebrow: says.eyebrow, headline: says.headline, sub: subOf(quoted, says.noRequest), width: cardInnerWidth(e.props.bodyColumns) },
       children: [
         ButtonRow(draw, {
           buttons: [

@@ -1963,7 +1963,10 @@ function HomeButton(ui, onPress, title) {
     plain: true,
     dimColor: true,
     onPress
-  }), null );
+  }), h(Text, {
+    key: "modz-page-title",
+    weight: "semibold"
+  }, title));
 }
 
 const paneKept = () => ({ isHeld: false, needsDraw: true });
@@ -3410,7 +3413,7 @@ async function drawnPane($, ui, o) {
   const { Box } = ui;
   return h(Box, {
     flexDirection: "column"
-  }, HomeButton(ui, () => void goHome($)), planPane(ui, view, { ...o.room, rows: o.room.rows - HOME_ROWS }));
+  }, HomeButton(ui, () => void goHome($), PANE_TITLE), planPane(ui, view, { ...o.room, rows: o.room.rows - HOME_ROWS }));
 }
 async function plainOf($, ui) {
   const plan = await (async () => resolvePlan(await read($, tasksAtom$1), await read($, docAtom$1)))().catch(() => null);

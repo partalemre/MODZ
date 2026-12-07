@@ -123,3 +123,20 @@ test('the quote is one line and short', () => {
   expect(excerpt('x'.repeat(500))).toHaveLength(240)
   expect(feedbackLine({ request: '', category: null, explanation: null })).toBe('/feedback False positive: the safeguards flagged a normal request and the turn stopped.')
 })
+
+test('a refused turn the app started is quoted by its plain name, never its markup', async ($, on) => {
+  const w = fresh()
+  stub(on, w)
+  await refused($, w, '<task-notification>\n<summary>Agent "Köy adları dalının denetimi" finished</summary>\n</task-notification>')
+  const text = await drawnText($, 'desktop')
+
+  expect(text).toContain('Helper finished: Köy adları dalının denetimi')
+  expect(text).not.toContain('task-notification')
+})
+
+test('the report names a turn the app started plainly, never by its markup', () => {
+  const line = feedbackLine({ request: '<task-notification>\n<summary>Agent "X" finished</summary>\n</task-notification>', category: null, explanation: null })
+
+  expect(line).toContain('Request: "Helper finished: X"')
+  expect(line).not.toContain('<')
+})

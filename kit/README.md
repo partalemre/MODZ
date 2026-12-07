@@ -232,7 +232,8 @@ the mod takes the press and the editor rule opens it (the app would show an empt
 
 | Export | Example |
 |---|---|
-| `fileSide(path, { cwd, realPath })`, `fileLink(label, path)` | `inside` or `outside` the session (a symlink out counts as outside); the escaped `[label](<file:///…>)` |
+| `fileSide(path, { cwd, realPath })`, `fileLink(label, path)`, `linkLabel(label)` | `inside` or `outside` the session (its folder, its real folder, folders added with /add-dir, a scratchpad; a symlink out counts as outside); the escaped `[label](<file:///…>)` |
+| `readSessionCwd($)`, `learnAddedFolders(on)` (session-dirs.ts) | the session folder, its real path learned once; the DirectoryAdded event's folders |
 | `openPath(io, { target, setting })` | the editor rule: `MODZ_OPEN_WITH`, then Antigravity IDE, Antigravity, Cursor, VS Code, Zed, TextEdit (each only if its Info.plist opens documents); never Xcode, never `open -t`; pictures Preview, sound and video QuickTime; archives, bundles and a file no editor takes shown in Finder (`open -R`); `.pkg`/`.dmg` never opened; `https:` to the browser; Linux/Windows the system opener |
 | `openAtLine(io, { target, line })` | an outside failing test: `code -g`/`cursor -g` (3 s each), a gone file said first, a hung tool stops it all |
 | `fileLinkProps(text, { cwd, open })` | a Markdown's links to files outside the session as the mod's presses; none inside |
@@ -240,7 +241,7 @@ the mod takes the press and the editor rule opens it (the app would show an empt
 | `withPreview(ui, { key, peek, now, children })` | the same card under anything that already opens |
 | `peekCard(peek, now)`, `isSecretPath`, `firstLines`, `shortMiddle` | the card's words (en/tr); `.env`, keys and credentials are never read |
 | `warmPeeks(cache, io, { paths, now })`, `cachedPeeks` | at most 40 files a page, 4 KB a file (`head -c`), cached by size and age, thumbnails once by `sips -Z 240` |
-| `fileGlue()` → `want(io, paths, now)`, `open(io, path)`, `peekOne(io, path, now)`, `editor()` | a mod's whole plumbing; it saves the listed files' cards in its own state so the page redraws; a hover's card is read with `peekOne` and saved nowhere |
+| `fileGlue()` → `want(io, paths, now)`, `open(io, path)`, `editor()` | a mod's whole plumbing; it reads the cards of every name a page shows before any hover (no hover reaches a mod) and saves them in one write when the batch is done |
 
 `MODZ_PREVIEW=off` draws every name without its card. A chat row draws the name alone (`isCardless`): a floating
 card is clipped to the row there and an in-flow one makes the chat jump. The kit's words read `kit/lang.ts`, the kit

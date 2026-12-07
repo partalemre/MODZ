@@ -57,14 +57,14 @@ export function fileSide(path: string, at: SideAt): FileSide {
   return isIn(whole) && real !== null && isIn(real) ? 'inside' : 'outside'
 }
 
-// Every ASCII punctuation mark in a label is escaped: no bracket, angle or backslash can end the link or start
-// another, and no `https://` or `www.` in a name becomes a link of its own.
-const LABEL_PUNCT = /[!-/:-@[-`{-~]/g
+// What a label may not hold bare: a bracket, angle or backslash could end the link or start another, a backtick,
+// star or underscore would restyle it, a colon would let `https:` become a link of its own, as would `www.`.
+const LABEL_SPECIAL = /[\\[\]<>`*_:]|(?<=www)\./gi
 // What a path may not hold bare inside `<…>`: these are written as %XX, and pathOfHref (file-links.ts) reads them back.
 const PATH_SPECIAL = /[%<>#?\u0000-\u001f\u007f]/g
 
+/** A link's label made safe: one line, nothing in it that ends the link, restyles it or links by itself. */
+export const linkLabel = (label: string): string => label.replace(/[\r\n]+/g, ' ').replace(LABEL_SPECIAL, ch => `\\${ch}`)
+
 /** A Markdown link to a file: `[label](<file:///abs/path>)`, the label escaped, the path's risky characters as %XX. */
-export function fileLink(label: string, path: string): string {
-  const text = label.replace(/[\r\n]+/g, ' ').replace(LABEL_PUNCT, ch => `\\${ch}`)
-  return `[${text}](<file://${path.replace(PATH_SPECIAL, encodeURIComponent)}>)`
-}
+export const fileLink = (label: string, path: string): string => `[${linkLabel(label)}](<file://${path.replace(PATH_SPECIAL, encodeURIComponent)}>)`

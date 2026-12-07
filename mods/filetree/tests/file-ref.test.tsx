@@ -133,7 +133,7 @@ test('a secret-looking file is stat\'ed again, never read, and an unchanged one 
 })
 
 test('reading is capped: at most a page of files, and Windows reads no head of a big file', async () => {
-  const disk: Disk = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`/w/f${i}.ts`, { text: 'x' }]))
+  const disk: Disk = Object.fromEntries(Array.from({ length: PEEK_LIMITS.files + 20 }, (_, i) => [`/w/f${i}.ts`, { text: 'x' }]))
   const { io } = ioOf(disk)
   const cache = peekCache()
   await warmPeeks(cache, io, { paths: Object.keys(disk), now: NOW })
@@ -183,7 +183,7 @@ test('which side of the session a file is on: folder, scratchpad, a link out, a 
   expect(fileSide('/tmp/other/n.md', { cwd })).toBe('outside')
   // A name in the project whose link leads out of it is opened as outside.
   expect(fileSide('/Users/k/MODZ/link.md', { cwd, realPath: '/etc/hosts' })).toBe('outside')
-  expect(fileLink('[id]_x.tsx', '/a/b c.ts')).toBe('[\\[id\\]\\_x\\.tsx](<file:///a/b c.ts>)')
+  expect(fileLink('[id]_x.tsx', '/a/b c.ts')).toBe('[\\[id\\]\\_x.tsx](<file:///a/b c.ts>)')
   // A folder added to the session (/add-dir) and the session folder's real place count as inside.
   expect(fileSide('/Users/k/Projects/x/a.md', { cwd })).toBe('outside')
   learnAddedFolder('/Users/k/Projects')

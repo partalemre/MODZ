@@ -121,7 +121,7 @@ for (const surface of SURFACES) {
       // One link per file, the changed one first, named by its file: inside the session (/w) the app opens it in
       // Claude's own file pane, so the mod takes no press of it (kit/file-side.ts).
       const refs = (await ui.findAll({ type: 'Markdown' })).filter((b: any) => String(b.props.key).startsWith('file-a1-'))
-      expect(refs.map((b: any) => b.props.text)[0]).toBe('[a\\.ts](<file:///w/src/a.ts>)')
+      expect(refs.map((b: any) => b.props.text)[0]).toBe('[a.ts](<file:///w/src/a.ts>)')
       expect(refs).toHaveLength(6)
       expect(refs.every((b: any) => b.props.pressableLinks === undefined)).toBe(true)
       expect(all).toContain('1 değişiklik · 1 okuma')

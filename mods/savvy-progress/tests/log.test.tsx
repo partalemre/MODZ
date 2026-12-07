@@ -72,7 +72,7 @@ for (const surface of SURFACES) {
     expect(log).toMatch(/Adım 0\n\d\d:\d\d/)
     expect(await logState(ui)).toEqual({ label: 'Tüm adımlar', state: '▾' })
     // The file it read is a link that opens it, in the files section (markdown: the desktop opens a file no other way).
-    if (surface === 'desktop') expect((await ui.findAll({ type: 'Markdown' })).map((b: any) => b.props.text)).toContain('[RELEASE\\_PLAN\\.md](<file:///w/docs/RELEASE_PLAN.md>)')
+    if (surface === 'desktop') expect((await ui.findAll({ type: 'Markdown' })).map((b: any) => b.props.text)).toContain('[RELEASE\\_PLAN.md](<file:///w/docs/RELEASE_PLAN.md>)')
 
     await ui.press({ key: 'log-main' })
     expect(await text(ui)).not.toContain('Adım 0')

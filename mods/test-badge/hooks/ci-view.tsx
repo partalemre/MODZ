@@ -40,7 +40,7 @@ const logsLink = (ui: Ui, check: CiCheck, index: number) => {
   return check.link === null ? null : <Link key={`tb-ci-link-${index}`} href={check.link} label={words().ci.logs} />
 }
 
-// What the head shows leaving out its age ("12 sn önce"), which ticks on between polls.
+// What the head shows leaving out its age ("12 dk önce"), which ticks on between polls.
 const headShows = (ci: CiWatch, frame: unknown) => ({ frame, number: ci.number, title: ci.title, phase: ci.phase, checks: ci.checks, talk: newTalkOf(ci), isChecked: ci.checkedAt !== null })
 
 function richSection(ui: Ui, view: CiView) {

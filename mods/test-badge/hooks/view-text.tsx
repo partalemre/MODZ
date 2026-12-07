@@ -34,14 +34,18 @@ export function unplacedOf(spec: { name: CheckName; outcome: CheckOutcome | null
   return { title: `${says.checkNames[spec.name]} ${why[outcome.status] ?? says.whyUnread}`, lines: outcome.tail }
 }
 
-// The filters read as quiet segmented text: plain buttons, the one in use in full ink, the rest dim.
+// The filters read as quiet segmented text: plain buttons, the one in use in full ink, the rest dim. The count is
+// a Text beside its button, never in the label: a woken engine replays a press only onto an unchanged label.
 export function chipRow(ui: Ui, view: PaneView) {
-  const { Box, Button } = ui
+  const { Box, Button, Text } = ui
 
   return (
     <Box flexDirection="row" columnGap={1} flexWrap="wrap">
       {chipsOf(view.badge, view.filter).map(chip => (
-        <Button key={`tb-filter-${chip.filter}`} label={`${chip.label} ${chip.count}`} plain dimColor={chip.filter !== view.filter} onPress={() => view.onFilter(chip.filter)} />
+        <Box key={`tb-chip-${chip.filter}`} flexDirection="row" alignItems="center">
+          <Button key={`tb-filter-${chip.filter}`} label={chip.label} plain dimColor={chip.filter !== view.filter} onPress={() => view.onFilter(chip.filter)} />
+          <Text dimColor>{String(chip.count)}</Text>
+        </Box>
       ))}
     </Box>
   )

@@ -62,7 +62,7 @@ const upper = (text) => text.toLocaleUpperCase(current);
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const TR = {
-  ago: { s: (n) => `${n} sn önce`, m: (n) => `${n} dk önce`, h: (n) => `${n} sa önce` },
+  ago: { now: "az önce", m: (n) => `${n} dk önce`, h: (n) => `${n} sa önce` },
   took: (seconds) => `${seconds} sn sürdü`,
   seconds: (ms, second) => `${(ms / second).toFixed(1).replace(".", ",")} sn`,
   testsCount: (passed, total) => `testler ${passed}/${total}`,
@@ -199,7 +199,7 @@ Nedenini bul (örneğin gh pr checks ${n} ve gh run view --log-failed ile) ve d�
   }
 };
 const EN = {
-  ago: { s: (n) => `${n}s ago`, m: (n) => `${n}m ago`, h: (n) => `${n}h ago` },
+  ago: { now: "just now", m: (n) => `${n}m ago`, h: (n) => `${n}h ago` },
   took: (seconds) => `took ${seconds}s`,
   seconds: (ms, second) => `${(ms / second).toFixed(1)} s`,
   testsCount: (passed, total) => `tests ${passed}/${total}`,
@@ -622,7 +622,7 @@ const ranNone = (outcome) => outcome.status === "pass" && outcome.total === 0;
 function ago(ms) {
   const { ago: says } = words();
   if (ms < MINUTE)
-    return says.s(Math.max(0, Math.round(ms / SECOND$1)));
+    return says.now;
   if (ms < HOUR)
     return says.m(Math.round(ms / MINUTE));
   return says.h(Math.round(ms / HOUR));
@@ -2782,18 +2782,24 @@ function unplacedOf(spec) {
   return { title: `${says.checkNames[spec.name]} ${why[outcome.status] ?? says.whyUnread}`, lines: outcome.tail };
 }
 function chipRow(ui, view) {
-  const { Box, Button } = ui;
+  const { Box, Button, Text } = ui;
   return h(Box, {
     flexDirection: "row",
     columnGap: 1,
     flexWrap: "wrap"
-  }, chipsOf(view.badge, view.filter).map((chip) => h(Button, {
+  }, chipsOf(view.badge, view.filter).map((chip) => h(Box, {
+    key: `tb-chip-${chip.filter}`,
+    flexDirection: "row",
+    alignItems: "center"
+  }, h(Button, {
     key: `tb-filter-${chip.filter}`,
-    label: `${chip.label} ${chip.count}`,
+    label: chip.label,
     plain: true,
     dimColor: chip.filter !== view.filter,
     onPress: () => view.onFilter(chip.filter)
-  })));
+  }), h(Text, {
+    dimColor: true
+  }, String(chip.count)))));
 }
 function rerunRow(ui, view) {
   const { Box, Button } = ui;
@@ -3130,23 +3136,31 @@ function hookHub(on, overrides) {
 }
 function hookPane(on, overrides) {
   on("ui.render", { component: "Pane", requestId: PANE }, async ($, e) => {
-    const badge = await read($, badgeAtom);
+    const [badge, isOn, now, filter, theme, ci, commands] = await Promise.all([
+      read($, badgeAtom),
+      $.state.get({ plugin: "modz", key: "isOn" }),
+      $.clock.now(),
+      read($, filterAtom),
+      read($, themeAtom),
+      read($, ciAtom),
+      read($, commandsAtom)
+    ]);
     const where = { root: badge.root ?? await $.session.cwd(), template: overrides.open, surface: e.surface };
-    const isHubOn = (await $.state.get({ plugin: "modz", key: "isOn" })).value === true;
+    const isHubOn = isOn.value === true;
     const goHome = () => void $.clock.now().then((at) => $.state.set(homeRef, { at })).catch(() => $.ui.log("test-badge: could not go back to MODZ", { to: "debug" }));
     const ui = $.ui.resolve(e);
     const tree = paneTree(ui, {
       badge,
-      now: await $.clock.now(),
+      now,
       columns: e.props.bodyColumns,
-      filter: await read($, filterAtom),
-      theme: await read($, themeAtom),
+      filter,
+      theme,
       isRich: e.surface !== "terminal",
       onOpen: (failure) => openFailure($, failure, where),
       onRerun: () => update($, rerunAtom, (count) => count + 1),
-      onFilter: (filter) => update($, filterAtom, () => filter),
-      ci: await read($, ciAtom),
-      commands: await read($, commandsAtom)
+      onFilter: (next) => update($, filterAtom, () => next),
+      ci,
+      commands
     });
     return pinned(e, withHome(ui, tree, isHubOn ? goHome : null));
   });

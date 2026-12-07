@@ -8166,7 +8166,7 @@ const PAD$6 = 2;
 const GAP$3 = 12;
 const TITLE$2 = 13;
 const SUB = 12;
-const ROW$1 = 13;
+const ROW = 13;
 const LINE$2 = 22;
 const TITLE_Y = 15;
 const LINES_TOP = TITLE_Y;
@@ -8220,23 +8220,23 @@ function gitLine(git, y, w) {
     ...git.add || git.del ? [{ text: "· ", cls: "lo" }] : [],
     { text: said.changes(git.changed), cls: "f-warn" }
   ] : [{ text: said.cleanNoChanges, cls: "mid" }];
-  const statusW = status.reduce((s, p) => s + measure$3(p.text, ROW$1, p.isBold), 0);
+  const statusW = status.reduce((s, p) => s + measure$3(p.text, ROW, p.isBold), 0);
   const nameRoom = w - 2 * PAD$6 - ICON_INDENT - statusW - GAP$3;
-  const name = fitMiddle(git.branch, Math.max(40, nameRoom), { size: ROW$1, isBold: true });
-  const branch = `<text x="${PAD$6 + ICON_INDENT}" y="${y}" font-size="${ROW$1}"><tspan font-weight="560" class="hi">${escape$1(name)}</tspan></text>`;
-  const right = `<text x="${w - PAD$6}" y="${y}" text-anchor="end" font-size="${ROW$1}">${spans(status, statusW + 4, ROW$1)}</text>`;
+  const name = fitMiddle(git.branch, Math.max(40, nameRoom), { size: ROW, isBold: true });
+  const branch = `<text x="${PAD$6 + ICON_INDENT}" y="${y}" font-size="${ROW}"><tspan font-weight="560" class="hi">${escape$1(name)}</tspan></text>`;
+  const right = `<text x="${w - PAD$6}" y="${y}" text-anchor="end" font-size="${ROW}">${spans(status, statusW + 4, ROW)}</text>`;
   return `${icon$1("branch", { x: PAD$6, y: y - ICON_LIFT, size: ICON$2 })}${branch}${right}`;
 }
 function costLine(cost, y, w) {
   const said = words$3();
   const [lead = "", tail = ""] = said.costTurn;
   const left = cost.turn ? [{ text: lead, cls: "mid" }, { text: cost.turn, cls: "hi", isBold: true, isNum: true }, { text: tail, cls: "mid" }] : [{ text: said.costNone, cls: "lo" }];
-  const leftW = left.reduce((s, p) => s + measure$3(p.text, ROW$1, p.isBold), 0);
+  const leftW = left.reduce((s, p) => s + measure$3(p.text, ROW, p.isBold), 0);
   const room = w - 2 * PAD$6 - ICON_INDENT;
   const right = cost.session ? said.costSession(cost.session) : "";
   const rightW = right ? measure$3(right, 12) + GAP$3 : 0;
   const isRightShown = right !== "" && leftW + rightW <= room;
-  const head = `<text x="${PAD$6 + ICON_INDENT}" y="${y}" font-size="${ROW$1}">${spans(left, room - (isRightShown ? rightW : 0), ROW$1)}</text>`;
+  const head = `<text x="${PAD$6 + ICON_INDENT}" y="${y}" font-size="${ROW}">${spans(left, room - (isRightShown ? rightW : 0), ROW)}</text>`;
   const tailText = isRightShown ? `<text x="${w - PAD$6}" y="${y}" text-anchor="end" font-size="12" class="lo">${escape$1(right)}</text>` : "";
   return `${icon$1("eye", { x: PAD$6, y: y - ICON_LIFT, size: ICON$2 })}${head}${tailText}`;
 }
@@ -8294,12 +8294,12 @@ function touchedRow(r, y, w) {
   const unit = r.cost ? ` ${words$3().tokUnit}` : "";
   const costW = r.cost ? measure$3(`${r.cost}${unit}`, 12) + GAP$3 : 0;
   const room = w - 2 * PAD$6 - wordW - diffW - costW - GAP$3;
-  const name = fitMiddle(r.name, Math.max(48, room * 0.7), { size: ROW$1 });
-  const dirRoom = room - measure$3(name, ROW$1) - 8;
+  const name = fitMiddle(r.name, Math.max(48, room * 0.7), { size: ROW });
+  const dirRoom = room - measure$3(name, ROW) - 8;
   const dir = r.dir && dirRoom > 24 ? fitMiddle(r.dir, dirRoom, { size: 12 }) : "";
   const base = y + ROW_BASE;
   const parts = [
-    `<text x="${PAD$6}" y="${base}" font-size="${ROW$1}"><tspan class="hi">${escape$1(name)}</tspan>${dir ? `<tspan dx="8" font-size="12" class="lo">${escape$1(dir)}</tspan>` : ""}</text>`,
+    `<text x="${PAD$6}" y="${base}" font-size="${ROW}"><tspan class="hi">${escape$1(name)}</tspan>${dir ? `<tspan dx="8" font-size="12" class="lo">${escape$1(dir)}</tspan>` : ""}</text>`,
     `<text x="${w - PAD$6}" y="${base}" text-anchor="end" font-size="12" class="${r.pill.role ? `f-${r.pill.role}` : "lo"}">${escape$1(r.pill.text)}</text>`
   ];
   if (diff) {
@@ -8993,7 +8993,7 @@ function nameColor(ctx, id, isHidden) {
     return pal.roles.warn.fg;
   return isHidden || underAny(id, ctx.ignored, ctx.t.root) ? pal.lo : pal.hi;
 }
-function desktopRow(ctx, r) {
+function desktopRow$1(ctx, r) {
   const { t } = ctx;
   const n = r.node;
   const isBright = ctx.bright.has(n.id);
@@ -9263,7 +9263,7 @@ function drawDesktop(ui, frame, act) {
   const toolRows = t.showTools ? TOOLBAR_OPEN_ROWS : TOOLBAR_ROWS;
   const fixed = lines(hero.drawn.height) + syncRows(t) + (touched ? lines(touched.drawn.height) : 0) + lines(section.drawn.height) + toolRows + FOOTER_ROWS;
   const ctx = rowCtx(s, room.width - 1, true);
-  const win = treeWindow(s, Math.max(MIN_BODY$1, room.bodyRows - fixed), { toSpec: (r) => desktopRow(ctx, r), colors: { thumb: pal.lineStrong, track: pal.line, note: pal.lo } });
+  const win = treeWindow(s, Math.max(MIN_BODY$1, room.bodyRows - fixed), { toSpec: (r) => desktopRow$1(ctx, r), colors: { thumb: pal.lineStrong, track: pal.line, note: pal.lo } });
   const bar = win.bar ? { ...win.bar, isOverlay: true } : null;
   if (t.showSize)
     act.sizes(unsized(t, win.rows));
@@ -14063,8 +14063,6 @@ function textWidth(text, size, weight = WEIGHT_LOW) {
 const settled = (spec) => spec.cue === undefined ? svgDoc$5(spec) : svgDoc$5({ width: spec.width, height: spec.height, theme: spec.theme, body: entering(spec.body, spec.cue), css: MOTION_CSS });
 const HEAD = 44;
 const GROUP = 28;
-const ROW = 62;
-const GUIDE_LINE = 16;
 const TEXT_X = 16;
 const GAP$2 = 6;
 function esc(text) {
@@ -14099,43 +14097,6 @@ function labelSvg(spec) {
   return { source: settled({ width: spec.width, height: GROUP, theme: spec.theme, body, cue: spec.cue }), alt: `${label}: ${count}`, height: GROUP };
 }
 const groupSvg = (spec) => labelSvg({ ...spec, label: catalogWords().groups[spec.group] });
-function stateWord(mod) {
-  const words = catalogWords();
-  if (!mod.isHealthy)
-    return { text: words.brokenWord, ink: "fg-danger" };
-  if (mod.isEnabled === false)
-    return { text: words.offWord, ink: "lo" };
-  return mod.isEnabled === null ? { text: words.stateUnknown, ink: "lo" } : null;
-}
-function stateLabel(mod) {
-  const words = catalogWords();
-  if (!mod.isHealthy)
-    return words.brokenWord;
-  if (mod.isEnabled === null)
-    return words.stateUnknown;
-  return mod.isEnabled ? words.onWord : words.offWord;
-}
-function rowSvg(spec) {
-  const { mod, width } = spec;
-  const asked = spec.guide === null || spec.guide === undefined ? "" : guideLine(spec.guide);
-  const height = asked === "" ? ROW : ROW + GUIDE_LINE;
-  const right = width - TEXT_X;
-  const versionText = mod.version === null ? "" : `v${mod.version}`;
-  const state = stateWord(mod);
-  const edge = [state?.text, versionText].filter(Boolean).join(" · ");
-  const name = fit(mod.name, right - TEXT_X - monoMeasure(edge, 11.5) - GAP$2 * 2, { size: 13, weight: 560 });
-  const isQuiet = mod.isEnabled === false;
-  const lineRoom = right - TEXT_X;
-  const body = [
-    `<text x="${TEXT_X}" y="21" style="font-size:13px;font-weight:560" class="${isQuiet ? "lo" : "hi"}">${esc(name)}</text>`,
-    edge === "" ? "" : `<text x="${right}" y="21" text-anchor="end" style="font-size:11.5px" class="num ${state?.ink ?? "lo"}">${esc(edge)}</text>`,
-    `<text x="${TEXT_X}" y="39" style="font-size:12px" class="${mod.isHealthy ? isQuiet ? "lo" : "mid" : "fg-danger"}">${esc(fit(mod.description, lineRoom, { size: 12 }))}</text>`,
-    `<text x="${TEXT_X}" y="55" style="font-size:11px" class="lo">${esc(fit(placeLine(mod), lineRoom, { size: 11 }))}</text>`,
-    asked === "" ? "" : `<text x="${TEXT_X}" y="${55 + GUIDE_LINE}" style="font-size:11px" class="mid">${esc(fit(asked, lineRoom, { size: 11 }))}</text>`
-  ].join("");
-  const alt = [`${[mod.name, versionText].filter(Boolean).join(" ")} · ${placeLine(mod)} · ${stateLabel(mod)} · ${mod.description}`, asked].filter(Boolean).join(" · ");
-  return { source: settled({ width, height, theme: spec.theme, body, cue: spec.cue }), alt, height };
-}
 
 const PX_PER_COLUMN$1 = 9;
 const WIDTH_MIN = 320;
@@ -14193,6 +14154,49 @@ function terminalRow(ui, mod, guide) {
     dimColor: true,
     wrap: "truncate"
   }, asked)));
+}
+function unusualWord(mod) {
+  const words = catalogWords();
+  if (!mod.isHealthy)
+    return words.brokenWord;
+  if (mod.isEnabled === false)
+    return words.offWord;
+  return mod.isEnabled === null ? words.stateUnknown : "";
+}
+function edgeOf(mod) {
+  const version = mod.version === null ? "" : `v${mod.version}`;
+  return { text: [unusualWord(mod), version].filter(Boolean).join(" · "), color: mod.isHealthy ? undefined : "error" };
+}
+function desktopRow(ui, mod, guide) {
+  const { Box, Text } = ui;
+  const edge = edgeOf(mod);
+  const isOff = mod.isEnabled === false;
+  const asked = guide === null ? "" : guideLine(guide);
+  return h(Box, {
+    key: `mod-${mod.name}`,
+    flexDirection: "column",
+    minWidth: 0,
+    ...DESKTOP_INSET
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Box, {
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0
+  }, h(Text, {
+    bold: true,
+    dimColor: isOff
+  }, mod.name)), edge.text === "" ? null : h(Text, {
+    color: edge.color,
+    dimColor: edge.color === undefined
+  }, edge.text)), mod.isHealthy ? h(Text, {
+    dimColor: isOff
+  }, mod.description) : h(Text, {
+    color: "error"
+  }, mod.description), h(Text, {
+    dimColor: true
+  }, placeLine(mod)), asked === "" ? null : h(Text, null, asked));
 }
 function installRow(ui, view, install) {
   const { Box, Button, Text } = ui;
@@ -14292,12 +14296,10 @@ function desktopTree(ui, view) {
   }, draw("head", [title, health], (cue) => headSvg({ width, theme: view.theme, title, meta: health.text, metaRole: health.isBad ? "danger" : null, cue })), installSection(ui, view, label("install", words.install, installsOf(view.market).length)), groupsOf(view).map(([group, list]) => h(Box, {
     key: `group-${group}`,
     flexDirection: "column"
-  }, draw(`eyebrow-${group}`, [group, list.length], (cue) => groupSvg({ width, theme: view.theme, group, count: list.length, cue })), list.map((mod) => {
-    const guide = guideFor(guides, mod);
-    return h(Box, {
-      key: `mod-${mod.name}`
-    }, draw(`row-${mod.name}`, [mod, guide], (cue) => rowSvg({ width, theme: view.theme, mod, guide, cue })));
-  }))));
+  }, draw(`eyebrow-${group}`, [group, list.length], (cue) => groupSvg({ width, theme: view.theme, group, count: list.length, cue })), h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, list.map((mod) => desktopRow(ui, mod, guideFor(guides, mod)))))));
 }
 function modzTree(ui, view) {
   const { Box } = ui;

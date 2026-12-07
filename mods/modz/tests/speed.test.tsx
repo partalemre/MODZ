@@ -8,7 +8,8 @@ import type { Disk } from '../hooks/market'
 import { stubWorld } from './world'
 
 const SLOW_MS = 300
-const pause = (ms: number) => new Promise(done => setTimeout(done, ms))
+declare const setTimeout: (work: () => void, ms: number) => unknown
+const pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms))
 const PANE = { plugin: 'modz', component: 'Pane', requestId: 'modz', surface: 'desktop', viewport: { columns: 100, rows: 40 }, props: { bodyColumns: 50 } } as const
 
 test("the village's four reads go side by side: the hub draws in about one read's time, not four", async ($: any, on: any) => {

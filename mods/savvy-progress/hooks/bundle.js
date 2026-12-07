@@ -3614,14 +3614,14 @@ function markChanges(before, now) {
 
 const STAGGER_MS = 45;
 const EASE = "cubic-bezier(.2,.8,.2,1)";
-const INK$4 = (cls) => `.${cls}{fill:#fff}@media (prefers-color-scheme: light){.${cls}{fill:#000}}`;
+const INK$3 = (cls) => `.${cls}{fill:#fff}@media (prefers-color-scheme: light){.${cls}{fill:#000}}`;
 const RULES = {
   "m-in": `.m-in{animation:m-in .2s ${EASE} both}@keyframes m-in{from{opacity:0;transform:translateY(4px)}}`,
   "m-fade": `.m-fade{animation:m-fade .5s ${EASE} both}@keyframes m-fade{from{opacity:0}}`,
   "m-grow": `.m-grow{transform-box:fill-box;transform-origin:left center;animation:m-grow .7s ${EASE} both}@keyframes m-grow{from{transform:scaleX(0)}}`,
   "m-px": `.m-px{transform-box:fill-box;transform-origin:center;animation:m-px .34s ${EASE} both}@keyframes m-px{from{opacity:0;transform:translateY(-10px) scale(.6)}}`,
   "m-pop": `.m-pop{transform-box:fill-box;transform-origin:center;animation:m-pop .32s ${EASE}}@keyframes m-pop{40%{transform:scale(1.14)}}`,
-  "m-flash": `${INK$4("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
+  "m-flash": `${INK$3("m-flash")}.m-flash{opacity:0;animation:m-flash 1.6s ease-out both}@keyframes m-flash{from{opacity:.14}to{opacity:0}}`,
   "m-from": `.m-from{transform-box:fill-box;transform-origin:left center;animation:m-from .32s ${EASE} both}@keyframes m-from{from{transform:scaleX(var(--m-from))}}`,
   "m-draw": `.m-draw{stroke-dasharray:1;animation:m-draw .32s ${EASE} .12s both}@keyframes m-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}`,
   "m-breathe": ".m-breathe{animation:m-breathe 1.8s ease-in-out infinite}@keyframes m-breathe{50%{opacity:.4}}",
@@ -3631,7 +3631,7 @@ const RULES = {
   "m-caret": ".m-caret{animation:m-caret 1s steps(1) infinite}@keyframes m-caret{50%{opacity:0}}",
   "m-sweep": ".m-sweep{transform-box:fill-box;transform-origin:center;animation:m-sweep 1.6s ease-in-out infinite}@keyframes m-sweep{25%{transform:rotate(-14deg)}75%{transform:rotate(14deg)}}",
   "m-ticks": `.m-ticks>*{animation:m-ticks 1.8s ${EASE} infinite}.m-ticks>:nth-child(2){animation-delay:.3s}.m-ticks>:nth-child(3){animation-delay:.6s}@keyframes m-ticks{0%,8%{opacity:0;transform:translateY(2px)}24%,84%{opacity:1;transform:none}to{opacity:0}}`,
-  "m-wash": `${INK$4("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
+  "m-wash": `${INK$3("m-wash")}.m-wash{opacity:0;transition:opacity .12s ${EASE}}svg:hover .m-wash{opacity:.06}`,
   "m-tile": `.m-tile{transform-box:fill-box;transform-origin:center;transition:transform .12s ${EASE}}svg:hover .m-tile{transform:translateY(-1px) scale(1.06)}`
 };
 const REDUCED = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
@@ -4182,7 +4182,7 @@ const specks = (width) => Array.from({ length: SPECKS }, (_, i) => {
   return `<rect class="speck" x="${x.toFixed(1)}" y="${(groundY(x) + 4 + rnd(i, 11) * 9).toFixed(1)}" width="1.6" height="1.6"/>`;
 }).join("");
 const LIGHT = { dawn: ["#FF9E6B", 0.07], dusk: ["#FF7A45", 0.1], night: ["#0A1236", 0.22] };
-function landOf$1(width, sky) {
+function landOf(width, sky) {
   const { phase } = sky;
   const under = (y) => `${curve(y, 0, width)}L${width} ${SCENE_H}L0 ${SCENE_H}Z`;
   const fadeOut = `<stop offset="0" stop-color="#fff"/><stop offset=".66" stop-color="#fff" stop-opacity=".6"/><stop offset=".9" stop-color="#fff" stop-opacity="0"/>`;
@@ -4425,7 +4425,7 @@ function onBackdrop(on) {
   }).catch(($, e, next) => next(e));
 }
 
-const INK$3 = "#1F1E1D";
+const INK$2 = "#1F1E1D";
 const stamp$1 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => {
   for (const run of row.matchAll(/(.)\1*/g)) {
     const c = map[run[0][0] ?? ""];
@@ -4450,11 +4450,11 @@ const eyesOf = (f, kind) => {
   const isTall = kind === "tall";
   const y = isTall ? 11 : 12;
   const h = isTall ? 3 : 2;
-  f([isWide ? 8 : 9, y, 2, h], INK$3);
+  f([isWide ? 8 : 9, y, 2, h], INK$2);
   if (kind === "wink")
-    f([19, 13, 3, 1], INK$3);
+    f([19, 13, 3, 1], INK$2);
   else
-    f([isWide ? 20 : 19, y, 2, h], INK$3);
+    f([isWide ? 20 : 19, y, 2, h], INK$2);
 };
 const crabBody = (f, arm, look) => {
   const c = look.shell;
@@ -4463,7 +4463,7 @@ const crabBody = (f, arm, look) => {
   f([23, 14 + (arm.front ?? 0), 4, 4], c, arm.cls);
   const face = arm.face ?? look.face;
   if (face)
-    face.forEach((box) => f(box, INK$3));
+    face.forEach((box) => f(box, INK$2));
   else
     eyesOf(f, look.eyes);
   f([7, 22, 2, 4], c, "la");
@@ -4502,13 +4502,13 @@ const WORK_COSTUMES = {
     crabBody(f, { front: -4, cls: "it" }, look);
     stamp$1(f, { x: 4, y: 3, rows: ["......kkkkkkkkkk......", ".....kkkkllkkkkkk.....", ".....kkkkkkkkwwwk.....", ".....bbbbbbbbwtwb.....", "kkkkkkkkkkkkkkkkkkkkkk", ".dddddddddddddddddddd."], map: { k: KILN.d, l: "#C8673F", b: KILN.m, d: "#6E2C12", w: WHITE, t } });
     stamp$1(f, { x: 7, y: 15, rows: ["dwwddwwddwwddwwd", "dwwddwwddwwddwwd", "..dd............", "..ww............", "..dd............", "..ww............", "..mm............"], map: { m: KILN.m, d: KILN.d, w: WHITE } });
-    stamp$1(f, { x: 23, y: 0, rows: [".....ww", "....www", "...wwwg", "...wwg.", "..wwg..", "..wg...", ".wg....", ".g.....", "k......", "k......"], map: { w: WHITE, g: KILN.d, k: INK$3 }, cls: "it" });
+    stamp$1(f, { x: 23, y: 0, rows: [".....ww", "....www", "...wwwg", "...wwg.", "..wwg..", "..wg...", ".wg....", ".g.....", "k......", "k......"], map: { w: WHITE, g: KILN.d, k: INK$2 }, cls: "it" });
     stamp$1(f, { x: 0, y: 7, rows: ["ggggg", "gwwwg", "gwtwg", "gwwwg", "gwtwg", "gwwwg", "ggggg"], map: { w: WHITE, g: EDGE$3, t: KILN.d } });
   },
   test: (f, t, look) => {
     crabBody(f, { front: -4, cls: "it" }, look);
     stamp$1(f, { x: 5, y: 3, rows: ["...o..oo...o..oo..o.", ".owwwwwwwwwwwwwwwwo.", "owwwowwwwwwwwwwowwwo", "owwwwwwwwwwwwwwwwwwo", "owowwwwwwwwwwwwwwowo", "owowwwwwwwwwwwwwwowo", "oo................oo", "o..................o"], map: { w: WHITE, o: EDGE$3 } });
-    stamp$1(f, { x: 7, y: 6, rows: [".ffffff..ffffff.", "kfccccfkkfccccfk", "kfccccfkkfccccfk", ".ffffff..ffffff."], map: { f: MOSS.d, c: "#A9D6F5", k: INK$3 } });
+    stamp$1(f, { x: 7, y: 6, rows: [".ffffff..ffffff.", "kfccccfkkfccccfk", "kfccccfkkfccccfk", ".ffffff..ffffff."], map: { f: MOSS.d, c: "#A9D6F5", k: INK$2 } });
     stamp$1(f, { x: 7, y: 15, rows: ["wwmm........mmww", "wwwmm......mmwww", "wwwwwmmmmmmwwwww", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwwwwwe", "eeeeeeeeeeeeeeee"], map: { w: WHITE, e: EDGE$3, m: MOSS.m, t } });
     stamp$1(f, { x: 23, y: 3, rows: ["..gg..", "..gg..", "..gg..", ".gllg.", "gllllg", "gllllg", "gggggg"], map: { g: "#B7C6D4", l: MOSS.m }, cls: "it" });
     f([25, 1, 1, 1], MOSS.m, "bub");
@@ -4535,7 +4535,7 @@ const WORK_COSTUMES = {
     crabBody(f, { front: -4, cls: "it" }, look);
     stamp$1(f, { x: 5, y: 3, rows: ["....wwwwwwwwwwww....", "..wwwwwwwwwwwwwwww..", ".wwwwwwwwwwwwwwwwww.", ".eeeeeeeeyyeeeeeeee.", "..nnnnnnnyynnnnnnn..", "..nnnnnnnnnnnnnnnn..", "kkkkkkkkkkkkkkkkkkkk"], map: { w: WHITE, e: EDGE$3, n: ORCHID.d, y: t, k: "#5E1A45" } });
     stamp$1(f, { x: 7, y: 15, rows: ["mmmmmmwwwwmmmmmm", "mmmmmmmwwmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: ORCHID.m, d: ORCHID.d, w: WHITE, a: AMBER.m } });
-    stamp$1(f, { x: 21, y: 3, rows: [".....rr", "...wwrr", ".wwwwrr", "kwwwwrr", "kwwwwrr", ".wwwwrr", "...wwrr", ".....rr"], map: { r: ORCHID.d, w: WHITE, k: INK$3 }, cls: "it" });
+    stamp$1(f, { x: 21, y: 3, rows: [".....rr", "...wwrr", ".wwwwrr", "kwwwwrr", "kwwwwrr", ".wwwwrr", "...wwrr", ".....rr"], map: { r: ORCHID.d, w: WHITE, k: INK$2 }, cls: "it" });
     stamp$1(f, { x: 28, y: 4, rows: ["s.", ".s", ".s", ".s", ".s", "s."], map: { s: ORCHID.m }, cls: "sig" });
   },
   plan: (f, t, look) => {
@@ -4658,18 +4658,18 @@ const COSTUMES = {
   },
   light: (f, t, look) => {
     crabBody(f, { front: -4 }, look);
-    stamp$1(f, { x: 6, y: 4, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".dddddddddddddddd.", ".kkkkkkkkkkkkkkkkr"], map: { r: IRIS.m, w: WHITE, d: IRIS.d, k: INK$3 } });
+    stamp$1(f, { x: 6, y: 4, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".dddddddddddddddd.", ".kkkkkkkkkkkkkkkkr"], map: { r: IRIS.m, w: WHITE, d: IRIS.d, k: INK$2 } });
     f([7, 15, 2, 7], IRIS.m);
     f([21, 15, 2, 7], IRIS.m);
     stamp$1(f, { x: 11, y: 15, rows: ["eeeeeeee", "ewwwkwwe", "ewwkkwwe", "ewwwkwwe", "ewwwkwwe", "eeeeeeee"], map: { e: EDGE$3, w: WHITE, k: t } });
     f([25, 0, 1, 10], STEEL.s);
-    stamp$1(f, { x: 26, y: 0, rows: ["wkwk", "kwkw", "wkwk", "kwkw"], map: { w: "#F8F6F1", k: INK$3 }, cls: "flag" });
+    stamp$1(f, { x: 26, y: 0, rows: ["wkwk", "kwkw", "wkwk", "kwkw"], map: { w: "#F8F6F1", k: INK$2 }, cls: "flag" });
   },
   explore: (f, t, look) => {
     crabBody(f, {}, look);
     stamp$1(f, { x: 5, y: 3, rows: [".kk..............kk.", ".kkk....kkkk....kkk.", "..kkkkkkkwwkkkkkkk..", "..kkkkkkkkkkkkkkkk..", ".gggggggggggggggggg."], map: { k: LAGOON.d, w: WHITE, g: AMBER.m } });
-    f([8, 10, 14, 1], INK$3);
-    f([18, 11, 4, 3], INK$3);
+    f([8, 10, 14, 1], INK$2);
+    f([18, 11, 4, 3], INK$2);
     stamp$1(f, { x: 7, y: 15, rows: ["wwwwwwwwwwwwwwww", "llllllllllllllll", "wwwwwwwwwwwwwwww", "tttttttttttttttt", "tttttttttttttttt", "ttwwwwwwwwwwwwww", "tt.............."], map: { w: WHITE, l: LAGOON.m, t } });
     f([27, 5, 1, 9], STEEL.h, "it");
     f([28, 6, 1, 8], STEEL.d, "it");
@@ -4948,7 +4948,7 @@ function planWords(steps) {
     return { at: t().stripPlanDone(steps.length), subject: "" };
   return { at: t().stripPlanAt(index + 1, steps.length), subject: current.subject };
 }
-const INK$2 = { ok: "success", warn: "warning", danger: "error" };
+const INK$1 = { ok: "success", warn: "warning", danger: "error" };
 const SEVERITY = { ok: 1, warn: 2, danger: 3 };
 const loudest = (row) => row.reduce((top, slot) => {
   const tone = slot.chip.tone;
@@ -4993,7 +4993,7 @@ function factOf(ui, slot, isLoud) {
     onPress: slot.press
   }), h(Text, {
     tabular: true,
-    ...tone === undefined || !isLoud ? {} : { color: INK$2[tone] }
+    ...tone === undefined || !isLoud ? {} : { color: INK$1[tone] }
   }, valueText(slot.chip)));
 }
 function planLine(ui, steps, onPress) {
@@ -5016,7 +5016,7 @@ function planLine(ui, steps, onPress) {
     flexShrink: 1,
     minWidth: 0
   }, h(Text, null, plan.subject === "" ? h(Text, {
-    color: INK$2.ok
+    color: INK$1.ok
   }, "✓ ") : "", h(Text, {
     bold: true
   }, plan.at), plan.subject === "" ? "" : `: ${plan.subject}`)));
@@ -5697,7 +5697,7 @@ function mateX(g) {
   const spots = g.at.length < 2 ? [g.x0, g.x1] : gaps;
   return spots.reduce((best, x) => Math.abs(x - g.stand) >= Math.abs(best - g.stand) ? x : best);
 }
-const mark$1 = (x) => CRAB$1.flatMap((row, r) => [...row].flatMap((c, i) => c === "X" ? [`<rect class="f-edit" x="${(x + i * PIXEL.pitch).toFixed(1)}" y="${(4 + r * PIXEL.pitch).toFixed(1)}" width="${PIXEL.cell}" height="${PIXEL.cell}"/>`] : [])).join("");
+const mark = (x) => CRAB$1.flatMap((row, r) => [...row].flatMap((c, i) => c === "X" ? [`<rect class="f-edit" x="${(x + i * PIXEL.pitch).toFixed(1)}" y="${(4 + r * PIXEL.pitch).toFixed(1)}" width="${PIXEL.cell}" height="${PIXEL.cell}"/>`] : [])).join("");
 const MARK_W = Math.max(...CRAB$1.map((row) => row.length)) * PIXEL.pitch;
 const widthOf = (said, maxW) => {
   const lead = said.name === "" ? 0 : textWidth(said.name, SPEECH.size) * BOLD + SPEECH.gap;
@@ -5713,7 +5713,7 @@ function words(said, w) {
   const textAt = markAt + (said.isAgent ? MARK_W + SPEECH.gap : 0);
   const text = fitText(said.text, SPEECH.size, w - textAt - SPEECH.pad);
   const who = name === "" ? "" : `<text class="t" x="${SPEECH.pad}" y="${y.toFixed(1)}" font-family="${FONT}" font-size="${SPEECH.size}" font-weight="600">${xml(name)}</text>`;
-  return `${who}${said.isAgent ? mark$1(markAt) : ""}<text class="s" x="${textAt.toFixed(1)}" y="${y.toFixed(1)}" font-family="${FONT}" font-size="${SPEECH.size}">${xml(text)}</text>`;
+  return `${who}${said.isAgent ? mark(markAt) : ""}<text class="s" x="${textAt.toFixed(1)}" y="${y.toFixed(1)}" font-family="${FONT}" font-size="${SPEECH.size}">${xml(text)}</text>`;
 }
 const bubbleAt = (said, o) => {
   const { h } = SPEECH;
@@ -5932,7 +5932,7 @@ function sceneSvg(spec) {
 function inner(spec) {
   const lay = layoutOf$1(spec);
   const box = { width: spec.width, height: SCENE_H };
-  const land = landOf$1(spec.width, spec.sky);
+  const land = landOf(spec.width, spec.sky);
   const x = spec.talk === undefined ? undefined : mateX(lay);
   const mate = spec.talk === undefined || x === undefined ? undefined : mateSvg({ talk: spec.talk, x, stand: lay.stand, width: spec.width });
   const crew = crewSvg({ box, at: lay.at, standIndex: lay.standIndex, stand: lay.stand, steps: spec.steps, helpers: spec.helpers ?? [], now: spec.now ?? 0 });
@@ -8607,7 +8607,7 @@ function onTranscript(on) {
 const FOOT_ROWS = { rest: 4, tall: 14 };
 const FOOT_CELL = { w: 8.4, h: 17 };
 const FOOT_SAMPLE = 4;
-const LIFT = { path: 4, ground: 8 };
+const LIFT = { path: 8, ground: 1 };
 const PATH_PT = 2;
 const PATH_STEP = 0.5;
 const INSET = { from: 26, to: 44, flag: 16 };
@@ -8615,10 +8615,9 @@ const GRID = { w: 30, feet: 26 };
 const DOT = 1.4;
 const CRAB_PT = GRID.w * DOT;
 const GAP_PT = CRAB_PT * 0.86;
-const INK$1 = { ok: "#6FC593", okDeep: "#1F6E43", run: "#B19CF3" };
+const INK = { ok: "#6FC593", okDeep: "#1F6E43", run: "#B19CF3" };
 const riseAt = (props, x) => props.rise[Math.max(0, Math.min(props.rise.length - 1, Math.round(x / FOOT_SAMPLE)))] ?? 0;
 const pathAt = (props, x) => LIFT.path + riseAt(props, x);
-const groundAt = (props, x) => pathAt(props, x) + LIFT.ground;
 function layout(props, cols) {
   const from = INSET.from;
   const to = Math.max(from, cols * FOOT_CELL.w - INSET.to);
@@ -8641,61 +8640,46 @@ function ink(ui, rows, box) {
     backgroundColor: box.c
   });
 }
-function round(ui, rows, at) {
-  const lines = Array.from({ length: Math.round(at.r * 2) }, (_, i) => i - at.r + 0.5);
-  return lines.flatMap((dy) => {
-    const half = Math.sqrt(Math.max(0, at.r ** 2 - dy ** 2));
-    const inner = at.hole === undefined ? 0 : Math.sqrt(Math.max(0, at.hole ** 2 - dy ** 2));
-    const row = { lift: at.lift + dy - 0.5, h: 1, c: at.c };
-    if (inner === 0)
-      return [ink(ui, rows, { key: `${at.key}${dy}`, x: at.x - half, w: half * 2, ...row })];
-    return [ink(ui, rows, { key: `${at.key}${dy}l`, x: at.x - half, w: half - inner, ...row }), ink(ui, rows, { key: `${at.key}${dy}r`, x: at.x + inner, w: half - inner, ...row })];
-  });
-}
-const TICK = [[-2.6, 0.2], [-1.8, -0.7], [-1, -1.6], [-0.2, -0.8], [0.6, 0.1], [1.4, 1], [2.2, 1.9]];
-const MARKS_FULL_MAX = 10;
-const tick = (ui, rows, at) => TICK.map(([dx, dy], i) => ink(ui, rows, { key: `${at.key}t${i}`, x: at.x + dx - 0.7, lift: at.lift + dy - 0.7, w: 1.5, h: 1.5, c: INK$1.ok }));
-function mark(ui, rows, at) {
-  if (at.isPlain && at.state !== "now")
-    return round(ui, rows, { ...at, r: at.state === "done" ? 2.5 : 1.5, c: at.state === "done" ? INK$1.ok : "inactive" });
-  if (at.state === "done")
-    return [...round(ui, rows, { ...at, r: 5, c: INK$1.okDeep }), ...tick(ui, rows, at)];
-  if (at.state === "now")
-    return [...round(ui, rows, { ...at, key: `${at.key}o`, r: 5.5, hole: 4, c: INK$1.run }), ...round(ui, rows, { ...at, key: `${at.key}i`, r: 2.5, c: INK$1.run })];
-  return round(ui, rows, { ...at, r: 3.5, hole: 2.3, c: "inactive" });
-}
-function path(ui, props, room) {
-  const lay = layout(props, room.cols);
-  const reached = props.steps.findLastIndex((step) => step.state !== "next");
-  const until = lay.steps[reached] ?? lay.from;
+const walkedTo = (props, lay) => lay.steps[props.steps.findLastIndex((step) => step.state !== "next")] ?? lay.from;
+function runsOf(props, span, fine) {
   const runs = [];
-  for (let x = lay.from;x < lay.to; x += FOOT_SAMPLE) {
-    const next = { lift: Math.round(pathAt(props, x) / PATH_STEP) * PATH_STEP, isWalked: x < until };
+  for (let x = 0;x < span.to; x += FOOT_SAMPLE) {
+    const next = { lift: Math.round(pathAt(props, x) / fine) * fine, isWalked: x < span.walked };
     const last = runs.at(-1);
     if (last !== undefined && last.lift === next.lift && last.isWalked === next.isWalked)
       last.w += FOOT_SAMPLE;
     else
       runs.push({ x, w: FOOT_SAMPLE, ...next });
   }
-  const isAllDone = props.steps.length > 0 && props.steps.every((step) => step.state === "done");
-  const flag = { x: lay.to + INSET.flag, lift: groundAt(props, lay.to + INSET.flag), c: isAllDone ? INK$1.ok : "inactive" };
+  return runs;
+}
+const TURF = [
+  { under: 0, h: 2.5, c: "#2F6B48" },
+  { under: 2.5, h: 3, c: "#21503A" }
+];
+const GROUND_STEP = 1;
+const AHEAD = { turf: 2.5, c: "#1D3A2F", path: 1 };
+function land(ui, props, cols) {
+  const rows = FOOT_ROWS.rest;
+  const span = { to: cols * FOOT_CELL.w, walked: walkedTo(props, layout(props, cols)) };
+  const coarse = runsOf(props, span, GROUND_STEP);
   return [
-    ...runs.map((run, i) => ink(ui, room.rows, { key: `p${i}`, x: run.x, w: run.w, lift: run.lift - PATH_PT / 2, h: PATH_PT, c: run.isWalked ? INK$1.ok : "subtle" })),
-    ...props.steps.flatMap((step, i) => mark(ui, room.rows, { key: `m${i}`, x: lay.steps[i] ?? 0, lift: pathAt(props, lay.steps[i] ?? 0), state: step.state, isPlain: props.steps.length > MARKS_FULL_MAX })),
-    ink(ui, room.rows, { key: "pole", ...flag, w: 1.5, h: 17 }),
-    ink(ui, room.rows, { key: "flag", ...flag, x: flag.x + 1.5, lift: flag.lift + 11, w: 8, h: 6 })
+    ...coarse.map((run, i) => ink(ui, rows, { key: `q${i}`, x: run.x, w: run.w, lift: 0, h: run.lift, c: "inverseText" })),
+    ...coarse.flatMap((run, i) => run.isWalked ? TURF.map((band, k) => ink(ui, rows, { key: `t${k}-${i}`, x: run.x, w: run.w, lift: Math.max(0, run.lift - band.under - band.h), h: Math.min(band.h, Math.max(0, run.lift - band.under)), c: band.c })) : [ink(ui, rows, { key: `u${i}`, x: run.x, w: run.w, lift: Math.max(0, run.lift - AHEAD.turf), h: Math.min(AHEAD.turf, run.lift), c: AHEAD.c })]),
+    ...runsOf(props, span, PATH_STEP).map((run, i) => {
+      const thick = run.isWalked ? PATH_PT : AHEAD.path;
+      return ink(ui, rows, { key: `p${i}`, x: run.x, w: run.w, lift: run.lift - thick / 2, h: thick, c: run.isWalked ? INK.ok : "inactive" });
+    })
   ];
 }
-const growth = (ui, props, at) => props.things.filter((thing) => thing.isFront === at.isFront).flatMap((thing, i) => thing.boxes.map(([c, x, y, w, tall], k) => ink(ui, at.rows, { key: `g${at.isFront ? "f" : "b"}${i}-${k}`, x: thing.x + x, lift: groundAt(props, thing.x) - y - tall, w, h: tall, c })));
-const land = (ui, props, cols) => [
-  ...growth(ui, props, { rows: FOOT_ROWS.rest, isFront: false }),
-  ...path(ui, props, { cols, rows: FOOT_ROWS.rest }),
-  ...growth(ui, props, { rows: FOOT_ROWS.rest, isFront: true })
-];
+function lifeFacts(props, cols) {
+  const lay = layout(props, cols);
+  return { walked: walkedTo(props, lay), flag: lay.to + INSET.flag, isAllDone: props.steps.length > 0 && props.steps.every((step) => step.state === "done") };
+}
 
 const FOOT_STEPS_MAX = 24;
 const FOOT_HELPERS_MAX = 5;
-const INK = { tuft: "#5FA86A", rock: "subtle", stem: "inactive", "f-plan": "#E07BC0", "f-warn": "#E9B949", "f-danger": "#F2727F" };
+const NIGHT = ["night", "dusk"];
 function stacked(rects) {
   const kept = [];
   const sorted = [...rects].sort((one, two) => one[0] - two[0] || one[2] - two[2] || one[1] - two[1]);
@@ -8709,11 +8693,7 @@ function stacked(rects) {
   }
   return kept;
 }
-function landOf(wide) {
-  const rise = Array.from({ length: Math.ceil(wide / FOOT_SAMPLE) + 1 }, (_, i) => Math.round(riseAt$1(i * FOOT_SAMPLE) * 2) / 2);
-  const things = thingsAt(wide).map((thing) => ({ x: Math.round(thing.x), isFront: thing.isFront, boxes: thing.boxes.map(([cls, ...box]) => [INK[cls] ?? "subtle", ...box]) }));
-  return { rise, things };
-}
+const riseOf = (wide) => Array.from({ length: Math.ceil(wide / FOOT_SAMPLE) + 1 }, (_, i) => Math.round(riseAt$1(i * FOOT_SAMPLE) * 2) / 2);
 const plain = (lines) => lines.map(({ text, label, isBold }) => ({ text, ...label === undefined ? {} : { label }, ...isBold ? { isBold } : {} }));
 function footOf(spec, cols) {
   const lay = layoutOf$1(spec);
@@ -8722,7 +8702,9 @@ function footOf(spec, cols) {
   const main = spec.crew.find((a) => a.isMain === true);
   return {
     cols,
-    ...landOf(cols * FOOT_CELL.w),
+    rise: riseOf(cols * FOOT_CELL.w),
+    isNight: NIGHT.includes(spec.sky.phase),
+    isLively: spec.mood === "working",
     steps: steps.map((step, i) => ({ state: isDone$1(step) ? "done" : i === lay.standIndex && step.status === "in_progress" ? "now" : "next", lines: plain(stoneLines(step, i, lay)) })),
     stand: spec.steps.length === 0 ? -1 : lay.standIndex / Math.max(1, spec.steps.length - 1),
     lead: { id: "lead", rects: stacked(crabRects(leadDress(spec))), lines: plain(leadCard(spec)), isMoving: main !== undefined, isNew: false, isLeaving: false },
@@ -8749,6 +8731,7 @@ function onFoot(on) {
     const cols = Math.max(COLS_MIN, Math.min(BOX.max, Math.floor((room.floatColumns ?? 0) - BOX.margin)));
     const { Box, Client } = ui;
     const props = footOf(await sceneFacts(stripIo($), SPEC_PX), cols);
+    const life = { cols, rise: props.rise, isNight: props.isNight, isLively: props.isLively, ...lifeFacts(props, cols) };
     return h(Box, {
       width: 0,
       height: 1
@@ -8765,6 +8748,16 @@ function onFoot(on) {
       width: cols,
       height: FOOT_ROWS.rest
     }, land(ui, props, cols)), h(Box, {
+      position: "absolute",
+      left: 0,
+      bottom: 0,
+      width: cols
+    }, h(Client, {
+      key: "savvy-foot-life",
+      module: "./foot-life.tsx",
+      props: life,
+      width: cols
+    })), h(Box, {
       position: "absolute",
       left: 0,
       bottom: 0,

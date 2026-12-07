@@ -2085,25 +2085,29 @@ async function goHome($) {
     $.ui.log("hud-pro: could not go back to the hub", { to: "debug" });
   }
 }
-async function cardData($) {
-  return {
-    view: await breakdownView($),
-    turns: await read($, contextTurnsAtom$2),
-    lastCompact: await read($, lastCompactAtom),
-    isCompacting: await read($, compactingAtom),
-    compact: () => compactNow($)
-  };
-}
-async function sectionsOf($, usage) {
-  const nowMs = await $.clock.now();
-  const published = [
-    (await $.state.get({ plugin: "session-budget", key: "section" })).value,
-    (await $.state.get({ plugin: "cache-tax", key: "section" })).value,
-    (await $.state.get({ plugin: "effort-router", key: "section" })).value
-  ];
-  const pace = paceOf({ usage, history: await read($, historyAtom$1), nowMs });
-  const own = isUnreadOf(usage) ? [] : [paceSection({ pace, shares: await read($, sharesAtom$1), nowMs })];
-  return [...own, ...published.filter(isSection)];
+async function paneFacts($) {
+  const [, turn, isOn, usage, history, nowMs, view, turns, lastCompact, isCompacting, live, past, range, focus, ...published] = await Promise.all([
+    $.state.get({ plugin: "hud-pro", key: "beat" }),
+    read($, turnAtom$1),
+    $.state.get({ plugin: "modz", key: "isOn" }),
+    read($, usageAtom$2),
+    read($, historyAtom$1),
+    $.clock.now(),
+    breakdownView($),
+    read($, contextTurnsAtom$2),
+    read($, lastCompactAtom),
+    read($, compactingAtom),
+    read($, liveAtom$1),
+    read($, pastAtom$1),
+    read($, rangeAtom$1),
+    read($, focusAtom$1),
+    $.state.get({ plugin: "session-budget", key: "section" }).then((got) => got.value),
+    $.state.get({ plugin: "cache-tax", key: "section" }).then((got) => got.value),
+    $.state.get({ plugin: "effort-router", key: "section" }).then((got) => got.value)
+  ]);
+  const [shown, shares] = await Promise.all([turn.requests > 0 ? turn : read($, lastTurnAtom$1), isUnreadOf(usage) ? null : read($, sharesAtom$1)]);
+  const own = shares === null ? [] : [paceSection({ pace: paceOf({ usage, history, nowMs }), shares, nowMs })];
+  return { isHubOn: isOn.value === true, usage, history, turn: shown, nowMs, card: { view, turns, lastCompact, isCompacting }, isLive: live, past, range, focus, sections: [...own, ...published.filter(isSection)] };
 }
 async function pressSection($, section, action) {
   try {
@@ -2115,26 +2119,24 @@ async function pressSection($, section, action) {
 }
 function onPane(on) {
   on("ui.render", { component: "Pane", requestId: PANE$1 }, async ($, e) => {
-    await $.state.get({ plugin: "hud-pro", key: "beat" });
-    const turn = await read($, turnAtom$1);
     const ui = $.ui.resolve(e);
-    const isHubOn = (await $.state.get({ plugin: "modz", key: "isOn" })).value === true;
-    const usage = await read($, usageAtom$2);
+    const f = await paneFacts($);
+    const card = { ...f.card, compact: () => compactNow($) };
     const tree = paneTree(ui, {
-      usage,
-      history: await read($, historyAtom$1),
-      turn: turn.requests > 0 ? turn : await read($, lastTurnAtom$1),
+      usage: f.usage,
+      history: f.history,
+      turn: f.turn,
       columns: e.props.bodyColumns,
-      nowMs: await $.clock.now(),
-      card: await cardData($),
-      isLive: await read($, liveAtom$1),
-      forecasts: await forecastsOf$1($, usage),
-      past: pastViewOf(await read($, pastAtom$1), { range: await read($, rangeAtom$1), choose: (range) => void update($, rangeAtom$1, () => range) }),
-      sections: { sections: await sectionsOf($, usage), press: (section, action) => void pressSection($, section, action) },
-      focus: await read($, focusAtom$1),
+      nowMs: f.nowMs,
+      card,
+      isLive: f.isLive,
+      forecasts: forecastsFrom({ history: f.history, turns: f.card.turns, usage: f.usage }),
+      past: pastViewOf(f.past, { range: f.range, choose: (range) => void update($, rangeAtom$1, () => range) }),
+      sections: { sections: f.sections, press: (section, action) => void pressSection($, section, action) },
+      focus: f.focus,
       ...e.surface !== "terminal" && "Svg" in ui ? { svg: ui.Svg } : {}
     });
-    return pinned(e, isHubOn ? withHome(ui, { tree, goHome: () => void goHome($) }) : tree);
+    return pinned(e, f.isHubOn ? withHome(ui, { tree, goHome: () => void goHome($) }) : tree);
   });
 }
 async function isOutranked($) {

@@ -1,9 +1,11 @@
-import type { CrabMood } from '../types'
+import type { CrabMood, SkyGround } from '../types'
 import type { Was } from './backdrop-change'
 import { ARC_STEPS, farY, glowDef, heavens, HORIZON, meteorCss, SKY_FRAME, SUN, washCss } from './backdrop-sky'
 import type { Frame } from './backdrop-sky'
 import { fromFoot, WORLD_FRAME } from './backdrop-world'
-import { fogBanks, H, snowCap, W, weatherCss } from './backdrop-weather'
+import { fogBanks, H, snowCap, W, weatherCss, weatherInkCss } from './backdrop-weather'
+import { skyLookOf } from './sky-look'
+import type { SkyLook } from './sky-look'
 import { rnd } from './strip-land'
 import type { Sky } from './sun'
 
@@ -71,8 +73,8 @@ const embers = (): string =>
     return `<rect class="b-em" x="${x}" y="${(midY(Number(x)) - 6).toFixed(0)}" width="${size}" height="${size}" style="${beat};--b-rise:${(-150 - rnd(i, 35) * 170).toFixed(0)}px"/>`
   }).join('')
 
-const css = (sky: Sky, moving: string): string => `<style>:root{color-scheme:light dark}
-${washCss(sky, 'b-s')}
+const css = (sky: Sky, moving: string, look: SkyLook): string => `<style>:root{color-scheme:light dark}
+${washCss(sky, 'b-s', look)}
 .b-far{fill:#000;opacity:.04}.b-mid{fill:#000;opacity:.05}.b-near{fill:#000;opacity:.07}.b-pine{fill:#000;opacity:.2}
 .b-star{fill:#fff;opacity:0}.b-sun{opacity:.9}.b-hz{opacity:.16}.b-veil{fill:#000;opacity:.05}.b-moon{fill:#7C88B0}
 @media (prefers-color-scheme: dark){.b-far{fill:#000;opacity:.2}.b-mid{fill:#000;opacity:.22}.b-near{fill:#000;opacity:.42}.b-pine{fill:#000;opacity:.55}
@@ -86,28 +88,30 @@ ${washCss(sky, 'b-s')}
 @keyframes b-fall{0%{transform:translate(18px,-60px);opacity:0}15%,85%{opacity:1}100%{transform:translate(-18px,60px);opacity:0}}
 .b-in{animation:b-in 1.4s ease-out backwards}@keyframes b-in{from{opacity:0}}
 ${meteorCss}
-${weatherCss}${moving}
+${weatherInkCss(look)}${weatherCss}${moving}
 @media (prefers-reduced-motion: reduce){*{animation:none!important}}
 </style>`
 
 /**
  * `at`: the clock in ms, which only places the clouds on their round; without it they start where they are drawn.
  * `was`: the sky it is moving on from, while that change plays (backdrop.tsx keeps it for SETTLE_MS).
+ * `ground`: what the look in use mixes the sky over (skins' `ground`); without it, Tidemark's.
  */
-export type BackdropSpec = { sky: Sky; mood: CrabMood; at?: number; was?: Was | undefined }
+export type BackdropSpec = { sky: Sky; mood: CrabMood; at?: number; was?: Was | undefined; ground?: SkyGround | null }
 
 /** What the drawing shows, the clouds' place aside: while this stays the same, the drawing on screen is kept. Nothing
  *  of the window's layout is in it, so a side panel opening or closing never has it made again. */
-export const backdropKey = ({ sky, mood }: BackdropSpec): string => [sky.phase, Math.round(sky.at * ARC_STEPS), sky.weather ?? '', mood].join(' ')
+export const backdropKey = ({ sky, mood, ground }: BackdropSpec): string => [sky.phase, Math.round(sky.at * ARC_STEPS), sky.weather ?? '', mood, skyLookOf(ground).key].join(' ')
 
 const SECOND_MS = 1000
 
 // The air (backdrop-sky.ts) and its style, for the clock `at`, laid out by `frame`: the wash first, then the old one
 // fading, what lies under the light, the light, and what passes over it.
-function airOf({ sky, at = 0, was }: BackdropSpec, frame: Frame): { style: string; wash: string; back: string; light: string; front: string } {
-  const drawn = heavens(sky, { seconds: Math.floor(at / SECOND_MS), at, was, frame })
+function airOf({ sky, at = 0, was, ground }: BackdropSpec, frame: Frame): { style: string; wash: string; back: string; light: string; front: string } {
+  const look = skyLookOf(ground)
+  const drawn = heavens(sky, { seconds: Math.floor(at / SECOND_MS), at, was, frame, look })
 
-  return { style: css(sky, drawn.css), wash: frame.wash('b-sky', 'b-s') + drawn.was, back: drawn.back, light: drawn.light, front: drawn.front }
+  return { style: css(sky, drawn.css, look), wash: frame.wash('b-sky', 'b-s') + drawn.was, back: drawn.back, light: drawn.light, front: drawn.front }
 }
 
 const moodGlow = (mood: CrabMood, place: { cx: string; cy: number; rx: string }): string => {

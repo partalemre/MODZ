@@ -1,6 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On } from 'claude-code'
 
+import type { SkyGround } from '../types'
 import { stripIo } from './band-io'
 import { isMoved, SETTLE_MS } from './backdrop-change'
 import type { Was } from './backdrop-change'
@@ -23,6 +24,8 @@ const skyStep = atom({ plugin: 'savvy-progress', key: 'skyStep' } as const, '')
 // The sky the backdrop shows (its phase, the sun's step, the weather), for the modz panel's village to show the same
 // one. Written only when it changes: a couple of times an hour.
 const shownSky = atom({ plugin: 'savvy-progress', key: 'sky' } as const, null as Sky | null)
+// What the look in use mixes the sky over, written by skins as it paints the look: written, the sky is drawn again.
+const ground = atom({ plugin: 'skins', key: 'ground' } as const, null as SkyGround | null)
 
 type Ui = Record<string, any>
 
@@ -37,7 +40,7 @@ const specOf = async ($: EngineInterface): Promise<BackdropSpec> => {
   const at = await io.now()
   const sky = { ...skyOf(at, await io.place().catch(() => undefined)), weather: await io.weather().catch(() => undefined) }
 
-  return { sky, mood: (await read($, crab)).mood, at }
+  return { sky, mood: (await read($, crab)).mood, at, ground: await read($, ground) }
 }
 
 // The drawing last made: kept while what it shows is the same, so the app keeps its frame and the loops go on.

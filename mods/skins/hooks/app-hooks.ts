@@ -3,18 +3,21 @@
 // stood in the app's own grey from before 17:14 until the same prefs were written again at 17:20, with `app` and
 // `world` both on; what took the look was not isolated. So the look is put back wherever it can have gone, not only
 // where the prefs are written.
-import { atom, read } from 'claude-code'
+import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On } from 'claude-code'
 
 import type { Prefs } from '../types'
 import { forgetActive } from './active-cache'
-import { type AppTheme, appPainter } from './app-look'
+import { type AppTheme, appColors, appPainter, groundOfSkin } from './app-look'
+import type { SkyGround } from './sky-ground'
 import { DEFAULT_PREFS } from './command'
 import { resolveSkin } from './custom'
 import { say } from './words'
 
 const prefsAtom = atom({ plugin: 'skins', key: 'prefs' } as const, DEFAULT_PREFS)
 const customAtom = atom({ plugin: 'skins', key: 'custom' } as const, {})
+// What the sky behind the chat is mixed over (sky-ground.ts); null while the app keeps its own colours.
+const groundAtom = atom({ plugin: 'skins', key: 'ground' } as const, null as SkyGround | null)
 
 const painter = appPainter()
 
@@ -28,9 +31,14 @@ async function paint($: EngineInterface, prefs: Prefs, isAsked: boolean): Promis
     clear: () => $.theme.clear(),
   }
   const skin = prefs.app ? resolveSkin(prefs.skin, await read($, customAtom)) : undefined
+  const colors = skin === undefined ? undefined : appColors(skin)
+  const ground = skin !== undefined && colors !== undefined ? groundOfSkin(skin, colors) : null
 
   try {
-    const isFit = await painter.paint(theme, { skin, isSky: prefs.sky, isWorld: prefs.world })
+    // Told before the look is set, so the sky is drawn anew in the look's colours in the same act; written only when
+    // it changed, since the look is put back at every turn's start and a write has the sky drawn again.
+    if (JSON.stringify(await read($, groundAtom)) !== JSON.stringify(ground)) await update($, groundAtom, () => ground)
+    const isFit = await painter.paint(theme, { skin, isSky: prefs.sky, isWorld: prefs.world, ground })
     if (!isFit && isAsked) $.ui.toast(say().appUnfit(prefs.skin))
   } catch (error) {
     $.ui.log(`skins: app colours not set: ${String(error)}`, { to: 'debug' })

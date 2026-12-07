@@ -775,7 +775,7 @@ const LAGOON = { m: "#5CC8C2", d: "#12757A" };
 const MOSS = { m: "#6FC593", d: "#1F6E43" };
 const ORCHID = { m: "#E07BC0", d: "#A8337F" };
 const AMBER = { m: "#E9B949", d: "#8A6000" };
-const FLARE = { m: "#F2727F", d: "#C0263A" };
+const FLARE$1 = { m: "#F2727F", d: "#C0263A" };
 const WHITE = "#F4F3EE";
 const EDGE$1 = "#B4B2A6";
 const STEEL = { s: "#9AA1AB", h: "#D5DAE0", d: "#6E757F" };
@@ -930,7 +930,7 @@ const drawnLookOf = (a) => {
   return a.outside ? { ...look, shell: OUTSIDE_SHELL[a.outside.worker] } : look;
 };
 
-const lookOf$2 = (a) => {
+const lookOf$3 = (a) => {
   const look = drawnLookOf(a);
   if (a.outside)
     return { ...look, name: `${t().outside.badges[a.outside.worker]} · ${look.name}` };
@@ -977,7 +977,7 @@ function openChildOf(a, list) {
   if (a.agentId === undefined)
     return;
   const child = list.filter((kid) => kid.parentId === a.agentId && kid.status === "running").at(-1);
-  return child === undefined ? undefined : lookOf$2(child).name;
+  return child === undefined ? undefined : lookOf$3(child).name;
 }
 function afterAnswer(a, answered, o) {
   const child = openChildOf(a, o.list);
@@ -1689,7 +1689,7 @@ const GH_NOUNS = new Set(["pr", "issue", "run", "workflow", "release", "repo"]);
 const GH_LOOKS = new Set(["", "list", "view", "status", "checks", "diff"]);
 const WRITERS = new Set(["echo", "printf", "cat", "tee"]);
 const LOCAL = /^(?:https?:\/\/)?((?:localhost|127(?:\.\d+){3}|0\.0\.0\.0|\[::1\])(?::\d+)?)(?:[/?#]|$)/i;
-const lookOf$1 = (args) => ({
+const lookOf$2 = (args) => ({
   verb: args[0] ?? "",
   plain: args.filter((arg) => arg !== "" && !isFlag(arg)),
   has: (...flags) => args.some((arg) => flags.includes(arg)),
@@ -1756,7 +1756,7 @@ function ghSpecial(look, args) {
 }
 function specialOf(call) {
   const name = base(call.name);
-  const look = lookOf$1(call.args);
+  const look = lookOf$2(call.args);
   if (call.fetched !== undefined)
     return { say: "runFetched", kind: "run", x: call.fetched };
   const local = name === "curl" || name === "wget" ? call.args.map((arg) => LOCAL.exec(arg)?.[1]).find(Boolean) : undefined;
@@ -3120,13 +3120,13 @@ const plannedTierOf = (tier) => Object.hasOwn(TIER_MODEL, tier) ? tier : "other"
 
 const EYES = ["dot", "tall", "wide", "wink"];
 const FAMILIES = ["fable", "mythos", "opus", "sonnet", "haiku"];
-const HEX$1 = /^#[0-9a-f]{6}$/i;
+const HEX$2 = /^#[0-9a-f]{6}$/i;
 const COSTUME = /^[a-z-]{1,24}$/;
 const homeKind = (all) => familyOf(all.find((a) => a.isMain === true)?.model);
 const restingDress = (kind) => ({ costume: "other", look: kind === undefined ? lookAt(0) : { ...lookAt(0), kind } });
 function homeDress(all) {
   const main = all.find((a) => a.isMain === true);
-  return main === undefined || !isWorking$1(main) ? restingDress(homeKind(all)) : { ...dressOf(main), look: lookOf$2(main) };
+  return main === undefined || !isWorking$1(main) ? restingDress(homeKind(all)) : { ...dressOf(main), look: lookOf$3(main) };
 }
 const sharedDressOf = ({ costume, accent, look }) => ({
   costume,
@@ -3140,10 +3140,10 @@ function dressIn(value, name) {
     return;
   const v = value;
   const eyes = EYES.find((one) => one === v.eyes);
-  if (typeof v.costume !== "string" || !COSTUME.test(v.costume) || typeof v.shell !== "string" || !HEX$1.test(v.shell) || eyes === undefined)
+  if (typeof v.costume !== "string" || !COSTUME.test(v.costume) || typeof v.shell !== "string" || !HEX$2.test(v.shell) || eyes === undefined)
     return;
   const kind = FAMILIES.find((one) => one === v.kind);
-  const accent = typeof v.accent === "string" && HEX$1.test(v.accent) ? v.accent : undefined;
+  const accent = typeof v.accent === "string" && HEX$2.test(v.accent) ? v.accent : undefined;
   return { costume: v.costume, ...accent === undefined ? {} : { accent }, look: { shell: v.shell, eyes, name, ...kind === undefined ? {} : { kind } } };
 }
 
@@ -3177,7 +3177,7 @@ const blankSelf = (at) => ({ id: "", project: "", title: "", isWorking: false, a
 const settle = (prev, next, at) => stateOf$2(prev) === stateOf$2(next) ? next : { ...next, since: at };
 const withAsk = (self, id) => self.asks.includes(id) ? self : { ...self, asks: [...self.asks, id] };
 const withoutAsk = (self, id) => self.asks.includes(id) ? { ...self, asks: self.asks.filter((ask) => ask !== id) } : self;
-const sharedOf = (list) => list.filter((a) => isWorking$1(a) && a.isMain !== true).map((a) => ({ id: a.id, name: lookOf$2(a).name, title: titleOf(a.description || a.type), startedAt: a.startedAt, costUsd: a.costUsd }));
+const sharedOf = (list) => list.filter((a) => isWorking$1(a) && a.isMain !== true).map((a) => ({ id: a.id, name: lookOf$3(a).name, title: titleOf(a.description || a.type), startedAt: a.startedAt, costUsd: a.costUsd }));
 function sharedPlanOf(tasks) {
   const steps = (Array.isArray(tasks) ? tasks : []).filter((step) => typeof step?.subject === "string" && typeof step.status === "string");
   const current = steps.findIndex((step) => step.status === "in_progress");
@@ -3332,7 +3332,7 @@ function stuckOf(a, at) {
 const isSilent = (a, at) => stuckOf(a, at)?.isQuiet === true;
 const attention = (a, reason, role) => ({
   agentId: a.id,
-  name: lookOf$2(a).name,
+  name: lookOf$3(a).name,
   title: a.description || a.type,
   reason,
   role
@@ -3932,7 +3932,7 @@ function picture(ui, placed) {
 const paneHeld = paneKept();
 
 const now$1 = atom({ plugin: "savvy-progress", key: "now" }, 0);
-const HOME$1 = { plugin: "savvy-progress", key: "home" };
+const HOME$2 = { plugin: "savvy-progress", key: "home" };
 async function reportShown($, at) {
   try {
     if ((await $.state.get({ plugin: "modz", key: "isOn" })).value !== true)
@@ -3993,7 +3993,7 @@ async function isHubDrawn($) {
   return Array.isArray(drawn) && drawn.includes(HUB_PANE);
 }
 async function askHub($) {
-  await $.state.set(HOME$1, { pane: HUB_PANE, at: await $.clock.now() });
+  await $.state.set(HOME$2, { pane: HUB_PANE, at: await $.clock.now() });
 }
 async function togglePane($) {
   if (await isHubDrawn($)) {
@@ -4196,7 +4196,7 @@ function placeOfGeocode(text, zone) {
 const agents$9 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const crab$5 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
 const tally$1 = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
-const HOME = { plugin: "savvy-progress", key: "home" };
+const HOME$1 = { plugin: "savvy-progress", key: "home" };
 const TEAM_SHOWN = { plugin: "savvy-progress", key: "teamShown" };
 const ZONE_TAB = "/usr/share/zoneinfo/zone.tab";
 const placeKey = (zone) => `place:${zone}`;
@@ -4280,7 +4280,7 @@ const stripIo = ($) => ({
   tally: () => read($, tally$1),
   agents: () => read($, agents$9),
   mood: async () => (await read($, crab$5)).mood,
-  home: (value) => $.state.set(HOME, value),
+  home: (value) => $.state.set(HOME$1, value),
   teamShown: {
     read: async () => (await $.state.get(TEAM_SHOWN)).value,
     write: (value) => {
@@ -4320,6 +4320,9 @@ const isFirstFlash = (from, to) => to.weather === "storm" && from.weather !== un
 const BOLT = "M1084 330l-16 58 12 10-26 66 14 10-30 82 10 8-22 74M1054 464l-30 34-6 40";
 const flashSvg = (width, height) => `<g class="b-flash"><rect width="${width}" height="${height}" fill="#ECE8E1" opacity=".22"/><path d="${BOLT}" fill="none" stroke="#ECE8E1" stroke-width="14" stroke-linejoin="bevel" opacity=".18"/><path d="${BOLT}" fill="none" stroke="#F4F1EA" stroke-width="3.5" stroke-linejoin="miter"/></g>`;
 
+const PAGE$1 = { dark: "#14131a", light: "#f9f7f2" };
+const GLASS = 0.66;
+const TIDEMARK_BASE = { page: PAGE$1, glass: GLASS };
 const NONE = ["#000000", 0];
 const DARK$1 = {
   dawn: { clear: { top: ["#5D6EA6", 0.9], horizon: ["#F2A27C", 0.7], haze: NONE }, dull: { top: ["#77788E", 0.8], horizon: ["#B39A92", 0.9], haze: NONE } },
@@ -4338,6 +4341,37 @@ const washOf = (sky, scheme) => (scheme === "dark" ? DARK$1 : LIGHT$1)[sky.phase
 const WEATHER_INK = {
   dark: { cloud: ["#ECE8E1", 0.42], rim: ["#F6F3EE", 0.25], belly: ["#B4AEC2", 0.34], deck: ["#9C97AA", 0.45], storm: ["#5E5A78", 0.85], drop: ["#CAD3E2", 0.7], flake: ["#F4F1EA", 0.9], fog: ["#C9C4CF", 0.42] },
   light: { cloud: ["#FFFFFF", 0.9], rim: ["#FFFFFF", 1], belly: ["#C9C3D2", 0.9], deck: ["#8D8796", 0.4], storm: ["#4A4552", 0.55], drop: ["#5F7290", 0.7], flake: ["#8D96A8", 0.9], fog: ["#BFB9C4", 0.55] }
+};
+const HEX$1 = /^#([0-9a-f]{6})$/i;
+const rgbOf = (hex) => {
+  const found = HEX$1.exec(hex)?.[1];
+  if (found === undefined)
+    throw new Error(`sky-palette: not a #rrggbb colour: ${hex}`);
+  const n = Number.parseInt(found, 16);
+  return [n >> 16, n >> 8 & 255, n & 255];
+};
+const hexOf = (rgb) => `#${rgb.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0")).join("")}`;
+const over$1 = (under, tint) => {
+  const a = rgbOf(under);
+  const b = rgbOf(tint[0]);
+  return hexOf(a.map((v, i) => v + tint[1] * ((b[i] ?? 0) - v)));
+};
+const seenOf = (tints, scheme, base = TIDEMARK_BASE) => {
+  const layers = typeof tints[0] === "string" ? [tints] : tints;
+  const page = base.page[scheme];
+  return over$1(layers.reduce(over$1, page), [page, base.glass]);
+};
+const LINEAR = { knee: 0.04045, low: 12.92, offset: 0.055, scale: 1.055, power: 2.4 };
+const channel = (v) => {
+  const s = v / 255;
+  return s <= LINEAR.knee ? s / LINEAR.low : ((s + LINEAR.offset) / LINEAR.scale) ** LINEAR.power;
+};
+const LUMA = [0.2126, 0.7152, 0.0722];
+const luminance = (hex) => rgbOf(hex).reduce((sum, v, i) => sum + channel(v) * (LUMA[i] ?? 0), 0);
+const FLARE = 0.05;
+const contrast = (a, b) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return ((hi ?? 0) + FLARE) / ((lo ?? 0) + FLARE);
 };
 
 const BASE = 92;
@@ -4485,8 +4519,8 @@ const snowCap = (y, wide, step) => `<path class="b-cap" d="M0 ${(-y(0)).toFixed(
 const SHARE = { thin: 0.5, cap: 0.5, snowfield: 0.1 };
 const CAP_W = 6;
 const LIP_DARK = 0.12;
-function inks(scheme) {
-  const ink = WEATHER_INK[scheme];
+function inks(scheme, look) {
+  const ink = look.ink[scheme];
   const fill = (cls, [color, alpha]) => `.${cls}{fill:${color};opacity:${alpha}}`;
   return [
     fill("b-cloud", ink.cloud),
@@ -4500,14 +4534,100 @@ function inks(scheme) {
     `.b-fogc{stop-color:${ink.fog[0]}}.b-cap{fill:none;stroke:${ink.flake[0]};stroke-width:${CAP_W};opacity:${(ink.flake[1] * SHARE.cap).toFixed(2)}}.b-snowfield{fill:${ink.flake[0]};opacity:${(ink.flake[1] * SHARE.snowfield).toFixed(2)}}`
   ].join("");
 }
-const weatherCss = `${inks("light")}.b-lip{fill:#000;opacity:.06}
-@media (prefers-color-scheme: dark){${inks("dark")}.b-lip{fill:${WEATHER_INK.dark.rim[0]};opacity:${LIP_DARK}}}
-.b-scud{opacity:.8}.b-dn{stroke-width:2.6}.b-fn{opacity:.9}.b-flake{animation-name:b-snow}
+const weatherInkCss = (look) => `${inks("light", look)}.b-lip{fill:#000;opacity:.06}
+@media (prefers-color-scheme: dark){${inks("dark", look)}.b-lip{fill:${look.ink.dark.rim[0]};opacity:${LIP_DARK}}}
+`;
+const weatherCss = `.b-scud{opacity:.8}.b-dn{stroke-width:2.6}.b-fn{opacity:.9}.b-flake{animation-name:b-snow}
 @keyframes b-snow{0%{transform:translate(0,-70px);opacity:0}20%,80%{opacity:.9}50%{transform:translate(16px,0)}100%{transform:translate(-8px,70px);opacity:0}}
 .b-sheet{opacity:0;animation:b-sheet 13s linear infinite}@keyframes b-sheet{0%,86%,100%{opacity:0}87.5%{opacity:.55}88.5%{opacity:.1}90%{opacity:.35}}
 .b-sway{animation:b-sway ${DECK_SWAY_S}s ease-in-out infinite}@keyframes b-sway{50%{transform:translateX(-140px)}}
 .b-bank{animation:b-bank 50s ease-in-out infinite alternate}.b-haze{animation:none}@keyframes b-bank{to{transform:translateX(120px)}}
 `;
+
+const DEGREES = 180 / Math.PI;
+const TURN = 360;
+const M1 = [[0.4122214708, 0.5363325363, 0.0514459929], [0.2119034982, 0.6806995451, 0.1073969566], [0.0883024619, 0.2817188376, 0.6299787005]];
+const M2 = [[0.2104542553, 0.793617785, -0.0040720468], [1.9779984951, -2.428592205, 0.4505937099], [0.0259040371, 0.7827717662, -0.808675766]];
+const I1 = [[1, 0.3963377774, 0.2158037573], [1, -0.1055613458, -0.0638541728], [1, -0.0894841775, -1.291485548]];
+const I2 = [[4.0767416621, -3.3077115913, 0.2309699292], [-1.2684380046, 2.6097574011, -0.3413193965], [-0.0041960863, -0.7034186147, 1.707614701]];
+const times = (m, v) => m.map((row) => row.reduce((sum, k, i) => sum + k * (v[i] ?? 0), 0));
+const SRGB = { knee: 0.04045, low: 12.92, offset: 0.055, scale: 1.055, power: 2.4, lin: 0.0031308 };
+const toLinear = (v) => v <= SRGB.knee ? v / SRGB.low : ((v + SRGB.offset) / SRGB.scale) ** SRGB.power;
+const fromLinear = (v) => v <= SRGB.lin ? v * SRGB.low : SRGB.scale * v ** (1 / SRGB.power) - SRGB.offset;
+const MAX = 255;
+function lchOf(hex) {
+  const [l = 0, a = 0, b = 0] = times(M2, times(M1, rgbOf(hex).map((v) => toLinear(v / MAX))).map(Math.cbrt));
+  return { l, c: Math.hypot(a, b), h: (Math.atan2(b, a) * DEGREES + TURN) % TURN };
+}
+const hexOfLch = ({ l, c, h }) => hexOf(times(I2, times(I1, [l, c * Math.cos(h / DEGREES), c * Math.sin(h / DEGREES)]).map((v) => v ** 3)).map((v) => fromLinear(v) * MAX));
+const PAGE_CHROMA = 0.008;
+const GREY = 0.001;
+const character = (page, muted) => {
+  const own = lchOf(page);
+  if (own.c >= PAGE_CHROMA)
+    return own;
+  const ink = lchOf(muted);
+  return { c: ink.c * own.l / Math.max(ink.l, Number.EPSILON), h: ink.h };
+};
+const HOME = lchOf(PAGE$1.dark);
+const MOST = 1.2;
+const WARM_KEEP = 1;
+function shiftOf(ground) {
+  const own = character(ground.dark.page, ground.muted);
+  const turn = (own.h - HOME.h + TURN * 1.5) % TURN - TURN / 2;
+  return { turn: own.c < GREY ? 0 : turn, keep: Math.min(MOST, own.c / HOME.c) };
+}
+function tinted(hex, { turn, keep }) {
+  const ink = lchOf(hex);
+  const cool = Math.max(0, Math.cos((ink.h - HOME.h) / DEGREES));
+  const kept = cool * keep + (1 - cool) * Math.max(keep, WARM_KEEP);
+  return hexOfLch({ l: ink.l, c: ink.c * kept, h: ink.h + cool * turn });
+}
+const AA = 4.5;
+const DIM_MIN = 3;
+const THINNER = 0.9;
+const TRIES = 20;
+const thinned = (wash, by) => ({ top: [wash.top[0], wash.top[1] * by], horizon: [wash.horizon[0], wash.horizon[1] * by], haze: [wash.haze[0], wash.haze[1] * by] });
+const isReadable = (wash, { base, side, scheme }) => [[wash.haze, wash.top], [wash.haze, wash.horizon], [wash.haze]].every((tints) => {
+  const seen = seenOf(tints, scheme, base);
+  return contrast(seen, side.text) >= AA && contrast(seen, side.dim) >= DIM_MIN;
+});
+function clampWash(wash, fit) {
+  let by = 1;
+  for (let i = 0;i < TRIES && !isReadable(thinned(wash, by), fit); i += 1)
+    by *= THINNER;
+  return by === 1 ? wash : thinned(wash, by);
+}
+const tintAll = (inks, shift) => Object.fromEntries(Object.entries(inks).map(([name, [color, alpha]]) => [name, [tinted(color, shift), alpha]]));
+const TIDEMARK_LOOK = { ...TIDEMARK_BASE, key: "", wash: washOf, ink: WEATHER_INK };
+const isHome = (ground, shift) => shift.turn === 0 && shift.keep === 1 && ground.dark.page === PAGE$1.dark && ground.light.page === PAGE$1.light && ground.glass === GLASS;
+function lookOf$1(ground) {
+  const shift = shiftOf(ground);
+  if (isHome(ground, shift))
+    return TIDEMARK_LOOK;
+  const base = { page: { dark: ground.dark.page, light: ground.light.page }, glass: ground.glass };
+  const washes = new Map;
+  return {
+    ...base,
+    key: JSON.stringify(ground),
+    wash: (sky, scheme) => {
+      const name = `${scheme} ${sky.phase} ${sky.weather ?? ""}`;
+      const made = washes.get(name) ?? clampWash(tintAll(washOf(sky, scheme), shift), { base, side: ground[scheme], scheme });
+      washes.set(name, made);
+      return made;
+    },
+    ink: { dark: tintAll(WEATHER_INK.dark, shift), light: tintAll(WEATHER_INK.light, shift) }
+  };
+}
+const looks = new Map;
+function skyLookOf(ground) {
+  if (ground === null || ground === undefined)
+    return TIDEMARK_LOOK;
+  const key = JSON.stringify(ground);
+  const known = looks.get(key) ?? lookOf$1(ground);
+  looks.set(key, known);
+  return known;
+}
 
 const HORIZON = 868;
 const WAY = { from: 340, to: 560, high: 100, low: 240 };
@@ -4550,12 +4670,12 @@ function lightAt(sky, id, at) {
 }
 const BAND_MID = 0.3;
 const stopRule = (cls, [color, alpha]) => `.${cls}{stop-color:${color};stop-opacity:${alpha}}`;
-function washRules(name, sky, scheme) {
-  const { top, horizon, haze } = washOf(sky, scheme);
+function washRules(name, sky, scheme, look) {
+  const { top, horizon, haze } = look.wash(sky, scheme);
   return [stopRule(`${name}0`, top), stopRule(`${name}0z`, [top[0], 0]), stopRule(`${name}1`, horizon), stopRule(`${name}1q`, [horizon[0], horizon[1] * BAND_MID]), stopRule(`${name}1z`, [horizon[0], 0]), `.${name}h{fill:${haze[0]};opacity:${haze[1]}}`].join("");
 }
-const washCss = (sky, name) => `${washRules(name, sky, "light")}
-@media (prefers-color-scheme: dark){${washRules(name, sky, "dark")}}${name === "b-w" ? ".b-was{--b-was:1}" : ""}`;
+const washCss = (sky, name, look = TIDEMARK_LOOK) => `${washRules(name, sky, "light", look)}
+@media (prefers-color-scheme: dark){${washRules(name, sky, "dark", look)}}${name === "b-w" ? ".b-was{--b-was:1}" : ""}`;
 const washStops = (name, stops) => stops.map(([offset, cls]) => `<stop class="${name}${cls}" offset="${offset.toFixed(2)}"/>`).join("");
 const SKY_STOPS = [[0, "0"], [0.3, "0z"], [0.5, "1z"], [0.7, "1q"], [HORIZON / H, "1"]];
 const WINDOW_LIGHT = {
@@ -4610,7 +4730,7 @@ function heavens(sky, timing) {
   const coming = split((piece) => isShared(piece) || now.pieces[piece] === "" ? now.pieces[piece] : `<g class="${COMES_IN[piece]}">${now.pieces[piece]}</g>`);
   const set = lightKind(from) === lightKind(sky) ? "" : `<g class="b-set">${old.light}</g>`;
   return {
-    css: now.css + (gone === "" ? "" : old.css) + (isWash ? washCss(from, "b-w") : "") + css,
+    css: now.css + (gone === "" ? "" : old.css) + (isWash ? washCss(from, "b-w", timing.look) : "") + css,
     was: isWash ? `<g class="b-was">${frame.wash("b-was", "b-w")}</g>` : "",
     back: (gone === "" ? "" : `<g class="b-wold">${gone}</g>`) + coming.back,
     light: `${set}<g class="b-lt">${now.light}</g>`,
@@ -4663,8 +4783,8 @@ const embers = () => Array.from({ length: EMBERS }, (_, i) => {
   const beat = `animation-duration:${(6 + rnd(i, 33) * 5).toFixed(1)}s;animation-delay:-${(rnd(i, 34) * 11).toFixed(1)}s`;
   return `<rect class="b-em" x="${x}" y="${(midY(Number(x)) - 6).toFixed(0)}" width="${size}" height="${size}" style="${beat};--b-rise:${(-150 - rnd(i, 35) * 170).toFixed(0)}px"/>`;
 }).join("");
-const css = (sky, moving) => `<style>:root{color-scheme:light dark}
-${washCss(sky, "b-s")}
+const css = (sky, moving, look) => `<style>:root{color-scheme:light dark}
+${washCss(sky, "b-s", look)}
 .b-far{fill:#000;opacity:.04}.b-mid{fill:#000;opacity:.05}.b-near{fill:#000;opacity:.07}.b-pine{fill:#000;opacity:.2}
 .b-star{fill:#fff;opacity:0}.b-sun{opacity:.9}.b-hz{opacity:.16}.b-veil{fill:#000;opacity:.05}.b-moon{fill:#7C88B0}
 @media (prefers-color-scheme: dark){.b-far{fill:#000;opacity:.2}.b-mid{fill:#000;opacity:.22}.b-near{fill:#000;opacity:.42}.b-pine{fill:#000;opacity:.55}
@@ -4678,14 +4798,15 @@ ${washCss(sky, "b-s")}
 @keyframes b-fall{0%{transform:translate(18px,-60px);opacity:0}15%,85%{opacity:1}100%{transform:translate(-18px,60px);opacity:0}}
 .b-in{animation:b-in 1.4s ease-out backwards}@keyframes b-in{from{opacity:0}}
 ${meteorCss}
-${weatherCss}${moving}
+${weatherInkCss(look)}${weatherCss}${moving}
 @media (prefers-reduced-motion: reduce){*{animation:none!important}}
 </style>`;
-const backdropKey = ({ sky, mood }) => [sky.phase, Math.round(sky.at * ARC_STEPS), sky.weather ?? "", mood].join(" ");
+const backdropKey = ({ sky, mood, ground }) => [sky.phase, Math.round(sky.at * ARC_STEPS), sky.weather ?? "", mood, skyLookOf(ground).key].join(" ");
 const SECOND_MS = 1000;
-function airOf({ sky, at = 0, was }, frame) {
-  const drawn = heavens(sky, { seconds: Math.floor(at / SECOND_MS), at, was, frame });
-  return { style: css(sky, drawn.css), wash: frame.wash("b-sky", "b-s") + drawn.was, back: drawn.back, light: drawn.light, front: drawn.front };
+function airOf({ sky, at = 0, was, ground }, frame) {
+  const look = skyLookOf(ground);
+  const drawn = heavens(sky, { seconds: Math.floor(at / SECOND_MS), at, was, frame, look });
+  return { style: css(sky, drawn.css, look), wash: frame.wash("b-sky", "b-s") + drawn.was, back: drawn.back, light: drawn.light, front: drawn.front };
 }
 const moodGlow = (mood, place) => {
   const tint = MOOD[mood];
@@ -4742,6 +4863,7 @@ function worldSvg(spec) {
 const crab$4 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
 const skyStep = atom({ plugin: "savvy-progress", key: "skyStep" }, "");
 const shownSky = atom({ plugin: "savvy-progress", key: "sky" }, null);
+const ground = atom({ plugin: "skins", key: "ground" }, null);
 const PAINTER = "skins";
 const LOOK_MS = 5 * 60000;
 const specOf = async ($) => {
@@ -4752,7 +4874,7 @@ const specOf = async ($) => {
   })), weather: await io.weather().catch(() => {
     return;
   }) };
-  return { sky, mood: (await read($, crab$4)).mood, at };
+  return { sky, mood: (await read($, crab$4)).mood, at, ground: await read($, ground) };
 };
 let drawn;
 let was;
@@ -4888,22 +5010,22 @@ const WORK_COSTUMES = {
   review: (f, t, look) => {
     crabBody(f, {}, look);
     stamp$1(f, { x: 4, y: 4, rows: ["......oooooooooo......", "....oowwgwwgwwgwoo....", "...owgwwwgwwwwgwwgo...", "..owwwwwwwwwwwwwwwwo..", "..ogwwwwwwwwwwwwwwgo..", ".owwwwwwwwwwwwwwwwwwo.", ".ogw..............wgo.", ".oww..............wwo.", ".ogw..............wgo.", ".ooo..............ooo."], map: { w: WHITE, g: "#D2D1C8", o: EDGE$1 } });
-    stamp$1(f, { x: 7, y: 15, rows: ["mmmmmwwwwwwmmmmm", "mmmmmmwwwwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmmmmmmmmmmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: FLARE.d, d: "#8A1626", w: WHITE } });
+    stamp$1(f, { x: 7, y: 15, rows: ["mmmmmwwwwwwmmmmm", "mmmmmmwwwwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmmmmmmmmmmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: FLARE$1.d, d: "#8A1626", w: WHITE } });
     f([27, 8, 1, 7], WOOD.m, "it");
     stamp$1(f, { x: 25, y: 5, rows: ["ddtdd", "ddtdd", "ddtdd"], map: { d: WOOD.d, t }, cls: "it" });
   },
   design: (f, t, look) => {
     crabBody(f, { front: -4, cls: "it" }, look);
-    stamp$1(f, { x: 5, y: 2, rows: [".........d..........", ".........d..........", ".....rrrrrrrr.......", "..rrrrrrrrrrrrrr....", ".rrrrhhrrrrrrrrrrr..", "rrrrrrrrrrrrrrrrrrr.", "rrrrrrrrrrrrrrrrrr..", "..dddddddddddddddd.."], map: { r: FLARE.m, h: "#F8B3BA", d: FLARE.d } });
-    stamp$1(f, { x: 7, y: 15, rows: ["eeeeeeeeeeeeeeee", "ewwwwwwwwwwwwwwe", "ewwbbwwwwwwwwwwe", "ewwwwwwwwyywwwwe", "ewrrwwwwwwwwwwwe", "ewwwwwwwwwggwwwe", "eeeeeeeeeeeeeeee"], map: { e: EDGE$1, w: WHITE, b: TIDE.m, y: AMBER.m, r: FLARE.m, g: MOSS.m } });
+    stamp$1(f, { x: 5, y: 2, rows: [".........d..........", ".........d..........", ".....rrrrrrrr.......", "..rrrrrrrrrrrrrr....", ".rrrrhhrrrrrrrrrrr..", "rrrrrrrrrrrrrrrrrrr.", "rrrrrrrrrrrrrrrrrr..", "..dddddddddddddddd.."], map: { r: FLARE$1.m, h: "#F8B3BA", d: FLARE$1.d } });
+    stamp$1(f, { x: 7, y: 15, rows: ["eeeeeeeeeeeeeeee", "ewwwwwwwwwwwwwwe", "ewwbbwwwwwwwwwwe", "ewwwwwwwwyywwwwe", "ewrrwwwwwwwwwwwe", "ewwwwwwwwwggwwwe", "eeeeeeeeeeeeeeee"], map: { e: EDGE$1, w: WHITE, b: TIDE.m, y: AMBER.m, r: FLARE$1.m, g: MOSS.m } });
     stamp$1(f, { x: 23, y: 0, rows: ["....tt.", "...ttt.", "...ss..", "...h...", "..hh...", "..h....", ".hh....", ".h.....", ".h.....", ".h....."], map: { t, s: STEEL.h, h: WOOD.m }, cls: "it" });
-    stamp$1(f, { x: 0, y: 8, rows: [".pppp.", "pypprp", "pp..pp", "pbppgp", ".pppp."], map: { p: "#D9B382", y: AMBER.m, r: FLARE.m, b: TIDE.m, g: MOSS.m } });
+    stamp$1(f, { x: 0, y: 8, rows: [".pppp.", "pypprp", "pp..pp", "pbppgp", ".pppp."], map: { p: "#D9B382", y: AMBER.m, r: FLARE$1.m, b: TIDE.m, g: MOSS.m } });
   },
   guard: (f, t, look) => {
     crabBody(f, {}, look);
-    stamp$1(f, { x: 6, y: 0, rows: ["........rrr.......", ".......rrrrr......", ".......rrrrrrr....", "....ssssrrrsss....", "..sshsssssssssss..", ".sshssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".yyyyyyyyyyyyyyyy.", "ss..............sd", "ss..............sd", "ss..............sd", "s................d"], map: { ...STEEL, r: FLARE.m, y: AMBER.m } });
+    stamp$1(f, { x: 6, y: 0, rows: ["........rrr.......", ".......rrrrr......", ".......rrrrrrr....", "....ssssrrrsss....", "..sshsssssssssss..", ".sshssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".yyyyyyyyyyyyyyyy.", "ss..............sd", "ss..............sd", "ss..............sd", "s................d"], map: { ...STEEL, r: FLARE$1.m, y: AMBER.m } });
     stamp$1(f, { x: 7, y: 15, rows: ["ssssssssssssssss", "sshhsshhsshhsshh", "ssssssssssssssss", "hhsshhsshhsshhss", "ssssssssssssssss", "yyyyyyyttyyyyyyy", "dddddddddddddddd"], map: { ...STEEL, y: WOOD.d, t } });
-    stamp$1(f, { x: 0, y: 10, rows: ["ddddddd", "dtttttd", "dtwwwtd", "dtwwwtd", "dttwttd", "dttwttd", ".dtttd.", "..dtd..", "...d..."], map: { d: STEEL.d, t: FLARE.m, w: WHITE }, cls: "sh" });
+    stamp$1(f, { x: 0, y: 10, rows: ["ddddddd", "dtttttd", "dtwwwtd", "dtwwwtd", "dttwttd", "dttwttd", ".dtttd.", "..dtd..", "...d..."], map: { d: STEEL.d, t: FLARE$1.m, w: WHITE }, cls: "sh" });
   }
 };
 const WORK_CSS = `.c-read:is(.run,.act) .pg{transform-origin:0 50%;animation:leaf 1s ease-in-out infinite}
@@ -4951,7 +5073,7 @@ ${WORK_CSS}@media (prefers-reduced-motion: reduce){.run,.run g,.act,.act g{anima
 </style>`;
 const everyday = (f, t, look) => {
   crabBody(f, { front: -4, cls: "it" }, look);
-  stamp$1(f, { x: 7, y: 2, rows: [".......ww.......", "......wwww......", "....mmmmmmmm....", "..mmdmmdmmdmmd..", ".mmdmmdmmdmmdmm.", "mmdmmdmmdmmdmmdm", "mmmmmmmmmmmmmmmm", "cccccccccccccccc", "eeeeeeeeeeeeeeee"], map: { m: FLARE.m, d: FLARE.d, w: WHITE, c: WHITE, e: EDGE$1 } });
+  stamp$1(f, { x: 7, y: 2, rows: [".......ww.......", "......wwww......", "....mmmmmmmm....", "..mmdmmdmmdmmd..", ".mmdmmdmmdmmdmm.", "mmdmmdmmdmmdmmdm", "mmmmmmmmmmmmmmmm", "cccccccccccccccc", "eeeeeeeeeeeeeeee"], map: { m: FLARE$1.m, d: FLARE$1.d, w: WHITE, c: WHITE, e: EDGE$1 } });
   stamp$1(f, { x: 7, y: 14, rows: [".ss..........ss.", ".ss..........ss.", "..ss........ss..", "...dddddddddd...", "...dlllttllld...", "dddddddddddddddd", "dddddddddddddddd", "llllllllllllllll"], map: { s: TIDE.d, d: TIDE.d, l: TIDE.m, t } });
   stamp$1(f, { x: 23, y: 4, rows: [".kkkk.", "ekkkke", "wwwwee", "wkkw.e", "wwwwee", "eeee.."], map: { k: "#6B3E1F", w: WHITE, e: EDGE$1 }, cls: "it" });
 };
@@ -5240,7 +5362,7 @@ function withCrew(steps, crew) {
     if (a.isMain === true || subject === undefined)
       continue;
     const seen = worked.get(subject) ?? new Map;
-    seen.set(a.id, { name: lookOf$2(a).name, shell: lookOf$2(a).shell });
+    seen.set(a.id, { name: lookOf$3(a).name, shell: lookOf$3(a).shell });
     worked.set(subject, seen);
   }
   return steps.map((step) => ({ ...step, crew: [...worked.get(step.subject)?.values() ?? []] }));
@@ -5560,7 +5682,7 @@ function linesOf$1(h, now) {
   const words = outsideWords(run, t());
   const card = t().stripCard;
   const spec = words === undefined ? [hasModelName(run) ? modelName(run.model) : "", run.effort === undefined ? "" : effortWord(run.effort)] : [words.spec];
-  const head = [lookOf$2(run).name, ...spec].filter(Boolean).join(" · ");
+  const head = [lookOf$3(run).name, ...spec].filter(Boolean).join(" · ");
   const ends = { stopped: card.stopped, failed: card.failed, ended: card.gone };
   const leaving = ends[kindOf$3(run)] ?? card.ended;
   const doing = isLeaving(h) ? leaving : words?.state ?? restOf(run, now) ?? t().rowDoing[run.lastKind ?? "other"];
@@ -5687,7 +5809,7 @@ const still = (inner) => inner.replace(/ (d[123]|live|chk)(?=")/g, "");
 const RESTING = { sleeping: SNOOZE, working: bubble(still(THOUGHT.other)), happy: bubble(still(HAPPY)), worried: bubble(still(WORRIED)) };
 function leadDress(spec) {
   const main = spec.crew.find((a) => a.isMain === true);
-  return main === undefined ? { ...restingDress(spec.home), mood: spec.mood } : { ...dressOf(main), look: lookOf$2(main) };
+  return main === undefined ? { ...restingDress(spec.home), mood: spec.mood } : { ...dressOf(main), look: lookOf$3(main) };
 }
 function leadOf$1(spec, isWalkingIn) {
   const main = spec.crew.find((a) => a.isMain === true);
@@ -7083,7 +7205,7 @@ function turnTree(ui, a, o) {
       key,
       flexDirection: "column"
     }, answer);
-  const who = o.turn.from === "you" ? t().you : lookOf$2(a).name;
+  const who = o.turn.from === "you" ? t().you : lookOf$3(a).name;
   return h(Box, {
     key,
     flexDirection: "column"
@@ -7101,7 +7223,7 @@ function tailTree(ui, a, o) {
     return h(Text, {
       key: "tail",
       color: "claude"
-    }, `● ${s.answering(lookOf$2(a).name)}`);
+    }, `● ${s.answering(lookOf$3(a).name)}`);
   if (a.status !== "failed" || isNowShown)
     return null;
   return h(Text, {
@@ -7866,7 +7988,7 @@ function actionsTree(ui, a, ctx) {
   if (a.isMain === true)
     return null;
   const s = t();
-  const name = lookOf$2(a).name;
+  const name = lookOf$3(a).name;
   const isRunning = isOpen(a);
   const field = a.outside === undefined && Input && h(Input, {
     key: `send-${a.id}`,
@@ -8097,8 +8219,8 @@ function markOf(ui, a, ctx, stuck) {
     return h(Text, {
       ...statusProps(a, stuck)
     }, GLYPH$1[KIND_STATUS[kindOf$3(a)]] ?? "●");
-  const crab = cardCrabSvg({ ...dressOf(a), look: lookOf$2(a) });
-  const alt = [lookOf$2(a).name, tradeWord(a)].filter(Boolean).join(" · ");
+  const crab = cardCrabSvg({ ...dressOf(a), look: lookOf$3(a) });
+  const alt = [lookOf$3(a).name, tradeWord(a)].filter(Boolean).join(" · ");
   return h(Box, {
     flexShrink: 0
   }, picture(ui, { key: "crab", at: `crab-${a.id}`, pic: { source: crab, alt, width: CARD_CRAB.w, height: CARD_CRAB.h } }));
@@ -8128,7 +8250,7 @@ function nameLine(ui, a, ctx, stuck) {
   }, h(Text, {
     bold: true,
     hover: { underline: true }
-  }, lookOf$2(a).name), a.outside || jobWord(a) === "" ? null : h(Text, {
+  }, lookOf$3(a).name), a.outside || jobWord(a) === "" ? null : h(Text, {
     dimColor: true,
     hover: { dimColor: false }
   }, `· ${jobWord(a)}`)), h(Box, {
@@ -8653,7 +8775,7 @@ async function startTask($, type, text) {
     const list = await writeAgents($, (prev) => prev.some(isKnown) ? prev.map((a) => isKnown(a) ? { ...a, isAsked: true } : a) : addRun(prev, spawn));
     await update($, panel, (prev) => ({ ...prev, selected: spawn.id, draft: { ...draftOf(prev.draft), isOpen: false, notice: undefined } }));
     const run = list.find((a) => a.id === spawn.id);
-    $.ui.toast(t().launched(run ? lookOf$2(run).name : type));
+    $.ui.toast(t().launched(run ? lookOf$3(run).name : type));
   } catch (error) {
     $.ui.log(`savvy-progress: spawn failed (${String(error)})`, { to: "debug" });
     await patchDraft($, { notice: t().spawnFailed });
@@ -9221,7 +9343,7 @@ function resultOf(run) {
 }
 function crabAt(run, stand) {
   const isWalking = stand.kind === "edit" || stand.kind === "run" || stand.kind === "test" || stand.kind === "save";
-  const body = crab$3(0, -GRID$1.feet, { ...dressOf(run), look: lookOf$2(run), isWalking, isBusy: stand.kind !== undefined });
+  const body = crab$3(0, -GRID$1.feet, { ...dressOf(run), look: lookOf$3(run), isWalking, isBusy: stand.kind !== undefined });
   const thought = stand.thought === "" ? "" : `<g transform="translate(0,${THOUGHT_DROP})">${bubble(stand.thought)}</g>`;
   const who = `<g class="lift"><g class="wig"><g class="${isWalking || stand.kind === undefined ? "" : "br"}">${body}</g></g>${thought}</g>`;
   const moving = `<g class="once${stand.kind === undefined ? "" : ` mv-${stand.kind}`}">${who}</g>`;
@@ -9254,13 +9376,13 @@ function crabPic(run, pose = {}) {
   const stand = isAtWork ? { thought: thoughtOf(kind), kind, arrival: isNew ? "born" : "hop" } : { thought: "", arrival: "" };
   const body = `<g class="who"><rect width="${CRAB.w}" height="${CRAB.h}" fill="transparent"/>${crabAt(run, stand)}</g>`;
   const said = saidOf(crew, kind, quiet);
-  return { source: sourceOf(body), alt: [lookOf$2(run).name, tradeWord(run), said].filter(Boolean).join(" · "), width: CRAB.w, height: CRAB.h };
+  return { source: sourceOf(body), alt: [lookOf$3(run).name, tradeWord(run), said].filter(Boolean).join(" · "), width: CRAB.w, height: CRAB.h };
 }
 function agentCard(run, opts = {}) {
   const result = resultOf(run);
   const quiet = (opts.at === undefined ? null : stuckOf(run, opts.at))?.reason ?? "";
   return {
-    name: lookOf$2(run).name,
+    name: lookOf$3(run).name,
     spec: run.outside ? outsideWords(run, t())?.spec ?? "" : modelLine(run),
     task: opts.isTaskSaid === true ? "" : run.description,
     lines: linesOf(run, result !== "" && run.status === "done" && run.answer !== undefined, quiet),
@@ -9582,8 +9704,8 @@ function footOf(spec, cols) {
     helpers: (spec.helpers ?? []).slice(-FOOT_HELPERS_MAX).map((helper) => ({
       id: helper.run.id,
       size: sizeOf$1(helper.run),
-      rects: merged(crabRects({ ...dressOf(helper.run), look: lookOf$2(helper.run) })),
-      lines: plain(linesOf$1(helper, now), { name: lookOf$2(helper.run).name, run: helper.run, isLive: isWorking$1(helper.run) && helper.motion !== "leave" }),
+      rects: merged(crabRects({ ...dressOf(helper.run), look: lookOf$3(helper.run) })),
+      lines: plain(linesOf$1(helper, now), { name: lookOf$3(helper.run).name, run: helper.run, isLive: isWorking$1(helper.run) && helper.motion !== "leave" }),
       isMoving: isWorking$1(helper.run) && helper.motion !== "leave",
       isNew: helper.motion === "arrive",
       isLeaving: helper.motion === "leave",

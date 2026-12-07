@@ -28,13 +28,13 @@ function onActiveCache(on) {
   on("state.set", { plugin: "skins", key: "isLight" }, forget);
 }
 
-const channels = (hex) => [
+const channels$1 = (hex) => [
   parseInt(hex.slice(1, 3), 16),
   parseInt(hex.slice(3, 5), 16),
   parseInt(hex.slice(5, 7), 16)
 ];
 const toHex = (rgb) => `#${rgb.map((value) => Math.round(Math.max(0, Math.min(255, value))).toString(16).padStart(2, "0")).join("")}`;
-const deepen = (hex, amount) => toHex(channels(hex).map((value) => value * (1 - amount)));
+const deepen = (hex, amount) => toHex(channels$1(hex).map((value) => value * (1 - amount)));
 function toLight(palette) {
   const deep = (hex) => deepen(hex, 0.45);
   return {
@@ -1083,6 +1083,44 @@ function makeColors({ only, contrast, ...definition }) {
   return { theme, problems: checkColors(theme) };
 }
 
+const AA = 4.5;
+const GLASS_STEP = 0.01;
+const GLASS_MAX = 0.95;
+const FALLBACK = {
+  dark: { page: "#1f1e1d", text: "#c3c0b6", dim: "#7d7a72" },
+  light: { page: "#faf9f5", text: "#3d3d3a", dim: "#8f8c84" }
+};
+const channels = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+const LINEAR = { knee: 0.04045, low: 12.92, offset: 0.055, scale: 1.055, power: 2.4 };
+const LUMA = [0.2126, 0.7152, 0.0722];
+const FLARE = 0.05;
+const luminance = (hex) => channels(hex).reduce((sum, value, i) => {
+  const s = value / 255;
+  return sum + (s <= LINEAR.knee ? s / LINEAR.low : ((s + LINEAR.offset) / LINEAR.scale) ** LINEAR.power) * (LUMA[i] ?? 0);
+}, 0);
+const contrast = (a, b) => {
+  const [hi = 0, lo = 0] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + FLARE) / (lo + FLARE);
+};
+const veiled = (ink, page, share) => `#${channels(ink).map((value, i) => Math.round(value + share * ((channels(page)[i] ?? 0) - value)).toString(16).padStart(2, "0")).join("")}`;
+function glassFor(side, ink, base) {
+  let glass = base;
+  while (glass < GLASS_MAX && contrast(veiled(ink, side.page, glass), side.text) < AA)
+    glass += GLASS_STEP;
+  return Math.round(glass * 100) / 100;
+}
+const sideOf = (anchors, scheme, page) => ({
+  page: page ?? anchors["surface-1"] ?? anchors["surface-0"] ?? FALLBACK[scheme].page,
+  text: anchors["text-primary"] ?? FALLBACK[scheme].text,
+  dim: anchors["text-muted"] ?? FALLBACK[scheme].dim
+});
+function skyGroundOf(anchors, look, base) {
+  const { muted, pages } = look;
+  const dark = sideOf(anchors.dark, "dark", pages.dark);
+  const light = sideOf(anchors.light, "light", pages.light);
+  return { dark, light, muted, glass: Math.max(glassFor(dark, "#ffffff", base), glassFor(light, "#000000", base)) };
+}
+
 const DARK = { page: 0.5, menu: 0.45, muted: 0.3 };
 const LIGHT = { page: 0.06, muted: 0.2 };
 const UNPAINTED = "Desktop won't paint";
@@ -1102,10 +1140,12 @@ const light = (palette) => ({
   roles: roles(palette),
   gray: { anchors: { "surface-0": deepen(palette.surface, LIGHT.page), "text-primary": palette.fg, "text-muted": deepen(palette.muted, LIGHT.muted) } }
 });
+const anchorsOf = (skin) => skin.app ?? { dark: dark(skin.palette).gray.anchors, light: light(skin.light ?? toLight(skin.palette)).gray.anchors };
 function appColors(skin) {
   try {
     const made = { dark: dark(skin.palette), light: light(skin.light ?? toLight(skin.palette)) };
-    const own = skin.app === undefined ? made : { dark: { ...made.dark, gray: { anchors: skin.app.dark } }, light: { ...made.light, gray: { anchors: skin.app.light } } };
+    const anchors = anchorsOf(skin);
+    const own = { dark: { ...made.dark, gray: { anchors: anchors.dark } }, light: { ...made.light, gray: { anchors: anchors.light } } };
     const { theme, problems } = makeColors({ label: skin.label, ...own });
     return problems.some((line) => line.startsWith(UNPAINTED)) ? undefined : theme;
   } catch {
@@ -1116,10 +1156,21 @@ const SKY_SCENE = "modz-sky";
 const SKY_GLASS = { blur: 0, opacity: 0.78 };
 const WORLD_SCENE = "modz-world";
 const WORLD_GLASS = { blur: 0, opacity: 0.66 };
-function backdropOf({ isSky, isWorld }) {
+const SURFACE_1 = { dark: "gray-850", light: "gray-10" };
+const pagesOf = (colors) => {
+  const inputs = colors?.inputs;
+  const page = (scheme) => {
+    const value = inputs?.[scheme]?.[SURFACE_1[scheme]];
+    return typeof value === "string" ? value : undefined;
+  };
+  return { dark: page("dark"), light: page("light") };
+};
+const groundOfSkin = (skin, colors = appColors(skin)) => skyGroundOf(anchorsOf(skin), { muted: skin.palette.muted, pages: pagesOf(colors) }, WORLD_GLASS.opacity);
+function backdropOf({ isSky, isWorld, ground }) {
+  const thick = (glass) => ({ ...glass, opacity: Math.max(glass.opacity, ground?.glass ?? 0) });
   if (isWorld)
-    return { scene: WORLD_SCENE, glass: WORLD_GLASS };
-  return isSky ? { scene: SKY_SCENE, glass: SKY_GLASS } : undefined;
+    return { scene: WORLD_SCENE, glass: thick(WORLD_GLASS) };
+  return isSky ? { scene: SKY_SCENE, glass: thick(SKY_GLASS) } : undefined;
 }
 function appPainter() {
   let isPainted = false;
@@ -1841,6 +1892,7 @@ function withSlot(current, custom, { slot, hex }) {
 
 const prefsAtom$1 = atom({ plugin: "skins", key: "prefs" }, DEFAULT_PREFS);
 const customAtom$1 = atom({ plugin: "skins", key: "custom" }, {});
+const groundAtom = atom({ plugin: "skins", key: "ground" }, null);
 const painter = appPainter();
 async function paint($, prefs, isAsked) {
   const theme = {
@@ -1848,8 +1900,12 @@ async function paint($, prefs, isAsked) {
     clear: () => $.theme.clear()
   };
   const skin = prefs.app ? resolveSkin(prefs.skin, await read$1($, customAtom$1)) : undefined;
+  const colors = skin === undefined ? undefined : appColors(skin);
+  const ground = skin !== undefined && colors !== undefined ? groundOfSkin(skin, colors) : null;
   try {
-    const isFit = await painter.paint(theme, { skin, isSky: prefs.sky, isWorld: prefs.world });
+    if (JSON.stringify(await read$1($, groundAtom)) !== JSON.stringify(ground))
+      await update($, groundAtom, () => ground);
+    const isFit = await painter.paint(theme, { skin, isSky: prefs.sky, isWorld: prefs.world, ground });
     if (!isFit && isAsked)
       $.ui.toast(say$1().appUnfit(prefs.skin));
   } catch (error) {

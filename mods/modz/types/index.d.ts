@@ -114,7 +114,7 @@ declare module 'claude-code' {
     // The Usage page the hub draws itself (hooks/pages/usage.tsx) reads what hud-pro keeps, and the sections it hosts.
     'hud-pro': { hub: HubCard; home: ModzHome; shown: ModzStage; host: boolean; beat: unknown; usage: unknown; turn: unknown; lastTurn: unknown; history: unknown; isCompacting: unknown; contextTurns: unknown; lastCompact: unknown; isLive: unknown; past: unknown; pastRange: unknown; shares: unknown; focus: unknown; open: unknown; breakdown: unknown }
     // `prefs.world`: the person asked for the world (`/skin world on`), and the hub draws its village.
-    skins: { hub: HubCard; home: ModzHome; shown: ModzStage; prefs: unknown }
+    skins: { hub: HubCard; home: ModzHome; shown: ModzStage; prefs: unknown; ground: unknown }
     'effort-router': { hub: HubCard; home: ModzHome; shown: ModzStage; section: unknown }
     // Sections the Usage page shows for the meter mods hud-pro hosts.
     'session-budget': { section: unknown }

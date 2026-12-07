@@ -1,7 +1,9 @@
 import { changeCss, flashSvg, isFirstFlash, lightKind } from './backdrop-change'
 import type { Was } from './backdrop-change'
 import { cloudsOf, deckOf, falling, H, sheetLightning, W } from './backdrop-weather'
-import { isDullOf, washOf } from './sky-palette'
+import { TIDEMARK_LOOK } from './sky-look'
+import type { SkyLook } from './sky-look'
+import { isDullOf } from './sky-palette'
 import type { Tint } from './sky-palette'
 import { rnd } from './strip-land'
 import type { Sky } from './sun'
@@ -92,15 +94,15 @@ const stopRule = (cls: string, [color, alpha]: Tint): string => `.${cls}{stop-co
 
 // The wash's inks for one scheme, under class names starting with `name`: `0` the top, `1` the horizon (`q` its
 // faint middle, `z` none), `h` the haze over the whole window.
-function washRules(name: string, sky: Sky, scheme: 'dark' | 'light'): string {
-  const { top, horizon, haze } = washOf(sky, scheme)
+function washRules(name: string, sky: Sky, scheme: 'dark' | 'light', look: SkyLook): string {
+  const { top, horizon, haze } = look.wash(sky, scheme)
 
   return [stopRule(`${name}0`, top), stopRule(`${name}0z`, [top[0], 0]), stopRule(`${name}1`, horizon), stopRule(`${name}1q`, [horizon[0], horizon[1] * BAND_MID]), stopRule(`${name}1z`, [horizon[0], 0]), `.${name}h{fill:${haze[0]};opacity:${haze[1]}}`].join('')
 }
 
-/** The wash of `sky` under class names starting with `name` (`b-s` now, `b-w` for the one fading out). */
-export const washCss = (sky: Sky, name: 'b-s' | 'b-w'): string => `${washRules(name, sky, 'light')}
-@media (prefers-color-scheme: dark){${washRules(name, sky, 'dark')}}${name === 'b-w' ? '.b-was{--b-was:1}' : ''}`
+/** The wash of `sky` in `look` under class names starting with `name` (`b-s` now, `b-w` for the one fading out). */
+export const washCss = (sky: Sky, name: 'b-s' | 'b-w', look: SkyLook = TIDEMARK_LOOK): string => `${washRules(name, sky, 'light', look)}
+@media (prefers-color-scheme: dark){${washRules(name, sky, 'dark', look)}}${name === 'b-w' ? '.b-was{--b-was:1}' : ''}`
 
 /** The stops of a wash's gradient from its top: `[offset, class]`, the class from `washRules`. */
 export const washStops = (name: string, stops: readonly (readonly [offset: number, cls: string])[]): string =>
@@ -170,8 +172,9 @@ const split = (each: (piece: Piece) => string): { back: string; front: string } 
   front: PIECES.filter(piece => !BACK.includes(piece)).map(each).join(''),
 })
 
-/** The air over the sky's wash: `seconds` places the clouds on their round; `was`, while set, the sky moving on from. */
-export function heavens(sky: Sky, timing: { seconds: number; at: number; was?: Was | undefined; frame: Frame }): Heavens {
+/** The air over the sky's wash: `seconds` places the clouds on their round; `was`, while set, the sky moving on from;
+ *  `look` the colours of the look in use. */
+export function heavens(sky: Sky, timing: { seconds: number; at: number; was?: Was | undefined; frame: Frame; look?: SkyLook }): Heavens {
   const { frame, was, seconds } = timing
   const now = airOf(sky, { seconds, names: NOW, frame })
   if (was === undefined) return { css: now.css, was: '', light: now.light, ...split(piece => now.pieces[piece]) }
@@ -188,7 +191,7 @@ export function heavens(sky: Sky, timing: { seconds: number; at: number; was?: W
   const set = lightKind(from) === lightKind(sky) ? '' : `<g class="b-set">${old.light}</g>`
 
   return {
-    css: now.css + (gone === '' ? '' : old.css) + (isWash ? washCss(from, 'b-w') : '') + css,
+    css: now.css + (gone === '' ? '' : old.css) + (isWash ? washCss(from, 'b-w', timing.look) : '') + css,
     was: isWash ? `<g class="b-was">${frame.wash('b-was', 'b-w')}</g>` : '',
     back: (gone === '' ? '' : `<g class="b-wold">${gone}</g>`) + coming.back,
     light: `${set}<g class="b-lt">${now.light}</g>`,

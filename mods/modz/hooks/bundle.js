@@ -13678,6 +13678,7 @@ const EN$2 = {
   limitFull: (label) => `${label} used up`,
   limitAt: (label, value) => `${label}: ${value} used`,
   compactFailed: (message) => `Could not summarize the chat (compact): ${message}`,
+  compactQueued: "Claude is working: the chat will be summarized when this turn ends",
   contextTitle: "Chat memory (context)",
   other: "Other",
   freeSpace: "Free",
@@ -13727,6 +13728,7 @@ const TR$2 = {
   limitFull: (label) => `${label} doldu`,
   limitAt: (label, value) => `${label}: ${value} kullanıldı`,
   compactFailed: (message) => `Sohbet özetlenemedi (compact): ${message}`,
+  compactQueued: "Claude şu an çalışıyor: sohbet bu tur bitince özetlenecek",
   contextTitle: "Sohbet hafızası (context)",
   other: "Diğer",
   freeSpace: "Boş",
@@ -14098,6 +14100,8 @@ function memoryOf(spec) {
   const { view, context } = spec;
   if (view !== null) {
     const window = view.window ?? view.total;
+    if (context !== null && context.tokens !== view.usedTokens)
+      return { tokens: context.tokens, window, percent: Math.round(context.tokens / window * PERCENT$1) };
     return { tokens: view.usedTokens, window, percent: view.percent ?? Math.round(view.usedTokens / window * PERCENT$1) };
   }
   return context === null ? null : { tokens: context.tokens, window: null, percent: null };

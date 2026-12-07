@@ -37,6 +37,14 @@ test('a window of 0 falls back to the bar\'s whole; a window under the count say
   expect(over).toMatchObject({ window: 300_000, percent: 121 })
 })
 
+test('a breakdown read a while ago does not hold the figure back: the newer count stands over its window', () => {
+  // Seen on 2026-12-07: the hub's row said 74% from an old breakdown while the page, reading a fresh one, said 92%.
+  const stale = contextView({ ...BREAKDOWN, totalTokens: 518_000, percentage: 74 } as any)
+  expect(memoryOf({ view: stale, context: { tokens: 643_800, window: 1_000_000 } })).toEqual({ tokens: 643_800, window: 700_000, percent: 92 })
+  // After a summary the count falls, and so does the figure.
+  expect(memoryOf({ view: stale, context: { tokens: 140_000, window: 1_000_000 } })?.percent).toBe(20)
+})
+
 test('before any breakdown the tokens alone are said, with no percent and no size', () => {
   expect(memoryOf({ view: null, context: { tokens: 363_100, window: 1_000_000 } })).toEqual({ tokens: 363_100, window: null, percent: null })
 })

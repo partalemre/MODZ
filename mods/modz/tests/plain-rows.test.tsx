@@ -21,13 +21,14 @@ const row = (props: ReturnType<typeof call>, surface: 'terminal' | 'desktop') =>
 const group = (calls: ReturnType<typeof call>[], more: { isExpanded?: boolean; surface?: 'terminal' | 'desktop' } = {}) =>
   ({ ...SITE, surface: more.surface ?? 'desktop', component: 'ToolGroup', requestId: 'group:1', props: { calls, isActive: false, isExpanded: more.isExpanded === true } }) as const
 
-// Every piece of text the drawing shows, in order, as one string; a markdown line is its text. A step's detail control
-// opener ("ayrıntı ▸", plain-peek.test.tsx) is no part of what the row says.
+// Every piece of text the drawing shows, in order, as one string; a markdown line is its text. The link that ends a
+// step's sentence and opens its card ("ayrıntı", plain-peek.test.tsx) is no part of what the row says.
+const OPENER = / ?\[(ayrıntı|kapat|details|close)\]\(https:\/\/partalemre\.github\.io\/MODZ\/#s-details\)$/
+const unlinked = (text: unknown): string => String(text).replace(OPENER, '')
 const leaves = (node: any): string[] => {
   if (typeof node === 'string') return [node]
-  if (String(node?.props?.key ?? '').startsWith('peek-')) return []
 
-  return node?.type === 'Markdown' ? [String(node.props.text)] : (node?.children ?? []).flatMap(leaves)
+  return node?.type === 'Markdown' ? [unlinked(node.props.text)] : (node?.children ?? []).flatMap(leaves)
 }
 const said = async (ui: any): Promise<string> => leaves(await ui.drawn()).join(' ').replace(/\s+/g, ' ').trim()
 const pictures = async (ui: any): Promise<string[]> => (await ui.findAll({ type: 'Svg' })).map((pic: any) => String(pic.props?.alt ?? ''))
@@ -132,7 +133,7 @@ test('desktop: a step about files names each as a link that opens the file', asy
   await start($, on)
   const one = await $.ui.mount(row(call('Read', { file_path: '/w/docs/RELEASE_PLAN v2.md' }), 'desktop'))
   // The step's own words, not its opener (plain-peek.test.tsx).
-  const words = async (ui: any) => (await ui.findAll({ type: 'Markdown' })).filter((line: any) => !String(line.props.key).startsWith('peek-')).map((line: any) => line.props.text)
+  const words = async (ui: any) => (await ui.findAll({ type: 'Markdown' })).map((line: any) => unlinked(line.props.text)).filter(Boolean)
   expect(await words(one)).toEqual(['[RELEASE\\_PLAN v2.md](<file:///w/docs/RELEASE_PLAN%20v2.md>) dosyasını okudu'])
   const reads = ['a', 'b', 'c', 'd'].map(name => call('Read', { file_path: `/w/${name}.ts` }))
   const many = await $.ui.mount(group(reads))

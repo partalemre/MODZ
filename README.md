@@ -74,6 +74,10 @@ The panel opens beside the chat when you press **modz** under the prompt or type
 - **Now.** The top of the panel shows what is happening without opening anything: a failing or warning mod first, each running agent with its task, time and cost, the plan's current step, and your usage. Press a line for the detail.
 - **Commands and settings.** `/modz help` prints every installed mod's slash commands and the options it has under `/plugin`. The Mods pane shows the same, and for each mod you have not installed, the line that installs it with a Copy button.
 
+## Every step, in plain words.
+
+Under each tool call, one sentence says what was done. Press **details** at its end for a card: the command and what came back, the changed lines of a file, what a search found, who a helper agent was and what it cost. With the modz panel open, resting the pointer on a step shows the same card there, and nothing in the chat moves. Nothing that looks like a secret is ever shown. ([On the site](https://partalemre.github.io/MODZ/#s-details).)
+
 ## Every agent gets a face.
 
 <img src="docs/img/agents.jpg" alt="The Agents pane: three subagents as pixel crabs, each with its task, progress, cost and time">

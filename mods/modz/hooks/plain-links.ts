@@ -6,7 +6,7 @@ const FILES_SHOWN = 3
 const MARKDOWN_MARKS = /([\\`*_{}[\]<>#|~])/g
 
 export const hrefOf = (file: StepFile): string => `file://${encodeURI(file.path)}`
-const escaped = (text: string): string => text.replace(MARKDOWN_MARKS, '\\$1')
+export const escaped = (text: string): string => text.replace(MARKDOWN_MARKS, '\\$1')
 const markdownLink = (file: StepFile): string => `[${escaped(file.name)}](<${hrefOf(file)}>)`
 
 // The words with the step's one file pressed open where they name it; unchanged where they do not.

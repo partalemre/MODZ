@@ -11,7 +11,7 @@ import { pick } from './kit/lang'
 export type Open = '' | 'open' | 'kept'
 type Ui = Record<string, any>
 
-const WORDS = { en: { open: 'details ▸', shut: 'close ▾' }, tr: { open: 'ayrıntı ▸', shut: 'kapat ▾' } }
+const WORDS = { en: { open: 'details', shut: 'close' }, tr: { open: 'ayrıntı', shut: 'kapat' } }
 
 /** Whether the card of the call `id` is open; read while a row draws, so the row draws again when it changes. The
  *  engine follows the state's address by its literal spelling, so each read and write spells it out. */
@@ -51,17 +51,18 @@ export async function keepPeek($: EngineInterface, id: string): Promise<void> {
   } else if (lastOpen === id) lastOpen = undefined
 }
 
-// The opener's link: an address only this mod answers (`onLinkPress`), never opened as a page.
-const hrefOf = (id: string): string => `https://modz.invalid/peek/${encodeURIComponent(id)}`
+// The opener's address: the project's page that explains these cards, so a middle click, or a surface that does not
+// hand the press to this mod, lands somewhere that says what it is.
+const HREF = 'https://partalemre.github.io/MODZ/#s-details'
 
-/** The row's opener: a small dim link at the end of the row's own line, "ayrıntı ▸" or "kapat ▾". A Markdown line is
- *  text-high, so the row is as tall with it as without it; a press on it opens or shuts the card. */
-export function opener(ui: Ui, at: { id: string; open: Open; lang: 'en' | 'tr'; onPress: () => void }): RenderElement {
+/** The step's words with its opener as their last word, "ayrıntı" or "kapat", in one markdown: it wraps as a word, so
+ *  the line is as wide and as tall as without it. `text`: the words, already written as markdown; `isQuiet`: dim, as a
+ *  result line is. */
+export function opener(ui: Ui, at: { id: string; text: string; isQuiet?: boolean; open: Open; lang: 'en' | 'tr'; onPress: () => void }): RenderElement {
   const { Markdown } = ui
-  const href = hrefOf(at.id)
   const words = WORDS[at.lang]
 
-  return <Markdown key={`peek-${at.id}`} text={`[${at.open === '' ? words.open : words.shut}](${href})`} dimColor onLinkPress={() => at.onPress()} pressableLinks={[href]} />
+  return <Markdown key={`peek-${at.id}`} text={`${at.text} [${at.open === '' ? words.open : words.shut}](${HREF})`} onLinkPress={() => at.onPress()} pressableLinks={[HREF]} dimColor={at.isQuiet === true} />
 }
 
 // The command copied, and the person told whether it was: the desktop's app writes its own clipboard.

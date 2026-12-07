@@ -249,7 +249,7 @@ export function desktopTree(ui: Ui, view: HubView) {
       {firstRun(ui, view)}
       {groupsOf(view).map(group => section(ui, view, group))}
       {editBar(ui, view)}
-      {inspector(ui, { recent: view.recent ?? [], columns: view.columns })}
+      {inspector(ui, view.columns)}
     </Box>
   )
 }

@@ -1,45 +1,55 @@
 // The modz panel's inspector (2026-12-07): resting the pointer on a chat row shows that row's detail card floating at
-// the foot of the panel's front page, with nothing in the chat moving. A row and its card share a hover group
-// (`scope`, plain-recent.ts); the card waits hidden here, placed out of the flow, so showing it moves no row of the
-// panel either. In a chat row such a card is clipped to its own row and never seen; in the side panel the desktop
-// floats it (renderer read, 2026-12-06). With the panel closed or on another page nothing shows: the row's own
-// "ayrıntı ▸" link opens the same card under the row.
-import type { RenderElement } from 'claude-code'
+// the foot of the panel's front page, nothing in the chat moving. A row and its card share a hover group (`scope`,
+// plain-recent.ts); the cards wait hidden in a small Client of their own (plain-inspect-client.tsx), which asks this
+// mod for news every second and a half while it is on screen and is handed the cards as its props. So a new card
+// redraws that Client alone, never the page: a page redraw resets hover there (the owner's flicker, PR #154). In a
+// chat row such a card is clipped to its own row; in the side panel the desktop floats it (renderer read, 2026-12-06).
+import type { Register, RenderElement } from 'claude-code'
 
 import { lang } from './kit/lang'
 import { peekCard } from './plain-card'
-import { kindPic } from './plain-flow'
-import { scopeOf } from './plain-recent'
-import type { Recent } from './plain-recent'
+import type { Peek } from './plain-peek'
+import { recentNow, scopeOf } from './plain-recent'
 
+type On = Parameters<Register>[0]
 type Ui = Record<string, any>
+/** What the inspector's Client is handed: its cards drawn as plain trees, how wide and how tall to stand. */
+export type InspectProps = { version: number; width: number; rows: number; cards: { scope: string; tree: unknown }[] }
 
-// The card is never narrower than this many cells, nor wider than the panel less its padding.
-const WIDTH = { least: 30, edge: 2 }
+export const INSPECT_KEY = 'peek-inspector'
+// A floating card in a side panel is drawn at most 360 px wide (desktop renderer, read 2026-12-06): about this many cells.
+const WIDTH = { most: 48, least: 30, edge: 2 }
+// The rows the region keeps for the tallest card: its lines, a title and a gap a part, its head and its frame.
+const ROWS = { most: 30, frame: 3, part: 2 }
+// The table a card is drawn with off any site: plain trees, as a Client's props carry them.
+const PLAIN_UI = { Box: 'Box', Text: 'Text' }
 
-// One hidden card on the window's ground (it floats over the panel's rows), its head the kind of work's picture that
-// draws itself in once with its result mark (kit motion `m-draw`, still where less motion is asked for).
-function floating(ui: Ui, one: Recent, width: number): RenderElement {
-  const { Box, Svg } = ui
-  const pic = kindPic(one.peek.kind, one.peek.end, 'finished')
+const rowsOf = (peek: Peek): number => ROWS.frame + (peek.file === undefined ? 0 : 1) + peek.parts.reduce((sum, part) => sum + part.lines.length + ROWS.part, 0)
 
-  return (
-    <Box position="absolute" bottom={0} left={0} width={width} display="none" hover={{ scope: scopeOf(one.id), display: 'flex' }} flexDirection="column" backgroundColor="inverseText">
-      <Svg source={pic.source} alt={pic.alt} width={pic.width} height={pic.height} isInteractive />
-      {peekCard(ui, one.peek, { id: `inspect-${one.id}`, lang: lang() })}
-    </Box>
-  )
+/** The cards kept now as the inspector's props, laid out for a panel `columns` wide. */
+export function inspectProps(columns: number): InspectProps {
+  const { cards, version } = recentNow()
+  const width = Math.max(WIDTH.least, Math.min(WIDTH.most, columns - WIDTH.edge))
+  const rows = Math.min(ROWS.most, Math.max(0, ...cards.map(one => rowsOf(one.peek))))
+
+  return { version, width, rows, cards: cards.map(one => ({ scope: scopeOf(one.id), tree: peekCard(PLAIN_UI, one.peek, { id: `inspect-${one.id}`, lang: lang() }) })) }
 }
 
-/** The inspector at the front page's foot: an anchor of no height holding the newest rows' cards, hidden. */
-export function inspector(ui: Ui, at: { recent: readonly Recent[]; columns: number }): RenderElement | null {
-  const { Box } = ui
-  if (at.recent.length === 0) return null
-  const width = Math.max(WIDTH.least, at.columns - WIDTH.edge)
+/** The inspector at the front page's foot: its Client, with the cards kept when the page was drawn. */
+export function inspector(ui: Ui, columns: number): RenderElement | null {
+  const { Client } = ui
+  if (Client === undefined) return null
 
-  return (
-    <Box key="peek-inspector" height={0} flexDirection="column">
-      {at.recent.map(one => floating(ui, one, width))}
-    </Box>
-  )
+  return <Client key={INSPECT_KEY} module="./plain-inspect-client.tsx" props={inspectProps(columns)} />
+}
+
+/** The Client's question: with the cards it holds out of date, it is handed the new ones; else nothing changes. */
+export function wireInspect(on: On): void {
+  on('ui.message', { element: 'peek-inspector' }, async ($, e, next) => {
+    if (typeof e.data !== 'object' || e.data === null) return next(e)
+    const asked = e.data as { version?: unknown; columns?: unknown }
+    const columns = typeof asked.columns === 'number' && asked.columns > 0 ? asked.columns : WIDTH.most + WIDTH.edge
+
+    return asked.version === recentNow().version ? {} : { props: inspectProps(columns) }
+  })
 }

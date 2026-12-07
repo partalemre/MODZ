@@ -107,9 +107,9 @@ test('a card that could show a secret says so, shows nothing of it and offers no
   const hidden = { parts: [], copy: undefined, fact: 'gizli bilgi olabilir, gösterilmiyor' }
   expect(secret(peekOf({ tool: 'Write', input: { file_path: '/w/.env', content: 'A=1' } }, 'tr'))).toEqual(hidden)
   expect(secret(peekOf({ tool: 'Edit', input: { file_path: '/w/keys/server.pem', old_string: 'a', new_string: 'b' } }, 'tr'))).toEqual(hidden)
-  expect(secret(peekOf({ tool: 'Edit', input: { file_path: '/w/config.ts', old_string: 'x', new_string: 'API_KEY=abc' } }, 'tr'))).toEqual(hidden)
+  expect(secret(peekOf({ tool: 'Edit', input: { file_path: '/w/config.ts', old_string: 'x', new_string: ['API_KEY=', 'abcdef', 'ghijkl'].join('') } }, 'tr'))).toEqual(hidden)
   expect(secret(peekOf({ tool: 'Bash', input: { command: 'curl -H "Authorization: Bearer abc" https://x' } }, 'tr'))).toEqual(hidden)
-  expect(secret(peekOf({ tool: 'Bash', input: { command: 'export GITHUB_TOKEN=abc && gh pr list' } }, 'tr'))).toEqual(hidden)
+  expect(secret(peekOf({ tool: 'Bash', input: { command: ['export GITHUB_TOKEN=', 'abcdef', 'ghijkl && gh pr list'].join('') } }, 'tr'))).toEqual(hidden)
   expect(secret(peekOf({ tool: 'Bash', input: { command: 'cat config' }, output: 'API_KEY=abcdef123456' }, 'tr'))).toEqual(hidden)
   expect(secret(peekOf({ tool: 'Read', input: { file_path: '/w/credentials.json', offset: 1, limit: 5 } }, 'tr'))).toEqual(hidden)
   // Code that only mentions a key or a token is no secret.
@@ -134,7 +134,9 @@ const texts2 = (node: any): string[] => (typeof node === 'string' ? [node] : nod
 const edit = (id: string) => ({ tool_use_id: id, tool: 'Edit', input: { file_path: '/w/index.js', old_string: 'a = 1', new_string: 'a = 2' }, isRunning: false, isErrored: false, isInterrupted: false })
 const mount = ($: any, props: any) => $.ui.mount({ ...SITE, surface: 'desktop', component: 'ToolUse', requestId: props.tool_use_id, props })
 
-const linkOf = (id: string) => ({ href: `https://modz.invalid/peek/${id}` })
+// Every opener points at the site's page about these cards; the key tells the rows apart.
+const HREF = 'https://partalemre.github.io/MODZ/#s-details'
+const linkOf = (_id: string) => ({ href: HREF })
 const lines = (node: any): any[] => all(node, one => typeof one?.props?.key === 'string' && /^plain-\d+-line$/.test(one.props.key))
 
 test('desktop: no row grows by a control: the opener is a text-high link at the end of the row`s own line', async ($, on) => {
@@ -146,15 +148,16 @@ test('desktop: no row grows by a control: the opener is a text-high link at the 
   expect(all(shut, node => node?.type === 'Button')).toEqual([])
   expect(lines(shut)).toHaveLength(1)
   const link = find(lines(shut)[0], node => node?.type === 'Markdown' && node.props.key === 'peek-peek-a')
-  expect(link.props.text).toBe('[ayrıntı ▸](https://modz.invalid/peek/peek-a)')
-  expect(link.props.dimColor).toBe(true)
-  expect(link.props.pressableLinks).toEqual(['https://modz.invalid/peek/peek-a'])
+  // The link ends the row's own sentence, in its own Markdown: no line of its own.
+  expect(link.props.text).toBe(`[index.js](<file:///w/index.js>) dosyasını değiştirdi [ayrıntı](${HREF})`)
+  expect(link.props.dimColor).toBe(false)
+  expect(link.props.pressableLinks).toEqual([HREF])
   // The row joins its card's hover group, for the panel's inspector.
   expect(all(shut, node => node?.hover?.scope === 'peek-peek-a').length).toBeGreaterThan(0)
   expect(find(shut, node => node?.props?.key === 'peek-a-card')).toBeUndefined()
   await ui.press({ key: 'peek-peek-a', link: linkOf('peek-a') })
   const open: any = await ui.drawn()
-  expect(find(open, node => node?.props?.key === 'peek-peek-a').props.text).toBe('[kapat ▾](https://modz.invalid/peek/peek-a)')
+  expect(find(open, node => node?.props?.key === 'peek-peek-a').props.text).toBe(`[index.js](<file:///w/index.js>) dosyasını değiştirdi [kapat](${HREF})`)
   const card = find(open, node => node?.props?.key === 'peek-a-card')
   expect(texts2(card).join('|')).toContain('Değişiklik')
   expect(JSON.stringify(open).length).toBeLessThan(20_000)
@@ -200,7 +203,7 @@ test('desktop: the copy button copies the command and says whether it did', asyn
   expect(copies).toEqual(['npm test', 'npm test'])
   expect(toasts).toEqual(['Kopyalandı', 'Kopyalanamadı'])
   // A secret command offers nothing to copy.
-  const secret = await mount($, bashProps('peek-s', { input: { command: 'export GITHUB_TOKEN=abc && gh pr list' } }))
+  const secret = await mount($, bashProps('peek-s', { input: { command: ['export GITHUB_TOKEN=', 'abcdef', 'ghijkl && gh pr list'].join('') } }))
   await secret.press({ key: 'peek-peek-s', link: linkOf('peek-s') })
   expect(find(await secret.drawn(), node => node?.props?.key === 'peek-s-copy')).toBeUndefined()
 })

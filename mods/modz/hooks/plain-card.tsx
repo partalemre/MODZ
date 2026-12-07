@@ -1,17 +1,18 @@
-// A step's detail card (plain-peek.ts) as a drawing: opened on purpose by the row's "Ayrıntı" control, under the row,
-// in the flow, so it pushes what is below only when the person asked for it, never under a passing pointer (in a chat
+// A step's detail card (plain-peek.ts) as a drawing: opened on purpose by the "ayrıntı" link at the end of the row's
+// sentence, under the row, in the flow, so it pushes what is below only when the person asked for it, never under a passing pointer (in a chat
 // row a card out of the flow is clipped to the row and never seen: desktop renderer, read 2026-12-06). It reads top
 // down: what was done and how it ended; the file and its +/− count; then each part under a quiet title, a command in
 // the app's code type, a diff's lines on the app's dimmed diff backgrounds with their numbers quiet (the full diff
 // keys paint solid red and green, under which words could not be read: seen in the app, 2026-12-06); last, its
-// controls. The dock (plain-dock.tsx) draws the same card with Box and Text alone: no code type, no controls there.
+// controls. The modz panel's inspector (plain-inspect.tsx) draws the same card with Box and Text alone: no code type,
+// no controls there.
 import type { RenderElement } from 'claude-code'
 
 import type { Peek, PeekEnd, PeekLine, PeekPart, PeekTone } from './plain-peek'
 
 type Ui = Record<string, any>
 type Press = (press: unknown) => void
-/** `onCopy`: copies the command; `onKeep`: keeps the card open while another opens. Absent: no controls (the dock). */
+/** `onCopy`: copies the command; `onKeep`: keeps the card open while another opens. Absent: no controls (the panel's inspector). */
 export type CardActions = { onCopy?: Press; onKeep: Press; isKept: boolean }
 
 const TONE_BG: Record<PeekTone, string | undefined> = { removed: 'diffRemovedDimmed', added: 'diffAddedDimmed', plain: undefined, quiet: undefined, error: undefined }
@@ -73,7 +74,7 @@ function controls(ui: Ui, at: { id: string; actions: CardActions; words: typeof 
   )
 }
 
-/** The card for `peek`, keyed by its call's `id`. `actions` absent: drawn with Box and Text alone (the dock). */
+/** The card for `peek`, keyed by its call's `id`. `actions` absent: drawn with Box and Text alone (the panel's inspector). */
 export function peekCard(ui: Ui, peek: Peek, at: { id: string; lang: 'en' | 'tr'; actions?: CardActions }): RenderElement {
   const { Box, Text } = ui
   const endKey = END_KEY[peek.end]

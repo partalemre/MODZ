@@ -1,41 +1,79 @@
 // The panel's inspector: resting the pointer on a chat row shows its card floating at the foot of the modz panel's
-// front page. The row and its card share a hover group; the panel reads one still value, written only when it changes.
+// front page. The cards live in the mod's memory and reach the inspector's own Client by its asking: new cards
+// write no state and redraw no page (a page redraw resets hover there, the flicker of PR #154).
 import { expect, mock } from 'claude-code/testing'
 import { test } from './budget'
 
-import { withRecent } from '../hooks/plain-recent'
-import { peekOf } from '../hooks/plain-peek'
 import { stubWorld } from './world'
 
 const ROW = { type: 'Text', props: {}, children: ['engine row'] }
 const PANE = { plugin: 'modz', component: 'Pane', requestId: 'modz', surface: 'desktop', props: {}, viewport: { columns: 60, rows: 40 } } as const
-const edit = (id: string) => ({ tool_use_id: id, tool: 'Edit', input: { file_path: '/w/index.js', old_string: 'a = 1', new_string: 'a = 2' }, isRunning: false, isErrored: false, isInterrupted: false })
+const call = (id: string, more: Record<string, unknown> = {}) => ({ tool_use_id: id, tool: 'Bash', input: { command: `echo ${id}`, description: `Adım ${id}` }, isRunning: false, isErrored: false, isInterrupted: false, output: { stdout: id }, ...more })
 const all = (node: any, is: (node: any) => boolean): any[] => [...(is(node) ? [node] : []), ...(node?.children ?? []).flatMap((child: any) => all(child, is))]
 
-test('a chat row`s card waits hidden at the foot of the panel, in the row`s hover group, under a picture that draws in', async ($: any, on: any) => {
+async function start($: any, on: any) {
   const clock = mock.clock(on, { now: 1_000 })
-  stubWorld(on, { hasOwnClock: true, env: { MODZ_LANG: 'tr' } })
+  const { seen } = stubWorld(on, { hasOwnClock: true, env: { MODZ_LANG: 'tr' } })
+  const writes: string[] = []
+  on('state.set', (_: unknown, e: any, next: any) => (writes.push(`${e.plugin}.${e.key}`), next(e)))
   on('session.attach', (_: unknown, e: any) => ({ clientId: e.clientId }))
   on('ui.render', { component: 'ToolUse' }, () => ROW)
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/w' })
-  const row = await $.ui.mount({ plugin: 'modz', viewport: { columns: 100, rows: 40 }, surface: 'desktop', component: 'ToolUse', requestId: 'insp-a', props: edit('insp-a') })
-  expect(all(await row.drawn(), node => node?.hover?.scope === 'peek-insp-a').length).toBeGreaterThan(0)
-  await clock.advance(10)
+
+  return { clock, seen, writes }
+}
+const row = ($: any, props: ReturnType<typeof call>) => $.ui.mount({ plugin: 'modz', viewport: { columns: 100, rows: 40 }, surface: 'desktop', component: 'ToolUse', requestId: props.tool_use_id, props })
+
+test('a row`s card waits hidden in the inspector`s Client at the panel`s foot, in the row`s hover group', async ($: any, on: any) => {
+  await start($, on)
+  const one = await row($, call('insp-a'))
+  expect(all(await one.drawn(), node => node?.hover?.scope === 'peek-insp-a').length).toBeGreaterThan(0)
   const hub = await $.ui.mount(PANE)
-  const anchor = all(await hub.drawn(), node => node?.props?.key === 'peek-inspector')[0]
-  const cards = all(anchor, node => node?.props?.display === 'none')
-  expect(cards).toHaveLength(1)
-  expect(cards[0].hover).toEqual({ scope: 'peek-insp-a', display: 'flex' })
-  expect(cards[0].props.position).toBe('absolute')
-  const pic = all(cards[0], node => node?.type === 'Svg')[0]
-  expect(pic.props.isInteractive).toBe(true)
-  expect(pic.props.source).toContain('prefers-reduced-motion')
+  const client = all(await hub.drawn(), node => node?.type === 'Client')[0]
+  expect(client.props.module).toBe('hooks/plain-inspect-client.tsx')
+  const inside: any = await hub.drawn({ in: 'peek-inspector' })
+  const hidden = all(inside, node => node?.props?.display === 'none')
+  expect(hidden).toHaveLength(1)
+  expect(hidden[0].hover).toEqual({ scope: 'peek-insp-a', display: 'flex' })
+  // The card is no wider than the desktop draws a floating card in a panel (360 px).
+  expect(client.props.props.width).toBeLessThanOrEqual(48)
 })
 
-test('the list keeps the newest eight and is the same value when nothing changed, so the panel is not redrawn for it', () => {
-  const peek = peekOf({ tool: 'Bash', input: { command: 'ls' }, output: 'a' }, 'tr')!
-  const one = (id: string) => ({ id, peek })
-  const kept = Array.from({ length: 8 }, (_, i) => one(`c${i}`))
-  expect(withRecent(kept, [one('c9')]).map(entry => entry.id)).toEqual(['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c9'])
-  expect(withRecent(kept, [one('c7')])).toEqual(kept)
+test('twenty tool calls, each started and ended, write no state and draw the page no more; the Client is handed them', async ($: any, on: any) => {
+  const { clock, seen, writes } = await start($, on)
+  const hub = await $.ui.mount(PANE)
+  const [draws, wrote] = [seen.draws, writes.length]
+  for (let i = 0; i < 20; i++) {
+    const id = `burst-${i}`
+    const live = await row($, call(id, { isRunning: true, output: undefined }))
+    await live.unmount()
+    const done = await row($, call(id))
+    await done.unmount()
+    await clock.advance(100)
+  }
+  expect(seen.draws - draws).toBe(0)
+  expect(writes.slice(wrote).filter(name => name.startsWith('modz.'))).toEqual([])
+  // The Client asks; it is handed the newest cards, at most 24.
+  await hub.post({ version: -1, columns: 60 }, { in: 'peek-inspector' })
+  const inside: any = await hub.drawn({ in: 'peek-inspector' })
+  const scopes = all(inside, node => node?.props?.display === 'none').map(node => node.hover.scope)
+  expect(scopes).toHaveLength(20)
+  expect(scopes.at(-1)).toBe('peek-burst-19')
+  expect(JSON.stringify(inside).length).toBeLessThan(100_000)
+})
+
+test('the inspector keeps the newest 24 cards, each where it first stood, and its tree stays under a Client`s limit', async ($: any, on: any) => {
+  const { clock } = await start($, on)
+  const long = { stdout: Array.from({ length: 40 }, (_, k) => `line ${k} ${'x'.repeat(70)}`).join('\n') }
+  for (let i = 0; i < 30; i++) await (await row($, call(`many-${i}`, { output: long }))).unmount()
+  // A card drawn again stays where it was in the list.
+  await (await row($, call('many-10', { output: long }))).unmount()
+  await clock.advance(10)
+  const hub = await $.ui.mount(PANE)
+  const inside: any = await hub.drawn({ in: 'peek-inspector' })
+  const scopes = all(inside, node => node?.props?.display === 'none').map(node => node.hover.scope)
+  expect(scopes).toHaveLength(24)
+  expect(scopes[0]).toBe('peek-many-6')
+  expect(scopes.at(-1)).toBe('peek-many-29')
+  expect(JSON.stringify(inside).length).toBeLessThan(100_000)
 })

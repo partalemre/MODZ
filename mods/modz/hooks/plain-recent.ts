@@ -1,37 +1,32 @@
-// The chat rows' newest detail cards, for the modz panel's inspector (plain-inspect.tsx): resting the pointer on a row
-// shows its card there, the row and the card sharing a hover group. One value, written after the rows draw (a draw
-// may not write) and only when it changes, since every write redraws the panel and a redraw resets its hover
-// (memory: hover-redraw-flicker).
-import type { EngineInterface } from 'claude-code'
-
-import { isSame } from './kit/same'
+// The chat rows' newest detail cards, for the modz panel's inspector (plain-inspect.tsx). Kept in this module's
+// memory, never in `$.state`: a state write redraws every page that reads it, and a redraw resets hover there, the
+// flicker the owner rejected (PR #154). It also keeps file contents and command output where no other plugin reads
+// them. The inspector's own Client asks for news now and then and is handed the cards as its props.
 import type { Peek } from './plain-peek'
 
 export type Recent = { id: string; peek: Peek }
 
-const RECENT_MAX = 8
+/** More than a screen of rows, so a hovered row nearly always has its card. */
+export const RECENT_MAX = 24
 const SCOPE_MAX = 64
 
 /** The hover group a row and its card in the panel share. */
 export const scopeOf = (id: string): string => `peek-${id}`.slice(0, SCOPE_MAX)
 
-export const isRecentList = (value: unknown): value is Recent[] =>
-  Array.isArray(value) && value.every(one => typeof one?.id === 'string' && typeof one?.peek === 'object' && one.peek !== null)
+const kept: Recent[] = []
+let version = 0
 
-/** The list with `entries` as its newest, at most RECENT_MAX. */
-export function withRecent(kept: readonly Recent[], entries: readonly Recent[]): Recent[] {
-  const fresh = new Set(entries.map(one => one.id))
-
-  return [...kept.filter(one => !fresh.has(one.id)), ...entries].slice(-RECENT_MAX)
+/** Keeps the rows' cards: a card already kept is changed where it stands; a new one joins at the end. */
+export function noteRecent(entries: readonly Recent[]): void {
+  for (const entry of entries) {
+    const at = kept.findIndex(one => one.id === entry.id)
+    if (at < 0) kept.push(entry)
+    else if (JSON.stringify(kept[at]?.peek) !== JSON.stringify(entry.peek)) kept[at] = entry
+    else continue
+    version += 1
+  }
+  if (kept.length > RECENT_MAX) kept.splice(0, kept.length - RECENT_MAX)
 }
 
-/** Keeps the rows' cards for the panel, once the draw is over and only where the list changes. */
-export function noteRecent($: EngineInterface, entries: readonly Recent[]): void {
-  if (entries.length === 0) return
-  $.clock.after(0, async () => {
-    const { value } = await $.state.get({ plugin: 'modz', key: 'peeks' })
-    const kept = isRecentList(value) ? value : []
-    const next = withRecent(kept, entries)
-    if (!isSame(next, kept)) await $.state.set({ plugin: 'modz', key: 'peeks' }, next)
-  })
-}
+/** The cards kept now, the oldest first, and the count of changes so far (it moves only when a card does). */
+export const recentNow = (): { cards: readonly Recent[]; version: number } => ({ cards: kept, version })

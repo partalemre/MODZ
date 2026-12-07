@@ -1,6 +1,6 @@
 import { paneMotion } from './kit/moving'
 import { ActionRow } from './kit/press'
-import { turnName } from './kit/turn-name'
+import { isTurnName, turnName } from './kit/turn-name'
 import { lang } from './lang'
 import type { MoveOpts } from './kit/moving'
 import type { MetaMap } from './meta'
@@ -23,7 +23,8 @@ export type PaneActions = {
 }
 
 export type PaneLook = { theme: Theme; columns: number; isRich: boolean }
-export type PaneOpts = { now: number; meta: MetaMap; look: PaneLook; actions: PaneActions }
+// `isHomed`: the hub's way back heads the pane with the page's name, so the page does not say it again.
+export type PaneOpts = { now: number; meta: MetaMap; look: PaneLook; actions: PaneActions; isHomed?: boolean }
 
 // The columns a row's mark takes (about 9 px a column on the desktop), its dot centred in the first.
 const RAIL_COLS = 2
@@ -55,8 +56,13 @@ export function notesOf(pending: PendingUndo): string[] {
 export const emptyText = (): string => `${words().emptyLead} · ${words().emptyRest}`
 
 /** What the undo goes back to: the turn when it is known, else the prompt's opening words. */
-export const targetOf = (turn: number | null | undefined, label: string, max = LABEL_MAX): string =>
-  turn === null || turn === undefined ? `"${clip(turnName(label, lang()), max)}"` : words().turn(turn)
+export function targetOf(turn: number | null | undefined, label: string, max = LABEL_MAX): string {
+  if (turn !== null && turn !== undefined) return words().turn(turn)
+  const name = turnName(label, lang())
+
+  // Only the person's words are quoted; a turn the app started is named as it is.
+  return isTurnName(name) ? clip(name, max) : `"${clip(name, max)}"`
+}
 
 const QUESTION_LABEL_MAX = 40
 

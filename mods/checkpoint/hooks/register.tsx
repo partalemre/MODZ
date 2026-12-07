@@ -185,7 +185,7 @@ export const register: Register = on => {
     // Written when pressed, never while drawing; a failure only goes to the debug log.
     const goHome = () => void $.clock.now().then(at => $.state.set(HOME, { at })).catch(() => $.ui.log('checkpoint: could not go back to MODZ', { to: 'debug' }))
     const ui = $.ui.resolve(e)
-    const tree = paneTree(ui, view, { now, meta, look, actions })
+    const tree = paneTree(ui, view, { now, meta, look, actions, isHomed: isHubOn })
 
     return pinned(e, withHome(ui, tree, { onHome: isHubOn ? goHome : null, title: words().title }))
   })

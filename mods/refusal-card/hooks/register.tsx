@@ -15,7 +15,7 @@ import type { Flag } from './flag'
 import { ButtonRow, Card, cardInnerWidth } from './kit/ui'
 import type { DrawCtx } from './kit/ui'
 import { lang, setLang } from './kit/lang'
-import { turnName } from './kit/turn-name'
+import { isTurnName, turnName } from './kit/turn-name'
 import { resolveLight } from './kit/tokens'
 import { words } from './words'
 
@@ -79,6 +79,13 @@ function hookTurns(on: On): void {
   })
 }
 
+// The request under the card's headline: the person's words quoted, a turn the app started by its plain name.
+const subOf = (quoted: string, none: string): string => {
+  if (quoted === '') return none
+
+  return isTurnName(quoted) ? quoted : `“${quoted}”`
+}
+
 function hookCard(on: On): void {
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const flag = state.flag
@@ -90,7 +97,7 @@ function hookCard(on: On): void {
     const pressed = () => void report($, flag).catch(cause => $.ui.log(`refusal-card: could not fill the prompt: ${String(cause)}`, { to: 'debug' }))
     const card = Card(draw, {
       role: 'warn',
-      header: { icon: 'flag', eyebrow: says.eyebrow, headline: says.headline, sub: quoted === '' ? says.noRequest : `“${quoted}”`, width: cardInnerWidth(e.props.bodyColumns) },
+      header: { icon: 'flag', eyebrow: says.eyebrow, headline: says.headline, sub: subOf(quoted, says.noRequest), width: cardInnerWidth(e.props.bodyColumns) },
       children: [
         ButtonRow(draw, {
           buttons: [

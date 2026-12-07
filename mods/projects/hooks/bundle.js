@@ -615,19 +615,43 @@ function withClearNames(projects) {
   return projects.map((project) => counts.get(project.name) === 1 ? project : { ...project, name: project.root.split(/[\\/]/).slice(-2).join("/") });
 }
 
-const ENGINE_OPEN = /^<([a-z]+[-_][\w-]*)([^>]*>)?/;
-const NOTICE = /^\[SYSTEM NOTIFICATION\b/i;
-function isMachineText(text) {
-  const first = text.trimStart().split(`
-`)[0]?.trim() ?? "";
-  if (NOTICE.test(first))
-    return true;
-  const open = first.match(ENGINE_OPEN);
-  if (open === null)
-    return false;
-  const rest = first.slice(open[0].length).trim();
-  return open[2] === undefined || rest === "" || rest.includes(`</${open[1]}>`);
-}
+const ENGINE_TAGS = [
+  "task-notification",
+  "system-reminder",
+  "command-name",
+  "command-message",
+  "command-args",
+  "local-command-stdout",
+  "local-command-stderr",
+  "local-command-caveat",
+  "ci-monitor-event",
+  "side-sessions-event",
+  "scheduled-task",
+  "ide_opened_file",
+  "ide_selection",
+  "bash-input",
+  "bash-stdout",
+  "bash-stderr",
+  "user-prompt-submit-hook",
+  "persisted-output",
+  "tool_use_error"
+];
+const NOTICE_LINE = "[SYSTEM NOTIFICATION - NOT USER INPUT]";
+const ENGINE_OPEN = new RegExp(`^<(?:${ENGINE_TAGS.join("|")})(?=[\\s>/]|$)`);
+const SAID = {
+  helperDone: ["Helper finished: {x}", "Yardımcı bitti: {x}"],
+  helperFailed: ["Helper failed: {x}", "Yardımcı başarısız oldu: {x}"],
+  helperStopped: ["Helper stopped: {x}", "Yardımcı durduruldu: {x}"],
+  helperNews: ["News from a helper: {x}", "Yardımcıdan haber: {x}"],
+  jobDone: ["Background job finished: {x}", "Arka plan işi bitti: {x}"],
+  jobFailed: ["Background job failed: {x}", "Arka plan işi başarısız oldu: {x}"],
+  jobStopped: ["Background job stopped: {x}", "Arka plan işi durduruldu: {x}"],
+  command: ["{x} command", "{x} komutu"],
+  automatic: ["Automatic turn", "Otomatik tur"]
+};
+new RegExp(`^(?:${Object.values(SAID).flatMap((entry) => [...entry]).map((form) => form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace("\\{x\\}", ".+")).join("|")})$`);
+const hasEngineTag = (text) => ENGINE_OPEN.test(text.trimStart());
+const isMachineText = (text) => hasEngineTag(text) || text.trimStart().startsWith(NOTICE_LINE);
 
 const MAX_PROMPT = 400;
 const MAX_REPLY = 600;

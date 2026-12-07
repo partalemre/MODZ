@@ -133,3 +133,10 @@ test('a refused turn the app started is quoted by its plain name, never its mark
   expect(text).toContain('Helper finished: Köy adları dalının denetimi')
   expect(text).not.toContain('task-notification')
 })
+
+test('the report names a turn the app started plainly, never by its markup', () => {
+  const line = feedbackLine({ request: '<task-notification>\n<summary>Agent "X" finished</summary>\n</task-notification>', category: null, explanation: null })
+
+  expect(line).toContain('Request: "Helper finished: X"')
+  expect(line).not.toContain('<')
+})

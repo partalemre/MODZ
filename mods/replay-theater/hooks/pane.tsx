@@ -10,12 +10,15 @@ import type { ReplayStep } from '../types'
 import { terminalView } from './terminal'
 import { words } from './words'
 
-export type PaneSite = { surface: string; columns: number; inBand: boolean; maxRows: number }
+// `isHomed`: the hub's way back heads the pane with the page's name, so the page does not say it again.
+export type PaneSite = { surface: string; columns: number; inBand: boolean; maxRows: number; isHomed?: boolean }
 
 const PANE_GUTTER_COLUMNS = 3
 // A desktop pane gives about 9 px a column (kit/ui.ts PANE_PX_PER_CELL); at the reply column's 7.6 every drawing
 // took some 84% of the pane.
 const PANE_PX_PER_COLUMN = 9
+// With no room for the pane the replay draws in the band, in the reply column: fewer px a column there.
+const BAND_PX_PER_COLUMN = 7.6
 const PANE_PX = { min: 280, max: 720 }
 
 function altOf(model: PaneModel): string {
@@ -65,7 +68,7 @@ function desktopView(ui: Ui, model: PaneModel, on: PaneHandlers) {
 }
 
 // The lead and one sentence under it, as native text; the pane's own title already says whose it is.
-function emptyView(ui: Ui, spec: { surface: string; on: PaneHandlers }) {
+function emptyView(ui: Ui, spec: { surface: string; on: PaneHandlers; isHomed?: boolean }) {
   const { Box, Text, Button } = ui
   const w = words()
   const isTerminal = spec.surface === 'terminal' || !('Svg' in ui)
@@ -74,7 +77,7 @@ function emptyView(ui: Ui, spec: { surface: string; on: PaneHandlers }) {
 
   return (
     <Box key="rt-empty" flexDirection="column" gap={1} paddingX={1} paddingY={isTerminal ? 0 : 1}>
-      {isTerminal ? <Text bold dimColor>{w.title}</Text> : null}
+      {isTerminal && spec.isHomed !== true ? <Text bold dimColor>{w.title}</Text> : null}
       <Box flexDirection="column">
         {isTerminal ? <Text bold>{w.emptyLead}</Text> : <Text size="heading" weight="semibold">{w.emptyLead}</Text>}
         <Text dimColor>{w.emptyRest}</Text>
@@ -88,8 +91,12 @@ function emptyView(ui: Ui, spec: { surface: string; on: PaneHandlers }) {
   )
 }
 
-export const paneWidth = (columns: number): number =>
-  Math.max(PANE_PX.min, Math.min(PANE_PX.max, Math.floor((columns - PANE_GUTTER_COLUMNS) * PANE_PX_PER_COLUMN)))
+/** The drawings' width where the replay is: a pane, or the band in the reply column. */
+export function paneWidth(site: { columns: number; inBand: boolean }): number {
+  const perColumn = site.inBand ? BAND_PX_PER_COLUMN : PANE_PX_PER_COLUMN
+
+  return Math.max(PANE_PX.min, Math.min(PANE_PX.max, Math.floor((site.columns - PANE_GUTTER_COLUMNS) * perColumn)))
+}
 
 // Changes made by commands are said plainly above the replay, or above "no edits" when they were all there was.
 export function replayView(ui: Ui, model: Omit<PaneModel, 'width'>, site: PaneSite & { on: PaneHandlers }) {
@@ -109,8 +116,8 @@ export function replayView(ui: Ui, model: Omit<PaneModel, 'width'>, site: PaneSi
 }
 
 function stepsView(ui: Ui, model: Omit<PaneModel, 'width'>, site: PaneSite & { on: PaneHandlers }) {
-  const width = paneWidth(site.columns)
-  if (model.steps.length === 0) return emptyView(ui, { surface: site.surface, on: site.on })
+  const width = paneWidth(site)
+  if (model.steps.length === 0) return emptyView(ui, { surface: site.surface, on: site.on, isHomed: site.isHomed })
   const index = Math.max(0, Math.min(model.index, model.steps.length - 1))
   const full = { ...model, index, width }
   if (site.surface === 'terminal' || site.inBand || !('Svg' in ui)) {

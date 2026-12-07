@@ -30,23 +30,35 @@ export type DiffDrawing = { source: string; height: number; hidden: number }
 
 // A line wider than the pane goes on in the rows under it, so the drawing keeps the pane's width and its text its
 // size: a wider drawing was shrunk to fit its frame by the desktop, small and with blank room above and below it.
-// A row breaks after a space when one sits in its second half, else mid-word. `from` is where its characters start.
+// A row breaks after a space when one sits in its second half, past the line's indentation (a break inside it
+// would leave a row of blanks beside the +/- mark), else mid-word. `from` is where its characters start.
 type Piece = { text: string; from: number }
 
-function piecesOf(text: string, maxChars: number): Piece[] {
+// A cut never splits an emoji's two halves (a UTF-16 surrogate pair).
+const isHighHalf = (text: string, at: number): boolean => /[\uD800-\uDBFF]/.test(text.charAt(at))
+const whole = (text: string, end: number): number => (end > 0 && end < text.length && isHighHalf(text, end - 1) ? end - 1 : end)
+
+function rowEnd(plain: string, at: number, maxChars: number): number {
+  const cut = whole(plain, Math.min(plain.length, at + maxChars))
+  if (cut >= plain.length) return cut
+  const space = plain.lastIndexOf(' ', cut - 1)
+  const indent = plain.search(/\S/)
+
+  return space > at + maxChars / 2 && space > indent ? space + 1 : Math.max(cut, at + 1)
+}
+
+export function piecesOf(text: string, maxChars: number): Piece[] {
   const plain = text.replace(/\t/g, TAB)
   const rows: Piece[] = []
   let at = 0
   while (at < plain.length && rows.length < WRAP_ROWS_MAX) {
-    const cut = Math.min(plain.length, at + maxChars)
-    const space = plain.lastIndexOf(' ', cut - 1)
-    const end = cut < plain.length && space > at + maxChars / 2 ? space + 1 : cut
+    const end = rowEnd(plain, at, maxChars)
     rows.push({ text: plain.slice(at, end), from: at })
     at = end
   }
   const last = rows.at(-1)
   if (last === undefined) return [{ text: '', from: 0 }]
-  if (at < plain.length) last.text = `${last.text.slice(0, maxChars - 1)}…`
+  if (at < plain.length) last.text = `${last.text.slice(0, whole(last.text, maxChars - 1))}…`
 
   return rows
 }

@@ -21,7 +21,7 @@ export type Snapshot = {
   turns: ReplayTurns | null
   now: number
 }
-export type Site = { surface: string; columns: number; inBand: boolean; maxRows: number }
+export type Site = { surface: string; columns: number; inBand: boolean; maxRows: number; isHomed?: boolean }
 
 const NO_TURNS: ReplayTurns = { session: '', status: 'loading', title: '', isCurrent: true, isCut: false, prompts: 0, rows: [] }
 
@@ -38,7 +38,7 @@ export function bodyView(ui: Ui, snap: Snapshot, view: { site: Site; on: Handler
   const { browse, now } = snap
   const theme = snap.view.theme
   if (browse.mode !== 'replay') {
-    const listSite = { surface: site.surface, width: paneWidth(site.columns), theme, isCompact: site.inBand, maxRows: site.maxRows, on }
+    const listSite = { surface: site.surface, width: paneWidth(site), theme, isCompact: site.inBand, maxRows: site.maxRows, on }
     if (browse.mode === 'sessions') return sessionsView(ui, snap.sessions, { shown: browse.shown, site: listSite })
 
     return turnsView(ui, snap.turns ?? NO_TURNS, { shown: browse.shown, now, site: listSite })

@@ -557,25 +557,106 @@ function currentStep(items) {
   return item === undefined ? null : { index: index + 1, total: items.length, title: item.title };
 }
 
+const ENGINE_TAGS = [
+  "task-notification",
+  "system-reminder",
+  "command-name",
+  "command-message",
+  "command-args",
+  "local-command-stdout",
+  "local-command-stderr",
+  "local-command-caveat",
+  "ci-monitor-event",
+  "side-sessions-event",
+  "scheduled-task",
+  "ide_opened_file",
+  "ide_selection",
+  "bash-input",
+  "bash-stdout",
+  "bash-stderr",
+  "user-prompt-submit-hook",
+  "persisted-output",
+  "tool_use_error"
+];
+const NOTICE_LINE = "[SYSTEM NOTIFICATION - NOT USER INPUT]";
+const ENGINE_OPEN = new RegExp(`^<(?:${ENGINE_TAGS.join("|")})(?=[\\s>/]|$)`);
+const SCAN_CHARS = 8192;
+const SUMMARY = /<summary>([^<]*)<\/summary>/;
+const COMMAND$1 = /<command-name>\s*\/?([^<\s]+)\s*<\/command-name>/;
+const HELPER$1 = /^Agent "(.+)" (?:was )?(\w+)/;
+const JOB = /^Background command "(.+)" (?:was )?(\w+)/;
+const EXIT = /exit code (\d+)/;
+const FAILED = /^(failed|errored|crashed)$/;
+const STOPPED$1 = /^(stopped|killed|cancelled|canceled)$/;
+const DONE$1 = /^(finished|completed|done)$/;
+const ENTITIES = { "&lt;": "<", "&gt;": ">", "&amp;": "&", "&quot;": '"', "&#39;": "'" };
+const SAID = {
+  helperDone: ["Helper finished: {x}", "Yardımcı bitti: {x}"],
+  helperFailed: ["Helper failed: {x}", "Yardımcı başarısız oldu: {x}"],
+  helperStopped: ["Helper stopped: {x}", "Yardımcı durduruldu: {x}"],
+  helperNews: ["News from a helper: {x}", "Yardımcıdan haber: {x}"],
+  jobDone: ["Background job finished: {x}", "Arka plan işi bitti: {x}"],
+  jobFailed: ["Background job failed: {x}", "Arka plan işi başarısız oldu: {x}"],
+  jobStopped: ["Background job stopped: {x}", "Arka plan işi durduruldu: {x}"],
+  command: ["{x} command", "{x} komutu"],
+  automatic: ["Automatic turn", "Otomatik tur"]
+};
+const say$1 = (entry, lang, name = "") => entry[lang === "tr" ? 1 : 0].replace("{x}", name.trim());
+const decoded = (text) => text.replace(/&(lt|gt|amp|quot|#39);/g, (code) => ENTITIES[code] ?? code);
+const NAMED$1 = new RegExp(`^(?:${Object.values(SAID).flatMap((entry) => [...entry]).map((form) => form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace("\\{x\\}", ".+")).join("|")})$`);
+const hasEngineTag = (text) => ENGINE_OPEN.test(text.trimStart());
+const isMachineText = (text) => hasEngineTag(text) || text.trimStart().startsWith(NOTICE_LINE);
+const isTurnName = (name) => NAMED$1.test(name);
+function helperEntry(verb) {
+  if (FAILED.test(verb))
+    return SAID.helperFailed;
+  if (STOPPED$1.test(verb))
+    return SAID.helperStopped;
+  return DONE$1.test(verb) ? SAID.helperDone : SAID.helperNews;
+}
+function jobEntry(verb, summary) {
+  const code = summary.match(EXIT)?.[1];
+  if (FAILED.test(verb) || code !== undefined && code !== "0")
+    return SAID.jobFailed;
+  return STOPPED$1.test(verb) ? SAID.jobStopped : SAID.jobDone;
+}
+function summaryName(summary, lang) {
+  const helper = summary.match(HELPER$1);
+  if (helper !== null)
+    return say$1(helperEntry(helper[2]), lang, decoded(helper[1]));
+  const job = summary.match(JOB);
+  return job === null ? null : say$1(jobEntry(job[2], summary), lang, decoded(job[1]));
+}
+function turnName(text, lang) {
+  if (!isMachineText(text))
+    return text;
+  const head = text.slice(0, SCAN_CHARS);
+  const command = head.match(COMMAND$1);
+  if (command !== null)
+    return say$1(SAID.command, lang, `/${command[1]}`);
+  const summary = head.match(SUMMARY)?.[1];
+  const named = summary === undefined ? null : summaryName(summary.trim(), lang);
+  return named ?? say$1(SAID.automatic, lang);
+}
+
 const MAIN = "";
 const AGENT_TOOLS = new Set(["Agent", "Task"]);
 const KEPT_TOOLS = new Set([...EDIT_TOOLS, ...PLAN_TOOLS, ...AGENT_TOOLS]);
 const ROLE = /"type":\s*"(user|assistant)"/;
 const RESULT_ID = /"tool_use_id":\s*"([^"]+)"/g;
-const COMMAND$1 = /<command-name>([^<]*)<\/command-name>/;
+const COMMAND = /<command-name>([^<]*)<\/command-name>/;
 const COMMAND_ARGS = /<command-args>([^<]*)<\/command-args>/;
 const INTERRUPTED = "[Request interrupted";
 const newReader = (agent) => ({ agent, wanted: new Set, lastAt: "", skipped: 0 });
 const isFields = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 const textOf$1 = (value) => typeof value === "string" ? value : "";
-const ENGINE_TEXT = /^<(command-|local-command|system-reminder|bash-|task-notification|user-prompt-submit-hook)/;
 const WRAPPED = /^<([a-z][\w-]*)\b[^>]*>[\s\S]*<\/\1>$/;
 function promptText(raw) {
   const text = raw.trim();
-  const command = text.match(COMMAND$1);
+  const command = text.match(COMMAND);
   if (command !== null)
     return [command[1], text.match(COMMAND_ARGS)?.[1] ?? ""].join(" ").trim();
-  if (ENGINE_TEXT.test(text) || WRAPPED.test(text) || text.startsWith(INTERRUPTED))
+  if (hasEngineTag(text) || WRAPPED.test(text) || text.startsWith(INTERRUPTED))
     return "";
   return text;
 }
@@ -1994,25 +2075,25 @@ const namedOf$1 = (kind, args) => {
     return clip$1(base(plain.at(-1) ?? ""));
   return kind === "arg" ? clip$1(plain[0] ?? "") : "";
 };
-const say$1 = (entry, lang, x = "") => fill(textOf(entry, lang), x);
+const say = (entry, lang, x = "") => fill(textOf(entry, lang), x);
 function familySay(family, args, lang) {
   const words = args.filter((arg) => !isFlag(arg) || arg === "-m");
   const at = words.findIndex((word) => !PASS_ON.has(word));
   if (words.length === 0 && args.some((arg) => /^(--version|-v|-V)$/.test(arg)))
-    return say$1(VERSION, lang);
+    return say(VERSION, lang);
   const sub = words[at] ?? words[0] ?? (args.length === 0 ? "" : "-");
   if (SCRIPT_FILE.test(sub))
-    return say$1(SCRIPT, lang, clip$1(base(sub)));
+    return say(SCRIPT, lang, clip$1(base(sub)));
   const known = own(family.sub, sub) ?? own(family.sub, words[0] ?? "") ?? words.map((word) => own(family.sub, word)).find(Boolean);
   const entry = known ?? family.rest;
-  return say$1(entry, lang, entry === family.rest ? clip$1(sub) : namedOf$1(entry[2], words.slice(at + 1)));
+  return say(entry, lang, entry === family.rest ? clip$1(sub) : namedOf$1(entry[2], words.slice(at + 1)));
 }
 function scriptSay(call, lang) {
   const first = call.args[0] ?? "";
   const isRunner = own(COMMANDS, call.name) === SCRIPT;
   const isInline = call.args.length === 0 || INLINE.has(first) || first === "<<" || call.args.some((arg) => /^-[a-zA-Z]*[ce]$/.test(arg));
   if (isRunner && isInline)
-    return say$1(SHELL.inlineScript, lang);
+    return say(SHELL.inlineScript, lang);
   if (isRunner && first === "-m")
     return callSay({ ...call, name: call.args[1] ?? "", args: call.args.slice(2) }, lang);
   const isFetched = FETCHERS.has(call.name) || MANAGERS.has(call.name) && MANAGER_FETCH.has(first);
@@ -2021,7 +2102,7 @@ function scriptSay(call, lang) {
     dropOptions(rest, FETCH_VALUES);
     const [tool = "", ...args] = rest;
     const known = callSay({ name: tool, args, out: "" }, lang);
-    return known === say$1(SHELL.unknown, lang, clip$1(base(tool))) ? say$1(SHELL.fetchedTool, lang, clip$1(tool)) : known;
+    return known === say(SHELL.unknown, lang, clip$1(base(tool))) ? say(SHELL.fetchedTool, lang, clip$1(tool)) : known;
   }
   return null;
 }
@@ -2031,7 +2112,7 @@ function callSay(call, lang) {
     return null;
   const special = specialOf(call);
   if (special?.say !== undefined)
-    return say$1(SHELL[special.say], lang, clip$1(special.x ?? ""));
+    return say(SHELL[special.say], lang, clip$1(special.x ?? ""));
   const script = scriptSay({ ...call, name }, lang);
   if (script !== null)
     return script;
@@ -2040,10 +2121,10 @@ function callSay(call, lang) {
     return familySay(family, call.args, lang);
   const entry = own(COMMANDS, name);
   if (entry !== undefined)
-    return say$1(entry, lang, entry === SERVICE ? name : namedOf$1(entry[2], call.args));
+    return say(entry, lang, entry === SERVICE ? name : namedOf$1(entry[2], call.args));
   if (call.name.includes("/"))
-    return say$1(SHELL.ownScript, lang, clip$1([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
-  return name.startsWith("$") ? say$1(SHELL.any, lang) : say$1(SHELL.unknown, lang, clip$1(name));
+    return say(SHELL.ownScript, lang, clip$1([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
+  return name.startsWith("$") ? say(SHELL.any, lang) : say(SHELL.unknown, lang, clip$1(name));
 }
 const lowerFirst = (text, lang) => PROPER.test(text) ? text : text.charAt(0).toLocaleLowerCase(lang) + text.slice(1);
 function plainShell(command, lang) {
@@ -2052,14 +2133,14 @@ function plainShell(command, lang) {
   const said = leads.map((call) => callSay(call, lang) ?? "");
   const unique = said.filter((text, i) => text !== "" && said.indexOf(text) === i);
   if (unique.length === 0)
-    return say$1(steps.some((pipe) => pipe.some((c) => /^cd\b/.test(c))) ? COMMANDS.cd : SHELL.any, lang);
+    return say(steps.some((pipe) => pipe.some((c) => /^cd\b/.test(c))) ? COMMANDS.cd : SHELL.any, lang);
   const weightiest = weightiestOf(leads);
   const heavy = weightiest === undefined ? "" : said[leads.indexOf(weightiest)] ?? "";
   const first = unique.slice(0, STEPS_SHOWN);
   const picked = heavy === "" || first.includes(heavy) ? first : [...first.slice(0, -1), heavy];
   const shown = picked.map((text, i) => i === 0 ? text : lowerFirst(text, lang));
   const more = unique.length - shown.length;
-  return shown.join(textOf(SHELL.then, lang)) + (more > 0 ? say$1(SHELL.more, lang, String(more)) : "");
+  return shown.join(textOf(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
 }
 
 const TR = {
@@ -2227,7 +2308,7 @@ function doneOf(sentence, lang) {
 const NAME_MAX = 48;
 const EDIT = [["Changing the file {x}", "{x} dosyasını değiştiriyor"], "file_path", "file"];
 const TASKS = [["Updating its to-do list", "Yapılacaklar listesini güncelliyor"]];
-const HELPER$1 = [["Handing a job to a helper agent[: {x}]", "Bir yardımcı ajana iş veriyor[: {x}]"], "description"];
+const HELPER = [["Handing a job to a helper agent[: {x}]", "Bir yardımcı ajana iş veriyor[: {x}]"], "description"];
 const BACKGROUND = [["Checking on a command running in the background", "Arka planda çalışan komutun durumuna bakıyor"]];
 const STOP = [["Stopping a command running in the background", "Arka planda çalışan komutu durduruyor"]];
 const TIMER = [["Setting up work to run later", "Daha sonra çalışacak bir iş ayarlıyor"]];
@@ -2242,8 +2323,8 @@ const TOOLS = {
   LS: [["Listing the files in a folder", "Bir klasördeki dosyaları listeliyor"]],
   WebSearch: [["Searching the web for “{x}”", "İnternette “{x}” arıyor"], "query"],
   WebFetch: [["Reading a web page[: {x}]", "Bir internet sayfasını okuyor[: {x}]"], "url", "host"],
-  Agent: HELPER$1,
-  Task: HELPER$1,
+  Agent: HELPER,
+  Task: HELPER,
   SubagentHandback: [["Handing its finished report back to the chat that started it", "Bitirdiği işin raporunu kendisini başlatan sohbete teslim ediyor"]],
   SendMessage: [["Sending a message to another agent", "Başka bir ajana mesaj gönderiyor"]],
   TodoWrite: TASKS,
@@ -2624,63 +2705,6 @@ function isOpenFor(value, pane) {
   return typeof value === "object" && value !== null && value.pane === pane;
 }
 
-const ENGINE_OPEN = /^<([a-z]+[-_][\w-]*)([^>]*>)?/;
-const NOTICE = /^\[SYSTEM NOTIFICATION\b/i;
-const SUMMARY = /<summary>([\s\S]*?)<\/summary>/;
-const COMMAND = /<command-name>\s*\/?([^<\s]+)\s*<\/command-name>/;
-const HELPER = /^Agent "(.+)" (\w+)/;
-const JOB = /^Background command "(.+)" (\w+)/;
-const EXIT = /exit code (\d+)/;
-const FAILED = /^(failed|killed|stopped|errored|crashed|timed)$/;
-const DONE$1 = /^(finished|completed|done)$/;
-const SAID = {
-  helperDone: ["Helper finished: {x}", "Yardımcı bitti: {x}"],
-  helperFailed: ["Helper failed: {x}", "Yardımcı başarısız oldu: {x}"],
-  helperNews: ["News from a helper: {x}", "Yardımcıdan haber: {x}"],
-  jobDone: ["Background job finished: {x}", "Arka plan işi bitti: {x}"],
-  jobFailed: ["Background job failed: {x}", "Arka plan işi başarısız oldu: {x}"],
-  command: ["{x} command", "{x} komutu"],
-  automatic: ["Automatic turn", "Otomatik tur"]
-};
-const say = (entry, lang, name = "") => entry[lang === "tr" ? 1 : 0].replace("{x}", name.trim());
-function isMachineText(text) {
-  const first = text.trimStart().split(`
-`)[0]?.trim() ?? "";
-  if (NOTICE.test(first))
-    return true;
-  const open = first.match(ENGINE_OPEN);
-  if (open === null)
-    return false;
-  const rest = first.slice(open[0].length).trim();
-  return open[2] === undefined || rest === "" || rest.includes(`</${open[1]}>`);
-}
-function helperEntry(verb) {
-  if (FAILED.test(verb))
-    return SAID.helperFailed;
-  return DONE$1.test(verb) ? SAID.helperDone : SAID.helperNews;
-}
-function summaryName(summary, lang) {
-  const helper = summary.match(HELPER);
-  if (helper !== null)
-    return say(helperEntry(helper[2]), lang, helper[1]);
-  const job = summary.match(JOB);
-  if (job === null)
-    return null;
-  const code = summary.match(EXIT)?.[1];
-  const isFailed = FAILED.test(job[2]) || code !== undefined && code !== "0";
-  return say(isFailed ? SAID.jobFailed : SAID.jobDone, lang, job[1]);
-}
-function turnName(text, lang) {
-  if (!isMachineText(text))
-    return text;
-  const command = text.match(COMMAND);
-  if (command !== null)
-    return say(SAID.command, lang, `/${command[1]}`);
-  const summary = text.match(SUMMARY)?.[1];
-  const named = summary === undefined ? null : summaryName(summary.trim(), lang);
-  return named ?? say(SAID.automatic, lang);
-}
-
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
 const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
 const WIDTH = /\swidth="([\d.]+)"/;
@@ -2936,7 +2960,12 @@ function noteSvg(note) {
   const height = 22 + rest.length * LINE_H;
   return { source: svgDoc({ width: note.width, height, theme: note.theme }, lead + lines.join("")), height, alt: [note.lead, note.rest].filter(Boolean).join(". ") };
 }
-const turnTitle = (row) => row.ask === "" ? words().untitled : `“${turnName(row.ask, lang())}”`;
+function turnTitle(row) {
+  if (row.ask === "")
+    return words().untitled;
+  const name = turnName(row.ask, lang());
+  return isTurnName(name) ? name : `“${name}”`;
+}
 const turnMeta = (row, now) => [words().turnN(row.n), words().editsAndFiles(row.edits, row.files), ageText(row.at, now)].filter(Boolean).join(" · ");
 function sessionFacts(row) {
   const w = words();
@@ -3224,14 +3253,22 @@ const TINT = { "-": "var(--danger-t)", "+": "var(--ok-t)" };
 const WORD = { "-": "var(--danger-l)", "+": "var(--ok-l)" };
 const SIGN = { "-": "−", "+": "+" };
 const SIGN_CLS = { "-": "f-danger", "+": "f-ok" };
+const isHighHalf = (text, at) => /[\uD800-\uDBFF]/.test(text.charAt(at));
+const whole = (text, end) => end > 0 && end < text.length && isHighHalf(text, end - 1) ? end - 1 : end;
+function rowEnd(plain, at, maxChars) {
+  const cut = whole(plain, Math.min(plain.length, at + maxChars));
+  if (cut >= plain.length)
+    return cut;
+  const space = plain.lastIndexOf(" ", cut - 1);
+  const indent = plain.search(/\S/);
+  return space > at + maxChars / 2 && space > indent ? space + 1 : Math.max(cut, at + 1);
+}
 function piecesOf(text, maxChars) {
   const plain = text.replace(/\t/g, TAB);
   const rows = [];
   let at = 0;
   while (at < plain.length && rows.length < WRAP_ROWS_MAX) {
-    const cut = Math.min(plain.length, at + maxChars);
-    const space = plain.lastIndexOf(" ", cut - 1);
-    const end = cut < plain.length && space > at + maxChars / 2 ? space + 1 : cut;
+    const end = rowEnd(plain, at, maxChars);
     rows.push({ text: plain.slice(at, end), from: at });
     at = end;
   }
@@ -3239,7 +3276,7 @@ function piecesOf(text, maxChars) {
   if (last === undefined)
     return [{ text: "", from: 0 }];
   if (at < plain.length)
-    last.text = `${last.text.slice(0, maxChars - 1)}…`;
+    last.text = `${last.text.slice(0, whole(last.text, maxChars - 1))}…`;
   return rows;
 }
 function wordRect(line, y, row) {
@@ -3323,6 +3360,17 @@ function diffSvg(model) {
   return { source: svgDoc({ width, height, theme: model.theme }, body), height, hidden };
 }
 
+function askLine(ui, ask) {
+  const { Text } = ui;
+  if (ask === "")
+    return null;
+  return isTurnName(ask) ? h(Text, {
+    key: "rt-ask"
+  }, ask) : h(Text, {
+    key: "rt-ask",
+    italic: true
+  }, `“${ask}”`);
+}
 function headTree(ui, model) {
   const { Box, Text } = ui;
   const w = words();
@@ -3337,9 +3385,7 @@ function headTree(ui, model) {
     weight: "semibold"
   }, w.editsInFiles(model.steps.length, sum.files)), h(Text, {
     dimColor: true
-  }, facts), ask === "" ? null : h(Text, {
-    italic: true
-  }, `“${ask}”`));
+  }, facts), askLine(ui, ask));
 }
 function noteOf(ui, model, step) {
   const { Svg, Text } = ui;
@@ -3497,9 +3543,9 @@ function header(ui, model) {
     color: "error"
   }, `−${sum.del}`)), ask !== "" && h(Text, {
     dimColor: true,
-    italic: true,
+    italic: !isTurnName(ask),
     wrap: "truncate-end"
-  }, `“${ask}”`));
+  }, isTurnName(ask) ? ask : `“${ask}”`));
 }
 function terminalView(ui, model, site) {
   const { Box, Text } = ui;
@@ -3543,6 +3589,7 @@ function terminalView(ui, model, site) {
 
 const PANE_GUTTER_COLUMNS = 3;
 const PANE_PX_PER_COLUMN = 9;
+const BAND_PX_PER_COLUMN = 7.6;
 const PANE_PX = { min: 280, max: 720 };
 function altOf(model) {
   const sum = totals(model.steps);
@@ -3614,7 +3661,7 @@ function emptyView(ui, spec) {
     gap: 1,
     paddingX: 1,
     paddingY: isTerminal ? 0 : 1
-  }, isTerminal ? h(Text, {
+  }, isTerminal && spec.isHomed !== true ? h(Text, {
     bold: true,
     dimColor: true
   }, w.title) : null, h(Box, {
@@ -3633,7 +3680,10 @@ function emptyView(ui, spec) {
     flexGrow: 1
   }), close));
 }
-const paneWidth = (columns) => Math.max(PANE_PX.min, Math.min(PANE_PX.max, Math.floor((columns - PANE_GUTTER_COLUMNS) * PANE_PX_PER_COLUMN)));
+function paneWidth(site) {
+  const perColumn = site.inBand ? BAND_PX_PER_COLUMN : PANE_PX_PER_COLUMN;
+  return Math.max(PANE_PX.min, Math.min(PANE_PX.max, Math.floor((site.columns - PANE_GUTTER_COLUMNS) * perColumn)));
+}
 function replayView(ui, model, site) {
   const view = stepsView(ui, model, site);
   const count = model.byCommands ?? 0;
@@ -3653,9 +3703,9 @@ function replayView(ui, model, site) {
   }, words().byCommands(count))), view);
 }
 function stepsView(ui, model, site) {
-  const width = paneWidth(site.columns);
+  const width = paneWidth(site);
   if (model.steps.length === 0)
-    return emptyView(ui, { surface: site.surface, on: site.on });
+    return emptyView(ui, { surface: site.surface, on: site.on, isHomed: site.isHomed });
   const index = Math.max(0, Math.min(model.index, model.steps.length - 1));
   const full = { ...model, index, width };
   if (site.surface === "terminal" || site.inBand || !("Svg" in ui)) {
@@ -3676,7 +3726,7 @@ function bodyView(ui, snap, view) {
   const { browse, now } = snap;
   const theme = snap.view.theme;
   if (browse.mode !== "replay") {
-    const listSite = { surface: site.surface, width: paneWidth(site.columns), theme, isCompact: site.inBand, maxRows: site.maxRows, on };
+    const listSite = { surface: site.surface, width: paneWidth(site), theme, isCompact: site.inBand, maxRows: site.maxRows, on };
     if (browse.mode === "sessions")
       return sessionsView(ui, snap.sessions, { shown: browse.shown, site: listSite });
     return turnsView(ui, snap.turns ?? NO_TURNS, { shown: browse.shown, now, site: listSite });
@@ -3751,7 +3801,7 @@ function paneIo($) {
   };
 }
 async function drawn($, ui, site) {
-  const [browse, view, replay, past, index, sessions, turns, now] = await Promise.all([
+  const [browse, view, replay, past, index, sessions, turns, now, hub] = await Promise.all([
     read($, browseAtom),
     read($, viewAtom),
     read($, replayAtom),
@@ -3759,10 +3809,12 @@ async function drawn($, ui, site) {
     read($, indexAtom),
     read($, sessionsAtom),
     read($, turnsAtom),
-    $.clock.now()
+    $.clock.now(),
+    $.state.get({ plugin: "modz", key: "isOn" })
   ]);
   const snap = { browse, view, replay, past, index, sessions, turns, now };
-  return bodyView(ui, snap, { site, on: handlersOf(paneIo($), snap.browse) });
+  const isHomed = !site.inBand && hub.value === true;
+  return { body: bodyView(ui, snap, { site: { ...site, isHomed }, on: handlersOf(paneIo($), snap.browse) }), isHomed };
 }
 async function refreshTheme($) {
   try {
@@ -3869,7 +3921,7 @@ function hookBand(on) {
     if (!view.isOpen || !view.inBand)
       return theirs;
     const ui = $.ui.resolve(e);
-    const body = await drawn($, ui, { surface: e.surface, columns: e.props.bodyColumns, inBand: true, maxRows: e.props.maxRows });
+    const { body } = await drawn($, ui, { surface: e.surface, columns: e.props.bodyColumns, inBand: true, maxRows: e.props.maxRows });
     return pinned(e, h(ui.Box, {
       flexDirection: "column"
     }, body, theirs));
@@ -3880,8 +3932,8 @@ function hookPane(on) {
     const site = { surface: e.surface, columns: e.props.bodyColumns, inBand: false, maxRows: e.props.scroll?.bodyRows ?? PANE_ROWS_MAX };
     const goHome = () => void $.clock.now().then((at) => $.state.set(HOME, { at })).catch(() => $.ui.log("replay-theater: could not go back to MODZ", { to: "debug" }));
     const ui = $.ui.resolve(e);
-    const [hub, body] = await Promise.all([$.state.get({ plugin: "modz", key: "isOn" }), drawn($, ui, site)]);
-    return pinned(e, withHome(ui, body, { onHome: hub.value === true ? goHome : null, title: words().title }));
+    const { body, isHomed } = await drawn($, ui, site);
+    return pinned(e, withHome(ui, body, { onHome: isHomed ? goHome : null, title: words().title }));
   });
   on("ui.close", { id: PANE_ID }, async ($, e, next) => {
     await update($, viewAtom, (view) => ({ ...view, isOpen: false, inBand: false }));

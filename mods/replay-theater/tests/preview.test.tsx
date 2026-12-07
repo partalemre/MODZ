@@ -1,4 +1,4 @@
-import { test } from 'claude-code/testing'
+import { expect, test } from 'claude-code/testing'
 
 import { newWorld, paneOf, replayCommand, said, settle, setup, startWithArchive } from './fixtures'
 
@@ -92,7 +92,13 @@ test('preview narrow dark: a helper turn with a long line', async ($: any, on: a
   await $.turn.complete({ answer: 'Done.', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
   await replayCommand($, clock, '')
   const pane = await $.ui.mount(paneAt('desktop', WIDTHS.narrow))
-  console.log('@@TREE@@narrow-long-line-dark@@' + JSON.stringify(await pane.drawn()))
+  const tree = await pane.drawn()
+  console.log('@@TREE@@narrow-long-line-dark@@' + JSON.stringify(tree))
+  const diff = (await pane.findAll({ type: 'Svg' })).at(-1)
+  const [, drawnWidth] = /^<svg[^>]* width="(\d+)"/.exec(diff.props.source) ?? []
+  expect(Number(drawnWidth)).toBe(diff.props.width)
+  expect(JSON.stringify(tree)).toContain('Yardımcı bitti: Köy adları dalının denetimi')
+  expect(JSON.stringify(tree)).not.toContain('task-notification')
 })
 
 // The same turn at 34 columns (bin/preview --width 306): the change still reads at the page's text size.
@@ -105,5 +111,11 @@ test('preview narrow-34 dark: a helper turn with a long line', async ($: any, on
   await $.turn.complete({ answer: 'Done.', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
   await replayCommand($, clock, '')
   const pane = await $.ui.mount(paneAt('desktop', 34))
-  console.log('@@TREE@@cols34-long-line-dark@@' + JSON.stringify(await pane.drawn()))
+  const tree = await pane.drawn()
+  console.log('@@TREE@@cols34-long-line-dark@@' + JSON.stringify(tree))
+  const diff = (await pane.findAll({ type: 'Svg' })).at(-1)
+  const [, drawnWidth] = /^<svg[^>]* width="(\d+)"/.exec(diff.props.source) ?? []
+  expect(Number(drawnWidth)).toBe(diff.props.width)
+  expect(JSON.stringify(tree)).toContain('Yardımcı bitti: Köy adları dalının denetimi')
+  expect(JSON.stringify(tree)).not.toContain('task-notification')
 })

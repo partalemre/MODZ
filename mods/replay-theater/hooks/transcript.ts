@@ -1,5 +1,7 @@
 import { EDIT_TOOLS } from './record'
 import { PLAN_TOOLS } from './plan'
+// The engine's own wrappers (kit/turn-name.ts); a message the person typed may start with `<` too ("<div> is off").
+import { hasEngineTag } from './kit/turn-name'
 
 // A session transcript (`<session>.jsonl`, one JSON record per line) read back into the few events a replay
 // needs. The file is external input: every field is checked here and a line that does not parse is skipped.
@@ -32,8 +34,6 @@ export const newReader = (agent: string): LineReader => ({ agent, wanted: new Se
 const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value)
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : '')
 
-// The engine's own wrappers; a message the person typed may start with `<` too ("<div> is misaligned").
-const ENGINE_TEXT = /^<(command-|local-command|system-reminder|bash-|task-notification|user-prompt-submit-hook)/
 // A whole message that is one tagged element, as the engine writes its notes.
 const WRAPPED = /^<([a-z][\w-]*)\b[^>]*>[\s\S]*<\/\1>$/
 
@@ -43,7 +43,7 @@ export function promptText(raw: string): string {
   const text = raw.trim()
   const command = text.match(COMMAND)
   if (command !== null) return [command[1], text.match(COMMAND_ARGS)?.[1] ?? ''].join(' ').trim()
-  if (ENGINE_TEXT.test(text) || WRAPPED.test(text) || text.startsWith(INTERRUPTED)) return ''
+  if (hasEngineTag(text) || WRAPPED.test(text) || text.startsWith(INTERRUPTED)) return ''
 
   return text
 }

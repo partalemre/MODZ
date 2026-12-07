@@ -157,14 +157,19 @@ test('desktop tree: drawn by the hook; a file is a link, a folder a fold; cards 
   expect(JSON.stringify(row)).toContain('export const five = 5')
   expect(JSON.stringify(row)).toMatch(/"display":"none"[^}]*"position":"absolute"|"position":"absolute"[^}]*"display":"none"/)
   expect(row?.hover?.backgroundColor ?? JSON.stringify(row)).toBeDefined()
-  // A folder is one link the mod takes; a press folds it open, the page drawn once for it.
+  // A folder is no link but a plain Button named by its folder; a press folds it open, the page drawn once for it.
   const folder = (await ui.find({ key: `ft-dir:${ROOT}/src` })) as any
-  expect(folder?.props.pressableLinks?.[0]).toMatch(/^https:\/\/partalemre\.github\.io\/MODZ\/\?folder=/)
+  expect(folder?.type).toBe('Button')
+  expect(folder?.props).toMatchObject({ plain: true, label: 'src' })
+  expect(JSON.stringify(folder)).toContain('▸')
   const before = drawings.count
-  await ui.press({ key: `ft-dir:${ROOT}/src`, link: { href: folder.props.pressableLinks[0] } })
+  await ui.press({ key: `ft-dir:${ROOT}/src` })
   await clock.settle()
   expect(drawings.count).toBeGreaterThan(before)
-  expect(String(((await ui.find({ key: `ft-dir:${ROOT}/src` })) as any)?.props.text)).toContain('▾')
+  expect(JSON.stringify(await ui.find({ key: `ft-dir:${ROOT}/src` }))).toContain('▾')
+  // The rows are written bottom-up, so a card is painted over the rows under it: the last row comes first.
+  const rows = (await ui.findAll({ type: 'Box' })).filter((box: any) => String(box.props?.key ?? '').startsWith('ft-row:'))
+  expect(rows.at(-1)?.props.key).toBe(`ft-row:${ROOT}/src`)
   // Nothing else draws the page: no hover reaches the mod at all (the row's hover style is the surface's own).
   const settled = drawings.count
   await clock.advance(5_000)

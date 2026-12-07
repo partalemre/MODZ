@@ -6,7 +6,7 @@ import { durationText, failureCount, failureId, groupsOf, runMeta, spanOf, suite
 import { svgWidth } from './svg'
 import type { Theme } from './tidemark'
 import type { Peek } from './kit/file-peek'
-import { CARD_ROOM, footOf, isCardAbove, withPreview } from './kit/file-ref'
+import { CARD_ROOM, footOf, withPreview } from './kit/file-ref'
 import { fileLink, fileSide } from './kit/file-side'
 import { ActionRow } from './kit/press'
 import { chipRow, rerunRow, textPane, unplacedOf } from './view-text'
@@ -82,7 +82,7 @@ function failureRow(ui: Ui, view: PaneView, failure: Failure) {
   return ActionRow(ui, { box: `tb-press-${id}`, key: `tb-open-${id}`, label: words().openAt, head, body, onPress: () => view.onOpen(failure) })
 }
 
-function groupTree(ui: Ui, view: PaneView, group: { file: string | null; failures: Failure[]; isAbove: boolean }) {
+function groupTree(ui: Ui, view: PaneView, group: { file: string | null; failures: Failure[] }) {
   const { Box } = ui
   const head = fileHeadSvg({ width: svgWidth(view.columns, WIDTH), mode: view.theme.mode }, { file: group.file, count: failureCount(group.failures) })
 
@@ -92,7 +92,9 @@ function groupTree(ui: Ui, view: PaneView, group: { file: string | null; failure
   // The file's card floats under its head on hover; its failures' buttons open it at the line.
   // One shape whether or not its card was read yet: the keyed box is always there, the card inside it once it is.
   const foot = path === '' ? undefined : footOf(path, { isInside: isInside(view, path), ...(view.files?.editor ? { editor: view.files.editor } : {}) })
-  const card = { ...(peek ? { peek } : {}), isCardless: view.files?.isCardless !== false, ...(group.isAbove ? { isAbove: true } : {}), ...(foot ? { foot } : {}) }
+  // Under the verdict and this computer's run: its card opens upward, over what was written before it, so the
+  // failures written after it never cut it (kit/file-ref.tsx).
+  const card = { ...(peek ? { peek } : {}), isCardless: view.files?.isCardless !== false, isAbove: true, ...(foot ? { foot } : {}) }
   const shown = withPreview(ui, { key: `tb-peek-${group.file ?? '-'}`, now: view.now, ...card, children: pic })
   return (
     <Box key={`tb-file-${group.file ?? '-'}`} flexDirection="column">
@@ -127,7 +129,7 @@ function failuresTree(ui: Ui, view: PaneView) {
   return (
     <Box flexDirection="column" rowGap={1}>
       {chipRow(ui, view)}
-      {groupsOf(view.badge, view.filter).map((group, i, all) => groupTree(ui, view, { ...group, isAbove: isCardAbove(i, all.length) }))}
+      {groupsOf(view.badge, view.filter).map(group => groupTree(ui, view, group))}
       {view.filter === 'all' && tailTree(ui, view, { name: 'tests', outcome: view.badge.tests })}
       {view.filter === 'all' && tailTree(ui, view, { name: 'lint', outcome: view.badge.lint })}
     </Box>

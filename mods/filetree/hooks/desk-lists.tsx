@@ -5,7 +5,7 @@ import type { ElementTable, RenderElement } from 'claude-code'
 
 import type { FileItem } from './desk-items'
 import type { Peek } from './kit/file-peek'
-import { fileRef, isCardAbove } from './kit/file-ref'
+import { cardColumn, fileRef } from './kit/file-ref'
 
 type Ui = ElementTable<'desktop'>
 
@@ -16,7 +16,7 @@ type Ui = ElementTable<'desktop'>
 export type RefCtx = { peeks: Record<string, Peek>; now: number; isCardless: boolean; cwd: string; editor?: string; dotOf?: (id: string) => string | null; open: (path: string) => void; ground?: string }
 
 // The keys: one list's file is never another list's, so a file in two lists keeps two presses.
-function fileRow(ui: Ui, item: FileItem, at: { list: string; ctx: RefCtx; isAbove: boolean }): RenderElement {
+function fileRow(ui: Ui, item: FileItem, at: { list: string; ctx: RefCtx }): RenderElement {
   const { Text } = ui
   const { ctx } = at
   const diff = item.diff ? `+${item.diff[0]} −${item.diff[1]}` : ''
@@ -29,7 +29,6 @@ function fileRow(ui: Ui, item: FileItem, at: { list: string; ctx: RefCtx; isAbov
     onOpen: () => ctx.open(item.id),
     now: ctx.now,
     isCardless: ctx.isCardless,
-    ...(at.isAbove ? { isAbove: true } : {}),
     ...(ctx.ground ? { ground: ctx.ground } : {}),
     ...(ctx.peeks[item.id] ? { peek: ctx.peeks[item.id] } : {}),
     ...(ctx.dotOf?.(item.id) ? { before: <Text color={ctx.dotOf(item.id) ?? undefined}>●</Text> } : {}),
@@ -41,12 +40,9 @@ export type ListOpts = { key: string; title: string; items: FileItem[]; empty?: 
 
 /** A heading and its files; with none, the heading and the empty line, or nothing when there is no empty line. */
 export function fileList(ui: Ui, o: ListOpts): RenderElement | null {
-  const { Box, Text } = ui
+  const { Text } = ui
   if (o.items.length === 0 && o.empty === undefined) return null
-  return (
-    <Box key={o.key} flexDirection="column">
-      <Text bold wrap="wrap">{o.title}</Text>
-      {o.items.length === 0 ? <Text dimColor wrap="wrap">{o.empty}</Text> : o.items.map((item, i) => fileRow(ui, item, { list: o.key, ctx: o.ctx, isAbove: isCardAbove(i, o.items.length) }))}
-    </Box>
-  )
+  const rows = o.items.length === 0 ? [<Text key={`${o.key}-none`} dimColor wrap="wrap">{o.empty}</Text>] : o.items.map(item => fileRow(ui, item, { list: o.key, ctx: o.ctx }))
+  // Written bottom-up, so a name's card is painted over the names under it (kit/file-ref.tsx).
+  return cardColumn(ui, { key: o.key }, [<Text key={`${o.key}-title`} bold wrap="wrap">{o.title}</Text>, ...rows])
 }

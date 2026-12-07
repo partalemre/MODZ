@@ -16,7 +16,8 @@ export function fakeFor(fake: Fake) {
     if (fake.fails !== undefined && line.startsWith(fake.fails)) return ok('', 1)
     // A separate copy of the project (a worktree) is its own root, as git answers it.
     const copy = /^\/w\/\.claude\/worktrees\/[^/]+/.exec(init.cwd ?? '')?.[0]
-    if (line.startsWith('git rev-parse --show-toplevel')) return fake.isRepo ? ok(copy === undefined ? '/w\n/w/.git\n' : `${copy}\n/w/.git/worktrees/copy\n`) : ok('', 128)
+    const found = copy === undefined ? '/w\n/w/.git\n' : `${copy}\n/w/.git/worktrees/copy\n`
+    if (line.startsWith('git rev-parse --show-toplevel')) return fake.isRepo ? ok(found) : ok('', 128)
     if (line.startsWith('git rev-parse --git-dir')) return ok('', 128)
     if (line.startsWith('git rev-parse --verify')) return ok('head1\n')
     if (line.startsWith('git ls-files -o')) return ok(fake.big.split('\n').filter(Boolean).map(path => path.replace(/^\.\//, '')).join('\0'))

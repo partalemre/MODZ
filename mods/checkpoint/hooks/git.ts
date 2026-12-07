@@ -28,6 +28,11 @@ const SHADOW_SKIP = ['node_modules/', '.venv/', 'venv/', '__pycache__/', '.next/
 // A new file larger than this many MB stays out of a snapshot (the plugin option `maxFileMb`).
 export const DEFAULT_FILE_MB = 5
 export const limits = { fileMb: DEFAULT_FILE_MB }
+const KB_PER_MB = 1024
+// While git collects a store (`gc.pid` names the live process) a snapshot there waits: a file the collection is
+// about to drop could otherwise be named by the new point (retire.ts holds its side: no collection over a snapshot).
+const WAIT_FOR_GC = `f="$1/gc.pid"; while [ -e "$f" ] && kill -0 "$(cut -d' ' -f1 "$f")" 2>/dev/null; do sleep 1; done`
+const GC_WAIT_MS = 600_000
 // macOS: /usr/bin/git is an Xcode shim that fails until the Xcode license is accepted.
 const GIT_BINARIES = ['git', '/Library/Developer/CommandLineTools/usr/bin/git']
 const ARGV_CHUNK = 200
@@ -109,7 +114,7 @@ async function bigFiles(run: Run, repo: Repo, env: Record<string, string>): Prom
   const untracked = listed.stdout.split('\0').filter(path => path !== '')
   const big: string[] = []
   for (const part of chunks(untracked)) {
-    const out = await run(['find', ...part.map(path => `./${path}`), '-maxdepth', '0', '-type', 'f', '-size', `+${limits.fileMb}M`, '-print'], { cwd: repo.root })
+    const out = await run(['find', ...part.map(path => `./${path}`), '-maxdepth', '0', '-type', 'f', '-size', `+${Math.round(limits.fileMb * KB_PER_MB)}k`, '-print'], { cwd: repo.root })
     big.push(...out.stdout.split('\n').filter(line => line !== '').map(line => line.replace(/^\.\//, '')))
   }
 
@@ -131,6 +136,7 @@ export async function writeTree(run: Run, repo: Repo): Promise<{ tree: string; i
     const copied = repo.isShadow ? null : await run(['cp', `${repo.gitDir}/index`, index], { cwd: repo.root })
     const staged = copied?.exitCode === 0 ? await run(argvOf(repo, ['write-tree']), { cwd: repo.root, env }) : null
     const big = await bigFiles(run, repo, env)
+    if (repo.isShadow) await run(['sh', '-c', WAIT_FOR_GC, 'sh', repo.gitDir], { cwd: repo.root, timeoutMs: GC_WAIT_MS }).catch(() => null)
     await gitWith(run, repo, { args: ['add', '-A', '--', '.', ...big.map(path => `:(exclude,literal)${path}`)], init: { env } })
     for (const part of chunks(big)) {
       await gitWith(run, repo, { args: ['rm', '--cached', '-q', '--ignore-unmatch', '--', ...part.map(literal)], init: { env } })

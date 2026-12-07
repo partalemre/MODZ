@@ -35,7 +35,7 @@ test('the size limit is the plugin option, in MB', { options: { maxFileMb: 50 } 
   const fake = newFake({ big: './video/a.mp4\n' })
   const stored = await saveTurn($, on, fake)
 
-  expect(lines(fake)).toContain('find ./video/a.mp4 -maxdepth 0 -type f -size +50M -print')
+  expect(lines(fake)).toContain('find ./video/a.mp4 -maxdepth 0 -type f -size +51200k -print')
   expect(Object.values(stored['checkpoint.meta'] as Record<string, any>)[0].big.mb).toBe(50)
 })
 

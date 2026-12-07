@@ -10,7 +10,7 @@ import { newFake, ok, stub } from './stubs'
 import type { Fake } from './stubs'
 
 // The retention rule: a chat that has saved no restore point for N days loses all of its points as a session
-// starts; nothing goes until the owner sets N, and a chat in use never loses one.
+// starts; nothing goes until the owner sets N, and the chat asking never loses one.
 
 const DAY_S = 86_400
 const NOW_S = 100 * DAY_S
@@ -40,15 +40,21 @@ test('a chat goes as a whole: one recent point keeps its old ones, and the chat 
   expect(staleRefs([{ ref: `${scopeOf('/w/.claude/worktrees/b', 'sess-1')}1`, at: agedDays(60) * 1000 }], cutOf(14)).refs).toEqual([])
 })
 
-// A machine with one real repository at /w and two of this mod's own stores, each shrinking when collected.
-function machine(rows: { repo: string[]; stores: Record<string, string[]> }, over: { isCut?: boolean } = {}) {
+// A machine with one real repository at /w and this mod's own stores, each shrinking when collected.
+// `broken` names a store git cannot list to the end; `busy` one a snapshot is being taken in.
+function machine(rows: { repo: string[]; stores: Record<string, string[]> }, over: { isCut?: boolean; broken?: string; busy?: string } = {}) {
   const calls: { argv: string[]; stdin?: string; timeoutMs?: number }[] = []
   const collected = new Set<string>()
   const run: Run = async (argv, init) => {
     calls.push({ argv: [...argv], stdin: init?.stdin, timeoutMs: init?.timeoutMs })
     const dir = argv.find(arg => arg.startsWith('--git-dir='))?.slice('--git-dir='.length) ?? ''
-    if (argv[0] === 'sh') return { ...ok(Object.entries(rows.stores).map(([name, list]) => [`#${STORE}/${name}`, ...list].join('\n')).join('\n')), isStdoutTruncated: over.isCut === true }
-    if (argv.includes('for-each-ref')) return ok(rows.repo.join('\n'))
+    const name = dir.slice(STORE.length + 1)
+    if (argv[0] === 'sh' && argv[2]?.startsWith('ls ')) return ok('', argv[4] === `${STORE}/${over.busy}` ? 0 : 1)
+    if (argv[0] === 'sh') return ok(Object.entries(rows.stores).map(([store, list]) => [`#${STORE}/${store}`, ...list].join('\n')).join('\n'))
+    // Asked by itself, a broken store answers what it had before git gave up, and says it failed.
+    const isCut = over.isCut === true
+    if (argv.includes('for-each-ref') && dir !== '') return { ...ok((rows.stores[name] ?? []).join('\n'), name === over.broken ? 128 : 0), isStdoutTruncated: isCut }
+    if (argv.includes('for-each-ref')) return { ...ok(rows.repo.join('\n')), isStdoutTruncated: isCut }
     if (argv.includes('gc')) collected.add(dir)
     if (argv[0] === 'du') return ok(`${collected.has(String(argv[2])) ? 1024 : 3 * 1024 * 1024}\t${argv[2]}`)
 
@@ -85,15 +91,38 @@ test('old chats go from the repository and from the stores; only a store is coll
 })
 
 test('a listing cut short deletes nothing: a chat whose newest point was cut off would look unused', async () => {
-  const { run, dropped } = machine({ repo: [], stores: { 'video.git': [row(`${VIDEO}1`, 21)] } }, { isCut: true })
+  const { run, dropped } = machine({ repo: [row(`${OLD}1`, 30)], stores: { 'video.git': [row(`${VIDEO}1`, 21)] } }, { isCut: true })
 
-  expect((await retire(run, { ...AT, repoRoot: null }, { days: 14, now: NOW, session: 'sess-1' })).points).toBe(0)
+  expect((await retire(run, AT, { days: 14, now: NOW, session: 'sess-1' })).points).toBe(0)
   expect(dropped()).toEqual([])
+})
+
+test('a store git cannot list to the end loses nothing: the points it did name may be a live chat\'s older ones', async () => {
+  const { run, dropped } = machine({ repo: [], stores: { 'video.git': [row(`${VIDEO}1`, 21)] } }, { broken: 'video.git' })
+
+  expect(await retire(run, { ...AT, repoRoot: null }, { days: 14, now: NOW, session: 'sess-1' })).toEqual({ points: 0, chats: 0, kb: 0 })
+  expect(dropped()).toEqual([])
+})
+
+test('the chat asking keeps its own points in a store, and a clock that answers nothing deletes nothing', async () => {
+  const own = scopeOf('/Users/x/video', 'sess-1')
+  const { run, dropped } = machine({ repo: [], stores: { 'video.git': [row(`${own}1`, 90), row(`${VIDEO}1`, 21)] } })
+
+  expect((await retire(run, { ...AT, repoRoot: null }, { days: 14, now: 0, session: 'sess-1' })).points).toBe(0)
+  expect((await retire(run, { ...AT, repoRoot: null }, { days: 14, now: NOW, session: 'sess-1' })).points).toBe(1)
+  expect(dropped()).toEqual([`delete ${VIDEO}1`])
+})
+
+test('a store is not collected while a snapshot is under way in it: the points go, the size is not said', async () => {
+  const { run, calls } = machine({ repo: [], stores: { 'video.git': [row(`${VIDEO}1`, 21)] } }, { busy: 'video.git' })
+
+  expect(await retire(run, { ...AT, repoRoot: null }, { days: 14, now: NOW, session: 'sess-1' })).toEqual({ points: 1, chats: 1, kb: 0 })
+  expect(calls.some(call => call.argv.includes('gc'))).toBe(false)
 })
 
 test('the options: days off by default, 5 MB a file, and a bad value falls back', () => {
   expect(settingsOf({})).toEqual({ keepDays: 0, fileMb: 5 })
-  expect(settingsOf({ keepDays: 14, maxFileMb: 50 })).toEqual({ keepDays: 14, fileMb: 50 })
+  expect(settingsOf({ keepDays: 14, maxFileMb: 0.5 })).toEqual({ keepDays: 14, fileMb: 0.5 })
   expect(settingsOf({ keepDays: -3, maxFileMb: 0 })).toEqual({ keepDays: 0, fileMb: 5 })
 })
 

@@ -36,6 +36,9 @@ const INDEX_TRAILER = "Checkpoint-Index";
 const SHADOW_SKIP = ["node_modules/", ".venv/", "venv/", "__pycache__/", ".next/", ".nuxt/", "dist/", "build/", "target/", ".gradle/", ".dart_tool/", "Pods/", ".cache/", ".DS_Store"];
 const DEFAULT_FILE_MB = 5;
 const limits = { fileMb: DEFAULT_FILE_MB };
+const KB_PER_MB$1 = 1024;
+const WAIT_FOR_GC = `f="$1/gc.pid"; while [ -e "$f" ] && kill -0 "$(cut -d' ' -f1 "$f")" 2>/dev/null; do sleep 1; done`;
+const GC_WAIT_MS = 600000;
 const GIT_BINARIES = ["git", "/Library/Developer/CommandLineTools/usr/bin/git"];
 const ARGV_CHUNK = 200;
 const RADIX = 36;
@@ -74,7 +77,7 @@ const literal = (path) => `:(literal)${path}`;
 const BROAD = ["", "Downloads", "Desktop", "Documents"];
 const STORE_DAYS = 30;
 const storeOf = (home) => `${home}/.cache/claude-checkpoint`;
-async function dropStale(run, home) {
+async function dropStale$1(run, home) {
   if (home === "")
     return;
   await run(["find", storeOf(home), "-mindepth", "1", "-maxdepth", "1", "-type", "d", "-name", "*.git", "-mtime", `+${STORE_DAYS}`, "-exec", "rm", "-rf", "{}", "+"], { cwd: home });
@@ -106,7 +109,7 @@ async function bigFiles(run, repo, env) {
   const untracked = listed.stdout.split("\x00").filter((path) => path !== "");
   const big = [];
   for (const part of chunks(untracked)) {
-    const out = await run(["find", ...part.map((path) => `./${path}`), "-maxdepth", "0", "-type", "f", "-size", `+${limits.fileMb}M`, "-print"], { cwd: repo.root });
+    const out = await run(["find", ...part.map((path) => `./${path}`), "-maxdepth", "0", "-type", "f", "-size", `+${Math.round(limits.fileMb * KB_PER_MB$1)}k`, "-print"], { cwd: repo.root });
     big.push(...out.stdout.split(`
 `).filter((line) => line !== "").map((line) => line.replace(/^\.\//, "")));
   }
@@ -120,6 +123,8 @@ async function writeTree(run, repo) {
     const copied = repo.isShadow ? null : await run(["cp", `${repo.gitDir}/index`, index], { cwd: repo.root });
     const staged = copied?.exitCode === 0 ? await run(argvOf(repo, ["write-tree"]), { cwd: repo.root, env }) : null;
     const big = await bigFiles(run, repo, env);
+    if (repo.isShadow)
+      await run(["sh", "-c", WAIT_FOR_GC, "sh", repo.gitDir], { cwd: repo.root, timeoutMs: GC_WAIT_MS }).catch(() => null);
     await gitWith(run, repo, { args: ["add", "-A", "--", ".", ...big.map((path) => `:(exclude,literal)${path}`)], init: { env } });
     for (const part of chunks(big)) {
       await gitWith(run, repo, { args: ["rm", "--cached", "-q", "--ignore-unmatch", "--", ...part.map(literal)], init: { env } });
@@ -225,6 +230,7 @@ const DAY_MS$1 = 86400000;
 const GC_TIMEOUT_MS = 600000;
 const GC_GRACE = "1.hour.ago";
 const FORMAT = "%(refname)%09%(committerdate:unix)";
+const SNAPSHOT_UNDER_WAY = 'ls "$1"/checkpoint-* >/dev/null 2>&1';
 const LIST_STORES = `for d in "$1"/*.git; do [ -d "$d" ] || continue; echo "#$d"; "$2" --git-dir="$d" for-each-ref --format='${FORMAT}' refs/checkpoints; done`;
 const chatOf = (ref) => ref.slice(0, ref.lastIndexOf("/") + 1);
 function staleRefs(rows, opts) {
@@ -241,11 +247,13 @@ function rowOf(line) {
 }
 const rowsOf = (out) => out.split(`
 `).flatMap((line) => rowOf(line) ?? []);
-async function storeRows(run, at) {
-  const stores = new Map;
+async function listed(run, git) {
+  const out = await run([...git.argv, "for-each-ref", `--format=${FORMAT}`, "refs/checkpoints"], { cwd: git.cwd });
+  return out.exitCode === 0 && !out.isStdoutTruncated ? rowsOf(out.stdout) : null;
+}
+async function candidates(run, at, cut) {
   const out = await run(["sh", "-c", LIST_STORES, "sh", `${at.home}/.cache/claude-checkpoint`, at.bin], { cwd: at.home });
-  if (out.isStdoutTruncated)
-    return stores;
+  const stores = new Map;
   let rows = [];
   for (const line of out.stdout.split(`
 `)) {
@@ -254,46 +262,43 @@ async function storeRows(run, at) {
     else
       rows.push(...rowsOf(line));
   }
-  return stores;
+  return [...stores].filter(([, found]) => staleRefs(found, cut).refs.length > 0).map(([dir]) => dir);
 }
 async function sizeKb(run, dir) {
   const out = await run(["du", "-sk", dir], { cwd: dir });
   return out.exitCode === 0 ? Number(out.stdout.split("\t")[0]) || 0 : 0;
 }
-async function drop(run, argv, at) {
-  const out = await run([...argv, "update-ref", "--stdin"], { cwd: at.cwd, stdin: at.refs.map((ref) => `delete ${ref}
-`).join("") });
-  return out.exitCode === 0;
-}
-async function retireStore(run, store, cut) {
-  const none = { points: 0, chats: 0, kb: 0 };
-  const stale = staleRefs(store.rows, cut);
+async function dropStale(run, git, cut) {
+  const stale = staleRefs(await listed(run, git) ?? [], cut);
   if (stale.refs.length === 0)
-    return none;
-  const argv = [store.bin, `--git-dir=${store.dir}`];
-  const before = await sizeKb(run, store.dir);
-  if (!await drop(run, argv, { cwd: store.dir, refs: stale.refs }))
-    return none;
-  const collected = await run([...argv, "gc", `--prune=${GC_GRACE}`, "--quiet"], { cwd: store.dir, timeoutMs: GC_TIMEOUT_MS }).catch(() => null);
-  const after = collected?.exitCode === 0 ? await sizeKb(run, store.dir) : before;
-  return { points: stale.refs.length, chats: stale.chats, kb: Math.max(0, before - after) };
+    return { points: 0, chats: 0 };
+  const out = await run([...git.argv, "update-ref", "--stdin"], { cwd: git.cwd, stdin: stale.refs.map((ref) => `delete ${ref}
+`).join("") });
+  return out.exitCode === 0 ? { points: stale.refs.length, chats: stale.chats } : { points: 0, chats: 0 };
+}
+async function collect(run, git, log) {
+  const busy = await run(["sh", "-c", SNAPSHOT_UNDER_WAY, "sh", git.cwd], { cwd: git.cwd });
+  if (busy.exitCode === 0)
+    return 0;
+  const before = await sizeKb(run, git.cwd);
+  const done = await run([...git.argv, "gc", `--prune=${GC_GRACE}`, "--quiet"], { cwd: git.cwd, timeoutMs: GC_TIMEOUT_MS }).catch((cause) => (log?.(`checkpoint: ${git.cwd} could not be collected (${String(cause)})`), null));
+  return done?.exitCode === 0 ? Math.max(0, before - await sizeKb(run, git.cwd)) : 0;
 }
 async function retire(run, at, opts) {
   const total = { points: 0, chats: 0, kb: 0 };
   if (!(opts.days > 0))
     return total;
   const cut = { cut: opts.now - opts.days * DAY_MS$1, session: opts.session };
-  if (at.repoRoot !== null) {
-    const listed = await run([at.bin, "for-each-ref", `--format=${FORMAT}`, "refs/checkpoints"], { cwd: at.repoRoot });
-    const stale = listed.exitCode === 0 && !listed.isStdoutTruncated ? staleRefs(rowsOf(listed.stdout), cut) : { refs: [], chats: 0 };
-    if (stale.refs.length > 0 && await drop(run, [at.bin], { cwd: at.repoRoot, refs: stale.refs }))
-      Object.assign(total, { points: stale.refs.length, chats: stale.chats });
-  }
+  const add = (done, kb = 0) => Object.assign(total, { points: total.points + done.points, chats: total.chats + done.chats, kb: total.kb + kb });
+  if (at.repoRoot !== null)
+    add(await dropStale(run, { argv: [at.bin], cwd: at.repoRoot }, cut));
   if (at.home === "")
     return total;
-  for (const [dir, rows] of await storeRows(run, at)) {
-    const done = await retireStore(run, { bin: at.bin, dir, rows }, cut);
-    Object.assign(total, { points: total.points + done.points, chats: total.chats + done.chats, kb: total.kb + done.kb });
+  for (const dir of await candidates(run, at, cut)) {
+    const git = { argv: [at.bin, `--git-dir=${dir}`], cwd: dir };
+    const done = await dropStale(run, git, cut);
+    if (done.points > 0)
+      add(done, await collect(run, git, opts.log));
   }
   return total;
 }
@@ -2123,10 +2128,27 @@ const chat = { cwd: null };
 async function noteFolder($) {
   chat.cwd = await $.session.cwd().catch(() => chat.cwd);
 }
+const roots = new Map;
+async function rootOf($, cwd) {
+  if (!roots.has(cwd)) {
+    const bin = await gitOf($, cwd);
+    const found = bin === null ? null : await runnerOf($)([bin, "rev-parse", "--show-toplevel"], { cwd }).catch(() => null);
+    roots.set(cwd, found?.exitCode === 0 ? found.stdout.trim().split(`
+`)[0] ?? null : null);
+  }
+  return roots.get(cwd) ?? null;
+}
 async function isHelperAway($, e) {
-  if (e.agentId === undefined || chat.cwd === null)
+  const mine = chat.cwd;
+  if (e.agentId === undefined || mine === null)
     return false;
-  return await $.session.cwd() !== chat.cwd;
+  const theirs = await $.session.cwd();
+  if (theirs === mine)
+    return false;
+  const [myRoot, theirRoot] = [await rootOf($, mine), await rootOf($, theirs)];
+  if (theirRoot === null)
+    return !theirs.startsWith(`${myRoot ?? mine}/`);
+  return theirRoot !== myRoot;
 }
 const homeOf = async ($) => await $.env.get("HOME") || await $.env.get("USERPROFILE") || "";
 async function gitOf($, cwd) {
@@ -2585,7 +2607,7 @@ async function onAct($, value) {
 function settingsOf(options) {
   const days = Number(options?.keepDays);
   const mb = Number(options?.maxFileMb);
-  return { keepDays: Number.isFinite(days) && days >= 1 ? Math.round(days) : 0, fileMb: Number.isFinite(mb) && mb >= 1 ? Math.round(mb) : DEFAULT_FILE_MB };
+  return { keepDays: Number.isFinite(days) && days >= 1 ? Math.round(days) : 0, fileMb: Number.isFinite(mb) && mb > 0 ? mb : DEFAULT_FILE_MB };
 }
 async function retireOld($, days) {
   if (days === 0)
@@ -2596,7 +2618,8 @@ async function retireOld($, days) {
     return;
   const repo = await repoOf($, true);
   const at = { bin, home, repoRoot: repo === null || repo.isShadow ? null : repo.root };
-  const done = await retire(runnerOf($), at, { days, now: await $.clock.now(), session: await $.session.id() });
+  const log = (text) => $.ui.log(text, { to: "debug" });
+  const done = await retire(runnerOf($), at, { days, now: await $.clock.now(), session: await $.session.id(), log });
   if (done.points > 0)
     $.ui.log(words().retired({ ...done, days }));
 }
@@ -2627,7 +2650,7 @@ function hookCommands(on, settings) {
     await greetHub($);
     const home = await homeOf($);
     retireOld($, settings.keepDays).catch((cause) => $.ui.log(`checkpoint: old chats' points could not be dropped (${String(cause)})`, { to: "debug" }));
-    dropStale(runnerOf($), home).catch((cause) => $.ui.log(`checkpoint: old stores could not be dropped (${String(cause)})`, { to: "debug" }));
+    dropStale$1(runnerOf($), home).catch((cause) => $.ui.log(`checkpoint: old stores could not be dropped (${String(cause)})`, { to: "debug" }));
     return done;
   });
   on("command.run", { command: TOGGLE }, async ($, e) => (await toggle($, e.args.trim().toLowerCase()), {}));

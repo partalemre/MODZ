@@ -46,11 +46,32 @@ export async function noteFolder($: EngineInterface): Promise<void> {
   chat.cwd = await $.session.cwd().catch(() => chat.cwd)
 }
 
-/** A helper agent's call made in a folder of its own: its files are not the chat's, so it takes no restore point. */
-export async function isHelperAway($: EngineInterface, e: object): Promise<boolean> {
-  if ((e as { agentId?: unknown }).agentId === undefined || chat.cwd === null) return false
+// A folder's project: its repository's root, or null outside one. Asked once per folder.
+const roots = new Map<string, string | null>()
 
-  return (await $.session.cwd()) !== chat.cwd
+async function rootOf($: EngineInterface, cwd: string): Promise<string | null> {
+  if (!roots.has(cwd)) {
+    const bin = await gitOf($, cwd)
+    const found = bin === null ? null : await runnerOf($)([bin, 'rev-parse', '--show-toplevel'], { cwd }).catch(() => null)
+    roots.set(cwd, found?.exitCode === 0 ? (found.stdout.trim().split('\n')[0] ?? null) : null)
+  }
+
+  return roots.get(cwd) ?? null
+}
+
+/**
+ * A helper agent's call made in another project than the chat's (its own separate copy, a worktree): its files are
+ * not the chat's, so it takes no restore point. A subfolder of the chat's project is still the chat's.
+ */
+export async function isHelperAway($: EngineInterface, e: object): Promise<boolean> {
+  const mine = chat.cwd
+  if ((e as { agentId?: unknown }).agentId === undefined || mine === null) return false
+  const theirs = await $.session.cwd()
+  if (theirs === mine) return false
+  const [myRoot, theirRoot] = [await rootOf($, mine), await rootOf($, theirs)]
+  if (theirRoot === null) return !theirs.startsWith(`${myRoot ?? mine}/`)
+
+  return theirRoot !== myRoot
 }
 
 export const homeOf = async ($: EngineInterface): Promise<string> => (await $.env.get('HOME')) || (await $.env.get('USERPROFILE')) || ''

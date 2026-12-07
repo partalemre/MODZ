@@ -172,3 +172,26 @@ test('the list and the count stay with the chat\'s folder while a helper works i
   expect(asked.length).toBeGreaterThan(1)
   expect(asked.every(scope => scope === scopeOf('/w', 'sess-1'))).toBe(true)
 })
+
+test('a helper in a subfolder of the chat\'s own project is still the chat\'s: its write takes the turn\'s point', async ($: any, on: any) => {
+  const fake = newFake()
+  stub(on, fake)
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/w' })
+  await $.prompt.submit({ text: 'split the work', ...PROMPT })
+
+  fake.cwd = '/w/packages/app'
+  await $.tool.call({ tool: 'Write', file_path: '/w/packages/app/a.ts', agentId: 'a1' })
+  expect(commits(fake)).toHaveLength(1)
+  expect(lines(fake).some(line => line.startsWith(`git update-ref ${scopeOf('/w', 'sess-1')}`))).toBe(true)
+})
+
+test('a snapshot in this mod\'s own store waits while git collects that store', async () => {
+  const fake = newFake({ isRepo: false })
+  const run = runOf(fake)
+  const repo = (await locate(run, { cwd: '/Users/x/notes', home: '/Users/x', bin: 'git' }))!
+  await snapshot(run, { ...repo, scope: scopeOf('/Users/x/notes', 's') }, { ref: '1', label: 'fix' })
+  const waited = fake.calls.findIndex(call => call.argv[0] === 'sh' && call.argv[2]?.includes('gc.pid') && call.argv[4] === repo.gitDir)
+
+  expect(waited).toBeGreaterThan(-1)
+  expect(waited).toBeLessThan(fake.calls.findIndex(call => call.argv.includes('add')))
+})

@@ -95,7 +95,7 @@ export function settingsOf(options: PluginOptions | undefined): Settings {
   const days = Number(options?.keepDays)
   const mb = Number(options?.maxFileMb)
 
-  return { keepDays: Number.isFinite(days) && days >= 1 ? Math.round(days) : 0, fileMb: Number.isFinite(mb) && mb >= 1 ? Math.round(mb) : DEFAULT_FILE_MB }
+  return { keepDays: Number.isFinite(days) && days >= 1 ? Math.round(days) : 0, fileMb: Number.isFinite(mb) && mb > 0 ? mb : DEFAULT_FILE_MB }
 }
 
 // Old chats' points go, in the background, and one dim line says how many and how much disk came back.
@@ -106,7 +106,8 @@ async function retireOld($: EngineInterface, days: number): Promise<void> {
   if (bin === null) return
   const repo = await repoOf($, true)
   const at = { bin, home, repoRoot: repo === null || repo.isShadow ? null : repo.root }
-  const done = await retire(runnerOf($), at, { days, now: await $.clock.now(), session: await $.session.id() })
+  const log = (text: string) => $.ui.log(text, { to: 'debug' })
+  const done = await retire(runnerOf($), at, { days, now: await $.clock.now(), session: await $.session.id(), log })
   if (done.points > 0) $.ui.log(words().retired({ ...done, days }))
 }
 

@@ -101,9 +101,9 @@ export function wireFilesPage(on: Parameters<Register>[0]): void {
   })
   on('ui.scroll', { component: 'Pane', requestId: HUB_PANE }, async ($, e, next) => {
     // A page taller than the panel (the desktop's, drawn whole) is the panel's to scroll; the terminal's window of
-    // rows is filetree's. Read from the event itself. Only the person's own move is handed on: the hub's ask back to
-    // the top as a page opens (own-panes.ts `toTop`) is the panel's.
-    if (e.origin?.kind !== 'person' || isPageTaller(e) || !(await isFilesUp($))) return next(e)
+    // rows is filetree's. Read from the event itself. The hub's own ask back to the top as a page opens (own-panes.ts
+    // `toTop`) is the panel's; an engine that names no origin keeps handing the person's wheel on.
+    if (e.origin?.kind === 'plugin' || isPageTaller(e) || !(await isFilesUp($))) return next(e)
     await handOn($, 'scroll', { by: e.by })
 
     return {}

@@ -247,7 +247,7 @@ export function settingsPane(parts: Parts) {
 
   return (
     <Box flexDirection="column" rowGap={1}>
-      {home === undefined ? null : HomeButton(ui, home)}
+      {home === undefined ? null : HomeButton(ui, home, say().settingsTitle)}
       {model.weather === 'unasked' ? weatherQuestion(parts) : null}
       {section(look, { title: say().theme, hint: say().skins(count) }, skinButtons(parts))}
       {preview(look, model.width)}

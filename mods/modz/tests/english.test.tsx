@@ -81,7 +81,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await $.session.start({ surface, isInteractive: true, cwd: '/work' })
     const text = await drawnText(await $.ui.mount({ ...PANE, requestId: 'modz-mods', surface }))
 
-    for (const word of [/All mods/, /17 mods · all on/, /all healthy/, /LOOK|Look/, /SAFETY|Safety/, /FLOW|Flow/, /from karanb192\/cache-tax/, /desktop · terminal/, /Holds risky commands/]) expect(text).toMatch(word)
+    for (const word of [/Mods/, /17 mods · all on/, /all healthy/, /LOOK|Look/, /SAFETY|Safety/, /FLOW|Flow/, /from karanb192\/cache-tax/, /desktop · terminal/, /Holds risky commands/]) expect(text).toMatch(word)
     expect(text).not.toMatch(TURKISH_ONLY)
   })
 }

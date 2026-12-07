@@ -245,6 +245,17 @@ test('on the desktop a quiet row says what it is for under its name, and no card
   expect(await ui.findAll({ type: 'Button', key: 'open-transceiver' })).toHaveLength(1)
 })
 
+test('on the desktop a row with a value says the value alone: its description would only repeat the title', { plugins: [transceiverReporter] }, async ($: any, on: any) => {
+  stubWorld(on)
+  await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/work' })
+  await $.command.run({ command: 'say', args: JSON.stringify(card('transceiver', { tone: 'ok', detail: '2 okunmamış' })) })
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const words = beneath(await ui.find({ type: 'Box', key: 'row-transceiver' })).filter(element => element.type === 'Text').map(element => (element.children ?? []).join(''))
+
+  expect(words).toContain('2 okunmamış')
+  expect(words.some(text => text.startsWith('Ekibinle sohbet odaları'))).toBe(false)
+})
+
 test('a desktop that comes back with no hub gets it again; one that still has it gets no second', { options: { openOnStart: true } }, async ($: any, on: any) => {
   const world = stubWorld(on)
   on('session.attach', (_: unknown, e: any) => ({ clientId: e.clientId }))
@@ -277,9 +288,9 @@ test('the terminal digits follow the drawn rows: "Now" first, then the sections;
   expect(open['modz-mods']).toBe('3')
 })
 
-test('the shut upkeep fold names two of its rows, then how many more', () => {
+test('the shut upkeep fold names its first row, then how many more, so it fits beside its label in a narrow pane', () => {
   setLang('tr')
 
   expect(hubWords().folded(['Modlar'])).toBe('▸ Modlar')
-  expect(hubWords().folded(['Modlar', 'Araç bağlantıları', 'Kullanılmayan eklentiler', 'Güncellemeler'])).toBe('▸ Modlar · Araç bağlantıları +2')
+  expect(hubWords().folded(['Modlar', 'Araç bağlantıları', 'Kullanılmayan eklentiler', 'Güncellemeler'])).toBe('▸ Modlar +3')
 })

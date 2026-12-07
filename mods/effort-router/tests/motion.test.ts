@@ -22,7 +22,7 @@ test('desktop: the drawings cascade in as frames, and a new turn moves only the 
   await turn($, { text: 'fix the login bug', turnId: 't1' })
   const [newHead, sameEyebrow] = await sources(pane)
   expect(newHead).not.toBe(head)
-  expect(newHead).toContain('opus-5-5')
+  expect(newHead).toContain('Opus 5.5')
   expect(newHead).not.toContain('m-sweep')
   expect(sameEyebrow).toBe(eyebrow)
 

@@ -12,7 +12,7 @@ import { checkFacts, checkText } from './check'
 import { helpText } from './guide'
 import { HOLD_PANE, MODS_PANE, SIDE_PANES } from './hub'
 import { hubTree } from './hub-pane'
-import type { HubActions } from './hub-pane'
+import type { HubActions, HubView } from './hub-pane'
 import { keepMarket, marketOf, marketSoon } from './market'
 import { wireLanguageKeeper } from './language-keeper'
 import { OWN_PANES, wireLife } from './life'
@@ -61,7 +61,6 @@ const DEFAULT_COLUMNS = 80
 async function themeNow($: EngineInterface): Promise<Theme> {
   return themeOf(await $.env.get('MODZ_THEME').catch(() => undefined))
 }
-
 
 // What swap.ts moves the panel through; built here, where `$` is.
 const swapOf = ($: EngineInterface): Swap => ({
@@ -162,6 +161,14 @@ async function partsOf($: EngineInterface): Promise<Parts> {
   return { market, cards, layout, isEditing, unanswered, now, isUsageHosting: host.value === true, hasUpdate: updates?.hasNew === true, isUpkeepOpen }
 }
 
+// The hub's facts and its frame (theme, village) side by side: one round of waiting, not two.
+async function hubDrawn($: EngineInterface, e: any, toView: (parts: Parts, frame: Frame) => HubView) {
+  const columns = e.props.bodyColumns || e.viewport?.columns || DEFAULT_COLUMNS
+  const [parts, frame] = await Promise.all([partsOf($), frameOf($, { surface: e.surface, columns })])
+
+  return pinned(e, hubTree($.ui.resolve(e), toView(parts, frame)))
+}
+
 type On = Parameters<Register>[0]
 
 // Who holds the one panel: a mod's way home, a mod's pane taking it, and /modz.
@@ -238,17 +245,13 @@ function paneHooks(on: On): void {
       hubKept.isHeld = true
       $.clock.after(0, () => void reopenKept($).catch(cause => $.ui.log(`modz: the kept hub tab could not be opened: ${String(cause)}`, { to: 'debug' })))
     }
-    const columns = e.props.bodyColumns || e.viewport?.columns || DEFAULT_COLUMNS
-
-    return pinned(e, hubTree($.ui.resolve(e), viewOf(await partsOf($), await frameOf($, { surface: e.surface, columns }))))
+    return hubDrawn($, e, viewOf)
   }).catch(async ($, e, next) => {
     // The drawing threw or ran out of time. The engine would draw nothing and drop every row's press, so the tree
     // the desktop still shows would go dead: the plain rows keep the hub, and the presses, alive.
     if (next.error.kind === 're-entry') return next(e)
     $.ui.log(`modz: the hub fell back to its plain rows: ${next.error.message ?? next.error.kind}`, { to: 'debug' })
-    const columns = e.props.bodyColumns || e.viewport?.columns || DEFAULT_COLUMNS
-
-    return pinned(e, hubTree($.ui.resolve(e), plainViewOf(await partsOf($), await frameOf($, { surface: e.surface, columns }))))
+    return hubDrawn($, e, plainViewOf)
   })
 
   on('ui.render', { component: 'Pane', requestId: HOLD_PANE }, async ($, e) => {
@@ -265,11 +268,10 @@ async function catalogPage($: EngineInterface, e: any) {
   const ui = $.ui.resolve(e)
   const columns = e.props.bodyColumns || e.viewport?.columns || DEFAULT_COLUMNS
   const onHome = () => void openHub($).catch(cause => $.ui.log(`modz: the hub could not be opened: ${String(cause)}`, { to: 'debug' }))
-  const market = await marketOf(diskOf($))
+  const [market, commands, theme] = await Promise.all([marketOf(diskOf($)), $.command.list().catch(() => []), themeNow($)])
   keepMarket(market)
-  const commands = await $.command.list().catch(() => [])
 
-  return pinned(e, modzTree(ui, { market, commands, surface: e.surface, columns, theme: await themeNow($), onHome, onCopy: (text, press) => copy($, text, press), stable: catalogDrawings }))
+  return pinned(e, modzTree(ui, { market, commands, surface: e.surface, columns, theme, onHome, onCopy: (text, press) => copy($, text, press), stable: catalogDrawings }))
 }
 
 // The desktop only: the terminal keeps its footer as the engine draws it, and /modz.

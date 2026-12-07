@@ -84,29 +84,23 @@ async function goHome($: EngineInterface): Promise<void> {
   }
 }
 
-async function cardData($: EngineInterface): Promise<CardData> {
-  return {
-    view: await breakdownView($),
-    turns: await read($, contextTurnsAtom),
-    lastCompact: await read($, lastCompactAtom),
-    isCompacting: await read($, compactingAtom),
-    compact: () => compactNow($),
-  }
-}
-
-// Pace, then what the other meter mods published; a value that is not a section is left out.
-async function sectionsOf($: EngineInterface, usage: HudUsage | null): Promise<UsageSection[]> {
-  const nowMs = await $.clock.now()
-  const published: unknown[] = [
-    (await $.state.get({ plugin: 'session-budget', key: 'section' })).value,
-    (await $.state.get({ plugin: 'cache-tax', key: 'section' })).value,
-    (await $.state.get({ plugin: 'effort-router', key: 'section' })).value,
-  ]
+// Everything the pane reads, side by side: under a busy hooks worker each await waits its turn. The two reads that
+// depend on another (the last turn while this one has none, the shares once there is a reading) follow in one more
+// round, so the same writes redraw the pane as before.
+async function paneFacts($: EngineInterface) {
+  const [, turn, isOn, usage, history, nowMs, view, turns, lastCompact, isCompacting, live, past, range, focus, ...published] = await Promise.all([
+    $.state.get({ plugin: 'hud-pro', key: 'beat' }), read($, turnAtom), $.state.get({ plugin: 'modz', key: 'isOn' }), read($, usageAtom),
+    read($, historyAtom), $.clock.now(), breakdownView($), read($, contextTurnsAtom), read($, lastCompactAtom), read($, compactingAtom),
+    read($, liveAtom), read($, pastAtom), read($, rangeAtom), read($, focusAtom),
+    $.state.get({ plugin: 'session-budget', key: 'section' }).then(got => got.value as unknown),
+    $.state.get({ plugin: 'cache-tax', key: 'section' }).then(got => got.value as unknown),
+    $.state.get({ plugin: 'effort-router', key: 'section' }).then(got => got.value as unknown),
+  ])
+  const [shown, shares] = await Promise.all([turn.requests > 0 ? turn : read($, lastTurnAtom), isUnreadOf(usage) ? null : read($, sharesAtom)])
   // Before any reading the pane's own line says readings are coming; a pace section would only repeat it.
-  const pace = paceOf({ usage, history: await read($, historyAtom), nowMs })
-  const own = isUnreadOf(usage) ? [] : [paceSection({ pace, shares: await read($, sharesAtom), nowMs })]
+  const own = shares === null ? [] : [paceSection({ pace: paceOf({ usage, history, nowMs }), shares, nowMs })]
 
-  return [...own, ...published.filter(isSection)]
+  return { isHubOn: isOn.value === true, usage, history, turn: shown, nowMs, card: { view, turns, lastCompact, isCompacting }, isLive: live, past, range, focus, sections: [...own, ...published.filter(isSection)] as UsageSection[] }
 }
 
 // A section's button: written for the mod that owns the section, which hears it and acts; then drawn again, since
@@ -124,28 +118,26 @@ type On = Parameters<Register>[0]
 
 function onPane(on: On) {
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    await $.state.get({ plugin: 'hud-pro', key: 'beat' })
-    const turn = await read($, turnAtom)
     const ui = $.ui.resolve(e)
-    const isHubOn = (await $.state.get({ plugin: 'modz', key: 'isOn' })).value === true
-    const usage = await read($, usageAtom)
+    const f = await paneFacts($)
+    const card: CardData = { ...f.card, compact: () => compactNow($) }
     const tree = paneTree(ui, {
-      usage,
-      history: await read($, historyAtom),
-      turn: turn.requests > 0 ? turn : await read($, lastTurnAtom),
+      usage: f.usage,
+      history: f.history,
+      turn: f.turn,
       columns: e.props.bodyColumns,
-      nowMs: await $.clock.now(),
-      card: await cardData($),
-      isLive: await read($, liveAtom),
+      nowMs: f.nowMs,
+      card,
+      isLive: f.isLive,
       // The breakdown read first, so the forecast counts up to the compaction point it names.
-      forecasts: await forecastsOf($, usage),
-      past: pastViewOf(await read($, pastAtom), { range: await read($, rangeAtom), choose: range => void update($, rangeAtom, () => range) }),
-      sections: { sections: await sectionsOf($, usage), press: (section, action) => void pressSection($, section, action) },
-      focus: await read($, focusAtom),
+      forecasts: forecastsFrom({ history: f.history, turns: f.card.turns, usage: f.usage }),
+      past: pastViewOf(f.past, { range: f.range, choose: range => void update($, rangeAtom, () => range) }),
+      sections: { sections: f.sections, press: (section, action) => void pressSection($, section, action) },
+      focus: f.focus,
       ...(e.surface !== 'terminal' && 'Svg' in ui ? { svg: ui.Svg } : {}),
     })
 
-    return pinned(e, isHubOn ? withHome(ui, { tree, goHome: () => void goHome($) }) : tree)
+    return pinned(e, f.isHubOn ? withHome(ui, { tree, goHome: () => void goHome($) }) : tree)
   })
 }
 

@@ -86,13 +86,15 @@ function contextMeter(draw: DrawCtx, view: PaneView, width: number): RenderEleme
   return view.percent === null ? [] : [Meter(draw, { label: words().context, value: view.percent / PERCENT, width })]
 }
 
+// The sentence is Text, not the drawing's sub line: a drawing cuts it with "…" in a narrow pane (DESIGN.md §10.5).
 function emptyCard(draw: DrawCtx, view: PaneView, width: number): RenderElement {
   const says = words()
+  const { Text } = draw.ui
   const buttons: ButtonSpec[] = [{ key: 'handoff-write-now', label: says.writeNow, variant: 'primary', onPress: view.actions.onWrite }]
 
   return Card(draw, {
-    header: { icon: 'flag', eyebrow: says.latest, sub: says.emptyLine(askPointOf(view)), width },
-    children: [...contextMeter(draw, view, width), ButtonRow(draw, { buttons })],
+    header: { icon: 'flag', eyebrow: says.latest, width },
+    children: [<Text key="handoff-empty" wrap="wrap">{says.emptyLine(askPointOf(view))}</Text>, ...contextMeter(draw, view, width), ButtonRow(draw, { buttons })],
   })
 }
 
@@ -119,14 +121,28 @@ function writingCard(draw: DrawCtx, width: number): RenderElement {
   return Card(draw, { header: { icon: 'pencil', role: 'edit', hasDot: true, eyebrow: words().latest, headline: words().writingHeadline, width } })
 }
 
-// Plain words for what happens and when, at this conversation's numbers.
-function aboutCard(draw: DrawCtx, view: PaneView, width: number): RenderElement {
+// Under the one card, a plain section: a heading and its lines, no frame. Only the latest note stands out
+// (DESIGN.md §0.7); three framed boxes in a row read as three equal things.
+function plainSection(draw: DrawCtx, o: { key: string; title: string; children: RenderElement[] }): RenderElement {
+  const { Box, Text } = draw.ui
+
+  return (
+    <Box key={o.key} flexDirection="column" gap={1} paddingX={2}>
+      <Text bold dimColor>{o.title}</Text>
+      {o.children}
+    </Box>
+  )
+}
+
+// Plain words for what happens and when, at this conversation's numbers; quiet, since it reads the same every time.
+function aboutCard(draw: DrawCtx, view: PaneView): RenderElement {
   const { Text } = draw.ui
   const lines = words().aboutLines(askPointOf(view), view.autoAt, Math.round(NOTES_MAX_AGE_MS / MS_PER_DAY))
 
-  return Card(draw, {
-    header: { icon: 'flag', eyebrow: words().aboutEyebrow, width },
-    children: lines.map((line, index) => <Text key={`handoff-about-${index}`} wrap="wrap">{line}</Text>),
+  return plainSection(draw, {
+    key: 'handoff-about',
+    title: words().aboutEyebrow,
+    children: lines.map((line, index) => <Text key={`handoff-about-${index}`} dimColor wrap="wrap">{line}</Text>),
   })
 }
 
@@ -147,12 +163,12 @@ function noteRow(draw: DrawCtx, view: PaneView, entry: NoteEntry): RenderElement
 }
 
 // Every note kept but the one shown above, newest first, each with its own Delete.
-function notesCard(draw: DrawCtx, view: PaneView, width: number): RenderElement {
+function notesCard(draw: DrawCtx, view: PaneView): RenderElement {
   const { Text } = draw.ui
   const others = view.notes.filter(entry => entry.path !== view.note?.path)
   const rows = others.length === 0 ? [<Text key="handoff-notes-empty" dimColor>{words().notesEmpty}</Text>] : others.map(entry => noteRow(draw, view, entry))
 
-  return Card(draw, { header: { icon: 'flag', eyebrow: words().notesEyebrow, width }, children: rows })
+  return plainSection(draw, { key: 'handoff-notes', title: words().notesEyebrow, children: rows })
 }
 
 function latestCard(draw: DrawCtx, view: PaneView, width: number): RenderElement {
@@ -168,8 +184,8 @@ export function paneTree(draw: DrawCtx, view: PaneView): RenderElement {
   return (
     <Box flexDirection="column" gap={1}>
       {latestCard(draw, view, width)}
-      {aboutCard(draw, view, width)}
-      {notesCard(draw, view, width)}
+      {notesCard(draw, view)}
+      {aboutCard(draw, view)}
     </Box>
   )
 }

@@ -1,14 +1,28 @@
 // The hub's side panes as plain lines on both surfaces, so a name or a line can be selected and copied:
 // Tool connections (links.ts), Unused add-ons (weight.ts) and Updates, each under the way back to the hub.
 import type { Links, Updates, Weight, Weights } from '../types'
-import { withHome } from './kit/home'
+import { HomeButton } from './kit/home'
+import { LINKS_PANE, UPDATES_PANE, WEIGHT_PANE } from './hub'
 import { linkName } from './links'
 import { idleDays, IDLE_DAYS } from './weight'
 import { updateCommands } from './updates'
 import { linkWords, updateWords, weightWords } from './upkeep-words'
+import { paneWords } from './words'
 
 // The resolved element table of the surface that draws the pane.
 type Ui = Record<string, any>
+
+// The way back with the page's name beside it, as every page of the hub heads itself (pages/index.tsx).
+function headed(ui: Ui, tree: unknown, o: { pane: string; onHome: () => void }) {
+  const { Box } = ui
+
+  return (
+    <Box flexDirection="column" rowGap={1}>
+      {HomeButton(ui, o.onHome, paneWords(o.pane).title)}
+      {tree}
+    </Box>
+  )
+}
 
 // `links` is null until the first look.
 export type LinksView = { links: Links | null; onHome: () => void; onCheck: () => void }
@@ -45,15 +59,15 @@ export function linksTree(ui: Ui, view: LinksView) {
   const { Box, Button, Text } = ui
   const say = linkWords()
 
-  return withHome(ui, (
+  return headed(ui, (
     <Box flexDirection="column" rowGap={1}>
       <Text dimColor>{say.lead}</Text>
       {(view.links === null ? [<Text key="unread">{say.unread}</Text>] : linksBody(ui, view.links))}
       <Box flexDirection="row">
-        <Button key="links-check" label={say.check} plain onPress={view.onCheck} />
+        <Button key="links-check" label={say.check} plain dimColor onPress={view.onCheck} />
       </Box>
     </Box>
-  ), view.onHome)
+  ), { pane: LINKS_PANE, onHome: view.onHome })
 }
 
 // `weights` is null until the first measure.
@@ -107,12 +121,12 @@ function weightBody(ui: Ui, view: WeightView) {
 export function weightTree(ui: Ui, view: WeightView) {
   const { Box, Text } = ui
 
-  return withHome(ui, (
+  return headed(ui, (
     <Box flexDirection="column" rowGap={1}>
       <Text dimColor>{weightWords().lead(IDLE_DAYS)}</Text>
       {weightBody(ui, view)}
     </Box>
-  ), view.onHome)
+  ), { pane: WEIGHT_PANE, onHome: view.onHome })
 }
 
 // `updates` is null until the first look; `isFailed`, the last press could not change the setting.
@@ -159,13 +173,13 @@ export function updatesTree(ui: Ui, view: UpdatesView) {
   const { Box, Button, Text } = ui
   const say = updateWords()
 
-  return withHome(ui, (
+  return headed(ui, (
     <Box flexDirection="column" rowGap={1}>
       <Text dimColor>{say.lead}</Text>
       {view.updates === null ? [<Text key="unread">{linkWords().unread}</Text>] : updatesBody(ui, view, view.updates)}
       <Box flexDirection="row">
-        <Button key="updates-check" label={say.check} plain onPress={view.onCheck} />
+        <Button key="updates-check" label={say.check} plain dimColor onPress={view.onCheck} />
       </Box>
     </Box>
-  ), view.onHome)
+  ), { pane: UPDATES_PANE, onHome: view.onHome })
 }

@@ -5927,7 +5927,10 @@ function HomeButton(ui, onPress, title) {
     plain: true,
     dimColor: true,
     onPress
-  }), null );
+  }), title === undefined || title === "" ? null : h(Text, {
+    key: "modz-page-title",
+    weight: "semibold"
+  }, title));
 }
 
 const slotLabel = (slot) => `${say$1().slots[slot]} (${slot})`;
@@ -6153,7 +6156,7 @@ function settingsPane(parts) {
   return h(Box, {
     flexDirection: "column",
     rowGap: 1
-  }, home === undefined ? null : HomeButton(ui, home), model.weather === "unasked" ? weatherQuestion(parts) : null, section(look, { title: say$1().theme, hint: say$1().skins(count) }, skinButtons(parts)), preview(look, model.width), section(look, { title: say$1().options }, optionButtons(parts)), section(look, { title: say$1().colors, hint: say$1().colorsHint }, colorControls(parts)), h(Box, {
+  }, home === undefined ? null : HomeButton(ui, home, say$1().settingsTitle), model.weather === "unasked" ? weatherQuestion(parts) : null, section(look, { title: say$1().theme, hint: say$1().skins(count) }, skinButtons(parts)), preview(look, model.width), section(look, { title: say$1().options }, optionButtons(parts)), section(look, { title: say$1().colors, hint: say$1().colorsHint }, colorControls(parts)), h(Box, {
     flexDirection: "row",
     flexWrap: "wrap",
     columnGap: 2,

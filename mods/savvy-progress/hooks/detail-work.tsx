@@ -1,3 +1,4 @@
+import { isSecret } from './kit/secret'
 import type { ThemeKey } from 'claude-code'
 
 import type { AgentRun, ToolEvent, TouchedFile } from '../types'
@@ -110,6 +111,8 @@ const AIM_ROWS = 2
 function aimLines(ui: Ui, e: ToolEvent) {
   const { Box, Text } = ui
   const aim = e.path ?? e.target
+  // A step whose target or reason may hold a secret (kit/secret.ts) says nothing of either.
+  if (isSecret([aim, e.because ?? ''])) return null
 
   return (
     <Box key="aim" flexDirection="column">

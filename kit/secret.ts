@@ -1,0 +1,33 @@
+// MODZ kit — whether something a card would show (a path, a command, a file's lines, what came back, an agent step's
+// target) may hold a secret: a card that does shows none of it and offers nothing to copy. By shape alone, no model:
+// a secret file by its name, a line that sets or sends a credential, a token of a known service. Plain code that only
+// names a key or a token (`const MAX_TOKENS = 3`, `SORT_KEY = "name"`, `password: string`) is no secret.
+
+// Files that hold secrets by their name.
+const SECRET_PATH = /(^|\/)\.env(rc)?(\.|$)|\.(pem|key|p12|pfx|jks)$|(^|\/)id_(rsa|dsa|ecdsa|ed25519)|(^|\/)[^/\s]*credentials[^/\s]*\.(json|ya?ml|toml|ini|xml)$|(^|\/)credentials$|secrets?\.(json|ya?ml|toml)$|(^|\/)service-account[^/]*\.json$|(^|\/)\.(npmrc|netrc|pgpass)$/i
+// An upper-case env name set as a shell or `.env` file sets it, with no space round `=` (code's `const STORE_KEY = 'x'`
+// has them): one that holds a key, token or secret given a long value that is not a number; one that holds a password
+// (PASS, PWD) given any word of four or more; npm's `_authToken=`.
+const SECRET_ENV = /\b[A-Z0-9_]*(KEY|TOKEN|SECRET)[A-Z0-9_]*=["']?(?!\d+\b)[^\s"'`]{12,}|\b[A-Z0-9_]*(PASSWORD|PASSWD|PASS|PWD)[A-Z0-9_]*=["']?(?!\d+\b)[^\s"'`]{4,}|_authToken\s*=/
+// Sent with a request: an auth or cookie header, a user and password on the command line or in a web address, a key in
+// a query, a database client's `-p<password>`.
+const SECRET_SENT = /authorization:|x-api-key:|cookie:|bearer\s+\S|\s(-u|--user)\s+\S+:\S+|\b[a-z][\w+.-]*:\/\/[^\s/:@]+:[^\s/@]+@|[?&](token|key|access_token|api_key|apikey|secret|password)=[^&\s]+|--(token|password|api-key|secret)\b|\b(mysql|mysqldump|mysqladmin|psql)\b[^\n]*\s-p[^\s-]\S*/i
+// A known service's key by its shape: AWS, GitHub, GitLab, Google, npm, Slack, Stripe, Hugging Face, webhook signing,
+// OpenAI-style, a private key, a JWT.
+const SECRET_SHAPE = /-----BEGIN [A-Z ]*PRIVATE KEY|\bAKIA[0-9A-Z]{16}\b|\bgithub_pat_\w{20,}|\bgh[pousr]_\w{20,}|\bglpat-[\w-]{20,}|\bAIza[\w-]{30,}|\bnpm_\w{30,}|\bxox[abprs]-[\w-]{8,}|\b[sr]k_live_\w{8,}|\bhf_\w{20,}|\bwhsec_\w{16,}|\bsk-[\w-]{16,}|\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/
+// A secret's own name given a value, in code, YAML or a config: `password: hunter22`, `api_key="…"`, `db.password=…`.
+// The name ends the word (`passwordLabel` is no secret); the value is what decides.
+const SECRET_NAMED = /(?:^|[^\w.])(?:db\.)?(?:password|passwd|secret|client_secret|api_?key|access_?token|auth_?token)["']?\s*[:=]\s*["'`]?([^\s"'`,;)}\]]+)/gi
+// Values that are a type, not a secret: `password: string`, `apiKey: Secret`, and anything shorter than six.
+const TYPE_WORD = /^(string|number|boolean|bigint|unknown|any|null|undefined|true|false|[A-Z][A-Za-z]*(\[\])?)$/
+const NAMED_LEAST = 6
+
+const isNamed = (text: string): boolean => [...text.matchAll(SECRET_NAMED)].some(found => {
+  const value = found[1] ?? ''
+
+  return value.length >= NAMED_LEAST && !TYPE_WORD.test(value)
+})
+
+const PATTERNS = [SECRET_PATH, SECRET_ENV, SECRET_SENT, SECRET_SHAPE]
+
+export const isSecret = (texts: readonly string[]): boolean => texts.some(text => PATTERNS.some(pattern => pattern.test(text)) || isNamed(text))

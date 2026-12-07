@@ -1,4 +1,5 @@
-// What a step's detail card holds (opened by its row's "Ayrıntı" control, 2026-12-07): what was done, to what and how
+// What a step's detail card holds (opened by the "ayrıntı" link that ends its row's sentence, or shown in the modz
+// panel while the pointer rests on the row, 2026-12-07): what was done, to what and how
 // it ended, then in parts what was run and what came back, the changed lines of a file, what a read or a search found,
 // who a helper agent was. Built when the row is drawn, from the call's own input and output (no model call), and
 // bounded: every line at most CELLS cells, cut only with an ellipsis, each part a few lines. Never a secret: a card
@@ -9,7 +10,7 @@ import { KIND_ICON, kindOf, kindWord } from './kit/plain'
 import type { Kind } from './kit/plain-kind'
 import { outputText } from './plain-detail'
 import { CELLS, cut, ends, fieldsOf, linesOf, moreLines, textOf, wrapped } from './plain-peek-util'
-import { isSecret } from './plain-secret'
+import { isSecret } from './kit/secret'
 import { agentPeek } from './plain-peek-agent'
 import type { AgentFacts } from './plain-peek-agent'
 import { changePeek } from './plain-peek-change'
@@ -58,7 +59,7 @@ const WORDS = {
   },
 }
 
-export { isSecret } from './plain-secret'
+export { isSecret } from './kit/secret'
 
 export function endOf(call: PeekCall): PeekEnd {
   if (call.isInterrupted === true) return 'stopped'
@@ -153,7 +154,9 @@ function cardOf(call: PeekCall, lang: Lang, agent: AgentFacts | undefined): Peek
 export function peekOf(call: PeekCall, lang: Lang, agent?: AgentFacts): Peek | null {
   const peek = cardOf(call, lang, agent)
   if (peek === null) return null
-  const shown = [...shownOf(fieldsOf(call.input)), ...peek.parts.flatMap(part => part.lines.map(line => line.text))]
+  // The raw output whole, before its lines are cut to the card's width: a key cut in half no longer looks like one.
+  const raw = call.output === undefined ? [] : linesOf(outputText(call.output))
+  const shown = [...shownOf(fieldsOf(call.input)), ...raw, ...peek.parts.flatMap(part => part.lines.map(line => line.text))]
 
   return isSecret(shown) ? { kind: peek.kind, head: peek.head, mark: peek.mark, fact: WORDS[lang].secret, end: peek.end, parts: [] } : peek
 }

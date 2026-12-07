@@ -4,7 +4,7 @@ import { expect } from 'claude-code/testing'
 import { test } from './budget'
 
 import { peekOf } from '../hooks/plain-peek'
-import { isSecret } from '../hooks/plain-secret'
+import { isSecret } from '../hooks/kit/secret'
 
 const HIDDEN = 'gizli bilgi olabilir, gösterilmiyor'
 const made = (...parts: string[]): string => parts.join('')
@@ -45,6 +45,29 @@ test('a search for a secret, or in a secret file, hides its card', () => {
   expect(peekOf({ tool: 'Grep', input: { pattern: made('gh', 'p_', TOKEN) }, output: 'a.ts' }, 'tr')?.fact).toBe(HIDDEN)
   expect(peekOf({ tool: 'Grep', input: { pattern: 'x', path: '/w/.env' }, output: 'a' }, 'tr')?.fact).toBe(HIDDEN)
   expect(peekOf({ tool: 'Glob', input: { pattern: '*.ts', path: '/w/.npmrc' }, output: 'a' }, 'tr')?.fact).toBe(HIDDEN)
+})
+// Added in the second review (2026-12-07).
+test('DB_PASS=', () => hides(made('DB_PA', 'SS=hunter22 npm start')))
+test('a PWD name', () => hides(made('export MYSQL_P', 'WD=hunter22')))
+test('mysql -p<password>', () => hides(made('mysql -u root -p', 'hunter22 shop')))
+test('psql -p<password>', () => hides(made('psql -h db -U me -p', 'hunter22')))
+test('sk_live_', () => hides(made('echo ', 'sk', '_live_', TOKEN)))
+test('rk_live_', () => hides(made('echo ', 'rk', '_live_', TOKEN)))
+test('hf_', () => hides(made('echo ', 'h', 'f_', TOKEN)))
+test('whsec_', () => hides(made('echo ', 'wh', 'sec_', TOKEN)))
+test('Cookie: header', () => hides(made('curl -H "Coo', 'kie: session=abc123" https://x.example.com')))
+test('password= unquoted', () => hides(made('./run --conf pass', 'word=hunter22')))
+test('api_key= unquoted', () => hides(made('./run api', '_key=', TOKEN)))
+test('db.password=', () => hides(made("printf 'db.pass", "word=hunter22' >> app.properties")))
+test('an upper-case key name with a long value', () => hides(made('export OPENAI_API', '_KEY=', TOKEN)))
+test('what came back is checked before it is cut', () => {
+  const lines = Array.from({ length: 200 }, (_, at) => `line ${at}`)
+  const output = [...lines, made('API', '_KEY=', TOKEN)].join('\n')
+  expect(peekOf({ tool: 'Bash', input: { command: 'cat .config/app' }, output: { stdout: output } }, 'tr')?.fact).toBe(HIDDEN)
+})
+test('plain code that names a key, a token or a password is no secret', () => {
+  const code = ['const MAX_TOKENS = 3', 'SORT_KEY = "name"', 'password: string', 'apiKey: string', 'passwordLabel: "Şifre"', 'const PAGE_KEY = 12', 'apiKey?: Secret', 'secret: boolean', 'token: abc', "const STORE_KEY = 'session-budget.enabled'", 'grep -rn credentials mods/']
+  for (const line of code) expect([line, isSecret([line])]).toEqual([line, false])
 })
 test('plain code that only names a key or a token stays shown', () => {
   for (const code of ['<Box key="plain-0">', 'const tokens = 3', "author: 'x'", '{ key: 1 }', 'const skip = true', 'https://example.com/a?page=2']) expect(isSecret([code])).toBe(false)

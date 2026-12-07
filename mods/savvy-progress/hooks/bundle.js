@@ -7771,6 +7771,20 @@ function answersTree(ui, a, ctx) {
   ].filter(Boolean);
 }
 
+const SECRET_PATH = /(^|\/)\.env(rc)?(\.|$)|\.(pem|key|p12|pfx|jks)$|(^|\/)id_(rsa|dsa|ecdsa|ed25519)|(^|\/)[^/\s]*credentials[^/\s]*\.(json|ya?ml|toml|ini|xml)$|(^|\/)credentials$|secrets?\.(json|ya?ml|toml)$|(^|\/)service-account[^/]*\.json$|(^|\/)\.(npmrc|netrc|pgpass)$/i;
+const SECRET_ENV = /\b[A-Z0-9_]*(KEY|TOKEN|SECRET)[A-Z0-9_]*=["']?(?!\d+\b)[^\s"'`]{12,}|\b[A-Z0-9_]*(PASSWORD|PASSWD|PASS|PWD)[A-Z0-9_]*=["']?(?!\d+\b)[^\s"'`]{4,}|_authToken\s*=/;
+const SECRET_SENT = /authorization:|x-api-key:|cookie:|bearer\s+\S|\s(-u|--user)\s+\S+:\S+|\b[a-z][\w+.-]*:\/\/[^\s/:@]+:[^\s/@]+@|[?&](token|key|access_token|api_key|apikey|secret|password)=[^&\s]+|--(token|password|api-key|secret)\b|\b(mysql|mysqldump|mysqladmin|psql)\b[^\n]*\s-p[^\s-]\S*/i;
+const SECRET_SHAPE = /-----BEGIN [A-Z ]*PRIVATE KEY|\bAKIA[0-9A-Z]{16}\b|\bgithub_pat_\w{20,}|\bgh[pousr]_\w{20,}|\bglpat-[\w-]{20,}|\bAIza[\w-]{30,}|\bnpm_\w{30,}|\bxox[abprs]-[\w-]{8,}|\b[sr]k_live_\w{8,}|\bhf_\w{20,}|\bwhsec_\w{16,}|\bsk-[\w-]{16,}|\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/;
+const SECRET_NAMED = /(?:^|[^\w.])(?:db\.)?(?:password|passwd|secret|client_secret|api_?key|access_?token|auth_?token)["']?\s*[:=]\s*["'`]?([^\s"'`,;)}\]]+)/gi;
+const TYPE_WORD = /^(string|number|boolean|bigint|unknown|any|null|undefined|true|false|[A-Z][A-Za-z]*(\[\])?)$/;
+const NAMED_LEAST = 6;
+const isNamed = (text) => [...text.matchAll(SECRET_NAMED)].some((found) => {
+  const value = found[1] ?? "";
+  return value.length >= NAMED_LEAST && !TYPE_WORD.test(value);
+});
+const PATTERNS = [SECRET_PATH, SECRET_ENV, SECRET_SENT, SECRET_SHAPE];
+const isSecret = (texts) => texts.some((text) => PATTERNS.some((pattern) => pattern.test(text)) || isNamed(text));
+
 const pad = (n) => String(n).padStart(2, "0");
 const timeOf = (at) => {
   const date = new Date(at);
@@ -7869,6 +7883,8 @@ const AIM_ROWS = 2;
 function aimLines(ui, e) {
   const { Box, Text } = ui;
   const aim = e.path ?? e.target;
+  if (isSecret([aim, e.because ?? ""]))
+    return null;
   return h(Box, {
     key: "aim",
     flexDirection: "column"

@@ -105,6 +105,22 @@ test('each step in "Adımlar" leads with its kind\'s coloured icon, nothing unde
 
 // --- Previews (bin/preview): the owner's case, 3 live + 5 done, one failed, nobody yet, an open card. ---
 
+// A step whose command may hold a secret says nothing of what it aimed at (kit/secret.ts), like modz's cards. The
+// made-up key is joined at run time so the repository's own secret guard does not take it for a real one.
+test('a step whose command may hold a secret has no aim lines; its neighbours keep theirs', async ($: any, on: any) => {
+  const { clock } = await setup($, on)
+  await spawn($, 'Gizli iş')
+  await modelStep($, 'a1', 'high')
+  await tool($, { tool: 'Read', file_path: '/w/a.ts', agentId: 'a1' })
+  await tool($, { tool: 'Bash', command: ['export GITHUB_TOKEN=', 'abcdef', 'ghijkl123 && gh pr list'].join(''), agentId: 'a1' })
+  await clock.advance(SECOND)
+  const ui = await mount($)
+  await ui.press({ key: 'open-a1' })
+  expect(await pageText(ui)).not.toContain('GITHUB_TOKEN')
+  const aims = walk(await ui.drawn()).filter(n => n.props?.key === 'aim')
+  expect(aims).toHaveLength(1)
+})
+
 const WIDTHS = [36, 50]
 
 async function dump($: any, label: string, presses: string[] = []) {

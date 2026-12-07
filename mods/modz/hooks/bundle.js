@@ -445,7 +445,7 @@ function candidates(cards, presence) {
   return [...known, ...guests].map((entry) => ({ entry, card: own(entry) }));
 }
 const panedOf = (rows) => rows.map((row) => ({ ...row, pane: row.entry.pane }));
-function rowsOf$2(cards, presence, layout = EMPTY_LAYOUT) {
+function rowsOf$3(cards, presence, layout = EMPTY_LAYOUT) {
   const shown = arrange(panedOf(candidates(cards, presence)), layout).filter((row) => !isHidden(layout, row.pane));
   return shown.map(({ entry, card }, i) => ({ entry, card, hotkey: HOTKEYS[i] ?? null }));
 }
@@ -2523,6 +2523,1675 @@ function peekCard(ui, peek, at) {
   }, ` −${peek.file.removed}`)), peek.parts.map((part, i) => partOf(ui, part, { key: `${at.id}-p${i}`, isPlain: at.actions === undefined })), at.actions === undefined ? null : controls(ui, { id: at.id, actions: at.actions, words }));
 }
 
+const RECENT_MAX = 24;
+const SCOPE_MAX = 64;
+const scopeOf = (id) => `peek-${id}`.slice(0, SCOPE_MAX);
+const kept$1 = [];
+let version = 0;
+function noteRecent(entries) {
+  for (const entry of entries) {
+    const at = kept$1.findIndex((one) => one.id === entry.id);
+    if (at < 0)
+      kept$1.push(entry);
+    else if (JSON.stringify(kept$1[at]?.peek) !== JSON.stringify(entry.peek))
+      kept$1[at] = entry;
+    else
+      continue;
+    version += 1;
+  }
+  if (kept$1.length > RECENT_MAX)
+    kept$1.splice(0, kept$1.length - RECENT_MAX);
+}
+const recentNow = () => ({ cards: kept$1, version });
+
+const INSPECT_KEY = "peek-inspector";
+const WIDTH$4 = { most: 48, least: 30, edge: 2 };
+const ROWS = { most: 30, frame: 3, part: 2 };
+const PLAIN_UI = { Box: "Box", Text: "Text" };
+const rowsOf$2 = (peek) => ROWS.frame + (peek.file === undefined ? 0 : 1) + peek.parts.reduce((sum, part) => sum + part.lines.length + ROWS.part, 0);
+function inspectProps(columns) {
+  const { cards, version } = recentNow();
+  const width = Math.max(WIDTH$4.least, Math.min(WIDTH$4.most, columns - WIDTH$4.edge));
+  const rows = Math.min(ROWS.most, Math.max(0, ...cards.map((one) => rowsOf$2(one.peek))));
+  return { version, width, rows, cards: cards.map((one) => ({ scope: scopeOf(one.id), tree: peekCard(PLAIN_UI, one.peek, { id: `inspect-${one.id}`, lang: lang$2() }) })) };
+}
+function inspector(ui, columns) {
+  const { Client } = ui;
+  if (Client === undefined)
+    return null;
+  return h(Client, {
+    key: INSPECT_KEY,
+    module: "./plain-inspect-client.tsx",
+    props: inspectProps(columns)
+  });
+}
+function wireInspect(on) {
+  on("ui.message", { element: "peek-inspector" }, async ($, e, next) => {
+    if (typeof e.data !== "object" || e.data === null)
+      return next(e);
+    const asked = e.data;
+    const columns = typeof asked.columns === "number" && asked.columns > 0 ? asked.columns : WIDTH$4.most + WIDTH$4.edge;
+    return asked.version === recentNow().version ? {} : { props: inspectProps(columns) };
+  });
+}
+
+const TONE_COLOR = { bad: "error", warn: "warning" };
+function valueText$1(ui, opts) {
+  const { Text } = ui;
+  const color = TONE_COLOR[opts.tone];
+  return color === undefined ? h(Text, {
+    key: opts.key
+  }, opts.text) : h(Text, {
+    key: opts.key,
+    color
+  }, opts.text);
+}
+function nameLine$1(ui, view, row) {
+  const { Box, Button, Text } = ui;
+  const { pane, title, badge } = row.entry;
+  const name = view.isEditing ? h(Text, {
+    bold: true
+  }, title) : h(Button, {
+    key: `open-${pane}`,
+    label: title,
+    plain: true,
+    onPress: () => view.actions.onOpen(pane)
+  });
+  return h(Box, {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 1,
+    alignItems: "center"
+  }, name, badge === null ? null : h(Text, {
+    dimColor: true
+  }, badge.toLocaleLowerCase()));
+}
+function rowBox(ui, view, opts) {
+  const { Box, Svg } = ui;
+  const { row } = opts;
+  const pane = row.entry.pane;
+  const icon = hubIconSvg({ icon: row.entry.icon, role: row.entry.role, card: row.card, theme: view.theme });
+  return h(Box, {
+    key: `row-${pane}`,
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "flex-start"
+  }, h(Svg, {
+    key: `icon-${pane}`,
+    source: icon.source,
+    alt: icon.alt,
+    width: icon.width,
+    height: icon.height
+  }), h(Box, {
+    flexDirection: "column",
+    flexGrow: 1,
+    flexShrink: 1
+  }, nameLine$1(ui, view, row), opts.under), opts.controls ?? null);
+}
+function listedRow(ui, view, opts) {
+  const { Text } = ui;
+  const { row } = opts;
+  const pane = row.entry.pane;
+  const card = row.card;
+  const value = card === null || card.detail === "" ? null : valueText$1(ui, { key: `value-${pane}`, tone: card.tone, text: card.detail });
+  const hint = value !== null || row.entry.hint === "" ? null : h(Text, {
+    key: `hint-${pane}`,
+    dimColor: true
+  }, row.entry.hint);
+  const controls = view.isEditing ? rowControls(ui, view, opts) : undefined;
+  return rowBox(ui, view, { row, under: [hint, value], controls });
+}
+function lineText(ui, opts) {
+  const { Text } = ui;
+  const { line } = opts;
+  return h(Text, {
+    key: opts.key
+  }, line.label, line.value === "" ? "" : h(Text, {
+    dimColor: true
+  }, ` · ${line.value}`));
+}
+function nowRow(ui, view, item) {
+  const { Text } = ui;
+  const { row } = item;
+  const pane = row.entry.pane;
+  const card = row.card;
+  const value = card === null || card.detail === "" ? null : valueText$1(ui, { key: `value-${pane}`, tone: card.tone, text: card.detail });
+  const lines = item.lines.map((line, i) => lineText(ui, { key: `now-${pane}-${i}`, line }));
+  const more = item.more > 0 ? [h(Text, {
+    key: `now-${pane}-more`,
+    dimColor: true
+  }, hubWords().more(item.more))] : [];
+  return rowBox(ui, view, { row, under: [value, ...lines, ...more] });
+}
+function heading(ui, opts) {
+  const { Text } = ui;
+  return h(Text, {
+    key: opts.key,
+    bold: true,
+    dimColor: true
+  }, opts.text);
+}
+function nowArea(ui, view) {
+  const { Box, Text } = ui;
+  const words = hubWords();
+  const now = nowRows(view);
+  if (view.isEditing || isFirstRun(view))
+    return null;
+  const running = now.filter((item) => !item.needsYou);
+  const waiting = now.filter((item) => item.needsYou);
+  const calm = now.length === 0 ? [h(Text, {
+    key: "calm",
+    dimColor: true
+  }, `${words.idleTitle}. ${words.idleLine}`)] : [];
+  return [
+    running.length === 0 && waiting.length > 0 ? null : h(Box, {
+      key: "now",
+      flexDirection: "column",
+      rowGap: 1
+    }, heading(ui, { key: "eyebrow-now", text: words.now }), calm, running.map((item) => nowRow(ui, view, item))),
+    waiting.length === 0 ? null : h(Box, {
+      key: "needs-you",
+      flexDirection: "column",
+      rowGap: 1
+    }, heading(ui, { key: "eyebrow-needs-you", text: words.attention }), waiting.map((item) => nowRow(ui, view, item)))
+  ];
+}
+function foldHeading(ui, view, group) {
+  const { Box, Button, Text } = ui;
+  if (view.isEditing)
+    return heading(ui, { key: `eyebrow-${group.key}`, text: group.label });
+  const isOpen = view.isUpkeepOpen;
+  return h(Box, {
+    key: `fold-row-${group.key}`,
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Button, {
+    key: `fold-${group.key}`,
+    label: group.label,
+    plain: true,
+    dimColor: true,
+    onPress: () => view.actions.onFold(!view.isUpkeepOpen)
+  }), h(Text, {
+    dimColor: true
+  }, isOpen ? "▾" : hubWords().folded(group.rows.map((row) => row.entry.title))));
+}
+function section(ui, view, group) {
+  const { Box } = ui;
+  const panes = group.isHiddenGroup ? null : group.rows.map((row) => row.entry.pane);
+  const isFolded = group.key === FOLDED_SECTION;
+  const isShut = isFolded && !view.isUpkeepOpen && !view.isEditing;
+  const head = isFolded ? foldHeading(ui, view, group) : heading(ui, { key: `eyebrow-${group.key}`, text: group.label });
+  return h(Box, {
+    key: `section-${group.key}`,
+    flexDirection: "column",
+    rowGap: 1
+  }, head, isShut ? null : group.rows.map((row) => listedRow(ui, view, { row, panes })));
+}
+const CHATS_PANE = "agents";
+function villageLine(ui, view, counts) {
+  const { Box, Button, Text } = ui;
+  if (counts === null)
+    return null;
+  const words = hubWords().village;
+  const hasChatsPage = view.rows.some((row) => row.entry.pane === CHATS_PANE);
+  return h(Box, {
+    key: "village-line",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 1,
+    alignItems: "center"
+  }, h(Text, null, words.chats(counts.chats), counts.working > 0 ? h(Text, {
+    dimColor: true
+  }, ` · ${words.working(counts.working)}`) : "", counts.waiting > 0 ? h(Text, {
+    color: "warning"
+  }, ` · ${words.waiting(counts.waiting)}`) : ""), hasChatsPage ? h(Button, {
+    key: "village-chats",
+    label: words.seeChats,
+    plain: true,
+    dimColor: true,
+    onPress: () => view.actions.onOpen(CHATS_PANE)
+  }) : null);
+}
+function villageRow(ui, row, i) {
+  const { Box, Text } = ui;
+  const words = hubWords().village;
+  const more = row.more > 0 ? [h(Text, {
+    key: `village-more-${i}`,
+    dimColor: true
+  }, `  ${words.moreHelpers(row.more)}`)] : [];
+  return h(Box, {
+    key: `village-row-${i}`,
+    flexDirection: "column"
+  }, h(Text, {
+    key: `village-name-${i}`,
+    maxLines: 2
+  }, row.tag > 0 ? h(Text, {
+    bold: true,
+    color: row.color
+  }, `${row.tag} `) : "", h(Text, {
+    bold: true
+  }, row.title), row.isMain ? h(Text, {
+    dimColor: true
+  }, ` · ${words.thisChatTag}`) : ""), h(Text, {
+    key: `village-said-${i}`,
+    maxLines: 2,
+    dimColor: !row.isWaiting,
+    color: row.isWaiting ? "warning" : undefined
+  }, row.said), row.helpers.map((line, k) => h(Text, {
+    key: `village-helper-${i}-${k}`,
+    maxLines: 2,
+    dimColor: true
+  }, `  ${line}`)), more);
+}
+const villageRows = (ui, rows) => rows.map((row, i) => villageRow(ui, row, i));
+function villageArea(ui, view) {
+  const { Box, Svg } = ui;
+  const village = view.village;
+  if (!village)
+    return null;
+  return h(Box, {
+    key: "village-area",
+    flexDirection: "column"
+  }, h(Svg, {
+    key: "village",
+    source: village.source,
+    alt: village.alt,
+    width: village.width,
+    height: village.height,
+    isInteractive: true
+  }), village.rows.length > 0 ? h(Box, {
+    key: "village-rows",
+    flexDirection: "column",
+    rowGap: 1
+  }, villageRows(ui, village.rows)) : null, villageLine(ui, view, village.counts));
+}
+const motion$5 = paneMotion();
+function desktopTree$1(ui, view) {
+  const { Box, Svg, Text } = ui;
+  const mark = hubMarkSvg(view.theme);
+  return h(Box, {
+    flexDirection: "column",
+    rowGap: 2,
+    paddingX: 1
+  }, h(Box, {
+    key: "head",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 2,
+    alignItems: "center"
+  }, h(Svg, {
+    key: "head",
+    ...motion$5.pic("hub-mark", mark)
+  }), view.meta === "" ? null : h(Text, {
+    dimColor: true
+  }, view.meta)), villageArea(ui, view), nowArea(ui, view), firstRun(ui, view), groupsOf$2(view).map((group) => section(ui, view, group)), editBar(ui, view), inspector(ui, view.columns));
+}
+
+const linesOf$1 = (item) => item.more > 0 ? [...item.lines, { label: hubWords().more(item.more), value: "" }] : item.lines;
+const ROLE_KEY = {
+  read: "suggestion",
+  edit: "claude",
+  run: "permission",
+  search: "suggestion",
+  ok: "success",
+  warn: "warning",
+  danger: "error",
+  plan: "merged"
+};
+const ALARM_KEY = { warn: "warning", bad: "error" };
+function glyphColor(row) {
+  const card = row.card;
+  const alarm = card === null || card.detail === "" ? undefined : ALARM_KEY[card.tone];
+  return alarm ?? ROLE_KEY[row.entry.role];
+}
+function detailText(ui, tone, detail) {
+  const { Text } = ui;
+  return tone === "bad" ? h(Text, {
+    color: "error",
+    wrap: "truncate"
+  }, detail) : h(Text, {
+    dimColor: true,
+    wrap: "truncate"
+  }, detail);
+}
+function terminalGroup(ui, item, button) {
+  const { Box, Text } = ui;
+  const { entry, card } = item.row;
+  const tone = card?.tone ?? "idle";
+  return h(Box, {
+    key: `row-${entry.pane}`,
+    flexDirection: "column"
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Text, {
+    color: glyphColor(item.row)
+  }, GLYPH$2[entry.icon]), h(Text, {
+    bold: true
+  }, entry.title), detailText(ui, tone, card?.detail ?? ""), h(Box, {
+    flexGrow: 1
+  }), button(item.row)), linesOf$1(item).map((line, i) => h(Box, {
+    key: `now-${entry.pane}-${i}`,
+    flexDirection: "row",
+    columnGap: 1,
+    paddingLeft: 2
+  }, h(Text, {
+    wrap: "truncate"
+  }, line.label), h(Box, {
+    flexGrow: 1
+  }), h(Text, {
+    dimColor: true
+  }, line.value))));
+}
+function nowTerminal(ui, now, button) {
+  if (now.length === 0)
+    return null;
+  const { Box, Text } = ui;
+  const running = now.filter((item) => !item.needsYou);
+  const waiting = now.filter((item) => item.needsYou);
+  return [
+    running.length === 0 ? null : h(Box, {
+      key: "now",
+      flexDirection: "column"
+    }, h(Text, {
+      bold: true,
+      dimColor: true
+    }, hubWords().now), running.map((item) => terminalGroup(ui, item, button))),
+    waiting.length === 0 ? null : h(Box, {
+      key: "needs-you",
+      flexDirection: "column"
+    }, h(Text, {
+      bold: true,
+      dimColor: true
+    }, hubWords().attention), waiting.map((item) => terminalGroup(ui, item, button)))
+  ];
+}
+
+const inSection = (rows, section) => rows.filter((row) => row.entry.section === section);
+function rowControls(ui, view, opts) {
+  const { Box, Button } = ui;
+  const { row, panes } = opts;
+  const pane = row.entry.pane;
+  const words = hubWords();
+  const edge = (controls) => h(Box, {
+    flexDirection: "row",
+    columnGap: 1,
+    flexShrink: 0
+  }, controls);
+  if (panes === null)
+    return edge(h(Button, {
+      key: `show-${pane}`,
+      label: words.show,
+      variant: "secondary",
+      onPress: () => view.actions.onHide({ pane, isHidden: false })
+    }));
+  const up = panes.indexOf(pane) > 0 ? [h(Button, {
+    key: `up-${pane}`,
+    label: words.up,
+    variant: "secondary",
+    onPress: () => view.actions.onMove({ pane, panes })
+  })] : [];
+  return edge([...up, h(Button, {
+    key: `hide-${pane}`,
+    label: words.hide,
+    variant: "secondary",
+    onPress: () => view.actions.onHide({ pane, isHidden: true })
+  })]);
+}
+function editBar(ui, view) {
+  const { Box, Button, Text } = ui;
+  const words = hubWords();
+  if (!view.isEditing) {
+    return h(Box, {
+      key: "edit",
+      flexDirection: "row",
+      alignItems: "center",
+      columnGap: 2
+    }, h(Box, {
+      flexGrow: 1
+    }), h(Button, {
+      key: "customize",
+      label: words.customize,
+      plain: true,
+      dimColor: true,
+      onPress: () => view.actions.onEdit(true)
+    }));
+  }
+  return h(Box, {
+    key: "edit",
+    flexDirection: "column",
+    rowGap: 1
+  }, h(Text, {
+    key: "edit-line",
+    dimColor: true
+  }, words.editLine), h(Box, {
+    key: "edit-buttons",
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Button, {
+    key: "customize-done",
+    label: words.done,
+    variant: "primary",
+    onPress: () => view.actions.onEdit(false)
+  }), h(Button, {
+    key: "customize-reset",
+    label: words.reset,
+    variant: "secondary",
+    onPress: () => view.actions.onReset()
+  })));
+}
+const nowRows = (view) => view.isEditing ? [] : view.now;
+function sectionRows(view) {
+  const lifted = new Set(nowRows(view).map((item) => item.row.entry.pane));
+  return view.rows.filter((row) => !lifted.has(row.entry.pane));
+}
+function groupsOf$2(view) {
+  const words = hubWords();
+  const rows = sectionRows(view);
+  const sections = SECTIONS.map((section) => ({ key: section, label: words.sections[section], rows: inSection(rows, section), isHiddenGroup: false }));
+  const hidden = view.isEditing && view.hidden.length > 0 ? [{ key: "hidden", label: words.hidden, rows: view.hidden, isHiddenGroup: true }] : [];
+  return [...sections, ...hidden].filter((group) => group.rows.length > 0);
+}
+function terminalButtons(ui, view, opts) {
+  const { Button } = ui;
+  const { row, panes } = opts;
+  const pane = row.entry.pane;
+  const words = hubWords();
+  if (panes === null)
+    return h(Button, {
+      key: `show-${pane}`,
+      label: words.show,
+      variant: "secondary",
+      onPress: () => view.actions.onHide({ pane, isHidden: false })
+    });
+  if (!view.isEditing) {
+    const hotkey = row.hotkey === null ? {} : { hotkey: row.hotkey };
+    return h(Button, {
+      key: `open-${pane}`,
+      label: words.open,
+      variant: "secondary",
+      ...hotkey,
+      onPress: () => view.actions.onOpen(pane)
+    });
+  }
+  const up = panes.indexOf(pane) > 0 ? [h(Button, {
+    key: `up-${pane}`,
+    label: words.up,
+    variant: "secondary",
+    onPress: () => view.actions.onMove({ pane, panes })
+  })] : [];
+  return [...up, h(Button, {
+    key: `hide-${pane}`,
+    label: words.hide,
+    variant: "secondary",
+    onPress: () => view.actions.onHide({ pane, isHidden: true })
+  })];
+}
+function terminalRow$3(ui, view, opts) {
+  const { Box, Text } = ui;
+  const { row } = opts;
+  const card = row.card;
+  const hasDetail = card !== null && card.detail !== "";
+  return h(Box, {
+    key: `row-${row.entry.pane}`,
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Text, {
+    color: glyphColor(row)
+  }, GLYPH$2[row.entry.icon]), h(Text, {
+    bold: true
+  }, row.entry.title), row.entry.badge === null ? null : h(Text, {
+    color: "permission"
+  }, row.entry.badge), hasDetail ? detailText(ui, card.tone, card.detail) : h(Text, {
+    dimColor: true,
+    wrap: "truncate"
+  }, row.entry.hint), h(Box, {
+    flexGrow: 1
+  }), terminalButtons(ui, view, opts));
+}
+function terminalFold(ui, view, group) {
+  const { Box, Button, Text } = ui;
+  if (view.isEditing)
+    return h(Text, {
+      bold: true,
+      dimColor: true
+    }, group.label);
+  const isOpen = view.isUpkeepOpen;
+  return h(Box, {
+    flexDirection: "row",
+    columnGap: 1
+  }, h(Button, {
+    key: `fold-${group.key}`,
+    label: group.label,
+    plain: true,
+    dimColor: true,
+    onPress: () => view.actions.onFold(!view.isUpkeepOpen)
+  }), h(Text, {
+    dimColor: true
+  }, isOpen ? "▾" : hubWords().folded(group.rows.map((row) => row.entry.title))));
+}
+function terminalTree$1(ui, view) {
+  const { Box, Button, Text } = ui;
+  const now = nowRows(view);
+  const focus = view.focus;
+  const said = now.length > 0 ? null : focus;
+  const words = hubWords();
+  return h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, h(Box, {
+    flexDirection: "row",
+    columnGap: 2
+  }, h(Text, {
+    color: "claude",
+    bold: true
+  }, "modz"), focus === null && !isFirstRun(view) ? h(Text, {
+    dimColor: true
+  }, words.idleTitle) : null, said === null ? null : h(Text, {
+    dimColor: true
+  }, `${words.now} · ${said.row.entry.title}`), said === null ? null : detailText(ui, said.tone, said.row.card?.detail ?? ""), h(Box, {
+    flexGrow: 1
+  }), h(Text, {
+    dimColor: true
+  }, view.meta)), focus === null || view.isEditing ? null : h(Button, {
+    key: `open-focus-${focus.row.entry.pane}`,
+    label: words.openPane(focus.row.entry.title),
+    variant: "primary",
+    onPress: () => view.actions.onOpen(focus.row.entry.pane)
+  }), nowTerminal(ui, now, (row) => terminalButtons(ui, view, { row, panes: [] })), firstRun(ui, view), groupsOf$2(view).map((group) => {
+    const panes = group.isHiddenGroup ? null : group.rows.map((row) => row.entry.pane);
+    const isShut = group.key === FOLDED_SECTION && !view.isUpkeepOpen && !view.isEditing;
+    return h(Box, {
+      key: `section-${group.key}`,
+      flexDirection: "column"
+    }, group.key === FOLDED_SECTION ? terminalFold(ui, view, group) : h(Text, {
+      bold: true,
+      dimColor: true
+    }, group.label), isShut ? null : group.rows.map((row) => terminalRow$3(ui, view, { row, panes })));
+  }), editBar(ui, view));
+}
+function hubTree(ui, view) {
+  return view.surface === "desktop" && "Svg" in ui ? desktopTree$1(ui, view) : terminalTree$1(ui, view);
+}
+
+const ENGLISH = {
+  words: new Set("the a an and of to is are was were be been it its that which you your we they there their has have had will would can could should not but on at by our this these those than".split(" "))
+};
+const TURKISH = {
+  words: new Set("ve bir bu şu o da de ki ile için gibi daha çok ama veya ya mi mı mu mü ne var yok olan olarak değil kadar sonra önce her en ben sen biz siz".split(" ")),
+  letters: /[çğıöşü]/
+};
+const NAMED$2 = [
+  { pattern: /^(en|english|ingilizce)\b/i, target: undefined },
+  { pattern: /^(tr|turkish|türkçe|turkce)\b/i, target: { name: "Turkish", profile: TURKISH } }
+];
+const MIN_WORDS = 30;
+const SAMPLE_CHARS = 4000;
+const PROSE_SHARE = 0.2;
+function targetOf$1(opts) {
+  if (typeof opts.setting === "string" && opts.setting.trim() !== "") {
+    const name = opts.setting.trim();
+    const named = NAMED$2.find((entry) => entry.pattern.test(name));
+    return named ? named.target : { name };
+  }
+  return opts.uiLang === "tr" ? { name: "Turkish", profile: TURKISH } : undefined;
+}
+const wordsOf$2 = (text) => text.slice(0, SAMPLE_CHARS).toLowerCase().match(/\p{L}+/gu) ?? [];
+function shareOf$2(words, profile) {
+  const hits = words.filter((word) => profile.words.has(word) || profile.letters?.test(word) === true).length;
+  return hits / words.length;
+}
+function needsReminder(opts) {
+  const words = wordsOf$2(opts.text);
+  if (words.length < MIN_WORDS || shareOf$2(words, ENGLISH) < PROSE_SHARE)
+    return false;
+  return opts.target.profile === undefined || shareOf$2(words, opts.target.profile) < PROSE_SHARE;
+}
+const reminderOf = (target) => `Reply in ${target.name}, the user's language; keep code, paths and identifiers as they are. ` + `Write each tool call's description in ${target.name} too, in plain words.`;
+const whyReminderOf = (target) => {
+  const language = target === undefined ? "the user's language" : target.name;
+  return `The person follows your work step by step and has never coded. Before each tool call or batch of calls, write ` + `one short sentence in ${language} (at most 15 words, no sizes or file lists) saying what you are about to do and why, in everyday words. ` + `Write each tool call's description the same way: what it does and what for. ` + `End the turn with a short summary they take in at a glance: at most four lines, each one fact (what you did, ` + `the result, what is left or needs them). When the work had three or more parts or used helper agents, put a ` + `small text tree above the summary: the job, its parts with ✓ or ✗, and who did each part.`;
+};
+
+let armed;
+async function languageSetting($) {
+  try {
+    return (await $.settings.read()).language;
+  } catch (cause) {
+    $.ui.log(`modz: the language setting could not be read: ${String(cause)}`, { to: "debug" });
+    return;
+  }
+}
+const MAIN = "main";
+const unasked = new Set;
+function wireLanguageKeeper(on, options) {
+  const keepsLanguage = options.keepReplyLanguage !== false;
+  const asksWhy = options.sayWhy === true;
+  if (!keepsLanguage && !asksWhy)
+    return;
+  on("turn.start", async ($, e, next) => {
+    const agentId = e.agentId;
+    if (asksWhy)
+      unasked.add(agentId ?? MAIN);
+    if (agentId === undefined)
+      armed = targetOf$1({ setting: await languageSetting($), uiLang: lang$2() });
+    return next(e);
+  });
+  on("tool.call", async (_$, e, next) => {
+    const result = await next(e);
+    if (next.origin.plugin !== "engine")
+      return result;
+    const why = asksWhy && unasked.delete(e.agentId ?? MAIN) ? [whyReminderOf(armed)] : [];
+    const target = armed;
+    const needsLanguage = keepsLanguage && target !== undefined && e.agentId === undefined && typeof result.text === "string" && needsReminder({ text: result.text, target });
+    if (needsLanguage)
+      armed = undefined;
+    const added = [...why, ...needsLanguage && target !== undefined ? [reminderOf(target)] : []];
+    if (added.length === 0 || result.deny !== undefined)
+      return result;
+    return { ...result, context: [...result.context ?? [], ...added] };
+  });
+}
+
+let current$4 = "en";
+const langOf$5 = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
+function setLang$5(value) {
+  current$4 = langOf$5(value);
+  return current$4;
+}
+const upper$2 = (text) => text.toLocaleUpperCase(current$4);
+
+const plural$5 = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const BRAND = { chatgpt: "ChatGPT", gemini: "Gemini" };
+const STATES$4 = [
+  ["running", "working"],
+  ["waiting", "waiting"],
+  ["quiet", "quiet"],
+  ["done", "done"],
+  ["failed", "failed"],
+  ["stopped", "stopped"],
+  ["ended", "ended with no result known"]
+];
+const crewSay$2 = (c) => {
+  const parts = STATES$4.filter(([key]) => (c[key] ?? 0) > 0);
+  if (parts.length === 1)
+    return c.total === 1 ? `1 helper agent ${parts[0][1]}` : `All ${c.total} helper agents ${parts[0][1]}`;
+  return `Of ${c.total} helper agents, ${parts.map(([key, word]) => `${c[key] ?? 0} ${word}`).join(", ")}`;
+};
+const en = {
+  pane: "Agents",
+  backdropAlt: "The sky and far hills of the session strip, by the hour: embers rise while Claude works",
+  command: "Open or close the Agents panel: who is doing what, what the finished ones found; time and cost, quiet-agent warning; message, stop and new task",
+  cost: "Cost",
+  tokens: "Tokens",
+  time: "Time",
+  running: "Running",
+  silentGroup: "Quiet",
+  finished: "Finished",
+  planned: "Planned",
+  emptyTitle: "No agents yet",
+  paneFailed: "The pane could not be drawn; here is the plain list.",
+  moreAgents: (n) => `+${n} more ${n === 1 ? "agent" : "agents"}`,
+  empty: "Hand out a task and a crab gets to work: its status, progress and cost show here live.",
+  round: "round",
+  failed: "failed",
+  aborted: "stopped",
+  tokensWord: "tokens",
+  isRunning: "running",
+  isFinished: "done",
+  opened: "Agents panel opened.",
+  closed: "Agents panel closed.",
+  done: "Done",
+  plan: "Plan",
+  design: "Design",
+  tasks: "Tasks",
+  review: "Review",
+  agents: "Agents",
+  busy: "running",
+  total: "total",
+  completed: "completed",
+  starting: "starting",
+  mainName: "Main session",
+  mainType: "this chat",
+  mainTask: "The work in this chat",
+  dismiss: "Close",
+  brief: "Task",
+  history: "Steps",
+  context: "memory",
+  efforts: { minimal: "minimal thinking", low: "light thinking", medium: "medium thinking", high: "deep thinking", xhigh: "very deep thinking", max: "deepest thinking" },
+  cheerFailed: "(×_×) did not finish",
+  show: "Show",
+  details: "Details",
+  thinking: "Thinking",
+  doing: { read: "Reading", edit: "Editing", run: "Running a command", agent: "Working with an agent", other: "Using a tool" },
+  files: "Files",
+  moreFiles: (n) => `+${plural$5(n, "more file", "more files")}`,
+  showAll: "Show all",
+  stepsWord: "steps",
+  modelWord: "model",
+  saysEnded: "How it ended",
+  ago: (span) => `${span} ago`,
+  now: "now",
+  look: "Look",
+  failedNow: "failed",
+  newTask: "New task",
+  agentLabel: "Agent",
+  taskLabel: "Task",
+  taskHint: "Describe the work, Enter starts it",
+  start: "start",
+  cancel: "Cancel",
+  noTypes: "No agent types known yet.",
+  noDescription: "No description.",
+  spawnFailed: "Could not start the agent",
+  builtins: { "general-purpose": "Research, search and multi-step work", Explore: "Scans the code fast, changes nothing", Plan: "Plans how the work will be done" },
+  sources: { "built-in": "built-in", plugin: "plugin", project: "project", user: "user" },
+  shareOf: (share) => `≈${share}% of the 5-hour usage allowance`,
+  logOpen: "Every step",
+  after: (list) => `after ${list}`,
+  tools: (n) => plural$5(n, "step", "steps"),
+  errors: (n) => `${n} failed`,
+  crew: (n) => plural$5(n, "helper agent", "helper agents"),
+  stripCost: "cost",
+  stripTokens: "tokens",
+  stripTime: "working time",
+  rowDoing: { read: "reading", search: "searching", edit: "writing", run: "running a command", test: "checking", save: "saving a version", web: "on the internet", message: "sending word", agent: "leading agents", wait: "waiting", other: "thinking" },
+  trades: { read: "reading", write: "writing", search: "searching", scout: "exploring", build: "coding", run: "commands", test: "checking", ship: "saving and sending", web: "web research", radio: "messaging", lead: "team lead", plan: "planning", review: "review", design: "design", guard: "security", cook: "general work" },
+  rowStep: (done, total) => `step ${done}/${total}`,
+  rowPlan: (at, of, subject) => `Step ${at} of ${of}: ${subject}`,
+  aboutWhy: "Why",
+  headerWhy: (at, of, subject) => `Working on step ${at} of ${of}: ${subject}`,
+  aboutForRequest: "for the task you gave in this chat",
+  aboutLog: "Its record",
+  aboutLogText: "on your computer, in this file",
+  aboutLearns: "Does it learn",
+  aboutLearnsText: (written) => `it remembers within this chat; nothing reaches other chats by itself. What stays is the files it wrote${written > 0 ? ` (${written})` : ""}.`,
+  rowEnded: { done: "finished", failed: "failed", stopped: "stopped", gone: "ended with no result known" },
+  stripPlan: "Plan",
+  stripPlanDone: (total) => `all ${plural$5(total, "step", "steps")} done`,
+  stripPlanAt: (at, total) => `Step ${at} of ${total}`,
+  stripWeek: "weekly allowance",
+  stripFive: "5-hour allowance",
+  stripRunsOut: (when) => `at this pace runs out ${when}`,
+  stripResets: (when) => `resets ${when}`,
+  stripFull: "used up",
+  stripPace: { label: "At this pace", ends: (allowance, when) => `${allowance} runs out around ${when}`, full: (allowance) => `${allowance} used up`, lasts: (allowance) => `the ${allowance} lasts until it resets` },
+  stripUsed: (n) => `${n}% used`,
+  stripHelpers: (n) => `${plural$5(n, "helper agent", "helper agents")} working`,
+  andMore: (first, n) => `${first} and ${plural$5(n, "more task", "more tasks")}`,
+  stripTeamPress: "Team messages",
+  stripDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+  stripResting: { sleeping: "asleep", working: "working", happy: "pleased", worried: "uneasy" },
+  stripCard: { done: "done", now: "under way now", next: "up next", by: "Worked on by", task: "Task", where: "Where", doing: "Now", time: "Time", cost: "Cost", main: "Claude, this chat itself", ended: "finished, leaving", failed: "failed, leaving", stopped: "stopped, leaving", gone: "ended with no result known, leaving" },
+  stripTeam: {
+    fresh: (n) => `${n} new`,
+    away: (name) => `${name} is not working right now`,
+    working: "working now",
+    isWorking: (name) => `${name} is working now`,
+    worked: (name, ago) => `${name} worked ${ago}`,
+    on: (branch) => `on the line of work ${branch}`,
+    more: (n) => `and ${n} more on this project`,
+    wrote: (name) => `${name} wrote`,
+    aiWrote: (name) => `${name}'s AI wrote`
+  },
+  hubCrew: (running, ended) => `${running} ${running === 1 ? "helper agent" : "helper agents"} working${ended > 0 ? ` · ${ended} done` : ""}`,
+  hubEnded: (n) => `${n} ${n === 1 ? "helper" : "helpers"} done`,
+  hubLast: (task) => `the last one: ${task}`,
+  pct: (n) => `${n}%`,
+  minutes: (n) => `${n} min`,
+  seconds: (n) => `${n}s`,
+  hours: (n) => `${n} h`,
+  quiet: (span) => `no word for ${span}`,
+  waits: { own: "waiting on its own background work", message: "waiting for a message", child: (name) => `waiting on its sub-agent: ${name}` },
+  stopWho: (name) => `Stop ${name}`,
+  messageTo: (name) => `Message ${name}, Enter sends`,
+  you: "You",
+  answering: (name) => `${name} is answering…`,
+  followUp: (name) => `Ask ${name} a follow-up, Enter sends`,
+  launched: (name) => `${name} got to work`,
+  denied: (reason) => `Refused: ${reason}`,
+  decimal: ".",
+  crewSay: crewSay$2,
+  inChat: (said) => `This chat: ${said}`,
+  inAsk: (said) => `This request: ${said}`,
+  soloSay: (isRunning) => isRunning ? "Claude is doing this itself, with no helper agents" : "No helper agents in this chat",
+  spentBy: (isCrew) => isCrew ? "These agents" : "This chat",
+  shareUsed: (pct) => `${pct} of the 5-hour allowance`,
+  atLeast: (sum) => `at least ${sum}`,
+  saysNow: "Now",
+  lastSaid: "Last said",
+  saysFound: "Result",
+  saysStopped: "Last step",
+  agentShare: (pct) => `this agent's share of the 5-hour allowance ${pct}`,
+  message: "Message",
+  send: "send",
+  stop: "Stop",
+  delivered: "Message delivered",
+  stopAsked: "Stop requested",
+  stopRefused: "Stop refused",
+  stopFailed: "Could not stop this agent",
+  notDelivered: (reason) => `Not delivered: ${reason}`,
+  chats: {
+    title: "Other chats",
+    waitingTitle: "Waiting on you",
+    waiting: (span) => span ? `waiting ${span}` : "waiting",
+    states: { working: "working", idle: "idle" },
+    untitled: "New chat",
+    more: (n) => `+${n} more`,
+    agentsTitle: "Agents in other chats",
+    emptyHere: "No agents in this chat",
+    hubWaits: (n) => n === 1 ? "1 chat waits" : `${n} chats wait`,
+    hubWorks: (n) => n === 1 ? "1 chat working" : `${n} chats working`
+  },
+  outside: {
+    badges: { chatgpt: "ChatGPT", gemini: "Gemini" },
+    states: { starting: "starting", running: "working", done: "done", failed: "failed" },
+    maybeWaiting: (app) => `may be waiting for your permission, or running one long command: look at the ${app} window`,
+    left: (app) => `the Claude helper left; ${app} was still working when last seen`,
+    short: { wait: "may be waiting", left: "last seen working" },
+    hint: { wait: (app) => `Waiting for your permission, or running one long command? Look at the ${app} window`, left: (app) => `the Claude helper left; ${app} may still be at work on its own` },
+    where: {
+      codex: "this Mac's command line (Codex)",
+      notInApp: "it does not show in the ChatGPT app",
+      agy: (title) => title ? `in the Antigravity app, in the chat '${title}'` : "in the Antigravity app"
+    },
+    lands: "the result will be written to",
+    report: "Report",
+    lastMessage: "Codex's last message",
+    tokens: (app, n) => `${app} used ${n} tokens`,
+    helperModel: (model) => `Claude helper: ${model}`,
+    stopNote: (app) => `Stopping ends only the Claude helper; the work in ${app} goes on`,
+    handed: (counts) => counts.map(([n, worker], i) => i === 0 ? `${n} of them handed the work to ${BRAND[worker]}` : `${n} to ${BRAND[worker]}`).join(", ")
+  },
+  crab: {
+    moods: { sleeping: "napping", working: "working", happy: "happy", worried: "worried" }
+  }
+};
+
+const STATES$3 = [
+  ["running", "работает", "работают"],
+  ["waiting", "ждёт", "ждут"],
+  ["quiet", "молчит", "молчат"],
+  ["done", "закончил", "закончили"],
+  ["failed", "не справился", "не справились"],
+  ["stopped", "остановлен", "остановлены"],
+  ["ended", "закрыт без итога", "закрыты без итога"]
+];
+const crewSay$1 = (c) => {
+  const parts = STATES$3.filter(([key]) => (c[key] ?? 0) > 0);
+  if (parts.length === 1)
+    return c.total === 1 ? `1 агент-помощник ${parts[0][1]}` : `Все агенты-помощники (${c.total}) ${parts[0][2]}`;
+  return `Из ${c.total} агентов-помощников: ${parts.map(([key, one, many]) => `${c[key] === 1 ? one : many} ${c[key] ?? 0}`).join(", ")}`;
+};
+const ru = {
+  ...en,
+  pane: "Агенты",
+  backdropAlt: "Небо и дальние холмы полосы сеанса по времени суток: пока Claude работает, поднимаются искры",
+  command: "Открыть или закрыть панель агентов: кто что делает и что нашли завершённые; время и стоимость, предупреждение о молчащем агенте; сообщение, остановка и новая задача",
+  cost: "Стоимость",
+  tokens: "Токены",
+  time: "Время",
+  running: "Работают",
+  silentGroup: "Молчат",
+  finished: "Завершены",
+  planned: "Запланированы",
+  emptyTitle: "Агентов пока нет",
+  paneFailed: "Панель не отрисовалась, вот простой список.",
+  moreAgents: (n) => `ещё агентов: ${n}`,
+  empty: "Дай задачу, и краб возьмётся за дело: статус, прогресс и стоимость появятся здесь.",
+  round: "раунд",
+  failed: "не справился",
+  aborted: "остановлен",
+  tokensWord: "токенов",
+  isRunning: "работает",
+  isFinished: "завершён",
+  opened: "Панель агентов открыта.",
+  closed: "Панель агентов закрыта.",
+  done: "Готово",
+  plan: "План",
+  design: "Дизайн",
+  tasks: "Задачи",
+  review: "Ревью",
+  agents: "Агенты",
+  busy: "в работе",
+  total: "всего",
+  completed: "готово",
+  starting: "запуск",
+  mainName: "Главная сессия",
+  mainType: "этот чат",
+  mainTask: "Работа в этом чате",
+  dismiss: "Закрыть",
+  brief: "Задача",
+  history: "Шаги",
+  context: "память",
+  thinking: "Думает",
+  doing: { read: "Читает", edit: "Правит", run: "Выполняет команду", agent: "Работает с агентом", other: "Использует инструмент" },
+  files: "Файлы",
+  moreFiles: (n) => `ещё файлов: ${n}`,
+  showAll: "Показать всё",
+  stepsWord: "шаги",
+  modelWord: "модель",
+  saysEnded: "Чем закончилось",
+  ago: (span) => `${span} назад`,
+  efforts: { minimal: "минимальное обдумывание", low: "лёгкое обдумывание", medium: "среднее обдумывание", high: "глубокое обдумывание", xhigh: "очень глубокое обдумывание", max: "самое глубокое обдумывание" },
+  cheerFailed: "(×_×) не вышло",
+  show: "Показать",
+  details: "Подробнее",
+  now: "сейчас",
+  look: "Открыть",
+  failedNow: "не справился",
+  newTask: "Новая задача",
+  agentLabel: "Агент",
+  taskLabel: "Задача",
+  taskHint: "Опиши работу, Enter запустит",
+  start: "запустить",
+  cancel: "Отмена",
+  noTypes: "Типы агентов пока не известны.",
+  noDescription: "Без описания.",
+  spawnFailed: "Не удалось запустить агента",
+  builtins: { "general-purpose": "Исследование, поиск и многошаговая работа", Explore: "Быстрый поиск по коду, только чтение", Plan: "Составляет план реализации" },
+  sources: { "built-in": "встроенный", plugin: "плагин", project: "проект", user: "пользователь" },
+  shareOf: (share) => `≈${share}% лимита 5ч`,
+  logOpen: "Все шаги",
+  after: (list) => `после ${list}`,
+  tools: (n) => `шагов: ${n}`,
+  errors: (n) => `не справились: ${n}`,
+  crew: (n) => `агентов-помощников: ${n}`,
+  stripCost: "стоимость",
+  stripTokens: "токены",
+  stripTime: "время работы",
+  rowDoing: { read: "читает", search: "ищет", edit: "пишет", run: "выполняет команду", test: "проверяет", save: "сохраняет версию", web: "в интернете", message: "передаёт сообщение", agent: "ведёт агентов", wait: "ждёт", other: "думает" },
+  trades: { read: "чтение", write: "тексты", search: "поиск", scout: "разведка", build: "код", run: "команды", test: "проверка", ship: "сохранение и отправка", web: "поиск в интернете", radio: "связь", lead: "руководство", plan: "планирование", review: "разбор", design: "дизайн", guard: "безопасность", cook: "общая работа" },
+  rowStep: (done, total) => `шаг ${done}/${total}`,
+  rowPlan: (at, of, subject) => `Шаг ${at} из ${of}: ${subject}`,
+  aboutWhy: "Зачем",
+  headerWhy: (at, of, subject) => `Работают над шагом ${at} из ${of}: ${subject}`,
+  aboutForRequest: "для задачи из этого чата",
+  aboutLog: "Запись",
+  aboutLogText: "на вашем компьютере, в этом файле",
+  aboutLearns: "Учится ли он",
+  aboutLearnsText: (written) => `помнит в этом чате; в другие чаты само ничего не переходит. Остаются его файлы${written > 0 ? ` (${written})` : ""}.`,
+  rowEnded: { done: "закончил", failed: "не справился", stopped: "остановлен", gone: "закрыт без итога" },
+  stripPlan: "План",
+  stripPlanDone: (total) => `все шаги готовы (${total})`,
+  stripPlanAt: (at, total) => `Шаг ${at} из ${total}`,
+  stripWeek: "недельный лимит",
+  stripFive: "лимит на 5 часов",
+  stripRunsOut: (when) => `при таком темпе кончится ${when}`,
+  stripResets: (when) => `обновится ${when}`,
+  stripFull: "исчерпан",
+  stripPace: { label: "При таком темпе", ends: (allowance, when) => `${allowance} кончится около ${when}`, full: (allowance) => `${allowance} исчерпан`, lasts: (allowance) => `${allowance}: хватит до обновления` },
+  stripUsed: (n) => `использовано ${n}%`,
+  stripHelpers: (n) => `помощников за работой: ${n}`,
+  andMore: (first, n) => `${first} и ещё задач: ${n}`,
+  stripTeamPress: "Сообщения команды",
+  stripDays: ["вс", "пн", "вт", "ср", "чт", "пт", "сб"],
+  stripResting: { sleeping: "спит", working: "работает", happy: "доволен", worried: "встревожен" },
+  stripCard: { done: "готово", now: "идёт сейчас", next: "следующий", by: "Работали", task: "Задача", where: "Где", doing: "Сейчас", time: "Время", cost: "Стоимость", main: "Claude, сам этот чат", ended: "закончил, уходит", failed: "не справился, уходит", stopped: "остановлен, уходит", gone: "закрыт без итога, уходит" },
+  stripTeam: {
+    fresh: (n) => `новых: ${n}`,
+    away: (name) => `${name} сейчас не работает`,
+    working: "работает сейчас",
+    isWorking: (name) => `${name} работает сейчас`,
+    worked: (name, ago) => `${name} работал(а) ${ago}`,
+    on: (branch) => `ветка работы ${branch}`,
+    more: (n) => `и ещё ${n} в этом проекте`,
+    wrote: (name) => `${name} написал(а)`,
+    aiWrote: (name) => `ИИ пользователя ${name} написал`
+  },
+  hubCrew: (running, ended) => `работает агентов-помощников: ${running}${ended > 0 ? ` · готово: ${ended}` : ""}`,
+  hubEnded: (n) => `помощников закончили: ${n}`,
+  hubLast: (task) => `последний: ${task}`,
+  minutes: (n) => `${n} мин`,
+  seconds: (n) => `${n} с`,
+  hours: (n) => `${n} ч`,
+  quiet: (span) => `нет вестей ${span}`,
+  waits: { own: "ждёт свою фоновую работу", message: "ждёт сообщения", child: (name) => `ждёт своего под-агента: ${name}` },
+  stopWho: (name) => `Остановить ${name}`,
+  messageTo: (name) => `Написать ${name}, Enter отправит`,
+  you: "Вы",
+  answering: (name) => `${name} отвечает…`,
+  followUp: (name) => `Задать ${name} ещё вопрос, Enter отправит`,
+  launched: (name) => `${name} взялся за дело`,
+  denied: (reason) => `Отклонено: ${reason}`,
+  decimal: ",",
+  crewSay: crewSay$1,
+  inChat: (said) => `В этом чате: ${said}`,
+  inAsk: (said) => `В этом запросе: ${said}`,
+  soloSay: (isRunning) => isRunning ? "Claude делает это сам, без агентов-помощников" : "В этом чате нет агентов-помощников",
+  spentBy: (isCrew) => isCrew ? "Эти агенты" : "Этот чат",
+  shareUsed: (pct) => `${pct} от 5-часового лимита`,
+  atLeast: (sum) => `не менее ${sum}`,
+  saysNow: "Сейчас",
+  lastSaid: "Последнее сообщение",
+  saysFound: "Итог",
+  saysStopped: "Последний шаг",
+  agentShare: (pct) => `доля этого агента в 5-часовом лимите ${pct}`,
+  message: "Сообщение",
+  send: "отправить",
+  stop: "Остановить",
+  delivered: "Сообщение доставлено",
+  stopAsked: "Остановка запрошена",
+  stopRefused: "Остановка отклонена",
+  stopFailed: "Не удалось остановить агента",
+  notDelivered: (reason) => `Не доставлено: ${reason}`,
+  chats: {
+    title: "Другие чаты",
+    waitingTitle: "Ждут тебя",
+    waiting: (span) => span ? `ждёт ${span}` : "ждёт",
+    states: { working: "работает", idle: "свободен" },
+    untitled: "Новый чат",
+    more: (n) => `+${n} ещё`,
+    agentsTitle: "Агенты в других чатах",
+    emptyHere: "В этом чате агентов нет",
+    hubWaits: (n) => `чатов ждёт: ${n}`,
+    hubWorks: (n) => `чатов в работе: ${n}`
+  },
+  outside: {
+    badges: { chatgpt: "ChatGPT", gemini: "Gemini" },
+    states: { starting: "запускается", running: "работает", done: "готово", failed: "не справился" },
+    maybeWaiting: (app) => `возможно, ждёт вашего разрешения или выполняет одну долгую команду: загляните в окно ${app}`,
+    left: (app) => `помощник Claude завершился; ${app} при последней проверке ещё работал`,
+    short: { wait: "возможно, ждёт", left: "при последней проверке работал" },
+    hint: { wait: (app) => `Ждёт разрешения или выполняет долгую команду? Загляните в окно ${app}`, left: (app) => `помощник Claude завершился; ${app} может работать дальше сам` },
+    where: {
+      codex: "командная строка этого Mac (Codex)",
+      notInApp: "в приложении ChatGPT не видно",
+      agy: (title) => title ? `в приложении Antigravity, в чате «${title}»` : "в приложении Antigravity"
+    },
+    lands: "результат будет записан в",
+    report: "Отчёт",
+    lastMessage: "Последнее сообщение Codex",
+    tokens: (app, n) => `${app}: израсходовано токенов ${n}`,
+    helperModel: (model) => `Помощник Claude: ${model}`,
+    stopNote: (app) => `Остановка завершит только помощника Claude; работа в ${app} продолжится`,
+    handed: (counts) => `Передали работу: ${counts.map(([n, worker]) => `в ${BRAND[worker]} — ${n}`).join(", ")}`
+  },
+  crab: {
+    moods: { sleeping: "спит", working: "работает", happy: "доволен", worried: "волнуется" }
+  }
+};
+
+const VOWELS = "aeıioöuü";
+const HARMONY = { a: "ı", ı: "ı", e: "i", i: "i", o: "u", u: "u", ö: "ü", ü: "ü" };
+const BACK$2 = "aıou";
+const lastVowel = (lower) => [...lower].reverse().find((ch) => VOWELS.includes(ch)) ?? "i";
+const suffixed = (name, pick) => {
+  const lower = name.toLocaleLowerCase("tr");
+  const buffer = VOWELS.includes(lower.at(-1) ?? "") ? "y" : "";
+  return `${name}'${buffer}${pick(lastVowel(lower))}`;
+};
+const SAID_ACCUSATIVE = { ChatGPT: "ChatGPT'yi" };
+const accusative = (name) => SAID_ACCUSATIVE[name] ?? suffixed(name, (vowel) => HARMONY[vowel] ?? "i");
+const dative = (name) => suffixed(name, (vowel) => BACK$2.includes(vowel) ? "a" : "e");
+const ONES = ["", "i", "si", "ü", "ü", "i", "sı", "si", "i", "u"];
+const TENS = ["", "u", "si", "u", "ı", "si", "ı", "i", "i", "ı"];
+const HUNDRED = 100;
+const TEN = 10;
+const ofThem = (n) => {
+  const suffix = n % TEN ? ONES[n % TEN] : n % HUNDRED ? TENS[Math.floor(n % HUNDRED / TEN)] : "ü";
+  return `${n}'${suffix}`;
+};
+const TO = { chatgpt: "ChatGPT'ye", gemini: "Gemini'ye" };
+const STATES$2 = [
+  ["running", "çalışıyor"],
+  ["waiting", "bekliyor"],
+  ["quiet", "sessiz"],
+  ["done", "bitti"],
+  ["failed", "başarısız"],
+  ["stopped", "durduruldu"],
+  ["ended", "sonucu bilinmeden kapandı"]
+];
+const SINCE = { sn: "'dir", dk: "'dır", sa: "'tir" };
+const forSpan = (span) => `${span}${SINCE[span.split(" ").at(-1) ?? ""] ?? ""}`;
+const crewSay = (c) => {
+  const parts = STATES$2.filter(([key]) => (c[key] ?? 0) > 0);
+  if (parts.length === 1)
+    return c.total === 1 ? `1 yardımcı ajan ${parts[0][1]}` : `${c.total} yardımcı ajanın hepsi ${parts[0][1]}`;
+  return `${c.total} yardımcı ajandan ${parts.map(([key, word]) => `${ofThem(c[key] ?? 0)} ${word}`).join(", ")}`;
+};
+const tr = {
+  pane: "Ajanlar",
+  backdropAlt: "Oturum şeridinin gökyüzü ve uzak tepeleri, günün saatine göre: Claude çalışırken kıvılcımlar yükselir",
+  command: "Ajanlar panelini aç/kapat: kim ne yapıyor, bitenler ne buldu; süre ve maliyet, sessiz ajan uyarısı; mesaj, durdur ve yeni görev",
+  cost: "Maliyet",
+  tokens: "Token",
+  time: "Süre",
+  running: "Çalışıyor",
+  silentGroup: "Sessiz",
+  finished: "Bitti",
+  planned: "Planlı",
+  emptyTitle: "Henüz ajan yok",
+  paneFailed: "Panel çizilemedi, düz liste gösteriliyor.",
+  moreAgents: (n) => `+${n} ajan daha`,
+  empty: "Bir görev ver, bir yengeç işe koyulsun: durumu, ilerlemesi ve maliyeti burada canlı görünür.",
+  round: "tur",
+  failed: "başarısız",
+  aborted: "durduruldu",
+  tokensWord: "token",
+  isRunning: "çalışıyor",
+  isFinished: "bitti",
+  opened: "Ajanlar paneli açıldı.",
+  closed: "Ajanlar paneli kapandı.",
+  done: "Bitti",
+  plan: "Plan",
+  design: "Tasarım",
+  tasks: "Görevler",
+  review: "Gözden geçirme",
+  agents: "Ajanlar",
+  busy: "çalışıyor",
+  total: "toplam",
+  completed: "tamamlandı",
+  starting: "başlıyor",
+  mainName: "Ana oturum",
+  mainType: "bu sohbet",
+  mainTask: "Bu sohbetteki iş",
+  dismiss: "Kapat",
+  brief: "Görev",
+  history: "Adımlar",
+  context: "hafıza",
+  efforts: { minimal: "en az düşünme", low: "az düşünme", medium: "orta düşünme", high: "derin düşünme", xhigh: "çok derin düşünme", max: "en derin düşünme" },
+  cheerFailed: "(×_×) olmadı",
+  show: "Göster",
+  details: "Detay",
+  thinking: "Düşünüyor",
+  doing: { read: "Okuyor", edit: "Düzenliyor", run: "Komut çalıştırıyor", agent: "Ajanla çalışıyor", other: "Araç kullanıyor" },
+  files: "Dosyalar",
+  moreFiles: (n) => `+${n} dosya daha`,
+  showAll: "Tamamını göster",
+  stepsWord: "adım",
+  modelWord: "model",
+  saysEnded: "Nasıl bitti",
+  ago: (span) => `${span} önce`,
+  now: "şimdi",
+  look: "Bak",
+  failedNow: "başarısız",
+  newTask: "Yeni görev",
+  agentLabel: "Ajan",
+  taskLabel: "Görev",
+  taskHint: "İşi anlat, Enter başlatır",
+  start: "başlat",
+  cancel: "Vazgeç",
+  noTypes: "Henüz bilinen ajan türü yok.",
+  noDescription: "Açıklama yok.",
+  spawnFailed: "Ajan başlatılamadı",
+  builtins: { "general-purpose": "Araştırma, arama ve çok adımlı iş", Explore: "Kodu hızlıca tarar, hiçbir şeyi değiştirmez", Plan: "İşin nasıl yapılacağını planlar" },
+  sources: { "built-in": "yerleşik", plugin: "eklenti", project: "proje", user: "kullanıcı" },
+  shareOf: (share) => `5 saatlik hakkın ≈%${share} kadarı`,
+  logOpen: "Tüm adımlar",
+  after: (list) => `${list} sonrası`,
+  tools: (n) => `${n} adım`,
+  errors: (n) => `${n} başarısız`,
+  crew: (n) => `${n} yardımcı ajan`,
+  stripCost: "maliyet",
+  stripTokens: "token",
+  stripTime: "çalışma süresi",
+  rowDoing: { read: "okuyor", search: "arıyor", edit: "yazıyor", run: "komut çalıştırıyor", test: "kontrol ediyor", save: "sürüm kaydediyor", web: "internette", message: "haber gönderiyor", agent: "ajan yönetiyor", wait: "bekliyor", other: "düşünüyor" },
+  trades: { read: "okuma", write: "belge yazımı", search: "arama", scout: "keşif", build: "kod yazımı", run: "komut çalıştırma", test: "kontrol", ship: "kaydetme ve gönderme", web: "internet araştırması", radio: "haberleşme", lead: "ekip yönetimi", plan: "planlama", review: "inceleme", design: "tasarım", guard: "güvenlik", cook: "genel iş" },
+  rowStep: (done, total) => `adım ${done}/${total}`,
+  rowPlan: (at, of, subject) => `Adım ${at}/${of}: ${subject}`,
+  aboutWhy: "Neden",
+  headerWhy: (at, of, subject) => `Adım ${at}/${of} için çalışıyorlar: ${subject}`,
+  aboutForRequest: "bu sohbette verdiğin iş için",
+  aboutLog: "Kaydı",
+  aboutLogText: "bilgisayarında, bu dosyada",
+  aboutLearns: "Öğreniyor mu",
+  aboutLearnsText: (written) => `bu sohbette hatırlar; başka sohbete kendiliğinden geçmez. Kalan, yazdığı dosyalardır${written > 0 ? ` (${written} dosya)` : ""}.`,
+  rowEnded: { done: "işini bitirdi", failed: "başarısız", stopped: "durduruldu", gone: "sonucu bilinmeden kapandı" },
+  stripPlan: "Plan",
+  stripPlanDone: (total) => `${total} adımın hepsi bitti`,
+  stripPlanAt: (at, total) => `Adım ${at}/${total}`,
+  stripWeek: "haftalık hak",
+  stripFive: "5 saatlik hak",
+  stripRunsOut: (when) => `bu hızla ${when} biter`,
+  stripResets: (when) => `${when} yenilenir`,
+  stripFull: "doldu",
+  stripPace: { label: "Bu hızla", ends: (allowance, when) => `${allowance} ${when} civarı biter`, full: (allowance) => `${allowance} doldu`, lasts: (allowance) => `${allowance} yenilenene kadar yetiyor` },
+  stripUsed: (n) => `%${n} kullanıldı`,
+  stripHelpers: (n) => `${n} yardımcı ajan çalışıyor`,
+  andMore: (first, n) => `${first} ve ${n} iş daha`,
+  stripTeamPress: "Ekip mesajları",
+  stripDays: ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"],
+  stripResting: { sleeping: "uyuyor", working: "çalışıyor", happy: "keyifli", worried: "tedirgin" },
+  stripCard: { done: "bitti", now: "şu an sürüyor", next: "sırada", by: "Çalışan", task: "Görevi", where: "Nerede", doing: "Şu an", time: "Süre", cost: "Maliyet", main: "Claude, bu sohbetin kendisi", ended: "işini bitirdi, ayrılıyor", failed: "başarısız, ayrılıyor", stopped: "durduruldu, ayrılıyor", gone: "sonucu bilinmeden kapandı, ayrılıyor" },
+  stripTeam: {
+    fresh: (n) => `${n} yeni`,
+    away: (name) => `${name} şu an çalışmıyor`,
+    working: "şimdi çalışıyor",
+    isWorking: (name) => `${name} şimdi çalışıyor`,
+    worked: (name, ago) => `${name} ${ago} çalıştı`,
+    on: (branch) => `çalışma dalı ${branch}`,
+    more: (n) => `bu projede ${n} kişi daha`,
+    wrote: (name) => `${name} yazdı`,
+    aiWrote: (name) => `${name} adlı kişinin yapay zekâsı yazdı`
+  },
+  hubCrew: (running, ended) => `${running} yardımcı ajan çalışıyor${ended > 0 ? ` · ${ended} bitti` : ""}`,
+  hubEnded: (n) => `${n} yardımcı bitti`,
+  hubLast: (task) => `sonuncusu: ${task}`,
+  pct: (n) => `%${n}`,
+  minutes: (n) => `${n} dk`,
+  seconds: (n) => `${n} sn`,
+  hours: (n) => `${n} sa`,
+  quiet: (span) => `${forSpan(span)} ses yok`,
+  waits: { own: "kendi arka plan işini bekliyor", message: "mesaj bekliyor", child: (name) => `alt ajanını bekliyor: ${name}` },
+  stopWho: (name) => `${accusative(name)} durdur`,
+  messageTo: (name) => `${dative(name)} yaz, Enter gönderir`,
+  you: "Sen",
+  answering: (name) => `${name} yanıtlıyor…`,
+  followUp: (name) => `${dative(name)} devam sorusu sor, Enter gönderir`,
+  launched: (name) => `${name} işe koyuldu`,
+  denied: (reason) => `Reddedildi: ${reason}`,
+  decimal: ",",
+  crewSay,
+  inChat: (said) => `Bu sohbette: ${said}`,
+  inAsk: (said) => `Bu istekte: ${said}`,
+  soloSay: (isRunning) => isRunning ? "Claude bu işi kendisi yapıyor, yardımcı ajan yok" : "Bu sohbette yardımcı ajan yok",
+  spentBy: (isCrew) => isCrew ? "Bu ajanlar" : "Bu sohbet",
+  shareUsed: (pct) => `5 saatlik haktan ${pct}`,
+  atLeast: (sum) => `en az ${sum}`,
+  saysNow: "Şimdi",
+  lastSaid: "Son söylediği",
+  saysFound: "Sonuç",
+  saysStopped: "Son adımı",
+  agentShare: (pct) => `bu ajanın 5 saatlik haktan payı ${pct}`,
+  message: "Mesaj",
+  send: "gönder",
+  stop: "Durdur",
+  delivered: "Mesaj iletildi",
+  stopAsked: "Durdurma istendi",
+  stopRefused: "Durdurma reddedildi",
+  stopFailed: "Bu ajan durdurulamadı",
+  notDelivered: (reason) => `İletilemedi: ${reason}`,
+  chats: {
+    title: "Diğer sohbetler",
+    waitingTitle: "Seni bekliyor",
+    waiting: (span) => span ? `${span} bekliyor` : "bekliyor",
+    states: { working: "çalışıyor", idle: "boşta" },
+    untitled: "Yeni sohbet",
+    more: (n) => `+${n} daha`,
+    agentsTitle: "Diğer sohbetlerdeki ajanlar",
+    emptyHere: "Bu sohbette ajan yok",
+    hubWaits: (n) => `${n} sohbet bekliyor`,
+    hubWorks: (n) => `${n} sohbet çalışıyor`
+  },
+  outside: {
+    badges: { chatgpt: "ChatGPT", gemini: "Gemini" },
+    states: { starting: "başlıyor", running: "çalışıyor", done: "bitti", failed: "başarısız" },
+    maybeWaiting: (app) => `izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: ${app} penceresine bak`,
+    left: (app) => `Claude yardımcısı ayrıldı; ${app} son görüldüğünde hâlâ çalışıyordu`,
+    short: { wait: "izin bekliyor olabilir", left: "son görüldüğünde çalışıyordu" },
+    hint: { wait: (app) => `İzin mi bekliyor, uzun bir komut mu çalıştırıyor? ${app} penceresine bak`, left: (app) => `Claude yardımcısı ayrıldı; ${app} kendi başına sürüyor olabilir` },
+    where: {
+      codex: "bu Mac'te, komut satırında (Codex)",
+      notInApp: "ChatGPT uygulamasında görünmez",
+      agy: (title) => title ? `Antigravity uygulamasında, '${title}' adlı sohbette` : "Antigravity uygulamasında"
+    },
+    lands: "sonuç şuraya yazılacak",
+    report: "Rapor",
+    lastMessage: "Codex'in son mesajı",
+    tokens: (app, n) => `${app} ${n} token kullandı`,
+    helperModel: (model) => `Claude yardımcısı: ${model}`,
+    stopNote: (app) => `Durdurursan yalnız Claude yardımcısı durur; ${app} penceresindeki iş sürer`,
+    handed: (counts) => `Bunlardan ${counts.map(([n, worker], i) => `${ofThem(n)} ${i === 0 ? "işi " : ""}${TO[worker]}`).join(", ")} verdi`
+  },
+  crab: {
+    moods: { sleeping: "uyuyor", working: "çalışıyor", happy: "mutlu", worried: "endişeli" }
+  }
+};
+
+const STRINGS = { tr, en, ru };
+let lang$1 = "en";
+const t = () => STRINGS[lang$1];
+const tradeWord = (a) => a.trade === undefined ? "" : t().trades[a.trade];
+const jobWord = (a) => a.trade === "cook" ? "" : tradeWord(a);
+const setLang$4 = (next) => {
+  lang$1 = next;
+  setLang$5(next);
+};
+const plainLang = () => lang$1 === "tr" ? "tr" : "en";
+const langOf$4 = (value) => {
+  if (typeof value !== "string" || !value.trim())
+    return null;
+  if (/^(tr|turk|türk)/i.test(value.trim()))
+    return "tr";
+  if (/^(ru|russian|рус)/i.test(value.trim()))
+    return "ru";
+  return "en";
+};
+
+const KILO = 1000;
+const MEGA = 1e6;
+const COST_WIDE = 10;
+const SECOND$6 = 1000;
+const MINUTE_S = 60;
+const HOUR_S = 3600;
+const EM_NARROW = 0.3;
+const EM_WIDE = 0.72;
+const EM_BODY = 0.56;
+const EM_FULL = 1;
+const WIDE$1 = /[\u1100-\u115F\u2E80-\u303E\u3041-\u33FF\u3400-\u4DBF\u4E00-\u9FFF\uA960-\uA97F\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF01-\uFF60\uFFE0-\uFFE6\u{1F300}-\u{1FAFF}\u{20000}-\u{3FFFD}]/u;
+const xml$1 = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
+const clip$4 = (s, max) => s.length > max ? s.slice(0, Math.max(1, max - 1)) + "…" : s;
+const charEm$3 = (ch) => {
+  if (WIDE$1.test(ch))
+    return EM_FULL;
+  if (/[\s.,:;'|!il1ıİ()[\]]/.test(ch))
+    return EM_NARROW;
+  if (/[A-ZÇĞÖŞÜА-ЯЁmwшщжюМШЩЖЮ@%]/.test(ch))
+    return EM_WIDE;
+  return EM_BODY;
+};
+const textWidth$1 = (s, size) => [...s].reduce((w, ch) => w + charEm$3(ch) * size, 0);
+const fitText = (s, size, maxW) => {
+  if (textWidth$1(s, size) <= maxW)
+    return s;
+  let out = "";
+  for (const ch of s) {
+    if (textWidth$1(out + ch + "…", size) > maxW)
+      break;
+    out += ch;
+  }
+  return out + "…";
+};
+const fixed = (n, digits) => n.toFixed(digits).replace(".", t().decimal);
+const fmtTokens = (n) => {
+  if (n >= MEGA || Math.round(n / KILO) >= KILO)
+    return `${fixed(n / MEGA, 1)}M`;
+  if (n >= KILO)
+    return `${Math.round(n / KILO)}k`;
+  return `${Math.round(n)}`;
+};
+const fmtCost = (usd) => `$${usd < COST_WIDE ? fixed(usd, 2) : fixed(usd, 1)}`;
+const fmtTime = (ms) => {
+  const s = Math.max(0, Math.round(ms / SECOND$6));
+  const h = Math.floor(s / HOUR_S);
+  const m = Math.floor(s % HOUR_S / MINUTE_S);
+  const ss = String(s % MINUTE_S).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
+};
+const modelName = (id) => {
+  const m = /(fable|mythos|opus|sonnet|haiku)-(\d+)(?:-(\d{1,2})(?!\d))?/i.exec(id);
+  const [, family = "", major = "", minor] = m ?? [];
+  if (!family)
+    return id.replace(/^claude-/, "").replace(/\[.*\]$/, "") || "—";
+  return `${family.charAt(0).toUpperCase()}${family.slice(1).toLowerCase()} ${major}${minor ? "." + minor : ""}`;
+};
+const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+const PATH_DEPTH = 3;
+const shortPath$1 = (path, depth = PATH_DEPTH) => {
+  const parts = path.split("/").filter(Boolean);
+  const tail = parts.slice(-depth).join("/");
+  return parts.length > depth ? `…/${tail}` : path;
+};
+
+const DEFAULT_TYPE = "general-purpose";
+const BUILTIN_TYPES = [
+  { name: DEFAULT_TYPE, description: "Research, search and multi-step work", source: "built-in" },
+  { name: "Explore", description: "Fast, read-only code search", source: "built-in" },
+  { name: "Plan", description: "Drafts an implementation plan", source: "built-in" }
+];
+const chosenOf = (types, draft) => types.find((type) => type.name === draft?.type) ?? types[0];
+const describe = (type) => t().builtins[type.name] ?? (type.description || t().noDescription);
+const sourceWord = (source) => t().sources[source] ?? source;
+
+const restingCrab = (turns) => ({ mood: "sleeping", turns, endedAt: 0 });
+
+const BARE = ["onChats", "onNewTask", "onCancelTask"];
+const ONE = ["onToggle", "onLook", "onBrief", "onReport", "onStop", "onLog", "onPickType", "onStartTask"];
+const SEND = "onSend";
+function pageHandlers(act) {
+  const bare = Object.fromEntries(BARE.map((name) => [name, () => act(name)]));
+  const one = Object.fromEntries(ONE.map((name) => [name, (arg) => act(name, arg)]));
+  return { ...bare, ...one, onSend: (id, text) => act(SEND, JSON.stringify([id, text])) };
+}
+
+const INK$1 = "#1F1E1D";
+const stamp$3 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => {
+  for (const run of row.matchAll(/(.)\1*/g)) {
+    const c = map[run[0][0] ?? ""];
+    if (c)
+      f([x + (run.index ?? 0), y + dy, run[0].length, 1], c, cls);
+  }
+});
+const TIDE$2 = { m: "#7FB6E8", d: "#2464A0" };
+const KILN$2 = { m: "#E58A5F", d: "#A94A26" };
+const IRIS$2 = { m: "#B19CF3", d: "#6243C4" };
+const LAGOON$2 = { m: "#5CC8C2", d: "#12757A" };
+const MOSS$2 = { m: "#6FC593", d: "#1F6E43" };
+const ORCHID$2 = { m: "#E07BC0", d: "#A8337F" };
+const AMBER$2 = { m: "#E9B949", d: "#8A6000" };
+const FLARE$2 = { m: "#F2727F", d: "#C0263A" };
+const WHITE$1 = "#F4F3EE";
+const EDGE$4 = "#B4B2A6";
+const STEEL$1 = { s: "#9AA1AB", h: "#D5DAE0", d: "#6E757F" };
+const WOOD$1 = { m: "#B07A45", d: "#6E4421" };
+const eyesOf$1 = (f, kind) => {
+  const isWide = kind === "wide";
+  const isTall = kind === "tall";
+  const y = isTall ? 11 : 12;
+  const h = isTall ? 3 : 2;
+  f([isWide ? 8 : 9, y, 2, h], INK$1);
+  if (kind === "wink")
+    f([19, 13, 3, 1], INK$1);
+  else
+    f([isWide ? 20 : 19, y, 2, h], INK$1);
+};
+const crabBody$1 = (f, arm, look) => {
+  if (look.kind !== undefined)
+    return creature$1(f, arm, { ...look, kind: look.kind });
+  const c = look.shell;
+  f([7, 10, 16, 12], c);
+  f([3, 14, 4, 4], c);
+  f([23, 14 + (arm.front ?? 0), 4, 4], c, arm.cls);
+  const face = arm.face ?? look.face;
+  if (face)
+    face.forEach((box) => f(box, INK$1));
+  else
+    eyesOf$1(f, look.eyes);
+  f([7, 22, 2, 4], c, "la");
+  f([17, 22, 2, 4], c, "la");
+  f([11, 22, 2, 4], c, "lb");
+  f([21, 22, 2, 4], c, "lb");
+};
+
+const FAMILIES$3 = ["fable", "mythos", "opus", "sonnet", "haiku"];
+const familyOf$1 = (model) => FAMILIES$3.find((family) => (model ?? "").toLowerCase().includes(family));
+const toned$3 = (hex, amount) => {
+  const to = amount > 0 ? 255 : 0;
+  const part = (at) => {
+    const value = Number.parseInt(hex.slice(at, at + 2), 16);
+    return Math.round(value + (to - value) * Math.abs(amount)).toString(16).padStart(2, "0");
+  };
+  return /^#[0-9a-f]{6}$/i.test(hex) ? `#${part(1)}${part(3)}${part(5)}` : hex;
+};
+const tonesOf$1 = (shell) => ({ c: shell, hi: toned$3(shell, 0.24), lo: toned$3(shell, -0.26) });
+function core$1(f, { c, hi, lo }) {
+  f([8, 10, 14, 1], hi);
+  f([7, 11, 16, 10], c);
+  f([8, 21, 14, 1], lo);
+}
+function eyes$1(f, at) {
+  if (at.face)
+    return at.face.forEach((box) => f(box, INK$1));
+  const isWide = at.kind === "wide";
+  const y = at.kind === "tall" ? 11 : 12;
+  const h = at.kind === "tall" ? 3 : 2;
+  const left = isWide ? 8 : 9;
+  const right = isWide ? 20 : 19;
+  f([left, y, 2, h], INK$1);
+  f([left, y, at.lid, 1], at.glint);
+  if (at.kind === "wink")
+    return f([19, 13, 3, 1], INK$1);
+  f([right, y, 2, h], INK$1);
+  f([right, y, at.lid, 1], at.glint);
+}
+function legs$1(f, c) {
+  const pairs = [[7, "la"], [17, "la"], [11, "lb"], [21, "lb"]];
+  for (const [x, cls] of pairs)
+    f([x, 22, 2, 4], c, cls);
+}
+function holding$1(f, arm, rows, map) {
+  stamp$3(f, { x: 23, y: 12 + (arm.front ?? 0), rows, map, ...arm.cls === undefined ? {} : { cls: arm.cls } });
+}
+const PINCER$1 = ["h.hh..", "c..cc.", "c..cc.", "ccccc.", ".cccc.", "..cccc", "..cccc"];
+const HOLDER$1 = ["..h.h", "..c.c", ".cccc", "cccc.", "cccc."];
+const BACK$1 = "bk";
+const BODIES$1 = {
+  fable: (f, arm, tones) => {
+    const map = { c: tones.c, h: tones.hi, l: tones.lo };
+    stamp$3(f, { x: 1, y: 10, rows: PINCER$1, map, cls: BACK$1 });
+    holding$1(f, arm, HOLDER$1, map);
+    core$1(f, tones);
+    legs$1(f, tones.c);
+  },
+  mythos: (f, arm, tones) => {
+    const map = { c: tones.c, h: tones.hi, l: tones.lo, a: AMBER$2.m };
+    stamp$3(f, { x: 0, y: 5, rows: [".....aa", "....aac", "......c", "...aacc", "..aaacc", ".....cc", "..aaacc", ".aaaacc", ".....cc"], map, cls: BACK$1 });
+    stamp$3(f, { x: 0, y: 14, rows: ["a......", "aa.....", "cc.....", "cc.....", "ccc....", ".cccccc", "..lllll"], map, cls: BACK$1 });
+    holding$1(f, arm, [".....", "...h.", ".cccc", "cccc.", ".cc.."], map);
+    core$1(f, tones);
+    legs$1(f, tones.c);
+  },
+  opus: (f, arm, tones) => {
+    const map = { c: tones.c, h: tones.hi, l: tones.lo, k: toned$3(tones.c, -0.6) };
+    stamp$3(f, { x: 0, y: 15, rows: ["c......", "cc.....", "cchkhkh", "ccckckc", "ccckckc", "ccckckc", "cc.....", "c......"], map, cls: BACK$1 });
+    stamp$3(f, { x: 0, y: 3, rows: ["c......", ".c.....", "..c....", "c..c...", ".c..c..", "..c..c.", "...c.c."], map, cls: BACK$1 });
+    stamp$3(f, { x: 0, y: 8, rows: [".hh.h..", "ccc.cc.", "ccc.cc.", "cccccc.", ".ccccc.", "...ccc."], map, cls: BACK$1 });
+    holding$1(f, arm, HOLDER$1, map);
+    core$1(f, tones);
+    legs$1(f, tones.c);
+  },
+  sonnet: (f, arm, tones) => {
+    const map = { c: tones.c, h: tones.hi, l: tones.lo, s: "#EBD9B4", t: "#F6EAD0", b: WOOD$1.m, d: "#CDB78C" };
+    const shell = ["..tttt..", ".ssssss.", "ssbbbbss", "sbssssbs", "sbsbbsbs", "sbsbssbs", "sbsbbbbs", "sbssssss", "ssbbbbbs", ".ssssss.", "..dddd.."];
+    stamp$3(f, { x: 0, y: 7, rows: shell, map, cls: BACK$1 });
+    stamp$3(f, { x: 3, y: 18, rows: ["ccc.", "ccc.", ".cc."], map, cls: BACK$1 });
+    holding$1(f, arm, [".....", "..hh.", "cccc.", "cccc.", ".cc.."], map);
+    core$1(f, tones);
+    legs$1(f, tones.c);
+  },
+  haiku: (f, arm, tones) => {
+    const map = { c: tones.c, h: tones.hi, l: tones.lo, w: WHITE$1 };
+    stamp$3(f, { x: 0, y: 5, rows: ["www....", "www....", ".ww....", ".ccl...", "..ccc..", "...clc.", "....ccc", "....ccc", ".....cc", "......c"], map, cls: BACK$1 });
+    holding$1(f, arm, [".....", ".....", "ccc..", "ccc..", "....."], map);
+    core$1(f, tones);
+    const thin = [[8, "la"], [11, "lb"], [14, "la"], [17, "lb"], [20, "la"]];
+    for (const [x, cls] of thin)
+      f([x, 22, 1, 3], tones.lo, cls);
+  }
+};
+function creature$1(f, arm, look) {
+  BODIES$1[look.kind](f, arm, tonesOf$1(look.shell));
+  eyes$1(f, { kind: look.eyes, face: arm.face ?? look.face, ...look.kind === "mythos" ? { glint: AMBER$2.m, lid: 2 } : { glint: WHITE$1, lid: 1 } });
+}
+
+const SHELLS$2 = ["#D97757", "#4FA3C7", "#6BB26F", "#B07CC6", "#E07A9A", "#7C93B8", "#4DB6A0", "#B8977A"];
+const EYES$2 = ["dot", "tall", "wide", "wink"];
+const NAMES$2 = ["Pip", "Mako", "Nori", "Kiko", "Kelp", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
+const CLAY$1 = SHELLS$2[0] ?? "#D97757";
+const OUTSIDE_SHELL$1 = { chatgpt: "#10A37F", gemini: "#5B8DEF" };
+const hashOf$1 = (id) => [...id].reduce((sum, ch) => sum * 31 + ch.charCodeAt(0) >>> 0, 7);
+const nameAt$1 = (slot) => {
+  const name = NAMES$2[slot % NAMES$2.length] ?? "Pip";
+  const round = Math.floor(slot / NAMES$2.length) + 1;
+  return round === 1 ? name : `${name} ${round}`;
+};
+const lookAt$1 = (slot) => ({
+  shell: SHELLS$2[slot % SHELLS$2.length] ?? CLAY$1,
+  eyes: EYES$2[Math.floor(slot / SHELLS$2.length) % EYES$2.length] ?? "dot",
+  name: nameAt$1(slot)
+});
+const drawnLookOf$1 = (a) => {
+  const slot = lookAt$1(a.look ?? hashOf$1(a.id) % NAMES$2.length);
+  const kind = a.outside ? undefined : familyOf$1(a.model);
+  const look = kind === undefined ? slot : { ...slot, kind };
+  return a.outside ? { ...look, shell: OUTSIDE_SHELL$1[a.outside.worker] } : look;
+};
+
+const lookOf$2 = (a) => {
+  const look = drawnLookOf$1(a);
+  if (a.outside)
+    return { ...look, name: `${t().outside.badges[a.outside.worker]} · ${look.name}` };
+  return a.isMain === true ? { ...look, name: t().mainName } : look;
+};
+
+const QUIET_MS$1 = 2 * 60000;
+const ENGINE_ENDED = ["completed", "failed", "killed"];
+const PAUSED = ["waiting", "idle"];
+const AGENT_CALLS = ["Agent", "Task"];
+const HELD_MAX_MS = 30 * 60000;
+const MISS_POLLS = 3;
+const OPEN$3 = ["working", "waiting", "silent"];
+const time = (value) => Number.isFinite(value) ? value : 0;
+const lastEventOf = (a) => Math.max(time(a.heardAt), time(a.startedAt), time(a.wokeAt), time(a.answeredAt), time(a.endedAt));
+const lastHeard = (a) => Math.max(time(a.heardAt), time(a.startedAt), time(a.wokeAt));
+function answeredOf(a) {
+  if (a.status === "done")
+    return a.answeredAt ?? a.endedAt ?? lastHeard(a);
+  if (a.status !== "running" || a.answeredAt !== undefined || a.answer === undefined)
+    return;
+  const last = a.thread?.at(-1);
+  return last?.from === "agent" && last.at >= (a.heardAt ?? 0) && (a.wokeAt ?? 0) <= last.at ? last.at : undefined;
+}
+const isHeld = (a, after) => a.engine !== undefined && a.engine.since >= after && !ENGINE_ENDED.includes(a.engine.status) && (a.misses ?? 0) < MISS_POLLS;
+function openChildOf(a, list) {
+  if (a.agentId === undefined)
+    return;
+  const child = list.filter((kid) => kid.parentId === a.agentId && kid.status === "running").at(-1);
+  return child === undefined ? undefined : lookOf$2(child).name;
+}
+function afterAnswer(a, answered, o) {
+  const child = openChildOf(a, o.list);
+  if (child !== undefined)
+    return { kind: "waiting", since: answered, waitsOn: "child", child };
+  if (isHeld(a, answered) && o.at - lastEventOf(a) < HELD_MAX_MS)
+    return { kind: "waiting", since: answered, waitsOn: "own" };
+  return { kind: "done", since: a.endedAt ?? answered };
+}
+const callState = (e) => ({ kind: "working", since: e.at, tool: e.tool });
+const UNLISTED_STALE_MS = 2 * 60 * 60000;
+function isStaleWork(a, at) {
+  const quiet = at - lastEventOf(a);
+  if (a.isListed !== true)
+    return quiet >= UNLISTED_STALE_MS;
+  return a.engine !== undefined && a.engine.status !== "running" && quiet >= HELD_MAX_MS;
+}
+function atWork(a, at, list) {
+  const isStale = isStaleWork(a, at) && openChildOf(a, list) === undefined;
+  const open = isStale ? [] : (a.history ?? []).filter((e) => e.endAt === undefined);
+  const work = open.find((e) => !AGENT_CALLS.includes(e.tool));
+  if (work !== undefined)
+    return callState(work);
+  if (a.stepAt !== undefined && !isStale)
+    return { kind: "working", since: a.stepAt };
+  const first = open[0];
+  if (first !== undefined) {
+    const child = openChildOf(a, list);
+    return child === undefined ? callState(first) : { kind: "waiting", since: first.at, waitsOn: "child", child };
+  }
+  const heard = lastHeard(a);
+  const word = a.engine;
+  if (word !== undefined && PAUSED.includes(word.status) && word.since >= heard && (a.misses ?? 0) < MISS_POLLS) {
+    return { kind: "waiting", since: word.since, waitsOn: word.status === "idle" ? "message" : "own" };
+  }
+  return at - heard < QUIET_MS$1 ? { kind: "working", since: heard } : { kind: "silent", since: heard };
+}
+function stateOf$5(a, at, list = []) {
+  const ended = a.endedAt ?? lastHeard(a);
+  if (a.status === "failed")
+    return { kind: a.endReason === "aborted" ? "stopped" : "failed", since: ended };
+  if (a.status === "ended")
+    return { kind: "ended", since: ended };
+  if (a.isMain === true)
+    return a.status === "running" ? { kind: "working", since: lastHeard(a) } : { kind: "done", since: ended };
+  const answered = answeredOf(a);
+  return answered === undefined ? atWork(a, at, list) : afterAnswer(a, answered, { at, list });
+}
+const crewStateOf = (a) => a.crew ?? stateOf$5(a, lastHeard(a));
+const kindOf$3 = (a) => crewStateOf(a).kind;
+const isWorking = (a) => kindOf$3(a) === "working";
+const isOpen = (a) => OPEN$3.includes(kindOf$3(a));
+
 const textOf$3 = (entry, lang) => entry[lang === "tr" ? 1 : 0];
 const own = (table, key) => Object.hasOwn(table, key) ? table[key] : undefined;
 function fill(template, x = "") {
@@ -2853,7 +4522,7 @@ const BREW = {
     cleanup: ["Clearing old downloads of tools", "Araçların eski indirmelerini temizliyor"]
   }
 };
-const FAMILIES$3 = {
+const FAMILIES$2 = {
   git: GIT,
   gh: GH,
   npm: PACKAGE,
@@ -3030,12 +4699,12 @@ function realOf(name, args) {
   const [run, ...runArgs] = rest.slice(at);
   return run === undefined ? { name, args } : { name: run, args: runArgs.filter((arg) => !FOUND.has(arg)) };
 }
-const SHELLS$2 = new Set(["bash", "sh", "zsh"]);
+const SHELLS$1 = new Set(["bash", "sh", "zsh"]);
 const FETCHED = /^[$<]\(\s*((?:curl|wget)\s[^)]*)\)$/;
 function inlineOf(call) {
   if (base(call.name) === "eval")
     return call.args.length > 0 ? call.args.join(" ") : null;
-  if (!SHELLS$2.has(base(call.name)))
+  if (!SHELLS$1.has(base(call.name)))
     return null;
   const at = call.args.findIndex((arg) => /^-[a-z]*c$/.test(arg));
   const script = at >= 0 ? call.args.slice(at + 1).find((arg) => arg !== "--") : call.args[0];
@@ -3169,7 +4838,7 @@ const GH_NOUNS = new Set(["pr", "issue", "run", "workflow", "release", "repo"]);
 const GH_LOOKS = new Set(["", "list", "view", "status", "checks", "diff"]);
 const WRITERS = new Set(["echo", "printf", "cat", "tee"]);
 const LOCAL = /^(?:https?:\/\/)?((?:localhost|127(?:\.\d+){3}|0\.0\.0\.0|\[::1\])(?::\d+)?)(?:[/?#]|$)/i;
-const lookOf$2 = (args) => ({
+const lookOf$1 = (args) => ({
   verb: args[0] ?? "",
   plain: args.filter((arg) => arg !== "" && !isFlag(arg)),
   has: (...flags) => args.some((arg) => flags.includes(arg)),
@@ -3236,7 +4905,7 @@ function ghSpecial(look, args) {
 }
 function specialOf(call) {
   const name = base(call.name);
-  const look = lookOf$2(call.args);
+  const look = lookOf$1(call.args);
   if (call.fetched !== undefined)
     return { say: "runFetched", kind: "run", x: call.fetched };
   const local = name === "curl" || name === "wget" ? call.args.map((arg) => LOCAL.exec(arg)?.[1]).find(Boolean) : undefined;
@@ -3430,7 +5099,7 @@ const fieldOf = (input, name) => {
   const value = typeof input === "object" && input !== null ? input[name] : undefined;
   return typeof value === "string" ? value.trim() : "";
 };
-function kindOf$3(tool, input) {
+function kindOf$2(tool, input) {
   if (tool === "Bash" || tool === "PowerShell")
     return shellKind(fieldOf(input, "command"));
   const reached = tool.startsWith("mcp__") ? own(TOOL_KIND, tool.split("__").slice(2).join("__")) : undefined;
@@ -3457,16 +5126,16 @@ const PASS_ON = new Set(["run", "run-script", "exec", "x", "dlx", "-m", "plugin"
 const INLINE = new Set(["-c", "-e", "-"]);
 const SCRIPT_FILE = /\.(m?[jt]sx?|cjs|py|sh|swift|dart|go|rb)$/;
 const PROPER = /^(GitHub|Git\b|Docker|Claude|Flutter|Dart|JSON|Python|iOS|Mac)/;
-const clip$4 = (text) => text.length > NAME_MAX$2 ? `${text.slice(0, NAME_MAX$2 - 1)}…` : text;
+const clip$3 = (text) => text.length > NAME_MAX$2 ? `${text.slice(0, NAME_MAX$2 - 1)}…` : text;
 const namedOf$1 = (kind, args) => {
   const plain = args.filter((arg) => !isFlag(arg) && !/^\d+$/.test(arg));
   if (kind === "first")
-    return clip$4(base(plain[0] ?? ""));
+    return clip$3(base(plain[0] ?? ""));
   if (kind === "host")
     return hostOf(plain);
   if (kind === "file")
-    return clip$4(base(plain.at(-1) ?? ""));
-  return kind === "arg" ? clip$4(plain[0] ?? "") : "";
+    return clip$3(base(plain.at(-1) ?? ""));
+  return kind === "arg" ? clip$3(plain[0] ?? "") : "";
 };
 const say$1 = (entry, lang, x = "") => fill(textOf$3(entry, lang), x);
 function familySay(family, args, lang) {
@@ -3476,10 +5145,10 @@ function familySay(family, args, lang) {
     return say$1(VERSION, lang);
   const sub = words[at] ?? words[0] ?? (args.length === 0 ? "" : "-");
   if (SCRIPT_FILE.test(sub))
-    return say$1(SCRIPT, lang, clip$4(base(sub)));
+    return say$1(SCRIPT, lang, clip$3(base(sub)));
   const known = own(family.sub, sub) ?? own(family.sub, words[0] ?? "") ?? words.map((word) => own(family.sub, word)).find(Boolean);
   const entry = known ?? family.rest;
-  return say$1(entry, lang, entry === family.rest ? clip$4(sub) : namedOf$1(entry[2], words.slice(at + 1)));
+  return say$1(entry, lang, entry === family.rest ? clip$3(sub) : namedOf$1(entry[2], words.slice(at + 1)));
 }
 function scriptSay(call, lang) {
   const first = call.args[0] ?? "";
@@ -3495,7 +5164,7 @@ function scriptSay(call, lang) {
     dropOptions(rest, FETCH_VALUES);
     const [tool = "", ...args] = rest;
     const known = callSay({ name: tool, args, out: "" }, lang);
-    return known === say$1(SHELL.unknown, lang, clip$4(base(tool))) ? say$1(SHELL.fetchedTool, lang, clip$4(tool)) : known;
+    return known === say$1(SHELL.unknown, lang, clip$3(base(tool))) ? say$1(SHELL.fetchedTool, lang, clip$3(tool)) : known;
   }
   return null;
 }
@@ -3505,19 +5174,19 @@ function callSay(call, lang) {
     return null;
   const special = specialOf(call);
   if (special?.say !== undefined)
-    return say$1(SHELL[special.say], lang, clip$4(special.x ?? ""));
+    return say$1(SHELL[special.say], lang, clip$3(special.x ?? ""));
   const script = scriptSay({ ...call, name }, lang);
   if (script !== null)
     return script;
-  const family = own(FAMILIES$3, name);
+  const family = own(FAMILIES$2, name);
   if (family !== undefined)
     return familySay(family, call.args, lang);
   const entry = own(COMMANDS$1, name);
   if (entry !== undefined)
     return say$1(entry, lang, entry === SERVICE ? name : namedOf$1(entry[2], call.args));
   if (call.name.includes("/"))
-    return say$1(SHELL.ownScript, lang, clip$4([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
-  return name.startsWith("$") ? say$1(SHELL.any, lang) : say$1(SHELL.unknown, lang, clip$4(name));
+    return say$1(SHELL.ownScript, lang, clip$3([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
+  return name.startsWith("$") ? say$1(SHELL.any, lang) : say$1(SHELL.unknown, lang, clip$3(name));
 }
 const lowerFirst = (text, lang) => PROPER.test(text) ? text : text.charAt(0).toLocaleLowerCase(lang) + text.slice(1);
 function plainShell(command, lang) {
@@ -3678,11 +5347,11 @@ const EN$7 = {
 };
 const EN_LEAD = /(^|, then |\bor |\band )([A-Za-z]+ing)(?=$|[\s,)])/g;
 const TR_VERB = /(?<![\p{L}\p{N}._/-])[\p{L}]+yor(?=$|[\s,)])/gu;
-const NAMED$2 = /(“[^”]*”|"[^"]*"|: .*?(?=, then |, sonra |$))/;
+const NAMED$1 = /(“[^”]*”|"[^"]*"|: .*?(?=, then |, sonra |$))/;
 const withCase = (word, past) => word[0] === word[0]?.toUpperCase() ? past[0]?.toUpperCase() + past.slice(1) : past;
-const STATES$4 = { tr: [/\bsilinir\)/g, "silindi)"], en: [/\bare lost\)/g, "were lost)"] };
+const STATES$1 = { tr: [/\bsilinir\)/g, "silindi)"], en: [/\bare lost\)/g, "were lost)"] };
 function pastOfPart(text, lang) {
-  const [state, past] = STATES$4[lang];
+  const [state, past] = STATES$1[lang];
   if (lang === "tr")
     return text.replace(TR_VERB, (word) => TR$7[word.toLocaleLowerCase("tr")] === undefined ? word : withCase(word, TR$7[word.toLocaleLowerCase("tr")])).replace(state, past);
   return text.replace(state, past).replace(EN_LEAD, (all, lead, word) => {
@@ -3691,10 +5360,10 @@ function pastOfPart(text, lang) {
   });
 }
 function doneOf(sentence, lang) {
-  const at = sentence.search(NAMED$2);
+  const at = sentence.search(NAMED$1);
   if (at < 0)
     return pastOfPart(sentence, lang);
-  const named = NAMED$2.exec(sentence.slice(at))?.[0] ?? "";
+  const named = NAMED$1.exec(sentence.slice(at))?.[0] ?? "";
   return pastOfPart(sentence.slice(0, at), lang) + named + doneOf(sentence.slice(at + named.length), lang);
 }
 
@@ -3774,7 +5443,7 @@ const OTHER = {
   command: ["Running a terminal command", "Bir terminal komutu çalıştırıyor"]
 };
 const fieldsOf$2 = (input) => typeof input === "object" && input !== null ? input : {};
-const clip$3 = (text) => text.length > NAME_MAX$1 ? `${text.slice(0, NAME_MAX$1 - 1)}…` : text;
+const clip$2 = (text) => text.length > NAME_MAX$1 ? `${text.slice(0, NAME_MAX$1 - 1)}…` : text;
 const firstLine = (text) => text.split(`
 `)[0]?.trim() ?? "";
 function namedOf(value, as) {
@@ -3784,8 +5453,8 @@ function namedOf(value, as) {
   if (as === "host")
     return /^[a-z]+:\/\/([^/?#]+)/i.exec(text)?.[1] ?? "";
   if (as === "tools")
-    return clip$3(text.replace(/^select:/, "").split(",").map((name) => (name.split("__").at(-1) ?? name).replace(/_+/g, " ").trim()).join(", "));
-  return clip$3(text);
+    return clip$2(text.replace(/^select:/, "").split(",").map((name) => (name.split("__").at(-1) ?? name).replace(/_+/g, " ").trim()).join(", "));
+  return clip$2(text);
 }
 const URL_FIELDS = ["url", "uri", "href", "page_url"];
 const ASK_FIELDS = ["query", "q", "search", "search_query"];
@@ -3820,7 +5489,7 @@ function serviceSay(tool, fields, lang) {
   const isId = /^[0-9a-f-]{20,}$/i.test(server);
   if (aim !== undefined)
     return aimedSay(aim, (isId ? name : server).replace(/[_-]+/g, " "), lang);
-  return fill(textOf$3(isId ? OTHER.tool : OTHER.service, lang), clip$3((isId ? name : server).replace(/[_-]+/g, " ")));
+  return fill(textOf$3(isId ? OTHER.tool : OTHER.service, lang), clip$2((isId ? name : server).replace(/[_-]+/g, " ")));
 }
 function plainCall(tool, input, lang) {
   const fields = fieldsOf$2(input);
@@ -3832,7 +5501,7 @@ function plainCall(tool, input, lang) {
     return serviceSay(tool, fields, lang);
   const known = own(TOOLS, tool);
   if (known === undefined)
-    return fill(textOf$3(OTHER.tool, lang), clip$3(tool));
+    return fill(textOf$3(OTHER.tool, lang), clip$2(tool));
   const [entry, field, as] = known;
   const named = field === undefined ? "" : namedOf(fields[field], as);
   const template = textOf$3(entry, lang);
@@ -3846,2255 +5515,9 @@ function plainCall(tool, input, lang) {
   ...Object.values(OTHER),
   VERSION,
   ...Object.values(COMMANDS$1),
-  ...Object.values(FAMILIES$3).flatMap((family) => [family.rest, ...Object.values(family.sub)]),
+  ...Object.values(FAMILIES$2).flatMap((family) => [family.rest, ...Object.values(family.sub)]),
   ...Object.entries(SHELL).filter(([name]) => name !== "then" && name !== "more").map(([, entry]) => entry)
 ];
-
-const CHARS = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" + "çğıİöşüÇĞÖŞÜâîû·…—–≈−×’“”‘€₺°→←↑↓✓✕•";
-const REGULAR = [
-  275,
-  305,
-  472,
-  624,
-  624,
-  919,
-  706,
-  291,
-  376,
-  376,
-  466,
-  624,
-  291,
-  466,
-  291,
-  299,
-  624,
-  458,
-  598,
-  621,
-  638,
-  612,
-  631,
-  563,
-  633,
-  631,
-  291,
-  291,
-  624,
-  624,
-  624,
-  507,
-  912,
-  668,
-  651,
-  710,
-  721,
-  590,
-  566,
-  741,
-  736,
-  262,
-  532,
-  653,
-  562,
-  868,
-  736,
-  766,
-  629,
-  766,
-  647,
-  631,
-  628,
-  731,
-  668,
-  962,
-  673,
-  649,
-  656,
-  376,
-  299,
-  376,
-  624,
-  578,
-  494,
-  546,
-  608,
-  554,
-  608,
-  565,
-  356,
-  604,
-  583,
-  241,
-  241,
-  537,
-  247,
-  864,
-  578,
-  585,
-  604,
-  604,
-  375,
-  518,
-  357,
-  578,
-  536,
-  769,
-  519,
-  537,
-  533,
-  376,
-  253,
-  376,
-  624,
-  554,
-  604,
-  241,
-  262,
-  585,
-  518,
-  578,
-  710,
-  741,
-  766,
-  631,
-  731,
-  546,
-  241,
-  578,
-  291,
-  799,
-  868,
-  578,
-  624,
-  624,
-  624,
-  291,
-  453,
-  453,
-  291,
-  624,
-  624,
-  466,
-  900,
-  900,
-  775,
-  775,
-  860,
-  762,
-  466
-];
-const BOLD$1 = [
-  252,
-  351,
-  563,
-  666,
-  666,
-  1030,
-  739,
-  342,
-  423,
-  423,
-  479,
-  666,
-  342,
-  479,
-  342,
-  329,
-  679,
-  506,
-  637,
-  663,
-  681,
-  658,
-  678,
-  599,
-  688,
-  678,
-  342,
-  342,
-  666,
-  666,
-  666,
-  551,
-  921,
-  727,
-  688,
-  735,
-  742,
-  616,
-  592,
-  754,
-  777,
-  313,
-  595,
-  704,
-  589,
-  901,
-  762,
-  781,
-  668,
-  781,
-  688,
-  669,
-  654,
-  754,
-  715,
-  1003,
-  724,
-  702,
-  670,
-  423,
-  329,
-  423,
-  666,
-  622,
-  494,
-  584,
-  646,
-  582,
-  646,
-  595,
-  402,
-  640,
-  626,
-  281,
-  281,
-  596,
-  289,
-  926,
-  622,
-  614,
-  641,
-  642,
-  429,
-  561,
-  407,
-  622,
-  577,
-  841,
-  575,
-  591,
-  561,
-  423,
-  293,
-  423,
-  666,
-  582,
-  640,
-  281,
-  313,
-  614,
-  561,
-  622,
-  735,
-  754,
-  781,
-  669,
-  754,
-  584,
-  281,
-  622,
-  342,
-  948,
-  901,
-  622,
-  666,
-  666,
-  666,
-  342,
-  547,
-  547,
-  342,
-  695,
-  666,
-  479,
-  938,
-  938,
-  810,
-  810,
-  905,
-  762,
-  479
-];
-const PER_MILLE = 1000;
-const WEIGHT_LOW = 400;
-const WEIGHT_SPAN = 300;
-const UNKNOWN_EM = 0.6;
-const WIDE_EM$2 = 1;
-const FIRST_WIDE = 11904;
-const TRACKING = [
-  [10.5, 0.0146],
-  [13, 0],
-  [17, -0.0195],
-  [24, -0.039]
-];
-const INDEX = new Map([...CHARS].map((char, i) => [char, i]));
-function trackingAt(size) {
-  const first = TRACKING[0] ?? [size, 0];
-  const last = TRACKING[TRACKING.length - 1] ?? first;
-  if (size <= first[0])
-    return first[1];
-  if (size >= last[0])
-    return last[1];
-  const upper = TRACKING.findIndex(([at]) => at >= size);
-  const [x0, y0] = TRACKING[upper - 1] ?? first;
-  const [x1, y1] = TRACKING[upper] ?? last;
-  return y0 + (y1 - y0) * (size - x0) / (x1 - x0);
-}
-function charEm$3(char, boldness) {
-  const i = INDEX.get(char);
-  if (i === undefined)
-    return (char.codePointAt(0) ?? 0) >= FIRST_WIDE ? WIDE_EM$2 : UNKNOWN_EM;
-  const regular = REGULAR[i] ?? UNKNOWN_EM * PER_MILLE;
-  const bold = BOLD$1[i] ?? regular;
-  return (regular + (bold - regular) * boldness) / PER_MILLE;
-}
-function textWidth$1(text, size, weight = WEIGHT_LOW) {
-  const boldness = Math.max(0, Math.min(1, (weight - WEIGHT_LOW) / WEIGHT_SPAN));
-  const chars = [...text];
-  const advance = chars.reduce((sum, char) => sum + charEm$3(char, boldness), 0);
-  return Math.max(0, (advance + chars.length * trackingAt(size)) * size);
-}
-
-const ROLES$5 = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
-const DARK_ALPHA = { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, lineStrong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52, tint: 0.16, roleLine: 0.36 };
-const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52, tint: 0.1, roleLine: 0.32 };
-const HEX_RADIX$5 = 16;
-function alphaOf$5(hex, alpha) {
-  const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$5));
-  return `rgba(${channels.join(",")},${alpha})`;
-}
-const ROLE_FG$2 = {
-  read: ["#7FB6E8", "#2464A0"],
-  edit: ["#E58A5F", "#A94A26"],
-  run: ["#B19CF3", "#6243C4"],
-  search: ["#5CC8C2", "#12757A"],
-  ok: ["#6FC593", "#1F6E43"],
-  warn: ["#E9B949", "#8A6000"],
-  danger: ["#F2727F", "#C0263A"],
-  plan: ["#E07BC0", "#A8337F"]
-};
-function paletteOf$3(isLight) {
-  const a = isLight ? LIGHT_ALPHA : DARK_ALPHA;
-  const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
-  const roles = Object.fromEntries(ROLES$5.map((name) => {
-    const fg = ROLE_FG$2[name][isLight ? 1 : 0];
-    return [name, { fg, tint: alphaOf$5(fg, a.tint), line: alphaOf$5(fg, a.roleLine) }];
-  }));
-  return {
-    sheet: ink(a.sheet),
-    card: ink(a.card),
-    inset: ink(a.inset),
-    line: ink(a.line),
-    lineStrong: ink(a.lineStrong),
-    track: ink(a.track),
-    hi: ink(a.hi),
-    mid: ink(a.mid),
-    lo: ink(a.lo),
-    onRole: isLight ? "#FFFFFF" : "rgba(0,0,0,.84)",
-    roles
-  };
-}
-const DARK$4 = paletteOf$3(false);
-const LIGHT$5 = paletteOf$3(true);
-const palette$1 = (isLight) => DARK$4;
-const OWN_BADGES = {
-  doc: { dark: { fg: "#B8AADA", tint: alphaOf$5("#B8AADA", DARK_ALPHA.tint) }, light: { fg: "#5A4691", tint: alphaOf$5("#5A4691", LIGHT_ALPHA.tint) } },
-  misc: { dark: { fg: DARK$4.mid, tint: DARK$4.track }, light: { fg: LIGHT$5.mid, tint: LIGHT$5.track } }
-};
-const kebab = (name) => name.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`);
-function paintVars(isLight) {
-  const p = palette$1();
-  const vars = {};
-  const { roles, ...neutrals } = p;
-  for (const [name, hex] of Object.entries(neutrals))
-    vars[kebab(name)] = hex;
-  for (const name of ROLES$5) {
-    vars[name] = roles[name].fg;
-    vars[`${name}-tint`] = roles[name].tint;
-    vars[`${name}-line`] = roles[name].line;
-  }
-  for (const kind of ["doc", "misc"]) {
-    const own = OWN_BADGES[kind]["dark"];
-    vars[`file-${kind}`] = own.fg;
-    vars[`file-${kind}-tint`] = own.tint;
-  }
-  return vars;
-}
-Object.keys(paintVars());
-
-const NOT_XML = /[\x00-\x08\x0B\x0C\x0E-\x1F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
-const escapeXml = (text) => text.replace(NOT_XML, "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
-
-const STEP_GLYPHS = {
-  read: { work: "scan", grid: ["oooooX.", "oooooXX", "ooooooo", "oXXXXoo", "ooooooo", "oXXXXXo", "ooooooo"] },
-  edit: { work: "write", grid: [".....XX", "....oXX", "...ooo.", "..ooo..", ".Xoo...", "XX.....", "X.oooo."] },
-  run: { work: "caret", grid: ["XXXXXXX", "ooooooo", "oXooooo", "ooXoooo", "oXoXXXo", "ooooooo"] },
-  search: { work: "sweep", grid: [".XXX...", "XoooX..", "XoooX..", "XoooX..", ".XXXX..", "....XX.", ".....XX"] },
-  web: { work: "spin", grid: ["..XXX..", ".XoXoX.", "XooXooX", "XXXXXXX", "XooXooX", ".XoXoX.", "..XXX.."] },
-  test: { work: "ticks", grid: ["ooooooo", "ooooooX", "oXoooXo", "ooXoXoo", ".ooXoo.", "..ooo..", "...o..."] },
-  save: { work: "breathe", grid: ["XXXXX", "ooooo", "ooooo", "ooooo", "ooooo", "oo.oo", "o...o"] },
-  github: { work: "breathe", grid: ["X....X.", "o....o.", "o....o.", "o...o..", "oooo...", "o......", "X......"] },
-  install: { work: "breathe", grid: ["oooXooo", "oooXooo", "oXoXoXo", "ooXXXoo", "oooXooo", "ooooooo", "XXXXXXX"] },
-  delete: { work: "breathe", grid: ["..XXX..", "XXXXXXX", ".......", ".oXoXo.", ".oXoXo.", ".oXoXo.", ".ooooo."] },
-  agent: { work: "twinkle", grid: ["o..X...", "...X..o", "..XXX..", "XXXXXXX", "..XXX..", "o..X...", "...X..o"] },
-  wait: { work: "breathe", grid: ["..ooo..", ".ooXoo.", "oooXooo", "oooXXXo", "ooooooo", ".ooooo.", "..ooo.."] },
-  ask: { work: "breathe", grid: ["...X...", "..ooo..", ".ooooo.", ".ooooo.", "ooooooo", "XXXXXXX", "...X..."] },
-  plan: { work: "list", grid: ["X.ooooo", ".......", "X.oooo.", ".......", "X.ooooo", ".......", "X.ooo.."] },
-  service: { work: "breathe", grid: [".X.X.", ".X.X.", "XXXXX", "ooooo", ".ooo.", "..X..", "..X.."] }
-};
-const TICK$1 = ["......X", ".....XX", "X...XX.", "XX.XX..", ".XXX...", "..X...."];
-
-const LOOP_S = {
-  scan: 1.4,
-  write: 1.6,
-  caret: 1,
-  sweep: 1.6,
-  spin: 1.4,
-  ticks: 1.6,
-  list: 1.6,
-  twinkle: 1.6,
-  breathe: 1.8,
-  tick: 1.1
-};
-const TICK_SPAN = 0.3;
-const BREATHE_LOW = 0.45;
-const PCT = 100;
-const EPS = 0.01;
-const pct = (share) => `${Math.round(share * PCT * PCT) / PCT}%`;
-const cls = (name) => ` class="${name}"`;
-function cellsOf$1(grid) {
-  return grid.flatMap((line, row) => [...line].flatMap((c, col) => c === "X" || c === "o" ? [{ row, col, isTone: c === "o" }] : []));
-}
-function castOf(work, grid) {
-  const all = cellsOf$1(grid);
-  const lowest = Math.max(...all.filter((cell) => !cell.isTone).map((cell) => cell.row));
-  const tones = all.filter((cell) => cell.isTone);
-  const lastRow = grid.length - 1;
-  if (work === "write")
-    return { isIn: (c) => c.isTone && c.row === lastRow, place: (c) => c.col };
-  if (work === "caret")
-    return { isIn: (c) => !c.isTone && c.row === lowest && c.col >= grid[lowest].indexOf("X", 2), place: () => 0 };
-  if (work === "spin")
-    return { isIn: (c) => c.isTone, place: (c) => c.col };
-  if (work === "ticks" || work === "tick")
-    return { isIn: (c) => !c.isTone, place: (c) => c.col };
-  if (work === "list")
-    return { isIn: (c) => c.isTone, place: (c) => c.row };
-  if (work === "twinkle")
-    return { isIn: (c) => c.isTone, place: (c) => tones.findIndex((t) => t.row === c.row && t.col === c.col) };
-  return null;
-}
-function ranks(work, grid) {
-  const cast = castOf(work, grid);
-  if (cast === null)
-    return null;
-  const order = [...new Set(cellsOf$1(grid).filter(cast.isIn).map(cast.place))].sort((a, b) => a - b);
-  return { cast, order };
-}
-const SCAN_BAR = '<rect x="1" y="1" width="14" height="2" class="k w-scan" fill-opacity=".5"/>';
-function workOf(work, grid) {
-  if (work === "scan")
-    return { overlay: SCAN_BAR };
-  if (work === "sweep")
-    return { cellAttrs: () => cls("w-sw") };
-  if (work === "breathe")
-    return { cellAttrs: () => cls("w-br") };
-  const ranked = ranks(work, grid);
-  if (ranked === null)
-    return {};
-  const { cast, order } = ranked;
-  const named = (at) => cast.isIn(at) ? cls(`w-${work}${order.indexOf(cast.place(at))}`) : "";
-  if (work === "spin" || work === "list" || work === "twinkle")
-    return { lit: (at) => named({ ...at, isTone: true }) };
-  return { cellAttrs: (at) => cast.isIn(at) ? cls(`w-${work}${order.indexOf(cast.place(at))}`) : "" };
-}
-function revealRule(name, at, seconds, isLoop) {
-  return `.${name}{animation:${name} ${seconds}s linear ${isLoop ? "infinite" : "both"}}@keyframes ${name}{0%,${pct(at)}{opacity:0}${pct(at + EPS / PCT)},100%{opacity:1}}`;
-}
-function litRule(name, from, to, seconds) {
-  const head = from === 0 ? "" : `0%,${pct(from)}{opacity:0}`;
-  const lit = `${from === 0 ? "0%" : pct(from + EPS / PCT)},${pct(to)}{opacity:1}`;
-  return `.${name}{opacity:0;animation:${name} ${seconds}s linear infinite}@keyframes ${name}{${head}${lit}${pct(to + EPS / PCT)},100%{opacity:0}}`;
-}
-const FIXED = {
-  scan: (s) => `.w-scan{animation:w-scan ${s}s steps(6,end) infinite}@keyframes w-scan{from{transform:translateY(0)}to{transform:translateY(12px)}}`,
-  sweep: (s) => `.w-sw{animation:w-sw ${s}s steps(1,end) infinite}@keyframes w-sw{0%{transform:translate(-1px,0)}25%{transform:translate(0,-1px)}50%{transform:translate(1px,0)}75%{transform:translate(0,1px)}}`,
-  breathe: (s) => `.w-br{animation:w-br ${s}s ease-in-out infinite}@keyframes w-br{50%{opacity:${BREATHE_LOW}}}`,
-  caret: (s) => `.w-caret0{animation:w-caret0 ${s}s steps(1,end) infinite}@keyframes w-caret0{50%{opacity:0}}`
-};
-function workCss(work, grid) {
-  const seconds = LOOP_S[work];
-  const fixed = FIXED[work];
-  if (fixed !== undefined)
-    return fixed(seconds);
-  const ranked = ranks(work, grid);
-  if (ranked === null)
-    return "";
-  const n = ranked.order.length;
-  const isLit = work === "spin" || work === "list" || work === "twinkle";
-  return ranked.order.map((_, i) => {
-    const name = `w-${work}${i}`;
-    if (isLit)
-      return litRule(name, i / n, (i + 1) / n, seconds);
-    const span = work === "tick" ? TICK_SPAN : 1;
-    return revealRule(name, (i + 1) / (n + 1) * span, seconds, work !== "tick");
-  }).join("");
-}
-
-const ICON$2 = 16;
-const TIDE$2 = ["#7FB6E8", "#2464A0"];
-const KILN$2 = ["#E58A5F", "#A94A26"];
-const IRIS$2 = ["#B19CF3", "#6243C4"];
-const LAGOON$2 = ["#5CC8C2", "#12757A"];
-const MOSS$2 = ["#6FC593", "#1F6E43"];
-const ORCHID$2 = ["#E07BC0", "#A8337F"];
-const AMBER$2 = ["#E9B949", "#8A6000"];
-const FLARE$2 = ["#F2727F", "#C0263A"];
-const QUIET = ["rgba(255,255,255,.52)", "rgba(0,0,0,.52)"];
-const KIND_HUE = {
-  read: TIDE$2,
-  edit: KILN$2,
-  run: IRIS$2,
-  search: LAGOON$2,
-  web: LAGOON$2,
-  service: LAGOON$2,
-  test: MOSS$2,
-  save: MOSS$2,
-  agent: ORCHID$2,
-  plan: ORCHID$2,
-  wait: AMBER$2,
-  ask: AMBER$2,
-  delete: FLARE$2,
-  github: IRIS$2,
-  install: IRIS$2
-};
-function hueOf(kind, state) {
-  if (state === "failed")
-    return FLARE$2;
-  if (state === "stopped")
-    return QUIET;
-  return KIND_HUE[kind];
-}
-const TONE$1 = 0.45;
-const CELLS$1 = { cell: 2, pitch: 2 };
-const REDUCED = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
-function styleOf(hue, extra) {
-  const vars = (h, at) => `--c:${h[at]};--ok:${MOSS$2[at]}`;
-  return [
-    ":root{color-scheme:light dark}",
-    `svg{${vars(hue, 0)}}@media (prefers-color-scheme: light){svg{${vars(hue, 1)}}}`,
-    `.k{fill:var(--c)}.t{fill:var(--c);fill-opacity:${TONE$1}}.ok{fill:var(--ok)}`,
-    extra,
-    REDUCED
-  ].join("");
-}
-function svgOf(body, css, alt) {
-  return [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${ICON$2}" height="${ICON$2}" viewBox="0 0 ${ICON$2} ${ICON$2}"`,
-    ` role="img" aria-label="${escapeXml(alt)}"><style>${css}</style>${body}</svg>`
-  ].join("");
-}
-const glyphBody = (kind, work) => {
-  const grid = STEP_GLYPHS[kind].grid;
-  const moving = work === undefined ? undefined : workOf(work, grid);
-  const picture = pixelGrid(grid, { x: 0, y: 0, box: ICON$2, ...CELLS$1, className: "k", toneClass: "t", cellAttrs: moving?.cellAttrs });
-  const lit = moving?.lit === undefined ? "" : pixelGrid(grid.map((line) => line.replace(/X/g, ".").replace(/o/g, "X")), { x: 0, y: 0, box: ICON$2, ...CELLS$1, className: "k", cellAttrs: moving.lit });
-  return picture + lit + (moving?.overlay ?? "");
-};
-const TICK_CSS = [
-  ".w-back{animation:w-back 1.1s cubic-bezier(.2,.8,.2,1) both}@keyframes w-back{15%,70%{opacity:.18}}",
-  ".w-tick{opacity:0;animation:w-tick 1.1s linear both}@keyframes w-tick{0%,75%{opacity:1}100%{opacity:0}}"
-].join("");
-function finishedBody(kind) {
-  const tick = workOf("tick", TICK$1);
-  const mark = pixelGrid(TICK$1, { x: 0, y: 0, box: ICON$2, ...CELLS$1, className: "ok", cellAttrs: tick.cellAttrs });
-  return { body: `<g class="w-back">${glyphBody(kind)}</g><g class="w-tick">${mark}</g>`, css: TICK_CSS + workCss("tick", TICK$1) };
-}
-const ENTER_CSS = ".w-in{animation:w-in .2s cubic-bezier(.2,.8,.2,1) both}@keyframes w-in{from{opacity:0;transform:translateY(4px)}}";
-function liveBody(kind) {
-  const { work, grid } = STEP_GLYPHS[kind];
-  return { body: `<g class="w-in">${glyphBody(kind, work)}</g>`, css: ENTER_CSS + workCss(work, grid) };
-}
-function kindPic(kind, state, phase = "still") {
-  const alt = kindWord(kind, lang$2());
-  const moving = phase === "live" && state === "live" ? liveBody(kind) : phase === "finished" && state === "done" ? finishedBody(kind) : undefined;
-  const body = moving?.body ?? glyphBody(kind);
-  const source = svgOf(body, styleOf(hueOf(kind, state), moving?.css ?? ""), alt);
-  const pic = { source, width: ICON$2, height: ICON$2, alt };
-  return phase === "live" && state === "live" ? { ...pic, isInteractive: true } : pic;
-}
-
-const RECENT_MAX = 8;
-const SCOPE_MAX = 64;
-const scopeOf = (id) => `peek-${id}`.slice(0, SCOPE_MAX);
-const isRecentList = (value) => Array.isArray(value) && value.every((one) => typeof one?.id === "string" && typeof one?.peek === "object" && one.peek !== null);
-function withRecent(kept, entries) {
-  const fresh = new Set(entries.map((one) => one.id));
-  return [...kept.filter((one) => !fresh.has(one.id)), ...entries].slice(-RECENT_MAX);
-}
-function noteRecent($, entries) {
-  if (entries.length === 0)
-    return;
-  $.clock.after(0, async () => {
-    const { value } = await $.state.get({ plugin: "modz", key: "peeks" });
-    const kept = isRecentList(value) ? value : [];
-    const next = withRecent(kept, entries);
-    if (!isSame(next, kept))
-      await $.state.set({ plugin: "modz", key: "peeks" }, next);
-  });
-}
-
-const WIDTH$4 = { least: 30, edge: 2 };
-function floating(ui, one, width) {
-  const { Box, Svg } = ui;
-  const pic = kindPic(one.peek.kind, one.peek.end, "finished");
-  return h(Box, {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
-    width,
-    display: "none",
-    hover: { scope: scopeOf(one.id), display: "flex" },
-    flexDirection: "column",
-    backgroundColor: "inverseText"
-  }, h(Svg, {
-    source: pic.source,
-    alt: pic.alt,
-    width: pic.width,
-    height: pic.height,
-    isInteractive: true
-  }), peekCard(ui, one.peek, { id: `inspect-${one.id}`, lang: lang$2() }));
-}
-function inspector(ui, at) {
-  const { Box } = ui;
-  if (at.recent.length === 0)
-    return null;
-  const width = Math.max(WIDTH$4.least, at.columns - WIDTH$4.edge);
-  return h(Box, {
-    key: "peek-inspector",
-    height: 0,
-    flexDirection: "column"
-  }, at.recent.map((one) => floating(ui, one, width)));
-}
-
-const TONE_COLOR = { bad: "error", warn: "warning" };
-function valueText$1(ui, opts) {
-  const { Text } = ui;
-  const color = TONE_COLOR[opts.tone];
-  return color === undefined ? h(Text, {
-    key: opts.key
-  }, opts.text) : h(Text, {
-    key: opts.key,
-    color
-  }, opts.text);
-}
-function nameLine$1(ui, view, row) {
-  const { Box, Button, Text } = ui;
-  const { pane, title, badge } = row.entry;
-  const name = view.isEditing ? h(Text, {
-    bold: true
-  }, title) : h(Button, {
-    key: `open-${pane}`,
-    label: title,
-    plain: true,
-    onPress: () => view.actions.onOpen(pane)
-  });
-  return h(Box, {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    columnGap: 1,
-    alignItems: "center"
-  }, name, badge === null ? null : h(Text, {
-    dimColor: true
-  }, badge.toLocaleLowerCase()));
-}
-function rowBox(ui, view, opts) {
-  const { Box, Svg } = ui;
-  const { row } = opts;
-  const pane = row.entry.pane;
-  const icon = hubIconSvg({ icon: row.entry.icon, role: row.entry.role, card: row.card, theme: view.theme });
-  return h(Box, {
-    key: `row-${pane}`,
-    flexDirection: "row",
-    columnGap: 1,
-    alignItems: "flex-start"
-  }, h(Svg, {
-    key: `icon-${pane}`,
-    source: icon.source,
-    alt: icon.alt,
-    width: icon.width,
-    height: icon.height
-  }), h(Box, {
-    flexDirection: "column",
-    flexGrow: 1,
-    flexShrink: 1
-  }, nameLine$1(ui, view, row), opts.under), opts.controls ?? null);
-}
-function listedRow(ui, view, opts) {
-  const { Text } = ui;
-  const { row } = opts;
-  const pane = row.entry.pane;
-  const card = row.card;
-  const value = card === null || card.detail === "" ? null : valueText$1(ui, { key: `value-${pane}`, tone: card.tone, text: card.detail });
-  const hint = value !== null || row.entry.hint === "" ? null : h(Text, {
-    key: `hint-${pane}`,
-    dimColor: true
-  }, row.entry.hint);
-  const controls = view.isEditing ? rowControls(ui, view, opts) : undefined;
-  return rowBox(ui, view, { row, under: [hint, value], controls });
-}
-function lineText(ui, opts) {
-  const { Text } = ui;
-  const { line } = opts;
-  return h(Text, {
-    key: opts.key
-  }, line.label, line.value === "" ? "" : h(Text, {
-    dimColor: true
-  }, ` · ${line.value}`));
-}
-function nowRow(ui, view, item) {
-  const { Text } = ui;
-  const { row } = item;
-  const pane = row.entry.pane;
-  const card = row.card;
-  const value = card === null || card.detail === "" ? null : valueText$1(ui, { key: `value-${pane}`, tone: card.tone, text: card.detail });
-  const lines = item.lines.map((line, i) => lineText(ui, { key: `now-${pane}-${i}`, line }));
-  const more = item.more > 0 ? [h(Text, {
-    key: `now-${pane}-more`,
-    dimColor: true
-  }, hubWords().more(item.more))] : [];
-  return rowBox(ui, view, { row, under: [value, ...lines, ...more] });
-}
-function heading(ui, opts) {
-  const { Text } = ui;
-  return h(Text, {
-    key: opts.key,
-    bold: true,
-    dimColor: true
-  }, opts.text);
-}
-function nowArea(ui, view) {
-  const { Box, Text } = ui;
-  const words = hubWords();
-  const now = nowRows(view);
-  if (view.isEditing || isFirstRun(view))
-    return null;
-  const running = now.filter((item) => !item.needsYou);
-  const waiting = now.filter((item) => item.needsYou);
-  const calm = now.length === 0 ? [h(Text, {
-    key: "calm",
-    dimColor: true
-  }, `${words.idleTitle}. ${words.idleLine}`)] : [];
-  return [
-    running.length === 0 && waiting.length > 0 ? null : h(Box, {
-      key: "now",
-      flexDirection: "column",
-      rowGap: 1
-    }, heading(ui, { key: "eyebrow-now", text: words.now }), calm, running.map((item) => nowRow(ui, view, item))),
-    waiting.length === 0 ? null : h(Box, {
-      key: "needs-you",
-      flexDirection: "column",
-      rowGap: 1
-    }, heading(ui, { key: "eyebrow-needs-you", text: words.attention }), waiting.map((item) => nowRow(ui, view, item)))
-  ];
-}
-function foldHeading(ui, view, group) {
-  const { Box, Button, Text } = ui;
-  if (view.isEditing)
-    return heading(ui, { key: `eyebrow-${group.key}`, text: group.label });
-  const isOpen = view.isUpkeepOpen;
-  return h(Box, {
-    key: `fold-row-${group.key}`,
-    flexDirection: "row",
-    columnGap: 1,
-    alignItems: "center"
-  }, h(Button, {
-    key: `fold-${group.key}`,
-    label: group.label,
-    plain: true,
-    dimColor: true,
-    onPress: () => view.actions.onFold(!view.isUpkeepOpen)
-  }), h(Text, {
-    dimColor: true
-  }, isOpen ? "▾" : hubWords().folded(group.rows.map((row) => row.entry.title))));
-}
-function section(ui, view, group) {
-  const { Box } = ui;
-  const panes = group.isHiddenGroup ? null : group.rows.map((row) => row.entry.pane);
-  const isFolded = group.key === FOLDED_SECTION;
-  const isShut = isFolded && !view.isUpkeepOpen && !view.isEditing;
-  const head = isFolded ? foldHeading(ui, view, group) : heading(ui, { key: `eyebrow-${group.key}`, text: group.label });
-  return h(Box, {
-    key: `section-${group.key}`,
-    flexDirection: "column",
-    rowGap: 1
-  }, head, isShut ? null : group.rows.map((row) => listedRow(ui, view, { row, panes })));
-}
-const CHATS_PANE = "agents";
-function villageLine(ui, view, counts) {
-  const { Box, Button, Text } = ui;
-  if (counts === null)
-    return null;
-  const words = hubWords().village;
-  const hasChatsPage = view.rows.some((row) => row.entry.pane === CHATS_PANE);
-  return h(Box, {
-    key: "village-line",
-    flexDirection: "row",
-    flexWrap: "wrap",
-    columnGap: 1,
-    alignItems: "center"
-  }, h(Text, null, words.chats(counts.chats), counts.working > 0 ? h(Text, {
-    dimColor: true
-  }, ` · ${words.working(counts.working)}`) : "", counts.waiting > 0 ? h(Text, {
-    color: "warning"
-  }, ` · ${words.waiting(counts.waiting)}`) : ""), hasChatsPage ? h(Button, {
-    key: "village-chats",
-    label: words.seeChats,
-    plain: true,
-    dimColor: true,
-    onPress: () => view.actions.onOpen(CHATS_PANE)
-  }) : null);
-}
-function villageRow(ui, row, i) {
-  const { Box, Text } = ui;
-  const words = hubWords().village;
-  const more = row.more > 0 ? [h(Text, {
-    key: `village-more-${i}`,
-    dimColor: true
-  }, `  ${words.moreHelpers(row.more)}`)] : [];
-  return h(Box, {
-    key: `village-row-${i}`,
-    flexDirection: "column"
-  }, h(Text, {
-    key: `village-name-${i}`,
-    maxLines: 2
-  }, row.tag > 0 ? h(Text, {
-    bold: true,
-    color: row.color
-  }, `${row.tag} `) : "", h(Text, {
-    bold: true
-  }, row.title), row.isMain ? h(Text, {
-    dimColor: true
-  }, ` · ${words.thisChatTag}`) : ""), h(Text, {
-    key: `village-said-${i}`,
-    maxLines: 2,
-    dimColor: !row.isWaiting,
-    color: row.isWaiting ? "warning" : undefined
-  }, row.said), row.helpers.map((line, k) => h(Text, {
-    key: `village-helper-${i}-${k}`,
-    maxLines: 2,
-    dimColor: true
-  }, `  ${line}`)), more);
-}
-const villageRows = (ui, rows) => rows.map((row, i) => villageRow(ui, row, i));
-function villageArea(ui, view) {
-  const { Box, Svg } = ui;
-  const village = view.village;
-  if (!village)
-    return null;
-  return h(Box, {
-    key: "village-area",
-    flexDirection: "column"
-  }, h(Svg, {
-    key: "village",
-    source: village.source,
-    alt: village.alt,
-    width: village.width,
-    height: village.height,
-    isInteractive: true
-  }), village.rows.length > 0 ? h(Box, {
-    key: "village-rows",
-    flexDirection: "column",
-    rowGap: 1
-  }, villageRows(ui, village.rows)) : null, villageLine(ui, view, village.counts));
-}
-const motion$5 = paneMotion();
-function desktopTree$1(ui, view) {
-  const { Box, Svg, Text } = ui;
-  const mark = hubMarkSvg(view.theme);
-  return h(Box, {
-    flexDirection: "column",
-    rowGap: 2,
-    paddingX: 1
-  }, h(Box, {
-    key: "head",
-    flexDirection: "row",
-    flexWrap: "wrap",
-    columnGap: 2,
-    alignItems: "center"
-  }, h(Svg, {
-    key: "head",
-    ...motion$5.pic("hub-mark", mark)
-  }), view.meta === "" ? null : h(Text, {
-    dimColor: true
-  }, view.meta)), villageArea(ui, view), nowArea(ui, view), firstRun(ui, view), groupsOf$2(view).map((group) => section(ui, view, group)), editBar(ui, view), inspector(ui, { recent: view.recent ?? [], columns: view.columns }));
-}
-
-const linesOf$1 = (item) => item.more > 0 ? [...item.lines, { label: hubWords().more(item.more), value: "" }] : item.lines;
-const ROLE_KEY = {
-  read: "suggestion",
-  edit: "claude",
-  run: "permission",
-  search: "suggestion",
-  ok: "success",
-  warn: "warning",
-  danger: "error",
-  plan: "merged"
-};
-const ALARM_KEY = { warn: "warning", bad: "error" };
-function glyphColor(row) {
-  const card = row.card;
-  const alarm = card === null || card.detail === "" ? undefined : ALARM_KEY[card.tone];
-  return alarm ?? ROLE_KEY[row.entry.role];
-}
-function detailText(ui, tone, detail) {
-  const { Text } = ui;
-  return tone === "bad" ? h(Text, {
-    color: "error",
-    wrap: "truncate"
-  }, detail) : h(Text, {
-    dimColor: true,
-    wrap: "truncate"
-  }, detail);
-}
-function terminalGroup(ui, item, button) {
-  const { Box, Text } = ui;
-  const { entry, card } = item.row;
-  const tone = card?.tone ?? "idle";
-  return h(Box, {
-    key: `row-${entry.pane}`,
-    flexDirection: "column"
-  }, h(Box, {
-    flexDirection: "row",
-    columnGap: 1
-  }, h(Text, {
-    color: glyphColor(item.row)
-  }, GLYPH$2[entry.icon]), h(Text, {
-    bold: true
-  }, entry.title), detailText(ui, tone, card?.detail ?? ""), h(Box, {
-    flexGrow: 1
-  }), button(item.row)), linesOf$1(item).map((line, i) => h(Box, {
-    key: `now-${entry.pane}-${i}`,
-    flexDirection: "row",
-    columnGap: 1,
-    paddingLeft: 2
-  }, h(Text, {
-    wrap: "truncate"
-  }, line.label), h(Box, {
-    flexGrow: 1
-  }), h(Text, {
-    dimColor: true
-  }, line.value))));
-}
-function nowTerminal(ui, now, button) {
-  if (now.length === 0)
-    return null;
-  const { Box, Text } = ui;
-  const running = now.filter((item) => !item.needsYou);
-  const waiting = now.filter((item) => item.needsYou);
-  return [
-    running.length === 0 ? null : h(Box, {
-      key: "now",
-      flexDirection: "column"
-    }, h(Text, {
-      bold: true,
-      dimColor: true
-    }, hubWords().now), running.map((item) => terminalGroup(ui, item, button))),
-    waiting.length === 0 ? null : h(Box, {
-      key: "needs-you",
-      flexDirection: "column"
-    }, h(Text, {
-      bold: true,
-      dimColor: true
-    }, hubWords().attention), waiting.map((item) => terminalGroup(ui, item, button)))
-  ];
-}
-
-const inSection = (rows, section) => rows.filter((row) => row.entry.section === section);
-function rowControls(ui, view, opts) {
-  const { Box, Button } = ui;
-  const { row, panes } = opts;
-  const pane = row.entry.pane;
-  const words = hubWords();
-  const edge = (controls) => h(Box, {
-    flexDirection: "row",
-    columnGap: 1,
-    flexShrink: 0
-  }, controls);
-  if (panes === null)
-    return edge(h(Button, {
-      key: `show-${pane}`,
-      label: words.show,
-      variant: "secondary",
-      onPress: () => view.actions.onHide({ pane, isHidden: false })
-    }));
-  const up = panes.indexOf(pane) > 0 ? [h(Button, {
-    key: `up-${pane}`,
-    label: words.up,
-    variant: "secondary",
-    onPress: () => view.actions.onMove({ pane, panes })
-  })] : [];
-  return edge([...up, h(Button, {
-    key: `hide-${pane}`,
-    label: words.hide,
-    variant: "secondary",
-    onPress: () => view.actions.onHide({ pane, isHidden: true })
-  })]);
-}
-function editBar(ui, view) {
-  const { Box, Button, Text } = ui;
-  const words = hubWords();
-  if (!view.isEditing) {
-    return h(Box, {
-      key: "edit",
-      flexDirection: "row",
-      alignItems: "center",
-      columnGap: 2
-    }, h(Box, {
-      flexGrow: 1
-    }), h(Button, {
-      key: "customize",
-      label: words.customize,
-      plain: true,
-      dimColor: true,
-      onPress: () => view.actions.onEdit(true)
-    }));
-  }
-  return h(Box, {
-    key: "edit",
-    flexDirection: "column",
-    rowGap: 1
-  }, h(Text, {
-    key: "edit-line",
-    dimColor: true
-  }, words.editLine), h(Box, {
-    key: "edit-buttons",
-    flexDirection: "row",
-    columnGap: 1
-  }, h(Button, {
-    key: "customize-done",
-    label: words.done,
-    variant: "primary",
-    onPress: () => view.actions.onEdit(false)
-  }), h(Button, {
-    key: "customize-reset",
-    label: words.reset,
-    variant: "secondary",
-    onPress: () => view.actions.onReset()
-  })));
-}
-const nowRows = (view) => view.isEditing ? [] : view.now;
-function sectionRows(view) {
-  const lifted = new Set(nowRows(view).map((item) => item.row.entry.pane));
-  return view.rows.filter((row) => !lifted.has(row.entry.pane));
-}
-function groupsOf$2(view) {
-  const words = hubWords();
-  const rows = sectionRows(view);
-  const sections = SECTIONS.map((section) => ({ key: section, label: words.sections[section], rows: inSection(rows, section), isHiddenGroup: false }));
-  const hidden = view.isEditing && view.hidden.length > 0 ? [{ key: "hidden", label: words.hidden, rows: view.hidden, isHiddenGroup: true }] : [];
-  return [...sections, ...hidden].filter((group) => group.rows.length > 0);
-}
-function terminalButtons(ui, view, opts) {
-  const { Button } = ui;
-  const { row, panes } = opts;
-  const pane = row.entry.pane;
-  const words = hubWords();
-  if (panes === null)
-    return h(Button, {
-      key: `show-${pane}`,
-      label: words.show,
-      variant: "secondary",
-      onPress: () => view.actions.onHide({ pane, isHidden: false })
-    });
-  if (!view.isEditing) {
-    const hotkey = row.hotkey === null ? {} : { hotkey: row.hotkey };
-    return h(Button, {
-      key: `open-${pane}`,
-      label: words.open,
-      variant: "secondary",
-      ...hotkey,
-      onPress: () => view.actions.onOpen(pane)
-    });
-  }
-  const up = panes.indexOf(pane) > 0 ? [h(Button, {
-    key: `up-${pane}`,
-    label: words.up,
-    variant: "secondary",
-    onPress: () => view.actions.onMove({ pane, panes })
-  })] : [];
-  return [...up, h(Button, {
-    key: `hide-${pane}`,
-    label: words.hide,
-    variant: "secondary",
-    onPress: () => view.actions.onHide({ pane, isHidden: true })
-  })];
-}
-function terminalRow$3(ui, view, opts) {
-  const { Box, Text } = ui;
-  const { row } = opts;
-  const card = row.card;
-  const hasDetail = card !== null && card.detail !== "";
-  return h(Box, {
-    key: `row-${row.entry.pane}`,
-    flexDirection: "row",
-    columnGap: 1
-  }, h(Text, {
-    color: glyphColor(row)
-  }, GLYPH$2[row.entry.icon]), h(Text, {
-    bold: true
-  }, row.entry.title), row.entry.badge === null ? null : h(Text, {
-    color: "permission"
-  }, row.entry.badge), hasDetail ? detailText(ui, card.tone, card.detail) : h(Text, {
-    dimColor: true,
-    wrap: "truncate"
-  }, row.entry.hint), h(Box, {
-    flexGrow: 1
-  }), terminalButtons(ui, view, opts));
-}
-function terminalFold(ui, view, group) {
-  const { Box, Button, Text } = ui;
-  if (view.isEditing)
-    return h(Text, {
-      bold: true,
-      dimColor: true
-    }, group.label);
-  const isOpen = view.isUpkeepOpen;
-  return h(Box, {
-    flexDirection: "row",
-    columnGap: 1
-  }, h(Button, {
-    key: `fold-${group.key}`,
-    label: group.label,
-    plain: true,
-    dimColor: true,
-    onPress: () => view.actions.onFold(!view.isUpkeepOpen)
-  }), h(Text, {
-    dimColor: true
-  }, isOpen ? "▾" : hubWords().folded(group.rows.map((row) => row.entry.title))));
-}
-function terminalTree$1(ui, view) {
-  const { Box, Button, Text } = ui;
-  const now = nowRows(view);
-  const focus = view.focus;
-  const said = now.length > 0 ? null : focus;
-  const words = hubWords();
-  return h(Box, {
-    flexDirection: "column",
-    rowGap: 1
-  }, h(Box, {
-    flexDirection: "row",
-    columnGap: 2
-  }, h(Text, {
-    color: "claude",
-    bold: true
-  }, "modz"), focus === null && !isFirstRun(view) ? h(Text, {
-    dimColor: true
-  }, words.idleTitle) : null, said === null ? null : h(Text, {
-    dimColor: true
-  }, `${words.now} · ${said.row.entry.title}`), said === null ? null : detailText(ui, said.tone, said.row.card?.detail ?? ""), h(Box, {
-    flexGrow: 1
-  }), h(Text, {
-    dimColor: true
-  }, view.meta)), focus === null || view.isEditing ? null : h(Button, {
-    key: `open-focus-${focus.row.entry.pane}`,
-    label: words.openPane(focus.row.entry.title),
-    variant: "primary",
-    onPress: () => view.actions.onOpen(focus.row.entry.pane)
-  }), nowTerminal(ui, now, (row) => terminalButtons(ui, view, { row, panes: [] })), firstRun(ui, view), groupsOf$2(view).map((group) => {
-    const panes = group.isHiddenGroup ? null : group.rows.map((row) => row.entry.pane);
-    const isShut = group.key === FOLDED_SECTION && !view.isUpkeepOpen && !view.isEditing;
-    return h(Box, {
-      key: `section-${group.key}`,
-      flexDirection: "column"
-    }, group.key === FOLDED_SECTION ? terminalFold(ui, view, group) : h(Text, {
-      bold: true,
-      dimColor: true
-    }, group.label), isShut ? null : group.rows.map((row) => terminalRow$3(ui, view, { row, panes })));
-  }), editBar(ui, view));
-}
-function hubTree(ui, view) {
-  return view.surface === "desktop" && "Svg" in ui ? desktopTree$1(ui, view) : terminalTree$1(ui, view);
-}
-
-const ENGLISH = {
-  words: new Set("the a an and of to is are was were be been it its that which you your we they there their has have had will would can could should not but on at by our this these those than".split(" "))
-};
-const TURKISH = {
-  words: new Set("ve bir bu şu o da de ki ile için gibi daha çok ama veya ya mi mı mu mü ne var yok olan olarak değil kadar sonra önce her en ben sen biz siz".split(" ")),
-  letters: /[çğıöşü]/
-};
-const NAMED$1 = [
-  { pattern: /^(en|english|ingilizce)\b/i, target: undefined },
-  { pattern: /^(tr|turkish|türkçe|turkce)\b/i, target: { name: "Turkish", profile: TURKISH } }
-];
-const MIN_WORDS = 30;
-const SAMPLE_CHARS = 4000;
-const PROSE_SHARE = 0.2;
-function targetOf$1(opts) {
-  if (typeof opts.setting === "string" && opts.setting.trim() !== "") {
-    const name = opts.setting.trim();
-    const named = NAMED$1.find((entry) => entry.pattern.test(name));
-    return named ? named.target : { name };
-  }
-  return opts.uiLang === "tr" ? { name: "Turkish", profile: TURKISH } : undefined;
-}
-const wordsOf$2 = (text) => text.slice(0, SAMPLE_CHARS).toLowerCase().match(/\p{L}+/gu) ?? [];
-function shareOf$2(words, profile) {
-  const hits = words.filter((word) => profile.words.has(word) || profile.letters?.test(word) === true).length;
-  return hits / words.length;
-}
-function needsReminder(opts) {
-  const words = wordsOf$2(opts.text);
-  if (words.length < MIN_WORDS || shareOf$2(words, ENGLISH) < PROSE_SHARE)
-    return false;
-  return opts.target.profile === undefined || shareOf$2(words, opts.target.profile) < PROSE_SHARE;
-}
-const reminderOf = (target) => `Reply in ${target.name}, the user's language; keep code, paths and identifiers as they are. ` + `Write each tool call's description in ${target.name} too, in plain words.`;
-const whyReminderOf = (target) => {
-  const language = target === undefined ? "the user's language" : target.name;
-  return `The person follows your work step by step and has never coded. Before each tool call or batch of calls, write ` + `one short sentence in ${language} (at most 15 words, no sizes or file lists) saying what you are about to do and why, in everyday words. ` + `Write each tool call's description the same way: what it does and what for. ` + `End the turn with a short summary they take in at a glance: at most four lines, each one fact (what you did, ` + `the result, what is left or needs them). When the work had three or more parts or used helper agents, put a ` + `small text tree above the summary: the job, its parts with ✓ or ✗, and who did each part.`;
-};
-
-let armed;
-async function languageSetting($) {
-  try {
-    return (await $.settings.read()).language;
-  } catch (cause) {
-    $.ui.log(`modz: the language setting could not be read: ${String(cause)}`, { to: "debug" });
-    return;
-  }
-}
-const MAIN = "main";
-const unasked = new Set;
-function wireLanguageKeeper(on, options) {
-  const keepsLanguage = options.keepReplyLanguage !== false;
-  const asksWhy = options.sayWhy === true;
-  if (!keepsLanguage && !asksWhy)
-    return;
-  on("turn.start", async ($, e, next) => {
-    const agentId = e.agentId;
-    if (asksWhy)
-      unasked.add(agentId ?? MAIN);
-    if (agentId === undefined)
-      armed = targetOf$1({ setting: await languageSetting($), uiLang: lang$2() });
-    return next(e);
-  });
-  on("tool.call", async (_$, e, next) => {
-    const result = await next(e);
-    if (next.origin.plugin !== "engine")
-      return result;
-    const why = asksWhy && unasked.delete(e.agentId ?? MAIN) ? [whyReminderOf(armed)] : [];
-    const target = armed;
-    const needsLanguage = keepsLanguage && target !== undefined && e.agentId === undefined && typeof result.text === "string" && needsReminder({ text: result.text, target });
-    if (needsLanguage)
-      armed = undefined;
-    const added = [...why, ...needsLanguage && target !== undefined ? [reminderOf(target)] : []];
-    if (added.length === 0 || result.deny !== undefined)
-      return result;
-    return { ...result, context: [...result.context ?? [], ...added] };
-  });
-}
-
-let current$4 = "en";
-const langOf$5 = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
-function setLang$5(value) {
-  current$4 = langOf$5(value);
-  return current$4;
-}
-const upper$2 = (text) => text.toLocaleUpperCase(current$4);
-
-const plural$5 = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const BRAND = { chatgpt: "ChatGPT", gemini: "Gemini" };
-const STATES$3 = [
-  ["running", "working"],
-  ["waiting", "waiting"],
-  ["quiet", "quiet"],
-  ["done", "done"],
-  ["failed", "failed"],
-  ["stopped", "stopped"],
-  ["ended", "ended with no result known"]
-];
-const crewSay$2 = (c) => {
-  const parts = STATES$3.filter(([key]) => (c[key] ?? 0) > 0);
-  if (parts.length === 1)
-    return c.total === 1 ? `1 helper agent ${parts[0][1]}` : `All ${c.total} helper agents ${parts[0][1]}`;
-  return `Of ${c.total} helper agents, ${parts.map(([key, word]) => `${c[key] ?? 0} ${word}`).join(", ")}`;
-};
-const en = {
-  pane: "Agents",
-  backdropAlt: "The sky and far hills of the session strip, by the hour: embers rise while Claude works",
-  command: "Open or close the Agents panel: who is doing what, what the finished ones found; time and cost, quiet-agent warning; message, stop and new task",
-  cost: "Cost",
-  tokens: "Tokens",
-  time: "Time",
-  running: "Running",
-  silentGroup: "Quiet",
-  finished: "Finished",
-  planned: "Planned",
-  emptyTitle: "No agents yet",
-  paneFailed: "The pane could not be drawn; here is the plain list.",
-  moreAgents: (n) => `+${n} more ${n === 1 ? "agent" : "agents"}`,
-  empty: "Hand out a task and a crab gets to work: its status, progress and cost show here live.",
-  round: "round",
-  failed: "failed",
-  aborted: "stopped",
-  tokensWord: "tokens",
-  isRunning: "running",
-  isFinished: "done",
-  opened: "Agents panel opened.",
-  closed: "Agents panel closed.",
-  done: "Done",
-  plan: "Plan",
-  design: "Design",
-  tasks: "Tasks",
-  review: "Review",
-  agents: "Agents",
-  busy: "running",
-  total: "total",
-  completed: "completed",
-  starting: "starting",
-  mainName: "Main session",
-  mainType: "this chat",
-  mainTask: "The work in this chat",
-  dismiss: "Close",
-  brief: "Task",
-  history: "Steps",
-  context: "memory",
-  efforts: { minimal: "minimal thinking", low: "light thinking", medium: "medium thinking", high: "deep thinking", xhigh: "very deep thinking", max: "deepest thinking" },
-  cheerFailed: "(×_×) did not finish",
-  show: "Show",
-  details: "Details",
-  thinking: "Thinking",
-  doing: { read: "Reading", edit: "Editing", run: "Running a command", agent: "Working with an agent", other: "Using a tool" },
-  files: "Files",
-  moreFiles: (n) => `+${plural$5(n, "more file", "more files")}`,
-  showAll: "Show all",
-  stepsWord: "steps",
-  modelWord: "model",
-  saysEnded: "How it ended",
-  ago: (span) => `${span} ago`,
-  now: "now",
-  look: "Look",
-  failedNow: "failed",
-  newTask: "New task",
-  agentLabel: "Agent",
-  taskLabel: "Task",
-  taskHint: "Describe the work, Enter starts it",
-  start: "start",
-  cancel: "Cancel",
-  noTypes: "No agent types known yet.",
-  noDescription: "No description.",
-  spawnFailed: "Could not start the agent",
-  builtins: { "general-purpose": "Research, search and multi-step work", Explore: "Scans the code fast, changes nothing", Plan: "Plans how the work will be done" },
-  sources: { "built-in": "built-in", plugin: "plugin", project: "project", user: "user" },
-  shareOf: (share) => `≈${share}% of the 5-hour usage allowance`,
-  logOpen: "Every step",
-  after: (list) => `after ${list}`,
-  tools: (n) => plural$5(n, "step", "steps"),
-  errors: (n) => `${n} failed`,
-  crew: (n) => plural$5(n, "helper agent", "helper agents"),
-  stripCost: "cost",
-  stripTokens: "tokens",
-  stripTime: "working time",
-  rowDoing: { read: "reading", search: "searching", edit: "writing", run: "running a command", test: "checking", save: "saving a version", web: "on the internet", message: "sending word", agent: "leading agents", wait: "waiting", other: "thinking" },
-  trades: { read: "reading", write: "writing", search: "searching", scout: "exploring", build: "coding", run: "commands", test: "checking", ship: "saving and sending", web: "web research", radio: "messaging", lead: "team lead", plan: "planning", review: "review", design: "design", guard: "security", cook: "general work" },
-  rowStep: (done, total) => `step ${done}/${total}`,
-  rowPlan: (at, of, subject) => `Step ${at} of ${of}: ${subject}`,
-  aboutWhy: "Why",
-  headerWhy: (at, of, subject) => `Working on step ${at} of ${of}: ${subject}`,
-  aboutForRequest: "for the task you gave in this chat",
-  aboutLog: "Its record",
-  aboutLogText: "on your computer, in this file",
-  aboutLearns: "Does it learn",
-  aboutLearnsText: (written) => `it remembers within this chat; nothing reaches other chats by itself. What stays is the files it wrote${written > 0 ? ` (${written})` : ""}.`,
-  rowEnded: { done: "finished", failed: "failed", stopped: "stopped", gone: "ended with no result known" },
-  stripPlan: "Plan",
-  stripPlanDone: (total) => `all ${plural$5(total, "step", "steps")} done`,
-  stripPlanAt: (at, total) => `Step ${at} of ${total}`,
-  stripWeek: "weekly allowance",
-  stripFive: "5-hour allowance",
-  stripRunsOut: (when) => `at this pace runs out ${when}`,
-  stripResets: (when) => `resets ${when}`,
-  stripFull: "used up",
-  stripPace: { label: "At this pace", ends: (allowance, when) => `${allowance} runs out around ${when}`, full: (allowance) => `${allowance} used up`, lasts: (allowance) => `the ${allowance} lasts until it resets` },
-  stripUsed: (n) => `${n}% used`,
-  stripHelpers: (n) => `${plural$5(n, "helper agent", "helper agents")} working`,
-  andMore: (first, n) => `${first} and ${plural$5(n, "more task", "more tasks")}`,
-  stripTeamPress: "Team messages",
-  stripDays: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
-  stripResting: { sleeping: "asleep", working: "working", happy: "pleased", worried: "uneasy" },
-  stripCard: { done: "done", now: "under way now", next: "up next", by: "Worked on by", task: "Task", where: "Where", doing: "Now", time: "Time", cost: "Cost", main: "Claude, this chat itself", ended: "finished, leaving", failed: "failed, leaving", stopped: "stopped, leaving", gone: "ended with no result known, leaving" },
-  stripTeam: {
-    fresh: (n) => `${n} new`,
-    away: (name) => `${name} is not working right now`,
-    working: "working now",
-    isWorking: (name) => `${name} is working now`,
-    worked: (name, ago) => `${name} worked ${ago}`,
-    on: (branch) => `on the line of work ${branch}`,
-    more: (n) => `and ${n} more on this project`,
-    wrote: (name) => `${name} wrote`,
-    aiWrote: (name) => `${name}'s AI wrote`
-  },
-  hubCrew: (running, ended) => `${running} ${running === 1 ? "helper agent" : "helper agents"} working${ended > 0 ? ` · ${ended} done` : ""}`,
-  hubEnded: (n) => `${n} ${n === 1 ? "helper" : "helpers"} done`,
-  hubLast: (task) => `the last one: ${task}`,
-  pct: (n) => `${n}%`,
-  minutes: (n) => `${n} min`,
-  seconds: (n) => `${n}s`,
-  hours: (n) => `${n} h`,
-  quiet: (span) => `no word for ${span}`,
-  waits: { own: "waiting on its own background work", message: "waiting for a message", child: (name) => `waiting on its sub-agent: ${name}` },
-  stopWho: (name) => `Stop ${name}`,
-  messageTo: (name) => `Message ${name}, Enter sends`,
-  you: "You",
-  answering: (name) => `${name} is answering…`,
-  followUp: (name) => `Ask ${name} a follow-up, Enter sends`,
-  launched: (name) => `${name} got to work`,
-  denied: (reason) => `Refused: ${reason}`,
-  decimal: ".",
-  crewSay: crewSay$2,
-  inChat: (said) => `This chat: ${said}`,
-  inAsk: (said) => `This request: ${said}`,
-  soloSay: (isRunning) => isRunning ? "Claude is doing this itself, with no helper agents" : "No helper agents in this chat",
-  spentBy: (isCrew) => isCrew ? "These agents" : "This chat",
-  shareUsed: (pct) => `${pct} of the 5-hour allowance`,
-  atLeast: (sum) => `at least ${sum}`,
-  saysNow: "Now",
-  lastSaid: "Last said",
-  saysFound: "Result",
-  saysStopped: "Last step",
-  agentShare: (pct) => `this agent's share of the 5-hour allowance ${pct}`,
-  message: "Message",
-  send: "send",
-  stop: "Stop",
-  delivered: "Message delivered",
-  stopAsked: "Stop requested",
-  stopRefused: "Stop refused",
-  stopFailed: "Could not stop this agent",
-  notDelivered: (reason) => `Not delivered: ${reason}`,
-  chats: {
-    title: "Other chats",
-    waitingTitle: "Waiting on you",
-    waiting: (span) => span ? `waiting ${span}` : "waiting",
-    states: { working: "working", idle: "idle" },
-    untitled: "New chat",
-    more: (n) => `+${n} more`,
-    agentsTitle: "Agents in other chats",
-    emptyHere: "No agents in this chat",
-    hubWaits: (n) => n === 1 ? "1 chat waits" : `${n} chats wait`,
-    hubWorks: (n) => n === 1 ? "1 chat working" : `${n} chats working`
-  },
-  outside: {
-    badges: { chatgpt: "ChatGPT", gemini: "Gemini" },
-    states: { starting: "starting", running: "working", done: "done", failed: "failed" },
-    maybeWaiting: (app) => `may be waiting for your permission, or running one long command: look at the ${app} window`,
-    left: (app) => `the Claude helper left; ${app} was still working when last seen`,
-    short: { wait: "may be waiting", left: "last seen working" },
-    hint: { wait: (app) => `Waiting for your permission, or running one long command? Look at the ${app} window`, left: (app) => `the Claude helper left; ${app} may still be at work on its own` },
-    where: {
-      codex: "this Mac's command line (Codex)",
-      notInApp: "it does not show in the ChatGPT app",
-      agy: (title) => title ? `in the Antigravity app, in the chat '${title}'` : "in the Antigravity app"
-    },
-    lands: "the result will be written to",
-    report: "Report",
-    lastMessage: "Codex's last message",
-    tokens: (app, n) => `${app} used ${n} tokens`,
-    helperModel: (model) => `Claude helper: ${model}`,
-    stopNote: (app) => `Stopping ends only the Claude helper; the work in ${app} goes on`,
-    handed: (counts) => counts.map(([n, worker], i) => i === 0 ? `${n} of them handed the work to ${BRAND[worker]}` : `${n} to ${BRAND[worker]}`).join(", ")
-  },
-  crab: {
-    moods: { sleeping: "napping", working: "working", happy: "happy", worried: "worried" }
-  }
-};
-
-const STATES$2 = [
-  ["running", "работает", "работают"],
-  ["waiting", "ждёт", "ждут"],
-  ["quiet", "молчит", "молчат"],
-  ["done", "закончил", "закончили"],
-  ["failed", "не справился", "не справились"],
-  ["stopped", "остановлен", "остановлены"],
-  ["ended", "закрыт без итога", "закрыты без итога"]
-];
-const crewSay$1 = (c) => {
-  const parts = STATES$2.filter(([key]) => (c[key] ?? 0) > 0);
-  if (parts.length === 1)
-    return c.total === 1 ? `1 агент-помощник ${parts[0][1]}` : `Все агенты-помощники (${c.total}) ${parts[0][2]}`;
-  return `Из ${c.total} агентов-помощников: ${parts.map(([key, one, many]) => `${c[key] === 1 ? one : many} ${c[key] ?? 0}`).join(", ")}`;
-};
-const ru = {
-  ...en,
-  pane: "Агенты",
-  backdropAlt: "Небо и дальние холмы полосы сеанса по времени суток: пока Claude работает, поднимаются искры",
-  command: "Открыть или закрыть панель агентов: кто что делает и что нашли завершённые; время и стоимость, предупреждение о молчащем агенте; сообщение, остановка и новая задача",
-  cost: "Стоимость",
-  tokens: "Токены",
-  time: "Время",
-  running: "Работают",
-  silentGroup: "Молчат",
-  finished: "Завершены",
-  planned: "Запланированы",
-  emptyTitle: "Агентов пока нет",
-  paneFailed: "Панель не отрисовалась, вот простой список.",
-  moreAgents: (n) => `ещё агентов: ${n}`,
-  empty: "Дай задачу, и краб возьмётся за дело: статус, прогресс и стоимость появятся здесь.",
-  round: "раунд",
-  failed: "не справился",
-  aborted: "остановлен",
-  tokensWord: "токенов",
-  isRunning: "работает",
-  isFinished: "завершён",
-  opened: "Панель агентов открыта.",
-  closed: "Панель агентов закрыта.",
-  done: "Готово",
-  plan: "План",
-  design: "Дизайн",
-  tasks: "Задачи",
-  review: "Ревью",
-  agents: "Агенты",
-  busy: "в работе",
-  total: "всего",
-  completed: "готово",
-  starting: "запуск",
-  mainName: "Главная сессия",
-  mainType: "этот чат",
-  mainTask: "Работа в этом чате",
-  dismiss: "Закрыть",
-  brief: "Задача",
-  history: "Шаги",
-  context: "память",
-  thinking: "Думает",
-  doing: { read: "Читает", edit: "Правит", run: "Выполняет команду", agent: "Работает с агентом", other: "Использует инструмент" },
-  files: "Файлы",
-  moreFiles: (n) => `ещё файлов: ${n}`,
-  showAll: "Показать всё",
-  stepsWord: "шаги",
-  modelWord: "модель",
-  saysEnded: "Чем закончилось",
-  ago: (span) => `${span} назад`,
-  efforts: { minimal: "минимальное обдумывание", low: "лёгкое обдумывание", medium: "среднее обдумывание", high: "глубокое обдумывание", xhigh: "очень глубокое обдумывание", max: "самое глубокое обдумывание" },
-  cheerFailed: "(×_×) не вышло",
-  show: "Показать",
-  details: "Подробнее",
-  now: "сейчас",
-  look: "Открыть",
-  failedNow: "не справился",
-  newTask: "Новая задача",
-  agentLabel: "Агент",
-  taskLabel: "Задача",
-  taskHint: "Опиши работу, Enter запустит",
-  start: "запустить",
-  cancel: "Отмена",
-  noTypes: "Типы агентов пока не известны.",
-  noDescription: "Без описания.",
-  spawnFailed: "Не удалось запустить агента",
-  builtins: { "general-purpose": "Исследование, поиск и многошаговая работа", Explore: "Быстрый поиск по коду, только чтение", Plan: "Составляет план реализации" },
-  sources: { "built-in": "встроенный", plugin: "плагин", project: "проект", user: "пользователь" },
-  shareOf: (share) => `≈${share}% лимита 5ч`,
-  logOpen: "Все шаги",
-  after: (list) => `после ${list}`,
-  tools: (n) => `шагов: ${n}`,
-  errors: (n) => `не справились: ${n}`,
-  crew: (n) => `агентов-помощников: ${n}`,
-  stripCost: "стоимость",
-  stripTokens: "токены",
-  stripTime: "время работы",
-  rowDoing: { read: "читает", search: "ищет", edit: "пишет", run: "выполняет команду", test: "проверяет", save: "сохраняет версию", web: "в интернете", message: "передаёт сообщение", agent: "ведёт агентов", wait: "ждёт", other: "думает" },
-  trades: { read: "чтение", write: "тексты", search: "поиск", scout: "разведка", build: "код", run: "команды", test: "проверка", ship: "сохранение и отправка", web: "поиск в интернете", radio: "связь", lead: "руководство", plan: "планирование", review: "разбор", design: "дизайн", guard: "безопасность", cook: "общая работа" },
-  rowStep: (done, total) => `шаг ${done}/${total}`,
-  rowPlan: (at, of, subject) => `Шаг ${at} из ${of}: ${subject}`,
-  aboutWhy: "Зачем",
-  headerWhy: (at, of, subject) => `Работают над шагом ${at} из ${of}: ${subject}`,
-  aboutForRequest: "для задачи из этого чата",
-  aboutLog: "Запись",
-  aboutLogText: "на вашем компьютере, в этом файле",
-  aboutLearns: "Учится ли он",
-  aboutLearnsText: (written) => `помнит в этом чате; в другие чаты само ничего не переходит. Остаются его файлы${written > 0 ? ` (${written})` : ""}.`,
-  rowEnded: { done: "закончил", failed: "не справился", stopped: "остановлен", gone: "закрыт без итога" },
-  stripPlan: "План",
-  stripPlanDone: (total) => `все шаги готовы (${total})`,
-  stripPlanAt: (at, total) => `Шаг ${at} из ${total}`,
-  stripWeek: "недельный лимит",
-  stripFive: "лимит на 5 часов",
-  stripRunsOut: (when) => `при таком темпе кончится ${when}`,
-  stripResets: (when) => `обновится ${when}`,
-  stripFull: "исчерпан",
-  stripPace: { label: "При таком темпе", ends: (allowance, when) => `${allowance} кончится около ${when}`, full: (allowance) => `${allowance} исчерпан`, lasts: (allowance) => `${allowance}: хватит до обновления` },
-  stripUsed: (n) => `использовано ${n}%`,
-  stripHelpers: (n) => `помощников за работой: ${n}`,
-  andMore: (first, n) => `${first} и ещё задач: ${n}`,
-  stripTeamPress: "Сообщения команды",
-  stripDays: ["вс", "пн", "вт", "ср", "чт", "пт", "сб"],
-  stripResting: { sleeping: "спит", working: "работает", happy: "доволен", worried: "встревожен" },
-  stripCard: { done: "готово", now: "идёт сейчас", next: "следующий", by: "Работали", task: "Задача", where: "Где", doing: "Сейчас", time: "Время", cost: "Стоимость", main: "Claude, сам этот чат", ended: "закончил, уходит", failed: "не справился, уходит", stopped: "остановлен, уходит", gone: "закрыт без итога, уходит" },
-  stripTeam: {
-    fresh: (n) => `новых: ${n}`,
-    away: (name) => `${name} сейчас не работает`,
-    working: "работает сейчас",
-    isWorking: (name) => `${name} работает сейчас`,
-    worked: (name, ago) => `${name} работал(а) ${ago}`,
-    on: (branch) => `ветка работы ${branch}`,
-    more: (n) => `и ещё ${n} в этом проекте`,
-    wrote: (name) => `${name} написал(а)`,
-    aiWrote: (name) => `ИИ пользователя ${name} написал`
-  },
-  hubCrew: (running, ended) => `работает агентов-помощников: ${running}${ended > 0 ? ` · готово: ${ended}` : ""}`,
-  hubEnded: (n) => `помощников закончили: ${n}`,
-  hubLast: (task) => `последний: ${task}`,
-  minutes: (n) => `${n} мин`,
-  seconds: (n) => `${n} с`,
-  hours: (n) => `${n} ч`,
-  quiet: (span) => `нет вестей ${span}`,
-  waits: { own: "ждёт свою фоновую работу", message: "ждёт сообщения", child: (name) => `ждёт своего под-агента: ${name}` },
-  stopWho: (name) => `Остановить ${name}`,
-  messageTo: (name) => `Написать ${name}, Enter отправит`,
-  you: "Вы",
-  answering: (name) => `${name} отвечает…`,
-  followUp: (name) => `Задать ${name} ещё вопрос, Enter отправит`,
-  launched: (name) => `${name} взялся за дело`,
-  denied: (reason) => `Отклонено: ${reason}`,
-  decimal: ",",
-  crewSay: crewSay$1,
-  inChat: (said) => `В этом чате: ${said}`,
-  inAsk: (said) => `В этом запросе: ${said}`,
-  soloSay: (isRunning) => isRunning ? "Claude делает это сам, без агентов-помощников" : "В этом чате нет агентов-помощников",
-  spentBy: (isCrew) => isCrew ? "Эти агенты" : "Этот чат",
-  shareUsed: (pct) => `${pct} от 5-часового лимита`,
-  atLeast: (sum) => `не менее ${sum}`,
-  saysNow: "Сейчас",
-  lastSaid: "Последнее сообщение",
-  saysFound: "Итог",
-  saysStopped: "Последний шаг",
-  agentShare: (pct) => `доля этого агента в 5-часовом лимите ${pct}`,
-  message: "Сообщение",
-  send: "отправить",
-  stop: "Остановить",
-  delivered: "Сообщение доставлено",
-  stopAsked: "Остановка запрошена",
-  stopRefused: "Остановка отклонена",
-  stopFailed: "Не удалось остановить агента",
-  notDelivered: (reason) => `Не доставлено: ${reason}`,
-  chats: {
-    title: "Другие чаты",
-    waitingTitle: "Ждут тебя",
-    waiting: (span) => span ? `ждёт ${span}` : "ждёт",
-    states: { working: "работает", idle: "свободен" },
-    untitled: "Новый чат",
-    more: (n) => `+${n} ещё`,
-    agentsTitle: "Агенты в других чатах",
-    emptyHere: "В этом чате агентов нет",
-    hubWaits: (n) => `чатов ждёт: ${n}`,
-    hubWorks: (n) => `чатов в работе: ${n}`
-  },
-  outside: {
-    badges: { chatgpt: "ChatGPT", gemini: "Gemini" },
-    states: { starting: "запускается", running: "работает", done: "готово", failed: "не справился" },
-    maybeWaiting: (app) => `возможно, ждёт вашего разрешения или выполняет одну долгую команду: загляните в окно ${app}`,
-    left: (app) => `помощник Claude завершился; ${app} при последней проверке ещё работал`,
-    short: { wait: "возможно, ждёт", left: "при последней проверке работал" },
-    hint: { wait: (app) => `Ждёт разрешения или выполняет долгую команду? Загляните в окно ${app}`, left: (app) => `помощник Claude завершился; ${app} может работать дальше сам` },
-    where: {
-      codex: "командная строка этого Mac (Codex)",
-      notInApp: "в приложении ChatGPT не видно",
-      agy: (title) => title ? `в приложении Antigravity, в чате «${title}»` : "в приложении Antigravity"
-    },
-    lands: "результат будет записан в",
-    report: "Отчёт",
-    lastMessage: "Последнее сообщение Codex",
-    tokens: (app, n) => `${app}: израсходовано токенов ${n}`,
-    helperModel: (model) => `Помощник Claude: ${model}`,
-    stopNote: (app) => `Остановка завершит только помощника Claude; работа в ${app} продолжится`,
-    handed: (counts) => `Передали работу: ${counts.map(([n, worker]) => `в ${BRAND[worker]} — ${n}`).join(", ")}`
-  },
-  crab: {
-    moods: { sleeping: "спит", working: "работает", happy: "доволен", worried: "волнуется" }
-  }
-};
-
-const VOWELS = "aeıioöuü";
-const HARMONY = { a: "ı", ı: "ı", e: "i", i: "i", o: "u", u: "u", ö: "ü", ü: "ü" };
-const BACK$2 = "aıou";
-const lastVowel = (lower) => [...lower].reverse().find((ch) => VOWELS.includes(ch)) ?? "i";
-const suffixed = (name, pick) => {
-  const lower = name.toLocaleLowerCase("tr");
-  const buffer = VOWELS.includes(lower.at(-1) ?? "") ? "y" : "";
-  return `${name}'${buffer}${pick(lastVowel(lower))}`;
-};
-const SAID_ACCUSATIVE = { ChatGPT: "ChatGPT'yi" };
-const accusative = (name) => SAID_ACCUSATIVE[name] ?? suffixed(name, (vowel) => HARMONY[vowel] ?? "i");
-const dative = (name) => suffixed(name, (vowel) => BACK$2.includes(vowel) ? "a" : "e");
-const ONES = ["", "i", "si", "ü", "ü", "i", "sı", "si", "i", "u"];
-const TENS = ["", "u", "si", "u", "ı", "si", "ı", "i", "i", "ı"];
-const HUNDRED = 100;
-const TEN = 10;
-const ofThem = (n) => {
-  const suffix = n % TEN ? ONES[n % TEN] : n % HUNDRED ? TENS[Math.floor(n % HUNDRED / TEN)] : "ü";
-  return `${n}'${suffix}`;
-};
-const TO = { chatgpt: "ChatGPT'ye", gemini: "Gemini'ye" };
-const STATES$1 = [
-  ["running", "çalışıyor"],
-  ["waiting", "bekliyor"],
-  ["quiet", "sessiz"],
-  ["done", "bitti"],
-  ["failed", "başarısız"],
-  ["stopped", "durduruldu"],
-  ["ended", "sonucu bilinmeden kapandı"]
-];
-const SINCE = { sn: "'dir", dk: "'dır", sa: "'tir" };
-const forSpan = (span) => `${span}${SINCE[span.split(" ").at(-1) ?? ""] ?? ""}`;
-const crewSay = (c) => {
-  const parts = STATES$1.filter(([key]) => (c[key] ?? 0) > 0);
-  if (parts.length === 1)
-    return c.total === 1 ? `1 yardımcı ajan ${parts[0][1]}` : `${c.total} yardımcı ajanın hepsi ${parts[0][1]}`;
-  return `${c.total} yardımcı ajandan ${parts.map(([key, word]) => `${ofThem(c[key] ?? 0)} ${word}`).join(", ")}`;
-};
-const tr = {
-  pane: "Ajanlar",
-  backdropAlt: "Oturum şeridinin gökyüzü ve uzak tepeleri, günün saatine göre: Claude çalışırken kıvılcımlar yükselir",
-  command: "Ajanlar panelini aç/kapat: kim ne yapıyor, bitenler ne buldu; süre ve maliyet, sessiz ajan uyarısı; mesaj, durdur ve yeni görev",
-  cost: "Maliyet",
-  tokens: "Token",
-  time: "Süre",
-  running: "Çalışıyor",
-  silentGroup: "Sessiz",
-  finished: "Bitti",
-  planned: "Planlı",
-  emptyTitle: "Henüz ajan yok",
-  paneFailed: "Panel çizilemedi, düz liste gösteriliyor.",
-  moreAgents: (n) => `+${n} ajan daha`,
-  empty: "Bir görev ver, bir yengeç işe koyulsun: durumu, ilerlemesi ve maliyeti burada canlı görünür.",
-  round: "tur",
-  failed: "başarısız",
-  aborted: "durduruldu",
-  tokensWord: "token",
-  isRunning: "çalışıyor",
-  isFinished: "bitti",
-  opened: "Ajanlar paneli açıldı.",
-  closed: "Ajanlar paneli kapandı.",
-  done: "Bitti",
-  plan: "Plan",
-  design: "Tasarım",
-  tasks: "Görevler",
-  review: "Gözden geçirme",
-  agents: "Ajanlar",
-  busy: "çalışıyor",
-  total: "toplam",
-  completed: "tamamlandı",
-  starting: "başlıyor",
-  mainName: "Ana oturum",
-  mainType: "bu sohbet",
-  mainTask: "Bu sohbetteki iş",
-  dismiss: "Kapat",
-  brief: "Görev",
-  history: "Adımlar",
-  context: "hafıza",
-  efforts: { minimal: "en az düşünme", low: "az düşünme", medium: "orta düşünme", high: "derin düşünme", xhigh: "çok derin düşünme", max: "en derin düşünme" },
-  cheerFailed: "(×_×) olmadı",
-  show: "Göster",
-  details: "Detay",
-  thinking: "Düşünüyor",
-  doing: { read: "Okuyor", edit: "Düzenliyor", run: "Komut çalıştırıyor", agent: "Ajanla çalışıyor", other: "Araç kullanıyor" },
-  files: "Dosyalar",
-  moreFiles: (n) => `+${n} dosya daha`,
-  showAll: "Tamamını göster",
-  stepsWord: "adım",
-  modelWord: "model",
-  saysEnded: "Nasıl bitti",
-  ago: (span) => `${span} önce`,
-  now: "şimdi",
-  look: "Bak",
-  failedNow: "başarısız",
-  newTask: "Yeni görev",
-  agentLabel: "Ajan",
-  taskLabel: "Görev",
-  taskHint: "İşi anlat, Enter başlatır",
-  start: "başlat",
-  cancel: "Vazgeç",
-  noTypes: "Henüz bilinen ajan türü yok.",
-  noDescription: "Açıklama yok.",
-  spawnFailed: "Ajan başlatılamadı",
-  builtins: { "general-purpose": "Araştırma, arama ve çok adımlı iş", Explore: "Kodu hızlıca tarar, hiçbir şeyi değiştirmez", Plan: "İşin nasıl yapılacağını planlar" },
-  sources: { "built-in": "yerleşik", plugin: "eklenti", project: "proje", user: "kullanıcı" },
-  shareOf: (share) => `5 saatlik hakkın ≈%${share} kadarı`,
-  logOpen: "Tüm adımlar",
-  after: (list) => `${list} sonrası`,
-  tools: (n) => `${n} adım`,
-  errors: (n) => `${n} başarısız`,
-  crew: (n) => `${n} yardımcı ajan`,
-  stripCost: "maliyet",
-  stripTokens: "token",
-  stripTime: "çalışma süresi",
-  rowDoing: { read: "okuyor", search: "arıyor", edit: "yazıyor", run: "komut çalıştırıyor", test: "kontrol ediyor", save: "sürüm kaydediyor", web: "internette", message: "haber gönderiyor", agent: "ajan yönetiyor", wait: "bekliyor", other: "düşünüyor" },
-  trades: { read: "okuma", write: "belge yazımı", search: "arama", scout: "keşif", build: "kod yazımı", run: "komut çalıştırma", test: "kontrol", ship: "kaydetme ve gönderme", web: "internet araştırması", radio: "haberleşme", lead: "ekip yönetimi", plan: "planlama", review: "inceleme", design: "tasarım", guard: "güvenlik", cook: "genel iş" },
-  rowStep: (done, total) => `adım ${done}/${total}`,
-  rowPlan: (at, of, subject) => `Adım ${at}/${of}: ${subject}`,
-  aboutWhy: "Neden",
-  headerWhy: (at, of, subject) => `Adım ${at}/${of} için çalışıyorlar: ${subject}`,
-  aboutForRequest: "bu sohbette verdiğin iş için",
-  aboutLog: "Kaydı",
-  aboutLogText: "bilgisayarında, bu dosyada",
-  aboutLearns: "Öğreniyor mu",
-  aboutLearnsText: (written) => `bu sohbette hatırlar; başka sohbete kendiliğinden geçmez. Kalan, yazdığı dosyalardır${written > 0 ? ` (${written} dosya)` : ""}.`,
-  rowEnded: { done: "işini bitirdi", failed: "başarısız", stopped: "durduruldu", gone: "sonucu bilinmeden kapandı" },
-  stripPlan: "Plan",
-  stripPlanDone: (total) => `${total} adımın hepsi bitti`,
-  stripPlanAt: (at, total) => `Adım ${at}/${total}`,
-  stripWeek: "haftalık hak",
-  stripFive: "5 saatlik hak",
-  stripRunsOut: (when) => `bu hızla ${when} biter`,
-  stripResets: (when) => `${when} yenilenir`,
-  stripFull: "doldu",
-  stripPace: { label: "Bu hızla", ends: (allowance, when) => `${allowance} ${when} civarı biter`, full: (allowance) => `${allowance} doldu`, lasts: (allowance) => `${allowance} yenilenene kadar yetiyor` },
-  stripUsed: (n) => `%${n} kullanıldı`,
-  stripHelpers: (n) => `${n} yardımcı ajan çalışıyor`,
-  andMore: (first, n) => `${first} ve ${n} iş daha`,
-  stripTeamPress: "Ekip mesajları",
-  stripDays: ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"],
-  stripResting: { sleeping: "uyuyor", working: "çalışıyor", happy: "keyifli", worried: "tedirgin" },
-  stripCard: { done: "bitti", now: "şu an sürüyor", next: "sırada", by: "Çalışan", task: "Görevi", where: "Nerede", doing: "Şu an", time: "Süre", cost: "Maliyet", main: "Claude, bu sohbetin kendisi", ended: "işini bitirdi, ayrılıyor", failed: "başarısız, ayrılıyor", stopped: "durduruldu, ayrılıyor", gone: "sonucu bilinmeden kapandı, ayrılıyor" },
-  stripTeam: {
-    fresh: (n) => `${n} yeni`,
-    away: (name) => `${name} şu an çalışmıyor`,
-    working: "şimdi çalışıyor",
-    isWorking: (name) => `${name} şimdi çalışıyor`,
-    worked: (name, ago) => `${name} ${ago} çalıştı`,
-    on: (branch) => `çalışma dalı ${branch}`,
-    more: (n) => `bu projede ${n} kişi daha`,
-    wrote: (name) => `${name} yazdı`,
-    aiWrote: (name) => `${name} adlı kişinin yapay zekâsı yazdı`
-  },
-  hubCrew: (running, ended) => `${running} yardımcı ajan çalışıyor${ended > 0 ? ` · ${ended} bitti` : ""}`,
-  hubEnded: (n) => `${n} yardımcı bitti`,
-  hubLast: (task) => `sonuncusu: ${task}`,
-  pct: (n) => `%${n}`,
-  minutes: (n) => `${n} dk`,
-  seconds: (n) => `${n} sn`,
-  hours: (n) => `${n} sa`,
-  quiet: (span) => `${forSpan(span)} ses yok`,
-  waits: { own: "kendi arka plan işini bekliyor", message: "mesaj bekliyor", child: (name) => `alt ajanını bekliyor: ${name}` },
-  stopWho: (name) => `${accusative(name)} durdur`,
-  messageTo: (name) => `${dative(name)} yaz, Enter gönderir`,
-  you: "Sen",
-  answering: (name) => `${name} yanıtlıyor…`,
-  followUp: (name) => `${dative(name)} devam sorusu sor, Enter gönderir`,
-  launched: (name) => `${name} işe koyuldu`,
-  denied: (reason) => `Reddedildi: ${reason}`,
-  decimal: ",",
-  crewSay,
-  inChat: (said) => `Bu sohbette: ${said}`,
-  inAsk: (said) => `Bu istekte: ${said}`,
-  soloSay: (isRunning) => isRunning ? "Claude bu işi kendisi yapıyor, yardımcı ajan yok" : "Bu sohbette yardımcı ajan yok",
-  spentBy: (isCrew) => isCrew ? "Bu ajanlar" : "Bu sohbet",
-  shareUsed: (pct) => `5 saatlik haktan ${pct}`,
-  atLeast: (sum) => `en az ${sum}`,
-  saysNow: "Şimdi",
-  lastSaid: "Son söylediği",
-  saysFound: "Sonuç",
-  saysStopped: "Son adımı",
-  agentShare: (pct) => `bu ajanın 5 saatlik haktan payı ${pct}`,
-  message: "Mesaj",
-  send: "gönder",
-  stop: "Durdur",
-  delivered: "Mesaj iletildi",
-  stopAsked: "Durdurma istendi",
-  stopRefused: "Durdurma reddedildi",
-  stopFailed: "Bu ajan durdurulamadı",
-  notDelivered: (reason) => `İletilemedi: ${reason}`,
-  chats: {
-    title: "Diğer sohbetler",
-    waitingTitle: "Seni bekliyor",
-    waiting: (span) => span ? `${span} bekliyor` : "bekliyor",
-    states: { working: "çalışıyor", idle: "boşta" },
-    untitled: "Yeni sohbet",
-    more: (n) => `+${n} daha`,
-    agentsTitle: "Diğer sohbetlerdeki ajanlar",
-    emptyHere: "Bu sohbette ajan yok",
-    hubWaits: (n) => `${n} sohbet bekliyor`,
-    hubWorks: (n) => `${n} sohbet çalışıyor`
-  },
-  outside: {
-    badges: { chatgpt: "ChatGPT", gemini: "Gemini" },
-    states: { starting: "başlıyor", running: "çalışıyor", done: "bitti", failed: "başarısız" },
-    maybeWaiting: (app) => `izin bekliyor olabilir ya da uzun bir komut çalıştırıyor: ${app} penceresine bak`,
-    left: (app) => `Claude yardımcısı ayrıldı; ${app} son görüldüğünde hâlâ çalışıyordu`,
-    short: { wait: "izin bekliyor olabilir", left: "son görüldüğünde çalışıyordu" },
-    hint: { wait: (app) => `İzin mi bekliyor, uzun bir komut mu çalıştırıyor? ${app} penceresine bak`, left: (app) => `Claude yardımcısı ayrıldı; ${app} kendi başına sürüyor olabilir` },
-    where: {
-      codex: "bu Mac'te, komut satırında (Codex)",
-      notInApp: "ChatGPT uygulamasında görünmez",
-      agy: (title) => title ? `Antigravity uygulamasında, '${title}' adlı sohbette` : "Antigravity uygulamasında"
-    },
-    lands: "sonuç şuraya yazılacak",
-    report: "Rapor",
-    lastMessage: "Codex'in son mesajı",
-    tokens: (app, n) => `${app} ${n} token kullandı`,
-    helperModel: (model) => `Claude yardımcısı: ${model}`,
-    stopNote: (app) => `Durdurursan yalnız Claude yardımcısı durur; ${app} penceresindeki iş sürer`,
-    handed: (counts) => `Bunlardan ${counts.map(([n, worker], i) => `${ofThem(n)} ${i === 0 ? "işi " : ""}${TO[worker]}`).join(", ")} verdi`
-  },
-  crab: {
-    moods: { sleeping: "uyuyor", working: "çalışıyor", happy: "mutlu", worried: "endişeli" }
-  }
-};
-
-const STRINGS = { tr, en, ru };
-let lang$1 = "en";
-const t = () => STRINGS[lang$1];
-const tradeWord = (a) => a.trade === undefined ? "" : t().trades[a.trade];
-const jobWord = (a) => a.trade === "cook" ? "" : tradeWord(a);
-const setLang$4 = (next) => {
-  lang$1 = next;
-  setLang$5(next);
-};
-const plainLang = () => lang$1 === "tr" ? "tr" : "en";
-const langOf$4 = (value) => {
-  if (typeof value !== "string" || !value.trim())
-    return null;
-  if (/^(tr|turk|türk)/i.test(value.trim()))
-    return "tr";
-  if (/^(ru|russian|рус)/i.test(value.trim()))
-    return "ru";
-  return "en";
-};
-
-const KILO = 1000;
-const MEGA = 1e6;
-const COST_WIDE = 10;
-const SECOND$6 = 1000;
-const MINUTE_S = 60;
-const HOUR_S = 3600;
-const EM_NARROW = 0.3;
-const EM_WIDE = 0.72;
-const EM_BODY = 0.56;
-const EM_FULL = 1;
-const WIDE$1 = /[\u1100-\u115F\u2E80-\u303E\u3041-\u33FF\u3400-\u4DBF\u4E00-\u9FFF\uA960-\uA97F\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF01-\uFF60\uFFE0-\uFFE6\u{1F300}-\u{1FAFF}\u{20000}-\u{3FFFD}]/u;
-const xml$1 = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] ?? c);
-const clip$2 = (s, max) => s.length > max ? s.slice(0, Math.max(1, max - 1)) + "…" : s;
-const charEm$2 = (ch) => {
-  if (WIDE$1.test(ch))
-    return EM_FULL;
-  if (/[\s.,:;'|!il1ıİ()[\]]/.test(ch))
-    return EM_NARROW;
-  if (/[A-ZÇĞÖŞÜА-ЯЁmwшщжюМШЩЖЮ@%]/.test(ch))
-    return EM_WIDE;
-  return EM_BODY;
-};
-const textWidth = (s, size) => [...s].reduce((w, ch) => w + charEm$2(ch) * size, 0);
-const fitText = (s, size, maxW) => {
-  if (textWidth(s, size) <= maxW)
-    return s;
-  let out = "";
-  for (const ch of s) {
-    if (textWidth(out + ch + "…", size) > maxW)
-      break;
-    out += ch;
-  }
-  return out + "…";
-};
-const fixed = (n, digits) => n.toFixed(digits).replace(".", t().decimal);
-const fmtTokens = (n) => {
-  if (n >= MEGA || Math.round(n / KILO) >= KILO)
-    return `${fixed(n / MEGA, 1)}M`;
-  if (n >= KILO)
-    return `${Math.round(n / KILO)}k`;
-  return `${Math.round(n)}`;
-};
-const fmtCost = (usd) => `$${usd < COST_WIDE ? fixed(usd, 2) : fixed(usd, 1)}`;
-const fmtTime = (ms) => {
-  const s = Math.max(0, Math.round(ms / SECOND$6));
-  const h = Math.floor(s / HOUR_S);
-  const m = Math.floor(s % HOUR_S / MINUTE_S);
-  const ss = String(s % MINUTE_S).padStart(2, "0");
-  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
-};
-const modelName = (id) => {
-  const m = /(fable|mythos|opus|sonnet|haiku)-(\d+)(?:-(\d{1,2})(?!\d))?/i.exec(id);
-  const [, family = "", major = "", minor] = m ?? [];
-  if (!family)
-    return id.replace(/^claude-/, "").replace(/\[.*\]$/, "") || "—";
-  return `${family.charAt(0).toUpperCase()}${family.slice(1).toLowerCase()} ${major}${minor ? "." + minor : ""}`;
-};
-const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-const PATH_DEPTH = 3;
-const shortPath$1 = (path, depth = PATH_DEPTH) => {
-  const parts = path.split("/").filter(Boolean);
-  const tail = parts.slice(-depth).join("/");
-  return parts.length > depth ? `…/${tail}` : path;
-};
-
-const DEFAULT_TYPE = "general-purpose";
-const BUILTIN_TYPES = [
-  { name: DEFAULT_TYPE, description: "Research, search and multi-step work", source: "built-in" },
-  { name: "Explore", description: "Fast, read-only code search", source: "built-in" },
-  { name: "Plan", description: "Drafts an implementation plan", source: "built-in" }
-];
-const chosenOf = (types, draft) => types.find((type) => type.name === draft?.type) ?? types[0];
-const describe = (type) => t().builtins[type.name] ?? (type.description || t().noDescription);
-const sourceWord = (source) => t().sources[source] ?? source;
-
-const restingCrab = (turns) => ({ mood: "sleeping", turns, endedAt: 0 });
-
-const BARE = ["onChats", "onNewTask", "onCancelTask"];
-const ONE = ["onToggle", "onLook", "onBrief", "onReport", "onStop", "onLog", "onPickType", "onStartTask"];
-const SEND = "onSend";
-function pageHandlers(act) {
-  const bare = Object.fromEntries(BARE.map((name) => [name, () => act(name)]));
-  const one = Object.fromEntries(ONE.map((name) => [name, (arg) => act(name, arg)]));
-  return { ...bare, ...one, onSend: (id, text) => act(SEND, JSON.stringify([id, text])) };
-}
-
-const INK$1 = "#1F1E1D";
-const stamp$3 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => {
-  for (const run of row.matchAll(/(.)\1*/g)) {
-    const c = map[run[0][0] ?? ""];
-    if (c)
-      f([x + (run.index ?? 0), y + dy, run[0].length, 1], c, cls);
-  }
-});
-const TIDE$1 = { m: "#7FB6E8", d: "#2464A0" };
-const KILN$1 = { m: "#E58A5F", d: "#A94A26" };
-const IRIS$1 = { m: "#B19CF3", d: "#6243C4" };
-const LAGOON$1 = { m: "#5CC8C2", d: "#12757A" };
-const MOSS$1 = { m: "#6FC593", d: "#1F6E43" };
-const ORCHID$1 = { m: "#E07BC0", d: "#A8337F" };
-const AMBER$1 = { m: "#E9B949", d: "#8A6000" };
-const FLARE$1 = { m: "#F2727F", d: "#C0263A" };
-const WHITE$1 = "#F4F3EE";
-const EDGE$4 = "#B4B2A6";
-const STEEL$1 = { s: "#9AA1AB", h: "#D5DAE0", d: "#6E757F" };
-const WOOD$1 = { m: "#B07A45", d: "#6E4421" };
-const eyesOf$1 = (f, kind) => {
-  const isWide = kind === "wide";
-  const isTall = kind === "tall";
-  const y = isTall ? 11 : 12;
-  const h = isTall ? 3 : 2;
-  f([isWide ? 8 : 9, y, 2, h], INK$1);
-  if (kind === "wink")
-    f([19, 13, 3, 1], INK$1);
-  else
-    f([isWide ? 20 : 19, y, 2, h], INK$1);
-};
-const crabBody$1 = (f, arm, look) => {
-  if (look.kind !== undefined)
-    return creature$1(f, arm, { ...look, kind: look.kind });
-  const c = look.shell;
-  f([7, 10, 16, 12], c);
-  f([3, 14, 4, 4], c);
-  f([23, 14 + (arm.front ?? 0), 4, 4], c, arm.cls);
-  const face = arm.face ?? look.face;
-  if (face)
-    face.forEach((box) => f(box, INK$1));
-  else
-    eyesOf$1(f, look.eyes);
-  f([7, 22, 2, 4], c, "la");
-  f([17, 22, 2, 4], c, "la");
-  f([11, 22, 2, 4], c, "lb");
-  f([21, 22, 2, 4], c, "lb");
-};
-
-const FAMILIES$2 = ["fable", "mythos", "opus", "sonnet", "haiku"];
-const familyOf$1 = (model) => FAMILIES$2.find((family) => (model ?? "").toLowerCase().includes(family));
-const toned$3 = (hex, amount) => {
-  const to = amount > 0 ? 255 : 0;
-  const part = (at) => {
-    const value = Number.parseInt(hex.slice(at, at + 2), 16);
-    return Math.round(value + (to - value) * Math.abs(amount)).toString(16).padStart(2, "0");
-  };
-  return /^#[0-9a-f]{6}$/i.test(hex) ? `#${part(1)}${part(3)}${part(5)}` : hex;
-};
-const tonesOf$1 = (shell) => ({ c: shell, hi: toned$3(shell, 0.24), lo: toned$3(shell, -0.26) });
-function core$1(f, { c, hi, lo }) {
-  f([8, 10, 14, 1], hi);
-  f([7, 11, 16, 10], c);
-  f([8, 21, 14, 1], lo);
-}
-function eyes$1(f, at) {
-  if (at.face)
-    return at.face.forEach((box) => f(box, INK$1));
-  const isWide = at.kind === "wide";
-  const y = at.kind === "tall" ? 11 : 12;
-  const h = at.kind === "tall" ? 3 : 2;
-  const left = isWide ? 8 : 9;
-  const right = isWide ? 20 : 19;
-  f([left, y, 2, h], INK$1);
-  f([left, y, at.lid, 1], at.glint);
-  if (at.kind === "wink")
-    return f([19, 13, 3, 1], INK$1);
-  f([right, y, 2, h], INK$1);
-  f([right, y, at.lid, 1], at.glint);
-}
-function legs$1(f, c) {
-  const pairs = [[7, "la"], [17, "la"], [11, "lb"], [21, "lb"]];
-  for (const [x, cls] of pairs)
-    f([x, 22, 2, 4], c, cls);
-}
-function holding$1(f, arm, rows, map) {
-  stamp$3(f, { x: 23, y: 12 + (arm.front ?? 0), rows, map, ...arm.cls === undefined ? {} : { cls: arm.cls } });
-}
-const PINCER$1 = ["h.hh..", "c..cc.", "c..cc.", "ccccc.", ".cccc.", "..cccc", "..cccc"];
-const HOLDER$1 = ["..h.h", "..c.c", ".cccc", "cccc.", "cccc."];
-const BACK$1 = "bk";
-const BODIES$1 = {
-  fable: (f, arm, tones) => {
-    const map = { c: tones.c, h: tones.hi, l: tones.lo };
-    stamp$3(f, { x: 1, y: 10, rows: PINCER$1, map, cls: BACK$1 });
-    holding$1(f, arm, HOLDER$1, map);
-    core$1(f, tones);
-    legs$1(f, tones.c);
-  },
-  mythos: (f, arm, tones) => {
-    const map = { c: tones.c, h: tones.hi, l: tones.lo, a: AMBER$1.m };
-    stamp$3(f, { x: 0, y: 5, rows: [".....aa", "....aac", "......c", "...aacc", "..aaacc", ".....cc", "..aaacc", ".aaaacc", ".....cc"], map, cls: BACK$1 });
-    stamp$3(f, { x: 0, y: 14, rows: ["a......", "aa.....", "cc.....", "cc.....", "ccc....", ".cccccc", "..lllll"], map, cls: BACK$1 });
-    holding$1(f, arm, [".....", "...h.", ".cccc", "cccc.", ".cc.."], map);
-    core$1(f, tones);
-    legs$1(f, tones.c);
-  },
-  opus: (f, arm, tones) => {
-    const map = { c: tones.c, h: tones.hi, l: tones.lo, k: toned$3(tones.c, -0.6) };
-    stamp$3(f, { x: 0, y: 15, rows: ["c......", "cc.....", "cchkhkh", "ccckckc", "ccckckc", "ccckckc", "cc.....", "c......"], map, cls: BACK$1 });
-    stamp$3(f, { x: 0, y: 3, rows: ["c......", ".c.....", "..c....", "c..c...", ".c..c..", "..c..c.", "...c.c."], map, cls: BACK$1 });
-    stamp$3(f, { x: 0, y: 8, rows: [".hh.h..", "ccc.cc.", "ccc.cc.", "cccccc.", ".ccccc.", "...ccc."], map, cls: BACK$1 });
-    holding$1(f, arm, HOLDER$1, map);
-    core$1(f, tones);
-    legs$1(f, tones.c);
-  },
-  sonnet: (f, arm, tones) => {
-    const map = { c: tones.c, h: tones.hi, l: tones.lo, s: "#EBD9B4", t: "#F6EAD0", b: WOOD$1.m, d: "#CDB78C" };
-    const shell = ["..tttt..", ".ssssss.", "ssbbbbss", "sbssssbs", "sbsbbsbs", "sbsbssbs", "sbsbbbbs", "sbssssss", "ssbbbbbs", ".ssssss.", "..dddd.."];
-    stamp$3(f, { x: 0, y: 7, rows: shell, map, cls: BACK$1 });
-    stamp$3(f, { x: 3, y: 18, rows: ["ccc.", "ccc.", ".cc."], map, cls: BACK$1 });
-    holding$1(f, arm, [".....", "..hh.", "cccc.", "cccc.", ".cc.."], map);
-    core$1(f, tones);
-    legs$1(f, tones.c);
-  },
-  haiku: (f, arm, tones) => {
-    const map = { c: tones.c, h: tones.hi, l: tones.lo, w: WHITE$1 };
-    stamp$3(f, { x: 0, y: 5, rows: ["www....", "www....", ".ww....", ".ccl...", "..ccc..", "...clc.", "....ccc", "....ccc", ".....cc", "......c"], map, cls: BACK$1 });
-    holding$1(f, arm, [".....", ".....", "ccc..", "ccc..", "....."], map);
-    core$1(f, tones);
-    const thin = [[8, "la"], [11, "lb"], [14, "la"], [17, "lb"], [20, "la"]];
-    for (const [x, cls] of thin)
-      f([x, 22, 1, 3], tones.lo, cls);
-  }
-};
-function creature$1(f, arm, look) {
-  BODIES$1[look.kind](f, arm, tonesOf$1(look.shell));
-  eyes$1(f, { kind: look.eyes, face: arm.face ?? look.face, ...look.kind === "mythos" ? { glint: AMBER$1.m, lid: 2 } : { glint: WHITE$1, lid: 1 } });
-}
-
-const SHELLS$1 = ["#D97757", "#4FA3C7", "#6BB26F", "#B07CC6", "#E07A9A", "#7C93B8", "#4DB6A0", "#B8977A"];
-const EYES$2 = ["dot", "tall", "wide", "wink"];
-const NAMES$2 = ["Pip", "Mako", "Nori", "Kiko", "Kelp", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
-const CLAY$1 = SHELLS$1[0] ?? "#D97757";
-const OUTSIDE_SHELL$1 = { chatgpt: "#10A37F", gemini: "#5B8DEF" };
-const hashOf$1 = (id) => [...id].reduce((sum, ch) => sum * 31 + ch.charCodeAt(0) >>> 0, 7);
-const nameAt$1 = (slot) => {
-  const name = NAMES$2[slot % NAMES$2.length] ?? "Pip";
-  const round = Math.floor(slot / NAMES$2.length) + 1;
-  return round === 1 ? name : `${name} ${round}`;
-};
-const lookAt$1 = (slot) => ({
-  shell: SHELLS$1[slot % SHELLS$1.length] ?? CLAY$1,
-  eyes: EYES$2[Math.floor(slot / SHELLS$1.length) % EYES$2.length] ?? "dot",
-  name: nameAt$1(slot)
-});
-const drawnLookOf$1 = (a) => {
-  const slot = lookAt$1(a.look ?? hashOf$1(a.id) % NAMES$2.length);
-  const kind = a.outside ? undefined : familyOf$1(a.model);
-  const look = kind === undefined ? slot : { ...slot, kind };
-  return a.outside ? { ...look, shell: OUTSIDE_SHELL$1[a.outside.worker] } : look;
-};
-
-const lookOf$1 = (a) => {
-  const look = drawnLookOf$1(a);
-  if (a.outside)
-    return { ...look, name: `${t().outside.badges[a.outside.worker]} · ${look.name}` };
-  return a.isMain === true ? { ...look, name: t().mainName } : look;
-};
-
-const QUIET_MS$1 = 2 * 60000;
-const ENGINE_ENDED = ["completed", "failed", "killed"];
-const PAUSED = ["waiting", "idle"];
-const AGENT_CALLS = ["Agent", "Task"];
-const HELD_MAX_MS = 30 * 60000;
-const MISS_POLLS = 3;
-const OPEN$3 = ["working", "waiting", "silent"];
-const time = (value) => Number.isFinite(value) ? value : 0;
-const lastEventOf = (a) => Math.max(time(a.heardAt), time(a.startedAt), time(a.wokeAt), time(a.answeredAt), time(a.endedAt));
-const lastHeard = (a) => Math.max(time(a.heardAt), time(a.startedAt), time(a.wokeAt));
-function answeredOf(a) {
-  if (a.status === "done")
-    return a.answeredAt ?? a.endedAt ?? lastHeard(a);
-  if (a.status !== "running" || a.answeredAt !== undefined || a.answer === undefined)
-    return;
-  const last = a.thread?.at(-1);
-  return last?.from === "agent" && last.at >= (a.heardAt ?? 0) && (a.wokeAt ?? 0) <= last.at ? last.at : undefined;
-}
-const isHeld = (a, after) => a.engine !== undefined && a.engine.since >= after && !ENGINE_ENDED.includes(a.engine.status) && (a.misses ?? 0) < MISS_POLLS;
-function openChildOf(a, list) {
-  if (a.agentId === undefined)
-    return;
-  const child = list.filter((kid) => kid.parentId === a.agentId && kid.status === "running").at(-1);
-  return child === undefined ? undefined : lookOf$1(child).name;
-}
-function afterAnswer(a, answered, o) {
-  const child = openChildOf(a, o.list);
-  if (child !== undefined)
-    return { kind: "waiting", since: answered, waitsOn: "child", child };
-  if (isHeld(a, answered) && o.at - lastEventOf(a) < HELD_MAX_MS)
-    return { kind: "waiting", since: answered, waitsOn: "own" };
-  return { kind: "done", since: a.endedAt ?? answered };
-}
-const callState = (e) => ({ kind: "working", since: e.at, tool: e.tool });
-const UNLISTED_STALE_MS = 2 * 60 * 60000;
-function isStaleWork(a, at) {
-  const quiet = at - lastEventOf(a);
-  if (a.isListed !== true)
-    return quiet >= UNLISTED_STALE_MS;
-  return a.engine !== undefined && a.engine.status !== "running" && quiet >= HELD_MAX_MS;
-}
-function atWork(a, at, list) {
-  const isStale = isStaleWork(a, at) && openChildOf(a, list) === undefined;
-  const open = isStale ? [] : (a.history ?? []).filter((e) => e.endAt === undefined);
-  const work = open.find((e) => !AGENT_CALLS.includes(e.tool));
-  if (work !== undefined)
-    return callState(work);
-  if (a.stepAt !== undefined && !isStale)
-    return { kind: "working", since: a.stepAt };
-  const first = open[0];
-  if (first !== undefined) {
-    const child = openChildOf(a, list);
-    return child === undefined ? callState(first) : { kind: "waiting", since: first.at, waitsOn: "child", child };
-  }
-  const heard = lastHeard(a);
-  const word = a.engine;
-  if (word !== undefined && PAUSED.includes(word.status) && word.since >= heard && (a.misses ?? 0) < MISS_POLLS) {
-    return { kind: "waiting", since: word.since, waitsOn: word.status === "idle" ? "message" : "own" };
-  }
-  return at - heard < QUIET_MS$1 ? { kind: "working", since: heard } : { kind: "silent", since: heard };
-}
-function stateOf$5(a, at, list = []) {
-  const ended = a.endedAt ?? lastHeard(a);
-  if (a.status === "failed")
-    return { kind: a.endReason === "aborted" ? "stopped" : "failed", since: ended };
-  if (a.status === "ended")
-    return { kind: "ended", since: ended };
-  if (a.isMain === true)
-    return a.status === "running" ? { kind: "working", since: lastHeard(a) } : { kind: "done", since: ended };
-  const answered = answeredOf(a);
-  return answered === undefined ? atWork(a, at, list) : afterAnswer(a, answered, { at, list });
-}
-const crewStateOf = (a) => a.crew ?? stateOf$5(a, lastHeard(a));
-const kindOf$2 = (a) => crewStateOf(a).kind;
-const isWorking = (a) => kindOf$2(a) === "working";
-const isOpen = (a) => OPEN$3.includes(kindOf$2(a));
 
 const fold = (text) => text.normalize("NFC").replace(/İ/g, "i").toLowerCase().replace(/ı/g, "i");
 const stems = (...list) => list.length === 0 ? /(?!)/ : new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.map((stem) => fold(stem).replace(/\$$/, "(?![\\p{L}\\p{N}])")).join("|")})`, "u");
@@ -6310,7 +5733,7 @@ function workerModelName(id) {
   return [`${FAMILY[family.toLowerCase()]}${version}`, ...names].join(" ");
 }
 const specOf = (o, t) => [o.model === undefined ? "" : workerModelName(o.model), o.effort === undefined ? "" : t.efforts[o.effort] ?? ""].filter(Boolean).join(" · ");
-const TONE = { starting: "work", running: "work", done: "done", failed: "failed" };
+const TONE$1 = { starting: "work", running: "work", done: "done", failed: "failed" };
 function outsideWords(run, t) {
   const o = run.outside;
   const kind = o && kindOf$1(o.worker);
@@ -6328,7 +5751,7 @@ function outsideWords(run, t) {
     return { ...view, state: words.left(kind.app), short: words.short.left, hint: words.hint.left(kind.app), tone: "left" };
   if (o.state === "maybe-waiting")
     return { ...view, state: words.maybeWaiting(kind.app), short: words.short.wait, hint: words.hint.wait(kind.app), tone: "wait" };
-  return { ...view, state: words.states[o.state], short: words.states[o.state], hint: "", tone: TONE[o.state] };
+  return { ...view, state: words.states[o.state], short: words.states[o.state], hint: "", tone: TONE$1[o.state] };
 }
 
 const PRICES_5 = {
@@ -6413,12 +5836,12 @@ function stuckOf(a, at) {
 const isSilent = (a, at) => stuckOf(a, at)?.isQuiet === true;
 const attention = (a, reason, role) => ({
   agentId: a.id,
-  name: lookOf$1(a).name,
+  name: lookOf$2(a).name,
   title: a.description || a.type,
   reason,
   role
 });
-const isFreshFailure = (a, at) => kindOf$2(a) === "failed" && a.endedAt !== undefined && at - a.endedAt < FAILURE_FRESH_MS;
+const isFreshFailure = (a, at) => kindOf$3(a) === "failed" && a.endedAt !== undefined && at - a.endedAt < FAILURE_FRESH_MS;
 function attentionOf(list, at) {
   const stuck = list.map((a) => ({ a, why: stuckOf(a, at) })).filter((x) => x.why !== null).sort((x, y) => x.why.since - y.why.since)[0];
   if (stuck)
@@ -6539,7 +5962,7 @@ function paneDataOf(state) {
 }
 const NO_GONE = { done: 0, failed: 0, stopped: 0, ended: 0 };
 const crewCountOf = (crew, gone = NO_GONE) => {
-  const count = (kind) => crew.filter((a) => kindOf$2(a) === kind).length;
+  const count = (kind) => crew.filter((a) => kindOf$3(a) === kind).length;
   return {
     total: crew.length + gone.done + gone.failed + gone.stopped + gone.ended,
     running: count("working"),
@@ -6599,7 +6022,7 @@ const titleOf$1 = (text) => {
   const said = text.replace(WRAPPED, " ").replace(HANDED, "").replace(TAG$2, " ");
   const line = said.split(`
 `).map((part) => part.trim()).find(Boolean) ?? "";
-  return clip$2(line.replace(/\s+/g, " ").replace(SECRET_LIKE, MASK), TITLE_MAX$1);
+  return clip$4(line.replace(/\s+/g, " ").replace(SECRET_LIKE, MASK), TITLE_MAX$1);
 };
 function sharedPlanOf(tasks) {
   const steps = (Array.isArray(tasks) ? tasks : []).filter((step) => typeof step?.subject === "string" && typeof step.status === "string");
@@ -6633,19 +6056,19 @@ function listedChats(chats) {
 
 const CLAY_RIM$1 = "#8A5F30";
 const WORK_COLOR$1 = {
-  read: AMBER$1.m,
-  write: AMBER$1.m,
-  test: MOSS$1.d,
-  ship: AMBER$1.m,
-  radio: AMBER$1.m,
-  lead: AMBER$1.m,
-  plan: AMBER$1.m,
-  review: AMBER$1.m,
-  design: AMBER$1.m,
-  guard: AMBER$1.d
+  read: AMBER$2.m,
+  write: AMBER$2.m,
+  test: MOSS$2.d,
+  ship: AMBER$2.m,
+  radio: AMBER$2.m,
+  lead: AMBER$2.m,
+  plan: AMBER$2.m,
+  review: AMBER$2.m,
+  design: AMBER$2.m,
+  guard: AMBER$2.d
 };
 const mortarboard$1 = (f, t) => {
-  stamp$3(f, { x: 4, y: 3, rows: ["..........hh..........", ".....hhhhhhhhhhhh.....", "kkkkkkkkkkkkkkkkkkkkkk", "....kkkkkkkkkkkkkk....", "......dddddddddd......", ".....dddddddddddd.....", "....dddddddddddddd...."], map: { k: TIDE$1.d, h: TIDE$1.m, d: "#17426B" } });
+  stamp$3(f, { x: 4, y: 3, rows: ["..........hh..........", ".....hhhhhhhhhhhh.....", "kkkkkkkkkkkkkkkkkkkkkk", "....kkkkkkkkkkkkkk....", "......dddddddddd......", ".....dddddddddddd.....", "....dddddddddddddd...."], map: { k: TIDE$2.d, h: TIDE$2.m, d: "#17426B" } });
   f([5, 6, 1, 2], t);
   f([4, 8, 3, 2], t);
 };
@@ -6653,76 +6076,76 @@ const WORK_COSTUMES$1 = {
   read: (f, t, look) => {
     crabBody$1(f, {}, look);
     mortarboard$1(f, t);
-    stamp$3(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmmm......mmmmm", "mmmmmm....mmmmmm", "mmmmmmm..mmmmmmm", "mmmmmmmmmmmmmmmm", "mdmdmdmdmdmdmdmd", "dddddddddddddddd"], map: { m: TIDE$1.m, d: TIDE$1.d } });
-    stamp$3(f, { x: 23, y: 8, rows: ["ttttttt", "twwtggt", "twgtggt", "twwtggt", "twgtggt", "ttttttt"], map: { t: TIDE$1.d, w: WHITE$1, g: EDGE$4 } });
+    stamp$3(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmmm......mmmmm", "mmmmmm....mmmmmm", "mmmmmmm..mmmmmmm", "mmmmmmmmmmmmmmmm", "mdmdmdmdmdmdmdmd", "dddddddddddddddd"], map: { m: TIDE$2.m, d: TIDE$2.d } });
+    stamp$3(f, { x: 23, y: 8, rows: ["ttttttt", "twwtggt", "twgtggt", "twwtggt", "twgtggt", "ttttttt"], map: { t: TIDE$2.d, w: WHITE$1, g: EDGE$4 } });
     stamp$3(f, { x: 27, y: 9, rows: ["ww", "gw", "ww", "gw"], map: { w: WHITE$1, g: EDGE$4 }, cls: "pg" });
   },
   write: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
-    stamp$3(f, { x: 4, y: 3, rows: ["......kkkkkkkkkk......", ".....kkkkllkkkkkk.....", ".....kkkkkkkkwwwk.....", ".....bbbbbbbbwtwb.....", "kkkkkkkkkkkkkkkkkkkkkk", ".dddddddddddddddddddd."], map: { k: KILN$1.d, l: "#C8673F", b: KILN$1.m, d: "#6E2C12", w: WHITE$1, t } });
-    stamp$3(f, { x: 7, y: 15, rows: ["dwwddwwddwwddwwd", "dwwddwwddwwddwwd", "..dd............", "..ww............", "..dd............", "..ww............", "..mm............"], map: { m: KILN$1.m, d: KILN$1.d, w: WHITE$1 } });
-    stamp$3(f, { x: 23, y: 0, rows: [".....ww", "....www", "...wwwg", "...wwg.", "..wwg..", "..wg...", ".wg....", ".g.....", "k......", "k......"], map: { w: WHITE$1, g: KILN$1.d, k: INK$1 }, cls: "it" });
-    stamp$3(f, { x: 0, y: 7, rows: ["ggggg", "gwwwg", "gwtwg", "gwwwg", "gwtwg", "gwwwg", "ggggg"], map: { w: WHITE$1, g: EDGE$4, t: KILN$1.d } });
+    stamp$3(f, { x: 4, y: 3, rows: ["......kkkkkkkkkk......", ".....kkkkllkkkkkk.....", ".....kkkkkkkkwwwk.....", ".....bbbbbbbbwtwb.....", "kkkkkkkkkkkkkkkkkkkkkk", ".dddddddddddddddddddd."], map: { k: KILN$2.d, l: "#C8673F", b: KILN$2.m, d: "#6E2C12", w: WHITE$1, t } });
+    stamp$3(f, { x: 7, y: 15, rows: ["dwwddwwddwwddwwd", "dwwddwwddwwddwwd", "..dd............", "..ww............", "..dd............", "..ww............", "..mm............"], map: { m: KILN$2.m, d: KILN$2.d, w: WHITE$1 } });
+    stamp$3(f, { x: 23, y: 0, rows: [".....ww", "....www", "...wwwg", "...wwg.", "..wwg..", "..wg...", ".wg....", ".g.....", "k......", "k......"], map: { w: WHITE$1, g: KILN$2.d, k: INK$1 }, cls: "it" });
+    stamp$3(f, { x: 0, y: 7, rows: ["ggggg", "gwwwg", "gwtwg", "gwwwg", "gwtwg", "gwwwg", "ggggg"], map: { w: WHITE$1, g: EDGE$4, t: KILN$2.d } });
   },
   test: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
     stamp$3(f, { x: 5, y: 3, rows: ["...o..oo...o..oo..o.", ".owwwwwwwwwwwwwwwwo.", "owwwowwwwwwwwwwowwwo", "owwwwwwwwwwwwwwwwwwo", "owowwwwwwwwwwwwwwowo", "owowwwwwwwwwwwwwwowo", "oo................oo", "o..................o"], map: { w: WHITE$1, o: EDGE$4 } });
-    stamp$3(f, { x: 7, y: 6, rows: [".ffffff..ffffff.", "kfccccfkkfccccfk", "kfccccfkkfccccfk", ".ffffff..ffffff."], map: { f: MOSS$1.d, c: "#A9D6F5", k: INK$1 } });
-    stamp$3(f, { x: 7, y: 15, rows: ["wwmm........mmww", "wwwmm......mmwww", "wwwwwmmmmmmwwwww", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwwwwwe", "eeeeeeeeeeeeeeee"], map: { w: WHITE$1, e: EDGE$4, m: MOSS$1.m, t } });
-    stamp$3(f, { x: 23, y: 3, rows: ["..gg..", "..gg..", "..gg..", ".gllg.", "gllllg", "gllllg", "gggggg"], map: { g: "#B7C6D4", l: MOSS$1.m }, cls: "it" });
-    f([25, 1, 1, 1], MOSS$1.m, "bub");
-    f([27, 0, 1, 1], MOSS$1.m, "bub");
+    stamp$3(f, { x: 7, y: 6, rows: [".ffffff..ffffff.", "kfccccfkkfccccfk", "kfccccfkkfccccfk", ".ffffff..ffffff."], map: { f: MOSS$2.d, c: "#A9D6F5", k: INK$1 } });
+    stamp$3(f, { x: 7, y: 15, rows: ["wwmm........mmww", "wwwmm......mmwww", "wwwwwmmmmmmwwwww", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwwwwwe", "eeeeeeeeeeeeeeee"], map: { w: WHITE$1, e: EDGE$4, m: MOSS$2.m, t } });
+    stamp$3(f, { x: 23, y: 3, rows: ["..gg..", "..gg..", "..gg..", ".gllg.", "gllllg", "gllllg", "gggggg"], map: { g: "#B7C6D4", l: MOSS$2.m }, cls: "it" });
+    f([25, 1, 1, 1], MOSS$2.m, "bub");
+    f([27, 0, 1, 1], MOSS$2.m, "bub");
   },
   ship: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "box" }, look);
     stamp$3(f, { x: 6, y: 4, rows: [".....mmmmmmmm.....", "...mmmmmmmmmmmm...", "..mmmmmttmmmmmmm..", "..mmmmmttmmmmmmm..", "..mmmmmmmmmmmmmm..", "dddddddddddddddddd"], map: { m: WOOD$1.m, d: WOOD$1.d, t } });
     stamp$3(f, { x: 9, y: 15, rows: ["..........ss", "........ss..", "......ss....", "....ss......", "..ss........", "ss.........."], map: { s: WOOD$1.d } });
-    stamp$3(f, { x: 6, y: 18, rows: ["aaaaaa", "bbbbbb", "bbbbbb", "dddddd"], map: { a: AMBER$1.m, b: WOOD$1.m, d: WOOD$1.d } });
-    stamp$3(f, { x: 22, y: 5, rows: ["bbbtbbb", "bbbtbbb", "ttttttt", "bbbtbbb", "bbbtbbb", "ddddddd"], map: { b: "#C8955A", d: CLAY_RIM$1, t: AMBER$1.m }, cls: "box" });
+    stamp$3(f, { x: 6, y: 18, rows: ["aaaaaa", "bbbbbb", "bbbbbb", "dddddd"], map: { a: AMBER$2.m, b: WOOD$1.m, d: WOOD$1.d } });
+    stamp$3(f, { x: 22, y: 5, rows: ["bbbtbbb", "bbbtbbb", "ttttttt", "bbbtbbb", "bbbtbbb", "ddddddd"], map: { b: "#C8955A", d: CLAY_RIM$1, t: AMBER$2.m }, cls: "box" });
   },
   radio: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
-    stamp$3(f, { x: 5, y: 5, rows: [".....kkkkkkkkkk.....", "...kkk........kkk...", "..kk............kk..", ".kk..............kk.", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt"], map: { k: IRIS$1.d, t: IRIS$1.m } });
-    f([7, 13, 1, 2], IRIS$1.d);
-    f([8, 15, 2, 1], IRIS$1.d);
-    stamp$3(f, { x: 9, y: 15, rows: [".k........k.", "..k......k..", "...k....k...", "...wwwwww...", "...wttttw...", "...wwwwww..."], map: { k: IRIS$1.d, w: WHITE$1, t } });
-    stamp$3(f, { x: 23, y: 2, rows: ["a....", "a....", "dddd.", "dlld.", "dddd.", "dssd.", "dssd.", "dddd."], map: { a: STEEL$1.s, d: IRIS$1.d, s: IRIS$1.m, l: "#CFE9FF" }, cls: "it" });
+    stamp$3(f, { x: 5, y: 5, rows: [".....kkkkkkkkkk.....", "...kkk........kkk...", "..kk............kk..", ".kk..............kk.", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt"], map: { k: IRIS$2.d, t: IRIS$2.m } });
+    f([7, 13, 1, 2], IRIS$2.d);
+    f([8, 15, 2, 1], IRIS$2.d);
+    stamp$3(f, { x: 9, y: 15, rows: [".k........k.", "..k......k..", "...k....k...", "...wwwwww...", "...wttttw...", "...wwwwww..."], map: { k: IRIS$2.d, w: WHITE$1, t } });
+    stamp$3(f, { x: 23, y: 2, rows: ["a....", "a....", "dddd.", "dlld.", "dddd.", "dssd.", "dssd.", "dddd."], map: { a: STEEL$1.s, d: IRIS$2.d, s: IRIS$2.m, l: "#CFE9FF" }, cls: "it" });
     f([24, 5, 2, 1], "#CFE9FF", "ant");
-    stamp$3(f, { x: 26, y: 0, rows: ["s...", ".s..", ".s.s", "s..s", "...s"], map: { s: IRIS$1.m }, cls: "sig" });
+    stamp$3(f, { x: 26, y: 0, rows: ["s...", ".s..", ".s.s", "s..s", "...s"], map: { s: IRIS$2.m }, cls: "sig" });
   },
   lead: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
-    stamp$3(f, { x: 5, y: 3, rows: ["....wwwwwwwwwwww....", "..wwwwwwwwwwwwwwww..", ".wwwwwwwwwwwwwwwwww.", ".eeeeeeeeyyeeeeeeee.", "..nnnnnnnyynnnnnnn..", "..nnnnnnnnnnnnnnnn..", "kkkkkkkkkkkkkkkkkkkk"], map: { w: WHITE$1, e: EDGE$4, n: ORCHID$1.d, y: t, k: "#5E1A45" } });
-    stamp$3(f, { x: 7, y: 15, rows: ["mmmmmmwwwwmmmmmm", "mmmmmmmwwmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: ORCHID$1.m, d: ORCHID$1.d, w: WHITE$1, a: AMBER$1.m } });
-    stamp$3(f, { x: 21, y: 3, rows: [".....rr", "...wwrr", ".wwwwrr", "kwwwwrr", "kwwwwrr", ".wwwwrr", "...wwrr", ".....rr"], map: { r: ORCHID$1.d, w: WHITE$1, k: INK$1 }, cls: "it" });
-    stamp$3(f, { x: 28, y: 4, rows: ["s.", ".s", ".s", ".s", ".s", "s."], map: { s: ORCHID$1.m }, cls: "sig" });
+    stamp$3(f, { x: 5, y: 3, rows: ["....wwwwwwwwwwww....", "..wwwwwwwwwwwwwwww..", ".wwwwwwwwwwwwwwwwww.", ".eeeeeeeeyyeeeeeeee.", "..nnnnnnnyynnnnnnn..", "..nnnnnnnnnnnnnnnn..", "kkkkkkkkkkkkkkkkkkkk"], map: { w: WHITE$1, e: EDGE$4, n: ORCHID$2.d, y: t, k: "#5E1A45" } });
+    stamp$3(f, { x: 7, y: 15, rows: ["mmmmmmwwwwmmmmmm", "mmmmmmmwwmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: ORCHID$2.m, d: ORCHID$2.d, w: WHITE$1, a: AMBER$2.m } });
+    stamp$3(f, { x: 21, y: 3, rows: [".....rr", "...wwrr", ".wwwwrr", "kwwwwrr", "kwwwwrr", ".wwwwrr", "...wwrr", ".....rr"], map: { r: ORCHID$2.d, w: WHITE$1, k: INK$1 }, cls: "it" });
+    stamp$3(f, { x: 28, y: 4, rows: ["s.", ".s", ".s", ".s", ".s", "s."], map: { s: ORCHID$2.m }, cls: "sig" });
   },
   plan: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
-    stamp$3(f, { x: 5, y: 5, rows: ["......gggggggggg....", "....gggggggggggggg..", "...ggghggghggghgggg.", "..ggggggggggggggggg.", "dddddddddddddddd...."], map: { g: ORCHID$1.m, h: "#F2B3DE", d: ORCHID$1.d } });
+    stamp$3(f, { x: 5, y: 5, rows: ["......gggggggggg....", "....gggggggggggggg..", "...ggghggghggghgggg.", "..ggggggggggggggggg.", "dddddddddddddddd...."], map: { g: ORCHID$2.m, h: "#F2B3DE", d: ORCHID$2.d } });
     f([14, 4, 2, 1], t);
-    stamp$3(f, { x: 7, y: 15, rows: ["dddd........dddd", "dddda......adddd", "ddddd......ddddd", "dddda......adddd", "dddddd....dddddd", "dddddd....dddddd", ".ddddd....ddddd."], map: { d: ORCHID$1.d, a: ORCHID$1.m } });
-    stamp$3(f, { x: 21, y: 2, rows: ["bbbbbbbbb", "bwwwwwbwb", "bwbbbwbwb", "bwbbbwwwb", "bwwwwwbbb", "bbbbbbbwb", "bbwwwwwwb", "bbbbbbbbb"], map: { b: TIDE$1.d, w: "#CFE3FF" }, cls: "it" });
+    stamp$3(f, { x: 7, y: 15, rows: ["dddd........dddd", "dddda......adddd", "ddddd......ddddd", "dddda......adddd", "dddddd....dddddd", "dddddd....dddddd", ".ddddd....ddddd."], map: { d: ORCHID$2.d, a: ORCHID$2.m } });
+    stamp$3(f, { x: 21, y: 2, rows: ["bbbbbbbbb", "bwwwwwbwb", "bwbbbwbwb", "bwbbbwwwb", "bwwwwwbbb", "bbbbbbbwb", "bbwwwwwwb", "bbbbbbbbb"], map: { b: TIDE$2.d, w: "#CFE3FF" }, cls: "it" });
   },
   review: (f, t, look) => {
     crabBody$1(f, {}, look);
     stamp$3(f, { x: 4, y: 4, rows: ["......oooooooooo......", "....oowwgwwgwwgwoo....", "...owgwwwgwwwwgwwgo...", "..owwwwwwwwwwwwwwwwo..", "..ogwwwwwwwwwwwwwwgo..", ".owwwwwwwwwwwwwwwwwwo.", ".ogw..............wgo.", ".oww..............wwo.", ".ogw..............wgo.", ".ooo..............ooo."], map: { w: WHITE$1, g: "#D2D1C8", o: EDGE$4 } });
-    stamp$3(f, { x: 7, y: 15, rows: ["mmmmmwwwwwwmmmmm", "mmmmmmwwwwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmmmmmmmmmmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: FLARE$1.d, d: "#8A1626", w: WHITE$1 } });
+    stamp$3(f, { x: 7, y: 15, rows: ["mmmmmwwwwwwmmmmm", "mmmmmmwwwwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmmmmmmmmmmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: FLARE$2.d, d: "#8A1626", w: WHITE$1 } });
     f([27, 8, 1, 7], WOOD$1.m, "it");
     stamp$3(f, { x: 25, y: 5, rows: ["ddtdd", "ddtdd", "ddtdd"], map: { d: WOOD$1.d, t }, cls: "it" });
   },
   design: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
-    stamp$3(f, { x: 5, y: 2, rows: [".........d..........", ".........d..........", ".....rrrrrrrr.......", "..rrrrrrrrrrrrrr....", ".rrrrhhrrrrrrrrrrr..", "rrrrrrrrrrrrrrrrrrr.", "rrrrrrrrrrrrrrrrrr..", "..dddddddddddddddd.."], map: { r: FLARE$1.m, h: "#F8B3BA", d: FLARE$1.d } });
-    stamp$3(f, { x: 7, y: 15, rows: ["eeeeeeeeeeeeeeee", "ewwwwwwwwwwwwwwe", "ewwbbwwwwwwwwwwe", "ewwwwwwwwyywwwwe", "ewrrwwwwwwwwwwwe", "ewwwwwwwwwggwwwe", "eeeeeeeeeeeeeeee"], map: { e: EDGE$4, w: WHITE$1, b: TIDE$1.m, y: AMBER$1.m, r: FLARE$1.m, g: MOSS$1.m } });
+    stamp$3(f, { x: 5, y: 2, rows: [".........d..........", ".........d..........", ".....rrrrrrrr.......", "..rrrrrrrrrrrrrr....", ".rrrrhhrrrrrrrrrrr..", "rrrrrrrrrrrrrrrrrrr.", "rrrrrrrrrrrrrrrrrr..", "..dddddddddddddddd.."], map: { r: FLARE$2.m, h: "#F8B3BA", d: FLARE$2.d } });
+    stamp$3(f, { x: 7, y: 15, rows: ["eeeeeeeeeeeeeeee", "ewwwwwwwwwwwwwwe", "ewwbbwwwwwwwwwwe", "ewwwwwwwwyywwwwe", "ewrrwwwwwwwwwwwe", "ewwwwwwwwwggwwwe", "eeeeeeeeeeeeeeee"], map: { e: EDGE$4, w: WHITE$1, b: TIDE$2.m, y: AMBER$2.m, r: FLARE$2.m, g: MOSS$2.m } });
     stamp$3(f, { x: 23, y: 0, rows: ["....tt.", "...ttt.", "...ss..", "...h...", "..hh...", "..h....", ".hh....", ".h.....", ".h.....", ".h....."], map: { t, s: STEEL$1.h, h: WOOD$1.m }, cls: "it" });
-    stamp$3(f, { x: 0, y: 8, rows: [".pppp.", "pypprp", "pp..pp", "pbppgp", ".pppp."], map: { p: "#D9B382", y: AMBER$1.m, r: FLARE$1.m, b: TIDE$1.m, g: MOSS$1.m } });
+    stamp$3(f, { x: 0, y: 8, rows: [".pppp.", "pypprp", "pp..pp", "pbppgp", ".pppp."], map: { p: "#D9B382", y: AMBER$2.m, r: FLARE$2.m, b: TIDE$2.m, g: MOSS$2.m } });
   },
   guard: (f, t, look) => {
     crabBody$1(f, {}, look);
-    stamp$3(f, { x: 6, y: 0, rows: ["........rrr.......", ".......rrrrr......", ".......rrrrrrr....", "....ssssrrrsss....", "..sshsssssssssss..", ".sshssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".yyyyyyyyyyyyyyyy.", "ss..............sd", "ss..............sd", "ss..............sd", "s................d"], map: { ...STEEL$1, r: FLARE$1.m, y: AMBER$1.m } });
+    stamp$3(f, { x: 6, y: 0, rows: ["........rrr.......", ".......rrrrr......", ".......rrrrrrr....", "....ssssrrrsss....", "..sshsssssssssss..", ".sshssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".yyyyyyyyyyyyyyyy.", "ss..............sd", "ss..............sd", "ss..............sd", "s................d"], map: { ...STEEL$1, r: FLARE$2.m, y: AMBER$2.m } });
     stamp$3(f, { x: 7, y: 15, rows: ["ssssssssssssssss", "shshshshshshshsh", "ssssssssssssssss", "hshshshshshshshs", "ssssssssssssssss", "yyyyyyyttyyyyyyy", "dddddddddddddddd"], map: { ...STEEL$1, y: WOOD$1.d, t } });
-    stamp$3(f, { x: 0, y: 10, rows: ["ddddddd", "dtttttd", "dtwwwtd", "dtwwwtd", "dttwttd", "dttwttd", ".dtttd.", "..dtd..", "...d..."], map: { d: STEEL$1.d, t: FLARE$1.m, w: WHITE$1 }, cls: "sh" });
+    stamp$3(f, { x: 0, y: 10, rows: ["ddddddd", "dtttttd", "dtwwwtd", "dtwwwtd", "dttwttd", "dttwttd", ".dtttd.", "..dtd..", "...d..."], map: { d: STEEL$1.d, t: FLARE$2.m, w: WHITE$1 }, cls: "sh" });
   }
 };
 const WORK_CSS = `.c-read:is(.run,.act) .pg{transform-origin:0 50%;animation:leaf 1s ease-in-out infinite}
@@ -6770,15 +6193,15 @@ ${WORK_CSS}@media (prefers-reduced-motion: reduce){.run,.run g,.act,.act g{anima
 </style>`;
 const everyday$1 = (f, t, look) => {
   crabBody$1(f, { front: -4, cls: "it" }, look);
-  stamp$3(f, { x: 7, y: 2, rows: [".......ww.......", "......wwww......", "....mmmmmmmm....", "..mmdmmdmmdmmd..", ".mmdmmdmmdmmdmm.", "mmdmmdmmdmmdmmdm", "mmmmmmmmmmmmmmmm", "cccccccccccccccc", "eeeeeeeeeeeeeeee"], map: { m: FLARE$1.m, d: FLARE$1.d, w: WHITE$1, c: WHITE$1, e: EDGE$4 } });
-  stamp$3(f, { x: 7, y: 14, rows: [".ss..........ss.", ".ss..........ss.", "..ss........ss..", "...dddddddddd...", "...dllttllld...", "dddddddddddddddd", "dddddddddddddddd", "llllllllllllllll"], map: { s: TIDE$1.d, d: TIDE$1.d, l: TIDE$1.m, t } });
+  stamp$3(f, { x: 7, y: 2, rows: [".......ww.......", "......wwww......", "....mmmmmmmm....", "..mmdmmdmmdmmd..", ".mmdmmdmmdmmdmm.", "mmdmmdmmdmmdmmdm", "mmmmmmmmmmmmmmmm", "cccccccccccccccc", "eeeeeeeeeeeeeeee"], map: { m: FLARE$2.m, d: FLARE$2.d, w: WHITE$1, c: WHITE$1, e: EDGE$4 } });
+  stamp$3(f, { x: 7, y: 14, rows: [".ss..........ss.", ".ss..........ss.", "..ss........ss..", "...dddddddddd...", "...dllttllld...", "dddddddddddddddd", "dddddddddddddddd", "llllllllllllllll"], map: { s: TIDE$2.d, d: TIDE$2.d, l: TIDE$2.m, t } });
   stamp$3(f, { x: 23, y: 4, rows: [".kkkk.", "ekkkke", "wwwwee", "wkkw.e", "wwwwee", "eeee.."], map: { k: "#6B3E1F", w: WHITE$1, e: EDGE$4 }, cls: "it" });
 };
 const COSTUMES$1 = {
   fable: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
     f([6, 8, 18, 14], "rgba(169,214,245,.28)");
-    stamp$3(f, { x: 7, y: 17, rows: ["llllllwwwwllllll", "ddddddwttwdddddd"], map: { l: LAGOON$1.m, d: LAGOON$1.d, w: WHITE$1, t } });
+    stamp$3(f, { x: 7, y: 17, rows: ["llllllwwwwllllll", "ddddddwttwdddddd"], map: { l: LAGOON$2.m, d: LAGOON$2.d, w: WHITE$1, t } });
     f([6, 7, 18, 1], "#E6E8EE");
     f([5, 8, 1, 14], "#E6E8EE");
     f([24, 8, 1, 14], "#E6E8EE");
@@ -6786,25 +6209,25 @@ const COSTUMES$1 = {
     f([8, 9, 2, 1], "#fff");
     f([8, 10, 1, 2], "#fff");
     f([14, 4, 2, 3], "#C9CCD2");
-    f([13, 2, 4, 2], LAGOON$1.m, "ant");
-    stamp$3(f, { x: 24, y: 4, rows: ["..ll..", ".llll.", "aaaaaa", ".lddl.", "..dd.."], map: { l: LAGOON$1.m, d: LAGOON$1.d, a: AMBER$1.m }, cls: "it" });
-    f([28, 0, 1, 3], AMBER$1.m, "star");
-    f([27, 1, 3, 1], AMBER$1.m, "star");
+    f([13, 2, 4, 2], LAGOON$2.m, "ant");
+    stamp$3(f, { x: 24, y: 4, rows: ["..ll..", ".llll.", "aaaaaa", ".lddl.", "..dd.."], map: { l: LAGOON$2.m, d: LAGOON$2.d, a: AMBER$2.m }, cls: "it" });
+    f([28, 0, 1, 3], AMBER$2.m, "star");
+    f([27, 1, 3, 1], AMBER$2.m, "star");
   },
   heavy: (f, t, look) => {
     crabBody$1(f, { front: -4, cls: "it" }, look);
-    stamp$3(f, { x: 6, y: 3, rows: ["......bbbbbb......", "....bbcbbcbbbb....", "...bbbbbbbbbbbb...", "..bcbbcbbcbbcbbb..", ".bbbbbbbbbbbbbbbb.", "dddddddddddddddddd"], map: { b: LAGOON$1.m, c: LAGOON$1.d, d: LAGOON$1.d } });
+    stamp$3(f, { x: 6, y: 3, rows: ["......bbbbbb......", "....bbcbbcbbbb....", "...bbbbbbbbbbbb...", "..bcbbcbbcbbcbbb..", ".bbbbbbbbbbbbbbbb.", "dddddddddddddddddd"], map: { b: LAGOON$2.m, c: LAGOON$2.d, d: LAGOON$2.d } });
     f([6, 9, 18, 1], t);
-    stamp$3(f, { x: 7, y: 15, rows: ["dddddddddddddddd", "dmmmmmmmmmmmmmmd", "dmmmmmmmmmmmmmmd", ".dddddddddddddd."], map: { m: LAGOON$1.d, d: "#0B4A4D" } });
-    stamp$3(f, { x: 22, y: 0, rows: [".aaaa.", "agggga", "agggga", "agggga", "agggga", ".aaaa."], map: { a: AMBER$1.m, g: "rgba(169,214,245,.75)" }, cls: "it" });
+    stamp$3(f, { x: 7, y: 15, rows: ["dddddddddddddddd", "dmmmmmmmmmmmmmmd", "dmmmmmmmmmmmmmmd", ".dddddddddddddd."], map: { m: LAGOON$2.d, d: "#0B4A4D" } });
+    stamp$3(f, { x: 22, y: 0, rows: [".aaaa.", "agggga", "agggga", "agggga", "agggga", ".aaaa."], map: { a: AMBER$2.m, g: "rgba(169,214,245,.75)" }, cls: "it" });
     f([24, 6, 2, 4], WOOD$1.d, "it");
     f([23, 1, 1, 2], "#fff", "gl");
   },
   careful: (f, t, look) => {
     crabBody$1(f, {}, look);
-    stamp$3(f, { x: 6, y: 2, rows: ["......mmmmmm......", "....mmmmllmmmm....", "...mmmmmllmmmmm...", "..mmmmmmllmmmmmmm.", "..mmmmmmmmmmmmmmm.", ".mmmmmmmmmmmmmmmmm", "dddddddddddddddddd", "dddddddddddddddddd"], map: { m: KILN$1.m, l: "#F6C2A6", d: KILN$1.d } });
+    stamp$3(f, { x: 6, y: 2, rows: ["......mmmmmm......", "....mmmmllmmmm....", "...mmmmmllmmmmm...", "..mmmmmmllmmmmmmm.", "..mmmmmmmmmmmmmmm.", ".mmmmmmmmmmmmmmmmm", "dddddddddddddddddd", "dddddddddddddddddd"], map: { m: KILN$2.m, l: "#F6C2A6", d: KILN$2.d } });
     f([10, 6, 3, 2], t);
-    stamp$3(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmm........mmmm", "wwww........wwww", "mmmm........mmmm", "mmmmm......mmmmm", "wwwww......wwwww", "ddddd......ddddd"], map: { m: KILN$1.d, w: WHITE$1, d: "#6E2C12" } });
+    stamp$3(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmm........mmmm", "wwww........wwww", "mmmm........mmmm", "mmmmm......mmmmm", "wwwww......wwwww", "ddddd......ddddd"], map: { m: KILN$2.d, w: WHITE$1, d: "#6E2C12" } });
     stamp$3(f, { x: 3, y: 7, rows: ["h..h", "hhhh", ".ss.", ".ss.", ".ss.", ".ss.", ".dd."], map: { h: STEEL$1.h, s: STEEL$1.s, d: STEEL$1.d }, cls: "it" });
   },
   medium: (f, t, look) => {
@@ -6818,22 +6241,22 @@ const COSTUMES$1 = {
   },
   light: (f, t, look) => {
     crabBody$1(f, { front: -4 }, look);
-    stamp$3(f, { x: 6, y: 4, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".dddddddddddddddd.", ".kkkkkkkkkkkkkkkkr"], map: { r: IRIS$1.m, w: WHITE$1, d: IRIS$1.d, k: INK$1 } });
-    f([7, 15, 2, 7], IRIS$1.m);
-    f([21, 15, 2, 7], IRIS$1.m);
+    stamp$3(f, { x: 6, y: 4, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".dddddddddddddddd.", ".kkkkkkkkkkkkkkkkr"], map: { r: IRIS$2.m, w: WHITE$1, d: IRIS$2.d, k: INK$1 } });
+    f([7, 15, 2, 7], IRIS$2.m);
+    f([21, 15, 2, 7], IRIS$2.m);
     stamp$3(f, { x: 11, y: 15, rows: ["eeeeeeee", "ewwwkwwe", "ewwkkwwe", "ewwwkwwe", "ewwwkwwe", "eeeeeeee"], map: { e: EDGE$4, w: WHITE$1, k: t } });
     f([25, 0, 1, 10], STEEL$1.s);
     stamp$3(f, { x: 26, y: 0, rows: ["wkwk", "kwkw", "wkwk", "kwkw"], map: { w: "#F8F6F1", k: INK$1 }, cls: "flag" });
   },
   explore: (f, t, look) => {
     crabBody$1(f, {}, look);
-    stamp$3(f, { x: 5, y: 3, rows: [".kk..............kk.", ".kkk....kkkk....kkk.", "..kkkkkkkwwkkkkkkk..", "..kkkkkkkkkkkkkkkk..", ".gggggggggggggggggg."], map: { k: LAGOON$1.d, w: WHITE$1, g: AMBER$1.m } });
+    stamp$3(f, { x: 5, y: 3, rows: [".kk..............kk.", ".kkk....kkkk....kkk.", "..kkkkkkkwwkkkkkkk..", "..kkkkkkkkkkkkkkkk..", ".gggggggggggggggggg."], map: { k: LAGOON$2.d, w: WHITE$1, g: AMBER$2.m } });
     f([8, 10, 14, 1], INK$1);
     f([18, 11, 4, 3], INK$1);
-    stamp$3(f, { x: 7, y: 15, rows: ["wwwwwwwwwwwwwwww", "llllllllllllllll", "wwwwwwwwwwwwwwww", "tttttttttttttttt", "tttttttttttttttt", "ttwwwwwwwwwwwwww", "tt.............."], map: { w: WHITE$1, l: LAGOON$1.m, t } });
+    stamp$3(f, { x: 7, y: 15, rows: ["wwwwwwwwwwwwwwww", "llllllllllllllll", "wwwwwwwwwwwwwwww", "tttttttttttttttt", "tttttttttttttttt", "ttwwwwwwwwwwwwww", "tt.............."], map: { w: WHITE$1, l: LAGOON$2.m, t } });
     f([27, 5, 1, 9], STEEL$1.h, "it");
     f([28, 6, 1, 8], STEEL$1.d, "it");
-    f([26, 14, 4, 1], AMBER$1.m, "it");
+    f([26, 14, 4, 1], AMBER$2.m, "it");
   },
   other: everyday$1,
   mate: (f, _t, look) => {
@@ -6848,10 +6271,10 @@ const FACES$1 = {
   happy: [[9, 12, 2, 1], [8, 13, 1, 1], [11, 13, 1, 1], [19, 12, 2, 1], [18, 13, 1, 1], [21, 13, 1, 1]],
   worried: [[9, 13, 2, 2], [19, 13, 2, 2]]
 };
-const SWEAT$1 = TIDE$1.m;
+const SWEAT$1 = TIDE$2.m;
 const CRAB_SCALE$2 = 1.1;
 const outfitOf$1 = (costume) => COSTUMES$1[costume] ?? WORK_COSTUMES$1[costume] ?? everyday$1;
-const ACCENT$1 = { fable: LAGOON$1.d, heavy: AMBER$1.m, careful: AMBER$1.m, medium: "#D8433B", light: IRIS$1.d, explore: "#D8433B", other: AMBER$1.m };
+const ACCENT$1 = { fable: LAGOON$2.d, heavy: AMBER$2.m, careful: AMBER$2.m, medium: "#D8433B", light: IRIS$2.d, explore: "#D8433B", other: AMBER$2.m };
 const overlaps$1 = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
 function addBox$1(layers, box, c) {
   const at = layers.findLastIndex((l) => l.c === c);
@@ -6865,7 +6288,7 @@ function paint$1(opts, f) {
   const isKnown = Object.hasOwn(COSTUMES$1, opts.costume) || Object.hasOwn(WORK_COSTUMES$1, opts.costume);
   const key = isKnown ? opts.costume : "other";
   const worn = { ...opts.look ?? lookAt$1(0), face: opts.mood && FACES$1[opts.mood] };
-  outfitOf$1(key)(f, opts.accent ?? ACCENT$1[key] ?? WORK_COLOR$1[key] ?? KILN$1.m, worn);
+  outfitOf$1(key)(f, opts.accent ?? ACCENT$1[key] ?? WORK_COLOR$1[key] ?? KILN$2.m, worn);
   if (opts.mood === "worried") {
     f([13, 10, 1, 1], SWEAT$1);
     f([12, 11, 2, 2], SWEAT$1);
@@ -6908,16 +6331,16 @@ const STROKES = {
   "i-s": MID,
   rk: TRACK$1
 };
-const HEX_RADIX$4 = 16;
+const HEX_RADIX$5 = 16;
 const TINT$2 = ["0.1", "0.16"];
 const LINE$3 = ["0.32", "0.36"];
-const alphaOf$4 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$4)).join(",")},${alpha})`;
+const alphaOf$5 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$5)).join(",")},${alpha})`;
 const role$1 = (light, dark) => ({
   fg: [light, dark],
-  tint: [alphaOf$4(light, TINT$2[0]), alphaOf$4(dark, TINT$2[1])],
-  line: [alphaOf$4(light, LINE$3[0]), alphaOf$4(dark, LINE$3[1])]
+  tint: [alphaOf$5(light, TINT$2[0]), alphaOf$5(dark, TINT$2[1])],
+  line: [alphaOf$5(light, LINE$3[0]), alphaOf$5(dark, LINE$3[1])]
 });
-const ROLES$4 = {
+const ROLES$5 = {
   read: role$1("#2464A0", "#7FB6E8"),
   edit: role$1("#A94A26", "#E58A5F"),
   plan: role$1("#A8337F", "#E07BC0"),
@@ -6930,7 +6353,7 @@ const ROLES$4 = {
 const rulesOf = (side) => {
   const fills = Object.entries(NEUTRALS$3).map(([cls, pair]) => `.${cls}{fill:${pair[side]}}`);
   const strokes = Object.entries(STROKES).map(([cls, pair]) => `.${cls}{stroke:${pair[side]}}`);
-  const roles = Object.entries(ROLES$4).map(([role, c]) => `.f-${role}{fill:${c.fg[side]}}.b-${role}{fill:${c.tint[side]}}.l-${role}{stroke:${c.line[side]}}.i-${role}{stroke:${c.fg[side]}}`);
+  const roles = Object.entries(ROLES$5).map(([role, c]) => `.f-${role}{fill:${c.fg[side]}}.b-${role}{fill:${c.tint[side]}}.l-${role}{stroke:${c.line[side]}}.i-${role}{stroke:${c.fg[side]}}`);
   return [...fills, ...strokes, ...roles].join("");
 };
 const TIDEMARK_CSS = `<style>
@@ -7438,7 +6861,7 @@ function turnTree(ui, a, o) {
       key,
       flexDirection: "column"
     }, answer);
-  const who = o.turn.from === "you" ? t().you : lookOf$1(a).name;
+  const who = o.turn.from === "you" ? t().you : lookOf$2(a).name;
   return h(Box, {
     key,
     flexDirection: "column"
@@ -7456,7 +6879,7 @@ function tailTree$1(ui, a, o) {
     return h(Text, {
       key: "tail",
       color: "claude"
-    }, `● ${s.answering(lookOf$1(a).name)}`);
+    }, `● ${s.answering(lookOf$2(a).name)}`);
   if (a.status !== "failed" || isNowShown)
     return null;
   return h(Text, {
@@ -7472,6 +6895,20 @@ function answersTree(ui, a, ctx) {
     tailTree$1(ui, a, { turns, isNowShown: ctx.isNowShown, at: ctx.at })
   ].filter(Boolean);
 }
+
+const SECRET_PATH = /(^|\/)\.env(rc)?(\.|$)|\.(pem|key|p12|pfx|jks)$|(^|\/)id_(rsa|dsa|ecdsa|ed25519)|(^|\/)[^/\s]*credentials[^/\s]*\.(json|ya?ml|toml|ini|xml)$|(^|\/)credentials$|secrets?\.(json|ya?ml|toml)$|(^|\/)service-account[^/]*\.json$|(^|\/)\.(npmrc|netrc|pgpass)$/i;
+const SECRET_ENV = /\b[A-Z0-9_]*(KEY|TOKEN|SECRET)[A-Z0-9_]*=["']?(?!\d+\b)[^\s"'`]{12,}|\b[A-Z0-9_]*(PASSWORD|PASSWD|PASS|PWD)[A-Z0-9_]*=["']?(?!\d+\b)[^\s"'`]{4,}|_authToken\s*=/;
+const SECRET_SENT = /authorization:|x-api-key:|cookie:|bearer\s+\S|\s(-u|--user)\s+\S+:\S+|\b[a-z][\w+.-]*:\/\/[^\s/:@]+:[^\s/@]+@|[?&](token|key|access_token|api_key|apikey|secret|password)=[^&\s]+|--(token|password|api-key|secret)\b|\b(mysql|mysqldump|mysqladmin|psql)\b[^\n]*\s-p[^\s-]\S*/i;
+const SECRET_SHAPE = /-----BEGIN [A-Z ]*PRIVATE KEY|\bAKIA[0-9A-Z]{16}\b|\bgithub_pat_\w{20,}|\bgh[pousr]_\w{20,}|\bglpat-[\w-]{20,}|\bAIza[\w-]{30,}|\bnpm_\w{30,}|\bxox[abprs]-[\w-]{8,}|\b[sr]k_live_\w{8,}|\bhf_\w{20,}|\bwhsec_\w{16,}|\bsk-[\w-]{16,}|\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/;
+const SECRET_NAMED = /(?:^|[^\w.])(?:db\.)?(?:password|passwd|secret|client_secret|api_?key|access_?token|auth_?token)["']?\s*[:=]\s*["'`]?([^\s"'`,;)}\]]+)/gi;
+const TYPE_WORD = /^(string|number|boolean|bigint|unknown|any|null|undefined|true|false|[A-Z][A-Za-z]*(\[\])?)$/;
+const NAMED_LEAST = 6;
+const isNamed$1 = (text) => [...text.matchAll(SECRET_NAMED)].some((found) => {
+  const value = found[1] ?? "";
+  return value.length >= NAMED_LEAST && !TYPE_WORD.test(value);
+});
+const PATTERNS = [SECRET_PATH, SECRET_ENV, SECRET_SENT, SECRET_SHAPE];
+const isSecret = (texts) => texts.some((text) => PATTERNS.some((pattern) => pattern.test(text)) || isNamed$1(text));
 
 const READ = ["Read", "Grep", "Glob", "LS", "WebFetch", "WebSearch", "NotebookRead"];
 const EDIT = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
@@ -7494,8 +6931,8 @@ const timeOf = (at) => {
   return `${pad$2(date.getHours())}:${pad$2(date.getMinutes())}`;
 };
 const nameOf$2 = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
-const hrefOf$2 = (path) => `file://${encodeURI(path)}`;
-const linkOf = (path) => `[${nameOf$2(path).replace(/([\\`*_[\]<>])/g, "\\$1")}](<${hrefOf$2(path)}>)`;
+const hrefOf$1 = (path) => `file://${encodeURI(path)}`;
+const linkOf = (path) => `[${nameOf$2(path).replace(/([\\`*_[\]<>])/g, "\\$1")}](<${hrefOf$1(path)}>)`;
 const filesMarkdown = (paths) => paths.filter((path) => path.startsWith("/")).map(linkOf).join(" · ");
 
 const SECOND$4 = 1000;
@@ -7599,7 +7036,7 @@ function glyphOf$3(ui, tool) {
   }, KIND_GLYPH[kind]);
 }
 function kindIcon(ui, e) {
-  const kind = kindOf$3(e.tool, { command: e.target, file_path: e.path });
+  const kind = kindOf$2(e.tool, { command: e.target, file_path: e.path });
   return h(ui.Svg, {
     key: "kind",
     source: stepIconSvg(kind),
@@ -7645,6 +7082,8 @@ const AIM_ROWS = 2;
 function aimLines(ui, e) {
   const { Box, Text } = ui;
   const aim = e.path ?? e.target;
+  if (isSecret([aim, e.because ?? ""]))
+    return null;
   return h(Box, {
     key: "aim",
     flexDirection: "column"
@@ -7731,7 +7170,7 @@ function actionsTree(ui, a, ctx) {
   if (a.isMain === true)
     return null;
   const s = t();
-  const name = lookOf$1(a).name;
+  const name = lookOf$2(a).name;
   const isRunning = isOpen(a);
   const field = a.outside === undefined && Input && h(Input, {
     key: `send-${a.id}`,
@@ -7799,7 +7238,7 @@ function resultTree(ui, a, ctx) {
   const answers = answersTree(ui, a, { ...ctx, isNowShown: isNowShown(a) });
   if (answers.length === 0)
     return null;
-  const title = isOpen(a) ? s.lastSaid : kindOf$2(a) === "done" ? s.saysFound : s.saysEnded;
+  const title = isOpen(a) ? s.lastSaid : kindOf$3(a) === "done" ? s.saysFound : s.saysEnded;
   return sectionTree$1(ui, { key: `result-${a.id}`, title, body: h(Box, {
     flexDirection: "column",
     rowGap: 1
@@ -7818,7 +7257,7 @@ function detailTree(ui, a, ctx) {
   const s = t();
   const files = filesTree(ui, a, ctx);
   const hasWork = (a.history?.length ?? 0) > 0;
-  const isDone = kindOf$2(a) === "done";
+  const isDone = kindOf$3(a) === "done";
   return h(Box, {
     key: `detail-${a.id}`,
     flexDirection: "column",
@@ -7894,7 +7333,7 @@ const KIND_STATUS = { working: "running", waiting: "waiting", silent: "running",
 const statusProps = (a, stuck) => {
   if (stuck)
     return { color: "warning" };
-  const kind = kindOf$2(a);
+  const kind = kindOf$3(a);
   if (kind === "working")
     return { color: "claude" };
   return kind === "failed" ? { color: "error" } : { dimColor: true };
@@ -7910,7 +7349,7 @@ function sayOf(a) {
   const s = t();
   if (isOpen(a))
     return { lead: s.saysNow, text: doingOf(a) };
-  if (kindOf$2(a) === "done")
+  if (kindOf$3(a) === "done")
     return { lead: s.saysFound, text: findingOf(a.answer) || stepsOf(a) || s.completed };
   return lastStepSay(a);
 }
@@ -7955,9 +7394,9 @@ function markOf$1(ui, a, ctx, stuck) {
   if (!ctx.isDesktop)
     return h(Text, {
       ...statusProps(a, stuck)
-    }, GLYPH$1[KIND_STATUS[kindOf$2(a)]] ?? "●");
-  const crab = cardCrabSvg({ ...dressOf$1(a), look: lookOf$1(a) });
-  const alt = [lookOf$1(a).name, tradeWord(a)].filter(Boolean).join(" · ");
+    }, GLYPH$1[KIND_STATUS[kindOf$3(a)]] ?? "●");
+  const crab = cardCrabSvg({ ...dressOf$1(a), look: lookOf$2(a) });
+  const alt = [lookOf$2(a).name, tradeWord(a)].filter(Boolean).join(" · ");
   return h(Box, {
     flexShrink: 0
   }, picture$2(ui, { key: "crab", at: `crab-${a.id}`, pic: { source: crab, alt, width: CARD_CRAB.w, height: CARD_CRAB.h } }));
@@ -7987,7 +7426,7 @@ function nameLine(ui, a, ctx, stuck) {
   }, h(Text, {
     bold: true,
     hover: { underline: true }
-  }, lookOf$1(a).name), a.outside || jobWord(a) === "" ? null : h(Text, {
+  }, lookOf$2(a).name), a.outside || jobWord(a) === "" ? null : h(Text, {
     dimColor: true,
     hover: { dimColor: false }
   }, `· ${jobWord(a)}`)), h(Box, {
@@ -8008,7 +7447,7 @@ function sayTree(ui, a, ctx) {
   if (say === null || ctx.selected === a.id)
     return null;
   const isEnded = !isOpen(a) || isQuiet;
-  const mark = ctx.isDesktop && !isOpen(a) && picture$2(ui, { key: "end", at: `end-${a.id}`, pic: { source: outcomeSvg(kindOf$2(a) === "done"), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } });
+  const mark = ctx.isDesktop && !isOpen(a) && picture$2(ui, { key: "end", at: `end-${a.id}`, pic: { source: outcomeSvg(kindOf$3(a) === "done"), alt: statusWord(a, null), width: OUTCOME, height: OUTCOME } });
   const line = h(Text, {
     dimColor: isEnded,
     maxLines: ctx.isDesktop ? 2 : 1,
@@ -8313,8 +7752,8 @@ function turnName(text, lang) {
 
 const AUTO$1 = { mode: "auto", isLight: false };
 const NEUTRALS$2 = ["card", "inset", "line", "strong", "track", "hi", "mid", "lo"];
-const ROLES$3 = ["tide", "kiln", "iris", "moss", "amber", "flare", "orchid"];
-const ROLE_FG$1 = {
+const ROLES$4 = ["tide", "kiln", "iris", "moss", "amber", "flare", "orchid"];
+const ROLE_FG$2 = {
   tide: ["#7FB6E8", "#2464A0"],
   kiln: ["#E58A5F", "#A94A26"],
   iris: ["#B19CF3", "#6243C4"],
@@ -8323,20 +7762,20 @@ const ROLE_FG$1 = {
   flare: ["#F2727F", "#C0263A"],
   orchid: ["#E07BC0", "#A8337F"]
 };
-const HEX_RADIX$3 = 16;
-const alphaOf$3 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$3)).join(",")},${alpha})`;
-function paletteOf$2(isLight) {
+const HEX_RADIX$4 = 16;
+const alphaOf$4 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$4)).join(",")},${alpha})`;
+function paletteOf$3(isLight) {
   const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
   const [tint, line] = isLight ? [0.1, 0.32] : [0.16, 0.36];
   const swatch = (role) => {
-    const fg = ROLE_FG$1[role][isLight ? 1 : 0];
-    return { fg, tint: alphaOf$3(fg, tint), line: alphaOf$3(fg, line) };
+    const fg = ROLE_FG$2[role][isLight ? 1 : 0];
+    return { fg, tint: alphaOf$4(fg, tint), line: alphaOf$4(fg, line) };
   };
   const neutrals = isLight ? { card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.52) } : { card: ink(0.05), inset: ink(0.05), line: ink(0.14), strong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) };
-  return { ...neutrals, ...Object.fromEntries(ROLES$3.map((role) => [role, swatch(role)])) };
+  return { ...neutrals, ...Object.fromEntries(ROLES$4.map((role) => [role, swatch(role)])) };
 }
-const DARK$3 = paletteOf$2(false);
-const LIGHT$4 = paletteOf$2(true);
+const DARK$4 = paletteOf$3(false);
+const LIGHT$5 = paletteOf$3(true);
 const THEME_KEY$1 = {
   tide: "suggestion",
   kiln: "claude",
@@ -8348,10 +7787,10 @@ const THEME_KEY$1 = {
 };
 const varsOf$1 = (palette) => [
   ...NEUTRALS$2.map((name) => `--${name}:${palette[name]}`),
-  ...ROLES$3.flatMap((role) => [`--${role}:${palette[role].fg}`, `--${role}-t:${palette[role].tint}`, `--${role}-l:${palette[role].line}`])
+  ...ROLES$4.flatMap((role) => [`--${role}:${palette[role].fg}`, `--${role}-t:${palette[role].tint}`, `--${role}-l:${palette[role].line}`])
 ].join(";");
 function themeCss$1() {
-  return `svg,.t-dark{${varsOf$1(DARK$3)}}.t-light{${varsOf$1(LIGHT$4)}}@media (prefers-color-scheme: light){.t-auto{${varsOf$1(LIGHT$4)}}}`;
+  return `svg,.t-dark{${varsOf$1(DARK$4)}}.t-light{${varsOf$1(LIGHT$5)}}@media (prefers-color-scheme: light){.t-auto{${varsOf$1(LIGHT$5)}}}`;
 }
 function boxColor(role) {
   return THEME_KEY$1[role];
@@ -8370,16 +7809,16 @@ const px$3 = (value) => String(Math.round(value * 10) / 10);
 const NARROW_CHAR = /[\s.,:;'|!il1()[\]ıjtf`]/;
 const WIDE_CHAR = /[A-ZÇĞİÖŞÜmwMW@%]/;
 const NARROW_EM$1 = 0.3;
-const WIDE_EM$1 = 0.72;
+const WIDE_EM$2 = 0.72;
 const PLAIN_EM = 0.56;
-function charEm$1(ch) {
+function charEm$2(ch) {
   if (NARROW_CHAR.test(ch))
     return NARROW_EM$1;
-  return WIDE_CHAR.test(ch) ? WIDE_EM$1 : PLAIN_EM;
+  return WIDE_CHAR.test(ch) ? WIDE_EM$2 : PLAIN_EM;
 }
 function measure$4(text, font) {
   const chars = [...text];
-  const em = font.isMono === true ? chars.length * MONO_EM$2 : chars.reduce((sum, ch) => sum + charEm$1(ch), 0);
+  const em = font.isMono === true ? chars.length * MONO_EM$2 : chars.reduce((sum, ch) => sum + charEm$2(ch), 0);
   const widen = (font.weight ?? 0) >= BOLD_FROM$1 ? BOLD_WIDEN$1 : 1;
   return em * font.size * widen;
 }
@@ -9027,7 +8466,7 @@ function mix(a, b, t) {
 }
 const DARK_LO = "#8E8A80";
 const LIGHT_LO = "#77726A";
-const DARK$2 = {
+const DARK$3 = {
   sheet: "#191917",
   card: "#1F1F1C",
   inset: "#171715",
@@ -9049,7 +8488,7 @@ const DARK$2 = {
     neutral: { fg: DARK_LO, tint: "#2A2A27", line: "#3A3935" }
   }
 };
-const LIGHT$3 = {
+const LIGHT$4 = {
   sheet: "#F4F2EC",
   card: "#FFFFFF",
   inset: "#F6F4EF",
@@ -9071,7 +8510,7 @@ const LIGHT$3 = {
     neutral: { fg: LIGHT_LO, tint: "#EFECE5", line: "#DCD7CC" }
   }
 };
-const paletteOf$1 = (isLight) => isLight ? LIGHT$3 : DARK$2;
+const paletteOf$2 = (isLight) => isLight ? LIGHT$4 : DARK$3;
 const TONE_ROLE = {
   purple: "read",
   blue: "read",
@@ -9137,7 +8576,7 @@ function fitMiddle(text, width, font) {
   }
   return `${chars[0] ?? ""}…`;
 }
-const ROLE_NAMES$1 = Object.keys(DARK$2.roles);
+const ROLE_NAMES$1 = Object.keys(DARK$3.roles);
 function rules$1(p) {
   const base = `.hi{fill:${p.hi}}.mid{fill:${p.mid}}.lo{fill:${p.lo}}.card{fill:${p.card};stroke:${p.line}}.track{fill:${p.track}}.s-mid{stroke:${p.mid}}`;
   const roles = ROLE_NAMES$1.map((r) => {
@@ -9150,8 +8589,8 @@ function style(look) {
   const fonts = `text{font-family:${FONT$2}}.num{font-family:${MONO$2};font-variant-numeric:tabular-nums}`;
   const breathe = ".breathe{animation:breathe 1.8s ease-in-out infinite}@keyframes breathe{50%{opacity:.35}}";
   const motion = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
-  const scheme = look.isAuto ? `@media (prefers-color-scheme: light){${rules$1(LIGHT$3)}}@media (prefers-color-scheme: dark){${rules$1(DARK$2)}}` : "";
-  return `<style>${fonts}${breathe}${rules$1(paletteOf$1(look.isLight))}${scheme}${motion}</style>`;
+  const scheme = look.isAuto ? `@media (prefers-color-scheme: light){${rules$1(LIGHT$4)}}@media (prefers-color-scheme: dark){${rules$1(DARK$3)}}` : "";
+  return `<style>${fonts}${breathe}${rules$1(paletteOf$2(look.isLight))}${scheme}${motion}</style>`;
 }
 const svgDoc$3 = ({ width, height }, look, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${style(look)}${body}</svg>`;
 const ICONS$1 = {
@@ -9354,7 +8793,7 @@ const LINE$2 = 22;
 const TITLE_Y = 15;
 const LINES_TOP = TITLE_Y;
 const ICON_INDENT = 20;
-const ICON$1 = 14;
+const ICON$2 = 14;
 const ICON_LIFT = 11.5;
 const DOT_R$1 = 3;
 const MIN_SUB = 56;
@@ -9408,7 +8847,7 @@ function gitLine(git, y, w) {
   const name = fitMiddle(git.branch, Math.max(40, nameRoom), { size: ROW, isBold: true });
   const branch = `<text x="${PAD$6 + ICON_INDENT}" y="${y}" font-size="${ROW}"><tspan font-weight="560" class="hi">${escape$1(name)}</tspan></text>`;
   const right = `<text x="${w - PAD$6}" y="${y}" text-anchor="end" font-size="${ROW}">${spans(status, statusW + 4, ROW)}</text>`;
-  return `${icon$1("branch", { x: PAD$6, y: y - ICON_LIFT, size: ICON$1 })}${branch}${right}`;
+  return `${icon$1("branch", { x: PAD$6, y: y - ICON_LIFT, size: ICON$2 })}${branch}${right}`;
 }
 function costLine(cost, y, w) {
   const said = words$3();
@@ -9421,7 +8860,7 @@ function costLine(cost, y, w) {
   const isRightShown = right !== "" && leftW + rightW <= room;
   const head = `<text x="${PAD$6 + ICON_INDENT}" y="${y}" font-size="${ROW}">${spans(left, room - (isRightShown ? rightW : 0), ROW)}</text>`;
   const tailText = isRightShown ? `<text x="${w - PAD$6}" y="${y}" text-anchor="end" font-size="12" class="lo">${escape$1(right)}</text>` : "";
-  return `${icon$1("eye", { x: PAD$6, y: y - ICON_LIFT, size: ICON$1 })}${head}${tailText}`;
+  return `${icon$1("eye", { x: PAD$6, y: y - ICON_LIFT, size: ICON$2 })}${head}${tailText}`;
 }
 function legendLine(items, { y, w }) {
   let x = PAD$6 + ICON_INDENT;
@@ -9434,7 +8873,7 @@ function legendLine(items, { y, w }) {
     return dot + label;
   }).join("");
 }
-const leadDot = (hero) => `<circle cx="${PAD$6 + ICON$1 / 2}" cy="${TITLE_Y - 4.5}" r="${DOT_R$1}" class="${hero.isLive === true ? "f-edit breathe" : "lo"}"/>`;
+const leadDot = (hero) => `<circle cx="${PAD$6 + ICON$2 / 2}" cy="${TITLE_Y - 4.5}" r="${DOT_R$1}" class="${hero.isLive === true ? "f-edit breathe" : "lo"}"/>`;
 function nowLine$1(hero, w) {
   const x = PAD$6 + ICON_INDENT;
   const width = w - x - PAD$6;
@@ -9863,7 +9302,7 @@ function touchedRows(input) {
   });
 }
 
-const ICON = {
+const ICON$1 = {
   commit: { nerd: "", plain: "●" },
   push: { nerd: "\uDB81\uDD52", plain: "↑" },
   pull: { nerd: "\uDB81\uDD53", plain: "↓" },
@@ -9886,7 +9325,7 @@ const TONES$1 = {
   cyan: { bright: ["#06b6d4", "#22d3ee", "#67e8f9", "#cffafe"], dim: ["#155e75", "#0e7490", "#2b8ea3", "#5aa9b8"], solid: "#22d3ee" },
   red: { bright: ["#ef4444", "#f87171", "#fca5a5", "#fee2e2"], dim: ["#7f1d1d", "#991b1b", "#b54040", "#c96a6a"], solid: "#f87171" }
 };
-const BRANCH_ICON = ICON.branch;
+const BRANCH_ICON = ICON$1.branch;
 
 const cp = (n) => String.fromCodePoint(n);
 const CHEVRON_OPEN = cp(62588);
@@ -10239,7 +9678,7 @@ function rowCtx(s, width, unicode) {
   };
   const { t } = s;
   const costOf = (id) => rowCost(s.turn, id);
-  return { t, bright: s.bright, dimmed: s.dimmed, ignored: new Set(t.ignored), untracked: new Set(t.untrackedDirs), width, now: s.now, unicode, theme: s.theme, pal: paletteOf$1(s.look.isLight), pillOf, costOf };
+  return { t, bright: s.bright, dimmed: s.dimmed, ignored: new Set(t.ignored), untracked: new Set(t.untrackedDirs), width, now: s.now, unicode, theme: s.theme, pal: paletteOf$2(s.look.isLight), pillOf, costOf };
 }
 function spanOf$1(s, rows, room) {
   const { t } = s;
@@ -10440,7 +9879,7 @@ function drawDesktop(ui, frame, act) {
   const { Box, Client, Svg } = ui;
   const { s, room, home } = frame;
   const { t, look } = s;
-  const pal = paletteOf$1(look.isLight);
+  const pal = paletteOf$2(look.isLight);
   const { hero, touched, section } = cardsOf(s, Math.max(MIN_SVG_W, Math.min(MAX_SVG_W, room.width * PX_PER_COL$1)));
   const lines = (px) => Math.ceil(px / ROW_PX) + 1;
   const toolRows = t.showTools ? TOOLBAR_OPEN_ROWS : TOOLBAR_ROWS;
@@ -11128,7 +10567,7 @@ const BODIES = {
     legs(f, tones.c);
   },
   mythos: (f, arm, tones) => {
-    const map = { c: tones.c, h: tones.hi, l: tones.lo, a: AMBER.m };
+    const map = { c: tones.c, h: tones.hi, l: tones.lo, a: AMBER$1.m };
     stamp$1(f, { x: 0, y: 5, rows: [".....aa", "....aac", "......c", "...aacc", "..aaacc", ".....cc", "..aaacc", ".aaaacc", ".....cc"], map, cls: BACK });
     stamp$1(f, { x: 0, y: 14, rows: ["a......", "aa.....", "cc.....", "cc.....", "ccc....", ".cccccc", "..lllll"], map, cls: BACK });
     holding(f, arm, [".....", "...h.", ".cccc", "cccc.", ".cc.."], map);
@@ -11165,7 +10604,7 @@ const BODIES = {
 };
 function creature(f, arm, look) {
   BODIES[look.kind](f, arm, tonesOf(look.shell));
-  eyes(f, { kind: look.eyes, face: arm.face ?? look.face, ...look.kind === "mythos" ? { glint: AMBER.m, lid: 2 } : { glint: WHITE, lid: 1 } });
+  eyes(f, { kind: look.eyes, face: arm.face ?? look.face, ...look.kind === "mythos" ? { glint: AMBER$1.m, lid: 2 } : { glint: WHITE, lid: 1 } });
 }
 
 const INK = "#1F1E1D";
@@ -11176,14 +10615,14 @@ const stamp$1 = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => {
       f([x + (run.index ?? 0), y + dy, run[0].length, 1], c, cls);
   }
 });
-const TIDE = { m: "#7FB6E8", d: "#2464A0" };
-const KILN = { m: "#E58A5F", d: "#A94A26" };
-const IRIS = { m: "#B19CF3", d: "#6243C4" };
-const LAGOON = { m: "#5CC8C2", d: "#12757A" };
-const MOSS = { m: "#6FC593", d: "#1F6E43" };
-const ORCHID = { m: "#E07BC0", d: "#A8337F" };
-const AMBER = { m: "#E9B949", d: "#8A6000" };
-const FLARE = { m: "#F2727F", d: "#C0263A" };
+const TIDE$1 = { m: "#7FB6E8", d: "#2464A0" };
+const KILN$1 = { m: "#E58A5F", d: "#A94A26" };
+const IRIS$1 = { m: "#B19CF3", d: "#6243C4" };
+const LAGOON$1 = { m: "#5CC8C2", d: "#12757A" };
+const MOSS$1 = { m: "#6FC593", d: "#1F6E43" };
+const ORCHID$1 = { m: "#E07BC0", d: "#A8337F" };
+const AMBER$1 = { m: "#E9B949", d: "#8A6000" };
+const FLARE$1 = { m: "#F2727F", d: "#C0263A" };
 const WHITE = "#F4F3EE";
 const EDGE$3 = "#B4B2A6";
 const STEEL = { s: "#9AA1AB", h: "#D5DAE0", d: "#6E757F" };
@@ -11219,19 +10658,19 @@ const crabBody = (f, arm, look) => {
 
 const CLAY_RIM = "#8A5F30";
 const WORK_COLOR = {
-  read: AMBER.m,
-  write: AMBER.m,
-  test: MOSS.d,
-  ship: AMBER.m,
-  radio: AMBER.m,
-  lead: AMBER.m,
-  plan: AMBER.m,
-  review: AMBER.m,
-  design: AMBER.m,
-  guard: AMBER.d
+  read: AMBER$1.m,
+  write: AMBER$1.m,
+  test: MOSS$1.d,
+  ship: AMBER$1.m,
+  radio: AMBER$1.m,
+  lead: AMBER$1.m,
+  plan: AMBER$1.m,
+  review: AMBER$1.m,
+  design: AMBER$1.m,
+  guard: AMBER$1.d
 };
 const mortarboard = (f, t) => {
-  stamp$1(f, { x: 4, y: 3, rows: ["..........hh..........", ".....hhhhhhhhhhhh.....", "kkkkkkkkkkkkkkkkkkkkkk", "....kkkkkkkkkkkkkk....", "......dddddddddd......", ".....dddddddddddd.....", "....dddddddddddddd...."], map: { k: TIDE.d, h: TIDE.m, d: "#17426B" } });
+  stamp$1(f, { x: 4, y: 3, rows: ["..........hh..........", ".....hhhhhhhhhhhh.....", "kkkkkkkkkkkkkkkkkkkkkk", "....kkkkkkkkkkkkkk....", "......dddddddddd......", ".....dddddddddddd.....", "....dddddddddddddd...."], map: { k: TIDE$1.d, h: TIDE$1.m, d: "#17426B" } });
   f([5, 6, 1, 2], t);
   f([4, 8, 3, 2], t);
 };
@@ -11239,76 +10678,76 @@ const WORK_COSTUMES = {
   read: (f, t, look) => {
     crabBody(f, {}, look);
     mortarboard(f, t);
-    stamp$1(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmmm......mmmmm", "mmmmmm....mmmmmm", "mmmmmmm..mmmmmmm", "mmmmmmmmmmmmmmmm", "mdmdmdmdmdmdmdmd", "dddddddddddddddd"], map: { m: TIDE.m, d: TIDE.d } });
-    stamp$1(f, { x: 23, y: 8, rows: ["ttttttt", "twwtggt", "twgtggt", "twwtggt", "twgtggt", "ttttttt"], map: { t: TIDE.d, w: WHITE, g: EDGE$3 } });
+    stamp$1(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmmm......mmmmm", "mmmmmm....mmmmmm", "mmmmmmm..mmmmmmm", "mmmmmmmmmmmmmmmm", "mdmdmdmdmdmdmdmd", "dddddddddddddddd"], map: { m: TIDE$1.m, d: TIDE$1.d } });
+    stamp$1(f, { x: 23, y: 8, rows: ["ttttttt", "twwtggt", "twgtggt", "twwtggt", "twgtggt", "ttttttt"], map: { t: TIDE$1.d, w: WHITE, g: EDGE$3 } });
     stamp$1(f, { x: 27, y: 9, rows: ["ww", "gw", "ww", "gw"], map: { w: WHITE, g: EDGE$3 }, cls: "pg" });
   },
   write: (f, t, look) => {
     crabBody(f, { front: -4, cls: "it" }, look);
-    stamp$1(f, { x: 4, y: 3, rows: ["......kkkkkkkkkk......", ".....kkkkllkkkkkk.....", ".....kkkkkkkkwwwk.....", ".....bbbbbbbbwtwb.....", "kkkkkkkkkkkkkkkkkkkkkk", ".dddddddddddddddddddd."], map: { k: KILN.d, l: "#C8673F", b: KILN.m, d: "#6E2C12", w: WHITE, t } });
-    stamp$1(f, { x: 7, y: 15, rows: ["dwwddwwddwwddwwd", "dwwddwwddwwddwwd", "..dd............", "..ww............", "..dd............", "..ww............", "..mm............"], map: { m: KILN.m, d: KILN.d, w: WHITE } });
-    stamp$1(f, { x: 23, y: 0, rows: [".....ww", "....www", "...wwwg", "...wwg.", "..wwg..", "..wg...", ".wg....", ".g.....", "k......", "k......"], map: { w: WHITE, g: KILN.d, k: INK }, cls: "it" });
-    stamp$1(f, { x: 0, y: 7, rows: ["ggggg", "gwwwg", "gwtwg", "gwwwg", "gwtwg", "gwwwg", "ggggg"], map: { w: WHITE, g: EDGE$3, t: KILN.d } });
+    stamp$1(f, { x: 4, y: 3, rows: ["......kkkkkkkkkk......", ".....kkkkllkkkkkk.....", ".....kkkkkkkkwwwk.....", ".....bbbbbbbbwtwb.....", "kkkkkkkkkkkkkkkkkkkkkk", ".dddddddddddddddddddd."], map: { k: KILN$1.d, l: "#C8673F", b: KILN$1.m, d: "#6E2C12", w: WHITE, t } });
+    stamp$1(f, { x: 7, y: 15, rows: ["dwwddwwddwwddwwd", "dwwddwwddwwddwwd", "..dd............", "..ww............", "..dd............", "..ww............", "..mm............"], map: { m: KILN$1.m, d: KILN$1.d, w: WHITE } });
+    stamp$1(f, { x: 23, y: 0, rows: [".....ww", "....www", "...wwwg", "...wwg.", "..wwg..", "..wg...", ".wg....", ".g.....", "k......", "k......"], map: { w: WHITE, g: KILN$1.d, k: INK }, cls: "it" });
+    stamp$1(f, { x: 0, y: 7, rows: ["ggggg", "gwwwg", "gwtwg", "gwwwg", "gwtwg", "gwwwg", "ggggg"], map: { w: WHITE, g: EDGE$3, t: KILN$1.d } });
   },
   test: (f, t, look) => {
     crabBody(f, { front: -4, cls: "it" }, look);
     stamp$1(f, { x: 5, y: 3, rows: ["...o..oo...o..oo..o.", ".owwwwwwwwwwwwwwwwo.", "owwwowwwwwwwwwwowwwo", "owwwwwwwwwwwwwwwwwwo", "owowwwwwwwwwwwwwwowo", "owowwwwwwwwwwwwwwowo", "oo................oo", "o..................o"], map: { w: WHITE, o: EDGE$3 } });
-    stamp$1(f, { x: 7, y: 6, rows: [".ffffff..ffffff.", "kfccccfkkfccccfk", "kfccccfkkfccccfk", ".ffffff..ffffff."], map: { f: MOSS.d, c: "#A9D6F5", k: INK } });
-    stamp$1(f, { x: 7, y: 15, rows: ["wwmm........mmww", "wwwmm......mmwww", "wwwwwmmmmmmwwwww", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwwwwwe", "eeeeeeeeeeeeeeee"], map: { w: WHITE, e: EDGE$3, m: MOSS.m, t } });
-    stamp$1(f, { x: 23, y: 3, rows: ["..gg..", "..gg..", "..gg..", ".gllg.", "gllllg", "gllllg", "gggggg"], map: { g: "#B7C6D4", l: MOSS.m }, cls: "it" });
-    f([25, 1, 1, 1], MOSS.m, "bub");
-    f([27, 0, 1, 1], MOSS.m, "bub");
+    stamp$1(f, { x: 7, y: 6, rows: [".ffffff..ffffff.", "kfccccfkkfccccfk", "kfccccfkkfccccfk", ".ffffff..ffffff."], map: { f: MOSS$1.d, c: "#A9D6F5", k: INK } });
+    stamp$1(f, { x: 7, y: 15, rows: ["wwmm........mmww", "wwwmm......mmwww", "wwwwwmmmmmmwwwww", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwttwwe", "ewwwwwwwwwwwwwwe", "eeeeeeeeeeeeeeee"], map: { w: WHITE, e: EDGE$3, m: MOSS$1.m, t } });
+    stamp$1(f, { x: 23, y: 3, rows: ["..gg..", "..gg..", "..gg..", ".gllg.", "gllllg", "gllllg", "gggggg"], map: { g: "#B7C6D4", l: MOSS$1.m }, cls: "it" });
+    f([25, 1, 1, 1], MOSS$1.m, "bub");
+    f([27, 0, 1, 1], MOSS$1.m, "bub");
   },
   ship: (f, t, look) => {
     crabBody(f, { front: -4, cls: "box" }, look);
     stamp$1(f, { x: 6, y: 4, rows: [".....mmmmmmmm.....", "...mmmmmmmmmmmm...", "..mmmmmttmmmmmmm..", "..mmmmmttmmmmmmm..", "..mmmmmmmmmmmmmm..", "dddddddddddddddddd"], map: { m: WOOD.m, d: WOOD.d, t } });
     stamp$1(f, { x: 9, y: 15, rows: ["..........ss", "........ss..", "......ss....", "....ss......", "..ss........", "ss.........."], map: { s: WOOD.d } });
-    stamp$1(f, { x: 6, y: 18, rows: ["aaaaaa", "bbbbbb", "bbbbbb", "dddddd"], map: { a: AMBER.m, b: WOOD.m, d: WOOD.d } });
-    stamp$1(f, { x: 22, y: 5, rows: ["bbbtbbb", "bbbtbbb", "ttttttt", "bbbtbbb", "bbbtbbb", "ddddddd"], map: { b: "#C8955A", d: CLAY_RIM, t: AMBER.m }, cls: "box" });
+    stamp$1(f, { x: 6, y: 18, rows: ["aaaaaa", "bbbbbb", "bbbbbb", "dddddd"], map: { a: AMBER$1.m, b: WOOD.m, d: WOOD.d } });
+    stamp$1(f, { x: 22, y: 5, rows: ["bbbtbbb", "bbbtbbb", "ttttttt", "bbbtbbb", "bbbtbbb", "ddddddd"], map: { b: "#C8955A", d: CLAY_RIM, t: AMBER$1.m }, cls: "box" });
   },
   radio: (f, t, look) => {
     crabBody(f, { front: -4, cls: "it" }, look);
-    stamp$1(f, { x: 5, y: 5, rows: [".....kkkkkkkkkk.....", "...kkk........kkk...", "..kk............kk..", ".kk..............kk.", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt"], map: { k: IRIS.d, t: IRIS.m } });
-    f([7, 13, 1, 2], IRIS.d);
-    f([8, 15, 2, 1], IRIS.d);
-    stamp$1(f, { x: 9, y: 15, rows: [".k........k.", "..k......k..", "...k....k...", "...wwwwww...", "...wttttw...", "...wwwwww..."], map: { k: IRIS.d, w: WHITE, t } });
-    stamp$1(f, { x: 23, y: 2, rows: ["a....", "a....", "dddd.", "dlld.", "dddd.", "dssd.", "dssd.", "dddd."], map: { a: STEEL.s, d: IRIS.d, s: IRIS.m, l: "#CFE9FF" }, cls: "it" });
+    stamp$1(f, { x: 5, y: 5, rows: [".....kkkkkkkkkk.....", "...kkk........kkk...", "..kk............kk..", ".kk..............kk.", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt", "ttk..............ktt"], map: { k: IRIS$1.d, t: IRIS$1.m } });
+    f([7, 13, 1, 2], IRIS$1.d);
+    f([8, 15, 2, 1], IRIS$1.d);
+    stamp$1(f, { x: 9, y: 15, rows: [".k........k.", "..k......k..", "...k....k...", "...wwwwww...", "...wttttw...", "...wwwwww..."], map: { k: IRIS$1.d, w: WHITE, t } });
+    stamp$1(f, { x: 23, y: 2, rows: ["a....", "a....", "dddd.", "dlld.", "dddd.", "dssd.", "dssd.", "dddd."], map: { a: STEEL.s, d: IRIS$1.d, s: IRIS$1.m, l: "#CFE9FF" }, cls: "it" });
     f([24, 5, 2, 1], "#CFE9FF", "ant");
-    stamp$1(f, { x: 26, y: 0, rows: ["s...", ".s..", ".s.s", "s..s", "...s"], map: { s: IRIS.m }, cls: "sig" });
+    stamp$1(f, { x: 26, y: 0, rows: ["s...", ".s..", ".s.s", "s..s", "...s"], map: { s: IRIS$1.m }, cls: "sig" });
   },
   lead: (f, t, look) => {
     crabBody(f, { front: -4, cls: "it" }, look);
-    stamp$1(f, { x: 5, y: 3, rows: ["....wwwwwwwwwwww....", "..wwwwwwwwwwwwwwww..", ".wwwwwwwwwwwwwwwwww.", ".eeeeeeeeyyeeeeeeee.", "..nnnnnnnyynnnnnnn..", "..nnnnnnnnnnnnnnnn..", "kkkkkkkkkkkkkkkkkkkk"], map: { w: WHITE, e: EDGE$3, n: ORCHID.d, y: t, k: "#5E1A45" } });
-    stamp$1(f, { x: 7, y: 15, rows: ["mmmmmmwwwwmmmmmm", "mmmmmmmwwmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: ORCHID.m, d: ORCHID.d, w: WHITE, a: AMBER.m } });
-    stamp$1(f, { x: 21, y: 3, rows: [".....rr", "...wwrr", ".wwwwrr", "kwwwwrr", "kwwwwrr", ".wwwwrr", "...wwrr", ".....rr"], map: { r: ORCHID.d, w: WHITE, k: INK }, cls: "it" });
-    stamp$1(f, { x: 28, y: 4, rows: ["s.", ".s", ".s", ".s", ".s", "s."], map: { s: ORCHID.m }, cls: "sig" });
+    stamp$1(f, { x: 5, y: 3, rows: ["....wwwwwwwwwwww....", "..wwwwwwwwwwwwwwww..", ".wwwwwwwwwwwwwwwwww.", ".eeeeeeeeyyeeeeeeee.", "..nnnnnnnyynnnnnnn..", "..nnnnnnnnnnnnnnnn..", "kkkkkkkkkkkkkkkkkkkk"], map: { w: WHITE, e: EDGE$3, n: ORCHID$1.d, y: t, k: "#5E1A45" } });
+    stamp$1(f, { x: 7, y: 15, rows: ["mmmmmmwwwwmmmmmm", "mmmmmmmwwmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "mmmmammmmmmammmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: ORCHID$1.m, d: ORCHID$1.d, w: WHITE, a: AMBER$1.m } });
+    stamp$1(f, { x: 21, y: 3, rows: [".....rr", "...wwrr", ".wwwwrr", "kwwwwrr", "kwwwwrr", ".wwwwrr", "...wwrr", ".....rr"], map: { r: ORCHID$1.d, w: WHITE, k: INK }, cls: "it" });
+    stamp$1(f, { x: 28, y: 4, rows: ["s.", ".s", ".s", ".s", ".s", "s."], map: { s: ORCHID$1.m }, cls: "sig" });
   },
   plan: (f, t, look) => {
     crabBody(f, { front: -4, cls: "it" }, look);
-    stamp$1(f, { x: 5, y: 5, rows: ["......gggggggggg....", "....gggggggggggggg..", "...ggghggghggghgggg.", "..ggggggggggggggggg.", "dddddddddddddddd...."], map: { g: ORCHID.m, h: "#F2B3DE", d: ORCHID.d } });
+    stamp$1(f, { x: 5, y: 5, rows: ["......gggggggggg....", "....gggggggggggggg..", "...ggghggghggghgggg.", "..ggggggggggggggggg.", "dddddddddddddddd...."], map: { g: ORCHID$1.m, h: "#F2B3DE", d: ORCHID$1.d } });
     f([14, 4, 2, 1], t);
-    stamp$1(f, { x: 7, y: 15, rows: ["dddd........dddd", "dddda......adddd", "ddddd......ddddd", "dddda......adddd", "dddddd....dddddd", "dddddd....dddddd", ".ddddd....ddddd."], map: { d: ORCHID.d, a: ORCHID.m } });
-    stamp$1(f, { x: 21, y: 2, rows: ["bbbbbbbbb", "bwwwwwbwb", "bwbbbwbwb", "bwbbbwwwb", "bwwwwwbbb", "bbbbbbbwb", "bbwwwwwwb", "bbbbbbbbb"], map: { b: TIDE.d, w: "#CFE3FF" }, cls: "it" });
+    stamp$1(f, { x: 7, y: 15, rows: ["dddd........dddd", "dddda......adddd", "ddddd......ddddd", "dddda......adddd", "dddddd....dddddd", "dddddd....dddddd", ".ddddd....ddddd."], map: { d: ORCHID$1.d, a: ORCHID$1.m } });
+    stamp$1(f, { x: 21, y: 2, rows: ["bbbbbbbbb", "bwwwwwbwb", "bwbbbwbwb", "bwbbbwwwb", "bwwwwwbbb", "bbbbbbbwb", "bbwwwwwwb", "bbbbbbbbb"], map: { b: TIDE$1.d, w: "#CFE3FF" }, cls: "it" });
   },
   review: (f, t, look) => {
     crabBody(f, {}, look);
     stamp$1(f, { x: 4, y: 4, rows: ["......oooooooooo......", "....oowwgwwgwwgwoo....", "...owgwwwgwwwwgwwgo...", "..owwwwwwwwwwwwwwwwo..", "..ogwwwwwwwwwwwwwwgo..", ".owwwwwwwwwwwwwwwwwwo.", ".ogw..............wgo.", ".oww..............wwo.", ".ogw..............wgo.", ".ooo..............ooo."], map: { w: WHITE, g: "#D2D1C8", o: EDGE$3 } });
-    stamp$1(f, { x: 7, y: 15, rows: ["mmmmmwwwwwwmmmmm", "mmmmmmwwwwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmmmmmmmmmmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: FLARE.d, d: "#8A1626", w: WHITE } });
+    stamp$1(f, { x: 7, y: 15, rows: ["mmmmmwwwwwwmmmmm", "mmmmmmwwwwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmwmmwmmmmmm", "mmmmmmmmmmmmmmmm", "mmmmmmmmmmmmmmmm", "dddddddddddddddd"], map: { m: FLARE$1.d, d: "#8A1626", w: WHITE } });
     f([27, 8, 1, 7], WOOD.m, "it");
     stamp$1(f, { x: 25, y: 5, rows: ["ddtdd", "ddtdd", "ddtdd"], map: { d: WOOD.d, t }, cls: "it" });
   },
   design: (f, t, look) => {
     crabBody(f, { front: -4, cls: "it" }, look);
-    stamp$1(f, { x: 5, y: 2, rows: [".........d..........", ".........d..........", ".....rrrrrrrr.......", "..rrrrrrrrrrrrrr....", ".rrrrhhrrrrrrrrrrr..", "rrrrrrrrrrrrrrrrrrr.", "rrrrrrrrrrrrrrrrrr..", "..dddddddddddddddd.."], map: { r: FLARE.m, h: "#F8B3BA", d: FLARE.d } });
-    stamp$1(f, { x: 7, y: 15, rows: ["eeeeeeeeeeeeeeee", "ewwwwwwwwwwwwwwe", "ewwbbwwwwwwwwwwe", "ewwwwwwwwyywwwwe", "ewrrwwwwwwwwwwwe", "ewwwwwwwwwggwwwe", "eeeeeeeeeeeeeeee"], map: { e: EDGE$3, w: WHITE, b: TIDE.m, y: AMBER.m, r: FLARE.m, g: MOSS.m } });
+    stamp$1(f, { x: 5, y: 2, rows: [".........d..........", ".........d..........", ".....rrrrrrrr.......", "..rrrrrrrrrrrrrr....", ".rrrrhhrrrrrrrrrrr..", "rrrrrrrrrrrrrrrrrrr.", "rrrrrrrrrrrrrrrrrr..", "..dddddddddddddddd.."], map: { r: FLARE$1.m, h: "#F8B3BA", d: FLARE$1.d } });
+    stamp$1(f, { x: 7, y: 15, rows: ["eeeeeeeeeeeeeeee", "ewwwwwwwwwwwwwwe", "ewwbbwwwwwwwwwwe", "ewwwwwwwwyywwwwe", "ewrrwwwwwwwwwwwe", "ewwwwwwwwwggwwwe", "eeeeeeeeeeeeeeee"], map: { e: EDGE$3, w: WHITE, b: TIDE$1.m, y: AMBER$1.m, r: FLARE$1.m, g: MOSS$1.m } });
     stamp$1(f, { x: 23, y: 0, rows: ["....tt.", "...ttt.", "...ss..", "...h...", "..hh...", "..h....", ".hh....", ".h.....", ".h.....", ".h....."], map: { t, s: STEEL.h, h: WOOD.m }, cls: "it" });
-    stamp$1(f, { x: 0, y: 8, rows: [".pppp.", "pypprp", "pp..pp", "pbppgp", ".pppp."], map: { p: "#D9B382", y: AMBER.m, r: FLARE.m, b: TIDE.m, g: MOSS.m } });
+    stamp$1(f, { x: 0, y: 8, rows: [".pppp.", "pypprp", "pp..pp", "pbppgp", ".pppp."], map: { p: "#D9B382", y: AMBER$1.m, r: FLARE$1.m, b: TIDE$1.m, g: MOSS$1.m } });
   },
   guard: (f, t, look) => {
     crabBody(f, {}, look);
-    stamp$1(f, { x: 6, y: 0, rows: ["........rrr.......", ".......rrrrr......", ".......rrrrrrr....", "....ssssrrrsss....", "..sshsssssssssss..", ".sshssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".yyyyyyyyyyyyyyyy.", "ss..............sd", "ss..............sd", "ss..............sd", "s................d"], map: { ...STEEL, r: FLARE.m, y: AMBER.m } });
+    stamp$1(f, { x: 6, y: 0, rows: ["........rrr.......", ".......rrrrr......", ".......rrrrrrr....", "....ssssrrrsss....", "..sshsssssssssss..", ".sshssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".yyyyyyyyyyyyyyyy.", "ss..............sd", "ss..............sd", "ss..............sd", "s................d"], map: { ...STEEL, r: FLARE$1.m, y: AMBER$1.m } });
     stamp$1(f, { x: 7, y: 15, rows: ["ssssssssssssssss", "shshshshshshshsh", "ssssssssssssssss", "hshshshshshshshs", "ssssssssssssssss", "yyyyyyyttyyyyyyy", "dddddddddddddddd"], map: { ...STEEL, y: WOOD.d, t } });
-    stamp$1(f, { x: 0, y: 10, rows: ["ddddddd", "dtttttd", "dtwwwtd", "dtwwwtd", "dttwttd", "dttwttd", ".dtttd.", "..dtd..", "...d..."], map: { d: STEEL.d, t: FLARE.m, w: WHITE }, cls: "sh" });
+    stamp$1(f, { x: 0, y: 10, rows: ["ddddddd", "dtttttd", "dtwwwtd", "dtwwwtd", "dttwttd", "dttwttd", ".dtttd.", "..dtd..", "...d..."], map: { d: STEEL.d, t: FLARE$1.m, w: WHITE }, cls: "sh" });
   }
 };
 
@@ -11337,15 +10776,15 @@ const drawnLookOf = (a) => {
 
 const everyday = (f, t, look) => {
   crabBody(f, { front: -4, cls: "it" }, look);
-  stamp$1(f, { x: 7, y: 2, rows: [".......ww.......", "......wwww......", "....mmmmmmmm....", "..mmdmmdmmdmmd..", ".mmdmmdmmdmmdmm.", "mmdmmdmmdmmdmmdm", "mmmmmmmmmmmmmmmm", "cccccccccccccccc", "eeeeeeeeeeeeeeee"], map: { m: FLARE.m, d: FLARE.d, w: WHITE, c: WHITE, e: EDGE$3 } });
-  stamp$1(f, { x: 7, y: 14, rows: [".ss..........ss.", ".ss..........ss.", "..ss........ss..", "...dddddddddd...", "...dllttllld...", "dddddddddddddddd", "dddddddddddddddd", "llllllllllllllll"], map: { s: TIDE.d, d: TIDE.d, l: TIDE.m, t } });
+  stamp$1(f, { x: 7, y: 2, rows: [".......ww.......", "......wwww......", "....mmmmmmmm....", "..mmdmmdmmdmmd..", ".mmdmmdmmdmmdmm.", "mmdmmdmmdmmdmmdm", "mmmmmmmmmmmmmmmm", "cccccccccccccccc", "eeeeeeeeeeeeeeee"], map: { m: FLARE$1.m, d: FLARE$1.d, w: WHITE, c: WHITE, e: EDGE$3 } });
+  stamp$1(f, { x: 7, y: 14, rows: [".ss..........ss.", ".ss..........ss.", "..ss........ss..", "...dddddddddd...", "...dllttllld...", "dddddddddddddddd", "dddddddddddddddd", "llllllllllllllll"], map: { s: TIDE$1.d, d: TIDE$1.d, l: TIDE$1.m, t } });
   stamp$1(f, { x: 23, y: 4, rows: [".kkkk.", "ekkkke", "wwwwee", "wkkw.e", "wwwwee", "eeee.."], map: { k: "#6B3E1F", w: WHITE, e: EDGE$3 }, cls: "it" });
 };
 const COSTUMES = {
   fable: (f, t, look) => {
     crabBody(f, { front: -4, cls: "it" }, look);
     f([6, 8, 18, 14], "rgba(169,214,245,.28)");
-    stamp$1(f, { x: 7, y: 17, rows: ["llllllwwwwllllll", "ddddddwttwdddddd"], map: { l: LAGOON.m, d: LAGOON.d, w: WHITE, t } });
+    stamp$1(f, { x: 7, y: 17, rows: ["llllllwwwwllllll", "ddddddwttwdddddd"], map: { l: LAGOON$1.m, d: LAGOON$1.d, w: WHITE, t } });
     f([6, 7, 18, 1], "#E6E8EE");
     f([5, 8, 1, 14], "#E6E8EE");
     f([24, 8, 1, 14], "#E6E8EE");
@@ -11353,25 +10792,25 @@ const COSTUMES = {
     f([8, 9, 2, 1], "#fff");
     f([8, 10, 1, 2], "#fff");
     f([14, 4, 2, 3], "#C9CCD2");
-    f([13, 2, 4, 2], LAGOON.m, "ant");
-    stamp$1(f, { x: 24, y: 4, rows: ["..ll..", ".llll.", "aaaaaa", ".lddl.", "..dd.."], map: { l: LAGOON.m, d: LAGOON.d, a: AMBER.m }, cls: "it" });
-    f([28, 0, 1, 3], AMBER.m, "star");
-    f([27, 1, 3, 1], AMBER.m, "star");
+    f([13, 2, 4, 2], LAGOON$1.m, "ant");
+    stamp$1(f, { x: 24, y: 4, rows: ["..ll..", ".llll.", "aaaaaa", ".lddl.", "..dd.."], map: { l: LAGOON$1.m, d: LAGOON$1.d, a: AMBER$1.m }, cls: "it" });
+    f([28, 0, 1, 3], AMBER$1.m, "star");
+    f([27, 1, 3, 1], AMBER$1.m, "star");
   },
   heavy: (f, t, look) => {
     crabBody(f, { front: -4, cls: "it" }, look);
-    stamp$1(f, { x: 6, y: 3, rows: ["......bbbbbb......", "....bbcbbcbbbb....", "...bbbbbbbbbbbb...", "..bcbbcbbcbbcbbb..", ".bbbbbbbbbbbbbbbb.", "dddddddddddddddddd"], map: { b: LAGOON.m, c: LAGOON.d, d: LAGOON.d } });
+    stamp$1(f, { x: 6, y: 3, rows: ["......bbbbbb......", "....bbcbbcbbbb....", "...bbbbbbbbbbbb...", "..bcbbcbbcbbcbbb..", ".bbbbbbbbbbbbbbbb.", "dddddddddddddddddd"], map: { b: LAGOON$1.m, c: LAGOON$1.d, d: LAGOON$1.d } });
     f([6, 9, 18, 1], t);
-    stamp$1(f, { x: 7, y: 15, rows: ["dddddddddddddddd", "dmmmmmmmmmmmmmmd", "dmmmmmmmmmmmmmmd", ".dddddddddddddd."], map: { m: LAGOON.d, d: "#0B4A4D" } });
-    stamp$1(f, { x: 22, y: 0, rows: [".aaaa.", "agggga", "agggga", "agggga", "agggga", ".aaaa."], map: { a: AMBER.m, g: "rgba(169,214,245,.75)" }, cls: "it" });
+    stamp$1(f, { x: 7, y: 15, rows: ["dddddddddddddddd", "dmmmmmmmmmmmmmmd", "dmmmmmmmmmmmmmmd", ".dddddddddddddd."], map: { m: LAGOON$1.d, d: "#0B4A4D" } });
+    stamp$1(f, { x: 22, y: 0, rows: [".aaaa.", "agggga", "agggga", "agggga", "agggga", ".aaaa."], map: { a: AMBER$1.m, g: "rgba(169,214,245,.75)" }, cls: "it" });
     f([24, 6, 2, 4], WOOD.d, "it");
     f([23, 1, 1, 2], "#fff", "gl");
   },
   careful: (f, t, look) => {
     crabBody(f, {}, look);
-    stamp$1(f, { x: 6, y: 2, rows: ["......mmmmmm......", "....mmmmllmmmm....", "...mmmmmllmmmmm...", "..mmmmmmllmmmmmmm.", "..mmmmmmmmmmmmmmm.", ".mmmmmmmmmmmmmmmmm", "dddddddddddddddddd", "dddddddddddddddddd"], map: { m: KILN.m, l: "#F6C2A6", d: KILN.d } });
+    stamp$1(f, { x: 6, y: 2, rows: ["......mmmmmm......", "....mmmmllmmmm....", "...mmmmmllmmmmm...", "..mmmmmmllmmmmmmm.", "..mmmmmmmmmmmmmmm.", ".mmmmmmmmmmmmmmmmm", "dddddddddddddddddd", "dddddddddddddddddd"], map: { m: KILN$1.m, l: "#F6C2A6", d: KILN$1.d } });
     f([10, 6, 3, 2], t);
-    stamp$1(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmm........mmmm", "wwww........wwww", "mmmm........mmmm", "mmmmm......mmmmm", "wwwww......wwwww", "ddddd......ddddd"], map: { m: KILN.d, w: WHITE, d: "#6E2C12" } });
+    stamp$1(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmm........mmmm", "wwww........wwww", "mmmm........mmmm", "mmmmm......mmmmm", "wwwww......wwwww", "ddddd......ddddd"], map: { m: KILN$1.d, w: WHITE, d: "#6E2C12" } });
     stamp$1(f, { x: 3, y: 7, rows: ["h..h", "hhhh", ".ss.", ".ss.", ".ss.", ".ss.", ".dd."], map: { h: STEEL.h, s: STEEL.s, d: STEEL.d }, cls: "it" });
   },
   medium: (f, t, look) => {
@@ -11385,22 +10824,22 @@ const COSTUMES = {
   },
   light: (f, t, look) => {
     crabBody(f, { front: -4 }, look);
-    stamp$1(f, { x: 6, y: 4, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".dddddddddddddddd.", ".kkkkkkkkkkkkkkkkr"], map: { r: IRIS.m, w: WHITE, d: IRIS.d, k: INK } });
-    f([7, 15, 2, 7], IRIS.m);
-    f([21, 15, 2, 7], IRIS.m);
+    stamp$1(f, { x: 6, y: 4, rows: ["....rrrrrrrrrr....", "..rrrrrrwwrrrrrr..", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".rrrrrrrwwrrrrrrr.", ".dddddddddddddddd.", ".kkkkkkkkkkkkkkkkr"], map: { r: IRIS$1.m, w: WHITE, d: IRIS$1.d, k: INK } });
+    f([7, 15, 2, 7], IRIS$1.m);
+    f([21, 15, 2, 7], IRIS$1.m);
     stamp$1(f, { x: 11, y: 15, rows: ["eeeeeeee", "ewwwkwwe", "ewwkkwwe", "ewwwkwwe", "ewwwkwwe", "eeeeeeee"], map: { e: EDGE$3, w: WHITE, k: t } });
     f([25, 0, 1, 10], STEEL.s);
     stamp$1(f, { x: 26, y: 0, rows: ["wkwk", "kwkw", "wkwk", "kwkw"], map: { w: "#F8F6F1", k: INK }, cls: "flag" });
   },
   explore: (f, t, look) => {
     crabBody(f, {}, look);
-    stamp$1(f, { x: 5, y: 3, rows: [".kk..............kk.", ".kkk....kkkk....kkk.", "..kkkkkkkwwkkkkkkk..", "..kkkkkkkkkkkkkkkk..", ".gggggggggggggggggg."], map: { k: LAGOON.d, w: WHITE, g: AMBER.m } });
+    stamp$1(f, { x: 5, y: 3, rows: [".kk..............kk.", ".kkk....kkkk....kkk.", "..kkkkkkkwwkkkkkkk..", "..kkkkkkkkkkkkkkkk..", ".gggggggggggggggggg."], map: { k: LAGOON$1.d, w: WHITE, g: AMBER$1.m } });
     f([8, 10, 14, 1], INK);
     f([18, 11, 4, 3], INK);
-    stamp$1(f, { x: 7, y: 15, rows: ["wwwwwwwwwwwwwwww", "llllllllllllllll", "wwwwwwwwwwwwwwww", "tttttttttttttttt", "tttttttttttttttt", "ttwwwwwwwwwwwwww", "tt.............."], map: { w: WHITE, l: LAGOON.m, t } });
+    stamp$1(f, { x: 7, y: 15, rows: ["wwwwwwwwwwwwwwww", "llllllllllllllll", "wwwwwwwwwwwwwwww", "tttttttttttttttt", "tttttttttttttttt", "ttwwwwwwwwwwwwww", "tt.............."], map: { w: WHITE, l: LAGOON$1.m, t } });
     f([27, 5, 1, 9], STEEL.h, "it");
     f([28, 6, 1, 8], STEEL.d, "it");
-    f([26, 14, 4, 1], AMBER.m, "it");
+    f([26, 14, 4, 1], AMBER$1.m, "it");
   },
   other: everyday,
   mate: (f, _t, look) => {
@@ -11415,10 +10854,10 @@ const FACES = {
   happy: [[9, 12, 2, 1], [8, 13, 1, 1], [11, 13, 1, 1], [19, 12, 2, 1], [18, 13, 1, 1], [21, 13, 1, 1]],
   worried: [[9, 13, 2, 2], [19, 13, 2, 2]]
 };
-const SWEAT = TIDE.m;
+const SWEAT = TIDE$1.m;
 const CRAB_SCALE$1 = 1.1;
 const outfitOf = (costume) => COSTUMES[costume] ?? WORK_COSTUMES[costume] ?? everyday;
-const ACCENT = { fable: LAGOON.d, heavy: AMBER.m, careful: AMBER.m, medium: "#D8433B", light: IRIS.d, explore: "#D8433B", other: AMBER.m };
+const ACCENT = { fable: LAGOON$1.d, heavy: AMBER$1.m, careful: AMBER$1.m, medium: "#D8433B", light: IRIS$1.d, explore: "#D8433B", other: AMBER$1.m };
 const overlaps = (a, b) => a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
 function addBox(layers, box, c) {
   const at = layers.findLastIndex((l) => l.c === c);
@@ -11432,7 +10871,7 @@ function paint(opts, f) {
   const isKnown = Object.hasOwn(COSTUMES, opts.costume) || Object.hasOwn(WORK_COSTUMES, opts.costume);
   const key = isKnown ? opts.costume : "other";
   const worn = { ...opts.look ?? lookAt(0), face: opts.mood && FACES[opts.mood] };
-  outfitOf(key)(f, opts.accent ?? ACCENT[key] ?? WORK_COLOR[key] ?? KILN.m, worn);
+  outfitOf(key)(f, opts.accent ?? ACCENT[key] ?? WORK_COLOR[key] ?? KILN$1.m, worn);
   if (opts.mood === "worried") {
     f([13, 10, 1, 1], SWEAT);
     f([12, 11, 2, 2], SWEAT);
@@ -11494,7 +10933,7 @@ function landSvg(width) {
 const CRAB_GRID = { w: 30, feet: 26 };
 const crabSvg = (dress, face = "awake") => crab(0, -CRAB_GRID.feet, { ...dress, scale: 1, ...face === "happy" ? { mood: "happy" } : {} });
 
-const DARK$1 = {
+const DARK$2 = {
   line: "rgba(255,255,255,.14)",
   lineStrong: "rgba(255,255,255,.24)",
   track: "rgba(255,255,255,.10)",
@@ -11503,7 +10942,7 @@ const DARK$1 = {
   lo: "rgba(255,255,255,.52)",
   on: "rgba(0,0,0,.72)"
 };
-const LIGHT$2 = {
+const LIGHT$3 = {
   line: "rgba(0,0,0,.14)",
   lineStrong: "rgba(0,0,0,.22)",
   track: "rgba(0,0,0,.08)",
@@ -11512,12 +10951,12 @@ const LIGHT$2 = {
   lo: "rgba(0,0,0,.52)",
   on: "#FFFFFF"
 };
-const HEX_RADIX$2 = 16;
+const HEX_RADIX$3 = 16;
 const TINT$1 = 0.16;
 const LINE$1 = 0.36;
-const alphaOf$2 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$2)).join(",")},${alpha})`;
-const tone = (fg) => ({ fg, tint: alphaOf$2(fg, TINT$1), line: alphaOf$2(fg, LINE$1) });
-const ROLES$2 = {
+const alphaOf$3 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$3)).join(",")},${alpha})`;
+const tone = (fg) => ({ fg, tint: alphaOf$3(fg, TINT$1), line: alphaOf$3(fg, LINE$1) });
+const ROLES$3 = {
   run: { dark: tone("#B19CF3"), light: tone("#6243C4") },
   ok: { dark: tone("#6FC593"), light: tone("#1F6E43") },
   danger: { dark: tone("#F2727F"), light: tone("#C0263A") },
@@ -11526,11 +10965,11 @@ const ROLES$2 = {
   tide: { dark: tone("#7FB6E8"), light: tone("#2464A0") },
   plan: { dark: tone("#E07BC0"), light: tone("#A8337F") }
 };
-const ROLE_NAMES = Object.keys(ROLES$2);
-function palette(isLight) {
+const ROLE_NAMES = Object.keys(ROLES$3);
+function palette$1(isLight) {
   const mode = isLight ? "light" : "dark";
-  const roles = Object.fromEntries(ROLE_NAMES.map((role) => [role, ROLES$2[role][mode]]));
-  return { ...isLight ? LIGHT$2 : DARK$1, ...roles };
+  const roles = Object.fromEntries(ROLE_NAMES.map((role) => [role, ROLES$3[role][mode]]));
+  return { ...isLight ? LIGHT$3 : DARK$2, ...roles };
 }
 function vars(p) {
   const tones = ROLE_NAMES.map((role) => `--${role}:${p[role].fg};--${role}-t:${p[role].tint};--${role}-l:${p[role].line}`);
@@ -11554,8 +10993,8 @@ const TYPE = [
 ].join("");
 const CALM = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
 function svgStyle$1(extra = "") {
-  const dark = vars(palette(false));
-  const light = vars(palette(true));
+  const dark = vars(palette$1(false));
+  const light = vars(palette$1(true));
   return `<style>svg{${dark}}svg.t-light{${light}}@media (prefers-color-scheme: light){svg.t-auto{${light}}}${TYPE}${extra}${CALM}</style>`;
 }
 function svgDoc$2(size, body, extraCss = "") {
@@ -12564,8 +12003,8 @@ function failuresOf(badge) {
 
 const AUTO = { mode: "auto", isLight: false };
 const NEUTRALS$1 = ["card", "inset", "line", "strong", "track", "hi", "mid", "lo", "on"];
-const ROLES$1 = ["tide", "kiln", "iris", "moss", "amber", "flare", "orchid"];
-const ROLE_FG = {
+const ROLES$2 = ["tide", "kiln", "iris", "moss", "amber", "flare", "orchid"];
+const ROLE_FG$1 = {
   tide: ["#7FB6E8", "#2464A0"],
   kiln: ["#E58A5F", "#A94A26"],
   iris: ["#B19CF3", "#6243C4"],
@@ -12574,20 +12013,20 @@ const ROLE_FG = {
   flare: ["#F2727F", "#C0263A"],
   orchid: ["#E07BC0", "#A8337F"]
 };
-const HEX_RADIX$1 = 16;
-const alphaOf$1 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$1)).join(",")},${alpha})`;
-function paletteOf(isLight) {
+const HEX_RADIX$2 = 16;
+const alphaOf$2 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$2)).join(",")},${alpha})`;
+function paletteOf$1(isLight) {
   const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
   const [tint, line] = isLight ? [0.1, 0.32] : [0.16, 0.36];
   const swatch = (role) => {
-    const fg = ROLE_FG[role][isLight ? 1 : 0];
-    return { fg, tint: alphaOf$1(fg, tint), line: alphaOf$1(fg, line) };
+    const fg = ROLE_FG$1[role][isLight ? 1 : 0];
+    return { fg, tint: alphaOf$2(fg, tint), line: alphaOf$2(fg, line) };
   };
   const neutrals = isLight ? { on: "#FFFFFF", card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.52) } : { on: "rgba(0,0,0,.84)", card: ink(0.05), inset: ink(0.05), line: ink(0.14), strong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) };
-  return { ...neutrals, ...Object.fromEntries(ROLES$1.map((role) => [role, swatch(role)])) };
+  return { ...neutrals, ...Object.fromEntries(ROLES$2.map((role) => [role, swatch(role)])) };
 }
-const DARK = paletteOf(false);
-const LIGHT$1 = paletteOf(true);
+const DARK$1 = paletteOf$1(false);
+const LIGHT$2 = paletteOf$1(true);
 const THEME_KEY = {
   tide: "suggestion",
   kiln: "claude",
@@ -12599,10 +12038,10 @@ const THEME_KEY = {
 };
 const varsOf = (palette) => [
   ...NEUTRALS$1.map((name) => `--${name}:${palette[name]}`),
-  ...ROLES$1.flatMap((role) => [`--${role}:${palette[role].fg}`, `--${role}-t:${palette[role].tint}`, `--${role}-l:${palette[role].line}`])
+  ...ROLES$2.flatMap((role) => [`--${role}:${palette[role].fg}`, `--${role}-t:${palette[role].tint}`, `--${role}-l:${palette[role].line}`])
 ].join(";");
 function themeCss() {
-  return `svg,.t-dark{${varsOf(DARK)}}.t-light{${varsOf(LIGHT$1)}}@media (prefers-color-scheme: light){.t-auto{${varsOf(LIGHT$1)}}}`;
+  return `svg,.t-dark{${varsOf(DARK$1)}}.t-light{${varsOf(LIGHT$2)}}@media (prefers-color-scheme: light){.t-auto{${varsOf(LIGHT$2)}}}`;
 }
 
 function countsOf$1(checks) {
@@ -12646,16 +12085,16 @@ const ICONS = {
 const esc$1 = (text) => text.replace(/[&<>"]/g, (ch) => ENTITIES[ch] ?? ch);
 const px$1 = (value) => String(Math.round(value * 10) / 10);
 const NARROW_EM = 0.3;
-const WIDE_EM = 0.72;
+const WIDE_EM$1 = 0.72;
 const OTHER_EM = 0.56;
-function charEm(ch) {
+function charEm$1(ch) {
   if (/[\s.,:;'|!il1()[\]ıjtf`]/.test(ch))
     return NARROW_EM;
-  return /[A-ZÇĞİÖŞÜmwMW@%]/.test(ch) ? WIDE_EM : OTHER_EM;
+  return /[A-ZÇĞİÖŞÜmwMW@%]/.test(ch) ? WIDE_EM$1 : OTHER_EM;
 }
 function measure$2(text, font) {
   const chars = [...text];
-  const em = font.isMono === true ? chars.length * MONO_EM$1 : chars.reduce((sum, ch) => sum + charEm(ch), 0);
+  const em = font.isMono === true ? chars.length * MONO_EM$1 : chars.reduce((sum, ch) => sum + charEm$1(ch), 0);
   const widen = (font.weight ?? 0) >= BOLD_FROM ? BOLD_WIDEN : 1;
   return em * font.size * widen;
 }
@@ -13742,9 +13181,9 @@ function slopeOf(points) {
   const bottom = points.reduce((sum, point) => sum + (point.t - meanT) ** 2, 0);
   return bottom === 0 ? 0 : top / bottom;
 }
-const recentOf$1 = (spec) => sinceLastDrop(spec.points.filter((point) => spec.nowMs - point.t <= (spec.lookbackMs ?? PACE_LOOKBACK_MS)), (point) => point.value);
+const recentOf = (spec) => sinceLastDrop(spec.points.filter((point) => spec.nowMs - point.t <= (spec.lookbackMs ?? PACE_LOOKBACK_MS)), (point) => point.value);
 function burnOf(spec) {
-  const recent = recentOf$1(spec);
+  const recent = recentOf(spec);
   const first = recent[0];
   const last = recent[recent.length - 1];
   if (first === undefined || last === undefined || recent.length < PACE_MIN_SAMPLES)
@@ -13807,7 +13246,7 @@ function paceFor(gauge, spec) {
   if (gauge.resetsAt !== null && Date.parse(gauge.resetsAt) <= spec.nowMs)
     return { gauge, readings: 0, perHour: null, fullAt: null };
   const burn = { points: pointsOf(spec.history, gauge.id), nowMs: spec.nowMs, lookbackMs: LOOKBACK_MS[gauge.id] ?? HOUR_MS };
-  const readings = recentOf$1(burn).length;
+  const readings = recentOf(burn).length;
   if (gauge.id === SEVEN_DAY && gauge.resetsAt !== null)
     return { gauge, readings, ...weekPaceOf(gauge, spec.nowMs) };
   const slope = burnOf(burn);
@@ -14015,16 +13454,16 @@ const NEUTRALS = {
   mid: ink(0.72, 0.68),
   lo: ink(0.52, 0.52)
 };
-const HEX_RADIX = 16;
-const alphaOf = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX)).join(",")},${alpha})`;
+const HEX_RADIX$1 = 16;
+const alphaOf$1 = (hex, alpha) => `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX$1)).join(",")},${alpha})`;
 const TINT = { dark: 0.16, light: 0.1 };
 const ROLE_LINE = { dark: 0.36, light: 0.32 };
 const role = ([dark, light]) => ({
   fg: { dark, light },
-  tint: { dark: alphaOf(dark, TINT.dark), light: alphaOf(light, TINT.light) },
-  line: { dark: alphaOf(dark, ROLE_LINE.dark), light: alphaOf(light, ROLE_LINE.light) }
+  tint: { dark: alphaOf$1(dark, TINT.dark), light: alphaOf$1(light, TINT.light) },
+  line: { dark: alphaOf$1(dark, ROLE_LINE.dark), light: alphaOf$1(light, ROLE_LINE.light) }
 });
-const ROLES = {
+const ROLES$1 = {
   read: role(["#7FB6E8", "#2464A0"]),
   edit: role(["#E58A5F", "#A94A26"]),
   run: role(["#B19CF3", "#6243C4"]),
@@ -14046,7 +13485,7 @@ const FONT = `-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui
 const MONO = `ui-monospace, 'SF Mono', Menlo, monospace`;
 function rules(scheme) {
   const neutral = Object.entries(NEUTRALS).map(([name, pair]) => `.f-${name}{fill:${pair[scheme]}}.s-${name}{stroke:${pair[scheme]}}`);
-  const roles = Object.entries(ROLES).map(([name, colors]) => [
+  const roles = Object.entries(ROLES$1).map(([name, colors]) => [
     `.f-${name}{fill:${colors.fg[scheme]}}.s-${name}{stroke:${colors.fg[scheme]}}`,
     `.f-${name}-t{fill:${colors.tint[scheme]}}.s-${name}-l{stroke:${colors.line[scheme]}}`
   ].join(""));
@@ -14226,7 +13665,7 @@ function glyphOf(segment, rank) {
     return RESERVE_GLYPH;
   return segment.kind === "other" ? OTHER_GLYPH : USED_GLYPHS[rank] ?? OTHER_GLYPH;
 }
-function cellsOf(view, width) {
+function cellsOf$1(view, width) {
   const cells = view.segments.map((segment) => Math.max(1, Math.round(segment.tokens / view.total * width)));
   const largest = cells.indexOf(Math.max(...cells));
   const drift = width - cells.reduce((sum, count) => sum + count, 0);
@@ -14238,7 +13677,7 @@ const isAccent = (segment) => segment.kind === "used";
 function terminalBar(ui, view, columns) {
   const { Box, Text } = ui;
   const width = Math.max(BAR_MIN$1, Math.min(BAR_MAX$1, columns - BAR_CHROME));
-  const cells = cellsOf(view, width);
+  const cells = cellsOf$1(view, width);
   return h(Box, {
     flexDirection: "row"
   }, view.segments.map((segment, rank) => {
@@ -14491,7 +13930,7 @@ const gaugeValue = (gauge) => gauge.isReset ? words().refilled : valueText(gauge
 
 const BAR$1 = "━";
 const TRACK = "─";
-const TICK = "┊";
+const TICK$1 = "┊";
 function toneText(ui, spec) {
   const { Text } = ui;
   const color = terminalColor(spec.tone);
@@ -14505,7 +13944,7 @@ function barTree(ui, spec) {
   const { Box, Text } = ui;
   const filled = filledCells(spec.gauge.percent, spec.width);
   const paceCell = spec.gauge.pace === null ? -1 : Math.min(spec.width - 1, Math.floor(spec.gauge.pace / 100 * spec.width));
-  const track = Array.from({ length: spec.width - filled }, (_, index) => filled + index === paceCell ? TICK : TRACK).join("");
+  const track = Array.from({ length: spec.width - filled }, (_, index) => filled + index === paceCell ? TICK$1 : TRACK).join("");
   return h(Box, {
     flexDirection: "row"
   }, filled > 0 && h(Text, {
@@ -15159,6 +14598,313 @@ function wireLife(on, options) {
   }).catch(($, e, next) => next(e));
 }
 
+const CHARS = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~" + "çğıİöşüÇĞÖŞÜâîû·…—–≈−×’“”‘€₺°→←↑↓✓✕•";
+const REGULAR = [
+  275,
+  305,
+  472,
+  624,
+  624,
+  919,
+  706,
+  291,
+  376,
+  376,
+  466,
+  624,
+  291,
+  466,
+  291,
+  299,
+  624,
+  458,
+  598,
+  621,
+  638,
+  612,
+  631,
+  563,
+  633,
+  631,
+  291,
+  291,
+  624,
+  624,
+  624,
+  507,
+  912,
+  668,
+  651,
+  710,
+  721,
+  590,
+  566,
+  741,
+  736,
+  262,
+  532,
+  653,
+  562,
+  868,
+  736,
+  766,
+  629,
+  766,
+  647,
+  631,
+  628,
+  731,
+  668,
+  962,
+  673,
+  649,
+  656,
+  376,
+  299,
+  376,
+  624,
+  578,
+  494,
+  546,
+  608,
+  554,
+  608,
+  565,
+  356,
+  604,
+  583,
+  241,
+  241,
+  537,
+  247,
+  864,
+  578,
+  585,
+  604,
+  604,
+  375,
+  518,
+  357,
+  578,
+  536,
+  769,
+  519,
+  537,
+  533,
+  376,
+  253,
+  376,
+  624,
+  554,
+  604,
+  241,
+  262,
+  585,
+  518,
+  578,
+  710,
+  741,
+  766,
+  631,
+  731,
+  546,
+  241,
+  578,
+  291,
+  799,
+  868,
+  578,
+  624,
+  624,
+  624,
+  291,
+  453,
+  453,
+  291,
+  624,
+  624,
+  466,
+  900,
+  900,
+  775,
+  775,
+  860,
+  762,
+  466
+];
+const BOLD$1 = [
+  252,
+  351,
+  563,
+  666,
+  666,
+  1030,
+  739,
+  342,
+  423,
+  423,
+  479,
+  666,
+  342,
+  479,
+  342,
+  329,
+  679,
+  506,
+  637,
+  663,
+  681,
+  658,
+  678,
+  599,
+  688,
+  678,
+  342,
+  342,
+  666,
+  666,
+  666,
+  551,
+  921,
+  727,
+  688,
+  735,
+  742,
+  616,
+  592,
+  754,
+  777,
+  313,
+  595,
+  704,
+  589,
+  901,
+  762,
+  781,
+  668,
+  781,
+  688,
+  669,
+  654,
+  754,
+  715,
+  1003,
+  724,
+  702,
+  670,
+  423,
+  329,
+  423,
+  666,
+  622,
+  494,
+  584,
+  646,
+  582,
+  646,
+  595,
+  402,
+  640,
+  626,
+  281,
+  281,
+  596,
+  289,
+  926,
+  622,
+  614,
+  641,
+  642,
+  429,
+  561,
+  407,
+  622,
+  577,
+  841,
+  575,
+  591,
+  561,
+  423,
+  293,
+  423,
+  666,
+  582,
+  640,
+  281,
+  313,
+  614,
+  561,
+  622,
+  735,
+  754,
+  781,
+  669,
+  754,
+  584,
+  281,
+  622,
+  342,
+  948,
+  901,
+  622,
+  666,
+  666,
+  666,
+  342,
+  547,
+  547,
+  342,
+  695,
+  666,
+  479,
+  938,
+  938,
+  810,
+  810,
+  905,
+  762,
+  479
+];
+const PER_MILLE = 1000;
+const WEIGHT_LOW = 400;
+const WEIGHT_SPAN = 300;
+const UNKNOWN_EM = 0.6;
+const WIDE_EM = 1;
+const FIRST_WIDE = 11904;
+const TRACKING = [
+  [10.5, 0.0146],
+  [13, 0],
+  [17, -0.0195],
+  [24, -0.039]
+];
+const INDEX = new Map([...CHARS].map((char, i) => [char, i]));
+function trackingAt(size) {
+  const first = TRACKING[0] ?? [size, 0];
+  const last = TRACKING[TRACKING.length - 1] ?? first;
+  if (size <= first[0])
+    return first[1];
+  if (size >= last[0])
+    return last[1];
+  const upper = TRACKING.findIndex(([at]) => at >= size);
+  const [x0, y0] = TRACKING[upper - 1] ?? first;
+  const [x1, y1] = TRACKING[upper] ?? last;
+  return y0 + (y1 - y0) * (size - x0) / (x1 - x0);
+}
+function charEm(char, boldness) {
+  const i = INDEX.get(char);
+  if (i === undefined)
+    return (char.codePointAt(0) ?? 0) >= FIRST_WIDE ? WIDE_EM : UNKNOWN_EM;
+  const regular = REGULAR[i] ?? UNKNOWN_EM * PER_MILLE;
+  const bold = BOLD$1[i] ?? regular;
+  return (regular + (bold - regular) * boldness) / PER_MILLE;
+}
+function textWidth(text, size, weight = WEIGHT_LOW) {
+  const boldness = Math.max(0, Math.min(1, (weight - WEIGHT_LOW) / WEIGHT_SPAN));
+  const chars = [...text];
+  const advance = chars.reduce((sum, char) => sum + charEm(char, boldness), 0);
+  return Math.max(0, (advance + chars.length * trackingAt(size)) * size);
+}
+
 const settled = (spec) => spec.cue === undefined ? svgDoc$5(spec) : svgDoc$5({ width: spec.width, height: spec.height, theme: spec.theme, body: entering(spec.body, spec.cue), css: MOTION_CSS });
 const HEAD = 44;
 const GROUP = 28;
@@ -15171,7 +14917,7 @@ const MONO_EM = 0.6;
 const META_SIZE = 11.5;
 const WEIGHT_BODY = 500;
 function measure(text, size, weight = WEIGHT_BODY) {
-  return textWidth$1(text, size, weight);
+  return textWidth(text, size, weight);
 }
 const monoMeasure = (text, size) => [...text].length * size * MONO_EM;
 function fit(text, width, font) {
@@ -15487,7 +15233,310 @@ function resultLine(call, lang, opts = {}) {
   return `→ ${shown}${lines.length > 1 ? ` ${words.more(lines.length - 1)}` : ""}`;
 }
 
-const WORDS$4 = { en: { open: "details ▸", shut: "close ▾" }, tr: { open: "ayrıntı ▸", shut: "kapat ▾" } };
+const ROLES = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
+const DARK_ALPHA = { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, lineStrong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52, tint: 0.16, roleLine: 0.36 };
+const LIGHT_ALPHA = { sheet: 0, card: 0.04, inset: 0.04, line: 0.14, lineStrong: 0.22, track: 0.08, hi: 0.9, mid: 0.68, lo: 0.52, tint: 0.1, roleLine: 0.32 };
+const HEX_RADIX = 16;
+function alphaOf(hex, alpha) {
+  const channels = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), HEX_RADIX));
+  return `rgba(${channels.join(",")},${alpha})`;
+}
+const ROLE_FG = {
+  read: ["#7FB6E8", "#2464A0"],
+  edit: ["#E58A5F", "#A94A26"],
+  run: ["#B19CF3", "#6243C4"],
+  search: ["#5CC8C2", "#12757A"],
+  ok: ["#6FC593", "#1F6E43"],
+  warn: ["#E9B949", "#8A6000"],
+  danger: ["#F2727F", "#C0263A"],
+  plan: ["#E07BC0", "#A8337F"]
+};
+function paletteOf(isLight) {
+  const a = isLight ? LIGHT_ALPHA : DARK_ALPHA;
+  const ink = (alpha) => isLight ? `rgba(0,0,0,${alpha})` : `rgba(255,255,255,${alpha})`;
+  const roles = Object.fromEntries(ROLES.map((name) => {
+    const fg = ROLE_FG[name][isLight ? 1 : 0];
+    return [name, { fg, tint: alphaOf(fg, a.tint), line: alphaOf(fg, a.roleLine) }];
+  }));
+  return {
+    sheet: ink(a.sheet),
+    card: ink(a.card),
+    inset: ink(a.inset),
+    line: ink(a.line),
+    lineStrong: ink(a.lineStrong),
+    track: ink(a.track),
+    hi: ink(a.hi),
+    mid: ink(a.mid),
+    lo: ink(a.lo),
+    onRole: isLight ? "#FFFFFF" : "rgba(0,0,0,.84)",
+    roles
+  };
+}
+const DARK = paletteOf(false);
+const LIGHT$1 = paletteOf(true);
+const palette = (isLight) => DARK;
+const OWN_BADGES = {
+  doc: { dark: { fg: "#B8AADA", tint: alphaOf("#B8AADA", DARK_ALPHA.tint) }, light: { fg: "#5A4691", tint: alphaOf("#5A4691", LIGHT_ALPHA.tint) } },
+  misc: { dark: { fg: DARK.mid, tint: DARK.track }, light: { fg: LIGHT$1.mid, tint: LIGHT$1.track } }
+};
+const kebab = (name) => name.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`);
+function paintVars(isLight) {
+  const p = palette();
+  const vars = {};
+  const { roles, ...neutrals } = p;
+  for (const [name, hex] of Object.entries(neutrals))
+    vars[kebab(name)] = hex;
+  for (const name of ROLES) {
+    vars[name] = roles[name].fg;
+    vars[`${name}-tint`] = roles[name].tint;
+    vars[`${name}-line`] = roles[name].line;
+  }
+  for (const kind of ["doc", "misc"]) {
+    const own = OWN_BADGES[kind]["dark"];
+    vars[`file-${kind}`] = own.fg;
+    vars[`file-${kind}-tint`] = own.tint;
+  }
+  return vars;
+}
+Object.keys(paintVars());
+
+const NOT_XML = /[\x00-\x08\x0B\x0C\x0E-\x1F]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const escapeXml = (text) => text.replace(NOT_XML, "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
+
+const STEP_GLYPHS = {
+  read: { work: "scan", grid: ["oooooX.", "oooooXX", "ooooooo", "oXXXXoo", "ooooooo", "oXXXXXo", "ooooooo"] },
+  edit: { work: "write", grid: [".....XX", "....oXX", "...ooo.", "..ooo..", ".Xoo...", "XX.....", "X.oooo."] },
+  run: { work: "caret", grid: ["XXXXXXX", "ooooooo", "oXooooo", "ooXoooo", "oXoXXXo", "ooooooo"] },
+  search: { work: "sweep", grid: [".XXX...", "XoooX..", "XoooX..", "XoooX..", ".XXXX..", "....XX.", ".....XX"] },
+  web: { work: "spin", grid: ["..XXX..", ".XoXoX.", "XooXooX", "XXXXXXX", "XooXooX", ".XoXoX.", "..XXX.."] },
+  test: { work: "ticks", grid: ["ooooooo", "ooooooX", "oXoooXo", "ooXoXoo", ".ooXoo.", "..ooo..", "...o..."] },
+  save: { work: "breathe", grid: ["XXXXX", "ooooo", "ooooo", "ooooo", "ooooo", "oo.oo", "o...o"] },
+  github: { work: "breathe", grid: ["X....X.", "o....o.", "o....o.", "o...o..", "oooo...", "o......", "X......"] },
+  install: { work: "breathe", grid: ["oooXooo", "oooXooo", "oXoXoXo", "ooXXXoo", "oooXooo", "ooooooo", "XXXXXXX"] },
+  delete: { work: "breathe", grid: ["..XXX..", "XXXXXXX", ".......", ".oXoXo.", ".oXoXo.", ".oXoXo.", ".ooooo."] },
+  agent: { work: "twinkle", grid: ["o..X...", "...X..o", "..XXX..", "XXXXXXX", "..XXX..", "o..X...", "...X..o"] },
+  wait: { work: "breathe", grid: ["..ooo..", ".ooXoo.", "oooXooo", "oooXXXo", "ooooooo", ".ooooo.", "..ooo.."] },
+  ask: { work: "breathe", grid: ["...X...", "..ooo..", ".ooooo.", ".ooooo.", "ooooooo", "XXXXXXX", "...X..."] },
+  plan: { work: "list", grid: ["X.ooooo", ".......", "X.oooo.", ".......", "X.ooooo", ".......", "X.ooo.."] },
+  service: { work: "breathe", grid: [".X.X.", ".X.X.", "XXXXX", "ooooo", ".ooo.", "..X..", "..X.."] }
+};
+const TICK = ["......X", ".....XX", "X...XX.", "XX.XX..", ".XXX...", "..X...."];
+
+const LOOP_S = {
+  scan: 1.4,
+  write: 1.6,
+  caret: 1,
+  sweep: 1.6,
+  spin: 1.4,
+  ticks: 1.6,
+  list: 1.6,
+  twinkle: 1.6,
+  breathe: 1.8,
+  tick: 1.1
+};
+const TICK_SPAN = 0.3;
+const BREATHE_LOW = 0.45;
+const PCT = 100;
+const EPS = 0.01;
+const pct = (share) => `${Math.round(share * PCT * PCT) / PCT}%`;
+const cls = (name) => ` class="${name}"`;
+function cellsOf(grid) {
+  return grid.flatMap((line, row) => [...line].flatMap((c, col) => c === "X" || c === "o" ? [{ row, col, isTone: c === "o" }] : []));
+}
+function castOf(work, grid) {
+  const all = cellsOf(grid);
+  const lowest = Math.max(...all.filter((cell) => !cell.isTone).map((cell) => cell.row));
+  const tones = all.filter((cell) => cell.isTone);
+  const lastRow = grid.length - 1;
+  if (work === "write")
+    return { isIn: (c) => c.isTone && c.row === lastRow, place: (c) => c.col };
+  if (work === "caret")
+    return { isIn: (c) => !c.isTone && c.row === lowest && c.col >= grid[lowest].indexOf("X", 2), place: () => 0 };
+  if (work === "spin")
+    return { isIn: (c) => c.isTone, place: (c) => c.col };
+  if (work === "ticks" || work === "tick")
+    return { isIn: (c) => !c.isTone, place: (c) => c.col };
+  if (work === "list")
+    return { isIn: (c) => c.isTone, place: (c) => c.row };
+  if (work === "twinkle")
+    return { isIn: (c) => c.isTone, place: (c) => tones.findIndex((t) => t.row === c.row && t.col === c.col) };
+  return null;
+}
+function ranks(work, grid) {
+  const cast = castOf(work, grid);
+  if (cast === null)
+    return null;
+  const order = [...new Set(cellsOf(grid).filter(cast.isIn).map(cast.place))].sort((a, b) => a - b);
+  return { cast, order };
+}
+const SCAN_BAR = '<rect x="1" y="1" width="14" height="2" class="k w-scan" fill-opacity=".5"/>';
+function workOf(work, grid) {
+  if (work === "scan")
+    return { overlay: SCAN_BAR };
+  if (work === "sweep")
+    return { cellAttrs: () => cls("w-sw") };
+  if (work === "breathe")
+    return { cellAttrs: () => cls("w-br") };
+  const ranked = ranks(work, grid);
+  if (ranked === null)
+    return {};
+  const { cast, order } = ranked;
+  const named = (at) => cast.isIn(at) ? cls(`w-${work}${order.indexOf(cast.place(at))}`) : "";
+  if (work === "spin" || work === "list" || work === "twinkle")
+    return { lit: (at) => named({ ...at, isTone: true }) };
+  return { cellAttrs: (at) => cast.isIn(at) ? cls(`w-${work}${order.indexOf(cast.place(at))}`) : "" };
+}
+function revealRule(name, at, seconds, isLoop) {
+  return `.${name}{animation:${name} ${seconds}s linear ${isLoop ? "infinite" : "both"}}@keyframes ${name}{0%,${pct(at)}{opacity:0}${pct(at + EPS / PCT)},100%{opacity:1}}`;
+}
+function litRule(name, from, to, seconds) {
+  const head = from === 0 ? "" : `0%,${pct(from)}{opacity:0}`;
+  const lit = `${from === 0 ? "0%" : pct(from + EPS / PCT)},${pct(to)}{opacity:1}`;
+  return `.${name}{opacity:0;animation:${name} ${seconds}s linear infinite}@keyframes ${name}{${head}${lit}${pct(to + EPS / PCT)},100%{opacity:0}}`;
+}
+const FIXED = {
+  scan: (s) => `.w-scan{animation:w-scan ${s}s steps(6,end) infinite}@keyframes w-scan{from{transform:translateY(0)}to{transform:translateY(12px)}}`,
+  sweep: (s) => `.w-sw{animation:w-sw ${s}s steps(1,end) infinite}@keyframes w-sw{0%{transform:translate(-1px,0)}25%{transform:translate(0,-1px)}50%{transform:translate(1px,0)}75%{transform:translate(0,1px)}}`,
+  breathe: (s) => `.w-br{animation:w-br ${s}s ease-in-out infinite}@keyframes w-br{50%{opacity:${BREATHE_LOW}}}`,
+  caret: (s) => `.w-caret0{animation:w-caret0 ${s}s steps(1,end) infinite}@keyframes w-caret0{50%{opacity:0}}`
+};
+function workCss(work, grid) {
+  const seconds = LOOP_S[work];
+  const fixed = FIXED[work];
+  if (fixed !== undefined)
+    return fixed(seconds);
+  const ranked = ranks(work, grid);
+  if (ranked === null)
+    return "";
+  const n = ranked.order.length;
+  const isLit = work === "spin" || work === "list" || work === "twinkle";
+  return ranked.order.map((_, i) => {
+    const name = `w-${work}${i}`;
+    if (isLit)
+      return litRule(name, i / n, (i + 1) / n, seconds);
+    const span = work === "tick" ? TICK_SPAN : 1;
+    return revealRule(name, (i + 1) / (n + 1) * span, seconds, work !== "tick");
+  }).join("");
+}
+
+const ICON = 16;
+const TIDE = ["#7FB6E8", "#2464A0"];
+const KILN = ["#E58A5F", "#A94A26"];
+const IRIS = ["#B19CF3", "#6243C4"];
+const LAGOON = ["#5CC8C2", "#12757A"];
+const MOSS = ["#6FC593", "#1F6E43"];
+const ORCHID = ["#E07BC0", "#A8337F"];
+const AMBER = ["#E9B949", "#8A6000"];
+const FLARE = ["#F2727F", "#C0263A"];
+const QUIET = ["rgba(255,255,255,.52)", "rgba(0,0,0,.52)"];
+const KIND_HUE = {
+  read: TIDE,
+  edit: KILN,
+  run: IRIS,
+  search: LAGOON,
+  web: LAGOON,
+  service: LAGOON,
+  test: MOSS,
+  save: MOSS,
+  agent: ORCHID,
+  plan: ORCHID,
+  wait: AMBER,
+  ask: AMBER,
+  delete: FLARE,
+  github: IRIS,
+  install: IRIS
+};
+function hueOf(kind, state) {
+  if (state === "failed")
+    return FLARE;
+  if (state === "stopped")
+    return QUIET;
+  return KIND_HUE[kind];
+}
+const TONE = 0.45;
+const CELLS$1 = { cell: 2, pitch: 2 };
+const REDUCED = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
+function styleOf(hue, extra) {
+  const vars = (h, at) => `--c:${h[at]};--ok:${MOSS[at]}`;
+  return [
+    ":root{color-scheme:light dark}",
+    `svg{${vars(hue, 0)}}@media (prefers-color-scheme: light){svg{${vars(hue, 1)}}}`,
+    `.k{fill:var(--c)}.t{fill:var(--c);fill-opacity:${TONE}}.ok{fill:var(--ok)}`,
+    extra,
+    REDUCED
+  ].join("");
+}
+function svgOf(body, css, alt) {
+  return [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${ICON}" height="${ICON}" viewBox="0 0 ${ICON} ${ICON}"`,
+    ` role="img" aria-label="${escapeXml(alt)}"><style>${css}</style>${body}</svg>`
+  ].join("");
+}
+const glyphBody = (kind, work) => {
+  const grid = STEP_GLYPHS[kind].grid;
+  const moving = work === undefined ? undefined : workOf(work, grid);
+  const picture = pixelGrid(grid, { x: 0, y: 0, box: ICON, ...CELLS$1, className: "k", toneClass: "t", cellAttrs: moving?.cellAttrs });
+  const lit = moving?.lit === undefined ? "" : pixelGrid(grid.map((line) => line.replace(/X/g, ".").replace(/o/g, "X")), { x: 0, y: 0, box: ICON, ...CELLS$1, className: "k", cellAttrs: moving.lit });
+  return picture + lit + (moving?.overlay ?? "");
+};
+const TICK_CSS = [
+  ".w-back{animation:w-back 1.1s cubic-bezier(.2,.8,.2,1) both}@keyframes w-back{15%,70%{opacity:.18}}",
+  ".w-tick{opacity:0;animation:w-tick 1.1s linear both}@keyframes w-tick{0%,75%{opacity:1}100%{opacity:0}}"
+].join("");
+function finishedBody(kind) {
+  const tick = workOf("tick", TICK);
+  const mark = pixelGrid(TICK, { x: 0, y: 0, box: ICON, ...CELLS$1, className: "ok", cellAttrs: tick.cellAttrs });
+  return { body: `<g class="w-back">${glyphBody(kind)}</g><g class="w-tick">${mark}</g>`, css: TICK_CSS + workCss("tick", TICK) };
+}
+const ENTER_CSS = ".w-in{animation:w-in .2s cubic-bezier(.2,.8,.2,1) both}@keyframes w-in{from{opacity:0;transform:translateY(4px)}}";
+function liveBody(kind) {
+  const { work, grid } = STEP_GLYPHS[kind];
+  return { body: `<g class="w-in">${glyphBody(kind, work)}</g>`, css: ENTER_CSS + workCss(work, grid) };
+}
+function kindPic(kind, state, phase = "still") {
+  const alt = kindWord(kind, lang$2());
+  const moving = phase === "live" && state === "live" ? liveBody(kind) : phase === "finished" && state === "done" ? finishedBody(kind) : undefined;
+  const body = moving?.body ?? glyphBody(kind);
+  const source = svgOf(body, styleOf(hueOf(kind, state), moving?.css ?? ""), alt);
+  const pic = { source, width: ICON, height: ICON, alt };
+  return phase === "live" && state === "live" ? { ...pic, isInteractive: true } : pic;
+}
+
+const seenLive = new Map;
+const SEEN_MAX = 256;
+const FINISH_MS = 4000;
+function phaseOf(step, hasFrame) {
+  const now = Date.now();
+  const ids = step.ids ?? [];
+  if (step.state === "live") {
+    for (const id of ids) {
+      seenLive.delete(id);
+      seenLive.set(id, now);
+    }
+    while (seenLive.size > SEEN_MAX)
+      seenLive.delete(seenLive.keys().next().value);
+    return hasFrame ? "live" : "still";
+  }
+  const isJustDone = step.state === "done" && ids.some((id) => now - (seenLive.get(id) ?? Number.NEGATIVE_INFINITY) < FINISH_MS);
+  return isJustDone ? "finished" : "still";
+}
+function iconOf(draw, step, hasFrame) {
+  const { Svg, Text } = draw.ui;
+  if (draw.isText)
+    return h(Text, {
+      dimColor: true
+    }, GLYPH$2[KIND_ICON[step.kind]]);
+  const pic = kindPic(step.kind, step.state, phaseOf(step, hasFrame));
+  return h(Svg, {
+    source: pic.source,
+    alt: pic.alt,
+    width: pic.width,
+    height: pic.height,
+    isInteractive: pic.isInteractive
+  });
+}
+
+const WORDS$4 = { en: { open: "details", shut: "close" }, tr: { open: "ayrıntı", shut: "kapat" } };
 async function openOf($, id) {
   const { value } = await $.state.get({ plugin: "modz", key: "peek", id });
   return value === "open" || value === "kept" ? value : "";
@@ -15517,17 +15566,16 @@ async function keepPeek($, id) {
   } else if (lastOpen === id)
     lastOpen = undefined;
 }
-const hrefOf$1 = (id) => `https://modz.invalid/peek/${encodeURIComponent(id)}`;
+const HREF = "https://partalemre.github.io/MODZ/#s-details";
 function opener(ui, at) {
   const { Markdown } = ui;
-  const href = hrefOf$1(at.id);
   const words = WORDS$4[at.lang];
   return h(Markdown, {
     key: `peek-${at.id}`,
-    text: `[${at.open === "" ? words.open : words.shut}](${href})`,
-    dimColor: true,
+    text: `${at.text} [${at.open === "" ? words.open : words.shut}](${HREF})`,
     onLinkPress: () => at.onPress(),
-    pressableLinks: [href]
+    pressableLinks: [HREF],
+    dimColor: at.isQuiet === true
   });
 }
 async function copied($, text, press) {
@@ -15573,15 +15621,6 @@ function ends(lines, keep, lang) {
   const hidden = lines.length - keep.head - keep.tail;
   return [...lines.slice(0, keep.head), { text: moreLines(hidden, lang), tone: "quiet" }, ...lines.slice(-keep.tail)];
 }
-
-const SECRET_PATH = /(^|\/)\.env(rc)?(\.|$)|\.(pem|key|p12|pfx|jks)$|(^|\/)id_(rsa|dsa|ecdsa|ed25519)|credentials|secrets?\.(json|ya?ml|toml)$|(^|\/)service-account[^/]*\.json$|(^|\/)\.(npmrc|netrc|pgpass)$/i;
-const SECRET_ENV = /\b[A-Z0-9_]*(KEY|TOKEN|SECRET|PASSWORD|PASSWD)[A-Z0-9_]*\s*=|_authToken\s*=/;
-const SECRET_QUOTED = /\b\w*(api_?key|access_?token|auth_?token|secret|password|passwd)\w*\s*[=:]\s*['"`][^'"`\s]{6,}/i;
-const SECRET_YAML = /(^|[\s"'{,])["']?(password|passwd|secret|client_secret|api_?key|access_?token|auth_?token)["']?\s*:\s*[^\s'"`{[]/im;
-const SECRET_SENT = /authorization:|x-api-key:|bearer\s+\S|\s(-u|--user)\s+\S+:\S+|\b[a-z][\w+.-]*:\/\/[^\s/:@]+:[^\s/@]+@|[?&](token|key|access_token|api_key|apikey|secret|password)=[^&\s]+|--(token|password|api-key|secret)\b/i;
-const SECRET_SHAPE = /-----BEGIN [A-Z ]*PRIVATE KEY|\bAKIA[0-9A-Z]{16}\b|\bgithub_pat_\w{20,}|\bgh[pousr]_\w{20,}|\bglpat-[\w-]{20,}|\bAIza[\w-]{30,}|\bnpm_\w{30,}|\bxox[abprs]-[\w-]{8,}|\bsk-[\w-]{16,}|\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/;
-const PATTERNS = [SECRET_PATH, SECRET_ENV, SECRET_QUOTED, SECRET_YAML, SECRET_SENT, SECRET_SHAPE];
-const isSecret = (texts) => texts.some((text) => PATTERNS.some((pattern) => pattern.test(text)));
 
 const TASK_ROWS = 2;
 const REPORT_ROWS = 3;
@@ -15738,7 +15777,7 @@ function endOf$1(call) {
   return call.isRunning === true || call.output === undefined ? "live" : "done";
 }
 function headOf(call, lang) {
-  const kind = kindOf$3(call.tool, call.input);
+  const kind = kindOf$2(call.tool, call.input);
   const word = kindWord(kind, lang);
   return { kind, head: `${word.charAt(0).toLocaleUpperCase(lang)}${word.slice(1)}`, mark: GLYPH$2[KIND_ICON[kind]] };
 }
@@ -15800,7 +15839,8 @@ function peekOf(call, lang, agent) {
   const peek = cardOf(call, lang, agent);
   if (peek === null)
     return null;
-  const shown = [...shownOf(fieldsOf(call.input)), ...peek.parts.flatMap((part) => part.lines.map((line) => line.text))];
+  const raw = call.output === undefined ? [] : linesOf(outputText(call.output));
+  const shown = [...shownOf(fieldsOf(call.input)), ...raw, ...peek.parts.flatMap((part) => part.lines.map((line) => line.text))];
   return isSecret(shown) ? { kind: peek.kind, head: peek.head, mark: peek.mark, fact: WORDS$1[lang].secret, end: peek.end, parts: [] } : peek;
 }
 
@@ -15882,7 +15922,7 @@ function fileOf(input) {
   return { name: path.split("/").filter(Boolean).at(-1) ?? path, path };
 }
 const toldOf = (call, lang, isWhole) => ({
-  kind: kindOf$3(call.tool, call.input),
+  kind: kindOf$2(call.tool, call.input),
   why: purposeOf(call.input),
   said: plainCall(call.tool, call.input, lang),
   name: nameOf$1(call.input, isWhole),
@@ -15936,40 +15976,7 @@ function endOf(state) {
 function stepOfCall(call) {
   const file = fileOf(call.input);
   const ids = call.tool_use_id === undefined ? [] : [call.tool_use_id];
-  return { kind: kindOf$3(call.tool, call.input), text: plainCall(call.tool, call.input, lang$2()), note: "", count: 1, state: stateOf$1(call), files: file === undefined ? [] : [file], ids, call };
-}
-const seenLive = new Map;
-const SEEN_MAX = 256;
-const FINISH_MS = 4000;
-function phaseOf(step, hasFrame) {
-  const now = Date.now();
-  const ids = step.ids ?? [];
-  if (step.state === "live") {
-    for (const id of ids) {
-      seenLive.delete(id);
-      seenLive.set(id, now);
-    }
-    while (seenLive.size > SEEN_MAX)
-      seenLive.delete(seenLive.keys().next().value);
-    return hasFrame ? "live" : "still";
-  }
-  const isJustDone = step.state === "done" && ids.some((id) => now - (seenLive.get(id) ?? Number.NEGATIVE_INFINITY) < FINISH_MS);
-  return isJustDone ? "finished" : "still";
-}
-function iconOf(draw, step, hasFrame) {
-  const { Svg, Text } = draw.ui;
-  if (draw.isText)
-    return h(Text, {
-      dimColor: true
-    }, GLYPH$2[KIND_ICON[step.kind]]);
-  const pic = kindPic(step.kind, step.state, phaseOf(step, hasFrame));
-  return h(Svg, {
-    source: pic.source,
-    alt: pic.alt,
-    width: pic.width,
-    height: pic.height,
-    isInteractive: pic.isInteractive
-  });
+  return { kind: kindOf$2(call.tool, call.input), text: plainCall(call.tool, call.input, lang$2()), note: "", count: 1, state: stateOf$1(call), files: file === undefined ? [] : [file], ids, call };
 }
 async function detailOf($, draw, step) {
   const id = step.call?.tool_use_id;
@@ -15989,7 +15996,7 @@ function cardUnder(draw, detail) {
   const copy = detail.onCopy === undefined ? {} : { onCopy: detail.onCopy };
   return peekCard(draw.ui, detail.peek, { id: detail.id, lang: lang$2(), actions: { isKept: detail.open === "kept", onKeep: detail.onKeep, ...copy } });
 }
-const openerOf = (draw, detail) => opener(draw.ui, { id: detail.id, open: detail.open, lang: lang$2(), onPress: detail.onToggle });
+const openerOf = (draw, detail, at) => opener(draw.ui, { id: detail.id, ...at, open: detail.open, lang: lang$2(), onPress: detail.onToggle });
 function named(draw, text, step) {
   const { Link, Text } = draw.ui;
   const file = step.files.length === 1 ? step.files[0] : undefined;
@@ -16003,13 +16010,8 @@ function named(draw, text, step) {
     color: LINK_INK.file
   }, file.name)), text.slice(at + file.name.length)];
 }
-function wordsOf(draw, step, key, hasCard) {
-  const { Markdown, Text } = draw.ui;
-  if (!draw.isText && step.files.length > 0 && Markdown !== undefined)
-    return h(Markdown, {
-      key: `${key}-words`,
-      text: stepMarkdown(step)
-    });
+function wordsOf(draw, step, at) {
+  const { Box, Markdown, Text } = draw.ui;
   if (draw.isText) {
     return h(Text, {
       wrap: "truncate-end"
@@ -16017,18 +16019,29 @@ function wordsOf(draw, step, key, hasCard) {
       dimColor: true
     }, " · ", named(draw, step.note, step)));
   }
-  const { Box } = draw.ui;
+  const hasFiles = step.files.length > 0 && Markdown !== undefined;
+  if (at.detail !== null) {
+    const note = step.note === "" || hasFiles ? null : h(Text, {
+      dimColor: true
+    }, step.note);
+    return h(Box, {
+      flexDirection: "column"
+    }, openerOf(draw, at.detail, { text: hasFiles ? stepMarkdown(step) : escaped(step.text) }), note);
+  }
+  if (hasFiles)
+    return h(Markdown, {
+      key: `${at.key}-words`,
+      text: stepMarkdown(step)
+    });
   return h(Box, {
     flexDirection: "column"
-  }, h(Text, {
-    hover: hasCard ? { underline: true } : undefined
-  }, step.text), step.note === "" ? null : h(Text, {
+  }, h(Text, null, step.text), step.note === "" ? null : h(Text, {
     dimColor: true
   }, step.note));
 }
-function stepLine(draw, step, key, opts) {
+function stepLine(draw, step, opts) {
   const { Box, Text } = draw.ui;
-  const { hasEnd, hasFrame, detail } = opts;
+  const { key, hasEnd, hasFrame, detail } = opts;
   const tail = [step.count > 1 ? `×${step.count}` : "", hasEnd ? endOf(step.state) : ""].filter(Boolean).join(" ");
   return h(Box, {
     key: `${key}-line`,
@@ -16038,23 +16051,21 @@ function stepLine(draw, step, key, opts) {
     hover: detail === null ? undefined : { scope: scopeOf(detail.id) }
   }, iconOf(draw, step, hasFrame), h(Box, {
     flexShrink: 1
-  }, wordsOf(draw, step, key, detail !== null)), tail === "" ? null : h(Box, {
+  }, wordsOf(draw, step, { key, detail })), tail === "" ? null : h(Box, {
     flexShrink: 0
   }, h(Text, {
     color: MARK_KEY[step.state],
     dimColor: MARK_KEY[step.state] === undefined
-  }, tail)), detail === null ? null : h(Box, {
-    flexShrink: 0
-  }, openerOf(draw, detail)));
+  }, tail)));
 }
-function stepRow(draw, said, key, opts) {
+function stepRow(draw, said, opts) {
   const { Box } = draw.ui;
   const step = said.state === "done" ? { ...said, text: doneOf(said.text, lang$2()) } : said;
   const card = opts.detail === null ? null : cardUnder(draw, opts.detail);
   return h(Box, {
-    key,
+    key: opts.key,
     flexDirection: "column"
-  }, stepLine(draw, step, key, opts), card);
+  }, stepLine(draw, step, opts), card);
 }
 function under(draw, row, at) {
   const { Box } = draw.ui;
@@ -16072,8 +16083,9 @@ async function callTrail($, draw, call) {
   const text = draw.isText && why !== "" ? why : step.text;
   const isSaidAbove = !draw.isText && text === why && !hasEnd;
   const detail = await detailOf($, draw, step);
-  const result = detail !== null && detail.open !== "" ? "" : resultLine(call, lang$2(), { isWhole: !draw.isText });
-  const told = isSaidAbove ? [] : [stepRow(draw, { ...step, text, note: "", files }, "plain-0", { hasEnd, hasFrame: true, detail })];
+  const isShown = detail === null || detail.open === "" || isSaidAbove;
+  const result = isShown ? resultLine(call, lang$2(), { isWhole: !draw.isText }) : "";
+  const told = isSaidAbove ? [] : [stepRow(draw, { ...step, text, note: "", files }, { key: "plain-0", hasEnd, hasFrame: true, detail })];
   return [...told, ...resultRow(draw, result, isSaidAbove ? detail : null)];
 }
 function resultRow(draw, result, detail) {
@@ -16089,15 +16101,8 @@ function resultRow(draw, result, detail) {
   if (words === null)
     return card === null ? [] : [card];
   return [h(Box, {
-    key: "plain-result-row",
-    flexDirection: "row",
-    columnGap: 1,
-    alignItems: "flex-start"
-  }, h(Box, {
-    flexShrink: 1
-  }, words), h(Box, {
-    flexShrink: 0
-  }, openerOf(draw, detail))), ...card === null ? [] : [card]];
+    key: "plain-result-row"
+  }, openerOf(draw, detail, { text: escaped(result), isQuiet: true })), ...card === null ? [] : [card]];
 }
 async function groupTrail($, draw, calls) {
   const { Text } = draw.ui;
@@ -16107,7 +16112,7 @@ async function groupTrail($, draw, calls) {
   const firsts = trail.steps.map((step, i) => trail.steps.findIndex((other) => other.call?.tool_use_id === step.call?.tool_use_id) === i);
   const details = await Promise.all(trail.steps.map((step, i) => firsts[i] === true ? detailOf($, draw, step) : null));
   return [
-    ...trail.steps.map((step, i) => stepRow(draw, step, `plain-${i}`, { hasEnd: true, hasFrame: i === framed, detail: details[i] ?? null })),
+    ...trail.steps.map((step, i) => stepRow(draw, step, { key: `plain-${i}`, hasEnd: true, hasFrame: i === framed, detail: details[i] ?? null })),
     trail.more > 0 ? h(Text, {
       key: "plain-more",
       dimColor: true
@@ -16134,7 +16139,7 @@ function wirePlainRows(on, options) {
     const isCard = !draw.isText && isCarded(e.props, draw.agents);
     const trail = isCard ? [] : await callTrail($, draw, e.props);
     const scope = isCard ? await agentScope($, draw, e.props) : draw.recent.map((one) => scopeOf(one.id))[0];
-    noteRecent($, draw.recent);
+    noteRecent(draw.recent);
     return trail.length === 0 && scope === undefined ? row : pinned(e, under(draw, row, { trail, scope }));
   }).catch(($, e, next) => next(e));
   on("ui.render", { component: "ToolGroup" }, async ($, e, next) => {
@@ -16143,9 +16148,10 @@ function wirePlainRows(on, options) {
       return row;
     const draw = await drawOf($, e, e.props.calls);
     const trail = await groupTrail($, draw, e.props.calls);
-    noteRecent($, draw.recent);
+    noteRecent(draw.recent);
     return trail.length === 0 ? row : pinned(e, under(draw, row, { trail }));
   }).catch(($, e, next) => next(e));
+  wireInspect(on);
 }
 
 const ANSWER_MS = 1500;
@@ -16216,7 +16222,7 @@ function metaOf(market, hasUpdate) {
 }
 function viewOf(parts, frame) {
   const presence = withHosted(presenceOf(parts.market), parts.isUsageHosting);
-  const rows = withUnanswered(rowsOf$2(parts.cards, presence, parts.layout), parts.unanswered, hubWords().noAnswer);
+  const rows = withUnanswered(rowsOf$3(parts.cards, presence, parts.layout), parts.unanswered, hubWords().noAnswer);
   const hidden = hiddenRowsOf(parts.cards, presence, parts.layout);
   const view = { rows, hidden, focus: focusOf(rows), now: nowOf$2(rows, parts.now), meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, isUpkeepOpen: parts.isUpkeepOpen === true, ...frame };
   return withDigits(view);
@@ -16228,7 +16234,7 @@ function withDigits(view) {
   return { ...view, rows: view.rows.map(digit), now: view.now.map((item) => ({ ...item, row: digit(item.row) })) };
 }
 function plainViewOf(parts, frame) {
-  const rows = rowsOf$2(parts.cards, withHosted(presenceOf(parts.market), parts.isUsageHosting));
+  const rows = rowsOf$3(parts.cards, withHosted(presenceOf(parts.market), parts.isUsageHosting));
   return { rows, hidden: [], focus: null, now: [], meta: hubWords().plain, isEditing: false, isUpkeepOpen: true, ...frame, surface: "plain", theme: "auto" };
 }
 
@@ -16245,7 +16251,7 @@ function wrap(text, maxW, max) {
   let line = "";
   for (const word of text.split(/\s+/).filter(Boolean).map((one) => fitText(one, SIZE, maxW))) {
     const next = line === "" ? word : `${line} ${word}`;
-    if (textWidth(next, SIZE) <= maxW || line === "")
+    if (textWidth$1(next, SIZE) <= maxW || line === "")
       line = next;
     else {
       lines.push(line);
@@ -16260,10 +16266,10 @@ function wrap(text, maxW, max) {
   kept[max - 1] = fitText(`${kept[max - 1]}…`, SIZE, maxW);
   return kept;
 }
-const widthOf = (line) => textWidth(line.label === undefined ? line.text : `${line.label}  ${line.text}`, SIZE) * (line.isBold ? BOLD : 1);
+const widthOf = (line) => textWidth$1(line.label === undefined ? line.text : `${line.label}  ${line.text}`, SIZE) * (line.isBold ? BOLD : 1);
 function lay(lines, innerW) {
   return lines.flatMap((line) => {
-    const labelW = line.label === undefined ? 0 : textWidth(`${line.label}  `, SIZE);
+    const labelW = line.label === undefined ? 0 : textWidth$1(`${line.label}  `, SIZE);
     const parts = wrap(line.text, innerW - labelW, line.max ?? 1);
     return parts.map((text, i) => ({ text, isBold: line.isBold === true, ...i === 0 && line.label !== undefined ? { label: line.label } : {}, ...line.tone === undefined ? {} : { tone: line.tone } }));
   });
@@ -16735,15 +16741,9 @@ async function villageOf($, site) {
     return null;
   }
 }
-async function recentOf($, site) {
-  if (site.surface !== "desktop")
-    return [];
-  const { value } = await $.state.get({ plugin: "modz", key: "peeks" });
-  return isRecentList(value) ? value : [];
-}
 async function frameOf($, site) {
-  const [theme, village, recent] = await Promise.all([themeNow($), villageOf($, site), recentOf($, site)]);
-  return { ...site, theme, actions: actionsOf($), village, recent };
+  const [theme, village] = await Promise.all([themeNow($), villageOf($, site)]);
+  return { ...site, theme, actions: actionsOf($), village };
 }
 async function partsOf($) {
   const [, cards, layout, isEditing, host, market, unanswered, now, updates, isUpkeepOpen] = await Promise.all([

@@ -1113,7 +1113,7 @@ const SKY_SCENE = "modz-sky";
 const SKY_GLASS = { blur: 0, opacity: 0.78 };
 const WORLD_SCENE = "modz-world";
 const WORLD_GLASS = { blur: 0, opacity: 0.66 };
-function backdropOf$1({ isSky, isWorld }) {
+function backdropOf({ isSky, isWorld }) {
   if (isWorld)
     return { scene: WORLD_SCENE, glass: WORLD_GLASS };
   return isSky ? { scene: SKY_SCENE, glass: SKY_GLASS } : undefined;
@@ -1124,7 +1124,7 @@ function appPainter() {
     paint: async (theme, ask) => {
       const { skin } = ask;
       const colors = skin === undefined ? undefined : appColors(skin);
-      const backdrop = backdropOf$1(ask);
+      const backdrop = backdropOf(ask);
       const look = {
         ...colors === undefined ? {} : { colors },
         ...backdrop === undefined ? {} : { backdrop }
@@ -2361,8 +2361,8 @@ function fitText(text, width, { isMono, size }) {
   }
   return `${chars.join("")}…`;
 }
-const PX_PER_COLUMN = 7.2;
-const cardWidth = (columns, min = 480, max = 1600) => Math.round(Math.min(max, Math.max(min, columns * PX_PER_COLUMN)));
+const PX_PER_COLUMN$1 = 7.2;
+const cardWidth = (columns, min = 480, max = 1600) => Math.round(Math.min(max, Math.max(min, columns * PX_PER_COLUMN$1)));
 const MOTION = [
   ".rise{opacity:0;animation:rise .45s cubic-bezier(.2,.8,.2,1) forwards}",
   ".card{animation:fade .3s ease-out}",
@@ -5867,48 +5867,65 @@ const BACKDROP_PICTURE = { width: 100, height: 60 };
 const RADIUS = 8;
 const DARK_PAGE = 0.5;
 const LIGHT_PAGE = 0.06;
+const BUBBLE = 0.32;
+const STRONG = 0.85;
+const SOFT = 0.5;
+const UNDERLINE = 0.6;
+const HAIRLINE = 0.22;
+const VEIL = 0.85;
+const BOX_LINE = 0.35;
 const APP = {
-  dark: { ground: "#1f1e1d", fg: "#c3c0b6", muted: "#7d7a72", link: "#d97757", ok: "#7fa66b" },
-  light: { ground: "#faf9f5", fg: "#3d3d3a", muted: "#8f8c84", link: "#c6613f", ok: "#4f7d3c" }
+  dark: { ground: "#1f1e1d", fg: "#c3c0b6", muted: "#7d7a72", link: "#d97757" },
+  light: { ground: "#faf9f5", fg: "#3d3d3a", muted: "#8f8c84", link: "#c6613f" }
 };
+const appOf = (isLight) => isLight ? APP.light : APP.dark;
 function groundOf(skin, isLight) {
   if (isLight)
     return skin.app?.light["surface-0"] ?? deepen((skin.light ?? toLight(skin.palette)).surface, LIGHT_PAGE);
   return skin.app?.dark["surface-0"] ?? deepen(skin.palette.surface, DARK_PAGE);
 }
 const bar = (x, y, width, fill, opacity = 1) => `<rect x="${x}" y="${y}" width="${width}" height="3" rx="1.5" fill="${fill}" fill-opacity="${opacity}"/>`;
+const svg = (size, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}" viewBox="0 0 ${size.width} ${size.height}">${body}</svg>`;
+const tickPath = (x, y, color, width = 2) => `<path d="M${x} ${y}l3 3 6-6" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
 function edge(size, ink, isOn) {
   const { width, height } = size;
-  return isOn ? `<rect x="1.5" y="1.5" width="${width - 3}" height="${height - 3}" rx="${RADIUS - 1}" fill="none" stroke="${ink.accent}" stroke-width="3"/>` : `<rect x=".5" y=".5" width="${width - 1}" height="${height - 1}" rx="${RADIUS}" fill="none" stroke="${ink.fg}" stroke-opacity=".22"/>`;
+  if (!isOn)
+    return `<rect x=".5" y=".5" width="${width - 1}" height="${height - 1}" rx="${RADIUS}" fill="none" stroke="${ink.fg}" stroke-opacity="${HAIRLINE}"/>`;
+  return [
+    `<rect x="1.5" y="1.5" width="${width - 3}" height="${height - 3}" rx="${RADIUS - 1}" fill="none" stroke="${ink.accent}" stroke-width="3"/>`,
+    `<circle cx="14" cy="14" r="8" fill="${ink.accent}"/>`,
+    tickPath(10, 14, ink.ground)
+  ].join("");
 }
-const svg = (size, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size.width}" height="${size.height}" viewBox="0 0 ${size.width} ${size.height}">${body}</svg>`;
 function chat$1(ink, isOn) {
   const { width, height } = LOOK_PICTURE;
-  const tick = `<path d="M10 51l3 3 6-6" fill="none" stroke="${ink.ok}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
   return svg(LOOK_PICTURE, [
     `<rect width="${width}" height="${height}" rx="${RADIUS}" fill="${ink.ground}"/>`,
-    `<rect x="${width - 86}" y="8" width="76" height="13" rx="6.5" fill="${ink.accent}" fill-opacity=".2"/>`,
-    `<rect x="${width - 82}" y="11" width="2" height="7" rx="1" fill="${ink.accent}"/>`,
-    bar(width - 76, 13, 52, ink.fg, 0.8),
-    `<circle cx="14" cy="30.5" r="3.5" fill="${ink.mark}"/>`,
-    bar(24, 29, 58, ink.fg, 0.85),
-    bar(88, 29, 30, ink.muted),
-    bar(14, 39, 44, ink.link),
-    `<rect x="14" y="43" width="44" height="1" fill="${ink.link}" fill-opacity=".6"/>`,
-    bar(62, 39, 40, ink.fg, 0.5),
-    tick,
-    bar(24, 49.5, 34, ink.muted),
+    `<rect x="${width - 96}" y="6" width="86" height="16" rx="8" fill="${ink.accent}" fill-opacity="${BUBBLE}"/>`,
+    `<rect x="${width - 91}" y="10" width="3" height="8" rx="1.5" fill="${ink.accent}"/>`,
+    bar(width - 83, 12.5, 60, ink.fg, STRONG),
+    `<circle cx="14" cy="31" r="4.5" fill="${ink.run}"/>`,
+    bar(25, 29.5, 58, ink.fg, STRONG),
+    bar(89, 29.5, 30, ink.muted),
+    `<circle cx="14" cy="42" r="4.5" fill="${ink.edit}"/>`,
+    bar(25, 40.5, 46, ink.link),
+    `<rect x="25" y="45" width="46" height="1" fill="${ink.link}" fill-opacity="${UNDERLINE}"/>`,
+    bar(77, 40.5, 36, ink.fg, SOFT),
+    tickPath(9, 52, ink.ok, 2.5),
+    bar(25, 51.5, 34, ink.muted),
     edge(LOOK_PICTURE, ink, isOn)
   ].join(""));
 }
-function lookPicture({ palette, ground, isLinked, isOn, isLight }) {
-  const app = isLight ? APP.light : APP.dark;
-  const ink = { ground, fg: palette.fg, muted: palette.muted, accent: palette.user, mark: palette.run, link: isLinked ? app.link : palette.fg, ok: palette.ok };
-  return chat$1(ink, isOn);
+function lookPicture(shot) {
+  const { palette } = shot;
+  const app = appOf(shot.isLight);
+  const ground = shot.isPainted ? shot.ground : app.ground;
+  const link = shot.isLinked ? palette.write : app.link;
+  return chat$1({ ground, fg: palette.fg, muted: palette.muted, accent: palette.user, run: palette.run, edit: palette.write, link, ok: palette.ok }, shot.isOn);
 }
 function offPicture({ isOn, isLight }) {
-  const app = isLight ? APP.light : APP.dark;
-  return chat$1({ ground: app.ground, fg: app.fg, muted: app.muted, accent: app.fg, mark: app.muted, link: app.fg, ok: app.muted }, isOn);
+  const app = appOf(isLight);
+  return chat$1({ ground: app.ground, fg: app.fg, muted: app.muted, accent: app.fg, run: app.muted, edit: app.muted, link: app.link, ok: app.muted }, isOn);
 }
 const SKY = { dark: ["#2a2340", "#7b5a86"], light: ["#8fc8ec", "#f4e2c6"] };
 const LAND = { dark: ["#2d4434", "#1f3226"], light: ["#7fae6a", "#5e8f4e"] };
@@ -5916,21 +5933,26 @@ const CRAB = "#e2663f";
 function crab(x, y) {
   return `<g fill="${CRAB}"><ellipse cx="${x}" cy="${y}" rx="4" ry="2.6"/><circle cx="${x - 5}" cy="${y - 2.5}" r="1.4"/><circle cx="${x + 5}" cy="${y - 2.5}" r="1.4"/></g>`;
 }
+function scenery(kind, scheme) {
+  const { width, height } = BACKDROP_PICTURE;
+  if (kind === "none")
+    return `<rect width="${width}" height="${height}" rx="${RADIUS}" fill="${APP[scheme].ground}"/>`;
+  const [top, bottom] = SKY[scheme];
+  const foot = `V${height - RADIUS} Q${width} ${height} ${width - RADIUS} ${height} H${RADIUS} Q0 ${height} 0 ${height - RADIUS}Z`;
+  return [
+    `<defs><linearGradient id="sky-${scheme}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${top}"/><stop offset="1" stop-color="${bottom}"/></linearGradient></defs>`,
+    `<rect width="${width}" height="${height}" rx="${RADIUS}" fill="url(#sky-${scheme})"/>`,
+    `<path d="M0 40 Q25 30 50 38 T${width} 34 ${foot}" fill="${LAND[scheme][0]}"/>`,
+    `<path d="M0 48 Q30 42 60 47 T${width} 45 ${foot}" fill="${LAND[scheme][1]}"/>`
+  ].join("");
+}
 function backdropPicture(kind, opts) {
   const scheme = opts.isLight ? "light" : "dark";
   const app = APP[scheme];
-  const { width, height } = BACKDROP_PICTURE;
-  const sky = SKY[scheme];
-  const land = LAND[scheme];
-  const scenery = kind === "none" ? `<rect width="${width}" height="${height}" rx="${RADIUS}" fill="${app.ground}"/>` : [
-    `<defs><linearGradient id="sky-${scheme}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${sky[0]}"/><stop offset="1" stop-color="${sky[1]}"/></linearGradient></defs>`,
-    `<rect width="${width}" height="${height}" rx="${RADIUS}" fill="url(#sky-${scheme})"/>`,
-    `<path d="M0 40 Q25 30 50 38 T${width} 34 V${height - RADIUS} Q${width} ${height} ${width - RADIUS} ${height} H${RADIUS} Q0 ${height} 0 ${height - RADIUS}Z" fill="${land[0]}"/>`,
-    `<path d="M0 48 Q30 42 60 47 T${width} 45 V${height - RADIUS} Q${width} ${height} ${width - RADIUS} ${height} H${RADIUS} Q0 ${height} 0 ${height - RADIUS}Z" fill="${land[1]}"/>`
-  ].join("");
-  const box = `<rect x="12" y="42" width="${width - 24}" height="11" rx="5.5" fill="${app.ground}" fill-opacity=".85" stroke="${app.fg}" stroke-opacity=".35"/>`;
+  const { width } = BACKDROP_PICTURE;
+  const box = `<rect x="12" y="42" width="${width - 24}" height="11" rx="5.5" fill="${app.ground}" fill-opacity="${VEIL}" stroke="${app.fg}" stroke-opacity="${BOX_LINE}"/>`;
   const crabs = kind === "world" ? `${crab(30, 39)}${crab(66, 39)}` : "";
-  return svg(BACKDROP_PICTURE, `${scenery}${box}${crabs}${edge(BACKDROP_PICTURE, { fg: app.fg, accent: opts.accent }, opts.isOn)}`);
+  return svg(BACKDROP_PICTURE, `${scenery(kind, scheme)}${box}${crabs}${edge(BACKDROP_PICTURE, { fg: app.fg, accent: opts.accent, ground: app.ground }, opts.isOn)}`);
 }
 
 const HOME_LABEL = "‹ modz";
@@ -5956,7 +5978,7 @@ function HomeButton(ui, onPress, title) {
 
 const EN = {
   presets: "Ready looks",
-  presetsHint: "one press applies it",
+  presetsHint: "press its name to apply it at once",
   inUse: "✓",
   backdrop: "Background",
   backdropHint: "Desktop only; the sky needs the Agents mod",
@@ -5964,7 +5986,8 @@ const EN = {
   backdropAlt: { none: "The chat on a plain page", sky: "The chat with a sky and land behind it", world: "The chat with a sky, land and crabs on the message box" },
   lookAlt: (name) => `How the chat looks in ${name}`,
   customise: "Customise",
-  customiseShut: "▸ chat, app, weather, colours",
+  customiseShut: "▸",
+  customiseWhat: "Chat, app, weather and colours, one by one",
   customiseOpen: "▾",
   chat: "Chat",
   app: "App",
@@ -5973,7 +5996,6 @@ const EN = {
   terminal: "Terminal",
   on: "On",
   off: "Off",
-  unasked: "Not chosen",
   names: { links: "Links in colour", tables: "Tables as cards", clip: "Shorten long output", band: "Usage line", scene: "Scene", app: "Colour the app", weather: "Real weather", rail: "Line joining the steps", shimmer: "Shimmering wait word", icons: "Icons" },
   hints: {
     links: "A link takes the colour of where it goes: code, docs, video…",
@@ -5982,12 +6004,12 @@ const EN = {
     band: "Above the message box: how full the chat's memory is and how much allowance is used",
     scene: "A small living picture above the message box; press for the next one",
     app: "The desktop app itself takes this look's colours",
-    weather: "The sky follows the weather of your time zone's city. Only that city's name leaves the computer, to Open-Meteo (a free weather service).",
-    icons: "Plain letters suit older terminals"
+    weather: "The sky follows the weather of your time zone's city. Only that city's place, rounded to a town's width, leaves the computer, to Open-Meteo: no account, nothing else.",
+    icons: "The marks of the steps and the turn; plain letters suit older terminals"
   },
   iconStyles: { unicode: "Symbols", ascii: "Plain letters" },
   sceneOff: "Turn the scene off",
-  terminalElsewhere: "Three settings matter only in the terminal (the line joining the steps, the shimmering wait word, the icons): open this page there with /skin.",
+  terminalElsewhere: "Two settings matter only in the terminal (the line joining the steps, the shimmering wait word): open this page there with /skin.",
   colorsHint: "Press a colour, then type its new code",
   colorNow: (name, hex) => `${name}: ${hex}`,
   colorChanged: "changed",
@@ -6001,7 +6023,7 @@ const EN = {
 };
 const TR = {
   presets: "Hazır görünümler",
-  presetsHint: "bir basış uygular",
+  presetsHint: "adına bas, hemen uygulanır",
   inUse: "✓",
   backdrop: "Arka plan",
   backdropHint: "Yalnız masaüstü; gökyüzü için Ajanlar modu gerekir",
@@ -6009,7 +6031,8 @@ const TR = {
   backdropAlt: { none: "Sade bir sayfada sohbet", sky: "Arkasında gökyüzü ve arazi olan sohbet", world: "Arkasında gökyüzü, arazi ve mesaj kutusunda yengeçler olan sohbet" },
   lookAlt: (name) => `Sohbetin ${name} görünümündeki hali`,
   customise: "Özelleştir",
-  customiseShut: "▸ sohbet, uygulama, hava, renkler",
+  customiseShut: "▸",
+  customiseWhat: "Sohbet, uygulama, hava ve renkler, tek tek",
   customiseOpen: "▾",
   chat: "Sohbet",
   app: "Uygulama",
@@ -6018,7 +6041,6 @@ const TR = {
   terminal: "Terminal",
   on: "Açık",
   off: "Kapalı",
-  unasked: "Seçilmedi",
   names: { links: "Renkli bağlantılar", tables: "Tablolar kart olarak", clip: "Uzun çıktıyı kısalt", band: "Kullanım satırı", scene: "Sahne", app: "Uygulamayı boya", weather: "Gerçek hava", rail: "Adımları birleştiren çizgi", shimmer: "Işıldayan bekleme sözü", icons: "İkonlar" },
   hints: {
     links: "Bağlantı gittiği yerin rengini alır: kod, belge, video…",
@@ -6027,12 +6049,12 @@ const TR = {
     band: "Mesaj kutusunun üstünde: sohbet hafızası ne kadar dolu, kullanım hakkının ne kadarı gitti",
     scene: "Mesaj kutusunun üstünde küçük, canlı bir resim; bas, sıradakine geç",
     app: "Masaüstü uygulamasının kendisi de bu görünümün renklerini alır",
-    weather: "Gökyüzü saat diliminin şehrindeki havayı izler. Bilgisayardan yalnız o şehrin adı çıkar, Open-Meteo’ya (ücretsiz bir hava servisi) gider.",
-    icons: "Düz harfler eski terminallere uyar"
+    weather: "Gökyüzü saat diliminin şehrindeki havayı izler. Bilgisayardan yalnız saat diliminin şehrinin yeri (bir kasaba genişliğine yuvarlanmış) Open-Meteo'ya gider: hesap yok, başka bilgi yok.",
+    icons: "Adımların ve turun işaretleri; düz harfler eski terminallere uyar"
   },
   iconStyles: { unicode: "Simgeler", ascii: "Düz harfler" },
   sceneOff: "Sahneyi kapat",
-  terminalElsewhere: "Üç ayar yalnız terminalde işe yarar (adımları birleştiren çizgi, ışıldayan bekleme sözü, ikonlar): bu sayfayı orada /skin ile aç.",
+  terminalElsewhere: "İki ayar yalnız terminalde işe yarar (adımları birleştiren çizgi, ışıldayan bekleme sözü): bu sayfayı orada /skin ile aç.",
   colorsHint: "Bir renge bas, sonra yeni kodunu yaz",
   colorNow: (name, hex) => `${name}: ${hex}`,
   colorChanged: "değiştirildi",
@@ -6070,7 +6092,6 @@ function option({ look, ui }, o) {
     key: `row-${o.key}`,
     flexDirection: "row",
     flexWrap: "wrap",
-    justifyContent: "space-between",
     alignItems: "center",
     columnGap: 2
   }, h(Button, {
@@ -6117,16 +6138,50 @@ function chat(parts) {
       plain: true,
       dimColor: true,
       onPress: actions.sceneOff
-    })
+    }),
+    option(parts, { key: "icons", button: "icons", name: words.names.icons, state: words.iconStyles[look.prefs.icons], isOn: true, hint: words.hints.icons, hotkey: "i", onPress: actions.icons })
   ]);
 }
 function weather(parts) {
   const words = pageWords();
   const answer = parts.model.weather;
-  const state = answer === "unasked" ? words.unasked : onOff(answer === "on");
+  const state = onOff(answer === "on");
   return group(parts, words.weather, [
     option(parts, { key: "weather", name: words.names.weather, state, isOn: answer === "on", hint: words.hints.weather, hotkey: "h", onPress: () => parts.actions.weather(answer !== "on") })
   ]);
+}
+function square({ look, ui }, hex) {
+  const { Box, Text } = ui;
+  const fill = h(Text, {
+    backgroundColor: hex
+  }, "  ");
+  return look.surface === "terminal" ? fill : h(Box, {
+    borderStyle: "single",
+    borderColor: "subtle"
+  }, fill);
+}
+function swatches(parts) {
+  const { look, ui, model, actions } = parts;
+  const { Box, Button } = ui;
+  return h(Box, {
+    key: "swatches",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 2,
+    rowGap: look.surface === "terminal" ? 0 : 1
+  }, SLOTS.map((slot) => h(Box, {
+    key: `swatch-${slot}`,
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center",
+    width: SWATCH_COLUMNS
+  }, square(parts, look.skin.palette[slot]), h(Button, {
+    key: `paint-${slot}`,
+    label: say$1().slots[slot],
+    plain: true,
+    dimColor: slot !== model.editing,
+    onPress: () => actions.edit(slot)
+  }))));
 }
 function colors(parts) {
   const { look, ui, model, actions } = parts;
@@ -6140,37 +6195,20 @@ function colors(parts) {
       key: "colors-hint",
       dimColor: true
     }, words.colorsHint),
-    h(Box, {
-      key: "swatches",
-      flexDirection: "row",
-      flexWrap: "wrap",
-      columnGap: 2
-    }, SLOTS.map((slot) => h(Box, {
-      key: `swatch-${slot}`,
-      flexDirection: "row",
-      columnGap: 1,
-      alignItems: "center",
-      width: SWATCH_COLUMNS
-    }, h(Text, {
-      backgroundColor: palette[slot]
-    }, "  "), h(Button, {
-      key: `paint-${slot}`,
-      label: name(slot),
-      plain: true,
-      dimColor: slot !== model.editing,
-      onPress: () => actions.edit(slot)
-    })))),
+    swatches(parts),
     h(Box, {
       key: "paint-row",
       flexDirection: "column",
-      alignItems: "flex-start"
-    }, h(Text, {
-      key: "color-now"
-    }, h(Text, {
-      backgroundColor: palette[model.editing]
-    }, "  "), ` ${words.colorNow(name(model.editing), palette[model.editing])}`, isChanged ? h(Text, {
+      alignItems: "flex-start",
+      rowGap: 1
+    }, h(Box, {
+      key: "color-now",
+      flexDirection: "row",
+      columnGap: 1,
+      alignItems: "center"
+    }, square(parts, palette[model.editing]), h(Text, null, words.colorNow(name(model.editing), palette[model.editing])), isChanged ? h(Text, {
       dimColor: true
-    }, ` · ${words.colorChanged}`) : null), h(Input, {
+    }, `· ${words.colorChanged}`) : null), h(Input, {
       key: "hex",
       label: words.colorCode,
       placeholder: words.colorExample,
@@ -6205,7 +6243,7 @@ function colors(parts) {
 const SWATCH_COLUMNS = 18;
 function terminal(parts) {
   const words = pageWords();
-  const { look, ui, actions } = parts;
+  const { look, ui } = parts;
   if (look.surface !== "terminal")
     return h(ui.Text, {
       key: "terminal-elsewhere",
@@ -6213,8 +6251,7 @@ function terminal(parts) {
     }, words.terminalElsewhere);
   return group(parts, words.terminal, [
     toggle(parts, "rail", { hotkey: "r" }),
-    toggle(parts, "shimmer", { hotkey: "s" }),
-    option(parts, { key: "icons", button: "icons", name: words.names.icons, state: words.iconStyles[look.prefs.icons], isOn: true, hint: words.hints.icons, hotkey: "i", onPress: actions.icons })
+    toggle(parts, "shimmer", { hotkey: "s" })
   ]);
 }
 function customise(parts) {
@@ -6229,8 +6266,9 @@ function customise(parts) {
 
 const OFF = "off";
 const HOTKEYS = 9;
-const LOOK_COLUMNS = 22;
-const BACKDROP_COLUMNS = 14;
+const PX_PER_COLUMN = 7.2;
+const LOOK_COLUMNS = Math.ceil(LOOK_PICTURE.width / PX_PER_COLUMN);
+const BACKDROP_COLUMNS = Math.ceil(BACKDROP_PICTURE.width / PX_PER_COLUMN);
 const GAP = 2;
 const BACKDROPS = ["none", "sky", "world"];
 const BACKDROP_KEYS = { none: "p", sky: "k", world: "d" };
@@ -6239,30 +6277,37 @@ const chunk = (items, size) => Array.from({ length: Math.ceil(items.length / siz
 function choice({ look, ui }, c) {
   const { Box, Button, Text } = ui;
   const Svg = look.svg;
-  return h(Box, {
-    key: `tile-${c.key}`,
-    flexDirection: "column"
-  }, Svg === undefined ? null : h(Svg, {
-    source: c.picture.source,
-    alt: c.picture.alt,
-    width: c.picture.width,
-    height: c.picture.height
-  }), h(Box, {
-    flexDirection: "row",
-    columnGap: 1,
-    alignItems: "center"
-  }, Svg === undefined ? c.dots : null, h(Button, {
+  const button = h(Button, {
     key: c.key,
     label: c.label,
-    plain: true,
+    ...Svg === undefined ? { plain: true } : { variant: "secondary" },
     dimColor: !c.isOn,
     ...hotkeyOf(look, c.hotkey),
     onPress: c.onPress
-  }), c.isOn ? h(Text, null, pageWords().inUse) : null));
+  });
+  if (Svg !== undefined) {
+    return h(Box, {
+      key: `tile-${c.key}`,
+      flexDirection: "column",
+      alignItems: "stretch"
+    }, h(Svg, {
+      source: c.picture.source,
+      alt: c.picture.alt,
+      width: c.picture.width,
+      height: c.picture.height
+    }), button);
+  }
+  return h(Box, {
+    key: `tile-${c.key}`,
+    flexDirection: "row",
+    columnGap: 1,
+    alignItems: "center"
+  }, c.dots, button, c.isOn ? h(Text, null, pageWords().inUse) : null);
 }
 function grid(parts, tiles) {
   const { Box } = parts.ui;
-  const size = parts.look.svg === undefined ? 1 : perRow(parts.model.width, tiles.columns);
+  const fits = parts.look.svg === undefined ? 1 : perRow(parts.model.width, tiles.columns);
+  const size = tiles.isWhole === true && fits < tiles.items.length ? 1 : fits;
   return h(Box, {
     flexDirection: "column",
     rowGap: parts.look.svg === undefined ? 0 : 1
@@ -6291,7 +6336,7 @@ function presets(parts) {
     label: card.name,
     isOn: isUsed(card.name),
     hotkey: i < HOTKEYS ? String(i + 1) : undefined,
-    picture: { source: lookPicture({ palette: card.palette, ground: card.ground, isLinked: look.prefs.links, isOn: isUsed(card.name), isLight }), alt: words.lookAlt(card.name), ...LOOK_PICTURE },
+    picture: { source: lookPicture({ palette: card.palette, ground: card.ground, isLinked: look.prefs.links, isPainted: look.prefs.app, isOn: isUsed(card.name), isLight }), alt: words.lookAlt(card.name), ...LOOK_PICTURE },
     dots: dotsOf(parts.ui, card.palette),
     onPress: () => actions.pick(card.name)
   }));
@@ -6306,7 +6351,7 @@ function presets(parts) {
   });
   return grid(parts, { columns: LOOK_COLUMNS, items: [...tiles, off] });
 }
-function backdropOf(prefs) {
+function chosenBackdrop(prefs) {
   if (prefs.world)
     return "world";
   return prefs.sky ? "sky" : "none";
@@ -6314,7 +6359,7 @@ function backdropOf(prefs) {
 function backdrops(parts) {
   const { look, model, actions } = parts;
   const words = pageWords();
-  const now = backdropOf(look.prefs);
+  const now = chosenBackdrop(look.prefs);
   const accent = model.looks.find((card) => card.name === look.prefs.skin)?.palette.user ?? look.skin.palette.user;
   const tiles = BACKDROPS.map((kind) => choice(parts, {
     key: `backdrop-${kind}`,
@@ -6324,15 +6369,17 @@ function backdrops(parts) {
     picture: { source: backdropPicture(kind, { isOn: now === kind, isLight: model.isLight, accent }), alt: words.backdropAlt[kind], ...BACKDROP_PICTURE },
     onPress: () => actions.backdrop(kind)
   }));
-  return grid(parts, { columns: BACKDROP_COLUMNS, items: tiles });
+  return grid(parts, { columns: BACKDROP_COLUMNS, items: tiles, isWhole: true });
 }
 function foldRow({ ui, model, actions }) {
   const { Box, Button, Text } = ui;
   const words = pageWords();
   return h(Box, {
     key: "customise-row",
+    flexDirection: "column",
+    alignItems: "flex-start"
+  }, h(Box, {
     flexDirection: "row",
-    flexWrap: "wrap",
     columnGap: 1,
     alignItems: "center"
   }, h(Button, {
@@ -6342,7 +6389,9 @@ function foldRow({ ui, model, actions }) {
     onPress: () => actions.fold(!model.isOpen)
   }), h(Text, {
     dimColor: true
-  }, model.isOpen ? words.customiseOpen : words.customiseShut));
+  }, model.isOpen ? words.customiseOpen : words.customiseShut)), model.isOpen ? null : h(Text, {
+    dimColor: true
+  }, words.customiseWhat));
 }
 function settingsPane(parts) {
   const { ui, home, look, model } = parts;

@@ -35,7 +35,7 @@ function option({ look, ui }: Parts, o: Option) {
 
   return (
     <Box key={`option-${o.key}`} flexDirection="column">
-      <Box key={`row-${o.key}`} flexDirection="row" flexWrap="wrap" justifyContent="space-between" alignItems="center" columnGap={2}>
+      <Box key={`row-${o.key}`} flexDirection="row" flexWrap="wrap" alignItems="center" columnGap={2}>
         <Button key={o.button ?? `toggle-${o.key}`} label={o.name} plain {...hotkeyOf(look, o.hotkey)} onPress={o.onPress} />
         <Text dimColor={!o.isOn}>{o.state}</Text>
       </Box>
@@ -82,20 +82,49 @@ function chat(parts: Parts) {
     option(parts, { key: 'scene', button: 'scene', name: words.names.scene, state: sceneNamed(scene)?.label ?? words.off, isOn: scene !== 'off', hint: words.hints.scene, hotkey: 'w', onPress: actions.scene }),
     // Pressing on walks every scene before "off": a scene on gets its own way out.
     scene === 'off' ? null : <ui.Button key="scene-off" label={words.sceneOff} plain dimColor onPress={actions.sceneOff} />,
+    // The desktop draws the turn's done mark from these too (rows.tsx), so the icons are not the terminal's alone.
+    option(parts, { key: 'icons', button: 'icons', name: words.names.icons, state: words.iconStyles[look.prefs.icons], isOn: true, hint: words.hints.icons, hotkey: 'i', onPress: actions.icons }),
   ])
 }
 
 function weather(parts: Parts) {
   const words = pageWords()
   const answer = parts.model.weather
-  const state = answer === 'unasked' ? words.unasked : onOff(answer === 'on')
+  // Never answered keeps the weather off and reads as off; the first press turns it on (weather-pref.ts).
+  const state = onOff(answer === 'on')
 
   return group(parts, words.weather, [
     option(parts, { key: 'weather', name: words.names.weather, state, isOn: answer === 'on', hint: words.hints.weather, hotkey: 'h', onPress: () => parts.actions.weather(answer !== 'on') }),
   ])
 }
 
-// The paintable things as named swatches; the one being painted at full strength, its code and the field under them.
+// A colour's square. On the desktop a hairline in the app's quiet ink rings it, so a colour as dark as the panel
+// (a table header, a striped row) still shows its place; the terminal draws the square alone.
+function square({ look, ui }: Parts, hex: string) {
+  const { Box, Text } = ui
+  const fill = <Text backgroundColor={hex}>{'  '}</Text>
+
+  return look.surface === 'terminal' ? fill : <Box borderStyle="single" borderColor="subtle">{fill}</Box>
+}
+
+// The paintable things as named swatches, the one being painted at full strength.
+function swatches(parts: Parts) {
+  const { look, ui, model, actions } = parts
+  const { Box, Button } = ui
+
+  return (
+    <Box key="swatches" flexDirection="row" flexWrap="wrap" columnGap={2} rowGap={look.surface === 'terminal' ? 0 : 1}>
+      {SLOTS.map(slot => (
+        <Box key={`swatch-${slot}`} flexDirection="row" columnGap={1} alignItems="center" width={SWATCH_COLUMNS}>
+          {square(parts, look.skin.palette[slot])}
+          <Button key={`paint-${slot}`} label={say().slots[slot]} plain dimColor={slot !== model.editing} onPress={() => actions.edit(slot)} />
+        </Box>
+      ))}
+    </Box>
+  )
+}
+
+// The swatches, then the colour being painted, its code and the field to type a new one.
 function colors(parts: Parts) {
   const { look, ui, model, actions } = parts
   const { Box, Button, Input, Text } = ui
@@ -106,20 +135,13 @@ function colors(parts: Parts) {
 
   return group(parts, words.colors, [
     <Text key="colors-hint" dimColor>{words.colorsHint}</Text>,
-    <Box key="swatches" flexDirection="row" flexWrap="wrap" columnGap={2}>
-      {SLOTS.map(slot => (
-        <Box key={`swatch-${slot}`} flexDirection="row" columnGap={1} alignItems="center" width={SWATCH_COLUMNS}>
-          <Text backgroundColor={palette[slot]}>{'  '}</Text>
-          <Button key={`paint-${slot}`} label={name(slot)} plain dimColor={slot !== model.editing} onPress={() => actions.edit(slot)} />
-        </Box>
-      ))}
-    </Box>,
-    <Box key="paint-row" flexDirection="column" alignItems="flex-start">
-      <Text key="color-now">
-        <Text backgroundColor={palette[model.editing]}>{'  '}</Text>
-        {` ${words.colorNow(name(model.editing), palette[model.editing])}`}
-        {isChanged ? <Text dimColor>{` · ${words.colorChanged}`}</Text> : null}
-      </Text>
+    swatches(parts),
+    <Box key="paint-row" flexDirection="column" alignItems="flex-start" rowGap={1}>
+      <Box key="color-now" flexDirection="row" columnGap={1} alignItems="center">
+        {square(parts, palette[model.editing])}
+        <Text>{words.colorNow(name(model.editing), palette[model.editing])}</Text>
+        {isChanged ? <Text dimColor>{`· ${words.colorChanged}`}</Text> : null}
+      </Box>
       <Input key="hex" label={words.colorCode} placeholder={words.colorExample} value="" submitLabel={words.paint} onSubmit={(value: string) => actions.paint(value.trim())} />
       {isChanged ? <Button key="reset-color" label={words.reset} plain dimColor onPress={actions.reset} /> : null}
     </Box>,
@@ -139,13 +161,12 @@ const SWATCH_COLUMNS = 18
 // The options only the terminal draws; the desktop says where they are instead.
 function terminal(parts: Parts) {
   const words = pageWords()
-  const { look, ui, actions } = parts
+  const { look, ui } = parts
   if (look.surface !== 'terminal') return <ui.Text key="terminal-elsewhere" dimColor>{words.terminalElsewhere}</ui.Text>
 
   return group(parts, words.terminal, [
     toggle(parts, 'rail', { hotkey: 'r' }),
     toggle(parts, 'shimmer', { hotkey: 's' }),
-    option(parts, { key: 'icons', button: 'icons', name: words.names.icons, state: words.iconStyles[look.prefs.icons], isOn: true, hint: words.hints.icons, hotkey: 'i', onPress: actions.icons }),
   ])
 }
 

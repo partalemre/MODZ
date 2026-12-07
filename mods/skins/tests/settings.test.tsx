@@ -5,6 +5,9 @@ import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
 import type { Engine } from 'claude-code/testing'
 
+import { groundOf } from '../hooks/look-pictures'
+import { SKINS } from '../hooks/themes'
+
 const SURFACES = ['terminal', 'desktop'] as const
 type Surface = (typeof SURFACES)[number]
 
@@ -78,8 +81,14 @@ const stateOf = async (ui: Mounted, key: string) => {
 
   return row?.text?.slice(label.length)
 }
-// Whether a tile carries the tick beside its name.
-const isTicked = async (ui: Mounted, key: string) => ((await ui.find({ key: `tile-${key}` })) as { text?: string } | undefined)?.text?.endsWith('✓')
+// Whether a choice reads as the one in use: its name at full strength; in the terminal also the tick beside it.
+async function isTicked(ui: Mounted, key: string): Promise<boolean> {
+  const tile = (await ui.find({ key: `tile-${key}` })) as Node & { text?: string } | undefined
+  const button = nodes(tile).find(node => node.type === 'Button')
+  const hasPicture = nodes(tile).some(node => node.type === 'Svg')
+
+  return button?.props?.dimColor === false && (hasPicture || tile?.text?.endsWith('✓') === true)
+}
 
 // Every button's label by its key, as drawn.
 async function labels(ui: Mounted): Promise<Map<string, unknown>> {
@@ -183,7 +192,7 @@ test('desktop: shut, the page is the pictures and one "Özelleştir"; no key box
   expect(await ui.find({ type: 'Text', text: /terminalde işe yarar/ })).toBeDefined()
 })
 
-test('desktop: two looks a row at 50 columns, one at 34; three backgrounds, then two', async ($, on) => {
+test('desktop: two looks a row at 50 columns, one at 34; the three backgrounds in one row, then one a row', async ($, on) => {
   stubEngine(on)
   await begin($, 'desktop')
   const tilesIn = async (ui: Mounted, key: string) => ((await ui.find({ key })) as Node | undefined)?.children?.length
@@ -193,7 +202,7 @@ test('desktop: two looks a row at 50 columns, one at 34; three backgrounds, then
   await usual.unmount()
   const narrow = await $.ui.mount(pane('desktop', NARROW_COLUMNS))
   expect(await tilesIn(narrow, 'row-22-0')).toBe(1)
-  expect(await tilesIn(narrow, 'row-14-0')).toBe(2)
+  expect(await tilesIn(narrow, 'row-14-0')).toBe(1)
 })
 
 test('desktop: the pictures keep their very sources across a width change, and entered as the pane opened', async ($, on) => {
@@ -254,6 +263,7 @@ test('each colour is a named swatch; painted, it can go back to its default', as
   const field = (await ui.find({ key: 'hex' })) as Node | undefined
   expect(field?.props?.placeholder).toBe('örn. #E58A5F')
   expect(field?.props?.label).toBe('Renk kodu')
+  expect(field?.props?.submitLabel).toBe('Boya')
   expect(await ui.find({ key: 'reset-color' })).toBeUndefined()
 
   await ui.press({ key: 'paint-err' })
@@ -273,8 +283,29 @@ test('an option says in one line what it changes only where its name does not', 
   await begin($, 'desktop')
   const ui = await $.ui.mount(pane('desktop'))
   await ui.press({ key: 'customise' })
-  for (const word of ['links', 'tables', 'clip', 'band', 'scene', 'app', 'weather']) {
+  for (const word of ['links', 'tables', 'clip', 'band', 'scene', 'icons', 'app', 'weather']) {
     expect(JSON.stringify(await ui.find({ key: `option-${word}` }))).toMatch(/"Text"/)
   }
   expect(await ui.find({ type: 'Text', text: 'Resim olarak çizilir: kart halindeki tablo seçilip kopyalanamaz' })).toBeDefined()
+})
+
+test('desktop: a look\u2019s picture is drawn in its real colours, on the page the chat really has', async ($, on) => {
+  stubEngine(on)
+  await begin($, 'desktop')
+  const dracula = SKINS.find(skin => skin.name === 'dracula')
+  if (dracula === undefined) throw new Error('dracula is a built-in look')
+  const pictureOf = async () => {
+    const ui = await $.ui.mount(pane('desktop'))
+    const tile = await ui.find({ key: 'tile-skin-dracula' })
+    await ui.unmount()
+
+    return String(nodes(tile).find(node => node.type === 'Svg')?.props?.source)
+  }
+  const shut = await pictureOf()
+  // Its accent, its command mark, and its links in the colour a file link takes (link-rows.tsx).
+  for (const hex of [dracula.palette.user, dracula.palette.run, dracula.palette.write]) expect(shut).toContain(hex)
+  expect(shut, 'the app keeps its own page while the look does not paint it').not.toContain(groundOf(dracula, false))
+
+  await $.command.run({ command: 'skin', args: 'app on', origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 100 } })
+  expect(await pictureOf()).toContain(groundOf(dracula, false))
 })

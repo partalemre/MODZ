@@ -70,8 +70,9 @@ test('never answered: Özelleştir › Hava says so, says what leaves the machin
   expect(await labelOf(ui, 'toggle-weather'), 'shut away under Özelleştir').toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /Open-Meteo/ }), 'no question heads the page').toBeUndefined()
   await ui.press({ key: 'customise' })
-  expect(await ui.find({ type: 'Text', text: /yalnız o şehrin adı çıkar, Open-Meteo/ })).toBeDefined()
-  expect(await stateOf(ui, 'weather')).toBe('Seçilmedi')
+  expect(await ui.find({ type: 'Text', text: /şehrinin yeri \(bir kasaba genişliğine yuvarlanmış\) Open-Meteo/ })).toBeDefined()
+  expect(await stateOf(ui, 'weather'), 'never answered reads as off').toBe('Kapalı')
+  expect(world.store.weather, 'nothing is stored before the first press').toBeUndefined()
   await ui.press({ key: 'toggle-weather' })
 
   expect(world.store.weather).toBe('on')

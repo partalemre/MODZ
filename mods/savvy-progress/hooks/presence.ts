@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { HomeCrab, SelfChat } from '../types'
+import type { HomeCrab, OtherChat, SelfChat } from '../types'
 import { forgetTitles, keepTitles, nameSessions, sidebarTitle } from './chat-titles'
 import { hubCardOf, isShowing } from './hub'
 import { homeDress, sharedDressOf } from './home-dress'
@@ -77,7 +77,10 @@ async function changeAndPublish($: EngineInterface, fn: (prev: SelfChat) => Self
 }
 
 // The others' heartbeats, read back; the gone and the unreadable are pruned for everyone.
-async function scan($: EngineInterface): Promise<void> {
+// The sidebar's name over the first prompt's line a heartbeat carries: an older build's chat is named too.
+const withNames = (list: readonly OtherChat[]): OtherChat[] => list.map(chat => ({ ...chat, title: sidebarTitle(chat.id) ?? chat.title }))
+
+async function scan($: EngineInterface, isNaming = true): Promise<void> {
   const ownId = await $.session.id()
   const own = keyOf(ownId)
   const entries: [string, unknown][] = []
@@ -86,9 +89,8 @@ async function scan($: EngineInterface): Promise<void> {
   for (const key of found.gone) await $.store.delete(key)
   const ids = found.chats.map(chat => chat.id)
   keepTitles([ownId, ...ids])
-  await nameSessions($, ids)
-  // The sidebar's name over the first prompt's line the heartbeat carries: an older build's chat is named too.
-  const named = found.chats.map(chat => ({ ...chat, title: sidebarTitle(chat.id) ?? chat.title }))
+  if (isNaming) await nameSessions($, ids)
+  const named = withNames(found.chats)
   const prev = await read($, chats)
   if (isSame(named, prev)) return
   await update($, chats, () => named)
@@ -118,12 +120,29 @@ async function moveCrab($: EngineInterface, fn: (prev: HomeCrab) => HomeCrab): P
   if (!isSame(fn(prev), prev)) await update($, crab, fn)
 }
 
-// One slow beat: say this session is alive, read who else is, let a rested crab nap.
-async function beat($: EngineInterface): Promise<void> {
+// The first names, after the start hook: a lookup can take seconds, and the start must set its timers within its
+// budget. Only the names change here; the chats already read and the heartbeat already written stay as they are.
+async function nameFirst($: EngineInterface): Promise<void> {
   try {
     await nameSelf($)
+    await publish($, false)
+    const prev = await read($, chats)
+    await nameSessions($, prev.map(chat => chat.id))
+    const named = withNames(prev)
+    if (isSame(named, prev)) return
+    await update($, chats, () => named)
+    await syncHub($)
+  } catch (error) {
+    log($, 'no chat names this time', error)
+  }
+}
+
+// One slow beat: say this session is alive, read who else is, let a rested crab nap.
+async function beat($: EngineInterface, isNaming = true): Promise<void> {
+  try {
+    if (isNaming) await nameSelf($)
     await publish($, true)
-    await scan($)
+    await scan($, isNaming)
     const now = await $.clock.now()
     await moveCrab($, prev => rested(prev, now))
   } catch (error) {
@@ -183,9 +202,10 @@ async function start($: EngineInterface, cwd: string): Promise<void> {
   } catch (error) {
     log($, 'other chats and the crab wait for the next beat', error)
   }
-  await beat($)
+  await beat($, false)
   $.clock.every(HEARTBEAT_MS, () => void followFolder($).then(() => beat($)))
   $.clock.every(SCAN_MS, () => void glance($))
+  $.clock.after(0, () => void nameFirst($))
 }
 
 // The store's count first, so two sessions answering one after another both count.

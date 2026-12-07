@@ -21,6 +21,13 @@ const READER = {
 }
 const chatsOf = async ($: any) => JSON.parse((await $.command.run({ command: 'read-chats', args: '' })).text ?? '[]')
 
+// A session started on this machine, and the first names it looks up right after its start hook.
+async function started($: any, on: any, store: Record<string, unknown>) {
+  const ran = await setup($, on, { sid: ME, env: { HOME: '/h' }, store })
+  await ran.clock.advance(0)
+  return ran
+}
+
 type Lookups = { lines: Record<string, string>; calls: string[][]; fails?: boolean }
 
 // The machine's transcripts, by session id: what `find … -exec grep` hands back for each.
@@ -57,7 +64,7 @@ test('a found name stands for minutes, a missing one is looked for again sooner'
 test('this chat and the others are named by their sidebar names, looked up by id under the config folder', { plugins: [READER] }, async ($, on) => {
   const lookups: Lookups = { lines: { [ME]: custom('Claude Code tema renkleri'), [YOU]: [written('Köy'), custom('Köy denemesi: soru sorup bekleyen sohbet')].join('\n') }, calls: [] }
   stubLookups(on, lookups)
-  const { world } = await setup($, on, { sid: ME, env: { HOME: '/h' }, store: { [`sessions/${YOU}`]: beat() } })
+  const { world } = await started($, on, { [`sessions/${YOU}`]: beat() })
 
   expect(world.store.get(`sessions/${ME}`)).toMatchObject({ title: 'Claude Code tema renkleri' })
   expect(await chatsOf($)).toMatchObject([{ id: YOU, title: 'Köy denemesi: soru sorup bekleyen sohbet' }])
@@ -71,7 +78,7 @@ test('this chat and the others are named by their sidebar names, looked up by id
 test('names are looked up again only when the cache says so; a rename then reaches the heartbeat', { plugins: [READER] }, async ($, on) => {
   const lookups: Lookups = { lines: { [ME]: custom('Birinci ad'), [YOU]: custom('Öteki') }, calls: [] }
   stubLookups(on, lookups)
-  const { world, clock } = await setup($, on, { sid: ME, env: { HOME: '/h' }, store: { [`sessions/${YOU}`]: beat() } })
+  const { world, clock } = await started($, on, { [`sessions/${YOU}`]: beat() })
   const looked = lookups.calls.length
   expect(looked).toBe(2)
 
@@ -92,7 +99,7 @@ test('names are looked up again only when the cache says so; a rename then reach
 test('a transcript gone missing or a lookup that fails keeps the name found before', { plugins: [READER] }, async ($, on) => {
   const lookups: Lookups = { lines: { [YOU]: custom('Öteki') }, calls: [] }
   stubLookups(on, lookups)
-  const { world, clock } = await setup($, on, { sid: ME, env: { HOME: '/h' }, store: { [`sessions/${YOU}`]: beat() } })
+  const { world, clock } = await started($, on, { [`sessions/${YOU}`]: beat() })
   expect(await chatsOf($)).toMatchObject([{ title: 'Öteki' }])
 
   lookups.lines = {}
@@ -109,10 +116,32 @@ test('a transcript gone missing or a lookup that fails keeps the name found befo
 test('with no title line yet a chat keeps its first prompt\'s line, and an id of another shape is never looked up', { plugins: [READER] }, async ($, on) => {
   const lookups: Lookups = { lines: {}, calls: [] }
   stubLookups(on, lookups)
-  await setup($, on, { sid: ME, env: { HOME: '/h' }, store: { [`sessions/${YOU}`]: beat(), 'sessions/S2': beat({ title: 'Eski' }) } })
+  await started($, on, { [`sessions/${YOU}`]: beat(), 'sessions/S2': beat({ title: 'Eski' }) })
 
   const chats: { id: string; title: string }[] = await chatsOf($)
   expect(chats.find(chat => chat.id === 'S2')?.title).toBe('Eski')
   expect(chats.find(chat => chat.id === YOU)?.title).toBe('Hiçbir dosyayı okuma, hiç')
   expect(lookups.calls.some(argv => argv.includes('S2.jsonl'))).toBe(false)
+})
+
+test('the start hook does not wait on a lookup: the heartbeat is out first, the names right after', { plugins: [READER] }, async ($, on) => {
+  const lookups: Lookups = { lines: { [ME]: custom('Adlı') }, calls: [] }
+  stubLookups(on, lookups)
+  const { world, clock } = await setup($, on, { sid: ME, env: { HOME: '/h' } })
+  expect(lookups.calls).toEqual([])
+  expect(world.store.get(`sessions/${ME}`)).toMatchObject({ title: '' })
+
+  await clock.advance(0)
+  expect(world.store.get(`sessions/${ME}`)).toMatchObject({ title: 'Adlı' })
+})
+
+test('the config folder is the one the transcript lies under, wherever that is', { plugins: [READER] }, async ($, on) => {
+  const lookups: Lookups = { lines: {}, calls: [] }
+  stubLookups(on, lookups)
+  on('classic.SessionStart', (_: any, e: any) => e)
+  const { clock } = await setup($, on, { sid: ME, env: { HOME: '/h' } })
+  await $.classic.SessionStart({ session_id: ME, transcript_path: `/elsewhere/conf/projects/-w/${ME}.jsonl`, source: 'startup' })
+  await clock.advance(TITLE_MISSED_MS)
+
+  expect(lookups.calls.at(-1)?.[1]).toBe('/elsewhere/conf/projects')
 })

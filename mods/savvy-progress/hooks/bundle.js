@@ -8709,7 +8709,8 @@ async function changeAndPublish($, fn) {
     log($, "heartbeat not written", error);
   }
 }
-async function scan($) {
+const withNames = (list) => list.map((chat) => ({ ...chat, title: sidebarTitle(chat.id) ?? chat.title }));
+async function scan($, isNaming = true) {
   const ownId = await $.session.id();
   const own = keyOf(ownId);
   const entries = [];
@@ -8721,8 +8722,9 @@ async function scan($) {
     await $.store.delete(key);
   const ids = found.chats.map((chat) => chat.id);
   keepTitles([ownId, ...ids]);
-  await nameSessions($, ids);
-  const named = found.chats.map((chat) => ({ ...chat, title: sidebarTitle(chat.id) ?? chat.title }));
+  if (isNaming)
+    await nameSessions($, ids);
+  const named = withNames(found.chats);
   const prev = await read($, chats$1);
   if (isSame(named, prev))
     return;
@@ -8749,11 +8751,27 @@ async function moveCrab($, fn) {
   if (!isSame(fn(prev), prev))
     await update($, crab, fn);
 }
-async function beat($) {
+async function nameFirst($) {
   try {
     await nameSelf($);
+    await publish($, false);
+    const prev = await read($, chats$1);
+    await nameSessions($, prev.map((chat) => chat.id));
+    const named = withNames(prev);
+    if (isSame(named, prev))
+      return;
+    await update($, chats$1, () => named);
+    await syncHub$1($);
+  } catch (error) {
+    log($, "no chat names this time", error);
+  }
+}
+async function beat($, isNaming = true) {
+  try {
+    if (isNaming)
+      await nameSelf($);
     await publish($, true);
-    await scan($);
+    await scan($, isNaming);
     const now = await $.clock.now();
     await moveCrab($, (prev) => rested(prev, now));
   } catch (error) {
@@ -8803,9 +8821,10 @@ async function start($, cwd) {
   } catch (error) {
     log($, "other chats and the crab wait for the next beat", error);
   }
-  await beat($);
+  await beat($, false);
   $.clock.every(HEARTBEAT_MS, () => void followFolder($).then(() => beat($)));
   $.clock.every(SCAN_MS, () => void glance($));
+  $.clock.after(0, () => void nameFirst($));
 }
 async function countTurn($) {
   const turns = turnsFrom(await $.store.get(TURNS_KEY)) + 1;

@@ -1,6 +1,6 @@
 import { changeCss, flashSvg, isFirstFlash, lightKind } from './backdrop-change'
 import type { Was } from './backdrop-change'
-import { cloudsOf, falling, H, isDullOf, sheetLightning, W } from './backdrop-weather'
+import { cloudsOf, deckOf, falling, H, isDullOf, sheetLightning, W } from './backdrop-weather'
 import { rnd, SKY } from './strip-land'
 import type { Phase, Sky } from './sun'
 
@@ -93,43 +93,59 @@ export function washCss(sky: Sky, name: 'b-s' | 'b-w'): string {
 export const washDef = (id: string, name: 'b-s' | 'b-w'): string =>
   `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop class="${name}0" offset=".26" stop-opacity="0"/><stop class="${name}0" offset=".64" stop-opacity=".6"/><stop class="${name}1" offset="${(HORIZON / H).toFixed(2)}"/></linearGradient>`
 
-// The air of one sky; `cloud` prefixes its clouds' drift classes, so an old sky's clouds keep drifting as they go.
-function airOf(sky: Sky, seconds: number, names: { cloud: string; glow: string; flash: string }): { css: string; still: string; clouds: string; falls: string; light: string } {
+// The air of one sky, piece by piece, in the order drawn; `names` keep an old sky's classes and ids apart from the new.
+type Names = { cloud: string; glow: string; flash: string }
+const NOW: Names = { cloud: 'b-c', glow: 'b-g-sun', flash: 'b-g-flash' }
+const OLD: Names = { cloud: 'b-o', glow: 'b-g-was', flash: 'b-g-wflash' }
+// Which group brings each piece in while the sky changes (backdrop-change.ts); the light has its own.
+const COMES_IN = { stars: 'b-new', veil: 'b-new', deck: 'b-cin', drifts: 'b-cin', sheet: 'b-cin', falls: 'b-fin' } as const
+type Piece = keyof typeof COMES_IN
+
+function airOf(sky: Sky, seconds: number, names: Names): { css: string; light: string; pieces: Record<Piece, string> } {
   const isDull = isDullOf(sky.weather)
-  const clouds = cloudsOf(sky, seconds, names.cloud)
-  const stars = sky.phase === 'night' && !isDull ? `<g class="b-star">${starField}</g>` : ''
+  const drifts = cloudsOf(sky, seconds, names.cloud)
 
   return {
-    css: clouds.css,
-    still: stars + (isDull ? `<rect class="b-veil" width="${W}" height="${H}"/>` : ''),
-    clouds: clouds.svg + sheetLightning(sky.weather, names.flash),
-    falls: falling(sky.weather),
+    css: drifts.css,
     light: `<g${isDull ? ' opacity=".35"' : ''}>${lightOf(sky, names.glow)}</g>`,
+    pieces: {
+      stars: sky.phase === 'night' && !isDull ? `<g class="b-star">${starField}</g>` : '',
+      veil: isDull ? `<rect class="b-veil" width="${W}" height="${H}"/>` : '',
+      deck: deckOf(sky.weather),
+      drifts: drifts.svg,
+      sheet: sheetLightning(sky.weather, names.flash),
+      falls: falling(sky.weather),
+    },
   }
 }
 const starField = stars()
+const PIECES = Object.keys(COMES_IN) as Piece[]
 
 /** The air over the sky's wash: `seconds` places the clouds on their round; `was`, while set, the sky moving on from. */
 export function heavens(sky: Sky, timing: { seconds: number; at: number; was?: Was | undefined }): { css: string; svg: string } {
-  const now = airOf(sky, timing.seconds, { cloud: 'b-c', glow: 'b-g-sun', flash: 'b-g-flash' })
+  const now = airOf(sky, timing.seconds, NOW)
   const { was } = timing
-  if (was === undefined) return { css: now.css, svg: `${now.still}${now.light}${now.clouds}${now.falls}` }
+  const steady = (light: string): string => PIECES.map((piece, i) => (i === 2 ? light : '') + now.pieces[piece]).join('')
+  if (was === undefined) return { css: now.css, svg: steady(now.light) }
   const from = was.sky
-  const old = airOf(from, timing.seconds, { cloud: 'b-o', glow: 'b-g-was', flash: 'b-g-wflash' })
-  const isPhase = from.phase !== sky.phase
-  // A dull sky has a wash of its own, so a change into or out of one fades the wash too.
-  const isWash = isPhase || isDullOf(from.weather) !== isDullOf(sky.weather)
-  const isScene = isPhase || from.weather !== sky.weather
-  const isWeather = from.weather !== sky.weather
-  const elapsed = (timing.at - was.at) / 1000
-  const was0 = lightPlace(from)
-  const now0 = lightPlace(sky)
-  const css = changeCss({ from, to: sky, elapsed, shift: { x: now0.x - was0.x, y: now0.y - was0.y }, isWash })
-  const wash = isWash ? `<rect class="b-was" width="${W}" height="${H}" fill="url(#b-was)"/>` : ''
-  const gone = isScene ? `<g class="b-wold">${old.still}${old.clouds}${isWeather ? old.falls : ''}</g>` : ''
-  const set = lightKind(from) === lightKind(sky) ? '' : `<g class="b-set">${old.light}</g>`
-  const svg = `${isWash ? washDef('b-was', 'b-w') : ''}${wash}${gone}${set}${isScene ? `<g class="b-new">${now.still}</g>` : now.still}<g class="b-lt">${now.light}</g>` +
-    `${isScene ? `<g class="b-cin">${now.clouds}</g>` : now.clouds}${isWeather ? `<g class="b-fin">${now.falls}</g>` : now.falls}${isFirstFlash(from, sky) ? flashSvg(W, H) : ''}`
+  // A piece both skies share (a deck through a change of hour, the stars through one of weather) stays as it is:
+  // only what differs moves, which also keeps the drawing short.
+  const same = airOf(from, timing.seconds, NOW).pieces
+  const old = airOf(from, timing.seconds, OLD)
+  const isShared = (piece: Piece): boolean => same[piece] === now.pieces[piece]
+  const isWash = from.phase !== sky.phase || isDullOf(from.weather) !== isDullOf(sky.weather)
+  const shift = { x: lightPlace(sky).x - lightPlace(from).x, y: lightPlace(sky).y - lightPlace(from).y }
+  const css = changeCss({ from, to: sky, elapsed: (timing.at - was.at) / 1000, shift, isWash })
+  const gone = PIECES.filter(piece => !isShared(piece) && old.pieces[piece] !== '').map(piece => old.pieces[piece]).join('')
+  const coming = PIECES.map((piece, i) => {
+    const light = i === 2 ? `<g class="b-lt">${now.light}</g>` : ''
+    const drawn = now.pieces[piece]
 
-  return { css: now.css + old.css + (isWash ? washCss(from, 'b-w') : '') + css, svg }
+    return light + (isShared(piece) || drawn === '' ? drawn : `<g class="${COMES_IN[piece]}">${drawn}</g>`)
+  }).join('')
+  const set = lightKind(from) === lightKind(sky) ? '' : `<g class="b-set">${old.light}</g>`
+  const wash = isWash ? `${washDef('b-was', 'b-w')}<rect class="b-was" width="${W}" height="${H}" fill="url(#b-was)"/>` : ''
+  const svg = `${wash}${gone === '' ? '' : `<g class="b-wold">${gone}</g>`}${set}${coming}${isFirstFlash(from, sky) ? flashSvg(W, H) : ''}`
+
+  return { css: now.css + (gone === '' ? '' : old.css) + (isWash ? washCss(from, 'b-w') : '') + css, svg }
 }

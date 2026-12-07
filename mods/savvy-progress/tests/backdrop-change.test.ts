@@ -84,3 +84,32 @@ test('fog rolls in among the hills, and snow comes to lie on the near crest', ()
   expect(snow).toContain('class="b-cap"')
   expect(worldSvg({ ...clear, sky: { ...clear.sky, weather: 'fog' } })).not.toContain('b-fogin')
 })
+
+// What the desktop draws of a scene of many short tags (look.md, Length): above this it can leave the scene out.
+const DESKTOP_ROOM = 55_000
+const KINDS = [undefined, 'clear', 'cloudy', 'overcast', 'fog', 'rain', 'snow', 'storm'] as const
+
+test('mid-change the drawing carries two skies and still fits what the desktop takes, a working night included', () => {
+  let longest = 0
+  for (const phase of ['day', 'night'] as const) {
+    for (const was of KINDS) {
+      for (const weather of KINDS) {
+        const to: BackdropSpec = { sky: { phase, at: 0.4, weather }, mood: 'working', at: AT }
+        const from: BackdropSpec = { ...to, sky: { phase: phase === 'day' ? 'night' : 'day', at: 0.3, weather: was } }
+        longest = Math.max(longest, worldSvg(moving(from, to)).length, backdropSvg(moving(from, to)).length)
+      }
+    }
+  }
+  expect(longest).toBeLessThan(DESKTOP_ROOM)
+})
+
+test('a piece both skies share stays put: through a change of hour under rain, only the hour moves', () => {
+  const rainyDusk: BackdropSpec = { sky: { phase: 'dusk', at: 0.98, weather: 'rain' }, mood: 'sleeping' }
+  const rainyNight: BackdropSpec = { sky: { phase: 'night', at: 0.05, weather: 'rain' }, mood: 'sleeping' }
+  const svg = worldSvg(moving(rainyDusk, rainyNight))
+
+  expect(svg).toContain('class="b-was"')
+  expect(svg).not.toContain('class="b-cin"')
+  expect(svg).not.toContain('class="b-fin"')
+  expect(svg.match(/class="b-deck b-wet"/g)).toHaveLength(1)
+})

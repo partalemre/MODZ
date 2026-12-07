@@ -1,5 +1,5 @@
 // The real-weather answer as a person gives it: asked once at the top of the Görünüm pane until answered, pointed
-// at once by a toast at a session's start, kept in the store for every later session, and changed by a press or
+// at once for the machine by a toast, kept in the store for every later session, and changed by a press or
 // /skin weather on|off. savvy-progress reads it as `{ plugin: 'skins', key: 'weather' }`.
 import type { On } from 'claude-code'
 import { expect, mock, test } from 'claude-code/testing'
@@ -83,13 +83,14 @@ test('a no is an answer too: kept, and a later session neither asks nor points a
   expect(world.toasts.filter(text => text.includes('gerçek havayı'))).toHaveLength(0)
 })
 
-test('unanswered, a session start points at the question once', async ($, on) => {
+test('unanswered, the first session looked at points at the question, once for the machine', async ($, on) => {
   const world: World = { store: {}, toasts: [] }
   stubEngine(on, world)
   await begin($)
   await begin($)
 
   expect(world.toasts.filter(text => text.includes('/skin weather on|off'))).toHaveLength(1)
+  expect(world.store.weatherNudged).toBe(true)
   expect(world.shared).toBe('unasked')
 })
 

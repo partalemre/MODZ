@@ -4353,13 +4353,17 @@ function deck(weather) {
     return Math.abs(off) >= r ? 0 : r * 0.45 * Math.sqrt(1 - (off / r) ** 2);
   };
   const edge = (x) => Math.round((shape.low + 30 * Math.sin(x / 230 + 1.1) + hang(x)) / CELL$1) * CELL$1;
-  let d = `M${-OVERHANG} -${CELL$1}H${W$1 + OVERHANG}`;
-  let lip = "";
+  const runs = [];
   for (let x = W$1 + OVERHANG;x > -OVERHANG; x -= CELL$1) {
     const y = edge(x - CELL$1 / 2);
-    d += `V${y}H${x - CELL$1}`;
-    lip += rect(x - CELL$1, y - CELL$1, CELL$1, CELL$1);
+    const last = runs.at(-1);
+    if (last?.y === y)
+      last.w += CELL$1;
+    else
+      runs.push({ x, y, w: CELL$1 });
   }
+  const d = `M${-OVERHANG} -${CELL$1}H${W$1 + OVERHANG}${runs.map((run) => `V${run.y}H${run.x - run.w}`).join("")}`;
+  const lip = runs.map((run) => rect(run.x - run.w, run.y - CELL$1, run.w, CELL$1)).join("");
   return `<path class="${shape.cls}" d="${d}V-${CELL$1}z"/><path class="b-lip" d="${lip}"/>`;
 }
 function cloudsOf(sky, seconds, name = "b-c") {
@@ -4367,8 +4371,9 @@ function cloudsOf(sky, seconds, name = "b-c") {
   const weather = sky.weather;
   const places = weather === "clear" || weather === "fog" ? [] : weather === "cloudy" ? DRIFTS.cloudy : isDullOf(weather) ? DRIFTS.scud : fair;
   const drawn = places.map((place, i) => drift(place, i, { seconds, name, isScud: places === DRIFTS.scud }));
-  return { css: drawn.map((one) => one.css).join(""), svg: (weather === undefined ? "" : deck(weather)) + drawn.map((one) => one.svg).join("") };
+  return { css: drawn.map((one) => one.css).join(""), svg: drawn.map((one) => one.svg).join("") };
 }
+const deckOf = (weather) => weather === undefined ? "" : deck(weather);
 const FALLS = {
   rain: { far: 34, near: 18, seconds: 1.4, isSnow: false },
   storm: { far: 46, near: 30, seconds: 1, isSnow: false },
@@ -4466,39 +4471,50 @@ function washCss(sky, name) {
 @media (prefers-color-scheme: dark){.${name}0{stop-color:${dark[0]}}.${name}1{stop-color:${dark[1]}}${strength(dark[2] * WASH.dark)}}`;
 }
 const washDef = (id, name) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop class="${name}0" offset=".26" stop-opacity="0"/><stop class="${name}0" offset=".64" stop-opacity=".6"/><stop class="${name}1" offset="${(HORIZON / H).toFixed(2)}"/></linearGradient>`;
+const NOW = { cloud: "b-c", glow: "b-g-sun", flash: "b-g-flash" };
+const OLD = { cloud: "b-o", glow: "b-g-was", flash: "b-g-wflash" };
+const COMES_IN = { stars: "b-new", veil: "b-new", deck: "b-cin", drifts: "b-cin", sheet: "b-cin", falls: "b-fin" };
 function airOf$1(sky, seconds, names) {
   const isDull = isDullOf(sky.weather);
-  const clouds = cloudsOf(sky, seconds, names.cloud);
-  const stars = sky.phase === "night" && !isDull ? `<g class="b-star">${starField}</g>` : "";
+  const drifts = cloudsOf(sky, seconds, names.cloud);
   return {
-    css: clouds.css,
-    still: stars + (isDull ? `<rect class="b-veil" width="${W$1}" height="${H}"/>` : ""),
-    clouds: clouds.svg + sheetLightning(sky.weather, names.flash),
-    falls: falling(sky.weather),
-    light: `<g${isDull ? ' opacity=".35"' : ""}>${lightOf(sky, names.glow)}</g>`
+    css: drifts.css,
+    light: `<g${isDull ? ' opacity=".35"' : ""}>${lightOf(sky, names.glow)}</g>`,
+    pieces: {
+      stars: sky.phase === "night" && !isDull ? `<g class="b-star">${starField}</g>` : "",
+      veil: isDull ? `<rect class="b-veil" width="${W$1}" height="${H}"/>` : "",
+      deck: deckOf(sky.weather),
+      drifts: drifts.svg,
+      sheet: sheetLightning(sky.weather, names.flash),
+      falls: falling(sky.weather)
+    }
   };
 }
 const starField = stars();
+const PIECES = Object.keys(COMES_IN);
 function heavens(sky, timing) {
-  const now = airOf$1(sky, timing.seconds, { cloud: "b-c", glow: "b-g-sun", flash: "b-g-flash" });
+  const now = airOf$1(sky, timing.seconds, NOW);
   const { was } = timing;
+  const steady = (light) => PIECES.map((piece, i) => (i === 2 ? light : "") + now.pieces[piece]).join("");
   if (was === undefined)
-    return { css: now.css, svg: `${now.still}${now.light}${now.clouds}${now.falls}` };
+    return { css: now.css, svg: steady(now.light) };
   const from = was.sky;
-  const old = airOf$1(from, timing.seconds, { cloud: "b-o", glow: "b-g-was", flash: "b-g-wflash" });
-  const isPhase = from.phase !== sky.phase;
-  const isWash = isPhase || isDullOf(from.weather) !== isDullOf(sky.weather);
-  const isScene = isPhase || from.weather !== sky.weather;
-  const isWeather = from.weather !== sky.weather;
-  const elapsed = (timing.at - was.at) / 1000;
-  const was0 = lightPlace(from);
-  const now0 = lightPlace(sky);
-  const css = changeCss({ from, to: sky, elapsed, shift: { x: now0.x - was0.x, y: now0.y - was0.y }, isWash });
-  const wash = isWash ? `<rect class="b-was" width="${W$1}" height="${H}" fill="url(#b-was)"/>` : "";
-  const gone = isScene ? `<g class="b-wold">${old.still}${old.clouds}${isWeather ? old.falls : ""}</g>` : "";
+  const same = airOf$1(from, timing.seconds, NOW).pieces;
+  const old = airOf$1(from, timing.seconds, OLD);
+  const isShared = (piece) => same[piece] === now.pieces[piece];
+  const isWash = from.phase !== sky.phase || isDullOf(from.weather) !== isDullOf(sky.weather);
+  const shift = { x: lightPlace(sky).x - lightPlace(from).x, y: lightPlace(sky).y - lightPlace(from).y };
+  const css = changeCss({ from, to: sky, elapsed: (timing.at - was.at) / 1000, shift, isWash });
+  const gone = PIECES.filter((piece) => !isShared(piece) && old.pieces[piece] !== "").map((piece) => old.pieces[piece]).join("");
+  const coming = PIECES.map((piece, i) => {
+    const light = i === 2 ? `<g class="b-lt">${now.light}</g>` : "";
+    const drawn = now.pieces[piece];
+    return light + (isShared(piece) || drawn === "" ? drawn : `<g class="${COMES_IN[piece]}">${drawn}</g>`);
+  }).join("");
   const set = lightKind(from) === lightKind(sky) ? "" : `<g class="b-set">${old.light}</g>`;
-  const svg = `${isWash ? washDef("b-was", "b-w") : ""}${wash}${gone}${set}${isScene ? `<g class="b-new">${now.still}</g>` : now.still}<g class="b-lt">${now.light}</g>` + `${isScene ? `<g class="b-cin">${now.clouds}</g>` : now.clouds}${isWeather ? `<g class="b-fin">${now.falls}</g>` : now.falls}${isFirstFlash(from, sky) ? flashSvg(W$1, H) : ""}`;
-  return { css: now.css + old.css + (isWash ? washCss(from, "b-w") : "") + css, svg };
+  const wash = isWash ? `${washDef("b-was", "b-w")}<rect class="b-was" width="${W$1}" height="${H}" fill="url(#b-was)"/>` : "";
+  const svg = `${wash}${gone === "" ? "" : `<g class="b-wold">${gone}</g>`}${set}${coming}${isFirstFlash(from, sky) ? flashSvg(W$1, H) : ""}`;
+  return { css: now.css + (gone === "" ? "" : old.css) + (isWash ? washCss(from, "b-w") : "") + css, svg };
 }
 
 const SKY_SCENE = "modz-sky";
@@ -4544,7 +4560,7 @@ ${washCss(sky, "b-s")}
 .b-star{fill:#fff;opacity:0}.b-sun{opacity:.5}.b-hz{opacity:.16}.b-veil{fill:#000;opacity:.05}.b-moon{fill:#7C88B0}
 @media (prefers-color-scheme: dark){.b-far{fill:#fff;opacity:.03}.b-mid{fill:#000;opacity:.22}.b-near{fill:#000;opacity:.42}.b-pine{fill:#000;opacity:.55}
 .b-star{opacity:1}.b-sun{opacity:.55}.b-hz{opacity:.26}.b-veil{opacity:.22}.b-moon{fill:${SUN.moon}}}
-${weatherCss}.b-art{shape-rendering:crispEdges}
+.b-art{shape-rendering:crispEdges}
 .b-em{fill:#E58A5F;opacity:0;animation:b-em 8s ease-out infinite}
 @keyframes b-em{0%{transform:translateY(0);opacity:0}12%{opacity:.85}100%{transform:translateY(var(--b-rise));opacity:0}}
 .b-tw{animation:b-tw 6s ease-in-out infinite}@keyframes b-tw{50%{opacity:.15}}
@@ -4552,7 +4568,7 @@ ${weatherCss}.b-art{shape-rendering:crispEdges}
 .b-fall{opacity:.5;animation:b-fall 1.5s linear infinite}.b-drop{fill:none;stroke-width:2;stroke-linecap:round}
 @keyframes b-fall{0%{transform:translate(18px,-60px);opacity:0}15%,85%{opacity:.5}100%{transform:translate(-18px,60px);opacity:0}}
 .b-in{animation:b-in 1.4s ease-out backwards}@keyframes b-in{from{opacity:0}}
-${moving}
+${weatherCss}${moving}
 @media (prefers-reduced-motion: reduce){*{animation:none!important}}
 </style>`;
 const backdropKey = ({ sky, mood }) => [sky.phase, Math.round(sky.at * ARC_STEPS), sky.weather ?? "", mood].join(" ");

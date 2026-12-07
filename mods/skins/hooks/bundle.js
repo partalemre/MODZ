@@ -2101,6 +2101,7 @@ const bandOffWrites = offWrites(BAND_OFF_KEY, "band");
 const tablesOffWrites = offWrites(TABLES_OFF_KEY, "tables");
 
 const WEATHER_KEY = "weather";
+const NUDGED_KEY = "weatherNudged";
 const parseWeather = (raw) => raw === "on" || raw === "off" ? raw : "unasked";
 async function answerWeather(host, isOn) {
   const answer = isOn ? "on" : "off";
@@ -6023,7 +6024,6 @@ const compactingAtom = atom({ plugin: "skins", key: "compacting" }, false);
 const pinnedAtom = atom({ plugin: "skins", key: "pinned" }, false);
 const hubAtom = atom({ plugin: "skins", key: "hub" }, EMPTY_HUB);
 const weatherAtom = atom({ plugin: "skins", key: "weather" }, "unasked");
-const weatherNudgedAtom = atom({ plugin: "skins", key: "weatherNudged" }, false);
 function storeOf($) {
   return {
     storeGet: (key) => $.store.get(key),
@@ -6130,9 +6130,9 @@ const sessionOf = ($) => ({
 });
 async function nudgeWeather($) {
   const surfaces = await $.session.surfaces().catch(() => []);
-  if (!isNudgeDue(await read$1($, weatherAtom), { isNudged: await read$1($, weatherNudgedAtom), surfaces }))
+  if (!isNudgeDue(await read$1($, weatherAtom), { isNudged: await $.store.get(NUDGED_KEY) === true, surfaces }))
     return;
-  await update($, weatherNudgedAtom, () => true);
+  await $.store.set(NUDGED_KEY, true);
   $.ui.toast(say$1().weatherNudge, { timeoutMs: NUDGE_MS });
 }
 function onSession(on, live, loaded) {

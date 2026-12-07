@@ -104,26 +104,32 @@ function deck(weather: Weather): string {
   }
   const edge = (x: number): number => Math.round((shape.low + 30 * Math.sin(x / 230 + 1.1) + hang(x)) / CELL) * CELL
   // Wider than the window by OVERHANG on each side, so a deck drifting in never shows its end.
-  let d = `M${-OVERHANG} -${CELL}H${W + OVERHANG}`
-  let lip = ''
+  // The edge right to left, one step per change of height: a run of cells at one height is one stretch.
+  const runs: { x: number; y: number; w: number }[] = []
   for (let x = W + OVERHANG; x > -OVERHANG; x -= CELL) {
     const y = edge(x - CELL / 2)
-    d += `V${y}H${x - CELL}`
-    lip += rect(x - CELL, y - CELL, CELL, CELL)
+    const last = runs.at(-1)
+    if (last?.y === y) last.w += CELL
+    else runs.push({ x, y, w: CELL })
   }
+  const d = `M${-OVERHANG} -${CELL}H${W + OVERHANG}${runs.map(run => `V${run.y}H${run.x - run.w}`).join('')}`
+  const lip = runs.map(run => rect(run.x - run.w, run.y - CELL, run.w, CELL)).join('')
 
   return `<path class="${shape.cls}" d="${d}V-${CELL}z"/><path class="b-lip" d="${lip}"/>`
 }
 
-/** The clouds of `sky`: their drift css and their drawing, placed `seconds` into their round; `name` leads their classes. */
+/** The drifting clouds of `sky`: their css and their drawing, placed `seconds` into their round; `name` leads their classes. */
 export function cloudsOf(sky: Sky, seconds: number, name = 'b-c'): { css: string; svg: string } {
   const fair = sky.phase === 'night' ? [] : sky.phase === 'day' ? DRIFTS.fair : DRIFTS.low
   const weather = sky.weather
   const places = weather === 'clear' || weather === 'fog' ? [] : weather === 'cloudy' ? DRIFTS.cloudy : isDullOf(weather) ? DRIFTS.scud : fair
   const drawn = places.map((place, i) => drift(place, i, { seconds, name, isScud: places === DRIFTS.scud }))
 
-  return { css: drawn.map(one => one.css).join(''), svg: (weather === undefined ? '' : deck(weather)) + drawn.map(one => one.svg).join('') }
+  return { css: drawn.map(one => one.css).join(''), svg: drawn.map(one => one.svg).join('') }
 }
+
+/** The cloud deck a dull `weather` hangs under; none for a fair sky. */
+export const deckOf = (weather: Weather | undefined): string => (weather === undefined ? '' : deck(weather))
 
 // What falls through the air: a far layer, thin and faint, and a near one; sparse and slow, words lie over it.
 const FALLS: Partial<Record<Weather, { far: number; near: number; seconds: number; isSnow: boolean }>> = {

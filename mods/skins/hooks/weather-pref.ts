@@ -1,11 +1,14 @@
 // Whether the sky behind the chat may follow the real weather (savvy-progress draws it). The answer is the
 // person's, given once: kept in this mod's store for every folder and session, never in the per-folder prefs.
-// Absent means never answered; the settings pane then asks, and a session's start points at the question once.
+// Absent means never answered; the settings pane then asks, and the first session looked at points at it once.
 
 export type WeatherAnswer = 'on' | 'off' | 'unasked'
 
 /** The store's key, and the state's: savvy-progress reads `{ plugin: 'skins', key: 'weather' }`. */
 export const WEATHER_KEY = 'weather'
+
+/** The store's note that the question was pointed at: once per machine, answered or not. */
+export const NUDGED_KEY = 'weatherNudged'
 
 export const parseWeather = (raw: unknown): WeatherAnswer => (raw === 'on' || raw === 'off' ? raw : 'unasked')
 

@@ -28,7 +28,7 @@ import { onCalls } from './call-marks'
 import type { View } from './view'
 import { setLang } from './lang'
 import { isOffStage, shownOf } from './stage'
-import { answerWeather, isNudgeDue } from './weather-pref'
+import { answerWeather, isNudgeDue, NUDGED_KEY } from './weather-pref'
 import type { WeatherAnswer } from './weather-pref'
 import { say } from './words'
 
@@ -54,7 +54,6 @@ const compactingAtom = atom({ plugin: 'skins', key: 'compacting' } as const, fal
 const pinnedAtom = atom({ plugin: 'skins', key: 'pinned' } as const, false)
 const hubAtom = atom({ plugin: 'skins', key: 'hub' } as const, EMPTY_HUB)
 const weatherAtom = atom({ plugin: 'skins', key: 'weather' } as const, 'unasked' as WeatherAnswer)
-const weatherNudgedAtom = atom({ plugin: 'skins', key: 'weatherNudged' } as const, false)
 
 // The prefs store's port (prefs-store.ts).
 function storeOf($: EngineInterface): PrefsHost {
@@ -194,12 +193,12 @@ const sessionOf = ($: EngineInterface): SessionHost => ({
   log: text => $.ui.log(text, { to: 'debug' }),
 })
 
-// While the real-weather question is unanswered, a session's start points at it once: a toast has no buttons,
-// so the answer is one press in the settings pane (or /skin weather on|off).
+// While the real-weather question is unanswered, the first session someone looks at points at it, once per machine:
+// a toast has no buttons, so the answer is one press in the settings pane (or /skin weather on|off).
 async function nudgeWeather($: EngineInterface): Promise<void> {
   const surfaces = await $.session.surfaces().catch(() => [] as readonly string[])
-  if (!isNudgeDue(await read($, weatherAtom), { isNudged: await read($, weatherNudgedAtom), surfaces })) return
-  await update($, weatherNudgedAtom, () => true)
+  if (!isNudgeDue(await read($, weatherAtom), { isNudged: (await $.store.get(NUDGED_KEY)) === true, surfaces })) return
+  await $.store.set(NUDGED_KEY, true)
   $.ui.toast(say().weatherNudge, { timeoutMs: NUDGE_MS })
 }
 

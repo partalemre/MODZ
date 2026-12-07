@@ -13,6 +13,7 @@ import { paneMotion } from './kit/moving'
 import { firstRun, isFirstRun } from './first-run'
 import type { NowLine, NowRow } from './now'
 import type { Counts, VillageRow } from './village'
+import { inspector } from './plain-inspect'
 import { hubWords } from './words'
 
 // The resolved element table of the surface that draws the pane.
@@ -248,6 +249,7 @@ export function desktopTree(ui: Ui, view: HubView) {
       {firstRun(ui, view)}
       {groupsOf(view).map(group => section(ui, view, group))}
       {editBar(ui, view)}
+      {inspector(ui, view.columns)}
     </Box>
   )
 }

@@ -1,8 +1,12 @@
+import type { AgentRun } from '../types'
 import { isWorking } from './crew-state'
 import { crabRects } from './crabs'
+import { modelName } from './format'
 import { FOOT_CELL, FOOT_SAMPLE } from './foot-client'
 import type { FootLine, FootProps, FootRect, FootStep } from './foot-client'
+import { jobWord, t } from './i18n'
 import { lookOf } from './identity'
+import { hasModelName } from './pane-svg'
 import { LEAD_SIZE, sizeOf } from './species'
 import type { CardLine } from './strip-card'
 import { linesOf } from './strip-crew'
@@ -10,7 +14,7 @@ import { riseAt } from './strip-land'
 import { layoutOf, leadCard, leadDress } from './strip-scene'
 import type { SceneSpec } from './strip-scene'
 import { isDone, stoneLines } from './strip-stones'
-import { dressOf } from './tiers'
+import { dressOf, effortWord } from './tiers'
 
 // The session's scene on the message box's top edge (`/skin world on`, desktop): the plan's steps along the edge, the
 // session crab at its step, the helpers beside it. Built here as plain data; hooks/foot-client.tsx draws it in cells,
@@ -71,10 +75,35 @@ export function merged(rects: readonly FootRect[]): FootRect[] {
 
 // The strip's land, lower: here the tallest crab on the highest ground must stay under the conversation's last line
 // (FOOT_CEIL in foot-client.tsx), so the waves rise about six points, not twelve.
-const FOOT_RISE = 0.46
+const FOOT_RISE = 0
 const riseOf = (wide: number): number[] => Array.from({ length: Math.ceil(wide / FOOT_SAMPLE) + 1 }, (_, i) => Math.round(riseAt(i * FOOT_SAMPLE) * FOOT_RISE * 2) / 2)
 
-const plain = (lines: readonly CardLine[]): FootLine[] => lines.map(({ text, label, isBold }) => ({ text, ...(label === undefined ? {} : { label }), ...(isBold ? { isBold } : {}) }))
+// Who a card is about, for its hierarchy: the name the head line starts with, its model and thinking level, its job,
+// and what it is doing right now in its own words (the latest call in plain words), else the card's word for it.
+type Who = { name: string; run?: AgentRun; isLive: boolean }
+
+const metaOf = (run: AgentRun | undefined): string =>
+  run === undefined ? '' : [hasModelName(run) ? modelName(run.model) : '', run.effort === undefined ? '' : effortWord(run.effort)].filter(Boolean).join(' · ')
+
+// The strip's card lines (shared with its Svg card) told apart for the foot's card: the name bold and its model quiet
+// after it, the job in its colour, what it does now led by a live dot and said as its latest step.
+function plain(lines: readonly CardLine[], who: Who = { name: '', isLive: false }): FootLine[] {
+  const card = t().stripCard
+  const job = who.run === undefined ? '' : jobWord(who.run)
+  const generic = who.run === undefined ? '' : t().rowDoing[who.run.lastKind ?? 'other']
+
+  return lines.map(({ text, label, isBold }): FootLine => {
+    if (isBold === true) {
+      const meta = text.startsWith(`${who.name} · `) ? text.slice(who.name.length + 3) : metaOf(who.run)
+
+      return { text: text.startsWith(`${who.name} · `) ? who.name : text, isBold, ...(meta === '' ? {} : { meta }) }
+    }
+    if (label === undefined) return text === job ? { text, tone: 'suggestion' } : { text }
+    if (label !== card.doing || !who.isLive) return { text, label }
+
+    return { text: text === generic || text === '' ? (who.run?.lastPlain || text) : text, label, isLive: true }
+  })
+}
 
 export function footOf(spec: SceneSpec, cols: number): FootProps {
   const lay = layoutOf(spec)
@@ -89,12 +118,12 @@ export function footOf(spec: SceneSpec, cols: number): FootProps {
     isLively: spec.mood === 'working',
     steps: steps.map((step, i): FootStep => ({ state: isDone(step) ? 'done' : i === lay.standIndex && step.status === 'in_progress' ? 'now' : 'next', lines: plain(stoneLines(step, i, lay)) })),
     stand: spec.steps.length === 0 ? -1 : lay.standIndex / Math.max(1, spec.steps.length - 1),
-    lead: { id: 'lead', size: LEAD_SIZE, rects: merged(crabRects(leadDress(spec))), lines: plain(leadCard(spec)), isMoving: main !== undefined, isNew: false, isLeaving: false, landsIn: 0 },
+    lead: { id: 'lead', size: LEAD_SIZE, rects: merged(crabRects(leadDress(spec))), lines: plain(leadCard(spec), { name: t().stripCard.main, run: main, isLive: main !== undefined }), isMoving: main !== undefined, isNew: false, isLeaving: false, landsIn: 0 },
     helpers: (spec.helpers ?? []).slice(-FOOT_HELPERS_MAX).map(helper => ({
       id: helper.run.id,
       size: sizeOf(helper.run),
       rects: merged(crabRects({ ...dressOf(helper.run), look: lookOf(helper.run) })),
-      lines: plain(linesOf(helper, now)),
+      lines: plain(linesOf(helper, now), { name: lookOf(helper.run).name, run: helper.run, isLive: isWorking(helper.run) && helper.motion !== 'leave' }),
       isMoving: isWorking(helper.run) && helper.motion !== 'leave',
       isNew: helper.motion === 'arrive',
       isLeaving: helper.motion === 'leave',

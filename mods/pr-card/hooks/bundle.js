@@ -1163,8 +1163,6 @@ function desktopCard(ui, $, card) {
     key: `p-${entry.url}`,
     ...cardSvg(entry, { now: card.now, width: card.width })
   }), failing.length === 0 ? null : h(Box, {
-    display: "none",
-    hover: { display: "flex" },
     paddingTop: 1
   }, h(Text, {
     wrap: "wrap"

@@ -499,9 +499,11 @@ MODZ'un amacı: ajanın ne yaptığını, hiç kod yazmamış biri de net anlas�
    çağrılarının nedenidir; ajanın kendi sözü olarak adımın cümlesinin yerine geçer (`e.why`). Ajan bunu
    yazsın diye modz isteğe bağlı olarak her turda bir kez kısa bir istek ekler (`sayWhy`, varsayılan kapalı: aynı
    cümle üç yerde tekrarlanıyordu ve her adımda çıktı harcıyordu). İki çıktıyı ayırmak için ekrana basılan satır (`echo ---`) adım sayılmaz.
-   **Dosyalar açılır:** ajanın dokunduğu dosyalar, açık kartın "Dosyalar" bölümünde dosyayı açan bağlantılardır.
-   Masaüstüne dosya bağlantısı yalnızca `Markdown` içinde gider (`Link` orada düz yazı çizilir), bu yüzden liste
-   markdown yazılır; aynı dosya adımların altında ikinci kez bağlanmaz.
+   **Dosyalar açılır:** ajanın dokunduğu dosyalar, açık kartın "Dosyalar" bölümünde dosyayı açan adlardır
+   (`kit/file-ref.tsx`): adına basınca dosya sahibin seçtiği editörde açılır (`MODZ_OPEN_WITH`, yoksa Antigravity;
+   Xcode asla, `kit/file-open.ts`), üstünde beklenince yüzen bir kart ilk satırlarını, resimse küçük halini gösterir.
+   Markdown dosya bağlantısı kullanılmaz: uygulama onu sistemin varsayılanına, sahibin Mac'inde Xcode'a verir
+   (2026-12-07). Aynı dosya adımların altında ikinci kez listelenmez.
 5. **Kısa kalır, ama kesilmez.** Sade olmak uzun olmak değildir. Okunacak cümle Svg'de değil `Text`'tedir: sütuna
    göre satır kaydırır, seçilip kopyalanır; masaüstünde "…" ile kesilmez. Kısaltma yalnızca terminalde (tek satırlık
    satır) ve Svg'deki küçük etiketlerde (§3) kalır. Biten iş geçmiş zamanla söylenir ("okudu", "read"): `kit/plain-done.ts`

@@ -2,12 +2,20 @@
 import { atom, update, read } from 'claude-code';
 
 let current$1 = "en";
-const langOf$1 = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
-function setLang$1(value) {
-  current$1 = langOf$1(value);
+const langOf$2 = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
+function setLang$2(value) {
+  current$1 = langOf$2(value);
   return current$1;
 }
-const upper = (text) => text.toLocaleUpperCase(current$1);
+const pick = (table) => table[current$1];
+
+let current = "en";
+const langOf$1 = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
+function setLang$1(value) {
+  current = langOf$1(value);
+  return current;
+}
+const upper = (text) => text.toLocaleUpperCase(current);
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const BRAND = { chatgpt: "ChatGPT", gemini: "Gemini" };
@@ -667,6 +675,7 @@ const jobWord = (a) => a.trade === "cook" ? "" : tradeWord(a);
 const setLang = (next) => {
   lang = next;
   setLang$1(next);
+  setLang$2(next);
 };
 const plainLang = () => lang === "tr" ? "tr" : "en";
 const langOf = (value) => {
@@ -7793,9 +7802,6 @@ const nameOf = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
 const hrefOf = (path) => `file://${encodeURI(path)}`;
 const linkOf = (path) => `[${nameOf(path).replace(/([\\`*_[\]<>])/g, "\\$1")}](<${hrefOf(path)}>)`;
 const filesMarkdown = (paths) => paths.filter((path) => path.startsWith("/")).map(linkOf).join(" · ");
-
-let current = "en";
-const pick = (table) => table[current];
 
 const ROLES = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
 const DARK_ALPHA = { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, lineStrong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52, tint: 0.16, roleLine: 0.36 };

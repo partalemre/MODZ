@@ -223,3 +223,20 @@ shrank to a 28 px box at the row's left edge (measured 2026-12-05). Every press 
 | Export | Example |
 |---|---|
 | `ActionRow(ui, o)` | `ActionRow(ui, { box: 'row-a', key: 'open-a', label: 'Undo', head: [<Text>Turn 3</Text>], body: [<Text>…</Text>], mark: <Svg … />, onPress })`: the row's words as Text, its one button at the end of its first line beside them, a small mark at its left |
+
+## file-open.ts, file-peek.ts, file-peek-read.ts, file-ref.tsx, file-glue.ts
+
+A file the mods show is a name that opens on a press and previews on hover, the same everywhere.
+
+| Export | Example |
+|---|---|
+| `openPath(io, { target, setting })` | the owner's rule: `MODZ_OPEN_WITH`, Antigravity by default, then Cursor, VS Code, Zed, TextEdit, last `open -t`; never Xcode; `https:` to the browser; Linux/Windows the system opener |
+| `fileRef(ui, { path, key, onOpen, peek, now })` | a fixed-label `plain` Button and a floating hover card (`position: absolute`, its own `ground`) under it, or above with `isAbove` |
+| `withPreview(ui, { key, peek, now, children })` | the same card under anything that already opens |
+| `peekCard(peek, now)`, `isSecretPath`, `firstLines`, `shortMiddle` | the card's words (en/tr); `.env`, keys and credentials are never read |
+| `warmPeeks(cache, io, { paths, now })`, `cachedPeeks` | at most 40 files a page, 4 KB a file (`head -c`), cached by size and age, thumbnails once by `sips -Z 240` |
+| `fileGlue()` → `want(io, paths, now)`, `open(io, path)` | a mod's whole plumbing; it saves the cards in its own state so the page redraws |
+
+`MODZ_PREVIEW=off` draws every name without its card. A chat row draws the name alone (`isCardless`): a floating
+card is clipped to the row there and an in-flow one makes the chat jump. The kit's words read `kit/lang.ts`, the kit
+folder's own copy: a mod whose own `lang.ts` is a flat copy sets both (filetree, test-badge and savvy-progress do).

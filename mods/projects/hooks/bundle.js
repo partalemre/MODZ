@@ -2357,12 +2357,6 @@ function factsPic(project, spec) {
   const judged = project.percent.kind === "estimate" && project.percent.at > 0 ? ` (${say.estimatedAgo(agoText(project.percent.at, nowMs))})` : "";
   return toPic({ body, width, height: ROW_H, alt: `${shown}${judged}, ${age}, ${stoppedAt(project)}` });
 }
-const HEAD_H$1 = 28;
-const HEAD_Y = 18;
-function headPic(text, width) {
-  const body = textEl({ x: width, y: HEAD_Y, text: fitText(text, width, sans(12)), size: 12, paint: "lo", anchor: "end" });
-  return toPic({ body, width, height: HEAD_H$1, alt: text });
-}
 const MAP_H = 84;
 const COL_TOP = 40;
 const COL_H = 40;
@@ -2764,22 +2758,13 @@ function detailPane(ui, view, project) {
 
 const MAX_ROWS = 40;
 function headLine(ui, view, text) {
-  const { Box, Text, Svg } = ui;
-  if (view.isText)
-    return h(Box, {
-      key: "line",
-      flexDirection: "column"
-    }, view.home, h(Text, {
-      dimColor: true
-    }, text));
+  const { Box, Text } = ui;
   return h(Box, {
     key: "line",
-    flexDirection: "column",
-    alignSelf: "flex-start"
-  }, view.home, h(Svg, {
-    key: "count",
-    ...headPic(text, rowWidth(view.columns))
-  }));
+    flexDirection: "column"
+  }, view.home, h(Text, {
+    dimColor: true
+  }, text));
 }
 function listHead(ui, view) {
   const { Box, Button, Text } = ui;

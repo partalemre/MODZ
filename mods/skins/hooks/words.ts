@@ -57,7 +57,7 @@ const EN = {
   sampleHeader: ['Route', 'Limit', 'Window'],
   minute: '1 min',
   // Each option's plain name, and one line under it saying what it changes.
-  toggles: { rail: 'Line joining the steps', tables: 'Tables as cards', links: 'Links in colour', shimmer: 'Shimmering wait word', band: 'Usage line', clip: 'Shorten long output', app: 'Colour the app', sky: 'Sky behind the chat', world: 'Crabs behind the chat' },
+  toggles: { rail: 'Line joining the steps', tables: 'Tables as cards', links: 'Links in colour', shimmer: 'Shimmering wait word', band: 'Usage line', clip: 'Shorten long output', app: 'Colour the app', sky: 'Sky behind the chat', world: 'Sky, land and crabs' },
   toggleHints: {
     rail: 'In the terminal, a line down the left joins the steps of a reply',
     tables: 'Tables in a reply are drawn as tidy cards',
@@ -75,7 +75,7 @@ const EN = {
   weatherYes: 'Yes, follow the weather',
   weatherNo: 'No, keep it as it is',
   weatherToggle: 'Real weather (Open-Meteo)',
-  weatherHint: 'The sky follows the weather where you are; only your town goes to that free weather service',
+  weatherHint: "The sky follows the weather of your time zone's city; only that city's name goes to the free weather service",
   weatherNudge: 'Should the sky behind the chat follow the real weather? Answer once in the look settings (/skin), or /skin weather on|off.',
   weatherSet: (isOn: boolean): string => (isOn ? 'weather on: the sky follows the real weather' : 'weather off: the sky keeps the time of day only'),
   appUnfit: (skin: string): string => `${skin} has colours too close to read across the app, so the app keeps its own`,
@@ -147,7 +147,7 @@ const TR: typeof EN = {
   samplePrompt: "hub api'ye hız sınırı ekle",
   sampleHeader: ['Yol', 'Sınır', 'Pencere'],
   minute: '1 dk',
-  toggles: { rail: 'Adımları birleştiren çizgi', tables: 'Tablolar kart olarak', links: 'Renkli bağlantılar', shimmer: 'Işıldayan bekleme sözü', band: 'Kullanım satırı', clip: 'Uzun çıktıyı kısalt', app: 'Uygulamayı boya', sky: 'Sohbetin arkasında gökyüzü', world: 'Sohbetin arkasında yengeçler' },
+  toggles: { rail: 'Adımları birleştiren çizgi', tables: 'Tablolar kart olarak', links: 'Renkli bağlantılar', shimmer: 'Işıldayan bekleme sözü', band: 'Kullanım satırı', clip: 'Uzun çıktıyı kısalt', app: 'Uygulamayı boya', sky: 'Sohbetin arkasında gökyüzü', world: 'Gökyüzü, arazi ve yengeçler' },
   toggleHints: {
     rail: 'Terminalde bir yanıtın adımlarını soldan bir çizgi birleştirir',
     tables: 'Yanıttaki tablolar düzenli bir kart olarak çizilir',
@@ -165,7 +165,7 @@ const TR: typeof EN = {
   weatherYes: 'Evet, havayı izlesin',
   weatherNo: 'Hayır, böyle kalsın',
   weatherToggle: 'Gerçek hava (Open-Meteo)',
-  weatherHint: 'Gökyüzü bulunduğun yerin havasını izler; o ücretsiz hava servisine yalnız kasaban gider',
+  weatherHint: 'Gökyüzü saat diliminin şehrindeki havayı izler; ücretsiz hava servisine yalnız o şehrin adı gider',
   weatherNudge: 'Sohbetin arkasındaki gökyüzü gerçek havayı izlesin mi? Bir kez cevapla: görünüm ayarları (/skin) ya da /skin weather on|off.',
   weatherSet: (isOn: boolean): string => (isOn ? 'hava açık: gökyüzü gerçek havayı izliyor' : 'hava kapalı: gökyüzü yalnızca günün saatini izliyor'),
   appUnfit: (skin: string): string => `${skin} renkleri uygulamanın tamamında okunmayacak kadar yakın; uygulama kendi renklerinde kaldı`,

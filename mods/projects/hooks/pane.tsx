@@ -2,7 +2,7 @@
 import { detailPane } from './detail'
 import { spent } from './build'
 import { agoText, percentText, tokensText } from './format'
-import { WIDE_ROW, dotPic, factsPic, headPic, mapPic, stoppedAt } from './svg-rows'
+import { WIDE_ROW, dotPic, factsPic, mapPic, stoppedAt } from './svg-rows'
 import { busyText, rowWidth } from './view'
 import type { PaneView, Ui } from './view'
 import { words } from './words'
@@ -12,16 +12,14 @@ import type { Project } from '../types'
 
 const MAX_ROWS = 40
 
-// The way back and the page's name, then the count ending where the rows do. The name made the way back too wide
-// to sit over the count's left end, as it did when it was "‹ modz" alone.
+// The way back and the page's name, then the count as words: a drawing with nothing to press would stand bare.
 function headLine(ui: Ui, view: PaneView, text: string) {
-  const { Box, Text, Svg } = ui
-  if (view.isText) return <Box key="line" flexDirection="column">{view.home as never}<Text dimColor>{text}</Text></Box>
+  const { Box, Text } = ui
 
   return (
-    <Box key="line" flexDirection="column" alignSelf="flex-start">
+    <Box key="line" flexDirection="column">
       {view.home as never}
-      <Svg key="count" {...headPic(text, rowWidth(view.columns))} />
+      <Text dimColor>{text}</Text>
     </Box>
   )
 }

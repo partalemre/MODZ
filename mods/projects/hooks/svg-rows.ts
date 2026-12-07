@@ -99,16 +99,6 @@ export function factsPic(project: Project, spec: { isWide: boolean; nowMs: numbe
   return toPic({ body, width, height: ROW_H, alt: `${shown}${judged}, ${age}, ${stoppedAt(project)}` })
 }
 
-const HEAD_H = 28
-const HEAD_Y = 18
-
-// The count at the head of the list, its right edge on the rows' own.
-export function headPic(text: string, width: number): SvgPic {
-  const body = textEl({ x: width, y: HEAD_Y, text: fitText(text, width, sans(12)), size: 12, paint: 'lo', anchor: 'end' })
-
-  return toPic({ body, width, height: HEAD_H, alt: text })
-}
-
 const MAP_H = 84
 const COL_TOP = 40
 const COL_H = 40

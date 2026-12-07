@@ -89,8 +89,8 @@ function ioOf($: EngineInterface): IoHost {
     every: (ms, fn) => $.clock.every(ms, fn),
     cwd: () => $.session.cwd(),
     sessionId: () => $.session.id(),
-    messages: async agentId => {
-      const found = await $.session.messages(agentId ? { agentId, as: 'api' } : { as: 'api' })
+    messages: async (agentId, last) => {
+      const found = await $.session.messages({ ...(agentId ? { agentId } : {}), as: 'api', ...(last === undefined ? {} : { last }) }).catch(() => [])
       return Array.isArray(found) ? found : []
     },
     tmpdir: () => $.env.get('TMPDIR'),

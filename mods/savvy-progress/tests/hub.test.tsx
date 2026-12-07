@@ -5,7 +5,7 @@ import { HEARTBEAT_MS, SCAN_MS } from '../hooks/chats'
 import { hubDetailOf, isOwnOpen } from '../hooks/hub'
 import type { JobView } from '../hooks/job'
 import { setLang } from '../hooks/i18n'
-import { test, SECOND, finish, setup, spawn, tool } from './fixtures'
+import { test, SECOND, finish, prompt, setup, spawn, tool } from './fixtures'
 
 // The MODZ data path (DESIGN.md §9): the hub card this mod keeps, and the hub's open request.
 
@@ -53,12 +53,13 @@ test('the card lists the running agents for the hub: each one\'s task and start,
   for (const task of ['Task 1', 'Task 2', 'Task 3', 'Task 4', 'Task 5']) await spawn($, task)
   const live = (await card($)).live
 
-  expect(live.lines.map((line: any) => line.label)).toEqual(['Task 1', 'Task 2', 'Task 3'])
+  // The newest first: what was handed out last is what the person asks about.
+  expect(live.lines.map((line: any) => line.label)).toEqual(['Task 5', 'Task 4', 'Task 3'])
   expect(live.lines.every((line: any) => typeof line.since === 'number' && line.value === undefined)).toBe(true)
   expect(live.more).toBe(2)
 
   for (const id of ['a1', 'a2', 'a3']) await finish($, id)
-  expect((await card($)).live).toEqual({ lines: [expect.objectContaining({ label: 'Task 4' }), expect.objectContaining({ label: 'Task 5' })] })
+  expect((await card($)).live).toEqual({ lines: [expect.objectContaining({ label: 'Task 5' }), expect.objectContaining({ label: 'Task 4' })] })
   for (const id of ['a4', 'a5']) await finish($, id)
   expect((await card($)).live).toBeUndefined()
 })
@@ -82,7 +83,7 @@ test('a running clock alone never rewrites the card: it is written when its word
   expect((await card($)).at).toBe(at)
 })
 
-test('a reported flow reads "Görevler 3/4 · 2 ajan" while two agents run, then Bitti', WITH_HUB, async ($, on) => {
+test('a reported flow reads "Görevler 3/4 · 2 ajan" while two agents run, then how many helpers ended and the last one', WITH_HUB, async ($, on) => {
   await setup($, on)
   await tool($, { tool: 'mcp__savvy-progress__progress', title: 'Launch kit', tasks: TASKS, phase: 'delegate' })
   await spawn($, 'Task 3')
@@ -94,14 +95,14 @@ test('a reported flow reads "Görevler 3/4 · 2 ajan" while two agents run, then
   expect(await card($)).toMatchObject({ detail: 'Görevler 3/4 · 1 yardımcı ajan çalışıyor', tone: 'live' })
   await finish($, 'a2')
   await tool($, { tool: 'mcp__savvy-progress__progress', done: 4, finished: true })
-  expect(await card($)).toMatchObject({ detail: 'Bitti', tone: 'ok' })
+  expect(await card($)).toMatchObject({ detail: '2 yardımcı bitti · sonuncusu: Task 4', tone: 'ok' })
 })
 
 test('a job that ended with a failure turns the card amber', WITH_HUB, async ($, on) => {
   await setup($, on)
   await spawn($, 'One')
   await finish($, 'a1', 'error')
-  expect(await card($)).toMatchObject({ detail: 'Bitti · 1 başarısız', tone: 'warn' })
+  expect(await card($)).toMatchObject({ detail: '1 başarısız · sonuncusu: One', tone: 'warn' })
 })
 
 test('the card is not written again while what it says holds', WITH_HUB, async ($, on) => {
@@ -204,4 +205,54 @@ test('agents on their own say each number once, with its verb: running, done, fa
   expect(hubDetailOf(view, 1)).toBe('1 yardımcı ajan çalışıyor · 1 bitti · 1 başarısız')
   expect(hubDetailOf({ ...view, failed: 0 }, 1)).toBe('1 yardımcı ajan çalışıyor · 2 bitti')
   expect(hubDetailOf({ ...view, done: 0, failed: 0, active: 3 }, 3)).toBe('3 yardımcı ajan çalışıyor')
+})
+
+// One model request of the main loop: no agentId names it, so the chat itself is at work.
+async function mainStep($: any) {
+  const stream = $.turn.step({ turnId: 'main-1', index: 0, model: 'claude-opus-5-5', messageCount: 1 })
+  let step = await stream.next()
+  while (step.done !== true) step = await stream.next()
+}
+
+test('the Agents row speaks of the helpers, never of this chat\'s own command, while they work and once all are done', WITH_HUB, async ($, on) => {
+  const { clock } = await setup($, on)
+  await prompt($, 'Fix the login bug')
+  await mainStep($)
+  await tool($, { tool: 'Bash', command: 'cd /w && npm test' })
+  await spawn($, 'Survey the tests')
+  await clock.advance(SECOND)
+  await spawn($, 'Fix the header')
+  const working = await card($)
+  // How many work, then each one's task, the newest first; the chat's own "Testleri çalıştırıyor" is not here.
+  expect(working.detail).toMatch(/^2 yardımcı ajan çalışıyor/)
+  expect(working.live.lines.map((line: any) => line.label)).toEqual(['Fix the header', 'Survey the tests'])
+
+  await clock.advance(SECOND)
+  await finish($, 'a2')
+  await clock.advance(SECOND)
+  await finish($, 'a1')
+  const ended = await card($)
+  expect(ended.detail).toMatch(/^2 yardımcı bitti · sonuncusu: Survey the tests/)
+  expect(ended.live).toBeUndefined()
+  expect(JSON.stringify(ended)).not.toContain('Testleri')
+})
+
+test('a report that says done while a helper still works counts no helper as ended', WITH_HUB, async ($, on) => {
+  await setup($, on)
+  await tool($, { tool: 'mcp__savvy-progress__progress', title: 'Launch kit', tasks: TASKS, phase: 'delegate' })
+  await spawn($, 'Task 3')
+  await tool($, { tool: 'mcp__savvy-progress__progress', done: 4, finished: true })
+  expect((await card($)).detail).not.toContain('yardımcı bitti')
+})
+
+test('a helper that failed is counted apart, and a row with none ended says no "0 bitti"', () => {
+  setLang('tr')
+  const view = { source: 'agents', isFinished: true, label: 'Bitti · 1 başarısız', done: 2, failed: 1, active: 0 } as unknown as JobView
+  const helper = (id: string, status: string, description: string, endedAt: number) =>
+    ({ id, type: 'general-purpose', description, status, startedAt: 0, endedAt, contextTokens: 0, contextMax: 1, tokens: 0, costUsd: 0, steps: 1, round: 1, toolCount: 1 }) as any
+  const crew = [helper('a1', 'done', 'Read the logs', 5), helper('a2', 'failed', 'Fix the build', 9)]
+  expect(hubDetailOf(view, 0, {}, crew)).toBe('1 yardımcı bitti · 1 başarısız · sonuncusu: Fix the build')
+  expect(hubDetailOf(view, 0, {}, [crew[1]])).toBe('1 başarısız · sonuncusu: Fix the build')
+  // No helper known: the band's own words, as before.
+  expect(hubDetailOf(view, 0)).toBe('Bitti · 1 başarısız')
 })

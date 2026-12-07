@@ -29,13 +29,13 @@ function spec(cols: number, more: Partial<SceneSpec> = {}): SceneSpec {
   const step = { subject: plan[5]?.subject ?? '', at: 6, of: 8 }
   const helpers = ['a1', 'a2', 'a3'].map((id, i) => ({ run: run({ id, look: i + 1, planStep: step }), motion: '' as const }))
 
-  return { width: Math.floor(cols * PX_PER_COL), crew: [run({ id: 'main', isMain: true })], mood: 'working', steps: plan, sky: { phase: 'day', at: 0.5 }, helpers, lead: { busyMs: 37 * MINUTE, cost: 4.2 }, now: NOW, ...more }
+  return { width: Math.floor(cols * PX_PER_COL), crew: [run({ id: 'main', isMain: true })], mood: 'working', steps: plan, sky: { phase: 'day', at: 0.5 }, helpers, lead: { busyMs: 37 * MINUTE, cost: 4.2, limits: [{ kind: 'seven_day', percent: 70, resetsAt: NOW + 30 * MINUTE * 60, endsAt: NOW + 20 * MINUTE * 60 }] }, now: NOW, ...more }
 }
 
 test('the scene keeps its source when only per-call words, tokens or seconds change', () => {
   setLang('en')
   const one = spec(COLS.wide)
-  const busy = { ...one, crew: [run({ id: 'main', isMain: true, lastPlain: 'Reading strip.tsx', tokens: 999 })], lead: { busyMs: 37 * MINUTE + 41_000, cost: 4.21 } }
+  const busy = { ...one, crew: [run({ id: 'main', isMain: true, lastPlain: 'Reading strip.tsx', tokens: 999 })], lead: { ...one.lead, busyMs: 37 * MINUTE + 41_000, cost: 4.21 } }
   expect(sceneSvg(busy).source).toBe(sceneSvg(one).source)
 })
 

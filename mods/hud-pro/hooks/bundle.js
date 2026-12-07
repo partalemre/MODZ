@@ -30,6 +30,10 @@ const LONG = {
 const shortLabels = () => pick(SHORT);
 const longLabels = () => pick(LONG);
 const usedWord = () => pick({ en: "used", tr: "kullanıldı" });
+const paceWords = () => pick({
+  en: { ends: (time) => `at this pace runs out around ${time}`, lasts: "at this pace it lasts until it refills" },
+  tr: { ends: (time) => `bu hızla ${time} civarı biter`, lasts: "bu hızla yenilenene kadar yetiyor" }
+});
 const UNITS = {
   en: { decimalMark: ".", percent: (rounded) => `${rounded}%`, full: "full", day: "d", hour: "h", minute: "m", billion: "B" },
   tr: { decimalMark: ",", percent: (rounded) => `%${rounded}`, full: "dolu", day: "g", hour: "sa", minute: "dk", billion: "Mr" }
@@ -264,6 +268,77 @@ function sparkText(series, max) {
   return series.slice(-SPARK_CELLS).map((value) => SPARK$1[Math.max(0, Math.min(SPARK$1.length - 1, Math.round(value / max * (SPARK$1.length - 1))))]).join("");
 }
 
+const PACE_MIN_SAMPLES = 3;
+const PACE_MIN_SPAN_MS = 10 * 60000;
+const PACE_LOOKBACK_MS = 60 * 60000;
+const FULL_WARN_MS = 60 * 60000;
+const TURNS_KEPT = 12;
+const TURNS_MIN_SAMPLES = 3;
+const TURNS_WARN = 5;
+const TWO_DIGITS = 2;
+function pointsOf(history, id) {
+  return history.flatMap((sample) => {
+    const value = sample.percents[id];
+    return value === undefined ? [] : [{ t: sample.t, value }];
+  });
+}
+function sinceLastDrop(items, valueOf) {
+  let start = 0;
+  for (let index = 1;index < items.length; index += 1) {
+    const item = items[index];
+    const before = items[index - 1];
+    if (item !== undefined && before !== undefined && valueOf(item) < valueOf(before))
+      start = index;
+  }
+  return items.slice(start);
+}
+function slopeOf(points) {
+  const meanT = points.reduce((sum, point) => sum + point.t, 0) / points.length;
+  const meanV = points.reduce((sum, point) => sum + point.value, 0) / points.length;
+  const top = points.reduce((sum, point) => sum + (point.t - meanT) * (point.value - meanV), 0);
+  const bottom = points.reduce((sum, point) => sum + (point.t - meanT) ** 2, 0);
+  return bottom === 0 ? 0 : top / bottom;
+}
+const recentOf = (spec) => sinceLastDrop(spec.points.filter((point) => spec.nowMs - point.t <= (spec.lookbackMs ?? PACE_LOOKBACK_MS)), (point) => point.value);
+function burnOf(spec) {
+  const recent = recentOf(spec);
+  const first = recent[0];
+  const last = recent[recent.length - 1];
+  if (first === undefined || last === undefined || recent.length < PACE_MIN_SAMPLES)
+    return null;
+  return last.t - first.t < PACE_MIN_SPAN_MS ? null : slopeOf(recent);
+}
+function fullAtOf(spec) {
+  const resetMs = spec.resetsAt === null ? Number.NaN : Date.parse(spec.resetsAt);
+  if (Number.isNaN(resetMs) || spec.percent >= PERCENT$1)
+    return null;
+  const slope = burnOf(spec);
+  if (slope === null || slope <= 0)
+    return null;
+  const fullAt = spec.nowMs + (PERCENT$1 - spec.percent) / slope;
+  return fullAt < resetMs ? Math.round(fullAt) : null;
+}
+function turnsLeftOf(turns, limit) {
+  const recent = sinceLastDrop(turns, (tokens) => tokens);
+  const first = recent[0];
+  const last = recent[recent.length - 1];
+  if (first === undefined || last === undefined || recent.length < TURNS_MIN_SAMPLES)
+    return null;
+  const growth = (last - first) / (recent.length - 1);
+  if (growth <= 0 || last >= limit)
+    return null;
+  return Math.max(1, Math.floor((limit - last) / growth));
+}
+const addTurn = (turns, tokens) => [...turns, tokens].slice(-TURNS_KEPT);
+const pad$1 = (value) => String(value).padStart(TWO_DIGITS, "0");
+function clockText(atMs, nowMs) {
+  const at = new Date(atMs);
+  const time = `${pad$1(at.getHours())}:${pad$1(at.getMinutes())}`;
+  if (at.toDateString() === new Date(nowMs).toDateString())
+    return time;
+  return `${weekdays()[at.getDay()] ?? ""} ${time}`;
+}
+
 const HUB_PANE = "usage";
 const SEVEN_DAY$1 = "seven_day";
 const HUB_GAUGES = [FIVE_HOUR, SEVEN_DAY$1];
@@ -275,11 +350,22 @@ function hubTone(fivePercent) {
     return "bad";
   return fivePercent >= WARN_PERCENT ? "warn" : "idle";
 }
-function hubOf(usage) {
+const QUARTER_MS = 15 * 60000;
+function paceText(gauge, told) {
+  const { pace } = told;
+  if (pace === null || pace.gauge.id !== gauge.id || isFull(gauge.percent))
+    return "";
+  if (pace.fullAt !== null)
+    return paceWords().ends(clockText(Math.round(pace.fullAt / QUARTER_MS) * QUARTER_MS, told.nowMs));
+  return pace.perHour !== null && gauge.resetsAt !== null ? paceWords().lasts : "";
+}
+function hubOf(usage, told = { pace: null, nowMs: 0 }) {
   const gauges = HUB_GAUGES.flatMap((id) => usage?.gauges.filter((gauge) => gauge.id === id) ?? []);
   const detail = gauges.map((gauge) => {
     const label = longLabels()[gauge.id] ?? gauge.id.replace(/_/g, " ");
-    return isFull(gauge.percent) ? words().limitFull(label) : `${label} ${percentText(gauge.percent)} ${usedWord()}`;
+    const said = isFull(gauge.percent) ? words().limitFull(label) : `${label} ${percentText(gauge.percent)} ${usedWord()}`;
+    const pace = paceText(gauge, told);
+    return pace === "" ? said : `${said}, ${pace}`;
   }).join(" · ");
   const five = gauges.find((gauge) => gauge.id === FIVE_HOUR)?.percent ?? 0;
   return { detail, tone: hubTone(five) };
@@ -557,77 +643,6 @@ function contextView(breakdown) {
     return null;
   const threshold = breakdown.isAutoCompactEnabled ? breakdown.autoCompactThreshold : undefined;
   return { segments, total, usedTokens: sumOf(used), compactAt: threshold ?? null };
-}
-
-const PACE_MIN_SAMPLES = 3;
-const PACE_MIN_SPAN_MS = 10 * 60000;
-const PACE_LOOKBACK_MS = 60 * 60000;
-const FULL_WARN_MS = 60 * 60000;
-const TURNS_KEPT = 12;
-const TURNS_MIN_SAMPLES = 3;
-const TURNS_WARN = 5;
-const TWO_DIGITS = 2;
-function pointsOf(history, id) {
-  return history.flatMap((sample) => {
-    const value = sample.percents[id];
-    return value === undefined ? [] : [{ t: sample.t, value }];
-  });
-}
-function sinceLastDrop(items, valueOf) {
-  let start = 0;
-  for (let index = 1;index < items.length; index += 1) {
-    const item = items[index];
-    const before = items[index - 1];
-    if (item !== undefined && before !== undefined && valueOf(item) < valueOf(before))
-      start = index;
-  }
-  return items.slice(start);
-}
-function slopeOf(points) {
-  const meanT = points.reduce((sum, point) => sum + point.t, 0) / points.length;
-  const meanV = points.reduce((sum, point) => sum + point.value, 0) / points.length;
-  const top = points.reduce((sum, point) => sum + (point.t - meanT) * (point.value - meanV), 0);
-  const bottom = points.reduce((sum, point) => sum + (point.t - meanT) ** 2, 0);
-  return bottom === 0 ? 0 : top / bottom;
-}
-const recentOf = (spec) => sinceLastDrop(spec.points.filter((point) => spec.nowMs - point.t <= (spec.lookbackMs ?? PACE_LOOKBACK_MS)), (point) => point.value);
-function burnOf(spec) {
-  const recent = recentOf(spec);
-  const first = recent[0];
-  const last = recent[recent.length - 1];
-  if (first === undefined || last === undefined || recent.length < PACE_MIN_SAMPLES)
-    return null;
-  return last.t - first.t < PACE_MIN_SPAN_MS ? null : slopeOf(recent);
-}
-function fullAtOf(spec) {
-  const resetMs = spec.resetsAt === null ? Number.NaN : Date.parse(spec.resetsAt);
-  if (Number.isNaN(resetMs) || spec.percent >= PERCENT$1)
-    return null;
-  const slope = burnOf(spec);
-  if (slope === null || slope <= 0)
-    return null;
-  const fullAt = spec.nowMs + (PERCENT$1 - spec.percent) / slope;
-  return fullAt < resetMs ? Math.round(fullAt) : null;
-}
-function turnsLeftOf(turns, limit) {
-  const recent = sinceLastDrop(turns, (tokens) => tokens);
-  const first = recent[0];
-  const last = recent[recent.length - 1];
-  if (first === undefined || last === undefined || recent.length < TURNS_MIN_SAMPLES)
-    return null;
-  const growth = (last - first) / (recent.length - 1);
-  if (growth <= 0 || last >= limit)
-    return null;
-  return Math.max(1, Math.floor((limit - last) / growth));
-}
-const addTurn = (turns, tokens) => [...turns, tokens].slice(-TURNS_KEPT);
-const pad$1 = (value) => String(value).padStart(TWO_DIGITS, "0");
-function clockText(atMs, nowMs) {
-  const at = new Date(atMs);
-  const time = `${pad$1(at.getHours())}:${pad$1(at.getMinutes())}`;
-  if (at.toDateString() === new Date(nowMs).toDateString())
-    return time;
-  return `${weekdays()[at.getDay()] ?? ""} ${time}`;
 }
 
 const BREAKDOWN_REFRESH_MS = 20000;
@@ -2556,12 +2571,12 @@ async function record($, fresh) {
   await $.store.set(HISTORY_KEY, mergeHistory(isHistory(stored) ? stored : [], after));
 }
 async function writeHub($, usage, isFirst = false) {
-  const fresh = hubOf(usage);
+  const nowMs = await $.clock.now();
+  const fresh = hubOf(usage, { pace: paceOf({ usage, history: await read($, historyAtom), nowMs }), nowMs });
   const current = await read($, hubAtom);
   if (!isFirst && current.detail === fresh.detail && current.tone === fresh.tone)
     return;
-  const at = await $.clock.now();
-  await update($, hubAtom, () => ({ pane: HUB_PANE, ...fresh, at }));
+  await update($, hubAtom, () => ({ pane: HUB_PANE, ...fresh, at: nowMs }));
 }
 async function noticeHigh($, fresh) {
   for (const text of newNotices(fresh, { nowMs: await $.clock.now(), noticed }))
@@ -2631,9 +2646,9 @@ function onUsage(on) {
       const fresh = toUsage(e);
       if (!isSame(await read($, usageAtom), fresh))
         await update($, usageAtom, () => fresh);
-      await writeHub($, fresh);
       await noticeHigh($, fresh);
       await record($, fresh);
+      await writeHub($, fresh);
       await noticeFill($, fresh);
       if (await isPageShown($))
         await keepPageBreakdown($);

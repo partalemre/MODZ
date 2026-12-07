@@ -15,13 +15,14 @@ import { groundY, landOf } from '../../savvy-progress/hooks/strip-land'
 import { skyOf } from '../../savvy-progress/hooks/sun'
 import { FONT, paneSvg } from '../../savvy-progress/hooks/theme'
 import { dressOf } from '../../savvy-progress/hooks/tiers'
+import { elapsedText } from './now'
 import { hubWords } from './words'
 
 export type ChatState = 'working' | 'waiting' | 'idle'
 /** What a chat's crab wears: this chat's as on its strip, another chat's everyday outfit in its own colours (rule G). */
 export type Dress = Pick<CrabOptions, 'costume' | 'accent' | 'look'>
-/** `step`: the plan's step under way, counted from 1, when the chat has a plan. */
-export type VillageChat = { id: string; title: string; state: ChatState; done: number; total: number; step: { at: number; subject: string } | null; isMain: boolean; dress: Dress }
+/** `step`: the plan's step under way, counted from 1, when the chat has a plan; `minutes`: how long in `state`, when told. */
+export type VillageChat = { id: string; title: string; state: ChatState; minutes: number | null; done: number; total: number; step: { at: number; subject: string } | null; isMain: boolean; dress: Dress }
 export type VillageFacts = { width: number; now: number; chats: readonly VillageChat[] }
 export type Counts = { chats: number; working: number; waiting: number }
 /** `counts`: what the line under the banner says (`countsOf`). */
@@ -54,6 +55,9 @@ type Obj = Record<string, unknown>
 const objOf = (value: unknown): Obj | null => (typeof value === 'object' && value !== null ? (value as Obj) : null)
 const textOf = (value: unknown): string => (typeof value === 'string' ? value : '')
 const listOf = (value: unknown): Obj[] => (Array.isArray(value) ? value.flatMap(one => objOf(one) ?? []) as Obj[] : [])
+const MINUTE_MS = 60_000
+// Whole minutes, or none where the value is not a time (a heartbeat older than the field).
+const minutesOf = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : null)
 
 // A plan as a chat tells the others (savvy-progress' heartbeat), or none: the crab then stands at the start.
 function placedBy(plan: ReturnType<typeof planIn>): Pick<VillageChat, 'done' | 'total' | 'step'> {
@@ -72,12 +76,15 @@ function stateOf(self: Obj | null, main: Run | undefined): ChatState {
 }
 
 // This chat, dressed as its strip dresses it: its loop's job and look, or the resting crab's (strip-scene `leadDress`).
-function mainOf(kept: Kept): VillageChat {
+function mainOf(kept: Kept, now: number): VillageChat {
   const self = objOf(kept.self)
   const main = listOf(kept.agents).find(run => run.isMain === true) as Run | undefined
   const dress = main === undefined ? { costume: 'other', look: lookAt(0) } : { ...dressOf(main), look: lookOf(main) }
 
-  return { id: main?.id ?? 'main', title: textOf(self?.title) || hubWords().village.thisChat, state: stateOf(self, main), ...placedBy(sharedPlanOf(kept.tasks)), isMain: true, dress }
+  const since = self?.since
+  const minutes = typeof since === 'number' ? minutesOf((now - since) / MINUTE_MS) : null
+
+  return { id: main?.id ?? 'main', title: textOf(self?.title) || hubWords().village.thisChat, state: stateOf(self, main), minutes, ...placedBy(sharedPlanOf(kept.tasks)), isMain: true, dress }
 }
 
 // Another chat as its heartbeat says it, its plan included (a session older than that field says none).
@@ -85,17 +92,18 @@ const otherOf = (chat: Obj): VillageChat => ({
   id: textOf(chat.id),
   title: textOf(chat.title) || hubWords().village.otherChat,
   state: chat.state as ChatState,
+  minutes: minutesOf(chat.minutes),
   ...placedBy(planIn(chat.plan)),
   isMain: false,
   dress: { costume: 'other', look: lookOf({ id: textOf(chat.id) }) },
 })
 
 /** The chats to draw, this one first; the others of this project as savvy-progress keeps them, waiting ones first. */
-export function chatsOf(kept: Kept): VillageChat[] {
+export function chatsOf(kept: Kept, now: number): VillageChat[] {
   const project = textOf(objOf(kept.self)?.project)
   const others = listOf(kept.chats).filter(chat => typeof chat.id === 'string' && STATES.includes(chat.state as ChatState) && (project === '' || chat.project === project))
 
-  return [mainOf(kept), ...others.map(otherOf)]
+  return [mainOf(kept, now), ...others.map(otherOf)]
 }
 
 /** What the line under the banner counts, over every chat (the hidden "+N" too); none for this chat alone. */
@@ -123,11 +131,15 @@ export function placesOf(progress: readonly number[], span: { x0: number; x1: nu
 
 const shareOf = (chat: VillageChat): number => (chat.total === 0 ? 0 : chat.done / chat.total)
 
+// What the chat is doing and for how long, on one line: a fourth line would not fit the banner's height.
+const stateLine = (chat: VillageChat): string =>
+  chat.minutes === null ? hubWords().village.states[chat.state] : `${hubWords().village.states[chat.state]} · ${elapsedText(chat.minutes * MINUTE_MS)}`
+
 // A chat that waits says so first, in the waiting colour: it is what the person can do something about.
 function cardLines(chat: VillageChat): CardLine[] {
   const words = hubWords().village
   const step = chat.step === null ? [] : [{ text: words.step(chat.step.at, chat.total, chat.step.subject) }]
-  const head = chat.state === 'waiting' ? [{ text: words.states.waiting, isBold: true, tone: 'f-warn' }, { text: chat.title }] : [{ text: chat.title, isBold: true }, { text: words.states[chat.state] }]
+  const head = chat.state === 'waiting' ? [{ text: stateLine(chat), isBold: true, tone: 'f-warn' }, { text: chat.title }] : [{ text: chat.title, isBold: true }, { text: stateLine(chat) }]
 
   return [...head, ...step]
 }
@@ -161,6 +173,11 @@ function altOf(chats: readonly VillageChat[], more: number): string {
   return [words.alt, said, more > 0 ? `+${more}` : ''].filter(Boolean).join(' · ')
 }
 
+// The markup fills whatever frame the app gives it, scaled by its viewBox. With a fixed width wider than the pane the
+// app shrank the frame, and in the real app (2026-12-07) each crab's hover then lay about 40 pt right of the crab.
+// Scaled inside the svg itself, the drawing and its hover areas can never part.
+const fitted = (source: string, width: number): string => source.replace(` width="${width}" height="${BANNER_H}" `, ' width="100%" ')
+
 /** The banner at `width` px for these facts: the same facts give the very same source. */
 export function villageSvg(facts: VillageFacts): Banner {
   const { width } = facts
@@ -179,5 +196,5 @@ export function villageSvg(facts: VillageFacts): Banner {
   // One group holds the crabs and their hit areas: a hovered area lifts its crab (hopCss) only inside a shared group.
   const body = `${SCHEME}${CARD_CSS}${hopCss(keys)}<defs>${CARD_DEFS}${clip}</defs><g><g clip-path="url(#vw)">${world}${moreText(more, width)}</g>${order.map(one => one.hover).join('')}</g>`
 
-  return { source: paneSvg(width, BANNER_H, body), alt: altOf(shown, more), width, height: BANNER_H, counts: countsOf(facts.chats) }
+  return { source: fitted(paneSvg(width, BANNER_H, body), width), alt: altOf(shown, more), width, height: BANNER_H, counts: countsOf(facts.chats) }
 }

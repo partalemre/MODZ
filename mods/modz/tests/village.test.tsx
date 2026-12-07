@@ -157,7 +157,7 @@ test('a waiting chat carries a still balloon over its crab, and its card says it
   const source = villageIn(await ui.findAll({ type: 'Svg' }))?.source ?? ''
   expect(source.match(/<g class="wait"/g)).toHaveLength(1)
   expect(source).not.toContain('f-warn live')
-  expect(source).toContain('<tspan class="f-warn" font-weight="600">Seni bekliyor</tspan>')
+  expect(source).toContain('<tspan class="f-warn" font-weight="600">Seni bekliyor · 1 dk</tspan>')
 })
 
 test('under the banner one line counts the chats in words, and its button opens the page listing them', PLUGINS, async ($: any, on: any) => {
@@ -189,4 +189,38 @@ test('the same facts give the very same source',PLUGINS, async ($: any, on: any)
   const again = (await drawAgain($))?.source
   expect(first).toBeDefined()
   expect(again).toBe(first)
+})
+
+// Each hover area as the card after it names it, beside the crab of that key: the area's middle must be the crab's.
+const pairsOf = (source: string) => {
+  const zones = new Map([...source.matchAll(/<rect class="hk" x="([\d.]+)" y="[\d.]+" width="([\d.]+)"[^>]*\/><g class="cd cd-(v\d)"/g)].map(m => [m[3], Number(m[1]) + Number(m[2]) / 2]))
+  const crabs = new Map([...source.matchAll(/<g transform="translate\(([\d.]+),[\d.]+\)"><g class="lift lift-(v\d)"/g)].map(m => [m[2], Number(m[1]) + 15]))
+
+  return [...crabs].map(([key, x]) => ({ key, crab: x, zone: zones.get(key) }))
+}
+
+test("every crab's hover area lies on that crab, at any pane width and number of chats", PLUGINS, async ($: any, on: any) => {
+  const ui = await hubWith($, on, [other('a', { state: 'waiting' }), other('b', { plan: { done: 1, total: 4, at: 2, step: 'İki' } }), other('c'), other('d'), other('e'), other('f')])
+  await ui.unmount()
+  for (const bodyColumns of [24, 50, 120]) {
+    const drawn = await $.ui.mount({ ...PANE, surface: 'desktop', props: { bodyColumns } })
+    const source = villageIn(await drawn.findAll({ type: 'Svg' }))?.source ?? ''
+    await drawn.unmount()
+    const pairs = pairsOf(source)
+    expect(pairs).toHaveLength(6)
+    for (const pair of pairs) expect(Math.abs((pair.zone ?? -1) - pair.crab)).toBeLessThan(1)
+  }
+})
+
+test('the banner scales inside its frame rather than running past it', PLUGINS, async ($: any, on: any) => {
+  const source = (await villageOf($, on))?.source ?? ''
+  expect(source).toMatch(/^<svg [^>]*width="100%" viewBox="0 0 \d+ 72"/)
+  expect(source).not.toMatch(/^<svg [^>]*height=/)
+})
+
+test("a crab's card says how long its chat has been in that state", PLUGINS, async ($: any, on: any) => {
+  const ui = await hubWith($, on, [other('a', { state: 'waiting', minutes: 7 }), other('b', { minutes: 75 })])
+  const source = villageIn(await ui.findAll({ type: 'Svg' }))?.source ?? ''
+  expect(source).toContain('>Seni bekliyor · 7 dk</tspan>')
+  expect(source).toContain('Dinleniyor · 1 sa 15 dk')
 })

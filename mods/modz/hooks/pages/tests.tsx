@@ -24,20 +24,22 @@ type View = Parameters<typeof paneTree>[1]
 export async function testsPage($: EngineInterface, ui: Ui, site: PageSite, act: PageAct): Promise<RenderElement> {
   // test-badge's words read its own language value, which only its own session.start sets: the hub's is the same setting.
   setLang(lang())
-  const badge = ((await $.state.get(BADGE)).value ?? EMPTY) as View['badge']
+  // Side by side: in a busy hooks worker every await waits its turn, and this is the page's first draw (DESIGN.md §9).
+  const [badgeSet, filter, theme, ci, commands, now] = await Promise.all([$.state.get(BADGE), $.state.get(FILTER), $.state.get(THEME), $.state.get(CI), $.state.get(COMMANDS), $.clock.now()])
+  const badge = (badgeSet.value ?? EMPTY) as View['badge']
   // A failure is named by its place in the list test-badge keeps, with the surface its copy fallback needs.
   const view: View = {
     badge,
-    now: await $.clock.now(),
+    now,
     columns: site.columns,
-    filter: ((await $.state.get(FILTER)).value ?? 'all') as View['filter'],
-    theme: ((await $.state.get(THEME)).value ?? AUTO) as View['theme'],
+    filter: (filter.value ?? 'all') as View['filter'],
+    theme: (theme.value ?? AUTO) as View['theme'],
     isRich: site.surface !== 'terminal',
     onOpen: failure => act('open', JSON.stringify([failuresOf(badge).indexOf(failure), site.surface])),
     onRerun: () => act('rerun'),
-    onFilter: filter => act('filter', filter),
-    ci: ((await $.state.get(CI)).value ?? null) as View['ci'],
-    commands: ((await $.state.get(COMMANDS)).value ?? null) as View['commands'],
+    onFilter: next => act('filter', next),
+    ci: (ci.value ?? null) as View['ci'],
+    commands: (commands.value ?? null) as View['commands'],
   }
 
   return paneTree(ui, view) as RenderElement

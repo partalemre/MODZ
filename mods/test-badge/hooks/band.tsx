@@ -6,7 +6,7 @@ import type { Theme } from './tidemark'
 import { words } from './words'
 import type { TestBadge } from '../types'
 
-// The badge's row above the prompt: Moss "✓ test 42/42", Amber "lint 2", "4 sn önce" in text.lo;
+// The badge's row above the prompt: Moss "✓ test 42/42", Amber "lint 2", "4 dk önce" in text.lo;
 // an Iris pill with a breathing dot while running; Flare "✕ 3/42" and "Ayrıntı" on failure.
 type Ui = Record<string, any>
 
@@ -66,7 +66,7 @@ export function pillsSvg(view: BandView): { source: string; width: number } {
     body.push(drawn.svg)
     x += drawn.width + PILL_GAP
   }
-  // "4 sn önce" is the first thing a narrow band leaves out: whole or not at all, never cut, never in a dropped pill's place.
+  // "4 dk önce" is the first thing a narrow band leaves out: whole or not at all, never cut, never in a dropped pill's place.
   const isWhole = kept.length === parts.pills.length
   if (isWhole && parts.meta !== '' && x + measure(parts.meta, META_FONT) + 4 <= room) {
     body.push(text({ ...META_FONT, x: x + 2, y: 16, text: parts.meta, ink: 'lo' }))

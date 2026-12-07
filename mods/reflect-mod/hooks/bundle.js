@@ -1164,12 +1164,10 @@ const PX_PER_COLUMN = 9;
 const MIN_WIDTH = 300;
 const HEAD_KEY = "ideas-head";
 const motion = paneMotion();
-function tone(ink, level) {
-  if (ink.isDesktop)
-    return { color: ink.p[level] };
+function tone(level) {
   return level === "lo" ? { dimColor: true } : {};
 }
-const tag = (ink, label) => ink.ui.Text({ ...tone(ink, "lo"), children: [`${label} · `] });
+const tag = (ink, label) => ink.ui.Text({ ...tone("lo"), children: [`${label} · `] });
 function headOf(view) {
   const says = mineWords();
   const { read, partial, skipped } = view.scan;
@@ -1212,13 +1210,13 @@ function action(ink, c, i) {
     const copy = ink.ui.Button({ key: `idea-copy:${idea.text}`, label: says.copy, plain: true, dimColor: true, onPress: (press) => c.on.copy(i, press.surface) });
     if (c.copied !== idea.text)
       return copy;
-    return ink.ui.Box({ flexDirection: "row", gap: 1, alignItems: "center", children: [ink.ui.Text({ ...tone(ink, "lo"), children: [says.copied] }), copy] });
+    return ink.ui.Box({ flexDirection: "row", gap: 1, alignItems: "center", children: [ink.ui.Text({ ...tone("lo"), children: [says.copied] }), copy] });
   }
   if (state === undefined)
-    return ink.ui.Button({ key: `idea-save:${idea.text}`, label: says.save, plain: true, onPress: () => c.on.save(i) });
+    return ink.ui.Button({ key: `idea-save:${idea.text}`, label: says.save, variant: "secondary", onPress: () => c.on.save(i) });
   const text = { waiting: says.waiting, known: says.known, saved: says.saved }[state];
-  const check = ink.ui.Text({ color: ink.isDesktop ? ink.p.role.ok.fg : TERMINAL.ok, children: ["✓"] });
-  return ink.ui.Text({ ...tone(ink, "mid"), children: [check, ` ${text}`] });
+  const check = ink.ui.Text({ color: TERMINAL.ok, children: ["✓"] });
+  return ink.ui.Text({ ...tone("mid"), children: [check, ` ${text}`] });
 }
 function frame(ink, o) {
   if (ink.isDesktop)
@@ -1230,10 +1228,10 @@ function ideaRow(ink, c, i) {
   const idea = c.view.ideas[i];
   const says = mineWords();
   return frame(ink, { key: `idea:${idea.text}`, children: [
-    Text({ wrap: "wrap", children: [tag(ink, says.type[idea.type]), Text({ bold: true, ...tone(ink, "hi"), children: [idea.text] })] }),
-    Text({ wrap: "wrap", ...tone(ink, "mid"), children: [idea.why] }),
+    Text({ wrap: "wrap", children: [tag(ink, says.type[idea.type]), Text({ bold: true, ...tone("hi"), children: [idea.text] })] }),
+    Text({ wrap: "wrap", ...tone("mid"), children: [idea.why] }),
     Box({ flexDirection: "row", gap: 1, flexWrap: "wrap", alignItems: "center", children: [
-      Text({ ...tone(ink, "lo"), children: [says.seen(idea.count, idea.chats)] }),
+      Text({ ...tone("lo"), children: [says.seen(idea.count, idea.chats)] }),
       Box({ flexGrow: 1 }),
       action(ink, c, i)
     ] })
@@ -1242,8 +1240,8 @@ function ideaRow(ink, c, i) {
 function candidateRow(ink, cand, i) {
   const says = mineWords();
   return frame(ink, { key: `cand:${i}`, children: [
-    ink.ui.Text({ wrap: "wrap", children: [tag(ink, says.kind[cand.kind]), ink.ui.Text({ ...tone(ink, "hi"), children: [cand.kind === "held" ? plainTool(cand.sample) : cand.sample] })] }),
-    ink.ui.Text({ ...tone(ink, "lo"), children: [says.seen(cand.count, cand.chats)] })
+    ink.ui.Text({ wrap: "wrap", children: [tag(ink, says.kind[cand.kind]), ink.ui.Text({ ...tone("hi"), children: [cand.kind === "held" ? plainTool(cand.sample) : cand.sample] })] }),
+    ink.ui.Text({ ...tone("lo"), children: [says.seen(cand.count, cand.chats)] })
   ] });
 }
 function body(ink, c) {
@@ -1255,7 +1253,7 @@ function body(ink, c) {
     return view.ideas.map((_, i) => ideaRow(ink, c, i));
   const again = (label) => ink.ui.Box({ flexDirection: "row", children: [ink.ui.Button({ key: "mine-again", label, variant: "secondary", onPress: c.on.again })] });
   if (view.failure === "model" && view.candidates.length > 0) {
-    const note = ink.ui.Text({ wrap: "wrap", ...tone(ink, "mid"), children: [says.failed] });
+    const note = ink.ui.Text({ wrap: "wrap", ...tone("mid"), children: [says.failed] });
     return [note, ...view.candidates.map((cand, i) => candidateRow(ink, cand, i)), again(says.tryAgain)];
   }
   return [again(view.failure === "read" ? says.tryAgain : says.again)];

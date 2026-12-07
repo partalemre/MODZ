@@ -2,13 +2,13 @@ import { paneMotion } from './kit/moving'
 import { ActionRow } from './kit/press'
 import type { MoveOpts } from './kit/moving'
 import type { MetaMap } from './meta'
-import { RAIL_H, RAIL_W, chipsSvg, diffstatSvg, filesText, headSvg, railSvg } from './pane-svg'
+import { RAIL_H, RAIL_W, diffstatSvg, headSvg, railSvg } from './pane-svg'
 import type { Drawing, Frame, RowSpec } from './pane-svg'
 import { svgWidth } from './svg'
 import { boxColor } from './tidemark'
 import type { Theme } from './tidemark'
 import { textPane } from './pane-text'
-import type { CheckpointEntry, CheckpointStatus, CheckpointView, PendingUndo } from '../types'
+import type { CheckpointEntry, CheckpointMeta, CheckpointStatus, CheckpointView, PendingUndo } from '../types'
 import { SAFETY_PREFIXES, words } from './words'
 
 // The resolved element table of the surface that draws the pane.
@@ -78,7 +78,17 @@ export function rowWords(entry: CheckpointEntry, meta: MetaMap): { lead: string;
   const isBare = label.trim() === ''
   if (isBare || title === words().beforeUndo) return { lead: title, kind: isBare ? null : label }
 
-  return { lead: label, kind: title }
+  // "Restore point" under every row of the Restore points page says nothing: a row with no turn number has no kind.
+  return { lead: label, kind: title === words().saved ? null : title }
+}
+
+// What a turn did, in words: the files it changed, then what else it did that a file count leaves unsaid
+// ("3 files changed · ran commands"). Tool letters on chips meant nothing to a person who never coded (DESIGN.md §10).
+export function factsOf(meta: CheckpointMeta): string {
+  const said = words()
+  const did = (meta.tools ?? []).map(glyph => said.did[glyph] ?? '')
+
+  return [meta.files ? said.files(meta.files) : '', ...did].filter(part => part !== '').join(' · ')
 }
 
 export const headerMeta = (view: CheckpointView, now: number): string =>
@@ -127,20 +137,11 @@ function railMark(ui: Ui, spec: RowSpec, at: { ref: string; mode: Frame['mode'] 
   )
 }
 
-// The row's facts: the tools it used as chips, and how many files it touched.
+// The row's facts in words; nothing when the turn left none.
 function factsLine(ui: Ui, entry: CheckpointEntry, opts: PaneOpts) {
-  const { Box, Text } = ui
-  const meta = opts.meta[entry.ref] ?? {}
-  const chips = chipsSvg({ width: 0, mode: opts.look.theme.mode }, meta)
-  const files = filesText(meta)
-  if (chips === null && files === '') return null
+  const facts = factsOf(opts.meta[entry.ref] ?? {})
 
-  return (
-    <Box key="facts" flexDirection="row" columnGap={1} alignItems="center">
-      {chips === null ? null : picture(ui, chips, `cp-chips-${entry.ref}`)}
-      {files === '' ? null : <Text dimColor size="footnote">{files}</Text>}
-    </Box>
-  )
+  return facts === '' ? null : <ui.Text key="facts" dimColor size="footnote" wrap="wrap">{facts}</ui.Text>
 }
 
 // One checkpoint: its dot, the prompt that made it and its age beside its own "Undo" (so each row says what its button
@@ -210,9 +211,9 @@ export function paneTree(ui: Ui, view: CheckpointView, opts: PaneOpts) {
   const said = words()
   const turns = view.entries.filter(entry => titleOf(entry, opts.meta).title !== said.beforeUndo).length
   const lead = count === 0 ? { lead: said.emptyLead, rest: said.emptyRest, joiner: ' · ' } : { lead: said.turnsSaved(turns), rest: '' }
-  // The lead already counts the turns; when every entry is a turn the meta need not count them again.
-  const newest = view.entries[0]
-  const meta = newest !== undefined && turns === count ? said.newest(ago(opts.now - newest.at)) : headerMeta(view, opts.now)
+  // The lead already counts the turns, and the first row says how old the newest is: the meta only counts the points
+  // when a safety one is among them. No running age in the drawing either, so its frame holds (DESIGN.md §5).
+  const meta = turns === count ? '' : said.hubDetail(count)
   const head = headSvg(frame, { label: said.title, meta, ...lead })
 
   return (

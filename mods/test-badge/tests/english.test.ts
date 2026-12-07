@@ -31,7 +31,7 @@ for (const surface of SURFACES) {
     await editAndRun($, await setup($, on, world))
 
     const band = await $.ui.mount(bandOf(surface))
-    expect(await shown(band, surface)).toMatch(/✕ 1\/42 failed[\s\S]*style rules: 2 errors[\s\S]*\ds ago/)
+    expect(await shown(band, surface)).toMatch(/✕ 1\/42 failed[\s\S]*style rules: 2 errors[\s\S]*just now/)
     expect((await band.find({ key: 'tb-details' }))?.props?.label).toBe('Details')
     expect(await drawnText(band)).not.toMatch(TURKISH)
 
@@ -39,10 +39,10 @@ for (const surface of SURFACES) {
     const text = await shown(pane, surface)
     expect(text).toMatch(/1 test failing[\s\S]*1 of 42 failed/)
     expect(text).toMatch(/On this computer[\s\S]*npm run --silent test/)
-    expect((await pane.find({ key: 'tb-filter-all' }))?.text).toBe('All 3')
+    expect((await pane.find({ key: 'tb-filter-all' }))?.text).toBe('All')
     expect((await pane.find({ key: 'tb-rerun' }))?.props?.label).toBe('Run tests and style-rule check')
     expect(await drawnText(pane)).not.toMatch(TURKISH)
-    expect(world.statuses.at(-1)).toBe('tests 41/42 · style rules: 2 errors · 0s ago')
+    expect(world.statuses.at(-1)).toBe('tests 41/42 · style rules: 2 errors · just now')
   })
 
   test(`${surface}: a green run and an empty pane read in English`, async ($: any, on: any) => {

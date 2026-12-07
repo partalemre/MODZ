@@ -1,4 +1,4 @@
-import { shortLine } from './explain'
+import { SAID_MAX, shortLine } from './explain'
 import { currentStep, planAfter, PLAN_TOOLS } from './plan'
 import { EDIT_TOOLS, stepsFor } from './record'
 import type { Before, EditCall } from './record'
@@ -106,7 +106,7 @@ export function foldSession(events: TranscriptEvent[], owners: Map<string, strin
       title = title === '' ? shortLine(event.text) : title
       opened(fold, event.at, shortLine(event.text))
       fold.said.clear()
-    } else if (event.kind === 'said') fold.said.set(event.agent, shortLine(event.text))
+    } else if (event.kind === 'said') fold.said.set(event.agent, shortLine(event.text, SAID_MAX))
     else if (event.kind === 'use') onUse(fold, event)
   }
 

@@ -7,7 +7,8 @@ import { pick } from './lang'
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`
 
 const EN = {
-  title: 'Replay',
+  // The page's name, as the hub's row names it (beside "‹ modz" and on the pane's tab).
+  title: 'Watch last turn',
   command: 'Replay: step through the file edits of the last turn; "turns" or "sessions" to go back further',
   commandCount: (n: number) => `Replay: ${count(n, 'edit', 'edits')}`,
   commandEmpty: 'Replay: no edits yet.',
@@ -85,7 +86,7 @@ const EN = {
 export type Words = typeof EN
 
 const TR: Words = {
-  title: 'Tekrar',
+  title: 'Son turu izle',
   command: 'Tekrar: son turdaki dosya düzenlemelerini adım adım izle; daha gerisi için "turns" ya da "sessions"',
   commandCount: n => `Tekrar: ${n} düzenleme`,
   commandEmpty: 'Tekrar: henüz düzenleme yok.',

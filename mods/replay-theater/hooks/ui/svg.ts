@@ -8,9 +8,6 @@ const CAPITAL_EM = 0.64
 const LOWER_EM = 0.55
 export const MONO_EM = 0.6
 
-// About 7.6 CSS px per cell the desktop reports; it errs small so a drawing never runs off the edge.
-const PX_PER_COLUMN = 7.6
-
 export function escape(text: string): string {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
@@ -56,10 +53,4 @@ export function wrap(text: string, box: { width: number; size: number; maxLines:
   if (line !== '') lines.push(line)
 
   return lines.map(part => fit(part, box.width, box.size))
-}
-
-export function widthFor(columns: number | undefined, range: { min: number; max: number }): number {
-  const fromCells = Math.floor((columns ?? 0) * PX_PER_COLUMN)
-
-  return Math.max(range.min, Math.min(range.max, fromCells))
 }

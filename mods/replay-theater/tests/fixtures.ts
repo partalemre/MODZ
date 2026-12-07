@@ -17,7 +17,7 @@ export const bandOf = (surface: Surface, extra: Record<string, unknown> = {}) =>
 export const paneOf = (surface: Surface) =>
   ({
     ...SITE, plugin: 'replay-theater', component: 'Pane', requestId: 'replay-theater', surface,
-    props: { title: 'Tekrar', isFocused: true, bodyColumns: 62, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} },
+    props: { title: 'Son turu izle', isFocused: true, bodyColumns: 62, placement: 'dock', scroll: { offset: 0, bodyRows: 40 }, view: {} },
   }) as const
 
 export type World = {

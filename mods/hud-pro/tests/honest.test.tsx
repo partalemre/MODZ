@@ -2,7 +2,7 @@ import { expect, test } from 'claude-code/testing'
 
 import { setLang } from '../hooks/lang'
 import { paceOf } from '../hooks/pace'
-import { paceSection } from '../hooks/pace-section'
+import { allowanceOf } from '../hooks/pace-section'
 import { MS_PER_HOUR, PANE, start, stubSession, USAGE } from './stubs'
 
 // The pane says only what it knows: an old percent after its window refilled, a pace's missing reason, and
@@ -27,9 +27,9 @@ for (const surface of ['terminal', 'desktop'] as const) {
 
 const gauge = (id: string) => ({ id, percent: 10, resetsAt: new Date(MS_PER_HOUR).toISOString() })
 
-test('the pace section says why there is no pace yet, not always "too few measurements"', () => {
+test('the allowance\'s verdict says why there is no pace yet, not always "too few measurements"', () => {
   setLang('tr')
-  const say = (pace: any) => paceSection({ pace, shares: [], nowMs: 0 }).lines[0]
+  const say = (pace: any) => allowanceOf({ paces: [pace], shares: [], nowMs: 0 })?.verdict
   expect(say({ gauge: gauge('five_hour'), readings: 1, perHour: null, fullAt: null })).toContain('ölçüm az')
   expect(say({ gauge: gauge('five_hour'), readings: 4, perHour: null, fullAt: null })).toContain('dakikayı bulmadı')
   expect(say({ gauge: gauge('seven_day'), readings: 9, perHour: null, fullAt: null })).toContain('Hafta yeni başladı')

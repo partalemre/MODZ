@@ -106,7 +106,8 @@ for (const surface of SURFACES) {
 
   test(`the HUD line names the turns left only from five, the pane always (${surface})`, async ($, on) => {
     setLang('tr')
-    const usage = { ...USAGE, context: { ...USAGE.context } }
+    // No auto-compaction: the turns are counted up to the whole 200k window.
+    const usage = { ...USAGE, context: { ...USAGE.context, breakdown: { ...BREAKDOWN, isAutoCompactEnabled: false } } }
     stubSession(on, usage)
     await start($, surface)
     await endTurns($, usage, [100_000, 105_000, 110_000])
@@ -148,8 +149,9 @@ for (const surface of SURFACES) {
     const clock = stubSession(on, usage)
     await start($, surface)
     await endTurns($, usage, [100_000, 105_000, 110_000])
+    // Read once at start, so the memory meter above the prompt says /context's figure; kept for the pane's draw.
     await $.ui.mount({ ...BAND, surface })
-    expect(breakdowns).toEqual([])
+    expect(breakdowns).toEqual(['summary'])
 
     const pane = await $.ui.mount({ ...PANE, surface })
     const drawn = await textOf(pane)

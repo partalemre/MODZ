@@ -55,7 +55,9 @@ test('desktop: the replay cascades in as frames, a step follows its edit, and it
   expect(await draw($)).toEqual(back)
 })
 
-test('desktop: a diff wider than the pane keeps its scroll room and its own width inside the frame', async ($: any, on: any) => {
+// The desktop fits a drawing into the box it is given: a source wider than its box was shrunk, small and with blank
+// room above it. The long line goes on under itself, so the drawing is exactly its box.
+test('desktop: a diff with a line wider than the pane is drawn exactly the size of its frame', async ($: any, on: any) => {
   const world = newWorld()
   const clock = await setup($, on, world)
   await $.turn.start({ text: 'add a banner', turnId: 't1' })
@@ -66,8 +68,8 @@ test('desktop: a diff wider than the pane keeps its scroll room and its own widt
   const [, drawnWidth, drawnHeight] = /^<svg[^>]* width="(\d+)" height="(\d+)"/.exec(diff.props.source) ?? []
 
   expect(diff.props.isInteractive).toBe(true)
-  expect(Number(drawnWidth)).toBeGreaterThan(diff.props.width)
-  expect(diff.props.height).toBeGreaterThan(Number(drawnHeight))
+  expect(Number(drawnWidth)).toBe(diff.props.width)
+  expect(Number(drawnHeight)).toBe(diff.props.height)
   expect(diff.props.source).toContain('class="m-in"')
 })
 

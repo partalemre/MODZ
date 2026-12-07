@@ -58,3 +58,13 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(typeof heard[0].at).toBe('number')
   })
 }
+
+test('terminal: with the hub on the page says its name once, beside "‹ modz"', { plugins: [modz] }, async ($: any, on: any) => {
+  stub(on, newFake({ refs: REFS, diff: 'M\0a.ts\0' }))
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/w' })
+  await $.command.run({ command: 'checkpoints', args: '' })
+  await $.command.run({ command: 'hub-on', args: '' })
+  const drawn = JSON.stringify(await (await $.ui.mount(paneOf('terminal'))).drawn())
+
+  expect(drawn.split('Restore points').length + drawn.split('Geri dönüş noktaları').length - 2).toBe(1)
+})

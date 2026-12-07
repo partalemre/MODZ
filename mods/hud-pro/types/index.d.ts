@@ -53,7 +53,11 @@ export type HubCard = { pane: string; detail: string; tone: HubTone; at: number 
 // what the section will show and when), a tone for the title, and buttons whose press this mod writes to its `press`.
 export type UsageTone = 'neutral' | 'warn' | 'danger'
 export type UsageAction = { id: string; label: string; isOn?: boolean }
-export type UsageSection = { id: string; title: string; lines: string[]; tone: UsageTone; isEmpty?: boolean; actions?: UsageAction[]; at: number }
+// A section may instead give `rows`: one line each, a name with its state as a value, a dim line of what it is for, and a
+// fold with the details and the commands that change it, each a line the person copies. `lines` stay for older hosts.
+export type UsageCommand = { text: string; says: string }
+export type UsageRow = { id: string; name: string; value: string; hint: string; tone?: UsageTone; note?: string; details?: string[]; commands?: UsageCommand[] }
+export type UsageSection = { id: string; title: string; lines: string[]; tone: UsageTone; isEmpty?: boolean; actions?: UsageAction[]; rows?: UsageRow[]; at: number }
 // A press on a section's button, for the mod that published it; and a mod's ask to open the pane at its section.
 export type UsagePress = { section: string; action: string; at: number }
 // The breakdown as last read: its view (null when the engine had none), and where auto-compaction runs once known.
@@ -101,6 +105,8 @@ declare module 'claude-code' {
       notices: SlotNotice[]
       // The section the Usage view leads with (a meter mod's command asked for it), or null: Limits first.
       focus: string | null
+      // The Usage view's folds a press opened (the allowance's details, a row's details and commands), by id.
+      open: string[]
       // The window by category for the Usage page the MODZ hub draws, read outside its drawing (page.ts).
       breakdown: HudBreakdown | null
     }

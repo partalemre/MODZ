@@ -42,3 +42,12 @@ export function fmtTok(n: number): string {
   if (n >= 1e6) return decimal((n / 1e6).toFixed(1)) + 'M'
   return n >= 1000 ? Math.round(n / 1000) + 'k' : String(n)
 }
+
+// The short count hud-pro's memory figure uses (`363,1k`, `1,2M`): one decimal at most, none when it is zero.
+const shortDecimal = (n: number): string => decimal(n.toFixed(1).replace(/\.0$/, ''))
+
+/** A token count as the Usage view says it everywhere: `363,1k`, `1,2M`, `640`. */
+export function fmtCount(n: number): string {
+  if (n >= 1e6) return `${shortDecimal(n / 1e6)}M`
+  return n >= 1000 ? `${shortDecimal(n / 1000)}k` : String(Math.round(n))
+}

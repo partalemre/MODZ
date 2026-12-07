@@ -9,7 +9,7 @@ function setLang(value) {
 }
 const pick = (table) => table[current];
 
-const TR = {
+const TR$1 = {
   percent: (value) => `%${value}`,
   decimal: (fixed) => fixed.replace(".", ","),
   fiveHour: "5 saatlik",
@@ -61,7 +61,7 @@ const TR = {
   sectionEmpty: "Bütçe yok. /budget 20% yazarsan, bu sohbet 5 saatlik kullanım hakkından 20 puan harcayınca (5 saatlik hak yoksa haftalıktan) sonraki mesajından önce sorar; /budget $5 dolar sayar, abonelikte bu liste fiyatıyla bir tahmindir.",
   sectionOff: "session-budget kapalı: uyarı, devam sorusu ve yardımcı ajan freni yok. /session-budget on ile açılır."
 };
-const EN = {
+const EN$1 = {
   percent: (value) => `${value}%`,
   decimal: (fixed) => fixed,
   fiveHour: "5-hour",
@@ -113,7 +113,7 @@ const EN = {
   sectionEmpty: "No budget set. With /budget 20%, once this chat has used 20 points of the 5-hour usage allowance (the weekly one where there is no 5-hour one), it asks before your next message goes; /budget $5 counts dollars, an estimate at list prices on a subscription.",
   sectionOff: "session-budget is off: no warning, no continue question, no helper-agent brake. /session-budget on turns it back on."
 };
-const words = () => pick({ en: EN, tr: TR });
+const words = () => pick({ en: EN$1, tr: TR$1 });
 
 const BRAKE_DEFAULT = 85;
 const ACK_POINTS = 5;
@@ -670,6 +670,57 @@ function pinned(site, tree) {
   return pinNode(tree, ctx);
 }
 
+const EN = {
+  budget: "Budget",
+  brake: "Helper-agent brake",
+  none: "none",
+  off: "off",
+  budgetHint: "A spending cap on this chat: once it is used up, it asks before your next message goes.",
+  modOffHint: "The budget warning, its question and the helper-agent brake are all off.",
+  brakeOn: (at) => `on · asks at ${at}%`,
+  brakeHint: (isWeekly) => `Asks before a helper agent starts once the ${isWeekly ? "weekly" : "5-hour"} allowance is nearly used up.`,
+  setCommands: [
+    { text: "/budget 20%", says: "Set aside 20 points of the 5-hour allowance (the weekly one where there is none)" },
+    { text: "/budget $5", says: "Set aside $5 (on a subscription, an estimate at list prices)" }
+  ],
+  changeCommands: [
+    { text: "/budget 20%", says: "Change the budget" },
+    { text: "/budget off", says: "Remove the budget" }
+  ],
+  turnOn: [{ text: "/session-budget on", says: "Turn the budget warning and the brake back on" }],
+  brakeOnCommands: (higher) => [
+    { text: `/budget brake ${higher}`, says: `Ask later, at ${higher}%` },
+    { text: "/budget brake off", says: "Turn the brake off" }
+  ],
+  brakeOffCommands: (at) => [{ text: `/budget brake ${at}`, says: `Turn the brake on: it asks at ${at}%` }]
+};
+const TR = {
+  budget: "Bütçe",
+  brake: "Yardımcı ajan freni",
+  none: "yok",
+  off: "kapalı",
+  budgetHint: "Bu sohbete bir harcama sınırı koyar; dolunca sonraki mesajından önce sorar.",
+  modOffHint: "Bütçe uyarısı, devam sorusu ve yardımcı ajan freni kapalı.",
+  brakeOn: (at) => `açık · %${at} dolunca sorar`,
+  brakeHint: (isWeekly) => `${isWeekly ? "Haftalık" : "5 saatlik"} kullanım hakkı dolmak üzereyken bir yardımcı ajan başlamadan önce sorar.`,
+  setCommands: [
+    { text: "/budget 20%", says: "5 saatlik kullanım hakkından 20 puan ayır (5 saatlik hak yoksa haftalıktan)" },
+    { text: "/budget $5", says: "5 dolar ayır (abonelikte liste fiyatıyla bir tahmin)" }
+  ],
+  changeCommands: [
+    { text: "/budget 20%", says: "Bütçeyi değiştir" },
+    { text: "/budget off", says: "Bütçeyi kaldır" }
+  ],
+  turnOn: [{ text: "/session-budget on", says: "Bütçe uyarısını ve freni yeniden aç" }],
+  brakeOnCommands: (higher) => [
+    { text: `/budget brake ${higher}`, says: `Daha geç, %${higher} dolunca sorsun` },
+    { text: "/budget brake off", says: "Freni kapat" }
+  ],
+  brakeOffCommands: (at) => [{ text: `/budget brake ${at}`, says: `Freni aç: %${at} dolunca sorar` }]
+};
+const rowWords = () => pick({ en: EN, tr: TR });
+
+const BRAKE_STEP = 5;
 function toneOf(budget) {
   if (budget === null)
     return "neutral";
@@ -678,17 +729,39 @@ function toneOf(budget) {
     return "danger";
   return ratio >= WARN_RATIO ? "warn" : "neutral";
 }
+function budgetRow(spec) {
+  const say = rowWords();
+  const base = { id: "budget", name: say.budget, hint: say.budgetHint };
+  if (spec.budget === null)
+    return { ...base, value: say.none, commands: say.setCommands };
+  const eta = etaText(etaMinutes(spec.budget, spec.nowMs));
+  return { ...base, value: describe(spec.budget), tone: toneOf(spec.budget), ...eta === "" ? {} : { note: eta }, commands: say.changeCommands };
+}
+function brakeRow(spec) {
+  const say = rowWords();
+  const isWeekly = spec.isWeeklyBrake === true;
+  const base = { id: "brake", name: say.brake, hint: say.brakeHint(isWeekly) };
+  if (spec.brakeAt === null)
+    return { ...base, value: say.off, commands: say.brakeOffCommands(BRAKE_DEFAULT) };
+  const later = Math.min(spec.brakeAt + BRAKE_STEP, MAX_PERCENT$1);
+  const [askLater, turnOff] = say.brakeOnCommands(later);
+  const commands = [...later > spec.brakeAt && askLater !== undefined ? [askLater] : [], ...turnOff === undefined ? [] : [turnOff]];
+  return { ...base, value: say.brakeOn(spec.brakeAt), commands };
+}
 function budgetSection(spec) {
   const says = words();
   const base = { id: "budget", title: says.eyebrow, at: 0 };
-  if (!spec.isEnabled)
-    return { ...base, lines: [says.sectionOff], tone: "neutral", isEmpty: true };
+  if (!spec.isEnabled) {
+    const off = { id: "budget", name: rowWords().budget, value: rowWords().off, hint: rowWords().modOffHint, commands: rowWords().turnOn };
+    return { ...base, lines: [says.sectionOff], tone: "neutral", isEmpty: true, rows: [off] };
+  }
+  const rows = [budgetRow(spec), brakeRow(spec)];
   const brake = says.brakeState(spec.brakeAt, spec.isWeeklyBrake === true);
   if (spec.budget === null)
-    return { ...base, lines: [says.sectionEmpty, brake], tone: "neutral", isEmpty: true };
+    return { ...base, lines: [says.sectionEmpty, brake], tone: "neutral", isEmpty: true, rows };
   const eta = etaText(etaMinutes(spec.budget, spec.nowMs));
   const head = says.status(describe(spec.budget));
-  return { ...base, lines: [eta === "" ? head : `${head} · ${eta}`, brake], tone: toneOf(spec.budget) };
+  return { ...base, lines: [eta === "" ? head : `${head} · ${eta}`, brake], tone: toneOf(spec.budget), rows };
 }
 
 const BUDGET = "budget";

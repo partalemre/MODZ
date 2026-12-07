@@ -3,7 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import { changedSpans, countChanges, diffLines } from '../hooks/diff'
 import { buildPrompt, notesFromMessages, parseReply, shortLine, unexplained } from '../hooks/explain'
 import { currentStep, planAfter } from '../hooks/plan'
-import { diffSvg } from '../hooks/diff-svg'
+import { diffSvg, piecesOf } from '../hooks/diff-svg'
 import { fit, wrap } from '../hooks/ui/svg'
 
 test('an Edit diff keeps one line of context and marks the skipped run', () => {
@@ -106,11 +106,34 @@ test('svg text fits its room and wraps into at most the lines asked for', () => 
   expect(lines[1]?.endsWith('…')).toBe(true)
 })
 
-test('a diff line longer than the pane widens the drawing instead of being cut', () => {
-  const long = `const message = ${'"x" + '.repeat(30)}"end"`
+test('a diff line longer than the pane goes on under itself at the pane\'s width, never wider', () => {
+  const long = `const message = ${'"x" + '.repeat(10)}"end"`
   const narrow = diffSvg({ lines: [{ op: '+', t: long }], width: 300, theme: 'dark' })
-  expect(narrow.contentWidth).toBeGreaterThan(300)
+  const short = diffSvg({ lines: [{ op: '+', t: 'short' }], width: 300, theme: 'dark' })
+  expect(narrow.source).toContain('width="300"')
   expect(narrow.source).toContain('"end"'.replace(/"/g, '&quot;'))
   expect(narrow.source).not.toContain('…')
-  expect(diffSvg({ lines: [{ op: '+', t: 'short' }], width: 300, theme: 'dark' }).contentWidth).toBe(300)
+  expect(narrow.height).toBeGreaterThan(short.height)
+  // A line past four rows is cut there.
+  expect(diffSvg({ lines: [{ op: '+', t: 'y'.repeat(2000) }], width: 300, theme: 'dark' }).source).toContain('…')
+})
+
+test('Claude\'s line on an edit is kept whole, not cut at a row\'s length', () => {
+  const line = "Sohbetin bellek kullanımını tek bir doğru değerle (breakdown'daki rawMaxTokens) gösterir, böylece iki sayı arasında kalan fark artık iki ayrı yerde görünmez"
+  const messages = [{ role: 'assistant', text: `${line}.`, toolUses: [{ tool_use_id: 'e1', tool: 'Edit' }] }]
+
+  expect(notesFromMessages(messages as any, new Set(['e1'])).get('e1')).toBe(line)
+  expect(parseReply(`1: ${line}.`, [0]).get(0)).toBe(line)
+})
+
+test('wrapped rows rejoin into the line, never break in its indentation or inside an emoji', () => {
+  const line = '        const greeting = `Hi ${name}, welcome back to the station; your last visit was a while ago`'
+  const rows = piecesOf(line, 30)
+  expect(rows.map(row => row.text).join('')).toBe(line)
+  expect(rows[0]?.text.trim()).not.toBe('')
+  rows.forEach(row => expect(line.slice(row.from, row.from + row.text.length)).toBe(row.text))
+  const emoji = `${'a'.repeat(29)}😀 and more words after it`
+  const split = piecesOf(emoji, 30)
+  expect(split.map(row => row.text).join('')).toBe(emoji)
+  expect(split.every(row => !/[\uD800-\uDBFF]$/.test(row.text))).toBe(true)
 })

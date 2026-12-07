@@ -615,6 +615,44 @@ function withClearNames(projects) {
   return projects.map((project) => counts.get(project.name) === 1 ? project : { ...project, name: project.root.split(/[\\/]/).slice(-2).join("/") });
 }
 
+const ENGINE_TAGS = [
+  "task-notification",
+  "system-reminder",
+  "command-name",
+  "command-message",
+  "command-args",
+  "local-command-stdout",
+  "local-command-stderr",
+  "local-command-caveat",
+  "ci-monitor-event",
+  "side-sessions-event",
+  "scheduled-task",
+  "ide_opened_file",
+  "ide_selection",
+  "bash-input",
+  "bash-stdout",
+  "bash-stderr",
+  "user-prompt-submit-hook",
+  "persisted-output",
+  "tool_use_error"
+];
+const NOTICE_LINE = "[SYSTEM NOTIFICATION - NOT USER INPUT]";
+const ENGINE_OPEN = new RegExp(`^<(?:${ENGINE_TAGS.join("|")})(?=[\\s>/]|$)`);
+const SAID = {
+  helperDone: ["Helper finished: {x}", "Yardımcı bitti: {x}"],
+  helperFailed: ["Helper failed: {x}", "Yardımcı başarısız oldu: {x}"],
+  helperStopped: ["Helper stopped: {x}", "Yardımcı durduruldu: {x}"],
+  helperNews: ["News from a helper: {x}", "Yardımcıdan haber: {x}"],
+  jobDone: ["Background job finished: {x}", "Arka plan işi bitti: {x}"],
+  jobFailed: ["Background job failed: {x}", "Arka plan işi başarısız oldu: {x}"],
+  jobStopped: ["Background job stopped: {x}", "Arka plan işi durduruldu: {x}"],
+  command: ["{x} command", "{x} komutu"],
+  automatic: ["Automatic turn", "Otomatik tur"]
+};
+new RegExp(`^(?:${Object.values(SAID).flatMap((entry) => [...entry]).map((form) => form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace("\\{x\\}", ".+")).join("|")})$`);
+const hasEngineTag = (text) => ENGINE_OPEN.test(text.trimStart());
+const isMachineText = (text) => hasEngineTag(text) || text.trimStart().startsWith(NOTICE_LINE);
+
 const MAX_PROMPT = 400;
 const MAX_REPLY = 600;
 const LIST_TOOLS = { desk: "mcp__ccd_turn__update_plan", todo: "TodoWrite", create: "TaskCreate", update: "TaskUpdate", wrap: "mcp__ccd_turn__wrap_up" };
@@ -692,7 +730,7 @@ function chatPlanOf(text) {
 const LIST_TOOL_NAMES = Object.values(LIST_TOOLS);
 const isOwnPrompt = (text) => {
   const start = text.trimStart();
-  return start !== "" && !start.startsWith("<") && !start.startsWith("[Request interrupted");
+  return start !== "" && !start.startsWith("<") && !start.startsWith("[Request interrupted") && !isMachineText(start);
 };
 function leftOffOf(text, title) {
   const out = { title, prompt: "", reply: "", recap: "", tasks: [], at: "" };

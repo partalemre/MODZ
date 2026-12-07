@@ -1,9 +1,12 @@
 import type { RenderElement } from 'claude-code'
 
 import type { ContextView, Segment } from './breakdown'
-import { compact, sparkText } from './format'
+import { compact, CONTEXT, percentText, sparkText, toneOf } from './format'
 import type { Ui } from './line'
+import { memoryOf } from './memory'
+import { pageWords } from './page-words'
 import { motion } from './pane-motion'
+import { terminalColor } from './theme'
 import { contextSvg } from './svg-context'
 import { words } from './words'
 import type { HudCompacted, HudContext } from '../types'
@@ -83,11 +86,15 @@ function legendLines(view: ContextView): string[] {
     .filter(line => line !== '')
 }
 
-function metaOf(card: CardView): string {
-  if (card.view !== null) return words().estimate(compact(card.view.usedTokens), compact(card.view.total))
-  if (card.context !== null) return `${compact(card.context.tokens)} / ${compact(card.context.window)}`
+// The size beside the heading, and the percent large: both of the one true whole (memory.ts).
+function figuresOf(card: CardView) {
+  const memory = memoryOf(card)
+  if (memory === null) return { meta: '', value: '', tone: 'neutral' as const }
+  // The same short count every mod uses for it ("363,1k"), with no "~": it is /context's own figure.
+  const meta = memory.window === null ? compact(memory.tokens) : `${compact(memory.tokens)} / ${compact(memory.window)}`
+  const percent = memory.percent
 
-  return ''
+  return { meta, value: percent === null ? '' : percentText(percent), tone: percent === null ? ('neutral' as const) : toneOf({ id: CONTEXT, percent, pace: null }) }
 }
 
 function compactedText(last: HudCompacted | null): string {
@@ -101,11 +108,15 @@ function actions(ui: Ui, card: CardView) {
   const { Box, Button, Text } = ui
   const result = compactedText(card.lastCompact)
   if (card.context === null && result === '') return null
+  // Past the point where summarizing pays, the button says why it is worth a press, in the memory's own tone.
+  const tone = figuresOf(card).tone
+  const worth = tone === 'neutral' || card.isCompacting ? null : terminalColor(tone)
 
   return (
-    <Box flexDirection="row" alignItems="center" columnGap={2} marginTop={1}>
+    <Box flexDirection="row" alignItems="center" columnGap={2} flexWrap="wrap">
       {card.context !== null && !card.isCompacting && <Button key="compact-now" label={words().compactNow} onPress={card.compact} />}
       {card.isCompacting && <Text dimColor>{words().compacting}</Text>}
+      {worth !== null && <Text color={worth}>{pageWords().worthSummarizing}</Text>}
       {result !== '' && <Text dimColor>{result}</Text>}
     </Box>
   )
@@ -119,7 +130,7 @@ function terminalCard(ui: Ui, card: CardView) {
     <Box flexDirection="column">
       <Box flexDirection="row" justifyContent="space-between">
         <Text bold>{words().contextTitle}</Text>
-        <Text dimColor>{metaOf(card)}</Text>
+        <Text dimColor>{[figuresOf(card).value, figuresOf(card).meta].filter(part => part !== '').join(' · ')}</Text>
       </Box>
       {card.view === null ? <Text dimColor>{words().noBreakdown}</Text> : terminalBar(ui, card.view, card.columns)}
       {card.view !== null && legendLines(card.view).map((line, index) => <Text key={`legend-${index}`} dimColor>{line}</Text>)}
@@ -136,7 +147,7 @@ function terminalCard(ui: Ui, card: CardView) {
 function bodyOf(ui: Ui, card: CardView) {
   const Svg = card.svg
   if (Svg === undefined || card.width === undefined) return terminalCard(ui, card)
-  const spec = { view: card.view, turns: card.turns, forecast: card.forecast, meta: metaOf(card), width: card.width }
+  const spec = { view: card.view, turns: card.turns, forecast: card.forecast, width: card.width, ...figuresOf(card) }
   return <Svg key="hud-context" {...motion.pic('hud-context', contextSvg(spec), { shows: spec })} />
 }
 
@@ -144,7 +155,7 @@ export function contextCard(ui: Ui, card: CardView) {
   const { Box } = ui
 
   return (
-    <Box key="context-card" flexDirection="column" marginTop={1}>
+    <Box key="context-card" flexDirection="column" rowGap={1}>
       {bodyOf(ui, card)}
       {actions(ui, card)}
     </Box>

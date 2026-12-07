@@ -4,10 +4,11 @@ import type { EngineInterface, Register } from 'claude-code'
 import { BAND_KEY, band, isBandMode } from './band-mode'
 import { HIDDEN_KEY, onCommand } from './command'
 import { forecastsFrom, forgetBreakdown } from './context'
-import { onDraw } from './draw-hook'
+import { breakdownView, onDraw } from './draw-hook'
 import { accountHistory, addSample, hasLimitsMoved, isHistory, mergeHistory } from './history'
 import { EMPTY_HUB, HUB_PANE, hubOf } from './hub'
 import { setLang } from './lang'
+import { withMemory } from './memory'
 import { gaugeViews } from './model'
 import type { Forecasts } from './model'
 import { paceOf } from './pace'
@@ -97,7 +98,7 @@ async function setup($: EngineInterface): Promise<void> {
   // Said first, so the other meter mods know before they report that their sections show here.
   await $.state.set({ plugin: 'hud-pro', key: 'host' }, true)
   resetSlot()
-  const current = toUsage(await $.session.usage())
+  const current = withMemory(toUsage(await $.session.usage()), await breakdownView($))
   await update($, usageAtom, () => current)
   shownGauges = gaugeViews(current, await $.clock.now(), await forecastsOf($, current))
   await writeHub($, current, true)
@@ -136,7 +137,7 @@ function onUsage(on: On) {
 
   on('session.measure', async ($, e, next) => {
     try {
-      const fresh = toUsage(e)
+      const fresh = withMemory(toUsage(e), await breakdownView($))
       if (!isSame(await read($, usageAtom), fresh)) await update($, usageAtom, () => fresh)
       await noticeHigh($, fresh)
       await record($, fresh)

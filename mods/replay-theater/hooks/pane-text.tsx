@@ -1,4 +1,5 @@
 import { countChanges } from './diff'
+import { isTurnName } from './kit/turn-name'
 import type { Ui } from './facts'
 import { motion } from './pane-motion'
 import { baseName, doingOf, folderOf, pendingSvg, totals } from './pane-svg'
@@ -9,6 +10,14 @@ import { words } from './words'
 // The replay's words on the desktop: native text that wraps to the column and can be selected, never an Svg line cut
 // to "…" (DESIGN.md §10.5). Above the list of edits: what the turn did and what was asked; above the change: which
 // edit, what it did and why. The only drawings near them are the list itself and the loading bar.
+
+// The person's words quoted in italics; a turn the app started is named plainly, as no one said it.
+function askLine(ui: Ui, ask: string) {
+  const { Text } = ui
+  if (ask === '') return null
+
+  return isTurnName(ask) ? <Text key="rt-ask">{ask}</Text> : <Text key="rt-ask" italic>{`“${ask}”`}</Text>
+}
 
 /** "4 edits in 4 files", its line counts and age, and the prompt that started the turn, quoted whole. */
 export function headTree(ui: Ui, model: PaneModel) {
@@ -22,7 +31,7 @@ export function headTree(ui: Ui, model: PaneModel) {
     <Box key="rt-head" flexDirection="column">
       <Text size="heading" weight="semibold">{w.editsInFiles(model.steps.length, sum.files)}</Text>
       <Text dimColor>{facts}</Text>
-      {ask === '' ? null : <Text italic>{`“${ask}”`}</Text>}
+      {askLine(ui, ask)}
     </Box>
   )
 }

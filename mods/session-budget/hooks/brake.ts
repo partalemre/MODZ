@@ -9,7 +9,7 @@ export type BrakeCommand = { kind: 'brake'; at: number | null } | { kind: 'brake
 export const BRAKE_DEFAULT = 85
 // "Continue" lets spawns through until the window has moved this many points more.
 export const ACK_POINTS = 5
-const MAX_PERCENT = 100
+export const MAX_PERCENT = 100
 // Below this the pace alone never asks: early in a window a short burst projects a fill that rarely comes.
 const PACE_FLOOR = 50
 // A pace needs this many readings spread over at least this long, all from the last hour.

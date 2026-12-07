@@ -2,6 +2,8 @@ import { ageText } from './age'
 import type { Handlers } from './actions'
 import { sessionsView, turnsView } from './lists'
 import type { Ui } from './facts'
+import { turnName } from './kit/turn-name'
+import { lang } from './lang'
 import { paneWidth, replayView } from './pane'
 import { words } from './words'
 import type { Replay, ReplayBrowse, ReplaySessions, ReplayTurns, ReplayView } from '../types'
@@ -19,7 +21,7 @@ export type Snapshot = {
   turns: ReplayTurns | null
   now: number
 }
-export type Site = { surface: string; columns: number; inBand: boolean; maxRows: number }
+export type Site = { surface: string; columns: number; inBand: boolean; maxRows: number; isHomed?: boolean }
 
 const NO_TURNS: ReplayTurns = { session: '', status: 'loading', title: '', isCurrent: true, isCut: false, prompts: 0, rows: [] }
 
@@ -36,13 +38,13 @@ export function bodyView(ui: Ui, snap: Snapshot, view: { site: Site; on: Handler
   const { browse, now } = snap
   const theme = snap.view.theme
   if (browse.mode !== 'replay') {
-    const listSite = { surface: site.surface, width: paneWidth(site.columns), theme, isCompact: site.inBand, maxRows: site.maxRows, on }
+    const listSite = { surface: site.surface, width: paneWidth(site), theme, isCompact: site.inBand, maxRows: site.maxRows, on }
     if (browse.mode === 'sessions') return sessionsView(ui, snap.sessions, { shown: browse.shown, site: listSite })
 
     return turnsView(ui, snap.turns ?? NO_TURNS, { shown: browse.shown, now, site: listSite })
   }
   const replay = browse.source === 'past' ? snap.past : snap.replay
-  const model = { steps: replay?.steps ?? [], index: snap.index, explain: replay?.explain ?? 'none', theme, ask: replay?.ask ?? '', age: ageOf(replay, now), byCommands: replay?.byCommands ?? 0 }
+  const model = { steps: replay?.steps ?? [], index: snap.index, explain: replay?.explain ?? 'none', theme, ask: turnName(replay?.ask ?? '', lang()), age: ageOf(replay, now), byCommands: replay?.byCommands ?? 0 }
 
   return replayView(ui, model, { ...site, on })
 }

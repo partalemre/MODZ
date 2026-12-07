@@ -14,6 +14,7 @@ import { pinned } from './pin'
 import { agentCard } from './row-crab'
 import type { AgentCard, CardLine } from './row-crab'
 import { STEP_TOOL, TOOL } from './state'
+import { readSessionCwd } from './kit/session-dirs'
 
 // The `progress` and `step` calls only feed the band and the panel, which already show what they
 // said; their rows ("savvy-progress:progress 2ms") were noise in the transcript. A call that went
@@ -94,7 +95,7 @@ const cardOf = (ui: Ui, card: AgentCard, at: { run: AgentRun; links: LinkAt }) =
 // `spots` come at work first (crewAt); each is drawn from its own card value, read here so only its writes redraw it.
 async function crewOf(ui: Ui, $: Parameters<typeof cardsOf>[0], where: { spots: readonly PlacedSpot[]; row?: string }) {
   const row = where.row ?? ''
-  const [at, cwd] = await Promise.all([read($, minute), $.session.cwd().catch(() => '')])
+  const [at, cwd] = await Promise.all([read($, minute), readSessionCwd($)])
   const runs = new Map((await cardsOf($, where.spots)).map(run => [run.id, run]))
   return where.spots.flatMap((spot, i) => {
     const run = runs.get(spot.id)

@@ -8,6 +8,7 @@ import { isPreviewOff, type Peek } from './kit/file-peek'
 import type { StepFiles } from './buttons'
 import { pick } from './lang'
 import { stepPath } from './pane-text'
+import { readSessionCwd } from './kit/session-dirs'
 
 const PEEKS = { plugin: 'replay-theater', key: 'peeks' } as const
 const glue = fileGlue()
@@ -30,7 +31,7 @@ export type StepRead = { peeks: Record<string, Peek>; isCardless: boolean; cwd: 
 
 /** What the card needs read, in one round the pane puts beside its own reads (a busy worker waits per await). */
 export async function readStepFiles($: EngineInterface): Promise<StepRead> {
-  const [saved, preview, cwd] = await Promise.all([$.state.get(PEEKS), $.env.get('MODZ_PREVIEW'), $.session.cwd()])
+  const [saved, preview, cwd] = await Promise.all([$.state.get(PEEKS), $.env.get('MODZ_PREVIEW'), readSessionCwd($)])
   return { peeks: saved.value ?? {}, isCardless: isPreviewOff(preview), cwd }
 }
 

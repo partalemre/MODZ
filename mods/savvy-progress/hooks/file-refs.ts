@@ -7,6 +7,7 @@ import { fileGlue, type GlueIo } from './kit/file-glue'
 import { isPreviewOff } from './kit/file-peek'
 import type { FileRefs } from './rows'
 import { t } from './i18n'
+import { readSessionCwd } from './kit/session-dirs'
 
 const PEEKS = { plugin: 'savvy-progress', key: 'peeks' } as const
 const glue = fileGlue()
@@ -27,7 +28,7 @@ function ioOf($: EngineInterface): GlueIo {
 
 /** The files' cards as read so far, and the press that opens one; asks for the rest in the background. */
 export async function fileRefsOf($: EngineInterface, paths: readonly string[]): Promise<FileRefs> {
-  const [saved, preview, now, cwd] = await Promise.all([$.state.get(PEEKS), $.env.get('MODZ_PREVIEW'), $.clock.now(), $.session.cwd().catch(() => '')])
+  const [saved, preview, now, cwd] = await Promise.all([$.state.get(PEEKS), $.env.get('MODZ_PREVIEW'), $.clock.now(), readSessionCwd($)])
   const isCardless = isPreviewOff(preview)
   if (!isCardless) glue.want(ioOf($), paths, now)
   const editor = glue.editor()

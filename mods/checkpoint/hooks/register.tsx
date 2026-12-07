@@ -19,6 +19,7 @@ import { words } from './words'
 import type { CheckpointEntry } from '../types'
 import { openUndoFile, undoCards } from './file-refs'
 import { setLang as setKitLang } from './kit/lang'
+import { learnAddedFolders } from './kit/session-dirs'
 
 const PANE = 'checkpoints'
 const TOGGLE = 'checkpoint'
@@ -147,6 +148,8 @@ function hookTurns(on: On): void {
 }
 
 export const register: Register = on => {
+  // What the session counts as its own, for which file names the app opens in Claude (kit/file-side.ts).
+  learnAddedFolders(on)
   hookCommands(on)
   hookTurns(on)
   hookStage(on)

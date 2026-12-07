@@ -25,6 +25,7 @@ import { setMainTranscript } from './about'
 import { isCrewBehind, withoutGone, writeAgents } from './crew-view'
 import { onFoot } from './foot-hook'
 import { syncVillage } from './village-self'
+import { learnAddedFolders } from './kit/session-dirs'
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
 const transcriptAtom = atom({ plugin: 'savvy-progress', key: 'transcript' } as const, '')
@@ -239,6 +240,8 @@ function onHubSources(on: On): void {
 }
 
 export const register: Register = (on, options) => {
+  // What the session counts as its own, for which file names the app opens in Claude (kit/file-side.ts).
+  learnAddedFolders(on)
   // The transcript's path comes with the classic start, and again after /clear, a resume or a fork.
   // Kept in state as well, since a reload runs session.start again but not the classic start.
   on('classic.SessionStart', async ($, e, next) => {

@@ -158,9 +158,14 @@ function paletteOf(props: RowsProps, s: Seg): string[] | undefined {
 }
 
 // The name as a Markdown link, `[name](<file:///abs/path>)`: kit/file-side.ts fileLink, spelled here as a surface
-// module loads alone. Its label escaped, so `__init__.py` and `[id].tsx` stay names.
-const linkText = (label: string, path: string): string =>
-  `[${label.replace(/[\\[\]_*`]/g, ch => `\\${ch}`)}](<file://${path.replace(/[<>\n]/g, encodeURIComponent)}>)`
+// module loads alone. Every punctuation mark of the label escaped, the path's risky characters as %XX, so no name
+// can end the link or make another.
+const LABEL_PUNCT = /[!-/:-@[-`{-~]/g
+const PATH_SPECIAL = /[%<>#?\u0000-\u001f\u007f]/g
+function linkText(label: string, path: string): string {
+  const text = label.replace(/[\r\n]+/g, ' ').replace(LABEL_PUNCT, ch => `\\${ch}`)
+  return `[${text}](<file://${path.replace(PATH_SPECIAL, encodeURIComponent)}>)`
+}
 
 function drawer(props: RowsProps, state: Local, surface: Surface): (s: Seg) => RenderElement {
   const { Box, Markdown, Text } = surface.elements

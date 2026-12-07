@@ -32,6 +32,7 @@ import { words } from './words'
 import type { HubCard } from '../types'
 import { readStepFiles, stepFiles } from './file-refs'
 import { setLang as setKitLang } from './kit/lang'
+import { learnAddedFolders } from './kit/session-dirs'
 
 const pendingAtom = atom({ plugin: 'replay-theater', key: 'pending' } as const, [])
 const replayAtom = atom({ plugin: 'replay-theater', key: 'replay' } as const, null)
@@ -283,6 +284,8 @@ function hookPane(on: On): void {
 }
 
 export const register: Register = on => {
+  // What the session counts as its own, for which file names the app opens in Claude (kit/file-side.ts).
+  learnAddedFolders(on)
   hookSession(on)
   hookCommand(on)
   hookRecording(on)

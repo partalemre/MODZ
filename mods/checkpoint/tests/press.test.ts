@@ -44,7 +44,7 @@ test('desktop: the undo card names its files as links; one inside the session is
   await pane.press({ key: 'cp-undo-refs/checkpoints/s/1' })
   const name = (await pane.find({ key: 'cp-file-src/a.ts' })) as any
   expect(name?.type).toBe('Markdown')
-  expect(name?.props.text).toBe('[a.ts](<file:///w/src/a.ts>)')
+  expect(name?.props.text).toBe('[a\\.ts](<file:///w/src/a.ts>)')
   // The app opens it in Claude's own file pane: the mod takes no press, so it never opens twice.
   expect(name?.props.pressableLinks).toBeUndefined()
   expect(fake.calls.some(call => call.argv.at(-1) === '/w/src/a.ts')).toBe(false)

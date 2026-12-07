@@ -6,6 +6,7 @@ import type { EngineInterface } from 'claude-code'
 import { fileGlue, type GlueIo } from '../kit/file-glue'
 import { isPreviewOff, type Peek } from '../kit/file-peek'
 import { pick } from '../kit/lang'
+import { readSessionCwd } from '../kit/session-dirs'
 
 const PEEKS = { plugin: 'modz', key: 'peeks' } as const
 const glue = fileGlue()
@@ -33,7 +34,7 @@ export type RefsRead = { peeks: Record<string, Peek>; isCardless: boolean; now: 
 
 /** What the cards need read, in one round a page puts beside its own reads (a busy worker waits per await). */
 export async function readFileRefs($: EngineInterface): Promise<RefsRead> {
-  const [saved, preview, now, cwd] = await Promise.all([$.state.get(PEEKS), $.env.get('MODZ_PREVIEW'), $.clock.now(), $.session.cwd().catch(() => '')])
+  const [saved, preview, now, cwd] = await Promise.all([$.state.get(PEEKS), $.env.get('MODZ_PREVIEW'), $.clock.now(), readSessionCwd($)])
   return { peeks: (saved.value ?? {}) as Record<string, Peek>, isCardless: isPreviewOff(preview), now, cwd }
 }
 

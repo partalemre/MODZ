@@ -1,6 +1,7 @@
 import type { EngineInterface } from 'claude-code'
 
 import type { IoHost } from './host'
+import { readSessionCwd } from './kit/session-dirs'
 
 // Files, commands, the clock and the session's environment, as the mod's host reaches them (register.tsx). Each env
 // read names its variable as a literal: the engine admits no other.
@@ -14,7 +15,7 @@ export function ioOf($: EngineInterface): IoHost {
     now: () => $.clock.now(),
     after: (ms, fn) => $.clock.after(ms, fn),
     every: (ms, fn) => $.clock.every(ms, fn),
-    cwd: () => $.session.cwd(),
+    cwd: () => readSessionCwd($),
     sessionId: () => $.session.id(),
     messages: async (agentId, last) => {
       const found = await $.session.messages({ ...(agentId ? { agentId } : {}), as: 'api', ...(last === undefined ? {} : { last }) }).catch(() => [])

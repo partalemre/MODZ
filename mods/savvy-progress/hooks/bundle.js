@@ -7605,6 +7605,11 @@ function draftTree(ui, view, on) {
 }
 
 const SCRATCHPAD = /^(\/private)?\/tmp\/claude-[^/]+\/s\/[^/]+\/scratchpad(\/|$)/;
+const LEARNED_KEY = "__modzSessionFolders";
+const holder = globalThis;
+const learned = holder[LEARNED_KEY] ??= { real: new Map, added: new Set };
+const learnRealFolder = (cwd, real) => void learned.real.set(cwd, real);
+const learnAddedFolder = (dir) => void learned.added.add(dir);
 function absolutePath(path, cwd) {
   const whole = path.startsWith("/") ? path : `${cwd.replace(/\/+$/, "")}/${path}`;
   if (!whole.startsWith("/"))
@@ -7624,18 +7629,21 @@ const isUnder = (path, dir) => {
   const root = dir.replace(/\/+$/, "");
   return root !== "" && (path === root || path.startsWith(`${root}/`));
 };
-const isInsidePath = (path, cwd) => isUnder(path, cwd) || SCRATCHPAD.test(path);
 function fileSide(path, at) {
   const cwd = absolutePath(at.cwd, "/") ?? "";
   const whole = absolutePath(path, cwd);
   if (whole === null || cwd === "/" || cwd === "")
     return "outside";
+  const roots = [cwd, learned.real.get(cwd) ?? cwd, ...learned.added];
+  const isIn = (p) => SCRATCHPAD.test(p) || roots.some((root) => isUnder(p, root));
   const real = at.realPath === undefined ? whole : absolutePath(at.realPath, cwd);
-  return isInsidePath(whole, cwd) && real !== null && isInsidePath(real, cwd) ? "inside" : "outside";
+  return isIn(whole) && real !== null && isIn(real) ? "inside" : "outside";
 }
-const LABEL_SPECIAL = /[\\[\]_*`]/g;
+const LABEL_PUNCT = /[!-/:-@[-`{-~]/g;
+const PATH_SPECIAL = /[%<>#?\u0000-\u001f\u007f]/g;
 function fileLink(label, path) {
-  return `[${label.replace(LABEL_SPECIAL, (ch) => `\\${ch}`)}](<file://${path.replace(/[<>\n]/g, encodeURIComponent)}>)`;
+  const text = label.replace(/[\r\n]+/g, " ").replace(LABEL_PUNCT, (ch) => `\\${ch}`);
+  return `[${text}](<file://${path.replace(PATH_SPECIAL, encodeURIComponent)}>)`;
 }
 
 const FILE_HREF = /\]\(\s*(?:<(file:\/\/[^>\n]+)>|(file:\/\/[^)\s]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/g;
@@ -7993,9 +8001,10 @@ function openCommand(os, target) {
   const env = { PANE_OPEN_TARGET: /^[a-z][a-z0-9+.-]*:\/\//i.test(target) ? target : target.replace(/\//g, "\\") };
   return { argv: ["powershell", "-NoProfile", "-NonInteractive", "-Command", WIN_OPEN], init: { timeoutMs: OPEN_MS, env } };
 }
+const RUNNERS = /^(terminal|iterm2?|script editor|automator)$/i;
 function chosenEditor(setting) {
   const name = typeof setting === "string" ? setting.trim().replace(/\.app$/i, "") : "";
-  return name === "" || isXcodeName(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
+  return name === "" || isXcodeName(name) || RUNNERS.test(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
 }
 const NOTES = {
   en: {
@@ -8162,14 +8171,49 @@ function paintVars(isLight) {
 }
 Object.keys(paintVars());
 
+const TOKEN_SHAPE = new RegExp([
+  "-----BEGIN ",
+  String.raw`\bsk-[A-Za-z0-9_-]{16,}`,
+  String.raw`\bsk_(live|test)_[A-Za-z0-9]{10,}`,
+  String.raw`\bgh[pousr]_[A-Za-z0-9]{20,}`,
+  String.raw`\bgithub_pat_[A-Za-z0-9_]{20,}`,
+  String.raw`\bxox[abprs]-[A-Za-z0-9-]{10,}`,
+  String.raw`\bAKIA[0-9A-Z]{16}\b`,
+  String.raw`\bnpm_[A-Za-z0-9]{36}\b`,
+  String.raw`\bAIza[0-9A-Za-z_-]{35}\b`,
+  String.raw`\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}`,
+  String.raw`\bauthorization:\s*bearer\s+\S{8,}`,
+  String.raw`\b[a-z][a-z0-9+.-]*://[^\s:/@]+:[^\s/@]{3,}@`,
+  String.raw`\b(mysql|mysqldump|psql)\b[^\n]*\s-p\S{3,}`
+].join("|"), "i");
+const PAIR = /["']?([A-Za-z_][\w.-]*)["']?\s*[:=]\s*("[^"\n]*"|'[^'\n]*'|[^\s,;#(){}<>]+)/g;
+const KEY_WORDS = new Set(["key", "token", "secret", "password", "passwd", "authorization"]);
+const ABOUT = /^(hint|label|too.*|placeholder)$/;
+const CODE_WORDS = new Set(["string", "number", "boolean", "any", "unknown", "null", "undefined", "true", "false", "none"]);
+const MIN_VALUE = 4;
+const partsOf = (name) => name.split(/[_.-]+/).flatMap((part) => part.split(/(?<=[a-z0-9])(?=[A-Z])/)).map((part) => part.toLowerCase()).filter(Boolean);
+function isKeyName(name) {
+  const parts = partsOf(name);
+  const last = parts.at(-1) ?? "";
+  if (parts.length === 1 && last === "key")
+    return false;
+  return parts.some((part) => KEY_WORDS.has(part)) && !ABOUT.test(last);
+}
+function isCodeValue(value, name) {
+  if (/^["']/.test(value))
+    return false;
+  if (CODE_WORDS.has(value.toLowerCase()))
+    return true;
+  if (/^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)+$/.test(value) || /^[a-z]+[A-Z]\w*$/.test(value))
+    return true;
+  return /^[\d_.]+$/.test(value) && !KEY_WORDS.has(partsOf(name).at(-1) ?? "");
+}
+const isKeyPair = (name, value) => isKeyName(name) && value.replace(/^["']|["']$/g, "").length >= MIN_VALUE && !isCodeValue(value, name);
+const looksSecret = (text) => TOKEN_SHAPE.test(text) || [...text.matchAll(PAIR)].some(([, name = "", value = ""]) => isKeyPair(name, value));
+
 const PEEK = { lines: 8, cols: 72, headBytes: 4096, wholeMax: 16384, thumbPx: 240, thumbMax: 48000, pathCols: 48 };
 const SECRET_NAME = /^(\.env(?!\.(example|sample|template|dist)$)(\..+)?|\.envrc|\.dev\.vars|\.vault-token|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.git-credentials|\.credentials\.json|\.claude\.json|\.htpasswd|\.zshrc|\.zprofile|\.zshenv|\.bashrc|\.bash_profile|\.profile|terraform\.tfstate(\..+)?|id_(rsa|dsa|ecdsa|ed25519)(\..+)?|credentials(\..+)?|secrets?(\..+)?|.*\.(pem|key|p12|pfx|jks|keystore|ovpn|kdbx|asc|gpg|tfvars)|service[-_]?account.*\.json)$/i;
 const SECRET_DIR = /(^|\/)(\.ssh|\.gnupg|\.aws|\.docker|\.kube)\/|(^|\/)\.config\/gh\/hosts\.yml$|(^|\/)\.claude\/settings[^/]*\.json$/i;
-const TOKEN_SHAPE = /-----BEGIN |\bsk-[A-Za-z0-9_-]{16,}|\bsk_(live|test)_[A-Za-z0-9]{10,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bxox[abprs]-[A-Za-z0-9-]{10,}|\bAKIA[0-9A-Z]{16}\b|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/;
-const KEY_NAME = String.raw`[\w.-]*(?:token|secret|passw(?:or)?d|auth(?!or(?:s|ed)?\b)|[a-z0-9][_.-]?key\b|\bkey[_.-]\w)[\w.-]*`;
-const CODE_WORD$1 = "string|number|boolean|any|unknown|null|undefined|true|false|none";
-const KEY_VALUE = String.raw`(?:["'][^"'\n]{4,}["']|(?!(?:${CODE_WORD$1})\b)(?![\d_.]+[ \t]*$)[^\s"'#,;(){}<>]{4,}[ \t]*(?:#.*)?$)`;
-const KEY_LINE = new RegExp(String.raw`["']?${KEY_NAME}["']?\s*[:=]\s*${KEY_VALUE}`, "im");
 const IMAGE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp)$/i;
 const KNOWN_BINARY = /\.(pdf|zip|gz|tgz|bz2|xz|7z|rar|tar|mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg|woff2?|ttf|otf|ico|icns|dmg|pkg|exe|dll|so|dylib|wasm|sqlite3?|db|jar|class|o|a|bin|psd|sketch|fig|docx?|xlsx?|pptx?|numbers|pages|flp)$/i;
 const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u2028\u2029]/g;
@@ -8183,7 +8227,6 @@ const YEAR_DAYS = 365;
 const isSecretPath = (path) => SECRET_NAME.test(path.split("/").pop() ?? path) || SECRET_DIR.test(path);
 const isImagePath = (path) => IMAGE.test(path);
 const isKnownBinary = (path) => KNOWN_BINARY.test(path);
-const looksSecret = (text) => TOKEN_SHAPE.test(text) || KEY_LINE.test(text);
 const BAD_CHAR_SHARE = 50;
 const looksBinary = (text) => text.includes("\x00") || (text.match(/\uFFFD/g)?.length ?? 0) > text.length / BAD_CHAR_SHARE;
 function firstLines(text, cap = PEEK) {
@@ -8346,12 +8389,12 @@ function fileRef(ui, o) {
     ...o.isQuiet ? { dimColor: true } : {},
     ...press
   });
-  const line = o.after?.some(Boolean) ? h(Box, {
+  const line = o.before || o.after?.some(Boolean) ? h(Box, {
     flexDirection: "row",
     columnGap: 1,
     flexWrap: "wrap",
     alignItems: "center"
-  }, name, o.after) : name;
+  }, o.before ?? null, name, o.after) : name;
   const foot = footOf$1(o.path, { isInside, ...o.editor ? { editor: o.editor } : {} });
   const card = { ...o.peek ? { peek: o.peek } : {}, ...o.isCardless ? { isCardless: true } : {}, ...o.isAbove ? { isAbove: true } : {}, ...o.ground ? { ground: o.ground } : {}, ...foot ? { foot } : {} };
   return withPreview(ui, { key: `${o.key}-ref`, now: o.now, children: line, ...card });
@@ -9211,6 +9254,34 @@ async function makeThumbDir(io) {
   return made?.exitCode === 0 ? `${tmp}/modz-thumbs` : undefined;
 }
 
+const resolved = new Set;
+async function learnReal($, cwd) {
+  const real = (await $.fs.stat(cwd, { resolve: true }).catch(() => null))?.realPath;
+  if (real !== undefined)
+    learnRealFolder(cwd, real);
+}
+async function readSessionCwd($) {
+  const cwd = await $.session.cwd().catch(() => "");
+  if (cwd !== "" && !resolved.has(cwd)) {
+    resolved.add(cwd);
+    learnReal($, cwd);
+  }
+  return cwd;
+}
+async function learnAdded($, dir) {
+  learnAddedFolder(dir);
+  const real = (await $.fs.stat(dir, { resolve: true }).catch(() => null))?.realPath;
+  if (real !== undefined && real !== dir)
+    learnAddedFolder(real);
+}
+function learnAddedFolders(on) {
+  on("classic.DirectoryAdded", async ($, e, next) => {
+    const done = await next(e);
+    await learnAdded($, e.directory);
+    return done;
+  });
+}
+
 const PEEKS = { plugin: "savvy-progress", key: "peeks" };
 const glue = fileGlue();
 function ioOf($) {
@@ -9227,7 +9298,7 @@ function ioOf($) {
   };
 }
 async function fileRefsOf($, paths) {
-  const [saved, preview, now, cwd] = await Promise.all([$.state.get(PEEKS), $.env.get("MODZ_PREVIEW"), $.clock.now(), $.session.cwd().catch(() => "")]);
+  const [saved, preview, now, cwd] = await Promise.all([$.state.get(PEEKS), $.env.get("MODZ_PREVIEW"), $.clock.now(), readSessionCwd($)]);
   const isCardless = isPreviewOff(preview);
   if (!isCardless)
     glue.want(ioOf($), paths, now);
@@ -9985,7 +10056,7 @@ const cardOf = (ui, card, at) => {
 };
 async function crewOf(ui, $, where) {
   const row = where.row ?? "";
-  const [at, cwd] = await Promise.all([read($, minute$1), $.session.cwd().catch(() => "")]);
+  const [at, cwd] = await Promise.all([read($, minute$1), readSessionCwd($)]);
   const runs = new Map((await cardsOf($, where.spots)).map((run) => [run.id, run]));
   return where.spots.flatMap((spot, i) => {
     const run = runs.get(spot.id);
@@ -10507,6 +10578,7 @@ function onHubSources(on) {
   }).catch(($, e, next) => next(e));
 }
 const register = (on, options) => {
+  learnAddedFolders(on);
   on("classic.SessionStart", async ($, e, next) => {
     const path = typeof e.transcript_path === "string" ? e.transcript_path : "";
     setMainTranscript(path);

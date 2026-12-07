@@ -6572,6 +6572,11 @@ function draftTree(ui, view, on) {
 }
 
 const SCRATCHPAD = /^(\/private)?\/tmp\/claude-[^/]+\/s\/[^/]+\/scratchpad(\/|$)/;
+const LEARNED_KEY = "__modzSessionFolders";
+const holder = globalThis;
+const learned = holder[LEARNED_KEY] ??= { real: new Map, added: new Set };
+const learnRealFolder = (cwd, real) => void learned.real.set(cwd, real);
+const learnAddedFolder = (dir) => void learned.added.add(dir);
 function absolutePath(path, cwd) {
   const whole = path.startsWith("/") ? path : `${cwd.replace(/\/+$/, "")}/${path}`;
   if (!whole.startsWith("/"))
@@ -6591,18 +6596,21 @@ const isUnder = (path, dir) => {
   const root = dir.replace(/\/+$/, "");
   return root !== "" && (path === root || path.startsWith(`${root}/`));
 };
-const isInsidePath = (path, cwd) => isUnder(path, cwd) || SCRATCHPAD.test(path);
 function fileSide(path, at) {
   const cwd = absolutePath(at.cwd, "/") ?? "";
   const whole = absolutePath(path, cwd);
   if (whole === null || cwd === "/" || cwd === "")
     return "outside";
+  const roots = [cwd, learned.real.get(cwd) ?? cwd, ...learned.added];
+  const isIn = (p) => SCRATCHPAD.test(p) || roots.some((root) => isUnder(p, root));
   const real = at.realPath === undefined ? whole : absolutePath(at.realPath, cwd);
-  return isInsidePath(whole, cwd) && real !== null && isInsidePath(real, cwd) ? "inside" : "outside";
+  return isIn(whole) && real !== null && isIn(real) ? "inside" : "outside";
 }
-const LABEL_SPECIAL = /[\\[\]_*`]/g;
+const LABEL_PUNCT = /[!-/:-@[-`{-~]/g;
+const PATH_SPECIAL = /[%<>#?\u0000-\u001f\u007f]/g;
 function fileLink(label, path) {
-  return `[${label.replace(LABEL_SPECIAL, (ch) => `\\${ch}`)}](<file://${path.replace(/[<>\n]/g, encodeURIComponent)}>)`;
+  const text = label.replace(/[\r\n]+/g, " ").replace(LABEL_PUNCT, (ch) => `\\${ch}`);
+  return `[${text}](<file://${path.replace(PATH_SPECIAL, encodeURIComponent)}>)`;
 }
 
 const FILE_HREF = /\]\(\s*(?:<(file:\/\/[^>\n]+)>|(file:\/\/[^)\s]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/g;
@@ -7032,9 +7040,10 @@ function openCommand(os, target) {
   const env = { PANE_OPEN_TARGET: /^[a-z][a-z0-9+.-]*:\/\//i.test(target) ? target : target.replace(/\//g, "\\") };
   return { argv: ["powershell", "-NoProfile", "-NonInteractive", "-Command", WIN_OPEN], init: { timeoutMs: OPEN_MS, env } };
 }
+const RUNNERS = /^(terminal|iterm2?|script editor|automator)$/i;
 function chosenEditor(setting) {
   const name = typeof setting === "string" ? setting.trim().replace(/\.app$/i, "") : "";
-  return name === "" || isXcodeName(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
+  return name === "" || isXcodeName(name) || RUNNERS.test(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
 }
 const NOTES = {
   en: {
@@ -7201,14 +7210,49 @@ function paintVars(isLight) {
 }
 Object.keys(paintVars());
 
+const TOKEN_SHAPE = new RegExp([
+  "-----BEGIN ",
+  String.raw`\bsk-[A-Za-z0-9_-]{16,}`,
+  String.raw`\bsk_(live|test)_[A-Za-z0-9]{10,}`,
+  String.raw`\bgh[pousr]_[A-Za-z0-9]{20,}`,
+  String.raw`\bgithub_pat_[A-Za-z0-9_]{20,}`,
+  String.raw`\bxox[abprs]-[A-Za-z0-9-]{10,}`,
+  String.raw`\bAKIA[0-9A-Z]{16}\b`,
+  String.raw`\bnpm_[A-Za-z0-9]{36}\b`,
+  String.raw`\bAIza[0-9A-Za-z_-]{35}\b`,
+  String.raw`\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}`,
+  String.raw`\bauthorization:\s*bearer\s+\S{8,}`,
+  String.raw`\b[a-z][a-z0-9+.-]*://[^\s:/@]+:[^\s/@]{3,}@`,
+  String.raw`\b(mysql|mysqldump|psql)\b[^\n]*\s-p\S{3,}`
+].join("|"), "i");
+const PAIR = /["']?([A-Za-z_][\w.-]*)["']?\s*[:=]\s*("[^"\n]*"|'[^'\n]*'|[^\s,;#(){}<>]+)/g;
+const KEY_WORDS = new Set(["key", "token", "secret", "password", "passwd", "authorization"]);
+const ABOUT = /^(hint|label|too.*|placeholder)$/;
+const CODE_WORDS = new Set(["string", "number", "boolean", "any", "unknown", "null", "undefined", "true", "false", "none"]);
+const MIN_VALUE = 4;
+const partsOf$1 = (name) => name.split(/[_.-]+/).flatMap((part) => part.split(/(?<=[a-z0-9])(?=[A-Z])/)).map((part) => part.toLowerCase()).filter(Boolean);
+function isKeyName(name) {
+  const parts = partsOf$1(name);
+  const last = parts.at(-1) ?? "";
+  if (parts.length === 1 && last === "key")
+    return false;
+  return parts.some((part) => KEY_WORDS.has(part)) && !ABOUT.test(last);
+}
+function isCodeValue(value, name) {
+  if (/^["']/.test(value))
+    return false;
+  if (CODE_WORDS.has(value.toLowerCase()))
+    return true;
+  if (/^[A-Za-z_$][\w$]*(\.[A-Za-z_$][\w$]*)+$/.test(value) || /^[a-z]+[A-Z]\w*$/.test(value))
+    return true;
+  return /^[\d_.]+$/.test(value) && !KEY_WORDS.has(partsOf$1(name).at(-1) ?? "");
+}
+const isKeyPair = (name, value) => isKeyName(name) && value.replace(/^["']|["']$/g, "").length >= MIN_VALUE && !isCodeValue(value, name);
+const looksSecret = (text) => TOKEN_SHAPE.test(text) || [...text.matchAll(PAIR)].some(([, name = "", value = ""]) => isKeyPair(name, value));
+
 const PEEK$1 = { lines: 8, cols: 72, headBytes: 4096, wholeMax: 16384, thumbPx: 240, thumbMax: 48000, pathCols: 48 };
 const SECRET_NAME = /^(\.env(?!\.(example|sample|template|dist)$)(\..+)?|\.envrc|\.dev\.vars|\.vault-token|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.git-credentials|\.credentials\.json|\.claude\.json|\.htpasswd|\.zshrc|\.zprofile|\.zshenv|\.bashrc|\.bash_profile|\.profile|terraform\.tfstate(\..+)?|id_(rsa|dsa|ecdsa|ed25519)(\..+)?|credentials(\..+)?|secrets?(\..+)?|.*\.(pem|key|p12|pfx|jks|keystore|ovpn|kdbx|asc|gpg|tfvars)|service[-_]?account.*\.json)$/i;
 const SECRET_DIR = /(^|\/)(\.ssh|\.gnupg|\.aws|\.docker|\.kube)\/|(^|\/)\.config\/gh\/hosts\.yml$|(^|\/)\.claude\/settings[^/]*\.json$/i;
-const TOKEN_SHAPE = /-----BEGIN |\bsk-[A-Za-z0-9_-]{16,}|\bsk_(live|test)_[A-Za-z0-9]{10,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bxox[abprs]-[A-Za-z0-9-]{10,}|\bAKIA[0-9A-Z]{16}\b|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/;
-const KEY_NAME = String.raw`[\w.-]*(?:token|secret|passw(?:or)?d|auth(?!or(?:s|ed)?\b)|[a-z0-9][_.-]?key\b|\bkey[_.-]\w)[\w.-]*`;
-const CODE_WORD = "string|number|boolean|any|unknown|null|undefined|true|false|none";
-const KEY_VALUE = String.raw`(?:["'][^"'\n]{4,}["']|(?!(?:${CODE_WORD})\b)(?![\d_.]+[ \t]*$)[^\s"'#,;(){}<>]{4,}[ \t]*(?:#.*)?$)`;
-const KEY_LINE = new RegExp(String.raw`["']?${KEY_NAME}["']?\s*[:=]\s*${KEY_VALUE}`, "im");
 const IMAGE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp)$/i;
 const KNOWN_BINARY = /\.(pdf|zip|gz|tgz|bz2|xz|7z|rar|tar|mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg|woff2?|ttf|otf|ico|icns|dmg|pkg|exe|dll|so|dylib|wasm|sqlite3?|db|jar|class|o|a|bin|psd|sketch|fig|docx?|xlsx?|pptx?|numbers|pages|flp)$/i;
 const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u2028\u2029]/g;
@@ -7222,7 +7266,6 @@ const YEAR_DAYS = 365;
 const isSecretPath = (path) => SECRET_NAME.test(path.split("/").pop() ?? path) || SECRET_DIR.test(path);
 const isImagePath = (path) => IMAGE.test(path);
 const isKnownBinary = (path) => KNOWN_BINARY.test(path);
-const looksSecret = (text) => TOKEN_SHAPE.test(text) || KEY_LINE.test(text);
 const BAD_CHAR_SHARE = 50;
 const looksBinary = (text) => text.includes("\x00") || (text.match(/\uFFFD/g)?.length ?? 0) > text.length / BAD_CHAR_SHARE;
 function firstLines(text, cap = PEEK$1) {
@@ -7385,12 +7428,12 @@ function fileRef(ui, o) {
     ...o.isQuiet ? { dimColor: true } : {},
     ...press
   });
-  const line = o.after?.some(Boolean) ? h(Box, {
+  const line = o.before || o.after?.some(Boolean) ? h(Box, {
     flexDirection: "row",
     columnGap: 1,
     flexWrap: "wrap",
     alignItems: "center"
-  }, name, o.after) : name;
+  }, o.before ?? null, name, o.after) : name;
   const foot = footOf(o.path, { isInside, ...o.editor ? { editor: o.editor } : {} });
   const card = { ...o.peek ? { peek: o.peek } : {}, ...o.isCardless ? { isCardless: true } : {}, ...o.isAbove ? { isAbove: true } : {}, ...o.ground ? { ground: o.ground } : {}, ...foot ? { foot } : {} };
   return withPreview(ui, { key: `${o.key}-ref`, now: o.now, children: line, ...card });
@@ -8211,6 +8254,34 @@ async function makeThumbDir(io) {
   return made?.exitCode === 0 ? `${tmp}/modz-thumbs` : undefined;
 }
 
+const resolved = new Set;
+async function learnReal($, cwd) {
+  const real = (await $.fs.stat(cwd, { resolve: true }).catch(() => null))?.realPath;
+  if (real !== undefined)
+    learnRealFolder(cwd, real);
+}
+async function readSessionCwd($) {
+  const cwd = await $.session.cwd().catch(() => "");
+  if (cwd !== "" && !resolved.has(cwd)) {
+    resolved.add(cwd);
+    learnReal($, cwd);
+  }
+  return cwd;
+}
+async function learnAdded($, dir) {
+  learnAddedFolder(dir);
+  const real = (await $.fs.stat(dir, { resolve: true }).catch(() => null))?.realPath;
+  if (real !== undefined && real !== dir)
+    learnAddedFolder(real);
+}
+function learnAddedFolders(on) {
+  on("classic.DirectoryAdded", async ($, e, next) => {
+    const done = await next(e);
+    await learnAdded($, e.directory);
+    return done;
+  });
+}
+
 const PEEKS$1 = { plugin: "modz", key: "peeks" };
 const glue = fileGlue();
 function ioOf($) {
@@ -8230,7 +8301,7 @@ function ioOf($) {
   };
 }
 async function readFileRefs($) {
-  const [saved, preview, now, cwd] = await Promise.all([$.state.get(PEEKS$1), $.env.get("MODZ_PREVIEW"), $.clock.now(), $.session.cwd().catch(() => "")]);
+  const [saved, preview, now, cwd] = await Promise.all([$.state.get(PEEKS$1), $.env.get("MODZ_PREVIEW"), $.clock.now(), readSessionCwd($)]);
   return { peeks: saved.value ?? {}, isCardless: isPreviewOff(preview), now, cwd };
 }
 function pageFileRefs($, read, paths) {
@@ -8718,7 +8789,7 @@ const DOT_X$1 = 8;
 const DOT_Y = 15;
 const RAIL_W = 16;
 const RAIL_H = 400;
-function dotOf$1(spec) {
+function dotOf$2(spec) {
   const { meta } = spec;
   if (meta.isSafety === true)
     return rect$1({ x: DOT_X$1 - 3.5, y: DOT_Y - 3.5, w: 7, h: 7, rx: 1.5, fill: "card", stroke: "lo" });
@@ -8735,7 +8806,7 @@ function railOf(spec) {
   return above + below;
 }
 function railSvg(frame, spec) {
-  return drawing({ ...frame, width: RAIL_W }, { height: RAIL_H, body: railOf(spec) + dotOf$1(spec), alt: spec.meta.isUndone === true ? words$4().undone : "" });
+  return drawing({ ...frame, width: RAIL_W }, { height: RAIL_H, body: railOf(spec) + dotOf$2(spec), alt: spec.meta.isUndone === true ? words$4().undone : "" });
 }
 const META$1 = { size: 11, isMono: true };
 const STAT_LINE_Y = 17;
@@ -9738,15 +9809,17 @@ function foundItems(t) {
   return visibleRows(t).filter((r) => r.node.kind !== "dir").slice(0, LIST_MAX.found).map((r) => itemOf(t, r.node.id, ""));
 }
 const TREE_CARD_LINES = 5;
-const TREE_CARD_ROWS = TREE_CARD_LINES + 6;
+const TREE_CARD_FRAME = 6;
+const TREE_CARD_ROWS = TREE_CARD_LINES + TREE_CARD_FRAME;
 function cardLines$1(peek, at) {
   const card = peekCard$1(peek, at.now);
   const facts = [card.facts, at.cost ?? ""].filter(Boolean).join(" · ");
-  const foot = footOf(peek.path, { isInside: true }) ?? "";
+  const foot = footOf(peek.path, { isInside: at.isInside, ...at.editor ? { editor: at.editor } : {} }) ?? "";
   return [card.path, ...facts ? [facts] : [], ...card.lines.slice(0, TREE_CARD_LINES), ...card.note ? [card.note] : [], ...foot ? [foot] : []];
 }
 function treeCards(peeks, at) {
-  return Object.fromEntries(at.ids.flatMap((id) => peeks[id] ? [[id, cardLines$1(peeks[id], { now: at.now, cost: at.costOf(id) })]] : []));
+  const facts = (id) => ({ now: at.now, cost: at.costOf(id), isInside: at.isInside(id), ...at.editor ? { editor: at.editor } : {} });
+  return Object.fromEntries(at.ids.flatMap((id) => peeks[id] ? [[id, cardLines$1(peeks[id], facts(id))]] : []));
 }
 
 function fileRow(ui, item, at) {
@@ -9765,6 +9838,9 @@ function fileRow(ui, item, at) {
     ...at.isAbove ? { isAbove: true } : {},
     ...ctx.ground ? { ground: ctx.ground } : {},
     ...ctx.peeks[item.id] ? { peek: ctx.peeks[item.id] } : {},
+    ...ctx.dotOf?.(item.id) ? { before: h(Text, {
+      color: ctx.dotOf(item.id) ?? undefined
+    }, "●") } : {},
     after: [facts === "" ? null : h(Text, {
       dimColor: true,
       wrap: "wrap"
@@ -10175,20 +10251,28 @@ function desktopPrefix(ctx, r, role) {
   const indent = r.depth > 0 ? [{ t: "", cells: r.depth * LEVEL_CELLS }] : [];
   if (r.node.kind === "dir")
     return [...indent, { t: r.open ? "▾" : "▸", c: role ? pal.roles[role].fg : pal.mid, cells: MARK_CELLS }];
-  return [...indent, { t: "", cells: MARK_CELLS }];
+  const dot = dotOf$1(ctx, r.node.id);
+  return [...indent, { t: dot === null ? "" : "●", ...dot === null ? {} : { c: role ? pal.roles[role].fg : dot }, cells: MARK_CELLS }];
 }
-function changeMark(ctx, n) {
+function fileState(ctx, id) {
   const { pal } = ctx;
   const w = deskWords();
+  const status = statusOf(ctx, id);
+  if (status === "D")
+    return { word: w.rowGone, c: pal.roles.danger.fg };
+  if (status === "?" || status === "A")
+    return { word: w.rowNew, c: pal.roles.ok.fg };
+  if (status)
+    return { word: w.rowChanged, c: pal.roles.warn.fg };
+  return ctx.touched?.has(id) ? { word: "", c: pal.mid } : null;
+}
+const dotOf$1 = (ctx, id) => fileState(ctx, id)?.c ?? null;
+function changeMark(ctx, n) {
   const changes = changesIn(ctx, n);
   if (n.kind === "dir")
-    return changes ? [{ t: ` ● ${w.dirChanged(changes)}`, c: pal.roles.warn.fg }] : [];
-  const status = statusOf(ctx, n.id);
-  if (status === "D")
-    return [{ t: ` ● ${w.rowGone}`, c: pal.roles.danger.fg }];
-  if (status === "?" || status === "A")
-    return [{ t: ` ● ${w.rowNew}`, c: pal.roles.ok.fg }];
-  return status ? [{ t: ` ● ${w.rowChanged}`, c: pal.roles.warn.fg }] : [];
+    return changes ? [{ t: ` ● ${deskWords().dirChanged(changes)}`, c: ctx.pal.roles.warn.fg }] : [];
+  const state = fileState(ctx, n.id);
+  return state?.word ? [{ t: ` ${state.word}`, c: state.c }] : [];
 }
 function desktopRight(ctx, r, role) {
   const { t, pal } = ctx;
@@ -10226,7 +10310,7 @@ function desktopRow$1(ctx, r) {
   const { name, right } = fitRow(ctx, r, desktopRight(ctx, r, role), isBold);
   const status = statusOf(ctx, n.id);
   const label = isBright || isDim ? { t: name, sh: tone, dim: isDim, b: true } : { t: name, c: nameColor(ctx, n.id, n.hidden), b: n.id === t.selected, s: status === "D" && n.kind !== "dir" };
-  if (n.kind !== "dir" && status !== "D")
+  if (n.kind !== "dir" && status !== "D" && fileSide(n.id, { cwd: ctx.cwd ?? "" }) === "inside")
     Object.assign(label, { href: n.id }, label.c === ctx.pal.lo ? { dim: true } : {});
   return { id: n.id, left: clean([...desktopPrefix(ctx, r, role), label]), right: clean(right), ...role ? { bg: ctx.pal.roles[role].tint } : {} };
 }
@@ -10255,7 +10339,8 @@ function sceneFrom(p) {
     readTotal: p.readTotal,
     look: p.look ?? { isLight: false, isAuto: true },
     isCommitting: live.some((a) => a.kind === "git commit" && a.state === "running"),
-    feel: p.feel
+    feel: p.feel,
+    cwd: p.cwd ?? ""
   };
 }
 function liveOf(s) {
@@ -10280,7 +10365,8 @@ function rowCtx(s, width, unicode) {
   };
   const { t } = s;
   const costOf = (id) => rowCost(s.turn, id);
-  return { t, bright: s.bright, dimmed: s.dimmed, ignored: new Set(t.ignored), untracked: new Set(t.untrackedDirs), width, now: s.now, unicode, theme: s.theme, pal: paletteOf$1(s.look.isLight), pillOf, costOf, isLight: s.look.isLight };
+  const touched = new Set(s.turn.touches.map((x) => x.id));
+  return { t, bright: s.bright, dimmed: s.dimmed, ignored: new Set(t.ignored), untracked: new Set(t.untrackedDirs), width, now: s.now, unicode, theme: s.theme, pal: paletteOf$1(s.look.isLight), pillOf, costOf, isLight: s.look.isLight, cwd: s.cwd, touched };
 }
 function spanOf$1(s, rows, room) {
   const { t } = s;
@@ -10372,9 +10458,9 @@ function drawMore(ui, bar) {
   }))));
 }
 
-const last = { props: null, costOf: () => "" };
-function keepRows(props, costOf) {
-  Object.assign(last, { props, costOf });
+const last = { props: null, facts: { costOf: () => "", isInside: () => false } };
+function keepRows(props, facts) {
+  Object.assign(last, { props, facts });
   return props;
 }
 async function hoverAnswer(id, at) {
@@ -10383,7 +10469,7 @@ async function hoverAnswer(id, at) {
   const peek = await at.read();
   if (peek === undefined || last.props === null)
     return {};
-  const props = { ...last.props, cards: { ...last.props.cards, [id]: cardLines$1(peek, { now: at.now, cost: last.costOf(id) }) } };
+  const props = { ...last.props, cards: { ...last.props.cards, [id]: cardLines$1(peek, { now: at.now, cost: last.facts.costOf(id), isInside: last.facts.isInside(id), ...last.facts.editor ? { editor: last.facts.editor } : {} }) } };
   last.props = props;
   return { props };
 }
@@ -10495,7 +10581,8 @@ function treeRows(ui, s, at) {
     act.sizes(unsized(s.t, win.rows));
   const fitted = fitRows(win.specs);
   const ids = win.rows.slice(0, fitted.specs.length).map((r) => r.node.id);
-  const cards = at.ctx.isCardless ? {} : treeCards(at.ctx.peeks, { ids, now: s.now, costOf: ctx.costOf });
+  const facts = { costOf: ctx.costOf, isInside: (id) => fileSide(id, { cwd: s.cwd }) === "inside", ...at.ctx.editor ? { editor: at.ctx.editor } : {} };
+  const cards = at.ctx.isCardless ? {} : treeCards(at.ctx.peeks, { ids, now: s.now, ...facts });
   const rows = { rows: fitted.specs, active: s.t.cursor, activeBg: pal.line, hoverBg: mix(pal.line, pal.sheet, 0.5), tones: shimmerTones(pal, s.look.isLight), pointer: s.feel.pointer, cards, cardBg: pal.sheet, postsHover: !at.ctx.isCardless };
   const rest = mem.view.max + fitted.cut;
   const more = s.t.query.trim() ? deskWords().moreRowsFound(rest) : deskWords().moreRows(rest);
@@ -10504,7 +10591,7 @@ function treeRows(ui, s, at) {
       key: "rows",
       ...fitted.specs.length < TREE_CARD_ROWS && !at.ctx.isCardless ? { height: fitted.specs.length + TREE_CARD_ROWS } : {},
       module: "./rows.tsx",
-      props: keepRows(rows, ctx.costOf)
+      props: keepRows(rows, facts)
     }),
     rest > 0 ? h(Text, {
       key: "ft-more-rows",
@@ -10518,8 +10605,8 @@ function foundList(ui, at) {
   const { t } = at.s;
   const w = deskWords();
   const found = foundItems(t);
-  const total = t.found?.total ?? found.length;
   const hidden = t.showHidden ? 0 : t.found?.hidden ?? 0;
+  const total = Math.max(t.found?.total ?? 0, found.length + hidden);
   const title = w.foundTitle(grouped(total - hidden), found.length < total - hidden ? found.length : null);
   return h(Box, {
     key: "ft-found",
@@ -10545,7 +10632,8 @@ function drawDesktop(ui, frame, act) {
   const { t } = s;
   const w = deskWords();
   const ground = paletteOf$1(s.look.isLight).sheet;
-  const ctx = { peeks: frame.peeks ?? {}, now: s.now, isCardless: frame.isCardless === true, cwd: s.t.root, open: act.open, ground, ...frame.editor ? { editor: frame.editor } : {} };
+  const rows = rowCtx(s, 1, true);
+  const ctx = { peeks: frame.peeks ?? {}, now: s.now, isCardless: frame.isCardless === true, cwd: s.cwd, dotOf: (id) => dotOf$1(rows, id), open: act.open, ground, ...frame.editor ? { editor: frame.editor } : {} };
   const find = { onInput: act.find, onSubmit: act.jump };
   return h(Box, {
     flexDirection: "column",
@@ -10761,7 +10849,7 @@ const shown = { at: -1, isLoaded: false };
 async function filesPage($, ui, site, act) {
   setLang$2(lang$2());
   setLang$6(lang$2());
-  const [tree, theme, activity, turn, reads, look, feel, staged, now, peeks, preview] = await Promise.all([
+  const [tree, theme, activity, turn, reads, look, feel, staged, now, peeks, preview, cwd] = await Promise.all([
     $.state.get(TREE),
     $.state.get(THEME$1),
     $.state.get(ACTIVITY),
@@ -10772,7 +10860,8 @@ async function filesPage($, ui, site, act) {
     $.state.get(STAGE$2),
     $.clock.now(),
     $.state.get(PEEKS),
-    $.env.get("MODZ_PREVIEW")
+    $.env.get("MODZ_PREVIEW"),
+    readSessionCwd($)
   ]);
   const t = { ...emptyTree(""), ...tree.value };
   const parts = {
@@ -10789,7 +10878,7 @@ async function filesPage($, ui, site, act) {
   if (at !== shown.at || isLoaded !== shown.isLoaded)
     motion$2.reset();
   Object.assign(shown, { at, isLoaded });
-  const s = sceneFrom({ ...parts, t, now });
+  const s = sceneFrom({ ...parts, t, now, cwd });
   const tool = Object.fromEntries(Object.keys(toolLabels()).map((key) => [key, () => act(key)]));
   const acts = { tool, find: (v) => act("find", v), jump: (v) => act("jump", v), sizes: () => {
     return;
@@ -10806,6 +10895,7 @@ async function handOn($, action, sent) {
   await $.state.set(ACT$1, { page: PAGE, action, arg: JSON.stringify({ ...sent, view: mem.view }), at: Date.now() });
 }
 function wireFilesPage(on) {
+  learnAddedFolders(on);
   on("ui.message", async ($, e, next) => {
     if (e.requestId !== HUB_PANE || e.element !== "rows" || !await isFilesUp($))
       return next(e);
@@ -12465,6 +12555,7 @@ const TR$3 = {
   openCopied: (place) => `Açılamadı, kopyalandı: ${place}`,
   openFailed: (place) => `Açılamadı: ${place}`,
   fileGone: (path) => `${path} artık yok`,
+  openFileAt: (line) => `Dosyayı aç (satır ${line})`,
   commandRunning: "test-badge: testler ve yazım kuralları denetimi çalışıyor",
   commandDetails: "test-badge: ayrıntılar açıldı",
   commandSwitched: (isOn) => `test-badge ${isOn ? "açık" : "kapalı"}`,
@@ -12603,6 +12694,7 @@ const EN$3 = {
   openCopied: (place) => `Couldn't open it, so copied ${place}`,
   openFailed: (place) => `Couldn't open ${place}`,
   fileGone: (path) => `${path} is no longer there`,
+  openFileAt: (line) => `Open the file (line ${line})`,
   commandRunning: "test-badge: running the tests and the style-rule check",
   commandDetails: "test-badge: details opened",
   commandSwitched: (isOn) => `test-badge ${isOn ? "on" : "off"}`,
@@ -13507,7 +13599,7 @@ function failureRow(ui, view, failure) {
   if (failure.file !== null && isInside(view, absoluteOf(view.badge, failure.file))) {
     const link = h(ui.Markdown, {
       key: `tb-open-${id}`,
-      text: fileLink(words$1().openAt, absoluteOf(view.badge, failure.file))
+      text: fileLink(words$1().openFileAt(failure.line ?? 1), absoluteOf(view.badge, failure.file))
     });
     return h(Box, {
       key: `tb-press-${id}`,

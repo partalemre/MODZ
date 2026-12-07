@@ -6,6 +6,7 @@ import type { EngineInterface } from 'claude-code'
 import { fileGlue, type GlueIo } from './kit/file-glue'
 import { isPreviewOff, type Peek } from './kit/file-peek'
 import { pick } from './lang'
+import { readSessionCwd } from './kit/session-dirs'
 
 const PEEKS = { plugin: 'checkpoint', key: 'peeks' } as const
 const glue = fileGlue()
@@ -29,7 +30,7 @@ export type UndoCards = { peeks: Record<string, Peek>; isCardless: boolean; cwd:
 
 /** The cards read so far for these files; the rest are read in the background. */
 export async function undoCards($: EngineInterface, paths: readonly string[]): Promise<UndoCards> {
-  const [saved, preview, now, cwd] = await Promise.all([$.state.get(PEEKS), $.env.get('MODZ_PREVIEW'), $.clock.now(), $.session.cwd().catch(() => '')])
+  const [saved, preview, now, cwd] = await Promise.all([$.state.get(PEEKS), $.env.get('MODZ_PREVIEW'), $.clock.now(), readSessionCwd($)])
   const isCardless = isPreviewOff(preview)
   if (!isCardless) glue.want(ioOf($), paths, now)
   const editor = glue.editor()

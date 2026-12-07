@@ -3,8 +3,8 @@
 import { expect, test } from 'claude-code/testing'
 
 import { firstLines, isSecretPath, looksBinary, looksSecret, peekCard, shortMiddle, sizeText } from '../hooks/kit/file-peek'
-import { fileLinkProps, fileLinksKey, pathOfHref } from '../hooks/kit/file-links'
-import { fileLink, fileSide } from '../hooks/kit/file-side'
+import { fileHrefs, fileLinkProps, fileLinksKey, pathOfHref } from '../hooks/kit/file-links'
+import { fileLink, fileSide, learnAddedFolder, learnRealFolder } from '../hooks/kit/file-side'
 import { cachedPeeks, peekCache, type PeekIo, PEEK_LIMITS, warmPeeks } from '../hooks/kit/file-peek-read'
 import { setLang } from '../hooks/kit/lang'
 
@@ -183,7 +183,29 @@ test('which side of the session a file is on: folder, scratchpad, a link out, a 
   expect(fileSide('/tmp/other/n.md', { cwd })).toBe('outside')
   // A name in the project whose link leads out of it is opened as outside.
   expect(fileSide('/Users/k/MODZ/link.md', { cwd, realPath: '/etc/hosts' })).toBe('outside')
-  expect(fileLink('[id]_x.tsx', '/a/b c.ts')).toBe('[\\[id\\]\\_x.tsx](<file:///a/b c.ts>)')
+  expect(fileLink('[id]_x.tsx', '/a/b c.ts')).toBe('[\\[id\\]\\_x\\.tsx](<file:///a/b c.ts>)')
+  // A folder added to the session (/add-dir) and the session folder's real place count as inside.
+  expect(fileSide('/Users/k/Projects/x/a.md', { cwd })).toBe('outside')
+  learnAddedFolder('/Users/k/Projects')
+  expect(fileSide('/Users/k/Projects/x/a.md', { cwd })).toBe('inside')
+  expect(fileSide('/Users/k/MODZ/a.md', { cwd, realPath: '/Volumes/work/MODZ/a.md' })).toBe('outside')
+  learnRealFolder(cwd, '/Volumes/work/MODZ')
+  expect(fileSide('/Users/k/MODZ/a.md', { cwd, realPath: '/Volumes/work/MODZ/a.md' })).toBe('inside')
+})
+
+test('a file name can neither end its link nor make another: exactly one link, to that file', () => {
+  const names = ['a\rb.md', 'a\nb.md', 'x](https://evil.test)', '100%.md', 'a%20b.md', 'x#y.md', 'q?.md', 'www.evil.test', 'a>b.md', 'c\\d.md']
+  for (const name of names) {
+    const path = `/w/${name}`
+    const text = fileLink(name, path)
+    expect(fileHrefs(text)).toHaveLength(1)
+    expect(pathOfHref(fileHrefs(text)[0] ?? '')).toBe(path)
+    // No second link: every bracket, colon and dot of the label is escaped, so no scheme starts a link of its own.
+    expect(text.slice(0, text.indexOf('](<')).replace(/\\./g, '')).not.toMatch(/https?:|www\./)
+    // The label holds no bracket that is not escaped: the first `](<` is the link's own.
+    expect(text.slice(1, text.indexOf('](<')).replace(/\\./g, '')).not.toMatch(/[[\]<>]/)
+    expect(text).not.toMatch(/[\r\n]/)
+  }
 })
 
 test('the secrets table: names and lines that are refused, and the code that is not', () => {
@@ -193,8 +215,15 @@ test('the secrets table: names and lines that are refused, and the code that is 
     '//registry.npmjs.org/:_auth' + 'Token=npm_abcdefgh', '"npmAuth' + 'Token": "abcd1234"', 'authorization: "Bearer abcdefgh"',
     'SECRET_KEY = "x9y8z7w6"', 'Token: abcd # set me', 'gith' + 'ub_pat_' + 'A'.repeat(24), 'sk_' + 'live_' + 'a'.repeat(16),
     'sk_' + 'test_' + 'a'.repeat(16), 'ey' + 'J' + 'a'.repeat(10) + '.' + 'b'.repeat(10) + '.' + 'c'.repeat(10),
+    'npm' + '_' + 'a'.repeat(36), 'AI' + 'za' + 'b'.repeat(35), 'Authorization: Bear' + 'er abcdefgh12', 'postgres://admin:hun' + 'ter22@db.local/app',
+    'mysql -u root -phun' + 'ter22 app', 'PASS' + 'WORD=12345678', 'auth_' + 'token: abcd1234', 'X_API_KEY: "abcd"',
   ]
-  const no = ['author: Mehmet Kaya', '"author": "Mehmet"', '<Box key="tool-files">', 'key: string', 'tokens: 4096', 'keyboard: "qwerty"', 'const token = getToken()', 'maxTokens: number;', 'apiKey={props.apiKey}']
+  const no = [
+    'author: Mehmet Kaya', '"author": "Mehmet"', '<Box key="tool-files">', 'key: string', 'tokens: 4096', 'keyboard: "qwerty"', 'const token = getToken()',
+    'maxTokens: number;', 'apiKey={props.apiKey}', 'monkey: "banana"', 'turkey = "roasted"', 'hockey: "puck"', 'password: user.name',
+    'token = requireLogin', 'passwordHint: "your pet"', 'tokenLabel = "Token"', 'secretTooltip: "hidden"', 'passwordPlaceholder: "••••"',
+    'auth: "basic"', 'export const TOKEN_TTL_MS = 5_000',
+  ]
   expect(yes.filter(line => !looksSecret(line))).toEqual([])
   expect(no.filter(line => looksSecret(line))).toEqual([])
   const names = ['/a/.dev.vars', '/a/terraform.tfstate', '/a/terraform.tfstate.backup', '/h/.vault-token', '/h/.claude/settings.json', '/h/.claude/settings.local.json', '/h/.CLAUDE/Settings.json', '/h/.claude.json', '/h/.SSH/id']

@@ -96,7 +96,7 @@ test('desktop: the edit\'s file is a link the app opens in Claude, and its card 
   await clock.advance(1_000)
   const name = await pane.find({ key: 'rt-file' })
   expect((name as any)?.type).toBe('Markdown')
-  expect(String(name?.props.text)).toMatch(/^\[(README\.md|hello\.js)\]\(<file:\/\//)
+  expect(String(name?.props.text)).toMatch(/^\[(README\\\.md|hello\\\.js)\]\(<file:\/\//)
   expect(JSON.stringify(await pane.drawn())).toContain('"hover":{"display":"flex"}')
   await pane.unmount()
 })

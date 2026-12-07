@@ -36,7 +36,7 @@ test('desktop: a file Claude read is a link; inside the project the app opens it
   // Inside the project: a plain link the app opens in Claude's own file pane; the mod takes no press.
   const ref = (await ui.find({ key: `touched:${ROOT}/memory.ts` })) as any
   expect(ref?.type).toBe('Markdown')
-  expect(ref?.props.text).toBe(`[memory.ts](<file://${ROOT}/memory.ts>)`)
+  expect(ref?.props.text).toBe(`[memory\\.ts](<file://${ROOT}/memory.ts>)`)
   expect(ref?.props.pressableLinks).toBeUndefined()
   const page = await drawn(ui)
   expect(page).toContain("Claude'un bu turda dokundukları")

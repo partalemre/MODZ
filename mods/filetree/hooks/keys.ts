@@ -28,9 +28,10 @@ async function pressed(h: Host, t: FileTree, data: RowsMessage): Promise<void> {
   const n = t.nodes.find(x => x.id === data.press)
   if (!n) return
   if (t.scroll === null) await patch(h, () => ({ scroll: mem.view.from }))
-  if (data.ctrl || data.shift) await openNode(h, n)
-  // A file whose name is a link: the app opens it in Claude, so the press only selects it (never opened twice).
-  else if (data.isLinked === true && n.kind !== 'dir') await toggle(h, n)
+  // A file whose name is a link: the app opens it in Claude (a ctrl or shift click on the link too), so the row's own
+  // press only selects it and it never opens twice.
+  if (data.isLinked === true && n.kind !== 'dir') await toggle(h, n)
+  else if (data.ctrl || data.shift) await openNode(h, n)
   else await press(h, n)
 }
 

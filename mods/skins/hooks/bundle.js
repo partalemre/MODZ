@@ -4128,6 +4128,11 @@ async function turnDurationView({ view, e, pass }) {
 }
 
 const SCRATCHPAD = /^(\/private)?\/tmp\/claude-[^/]+\/s\/[^/]+\/scratchpad(\/|$)/;
+const LEARNED_KEY = "__modzSessionFolders";
+const holder = globalThis;
+const learned = holder[LEARNED_KEY] ??= { real: new Map, added: new Set };
+const learnRealFolder = (cwd, real) => void learned.real.set(cwd, real);
+const learnAddedFolder = (dir) => void learned.added.add(dir);
 function absolutePath(path, cwd) {
   const whole = path.startsWith("/") ? path : `${cwd.replace(/\/+$/, "")}/${path}`;
   if (!whole.startsWith("/"))
@@ -4147,14 +4152,15 @@ const isUnder = (path, dir) => {
   const root = dir.replace(/\/+$/, "");
   return root !== "" && (path === root || path.startsWith(`${root}/`));
 };
-const isInsidePath = (path, cwd) => isUnder(path, cwd) || SCRATCHPAD.test(path);
 function fileSide(path, at) {
   const cwd = absolutePath(at.cwd, "/") ?? "";
   const whole = absolutePath(path, cwd);
   if (whole === null || cwd === "/" || cwd === "")
     return "outside";
+  const roots = [cwd, learned.real.get(cwd) ?? cwd, ...learned.added];
+  const isIn = (p) => SCRATCHPAD.test(p) || roots.some((root) => isUnder(p, root));
   const real = at.realPath === undefined ? whole : absolutePath(at.realPath, cwd);
-  return isInsidePath(whole, cwd) && real !== null && isInsidePath(real, cwd) ? "inside" : "outside";
+  return isIn(whole) && real !== null && isIn(real) ? "inside" : "outside";
 }
 
 const FILE_HREF = /\]\(\s*(?:<(file:\/\/[^>\n]+)>|(file:\/\/[^)\s]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/g;
@@ -6949,9 +6955,10 @@ function openCommand(os, target) {
   const env = { PANE_OPEN_TARGET: /^[a-z][a-z0-9+.-]*:\/\//i.test(target) ? target : target.replace(/\//g, "\\") };
   return { argv: ["powershell", "-NoProfile", "-NonInteractive", "-Command", WIN_OPEN], init: { timeoutMs: OPEN_MS, env } };
 }
+const RUNNERS = /^(terminal|iterm2?|script editor|automator)$/i;
 function chosenEditor(setting) {
   const name = typeof setting === "string" ? setting.trim().replace(/\.app$/i, "") : "";
-  return name === "" || isXcodeName(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
+  return name === "" || isXcodeName(name) || RUNNERS.test(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
 }
 const NOTES = {
   en: {
@@ -7013,6 +7020,34 @@ async function openFileOf($, path) {
     $.ui.toast(done.why === "missing" ? say$1().fileGone(path) : done.note ?? say$1().fileNotOpened(path));
 }
 
+const resolved = new Set;
+async function learnReal($, cwd) {
+  const real = (await $.fs.stat(cwd, { resolve: true }).catch(() => null))?.realPath;
+  if (real !== undefined)
+    learnRealFolder(cwd, real);
+}
+async function readSessionCwd($) {
+  const cwd = await $.session.cwd().catch(() => "");
+  if (cwd !== "" && !resolved.has(cwd)) {
+    resolved.add(cwd);
+    learnReal($, cwd);
+  }
+  return cwd;
+}
+async function learnAdded($, dir) {
+  learnAddedFolder(dir);
+  const real = (await $.fs.stat(dir, { resolve: true }).catch(() => null))?.realPath;
+  if (real !== undefined && real !== dir)
+    learnAddedFolder(real);
+}
+function learnAddedFolders(on) {
+  on("classic.DirectoryAdded", async ($, e, next) => {
+    const done = await next(e);
+    await learnAdded($, e.directory);
+    return done;
+  });
+}
+
 const SETTINGS = "skins-settings";
 const GALLERY = "skins-gallery";
 const DESIGN_MATCH = /^mcp__skins__design$/;
@@ -7037,7 +7072,7 @@ function storeOf($) {
   return {
     storeGet: (key) => $.store.get(key),
     storeSet: (key, value) => $.store.set(key, value),
-    cwd: () => $.session.cwd(),
+    cwd: () => readSessionCwd($),
     now: () => $.clock.now(),
     prefs: () => read$1($, prefsAtom),
     setPrefs: (prefs) => update($, prefsAtom, () => prefs),
@@ -7095,7 +7130,7 @@ function viewOf($, e, live) {
     active: () => cachedActive(() => activeSkin(storeOf($))),
     ui: () => $.ui.resolve(e),
     look: (active, isCopying = false) => lookOf$1({ ui: $.ui.resolve(e), active, surface: e.surface, open: (path) => void openFileOf($, path), ...isCopying ? { copy } : {} }),
-    cwd: () => $.session.cwd(),
+    cwd: () => readSessionCwd($),
     now: () => $.clock.now(),
     duration: () => read$1($, memberOf(durationAtom, e)),
     hasImages: () => read$1($, memberOf(imagesAtom, e)),
@@ -7240,6 +7275,7 @@ function onRenders(on, live) {
   on("ui.render", { component: "AskUserQuestion" }, ($, e, next) => guarded(next.signal, () => askView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn);
 }
 const register = (on) => {
+  learnAddedFolders(on);
   const live = { stats: NO_STATS, isWorking: false };
   const loaded = sessionLoad();
   onSession(on, live, loaded);

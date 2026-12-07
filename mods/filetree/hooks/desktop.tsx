@@ -11,7 +11,7 @@ import { CARD_ROOM } from './kit/file-ref'
 import { paneMotion } from './kit/moving'
 import { heroOf, heroText } from './now'
 import type { RowSpec, RowsProps } from './rows'
-import { desktopRow } from './rowspec'
+import { desktopRow, dotOf } from './rowspec'
 import { heroInput, type Room, rowCtx, type Scene, treeWindow } from './scene'
 import { mem } from './session'
 import { mix, paletteOf, ROLE_INK, roleOfTone, shimmerTones } from './theme'
@@ -19,6 +19,7 @@ import { drawFind, drawMore, type FilesActs } from './toolbar'
 import { unsized } from './tree'
 import { words } from './words'
 import { keepRows } from './desk-hover'
+import { fileSide } from './kit/file-side'
 
 type Ui = ElementTable<'desktop'>
 
@@ -124,7 +125,8 @@ function treeRows(ui: Ui, s: Scene, at: { act: FilesActs; width: number; ctx: Re
   if (s.t.showSize) act.sizes(unsized(s.t, win.rows))
   const fitted = fitRows(win.specs)
   const ids = win.rows.slice(0, fitted.specs.length).map(r => r.node.id)
-  const cards = at.ctx.isCardless ? {} : treeCards(at.ctx.peeks, { ids, now: s.now, costOf: ctx.costOf })
+  const facts = { costOf: ctx.costOf, isInside: (id: string) => fileSide(id, { cwd: s.cwd }) === 'inside', ...(at.ctx.editor ? { editor: at.ctx.editor } : {}) }
+  const cards = at.ctx.isCardless ? {} : treeCards(at.ctx.peeks, { ids, now: s.now, ...facts })
   const rows = { rows: fitted.specs, active: s.t.cursor, activeBg: pal.line, hoverBg: mix(pal.line, pal.sheet, 0.5), tones: shimmerTones(pal, s.look.isLight), pointer: s.feel.pointer, cards, cardBg: pal.sheet, postsHover: !at.ctx.isCardless } satisfies RowsProps
   const rest = mem.view.max + fitted.cut
   // While a search runs, the rows left out are its own matches: no telling him to search.
@@ -132,7 +134,7 @@ function treeRows(ui: Ui, s: Scene, at: { act: FilesActs; width: number; ctx: Re
   return [
     // A tree shorter than a card gets the card's room under it: the types do not say a Client's region does not clip
     // what floats out of it, so a card is kept inside the region.
-    <Client key="rows" {...(fitted.specs.length < TREE_CARD_ROWS && !at.ctx.isCardless ? { height: fitted.specs.length + TREE_CARD_ROWS } : {})} module="./rows.tsx" props={keepRows(rows, ctx.costOf)} />,
+    <Client key="rows" {...(fitted.specs.length < TREE_CARD_ROWS && !at.ctx.isCardless ? { height: fitted.specs.length + TREE_CARD_ROWS } : {})} module="./rows.tsx" props={keepRows(rows, facts)} />,
     rest > 0 ? <Text key="ft-more-rows" dimColor wrap="wrap">{more}</Text> : null,
   ]
 }
@@ -143,8 +145,9 @@ function foundList(ui: Ui, at: { s: Scene; act: FilesActs; ctx: RefCtx }) {
   const { t } = at.s
   const w = deskWords()
   const found = foundItems(t)
-  const total = t.found?.total ?? found.length
   const hidden = t.showHidden ? 0 : (t.found?.hidden ?? 0)
+  // A count below what the tree itself matched (a folder git does not list) never reads "0 files" over a list.
+  const total = Math.max(t.found?.total ?? 0, found.length + hidden)
   const title = w.foundTitle(grouped(total - hidden), found.length < total - hidden ? found.length : null)
   return (
     <Box key="ft-found" flexDirection="column">
@@ -167,7 +170,9 @@ export function drawDesktop(ui: Ui, frame: DeskFrame, act: FilesActs) {
   const { t } = s
   const w = deskWords()
   const ground = paletteOf(s.look.isLight).sheet
-  const ctx: RefCtx = { peeks: frame.peeks ?? {}, now: s.now, isCardless: frame.isCardless === true, cwd: s.t.root, open: act.open, ground, ...(frame.editor ? { editor: frame.editor } : {}) }
+  // The row context the lists' dots are read from, made once for the page.
+  const rows = rowCtx(s, 1, true)
+  const ctx: RefCtx = { peeks: frame.peeks ?? {}, now: s.now, isCardless: frame.isCardless === true, cwd: s.cwd, dotOf: id => dotOf(rows, id), open: act.open, ground, ...(frame.editor ? { editor: frame.editor } : {}) }
   const find = { onInput: act.find, onSubmit: act.jump }
   // Fixed room at the foot for the tallest card, so a card under the last name is never cut off and nothing moves.
   return (

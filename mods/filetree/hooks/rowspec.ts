@@ -3,6 +3,7 @@
 // Claude touches the file and a word for what it is doing. A Client draws only Box and Text (ClientElements has no
 // Svg), so the kind is its short coloured name, not a picture.
 
+import { fileSide } from './kit/file-side'
 import type { FileNode, FileTree, Theme } from '../types'
 import { TONES } from './git'
 import { CHEVRON_CLOSED, CHEVRON_OPEN, fileIcon, GIT_COLOR } from './icons'
@@ -29,6 +30,10 @@ export type RowCtx = {
   costOf: (id: string) => string
   // The desktop's light scheme: a file kind's colour differs between the two.
   isLight?: boolean
+  // The session's folder (not the tree's root): only a file inside it is a link the app opens (kit/file-side.ts).
+  cwd?: string
+  // The files Claude touched this turn: their dot in the gutter.
+  touched?: ReadonlySet<string>
 }
 
 const ADD_COLOR = '#98c379'
@@ -151,19 +156,31 @@ function desktopPrefix(ctx: RowCtx, r: Row, role: Role | null): Seg[] {
   const { pal } = ctx
   const indent: Seg[] = r.depth > 0 ? [{ t: '', cells: r.depth * LEVEL_CELLS }] : []
   if (r.node.kind === 'dir') return [...indent, { t: r.open ? '▾' : '▸', c: role ? pal.roles[role].fg : pal.mid, cells: MARK_CELLS }]
-  return [...indent, { t: '', cells: MARK_CELLS }]
+  const dot = dotOf(ctx, r.node.id)
+  return [...indent, { t: dot === null ? '' : '●', ...(dot === null ? {} : { c: role ? pal.roles[role].fg : dot }), cells: MARK_CELLS }]
 }
 
-// The change git sees, as a small coloured dot and a word: changed, new, deleted; a folder counts what changed in it.
-function changeMark(ctx: RowCtx, n: FileNode): Seg[] {
+// A file's state as a word and its colour: changed, new, deleted; touched this turn without a change, no word.
+function fileState(ctx: RowCtx, id: string): { word: string; c: string } | null {
   const { pal } = ctx
   const w = deskWords()
+  const status = statusOf(ctx, id)
+  if (status === 'D') return { word: w.rowGone, c: pal.roles.danger.fg }
+  if (status === '?' || status === 'A') return { word: w.rowNew, c: pal.roles.ok.fg }
+  if (status) return { word: w.rowChanged, c: pal.roles.warn.fg }
+  return ctx.touched?.has(id) ? { word: '', c: pal.mid } : null
+}
+
+/** The dot beside a file's name, in its state's colour: changed, new, deleted, or touched this turn; null for none. */
+export const dotOf = (ctx: RowCtx, id: string): string | null => fileState(ctx, id)?.c ?? null
+
+// The change git sees, as a word at the right; its dot sits in the gutter beside the name (desktopPrefix). A folder
+// counts what changed in it, its dot with the word.
+function changeMark(ctx: RowCtx, n: FileNode): Seg[] {
   const changes = changesIn(ctx, n)
-  if (n.kind === 'dir') return changes ? [{ t: ` ● ${w.dirChanged(changes)}`, c: pal.roles.warn.fg }] : []
-  const status = statusOf(ctx, n.id)
-  if (status === 'D') return [{ t: ` ● ${w.rowGone}`, c: pal.roles.danger.fg }]
-  if (status === '?' || status === 'A') return [{ t: ` ● ${w.rowNew}`, c: pal.roles.ok.fg }]
-  return status ? [{ t: ` ● ${w.rowChanged}`, c: pal.roles.warn.fg }] : []
+  if (n.kind === 'dir') return changes ? [{ t: ` ● ${deskWords().dirChanged(changes)}`, c: ctx.pal.roles.warn.fg }] : []
+  const state = fileState(ctx, n.id)
+  return state?.word ? [{ t: ` ${state.word}`, c: state.c }] : []
 }
 
 // What the row must say beside the name, and what it says only with room to spare.
@@ -209,7 +226,8 @@ export function desktopRow(ctx: RowCtx, r: Row): RowSpec {
   const label: Seg = isBright || isDim
     ? { t: name, sh: tone, dim: isDim, b: true }
     : { t: name, c: nameColor(ctx, n.id, n.hidden), b: n.id === t.selected, s: status === 'D' && n.kind !== 'dir' }
-  // A file that is there: its name a link the app opens in Claude (rows.tsx), quiet where the name is quiet.
-  if (n.kind !== 'dir' && status !== 'D') Object.assign(label, { href: n.id }, label.c === ctx.pal.lo ? { dim: true } : {})
+  // A file inside the session: its name a link the app opens in Claude (rows.tsx), quiet where the name is quiet. One
+  // outside it (the root moved up) keeps the row's press, which opens it by the editor rule.
+  if (n.kind !== 'dir' && status !== 'D' && fileSide(n.id, { cwd: ctx.cwd ?? '' }) === 'inside') Object.assign(label, { href: n.id }, label.c === ctx.pal.lo ? { dim: true } : {})
   return { id: n.id, left: clean([...desktopPrefix(ctx, r, role), label]), right: clean(right), ...(role ? { bg: ctx.pal.roles[role].tint } : {}) }
 }

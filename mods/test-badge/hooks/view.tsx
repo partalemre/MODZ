@@ -74,7 +74,7 @@ function failureRow(ui: Ui, view: PaneView, failure: Failure) {
   const id = failureId(failure)
   if (failure.file !== null && isInside(view, absoluteOf(view.badge, failure.file))) {
     // Inside the session the app opens the file in Claude: a plain link, no press of the mod's (no line jump yet).
-    const link = <ui.Markdown key={`tb-open-${id}`} text={fileLink(words().openAt, absoluteOf(view.badge, failure.file))} />
+    const link = <ui.Markdown key={`tb-open-${id}`} text={fileLink(words().openFileAt(failure.line ?? 1), absoluteOf(view.badge, failure.file))} />
     return <Box key={`tb-press-${id}`} flexDirection="column"><Box flexDirection="row" columnGap={1} flexWrap="wrap">{head}</Box>{link}{body}</Box>
   }
   if (failure.file === null) return <Box key={`tb-press-${id}`} flexDirection="column"><Box flexDirection="row" columnGap={1} flexWrap="wrap">{head}</Box>{body}</Box>

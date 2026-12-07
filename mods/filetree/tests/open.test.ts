@@ -98,7 +98,8 @@ test('installers are never opened; archives and app bundles are shown in Finder,
 })
 
 test('Xcode is never chosen: not by name, not by an app that is Xcode under another name, not for an .xcodeproj', async () => {
-  for (const name of ['Xcode', 'Xcode.app', 'xcode-beta', '']) expect(chosenEditor(name)).toBe('Antigravity IDE')
+  // Xcode, and the apps that would run a file instead of showing it.
+  for (const name of ['Xcode', 'Xcode.app', 'xcode-beta', '', 'Terminal', 'iTerm', 'iTerm2.app', 'Script Editor', 'Automator']) expect(chosenEditor(name)).toBe('Antigravity IDE')
   expect(chosenEditor('Zed.app')).toBe('Zed')
   const seen: string[][] = []
   const renamed = '/Applications/Zed.app'

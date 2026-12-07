@@ -33,6 +33,7 @@ import { answerWeather, isNudgeDue, NUDGED_KEY } from './weather-pref'
 import type { WeatherAnswer } from './weather-pref'
 import { say } from './words'
 import { openFileOf } from './file-press'
+import { learnAddedFolders, readSessionCwd } from './kit/session-dirs'
 
 const SETTINGS = 'skins-settings'
 const GALLERY = 'skins-gallery'
@@ -63,7 +64,7 @@ function storeOf($: EngineInterface): PrefsHost {
   return {
     storeGet: key => $.store.get(key),
     storeSet: (key, value) => $.store.set(key, value),
-    cwd: () => $.session.cwd(),
+    cwd: () => readSessionCwd($),
     now: () => $.clock.now(),
     prefs: () => read($, prefsAtom),
     setPrefs: prefs => update($, prefsAtom, () => prefs),
@@ -147,7 +148,7 @@ function viewOf($: EngineInterface, e: Frozen<RenderInput>, live: Live): View {
     active: () => cachedActive(() => activeSkin(storeOf($))),
     ui: () => $.ui.resolve(e),
     look: (active, isCopying = false) => lookOf({ ui: $.ui.resolve(e), active, surface: e.surface, open: path => void openFileOf($, path), ...(isCopying ? { copy } : {}) }),
-    cwd: () => $.session.cwd(),
+    cwd: () => readSessionCwd($),
     now: () => $.clock.now(),
     duration: () => read($, memberOf(durationAtom, e)),
     hasImages: () => read($, memberOf(imagesAtom, e)),
@@ -328,6 +329,8 @@ function onRenders(on: On, live: Live): void {
 }
 
 export const register: Register = on => {
+  // What the session counts as its own, for which file names the app opens in Claude (kit/file-side.ts).
+  learnAddedFolders(on)
   const live: Live = { stats: NO_STATS, isWorking: false }
   const loaded = sessionLoad()
 

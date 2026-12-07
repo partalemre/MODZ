@@ -22,6 +22,7 @@ import { failingPaths, paneTree } from './view'
 import { failingCards } from './file-refs'
 import { words } from './words'
 import type { CiWatch, Failure, SuiteFilter } from '../types'
+import { learnAddedFolders } from './kit/session-dirs'
 
 // The $.state values this file reads or writes, declared here: the scan lists them per file.
 const badgeAtom = atom({ plugin: 'test-badge', key: 'badge' } as const, EMPTY)
@@ -180,6 +181,8 @@ function hookPane(on: On, overrides: Overrides): void {
 }
 
 export const register: Register = (on, options) => {
+  // What the session counts as its own, for which file names the app opens in Claude (kit/file-side.ts).
+  learnAddedFolders(on)
   const overrides = overridesOf(options)
   hookRuns(on, overrides)
   on('command.run', { command: COMMAND }, async ($, e) => ({ text: await runCommand($, e.args.trim().toLowerCase()) }))

@@ -2,15 +2,15 @@
 // here, in memory (state written on a hover redraws the whole page, and the owner's panel flickered on each), and a
 // hover's card goes back to that `Client` alone as its next props (`{ props }` from `ui.message`). The Client keeps
 // every card it was handed in its own state (rows.tsx), so the page's next ordinary drawing loses none.
-import { cardLines } from './desk-items'
+import { cardLines, type CardFacts } from './desk-items'
 import type { Peek } from './kit/file-peek'
 import type { RowsProps } from './rows'
 
-const last: { props: RowsProps | null; costOf: (id: string) => string } = { props: null, costOf: () => '' }
+const last: { props: RowsProps | null; facts: Omit<CardFacts, 'now'> } = { props: null, facts: { costOf: () => '', isInside: () => false } }
 
-/** Remembers the tree's props as drawn (and each file's read cost), what a hover's answer is built on; gives them back. */
-export function keepRows(props: RowsProps, costOf: (id: string) => string): RowsProps {
-  Object.assign(last, { props, costOf })
+/** Remembers the tree's props as drawn (and what each card says), what a hover's answer is built on; gives them back. */
+export function keepRows(props: RowsProps, facts: Omit<CardFacts, 'now'>): RowsProps {
+  Object.assign(last, { props, facts })
   return props
 }
 
@@ -22,7 +22,7 @@ export async function hoverAnswer(id: string, at: { read: () => Promise<Peek | u
   if (last.props === null || !last.props.rows.some(row => row.id === id)) return {}
   const peek = await at.read()
   if (peek === undefined || last.props === null) return {}
-  const props = { ...last.props, cards: { ...last.props.cards, [id]: cardLines(peek, { now: at.now, cost: last.costOf(id) }) } }
+  const props = { ...last.props, cards: { ...last.props.cards, [id]: cardLines(peek, { now: at.now, cost: last.facts.costOf(id), isInside: last.facts.isInside(id), ...(last.facts.editor ? { editor: last.facts.editor } : {}) }) } }
   last.props = props
   return { props }
 }

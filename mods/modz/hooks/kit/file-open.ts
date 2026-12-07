@@ -52,10 +52,13 @@ export function openCommand(os: OpenOs, target: string): OpenCommand {
   return { argv: ['powershell', '-NoProfile', '-NonInteractive', '-Command', WIN_OPEN], init: { timeoutMs: OPEN_MS, env } }
 }
 
-/** The app a setting names, cleaned: `Cursor.app` → `Cursor`; empty or Xcode → the default. */
+// Apps that would run a file instead of showing it (a terminal runs a script; Script Editor and Automator run theirs).
+const RUNNERS = /^(terminal|iterm2?|script editor|automator)$/i
+
+/** The app a setting names, cleaned: `Cursor.app` → `Cursor`; empty, Xcode or an app that runs files → the default. */
 export function chosenEditor(setting: unknown): string {
   const name = typeof setting === 'string' ? setting.trim().replace(/\.app$/i, '') : ''
-  return name === '' || isXcodeName(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name
+  return name === '' || isXcodeName(name) || RUNNERS.test(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name
 }
 
 export type OpenIo = MacIo & {

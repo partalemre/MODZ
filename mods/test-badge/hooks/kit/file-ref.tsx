@@ -110,7 +110,8 @@ export type FileRefOpts = {
   isCardless?: boolean
   // Drawn dim: a path in a list.
   isQuiet?: boolean
-  // Words after the name on its line (a date, a count).
+  // A mark before the name on its line (a state dot), and words after it (a date, a count).
+  before?: RenderElement
   after?: (RenderElement | null)[]
 } & CardPlace
 
@@ -137,7 +138,7 @@ export function fileRef(ui: Ui, o: FileRefOpts): RenderElement {
   // Only an outside file's link is the mod's: a press on an inside one keeps the app's own handler.
   const press = isInside ? {} : { pressableLinks: [href], onLinkPress: () => void o.onOpen() }
   const name = <Markdown key={o.key} text={text} {...(o.isQuiet ? { dimColor: true } : {})} {...press} />
-  const line = o.after?.some(Boolean) ? <Box flexDirection="row" columnGap={1} flexWrap="wrap" alignItems="center">{name}{o.after}</Box> : name
+  const line = o.before || o.after?.some(Boolean) ? <Box flexDirection="row" columnGap={1} flexWrap="wrap" alignItems="center">{o.before ?? null}{name}{o.after}</Box> : name
   const foot = footOf(o.path, { isInside, ...(o.editor ? { editor: o.editor } : {}) })
   const card = { ...(o.peek ? { peek: o.peek } : {}), ...(o.isCardless ? { isCardless: true } : {}), ...(o.isAbove ? { isAbove: true } : {}), ...(o.ground ? { ground: o.ground } : {}), ...(foot ? { foot } : {}) }
   return withPreview(ui, { key: `${o.key}-ref`, now: o.now, children: line, ...card })

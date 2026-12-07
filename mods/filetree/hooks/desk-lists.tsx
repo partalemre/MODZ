@@ -12,7 +12,8 @@ type Ui = ElementTable<'desktop'>
 // What every file row on the page needs: its card, the clock its age is told by, how it opens.
 // `ground`: the page's colour, painted under a floating card.
 // `cwd`: the session's folder (the tree's root): a file inside it is left to the app to open in Claude (kit/file-side.ts).
-export type RefCtx = { peeks: Record<string, Peek>; now: number; isCardless: boolean; cwd: string; editor?: string; open: (path: string) => void; ground?: string }
+// `dotOf`: a file's state colour (changed, new, touched this turn), the dot before its name as in the tree.
+export type RefCtx = { peeks: Record<string, Peek>; now: number; isCardless: boolean; cwd: string; editor?: string; dotOf?: (id: string) => string | null; open: (path: string) => void; ground?: string }
 
 // The keys: one list's file is never another list's, so a file in two lists keeps two presses.
 function fileRow(ui: Ui, item: FileItem, at: { list: string; ctx: RefCtx; isAbove: boolean }): RenderElement {
@@ -31,6 +32,7 @@ function fileRow(ui: Ui, item: FileItem, at: { list: string; ctx: RefCtx; isAbov
     ...(at.isAbove ? { isAbove: true } : {}),
     ...(ctx.ground ? { ground: ctx.ground } : {}),
     ...(ctx.peeks[item.id] ? { peek: ctx.peeks[item.id] } : {}),
+    ...(ctx.dotOf?.(item.id) ? { before: <Text color={ctx.dotOf(item.id) ?? undefined}>●</Text> } : {}),
     after: [facts === '' ? null : <Text dimColor wrap="wrap">{facts}</Text>],
   })
 }

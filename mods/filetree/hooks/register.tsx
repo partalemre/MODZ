@@ -28,6 +28,7 @@ import { afterCall, beforeCall, callFailed, isWatched } from './toolcall'
 import { emptyTree, join, posix, useDrives } from './tree'
 import { NO_TURN, syncHub } from './turn'
 import { words } from './words'
+import { learnAddedFolders } from './kit/session-dirs'
 
 const TREE = { plugin: 'filetree', key: 'tree' } as const
 const THEME = { plugin: 'filetree', key: 'theme' } as const
@@ -280,6 +281,8 @@ function onRender(on: On): void {
 }
 
 export const register: Register = (on, options) => {
+  // What the session counts as its own, for which file names the app opens in Claude (kit/file-side.ts).
+  learnAddedFolders(on)
   mem.glyphSetting = typeof options?.glyphs === 'string' ? options.glyphs : 'auto'
   const activity = typeof options?.activity === 'string' ? options.activity : 'reads and writes'
   mem.showReads = activity.includes('reads')

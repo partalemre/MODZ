@@ -63,20 +63,29 @@ export function peekPaths(t: FileTree, turn: TurnLog): string[] {
 
 // A tree row's card is shorter than a list's: it floats over the rows beneath.
 const TREE_CARD_LINES = 5
-// A tree card's tallest: its border, path, facts, note and foot around those lines.
-export const TREE_CARD_ROWS = TREE_CARD_LINES + 6
+// What a tree card holds around its lines: two border rows, then the path, the facts, a note and the foot.
+const TREE_CARD_FRAME = 6
+// A tree card's tallest.
+export const TREE_CARD_ROWS = TREE_CARD_LINES + TREE_CARD_FRAME
 
 /** A tree row's hover card as lines of text, for the rows module, which draws only Text. */
 // `cost`: what Claude's reads of the file put into context ("≈740 token"), said in its card, not on its row.
-export function cardLines(peek: Peek, at: { now: number; cost?: string }): string[] {
+// `isInside`: the file is in the session, so the app opens it in Claude; else the editor rule does (kit/file-side.ts).
+export type CardAt = { now: number; cost?: string; isInside: boolean; editor?: string }
+
+export function cardLines(peek: Peek, at: CardAt): string[] {
   const card = peekCard(peek, at.now)
   const facts = [card.facts, at.cost ?? ''].filter(Boolean).join(' · ')
-  // A tree's file is the project's, so the app opens its link in Claude: said once, at the card's foot.
-  const foot = footOf(peek.path, { isInside: true }) ?? ''
+  // Where it opens, said once, at the card's foot.
+  const foot = footOf(peek.path, { isInside: at.isInside, ...(at.editor ? { editor: at.editor } : {}) }) ?? ''
   return [card.path, ...(facts ? [facts] : []), ...card.lines.slice(0, TREE_CARD_LINES), ...(card.note ? [card.note] : []), ...(foot ? [foot] : [])]
 }
 
 /** The cards of the tree's rows that have one. */
-export function treeCards(peeks: Record<string, Peek>, at: { ids: readonly string[]; now: number; costOf: (id: string) => string }): Record<string, string[]> {
-  return Object.fromEntries(at.ids.flatMap(id => (peeks[id] ? [[id, cardLines(peeks[id], { now: at.now, cost: at.costOf(id) })]] : [])))
+// What a tree card says about one file beyond its preview: its read cost, its side of the session.
+export type CardFacts = { now: number; costOf: (id: string) => string; isInside: (id: string) => boolean; editor?: string }
+
+export function treeCards(peeks: Record<string, Peek>, at: CardFacts & { ids: readonly string[] }): Record<string, string[]> {
+  const facts = (id: string): CardAt => ({ now: at.now, cost: at.costOf(id), isInside: at.isInside(id), ...(at.editor ? { editor: at.editor } : {}) })
+  return Object.fromEntries(at.ids.flatMap(id => (peeks[id] ? [[id, cardLines(peeks[id], facts(id))]] : [])))
 }

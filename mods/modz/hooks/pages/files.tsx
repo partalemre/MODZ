@@ -17,6 +17,7 @@ import { NO_TURN } from '../../../filetree/hooks/turn'
 import { isPreviewOff, type Peek } from '../../../filetree/hooks/kit/file-peek'
 import { lang } from '../kit/lang'
 import { HUB_PANE, paneOf } from '../kit/stage'
+import { learnAddedFolders, readSessionCwd } from '../kit/session-dirs'
 import type { PageAct, PageSite } from './site'
 import { pageEditor, pageHoverPeek } from './file-refs'
 
@@ -51,9 +52,9 @@ export async function filesPage($: EngineInterface, ui: Ui, site: PageSite, act:
   setFilesLang(lang())
   setFilesKitLang(lang())
   // Side by side: in a busy hooks worker every await waits its turn, and the page opens on this draw.
-  const [tree, theme, activity, turn, reads, look, feel, staged, now, peeks, preview] = await Promise.all([
+  const [tree, theme, activity, turn, reads, look, feel, staged, now, peeks, preview, cwd] = await Promise.all([
     $.state.get(TREE), $.state.get(THEME), $.state.get(ACTIVITY), $.state.get(TURN), $.state.get(READS), $.state.get(LOOK), $.state.get(FEEL), $.state.get(STAGE), $.clock.now(),
-    $.state.get(PEEKS), $.env.get('MODZ_PREVIEW'),
+    $.state.get(PEEKS), $.env.get('MODZ_PREVIEW'), readSessionCwd($),
   ])
   const t = { ...emptyTree(''), ...(tree.value as Partial<Parts['t']> | undefined) }
   const parts = {
@@ -69,7 +70,7 @@ export async function filesPage($: EngineInterface, ui: Ui, site: PageSite, act:
   const isLoaded = t.nodes.length > 0
   if (at !== shown.at || isLoaded !== shown.isLoaded) motion.reset()
   Object.assign(shown, { at, isLoaded })
-  const s = sceneFrom({ ...parts, t, now })
+  const s = sceneFrom({ ...parts, t, now, cwd })
   const tool = Object.fromEntries(Object.keys(toolLabels()).map(key => [key, () => act(key)])) as Record<ToolKey, () => void>
   // Sizes are asked for by filetree after each press (filetree/hooks/hubact.ts): a drawing writes nothing.
   const acts: FilesActs = { tool, find: v => act('find', v), jump: v => act('jump', v), sizes: () => undefined, open: path => act('open', path) }
@@ -91,6 +92,8 @@ async function handOn($: EngineInterface, action: string, sent: Record<string, u
 }
 
 export function wireFilesPage(on: Parameters<Register>[0]): void {
+  // What the session counts as its own, for which file names the app opens in Claude (kit/file-side.ts).
+  learnAddedFolders(on)
   on('ui.message', async ($, e, next) => {
     if (e.requestId !== HUB_PANE || e.element !== 'rows' || !(await isFilesUp($))) return next(e)
     // A hover is answered here, to the tree alone: nothing written, so neither this page nor filetree redraws.

@@ -8,6 +8,8 @@ import type { UsageRow, UsageTone } from '../types'
 // state is the ▸/▾ beside it, and inside are the details and, each on its own line, a command to copy.
 
 export type Folds = {
+  // The pane's width in columns: a row's value stands beside its name only where both fit.
+  columns: number
   open: readonly string[]
   fold: (id: string) => void
   copy: (text: string, press: unknown) => void
@@ -15,6 +17,8 @@ export type Folds = {
 
 const OPEN = '▾'
 const SHUT = '▸'
+// What a row's line takes besides its name and value: the button's inset, the mark and the gaps.
+const ROW_CHROME = 10
 
 const toned = (ui: Ui, spec: { text: string; tone?: UsageTone; bold?: boolean }) => {
   const { Text } = ui
@@ -64,16 +68,30 @@ export function rowTree(ui: Ui, row: UsageRow, folds: Folds) {
   const { Box, Text } = ui
   const isOpen = hasFold(row) && folds.open.includes(row.id)
   const name = hasFold(row) ? foldHead(ui, { id: row.id, name: row.name, folds }) : <Text bold>{row.name}</Text>
+  const value = toned(ui, { text: row.value, tone: row.tone, bold: true })
+  // A long value under its name reads better in a narrow pane than one squeezed to the right edge in three lines.
+  const isBeside = row.name.length + row.value.length + ROW_CHROME <= folds.columns
 
   return (
     <Box key={`row-${row.id}`} flexDirection="column" marginTop={1}>
-      <Box flexDirection="row" justifyContent="space-between" columnGap={2}>
-        {name}
-        <Box minWidth={0} flexShrink={1}>{toned(ui, { text: row.value, tone: row.tone, bold: true })}</Box>
-      </Box>
+      {isBeside ? (
+        <Box flexDirection="row" justifyContent="space-between" alignItems="center" columnGap={2}>
+          {name}
+          {value}
+        </Box>
+      ) : (
+        <Box flexDirection="column">
+          {name}
+          {value}
+        </Box>
+      )}
       {row.note !== undefined && row.note !== '' && <Text wrap="wrap">{row.note}</Text>}
       <Text dimColor wrap="wrap">{row.hint}</Text>
-      {isOpen && (row.details ?? []).map((line, index) => <Text key={`detail-${row.id}-${index}`} dimColor wrap="wrap">{line}</Text>)}
+      {isOpen && (row.details ?? []).length > 0 && (
+        <Box key={`details-${row.id}`} flexDirection="column" marginTop={1}>
+          {(row.details ?? []).map((line, index) => <Text key={`detail-${row.id}-${index}`} dimColor wrap="wrap">{line}</Text>)}
+        </Box>
+      )}
       {isOpen && commandsTree(ui, row, folds)}
     </Box>
   )

@@ -12,7 +12,7 @@ type RowWords = {
   off: string
   budgetHint: string
   modOffHint: string
-  brakeOn: (at: number, isWeekly: boolean) => string
+  brakeOn: (at: number) => string
   brakeHint: (isWeekly: boolean) => string
   setCommands: Command[]
   changeCommands: Command[]
@@ -28,7 +28,7 @@ const EN: RowWords = {
   off: 'off',
   budgetHint: 'A spending cap on this chat: once it is used up, it asks before your next message goes.',
   modOffHint: 'The budget warning, its question and the helper-agent brake are all off.',
-  brakeOn: (at, isWeekly) => (isWeekly ? `on · asks at ${at}% of the weekly allowance` : `on · asks at ${at}%`),
+  brakeOn: at => `on · asks at ${at}%`,
   brakeHint: isWeekly => `Asks before a helper agent starts once the ${isWeekly ? 'weekly' : '5-hour'} allowance is nearly used up.`,
   setCommands: [
     { text: '/budget 20%', says: 'Set aside 20 points of the 5-hour allowance (the weekly one where there is none)' },
@@ -53,7 +53,7 @@ const TR: RowWords = {
   off: 'kapalı',
   budgetHint: 'Bu sohbete bir harcama sınırı koyar; dolunca sonraki mesajından önce sorar.',
   modOffHint: 'Bütçe uyarısı, devam sorusu ve yardımcı ajan freni kapalı.',
-  brakeOn: (at, isWeekly) => (isWeekly ? `açık · haftalık hak %${at} dolunca sorar` : `açık · %${at} dolunca sorar`),
+  brakeOn: at => `açık · %${at} dolunca sorar`,
   brakeHint: isWeekly => `${isWeekly ? 'Haftalık' : '5 saatlik'} kullanım hakkı dolmak üzereyken bir yardımcı ajan başlamadan önce sorar.`,
   setCommands: [
     { text: '/budget 20%', says: '5 saatlik kullanım hakkından 20 puan ayır (5 saatlik hak yoksa haftalıktan)' },

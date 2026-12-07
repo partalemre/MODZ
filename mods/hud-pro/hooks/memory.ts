@@ -11,7 +11,12 @@ export type Memory = { tokens: number; window: number | null; percent: number | 
 
 export function memoryOf(spec: { view: ContextView | null; context: HudContext | null }): Memory | null {
   const { view, context } = spec
-  if (view !== null) return { tokens: view.usedTokens, window: view.total, percent: Math.round((view.usedTokens / view.total) * PERCENT) }
+  if (view !== null) {
+    // A view kept from before `window` was read sizes by its bar.
+    const window = view.window ?? view.total
+
+    return { tokens: view.usedTokens, window, percent: Math.round((view.usedTokens / window) * PERCENT) }
+  }
 
   return context === null ? null : { tokens: context.tokens, window: null, percent: null }
 }

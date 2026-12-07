@@ -16,11 +16,14 @@ export type ContextView = {
   // The bar's whole: every segment together, so each reads as a share of the window.
   total: number
   usedTokens: number
+  // The window the chat works in, as /context and the app's meter name it (`rawMaxTokens`); the bar's whole is its
+  // categories summed, which can stray from it by an estimate's rounding.
+  window?: number
   // Where auto-compaction runs, when it is on; the "~N turns" forecast counts up to it.
   compactAt: number | null
 }
 
-type BreakdownLike = { categories: readonly ContextCategory[]; autoCompactThreshold?: number; isAutoCompactEnabled: boolean }
+type BreakdownLike = { categories: readonly ContextCategory[]; rawMaxTokens?: number; autoCompactThreshold?: number; isAutoCompactEnabled: boolean }
 
 const sumOf = (rows: readonly { tokens: number }[]): number => rows.reduce((sum, row) => sum + row.tokens, 0)
 
@@ -43,5 +46,7 @@ export function contextView(breakdown: BreakdownLike): ContextView | null {
   if (total <= 0) return null
   const threshold = breakdown.isAutoCompactEnabled ? breakdown.autoCompactThreshold : undefined
 
-  return { segments, total, usedTokens: sumOf(used), compactAt: threshold ?? null }
+  const window = breakdown.rawMaxTokens !== undefined && breakdown.rawMaxTokens > 0 ? breakdown.rawMaxTokens : total
+
+  return { segments, total, usedTokens: sumOf(used), window, compactAt: threshold ?? null }
 }

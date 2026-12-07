@@ -154,7 +154,7 @@ function onPane(on: On) {
       sections: {
         sections: f.sections,
         press: (section, action) => void pressSection($, section, action),
-        folds: { open: f.open, fold: id => void toggleFold($, id), copy: (text, press) => void copyLine($, text, press) },
+        folds: { columns: e.props.bodyColumns, open: f.open, fold: id => void toggleFold($, id), copy: (text, press) => void copyLine($, text, press) },
       },
       focus: f.focus,
       ...(e.surface !== 'terminal' && 'Svg' in ui ? { svg: ui.Svg } : {}),

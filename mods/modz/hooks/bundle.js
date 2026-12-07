@@ -12741,8 +12741,10 @@ function seriesOf(history, id) {
 
 function memoryOf(spec) {
   const { view, context } = spec;
-  if (view !== null)
-    return { tokens: view.usedTokens, window: view.total, percent: Math.round(view.usedTokens / view.total * PERCENT$1) };
+  if (view !== null) {
+    const window = view.window ?? view.total;
+    return { tokens: view.usedTokens, window, percent: Math.round(view.usedTokens / window * PERCENT$1) };
+  }
   return context === null ? null : { tokens: context.tokens, window: null, percent: null };
 }
 
@@ -13107,6 +13109,7 @@ const pageWords = () => pick({ en: EN, tr: TR });
 
 const OPEN$2 = "▾";
 const SHUT = "▸";
+const ROW_CHROME$1 = 10;
 const toned = (ui, spec) => {
   const { Text } = ui;
   const color = terminalColor(spec.tone ?? "neutral");
@@ -13174,27 +13177,33 @@ function rowTree(ui, row, folds) {
   const name = hasFold(row) ? foldHead(ui, { id: row.id, name: row.name, folds }) : h(Text, {
     bold: true
   }, row.name);
+  const value = toned(ui, { text: row.value, tone: row.tone, bold: true });
+  const isBeside = row.name.length + row.value.length + ROW_CHROME$1 <= folds.columns;
   return h(Box, {
     key: `row-${row.id}`,
     flexDirection: "column",
     marginTop: 1
-  }, h(Box, {
+  }, isBeside ? h(Box, {
     flexDirection: "row",
     justifyContent: "space-between",
+    alignItems: "center",
     columnGap: 2
-  }, name, h(Box, {
-    minWidth: 0,
-    flexShrink: 1
-  }, toned(ui, { text: row.value, tone: row.tone, bold: true }))), row.note !== undefined && row.note !== "" && h(Text, {
+  }, name, value) : h(Box, {
+    flexDirection: "column"
+  }, name, value), row.note !== undefined && row.note !== "" && h(Text, {
     wrap: "wrap"
   }, row.note), h(Text, {
     dimColor: true,
     wrap: "wrap"
-  }, row.hint), isOpen && (row.details ?? []).map((line, index) => h(Text, {
+  }, row.hint), isOpen && (row.details ?? []).length > 0 && h(Box, {
+    key: `details-${row.id}`,
+    flexDirection: "column",
+    marginTop: 1
+  }, (row.details ?? []).map((line, index) => h(Text, {
     key: `detail-${row.id}-${index}`,
     dimColor: true,
     wrap: "wrap"
-  }, line)), isOpen && commandsTree(ui, row, folds));
+  }, line))), isOpen && commandsTree(ui, row, folds));
 }
 function verdictTree(ui, spec) {
   const { Box, Text } = ui;
@@ -13763,7 +13772,7 @@ async function usagePage($, ui, site, act) {
     sections: {
       sections: sectionsOf(k),
       press: (section, action) => act("press", JSON.stringify([section, action])),
-      folds: { open: k.open, fold: (id) => act("fold", id), copy: (text, press) => void copy($, text, press) }
+      folds: { columns: site.columns, open: k.open, fold: (id) => act("fold", id), copy: (text, press) => void copy($, text, press) }
     },
     focus: k.focus,
     ...site.surface !== "terminal" && "Svg" in ui ? { svg: ui.Svg } : {}

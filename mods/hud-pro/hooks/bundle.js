@@ -629,7 +629,8 @@ function contextView(breakdown) {
   if (total <= 0)
     return null;
   const threshold = breakdown.isAutoCompactEnabled ? breakdown.autoCompactThreshold : undefined;
-  return { segments, total, usedTokens: sumOf(used), compactAt: threshold ?? null };
+  const window = breakdown.rawMaxTokens !== undefined && breakdown.rawMaxTokens > 0 ? breakdown.rawMaxTokens : total;
+  return { segments, total, usedTokens: sumOf(used), window, compactAt: threshold ?? null };
 }
 
 const BREAKDOWN_REFRESH_MS = 20000;
@@ -1234,8 +1235,10 @@ function isHistory(value) {
 
 function memoryOf(spec) {
   const { view, context } = spec;
-  if (view !== null)
-    return { tokens: view.usedTokens, window: view.total, percent: Math.round(view.usedTokens / view.total * PERCENT$1) };
+  if (view !== null) {
+    const window = view.window ?? view.total;
+    return { tokens: view.usedTokens, window, percent: Math.round(view.usedTokens / window * PERCENT$1) };
+  }
   return context === null ? null : { tokens: context.tokens, window: null, percent: null };
 }
 
@@ -1447,6 +1450,7 @@ function contextCard(ui, card) {
 
 const OPEN = "▾";
 const SHUT = "▸";
+const ROW_CHROME$1 = 10;
 const toned = (ui, spec) => {
   const { Text } = ui;
   const color = terminalColor(spec.tone ?? "neutral");
@@ -1514,27 +1518,33 @@ function rowTree(ui, row, folds) {
   const name = hasFold(row) ? foldHead(ui, { id: row.id, name: row.name, folds }) : h(Text, {
     bold: true
   }, row.name);
+  const value = toned(ui, { text: row.value, tone: row.tone, bold: true });
+  const isBeside = row.name.length + row.value.length + ROW_CHROME$1 <= folds.columns;
   return h(Box, {
     key: `row-${row.id}`,
     flexDirection: "column",
     marginTop: 1
-  }, h(Box, {
+  }, isBeside ? h(Box, {
     flexDirection: "row",
     justifyContent: "space-between",
+    alignItems: "center",
     columnGap: 2
-  }, name, h(Box, {
-    minWidth: 0,
-    flexShrink: 1
-  }, toned(ui, { text: row.value, tone: row.tone, bold: true }))), row.note !== undefined && row.note !== "" && h(Text, {
+  }, name, value) : h(Box, {
+    flexDirection: "column"
+  }, name, value), row.note !== undefined && row.note !== "" && h(Text, {
     wrap: "wrap"
   }, row.note), h(Text, {
     dimColor: true,
     wrap: "wrap"
-  }, row.hint), isOpen && (row.details ?? []).map((line, index) => h(Text, {
+  }, row.hint), isOpen && (row.details ?? []).length > 0 && h(Box, {
+    key: `details-${row.id}`,
+    flexDirection: "column",
+    marginTop: 1
+  }, (row.details ?? []).map((line, index) => h(Text, {
     key: `detail-${row.id}-${index}`,
     dimColor: true,
     wrap: "wrap"
-  }, line)), isOpen && commandsTree(ui, row, folds));
+  }, line))), isOpen && commandsTree(ui, row, folds));
 }
 function verdictTree(ui, spec) {
   const { Box, Text } = ui;
@@ -2298,7 +2308,7 @@ function onPane(on) {
       sections: {
         sections: f.sections,
         press: (section, action) => void pressSection($, section, action),
-        folds: { open: f.open, fold: (id) => void toggleFold($, id), copy: (text, press) => void copyLine($, text, press) }
+        folds: { columns: e.props.bodyColumns, open: f.open, fold: (id) => void toggleFold($, id), copy: (text, press) => void copyLine($, text, press) }
       },
       focus: f.focus,
       ...e.surface !== "terminal" && "Svg" in ui ? { svg: ui.Svg } : {}

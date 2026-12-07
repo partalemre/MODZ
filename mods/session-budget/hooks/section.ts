@@ -5,7 +5,8 @@ import { words } from './words'
 import type { Budget, UsageRow, UsageSection } from '../types'
 
 // This mod's section of hud-pro's Usage pane: what the budget has spent with its pace, and the spawn brake. Pure.
-// Two rows (hud-pro draws them, fold.tsx), and the same in plain lines for a host that does not know rows yet.
+// Two rows (hud-pro draws them, fold.tsx), and the same in plain lines for a host that does not know rows yet. The
+// brake's value stays short; which allowance it watches is its hint's to say.
 
 export type SectionSpec = { budget: Budget | null; brakeAt: number | null; isWeeklyBrake?: boolean; isEnabled: boolean; nowMs: number }
 
@@ -36,7 +37,7 @@ function brakeRow(spec: SectionSpec): UsageRow {
   const base = { id: 'brake', name: say.brake, hint: say.brakeHint(isWeekly) }
   if (spec.brakeAt === null) return { ...base, value: say.off, commands: say.brakeOffCommands(BRAKE_DEFAULT) }
 
-  return { ...base, value: say.brakeOn(spec.brakeAt, isWeekly), commands: say.brakeOnCommands(Math.min(spec.brakeAt + BRAKE_STEP, BRAKE_TOP)) }
+  return { ...base, value: say.brakeOn(spec.brakeAt), commands: say.brakeOnCommands(Math.min(spec.brakeAt + BRAKE_STEP, BRAKE_TOP)) }
 }
 
 export function budgetSection(spec: SectionSpec): UsageSection {

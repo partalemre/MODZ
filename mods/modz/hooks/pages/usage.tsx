@@ -104,7 +104,7 @@ export async function usagePage($: EngineInterface, ui: Ui, site: PageSite, act:
     sections: {
       sections: sectionsOf(k),
       press: (section, action) => act('press', JSON.stringify([section, action])),
-      folds: { open: k.open, fold: id => act('fold', id), copy: (text, press) => void copy($, text, press) },
+      folds: { columns: site.columns, open: k.open, fold: id => act('fold', id), copy: (text, press) => void copy($, text, press) },
     },
     focus: k.focus,
     ...(site.surface !== 'terminal' && 'Svg' in ui ? { svg: ui.Svg } : {}),

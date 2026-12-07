@@ -80,7 +80,7 @@ for (const surface of SURFACES) {
     await begin($, surface)
     const ui = await $.ui.mount(pane(surface))
 
-    expect(String(((await ui.find({ key: 'toggle-rail' })) as Node | undefined)?.props?.label)).toBe('● Yanıt çizgisi')
+    expect(String(((await ui.find({ key: 'toggle-rail' })) as Node | undefined)?.props?.label)).toBe('● Adımları birleştiren çizgi')
     expect(String(((await ui.find({ key: 'toggle-band' })) as Node | undefined)?.props?.label)).toBe('○ Kullanım satırı')
     await ui.press({ key: 'toggle-band' })
     expect(String(((await ui.find({ key: 'toggle-band' })) as Node | undefined)?.props?.label)).toBe('● Kullanım satırı')
@@ -106,12 +106,27 @@ test('a failed call says so in a word on the desktop, where the row has no statu
   expect(await stopped.find({ type: 'Text', text: /· stopped/ })).toBeDefined()
 })
 
-test('each colour is named in plain words, its key beside it for /skin', async ($, on) => {
+test('each colour is named in plain words alone, no key or code syntax shown', async ($, on) => {
   stubEngine(on)
   await begin($, 'desktop')
   const ui = await $.ui.mount(pane('desktop'))
-  expect(await ui.find({ type: 'Text', text: ' Vurgu (user)' })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: ' Çizgili satır (zebra)' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: ' Vurgu' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: ' Çizgili satır' })).toBeDefined()
   const select = (await ui.find({ key: 'slot' })) as Node | undefined
-  expect((select?.props?.options as { label: string }[] | undefined)?.map(option => option.label)).toContain('Hata (err)')
+  expect((select?.props?.options as { label: string }[] | undefined)?.map(option => option.label)).toContain('Hata')
+  const drawn = JSON.stringify(await ui.drawn())
+  for (const raw of ['(user)', '#rrggbb', 'Yanıt çizgisi', 'Parıltı']) expect(drawn).not.toContain(raw)
+  expect(((await ui.find({ key: 'hex' })) as Node | undefined)?.props?.placeholder).toBe('örn. #E58A5F')
+})
+
+test('every option says in one line what it changes', async ($, on) => {
+  stubEngine(on)
+  await begin($, 'desktop')
+  const ui = await $.ui.mount(pane('desktop'))
+  for (const word of ['rail', 'tables', 'links', 'shimmer', 'band', 'clip', 'app', 'sky', 'world', 'icons', 'scene']) {
+    const row = JSON.stringify(await ui.find({ key: `option-${word}` }))
+    expect(row).toMatch(/"Text"/)
+  }
+  expect(await ui.find({ type: 'Text', text: 'Terminalde bir yanıtın adımlarını soldan bir çizgi birleştirir' })).toBeDefined()
+  expect(String(((await ui.find({ key: 'icons' })) as Node | undefined)?.props?.label)).toBe('İkonlar: simgeler')
 })

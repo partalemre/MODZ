@@ -3,7 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { compactPoint, freshBreakdown, keepBreakdown, keepLast } from './context'
 import { PANE } from './command'
-import { compactNow, pressSection } from './draw-hook'
+import { compactNow, pressSection, toggleFold } from './draw-hook'
 import { HUB_PANE } from './hub'
 import { startReading } from './past-hook'
 import { pagePressOf } from './page-act'
@@ -44,6 +44,7 @@ async function onAct($: EngineInterface, value: unknown): Promise<void> {
   if (press === null) return
   if (press.kind === 'compact') return compactNow($, () => keepPageBreakdown($, true))
   if (press.kind === 'range') return void (await update($, rangeAtom, () => press.range))
+  if (press.kind === 'fold') return toggleFold($, press.id)
   await pressSection($, press.section, press.action)
 }
 

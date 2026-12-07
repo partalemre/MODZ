@@ -100,34 +100,40 @@ test('a published section is checked before it is drawn', () => {
 })
 
 for (const surface of SURFACES) {
-  test(`${surface}: with too few readings the Pace section says so instead of forecasting`, async ($, on) => {
+  test(`${surface}: with too few readings the verdict says so instead of forecasting`, async ($, on) => {
     const clock = stubSession(on, five(30), ENGLISH)
     await start($, surface)
     await measureFive($, clock, [30])
     const ui = await $.ui.mount({ ...PANE, surface })
 
-    expect(await ui.find({ type: 'Text', text: 'Pace' })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^Not enough measurements to tell the pace yet: 1 of 3/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /At this pace/ })).toBeUndefined()
+    expect(await ui.find({ type: 'Text', text: /shows here once a turn ends/ })).toBeUndefined()
+    await ui.press({ key: 'fold-hud-pace' })
     expect(await ui.find({ type: 'Text', text: /shows here once a turn ends/ })).toBeDefined()
   })
 
-  test(`${surface}: a rising window gets its rate and the time it fills, before its reset`, async ($, on) => {
+  test(`${surface}: a rising window says in one sentence it runs out first, the rate folded under it`, async ($, on) => {
     const clock = stubSession(on, five(40), ENGLISH)
     await start($, surface)
     await measureFive($, clock, [40, 45, 50, 55])
     const ui = await $.ui.mount({ ...PANE, surface })
 
+    const verdict = (await ui.find({ type: 'Text', text: /^At this pace the 5-hour allowance runs out around .+, before it refills$/ })) as any
+    expect(verdict).toBeDefined()
+    expect(verdict?.props.color).toBe('warning')
+    expect(await ui.find({ type: 'Text', text: '5-hour allowance 55% used · rising 60% an hour' })).toBeUndefined()
+    await ui.press({ key: 'fold-hud-pace' })
     expect(await ui.find({ type: 'Text', text: '5-hour allowance 55% used · rising 60% an hour' })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: /^At this pace it runs out .+, before it refills at / })).toBeDefined()
   })
 
-  test(`${surface}: each turn's share of the window is listed, newest first`, async ($, on) => {
+  test(`${surface}: each turn's share of the window is listed in the fold, newest first`, async ($, on) => {
     const clock = stubSession(on, five(44), ENGLISH)
     await start($, surface)
     await measureFive($, clock, [30])
     await turn($, 't1')
     const ui = await $.ui.mount({ ...PANE, surface })
+    await ui.press({ key: 'fold-hud-pace' })
 
     expect(await ui.find({ type: 'Text', text: 'Last turn used 14% of the 5-hour allowance' })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /your other chats on the account count too/ })).toBeDefined()
@@ -175,7 +181,7 @@ test('a meter mod asks for the pane: it opens at that mod\'s section, which come
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const order = (await ui.findAll({ type: 'Text' })).map((found: any) => found.text)
-  expect(order.indexOf('Session budget')).toBeLessThan(order.indexOf('Pace'))
+  expect(order.indexOf('Session budget')).toBeLessThan(order.indexOf('Usage allowance'))
 })
 
 test('the hub\'s Effort row opens the Usage pane at Effort once effort-router publishes, and not before', { plugins: [EFFORT, HUB] } as any, async ($: any, on: any) => {
@@ -189,5 +195,5 @@ test('the hub\'s Effort row opens the Usage pane at Effort once effort-router pu
   expect(opens.map(open => open.id)).toEqual(['hud-pro'])
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   const order = (await ui.findAll({ type: 'Text' })).map((found: any) => found.text)
-  expect(order.indexOf('Effort')).toBeLessThan(order.indexOf('Pace'))
+  expect(order.indexOf('Effort')).toBeLessThan(order.indexOf('Usage allowance'))
 })

@@ -24,6 +24,7 @@ const HUB = {
     // Spelled out: the engine admits a state read by literal plugin and key only.
     on('command.run', { command: 'hp-breakdown' }, async ($: any) => ({ text: JSON.stringify((await $.state.get({ plugin: 'hud-pro', key: 'breakdown' })).value ?? null) }))
     on('command.run', { command: 'hp-range' }, async ($: any) => ({ text: JSON.stringify((await $.state.get({ plugin: 'hud-pro', key: 'pastRange' })).value ?? null) }))
+    on('command.run', { command: 'hp-open' }, async ($: any) => ({ text: JSON.stringify((await $.state.get({ plugin: 'hud-pro', key: 'open' })).value ?? null) }))
     on('command.run', { command: 'hp-focus' }, async ($: any) => ({ text: JSON.stringify((await $.state.get({ plugin: 'hud-pro', key: 'focus' })).value ?? null) }))
   },
 }
@@ -86,6 +87,11 @@ test('presses on the hub\'s page: a section button reaches its mod, a range is c
   expect(await json($, 'sb-heard')).toEqual([{ section: 'budget', action: 'set', at: expect.any(Number) }])
   await press({ action: 'range', arg: '30' })
   expect(await json($, 'hp-range')).toBe(30)
+  // A fold opens on one press and shuts on the next; this mod keeps it, so its own pane agrees.
+  await press({ action: 'fold', arg: 'cache' })
+  expect(await json($, 'hp-open')).toEqual(['cache'])
+  await press({ action: 'fold', arg: 'cache' })
+  expect(await json($, 'hp-open')).toEqual([])
   const before = breakdowns.length
   await press({ action: 'compact' })
   expect(compactions.count).toBe(1)

@@ -70,21 +70,16 @@ export const categoryLabel = (name: string): string => pick({ en: CATEGORY_EN[na
 
 // English counts: "1 reading", "3 readings".
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`
-const nouns = (count: number, one: string): string => (count === 1 ? one : `${one}s`)
 
 type TurnSpec = { input: string; output: string; cache: string; requests: number }
-type FreeSpec = { tokens: string; count: number }
 type CompactedSpec = { before: string; after: string }
 type PastSpec = { active: number; range: number; sessions: number; tokens: string; cache: string; model: string | null }
 
 type Words = {
   paneTitle: string
-  limits: string
   refilled: string
   compact: string
   session: string
-  sessionCost: string
-  thisSession: string
   noReadings: string
   hidden: string
   shown: string
@@ -93,13 +88,11 @@ type Words = {
   bandSet: (mode: string) => string
   bandUsage: string
   hudUsage: string
-  timeToCompact: string
   readings: (count: number) => string
   sessionAt: (cost: string) => string
   range: (low: string, high: string) => string
   ahead: (points: number) => string
   pace: (percent: string) => string
-  lastTurnTokens: (spec: FreeSpec) => string
   turn: (spec: TurnSpec) => string
   resetsIn: (reset: string) => string
   resetsAfter: (reset: string) => string
@@ -125,8 +118,6 @@ type Words = {
   activeDays: string
   sessions: string
   tokens: string
-  // Input + output tokens' label, with the cache reads and writes beside them.
-  tokensApart: (cache: string) => string
   topModel: string
   rangeLabel: (days: number) => string
   lastDays: (days: number) => string
@@ -136,12 +127,9 @@ type Words = {
 
 const EN: Words = {
   paneTitle: 'Usage',
-  limits: 'Current usage',
   refilled: 'refilled',
   compact: 'Summarize',
   session: 'session',
-  sessionCost: 'session cost',
-  thisSession: 'this session',
   noReadings: 'Nothing measured yet; the numbers arrive with the first answer.',
   hidden: 'Usage line hidden.',
   shown: 'Usage line shown.',
@@ -150,13 +138,11 @@ const EN: Words = {
   bandSet: mode => `Usage line: ${mode}${mode === 'auto' ? ' (only warnings in the desktop app, which shows your allowances itself; the full line in the terminal)' : ''}.`,
   bandUsage: 'Write one of: /hud band auto | always | alerts',
   hudUsage: 'Write one of: /hud (show or hide the line) | /hud full | /hud band auto | always | alerts',
-  timeToCompact: 'worth summarizing now',
   readings: count => plural(count, 'reading', 'readings'),
   sessionAt: cost => `session ${cost}`,
   range: (low, high) => `range ${low}–${high}`,
   ahead: points => `${plural(points, 'point', 'points')} ahead of an even pace`,
   pace: percent => `even pace ${percent}`,
-  lastTurnTokens: spec => `last turn ${spec.tokens} ${nouns(spec.count, 'token')}`,
   turn: spec =>
     `last turn: read ${spec.input} · wrote ${spec.output} · ${spec.cache} reused · ${plural(spec.requests, 'model call', 'model calls')}`,
   resetsIn: reset => `refills in ${reset}`,
@@ -183,7 +169,6 @@ const EN: Words = {
   activeDays: 'active days',
   sessions: 'sessions',
   tokens: 'tokens',
-  tokensApart: cache => `tokens · ${cache} kept ready`,
   topModel: 'most used',
   rangeLabel: days => `${days} days`,
   lastDays: days => `last ${days} days`,
@@ -196,12 +181,9 @@ const EN: Words = {
 
 const TR: Words = {
   paneTitle: 'Kullanım',
-  limits: 'Şu anki kullanım',
   refilled: 'sıfırlandı',
   compact: 'Özetle',
   session: 'oturum',
-  sessionCost: 'oturum maliyeti',
-  thisSession: 'bu oturum',
   noReadings: 'Henüz ölçüm yok; sayılar ilk yanıtla gelir.',
   hidden: 'Kullanım satırı gizlendi.',
   shown: 'Kullanım satırı gösteriliyor.',
@@ -210,13 +192,11 @@ const TR: Words = {
   bandSet: mode => `Kullanım satırı: ${mode}${mode === 'auto' ? ' (masaüstü uygulamasında yalnızca uyarılar, kullanım haklarını uygulama zaten gösteriyor; terminalde tam satır)' : ''}.`,
   bandUsage: 'Şunlardan biri: /hud band auto | always | alerts',
   hudUsage: 'Şunlardan biri: /hud (satırı göster ya da gizle) | /hud full | /hud band auto | always | alerts',
-  timeToCompact: 'özetlemek iyi olur',
   readings: count => `${count} ölçüm`,
   sessionAt: cost => `oturum ${cost}`,
   range: (low, high) => `aralık ${low}–${high}`,
   ahead: points => `eşit hızdan ${points} puan önde`,
   pace: percent => `eşit hızda ${percent}`,
-  lastTurnTokens: spec => `son tur ${spec.tokens} token`,
   turn: spec => `son tur: okunan ${spec.input} · yazılan ${spec.output} · ${spec.cache} hazır sohbetten · ${spec.requests} model çağrısı`,
   resetsIn: reset => `yenilenme ${reset}`,
   resetsAfter: reset => `${reset} sonra yenilenir`,
@@ -242,7 +222,6 @@ const TR: Words = {
   activeDays: 'kullanılan gün',
   sessions: 'oturum',
   tokens: 'token',
-  tokensApart: cache => `token · ${cache} hazır tutulan`,
   topModel: 'en çok',
   rangeLabel: days => `${days} gün`,
   lastDays: days => `son ${days} gün`,

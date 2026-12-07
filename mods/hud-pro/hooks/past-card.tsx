@@ -1,6 +1,7 @@
 import type { PaneSvg } from './context-card'
 import { compact } from './format'
 import type { Ui } from './line'
+import { pageWords } from './page-words'
 import { RANGES } from './past'
 import type { PastView } from './past'
 import { motion } from './pane-motion'
@@ -21,6 +22,13 @@ const lineOf = (past: HudPast): string =>
   words().pastLine({ active: past.activeDays, range: past.range, sessions: past.sessions, tokens: compact(past.tokens), cache: compact(past.cache), model: past.model })
 
 const stripOf = (past: HudPast): string => past.cells.map(cell => LEVEL_GLYPHS[cell.level] ?? LEVEL_GLYPHS[0]).join('')
+
+// The tokens read from the chat kept ready, said in words under the drawing, where a label of a figure ran too long.
+const cacheLine = (ui: Ui, past: HudPast) => {
+  const { Text } = ui
+
+  return past.cache > 0 ? <Text key="past-cache" dimColor wrap="wrap">{pageWords().cacheRead(compact(past.cache))}</Text> : null
+}
 
 // The range switch: the one shown a quiet secondary, the other plain and dim; the pane keeps no primary.
 function switchOf(ui: Ui, card: PastCard) {
@@ -60,7 +68,7 @@ export function pastCard(ui: Ui, card: PastCard) {
   const Svg = card.svg
   if (Svg === undefined || card.width === undefined) {
     return (
-      <Box key="past-card" marginTop={1}>
+      <Box key="past-card">
         {terminalCard(ui, card)}
       </Box>
     )
@@ -68,8 +76,9 @@ export function pastCard(ui: Ui, card: PastCard) {
   const spec = { past: card.past, width: card.width }
 
   return (
-    <Box key="past-card" flexDirection="column" marginTop={1}>
+    <Box key="past-card" flexDirection="column">
       <Svg key="hud-past" {...motion.pic('hud-past', pastSvg(spec), { shows: spec })} />
+      {cacheLine(ui, card.past)}
       <Box marginTop={1}>{switchOf(ui, card)}</Box>
     </Box>
   )

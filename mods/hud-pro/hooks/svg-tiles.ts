@@ -38,7 +38,8 @@ const COLUMN_CHOICES = [4, 2, 1] as const
 function columnsFor(count: number, maxWidth: number): { cols: number; tileW: number } {
   const fits = (cols: number) => cols * TILE.minW + (cols - 1) * TILE.gap <= maxWidth
   const cols = Math.min(count, COLUMN_CHOICES.find(fits) ?? 1)
-  const tileW = Math.min(TILE.maxW, (maxWidth - (cols - 1) * TILE.gap) / cols)
+  // A window alone spans the pane, as wide as the memory card under it; side by side each keeps a readable width.
+  const tileW = cols === 1 ? maxWidth : Math.min(TILE.maxW, (maxWidth - (cols - 1) * TILE.gap) / cols)
 
   return { cols, tileW: Math.max(TILE.minW, Math.floor(tileW)) }
 }

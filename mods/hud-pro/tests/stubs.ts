@@ -27,9 +27,38 @@ export const PANE = {
   props: { title: 'HUD', isFocused: true, bodyColumns: 80, placement: 'inline', scroll: { offset: 0, bodyRows: 24 }, view: {} },
 } as const
 
+// The window by category as a `summary` breakdown reads it: 82k used of a 200k window.
+export const BREAKDOWN = {
+  categories: [
+    { name: 'System prompt', tokens: 3_000, color: 'promptBorder', isDeferred: false, kind: 'used' },
+    { name: 'System tools', tokens: 18_000, color: 'inactive', isDeferred: false, kind: 'used' },
+    { name: 'MCP tools', tokens: 9_000, color: 'permission', isDeferred: false, kind: 'used' },
+    { name: 'Memory files', tokens: 4_000, color: 'claude', isDeferred: false, kind: 'used' },
+    { name: 'Skills', tokens: 2_000, color: 'warning', isDeferred: false, kind: 'used' },
+    { name: 'Messages', tokens: 46_000, color: 'purple', isDeferred: false, kind: 'used' },
+    { name: 'MCP tools (deferred)', tokens: 30_000, color: 'inactive', isDeferred: true, kind: 'deferred' },
+    { name: 'Free space', tokens: 85_000, color: 'promptBorder', isDeferred: false, kind: 'free' },
+    { name: 'Autocompact buffer', tokens: 33_000, color: 'inactive', isDeferred: false, kind: 'buffer' },
+  ],
+  totalTokens: 82_000,
+  maxTokens: 200_000,
+  rawMaxTokens: 200_000,
+  autocompactSource: 'auto',
+  percentage: 41,
+  gridRows: [],
+  model: 'claude-test',
+  memoryFiles: [],
+  mcpTools: [],
+  agents: [],
+  autoCompactThreshold: 167_000,
+  isAutoCompactEnabled: true,
+  apiUsage: null,
+}
+
 export const USAGE: any = {
   startedAt: 0,
-  context: { window: 200_000, tokens: 82_000, percent: 41 },
+  // With its breakdown, as the engine gives it: the memory meter reads /context's own figures (memory.ts).
+  context: { window: 200_000, tokens: 82_000, percent: 41, breakdown: BREAKDOWN },
   rateLimits: [
     { kind: 'five_hour', percentUsed: 32, resetsAt: new Date(2 * MS_PER_HOUR).toISOString() },
     { kind: 'seven_day', percentUsed: 91.4, resetsAt: new Date(94 * MS_PER_HOUR).toISOString() },
@@ -122,33 +151,8 @@ export function stubSession(on: any, usage: any = USAGE, env: Record<string, str
   return clock
 }
 
-// The window by category as a `summary` breakdown reads it: 82k used of a 200k window.
-export const BREAKDOWN = {
-  categories: [
-    { name: 'System prompt', tokens: 3_000, color: 'promptBorder', isDeferred: false, kind: 'used' },
-    { name: 'System tools', tokens: 18_000, color: 'inactive', isDeferred: false, kind: 'used' },
-    { name: 'MCP tools', tokens: 9_000, color: 'permission', isDeferred: false, kind: 'used' },
-    { name: 'Memory files', tokens: 4_000, color: 'claude', isDeferred: false, kind: 'used' },
-    { name: 'Skills', tokens: 2_000, color: 'warning', isDeferred: false, kind: 'used' },
-    { name: 'Messages', tokens: 46_000, color: 'purple', isDeferred: false, kind: 'used' },
-    { name: 'MCP tools (deferred)', tokens: 30_000, color: 'inactive', isDeferred: true, kind: 'deferred' },
-    { name: 'Free space', tokens: 85_000, color: 'promptBorder', isDeferred: false, kind: 'free' },
-    { name: 'Autocompact buffer', tokens: 33_000, color: 'inactive', isDeferred: false, kind: 'buffer' },
-  ],
-  totalTokens: 82_000,
-  maxTokens: 200_000,
-  rawMaxTokens: 200_000,
-  autocompactSource: 'auto',
-  percentage: 41,
-  gridRows: [],
-  model: 'claude-test',
-  memoryFiles: [],
-  mcpTools: [],
-  agents: [],
-  autoCompactThreshold: 167_000,
-  isAutoCompactEnabled: true,
-  apiUsage: null,
-}
+// A memory at `tokens` and `percent` of a 200k window, as /context would read it: the breakdown carries the figures.
+export const memoryAt = (tokens: number, percent: number) => ({ window: 200_000, tokens, percent, breakdown: { ...BREAKDOWN, totalTokens: tokens, percentage: percent } })
 
 export const withBreakdown = (usage: any = USAGE) => ({ ...usage, context: { ...usage.context, breakdown: BREAKDOWN } })
 

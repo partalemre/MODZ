@@ -2,7 +2,10 @@ import type { Register } from 'claude-code'
 
 import { isWorldAsked, stripIo } from './band-io'
 import { footOf } from './foot'
-import { FOOT_ROWS, land, lifeFacts } from './foot-client'
+import { ARRIVE_MS } from './foot-arrive'
+import type { ArriveProps } from './foot-arrive'
+import { FOOT_ROWS, crabPlaces, land, lifeFacts } from './foot-client'
+import type { FootProps } from './foot-client'
 import type { LifeProps } from './foot-life'
 import { sceneFacts } from './strip'
 
@@ -22,6 +25,28 @@ const COLS_MIN = 30
 // The width the scene's facts are laid out for; the cells are placed by the client, so only the order matters.
 const SPEC_PX = 720
 
+// When each helper set out for its place and which way it comes, by its turn. The first scene after a load takes the
+// helpers already at work as standing: only one that starts later comes in.
+const came = new Map<string, { at: number; turn: number }>()
+let isSeated = false
+
+// Sets out the helpers not seen before, tells each crab how long until it stands, and names those still coming.
+function comers(props: FootProps, cols: number, now: number): ArriveProps {
+  for (const crab of props.helpers) if (!came.has(crab.id)) came.set(crab.id, { at: isSeated || crab.isNew ? now : 0, turn: came.size })
+  isSeated = true
+  const places = crabPlaces(props, cols)
+  const crabs = props.helpers.flatMap((crab, i) => {
+    const set = came.get(crab.id)
+    const place = places[i + 1]
+    const age = now - (set?.at ?? 0)
+    crab.landsIn = Math.max(0, ARRIVE_MS - age)
+
+    return set === undefined || place === undefined || crab.landsIn === 0 ? [] : [{ id: crab.id, rects: crab.rects, ...place, way: set.turn, age }]
+  })
+
+  return { cols, crabs }
+}
+
 export function onFoot(on: On): void {
   // `as never`: the types this is checked against (Claude Code 2.1.296) name no BesidePrompt.
   on('ui.render', { component: 'BesidePrompt' } as never, async ($, e, next) => {
@@ -31,20 +56,27 @@ export function onFoot(on: On): void {
     const cols = Math.max(COLS_MIN, Math.min(BOX.max, Math.floor((room.floatColumns ?? 0) - BOX.margin)))
     const { Box, Client } = ui
     const props = footOf(await sceneFacts(stripIo($), SPEC_PX), cols)
+    const coming = comers(props, cols, await $.clock.now())
     const life: LifeProps = { cols, rise: props.rise, isNight: props.isNight, isLively: props.isLively, ...lifeFacts(props, cols) }
 
     return (
       <Box width={0} height={1}>
         <Box position="absolute" anchor="above" right={BOX.right} width={cols} height={FOOT_ROWS.rest}>
+          {/* Painted in this order: the far hills (a Client that only draws, still), the land, what lives on it (another that only draws), the crew's Client (the pointer on a crab or a step's mark is its own), and over it the helpers on their way in, which draws nothing once they stand. */}
+          <Box position="absolute" left={0} bottom={0} width={cols}>
+            <Client key="savvy-foot-far" module="./foot-far.tsx" props={{ cols }} width={cols} />
+          </Box>
           <Box position="absolute" left={0} bottom={0} width={cols} height={FOOT_ROWS.rest}>
             {land(ui, props, cols)}
           </Box>
-          {/* Painted in this order: the land, what lives on it (a Client that only draws), then the crew's Client, last so the pointer on a crab or a step's mark is its own. */}
           <Box position="absolute" left={0} bottom={0} width={cols}>
             <Client key="savvy-foot-life" module="./foot-life.tsx" props={life} width={cols} />
           </Box>
           <Box position="absolute" left={0} bottom={0} width={cols}>
             <Client key="savvy-foot" module="./foot-client.tsx" props={props} width={cols} />
+          </Box>
+          <Box position="absolute" left={0} bottom={0} width={cols}>
+            <Client key="savvy-foot-arrive" module="./foot-arrive.tsx" props={coming} width={cols} />
           </Box>
         </Box>
       </Box>

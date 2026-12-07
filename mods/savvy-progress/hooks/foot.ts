@@ -55,7 +55,7 @@ export function footOf(spec: SceneSpec, cols: number): FootProps {
     isLively: spec.mood === 'working',
     steps: steps.map((step, i): FootStep => ({ state: isDone(step) ? 'done' : i === lay.standIndex && step.status === 'in_progress' ? 'now' : 'next', lines: plain(stoneLines(step, i, lay)) })),
     stand: spec.steps.length === 0 ? -1 : lay.standIndex / Math.max(1, spec.steps.length - 1),
-    lead: { id: 'lead', rects: stacked(crabRects(leadDress(spec))), lines: plain(leadCard(spec)), isMoving: main !== undefined, isNew: false, isLeaving: false },
+    lead: { id: 'lead', rects: stacked(crabRects(leadDress(spec))), lines: plain(leadCard(spec)), isMoving: main !== undefined, isNew: false, isLeaving: false, landsIn: 0 },
     helpers: (spec.helpers ?? []).slice(-FOOT_HELPERS_MAX).map(helper => ({
       id: helper.run.id,
       rects: stacked(crabRects({ ...dressOf(helper.run), look: lookOf(helper.run) })),
@@ -63,6 +63,7 @@ export function footOf(spec: SceneSpec, cols: number): FootProps {
       isMoving: isWorking(helper.run) && helper.motion !== 'leave',
       isNew: helper.motion === 'arrive',
       isLeaving: helper.motion === 'leave',
+      landsIn: 0,
     })),
   }
 }

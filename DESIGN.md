@@ -227,18 +227,30 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   ve maliyetle) çerçevesiz, mesaj kutusunun üst kenarında durur: sohbetin gösterdiği her şeyin, uygulamanın kendi
   görev listesinin de altında. Motorun istem yanı alanından yüzer (`BesidePrompt`), hücrelerle çizilir ve bir
   istemci modülü oynatır (`foot-client.tsx`): mod yeniden çizmeden yengeçler adım atar, kart imlecin altında açılır.
-  Üç katman, bu sırayla boyanır. **Arazi** kancanın kendi kutularıdır (`land`): zemin tepesine kadar doludur, planın
-  yürüdüğü yerde üstünde iki tonlu çim, tepesinde ince yol çizgisi vardır (yürünen kısım Moss, ilerisi sönük).
-  **Yaşayanlar** yalnız çizen ayrı bir istemcidir (`foot-life.tsx`): ot öbekleri, çiçekler, çalılar, taşlar ve planın
-  ucundaki bayrak; yürünen yerde yeşil ve çiçekli, ileride gri. Gündüz kelebekler, gece ateşböcekleri gezer.
-  **Ekip** istemcisi en üsttedir: adım işaretleri (biten: koyu yeşil yuvarlakta tik; süren: mor yuvarlak; bekleyen:
-  sönük nokta), yengeçler ve kart. Yuvarlak, tik ve çiçek birer yazı işaretidir (kutu köşeli, işaret pürüzsüz çizilir);
-  yeri ölçülmüş ortasına göre hesaplanır. İstemci imleci yalnız kendi çizdiği yerde duyar; her ağaç en çok 100000
-  karakterdir; en çok beş yardımcı çizilir, on ikiden uzun planın işaretleri düz noktadır. Kural D'nin buradaki hâli:
-  iş sürerken otlar rüzgârda eğilir ve bayrak dalgalanır (130 ms'de bir kare); dinlenirken sahne dokuz karede bir
-  nefes alır, yani yaşayan bir yer olarak kalır ama dikkat çekmez; hareket azaltılınca ya da pencere arkadayken durur.
-  Yeni yardımcılar dört geliş biçimini sırayla alır.
-  Çalışan yardımcıların kartı sohbet satırında ayrıca çizilmez; yeni yardımcı yerine dört yoldan biriyle gelir (şemsiyeyle süzülür, düşüp seker, yay çizerek uçar ya da kenar boyunca zıplar); kişi yukarı kaydırmışsa kenarın altından tırmanır. Sahne, sohbet ne gösterirse göstersin yerinde kalır. Cam gökyüzününkinden açıktır (0.66).
+  Beş katman, bu sırayla boyanır. **Uzak hava** yalnız çizen, hareketsiz bir istemcidir (`foot-far.tsx`): iki sıra
+  tepe (uzaktaki açık, yakındaki koyu) ve yakın sırada birkaç çam; renkleri ışık ve gölgedir (yarı saydam ak ve
+  kara), her gökyüzüne oturur. **Arazi** kancanın kendi kutularıdır (`land`): zemin tepesine kadar doludur; kenarı
+  ince bir dudakla aydınlanır ve bu ışık toprağa basamak basamak söner (planın yürüdüğü yerde Moss, ileride sönük),
+  böylece kenar kalın bir çizgi değil ışık almış çim gibi okunur. **Yaşayanlar** yalnız çizen ayrı bir istemcidir
+  (`foot-life.tsx`): bitkiler eşit aralıkla değil öbek öbek durur (ot öbekleri farklı boyda, aralarında çiçek, çalı,
+  taş, yer yer küçük bir ağaç), adım işaretlerinin üstünde hiçbir şey büyümez; planın ucunda bayrak. Yürünen yerde
+  yeşil ve çiçekli, ileride sönük yeşil. Gündüz kelebekler, gece ateşböcekleri gezer. **Ekip** istemcisi
+  (`foot-client.tsx`): adım işaretleri (biten: koyu yeşil yuvarlakta tik; süren: mor nokta; bekleyen: sönük nokta),
+  yerine varmış yengeçler ve kart. **Gelenler** en üstte ayrı bir istemcidir (`foot-arrive.tsx`): yeni yardımcı
+  yerine sekiz yoldan biriyle gelir (şemsiyeyle süzülür, düşüp seker, balonla iner, zıplar, yay çizerek uçar, yerde
+  kayarak gelir, küçük bir bulutla iner, topraktan çıkar); kişi yukarı kaydırmışsa kenarın altından tırmanır.
+  Gövdesi düşerken uzar, her inişte basılır; inişte toz kalkar, balon uçup gider, bulut dağılır. Hareket kareye
+  değil saate bağlıdır (geç kalan kare daha uzağa çizer, daha geç değil) ve bu istemcinin bir karesi yalnız gelen
+  yengecin kutularıdır: uygulama her karenin ağacını bütün yollar, küçük ağaç akıcı çizilir (ölçüm 2026-12-07: bütün
+  sahne tek ağaçken saniyede 20–30 kare ve 70–80 ms takılmalar). Yarı saydam renk (`rgba()`, sekiz haneli hex)
+  kutularda çizilir, yazıda çizilmez. Dolu kutu altındaki tıklamayı yutar: bu yüzden sahnenin arkasında tam boy sis
+  yoktur, derinliği alçak tepeler verir. Yuvarlak, tik ve çiçek birer yazı işaretidir (kutu köşeli, işaret pürüzsüz
+  çizilir); yeri ölçülmüş ortasına göre hesaplanır. İstemci imleci yalnız kendi çizdiği yerde duyar; her ağaç en çok
+  100000 karakterdir; en çok beş yardımcı çizilir, on ikiden uzun planın işaretleri düz noktadır. Kural D'nin
+  buradaki hâli: iş sürerken otlar rüzgârda eğilir ve bayrak dalgalanır (130 ms'de bir kare); dinlenirken sahne dokuz
+  karede bir nefes alır, yani yaşayan bir yer olarak kalır ama dikkat çekmez; hareket azaltılınca ya da pencere
+  arkadayken durur, gelen yardımcı o zaman doğrudan yerinde durur.
+  Çalışan yardımcıların kartı sohbet satırında ayrıca çizilmez. Sahne, sohbet ne gösterirse göstersin yerinde kalır. Cam gökyüzününkinden açıktır (0.66).
 
 ## 8. Kod kuralları
 Dosya ≤300 satır, fonksiyon ≤40 satır, ≤3 parametre, sihirli sayı yok, boş catch yok. Davranış testi;

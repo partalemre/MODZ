@@ -96,8 +96,9 @@ ${weatherCss}${moving}
  */
 export type BackdropSpec = { sky: Sky; mood: CrabMood; at?: number; was?: Was | undefined; room?: Room | undefined }
 
-/** What the drawing shows, the clouds' place aside: while this stays the same, the drawing on screen is kept. */
-export const backdropKey = ({ sky, mood, room }: BackdropSpec): string => [sky.phase, Math.round(sky.at * ARC_STEPS), sky.weather ?? '', mood, worldFrame(room).name].join(' ')
+/** What the drawing shows, the clouds' place aside: while this stays the same, the drawing on screen is kept. Only the
+ *  world reads `room` (the chat's width), so only its key holds it. */
+export const backdropKey = ({ sky, mood, room }: BackdropSpec): string => [sky.phase, Math.round(sky.at * ARC_STEPS), sky.weather ?? '', mood, room === undefined ? '' : worldFrame(room).name].join(' ')
 
 const SECOND_MS = 1000
 

@@ -136,8 +136,7 @@ async function villageOf($: EngineInterface, site: Site): Promise<Banner | null>
     const kept = { self, crew, chats, tasks }
     const now = Math.floor(clock / MINUTE_MS) * MINUTE_MS
 
-    // The sky the backdrop behind the chat shows, so the banner is a window onto it (none yet: the hour's own).
-    return villageSvg({ width: villageWidth(site.columns), now, chats: chatsOf(kept, now), sky: skyIn(sky) })
+    return villageSvg({ width: villageWidth(site.columns), now, chats: chatsOf(kept, now), sky: skyIn(sky) }) // the backdrop's sky; none yet: the hour's own
   } catch (cause) {
     $.ui.log(`modz: the village could not be drawn: ${String(cause)}`, { to: 'debug' })
 

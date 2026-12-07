@@ -16112,8 +16112,8 @@ const PAGE = { dark: "#14131a", light: "#f9f7f2" };
 const GLASS = 0.66;
 const NONE = ["#000000", 0];
 const DARK = {
-  dawn: { clear: { top: ["#5D6EA6", 0.9], horizon: ["#F2A27C", 1], haze: NONE }, dull: { top: ["#77788E", 0.8], horizon: ["#B39A92", 0.9], haze: NONE } },
-  day: { clear: { top: ["#93AACB", 1], horizon: ["#CFD3DA", 1], haze: ["#A9B5C8", 0.32] }, dull: { top: ["#A3A2AE", 1], horizon: ["#B9B7C0", 1], haze: ["#A8A6B2", 0.3] } },
+  dawn: { clear: { top: ["#5D6EA6", 0.9], horizon: ["#F2A27C", 0.7], haze: NONE }, dull: { top: ["#77788E", 0.8], horizon: ["#B39A92", 0.9], haze: NONE } },
+  day: { clear: { top: ["#93AACB", 0.8], horizon: ["#CFD3DA", 0.6], haze: ["#A9B5C8", 0.32] }, dull: { top: ["#A3A2AE", 0.8], horizon: ["#B9B7C0", 0.75], haze: ["#A8A6B2", 0.2] } },
   dusk: { clear: { top: ["#7550AD", 1], horizon: ["#FF7B3A", 1], haze: NONE }, dull: { top: ["#77708C", 0.85], horizon: ["#B88878", 0.9], haze: NONE } },
   night: { clear: { top: ["#3243A0", 0.85], horizon: ["#5C5AA8", 0.8], haze: NONE }, dull: { top: ["#363A5E", 0.7], horizon: ["#4A4D70", 0.75], haze: NONE } }
 };
@@ -16121,12 +16121,12 @@ const LIGHT = {
   dawn: { clear: { top: ["#8FA8E6", 0.8], horizon: ["#FFA27A", 0.75], haze: NONE }, dull: { top: ["#A9A9B8", 0.8], horizon: ["#C9AFA6", 0.8], haze: NONE } },
   day: { clear: { top: ["#7FB3EE", 0.9], horizon: ["#B9DAF6", 0.8], haze: ["#BBD5F0", 0.25] }, dull: { top: ["#9C9AA6", 0.8], horizon: ["#B4B2BC", 0.7], haze: ["#B4B2BC", 0.2] } },
   dusk: { clear: { top: ["#8F7FD6", 0.85], horizon: ["#FF8A4C", 0.75], haze: NONE }, dull: { top: ["#A49CB8", 0.8], horizon: ["#C9A090", 0.8], haze: NONE } },
-  night: { clear: { top: ["#1E2A66", 0.9], horizon: ["#3B4A8A", 0.8], haze: NONE }, dull: { top: ["#3A3A50", 0.85], horizon: ["#55536A", 0.8], haze: NONE } }
+  night: { clear: { top: ["#1E2A66", 0.8], horizon: ["#3B4A8A", 0.8], haze: NONE }, dull: { top: ["#3A3A50", 0.85], horizon: ["#55536A", 0.8], haze: NONE } }
 };
 const isDullOf = (weather) => weather !== undefined && weather !== "clear" && weather !== "cloudy";
 const washOf = (sky, scheme) => (scheme === "dark" ? DARK : LIGHT)[sky.phase][isDullOf(sky.weather) ? "dull" : "clear"];
 const WEATHER_INK = {
-  dark: { cloud: ["#ECE8E1", 0.42], rim: ["#F6F3EE", 0.62], belly: ["#B4AEC2", 0.34], deck: ["#9C97AA", 0.45], storm: ["#5E5A78", 0.85], drop: ["#CAD3E2", 0.7], flake: ["#F4F1EA", 0.9], fog: ["#C9C4CF", 0.42] },
+  dark: { cloud: ["#ECE8E1", 0.42], rim: ["#F6F3EE", 0.25], belly: ["#B4AEC2", 0.34], deck: ["#9C97AA", 0.45], storm: ["#5E5A78", 0.85], drop: ["#CAD3E2", 0.7], flake: ["#F4F1EA", 0.9], fog: ["#C9C4CF", 0.42] },
   light: { cloud: ["#FFFFFF", 0.9], rim: ["#FFFFFF", 1], belly: ["#C9C3D2", 0.9], deck: ["#8D8796", 0.4], storm: ["#4A4552", 0.55], drop: ["#5F7290", 0.7], flake: ["#8D96A8", 0.9], fog: ["#BFB9C4", 0.55] }
 };
 const HEX = /^#([0-9a-f]{6})$/i;
@@ -16143,7 +16143,10 @@ const over = (under, tint) => {
   const b = rgbOf(tint[0]);
   return hexOf(a.map((v, i) => v + tint[1] * ((b[i] ?? 0) - v)));
 };
-const seenOf = (tint, scheme) => over(over(PAGE[scheme], tint), [PAGE[scheme], GLASS]);
+const seenOf = (tints, scheme) => {
+  const layers = typeof tints[0] === "string" ? [tints] : tints;
+  return over(layers.reduce(over, PAGE[scheme]), [PAGE[scheme], GLASS]);
+};
 
 const DAY_MS = 86400000;
 const clockTimes = (now) => ({ rise: new Date(now).setHours(6, 30, 0, 0), set: new Date(now).setHours(18, 30, 0, 0) });
@@ -16287,8 +16290,9 @@ function cardLines(chat) {
 const waitMark = (lift) => `<g class="wait" transform="translate(${CRAB.w / 2},${-CRAB.feet - 3 - lift})"><path class="f-warn" d="M-6.5 -15.5h13a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 0 1-3.5 3.5h-4l-2.5 2.5l-2.5-2.5h-4a3.5 3.5 0 0 1-3.5-3.5v-6a3.5 3.5 0 0 1 3.5-3.5z"/><rect class="cbg" style="stroke:none" x="-1.1" y="-13.4" width="2.2" height="6" rx="1.1"/><circle class="cbg" style="stroke:none" cx="0" cy="-4.9" r="1.2"/></g>`;
 function skyInks(sky, scheme) {
   const wash = washOf(sky, scheme);
-  const [cloud, alpha] = WEATHER_INK[scheme].cloud;
-  return `.s0{stop-color:${seenOf(wash.top, scheme)}}.s1{stop-color:${seenOf(wash.horizon, scheme)}}.sky{opacity:1}.cloud{fill:${cloud};opacity:${(alpha * (1 - GLASS)).toFixed(2)}}`;
+  const ink = WEATHER_INK[scheme];
+  const faint = (alpha) => (alpha * (1 - GLASS)).toFixed(2);
+  return `.s0{stop-color:${seenOf([wash.haze, wash.top], scheme)}}.s1{stop-color:${seenOf([wash.haze, wash.horizon], scheme)}}.sky{opacity:1}` + `.cloud{fill:${ink.cloud[0]};opacity:${faint(ink.cloud[1])}}.veil{fill:${ink.deck[0]};opacity:${faint(ink.deck[1])}}`;
 }
 const skyCss = (sky) => `<style>${skyInks(sky, "light")}@media (prefers-color-scheme: dark){${skyInks(sky, "dark")}}</style>`;
 function crabAt(chat, opts) {

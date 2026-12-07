@@ -88,6 +88,8 @@ const DECK: Partial<Record<Weather, { low: number; cls: string }>> = {
   snow: { low: 250, cls: 'b-deck b-pale' },
   storm: { low: 330, cls: 'b-deck b-dark' },
 }
+// The deck fades out from this far over its line to this far under it: its lowest puffs and the steps of its edge go soft.
+const DECK_FADE = { above: 150, below: 40 }
 // The deck's underside hangs in round puffs about this wide, each a little different.
 const PUFF = 150
 const OVERHANG = 300
@@ -115,15 +117,23 @@ function deck(weather: Weather): string {
   }
   const d = `M${-OVERHANG} -${CELL}H${W + OVERHANG}${runs.map(run => `V${run.y}H${run.x - run.w}`).join('')}`
   const lip = runs.map(run => rect(run.x - run.w, run.y - CELL, run.w, CELL)).join('')
+  // The deck's lower part fades out downward: its puffs soften into the sky, with no hard line through the words.
+  const id = `b-dfade-${weather}`
+  const fade = `<linearGradient id="${id}-g" gradientUnits="userSpaceOnUse" x1="0" y1="${shape.low - DECK_FADE.above}" x2="0" y2="${shape.low + DECK_FADE.below}"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="${id}" maskUnits="userSpaceOnUse" x="${-OVERHANG}" y="${-CELL}" width="${W + 2 * OVERHANG}" height="${shape.low + DECK_FADE.below + CELL}"><rect x="${-OVERHANG}" y="${-CELL}" width="${W + 2 * OVERHANG}" height="${shape.low + DECK_FADE.below + CELL}" fill="url(#${id}-g)"/></mask>`
 
-  return `<path class="${shape.cls}" d="${d}V-${CELL}z"/><path class="b-lip" d="${lip}"/>`
+  return `${fade}<g mask="url(#${id})"><path class="${shape.cls}" d="${d}V-${CELL}z"/><path class="b-lip" d="${lip}"/></g>`
 }
+
+// Clouds by the hour on a fair day (none by night), by the weather where it says, and under a dull sky's deck low
+// scud with a few clouds over it.
+const FAIR: Record<Sky['phase'], readonly Drift[]> = { night: [], day: DRIFTS.fair, dawn: DRIFTS.low, dusk: DRIFTS.low }
+const BY_WEATHER: Partial<Record<Weather, readonly Drift[]>> = { clear: [], fog: [], cloudy: DRIFTS.cloudy }
+const DULL = [...DRIFTS.scud, ...DRIFTS.low]
 
 /** The drifting clouds of `sky`: their css and their drawing, placed `seconds` into their round; `name` leads their classes. */
 export function cloudsOf(sky: Sky, seconds: number, name = 'b-c'): { css: string; svg: string } {
-  const fair = sky.phase === 'night' ? [] : sky.phase === 'day' ? DRIFTS.fair : DRIFTS.low
   const weather = sky.weather
-  const places = weather === 'clear' || weather === 'fog' ? [] : weather === 'cloudy' ? DRIFTS.cloudy : isDullOf(weather) ? [...DRIFTS.scud, ...DRIFTS.low] : fair
+  const places = (weather === undefined ? undefined : BY_WEATHER[weather]) ?? (isDullOf(weather) ? DULL : FAIR[sky.phase])
   const drawn = places.map((place, i) => drift(place, i, { seconds, name, isScud: isDullOf(weather) && i < DRIFTS.scud.length }))
 
   return { css: drawn.map(one => one.css).join(''), svg: drawn.map(one => one.svg).join('') }
@@ -186,6 +196,13 @@ export function fogBanks(wide: number): string {
 export const snowCap = (y: (x: number) => number, wide: number, step: number): string =>
   `<path class="b-cap" d="M0 ${(-y(0)).toFixed(0)}${Array.from({ length: wide / step }, (_, i) => `L${(i + 1) * step} ${(-y((i + 1) * step)).toFixed(0)}`).join('')}"/>`
 
+// How much of its ink each faint piece takes: a fog's thin deck, the snow on a crest, the snow lying on the land.
+const SHARE = { thin: 0.5, cap: 0.5, snowfield: 0.1 }
+// The snow on a crest, a line this wide.
+const CAP_W = 6
+// The deck's lit edge in a dark window: faint, so its steps draw no line through the words.
+const LIP_DARK = 0.12
+
 // The weather's inks in one scheme (sky-palette.ts, shared with the panel's village): through the glass a cloud is
 // a pale form with a lit rim and a shaded belly, the deck of a dull sky a grey band with puffs, fog a haze.
 function inks(scheme: Scheme): string {
@@ -193,13 +210,13 @@ function inks(scheme: Scheme): string {
   const fill = (cls: string, [color, alpha]: readonly [string, number]): string => `.${cls}{fill:${color};opacity:${alpha}}`
 
   return [fill('b-cloud', ink.cloud), fill('b-ct', ink.rim), fill('b-cb', ink.belly), fill('b-deck', ink.deck), fill('b-wet', ink.deck), fill('b-pale', ink.deck), fill('b-dark', ink.storm),
-    `.b-thin{opacity:${(ink.deck[1] / 2).toFixed(2)}}.b-drop{stroke:${ink.drop[0]};stroke-opacity:${ink.drop[1]}}.b-flake{fill:${ink.flake[0]};fill-opacity:${ink.flake[1]}}.b-bank{opacity:${ink.fog[1]}}`,
-    `.b-fogc{stop-color:${ink.fog[0]}}.b-cap{fill:none;stroke:${ink.flake[0]};stroke-width:6;opacity:${ink.flake[1] / 2}}.b-snowfield{fill:${ink.flake[0]};opacity:${(ink.flake[1] / 10).toFixed(2)}}`].join('')
+    `.b-thin{opacity:${(ink.deck[1] * SHARE.thin).toFixed(2)}}.b-drop{stroke:${ink.drop[0]};stroke-opacity:${ink.drop[1]}}.b-flake{fill:${ink.flake[0]};fill-opacity:${ink.flake[1]}}.b-bank{opacity:${ink.fog[1]}}`,
+    `.b-fogc{stop-color:${ink.fog[0]}}.b-cap{fill:none;stroke:${ink.flake[0]};stroke-width:${CAP_W};opacity:${(ink.flake[1] * SHARE.cap).toFixed(2)}}.b-snowfield{fill:${ink.flake[0]};opacity:${(ink.flake[1] * SHARE.snowfield).toFixed(2)}}`].join('')
 }
 
 /** The weather's inks, for a light window and, under the media rule, a dark one; and its loops. */
 export const weatherCss = `${inks('light')}.b-lip{fill:#000;opacity:.06}
-@media (prefers-color-scheme: dark){${inks('dark')}.b-lip{fill:${WEATHER_INK.dark.rim[0]};opacity:.4}}
+@media (prefers-color-scheme: dark){${inks('dark')}.b-lip{fill:${WEATHER_INK.dark.rim[0]};opacity:${LIP_DARK}}}
 .b-scud{opacity:.8}.b-dn{stroke-width:2.6}.b-fn{opacity:.9}.b-flake{animation-name:b-snow}
 @keyframes b-snow{0%{transform:translate(0,-70px);opacity:0}20%,80%{opacity:.9}50%{transform:translate(16px,0)}100%{transform:translate(-8px,70px);opacity:0}}
 .b-sheet{opacity:0;animation:b-sheet 13s linear infinite}@keyframes b-sheet{0%,86%,100%{opacity:0}87.5%{opacity:.55}88.5%{opacity:.1}90%{opacity:.35}}

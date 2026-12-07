@@ -217,12 +217,15 @@ const waitMark = (lift: number): string => `<g class="wait" transform="translate
 type Drawn = { body: string; hover: string }
 
 // The land's sky in the colours the backdrop's sky reaches the eye in through the app's glass (sky-palette.ts): the
-// panel has no glass, so it draws that result itself, and a cloud as faint as one seen through it.
+// panel has no glass, so it draws that result itself, the haze over the whole sky included, a dull sky's deck in
+// place of the strip's dark veil, and a cloud as faint as one seen through it.
 function skyInks(sky: Sky, scheme: Scheme): string {
   const wash = washOf(sky, scheme)
-  const [cloud, alpha] = WEATHER_INK[scheme].cloud
+  const ink = WEATHER_INK[scheme]
+  const faint = (alpha: number): string => (alpha * (1 - GLASS)).toFixed(2)
 
-  return `.s0{stop-color:${seenOf(wash.top, scheme)}}.s1{stop-color:${seenOf(wash.horizon, scheme)}}.sky{opacity:1}.cloud{fill:${cloud};opacity:${(alpha * (1 - GLASS)).toFixed(2)}}`
+  return `.s0{stop-color:${seenOf([wash.haze, wash.top], scheme)}}.s1{stop-color:${seenOf([wash.haze, wash.horizon], scheme)}}.sky{opacity:1}` +
+    `.cloud{fill:${ink.cloud[0]};opacity:${faint(ink.cloud[1])}}.veil{fill:${ink.deck[0]};opacity:${faint(ink.deck[1])}}`
 }
 // After the land's own style, so these win.
 const skyCss = (sky: Sky): string => `<style>${skyInks(sky, 'light')}@media (prefers-color-scheme: dark){${skyInks(sky, 'dark')}}</style>`

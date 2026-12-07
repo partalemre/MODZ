@@ -269,6 +269,8 @@ test('the banner shows the sky the backdrop behind the chat shows; a value that 
   expect(day).not.toBe(dusk)
   expect(rainyDay).not.toBe(day)
   expect(rainyDay).toContain('class="drop"')
+  // Under a dull sky the banner lays the backdrop's deck, not the strip's dark veil, so it is no darker than the sky.
+  expect(rainyDay?.match(/\.veil\{fill:[^;]+/g)?.at(-1)).not.toBe('.veil{fill:#000')
   expect(dusk).not.toContain('class="drop"')
   expect(await skyOf({ phase: 'noon', at: 2 })).toBe(own)
 })

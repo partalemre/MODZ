@@ -18,15 +18,18 @@ const TOP_FADE = 0.32
 // The horizon's band, px up from the foot: nothing at `top`, its full colour from `peak` down, just over the far
 // hills' highest crest (341 px), so the ranges stand dark against it.
 const BAND = { top: 560, peak: 350 }
-// The light's way, px from the foot to its middle: its lowest is clear of the far crest by its own size, its highest
-// at noon over the chat's upper part (seen at 949 pt tall; a window under about 650 pt crops the noon sun).
-const UP = { low: 352, high: 640 }
+// The light's way, px from the foot to its middle: its lowest is clear of the far crest (341 px) by its own size, its
+// highest at noon low enough that a 650 pt window still shows the whole sun under its title bar. The Backdrop ask
+// carries no promised height (engine 2.1.335 types: `viewport` is "absent where no surface has measured").
+const UP = { low: 346, high: 520 }
 // The chat column in the window's px, measured in the desktop at 1512 × 949 pt: the side list ends near 243 pt and a
 // cell of the chat is 8.4 pt wide, so with the modz panel open (97 cells) the chat ends at 1058 pt, where the panel
-// starts. The light keeps a margin inside the column. Not told the width yet, it takes the open panel's.
-// shortcut: the side list's width is the one measured; a hidden or dragged side list moves the column, and the
-// Backdrop ask carries no geometry of its own (engine 2.1.335) to say so.
+// starts. Not told the width yet, it takes the open panel's. Where the chat starts is not known (the side list may be
+// hidden, dragged, or the window split), so the light's way ends where a chat starting at the window's left edge
+// would end: it can only fall short of the column's end, never pass under the panel.
 const COLUMN = { left: 243, cell: 8.4, margin: 70, cols: 97 }
+// The shortest way the light takes, in px, however narrow the chat.
+const MIN_WAY = 160
 // The width is kept in steps this coarse, so dragging the window's edge redraws the backdrop now and then, not per cell.
 export const COLS_STEP = 4
 const MIN_COLS = 40
@@ -37,7 +40,9 @@ export const colsKept = (cols: number): number => Math.max(MIN_COLS, Math.floor(
 const columnOf = (room: Room | undefined): { from: number; to: number } => {
   const cols = colsKept(room?.cols !== undefined && room.cols > 0 ? room.cols : COLUMN.cols)
 
-  return { from: COLUMN.left + COLUMN.margin, to: COLUMN.left + cols * COLUMN.cell - COLUMN.margin }
+  const to = cols * COLUMN.cell - COLUMN.margin
+
+  return { from: Math.max(COLUMN.margin, Math.min(COLUMN.left + COLUMN.margin, to - MIN_WAY)), to }
 }
 
 /** Where the light stands: its middle in px from the window's left edge and up from its foot. */

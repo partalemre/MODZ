@@ -4356,8 +4356,8 @@ const flashSvg = (width, height) => `<g class="b-flash"><rect width="${width}" h
 
 const NONE = ["#000000", 0];
 const DARK = {
-  dawn: { clear: { top: ["#5D6EA6", 0.9], horizon: ["#F2A27C", 1], haze: NONE }, dull: { top: ["#77788E", 0.8], horizon: ["#B39A92", 0.9], haze: NONE } },
-  day: { clear: { top: ["#93AACB", 1], horizon: ["#CFD3DA", 1], haze: ["#A9B5C8", 0.32] }, dull: { top: ["#A3A2AE", 1], horizon: ["#B9B7C0", 1], haze: ["#A8A6B2", 0.3] } },
+  dawn: { clear: { top: ["#5D6EA6", 0.9], horizon: ["#F2A27C", 0.7], haze: NONE }, dull: { top: ["#77788E", 0.8], horizon: ["#B39A92", 0.9], haze: NONE } },
+  day: { clear: { top: ["#93AACB", 0.8], horizon: ["#CFD3DA", 0.6], haze: ["#A9B5C8", 0.32] }, dull: { top: ["#A3A2AE", 0.8], horizon: ["#B9B7C0", 0.75], haze: ["#A8A6B2", 0.2] } },
   dusk: { clear: { top: ["#7550AD", 1], horizon: ["#FF7B3A", 1], haze: NONE }, dull: { top: ["#77708C", 0.85], horizon: ["#B88878", 0.9], haze: NONE } },
   night: { clear: { top: ["#3243A0", 0.85], horizon: ["#5C5AA8", 0.8], haze: NONE }, dull: { top: ["#363A5E", 0.7], horizon: ["#4A4D70", 0.75], haze: NONE } }
 };
@@ -4365,12 +4365,12 @@ const LIGHT$1 = {
   dawn: { clear: { top: ["#8FA8E6", 0.8], horizon: ["#FFA27A", 0.75], haze: NONE }, dull: { top: ["#A9A9B8", 0.8], horizon: ["#C9AFA6", 0.8], haze: NONE } },
   day: { clear: { top: ["#7FB3EE", 0.9], horizon: ["#B9DAF6", 0.8], haze: ["#BBD5F0", 0.25] }, dull: { top: ["#9C9AA6", 0.8], horizon: ["#B4B2BC", 0.7], haze: ["#B4B2BC", 0.2] } },
   dusk: { clear: { top: ["#8F7FD6", 0.85], horizon: ["#FF8A4C", 0.75], haze: NONE }, dull: { top: ["#A49CB8", 0.8], horizon: ["#C9A090", 0.8], haze: NONE } },
-  night: { clear: { top: ["#1E2A66", 0.9], horizon: ["#3B4A8A", 0.8], haze: NONE }, dull: { top: ["#3A3A50", 0.85], horizon: ["#55536A", 0.8], haze: NONE } }
+  night: { clear: { top: ["#1E2A66", 0.8], horizon: ["#3B4A8A", 0.8], haze: NONE }, dull: { top: ["#3A3A50", 0.85], horizon: ["#55536A", 0.8], haze: NONE } }
 };
 const isDullOf$1 = (weather) => weather !== undefined && weather !== "clear" && weather !== "cloudy";
 const washOf = (sky, scheme) => (scheme === "dark" ? DARK : LIGHT$1)[sky.phase][isDullOf$1(sky.weather) ? "dull" : "clear"];
 const WEATHER_INK = {
-  dark: { cloud: ["#ECE8E1", 0.42], rim: ["#F6F3EE", 0.62], belly: ["#B4AEC2", 0.34], deck: ["#9C97AA", 0.45], storm: ["#5E5A78", 0.85], drop: ["#CAD3E2", 0.7], flake: ["#F4F1EA", 0.9], fog: ["#C9C4CF", 0.42] },
+  dark: { cloud: ["#ECE8E1", 0.42], rim: ["#F6F3EE", 0.25], belly: ["#B4AEC2", 0.34], deck: ["#9C97AA", 0.45], storm: ["#5E5A78", 0.85], drop: ["#CAD3E2", 0.7], flake: ["#F4F1EA", 0.9], fog: ["#C9C4CF", 0.42] },
   light: { cloud: ["#FFFFFF", 0.9], rim: ["#FFFFFF", 1], belly: ["#C9C3D2", 0.9], deck: ["#8D8796", 0.4], storm: ["#4A4552", 0.55], drop: ["#5F7290", 0.7], flake: ["#8D96A8", 0.9], fog: ["#BFB9C4", 0.55] }
 };
 
@@ -4591,6 +4591,7 @@ const DECK = {
   snow: { low: 250, cls: "b-deck b-pale" },
   storm: { low: 330, cls: "b-deck b-dark" }
 };
+const DECK_FADE = { above: 150, below: 40 };
 const PUFF = 150;
 const OVERHANG = 300;
 function deck(weather) {
@@ -4615,12 +4616,16 @@ function deck(weather) {
   }
   const d = `M${-OVERHANG} -${CELL$1}H${W$1 + OVERHANG}${runs.map((run) => `V${run.y}H${run.x - run.w}`).join("")}`;
   const lip = runs.map((run) => rect(run.x - run.w, run.y - CELL$1, run.w, CELL$1)).join("");
-  return `<path class="${shape.cls}" d="${d}V-${CELL$1}z"/><path class="b-lip" d="${lip}"/>`;
+  const id = `b-dfade-${weather}`;
+  const fade = `<linearGradient id="${id}-g" gradientUnits="userSpaceOnUse" x1="0" y1="${shape.low - DECK_FADE.above}" x2="0" y2="${shape.low + DECK_FADE.below}"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="${id}" maskUnits="userSpaceOnUse" x="${-OVERHANG}" y="${-CELL$1}" width="${W$1 + 2 * OVERHANG}" height="${shape.low + DECK_FADE.below + CELL$1}"><rect x="${-OVERHANG}" y="${-CELL$1}" width="${W$1 + 2 * OVERHANG}" height="${shape.low + DECK_FADE.below + CELL$1}" fill="url(#${id}-g)"/></mask>`;
+  return `${fade}<g mask="url(#${id})"><path class="${shape.cls}" d="${d}V-${CELL$1}z"/><path class="b-lip" d="${lip}"/></g>`;
 }
+const FAIR = { night: [], day: DRIFTS.fair, dawn: DRIFTS.low, dusk: DRIFTS.low };
+const BY_WEATHER = { clear: [], fog: [], cloudy: DRIFTS.cloudy };
+const DULL = [...DRIFTS.scud, ...DRIFTS.low];
 function cloudsOf(sky, seconds, name = "b-c") {
-  const fair = sky.phase === "night" ? [] : sky.phase === "day" ? DRIFTS.fair : DRIFTS.low;
   const weather = sky.weather;
-  const places = weather === "clear" || weather === "fog" ? [] : weather === "cloudy" ? DRIFTS.cloudy : isDullOf$1(weather) ? [...DRIFTS.scud, ...DRIFTS.low] : fair;
+  const places = (weather === undefined ? undefined : BY_WEATHER[weather]) ?? (isDullOf$1(weather) ? DULL : FAIR[sky.phase]);
   const drawn = places.map((place, i) => drift(place, i, { seconds, name, isScud: isDullOf$1(weather) && i < DRIFTS.scud.length }));
   return { css: drawn.map((one) => one.css).join(""), svg: drawn.map((one) => one.svg).join("") };
 }
@@ -4660,6 +4665,9 @@ function fogBanks(wide) {
   return `<linearGradient id="b-fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="b-fogc" stop-opacity="0"/><stop offset=".5" class="b-fogc"/><stop offset="1" class="b-fogc" stop-opacity="0"/></linearGradient>${haze}${banks}`;
 }
 const snowCap = (y, wide, step) => `<path class="b-cap" d="M0 ${(-y(0)).toFixed(0)}${Array.from({ length: wide / step }, (_, i) => `L${(i + 1) * step} ${(-y((i + 1) * step)).toFixed(0)}`).join("")}"/>`;
+const SHARE = { thin: 0.5, cap: 0.5, snowfield: 0.1 };
+const CAP_W = 6;
+const LIP_DARK = 0.12;
 function inks(scheme) {
   const ink = WEATHER_INK[scheme];
   const fill = (cls, [color, alpha]) => `.${cls}{fill:${color};opacity:${alpha}}`;
@@ -4671,12 +4679,12 @@ function inks(scheme) {
     fill("b-wet", ink.deck),
     fill("b-pale", ink.deck),
     fill("b-dark", ink.storm),
-    `.b-thin{opacity:${(ink.deck[1] / 2).toFixed(2)}}.b-drop{stroke:${ink.drop[0]};stroke-opacity:${ink.drop[1]}}.b-flake{fill:${ink.flake[0]};fill-opacity:${ink.flake[1]}}.b-bank{opacity:${ink.fog[1]}}`,
-    `.b-fogc{stop-color:${ink.fog[0]}}.b-cap{fill:none;stroke:${ink.flake[0]};stroke-width:6;opacity:${ink.flake[1] / 2}}.b-snowfield{fill:${ink.flake[0]};opacity:${(ink.flake[1] / 10).toFixed(2)}}`
+    `.b-thin{opacity:${(ink.deck[1] * SHARE.thin).toFixed(2)}}.b-drop{stroke:${ink.drop[0]};stroke-opacity:${ink.drop[1]}}.b-flake{fill:${ink.flake[0]};fill-opacity:${ink.flake[1]}}.b-bank{opacity:${ink.fog[1]}}`,
+    `.b-fogc{stop-color:${ink.fog[0]}}.b-cap{fill:none;stroke:${ink.flake[0]};stroke-width:${CAP_W};opacity:${(ink.flake[1] * SHARE.cap).toFixed(2)}}.b-snowfield{fill:${ink.flake[0]};opacity:${(ink.flake[1] * SHARE.snowfield).toFixed(2)}}`
   ].join("");
 }
 const weatherCss = `${inks("light")}.b-lip{fill:#000;opacity:.06}
-@media (prefers-color-scheme: dark){${inks("dark")}.b-lip{fill:${WEATHER_INK.dark.rim[0]};opacity:.4}}
+@media (prefers-color-scheme: dark){${inks("dark")}.b-lip{fill:${WEATHER_INK.dark.rim[0]};opacity:${LIP_DARK}}}
 .b-scud{opacity:.8}.b-dn{stroke-width:2.6}.b-fn{opacity:.9}.b-flake{animation-name:b-snow}
 @keyframes b-snow{0%{transform:translate(0,-70px);opacity:0}20%,80%{opacity:.9}50%{transform:translate(16px,0)}100%{transform:translate(-8px,70px);opacity:0}}
 .b-sheet{opacity:0;animation:b-sheet 13s linear infinite}@keyframes b-sheet{0%,86%,100%{opacity:0}87.5%{opacity:.55}88.5%{opacity:.1}90%{opacity:.35}}
@@ -4786,14 +4794,16 @@ function heavens(sky, timing) {
 const fromFoot = (inner) => `<svg x="0" y="100%" width="100%" height="1" overflow="visible">${inner}</svg>`;
 const TOP_FADE = 0.32;
 const BAND = { top: 560, peak: 350 };
-const UP = { low: 352, high: 640 };
+const UP = { low: 346, high: 520 };
 const COLUMN = { left: 243, cell: 8.4, margin: 70, cols: 97 };
+const MIN_WAY = 160;
 const COLS_STEP = 4;
 const MIN_COLS$1 = 40;
 const colsKept = (cols) => Math.max(MIN_COLS$1, Math.floor(cols / COLS_STEP) * COLS_STEP);
 const columnOf = (room) => {
   const cols = colsKept(room?.cols !== undefined && room.cols > 0 ? room.cols : COLUMN.cols);
-  return { from: COLUMN.left + COLUMN.margin, to: COLUMN.left + cols * COLUMN.cell - COLUMN.margin };
+  const to = cols * COLUMN.cell - COLUMN.margin;
+  return { from: Math.max(COLUMN.margin, Math.min(COLUMN.left + COLUMN.margin, to - MIN_WAY)), to };
 };
 function worldLightPlace(sky, room) {
   const at = Math.round(sky.at * ARC_STEPS) / ARC_STEPS;
@@ -4871,7 +4881,7 @@ ${washCss(sky, "b-s")}
 ${weatherCss}${moving}
 @media (prefers-reduced-motion: reduce){*{animation:none!important}}
 </style>`;
-const backdropKey = ({ sky, mood, room }) => [sky.phase, Math.round(sky.at * ARC_STEPS), sky.weather ?? "", mood, worldFrame(room).name].join(" ");
+const backdropKey = ({ sky, mood, room }) => [sky.phase, Math.round(sky.at * ARC_STEPS), sky.weather ?? "", mood, room === undefined ? "" : worldFrame(room).name].join(" ");
 const SECOND_MS = 1000;
 function airOf({ sky, at = 0, was }, frame) {
   const drawn = heavens(sky, { seconds: Math.floor(at / SECOND_MS) % CROSS_S, at, was, frame });
@@ -4936,14 +4946,15 @@ const room = atom({ plugin: "savvy-progress", key: "room" }, 0);
 const shownSky = atom({ plugin: "savvy-progress", key: "sky" }, null);
 const PAINTER = "skins";
 const LOOK_MS = 5 * 60000;
-const specOf = async ($) => {
+const specOf = async ($, isWorld = false) => {
   const io = stripIo($);
   const at = await io.now();
-  return { sky: { ...skyOf(at, await io.place().catch(() => {
+  const sky = { ...skyOf(at, await io.place().catch(() => {
     return;
   })), weather: await io.weather().catch(() => {
     return;
-  }) }, mood: (await read($, crab$5)).mood, at, room: { cols: await read($, room) } };
+  }) };
+  return { sky, mood: (await read($, crab$5)).mood, at, ...isWorld ? { room: { cols: await read($, room) } } : {} };
 };
 let drawn$1;
 let was;
@@ -4967,6 +4978,33 @@ function later($, failure, write) {
   $.clock.after(0, () => void write().catch((cause) => $.ui.log(`savvy-progress: ${failure}: ${String(cause)}`, { to: "debug" })));
 }
 let heard;
+const pending = { wanted: undefined, turn: 0 };
+const SETTLE_ROOM_MS = 500;
+async function keepRoom($, kept, turn) {
+  if (turn !== pending.turn)
+    return;
+  try {
+    if (await read($, room) !== kept)
+      await update($, room, () => kept);
+    heard = kept;
+  } finally {
+    if (turn === pending.turn)
+      pending.wanted = undefined;
+  }
+}
+function hearCols($, cols) {
+  const kept = colsKept(cols);
+  if (kept === (pending.wanted ?? heard))
+    return;
+  pending.turn += 1;
+  if (kept === heard) {
+    pending.wanted = undefined;
+    return;
+  }
+  pending.wanted = kept;
+  const turn = pending.turn;
+  $.clock.after(SETTLE_ROOM_MS, () => void keepRoom($, kept, turn).catch((cause) => $.ui.log(`savvy-progress: the chat's width was not kept: ${String(cause)}`, { to: "debug" })));
+}
 const toldOf = (sky) => ({ phase: sky.phase, at: Math.round(sky.at * ARC_STEPS) / ARC_STEPS, ...sky.weather === undefined ? {} : { weather: sky.weather } });
 async function tell($, sky) {
   const told = toldOf(sky);
@@ -4976,14 +5014,8 @@ async function tell($, sky) {
 function hearRoom(on) {
   on("ui.render", { component: "BesidePrompt" }, async ($, e, next) => {
     const cols = e.props.floatColumns;
-    if (e.surface === "desktop" && typeof cols === "number" && cols > 0 && colsKept(cols) !== heard) {
-      const kept = colsKept(cols);
-      heard = kept;
-      later($, "the chat`s width was not kept", async () => {
-        if (await read($, room) !== kept)
-          await update($, room, () => kept);
-      });
-    }
+    if (e.surface === "desktop" && typeof cols === "number" && cols > 0)
+      hearCols($, cols);
     return next(e);
   }).catch(($, e, next) => next(e));
 }
@@ -4998,7 +5030,7 @@ function onBackdrop(on) {
     const { Svg } = ui;
     watch($);
     await read($, skyStep);
-    const spec = await specOf($);
+    const spec = await specOf($, isWorld);
     const now = spec.at ?? 0;
     if (drawn$1 !== undefined && isMoved(drawn$1.sky, spec.sky)) {
       was = { sky: drawn$1.sky, at: now };

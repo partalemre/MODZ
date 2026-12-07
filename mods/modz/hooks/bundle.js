@@ -5416,10 +5416,6 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const COSTUME = /^[a-z-]{1,24}$/;
 const homeKind = (all) => familyOf$1(all.find((a) => a.isMain === true)?.model);
 const restingDress$1 = (kind) => ({ costume: "other", look: kind === undefined ? lookAt$1(0) : { ...lookAt$1(0), kind } });
-function homeDress(all) {
-  const main = all.find((a) => a.isMain === true);
-  return main === undefined || !isWorking(main) ? restingDress$1(homeKind(all)) : { ...dressOf$1(main), look: lookOf$2(main) };
-}
 function dressIn(value, name) {
   if (typeof value !== "object" || value === null)
     return;
@@ -5521,7 +5517,6 @@ const titleOf$1 = (text) => {
 `).map((part) => part.trim()).find(Boolean) ?? "";
   return clip$4(line.replace(/\s+/g, " ").replace(SECRET_LIKE, MASK), TITLE_MAX$1);
 };
-const sharedOf = (list) => list.filter((a) => isWorking(a) && a.isMain !== true).map((a) => ({ id: a.id, name: lookOf$2(a).name, title: titleOf$1(a.description || a.type), startedAt: a.startedAt, costUsd: a.costUsd }));
 function sharedPlanOf(tasks) {
   const steps = (Array.isArray(tasks) ? tasks : []).filter((step) => typeof step?.subject === "string" && typeof step.status === "string");
   const current = steps.findIndex((step) => step.status === "in_progress");
@@ -15502,20 +15497,20 @@ const minutesOf = (value) => typeof value === "number" && Number.isFinite(value)
 function placedBy(plan) {
   return plan === undefined ? { done: 0, total: 0, step: null } : { done: plan.done, total: plan.total, step: { at: plan.at, subject: plan.step } };
 }
-function stateOf(self, main) {
+const MAIN_ID = "main";
+function stateOf(self) {
   if (Array.isArray(self?.asks) && self.asks.length > 0)
     return "waiting";
-  const isAtWork = self === null ? main !== undefined && isWorking(main) : self.isWorking === true;
-  return isAtWork ? "working" : "idle";
+  return self?.isWorking === true ? "working" : "idle";
 }
 function mainOf(kept, now) {
   const self = objOf(kept.self);
-  const main = listOf(kept.agents).find((run) => run.isMain === true);
-  const dress = homeDress(listOf(kept.agents));
+  const crew = objOf(kept.crew);
+  const title = textOf(self?.title);
   const since = self?.since;
   const minutes = typeof since === "number" ? minutesOf((now - since) / MINUTE_MS$1) : null;
-  const helpers = sharedOf(listOf(kept.agents)).map(({ name, title }) => ({ name, title }));
-  return { id: main?.id ?? "main", title: textOf(self?.title), state: stateOf(self, main), minutes, ...placedBy(sharedPlanOf(kept.tasks)), isMain: true, dress, helpers };
+  const helpers = listOf(crew?.helpers).map((one) => ({ name: textOf(one.name), title: textOf(one.title) }));
+  return { id: MAIN_ID, title, state: stateOf(self), minutes, ...placedBy(sharedPlanOf(kept.tasks)), isMain: true, dress: dressIn(crew?.dress, title) ?? restingDress$1(undefined), helpers };
 }
 const otherOf = (chat) => ({
   id: textOf(chat.id),
@@ -15689,14 +15684,14 @@ async function villageOf($, site) {
   if (prefs?.world !== true)
     return null;
   try {
-    const [self, agents, chats, tasks, clock] = await Promise.all([
+    const [self, crew, chats, tasks, clock] = await Promise.all([
       valueOf($.state.get({ plugin: "savvy-progress", key: "self" })),
-      valueOf($.state.get({ plugin: "savvy-progress", key: "agents" })),
+      valueOf($.state.get({ plugin: "savvy-progress", key: "village" })),
       valueOf($.state.get({ plugin: "savvy-progress", key: "chats" })),
       valueOf($.state.get({ plugin: "plan-steps", key: "tasks" })),
       $.clock.now()
     ]);
-    const kept = { self, agents, chats, tasks };
+    const kept = { self, crew, chats, tasks };
     const now = Math.floor(clock / MINUTE_MS) * MINUTE_MS;
     return villageSvg({ width: villageWidth(site.columns), now, chats: chatsOf(kept, now) });
   } catch (cause) {

@@ -18,7 +18,7 @@ test("the village's four reads all start before any of them answers", async ($: 
   stubWorld(on)
   const order: string[] = []
   on('state.get', { plugin: 'skins', key: 'prefs' }, () => ({ value: { value: { world: true }, version: 1 } }))
-  for (const [plugin, key] of [['savvy-progress', 'self'], ['savvy-progress', 'agents'], ['savvy-progress', 'chats'], ['plan-steps', 'tasks']]) {
+  for (const [plugin, key] of [['savvy-progress', 'self'], ['savvy-progress', 'village'], ['savvy-progress', 'chats'], ['plan-steps', 'tasks']]) {
     on('state.get', { plugin, key }, async () => {
       order.push('asked')
       await pause(SLOW_MS)

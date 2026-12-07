@@ -24,6 +24,7 @@ import { onTranscript } from './transcript'
 import { setMainTranscript } from './about'
 import { isCrewBehind, withoutGone, writeAgents } from './crew-view'
 import { onFoot } from './foot-hook'
+import { syncVillage } from './village-self'
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
 const transcriptAtom = atom({ plugin: 'savvy-progress', key: 'transcript' } as const, '')
@@ -206,6 +207,7 @@ function startBeat($: EngineInterface): void {
 async function syncHub($: EngineInterface, isForced = false): Promise<void> {
   const sources = { flow: await read($, flow), agents: await read($, agents), job: await read($, job), tasks: await read($, tasks) }
   const shown = hubCardOf({ ...sources, chats: await read($, chats) })
+  await syncVillage($)
   if (!isForced && isShowing(await read($, hub), shown)) return
   const at = await $.clock.now()
   await update($, hub, () => ({ pane: HUB_PANE, ...shown, at }))

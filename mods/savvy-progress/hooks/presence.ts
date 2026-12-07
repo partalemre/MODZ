@@ -10,6 +10,7 @@ import { TURNS_KEY, ended, rested, restingCrab, started, turnsFrom } from './moo
 import type { TurnEnd } from './mood'
 import { isSame } from './same'
 import { HUB_PANE, PANE } from './state'
+import { syncVillage } from './village-self'
 
 // The session as the other chats on this machine and the home crab see it, the side where `$` is.
 // This session's heartbeat goes to the store when what it says changes and on each slow beat, so
@@ -162,6 +163,7 @@ async function isChatsShown($: EngineInterface): Promise<boolean> {
 async function glance($: EngineInterface): Promise<void> {
   try {
     await publish($, false)
+    await syncVillage($)
     if (await isChatsShown($)) await scan($)
   } catch (error) {
     log($, 'no look at the other chats this time', error)

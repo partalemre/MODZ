@@ -7,18 +7,18 @@ import { appMessage } from '../hooks/ring'
 
 test('a done ping: outcome in the title, the project as subtitle, facts in the body', () => {
   setLang('tr')
-  expect(durationText(134_000)).toBe('2dk 14sn')
-  expect(durationText(3_720_000)).toBe('1sa 2dk')
-  expect(durationText(45_000)).toBe('45sn')
+  expect(durationText(134_000)).toBe('2 dk 14 sn')
+  expect(durationText(3_720_000)).toBe('1 sa 2 dk')
+  expect(durationText(45_000)).toBe('45 sn')
   expect(projectOf('/Users/me/code/eliti')).toBe('eliti')
   expect(donePing({ project: 'eliti', durationMs: 134_000, files: 3, tests: 'pass' })).toEqual({
-    kind: 'done', project: 'eliti', title: 'Tur bitti', subtitle: 'eliti', body: 'testler geçti · 3 dosya', detail: 'testler geçti · 3 dosya değişti · 2dk 14sn',
+    kind: 'done', project: 'eliti', title: 'Tur bitti', subtitle: 'eliti', body: 'testler geçti · 3 dosya', detail: 'testler geçti · 3 dosya değişti · 2 dk 14 sn',
   })
 })
 
 test('with no facts the body says how long it took; failing tests say so', () => {
   setLang('tr')
-  expect(donePing({ project: 'x', durationMs: 61_000, files: 0, tests: null })).toMatchObject({ body: '1dk 1sn sürdü', detail: '1dk 1sn' })
+  expect(donePing({ project: 'x', durationMs: 61_000, files: 0, tests: null })).toMatchObject({ body: '1 dk 1 sn sürdü', detail: '1 dk 1 sn' })
   expect(donePing({ project: 'x', durationMs: 61_000, files: 1, tests: 'fail' })).toMatchObject({ kind: 'fail', body: 'testler başarısız · 1 dosya' })
   expect(isTestCommand('npm run test -- --watch=false')).toBe(true)
   expect(isTestCommand('pnpm test')).toBe(true)

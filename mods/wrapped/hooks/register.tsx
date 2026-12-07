@@ -18,7 +18,7 @@ import { pagePic, pageWidth, slidesFor } from './story'
 import { panelWords } from './story-words'
 import { AWK, parseOutput, rootOf, transcriptPaths, yearBounds } from './scan'
 import { dayKey, isWrapped, wrappedOf } from './stats'
-import { words } from './words'
+import { dayText, words } from './words'
 import type { Film, Shared, Wrapped, WrappedView } from '../types'
 
 const PANE = 'wrapped'
@@ -227,7 +227,7 @@ function readyTree($: EngineInterface, ui: Table, view: ReadyView) {
       {canDraw ? <Svg key="wrapped-page" {...pic} source={pic.source.replace(/(<svg[^>]*>)/, `$1${ENTER}`)} isInteractive /> : <Text>{cardText(spec)}</Text>}
       {canDraw && navTree($, ui, view, count)}
       {shareTree($, ui, view)}
-      <Text dimColor>{words().readAt(dayKey(spec.wrapped.readAt))}</Text>
+      <Text dimColor>{words().readAt(dayText(dayKey(spec.wrapped.readAt)))}</Text>
     </Box>
   )
 }

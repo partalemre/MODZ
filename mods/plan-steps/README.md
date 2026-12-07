@@ -37,7 +37,7 @@ Plan · 3/9 steps · ≈39%               task list
 
 On the desktop app the pane is one drawing with a progress meter and numbered circles on a rail; the current step has a breathing ring. The terminal shows the text view above. Long plans scroll to keep the current step in view.
 
-The header shows done/total and a percentage: finished steps count fully, and the step in progress adds the share of its checked items, or half if it has none. When partial credit is included the percentage is marked `≈`. The time left is the average time of the finished steps times the steps remaining; it appears only after 3 finished steps have measured times. Times come only from changes seen in this session.
+The header shows done/total and a percentage: finished steps count fully, and the step in progress adds the share of its checked items, or nothing if it has none. When partial credit is included the percentage is marked `≈`. The time left is the average time of the finished steps times the steps remaining; it appears only after 3 finished steps have measured times. Times come only from changes seen in this session.
 
 A status line entry `plan 3/9 · <current step>` shows while the plan is under way. When every step is done it reads `plan 9/9 · done` until your next prompt. A plan that is not under way stays off the status line:
 

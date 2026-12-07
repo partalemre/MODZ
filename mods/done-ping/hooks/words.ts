@@ -6,9 +6,9 @@ import { pick } from './lang'
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`
 
 const TR = {
-  hours: (hours: number, minutes: number) => `${hours}sa ${minutes}dk`,
-  minutes: (minutes: number, seconds: number) => `${minutes}dk ${seconds}sn`,
-  seconds: (seconds: number) => `${seconds}sn`,
+  hours: (hours: number, minutes: number) => `${hours} sa ${minutes} dk`,
+  minutes: (minutes: number, seconds: number) => `${minutes} dk ${seconds} sn`,
+  seconds: (seconds: number) => `${seconds} sn`,
   testsPassed: 'testler geçti',
   testsFailed: 'testler başarısız',
   files: (count: number) => `${count} dosya`,
@@ -32,8 +32,8 @@ const TR = {
   more: (count: number) => `ve ${count} sohbet daha`,
   testSent: 'done-ping: deneme bildirimi gönderildi',
   usage: 'Şöyle yazılır: /done-ping [saniye | 2m | test]',
-  thresholdSet: (seconds: number) => `done-ping: ${seconds}sn’den uzun süren turlarda haber verir`,
-  switched: (isOn: boolean, seconds: number) => `done-ping ${isOn ? 'açık' : 'kapalı'} · ${seconds}sn’den uzun turlarda`,
+  thresholdSet: (seconds: number) => `done-ping: ${seconds} sn’den uzun süren turlarda haber verir`,
+  switched: (isOn: boolean, seconds: number) => `done-ping ${isOn ? 'açık' : 'kapalı'} · ${seconds} sn’den uzun turlarda`,
   help: 'Bildirimi aç/kapat; "/done-ping 90" bir turun en az ne kadar sürmesi gerektiğini ayarlar, "test" bir kez çalar',
 }
 

@@ -15,21 +15,23 @@ Install this first, then the mods you want. Start a new session, or run `/reload
 
 ## What you see
 
-The panel stays closed until you ask for it: `/modz`, or a press on **modz** under the prompt, opens it on the right. In the desktop app the prompt footer also carries a dim **MODZ** button beside the mode labels: one press brings the panel back (over any mod's pane); it never puts it away (the panel's own ✕ closes it) and never takes the keyboard from the prompt.
+The panel stays closed until you ask for it: `/modz`, or a press on **modz** under the prompt, opens it on the right. In the desktop app the prompt footer also carries a dim **modz panel** button (**modz paneli** in Turkish) beside the mode labels: one press brings the panel back (over any mod's pane); it never puts it away (the panel's own ✕ closes it) and never takes the keyboard from the prompt.
 
 - **Now** and **Needs you**, above the sections, so a working day needs no pane swap: any mod that fails or warns first, then each running agent (its task, how long it has run, its cost once it has one; three by name, the rest as "+2 more"), the plan's current step under its "3 of 9 steps", and the usage line; what fails or waits for you stands under its own heading. With nothing going on, one quiet sentence says so. In the terminal a primary button also opens the mod that leads (for example "Open Tests"). A press on any of these lines opens that mod's pane for the detail. A row in Now is that mod's row, moved: it is not drawn again in its section, and a section left with no rows has no heading.
 - **Rows in four sections** (Work, Safety, Meters & settings, and Upkeep, folded), each with the mod's one-line report; the row's name is the button that opens it. In the terminal the rows also have number keys (`1` to `9`, then `0`).
 
 | Section | Row | Mod |
 |---|---|---|
-| Work | Agents | `savvy-progress` |
+| Work | Plan | `plan-steps` |
+| | Agents | `savvy-progress` |
 | | Files | `filetree` |
-| | Plan | `plan-steps` |
-| | Transceiver | `transceiver` |
-| | Replay | `replay-theater` |
+| | Watch last turn | `replay-theater` |
+| | Team messages (beta) | `transceiver` |
 | Safety | Tests | `test-badge` |
-| | Checkpoints | `checkpoint` |
+| | Restore points | `checkpoint` |
 | Meter | Usage | `hud-pro` |
+| | Thinking level | `effort-router` |
+| | Note for the next chat | `handoff` |
 | | Look | `skins` |
 | Upkeep | Mods | `modz` (the catalog below) |
 | | Tool connections | `modz` (below) |
@@ -57,7 +59,7 @@ The desktop app draws the panel as pictures; the terminal draws the same as text
 - `/modz` opens the panel and brings it forward.
 - `/modz check` prints what Claude Code answers in this chat (its version, where the chat draws, the cost reading, the small model), each with ✓ or ✗: the first thing to run when a panel shows 0 or a mod stays quiet.
 - `/modz help` prints one index: every installed mod's slash commands, the options it has under `/plugin`, and the install line of each mod that is not installed.
-- **MODZ** in the desktop prompt footer opens the panel or brings it back.
+- **modz panel** in the desktop prompt footer opens the panel or brings it back.
 
 ## Settings
 

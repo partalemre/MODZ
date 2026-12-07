@@ -34,11 +34,21 @@ test('paths under the session directory show relative, others stay', async () =>
   expect(shortenPath('/work/application/a.ts', '/work/app')).toBe('/work/application/a.ts')
 })
 
-test('times read like Claude Code writes them', async () => {
+test('times read like Claude Code writes them in English', async () => {
+  setLang('en')
   expect(formatDuration(400)).toBe('<1s')
   expect(formatDuration(64000)).toBe('1m 4s')
   expect(formatMs(340)).toBe('340ms')
   expect(formatMs(2140)).toBe('2.1s')
+  setLang('tr')
+})
+
+test('times read with Turkish units and a decimal comma in Turkish', async () => {
+  expect(formatDuration(400)).toBe('<1 sn')
+  expect(formatDuration(64000)).toBe('1 dk 4 sn')
+  expect(formatMs(458)).toBe('458 ms')
+  expect(formatMs(2140)).toBe('2,1 sn')
+  expect(formatMs(64000)).toBe('1 dk 4 sn')
 })
 
 test('a seed always picks the same word, and an empty list picks none', async () => {

@@ -71,7 +71,7 @@ const TR = {
     tooLong: 'çok uzun sürdü',
     noStart: 'başlatılamadı',
     when: 'Claude bir kaynak dosyayı değiştirince kendiliğinden çalışır.',
-    none: "Bu projede test komutu yok. Bakılan yerler: package.json, pyproject.toml, go.mod, Cargo.toml, pubspec.yaml, phpunit.xml. Claude'dan test eklemesini isteyin ya da bu modun ayarlarına bir test komutu yazın.",
+    none: "Bu projede test komutu yok. Bakılan yerler: package.json, pyproject.toml, go.mod, Cargo.toml, pubspec.yaml, phpunit.xml. Claude'dan test eklemesini iste ya da /plugin içinde test-badge'in testCommand ayarına bir test komutu yaz.",
     runBoth: 'Testleri ve yazım kuralları denetimini çalıştır',
     runTests: 'Testleri çalıştır',
     runLint: 'Yazım kuralları denetimini çalıştır',

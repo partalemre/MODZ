@@ -7695,9 +7695,6 @@ const CARD_GAP = 1;
 const CARD_INDENT = 2;
 const CARD_FRAME_ROWS = 6;
 const CARD_ROOM = PEEK.lines + CARD_FRAME_ROWS;
-const ABOVE_FROM = 3;
-const ABOVE_LAST = 2;
-const isCardAbove = (index, count) => count > ABOVE_FROM && index >= count - ABOVE_LAST;
 function thumbView(ui, peek) {
   if (!peek.thumb || !("Svg" in ui) || !peek.pixels)
     return null;
@@ -7929,7 +7926,7 @@ function fileRow(ui, f, at) {
     onOpen: () => at.refs.open(f.path),
     now: at.refs.now,
     isCardless: at.refs.isCardless,
-    ...at.isAbove ? { isAbove: true } : {},
+    isAbove: true,
     ...at.refs.peeks[f.path] ? { peek: at.refs.peeks[f.path] } : {},
     after: [after === "" ? null : h(ui.Text, {
       dimColor: true,
@@ -7950,7 +7947,7 @@ function filesTree(ui, a, ctx) {
   const refs = ctx.isDesktop && ctx.files ? ctx.files : null;
   let list = shown.map((f) => fileText(ui, f));
   if (refs)
-    list = shown.map((f, i) => fileRow(ui, f, { id: a.id, refs, isAbove: isCardAbove(i, shown.length) }));
+    list = shown.map((f) => fileRow(ui, f, { id: a.id, refs }));
   else if (isLinks)
     list = [h(ui.Markdown, {
       key: `file-links-${a.id}`,

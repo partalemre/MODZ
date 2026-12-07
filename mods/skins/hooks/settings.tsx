@@ -20,6 +20,9 @@ export type LookCard = { name: string; palette: Palette; ground: string }
 export type SettingsModel = {
   looks: readonly LookCard[]
   editing: SkinSlot
+  // Whether a colour was pressed and its code is awaited. The desktop draws the code's field only then: the app
+  // brings a drawn field into view at every redraw, which threw the open page to its foot and held it there.
+  isTyping: boolean
   width: number
   // The real-weather answer (weather-pref.ts).
   weather: WeatherAnswer

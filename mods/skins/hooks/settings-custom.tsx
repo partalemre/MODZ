@@ -142,7 +142,7 @@ function colors(parts: Parts) {
         <Text>{words.colorNow(name(model.editing), palette[model.editing])}</Text>
         {isChanged ? <Text dimColor>{`· ${words.colorChanged}`}</Text> : null}
       </Box>
-      <Input key="hex" label={words.colorCode} placeholder={words.colorExample} value="" submitLabel={words.paint} onSubmit={(value: string) => actions.paint(value.trim())} />
+      {look.surface === 'terminal' || model.isTyping ? <Input key="hex" label={words.colorCode} placeholder={words.colorExample} value="" submitLabel={words.paint} onSubmit={(value: string) => actions.paint(value.trim())} /> : null}
       {isChanged ? <Button key="reset-color" label={words.reset} plain dimColor onPress={actions.reset} /> : null}
     </Box>,
     <Box key="ask" flexDirection="row" flexWrap="wrap" columnGap={2} alignItems="center">

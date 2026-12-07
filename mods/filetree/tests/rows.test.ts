@@ -6,6 +6,8 @@ import { sceneFrom } from '../hooks/scene'
 import { NO_TURN } from '../hooks/turn'
 import { setLang } from '../hooks/lang'
 import { desktopRow, type RowCtx } from '../hooks/rowspec'
+import { deskWords } from '../hooks/desk-words'
+import { deskKind, folderInk, KIND_MARK, kindInk } from '../hooks/kinds'
 import { DARK } from '../hooks/theme'
 import { emptyTree } from '../hooks/tree'
 
@@ -36,10 +38,31 @@ test('a calm indent and one fixed mark box, so files and folders at one depth li
   const dir = desktopRow(ctxOf(40), { node: { ...fileAt('src'), kind: 'dir' }, depth: 2, open: true } as any)
   expect(file.left.slice(0, 2).map(s => s.cells)).toEqual([4, 2])
   expect(dir.left.slice(0, 2).map(s => s.cells)).toEqual([4, 2])
-  // No kind letters: the cells are left blank.
-  expect(file.left[1]?.t).toBe('')
-  expect(dir.left[1]?.t).toBe('▾')
+  // No kind letters: a file's kind is a small square in its kind's colour, a folder's mark its arrow in sand.
+  expect(file.left[1]).toMatchObject({ t: KIND_MARK, c: kindInk('code', DARK) })
+  expect(dir.left[1]).toMatchObject({ t: '▾', c: folderInk(DARK) })
   expect(JSON.stringify([file, dir])).not.toContain('│')
+  // A folder's name is stronger than a file's; a hidden file's mark is quiet.
+  expect(dir.left.at(-1)?.b).toBe(true)
+  expect(file.left.at(-1)?.b).toBe(false)
+  const hidden = desktopRow(ctxOf(40), { node: { ...fileAt('.env'), hidden: true }, depth: 0, open: false } as any)
+  expect(hidden.left[0]?.c).toBe(DARK.lo)
+})
+
+test('kinds: a test before its language, then the extension; kind colours keep clear of the change colours', () => {
+  expect(['/r/a.ts', '/r/tests/a.ts', '/r/a.test.tsx', '/r/README.md', '/r/package.json', '/r/logo.png', '/r/Makefile'].map(deskKind)).toEqual(['code', 'test', 'test', 'doc', 'data', 'image', 'other'])
+  const inks = (['code', 'test', 'doc', 'data', 'image', 'other'] as const).map(kind => kindInk(kind, DARK))
+  expect(new Set(inks).size).toBe(inks.length)
+  for (const state of [DARK.roles.warn.fg, DARK.roles.ok.fg, DARK.roles.danger.fg]) expect(inks).not.toContain(state)
+})
+
+test('a change is a round dot and its word at the right, never in the mark before the name', () => {
+  const ctx = { ...ctxOf(40), t: { ...emptyTree('/r'), git: { '/r/a.ts': 'M' } }, touched: new Set(['/r/b.ts']) } as RowCtx
+  const changed = desktopRow(ctx, { node: fileAt('a.ts'), depth: 0, open: false } as any)
+  const touched = desktopRow(ctx, { node: fileAt('b.ts'), depth: 0, open: false } as any)
+  expect(changed.left[0]?.t).toBe(KIND_MARK)
+  expect(changed.right[0]).toMatchObject({ t: ` ● ${deskWords().rowChanged}`, c: DARK.roles.warn.fg })
+  expect(touched.right[0]).toMatchObject({ t: ' ●', c: DARK.mid })
 })
 
 test('a saved version is said once: by the status line after the turn, by the activity chip while the turn goes on', () => {

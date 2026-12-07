@@ -1,16 +1,24 @@
 // MODZ kit — a file name the person can press and hover (file-peek.ts says what it shows, file-side.ts who opens it).
 // The name is a Markdown link, a text line high: a file inside the session is left to the app, which opens it in
 // Claude's own file pane; one outside it is the mod's press, opened by the editor rule (file-open.ts). The card's
-// foot says which ("Claude'da açılır", "Cursor ile açılır"). The hover card is a bordered box floating over the
-// page (`position: absolute`) under the name, or above it near a list's end, hidden until the pointer rests on the
-// name's keyed Box. Floating, so showing it moves nothing: a card in the flow pushed the page down under the pointer
-// (the owner, 2026-12-07). It paints its own ground, or its words would sit on the rows beneath it (2026-12-06).
+// foot says which ("Claude'da açılır", "Cursor ile açılır"). The hover card is a bordered box floating under the
+// name (`position: absolute`), hidden until the pointer rests on the name's keyed Box. Floating, so showing it moves
+// nothing: a card in the flow pushed the page down under the pointer (the owner, 2026-12-07). It paints its own
+// ground, or its words would sit on the rows beneath it (2026-12-06).
+// The page paints its boxes in the order they are written, so a row written after a name was painted over that name's
+// card and cut it through (the owner, 2026-12-07). The engine has no z-index; a page with cards draws every column on
+// the way to them with `cardColumn`, which writes the lower rows first: whatever lies under a card was painted before
+// it, and the card, opening downward, is whole for the first row as for the last. A page keeps `CARD_ROOM` at its
+// foot so the last one is not cut off either. A name that always sits low on its page, under a card's height of
+// other things, may instead open its card upward (`isAbove`): over what was written before it, so its page keeps its
+// order.
 // Pane only: in a chat row a floating card is clipped to the row and an in-flow one makes the chat jump, so a chat
 // row draws the name alone (`isCardless`). The hidden box has no key: a hidden keyed box cannot be hovered. Where the
 // card does not draw at all, the name still shows and still opens.
 //
 //   fileRef(ui, { path, key: 'files-a', cwd, onOpen: () => open(path), peek: peeks[path], now })
 //   withPreview(ui, { key: 'row-a', peek, now, children: <Markdown text={…} /> })   // a press it already has
+//   cardColumn(ui, { key: 'list', rowGap: 1 }, [title, ...rows])                     // a column holding cards
 import type { RenderElement } from 'claude-code'
 
 import { opensWith } from './file-open'
@@ -31,12 +39,12 @@ const CARD_INDENT = 2
 // foot, fixed, so a card under the last name is never cut off and showing one moves nothing.
 const CARD_FRAME_ROWS = 6
 export const CARD_ROOM = PEEK.lines + CARD_FRAME_ROWS
-// In a list longer than this, its last names open their cards above them.
-const ABOVE_FROM = 3
-const ABOVE_LAST = 2
-
-/** Whether the item at `index` of a list of `count` opens its card above its name: the last ones of a long list. */
-export const isCardAbove = (index: number, count: number): boolean => count > ABOVE_FROM && index >= count - ABOVE_LAST
+/** A column laid out top-down but written bottom-up, so a card opening downward is painted over all that lies under it. */
+export function cardColumn(ui: Ui, props: Record<string, unknown>, children: unknown[]): RenderElement {
+  // Elements, lists of them, and the `null`/`false` a condition leaves.
+  const written = (children.flat() as RenderElement[]).filter(Boolean).reverse()
+  return <ui.Box {...props} flexDirection="column-reverse">{written}</ui.Box>
+}
 
 export type PreviewOpts = {
   key: string
@@ -44,7 +52,7 @@ export type PreviewOpts = {
   now: number
   // Draw no card (a chat row, the person's switch): the children alone.
   isCardless?: boolean
-  // Open the card above the name (a name low in a long list), not under it.
+  // Open the card above the name: a name low on a page that is not written bottom-up.
   isAbove?: boolean
   // The card's ground: the page's own colour, so the rows beneath do not show through.
   ground?: string

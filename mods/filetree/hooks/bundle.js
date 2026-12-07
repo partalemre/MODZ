@@ -34,7 +34,7 @@ const NAMES = {
   ".gitmodules": 984211,
   ".editorconfig": 58962
 };
-const EXTS = {
+const EXTS$1 = {
   lua: 58912,
   py: 58886,
   pyi: 58886,
@@ -113,7 +113,7 @@ function fileIcon(n, open, isRepo) {
     return cp(named);
   const dot = lower.lastIndexOf(".");
   const ext = dot >= 0 ? lower.slice(dot + 1) : "";
-  return cp(EXTS[ext] ?? 983572);
+  return cp(EXTS$1[ext] ?? 983572);
 }
 const GIT_COLOR = {
   A: "#98c379",
@@ -3871,7 +3871,7 @@ const OWN_BADGES = {
   doc: { dark: { fg: "#B8AADA", tint: alphaOf("#B8AADA", DARK_ALPHA.tint) }, light: { fg: "#5A4691", tint: alphaOf("#5A4691", LIGHT_ALPHA.tint) } },
   misc: { dark: { fg: DARK.mid, tint: DARK.track }, light: { fg: LIGHT.mid, tint: LIGHT.track } }
 };
-const EXT_KIND = {
+const EXT_KIND$1 = {
   ts: "code",
   tsx: "code",
   js: "code",
@@ -3908,7 +3908,7 @@ function fileType(name) {
   const dot = base.lastIndexOf(".");
   const ext = (dot >= 0 ? base.slice(dot + 1) : base).toLowerCase();
   const isGit = base.toLowerCase().startsWith(".git");
-  const kind = isGit ? "misc" : EXT_KIND[ext] ?? "misc";
+  const kind = isGit ? "misc" : EXT_KIND$1[ext] ?? "misc";
   const label = isGit ? "GIT" : EXT_LABEL[ext] ?? [...ext].slice(0, BADGE_CHARS).join("").toUpperCase();
   return { kind, label: label || "·" };
 }
@@ -4108,9 +4108,13 @@ const CARD_GAP = 1;
 const CARD_INDENT = 2;
 const CARD_FRAME_ROWS = 6;
 const CARD_ROOM = PEEK.lines + CARD_FRAME_ROWS;
-const ABOVE_FROM = 3;
-const ABOVE_LAST = 2;
-const isCardAbove = (index, count) => count > ABOVE_FROM && index >= count - ABOVE_LAST;
+function cardColumn(ui, props, children) {
+  const written = children.flat().filter(Boolean).reverse();
+  return h(ui.Box, {
+    ...props,
+    flexDirection: "column-reverse"
+  }, written);
+}
 function thumbView(ui, peek) {
   if (!peek.thumb || !("Svg" in ui) || !peek.pixels)
     return null;
@@ -4215,7 +4219,6 @@ function fileRow(ui, item, at) {
     onOpen: () => ctx.open(item.id),
     now: ctx.now,
     isCardless: ctx.isCardless,
-    ...at.isAbove ? { isAbove: true } : {},
     ...ctx.ground ? { ground: ctx.ground } : {},
     ...ctx.peeks[item.id] ? { peek: ctx.peeks[item.id] } : {},
     ...ctx.dotOf?.(item.id) ? { before: h(Text, {
@@ -4228,19 +4231,19 @@ function fileRow(ui, item, at) {
   });
 }
 function fileList(ui, o) {
-  const { Box, Text } = ui;
+  const { Text } = ui;
   if (o.items.length === 0 && o.empty === undefined)
     return null;
-  return h(Box, {
-    key: o.key,
-    flexDirection: "column"
-  }, h(Text, {
-    bold: true,
-    wrap: "wrap"
-  }, o.title), o.items.length === 0 ? h(Text, {
+  const rows = o.items.length === 0 ? [h(Text, {
+    key: `${o.key}-none`,
     dimColor: true,
     wrap: "wrap"
-  }, o.empty) : o.items.map((item, i) => fileRow(ui, item, { list: o.key, ctx: o.ctx, isAbove: isCardAbove(i, o.items.length) })));
+  }, o.empty)] : o.items.map((item) => fileRow(ui, item, { list: o.key, ctx: o.ctx }));
+  return cardColumn(ui, { key: o.key }, [h(Text, {
+    key: `${o.key}-title`,
+    bold: true,
+    wrap: "wrap"
+  }, o.title), ...rows]);
 }
 
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
@@ -4376,12 +4379,49 @@ function fitMiddle(text, width, font) {
   return `${chars[0] ?? ""}…`;
 }
 
+const KIND_MARK = "■";
+const EXT_KIND = {};
+const EXTS = {
+  code: "ts tsx js jsx mjs cjs mts cts py pyi rb go rs swift kt java c h cc cpp hpp cs php sh bash zsh fish css scss less html vue svelte dart lua sql",
+  doc: "md mdx txt rst pdf doc docx rtf tex",
+  data: "json jsonc json5 yaml yml toml csv tsv xml lock ini env plist cfg conf",
+  image: "png jpg jpeg gif svg webp ico heic avif bmp tiff"
+};
+for (const [kind, list] of Object.entries(EXTS))
+  for (const ext of list.split(" "))
+    EXT_KIND[ext] = kind;
+const TEST_NAME = /(\.|_|-)(test|spec)s?\.[^.]+$|^test_/i;
+const TEST_DIR = /\/(tests?|__tests__|spec)\//i;
+function deskKind(id) {
+  const name = id.split("/").pop() ?? id;
+  if (TEST_NAME.test(name) || TEST_DIR.test(id))
+    return "test";
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? EXT_KIND[name.slice(dot + 1).toLowerCase()] ?? "other" : "other";
+}
+const TEAL_SHARE = 0.5;
+const SAND_SHARE = 0.45;
+function kindInk(kind, pal) {
+  const { roles } = pal;
+  const inks = {
+    code: roles.read.fg,
+    test: roles.run.fg,
+    doc: pal.mid,
+    data: mix(roles.read.fg, roles.ok.fg, TEAL_SHARE),
+    image: roles.plan.fg,
+    other: pal.lo
+  };
+  return inks[kind];
+}
+const folderInk = (pal) => mix(pal.roles.warn.fg, pal.mid, SAND_SHARE);
+
 const ADD_COLOR$1 = "#98c379";
 const DEL_COLOR$1 = "#e06c75";
 const PX_PER_COL = 9;
 const NAME_PX = 14;
 const LEVEL_CELLS = 2;
 const MARK_CELLS = 2;
+const BUTTON_PAD_PX = 12;
 const RIGHT_GAP_PX = 10;
 const MIN_NAME_PX = 72;
 function clean(segs) {
@@ -4497,11 +4537,13 @@ function terminalRow(ctx, r) {
 const changesIn = (ctx, n) => n.kind === "dir" ? (ctx.t.counts[n.id] ?? [0, 0, 0]).reduce((a, b) => a + b, 0) : 0;
 function desktopPrefix(ctx, r, role) {
   const { pal } = ctx;
+  const n = r.node;
   const indent = r.depth > 0 ? [{ t: "", cells: r.depth * LEVEL_CELLS }] : [];
-  if (r.node.kind === "dir")
-    return [...indent, { t: r.open ? "▾" : "▸", c: role ? pal.roles[role].fg : pal.mid, cells: MARK_CELLS }];
-  const dot = dotOf(ctx, r.node.id);
-  return [...indent, { t: dot === null ? "" : "●", ...dot === null ? {} : { c: role ? pal.roles[role].fg : dot }, cells: MARK_CELLS }];
+  const lit = role ? pal.roles[role].fg : null;
+  if (n.kind === "dir")
+    return [...indent, { t: r.open ? "▾" : "▸", c: lit ?? folderInk(pal), cells: MARK_CELLS }];
+  const isQuiet = n.hidden || underAny(n.id, ctx.ignored, ctx.t.root);
+  return [...indent, { t: KIND_MARK, c: lit ?? (isQuiet ? pal.lo : kindInk(deskKind(n.id), pal)), cells: MARK_CELLS }];
 }
 function fileState(ctx, id) {
   const { pal } = ctx;
@@ -4521,7 +4563,9 @@ function changeMark(ctx, n) {
   if (n.kind === "dir")
     return changes ? [{ t: ` ● ${deskWords().dirChanged(changes)}`, c: ctx.pal.roles.warn.fg }] : [];
   const state = fileState(ctx, n.id);
-  return state?.word ? [{ t: ` ${state.word}`, c: state.c }] : [];
+  if (state === null)
+    return [];
+  return [{ t: state.word ? ` ● ${state.word}` : " ●", c: state.c }];
 }
 function desktopRight(ctx, r, role) {
   const { t, pal } = ctx;
@@ -4536,7 +4580,7 @@ function desktopRight(ctx, r, role) {
 }
 const widthOf = (segs) => measure$1(segs.map((x) => x.t).join(""), NAME_PX);
 function fitRow(ctx, r, right, isBold) {
-  const room = (ctx.width - r.depth * LEVEL_CELLS - MARK_CELLS) * PX_PER_COL;
+  const room = (ctx.width - r.depth * LEVEL_CELLS - MARK_CELLS) * PX_PER_COL - (r.node.kind === "dir" ? BUTTON_PAD_PX : 0);
   const whole = measure$1(r.node.name, NAME_PX, isBold);
   const must = room - widthOf(right.must) < MIN_NAME_PX ? [] : right.must;
   const kept = [...must];
@@ -4555,10 +4599,10 @@ function desktopRow(ctx, r) {
   const isDim = !isBright && ctx.dimmed.has(n.id);
   const tone = t.flashTones[n.id] ?? "orange";
   const role = isBright ? roleOfTone(tone) : null;
-  const isBold = isBright || isDim || n.id === t.selected;
+  const isBold = isBright || isDim || n.id === t.selected || n.kind === "dir";
   const { name, right } = fitRow(ctx, r, desktopRight(ctx, r, role), isBold);
   const status = statusOf(ctx, n.id);
-  const label = isBright || isDim ? { t: name, sh: tone, dim: isDim, b: true } : { t: name, c: nameColor(ctx, n.id, n.hidden), b: n.id === t.selected, s: status === "D" && n.kind !== "dir" };
+  const label = isBright || isDim ? { t: name, sh: tone, dim: isDim, b: true } : { t: name, c: nameColor(ctx, n.id, n.hidden), b: n.id === t.selected || n.kind === "dir", s: status === "D" && n.kind !== "dir" };
   return { id: n.id, left: clean([...desktopPrefix(ctx, r, role), label]), right: clean(right), ...role ? { bg: ctx.pal.roles[role].tint } : {} };
 }
 
@@ -4619,13 +4663,6 @@ function drawMore(ui, bar) {
   }))));
 }
 
-const FOLDER_HREF = "https://partalemre.github.io/MODZ/";
-function tagOf(id) {
-  let hash = 0;
-  for (const ch of id)
-    hash = Math.imul(hash, 31) + ch.charCodeAt(0) | 0;
-  return (hash >>> 0).toString(36);
-}
 function segView(ui, seg, key) {
   const { Box, Text } = ui;
   const text = h(Text, {
@@ -4640,24 +4677,31 @@ function segView(ui, seg, key) {
   }, text) : h(Box, {
     key,
     width: seg.cells,
-    flexShrink: 0
+    flexShrink: 0,
+    justifyContent: "center"
   }, text);
 }
-function nameView(ui, n, at) {
+function folderView(ui, n, at) {
+  const { Button, Text } = ui;
+  const { label, arrow } = at;
+  const isQuiet = label.dim === true || label.c === at.tree.rows.pal.lo;
+  return h(Button, {
+    key: `ft-dir:${n.id}`,
+    plain: true,
+    label: n.name,
+    onPress: () => at.tree.fold(n.id)
+  }, h(Text, {
+    color: arrow.c
+  }, `${arrow.t} `), h(Text, {
+    color: isQuiet ? undefined : label.c,
+    dimColor: isQuiet,
+    bold: label.b
+  }, label.t));
+}
+function fileView(ui, n, at) {
   const { Markdown } = ui;
   const { tree } = at;
   const dim = at.label.dim || at.label.c === tree.rows.pal.lo ? { dimColor: true } : {};
-  if (n.kind === "dir") {
-    const href = `${FOLDER_HREF}?folder=${tagOf(n.id)}#details`;
-    const text = `[${linkLabel(`${at.arrow} ${at.label.t}`)}](${href})`;
-    return h(Markdown, {
-      key: `ft-dir:${n.id}`,
-      text,
-      ...dim,
-      pressableLinks: [href],
-      onLinkPress: () => tree.fold(n.id)
-    });
-  }
   const text = fileLink(at.label.t, n.id);
   if (fileSide(n.id, { cwd: tree.ctx.cwd, ...realOf(tree.ctx, n.id) }) === "inside")
     return h(Markdown, {
@@ -4682,7 +4726,7 @@ function cardOf(ui, n, at) {
     return null;
   const isInside = fileSide(n.id, { cwd: ctx.cwd, ...realOf(ctx, n.id) }) === "inside";
   const foot = [at.tree.rows.costOf(n.id), footOf(n.id, { isInside, ...ctx.editor ? { editor: ctx.editor } : {} }) ?? ""].filter(Boolean).join(" · ");
-  return previewCard(ui, peek, { now: ctx.now, ...at.isAbove ? { isAbove: true } : {}, ...ctx.ground ? { ground: ctx.ground } : {}, ...foot ? { foot } : {} });
+  return previewCard(ui, peek, { now: ctx.now, ...ctx.ground ? { ground: ctx.ground } : {}, ...foot ? { foot } : {} });
 }
 function treeRow(ui, spec, at) {
   const { Box } = ui;
@@ -4695,21 +4739,25 @@ function treeRow(ui, spec, at) {
     }, spec.left.map((seg, i) => segView(ui, seg, `l${i}`)));
   const label = spec.left.at(-1) ?? { t: node.name };
   const prefix = spec.left.slice(0, -1);
-  const arrow = node.kind === "dir" ? prefix.at(-1)?.t ?? "" : "";
-  const lead = node.kind === "dir" ? prefix.slice(0, -1) : prefix;
+  const isDir = node.kind === "dir";
+  const lead = isDir ? prefix.slice(0, -1) : prefix;
+  const name = isDir ? folderView(ui, node, { label, arrow: prefix.at(-1) ?? { t: "" }, tree }) : fileView(ui, node, { label, tree });
   const background = spec.bg ?? (node.id === tree.cursor ? tree.activeBg : undefined);
+  const hover = isDir ? {} : { hover: { backgroundColor: tree.hoverBg } };
   return h(Box, {
     key,
     flexDirection: "row",
+    alignItems: "center",
     position: "relative",
     ...background ? { backgroundColor: background } : {},
-    hover: { backgroundColor: tree.hoverBg }
+    ...hover
   }, h(Box, {
     flexDirection: "row",
-    flexShrink: 1
-  }, lead.map((seg, i) => segView(ui, seg, `l${i}`)), nameView(ui, node, { label, arrow, tree })), h(Box, {
+    flexShrink: 1,
+    alignItems: "center"
+  }, lead.map((seg, i) => segView(ui, seg, `l${i}`)), name), h(Box, {
     flexGrow: 1
-  }), spec.right.map((seg, i) => segView(ui, seg, `r${i}`)), cardOf(ui, node, { tree, isAbove: isCardAbove(at.index, at.count) }));
+  }), spec.right.map((seg, i) => segView(ui, seg, `r${i}`)), cardOf(ui, node, { tree }));
 }
 
 const TREE_MAX_ROWS = 250;
@@ -4820,10 +4868,7 @@ function treeRows(ui, s, at) {
   const rest = mem.view.max;
   const more = s.t.query.trim() ? deskWords().moreRowsFound(rest) : deskWords().moreRows(rest);
   return [
-    h(ui.Box, {
-      key: "ft-rows",
-      flexDirection: "column"
-    }, win.specs.map((spec, index) => treeRow(ui, spec, { node: nodes.get(spec.id), index, count: win.specs.length, tree }))),
+    cardColumn(ui, { key: "ft-rows" }, win.specs.map((spec, index) => treeRow(ui, spec, { node: nodes.get(spec.id), index, tree }))),
     rest > 0 ? h(Text, {
       key: "ft-more-rows",
       dimColor: true,
@@ -4839,26 +4884,26 @@ function foundList(ui, at) {
   const hidden = t.showHidden ? 0 : t.found?.hidden ?? 0;
   const total = Math.max(t.found?.total ?? 0, found.length + hidden);
   const title = w.foundTitle(grouped(total - hidden), found.length < total - hidden ? found.length : null);
-  return h(Box, {
-    key: "ft-found",
-    flexDirection: "column"
-  }, fileList(ui, { key: "found", title, items: found, ...hidden > 0 ? {} : { empty: w.foundNone }, ctx: at.ctx }), hidden > 0 && h(Box, {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    columnGap: 1
-  }, h(Text, {
-    dimColor: true,
-    wrap: "wrap"
-  }, w.hiddenFound(grouped(hidden))), h(Button, {
-    key: "find-hidden",
-    plain: true,
-    label: words().tools.hidden,
-    onPress: at.act.tool.hidden
-  })));
+  return cardColumn(ui, { key: "ft-found" }, [
+    fileList(ui, { key: "found", title, items: found, ...hidden > 0 ? {} : { empty: w.foundNone }, ctx: at.ctx }),
+    hidden > 0 && h(Box, {
+      key: "ft-found-hidden",
+      flexDirection: "row",
+      flexWrap: "wrap",
+      columnGap: 1
+    }, h(Text, {
+      dimColor: true,
+      wrap: "wrap"
+    }, w.hiddenFound(grouped(hidden))), h(Button, {
+      key: "find-hidden",
+      plain: true,
+      label: words().tools.hidden,
+      onPress: at.act.tool.hidden
+    }))
+  ]);
 }
 const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, words().thousands);
 function drawDesktop(ui, frame, act) {
-  const { Box } = ui;
   const { s, room, home } = frame;
   const { t } = s;
   const w = deskWords();
@@ -4866,14 +4911,15 @@ function drawDesktop(ui, frame, act) {
   const rows = rowCtx(s, 1, true);
   const ctx = { peeks: frame.peeks ?? {}, now: s.now, isCardless: frame.isCardless === true, cwd: s.cwd, dotOf: (id) => dotOf(rows, id), open: act.open, ground, ...frame.editor ? { editor: frame.editor } : {} };
   const find = { onInput: act.find, onSubmit: act.jump };
-  return h(Box, {
-    flexDirection: "column",
-    gap: 1,
-    paddingBottom: CARD_ROOM
-  }, home, statusLines(ui, s), fileList(ui, { key: "touched", title: w.touchedTitle, items: touchedItems(t, s.turn), empty: w.touchedNone, ctx }), fileList(ui, { key: "changed", title: w.changedTitle, items: changedItems(t), ctx }), drawFind(ui, { t, act: act.tool, search: find }), t.query.trim() ? foundList(ui, { s, act, ctx }) : null, h(Box, {
-    key: "ft-tree",
-    flexDirection: "column"
-  }, treeHead(ui, s, act), treeRows(ui, s, { act, width: room.width, ctx })));
+  return cardColumn(ui, { gap: 1, paddingBottom: CARD_ROOM }, [
+    home,
+    statusLines(ui, s),
+    fileList(ui, { key: "touched", title: w.touchedTitle, items: touchedItems(t, s.turn), empty: w.touchedNone, ctx }),
+    fileList(ui, { key: "changed", title: w.changedTitle, items: changedItems(t), ctx }),
+    drawFind(ui, { t, act: act.tool, search: find }),
+    t.query.trim() ? foundList(ui, { s, act, ctx }) : null,
+    cardColumn(ui, { key: "ft-tree" }, [treeHead(ui, s, act), ...treeRows(ui, s, { act, width: room.width, ctx })])
+  ]);
 }
 
 const HOME_LABEL = "‹ modz";

@@ -77,17 +77,16 @@ const paneProps = (bodyColumns: number) => ({ title: 'Dosyalar', isFocused: fals
 async function snap(ui: any, label: string, reveal = '') {
   const open = (node: any, isIn: boolean): any => {
     if (!node || typeof node !== 'object') return node
-    const here = isIn || node.props?.key === `ft-row:${reveal}`
+    const here = isIn || (reveal !== '' && (node.props?.key === `ft-row:${reveal}` || node.props?.key === reveal))
     const props = here && node.hover?.display === 'flex' ? { ...node.props, display: 'flex' } : node.props
     return { ...node, props, children: (node.children ?? []).map((child: any) => open(child, here)) }
   }
   console.log('@@TREE@@' + label + '@@' + JSON.stringify(open(await ui.drawn(), false)))
 }
 
-// Folds or unfolds a folder by its row's link, as a press on it does.
+// Folds or unfolds a folder by its Button, as a press on it does.
 async function fold(ui: any, id: string) {
-  const link = (await ui.find({ key: `ft-dir:${id}` })) as any
-  await ui.press({ key: `ft-dir:${id}`, link: { href: link?.props.pressableLinks?.[0] ?? '' } })
+  await ui.press({ key: `ft-dir:${id}` })
 }
 
 const turn = (id: string) => ({ text: 'go', turnId: id }) as any
@@ -241,6 +240,37 @@ for (const theme of ['dark', 'light'] as const) {
     for (const dir of ['src', 'src/api']) await fold(ui, `${w.root}/${dir}`)
     await snap(ui, `r4-${theme}-3-long-tree`)
     expect(JSON.stringify(await ui.drawn())).toContain('endpoint-47')
+    await ui.unmount()
+  })
+}
+
+// Round 5 (2026-12-07): folders in ink with a sand arrow, files with a kind square, changes as a dot and a word at the
+// right, and cards whole over the rows under them, on a list's first name and on the tree's last row.
+for (const theme of ['dark', 'light'] as const) {
+  test(`preview ${theme}: round 5, kinds, folders and whole cards`, { timeoutMs: 30_000 }, async ($, on) => {
+    const w = weather()
+    const r = w.root
+    w.dirs[r]?.push(['assets', 'dir'], ['.env', 'file', DAY], ['config.yaml', 'file', 4 * DAY])
+    w.dirs[`${r}/assets`] = [['logo.png', 'file', 12 * DAY], ['hero.svg', 'file', 12 * DAY]]
+    w.dirs[`${r}/src`] = [['api', 'dir'], ['index.js', 'file', 3 * DAY], ['styles.css', 'file', 5 * DAY], ['strings.json', 'file', 7 * DAY]]
+    world(on, { ...w, theme })
+    await $.session.start({ cwd: r, surface: 'desktop', isInteractive: true })
+    const ui = await $.ui.mount({ plugin: 'filetree', surface: 'desktop', component: 'Pane', requestId: 'filetree', props: paneProps(40) })
+    await snap(ui, `r5-${theme}-1-root`)
+    for (const dir of ['src', 'tests', 'assets']) await fold(ui, `${r}/${dir}`)
+    await snap(ui, `r5-${theme}-2-open`)
+    await ($ as any).turn.start(turn('t1'))
+    await $.tool.call({ tool: 'Read', file_path: `${r}/tests/client.test.js` } as any)
+    w.git.status = '## main...origin/main\0 M src/index.js\0?? assets/hero.svg\0'
+    await $.tool.call({ tool: 'Edit', file_path: `${r}/src/index.js`, old_string: 'a', new_string: 'b' } as any)
+    await ($ as any).turn.complete(done('t1'))
+    await clocks.now.advance(1_000)
+    await clocks.now.settle()
+    await snap(ui, `r5-${theme}-3-changed`)
+    await snap(ui, `r5-${theme}-4-card-first`, `touched:${r}/src/index.js-ref`)
+    await snap(ui, `r5-${theme}-5-card-last`, `${r}/README.md`)
+    await snap(ui, `r5-${theme}-6-card-mid`, `${r}/src/styles.css`)
+    expect(JSON.stringify(await ui.drawn())).toContain('column-reverse')
     await ui.unmount()
   })
 }

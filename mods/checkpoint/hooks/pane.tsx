@@ -13,7 +13,7 @@ import { textPane } from './pane-text'
 import type { CheckpointEntry, CheckpointMeta, CheckpointStatus, CheckpointView, PendingUndo } from '../types'
 import { SAFETY_PREFIXES, words } from './words'
 import type { Peek } from './kit/file-peek'
-import { CARD_ROOM, fileRef, isCardAbove } from './kit/file-ref'
+import { CARD_ROOM, cardColumn, fileRef } from './kit/file-ref'
 
 // The resolved element table of the surface that draws the pane.
 export type Ui = Record<string, any>
@@ -126,16 +126,12 @@ function undoFiles(ui: Ui, pending: PendingUndo, opts: PaneOpts) {
   const { files } = opts
   if (!files || !opts.look.isRich || pending.root === undefined) return null
   const said = words()
-  const { Box } = ui
-  return (
-    <Box key="cp-files" flexDirection="column">
-      {pending.files.map((file, i) => {
-        const path = `${pending.root}/${file.path}`
-        const facts = [file.path.includes('/') ? file.path.replace(/\/[^/]*$/, '') : '', `+${file.added} −${file.removed}`, file.isRemoved ? said.willDelete : ''].filter(Boolean).join(' · ')
-        return fileRef(ui, { path, key: `cp-file-${file.path}`, cwd: files.cwd, ...(files.editor ? { editor: files.editor } : {}), onOpen: () => files.open(path), now: files.now, isCardless: files.isCardless, ...(files.peeks[path] ? { peek: files.peeks[path] } : {}), ...(isCardAbove(i, pending.files.length) ? { isAbove: true } : {}), after: [<ui.Text dimColor wrap="wrap">{facts}</ui.Text>] })
-      })}
-    </Box>
-  )
+  // Written bottom-up, so a name's card is painted over the names, notes and buttons under it (kit/file-ref.tsx).
+  return cardColumn(ui, { key: 'cp-files' }, pending.files.map(file => {
+    const path = `${pending.root}/${file.path}`
+    const facts = [file.path.includes('/') ? file.path.replace(/\/[^/]*$/, '') : '', `+${file.added} −${file.removed}`, file.isRemoved ? said.willDelete : ''].filter(Boolean).join(' · ')
+    return fileRef(ui, { path, key: `cp-file-${file.path}`, cwd: files.cwd, ...(files.editor ? { editor: files.editor } : {}), onOpen: () => files.open(path), now: files.now, isCardless: files.isCardless, ...(files.peeks[path] ? { peek: files.peeks[path] } : {}), after: [<ui.Text dimColor wrap="wrap">{facts}</ui.Text>] })
+  }))
 }
 
 function confirmCard(ui: Ui, pending: PendingUndo, opts: PaneOpts) {
@@ -146,18 +142,16 @@ function confirmCard(ui: Ui, pending: PendingUndo, opts: PaneOpts) {
   const confirm = confirmOf()
   const listed = undoFiles(ui, pending, opts)
 
-  return (
-    <Box flexDirection="column" borderStyle="single" borderColor={boxColor('amber')} paddingX={2} paddingY={1} rowGap={1}>
-      {picture(ui, head, 'cp-card-head')}
-      {picture(ui, diffstatSvg(frame, pending, listed !== null), 'cp-card-stat')}
-      {listed}
-      {notesOf(pending).map((note, index) => <ui.Text key={`cp-note-${index}`} dimColor wrap="wrap">{note}</ui.Text>)}
-      <Box flexDirection="row" columnGap={1}>
-        <Button key="cp-confirm" variant="secondary" hotkey={confirm.hotkey} label={confirm.label} onPress={opts.actions.onConfirm} />
-        <Button key="cp-cancel" variant="secondary" hotkey={said.cancel.hotkey} label={said.cancel.label} autoFocus onPress={opts.actions.onCancel} />
-      </Box>
-    </Box>
-  )
+  return cardColumn(ui, { borderStyle: 'single', borderColor: boxColor('amber'), paddingX: 2, paddingY: 1, rowGap: 1 }, [
+    picture(ui, head, 'cp-card-head'),
+    picture(ui, diffstatSvg(frame, pending, listed !== null), 'cp-card-stat'),
+    listed,
+    ...notesOf(pending).map((note, index) => <ui.Text key={`cp-note-${index}`} dimColor wrap="wrap">{note}</ui.Text>),
+    <Box key="cp-buttons" flexDirection="row" columnGap={1}>
+      <Button key="cp-confirm" variant="secondary" hotkey={confirm.hotkey} label={confirm.label} onPress={opts.actions.onConfirm} />
+      <Button key="cp-cancel" variant="secondary" hotkey={said.cancel.hotkey} label={said.cancel.label} autoFocus onPress={opts.actions.onCancel} />
+    </Box>,
+  ])
 }
 
 // A row's mark: its dot on the rail, drawn tall and clipped by the row so the rail reaches the next row.
@@ -241,8 +235,7 @@ export function statusRow(ui: Ui, view: CheckpointView, actions: PaneActions) {
 }
 
 export function paneTree(ui: Ui, view: CheckpointView, opts: PaneOpts) {
-  const { Box } = ui
-  if (!opts.look.isRich) return textPane(ui, view, opts)
+    if (!opts.look.isRich) return textPane(ui, view, opts)
   const frame: Frame = { width: svgWidth(opts.look.columns, WIDTH), mode: opts.look.theme.mode }
   const count = view.entries.length
   const said = words()
@@ -255,12 +248,10 @@ export function paneTree(ui: Ui, view: CheckpointView, opts: PaneOpts) {
 
   // The undo's file list can be the page's last lines: room kept under it, so a card under its last name is whole.
   const hasCards = opts.files !== undefined && view.pending !== null && view.pending.files.length > 0
-  return (
-    <Box flexDirection="column" rowGap={1} paddingBottom={hasCards ? CARD_ROOM : 0}>
-      {picture(ui, head, 'cp-head', { shows: { lead, turns, count, frame } })}
-      {statusRow(ui, view, opts.actions)}
-      {view.pending !== null && confirmCard(ui, view.pending, opts)}
-      {view.pending === null && count > 0 && timeline(ui, view, opts)}
-    </Box>
-  )
+  return cardColumn(ui, { rowGap: 1, paddingBottom: hasCards ? CARD_ROOM : 0 }, [
+    picture(ui, head, 'cp-head', { shows: { lead, turns, count, frame } }),
+    statusRow(ui, view, opts.actions),
+    view.pending !== null && confirmCard(ui, view.pending, opts),
+    view.pending === null && count > 0 && timeline(ui, view, opts),
+  ])
 }

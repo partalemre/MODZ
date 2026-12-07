@@ -10526,10 +10526,10 @@ const restingDress = (kind) => ({ costume: "other", look: { ...lookAt(0), kind }
 const plainHelper = (k) => ({ costume: "other", look: lookAt(k + 1) });
 const NO_CREW = { lead: restingDress(undefined), byKey: {} };
 function crewOfAgents(agents) {
-  const runs = (Array.isArray(agents) ? agents : []).filter((run) => typeof run?.id === "string" && typeof run?.type === "string");
+  const runs = (Array.isArray(agents) ? agents : []).filter((run) => typeof run?.id === "string").map((run) => ({ ...run, type: typeof run.type === "string" ? run.type : "" }));
   const main = runs.find((run) => run.isMain === true);
   const isAtWork = main?.crew?.kind === "working";
-  const byKey = {};
+  const byKey = Object.create(null);
   for (const run of runs)
     if (run.isMain !== true && typeof run.toolUseId === "string")
       byKey[run.toolUseId] = dressedAs(run);

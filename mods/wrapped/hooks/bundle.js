@@ -537,7 +537,7 @@ const crabBody = (f, arm, look) => {
 
 const SHELLS = ["#D97757", "#4FA3C7", "#6BB26F", "#B07CC6", "#E07A9A", "#7C93B8", "#4DB6A0", "#B8977A"];
 const EYES = ["dot", "tall", "wide", "wink"];
-const NAMES = ["Pip", "Mako", "Nori", "Kiko", "Sol", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
+const NAMES = ["Pip", "Mako", "Nori", "Kiko", "Kelp", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
 const TIER_COLOR = { fable: "#7F77DD", heavy: "#D85A30", careful: "#BA7517", medium: "#378ADD", light: "#1D9E75", other: "#888780" };
 const colorOf = (tier) => TIER_COLOR[tier] ?? "#888780";
 const lookAt = (slot) => ({
@@ -2283,7 +2283,7 @@ END {
     if (best == "" || workTools[f] > workTools[best]) best = f
   }
   if (best != "") { t = typeOf[best]; if (t == "") t = "agent"; print "B\t" t "\t" workTools[best] + 0 "\t" workTokens[best] + 0 "\t" descOf[best] "\t" modelOf[best] }
-  for (k in typeModel) { split(k, part, SUBSEP); if (typeModel[k] > topRuns[part[1]]) { topRuns[part[1]] = typeModel[k]; topModel[part[1]] = part[2] } }
+  for (k in typeModel) { split(k, part, SUBSEP); if (typeModel[k] > topRuns[part[1]] || (typeModel[k] == topRuns[part[1]] && part[2] < topModel[part[1]])) { topRuns[part[1]] = typeModel[k]; topModel[part[1]] = part[2] } }
   for (t in runs) print "G\t" t "\t" runs[t] "\t" typeTools[t] + 0 "\t" typeTokens[t] + 0 "\t" topModel[t]
   for (m in monthRuns) { split(m, part, SUBSEP); print "N\t" part[1] "\t" part[2] "\t" monthRuns[m] }
   for (m in monthPlace) { split(m, part, SUBSEP); print "M\t" part[1] "\t" part[2] "\t" monthPlace[m] }

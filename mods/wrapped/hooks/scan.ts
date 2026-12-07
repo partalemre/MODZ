@@ -95,7 +95,7 @@ END {
     if (best == "" || workTools[f] > workTools[best]) best = f
   }
   if (best != "") { t = typeOf[best]; if (t == "") t = "agent"; print "B\t" t "\t" workTools[best] + 0 "\t" workTokens[best] + 0 "\t" descOf[best] "\t" modelOf[best] }
-  for (k in typeModel) { split(k, part, SUBSEP); if (typeModel[k] > topRuns[part[1]]) { topRuns[part[1]] = typeModel[k]; topModel[part[1]] = part[2] } }
+  for (k in typeModel) { split(k, part, SUBSEP); if (typeModel[k] > topRuns[part[1]] || (typeModel[k] == topRuns[part[1]] && part[2] < topModel[part[1]])) { topRuns[part[1]] = typeModel[k]; topModel[part[1]] = part[2] } }
   for (t in runs) print "G\t" t "\t" runs[t] "\t" typeTools[t] + 0 "\t" typeTokens[t] + 0 "\t" topModel[t]
   for (m in monthRuns) { split(m, part, SUBSEP); print "N\t" part[1] "\t" part[2] "\t" monthRuns[m] }
   for (m in monthPlace) { split(m, part, SUBSEP); print "M\t" part[1] "\t" part[2] "\t" monthPlace[m] }

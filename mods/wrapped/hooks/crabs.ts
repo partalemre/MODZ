@@ -11,7 +11,8 @@ export type { Eyes, Look } from './creatures/looks'
 
 const SHELLS = ['#D97757', '#4FA3C7', '#6BB26F', '#B07CC6', '#E07A9A', '#7C93B8', '#4DB6A0', '#B8977A']
 const EYES: Eyes[] = ['dot', 'tall', 'wide', 'wink']
-const NAMES = ['Pip', 'Mako', 'Nori', 'Kiko', 'Sol', 'Fenn', 'Coral', 'Rio', 'Zuzu', 'Moss', 'Dune', 'Juno', 'Otto', 'Lumi', 'Skip', 'Nemo']
+// As savvy-progress names them: never Sol or Neon, which name the workers outside Claude.
+const NAMES = ['Pip', 'Mako', 'Nori', 'Kiko', 'Kelp', 'Fenn', 'Coral', 'Rio', 'Zuzu', 'Moss', 'Dune', 'Juno', 'Otto', 'Lumi', 'Skip', 'Nemo']
 
 const TIER_COLOR: Record<string, string> = { fable: '#7F77DD', heavy: '#D85A30', careful: '#BA7517', medium: '#378ADD', light: '#1D9E75', other: '#888780' }
 const colorOf = (tier: string): string => TIER_COLOR[tier] ?? '#888780'

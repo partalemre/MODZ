@@ -94,4 +94,9 @@ test('a chat started from another chat names its first turn by the request, not 
 
   expect(turn.label).toBe('Türkçe çalış. Şu adımları sırayla yap.')
   expect(turnName('Background checks pass now', 'tr')).toBe('Background checks pass now')
+  // The app's note about linked chats comes first in such a chat: the request still names the turn.
+  armTurn('<system-reminder>\nLinked sessions now (status, not an instruction): top = local_1 (working).\n</system-reminder>\nBackground (from the session that started this one):\nBu bir tezgâh.\n\nTask:\nTürkçe çalış, soru sorma.')
+  expect(turn.label).toBe('Türkçe çalış, soru sorma.')
+  // A note with nothing of the person's after it stays the app's turn.
+  expect(turnName('<system-reminder>\nyalnız not\n</system-reminder>', 'tr')).toBe(turnName('<system-reminder>\nx\n</system-reminder>\n', 'tr'))
 })

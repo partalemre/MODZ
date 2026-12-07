@@ -32,7 +32,7 @@ export type ChangeParts = {
   from: Sky
   to: Sky
   elapsed: number
-  // How far the light moved, in viewBox units, when it is the same light.
+  // How far the light moved, in the window's px, when it is the same light.
   shift: { x: number; y: number }
   // The sky's wash changes: its hour, or a dull sky coming or going.
   isWash: boolean

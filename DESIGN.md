@@ -267,6 +267,10 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   öğrendiği hava çakmaz). Her parça `backwards` ile eski resimden başlar ve yeni sabit resimde dinlenir; 16 sn sonra
   çizim geçişsiz yeniden kurulur, pencere yeniden açılınca geçiş tekrar oynamaz. Gerçek hava kişinin bir kez verdiği
   cevaptır (skins'in Görünüm panesi, `/skin weather on|off`; `MODZ_WEATHER` her durumda önce gelir).
+  Güneş ve ay pencerenin kendi pikselinde, sohbetin her düzende görünen sol üst bandında yürür (`backdrop-sky.ts`,
+  `lightPlace`): yan liste ya da sağ panel açılıp kapanınca çizim değişmez, hiçbir şey zıplamaz. Gök yavaşça
+  yaşar: bulutlar derinliğe göre dakikalarca süren turlarla geçer (alçak olan hızlı), ışığın halesi nefes alır, gece
+  arada bir kayan yıldız geçer, donuk gökte tavan salınır; hepsi saate göre yerleşir, azaltılmış harekette durur.
 - **dünya (masaüstü, `/skin world on`, gökyüzünden önce gelir):** arka planda aynı gök ve pencerenin dibinde arazi;
   mesaj kutusunun üstünde bant yoktur. Şeridin sahnesi (plan adımları, oturumun yengeci, yardımcılar; kartlar süre
   ve maliyetle) çerçevesiz, mesaj kutusunun üst kenarında durur: sohbetin gösterdiği her şeyin, uygulamanın kendi

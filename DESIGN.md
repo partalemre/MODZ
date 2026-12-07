@@ -222,6 +222,16 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   zeminidir; figür yok. Kural D burada da geçerli: tur sürerken bulutlar hızlanır ve tepelerin ardından Kiln
   kıvılcımları yükselir, biten turun ufku Moss, başarısızın Flare ışır, dinlenirken gök neredeyse durur. Kaynakta
   saniyeyle değişen şey yoktur: çizim ancak saat dilimi, hava ya da durum değişince yeniden kurulur.
+  Her hava türünün kendi göğü vardır (`backdrop-weather.ts`): açık ve bulutlu günde parlak kenarlı piksel kümülüsler,
+  kapalı, yağmurlu, karlı ve fırtınalı gökte alt kenarı kabarık bir bulut tavanı ve altında koyu alçak bulutlar, iki
+  katman yağmur, salınarak düşen kar, fırtınada tavanın içinde arada bir çakan soluk ışık. Koyu pencerede gündüz
+  yıkaması mavi değil sıcak gri bir pustur; donuk gök saatten bağımsız gridir. Saat dilimi, hava ya da güneşin adımı
+  değişince resim birden değişmez (`backdrop-change.ts`, kural D'nin "bir kez"i): eski gök birkaç saniyede yenisinin
+  üstünden söner, eski bulutlar incelip giderken yenileri soldan süzülür, ışık yeni yerine kayar ya da ay batarken
+  güneş doğar, yağmur ve kar yavaşça başlar, sis yuvarlanarak gelir, gelen fırtına bir kez çakar (oturumun ilk
+  öğrendiği hava çakmaz). Her parça `backwards` ile eski resimden başlar ve yeni sabit resimde dinlenir; 16 sn sonra
+  çizim geçişsiz yeniden kurulur, pencere yeniden açılınca geçiş tekrar oynamaz. Gerçek hava kişinin bir kez verdiği
+  cevaptır (skins'in Görünüm panesi, `/skin weather on|off`; `MODZ_WEATHER` her durumda önce gelir).
 - **dünya (masaüstü, `/skin world on`, gökyüzünden önce gelir):** arka planda aynı gök ve pencerenin dibinde arazi;
   mesaj kutusunun üstünde bant yoktur. Şeridin sahnesi (plan adımları, oturumun yengeci, yardımcılar; kartlar süre
   ve maliyetle) çerçevesiz, mesaj kutusunun üst kenarında durur: sohbetin gösterdiği her şeyin, uygulamanın kendi
@@ -250,6 +260,8 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   buradaki hâli: iş sürerken otlar rüzgârda eğilir ve bayrak dalgalanır (130 ms'de bir kare); dinlenirken sahne dokuz
   karede bir nefes alır, yani yaşayan bir yer olarak kalır ama dikkat çekmez; hareket azaltılınca ya da pencere
   arkadayken durur, gelen yardımcı o zaman doğrudan yerinde durur.
+  Dünyada hava araziye de iner: sisli günde tepelerin arasında yavaşça kayan sis kuşakları ve dipte bir pus, karlı günde
+  yakın sırtın tepesinde kar çizgisi ve üstünde soluk bir kar örtüsü.
   Çalışan yardımcıların kartı sohbet satırında ayrıca çizilmez. Sahne, sohbet ne gösterirse göstersin yerinde kalır. Cam gökyüzününkinden açıktır (0.66).
 
 ## 8. Kod kuralları

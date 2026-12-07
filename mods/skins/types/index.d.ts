@@ -78,6 +78,8 @@ declare module 'claude-code' {
       home: { at: number }
       // The Settings pane is open: the MODZ hub puts it in its one panel and closes the rest (kit/stage.ts).
       shown: { pane: string; at: number }
+      // Whether the sky may follow the real weather, the person's one answer (hooks/weather-pref.ts); savvy-progress reads it.
+      weather: 'on' | 'off' | 'unasked'
     }
     // Written by the MODZ hub, which owns both: true while the hub runs, so the settings pane draws its way back;
     // and which pane holds the hub's one panel.

@@ -8,6 +8,8 @@ import { forTheme } from './light'
 import type { Active } from './look'
 import { say } from './words'
 import { BAND_OFF_KEY, TABLES_OFF_KEY, bandOffWrites, tablesOffWrites } from './migrate'
+import { parseWeather, WEATHER_KEY } from './weather-pref'
+import type { WeatherAnswer } from './weather-pref'
 
 // The engine's reach, bound in register.tsx: the engine follows `$` only into functions of
 // the hooks module's own file, so the prefs' load and save get this port instead.
@@ -25,6 +27,8 @@ export type PrefsHost = {
   isLight(): Promise<boolean>
   hub(): Promise<HubCard>
   setHub(card: HubCard): Promise<unknown>
+  weather(): Promise<WeatherAnswer>
+  setWeather(answer: WeatherAnswer): Promise<unknown>
 }
 
 // The skin the prefs pick, drawn for the background in use; null while skins are off.
@@ -67,6 +71,8 @@ export async function load(host: PrefsHost): Promise<void> {
   await host.setCustom(custom)
   await host.setPrefs(prefs)
   await host.setPinned(Object.hasOwn(folders, folder))
+  // State is the session's: /clear and /resume reset it, so the stored answer is put back with the prefs.
+  await host.setWeather(parseWeather(await host.storeGet(WEATHER_KEY)))
 }
 
 // A pinned folder keeps its prefs to itself; every other folder shares the default.

@@ -173,7 +173,7 @@ Read from the code, not from a promise. "Store" is the mod's own file in `~/.cla
 | Mod | Reads | Writes | Runs | Network | Model |
 |---|---|---|---|---|---|
 | `modz` | marketplace, settings | store; with `keepUpdated` on (off by default), once, `autoUpdate` for its marketplace in user settings | `git ls-remote` | GitHub: the MODZ repo's latest commit, once a session | |
-| `savvy-progress` | transcript | store | | Open-Meteo, only with `MODZ_WEATHER=on` | agents you start |
+| `savvy-progress` | transcript | store | | Open-Meteo, only after you say yes to real weather (`/skin weather on`, or `MODZ_WEATHER=on`) | agents you start |
 | `savvy-flow` | | | | | its worker agents |
 | `filetree` | project files (once opened) | | `git`, `open` | | |
 | `plan-steps` | task list, plan file | store | | | |

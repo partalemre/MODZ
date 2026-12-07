@@ -809,7 +809,7 @@ const lookAt = (slot) => ({
   eyes: EYES[Math.floor(slot / SHELLS$1.length) % EYES.length] ?? "dot",
   name: nameAt(slot)
 });
-const lookOf$1 = (a) => {
+const lookOf$2 = (a) => {
   const look = lookAt(a.look ?? hashOf(a.id) % NAMES.length);
   if (a.outside)
     return { ...look, shell: OUTSIDE_SHELL[a.outside.worker], name: `${t().outside.badges[a.outside.worker]} · ${look.name}` };
@@ -856,7 +856,7 @@ function openChildOf(a, list) {
   if (a.agentId === undefined)
     return;
   const child = list.filter((kid) => kid.parentId === a.agentId && kid.status === "running").at(-1);
-  return child === undefined ? undefined : lookOf$1(child).name;
+  return child === undefined ? undefined : lookOf$2(child).name;
 }
 function afterAnswer(a, answered, o) {
   const child = openChildOf(a, o.list);
@@ -1568,7 +1568,7 @@ const GH_NOUNS = new Set(["pr", "issue", "run", "workflow", "release", "repo"]);
 const GH_LOOKS = new Set(["", "list", "view", "status", "checks", "diff"]);
 const WRITERS = new Set(["echo", "printf", "cat", "tee"]);
 const LOCAL = /^(?:https?:\/\/)?((?:localhost|127(?:\.\d+){3}|0\.0\.0\.0|\[::1\])(?::\d+)?)(?:[/?#]|$)/i;
-const lookOf = (args) => ({
+const lookOf$1 = (args) => ({
   verb: args[0] ?? "",
   plain: args.filter((arg) => arg !== "" && !isFlag(arg)),
   has: (...flags) => args.some((arg) => flags.includes(arg)),
@@ -1635,7 +1635,7 @@ function ghSpecial(look, args) {
 }
 function specialOf(call) {
   const name = base(call.name);
-  const look = lookOf(call.args);
+  const look = lookOf$1(call.args);
   if (call.fetched !== undefined)
     return { say: "runFetched", kind: "run", x: call.fetched };
   const local = name === "curl" || name === "wget" ? call.args.map((arg) => LOCAL.exec(arg)?.[1]).find(Boolean) : undefined;
@@ -2986,7 +2986,7 @@ const blankSelf = (at) => ({ id: "", project: "", title: "", isWorking: false, a
 const settle = (prev, next, at) => stateOf$2(prev) === stateOf$2(next) ? next : { ...next, since: at };
 const withAsk = (self, id) => self.asks.includes(id) ? self : { ...self, asks: [...self.asks, id] };
 const withoutAsk = (self, id) => self.asks.includes(id) ? { ...self, asks: self.asks.filter((ask) => ask !== id) } : self;
-const sharedOf = (list) => list.filter((a) => isWorking$1(a) && a.isMain !== true).map((a) => ({ id: a.id, name: lookOf$1(a).name, title: titleOf(a.description || a.type), startedAt: a.startedAt, costUsd: a.costUsd }));
+const sharedOf = (list) => list.filter((a) => isWorking$1(a) && a.isMain !== true).map((a) => ({ id: a.id, name: lookOf$2(a).name, title: titleOf(a.description || a.type), startedAt: a.startedAt, costUsd: a.costUsd }));
 function sharedPlanOf(tasks) {
   const steps = (Array.isArray(tasks) ? tasks : []).filter((step) => typeof step?.subject === "string" && typeof step.status === "string");
   const current = steps.findIndex((step) => step.status === "in_progress");
@@ -3138,7 +3138,7 @@ function stuckOf(a, at) {
 const isSilent = (a, at) => stuckOf(a, at)?.isQuiet === true;
 const attention = (a, reason, role) => ({
   agentId: a.id,
-  name: lookOf$1(a).name,
+  name: lookOf$2(a).name,
   title: a.description || a.type,
   reason,
   role
@@ -3971,6 +3971,29 @@ function weatherOfText(text) {
     return;
   return KINDS.findLast(([from]) => code >= from)?.[1];
 }
+const isWeatherOn = (env, answer) => env === "on" || env === "off" ? env === "on" : answer === "on";
+function cityOfZone(zone) {
+  const parts = zone.split("/");
+  const city = parts.at(-1)?.replaceAll("_", " ").trim();
+  if (parts.length < 2 || parts[0] === "Etc" || city === undefined || !/^[\p{L} .'-]+$/u.test(city))
+    return;
+  return city;
+}
+const geocodeUrl = (city) => `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=10&format=json`;
+const isLat = (value) => typeof value === "number" && Math.abs(value) <= 90;
+const isLon = (value) => typeof value === "number" && Math.abs(value) <= 180;
+function placeOfGeocode(text, zone) {
+  let results;
+  try {
+    results = JSON.parse(text)?.results;
+  } catch {
+    return;
+  }
+  if (!Array.isArray(results))
+    return;
+  const found = results.find((one) => one?.timezone === zone && isLat(one.latitude) && isLon(one.longitude));
+  return found === undefined ? undefined : { lat: found.latitude, lon: found.longitude };
+}
 
 const agents$8 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const crab$6 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
@@ -3978,16 +4001,46 @@ const tally$1 = atom({ plugin: "savvy-progress", key: "tally" }, NO_TALLY);
 const HOME = { plugin: "savvy-progress", key: "home" };
 const TEAM_SHOWN = { plugin: "savvy-progress", key: "teamShown" };
 const ZONE_TAB = "/usr/share/zoneinfo/zone.tab";
+const placeKey = (zone) => `place:${zone}`;
+async function isWeatherAsked($) {
+  let answer;
+  try {
+    answer = (await $.state.get({ plugin: "skins", key: "weather" })).value;
+  } catch {
+    answer = undefined;
+  }
+  return isWeatherOn(await $.env.get("MODZ_WEATHER"), answer);
+}
+async function placeByName($, zone) {
+  const kept = placeFromText(String(await $.store.get(placeKey(zone)) ?? ""));
+  const city = cityOfZone(zone);
+  if (kept !== undefined || city === undefined || !await isWeatherAsked($))
+    return kept;
+  const found = placeOfGeocode((await $.http.fetch(geocodeUrl(city))).text, zone);
+  if (found !== undefined)
+    await $.store.set(placeKey(zone), `${found.lat},${found.lon}`);
+  return found;
+}
 let placeFound;
-const placeOf$1 = async ($) => placeFromText(await $.env.get("MODZ_PLACE")) ?? placeOfZone(await $.fs.read(ZONE_TAB), Intl.DateTimeFormat().resolvedOptions().timeZone);
-let weatherSeen = { at: 0, kind: undefined };
+async function placeOf$1($) {
+  const exact = placeFromText(await $.env.get("MODZ_PLACE"));
+  if (exact !== undefined)
+    return exact;
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const table = await $.fs.read(ZONE_TAB).catch(() => {
+    return;
+  });
+  return (table === undefined ? undefined : placeOfZone(table, zone)) ?? await placeByName($, zone).catch(() => {
+    return;
+  });
+}
+const NEVER = Number.NEGATIVE_INFINITY;
+let weatherSeen = { at: NEVER, kind: undefined };
 async function askWeather($) {
-  if (await $.env.get("MODZ_WEATHER") !== "on")
-    return;
-  const place = await (placeFound ??= placeOf$1($));
+  const place = await isWeatherAsked($) ? await (placeFound ??= placeOf$1($)) : undefined;
   if (place === undefined)
-    return;
-  const kind = weatherOfText((await $.http.fetch(weatherUrl(place))).text);
+    placeFound = undefined;
+  const kind = place === undefined ? undefined : weatherOfText((await $.http.fetch(weatherUrl(place))).text);
   if (kind === weatherSeen.kind)
     return;
   weatherSeen = { ...weatherSeen, kind };
@@ -3996,10 +4049,19 @@ async function askWeather($) {
 const weatherOf = ($, now) => {
   if (now - weatherSeen.at >= WEATHER_EVERY_MS) {
     weatherSeen = { ...weatherSeen, at: now };
-    askWeather($).catch((cause) => $.ui.log(`savvy-progress: the weather could not be read: ${String(cause)}`, { to: "debug" }));
+    $.clock.after(0, () => void askWeather($).catch((cause) => $.ui.log(`savvy-progress: the weather could not be read: ${String(cause)}`, { to: "debug" })));
   }
   return weatherSeen.kind;
 };
+function onWeatherAnswer(on) {
+  on("state.set", { plugin: "skins", key: "weather" }, async ($, e, next) => {
+    const done = await next(e);
+    weatherSeen = { at: NEVER, kind: weatherSeen.kind };
+    placeFound = undefined;
+    await $.ui.invalidate("ui.render");
+    return done;
+  }).catch(($, e, next) => next(e));
+}
 async function isWorldAsked($) {
   try {
     const prefs = (await $.state.get({ plugin: "skins", key: "prefs" })).value;
@@ -4032,6 +4094,33 @@ const stripIo = ($) => ({
   log: (text) => $.ui.log(`savvy-progress: ${text}`, { to: "debug" }),
   onAgents: () => showPane($)
 });
+
+const SETTLE_MS = 16000;
+const ARC_STEPS$1 = 24;
+const stepOf$1 = (sky) => Math.round(sky.at * ARC_STEPS$1);
+const isMoved = (from, to) => from.phase !== to.phase || from.weather !== to.weather || stepOf$1(from) !== stepOf$1(to);
+const lightKind = (sky) => sky.phase === "night" ? "moon" : "sun";
+const once = (name, timing, elapsed) => `animation:${name} ${timing.seconds}s ${timing.ease ?? "ease-in-out"} ${((timing.delay ?? 0) - elapsed).toFixed(2)}s backwards`;
+function changeCss({ from, to, elapsed, shift, isWash }) {
+  const isPhase = from.phase !== to.phase;
+  const isWeather = from.weather !== to.weather;
+  const isScene = isPhase || isWeather;
+  const isSameLight = lightKind(from) === lightKind(to);
+  const rules = [
+    isWash ? `.b-was{opacity:0;${once("b-was", { seconds: 9 }, elapsed)}}@keyframes b-was{from{opacity:var(--b-was)}}` : "",
+    isSameLight ? `.b-lt{${once("b-lt", { seconds: 7 }, elapsed)}}@keyframes b-lt{from{transform:translate(${-shift.x}px,${-shift.y}px)}}` : `.b-lt{${once("b-rise", { seconds: 8, delay: 3, ease: "cubic-bezier(.2,.8,.2,1)" }, elapsed)}}@keyframes b-rise{from{transform:translateY(140px);opacity:0}}` + `.b-set{opacity:0;${once("b-set", { seconds: 7, ease: "ease-in" }, elapsed)}}@keyframes b-set{from{opacity:1;transform:none}to{opacity:0;transform:translateY(140px)}}`,
+    isScene ? `.b-wold{opacity:0;${once("b-wold", { seconds: 7 }, elapsed)}}@keyframes b-wold{from{opacity:1}}` : "",
+    isScene ? `.b-new{${once("b-new", { seconds: 9, delay: 2 }, elapsed)}}@keyframes b-new{from{opacity:0}}` : "",
+    isScene ? `.b-cin{${once("b-cin", { seconds: 10, ease: "cubic-bezier(.2,.8,.2,1)" }, elapsed)}}@keyframes b-cin{from{opacity:0;transform:translateX(-220px)}}` : "",
+    isWeather ? `.b-fin{${once("b-fin", { seconds: 8, delay: 3, ease: "ease-in" }, elapsed)}}@keyframes b-fin{from{opacity:0}}` : "",
+    isWeather ? `.b-fogin{${once("b-fogin", { seconds: 12, ease: "cubic-bezier(.2,.8,.2,1)" }, elapsed)}}@keyframes b-fogin{from{opacity:0;transform:translateX(-360px)}}` : "",
+    isFirstFlash(from, to) ? `.b-flash{opacity:0;${once("b-flash", { seconds: 2.4, delay: 4, ease: "linear" }, elapsed)}}@keyframes b-flash{0%{opacity:0}6%{opacity:.5}12%{opacity:.08}20%{opacity:.32}100%{opacity:0}}` : ""
+  ];
+  return rules.join("");
+}
+const isFirstFlash = (from, to) => to.weather === "storm" && from.weather !== undefined && from.weather !== "storm";
+const BOLT = "M1084 330l-16 58 12 10-26 66 14 10-30 82 10 8-22 74M1054 464l-30 34-6 40";
+const flashSvg = (width, height) => `<g class="b-flash"><rect width="${width}" height="${height}" fill="#ECE8E1" opacity=".22"/><path d="${BOLT}" fill="none" stroke="#ECE8E1" stroke-width="14" stroke-linejoin="bevel" opacity=".18"/><path d="${BOLT}" fill="none" stroke="#F4F1EA" stroke-width="3.5" stroke-linejoin="miter"/></g>`;
 
 const SCENE_H = 120;
 const BASE = 92;
@@ -4104,7 +4193,7 @@ const stars$1 = (width) => Array.from({ length: STARS$1 }, (_, i) => {
   const size = rnd(i, 6) > 0.7 ? 1.8 : 1.2;
   return `<rect class="star tw${i % 3 === 0 ? "" : i % 3 === 1 ? " tw2" : " tw3"}" x="${(16 + rnd(i, 4) * (width - 32)).toFixed(1)}" y="${(5 + rnd(i, 5) * 30).toFixed(1)}" width="${size}" height="${size}"/>`;
 }).join("");
-const cloud$1 = (x, y, i) => `<g class="dr${i % 2 === 1 ? " dr2" : ""}"><g transform="translate(${x},${y})" shape-rendering="crispEdges">${px(["cloud", 0, 4, 26, 5])}${px(["cloud", 5, 0, 12, 5])}${px(["cloud", 15, 2, 7, 3])}</g></g>`;
+const cloud = (x, y, i) => `<g class="dr${i % 2 === 1 ? " dr2" : ""}"><g transform="translate(${x},${y})" shape-rendering="crispEdges">${px(["cloud", 0, 4, 26, 5])}${px(["cloud", 5, 0, 12, 5])}${px(["cloud", 15, 2, 7, 3])}</g></g>`;
 const SUN$1 = "#F5C542";
 const LOW_SUN = "#F08A4B";
 const MOON = "#E8E6DA";
@@ -4116,21 +4205,21 @@ const arcAt = (at, width) => ({
   x: ARC$1.side + at * (width - 2 * ARC$1.side),
   y: Math.round(ARC$1.low - (ARC$1.low - ARC$1.high) * Math.sin(Math.PI * at))
 });
-const CLOUDS$1 = {
+const CLOUDS = {
   day: [[0.3, 8], [0.62, 15]],
   low: [[0.45, 10], [0.8, 20]],
   dull: [[0.06, 7], [0.22, 14], [0.38, 5], [0.54, 13], [0.7, 6], [0.86, 15]]
 };
-const cloudsAt = (places, width) => places.map(([at, y], i) => cloud$1(width * at, y, i)).join("");
+const cloudsAt = (places, width) => places.map(([at, y], i) => cloud(width * at, y, i)).join("");
 const isDullOf$1 = (weather) => weather !== undefined && weather !== "clear" && weather !== "cloudy";
-function heavens(sky, width) {
+function heavens$1(sky, width) {
   const { x, y } = arcAt(sky.at, width);
   const isNight = sky.phase === "night";
   const isDull = isDullOf$1(sky.weather);
   const moon = `${glow(x, y, 20, MOON)}<path fill="${MOON}" transform="translate(${x.toFixed(1)},${y})" d="M0-7a7 7 0 1 0 7 7 5.4 5.4 0 0 1-7-7z"/>`;
   const light = isNight ? moon : sky.phase === "day" ? sun(x, y, 6, SUN$1) : sun(x, y, 9, LOW_SUN);
-  const fair = isNight ? [] : sky.phase === "day" ? CLOUDS$1.day : CLOUDS$1.low;
-  const clouds = sky.weather === "clear" ? "" : cloudsAt(isDull ? CLOUDS$1.dull : fair, width);
+  const fair = isNight ? [] : sky.phase === "day" ? CLOUDS.day : CLOUDS.low;
+  const clouds = sky.weather === "clear" ? "" : cloudsAt(isDull ? CLOUDS.dull : fair, width);
   if (isDull)
     return `<g opacity=".35">${light}</g><rect class="veil" width="${width}" height="${SCENE_H}"/>${clouds}`;
   const birds = sky.phase === "day" ? `${bird(width * 0.46, 22)}${bird(width * 0.46 + 12, 17)}` : "";
@@ -4188,21 +4277,248 @@ function landOf(width, sky) {
   const fadeOut = `<stop offset="0" stop-color="#fff"/><stop offset=".66" stop-color="#fff" stop-opacity=".6"/><stop offset=".9" stop-color="#fff" stop-opacity="0"/>`;
   const defs = `<defs><clipPath id="win"><rect width="${width}" height="${SCENE_H}" rx="${RADIUS$1}"/></clipPath><linearGradient id="skf" x1="0" y1="0" x2="0" y2="1">${fadeOut}</linearGradient><mask id="skm"><rect width="${width}" height="${SCENE_H}" fill="url(#skf)"/></mask><linearGradient id="skc" x1="0" y1="0" x2="0" y2="1"><stop class="s0" offset="0"/><stop class="s1" offset=".72"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="currentColor" stop-opacity=".5"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></radialGradient><linearGradient id="fogg" x1="0" y1="0" x2="0" y2="1"><stop class="fg" offset="0" stop-opacity="0"/><stop class="fg" offset=".55"/><stop class="fg" offset="1" stop-opacity="0"/></linearGradient><linearGradient id="sof" gradientUnits="userSpaceOnUse" x1="0" y1="${BASE - 6}" x2="0" y2="${SCENE_H - FADE_END}"><stop class="sg" offset="0"/><stop class="sg" offset="1" stop-opacity="0"/></linearGradient></defs>`;
   const decor = decorOf(width);
-  const air = `<g mask="url(#skm)"><rect class="sky" width="${width}" height="${SCENE_H}" fill="url(#skc)"/>${heavens(sky, width)}<g class="pf"><path class="hill" d="${under(farY$1)}"/></g><g class="pn"><path class="hill2" d="${under(hillY)}"/>${pines$1(width)}</g></g>`;
+  const air = `<g mask="url(#skm)"><rect class="sky" width="${width}" height="${SCENE_H}" fill="url(#skc)"/>${heavens$1(sky, width)}<g class="pf"><path class="hill" d="${under(farY$1)}"/></g><g class="pn"><path class="hill2" d="${under(hillY)}"/>${pines$1(width)}</g></g>`;
   const ground = `<path d="${under(groundY)}" fill="url(#sof)"/>${specks(width)}<path class="turf" d="${curve(groundY, 0, width)}" fill="none" stroke-width="1.5" stroke-linecap="round"/>`;
   const light = LIGHT[phase] === undefined ? "" : `<rect width="${width}" height="${SCENE_H}" fill="${LIGHT[phase]?.[0]}" opacity="${LIGHT[phase]?.[1]}" pointer-events="none"/>`;
   return { open: `${landCss(phase)}${defs}<g clip-path="url(#win)">${air}${ground}`, back: decor.back, front: decor.front + light + (sky.weather === "fog" ? fog(width) : "") + falling$1(sky.weather, width), close: "</g>" };
 }
 
-const SKY_SCENE = "modz-sky";
-const WORLD_SCENE = "modz-world";
 const W$1 = 1600;
 const H = 1000;
+const isDullOf = (weather) => weather !== undefined && weather !== "clear" && weather !== "cloudy";
+const CELL$1 = 6;
+const rect = (x, y, w, h) => `M${x} ${y}h${w}v${h}h${-w}z`;
+const cloudReach = (cells) => Math.ceil(cells / 2) + 1;
+function cumulus(cells, seed) {
+  const count = 3 + Math.floor(rnd(seed, 61) * 2);
+  const puffs = Array.from({ length: count }, (_, i) => {
+    const t = count === 1 ? 0.5 : i / (count - 1);
+    const r = cells * 0.23 * (0.55 + 0.45 * Math.sin(Math.PI * (0.15 + 0.7 * t))) * (0.85 + rnd(seed + i, 62) * 0.35);
+    return { cx: (t - 0.5) * cells * 0.58, cy: -r * 0.4, r };
+  });
+  const isIn = (x, y) => y < 0 && puffs.some((p) => (x + 0.5 - p.cx) ** 2 + (y + 0.5 - p.cy) ** 2 <= p.r * p.r);
+  const top = Math.floor(Math.min(...puffs.map((p) => p.cy - p.r)));
+  const reach = cloudReach(cells);
+  const out = { body: "", belly: "", lit: "" };
+  for (let y = top;y < 0; y += 1) {
+    for (let x = -reach;x < reach; x += 1) {
+      if (!isIn(x, y))
+        continue;
+      const ink = y === -1 ? "belly" : isIn(x, y - 1) ? "body" : "lit";
+      let run = 1;
+      while (x + run < reach && isIn(x + run, y) && (y === -1 ? "belly" : isIn(x + run, y - 1) ? "body" : "lit") === ink)
+        run += 1;
+      out[ink] += rect(x * CELL$1, y * CELL$1, run * CELL$1, CELL$1);
+      x += run - 1;
+    }
+  }
+  return out;
+}
+const CROSS_S = 480;
+const DRIFTS = {
+  fair: [[0.12, 170, 17], [0.47, 120, 17], [0.8, 215, 17]],
+  low: [[0.28, 250, 17], [0.72, 180, 17]],
+  cloudy: [[0.04, 150, 30], [0.3, 236, 22], [0.52, 128, 36], [0.74, 210, 26], [0.9, 120, 20]],
+  scud: [[0.1, 372, 26], [0.42, 404, 34], [0.7, 360, 22], [0.92, 398, 28]]
+};
+function drift(place, i, timing) {
+  const x = Math.round(W$1 * place[0]);
+  const reach = cloudReach(place[2]);
+  const width = 2 * reach * CELL$1;
+  const out = ((W$1 - x) / (W$1 + width) * 100).toFixed(2);
+  const shape = cumulus(place[2], i * 7 + place[2]);
+  const name = `${timing.name}${i}`;
+  return {
+    css: `.${name}{animation:${name} ${CROSS_S}s linear -${timing.seconds}s infinite}@keyframes ${name}{${out}%{transform:translateX(${W$1 - x}px);animation-timing-function:steps(1,end)}${(Number(out) + 0.01).toFixed(2)}%{transform:translateX(${-x - width}px)}}`,
+    svg: `<g class="${name}${timing.isScud ? " b-scud" : ""}"><g transform="translate(${x + reach * CELL$1},${place[1]})"><path class="b-cloud" d="${shape.body}"/><path class="b-cb" d="${shape.belly}"/><path class="b-ct" d="${shape.lit}"/></g></g>`
+  };
+}
+const DECK = {
+  overcast: { low: 230, cls: "b-deck" },
+  fog: { low: 150, cls: "b-deck b-thin" },
+  rain: { low: 280, cls: "b-deck b-wet" },
+  snow: { low: 250, cls: "b-deck b-pale" },
+  storm: { low: 330, cls: "b-deck b-dark" }
+};
+const PUFF = 150;
+const OVERHANG = 300;
+function deck(weather) {
+  const shape = DECK[weather];
+  if (shape === undefined)
+    return "";
+  const hang = (x) => {
+    const i = Math.floor(x / PUFF);
+    const r = PUFF / 2 * (0.6 + rnd(i, 63) * 0.4);
+    const off = x - (i + 0.5) * PUFF;
+    return Math.abs(off) >= r ? 0 : r * 0.45 * Math.sqrt(1 - (off / r) ** 2);
+  };
+  const edge = (x) => Math.round((shape.low + 30 * Math.sin(x / 230 + 1.1) + hang(x)) / CELL$1) * CELL$1;
+  const runs = [];
+  for (let x = W$1 + OVERHANG;x > -OVERHANG; x -= CELL$1) {
+    const y = edge(x - CELL$1 / 2);
+    const last = runs.at(-1);
+    if (last?.y === y)
+      last.w += CELL$1;
+    else
+      runs.push({ x, y, w: CELL$1 });
+  }
+  const d = `M${-OVERHANG} -${CELL$1}H${W$1 + OVERHANG}${runs.map((run) => `V${run.y}H${run.x - run.w}`).join("")}`;
+  const lip = runs.map((run) => rect(run.x - run.w, run.y - CELL$1, run.w, CELL$1)).join("");
+  return `<path class="${shape.cls}" d="${d}V-${CELL$1}z"/><path class="b-lip" d="${lip}"/>`;
+}
+function cloudsOf(sky, seconds, name = "b-c") {
+  const fair = sky.phase === "night" ? [] : sky.phase === "day" ? DRIFTS.fair : DRIFTS.low;
+  const weather = sky.weather;
+  const places = weather === "clear" || weather === "fog" ? [] : weather === "cloudy" ? DRIFTS.cloudy : isDullOf(weather) ? DRIFTS.scud : fair;
+  const drawn = places.map((place, i) => drift(place, i, { seconds, name, isScud: places === DRIFTS.scud }));
+  return { css: drawn.map((one) => one.css).join(""), svg: drawn.map((one) => one.svg).join("") };
+}
+const deckOf = (weather) => weather === undefined ? "" : deck(weather);
+const FALLS = {
+  rain: { far: 34, near: 18, seconds: 1.4, isSnow: false },
+  storm: { far: 46, near: 30, seconds: 1, isSnow: false },
+  snow: { far: 36, near: 16, seconds: 11, isSnow: true }
+};
+const FALL_TOP = 300;
+function fallsOf(count, seconds, layer) {
+  return Array.from({ length: count }, (_, i) => {
+    const x = ((i + rnd(i, layer.salt)) * W$1 / count).toFixed(0);
+    const y = (FALL_TOP + rnd(i, layer.salt + 1) * (H - FALL_TOP - 60)).toFixed(0);
+    const pace = seconds * (layer.isNear ? 0.8 : 1.15) * (0.8 + rnd(i, layer.salt + 2) * 0.4);
+    const beat = `style="animation-duration:${pace.toFixed(2)}s;animation-delay:-${(rnd(i, layer.salt + 3) * pace).toFixed(2)}s"`;
+    if (layer.isSnow) {
+      const size = layer.isNear ? 5 : 3;
+      return `<rect class="b-fall b-flake${layer.isNear ? " b-fn" : ""}" x="${x}" y="${y}" width="${size}" height="${size}" ${beat}/>`;
+    }
+    return `<path class="b-fall b-drop${layer.isNear ? " b-dn" : ""}" d="M${x} ${y}l${layer.isNear ? "-7 26" : "-4 15"}" ${beat}/>`;
+  }).join("");
+}
+function falling(weather) {
+  const fall = weather === undefined ? undefined : FALLS[weather];
+  if (fall === undefined)
+    return "";
+  return fallsOf(fall.far, fall.seconds, { salt: 41, isNear: false, isSnow: fall.isSnow }) + fallsOf(fall.near, fall.seconds, { salt: 45, isNear: true, isSnow: fall.isSnow });
+}
+const sheetLightning = (weather, id = "b-g-flash") => weather === "storm" ? `<radialGradient id="${id}"><stop offset="0" stop-color="#ECE8E1" stop-opacity=".5"/><stop offset="1" stop-color="#ECE8E1" stop-opacity="0"/></radialGradient><ellipse class="b-sheet" cx="${W$1 * 0.68}" cy="240" rx="520" ry="200" fill="url(#${id})"/>` : "";
+const BANKS = [[70, 120], [200, 110], [330, 90]];
+const FOG_REACH = 400;
+const HAZE_UP = 460;
+function fogBanks(wide) {
+  const banks = BANKS.map(([up, tall], i) => `<rect class="b-bank" style="animation-duration:${(46 + i * 11).toFixed(0)}s;animation-delay:-${(i * 13).toFixed(0)}s" x="${-FOG_REACH}" y="${-up - tall / 2}" width="${wide + 2 * FOG_REACH}" height="${tall}" fill="url(#b-fog)"/>`).join("");
+  const haze = `<linearGradient id="b-haze" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFB9C4" stop-opacity="0"/><stop offset="1" stop-color="#BFB9C4" stop-opacity=".9"/></linearGradient><rect class="b-bank b-haze" x="0" y="${-HAZE_UP}" width="${wide}" height="${HAZE_UP}" fill="url(#b-haze)"/>`;
+  return `<linearGradient id="b-fog" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFB9C4" stop-opacity="0"/><stop offset=".5" stop-color="#BFB9C4"/><stop offset="1" stop-color="#BFB9C4" stop-opacity="0"/></linearGradient>${haze}${banks}`;
+}
+const snowCap = (y, wide, step) => `<path class="b-cap" d="M0 ${(-y(0)).toFixed(0)}${Array.from({ length: wide / step }, (_, i) => `L${(i + 1) * step} ${(-y((i + 1) * step)).toFixed(0)}`).join("")}"/>`;
+const weatherCss = `.b-cloud{fill:#fff;opacity:.85}.b-cb{fill:#D8D3DC;opacity:.85}.b-ct{fill:#fff;opacity:.95}
+.b-deck{fill:#8D8796;opacity:.22}.b-thin{opacity:.1}.b-wet{fill:#6F6A78;opacity:.22}.b-pale{fill:#B9B3C0;opacity:.28}.b-dark{fill:#4A4552;opacity:.42}.b-lip{fill:#000;opacity:.04}
+.b-drop{stroke:#6F6A78}.b-flake{fill:#8D8796}.b-bank{opacity:.35}.b-cap{fill:none;stroke:#fff;stroke-width:6;opacity:.7}.b-snowfield{fill:#fff;opacity:.5}
+@media (prefers-color-scheme: dark){.b-cloud{fill:#ECE8E1;opacity:.13}.b-cb{fill:#ECE8E1;opacity:.06}.b-ct{fill:#ECE8E1;opacity:.22}
+.b-deck{fill:#1C1A24;opacity:.75}.b-thin{opacity:.35}.b-wet{fill:#16141C;opacity:.85}.b-pale{fill:#302E34;opacity:.7}.b-dark{fill:#08070B;opacity:.8}.b-lip{fill:#000;opacity:.25}
+.b-drop{stroke:#BFB9C4}.b-flake{fill:#ECE8E1}.b-bank{opacity:.07}.b-cap{stroke:#ECE8E1;opacity:.2}.b-snowfield{fill:#ECE8E1;opacity:.045}}
+.b-scud{opacity:.55}.b-dn{stroke-width:2.6;opacity:.6}.b-fn{opacity:.7}.b-flake{animation-name:b-snow}
+@keyframes b-snow{0%{transform:translate(0,-70px);opacity:0}20%,80%{opacity:.75}50%{transform:translate(16px,0)}100%{transform:translate(-8px,70px);opacity:0}}
+.b-sheet{opacity:0;animation:b-sheet 13s linear infinite}@keyframes b-sheet{0%,86%,100%{opacity:0}87.5%{opacity:.55}88.5%{opacity:.1}90%{opacity:.35}}
+.b-bank{animation:b-bank 50s ease-in-out infinite alternate}.b-haze{animation:none}@keyframes b-bank{to{transform:translateX(120px)}}
+`;
+
 const HORIZON = 868;
 const WASH = { dark: 0.5, light: 0.3 };
 const ARC = { side: 120, high: 240, clear: 6 };
 const ARC_STEPS = 24;
 const farY = (x) => HORIZON - 58 + 34 * Math.sin(x / 330 + 2.4) + 12 * Math.sin(x / 140 + 0.9);
+const STARS = 64;
+const stars = () => Array.from({ length: STARS }, (_, i) => {
+  const size = rnd(i, 26) > 0.72 ? 3.4 : 2.2;
+  const beat = i % 3 === 0 ? ` class="b-tw" style="animation-duration:${5 + i % 5}s;animation-delay:-${(rnd(i, 27) * 9).toFixed(1)}s"` : "";
+  return `<rect${beat} x="${(20 + rnd(i, 24) * (W$1 - 40)).toFixed(0)}" y="${(16 + rnd(i, 25) * (HORIZON - 150)).toFixed(0)}" width="${size}" height="${size}" opacity="${(0.35 + rnd(i, 28) * 0.5).toFixed(2)}"/>`;
+}).join("");
+const SUN = { day: "#F5C542", low: "#F08A4B", moon: "#E8E6DA" };
+const MOON_R = 23;
+const MOON_GLOW = 70;
+const SUN_GLOW = 4.2;
+const glowDef = (id, color) => `<radialGradient id="${id}"><stop offset="0" stop-color="${color}" stop-opacity=".4"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>`;
+const lookOf = (sky) => sky.phase === "night" ? [MOON_R, SUN.moon] : sky.phase === "day" ? [22, SUN.day] : [30, SUN.low];
+function lightPlace(sky) {
+  const at = Math.round(sky.at * ARC_STEPS) / ARC_STEPS;
+  const [r] = lookOf(sky);
+  const x = Math.round(ARC.side + at * (W$1 - 2 * ARC.side));
+  const low = farY(x) - r - ARC.clear;
+  return { x, y: Math.round(low - (low - ARC.high) * Math.sin(Math.PI * at)) };
+}
+function lightOf(sky, id) {
+  const [r, color] = lookOf(sky);
+  const { x, y } = lightPlace(sky);
+  const glow = (reach) => `${glowDef(id, color)}<circle cx="${x}" cy="${y}" r="${reach}" fill="url(#${id})"/>`;
+  if (sky.phase === "night") {
+    return `${glow(MOON_GLOW)}<path class="b-sun b-moon" transform="translate(${x},${y}) scale(3.2)" d="M0-7a7 7 0 1 0 7 7 5.4 5.4 0 0 1-7-7z"/>`;
+  }
+  return `${glow(r * SUN_GLOW)}<circle class="b-sun" cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`;
+}
+const DARK = {
+  dawn: ["#3A3046", "#B9806A", 0.42],
+  day: ["#4A4652", "#A39A8C", 0.4],
+  dusk: ["#2E2440", "#C0694A", 0.46],
+  night: ["#05040A", "#15131E", 0.78],
+  dull: ["#24222B", "#4C4854", 0.5]
+};
+const LIGHT_DULL = ["#C9C5CE", "#E4E0E6", 0.95];
+function washCss(sky, name) {
+  const isDull = isDullOf(sky.weather);
+  const light = isDull && sky.phase !== "night" ? LIGHT_DULL : SKY[sky.phase].light;
+  const dark = DARK[isDull ? "dull" : sky.phase];
+  const strength = name === "b-s" ? (scheme) => `.b-sky{opacity:${scheme.toFixed(2)}}` : (scheme) => `.b-was{--b-was:${scheme.toFixed(2)}}`;
+  return `.${name}0{stop-color:${light[0]}}.${name}1{stop-color:${light[1]}}${strength(light[2] * WASH.light)}
+@media (prefers-color-scheme: dark){.${name}0{stop-color:${dark[0]}}.${name}1{stop-color:${dark[1]}}${strength(dark[2] * WASH.dark)}}`;
+}
+const washDef = (id, name) => `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop class="${name}0" offset=".26" stop-opacity="0"/><stop class="${name}0" offset=".64" stop-opacity=".6"/><stop class="${name}1" offset="${(HORIZON / H).toFixed(2)}"/></linearGradient>`;
+const NOW = { cloud: "b-c", glow: "b-g-sun", flash: "b-g-flash" };
+const OLD = { cloud: "b-o", glow: "b-g-was", flash: "b-g-wflash" };
+const COMES_IN = { stars: "b-new", veil: "b-new", deck: "b-cin", drifts: "b-cin", sheet: "b-cin", falls: "b-fin" };
+function airOf$1(sky, seconds, names) {
+  const isDull = isDullOf(sky.weather);
+  const drifts = cloudsOf(sky, seconds, names.cloud);
+  return {
+    css: drifts.css,
+    light: `<g${isDull ? ' opacity=".35"' : ""}>${lightOf(sky, names.glow)}</g>`,
+    pieces: {
+      stars: sky.phase === "night" && !isDull ? `<g class="b-star">${starField}</g>` : "",
+      veil: isDull ? `<rect class="b-veil" width="${W$1}" height="${H}"/>` : "",
+      deck: deckOf(sky.weather),
+      drifts: drifts.svg,
+      sheet: sheetLightning(sky.weather, names.flash),
+      falls: falling(sky.weather)
+    }
+  };
+}
+const starField = stars();
+const PIECES = Object.keys(COMES_IN);
+function heavens(sky, timing) {
+  const now = airOf$1(sky, timing.seconds, NOW);
+  const { was } = timing;
+  const steady = (light) => PIECES.map((piece, i) => (i === 2 ? light : "") + now.pieces[piece]).join("");
+  if (was === undefined)
+    return { css: now.css, svg: steady(now.light) };
+  const from = was.sky;
+  const same = airOf$1(from, timing.seconds, NOW).pieces;
+  const old = airOf$1(from, timing.seconds, OLD);
+  const isShared = (piece) => same[piece] === now.pieces[piece];
+  const isWash = from.phase !== sky.phase || isDullOf(from.weather) !== isDullOf(sky.weather);
+  const shift = { x: lightPlace(sky).x - lightPlace(from).x, y: lightPlace(sky).y - lightPlace(from).y };
+  const css = changeCss({ from, to: sky, elapsed: (timing.at - was.at) / 1000, shift, isWash });
+  const gone = PIECES.filter((piece) => !isShared(piece) && old.pieces[piece] !== "").map((piece) => old.pieces[piece]).join("");
+  const coming = PIECES.map((piece, i) => {
+    const light = i === 2 ? `<g class="b-lt">${now.light}</g>` : "";
+    const drawn = now.pieces[piece];
+    return light + (isShared(piece) || drawn === "" ? drawn : `<g class="${COMES_IN[piece]}">${drawn}</g>`);
+  }).join("");
+  const set = lightKind(from) === lightKind(sky) ? "" : `<g class="b-set">${old.light}</g>`;
+  const wash = isWash ? `${washDef("b-was", "b-w")}<rect class="b-was" width="${W$1}" height="${H}" fill="url(#b-was)"/>` : "";
+  const svg = `${wash}${gone === "" ? "" : `<g class="b-wold">${gone}</g>`}${set}${coming}${isFirstFlash(from, sky) ? flashSvg(W$1, H) : ""}`;
+  return { css: now.css + (gone === "" ? "" : old.css) + (isWash ? washCss(from, "b-w") : "") + css, svg };
+}
+
+const SKY_SCENE = "modz-sky";
+const WORLD_SCENE = "modz-world";
 const midY = (x) => HORIZON - 16 + 24 * Math.sin(x / 260 + 5.1) + 9 * Math.sin(x / 96 + 1.7);
 const nearY = (x) => HORIZON + 24 + 20 * Math.sin(x / 210 + 0.2) + 9 * Math.sin(x / 88 + 2);
 const STEP = 20;
@@ -4230,53 +4546,6 @@ const pines = () => {
   }
   return out;
 };
-const STARS = 64;
-const stars = () => Array.from({ length: STARS }, (_, i) => {
-  const size = rnd(i, 26) > 0.72 ? 3.4 : 2.2;
-  const beat = i % 3 === 0 ? ` class="b-tw" style="animation-duration:${5 + i % 5}s;animation-delay:-${(rnd(i, 27) * 9).toFixed(1)}s"` : "";
-  return `<rect${beat} x="${(20 + rnd(i, 24) * (W$1 - 40)).toFixed(0)}" y="${(16 + rnd(i, 25) * (HORIZON - 150)).toFixed(0)}" width="${size}" height="${size}" opacity="${(0.35 + rnd(i, 28) * 0.5).toFixed(2)}"/>`;
-}).join("");
-const CLOUD = { scale: 4, width: 104 };
-const CLOUDS = {
-  day: [[0.12, 170], [0.47, 120], [0.8, 215]],
-  low: [[0.28, 250], [0.72, 180]],
-  dull: [[0.03, 140], [0.18, 232], [0.33, 110], [0.5, 206], [0.65, 128], [0.8, 248], [0.93, 166]]
-};
-const CROSS_S = 480;
-const TRAVEL = W$1 + CLOUD.width;
-const cloud = (place, i, seconds) => {
-  const x = Math.round(W$1 * place[0]);
-  const out = ((W$1 - x) / TRAVEL * 100).toFixed(2);
-  const shape = box("b-cloud", [0, 4, 26, 5]) + box("b-cloud", [5, 0, 12, 5]) + box("b-cloud", [15, 2, 7, 3]);
-  return {
-    css: `.b-c${i}{animation:b-c${i} ${CROSS_S}s linear -${seconds}s infinite}@keyframes b-c${i}{${out}%{transform:translateX(${W$1 - x}px);animation-timing-function:steps(1,end)}${(Number(out) + 0.01).toFixed(2)}%{transform:translateX(${-x - CLOUD.width}px)}}`,
-    svg: `<g class="b-c${i}"><g transform="translate(${x},${place[1]}) scale(${CLOUD.scale})">${shape}</g></g>`
-  };
-};
-const isDullOf = (weather) => weather !== undefined && weather !== "clear" && weather !== "cloudy";
-const cloudsOf = (sky, seconds) => {
-  const fair = sky.phase === "night" ? [] : sky.phase === "day" ? CLOUDS.day : CLOUDS.low;
-  const places = sky.weather === "clear" ? [] : isDullOf(sky.weather) ? CLOUDS.dull : fair;
-  const drawn = places.map((place, i) => cloud(place, i, seconds));
-  return { css: drawn.map((one) => one.css).join(""), svg: drawn.map((one) => one.svg).join("") };
-};
-const SUN = { day: "#F5C542", low: "#F08A4B", moon: "#E8E6DA" };
-const MOON_R = 23;
-const MOON_GLOW = 70;
-const SUN_GLOW = 4.2;
-const glowDef = (id, color) => `<radialGradient id="${id}"><stop offset="0" stop-color="${color}" stop-opacity=".4"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></radialGradient>`;
-function lightOf(sky) {
-  const at = Math.round(sky.at * ARC_STEPS) / ARC_STEPS;
-  const [r, color] = sky.phase === "night" ? [MOON_R, SUN.moon] : sky.phase === "day" ? [22, SUN.day] : [30, SUN.low];
-  const x = Math.round(ARC.side + at * (W$1 - 2 * ARC.side));
-  const low = farY(x) - r - ARC.clear;
-  const y = Math.round(low - (low - ARC.high) * Math.sin(Math.PI * at));
-  const glow = (reach) => `${glowDef("b-g-sun", color)}<circle cx="${x}" cy="${y}" r="${reach}" fill="url(#b-g-sun)"/>`;
-  if (sky.phase === "night") {
-    return `${glow(MOON_GLOW)}<path class="b-sun b-moon" transform="translate(${x},${y}) scale(3.2)" d="M0-7a7 7 0 1 0 7 7 5.4 5.4 0 0 1-7-7z"/>`;
-  }
-  return `${glow(r * SUN_GLOW)}<circle class="b-sun" cx="${x}" cy="${y}" r="${r}" fill="${color}"/>`;
-}
 const MOOD = { working: "#E58A5F", happy: "#6FC593", worried: "#F2727F" };
 const EMBERS = 18;
 const embers = () => Array.from({ length: EMBERS }, (_, i) => {
@@ -4285,33 +4554,12 @@ const embers = () => Array.from({ length: EMBERS }, (_, i) => {
   const beat = `animation-duration:${(6 + rnd(i, 33) * 5).toFixed(1)}s;animation-delay:-${(rnd(i, 34) * 11).toFixed(1)}s`;
   return `<rect class="b-em" x="${x}" y="${(midY(Number(x)) - 6).toFixed(0)}" width="${size}" height="${size}" style="${beat};--b-rise:${(-150 - rnd(i, 35) * 170).toFixed(0)}px"/>`;
 }).join("");
-const FALLS = {
-  rain: { count: 30, seconds: 1.5, isSnow: false },
-  storm: { count: 44, seconds: 1.2, isSnow: false },
-  snow: { count: 36, seconds: 11, isSnow: true }
-};
-const falling = (weather) => {
-  const fall = weather === undefined ? undefined : FALLS[weather];
-  if (fall === undefined)
-    return "";
-  return Array.from({ length: fall.count }, (_, i) => {
-    const x = ((i + rnd(i, 41)) * W$1 / fall.count).toFixed(0);
-    const y = (rnd(i, 42) * (HORIZON - 120)).toFixed(0);
-    const beat = `style="animation-duration:${(fall.seconds * (0.8 + rnd(i, 43) * 0.4)).toFixed(2)}s;animation-delay:-${(rnd(i, 44) * fall.seconds).toFixed(2)}s"`;
-    return fall.isSnow ? `<rect class="b-fall b-flake" x="${x}" y="${y}" width="4" height="4" ${beat}/>` : `<path class="b-fall b-drop" d="M${x} ${y}l-5 16" ${beat}/>`;
-  }).join("");
-};
-const css = (phase, moving) => {
-  const { light, dark } = SKY[phase];
-  return `<style>:root{color-scheme:light dark}
-.b-s0{stop-color:${light[0]}}.b-s1{stop-color:${light[1]}}.b-sky{opacity:${(light[2] * WASH.light).toFixed(2)}}
+const css = (sky, moving) => `<style>:root{color-scheme:light dark}
+${washCss(sky, "b-s")}
 .b-far{fill:#000;opacity:.04}.b-mid{fill:#000;opacity:.05}.b-near{fill:#000;opacity:.07}.b-pine{fill:#000;opacity:.2}
-.b-cloud{fill:#fff;opacity:.9}.b-star{fill:#fff;opacity:0}.b-sun{opacity:.5}.b-hz{opacity:.16}.b-veil{fill:#000;opacity:.05}
-.b-drop{stroke:#4F6F96}.b-flake{fill:#7C8FA6}.b-moon{fill:#7C88B0}
-@media (prefers-color-scheme: dark){.b-s0{stop-color:${dark[0]}}.b-s1{stop-color:${dark[1]}}.b-sky{opacity:${(dark[2] * WASH.dark).toFixed(2)}}
-.b-far{fill:#fff;opacity:.03}.b-mid{fill:#000;opacity:.22}.b-near{fill:#000;opacity:.42}.b-pine{fill:#000;opacity:.55}
-.b-cloud{opacity:.1}.b-star{opacity:1}.b-sun{opacity:.55}.b-hz{opacity:.26}.b-veil{opacity:.22}
-.b-drop{stroke:#A9C2E0}.b-flake{fill:#fff}.b-moon{fill:${SUN.moon}}}
+.b-star{fill:#fff;opacity:0}.b-sun{opacity:.5}.b-hz{opacity:.16}.b-veil{fill:#000;opacity:.05}.b-moon{fill:#7C88B0}
+@media (prefers-color-scheme: dark){.b-far{fill:#fff;opacity:.03}.b-mid{fill:#000;opacity:.22}.b-near{fill:#000;opacity:.42}.b-pine{fill:#000;opacity:.55}
+.b-star{opacity:1}.b-sun{opacity:.55}.b-hz{opacity:.26}.b-veil{opacity:.22}.b-moon{fill:${SUN.moon}}}
 .b-art{shape-rendering:crispEdges}
 .b-em{fill:#E58A5F;opacity:0;animation:b-em 8s ease-out infinite}
 @keyframes b-em{0%{transform:translateY(0);opacity:0}12%{opacity:.85}100%{transform:translateY(var(--b-rise));opacity:0}}
@@ -4320,22 +4568,24 @@ const css = (phase, moving) => {
 .b-fall{opacity:.5;animation:b-fall 1.5s linear infinite}.b-drop{fill:none;stroke-width:2;stroke-linecap:round}
 @keyframes b-fall{0%{transform:translate(18px,-60px);opacity:0}15%,85%{opacity:.5}100%{transform:translate(-18px,60px);opacity:0}}
 .b-in{animation:b-in 1.4s ease-out backwards}@keyframes b-in{from{opacity:0}}
-${moving}
+${weatherCss}${moving}
 @media (prefers-reduced-motion: reduce){*{animation:none!important}}
 </style>`;
-};
-const SKY_DEF = `<linearGradient id="b-sky" x1="0" y1="0" x2="0" y2="1"><stop class="b-s0" offset=".26" stop-opacity="0"/><stop class="b-s0" offset=".64" stop-opacity=".6"/><stop class="b-s1" offset="${(HORIZON / H).toFixed(2)}"/></linearGradient>`;
 const backdropKey = ({ sky, mood }) => [sky.phase, Math.round(sky.at * ARC_STEPS), sky.weather ?? "", mood].join(" ");
 const SECOND_MS = 1000;
-function backdropSvg({ sky, mood, at = 0 }) {
-  const isWorking = mood === "working";
-  const isDull = isDullOf(sky.weather);
-  const clouds = cloudsOf(sky, Math.floor(at / SECOND_MS) % CROSS_S);
+function airOf({ sky, at = 0, was }) {
+  const drawn = heavens(sky, { seconds: Math.floor(at / SECOND_MS) % CROSS_S, at, was });
+  return { style: css(sky, drawn.css), defs: washDef("b-sky", "b-s"), air: `<rect class="b-sky" width="${W$1}" height="${H}" fill="url(#b-sky)"/>${drawn.svg}` };
+}
+const moodGlow = (mood, place) => {
   const tint = MOOD[mood];
-  const horizon = tint === undefined ? "" : `${glowDef("b-g-mood", tint)}<ellipse class="b-hz${isWorking ? " b-breath" : " b-in"}" cx="${W$1 / 2}" cy="${HORIZON}" rx="${W$1 * 0.6}" ry="170" fill="url(#b-g-mood)"/>`;
-  const heavens = `${sky.phase === "night" && !isDull ? `<g class="b-star">${stars()}</g>` : ""}<g${isDull ? ' opacity=".35"' : ""}>${lightOf(sky)}</g>${isDull ? `<rect class="b-veil" width="${W$1}" height="${H}"/>` : ""}${clouds.svg}`;
-  const land = `<path class="b-far" d="${under(farY)}"/>${horizon}<path class="b-mid" d="${under(midY)}"/>${isWorking ? embers() : ""}<path class="b-near" d="${under(nearY)}"/>${pines()}`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W$1} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMax slice">${css(sky.phase, clouds.css)}<defs>${SKY_DEF}</defs><g class="b-art"><rect class="b-sky" width="${W$1}" height="${H}" fill="url(#b-sky)"/>${heavens}${land}${falling(sky.weather)}</g></svg>`;
+  return tint === undefined ? "" : `${glowDef("b-g-mood", tint)}<ellipse class="b-hz${mood === "working" ? " b-breath" : " b-in"}" cx="${place.cx}" cy="${place.cy}" rx="${place.rx}" ry="170" fill="url(#b-g-mood)"/>`;
+};
+function backdropSvg(spec) {
+  const { style, defs, air } = airOf(spec);
+  const horizon = moodGlow(spec.mood, { cx: String(W$1 / 2), cy: HORIZON, rx: String(W$1 * 0.6) });
+  const land = `<path class="b-far" d="${under(farY)}"/>${horizon}<path class="b-mid" d="${under(midY)}"/>${spec.mood === "working" ? embers() : ""}<path class="b-near" d="${under(nearY)}"/>${pines()}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W$1} ${H}" width="100%" height="100%" preserveAspectRatio="xMidYMax slice">${style}<defs>${defs}</defs><g class="b-art">${air}${land}</g></svg>`;
 }
 const FOOT = { ground: 150, wide: 3200 };
 const RIDGE_STEP = 24;
@@ -4364,16 +4614,19 @@ const worldEmbers = () => Array.from({ length: EMBERS }, (_, i) => {
   return `<rect class="b-em" x="${((i + rnd(i, 31)) * 100 / EMBERS).toFixed(1)}%" y="${-(worldMid(i * 97) + 4).toFixed(0)}" width="${size}" height="${size}" style="${beat};--b-rise:${(-150 - rnd(i, 35) * 170).toFixed(0)}px"/>`;
 }).join("");
 const fromFoot = (inner) => `<svg x="0" y="100%" width="100%" height="1" overflow="visible">${inner}</svg>`;
-function worldSvg({ sky, mood, at = 0 }) {
-  const isWorking = mood === "working";
-  const isDull = isDullOf(sky.weather);
-  const clouds = cloudsOf(sky, Math.floor(at / SECOND_MS) % CROSS_S);
-  const tint = MOOD[mood];
-  const glow = tint === undefined ? "" : `${glowDef("b-g-mood", tint)}<ellipse class="b-hz${isWorking ? " b-breath" : " b-in"}" cx="50%" cy="${-worldMid(0)}" rx="62%" ry="170" fill="url(#b-g-mood)"/>`;
-  const heavens = `${sky.phase === "night" && !isDull ? `<g class="b-star">${stars()}</g>` : ""}<g${isDull ? ' opacity=".35"' : ""}>${lightOf(sky)}</g>${isDull ? `<rect class="b-veil" width="${W$1}" height="${H}"/>` : ""}${clouds.svg}`;
-  const air = `<svg width="100%" height="100%" viewBox="0 0 ${W$1} ${H}" preserveAspectRatio="xMidYMax slice"><g class="b-art"><rect class="b-sky" width="${W$1}" height="${H}" fill="url(#b-sky)"/>${heavens}${falling(sky.weather)}</g></svg>`;
-  const land = fromFoot(`<g class="b-art"><path class="b-far" d="${worldUnder(worldFar)}"/>${glow}<path class="b-mid" d="${worldUnder(worldMid)}"/>${isWorking ? worldEmbers() : ""}<path class="b-near" d="${worldUnder(worldNear)}"/>${worldPines()}</g>`);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">${css(sky.phase, clouds.css)}<defs>${SKY_DEF}</defs>${air}${land}</svg>`;
+function onLand({ sky, was }) {
+  const lying = (weather) => (weather === "fog" ? fogBanks(FOOT.wide) : "") + (weather === "snow" ? `<path class="b-snowfield" d="${worldUnder(worldNear)}"/>${snowCap(worldNear, FOOT.wide, RIDGE_STEP)}` : "");
+  const now = lying(sky.weather);
+  if (was === undefined || was.sky.weather === sky.weather)
+    return now;
+  return `<g class="b-wold">${lying(was.sky.weather)}</g><g class="${sky.weather === "fog" ? "b-fogin" : "b-new"}">${now}</g>`;
+}
+function worldSvg(spec) {
+  const { style, defs, air } = airOf(spec);
+  const glow = moodGlow(spec.mood, { cx: "50%", cy: -worldMid(0), rx: "62%" });
+  const sky = `<svg width="100%" height="100%" viewBox="0 0 ${W$1} ${H}" preserveAspectRatio="xMidYMax slice"><g class="b-art">${air}</g></svg>`;
+  const land = fromFoot(`<g class="b-art"><path class="b-far" d="${worldUnder(worldFar)}"/>${glow}<path class="b-mid" d="${worldUnder(worldMid)}"/>${spec.mood === "working" ? worldEmbers() : ""}<path class="b-near" d="${worldUnder(worldNear)}"/>${worldPines()}</g>${onLand(spec)}`);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">${style}<defs>${defs}</defs>${sky}${land}</svg>`;
 }
 
 const crab$5 = atom({ plugin: "savvy-progress", key: "crab" }, restingCrab(0));
@@ -4390,7 +4643,11 @@ const specOf = async ($) => {
   }) }, mood: (await read($, crab$5)).mood, at };
 };
 let drawn$1;
+let was;
 let isWatching = false;
+function settleLater($) {
+  $.clock.after(SETTLE_MS, () => void update($, skyStep, (step) => `${step} settled`).catch((cause) => $.ui.log(`savvy-progress: the sky did not settle: ${String(cause)}`, { to: "debug" })));
+}
 function watch($) {
   if (isWatching)
     return;
@@ -4414,9 +4671,17 @@ function onBackdrop(on) {
     watch($);
     await read($, skyStep);
     const spec = await specOf($);
-    const key = `${String(asked.scene)} ${backdropKey(spec)}`;
-    if (drawn$1?.key !== key)
-      drawn$1 = { key, source: isWorld ? worldSvg(spec) : backdropSvg(spec) };
+    const now = spec.at ?? 0;
+    if (drawn$1 !== undefined && isMoved(drawn$1.sky, spec.sky)) {
+      was = { sky: drawn$1.sky, at: now };
+      settleLater($);
+    }
+    const moving = was !== undefined && now - was.at < SETTLE_MS ? was : undefined;
+    const key = `${String(asked.scene)} ${backdropKey(spec)}${moving === undefined ? "" : ` moving ${moving.at}`}`;
+    if (drawn$1?.key !== key) {
+      const shown = { ...spec, was: moving };
+      drawn$1 = { key, sky: spec.sky, source: isWorld ? worldSvg(shown) : backdropSvg(shown) };
+    }
     return h(Svg, {
       source: drawn$1.source,
       alt: t().backdropAlt,
@@ -5061,7 +5326,7 @@ function withCrew(steps, crew) {
     if (a.isMain === true || subject === undefined)
       continue;
     const seen = worked.get(subject) ?? new Map;
-    seen.set(a.id, { name: lookOf$1(a).name, shell: lookOf$1(a).shell });
+    seen.set(a.id, { name: lookOf$2(a).name, shell: lookOf$2(a).shell });
     worked.set(subject, seen);
   }
   return steps.map((step) => ({ ...step, crew: [...worked.get(step.subject)?.values() ?? []] }));
@@ -5534,7 +5799,7 @@ function linesOf$1(h, now) {
   const words = outsideWords(run, t());
   const card = t().stripCard;
   const spec = words === undefined ? [hasModelName(run) ? modelName(run.model) : "", run.effort === undefined ? "" : effortWord(run.effort)] : [words.spec];
-  const head = [lookOf$1(run).name, ...spec].filter(Boolean).join(" · ");
+  const head = [lookOf$2(run).name, ...spec].filter(Boolean).join(" · ");
   const ends = { stopped: card.stopped, failed: card.failed, ended: card.gone };
   const leaving = ends[kindOf$3(run)] ?? card.ended;
   const doing = isLeaving(h) ? leaving : words?.state ?? restOf(run, now) ?? t().rowDoing[run.lastKind ?? "other"];
@@ -5557,7 +5822,7 @@ function crewSvg(spec) {
   for (const { helper, x } of placesOf$1(spec)) {
     const { run } = helper;
     const isAtWork = isWorking$1(run) && !isLeaving(helper);
-    const body = crab$4(-W / 2, -FEET$1 * SCALE, { ...dressOf(run), look: lookOf$1(run), isWalking: isAtWork && IS_HANDS_ON[run.lastKind ?? "other"], isBusy: isAtWork, scale: SCALE });
+    const body = crab$4(-W / 2, -FEET$1 * SCALE, { ...dressOf(run), look: lookOf$2(run), isWalking: isAtWork && IS_HANDS_ON[run.lastKind ?? "other"], isBusy: isAtWork, scale: SCALE });
     const breath = isAtWork && !IS_HANDS_ON[run.lastKind ?? "other"] ? "br" : "";
     const y = groundY(x) + 1;
     const key = `h${run.id.replace(/[^\w-]/g, "")}`;
@@ -5869,7 +6134,7 @@ const still = (inner) => inner.replace(/ (d[123]|live|chk)(?=")/g, "");
 const RESTING = { sleeping: SNOOZE, working: bubble(still(THOUGHT.other)), happy: bubble(still(HAPPY)), worried: bubble(still(WORRIED)) };
 function leadDress(spec) {
   const main = spec.crew.find((a) => a.isMain === true);
-  return main === undefined ? { costume: "other", look: HOME_LOOK, mood: spec.mood } : { ...dressOf(main), look: lookOf$1(main) };
+  return main === undefined ? { costume: "other", look: HOME_LOOK, mood: spec.mood } : { ...dressOf(main), look: lookOf$2(main) };
 }
 function leadOf$1(spec, isWalkingIn) {
   const main = spec.crew.find((a) => a.isMain === true);
@@ -5922,7 +6187,7 @@ function leadSvg(spec, lay, mate) {
 function altOf(spec) {
   const done = spec.steps.filter(isDone$1).length;
   const plan = spec.steps.length === 0 ? "" : `${t().stripPlan} ${done}/${spec.steps.length}`;
-  const names = [...spec.crew, ...(spec.helpers ?? []).map((h) => h.run)].map((a) => [lookOf$1(a).name, tradeWord(a)].filter(Boolean).join(" · ")).join(", ");
+  const names = [...spec.crew, ...(spec.helpers ?? []).map((h) => h.run)].map((a) => [lookOf$2(a).name, tradeWord(a)].filter(Boolean).join(" · ")).join(", ");
   return [plan, names === "" ? `${t().mainName} · ${t().stripResting[spec.mood]}` : names].filter(Boolean).join(" · ");
 }
 function sceneSvg(spec) {
@@ -7323,7 +7588,7 @@ function turnTree(ui, a, o) {
       key,
       flexDirection: "column"
     }, answer);
-  const who = o.turn.from === "you" ? t().you : lookOf$1(a).name;
+  const who = o.turn.from === "you" ? t().you : lookOf$2(a).name;
   return h(Box, {
     key,
     flexDirection: "column"
@@ -7341,7 +7606,7 @@ function tailTree(ui, a, o) {
     return h(Text, {
       key: "tail",
       color: "claude"
-    }, `● ${s.answering(lookOf$1(a).name)}`);
+    }, `● ${s.answering(lookOf$2(a).name)}`);
   if (a.status !== "failed" || isNowShown)
     return null;
   return h(Text, {
@@ -7549,7 +7814,7 @@ function actionsTree(ui, a, ctx) {
   if (a.isMain === true)
     return null;
   const s = t();
-  const name = lookOf$1(a).name;
+  const name = lookOf$2(a).name;
   const isRunning = isOpen(a);
   const field = a.outside === undefined && Input && h(Input, {
     key: `send-${a.id}`,
@@ -7774,8 +8039,8 @@ function markOf(ui, a, ctx, stuck) {
     return h(Text, {
       ...statusProps(a, stuck)
     }, GLYPH[KIND_STATUS[kindOf$3(a)]] ?? "●");
-  const crab = cardCrabSvg({ ...dressOf(a), look: lookOf$1(a) });
-  const alt = [lookOf$1(a).name, tradeWord(a)].filter(Boolean).join(" · ");
+  const crab = cardCrabSvg({ ...dressOf(a), look: lookOf$2(a) });
+  const alt = [lookOf$2(a).name, tradeWord(a)].filter(Boolean).join(" · ");
   return h(Box, {
     flexShrink: 0
   }, picture(ui, { key: "crab", at: `crab-${a.id}`, pic: { source: crab, alt, width: CARD_CRAB.w, height: CARD_CRAB.h } }));
@@ -7800,7 +8065,7 @@ function nameLine(ui, a, ctx, stuck) {
   }, h(Text, {
     bold: true,
     hover: { underline: true }
-  }, lookOf$1(a).name), a.outside || jobWord(a) === "" ? null : h(Text, {
+  }, lookOf$2(a).name), a.outside || jobWord(a) === "" ? null : h(Text, {
     dimColor: true,
     hover: { dimColor: false }
   }, `· ${jobWord(a)} ·`), isLive && picture(ui, { key: "live", at: `live-${a.id}`, pic: pulse }), a.outside ? outsideState(ui, a) : h(Text, {
@@ -8069,7 +8334,7 @@ async function startTask($, type, text) {
     const list = await writeAgents($, (prev) => prev.some(isKnown) ? prev.map((a) => isKnown(a) ? { ...a, isAsked: true } : a) : addRun(prev, spawn));
     await update($, panel, (prev) => ({ ...prev, selected: spawn.id, draft: { ...draftOf(prev.draft), isOpen: false, notice: undefined } }));
     const run = list.find((a) => a.id === spawn.id);
-    $.ui.toast(t().launched(run ? lookOf$1(run).name : type));
+    $.ui.toast(t().launched(run ? lookOf$2(run).name : type));
   } catch (error) {
     $.ui.log(`savvy-progress: spawn failed (${String(error)})`, { to: "debug" });
     await patchDraft($, { notice: t().spawnFailed });
@@ -8509,7 +8774,7 @@ function resultOf(run) {
 }
 function crabAt(run, stand) {
   const isWalking = stand.kind === "edit" || stand.kind === "run" || stand.kind === "test" || stand.kind === "save";
-  const body = crab$4(0, -GRID$1.feet, { ...dressOf(run), look: lookOf$1(run), isWalking, isBusy: stand.kind !== undefined });
+  const body = crab$4(0, -GRID$1.feet, { ...dressOf(run), look: lookOf$2(run), isWalking, isBusy: stand.kind !== undefined });
   const thought = stand.thought === "" ? "" : `<g transform="translate(0,${THOUGHT_DROP})">${bubble(stand.thought)}</g>`;
   const who = `<g class="lift"><g class="wig"><g class="${isWalking || stand.kind === undefined ? "" : "br"}">${body}</g></g>${thought}</g>`;
   const moving = `<g class="once${stand.kind === undefined ? "" : ` mv-${stand.kind}`}">${who}</g>`;
@@ -8542,13 +8807,13 @@ function crabPic(run, pose = {}) {
   const stand = isAtWork ? { thought: thoughtOf(kind), kind, arrival: isNew ? "born" : "hop" } : { thought: "", arrival: "" };
   const body = `<g class="who"><rect width="${CRAB.w}" height="${CRAB.h}" fill="transparent"/>${crabAt(run, stand)}</g>`;
   const said = saidOf(crew, kind, quiet);
-  return { source: sourceOf(body), alt: [lookOf$1(run).name, tradeWord(run), said].filter(Boolean).join(" · "), width: CRAB.w, height: CRAB.h };
+  return { source: sourceOf(body), alt: [lookOf$2(run).name, tradeWord(run), said].filter(Boolean).join(" · "), width: CRAB.w, height: CRAB.h };
 }
 function agentCard(run, opts = {}) {
   const result = resultOf(run);
   const quiet = (opts.at === undefined ? null : stuckOf(run, opts.at))?.reason ?? "";
   return {
-    name: lookOf$1(run).name,
+    name: lookOf$2(run).name,
     spec: run.outside ? outsideWords(run, t())?.spec ?? "" : modelLine(run),
     task: opts.isTaskSaid === true ? "" : run.description,
     lines: linesOf(run, result !== "" && run.status === "done" && run.answer !== undefined, quiet),
@@ -8807,7 +9072,7 @@ function footOf(spec, cols) {
     lead: { id: "lead", rects: stacked(crabRects(leadDress(spec))), lines: plain(leadCard(spec)), isMoving: main !== undefined, isNew: false, isLeaving: false, landsIn: 0 },
     helpers: (spec.helpers ?? []).slice(-FOOT_HELPERS_MAX).map((helper) => ({
       id: helper.run.id,
-      rects: stacked(crabRects({ ...dressOf(helper.run), look: lookOf$1(helper.run) })),
+      rects: stacked(crabRects({ ...dressOf(helper.run), look: lookOf$2(helper.run) })),
       lines: plain(linesOf$1(helper, now)),
       isMoving: isWorking$1(helper.run) && helper.motion !== "leave",
       isNew: helper.motion === "arrive",
@@ -9117,6 +9382,7 @@ const register = (on, options) => {
   onDispatch(on);
   onBand(on, { isCrabInBand: options.crabInBand === true });
   onBackdrop(on);
+  onWeatherAnswer(on);
   onFoot(on);
   onPresence(on);
   onHubSources(on);

@@ -66,7 +66,8 @@ test('a drawing made again later shows the clouds where they had got to, and ste
   // Each cloud leaves at the window's right edge and comes back from beyond its left one, in one stroke.
   const steps = [...later.matchAll(/@keyframes b-c\d\{[\d.]+%\{transform:translateX\((\d+)px\);animation-timing-function:steps\(1,end\)\}[\d.]+%\{transform:translateX\((-\d+)px\)\}\}/g)]
   expect(steps).toHaveLength(3)
-  expect(steps.every(step => Number(step[1]) - Number(step[2]) === 1600 + 104)).toBe(true)
+  // A fair cloud is 17 cells of 6 with a cell of puff past each half: 2 × 10 cells of 6.
+  expect(steps.every(step => Number(step[1]) - Number(step[2]) === 1600 + 120)).toBe(true)
 })
 
 test('snow and rain are drawn in their own inks: a flake is filled, a drop is a stroke', () => {

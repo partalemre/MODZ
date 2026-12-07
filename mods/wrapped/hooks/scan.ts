@@ -4,8 +4,8 @@
 export type ScanEntry = { name: string; kind: string; size: number; mtimeMs: number }
 export type ListDir = (dir: string) => Promise<readonly ScanEntry[]>
 
-export type AgentTotal = { type: string; runs: number; tools: number; tokens: number }
-export type Hardest = { type: string; tools: number; tokens: number; description: string }
+export type AgentTotal = { type: string; runs: number; tools: number; tokens: number; model?: string }
+export type Hardest = { type: string; tools: number; tokens: number; description: string; model?: string }
 export type MonthRow = { month: string; name: string; count: number }
 
 export type Raw = {
@@ -72,7 +72,7 @@ index($0, "\"type\":\"assistant\"") {
   h = hour($0); if (!inYear(h)) next
   isActive[FILENAME] = 1
   id = value(grab("\"id\":\"msg_[A-Za-z0-9]+\"", $0))
-  if (id != "" && !seen[id]++) { replies[h]++; m = value(grab("\"model\":\"claude-[^\"]*\"", $0)); if (m != "") models[m]++; k = value(grab("\"output_tokens\":[0-9]+", $0)) + 0; out += k; if (inAgent) workTokens[FILENAME] += k }
+  if (id != "" && !seen[id]++) { replies[h]++; m = value(grab("\"model\":\"claude-[^\"]*\"", $0)); if (m != "") models[m]++; if (inAgent && m != "" && !(FILENAME in modelOf)) modelOf[FILENAME] = m; k = value(grab("\"output_tokens\":[0-9]+", $0)) + 0; out += k; if (inAgent) workTokens[FILENAME] += k }
   if (index($0, "\"content\":[{\"type\":\"text\",\"text\":\"") && !inAgent && isRight($0) && !said[id]++) right++
   rest = $0
   while (match(rest, /"type":"tool_use","id":"toolu_[A-Za-z0-9_-]+","name":"[^"]+"/)) {
@@ -91,10 +91,12 @@ END {
   for (f in runMonth) {
     t = typeOf[f]; if (t == "") t = "agent"
     runs[t]++; typeTools[t] += workTools[f]; typeTokens[t] += workTokens[f]; monthRuns[runMonth[f] SUBSEP t]++
+    if (f in modelOf) typeModel[t SUBSEP modelOf[f]]++
     if (best == "" || workTools[f] > workTools[best]) best = f
   }
-  if (best != "") { t = typeOf[best]; if (t == "") t = "agent"; print "B\t" t "\t" workTools[best] + 0 "\t" workTokens[best] + 0 "\t" descOf[best] }
-  for (t in runs) print "G\t" t "\t" runs[t] "\t" typeTools[t] + 0 "\t" typeTokens[t] + 0
+  if (best != "") { t = typeOf[best]; if (t == "") t = "agent"; print "B\t" t "\t" workTools[best] + 0 "\t" workTokens[best] + 0 "\t" descOf[best] "\t" modelOf[best] }
+  for (k in typeModel) { split(k, part, SUBSEP); if (typeModel[k] > topRuns[part[1]]) { topRuns[part[1]] = typeModel[k]; topModel[part[1]] = part[2] } }
+  for (t in runs) print "G\t" t "\t" runs[t] "\t" typeTools[t] + 0 "\t" typeTokens[t] + 0 "\t" topModel[t]
   for (m in monthRuns) { split(m, part, SUBSEP); print "N\t" part[1] "\t" part[2] "\t" monthRuns[m] }
   for (m in monthPlace) { split(m, part, SUBSEP); print "M\t" part[1] "\t" part[2] "\t" monthPlace[m] }
   for (h in prompts) print "P\t" h "\t" prompts[h]
@@ -156,10 +158,12 @@ function unescaped(text: string): string {
 
 type Parts = Array<string | undefined>
 
-function readAgentLine(raw: Raw, [kind, first, second, third, fourth]: Parts): void {
+function readAgentLine(raw: Raw, [kind, first, second, third, fourth, fifth]: Parts): void {
   if (first === undefined || first === '') return
-  if (kind === 'G') raw.agents.push({ type: first, runs: count(second), tools: count(third), tokens: count(fourth) })
-  if (kind === 'B') raw.hardest = { type: first, tools: count(second), tokens: count(third), description: unescaped(fourth ?? '') }
+  // The model its runs used most, after the counts; an older line or a run with no reply has none.
+  const model = fifth === undefined || fifth === '' ? {} : { model: fifth }
+  if (kind === 'G') raw.agents.push({ type: first, runs: count(second), tools: count(third), tokens: count(fourth), ...model })
+  if (kind === 'B') raw.hardest = { type: first, tools: count(second), tokens: count(third), description: unescaped(fourth ?? ''), ...model }
   if (kind === 'N' && second !== undefined) raw.monthAgents.push({ month: first, name: second, count: count(third) })
   if (kind === 'M' && second !== undefined) raw.monthProjects.push({ month: first, name: second, count: count(third) })
 }

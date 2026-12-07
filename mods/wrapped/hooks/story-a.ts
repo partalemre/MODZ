@@ -32,7 +32,7 @@ export function introSlide({ w, t, step }: SlideCtx): string {
   const walkers = w.agents.slice(0, 4).map((agent, index) => {
     const x = PAD + 6 + index * 118 - (1 - ease(t, 0.5 + 0.14 * index, 1)) * W
 
-    return agentCrab(agent.type, index, { x, y: 760, scale: 3.3, step: step + index })
+    return agentCrab(agent, index, { x, y: 760, scale: 3.3, step: step + index })
   })
 
   return [

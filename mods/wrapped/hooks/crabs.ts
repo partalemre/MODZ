@@ -1,9 +1,13 @@
-// The Agents pane's crabs (mods/savvy-progress/hooks/crabs.ts): the same bodies, costumes, shells and names, so an
-// agent in the film looks like the agent beside the chat. A mod ships alone, hence this copy. No CSS here: a film
-// frame is one still picture, so `step` moves the legs and the bob by hand, and the costumes keep the tiers' colours.
+import { EDGE, FLARE, INK, TIDE, WHITE, crabBody, stamp } from './creatures/crab-parts'
+import type { Fill } from './creatures/crab-parts'
+import type { Eyes, Look } from './creatures/identity'
 
-export type Eyes = 'dot' | 'tall' | 'wide' | 'wink'
-export type Look = { shell: string; eyes: Eyes; name: string }
+// The Agents pane's crabs (mods/savvy-progress/hooks/crabs.ts): the same creatures (creatures/, that mod's own files
+// copied), costumes, shells and names, so an agent in the film looks like the agent beside the chat. A mod's files
+// stay inside it, hence the copies. No CSS here: a film frame is one still picture, so `step` moves the legs and the
+// bob by hand, and the costumes keep the tiers' colours.
+
+export type { Eyes, Look } from './creatures/identity'
 
 const SHELLS = ['#D97757', '#4FA3C7', '#6BB26F', '#B07CC6', '#E07A9A', '#7C93B8', '#4DB6A0', '#B8977A']
 const EYES: Eyes[] = ['dot', 'tall', 'wide', 'wink']
@@ -27,51 +31,6 @@ export function costumeFor(type: string, rank: number): string {
   if (bare.startsWith('savvy-') && Object.hasOwn(COSTUMES, tier)) return tier
 
   return BY_RANK[rank % BY_RANK.length] ?? 'other'
-}
-
-const INK = '#1F1E1D'
-// The everyday outfit's colours, as the Agents pane's crab-parts.ts names them.
-const TIDE = { m: '#7FB6E8', d: '#2464A0' }
-const FLARE = { m: '#F2727F', d: '#C0263A' }
-const WHITE = '#F4F3EE'
-const EDGE = '#B4B2A6'
-
-type Box = [x: number, y: number, w: number, h: number]
-
-// `cls` puts a pixel in a named group: `bd` (the default) is the body and its
-// costume, `la`/`lb` the leg pairs, anything else a prop with its own motion.
-type Fill = (box: Box, c: string, cls?: string) => void
-
-type Sprite = { x: number; y: number; rows: string[]; map: Record<string, string>; cls?: string }
-
-const stamp = (f: Fill, { x, y, rows, map, cls }: Sprite): void =>
-  rows.forEach((row, dy) => [...row].forEach((ch, dx) => map[ch] && f([x + dx, y + dy, 1, 1], map[ch] ?? '', cls)))
-
-// Four pairs of eyes tell agents of one tier apart; a wink keeps one eye and closes the other.
-const eyesOf = (f: Fill, kind: Eyes): void => {
-  const isWide = kind === 'wide'
-  const isTall = kind === 'tall'
-  const y = isTall ? 11 : 12
-  const h = isTall ? 3 : 2
-  f([isWide ? 8 : 9, y, 2, h], INK)
-  if (kind === 'wink') f([19, 13, 3, 1], INK)
-  else f([isWide ? 20 : 19, y, 2, h], INK)
-}
-
-// `front` lifts a claw and `cls` lets it travel with the prop it holds; `face` stands in for the eyes.
-type Arm = { front?: number; cls?: string; face?: Box[] }
-
-const crabBody = (f: Fill, arm: Arm, look: Look): void => {
-  const c = look.shell
-  f([7, 10, 16, 12], c)
-  f([3, 14, 4, 4], c)
-  f([23, 14 + (arm.front ?? 0), 4, 4], c, arm.cls)
-  if (arm.face) arm.face.forEach(box => f(box, INK))
-  else eyesOf(f, look.eyes)
-  f([7, 22, 2, 4], c, 'la')
-  f([17, 22, 2, 4], c, 'la')
-  f([11, 22, 2, 4], c, 'lb')
-  f([21, 22, 2, 4], c, 'lb')
 }
 
 const COSTUMES: Record<string, (f: Fill, t: string, look: Look) => void> = {

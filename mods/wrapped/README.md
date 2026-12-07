@@ -25,7 +25,7 @@ This is the one loud page in MODZ: a year in review earns colour blocks, where t
 Nothing leaves your machine and no model tokens are used.
 
 - The story covers the days your transcripts still hold. Claude Code removes transcripts after 30 days unless `cleanupPeriodDays` in your settings keeps them, so its dates can start later than January.
-- **Agents** are subagent runs with a transcript. Who "did the most" is ranked by tool calls. A crab's costume follows its type's rank unless it has its own (the savvy tiers, Explore).
+- **Agents** are subagent runs with a transcript. Who "did the most" is ranked by tool calls. A crab's costume follows its type's rank unless it has its own (the savvy tiers, Explore). It is the creature of the model its runs used most (a crab for Fable, a lobster for Opus, a hermit for Sonnet, a shrimp for Haiku, a spined one for Mythos), as beside the chat; a year read before this was counted shows plain crabs until **Read again**.
 - **Months** are UTC months, each with its top project by prompts and its busiest agent type by runs.
 - **Your busiest day, weekday and hour** count your prompts in your own time zone.
 - **Models** count replies by the model that wrote them.

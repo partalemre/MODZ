@@ -4,8 +4,9 @@ export type Persona = 'commander' | 'owl' | 'marathoner' | 'director' | 'sprinte
 
 export type Named = { name: string; count: number }
 
-export type AgentRow = { type: string; runs: number; tools: number; tokens: number }
-export type Hardest = { type: string; tools: number; tokens: number; description: string }
+/** `model`: the model its runs used most, for its creature; a year read before it was counted has none. */
+export type AgentRow = { type: string; runs: number; tools: number; tokens: number; model?: string }
+export type Hardest = { type: string; tools: number; tokens: number; description: string; model?: string }
 export type MonthStat = { month: string; prompts: number; runs: number; project: string | null; agent: string | null }
 
 // One year of transcripts, boiled down. Kept in `$.store`, so it holds only figures and two short names.

@@ -1,4 +1,5 @@
 import { costumeFor, crab, lookAt } from './crabs'
+import { familyOf } from './creatures/species'
 import { escapeXml, rectEl } from './kit/svg-core'
 import type { Wrapped } from '../types'
 
@@ -192,7 +193,10 @@ export function pixelText(text: string, o: PixelOpts): string {
   return body
 }
 
-export function agentCrab(type: string, rank: number, o: { x: number; y: number; scale: number; step: number }): string {
-  return crab(o.x, o.y, { costume: costumeFor(type, rank), look: lookAt(rank), scale: o.scale, step: o.step })
+/** An agent's crab: its costume by its type and place, its creature by the model it ran on most (none: the plain crab). */
+export function agentCrab(agent: { type: string; model?: string } | undefined, rank: number, o: { x: number; y: number; scale: number; step: number }): string {
+  const look = { ...lookAt(rank), kind: familyOf(agent?.model) }
+
+  return crab(o.x, o.y, { costume: costumeFor(agent?.type ?? 'agent', rank), look, scale: o.scale, step: o.step })
 }
 

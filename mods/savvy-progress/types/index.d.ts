@@ -349,7 +349,7 @@ declare module 'claude-code' {
   interface PluginState {
     'savvy-progress': {
       // The hover cards of the touched files the Agents page shows (hooks/file-refs.ts), by path.
-      peeks: Record<string, import('../hooks/kit/file-peek').Peek>
+      peeks: Record<string, { path: string; state: 'text' | 'image' | 'binary' | 'secret' | 'missing' | 'folder' | 'other'; size?: number; mtimeMs?: number; lines?: string[]; pixels?: { width: number; height: number }; thumb?: string; realPath?: string }>
       flow: Flow | null
       agents: AgentRun[]
       // The main conversation's transcript path, from the classic start: helpers' records sit beside it (hooks/about.tsx).

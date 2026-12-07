@@ -130,7 +130,7 @@ declare module 'claude-code' {
       // The Files pane is open: the MODZ hub puts it in its one panel and closes the rest (kit/stage.ts).
       shown: { pane: string; at: number }
       // The hover cards' previews of the files the desktop page lists (hooks/peeks.ts), by path.
-      peeks: Record<string, import('../hooks/kit/file-peek').Peek>
+      peeks: Record<string, { path: string; state: 'text' | 'image' | 'binary' | 'secret' | 'missing' | 'folder' | 'other'; size?: number; mtimeMs?: number; lines?: string[]; pixels?: { width: number; height: number }; thumb?: string; realPath?: string }>
     }
     // The MODZ main panel's open request this mod listens for (DESIGN.md §9), whether the hub runs, and which pane holds its panel; modz owns and writes them all.
     // `drawn`: the pages the hub draws in its own pane; `act`: a press on one of them, for its mod to act on.

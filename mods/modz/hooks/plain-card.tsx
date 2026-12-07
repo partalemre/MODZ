@@ -4,15 +4,14 @@
 // down: what was done and how it ended; the file and its +/− count; then each part under a quiet title, a command in
 // the app's code type, a diff's lines on the app's dimmed diff backgrounds with their numbers quiet (the full diff
 // keys paint solid red and green, under which words could not be read: seen in the app, 2026-12-06); last, its
-// controls. The modz panel's inspector (plain-inspect.tsx) draws the same card with Box and Text alone: no code type,
-// no controls there.
+// controls.
 import type { RenderElement } from 'claude-code'
 
 import type { Peek, PeekEnd, PeekLine, PeekPart, PeekTone } from './plain-peek'
 
 type Ui = Record<string, any>
 type Press = (press: unknown) => void
-/** `onCopy`: copies the command; `onKeep`: keeps the card open while another opens. Absent: no controls (the panel's inspector). */
+/** `onCopy`: copies the command; `onKeep`: keeps the card open while another opens. Absent: no controls. */
 export type CardActions = { onCopy?: Press; onKeep: Press; isKept: boolean }
 
 const TONE_BG: Record<PeekTone, string | undefined> = { removed: 'diffRemovedDimmed', added: 'diffAddedDimmed', plain: undefined, quiet: undefined, error: undefined }
@@ -74,7 +73,7 @@ function controls(ui: Ui, at: { id: string; actions: CardActions; words: typeof 
   )
 }
 
-/** The card for `peek`, keyed by its call's `id`. `actions` absent: drawn with Box and Text alone (the panel's inspector). */
+/** The card for `peek`, keyed by its call's `id`. `actions` absent: drawn with Box and Text alone. */
 export function peekCard(ui: Ui, peek: Peek, at: { id: string; lang: 'en' | 'tr'; actions?: CardActions }): RenderElement {
   const { Box, Text } = ui
   const endKey = END_KEY[peek.end]

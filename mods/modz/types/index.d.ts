@@ -73,7 +73,7 @@ export type Weights = { items: Weight[]; tokens: number }
 declare module 'claude-code' {
   interface PluginState {
     // `peek`: whether a chat row's detail card is open, by the call's id ('kept': open and left open while another
-    // opens). `peeks`: the newest rows' cards, for the modz panel's inspector (plain-recent.ts).
+    // opens).
     // `isOn` is true while the hub runs: a mod's pane then draws its "← MODZ" button (kit/home.tsx). `unanswered`
     // names the pane of a row whose mod did not put it up when asked.
     modz: {
@@ -93,7 +93,6 @@ declare module 'claude-code' {
       updates: Updates | null
       upkeepFolds: string[]
       peek: import('claude-code').StateFamily<'' | 'open' | 'kept'>
-      peeks: unknown
     }
     // Each listed mod's own hub line (hooks/hub.ts BASES), which the hub listens for and keeps.
     // The agents page the hub draws itself (hooks/pages/agents.tsx) reads what savvy-progress keeps; the village

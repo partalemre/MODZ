@@ -68,12 +68,11 @@ Aşağıdaki A–G kuralları (§0.1–§0.4) her şeyden önce gelir.
    veri, kod ve ölçüde. Terminalde `● ETİKET` yerine kalın, cümle düzeninde, `dimColor` etiket.
 9. **Sohbette üzerine gelme hiçbir şeyi açmaz; ayrıntı basışla ya da panelde açılır (kural E, 2026-12-07).**
    Akışta açılan gizli kart (`display="none"` + `hover={{ display: 'flex' }}`) satırı büyütüp altındakileri
-   kaydırıyordu; işaretçi sohbette gezerken satırlar art arda açılıp kapanıyordu (sahibi, 2026-12-07). Ayrıntı iki
+   kaydırıyordu; işaretçi sohbette gezerken satırlar art arda açılıp kapanıyordu (sahibi, 2026-12-07). Ayrıntı tek
    yoldan görülür: satırın cümlesinin son sözü olan "ayrıntı" bağlantısına basınca kart satırın altında açılır
    (`plain-open.tsx`, `plain-card.tsx`; aynı anda bir kart, "Açık tut" ile tutulan hariç; bağlantı cümleyle birlikte
-   akar, satırı uzatmaz); modz paneli açıkken satırın üstünde durunca aynı kart panelin dibinde yüzer
-   (`plain-inspect.tsx`: kartlar panelin kendi Client'ındadır, satırla aynı hover grubundadır, sayfayı yeniden
-   çizdirmez). Akışı değiştirmeyen tek hover açılımı: bir panelde `position="absolute"` ile yüzen kart, ve Svg'nin
+   akar, satırı uzatmaz). Panelde yüzen bir denetçi denendi ve kaldırıldı: bir Client'ın içindeki gizli Box'a sohbet
+   satırından gelen hover grubu uygulamada yanmıyor, Client içindeki Markdown bağlantıları da ölü (canlı, 2026-12-07). Akışı değiştirmeyen tek hover açılımı: bir panelde `position="absolute"` ile yüzen kart, ve Svg'nin
    kendi çerçevesi içindeki `:hover`. Sahnedeki yengeç kartı tek bir Client'ındır (ana yengecinki): iki kart aynı
    anda var olamaz.
 10. **Yengeç çıplak değildir (kural G).** Görülen her yengeç işini söyleyen kostüm giyer; işi yoksa gündelik kostüm.

@@ -1,7 +1,6 @@
 // A chat row's opener and whether its card is open (2026-12-07). The owner found the hover reveal broken: the row grew
 // the instant the pointer touched it, everything under it jumped, and moving the mouse across the chat opened and
-// shut rows in a cascade. Now nothing in the chat opens on hover (the hover card floats in the modz panel instead,
-// plain-inspect.tsx), and the card under the row opens on a press of a small link at the end of the row's own line,
+// shut rows in a cascade. Now nothing in the chat opens on hover, and the card under the row opens on a press of a small link at the end of the row's own line,
 // so no row grows by a control. One card is open at a time: opening another shuts the last, unless the person kept
 // it open. Each card's state is its own value, by its call's id, so a press redraws two rows, not the whole chat.
 import type { EngineInterface, RenderElement } from 'claude-code'

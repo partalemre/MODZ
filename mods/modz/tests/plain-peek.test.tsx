@@ -152,8 +152,8 @@ test('desktop: no row grows by a control: the opener is a text-high link at the 
   expect(link.props.text).toBe(`[index.js](<file:///w/index.js>) dosyasını değiştirdi [ayrıntı](${HREF})`)
   expect(link.props.dimColor).toBe(false)
   expect(link.props.pressableLinks).toEqual([HREF])
-  // The row joins its card's hover group, for the panel's inspector.
-  expect(all(shut, node => node?.hover?.scope === 'peek-peek-a').length).toBeGreaterThan(0)
+  // Nothing on the row reacts to the pointer but the link itself: no hover group, no underline on the sentence.
+  expect(all(shut, node => node?.hover !== undefined)).toEqual([])
   expect(find(shut, node => node?.props?.key === 'peek-a-card')).toBeUndefined()
   await ui.press({ key: 'peek-peek-a', link: linkOf('peek-a') })
   const open: any = await ui.drawn()
@@ -216,5 +216,5 @@ test('desktop: a folded run gives each one-call step its opener; an agent savvy-
   const agent = await mount($, { tool_use_id: 'peek-ag', tool: 'Agent', input: { description: 'Kartı yaz', prompt: 'x' }, isRunning: true, isErrored: false, isInterrupted: false })
   const drawn = await agent.drawn()
   expect(all(drawn, node => node?.type === 'Markdown' && String(node.props.key).startsWith('peek-'))).toEqual([])
-  expect(all(drawn, node => node?.hover?.scope === 'peek-peek-ag')).toHaveLength(1)
+  expect(all(drawn, node => node?.hover !== undefined)).toEqual([])
 })

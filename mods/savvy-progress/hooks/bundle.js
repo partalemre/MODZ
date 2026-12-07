@@ -844,13 +844,12 @@ const crabBody = (f, arm, look) => {
 
 const FAMILIES$2 = ["fable", "mythos", "opus", "sonnet", "haiku"];
 const familyOf = (model) => FAMILIES$2.find((family) => (model ?? "").toLowerCase().includes(family));
-const BASE$1 = { fable: 0.9, mythos: 0.9, opus: 0.78, sonnet: 0.71, haiku: 0.64 };
-const BY_EFFORT = { low: -0.05, medium: -0.025, high: 0, xhigh: 0.03, max: 0.06 };
-const PLAIN = 0.8;
-const LEAD_SIZE = 1.1;
+const CELL$2 = { fable: 2, mythos: 2, opus: 1.5, sonnet: 1.5, haiku: 1 };
+const PLAIN = 1.5;
+const LEAD_SIZE = 2;
 const sizeOf$1 = (who) => {
   const family = familyOf(who.model);
-  return family === undefined ? PLAIN : Math.round((BASE$1[family] + (BY_EFFORT[who.effort ?? ""] ?? 0)) * 100) / 100;
+  return family === undefined ? PLAIN : CELL$2[family];
 };
 const toned = (hex, amount) => {
   const to = amount > 0 ? 255 : 0;
@@ -7901,6 +7900,33 @@ function answersTree(ui, a, ctx) {
   ].filter(Boolean);
 }
 
+const AT = String.raw`(?:^|[/\s"'=])`;
+const END = String.raw`(?=[\s"'|;)]|$)`;
+const SECRET_PATH = new RegExp([
+  String.raw`${AT}\.env(rc)?(\.[\w.-]+)?${END}`,
+  String.raw`${AT}[^\s"']*\.(pem|p12|pfx|jks)${END}`,
+  String.raw`(^|/)[^/\s"']+\.key${END}`,
+  String.raw`${AT}id_(rsa|dsa|ecdsa|ed25519)(?!\.pub)`,
+  String.raw`${AT}[^/\s"']*credentials[^/\s"']*\.(json|ya?ml|toml|ini|xml)${END}`,
+  String.raw`(^|/)credentials${END}`,
+  String.raw`secrets?\.(json|ya?ml|toml)${END}`,
+  String.raw`${AT}service-account[^/\s"']*\.json${END}`,
+  String.raw`${AT}\.(npmrc|netrc|pgpass)${END}`
+].join("|"), "i");
+const SECRET_ENV = /\b[A-Z0-9_]*(KEY|TOKEN|SECRET)[A-Z0-9_]*=["']?(?!\d+\b)[^\s"'`]{12,}|\b[A-Z0-9_]*(PASSWORD|PASSWD|PASS|PWD)[A-Z0-9_]*=["']?(?!\d+\b)(?![/~$])[^\s"'`]{4,}|\b[A-Z0-9_]*(KEY|TOKEN|SECRET)[A-Z0-9_]*\s+=\s+["'](?=[^"'\s]*\d)(?=[^"'\s]*[A-Za-z])[^"'\s.]{16,}["']|_authToken\s*=/;
+const SECRET_SENT = /authorization:|x-api-key:|cookie:|bearer\s+\S|\s(-u|--user)\s+\S+:\S+|\b[a-z][\w+.-]*:\/\/[^\s/:@]+:[^\s/@]+@|[?&](token|key|access_token|api_key|apikey|secret|password)=[^&\s]+|--(token|password|api-key|secret)\b|\b(mysql|mysqldump|mysqladmin|psql)\b[^\n]*\s-p[^\s-]\S*/i;
+const SECRET_SHAPE = /-----BEGIN [A-Z ]*PRIVATE KEY|\bAKIA[0-9A-Z]{16}\b|\bgithub_pat_\w{20,}|\bgh[pousr]_\w{20,}|\bglpat-[\w-]{20,}|\bAIza[\w-]{30,}|\bnpm_\w{30,}|\bxox[abprs]-[\w-]{8,}|\b[sr]k_live_\w{8,}|\bhf_\w{20,}|\bwhsec_\w{16,}|\bsk-[\w-]{16,}|\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]{8,}/;
+const SECRET_NAMED = /(?:^|[^\w.])(?:db\.)?(?:password|passwd|secret|client_secret|api_?key|access_?token|auth_?token)["']?\s*[:=]\s*["'`]?([^\s"'`,;)}\]]+)/gi;
+const TYPE_WORD = /^(string|number|boolean|bigint|unknown|any|null|undefined|true|false|[A-Z][A-Za-z]*(\[\])?)$/;
+const NAMED_LEAST = 6;
+const isNamed = (text) => [...text.matchAll(SECRET_NAMED)].some((found) => {
+  const value = found[1] ?? "";
+  return value.length >= NAMED_LEAST && !TYPE_WORD.test(value);
+});
+const CONTENT = [SECRET_ENV, SECRET_SENT, SECRET_SHAPE];
+const isSecretContent = (texts) => texts.some((text) => CONTENT.some((pattern) => pattern.test(text)) || isNamed(text));
+const isSecret = (texts) => texts.some((text) => SECRET_PATH.test(text)) || isSecretContent(texts);
+
 const pad = (n) => String(n).padStart(2, "0");
 const timeOf = (at) => {
   const date = new Date(at);
@@ -7914,7 +7940,6 @@ const filesMarkdown = (paths) => paths.filter((path) => path.startsWith("/")).ma
 const STEPS_SHOWN = 5;
 const FILES_SHOWN = 6;
 const NOW_KEY = { call: "claude", thinking: "claude", starting: "claude", quiet: "warning", failed: "error" };
-const AIM_MAX = 160;
 const capital = (s) => upper(s.charAt(0)) + s.slice(1);
 const wrapOf = (ctx) => ctx.isDesktop ? "wrap" : "truncate-end";
 function nowTree(ui, a, ctx) {
@@ -7963,27 +7988,6 @@ function kindIcon(ui, e) {
     height: STEP_ICON
   });
 }
-function aimCard(ui, e) {
-  const { Box, Text } = ui;
-  const aim = (e.path ?? e.target).slice(0, AIM_MAX);
-  if (!aim && !e.because)
-    return null;
-  return h(Box, {
-    display: "none",
-    hover: { display: "flex" },
-    flexDirection: "column",
-    borderStyle: "round",
-    borderDimColor: true,
-    paddingX: 1
-  }, h(Text, {
-    wrap: "wrap"
-  }, h(Text, {
-    dimColor: true
-  }, `${e.tool} `), h(Text, null, aim)), e.because ? h(Text, {
-    dimColor: true,
-    wrap: "wrap"
-  }, e.because.slice(0, AIM_MAX)) : null);
-}
 function stepTree(ui, e, ctx) {
   const { Box, Text } = ui;
   const outcome = outcomeOf(e, ctx.isLive);
@@ -8015,7 +8019,24 @@ function stepTree(ui, e, ctx) {
     flexShrink: 0
   }, h(Text, {
     ...outcome.key === undefined ? { dimColor: true } : { color: outcome.key }
-  }, outcome.glyph))), ctx.isDesktop ? aimCard(ui, e) : null);
+  }, outcome.glyph))), ctx.isDesktop ? aimLines(ui, e) : null);
+}
+const AIM_ROWS = 2;
+function aimLines(ui, e) {
+  const { Box, Text } = ui;
+  const aim = e.path ?? e.target;
+  if (isSecret([aim]) || isSecretContent([e.because ?? ""]))
+    return null;
+  return h(Box, {
+    key: "aim",
+    flexDirection: "column"
+  }, aim === "" && e.tool === "" ? null : h(Text, {
+    dimColor: true,
+    maxLines: AIM_ROWS
+  }, `${e.tool} `, breakable(aim)), e.because ? h(Text, {
+    dimColor: true,
+    maxLines: AIM_ROWS
+  }, e.because) : null);
 }
 function stepsTree(ui, a, ctx) {
   const { Box } = ui;
@@ -8242,7 +8263,7 @@ function outsideTree(ui, a, key, isStateSaid = false) {
 
 const FRAME_PX = 34;
 const FRAME_COLS = 4;
-const GLYPH = { running: "●", waiting: "◌", done: "✓", failed: "✗", ended: "–" };
+const GLYPH$1 = { running: "●", waiting: "◌", done: "✓", failed: "✗", ended: "–" };
 const statusWord = (a, stuck) => {
   const s = t();
   if (stuck)
@@ -8288,7 +8309,7 @@ function factsOf(a, at) {
     facts.push([s.stepsWord, String(a.toolCount)]);
   return facts;
 }
-const metaOf = (a, at) => {
+const metaOf$1 = (a, at) => {
   const facts = factsOf(a, at);
   const [first, ...rest] = facts;
   return (first?.[0] === t().modelWord ? [...rest, first] : facts).map((f) => f.join(" ")).join(" · ");
@@ -8299,7 +8320,7 @@ function factsTree(ui, a, ctx) {
     return h(Text, {
       dimColor: true,
       wrap: "truncate-end"
-    }, metaOf(a, ctx.at));
+    }, metaOf$1(a, ctx.at));
   const facts = factsOf(a, ctx.at);
   const model = facts[0]?.[0] === t().modelWord ? facts[0] : undefined;
   return h(Box, {
@@ -8316,7 +8337,7 @@ function markOf(ui, a, ctx, stuck) {
   if (!ctx.isDesktop)
     return h(Text, {
       ...statusProps(a, stuck)
-    }, GLYPH[KIND_STATUS[kindOf$3(a)]] ?? "●");
+    }, GLYPH$1[KIND_STATUS[kindOf$3(a)]] ?? "●");
   const crab = cardCrabSvg({ ...dressOf(a), look: lookOf$2(a) });
   const alt = [lookOf$2(a).name, tradeWord(a)].filter(Boolean).join(" · ");
   return h(Box, {
@@ -9358,31 +9379,78 @@ function onTranscript(on) {
   });
 }
 
-const FOOT_ROWS = { rest: 4, tall: 14 };
 const FOOT_CELL = { w: 8.4, h: 17 };
-const FOOT_SAMPLE = 4;
-const LIFT = { path: 6, ground: 1 };
-const INSET = { from: 26, to: 44, flag: 16 };
-const GRID = { w: 30, feet: 26 };
-const DOT = 1.4;
-const CRAB_PT = GRID.w * DOT;
-const GAP = 1.1;
-const CARD_OVER = 4;
 const INK = { ok: "#6FC593", okDeep: "#1F6E43", run: "#B19CF3" };
+const HALF = 0.5;
+const cells = (n) => Math.round(n * 1000) / 1000;
+const half = (n) => Math.round(n * 2) / 2;
+function ink(ui, rows, box) {
+  const { Box } = ui;
+  const [x, lift, wide, high] = [half(box.x), half(box.lift), Math.max(HALF, half(box.w)), Math.max(HALF, half(box.h))];
+  return h(Box, {
+    key: box.key,
+    position: "absolute",
+    left: cells(x / FOOT_CELL.w),
+    top: cells(rows - (lift + high) / FOOT_CELL.h),
+    width: cells(wide / FOOT_CELL.w),
+    height: cells(high / FOOT_CELL.h),
+    backgroundColor: box.c
+  });
+}
+
+const FOOT_SAMPLE = 4;
+const LIFT = { path: 0, ground: 1 };
+const INSET = { from: 26, to: 48, flag: 16 };
+const GRID = { w: 30, feet: 26 };
+const DOT = 1;
+const CRAB_PT = GRID.w * DOT;
+const GAP = { most: 1.1, least: 0.3, by: 0.1 };
+const EDGE_ROOM = 2;
+const FLAG = { w: 14, clear: 1 };
+const CARD_OVER = 6;
+const STEP_SPOT = { down: 6, tall: 12, half: 12 };
 const crabsOf = (props) => [props.lead, ...props.helpers];
+const halfOf = (size) => CRAB_PT * size / 2;
 const riseAt = (props, x) => props.rise[Math.max(0, Math.min(props.rise.length - 1, Math.round(x / FOOT_SAMPLE)))] ?? 0;
 const pathAt = (props, x) => LIFT.path + riseAt(props, x);
 const groundAt = (props, x) => pathAt(props, x) + LIFT.ground;
+function seated(lead, sizes, room) {
+  const last = { [room.side]: lead, [-room.side]: lead };
+  const placed = [];
+  for (const size of sizes) {
+    const fits = [room.side, -room.side].map((side) => ({ side, x: (last[side]?.x ?? lead.x) + side * room.gap * CRAB_PT * ((last[side]?.size ?? lead.size) + size) / 2 })).find((at) => at.x - halfOf(size) >= room.lo && at.x + halfOf(size) <= room.hi);
+    if (fits === undefined)
+      return;
+    last[fits.side] = { x: fits.x, size };
+    placed.push(fits.x);
+  }
+  return placed;
+}
+function helpersBeside(lead, sizes, room) {
+  const steps = Math.round((GAP.most - GAP.least) / GAP.by);
+  for (let k = 0;k <= steps; k++) {
+    const placed = seated(lead, sizes, { ...room, gap: GAP.most - k * GAP.by });
+    if (placed !== undefined)
+      return placed;
+  }
+  const loose = seated(lead, sizes, { ...room, lo: -1 / 0, hi: 1 / 0, gap: GAP.least }) ?? [];
+  return loose.map((x, i) => Math.max(room.lo + halfOf(sizes[i] ?? 1), Math.min(room.hi - halfOf(sizes[i] ?? 1), x)));
+}
 function layout(props, cols) {
+  const wide = cols * FOOT_CELL.w;
   const from = INSET.from;
-  const to = Math.max(from, cols * FOOT_CELL.w - INSET.to);
+  const to = Math.max(from, wide - INSET.to);
   const last = props.steps.length - 1;
   const steps = props.steps.map((_, i) => last <= 0 ? (from + to) / 2 : from + (to - from) * i / last);
-  const lead = props.stand < 0 ? (from + to) / 2 : from + (to - from) * props.stand;
+  const leadSize = props.lead.size;
+  const want = props.stand < 0 ? (from + to) / 2 : from + (to - from) * props.stand;
+  const lead = Math.max(EDGE_ROOM + halfOf(leadSize), Math.min(wide - EDGE_ROOM - halfOf(leadSize), want));
   const side = lead > (from + to) / 2 ? -1 : 1;
-  const crabs = [lead];
-  crabsOf(props).slice(1).forEach((crab, i) => crabs.push((crabs[i] ?? lead) + side * GAP * CRAB_PT * ((crabsOf(props)[i]?.size ?? 1) + crab.size) / 2));
-  return { from, to, steps, crabs };
+  const helpers = helpersBeside({ x: lead, size: leadSize }, props.helpers.map((crab) => crab.size), { lo: EDGE_ROOM, hi: wide - EDGE_ROOM, side });
+  const crabs = [lead, ...helpers];
+  const rightest = Math.max(...crabs.map((x, i) => x + halfOf(crabsOf(props)[i]?.size ?? 1)).filter((right) => right > to));
+  const flag = Math.min(wide - EDGE_ROOM - FLAG.w, Math.max(to + INSET.flag, rightest + FLAG.clear));
+  return { from, to, steps, crabs, flag };
 }
 function spots(props, cols) {
   const lay = layout(props, cols);
@@ -9390,69 +9458,16 @@ function spots(props, cols) {
   return {
     crabs: crabsOf(props).map((crab, i) => {
       const x = lay.crabs[i] ?? 0;
-      return { key: `c:${crab.id}`, x, lift: groundAt(props, x), lines: crab.lines, tall: GRID.feet * DOT * crab.size, half: CRAB_PT * crab.size / 2, over: groundAt(props, x) + over };
+      return { key: `c:${crab.id}`, x, lift: groundAt(props, x), lines: crab.lines, tall: GRID.feet * DOT * crab.size, half: halfOf(crab.size), over: groundAt(props, x) + over };
     }),
     steps: props.steps.map((step, i) => {
       const x = lay.steps[i] ?? 0;
-      return { key: `s:${i}`, x, lift: pathAt(props, x) - 6, lines: step.lines, tall: 12, half: 12, over: groundAt(props, x) + over };
+      return { key: `s:${i}`, x, lift: pathAt(props, x) - STEP_SPOT.down, lines: step.lines, tall: STEP_SPOT.tall, half: STEP_SPOT.half, over: groundAt(props, x) + over };
     })
   };
 }
-const cells = (n) => Math.round(n * 1000) / 1000;
-function ink(ui, rows, box) {
-  const { Box } = ui;
-  return h(Box, {
-    key: box.key,
-    position: "absolute",
-    left: cells(box.x / FOOT_CELL.w),
-    top: cells(rows - (box.lift + box.h) / FOOT_CELL.h),
-    width: cells(box.w / FOOT_CELL.w),
-    height: cells(box.h / FOOT_CELL.h),
-    backgroundColor: box.c
-  });
-}
-const walkedTo = (props, lay) => lay.steps[props.steps.findLastIndex((step) => step.state !== "next")] ?? lay.from;
-function runsOf(props, span, fine) {
-  const runs = [];
-  for (let x = 0;x < span.to; x += FOOT_SAMPLE) {
-    const next = { lift: Math.round(pathAt(props, x) / fine) * fine, isWalked: x < span.walked };
-    const last = runs.at(-1);
-    if (last !== undefined && last.lift === next.lift && last.isWalked === next.isWalked)
-      last.w += FOOT_SAMPLE;
-    else
-      runs.push({ x, w: FOOT_SAMPLE, ...next });
-  }
-  return runs;
-}
-const GLOW = {
-  walked: { lip: 1.3, c: "111,197,147", top: 0.42, deep: 6, steps: 3 },
-  ahead: { lip: 0.8, c: "120,150,135", top: 0.14, deep: 2.5, steps: 1 }
-};
-const GROUND_STEP = { fill: 1, glow: 1, lip: 0.5 };
-function lit(ui, rows, run, key) {
-  const glow = run.isWalked ? GLOW.walked : GLOW.ahead;
-  const row = glow.deep / glow.steps;
-  return Array.from({ length: glow.steps }, (_, k) => {
-    const lift = run.lift - (k + 1) * row;
-    return lift < 0 ? [] : [ink(ui, rows, { key: `${key}-${k}`, x: run.x, w: run.w, lift, h: row, c: `rgba(${glow.c},${cells(glow.top * (1 - k / glow.steps))})` })];
-  });
-}
-function land(ui, props, cols) {
-  const rows = FOOT_ROWS.rest;
-  const span = { to: cols * FOOT_CELL.w, walked: walkedTo(props, layout(props, cols)) };
-  return [
-    ...runsOf(props, span, GROUND_STEP.fill).map((run, i) => ink(ui, rows, { key: `q${i}`, x: run.x, w: run.w, lift: 0, h: run.lift, c: "inverseText" })),
-    ...runsOf(props, span, GROUND_STEP.glow).map((run, i) => lit(ui, rows, run, run.isWalked ? `t${i}` : `u${i}`)),
-    ...runsOf(props, span, GROUND_STEP.lip).map((run, i) => {
-      const glow = run.isWalked ? GLOW.walked : GLOW.ahead;
-      return ink(ui, rows, { key: `p${i}`, x: run.x, w: run.w, lift: run.lift - glow.lip, h: glow.lip, c: run.isWalked ? INK.ok : `rgba(${glow.c},0.55)` });
-    })
-  ];
-}
-function lifeFacts(props, cols) {
-  const lay = layout(props, cols);
-  return { walked: walkedTo(props, lay), flag: lay.to + INSET.flag, marks: lay.steps.map(Math.round), isAllDone: props.steps.length > 0 && props.steps.every((step) => step.state === "done") };
-}
+
+const FOOT_ROWS = { rest: 4, tall: 14 };
 function crabPlaces(props, cols) {
   const middle = cols * FOOT_CELL.w / 2;
   return spots(props, cols).crabs.map((at) => ({ x: at.x, lift: at.lift, edge: at.x < middle ? at.half - at.x : middle * 2 - at.x - at.half }));
@@ -9504,9 +9519,25 @@ function merged(rects) {
     return covered(top, part);
   });
 }
-const FOOT_RISE = 0.46;
+const FOOT_RISE = 0;
 const riseOf = (wide) => Array.from({ length: Math.ceil(wide / FOOT_SAMPLE) + 1 }, (_, i) => Math.round(riseAt$1(i * FOOT_SAMPLE) * FOOT_RISE * 2) / 2);
-const plain = (lines) => lines.map(({ text, label, isBold }) => ({ text, ...label === undefined ? {} : { label }, ...isBold ? { isBold } : {} }));
+const metaOf = (run) => run === undefined ? "" : [hasModelName(run) ? modelName(run.model) : "", run.effort === undefined ? "" : effortWord(run.effort)].filter(Boolean).join(" · ");
+function plain(lines, who = { name: "", isLive: false }) {
+  const card = t().stripCard;
+  const job = who.run === undefined ? "" : jobWord(who.run);
+  const generic = who.run === undefined ? "" : t().rowDoing[who.run.lastKind ?? "other"];
+  return lines.map(({ text, label, isBold }) => {
+    if (isBold === true) {
+      const meta = text.startsWith(`${who.name} · `) ? text.slice(who.name.length + 3) : metaOf(who.run);
+      return { text: text.startsWith(`${who.name} · `) ? who.name : text, isBold, ...meta === "" ? {} : { meta } };
+    }
+    if (label === undefined)
+      return text === job ? { text, tone: "suggestion" } : { text };
+    if (label !== card.doing || !who.isLive)
+      return { text, label };
+    return { text: text === generic || text === "" ? who.run?.lastPlain || text : text, label, isLive: true };
+  });
+}
 function footOf(spec, cols) {
   const lay = layoutOf$1(spec);
   const now = spec.now ?? 0;
@@ -9519,12 +9550,12 @@ function footOf(spec, cols) {
     isLively: spec.mood === "working",
     steps: steps.map((step, i) => ({ state: isDone$1(step) ? "done" : i === lay.standIndex && step.status === "in_progress" ? "now" : "next", lines: plain(stoneLines(step, i, lay)) })),
     stand: spec.steps.length === 0 ? -1 : lay.standIndex / Math.max(1, spec.steps.length - 1),
-    lead: { id: "lead", size: LEAD_SIZE, rects: merged(crabRects(leadDress(spec))), lines: plain(leadCard(spec)), isMoving: main !== undefined, isNew: false, isLeaving: false, landsIn: 0 },
+    lead: { id: "lead", size: LEAD_SIZE, rects: merged(crabRects(leadDress(spec))), lines: plain(leadCard(spec), { name: t().stripCard.main, run: main, isLive: main !== undefined }), isMoving: main !== undefined, isNew: false, isLeaving: false, landsIn: 0 },
     helpers: (spec.helpers ?? []).slice(-FOOT_HELPERS_MAX).map((helper) => ({
       id: helper.run.id,
       size: sizeOf$1(helper.run),
       rects: merged(crabRects({ ...dressOf(helper.run), look: lookOf$2(helper.run) })),
-      lines: plain(linesOf$1(helper, now)),
+      lines: plain(linesOf$1(helper, now), { name: lookOf$2(helper.run).name, run: helper.run, isLive: isWorking$1(helper.run) && helper.motion !== "leave" }),
       isMoving: isWorking$1(helper.run) && helper.motion !== "leave",
       isNew: helper.motion === "arrive",
       isLeaving: helper.motion === "leave",
@@ -9535,18 +9566,79 @@ function footOf(spec, cols) {
 
 const ARRIVE_MS = 2600;
 
+const GLYPH = {
+  disc: { ch: "⬤", cx: 8.75, cy: 7 },
+  tick: { ch: "✓", cx: 4.75, cy: 8.5 },
+  dot: { ch: "●", cx: 4.5, cy: 8.5 }
+};
+function glyph(ui, rows, at) {
+  const { Box, Text } = ui;
+  const { ch, cx, cy } = GLYPH[at.of];
+  const [x, lift] = [half(at.x - cx), half(at.lift - cy)];
+  return h(Box, {
+    key: at.key,
+    position: "absolute",
+    left: cells(x / FOOT_CELL.w),
+    top: cells(rows - lift / FOOT_CELL.h - 1),
+    width: 2,
+    height: 1
+  }, h(Text, {
+    color: at.c
+  }, ch));
+}
+const MARKS_FULL_MAX = 12;
+const MARK_UP = 7;
+function marks(ui, props, room) {
+  const lay = layout(props, room.cols);
+  const isPlain = props.steps.length > MARKS_FULL_MAX;
+  return props.steps.flatMap((step, i) => {
+    const at = { x: lay.steps[i] ?? 0, lift: pathAt(props, lay.steps[i] ?? 0) + MARK_UP };
+    const set = (part, of, c) => glyph(ui, room.rows, { ...at, key: `m${i}${part}`, of, c });
+    if (step.state === "now")
+      return [set("", "dot", INK.run)];
+    if (step.state === "next")
+      return [set("", "dot", "inactive")];
+    return isPlain ? [set("", "dot", INK.ok)] : [set("", "disc", INK.okDeep), set("t", "tick", INK.ok)];
+  });
+}
+const walkedTo = (props, lay) => lay.steps[props.steps.findLastIndex((step) => step.state !== "next")] ?? lay.from;
+function runsOf(props, span, fine) {
+  const runs = [];
+  for (let x = 0;x < span.to; x += FOOT_SAMPLE) {
+    const next = { lift: Math.round(pathAt(props, x) / fine) * fine, isWalked: x < span.walked };
+    const last = runs.at(-1);
+    if (last !== undefined && last.lift === next.lift && last.isWalked === next.isWalked)
+      last.w += FOOT_SAMPLE;
+    else
+      runs.push({ x, w: FOOT_SAMPLE, ...next });
+  }
+  return runs;
+}
+const TURF = { h: 1, walked: INK.ok, ahead: "rgba(120,150,135,0.55)" };
+function land(ui, props, cols) {
+  const rows = FOOT_ROWS.rest;
+  const span = { to: cols * FOOT_CELL.w, walked: walkedTo(props, layout(props, cols)) };
+  return [
+    ...runsOf(props, span, TURF.h).map((run, i) => ink(ui, rows, { key: `p${i}`, x: run.x, w: run.w, lift: run.lift, h: TURF.h, c: run.isWalked ? TURF.walked : TURF.ahead })),
+    ...marks(ui, props, { cols, rows })
+  ];
+}
+function lifeFacts(props, cols) {
+  const lay = layout(props, cols);
+  return { walked: walkedTo(props, lay), flag: lay.flag, marks: lay.steps.map(Math.round), isAllDone: props.steps.length > 0 && props.steps.every((step) => step.state === "done") };
+}
+
 const BOX = { max: 122, margin: 8, right: 1.3 };
 const COLS_MIN = 30;
 const SPEC_PX = 720;
 const came = new Map;
 let isSeated = false;
-const bare = (crab) => ({ ...crab, rects: [], lines: [] });
-const sceneOf = (props, only) => ({
-  ...props,
-  only,
-  lead: props.lead.id === only ? props.lead : bare(props.lead),
-  helpers: props.helpers.map((crab) => crab.id === only ? crab : bare(crab))
-});
+const bare = (crab, isHeard) => ({ ...crab, rects: [], lines: isHeard ? crab.lines : [] });
+const sceneOf = (props, only) => {
+  const isHeard = only === props.lead.id;
+  const own = (crab) => crab.id === only ? { ...crab, lines: isHeard ? crab.lines : [] } : bare(crab, isHeard);
+  return { ...props, only, lead: own(props.lead), helpers: props.helpers.map(own), steps: isHeard ? props.steps : [] };
+};
 function comers(props, cols, now) {
   for (const crab of props.helpers)
     if (!came.has(crab.id))
@@ -9608,7 +9700,7 @@ function onFoot(on) {
       module: "./foot-life.tsx",
       props: life,
       width: cols
-    })), [props.lead, ...props.helpers].map((crab) => h(Box, {
+    })), [...props.helpers, props.lead].map((crab) => h(Box, {
       key: crab.id,
       position: "absolute",
       left: 0,

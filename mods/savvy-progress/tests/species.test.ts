@@ -1,4 +1,4 @@
-// The creature an agent is by its model's family, and how big it stands by how hard it thinks (hooks/species.ts).
+// The creature an agent is by its model's family, and how big it stands (hooks/species.ts).
 import { expect } from 'claude-code/testing'
 
 import { crabRects } from '../hooks/crabs'
@@ -29,23 +29,17 @@ test('a model names its family; one that is not Claude`s names none', () => {
   expect(familyOf(undefined)).toBeUndefined()
 })
 
-test('size: the session crab is the biggest, effort moves a helper within its family, and no smaller family passes a Fable', () => {
+test('size: whole and half points a pixel, the session crab and Fable-class 2, Opus and Sonnet 1.5, Haiku 1, effort apart', () => {
   for (const family of FAMILIES) {
     const all = sizes(family)
-    expect(all).toEqual([...all].sort((one, two) => one - two))
-    expect(new Set(all).size).toBe(EFFORTS.length)
-    expect(Math.max(...all)).toBeLessThan(LEAD_SIZE)
+    expect(new Set(all).size).toBe(1)
+    expect((all[0] ?? 0) * 2 % 1).toBe(0)
+    expect(all[0]).toBeLessThanOrEqual(LEAD_SIZE)
   }
-  const least = Math.min(...sizes('fable'))
-  for (const family of ['opus', 'sonnet', 'haiku'] as const) expect(Math.max(...sizes(family))).toBeLessThanOrEqual(least)
-  expect(Math.max(...sizes('sonnet'))).toBeLessThan(Math.max(...sizes('opus')))
-  expect(Math.max(...sizes('haiku'))).toBeLessThan(Math.max(...sizes('sonnet')))
-  expect(sizes('mythos')).toEqual(sizes('fable'))
-  // A helper of an unknown model, or one with no effort told, still has a size under the session's.
-  expect(sizeOf({ model: 'gpt-5', effort: 'high' })).toBeLessThan(LEAD_SIZE)
-  expect(sizeOf({ model: 'claude-opus-5-5' })).toBe(sizeOf({ model: 'claude-opus-5-5', effort: 'high' }))
-  // The smallest still shows its outfit: over half the session crab.
-  expect(Math.min(...sizes('haiku')) / LEAD_SIZE).toBeGreaterThan(0.5)
+  expect(LEAD_SIZE).toBe(2)
+  expect(FAMILIES.map(family => sizes(family)[0])).toEqual([2, 2, 1.5, 1.5, 1])
+  // No smaller family passes a bigger one, and one of no known family stands as a middle one.
+  expect(sizeOf({ model: 'gpt-5' })).toBe(1.5)
 })
 
 test('a run of a known family is that family`s creature; an outside worker`s and one with no model are the crab as it was', () => {

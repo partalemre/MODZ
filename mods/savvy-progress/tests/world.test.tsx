@@ -9,7 +9,10 @@ import type { BackdropSpec } from '../hooks/backdrop-scene'
 import { setLang } from '../hooks/i18n'
 import { crabRects } from '../hooks/crabs'
 import { footOf } from '../hooks/foot'
-import Foot, { FOOT_CEIL, FOOT_CELL, FOOT_ROWS, crabPlaces, footClock, land } from '../hooks/foot-client'
+import { FOOT_CEIL, FOOT_CELL, FOOT_ROWS, crabPlaces } from '../hooks/foot-client'
+import { land } from '../hooks/foot-land'
+import { seated } from './foot-seat'
+import { sceneOf } from '../hooks/foot-hook'
 import Arrive, { ARRIVE_MS, arriveClock } from '../hooks/foot-arrive'
 import Far from '../hooks/foot-far'
 import type { Comer } from '../hooks/foot-arrive'
@@ -79,40 +82,6 @@ test('a crab as boxes of colour stays on its grid, in every outfit a helper may 
     }
   }
 })
-
-// The client module run by hand: a surface that keeps its state, its clock's function and its pointer's.
-function seated(props: FootProps) {
-  const kept: { tick?: () => void; point?: (event: any) => void } = {}
-  const surface: any = {
-    elements: { Box: 'Box', Text: 'Text' },
-    state: undefined,
-    columns: props.cols,
-    rows: FOOT_ROWS.rest,
-    beneath: [],
-    isWindowFocused: true,
-    isMotionReduced: false,
-    setState: (next: unknown) => void (surface.state = next),
-    every: (_: number, fn: () => void) => ((kept.tick = fn), () => undefined),
-    onPointer: (fn: (event: any) => void) => ((kept.point = fn), () => undefined),
-  }
-  // The module goes by its own clock: the test's stands in for it while it draws or ticks.
-  const clock = { now: 1_000_000 }
-  const timed = <T,>(act: () => T): T => {
-    const real = footClock.now
-    footClock.now = () => clock.now
-    try {
-      return act()
-    } finally {
-      footClock.now = real
-    }
-  }
-  const draw = (now: FootProps = props) => timed(() => JSON.stringify(Foot(now as never, surface)))
-  const tick = () => timed(() => kept.tick?.())
-  // The pointer, by the same clock.
-  const point = (event: unknown) => timed(() => kept.point?.(event))
-
-  return { surface, kept, draw, clock, tick, point }
-}
 
 // The arrival module run by hand, on the same kind of clock.
 function arriving(crabs: Comer[], cols = CELL.cols) {
@@ -312,20 +281,24 @@ test('client: the fullest scene, every helper standing and a card open, stays we
 
   expect(drawn).toContain('"key":"card"')
   expect(drawn.length).toBeLessThan(TREE_MAX / 2)
-  // The land is not the module's to draw; each step's mark is, so the pointer there is the module's to hear.
+  // The land and the marks on it are not the module's to draw (they lie under the crabs); an unseen pad over each
+  // mark is, so the pointer there is the module's to hear.
   expect(drawn).not.toContain('"key":"p0"')
-  expect(drawn).toContain('"key":"m0"')
-  expect(drawn).toContain('"key":"m23"')
+  expect(drawn).not.toContain('"key":"m0"')
+  expect(drawn).toContain('"key":"hit-s0"')
+  expect(drawn).toContain('"key":"hit-s23"')
   expect(drawn).not.toContain('"key":"helper-with-a-long-id-8-0"')
+  // The session crab's instance draws the card of whichever crab the pointer is on; a helper's draws its crab alone.
   for (const helper of foot.helpers) {
-    const one = seated({ ...foot, only: helper.id })
-    one.draw()
-    one.surface.state = { ...one.surface.state, hover: `c:${helper.id}` }
+    surface.state = { ...surface.state, hover: `c:${helper.id}` }
+    expect(draw()).toContain('"key":"card"')
+    const one = seated(sceneOf(foot, helper.id))
     const own = one.draw()
-    expect(own).toContain('"key":"card"')
+    expect(own).not.toContain('"key":"card"')
+    expect(own).not.toContain('"key":"hit-')
     expect(own).toContain(`"key":"${helper.id}-0"`)
     expect(own).not.toContain('"key":"lead-0"')
-    expect(own).not.toContain('"key":"m0"')
+    expect(own).not.toContain('"key":"hit-s0"')
     expect(own.length).toBeLessThan(TREE_MAX / 3)
   }
 })
@@ -340,29 +313,87 @@ const topOf = (drawn: string): number => {
 // A place is rounded to a thousandth of a cell.
 const HAIR = FOOT_CELL.h / 1000
 
-test('client: at rest nothing stands higher than the room the app leaves over the message box, the thought beside the head and away from the helpers', () => {
-  const tall = { run: run({ id: 'h1', look: 1, model: 'claude-fable-5-2', effort: 'max' }), motion: '' as const }
-  for (const cols of [30, 89, 122]) {
+// Every helper class beside the session crab, none to three of a class: the crab at 2 points a pixel, Fable-class 2,
+// Opus and Sonnet 1.5, Haiku 1 (species.ts).
+const CLASSES = ['claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5']
+const crowds = CLASSES.flatMap(model => [0, 1, 2, 3].map(n => Array.from({ length: n }, (_, i) => ({ run: run({ id: `h${i}`, look: i + 1, model, effort: 'max' }), motion: '' as const }))))
+// The tallest costume there could be: a held thing (class `it`, which bobs with the stride) in the grid's top row.
+const topRow = <T extends { rects: unknown[] }>(crab: T): T => ({ ...crab, rects: [...crab.rects, [14, 0, 2, 1, '#fff', 'it']] })
+// Every crab at work, its legs and what it holds moving with the stride.
+const walking = <T extends { rects: unknown[] }>(crab: T): T => ({ ...topRow(crab), isMoving: true })
+// How far over the box the unseen pads reach, in points.
+const padTopOf = (drawn: string): number => (FOOT_ROWS.rest - Math.min(...[...drawn.matchAll(/"key":"hit-[^"]*"[^}]*?"top":(-?[\d.]+)/g)].map(found => Number(found[1])))) * FOOT_CELL.h
+// The thought's pill as foot-client.tsx draws it: its width and the bubble past its side.
+const PILL_ROOM = 29 + 1
+
+// Second review (2026-12-07): walking crabs at both strides too, the pads at rest, and the pill inside the scene.
+test('client: at rest nothing stands higher than the room the app leaves over the message box, walking or not, the thought inside the scene and away from the helpers', () => {
+  for (const cols of [30, 60, 97, 122, 144]) {
     for (const at of [0, 4, 8]) {
-      for (const helpers of [[], [tall]]) {
+      for (const helpers of crowds) {
         const made = footOf(scene({ steps: steps(9, at), helpers }), cols)
-        // The tallest costume there could be: a box in the grid's top row.
-        const foot = { ...made, lead: { ...made.lead, rects: [...made.lead.rects, [14, 0, 2, 1, '#fff', 'bd']] as typeof made.lead.rects } }
-        const drawn = seated({ ...foot, only: 'lead' }).draw()
-        expect(drawn).toContain('"key":"th1"')
-        expect(topOf(drawn)).toBeLessThanOrEqual(FOOT_CEIL + HAIR)
-        for (const helper of foot.helpers) expect(topOf(seated({ ...foot, only: helper.id }).draw())).toBeLessThanOrEqual(FOOT_CEIL + HAIR)
+        const foot = { ...made, lead: walking(made.lead), helpers: made.helpers.map(walking) }
+        const lead = seated({ ...foot, only: 'lead' })
+        lead.draw()
+        for (const stride of [0, 1]) {
+          lead.surface.state = { ...lead.surface.state, stride }
+          const drawn = lead.draw()
+          expect(drawn).toContain('"key":"th1"')
+          expect(topOf(drawn)).toBeLessThanOrEqual(FOOT_CEIL + HAIR)
+          expect(padTopOf(drawn)).toBeLessThanOrEqual(FOOT_CEIL + HAIR)
+          for (const key of ['th1', 'th2', 'th3', 'th6.5', 'th13', 'th19.5']) {
+            const [left, , wide] = boxOf(drawn, key) as [number, number, number]
+            expect([key, left >= 0, left + wide <= cols + HAIR]).toEqual([key, true, true])
+          }
+          for (const helper of foot.helpers) {
+            const one = seated({ ...foot, only: helper.id })
+            one.draw()
+            one.surface.state = { ...one.surface.state, stride }
+            expect(topOf(one.draw())).toBeLessThanOrEqual(FOOT_CEIL + HAIR)
+          }
+        }
         expect(topOf(living(lifeOf({ cols, rise: foot.rise })).draw())).toBeLessThanOrEqual(FOOT_CEIL + HAIR)
-        // The pill clears the crab it belongs to and the helper beside it.
-        const [pillLeft, , pillWide] = boxOf(drawn, 'th2') as [number, number, number]
-        const lead = crabPlaces(foot, cols)[0] as { x: number }
-        const helper = crabPlaces(foot, cols)[1]
+        // The pill clears the crab it belongs to, and stands away from the helper beside it wherever that side has room.
+        const [pillLeft, , pillWide] = boxOf(lead.draw(), 'th2') as [number, number, number]
+        const [leadAt, helper] = crabPlaces(foot, cols) as { x: number }[]
+        const { x } = leadAt as { x: number }
         const mid = (pillLeft + pillWide / 2) * FOOT_CELL.w
-        expect(Math.abs(mid - lead.x)).toBeGreaterThan(20)
-        if (helper !== undefined) expect(Math.sign(mid - lead.x)).toBe(-Math.sign(helper.x - lead.x))
+        expect(Math.abs(mid - x)).toBeGreaterThan(20)
+        if (helper === undefined) continue
+        const away = -Math.sign(helper.x - x)
+        const room = away > 0 ? cols * FOOT_CELL.w - x - 15 * foot.lead.size : x - 15 * foot.lead.size
+        if (room >= PILL_ROOM) expect(Math.sign(mid - x)).toBe(away)
       }
     }
   }
+})
+
+test('arrive: a helper of every class lands under the room over the message box', () => {
+  for (const cols of [30, 97, 144]) {
+    for (const model of CLASSES) {
+      const made = footOf(scene({ helpers: [{ run: run({ id: 'h9', look: 1, model }), motion: '' }] }), cols)
+      const crab = topRow(made.helpers[0] as (typeof made.helpers)[number])
+      const place = crabPlaces(made, cols)[1] as { x: number; lift: number; edge: number }
+      const one = arriving([{ id: 'h9', size: crab.size, rects: crab.rects as Comer['rects'], ...place, way: 0, age: ARRIVE_MS - 1 }], cols)
+      expect(topOf(one.draw())).toBeLessThanOrEqual(FOOT_CEIL + HAIR)
+    }
+  }
+})
+
+// Each filled box's edges, in points: on the window's 2x screen an edge between two device pixels blurs. A glyph's
+// cell has no fill; its glyph is set crisp by the type.
+const edgesOf = (drawn: string): number[] => [...drawn.matchAll(/"left":(-?[\d.]+),"top":(-?[\d.]+),"width":([\d.]+),"height":([\d.]+),"backgroundColor"/g)]
+  .flatMap(found => [Number(found[1]) * FOOT_CELL.w, Number(found[2]) * FOOT_CELL.h, (Number(found[1]) + Number(found[3])) * FOOT_CELL.w, (Number(found[2]) + Number(found[4])) * FOOT_CELL.h])
+// A place is kept to a thousandth of a cell (a Client's tree has a size limit), so an edge may be a hundredth of a point off.
+const isHalf = (pt: number): boolean => Math.abs(pt * 2 - Math.round(pt * 2)) < 0.05
+
+test('crisp: every edge of the crabs, the land and what lives on it falls on a half point', () => {
+  const mixed = ['claude-fable-5-2', 'claude-opus-5-5', 'claude-haiku-5'].map((model, i) => ({ run: run({ id: `h${i}`, look: i + 1, model }), motion: '' as const }))
+  const made = footOf(scene({ helpers: mixed }), 97)
+  const ui = { Box: 'Box', Text: 'Text' } as never
+  const trees = [seated(sceneOf(made, 'lead')).draw(), ...made.helpers.map(helper => seated(sceneOf(made, helper.id)).draw()), JSON.stringify(land(ui, made, 97)), living(lifeOf({ cols: 97, rise: made.rise })).draw()]
+  const top = FOOT_ROWS.rest * FOOT_CELL.h
+  for (const drawn of trees) for (const edge of edgesOf(drawn)) expect(isHalf(top - edge) && isHalf(edge)).toBe(true)
 })
 
 // A box's place and size by its key, in cells.
@@ -395,18 +426,19 @@ test('client: a helper stands smaller than the session crab, by its model and ef
   expect(boxOf(landed, 'h1-0')).toHaveLength(4)
 })
 
-test('the land is the ground filled to its top, turf where the plan has walked and the path along it; no mark, well under a tree`s size', () => {
+test('the land is the turf on the box`s edge, bright where the plan has walked, quiet ahead, with the plan`s marks on it', () => {
   const ui = { Box: 'Box', Text: 'Text' } as never
   const walked = JSON.stringify(land(ui, footOf(scene({ steps: steps(24, 24), helpers: [] }), 122), 122))
   const fresh = JSON.stringify(land(ui, footOf(scene({ steps: steps(7, 0), helpers: [] }), 122), 122))
 
   expect(walked.length).toBeLessThan(TREE_MAX)
-  expect(walked).toContain('"q0"')
   expect(walked).toContain('"p0"')
-  expect(walked).not.toContain('"m0"')
-  // Turf grows only where the plan has walked: all along a plan done, nowhere past the start of one just begun.
-  expect((walked.match(/"t\d+-0"/g) ?? []).length).toBeGreaterThan(20)
-  expect((fresh.match(/"t\d+-0"/g) ?? []).length).toBeLessThan(12)
+  expect(walked).toContain('"m0"')
+  expect(walked).toContain('"m23"')
+  // Bright turf where the plan has walked: most of a plan done, little of one just begun.
+  const bright = (drawn: string): number => (drawn.match(/"backgroundColor":"#6FC593"/g) ?? []).length
+  expect(bright(walked)).toBeGreaterThan(0)
+  expect(fresh).toContain('rgba(120,150,135,0.55)')
 })
 
 test('far: two ranges of hills and their pines in light and shade, still, small', () => {
@@ -470,13 +502,11 @@ test('client: the region is the crabs alone at rest and tall only for a card', (
   expect(JSON.parse(calm.draw()).props.height).toBe(FOOT_ROWS.tall)
 })
 
-test('the foot scene stands on the strip`s own land: the same ground shape, and what lives on it goes by the hour and the work', () => {
+test('the foot scene stands on a flat path, so the crabs can be big under the room it has; what lives on it goes by the hour and the work', () => {
   const foot = footOf(scene(), CELL.cols)
 
   expect(foot.rise.length).toBeGreaterThan(150)
-  expect(Math.min(...foot.rise)).toBeGreaterThanOrEqual(0)
-  expect(Math.max(...foot.rise)).toBeLessThanOrEqual(12.5)
-  expect(new Set(foot.rise).size).toBeGreaterThan(8)
+  expect(new Set(foot.rise)).toEqual(new Set([0]))
   // What lives on it goes by the hour and by whether the session works.
   expect(foot.isNight).toBe(true)
   expect(foot.isLively).toBe(true)
@@ -577,15 +607,19 @@ test('world: the scene stands on the message box, a client with the plan and the
   await askWorld($, true)
   const foot = await $.ui.mount(FOOT as never)
   const clients = (await foot.findAll({ type: 'Client' })) as any[]
-  const client = clients.find(one => one.props.module === 'hooks/foot-client.tsx')
+  const client = clients.find(one => one.props.props?.only === 'lead')
   // Under the crabs, what lives on the ground: a module of its own, laid out by how far the plan has walked.
   // Behind the land the far hills, on it what lives there, then the crew, and over it the helpers on their way in:
   // each a module of its own.
   expect(clients.map(one => one.props.module)).toEqual(['hooks/foot-far.tsx', 'hooks/foot-life.tsx', 'hooks/foot-client.tsx', 'hooks/foot-client.tsx', 'hooks/foot-arrive.tsx'])
-  // A crab to an instance, the session's first: each is told every crab's place and only its own boxes.
-  expect(clients.slice(2, 4).map(one => one.props.props.only)).toEqual(['lead', 'a1'])
-  expect(clients[3].props.props.lead.rects).toEqual([])
-  expect(clients[3].props.props.helpers[0].rects.length).toBeGreaterThan(20)
+  // A crab to an instance, the session's last so it is painted over the others: each is told every crab's place and
+  // only its own boxes; the session crab's is told every crab's card, as it alone draws the one card.
+  expect(clients.slice(2, 4).map(one => one.props.props.only)).toEqual(['a1', 'lead'])
+  expect(clients[2].props.props.lead.rects).toEqual([])
+  expect(clients[2].props.props.helpers[0].rects.length).toBeGreaterThan(20)
+  expect(clients[2].props.props.helpers[0].lines).toEqual([])
+  expect(clients[3].props.props.helpers[0].rects).toEqual([])
+  expect(clients[3].props.props.helpers[0].lines.length).toBeGreaterThan(2)
   expect(clients[1].props.props.walked).toBeGreaterThan(0)
   // A helper is either on its way in or standing: the two modules are told the same of it.
   const helper = (client.props.props as FootProps).helpers[0]
@@ -609,6 +643,21 @@ test('world: the scene stands on the message box, a client with the plan and the
   await askWorld($, false)
   const off = await $.ui.mount(FOOT as never)
   expect((await off.drawn())?.type).toBe('engine')
+})
+
+// Every scene Client is loaded by the engine with its own imports (foot-ink, foot-lay, foot-card): each draws, not
+// only when called by hand as foot-seat.ts does (second review, item 6, 2026-12-07).
+test('world: the engine loads each Client of the scene with the files it imports, and each draws', SKINS, async ($: any, on: any) => {
+  await setup($, on)
+  await spawn($, 'Run the tests')
+  await askWorld($, true)
+  const foot = await $.ui.mount(FOOT as never)
+  for (const key of ['savvy-foot-far', 'savvy-foot-life', 'savvy-foot-a1', 'savvy-foot', 'savvy-foot-arrive']) {
+    const inside = JSON.stringify(await foot.drawn({ in: key }))
+    expect([key, inside.startsWith('{"type":"Box"')]).toEqual([key, true])
+  }
+  expect(JSON.stringify(await foot.drawn({ in: 'savvy-foot' }))).toContain('"key":"hit-')
+  expect(JSON.stringify(await foot.drawn({ in: 'savvy-foot-life' }))).toContain('"key":"pole"')
 })
 
 test('world: a helper at work is a crab on the box, not a card under the newest words; the closed look keeps its card', SKINS, async ($: any, on: any) => {

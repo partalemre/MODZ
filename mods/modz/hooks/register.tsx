@@ -1,7 +1,6 @@
-// MODZ: the one pane that opens by itself (DESIGN.md §9). It lists every mod's pane with the
-// mod's own live line, and asks the owning mod to open its pane when a row is pressed. The hub,
-// its catalog ("Modlar") and every mod's pane take turns in one panel (kit/stage.ts): whichever
-// opens last is the one shown, the rest close, so they never pile up as tabs.
+// MODZ: the one pane that opens by itself (DESIGN.md §9). It lists every mod's pane with the mod's own live line,
+// and asks the owning mod to open its pane when a row is pressed. The hub, its catalog ("Modlar") and every mod's
+// pane take turns in one panel (kit/stage.ts): whichever opens last is shown, the rest close, never piling up as tabs.
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 

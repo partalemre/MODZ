@@ -4,7 +4,8 @@ import { isWorldAsked, stripIo } from './band-io'
 import { footOf } from './foot'
 import { ARRIVE_MS } from './foot-arrive'
 import type { ArriveProps } from './foot-arrive'
-import { FOOT_ROWS, crabPlaces, land, lifeFacts } from './foot-client'
+import { FOOT_ROWS, crabPlaces } from './foot-client'
+import { land, lifeFacts } from './foot-land'
 import type { FootProps } from './foot-client'
 import type { LifeProps } from './foot-life'
 import { sceneFacts } from './strip'
@@ -30,14 +31,15 @@ const SPEC_PX = 720
 const came = new Map<string, { at: number; turn: number }>()
 let isSeated = false
 
-// The scene as one crab's instance needs it: every crab's place and size, and only its own boxes and card.
-const bare = (crab: FootProps['lead']): FootProps['lead'] => ({ ...crab, rects: [], lines: [] })
-const sceneOf = (props: FootProps, only: string): FootProps => ({
-  ...props,
-  only,
-  lead: props.lead.id === only ? props.lead : bare(props.lead),
-  helpers: props.helpers.map(crab => (crab.id === only ? crab : bare(crab))),
-})
+// The scene as one crab's instance needs it: every crab's place and size, its own boxes, and, for the session crab's
+// instance (the one that hears the pointer and draws the one card), every crab's card lines.
+const bare = (crab: FootProps['lead'], isHeard: boolean): FootProps['lead'] => ({ ...crab, rects: [], lines: isHeard ? crab.lines : [] })
+export const sceneOf = (props: FootProps, only: string): FootProps => {
+  const isHeard = only === props.lead.id
+  const own = (crab: FootProps['lead']): FootProps['lead'] => (crab.id === only ? { ...crab, lines: isHeard ? crab.lines : [] } : bare(crab, isHeard))
+
+  return { ...props, only, lead: own(props.lead), helpers: props.helpers.map(own), steps: isHeard ? props.steps : [] }
+}
 
 // Sets out the helpers not seen before, tells each crab how long until it stands, and names those still coming.
 function comers(props: FootProps, cols: number, now: number): ArriveProps {
@@ -71,7 +73,7 @@ export function onFoot(on: On): void {
     return (
       <Box width={0} height={1}>
         <Box position="absolute" anchor="above" right={BOX.right} width={cols} height={FOOT_ROWS.rest}>
-          {/* Painted in this order: the far hills (a Client that only draws, still), the land, what lives on it (another that only draws), the crew's Client once for each crab (the session crab's with the plan's marks; the pointer on a crab or a mark is its own, and each tree stays small), and over it the helpers on their way in, which draws nothing once they stand. */}
+          {/* Painted in this order: the far hills (a Client that only draws, still), the land, what lives on it (another that only draws), the crew's Client once for each crab, the helpers' first and the session crab's last, over them: it alone hears the pointer over every crab and mark (unseen pads) and draws the one card; the marks are the land's, under the crabs, and each tree stays small, and over it the helpers on their way in, which draws nothing once they stand. */}
           <Box position="absolute" left={0} bottom={0} width={cols}>
             <Client key="savvy-foot-far" module="./foot-far.tsx" props={{ cols }} width={cols} />
           </Box>
@@ -81,7 +83,7 @@ export function onFoot(on: On): void {
           <Box position="absolute" left={0} bottom={0} width={cols}>
             <Client key="savvy-foot-life" module="./foot-life.tsx" props={life} width={cols} />
           </Box>
-          {[props.lead, ...props.helpers].map(crab => (
+          {[...props.helpers, props.lead].map(crab => (
             <Box key={crab.id} position="absolute" left={0} bottom={0} width={cols}>
               <Client key={crab.id === props.lead.id ? 'savvy-foot' : `savvy-foot-${crab.id}`} module="./foot-client.tsx" props={sceneOf(props, crab.id)} width={cols} />
             </Box>

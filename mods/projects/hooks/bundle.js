@@ -2872,31 +2872,26 @@ function rowOf(ui, view, project, width) {
   })), h(Svg, {
     key: `${key}:s`,
     ...budgeted(view.motion.pic(`${key}:s`, factsPic(project, { isWide: width >= WIDE_ROW, nowMs: view.nowMs })), project)
-  })), peekOf(ui, project, view.nowMs));
+  })), stoppedLine(ui, project, view.nowMs));
+}
+const STOPPED_ROWS = 2;
+function stoppedLine(ui, project, nowMs) {
+  const { Text } = ui;
+  const stopped = stoppedAt(project);
+  if (stopped === "")
+    return null;
+  const when = project.isLive ? words().live : agoText(Date.parse(project.lastAt) || 0, nowMs);
+  return h(Text, {
+    key: "stopped",
+    dimColor: true,
+    maxLines: STOPPED_ROWS
+  }, `${when} · ${stopped}`);
 }
 function budgeted(pic, project) {
   if (project.isLive)
     return pic;
   const { isInteractive: _frame, ...still } = pic;
   return still;
-}
-const PEEK_CELLS = 76;
-function peekOf(ui, project, nowMs) {
-  const { Box, Text } = ui;
-  const stopped = stoppedAt(project);
-  if (stopped === "")
-    return null;
-  const when = project.isLive ? words().live : agoText(Date.parse(project.lastAt) || 0, nowMs);
-  return h(Box, {
-    display: "none",
-    hover: { display: "flex" },
-    flexDirection: "column",
-    borderStyle: "round",
-    borderDimColor: true,
-    paddingX: 1
-  }, h(Text, {
-    dimColor: true
-  }, when), h(Text, null, stopped.slice(0, PEEK_CELLS)));
 }
 function listPane(ui, view) {
   const { Box, Text, Svg, Button } = ui;

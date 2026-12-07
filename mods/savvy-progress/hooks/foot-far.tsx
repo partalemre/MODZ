@@ -1,5 +1,7 @@
 import type { ClientModule, ClientSurface } from 'claude-code'
 
+import { FOOT_CELL as CELL, cells } from './foot-ink'
+
 // The far air behind the foot scene (hooks/foot-hook.tsx): two ranges of hills, the nearer the darker, and a few
 // pines on the nearer one, so the ground the crabs stand on has a distance behind it. A client module only for the
 // room: a drawn tree has a size it may not pass, and the ground is most of the hook's. It keeps no clock and hears
@@ -9,8 +11,6 @@ export type FarProps = { cols: number }
 
 type Ui = Record<string, any>
 
-// The same measures as the scene's (hooks/foot-client.tsx): a client module imports nothing of the mod's.
-const CELL = { w: 8.4, h: 17 }
 const ROWS = 4
 const SAMPLE = 8
 // Each range: its height over the box's edge in points, as a base and waves of [height, length, start].
@@ -22,8 +22,7 @@ type Range = (typeof RANGES)[number]
 // A pine every so many points along the nearer range, three tiers of [width, height] narrowing upward.
 const PINES = { every: 96, from: 40, sway: 31, c: 'rgba(0,0,0,0.34)', tiers: [[8, 3], [5.6, 3], [3, 3]] } as const
 
-const cells = (n: number): number => Math.round(n * 1000) / 1000
-
+// The hills' own paint, not on half points: they are soft shapes far off, not crisp ones.
 function ink(ui: Ui, box: { key: string; x: number; lift: number; w: number; h: number; c: string }) {
   const { Box } = ui
 

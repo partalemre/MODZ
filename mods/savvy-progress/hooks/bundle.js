@@ -8621,14 +8621,18 @@ const TURF = [
   { under: 2.5, h: 3, c: "#21503A" }
 ];
 const GROUND_STEP = 1;
+const AHEAD = { turf: 2.5, c: "#1D3A2F", path: 1 };
 function land(ui, props, cols) {
   const rows = FOOT_ROWS.rest;
   const span = { to: cols * FOOT_CELL.w, walked: walkedTo(props, layout(props, cols)) };
   const coarse = runsOf(props, span, GROUND_STEP);
   return [
     ...coarse.map((run, i) => ink(ui, rows, { key: `q${i}`, x: run.x, w: run.w, lift: 0, h: run.lift, c: "inverseText" })),
-    ...coarse.flatMap((run, i) => run.isWalked ? TURF.map((band, k) => ink(ui, rows, { key: `t${k}-${i}`, x: run.x, w: run.w, lift: Math.max(0, run.lift - band.under - band.h), h: Math.min(band.h, Math.max(0, run.lift - band.under)), c: band.c })) : []),
-    ...runsOf(props, span, PATH_STEP).map((run, i) => ink(ui, rows, { key: `p${i}`, x: run.x, w: run.w, lift: run.lift - PATH_PT / 2, h: PATH_PT, c: run.isWalked ? INK.ok : "inactive" }))
+    ...coarse.flatMap((run, i) => run.isWalked ? TURF.map((band, k) => ink(ui, rows, { key: `t${k}-${i}`, x: run.x, w: run.w, lift: Math.max(0, run.lift - band.under - band.h), h: Math.min(band.h, Math.max(0, run.lift - band.under)), c: band.c })) : [ink(ui, rows, { key: `u${i}`, x: run.x, w: run.w, lift: Math.max(0, run.lift - AHEAD.turf), h: Math.min(AHEAD.turf, run.lift), c: AHEAD.c })]),
+    ...runsOf(props, span, PATH_STEP).map((run, i) => {
+      const thick = run.isWalked ? PATH_PT : AHEAD.path;
+      return ink(ui, rows, { key: `p${i}`, x: run.x, w: run.w, lift: run.lift - thick / 2, h: thick, c: run.isWalked ? INK.ok : "inactive" });
+    })
   ];
 }
 function lifeFacts(props, cols) {

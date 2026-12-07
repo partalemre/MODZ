@@ -213,7 +213,8 @@ function marks(ui: Ui, props: FootProps, room: Room) {
   return props.steps.flatMap((step, i) => {
     const at = { x: lay.steps[i] ?? 0, lift: pathAt(props, lay.steps[i] ?? 0) }
     const set = (part: string, of: keyof typeof GLYPH, c: string) => glyph(ui, room.rows, { ...at, key: `m${i}${part}`, of, c })
-    if (step.state === 'now') return [set('', 'disc', INK.run), set('i', 'dot', 'inverseText')]
+    // The crab stands on the step under way, so its mark is a dot in the work's ink, not a disc hidden under it.
+    if (step.state === 'now') return [set('', 'dot', INK.run)]
     if (step.state === 'next') return [set('', 'dot', 'inactive')]
 
     return isPlain ? [set('', 'dot', INK.ok)] : [set('', 'disc', INK.okDeep), set('t', 'tick', INK.ok)]
@@ -242,6 +243,8 @@ const TURF = [
   { under: 2.5, h: 3, c: '#21503A' },
 ] as const
 const GROUND_STEP = 1
+// Ahead of the plan the ground is alive too, only quieter: a thin dark turf and a path half as thick.
+const AHEAD = { turf: 2.5, c: '#1D3A2F', path: 1 } as const
 
 /**
  * The land, as boxes in a room `FOOT_ROWS.rest` tall: the ground from the box's edge up to its top in the page's own
@@ -256,8 +259,12 @@ export function land(ui: Ui, props: FootProps, cols: number) {
 
   return [
     ...coarse.map((run, i) => ink(ui, rows, { key: `q${i}`, x: run.x, w: run.w, lift: 0, h: run.lift, c: 'inverseText' })),
-    ...coarse.flatMap((run, i) => (run.isWalked ? TURF.map((band, k) => ink(ui, rows, { key: `t${k}-${i}`, x: run.x, w: run.w, lift: Math.max(0, run.lift - band.under - band.h), h: Math.min(band.h, Math.max(0, run.lift - band.under)), c: band.c })) : [])),
-    ...runsOf(props, span, PATH_STEP).map((run, i) => ink(ui, rows, { key: `p${i}`, x: run.x, w: run.w, lift: run.lift - PATH_PT / 2, h: PATH_PT, c: run.isWalked ? INK.ok : 'inactive' })),
+    ...coarse.flatMap((run, i) => (run.isWalked ? TURF.map((band, k) => ink(ui, rows, { key: `t${k}-${i}`, x: run.x, w: run.w, lift: Math.max(0, run.lift - band.under - band.h), h: Math.min(band.h, Math.max(0, run.lift - band.under)), c: band.c })) : [ink(ui, rows, { key: `u${i}`, x: run.x, w: run.w, lift: Math.max(0, run.lift - AHEAD.turf), h: Math.min(AHEAD.turf, run.lift), c: AHEAD.c })])),
+    ...runsOf(props, span, PATH_STEP).map((run, i) => {
+      const thick = run.isWalked ? PATH_PT : AHEAD.path
+
+      return ink(ui, rows, { key: `p${i}`, x: run.x, w: run.w, lift: run.lift - thick / 2, h: thick, c: run.isWalked ? INK.ok : 'inactive' })
+    }),
   ]
 }
 

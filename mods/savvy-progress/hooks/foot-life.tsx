@@ -22,7 +22,7 @@ const REST_EVERY = 9
 const SPACING = 27
 const EDGE = 12
 const KINDS = ['tuft', 'flower', 'tuft', 'bush', 'tuft', 'bloom', 'stone', 'tuft'] as const
-const INK = { grass: '#5FA86A', deep: '#3F8A5A', pink: '#E07BC0', gold: '#E9B949', glow: '#F2DE7A', ok: '#6FC593', run: '#B19CF3' }
+const INK = { grass: '#5FA86A', deep: '#3F8A5A', pink: '#E07BC0', gold: '#E9B949', glow: '#F2DE7A', ok: '#6FC593', run: '#B19CF3', rest: '#3F6B56', restDeep: '#2F5444' }
 // Each glyph with where its middle lies in its cell, in points from the cell's left and bottom (measured in the app).
 const GLYPH = { flower: { ch: '✿', cx: 4.75, cy: 7.25 }, bloom: { ch: '❀', cx: 4.75, cy: 7.25 }, club: { ch: '♣', cx: 4.5, cy: 8.5 } } as const
 
@@ -77,14 +77,14 @@ function flower(ui: Ui, at: At & { key: string; lean: number; of: 'flower' | 'bl
   const head = at.isOut ? (at.of === 'flower' ? INK.pink : INK.gold) : 'inactive'
 
   return [
-    ink(ui, { key: `${at.key}s`, x: at.x - 0.5, lift: at.lift, w: 1, h: STEM, c: at.isOut ? INK.deep : 'inactive' }),
+    ink(ui, { key: `${at.key}s`, x: at.x - 0.5, lift: at.lift, w: 1, h: STEM, c: at.isOut ? INK.deep : INK.rest }),
     glyph(ui, { key: `${at.key}h`, x: at.x + at.lean, lift: at.lift + STEM + 2.5, of: at.of, c: head }),
   ]
 }
 
 const bush = (ui: Ui, at: At & { key: string; isOut: boolean }) => [
-  glyph(ui, { key: `${at.key}a`, x: at.x - 3, lift: at.lift + 3.5, of: 'club', c: at.isOut ? INK.deep : 'subtle' }),
-  glyph(ui, { key: `${at.key}b`, x: at.x + 3, lift: at.lift + 4.5, of: 'club', c: at.isOut ? INK.grass : 'subtle' }),
+  glyph(ui, { key: `${at.key}a`, x: at.x - 3, lift: at.lift + 3.5, of: 'club', c: at.isOut ? INK.deep : INK.restDeep }),
+  glyph(ui, { key: `${at.key}b`, x: at.x + 3, lift: at.lift + 4.5, of: 'club', c: at.isOut ? INK.grass : INK.rest }),
 ]
 
 const stone = (ui: Ui, at: At & { key: string }) => [
@@ -107,7 +107,7 @@ function growth(ui: Ui, props: LifeProps, t: number) {
     if (kind === 'bush') return bush(ui, { ...at, isOut })
     if (kind === 'stone') return stone(ui, at)
 
-    return tuft(ui, { ...at, lean, c: isOut ? INK.grass : 'inactive' })
+    return tuft(ui, { ...at, lean, c: isOut ? INK.grass : INK.rest })
   })
 }
 

@@ -1,6 +1,6 @@
 import { expect } from 'claude-code/testing'
 
-import { finish, modelStep, setup, test } from './fixtures'
+import { finish, modelStep, setup, test, tool } from './fixtures'
 
 // Every row of a long chat once read where the helpers stand, so each helper's move redrew hundreds of rows through
 // every mod's draw (the hooks worker ran past its budget, 2026-12-07). A row without a helper reads nothing that moves.
@@ -50,9 +50,9 @@ test('a helper that starts, works, moves down the chat and ends redraws its own 
 
   await startAgent($, 'tu-other', 'Second look')
   await modelStep($, 'a1')
-  await $.tool.call({ tool: 'Read', file_path: '/w/a.ts', agentId: 'a1' })
+  await tool($, { tool: 'Read', file_path: '/w/a.ts', agentId: 'a1' })
   // The main loop's own call: the helpers at work move down to it.
-  await $.tool.call({ tool: 'Read', file_path: '/w/b.ts', tool_use_id: 'tu-main' } as any)
+  await tool($, { tool: 'Read', file_path: '/w/b.ts', tool_use_id: 'tu-main' })
   await finish($, 'a1')
   for (const ui of mounted) await ui.drawn()
 

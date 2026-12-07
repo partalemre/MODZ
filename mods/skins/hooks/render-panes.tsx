@@ -63,7 +63,7 @@ export async function settingsView(host: SettingsHost, e: Frozen<RenderInput<'Pa
   const isLight = await host.isLight()
   const names = skinNames(custom)
   const skins = names.flatMap(name => resolveSkin(name, custom) ?? []).map(one => forTheme(one, isLight))
-  const model = { names, editing, width: e.props.bodyColumns, swatches: swatchesOf(skins) }
+  const model = { names, editing, width: e.props.bodyColumns, swatches: swatchesOf(skins), weather: await host.weather() }
 
   const home = (await host.isHubOn()) ? host.ports.home : undefined
 

@@ -6,6 +6,7 @@ import { BUILTIN_TYPES, mergeTypes, parseAgentFile } from './agent-types'
 import { kindOf, withStates } from './crew-state'
 import { crewOf } from './main-run'
 import { onBackdrop } from './backdrop'
+import { onWeatherAnswer } from './band-io'
 import { onBand } from './band'
 import { onDispatch } from './offer'
 import { onEvents } from './events'
@@ -269,6 +270,7 @@ export const register: Register = (on, options) => {
   onDispatch(on)
   onBand(on, { isCrabInBand: options.crabInBand === true })
   onBackdrop(on)
+  onWeatherAnswer(on)
   onFoot(on)
   onPresence(on)
   onHubSources(on)

@@ -391,7 +391,8 @@ declare module 'claude-code' {
     'hud-pro': { pace: { window: string; fullAt: number | null } | null }
     // The skins mod's prefs: with `world` on, its look names the world as the backdrop and the strip is drawn open
     // over it (hooks/band.tsx reads it).
-    skins: { prefs: { world?: boolean } }
+    // Its `weather`: the person's answer to the real-weather question (skins' hooks/weather-pref.ts).
+    skins: { prefs: { world?: boolean }; weather: 'on' | 'off' | 'unasked' }
     'plan-steps': { tasks: { id: string; subject: string; status: string }[] }
     // Who else works on this project (transceiver's hooks/team.ts); the session strip's teammate chip reads it.
     transceiver: {

@@ -1,11 +1,15 @@
 // The hub's own panes in the one panel (DESIGN.md §9): the hub, its catalog and its two side panes take turns, the
 // one asked for shown and the rest closed. Apart from register.tsx so upkeep.tsx can lead back to the hub too.
+import { atom, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
+import { diskOf } from './disk'
 import type { Drawing } from './draw'
 import { MODS_PANE, SIDE_PANES } from './hub'
 import { HUB_PANE, paneOf } from './kit/stage'
+import { isSame } from './kit/same'
 import { stableDrawings } from './kit/stable'
+import { keepMarket, keptMarket, marketOf } from './market'
 import { catalogWords, paneWords } from './words'
 
 const TITLE = 'modz'
@@ -15,6 +19,22 @@ const TITLE = 'modz'
 export const titleOf = (pane: string | null): string => (pane === null || pane === HUB_PANE ? TITLE : `${TITLE} · ${paneWords(pane).title}`)
 // State refs live in each file that reads them: the engine follows literals, not imports.
 const STAGE = { plugin: 'modz', key: 'stage' } as const
+
+// Moved to redraw the hub (cards.ts reads it the same way).
+const beatAtom = atom({ plugin: 'modz', key: 'beat' } as const, 0)
+
+// The hub draws the catalog it kept at once (market.ts marketSoon); as it comes forward the catalog is read anew, after
+// the open, and a changed one redraws it. Not from a draw: there the engine refuses the write.
+function freshMarket($: EngineInterface): void {
+  const before = keptMarket()
+  $.clock.after(0, () =>
+    void marketOf(diskOf($))
+      .then(async market => {
+        keepMarket(market)
+        if (before !== null && !isSame(market, before)) await update($, beatAtom, n => n + 1)
+      })
+      .catch(cause => $.ui.log(`modz: the catalog could not be read anew: ${String(cause)}`, { to: 'debug' })))
+}
 
 // The hub's and the catalog's drawings, kept per what they show (stable.ts); forgotten when the pane opens again.
 export const hubDrawings = stableDrawings<Drawing>()
@@ -44,6 +64,7 @@ export async function show($: EngineInterface, pane: string, isFocused = true): 
   // A pane that cannot be listed has none to close.
   const up = new Set((await $.ui.panes().catch(() => [])).map(each => each.id))
   for (const own of [MODS_PANE, ...SIDE_PANES]) if (up.has(own)) await closeQuietly($, own)
+  if (pane === HUB_PANE) freshMarket($)
 }
 
 export const openHub = ($: EngineInterface) => show($, HUB_PANE)

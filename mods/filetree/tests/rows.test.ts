@@ -34,9 +34,10 @@ test('a name keeps its room: the date goes first, then the middle of the name', 
 test('a calm indent and one fixed mark box, so files and folders at one depth line up; no guide lines', () => {
   const file = desktopRow(ctxOf(40), { node: fileAt('a.ts'), depth: 2, open: false } as any)
   const dir = desktopRow(ctxOf(40), { node: { ...fileAt('src'), kind: 'dir' }, depth: 2, open: true } as any)
-  expect(file.left.slice(0, 2).map(s => s.cells)).toEqual([4, 5])
-  expect(dir.left.slice(0, 2).map(s => s.cells)).toEqual([4, 5])
-  expect(file.left[1]?.t).toBe('TS')
+  expect(file.left.slice(0, 2).map(s => s.cells)).toEqual([4, 2])
+  expect(dir.left.slice(0, 2).map(s => s.cells)).toEqual([4, 2])
+  // No kind letters: the cells are left blank.
+  expect(file.left[1]?.t).toBe('')
   expect(dir.left[1]?.t).toBe('▾')
   expect(JSON.stringify([file, dir])).not.toContain('│')
 })

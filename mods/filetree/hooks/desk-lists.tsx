@@ -11,7 +11,8 @@ type Ui = ElementTable<'desktop'>
 
 // What every file row on the page needs: its card, the clock its age is told by, how it opens.
 // `ground`: the page's colour, painted under a floating card.
-export type RefCtx = { peeks: Record<string, Peek>; now: number; isCardless: boolean; open: (path: string) => void; ground?: string }
+// `cwd`: the session's folder (the tree's root): a file inside it is left to the app to open in Claude (kit/file-side.ts).
+export type RefCtx = { peeks: Record<string, Peek>; now: number; isCardless: boolean; cwd: string; editor?: string; open: (path: string) => void; ground?: string }
 
 // The keys: one list's file is never another list's, so a file in two lists keeps two presses.
 function fileRow(ui: Ui, item: FileItem, at: { list: string; ctx: RefCtx; isAbove: boolean }): RenderElement {
@@ -22,6 +23,8 @@ function fileRow(ui: Ui, item: FileItem, at: { list: string; ctx: RefCtx; isAbov
   return fileRef(ui, {
     path: item.id,
     key: `${at.list}:${item.id}`,
+    cwd: ctx.cwd,
+    ...(ctx.editor ? { editor: ctx.editor } : {}),
     onOpen: () => ctx.open(item.id),
     now: ctx.now,
     isCardless: ctx.isCardless,

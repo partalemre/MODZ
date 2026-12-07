@@ -207,8 +207,6 @@ const EN$2 = {
     unselect: "Clear selection",
     more: "More options"
   },
-  whileFocused: "With the tree focused:",
-  shortcuts: ["refresh", "collapse", "size/date", "hidden", "parent folder", "project", "clear selection"],
   months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
   day: (day, month) => `${month} ${day}`,
   dayOfYear: (dayText, year) => `${dayText}, ${year}`,
@@ -262,7 +260,7 @@ const TR$2 = {
   pillDone: { read: "Açıldı", edit: "Düzenlendi", commit: "Kaydedildi" },
   rowLive: { read: "okunuyor", edit: "düzenleniyor" },
   rowCommitted: "kaydedildi",
-  rowStaged: "kayda seçildi",
+  rowStaged: "kaydetmeye hazır",
   emptyFolder: "boş klasör",
   changes: (n) => `${n} değişiklik`,
   cleanNoChanges: "hepsi kayıtlı, değişiklik yok",
@@ -291,8 +289,6 @@ const TR$2 = {
     unselect: "Seçimi kaldır",
     more: "Diğer seçenekler"
   },
-  whileFocused: "Ağaç seçiliyken:",
-  shortcuts: ["yenile", "daralt", "boyut/tarih", "gizliler", "üst klasör", "proje", "seçimi kaldır"],
   months: ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"],
   day: (day, month) => `${day} ${month}`,
   dayOfYear: (dayText, year) => `${dayText} ${year}`,
@@ -1234,14 +1230,16 @@ async function flash(h, tones) {
   });
 }
 
-const EDITORS = ["Antigravity", "Cursor", "Visual Studio Code", "Zed", "TextEdit"];
+const EDITORS = ["Antigravity IDE", "Antigravity", "Cursor", "Visual Studio Code", "Zed", "TextEdit"];
 const FILE_ONLY = new Set(["TextEdit"]);
 const XCODE_NAME = /^xcode/i;
 const XCODE_ID = "com.apple.dt.Xcode";
-const XCODE_FOLDER = /\.(xcodeproj|xcworkspace|playground)\/?$/i;
+const BUNDLE = /\.(app|prefPane|saver|xcodeproj|xcworkspace|playground|xcassets|xcdatamodeld|docc)\/?$/i;
 const PICTURE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp|pdf|ico|icns|psd)$/i;
 const MEDIA = /\.(mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg)$/i;
-const OWN_APP = /\.(zip|gz|tgz|bz2|xz|7z|rar|tar|woff2?|ttf|otf|dmg|pkg|docx?|xlsx?|pptx?|numbers|pages|key|sketch|fig|flp)$/i;
+const INSTALLER = /\.(pkg|mpkg|dmg)$/i;
+const ARCHIVE$1 = /\.(zip|gz|tgz|bz2|xz|7z|rar|tar)$/i;
+const OWN_APP = /\.(woff2?|ttf|otf|docx?|xlsx?|pptx?|numbers|pages|key|sketch|fig|flp)$/i;
 const PLIST_BUDDY = "/usr/libexec/PlistBuddy";
 const PLIST_MS = 3000;
 const APP_DIRS = ["/Applications", "/System/Applications"];
@@ -1250,10 +1248,14 @@ function openerKind(path) {
     return "picture";
   if (MEDIA.test(path))
     return "media";
+  if (INSTALLER.test(path))
+    return "installer";
+  if (ARCHIVE$1.test(path))
+    return "archive";
   return OWN_APP.test(path) ? "own" : "editor";
 }
 const isXcodeName = (name) => XCODE_NAME.test(name);
-const isXcodeFolder = (path) => XCODE_FOLDER.test(path);
+const isBundle = (path) => BUNDLE.test(path);
 function editorOrder(chosen, isDir) {
   const order = [chosen, ...EDITORS].filter((app, i, all) => all.indexOf(app) === i && !isXcodeName(app));
   return isDir ? order.filter((app) => !FILE_ONLY.has(app)) : order;
@@ -1286,22 +1288,35 @@ async function editorFor(io, order) {
   }
   return null;
 }
+const reveal$1 = (path) => ["open", "-R", "--", path];
 async function macArgv(io, req) {
   const { path } = req;
+  if (isBundle(path))
+    return { argv: reveal$1(path) };
   const kind = req.isDir ? "editor" : openerKind(path);
+  if (kind === "installer")
+    return { refused: "installer" };
+  if (kind === "archive")
+    return { argv: reveal$1(path) };
   if (kind === "picture")
-    return ["open", "-a", "Preview", "--", path];
+    return { argv: ["open", "-a", "Preview", "--", path] };
   if (kind === "media")
-    return ["open", "-a", "QuickTime Player", "--", path];
+    return { argv: ["open", "-a", "QuickTime Player", "--", path] };
   if (kind === "own")
-    return ["open", "--", path];
+    return { argv: ["open", "--", path] };
   const app = await editorFor(io, editorOrder(req.chosen, req.isDir));
-  if (app !== null)
-    return ["open", "-a", app, "--", path];
-  return req.isDir && !isXcodeFolder(path) ? ["open", "--", path] : null;
+  return app === null ? { argv: reveal$1(path), isShownOnly: true } : { argv: ["open", "-a", app, "--", path] };
 }
 
-const DEFAULT_EDITOR = "Antigravity";
+let current = "en";
+const langOf = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
+function setLang(value) {
+  current = langOf(value);
+  return current;
+}
+const pick = (table) => table[current];
+
+const DEFAULT_EDITOR = "Antigravity IDE";
 const WEB = /^https?:\/\//i;
 const OPEN_MS = 1e4;
 const LINUX_LAUNCH = 'setsid -f -w "$@" </dev/null >/dev/null 2>&1 & p=$!; sleep 1; kill -0 "$p" 2>/dev/null && exit 0; wait "$p"';
@@ -1340,6 +1355,19 @@ function chosenEditor(setting) {
   const name = typeof setting === "string" ? setting.trim().replace(/\.app$/i, "") : "";
   return name === "" || isXcodeName(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
 }
+const NOTES = {
+  en: {
+    shown: "No installed editor opens this file, so Finder shows it. Set MODZ_OPEN_WITH to the app you want.",
+    refused: "Installers (.pkg, .dmg) are never opened from here. Open it from Finder if you trust it.",
+    busy: "The editor did not answer in 3 seconds. The file may have opened; nothing else was tried."
+  },
+  tr: {
+    shown: "Bu dosyayı açan bir düzenleyici yüklü değil, Finder gösteriyor. İstediğin uygulamayı MODZ_OPEN_WITH ile seç.",
+    refused: "Kurulum dosyaları (.pkg, .dmg) buradan hiç açılmaz. Güveniyorsan Finder’dan kendin aç.",
+    busy: "Düzenleyici 3 saniyede yanıt vermedi. Dosya açılmış olabilir; başka bir şey denenmedi."
+  }
+};
+const noteOf$1 = (why) => pick(NOTES)[why];
 async function openArgv(io, req) {
   const { target } = req;
   if (WEB.test(target))
@@ -1351,8 +1379,10 @@ async function openArgv(io, req) {
     return { ok: false, why: "missing" };
   if (io.os !== "darwin")
     return openCommand(io.os, target);
-  const argv = await macArgv(io, { path: target, chosen: chosenEditor(req.setting), isDir: stat.kind === "dir" });
-  return argv === null ? { ok: false, why: "failed", detail: "no editor but Xcode would open it" } : { argv, init: { timeoutMs: OPEN_MS } };
+  const plan = await macArgv(io, { path: target, chosen: chosenEditor(req.setting), isDir: stat.kind === "dir" });
+  if ("refused" in plan)
+    return { ok: false, why: "refused", note: noteOf$1("refused") };
+  return { argv: plan.argv, init: { timeoutMs: OPEN_MS }, ..."isShownOnly" in plan ? { isShownOnly: true } : {} };
 }
 async function openPath(io, req) {
   const cmd = await openArgv(io, req);
@@ -1361,13 +1391,25 @@ async function openPath(io, req) {
   try {
     const run = await io.run(cmd.argv, cmd.init);
     if (run.exitCode === 0)
-      return { ok: true };
+      return cmd.isShownOnly ? { ok: false, why: "shown", note: noteOf$1("shown") } : { ok: true };
     const detail = run.stderr.trim().split(`
 `)[0] ?? "";
     return { ok: false, why: "failed", exitCode: run.exitCode, ...detail === "" ? {} : { detail } };
   } catch (error) {
     return { ok: false, why: "failed", detail: error instanceof Error ? error.message : String(error) };
   }
+}
+function opensWith(path, editor) {
+  if (isBundle(path))
+    return "Finder";
+  const kind = openerKind(path);
+  if (kind === "picture")
+    return "Preview";
+  if (kind === "media")
+    return "QuickTime Player";
+  if (kind === "archive")
+    return "Finder";
+  return kind === "editor" ? editor ?? null : null;
 }
 
 const UNAME_MS = 3000;
@@ -1436,6 +1478,8 @@ async function openFile(h, path) {
     return;
   if (done.why === "missing")
     h.toast(words().fileGone(path));
+  else if (done.note !== undefined)
+    h.toast(done.note);
   else {
     const why = done.detail ?? (done.exitCode === undefined ? "" : words().exitCode(done.exitCode));
     h.toast(why === "" ? words().notOpened(path) : `${words().notOpened(path)}: ${why}`);
@@ -1666,7 +1710,7 @@ const TR_VERBS = {
   reset: { running: "bir kayda dönülüyor", done: "kayda dönüldü" },
   restore: { running: "geri yükleniyor", done: "geri yüklendi" },
   revert: { running: "bir kayıt geri alınıyor", done: "kayıt geri alındı" },
-  add: { running: "kaydedilecekler seçiliyor", done: "kayda seçildi" },
+  add: { running: "kaydedilecekler seçiliyor", done: "kaydetmeye hazır" },
   rm: { running: "siliniyor", done: "silindi" },
   mv: { running: "taşınıyor", done: "taşındı" },
   tag: { running: "sürüm etiketleniyor", done: "sürüm etiketlendi" },
@@ -3556,69 +3600,6 @@ function footer(ui, s, chip) {
   }), chip);
 }
 
-const files = (n) => count$1(n, "file", "files");
-const EN = {
-  onBranch: (branch) => `Line of work (branch): ${branch}`,
-  unsaved: (n) => `${files(n)} changed and not saved yet`,
-  allSaved: "everything is saved",
-  noRepo: "This folder has no version history (git), so changes are not tracked.",
-  touchedTitle: "Touched by Claude this turn",
-  touchedNone: "Claude has not touched a file this turn yet.",
-  changedTitle: "Changed since the last saved version",
-  foundTitle: (n, cut) => `Found · ${n} files${cut === null ? "" : `, the first ${cut} shown`}`,
-  hiddenFound: (n) => `${n} more in hidden files and folders, which are off:`,
-  foundNone: "No file matches.",
-  treeTitle: "All files",
-  hiddenShown: "hidden files and folders shown",
-  hiddenHidden: "hidden files and folders (.git, .claude…) not shown",
-  moreRows: (n) => `${n} more rows: use Find a file`,
-  moreRowsFound: (n) => `${n} more rows`,
-  did: { read: "read", edit: "changed", commit: "saved" },
-  rowChanged: "changed",
-  rowNew: "new",
-  rowGone: "deleted",
-  dirChanged: (n) => `${n} changed`,
-  doing: { read: "reading", edit: "changing", commit: "saving" },
-  readsThisTurn: (n) => `Files read this turn took ${n} word pieces (tokens) of the chat's memory`,
-  readsSession: (n) => `${n} this session`,
-  tokens: (n) => `${n} tokens`
-};
-const TR = {
-  onBranch: (branch) => `Çalışma dalı (branch): ${branch}`,
-  unsaved: (n) => `${n} dosya değişti, henüz kaydedilmedi`,
-  allSaved: "hepsi kayıtlı",
-  noRepo: "Bu klasörde sürüm geçmişi (git) yok, değişiklikler izlenmiyor.",
-  touchedTitle: "Claude'un bu turda dokundukları",
-  touchedNone: "Claude bu turda henüz bir dosyaya dokunmadı.",
-  changedTitle: "Son kayıttan beri değişenler",
-  foundTitle: (n, cut) => `Bulunanlar · ${n} dosya${cut === null ? "" : `, ilk ${cut} gösteriliyor`}`,
-  hiddenFound: (n) => `${n} eşleşme daha gizli dosya ve klasörlerde, onlar kapalı:`,
-  foundNone: "Eşleşen dosya yok.",
-  treeTitle: "Tüm dosyalar",
-  hiddenShown: "gizli dosya ve klasörler gösteriliyor",
-  hiddenHidden: "gizli dosya ve klasörler (.git, .claude…) gösterilmiyor",
-  moreRows: (n) => `${n} satır daha: "Dosya bul"u kullan`,
-  moreRowsFound: (n) => `${n} satır daha`,
-  did: { read: "okudu", edit: "değiştirdi", commit: "kaydetti" },
-  rowChanged: "değişti",
-  rowNew: "yeni",
-  rowGone: "silindi",
-  dirChanged: (n) => `${n} değişti`,
-  doing: { read: "okuyor", edit: "değiştiriyor", commit: "kaydediyor" },
-  readsThisTurn: (n) => `Bu turda okunan dosyalar sohbetin hafızasında ${n} kelime parçası (token) yer tuttu`,
-  readsSession: (n) => `oturumun tamamında ${n}`,
-  tokens: (n) => `${n} token`
-};
-const deskWords = () => pick$1({ en: EN, tr: TR });
-
-let current = "en";
-const langOf = (value) => typeof value === "string" && /^tr/i.test(value.trim()) ? "tr" : "en";
-function setLang(value) {
-  current = langOf(value);
-  return current;
-}
-const pick = (table) => table[current];
-
 const STAGGER_MS = 45;
 const EASE = "cubic-bezier(.2,.8,.2,1)";
 const INK = (cls) => `.${cls}{fill:#fff}@media (prefers-color-scheme: light){.${cls}{fill:#000}}`;
@@ -3701,16 +3682,7 @@ function paletteOf(isLight) {
 }
 const DARK = paletteOf(false);
 const LIGHT = paletteOf(true);
-const palette = (isLight) => isLight ? LIGHT : DARK;
-const KIND_ROLE = {
-  code: "warn",
-  py: "read",
-  doc: null,
-  data: "ok",
-  pdf: "danger",
-  img: "plan",
-  misc: null
-};
+const palette = (isLight) => DARK;
 const OWN_BADGES = {
   doc: { dark: { fg: "#B8AADA", tint: alphaOf("#B8AADA", DARK_ALPHA.tint) }, light: { fg: "#5A4691", tint: alphaOf("#5A4691", LIGHT_ALPHA.tint) } },
   misc: { dark: { fg: DARK.mid, tint: DARK.track }, light: { fg: LIGHT.mid, tint: LIGHT.track } }
@@ -3756,17 +3728,9 @@ function fileType(name) {
   const label = isGit ? "GIT" : EXT_LABEL[ext] ?? [...ext].slice(0, BADGE_CHARS).join("").toUpperCase();
   return { kind, label: label || "·" };
 }
-function badgeColors(kind, isLight) {
-  const owner = KIND_ROLE[kind];
-  if (owner !== null) {
-    const { fg, tint } = palette(isLight).roles[owner];
-    return { fg, tint };
-  }
-  return OWN_BADGES[kind === "doc" ? "doc" : "misc"][isLight ? "light" : "dark"];
-}
 const kebab = (name) => name.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`);
 function paintVars(isLight) {
-  const p = palette(isLight);
+  const p = palette();
   const vars = {};
   const { roles, ...neutrals } = p;
   for (const [name, hex] of Object.entries(neutrals))
@@ -3783,12 +3747,16 @@ function paintVars(isLight) {
   }
   return vars;
 }
-Object.keys(paintVars(false));
+Object.keys(paintVars());
 
 const PEEK = { lines: 8, cols: 72, headBytes: 4096, wholeMax: 16384, thumbPx: 240, thumbMax: 48000, pathCols: 48 };
-const SECRET_NAME = /^(\.env(?!\.(example|sample|template|dist)$)(\..+)?|\.envrc|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.git-credentials|\.credentials\.json|\.claude\.json|\.htpasswd|\.zshrc|\.zprofile|\.zshenv|\.bashrc|\.bash_profile|\.profile|id_(rsa|dsa|ecdsa|ed25519)(\..+)?|credentials(\..+)?|secrets?(\..+)?|.*\.(pem|key|p12|pfx|jks|keystore|ovpn|kdbx|asc|gpg|tfvars)|service[-_]?account.*\.json)$/i;
-const SECRET_DIR = /(^|\/)(\.ssh|\.gnupg|\.aws|\.docker|\.kube)\/|(^|\/)\.config\/gh\/hosts\.yml$/;
-const SECRET_TEXT = /-----BEGIN |\bsk-[A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bxox[abprs]-[A-Za-z0-9-]{10,}|\bAKIA[0-9A-Z]{16}\b|\b[A-Z0-9_]*(KEY|TOKEN|SECRET|PASSWORD)\b\s*[=:]\s*['"]?[^\s'"]{4,}/;
+const SECRET_NAME = /^(\.env(?!\.(example|sample|template|dist)$)(\..+)?|\.envrc|\.dev\.vars|\.vault-token|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.git-credentials|\.credentials\.json|\.claude\.json|\.htpasswd|\.zshrc|\.zprofile|\.zshenv|\.bashrc|\.bash_profile|\.profile|terraform\.tfstate(\..+)?|id_(rsa|dsa|ecdsa|ed25519)(\..+)?|credentials(\..+)?|secrets?(\..+)?|.*\.(pem|key|p12|pfx|jks|keystore|ovpn|kdbx|asc|gpg|tfvars)|service[-_]?account.*\.json)$/i;
+const SECRET_DIR = /(^|\/)(\.ssh|\.gnupg|\.aws|\.docker|\.kube)\/|(^|\/)\.config\/gh\/hosts\.yml$|(^|\/)\.claude\/settings[^/]*\.json$/i;
+const TOKEN_SHAPE = /-----BEGIN |\bsk-[A-Za-z0-9_-]{16,}|\bsk_(live|test)_[A-Za-z0-9]{10,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bxox[abprs]-[A-Za-z0-9-]{10,}|\bAKIA[0-9A-Z]{16}\b|\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/;
+const KEY_NAME = String.raw`[\w.-]*(?:token|secret|passw(?:or)?d|auth(?!or(?:s|ed)?\b)|[a-z0-9][_.-]?key\b|\bkey[_.-]\w)[\w.-]*`;
+const CODE_WORD = "string|number|boolean|any|unknown|null|undefined|true|false|none";
+const KEY_VALUE = String.raw`(?:["'][^"'\n]{4,}["']|(?!(?:${CODE_WORD})\b)(?![\d_.]+[ \t]*$)[^\s"'#,;(){}<>]{4,}[ \t]*(?:#.*)?$)`;
+const KEY_LINE = new RegExp(String.raw`["']?${KEY_NAME}["']?\s*[:=]\s*${KEY_VALUE}`, "im");
 const IMAGE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp)$/i;
 const KNOWN_BINARY = /\.(pdf|zip|gz|tgz|bz2|xz|7z|rar|tar|mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg|woff2?|ttf|otf|ico|icns|dmg|pkg|exe|dll|so|dylib|wasm|sqlite3?|db|jar|class|o|a|bin|psd|sketch|fig|docx?|xlsx?|pptx?|numbers|pages|flp)$/i;
 const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u2028\u2029]/g;
@@ -3802,7 +3770,7 @@ const YEAR_DAYS = 365;
 const isSecretPath = (path) => SECRET_NAME.test(path.split("/").pop() ?? path) || SECRET_DIR.test(path);
 const isImagePath = (path) => IMAGE.test(path);
 const isKnownBinary = (path) => KNOWN_BINARY.test(path);
-const looksSecret = (text) => SECRET_TEXT.test(text);
+const looksSecret = (text) => TOKEN_SHAPE.test(text) || KEY_LINE.test(text);
 const BAD_CHAR_SHARE = 50;
 const looksBinary = (text) => text.includes("\x00") || (text.match(/\uFFFD/g)?.length ?? 0) > text.length / BAD_CHAR_SHARE;
 function firstLines(text, cap = PEEK) {
@@ -3876,145 +3844,38 @@ function noteOf(peek) {
 }
 const isPreviewOff = (value) => typeof value === "string" && /^(off|0|no|false)$/i.test(value.trim());
 
-const baseName$1 = (id) => id.slice(id.lastIndexOf("/") + 1);
-function relDir(id, root) {
-  const rel = id.startsWith(`${root}/`) ? id.slice(root.length + 1) : id;
-  const cut = rel.lastIndexOf("/");
-  return cut < 0 ? "" : rel.slice(0, cut);
+const SCRATCHPAD = /^(\/private)?\/tmp\/claude-[^/]+\/s\/[^/]+\/scratchpad(\/|$)/;
+function absolutePath(path, cwd) {
+  const whole = path.startsWith("/") ? path : `${cwd.replace(/\/+$/, "")}/${path}`;
+  if (!whole.startsWith("/"))
+    return null;
+  const parts = [];
+  for (const part of whole.split("/")) {
+    if (part === "" || part === ".")
+      continue;
+    if (part === "..")
+      parts.pop();
+    else
+      parts.push(part);
+  }
+  return `/${parts.join("/")}`;
 }
-const relPath = (id, root) => id.startsWith(`${root}/`) ? id.slice(root.length + 1) : id;
-const where = (id, root) => {
-  const dir = relDir(id, root);
-  return { text: dir ? words().inDir(dir) : words().inRoot, cls: "mid" };
+const isUnder = (path, dir) => {
+  const root = dir.replace(/\/+$/, "");
+  return root !== "" && (path === root || path.startsWith(`${root}/`));
 };
-function diffParts(diff) {
-  if (!diff || diff[0] === 0 && diff[1] === 0)
-    return [];
-  return [
-    ...diff[0] ? [{ text: ` +${diff[0]}`, cls: "f-ok", isNum: true }] : [],
-    ...diff[1] ? [{ text: ` −${diff[1]}`, cls: "f-danger", isNum: true }] : []
-  ];
+const isInsidePath = (path, cwd) => isUnder(path, cwd) || SCRATCHPAD.test(path);
+function fileSide(path, at) {
+  const cwd = absolutePath(at.cwd, "/") ?? "";
+  const whole = absolutePath(path, cwd);
+  if (whole === null || cwd === "/" || cwd === "")
+    return "outside";
+  const real = at.realPath === undefined ? whole : absolutePath(at.realPath, cwd);
+  return isInsidePath(whole, cwd) && real !== null && isInsidePath(real, cwd) ? "inside" : "outside";
 }
-const count = (turn, role) => turn.touches.filter((t) => t.role === role).length;
-function tally(turn) {
-  const w = words();
-  const parts = [
-    count(turn, "read") ? w.openedFiles(count(turn, "read")) : "",
-    count(turn, "edit") ? w.editedFiles(count(turn, "edit")) : ""
-  ].filter(Boolean);
-  return parts.length ? parts.join(" · ") : w.noTouchYet;
-}
-function liveHero(input, latest) {
-  const same = input.turn.touches.filter((t) => t.role === latest.role && input.live.has(t.id));
-  const w = words();
-  const [lead = "", tail = ""] = w.liveOne[latest.role];
-  const isMany = same.length > 1;
-  const title = isMany ? { lead: w.liveMany[latest.role](same.length), name: "", tail: "" } : { lead, name: baseName$1(latest.id), tail };
-  const sub = latest.role === "commit" ? shaParts(input) : [where(latest.id, input.root)];
-  return { label: w.now, title, sub };
-}
-function shaParts(input) {
-  const sha = input.turn.sha ? [{ text: input.turn.sha, cls: "mid", isNum: true }] : [];
-  const branch = input.branch ? [{ text: `${sha.length ? " · " : ""}${words().onBranch(input.branch)}`, cls: "lo" }] : [];
-  return [...sha, ...branch];
-}
-const quiet = (label, lead, sub) => ({
-  label,
-  title: { lead, name: "", tail: "" },
-  sub: [{ text: sub, cls: "mid" }]
-});
-function names(touches) {
-  return touches.map((t) => baseName$1(t.id)).join(", ");
-}
-function doneHero(input) {
-  const { turn, root } = input;
-  const w = words();
-  const commits = count(turn, "commit");
-  if (commits || turn.committed) {
-    const n = Math.max(commits, turn.committed);
-    return { label: w.done, title: { lead: w.committedN(n), name: "", tail: "" }, sub: shaParts(input) };
-  }
-  const edits = turn.touches.filter((t) => t.role === "edit");
-  const reads = count(turn, "read");
-  const opened = reads ? [{ text: ` · ${w.openedFiles(reads)}`, cls: "lo" }] : [];
-  if (edits.length) {
-    const first = edits[0];
-    const sub = edits.length === 1 ? [{ text: relPath(first.id, root), cls: "mid" }, ...diffParts(input.diff[first.id])] : [{ text: names(edits), cls: "mid" }];
-    return { label: w.done, title: { lead: w.editedN(edits.length), name: "", tail: "" }, sub: [...sub, ...opened] };
-  }
-  if (reads) {
-    const sub = [{ text: names(turn.touches), cls: "mid" }];
-    return { label: w.done, title: { lead: w.readN(reads), name: "", tail: "" }, sub };
-  }
-  return quiet(w.done, w.untouched, w.untouchedSub);
-}
-function runningHero(input) {
-  const { turn } = input;
-  const w = words();
-  const latest = [...turn.touches].filter((t) => input.live.has(t.id)).sort((a, b) => a.at - b.at).pop();
-  if (latest)
-    return liveHero(input, latest);
-  if (input.isCommitting) {
-    const sub = input.branch ? [{ text: w.toBranch(input.branch), cls: "mid" }] : [];
-    return { label: w.now, title: { lead: w.committing, name: "", tail: "" }, sub };
-  }
-  return quiet(w.now, w.thinking, tally(turn));
-}
-function heroOf(input) {
-  const { turn } = input;
-  if (turn.isRunning)
-    return { ...runningHero(input), isLive: true };
-  if (!turn.hasRun)
-    return quiet(words().now, words().waiting, words().waitingSub);
-  return doneHero(input);
-}
-const heroText = (h) => `${h.title.lead}${h.title.name}${h.title.tail}`;
-const subText = (h) => h.sub.map((p) => p.text).join("");
-
-const LIST_MAX = { touched: 20, changed: 30, found: 20 };
-const TREE_CARDS = 20;
-function itemOf(t, id, did) {
-  const diff = t.diff[id];
-  return { id, name: baseName$1(id), dir: relDir(id, t.root), did, ...diff && (diff[0] || diff[1]) ? { diff } : {} };
-}
-function touchedItems(t, turn) {
-  const rank = { read: 0, edit: 1, commit: 2 };
-  const best = new Map;
-  const newest = turn.touches.map((touch, i) => ({ touch, i })).sort((a, b) => b.touch.at - a.touch.at || b.i - a.i).map((x) => x.touch);
-  for (const touch of newest) {
-    const was = best.get(touch.id);
-    if (was === undefined || rank[touch.role] > rank[was])
-      best.set(touch.id, touch.role);
-  }
-  const liveId = turn.isRunning ? newest[0]?.id : undefined;
-  const w = deskWords();
-  return [...best].slice(0, LIST_MAX.touched).map(([id, role]) => {
-    const cost = turn.costs?.[id];
-    return { ...itemOf(t, id, (id === liveId ? w.doing : w.did)[role]), ...cost ? { cost: w.tokens(costText(cost)) } : {} };
-  });
-}
-function changedItems(t) {
-  const marked = Object.keys(t.git).filter((id) => id !== t.root && !t.untrackedDirs.includes(id) && !t.ignored.includes(id));
-  const dirs = new Set(marked.flatMap((id) => marked.filter((other) => other.startsWith(`${id}/`)).length > 0 ? [id] : []));
-  return marked.filter((id) => !dirs.has(id)).sort().slice(0, LIST_MAX.changed).map((id) => itemOf(t, id, ""));
-}
-function foundItems(t) {
-  if (!t.query.trim())
-    return [];
-  return visibleRows(t).filter((r) => r.node.kind !== "dir").slice(0, LIST_MAX.found).map((r) => itemOf(t, r.node.id, ""));
-}
-function peekPaths(t, turn) {
-  const listed = [...touchedItems(t, turn), ...changedItems(t), ...foundItems(t)].map((item) => item.id);
-  const rows = visibleRows(t).filter((r) => r.node.kind !== "dir").slice(0, TREE_CARDS).map((r) => r.node.id);
-  return [...new Set([...listed, ...rows])];
-}
-const TREE_CARD_LINES = 5;
-function cardLines(peek, now) {
-  const card = peekCard(peek, now);
-  return [card.path, ...card.facts ? [card.facts] : [], ...card.lines.slice(0, TREE_CARD_LINES), ...card.note ? [card.note] : []];
-}
-function treeCards(peeks, at) {
-  return Object.fromEntries(at.ids.flatMap((id) => peeks[id] ? [[id, cardLines(peeks[id], at.now)]] : []));
+const LABEL_SPECIAL = /[\\[\]_*`]/g;
+function fileLink(label, path) {
+  return `[${label.replace(LABEL_SPECIAL, (ch) => `\\${ch}`)}](<file://${path.replace(/[<>\n]/g, encodeURIComponent)}>)`;
 }
 
 const THUMB_MAX_PX = 160;
@@ -4068,11 +3929,14 @@ function previewCard(ui, peek, at) {
     wrap: "truncate-end"
   }, line === "" ? " " : line)), thumbView(ui, peek), card.note === null ? null : h(Text, {
     wrap: "wrap"
-  }, card.note));
+  }, card.note), at.foot ? h(Text, {
+    dimColor: true,
+    wrap: "truncate-end"
+  }, at.foot) : null);
 }
 function withPreview(ui, o) {
   const { Box } = ui;
-  const place = { now: o.now, ...o.isAbove ? { isAbove: true } : {}, ...o.ground ? { ground: o.ground } : {} };
+  const place = { now: o.now, ...o.isAbove ? { isAbove: true } : {}, ...o.ground ? { ground: o.ground } : {}, ...o.foot ? { foot: o.foot } : {} };
   const card = o.peek === undefined || o.isCardless === true ? null : previewCard(ui, o.peek, place);
   return h(Box, {
     key: o.key,
@@ -4080,15 +3944,28 @@ function withPreview(ui, o) {
     position: "relative"
   }, o.children, card);
 }
-const baseName = (path) => path.replace(/\/+$/, "").split("/").pop() || path;
+const baseName$1 = (path) => path.replace(/\/+$/, "").split("/").pop() || path;
+const FOOT = {
+  en: { claude: "Opens in Claude", app: (app) => `Opens with ${app}` },
+  tr: { claude: "Claude’da açılır", app: (app) => `${app} ile açılır` }
+};
+function footOf(path, at) {
+  if (at.isInside)
+    return pick(FOOT).claude;
+  const app = opensWith(path, at.editor);
+  return app === null ? undefined : pick(FOOT).app(app);
+}
 function fileRef(ui, o) {
-  const { Box, Button } = ui;
-  const name = h(Button, {
+  const { Box, Markdown } = ui;
+  const isInside = fileSide(o.path, { cwd: o.cwd, ...o.peek?.realPath ? { realPath: o.peek.realPath } : {} }) === "inside";
+  const text = fileLink(o.label ?? baseName$1(o.path), o.path);
+  const href = /\(<(.*)>\)$/.exec(text)?.[1] ?? "";
+  const press = isInside ? {} : { pressableLinks: [href], onLinkPress: () => void o.onOpen() };
+  const name = h(Markdown, {
     key: o.key,
-    plain: true,
-    label: o.label ?? baseName(o.path),
+    text,
     ...o.isQuiet ? { dimColor: true } : {},
-    onPress: o.onOpen
+    ...press
   });
   const line = o.after?.some(Boolean) ? h(Box, {
     flexDirection: "row",
@@ -4096,8 +3973,208 @@ function fileRef(ui, o) {
     flexWrap: "wrap",
     alignItems: "center"
   }, name, o.after) : name;
-  const card = { ...o.peek ? { peek: o.peek } : {}, ...o.isCardless ? { isCardless: true } : {}, ...o.isAbove ? { isAbove: true } : {}, ...o.ground ? { ground: o.ground } : {} };
+  const foot = footOf(o.path, { isInside, ...o.editor ? { editor: o.editor } : {} });
+  const card = { ...o.peek ? { peek: o.peek } : {}, ...o.isCardless ? { isCardless: true } : {}, ...o.isAbove ? { isAbove: true } : {}, ...o.ground ? { ground: o.ground } : {}, ...foot ? { foot } : {} };
   return withPreview(ui, { key: `${o.key}-ref`, now: o.now, children: line, ...card });
+}
+
+const files = (n) => count$1(n, "file", "files");
+const EN = {
+  onBranch: (branch) => `Line of work (branch): ${branch}`,
+  unsaved: (n) => `${files(n)} changed and not saved yet`,
+  allSaved: "everything is saved",
+  noRepo: "This folder has no version history (git), so changes are not tracked.",
+  touchedTitle: "Touched by Claude this turn",
+  touchedNone: "Claude has not touched a file this turn yet.",
+  changedTitle: "Changed since the last saved version",
+  foundTitle: (n, cut) => `Found · ${n} files${cut === null ? "" : `, the first ${cut} shown`}`,
+  hiddenFound: (n) => `${n} more in hidden files and folders, which are off:`,
+  foundNone: "No file matches.",
+  treeTitle: "All files",
+  hiddenShown: "hidden files and folders shown",
+  hiddenHidden: "hidden files and folders (.git, .claude…) not shown",
+  moreRows: (n) => `${n} more rows: use Find a file`,
+  moreRowsFound: (n) => `${n} more rows`,
+  did: { read: "read", edit: "changed", commit: "saved" },
+  rowChanged: "changed",
+  rowNew: "new",
+  rowGone: "deleted",
+  dirChanged: (n) => `${n} changed`,
+  doing: { read: "reading", edit: "changing", commit: "saving" },
+  readsThisTurn: (n) => `Files read this turn took ${n} word pieces (tokens) of the chat's memory`,
+  readsSession: (n) => `${n} this session`,
+  tokens: (n) => `${n} tokens`
+};
+const TR = {
+  onBranch: (branch) => `Çalışma dalı (branch): ${branch}`,
+  unsaved: (n) => `${n} dosya değişti, henüz kaydedilmedi`,
+  allSaved: "hepsi kayıtlı",
+  noRepo: "Bu klasörde sürüm geçmişi (git) yok, değişiklikler izlenmiyor.",
+  touchedTitle: "Claude'un bu turda dokundukları",
+  touchedNone: "Claude bu turda henüz bir dosyaya dokunmadı.",
+  changedTitle: "Son kayıttan beri değişenler",
+  foundTitle: (n, cut) => `Bulunanlar · ${n} dosya${cut === null ? "" : `, ilk ${cut} gösteriliyor`}`,
+  hiddenFound: (n) => `${n} eşleşme daha gizli dosya ve klasörlerde, onlar kapalı:`,
+  foundNone: "Eşleşen dosya yok.",
+  treeTitle: "Tüm dosyalar",
+  hiddenShown: "gizli dosya ve klasörler gösteriliyor",
+  hiddenHidden: "gizli dosya ve klasörler (.git, .claude…) gösterilmiyor",
+  moreRows: (n) => `${n} satır daha: "Dosya bul"u kullan`,
+  moreRowsFound: (n) => `${n} satır daha`,
+  did: { read: "okudu", edit: "değiştirdi", commit: "kaydetti" },
+  rowChanged: "değişti",
+  rowNew: "yeni",
+  rowGone: "silindi",
+  dirChanged: (n) => `${n} değişti`,
+  doing: { read: "okuyor", edit: "değiştiriyor", commit: "kaydediyor" },
+  readsThisTurn: (n) => `Bu turda okunan dosyalar sohbetin hafızasında ${n} kelime parçası (token) yer tuttu`,
+  readsSession: (n) => `oturumun tamamında ${n}`,
+  tokens: (n) => `${n} token`
+};
+const deskWords = () => pick$1({ en: EN, tr: TR });
+
+const baseName = (id) => id.slice(id.lastIndexOf("/") + 1);
+function relDir(id, root) {
+  const rel = id.startsWith(`${root}/`) ? id.slice(root.length + 1) : id;
+  const cut = rel.lastIndexOf("/");
+  return cut < 0 ? "" : rel.slice(0, cut);
+}
+const relPath = (id, root) => id.startsWith(`${root}/`) ? id.slice(root.length + 1) : id;
+const where = (id, root) => {
+  const dir = relDir(id, root);
+  return { text: dir ? words().inDir(dir) : words().inRoot, cls: "mid" };
+};
+function diffParts(diff) {
+  if (!diff || diff[0] === 0 && diff[1] === 0)
+    return [];
+  return [
+    ...diff[0] ? [{ text: ` +${diff[0]}`, cls: "f-ok", isNum: true }] : [],
+    ...diff[1] ? [{ text: ` −${diff[1]}`, cls: "f-danger", isNum: true }] : []
+  ];
+}
+const count = (turn, role) => turn.touches.filter((t) => t.role === role).length;
+function tally(turn) {
+  const w = words();
+  const parts = [
+    count(turn, "read") ? w.openedFiles(count(turn, "read")) : "",
+    count(turn, "edit") ? w.editedFiles(count(turn, "edit")) : ""
+  ].filter(Boolean);
+  return parts.length ? parts.join(" · ") : w.noTouchYet;
+}
+function liveHero(input, latest) {
+  const same = input.turn.touches.filter((t) => t.role === latest.role && input.live.has(t.id));
+  const w = words();
+  const [lead = "", tail = ""] = w.liveOne[latest.role];
+  const isMany = same.length > 1;
+  const title = isMany ? { lead: w.liveMany[latest.role](same.length), name: "", tail: "" } : { lead, name: baseName(latest.id), tail };
+  const sub = latest.role === "commit" ? shaParts(input) : [where(latest.id, input.root)];
+  return { label: w.now, title, sub };
+}
+function shaParts(input) {
+  const sha = input.turn.sha ? [{ text: input.turn.sha, cls: "mid", isNum: true }] : [];
+  const branch = input.branch ? [{ text: `${sha.length ? " · " : ""}${words().onBranch(input.branch)}`, cls: "lo" }] : [];
+  return [...sha, ...branch];
+}
+const quiet = (label, lead, sub) => ({
+  label,
+  title: { lead, name: "", tail: "" },
+  sub: [{ text: sub, cls: "mid" }]
+});
+function names(touches) {
+  return touches.map((t) => baseName(t.id)).join(", ");
+}
+function doneHero(input) {
+  const { turn, root } = input;
+  const w = words();
+  const commits = count(turn, "commit");
+  if (commits || turn.committed) {
+    const n = Math.max(commits, turn.committed);
+    return { label: w.done, title: { lead: w.committedN(n), name: "", tail: "" }, sub: shaParts(input) };
+  }
+  const edits = turn.touches.filter((t) => t.role === "edit");
+  const reads = count(turn, "read");
+  const opened = reads ? [{ text: ` · ${w.openedFiles(reads)}`, cls: "lo" }] : [];
+  if (edits.length) {
+    const first = edits[0];
+    const sub = edits.length === 1 ? [{ text: relPath(first.id, root), cls: "mid" }, ...diffParts(input.diff[first.id])] : [{ text: names(edits), cls: "mid" }];
+    return { label: w.done, title: { lead: w.editedN(edits.length), name: "", tail: "" }, sub: [...sub, ...opened] };
+  }
+  if (reads) {
+    const sub = [{ text: names(turn.touches), cls: "mid" }];
+    return { label: w.done, title: { lead: w.readN(reads), name: "", tail: "" }, sub };
+  }
+  return quiet(w.done, w.untouched, w.untouchedSub);
+}
+function runningHero(input) {
+  const { turn } = input;
+  const w = words();
+  const latest = [...turn.touches].filter((t) => input.live.has(t.id)).sort((a, b) => a.at - b.at).pop();
+  if (latest)
+    return liveHero(input, latest);
+  if (input.isCommitting) {
+    const sub = input.branch ? [{ text: w.toBranch(input.branch), cls: "mid" }] : [];
+    return { label: w.now, title: { lead: w.committing, name: "", tail: "" }, sub };
+  }
+  return quiet(w.now, w.thinking, tally(turn));
+}
+function heroOf(input) {
+  const { turn } = input;
+  if (turn.isRunning)
+    return { ...runningHero(input), isLive: true };
+  if (!turn.hasRun)
+    return quiet(words().now, words().waiting, words().waitingSub);
+  return doneHero(input);
+}
+const heroText = (h) => `${h.title.lead}${h.title.name}${h.title.tail}`;
+const subText = (h) => h.sub.map((p) => p.text).join("");
+
+const LIST_MAX = { touched: 20, changed: 30, found: 20 };
+const TREE_CARDS = 20;
+function itemOf(t, id, did) {
+  const diff = t.diff[id];
+  return { id, name: baseName(id), dir: relDir(id, t.root), did, ...diff && (diff[0] || diff[1]) ? { diff } : {} };
+}
+function touchedItems(t, turn) {
+  const rank = { read: 0, edit: 1, commit: 2 };
+  const best = new Map;
+  const newest = turn.touches.map((touch, i) => ({ touch, i })).sort((a, b) => b.touch.at - a.touch.at || b.i - a.i).map((x) => x.touch);
+  for (const touch of newest) {
+    const was = best.get(touch.id);
+    if (was === undefined || rank[touch.role] > rank[was])
+      best.set(touch.id, touch.role);
+  }
+  const liveId = turn.isRunning ? newest[0]?.id : undefined;
+  const w = deskWords();
+  return [...best].slice(0, LIST_MAX.touched).map(([id, role]) => {
+    const cost = turn.costs?.[id];
+    return { ...itemOf(t, id, (id === liveId ? w.doing : w.did)[role]), ...cost ? { cost: w.tokens(costText(cost)) } : {} };
+  });
+}
+function changedItems(t) {
+  const marked = Object.keys(t.git).filter((id) => id !== t.root && !t.untrackedDirs.includes(id) && !t.ignored.includes(id));
+  const dirs = new Set(marked.flatMap((id) => marked.filter((other) => other.startsWith(`${id}/`)).length > 0 ? [id] : []));
+  return marked.filter((id) => !dirs.has(id)).sort().slice(0, LIST_MAX.changed).map((id) => itemOf(t, id, ""));
+}
+function foundItems(t) {
+  if (!t.query.trim())
+    return [];
+  return visibleRows(t).filter((r) => r.node.kind !== "dir").slice(0, LIST_MAX.found).map((r) => itemOf(t, r.node.id, ""));
+}
+function peekPaths(t, turn) {
+  const listed = [...touchedItems(t, turn), ...changedItems(t), ...foundItems(t)].map((item) => item.id);
+  const rows = visibleRows(t).filter((r) => r.node.kind !== "dir").slice(0, TREE_CARDS).map((r) => r.node.id);
+  return [...new Set([...listed, ...rows])];
+}
+const TREE_CARD_LINES = 5;
+const TREE_CARD_ROWS = TREE_CARD_LINES + 6;
+function cardLines(peek, at) {
+  const card = peekCard(peek, at.now);
+  const facts = [card.facts, at.cost ?? ""].filter(Boolean).join(" · ");
+  const foot = footOf(peek.path, { isInside: true }) ?? "";
+  return [card.path, ...facts ? [facts] : [], ...card.lines.slice(0, TREE_CARD_LINES), ...card.note ? [card.note] : [], ...foot ? [foot] : []];
+}
+function treeCards(peeks, at) {
+  return Object.fromEntries(at.ids.flatMap((id) => peeks[id] ? [[id, cardLines(peeks[id], { now: at.now, cost: at.costOf(id) })]] : []));
 }
 
 function fileRow(ui, item, at) {
@@ -4108,6 +4185,8 @@ function fileRow(ui, item, at) {
   return fileRef(ui, {
     path: item.id,
     key: `${at.list}:${item.id}`,
+    cwd: ctx.cwd,
+    ...ctx.editor ? { editor: ctx.editor } : {},
     onOpen: () => ctx.open(item.id),
     now: ctx.now,
     isCardless: ctx.isCardless,
@@ -4274,7 +4353,7 @@ const DEL_COLOR$1 = "#e06c75";
 const PX_PER_COL = 9;
 const NAME_PX = 14;
 const LEVEL_CELLS = 2;
-const MARK_CELLS = 5;
+const MARK_CELLS = 2;
 const RIGHT_GAP_PX = 10;
 const MIN_NAME_PX = 72;
 function clean(segs) {
@@ -4393,8 +4472,7 @@ function desktopPrefix(ctx, r, role) {
   const indent = r.depth > 0 ? [{ t: "", cells: r.depth * LEVEL_CELLS }] : [];
   if (r.node.kind === "dir")
     return [...indent, { t: r.open ? "▾" : "▸", c: role ? pal.roles[role].fg : pal.mid, cells: MARK_CELLS }];
-  const type = fileType(r.node.name);
-  return [...indent, { t: type.label, c: role ? pal.roles[role].fg : badgeColors(type.kind, ctx.isLight === true).fg, cells: MARK_CELLS }];
+  return [...indent, { t: "", cells: MARK_CELLS }];
 }
 function changeMark(ctx, n) {
   const { pal } = ctx;
@@ -4417,9 +4495,8 @@ function desktopRight(ctx, r, role) {
     return { must: [{ t: ` ${live}`, c: pal.roles[role].fg }], may: [] };
   const loc = t.diff[n.id];
   const lines = loc && !t.showSize && n.kind !== "dir" ? [{ t: ` +${loc[0]} −${loc[1]}`, c: pal.lo }] : [];
-  const cost = ctx.costOf(n.id);
   const meta = metaOf(ctx, r);
-  return { must: changeMark(ctx, n), may: [...lines, ...cost ? [{ t: ` ${cost}`, c: pal.mid }] : [], ...meta ? [{ t: ` ${meta}`, c: pal.lo }] : []] };
+  return { must: changeMark(ctx, n), may: [...lines, ...meta ? [{ t: ` ${meta}`, c: pal.lo }] : []] };
 }
 const widthOf = (segs) => measure$1(segs.map((x) => x.t).join(""), NAME_PX);
 function fitRow(ctx, r, right, isBold) {
@@ -4446,6 +4523,8 @@ function desktopRow(ctx, r) {
   const { name, right } = fitRow(ctx, r, desktopRight(ctx, r, role), isBold);
   const status = statusOf(ctx, n.id);
   const label = isBright || isDim ? { t: name, sh: tone, dim: isDim, b: true } : { t: name, c: nameColor(ctx, n.id, n.hidden), b: n.id === t.selected, s: status === "D" && n.kind !== "dir" };
+  if (n.kind !== "dir" && status !== "D")
+    Object.assign(label, { href: n.id }, label.c === ctx.pal.lo ? { dim: true } : {});
   return { id: n.id, left: clean([...desktopPrefix(ctx, r, role), label]), right: clean(right), ...role ? { bg: ctx.pal.roles[role].tint } : {} };
 }
 
@@ -4456,8 +4535,6 @@ function toolLabels() {
   return { refresh: tools.refresh, collapse: tools.collapse, size: tools.sizes, up: tools.up, cwd: tools.cwd, hidden: tools.hidden, unselect: tools.unselect, more: tools.more };
 }
 const isOnOf = (t) => ({ size: t.showSize, hidden: t.showHidden, more: t.showTools });
-const SHORTCUT_KEYS = ["r", "c", "s", ".", "u", "p", "x"];
-const shortcuts = () => SHORTCUT_KEYS.map((key, i) => [key, words().shortcuts[i] ?? ""]);
 function drawFind(ui, bar) {
   const { Box, Button, Input } = ui;
   const { t } = bar;
@@ -4485,13 +4562,12 @@ function drawFind(ui, bar) {
   }) : null);
 }
 function drawMore(ui, bar) {
-  const { Box, Button, Text } = ui;
+  const { Box, Button } = ui;
   const { t, act } = bar;
   if (!t.showTools)
     return null;
   const labels = toolLabels();
   const isOn = isOnOf(t);
-  const w = words();
   const more = MORE_KEYS.filter((k) => k !== "unselect" || t.selected);
   return h(Box, {
     flexDirection: "column",
@@ -4506,17 +4582,23 @@ function drawMore(ui, bar) {
     dimColor: isOn[k] !== true,
     label: labels[k],
     onPress: act[k]
-  }))), h(Box, {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    columnGap: 2
-  }, h(Text, {
-    dimColor: true
-  }, w.whileFocused), shortcuts().map(([key, what]) => h(Text, {
-    dimColor: true
-  }, h(Text, {
-    bold: true
-  }, key), " ", what))));
+  }))));
+}
+
+const last = { props: null, costOf: () => "" };
+function keepRows(props, costOf) {
+  Object.assign(last, { props, costOf });
+  return props;
+}
+async function hoverAnswer(id, at) {
+  if (last.props === null || !last.props.rows.some((row) => row.id === id))
+    return {};
+  const peek = await at.read();
+  if (peek === undefined || last.props === null)
+    return {};
+  const props = { ...last.props, cards: { ...last.props.cards, [id]: cardLines(peek, { now: at.now, cost: last.costOf(id) }) } };
+  last.props = props;
+  return { props };
 }
 
 const TREE_MAX_ROWS = 300;
@@ -4630,15 +4712,16 @@ function treeRows(ui, s, at) {
     act.sizes(unsized(s.t, win.rows));
   const fitted = fitRows(win.specs);
   const ids = win.rows.slice(0, fitted.specs.length).map((r) => r.node.id);
-  const cards = at.ctx.isCardless ? {} : treeCards(at.ctx.peeks, { ids, now: s.now });
+  const cards = at.ctx.isCardless ? {} : treeCards(at.ctx.peeks, { ids, now: s.now, costOf: ctx.costOf });
   const rows = { rows: fitted.specs, active: s.t.cursor, activeBg: pal.line, hoverBg: mix(pal.line, pal.sheet, 0.5), tones: shimmerTones(pal, s.look.isLight), pointer: s.feel.pointer, cards, cardBg: pal.sheet, postsHover: !at.ctx.isCardless };
   const rest = mem.view.max + fitted.cut;
   const more = s.t.query.trim() ? deskWords().moreRowsFound(rest) : deskWords().moreRows(rest);
   return [
     h(Client, {
       key: "rows",
+      ...fitted.specs.length < TREE_CARD_ROWS && !at.ctx.isCardless ? { height: fitted.specs.length + TREE_CARD_ROWS } : {},
       module: "./rows.tsx",
-      props: rows
+      props: keepRows(rows, ctx.costOf)
     }),
     rest > 0 ? h(Text, {
       key: "ft-more-rows",
@@ -4679,7 +4762,7 @@ function drawDesktop(ui, frame, act) {
   const { t } = s;
   const w = deskWords();
   const ground = paletteOf$1(s.look.isLight).sheet;
-  const ctx = { peeks: frame.peeks ?? {}, now: s.now, isCardless: frame.isCardless === true, open: act.open, ground };
+  const ctx = { peeks: frame.peeks ?? {}, now: s.now, isCardless: frame.isCardless === true, cwd: s.t.root, open: act.open, ground, ...frame.editor ? { editor: frame.editor } : {} };
   const find = { onInput: act.find, onSubmit: act.jump };
   return h(Box, {
     flexDirection: "column",
@@ -4800,9 +4883,10 @@ async function readPeek(io, path, opts) {
   const stamp = stampOf(stat);
   if (stat === null)
     return { stamp, peek: { path, state: "missing" } };
+  const real = stat.realPath !== undefined && stat.realPath !== path ? { realPath: stat.realPath } : {};
   if (isSecretPath(path))
-    return { stamp, peek: { path, state: "secret" } };
-  const base = { path, state: "other", size: stat.size, mtimeMs: stat.mtimeMs };
+    return { stamp, peek: { path, state: "secret", ...real } };
+  const base = { path, state: "other", size: stat.size, mtimeMs: stat.mtimeMs, ...real };
   if (stat.realPath !== undefined && isSecretPath(stat.realPath))
     return { stamp, peek: { ...base, state: "secret" } };
   if (stat.kind === "dir")
@@ -4874,6 +4958,13 @@ function fileGlue() {
   const queue = { isQueued: false, paths: [], now: 0, saved: "" };
   const once = { os: null, thumbDir: null };
   const os = (io) => once.os ??= osOf(io);
+  const learned = { editor: undefined, isAsked: false };
+  async function learnEditor(io) {
+    if (await os(io) !== "darwin")
+      return;
+    const mac = { run: (argv, init) => io.run(argv, init), stat: io.stat, home: str(await io.env.home()) || undefined };
+    learned.editor = await editorFor(mac, editorOrder(chosenEditor(await io.env.openWith()), false)) ?? undefined;
+  }
   const thumbDir = (io) => once.thumbDir ??= makeThumbDir(io);
   const peekIo = async (io) => {
     const dir = await thumbDir(io);
@@ -4881,6 +4972,12 @@ function fileGlue() {
   };
   return {
     want(io, paths, now) {
+      if (!learned.isAsked) {
+        learned.isAsked = true;
+        learnEditor(io).catch(() => {
+          return;
+        });
+      }
       Object.assign(queue, { paths, now });
       if (queue.isQueued)
         return;
@@ -4890,11 +4987,16 @@ function fileGlue() {
         peekIo(io).then((peek) => warmAndSave({ cache, queue }, { io, peek })).catch(() => queue.saved = "");
       });
     },
+    editor: () => learned.editor,
+    async peekOne(io, path, now) {
+      await warmPeeks(cache, await peekIo(io), { paths: [path], now });
+      return cachedPeeks(cache, [path])[path];
+    },
     async open(io, path) {
       const target = { os: await os(io), run: io.run, stat: io.stat, home: str(await io.env.home()) || undefined };
       const done = await openPath(target, { target: path, setting: await io.env.openWith() });
       if (!done.ok)
-        io.say(done.why === "missing" ? io.words.gone(path) : io.words.failed(path));
+        io.say(done.why === "missing" ? io.words.gone(path) : done.note ?? io.words.failed(path));
     }
   };
 }
@@ -4907,8 +5009,6 @@ async function makeThumbDir(io) {
 }
 
 const glue = fileGlue();
-const HOVERED_KEEP = 12;
-const hovered = [];
 function ioOf(h) {
   return {
     run: (argv, init) => h.run(argv, init),
@@ -4922,13 +5022,15 @@ function ioOf(h) {
     words: { gone: (path) => words().fileGone(path), failed: (path) => words().notOpened(path) }
   };
 }
-async function wantPeeks(h, more = []) {
-  for (const path of more)
-    hovered.splice(0, hovered.length, path, ...hovered.filter((p) => p !== path).slice(0, HOVERED_KEEP - 1));
+async function wantPeeks(h) {
   const [t, turn, now] = await Promise.all([h.tree(), h.turn(), h.now()]);
   if (t.root)
-    glue.want(ioOf(h), [...new Set([...hovered, ...peekPaths(t, turn)])], now);
+    glue.want(ioOf(h), peekPaths(t, turn), now);
 }
+async function hoverPeek(h, path) {
+  return glue.peekOne(ioOf(h), path, await h.now());
+}
+const peekEditor = () => glue.editor();
 
 const PAGE = 10;
 const STEPS = new Map([
@@ -4948,6 +5050,8 @@ async function pressed(h, t, data) {
     await patch(h, () => ({ scroll: mem.view.from }));
   if (data.ctrl || data.shift)
     await openNode(h, n);
+  else if (data.isLinked === true && n.kind !== "dir")
+    await toggle(h, n);
   else
     await press(h, n);
 }
@@ -4993,7 +5097,7 @@ async function onKey(h, t, k) {
 }
 async function onRows(h, data, surface) {
   if (typeof data.hover === "string")
-    return wantPeeks(h, [data.hover]);
+    return hoverAnswer(data.hover, { read: () => hoverPeek(h, data.hover), now: await h.now() });
   sync(h);
   const t = await h.tree();
   if (typeof data.copy === "string")
@@ -5938,8 +6042,7 @@ function onTurns(on) {
   on("ui.message", async ($, e, next) => {
     if (e.requestId !== PANE || e.element !== "rows" || !e.data || typeof e.data !== "object")
       return next(e);
-    await onRows(hostOf($), e.data, e.surface);
-    return {};
+    return await onRows(hostOf($), e.data, e.surface) ?? {};
   });
 }
 function onClassic(on) {
@@ -6010,7 +6113,7 @@ function onRender(on) {
       const desk = $.ui.resolve(e);
       const [peeks, preview] = await Promise.all([host.peeks(), host.previewEnv()]);
       wantPeeks(host);
-      return pinned(e, drawDesktop(desk, { s, room, home: isHubOn ? HomeButton(desk, () => void host.goHome(), words().title) : null, peeks, isCardless: isPreviewOff(preview) }, act));
+      return pinned(e, drawDesktop(desk, { s, room, home: isHubOn ? HomeButton(desk, () => void host.goHome(), words().title) : null, peeks, isCardless: isPreviewOff(preview), ...peekEditor() ? { editor: peekEditor() } : {} }, act));
     }
     const ui = $.ui.resolve(e);
     return pinned(e, drawTerminal(ui, { s, room, home: isHubOn ? HomeButton(ui, () => void host.goHome(), words().title) : null }, act));

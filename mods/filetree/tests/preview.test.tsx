@@ -24,9 +24,8 @@ function world(on: any, opts: { root: string; dirs: Files; git: Git | null; them
   const env: Record<string, string> = { HOME: '/Users/k', MODZ_LANG: 'tr' }
   on('env.get', (_$: any, e: any) => ({ value: env[e.name] }))
   on('clock.now', () => ({ value: NOW }))
-  on('fs.read', () => {
-    throw new Error('no file')
-  })
+  // A few lines of each file, so a hover card shows what a person would see.
+  on('fs.read', (_$: any, e: any) => ({ value: `// ${String(e.path).split('/').pop()}\nexport function retry(times = 3) {\n  return fetch(url, { retry: times })\n}\n` }))
   on('fs.list', (_$: any, e: any) => {
     const kids = dirs[e.path]
     if (!kids) throw new Error(`ENOENT ${e.path}`)
@@ -214,3 +213,33 @@ test('activity reads: a commit is still counted for the turn', { timeoutMs: 30_0
   await $.turn.complete(done('t1'))
   expect(JSON.stringify(await ui.drawn())).toContain('2 dosyayı yeni sürüm olarak kaydetti')
 })
+
+// Round 3 of the Files page (2026-12-07): a tree row's hover card, a search, a long tree.
+for (const theme of ['dark', 'light'] as const) {
+  test(`preview ${theme}: round 3, hover card, search and a long tree`, { timeoutMs: 30_000 }, async ($, on) => {
+    const w = weather()
+    w.dirs[`${w.root}/src/api`] = Array.from({ length: 48 }, (_, i) => [`endpoint-${String(i).padStart(2, '0')}.js`, 'file', i * DAY] as [string, 'file', number])
+    world(on, { ...w, theme })
+    await $.session.start({ cwd: w.root, surface: 'desktop', isInteractive: true })
+    const ui = await $.ui.mount({ plugin: 'filetree', surface: 'desktop', component: 'Pane', requestId: 'filetree', props: paneProps(40) })
+    await ($ as any).turn.start(turn('t1'))
+    for (const rel of ['tests/client.test.js', 'README.md']) await $.tool.call({ tool: 'Read', file_path: `${w.root}/${rel}` } as any)
+    w.git.status = '## main...origin/main\0 M src/index.js\0'
+    await $.tool.call({ tool: 'Edit', file_path: `${w.root}/src/index.js`, old_string: 'a', new_string: 'b' } as any)
+    await ($ as any).turn.complete(done('t1'))
+    const tree = ((await ui.find({ key: 'rows' })) as any)?.props.props
+    const y = tree.rows.findIndex((row: any) => row.id === `${w.root}/package.json`)
+    await ui.pointer({ type: 'move', x: 4, y, in: 'rows' })
+    await ui.advance(500)
+    await snap(ui, `r3-${theme}-1-hover`)
+    await ui.pointer({ type: 'leave', x: 0, y: 0, in: 'rows' })
+    await ui.input({ key: 'q', text: 'client', kind: 'change' })
+    await snap(ui, `r3-${theme}-2-search`)
+    await ui.input({ key: 'q', text: '', kind: 'change' })
+    await ui.press({ key: 'collapse' })
+    for (const dir of ['src', 'src/api']) await ui.post({ press: `${w.root}/${dir}` }, { in: 'rows' })
+    await snap(ui, `r3-${theme}-3-long-tree`)
+    expect(JSON.stringify(await ui.drawn({ in: 'rows' }))).toContain('endpoint-47.js')
+    await ui.unmount()
+  })
+}

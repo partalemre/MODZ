@@ -21,7 +21,7 @@ import { isAskedFor, isOffStage, shownOf } from './stage'
 import { mem } from './session'
 import { pinned } from './pin'
 import { isPreviewOff } from './kit/file-peek'
-import { wantPeeks } from './peeks'
+import { peekEditor, wantPeeks } from './peeks'
 import { openByCommand, openForHub, resumePane, showInHub, startPane } from './start'
 import { drawTerminal } from './terminal'
 import { afterCall, beforeCall, callFailed, isWatched } from './toolcall'
@@ -205,8 +205,7 @@ function onTurns(on: On): void {
   })
   on('ui.message', async ($, e, next) => {
     if (e.requestId !== PANE || e.element !== 'rows' || !e.data || typeof e.data !== 'object') return next(e)
-    await onRows(hostOf($), e.data as RowsMessage, e.surface)
-    return {}
+    return (await onRows(hostOf($), e.data as RowsMessage, e.surface)) ?? {}
   })
 }
 
@@ -273,7 +272,7 @@ function onRender(on: On): void {
       const desk = $.ui.resolve(e)
       const [peeks, preview] = await Promise.all([host.peeks(), host.previewEnv()])
       void wantPeeks(host)
-      return pinned(e, drawDesktop(desk, { s, room, home: isHubOn ? HomeButton(desk, () => void host.goHome(), words().title) : null, peeks, isCardless: isPreviewOff(preview) }, act))
+      return pinned(e, drawDesktop(desk, { s, room, home: isHubOn ? HomeButton(desk, () => void host.goHome(), words().title) : null, peeks, isCardless: isPreviewOff(preview), ...(peekEditor() ? { editor: peekEditor() } : {}) }, act))
     }
     const ui = $.ui.resolve(e)
     return pinned(e, drawTerminal(ui, { s, room, home: isHubOn ? HomeButton(ui, () => void host.goHome(), words().title) : null }, act))

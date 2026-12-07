@@ -3,7 +3,7 @@ import type { ElementTable } from 'claude-code'
 import type { FileTree } from '../types'
 import { activityChip } from './chrome'
 import { costText, turnCost } from './costtext'
-import { changedItems, foundItems, touchedItems, treeCards } from './desk-items'
+import { changedItems, foundItems, touchedItems, TREE_CARD_ROWS, treeCards } from './desk-items'
 import { fileList, type RefCtx } from './desk-lists'
 import { deskWords } from './desk-words'
 import type { Peek } from './kit/file-peek'
@@ -18,6 +18,7 @@ import { mix, paletteOf, ROLE_INK, roleOfTone, shimmerTones } from './theme'
 import { drawFind, drawMore, type FilesActs } from './toolbar'
 import { unsized } from './tree'
 import { words } from './words'
+import { keepRows } from './desk-hover'
 
 type Ui = ElementTable<'desktop'>
 
@@ -29,7 +30,7 @@ const TREE_MAX_ROWS = 300
 const ROWS_BUDGET = 50_000
 
 // What the page draws besides the scene: the hover cards' previews and the person's switch for them.
-export type DeskFrame = { s: Scene; room: Room; home: JSX.Element | null; peeks?: Record<string, Peek>; isCardless?: boolean }
+export type DeskFrame = { s: Scene; room: Room; home: JSX.Element | null; peeks?: Record<string, Peek>; isCardless?: boolean; editor?: string }
 
 // Saved versions not yet sent to the shared copy, or there and not yet brought in: a sentence, not "↑1".
 function syncNote(ui: Ui, t: FileTree) {
@@ -123,13 +124,15 @@ function treeRows(ui: Ui, s: Scene, at: { act: FilesActs; width: number; ctx: Re
   if (s.t.showSize) act.sizes(unsized(s.t, win.rows))
   const fitted = fitRows(win.specs)
   const ids = win.rows.slice(0, fitted.specs.length).map(r => r.node.id)
-  const cards = at.ctx.isCardless ? {} : treeCards(at.ctx.peeks, { ids, now: s.now })
+  const cards = at.ctx.isCardless ? {} : treeCards(at.ctx.peeks, { ids, now: s.now, costOf: ctx.costOf })
   const rows = { rows: fitted.specs, active: s.t.cursor, activeBg: pal.line, hoverBg: mix(pal.line, pal.sheet, 0.5), tones: shimmerTones(pal, s.look.isLight), pointer: s.feel.pointer, cards, cardBg: pal.sheet, postsHover: !at.ctx.isCardless } satisfies RowsProps
   const rest = mem.view.max + fitted.cut
   // While a search runs, the rows left out are its own matches: no telling him to search.
   const more = s.t.query.trim() ? deskWords().moreRowsFound(rest) : deskWords().moreRows(rest)
   return [
-    <Client key="rows" module="./rows.tsx" props={rows} />,
+    // A tree shorter than a card gets the card's room under it: the types do not say a Client's region does not clip
+    // what floats out of it, so a card is kept inside the region.
+    <Client key="rows" {...(fitted.specs.length < TREE_CARD_ROWS && !at.ctx.isCardless ? { height: fitted.specs.length + TREE_CARD_ROWS } : {})} module="./rows.tsx" props={keepRows(rows, ctx.costOf)} />,
     rest > 0 ? <Text key="ft-more-rows" dimColor wrap="wrap">{more}</Text> : null,
   ]
 }
@@ -164,7 +167,7 @@ export function drawDesktop(ui: Ui, frame: DeskFrame, act: FilesActs) {
   const { t } = s
   const w = deskWords()
   const ground = paletteOf(s.look.isLight).sheet
-  const ctx: RefCtx = { peeks: frame.peeks ?? {}, now: s.now, isCardless: frame.isCardless === true, open: act.open, ground }
+  const ctx: RefCtx = { peeks: frame.peeks ?? {}, now: s.now, isCardless: frame.isCardless === true, cwd: s.t.root, open: act.open, ground, ...(frame.editor ? { editor: frame.editor } : {}) }
   const find = { onInput: act.find, onSubmit: act.jump }
   // Fixed room at the foot for the tallest card, so a card under the last name is never cut off and nothing moves.
   return (

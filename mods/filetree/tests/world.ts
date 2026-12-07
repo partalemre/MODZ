@@ -5,7 +5,7 @@ import { mock } from 'claude-code/testing'
 // `env` is what $.env.get answers: Turkish unless a test gives its own, as the English ones do.
 // `calls`, when given, collects every process argv and every listed folder (as `list <path>`).
 // `texts`: what a file holds, read for its hover card; `apps`: other paths that exist (an editor's .app).
-export type World = { root: string; files: string[]; status: string; heads: Record<string, string[]>; tool?: (e: any) => unknown; env?: Record<string, string>; calls?: string[]; texts?: Record<string, string>; apps?: string[] }
+export type World = { root: string; files: string[]; status: string; heads: Record<string, string[]>; tool?: (e: any) => unknown; env?: Record<string, string>; calls?: string[]; texts?: Record<string, string>; apps?: string[]; links?: Record<string, string> }
 export const opens: any[] = []
 
 export function world(on: any, w: World) {
@@ -37,7 +37,8 @@ export function world(on: any, w: World) {
     if (e.path === w.root) return { value: { kind: 'dir', size: 1, mtimeMs: 1, isLink: false } }
     if (w.apps?.includes(e.path)) return { value: { kind: 'dir', size: 1, mtimeMs: 1, isLink: false } }
     const text = w.texts?.[e.path]
-    if (w.files.some(f => `${w.root}/${f}` === e.path)) return { value: { kind: 'file', size: text?.length ?? 1, mtimeMs: 1, isLink: false } }
+    const real = w.links?.[e.path]
+    if (w.files.some(f => `${w.root}/${f}` === e.path)) return { value: { kind: 'file', size: text?.length ?? 1, mtimeMs: 1, isLink: real !== undefined, ...(real ? { realPath: real } : {}) } }
     throw new Error(`ENOENT ${e.path}`)
   })
   on('process.run', (_$: any, e: any) => (w.calls?.push(e.argv.join(' ')), gitAnswer(w, [...e.argv])))

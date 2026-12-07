@@ -40,9 +40,6 @@ export function toolLabels(): Record<ToolKey, string> {
 // Whether a switch is on: drawn at full strength. The rest are actions and stay dim.
 const isOnOf = (t: FileTree): Partial<Record<ToolKey, boolean>> => ({ size: t.showSize, hidden: t.showHidden, more: t.showTools })
 
-// Each hint is one unit, so a narrow pane wraps between hints, never inside one; words() names them in order.
-const SHORTCUT_KEYS = ['r', 'c', 's', '.', 'u', 'p', 'x']
-const shortcuts = (): [string, string][] => SHORTCUT_KEYS.map((key, i) => [key, words().shortcuts[i] ?? ''])
 
 // The search field has a row to itself: the field and its "Open" hold their own width, and no action beside them
 // could be sure of the rest at 365 px.
@@ -74,28 +71,19 @@ export function drawActions(ui: ElementTable<'desktop'>, bar: Toolbar) {
   )
 }
 
-// What "More" opens: the rest of the actions and the tree's keys.
+// What "More" opens: the rest of the actions. The tree's keys are not listed: the desktop is pointed at, not typed at.
 export function drawMore(ui: ElementTable<'desktop'>, bar: Toolbar) {
-  const { Box, Button, Text } = ui
+  const { Box, Button } = ui
   const { t, act } = bar
   if (!t.showTools) return null
   const labels = toolLabels()
   const isOn = isOnOf(t)
-  const w = words()
   const more = MORE_KEYS.filter(k => k !== 'unselect' || t.selected)
   return (
     <Box flexDirection="column" gap={1}>
       <Box flexDirection="row" flexWrap="wrap" gap={1}>
         {more.map(k => (
           <Button key={k} plain dimColor={isOn[k] !== true} label={labels[k]} onPress={act[k]} />
-        ))}
-      </Box>
-      <Box flexDirection="row" flexWrap="wrap" columnGap={2}>
-        <Text dimColor>{w.whileFocused}</Text>
-        {shortcuts().map(([key, what]) => (
-          <Text dimColor>
-            <Text bold>{key}</Text> {what}
-          </Text>
         ))}
       </Box>
     </Box>

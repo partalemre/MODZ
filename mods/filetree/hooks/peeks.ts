@@ -1,15 +1,14 @@
 // The hover cards' previews (kit/file-glue.ts) for the files the desktop page lists, kept in state so this mod's
 // own pane and the MODZ hub's Files page draw them alike without reading anything themselves. Read in the
-// background a moment after the tree or the turn changes; written only when what the page shows changed.
+// background a moment after the tree or the turn changes; written only when what the page shows changed. A row
+// the pointer rests on is read apart (`hoverPeek`) and saved nowhere: its card goes back to that row's Client alone.
 import type { Host } from './host'
 import { peekPaths } from './desk-items'
 import { fileGlue, type GlueIo } from './kit/file-glue'
+import type { Peek } from './kit/file-peek'
 import { words } from './words'
 
 const glue = fileGlue()
-// The rows the pointer last rested on: their cards stay read while the page lists other files.
-const HOVERED_KEEP = 12
-const hovered: string[] = []
 
 function ioOf(h: Host): GlueIo {
   return {
@@ -25,9 +24,16 @@ function ioOf(h: Host): GlueIo {
   }
 }
 
-/** Asks for the cards of what the page lists (and `more`, a row the pointer rests on) to be read soon. */
-export async function wantPeeks(h: Host, more: readonly string[] = []): Promise<void> {
-  for (const path of more) hovered.splice(0, hovered.length, path, ...hovered.filter(p => p !== path).slice(0, HOVERED_KEEP - 1))
+/** Asks for the cards of what the page lists to be read soon. */
+export async function wantPeeks(h: Host): Promise<void> {
   const [t, turn, now] = await Promise.all([h.tree(), h.turn(), h.now()])
-  if (t.root) glue.want(ioOf(h), [...new Set([...hovered, ...peekPaths(t, turn)])], now)
+  if (t.root) glue.want(ioOf(h), peekPaths(t, turn), now)
 }
+
+/** The card of a row the pointer rests on, read now and saved nowhere: a hover writes no state a page reads. */
+export async function hoverPeek(h: Host, path: string): Promise<Peek | undefined> {
+  return glue.peekOne(ioOf(h), path, await h.now())
+}
+
+/** The editor the rule picks for text, once learned: the cards' foot names it. */
+export const peekEditor = (): string | undefined => glue.editor()

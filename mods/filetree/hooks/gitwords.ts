@@ -53,7 +53,7 @@ const TR_VERBS: Record<string, Said> = {
   reset: { running: 'bir kayda dönülüyor', done: 'kayda dönüldü' },
   restore: { running: 'geri yükleniyor', done: 'geri yüklendi' },
   revert: { running: 'bir kayıt geri alınıyor', done: 'kayıt geri alındı' },
-  add: { running: 'kaydedilecekler seçiliyor', done: 'kayda seçildi' },
+  add: { running: 'kaydedilecekler seçiliyor', done: 'kaydetmeye hazır' },
   rm: { running: 'siliniyor', done: 'silindi' },
   mv: { running: 'taşınıyor', done: 'taşındı' },
   tag: { running: 'sürüm etiketleniyor', done: 'sürüm etiketlendi' },

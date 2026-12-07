@@ -6,6 +6,8 @@ import { expect, test } from 'claude-code/testing'
 import { world } from './world'
 
 const ROOT = '/Users/k/MODZ'
+// A name in the project that is a link to a file outside it.
+const OUT = `${ROOT}/plan.md`
 const props = { title: 'Dosyalar', isFocused: false, bodyColumns: 50, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} } as any
 const PANE = { plugin: 'filetree', surface: 'desktop', component: 'Pane', requestId: 'filetree', props } as const
 const drawn = async (ui: any) => JSON.stringify(await ui.drawn())
@@ -20,19 +22,22 @@ async function readTurn($: any, clock: any, paths: string[]) {
   await clock.settle()
 }
 
-test('desktop: a file Claude read is a press that opens it in Antigravity, its card shows its first lines', { timeoutMs: 20_000 }, async ($, on) => {
+test('desktop: a file Claude read is a link; inside the project the app opens it in Claude, outside the mod opens it in Antigravity', { timeoutMs: 20_000 }, async ($, on) => {
   const calls: string[] = []
   const clock = world(on, {
-    root: ROOT, files: ['memory.ts', '.env'], status: '## main\0', heads: { [ROOT]: ['1111111aaaa'] }, calls,
-    texts: { [`${ROOT}/memory.ts`]: 'export const memory = 1\n// second line\n', [`${ROOT}/.env`]: 'TOKEN=abc' },
+    root: ROOT, files: ['memory.ts', '.env', 'plan.md'], status: '## main\0', heads: { [ROOT]: ['1111111aaaa'] }, calls, links: { [OUT]: '/Users/k/notes/plan.md' },
+    texts: { [`${ROOT}/memory.ts`]: 'export const memory = 1\n// second line\n', [`${ROOT}/.env`]: 'TOKEN=abc', [OUT]: '# notes\n' },
     apps: ['/Applications/Antigravity.app', '/Applications/Xcode.app'],
   })
   await $.session.start({ cwd: ROOT, surface: 'desktop', isInteractive: true })
   await clock.settle()
   const ui = await $.ui.mount(PANE)
-  await readTurn($, clock, [`${ROOT}/memory.ts`, `${ROOT}/.env`])
-  const ref = await ui.find({ key: `touched:${ROOT}/memory.ts` })
-  expect(ref?.props).toMatchObject({ label: 'memory.ts', plain: true })
+  await readTurn($, clock, [`${ROOT}/memory.ts`, `${ROOT}/.env`, OUT])
+  // Inside the project: a plain link the app opens in Claude's own file pane; the mod takes no press.
+  const ref = (await ui.find({ key: `touched:${ROOT}/memory.ts` })) as any
+  expect(ref?.type).toBe('Markdown')
+  expect(ref?.props.text).toBe(`[memory.ts](<file://${ROOT}/memory.ts>)`)
+  expect(ref?.props.pressableLinks).toBeUndefined()
   const page = await drawn(ui)
   expect(page).toContain("Claude'un bu turda dokundukları")
   expect(page).toContain('export const memory = 1')
@@ -44,9 +49,15 @@ test('desktop: a file Claude read is a press that opens it in Antigravity, its c
   expect(page).toContain('Gizli olabilir, önizleme yok.')
   expect(page).not.toContain('TOKEN=abc')
   expect(calls).not.toContain(`read ${ROOT}/.env`)
-  await ui.press({ key: `touched:${ROOT}/memory.ts` })
+  expect(page).toContain('Claude’da açılır')
+  expect(page).toContain('Antigravity ile açılır')
+  // A link out of the project counts as outside: the mod's press, opened by the editor rule.
+  const out = (await ui.find({ key: `touched:${OUT}` })) as any
+  expect(out?.props.pressableLinks).toEqual([`file://${OUT}`])
+  await ui.press({ key: `touched:${OUT}`, link: { href: `file://${OUT}` } } as any)
   await clock.settle()
-  expect(calls).toContain(`open -a Antigravity -- ${ROOT}/memory.ts`)
+  expect(calls).toContain(`open -a Antigravity -- ${OUT}`)
+  expect(calls.some(call => call.includes(`-- ${ROOT}/memory.ts`))).toBe(false)
   await ui.unmount()
 })
 
@@ -116,24 +127,48 @@ test('the hub page\'s open press opens a project file by the rule, and nothing o
   expect(calls.some(call => call.includes('/etc/passwd'))).toBe(false)
 })
 
-test('desktop tree: one press opens a file; a hover on any row asks for that file\'s card and gets it', { timeoutMs: 20_000 }, async ($, on) => {
+// Every drawing of the desktop page asks whether cards are switched off (MODZ_PREVIEW): counting those asks counts
+// the page's drawings, which a hover must not add to.
+const drawings = { count: 0 }
+const counting = (on: any) => (name: string, ...rest: any[]) => {
+  const hook = rest.at(-1)
+  if (name !== 'env.get' || typeof hook !== 'function') return on(name, ...rest)
+  return on(name, ...rest.slice(0, -1), (...args: any[]) => {
+    if (args[1]?.name === 'MODZ_PREVIEW') drawings.count += 1
+    return hook(...args)
+  })
+}
+
+test('desktop tree: a file row is a link and its press only selects; a resting pointer gets its card with no page drawn', { timeoutMs: 20_000 }, async ($: any, on: any) => {
   const calls: string[] = []
   const files = Array.from({ length: 40 }, (_, i) => `f${String(i).padStart(2, '0')}.ts`)
-  const clock = world(on, { root: ROOT, files, status: '## main\0', heads: { [ROOT]: ['1111111aaaa'] }, calls, texts: { [`${ROOT}/f39.ts`]: 'export const last = 39\n' }, apps: ['/Applications/Cursor.app'] })
+  const clock = world(counting(on), { root: ROOT, files, status: '## main\0', heads: { [ROOT]: ['1111111aaaa'] }, calls, texts: { [`${ROOT}/f39.ts`]: 'export const last = 39\n' }, apps: ['/Applications/Cursor.app'] })
   await $.session.start({ cwd: ROOT, surface: 'desktop', isInteractive: true })
   await clock.settle()
   const ui = await $.ui.mount(PANE)
-  await clock.settle()
-  await ui.post({ press: `${ROOT}/f01.ts` }, { in: 'rows' })
-  await clock.settle()
-  expect(calls).toContain(`open -a Cursor -- ${ROOT}/f01.ts`)
-  // Row 39 is past the rows whose cards are read up front: the pointer resting on it reads its card.
-  await ui.post({ hover: `${ROOT}/f39.ts` }, { in: 'rows' })
   await clock.advance(1_000)
   await clock.settle()
-  const rows = ((await ui.find({ key: 'rows' })) as any)?.props.props
-  expect(rows.postsHover).toBe(true)
-  expect(rows.cards[`${ROOT}/f39.ts`]?.join('\n')).toContain('export const last = 39')
+  const tree = ((await ui.find({ key: 'rows' })) as any)?.props.props
+  expect(tree.rows[1].left.at(-1).href).toBe(`${ROOT}/f01.ts`)
+  // The app opens the link; the row's own press only selects it, so the file never opens twice.
+  await ui.post({ press: `${ROOT}/f01.ts`, isLinked: true }, { in: 'rows' })
+  await clock.settle()
+  expect(calls.some(call => call.startsWith('open '))).toBe(false)
+  const at = { drawn: drawings.count }
+  expect(at.drawn).toBeGreaterThan(0)
+  // Row 39 is past the rows whose cards are read up front: the pointer passes over row 38 and rests on row 39.
+  const y = tree.rows.findIndex((row: any) => row.id === `${ROOT}/f39.ts`)
+  await ui.pointer({ type: 'move', x: 4, y: y - 1, in: 'rows' })
+  await ui.advance(200)
+  await ui.pointer({ type: 'move', x: 4, y, in: 'rows' })
+  await ui.advance(500)
+  await clock.settle()
+  // The card is the tree Client's own drawing.
+  expect(JSON.stringify(await ui.drawn({ in: 'rows' }))).toContain('export const last = 39')
+  // Passing over a row asks for nothing.
+  expect(calls).not.toContain(`read ${ROOT}/f38.ts`)
+  // No drawing of the page (a state write a page reads would draw it again): only the tree's own Client drew.
+  expect(drawings.count).toBe(at.drawn)
   await ui.unmount()
 })
 

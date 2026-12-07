@@ -9,7 +9,6 @@ import { CHEVRON_CLOSED, CHEVRON_OPEN, fileIcon, GIT_COLOR } from './icons'
 import type { RowSpec, Seg } from './rows'
 import { fitMiddle, measure } from './svg'
 import { deskWords } from './desk-words'
-import { badgeColors, fileType } from './kit/tokens'
 import { type Palette, type Role, roleOfTone } from './theme'
 import { dirname, formatSize, type Row, stamp, underAny } from './tree'
 
@@ -38,8 +37,9 @@ const DEL_COLOR = '#e06c75'
 export const PX_PER_COL = 9
 const NAME_PX = 14
 const LEVEL_CELLS = 2
-// A row's mark: a folder's chevron or a file's kind, up to four letters.
-const MARK_CELLS = 5
+// A row's mark: a folder's chevron and the space after it; a file leaves the same cells blank (no kind letters: the
+// owner read "JS", "MD", "{}" as noise, 2026-12-07).
+const MARK_CELLS = 2
 const RIGHT_GAP_PX = 10
 // A row keeps at least this much for its name: what sits beside it goes first.
 const MIN_NAME_PX = 72
@@ -151,8 +151,7 @@ function desktopPrefix(ctx: RowCtx, r: Row, role: Role | null): Seg[] {
   const { pal } = ctx
   const indent: Seg[] = r.depth > 0 ? [{ t: '', cells: r.depth * LEVEL_CELLS }] : []
   if (r.node.kind === 'dir') return [...indent, { t: r.open ? '▾' : '▸', c: role ? pal.roles[role].fg : pal.mid, cells: MARK_CELLS }]
-  const type = fileType(r.node.name)
-  return [...indent, { t: type.label, c: role ? pal.roles[role].fg : badgeColors(type.kind, ctx.isLight === true).fg, cells: MARK_CELLS }]
+  return [...indent, { t: '', cells: MARK_CELLS }]
 }
 
 // The change git sees, as a small coloured dot and a word: changed, new, deleted; a folder counts what changed in it.
@@ -175,9 +174,9 @@ function desktopRight(ctx: RowCtx, r: Row, role: Role | null): { must: Seg[]; ma
   if (role && live) return { must: [{ t: ` ${live}`, c: pal.roles[role].fg }], may: [] }
   const loc = t.diff[n.id]
   const lines: Seg[] = loc && !t.showSize && n.kind !== 'dir' ? [{ t: ` +${loc[0]} −${loc[1]}`, c: pal.lo }] : []
-  const cost = ctx.costOf(n.id)
+  // What a read cost is told in the file's card (desk-items.ts cardLines), not on its row.
   const meta = metaOf(ctx, r)
-  return { must: changeMark(ctx, n), may: [...lines, ...(cost ? [{ t: ` ${cost}`, c: pal.mid }] : []), ...(meta ? [{ t: ` ${meta}`, c: pal.lo }] : [])] }
+  return { must: changeMark(ctx, n), may: [...lines, ...(meta ? [{ t: ` ${meta}`, c: pal.lo }] : [])] }
 }
 
 const widthOf = (segs: Seg[]): number => measure(segs.map(x => x.t).join(''), NAME_PX)
@@ -210,5 +209,7 @@ export function desktopRow(ctx: RowCtx, r: Row): RowSpec {
   const label: Seg = isBright || isDim
     ? { t: name, sh: tone, dim: isDim, b: true }
     : { t: name, c: nameColor(ctx, n.id, n.hidden), b: n.id === t.selected, s: status === 'D' && n.kind !== 'dir' }
+  // A file that is there: its name a link the app opens in Claude (rows.tsx), quiet where the name is quiet.
+  if (n.kind !== 'dir' && status !== 'D') Object.assign(label, { href: n.id }, label.c === ctx.pal.lo ? { dim: true } : {})
   return { id: n.id, left: clean([...desktopPrefix(ctx, r, role), label]), right: clean(right), ...(role ? { bg: ctx.pal.roles[role].tint } : {}) }
 }

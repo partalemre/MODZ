@@ -141,7 +141,9 @@ test('desktop toolbar: the tree header holds its actions, hidden folders stay hi
   await ui.press({ key: 'more' })
   await clock.settle()
   const open = await texts(ui)
-  for (const label of ['Boyutlar', 'Üst klasör', 'Projeye dön', 'Diğer seçenekler', 'Ağaç seçiliyken']) expect(open).toContain(label)
+  for (const label of ['Boyutlar', 'Üst klasör', 'Projeye dön', 'Diğer seçenekler']) expect(open).toContain(label)
+  // The desktop is pointed at: no keyboard legend.
+  expect(open).not.toContain('Ağaç seçiliyken')
   await ui.unmount()
 })
 

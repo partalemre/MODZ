@@ -4,6 +4,7 @@
 import type { EngineInterface, Register, RenderElement } from 'claude-code'
 
 import { drawDesktop, motion } from '../../../filetree/hooks/desktop'
+import { hoverAnswer } from '../../../filetree/hooks/desk-hover'
 import { setLang as setFilesKitLang } from '../../../filetree/hooks/kit/lang'
 import { setLang as setFilesLang } from '../../../filetree/hooks/lang'
 import { sceneFrom } from '../../../filetree/hooks/scene'
@@ -17,6 +18,7 @@ import { isPreviewOff, type Peek } from '../../../filetree/hooks/kit/file-peek'
 import { lang } from '../kit/lang'
 import { HUB_PANE, paneOf } from '../kit/stage'
 import type { PageAct, PageSite } from './site'
+import { pageEditor, pageHoverPeek } from './file-refs'
 
 // State refs live in each file that reads them: the engine follows literals, not imports.
 const TREE = { plugin: 'filetree', key: 'tree' } as const
@@ -73,7 +75,8 @@ export async function filesPage($: EngineInterface, ui: Ui, site: PageSite, act:
   const acts: FilesActs = { tool, find: v => act('find', v), jump: v => act('jump', v), sizes: () => undefined, open: path => act('open', path) }
   const room = { width: Math.max(MIN_WIDTH, site.columns), bodyRows: site.rows }
   // The hover cards filetree read for the files it lists (filetree/hooks/peeks.ts); MODZ_PREVIEW=off draws none.
-  const frame = { s, room, home: null, peeks: (peeks.value ?? {}) as Record<string, Peek>, isCardless: isPreviewOff(preview) }
+  const editor = pageEditor()
+  const frame = { s, room, home: null, peeks: (peeks.value ?? {}) as Record<string, Peek>, isCardless: isPreviewOff(preview), ...(editor ? { editor } : {}) }
 
   return site.surface === 'desktop' ? drawDesktop(ui as Parameters<typeof drawDesktop>[0], frame, acts) : drawTerminal(ui as Parameters<typeof drawTerminal>[0], frame, acts)
 }
@@ -90,6 +93,9 @@ async function handOn($: EngineInterface, action: string, sent: Record<string, u
 export function wireFilesPage(on: Parameters<Register>[0]): void {
   on('ui.message', async ($, e, next) => {
     if (e.requestId !== HUB_PANE || e.element !== 'rows' || !(await isFilesUp($))) return next(e)
+    // A hover is answered here, to the tree alone: nothing written, so neither this page nor filetree redraws.
+    const hover = (e.data as { hover?: unknown } | null)?.hover
+    if (typeof hover === 'string') return hoverAnswer(hover, { read: () => pageHoverPeek($, hover), now: await $.clock.now() })
     await handOn($, 'rows', { data: e.data, surface: e.surface })
 
     return {}

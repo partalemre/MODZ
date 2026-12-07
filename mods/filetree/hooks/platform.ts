@@ -80,6 +80,7 @@ export async function openFile(h: Host, path: string): Promise<void> {
   const done = await openPath(io, { target: path, setting: await h.openWithEnv() })
   if (done.ok) return
   if (done.why === 'missing') h.toast(words().fileGone(path))
+  else if (done.note !== undefined) h.toast(done.note)
   else {
     const why = done.detail ?? (done.exitCode === undefined ? '' : words().exitCode(done.exitCode))
     h.toast(why === '' ? words().notOpened(path) : `${words().notOpened(path)}: ${why}`)

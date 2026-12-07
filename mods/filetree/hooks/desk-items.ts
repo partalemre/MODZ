@@ -1,6 +1,7 @@
 // What the desktop Files page lists above the tree, as plain data (desk-lists.tsx draws it): the files Claude
 // touched this turn, the files changed since the last saved version, what "Find a file" matched. Each is a file the
 // person can open and hover. Also which of them get a hover card read (peekPaths) and the tree rows' card lines.
+import { footOf } from './kit/file-ref'
 import type { FileTree, TouchRole, TurnLog } from '../types'
 import { costText } from './costtext'
 import { deskWords } from './desk-words'
@@ -62,14 +63,20 @@ export function peekPaths(t: FileTree, turn: TurnLog): string[] {
 
 // A tree row's card is shorter than a list's: it floats over the rows beneath.
 const TREE_CARD_LINES = 5
+// A tree card's tallest: its border, path, facts, note and foot around those lines.
+export const TREE_CARD_ROWS = TREE_CARD_LINES + 6
 
 /** A tree row's hover card as lines of text, for the rows module, which draws only Text. */
-export function cardLines(peek: Peek, now: number): string[] {
-  const card = peekCard(peek, now)
-  return [card.path, ...(card.facts ? [card.facts] : []), ...card.lines.slice(0, TREE_CARD_LINES), ...(card.note ? [card.note] : [])]
+// `cost`: what Claude's reads of the file put into context ("≈740 token"), said in its card, not on its row.
+export function cardLines(peek: Peek, at: { now: number; cost?: string }): string[] {
+  const card = peekCard(peek, at.now)
+  const facts = [card.facts, at.cost ?? ''].filter(Boolean).join(' · ')
+  // A tree's file is the project's, so the app opens its link in Claude: said once, at the card's foot.
+  const foot = footOf(peek.path, { isInside: true }) ?? ''
+  return [card.path, ...(facts ? [facts] : []), ...card.lines.slice(0, TREE_CARD_LINES), ...(card.note ? [card.note] : []), ...(foot ? [foot] : [])]
 }
 
 /** The cards of the tree's rows that have one. */
-export function treeCards(peeks: Record<string, Peek>, at: { ids: readonly string[]; now: number }): Record<string, string[]> {
-  return Object.fromEntries(at.ids.flatMap(id => (peeks[id] ? [[id, cardLines(peeks[id], at.now)]] : [])))
+export function treeCards(peeks: Record<string, Peek>, at: { ids: readonly string[]; now: number; costOf: (id: string) => string }): Record<string, string[]> {
+  return Object.fromEntries(at.ids.flatMap(id => (peeks[id] ? [[id, cardLines(peeks[id], { now: at.now, cost: at.costOf(id) })]] : [])))
 }

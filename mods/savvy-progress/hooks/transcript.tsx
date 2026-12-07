@@ -1,9 +1,10 @@
 import { atom, read } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { AgentRun, CrewKind, CrewSpot } from '../types'
-import { isNewestWords, textKey } from './agents'
+import type { AgentRun, PlacedSpot } from '../types'
+import { textKey } from './agents'
 import { isWorldAsked } from './band-io'
+import { isAtWork, isShortWords, sharedAt, standingAt, standingAtWords } from './crew-rows'
 import { cardsOf } from './crew-view'
 import { breakable } from './finding'
 import { outsideTree } from './outside-view'
@@ -22,41 +23,16 @@ type Ui = Record<string, any>
 const OWN = new Set<string>([TOOL, STEP_TOOL])
 
 // State refs live in each file that reads them: the scan follows literals, not imports.
-// Not the agents list: which helper stands where, and each one's card on its own (hooks/crew-view.ts).
-const crewIndex = atom({ plugin: 'savvy-progress', key: 'crewIndex' } as const, [])
-
-const crewRow = atom({ plugin: 'savvy-progress', key: 'crewRow' } as const, '')
+// Not the agents list: a row reads only the helpers standing at it (hooks/crew-rows.ts), each one's card on its own.
 // Moves once a minute while a helper runs: only to word how long a silent one has been silent; whether it is silent
 // is its stored state's to say (crew-state.ts), the same on every surface.
 const minute = atom({ plugin: 'savvy-progress', key: 'minute' } as const, 0)
 
-/**
- * The agents that stand at some rows of the conversation. One at work follows the conversation: it stands at its
- * newest row (`newest`: a call's id, or the key of the main loop's latest words), so it stays beside what is
- * happening as the conversation grows; with none known, at the
- * row that set it to work (the call that started it, or a message that woke it). One that ended stays where it
- * was set to work.
- */
 // The plan step a helper serves is said under the first of a run of helpers on it, not repeated under each: the card
 // above said it when it serves the same step and had no words of its own (a reason or a step note) to show instead.
 // Read from the cards themselves, so a helper's every step does not rewrite the index and redraw every row.
 const isSameStep = (run: AgentRun, above: AgentRun | undefined): boolean =>
   above !== undefined && above.planStep !== undefined && above.planStep.subject === run.planStep?.subject && !above.stepNote && !above.history?.at(-1)?.because
-
-type Standing = { isMain?: boolean; toolUseId?: string; status: string; kind?: CrewKind }
-
-// Only a helper at work follows the conversation; a waiting, silent or ended one stays where it was set to work.
-// An index an older build wrote has no `kind`: its status stands in until the next write.
-const isAtWork = (run: Standing): boolean => (run.kind === undefined ? run.status === 'running' : run.kind === 'working')
-
-export function crewAt<T extends Standing>(list: readonly T[], rows: readonly string[], newest: string): T[] {
-  const helpers = list.filter(run => run.isMain !== true)
-  const isHere = (run: T): boolean => run.toolUseId !== undefined && rows.includes(run.toolUseId)
-  const atWork = helpers.filter(isAtWork)
-  const following = newest === '' ? atWork.filter(isHere) : rows.includes(newest) ? atWork : []
-
-  return [...following, ...helpers.filter(run => !isAtWork(run) && isHere(run))]
-}
 
 export const isOwnTool = (tool: string): boolean => OWN.has(tool)
 
@@ -111,25 +87,17 @@ const cardOf = (ui: Ui, card: AgentCard, run: AgentRun) => {
 
 // The agents of a row or of a folded run, each on a card of its own: those at work first. `row` is the call the
 // cards stand under, when it is one: an agent it started needs no second telling of its task.
-// At most this many helpers' crabs move at once, the newest; the others stand still (each moving one is a document).
-export const MOVING_MAX = 4
-
-/** The helpers whose crabs move: the newest started of those at work. */
-export const movingOf = (index: readonly CrewSpot[]): Set<string> =>
-  new Set(index.filter(isAtWork).slice(-MOVING_MAX).map(spot => spot.id))
-
 // `spots` come at work first (crewAt); each is drawn from its own card value, read here so only its writes redraw it.
-async function crewOf(ui: Ui, $: Parameters<typeof cardsOf>[0], where: { spots: readonly CrewSpot[]; row?: string }) {
+async function crewOf(ui: Ui, $: Parameters<typeof cardsOf>[0], where: { spots: readonly PlacedSpot[]; row?: string }) {
   const row = where.row ?? ''
   const at = await read($, minute)
-  const moving = movingOf(await read($, crewIndex))
   const runs = new Map((await cardsOf($, where.spots)).map(run => [run.id, run]))
   return where.spots.flatMap((spot, i) => {
     const run = runs.get(spot.id)
     if (run === undefined) return []
     const above = where.spots[i - 1]
     const isPlanSaid = isAtWork(spot) && isSameStep(run, above === undefined ? undefined : runs.get(above.id))
-    return [cardOf(ui, agentCard(run, { isPlanSaid, isTaskSaid: row !== '' && run.toolUseId === row, at, isStill: !moving.has(run.id) }), run)]
+    return [cardOf(ui, agentCard(run, { isPlanSaid, isTaskSaid: row !== '' && run.toolUseId === row, at, isStill: !spot.isMoving }), run)]
   })
 }
 
@@ -140,14 +108,15 @@ const nothing = (ui: Ui) => {
 
 // With the skins mod's `/skin world on` (desktop only) the helpers at work are the crabs on the message box's edge
 // (foot-hook.tsx): only the others keep their cards at their rows.
-const isFootShown = async ($: EngineInterface, surface: string): Promise<boolean> => surface === 'desktop' && (await isWorldAsked($))
-const cardsShown = <T extends Standing>(crew: T[], isFoot: boolean): T[] => (isFoot ? crew.filter(run => !isAtWork(run)) : crew)
+// Asked only of a row with helpers: a row without one reads nothing that moves, not even the skins mod's prefs.
+const cardsShown = async ($: EngineInterface, crew: PlacedSpot[]): Promise<PlacedSpot[]> =>
+  crew.length > 0 && (await isWorldAsked($)) ? crew.filter(run => !isAtWork(run)) : crew
 
 export function onTranscript(on: On): void {
   on('ui.render', { component: 'ToolUse' }, async ($, e, next) => {
     if (isQuietCall(e.props)) return nothing($.ui.resolve(e) as Ui)
     // Only the desktop draws pictures in a row; the engine's row stays, with the agents that stand there beneath it.
-    const crew = e.surface === 'desktop' ? cardsShown(crewAt(await read($, crewIndex), [e.props.tool_use_id], await read($, crewRow)), await isFootShown($, e.surface)) : []
+    const crew = e.surface === 'desktop' ? await cardsShown($, await standingAt($, [e.props.tool_use_id])) : []
     if (crew.length === 0) return next(e)
     const ui = $.ui.resolve(e) as Ui
     const { Box } = ui
@@ -162,9 +131,9 @@ export function onTranscript(on: On): void {
 
   // The main loop's newest words, when they are the newest thing in the conversation: the helpers at work stand under them.
   on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
-    const newest = await read($, crewRow)
+    if (e.surface !== 'desktop') return next(e)
     const row = textKey(e.props.text)
-    const crew = e.surface === 'desktop' ? cardsShown(crewAt(await read($, crewIndex), [isNewestWords(row, newest) ? newest : row], newest), await isFootShown($, e.surface)) : []
+    const crew = await cardsShown($, isShortWords(row) ? await sharedAt($, row) : await standingAtWords($, row))
     if (crew.length === 0) return next(e)
     const ui = $.ui.resolve(e) as Ui
     const { Box } = ui
@@ -189,7 +158,7 @@ export function onTranscript(on: On): void {
     if (calls.length > 0 && calls.every(isQuietCall)) return nothing($.ui.resolve(e) as Ui)
     // A folded run hides its rows, so the agents it started stand under its fold line instead.
     const rows = calls.flatMap(call => call.tool_use_id ?? [])
-    const workers = e.surface === 'desktop' ? cardsShown(crewAt(await read($, crewIndex), rows, await read($, crewRow)), await isFootShown($, e.surface)) : []
+    const workers = e.surface === 'desktop' ? await cardsShown($, await standingAt($, rows)) : []
     if (workers.length === 0) return next(e)
     const ui = $.ui.resolve(e) as Ui
     const { Box } = ui

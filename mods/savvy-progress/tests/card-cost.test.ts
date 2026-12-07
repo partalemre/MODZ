@@ -5,7 +5,7 @@ import { addRun } from '../hooks/agents'
 import { prunedCss } from '../hooks/css-prune'
 import { agentCard } from '../hooks/row-crab'
 import { withStates } from '../hooks/crew-state'
-import { movingOf } from '../hooks/transcript'
+import { movingOf } from '../hooks/crew-rows'
 import type { AgentRun, CrewSpot } from '../types'
 
 // What a helper's card costs the desktop: a moving card is a frame (a document of its own), a still one an image.

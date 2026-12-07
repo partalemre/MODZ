@@ -22,7 +22,7 @@ import { reconcile } from './roster'
 import { isOpen, isWorking } from './crew-state'
 import { onWakes, noticed } from './wakes'
 import { savvyTierOf } from './tiers'
-import { withoutGone, writeAgents } from './crew-view'
+import { moveCrew, withoutGone, writeAgents } from './crew-view'
 import { trackCall } from './call-writes'
 import { settleOutside } from './outside-spec'
 
@@ -34,7 +34,6 @@ const flow = atom({ plugin: 'savvy-progress', key: 'flow' } as const, null)
 const job = atom({ plugin: 'savvy-progress', key: 'job' } as const, null)
 const now = atom({ plugin: 'savvy-progress', key: 'now' } as const, 0)
 const tasks = atom({ plugin: 'savvy-progress', key: 'tasks' } as const, [])
-const crewRow = atom({ plugin: 'savvy-progress', key: 'crewRow' } as const, '')
 // Calls that draw no row in the conversation (the app's own lists, this mod's progress): helpers cannot stand there.
 const NO_ROW = /^mcp__(ccd_|savvy-progress__)/
 const limit = atom({ plugin: 'savvy-progress', key: 'limit' } as const, null)
@@ -116,13 +115,13 @@ function onLaunches(on: On): void {
     if (started.deny !== undefined) return started
     const at = await stamp($)
     const id = started.agentId ?? e.tool_use_id
-    // A helper is born on the row that started it; from there it follows the conversation down.
-    if (!e.parentAgentId && e.tool_use_id) await update($, crewRow, () => e.tool_use_id)
     const spawn = { id, agentId: started.agentId, toolUseId: e.tool_use_id, parentId: e.parentAgentId, at }
     const who = { type: e.subagentType, description: e.description, brief: e.prompt, model: started.model, effort: launchEffort.get(e.tool_use_id) }
     // The plan belongs to the main loop, so only its own launches are part of a step of it.
     const plan = e.parentAgentId ? undefined : await planOf($).catch(() => undefined)
-    await writeAgents($, list => addRun(list, { ...spawn, ...who, planStep: planStepOf(plan) }))
+    // A helper is born on the row that started it, in the same write; from there it follows the conversation down.
+    const row = e.parentAgentId || !e.tool_use_id ? undefined : e.tool_use_id
+    await writeAgents($, list => addRun(list, { ...spawn, ...who, planStep: planStepOf(plan) }), row)
     // Only the main loop's launches make up the request's job; nested ones show in the panel.
     if (!e.parentAgentId) {
       // The main row's own title, unless it only has the stand-in name (a slash command, an empty prompt).
@@ -174,8 +173,8 @@ function onActivity(on: On): void {
     const isModelCall = next.origin.plugin === 'engine'
     const list = await read($, agents)
     // While helpers work, each new row of the main loop's own work becomes the place they stand.
-    const isNewRow = isModelCall && agentId === undefined && id !== undefined && !NO_ROW.test(name) && (await read($, crewRow)) !== id
-    if (isNewRow && list.some(a => a.isMain !== true && isWorking(a))) await update($, crewRow, () => id ?? '')
+    const isNewRow = isModelCall && agentId === undefined && id !== undefined && !NO_ROW.test(name)
+    if (isNewRow && list.some(a => a.isMain !== true && isWorking(a))) await moveCrew($, id)
     const isTracked = isModelCall && name !== STEP_TOOL && list.some(a => a.agentId === who)
     // A call wakes no one: a new turn starts with its request (turn.step), and a call a stopped helper's reply still
     // names after the stop is no new turn.
@@ -248,12 +247,12 @@ function onSteps(on: On): void {
     const step = { answer: result.answer, calls: result.toolUses.length, sentAt: sent }
     // The main loop wrote: while helpers work, its newest words are where they stand, until its next call.
     const wrote = e.agentId ? '' : textKey(result.answer)
-    if (wrote !== '' && (await read($, agents)).some(a => a.isMain !== true && isWorking(a))) await update($, crewRow, () => wrote)
+    const row = wrote !== '' && (await read($, agents)).some(a => a.isMain !== true && isWorking(a)) ? wrote : undefined
     // A helper's reply with no calls ends its turn, in the same write. A turn a background task's notice woke brings no
     // `turn.complete`, so without this the helper stood as at work long after its answer.
     const isAnswer = e.agentId !== undefined && result.stopReason === 'end_turn' && result.toolUses.length === 0
     const stepped = (a: AgentRun): AgentRun => heard({ ...withReason(facts ? stepUsage(a, facts) : a, step), stepAt: undefined }, at)
-    await writeAgents($, list => patchRun(list, agentId, a => (isAnswer ? endRun(stepped(a), { reason: 'answer', at, answer: result.answer }) : stepped(a))))
+    await writeAgents($, list => patchRun(list, agentId, a => (isAnswer ? endRun(stepped(a), { reason: 'answer', at, answer: result.answer }) : stepped(a))), row)
     return result
   })
 

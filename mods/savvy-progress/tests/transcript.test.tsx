@@ -5,7 +5,7 @@ import { isNewestWords, planStepOf, textKey } from '../hooks/agents'
 import { agentCard, crabPic, firstSentences } from '../hooks/row-crab'
 import { setLang } from '../hooks/i18n'
 import { workKindOf } from '../hooks/work-kind'
-import { crewAt } from '../hooks/transcript'
+import { crewAt } from '../hooks/crew-rows'
 
 // The `progress` and `step` rows fold away in the transcript; anything else, or a failed call, stays.
 

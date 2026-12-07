@@ -167,8 +167,9 @@ export async function texts(site: any): Promise<string[]> {
   return (await site.findAll({ type: 'Text' })).map((found: any) => found.text)
 }
 
-export const svgText = async (site: any): Promise<string> =>
-  (await site.findAll({ type: 'Svg' })).map((found: any) => String(found.props?.source ?? '')).join('\n')
+// What a desktop site shows: its native words, then its drawings' sources.
+export const shownText = async (site: any): Promise<string> =>
+  [...(await texts(site)), ...(await site.findAll({ type: 'Svg' })).map((found: any) => String(found.props?.source ?? ''))].join('\n')
 
 const REPLAY_WAIT_MS = 200
 const SETTLE_TICKS = 20

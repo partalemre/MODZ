@@ -1,6 +1,6 @@
 // The pane in motion on the desktop (kit/moving.ts): every drawing is an interactive frame that enters as the pane
-// opens, a step's drawings follow its edit rather than its place, the age reading on is no change to flash, and a
-// diff wider than the pane still scrolls sideways in its frame.
+// opens, a step's drawings follow its edit rather than its place, the age reading on is words that touch no drawing,
+// and a diff wider than the pane still scrolls sideways in its frame.
 import { expect, test } from 'claude-code/testing'
 
 import { newWorld, paneOf, plannedTurn, replayCommand, setup, startWithArchive } from './fixtures'
@@ -18,7 +18,7 @@ async function draw($: any): Promise<string[]> {
   return drawn
 }
 
-test('desktop: the replay cascades in as frames, a step follows its edit, and its age ticks on without a flash', async ($: any, on: any) => {
+test('desktop: the replay cascades in as frames, a step follows its edit, and its age ticks on in words alone', async ($: any, on: any) => {
   const world = newWorld()
   const clock = await setup($, on, world)
   await plannedTurn($, world)
@@ -27,7 +27,8 @@ test('desktop: the replay cascades in as frames, a step follows its edit, and it
   const svgs = await pane.findAll({ type: 'Svg' })
   const first = await sources(pane)
 
-  expect(svgs).toHaveLength(3)
+  // The list of edits and the change: the turn's and the step's words are native text (pane-text.tsx).
+  expect(svgs).toHaveLength(2)
   expect(svgs.every((svg: any) => svg.props.isInteractive === true && svg.props.width > 0 && svg.props.height > 0)).toBe(true)
   expect(first.every(source => source.includes(':root{color-scheme:light dark}') && source.includes('class="m-in"'))).toBe(true)
 
@@ -43,10 +44,7 @@ test('desktop: the replay cascades in as frames, a step follows its edit, and it
   expect(await draw($)).toEqual(back)
 
   await clock.advance(PAST_MINUTE_MS)
-  const later = await draw($)
-  expect(later[0]).not.toEqual(back[0])
-  expect(later[0]).not.toContain('m-flash')
-  expect(later.slice(1)).toEqual(back.slice(1))
+  expect(await draw($)).toEqual(back)
 })
 
 test('desktop: a diff wider than the pane keeps its scroll room and its own width inside the frame', async ($: any, on: any) => {

@@ -96,11 +96,11 @@ export const WORK_COSTUMES: Record<string, Costume> = {
     stamp(f, { x: 23, y: 0, rows: ['....tt.', '...ttt.', '...ss..', '...h...', '..hh...', '..h....', '.hh....', '.h.....', '.h.....', '.h.....'], map: { t, s: STEEL.h, h: WOOD.m }, cls: 'it' })
     stamp(f, { x: 0, y: 8, rows: ['.pppp.', 'pypprp', 'pp..pp', 'pbppgp', '.pppp.'], map: { p: '#D9B382', y: AMBER.m, r: FLARE.m, b: TIDE.m, g: MOSS.m } })
   },
-  // Guard: a plumed helmet, a coat of mail with a belt, and a shield held out front.
+  // Guard: a plumed helmet, a coat of mail (links two pixels wide, so the smallest crab's do not blur) with a belt, and a shield held out front.
   guard: (f, t, look) => {
     crabBody(f, {}, look)
     stamp(f, { x: 6, y: 0, rows: ['........rrr.......', '.......rrrrr......', '.......rrrrrrr....', '....ssssrrrsss....', '..sshsssssssssss..', '.sshssssssssssssd.', '.sssssssssssssssd.', '.sssssssssssssssd.', '.sssssssssssssssd.', '.yyyyyyyyyyyyyyyy.', 'ss..............sd', 'ss..............sd', 'ss..............sd', 's................d'], map: { ...STEEL, r: FLARE.m, y: AMBER.m } })
-    stamp(f, { x: 7, y: 15, rows: ['ssssssssssssssss', 'shshshshshshshsh', 'ssssssssssssssss', 'hshshshshshshshs', 'ssssssssssssssss', 'yyyyyyyttyyyyyyy', 'dddddddddddddddd'], map: { ...STEEL, y: WOOD.d, t } })
+    stamp(f, { x: 7, y: 15, rows: ['ssssssssssssssss', 'sshhsshhsshhsshh', 'ssssssssssssssss', 'hhsshhsshhsshhss', 'ssssssssssssssss', 'yyyyyyyttyyyyyyy', 'dddddddddddddddd'], map: { ...STEEL, y: WOOD.d, t } })
     stamp(f, { x: 0, y: 10, rows: ['ddddddd', 'dtttttd', 'dtwwwtd', 'dtwwwtd', 'dttwttd', 'dttwttd', '.dtttd.', '..dtd..', '...d...'], map: { d: STEEL.d, t: FLARE.m, w: WHITE }, cls: 'sh' })
   },
 }

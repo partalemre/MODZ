@@ -841,7 +841,7 @@ const eyesOf = (f, kind) => {
   const h = isTall ? 3 : 2;
   f([isWide ? 8 : 9, y, 2, h], INK$3);
   if (kind === "wink")
-    f([19, 13, 3, 1], INK$3);
+    f([19, 13, 2, 1], INK$3);
   else
     f([isWide ? 20 : 19, y, 2, h], INK$3);
 };
@@ -897,7 +897,7 @@ function eyes(f, at) {
   f([left, y, 2, h], INK$3);
   f([left, y, at.lid, 1], at.glint);
   if (at.kind === "wink")
-    return f([19, 13, 3, 1], INK$3);
+    return f([19, 13, 2, 1], INK$3);
   f([right, y, 2, h], INK$3);
   f([right, y, at.lid, 1], at.glint);
 }
@@ -951,9 +951,9 @@ const BODIES = {
     stamp$1(f, { x: 0, y: 5, rows: ["www....", "www....", ".ww....", ".ccl...", "..ccc..", "...clc.", "....ccc", "....ccc", ".....cc", "......c"], map, cls: BACK$1 });
     holding(f, arm, [".....", ".....", "ccc..", "ccc..", "....."], map);
     core(f, tones);
-    const thin = [[8, "la"], [11, "lb"], [14, "la"], [17, "lb"], [20, "la"]];
-    for (const [x, cls] of thin)
-      f([x, 22, 1, 3], tones.lo, cls);
+    const slim = [[8, "la"], [12, "lb"], [16, "la"], [20, "lb"]];
+    for (const [x, cls] of slim)
+      f([x, 22, 2, 3], tones.lo, cls);
   }
 };
 function creature(f, arm, look) {
@@ -3174,7 +3174,7 @@ const plannedTierOf = (tier) => Object.hasOwn(TIER_MODEL, tier) ? tier : "other"
 
 const EYES = ["dot", "tall", "wide", "wink"];
 const FAMILIES = ["fable", "mythos", "opus", "sonnet", "haiku"];
-const HEX = /^#[0-9a-f]{6}$/i;
+const HEX$1 = /^#[0-9a-f]{6}$/i;
 const COSTUME = /^[a-z-]{1,24}$/;
 const homeKind = (all) => familyOf(all.find((a) => a.isMain === true)?.model);
 const restingDress = (kind) => ({ costume: "other", look: kind === undefined ? lookAt(0) : { ...lookAt(0), kind } });
@@ -3194,10 +3194,10 @@ function dressIn(value, name) {
     return;
   const v = value;
   const eyes = EYES.find((one) => one === v.eyes);
-  if (typeof v.costume !== "string" || !COSTUME.test(v.costume) || typeof v.shell !== "string" || !HEX.test(v.shell) || eyes === undefined)
+  if (typeof v.costume !== "string" || !COSTUME.test(v.costume) || typeof v.shell !== "string" || !HEX$1.test(v.shell) || eyes === undefined)
     return;
   const kind = FAMILIES.find((one) => one === v.kind);
-  const accent = typeof v.accent === "string" && HEX.test(v.accent) ? v.accent : undefined;
+  const accent = typeof v.accent === "string" && HEX$1.test(v.accent) ? v.accent : undefined;
   return { costume: v.costume, ...accent === undefined ? {} : { accent }, look: { shell: v.shell, eyes, name, ...kind === undefined ? {} : { kind } } };
 }
 
@@ -5109,7 +5109,7 @@ const WORK_COSTUMES = {
   guard: (f, t, look) => {
     crabBody(f, {}, look);
     stamp$1(f, { x: 6, y: 0, rows: ["........rrr.......", ".......rrrrr......", ".......rrrrrrr....", "....ssssrrrsss....", "..sshsssssssssss..", ".sshssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".sssssssssssssssd.", ".yyyyyyyyyyyyyyyy.", "ss..............sd", "ss..............sd", "ss..............sd", "s................d"], map: { ...STEEL, r: FLARE.m, y: AMBER.m } });
-    stamp$1(f, { x: 7, y: 15, rows: ["ssssssssssssssss", "shshshshshshshsh", "ssssssssssssssss", "hshshshshshshshs", "ssssssssssssssss", "yyyyyyyttyyyyyyy", "dddddddddddddddd"], map: { ...STEEL, y: WOOD.d, t } });
+    stamp$1(f, { x: 7, y: 15, rows: ["ssssssssssssssss", "sshhsshhsshhsshh", "ssssssssssssssss", "hhsshhsshhsshhss", "ssssssssssssssss", "yyyyyyyttyyyyyyy", "dddddddddddddddd"], map: { ...STEEL, y: WOOD.d, t } });
     stamp$1(f, { x: 0, y: 10, rows: ["ddddddd", "dtttttd", "dtwwwtd", "dtwwwtd", "dttwttd", "dttwttd", ".dtttd.", "..dtd..", "...d..."], map: { d: STEEL.d, t: FLARE.m, w: WHITE }, cls: "sh" });
   }
 };
@@ -5159,7 +5159,7 @@ ${WORK_CSS}@media (prefers-reduced-motion: reduce){.run,.run g,.act,.act g{anima
 const everyday = (f, t, look) => {
   crabBody(f, { front: -4, cls: "it" }, look);
   stamp$1(f, { x: 7, y: 2, rows: [".......ww.......", "......wwww......", "....mmmmmmmm....", "..mmdmmdmmdmmd..", ".mmdmmdmmdmmdmm.", "mmdmmdmmdmmdmmdm", "mmmmmmmmmmmmmmmm", "cccccccccccccccc", "eeeeeeeeeeeeeeee"], map: { m: FLARE.m, d: FLARE.d, w: WHITE, c: WHITE, e: EDGE$3 } });
-  stamp$1(f, { x: 7, y: 14, rows: [".ss..........ss.", ".ss..........ss.", "..ss........ss..", "...dddddddddd...", "...dllttllld...", "dddddddddddddddd", "dddddddddddddddd", "llllllllllllllll"], map: { s: TIDE.d, d: TIDE.d, l: TIDE.m, t } });
+  stamp$1(f, { x: 7, y: 14, rows: [".ss..........ss.", ".ss..........ss.", "..ss........ss..", "...dddddddddd...", "...dlllttllld...", "dddddddddddddddd", "dddddddddddddddd", "llllllllllllllll"], map: { s: TIDE.d, d: TIDE.d, l: TIDE.m, t } });
   stamp$1(f, { x: 23, y: 4, rows: [".kkkk.", "ekkkke", "wwwwee", "wkkw.e", "wwwwee", "eeee.."], map: { k: "#6B3E1F", w: WHITE, e: EDGE$3 }, cls: "it" });
 };
 const COSTUMES = {
@@ -5190,7 +5190,7 @@ const COSTUMES = {
   },
   careful: (f, t, look) => {
     crabBody(f, {}, look);
-    stamp$1(f, { x: 6, y: 2, rows: ["......mmmmmm......", "....mmmmllmmmm....", "...mmmmmllmmmmm...", "..mmmmmmllmmmmmmm.", "..mmmmmmmmmmmmmmm.", ".mmmmmmmmmmmmmmmmm", "dddddddddddddddddd", "dddddddddddddddddd"], map: { m: KILN.m, l: "#F6C2A6", d: KILN.d } });
+    stamp$1(f, { x: 6, y: 2, rows: ["......mmmmmm......", "....mmmmmllmmmm...", "...mmmmmllmmmmm...", "..mmmmmmllmmmmmmm.", "..mmmmmmmmmmmmmmm.", ".mmmmmmmmmmmmmmmmm", "dddddddddddddddddd", "dddddddddddddddddd"], map: { m: KILN.m, l: "#F6C2A6", d: KILN.d } });
     f([10, 6, 3, 2], t);
     stamp$1(f, { x: 7, y: 15, rows: ["mmmm........mmmm", "mmmm........mmmm", "wwww........wwww", "mmmm........mmmm", "mmmmm......mmmmm", "wwwww......wwwww", "ddddd......ddddd"], map: { m: KILN.d, w: WHITE, d: "#6E2C12" } });
     stamp$1(f, { x: 3, y: 7, rows: ["h..h", "hhhh", ".ss.", ".ss.", ".ss.", ".ss.", ".dd."], map: { h: STEEL.h, s: STEEL.s, d: STEEL.d }, cls: "it" });
@@ -10306,7 +10306,7 @@ function spots(props, cols) {
   const over = GRID.feet * DOT * Math.max(...crabsOf(props).map((crab) => crab.size)) + CARD_OVER;
   return {
     crabs: crabsOf(props).map((crab, i) => {
-      const x = lay.crabs[i] ?? 0;
+      const x = half(lay.crabs[i] ?? 0);
       return { key: `c:${crab.id}`, x, lift: groundAt(props, x), lines: crab.lines, tall: GRID.feet * DOT * crab.size, half: halfOf(crab.size), over: groundAt(props, x) + over };
     }),
     steps: props.steps.map((step, i) => {
@@ -10352,19 +10352,35 @@ function covered(top, part) {
   }
   return boxes;
 }
+const RGBA = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/;
+const HEX = /^#[0-9a-f]{6}$/i;
+function over(c, under) {
+  const glass = RGBA.exec(c);
+  if (glass === null || under === undefined || !HEX.test(under))
+    return c;
+  const alpha = Number(glass[4]);
+  const part = (i) => {
+    const below = Number.parseInt(under.slice(1 + i * 2, 3 + i * 2), 16);
+    return Math.round(Number(glass[i + 1]) * alpha + below * (1 - alpha)).toString(16).padStart(2, "0");
+  };
+  return `#${part(0)}${part(1)}${part(2)}`;
+}
 function merged(rects) {
   const owner = new Map;
-  for (const rect of rects)
-    for (const key of pixelsOf(rect))
+  const seen = new Map;
+  const inks = new Map;
+  for (const rect of rects) {
+    const mine = inks.get(rect[5]) ?? new Map;
+    inks.set(rect[5], mine);
+    for (const key of pixelsOf(rect)) {
+      const c = over(rect[4], seen.get(key));
+      seen.set(key, c);
+      mine.set(key, c);
       owner.set(key, rect[5]);
+    }
+  }
   return [...new Set([BODY, ...rects.map((rect) => rect[5])])].flatMap((part) => {
-    const top = new Map;
-    for (const rect of rects)
-      if (rect[5] === part) {
-        for (const key of pixelsOf(rect))
-          if (part === BODY || owner.get(key) === part)
-            top.set(key, rect[4]);
-      }
+    const top = new Map([...inks.get(part) ?? []].filter(([key]) => part === BODY || owner.get(key) === part));
     return covered(top, part);
   });
 }
@@ -10472,9 +10488,14 @@ function land(ui, props, cols) {
     ...marks(ui, props, { cols, rows })
   ];
 }
+const FLAG_REACH = 16;
+const clearOf = (props, cols) => [
+  ...spots(props, cols).crabs.map((at) => [at.x - at.half, at.x + at.half]),
+  [layout(props, cols).flag, layout(props, cols).flag + FLAG_REACH]
+];
 function lifeFacts(props, cols) {
   const lay = layout(props, cols);
-  return { walked: walkedTo(props, lay), flag: lay.flag, marks: lay.steps.map(Math.round), isAllDone: props.steps.length > 0 && props.steps.every((step) => step.state === "done") };
+  return { walked: walkedTo(props, lay), flag: lay.flag, marks: lay.steps.map(Math.round), clear: clearOf(props, cols), isAllDone: props.steps.length > 0 && props.steps.every((step) => step.state === "done") };
 }
 
 const BOX = { max: 122, margin: 8, right: 1.3 };
@@ -10514,6 +10535,7 @@ function onFoot(on) {
     const props = footOf(await sceneFacts(stripIo($), SPEC_PX), cols);
     const coming = comers(props, cols, await $.clock.now());
     const life = { cols, rise: props.rise, isNight: props.isNight, isLively: props.isLively, ...lifeFacts(props, cols) };
+    const groves = ["m", "n"].map((depth) => ({ cols, clear: life.clear ?? [], depth }));
     return h(Box, {
       width: 0,
       height: 1
@@ -10533,13 +10555,18 @@ function onFoot(on) {
       module: "./foot-far.tsx",
       props: { cols },
       width: cols
-    })), h(Box, {
+    })), groves.map((grove) => h(Box, {
+      key: grove.depth,
       position: "absolute",
       left: 0,
       bottom: 0,
-      width: cols,
-      height: FOOT_ROWS.rest
-    }, land(ui, props, cols)), h(Box, {
+      width: cols
+    }, h(Client, {
+      key: `savvy-foot-grove-${grove.depth}`,
+      module: "./foot-grove.tsx",
+      props: grove,
+      width: cols
+    }))), h(Box, {
       position: "absolute",
       left: 0,
       bottom: 0,
@@ -10549,7 +10576,13 @@ function onFoot(on) {
       module: "./foot-life.tsx",
       props: life,
       width: cols
-    })), [...props.helpers, props.lead].map((crab) => h(Box, {
+    })), h(Box, {
+      position: "absolute",
+      left: 0,
+      bottom: 0,
+      width: cols,
+      height: FOOT_ROWS.rest
+    }, land(ui, props, cols)), [...props.helpers, props.lead].map((crab) => h(Box, {
       key: crab.id,
       position: "absolute",
       left: 0,

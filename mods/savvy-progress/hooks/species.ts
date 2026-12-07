@@ -65,7 +65,7 @@ function eyes(f: Fill, at: { kind: Eyes; face?: Worn['face']; glint: string; lid
   const right = isWide ? 20 : 19
   f([left, y, 2, h], INK)
   f([left, y, at.lid, 1], at.glint)
-  if (at.kind === 'wink') return f([19, 13, 3, 1], INK)
+  if (at.kind === 'wink') return f([19, 13, 2, 1], INK)
   f([right, y, 2, h], INK)
   f([right, y, at.lid, 1], at.glint)
 }
@@ -132,8 +132,9 @@ const BODIES: Record<Family, (f: Fill, arm: Arm, tones: Tones) => void> = {
     stamp(f, { x: 0, y: 5, rows: ['www....', 'www....', '.ww....', '.ccl...', '..ccc..', '...clc.', '....ccc', '....ccc', '.....cc', '......c'], map, cls: BACK })
     holding(f, arm, ['.....', '.....', 'ccc..', 'ccc..', '.....'], map)
     core(f, tones)
-    const thin: [x: number, cls: string][] = [[8, 'la'], [11, 'lb'], [14, 'la'], [17, 'lb'], [20, 'la']]
-    for (const [x, cls] of thin) f([x, 22, 1, 3], tones.lo, cls)
+    // Four slim legs under the body's middle, two pixels wide: drawn a point a pixel, one pixel was a hairline.
+    const slim: [x: number, cls: string][] = [[8, 'la'], [12, 'lb'], [16, 'la'], [20, 'lb']]
+    for (const [x, cls] of slim) f([x, 22, 2, 3], tones.lo, cls)
   },
 }
 

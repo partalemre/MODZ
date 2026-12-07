@@ -2,7 +2,7 @@ import { AMBER, INK, WHITE, WOOD, stamp } from './crab-parts'
 import type { Arm, Fill, Worn } from './crab-parts'
 import type { Eyes } from './looks'
 
-// Which creature an agent is, by the model it runs on, and how big it stands, by how hard it thinks. All five are
+// Which creature an agent is, by the model it runs on, and how big it stands, by its family. All five are
 // shore creatures of one family, drawn on the crab's own 30×28 grid with the same middle, face and right claw, so
 // every job's outfit (crabs.ts, crabs-work.ts) fits each of them: what tells them apart is at the back, the claws and
 // the legs. Fable is the crab everyone knows; Mythos, the same model unbound, an old spined one; Opus a lobster with
@@ -15,21 +15,22 @@ const FAMILIES: readonly Family[] = ['fable', 'mythos', 'opus', 'sonnet', 'haiku
 /** The family a model id or name belongs to ("claude-opus-5-5", "Opus · high"); none for a model that is not Claude's. */
 export const familyOf = (model: string | undefined): Family | undefined => FAMILIES.find(family => (model ?? '').toLowerCase().includes(family))
 
-// How big each family stands beside the session's own crab (1): Fable and Mythos nearly its size, then Opus, Sonnet,
-// Haiku. Thinking harder stands a little taller, lighter a little smaller, and never past the next rule: no helper is
-// as big as the session, and none of the smaller families is bigger than any Fable.
-const BASE: Record<Family, number> = { fable: 0.9, mythos: 0.9, opus: 0.78, sonnet: 0.71, haiku: 0.64 }
-const BY_EFFORT: Record<string, number> = { low: -0.05, medium: -0.025, high: 0, xhigh: 0.03, max: 0.06 }
-// A helper of no known family (an outside worker's courier) stands at this size.
-const PLAIN = 0.8
-/** The session's own crab, the biggest in its scene. */
-export const LEAD_SIZE = 1.1
+// How big each creature stands on the message box's edge, in points a pixel of its grid (2026-12-07, the owner: bigger
+// and crisper): whole and half points only, so on the window's 2x screen every edge falls on a device pixel. The
+// session crab and a Fable or Mythos helper 2, Opus and Sonnet 1.5, Haiku 1; no smaller family passes a bigger one.
+// The thinking level no longer changes the size: it stays on the card. A 2-point crab of the whole 26-row grid on the
+// path is the 53 points the app leaves over the message box (foot-client.tsx FOOT_CEIL).
+const CELL: Record<Family, number> = { fable: 2, mythos: 2, opus: 1.5, sonnet: 1.5, haiku: 1 }
+// A helper of no known family (an outside worker's courier) stands as a middle one.
+const PLAIN = 1.5
+/** The session's own crab, as big as any. */
+export const LEAD_SIZE = 2
 
-/** The size a helper is drawn at, the session's crab being 1. */
+/** The size a helper is drawn at, in points a pixel of its grid. */
 export const sizeOf = (who: { model?: string; effort?: string }): number => {
   const family = familyOf(who.model)
 
-  return family === undefined ? PLAIN : Math.round((BASE[family] + (BY_EFFORT[who.effort ?? ''] ?? 0)) * 100) / 100
+  return family === undefined ? PLAIN : CELL[family]
 }
 
 // A colour moved toward white (amount over 0) or black (under 0): a shell's lit top and its shaded foot.
@@ -64,7 +65,7 @@ function eyes(f: Fill, at: { kind: Eyes; face?: Worn['face']; glint: string; lid
   const right = isWide ? 20 : 19
   f([left, y, 2, h], INK)
   f([left, y, at.lid, 1], at.glint)
-  if (at.kind === 'wink') return f([19, 13, 3, 1], INK)
+  if (at.kind === 'wink') return f([19, 13, 2, 1], INK)
   f([right, y, 2, h], INK)
   f([right, y, at.lid, 1], at.glint)
 }
@@ -131,8 +132,9 @@ const BODIES: Record<Family, (f: Fill, arm: Arm, tones: Tones) => void> = {
     stamp(f, { x: 0, y: 5, rows: ['www....', 'www....', '.ww....', '.ccl...', '..ccc..', '...clc.', '....ccc', '....ccc', '.....cc', '......c'], map, cls: BACK })
     holding(f, arm, ['.....', '.....', 'ccc..', 'ccc..', '.....'], map)
     core(f, tones)
-    const thin: [x: number, cls: string][] = [[8, 'la'], [11, 'lb'], [14, 'la'], [17, 'lb'], [20, 'la']]
-    for (const [x, cls] of thin) f([x, 22, 1, 3], tones.lo, cls)
+    // Four slim legs under the body's middle, two pixels wide: drawn a point a pixel, one pixel was a hairline.
+    const slim: [x: number, cls: string][] = [[8, 'la'], [12, 'lb'], [16, 'la'], [20, 'lb']]
+    for (const [x, cls] of slim) f([x, 22, 2, 3], tones.lo, cls)
   },
 }
 

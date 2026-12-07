@@ -227,9 +227,17 @@ cache-tax durum satırı yalnızca anlamlıyken: keepwarm açık, ≤10 dk için
   ve maliyetle) çerçevesiz, mesaj kutusunun üst kenarında durur: sohbetin gösterdiği her şeyin, uygulamanın kendi
   görev listesinin de altında. Motorun istem yanı alanından yüzer (`BesidePrompt`), hücrelerle çizilir ve bir
   istemci modülü oynatır (`foot-client.tsx`): mod yeniden çizmeden yengeçler adım atar, kart imlecin altında açılır.
-  Arazi, yol ve adım işaretleri kancanın kendi kutularıdır; istemci yengeçleri, kartı ve her adım işaretinin ortasında
-  küçük bir dokunma noktasını çizer (istemci imleci yalnız kendi çizdiği yerde duyar; her ağaç en çok 100000 karakterdir;
-  en çok beş yardımcı çizilir, ondan uzun planın işaretleri düz noktadır). Yeni yardımcılar dört geliş biçimini sırayla alır.
+  Üç katman, bu sırayla boyanır. **Arazi** kancanın kendi kutularıdır (`land`): zemin tepesine kadar doludur, planın
+  yürüdüğü yerde üstünde iki tonlu çim, tepesinde ince yol çizgisi vardır (yürünen kısım Moss, ilerisi sönük).
+  **Yaşayanlar** yalnız çizen ayrı bir istemcidir (`foot-life.tsx`): ot öbekleri, çiçekler, çalılar, taşlar ve planın
+  ucundaki bayrak; yürünen yerde yeşil ve çiçekli, ileride gri. Gündüz kelebekler, gece ateşböcekleri gezer.
+  **Ekip** istemcisi en üsttedir: adım işaretleri (biten: koyu yeşil yuvarlakta tik; süren: mor yuvarlak; bekleyen:
+  sönük nokta), yengeçler ve kart. Yuvarlak, tik ve çiçek birer yazı işaretidir (kutu köşeli, işaret pürüzsüz çizilir);
+  yeri ölçülmüş ortasına göre hesaplanır. İstemci imleci yalnız kendi çizdiği yerde duyar; her ağaç en çok 100000
+  karakterdir; en çok beş yardımcı çizilir, on ikiden uzun planın işaretleri düz noktadır. Kural D'nin buradaki hâli:
+  iş sürerken otlar rüzgârda eğilir ve bayrak dalgalanır (130 ms'de bir kare); dinlenirken sahne dokuz karede bir
+  nefes alır, yani yaşayan bir yer olarak kalır ama dikkat çekmez; hareket azaltılınca ya da pencere arkadayken durur.
+  Yeni yardımcılar dört geliş biçimini sırayla alır.
   Çalışan yardımcıların kartı sohbet satırında ayrıca çizilmez; yeni yardımcı yerine dört yoldan biriyle gelir (şemsiyeyle süzülür, düşüp seker, yay çizerek uçar ya da kenar boyunca zıplar); kişi yukarı kaydırmışsa kenarın altından tırmanır. Sahne, sohbet ne gösterirse göstersin yerinde kalır. Cam gökyüzününkinden açıktır (0.66).
 
 ## 8. Kod kuralları

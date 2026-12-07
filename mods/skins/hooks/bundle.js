@@ -6563,14 +6563,14 @@ function settingsActions({ prefs, custom, editing }, ports) {
         ports.toast(made);
         return;
       }
-      ports.commit({ prefs: { ...prefs, skin: made.name }, custom: { ...custom, [made.name]: made.skin } });
+      return ports.commit({ prefs: { ...prefs, skin: made.name }, custom: { ...custom, [made.name]: made.skin } });
     },
     reset: () => {
       const made = custom[prefs.skin];
       if (made === undefined)
         return;
       const { [editing]: _dropped, ...palette } = made.palette;
-      ports.commit({ ...state, custom: { ...custom, [prefs.skin]: { ...made, palette } } });
+      return ports.commit({ ...state, custom: { ...custom, [prefs.skin]: { ...made, palette } } });
     }
   };
 }

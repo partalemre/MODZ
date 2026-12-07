@@ -44,14 +44,14 @@ export function settingsActions({ prefs, custom, editing }: SettingsState, ports
         return
       }
 
-      ports.commit({ prefs: { ...prefs, skin: made.name }, custom: { ...custom, [made.name]: made.skin } })
+      return ports.commit({ prefs: { ...prefs, skin: made.name }, custom: { ...custom, [made.name]: made.skin } })
     },
     // A made look forgets its own colour for the slot, so its base's shows again.
     reset: () => {
       const made = custom[prefs.skin]
       if (made === undefined) return
       const { [editing]: _dropped, ...palette } = made.palette
-      ports.commit({ ...state, custom: { ...custom, [prefs.skin]: { ...made, palette } } })
+      return ports.commit({ ...state, custom: { ...custom, [prefs.skin]: { ...made, palette } } })
     },
   }
 }

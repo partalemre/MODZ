@@ -17,6 +17,8 @@ export type RowsProps = {
   // under the one the pointer is on, never over that one, so the pointer stays on its row.
   cards?: Record<string, string[]>
   cardBg?: string
+  // Tell the mod which row the pointer came to, so it reads that file's card (any row, not only the first ones).
+  postsHover?: boolean
 }
 type Local = { hover: number; phase: number; drag: boolean; ref: { stop?: () => void; unpoint?: () => void } }
 
@@ -93,8 +95,11 @@ function pointer(props: RowsProps, state: Local, surface: Surface): (e: Pointer)
       if (cur.hover !== -1) surface.setState({ ...cur, hover: -1 })
       return
     }
-    if (e.type === 'move' && !e.button && cur.hover !== e.y) surface.setState({ ...cur, hover: e.y })
     const row = props.rows[e.y]
+    if (e.type === 'move' && !e.button && cur.hover !== e.y) {
+      surface.setState({ ...cur, hover: e.y })
+      if (props.postsHover && row?.id && !props.cards?.[row.id]) surface.post({ hover: row.id })
+    }
     if (e.type === 'down' && e.button === 'right' && row?.id) {
       surface.post({ copy: row.id, shift: Boolean(e.shift) })
       return
@@ -166,7 +171,7 @@ function hoverCard(props: RowsProps, hover: number, surface: Surface): RenderEle
   const isBelow = hover + 1 + height <= props.rows.length || hover < height
   return (
     <Box position="absolute" top={isBelow ? hover + 1 : hover - height} left={2} right={1} flexDirection="column" borderStyle="round" borderDimColor backgroundColor={props.cardBg} paddingX={1}>
-      {lines.map((line, i) => <Text dimColor={i === 0} wrap="truncate-end">{line}</Text>)}
+      {lines.map((line, i) => <Text key={`card-${i}`} dimColor={i === 0} wrap="truncate-end">{line}</Text>)}
     </Box>
   )
 }

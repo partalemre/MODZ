@@ -7,6 +7,7 @@ import { drawDesktop, motion } from '../../../filetree/hooks/desktop'
 import { setLang as setFilesKitLang } from '../../../filetree/hooks/kit/lang'
 import { setLang as setFilesLang } from '../../../filetree/hooks/lang'
 import { sceneFrom } from '../../../filetree/hooks/scene'
+import { isPageTaller } from '../../../filetree/hooks/keys'
 import { mem as filesMem } from '../../../filetree/hooks/session'
 import { drawTerminal } from '../../../filetree/hooks/terminal'
 import { toolLabels, type FilesActs, type ToolKey } from '../../../filetree/hooks/toolbar'
@@ -94,8 +95,9 @@ export function wireFilesPage(on: Parameters<Register>[0]): void {
     return {}
   })
   on('ui.scroll', { component: 'Pane', requestId: HUB_PANE }, async ($, e, next) => {
-    // The desktop page is drawn whole and the panel scrolls it; only the terminal's window of rows is filetree's.
-    if (filesMem.isPageScroll || !(await isFilesUp($))) return next(e)
+    // A page taller than the panel (the desktop's, drawn whole) is the panel's to scroll; the terminal's window of
+    // rows is filetree's. Read from the event itself.
+    if (isPageTaller(e) || !(await isFilesUp($))) return next(e)
     await handOn($, 'scroll', { by: e.by })
 
     return {}

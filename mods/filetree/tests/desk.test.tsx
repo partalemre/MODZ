@@ -86,7 +86,7 @@ test('desktop: the tree is drawn whole and the panel scrolls it, a file that is 
   expect(rows.length).toBeGreaterThanOrEqual(60)
   expect(await drawn(ui)).toContain('Bu dosya artık yok.')
   // The wheel is the panel's: the hook lets it through instead of moving a window of rows.
-  await $.ui.scroll({ component: 'Pane', requestId: 'filetree', by: 5, offset: 5 } as any)
+  await $.ui.scroll({ component: 'Pane', requestId: 'filetree', by: 5, offset: 5, bodyRows: 20, contentRows: 90 } as any)
   await clock.settle()
   expect(panel.scrolled).toBe(5)
   expect((((await ui.find({ key: "rows" })) as any)?.props.props.rows as any[])[0]).toEqual(rows[0])
@@ -114,4 +114,52 @@ test('the hub page\'s open press opens a project file by the rule, and nothing o
   await clock.settle()
   expect(calls).toContain(`open -a Antigravity -- ${ROOT}/a.ts`)
   expect(calls.some(call => call.includes('/etc/passwd'))).toBe(false)
+})
+
+test('desktop tree: one press opens a file; a hover on any row asks for that file\'s card and gets it', { timeoutMs: 20_000 }, async ($, on) => {
+  const calls: string[] = []
+  const files = Array.from({ length: 40 }, (_, i) => `f${String(i).padStart(2, '0')}.ts`)
+  const clock = world(on, { root: ROOT, files, status: '## main\0', heads: { [ROOT]: ['1111111aaaa'] }, calls, texts: { [`${ROOT}/f39.ts`]: 'export const last = 39\n' }, apps: ['/Applications/Cursor.app'] })
+  await $.session.start({ cwd: ROOT, surface: 'desktop', isInteractive: true })
+  await clock.settle()
+  const ui = await $.ui.mount(PANE)
+  await clock.settle()
+  await ui.post({ press: `${ROOT}/f01.ts` }, { in: 'rows' })
+  await clock.settle()
+  expect(calls).toContain(`open -a Cursor -- ${ROOT}/f01.ts`)
+  // Row 39 is past the rows whose cards are read up front: the pointer resting on it reads its card.
+  await ui.post({ hover: `${ROOT}/f39.ts` }, { in: 'rows' })
+  await clock.advance(1_000)
+  await clock.settle()
+  const rows = ((await ui.find({ key: 'rows' })) as any)?.props.props
+  expect(rows.postsHover).toBe(true)
+  expect(rows.cards[`${ROOT}/f39.ts`]?.join('\n')).toContain('export const last = 39')
+  await ui.unmount()
+})
+
+test('desktop search: every match counted, the first listed, and matches only in hidden files said with the switch', { timeoutMs: 20_000 }, async ($, on) => {
+  const calls: string[] = []
+  const clock = world(on, { root: ROOT, files: ['.env', 'env.ts'], status: '## main\0', heads: { [ROOT]: ['1111111aaaa'] }, calls })
+  await $.session.start({ cwd: ROOT, surface: 'desktop', isInteractive: true })
+  await clock.settle()
+  const ui = await $.ui.mount(PANE)
+  await ui.input({ key: 'q', text: 'env', kind: 'change' })
+  await clock.settle()
+  const page = await drawn(ui)
+  expect(page).toContain('Bulunanlar · 1 dosya')
+  expect(page).toContain('1 eşleşme daha gizli dosya ve klasörlerde, onlar kapalı:')
+  expect(await ui.find({ key: 'find-hidden' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('desktop tree: a hidden file Claude touched this turn shows in the tree though hidden files are off', { timeoutMs: 20_000 }, async ($, on) => {
+  const clock = world(on, { root: ROOT, files: ['.env', '.npmrc', 'a.ts'], status: '## main\0', heads: { [ROOT]: ['1111111aaaa'] } })
+  await $.session.start({ cwd: ROOT, surface: 'desktop', isInteractive: true })
+  await clock.settle()
+  const ui = await $.ui.mount(PANE)
+  await readTurn($, clock, [`${ROOT}/.env`])
+  const ids = (((await ui.find({ key: 'rows' })) as any)?.props.props.rows as { id: string }[]).map(r => r.id)
+  expect(ids).toContain(`${ROOT}/.env`)
+  expect(ids).not.toContain(`${ROOT}/.npmrc`)
+  await ui.unmount()
 })

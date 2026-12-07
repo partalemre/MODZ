@@ -73,8 +73,11 @@ export async function search(h: Host, query: string): Promise<string[]> {
   const q = query.trim().toLowerCase()
   if (!q) return []
   const t = await h.tree()
-  const hits = (await indexPaths(h, t)).filter(p => relative(t.root, p).toLowerCase().includes(q)).slice(0, SEARCH_REVEAL_LIMIT)
+  const all = (await indexPaths(h, t)).filter(p => relative(t.root, p).toLowerCase().includes(q))
+  const hits = all.slice(0, SEARCH_REVEAL_LIMIT)
   if ((await h.tree()).query !== query) return []
+  // Every match counted, and how many sit in hidden files or folders, so the page can say why it shows fewer.
+  await patch(h, cur => ({ found: { total: all.length, hidden: all.filter(p => isHiddenPath(cur, p)).length } }))
   await revealPaths(h, hits)
   const shown = await h.tree()
   const ids = new Set(shown.nodes.map(n => n.id))
@@ -90,4 +93,10 @@ export async function jump(h: Host, query: string): Promise<void> {
     for (const p of hits) for (const a of ancestorsOf(p, cur.root)) open.add(a)
     return { query: '', expanded: [...open], cursor: hits[0] ?? cur.cursor, scroll: null }
   })
+}
+
+// A dot file or folder, or one git ignores: what the tree leaves out while hidden files are off.
+function isHiddenPath(t: FileTree, path: string): boolean {
+  const ignored = t.ignored.some(dir => path === dir || path.startsWith(`${dir}/`))
+  return ignored || relative(t.root, path).split('/').some(part => part.startsWith('.'))
 }

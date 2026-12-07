@@ -10,7 +10,7 @@ import { actOf, onHubAct } from './hubact'
 import { HUB_PANE, isOpenFor } from './hub'
 import { setLang as setKitLang } from './kit/lang'
 import { setLang } from './lang'
-import { onRows, type RowsMessage, scrollBy } from './keys'
+import { isPageTaller, onRows, type RowsMessage, scrollBy } from './keys'
 import { refreshLook } from './look'
 import { followCwd, sync } from './pane'
 import { promptContext } from './prompt'
@@ -106,8 +106,8 @@ function uiOf($: EngineInterface): UiHost {
 function hostOf($: EngineInterface): Host {
   const h: Host = { ...stateOf($), ...ioOf($), ...uiOf($) }
   const { putTree, setTurn } = h
-  h.putTree = async fn => { await putTree(fn); wantPeeks(h) }
-  h.setTurn = async fn => { await setTurn(fn); wantPeeks(h) }
+  h.putTree = async fn => { await putTree(fn); void wantPeeks(h) }
+  h.setTurn = async fn => { await setTurn(fn); void wantPeeks(h) }
   return h
 }
 
@@ -239,8 +239,9 @@ function onPane(on: On): void {
     return result
   })
   on('ui.scroll', { component: 'Pane', requestId: PANE }, async ($, e, next) => {
-    // The desktop page is drawn whole: the panel scrolls it as it scrolls any page.
-    if (mem.isPageScroll) return next(e)
+    // A page taller than the panel (the desktop draws the tree whole) is the panel's to scroll; the terminal sizes
+    // its tree to the panel and moves a window of rows itself. Read from the event: there is no surface on it.
+    if (isPageTaller(e)) return next(e)
     await scrollBy(hostOf($), e.by)
     return {}
   })
@@ -271,7 +272,7 @@ function onRender(on: On): void {
     if (e.surface === 'desktop') {
       const desk = $.ui.resolve(e)
       const [peeks, preview] = await Promise.all([host.peeks(), host.previewEnv()])
-      wantPeeks(host)
+      void wantPeeks(host)
       return pinned(e, drawDesktop(desk, { s, room, home: isHubOn ? HomeButton(desk, () => void host.goHome(), words().title) : null, peeks, isCardless: isPreviewOff(preview) }, act))
     }
     const ui = $.ui.resolve(e)

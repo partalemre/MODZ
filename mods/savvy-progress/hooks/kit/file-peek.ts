@@ -20,10 +20,12 @@ export type Peek = {
 // The caps one card keeps to: a page of 30 files stays well inside one drawing's 100000 characters.
 export const PEEK = { lines: 8, cols: 72, headBytes: 4096, wholeMax: 16_384, thumbPx: 240, thumbMax: 48_000, pathCols: 48 } as const
 
-// Names that hold keys and passwords (as secret-guard reads them): never read, never shown.
-const SECRET_NAME = /^(\.env(?!\.(example|sample|template|dist)$)(\..+)?|\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.htpasswd|id_(rsa|dsa|ecdsa|ed25519)(\..+)?|credentials(\..+)?|secrets?(\..+)?|.*\.(pem|key|p12|pfx|jks|keystore|ovpn|kdbx|asc|gpg)|service[-_]?account.*\.json)$/i
-const SECRET_DIR = /(^|\/)(\.ssh|\.gnupg|\.aws|\.docker|\.kube)\//
-const SECRET_TEXT = /-----BEGIN [A-Z ]*PRIVATE KEY-----/
+// Names that hold keys and passwords (as secret-guard reads them), and the shell's start files, which often export
+// them: never read, never shown.
+const SECRET_NAME = /^(\.env(?!\.(example|sample|template|dist)$)(\..+)?|\.envrc|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.git-credentials|\.credentials\.json|\.claude\.json|\.htpasswd|\.zshrc|\.zprofile|\.zshenv|\.bashrc|\.bash_profile|\.profile|id_(rsa|dsa|ecdsa|ed25519)(\..+)?|credentials(\..+)?|secrets?(\..+)?|.*\.(pem|key|p12|pfx|jks|keystore|ovpn|kdbx|asc|gpg|tfvars)|service[-_]?account.*\.json)$/i
+const SECRET_DIR = /(^|\/)(\.ssh|\.gnupg|\.aws|\.docker|\.kube)\/|(^|\/)\.config\/gh\/hosts\.yml$/
+// A line that looks like a key: a private key block, a provider's token shape, or `NAME_KEY=value` style.
+const SECRET_TEXT = /-----BEGIN |\bsk-[A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bxox[abprs]-[A-Za-z0-9-]{10,}|\bAKIA[0-9A-Z]{16}\b|\b[A-Z0-9_]*(KEY|TOKEN|SECRET|PASSWORD)\b\s*[=:]\s*['"]?[^\s'"]{4,}/
 const IMAGE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp)$/i
 // Read as bytes, these are never lines a person reads: the card says what they are instead.
 const KNOWN_BINARY = /\.(pdf|zip|gz|tgz|bz2|xz|7z|rar|tar|mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg|woff2?|ttf|otf|ico|icns|dmg|pkg|exe|dll|so|dylib|wasm|sqlite3?|db|jar|class|o|a|bin|psd|sketch|fig|docx?|xlsx?|pptx?|numbers|pages|flp)$/i
@@ -42,7 +44,9 @@ export const isImagePath = (path: string): boolean => IMAGE.test(path)
 export const isKnownBinary = (path: string): boolean => KNOWN_BINARY.test(path)
 export const looksSecret = (text: string): boolean => SECRET_TEXT.test(text)
 // A NUL in the first bytes, or many replacement characters: bytes, not text.
-export const looksBinary = (text: string): boolean => text.includes('\u0000') || (text.match(/\uFFFD/g)?.length ?? 0) > text.length / 50
+// More than one character in this many unreadable is bytes, not text with a stray one.
+const BAD_CHAR_SHARE = 50
+export const looksBinary = (text: string): boolean => text.includes('\u0000') || (text.match(/\uFFFD/g)?.length ?? 0) > text.length / BAD_CHAR_SHARE
 
 /** The first lines of a text, safe to draw: control characters gone, tabs as spaces, each cut with an ellipsis. */
 export function firstLines(text: string, cap: { lines: number; cols: number } = PEEK): string[] {
@@ -57,11 +61,14 @@ export function firstLines(text: string, cap: { lines: number; cols: number } = 
   return kept
 }
 
+// A cut path keeps more of its end, where the file's name is.
+const TAIL_SHARE = 0.6
+
 /** A path cut in its middle so both ends show: `src/…/deep/memory.ts`. */
 export function shortMiddle(path: string, max: number = PEEK.pathCols): string {
   const chars = [...path]
   if (chars.length <= max) return path
-  const tail = Math.ceil((max - 1) * 0.6)
+  const tail = Math.ceil((max - 1) * TAIL_SHARE)
   return `${chars.slice(0, max - 1 - tail).join('')}…${chars.slice(chars.length - tail).join('')}`
 }
 

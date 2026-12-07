@@ -9,7 +9,6 @@ import { heroOf, heroText, subText } from './now'
 import type { RowsProps } from './rows'
 import { countSegs, terminalRow } from './rowspec'
 import { heroInput, type Room, rowCtx, type Scene, treeWindow } from './scene'
-import { mem } from './session'
 import type { FilesActs } from './toolbar'
 import { unsized } from './tree'
 import { words } from './words'
@@ -162,7 +161,6 @@ export function drawTerminal(ui: Ui, frame: { s: Scene; room: Room; home: JSX.El
   const { Box, Text, Client } = ui
   const { s, room, home } = frame
   const { t, theme } = s
-  mem.isPageScroll = false
   const { glyphs, noNerd } = s.feel
   const unicode = glyphs === 'plain' || (glyphs === 'auto' && noNerd)
   const ctx = rowCtx(s, room.width, unicode)

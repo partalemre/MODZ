@@ -3002,9 +3002,9 @@ function paintVars(isLight) {
 Object.keys(paintVars());
 
 const PEEK = { lines: 8, cols: 72, headBytes: 4096, wholeMax: 16384, thumbPx: 240, thumbMax: 48000, pathCols: 48 };
-const SECRET_NAME = /^(\.env(?!\.(example|sample|template|dist)$)(\..+)?|\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.htpasswd|id_(rsa|dsa|ecdsa|ed25519)(\..+)?|credentials(\..+)?|secrets?(\..+)?|.*\.(pem|key|p12|pfx|jks|keystore|ovpn|kdbx|asc|gpg)|service[-_]?account.*\.json)$/i;
-const SECRET_DIR = /(^|\/)(\.ssh|\.gnupg|\.aws|\.docker|\.kube)\//;
-const SECRET_TEXT = /-----BEGIN [A-Z ]*PRIVATE KEY-----/;
+const SECRET_NAME = /^(\.env(?!\.(example|sample|template|dist)$)(\..+)?|\.envrc|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.git-credentials|\.credentials\.json|\.claude\.json|\.htpasswd|\.zshrc|\.zprofile|\.zshenv|\.bashrc|\.bash_profile|\.profile|id_(rsa|dsa|ecdsa|ed25519)(\..+)?|credentials(\..+)?|secrets?(\..+)?|.*\.(pem|key|p12|pfx|jks|keystore|ovpn|kdbx|asc|gpg|tfvars)|service[-_]?account.*\.json)$/i;
+const SECRET_DIR = /(^|\/)(\.ssh|\.gnupg|\.aws|\.docker|\.kube)\/|(^|\/)\.config\/gh\/hosts\.yml$/;
+const SECRET_TEXT = /-----BEGIN |\bsk-[A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bxox[abprs]-[A-Za-z0-9-]{10,}|\bAKIA[0-9A-Z]{16}\b|\b[A-Z0-9_]*(KEY|TOKEN|SECRET|PASSWORD)\b\s*[=:]\s*['"]?[^\s'"]{4,}/;
 const IMAGE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp)$/i;
 const KNOWN_BINARY = /\.(pdf|zip|gz|tgz|bz2|xz|7z|rar|tar|mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg|woff2?|ttf|otf|ico|icns|dmg|pkg|exe|dll|so|dylib|wasm|sqlite3?|db|jar|class|o|a|bin|psd|sketch|fig|docx?|xlsx?|pptx?|numbers|pages|flp)$/i;
 const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u2028\u2029]/g;
@@ -3019,7 +3019,8 @@ const isSecretPath = (path) => SECRET_NAME.test(path.split("/").pop() ?? path) |
 const isImagePath = (path) => IMAGE.test(path);
 const isKnownBinary = (path) => KNOWN_BINARY.test(path);
 const looksSecret = (text) => SECRET_TEXT.test(text);
-const looksBinary = (text) => text.includes("\x00") || (text.match(/\uFFFD/g)?.length ?? 0) > text.length / 50;
+const BAD_CHAR_SHARE = 50;
+const looksBinary = (text) => text.includes("\x00") || (text.match(/\uFFFD/g)?.length ?? 0) > text.length / BAD_CHAR_SHARE;
 function firstLines(text, cap = PEEK) {
   const lines = text.replace(/\r\n?/g, `
 `).split(`
@@ -3033,11 +3034,12 @@ function firstLines(text, cap = PEEK) {
     kept.pop();
   return kept;
 }
+const TAIL_SHARE = 0.6;
 function shortMiddle(path, max = PEEK.pathCols) {
   const chars = [...path];
   if (chars.length <= max)
     return path;
-  const tail = Math.ceil((max - 1) * 0.6);
+  const tail = Math.ceil((max - 1) * TAIL_SHARE);
   return `${chars.slice(0, max - 1 - tail).join("")}…${chars.slice(chars.length - tail).join("")}`;
 }
 function sizeText(bytes) {
@@ -3094,6 +3096,8 @@ const THUMB_MAX_PX = 160;
 const DEFAULT_GROUND = "inverseText";
 const CARD_GAP = 1;
 const CARD_INDENT = 2;
+const CARD_FRAME_ROWS = 6;
+PEEK.lines + CARD_FRAME_ROWS;
 function thumbView(ui, peek) {
   if (!peek.thumb || !("Svg" in ui) || !peek.pixels)
     return null;
@@ -3457,6 +3461,7 @@ function paneTree(ui, view) {
 }
 
 const FRESH_MS = 5000;
+const JPEG_QUALITY = 60;
 const PEEK_LIMITS = { files: 40, thumbs: 6, parallel: 8 };
 const CACHE_MAX = 400;
 const peekCache = () => ({ entries: new Map, busy: new Set });
@@ -3505,7 +3510,7 @@ async function imagePeek(io, base, opts) {
   if (!opts.isThumbed || !io.thumbDir)
     return peek;
   const out = `${io.thumbDir}/${thumbName(base.path, opts.stamp)}`;
-  const made = await io.run(["sips", "-Z", String(PEEK.thumbPx), "-s", "format", "jpeg", "-s", "formatOptions", "60", base.path, "--out", out]);
+  const made = await io.run(["sips", "-Z", String(PEEK.thumbPx), "-s", "format", "jpeg", "-s", "formatOptions", String(JPEG_QUALITY), base.path, "--out", out]);
   if (made.exitCode !== 0)
     return peek;
   const thumb = await io.readBytes(out);

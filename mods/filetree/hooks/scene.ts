@@ -89,7 +89,7 @@ export function rowCtx(s: Scene, width: number, unicode: boolean): RowCtx {
   }
   const { t } = s
   const costOf = (id: string): string => rowCost(s.turn, id)
-  return { t, bright: s.bright, dimmed: s.dimmed, ignored: new Set(t.ignored), untracked: new Set(t.untrackedDirs), width, now: s.now, unicode, theme: s.theme, pal: paletteOf(s.look.isLight), pillOf, costOf }
+  return { t, bright: s.bright, dimmed: s.dimmed, ignored: new Set(t.ignored), untracked: new Set(t.untrackedDirs), width, now: s.now, unicode, theme: s.theme, pal: paletteOf(s.look.isLight), pillOf, costOf, isLight: s.look.isLight }
 }
 
 // Follows Claude's latest file and pins lit rows above it; a scroll the person made wins.
@@ -115,7 +115,8 @@ function spanOf(s: Scene, rows: Row[], room: number): { from: number; pinned: Ro
 
 // Which rows fit under the header: follows Claude's latest file, pins lit rows above it.
 export function treeWindow(s: Scene, room: number, draw: Draw): TreeWindow {
-  const rows = visibleRows(s.t)
+  // What Claude touched this turn shows in the tree, hidden folder or not.
+  const rows = visibleRows(s.t, s.turn.touches.map(x => x.id))
   const { from, pinned } = spanOf(s, rows, room)
   const max = Math.max(0, rows.length - room)
   mem.view = { from, max }

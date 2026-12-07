@@ -6528,7 +6528,16 @@ function paletteOf$3(isLight) {
 }
 const DARK$4 = paletteOf$3(false);
 const LIGHT$5 = paletteOf$3(true);
-const palette$1 = (isLight) => DARK$4;
+const palette$1 = (isLight) => isLight ? LIGHT$5 : DARK$4;
+const KIND_ROLE = {
+  code: "warn",
+  py: "read",
+  doc: null,
+  data: "ok",
+  pdf: "danger",
+  img: "plan",
+  misc: null
+};
 const OWN_BADGES = {
   doc: { dark: { fg: "#B8AADA", tint: alphaOf$4("#B8AADA", DARK_ALPHA.tint) }, light: { fg: "#5A4691", tint: alphaOf$4("#5A4691", LIGHT_ALPHA.tint) } },
   misc: { dark: { fg: DARK$4.mid, tint: DARK$4.track }, light: { fg: LIGHT$5.mid, tint: LIGHT$5.track } }
@@ -6574,9 +6583,17 @@ function fileType(name) {
   const label = isGit ? "GIT" : EXT_LABEL[ext] ?? [...ext].slice(0, BADGE_CHARS).join("").toUpperCase();
   return { kind, label: label || "·" };
 }
+function badgeColors(kind, isLight) {
+  const owner = KIND_ROLE[kind];
+  if (owner !== null) {
+    const { fg, tint } = palette$1(isLight).roles[owner];
+    return { fg, tint };
+  }
+  return OWN_BADGES[kind === "doc" ? "doc" : "misc"][isLight ? "light" : "dark"];
+}
 const kebab = (name) => name.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`);
 function paintVars(isLight) {
-  const p = palette$1();
+  const p = palette$1(isLight);
   const vars = {};
   const { roles, ...neutrals } = p;
   for (const [name, hex] of Object.entries(neutrals))
@@ -6593,12 +6610,12 @@ function paintVars(isLight) {
   }
   return vars;
 }
-Object.keys(paintVars());
+Object.keys(paintVars(false));
 
 const PEEK$1 = { lines: 8, cols: 72, headBytes: 4096, wholeMax: 16384, thumbPx: 240, thumbMax: 48000, pathCols: 48 };
-const SECRET_NAME = /^(\.env(?!\.(example|sample|template|dist)$)(\..+)?|\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.htpasswd|id_(rsa|dsa|ecdsa|ed25519)(\..+)?|credentials(\..+)?|secrets?(\..+)?|.*\.(pem|key|p12|pfx|jks|keystore|ovpn|kdbx|asc|gpg)|service[-_]?account.*\.json)$/i;
-const SECRET_DIR = /(^|\/)(\.ssh|\.gnupg|\.aws|\.docker|\.kube)\//;
-const SECRET_TEXT = /-----BEGIN [A-Z ]*PRIVATE KEY-----/;
+const SECRET_NAME = /^(\.env(?!\.(example|sample|template|dist)$)(\..+)?|\.envrc|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.git-credentials|\.credentials\.json|\.claude\.json|\.htpasswd|\.zshrc|\.zprofile|\.zshenv|\.bashrc|\.bash_profile|\.profile|id_(rsa|dsa|ecdsa|ed25519)(\..+)?|credentials(\..+)?|secrets?(\..+)?|.*\.(pem|key|p12|pfx|jks|keystore|ovpn|kdbx|asc|gpg|tfvars)|service[-_]?account.*\.json)$/i;
+const SECRET_DIR = /(^|\/)(\.ssh|\.gnupg|\.aws|\.docker|\.kube)\/|(^|\/)\.config\/gh\/hosts\.yml$/;
+const SECRET_TEXT = /-----BEGIN |\bsk-[A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bxox[abprs]-[A-Za-z0-9-]{10,}|\bAKIA[0-9A-Z]{16}\b|\b[A-Z0-9_]*(KEY|TOKEN|SECRET|PASSWORD)\b\s*[=:]\s*['"]?[^\s'"]{4,}/;
 const IMAGE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp)$/i;
 const KNOWN_BINARY = /\.(pdf|zip|gz|tgz|bz2|xz|7z|rar|tar|mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg|woff2?|ttf|otf|ico|icns|dmg|pkg|exe|dll|so|dylib|wasm|sqlite3?|db|jar|class|o|a|bin|psd|sketch|fig|docx?|xlsx?|pptx?|numbers|pages|flp)$/i;
 const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u2028\u2029]/g;
@@ -6613,7 +6630,8 @@ const isSecretPath = (path) => SECRET_NAME.test(path.split("/").pop() ?? path) |
 const isImagePath = (path) => IMAGE.test(path);
 const isKnownBinary = (path) => KNOWN_BINARY.test(path);
 const looksSecret = (text) => SECRET_TEXT.test(text);
-const looksBinary = (text) => text.includes("\x00") || (text.match(/\uFFFD/g)?.length ?? 0) > text.length / 50;
+const BAD_CHAR_SHARE = 50;
+const looksBinary = (text) => text.includes("\x00") || (text.match(/\uFFFD/g)?.length ?? 0) > text.length / BAD_CHAR_SHARE;
 function firstLines(text, cap = PEEK$1) {
   const lines = text.replace(/\r\n?/g, `
 `).split(`
@@ -6627,11 +6645,12 @@ function firstLines(text, cap = PEEK$1) {
     kept.pop();
   return kept;
 }
+const TAIL_SHARE = 0.6;
 function shortMiddle(path, max = PEEK$1.pathCols) {
   const chars = [...path];
   if (chars.length <= max)
     return path;
-  const tail = Math.ceil((max - 1) * 0.6);
+  const tail = Math.ceil((max - 1) * TAIL_SHARE);
   return `${chars.slice(0, max - 1 - tail).join("")}…${chars.slice(chars.length - tail).join("")}`;
 }
 function sizeText(bytes) {
@@ -6688,6 +6707,11 @@ const THUMB_MAX_PX = 160;
 const DEFAULT_GROUND = "inverseText";
 const CARD_GAP = 1;
 const CARD_INDENT = 2;
+const CARD_FRAME_ROWS = 6;
+const CARD_ROOM = PEEK$1.lines + CARD_FRAME_ROWS;
+const ABOVE_FROM = 3;
+const ABOVE_LAST = 2;
+const isCardAbove = (index, count) => count > ABOVE_FROM && index >= count - ABOVE_LAST;
 function thumbView(ui, peek) {
   if (!peek.thumb || !("Svg" in ui) || !peek.pixels)
     return null;
@@ -7379,10 +7403,74 @@ const layoutOf = (isDesktop, columns) => {
   return { isDesktop, W, inner: W - FRAME_PX, cols: columns - FRAME_COLS };
 };
 
-const DEFAULT_EDITOR = "Antigravity";
 const EDITORS = ["Antigravity", "Cursor", "Visual Studio Code", "Zed", "TextEdit"];
-const BANNED = /^xcode(\.app)?$/i;
 const FILE_ONLY = new Set(["TextEdit"]);
+const XCODE_NAME = /^xcode/i;
+const XCODE_ID = "com.apple.dt.Xcode";
+const XCODE_FOLDER = /\.(xcodeproj|xcworkspace|playground)\/?$/i;
+const PICTURE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp|pdf|ico|icns|psd)$/i;
+const MEDIA = /\.(mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg)$/i;
+const OWN_APP = /\.(zip|gz|tgz|bz2|xz|7z|rar|tar|woff2?|ttf|otf|dmg|pkg|docx?|xlsx?|pptx?|numbers|pages|key|sketch|fig|flp)$/i;
+const PLIST_BUDDY = "/usr/libexec/PlistBuddy";
+const PLIST_MS = 3000;
+const APP_DIRS = ["/Applications", "/System/Applications"];
+function openerKind(path) {
+  if (PICTURE.test(path))
+    return "picture";
+  if (MEDIA.test(path))
+    return "media";
+  return OWN_APP.test(path) ? "own" : "editor";
+}
+const isXcodeName = (name) => XCODE_NAME.test(name);
+const isXcodeFolder = (path) => XCODE_FOLDER.test(path);
+function editorOrder(chosen, isDir) {
+  const order = [chosen, ...EDITORS].filter((app, i, all) => all.indexOf(app) === i && !isXcodeName(app));
+  return isDir ? order.filter((app) => !FILE_ONLY.has(app)) : order;
+}
+const ableApps = new Map;
+function opensFiles(io, app) {
+  const known = ableApps.get(app);
+  if (known)
+    return known;
+  const plist = `${app}/Contents/Info.plist`;
+  const ask = (key) => io.run([PLIST_BUDDY, "-c", `Print :${key}`, plist], { timeoutMs: PLIST_MS }).catch(() => ({ exitCode: 1, stdout: "", stderr: "" }));
+  const able = Promise.all([ask("CFBundleDocumentTypes"), ask("CFBundleIdentifier")]).then(([types, id]) => types.exitCode === 0 && (id.stdout ?? "").trim() !== XCODE_ID);
+  ableApps.set(app, able);
+  return able;
+}
+async function appPath(io, name) {
+  const dirs = [...APP_DIRS, ...io.home ? [`${io.home}/Applications`] : []];
+  for (const dir of dirs) {
+    const path = `${dir}/${name}.app`;
+    if (await io.stat(path).then(() => true, () => false))
+      return path;
+  }
+  return null;
+}
+async function editorFor(io, order) {
+  for (const name of order) {
+    const path = await appPath(io, name);
+    if (path !== null && await opensFiles(io, path))
+      return name;
+  }
+  return null;
+}
+async function macArgv(io, req) {
+  const { path } = req;
+  const kind = req.isDir ? "editor" : openerKind(path);
+  if (kind === "picture")
+    return ["open", "-a", "Preview", "--", path];
+  if (kind === "media")
+    return ["open", "-a", "QuickTime Player", "--", path];
+  if (kind === "own")
+    return ["open", "--", path];
+  const app = await editorFor(io, editorOrder(req.chosen, req.isDir));
+  if (app !== null)
+    return ["open", "-a", app, "--", path];
+  return req.isDir && !isXcodeFolder(path) ? ["open", "--", path] : null;
+}
+
+const DEFAULT_EDITOR = "Antigravity";
 const WEB = /^https?:\/\//i;
 const OPEN_MS = 1e4;
 const LINUX_LAUNCH = 'setsid -f -w "$@" </dev/null >/dev/null 2>&1 & p=$!; sleep 1; kill -0 "$p" 2>/dev/null && exit 0; wait "$p"';
@@ -7419,23 +7507,7 @@ function openCommand(os, target) {
 }
 function chosenEditor(setting) {
   const name = typeof setting === "string" ? setting.trim().replace(/\.app$/i, "") : "";
-  return name === "" || BANNED.test(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
-}
-function editorOrder(chosen, isDir) {
-  const order = [chosen, ...EDITORS].filter((app, i, all) => all.indexOf(app) === i);
-  return isDir ? order.filter((app) => !FILE_ONLY.has(app)) : order;
-}
-function macArgv(path, plan) {
-  const app = editorOrder(plan.chosen, plan.isDir).find((name) => plan.installed.has(name));
-  if (app !== undefined)
-    return ["open", "-a", app, "--", path];
-  return plan.isDir ? ["open", "--", path] : ["open", "-t", "--", path];
-}
-const isThere = (io, path) => io.stat(path).then(() => true, () => false);
-async function installedOf(io, names) {
-  const dirs = ["/Applications", "/System/Applications", ...io.home ? [`${io.home}/Applications`] : []];
-  const found = await Promise.all(names.map(async (name) => (await Promise.all(dirs.map((dir) => isThere(io, `${dir}/${name}.app`)))).some(Boolean) ? name : ""));
-  return new Set(found.filter(Boolean));
+  return name === "" || isXcodeName(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
 }
 async function openArgv(io, req) {
   const { target } = req;
@@ -7448,10 +7520,8 @@ async function openArgv(io, req) {
     return { ok: false, why: "missing" };
   if (io.os !== "darwin")
     return openCommand(io.os, target);
-  const chosen = chosenEditor(req.setting);
-  const isDir = stat.kind === "dir";
-  const installed = await installedOf(io, editorOrder(chosen, isDir));
-  return { argv: macArgv(target, { chosen, isDir, installed }), init: { timeoutMs: OPEN_MS } };
+  const argv = await macArgv(io, { path: target, chosen: chosenEditor(req.setting), isDir: stat.kind === "dir" });
+  return argv === null ? { ok: false, why: "failed", detail: "no editor but Xcode would open it" } : { argv, init: { timeoutMs: OPEN_MS } };
 }
 async function openPath(io, req) {
   const cmd = await openArgv(io, req);
@@ -7470,6 +7540,7 @@ async function openPath(io, req) {
 }
 
 const FRESH_MS = 5000;
+const JPEG_QUALITY = 60;
 const PEEK_LIMITS = { files: 40, thumbs: 6, parallel: 8 };
 const CACHE_MAX = 400;
 const peekCache = () => ({ entries: new Map, busy: new Set });
@@ -7518,7 +7589,7 @@ async function imagePeek(io, base, opts) {
   if (!opts.isThumbed || !io.thumbDir)
     return peek;
   const out = `${io.thumbDir}/${thumbName(base.path, opts.stamp)}`;
-  const made = await io.run(["sips", "-Z", String(PEEK$1.thumbPx), "-s", "format", "jpeg", "-s", "formatOptions", "60", base.path, "--out", out]);
+  const made = await io.run(["sips", "-Z", String(PEEK$1.thumbPx), "-s", "format", "jpeg", "-s", "formatOptions", String(JPEG_QUALITY), base.path, "--out", out]);
   if (made.exitCode !== 0)
     return peek;
   const thumb = await io.readBytes(out);
@@ -8549,7 +8620,6 @@ const mem = {
   themePoll: null,
   themeMtime: null,
   generation: 0,
-  lastPress: { key: "", at: 0 },
   noNerd: false,
   glyphSetting: "auto",
   follow: true,
@@ -8561,7 +8631,6 @@ const mem = {
   activityId: 0,
   pointer: true,
   view: { from: 0, max: 0 },
-  isPageScroll: false,
   lastSync: 0,
   noDock: false,
   home: "",
@@ -8824,11 +8893,12 @@ function ancestorsOf(id, root) {
 function relative(root, path) {
   return path === root ? "" : path.slice(root.endsWith("/") ? root.length : root.length + 1);
 }
-function visibleRows(t) {
+function visibleRows(t, shown = []) {
   const kids = new Map;
   const ignored = new Set(t.showHidden ? [] : t.ignored);
+  const kept = new Set(shown.flatMap((id) => [id, ...ancestorsOf(id, t.root)]));
   for (const n of t.nodes) {
-    if (!t.showHidden && (n.hidden || ignored.has(n.id)))
+    if (!t.showHidden && (n.hidden || ignored.has(n.id)) && !kept.has(n.id))
       continue;
     const list = kids.get(n.parent);
     if (list)
@@ -8941,14 +9011,14 @@ const sumOf = (costs) => costs.reduce((acc, c) => merge(acc, c), NO_COST);
 const MARK$2 = { exact: "", share: "≈", guess: "~" };
 const THOUSAND$1 = 1000;
 const DECIMAL_BELOW = 100;
-const grouped = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, words$3().thousands);
+const grouped$1 = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, words$3().thousands);
 function short$1(n) {
   if (n < THOUSAND$1)
     return String(Math.round(n));
   const k = n / THOUSAND$1;
   return k < DECIMAL_BELOW ? `${k.toFixed(1).replace(".", words$3().decimal)}k` : `${Math.round(k)}k`;
 }
-const costText$1 = (c, isShort = false) => `${MARK$2[c.kind]}${isShort ? short$1(c.tokens) : grouped(c.tokens)}`;
+const costText$1 = (c, isShort = false) => `${MARK$2[c.kind]}${isShort ? short$1(c.tokens) : grouped$1(c.tokens)}`;
 function turnCost(turn) {
   const all = Object.values(turn.costs ?? {});
   return all.length ? sumOf(all) : null;
@@ -8967,15 +9037,20 @@ const EN$5 = {
   touchedTitle: "Touched by Claude this turn",
   touchedNone: "Claude has not touched a file this turn yet.",
   changedTitle: "Changed since the last saved version",
-  foundTitle: (n) => `Found · ${files(n)}`,
+  foundTitle: (n, cut) => `Found · ${n} files${cut === null ? "" : `, the first ${cut} shown`}`,
+  hiddenFound: (n) => `${n} more in hidden files and folders, which are off:`,
   foundNone: "No file matches.",
   treeTitle: "All files",
   hiddenShown: "hidden files and folders shown",
   hiddenHidden: "hidden files and folders (.git, .claude…) not shown",
   moreRows: (n) => `${n} more rows: use Find a file`,
+  moreRowsFound: (n) => `${n} more rows`,
   did: { read: "read", edit: "changed", commit: "saved" },
+  rowChanged: "changed",
+  rowNew: "new",
+  rowGone: "deleted",
+  dirChanged: (n) => `${n} changed`,
   doing: { read: "reading", edit: "changing", commit: "saving" },
-  hint: "Press a name to open it; rest the pointer on it to see inside.",
   readsThisTurn: (n) => `Files read this turn took ${n} word pieces (tokens) of the chat's memory`,
   readsSession: (n) => `${n} this session`,
   tokens: (n) => `${n} tokens`
@@ -8988,15 +9063,20 @@ const TR$5 = {
   touchedTitle: "Claude'un bu turda dokundukları",
   touchedNone: "Claude bu turda henüz bir dosyaya dokunmadı.",
   changedTitle: "Son kayıttan beri değişenler",
-  foundTitle: (n) => `Bulunanlar · ${n} dosya`,
+  foundTitle: (n, cut) => `Bulunanlar · ${n} dosya${cut === null ? "" : `, ilk ${cut} gösteriliyor`}`,
+  hiddenFound: (n) => `${n} eşleşme daha gizli dosya ve klasörlerde, onlar kapalı:`,
   foundNone: "Eşleşen dosya yok.",
   treeTitle: "Tüm dosyalar",
   hiddenShown: "gizli dosya ve klasörler gösteriliyor",
   hiddenHidden: "gizli dosya ve klasörler (.git, .claude…) gösterilmiyor",
   moreRows: (n) => `${n} satır daha: "Dosya bul"u kullan`,
+  moreRowsFound: (n) => `${n} satır daha`,
   did: { read: "okudu", edit: "değiştirdi", commit: "kaydetti" },
+  rowChanged: "değişti",
+  rowNew: "yeni",
+  rowGone: "silindi",
+  dirChanged: (n) => `${n} değişti`,
   doing: { read: "okuyor", edit: "değiştiriyor", commit: "kaydediyor" },
-  hint: "Açmak için ada bas; içini görmek için üstünde bekle.",
   readsThisTurn: (n) => `Bu turda okunan dosyalar sohbetin hafızasında ${n} kelime parçası (token) yer tuttu`,
   readsSession: (n) => `oturumun tamamında ${n}`,
   tokens: (n) => `${n} token`
@@ -9149,6 +9229,7 @@ function fileRow(ui, item, at) {
     onOpen: () => ctx.open(item.id),
     now: ctx.now,
     isCardless: ctx.isCardless,
+    ...at.isAbove ? { isAbove: true } : {},
     ...ctx.ground ? { ground: ctx.ground } : {},
     ...ctx.peeks[item.id] ? { peek: ctx.peeks[item.id] } : {},
     after: [facts === "" ? null : h(Text, {
@@ -9170,7 +9251,7 @@ function fileList(ui, o) {
   }, o.title), o.items.length === 0 ? h(Text, {
     dimColor: true,
     wrap: "wrap"
-  }, o.empty) : o.items.map((item) => fileRow(ui, item, { list: o.key, ctx: o.ctx })));
+  }, o.empty) : o.items.map((item, i) => fileRow(ui, item, { list: o.key, ctx: o.ctx, isAbove: isCardAbove(i, o.items.length) })));
 }
 
 const ICON$1 = {
@@ -9442,6 +9523,7 @@ const DEL_COLOR$1 = "#e06c75";
 const PX_PER_COL$1 = 9;
 const NAME_PX = 14;
 const LEVEL_CELLS = 2;
+const MARK_CELLS = 5;
 const RIGHT_GAP_PX = 10;
 const MIN_NAME_PX = 72;
 function clean(segs) {
@@ -9557,9 +9639,24 @@ function terminalRow$2(ctx, r) {
 const changesIn = (ctx, n) => n.kind === "dir" ? (ctx.t.counts[n.id] ?? [0, 0, 0]).reduce((a, b) => a + b, 0) : 0;
 function desktopPrefix(ctx, r, role) {
   const { pal } = ctx;
-  const chevron = r.node.kind === "dir" ? r.open ? "⌄" : "›" : "";
-  const guides = Array.from({ length: r.depth }, () => ({ t: "│", c: pal.lineStrong, cells: LEVEL_CELLS }));
-  return [...guides, { t: chevron, c: role ? pal.roles[role].fg : pal.lo, cells: LEVEL_CELLS }];
+  const indent = r.depth > 0 ? [{ t: "", cells: r.depth * LEVEL_CELLS }] : [];
+  if (r.node.kind === "dir")
+    return [...indent, { t: r.open ? "▾" : "▸", c: role ? pal.roles[role].fg : pal.mid, cells: MARK_CELLS }];
+  const type = fileType(r.node.name);
+  return [...indent, { t: type.label, c: role ? pal.roles[role].fg : badgeColors(type.kind, ctx.isLight === true).fg, cells: MARK_CELLS }];
+}
+function changeMark(ctx, n) {
+  const { pal } = ctx;
+  const w = deskWords();
+  const changes = changesIn(ctx, n);
+  if (n.kind === "dir")
+    return changes ? [{ t: ` ● ${w.dirChanged(changes)}`, c: pal.roles.warn.fg }] : [];
+  const status = statusOf(ctx, n.id);
+  if (status === "D")
+    return [{ t: ` ● ${w.rowGone}`, c: pal.roles.danger.fg }];
+  if (status === "?" || status === "A")
+    return [{ t: ` ● ${w.rowNew}`, c: pal.roles.ok.fg }];
+  return status ? [{ t: ` ● ${w.rowChanged}`, c: pal.roles.warn.fg }] : [];
 }
 function desktopRight(ctx, r, role) {
   const { t, pal } = ctx;
@@ -9567,24 +9664,15 @@ function desktopRight(ctx, r, role) {
   const live = role ? ctx.pillOf(n.id, role) : "";
   if (role && live)
     return { must: [{ t: ` ${live}`, c: pal.roles[role].fg }], may: [] };
-  const changes = changesIn(ctx, n);
-  if (changes && !t.showSize)
-    return { must: [{ t: ` ${changes}`, c: pal.roles.warn.fg }], may: [] };
   const loc = t.diff[n.id];
-  const must = [];
-  if (loc && !t.showSize) {
-    if (loc[0] > 0)
-      must.push({ t: ` +${loc[0]}`, c: pal.roles.ok.fg });
-    if (loc[1] > 0)
-      must.push({ t: ` −${loc[1]}`, c: pal.roles.danger.fg });
-  }
+  const lines = loc && !t.showSize && n.kind !== "dir" ? [{ t: ` +${loc[0]} −${loc[1]}`, c: pal.lo }] : [];
   const cost = ctx.costOf(n.id);
   const meta = metaOf$2(ctx, r);
-  return { must, may: [...cost ? [{ t: ` ${cost}`, c: pal.mid }] : [], ...meta ? [{ t: ` ${meta}`, c: pal.lo }] : []] };
+  return { must: changeMark(ctx, n), may: [...lines, ...cost ? [{ t: ` ${cost}`, c: pal.mid }] : [], ...meta ? [{ t: ` ${meta}`, c: pal.lo }] : []] };
 }
 const widthOf$1 = (segs) => measure$3(segs.map((x) => x.t).join(""), NAME_PX);
 function fitRow(ctx, r, right, isBold) {
-  const room = (ctx.width - (r.depth + 1) * LEVEL_CELLS) * PX_PER_COL$1;
+  const room = (ctx.width - r.depth * LEVEL_CELLS - MARK_CELLS) * PX_PER_COL$1;
   const whole = measure$3(r.node.name, NAME_PX, isBold);
   const must = room - widthOf$1(right.must) < MIN_NAME_PX ? [] : right.must;
   const kept = [...must];
@@ -9594,13 +9682,7 @@ function fitRow(ctx, r, right, isBold) {
   return { name: fitMiddle(r.node.name, Math.max(MIN_NAME_PX, room - widthOf$1(kept) - RIGHT_GAP_PX), { size: NAME_PX, isBold }), right: kept };
 }
 function nameColor(ctx, id, isHidden) {
-  const { pal } = ctx;
-  const status = statusOf(ctx, id);
-  if (status === "D" || status === "U")
-    return pal.roles.danger.fg;
-  if (status)
-    return pal.roles.warn.fg;
-  return isHidden || underAny(id, ctx.ignored, ctx.t.root) ? pal.lo : pal.hi;
+  return isHidden || underAny(id, ctx.ignored, ctx.t.root) ? ctx.pal.lo : ctx.pal.hi;
 }
 function desktopRow$1(ctx, r) {
   const { t } = ctx;
@@ -9665,7 +9747,7 @@ function rowCtx(s, width, unicode) {
   };
   const { t } = s;
   const costOf = (id) => rowCost(s.turn, id);
-  return { t, bright: s.bright, dimmed: s.dimmed, ignored: new Set(t.ignored), untracked: new Set(t.untrackedDirs), width, now: s.now, unicode, theme: s.theme, pal: paletteOf$1(s.look.isLight), pillOf, costOf };
+  return { t, bright: s.bright, dimmed: s.dimmed, ignored: new Set(t.ignored), untracked: new Set(t.untrackedDirs), width, now: s.now, unicode, theme: s.theme, pal: paletteOf$1(s.look.isLight), pillOf, costOf, isLight: s.look.isLight };
 }
 function spanOf$1(s, rows, room) {
   const { t } = s;
@@ -9688,7 +9770,7 @@ function spanOf$1(s, rows, room) {
   return { from, pinned };
 }
 function treeWindow(s, room, draw) {
-  const rows = visibleRows(s.t);
+  const rows = visibleRows(s.t, s.turn.touches.map((x) => x.id));
   const { from, pinned } = spanOf$1(s, rows, room);
   const max = Math.max(0, rows.length - room);
   mem.view = { from, max };
@@ -9771,6 +9853,7 @@ function drawMore(ui, bar) {
 }
 
 const TREE_MAX_ROWS = 300;
+const ROWS_BUDGET = 50000;
 function syncNote(ui, t) {
   const b = t.top ? t.branch : null;
   if (!b || b.ahead === 0 && b.behind === 0)
@@ -9839,6 +9922,12 @@ function treeHead(ui, s, act) {
     label: labels.collapse,
     onPress: act.tool.collapse
   }), h(Button, {
+    key: "refresh",
+    plain: true,
+    dimColor: true,
+    label: labels.refresh,
+    onPress: act.tool.refresh
+  }), h(Button, {
     key: "hidden",
     plain: true,
     dimColor: !s.t.showHidden,
@@ -9855,6 +9944,11 @@ function treeHead(ui, s, act) {
     wrap: "wrap"
   }, s.t.showHidden ? w.hiddenShown : w.hiddenHidden), drawMore(ui, { t: s.t, act: act.tool, search: { onInput: act.find, onSubmit: act.jump } }));
 }
+function fitRows(specs, budget = ROWS_BUDGET) {
+  let used = 0;
+  const kept = specs.findIndex((spec) => (used += JSON.stringify(spec).length + 1) > budget);
+  return kept < 0 ? { specs, cut: 0 } : { specs: specs.slice(0, kept), cut: specs.length - kept };
+}
 function treeRows(ui, s, at) {
   const { act } = at;
   const { Client, Text } = ui;
@@ -9863,9 +9957,12 @@ function treeRows(ui, s, at) {
   const win = treeWindow({ ...s, t: { ...s.t, scroll: 0 } }, TREE_MAX_ROWS, { toSpec: (r) => desktopRow$1(ctx, r), colors: { thumb: pal.lineStrong, track: pal.line, note: pal.lo } });
   if (s.t.showSize)
     act.sizes(unsized(s.t, win.rows));
-  const cards = at.ctx.isCardless ? {} : treeCards(at.ctx.peeks, { ids: win.rows.map((r) => r.node.id), now: s.now });
-  const rows = { rows: win.specs, active: s.t.cursor, activeBg: pal.line, hoverBg: mix(pal.line, pal.sheet, 0.5), tones: shimmerTones(pal, s.look.isLight), pointer: s.feel.pointer, cards, cardBg: pal.sheet };
-  const rest = mem.view.max;
+  const fitted = fitRows(win.specs);
+  const ids = win.rows.slice(0, fitted.specs.length).map((r) => r.node.id);
+  const cards = at.ctx.isCardless ? {} : treeCards(at.ctx.peeks, { ids, now: s.now });
+  const rows = { rows: fitted.specs, active: s.t.cursor, activeBg: pal.line, hoverBg: mix(pal.line, pal.sheet, 0.5), tones: shimmerTones(pal, s.look.isLight), pointer: s.feel.pointer, cards, cardBg: pal.sheet, postsHover: !at.ctx.isCardless };
+  const rest = mem.view.max + fitted.cut;
+  const more = s.t.query.trim() ? deskWords().moreRowsFound(rest) : deskWords().moreRows(rest);
   return [
     h(Client, {
       key: "rows",
@@ -9876,27 +9973,54 @@ function treeRows(ui, s, at) {
       key: "ft-more-rows",
       dimColor: true,
       wrap: "wrap"
-    }, deskWords().moreRows(rest)) : null
+    }, more) : null
   ];
 }
+function foundList(ui, at) {
+  const { Box, Button, Text } = ui;
+  const { t } = at.s;
+  const w = deskWords();
+  const found = foundItems(t);
+  const total = t.found?.total ?? found.length;
+  const hidden = t.showHidden ? 0 : t.found?.hidden ?? 0;
+  const title = w.foundTitle(grouped(total - hidden), found.length < total - hidden ? found.length : null);
+  return h(Box, {
+    key: "ft-found",
+    flexDirection: "column"
+  }, fileList(ui, { key: "found", title, items: found, ...hidden > 0 ? {} : { empty: w.foundNone }, ctx: at.ctx }), hidden > 0 && h(Box, {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 1
+  }, h(Text, {
+    dimColor: true,
+    wrap: "wrap"
+  }, w.hiddenFound(grouped(hidden))), h(Button, {
+    key: "find-hidden",
+    plain: true,
+    label: words$3().tools.hidden,
+    onPress: at.act.tool.hidden
+  })));
+}
+const grouped = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, words$3().thousands);
 function drawDesktop(ui, frame, act) {
   const { Box } = ui;
   const { s, room, home } = frame;
   const { t } = s;
   const w = deskWords();
-  mem.isPageScroll = true;
   const ground = paletteOf$1(s.look.isLight).sheet;
   const ctx = { peeks: frame.peeks ?? {}, now: s.now, isCardless: frame.isCardless === true, open: act.open, ground };
   const find = { onInput: act.find, onSubmit: act.jump };
-  const found = foundItems(t);
   return h(Box, {
     flexDirection: "column",
-    gap: 1
-  }, home, statusLines(ui, s), fileList(ui, { key: "touched", title: w.touchedTitle, items: touchedItems(t, s.turn), empty: w.touchedNone, ctx }), fileList(ui, { key: "changed", title: w.changedTitle, items: changedItems(t), ctx }), drawFind(ui, { t, act: act.tool, search: find }), t.query.trim() ? fileList(ui, { key: "found", title: w.foundTitle(found.length), items: found, empty: w.foundNone, ctx }) : null, h(Box, {
+    gap: 1,
+    paddingBottom: CARD_ROOM
+  }, home, statusLines(ui, s), fileList(ui, { key: "touched", title: w.touchedTitle, items: touchedItems(t, s.turn), empty: w.touchedNone, ctx }), fileList(ui, { key: "changed", title: w.changedTitle, items: changedItems(t), ctx }), drawFind(ui, { t, act: act.tool, search: find }), t.query.trim() ? foundList(ui, { s, act, ctx }) : null, h(Box, {
     key: "ft-tree",
     flexDirection: "column"
   }, treeHead(ui, s, act), treeRows(ui, s, { act, width: room.width, ctx })));
 }
+
+const isPageTaller = (e) => typeof e.contentRows === "number" && typeof e.bodyRows === "number" && e.contentRows > e.bodyRows;
 
 const TERMINAL_TONE = { purple: "blue", iris: "purple" };
 const SHIMMER = Object.fromEntries(Object.keys(TONES$1).map((k) => {
@@ -10060,7 +10184,6 @@ function drawTerminal(ui, frame, act) {
   const { Box, Text, Client } = ui;
   const { s, room, home } = frame;
   const { t, theme } = s;
-  mem.isPageScroll = false;
   const { glyphs, noNerd } = s.feel;
   const unicode = glyphs === "plain" || glyphs === "auto" && noNerd;
   const ctx = rowCtx(s, room.width, unicode);
@@ -10152,7 +10275,7 @@ function wireFilesPage(on) {
     return {};
   });
   on("ui.scroll", { component: "Pane", requestId: HUB_PANE }, async ($, e, next) => {
-    if (mem.isPageScroll || !await isFilesUp($))
+    if (isPageTaller(e) || !await isFilesUp($))
       return next(e);
     await handOn($, "scroll", { by: e.by });
     return {};

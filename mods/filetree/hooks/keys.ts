@@ -2,12 +2,13 @@ import type { FileNode, FileTree } from '../types'
 import { actionsOf } from './actions'
 import { type Host, patch } from './host'
 import { copyPath, openNode, press, sync, toggle } from './pane'
+import { wantPeeks } from './peeks'
 import { mem } from './session'
 import { TOOL_KEYS, type ToolKey } from './toolbar'
 import { visibleRows } from './tree'
 
-// What the rows Client posts: a press, a key, a scrollbar drag or a copy.
-export type RowsMessage = { press?: unknown; key?: unknown; ctrl?: unknown; shift?: unknown; scrollTo?: unknown; copy?: unknown }
+// What the rows Client posts: a press, a key, a scrollbar drag, a copy, or the row the pointer came to rest on.
+export type RowsMessage = { press?: unknown; key?: unknown; ctrl?: unknown; shift?: unknown; scrollTo?: unknown; copy?: unknown; hover?: unknown }
 type Key = { key: string; ctrl: unknown; shift: unknown; surface?: string }
 
 const PAGE = 10
@@ -62,6 +63,8 @@ async function onKey(h: Host, t: FileTree, k: Key): Promise<void> {
 }
 
 export async function onRows(h: Host, data: RowsMessage, surface?: string): Promise<void> {
+  // A hover asks only for that file's card: no listing, no git, nothing else.
+  if (typeof data.hover === 'string') return wantPeeks(h, [data.hover])
   void sync(h)
   const t = await h.tree()
   if (typeof data.copy === 'string') return copyPath(h, data.copy, { isAbsolute: Boolean(data.shift), surface })
@@ -79,3 +82,7 @@ export async function scrollBy(h: Host, by: number): Promise<void> {
   const to = Math.max(0, Math.min(mem.view.max, (t.scroll ?? mem.view.from) + Math.sign(by) * Math.max(MIN_SCROLL, Math.abs(by))))
   if (to !== t.scroll) await patch(h, () => ({ scroll: to }))
 }
+
+/** Whether a scroll is the panel's own: the drawn page is taller than the panel shows at once. */
+export const isPageTaller = (e: { contentRows?: number; bodyRows?: number }): boolean =>
+  typeof e.contentRows === 'number' && typeof e.bodyRows === 'number' && e.contentRows > e.bodyRows

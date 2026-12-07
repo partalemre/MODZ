@@ -12,7 +12,6 @@ import { feelNow } from './scene'
 import { forgetSizes } from './sizes'
 import { words } from './words'
 
-const DOUBLE_MS = 450
 const SYNC_MS = 2_000
 
 export async function cwdOf(h: Host): Promise<string> {
@@ -111,16 +110,11 @@ export async function openNode(h: Host, n: FileNode): Promise<void> {
   } else await openFile(h, n.id)
 }
 
+// One press: a folder folds or unfolds, a file is picked and opens (the owner, 2026-12-07: no double press).
+// Making a folder the root stays Ctrl- or Shift-click, never by accident.
 export async function press(h: Host, n: FileNode): Promise<void> {
-  const now = await h.now()
-  const isDouble = mem.lastPress.key === n.id && now - mem.lastPress.at < DOUBLE_MS
-  mem.lastPress = { key: isDouble ? '' : n.id, at: now }
-  // A folder's double click is two toggles; making it the root is Ctrl- or Shift-click, never by accident.
-  if (!isDouble || n.kind === 'dir') {
-    await toggle(h, n)
-    return
-  }
-  await openNode(h, n)
+  await toggle(h, n)
+  if (n.kind !== 'dir') await openNode(h, n)
 }
 
 export async function reveal(h: Host, paths: string[]): Promise<void> {

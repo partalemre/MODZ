@@ -7,9 +7,10 @@ import { changedItems, foundItems, touchedItems, treeCards } from './desk-items'
 import { fileList, type RefCtx } from './desk-lists'
 import { deskWords } from './desk-words'
 import type { Peek } from './kit/file-peek'
+import { CARD_ROOM } from './kit/file-ref'
 import { paneMotion } from './kit/moving'
 import { heroOf, heroText } from './now'
-import type { RowsProps } from './rows'
+import type { RowSpec, RowsProps } from './rows'
 import { desktopRow } from './rowspec'
 import { heroInput, type Room, rowCtx, type Scene, treeWindow } from './scene'
 import { mem } from './session'
@@ -23,6 +24,9 @@ type Ui = ElementTable<'desktop'>
 // The desktop page is as tall as its content and the panel scrolls it as a whole; past this many tree rows the rest
 // is reached through "Find a file", so a huge folder does not make one endless drawing.
 const TREE_MAX_ROWS = 300
+// The rows' share of one drawing's 100000 characters, with room for the rest of the page and its cards: 300 rows
+// of this repo measured 59,765 characters (2026-12-07), so about 250 are drawn and the rest counted.
+const ROWS_BUDGET = 50_000
 
 // What the page draws besides the scene: the hover cards' previews and the person's switch for them.
 export type DeskFrame = { s: Scene; room: Room; home: JSX.Element | null; peeks?: Record<string, Peek>; isCardless?: boolean }
@@ -92,6 +96,7 @@ function treeHead(ui: Ui, s: Scene, act: FilesActs) {
       <Text bold wrap="wrap">{w.treeTitle}</Text>
       <Box flexDirection="row" flexWrap="wrap" columnGap={2} alignItems="center">
         <Button key="collapse" plain dimColor label={labels.collapse} onPress={act.tool.collapse} />
+        <Button key="refresh" plain dimColor label={labels.refresh} onPress={act.tool.refresh} />
         <Button key="hidden" plain dimColor={!s.t.showHidden} label={labels.hidden} onPress={act.tool.hidden} />
         <Button key="more" plain dimColor={!s.t.showTools} label={labels.more} onPress={act.tool.more} />
       </Box>
@@ -101,6 +106,14 @@ function treeHead(ui: Ui, s: Scene, act: FilesActs) {
   )
 }
 
+// Keeps the rows' data well inside one drawing's 100000 characters: rows past the budget are counted, not drawn.
+export function fitRows(specs: RowSpec[], budget: number = ROWS_BUDGET): { specs: RowSpec[]; cut: number } {
+  let used = 0
+  // Each row and the comma that joins it to the next.
+  const kept = specs.findIndex(spec => (used += JSON.stringify(spec).length + 1) > budget)
+  return kept < 0 ? { specs, cut: 0 } : { specs: specs.slice(0, kept), cut: specs.length - kept }
+}
+
 function treeRows(ui: Ui, s: Scene, at: { act: FilesActs; width: number; ctx: RefCtx }) {
   const { act } = at
   const { Client, Text } = ui
@@ -108,34 +121,60 @@ function treeRows(ui: Ui, s: Scene, at: { act: FilesActs; width: number; ctx: Re
   const ctx = rowCtx(s, at.width - 1, true)
   const win = treeWindow({ ...s, t: { ...s.t, scroll: 0 } }, TREE_MAX_ROWS, { toSpec: r => desktopRow(ctx, r), colors: { thumb: pal.lineStrong, track: pal.line, note: pal.lo } })
   if (s.t.showSize) act.sizes(unsized(s.t, win.rows))
-  const cards = at.ctx.isCardless ? {} : treeCards(at.ctx.peeks, { ids: win.rows.map(r => r.node.id), now: s.now })
-  const rows = { rows: win.specs, active: s.t.cursor, activeBg: pal.line, hoverBg: mix(pal.line, pal.sheet, 0.5), tones: shimmerTones(pal, s.look.isLight), pointer: s.feel.pointer, cards, cardBg: pal.sheet } satisfies RowsProps
-  const rest = mem.view.max
+  const fitted = fitRows(win.specs)
+  const ids = win.rows.slice(0, fitted.specs.length).map(r => r.node.id)
+  const cards = at.ctx.isCardless ? {} : treeCards(at.ctx.peeks, { ids, now: s.now })
+  const rows = { rows: fitted.specs, active: s.t.cursor, activeBg: pal.line, hoverBg: mix(pal.line, pal.sheet, 0.5), tones: shimmerTones(pal, s.look.isLight), pointer: s.feel.pointer, cards, cardBg: pal.sheet, postsHover: !at.ctx.isCardless } satisfies RowsProps
+  const rest = mem.view.max + fitted.cut
+  // While a search runs, the rows left out are its own matches: no telling him to search.
+  const more = s.t.query.trim() ? deskWords().moreRowsFound(rest) : deskWords().moreRows(rest)
   return [
     <Client key="rows" module="./rows.tsx" props={rows} />,
-    rest > 0 ? <Text key="ft-more-rows" dimColor wrap="wrap">{deskWords().moreRows(rest)}</Text> : null,
+    rest > 0 ? <Text key="ft-more-rows" dimColor wrap="wrap">{more}</Text> : null,
   ]
 }
+
+// What "Find a file" matched: every match counted, the first ones listed; matches in hidden files said with the switch.
+function foundList(ui: Ui, at: { s: Scene; act: FilesActs; ctx: RefCtx }) {
+  const { Box, Button, Text } = ui
+  const { t } = at.s
+  const w = deskWords()
+  const found = foundItems(t)
+  const total = t.found?.total ?? found.length
+  const hidden = t.showHidden ? 0 : (t.found?.hidden ?? 0)
+  const title = w.foundTitle(grouped(total - hidden), found.length < total - hidden ? found.length : null)
+  return (
+    <Box key="ft-found" flexDirection="column">
+      {fileList(ui, { key: 'found', title, items: found, ...(hidden > 0 ? {} : { empty: w.foundNone }), ctx: at.ctx })}
+      {hidden > 0 && (
+        <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
+          <Text dimColor wrap="wrap">{w.hiddenFound(grouped(hidden))}</Text>
+          <Button key="find-hidden" plain label={words().tools.hidden} onPress={at.act.tool.hidden} />
+        </Box>
+      )}
+    </Box>
+  )
+}
+
+const grouped = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, words().thousands)
 
 export function drawDesktop(ui: Ui, frame: DeskFrame, act: FilesActs) {
   const { Box } = ui
   const { s, room, home } = frame
   const { t } = s
   const w = deskWords()
-  // The page scrolls as a whole: the panel's wheel is the panel's (register.tsx, ui.scroll).
-  mem.isPageScroll = true
   const ground = paletteOf(s.look.isLight).sheet
   const ctx: RefCtx = { peeks: frame.peeks ?? {}, now: s.now, isCardless: frame.isCardless === true, open: act.open, ground }
   const find = { onInput: act.find, onSubmit: act.jump }
-  const found = foundItems(t)
+  // Fixed room at the foot for the tallest card, so a card under the last name is never cut off and nothing moves.
   return (
-    <Box flexDirection="column" gap={1}>
+    <Box flexDirection="column" gap={1} paddingBottom={CARD_ROOM}>
       {home}
       {statusLines(ui, s)}
       {fileList(ui, { key: 'touched', title: w.touchedTitle, items: touchedItems(t, s.turn), empty: w.touchedNone, ctx })}
       {fileList(ui, { key: 'changed', title: w.changedTitle, items: changedItems(t), ctx })}
       {drawFind(ui, { t, act: act.tool, search: find })}
-      {t.query.trim() ? fileList(ui, { key: 'found', title: w.foundTitle(found.length), items: found, empty: w.foundNone, ctx }) : null}
+      {t.query.trim() ? foundList(ui, { s, act, ctx }) : null}
       <Box key="ft-tree" flexDirection="column">
         {treeHead(ui, s, act)}
         {treeRows(ui, s, { act, width: room.width, ctx })}

@@ -11,7 +11,7 @@
 //   withPreview(ui, { key: 'row-a', peek, now, children: <Markdown text={…} /> })   // a press it already has
 import type { RenderElement } from 'claude-code'
 
-import { peekCard, type Peek } from './file-peek'
+import { PEEK, peekCard, type Peek } from './file-peek'
 
 type Ui = Record<string, any>
 
@@ -22,6 +22,16 @@ const DEFAULT_GROUND = 'inverseText'
 // Where the card sits: a row under (or over) the name, two cells in, to the pane's right edge.
 const CARD_GAP = 1
 const CARD_INDENT = 2
+// The tallest card in rows: its border, path, facts, note and the first lines. A page keeps this much room at its
+// foot, fixed, so a card under the last name is never cut off and showing one moves nothing.
+const CARD_FRAME_ROWS = 6
+export const CARD_ROOM = PEEK.lines + CARD_FRAME_ROWS
+// In a list longer than this, its last names open their cards above them.
+const ABOVE_FROM = 3
+const ABOVE_LAST = 2
+
+/** Whether the item at `index` of a list of `count` opens its card above its name: the last ones of a long list. */
+export const isCardAbove = (index: number, count: number): boolean => count > ABOVE_FROM && index >= count - ABOVE_LAST
 
 export type PreviewOpts = {
   key: string

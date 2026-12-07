@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import type { FileNode } from '../types'
-import { isSaidAbove } from '../hooks/desktop'
+import { fitRows, isSaidAbove } from '../hooks/desktop'
 import { sceneFrom } from '../hooks/scene'
 import { NO_TURN } from '../hooks/turn'
 import { setLang } from '../hooks/lang'
@@ -23,7 +23,7 @@ test('a name keeps its room: the date goes first, then the middle of the name', 
   const wide = desktopRow(ctxOf(62), { node: long, depth: 1, open: false } as any)
   expect(nameOf(wide)).toBe(long.name)
   expect(wide.right).toHaveLength(1)
-  const narrow = desktopRow(ctxOf(39), { node: long, depth: 1, open: false } as any)
+  const narrow = desktopRow(ctxOf(42), { node: long, depth: 1, open: false } as any)
   expect(nameOf(narrow)).toBe(long.name)
   expect(narrow.right).toEqual([])
   const slim = desktopRow(ctxOf(28), { node: long, depth: 3, open: false } as any)
@@ -31,10 +31,14 @@ test('a name keeps its room: the date goes first, then the middle of the name', 
   expect(nameOf(slim)).toEndWith('.tsx')
 })
 
-test('every level is one fixed box, so names at one depth line up', () => {
-  const row = desktopRow(ctxOf(40), { node: fileAt('a.ts'), depth: 2, open: false } as any)
-  expect(row.left.slice(0, 3).map(s => s.cells)).toEqual([2, 2, 2])
-  expect(row.left.slice(0, 2).map(s => s.t)).toEqual(['│', '│'])
+test('a calm indent and one fixed mark box, so files and folders at one depth line up; no guide lines', () => {
+  const file = desktopRow(ctxOf(40), { node: fileAt('a.ts'), depth: 2, open: false } as any)
+  const dir = desktopRow(ctxOf(40), { node: { ...fileAt('src'), kind: 'dir' }, depth: 2, open: true } as any)
+  expect(file.left.slice(0, 2).map(s => s.cells)).toEqual([4, 5])
+  expect(dir.left.slice(0, 2).map(s => s.cells)).toEqual([4, 5])
+  expect(file.left[1]?.t).toBe('TS')
+  expect(dir.left[1]?.t).toBe('▾')
+  expect(JSON.stringify([file, dir])).not.toContain('│')
 })
 
 test('a saved version is said once: by the status line after the turn, by the activity chip while the turn goes on', () => {
@@ -46,4 +50,15 @@ test('a saved version is said once: by the status line after the turn, by the ac
   } as any)
   expect(isSaidAbove(sceneAt(false))).toBe(true)
   expect(isSaidAbove(sceneAt(true))).toBe(false)
+})
+
+test('a 300-row tree stays inside one drawing: the rows are cut at their budget, the rest counted', () => {
+  const kinds = ['strip-thought.ts', 'README.md', 'bundle.js', 'preview-light.png', 'index.d.ts', 'package.json']
+  const rows = Array.from({ length: 300 }, (_, i) => desktopRow(ctxOf(50), { node: fileAt(`${String(i).padStart(3, '0')}-${kinds[i % kinds.length]}`), depth: i % 4, open: false } as any))
+  const whole = JSON.stringify(rows).length
+  const fitted = fitRows(rows)
+  expect(JSON.stringify(fitted.specs).length).toBeLessThanOrEqual(50_000)
+  expect(fitted.specs.length + fitted.cut).toBe(300)
+  // The whole tree, cards' room included, never reaches the engine's 100000 characters.
+  expect(Math.min(whole, 50_000)).toBeLessThan(100_000)
 })

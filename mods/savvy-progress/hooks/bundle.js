@@ -7913,9 +7913,9 @@ function paintVars(isLight) {
 Object.keys(paintVars());
 
 const PEEK = { lines: 8, cols: 72, headBytes: 4096, wholeMax: 16384, thumbPx: 240, thumbMax: 48000, pathCols: 48 };
-const SECRET_NAME = /^(\.env(?!\.(example|sample|template|dist)$)(\..+)?|\.netrc|\.npmrc|\.pypirc|\.git-credentials|\.htpasswd|id_(rsa|dsa|ecdsa|ed25519)(\..+)?|credentials(\..+)?|secrets?(\..+)?|.*\.(pem|key|p12|pfx|jks|keystore|ovpn|kdbx|asc|gpg)|service[-_]?account.*\.json)$/i;
-const SECRET_DIR = /(^|\/)(\.ssh|\.gnupg|\.aws|\.docker|\.kube)\//;
-const SECRET_TEXT = /-----BEGIN [A-Z ]*PRIVATE KEY-----/;
+const SECRET_NAME = /^(\.env(?!\.(example|sample|template|dist)$)(\..+)?|\.envrc|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.git-credentials|\.credentials\.json|\.claude\.json|\.htpasswd|\.zshrc|\.zprofile|\.zshenv|\.bashrc|\.bash_profile|\.profile|id_(rsa|dsa|ecdsa|ed25519)(\..+)?|credentials(\..+)?|secrets?(\..+)?|.*\.(pem|key|p12|pfx|jks|keystore|ovpn|kdbx|asc|gpg|tfvars)|service[-_]?account.*\.json)$/i;
+const SECRET_DIR = /(^|\/)(\.ssh|\.gnupg|\.aws|\.docker|\.kube)\/|(^|\/)\.config\/gh\/hosts\.yml$/;
+const SECRET_TEXT = /-----BEGIN |\bsk-[A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bxox[abprs]-[A-Za-z0-9-]{10,}|\bAKIA[0-9A-Z]{16}\b|\b[A-Z0-9_]*(KEY|TOKEN|SECRET|PASSWORD)\b\s*[=:]\s*['"]?[^\s'"]{4,}/;
 const IMAGE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp)$/i;
 const KNOWN_BINARY = /\.(pdf|zip|gz|tgz|bz2|xz|7z|rar|tar|mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg|woff2?|ttf|otf|ico|icns|dmg|pkg|exe|dll|so|dylib|wasm|sqlite3?|db|jar|class|o|a|bin|psd|sketch|fig|docx?|xlsx?|pptx?|numbers|pages|flp)$/i;
 const CONTROL = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u2028\u2029]/g;
@@ -7930,7 +7930,8 @@ const isSecretPath = (path) => SECRET_NAME.test(path.split("/").pop() ?? path) |
 const isImagePath = (path) => IMAGE.test(path);
 const isKnownBinary = (path) => KNOWN_BINARY.test(path);
 const looksSecret = (text) => SECRET_TEXT.test(text);
-const looksBinary = (text) => text.includes("\x00") || (text.match(/\uFFFD/g)?.length ?? 0) > text.length / 50;
+const BAD_CHAR_SHARE = 50;
+const looksBinary = (text) => text.includes("\x00") || (text.match(/\uFFFD/g)?.length ?? 0) > text.length / BAD_CHAR_SHARE;
 function firstLines(text, cap = PEEK) {
   const lines = text.replace(/\r\n?/g, `
 `).split(`
@@ -7944,11 +7945,12 @@ function firstLines(text, cap = PEEK) {
     kept.pop();
   return kept;
 }
+const TAIL_SHARE = 0.6;
 function shortMiddle(path, max = PEEK.pathCols) {
   const chars = [...path];
   if (chars.length <= max)
     return path;
-  const tail = Math.ceil((max - 1) * 0.6);
+  const tail = Math.ceil((max - 1) * TAIL_SHARE);
   return `${chars.slice(0, max - 1 - tail).join("")}…${chars.slice(chars.length - tail).join("")}`;
 }
 function sizeText(bytes) {
@@ -8005,6 +8007,8 @@ const THUMB_MAX_PX = 160;
 const DEFAULT_GROUND = "inverseText";
 const CARD_GAP = 1;
 const CARD_INDENT = 2;
+const CARD_FRAME_ROWS = 6;
+PEEK.lines + CARD_FRAME_ROWS;
 function thumbView(ui, peek) {
   if (!peek.thumb || !("Svg" in ui) || !peek.pixels)
     return null;
@@ -8735,10 +8739,74 @@ function pageActOf(value) {
 
 const deliveryText = (result) => result.isDelivered ? t().delivered : t().notDelivered(result.reason ?? "");
 
-const DEFAULT_EDITOR = "Antigravity";
 const EDITORS = ["Antigravity", "Cursor", "Visual Studio Code", "Zed", "TextEdit"];
-const BANNED = /^xcode(\.app)?$/i;
 const FILE_ONLY = new Set(["TextEdit"]);
+const XCODE_NAME = /^xcode/i;
+const XCODE_ID = "com.apple.dt.Xcode";
+const XCODE_FOLDER = /\.(xcodeproj|xcworkspace|playground)\/?$/i;
+const PICTURE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp|pdf|ico|icns|psd)$/i;
+const MEDIA = /\.(mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg)$/i;
+const OWN_APP = /\.(zip|gz|tgz|bz2|xz|7z|rar|tar|woff2?|ttf|otf|dmg|pkg|docx?|xlsx?|pptx?|numbers|pages|key|sketch|fig|flp)$/i;
+const PLIST_BUDDY = "/usr/libexec/PlistBuddy";
+const PLIST_MS = 3000;
+const APP_DIRS = ["/Applications", "/System/Applications"];
+function openerKind(path) {
+  if (PICTURE.test(path))
+    return "picture";
+  if (MEDIA.test(path))
+    return "media";
+  return OWN_APP.test(path) ? "own" : "editor";
+}
+const isXcodeName = (name) => XCODE_NAME.test(name);
+const isXcodeFolder = (path) => XCODE_FOLDER.test(path);
+function editorOrder(chosen, isDir) {
+  const order = [chosen, ...EDITORS].filter((app, i, all) => all.indexOf(app) === i && !isXcodeName(app));
+  return isDir ? order.filter((app) => !FILE_ONLY.has(app)) : order;
+}
+const ableApps = new Map;
+function opensFiles(io, app) {
+  const known = ableApps.get(app);
+  if (known)
+    return known;
+  const plist = `${app}/Contents/Info.plist`;
+  const ask = (key) => io.run([PLIST_BUDDY, "-c", `Print :${key}`, plist], { timeoutMs: PLIST_MS }).catch(() => ({ exitCode: 1, stdout: "", stderr: "" }));
+  const able = Promise.all([ask("CFBundleDocumentTypes"), ask("CFBundleIdentifier")]).then(([types, id]) => types.exitCode === 0 && (id.stdout ?? "").trim() !== XCODE_ID);
+  ableApps.set(app, able);
+  return able;
+}
+async function appPath(io, name) {
+  const dirs = [...APP_DIRS, ...io.home ? [`${io.home}/Applications`] : []];
+  for (const dir of dirs) {
+    const path = `${dir}/${name}.app`;
+    if (await io.stat(path).then(() => true, () => false))
+      return path;
+  }
+  return null;
+}
+async function editorFor(io, order) {
+  for (const name of order) {
+    const path = await appPath(io, name);
+    if (path !== null && await opensFiles(io, path))
+      return name;
+  }
+  return null;
+}
+async function macArgv(io, req) {
+  const { path } = req;
+  const kind = req.isDir ? "editor" : openerKind(path);
+  if (kind === "picture")
+    return ["open", "-a", "Preview", "--", path];
+  if (kind === "media")
+    return ["open", "-a", "QuickTime Player", "--", path];
+  if (kind === "own")
+    return ["open", "--", path];
+  const app = await editorFor(io, editorOrder(req.chosen, req.isDir));
+  if (app !== null)
+    return ["open", "-a", app, "--", path];
+  return req.isDir && !isXcodeFolder(path) ? ["open", "--", path] : null;
+}
+
+const DEFAULT_EDITOR = "Antigravity";
 const WEB = /^https?:\/\//i;
 const OPEN_MS = 1e4;
 const LINUX_LAUNCH = 'setsid -f -w "$@" </dev/null >/dev/null 2>&1 & p=$!; sleep 1; kill -0 "$p" 2>/dev/null && exit 0; wait "$p"';
@@ -8775,23 +8843,7 @@ function openCommand(os, target) {
 }
 function chosenEditor(setting) {
   const name = typeof setting === "string" ? setting.trim().replace(/\.app$/i, "") : "";
-  return name === "" || BANNED.test(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
-}
-function editorOrder(chosen, isDir) {
-  const order = [chosen, ...EDITORS].filter((app, i, all) => all.indexOf(app) === i);
-  return isDir ? order.filter((app) => !FILE_ONLY.has(app)) : order;
-}
-function macArgv(path, plan) {
-  const app = editorOrder(plan.chosen, plan.isDir).find((name) => plan.installed.has(name));
-  if (app !== undefined)
-    return ["open", "-a", app, "--", path];
-  return plan.isDir ? ["open", "--", path] : ["open", "-t", "--", path];
-}
-const isThere = (io, path) => io.stat(path).then(() => true, () => false);
-async function installedOf(io, names) {
-  const dirs = ["/Applications", "/System/Applications", ...io.home ? [`${io.home}/Applications`] : []];
-  const found = await Promise.all(names.map(async (name) => (await Promise.all(dirs.map((dir) => isThere(io, `${dir}/${name}.app`)))).some(Boolean) ? name : ""));
-  return new Set(found.filter(Boolean));
+  return name === "" || isXcodeName(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
 }
 async function openArgv(io, req) {
   const { target } = req;
@@ -8804,10 +8856,8 @@ async function openArgv(io, req) {
     return { ok: false, why: "missing" };
   if (io.os !== "darwin")
     return openCommand(io.os, target);
-  const chosen = chosenEditor(req.setting);
-  const isDir = stat.kind === "dir";
-  const installed = await installedOf(io, editorOrder(chosen, isDir));
-  return { argv: macArgv(target, { chosen, isDir, installed }), init: { timeoutMs: OPEN_MS } };
+  const argv = await macArgv(io, { path: target, chosen: chosenEditor(req.setting), isDir: stat.kind === "dir" });
+  return argv === null ? { ok: false, why: "failed", detail: "no editor but Xcode would open it" } : { argv, init: { timeoutMs: OPEN_MS } };
 }
 async function openPath(io, req) {
   const cmd = await openArgv(io, req);
@@ -8826,6 +8876,7 @@ async function openPath(io, req) {
 }
 
 const FRESH_MS = 5000;
+const JPEG_QUALITY = 60;
 const PEEK_LIMITS = { files: 40, thumbs: 6, parallel: 8 };
 const CACHE_MAX = 400;
 const peekCache = () => ({ entries: new Map, busy: new Set });
@@ -8874,7 +8925,7 @@ async function imagePeek(io, base, opts) {
   if (!opts.isThumbed || !io.thumbDir)
     return peek;
   const out = `${io.thumbDir}/${thumbName(base.path, opts.stamp)}`;
-  const made = await io.run(["sips", "-Z", String(PEEK.thumbPx), "-s", "format", "jpeg", "-s", "formatOptions", "60", base.path, "--out", out]);
+  const made = await io.run(["sips", "-Z", String(PEEK.thumbPx), "-s", "format", "jpeg", "-s", "formatOptions", String(JPEG_QUALITY), base.path, "--out", out]);
   if (made.exitCode !== 0)
     return peek;
   const thumb = await io.readBytes(out);

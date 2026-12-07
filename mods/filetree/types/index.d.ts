@@ -53,6 +53,8 @@ export type FileTree = {
   scroll: number | null
   // The desktop toolbar's "Daha fazla" row is open.
   showTools: boolean
+  // The last search's every match, and how many of them are hidden files (search.ts).
+  found?: { total: number; hidden: number }
 }
 
 export type TouchRole = 'read' | 'edit' | 'commit'

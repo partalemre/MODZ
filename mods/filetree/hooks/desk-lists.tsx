@@ -5,7 +5,7 @@ import type { ElementTable, RenderElement } from 'claude-code'
 
 import type { FileItem } from './desk-items'
 import type { Peek } from './kit/file-peek'
-import { fileRef } from './kit/file-ref'
+import { fileRef, isCardAbove } from './kit/file-ref'
 
 type Ui = ElementTable<'desktop'>
 
@@ -14,7 +14,7 @@ type Ui = ElementTable<'desktop'>
 export type RefCtx = { peeks: Record<string, Peek>; now: number; isCardless: boolean; open: (path: string) => void; ground?: string }
 
 // The keys: one list's file is never another list's, so a file in two lists keeps two presses.
-function fileRow(ui: Ui, item: FileItem, at: { list: string; ctx: RefCtx }): RenderElement {
+function fileRow(ui: Ui, item: FileItem, at: { list: string; ctx: RefCtx; isAbove: boolean }): RenderElement {
   const { Text } = ui
   const { ctx } = at
   const diff = item.diff ? `+${item.diff[0]} −${item.diff[1]}` : ''
@@ -25,6 +25,7 @@ function fileRow(ui: Ui, item: FileItem, at: { list: string; ctx: RefCtx }): Ren
     onOpen: () => ctx.open(item.id),
     now: ctx.now,
     isCardless: ctx.isCardless,
+    ...(at.isAbove ? { isAbove: true } : {}),
     ...(ctx.ground ? { ground: ctx.ground } : {}),
     ...(ctx.peeks[item.id] ? { peek: ctx.peeks[item.id] } : {}),
     after: [facts === '' ? null : <Text dimColor wrap="wrap">{facts}</Text>],
@@ -40,7 +41,7 @@ export function fileList(ui: Ui, o: ListOpts): RenderElement | null {
   return (
     <Box key={o.key} flexDirection="column">
       <Text bold wrap="wrap">{o.title}</Text>
-      {o.items.length === 0 ? <Text dimColor wrap="wrap">{o.empty}</Text> : o.items.map(item => fileRow(ui, item, { list: o.key, ctx: o.ctx }))}
+      {o.items.length === 0 ? <Text dimColor wrap="wrap">{o.empty}</Text> : o.items.map((item, i) => fileRow(ui, item, { list: o.key, ctx: o.ctx, isAbove: isCardAbove(i, o.items.length) }))}
     </Box>
   )
 }

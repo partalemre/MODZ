@@ -60,5 +60,6 @@ function gitAnswer(w: World, argv: string[]) {
   }
   if (verb === 'rev-parse') return ok(`\n${w.root}\n`)
   if (verb === 'status') return ok(w.status)
+  if (verb === 'ls-files') return ok(w.files.filter(f => !f.endsWith('/')).map(f => `${f}\0`).join(''))
   return ok('')
 }

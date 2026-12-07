@@ -1,51 +1,33 @@
-// The hover cards' previews (kit/file-peek-read.ts) for the files the desktop page lists, kept in state so this
-// mod's own pane and the MODZ hub's Files page draw them alike without reading anything themselves. Read in the
-// background a moment after the tree or the turn changes; written only when a card has something new.
+// The hover cards' previews (kit/file-glue.ts) for the files the desktop page lists, kept in state so this mod's
+// own pane and the MODZ hub's Files page draw them alike without reading anything themselves. Read in the
+// background a moment after the tree or the turn changes; written only when what the page shows changed.
 import type { Host } from './host'
 import { peekPaths } from './desk-items'
-import { cachedPeeks, peekCache, type PeekIo, warmPeeks } from './kit/file-peek-read'
-import { osName } from './platform'
+import { fileGlue, type GlueIo } from './kit/file-glue'
+import { words } from './words'
 
-const cache = peekCache()
-// A burst of changes (a turn's reads, a git refresh) is read once, after it settles.
-const SETTLE_MS = 250
-// `saved`: the cards last written, so other files shown again (a folder opened twice) are saved though none changed.
-const pending = { isQueued: false, hasDir: false, saved: '' }
+const glue = fileGlue()
+// The rows the pointer last rested on: their cards stay read while the page lists other files.
+const HOVERED_KEEP = 12
+const hovered: string[] = []
 
-async function ioOf(h: Host): Promise<PeekIo> {
-  const tmp = ((await h.tmpdir()) ?? '').replace(/\/+$/, '')
+function ioOf(h: Host): GlueIo {
   return {
-    os: await osName(h),
+    run: (argv, init) => h.run(argv, init),
     stat: path => h.stat(path, { resolve: true }),
     read: async path => String(await h.read(path)),
     readBytes: path => h.readBytes(path),
-    run: argv => h.run(argv, { timeoutMs: 5_000 }),
-    ...(tmp ? { thumbDir: `${tmp}/modz-thumbs` } : {}),
+    env: { os: () => h.osEnv(), home: () => h.homeEnv(), tmp: () => h.tmpdir(), openWith: () => h.openWithEnv() },
+    after: (ms, fn) => void h.after(ms, fn),
+    save: peeks => h.setPeeks(peeks),
+    say: text => h.toast(text),
+    words: { gone: path => words().fileGone(path), failed: path => words().notOpened(path) },
   }
 }
 
-async function warm(h: Host): Promise<void> {
+/** Asks for the cards of what the page lists (and `more`, a row the pointer rests on) to be read soon. */
+export async function wantPeeks(h: Host, more: readonly string[] = []): Promise<void> {
+  for (const path of more) hovered.splice(0, hovered.length, path, ...hovered.filter(p => p !== path).slice(0, HOVERED_KEEP - 1))
   const [t, turn, now] = await Promise.all([h.tree(), h.turn(), h.now()])
-  if (!t.root) return
-  const paths = peekPaths(t, turn)
-  const io = await ioOf(h)
-  if (io.thumbDir && !pending.hasDir) pending.hasDir = (await h.run(['mkdir', '-p', '--', io.thumbDir], { timeoutMs: 2_000 }).catch(() => null))?.exitCode === 0
-  if (!pending.hasDir) delete io.thumbDir
-  await warmPeeks(cache, io, { paths, now })
-  const cards = cachedPeeks(cache, paths)
-  const said = JSON.stringify(cards)
-  if (said === pending.saved) return
-  pending.saved = said
-  await h.setPeeks(cards)
-}
-
-/** Asks for the cards to be read again soon; many asks in a burst read once. */
-export function wantPeeks(h: Host): void {
-  if (pending.isQueued) return
-  pending.isQueued = true
-  h.after(SETTLE_MS, () => {
-    pending.isQueued = false
-    // A failed read leaves the cards as they were; the next change asks again.
-    void warm(h).catch(() => (pending.saved = ''))
-  })
+  if (t.root) glue.want(ioOf(h), [...new Set([...hovered, ...peekPaths(t, turn)])], now)
 }

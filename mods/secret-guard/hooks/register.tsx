@@ -204,11 +204,12 @@ function hookCall(on: On): void {
     return ran.deny === undefined ? { ...ran, context: [...(ran.context ?? []), note] } : ran
   }).catch(($, e, next) => {
     // Fail closed: a guard that threw or overran refuses the write it could not check (the engine would run it).
-    if (next.error.kind !== 're-entry' && next.called) return next(e)
+    const kind: string = next.error.kind // an older engine still reports 're-entry'; its types no longer list it
+    if (kind !== 're-entry' && next.called) return next(e)
     const input = e as unknown as Record<string, unknown>
     let isRisky = true
     try {
-      isRisky = session.isEnabled && (next.error.kind === 're-entry' ? isRiskyAsIs(input, sessionVault) : isGuarded(input))
+      isRisky = session.isEnabled && (kind === 're-entry' ? isRiskyAsIs(input, sessionVault) : isGuarded(input))
     } catch {
       // Not even the text could be read: refuse.
     }

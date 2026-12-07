@@ -206,7 +206,8 @@ export function onPane(on: On): void {
     return pinned(e, await drawSafely(paneHeld, { draw: () => drawnPane($, ui, room), plain: () => plainOf($, ui), log: logOf($) }))
   }).catch(async ($, e, next) => {
     // The hook threw past its own guard or ran out of time: still a list, and a redraw on the next look.
-    if (next.error.kind === 're-entry') return next(e)
+    const kind: string = next.error.kind // an older engine still reports 're-entry'; its types no longer list it
+    if (kind === 're-entry') return next(e)
     paneHeld.needsDraw = true
     return pinned(e, await plainOf($, $.ui.resolve(e) as Ui))
   })

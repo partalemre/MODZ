@@ -1793,12 +1793,13 @@ function hookCall(on) {
     const note = `secret-guard moved ${entries.length} secret(s) from ${path} into ${envPath} as ${entries.map((entry) => entry.name).join(", ")}; the file now reads them from the environment. Make sure the program loads .env.`;
     return ran.deny === undefined ? { ...ran, context: [...ran.context ?? [], note] } : ran;
   }).catch(($, e, next) => {
-    if (next.error.kind !== "re-entry" && next.called)
+    const kind = next.error.kind;
+    if (kind !== "re-entry" && next.called)
       return next(e);
     const input = e;
     let isRisky = true;
     try {
-      isRisky = session.isEnabled && (next.error.kind === "re-entry" ? isRiskyAsIs(input, sessionVault) : isGuarded(input));
+      isRisky = session.isEnabled && (kind === "re-entry" ? isRiskyAsIs(input, sessionVault) : isGuarded(input));
     } catch {}
     return isRisky ? { deny: failedDeny(next.error.message ?? next.error.kind) } : next(e);
   });

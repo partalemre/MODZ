@@ -102,7 +102,7 @@ export function world(on: On, forkAnswers: ForkAnswer[], opts: { store?: Map<str
 export const warm: ForkAnswer = { read: 200000, write: 0 }
 
 export const bandProps: RenderPropsOf['AbovePrompt'] = {
-  hasSurvey: false, isWorking: false, maxRows: 10, bodyColumns: 120,
+  hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 120,
   scroll: { offset: 0, bodyRows: 10 }, view: {},
 }
 

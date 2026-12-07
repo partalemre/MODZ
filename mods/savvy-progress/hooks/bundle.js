@@ -8849,7 +8849,8 @@ function onPane(on) {
     const room = { isDesktop: e.surface === "desktop" && "Svg" in ui, columns: Math.max(MIN_COLS, e.props.bodyColumns || DEFAULT_COLS) };
     return pinned(e, await drawSafely(paneHeld, { draw: () => drawnPane($, ui, room), plain: () => plainOf($, ui), log: logOf($) }));
   }).catch(async ($, e, next) => {
-    if (next.error.kind === "re-entry")
+    const kind = next.error.kind;
+    if (kind === "re-entry")
       return next(e);
     paneHeld.needsDraw = true;
     return pinned(e, await plainOf($, $.ui.resolve(e)));

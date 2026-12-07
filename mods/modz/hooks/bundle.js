@@ -17819,7 +17819,8 @@ function stageHooks(on) {
     return done;
   }).catch(($, e, next) => {
     const from = e.plugin;
-    if (next.error.kind === "re-entry" && from !== "modz")
+    const kind = next.error.kind;
+    if (kind === "re-entry" && from !== "modz")
       noteAnswer(paneOf(e.value));
     return next(e);
   });
@@ -17860,7 +17861,8 @@ function paneHooks(on) {
     }
     return hubDrawn($, e, viewOf);
   }).catch(async ($, e, next) => {
-    if (next.error.kind === "re-entry")
+    const kind = next.error.kind;
+    if (kind === "re-entry")
       return next(e);
     $.ui.log(`modz: the hub fell back to its plain rows: ${next.error.message ?? next.error.kind}`, { to: "debug" });
     return hubDrawn($, e, plainViewOf);

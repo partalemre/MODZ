@@ -1,13 +1,13 @@
 import { EDGE, FLARE, INK, TIDE, WHITE, crabBody, stamp } from './creatures/crab-parts'
 import type { Fill } from './creatures/crab-parts'
-import type { Eyes, Look } from './creatures/identity'
+import type { Eyes, Look } from './creatures/looks'
 
 // The Agents pane's crabs (mods/savvy-progress/hooks/crabs.ts): the same creatures (creatures/, that mod's own files
 // copied), costumes, shells and names, so an agent in the film looks like the agent beside the chat. A mod's files
 // stay inside it, hence the copies. No CSS here: a film frame is one still picture, so `step` moves the legs and the
 // bob by hand, and the costumes keep the tiers' colours.
 
-export type { Eyes, Look } from './creatures/identity'
+export type { Eyes, Look } from './creatures/looks'
 
 const SHELLS = ['#D97757', '#4FA3C7', '#6BB26F', '#B07CC6', '#E07A9A', '#7C93B8', '#4DB6A0', '#B8977A']
 const EYES: Eyes[] = ['dot', 'tall', 'wide', 'wink']

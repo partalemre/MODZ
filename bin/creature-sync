@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Keep the other mods' copies of savvy-progress' crab drawing byte-identical to it (as bin/kit-sync does for kit/):
+# a mod's tests cannot import another mod's files, so plan-steps and wrapped draw from hooks/creatures/.
+# Usage: bin/creature-sync           copy every file that differs
+#        bin/creature-sync --check   copy nothing; name each copy that differs and exit 1 (bin/modz check runs this)
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SOURCE="$ROOT/mods/savvy-progress/hooks"
+# What a crab is drawn from and nothing else: none of these imports anything outside this list.
+FILES=(crab-parts.ts crabs.ts crabs-work.ts dress.ts looks.ts species.ts)
+TARGETS=(plan-steps wrapped)
+
+stale=0
+for mod in "${TARGETS[@]}"; do
+  dest="$ROOT/mods/$mod/hooks/creatures"
+  for file in "${FILES[@]}"; do
+    cmp -s "$SOURCE/$file" "$dest/$file" && continue
+    if [[ "${1:-}" == --check ]]; then
+      echo "✘ mods/$mod/hooks/creatures/$file differs from savvy-progress' own: run bin/creature-sync"
+      stale=1
+    else
+      mkdir -p "$dest"
+      cp "$SOURCE/$file" "$dest/$file"
+      echo "$mod: $file updated"
+    fi
+  done
+done
+exit $stale

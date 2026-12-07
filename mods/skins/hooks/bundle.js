@@ -1,5 +1,5 @@
 // Built by `bin/modz build` from the files beside it. Never edited by hand.
-import { atom, update, memberOf, read as read$1 } from 'claude-code';
+import { atom, read as read$1, update, memberOf } from 'claude-code';
 
 let cached;
 let writes = 0;
@@ -1133,8 +1133,8 @@ function appPainter() {
         await theme.set(look);
         isPainted = true;
       } else if (isPainted) {
-        await theme.clear();
         isPainted = false;
+        await theme.clear();
       }
       return skin === undefined || colors !== undefined;
     }
@@ -1830,6 +1830,44 @@ function withSlot(current, custom, { slot, hex }) {
   const base = made?.base ?? current;
   const skin = buildCustom({ name, base, label: made?.label ?? `My ${current}`, palette: { [slot]: hex } }, custom[name]);
   return typeof skin === "string" ? skin : { name, skin };
+}
+
+const prefsAtom$1 = atom({ plugin: "skins", key: "prefs" }, DEFAULT_PREFS);
+const customAtom$1 = atom({ plugin: "skins", key: "custom" }, {});
+const painter = appPainter();
+async function paint($, prefs, isAsked) {
+  const theme = {
+    set: (look) => $.theme.set(look),
+    clear: () => $.theme.clear()
+  };
+  const skin = prefs.app ? resolveSkin(prefs.skin, await read$1($, customAtom$1)) : undefined;
+  try {
+    const isFit = await painter.paint(theme, { skin, isSky: prefs.sky, isWorld: prefs.world });
+    if (!isFit && isAsked)
+      $.ui.toast(say$1().appUnfit(prefs.skin));
+  } catch (error) {
+    $.ui.log(`skins: app colours not set: ${String(error)}`, { to: "debug" });
+  }
+}
+const repaint = async ($) => paint($, await read$1($, prefsAtom$1), false);
+function onAppLook(on) {
+  on("state.set", { plugin: "skins", key: "prefs" }, async ($, e, next) => {
+    const done = await next(e);
+    await paint($, e.value, true);
+    return done;
+  });
+  on("session.compact", async ($, e, next) => {
+    const done = await next(e);
+    await repaint($);
+    return done;
+  });
+  on("theme.clear", async ($, e, next) => {
+    const done = await next(e);
+    const prefs = await read$1($, prefsAtom$1);
+    if (prefs.app || prefs.sky || prefs.world)
+      await paint($, prefs, false);
+    return done;
+  });
 }
 
 const DESIGN_TOOL = {
@@ -6851,6 +6889,7 @@ function onSession(on, live, loaded) {
     const design = $.tool.register({ name: DESIGN_TOOL.name, description: DESIGN_TOOL.description, inputSchema: DESIGN_TOOL.inputSchema });
     await waitAtMost(design.catch((error) => $.ui.log(`skins: design tool: ${String(error)}`, { to: "debug" })), DESIGN_WAIT_MS, (ms, fn) => $.clock.after(ms, fn));
     await loaded.start(sessionOf($));
+    await repaint($);
     await refreshUsage($);
     await nudgeWeather($);
     live.ticker?.cancel();
@@ -6861,12 +6900,14 @@ function onSession(on, live, loaded) {
   });
   on("classic.SessionStart", { source: ["clear", "resume", "fork"] }, async ($, e, next) => {
     await loaded.start(sessionOf($), typeof e.session_id === "string" && e.session_id !== "" ? e.session_id : undefined);
+    await repaint($);
     return next(e);
   });
 }
 function onTurnStart(on, live, loaded) {
   on("turn.start", async ($, e, next) => {
     await loaded.turn(sessionOf($));
+    await repaint($);
     live.stats = NO_STATS;
     live.isWorking = true;
     const now = await $.clock.now();
@@ -6931,25 +6972,6 @@ function onRenders(on, live) {
   on("ui.render", { component: "TurnDuration" }, ($, e, next) => guarded(next.signal, () => turnDurationView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn);
   on("ui.render", { component: "AbovePrompt" }, ($, e, next) => guarded(next.signal, () => abovePromptView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn);
   on("ui.render", { component: "AskUserQuestion" }, ($, e, next) => guarded(next.signal, () => askView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn);
-}
-function onAppLook(on) {
-  const painter = appPainter();
-  on("state.set", { plugin: "skins", key: "prefs" }, async ($, e, next) => {
-    const done = await next(e);
-    const theme = {
-      set: (look) => $.theme.set(look),
-      clear: () => $.theme.clear()
-    };
-    const prefs = e.value;
-    const skin = prefs.app ? resolveSkin(prefs.skin, await read$1($, customAtom)) : undefined;
-    try {
-      if (!await painter.paint(theme, { skin, isSky: prefs.sky, isWorld: prefs.world }))
-        $.ui.toast(say$1().appUnfit(prefs.skin));
-    } catch (error) {
-      $.ui.log(`skins: app colours not set: ${String(error)}`, { to: "debug" });
-    }
-    return done;
-  });
 }
 const register = (on) => {
   const live = { stats: NO_STATS, isWorking: false };

@@ -36,9 +36,10 @@ const paceWords = () => pick({
 });
 const UNITS = {
   en: { decimalMark: ".", percent: (rounded) => `${rounded}%`, full: "full", day: "d", hour: "h", minute: "m", billion: "B" },
-  tr: { decimalMark: ",", percent: (rounded) => `%${rounded}`, full: "dolu", day: "g", hour: "sa", minute: "dk", billion: "Mr" }
+  tr: { decimalMark: ",", percent: (rounded) => `%${rounded}`, full: "dolu", day: "g", hour: "sa", minute: "dk", billion: " milyar" }
 };
 const units = () => pick(UNITS);
+const spacedUnits = () => pick({ en: UNITS.en, tr: { ...UNITS.tr, day: " gün", hour: " sa", minute: " dk" } });
 const WEEKDAYS = {
   en: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
   tr: ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"]
@@ -55,6 +56,7 @@ const CATEGORY_TR = {
   "System prompt": "Yerleşik talimatlar",
   "System tools": "Yerleşik araçlar",
   "MCP tools": "Bağlı araçlar (MCP)",
+  "MCP server instructions": "Araç sunucusu yönergeleri (MCP)",
   "Custom agents": "Senin ajanların",
   "Memory files": "Hafıza dosyaları",
   Skills: "Beceriler",
@@ -233,7 +235,7 @@ function filledCells(percent, width) {
     return 0;
   return Math.max(1, Math.round(clamped / PERCENT$1 * width));
 }
-function untilReset(resetsAt, nowMs) {
+function untilReset(resetsAt, nowMs, unit = units()) {
   if (resetsAt === null)
     return "";
   const resetMs = Date.parse(resetsAt);
@@ -242,7 +244,6 @@ function untilReset(resetsAt, nowMs) {
   const minutes = Math.max(0, Math.round((resetMs - nowMs) / MS_PER_MINUTE));
   const days = Math.floor(minutes / MINUTES_PER_DAY);
   const hours = Math.floor(minutes % MINUTES_PER_DAY / MINUTES_PER_HOUR);
-  const unit = units();
   if (days > 0)
     return `${days}${unit.day} ${hours}${unit.hour}`;
   if (hours > 0)
@@ -2704,7 +2705,7 @@ function newNotices(fresh, spec) {
     if (spec.noticed.has(id))
       return [];
     spec.noticed.add(id);
-    const reset = untilReset(gauge.resetsAt, spec.nowMs);
+    const reset = untilReset(gauge.resetsAt, spec.nowMs, spacedUnits());
     const label = longLabelOf(gauge.id);
     const head = isFull(gauge.percent) ? words().limitFull(label) : words().limitAt(label, valueText(gauge.percent));
     return [reset === "" ? head : `${head} · ${resetText(reset)}`];

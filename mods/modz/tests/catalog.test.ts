@@ -126,8 +126,8 @@ test('the headline counts against known mods and reports the unknown ones', () =
   const mod = (isEnabled: boolean | null) => ({ isEnabled }) as ModInfo
   setLang('tr')
 
-  expect(headline([mod(true), mod(true), mod(null)])).toBe('3 mod · hepsi açık · 1 bilinmiyor')
-  expect(headline([mod(true), mod(false), mod(null), mod(null)])).toBe('4 mod · 1 açık · 2 bilinmiyor')
+  expect(headline([mod(true), mod(true), mod(null)])).toBe('3 mod · 2 açık · 1 kurulu değil')
+  expect(headline([mod(true), mod(false), mod(null), mod(null)])).toBe('4 mod · 1 açık · 2 kurulu değil')
   expect(headline([mod(null), mod(null)])).toBe('2 mod')
   expect(headline([mod(false)])).toBe('1 mod · 0 açık')
 })
@@ -143,4 +143,15 @@ test("the catalog head's title leaves room for its mono meta and the gap between
   expect(title.endsWith('…')).toBe(true)
   // The drawing's own gap (GAP, twice) stays whole between them.
   expect(measure(title, 16, 600) + monoWidth + 2 * 6).toBeLessThanOrEqual(width - 2 * 16)
+})
+
+test('transceiver gets a short line of its own, not its long English marketplace description', async () => {
+  const long = 'Beta. Team chat inside Claude Code. On a private GitHub repo you share with your team.'
+  setLang('tr')
+  const tr = await loadCatalog({ ...market([local('transceiver')], { transceiver: { version: '1.0.0', description: long } }) })
+  expect(byName(tr.mods, 'transceiver')?.description).toBe('Deneme: sohbetler, bilgisayarlar arası ekip mesajı')
+  setLang('en')
+  const en = await loadCatalog({ ...market([local('transceiver')], { transceiver: { version: '1.0.0', description: long } }) })
+  expect(byName(en.mods, 'transceiver')?.description).toBe('Team messages (beta): across chats and computers')
+  setLang('tr')
 })

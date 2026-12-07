@@ -188,15 +188,16 @@ export async function loadCatalog(options: CatalogOptions): Promise<Market> {
   return { name, mods }
 }
 
-// "18 mods · all on", "18 mods · 15 on", "18 mods · 3 on · 15 unknown", or just the count when nothing is known.
+// "18 mods · all on", "18 mods · 15 on", "18 mods · 15 on · 3 not installed", or just the count when nothing is known.
+// A mod nobody turned on or off is the one the page offers to install, so the line says so, and never "all on" over it.
 export function headline(mods: ModInfo[]): string {
   const words = catalogWords()
   const known = mods.filter(mod => mod.isEnabled !== null)
   const total = words.mods(mods.length)
   if (known.length === 0) return total
   const on = known.filter(mod => mod.isEnabled === true).length
-  const state = on === known.length ? words.allOn : words.on(on)
   const unknown = mods.length - known.length
+  const state = on === mods.length ? words.allOn : words.on(on)
 
   return unknown === 0 ? `${total} · ${state}` : `${total} · ${state} · ${words.unknown(unknown)}`
 }

@@ -1,6 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { setLang } from '../hooks/lang'
+import { words } from '../hooks/words'
 import { EMPTY } from '../hooks/limits'
 import { commandText, githubSentence, localRowsOf, runLabelOf, verdictOf } from '../hooks/verdict'
 import { newGh, paneOf, setupCi, shownText } from './ci-world'
@@ -135,4 +136,11 @@ test('a file\'s count says failed tests, or problems for style rules, never "err
   setLang('en')
   expect(failureCount([failure('e2e'), failure('unit')])).toBe('2 tests failed')
   expect(failureCount([failure('typecheck')])).toBe('1 problem')
+})
+
+test('with no test command the Turkish note says "sen" and names where the command is set', () => {
+  setLang('tr')
+  const note = words().local.none
+  expect(note).toContain("Claude'dan test eklemesini iste ya da /plugin içinde test-badge'in testCommand ayarına bir test komutu yaz.")
+  expect(note).not.toMatch(/isteyin|yazın|bu modun ayarlarına/)
 })

@@ -3655,6 +3655,8 @@ const roundCost = (usd) => `≈$${Math.floor(usd)}`;
 const lineLabel = (a) => {
   const task = isMain(a) && a.lastPlain || a.description || a.type;
   const view = outsideWords(a, t());
+  if (view === undefined && isMain(a))
+    return `${t().mainName}: ${clip$2(task, LABEL_MAX - t().mainName.length - 2)}`;
   if (view === undefined)
     return clip$2(task, LABEL_MAX);
   const head = view.tone === "wait" ? `↗ ${view.badge} · ${view.short}: ` : `↗ ${view.badge}: `;
@@ -8847,7 +8849,8 @@ function onPane(on) {
     const room = { isDesktop: e.surface === "desktop" && "Svg" in ui, columns: Math.max(MIN_COLS, e.props.bodyColumns || DEFAULT_COLS) };
     return pinned(e, await drawSafely(paneHeld, { draw: () => drawnPane($, ui, room), plain: () => plainOf($, ui), log: logOf($) }));
   }).catch(async ($, e, next) => {
-    if (next.error.kind === "re-entry")
+    const kind = next.error.kind;
+    if (kind === "re-entry")
       return next(e);
     paneHeld.needsDraw = true;
     return pinned(e, await plainOf($, $.ui.resolve(e)));
@@ -9315,7 +9318,7 @@ function whyOf(run, isPlanSaid) {
   return run.planStep === undefined || isPlanSaid ? "" : t().rowPlan(run.planStep.at, run.planStep.of, run.planStep.subject);
 }
 const ITEM = "␞";
-const prose = (text) => text.replace(/```[\s\S]*?```/g, " ").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/^\s*\|?[\s:|-]*-[\s:|-]*\|?\s*$/gm, "").replace(/^\s*([-*+]|\d+[.)]|\|)\s+|^\s*\|/gm, ITEM).replace(/^\s*(#+|>)\s*/gm, "").replace(/\*\*|`/g, "").replace(/(?<!\w)__(?=\S)(.+?)(?<=\S)__(?![\w.])/g, "$1").replace(/(?<![\w*])\*(?=\S)|(?<=\S)\*(?![\w*])/g, "").replace(/\|/g, " ").replace(/\s+/g, " ").trim();
+const prose = (text) => text.replace(/```[\s\S]*?```/g, " ").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/^\s*\|?[\s:|-]*-[\s:|-]*\|?\s*$/gm, "").replace(/^(\s*)\*\*(?=\d+[.)]\s)/gm, "$1").replace(/^\s*([-*+]|\d+[.)]|\|)\s+|^\s*\|/gm, ITEM).replace(/^\s*(#+|>)\s*/gm, "").replace(/\*\*|`/g, "").replace(/(?<!\w)__(?=\S)(.+?)(?<=\S)__(?![\w.])/g, "$1").replace(/(?<![\w*])\*(?=\S)|(?<=\S)\*(?![\w*])/g, "").replace(/\|/g, " ").replace(/\s+/g, " ").trim();
 function firstSentences(report) {
   const sentences = prose(report).split(new RegExp(`(?<=[.!?…])\\s+|\\s*${ITEM}\\s*`, "u")).filter(Boolean);
   let said = "";

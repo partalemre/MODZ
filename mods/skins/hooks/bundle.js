@@ -2789,18 +2789,24 @@ function shortenPath(path, cwd) {
   }
   return full.slice(root.length + 1);
 }
+const UNITS = {
+  en: { ms: "ms", s: "s", m: "m", point: "." },
+  tr: { ms: " ms", s: " sn", m: " dk", point: "," }
+};
 function formatDuration(ms) {
+  const unit = pick$2(UNITS);
   const seconds = Math.round(ms / 1000);
   if (seconds < 1) {
-    return "<1s";
+    return `<1${unit.s}`;
   }
-  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+  return seconds < 60 ? `${seconds}${unit.s}` : `${Math.floor(seconds / 60)}${unit.m} ${seconds % 60}${unit.s}`;
 }
 function formatMs(ms) {
+  const unit = pick$2(UNITS);
   if (ms < 1000) {
-    return `${Math.round(ms)}ms`;
+    return `${Math.round(ms)}${unit.ms}`;
   }
-  return ms < 60000 ? `${(ms / 1000).toFixed(1)}s` : formatDuration(ms);
+  return ms < 60000 ? `${(ms / 1000).toFixed(1).replace(".", unit.point)}${unit.s}` : formatDuration(ms);
 }
 function diffstat(output) {
   const patch = output?.structuredPatch;

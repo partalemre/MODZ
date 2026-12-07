@@ -99,7 +99,7 @@ for (const surface of SURFACES) {
   test(`${surface}: the usage band nudges to compact in English`, async ($, on) => {
     await english($, on, surface)
     await skin($, 'band on')
-    const props = { hasSurvey: false, isWorking: false, maxRows: 4, bodyColumns: 100, scroll: { offset: 0, bodyRows: 4 }, view: {} }
+    const props = { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 4, bodyColumns: 100, scroll: { offset: 0, bodyRows: 4 }, view: {} }
     const ui = await $.ui.mount({ ...SITE, surface, component: 'AbovePrompt', requestId: 'band', props })
 
     expect(await ui.find({ type: 'Text', text: 'Chat memory 85% full' })).toBeDefined()
@@ -149,7 +149,7 @@ for (const contextPercent of [HALF_PERCENT, FULL_PERCENT]) {
   test(`desktop: Compact keeps its label with the context ${contextPercent}% full`, async ($, on) => {
     await english($, on, 'desktop', contextPercent)
     await skin($, 'band on')
-    const props = { hasSurvey: false, isWorking: false, maxRows: 4, bodyColumns: 100, scroll: { offset: 0, bodyRows: 4 }, view: {} }
+    const props = { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 4, bodyColumns: 100, scroll: { offset: 0, bodyRows: 4 }, view: {} }
     const ui = await $.ui.mount({ ...SITE, surface: 'desktop', component: 'AbovePrompt', requestId: 'band', props })
     const isNudge = contextPercent === FULL_PERCENT
 

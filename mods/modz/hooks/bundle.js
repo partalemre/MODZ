@@ -191,7 +191,7 @@ const HUB = {
     addMods: "See the mods to install",
     panel: "modz panel",
     helpTitle: "modz: commands and settings",
-    helpHub: "/modz opens the hub · /modz help prints this list",
+    helpHub: "/modz opens the hub · /modz help prints this list · /modz check shows what Claude Code answers the mods",
     helpNone: "No installed mod has a command or an option.",
     helpInstall: "Not installed:",
     village: {
@@ -246,7 +246,7 @@ const HUB = {
     addMods: "Kurulacak modları gör",
     panel: "modz paneli",
     helpTitle: "modz: komutlar ve ayarlar",
-    helpHub: "/modz ana paneli açar · /modz help bu listeyi yazar",
+    helpHub: "/modz ana paneli açar · /modz help bu listeyi yazar · /modz check modların Claude Code'dan aldığı cevapları gösterir",
     helpNone: "Kurulu hiçbir modun komutu ya da seçeneği yok.",
     helpInstall: "Kurulu değil:",
     village: {
@@ -276,12 +276,12 @@ const CATALOG = {
     mods: (n) => count$2(n, "mod", "mods"),
     allOn: "all on",
     on: (n) => `${n} on`,
-    unknown: (n) => `${n} unknown`,
+    unknown: (n) => `${n} not installed`,
     allHealthy: "all healthy",
     broken: (n) => `${n} broken`,
     brokenWord: "broken",
     offWord: "off",
-    stateUnknown: "state unknown",
+    stateUnknown: "not installed",
     from: (upstream) => `from ${upstream}`,
     unreadable: "its settings file (plugin.json) could not be read",
     invalid: "its line in the mod list is broken",
@@ -304,12 +304,12 @@ const CATALOG = {
     mods: (n) => `${n} mod`,
     allOn: "hepsi açık",
     on: (n) => `${n} açık`,
-    unknown: (n) => `${n} bilinmiyor`,
+    unknown: (n) => `${n} kurulu değil`,
     allHealthy: "hepsi sağlıklı",
     broken: (n) => `${n} sorunlu`,
     brokenWord: "sorunlu",
     offWord: "kapalı",
-    stateUnknown: "durum bilinmiyor",
+    stateUnknown: "kurulu değil",
     from: (upstream) => `asıl: ${upstream}`,
     unreadable: "ayar dosyası (plugin.json) okunamadı",
     invalid: "mod listesindeki satırı bozuk",
@@ -1275,6 +1275,7 @@ const META$2 = {
   "plan-steps": { group: "flow", summary: { en: "The plan's steps and where the work is", tr: "Planın adımları ve işin nerede olduğu" } },
   "reflect-mod": { group: "flow", summary: { en: "Turns your corrections into CLAUDE.md rules", tr: "Düzeltmelerini CLAUDE.md kuralına çevirir" } },
   "refusal-card": { group: "flow", summary: { en: "Report a false safeguards flag in one press", tr: "Yanlış güvenlik uyarısını tek basışta bildir" } },
+  transceiver: { group: "other", summary: { en: "Team messages (beta): across chats and computers", tr: "Deneme: sohbetler, bilgisayarlar arası ekip mesajı" } },
   "done-ping": { group: "flow", summary: { en: "A ping when a long turn ends or Claude waits", tr: "Uzun tur bitince ya da Claude beklerken bildirim" } }
 };
 const GITHUB = /github\.com\/([\w.-]+)(?:\/([\w.-]+))?/;
@@ -1396,8 +1397,8 @@ function headline$1(mods) {
   if (known.length === 0)
     return total;
   const on = known.filter((mod) => mod.isEnabled === true).length;
-  const state = on === known.length ? words.allOn : words.on(on);
   const unknown = mods.length - known.length;
+  const state = on === mods.length ? words.allOn : words.on(on);
   return unknown === 0 ? `${total} · ${state}` : `${total} · ${state} · ${words.unknown(unknown)}`;
 }
 function healthOf(mods) {
@@ -1556,6 +1557,9 @@ const hubDrawings = stableDrawings();
 const catalogDrawings = stableDrawings();
 const hubKept = { isHeld: false };
 const closeQuietly = ($, id) => $.ui.close({ id }).catch((cause) => $.ui.log(`modz: ${id} could not be closed: ${String(cause)}`, { to: "debug" }));
+const toTop = ($) => Promise.resolve().then(() => $.ui.scroll({ in: HUB_PANE, to: "start" })).catch(() => {
+  return;
+});
 async function show($, pane, isFocused = true) {
   hubKept.isHeld = true;
   if (pane === HUB_PANE)
@@ -1563,9 +1567,12 @@ async function show($, pane, isFocused = true) {
   if (pane === MODS_PANE)
     catalogDrawings.reset();
   const staged = paneOf((await $.state.get(STAGE$3)).value);
-  if (staged !== pane && !(pane === HUB_PANE && staged === null))
+  const isMoved = staged !== pane && !(pane === HUB_PANE && staged === null);
+  if (isMoved)
     await $.state.set(STAGE$3, { pane, at: Date.now() });
   await $.ui.open(isFocused ? { id: HUB_PANE, title: titleOf$2(pane), focus: true } : { id: HUB_PANE, title: titleOf$2(pane) });
+  if (isMoved)
+    await toTop($);
   const up = new Set((await $.ui.panes().catch(() => [])).map((each) => each.id));
   for (const own of [MODS_PANE, ...SIDE_PANES])
     if (up.has(own))
@@ -9088,7 +9095,8 @@ function railMark(ui, spec, at) {
   const rail = railSvg({ width: RAIL_W, mode: at.mode }, spec);
   return h(Box, {
     key: "mark",
-    width: RAIL_COLS
+    width: RAIL_COLS,
+    flexShrink: 0
   }, h(Box, {
     position: "absolute",
     top: 0,
@@ -10984,7 +10992,7 @@ function wireFilesPage(on) {
     return {};
   });
   on("ui.scroll", { component: "Pane", requestId: HUB_PANE }, async ($, e, next) => {
-    if (isPageTaller(e) || !await isFilesUp($))
+    if (e.origin?.kind !== "person" || isPageTaller(e) || !await isFilesUp($))
       return next(e);
     await handOn($, "scroll", { by: e.by });
     return {};
@@ -12585,7 +12593,7 @@ const TR$3 = {
     tooLong: "çok uzun sürdü",
     noStart: "başlatılamadı",
     when: "Claude bir kaynak dosyayı değiştirince kendiliğinden çalışır.",
-    none: "Bu projede test komutu yok. Bakılan yerler: package.json, pyproject.toml, go.mod, Cargo.toml, pubspec.yaml, phpunit.xml. Claude'dan test eklemesini isteyin ya da bu modun ayarlarına bir test komutu yazın.",
+    none: "Bu projede test komutu yok. Bakılan yerler: package.json, pyproject.toml, go.mod, Cargo.toml, pubspec.yaml, phpunit.xml. Claude'dan test eklemesini iste ya da /plugin içinde test-badge'in testCommand ayarına bir test komutu yaz.",
     runBoth: "Testleri ve yazım kuralları denetimini çalıştır",
     runTests: "Testleri çalıştır",
     runLint: "Yazım kuralları denetimini çalıştır",
@@ -13805,7 +13813,7 @@ const shortLabels = () => pick(SHORT);
 const longLabels = () => pick(LONG);
 const UNITS = {
   en: { decimalMark: ".", percent: (rounded) => `${rounded}%`, full: "full", day: "d", hour: "h", minute: "m", billion: "B" },
-  tr: { decimalMark: ",", percent: (rounded) => `%${rounded}`, full: "dolu", day: "g", hour: "sa", minute: "dk", billion: "Mr" }
+  tr: { decimalMark: ",", percent: (rounded) => `%${rounded}`, full: "dolu", day: "g", hour: "sa", minute: "dk", billion: " milyar" }
 };
 const units = () => pick(UNITS);
 const WEEKDAYS = {
@@ -13982,7 +13990,7 @@ function filledCells(percent, width) {
     return 0;
   return Math.max(1, Math.round(clamped / PERCENT$1 * width));
 }
-function untilReset(resetsAt, nowMs) {
+function untilReset(resetsAt, nowMs, unit = units()) {
   if (resetsAt === null)
     return "";
   const resetMs = Date.parse(resetsAt);
@@ -13991,7 +13999,6 @@ function untilReset(resetsAt, nowMs) {
   const minutes = Math.max(0, Math.round((resetMs - nowMs) / MS_PER_MINUTE));
   const days = Math.floor(minutes / MINUTES_PER_DAY);
   const hours = Math.floor(minutes % MINUTES_PER_DAY / MINUTES_PER_HOUR);
-  const unit = units();
   if (days > 0)
     return `${days}${unit.day} ${hours}${unit.hour}`;
   if (hours > 0)
@@ -17715,6 +17722,7 @@ async function showPage($, page) {
   hubKept.isHeld = true;
   await $.state.set(STAGE, { pane: page, at: Date.now() });
   await $.ui.open({ id: PANE, title: titleOf$2(page), focus: true });
+  await toTop($);
   const up = new Set((await $.ui.panes().catch(() => [])).map((each) => each.id));
   for (const own of OWN_PANES)
     if (own !== PANE && up.has(own))
@@ -17811,7 +17819,8 @@ function stageHooks(on) {
     return done;
   }).catch(($, e, next) => {
     const from = e.plugin;
-    if (next.error.kind === "re-entry" && from !== "modz")
+    const kind = next.error.kind;
+    if (kind === "re-entry" && from !== "modz")
       noteAnswer(paneOf(e.value));
     return next(e);
   });
@@ -17852,7 +17861,8 @@ function paneHooks(on) {
     }
     return hubDrawn($, e, viewOf);
   }).catch(async ($, e, next) => {
-    if (next.error.kind === "re-entry")
+    const kind = next.error.kind;
+    if (kind === "re-entry")
       return next(e);
     $.ui.log(`modz: the hub fell back to its plain rows: ${next.error.message ?? next.error.kind}`, { to: "debug" });
     return hubDrawn($, e, plainViewOf);

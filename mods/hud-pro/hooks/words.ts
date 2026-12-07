@@ -33,10 +33,12 @@ export type Units = { decimalMark: string; percent: (rounded: number) => string;
 
 const UNITS: Readonly<Record<Lang, Units>> = {
   en: { decimalMark: '.', percent: rounded => `${rounded}%`, full: 'full', day: 'd', hour: 'h', minute: 'm', billion: 'B' },
-  tr: { decimalMark: ',', percent: rounded => `%${rounded}`, full: 'dolu', day: 'g', hour: 'sa', minute: 'dk', billion: 'Mr' },
+  tr: { decimalMark: ',', percent: rounded => `%${rounded}`, full: 'dolu', day: 'g', hour: 'sa', minute: 'dk', billion: ' milyar' },
 }
 
 export const units = (): Units => pick(UNITS)
+// A countdown said off the line above the prompt (a notice): Turkish takes the hub's spaced short form, "3 gün 22 sa".
+export const spacedUnits = (): Units => pick({ en: UNITS.en, tr: { ...UNITS.tr, day: ' gün', hour: ' sa', minute: ' dk' } })
 
 // Short weekday names, Sunday first as Date.getDay() counts, for a fill time that is not today.
 const WEEKDAYS: Readonly<Record<Lang, readonly string[]>> = {
@@ -59,6 +61,7 @@ const CATEGORY_TR: Labels = {
   'System prompt': 'Yerleşik talimatlar',
   'System tools': 'Yerleşik araçlar',
   'MCP tools': 'Bağlı araçlar (MCP)',
+  'MCP server instructions': 'Araç sunucusu yönergeleri (MCP)',
   'Custom agents': 'Senin ajanların',
   'Memory files': 'Hafıza dosyaları',
   Skills: 'Beceriler',

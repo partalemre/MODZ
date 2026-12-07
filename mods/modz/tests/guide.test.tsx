@@ -51,6 +51,14 @@ test('the help text names every command, where the options are set, and what is 
   expect(text).toContain('/plugin install wrapped@modz')
 })
 
+test('the help text names /modz check beside /modz help, in both languages', () => {
+  setLang(undefined)
+  expect(helpText(market([]), COMMANDS)).toContain('/modz help prints this list · /modz check shows what Claude Code answers the mods')
+  setLang('tr')
+  expect(helpText(market([]), COMMANDS)).toContain("/modz help bu listeyi yazar · /modz check modların Claude Code'dan aldığı cevapları gösterir")
+  setLang(undefined)
+})
+
 for (const surface of ['terminal', 'desktop'] as const) {
   test(`/modz help prints the index instead of opening the hub (${surface})`, async ($: any, on: any) => {
     const world = stubWorld(on, { env: {} })

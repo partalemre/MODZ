@@ -110,7 +110,7 @@ test('the main loop is not crew: the hub counts no agent for it, other chats do 
   const busy = { ...main, lastTool: 'Bash', lastPlain: 'Testleri çalıştırıyor' }
   const card = hubCardOf({ flow: null, agents: [busy], job: null, tasks: [], chats: [] })
   // What this chat does now leads the hub's Now area, in plain words.
-  expect(card.live?.lines[0]?.label).toBe('Testleri çalıştırıyor')
+  expect(card.live?.lines[0]?.label).toBe('Ana oturum: Testleri çalıştırıyor')
   expect(card.tone).toBe('live')
   expect(card.detail).toBe('')
   expect(sharedOf([busy])).toEqual([])

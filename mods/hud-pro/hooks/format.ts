@@ -1,5 +1,6 @@
 import type { Tone } from './theme'
 import { longLabels, shortLabels, units } from './words'
+import type { Units } from './words'
 import type { HudGauge, HudTurn } from '../types'
 
 const THOUSAND = 1_000
@@ -91,7 +92,7 @@ export function filledCells(percent: number, width: number): number {
   return Math.max(1, Math.round((clamped / PERCENT) * width))
 }
 
-export function untilReset(resetsAt: string | null, nowMs: number): string {
+export function untilReset(resetsAt: string | null, nowMs: number, unit: Units = units()): string {
   if (resetsAt === null) return ''
   const resetMs = Date.parse(resetsAt)
   if (Number.isNaN(resetMs)) return ''
@@ -99,7 +100,6 @@ export function untilReset(resetsAt: string | null, nowMs: number): string {
   const minutes = Math.max(0, Math.round((resetMs - nowMs) / MS_PER_MINUTE))
   const days = Math.floor(minutes / MINUTES_PER_DAY)
   const hours = Math.floor((minutes % MINUTES_PER_DAY) / MINUTES_PER_HOUR)
-  const unit = units()
   if (days > 0) return `${days}${unit.day} ${hours}${unit.hour}`
   if (hours > 0) return `${hours}${unit.hour} ${minutes % MINUTES_PER_HOUR}${unit.minute}`
 

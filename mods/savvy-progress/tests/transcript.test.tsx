@@ -168,6 +168,8 @@ test('an agent that ended says what it found: the first sentences of its report;
   // Names keep their own marks; only paired emphasis, table rules and bars go; a list item ends a sentence.
   expect(firstSentences('Fixed MAX_RUNS and __init__.py, 3 * 4 is **twelve**.')).toBe('Fixed MAX_RUNS and __init__.py, 3 * 4 is twelve.')
   expect(firstSentences('|a|b|\n|---|---|\n|1|2|')).toBe('a b 1 2')
+  // Seen in the app: a report that opened on a bold numbered item was summed up as "1.".
+  expect(firstSentences('## Findings\n\n**1. Seven rooms, six rows: by design.**\nThe hub counts all.')).toBe('Findings Seven rooms, six rows: by design.')
   expect(firstSentences(`- ${'a'.repeat(300)}\n- ${'b'.repeat(300)}`)).toBe('a'.repeat(300))
 
   const failed = agentCard(helper({ status: 'failed', endReason: 'aborted', history: [called('testleri çalıştırıyor', { isError: true })] }))

@@ -3418,7 +3418,8 @@ function wirePane(on, ctx) {
     const room = { columns: e.props.bodyColumns || DEFAULT_COLUMNS, rows: e.props.scroll?.bodyRows || e.viewport?.rows || DEFAULT_ROWS, surface: e.surface };
     return pinned(e, await drawSafely(kept, { draw: () => drawnPane($, ui, { room, touchedAt: ctx.touchedAt() }), plain: () => plainOf($, ui), log: nouns.log }));
   }).catch(async ($, e, next) => {
-    if (next.error.kind === "re-entry")
+    const kind = next.error.kind;
+    if (kind === "re-entry")
       return next(e);
     kept.needsDraw = true;
     return pinned(e, await plainOf($, $.ui.resolve(e)));

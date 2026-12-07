@@ -850,6 +850,10 @@ const longMonths = {
   tr: ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
 };
 const monthName = (month) => pick(longMonths)[Number(month.split("-")[1]) - 1] ?? month;
+const dayText = (day) => {
+  const [year, month, date] = day.split("-");
+  return `${Number(date)} ${pick({ en: MONTHS$1.en, tr: longMonths.tr })[Number(month) - 1] ?? month} ${year}`;
+};
 const shortMonth = (month) => pick(MONTHS$1)[Number(month.split("-")[1]) - 1] ?? month;
 const words = () => pick({
   en: {
@@ -976,7 +980,7 @@ const words = () => pick({
     namesOn: "görünüyor",
     namesOff: "gizli",
     readAgain: "Yeniden oku",
-    readAt: (when) => `${when} tarihinde okundu.`
+    readAt: (when) => `${when} günü okundu.`
   }
 });
 
@@ -2775,7 +2779,7 @@ function readyTree($, ui, view) {
     isInteractive: true
   }) : h(Text, null, cardText(spec)), canDraw && navTree($, ui, view, count), shareTree($, ui, view), h(Text, {
     dimColor: true
-  }, words().readAt(dayKey(spec.wrapped.readAt))));
+  }, words().readAt(dayText(dayKey(spec.wrapped.readAt)))));
 }
 async function rereadYear($, year) {
   await clearNotes($);

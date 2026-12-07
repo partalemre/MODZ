@@ -38,10 +38,21 @@ if (( \${#paths[@]} == 0 )); then echo "H 0 0 0"; exit 0; fi
 # A relative path gets ./ in front, so find never reads a name like -delete as an action.
 for i in "\${!paths[@]}"; do case "\${paths[$i]}" in /*) ;; *) paths[$i]="./\${paths[$i]}";; esac; done
 files=$(find "\${paths[@]}" \\( -type f -o -type l \\) 2>/dev/null | wc -l | tr -d ' ')
+# Paths under the folder the command runs in are asked of its repo in one call. One outside it (absolute, or up
+# through ..) is asked of its own repo: it was counted as never saved before.
+# shortcut: only the first 50 outside paths are asked (a git call each, some 16 ms); the rest count as never saved,
+# which only over-warns. Group them by repo if a real command ever needs more.
 tracked=0
-if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  tracked=$(git ls-files -- "\${paths[@]}" 2>/dev/null | wc -l | tr -d ' ')
+inside=(); outside=()
+for p in "\${paths[@]}"; do case "$p" in /*|./../*) outside+=("$p");; *) inside+=("$p");; esac; done
+if (( \${#inside[@]} )) && git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+  tracked=$(git ls-files -- "\${inside[@]}" 2>/dev/null | wc -l | tr -d ' ')
 fi
+for p in "\${outside[@]:0:50}"; do
+  if [[ -d "$p" && ! -L "$p" ]]; then n=$(git -C "$p" ls-files 2>/dev/null | wc -l)
+  else n=$(git -C "$(dirname -- "$p")" --literal-pathspecs ls-files -- "$(basename -- "$p")" 2>/dev/null | wc -l); fi
+  tracked=$(( tracked + n ))
+done
 echo "H $files \${#paths[@]} $tracked"
 find "\${paths[@]}" -type f -exec wc -c {} + 2>/dev/null | awk '
   { path = $0; sub(/^ *[0-9]+ /, "", path); if (path == "total") next

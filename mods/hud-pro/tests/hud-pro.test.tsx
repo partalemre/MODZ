@@ -2,6 +2,8 @@ import { expect, test } from 'claude-code/testing'
 
 import { compact, costText, filledCells, paceOf, toneOf, untilReset } from '../hooks/format'
 import { hubOf, isOwnOpen } from '../hooks/hub'
+import { pageWords } from '../hooks/page-words'
+import { categoryLabel, spacedUnits } from '../hooks/words'
 import { setLang } from '../hooks/lang'
 import { ALWAYS, BAND, MS_PER_HOUR, PANE, USAGE, compactions, opens, start, stubSession, toasts, memoryAt } from './stubs'
 
@@ -138,7 +140,7 @@ test('a limit past 90% raises one notice per window', async ($, on) => {
   await $.session.measure(MEASURE)
   await $.session.measure(MEASURE)
 
-  expect(toasts.filter(text => text === 'haftalık hak: %91 kullanıldı · ↻ 3g 22sa').length).toBe(1)
+  expect(toasts.filter(text => text === 'haftalık hak: %91 kullanıldı · ↻ 3 gün 22 sa').length).toBe(1)
 })
 
 async function fullPane($: any, on: any, surface: string) {
@@ -248,6 +250,35 @@ test('a count takes its unit after rounding: never "1000k"', () => {
   expect(compact(999.6)).toBe('1k')
   expect(compact(999_960_000)).not.toContain('1000')
   expect(compact(1_500)).toBe('1,5k')
+})
+
+test('a billion reads as a word a person knows in Turkish, a B in English', () => {
+  setLang('tr')
+  expect(compact(10_200_000_000)).toBe('10,2 milyar')
+  expect(pageWords().cacheRead(compact(10_200_000_000))).toBe('Bunlara ek olarak 10,2 milyar token hazır tutulan sohbetten (cache) okundu.')
+  expect(compact(28_500_000)).toBe('28,5M')
+  setLang('en')
+  expect(compact(10_200_000_000)).toBe('10.2B')
+  setLang('tr')
+})
+
+test('the memory legend names the tool servers\' instructions in Turkish', () => {
+  setLang('tr')
+  expect(categoryLabel('MCP server instructions')).toBe('Araç sunucusu yönergeleri (MCP)')
+  setLang('en')
+  expect(categoryLabel('MCP server instructions')).toBe('MCP server instructions')
+  setLang('tr')
+})
+
+test('a notice\'s countdown takes the spaced short form in Turkish; the line above the prompt keeps its tight one', () => {
+  setLang('tr')
+  const at = new Date(94 * MS_PER_HOUR).toISOString()
+  expect(untilReset(at, 0, spacedUnits())).toBe('3 gün 22 sa')
+  expect(untilReset(new Date(2 * MS_PER_HOUR + 5 * 60_000).toISOString(), 0, spacedUnits())).toBe('2 sa 5 dk')
+  expect(untilReset(at, 0)).toBe('3g 22sa')
+  setLang('en')
+  expect(untilReset(at, 0, spacedUnits())).toBe('3d 22h')
+  setLang('tr')
 })
 
 test('/hud with a word it does not know answers how to write it and leaves the line alone', async ($, on) => {

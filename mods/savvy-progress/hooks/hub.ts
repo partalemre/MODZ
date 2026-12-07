@@ -82,9 +82,11 @@ const roundCost = (usd: number): string => `≈$${Math.floor(usd)}`
 // A courier's line names its outside worker first, and says so when the worker may be waiting on the person:
 // the hub's value beside a line is too short for either. The state is its short form (what to do about it is the
 // Agents page's), so the line has one colon; the task is what gets cut, never the badge or the state.
+// The main loop's line is named: under a row called Agents its work read as a helper's (seen 2026-12-07).
 const lineLabel = (a: AgentRun): string => {
   const task = (isMain(a) && a.lastPlain) || a.description || a.type
   const view = outsideWords(a, t())
+  if (view === undefined && isMain(a)) return `${t().mainName}: ${clip(task, LABEL_MAX - t().mainName.length - 2)}`
   if (view === undefined) return clip(task, LABEL_MAX)
   const head = view.tone === 'wait' ? `↗ ${view.badge} · ${view.short}: ` : `↗ ${view.badge}: `
   return `${head}${clip(task, Math.max(LABEL_MIN, LABEL_MAX - head.length))}`

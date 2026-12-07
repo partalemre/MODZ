@@ -47,11 +47,14 @@ function foldedRows(rows: Row[]): Row[] {
 function toggleOf(ui: Ui, props: CardProps) {
   const { Box, Button } = ui
   if (props.view.toggleCount <= 0 || props.phase === 'striking') return null
-  const label = props.isExpanded ? words().showLess : words().showMore
+  // One key per label (DESIGN.md §0.5b): a press replayed after the engine wakes finds its Button only on an unchanged label.
+  const button = props.isExpanded
+    ? { key: 'show-less', label: words().showLess }
+    : { key: 'show-more', label: words().showMore }
 
   return (
     <Box key="toggle">
-      <Button key="toggle" label={label} hotkey="d" plain dimColor onPress={props.onToggle} />
+      <Button key={button.key} label={button.label} hotkey="d" plain dimColor onPress={props.onToggle} />
     </Box>
   )
 }

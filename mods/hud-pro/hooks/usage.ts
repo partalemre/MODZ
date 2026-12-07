@@ -1,7 +1,7 @@
 import type { ModelUsage, SessionUsage } from 'claude-code'
 
 import { CONTEXT, isFull, labelOf, longLabelOf, resetText, untilReset, valueText } from './format'
-import { words } from './words'
+import { spacedUnits, words } from './words'
 import type { HudTurn, HudUsage } from '../types'
 
 // The engine's figures as the HUD keeps them, and the notices a high window raises.
@@ -44,7 +44,7 @@ export function newNotices(fresh: HudUsage, spec: { nowMs: number; noticed: Set<
       const id = `${gauge.id}:${gauge.resetsAt}`
       if (spec.noticed.has(id)) return []
       spec.noticed.add(id)
-      const reset = untilReset(gauge.resetsAt, spec.nowMs)
+      const reset = untilReset(gauge.resetsAt, spec.nowMs, spacedUnits())
       const label = longLabelOf(gauge.id)
       const head = isFull(gauge.percent) ? words().limitFull(label) : words().limitAt(label, valueText(gauge.percent))
 

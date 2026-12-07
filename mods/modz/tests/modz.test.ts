@@ -110,7 +110,7 @@ for (const home of [{ HOME: '/home/u' }, { USERPROFILE: '\\home\\u' }] as Record
 
     const ui = await $.ui.mount({ ...PANE, requestId: 'modz-mods', surface: 'terminal' })
 
-    expect(await ui.find({ type: 'Text', text: /3 mod · hepsi açık · 2 bilinmiyor/ })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /3 mod · 1 açık · 2 kurulu değil/ })).toBeDefined()
   })
 }
 

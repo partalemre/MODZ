@@ -57,6 +57,18 @@ for (const surface of ['desktop', 'terminal'] as const) {
     expect(drawn).not.toContain('%36')
   })
 
+  test(`${surface}: the Turkish page names every memory row in Turkish and no countdown in tight units`, async ($, on) => {
+    const rows = BIG.context.breakdown.categories.map((row: any) => (row.name === 'System tools' ? { ...row, name: 'MCP server instructions' } : row))
+    stubSession(on, { ...BIG, context: { ...BIG.context, breakdown: { ...BIG.context.breakdown, categories: rows } } })
+    await start($, surface)
+    const ui = await $.ui.mount({ ...PANE, surface })
+    const drawn = JSON.stringify(await ui.drawn())
+
+    expect(drawn).toContain('Araç sunucusu yönergeleri (MCP)')
+    expect(drawn).not.toContain('MCP server instructions')
+    if (surface === 'desktop') expect(drawn).not.toMatch(/\d(g|sa|dk)\b/)
+  })
+
   test(`${surface}: a fold's button keeps its label; open or shut is the text beside it`, async ($, on) => {
     stubSession(on, USAGE)
     await start($, surface)
@@ -142,18 +154,18 @@ function cellsOf(source: string) {
   return [...source.matchAll(/<rect class="f-(?:track|mid)"[^>]* x="([\d.]+)" y="([\d.]+)"/g)].map(match => ({ x: Number(match[1]), y: Number(match[2]) }))
 }
 
-const PAST = (range: 7 | 30, model: string) => ({
-  range, activeDays: range, sessions: 209, tokens: 25_600_000, cache: 8_800_000, model,
+const PAST = (range: 7 | 30, model: string, tokens = 25_600_000) => ({
+  range, activeDays: range, sessions: 209, tokens, cache: 8_800_000, model,
   cells: Array.from({ length: range }, (_, index) => ({ day: `d${index}`, weekday: index % 7, tokens: index * 1000, level: index % 5 })),
 })
 
 for (const lang of ['tr', 'en'] as const) {
   for (const columns of [34, 50, 80]) {
-    for (const range of [7, 30] as const) {
-      test(`history at ${columns} columns, ${range} days (${lang}): no figure or label runs into the next one`, () => {
+    for (const [range, tokens] of [[7, 25_600_000], [30, 25_600_000], [30, 10_200_000_000]] as const) {
+      test(`history at ${columns} columns, ${range} days, ${tokens} tokens (${lang}): no figure or label runs into the next one`, () => {
         setLang(lang)
         const width = columns * PX_PER_COLUMN
-        const source = pastSvg({ past: PAST(range, 'Opus 5.5'), width }).source
+        const source = pastSvg({ past: PAST(range, 'Opus 5.5', tokens), width }).source
         const texts = textsOf(source).filter(text => text.y > 20)
         const cells = cellsOf(source)
         expect(cells.length).toBe(range)

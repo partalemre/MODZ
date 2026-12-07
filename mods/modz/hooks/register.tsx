@@ -154,9 +154,8 @@ async function frameOf($: EngineInterface, site: Site): Promise<Frame> {
 // What the hub is drawn from (view.ts), read where `$` is. A clock that cannot be read costs the running times
 // their exactness, never the hub.
 async function partsOf($: EngineInterface): Promise<Parts> {
-  // All at once: each read in a row would wait its own turn in a busy hooks worker. Every atom is still read, so each
-  // still redraws the hub; the beat (cards.ts) is read for that alone.
-  // hud-pro says when its Usage pane hosts the other meter mods; nobody saying so means nobody hosts.
+  // Side by side, each atom still read so it redraws the hub (the beat, cards.ts, for that alone); hud-pro says when
+  // its Usage pane hosts the other meter mods.
   const [, cards, layout, isEditing, host, market, unanswered, now, updates, isUpkeepOpen] = await Promise.all([read($, beatAtom), read($, cardsAtom), read($, layoutAtom), read($, editingAtom),
     $.state.get({ plugin: 'hud-pro', key: 'host' }).catch(() => ({ value: false })), marketSoon(diskOf($)), read($, unansweredAtom), $.clock.now().catch(() => Date.now()), read($, updatesAtom), read($, upkeepAtom)])
 

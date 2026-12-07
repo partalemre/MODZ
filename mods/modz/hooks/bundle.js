@@ -1,5 +1,5 @@
 // Built by `bin/modz build` from the files beside it. Never edited by hand.
-import { atom, read, update } from 'claude-code';
+import { atom, update, read } from 'claude-code';
 
 const PATHS = {
   trash: "M4 6.5h16M9.5 6.5V5A1.5 1.5 0 0 1 11 3.5h2A1.5 1.5 0 0 1 14.5 5v1.5M6 6.5l.9 12.1a2 2 0 0 0 2 1.9h6.2a2 2 0 0 0 2-1.9L18 6.5M10 10.5v6M14 10.5v6",
@@ -1055,6 +1055,7 @@ function marketSoon(disk, now = Date.now()) {
   });
   return kept.last === null ? reading : Promise.resolve(kept.last);
 }
+const keptMarket = () => marketKept?.last ?? null;
 function keepMarket(market) {
   marketKept = { at: Date.now(), market: Promise.resolve(market), last: market };
 }
@@ -1132,6 +1133,15 @@ function stableDrawings() {
 const TITLE$3 = "modz";
 const titleOf$2 = (pane) => pane === null || pane === HUB_PANE ? TITLE$3 : `${TITLE$3} · ${paneWords(pane).title}`;
 const STAGE$3 = { plugin: "modz", key: "stage" };
+const beatAtom$2 = atom({ plugin: "modz", key: "beat" }, 0);
+function freshMarket($) {
+  const before = keptMarket();
+  $.clock.after(0, () => void marketOf(diskOf($)).then(async (market) => {
+    keepMarket(market);
+    if (before !== null && !isSame(market, before))
+      await update($, beatAtom$2, (n) => n + 1);
+  }).catch((cause) => $.ui.log(`modz: the catalog could not be read anew: ${String(cause)}`, { to: "debug" })));
+}
 const hubDrawings = stableDrawings();
 const catalogDrawings = stableDrawings();
 const hubKept = { isHeld: false };
@@ -1150,6 +1160,8 @@ async function show($, pane, isFocused = true) {
   for (const own of [MODS_PANE, ...SIDE_PANES])
     if (up.has(own))
       await closeQuietly($, own);
+  if (pane === HUB_PANE)
+    freshMarket($);
 }
 const openHub = ($) => show($, HUB_PANE);
 async function copy($, text, press) {

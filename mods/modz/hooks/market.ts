@@ -93,6 +93,9 @@ export function marketSoon(disk: Disk, now = Date.now()): Promise<Market> {
   return kept.last === null ? reading : Promise.resolve(kept.last)
 }
 
+/** The catalog the hub last drew from, if any was read yet. */
+export const keptMarket = (): Market | null => marketKept?.last ?? null
+
 // The catalog pane read it fresh: the hub draws from the same reading.
 export function keepMarket(market: Market): void {
   marketKept = { at: Date.now(), market: Promise.resolve(market), last: market }

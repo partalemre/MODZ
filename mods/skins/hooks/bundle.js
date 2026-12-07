@@ -6339,14 +6339,14 @@ function colors(parts) {
       alignItems: "center"
     }, square(parts, palette[model.editing]), h(Text, null, words.colorNow(name(model.editing), palette[model.editing])), isChanged ? h(Text, {
       dimColor: true
-    }, `· ${words.colorChanged}`) : null), h(Input, {
+    }, `· ${words.colorChanged}`) : null), look.surface === "terminal" || model.isTyping ? h(Input, {
       key: "hex",
       label: words.colorCode,
       placeholder: words.colorExample,
       value: "",
       submitLabel: words.paint,
       onSubmit: (value) => actions.paint(value.trim())
-    }), isChanged ? h(Button, {
+    }) : null, isChanged ? h(Button, {
       key: "reset-color",
       label: words.reset,
       plain: true,
@@ -6601,7 +6601,7 @@ async function settingsView(host, e) {
   const isLight = await host.isLight();
   const looks = skinNames(custom).flatMap((name) => resolveSkin(name, custom) ?? []).map((one) => ({ name: one.name, palette: forTheme(one, isLight).palette, ground: groundOf(one, isLight) }));
   const changed = Object.keys(custom[prefs.skin]?.palette ?? {});
-  const model = { looks, editing, width: e.props.bodyColumns, weather: await host.weather(), isOpen: await host.isCustomOpen(), isLight, changed };
+  const model = { looks, editing, isTyping: await host.isTyping(), width: e.props.bodyColumns, weather: await host.weather(), isOpen: await host.isCustomOpen(), isLight, changed };
   const home = await host.isHubOn() ? host.ports.home : undefined;
   return pinned(e, settingsPane({ look, ui, model, home, actions: settingsActions({ prefs, custom, editing }, host.ports) }));
 }
@@ -7080,6 +7080,7 @@ const frameAtom = atom({ plugin: "skins", key: "frame" }, 0);
 const turnsAtom = atom({ plugin: "skins", key: "turns" }, {});
 const durationAtom = atom({ plugin: "skins", key: "duration" }, -1);
 const editingAtom = atom({ plugin: "skins", key: "editing" }, "user");
+const typingAtom = atom({ plugin: "skins", key: "typing" }, false);
 const lightAtom = atom({ plugin: "skins", key: "isLight" }, false);
 const imagesAtom = atom({ plugin: "skins", key: "images" }, false);
 const usageAtom = atom({ plugin: "skins", key: "usage" }, { context: null, limits: [] });
@@ -7168,18 +7169,23 @@ function viewOf($, e, live) {
 function goHome($) {
   $.clock.now().then((at) => $.state.set({ plugin: "skins", key: "home" }, { at })).catch(() => $.ui.log("skins: could not go back to the hub", { to: "debug" }));
 }
+async function typed($, isTyping) {
+  if (await read$1($, typingAtom) !== isTyping)
+    await update($, typingAtom, () => isTyping);
+}
 function paneOf($, e) {
   return {
     ...storeOf($),
     ui: () => $.ui.resolve(e),
     editing: () => read$1($, editingAtom),
+    isTyping: () => read$1($, typingAtom),
     isCustomOpen: () => read$1($, customOpenAtom),
     isHubOn: async () => (await $.state.get({ plugin: "modz", key: "isOn" })).value === true,
     ports: {
       home: () => goHome($),
-      commit: (state) => commit(storeOf($), state).then(() => afterPress($)),
-      edit: (slot) => void update($, editingAtom, () => slot),
-      fold: (isOpen) => void update($, customOpenAtom, () => isOpen),
+      commit: (state) => commit(storeOf($), state).then(() => afterPress($)).then(() => typed($, false)),
+      edit: (slot) => void update($, editingAtom, () => slot).then(() => typed($, true)),
+      fold: (isOpen) => void update($, customOpenAtom, () => isOpen).then(() => typed($, false)),
       toast: (text) => $.ui.toast(text),
       gallery: () => void openGallery($),
       weather: (isOn) => void answerWeather(storeOf($), isOn).catch((error) => $.ui.log(`skins: weather answer not kept: ${String(error)}`, { to: "debug" }))

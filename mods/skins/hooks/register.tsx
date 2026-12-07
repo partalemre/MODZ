@@ -50,6 +50,7 @@ const frameAtom = atom({ plugin: 'skins', key: 'frame' } as const, 0)
 const turnsAtom = atom({ plugin: 'skins', key: 'turns' } as const, {})
 const durationAtom = atom({ plugin: 'skins', key: 'duration' } as const, -1)
 const editingAtom = atom({ plugin: 'skins', key: 'editing' } as const, 'user' as SkinSlot)
+const typingAtom = atom({ plugin: 'skins', key: 'typing' } as const, false)
 const lightAtom = atom({ plugin: 'skins', key: 'isLight' } as const, false)
 const imagesAtom = atom({ plugin: 'skins', key: 'images' } as const, false)
 const usageAtom = atom({ plugin: 'skins', key: 'usage' } as const, { context: null, limits: [] } as UsageSnap)
@@ -171,20 +172,26 @@ function goHome($: EngineInterface): void {
     .catch(() => $.ui.log('skins: could not go back to the hub', { to: 'debug' }))
 }
 
+// Whether a colour's code is awaited on the Look page; written only when it changes, so a press redraws once.
+async function typed($: EngineInterface, isTyping: boolean): Promise<void> {
+  if ((await read($, typingAtom)) !== isTyping) await update($, typingAtom, () => isTyping)
+}
+
 // The settings pane's port (render-panes.tsx).
 function paneOf($: EngineInterface, e: Frozen<RenderInput>): SettingsHost {
   return {
     ...storeOf($),
     ui: () => $.ui.resolve(e),
     editing: () => read($, editingAtom),
+    isTyping: () => read($, typingAtom),
     isCustomOpen: () => read($, customOpenAtom),
     isHubOn: async () => (await $.state.get({ plugin: 'modz', key: 'isOn' })).value === true,
     ports: {
       home: () => goHome($),
       // A press's write reaches none of this mod's own `state.set` hooks (app-hooks.ts, afterPress).
-      commit: state => commit(storeOf($), state).then(() => afterPress($)),
-      edit: slot => void update($, editingAtom, () => slot),
-      fold: isOpen => void update($, customOpenAtom, () => isOpen),
+      commit: state => commit(storeOf($), state).then(() => afterPress($)).then(() => typed($, false)),
+      edit: slot => void update($, editingAtom, () => slot).then(() => typed($, true)),
+      fold: isOpen => void update($, customOpenAtom, () => isOpen).then(() => typed($, false)),
       toast: text => $.ui.toast(text),
       gallery: () => void openGallery($),
       weather: isOn => void answerWeather(storeOf($), isOn).catch((error: unknown) => $.ui.log(`skins: weather answer not kept: ${String(error)}`, { to: 'debug' })),

@@ -87,6 +87,8 @@ test('a colour typed on the page paints the window in the same act', async ($, o
   await begin($)
   const ui = await $.ui.mount(PANE)
   await ui.press({ key: 'customise' })
+  // The code's field is drawn once a colour was pressed.
+  await ui.press({ key: 'paint-user' })
   const before = JSON.stringify(world.looks.at(-1)?.colors)
 
   await ui.input({ key: 'hex', text: '#ff00aa' })

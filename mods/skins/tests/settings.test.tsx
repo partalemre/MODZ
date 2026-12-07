@@ -257,6 +257,9 @@ test('each colour is a named swatch; painted, it can go back to its default', as
   expect(await labelOf(ui, 'paint-zebra')).toBe('Çizgili satır')
   const drawn = JSON.stringify(await ui.drawn())
   for (const raw of ['(user)', '#rrggbb', 'Yanıt çizgisi', 'Parıltı']) expect(drawn).not.toContain(raw)
+  // No field for the code until a colour is pressed: a drawn field pulls the page to itself at every redraw.
+  expect(await ui.find({ key: 'hex' })).toBeUndefined()
+  await ui.press({ key: 'paint-user' })
   const field = (await ui.find({ key: 'hex' })) as Node | undefined
   expect(field?.props?.placeholder).toBe('örn. #E58A5F')
   expect(field?.props?.label).toBe('Renk kodu')
@@ -268,7 +271,8 @@ test('each colour is a named swatch; painted, it can go back to its default', as
   await (ui as unknown as { input: (q: object) => Promise<unknown> }).input({ key: 'hex', text: '#ff0000' })
   expect(await list($)).toContain('● my-tidemark')
   expect(await ui.find({ type: 'Text', text: /Hata: #ff0000/ })).toBeDefined()
-  expect(await labelOf(ui, 'hex'), 'the field keeps its label').toBe('Renk kodu')
+  // Painted: the field leaves until the next colour is pressed.
+  expect(await ui.find({ key: 'hex' })).toBeUndefined()
 
   await expectSameLabels(ui, () => ui.press({ key: 'reset-color' }))
   expect(await ui.find({ type: 'Text', text: /Hata: #f2727f/ })).toBeDefined()

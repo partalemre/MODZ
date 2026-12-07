@@ -3166,7 +3166,7 @@ function hookPane(on, overrides) {
       ci,
       commands
     });
-    return pinned(e, withHome(ui, tree, isHubOn ? goHome : null));
+    return pinned(e, withHome(ui, tree, { onHome: isHubOn ? goHome : null, title: words().paneTitle }));
   });
 }
 const register = (on, options) => {

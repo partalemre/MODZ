@@ -1,4 +1,6 @@
 import { ageText } from './age'
+import { isTurnName, turnName } from './kit/turn-name'
+import { lang } from './lang'
 import { escape, fit, measure, wrap } from './ui/svg'
 import { svgDoc } from './ui/theme'
 import type { Theme } from './ui/theme'
@@ -45,7 +47,13 @@ export function noteSvg(note: { width: number; theme: Theme; lead: string; rest:
   return { source: svgDoc({ width: note.width, height, theme: note.theme }, lead + lines.join('')), height, alt: [note.lead, note.rest].filter(Boolean).join('. ') }
 }
 
-export const turnTitle = (row: ReplayTurnRow): string => (row.ask === '' ? words().untitled : `“${row.ask}”`)
+// What the person typed is quoted; a turn the app started (a finished helper, a notice) is named plainly, unquoted.
+export function turnTitle(row: ReplayTurnRow): string {
+  if (row.ask === '') return words().untitled
+  const name = turnName(row.ask, lang())
+
+  return isTurnName(name) ? name : `“${name}”`
+}
 
 // "Turn 3 · 4 edits · 3 files · 2h ago" under the prompt that started the turn.
 export const turnMeta = (row: ReplayTurnRow, now: number): string =>

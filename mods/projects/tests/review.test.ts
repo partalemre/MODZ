@@ -46,3 +46,10 @@ test('a workflow\'s helpers, one folder deeper, are read and count for their ses
   expect(Object.keys(await scanFiles(io, '/r', {})).sort()).toEqual(['/r/p/s1.jsonl', '/r/p/s1/subagents/agent-a.jsonl', '/r/p/s1/subagents/workflows/wf_1/agent-b.jsonl'])
   expect(sessionOf('/r/p/s1/subagents/workflows/wf_1/agent-b.jsonl')).toBe('s1')
 })
+
+test('where a chat left off skips a system notice as it skips the app\'s markup', () => {
+  const user = (content: string) => JSON.stringify({ type: 'user', timestamp: '2026-11-20T10:00:00.000Z', message: { content } })
+  const text = [user('Fix the login page'), user('[SYSTEM NOTIFICATION - NOT USER INPUT] A helper finished.'), user('<task-notification>x</task-notification>')].join('\n')
+
+  expect(leftOffOf(text, 'Chat').prompt).toBe('Fix the login page')
+})

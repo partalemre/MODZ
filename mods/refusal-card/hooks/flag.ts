@@ -1,4 +1,6 @@
 // What the card knows of a flagged turn, and the /feedback line it offers. Pure: no `$`.
+import { lang } from './kit/lang'
+import { turnName } from './kit/turn-name'
 
 export type Flag = { request: string; category: string | null; explanation: string | null }
 
@@ -14,7 +16,8 @@ export function excerpt(text: string): string {
 
 /** The report the button puts in the prompt box: `/feedback` first, so Enter opens Claude Code's own form. */
 export function feedbackLine(flag: Flag): string {
-  const quoted = excerpt(flag.request)
+  // A turn the app started goes in by its plain name, never its markup.
+  const quoted = excerpt(turnName(flag.request, lang()))
   const parts = [
     '/feedback False positive: the safeguards flagged a normal request and the turn stopped.',
     quoted === '' ? '' : `Request: "${quoted}"`,

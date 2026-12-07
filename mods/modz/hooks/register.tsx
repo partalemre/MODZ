@@ -131,9 +131,9 @@ async function villageOf($: EngineInterface, site: Site): Promise<Banner | null>
   if ((prefs as { world?: unknown } | undefined)?.world !== true) return null
   try {
     // Side by side: under a busy hooks worker every await waits its turn, so reads in a row add up while the pane is blank.
-    const [self, agents, chats, tasks, clock] = await Promise.all([valueOf($.state.get({ plugin: 'savvy-progress', key: 'self' })), valueOf($.state.get({ plugin: 'savvy-progress', key: 'agents' })),
+    const [self, crew, chats, tasks, clock] = await Promise.all([valueOf($.state.get({ plugin: 'savvy-progress', key: 'self' })), valueOf($.state.get({ plugin: 'savvy-progress', key: 'village' })),
       valueOf($.state.get({ plugin: 'savvy-progress', key: 'chats' })), valueOf($.state.get({ plugin: 'plan-steps', key: 'tasks' })), $.clock.now()])
-    const kept = { self, agents, chats, tasks }
+    const kept = { self, crew, chats, tasks }
     const now = Math.floor(clock / MINUTE_MS) * MINUTE_MS
 
     return villageSvg({ width: villageWidth(site.columns), now, chats: chatsOf(kept, now) })

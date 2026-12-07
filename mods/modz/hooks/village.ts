@@ -4,17 +4,15 @@
 // state and its step in words. savvy-progress' own pure drawing is used, as on the Agents page (pages/agents.tsx).
 // Nothing here ticks: the clock comes in whole minutes, so the same facts give the same source and the app keeps its
 // frame. The land's sway and twinkle are left out, so a resting village is a still picture (rule D).
-import { planIn, sharedOf, sharedPlanOf } from '../../savvy-progress/hooks/chats'
+import { planIn, sharedPlanOf } from '../../savvy-progress/hooks/chats'
 import { crab } from '../../savvy-progress/hooks/crabs'
 import type { CrabOptions } from '../../savvy-progress/hooks/crabs'
-import { isWorking } from '../../savvy-progress/hooks/crew-state'
-import { dressIn, homeDress, restingDress } from '../../savvy-progress/hooks/home-dress'
+import { dressIn, restingDress } from '../../savvy-progress/hooks/home-dress'
 import { CARD_CSS, CARD_DEFS, cardSvg, hopCss, hoverPair } from '../../savvy-progress/hooks/strip-card'
 import type { CardLine } from '../../savvy-progress/hooks/strip-card'
 import { groundY, landOf } from '../../savvy-progress/hooks/strip-land'
 import { skyOf } from '../../savvy-progress/hooks/sun'
 import { FONT, paneSvg } from '../../savvy-progress/hooks/theme'
-import { dressOf } from '../../savvy-progress/hooks/tiers'
 import { elapsedText } from './now'
 import { hubWords } from './words'
 
@@ -34,7 +32,7 @@ export type VillageRow = { tag: number; color: string; title: string; isMain: bo
 /** `counts`: what the line under the banner says (`countsOf`); `rows`: one line for each crab drawn, none for a chat alone. */
 export type Banner = { source: string; alt: string; width: number; height: number; counts: Counts | null; rows: VillageRow[] }
 /** savvy-progress' and plan-steps' values as the hub reads them: anything not in their shape is left out. */
-export type Kept = { self: unknown; agents: unknown; chats: unknown; tasks: unknown }
+export type Kept = { self: unknown; crew: unknown; chats: unknown; tasks: unknown }
 
 export const BANNER_H = 72
 // The land is drawn for the strip's 120 px; the banner shows the band from just above the hills to the ground's fade.
@@ -76,31 +74,27 @@ function placedBy(plan: ReturnType<typeof planIn>): Pick<VillageChat, 'done' | '
   return plan === undefined ? { done: 0, total: 0, step: null } : { done: plan.done, total: plan.total, step: { at: plan.at, subject: plan.step } }
 }
 
-// savvy-progress' run as its own functions take it; its types file would bring its view of every mod's state.
-type Run = Parameters<typeof isWorking>[0] & Parameters<typeof dressOf>[0]
+// This chat's key among the village's crabs.
+const MAIN_ID = 'main'
 
-// This chat's state as savvy-progress tells the others, else whether its own loop is at work.
-function stateOf(self: Obj | null, main: Run | undefined): ChatState {
+// This chat's state as savvy-progress tells the others.
+function stateOf(self: Obj | null): ChatState {
   if (Array.isArray(self?.asks) && self.asks.length > 0) return 'waiting'
-  const isAtWork = self === null ? main !== undefined && isWorking(main) : self.isWorking === true
 
-  return isAtWork ? 'working' : 'idle'
+  return self?.isWorking === true ? 'working' : 'idle'
 }
 
-// This chat, dressed as its own scene dresses it (savvy-progress' `homeDress`): its work's outfit while its loop
-// works, the everyday one at rest.
+// This chat, dressed as its own scene dresses it and with its helpers at work, as savvy-progress keeps them for the
+// village (`village`, written only when it changes): the hub reads no list that moves with every tool call.
 function mainOf(kept: Kept, now: number): VillageChat {
   const self = objOf(kept.self)
-  const main = listOf(kept.agents).find(run => run.isMain === true) as Run | undefined
-  const dress = homeDress(listOf(kept.agents) as never)
-
+  const crew = objOf(kept.crew)
+  const title = textOf(self?.title)
   const since = self?.since
   const minutes = typeof since === 'number' ? minutesOf((now - since) / MINUTE_MS) : null
+  const helpers = listOf(crew?.helpers).map(one => ({ name: textOf(one.name), title: textOf(one.title) }))
 
-  // Said as the others are told it (savvy-progress' `sharedOf`), so both kinds of chat read alike.
-  const helpers = sharedOf(listOf(kept.agents) as never).map(({ name, title }) => ({ name, title }))
-
-  return { id: main?.id ?? 'main', title: textOf(self?.title), state: stateOf(self, main), minutes, ...placedBy(sharedPlanOf(kept.tasks)), isMain: true, dress, helpers }
+  return { id: MAIN_ID, title, state: stateOf(self), minutes, ...placedBy(sharedPlanOf(kept.tasks)), isMain: true, dress: dressIn(crew?.dress, title) ?? restingDress(undefined), helpers }
 }
 
 // Another chat as its heartbeat says it, its plan and its crab's dress included: the crab is drawn as that chat's own

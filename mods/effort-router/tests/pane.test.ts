@@ -119,11 +119,14 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await begin($, surface)
     const off = await $.ui.mount(paneOf(surface))
     expect(buttonsOf(await off.drawn())).not.toContain('modz-home')
+    // The page's name comes only with the way back: the column head below says other words or is not drawn.
+    expect(await off.find({ type: 'Text', text: /^(Düşünme düzeyi|Thinking level)$/ })).toBeUndefined()
     await off.unmount()
 
     await $.command.run({ command: 'hub-on', args: '' })
     const pane = await $.ui.mount(paneOf(surface))
     expect(buttonsOf(await pane.drawn())[0]).toBe('modz-home')
+    expect(await pane.find({ type: 'Text', text: /^(Düşünme düzeyi|Thinking level)$/ })).toBeDefined()
     await pane.press({ key: 'modz-home' })
     expect(JSON.parse((await $.command.run({ command: 'hub-heard', args: '' })).text)).toHaveLength(1)
   })

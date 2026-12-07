@@ -9218,7 +9218,7 @@ function onTranscript(on) {
 const FOOT_ROWS = { rest: 4, tall: 14 };
 const FOOT_CELL = { w: 8.4, h: 17 };
 const FOOT_SAMPLE = 4;
-const LIFT = { path: 10, ground: 1 };
+const LIFT = { path: 6, ground: 1 };
 const INSET = { from: 26, to: 44, flag: 16 };
 const GRID = { w: 30, feet: 26 };
 const DOT = 1.4;
@@ -9361,7 +9361,8 @@ function merged(rects) {
     return covered(top, part);
   });
 }
-const riseOf = (wide) => Array.from({ length: Math.ceil(wide / FOOT_SAMPLE) + 1 }, (_, i) => Math.round(riseAt$1(i * FOOT_SAMPLE) * 2) / 2);
+const FOOT_RISE = 0.46;
+const riseOf = (wide) => Array.from({ length: Math.ceil(wide / FOOT_SAMPLE) + 1 }, (_, i) => Math.round(riseAt$1(i * FOOT_SAMPLE) * FOOT_RISE * 2) / 2);
 const plain = (lines) => lines.map(({ text, label, isBold }) => ({ text, ...label === undefined ? {} : { label }, ...isBold ? { isBold } : {} }));
 function footOf(spec, cols) {
   const lay = layoutOf$1(spec);

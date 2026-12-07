@@ -158,12 +158,12 @@ test('the desktop map answers hover by CSS alone, with no script', async ($: any
   expect(source).not.toContain('<script')
 })
 
-test('the count sits on the head line, as a drawing whose right edge is the rows\'', async ($: any, on: any) => {
+test('the count sits on the head line as words: no drawing there with nothing to press', async ($: any, on: any) => {
   await setup($, on)
   const pane = await $.ui.mount(paneOf('desktop'))
   const drawn = JSON.stringify(await pane.drawn())
-  expect(drawn).toContain('"alt":"3 projects"')
-  expect(drawn).toContain('3 projects</text>')
+  expect(drawn).toContain('"children":["3 projects"]')
+  expect(drawn).not.toContain('3 projects</text>')
 })
 
 test('a desktop row is a single button, so it never lights by halves', async ($: any, on: any) => {

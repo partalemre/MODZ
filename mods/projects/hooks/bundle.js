@@ -1171,7 +1171,10 @@ function HomeButton(ui, onPress, title) {
     plain: true,
     dimColor: true,
     onPress
-  }), null );
+  }), title === undefined || title === "" ? null : h(Text, {
+    key: "modz-page-title",
+    weight: "semibold"
+  }, title));
 }
 
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
@@ -2354,13 +2357,6 @@ function factsPic(project, spec) {
   const judged = project.percent.kind === "estimate" && project.percent.at > 0 ? ` (${say.estimatedAgo(agoText(project.percent.at, nowMs))})` : "";
   return toPic({ body, width, height: ROW_H, alt: `${shown}${judged}, ${age}, ${stoppedAt(project)}` });
 }
-const HEAD_H$1 = 28;
-const HEAD_Y = 18;
-const HEAD_RESERVE = 88;
-function headPic(text, width) {
-  const body = textEl({ x: width, y: HEAD_Y, text: fitText(text, width - HEAD_RESERVE, sans(12)), size: 12, paint: "lo", anchor: "end" });
-  return toPic({ body, width, height: HEAD_H$1, alt: text });
-}
 const MAP_H = 84;
 const COL_TOP = 40;
 const COL_H = 40;
@@ -2762,26 +2758,13 @@ function detailPane(ui, view, project) {
 
 const MAX_ROWS = 40;
 function headLine(ui, view, text) {
-  const { Box, Text, Svg } = ui;
-  if (view.isText)
-    return h(Box, {
-      key: "line",
-      flexDirection: "column"
-    }, view.home, h(Text, {
-      dimColor: true
-    }, text));
+  const { Box, Text } = ui;
   return h(Box, {
     key: "line",
-    alignSelf: "flex-start"
-  }, h(Svg, {
-    key: "count",
-    ...headPic(text, rowWidth(view.columns))
-  }), view.home === null ? null : h(Box, {
-    key: "home",
-    position: "absolute",
-    top: 0,
-    left: 0
-  }, view.home));
+    flexDirection: "column"
+  }, view.home, h(Text, {
+    dimColor: true
+  }, text));
 }
 function listHead(ui, view) {
   const { Box, Button, Text } = ui;
@@ -3188,7 +3171,7 @@ const register = (on) => {
       motion,
       acts: actionsOf($, snapshot),
       missing: (snapshot?.projects ?? []).filter(needsEstimate).length,
-      home: isHubOn ? HomeButton(ui, () => void goHome($)) : null,
+      home: isHubOn ? HomeButton(ui, () => void goHome($), words().title) : null,
       homeDir: kept.paths?.home ?? ""
     });
     return pinned(e, tree);

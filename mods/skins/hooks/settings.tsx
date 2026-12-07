@@ -37,8 +37,8 @@ export type SettingsActions = {
   weather: (isOn: boolean) => void
 }
 
-// A slot's plain name, with its key beside it: the key is what /skin and the design tool take (DESIGN §10.7).
-const slotLabel = (slot: SkinSlot): string => `${say().slots[slot]} (${slot})`
+// A slot's plain name alone: the person picks and paints here, so the key /skin and the design tool take stays out.
+const slotLabel = (slot: SkinSlot): string => say().slots[slot]
 
 const SWATCH_SLOTS: readonly SkinSlot[] = ['user', 'ok', 'err']
 
@@ -147,35 +147,41 @@ function skinButtons(parts: Parts) {
   )
 }
 
-// A toggle says on or off by its dot and its strength; the label is one string, as the desktop requires.
-function optionButtons({ look, ui, model, actions }: Parts) {
-  const { Box, Button, Text } = ui
-  const { prefs } = look
-  // What each toggle reads as in the pane; /skin keeps the English words.
-  const labels: Readonly<Record<ToggleWord, string>> = say().toggles
-  const toggle = (word: ToggleWord, hotkey: string, on: boolean) => (
-    <Button key={`toggle-${word}`} label={`${on ? '●' : '○'} ${labels[word]}`} hotkey={hotkey} plain dimColor={!on} onPress={() => actions.toggle(word)} />
-  )
+// One option: its button, then a quiet line saying what it changes, so no option is a bare name.
+function option(ui: PaneUi, o: { key: string; hint: string }, button: RenderElement) {
+  const { Box, Text } = ui
 
   return (
-    <Box flexDirection="column" alignItems="flex-start">
+    <Box key={`option-${o.key}`} flexDirection="column" alignItems="flex-start">
+      {button}
+      <Text dimColor>{o.hint}</Text>
+    </Box>
+  )
+}
+
+// A toggle says on or off by its dot and its strength; the label is one string, as the desktop requires.
+function optionButtons({ look, ui, model, actions }: Parts) {
+  const { Box, Button } = ui
+  const { prefs } = look
+  // What each toggle reads as in the pane; /skin keeps the English words.
+  const { toggles, toggleHints } = say()
+  const toggle = (word: ToggleWord, hotkey: string, on: boolean) =>
+    option(ui, { key: word, hint: toggleHints[word] }, <Button key={`toggle-${word}`} label={`${on ? '●' : '○'} ${toggles[word]}`} hotkey={hotkey} plain dimColor={!on} onPress={() => actions.toggle(word)} />)
+
+  return (
+    <Box flexDirection="column" alignItems="flex-start" rowGap={1}>
       {toggle('rail', 'r', prefs.rail)}
       {toggle('tables', 't', prefs.tables)}
       {toggle('links', 'l', prefs.links)}
-      <Text key="links-hint" dimColor>{say().linksHint}</Text>
       {toggle('shimmer', 's', prefs.shimmer)}
       {toggle('band', 'b', prefs.band)}
       {toggle('clip', 'c', prefs.clipOutput)}
       {toggle('app', 'a', prefs.app)}
       {toggle('sky', 'k', prefs.sky)}
-      <Text key="sky-hint" dimColor>{say().skyHint}</Text>
       {toggle('world', 'd', prefs.world)}
-      <Text key="world-hint" dimColor>{say().worldHint}</Text>
-      {model.weather === 'unasked' ? null : (
-        <Button key="toggle-weather" label={`${model.weather === 'on' ? '●' : '○'} ${say().weatherToggle}`} hotkey="h" plain dimColor={model.weather !== 'on'} onPress={() => actions.weather(model.weather !== 'on')} />
-      )}
-      <Button key="icons" label={say().icons(prefs.icons)} hotkey="i" plain onPress={() => actions.icons()} />
-      <Button key="scene" label={say().scene(sceneNamed(prefs.scene)?.label ?? say().off)} hotkey="w" plain dimColor={prefs.scene === 'off'} onPress={() => actions.scene()} />
+      {model.weather === 'unasked' ? null : option(ui, { key: 'weather', hint: say().weatherHint }, <Button key="toggle-weather" label={`${model.weather === 'on' ? '●' : '○'} ${say().weatherToggle}`} hotkey="h" plain dimColor={model.weather !== 'on'} onPress={() => actions.weather(model.weather !== 'on')} />)}
+      {option(ui, { key: 'icons', hint: say().iconsHint }, <Button key="icons" label={say().icons(prefs.icons)} hotkey="i" plain onPress={() => actions.icons()} />)}
+      {option(ui, { key: 'scene', hint: say().sceneHint }, <Button key="scene" label={say().scene(sceneNamed(prefs.scene)?.label ?? say().off)} hotkey="w" plain dimColor={prefs.scene === 'off'} onPress={() => actions.scene()} />)}
       {/* Cycling to "off" walks every scene first: a scene on gets its own way out. */}
       {prefs.scene === 'off' ? null : <Button key="scene-off" label={say().sceneOff} plain onPress={() => actions.sceneOff()} />}
     </Box>
@@ -230,7 +236,7 @@ function colorControls({ look, ui, model, actions }: Parts) {
         <Input
           key="hex"
           label={palette[model.editing]}
-          placeholder="#rrggbb"
+          placeholder={say().colorExample}
           value=""
           submitLabel={say().paint}
           onSubmit={(value: string) => actions.paint(value.trim())}

@@ -290,7 +290,7 @@ export const register: Register = on => {
       motion,
       acts: actionsOf($, snapshot),
       missing: (snapshot?.projects ?? []).filter(needsEstimate).length,
-      home: isHubOn ? HomeButton(ui, () => void goHome($)) : null,
+      home: isHubOn ? HomeButton(ui, () => void goHome($), words().title) : null,
       homeDir: kept.paths?.home ?? '',
     })
 

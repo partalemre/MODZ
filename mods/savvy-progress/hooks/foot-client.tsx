@@ -25,13 +25,16 @@ export type FootProps = { cols: number; rise: number[]; steps: FootStep[]; stand
 /** Rows the scene's region takes above the message box: at rest the land and the crabs alone, so the conversation
  *  over them keeps the pointer; tall only while a card is open or a helper falls in. */
 export const FOOT_ROWS = { rest: 4, tall: 14 }
+// What stands at rest stays under this, in points over the message box: at the conversation's foot the app's last line
+// ends 54.6 pt up while Claude works (measured in the app, 2026-12-07), and the thought's pill once stood across it.
+export const FOOT_CEIL = 53
 /** The desktop's monospaced cell, in points of the page (measured in the app, 2026-12-07). */
 export const FOOT_CELL = { w: 8.4, h: 17 }
 /** The ground's shape is sampled this many points apart. */
 export const FOOT_SAMPLE = 4
 
 // The ground's top lies this far over the box's edge at its lowest point, the path along it; the crabs stand on it.
-const LIFT = { path: 10, ground: 1 }
+const LIFT = { path: 6, ground: 1 }
 // The steps run between these insets from the scene's ends; the flag stands past the last.
 const INSET = { from: 26, to: 44, flag: 16 }
 // A crab's grid (30 × 28, feet at row 26) and the points one of its pixels takes.
@@ -234,12 +237,15 @@ const MARKS_FULL_MAX = 12
 
 // The plan's marks along the path: a ticked disc for a step done, a ring for the one under way, a dot for one to come.
 // They are the Client's own drawing, so the pointer on one is its to hear (a Client hears it only where it draws).
+// A disc is wider than the path is high over the box's edge: its middle stands this far over the path, so it stays on the land.
+const MARK_UP = 2
+
 function marks(ui: Ui, props: FootProps, room: Room) {
   const lay = layout(props, room.cols)
   const isPlain = props.steps.length > MARKS_FULL_MAX
 
   return props.steps.flatMap((step, i) => {
-    const at = { x: lay.steps[i] ?? 0, lift: pathAt(props, lay.steps[i] ?? 0) }
+    const at = { x: lay.steps[i] ?? 0, lift: pathAt(props, lay.steps[i] ?? 0) + MARK_UP }
     const set = (part: string, of: keyof typeof GLYPH, c: string) => glyph(ui, room.rows, { ...at, key: `m${i}${part}`, of, c })
     // The crab stands on the step under way, so its mark is a dot in the work's ink, not a disc hidden under it.
     if (step.state === 'now') return [set('', 'dot', INK.run)]
@@ -333,15 +339,18 @@ function pixels(ui: Ui, crab: FootCrab, at: Place & { rows: number; state: Local
   )
 }
 
-// The session crab's thought while it works: a small pill over its shoulder, three dots in it.
-function thought(ui: Ui, rows: number, at: Spot) {
-  const pill = { x: at.x - at.half - 16, lift: at.lift + at.tall - 6 }
+// The session crab's thought while it works: a small pill beside its head, three dots in it, on the side its helpers
+// do not stand on, and never over the crab's own top.
+const PILL = { w: 22, h: 12, drop: 8 }
+
+function thought(ui: Ui, rows: number, at: Spot, side: number) {
+  const pill = { x: side > 0 ? at.x + at.half : at.x - at.half - PILL.w, lift: Math.min(at.lift + at.tall - PILL.drop, FOOT_CEIL - PILL.h) }
 
   return [
-    ink(ui, rows, { key: 'th1', x: pill.x + 2, lift: pill.lift, w: 18, h: 12, c: 'subtle' }),
-    ink(ui, rows, { key: 'th2', x: pill.x, lift: pill.lift + 2, w: 22, h: 8, c: 'subtle' }),
+    ink(ui, rows, { key: 'th1', x: pill.x + 2, lift: pill.lift, w: PILL.w - 4, h: PILL.h, c: 'subtle' }),
+    ink(ui, rows, { key: 'th2', x: pill.x, lift: pill.lift + 2, w: PILL.w, h: PILL.h - 4, c: 'subtle' }),
     ...[5, 10, 15].map(dx => ink(ui, rows, { key: `th${dx}`, x: pill.x + dx, lift: pill.lift + 5, w: 2, h: 2, c: INK.run })),
-    ink(ui, rows, { key: 'th3', x: pill.x + 20, lift: pill.lift - 3, w: 2.5, h: 2.5, c: 'subtle' }),
+    ink(ui, rows, { key: 'th3', x: side > 0 ? pill.x - 0.5 : pill.x + PILL.w - 2, lift: pill.lift - 3, w: 2.5, h: 2.5, c: 'subtle' }),
   ]
 }
 
@@ -377,6 +386,15 @@ function card(ui: Ui, spot: Spot, room: Room) {
   )
 }
 
+// The thought goes away from the helpers; with none, to the side with more room.
+const thoughtSide = (crabs: Spot[], cols: number): number => {
+  const [lead, helper] = crabs
+  if (lead === undefined) return 1
+  if (helper !== undefined) return helper.x > lead.x ? -1 : 1
+
+  return lead.x > (cols * FOOT_CELL.w) / 2 ? -1 : 1
+}
+
 const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
   const ui = surface.elements as Ui
   const { Box } = ui
@@ -406,7 +424,7 @@ const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
 
         return [...hit, ...pixels(ui, crab, { x: at.x, lift: at.lift, rows: room.rows, state })]
       })}
-      {props.lead.isMoving && lead !== undefined && open === undefined ? thought(ui, room.rows, lead) : null}
+      {props.lead.isMoving && lead !== undefined && open === undefined ? thought(ui, room.rows, lead, thoughtSide(all.crabs, cols)) : null}
       {open === undefined ? null : card(ui, open, room)}
     </Box>
   )

@@ -1273,6 +1273,7 @@ const EN$2 = {
   iconsUsage: "write it as: /skin icons unicode|ascii",
   sceneUsage: (names) => `write it as: /skin scene ${[...names, "off"].join("|")}`,
   scene: (label) => `Scene: ${label}`,
+  sceneHint: "A small living picture above the message box; press for the next one",
   sceneOff: "Turn the scene off",
   sceneAlt: (label) => `${label}, a living scene`,
   unknown: (head) => `no look called "${head}". /skin list shows them all`,
@@ -1317,26 +1318,37 @@ const EN$2 = {
   samplePrompt: "add rate limiting to the hub api",
   sampleHeader: ["Route", "Limit", "Window"],
   minute: "1 min",
-  toggles: { rail: "Reply line", tables: "Table cards", links: "Links in colour", shimmer: "Shimmer", band: "Usage line", clip: "Clip long output", app: "Colour the app", sky: "Sky behind the chat", world: "World: the crabs and the land behind the chat (desktop)" },
-  linksHint: "In the desktop app a link in a reply takes the colour of where it goes: purple a pull request or issue, blue code, orange documentation, green any other web page, pink Claude itself, red a video or a social post. A link to a file keeps its usual look, so it still opens the file",
-  skyHint: "The session strip's sky and land, drawn behind the conversation in the desktop app (needs the Agents mod, savvy-progress)",
-  worldHint: "The sky and the land behind the chat; nothing stands above the prompt, and the session's scene (the plan's path, the crabs, their cards) stands on the message box's top edge. Wins over the sky (needs the Agents mod, savvy-progress)",
+  toggles: { rail: "Line joining the steps", tables: "Tables as cards", links: "Links in colour", shimmer: "Shimmering wait word", band: "Usage line", clip: "Shorten long output", app: "Colour the app", sky: "Sky behind the chat", world: "Sky, land and crabs" },
+  toggleHints: {
+    rail: "In the terminal, a line down the left joins the steps of a reply",
+    tables: "Tables in a reply are drawn as tidy cards",
+    links: "In the desktop app a link takes the colour of where it goes: code, docs, video…",
+    shimmer: "In the terminal, the wait word (like “Thinking”) shimmers while Claude works",
+    band: "Above the message box: how full the chat's memory is and how much of your allowance is used",
+    clip: "A command's long output shows only its first and last lines; a failed one stays whole",
+    app: "The desktop app itself takes this look's colours",
+    sky: "In the desktop app, a sky and land behind the conversation (needs the Agents mod)",
+    world: "Desktop only: the sky and land, each helper agent a crab on the message box's edge; wins over the sky (needs the Agents mod)"
+  },
   weatherTitle: "Real weather?",
   weatherAsk: "The sky behind the chat follows the real weather where you are: rain, snow, fog and storms as they come, and the time of day.",
   weatherSends: "Only your time zone's city, rounded to a town's width, goes to Open-Meteo, a free weather service: no account, nothing else about you.",
   weatherYes: "Yes, follow the weather",
   weatherNo: "No, keep it as it is",
   weatherToggle: "Real weather (Open-Meteo)",
+  weatherHint: "The sky follows the weather of your time zone's city; only that city's name goes to the free weather service",
   weatherNudge: "Should the sky behind the chat follow the real weather? Answer once in the look settings (/skin), or /skin weather on|off.",
   weatherSet: (isOn) => isOn ? "weather on: the sky follows the real weather" : "weather off: the sky keeps the time of day only",
   appUnfit: (skin) => `${skin} has colours too close to read across the app, so the app keeps its own`,
   off: "Off",
-  icons: (style) => `Icons: ${style}`,
+  icons: (style) => `Icons: ${style === "ascii" ? "plain letters" : "symbols"}`,
+  iconsHint: "The marks at the start of each step; plain letters suit older terminals",
   theme: "Theme",
   skins: (n) => count(n, "look", "looks"),
   options: "Options",
   colors: "Colors",
-  colorsHint: "pick what to paint, type a hex color like #e07a5f",
+  colorsHint: "Pick what to paint, then type a colour code",
+  colorExample: "e.g. #E58A5F",
   color: "Color",
   slots: { user: "Accent", fg: "Text", muted: "Quiet text", surface: "Table header", zebra: "Striped row", ok: "Done", err: "Failed", warn: "Stopped", read: "Reading", write: "Editing", run: "Commands", search: "Searching", web: "Web", mcp: "Connected service", other: "Other" },
   paint: "paint",
@@ -1350,6 +1362,7 @@ const TR$2 = {
   iconsUsage: "şöyle yazılır: /skin icons unicode|ascii",
   sceneUsage: (names) => `şöyle yazılır: /skin scene ${[...names, "off"].join("|")}`,
   scene: (label) => `Sahne: ${label}`,
+  sceneHint: "Mesaj kutusunun üstünde küçük, canlı bir resim; bas, sıradakine geç",
   sceneOff: "Sahneyi kapat",
   sceneAlt: (label) => `${label}, canlı bir sahne`,
   unknown: (head) => `"${head}" adında bir görünüm yok. /skin list hepsini gösterir`,
@@ -1394,26 +1407,37 @@ const TR$2 = {
   samplePrompt: "hub api'ye hız sınırı ekle",
   sampleHeader: ["Yol", "Sınır", "Pencere"],
   minute: "1 dk",
-  toggles: { rail: "Yanıt çizgisi", tables: "Tablo kartları", links: "Renkli bağlantılar", shimmer: "Parıltı", band: "Kullanım satırı", clip: "Uzun çıktıyı kırp", app: "Uygulamayı boya", sky: "Sohbetin arkasında gökyüzü", world: "Dünya: ajanlar ve arazi sohbetin arkasında (masaüstü)" },
-  linksHint: "Masaüstü uygulamasında yanıttaki bağlantı gittiği yerin rengini alır: mor değişiklik isteği ya da konu, mavi kod, turuncu belge sayfası, yeşil öteki web sayfaları, pembe Claude'un kendisi, kırmızı video ya da sosyal medya. Dosya bağlantısı her zamanki görünümünde kalır, böylece dosyayı açmaya devam eder",
-  skyHint: "Oturum şeridinin gökyüzü ve arazisi masaüstü uygulamasında sohbetin arkasına çizilir (Ajanlar modu, savvy-progress gerekir)",
-  worldHint: "Sohbetin arkasında gökyüzü ve arazi; istemin üstü boş kalır, oturumun sahnesi (planın yolu, yengeçler, kartları) mesaj kutusunun üst kenarında durur. Gökyüzünden önce gelir (Ajanlar modu, savvy-progress gerekir)",
+  toggles: { rail: "Adımları birleştiren çizgi", tables: "Tablolar kart olarak", links: "Renkli bağlantılar", shimmer: "Işıldayan bekleme sözü", band: "Kullanım satırı", clip: "Uzun çıktıyı kısalt", app: "Uygulamayı boya", sky: "Sohbetin arkasında gökyüzü", world: "Gökyüzü, arazi ve yengeçler" },
+  toggleHints: {
+    rail: "Terminalde bir yanıtın adımlarını soldan bir çizgi birleştirir",
+    tables: "Yanıttaki tablolar düzenli bir kart olarak çizilir",
+    links: "Masaüstünde bağlantı gittiği yerin rengini alır: kod, belge, video…",
+    shimmer: "Terminalde Claude çalışırken bekleme sözü (“Düşünüyor” gibi) ışıldar",
+    band: "Mesaj kutusunun üstünde: sohbet hafızası ne kadar dolu, kullanım hakkının ne kadarı gitti",
+    clip: "Bir komutun uzun çıktısının yalnız ilk ve son satırları görünür; hata veren çıktı tam kalır",
+    app: "Masaüstü uygulamasının kendisi de bu görünümün renklerini alır",
+    sky: "Masaüstünde sohbetin arkasında gökyüzü ve arazi (Ajanlar modu gerekir)",
+    world: "Yalnız masaüstü: gökyüzü ve arazi, her yardımcı ajan mesaj kutusunun kenarında bir yengeç; gökyüzünden önce gelir (Ajanlar modu gerekir)"
+  },
   weatherTitle: "Gerçek hava?",
   weatherAsk: "Sohbetin arkasındaki gökyüzü bulunduğun yerin gerçek havasını izler: yağmur, kar, sis ve fırtına geldikçe, bir de günün saati.",
   weatherSends: "Bilgisayardan yalnızca saat diliminin şehri, bir kasaba genişliğine yuvarlanmış olarak Open-Meteo’ya (ücretsiz bir hava servisi) gider: hesap yok, hakkında başka hiçbir şey yok.",
   weatherYes: "Evet, havayı izlesin",
   weatherNo: "Hayır, böyle kalsın",
   weatherToggle: "Gerçek hava (Open-Meteo)",
+  weatherHint: "Gökyüzü saat diliminin şehrindeki havayı izler; ücretsiz hava servisine yalnız o şehrin adı gider",
   weatherNudge: "Sohbetin arkasındaki gökyüzü gerçek havayı izlesin mi? Bir kez cevapla: görünüm ayarları (/skin) ya da /skin weather on|off.",
   weatherSet: (isOn) => isOn ? "hava açık: gökyüzü gerçek havayı izliyor" : "hava kapalı: gökyüzü yalnızca günün saatini izliyor",
   appUnfit: (skin) => `${skin} renkleri uygulamanın tamamında okunmayacak kadar yakın; uygulama kendi renklerinde kaldı`,
   off: "Kapalı",
-  icons: (style) => `İkonlar: ${style}`,
+  icons: (style) => `İkonlar: ${style === "ascii" ? "düz harfler" : "simgeler"}`,
+  iconsHint: "Her adımın başındaki işaretler; düz harfler eski terminallere uyar",
   theme: "Tema",
   skins: (n) => `${n} görünüm`,
   options: "Seçenekler",
   colors: "Renkler",
-  colorsHint: "neyi boyayacağını seç, #e07a5f gibi bir renk kodu yaz",
+  colorsHint: "Neyi boyayacağını seç, sonra bir renk kodu yaz",
+  colorExample: "örn. #E58A5F",
   color: "Renk",
   slots: { user: "Vurgu", fg: "Yazı", muted: "Soluk yazı", surface: "Tablo başlığı", zebra: "Çizgili satır", ok: "Bitti", err: "Hata", warn: "Durduruldu", read: "Okuma", write: "Düzenleme", run: "Komut", search: "Arama", web: "İnternet", mcp: "Bağlı servis", other: "Diğer" },
   paint: "boya",
@@ -5933,7 +5957,7 @@ function HomeButton(ui, onPress, title) {
   }, title));
 }
 
-const slotLabel = (slot) => `${say$1().slots[slot]} (${slot})`;
+const slotLabel = (slot) => say$1().slots[slot];
 const SWATCH_SLOTS = ["user", "ok", "err"];
 function swatchesOf(skins) {
   return Object.fromEntries(skins.map((skin) => [skin.name, SWATCH_SLOTS.map((slot) => skin.palette[slot])]));
@@ -6031,51 +6055,53 @@ function skinButtons(parts) {
     onPress: () => parts.actions.pick(OFF)
   })));
 }
+function option(ui, o, button) {
+  const { Box, Text } = ui;
+  return h(Box, {
+    key: `option-${o.key}`,
+    flexDirection: "column",
+    alignItems: "flex-start"
+  }, button, h(Text, {
+    dimColor: true
+  }, o.hint));
+}
 function optionButtons({ look, ui, model, actions }) {
-  const { Box, Button, Text } = ui;
+  const { Box, Button } = ui;
   const { prefs } = look;
-  const labels = say$1().toggles;
-  const toggle = (word, hotkey, on) => h(Button, {
+  const { toggles, toggleHints } = say$1();
+  const toggle = (word, hotkey, on) => option(ui, { key: word, hint: toggleHints[word] }, h(Button, {
     key: `toggle-${word}`,
-    label: `${on ? "●" : "○"} ${labels[word]}`,
+    label: `${on ? "●" : "○"} ${toggles[word]}`,
     hotkey,
     plain: true,
     dimColor: !on,
     onPress: () => actions.toggle(word)
-  });
+  }));
   return h(Box, {
     flexDirection: "column",
-    alignItems: "flex-start"
-  }, toggle("rail", "r", prefs.rail), toggle("tables", "t", prefs.tables), toggle("links", "l", prefs.links), h(Text, {
-    key: "links-hint",
-    dimColor: true
-  }, say$1().linksHint), toggle("shimmer", "s", prefs.shimmer), toggle("band", "b", prefs.band), toggle("clip", "c", prefs.clipOutput), toggle("app", "a", prefs.app), toggle("sky", "k", prefs.sky), h(Text, {
-    key: "sky-hint",
-    dimColor: true
-  }, say$1().skyHint), toggle("world", "d", prefs.world), h(Text, {
-    key: "world-hint",
-    dimColor: true
-  }, say$1().worldHint), model.weather === "unasked" ? null : h(Button, {
+    alignItems: "flex-start",
+    rowGap: 1
+  }, toggle("rail", "r", prefs.rail), toggle("tables", "t", prefs.tables), toggle("links", "l", prefs.links), toggle("shimmer", "s", prefs.shimmer), toggle("band", "b", prefs.band), toggle("clip", "c", prefs.clipOutput), toggle("app", "a", prefs.app), toggle("sky", "k", prefs.sky), toggle("world", "d", prefs.world), model.weather === "unasked" ? null : option(ui, { key: "weather", hint: say$1().weatherHint }, h(Button, {
     key: "toggle-weather",
     label: `${model.weather === "on" ? "●" : "○"} ${say$1().weatherToggle}`,
     hotkey: "h",
     plain: true,
     dimColor: model.weather !== "on",
     onPress: () => actions.weather(model.weather !== "on")
-  }), h(Button, {
+  })), option(ui, { key: "icons", hint: say$1().iconsHint }, h(Button, {
     key: "icons",
     label: say$1().icons(prefs.icons),
     hotkey: "i",
     plain: true,
     onPress: () => actions.icons()
-  }), h(Button, {
+  })), option(ui, { key: "scene", hint: say$1().sceneHint }, h(Button, {
     key: "scene",
     label: say$1().scene(sceneNamed(prefs.scene)?.label ?? say$1().off),
     hotkey: "w",
     plain: true,
     dimColor: prefs.scene === "off",
     onPress: () => actions.scene()
-  }), prefs.scene === "off" ? null : h(Button, {
+  })), prefs.scene === "off" ? null : h(Button, {
     key: "scene-off",
     label: say$1().sceneOff,
     plain: true,
@@ -6143,7 +6169,7 @@ function colorControls({ look, ui, model, actions }) {
   }), h(Input, {
     key: "hex",
     label: palette[model.editing],
-    placeholder: "#rrggbb",
+    placeholder: say$1().colorExample,
     value: "",
     submitLabel: say$1().paint,
     onSubmit: (value) => actions.paint(value.trim())

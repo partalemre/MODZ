@@ -2214,16 +2214,20 @@ function HomeButton(ui, onPress, title) {
     plain: true,
     dimColor: true,
     onPress
-  }), null );
+  }), title === undefined || title === "" ? null : h(Text, {
+    key: "modz-page-title",
+    weight: "semibold"
+  }, title));
 }
-function withHome(ui, tree, onHome) {
+function withHome(ui, tree, home) {
+  const { onHome, title } = home === null || typeof home === "function" ? { onHome: home, title: undefined } : home;
   if (onHome === null)
     return tree;
   const { Box } = ui;
   return h(Box, {
     flexDirection: "column",
     rowGap: 1
-  }, HomeButton(ui, onHome), tree);
+  }, HomeButton(ui, onHome, title), tree);
 }
 
 const dismissed = new Set;

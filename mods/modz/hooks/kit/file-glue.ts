@@ -8,7 +8,7 @@
 //   files.want(io(), paths, now)      // in the drawing: reads in the background, saves when new, never waits
 //   files.open(io(), path)            // in a press
 import { openPath, type OpenOs } from './file-open'
-import { cachedPeeks, peekCache, type PeekIo, warmPeeks } from './file-peek-read'
+import { cachedPeeks, type PeekCache, peekCache, type PeekIo, warmPeeks } from './file-peek-read'
 import type { Peek } from './file-peek'
 
 export type GlueIo = {
@@ -35,36 +35,41 @@ async function osOf(io: GlueIo): Promise<OpenOs> {
   return out?.stdout.trim() === 'Darwin' ? 'darwin' : 'linux'
 }
 
+// The page's latest files, and what was last saved for them: a page that shows other files again (another agent
+// opened, a folder folded) saves their cards even when none of them changed on disk.
+type Queue = { isQueued: boolean; paths: readonly string[]; now: number; saved: string }
+
+async function warmAndSave(state: { cache: PeekCache; queue: Queue }, at: { io: GlueIo; peek: PeekIo }): Promise<void> {
+  const { cache, queue } = state
+  await warmPeeks(cache, at.peek, { paths: queue.paths, now: queue.now })
+  const cards = cachedPeeks(cache, queue.paths)
+  const said = JSON.stringify(cards)
+  if (said === queue.saved) return
+  queue.saved = said
+  await at.io.save(cards)
+}
+
 export function fileGlue() {
   const cache = peekCache()
-  const pending = { isQueued: false, os: null as Promise<OpenOs> | null, thumbDir: null as Promise<string | undefined> | null }
-  const os = (io: GlueIo) => (pending.os ??= osOf(io))
+  const queue: Queue = { isQueued: false, paths: [], now: 0, saved: '' }
+  const once = { os: null as Promise<OpenOs> | null, thumbDir: null as Promise<string | undefined> | null }
+  const os = (io: GlueIo) => (once.os ??= osOf(io))
   // `$TMPDIR/modz-thumbs`, made once; none where it cannot be made, and no thumbnails then.
-  const thumbDir = (io: GlueIo) =>
-    (pending.thumbDir ??= (async () => {
-      const tmp = str(await io.env.tmp()).replace(/\/+$/, '')
-      if (tmp === '') return undefined
-      const made = await io.run(['mkdir', '-p', '--', `${tmp}/modz-thumbs`], { timeoutMs: RUN_MS }).catch(() => null)
-      return made?.exitCode === 0 ? `${tmp}/modz-thumbs` : undefined
-    })())
-
-  async function peekIo(io: GlueIo): Promise<PeekIo> {
+  const thumbDir = (io: GlueIo) => (once.thumbDir ??= makeThumbDir(io))
+  const peekIo = async (io: GlueIo): Promise<PeekIo> => {
     const dir = await thumbDir(io)
     return { os: await os(io), stat: io.stat, read: io.read, readBytes: io.readBytes, run: argv => io.run(argv, { timeoutMs: RUN_MS }), ...(dir ? { thumbDir: dir } : {}) }
   }
-
   return {
-    /** The cards already read: what a drawing shows now. */
-    cached: (paths: readonly string[]): Record<string, Peek> => cachedPeeks(cache, paths),
-    /** Reads these files' cards soon, in the background; saves them once one is new, which redraws the page. */
+    /** Reads these files' cards soon, in the background; saves them once what the page would show changed. */
     want(io: GlueIo, paths: readonly string[], now: number): void {
-      if (pending.isQueued || paths.length === 0) return
-      pending.isQueued = true
+      Object.assign(queue, { paths, now })
+      if (queue.isQueued) return
+      queue.isQueued = true
       io.after(SETTLE_MS, () => {
-        pending.isQueued = false
-        void (async () => {
-          if (await warmPeeks(cache, await peekIo(io), { paths, now })) await io.save(cachedPeeks(cache, paths))
-        })().catch(() => pending.isQueued)
+        queue.isQueued = false
+        // A failed read leaves the cards as they were; the page's next draw asks again.
+        void peekIo(io).then(peek => warmAndSave({ cache, queue }, { io, peek })).catch(() => (queue.saved = ''))
       })
     },
     /** Opens a file by the owner's rule; says so when it is gone or would not open. */
@@ -74,6 +79,13 @@ export function fileGlue() {
       if (!done.ok) io.say(done.why === 'missing' ? io.words.gone(path) : io.words.failed(path))
     },
   }
+}
+
+async function makeThumbDir(io: GlueIo): Promise<string | undefined> {
+  const tmp = str(await io.env.tmp()).replace(/\/+$/, '')
+  if (tmp === '') return undefined
+  const made = await io.run(['mkdir', '-p', '--', `${tmp}/modz-thumbs`], { timeoutMs: RUN_MS }).catch(() => null)
+  return made?.exitCode === 0 ? `${tmp}/modz-thumbs` : undefined
 }
 
 export type FileGlue = ReturnType<typeof fileGlue>

@@ -92,3 +92,26 @@ test('desktop: the tree is drawn whole and the panel scrolls it, a file that is 
   expect((((await ui.find({ key: "rows" })) as any)?.props.props.rows as any[])[0]).toEqual(rows[0])
   await ui.unmount()
 })
+
+// Stands for the MODZ hub: a press on its Files page is written as `modz.act`.
+const hub = {
+  name: 'modz',
+  register(on: any) {
+    on('command.run', { command: 'hub-open' }, async ($: any, e: any) => {
+      await $.state.set({ plugin: 'modz', key: 'act' }, { page: 'files', action: 'open', arg: e.args, at: 1 })
+      return {}
+    })
+  },
+}
+
+test('the hub page\'s open press opens a project file by the rule, and nothing outside the project', { timeoutMs: 20_000, plugins: [hub] } as any, async ($: any, on: any) => {
+  const calls: string[] = []
+  const clock = world(on, { root: ROOT, files: ['a.ts'], status: '## main\0', heads: { [ROOT]: ['1111111aaaa'] }, calls, apps: ['/Applications/Antigravity.app'] })
+  await $.session.start({ cwd: ROOT, surface: 'desktop', isInteractive: true })
+  await clock.settle()
+  for (const arg of [`${ROOT}/a.ts`, '/etc/passwd']) await $.command.run({ command: 'hub-open', args: arg })
+  await clock.advance(10)
+  await clock.settle()
+  expect(calls).toContain(`open -a Antigravity -- ${ROOT}/a.ts`)
+  expect(calls.some(call => call.includes('/etc/passwd'))).toBe(false)
+})

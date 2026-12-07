@@ -1289,7 +1289,7 @@ function macArgv(path, plan) {
 }
 const isThere = (io, path) => io.stat(path).then(() => true, () => false);
 async function installedOf(io, names) {
-  const dirs = ["/Applications", ...io.home ? [`${io.home}/Applications`] : []];
+  const dirs = ["/Applications", "/System/Applications", ...io.home ? [`${io.home}/Applications`] : []];
   const found = await Promise.all(names.map(async (name) => (await Promise.all(dirs.map((dir) => isThere(io, `${dir}/${name}.app`)))).some(Boolean) ? name : ""));
   return new Set(found.filter(Boolean));
 }
@@ -5140,9 +5140,9 @@ function thumbName(path, stamp) {
   return `${(hash >>> 0).toString(36)}.jpg`;
 }
 async function imagePeek(io, base, opts) {
-  if (io.os !== "darwin")
+  if (io.os !== "darwin" || !base.path.startsWith("/"))
     return base;
-  const facts = await io.run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", "--", base.path]);
+  const facts = await io.run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", base.path]);
   const px = PIXELS.exec(facts.stdout);
   const pixels = px ? { width: Number(px[1]), height: Number(px[2]) } : undefined;
   const peek = { ...base, ...pixels ? { pixels } : {} };
@@ -5155,13 +5155,14 @@ async function imagePeek(io, base, opts) {
   const thumb = await io.readBytes(out);
   return thumb.length <= PEEK.thumbMax ? { ...peek, thumb } : peek;
 }
+const stampOf = (stat) => stat === null ? "missing" : `${stat.size}:${stat.mtimeMs}`;
 async function readPeek(io, path, opts) {
-  if (isSecretPath(path))
-    return { stamp: "secret", peek: { path, state: "secret" } };
   const stat = await io.stat(path).catch(() => null);
+  const stamp = stampOf(stat);
   if (stat === null)
-    return { stamp: "missing", peek: { path, state: "missing" } };
-  const stamp = `${stat.size}:${stat.mtimeMs}`;
+    return { stamp, peek: { path, state: "missing" } };
+  if (isSecretPath(path))
+    return { stamp, peek: { path, state: "secret" } };
   const base = { path, state: "other", size: stat.size, mtimeMs: stat.mtimeMs };
   if (stat.realPath !== undefined && isSecretPath(stat.realPath))
     return { stamp, peek: { ...base, state: "secret" } };
@@ -5194,7 +5195,7 @@ async function warmPeeks(cache, io, req) {
     const read = await Promise.all(batch.map(async (path) => {
       const prior = cache.entries.get(path);
       const stat = await io.stat(path).catch(() => null);
-      const stamp = stat === null ? "missing" : `${stat.size}:${stat.mtimeMs}`;
+      const stamp = stampOf(stat);
       if (prior && prior.stamp === stamp)
         return { path, entry: { ...prior, checkedAt: req.now }, isChanged: false };
       const isThumbed = isImagePath(path) && thumbs++ < PEEK_LIMITS.thumbs;
@@ -5212,7 +5213,7 @@ async function warmPeeks(cache, io, req) {
 
 const cache = peekCache();
 const SETTLE_MS = 250;
-const pending = { isQueued: false, hasDir: false };
+const pending = { isQueued: false, hasDir: false, saved: "" };
 async function ioOf(h) {
   const tmp = (await h.tmpdir() ?? "").replace(/\/+$/, "");
   return {
@@ -5234,8 +5235,13 @@ async function warm(h) {
     pending.hasDir = (await h.run(["mkdir", "-p", "--", io.thumbDir], { timeoutMs: 2000 }).catch(() => null))?.exitCode === 0;
   if (!pending.hasDir)
     delete io.thumbDir;
-  if (await warmPeeks(cache, io, { paths, now }))
-    await h.setPeeks(cachedPeeks(cache, paths));
+  await warmPeeks(cache, io, { paths, now });
+  const cards = cachedPeeks(cache, paths);
+  const said = JSON.stringify(cards);
+  if (said === pending.saved)
+    return;
+  pending.saved = said;
+  await h.setPeeks(cards);
 }
 function wantPeeks(h) {
   if (pending.isQueued)
@@ -5243,7 +5249,7 @@ function wantPeeks(h) {
   pending.isQueued = true;
   h.after(SETTLE_MS, () => {
     pending.isQueued = false;
-    warm(h).catch(() => pending.isQueued);
+    warm(h).catch(() => pending.saved = "");
   });
 }
 

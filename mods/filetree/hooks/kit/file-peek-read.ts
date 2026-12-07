@@ -64,8 +64,10 @@ function thumbName(path: string, stamp: string): string {
 }
 
 async function imagePeek(io: PeekIo, base: Peek, opts: { stamp: string; isThumbed: boolean }): Promise<Peek> {
-  if (io.os !== 'darwin') return base
-  const facts = await io.run(['sips', '-g', 'pixelWidth', '-g', 'pixelHeight', '--', base.path])
+  // sips takes no `--` (it reads it as a function name, tried 2026-12-07): only an absolute path, which never starts
+  // with a dash, reaches it.
+  if (io.os !== 'darwin' || !base.path.startsWith('/')) return base
+  const facts = await io.run(['sips', '-g', 'pixelWidth', '-g', 'pixelHeight', base.path])
   const px = PIXELS.exec(facts.stdout)
   const pixels = px ? { width: Number(px[1]), height: Number(px[2]) } : undefined
   const peek = { ...base, ...(pixels ? { pixels } : {}) }
@@ -77,11 +79,15 @@ async function imagePeek(io: PeekIo, base: Peek, opts: { stamp: string; isThumbe
   return thumb.length <= PEEK.thumbMax ? { ...peek, thumb } : peek
 }
 
+// What tells a file changed: its size and age, the same stamp warmPeeks compares against.
+const stampOf = (stat: { size: number; mtimeMs: number } | null): string => (stat === null ? 'missing' : `${stat.size}:${stat.mtimeMs}`)
+
 async function readPeek(io: PeekIo, path: string, opts: { isThumbed: boolean }): Promise<{ stamp: string; peek: Peek }> {
-  if (isSecretPath(path)) return { stamp: 'secret', peek: { path, state: 'secret' } }
   const stat = await io.stat(path).catch(() => null)
-  if (stat === null) return { stamp: 'missing', peek: { path, state: 'missing' } }
-  const stamp = `${stat.size}:${stat.mtimeMs}`
+  const stamp = stampOf(stat)
+  if (stat === null) return { stamp, peek: { path, state: 'missing' } }
+  // Stat'ed, never read: its size and age are no secret, what it holds may be.
+  if (isSecretPath(path)) return { stamp, peek: { path, state: 'secret' } }
   const base: Peek = { path, state: 'other', size: stat.size, mtimeMs: stat.mtimeMs }
   // A link to a key file is a key file.
   if (stat.realPath !== undefined && isSecretPath(stat.realPath)) return { stamp, peek: { ...base, state: 'secret' } }
@@ -114,7 +120,7 @@ export async function warmPeeks(cache: PeekCache, io: PeekIo, req: { paths: read
     const read = await Promise.all(batch.map(async path => {
       const prior = cache.entries.get(path)
       const stat = await io.stat(path).catch(() => null)
-      const stamp = stat === null ? 'missing' : `${stat.size}:${stat.mtimeMs}`
+      const stamp = stampOf(stat)
       if (prior && prior.stamp === stamp) return { path, entry: { ...prior, checkedAt: req.now }, isChanged: false }
       const isThumbed = isImagePath(path) && thumbs++ < PEEK_LIMITS.thumbs
       const fresh = await readPeek(io, path, { isThumbed })

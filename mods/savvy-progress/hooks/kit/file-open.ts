@@ -84,7 +84,8 @@ export type Opened = { ok: true } | { ok: false; why: 'missing' | 'relative' | '
 const isThere = (io: OpenIo, path: string): Promise<boolean> => io.stat(path).then(() => true, () => false)
 
 async function installedOf(io: OpenIo, names: readonly string[]): Promise<Set<string>> {
-  const dirs = ['/Applications', ...(io.home ? [`${io.home}/Applications`] : [])]
+  // TextEdit and the other apps macOS ships live under /System/Applications.
+  const dirs = ['/Applications', '/System/Applications', ...(io.home ? [`${io.home}/Applications`] : [])]
   const found = await Promise.all(names.map(async name => ((await Promise.all(dirs.map(dir => isThere(io, `${dir}/${name}.app`)))).some(Boolean) ? name : '')))
   return new Set(found.filter(Boolean))
 }

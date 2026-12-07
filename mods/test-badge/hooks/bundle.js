@@ -2221,7 +2221,7 @@ function macArgv(path, plan) {
 }
 const isThere = (io, path) => io.stat(path).then(() => true, () => false);
 async function installedOf(io, names) {
-  const dirs = ["/Applications", ...io.home ? [`${io.home}/Applications`] : []];
+  const dirs = ["/Applications", "/System/Applications", ...io.home ? [`${io.home}/Applications`] : []];
   const found = await Promise.all(names.map(async (name) => (await Promise.all(dirs.map((dir) => isThere(io, `${dir}/${name}.app`)))).some(Boolean) ? name : ""));
   return new Set(found.filter(Boolean));
 }
@@ -3438,9 +3438,9 @@ function thumbName(path, stamp) {
   return `${(hash >>> 0).toString(36)}.jpg`;
 }
 async function imagePeek(io, base, opts) {
-  if (io.os !== "darwin")
+  if (io.os !== "darwin" || !base.path.startsWith("/"))
     return base;
-  const facts = await io.run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", "--", base.path]);
+  const facts = await io.run(["sips", "-g", "pixelWidth", "-g", "pixelHeight", base.path]);
   const px = PIXELS.exec(facts.stdout);
   const pixels = px ? { width: Number(px[1]), height: Number(px[2]) } : undefined;
   const peek = { ...base, ...pixels ? { pixels } : {} };
@@ -3453,13 +3453,14 @@ async function imagePeek(io, base, opts) {
   const thumb = await io.readBytes(out);
   return thumb.length <= PEEK.thumbMax ? { ...peek, thumb } : peek;
 }
+const stampOf = (stat) => stat === null ? "missing" : `${stat.size}:${stat.mtimeMs}`;
 async function readPeek(io, path, opts) {
-  if (isSecretPath(path))
-    return { stamp: "secret", peek: { path, state: "secret" } };
   const stat = await io.stat(path).catch(() => null);
+  const stamp = stampOf(stat);
   if (stat === null)
-    return { stamp: "missing", peek: { path, state: "missing" } };
-  const stamp = `${stat.size}:${stat.mtimeMs}`;
+    return { stamp, peek: { path, state: "missing" } };
+  if (isSecretPath(path))
+    return { stamp, peek: { path, state: "secret" } };
   const base = { path, state: "other", size: stat.size, mtimeMs: stat.mtimeMs };
   if (stat.realPath !== undefined && isSecretPath(stat.realPath))
     return { stamp, peek: { ...base, state: "secret" } };
@@ -3492,7 +3493,7 @@ async function warmPeeks(cache, io, req) {
     const read = await Promise.all(batch.map(async (path) => {
       const prior = cache.entries.get(path);
       const stat = await io.stat(path).catch(() => null);
-      const stamp = stat === null ? "missing" : `${stat.size}:${stat.mtimeMs}`;
+      const stamp = stampOf(stat);
       if (prior && prior.stamp === stamp)
         return { path, entry: { ...prior, checkedAt: req.now }, isChanged: false };
       const isThumbed = isImagePath(path) && thumbs++ < PEEK_LIMITS.thumbs;
@@ -3517,33 +3518,35 @@ async function osOf(io) {
   const out = await io.run(["uname", "-s"], { timeoutMs: RUN_MS }).catch(() => null);
   return out?.stdout.trim() === "Darwin" ? "darwin" : "linux";
 }
+async function warmAndSave(state, at) {
+  const { cache, queue } = state;
+  await warmPeeks(cache, at.peek, { paths: queue.paths, now: queue.now });
+  const cards = cachedPeeks(cache, queue.paths);
+  const said = JSON.stringify(cards);
+  if (said === queue.saved)
+    return;
+  queue.saved = said;
+  await at.io.save(cards);
+}
 function fileGlue() {
   const cache = peekCache();
-  const pending = { isQueued: false, os: null, thumbDir: null };
-  const os = (io) => pending.os ??= osOf(io);
-  const thumbDir = (io) => pending.thumbDir ??= (async () => {
-    const tmp = str(await io.env.tmp()).replace(/\/+$/, "");
-    if (tmp === "")
-      return;
-    const made = await io.run(["mkdir", "-p", "--", `${tmp}/modz-thumbs`], { timeoutMs: RUN_MS }).catch(() => null);
-    return made?.exitCode === 0 ? `${tmp}/modz-thumbs` : undefined;
-  })();
-  async function peekIo(io) {
+  const queue = { isQueued: false, paths: [], now: 0, saved: "" };
+  const once = { os: null, thumbDir: null };
+  const os = (io) => once.os ??= osOf(io);
+  const thumbDir = (io) => once.thumbDir ??= makeThumbDir(io);
+  const peekIo = async (io) => {
     const dir = await thumbDir(io);
     return { os: await os(io), stat: io.stat, read: io.read, readBytes: io.readBytes, run: (argv) => io.run(argv, { timeoutMs: RUN_MS }), ...dir ? { thumbDir: dir } : {} };
-  }
+  };
   return {
-    cached: (paths) => cachedPeeks(cache, paths),
     want(io, paths, now) {
-      if (pending.isQueued || paths.length === 0)
+      Object.assign(queue, { paths, now });
+      if (queue.isQueued)
         return;
-      pending.isQueued = true;
+      queue.isQueued = true;
       io.after(SETTLE_MS, () => {
-        pending.isQueued = false;
-        (async () => {
-          if (await warmPeeks(cache, await peekIo(io), { paths, now }))
-            await io.save(cachedPeeks(cache, paths));
-        })().catch(() => pending.isQueued);
+        queue.isQueued = false;
+        peekIo(io).then((peek) => warmAndSave({ cache, queue }, { io, peek })).catch(() => queue.saved = "");
       });
     },
     async open(io, path) {
@@ -3553,6 +3556,13 @@ function fileGlue() {
         io.say(done.why === "missing" ? io.words.gone(path) : io.words.failed(path));
     }
   };
+}
+async function makeThumbDir(io) {
+  const tmp = str(await io.env.tmp()).replace(/\/+$/, "");
+  if (tmp === "")
+    return;
+  const made = await io.run(["mkdir", "-p", "--", `${tmp}/modz-thumbs`], { timeoutMs: RUN_MS }).catch(() => null);
+  return made?.exitCode === 0 ? `${tmp}/modz-thumbs` : undefined;
 }
 
 const PEEKS = { plugin: "test-badge", key: "peeks" };

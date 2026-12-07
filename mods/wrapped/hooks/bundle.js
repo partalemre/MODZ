@@ -2142,7 +2142,7 @@ function macArgv(path, plan) {
 }
 const isThere = (io, path) => io.stat(path).then(() => true, () => false);
 async function installedOf(io, names) {
-  const dirs = ["/Applications", ...io.home ? [`${io.home}/Applications`] : []];
+  const dirs = ["/Applications", "/System/Applications", ...io.home ? [`${io.home}/Applications`] : []];
   const found = await Promise.all(names.map(async (name) => (await Promise.all(dirs.map((dir) => isThere(io, `${dir}/${name}.app`)))).some(Boolean) ? name : ""));
   return new Set(found.filter(Boolean));
 }

@@ -104,6 +104,14 @@ test('reading is cached by size and age: a second ask within a few seconds reads
   expect(calls.slice(after)).toEqual(['stat /w/a.ts'])
 })
 
+test('a secret-looking file is stat\'ed again, never read, and an unchanged one is no news', async () => {
+  const { io, calls } = ioOf({ '/w/.env': { text: 'KEY=1' } })
+  const cache = peekCache()
+  expect(await warmPeeks(cache, io, { paths: ['/w/.env'], now: NOW })).toBe(true)
+  expect(await warmPeeks(cache, io, { paths: ['/w/.env'], now: NOW + 60_000 })).toBe(false)
+  expect(calls.every(call => call.startsWith('stat'))).toBe(true)
+})
+
 test('reading is capped: at most a page of files, and Windows reads no head of a big file', async () => {
   const disk: Disk = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`/w/f${i}.ts`, { text: 'x' }]))
   const { io } = ioOf(disk)

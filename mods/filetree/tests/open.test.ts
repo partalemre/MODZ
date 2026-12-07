@@ -76,6 +76,12 @@ test('openPath: the setting names the app, a web address goes to the browser, a 
   expect(seen).toHaveLength(2)
 })
 
+test('TextEdit is found where macOS keeps it, so the chain never reaches the system default', async () => {
+  const seen: string[][] = []
+  await openPath(io(['/w/a.md', '/System/Applications/TextEdit.app'], seen), { target: '/w/a.md' })
+  expect(seen.at(-1)).toEqual(['open', '-a', 'TextEdit', '--', '/w/a.md'])
+})
+
 test('Linux and Windows keep the system opener', async () => {
   const linux = await openArgv({ ...io(['/w/a.ts']), os: 'linux' }, { target: '/w/a.ts' })
   expect('argv' in linux && linux.argv[0]).toBe('sh')

@@ -9,7 +9,8 @@ import { osName } from './platform'
 const cache = peekCache()
 // A burst of changes (a turn's reads, a git refresh) is read once, after it settles.
 const SETTLE_MS = 250
-const pending = { isQueued: false, hasDir: false }
+// `saved`: the cards last written, so other files shown again (a folder opened twice) are saved though none changed.
+const pending = { isQueued: false, hasDir: false, saved: '' }
 
 async function ioOf(h: Host): Promise<PeekIo> {
   const tmp = ((await h.tmpdir()) ?? '').replace(/\/+$/, '')
@@ -30,7 +31,12 @@ async function warm(h: Host): Promise<void> {
   const io = await ioOf(h)
   if (io.thumbDir && !pending.hasDir) pending.hasDir = (await h.run(['mkdir', '-p', '--', io.thumbDir], { timeoutMs: 2_000 }).catch(() => null))?.exitCode === 0
   if (!pending.hasDir) delete io.thumbDir
-  if (await warmPeeks(cache, io, { paths, now })) await h.setPeeks(cachedPeeks(cache, paths))
+  await warmPeeks(cache, io, { paths, now })
+  const cards = cachedPeeks(cache, paths)
+  const said = JSON.stringify(cards)
+  if (said === pending.saved) return
+  pending.saved = said
+  await h.setPeeks(cards)
 }
 
 /** Asks for the cards to be read again soon; many asks in a burst read once. */
@@ -40,6 +46,6 @@ export function wantPeeks(h: Host): void {
   h.after(SETTLE_MS, () => {
     pending.isQueued = false
     // A failed read leaves the cards as they were; the next change asks again.
-    void warm(h).catch(() => pending.isQueued)
+    void warm(h).catch(() => (pending.saved = ''))
   })
 }

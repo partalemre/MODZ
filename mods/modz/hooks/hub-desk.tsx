@@ -188,19 +188,29 @@ function villageLine(ui: Ui, view: HubView, counts: Counts | null) {
   )
 }
 
-// One line for each crab of the village: its number in its tag's colour, whose chat it is and what that chat is doing,
-// so the picture never has to be hovered to be read.
-function villageRows(ui: Ui, rows: readonly VillageRow[]) {
-  const { Text } = ui
+// A few lines for each crab of the village, so the picture never has to be hovered to be read: its number in its tag's
+// colour and its chat's name, then what that chat is doing (in the waiting colour when it waits on the person), then
+// each helper at work there and what it does.
+function villageRow(ui: Ui, row: VillageRow, i: number) {
+  const { Box, Text } = ui
+  const words = hubWords().village
+  const more = row.more > 0 ? [<Text key={`village-more-${i}`} dimColor>{`  ${words.moreHelpers(row.more)}`}</Text>] : []
 
-  return rows.map(row => (
-    <Text key={`village-row-${row.tag}`} maxLines={2}>
-      <Text bold color={row.color}>{`${row.tag} `}</Text>
-      <Text bold>{row.title}</Text>
-      <Text dimColor={!row.isWaiting} color={row.isWaiting ? 'warning' : undefined}>{` · ${row.said}`}</Text>
-    </Text>
-  ))
+  return (
+    <Box key={`village-row-${i}`} flexDirection="column">
+      <Text key={`village-name-${i}`} maxLines={2}>
+        {row.tag > 0 ? <Text bold color={row.color}>{`${row.tag} `}</Text> : ''}
+        <Text bold>{row.title}</Text>
+        {row.isMain ? <Text dimColor>{` · ${words.thisChatTag}`}</Text> : ''}
+      </Text>
+      <Text key={`village-said-${i}`} maxLines={2} dimColor={!row.isWaiting} color={row.isWaiting ? 'warning' : undefined}>{row.said}</Text>
+      {row.helpers.map((line, k) => <Text key={`village-helper-${i}-${k}`} maxLines={2} dimColor>{`  ${line}`}</Text>)}
+      {more}
+    </Box>
+  )
 }
+
+const villageRows = (ui: Ui, rows: readonly VillageRow[]) => rows.map((row, i) => villageRow(ui, row, i))
 
 function villageArea(ui: Ui, view: HubView) {
   const { Box, Svg } = ui
@@ -210,7 +220,8 @@ function villageArea(ui: Ui, view: HubView) {
   return (
     <Box key="village-area" flexDirection="column">
       <Svg key="village" source={village.source} alt={village.alt} width={village.width} height={village.height} isInteractive />
-      {villageRows(ui, village.rows)}
+      {/* A blank line between chats only: a chat alone keeps the picture and its count together. */}
+      {village.rows.length > 0 ? <Box key="village-rows" flexDirection="column" rowGap={1}>{villageRows(ui, village.rows)}</Box> : null}
       {villageLine(ui, view, village.counts)}
     </Box>
   )

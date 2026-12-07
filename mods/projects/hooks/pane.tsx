@@ -1,7 +1,7 @@
 
 import { detailPane } from './detail'
 import { spent } from './build'
-import { percentText, tokensText } from './format'
+import { agoText, percentText, tokensText } from './format'
 import { WIDE_ROW, dotPic, factsPic, mapPic, stoppedAt } from './svg-rows'
 import { busyText, rowWidth } from './view'
 import type { PaneView, Ui } from './view'
@@ -56,9 +56,9 @@ function rowOf(ui: Ui, view: PaneView, project: Project, width: number) {
     )
   }
 
-  // The project's own name is its button: it is what the row opens, and it never changes on a redraw. Nothing opens
-  // under the row on hover: a reveal in a list moved every row below it (owner, 2026-12-07); where it stopped is
-  // in the map's caption over the list, which a hover inside the picture moves nothing to show.
+  // The project's own name is its button: it is what the row opens, and it never changes on a redraw. Where it stopped
+  // and when is a quiet second line, always shown: a hover reveal in the list moved every row below it (owner,
+  // 2026-12-07).
   return (
     <Box key={key} flexDirection="column">
       <Box flexDirection="row" columnGap={1} alignItems="center">
@@ -66,8 +66,20 @@ function rowOf(ui: Ui, view: PaneView, project: Project, width: number) {
         <Box flexDirection="row" flexGrow={1} flexShrink={1}><Button key={`${key}:b`} label={project.name} plain onPress={press} /></Box>
         <Svg key={`${key}:s`} {...budgeted(view.motion.pic(`${key}:s`, factsPic(project, { isWide: width >= WIDE_ROW, nowMs: view.nowMs })), project)} />
       </Box>
+      {stoppedLine(ui, project, view.nowMs)}
     </Box>
   )
+}
+
+// Where the project stopped and when, one quiet line wrapped to two rows at most; nothing for a project with no stop.
+const STOPPED_ROWS = 2
+function stoppedLine(ui: Ui, project: Project, nowMs: number) {
+  const { Text } = ui
+  const stopped = stoppedAt(project)
+  if (stopped === '') return null
+  const when = project.isLive ? words().live : agoText(Date.parse(project.lastAt) || 0, nowMs)
+
+  return <Text key="stopped" dimColor maxLines={STOPPED_ROWS}>{`${when} · ${stopped}`}</Text>
 }
 
 // A frame only for a project at work; a resting row is an image, its entrance still plays (the drawing budget).

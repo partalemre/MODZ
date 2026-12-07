@@ -2,6 +2,7 @@
 // words), its task, how it ended and with what words, how long it took, how many steps and what it cost. The cost
 // and the thinking level are what savvy-progress keeps of the run, when it keeps one; the rest is the call's own.
 import type { Lang } from './kit/lang'
+import type { Kind } from './kit/plain-kind'
 import { cut, fieldsOf, linesOf, outputOf, textOf, wrapped } from './plain-peek-util'
 import type { Peek, PeekEnd, PeekLine } from './plain-peek'
 
@@ -39,7 +40,7 @@ const money = (usd: number, lang: Lang): string => `$${usd.toFixed(2).replace('.
 // A fact as a labelled line: the label quiet, the words plain.
 const fact = (label: string, text: string): PeekLine => ({ label, text, tone: 'plain' })
 
-export function agentPeek(call: { input: unknown; output?: unknown }, lang: Lang, at: { head: string; mark: string; end: PeekEnd; agent?: AgentFacts }): Peek {
+export function agentPeek(call: { input: unknown; output?: unknown }, lang: Lang, at: { kind: Kind; head: string; mark: string; end: PeekEnd; agent?: AgentFacts }): Peek {
   const words = WORDS[lang]
   const input = fieldsOf(call.input)
   const output = fieldsOf(call.output)
@@ -57,5 +58,5 @@ export function agentPeek(call: { input: unknown; output?: unknown }, lang: Lang
   ].filter((line): line is PeekLine => line !== null)
   const parts = [{ title: words.task, lines: task }, ...(report.length === 0 ? [] : [{ title: words.report, lines: report }]), ...(facts.length === 0 ? [] : [{ title: '', lines: facts }])]
 
-  return { head: at.head, mark: at.mark, fact: who, end: at.end, parts }
+  return { kind: at.kind, head: at.head, mark: at.mark, fact: who, end: at.end, parts }
 }

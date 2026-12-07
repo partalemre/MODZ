@@ -78,7 +78,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
   })
 }
 
-test('desktop: a resting row is an image with a quiet mark, a ring without a number, and nothing waits under it for a hover', async ($: any, on: any) => {
+test('desktop: a resting row is an image with a quiet mark, a ring without a number, where it stopped in a quiet second line, nothing waiting for a hover', async ($: any, on: any) => {
   await setup($, on)
   const pane = await $.ui.mount(paneOf('desktop'))
   const row = JSON.stringify(await pane.find({ type: 'Box', key: 'row:/w/app' }))
@@ -89,4 +89,5 @@ test('desktop: a resting row is an image with a quiet mark, a ring without a num
   expect(bare).toContain('class=\\"s-lo\\"')
   expect(row).not.toContain('"display":"none"')
   expect(row).not.toContain('"hover":{"display"')
+  expect(row).toContain('Docs are half done.')
 })

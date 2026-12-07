@@ -95,6 +95,8 @@ test('each step in "Adımlar" leads with its kind\'s coloured icon, nothing unde
   }
   // Nothing waits hidden under a step: a reveal in the list moved every step below it (owner, 2026-12-07).
   expect(steps.flatMap(step => walk(step)).filter(n => n.props?.display === 'none')).toEqual([])
+  // Its tool and what it aimed at are said under it in the open card, quiet.
+  expect(steps.some(step => walk(step).some(n => n.props?.key === 'aim'))).toBe(true)
   // The row's press keeps its key and label, open or folded.
   expect((await ui.find({ key: 'open-a2' }))?.props?.label).toBe('Detay')
   await ui.press({ key: 'open-a2' })

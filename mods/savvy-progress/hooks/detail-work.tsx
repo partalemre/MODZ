@@ -99,6 +99,22 @@ function stepTree(ui: Ui, e: ToolEvent, ctx: StepContext) {
         <Box flexShrink={0}><Text dimColor size="footnote">{timeOf(e.at)}</Text></Box>
         <Box flexShrink={0}><Text {...(outcome.key === undefined ? { dimColor: true } : { color: outcome.key })}>{outcome.glyph}</Text></Box>
       </Box>
+      {ctx.isDesktop ? aimLines(ui, e) : null}
+    </Box>
+  )
+}
+
+// Under a step of the open card, always shown and quiet: the tool, what it aimed at in full, and why the agent made
+// it. Nothing waits for a hover: a reveal in the list moved every step below it (owner, 2026-12-07).
+const AIM_ROWS = 2
+function aimLines(ui: Ui, e: ToolEvent) {
+  const { Box, Text } = ui
+  const aim = e.path ?? e.target
+
+  return (
+    <Box key="aim" flexDirection="column">
+      {aim === '' && e.tool === '' ? null : <Text dimColor maxLines={AIM_ROWS}>{`${e.tool} `}{breakable(aim)}</Text>}
+      {e.because ? <Text dimColor maxLines={AIM_ROWS}>{e.because}</Text> : null}
     </Box>
   )
 }

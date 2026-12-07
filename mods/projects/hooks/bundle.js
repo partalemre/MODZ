@@ -2872,7 +2872,20 @@ function rowOf(ui, view, project, width) {
   })), h(Svg, {
     key: `${key}:s`,
     ...budgeted(view.motion.pic(`${key}:s`, factsPic(project, { isWide: width >= WIDE_ROW, nowMs: view.nowMs })), project)
-  })));
+  })), stoppedLine(ui, project, view.nowMs));
+}
+const STOPPED_ROWS = 2;
+function stoppedLine(ui, project, nowMs) {
+  const { Text } = ui;
+  const stopped = stoppedAt(project);
+  if (stopped === "")
+    return null;
+  const when = project.isLive ? words().live : agoText(Date.parse(project.lastAt) || 0, nowMs);
+  return h(Text, {
+    key: "stopped",
+    dimColor: true,
+    maxLines: STOPPED_ROWS
+  }, `${when} · ${stopped}`);
 }
 function budgeted(pic, project) {
   if (project.isLive)

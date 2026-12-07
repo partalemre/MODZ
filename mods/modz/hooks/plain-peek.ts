@@ -6,8 +6,10 @@
 import type { Lang } from './kit/lang'
 import { GLYPH } from './kit/icons'
 import { KIND_ICON, kindOf, kindWord } from './kit/plain'
+import type { Kind } from './kit/plain-kind'
 import { outputText } from './plain-detail'
 import { CELLS, cut, ends, fieldsOf, linesOf, moreLines, textOf, wrapped } from './plain-peek-util'
+import { isSecret } from './plain-secret'
 import { agentPeek } from './plain-peek-agent'
 import type { AgentFacts } from './plain-peek-agent'
 import { changePeek } from './plain-peek-change'
@@ -20,9 +22,9 @@ export type PeekPart = { title: string; lines: PeekLine[]; isCode?: boolean }
 export type PeekEnd = 'done' | 'failed' | 'stopped' | 'live'
 /** The file a change touched, with how many lines it gained and lost. */
 export type PeekFile = { name: string; path: string; added: number; removed: number }
-/** `head`: the kind of work, in words (the row over the card already says the step's sentence); `mark`: its glyph;
+/** `kind`: the kind of work, for its picture; `head`: the kind of work, in words (the row over the card already says the step's sentence); `mark`: its glyph;
  *  `fact`: a quiet count beside how it ended; `copy`: the command, for the card's copy button. */
-export type Peek = { head: string; mark: string; fact: string; end: PeekEnd; parts: PeekPart[]; file?: PeekFile; copy?: string }
+export type Peek = { kind: Kind; head: string; mark: string; fact: string; end: PeekEnd; parts: PeekPart[]; file?: PeekFile; copy?: string }
 export type PeekCall = { tool: string; input: unknown; output?: unknown; isErrored?: boolean; isRunning?: boolean; isInterrupted?: boolean }
 
 // A command keeps this many rows; what it printed its first and last lines; a read or a search its first finds.
@@ -56,25 +58,21 @@ const WORDS = {
   },
 }
 
-// A secret file by its name, or a line that sets or sends a key, token, password or secret.
-const SECRET_PATH = /(^|\/)\.env(\.|$)|\.(pem|key|p12|pfx)$|(^|\/)id_(rsa|dsa|ecdsa|ed25519)|credentials|secrets?\.(json|ya?ml|toml)$|\.netrc$/i
-// An env-style NAME_WITH_KEY=…, or a code name that is a secret's own (apiKey, password) given a quoted value: plain
-// code that only mentions a key (`key="plain-0"`, `const tokens = 3`, `author: 'x'`) is no secret.
-const SECRET_ENV = /\b[A-Z0-9_]*(KEY|TOKEN|SECRET|PASSWORD|PASSWD)[A-Z0-9_]*\s*=/
-const SECRET_QUOTED = /\b\w*(api_?key|access_?token|auth_?token|secret|password|passwd)\w*\s*[=:]\s*['"`][^'"`\s]{6,}/i
-const SECRET_SHAPE = /authorization:|bearer\s+\S|--(token|password|api-key|secret)\b|-----BEGIN [A-Z ]*PRIVATE KEY|\b(sk|ghp|gho|xox[bp])[-_][\w-]{8,}/i
+export { isSecret } from './plain-secret'
 
-export const isSecret = (texts: readonly string[]): boolean => texts.some(text => SECRET_PATH.test(text) || SECRET_ENV.test(text) || SECRET_QUOTED.test(text) || SECRET_SHAPE.test(text))
+export function endOf(call: PeekCall): PeekEnd {
+  if (call.isInterrupted === true) return 'stopped'
+  if (call.isErrored === true) return 'failed'
 
-export const endOf = (call: PeekCall): PeekEnd =>
-  call.isInterrupted === true ? 'stopped' : call.isErrored === true ? 'failed' : call.isRunning === true || call.output === undefined ? 'live' : 'done'
+  return call.isRunning === true || call.output === undefined ? 'live' : 'done'
+}
 
 // The card's head: the kind of work it was and its glyph, the first letter up.
-function headOf(call: PeekCall, lang: Lang): { head: string; mark: string } {
+function headOf(call: PeekCall, lang: Lang): { kind: Kind; head: string; mark: string } {
   const kind = kindOf(call.tool, call.input)
   const word = kindWord(kind, lang)
 
-  return { head: `${word.charAt(0).toLocaleUpperCase(lang)}${word.slice(1)}`, mark: GLYPH[KIND_ICON[kind]] }
+  return { kind, head: `${word.charAt(0).toLocaleUpperCase(lang)}${word.slice(1)}`, mark: GLYPH[KIND_ICON[kind]] }
 }
 
 // A line of what a command printed that says it failed takes the error tint.
@@ -106,12 +104,15 @@ const readLines = (output: unknown): string[] => {
   return typeof file.content === 'string' ? linesOf(file.content) : linesOf(outputText(output)).map(line => line.replace(NUMBERED, ''))
 }
 
+// How many lines a whole read took, or nothing while none came back.
+const countOf = (n: number, lang: Lang): string => (n > 0 ? WORDS[lang].read(n) : '')
+
 function readPeek(call: PeekCall, lang: Lang): Peek {
   const fields = fieldsOf(call.input)
   const from = typeof fields.offset === 'number' ? fields.offset : 1
   const lines = call.output === undefined ? [] : readLines(call.output)
   const limit = typeof fields.limit === 'number' ? fields.limit : undefined
-  const fact = limit !== undefined ? WORDS[lang].range(from, from + limit - 1) : lines.length > 0 ? WORDS[lang].read(lines.length) : ''
+  const fact = limit === undefined ? countOf(lines.length, lang) : WORDS[lang].range(from, from + limit - 1)
   const shown = lines.slice(0, FOUND_ROWS).map((text, i): PeekLine => ({ text: cut(text, CELLS - NUMBER_CELLS), tone: 'plain', num: from + i }))
   const rest = lines.length - shown.length
   const part = { title: WORDS[lang].lines, lines: rest > 0 ? [...shown, { text: moreLines(rest, lang), tone: 'quiet' as const }] : shown }
@@ -132,7 +133,7 @@ function searchPeek(call: PeekCall, lang: Lang): Peek {
 
 // Every string a call's card could show, for the secret check.
 const shownOf = (fields: Record<string, unknown>): string[] =>
-  ['file_path', 'notebook_path', 'old_string', 'new_string', 'content', 'command', 'description'].map(key => textOf(fields[key]))
+  ['file_path', 'notebook_path', 'path', 'pattern', 'glob', 'url', 'old_string', 'new_string', 'content', 'command', 'description', 'prompt'].map(key => textOf(fields[key]))
     .concat((Array.isArray(fields.edits) ? fields.edits : []).flatMap(edit => [textOf(fieldsOf(edit).old_string), textOf(fieldsOf(edit).new_string)]))
 
 function cardOf(call: PeekCall, lang: Lang, agent: AgentFacts | undefined): Peek | null {
@@ -154,5 +155,5 @@ export function peekOf(call: PeekCall, lang: Lang, agent?: AgentFacts): Peek | n
   if (peek === null) return null
   const shown = [...shownOf(fieldsOf(call.input)), ...peek.parts.flatMap(part => part.lines.map(line => line.text))]
 
-  return isSecret(shown) ? { head: peek.head, mark: peek.mark, fact: WORDS[lang].secret, end: peek.end, parts: [] } : peek
+  return isSecret(shown) ? { kind: peek.kind, head: peek.head, mark: peek.mark, fact: WORDS[lang].secret, end: peek.end, parts: [] } : peek
 }

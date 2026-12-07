@@ -36,6 +36,8 @@ import { plainViewOf, viewOf } from './view'
 import type { Frame, Parts } from './view'
 import { chatsOf, villageSvg, villageWidth } from './village'
 import type { Banner } from './village'
+import { isRecentList } from './plain-recent'
+import type { Recent } from './plain-recent'
 import { hubWords } from './words'
 
 const PANE = HUB_PANE
@@ -144,10 +146,19 @@ async function villageOf($: EngineInterface, site: Site): Promise<Banner | null>
   }
 }
 
-async function frameOf($: EngineInterface, site: Site): Promise<Frame> {
-  const [theme, village] = await Promise.all([themeNow($), villageOf($, site)])
+// The chat rows' newest cards for the inspector (plain-inspect.tsx), desktop only: one value, written only when it
+// changes (plain-recent.ts), so the hub redraws for it no more than the cards change.
+async function recentOf($: EngineInterface, site: Site): Promise<Recent[]> {
+  if (site.surface !== 'desktop') return []
+  const { value } = await $.state.get({ plugin: 'modz', key: 'peeks' })
 
-  return { ...site, theme, actions: actionsOf($), village }
+  return isRecentList(value) ? value : []
+}
+
+async function frameOf($: EngineInterface, site: Site): Promise<Frame> {
+  const [theme, village, recent] = await Promise.all([themeNow($), villageOf($, site), recentOf($, site)])
+
+  return { ...site, theme, actions: actionsOf($), village, recent }
 }
 
 // What the hub is drawn from (view.ts), read where `$` is. A clock that cannot be read costs the running times

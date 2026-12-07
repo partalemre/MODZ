@@ -191,6 +191,22 @@ function markOf(ui: Ui, entry: Entry, view: DeskView) {
   )
 }
 
+// Under a done step, always shown and quiet: how many helpers worked on it, their tasks, and the files it touched, as
+// one line wrapped to two rows at most. Nothing waits for a hover: a reveal in the list moved every step below it
+// (owner, 2026-12-07).
+const DONE_ROWS = 2
+
+function helpersLine(ui: Ui, entry: Entry, view: DeskView) {
+  const { Text } = ui
+  if (entry.state !== 'done' || entry.step === undefined) return null
+  const track = view.tracks[entry.step.key]
+  const helpers = (track?.agents ?? []).filter(agent => !agent.isRunning).map(agent => helperTask(agent, view.outside))
+  const files = filesText(track?.files ?? [])
+  const said = [helpers.length === 0 ? '' : `${words().agentsDone(helpers.length)}: ${helpers.join(', ')}`, files].filter(Boolean).join(' · ')
+
+  return said === '' ? null : <Text key="done-line" dimColor maxLines={DONE_ROWS}>{said}</Text>
+}
+
 // One step: its mark and its words beside it. The step under way sits in a soft card, the one place that stands out.
 function rowOf(ui: Ui, entry: Entry, view: DeskView) {
   const { Box } = ui
@@ -200,6 +216,7 @@ function rowOf(ui: Ui, entry: Entry, view: DeskView) {
       {markOf(ui, entry, view)}
       <Box flexDirection="column" flexGrow={1} flexShrink={1}>
         {wordsOf(ui, entry, view)}
+        {helpersLine(ui, entry, view)}
       </Box>
     </Box>
   )

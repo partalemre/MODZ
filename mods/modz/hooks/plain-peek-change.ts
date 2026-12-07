@@ -2,6 +2,7 @@
 // the changed lines as a diff, each with its number in the file. The numbers come from the patch the tool gave back
 // (`structuredPatch`); while the call still runs there is none, and the card shows the changed place without them.
 import type { Lang } from './kit/lang'
+import type { Kind } from './kit/plain-kind'
 import { CELLS, cut, ends, fieldsOf, linesOf, textOf } from './plain-peek-util'
 import type { Peek, PeekEnd, PeekLine } from './plain-peek'
 
@@ -64,7 +65,7 @@ function unpatched(tool: string, fields: Record<string, unknown>): PeekLine[] {
   return edits.flatMap(edit => changedPart(linesOf(textOf(edit.old_string)), linesOf(textOf(edit.new_string))))
 }
 
-export function changePeek(call: { tool: string; input: unknown; output?: unknown }, lang: Lang, head: { head: string; mark: string; end: PeekEnd }): Peek {
+export function changePeek(call: { tool: string; input: unknown; output?: unknown }, lang: Lang, head: { kind: Kind; head: string; mark: string; end: PeekEnd }): Peek {
   const fields = fieldsOf(call.input)
   const path = textOf(fields.file_path)
   const hunks = hunksOf(call.output)

@@ -119,8 +119,9 @@ test('a card that could show a secret says so, shows nothing of it and offers no
 })
 
 // The engine beneath, and which cards are open: the value the engine keeps for each, by the call's id.
-async function start($: any, on: any) {
+async function start($: any, on: any, more: (on: any) => void = () => undefined) {
   mock.clock(on, { now: 1_000 })
+  more(on)
   stubWorld(on, { hasOwnClock: true, env: { MODZ_LANG: 'tr' } })
   on('ui.render', () => ROW)
   await $.session.start({ surface: 'desktop', isInteractive: true, cwd: '/w' })
@@ -133,37 +134,34 @@ const texts2 = (node: any): string[] => (typeof node === 'string' ? [node] : nod
 const edit = (id: string) => ({ tool_use_id: id, tool: 'Edit', input: { file_path: '/w/index.js', old_string: 'a = 1', new_string: 'a = 2' }, isRunning: false, isErrored: false, isInterrupted: false })
 const mount = ($: any, props: any) => $.ui.mount({ ...SITE, surface: 'desktop', component: 'ToolUse', requestId: props.tool_use_id, props })
 
-test('desktop: hover reveals nothing and moves nothing; the detail control is a real button with one label and key', async ($, on) => {
+const linkOf = (id: string) => ({ href: `https://modz.invalid/peek/${id}` })
+const lines = (node: any): any[] => all(node, one => typeof one?.props?.key === 'string' && /^plain-\d+-line$/.test(one.props.key))
+
+test('desktop: no row grows by a control: the opener is a text-high link at the end of the row`s own line', async ($, on) => {
   await start($, on)
   const ui = await mount($, edit('peek-a'))
   const shut: any = await ui.drawn()
-  // No hidden part waits for the pointer anywhere in the row: a hover may only restyle.
+  // No hidden part waits for the pointer, no button, one line of ours.
   expect(all(shut, node => node?.props?.display === 'none' || node?.hover?.display !== undefined)).toEqual([])
-  const control = find(shut, node => node?.type === 'Button')
-  expect(control.props.label).toBe('Ayrıntı')
-  expect(control.props.key).toBe('peek-peek-a')
-  expect(control.hover).toEqual({ dimColor: false })
-  // No keyed Box between the row's keyed line and the control: hovering anywhere on the line brings the control up;
-  // ▸ beside it says the card is shut.
-  const line = find(shut, node => node?.props?.key === 'plain-0-line')
-  expect(line.children.some((child: any) => child?.type === 'Button')).toBe(true)
-  expect(texts2(line).at(-1)).toBe('▸')
+  expect(all(shut, node => node?.type === 'Button')).toEqual([])
+  expect(lines(shut)).toHaveLength(1)
+  const link = find(lines(shut)[0], node => node?.type === 'Markdown' && node.props.key === 'peek-peek-a')
+  expect(link.props.text).toBe('[ayrıntı ▸](https://modz.invalid/peek/peek-a)')
+  expect(link.props.dimColor).toBe(true)
+  expect(link.props.pressableLinks).toEqual(['https://modz.invalid/peek/peek-a'])
+  // The row joins its card's hover group, for the panel's inspector.
+  expect(all(shut, node => node?.hover?.scope === 'peek-peek-a').length).toBeGreaterThan(0)
   expect(find(shut, node => node?.props?.key === 'peek-a-card')).toBeUndefined()
-  await ui.press({ key: 'peek-peek-a' })
+  await ui.press({ key: 'peek-peek-a', link: linkOf('peek-a') })
   const open: any = await ui.drawn()
-  const again = find(open, node => node?.type === 'Button' && node.props.key === 'peek-peek-a')
-  expect([again.props.label, again.props.key]).toEqual(['Ayrıntı', 'peek-peek-a'])
-  expect(texts2(find(open, node => node?.props?.key === 'plain-0-line')).at(-1)).toBe('▾')
+  expect(find(open, node => node?.props?.key === 'peek-peek-a').props.text).toBe('[kapat ▾](https://modz.invalid/peek/peek-a)')
   const card = find(open, node => node?.props?.key === 'peek-a-card')
   expect(texts2(card).join('|')).toContain('Değişiklik')
-  expect(texts2(card).join('|')).toContain('index.js')
-  // Its size is held: a card's tree stays small.
   expect(JSON.stringify(open).length).toBeLessThan(20_000)
-  await ui.press({ key: 'peek-peek-a' })
+  await ui.press({ key: 'peek-peek-a', link: linkOf('peek-a') })
   expect(find(await ui.drawn(), node => node?.props?.key === 'peek-a-card')).toBeUndefined()
-  // The terminal has no control and no card.
   const term = await $.ui.mount({ ...SITE, surface: 'terminal', component: 'ToolUse', requestId: 'peek-t', props: edit('peek-t') })
-  expect(await term.findAll({ type: 'Button' })).toEqual([])
+  expect(await term.findAll({ type: 'Markdown' })).toEqual([])
 })
 
 test('desktop: one card open at a time, unless the person keeps one open', async ($, on) => {
@@ -171,29 +169,49 @@ test('desktop: one card open at a time, unless the person keeps one open', async
   const one = await mount($, edit('peek-1'))
   const two = await mount($, edit('peek-2'))
   const isOpen = async (ui: any, id: string) => find(await ui.drawn(), node => node?.props?.key === `${id}-card`) !== undefined
-  await one.press({ key: 'peek-peek-1' })
+  await one.press({ key: 'peek-peek-1', link: linkOf('peek-1') })
   expect(await isOpen(one, 'peek-1')).toBe(true)
-  await two.press({ key: 'peek-peek-2' })
+  await two.press({ key: 'peek-peek-2', link: linkOf('peek-2') })
   expect([await isOpen(one, 'peek-1'), await isOpen(two, 'peek-2')]).toEqual([false, true])
-  await one.press({ key: 'peek-peek-1' })
+  await one.press({ key: 'peek-peek-1', link: linkOf('peek-1') })
   expect([await isOpen(one, 'peek-1'), await isOpen(two, 'peek-2')]).toEqual([true, false])
   await one.press({ key: 'peek-1-keep' })
   expect(texts2(await one.drawn()).join(' ')).toContain('açık kalacak')
-  await two.press({ key: 'peek-peek-2' })
+  await two.press({ key: 'peek-peek-2', link: linkOf('peek-2') })
   expect([await isOpen(one, 'peek-1'), await isOpen(two, 'peek-2')]).toEqual([true, true])
 })
 
-test('desktop: a command card offers to copy the command; a folded run gives each one-call step its control', async ($, on) => {
-  await start($, on)
-  const props = { tool_use_id: 'peek-b', tool: 'Bash', input: { command: 'npm test', description: 'Testleri çalıştır' }, isRunning: false, isErrored: false, isInterrupted: false, output: { stdout: 'ok', stderr: '' } }
-  const ui = await mount($, props)
-  await ui.press({ key: 'peek-peek-b' })
-  const copy = find(await ui.drawn(), node => node?.type === 'Button' && node.props.key === 'peek-b-copy')
-  expect(copy.props.label).toBe('Komutu kopyala')
-  const calls = [
-    { ...props, tool_use_id: 'peek-g1', input: { command: 'ls -la /w', description: 'Klasöre bak' } },
-    { ...props, tool_use_id: 'peek-g2' },
-  ]
+const bashProps = (id: string, more: Record<string, unknown> = {}) => ({ tool_use_id: id, tool: 'Bash', input: { command: 'npm test', description: 'Testleri çalıştır' }, isRunning: false, isErrored: false, isInterrupted: false, output: { stdout: 'ok', stderr: '' }, ...more })
+
+test('desktop: the copy button copies the command and says whether it did', async ($, on) => {
+  const copies: string[] = []
+  const toasts: string[] = []
+  let isRefused = false
+  await start($, on, () => {
+    on('ui.copy', (_: unknown, e: { text: string }) => (copies.push(e.text), { value: isRefused ? { isCopied: false, reason: 'refused' } : { isCopied: true } }))
+    on('ui.toast', (_: unknown, e: { text: string }) => (toasts.push(e.text), { value: undefined }))
+  })
+  const ui = await mount($, bashProps('peek-b'))
+  // Where the engine's row already says the step, the opener rides on the result line.
+  await ui.press({ key: 'peek-peek-b', link: linkOf('peek-b') })
+  await ui.press({ key: 'peek-b-copy' })
+  isRefused = true
+  await ui.press({ key: 'peek-b-copy' })
+  expect(copies).toEqual(['npm test', 'npm test'])
+  expect(toasts).toEqual(['Kopyalandı', 'Kopyalanamadı'])
+  // A secret command offers nothing to copy.
+  const secret = await mount($, bashProps('peek-s', { input: { command: 'export GITHUB_TOKEN=abc && gh pr list' } }))
+  await secret.press({ key: 'peek-peek-s', link: linkOf('peek-s') })
+  expect(find(await secret.drawn(), node => node?.props?.key === 'peek-s-copy')).toBeUndefined()
+})
+
+test('desktop: a folded run gives each one-call step its opener; an agent savvy-progress draws gets none', async ($, on) => {
+  await start($, on, () => on('state.get', { plugin: 'savvy-progress', key: 'agents' }, () => ({ value: { value: [{ toolUseId: 'peek-ag', costUsd: 1 }], version: 1 } })))
+  const calls = [bashProps('peek-g1', { input: { command: 'ls -la /w', description: 'Klasöre bak' } }), bashProps('peek-g2')]
   const run = await $.ui.mount({ ...SITE, surface: 'desktop', component: 'ToolGroup', requestId: 'group:peek', props: { calls, isActive: false, isExpanded: false } })
-  expect((await run.findAll({ type: 'Button' })).map((button: any) => button.props.key)).toEqual(['peek-peek-g1', 'peek-peek-g2'])
+  expect((await run.findAll({ type: 'Markdown' })).map((one: any) => one.props.key).filter((key: string) => key.startsWith('peek-'))).toEqual(['peek-peek-g1', 'peek-peek-g2'])
+  const agent = await mount($, { tool_use_id: 'peek-ag', tool: 'Agent', input: { description: 'Kartı yaz', prompt: 'x' }, isRunning: true, isErrored: false, isInterrupted: false })
+  const drawn = await agent.drawn()
+  expect(all(drawn, node => node?.type === 'Markdown' && String(node.props.key).startsWith('peek-'))).toEqual([])
+  expect(all(drawn, node => node?.hover?.scope === 'peek-peek-ag')).toHaveLength(1)
 })

@@ -59,7 +59,7 @@ for (const surface of ['desktop', 'terminal']) {
   })
 }
 
-test('a done step: a green tick, and nothing under its row waits for a hover', async ($: any, on: any) => {
+test('a done step: a green tick, its files in a quiet line always shown, and nothing under its row waits for a hover', async ($: any, on: any) => {
   await setup($, on)
   await planned($)
   const pane = await $.ui.mount(paneOf('desktop'))
@@ -70,4 +70,5 @@ test('a done step: a green tick, and nothing under its row waits for a hover', a
   // A reveal in the list moved every step below it (owner, 2026-12-07).
   expect(drawn).not.toContain('"display":"none"')
   expect(drawn).not.toContain('"hover":{"display"')
+  expect(drawn).toContain('metin.md')
 })

@@ -14,7 +14,7 @@ import { hubWords } from './words'
 export type Parts = { market: Market; cards: Record<string, HubCard>; layout: HubLayout; isEditing: boolean; unanswered: string | null; now: number; isUsageHosting: boolean; hasUpdate?: boolean; isUpkeepOpen?: boolean }
 
 // Where and how it is drawn, and what its presses do.
-export type Frame = Pick<HubView, 'surface' | 'columns' | 'theme' | 'actions' | 'village'>
+export type Frame = Pick<HubView, 'surface' | 'columns' | 'theme' | 'actions' | 'village' | 'recent'>
 
 // The head says something only when it matters: a catalog that could not be read, or a new version out.
 function metaOf(market: Market, hasUpdate: boolean): string {

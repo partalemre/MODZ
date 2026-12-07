@@ -22,9 +22,10 @@ const group = (calls: ReturnType<typeof call>[], more: { isExpanded?: boolean; s
   ({ ...SITE, surface: more.surface ?? 'desktop', component: 'ToolGroup', requestId: 'group:1', props: { calls, isActive: false, isExpanded: more.isExpanded === true } }) as const
 
 // Every piece of text the drawing shows, in order, as one string; a markdown line is its text. A step's detail control
-// ("Ayrıntı" and its ▸, plain-peek.test.tsx) is no part of what the row says.
+// opener ("ayrıntı ▸", plain-peek.test.tsx) is no part of what the row says.
 const leaves = (node: any): string[] => {
-  if (typeof node === 'string') return node === '▸' || node === '▾' ? [] : [node]
+  if (typeof node === 'string') return [node]
+  if (String(node?.props?.key ?? '').startsWith('peek-')) return []
 
   return node?.type === 'Markdown' ? [String(node.props.text)] : (node?.children ?? []).flatMap(leaves)
 }
@@ -130,10 +131,12 @@ test('calls that say little one by one fold into one step with a count and their
 test('desktop: a step about files names each as a link that opens the file', async ($, on) => {
   await start($, on)
   const one = await $.ui.mount(row(call('Read', { file_path: '/w/docs/RELEASE_PLAN v2.md' }), 'desktop'))
-  expect((await one.findAll({ type: 'Markdown' })).map((line: any) => line.props.text)).toEqual(['[RELEASE\\_PLAN v2.md](<file:///w/docs/RELEASE_PLAN%20v2.md>) dosyasını okudu'])
+  // The step's own words, not its opener (plain-peek.test.tsx).
+  const words = async (ui: any) => (await ui.findAll({ type: 'Markdown' })).filter((line: any) => !String(line.props.key).startsWith('peek-')).map((line: any) => line.props.text)
+  expect(await words(one)).toEqual(['[RELEASE\\_PLAN v2.md](<file:///w/docs/RELEASE_PLAN%20v2.md>) dosyasını okudu'])
   const reads = ['a', 'b', 'c', 'd'].map(name => call('Read', { file_path: `/w/${name}.ts` }))
   const many = await $.ui.mount(group(reads))
-  expect((await many.findAll({ type: 'Markdown' })).map((line: any) => line.props.text)).toEqual([
+  expect(await words(many)).toEqual([
     '4 dosya okudu · [a.ts](<file:///w/a.ts>), [b.ts](<file:///w/b.ts>), [c.ts](<file:///w/c.ts>) +1',
   ])
 })

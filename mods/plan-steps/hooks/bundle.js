@@ -2942,6 +2942,21 @@ function markOf(ui, entry, view) {
     height: MARK$1.h
   }));
 }
+const DONE_ROWS = 2;
+function helpersLine(ui, entry, view) {
+  const { Text } = ui;
+  if (entry.state !== "done" || entry.step === undefined)
+    return null;
+  const track = view.tracks[entry.step.key];
+  const helpers = (track?.agents ?? []).filter((agent) => !agent.isRunning).map((agent) => helperTask(agent, view.outside));
+  const files = filesText(track?.files ?? []);
+  const said = [helpers.length === 0 ? "" : `${words().agentsDone(helpers.length)}: ${helpers.join(", ")}`, files].filter(Boolean).join(" · ");
+  return said === "" ? null : h(Text, {
+    key: "done-line",
+    dimColor: true,
+    maxLines: DONE_ROWS
+  }, said);
+}
 function rowOf(ui, entry, view) {
   const { Box } = ui;
   const isCurrent = entry.state === "current" && entry.more === undefined;
@@ -2954,7 +2969,7 @@ function rowOf(ui, entry, view) {
     flexDirection: "column",
     flexGrow: 1,
     flexShrink: 1
-  }, wordsOf(ui, entry, view)));
+  }, wordsOf(ui, entry, view), helpersLine(ui, entry, view)));
 }
 function helpersOf(view, index) {
   const step = view.plan.steps[index];

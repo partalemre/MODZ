@@ -5,6 +5,7 @@
 import type { Focus, HubRow, Section } from './hub'
 import { FOLDED_SECTION, SECTIONS } from './hub'
 import { desktopTree } from './hub-desk'
+import type { Recent } from './plain-recent'
 import { firstRun, isFirstRun } from './first-run'
 import { GLYPH } from './kit/icons'
 import type { NowRow } from './now'
@@ -42,6 +43,9 @@ export type HubView = {
   actions: HubActions
   // The village (village.ts) under the wordmark: only with the world asked for, on the desktop.
   village?: Banner | null
+  // The chat rows' newest detail cards, shown at the front page's foot while the pointer rests on their row
+  // (plain-inspect.tsx); desktop only.
+  recent?: readonly Recent[]
 }
 
 const inSection = (rows: HubRow[], section: Section) => rows.filter(row => row.entry.section === section)

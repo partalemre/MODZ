@@ -7864,7 +7864,22 @@ function stepTree(ui, e, ctx) {
     flexShrink: 0
   }, h(Text, {
     ...outcome.key === undefined ? { dimColor: true } : { color: outcome.key }
-  }, outcome.glyph))));
+  }, outcome.glyph))), ctx.isDesktop ? aimLines(ui, e) : null);
+}
+const AIM_ROWS = 2;
+function aimLines(ui, e) {
+  const { Box, Text } = ui;
+  const aim = e.path ?? e.target;
+  return h(Box, {
+    key: "aim",
+    flexDirection: "column"
+  }, aim === "" && e.tool === "" ? null : h(Text, {
+    dimColor: true,
+    maxLines: AIM_ROWS
+  }, `${e.tool} `, breakable(aim)), e.because ? h(Text, {
+    dimColor: true,
+    maxLines: AIM_ROWS
+  }, e.because) : null);
 }
 function stepsTree(ui, a, ctx) {
   const { Box } = ui;

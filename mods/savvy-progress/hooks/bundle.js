@@ -9249,50 +9249,11 @@ function onTranscript(on) {
   });
 }
 
-const FOOT_ROWS = { rest: 4, tall: 14 };
 const FOOT_CELL = { w: 8.4, h: 17 };
-const FOOT_SAMPLE = 4;
-const LIFT = { path: 0, ground: 1 };
-const INSET = { from: 26, to: 44, flag: 16 };
-const GRID = { w: 30, feet: 26 };
-const DOT = 1;
-const CRAB_PT = GRID.w * DOT;
-const GAP = 1.1;
-const CARD_OVER = 6;
 const INK = { ok: "#6FC593", okDeep: "#1F6E43", run: "#B19CF3" };
-const STEP_SPOT = { down: 6, tall: 12, half: 12 };
-const crabsOf = (props) => [props.lead, ...props.helpers];
-const riseAt = (props, x) => props.rise[Math.max(0, Math.min(props.rise.length - 1, Math.round(x / FOOT_SAMPLE)))] ?? 0;
-const pathAt = (props, x) => LIFT.path + riseAt(props, x);
-const groundAt = (props, x) => pathAt(props, x) + LIFT.ground;
-function layout(props, cols) {
-  const from = INSET.from;
-  const to = Math.max(from, cols * FOOT_CELL.w - INSET.to);
-  const last = props.steps.length - 1;
-  const steps = props.steps.map((_, i) => last <= 0 ? (from + to) / 2 : from + (to - from) * i / last);
-  const lead = props.stand < 0 ? (from + to) / 2 : from + (to - from) * props.stand;
-  const side = lead > (from + to) / 2 ? -1 : 1;
-  const crabs = [lead];
-  crabsOf(props).slice(1).forEach((crab, i) => crabs.push((crabs[i] ?? lead) + side * GAP * CRAB_PT * ((crabsOf(props)[i]?.size ?? 1) + crab.size) / 2));
-  return { from, to, steps, crabs };
-}
-function spots(props, cols) {
-  const lay = layout(props, cols);
-  const over = GRID.feet * DOT * Math.max(...crabsOf(props).map((crab) => crab.size)) + CARD_OVER;
-  return {
-    crabs: crabsOf(props).map((crab, i) => {
-      const x = lay.crabs[i] ?? 0;
-      return { key: `c:${crab.id}`, x, lift: groundAt(props, x), lines: crab.lines, tall: GRID.feet * DOT * crab.size, half: CRAB_PT * crab.size / 2, over: groundAt(props, x) + over };
-    }),
-    steps: props.steps.map((step, i) => {
-      const x = lay.steps[i] ?? 0;
-      return { key: `s:${i}`, x, lift: pathAt(props, x) - STEP_SPOT.down, lines: step.lines, tall: STEP_SPOT.tall, half: STEP_SPOT.half, over: groundAt(props, x) + over };
-    })
-  };
-}
+const HALF = 0.5;
 const cells = (n) => Math.round(n * 1000) / 1000;
 const half = (n) => Math.round(n * 2) / 2;
-const HALF = 0.5;
 function ink(ui, rows, box) {
   const { Box } = ui;
   const [x, lift, wide, high] = [half(box.x), half(box.lift), Math.max(HALF, half(box.w)), Math.max(HALF, half(box.h))];
@@ -9306,6 +9267,77 @@ function ink(ui, rows, box) {
     backgroundColor: box.c
   });
 }
+
+const FOOT_SAMPLE = 4;
+const LIFT = { path: 0, ground: 1 };
+const INSET = { from: 26, to: 48, flag: 16 };
+const GRID = { w: 30, feet: 26 };
+const DOT = 1;
+const CRAB_PT = GRID.w * DOT;
+const GAP = { most: 1.1, least: 0.3, by: 0.1 };
+const EDGE_ROOM = 2;
+const FLAG = { w: 14, clear: 1 };
+const CARD_OVER = 6;
+const STEP_SPOT = { down: 6, tall: 12, half: 12 };
+const crabsOf = (props) => [props.lead, ...props.helpers];
+const halfOf = (size) => CRAB_PT * size / 2;
+const riseAt = (props, x) => props.rise[Math.max(0, Math.min(props.rise.length - 1, Math.round(x / FOOT_SAMPLE)))] ?? 0;
+const pathAt = (props, x) => LIFT.path + riseAt(props, x);
+const groundAt = (props, x) => pathAt(props, x) + LIFT.ground;
+function seated(lead, sizes, room) {
+  const last = { [room.side]: lead, [-room.side]: lead };
+  const placed = [];
+  for (const size of sizes) {
+    const fits = [room.side, -room.side].map((side) => ({ side, x: (last[side]?.x ?? lead.x) + side * room.gap * CRAB_PT * ((last[side]?.size ?? lead.size) + size) / 2 })).find((at) => at.x - halfOf(size) >= room.lo && at.x + halfOf(size) <= room.hi);
+    if (fits === undefined)
+      return;
+    last[fits.side] = { x: fits.x, size };
+    placed.push(fits.x);
+  }
+  return placed;
+}
+function helpersBeside(lead, sizes, room) {
+  const steps = Math.round((GAP.most - GAP.least) / GAP.by);
+  for (let k = 0;k <= steps; k++) {
+    const placed = seated(lead, sizes, { ...room, gap: GAP.most - k * GAP.by });
+    if (placed !== undefined)
+      return placed;
+  }
+  const loose = seated(lead, sizes, { ...room, lo: -1 / 0, hi: 1 / 0, gap: GAP.least }) ?? [];
+  return loose.map((x, i) => Math.max(room.lo + halfOf(sizes[i] ?? 1), Math.min(room.hi - halfOf(sizes[i] ?? 1), x)));
+}
+function layout(props, cols) {
+  const wide = cols * FOOT_CELL.w;
+  const from = INSET.from;
+  const to = Math.max(from, wide - INSET.to);
+  const last = props.steps.length - 1;
+  const steps = props.steps.map((_, i) => last <= 0 ? (from + to) / 2 : from + (to - from) * i / last);
+  const leadSize = props.lead.size;
+  const want = props.stand < 0 ? (from + to) / 2 : from + (to - from) * props.stand;
+  const lead = Math.max(EDGE_ROOM + halfOf(leadSize), Math.min(wide - EDGE_ROOM - halfOf(leadSize), want));
+  const side = lead > (from + to) / 2 ? -1 : 1;
+  const helpers = helpersBeside({ x: lead, size: leadSize }, props.helpers.map((crab) => crab.size), { lo: EDGE_ROOM, hi: wide - EDGE_ROOM, side });
+  const crabs = [lead, ...helpers];
+  const rightest = Math.max(...crabs.map((x, i) => x + halfOf(crabsOf(props)[i]?.size ?? 1)).filter((right) => right > to));
+  const flag = Math.min(wide - EDGE_ROOM - FLAG.w, Math.max(to + INSET.flag, rightest + FLAG.clear));
+  return { from, to, steps, crabs, flag };
+}
+function spots(props, cols) {
+  const lay = layout(props, cols);
+  const over = GRID.feet * DOT * Math.max(...crabsOf(props).map((crab) => crab.size)) + CARD_OVER;
+  return {
+    crabs: crabsOf(props).map((crab, i) => {
+      const x = lay.crabs[i] ?? 0;
+      return { key: `c:${crab.id}`, x, lift: groundAt(props, x), lines: crab.lines, tall: GRID.feet * DOT * crab.size, half: halfOf(crab.size), over: groundAt(props, x) + over };
+    }),
+    steps: props.steps.map((step, i) => {
+      const x = lay.steps[i] ?? 0;
+      return { key: `s:${i}`, x, lift: pathAt(props, x) - STEP_SPOT.down, lines: step.lines, tall: STEP_SPOT.tall, half: STEP_SPOT.half, over: groundAt(props, x) + over };
+    })
+  };
+}
+
+const FOOT_ROWS = { rest: 4, tall: 14 };
 function crabPlaces(props, cols) {
   const middle = cols * FOOT_CELL.w / 2;
   return spots(props, cols).crabs.map((at) => ({ x: at.x, lift: at.lift, edge: at.x < middle ? at.half - at.x : middle * 2 - at.x - at.half }));
@@ -9463,7 +9495,7 @@ function land(ui, props, cols) {
 }
 function lifeFacts(props, cols) {
   const lay = layout(props, cols);
-  return { walked: walkedTo(props, lay), flag: lay.to + INSET.flag, marks: lay.steps.map(Math.round), isAllDone: props.steps.length > 0 && props.steps.every((step) => step.state === "done") };
+  return { walked: walkedTo(props, lay), flag: lay.flag, marks: lay.steps.map(Math.round), isAllDone: props.steps.length > 0 && props.steps.every((step) => step.state === "done") };
 }
 
 const BOX = { max: 122, margin: 8, right: 1.3 };

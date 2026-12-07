@@ -2,8 +2,8 @@ import type { ClientModule, ClientSurface, JsonValue } from 'claude-code'
 
 // The modz panel's inspector, drawn beside the page (hooks/plain-inspect.tsx): the chat rows' detail cards, each
 // hidden until the pointer rests on its row, which shares its hover group. It asks the mod for news every second and
-// a half while it is on screen; only new cards redraw it, and never the page around it. This file is loaded by
-// itself: it imports nothing of the mod's, so its props' type is written again here.
+// a half while it is on screen; only new cards redraw it, and never the page around it. Its props' type is written
+// again here as plain JSON: the hook's own (InspectProps) holds each card's tree as `unknown`.
 
 type Props = { version: number; width: number; rows: number; cards: { scope: string; tree: JsonValue }[] }
 type Local = { isSeated: true; ref: { version: number } }

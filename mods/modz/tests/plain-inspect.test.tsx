@@ -86,7 +86,7 @@ test('24 cards each at their bounds still fit a Client: the oldest go first, the
   const wide = (k: number) => Array.from({ length: 80 }, (_, n) => `${k}-${n} ${'é'.repeat(180)}`).join('\n')
   for (let i = 0; i < 24; i++) {
     const edit = { tool_use_id: `big-${i}`, tool: 'Edit', input: { file_path: `/w/src/deep/${'d'.repeat(60)}/f${i}.ts`, old_string: wide(i), new_string: wide(i + 1) }, isRunning: false, isErrored: false, isInterrupted: false }
-    await (await row($, i % 2 === 0 ? edit : call(`big-${i}`, { output: { stdout: wide(i), stderr: wide(i) } }))).unmount()
+    await (await row($, (i % 2 === 0 ? edit : call(`big-${i}`, { output: { stdout: wide(i), stderr: wide(i) } })) as ReturnType<typeof call>)).unmount()
   }
   await clock.advance(10)
   const hub = await $.ui.mount(PANE)

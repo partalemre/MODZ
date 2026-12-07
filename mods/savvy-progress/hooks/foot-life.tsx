@@ -3,18 +3,19 @@
 // day. Where the plan has walked the growth is green and in flower; ahead of it the ground is bare and grey. It is
 // astir while the session works and breathes slowly while it rests; reduced motion and a window out of sight still it.
 //
-// This file is loaded by itself, beside the page: it imports nothing of the mod's, so the few measures it shares
-// with foot-client.tsx are written again here.
+// The scene's paint and sampling come in as this module's own imports, loaded with it (hooks/foot-ink.tsx says why).
 import type { ClientModule, ClientSurface } from 'claude-code'
+
+import { FOOT_CELL as CELL, cells, half, ink as inkIn } from './foot-ink'
+import type { InkBox } from './foot-ink'
+import { FOOT_SAMPLE as SAMPLE } from './foot-lay'
 
 /** `rise`: the ground's height as foot-client.tsx samples it; `walked`, `flag`: points along the scene. */
 export type LifeProps = { cols: number; rise: number[]; walked: number; flag: number; marks: number[]; isAllDone: boolean; isNight: boolean; isLively: boolean }
 
-// As foot-client.tsx's FOOT_CELL, FOOT_SAMPLE, FOOT_ROWS.rest and its ground's top (the flat path's turf).
+// As foot-client.tsx's FOOT_ROWS.rest and its ground's top (the flat path's turf).
 // Every edge falls on a half point, as there (the window is a 2x screen), and everything is drawn about a third bigger
 // than before 2026-12-07, in step with the bigger crabs.
-const CELL = { w: 8.4, h: 17 }
-const SAMPLE = 4
 const ROWS = 4
 const TOP = 1
 // The surface is asked for a frame this often; a resting scene takes one in REST_EVERY.
@@ -31,9 +32,6 @@ type Surface = ClientSurface<Local> & { isWindowFocused?: boolean; isMotionReduc
 type Ui = Record<string, any>
 type At = { x: number; lift: number }
 
-const cells = (n: number): number => Math.round(n * 1000) / 1000
-const half = (n: number): number => Math.round(n * 2) / 2
-const HALF = 0.5
 // The same number each time for a place and a salt, between 0 and 1.
 const rnd = (i: number, salt: number): number => {
   const v = Math.sin(i * 127.1 + salt * 311.7) * 43758.5453
@@ -42,13 +40,8 @@ const rnd = (i: number, salt: number): number => {
 }
 const topAt = (props: LifeProps, x: number): number => TOP + (props.rise[Math.max(0, Math.min(props.rise.length - 1, Math.round(x / SAMPLE)))] ?? 0)
 
-function ink(ui: Ui, box: { key: string; x: number; lift: number; w: number; h: number; c: string }) {
-  const { Box } = ui
-
-  const [x, lift, wide, high] = [half(box.x), half(box.lift), Math.max(HALF, half(box.w)), Math.max(HALF, half(box.h))]
-
-  return <Box key={box.key} position="absolute" left={cells(x / CELL.w)} top={cells(ROWS - (lift + high) / CELL.h)} width={cells(wide / CELL.w)} height={cells(high / CELL.h)} backgroundColor={box.c} />
-}
+// What lives here is drawn in the scene's resting rows.
+const ink = (ui: Ui, box: InkBox) => inkIn(ui, ROWS, box)
 
 function glyph(ui: Ui, at: At & { key: string; of: keyof typeof GLYPH; c: string }) {
   const { Box, Text } = ui

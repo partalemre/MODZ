@@ -1,12 +1,22 @@
 import type { ClientModule, ClientPointerEvent, ClientSurface } from 'claude-code'
 
+import { SETTLED, card } from './foot-card'
+import type { Room } from './foot-card'
+import { FOOT_CELL, INK, ink } from './foot-ink'
+import { DOT, GRID, STEP_SPOT, crabsOf, nearest, spots } from './foot-lay'
+import type { Place, Spot } from './foot-lay'
+
+export { FOOT_CELL } from './foot-ink'
+export { FOOT_SAMPLE, nearest } from './foot-lay'
+
 // The session's scene on the message box's top edge, drawn in the surface's own cells: boxes of colour for the land,
 // the path, the crabs' pixels and the plan's marks, text for the cards. It runs beside the page, so the crabs step, a
 // new helper drops in and a card opens under the pointer with no redraw of the mod's. Everything it needs comes in
 // its props (foot.ts). It stays where it is whatever the conversation shows over it; a helper that starts while the
 // person has scrolled up climbs in from under the box, one that starts at the conversation's foot comes down from above.
 
-// This file is loaded by itself, beside the page: it imports nothing of the mod's, and foot.ts takes its types from here.
+// The engine loads it beside the page with its own imports: the scene's paint (foot-ink.tsx), its places
+// (foot-lay.tsx) and its card (foot-card.tsx). foot.ts takes its types from here.
 /** One line of a card. `meta`: quiet words after the bold name (model, thinking level); `tone`: a theme key the words
  *  take (the trade's small word); `isLive`: what it is doing right now, led by a dot in the work's ink. */
 export type FootLine = { text: string; label?: string; isBold?: boolean; meta?: string; tone?: string; isLive?: boolean }
@@ -32,46 +42,9 @@ export const FOOT_ROWS = { rest: 4, tall: 14 }
 // What stands at rest stays under this, in points over the message box: at the conversation's foot the app's last line
 // ends 54.6 pt up while Claude works (measured in the app, 2026-12-07), and the thought's pill once stood across it.
 export const FOOT_CEIL = 53
-/** The desktop's monospaced cell, in points of the page (measured in the app, 2026-12-07). */
-export const FOOT_CELL = { w: 8.4, h: 17 }
-/** The ground's shape is sampled this many points apart. */
-export const FOOT_SAMPLE = 4
-
-// The path runs flat on the box's edge, its turf a point high; the crabs stand on it. A 2-point crab of the whole
-// 26-row grid then tops out at FOOT_CEIL (the owner asked for bigger crabs, 2026-12-07; the room over the box is fixed).
-const LIFT = { path: 0, ground: 1 }
-// The steps run between these insets from the scene's ends; the flag stands past the last.
-export const INSET = { from: 26, to: 44, flag: 16 }
-// A crab's grid (30 × 28, feet at row 26) and the points one of its pixels takes.
-const GRID = { w: 30, feet: 26 }
-// A crab's `size` is the points one pixel of its grid takes (species.ts): whole and half points, so it is crisp.
-const DOT = 1
-const CRAB_PT = GRID.w * DOT
-// Two crabs stand this much of their two half-widths apart.
-const GAP = 1.1
-// A card is wide enough that a task's words seldom wrap, and no line of it takes more than two rows: with the name,
-// the job, the task, what it does, its time and its cost it still fits under the region's top.
-const CARD_COLS = 56
-const CARD_LINE_ROWS = 2
-// A card is never narrower than this, so a step's two words still read as a card.
-const CARD_MIN_COLS = 24
-// What the card's frame and padding take: rows over and under, columns left and right.
-const CARD_FRAME = { rows: 2, cols: 4 }
-// A card opens this far over the tallest crab's hat, room for its notch, so it never covers a crab.
-const CARD_OVER = 6
-// The notch under the card, pointing down at its crab: two bars of the border's ink, in points.
-const NOTCH = [{ w: 9, h: 2.5, down: 2.5 }, { w: 4, h: 2.5, down: 5 }] as const
-// A card comes in over a few frames: a little low and quiet, then where it stays (DESIGN §5: in by rising, 200 ms).
-// The surface has no fade for a Box, so the words come up from quiet to full.
-const ENTER = [{ drop: 0.6, isQuiet: true }, { drop: 0.25, isQuiet: false }, { drop: 0, isQuiet: false }] as const
-const ENTER_TICKS = 2
-const SETTLED = ENTER.length * ENTER_TICKS
-const SETTLED_FRAME = { drop: 0, isQuiet: false }
 // The surface's frame clock is asked for this often; the legs step once in STRIDE frames.
 const TICK_MS = 33
 const STRIDE = 9
-// The kinds of work's inks the strip uses (theme.ts): done, under way, and the path walked.
-export const INK = { ok: '#6FC593', okDeep: '#1F6E43', run: '#B19CF3' }
 // A card stays open this long after the pointer is found off its crab: the region grows as the card opens, and for a
 // moment that can put the pointer beside it. The owner saw a card open and shut over and over under a still pointer
 // (2026-12-07). The wait and the pad over the crab (HIT) both stand against it. Going from one crab to another is no
@@ -80,9 +53,6 @@ const AWAY_MS = 160
 // Over each crab that stands, a box no eye sees, as wide as the crab and a little taller: the pointer between its
 // legs or beside its hat is still on it. Drawn by the session crab's instance, over every crab's body.
 const HIT = { c: 'rgba(0,0,0,0.01)', under: 2, over: 8 }
-// Where the pointer finds a step's mark, in points: from this far under the path, this tall, this far to each side
-// (or half the way to the next mark, if nearer).
-const STEP_SPOT = { down: 6, tall: 12, half: 12 }
 
 // `stride`: which leg pair is up; `landed`: how many helpers have landed, so a landing draws again; `enter`: ticks
 // since the card opened, up to SETTLED. `lands`, `shown`: when each crab stands at its place, and whether it has been
@@ -91,15 +61,6 @@ type Local = { hover: string; stride: number; landed: number; enter: number; ref
 // The two the types this is checked against (Claude Code 2.1.296) do not name; absent, the window is watched and moves.
 type Surface = ClientSurface<Local> & { isWindowFocused?: boolean; isMotionReduced?: boolean }
 type Ui = Record<string, any>
-// What a drawing is laid out in: the region's columns and rows now.
-type Room = { cols: number; rows: number }
-// A place something stands, in points: along the scene, and over the box's edge.
-type Place = { x: number; lift: number }
-// `half`: how far to each side the pointer finds it; `over`: how far over the box's edge its card opens, clear of
-// the crabs that may stand there.
-type Spot = Place & { key: string; lines: FootLine[]; tall: number; half: number; over: number }
-
-const crabsOf = (props: FootProps): FootCrab[] => [props.lead, ...props.helpers]
 // The crabs this instance draws, and whether it is the one that hears the pointer (and draws the marks and the card).
 const ownCrabs = (props: FootProps): FootCrab[] => crabsOf(props).filter(crab => props.only === undefined || crab.id === props.only)
 const hears = (props: FootProps): boolean => props.only === undefined || props.only === props.lead.id
@@ -180,45 +141,6 @@ function seat(props: FootProps, surface: Surface): Local {
   return state
 }
 
-const riseAt = (props: FootProps, x: number): number => props.rise[Math.max(0, Math.min(props.rise.length - 1, Math.round(x / FOOT_SAMPLE)))] ?? 0
-export const pathAt = (props: FootProps, x: number): number => LIFT.path + riseAt(props, x)
-const groundAt = (props: FootProps, x: number): number => pathAt(props, x) + LIFT.ground
-
-// Where things stand, in points along the scene: the steps from end to end, the session crab at its step, the helpers
-// beside it on the side with more room.
-export function layout(props: FootProps, cols: number): { from: number; to: number; steps: number[]; crabs: number[] } {
-  const from = INSET.from
-  const to = Math.max(from, cols * FOOT_CELL.w - INSET.to)
-  const last = props.steps.length - 1
-  const steps = props.steps.map((_, i) => (last <= 0 ? (from + to) / 2 : from + ((to - from) * i) / last))
-  const lead = props.stand < 0 ? (from + to) / 2 : from + (to - from) * props.stand
-  const side = lead > (from + to) / 2 ? -1 : 1
-  // Each helper stands beside the one before it, as far off as the two are wide.
-  const crabs = [lead]
-  crabsOf(props).slice(1).forEach((crab, i) => crabs.push((crabs[i] ?? lead) + (side * GAP * CRAB_PT * ((crabsOf(props)[i]?.size ?? 1) + crab.size)) / 2))
-
-  return { from, to, steps, crabs }
-}
-
-// Where every crab and step is; `crabs` holds a place for each crab of the scene, whoever draws it.
-function spots(props: FootProps, cols: number): { crabs: Spot[]; steps: Spot[] } {
-  const lay = layout(props, cols)
-  const over = GRID.feet * DOT * Math.max(...crabsOf(props).map(crab => crab.size)) + CARD_OVER
-
-  return {
-    crabs: crabsOf(props).map((crab, i) => {
-      const x = lay.crabs[i] ?? 0
-
-      return { key: `c:${crab.id}`, x, lift: groundAt(props, x), lines: crab.lines, tall: GRID.feet * DOT * crab.size, half: (CRAB_PT * crab.size) / 2, over: groundAt(props, x) + over }
-    }),
-    steps: props.steps.map((step, i) => {
-      const x = lay.steps[i] ?? 0
-
-      return { key: `s:${i}`, x, lift: pathAt(props, x) - STEP_SPOT.down, lines: step.lines, tall: STEP_SPOT.tall, half: STEP_SPOT.half, over: groundAt(props, x) + over }
-    }),
-  }
-}
-
 // What the pointer can find in this instance: every crab that stands, and the plan's steps, where it hears at all.
 function heardSpots(ref: Local['ref'], all: { crabs: Spot[]; steps: Spot[] }, now: number): { crabs: Spot[]; steps: Spot[] } {
   if (!hears(ref.props)) return { crabs: [], steps: [] }
@@ -227,61 +149,58 @@ function heardSpots(ref: Local['ref'], all: { crabs: Spot[]; steps: Spot[] }, no
   return { crabs: all.crabs.filter(spot => standing.has(spot.key)), steps: all.steps }
 }
 
-// The one of these whose middle is nearest the pointer: neighbours' pads overlap, and the crab the pointer is more on wins.
-export const nearest = <T extends { x: number }>(found: readonly T[], x: number): T | undefined =>
-  found.reduce<T | undefined>((best, spot) => (best === undefined || Math.abs(x - spot.x) < Math.abs(x - best.x) ? spot : best), undefined)
+// How far a pad reaches over the box's edge: past a crab's hat by HIT.over, but at rest never past FOOT_CEIL, so the
+// conversation's last line over the scene keeps the pointer; with a card open the region is tall anyway.
+const padTop = (at: Spot, isOpen: boolean): number => Math.min(at.lift + at.tall + HIT.over, isOpen ? Infinity : FOOT_CEIL)
 
 // The thing under the pointer: a crab before the step it stands over.
 function spotAt(ref: Local['ref'], room: Room, event: ClientPointerEvent): Spot | undefined {
   const x = (event.fine?.x ?? event.x + 0.5) * FOOT_CELL.w
   const lift = (room.rows - (event.fine?.y ?? event.y + 0.5)) * FOOT_CELL.h
   const all = heardSpots(ref, spots(ref.props, room.cols), footClock.now())
-  const isOn = (spot: Spot, half: number): boolean => Math.abs(x - spot.x) <= half && lift >= spot.lift - HIT.under && lift <= spot.lift + spot.tall + HIT.over
+  const isOn = (spot: Spot, half: number): boolean => Math.abs(x - spot.x) <= half && lift >= spot.lift - HIT.under && lift <= padTop(spot, room.rows > FOOT_ROWS.rest)
   const reach = Math.min(STEP_SPOT.half, all.steps.length < 2 ? STEP_SPOT.half : Math.abs((all.steps[1]?.x ?? 0) - (all.steps[0]?.x ?? 0)) / 2)
 
   return nearest(all.crabs.filter(spot => isOn(spot, spot.half)), x) ?? nearest(all.steps.filter(spot => isOn(spot, reach)), x)
 }
 
-// One box of colour, given in points: `x` along the scene, `lift` over the box's edge to its foot.
-// A place in cells to a thousandth: a Client's drawn tree may be 100000 characters at most, and a long fraction on
-// each of a box's four sides is a third of a box.
-export const cells = (n: number): number => Math.round(n * 1000) / 1000
-/** A length in points on a half point: on the window's 2x screen every edge then falls on a device pixel. */
-export const half = (n: number): number => Math.round(n * 2) / 2
-const HALF = 0.5
+// How each part moves at the two strides, in grid pixels up: the legs lift in turn, the body bobs down, what it
+// carries behind sways down against the bob, and what it holds (any other part) dips while the body is up. Nothing
+// rises over where it stands at rest: a 2-point crab's top row already touches FOOT_CEIL (second review, 2026-12-07).
+const STEP: Record<string, [up: number, down: number]> = { la: [1, 0], lb: [0, 1], bd: [0, -1], bk: [-1, 0] }
+const HELD: [up: number, down: number] = [-1, 0]
 
-export function ink(ui: Ui, rows: number, box: { key: string; x: number; lift: number; w: number; h: number; c: string }) {
-  const { Box } = ui
-
-  const [x, lift, wide, high] = [half(box.x), half(box.lift), Math.max(HALF, half(box.w)), Math.max(HALF, half(box.h))]
-
-  return <Box key={box.key} position="absolute" left={cells(x / FOOT_CELL.w)} top={cells(rows - (lift + high) / FOOT_CELL.h)} width={cells(wide / FOOT_CELL.w)} height={cells(high / FOOT_CELL.h)} backgroundColor={box.c} />
-}
-
-// What a crab holds, by the stride: up past the body's bob and down with it, so the work shows in its hands.
-const HELD: [up: number, down: number] = [1, -1]
-
-// One crab's pixels at its size: while it works its legs step in turn, its body bobs, what it carries behind it sways
-// against the bob and what it holds is worked up and down. It does not rise under the pointer: only the session
-// crab's instance hears it, and the card's notch says whose card it is.
+// One crab's pixels at its size, stepping while it works. A part on the grid's top rows never lifts past row 0. It
+// does not rise under the pointer: only the session crab's instance hears it, and the card's notch says whose it is.
 function pixels(ui: Ui, crab: FootCrab, at: Place & { rows: number; state: Local }) {
-  const { state } = at
-  const isUp = state.stride % 2 === 0
+  const isUp = at.state.stride % 2 === 0
   const dot = DOT * crab.size
-  const STEP: Record<string, [up: number, down: number]> = { la: [1, 0], lb: [0, 1], bd: [0, -1], bk: [-1, 0] }
-  const stepOf = (group: string): number => (!crab.isMoving ? 0 : (STEP[group] ?? HELD)[isUp ? 0 : 1])
+  const stepOf = (group: string, y: number): number => (!crab.isMoving ? 0 : Math.min(y, (STEP[group] ?? HELD)[isUp ? 0 : 1]))
 
   return crab.rects.map(([x, y, wide, tall, c, group], i) =>
-    ink(ui, at.rows, { key: `${crab.id}-${i}`, x: at.x + (x - GRID.w / 2) * dot, lift: at.lift + (GRID.feet - y - tall + stepOf(group)) * dot, w: wide * dot, h: tall * dot, c }),
+    ink(ui, at.rows, { key: `${crab.id}-${i}`, x: at.x + (x - GRID.w / 2) * dot, lift: at.lift + (GRID.feet - y - tall + stepOf(group, y)) * dot, w: wide * dot, h: tall * dot, c }),
   )
 }
 
 // The session crab's thought while it works: a small pill beside its head, three dots in it, on the side its helpers
-// do not stand on, and never over the crab's own top.
-const PILL = { w: 29, h: 15, drop: 11, dot: 3, dots: [6.5, 13, 19.5] }
+// do not stand on, and never over the crab's own top. `tail`: the little bubble towards the crab, past the pill's side.
+const PILL = { w: 29, h: 15, drop: 11, dot: 3, dots: [6.5, 13, 19.5], tail: 1 }
 
-function thought(ui: Ui, rows: number, at: Spot, side: number) {
-  const pill = { x: side > 0 ? at.x + at.half : at.x - at.half - PILL.w, lift: Math.min(at.lift + at.tall - PILL.drop, FOOT_CEIL - PILL.h) }
+/** Where the thought's pill stands, in points: on `side` if it fits inside the scene, else on the other side, and at
+ *  worst held inside the scene's ends; never over FOOT_CEIL. */
+export function pillAt(at: Spot, way: { side: number; wide: number }): Place & { side: number } {
+  const xOf = (side: number): number => (side > 0 ? at.x + at.half : at.x - at.half - PILL.w)
+  const isInside = (side: number): boolean => xOf(side) - PILL.tail >= 0 && xOf(side) + PILL.w + PILL.tail <= way.wide
+  const side = [way.side, -way.side].find(isInside) ?? way.side
+  const x = Math.max(PILL.tail, Math.min(way.wide - PILL.w - PILL.tail, xOf(side)))
+
+  return { x, lift: Math.min(at.lift + at.tall - PILL.drop, FOOT_CEIL - PILL.h), side }
+}
+
+function thought(ui: Ui, at: Spot, way: { rows: number; side: number; wide: number }) {
+  const { rows } = way
+  const pill = pillAt(at, way)
+  const side = pill.side
 
   return [
     ink(ui, rows, { key: 'th1', x: pill.x + 2.5, lift: pill.lift, w: PILL.w - 5, h: PILL.h, c: 'subtle' }),
@@ -291,80 +210,6 @@ function thought(ui: Ui, rows: number, at: Spot, side: number) {
   ]
 }
 
-// The labels' column: as wide as the longest label and two cells, so the facts line up under each other.
-const labelCols = (lines: readonly FootLine[]): number => Math.max(0, ...lines.map(line => (line.label === undefined ? 0 : [...line.label].length + 2)))
-// How many cells a line's words take, and how many it has: a labelled line's words sit right of the labels' column.
-const cellsOf = (line: FootLine): number => [...line.text].length + (line.isLive === true ? 2 : 0) + (line.meta === undefined ? 0 : [...line.meta].length + 2)
-
-// Rows for each line of a card: one, and a second for a line too long for the card while the room over the crab
-// lasts, so the card's top never leaves the scene's region.
-function cardRows(spot: Spot, wide: number, room: Room): number[] {
-  let spare = Math.floor(room.rows - spot.over / FOOT_CELL.h) - CARD_FRAME.rows - spot.lines.length
-  const labels = labelCols(spot.lines)
-
-  return spot.lines.map(line => {
-    const isLong = cellsOf(line) > wide - CARD_FRAME.cols - (line.label === undefined ? 0 : labels)
-    if (!isLong || spare <= 0) return 1
-    spare -= 1
-
-    return CARD_LINE_ROWS
-  })
-}
-
-type Said = { line: FootLine; key: string; rows: number; labels: number; isQuiet: boolean }
-
-// One line of a card: the name bold with its model and thinking level quiet after it; the trade as a small word in its
-// colour; a fact as a quiet label in the labels' column and its words beside it, wrapped under themselves.
-function said(ui: Ui, { line, key, rows, labels, isQuiet }: Said) {
-  const { Box, Text } = ui
-  if (line.label === undefined) {
-    return (
-      <Text key={key} bold={line.isBold === true && !isQuiet} dimColor={isQuiet} color={isQuiet ? undefined : line.tone} maxLines={rows}>
-        {line.text}
-        {line.meta === undefined ? null : <Text dimColor bold={false}>{`  ${line.meta}`}</Text>}
-      </Text>
-    )
-  }
-
-  return (
-    <Box key={key} flexDirection="row">
-      <Box width={labels} flexShrink={0}><Text dimColor>{line.label}</Text></Box>
-      <Box flexShrink={1}>
-        <Text dimColor={isQuiet} maxLines={rows}>
-          {line.isLive === true ? <Text color={INK.run}>{'● '}</Text> : null}
-          {line.text}
-        </Text>
-      </Box>
-    </Box>
-  )
-}
-
-// The notch under the card, over its crab's middle and never past the card's own rounded corners.
-function notch(ui: Ui, rows: number, at: { x: number; bottom: number; left: number; wide: number }) {
-  const x = Math.max((at.left + 2) * FOOT_CELL.w, Math.min((at.left + at.wide - 2) * FOOT_CELL.w, at.x))
-
-  return NOTCH.map((bar, i) => ink(ui, rows, { key: `n${i}`, x: x - bar.w / 2, lift: at.bottom - bar.down, w: bar.w, h: bar.h, c: 'subtle' }))
-}
-
-// The one card, over the crab or step under the pointer and as wide as fits, coming in over its first frames.
-function card(ui: Ui, spot: Spot, at: Room & { enter: number }) {
-  const { Box } = ui
-  const labels = labelCols(spot.lines)
-  // As wide as its longest line wants, so a short card is not a wide empty box; never wider than CARD_COLS.
-  const natural = Math.max(CARD_MIN_COLS, ...spot.lines.map(line => cellsOf(line) + (line.label === undefined ? 0 : labels))) + CARD_FRAME.cols
-  const wide = Math.min(CARD_COLS, at.cols, natural)
-  const left = Math.max(0, Math.min(at.cols - wide, spot.x / FOOT_CELL.w - wide / 2))
-  const rows = cardRows(spot, wide, at)
-  const frame = ENTER[Math.min(ENTER.length - 1, Math.floor(at.enter / ENTER_TICKS))] ?? SETTLED_FRAME
-  const bottom = spot.over - frame.drop * FOOT_CELL.h
-
-  return [
-    <Box key="card" position="absolute" left={left} bottom={cells(bottom / FOOT_CELL.h)} width={wide} flexDirection="column" borderStyle="round" borderColor="subtle" backgroundColor="inverseText" paddingX={1}>
-      {spot.lines.map((line, i) => said(ui, { line, key: `l${i}`, rows: rows[i] ?? 1, labels, isQuiet: frame.isQuiet }))}
-    </Box>,
-    ...notch(ui, at.rows, { x: spot.x, bottom, left, wide }),
-  ]
-}
 
 // The thought goes away from the helpers; with none, to the side with more room.
 const thoughtSide = (crabs: Spot[], cols: number): number => {
@@ -379,8 +224,12 @@ const thoughtSide = (crabs: Spot[], cols: number): number => {
 // Client hears it only where it draws, and the marks are the land's, under the crabs (hooks/foot-land.tsx).
 // A crab's pad is `hit-<its id>`, a step's `hit-s<its place>`.
 const padKey = (key: string): string => (key.startsWith('c:') ? `hit-${key.slice(2)}` : `hit-${key.replace(':', '')}`)
-const pads = (ui: Ui, rows: number, spots: Spot[]) =>
-  spots.map(at => ink(ui, rows, { key: padKey(at.key), x: at.x - at.half, lift: Math.max(0, at.lift - HIT.under), w: at.half * 2, h: at.tall + HIT.under + HIT.over, c: HIT.c }))
+const pads = (ui: Ui, at: { rows: number; spots: Spot[]; isOpen: boolean }) =>
+  at.spots.map(spot => {
+    const lift = Math.max(0, spot.lift - HIT.under)
+
+    return ink(ui, at.rows, { key: padKey(spot.key), x: spot.x - spot.half, lift, w: spot.half * 2, h: padTop(spot, at.isOpen) - lift, c: HIT.c })
+  })
 
 const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
   const ui = surface.elements as Ui
@@ -408,8 +257,8 @@ const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
 
         return at === undefined || !isThere(ref, crab, now) ? null : pixels(ui, crab, { x: at.x, lift: at.lift, rows: room.rows, state })
       })}
-      {pads(ui, room.rows, [...heard.crabs, ...heard.steps])}
-      {props.lead.isMoving && lead !== undefined && open === undefined ? thought(ui, room.rows, lead, thoughtSide(all.crabs, cols)) : null}
+      {pads(ui, { rows: room.rows, spots: [...heard.crabs, ...heard.steps], isOpen: open !== undefined })}
+      {props.lead.isMoving && lead !== undefined && open === undefined ? thought(ui, lead, { rows: room.rows, side: thoughtSide(all.crabs, cols), wide: cols * FOOT_CELL.w }) : null}
       {open === undefined ? null : card(ui, open, { ...room, enter: state.enter })}
     </Box>
   )

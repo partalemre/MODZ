@@ -317,27 +317,52 @@ const HAIR = FOOT_CELL.h / 1000
 // Opus and Sonnet 1.5, Haiku 1 (species.ts).
 const CLASSES = ['claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5']
 const crowds = CLASSES.flatMap(model => [0, 1, 2, 3].map(n => Array.from({ length: n }, (_, i) => ({ run: run({ id: `h${i}`, look: i + 1, model, effort: 'max' }), motion: '' as const }))))
-// The tallest costume there could be: a box in the grid's top row.
-const topRow = <T extends { rects: unknown[] }>(crab: T): T => ({ ...crab, rects: [...crab.rects, [14, 0, 2, 1, '#fff', 'bd']] })
+// The tallest costume there could be: a held thing (class `it`, which bobs with the stride) in the grid's top row.
+const topRow = <T extends { rects: unknown[] }>(crab: T): T => ({ ...crab, rects: [...crab.rects, [14, 0, 2, 1, '#fff', 'it']] })
+// Every crab at work, its legs and what it holds moving with the stride.
+const walking = <T extends { rects: unknown[] }>(crab: T): T => ({ ...topRow(crab), isMoving: true })
+// How far over the box the unseen pads reach, in points.
+const padTopOf = (drawn: string): number => (FOOT_ROWS.rest - Math.min(...[...drawn.matchAll(/"key":"hit-[^"]*"[^}]*?"top":(-?[\d.]+)/g)].map(found => Number(found[1])))) * FOOT_CELL.h
+// The thought's pill as foot-client.tsx draws it: its width and the bubble past its side.
+const PILL_ROOM = 29 + 1
 
-test('client: at rest nothing stands higher than the room the app leaves over the message box, the thought beside the head and away from the helpers', () => {
+// Second review (2026-12-07): walking crabs at both strides too, the pads at rest, and the pill inside the scene.
+test('client: at rest nothing stands higher than the room the app leaves over the message box, walking or not, the thought inside the scene and away from the helpers', () => {
   for (const cols of [30, 60, 97, 122, 144]) {
     for (const at of [0, 4, 8]) {
       for (const helpers of crowds) {
         const made = footOf(scene({ steps: steps(9, at), helpers }), cols)
-        const foot = { ...made, lead: topRow(made.lead), helpers: made.helpers.map(topRow) }
-        const drawn = seated({ ...foot, only: 'lead' }).draw()
-        expect(drawn).toContain('"key":"th1"')
-        expect(topOf(drawn)).toBeLessThanOrEqual(FOOT_CEIL + HAIR)
-        for (const helper of foot.helpers) expect(topOf(seated({ ...foot, only: helper.id }).draw())).toBeLessThanOrEqual(FOOT_CEIL + HAIR)
+        const foot = { ...made, lead: walking(made.lead), helpers: made.helpers.map(walking) }
+        const lead = seated({ ...foot, only: 'lead' })
+        lead.draw()
+        for (const stride of [0, 1]) {
+          lead.surface.state = { ...lead.surface.state, stride }
+          const drawn = lead.draw()
+          expect(drawn).toContain('"key":"th1"')
+          expect(topOf(drawn)).toBeLessThanOrEqual(FOOT_CEIL + HAIR)
+          expect(padTopOf(drawn)).toBeLessThanOrEqual(FOOT_CEIL + HAIR)
+          for (const key of ['th1', 'th2', 'th3', 'th6.5', 'th13', 'th19.5']) {
+            const [left, , wide] = boxOf(drawn, key) as [number, number, number]
+            expect([key, left >= 0, left + wide <= cols + HAIR]).toEqual([key, true, true])
+          }
+          for (const helper of foot.helpers) {
+            const one = seated({ ...foot, only: helper.id })
+            one.draw()
+            one.surface.state = { ...one.surface.state, stride }
+            expect(topOf(one.draw())).toBeLessThanOrEqual(FOOT_CEIL + HAIR)
+          }
+        }
         expect(topOf(living(lifeOf({ cols, rise: foot.rise })).draw())).toBeLessThanOrEqual(FOOT_CEIL + HAIR)
-        // The pill clears the crab it belongs to and the helper beside it.
-        const [pillLeft, , pillWide] = boxOf(drawn, 'th2') as [number, number, number]
-        const lead = crabPlaces(foot, cols)[0] as { x: number }
-        const helper = crabPlaces(foot, cols)[1]
+        // The pill clears the crab it belongs to, and stands away from the helper beside it wherever that side has room.
+        const [pillLeft, , pillWide] = boxOf(lead.draw(), 'th2') as [number, number, number]
+        const [leadAt, helper] = crabPlaces(foot, cols) as { x: number }[]
+        const { x } = leadAt as { x: number }
         const mid = (pillLeft + pillWide / 2) * FOOT_CELL.w
-        expect(Math.abs(mid - lead.x)).toBeGreaterThan(20)
-        if (helper !== undefined) expect(Math.sign(mid - lead.x)).toBe(-Math.sign(helper.x - lead.x))
+        expect(Math.abs(mid - x)).toBeGreaterThan(20)
+        if (helper === undefined) continue
+        const away = -Math.sign(helper.x - x)
+        const room = away > 0 ? cols * FOOT_CELL.w - x - 15 * foot.lead.size : x - 15 * foot.lead.size
+        if (room >= PILL_ROOM) expect(Math.sign(mid - x)).toBe(away)
       }
     }
   }

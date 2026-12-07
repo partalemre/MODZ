@@ -2,7 +2,9 @@
 // edge, lit where the plan has walked, and the plan's marks on its path. Drawn by the hook, not a Client: a Client's
 // tree has a size it may not pass, and this is most of the scene's boxes. The marks are here so the crabs stand over
 // them; the session crab's Client draws an unseen pad over each, so the pointer on a mark still opens its card.
-import { FOOT_CELL, FOOT_ROWS, FOOT_SAMPLE, INK, INSET, cells, half, ink, layout, pathAt } from './foot-client'
+import { FOOT_ROWS } from './foot-client'
+import { FOOT_CELL, INK, cells, half, ink } from './foot-ink'
+import { FOOT_SAMPLE, layout, pathAt } from './foot-lay'
 import type { FootProps } from './foot-client'
 
 type Ui = Record<string, any>
@@ -93,6 +95,6 @@ export function land(ui: Ui, props: FootProps, cols: number) {
 export function lifeFacts(props: FootProps, cols: number): { walked: number; flag: number; marks: number[]; isAllDone: boolean } {
   const lay = layout(props, cols)
 
-  return { walked: walkedTo(props, lay), flag: lay.to + INSET.flag, marks: lay.steps.map(Math.round), isAllDone: props.steps.length > 0 && props.steps.every(step => step.state === 'done') }
+  return { walked: walkedTo(props, lay), flag: lay.flag, marks: lay.steps.map(Math.round), isAllDone: props.steps.length > 0 && props.steps.every(step => step.state === 'done') }
 }
 

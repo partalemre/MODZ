@@ -1,5 +1,9 @@
 import type { ClientModule, ClientSurface } from 'claude-code'
 
+// The scene's paint and the crab's grid, loaded with this module as its own imports (hooks/foot-ink.tsx says why).
+import { FOOT_CELL as CELL, INK, cells, ink } from './foot-ink'
+import { DOT, GRID } from './foot-lay'
+
 // The helpers on their way in to the foot scene (hooks/foot-hook.tsx): each comes to its place in a way of its own
 // (down under a canopy or a balloon, on a little cloud, falling with a bounce, in hops, flying in on an arc, skidding
 // in along the ground, up out of the soil), then stands. A client module of its own so that a frame of the coming is
@@ -17,17 +21,12 @@ export const ARRIVE_MS = 2600
 // It is drawn standing for this long after it lands, while the scene's own module takes it over: the same boxes at
 // the same place, so nothing blinks.
 const OVERLAP_MS = 500
-// As foot-client.tsx's cell, crab and rows: a client module imports nothing of the mod's.
-const CELL = { w: 8.4, h: 17 }
+// As foot-client.tsx's FOOT_ROWS.tall: the region a helper comes in through.
 const ROWS = 14
-const GRID = { w: 30, feet: 26 }
-// As foot-client.tsx's: a crab's `size` is the points one pixel of its grid takes.
-const DOT = 1
 const FRAME_MS = 16
 const WAYS = ['glide', 'fall', 'balloon', 'hop', 'fly', 'slide', 'cloud', 'pop'] as const
 type Way = (typeof WAYS)[number] | 'rise'
 const FROM = { above: 150, side: 240, under: 52 }
-const INK = { run: '#B19CF3' }
 const DISC = { ch: '⬤', cx: 8.75, cy: 7 }
 // The land's own band over the box's edge, in points: the path, the ground at its highest and what grows on it.
 const LAND_PT = 30
@@ -41,8 +40,6 @@ type Place = { x: number; lift: number }
 // A crab's place with how tall it stands, for what hangs over it.
 type Stood = Place & { tall: number }
 
-const cells = (n: number): number => Math.round(n * 1000) / 1000
-
 // Frames counted by the timer: the time, should the surface's realm give none.
 let frames = 0
 /** The clock the coming goes by, in milliseconds: its own object so that a test can set the time. Where the realm
@@ -53,17 +50,6 @@ export const arriveClock = {
 
     return Number.isFinite(at) && at > 0 ? at : frames * FRAME_MS
   },
-}
-
-const half = (n: number): number => Math.round(n * 2) / 2
-
-function ink(ui: Ui, rows: number, box: { key: string; x: number; lift: number; w: number; h: number; c: string }) {
-  const { Box } = ui
-
-  // Each edge on a half point, as foot-client.tsx's: a comer moves in half-point steps.
-  const [x, lift, wide, high] = [half(box.x), half(box.lift), Math.max(0.5, half(box.w)), Math.max(0.5, half(box.h))]
-
-  return <Box key={box.key} position="absolute" left={cells(x / CELL.w)} top={cells(rows - (lift + high) / CELL.h)} width={cells(wide / CELL.w)} height={cells(high / CELL.h)} backgroundColor={box.c} />
 }
 
 // A disc set in type, placed by where its middle lies in its cell (measured in the app).

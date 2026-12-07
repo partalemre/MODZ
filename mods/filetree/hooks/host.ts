@@ -43,8 +43,9 @@ export type IoHost = {
   every(ms: number, fn: () => void): Timer
   cwd(): Promise<string>
   sessionId(): Promise<string>
-  // The loop's transcript as the API reads it: the main conversation, or a subagent's by its id.
-  messages(agentId: string | undefined): Promise<readonly ApiMessage[]>
+  // The loop's transcript as the API reads it: the main conversation, or a subagent's by its id; `last`, its newest
+  // messages only ([] where the engine has no ranged read).
+  messages(agentId: string | undefined, last?: number): Promise<readonly ApiMessage[]>
   tmpdir(): Promise<string | undefined>
   osEnv(): Promise<string | undefined>
   homeEnv(): Promise<string | undefined>

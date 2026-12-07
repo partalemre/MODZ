@@ -2,10 +2,12 @@ import { atom, memberOf, read, update } from 'claude-code'
 import type { EngineInterface, Frozen, On, Register, RenderInput } from 'claude-code'
 
 import type { Prefs, SkinSlot, UsageSnap } from '../types'
+import { cachedActive, onActiveCache } from './active-cache'
 import { type AppTheme, appPainter } from './app-look'
 import { DEFAULT_PREFS } from './command'
 import { resolveSkin } from './custom'
 import { DESIGN_TOOL, runDesign } from './designer'
+import { emptyOf, guarded, passOn } from './draw-guard'
 import { EMPTY_HUB, HUB_PANE, isOwnOpen } from './hub'
 import { lookOf } from './look'
 import { opening } from './moving-look'
@@ -132,7 +134,7 @@ function viewOf($: EngineInterface, e: Frozen<RenderInput>, live: Live): View {
   const copy = (text: string) => void $.ui.copy({ text, surface: e.surface }).then(result => $.ui.toast(result.isCopied ? say().copied : say().notCopied))
 
   return {
-    active: () => activeSkin(storeOf($)),
+    active: () => cachedActive(() => activeSkin(storeOf($))),
     ui: () => $.ui.resolve(e),
     look: (active, isCopying = false) => lookOf({ ui: $.ui.resolve(e), active, surface: e.surface, ...(isCopying ? { copy } : {}) }),
     cwd: () => $.session.cwd(),
@@ -282,18 +284,19 @@ function onCommands(on: On, live: Live): void {
   )
 }
 
+// Each draw settles at its signal, and one that fails leaves the row to those beneath (draw-guard.tsx).
 function onRenders(on: On, live: Live): void {
-  on('ui.render', { component: 'Pane', requestId: SETTINGS }, ($, e) => settingsView(paneOf($, e), e))
-  on('ui.render', { component: 'Pane', requestId: GALLERY }, ($, e) => galleryView({ view: viewOf($, e, live), e, back: () => void openSettings($, true) }))
-  on('ui.render', { component: 'ToolUse' }, ($, e, next) => toolUseView({ view: viewOf($, e, live), e, pass: next }))
-  on('ui.render', { component: 'ToolGroup' }, ($, e, next) => toolGroupView({ view: viewOf($, e, live), e, pass: next }))
-  on('ui.render', { component: 'ToolResult' }, ($, e, next) => toolResultView({ view: viewOf($, e, live), e, pass: next }))
-  on('ui.render', { component: 'UserMessage' }, ($, e, next) => userMessageView({ view: viewOf($, e, live), e, pass: next }))
-  on('ui.render', { component: 'AssistantMessage' }, ($, e, next) => replyView({ view: viewOf($, e, live), e, pass: next }))
-  on('ui.render', { component: 'Spinner' }, ($, e, next) => spinnerView({ view: viewOf($, e, live), e, pass: next }))
-  on('ui.render', { component: 'TurnDuration' }, ($, e, next) => turnDurationView({ view: viewOf($, e, live), e, pass: next }))
-  on('ui.render', { component: 'AbovePrompt' }, ($, e, next) => abovePromptView({ view: viewOf($, e, live), e, pass: next }))
-  on('ui.render', { component: 'AskUserQuestion' }, ($, e, next) => askView({ view: viewOf($, e, live), e, pass: next }))
+  on('ui.render', { component: 'Pane', requestId: SETTINGS }, ($, e, next) => guarded(next.signal, () => settingsView(paneOf($, e), e), () => emptyOf($, e))).catch(passOn)
+  on('ui.render', { component: 'Pane', requestId: GALLERY }, ($, e, next) => guarded(next.signal, () => galleryView({ view: viewOf($, e, live), e, back: () => void openSettings($, true) }), () => emptyOf($, e))).catch(passOn)
+  on('ui.render', { component: 'ToolUse' }, ($, e, next) => guarded(next.signal, () => toolUseView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn)
+  on('ui.render', { component: 'ToolGroup' }, ($, e, next) => guarded(next.signal, () => toolGroupView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn)
+  on('ui.render', { component: 'ToolResult' }, ($, e, next) => guarded(next.signal, () => toolResultView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn)
+  on('ui.render', { component: 'UserMessage' }, ($, e, next) => guarded(next.signal, () => userMessageView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn)
+  on('ui.render', { component: 'AssistantMessage' }, ($, e, next) => guarded(next.signal, () => replyView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn)
+  on('ui.render', { component: 'Spinner' }, ($, e, next) => guarded(next.signal, () => spinnerView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn)
+  on('ui.render', { component: 'TurnDuration' }, ($, e, next) => guarded(next.signal, () => turnDurationView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn)
+  on('ui.render', { component: 'AbovePrompt' }, ($, e, next) => guarded(next.signal, () => abovePromptView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn)
+  on('ui.render', { component: 'AskUserQuestion' }, ($, e, next) => guarded(next.signal, () => askView({ view: viewOf($, e, live), e, pass: next }), () => emptyOf($, e))).catch(passOn)
 }
 
 // The app's own colours follow the skin while `app` is on (app-look.ts). Every way the prefs change (the load,
@@ -333,4 +336,5 @@ export const register: Register = on => {
   onCommands(on, live)
   onRenders(on, live)
   onAppLook(on)
+  onActiveCache(on)
 }

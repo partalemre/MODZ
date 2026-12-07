@@ -3,6 +3,7 @@ import type { AgentInfo, EngineInterface } from 'claude-code'
 
 import type { AgentRun, CrewSpot, CrewTally } from '../types'
 import { FINAL, kindOf, withStates } from './crew-state'
+import { syncPlaces } from './crew-rows'
 import { isSame } from './same'
 import { MAX_RUNS } from './state'
 
@@ -15,6 +16,7 @@ import { MAX_RUNS } from './state'
 // State refs live in each file that reads them: the scan follows literals, not imports.
 const agents = atom({ plugin: 'savvy-progress', key: 'agents' } as const, [])
 const crewIndex = atom({ plugin: 'savvy-progress', key: 'crewIndex' } as const, [])
+const crewRow = atom({ plugin: 'savvy-progress', key: 'crewRow' } as const, '')
 const crewGone = atom({ plugin: 'savvy-progress', key: 'crewGone' } as const, { done: 0, failed: 0, stopped: 0, ended: 0 })
 const crewGoneIds = atom({ plugin: 'savvy-progress', key: 'crewGoneIds' } as const, [] as string[])
 
@@ -77,10 +79,21 @@ async function syncCard($: EngineInterface, run: AgentRun): Promise<void> {
   written.set(run.id, card)
 }
 
-/** Brings the index and the changed helpers' cards in line with `list`; a dropped helper's card is emptied. */
-async function syncCrew($: EngineInterface, list: readonly AgentRun[], gone: readonly AgentRun[] = []): Promise<void> {
+// The placement as stored: which helpers stand where, and the newest row of the main loop's work.
+const storedPlacement = async ($: EngineInterface) => ({ index: await read($, crewIndex), newest: await read($, crewRow) })
+
+/**
+ * Brings the index, the rows' places and the changed helpers' cards in line with `list`, the newest row moved to `row`
+ * when given (in the same pass, so a helper born on its row is placed once); a dropped helper's card is emptied.
+ */
+async function syncCrew($: EngineInterface, list: readonly AgentRun[], moves: { gone: readonly AgentRun[]; row?: string }): Promise<void> {
+  const { gone } = moves
   const index = crewIndexOf(list)
-  if (!isSame(index, await read($, crewIndex))) await update($, crewIndex, () => index)
+  const stored = await storedPlacement($)
+  const newest = moves.row ?? stored.newest
+  if (!isSame(index, stored.index)) await update($, crewIndex, () => index)
+  if (newest !== stored.newest) await update($, crewRow, () => newest)
+  await syncPlaces($, { index, newest }, stored)
   for (const run of list) if (run.isMain !== true) await syncCard($, run)
   for (const run of gone) {
     await $.state.set({ plugin: 'savvy-progress', key: 'crewCard', id: run.id }, null)
@@ -91,7 +104,7 @@ async function syncCrew($: EngineInterface, list: readonly AgentRun[], gone: rea
 // Writes started so far: one that settles after a newer one started wrote an older list's index and cards.
 let started = 0
 
-async function writeNow($: EngineInterface, fn: (list: AgentRun[]) => AgentRun[]): Promise<AgentRun[]> {
+async function writeNow($: EngineInterface, fn: (list: AgentRun[]) => AgentRun[], row?: string): Promise<AgentRun[]> {
   const mine = ++started
   isBehind = true
   const at = await $.clock.now()
@@ -105,7 +118,7 @@ async function writeNow($: EngineInterface, fn: (list: AgentRun[]) => AgentRun[]
     await update($, crewGone, tally => tallied(tally, gone))
     await update($, crewGoneIds, ids => [...ids, ...gone.map(run => run.agentId ?? run.id)].slice(-GONE_IDS_MAX))
   }
-  await syncCrew($, next, gone)
+  await syncCrew($, next, { gone, row })
   // A late one (it outlived WRITE_WAIT_MS) leaves the beat to bring the cards back in line with the list.
   isBehind = mine !== started
   return next
@@ -128,11 +141,31 @@ const settledOrLate = ($: EngineInterface, before: Promise<unknown>): Promise<vo
     })
   })
 
-/** The one way the agents list is written: in order, each run's state with it, the rows' index and cards after it. */
-export function writeAgents($: EngineInterface, fn: (list: AgentRun[]) => AgentRun[]): Promise<AgentRun[]> {
-  const turn = settledOrLate($, tail).then(() => writeNow($, fn))
+// Each write starts once the one before it settled: an older placement never lands after a newer one.
+function queued<T>($: EngineInterface, work: () => Promise<T>): Promise<T> {
+  const turn = settledOrLate($, tail).then(work)
   tail = turn.catch(() => undefined)
   return turn
+}
+
+/**
+ * The one way the agents list is written: in order, each run's state with it, the rows' index and cards after it.
+ * `row`: the main loop's newest row, where the helpers at work now stand, moved in the same write.
+ */
+export function writeAgents($: EngineInterface, fn: (list: AgentRun[]) => AgentRun[], row?: string): Promise<AgentRun[]> {
+  return queued($, () => writeNow($, fn, row))
+}
+
+async function moveNow($: EngineInterface, row: string): Promise<void> {
+  const stored = await storedPlacement($)
+  if (stored.newest === row) return
+  await update($, crewRow, () => row)
+  await syncPlaces($, { index: stored.index, newest: row }, stored)
+}
+
+/** The main loop's newest row moved (its own call, or its words): the helpers at work stand there now. */
+export function moveCrew($: EngineInterface, row: string): Promise<void> {
+  return queued($, () => moveNow($, row))
 }
 
 /**

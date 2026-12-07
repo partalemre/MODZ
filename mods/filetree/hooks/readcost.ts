@@ -58,14 +58,20 @@ function blockOf(b: ApiBlock): Block {
 
 const blocksOf = (m: ApiMessage | undefined): ApiBlock[] => (m && Array.isArray(m.content) ? [...m.content] : [])
 
+/** Where the step's results begin: the first of the run of user messages that holds the newest of them; -1 if none. */
+export function resultsStart(messages: readonly ApiMessage[], ids: readonly string[]): number {
+  const at = messages.findLastIndex(m => m.role === 'user' && blocksOf(m).some(b => b.type === 'tool_result' && ids.includes(String(b.tool_use_id))))
+  let start = at
+  while (start > 0 && messages[start - 1]?.role === 'user') start--
+  return start
+}
+
 // What the step put into the prompt: the user messages between its own answer and the next one, found by the
 // results' ids so it reads the same whenever the transcript is asked. Null when the results are gone (compacted).
 export function addedOf(messages: readonly ApiMessage[], ids: readonly string[]): Added | null {
-  const at = messages.findLastIndex(m => m.role === 'user' && blocksOf(m).some(b => b.type === 'tool_result' && ids.includes(String(b.tool_use_id))))
-  if (at < 0) return null
-  let start = at
-  while (start > 0 && messages[start - 1]?.role === 'user') start--
-  let end = at
+  const start = resultsStart(messages, ids)
+  if (start < 0) return null
+  let end = start
   while (end + 1 < messages.length && messages[end + 1]?.role === 'user') end++
   const answer = messages[start - 1]
   const hasThinking = blocksOf(answer).some(b => b.type === 'thinking' || b.type === 'redacted_thinking')

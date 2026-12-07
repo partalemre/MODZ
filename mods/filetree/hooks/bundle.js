@@ -852,14 +852,18 @@ function blockOf(b) {
   return { id: "", chars: 0, isOpaque: true };
 }
 const blocksOf = (m) => m && Array.isArray(m.content) ? [...m.content] : [];
-function addedOf(messages, ids) {
+function resultsStart(messages, ids) {
   const at = messages.findLastIndex((m) => m.role === "user" && blocksOf(m).some((b) => b.type === "tool_result" && ids.includes(String(b.tool_use_id))));
-  if (at < 0)
-    return null;
   let start = at;
   while (start > 0 && messages[start - 1]?.role === "user")
     start--;
-  let end = at;
+  return start;
+}
+function addedOf(messages, ids) {
+  const start = resultsStart(messages, ids);
+  if (start < 0)
+    return null;
+  let end = start;
   while (end + 1 < messages.length && messages[end + 1]?.role === "user")
     end++;
   const answer = messages[start - 1];
@@ -4722,11 +4726,16 @@ function takeReads(agentId) {
   loop.pending = [];
   return reads;
 }
+const RECENT_MESSAGES = 40;
+async function addedFor(h, agentId, ids) {
+  const recent = await h.messages(agentId, RECENT_MESSAGES);
+  return addedOf(resultsStart(recent, ids) > 0 ? recent : await h.messages(agentId), ids);
+}
 async function measure(h, step) {
   const { reads, agentId, grown } = step;
   if (reads.length === 0)
     return;
-  const added = grown > 0 ? addedOf(await h.messages(agentId), reads.map((r) => r.id)) : null;
+  const added = grown > 0 ? await addedFor(h, agentId, reads.map((r) => r.id)) : null;
   const costs = attribute({ reads, added, grown }, mem.rate);
   mem.rate = rateAfter(mem.rate, { added, grown });
   await noteCosts(h, costs);
@@ -5204,8 +5213,8 @@ function ioOf($) {
     every: (ms, fn) => $.clock.every(ms, fn),
     cwd: () => $.session.cwd(),
     sessionId: () => $.session.id(),
-    messages: async (agentId) => {
-      const found = await $.session.messages(agentId ? { agentId, as: "api" } : { as: "api" });
+    messages: async (agentId, last) => {
+      const found = await $.session.messages({ ...agentId ? { agentId } : {}, as: "api", ...last === undefined ? {} : { last } }).catch(() => []);
       return Array.isArray(found) ? found : [];
     },
     tmpdir: () => $.env.get("TMPDIR"),

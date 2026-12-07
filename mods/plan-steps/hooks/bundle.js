@@ -3143,14 +3143,37 @@ function replayDesk(calls, opts) {
   }, []);
 }
 
+const DESK_PLAN = "mcp__ccd_turn__update_plan";
+const DESK_WRAP_UP = "mcp__ccd_turn__wrap_up";
+const RECENT_ROWS = 200;
+const deskCallsOf = (messages, skipId) => messages.flatMap((message) => message.role === "assistant" ? message.toolUses ?? [] : []).filter((use) => (use.tool === DESK_PLAN || use.tool === DESK_WRAP_UP) && use.tool_use_id !== skipId && use.isError !== true).map((use) => ({ isWrapUp: use.tool === DESK_WRAP_UP, plan: use.input }));
+function fromWholeList(calls) {
+  const at = calls.findLastIndex((call) => !call.isWrapUp && Array.isArray(call.plan.items));
+  return at === -1 ? null : calls.slice(at);
+}
+async function deskCalls($, skipId) {
+  const recent = await $.session.messages({ last: RECENT_ROWS }).catch(() => null);
+  const calls = recent === null || "deny" in recent ? null : fromWholeList(deskCallsOf(recent, skipId));
+  if (calls !== null)
+    return calls;
+  const all = await $.session.messages();
+  return "deny" in all ? [] : deskCallsOf(all, skipId);
+}
+async function deskTasks($, skipId, isTurnOver = false) {
+  try {
+    return replayDesk(await deskCalls($, skipId), { isTurnOver });
+  } catch (error) {
+    $.ui.log(`plan-steps: transcript not readable (${error instanceof Error ? error.message : "unknown"})`, { to: "debug" });
+    return [];
+  }
+}
+
 const docAtom = atom({ plugin: "plan-steps", key: "doc" }, null);
 const tasksAtom = atom({ plugin: "plan-steps", key: "tasks" }, []);
 const tracksAtom = atom({ plugin: "plan-steps", key: "tracks" }, {});
 const EDIT_TOOLS = ["Edit", "Write", "MultiEdit", "NotebookEdit"];
 const FILE_TOOLS = ["Read", ...EDIT_TOOLS];
 const LIVE_AGENT = ["async_launched", "teammate_spawned"];
-const DESK_PLAN = "mcp__ccd_turn__update_plan";
-const DESK_WRAP_UP = "mcp__ccd_turn__wrap_up";
 const hubRef = { plugin: "plan-steps", key: "hub" };
 const flags = { cwd: "", isWrapUpPending: false, isDeskList: false, isStatusLine: false, isSettled: false, touchedAt: -1, quiet: null, status: null };
 function showStatus($, text) {
@@ -3245,16 +3268,6 @@ async function afterFile($, call) {
     await offerDoc($, fileDoc(path, await $.fs.read(path)), !EDIT_TOOLS.includes(call.tool));
   } catch (error) {
     $.ui.log(`plan-steps: could not read ${baseName(path)} (${error instanceof Error ? error.message : "unknown"})`, { to: "debug" });
-  }
-}
-async function deskTasks($, skipId, isTurnOver = false) {
-  try {
-    const uses = (await $.session.messages()).flatMap((message) => message.role === "assistant" ? message.toolUses ?? [] : []);
-    const calls = uses.filter((use) => (use.tool === DESK_PLAN || use.tool === DESK_WRAP_UP) && use.tool_use_id !== skipId && use.isError !== true);
-    return replayDesk(calls.map((use) => ({ isWrapUp: use.tool === DESK_WRAP_UP, plan: use.input })), { isTurnOver });
-  } catch (error) {
-    $.ui.log(`plan-steps: transcript not readable (${error instanceof Error ? error.message : "unknown"})`, { to: "debug" });
-    return [];
   }
 }
 async function afterTasks($, call, ran) {

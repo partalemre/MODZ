@@ -217,6 +217,12 @@ export type AgentRun = {
 /** Where a helper stands in the conversation, for its rows (hooks/crew-view.ts): no words, no tools. */
 export type CrewSpot = { id: string; toolUseId?: string; status: AgentStatus; kind?: CrewKind }
 
+/** A helper standing at one row: its place in the index (`rank`) and whether its crab is one of those that move. */
+export type PlacedSpot = CrewSpot & { rank: number; isMoving: boolean }
+
+/** The helpers standing at one row (hooks/crew-rows.ts); `row` is the row's whole key, a message's for words. */
+export type CrewPlace = { row: string; spots: PlacedSpot[] }
+
 /** The agents the main loop launched for the current request. */
 export type Job = {
   agentIds: string[]
@@ -343,6 +349,9 @@ declare module 'claude-code' {
       // read these, not the whole agents list, so a helper's call redraws its own card only.
       crewIndex: CrewSpot[]
       crewCard: StateFamily<AgentRun | null>
+      // The helpers standing at each row, by the row's key: a row reads its own, so a helper's move redraws the rows
+      // it left and reached, never the rest of the conversation (hooks/crew-rows.ts).
+      crewAt: StateFamily<CrewPlace | null>
       // Helpers dropped from the list past its cap, by how they ended: "Bu sohbette" still counts them.
       crewGone: CrewTally
       // Their ids (the newest GONE_IDS_MAX), so the engine's list never brings one back as new (hooks/crew-view.ts).

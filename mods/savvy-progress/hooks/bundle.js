@@ -3979,12 +3979,12 @@ const HOME = { plugin: "savvy-progress", key: "home" };
 const TEAM_SHOWN = { plugin: "savvy-progress", key: "teamShown" };
 const ZONE_TAB = "/usr/share/zoneinfo/zone.tab";
 let placeFound;
-const placeOf = async ($) => placeFromText(await $.env.get("MODZ_PLACE")) ?? placeOfZone(await $.fs.read(ZONE_TAB), Intl.DateTimeFormat().resolvedOptions().timeZone);
+const placeOf$1 = async ($) => placeFromText(await $.env.get("MODZ_PLACE")) ?? placeOfZone(await $.fs.read(ZONE_TAB), Intl.DateTimeFormat().resolvedOptions().timeZone);
 let weatherSeen = { at: 0, kind: undefined };
 async function askWeather($) {
   if (await $.env.get("MODZ_WEATHER") !== "on")
     return;
-  const place = await (placeFound ??= placeOf($));
+  const place = await (placeFound ??= placeOf$1($));
   if (place === undefined)
     return;
   const kind = weatherOfText((await $.http.fetch(weatherUrl(place))).text);
@@ -4011,7 +4011,7 @@ async function isWorldAsked($) {
 const stripIo = ($) => ({
   usage: () => $.session.usage(),
   now: () => $.clock.now(),
-  place: () => placeFound ??= placeOf($),
+  place: () => placeFound ??= placeOf$1($),
   weather: async () => weatherOf($, await $.clock.now()),
   plan: async () => (await $.state.get({ plugin: "plan-steps", key: "tasks" })).value,
   isHubOn: async () => (await $.state.get({ plugin: "modz", key: "isOn" })).value === true,
@@ -5188,7 +5188,7 @@ const tspan = (l) => {
   const cls = l.tone ?? "ct";
   return `${label}<tspan class="${cls}"${l.isBold ? ' font-weight="600"' : ""}>${xml(l.text)}</tspan>`;
 };
-function placed(target, size, box) {
+function placed$1(target, size, box) {
   const right = box.width - (target.x + target.halfW + GAP$1) - EDGE$2;
   const left = target.x - target.halfW - GAP$1 - EDGE$2;
   const x = right >= size.w || right >= left ? target.x + target.halfW + GAP$1 : target.x - target.halfW - GAP$1 - size.w;
@@ -5202,7 +5202,7 @@ function cardSvg(id, lines, target, box) {
   const w = Math.ceil(Math.min(MAX_W$1, room, natural));
   const laid = lay(lines, w - PAD$2.x * 2);
   const h = laid.length * LINE + PAD$2.y * 2 - 2;
-  const at = placed(target, { w, h }, box);
+  const at = placed$1(target, { w, h }, box);
   const text = laid.map((l, i) => `<text x="${PAD$2.x}" y="${PAD$2.y + 11.5 + i * LINE}">${tspan(l)}</text>`).join("");
   return `<g class="cd cd-${id}" transform="translate(${at.x.toFixed(1)},${at.y.toFixed(1)})"><rect class="cbg" width="${w}" height="${h}" rx="${RADIUS}" filter="url(#csh)"/><g font-family="${FONT}" font-size="${SIZE}">${text}</g></g>`;
 }
@@ -5494,7 +5494,7 @@ const offsetOf = (k, isLeadThere) => {
   const fan = Math.ceil(k / 2);
   return k === 0 ? 0 : (k % 2 === 1 ? 1 : -1) * fan * (W + SPACE);
 };
-function placesOf(spec) {
+function placesOf$1(spec) {
   const shown = spec.helpers.slice(-SHOWN);
   const counts = new Map;
   return shown.map((helper) => {
@@ -5554,7 +5554,7 @@ function crewSvg(spec) {
   let svg = "";
   let hovers = "";
   const keys = [];
-  for (const { helper, x } of placesOf(spec)) {
+  for (const { helper, x } of placesOf$1(spec)) {
     const { run } = helper;
     const isAtWork = isWorking$1(run) && !isLeaving(helper);
     const body = crab$4(-W / 2, -FEET$1 * SCALE, { ...dressOf(run), look: lookOf$1(run), isWalking: isAtWork && IS_HANDS_ON[run.lastKind ?? "other"], isBusy: isAtWork, scale: SCALE });
@@ -6096,7 +6096,8 @@ async function stripOf(io, ui, site) {
     }, stripText(facts));
   }
   const { Box, Svg } = ui;
-  const width = Math.floor((site.cols || DEFAULT_COLS$2) * PX_PER_COL$1);
+  const cols = Number.isFinite(site.cols) && site.cols > 0 ? site.cols : DEFAULT_COLS$2;
+  const width = Math.floor(cols * PX_PER_COL$1);
   const spec = await sceneSpecOf(io, facts, width);
   const scene = sceneSvg({ ...spec, lead: leadOf(facts, spec) });
   const presses = pressesOf(io, facts);
@@ -6303,8 +6304,76 @@ function onDispatch(on) {
   }).catch(($, e, next) => next(e));
 }
 
-const agents$6 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const crewIndex$1 = atom({ plugin: "savvy-progress", key: "crewIndex" }, []);
+const crewRow$1 = atom({ plugin: "savvy-progress", key: "crewRow" }, "");
+const isAtWork = (run) => run.kind === undefined ? run.status === "running" : run.kind === "working";
+function crewAt(list, rows, newest) {
+  const helpers = list.filter((run) => run.isMain !== true);
+  const isHere = (run) => run.toolUseId !== undefined && rows.includes(run.toolUseId);
+  const atWork = helpers.filter(isAtWork);
+  const following = newest === "" ? atWork.filter(isHere) : rows.includes(newest) ? atWork : [];
+  return [...following, ...helpers.filter((run) => !isAtWork(run) && isHere(run))];
+}
+const MOVING_MAX = 4;
+const movingOf = (index) => new Set(index.filter(isAtWork).slice(-MOVING_MAX).map((spot) => spot.id));
+const WORDS_TAIL = 24;
+const wordsOf$1 = (row) => row.slice(KEY_MARK.length);
+const isShortWords = (row) => row.startsWith(KEY_MARK) && wordsOf$1(row).length < WORDS_TAIL;
+const rowKeyOf = (row) => row.startsWith(KEY_MARK) ? KEY_MARK + wordsOf$1(row).slice(-WORDS_TAIL) : row;
+function placesOf(index, newest) {
+  const moving = movingOf(index);
+  const places = new Map;
+  const put = (row, spot, rank) => {
+    const key = rowKeyOf(row);
+    places.set(key, { row, spots: [...places.get(key)?.spots ?? [], { ...spot, rank, isMoving: moving.has(spot.id) }] });
+  };
+  index.forEach((spot, rank) => {
+    const row = newest === "" ? spot.toolUseId : newest;
+    if (isAtWork(spot) && row !== undefined)
+      put(row, spot, rank);
+  });
+  index.forEach((spot, rank) => {
+    if (!isAtWork(spot) && spot.toolUseId !== undefined)
+      put(spot.toolUseId, spot, rank);
+  });
+  return places;
+}
+const placeOf = async ($, key) => (await $.state.get({ plugin: "savvy-progress", key: "crewAt", id: key })).value ?? null;
+async function standingAt($, rows) {
+  const places = await Promise.all(rows.map((row) => placeOf($, row)));
+  return places.flatMap((place) => place?.spots ?? []).sort((a, b) => Number(isAtWork(b)) - Number(isAtWork(a)) || a.rank - b.rank);
+}
+async function standingAtWords($, row) {
+  const place = await placeOf($, rowKeyOf(row));
+  return place !== null && isNewestWords(row, place.row) ? place.spots : [];
+}
+async function sharedAt($, row) {
+  const [index, newest] = [await read($, crewIndex$1), await read($, crewRow$1)];
+  const moving = movingOf(index);
+  return crewAt(index, [isNewestWords(row, newest) ? newest : row], newest).map((spot, rank) => ({ ...spot, rank, isMoving: moving.has(spot.id) }));
+}
+let placed;
+async function setPlace($, key, place) {
+  await $.state.set({ plugin: "savvy-progress", key: "crewAt", id: key }, place);
+  if (place === null)
+    placed?.delete(key);
+  else
+    placed?.set(key, place);
+}
+async function syncPlaces($, now, stored) {
+  placed ??= new Map([...placesOf(stored.index, stored.newest).keys()].map((key) => [key, undefined]));
+  const next = placesOf(now.index, now.newest);
+  for (const key of [...placed.keys()])
+    if (!next.has(key))
+      await setPlace($, key, null);
+  for (const [key, place] of next)
+    if (!isSame(place, placed.get(key)))
+      await setPlace($, key, place);
+}
+
+const agents$6 = atom({ plugin: "savvy-progress", key: "agents" }, []);
+const crewIndex = atom({ plugin: "savvy-progress", key: "crewIndex" }, []);
+const crewRow = atom({ plugin: "savvy-progress", key: "crewRow" }, "");
 const crewGone$1 = atom({ plugin: "savvy-progress", key: "crewGone" }, { done: 0, failed: 0, stopped: 0, ended: 0 });
 const crewGoneIds = atom({ plugin: "savvy-progress", key: "crewGoneIds" }, []);
 const GONE_IDS_MAX = 500;
@@ -6343,10 +6412,17 @@ async function syncCard($, run) {
   await $.state.set({ plugin: "savvy-progress", key: "crewCard", id: run.id }, card);
   written.set(run.id, card);
 }
-async function syncCrew($, list, gone = []) {
+const storedPlacement = async ($) => ({ index: await read($, crewIndex), newest: await read($, crewRow) });
+async function syncCrew($, list, moves) {
+  const { gone } = moves;
   const index = crewIndexOf(list);
-  if (!isSame(index, await read($, crewIndex$1)))
-    await update($, crewIndex$1, () => index);
+  const stored = await storedPlacement($);
+  const newest = moves.row ?? stored.newest;
+  if (!isSame(index, stored.index))
+    await update($, crewIndex, () => index);
+  if (newest !== stored.newest)
+    await update($, crewRow, () => newest);
+  await syncPlaces($, { index, newest }, stored);
   for (const run of list)
     if (run.isMain !== true)
       await syncCard($, run);
@@ -6356,7 +6432,7 @@ async function syncCrew($, list, gone = []) {
   }
 }
 let started = 0;
-async function writeNow($, fn) {
+async function writeNow($, fn, row) {
   const mine = ++started;
   isBehind = true;
   const at = await $.clock.now();
@@ -6370,7 +6446,7 @@ async function writeNow($, fn) {
     await update($, crewGone$1, (tally) => tallied(tally, gone));
     await update($, crewGoneIds, (ids) => [...ids, ...gone.map((run) => run.agentId ?? run.id)].slice(-GONE_IDS_MAX));
   }
-  await syncCrew($, next, gone);
+  await syncCrew($, next, { gone, row });
   isBehind = mine !== started;
   return next;
 }
@@ -6383,12 +6459,25 @@ const settledOrLate = ($, before) => new Promise((resolve) => {
     resolve();
   });
 });
-function writeAgents($, fn) {
-  const turn = settledOrLate($, tail).then(() => writeNow($, fn));
+function queued($, work) {
+  const turn = settledOrLate($, tail).then(work);
   tail = turn.catch(() => {
     return;
   });
   return turn;
+}
+function writeAgents($, fn, row) {
+  return queued($, () => writeNow($, fn, row));
+}
+async function moveNow($, row) {
+  const stored = await storedPlacement($);
+  if (stored.newest === row)
+    return;
+  await update($, crewRow, () => row);
+  await syncPlaces($, { index: stored.index, newest: row }, stored);
+}
+function moveCrew($, row) {
+  return queued($, () => moveNow($, row));
 }
 async function withoutGone($, roster) {
   const ids = await read($, crewGoneIds);
@@ -6595,7 +6684,6 @@ const flow$3 = atom({ plugin: "savvy-progress", key: "flow" }, null);
 const job$2 = atom({ plugin: "savvy-progress", key: "job" }, null);
 const now = atom({ plugin: "savvy-progress", key: "now" }, 0);
 const tasks$2 = atom({ plugin: "savvy-progress", key: "tasks" }, []);
-const crewRow$1 = atom({ plugin: "savvy-progress", key: "crewRow" }, "");
 const NO_ROW = /^mcp__(ccd_|savvy-progress__)/;
 const limit$2 = atom({ plugin: "savvy-progress", key: "limit" }, null);
 const launchEffort = new Map;
@@ -6657,14 +6745,13 @@ function onLaunches(on) {
       return started;
     const at = await stamp($);
     const id = started.agentId ?? e.tool_use_id;
-    if (!e.parentAgentId && e.tool_use_id)
-      await update($, crewRow$1, () => e.tool_use_id);
     const spawn = { id, agentId: started.agentId, toolUseId: e.tool_use_id, parentId: e.parentAgentId, at };
     const who = { type: e.subagentType, description: e.description, brief: e.prompt, model: started.model, effort: launchEffort.get(e.tool_use_id) };
     const plan = e.parentAgentId ? undefined : await planOf($).catch(() => {
       return;
     });
-    await writeAgents($, (list) => addRun(list, { ...spawn, ...who, planStep: planStepOf(plan) }));
+    const row = e.parentAgentId || !e.tool_use_id ? undefined : e.tool_use_id;
+    await writeAgents($, (list) => addRun(list, { ...spawn, ...who, planStep: planStepOf(plan) }), row);
     if (!e.parentAgentId) {
       const main = (await read($, agents$3)).find((a) => a.isMain === true && isOpen(a))?.description;
       const asked = main === t().mainTask ? undefined : main;
@@ -6707,9 +6794,9 @@ function onActivity(on) {
     const id = typeof call.tool_use_id === "string" ? call.tool_use_id : undefined;
     const isModelCall = next.origin.plugin === "engine";
     const list = await read($, agents$3);
-    const isNewRow = isModelCall && agentId === undefined && id !== undefined && !NO_ROW.test(name) && await read($, crewRow$1) !== id;
+    const isNewRow = isModelCall && agentId === undefined && id !== undefined && !NO_ROW.test(name);
     if (isNewRow && list.some((a) => a.isMain !== true && isWorking$1(a)))
-      await update($, crewRow$1, () => id ?? "");
+      await moveCrew($, id);
     const isTracked = isModelCall && name !== STEP_TOOL && list.some((a) => a.agentId === who);
     const at = await $.clock.now();
     const closeCall = isTracked ? trackCall($, who, { call, at, id }) : undefined;
@@ -6771,11 +6858,10 @@ function onSteps(on) {
       await update($, tally, (x) => ({ ...NO_TALLY, ...x, tokens: (x?.tokens ?? 0) + tokensOf(usage) }));
     const step = { answer: result.answer, calls: result.toolUses.length, sentAt: sent };
     const wrote = e.agentId ? "" : textKey(result.answer);
-    if (wrote !== "" && (await read($, agents$3)).some((a) => a.isMain !== true && isWorking$1(a)))
-      await update($, crewRow$1, () => wrote);
+    const row = wrote !== "" && (await read($, agents$3)).some((a) => a.isMain !== true && isWorking$1(a)) ? wrote : undefined;
     const isAnswer = e.agentId !== undefined && result.stopReason === "end_turn" && result.toolUses.length === 0;
     const stepped = (a) => heard({ ...withReason(facts ? stepUsage(a, facts) : a, step), stepAt: undefined }, at);
-    await writeAgents($, (list) => patchRun(list, agentId, (a) => isAnswer ? endRun(stepped(a), { reason: "answer", at, answer: result.answer }) : stepped(a)));
+    await writeAgents($, (list) => patchRun(list, agentId, (a) => isAnswer ? endRun(stepped(a), { reason: "answer", at, answer: result.answer }) : stepped(a)), row);
     return result;
   });
   on("turn.complete", async ($, e, next) => {
@@ -8475,18 +8561,8 @@ function agentCard(run, opts = {}) {
 }
 
 const OWN = new Set([TOOL, STEP_TOOL]);
-const crewIndex = atom({ plugin: "savvy-progress", key: "crewIndex" }, []);
-const crewRow = atom({ plugin: "savvy-progress", key: "crewRow" }, "");
 const minute$1 = atom({ plugin: "savvy-progress", key: "minute" }, 0);
 const isSameStep = (run, above) => above !== undefined && above.planStep !== undefined && above.planStep.subject === run.planStep?.subject && !above.stepNote && !above.history?.at(-1)?.because;
-const isAtWork = (run) => run.kind === undefined ? run.status === "running" : run.kind === "working";
-function crewAt(list, rows, newest) {
-  const helpers = list.filter((run) => run.isMain !== true);
-  const isHere = (run) => run.toolUseId !== undefined && rows.includes(run.toolUseId);
-  const atWork = helpers.filter(isAtWork);
-  const following = newest === "" ? atWork.filter(isHere) : rows.includes(newest) ? atWork : [];
-  return [...following, ...helpers.filter((run) => !isAtWork(run) && isHere(run))];
-}
 const isOwnTool = (tool) => OWN.has(tool);
 const isQuietCall = (call) => isOwnTool(call.tool) && !call.isErrored && call.isInterrupted !== true;
 const MARK = { live: "●", waiting: "◌", quiet: "◌", done: "✓", failed: "✗" };
@@ -8533,12 +8609,9 @@ const cardOf = (ui, card, run) => {
     color: card.isFailed ? "error" : undefined
   }, card.isFailed ? `✗ ${breakable(card.result)}` : `→ ${breakable(card.result)}`), outsideTree(ui, run, `outside-${run.id}`)));
 };
-const MOVING_MAX = 4;
-const movingOf = (index) => new Set(index.filter(isAtWork).slice(-MOVING_MAX).map((spot) => spot.id));
 async function crewOf(ui, $, where) {
   const row = where.row ?? "";
   const at = await read($, minute$1);
-  const moving = movingOf(await read($, crewIndex));
   const runs = new Map((await cardsOf($, where.spots)).map((run) => [run.id, run]));
   return where.spots.flatMap((spot, i) => {
     const run = runs.get(spot.id);
@@ -8546,20 +8619,19 @@ async function crewOf(ui, $, where) {
       return [];
     const above = where.spots[i - 1];
     const isPlanSaid = isAtWork(spot) && isSameStep(run, above === undefined ? undefined : runs.get(above.id));
-    return [cardOf(ui, agentCard(run, { isPlanSaid, isTaskSaid: row !== "" && run.toolUseId === row, at, isStill: !moving.has(run.id) }), run)];
+    return [cardOf(ui, agentCard(run, { isPlanSaid, isTaskSaid: row !== "" && run.toolUseId === row, at, isStill: !spot.isMoving }), run)];
   });
 }
 const nothing = (ui) => {
   const { Box } = ui;
   return h(Box, null);
 };
-const isFootShown = async ($, surface) => surface === "desktop" && await isWorldAsked($);
-const cardsShown = (crew, isFoot) => isFoot ? crew.filter((run) => !isAtWork(run)) : crew;
+const cardsShown = async ($, crew) => crew.length > 0 && await isWorldAsked($) ? crew.filter((run) => !isAtWork(run)) : crew;
 function onTranscript(on) {
   on("ui.render", { component: "ToolUse" }, async ($, e, next) => {
     if (isQuietCall(e.props))
       return nothing($.ui.resolve(e));
-    const crew = e.surface === "desktop" ? cardsShown(crewAt(await read($, crewIndex), [e.props.tool_use_id], await read($, crewRow)), await isFootShown($, e.surface)) : [];
+    const crew = e.surface === "desktop" ? await cardsShown($, await standingAt($, [e.props.tool_use_id])) : [];
     if (crew.length === 0)
       return next(e);
     const ui = $.ui.resolve(e);
@@ -8570,9 +8642,10 @@ function onTranscript(on) {
     }, await next(e), await crewOf(ui, $, { spots: crew, row: e.props.tool_use_id })));
   });
   on("ui.render", { component: "AssistantMessage" }, async ($, e, next) => {
-    const newest = await read($, crewRow);
+    if (e.surface !== "desktop")
+      return next(e);
     const row = textKey(e.props.text);
-    const crew = e.surface === "desktop" ? cardsShown(crewAt(await read($, crewIndex), [isNewestWords(row, newest) ? newest : row], newest), await isFootShown($, e.surface)) : [];
+    const crew = await cardsShown($, isShortWords(row) ? await sharedAt($, row) : await standingAtWords($, row));
     if (crew.length === 0)
       return next(e);
     const ui = $.ui.resolve(e);
@@ -8592,7 +8665,7 @@ function onTranscript(on) {
     if (calls.length > 0 && calls.every(isQuietCall))
       return nothing($.ui.resolve(e));
     const rows = calls.flatMap((call) => call.tool_use_id ?? []);
-    const workers = e.surface === "desktop" ? cardsShown(crewAt(await read($, crewIndex), rows, await read($, crewRow)), await isFootShown($, e.surface)) : [];
+    const workers = e.surface === "desktop" ? await cardsShown($, await standingAt($, rows)) : [];
     if (workers.length === 0)
       return next(e);
     const ui = $.ui.resolve(e);

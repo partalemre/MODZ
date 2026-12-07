@@ -226,7 +226,7 @@ export const wake = (a: AgentRun, at: number): AgentRun =>
 // Long enough to tell apart messages that close with the same sentence (two status notes, each ending "nothing is
 // needed from you"): a short message is named by all of it.
 const KEY_TAIL = 240
-const KEY_MARK = 'text:'
+export const KEY_MARK = 'text:'
 
 /**
  * A name for a piece of the main loop's writing, by how it ends: the event that says it was written and the row

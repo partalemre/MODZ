@@ -257,7 +257,9 @@ export async function stripOf(io: StripIo, ui: Ui, site: StripSite) {
     return <Text key="savvy-strip" dimColor>{stripText(facts)}</Text>
   }
   const { Box, Svg } = ui
-  const width = Math.floor((site.cols || DEFAULT_COLS) * PX_PER_COL)
+  // A width the surface did not say (0, NaN, Infinity) takes the default: an endless one never ends strip-land.ts's loops.
+  const cols = Number.isFinite(site.cols) && site.cols > 0 ? site.cols : DEFAULT_COLS
+  const width = Math.floor(cols * PX_PER_COL)
   const spec = await sceneSpecOf(io, facts, width)
   const scene = sceneSvg({ ...spec, lead: leadOf(facts, spec) })
   const presses = pressesOf(io, facts)

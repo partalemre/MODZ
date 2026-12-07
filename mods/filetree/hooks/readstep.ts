@@ -2,7 +2,7 @@
 // how big its prompt grew. Steps of the main loop and of each subagent are measured apart, by `agentId`.
 
 import type { Host } from './host'
-import { addedOf, attribute, growthOf, type PendingRead, rateAfter, sizeOf, type Usage } from './readcost'
+import { type Added, addedOf, attribute, growthOf, type PendingRead, rateAfter, resultsStart, sizeOf, type Usage } from './readcost'
 import { type Loop, mem } from './session'
 import { posix } from './tree'
 import { noteCosts } from './turn'
@@ -32,10 +32,20 @@ export function takeReads(agentId: string | undefined): PendingRead[] {
   return reads
 }
 
+// A step's own messages are the newest: these few are read first. Reading the whole transcript after each read that
+// grew the prompt was a long chat's heaviest call; it is read only when the step does not start inside them.
+export const RECENT_MESSAGES = 40
+
+export async function addedFor(h: Host, agentId: string | undefined, ids: readonly string[]): Promise<Added | null> {
+  const recent = await h.messages(agentId, RECENT_MESSAGES)
+  // Above the results there must be the answer they follow, whose thinking blocks the measure counts.
+  return addedOf(resultsStart(recent, ids) > 0 ? recent : await h.messages(agentId), ids)
+}
+
 async function measure(h: Host, step: { reads: PendingRead[]; agentId: string | undefined; grown: number }): Promise<void> {
   const { reads, agentId, grown } = step
   if (reads.length === 0) return
-  const added = grown > 0 ? addedOf(await h.messages(agentId), reads.map(r => r.id)) : null
+  const added = grown > 0 ? await addedFor(h, agentId, reads.map(r => r.id)) : null
   const costs = attribute({ reads, added, grown }, mem.rate)
   mem.rate = rateAfter(mem.rate, { added, grown })
   await noteCosts(h, costs)

@@ -7091,7 +7091,7 @@ const fileName = (path) => path.split("/").filter(Boolean).at(-1) ?? path;
 const shortenPaths = (text) => text.replace(ROOTED, fileName).replace(RELATIVE, fileName);
 const SENTENCE_END = /[.!?…](?=\s|$)/g;
 const plainOf$1 = (text) => text.split(`
-`).filter((line) => !/^\s*#{1,6}\s/.test(line)).map((line) => line.replace(/^\s*(>\s*|[-*+]\s+|\d+[.)]\s+)/, "").trim()).filter((line) => line !== "" && !/^(```|---|\|)/.test(line)).join(" ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "").replace(/\s+/g, " ").trim();
+`).filter((line) => !/^\s*#{1,6}\s/.test(line)).map((line) => line.replace(/^\s*(>\s*|[-*+]\s+|(\*\*|__)?\d+[.)]\s+)/, "").trim()).filter((line) => line !== "" && !/^(```|---|\|)/.test(line)).join(" ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/(\*\*|__|`)/g, "").replace(/\s+/g, " ").trim();
 const atWord = (text, max) => {
   if (text.length <= max)
     return text;

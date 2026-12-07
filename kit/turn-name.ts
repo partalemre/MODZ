@@ -83,9 +83,14 @@ function summaryName(summary: string, lang: Lang): string | null {
   return job === null ? null : say(jobEntry(job[2] as string, summary), lang, decoded(job[1] as string))
 }
 
+// A chat started from another chat opens with that chat's background under the app's own heading, then "Task:" and
+// the request. The heading named the turn ("Background (from the session that started this one):" on the Restore
+// points page, seen 2026-12-08): the request is the name.
+const HANDED = /^\s*Background \(from the session that started this one\):[\s\S]*?\n\s*Task:[ \t]*\n/
+
 /** The plain name of a turn: "Helper finished: …", "/skin command", "Automatic turn", or the person's own text. */
 export function turnName(text: string, lang: Lang): string {
-  if (!isMachineText(text)) return text
+  if (!isMachineText(text)) return text.replace(HANDED, '')
   const head = text.slice(0, SCAN_CHARS)
   const command = head.match(COMMAND)
   if (command !== null) return say(SAID.command, lang, `/${command[1]}`)

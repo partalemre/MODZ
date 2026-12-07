@@ -87,3 +87,11 @@ test('the Restore points rows name machine turns plainly, both newly saved and k
   setLang('en')
   expect(rowWords(kept, { [kept.ref]: { turn: 19 } })).toEqual({ lead: 'Automatic turn', kind: 'Turn 19' })
 })
+
+test('a chat started from another chat names its first turn by the request, not by the app\'s heading', () => {
+  setLang('tr')
+  armTurn('Background (from the session that started this one):\nBu sohbet bir tezgâhtır.\n\nTask:\nTürkçe çalış. Şu adımları sırayla yap.\nİkinci satır.')
+
+  expect(turn.label).toBe('Türkçe çalış. Şu adımları sırayla yap.')
+  expect(turnName('Background checks pass now', 'tr')).toBe('Background checks pass now')
+})

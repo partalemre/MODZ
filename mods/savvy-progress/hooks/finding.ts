@@ -23,7 +23,8 @@ const plainOf = (text: string): string =>
   text
     .split('\n')
     .filter(line => !/^\s*#{1,6}\s/.test(line))
-    .map(line => line.replace(/^\s*(>\s*|[-*+]\s+|\d+[.)]\s+)/, '').trim())
+    // A numbered item written in bold ("**1. Why**") loses its number too: left in, the finding read "1." (2026-12-08).
+    .map(line => line.replace(/^\s*(>\s*|[-*+]\s+|(\*\*|__)?\d+[.)]\s+)/, '').trim())
     .filter(line => line !== '' && !/^(```|---|\|)/.test(line))
     .join(' ')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')

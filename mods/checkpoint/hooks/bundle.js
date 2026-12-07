@@ -645,9 +645,10 @@ function summaryName(summary, lang) {
   const job = summary.match(JOB);
   return job === null ? null : say(jobEntry(job[2], summary), lang, decoded(job[1]));
 }
+const HANDED = /^\s*Background \(from the session that started this one\):[\s\S]*?\n\s*Task:[ \t]*\n/;
 function turnName(text, lang) {
   if (!isMachineText(text))
-    return text;
+    return text.replace(HANDED, "");
   const head = text.slice(0, SCAN_CHARS);
   const command = head.match(COMMAND);
   if (command !== null)

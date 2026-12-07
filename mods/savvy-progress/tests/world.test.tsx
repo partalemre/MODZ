@@ -9,7 +9,7 @@ import type { BackdropSpec } from '../hooks/backdrop-scene'
 import { setLang } from '../hooks/i18n'
 import { crabRects } from '../hooks/crabs'
 import { footOf } from '../hooks/foot'
-import Foot, { FOOT_ROWS, land, stepCards } from '../hooks/foot-client'
+import Foot, { FOOT_ROWS, land } from '../hooks/foot-client'
 import type { FootProps } from '../hooks/foot-client'
 import type { SceneSpec } from '../hooks/strip-scene'
 import { test, BAND, SECOND, drawnByKey, pageText, setup, spawn } from './fixtures'
@@ -162,30 +162,11 @@ test('client: the card opens for the crab under the pointer and for a step, and 
   kept.point?.({ type: 'move', x: 43, y: 2, fine: { x: 43.4, y: FOOT_ROWS.rest - 1.8 } })
   expect(draw()).toContain('Claude, bu sohbetin kendisi')
   expect(draw()).toContain('$4,2')
+  kept.point?.({ type: 'move', x: 3, y: 10, fine: { x: 3.1, y: FOOT_ROWS.tall - 0.5 } })
+  expect(draw()).toContain('Step 1')
+  expect(draw()).not.toContain('Claude, bu sohbetin kendisi')
   kept.point?.({ type: 'leave', x: 2, y: 0 })
   expect(draw()).not.toContain('"key":"card"')
-  // A step's card is no drawing of the module's: the pointer over a mark is not the Client's to hear.
-  kept.point?.({ type: 'move', x: 3, y: 3, fine: { x: 3.1, y: FOOT_ROWS.rest - 0.5 } })
-  expect(draw()).not.toContain('"key":"card"')
-})
-
-// A step's cards as the hook draws them: each waits hidden in a Box around its mark, opened by the surface's hover.
-const stepBoxes = (props: FootProps, cols: number) =>
-  (stepCards({ Box: 'Box', Text: 'Text' } as never, props, cols) as any[]).map(box => {
-    const drawn = JSON.stringify(box)
-    const at = (name: string): number => Number(new RegExp(`"${name}":(-?[\\d.]+)`).exec(drawn)?.[1])
-
-    return { drawn, left: at('left'), bottom: at('bottom'), card: cardOf(drawn) }
-  })
-
-test('a step`s card waits hidden around its mark and opens under the pointer with no hook run', () => {
-  setLang('tr')
-  const boxes = stepBoxes(footOf(scene({ helpers: [] }), CELL.cols), CELL.cols)
-
-  expect(boxes).toHaveLength(3)
-  expect(boxes[0]?.drawn).toContain('Step 1')
-  expect(boxes[0]?.drawn).toContain('"display":"none"')
-  expect(boxes[0]?.drawn).toContain('"hover":{"display":"flex"}')
 })
 
 // The open card, the last thing drawn: its place in cells and the rows its lines may take.
@@ -203,14 +184,7 @@ test('client: a card with the longest lines stays whole in the narrowest and the
   for (const cols of [30, 89, 122]) {
     const { surface, draw } = seated(footOf(long, cols))
     draw()
-    // A step's card is placed in its mark's own Box: its edges count from that Box's.
-    for (const box of stepBoxes(footOf(long, cols), cols)) {
-      expect(box.card.rows).toBeGreaterThan(0)
-      expect(box.left + box.card.left).toBeGreaterThanOrEqual(-0.001)
-      expect(box.left + box.card.left + box.card.width).toBeLessThanOrEqual(cols + 0.001)
-      expect(box.bottom + box.card.bottom + box.card.rows + 2).toBeLessThanOrEqual(FOOT_ROWS.tall)
-    }
-    for (const hover of ['c:lead', 'c:h1']) {
+    for (const hover of ['c:lead', 'c:h1', 's:0', 's:6']) {
       surface.state = { ...surface.state, hover }
       const drawn = draw()
       const card = cardOf(drawn)
@@ -252,8 +226,10 @@ test('client: the fullest scene, every helper arriving and a card open, stays we
 
   expect(drawn).toContain('"key":"card"')
   expect(drawn.length).toBeLessThan(TREE_MAX)
-  // The land is not the module's to draw.
+  // The land is not the module's to draw; a pad at each step's mark is, so the pointer there is the module's to hear.
   expect(drawn).not.toContain('"key":"p0"')
+  expect(drawn).toContain('"key":"d0"')
+  expect(drawn).toContain('"key":"d23"')
 })
 
 test('the land of the longest plan, every step ticked, stays well under the size a tree may be; a short plan keeps its ticks', () => {

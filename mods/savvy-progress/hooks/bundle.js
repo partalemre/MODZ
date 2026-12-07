@@ -8578,12 +8578,7 @@ const GRID = { w: 30, feet: 26 };
 const DOT = 1.4;
 const CRAB_PT = GRID.w * DOT;
 const GAP_PT = CRAB_PT * 0.86;
-const CARD_COLS = 56;
-const CARD_LINE_ROWS = 2;
-const CARD_FRAME = { rows: 2, cols: 4 };
-const CRAB_OVER = GRID.feet * DOT + 4;
 const INK$1 = { ok: "#6FC593", okDeep: "#1F6E43", run: "#B19CF3" };
-const crabsOf = (props) => [props.lead, ...props.helpers];
 const riseAt = (props, x) => props.rise[Math.max(0, Math.min(props.rise.length - 1, Math.round(x / FOOT_SAMPLE)))] ?? 0;
 const pathAt = (props, x) => LIFT.path + riseAt(props, x);
 const groundAt = (props, x) => pathAt(props, x) + LIFT.ground;
@@ -8595,19 +8590,6 @@ function layout(props, cols) {
   const lead = props.stand < 0 ? (from + to) / 2 : from + (to - from) * props.stand;
   const side = lead > (from + to) / 2 ? -1 : 1;
   return { from, to, steps, crabs: [lead, ...props.helpers.map((_, i) => lead + side * GAP_PT * (i + 1))] };
-}
-function spots(props, cols) {
-  const lay = layout(props, cols);
-  return {
-    crabs: crabsOf(props).map((crab, i) => {
-      const x = lay.crabs[i] ?? 0;
-      return { key: `c:${crab.id}`, x, lift: groundAt(props, x), lines: crab.lines, tall: GRID.feet * DOT, over: groundAt(props, x) + CRAB_OVER };
-    }),
-    steps: props.steps.map((step, i) => {
-      const x = lay.steps[i] ?? 0;
-      return { key: `s:${i}`, x, lift: pathAt(props, x) - 6, lines: step.lines, tall: 12, over: groundAt(props, x) + CRAB_OVER };
-    })
-  };
 }
 const cells = (n) => Math.round(n * 1000) / 1000;
 function ink(ui, rows, box) {
@@ -8635,11 +8617,12 @@ function round(ui, rows, at) {
 }
 const TICK = [[-2.6, 0.2], [-1.8, -0.7], [-1, -1.6], [-0.2, -0.8], [0.6, 0.1], [1.4, 1], [2.2, 1.9]];
 const MARKS_FULL_MAX = 10;
+const tick = (ui, rows, at) => TICK.map(([dx, dy], i) => ink(ui, rows, { key: `${at.key}t${i}`, x: at.x + dx - 0.7, lift: at.lift + dy - 0.7, w: 1.5, h: 1.5, c: INK$1.ok }));
 function mark(ui, rows, at) {
   if (at.isPlain && at.state !== "now")
     return round(ui, rows, { ...at, r: at.state === "done" ? 2.5 : 1.5, c: at.state === "done" ? INK$1.ok : "inactive" });
   if (at.state === "done")
-    return [...round(ui, rows, { ...at, r: 5, c: INK$1.okDeep }), ...TICK.map(([dx, dy], i) => ink(ui, rows, { key: `${at.key}t${i}`, x: at.x + dx - 0.7, lift: at.lift + dy - 0.7, w: 1.5, h: 1.5, c: INK$1.ok }))];
+    return [...round(ui, rows, { ...at, r: 5, c: INK$1.okDeep }), ...tick(ui, rows, at)];
   if (at.state === "now")
     return [...round(ui, rows, { ...at, key: `${at.key}o`, r: 5.5, hole: 4, c: INK$1.run }), ...round(ui, rows, { ...at, key: `${at.key}i`, r: 2.5, c: INK$1.run })];
   return round(ui, rows, { ...at, r: 3.5, hole: 2.3, c: "inactive" });
@@ -8672,54 +8655,6 @@ const land = (ui, props, cols) => [
   ...path(ui, props, { cols, rows: FOOT_ROWS.rest }),
   ...growth(ui, props, { rows: FOOT_ROWS.rest, isFront: true })
 ];
-function cardRows(spot, wide, room) {
-  let spare = Math.floor(room.rows - spot.over / FOOT_CELL.h) - CARD_FRAME.rows - spot.lines.length;
-  return spot.lines.map((line) => {
-    const isLong = (line.label === undefined ? 0 : line.label.length + 1) + line.text.length > wide - CARD_FRAME.cols;
-    if (!isLong || spare <= 0)
-      return 1;
-    spare -= 1;
-    return CARD_LINE_ROWS;
-  });
-}
-function card(ui, spot, room, under) {
-  const { Box, Text } = ui;
-  const wide = Math.min(CARD_COLS, room.cols);
-  const left = Math.max(0, Math.min(room.cols - wide, spot.x / FOOT_CELL.w - wide / 2));
-  const rows = cardRows(spot, wide, room);
-  const place = under === undefined ? { left, bottom: spot.over / FOOT_CELL.h } : { left: cells(left - under.left), bottom: cells(spot.over / FOOT_CELL.h - under.bottom), display: "none", hover: { display: "flex" } };
-  return h(Box, {
-    key: "card",
-    position: "absolute",
-    ...place,
-    width: wide,
-    flexDirection: "column",
-    borderStyle: "round",
-    borderColor: "subtle",
-    backgroundColor: "inverseText",
-    paddingX: 1
-  }, spot.lines.map((line, i) => h(Text, {
-    key: `l${i}`,
-    bold: line.isBold,
-    maxLines: rows[i]
-  }, line.label === undefined ? null : h(Text, {
-    dimColor: true
-  }, `${line.label} `), line.text)));
-}
-const STEP_REACH = 8;
-function stepCards(ui, props, cols) {
-  const { Box } = ui;
-  return spots(props, cols).steps.map((spot, i) => {
-    const under = { left: cells((spot.x - STEP_REACH) / FOOT_CELL.w), bottom: cells(Math.max(0, pathAt(props, spot.x) - STEP_REACH) / FOOT_CELL.h) };
-    return h(Box, {
-      key: `s${i}`,
-      position: "absolute",
-      ...under,
-      width: cells(STEP_REACH * 2 / FOOT_CELL.w),
-      height: cells(STEP_REACH * 2 / FOOT_CELL.h)
-    }, card(ui, spot, { cols, rows: FOOT_ROWS.tall }, under));
-  });
-}
 
 const FOOT_STEPS_MAX = 24;
 const FOOT_HELPERS_MAX = 5;
@@ -8802,13 +8737,7 @@ function onFoot(on) {
       module: "./foot-client.tsx",
       props,
       width: cols
-    })), h(Box, {
-      position: "absolute",
-      left: 0,
-      bottom: 0,
-      width: cols,
-      height: FOOT_ROWS.rest
-    }, stepCards(ui, props, cols))));
+    }))));
   }).catch(($, e, next) => next(e));
 }
 

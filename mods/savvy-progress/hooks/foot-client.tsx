@@ -158,12 +158,15 @@ function spots(props: FootProps, cols: number): { crabs: Spot[]; steps: Spot[] }
   }
 }
 
-// The crab under the pointer. A step's card is the hook's (`stepCards`).
+// The thing under the pointer: a crab before the step it stands over.
 function spotAt(props: FootProps, room: Room, event: ClientPointerEvent): Spot | undefined {
   const x = (event.fine?.x ?? event.x + 0.5) * FOOT_CELL.w
   const lift = (room.rows - (event.fine?.y ?? event.y + 0.5)) * FOOT_CELL.h
+  const all = spots(props, room.cols)
+  const isOn = (spot: Spot, half: number): boolean => Math.abs(x - spot.x) <= half && lift >= spot.lift - 2 && lift <= spot.lift + spot.tall + 2
+  const reach = Math.min(12, all.steps.length < 2 ? 12 : Math.abs((all.steps[1]?.x ?? 0) - (all.steps[0]?.x ?? 0)) / 2)
 
-  return spots(props, room.cols).crabs.find(spot => Math.abs(x - spot.x) <= CRAB_PT / 2 && lift >= spot.lift - 2 && lift <= spot.lift + spot.tall + 2)
+  return all.crabs.find(spot => isOn(spot, CRAB_PT / 2)) ?? all.steps.find(spot => isOn(spot, reach))
 }
 
 // One box of colour, given in points: `x` along the scene, `lift` over the box's edge to its foot.
@@ -198,12 +201,34 @@ const TICK = [[-2.6, 0.2], [-1.8, -0.7], [-1, -1.6], [-0.2, -0.8], [0.6, 0.1], [
 // 100000 characters at most, and 24 ticked discs with the path are that.
 const MARKS_FULL_MAX = 10
 
+const tick = (ui: Ui, rows: number, at: Place & { key: string }) =>
+  TICK.map(([dx, dy], i) => ink(ui, rows, { key: `${at.key}t${i}`, x: at.x + dx - 0.7, lift: at.lift + dy - 0.7, w: 1.5, h: 1.5, c: INK.ok }))
+
 function mark(ui: Ui, rows: number, at: Place & { key: string; state: FootStep['state']; isPlain: boolean }) {
   if (at.isPlain && at.state !== 'now') return round(ui, rows, { ...at, r: at.state === 'done' ? 2.5 : 1.5, c: at.state === 'done' ? INK.ok : 'inactive' })
-  if (at.state === 'done') return [...round(ui, rows, { ...at, r: 5, c: INK.okDeep }), ...TICK.map(([dx, dy], i) => ink(ui, rows, { key: `${at.key}t${i}`, x: at.x + dx - 0.7, lift: at.lift + dy - 0.7, w: 1.5, h: 1.5, c: INK.ok }))]
+  if (at.state === 'done') return [...round(ui, rows, { ...at, r: 5, c: INK.okDeep }), ...tick(ui, rows, at)]
   if (at.state === 'now') return [...round(ui, rows, { ...at, key: `${at.key}o`, r: 5.5, hole: 4, c: INK.run }), ...round(ui, rows, { ...at, key: `${at.key}i`, r: 2.5, c: INK.run })]
 
   return round(ui, rows, { ...at, r: 3.5, hole: 2.3, c: 'inactive' })
+}
+
+// A pad at the middle of each step's mark, the Client's own drawing over the hook's land: a Client hears the pointer
+// only where it draws (seen in the app, 2026-12-07), so with no pad no step's card would open. Each is in its mark's
+// colour, so the mark looks as the land drew it; a ticked one gets its tick again, over the pad.
+const PAD_PT = { done: 6, now: 5, next: 3.4, plain: 4 }
+
+function pads(ui: Ui, props: FootProps, room: Room) {
+  const lay = layout(props, room.cols)
+  const isPlain = props.steps.length > MARKS_FULL_MAX
+
+  return props.steps.flatMap((step, i) => {
+    const at = { key: `d${i}`, x: lay.steps[i] ?? 0, lift: pathAt(props, lay.steps[i] ?? 0) }
+    const pad = (size: number, c: string) => ink(ui, room.rows, { key: at.key, x: at.x - size / 2, lift: at.lift - size / 2, w: size, h: size, c })
+    if (step.state === 'now') return [pad(PAD_PT.now, INK.run)]
+    if (step.state === 'next') return [pad(isPlain ? PAD_PT.next - 1 : PAD_PT.next, 'inactive')]
+
+    return isPlain ? [pad(PAD_PT.plain, INK.ok)] : [pad(PAD_PT.done, INK.okDeep), ...tick(ui, room.rows, at)]
+  })
 }
 
 // The path along the ground, a box to each run of one height: walked in green as far as the step reached.
@@ -303,17 +328,14 @@ function cardRows(spot: Spot, wide: number, room: Room): number[] {
   })
 }
 
-// `under`: the keyed Box the card is placed in and opens under the pointer of (the surface's own hover), its left and
-// bottom edges in cells; left out, the card is the Client's own, drawn while its crab is pointed at.
-function card(ui: Ui, spot: Spot, room: Room, under?: { left: number; bottom: number }) {
+function card(ui: Ui, spot: Spot, room: Room) {
   const { Box, Text } = ui
   const wide = Math.min(CARD_COLS, room.cols)
   const left = Math.max(0, Math.min(room.cols - wide, spot.x / FOOT_CELL.w - wide / 2))
   const rows = cardRows(spot, wide, room)
-  const place = under === undefined ? { left, bottom: spot.over / FOOT_CELL.h } : { left: cells(left - under.left), bottom: cells(spot.over / FOOT_CELL.h - under.bottom), display: 'none', hover: { display: 'flex' } }
 
   return (
-    <Box key="card" position="absolute" {...place} width={wide} flexDirection="column" borderStyle="round" borderColor="subtle" backgroundColor="inverseText" paddingX={1}>
+    <Box key="card" position="absolute" left={left} bottom={spot.over / FOOT_CELL.h} width={wide} flexDirection="column" borderStyle="round" borderColor="subtle" backgroundColor="inverseText" paddingX={1}>
       {spot.lines.map((line, i) => (
         <Text key={`l${i}`} bold={line.isBold} maxLines={rows[i]}>
           {line.label === undefined ? null : <Text dimColor>{`${line.label} `}</Text>}
@@ -322,28 +344,6 @@ function card(ui: Ui, spot: Spot, room: Room, under?: { left: number; bottom: nu
       ))}
     </Box>
   )
-}
-
-// How far around a step's mark the pointer opens its card, in points.
-const STEP_REACH = 8
-
-/**
- * The steps' cards, for the hook to draw over the Client (foot-hook.tsx): each waits hidden in a Box around its step's
- * mark and opens while the pointer is on that Box, by the surface's own hover. No hook runs, and no Client could hear
- * it: a Client hears the pointer only where it draws, and the marks are the hook's (seen in the app, 2026-12-07).
- */
-export function stepCards(ui: Ui, props: FootProps, cols: number) {
-  const { Box } = ui
-
-  return spots(props, cols).steps.map((spot, i) => {
-    const under = { left: cells((spot.x - STEP_REACH) / FOOT_CELL.w), bottom: cells(Math.max(0, pathAt(props, spot.x) - STEP_REACH) / FOOT_CELL.h) }
-
-    return (
-      <Box key={`s${i}`} position="absolute" {...under} width={cells((STEP_REACH * 2) / FOOT_CELL.w)} height={cells((STEP_REACH * 2) / FOOT_CELL.h)}>
-        {card(ui, spot, { cols, rows: FOOT_ROWS.tall }, under)}
-      </Box>
-    )
-  })
 }
 
 // The land's own band over the box's edge, in points: the path, the ground at its highest and what grows on it.
@@ -370,11 +370,12 @@ const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
   seated.born = born
   const room = { cols, rows: rowsOf(state, props) }
   const all = spots(props, cols)
-  const open = all.crabs.find(spot => spot.key === state.hover)
+  const open = [...all.crabs, ...all.steps].find(spot => spot.key === state.hover)
   const middle = (cols * FOOT_CELL.w) / 2
 
   return (
     <Box width={cols} height={room.rows}>
+      {pads(ui, props, room)}
       {crabsOf(props).map((crab, i) => {
         const at = all.crabs[i] ?? { x: 0, lift: 0 }
 

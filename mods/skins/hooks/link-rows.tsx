@@ -1,17 +1,23 @@
-// A reply drawn with its links in colour (link-blocks.ts says which blocks): a link wears the theme key of what it
-// leads to (kit/link-kind.ts), the rest of a drawn line keeps the default ink, and every other block is the app's own
+// A reply drawn with its links in colour (link-blocks.ts says which blocks): a link wears the skin's colour for what
+// it leads to (kit/link-kind.ts), the rest of a drawn line keeps the default ink, and every other block is the app's own
 // markdown. The desktop makes a `Link` only of an `https:` address (or this machine's `http://localhost`) and draws any
 // other as plain text; a file, a plain `http:` page or a `mailto:` opens only from inside `Markdown`. A line with such a
 // link stays markdown, its file paths made whole so they still open: it keeps its press, not a colour.
 import type { RenderElement } from 'claude-code'
 
-import { LINK_INK, linkKind } from './kit/link-kind'
+import { linkKind } from './kit/link-kind'
+import type { LinkKind } from './kit/link-kind'
 import type { Piece } from './inline'
 import type { Block, Row } from './link-blocks'
 import { hardBreaks } from './markdown'
+import type { Palette } from './skin'
 
 type Ui = Record<string, any>
-type Drawing = { ui: Ui; cwd: string }
+type Drawing = { ui: Ui; cwd: string; palette: Palette }
+
+// The skin's own role colours, already the light or the dark shade: the app's theme keys are not sure to differ
+// (its `permission` and `suggestion` can be one blue), and a colour that does not differ means nothing.
+export const LINK_ROLE: Readonly<Record<LinkKind, keyof Palette>> = { file: 'write', change: 'run', code: 'read', web: 'ok', claude: 'web', risky: 'err' }
 
 const MARKDOWN_MARKS = /([\\`*_{}[\]<>#|~!])/g
 const SCHEME = /^[a-z][a-z0-9+.-]+:/i
@@ -48,11 +54,11 @@ function pieceMarkdown(piece: Piece, cwd: string): string {
 /** A drawn line written back as markdown, its file links made whole: what a `Markdown` leaf opens. */
 export const rowMarkdown = (pieces: readonly Piece[], cwd: string): string => pieces.map(piece => pieceMarkdown(piece, cwd)).join('')
 
-function pieceView(ui: Ui, piece: Piece): RenderElement | string {
-  const { Link, Text } = ui
+function pieceView(draw: Drawing, piece: Piece): RenderElement | string {
+  const { Link, Text } = draw.ui
   const isPlain = piece.bold !== true && piece.italic !== true && piece.strike !== true && piece.code !== true && piece.href === undefined
   if (isPlain) return piece.text
-  const color = piece.href === undefined ? undefined : LINK_INK[linkKind(piece.href)]
+  const color = piece.href === undefined ? undefined : draw.palette[LINK_ROLE[linkKind(piece.href)]]
   const words = (
     <Text bold={piece.bold} italic={piece.italic} strikethrough={piece.strike} mono={piece.code} color={color} underline={piece.href === undefined ? undefined : true}>
       {piece.text}
@@ -64,7 +70,7 @@ function pieceView(ui: Ui, piece: Piece): RenderElement | string {
 
 function rowView(draw: Drawing, row: Row): RenderElement {
   const { Box, Markdown, Text } = draw.ui
-  const content = row.pieces.some(isMarkdownOnly) ? <Markdown text={rowMarkdown(row.pieces, draw.cwd)} /> : <Text>{row.pieces.map(piece => pieceView(draw.ui, piece))}</Text>
+  const content = row.pieces.some(isMarkdownOnly) ? <Markdown text={rowMarkdown(row.pieces, draw.cwd)} /> : <Text>{row.pieces.map(piece => pieceView(draw, piece))}</Text>
   if (row.marker === '' && row.indent === 0) return content
 
   return (

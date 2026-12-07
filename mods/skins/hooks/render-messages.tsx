@@ -37,7 +37,9 @@ export async function userMessageView({ view, e, pass }: Drawing<'UserMessage'>)
 export async function replyView({ view, e, pass }: Drawing<'AssistantMessage'>): Promise<RenderElement> {
   const active = await view.active()
   const segments = active?.prefs.tables === true ? cardSegments(e.props.text) : null
-  const blocks = active?.prefs.links === true && segments === null && e.surface !== 'terminal' ? linkBlocks(e.props.text) : null
+  // Only the desktop's rules for a link are known (link-rows.tsx); a summary keeps the app's drawing and its mark.
+  const isLinkSite = e.surface === 'desktop' && e.props.isSummary !== true
+  const blocks = active?.prefs.links === true && segments === null && isLinkSite ? linkBlocks(e.props.text) : null
   const links = blocks !== null && hasColour(blocks) ? blocks : null
 
   if (active === null || (segments === null && links === null)) {
@@ -49,7 +51,7 @@ export async function replyView({ view, e, pass }: Drawing<'AssistantMessage'>):
   const look = view.look(active, true)
   const own = links === null
     ? replyRows(look, { segments: segments ?? [], maxWidth: e.viewport?.columns ?? DEFAULT_COLUMNS, Svg: look.svg })
-    : linkRows({ ui: view.ui(), cwd: await view.cwd() }, links)
+    : linkRows({ ui: view.ui(), cwd: await view.cwd(), palette: active.skin.palette }, links)
 
   return withBeneath(look, pinned(e, own), await pass(e))
 }

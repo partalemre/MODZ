@@ -34,9 +34,10 @@ test('a desktop reply draws its links in the colour of their kind, saying every 
   const inks = links.map(link => [link.props?.href, (link.children?.[0] as Node).props?.color])
 
   expect(inks).toEqual([
-    ['https://github.com/a/b/pull/7', 'permission'],
-    ['https://a.dev', 'success'],
-    ['https://github.com/a/b', 'suggestion'],
+    // Tidemark's own colours on the dark theme: Iris, Moss, Tide.
+    ['https://github.com/a/b/pull/7', '#b19cf3'],
+    ['https://a.dev', '#6fc593'],
+    ['https://github.com/a/b', '#7fb6e8'],
   ])
   // The stand-in for the app's drawing sits beneath; a real engine hands back a reference the skin drops.
   const root = (await ui.find({ type: 'Box' })) as Node
@@ -77,7 +78,7 @@ test('the terminal, a reply without links, and links switched off keep the appâ€
   engineDraws(on)
   await start($)
 
-  for (const mounted of [reply('terminal', TEXT), reply('desktop', 'No links here, **bold** only.')]) {
+  for (const mounted of [reply('terminal', TEXT), reply('desktop', 'No links here, **bold** only.'), { ...reply('desktop', TEXT), props: { text: TEXT, isFirstOfReply: true, isSummary: true as const } }]) {
     const ui = await $.ui.mount(mounted)
     expect(await ui.find({ type: 'Link' })).toBeUndefined()
     expect(await ui.find({ type: 'Text', text: 'stock reply' })).toBeDefined()

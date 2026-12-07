@@ -118,18 +118,22 @@ Rol renkleri (fg hex; `tint` = fg'nin koyuda %16, açıkta %10 alfası; `line` =
 
 **Bağlantı renkleri (sahibin isteği, 2026-12-07; kural A ve §1'deki "gökkuşağı yazı yok"un tek istisnası).** Claude'un
 yanıtındaki bir bağlantı gittiği yerin rengini alır; aynı tür hep aynı renktir, böylece renk bir şey söyler
-(`kit/link-kind.ts`, `linkKind` + `LINK_INK`). Yalnız tema anahtarı, hex yok: koyu ve açık tonu uygulamanın teması verir.
+(`kit/link-kind.ts`, `linkKind`). Yanıtta renk etkin skin'in rol rengidir (`mods/skins/hooks/link-rows.tsx`, `LINK_ROLE`;
+skin zaten açık ya da koyu tonunu taşır): uygulamanın tema anahtarları farklı çıkacağından emin değiliz (`permission` ile
+`suggestion` aynı mavi olabilir), farklı çıkmayan renk de bir şey söylemez. Terminaldeki araç adımı tema anahtarını alır
+(`LINK_INK`), çünkü orada skin paleti yoktur.
 
-| Tür | nereye gider | Text anahtarı | Tidemark koyu · açık |
+| Tür | nereye gider | skin rolü · terminal anahtarı | Tidemark koyu · açık |
 |---|---|---|---|
-| file | dosya (şemasız yol, `file:`) | `claude` | #E58A5F · #A94A26 |
-| change | değişiklik isteği, konu (GitHub/GitLab/Bitbucket/Codeberg) | `permission` | #B19CF3 · #6243C4 |
-| code | aynı sitelerde başka kod (depo, commit, dal) | `suggestion` | #7FB6E8 · #2464A0 |
-| web | web sayfası, belge, `http://localhost`, `mailto:` | `success` | #6FC593 · #1F6E43 |
-| claude | Claude'un içi (claude.ai sohbet, oturum, artifact; `claude:`) | `merged` | #E07BC0 · #A8337F |
-| risky | düz `http:`, bilinmeyen şema, bozuk adres | `error` | #F2727F · #C0263A |
+| file | dosya (şemasız yol, `file:`) | write · `claude` | #E58A5F · #A94A26 |
+| change | değişiklik isteği, konu (GitHub/GitLab/Bitbucket/Codeberg) | run · `permission` | #B19CF3 · #6243C4 |
+| code | aynı sitelerde başka kod (depo, commit, dal) | read · `suggestion` | #7FB6E8 · #2464A0 |
+| web | web sayfası, belge, `http://localhost`, `mailto:` | ok · `success` | #6FC593 · #1F6E43 |
+| claude | Claude'un içi (claude.ai sohbet, oturum, artifact; `claude:`) | web · `merged` | #E07BC0 · #A8337F |
+| risky | düz `http:`, bilinmeyen şema, bozuk adres | err · `error` | #F2727F · #C0263A |
 
-Tidemark tonlarının hepsi kendi zemininde (koyu #0E0D12, açık #F4F2EC) en az 4.5:1 okunur (`mods/skins/tests/links.test.ts`).
+Tidemark'ta altı ton birbirinden farklıdır ve kendi zemininde (koyu #0E0D12, açık #F4F2EC) en az 4.5:1 okunur (`mods/skins/tests/links.test.ts`
+denetler; başka skin'ler ve kendi yapılan skin'ler denetlenmez).
 Masaüstü `Link`'i yalnız `https:` (ve `http://localhost`) için bağlantı yapar, gerisini düz yazı çizer; dosya, düz `http:`
 ve `mailto:` yalnız `Markdown` içinde açılır, `Markdown` de renk almaz. Bu yüzden böyle bir bağlantı tutan satır markdown
 kalır (dosya yolu tam `file://` adrese çevrilir, açılmaya devam eder) ve rengini almaz: masaüstü yanıtında turuncu ve

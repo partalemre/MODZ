@@ -32,7 +32,8 @@ function markerOf(lists: Lists, indent: number, number: string | undefined): str
   for (const deeper of [...lists.keys()].filter(at => at > indent)) lists.delete(deeper)
   const depth = [...lists.keys()].filter(at => at < indent).length
   const before = lists.get(indent)
-  const count = number === undefined ? null : before === undefined || before === null ? Number(number) : before + 1
+  let count: number | null = null
+  if (number !== undefined) count = typeof before === 'number' ? before + 1 : Number(number)
   lists.set(indent, count)
 
   return count === null ? (BULLETS[depth % BULLETS.length] ?? '•') : `${count}.`
@@ -46,7 +47,8 @@ function rowOf(line: string, reading: Reading): Row | null {
   if (item !== null) {
     const [, spaces = '', mark = '', number, gap = '', content = ''] = item
     reading.contentIndent = spaces.length + mark.length + gap.length
-    const pieces = parseInline(content)
+    // A task item (`- [x] done`) is a checkbox in the app's drawing.
+    const pieces = /^\[[ xX]\]( |$)/.test(content) ? null : parseInline(content)
 
     return pieces === null ? null : { indent: spaces.length, marker: markerOf(reading.lists, spaces.length, number), pieces }
   }

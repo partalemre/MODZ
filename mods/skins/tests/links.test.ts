@@ -5,7 +5,8 @@ import { parseInline, plainOf } from '../hooks/inline'
 import { LINK_INK, linkKind } from '../hooks/kit/link-kind'
 import { linkBlocks } from '../hooks/link-blocks'
 import type { Block } from '../hooks/link-blocks'
-import { fileHref, rowMarkdown } from '../hooks/link-rows'
+import { LINK_ROLE, fileHref, rowMarkdown } from '../hooks/link-rows'
+import { SKINS } from '../hooks/themes'
 
 test('a link takes its kind from where it goes', () => {
   const kinds: Array<[string, string]> = [
@@ -83,6 +84,8 @@ test('a reply with no link, or one only the app can draw, keeps the app\u2019s d
   expect(linkBlocks('1. Run:\n   ```sh\n   x\n   ```\n2. [y](https://a.dev)')).toBeNull()
   expect(linkBlocks('# [Title](src/a.ts)\n\nsee [f](https://a.dev)')).toBeNull()
   expect(linkBlocks(`${'word '.repeat(2000)}https://a.dev`)).toBeNull()
+  // A task list's box is the app's to draw.
+  expect(linkBlocks('- [x] done, see [PR](https://github.com/a/b/pull/1)')).toBeNull()
 })
 
 test('a reply is split block by block: linked lines drawn, the rest the app\u2019s markdown', () => {
@@ -127,15 +130,6 @@ test('links are on by default, and /skin links off|on switches them', () => {
   expect(listing(off.prefs, ['nord'])).toContain('links off')
 })
 
-// The Tidemark shade each theme key takes (DESIGN.md §2), on the Tidemark grounds of the dark and the light window.
-const SHADES: Record<string, [string, string]> = {
-  claude: ['#e58a5f', '#a94a26'],
-  permission: ['#b19cf3', '#6243c4'],
-  suggestion: ['#7fb6e8', '#2464a0'],
-  success: ['#6fc593', '#1f6e43'],
-  merged: ['#e07bc0', '#a8337f'],
-  error: ['#f2727f', '#c0263a'],
-}
 const GROUND = { dark: '#0e0d12', light: '#f4f2ec' }
 const MIN_CONTRAST = 4.5
 
@@ -150,10 +144,13 @@ const contrast = (a: string, b: string): number => {
   return (hi + 0.05) / (lo + 0.05)
 }
 
-test('each link colour reads at 4.5:1 or more on the dark and the light ground', () => {
-  for (const ink of Object.values(LINK_INK)) {
-    const [dark, light] = SHADES[ink] ?? ['', '']
-    expect([ink, 'dark', contrast(dark, GROUND.dark) >= MIN_CONTRAST]).toEqual([ink, 'dark', true])
-    expect([ink, 'light', contrast(light, GROUND.light) >= MIN_CONTRAST]).toEqual([ink, 'light', true])
+test('in Tidemark each kind has its own colour, readable at 4.5:1 or more on the dark and the light ground', () => {
+  const tidemark = SKINS.find(skin => skin.name === 'tidemark')
+  const schemes = [['dark', tidemark?.palette, GROUND.dark], ['light', tidemark?.light, GROUND.light]] as const
+
+  for (const [scheme, palette, ground] of schemes) {
+    const shades = Object.values(LINK_ROLE).map(role => palette?.[role] ?? '')
+    expect(new Set(shades).size).toBe(shades.length)
+    for (const shade of shades) expect([scheme, shade, contrast(shade, ground) >= MIN_CONTRAST]).toEqual([scheme, shade, true])
   }
 })

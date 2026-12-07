@@ -3770,7 +3770,9 @@ function markerOf(lists, indent, number) {
     lists.delete(deeper);
   const depth = [...lists.keys()].filter((at) => at < indent).length;
   const before = lists.get(indent);
-  const count = number === undefined ? null : before === undefined || before === null ? Number(number) : before + 1;
+  let count = null;
+  if (number !== undefined)
+    count = typeof before === "number" ? before + 1 : Number(number);
   lists.set(indent, count);
   return count === null ? BULLETS[depth % BULLETS.length] ?? "•" : `${count}.`;
 }
@@ -3780,7 +3782,7 @@ function rowOf(line, reading) {
   if (item !== null) {
     const [, spaces = "", mark = "", number, gap = "", content = ""] = item;
     reading.contentIndent = spaces.length + mark.length + gap.length;
-    const pieces = parseInline(content);
+    const pieces = /^\[[ xX]\]( |$)/.test(content) ? null : parseInline(content);
     return pieces === null ? null : { indent: spaces.length, marker: markerOf(reading.lists, spaces.length, number), pieces };
   }
   const pieces = parseInline(text.trimStart());
@@ -3858,14 +3860,6 @@ function linkBlocks(text) {
   return blocks.some((block) => block.kind === "rows") ? joined(blocks) : null;
 }
 
-const LINK_INK = {
-  file: "claude",
-  change: "permission",
-  code: "suggestion",
-  web: "success",
-  claude: "merged",
-  risky: "error"
-};
 const CODE_HOSTS = new Set(["github.com", "gist.github.com", "gitlab.com", "bitbucket.org", "codeberg.org"]);
 const CHANGE_PATH = /^\/[^/]+\/[^/]+(?:\/-)?\/(?:pull|pulls|issues|merge_requests|pull-requests)\/\d+/;
 const CLAUDE_HOSTS = new Set(["claude.ai", "claude.com"]);
@@ -3901,6 +3895,7 @@ function linkKind(href) {
   }
 }
 
+const LINK_ROLE = { file: "write", change: "run", code: "read", web: "ok", claude: "web", risky: "err" };
 const MARKDOWN_MARKS = /([\\`*_{}[\]<>#|~!])/g;
 const SCHEME$1 = /^[a-z][a-z0-9+.-]+:/i;
 const LINKABLE = /^(https:|http:\/\/localhost(?=[:/]|$))/i;
@@ -3926,12 +3921,12 @@ function pieceMarkdown(piece, cwd) {
   return piece.href === undefined ? text : `[${text}](<${isFile(piece) ? fileHref(piece.href, cwd) : piece.href}>)`;
 }
 const rowMarkdown = (pieces, cwd) => pieces.map((piece) => pieceMarkdown(piece, cwd)).join("");
-function pieceView(ui, piece) {
-  const { Link, Text } = ui;
+function pieceView(draw, piece) {
+  const { Link, Text } = draw.ui;
   const isPlain = piece.bold !== true && piece.italic !== true && piece.strike !== true && piece.code !== true && piece.href === undefined;
   if (isPlain)
     return piece.text;
-  const color = piece.href === undefined ? undefined : LINK_INK[linkKind(piece.href)];
+  const color = piece.href === undefined ? undefined : draw.palette[LINK_ROLE[linkKind(piece.href)]];
   const words = h(Text, {
     bold: piece.bold,
     italic: piece.italic,
@@ -3948,7 +3943,7 @@ function rowView(draw, row) {
   const { Box, Markdown, Text } = draw.ui;
   const content = row.pieces.some(isMarkdownOnly) ? h(Markdown, {
     text: rowMarkdown(row.pieces, draw.cwd)
-  }) : h(Text, null, row.pieces.map((piece) => pieceView(draw.ui, piece)));
+  }) : h(Text, null, row.pieces.map((piece) => pieceView(draw, piece)));
   if (row.marker === "" && row.indent === 0)
     return content;
   return h(Box, {
@@ -3991,14 +3986,15 @@ async function userMessageView({ view, e, pass }) {
 async function replyView({ view, e, pass }) {
   const active = await view.active();
   const segments = active?.prefs.tables === true ? cardSegments(e.props.text) : null;
-  const blocks = active?.prefs.links === true && segments === null && e.surface !== "terminal" ? linkBlocks(e.props.text) : null;
+  const isLinkSite = e.surface === "desktop" && e.props.isSummary !== true;
+  const blocks = active?.prefs.links === true && segments === null && isLinkSite ? linkBlocks(e.props.text) : null;
   const links = blocks !== null && hasColour(blocks) ? blocks : null;
   if (active === null || segments === null && links === null) {
     return pass(e);
   }
   view.drewAt(e.viewport?.columns);
   const look = view.look(active, true);
-  const own = links === null ? replyRows(look, { segments: segments ?? [], maxWidth: e.viewport?.columns ?? DEFAULT_COLUMNS, Svg: look.svg }) : linkRows({ ui: view.ui(), cwd: await view.cwd() }, links);
+  const own = links === null ? replyRows(look, { segments: segments ?? [], maxWidth: e.viewport?.columns ?? DEFAULT_COLUMNS, Svg: look.svg }) : linkRows({ ui: view.ui(), cwd: await view.cwd(), palette: active.skin.palette }, links);
   return withBeneath(look, pinned(e, own), await pass(e));
 }
 async function spinnerView({ view, e, pass }) {

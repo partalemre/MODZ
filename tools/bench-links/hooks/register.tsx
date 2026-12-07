@@ -6,7 +6,8 @@ import type { Register } from 'claude-code'
 
 const PR = 'https://github.com/anthropics/claude-code/pull/1'
 const FILE = 'file:///etc/hosts'
-const HUES = [['claude', 'file'], ['permission', 'change'], ['suggestion', 'code'], ['success', 'web'], ['merged', 'claude'], ['error', 'risky']]
+// What a reply's links wear: Tidemark's dark shades (mods/skins/hooks/link-rows.tsx, LINK_ROLE).
+const HUES = [['#e58a5f', 'file'], ['#b19cf3', 'change'], ['#7fb6e8', 'code'], ['#6fc593', 'web'], ['#e07bc0', 'claude'], ['#f2727f', 'risky']]
 const LONG = 'a long sentence that has to wrap across the width of the float so the link lands in the middle of it, '
 
 export const register: Register = on => {

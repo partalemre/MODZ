@@ -218,27 +218,21 @@ async function noticeRow($: EngineInterface, ui: Record<string, any>): Promise<R
 
 type BandSite = { ui: Record<string, any>; surface: string; columns: number; isWorking: boolean }
 
-// Whether the skins mod's world look is on; without that mod, or when its choice cannot be read, it is not.
-const isWorldOn = ($: EngineInterface): Promise<boolean> =>
-  $.state.get({ plugin: 'skins', key: 'prefs' }).then(got => (got.value as { world?: unknown } | undefined)?.world === true, () => false)
-
 async function hudRow($: EngineInterface, site: BandSite): Promise<RenderElement | null> {
   const usage = await read($, usageAtom)
   if (usage === null || (await read($, hiddenAtom))) return null
-  const isDesktop = site.surface !== 'terminal' && 'Svg' in site.ui
-  // With the skins mod's world look nothing stands above the message box: the owner asked for the memory line that
-  // appeared there to go (2026-12-07). What it warned of is said on the hub's Usage row instead (hub.ts).
-  if (isDesktop && (await isWorldOn($))) return null
+  // On the desktop nothing stands above the message box: the app frames whatever is there as a panel of its own, and
+  // the owner asked for that panel to go (2026-12-07). What the line warned of is said on the hub's Usage row (hub.ts).
+  if (site.surface !== 'terminal' && 'Svg' in site.ui) return null
 
   return bandRow(site.ui, {
     usage,
     columns: site.columns,
     nowMs: await $.clock.now(),
     forecasts: await forecastsOf($, usage),
-    isDesktop,
     canCompact: !site.isWorking && !(await read($, compactingAtom)),
     compact: () => compactNow($),
-    isAlertsOnly: isAlertsOnly(band.chosen ?? band.setting, isDesktop),
+    isAlertsOnly: isAlertsOnly(band.chosen ?? band.setting),
   })
 }
 

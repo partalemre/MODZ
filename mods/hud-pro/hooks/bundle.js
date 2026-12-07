@@ -5,7 +5,7 @@ const MODES = ["auto", "always", "alerts"];
 const isBandMode = (value) => typeof value === "string" && MODES.includes(value);
 const BAND_KEY = "hud-pro.band";
 const band = { setting: "auto", chosen: null };
-const isAlertsOnly = (mode, isDesktop) => mode === "alerts" || mode === "auto" && isDesktop;
+const isAlertsOnly = (mode) => mode === "alerts";
 function parseBand(args) {
   const [verb, mode, ...rest] = args.trim().toLowerCase().split(/\s+/);
   return verb === "band" && rest.length === 0 && isBandMode(mode) ? mode : null;
@@ -73,7 +73,7 @@ const EN$2 = {
   shown: "Usage line shown.",
   commandFailed: "The /hud command did not work.",
   commandDescription: 'Show or hide the usage line above your message box; "/hud full" opens the details; "/hud band auto|always|alerts" picks when it shows',
-  bandSet: (mode) => `Usage line: ${mode}${mode === "auto" ? " (only warnings in the desktop app, which shows your allowances itself; the full line in the terminal)" : ""}.`,
+  bandSet: (mode) => `Usage line: ${mode}. It is the terminal's: the desktop app shows nothing above the message box, and its allowances are on the Usage page.`,
   bandUsage: "Write one of: /hud band auto | always | alerts",
   hudUsage: "Write one of: /hud (show or hide the line) | /hud full | /hud band auto | always | alerts",
   readings: (count) => plural$1(count, "reading", "readings"),
@@ -123,7 +123,7 @@ const TR$2 = {
   shown: "Kullanım satırı gösteriliyor.",
   commandFailed: "/hud komutu çalışmadı.",
   commandDescription: 'Mesaj kutusunun üstündeki kullanım satırını aç/kapat; "/hud full" ayrıntıları açar; "/hud band auto|always|alerts" ne zaman görüneceğini seçer',
-  bandSet: (mode) => `Kullanım satırı: ${mode}${mode === "auto" ? " (masaüstü uygulamasında yalnızca uyarılar, kullanım haklarını uygulama zaten gösteriyor; terminalde tam satır)" : ""}.`,
+  bandSet: (mode) => `Kullanım satırı: ${mode}. Bu satır terminalindir: masaüstü uygulaması mesaj kutusunun üstünde bir şey göstermez, haklar Kullanım sayfasındadır.`,
   bandUsage: "Şunlardan biri: /hud band auto | always | alerts",
   hudUsage: "Şunlardan biri: /hud (satırı göster ya da gizle) | /hud full | /hud band auto | always | alerts",
   readings: (count) => `${count} ölçüm`,
@@ -403,7 +403,7 @@ const CLASS = /\sclass="([^"]*)"/;
 const STYLE = /\sstyle="([^"]*)"/;
 const MIN_RATIO_STEP = 0.02;
 const RATIO_DIGITS = 3;
-const widthOf$1 = (tag) => Number(WIDTH.exec(tag)?.[1] ?? 0);
+const widthOf = (tag) => Number(WIDTH.exec(tag)?.[1] ?? 0);
 function withClass(tag, name, extra = "") {
   const tagged = CLASS.test(tag) ? tag.replace(CLASS, (_, classes) => ` class="${classes} ${name}"`) : tag.replace(/\s*\/?>$/, ` class="${name}"$&`);
   return tagged.replace(/\s*\/?>$/, `${extra}$&`);
@@ -415,8 +415,8 @@ function slideFills(before, now) {
   let index = 0;
   return now.replace(FILL, (tag) => {
     const was = old[index++];
-    const from = was === undefined ? 0 : widthOf$1(was);
-    const to = widthOf$1(tag);
+    const from = was === undefined ? 0 : widthOf(was);
+    const to = widthOf(tag);
     if (from <= 0 || to <= 0 || Math.abs(from - to) / to < MIN_RATIO_STEP)
       return tag;
     const slide = `--m-from:${(from / to).toFixed(RATIO_DIGITS)}`;
@@ -883,6 +883,36 @@ function lineTree(ui, input) {
   }, costText(input.costUsd)));
 }
 
+const needsLook = (gauge) => gauge.tone !== "neutral" || gauge.alert !== "";
+function shownGauges$1(input) {
+  const gauges = gaugeViews(input.usage, input.nowMs, input.forecasts);
+  if (input.isAlertsOnly !== true)
+    return gauges;
+  return gauges.filter(needsLook);
+}
+const shownCost = (input) => input.isAlertsOnly === true ? null : input.usage.costUsd;
+const COMPACT_HOTKEY = "s";
+function bandRow(ui, input) {
+  const { Box, Button } = ui;
+  const context = input.usage.gauges.find((gauge) => gauge.id === CONTEXT);
+  const showsCompact = input.canCompact && input.isAlertsOnly !== true && context !== undefined && context.percent >= CONTEXT_WARN;
+  const line = lineTree(ui, { gauges: shownGauges$1(input), costUsd: shownCost(input), columns: input.columns });
+  if (line === null && !showsCompact)
+    return null;
+  return h(Box, {
+    key: "hud-pro-row",
+    flexDirection: "row",
+    alignItems: "center",
+    columnGap: 2
+  }, line, showsCompact && h(Button, {
+    key: "compact",
+    label: words().compact,
+    hotkey: COMPACT_HOTKEY,
+    onPress: input.compact,
+    plain: true
+  }));
+}
+
 const SEVEN_DAY = "seven_day";
 const HOUR_MS = 3600000;
 const DAY_HOURS = 24;
@@ -932,204 +962,6 @@ function pacesOf(spec) {
   const gauges = (spec.usage?.gauges ?? []).filter((gauge) => gauge.id === FIVE_HOUR || gauge.id === SEVEN_DAY);
   const rank = (gauge) => gauge.id === FIVE_HOUR ? 0 : 1;
   return [...gauges].sort((a, b) => rank(a) - rank(b)).map((gauge) => paceFor(gauge, spec));
-}
-
-const AREA_OPACITY = 0.12;
-const LABEL_SIZE$1 = 12;
-const LABEL_WEIGHT = 600;
-const PERCENT = 100;
-const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const NARROW = "iljtf.,:;|!'` ·";
-const WIDE = "mwMW@%";
-const DIGIT_EM = 0.6;
-function measure(text, size, isMono = false) {
-  if (isMono)
-    return [...text].length * size * 0.6;
-  return [...text].reduce((sum, char) => {
-    if (NARROW.includes(char))
-      return sum + size * 0.3;
-    if (WIDE.includes(char))
-      return sum + size * 0.82;
-    if (char >= "0" && char <= "9")
-      return sum + size * DIGIT_EM;
-    return sum + (char >= "A" && char <= "Z" ? size * 0.66 : size * 0.55);
-  }, 0);
-}
-function svgDoc(spec) {
-  const width = Math.ceil(spec.width);
-  const height = Math.ceil(spec.height);
-  const open = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`;
-  return { source: `${open}${svgStyle(spec.css)}${spec.body}</svg>`, alt: spec.alt, width, height };
-}
-const clampPercent = (value) => Math.max(0, Math.min(PERCENT, value));
-const filledOf = (spec) => spec.percent <= 0 ? 0 : Math.max(spec.height, clampPercent(spec.percent) / PERCENT * spec.width);
-function meter(spec) {
-  const { x, y, width, height } = spec;
-  const filled = filledOf(spec);
-  const parts = [
-    `<rect class="f-track" x="${x}" y="${y}" width="${width}" height="${height}" rx="${height / 2}"/>`,
-    filled > 0 ? `<rect data-m-fill="" class="${fillOf(spec.tone, "mid")}" x="${x}" y="${y}" width="${filled.toFixed(1)}" height="${height}" rx="${height / 2}"/>` : ""
-  ];
-  if (spec.pace !== null) {
-    const tickX = x + clampPercent(spec.pace) / PERCENT * width;
-    parts.push(`<rect class="f-hi" x="${(tickX - 0.5).toFixed(1)}" y="${y - 2}" width="1.5" height="${height + 4}" rx=".75"/>`);
-  }
-  return parts.join("");
-}
-function sparkline(spec) {
-  if (spec.values.length < 2 || spec.max <= 0)
-    return "";
-  const stepX = spec.width / (spec.values.length - 1);
-  const points = spec.values.map((value, index) => {
-    const ratio = Math.max(0, Math.min(1, value / spec.max));
-    return `${(spec.x + index * stepX).toFixed(1)} ${(spec.y + spec.height - ratio * spec.height).toFixed(1)}`;
-  });
-  const bottom = spec.y + spec.height;
-  const area = `M${spec.x} ${bottom} L${points.join(" L")} L${spec.x + spec.width} ${bottom} Z`;
-  return [
-    `<path class="${fillOf(spec.tone, "mid")}" fill-opacity="${AREA_OPACITY}" d="${area}"/>`,
-    `<path class="${strokeOf(spec.tone)}" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" d="M${points.join(" L")}"/>`
-  ].join("");
-}
-function groupLabel(text, at) {
-  return `<text class="f-lo" x="${at.x}" y="${at.y}" font-size="${LABEL_SIZE$1}" font-weight="${LABEL_WEIGHT}">${escape(text)}</text>`;
-}
-
-const HEIGHT = 26;
-const PILL = { y: 1, h: 24, padX: 12 };
-const LEAD_X = 1;
-const BASELINE = 17.5;
-const LABEL_SIZE = 12;
-const VALUE_SIZE = 12.5;
-const METER = { long: 38, short: 24, height: 4 };
-const GAP = { inner: 7, pill: 6 };
-const EDGE = 1;
-const SCALE = { regular: 1.05, bold: 1.15 };
-const BOLD_WEIGHT = 600;
-const VALUE_SLOT = "%00";
-const LAYOUTS = [
-  { isLong: true, meter: METER.long, resets: "all", hasCost: true, hasAlert: true },
-  { isLong: true, meter: METER.long, resets: "five", hasCost: true, hasAlert: true },
-  { isLong: true, meter: METER.short, resets: "five", hasCost: true, hasAlert: true },
-  { isLong: false, meter: METER.short, resets: "five", hasCost: true, hasAlert: true },
-  { isLong: false, meter: 0, resets: "five", hasCost: true, hasAlert: true },
-  { isLong: false, meter: 0, resets: "critical", hasCost: true, hasAlert: true },
-  { isLong: false, meter: 0, resets: "critical", hasCost: false, hasAlert: true },
-  { isLong: false, meter: 0, resets: "critical", hasCost: false, hasAlert: false }
-];
-const widthOf = (value, spec) => measure(value, spec.size) * ((spec.weight ?? 0) >= BOLD_WEIGHT ? SCALE.bold : SCALE.regular);
-const text = (spec) => {
-  const width = Math.max(widthOf(spec.value, spec), spec.slot === undefined ? 0 : widthOf(spec.slot, spec));
-  const isSlotted = spec.slot !== undefined;
-  return {
-    width,
-    draw: (x) => `<text class="${spec.cls}" x="${(isSlotted ? x + width : x).toFixed(1)}" y="${BASELINE}" font-size="${spec.size}" font-weight="${spec.weight ?? 500}"${isSlotted ? ' text-anchor="end"' : ""}>${escape(spec.value)}</text>`
-  };
-};
-const meterPiece = (gauge, width) => ({
-  width,
-  draw: (x) => meter({ x, y: PILL.y + (PILL.h - METER.height) / 2, width, height: METER.height, percent: gauge.percent, tone: gauge.tone, pace: gauge.pace })
-});
-function gaugePill(gauge, layout) {
-  const isHot = isCritical(gauge);
-  const label = text({ value: layout.isLong ? gauge.long : gauge.short, cls: isHot ? "f-hi" : "f-mid", size: LABEL_SIZE });
-  const value = text({ value: gaugeValue(gauge), cls: `${fillOf(gauge.tone)} tab`, size: VALUE_SIZE, weight: 650, slot: VALUE_SLOT });
-  const resetCls = isHot ? "f-danger tab" : "f-lo tab";
-  const reset = hasReset(gauge, layout.resets) ? [text({ value: resetText(gauge.reset), cls: resetCls, size: LABEL_SIZE })] : [];
-  const alert = layout.hasAlert && gauge.alert !== "" ? [text({ value: gauge.alert, cls: "f-mid tab", size: LABEL_SIZE })] : [];
-  const meters = layout.meter > 0 ? [meterPiece(gauge, layout.meter)] : [];
-  return { pieces: [label, ...meters, value, ...alert, ...reset], frame: "s-line", fill: "f-card" };
-}
-function costPill(usd) {
-  return {
-    pieces: [text({ value: costText(usd), cls: "f-hi tab", size: VALUE_SIZE, weight: 650 }), text({ value: words().session, cls: "f-lo", size: LABEL_SIZE })],
-    frame: "s-line",
-    fill: "f-card"
-  };
-}
-const pillWidth = (pill) => pill.pieces.reduce((sum, piece) => sum + piece.width, 0) + GAP.inner * (pill.pieces.length - 1) + PILL.padX * 2;
-function drawPill(pill, x) {
-  const width = pillWidth(pill);
-  let at = x + PILL.padX;
-  const body = pill.pieces.map((piece) => {
-    const drawn = piece.draw(at);
-    at += piece.width + GAP.inner;
-    return drawn;
-  });
-  const frame = `<rect class="${pill.fill} ${pill.frame}" x="${(x + 0.5).toFixed(1)}" y="${PILL.y + 0.5}" width="${(width - 1).toFixed(1)}" height="${PILL.h - 1}" rx="${(PILL.h - 1) / 2}"/>`;
-  return `${frame}${body.join("")}`;
-}
-function place(pills) {
-  let x = LEAD_X;
-  const body = pills.map((pill) => {
-    const drawn = drawPill(pill, x);
-    x += pillWidth(pill) + GAP.pill;
-    return drawn;
-  });
-  return { width: Math.max(0, x - GAP.pill), body: body.join("") };
-}
-function pillsFor(spec, layout) {
-  const gauges = spec.gauges.map((gauge) => gaugePill(gauge, layout));
-  return layout.hasCost && spec.costUsd !== null ? [...gauges, costPill(spec.costUsd)] : gauges;
-}
-function altOf(spec) {
-  const gauges = spec.gauges.map((gauge) => [`${gauge.long} ${gaugeValue(gauge)}`, ...gauge.alert === "" ? [] : [gauge.alert], ...gauge.reset === "" ? [] : [words().resetsAfter(gauge.reset)]].join(", "));
-  return [...gauges, ...spec.costUsd === null ? [] : [words().sessionAt(costText(spec.costUsd))]].join(" · ");
-}
-function lineSvg(spec) {
-  if (spec.gauges.length === 0 && spec.costUsd === null)
-    return null;
-  const placed = LAYOUTS.map((layout) => place(pillsFor(spec, layout)));
-  const fit = placed.find((candidate) => candidate.width + EDGE <= spec.maxWidth) ?? placed[placed.length - 1];
-  if (fit === undefined || fit.width <= LEAD_X)
-    return null;
-  return svgDoc({ width: fit.width + EDGE, height: HEIGHT, body: fit.body, alt: altOf(spec) });
-}
-
-const needsLook = (gauge) => gauge.tone !== "neutral" || gauge.alert !== "";
-function shownGauges$1(input) {
-  const gauges = gaugeViews(input.usage, input.nowMs, input.forecasts);
-  if (input.isAlertsOnly !== true)
-    return gauges;
-  return gauges.filter((gauge) => needsLook(gauge) && !(input.isDesktop && gauge.id === SEVEN_DAY));
-}
-const shownCost = (input) => input.isAlertsOnly === true ? null : input.usage.costUsd;
-const PX_PER_COLUMN$1 = 6.4;
-const BUTTON_PX = 104;
-const COMPACT_HOTKEY = "s";
-function desktopLine(ui, input, reserve) {
-  const { Svg } = ui;
-  const drawn = lineSvg({
-    gauges: shownGauges$1(input),
-    costUsd: shownCost(input),
-    maxWidth: input.columns * PX_PER_COLUMN$1 - reserve
-  });
-  return drawn === null ? null : h(Svg, {
-    source: drawn.source,
-    alt: drawn.alt,
-    width: drawn.width,
-    height: drawn.height
-  });
-}
-function bandRow(ui, input) {
-  const { Box, Button } = ui;
-  const context = input.usage.gauges.find((gauge) => gauge.id === CONTEXT);
-  const showsCompact = input.canCompact && input.isAlertsOnly !== true && context !== undefined && context.percent >= CONTEXT_WARN;
-  const line = input.isDesktop ? desktopLine(ui, input, showsCompact ? BUTTON_PX : 0) : lineTree(ui, { gauges: shownGauges$1(input), costUsd: shownCost(input), columns: input.columns });
-  if (line === null && !showsCompact)
-    return null;
-  return h(Box, {
-    key: "hud-pro-row",
-    flexDirection: "row",
-    alignItems: "center",
-    columnGap: 2
-  }, line, showsCompact && h(Button, {
-    key: "compact",
-    label: words().compact,
-    hotkey: COMPACT_HOTKEY,
-    onPress: input.compact,
-    ...input.isDesktop ? {} : { plain: true }
-  }));
 }
 
 const plural = (count, one) => `${count} ${one}${count === 1 ? "" : "s"}`;
@@ -1328,6 +1160,67 @@ function withMemory(usage, view) {
     return { ...usage, gauges: limits };
   const gauge = { id: CONTEXT, label: labelOf(CONTEXT), percent: memory.percent, resetsAt: null };
   return { ...usage, gauges: [...limits, gauge], context: { tokens: memory.tokens, window: memory.window } };
+}
+
+const AREA_OPACITY = 0.12;
+const LABEL_SIZE = 12;
+const LABEL_WEIGHT = 600;
+const PERCENT = 100;
+const escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const NARROW = "iljtf.,:;|!'` ·";
+const WIDE = "mwMW@%";
+const DIGIT_EM = 0.6;
+function measure(text, size, isMono = false) {
+  if (isMono)
+    return [...text].length * size * 0.6;
+  return [...text].reduce((sum, char) => {
+    if (NARROW.includes(char))
+      return sum + size * 0.3;
+    if (WIDE.includes(char))
+      return sum + size * 0.82;
+    if (char >= "0" && char <= "9")
+      return sum + size * DIGIT_EM;
+    return sum + (char >= "A" && char <= "Z" ? size * 0.66 : size * 0.55);
+  }, 0);
+}
+function svgDoc(spec) {
+  const width = Math.ceil(spec.width);
+  const height = Math.ceil(spec.height);
+  const open = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`;
+  return { source: `${open}${svgStyle(spec.css)}${spec.body}</svg>`, alt: spec.alt, width, height };
+}
+const clampPercent = (value) => Math.max(0, Math.min(PERCENT, value));
+const filledOf = (spec) => spec.percent <= 0 ? 0 : Math.max(spec.height, clampPercent(spec.percent) / PERCENT * spec.width);
+function meter(spec) {
+  const { x, y, width, height } = spec;
+  const filled = filledOf(spec);
+  const parts = [
+    `<rect class="f-track" x="${x}" y="${y}" width="${width}" height="${height}" rx="${height / 2}"/>`,
+    filled > 0 ? `<rect data-m-fill="" class="${fillOf(spec.tone, "mid")}" x="${x}" y="${y}" width="${filled.toFixed(1)}" height="${height}" rx="${height / 2}"/>` : ""
+  ];
+  if (spec.pace !== null) {
+    const tickX = x + clampPercent(spec.pace) / PERCENT * width;
+    parts.push(`<rect class="f-hi" x="${(tickX - 0.5).toFixed(1)}" y="${y - 2}" width="1.5" height="${height + 4}" rx=".75"/>`);
+  }
+  return parts.join("");
+}
+function sparkline(spec) {
+  if (spec.values.length < 2 || spec.max <= 0)
+    return "";
+  const stepX = spec.width / (spec.values.length - 1);
+  const points = spec.values.map((value, index) => {
+    const ratio = Math.max(0, Math.min(1, value / spec.max));
+    return `${(spec.x + index * stepX).toFixed(1)} ${(spec.y + spec.height - ratio * spec.height).toFixed(1)}`;
+  });
+  const bottom = spec.y + spec.height;
+  const area = `M${spec.x} ${bottom} L${points.join(" L")} L${spec.x + spec.width} ${bottom} Z`;
+  return [
+    `<path class="${fillOf(spec.tone, "mid")}" fill-opacity="${AREA_OPACITY}" d="${area}"/>`,
+    `<path class="${strokeOf(spec.tone)}" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" d="M${points.join(" L")}"/>`
+  ].join("");
+}
+function groupLabel(text, at) {
+  return `<text class="f-lo" x="${at.x}" y="${at.y}" font-size="${LABEL_SIZE}" font-weight="${LABEL_WEIGHT}">${escape(text)}</text>`;
 }
 
 const PAD$2 = 0;
@@ -2476,23 +2369,20 @@ async function noticeRow($, ui) {
     wrap: "wrap"
   }, head.text));
 }
-const isWorldOn = ($) => $.state.get({ plugin: "skins", key: "prefs" }).then((got) => got.value?.world === true, () => false);
 async function hudRow($, site) {
   const usage = await read($, usageAtom$2);
   if (usage === null || await read($, hiddenAtom$1))
     return null;
-  const isDesktop = site.surface !== "terminal" && "Svg" in site.ui;
-  if (isDesktop && await isWorldOn($))
+  if (site.surface !== "terminal" && "Svg" in site.ui)
     return null;
   return bandRow(site.ui, {
     usage,
     columns: site.columns,
     nowMs: await $.clock.now(),
     forecasts: await forecastsOf$1($, usage),
-    isDesktop,
     canCompact: !site.isWorking && !await read($, compactingAtom),
     compact: () => compactNow($),
-    isAlertsOnly: isAlertsOnly(band.chosen ?? band.setting, isDesktop)
+    isAlertsOnly: isAlertsOnly(band.chosen ?? band.setting)
   });
 }
 function onBand(on) {

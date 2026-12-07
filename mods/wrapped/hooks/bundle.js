@@ -401,9 +401,143 @@ function isWrapped(value) {
   return typeof w === "object" && w !== null && typeof w.year === "number" && typeof w.prompts === "number" && typeof w.persona === "string" && typeof w.days === "object" && w.days !== null && Array.isArray(w.agents) && Array.isArray(w.months) && Array.isArray(w.projects) && Array.isArray(w.hours) && Array.isArray(w.models) && typeof w.projectKinds === "object" && w.projectKinds !== null;
 }
 
+const FAMILIES = ["fable", "mythos", "opus", "sonnet", "haiku"];
+const familyOf = (model) => FAMILIES.find((family) => (model ?? "").toLowerCase().includes(family));
+const toned = (hex, amount) => {
+  const to = amount > 0 ? 255 : 0;
+  const part = (at) => {
+    const value = Number.parseInt(hex.slice(at, at + 2), 16);
+    return Math.round(value + (to - value) * Math.abs(amount)).toString(16).padStart(2, "0");
+  };
+  return /^#[0-9a-f]{6}$/i.test(hex) ? `#${part(1)}${part(3)}${part(5)}` : hex;
+};
+const tonesOf = (shell) => ({ c: shell, hi: toned(shell, 0.24), lo: toned(shell, -0.26) });
+function core(f, { c, hi, lo }) {
+  f([8, 10, 14, 1], hi);
+  f([7, 11, 16, 10], c);
+  f([8, 21, 14, 1], lo);
+}
+function eyes(f, at) {
+  if (at.face)
+    return at.face.forEach((box) => f(box, INK));
+  const isWide = at.kind === "wide";
+  const y = at.kind === "tall" ? 11 : 12;
+  const h = at.kind === "tall" ? 3 : 2;
+  const left = isWide ? 8 : 9;
+  const right = isWide ? 20 : 19;
+  f([left, y, 2, h], INK);
+  f([left, y, at.lid, 1], at.glint);
+  if (at.kind === "wink")
+    return f([19, 13, 3, 1], INK);
+  f([right, y, 2, h], INK);
+  f([right, y, at.lid, 1], at.glint);
+}
+function legs(f, c) {
+  const pairs = [[7, "la"], [17, "la"], [11, "lb"], [21, "lb"]];
+  for (const [x, cls] of pairs)
+    f([x, 22, 2, 4], c, cls);
+}
+function holding(f, arm, rows, map) {
+  stamp(f, { x: 23, y: 12 + (arm.front ?? 0), rows, map, ...arm.cls === undefined ? {} : { cls: arm.cls } });
+}
+const PINCER = ["h.hh..", "c..cc.", "c..cc.", "ccccc.", ".cccc.", "..cccc", "..cccc"];
+const HOLDER = ["..h.h", "..c.c", ".cccc", "cccc.", "cccc."];
+const BACK$2 = "bk";
+const BODIES = {
+  fable: (f, arm, tones) => {
+    const map = { c: tones.c, h: tones.hi, l: tones.lo };
+    stamp(f, { x: 1, y: 10, rows: PINCER, map, cls: BACK$2 });
+    holding(f, arm, HOLDER, map);
+    core(f, tones);
+    legs(f, tones.c);
+  },
+  mythos: (f, arm, tones) => {
+    const map = { c: tones.c, h: tones.hi, l: tones.lo, a: AMBER.m };
+    stamp(f, { x: 0, y: 5, rows: [".....aa", "....aac", "......c", "...aacc", "..aaacc", ".....cc", "..aaacc", ".aaaacc", ".....cc"], map, cls: BACK$2 });
+    stamp(f, { x: 0, y: 14, rows: ["a......", "aa.....", "cc.....", "cc.....", "ccc....", ".cccccc", "..lllll"], map, cls: BACK$2 });
+    holding(f, arm, [".....", "...h.", ".cccc", "cccc.", ".cc.."], map);
+    core(f, tones);
+    legs(f, tones.c);
+  },
+  opus: (f, arm, tones) => {
+    const map = { c: tones.c, h: tones.hi, l: tones.lo, k: toned(tones.c, -0.6) };
+    stamp(f, { x: 0, y: 15, rows: ["c......", "cc.....", "cchkhkh", "ccckckc", "ccckckc", "ccckckc", "cc.....", "c......"], map, cls: BACK$2 });
+    stamp(f, { x: 0, y: 3, rows: ["c......", ".c.....", "..c....", "c..c...", ".c..c..", "..c..c.", "...c.c."], map, cls: BACK$2 });
+    stamp(f, { x: 0, y: 8, rows: [".hh.h..", "ccc.cc.", "ccc.cc.", "cccccc.", ".ccccc.", "...ccc."], map, cls: BACK$2 });
+    holding(f, arm, HOLDER, map);
+    core(f, tones);
+    legs(f, tones.c);
+  },
+  sonnet: (f, arm, tones) => {
+    const map = { c: tones.c, h: tones.hi, l: tones.lo, s: "#EBD9B4", t: "#F6EAD0", b: WOOD.m, d: "#CDB78C" };
+    const shell = ["..tttt..", ".ssssss.", "ssbbbbss", "sbssssbs", "sbsbbsbs", "sbsbssbs", "sbsbbbbs", "sbssssss", "ssbbbbbs", ".ssssss.", "..dddd.."];
+    stamp(f, { x: 0, y: 7, rows: shell, map, cls: BACK$2 });
+    stamp(f, { x: 3, y: 18, rows: ["ccc.", "ccc.", ".cc."], map, cls: BACK$2 });
+    holding(f, arm, [".....", "..hh.", "cccc.", "cccc.", ".cc.."], map);
+    core(f, tones);
+    legs(f, tones.c);
+  },
+  haiku: (f, arm, tones) => {
+    const map = { c: tones.c, h: tones.hi, l: tones.lo, w: WHITE };
+    stamp(f, { x: 0, y: 5, rows: ["www....", "www....", ".ww....", ".ccl...", "..ccc..", "...clc.", "....ccc", "....ccc", ".....cc", "......c"], map, cls: BACK$2 });
+    holding(f, arm, [".....", ".....", "ccc..", "ccc..", "....."], map);
+    core(f, tones);
+    const thin = [[8, "la"], [11, "lb"], [14, "la"], [17, "lb"], [20, "la"]];
+    for (const [x, cls] of thin)
+      f([x, 22, 1, 3], tones.lo, cls);
+  }
+};
+function creature(f, arm, look) {
+  BODIES[look.kind](f, arm, tonesOf(look.shell));
+  eyes(f, { kind: look.eyes, face: arm.face ?? look.face, ...look.kind === "mythos" ? { glint: AMBER.m, lid: 2 } : { glint: WHITE, lid: 1 } });
+}
+
+const INK = "#1F1E1D";
+const stamp = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => {
+  for (const run of row.matchAll(/(.)\1*/g)) {
+    const c = map[run[0][0] ?? ""];
+    if (c)
+      f([x + (run.index ?? 0), y + dy, run[0].length, 1], c, cls);
+  }
+});
+const TIDE = { m: "#7FB6E8", d: "#2464A0" };
+const AMBER = { m: "#E9B949", d: "#8A6000" };
+const FLARE = { m: "#F2727F", d: "#C0263A" };
+const WHITE = "#F4F3EE";
+const EDGE = "#B4B2A6";
+const WOOD = { m: "#B07A45", d: "#6E4421" };
+const eyesOf = (f, kind) => {
+  const isWide = kind === "wide";
+  const isTall = kind === "tall";
+  const y = isTall ? 11 : 12;
+  const h = isTall ? 3 : 2;
+  f([isWide ? 8 : 9, y, 2, h], INK);
+  if (kind === "wink")
+    f([19, 13, 3, 1], INK);
+  else
+    f([isWide ? 20 : 19, y, 2, h], INK);
+};
+const crabBody = (f, arm, look) => {
+  if (look.kind !== undefined)
+    return creature(f, arm, { ...look, kind: look.kind });
+  const c = look.shell;
+  f([7, 10, 16, 12], c);
+  f([3, 14, 4, 4], c);
+  f([23, 14 + (arm.front ?? 0), 4, 4], c, arm.cls);
+  const face = arm.face ?? look.face;
+  if (face)
+    face.forEach((box) => f(box, INK));
+  else
+    eyesOf(f, look.eyes);
+  f([7, 22, 2, 4], c, "la");
+  f([17, 22, 2, 4], c, "la");
+  f([11, 22, 2, 4], c, "lb");
+  f([21, 22, 2, 4], c, "lb");
+};
+
 const SHELLS = ["#D97757", "#4FA3C7", "#6BB26F", "#B07CC6", "#E07A9A", "#7C93B8", "#4DB6A0", "#B8977A"];
 const EYES = ["dot", "tall", "wide", "wink"];
-const NAMES = ["Pip", "Mako", "Nori", "Kiko", "Sol", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
+const NAMES = ["Pip", "Mako", "Nori", "Kiko", "Kelp", "Fenn", "Coral", "Rio", "Zuzu", "Moss", "Dune", "Juno", "Otto", "Lumi", "Skip", "Nemo"];
 const TIER_COLOR = { fable: "#7F77DD", heavy: "#D85A30", careful: "#BA7517", medium: "#378ADD", light: "#1D9E75", other: "#888780" };
 const colorOf = (tier) => TIER_COLOR[tier] ?? "#888780";
 const lookAt = (slot) => ({
@@ -421,37 +555,6 @@ function costumeFor(type, rank) {
     return tier;
   return BY_RANK[rank % BY_RANK.length] ?? "other";
 }
-const INK = "#1F1E1D";
-const TIDE = { m: "#7FB6E8", d: "#2464A0" };
-const FLARE = { m: "#F2727F", d: "#C0263A" };
-const WHITE = "#F4F3EE";
-const EDGE = "#B4B2A6";
-const stamp = (f, { x, y, rows, map, cls }) => rows.forEach((row, dy) => [...row].forEach((ch, dx) => map[ch] && f([x + dx, y + dy, 1, 1], map[ch] ?? "", cls)));
-const eyesOf = (f, kind) => {
-  const isWide = kind === "wide";
-  const isTall = kind === "tall";
-  const y = isTall ? 11 : 12;
-  const h = isTall ? 3 : 2;
-  f([isWide ? 8 : 9, y, 2, h], INK);
-  if (kind === "wink")
-    f([19, 13, 3, 1], INK);
-  else
-    f([isWide ? 20 : 19, y, 2, h], INK);
-};
-const crabBody = (f, arm, look) => {
-  const c = look.shell;
-  f([7, 10, 16, 12], c);
-  f([3, 14, 4, 4], c);
-  f([23, 14 + (arm.front ?? 0), 4, 4], c, arm.cls);
-  if (arm.face)
-    arm.face.forEach((box) => f(box, INK));
-  else
-    eyesOf(f, look.eyes);
-  f([7, 22, 2, 4], c, "la");
-  f([17, 22, 2, 4], c, "la");
-  f([11, 22, 2, 4], c, "lb");
-  f([21, 22, 2, 4], c, "lb");
-};
 const COSTUMES = {
   fable: (f, t, look) => {
     crabBody(f, {}, look);
@@ -685,8 +788,9 @@ function pixelText(text, o) {
   }
   return body;
 }
-function agentCrab(type, rank, o) {
-  return crab(o.x, o.y, { costume: costumeFor(type, rank), look: lookAt(rank), scale: o.scale, step: o.step });
+function agentCrab(agent, rank, o) {
+  const look = { ...lookAt(rank), kind: familyOf(agent?.model) };
+  return crab(o.x, o.y, { costume: costumeFor(agent?.type ?? "agent", rank), look, scale: o.scale, step: o.step });
 }
 
 const THOUSAND = 1000;
@@ -1030,7 +1134,7 @@ function introSlide({ w, t, step }) {
   const s = storyWords();
   const walkers = w.agents.slice(0, 4).map((agent, index) => {
     const x = PAD + 6 + index * 118 - (1 - ease(t, 0.5 + 0.14 * index, 1)) * W;
-    return agentCrab(agent.type, index, { x, y: 760, scale: 3.3, step: step + index });
+    return agentCrab(agent, index, { x, y: 760, scale: 3.3, step: step + index });
   });
   return [
     sheet(C$1.ink),
@@ -1236,7 +1340,7 @@ function crewSlide({ w, t, step, isNamed }) {
   const size = INNER / CREW.columns;
   const crabs = Array.from({ length: Math.ceil(shown * ease(t, 0.7, 1.8)) }, (_, index) => {
     const agent = w.agents[index % Math.max(1, w.agents.length)];
-    return agentCrab(agent?.type ?? "agent", index, { x: PAD + index % CREW.columns * size, y: 350 + Math.floor(index / CREW.columns) * size, scale: (size - 6) / CRAB_W$1, step: step + index });
+    return agentCrab(agent, index, { x: PAD + index % CREW.columns * size, y: 350 + Math.floor(index / CREW.columns) * size, scale: (size - 6) / CRAB_W$1, step: step + index });
   });
   const top = w.agents.slice(0, 3).map((agent, index) => txt(fitBody(`${names.get(agent.type) ?? agent.type}: ${s.runs(agent.runs)}`, 25, INNER), { x: PAD, y: 700 + index * 38, size: 25, fill: index === 0 ? C$1.amber : C$1.cream }));
   return [
@@ -1262,7 +1366,7 @@ function hardestSlide({ w, t, step, isNamed }) {
     circle(MID$1, 370, 250 + pulse(t) * 20, C$1.amber, 0.35),
     circle(MID$1, 370, 190 + pulse(t) * 14, C$1.amber),
     rise(txt(s.hardest, { x: MID$1, y: 130, size: 34, fill: C$1.ink, isBold: true, anchor: "middle" }), ease(t, 0)),
-    rise(agentCrab(hardest.type, rank, { x: MID$1 - CRAB_W$1 * scale / 2, y: 262, scale, step }), ease(t, 0.2)),
+    rise(agentCrab(hardest, rank, { x: MID$1 - CRAB_W$1 * scale / 2, y: 262, scale, step }), ease(t, 0.2)),
     txt(counted(hardest.tools, t), { x: MID$1, y: 700, size: 110, fill: C$1.ink, isDisplay: true, anchor: "middle" }),
     rise(txt(s.hardestMeta(hardest.tools, hardest.tokens), { x: MID$1, y: 755, size: 25, fill: C$1.ink, anchor: "middle" }), ease(t, 1.2)),
     rise(quote(title, { y: 815, fill: C$1.ink, size: 25, anchor: "middle" }), ease(t, 1.5))
@@ -1763,7 +1867,7 @@ function personaSlide({ w, t, step }) {
     circle(MID, 540, 480 * ease(t, 0.5, REVEAL_S - 0.5) + pulse(t) * 12, C$1.clay),
     rise(txt(s.persona, { x: MID, y: 90, size: 32, fill: C$1.cream, isBold: true, anchor: "middle" }), ease(t, 0)),
     pop(txt(name, { x: MID, y: 270, size: fitSize(name, 90, INNER), fill: C$1.ink, isDisplay: true, anchor: "middle" }), t, { start: REVEAL_S, x: MID, y: 240 }),
-    rise(agentCrab(w.agents[0]?.type ?? "agent", 1, { x: MID - CRAB_W * scale / 2, y: 345, scale, step }), ease(t, REVEAL_S + 0.2)),
+    rise(agentCrab(w.agents[0], 1, { x: MID - CRAB_W * scale / 2, y: 345, scale, step }), ease(t, REVEAL_S + 0.2)),
     rise(quote(personaLine(w.persona), { y: 690, fill: C$1.ink, size: 30, lines: 3, anchor: "middle" }), ease(t, REVEAL_S + 0.7)),
     burst(t, { start: REVEAL_S, x: MID, y: 300 })
   ].join("");
@@ -1800,7 +1904,7 @@ function summarySlide({ w, t, isNamed, step }) {
     rise(txt(s.shareTitle(w.year), { x: PAD, y: 110, size: 27, fill: C$1.ink, isBold: true }), ease(t, 0)),
     rise(txt(name, { x: PAD, y: 205, size: fitSize(name, 72, INNER - 60), fill: C$1.ink, isDisplay: true }), ease(t, 0.2)),
     rise(quote(personaLine(w.persona), { y: 256, fill: C$1.ink, size: 23 }), ease(t, 0.4)),
-    agentCrab(w.agents[0]?.type ?? "agent", 1, { x: crabX, y: 50, scale: 3.4, step }),
+    agentCrab(w.agents[0], 1, { x: crabX, y: 50, scale: 3.4, step }),
     burst(t, { start: 0.1, x: MID, y: 330 }),
     rise(statGrid(w, 365), ease(t, 0.6)),
     rise(topList({ x: PAD, y: 625, title: s.shareProjects, rows: w.projects.slice(0, 3).map((row) => labels.get(row.name) ?? row.name) }) + topList({ x: PAD + INNER / 2 + 14, y: 625, title: s.shareTools, rows: w.tools.slice(0, 3).map((row) => toolName(row.name)) }), ease(t, 0.9)),
@@ -2156,7 +2260,7 @@ index($0, "\"type\":\"assistant\"") {
   h = hour($0); if (!inYear(h)) next
   isActive[FILENAME] = 1
   id = value(grab("\"id\":\"msg_[A-Za-z0-9]+\"", $0))
-  if (id != "" && !seen[id]++) { replies[h]++; m = value(grab("\"model\":\"claude-[^\"]*\"", $0)); if (m != "") models[m]++; k = value(grab("\"output_tokens\":[0-9]+", $0)) + 0; out += k; if (inAgent) workTokens[FILENAME] += k }
+  if (id != "" && !seen[id]++) { replies[h]++; m = value(grab("\"model\":\"claude-[^\"]*\"", $0)); if (m != "") models[m]++; if (inAgent && m != "" && !(FILENAME in modelOf)) modelOf[FILENAME] = m; k = value(grab("\"output_tokens\":[0-9]+", $0)) + 0; out += k; if (inAgent) workTokens[FILENAME] += k }
   if (index($0, "\"content\":[{\"type\":\"text\",\"text\":\"") && !inAgent && isRight($0) && !said[id]++) right++
   rest = $0
   while (match(rest, /"type":"tool_use","id":"toolu_[A-Za-z0-9_-]+","name":"[^"]+"/)) {
@@ -2175,10 +2279,12 @@ END {
   for (f in runMonth) {
     t = typeOf[f]; if (t == "") t = "agent"
     runs[t]++; typeTools[t] += workTools[f]; typeTokens[t] += workTokens[f]; monthRuns[runMonth[f] SUBSEP t]++
+    if (f in modelOf) typeModel[t SUBSEP modelOf[f]]++
     if (best == "" || workTools[f] > workTools[best]) best = f
   }
-  if (best != "") { t = typeOf[best]; if (t == "") t = "agent"; print "B\t" t "\t" workTools[best] + 0 "\t" workTokens[best] + 0 "\t" descOf[best] }
-  for (t in runs) print "G\t" t "\t" runs[t] "\t" typeTools[t] + 0 "\t" typeTokens[t] + 0
+  if (best != "") { t = typeOf[best]; if (t == "") t = "agent"; print "B\t" t "\t" workTools[best] + 0 "\t" workTokens[best] + 0 "\t" descOf[best] "\t" modelOf[best] }
+  for (k in typeModel) { split(k, part, SUBSEP); if (typeModel[k] > topRuns[part[1]] || (typeModel[k] == topRuns[part[1]] && part[2] < topModel[part[1]])) { topRuns[part[1]] = typeModel[k]; topModel[part[1]] = part[2] } }
+  for (t in runs) print "G\t" t "\t" runs[t] "\t" typeTools[t] + 0 "\t" typeTokens[t] + 0 "\t" topModel[t]
   for (m in monthRuns) { split(m, part, SUBSEP); print "N\t" part[1] "\t" part[2] "\t" monthRuns[m] }
   for (m in monthPlace) { split(m, part, SUBSEP); print "M\t" part[1] "\t" part[2] "\t" monthPlace[m] }
   for (h in prompts) print "P\t" h "\t" prompts[h]
@@ -2228,13 +2334,14 @@ function unescaped(text) {
     return text;
   }
 }
-function readAgentLine(raw, [kind, first, second, third, fourth]) {
+function readAgentLine(raw, [kind, first, second, third, fourth, fifth]) {
   if (first === undefined || first === "")
     return;
+  const model = fifth === undefined || fifth === "" ? {} : { model: fifth };
   if (kind === "G")
-    raw.agents.push({ type: first, runs: count(second), tools: count(third), tokens: count(fourth) });
+    raw.agents.push({ type: first, runs: count(second), tools: count(third), tokens: count(fourth), ...model });
   if (kind === "B")
-    raw.hardest = { type: first, tools: count(second), tokens: count(third), description: unescaped(fourth ?? "") };
+    raw.hardest = { type: first, tools: count(second), tokens: count(third), description: unescaped(fourth ?? ""), ...model };
   if (kind === "N" && second !== undefined)
     raw.monthAgents.push({ month: first, name: second, count: count(third) });
   if (kind === "M" && second !== undefined)

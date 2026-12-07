@@ -165,6 +165,8 @@ cmd_check() {
     echo "✘ the files above pin a version; remove it so auto-update follows each commit"
     failed=1
   fi
+  # A copy of savvy-progress' crab drawing left behind would draw another crab on another page.
+  "$ROOT/bin/creature-sync" --check || failed=1
   # No press may rely on a blank label: the app draws the Hangul filler with no width since 18.35363.2, so a
   # blank-label button is a 28 px box at the row's edge (kit/press.tsx). A test cannot read the sources; this can.
   if grep -rn $'\u3164' "$ROOT/kit" "$MODS"/*/hooks --include='*.ts' --include='*.tsx' 2>/dev/null | grep -v '/bundle.js:'; then

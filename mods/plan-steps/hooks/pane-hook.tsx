@@ -8,6 +8,7 @@ import { isOffStage, shownOf } from './kit/stage'
 import { resolvePlan } from './match'
 import { motion, planPane } from './pane'
 import { outsideOfAgents } from './plan-page'
+import { crewOfAgents } from './plan-crew'
 import { pinned } from './pin'
 import { themeOf } from './ui/theme'
 import type { Theme } from './ui/theme'
@@ -196,7 +197,7 @@ async function drawnPane($: EngineInterface, ui: Ui, o: { room: Room; touchedAt:
   const [, tasks, doc, agents, tracks, now, hub] = await Promise.all([
     read($, tickAtom), read($, tasksAtom), read($, docAtom), $.state.get({ plugin: 'savvy-progress', key: 'agents' }), read($, tracksAtom), $.clock.now(), $.state.get({ plugin: 'modz', key: 'isOn' }),
   ])
-  const view = { plan: resolvePlan(tasks, doc), tracks, now, theme: pane.theme, touchedAt: o.touchedAt, outside: outsideOfAgents(agents.value) }
+  const view = { plan: resolvePlan(tasks, doc), tracks, now, theme: pane.theme, touchedAt: o.touchedAt, outside: outsideOfAgents(agents.value), crew: crewOfAgents(agents.value) }
   const isHubOn = hub.value === true
   if (!isHubOn) return planPane(ui, view, o.room)
   const { Box } = ui

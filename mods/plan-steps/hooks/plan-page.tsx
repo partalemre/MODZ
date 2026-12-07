@@ -6,6 +6,8 @@ import { filesText } from './plan-files'
 import { cueKeeper } from './hero-cues'
 import { heroSvg } from './plan-hero'
 import type { HeroHelper } from './plan-hero'
+import { NO_CREW, plainHelper } from './plan-crew'
+import type { Crew } from './plan-crew'
 import { stepDot } from './ui/steps'
 import type { DotState } from './ui/steps'
 import { svgDoc } from './ui/theme'
@@ -24,7 +26,7 @@ export type Ui = Record<string, any>
 export type OutsideMap = Record<string, { worker: 'chatgpt' | 'gemini'; task: string }>
 // `note`: a quiet plan's state, or '' (also when that is unknown); `isLive`: the plan is known to be under way;
 // `isWaiting`: known to have gone quiet. Neither: unknown, and then nothing claims either (no live colour, no "waiting").
-export type DeskView = { plan: Plan; tracks: Tracks; now: number; theme: Theme; note: string; isLive: boolean; isWaiting?: boolean; outside: OutsideMap; columns: number }
+export type DeskView = { plan: Plan; tracks: Tracks; now: number; theme: Theme; note: string; isLive: boolean; isWaiting?: boolean; outside: OutsideMap; crew?: Crew; columns: number }
 
 // The journey's cues (hero-cues.ts), forgotten as the pane opens: it is shown settled, then moves on changes.
 const heroCues = cueKeeper()
@@ -226,12 +228,13 @@ function rowOf(ui: Ui, entry: Entry, view: DeskView) {
   )
 }
 
-// The helpers on the step under way, as the journey shows them: a courier by the outside worker it went to.
+// The helpers on the step under way, as the journey shows them: each as savvy-progress dresses it (a courier in its
+// outside worker's colour), or a plain crab when that mod has no record of it.
 function helpersOf(view: DeskView, index: number): HeroHelper[] {
   const step = view.plan.steps[index]
   const running = step === undefined ? [] : (view.tracks[step.key]?.agents ?? []).filter(agent => agent.isRunning)
   // Only a courier savvy-progress recognised is an outside worker, never a description's prefix by itself.
-  return running.map(agent => ({ task: helperTask(agent, view.outside), outside: view.outside[agent.key]?.worker ?? null }))
+  return running.map((agent, k) => ({ task: helperTask(agent, view.outside), dress: view.crew?.byKey[agent.key] ?? plainHelper(k) }))
 }
 
 // The journey on top, as wide as the column; its cues say what moved since the last draw.
@@ -247,9 +250,10 @@ function heroOf(ui: Ui, view: DeskView) {
   const seen = { plan: `${view.plan.source}:${steps[0]?.key ?? ''}:${steps.length}`, stand, done, helpers: helpers.length }
   // Live only when known to be (pane.tsx): an unknown last move claims nothing, so the ring does not spread.
   const { isLive } = view
-  const sig = JSON.stringify([width, view.theme, isLive, steps.map(step => [step.title, step.status]), helpers])
+  const lead = (view.crew ?? NO_CREW).lead
+  const sig = JSON.stringify([width, view.theme, isLive, steps.map(step => [step.title, step.status]), lead, helpers])
   const say = words()
-  const spec = { width, steps: steps.map((step, i) => ({ title: step.title, isDone: done[i] === true })), stand, isLive, helpers, theme: view.theme, alt: headOf(view.plan, view.tracks, view.isWaiting), tip: (at: number, title: string) => `${say.stepTitle(at)}: ${title}` }
+  const spec = { width, steps: steps.map((step, i) => ({ title: step.title, isDone: done[i] === true })), stand, isLive, lead, helpers, theme: view.theme, alt: headOf(view.plan, view.tracks, view.isWaiting), tip: (at: number, title: string) => `${say.stepTitle(at)}: ${title}` }
   const hero = heroSvg(spec, heroCues.cuesOf(sig, seen))
   return <Svg key="journey" source={hero.source} alt={hero.alt} width={hero.width} height={hero.height} isInteractive />
 }

@@ -124,7 +124,7 @@ export function crewSlide({ w, t, step, isNamed }: SlideCtx): string {
   const crabs = Array.from({ length: Math.ceil(shown * ease(t, 0.7, 1.8)) }, (_, index) => {
     const agent = w.agents[index % Math.max(1, w.agents.length)]
 
-    return agentCrab(agent?.type ?? 'agent', index, { x: PAD + (index % CREW.columns) * size, y: 350 + Math.floor(index / CREW.columns) * size, scale: (size - 6) / CRAB_W, step: step + index })
+    return agentCrab(agent, index, { x: PAD + (index % CREW.columns) * size, y: 350 + Math.floor(index / CREW.columns) * size, scale: (size - 6) / CRAB_W, step: step + index })
   })
   const top = w.agents.slice(0, 3).map((agent, index) => txt(fitBody(`${names.get(agent.type) ?? agent.type}: ${s.runs(agent.runs)}`, 25, INNER), { x: PAD, y: 700 + index * 38, size: 25, fill: index === 0 ? C.amber : C.cream }))
 
@@ -152,7 +152,7 @@ export function hardestSlide({ w, t, step, isNamed }: SlideCtx): string {
     circle(MID, 370, 250 + pulse(t) * 20, C.amber, 0.35),
     circle(MID, 370, 190 + pulse(t) * 14, C.amber),
     rise(txt(s.hardest, { x: MID, y: 130, size: 34, fill: C.ink, isBold: true, anchor: 'middle' }), ease(t, 0)),
-    rise(agentCrab(hardest.type, rank, { x: MID - (CRAB_W * scale) / 2, y: 262, scale, step }), ease(t, 0.2)),
+    rise(agentCrab(hardest, rank, { x: MID - (CRAB_W * scale) / 2, y: 262, scale, step }), ease(t, 0.2)),
     txt(counted(hardest.tools, t), { x: MID, y: 700, size: 110, fill: C.ink, isDisplay: true, anchor: 'middle' }),
     rise(txt(s.hardestMeta(hardest.tools, hardest.tokens), { x: MID, y: 755, size: 25, fill: C.ink, anchor: 'middle' }), ease(t, 1.2)),
     rise(quote(title, { y: 815, fill: C.ink, size: 25, anchor: 'middle' }), ease(t, 1.5)),

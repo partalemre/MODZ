@@ -1,4 +1,4 @@
-import type { Eyes, Look } from './identity'
+import type { Eyes, Look } from './looks'
 import { creature } from './species'
 
 // What every costume is drawn with: the crab's own body on its 30×28 grid, a stamp for pixel maps, and the colours

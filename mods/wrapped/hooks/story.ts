@@ -47,7 +47,7 @@ function personaSlide({ w, t, step }: SlideCtx): string {
     circle(MID, 540, 480 * ease(t, 0.5, REVEAL_S - 0.5) + pulse(t) * 12, C.clay),
     rise(txt(s.persona, { x: MID, y: 90, size: 32, fill: C.cream, isBold: true, anchor: 'middle' }), ease(t, 0)),
     pop(txt(name, { x: MID, y: 270, size: fitSize(name, 90, INNER), fill: C.ink, isDisplay: true, anchor: 'middle' }), t, { start: REVEAL_S, x: MID, y: 240 }),
-    rise(agentCrab(w.agents[0]?.type ?? 'agent', 1, { x: MID - (CRAB_W * scale) / 2, y: 345, scale, step }), ease(t, REVEAL_S + 0.2)),
+    rise(agentCrab(w.agents[0], 1, { x: MID - (CRAB_W * scale) / 2, y: 345, scale, step }), ease(t, REVEAL_S + 0.2)),
     rise(quote(personaLine(w.persona), { y: 690, fill: C.ink, size: 30, lines: 3, anchor: 'middle' }), ease(t, REVEAL_S + 0.7)),
     burst(t, { start: REVEAL_S, x: MID, y: 300 }),
   ].join('')
@@ -94,7 +94,7 @@ export function summarySlide({ w, t, isNamed, step }: SlideCtx): string {
     rise(txt(s.shareTitle(w.year), { x: PAD, y: 110, size: 27, fill: C.ink, isBold: true }), ease(t, 0)),
     rise(txt(name, { x: PAD, y: 205, size: fitSize(name, 72, INNER - 60), fill: C.ink, isDisplay: true }), ease(t, 0.2)),
     rise(quote(personaLine(w.persona), { y: 256, fill: C.ink, size: 23 }), ease(t, 0.4)),
-    agentCrab(w.agents[0]?.type ?? 'agent', 1, { x: crabX, y: 50, scale: 3.4, step }),
+    agentCrab(w.agents[0], 1, { x: crabX, y: 50, scale: 3.4, step }),
     burst(t, { start: 0.1, x: MID, y: 330 }),
     rise(statGrid(w, 365), ease(t, 0.6)),
     rise(topList({ x: PAD, y: 625, title: s.shareProjects, rows: w.projects.slice(0, 3).map(row => labels.get(row.name) ?? row.name) }) + topList({ x: PAD + INNER / 2 + 14, y: 625, title: s.shareTools, rows: w.tools.slice(0, 3).map(row => toolName(row.name)) }), ease(t, 0.9)),

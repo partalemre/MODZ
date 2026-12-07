@@ -3,6 +3,7 @@ import type { EngineInterface, RenderElement } from 'claude-code'
 
 import { resolvePlan } from '../../../plan-steps/hooks/match'
 import { planPane } from '../../../plan-steps/hooks/pane'
+import { crewOfAgents } from '../../../plan-steps/hooks/plan-crew'
 import { outsideOfAgents } from '../../../plan-steps/hooks/plan-page'
 import { touchedOf } from './plan-touch'
 import type { PageSite } from './site'
@@ -25,7 +26,7 @@ export async function planPage($: EngineInterface, ui: Ui, site: PageSite): Prom
     $.state.get(PLAN_TASKS), $.state.get(PLAN_DOC), $.state.get(PLAN_TRACKS), $.state.get(SAVVY_AGENTS), $.state.get(PLAN_HUB), $.clock.now(),
   ])
   const plan = resolvePlan((tasks.value ?? []) as Parameters<typeof resolvePlan>[0], (doc.value ?? null) as Parameters<typeof resolvePlan>[1])
-  const view = { plan, tracks: (tracks.value ?? {}) as Parameters<typeof planPane>[1]['tracks'], now, theme: 'auto' as const, touchedAt: touchedOf(card.value, now), outside: outsideOfAgents(agents.value) }
+  const view = { plan, tracks: (tracks.value ?? {}) as Parameters<typeof planPane>[1]['tracks'], now, theme: 'auto' as const, touchedAt: touchedOf(card.value, now), outside: outsideOfAgents(agents.value), crew: crewOfAgents(agents.value) }
 
   return planPane(ui, view, site)
 }

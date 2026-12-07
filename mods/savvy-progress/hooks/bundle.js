@@ -957,12 +957,17 @@ const lookAt = (slot) => ({
   eyes: EYES$1[Math.floor(slot / SHELLS$1.length) % EYES$1.length] ?? "dot",
   name: nameAt(slot)
 });
-const lookOf$2 = (a) => {
+const drawnLookOf = (a) => {
   const slot = lookAt(a.look ?? hashOf(a.id) % NAMES.length);
   const kind = a.outside ? undefined : familyOf(a.model);
   const look = kind === undefined ? slot : { ...slot, kind };
+  return a.outside ? { ...look, shell: OUTSIDE_SHELL[a.outside.worker] } : look;
+};
+
+const lookOf$2 = (a) => {
+  const look = drawnLookOf(a);
   if (a.outside)
-    return { ...look, shell: OUTSIDE_SHELL[a.outside.worker], name: `${t().outside.badges[a.outside.worker]} · ${look.name}` };
+    return { ...look, name: `${t().outside.badges[a.outside.worker]} · ${look.name}` };
   return a.isMain === true ? { ...look, name: t().mainName } : look;
 };
 const nextLook = (list) => list.reduce((top, a) => Math.max(top, (a.look ?? -1) + 1), 0);
@@ -3143,6 +3148,7 @@ const dressOf = (a) => {
   const tier = tierOf(a);
   return { costume: TRADE_COSTUME[a.trade] ?? a.trade, accent: tier === "other" ? undefined : colorOf(tier) };
 };
+
 const effortWord = (effort = "") => t().efforts[effort] ?? effort;
 const plannedTierOf = (tier) => Object.hasOwn(TIER_MODEL, tier) ? tier : "other";
 

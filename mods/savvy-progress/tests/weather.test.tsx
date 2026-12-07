@@ -3,6 +3,7 @@
 // of zones (Windows), kept so it is looked up once, and nothing at all sent before the yes.
 import { expect } from 'claude-code/testing'
 
+import { SETTLE_MS } from '../hooks/backdrop-change'
 import { WORLD_SCENE } from '../hooks/backdrop-scene'
 import { cityOfZone, isWeatherOn, placeOfGeocode } from '../hooks/weather'
 import { setup, test } from './fixtures'
@@ -95,12 +96,19 @@ test('a yes on Windows: the city is looked up by name once and kept, the forecas
   const rainy = await drawnUntil($, seen, source => source.includes(DROP))
 
   expect(rainy).toContain(DROP)
+  // The rain came in as a change: it thickens once, then the drawing is made again without the change.
+  expect(rainy).toContain('class="b-fin"')
+  await seen.clock.advance(SETTLE_MS)
+  expect(await sourceOf($)).not.toContain('class="b-fin"')
   expect(seen.urls[0]).toContain(`geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityOfZone(ZONE) ?? '')}`)
   expect(seen.urls.some(url => url.includes('latitude=41.0&longitude=28.9'))).toBe(true)
   expect(seen.store.get(`place:${ZONE}`)).toBe('41.01384,28.94966')
 
   await answer($, 'off')
-  expect(await drawnUntil($, seen, source => !source.includes(DROP))).not.toContain(DROP)
+  // The rain thins away over the change, and is gone once it has played.
+  expect(await drawnUntil($, seen, source => source.includes('class="b-wold"'))).toContain(DROP)
+  await seen.clock.advance(SETTLE_MS)
+  expect(await sourceOf($)).not.toContain(DROP)
   // Asked again: the city's place is the one kept, not looked up a second time.
   await answer($, 'on')
   await drawnUntil($, seen, source => source.includes(DROP))

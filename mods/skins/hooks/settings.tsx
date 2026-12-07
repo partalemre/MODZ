@@ -191,8 +191,9 @@ function weatherQuestion({ look, ui, actions }: Parts) {
       <Text key="weather-ask">{say().weatherAsk}</Text>
       <Text key="weather-sends" dimColor>{say().weatherSends}</Text>
       <Box key="weather-answers" flexDirection="row" flexWrap="wrap" columnGap={2} marginTop={1}>
-        <Button key="weather-yes" label={say().weatherYes} hotkey="y" onPress={() => actions.weather(true)} />
-        <Button key="weather-no" label={say().weatherNo} hotkey="n" plain onPress={() => actions.weather(false)} />
+        {/* Two real alternatives: both grey pills (DESIGN §0.6), neither pushed as the way to go. */}
+        <Button key="weather-yes" label={say().weatherYes} hotkey="y" variant="secondary" onPress={() => actions.weather(true)} />
+        <Button key="weather-no" label={say().weatherNo} hotkey="n" variant="secondary" onPress={() => actions.weather(false)} />
       </Box>
     </Box>,
   )

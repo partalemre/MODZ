@@ -2,11 +2,14 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface, On } from 'claude-code'
 
 import { stripIo } from './band-io'
+import { isMoved, SETTLE_MS } from './backdrop-change'
+import type { Was } from './backdrop-change'
 import { backdropKey, backdropSvg, SKY_SCENE, WORLD_SCENE, worldSvg } from './backdrop-scene'
 import type { BackdropSpec } from './backdrop-scene'
 import { t } from './i18n'
 import { restingCrab } from './mood'
 import { skyOf } from './sun'
+import type { Sky } from './sun'
 
 // The backdrop behind the conversation (backdrop-scene.ts), drawn where the skins mod's look names this mod's scene
 // (`/skin sky on`, in its one `$.theme.set`), or the world, the sky with land at the window's foot, under the open
@@ -32,8 +35,16 @@ const specOf = async ($: EngineInterface): Promise<BackdropSpec> => {
 }
 
 // The drawing last made: kept while what it shows is the same, so the app keeps its frame and the loops go on.
-let drawn: { key: string; source: string } | undefined
+let drawn: { key: string; source: string; sky: Sky } | undefined
+// The sky last drawn before the hour or the weather moved on, and when: the change plays from it for SETTLE_MS.
+let was: Was | undefined
 let isWatching = false
+
+// Once a change has played, the drawing is made again without it, so a window that shows it anew (a reload,
+// another chat) does not play it twice. `skyStep` is what the drawing reads; any new value has it drawn again.
+function settleLater($: EngineInterface): void {
+  $.clock.after(SETTLE_MS, () => void update($, skyStep, step => `${step} settled`).catch((cause: unknown) => $.ui.log(`savvy-progress: the sky did not settle: ${String(cause)}`, { to: 'debug' })))
+}
 
 // Started with the first drawing, so a session with no sky behind it runs no clock for one.
 function watch($: EngineInterface): void {
@@ -58,9 +69,19 @@ export function onBackdrop(on: On): void {
     watch($)
     await read($, skyStep)
     const spec = await specOf($)
+    const now = spec.at ?? 0
+    // The first drawing of a run has nothing to move on from; later ones show the hour or the weather moving.
+    if (drawn !== undefined && isMoved(drawn.sky, spec.sky)) {
+      was = { sky: drawn.sky, at: now }
+      settleLater($)
+    }
+    const moving = was !== undefined && now - was.at < SETTLE_MS ? was : undefined
     // The scene's name leads the key: the sky and the world show the same facts in different drawings.
-    const key = `${String(asked.scene)} ${backdropKey(spec)}`
-    if (drawn?.key !== key) drawn = { key, source: isWorld ? worldSvg(spec) : backdropSvg(spec) }
+    const key = `${String(asked.scene)} ${backdropKey(spec)}${moving === undefined ? '' : ` moving ${moving.at}`}`
+    if (drawn?.key !== key) {
+      const shown = { ...spec, was: moving }
+      drawn = { key, sky: spec.sky, source: isWorld ? worldSvg(shown) : backdropSvg(shown) }
+    }
 
     return <Svg source={drawn.source} alt={t().backdropAlt} isInteractive />
   }).catch(($, e, next) => next(e))

@@ -5647,12 +5647,13 @@ function weatherQuestion({ look, ui, actions }) {
     key: "weather-yes",
     label: say$1().weatherYes,
     hotkey: "y",
+    variant: "secondary",
     onPress: () => actions.weather(true)
   }), h(Button, {
     key: "weather-no",
     label: say$1().weatherNo,
     hotkey: "n",
-    plain: true,
+    variant: "secondary",
     onPress: () => actions.weather(false)
   }))));
 }

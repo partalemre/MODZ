@@ -191,7 +191,7 @@ const HUB = {
     addMods: "See the mods to install",
     panel: "modz panel",
     helpTitle: "modz: commands and settings",
-    helpHub: "/modz opens the hub · /modz help prints this list",
+    helpHub: "/modz opens the hub · /modz help prints this list · /modz check shows what Claude Code answers the mods",
     helpNone: "No installed mod has a command or an option.",
     helpInstall: "Not installed:",
     village: {
@@ -246,7 +246,7 @@ const HUB = {
     addMods: "Kurulacak modları gör",
     panel: "modz paneli",
     helpTitle: "modz: komutlar ve ayarlar",
-    helpHub: "/modz ana paneli açar · /modz help bu listeyi yazar",
+    helpHub: "/modz ana paneli açar · /modz help bu listeyi yazar · /modz check modların Claude Code'dan aldığı cevapları gösterir",
     helpNone: "Kurulu hiçbir modun komutu ya da seçeneği yok.",
     helpInstall: "Kurulu değil:",
     village: {
@@ -1275,6 +1275,7 @@ const META$2 = {
   "plan-steps": { group: "flow", summary: { en: "The plan's steps and where the work is", tr: "Planın adımları ve işin nerede olduğu" } },
   "reflect-mod": { group: "flow", summary: { en: "Turns your corrections into CLAUDE.md rules", tr: "Düzeltmelerini CLAUDE.md kuralına çevirir" } },
   "refusal-card": { group: "flow", summary: { en: "Report a false safeguards flag in one press", tr: "Yanlış güvenlik uyarısını tek basışta bildir" } },
+  transceiver: { group: "other", summary: { en: "Team messages (beta): across chats and computers", tr: "Deneme: sohbetler, bilgisayarlar arası ekip mesajı" } },
   "done-ping": { group: "flow", summary: { en: "A ping when a long turn ends or Claude waits", tr: "Uzun tur bitince ya da Claude beklerken bildirim" } }
 };
 const GITHUB = /github\.com\/([\w.-]+)(?:\/([\w.-]+))?/;
@@ -12592,7 +12593,7 @@ const TR$3 = {
     tooLong: "çok uzun sürdü",
     noStart: "başlatılamadı",
     when: "Claude bir kaynak dosyayı değiştirince kendiliğinden çalışır.",
-    none: "Bu projede test komutu yok. Bakılan yerler: package.json, pyproject.toml, go.mod, Cargo.toml, pubspec.yaml, phpunit.xml. Claude'dan test eklemesini isteyin ya da bu modun ayarlarına bir test komutu yazın.",
+    none: "Bu projede test komutu yok. Bakılan yerler: package.json, pyproject.toml, go.mod, Cargo.toml, pubspec.yaml, phpunit.xml. Claude'dan test eklemesini iste ya da /plugin içinde test-badge'in testCommand ayarına bir test komutu yaz.",
     runBoth: "Testleri ve yazım kuralları denetimini çalıştır",
     runTests: "Testleri çalıştır",
     runLint: "Yazım kuralları denetimini çalıştır",
@@ -13812,7 +13813,7 @@ const shortLabels = () => pick(SHORT);
 const longLabels = () => pick(LONG);
 const UNITS = {
   en: { decimalMark: ".", percent: (rounded) => `${rounded}%`, full: "full", day: "d", hour: "h", minute: "m", billion: "B" },
-  tr: { decimalMark: ",", percent: (rounded) => `%${rounded}`, full: "dolu", day: "g", hour: "sa", minute: "dk", billion: "Mr" }
+  tr: { decimalMark: ",", percent: (rounded) => `%${rounded}`, full: "dolu", day: "g", hour: "sa", minute: "dk", billion: " milyar" }
 };
 const units = () => pick(UNITS);
 const WEEKDAYS = {
@@ -13989,7 +13990,7 @@ function filledCells(percent, width) {
     return 0;
   return Math.max(1, Math.round(clamped / PERCENT$1 * width));
 }
-function untilReset(resetsAt, nowMs) {
+function untilReset(resetsAt, nowMs, unit = units()) {
   if (resetsAt === null)
     return "";
   const resetMs = Date.parse(resetsAt);
@@ -13998,7 +13999,6 @@ function untilReset(resetsAt, nowMs) {
   const minutes = Math.max(0, Math.round((resetMs - nowMs) / MS_PER_MINUTE));
   const days = Math.floor(minutes / MINUTES_PER_DAY);
   const hours = Math.floor(minutes % MINUTES_PER_DAY / MINUTES_PER_HOUR);
-  const unit = units();
   if (days > 0)
     return `${days}${unit.day} ${hours}${unit.hour}`;
   if (hours > 0)

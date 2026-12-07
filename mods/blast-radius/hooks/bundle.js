@@ -619,12 +619,12 @@ function toggleOf(ui, props) {
   const { Box, Button } = ui;
   if (props.view.toggleCount <= 0 || props.phase === "striking")
     return null;
-  const label = props.isExpanded ? words().showLess : words().showMore;
+  const button = props.isExpanded ? { key: "show-less", label: words().showLess } : { key: "show-more", label: words().showMore };
   return h(Box, {
     key: "toggle"
   }, h(Button, {
-    key: "toggle",
-    label,
+    key: button.key,
+    label: button.label,
     hotkey: "d",
     plain: true,
     dimColor: true,

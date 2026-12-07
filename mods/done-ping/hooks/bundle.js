@@ -116,9 +116,9 @@ const pick = (table) => table[current];
 
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const TR = {
-  hours: (hours, minutes) => `${hours}sa ${minutes}dk`,
-  minutes: (minutes, seconds) => `${minutes}dk ${seconds}sn`,
-  seconds: (seconds) => `${seconds}sn`,
+  hours: (hours, minutes) => `${hours} sa ${minutes} dk`,
+  minutes: (minutes, seconds) => `${minutes} dk ${seconds} sn`,
+  seconds: (seconds) => `${seconds} sn`,
   testsPassed: "testler geçti",
   testsFailed: "testler başarısız",
   files: (count) => `${count} dosya`,
@@ -149,8 +149,8 @@ const TR = {
   more: (count) => `ve ${count} sohbet daha`,
   testSent: "done-ping: deneme bildirimi gönderildi",
   usage: "Şöyle yazılır: /done-ping [saniye | 2m | test]",
-  thresholdSet: (seconds) => `done-ping: ${seconds}sn’den uzun süren turlarda haber verir`,
-  switched: (isOn, seconds) => `done-ping ${isOn ? "açık" : "kapalı"} · ${seconds}sn’den uzun turlarda`,
+  thresholdSet: (seconds) => `done-ping: ${seconds} sn’den uzun süren turlarda haber verir`,
+  switched: (isOn, seconds) => `done-ping ${isOn ? "açık" : "kapalı"} · ${seconds} sn’den uzun turlarda`,
   help: 'Bildirimi aç/kapat; "/done-ping 90" bir turun en az ne kadar sürmesi gerektiğini ayarlar, "test" bir kez çalar'
 };
 const EN = {

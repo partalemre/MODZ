@@ -868,6 +868,7 @@ const words = () => pick({
     filmFailed: (reason) => `No video: ${reason}`,
     filmNoFfmpeg: "ffmpeg is needed (brew install ffmpeg); macOS draws the frames.",
     paneTitle: "Wrapped",
+    pageTitle: "Wrapped",
     commandHelp: "Your year with Claude Code: a card and a video. /wrapped 2025 picks a year",
     hubHint: "Your year with Claude Code on one card",
     hubDetail: (w) => `${w.year}: ${personaName(w.persona)}, ${some(w.prompts, "prompt", "prompts")}`,
@@ -929,7 +930,8 @@ const words = () => pick({
     filmReady: (path) => `Video kaydedildi: ${path}`,
     filmFailed: (reason) => `Video yok: ${reason}`,
     filmNoFfmpeg: "ffmpeg gerekiyor (brew install ffmpeg); kareleri macOS çiziyor.",
-    paneTitle: "Wrapped",
+    paneTitle: "Yıl özeti",
+    pageTitle: "Yıl özeti",
     commandHelp: "Claude Code ile yılın: kart ve video. /wrapped 2025 başka bir yılı seçer",
     hubHint: "Claude Code ile yılın tek kartta",
     hubDetail: (w) => `${w.year}: ${personaName(w.persona)}, ${compact(w.prompts)} mesaj`,
@@ -2101,16 +2103,20 @@ function HomeButton(ui, onPress, title) {
     plain: true,
     dimColor: true,
     onPress
-  }), null );
+  }), title === undefined || title === "" ? null : h(Text, {
+    key: "modz-page-title",
+    weight: "semibold"
+  }, title));
 }
-function withHome(ui, tree, onHome) {
+function withHome(ui, tree, home) {
+  const { onHome, title } = home === null || typeof home === "function" ? { onHome: home, title: undefined } : home;
   if (onHome === null)
     return tree;
   const { Box } = ui;
   return h(Box, {
     flexDirection: "column",
     rowGap: 1
-  }, HomeButton(ui, onHome), tree);
+  }, HomeButton(ui, onHome, title), tree);
 }
 
 const FIRST_PINNED = 1e9;
@@ -2650,7 +2656,7 @@ const register = (on) => {
     const view = await read($, viewAtom);
     const isHubOn = (await $.state.get({ plugin: "modz", key: "isOn" }).catch(() => ({ value: false }))).value === true;
     const tree = view.status === "ready" ? readyTree($, ui, { spec: { wrapped: view.wrapped, isNamed: await read($, namedAtom) }, page: await read($, pageAtom), shared: await read($, sharedAtom), film: await read($, filmAtom), surface: e.surface, columns: e.props.bodyColumns, rows: e.props.scroll?.bodyRows ?? 0 }) : stateTree(ui, linesOf(view));
-    return pinned(e, withHome(ui, tree, isHubOn ? () => goHome($) : null));
+    return pinned(e, withHome(ui, tree, { onHome: isHubOn ? () => goHome($) : null, title: words().pageTitle }));
   });
 };
 

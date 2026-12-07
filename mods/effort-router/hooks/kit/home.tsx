@@ -27,14 +27,18 @@ export function HomeButton(ui: Table, onPress: () => void, title?: string) {
   )
 }
 
+// The way back alone, or with the page's name beside it; null while the hub is off.
+type Home = (() => void) | null | { onHome: (() => void) | null; title: string }
+
 // The pane's tree with the way back above it; null while the hub is off draws the pane as it is.
-export function withHome<T>(ui: Table, tree: T, onHome: (() => void) | null) {
+export function withHome<T>(ui: Table, tree: T, home: Home) {
+  const { onHome, title } = home === null || typeof home === 'function' ? { onHome: home, title: undefined } : home
   if (onHome === null) return tree
   const { Box } = ui
 
   return (
     <Box flexDirection="column" rowGap={1}>
-      {HomeButton(ui, onHome)}
+      {HomeButton(ui, onHome, title)}
       {tree}
     </Box>
   )

@@ -308,16 +308,20 @@ function HomeButton(ui, onPress, title) {
     plain: true,
     dimColor: true,
     onPress
-  }), null );
+  }), title === undefined || title === "" ? null : h(Text, {
+    key: "modz-page-title",
+    weight: "semibold"
+  }, title));
 }
-function withHome(ui, tree, onHome) {
+function withHome(ui, tree, home) {
+  const { onHome, title } = home === null || typeof home === "function" ? { onHome: home, title: undefined } : home;
   if (onHome === null)
     return tree;
   const { Box } = ui;
   return h(Box, {
     flexDirection: "column",
     rowGap: 1
-  }, HomeButton(ui, onHome), tree);
+  }, HomeButton(ui, onHome, title), tree);
 }
 
 const FIRST_PINNED = 1e9;
@@ -1560,7 +1564,7 @@ function paneHooks(on) {
     const onMode = (mode) => void setMode($, mode).catch((cause) => log($, `the mode could not be kept: ${String(cause)}`));
     const isHubOn = (await $.state.get(HUB_ON)).value === true;
     const goHome = () => void $.clock.now().then((at) => $.state.set(HOME, { at })).catch(() => log($, "could not go back to MODZ"));
-    return pinned(e, withHome(ui, paneTree(look, { view, onMode }), isHubOn ? goHome : null));
+    return pinned(e, withHome(ui, paneTree(look, { view, onMode }), { onHome: isHubOn ? goHome : null, title: words().title }));
   });
 }
 function bandHooks(on) {

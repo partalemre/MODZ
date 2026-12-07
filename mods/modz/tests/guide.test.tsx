@@ -96,9 +96,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     on('command.list', () => ({ value: COMMANDS }))
     await $.session.start({ surface, isInteractive: true, cwd: '/work' })
     const ui = await $.ui.mount({ ...CATALOG, surface })
-    const said = surface === 'desktop'
-      ? (await ui.findAll({ type: 'Svg' })).map((svg: any) => String(svg.props.alt))
-      : (await ui.findAll({ type: 'Text' })).map((text: any) => String(text.children?.[0]))
+    const said = (await ui.findAll({ type: 'Text' })).map((text: any) => String(text.children?.[0]))
 
     expect(said.some((line: string) => line.includes('/hud'))).toBe(true)
     expect(said.some((line: string) => line.includes('Options under /plugin: thresholdSeconds'))).toBe(true)
@@ -112,14 +110,13 @@ for (const surface of ['terminal', 'desktop'] as const) {
     on('command.list', () => ({ value: COMMANDS }))
     await $.session.start({ surface, isInteractive: true, cwd: '/work' })
     const ui = await $.ui.mount({ ...CATALOG, surface })
-    const said = surface === 'desktop'
-      ? (await ui.findAll({ type: 'Svg' })).map((svg: any) => String(svg.props.alt))
-      : (await ui.findAll({ type: 'Text' })).map((text: any) => String(text.children?.[0]))
+    const said = (await ui.findAll({ type: 'Text' })).map((text: any) => String(text.children?.[0]))
     const named = (name: string) => said.filter((line: string) => line === name || line.startsWith(`${name} `)).length
 
     expect(said.some((line: string) => /Commands and settings/.test(line))).toBe(false)
     expect(named('hud-pro')).toBe(1)
-    expect(said.some((line: string) => line.startsWith('hud-pro') && line.includes('/hud'))).toBe(surface === 'desktop')
-    expect(said.some((line: string) => line.includes('/hud'))).toBe(true)
+    // Its commands are a line of their own under its name, inside its row.
+    expect(said.some((line: string) => line.startsWith('hud-pro') && line.includes('/hud'))).toBe(false)
+    expect(JSON.stringify(await ui.find({ key: 'mod-hud-pro' }))).toContain('/hud')
   })
 }

@@ -57,6 +57,9 @@ for (const surface of ['terminal', 'desktop'] as const) {
     const pane = await $.ui.mount(paneOf(surface))
 
     expect(buttonsOf(await pane.drawn())[0]).toBe('modz-home')
+    // The page's name stands beside the way back as Text; the button's own label never changes.
+    expect(await pane.find({ type: 'Text', text: /^(Sonraki sohbete not|Note for the next chat)$/ })).toBeDefined()
+    expect((await pane.find({ key: 'modz-home' }))?.props?.label).toBe('‹ modz')
     await pane.press({ key: 'modz-home' })
     const heard = JSON.parse((await $.command.run({ command: 'hub-heard', args: '' })).text)
     expect(typeof heard[0].at).toBe('number')

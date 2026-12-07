@@ -1433,7 +1433,10 @@ function HomeButton(ui, onPress, title) {
     plain: true,
     dimColor: true,
     onPress
-  }), null );
+  }), title === undefined || title === "" ? null : h(Text, {
+    key: "modz-page-title",
+    weight: "semibold"
+  }, title));
 }
 
 const DAYS_KEPT = 30;
@@ -1965,7 +1968,7 @@ function withHome(ui, spec) {
   const { Box } = ui;
   return h(Box, {
     flexDirection: "column"
-  }, HomeButton(ui, spec.goHome), spec.tree);
+  }, HomeButton(ui, spec.goHome, words().paneTitle), spec.tree);
 }
 
 const FIRST_PINNED = 1e9;

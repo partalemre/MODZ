@@ -6,6 +6,8 @@ import { pick } from './kit/lang'
 const EN = {
   eyebrow: 'Handoff',
   title: 'Handoff',
+  // The page's name beside "‹ modz": the words of the hub row that opened it.
+  pageTitle: 'Note for the next chat',
   hint: 'A note for your next fresh chat',
   percent: (n: number) => `${n}%`,
   // The ask.
@@ -91,6 +93,7 @@ type Words = typeof EN
 const TR: Words = {
   eyebrow: 'Devir',
   title: 'Devir',
+  pageTitle: 'Sonraki sohbete not',
   hint: 'Bir sonraki temiz sohbet için not',
   percent: n => `%${n}`,
   askHeadline: n => `Sohbetin hafızası %${n} dolu`,

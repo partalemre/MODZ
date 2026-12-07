@@ -231,9 +231,19 @@ def check_reattach(desk, engine, row):
 
 
 CATALOG = 'modz-mods'
-# A catalog row's alt (mods/modz/hooks/draw.ts rowSvg): the mod and what it is, its commands last ("files v1 · … ·
-# /files"); the hub's own row does not count.
-GUIDE_ROW = re.compile(r'^(?!modz\s)[\w-]+\s.* · /[\w-]+')
+# A catalog row is words (mods/modz/hooks/pane.tsx desktopRow), its commands on a line of their own ("/files");
+# "/plugin" starts only the options line. The hub's own row does not count.
+GUIDE_LINE = re.compile(r'^/(?!plugin\b)[\w-]+')
+
+
+def guide_rows(tree):
+    """The keys of the catalog rows (Box mod-<name>) that name a slash command, the hub's own aside."""
+    if not isinstance(tree, dict):
+        return []
+    key = str((tree.get('props') or {}).get('key') or '')
+    if tree.get('type') == 'Box' and key.startswith('mod-') and key != 'mod-modz':
+        return [key] if any(GUIDE_LINE.match(word) for word in words(tree)) else []
+    return [row for child in tree.get('children') or [] for row in guide_rows(child)]
 
 
 def check_guide(desk, engine):
@@ -248,7 +258,7 @@ def check_guide(desk, engine):
     problem = press_row(desk, engine, f'open-{CATALOG}')
     if problem:
         return f'guide: {problem}'
-    rows = [alt for alt, _, _ in svgs(desk.render(HUB)) if GUIDE_ROW.match(str(alt))]
+    rows = guide_rows(desk.render(HUB))
     return None if rows else 'guide: the catalog lists no other mod\'s slash command'
 
 

@@ -295,6 +295,6 @@ export const register: Register = on => {
         ? readyTree($, ui, { spec: { wrapped: view.wrapped, isNamed: await read($, namedAtom) }, page: await read($, pageAtom), shared: await read($, sharedAtom), film: await read($, filmAtom), surface: e.surface, columns: e.props.bodyColumns, rows: e.props.scroll?.bodyRows ?? 0 })
         : stateTree(ui, linesOf(view))
 
-    return pinned(e, withHome(ui, tree, isHubOn ? () => goHome($) : null))
+    return pinned(e, withHome(ui, tree, { onHome: isHubOn ? () => goHome($) : null, title: words().pageTitle }))
   })
 }

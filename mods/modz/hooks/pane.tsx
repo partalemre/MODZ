@@ -1,8 +1,10 @@
 // The catalog pane: the lines that install what is missing (the core set first), then every mod in the marketplace,
 // grouped, with its version, surfaces, source and health, and under it what it can be asked and set (guide.ts).
+// A mod's row is words on both surfaces: they wrap and are never cut, and a drawing per row cost about 4,000
+// characters a mod on the desktop (measured 2026-12-07).
 import type { Market, ModInfo } from './catalog'
 import { headline, healthOf } from './catalog'
-import { groupSvg, headSvg, labelSvg, rowSvg } from './draw'
+import { groupSvg, headSvg, labelSvg } from './draw'
 import type { Drawing } from './draw'
 import { guideLine, guideOf, installsOf } from './guide'
 import type { Command, Install, ModGuide } from './guide'
@@ -70,6 +72,43 @@ function terminalRow(ui: Ui, mod: ModInfo, guide: ModGuide | null) {
       </Box>
       <Box paddingLeft={2}>{mod.isHealthy ? <Text dimColor wrap="truncate">{mod.description}</Text> : <Text color="error" wrap="truncate">{mod.description}</Text>}</Box>
       {asked === '' ? null : <Box paddingLeft={2}><Text dimColor wrap="truncate">{asked}</Text></Box>}
+    </Box>
+  )
+}
+
+// The right edge says only what is unusual, in words: broken (red), off, or a state that could not be read. An on
+// mod shows its version alone.
+function unusualWord(mod: ModInfo): string {
+  const words = catalogWords()
+  if (!mod.isHealthy) return words.brokenWord
+  if (mod.isEnabled === false) return words.offWord
+
+  return mod.isEnabled === null ? words.stateUnknown : ''
+}
+
+function edgeOf(mod: ModInfo): { text: string; color?: string } {
+  const version = mod.version === null ? '' : `v${mod.version}`
+
+  return { text: [unusualWord(mod), version].filter(Boolean).join(' · '), color: mod.isHealthy ? undefined : 'error' }
+}
+
+// The name with its edge at the right, what it does, where it runs and came from, then what it can be asked and set.
+// The name's box shrinks (minWidth 0) so a long line wraps inside the pane instead of widening the row.
+function desktopRow(ui: Ui, mod: ModInfo, guide: ModGuide | null) {
+  const { Box, Text } = ui
+  const edge = edgeOf(mod)
+  const isOff = mod.isEnabled === false
+  const asked = guide === null ? '' : guideLine(guide)
+
+  return (
+    <Box key={`mod-${mod.name}`} flexDirection="column" minWidth={0} {...DESKTOP_INSET}>
+      <Box flexDirection="row" columnGap={1}>
+        <Box flexGrow={1} flexShrink={1} minWidth={0}><Text bold dimColor={isOff}>{mod.name}</Text></Box>
+        {edge.text === '' ? null : <Text color={edge.color} dimColor={edge.color === undefined}>{edge.text}</Text>}
+      </Box>
+      {mod.isHealthy ? <Text dimColor={isOff}>{mod.description}</Text> : <Text color="error">{mod.description}</Text>}
+      <Text dimColor>{placeLine(mod)}</Text>
+      {asked === '' ? null : <Text>{asked}</Text>}
     </Box>
   )
 }
@@ -160,11 +199,7 @@ function desktopTree(ui: Ui, view: View) {
       {groupsOf(view).map(([group, list]) => (
         <Box key={`group-${group}`} flexDirection="column">
           {draw(`eyebrow-${group}`, [group, list.length], cue => groupSvg({ width, theme: view.theme, group, count: list.length, cue }))}
-          {list.map(mod => {
-            const guide = guideFor(guides, mod)
-
-            return <Box key={`mod-${mod.name}`}>{draw(`row-${mod.name}`, [mod, guide], cue => rowSvg({ width, theme: view.theme, mod, guide, cue }))}</Box>
-          })}
+          <Box flexDirection="column" rowGap={1}>{list.map(mod => desktopRow(ui, mod, guideFor(guides, mod)))}</Box>
         </Box>
       ))}
     </Box>

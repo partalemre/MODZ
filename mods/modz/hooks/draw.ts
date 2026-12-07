@@ -1,17 +1,12 @@
-// The catalog pane's Svg: the head, a group's label and one row per mod, set as the hub is: no tiles, no pills, no
-// dot on every healthy row. A row is the name with its version in the mono at the right, then what it does, then a
-// quiet line of where it runs and where it came from. Only what is unusual is marked: a broken mod in red, a
-// switched-off one dimmed with the word, an unknown state with the word.
-import type { ModInfo } from './catalog'
-import { guideLine } from './guide'
-import type { ModGuide } from './guide'
+// The catalog pane's Svg: the head and a group's label, set as the hub is: no tiles, no pills. The mods' rows are
+// words, not drawings (pane.tsx desktopRow).
 import { textWidth } from './kit/svg-metrics'
 import type { Group } from './meta'
 import { entering, MOTION_CSS } from './kit/motion'
 import type { Cue } from './kit/motion'
 import { svgDoc } from './theme'
 import type { RoleName, Theme } from './theme'
-import { catalogWords, placeLine } from './words'
+import { catalogWords } from './words'
 
 export type Drawing = { source: string; alt: string; height: number }
 
@@ -23,9 +18,6 @@ const settled = (spec: { width: number; height: number; theme: Theme; body: stri
 
 const HEAD = 44
 const GROUP = 28
-const ROW = 62
-// The extra line under a row that says what the mod can be asked and set.
-const GUIDE_LINE = 16
 const TEXT_X = 16
 const GAP = 6
 
@@ -74,45 +66,3 @@ export function labelSvg(spec: { width: number; theme: Theme; label: string; cou
 
 export const groupSvg = (spec: { width: number; theme: Theme; group: Group; count: number; cue?: Cue }): Drawing =>
   labelSvg({ ...spec, label: catalogWords().groups[spec.group] })
-
-// The right edge says only what is unusual, in words: broken, off, or a state that could not be read. An on mod
-// shows its version alone.
-function stateWord(mod: ModInfo): { text: string; ink: string } | null {
-  const words = catalogWords()
-  if (!mod.isHealthy) return { text: words.brokenWord, ink: 'fg-danger' }
-  if (mod.isEnabled === false) return { text: words.offWord, ink: 'lo' }
-
-  return mod.isEnabled === null ? { text: words.stateUnknown, ink: 'lo' } : null
-}
-
-function stateLabel(mod: ModInfo): string {
-  const words = catalogWords()
-  if (!mod.isHealthy) return words.brokenWord
-  if (mod.isEnabled === null) return words.stateUnknown
-
-  return mod.isEnabled ? words.onWord : words.offWord
-}
-
-export function rowSvg(spec: { width: number; theme: Theme; mod: ModInfo; guide?: ModGuide | null; cue?: Cue }): Drawing {
-  const { mod, width } = spec
-  const asked = spec.guide === null || spec.guide === undefined ? '' : guideLine(spec.guide)
-  const height = asked === '' ? ROW : ROW + GUIDE_LINE
-  const right = width - TEXT_X
-  // A mod that tracks commits has no version to show.
-  const versionText = mod.version === null ? '' : `v${mod.version}`
-  const state = stateWord(mod)
-  const edge = [state?.text, versionText].filter(Boolean).join(' · ')
-  const name = fit(mod.name, right - TEXT_X - monoMeasure(edge, 11.5) - GAP * 2, { size: 13, weight: 560 })
-  const isQuiet = mod.isEnabled === false
-  const lineRoom = right - TEXT_X
-  const body = [
-    `<text x="${TEXT_X}" y="21" style="font-size:13px;font-weight:560" class="${isQuiet ? 'lo' : 'hi'}">${esc(name)}</text>`,
-    edge === '' ? '' : `<text x="${right}" y="21" text-anchor="end" style="font-size:11.5px" class="num ${state?.ink ?? 'lo'}">${esc(edge)}</text>`,
-    `<text x="${TEXT_X}" y="39" style="font-size:12px" class="${mod.isHealthy ? (isQuiet ? 'lo' : 'mid') : 'fg-danger'}">${esc(fit(mod.description, lineRoom, { size: 12 }))}</text>`,
-    `<text x="${TEXT_X}" y="55" style="font-size:11px" class="lo">${esc(fit(placeLine(mod), lineRoom, { size: 11 }))}</text>`,
-    asked === '' ? '' : `<text x="${TEXT_X}" y="${55 + GUIDE_LINE}" style="font-size:11px" class="mid">${esc(fit(asked, lineRoom, { size: 11 }))}</text>`,
-  ].join('')
-  const alt = [`${[mod.name, versionText].filter(Boolean).join(' ')} · ${placeLine(mod)} · ${stateLabel(mod)} · ${mod.description}`, asked].filter(Boolean).join(' · ')
-
-  return { source: settled({ width, height, theme: spec.theme, body, cue: spec.cue }), alt, height }
-}

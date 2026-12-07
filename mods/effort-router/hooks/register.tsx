@@ -250,7 +250,7 @@ function paneHooks(on: On): void {
     const isHubOn = (await $.state.get(HUB_ON)).value === true
     const goHome = () => void $.clock.now().then(at => $.state.set(HOME, { at })).catch(() => log($, 'could not go back to MODZ'))
 
-    return pinned(e, withHome(ui, paneTree(look, { view, onMode }), isHubOn ? goHome : null))
+    return pinned(e, withHome(ui, paneTree(look, { view, onMode }), { onHome: isHubOn ? goHome : null, title: words().title }))
   })
 }
 

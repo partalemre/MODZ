@@ -281,7 +281,7 @@ function hookPane(on: On, settings: Settings): void {
       },
     })
 
-    return pinned(e, withHome(draw.ui, tree, isHubOn ? goHome : null))
+    return pinned(e, withHome(draw.ui, tree, { onHome: isHubOn ? goHome : null, title: words().pageTitle }))
   })
 }
 

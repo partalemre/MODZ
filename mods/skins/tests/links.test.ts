@@ -1,0 +1,159 @@
+import { expect, test } from 'claude-code/testing'
+
+import { DEFAULT_PREFS, listing, parsePrefs, runSkinCommand } from '../hooks/command'
+import { parseInline, plainOf } from '../hooks/inline'
+import { LINK_INK, linkKind } from '../hooks/kit/link-kind'
+import { linkBlocks } from '../hooks/link-blocks'
+import type { Block } from '../hooks/link-blocks'
+import { fileHref, rowMarkdown } from '../hooks/link-rows'
+
+test('a link takes its kind from where it goes', () => {
+  const kinds: Array<[string, string]> = [
+    ['src/app.ts', 'file'],
+    ['./notes.md#L12', 'file'],
+    ['/Users/me/a.ts', 'file'],
+    ['file:///Users/me/a.ts', 'file'],
+    ['C:\\work\\a.ts', 'file'],
+    ['https://github.com/acme/app/pull/12', 'change'],
+    ['https://github.com/acme/app/issues/3#top', 'change'],
+    ['https://gitlab.com/acme/app/-/merge_requests/7', 'change'],
+    ['https://github.com/acme/app', 'code'],
+    ['https://github.com/acme/app/commit/abc123', 'code'],
+    ['https://www.github.com/acme/app/tree/main', 'code'],
+    ['https://docs.python.org/3/', 'web'],
+    ['http://localhost:3000/', 'web'],
+    ['mailto:a@b.co', 'web'],
+    ['https://claude.ai/code/session_01', 'claude'],
+    ['https://claude.ai/artifact/KoJe', 'claude'],
+    ['claude://resume/abc', 'claude'],
+    ['http://example.com/', 'risky'],
+    ['javascript:alert(1)', 'risky'],
+    ['ftp://x.org/f', 'risky'],
+    ['https://', 'risky'],
+    ['', 'risky'],
+  ]
+
+  for (const [href, kind] of kinds) expect([href, linkKind(href)]).toEqual([href, kind])
+})
+
+test('every kind wears its own theme key, never a raw colour', () => {
+  const inks = Object.values(LINK_INK)
+
+  expect(new Set(inks).size).toBe(inks.length)
+  for (const ink of inks) expect(ink).not.toMatch(/^#/)
+})
+
+test('a line reads into runs that say exactly what the markdown says', () => {
+  const said: Array<[string, string]> = [
+    ['See [the docs](https://a.dev/x) and **bold** `code`.', 'See the docs and bold code.'],
+    ['A *soft* and ~~gone~~ word, snake_case_name stays.', 'A soft and gone word, snake_case_name stays.'],
+    ['Bare https://a.dev/x/(y). and <https://b.dev> too', 'Bare https://a.dev/x/(y). and https://b.dev too'],
+    ['Escaped \\*stars\\* and \\[brackets\\]', 'Escaped *stars* and [brackets]'],
+    ['**[PR #12](https://github.com/a/b/pull/12)** merged', 'PR #12 merged'],
+    ['a < b and 2 * 3 in ~/Projects', 'a < b and 2 * 3 in ~/Projects'],
+    ['``code with ` tick``', 'code with ` tick'],
+  ]
+
+  for (const [line, plain] of said) expect(plainOf(parseInline(line) ?? [])).toBe(plain)
+})
+
+test('a link run keeps its target; a bare link leaves the full stop out', () => {
+  const pieces = parseInline('Open https://a.dev/x. Or [this **one**](<https://b.dev/y z>)') ?? []
+
+  expect(pieces.filter(piece => piece.href !== undefined).map(piece => [piece.text, piece.href, piece.bold === true])).toEqual([
+    ['https://a.dev/x', 'https://a.dev/x', false],
+    ['this ', 'https://b.dev/y z', false],
+    ['one', 'https://b.dev/y z', true],
+  ])
+})
+
+test('a line the skin cannot be sure of is given up', () => {
+  for (const line of ['![pic](https://a.dev/p.png)', 'a <span>b</span>', '[x][ref]', '*open never closed', 'see www.a.dev', '[t](https://a.dev "title")', '~one~ tilde']) {
+    expect([line, parseInline(line)]).toEqual([line, null])
+  }
+})
+
+const kinds = (blocks: Block[] | null): string[] | null => blocks?.map(block => block.kind) ?? null
+
+test('a reply with no link, or one only the app can draw, keeps the app\u2019s drawing', () => {
+  expect(linkBlocks('Plain words, **bold**, no links.')).toBeNull()
+  expect(linkBlocks('See [x][1].\n\n[1]: https://a.dev')).toBeNull()
+  expect(linkBlocks('Text https://a.dev\n\n```sh\nopen fence')).toBeNull()
+  expect(linkBlocks('- a\n\n  carried on [x](https://a.dev)')).toBeNull()
+  expect(linkBlocks('1. Run:\n   ```sh\n   x\n   ```\n2. [y](https://a.dev)')).toBeNull()
+  expect(linkBlocks('# [Title](src/a.ts)\n\nsee [f](https://a.dev)')).toBeNull()
+  expect(linkBlocks(`${'word '.repeat(2000)}https://a.dev`)).toBeNull()
+})
+
+test('a reply is split block by block: linked lines drawn, the rest the app\u2019s markdown', () => {
+  const reply = ['Intro **only**.', '', '## Heading', '', '- [PR](https://github.com/a/b/pull/1)', '- plain item', '', '```ts\nconst a = "https://x.dev"\n```', '', '# [Docs](https://a.dev)'].join('\n')
+  const blocks = linkBlocks(reply)
+
+  expect(kinds(blocks)).toEqual(['markdown', 'rows', 'markdown'])
+  // Side by side markdown blocks go out as one, as written.
+  expect(blocks?.[0]).toEqual({ kind: 'markdown', text: 'Intro **only**.\n\n## Heading' })
+  expect(blocks?.[2]).toEqual({ kind: 'markdown', text: '```ts\nconst a = "https://x.dev"\n```\n\n# [Docs](https://a.dev)' })
+})
+
+test('lists keep their markers, depth and numbering', () => {
+  const blocks = linkBlocks(['3. first [a](https://a.dev)', '3. second', '   - inner', '     carried', '4. fourth'].join('\n'))
+  const rows = blocks?.[0]?.kind === 'rows' ? blocks[0].rows : []
+
+  expect(rows.map(row => [row.indent, row.marker, plainOf(row.pieces)])).toEqual([
+    [0, '3.', 'first a'],
+    [0, '4.', 'second'],
+    [3, '◦', 'inner'],
+    [5, '', 'carried'],
+    [0, '5.', 'fourth'],
+  ])
+})
+
+test('a line with a file link goes back to markdown with its path made whole', () => {
+  const pieces = parseInline('Edited [`a.ts`](src/a.ts#L3) and [doc](https://a.dev) *now*') ?? []
+
+  expect(rowMarkdown(pieces, '/work/')).toBe('Edited [`a.ts`](<file:///work/src/a.ts#L3>) and [doc](<https://a.dev>) *now*')
+  expect(fileHref('./b c.md', '/work')).toBe('file:///work/b%20c.md')
+  expect(fileHref('/abs/x.ts', '/work')).toBe('file:///abs/x.ts')
+})
+
+test('links are on by default, and /skin links off|on switches them', () => {
+  expect(DEFAULT_PREFS.links).toBe(true)
+  expect(parsePrefs({ skin: 'nord' }, ['nord']).links).toBe(true)
+  expect(parsePrefs({ skin: 'nord', links: false }, ['nord']).links).toBe(false)
+  const off = runSkinCommand('links off', DEFAULT_PREFS, ['nord'])
+
+  expect(off.prefs.links).toBe(false)
+  expect(runSkinCommand('links on', off.prefs, ['nord']).prefs.links).toBe(true)
+  expect(listing(off.prefs, ['nord'])).toContain('links off')
+})
+
+// The Tidemark shade each theme key takes (DESIGN.md §2), on the Tidemark grounds of the dark and the light window.
+const SHADES: Record<string, [string, string]> = {
+  claude: ['#e58a5f', '#a94a26'],
+  permission: ['#b19cf3', '#6243c4'],
+  suggestion: ['#7fb6e8', '#2464a0'],
+  success: ['#6fc593', '#1f6e43'],
+  merged: ['#e07bc0', '#a8337f'],
+  error: ['#f2727f', '#c0263a'],
+}
+const GROUND = { dark: '#0e0d12', light: '#f4f2ec' }
+const MIN_CONTRAST = 4.5
+
+const luminance = (hex: string): number => {
+  const [r = 0, g = 0, b = 0] = [1, 3, 5].map(at => parseInt(hex.slice(at, at + 2), 16) / 255).map(c => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+const contrast = (a: string, b: string): number => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number]
+
+  return (hi + 0.05) / (lo + 0.05)
+}
+
+test('each link colour reads at 4.5:1 or more on the dark and the light ground', () => {
+  for (const ink of Object.values(LINK_INK)) {
+    const [dark, light] = SHADES[ink] ?? ['', '']
+    expect([ink, 'dark', contrast(dark, GROUND.dark) >= MIN_CONTRAST]).toEqual([ink, 'dark', true])
+    expect([ink, 'light', contrast(light, GROUND.light) >= MIN_CONTRAST]).toEqual([ink, 'light', true])
+  }
+})

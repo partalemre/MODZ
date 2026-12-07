@@ -1,0 +1,86 @@
+// A reply drawn with its links in colour (link-blocks.ts says which blocks): a link wears the theme key of what it
+// leads to (kit/link-kind.ts), the rest of a drawn line keeps the default ink, and every other block is the app's own
+// markdown. The desktop makes a `Link` only of an `https:` address (or this machine's `http://localhost`) and draws any
+// other as plain text; a file, a plain `http:` page or a `mailto:` opens only from inside `Markdown`. A line with such a
+// link stays markdown, its file paths made whole so they still open: it keeps its press, not a colour.
+import type { RenderElement } from 'claude-code'
+
+import { LINK_INK, linkKind } from './kit/link-kind'
+import type { Piece } from './inline'
+import type { Block, Row } from './link-blocks'
+import { hardBreaks } from './markdown'
+
+type Ui = Record<string, any>
+type Drawing = { ui: Ui; cwd: string }
+
+const MARKDOWN_MARKS = /([\\`*_{}[\]<>#|~!])/g
+const SCHEME = /^[a-z][a-z0-9+.-]+:/i
+
+const LINKABLE = /^(https:|http:\/\/localhost(?=[:/]|$))/i
+
+const isFile = (piece: Piece): boolean => piece.href !== undefined && linkKind(piece.href) === 'file'
+// A link the desktop draws only inside markdown.
+const isMarkdownOnly = (piece: Piece): boolean => piece.href !== undefined && !LINKABLE.test(piece.href)
+
+const isColouredRow = (row: Row): boolean => !row.pieces.some(isMarkdownOnly) && row.pieces.some(piece => piece.href !== undefined)
+
+/** Whether drawing the blocks colours a link at all; where it would not, the app's own drawing is kept. */
+export const hasColour = (blocks: readonly Block[]): boolean => blocks.some(block => block.kind === 'rows' && block.rows.some(isColouredRow))
+
+// A file link as the desktop opens it: a whole `file://` address, a path read from the session's folder.
+export function fileHref(href: string, cwd: string): string {
+  if (SCHEME.test(href) || href.startsWith('~')) return href
+  const path = href.startsWith('/') ? href : `${cwd.replace(/\/$/, '')}/${href.replace(/^\.\//, '')}`
+
+  return `file://${encodeURI(path)}`
+}
+
+function pieceMarkdown(piece: Piece, cwd: string): string {
+  const ticks = '`'.repeat((piece.text.match(/`+/g) ?? ['']).reduce((most, run) => Math.max(most, run.length), 0) + 1)
+  let text = piece.code === true ? `${ticks}${piece.text.startsWith('`') ? ' ' : ''}${piece.text}${piece.text.endsWith('`') ? ' ' : ''}${ticks}` : piece.text.replace(MARKDOWN_MARKS, '\\$1')
+  if (piece.strike === true) text = `~~${text}~~`
+  if (piece.italic === true) text = `*${text}*`
+  if (piece.bold === true) text = `**${text}**`
+
+  return piece.href === undefined ? text : `[${text}](<${isFile(piece) ? fileHref(piece.href, cwd) : piece.href}>)`
+}
+
+/** A drawn line written back as markdown, its file links made whole: what a `Markdown` leaf opens. */
+export const rowMarkdown = (pieces: readonly Piece[], cwd: string): string => pieces.map(piece => pieceMarkdown(piece, cwd)).join('')
+
+function pieceView(ui: Ui, piece: Piece): RenderElement | string {
+  const { Link, Text } = ui
+  const isPlain = piece.bold !== true && piece.italic !== true && piece.strike !== true && piece.code !== true && piece.href === undefined
+  if (isPlain) return piece.text
+  const color = piece.href === undefined ? undefined : LINK_INK[linkKind(piece.href)]
+  const words = (
+    <Text bold={piece.bold} italic={piece.italic} strikethrough={piece.strike} mono={piece.code} color={color} underline={piece.href === undefined ? undefined : true}>
+      {piece.text}
+    </Text>
+  )
+
+  return piece.href === undefined ? words : <Link href={piece.href}>{words}</Link>
+}
+
+function rowView(draw: Drawing, row: Row): RenderElement {
+  const { Box, Markdown, Text } = draw.ui
+  const content = row.pieces.some(isMarkdownOnly) ? <Markdown text={rowMarkdown(row.pieces, draw.cwd)} /> : <Text>{row.pieces.map(piece => pieceView(draw.ui, piece))}</Text>
+  if (row.marker === '' && row.indent === 0) return content
+
+  return (
+    <Box flexDirection="row" paddingLeft={row.indent}>
+      {row.marker === '' ? null : <Box flexShrink={0} width={row.marker.length + 1}><Text>{row.marker}</Text></Box>}
+      <Box flexShrink={1}>{content}</Box>
+    </Box>
+  )
+}
+
+const blockView = (draw: Drawing, block: Block): RenderElement =>
+  block.kind === 'markdown' ? <draw.ui.Markdown text={hardBreaks(block.text)} /> : <draw.ui.Box flexDirection="column">{block.rows.map(row => rowView(draw, row))}</draw.ui.Box>
+
+/** The reply's blocks one under another, a line between them as the app spaces paragraphs. */
+export function linkRows(draw: Drawing, blocks: readonly Block[]): RenderElement {
+  const { Box } = draw.ui
+
+  return <Box flexDirection="column" gap={1}>{blocks.map(block => blockView(draw, block))}</Box>
+}

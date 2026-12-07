@@ -8,6 +8,8 @@ export const DEFAULT_PREFS: Prefs = {
   rail: true,
   // Off by default: a table drawn as a picture cannot be selected or copied. /skin tables on.
   tables: false,
+  // On by default: the owner asked for links in colour. /skin links off gives the app's own drawing back.
+  links: true,
   shimmer: true,
   // Off by default: another mod (hud-pro) shows usage. /skin band on brings it back.
   band: false,
@@ -25,6 +27,7 @@ export const DEFAULT_PREFS: Prefs = {
 export const TOGGLES = {
   rail: 'rail',
   tables: 'tables',
+  links: 'links',
   shimmer: 'shimmer',
   band: 'band',
   clip: 'clipOutput',
@@ -58,6 +61,7 @@ export function parsePrefs(raw: unknown, names: readonly string[]): Prefs {
     icons: saved.icons === 'ascii' ? 'ascii' : 'unicode',
     rail: flagOr(saved.rail, DEFAULT_PREFS.rail),
     tables: flagOr(saved.tables, DEFAULT_PREFS.tables),
+    links: flagOr(saved.links, DEFAULT_PREFS.links),
     shimmer: flagOr(saved.shimmer, DEFAULT_PREFS.shimmer),
     band: flagOr(saved.band, DEFAULT_PREFS.band),
     clipOutput: flagOr(saved.clipOutput, DEFAULT_PREFS.clipOutput),
@@ -82,6 +86,7 @@ export const listing = (current: Prefs, names: readonly string[]): string =>
       `icons ${current.icons}`,
       `rail ${onOff(current.rail)}`,
       `tables ${onOff(current.tables)}`,
+      `links ${onOff(current.links)}`,
       `shimmer ${onOff(current.shimmer)}`,
       `band ${onOff(current.band)}`,
       `clip ${onOff(current.clipOutput)}`,

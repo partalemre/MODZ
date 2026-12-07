@@ -13699,6 +13699,15 @@ function catalogTree(ui, view) {
   return view.surface === "desktop" ? desktopTree(ui, view) : terminalTree(ui, view);
 }
 
+const LINK_INK = {
+  file: "claude",
+  change: "permission",
+  code: "suggestion",
+  web: "success",
+  claude: "merged",
+  risky: "error"
+};
+
 const FILES_MAX = 4;
 const RESULT_MAX = 110;
 const FILE_WORD = /(?:~|\.{1,2})?\/?[\w@.-]+(?:\/[\w@.-]+)*\.(?:tsx?|jsx?|mjs|cjs|json|md|py|sh|html|css|ya?ml|toml|swift|dart|cs|go|rs|txt|svg|png)\b/g;
@@ -14334,7 +14343,7 @@ function stepMarkdown(step) {
   return file === undefined || line.includes("](<") ? line : `${line} · ${markdownLink(file)}`;
 }
 function named(draw, text, step) {
-  const { Link } = draw.ui;
+  const { Link, Text } = draw.ui;
   const file = step.files.length === 1 ? step.files[0] : undefined;
   const at = file === undefined || !draw.isText || Link === undefined ? -1 : text.indexOf(file.name);
   if (file === undefined || at < 0)
@@ -14342,7 +14351,9 @@ function named(draw, text, step) {
   return [text.slice(0, at), h(Link, {
     key: `file-${at}`,
     href: hrefOf(file)
-  }, file.name), text.slice(at + file.name.length)];
+  }, h(Text, {
+    color: LINK_INK.file
+  }, file.name)), text.slice(at + file.name.length)];
 }
 function wordsOf(draw, step, key, hasCard) {
   const { Markdown, Text } = draw.ui;

@@ -23,6 +23,8 @@ export type Prefs = {
   icons: 'unicode' | 'ascii'
   rail: boolean
   tables: boolean
+  // Links in Claude's replies drawn in the colour of what they lead to (hooks/link-rows.tsx).
+  links: boolean
   shimmer: boolean
   band: boolean
   clipOutput: boolean

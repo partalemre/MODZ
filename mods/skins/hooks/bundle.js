@@ -1317,7 +1317,8 @@ const EN$2 = {
   samplePrompt: "add rate limiting to the hub api",
   sampleHeader: ["Route", "Limit", "Window"],
   minute: "1 min",
-  toggles: { rail: "Reply line", tables: "Table cards", shimmer: "Shimmer", band: "Usage line", clip: "Clip long output", app: "Colour the app", sky: "Sky behind the chat", world: "World: the crabs and the land behind the chat (desktop)" },
+  toggles: { rail: "Reply line", tables: "Table cards", links: "Links in colour", shimmer: "Shimmer", band: "Usage line", clip: "Clip long output", app: "Colour the app", sky: "Sky behind the chat", world: "World: the crabs and the land behind the chat (desktop)" },
+  linksHint: "In the desktop app a link in a reply takes the colour of where it goes: purple a pull request or issue, blue code, green a web page, pink Claude itself, red a link to be careful with. A link to a file keeps its usual look, so it still opens the file",
   skyHint: "The session strip's sky and land, drawn behind the conversation in the desktop app (needs the Agents mod, savvy-progress)",
   worldHint: "The sky and the land behind the chat; nothing stands above the prompt, and the session's scene (the plan's path, the crabs, their cards) stands on the message box's top edge. Wins over the sky (needs the Agents mod, savvy-progress)",
   appUnfit: (skin) => `${skin} has colours too close to read across the app, so the app keeps its own`,
@@ -1385,7 +1386,8 @@ const TR$2 = {
   samplePrompt: "hub api'ye hız sınırı ekle",
   sampleHeader: ["Yol", "Sınır", "Pencere"],
   minute: "1 dk",
-  toggles: { rail: "Yanıt çizgisi", tables: "Tablo kartları", shimmer: "Parıltı", band: "Kullanım satırı", clip: "Uzun çıktıyı kırp", app: "Uygulamayı boya", sky: "Sohbetin arkasında gökyüzü", world: "Dünya: ajanlar ve arazi sohbetin arkasında (masaüstü)" },
+  toggles: { rail: "Yanıt çizgisi", tables: "Tablo kartları", links: "Renkli bağlantılar", shimmer: "Parıltı", band: "Kullanım satırı", clip: "Uzun çıktıyı kırp", app: "Uygulamayı boya", sky: "Sohbetin arkasında gökyüzü", world: "Dünya: ajanlar ve arazi sohbetin arkasında (masaüstü)" },
+  linksHint: "Masaüstü uygulamasında yanıttaki bağlantı gittiği yerin rengini alır: mor değişiklik isteği ya da konu, mavi kod, yeşil web sayfası, pembe Claude'un kendisi, kırmızı dikkat edilecek bağlantı. Dosya bağlantısı her zamanki görünümünde kalır, böylece dosyayı açmaya devam eder",
   skyHint: "Oturum şeridinin gökyüzü ve arazisi masaüstü uygulamasında sohbetin arkasına çizilir (Ajanlar modu, savvy-progress gerekir)",
   worldHint: "Sohbetin arkasında gökyüzü ve arazi; istemin üstü boş kalır, oturumun sahnesi (planın yolu, yengeçler, kartları) mesaj kutusunun üst kenarında durur. Gökyüzünden önce gelir (Ajanlar modu, savvy-progress gerekir)",
   appUnfit: (skin) => `${skin} renkleri uygulamanın tamamında okunmayacak kadar yakın; uygulama kendi renklerinde kaldı`,
@@ -1410,6 +1412,7 @@ const DEFAULT_PREFS = {
   icons: "unicode",
   rail: true,
   tables: false,
+  links: true,
   shimmer: true,
   band: false,
   clipOutput: false,
@@ -1421,6 +1424,7 @@ const DEFAULT_PREFS = {
 const TOGGLES = {
   rail: "rail",
   tables: "tables",
+  links: "links",
   shimmer: "shimmer",
   band: "band",
   clip: "clipOutput",
@@ -1437,6 +1441,7 @@ function parsePrefs(raw, names) {
     icons: saved.icons === "ascii" ? "ascii" : "unicode",
     rail: flagOr(saved.rail, DEFAULT_PREFS.rail),
     tables: flagOr(saved.tables, DEFAULT_PREFS.tables),
+    links: flagOr(saved.links, DEFAULT_PREFS.links),
     shimmer: flagOr(saved.shimmer, DEFAULT_PREFS.shimmer),
     band: flagOr(saved.band, DEFAULT_PREFS.band),
     clipOutput: flagOr(saved.clipOutput, DEFAULT_PREFS.clipOutput),
@@ -1456,6 +1461,7 @@ const listing = (current, names) => [
     `icons ${current.icons}`,
     `rail ${onOff(current.rail)}`,
     `tables ${onOff(current.tables)}`,
+    `links ${onOff(current.links)}`,
     `shimmer ${onOff(current.shimmer)}`,
     `band ${onOff(current.band)}`,
     `clip ${onOff(current.clipOutput)}`,
@@ -1870,7 +1876,7 @@ const DESIGN_TOOL = {
     'palette ({slot: "#rrggbb"}, only the slots to change), spinner (gerunds, like "Brewing"),',
     'done (past tense, like "Brewed"), apply (default true).',
     '"apply" switches to a skin by name, "delete" removes a made one,',
-    '"settings" switches rail, tables, shimmer, band, clip, app, sky, world (booleans; app colours the whole desktop app from the skin, sky draws the moving sky behind the chat, world draws the sky and the land there and leaves the session strip its scene alone) and icons ("unicode" or "ascii").',
+    '"settings" switches rail, tables, links, shimmer, band, clip, app, sky, world (booleans; app colours the whole desktop app from the skin, sky draws the moving sky behind the chat, world draws the sky and the land there and leaves the session strip its scene alone) and icons ("unicode" or "ascii").',
     "Good skins keep fg and muted readable on a dark background, and surface and zebra one small step off it."
   ].join(" "),
   inputSchema: {
@@ -1889,6 +1895,7 @@ const DESIGN_TOOL = {
         properties: {
           rail: { type: "boolean" },
           tables: { type: "boolean" },
+          links: { type: "boolean" },
           shimmer: { type: "boolean" },
           band: { type: "boolean" },
           clip: { type: "boolean" },
@@ -1936,6 +1943,7 @@ function settings(input, state) {
     ...state.prefs,
     rail: flag(asked.rail, state.prefs.rail),
     tables: flag(asked.tables, state.prefs.tables),
+    links: flag(asked.links, state.prefs.links),
     shimmer: flag(asked.shimmer, state.prefs.shimmer),
     band: flag(asked.band, state.prefs.band),
     clipOutput: flag(asked.clip, state.prefs.clipOutput),
@@ -2163,13 +2171,13 @@ async function runFolderCommand(host, word) {
 }
 
 const SEPARATOR = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
-const FENCE = /^\s*(```|~~~)\s*([\w+#.-]*)/;
+const FENCE$1 = /^\s*(```|~~~)\s*([\w+#.-]*)/;
 function hardBreaks(markdown) {
   const lines = markdown.split(`
 `);
   let inFence = false;
   return lines.map((line, i) => {
-    if (FENCE.test(line)) {
+    if (FENCE$1.test(line)) {
       inFence = !inFence;
       return line;
     }
@@ -2191,8 +2199,8 @@ const alignOf = (cell) => {
   return spec.endsWith(":") ? "right" : "left";
 };
 const fit = (cells, width) => Array.from({ length: width }, (_, i) => cells[i] ?? "");
-function codeAt(lines, i, fence) {
-  const close = lines.findIndex((other, j) => j > i && FENCE.test(other) && other.trim().replace(/[`~]/g, "") === "");
+function codeAt$1(lines, i, fence) {
+  const close = lines.findIndex((other, j) => j > i && FENCE$1.test(other) && other.trim().replace(/[`~]/g, "") === "");
   if (close === -1) {
     return null;
   }
@@ -2239,8 +2247,8 @@ function splitReply(markdown) {
     text = [];
   };
   for (let i = 0;i < lines.length; i++) {
-    const fence = FENCE.exec(lines[i] ?? "");
-    const code = fence === null || inFence ? null : codeAt(lines, i, fence);
+    const fence = FENCE$1.exec(lines[i] ?? "");
+    const code = fence === null || inFence ? null : codeAt$1(lines, i, fence);
     if (fence !== null && code === null) {
       inFence = !inFence;
     }
@@ -3595,6 +3603,377 @@ function withBeneath(look, row, beneath, card) {
   }, row, own);
 }
 
+const PUNCT = /[!-/:-@[-`{-~]/;
+const AUTOLINK = /^<([a-z][a-z0-9+.-]{1,31}:[^<>\s]*)>/i;
+const HTML_TAG = /^<\/?[a-z]/i;
+const BARE = /^https?:\/\/[^\s<]+/;
+const BARE_TAIL = /[?!.,:*_~'"]+$/;
+const ALNUM = /[\p{L}\p{N}]/u;
+const at = (src, i) => src[i] ?? "";
+const isSpace = (ch) => ch === "" || /\s/.test(ch);
+function runOf(src, i) {
+  let n = 0;
+  while (src[i + n] === src[i])
+    n += 1;
+  return n;
+}
+function closeBracket(src, i) {
+  let depth = 0;
+  for (let j = i;j < src.length; j += 1) {
+    if (src[j] === "\\")
+      j += 1;
+    else if (src[j] === "[")
+      depth += 1;
+    else if (src[j] === "]" && --depth === 0)
+      return j;
+  }
+  return -1;
+}
+function destOf(src, open) {
+  if (src[open + 1] === "<") {
+    const close = src.indexOf(">", open + 2);
+    return close > 0 && src[close + 1] === ")" ? { href: src.slice(open + 2, close), end: close + 2 } : null;
+  }
+  let depth = 0;
+  for (let j = open + 1;j < src.length; j += 1) {
+    const ch = src[j] ?? "";
+    if (ch === "\\")
+      j += 1;
+    else if (isSpace(ch))
+      return null;
+    else if (ch === "(")
+      depth += 1;
+    else if (ch === ")" && depth-- === 0)
+      return { href: src.slice(open + 1, j).replace(/\\(.)/g, "$1"), end: j + 1 };
+  }
+  return null;
+}
+function bareAt(src, i) {
+  const found = BARE.exec(src.slice(i))?.[0];
+  if (found === undefined)
+    return null;
+  let url = found.replace(BARE_TAIL, "");
+  while (url.endsWith(")") && url.split(")").length > url.split("(").length)
+    url = url.slice(0, -1).replace(BARE_TAIL, "");
+  return url;
+}
+function codeAt(src, i, style) {
+  const n = runOf(src, i);
+  const fence = "`".repeat(n);
+  let close = src.indexOf(fence, i + n);
+  while (close > 0 && runOf(src, close) !== n)
+    close = src.indexOf(fence, close + runOf(src, close));
+  if (close < 0)
+    return "literal";
+  const body = src.slice(i + n, close);
+  const text = body.length > 2 && body.startsWith(" ") && body.endsWith(" ") ? body.slice(1, -1) : body;
+  return { pieces: [{ ...style, code: true, text }], end: close + n };
+}
+function linkAt(src, i, style) {
+  const close = closeBracket(src, i);
+  if (close > 0 && src[close + 1] === "[")
+    return null;
+  if (close < 0 || src[close + 1] !== "(")
+    return "literal";
+  const dest = destOf(src, close + 1);
+  if (dest === null || style.href !== undefined)
+    return null;
+  const label = parseRun(src.slice(i + 1, close), { ...style, href: dest.href });
+  return label === null ? null : { pieces: label, end: dest.end };
+}
+function emphasisAt(src, i, style) {
+  const mark = at(src, i);
+  const n = runOf(src, i);
+  const isIntraword = mark === "_" && ALNUM.test(at(src, i - 1));
+  if (isSpace(at(src, i + n)) || isIntraword)
+    return "literal";
+  if (mark === "~" && n !== 2)
+    return src.indexOf("~", i + n) < 0 ? "literal" : null;
+  const fence = mark.repeat(n);
+  let close = src.indexOf(fence, i + n);
+  while (close > 0 && (runOf(src, close) !== n || isSpace(at(src, close - 1)) || mark === "_" && ALNUM.test(at(src, close + n)))) {
+    close = src.indexOf(fence, close + runOf(src, close));
+  }
+  if (close < 0 || n > 3)
+    return null;
+  const inner = mark === "~" ? { ...style, strike: true } : { ...style, ...n !== 1 ? { bold: true } : {}, ...n !== 2 ? { italic: true } : {} };
+  const pieces = parseRun(src.slice(i + n, close), inner);
+  return pieces === null ? null : { pieces, end: close + n };
+}
+function angleAt(src, i, style) {
+  const auto = AUTOLINK.exec(src.slice(i));
+  if (auto !== null && style.href === undefined)
+    return { pieces: [{ ...style, href: auto[1], text: auto[1] ?? "" }], end: i + auto[0].length };
+  return HTML_TAG.test(src.slice(i)) || /^<[^\s>]+@[^\s>]+>/.test(src.slice(i)) ? null : "literal";
+}
+function stepAt(src, i, style) {
+  const ch = at(src, i);
+  if (ch === "`")
+    return codeAt(src, i, style);
+  if (ch === "[")
+    return linkAt(src, i, style);
+  if (ch === "<")
+    return angleAt(src, i, style);
+  if (ch === "*" || ch === "_" || ch === "~")
+    return emphasisAt(src, i, style);
+  if (ch === "!" && at(src, i + 1) === "[")
+    return null;
+  if (/^www\./i.test(src.slice(i)) && !ALNUM.test(at(src, i - 1)))
+    return null;
+  const bare = ch === "h" && !ALNUM.test(at(src, i - 1)) && style.href === undefined ? bareAt(src, i) : null;
+  return bare === null ? "literal" : { pieces: [{ ...style, href: bare, text: bare }], end: i + bare.length };
+}
+function parseRun(src, style) {
+  const out = [];
+  let text = "";
+  const flush = () => {
+    if (text !== "")
+      out.push({ ...style, text });
+    text = "";
+  };
+  for (let i = 0;i < src.length; ) {
+    const ch = at(src, i);
+    if (ch === "\\" && PUNCT.test(at(src, i + 1))) {
+      text += at(src, i + 1);
+      i += 2;
+      continue;
+    }
+    const step = stepAt(src, i, style);
+    if (step === null)
+      return null;
+    if (step === "literal") {
+      const n = "`*_~".includes(ch) ? runOf(src, i) : 1;
+      text += src.slice(i, i + n);
+      i += n;
+      continue;
+    }
+    flush();
+    out.push(...step.pieces);
+    i = step.end;
+  }
+  flush();
+  return out;
+}
+const parseInline = (line) => parseRun(line, {});
+
+const MAX_TEXT = 9000;
+const HINT = /\]\(|<[a-z][a-z0-9+.-]*:|https?:\/\/|www\./i;
+const WHOLE_ONLY = [/^ {0,3}\[[^\]]+\]:/m, /\[\^/, /^ {0,3}<[a-z/!?]/im, /^[ \t]+(```|~~~)/m];
+const FENCE = /^(```|~~~)/;
+const LIST_ITEM = /^( *)([-*+]|(\d{1,9})[.)])( +)(.*)$/;
+const NOT_DRAWN = /^ {0,3}(#{1,6}(\s|$)|>|\||(\*\s*){3,}$|(-\s*){3,}$|(_\s*){3,}$|=+\s*$)|^\s*\|?\s*:?-+:?\s*\|/;
+const RELATIVE_LINK = /\]\(\s*<?(?!(?:https?|file|mailto):)/i;
+const HARD_BREAK = /( {2,}|\\)$/;
+const BULLETS = ["•", "◦", "▪"];
+function markerOf(lists, indent, number) {
+  for (const deeper of [...lists.keys()].filter((at) => at > indent))
+    lists.delete(deeper);
+  const depth = [...lists.keys()].filter((at) => at < indent).length;
+  const before = lists.get(indent);
+  const count = number === undefined ? null : before === undefined || before === null ? Number(number) : before + 1;
+  lists.set(indent, count);
+  return count === null ? BULLETS[depth % BULLETS.length] ?? "•" : `${count}.`;
+}
+function rowOf(line, reading) {
+  const text = line.replace(HARD_BREAK, "");
+  const item = LIST_ITEM.exec(text);
+  if (item !== null) {
+    const [, spaces = "", mark = "", number, gap = "", content = ""] = item;
+    reading.contentIndent = spaces.length + mark.length + gap.length;
+    const pieces = parseInline(content);
+    return pieces === null ? null : { indent: spaces.length, marker: markerOf(reading.lists, spaces.length, number), pieces };
+  }
+  const pieces = parseInline(text.trimStart());
+  return pieces === null ? null : { indent: reading.contentIndent, marker: "", pieces };
+}
+function rowsOf(block, reading) {
+  const lines = block.split(`
+`);
+  if (lines.some((line) => NOT_DRAWN.test(line)))
+    return null;
+  if (!LIST_ITEM.test(lines[0] ?? "")) {
+    reading.lists.clear();
+    reading.contentIndent = 0;
+  }
+  const rows = lines.map((line) => rowOf(line, reading));
+  return rows.every((row) => row !== null) ? rows : null;
+}
+function chunksOf(text) {
+  const chunks = [];
+  let current = [];
+  let fence = null;
+  for (const line of text.split(`
+`)) {
+    const mark = FENCE.exec(line)?.[1];
+    if (fence !== null || mark !== undefined) {
+      current.push(line);
+      if (fence === null)
+        fence = mark ?? null;
+      else if (line.trim() === fence)
+        fence = null;
+    } else if (line.trim() === "") {
+      if (current.length > 0)
+        chunks.push(current.join(`
+`));
+      current = [];
+    } else
+      current.push(line);
+  }
+  if (current.length > 0)
+    chunks.push(current.join(`
+`));
+  return fence === null ? chunks : null;
+}
+const isOwnRows = (chunk) => HINT.test(chunk) && !FENCE.test(chunk);
+function blockOf(chunk, reading) {
+  if (/^\s/.test(chunk) && !LIST_ITEM.test(chunk.split(`
+`)[0] ?? ""))
+    return null;
+  const rows = isOwnRows(chunk) ? rowsOf(chunk, reading) : null;
+  if (rows !== null)
+    return { kind: "rows", rows };
+  reading.lists.clear();
+  return RELATIVE_LINK.test(chunk) ? null : { kind: "markdown", text: chunk };
+}
+function joined(blocks) {
+  return blocks.reduce((out, block) => {
+    const last = out.at(-1);
+    if (block.kind === "markdown" && last?.kind === "markdown")
+      return [...out.slice(0, -1), { kind: "markdown", text: `${last.text}
+
+${block.text}` }];
+    return [...out, block];
+  }, []);
+}
+function linkBlocks(text) {
+  if (text.length > MAX_TEXT || !HINT.test(text) || WHOLE_ONLY.some((rule) => rule.test(text)))
+    return null;
+  const chunks = chunksOf(text);
+  if (chunks === null)
+    return null;
+  const reading = { lists: new Map, contentIndent: 0 };
+  const blocks = chunks.map((chunk) => blockOf(chunk, reading));
+  if (!blocks.every((block) => block !== null))
+    return null;
+  return blocks.some((block) => block.kind === "rows") ? joined(blocks) : null;
+}
+
+const LINK_INK = {
+  file: "claude",
+  change: "permission",
+  code: "suggestion",
+  web: "success",
+  claude: "merged",
+  risky: "error"
+};
+const CODE_HOSTS = new Set(["github.com", "gist.github.com", "gitlab.com", "bitbucket.org", "codeberg.org"]);
+const CHANGE_PATH = /^\/[^/]+\/[^/]+(?:\/-)?\/(?:pull|pulls|issues|merge_requests|pull-requests)\/\d+/;
+const CLAUDE_HOSTS = new Set(["claude.ai", "claude.com"]);
+const CLAUDE_PATH = /^\/(?:chat|code|project|artifact|share)s?\//;
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+const SCHEME$2 = /^([a-z][a-z0-9+.-]*):/i;
+function webKind(url) {
+  const host = url.hostname.toLowerCase().replace(/^www\./, "");
+  if (CLAUDE_HOSTS.has(host) && CLAUDE_PATH.test(url.pathname))
+    return "claude";
+  if (CODE_HOSTS.has(host))
+    return CHANGE_PATH.test(url.pathname) ? "change" : "code";
+  if (url.protocol === "http:" && !LOCAL_HOSTS.has(host))
+    return "risky";
+  return "web";
+}
+function linkKind(href) {
+  const scheme = SCHEME$2.exec(href)?.[1]?.toLowerCase();
+  if (scheme === undefined || scheme.length === 1)
+    return href.trim() === "" ? "risky" : "file";
+  if (scheme === "file")
+    return "file";
+  if (scheme === "claude")
+    return "claude";
+  if (scheme === "mailto")
+    return "web";
+  if (scheme !== "http" && scheme !== "https")
+    return "risky";
+  try {
+    return webKind(new URL(href));
+  } catch {
+    return "risky";
+  }
+}
+
+const MARKDOWN_MARKS = /([\\`*_{}[\]<>#|~!])/g;
+const SCHEME$1 = /^[a-z][a-z0-9+.-]+:/i;
+const LINKABLE = /^(https:|http:\/\/localhost(?=[:/]|$))/i;
+const isFile = (piece) => piece.href !== undefined && linkKind(piece.href) === "file";
+const isMarkdownOnly = (piece) => piece.href !== undefined && !LINKABLE.test(piece.href);
+const isColouredRow = (row) => !row.pieces.some(isMarkdownOnly) && row.pieces.some((piece) => piece.href !== undefined);
+const hasColour = (blocks) => blocks.some((block) => block.kind === "rows" && block.rows.some(isColouredRow));
+function fileHref(href, cwd) {
+  if (SCHEME$1.test(href) || href.startsWith("~"))
+    return href;
+  const path = href.startsWith("/") ? href : `${cwd.replace(/\/$/, "")}/${href.replace(/^\.\//, "")}`;
+  return `file://${encodeURI(path)}`;
+}
+function pieceMarkdown(piece, cwd) {
+  const ticks = "`".repeat((piece.text.match(/`+/g) ?? [""]).reduce((most, run) => Math.max(most, run.length), 0) + 1);
+  let text = piece.code === true ? `${ticks}${piece.text.startsWith("`") ? " " : ""}${piece.text}${piece.text.endsWith("`") ? " " : ""}${ticks}` : piece.text.replace(MARKDOWN_MARKS, "\\$1");
+  if (piece.strike === true)
+    text = `~~${text}~~`;
+  if (piece.italic === true)
+    text = `*${text}*`;
+  if (piece.bold === true)
+    text = `**${text}**`;
+  return piece.href === undefined ? text : `[${text}](<${isFile(piece) ? fileHref(piece.href, cwd) : piece.href}>)`;
+}
+const rowMarkdown = (pieces, cwd) => pieces.map((piece) => pieceMarkdown(piece, cwd)).join("");
+function pieceView(ui, piece) {
+  const { Link, Text } = ui;
+  const isPlain = piece.bold !== true && piece.italic !== true && piece.strike !== true && piece.code !== true && piece.href === undefined;
+  if (isPlain)
+    return piece.text;
+  const color = piece.href === undefined ? undefined : LINK_INK[linkKind(piece.href)];
+  const words = h(Text, {
+    bold: piece.bold,
+    italic: piece.italic,
+    strikethrough: piece.strike,
+    mono: piece.code,
+    color,
+    underline: piece.href === undefined ? undefined : true
+  }, piece.text);
+  return piece.href === undefined ? words : h(Link, {
+    href: piece.href
+  }, words);
+}
+function rowView(draw, row) {
+  const { Box, Markdown, Text } = draw.ui;
+  const content = row.pieces.some(isMarkdownOnly) ? h(Markdown, {
+    text: rowMarkdown(row.pieces, draw.cwd)
+  }) : h(Text, null, row.pieces.map((piece) => pieceView(draw.ui, piece)));
+  if (row.marker === "" && row.indent === 0)
+    return content;
+  return h(Box, {
+    flexDirection: "row",
+    paddingLeft: row.indent
+  }, row.marker === "" ? null : h(Box, {
+    flexShrink: 0,
+    width: row.marker.length + 1
+  }, h(Text, null, row.marker)), h(Box, {
+    flexShrink: 1
+  }, content));
+}
+const blockView = (draw, block) => block.kind === "markdown" ? h(draw.ui.Markdown, {
+  text: hardBreaks(block.text)
+}) : h(draw.ui.Box, {
+  flexDirection: "column"
+}, block.rows.map((row) => rowView(draw, row)));
+function linkRows(draw, blocks) {
+  const { Box } = draw.ui;
+  return h(Box, {
+    flexDirection: "column",
+    gap: 1
+  }, blocks.map((block) => blockView(draw, block)));
+}
+
 const DEFAULT_COLUMNS = 100;
 
 const FRAME_MS = 90;
@@ -3612,12 +3991,15 @@ async function userMessageView({ view, e, pass }) {
 async function replyView({ view, e, pass }) {
   const active = await view.active();
   const segments = active?.prefs.tables === true ? cardSegments(e.props.text) : null;
-  if (active === null || segments === null) {
+  const blocks = active?.prefs.links === true && segments === null && e.surface !== "terminal" ? linkBlocks(e.props.text) : null;
+  const links = blocks !== null && hasColour(blocks) ? blocks : null;
+  if (active === null || segments === null && links === null) {
     return pass(e);
   }
   view.drewAt(e.viewport?.columns);
   const look = view.look(active, true);
-  return withBeneath(look, pinned(e, replyRows(look, { segments, maxWidth: e.viewport?.columns ?? DEFAULT_COLUMNS, Svg: look.svg })), await pass(e));
+  const own = links === null ? replyRows(look, { segments: segments ?? [], maxWidth: e.viewport?.columns ?? DEFAULT_COLUMNS, Svg: look.svg }) : linkRows({ ui: view.ui(), cwd: await view.cwd() }, links);
+  return withBeneath(look, pinned(e, own), await pass(e));
 }
 async function spinnerView({ view, e, pass }) {
   const active = await view.active();
@@ -5560,7 +5942,10 @@ function optionButtons({ look, ui, actions }) {
   return h(Box, {
     flexDirection: "column",
     alignItems: "flex-start"
-  }, toggle("rail", "r", prefs.rail), toggle("tables", "t", prefs.tables), toggle("shimmer", "s", prefs.shimmer), toggle("band", "b", prefs.band), toggle("clip", "c", prefs.clipOutput), toggle("app", "a", prefs.app), toggle("sky", "k", prefs.sky), h(Text, {
+  }, toggle("rail", "r", prefs.rail), toggle("tables", "t", prefs.tables), toggle("links", "l", prefs.links), h(Text, {
+    key: "links-hint",
+    dimColor: true
+  }, say$1().linksHint), toggle("shimmer", "s", prefs.shimmer), toggle("band", "b", prefs.band), toggle("clip", "c", prefs.clipOutput), toggle("app", "a", prefs.app), toggle("sky", "k", prefs.sky), h(Text, {
     key: "sky-hint",
     dimColor: true
   }, say$1().skyHint), toggle("world", "d", prefs.world), h(Text, {
@@ -5787,7 +6172,7 @@ async function toolResultView({ view, e, pass }) {
 const skinCommand = () => ({
   name: "skin",
   description: say$1().command,
-  argumentHint: "[gallery | name | list | off | pin | unpin | share | rail | tables | shimmer | band | clip | app | sky | world | icons | scene]",
+  argumentHint: "[gallery | name | list | off | pin | unpin | share | rail | tables | links | shimmer | band | clip | app | sky | world | icons | scene]",
   immediate: true
 });
 async function runSkinWord(host, word) {

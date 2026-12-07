@@ -157,6 +157,8 @@ function optionButtons({ look, ui, actions }: Parts) {
     <Box flexDirection="column" alignItems="flex-start">
       {toggle('rail', 'r', prefs.rail)}
       {toggle('tables', 't', prefs.tables)}
+      {toggle('links', 'l', prefs.links)}
+      <Text key="links-hint" dimColor>{say().linksHint}</Text>
       {toggle('shimmer', 's', prefs.shimmer)}
       {toggle('band', 'b', prefs.band)}
       {toggle('clip', 'c', prefs.clipOutput)}

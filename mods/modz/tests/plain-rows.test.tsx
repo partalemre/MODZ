@@ -139,11 +139,11 @@ test('desktop: a step about files names each as a link that opens the file', asy
   ])
 })
 
-test('terminal: the file a step names is a link inside its sentence', async ($, on) => {
+test('terminal: the file a step names is a link inside its sentence, in the colour of every file link', async ($, on) => {
   await start($, on)
   const ui = await $.ui.mount(row(call('Edit', { file_path: '/w/src/app.ts' }), 'terminal'))
   expect(await said(ui)).toBe('engine row ✎ app.ts dosyasını değiştirdi')
-  expect((await ui.findAll({ type: 'Link' })).map((link: any) => link.props.href)).toEqual(['file:///w/src/app.ts'])
+  expect((await ui.findAll({ type: 'Link' })).map((link: any) => [link.props.href, link.children[0].props.color])).toEqual([['file:///w/src/app.ts', 'claude']])
 })
 
 test('a search for tools names the tools; a line printed only to part two outputs is not a step', () => {

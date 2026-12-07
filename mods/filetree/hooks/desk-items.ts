@@ -25,7 +25,8 @@ function itemOf(t: FileTree, id: string, did: string): FileItem {
 export function touchedItems(t: FileTree, turn: TurnLog): FileItem[] {
   const rank: Record<TouchRole, number> = { read: 0, edit: 1, commit: 2 }
   const best = new Map<string, TouchRole>()
-  const newest = [...turn.touches].sort((a, b) => b.at - a.at)
+  // Newest first; touches made in the same moment keep the order they came in, the later one first.
+  const newest = turn.touches.map((touch, i) => ({ touch, i })).sort((a, b) => b.touch.at - a.touch.at || b.i - a.i).map(x => x.touch)
   for (const touch of newest) {
     const was = best.get(touch.id)
     if (was === undefined || rank[touch.role] > rank[was]) best.set(touch.id, touch.role)

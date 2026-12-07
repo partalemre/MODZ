@@ -3980,7 +3980,7 @@ function itemOf(t, id, did) {
 function touchedItems(t, turn) {
   const rank = { read: 0, edit: 1, commit: 2 };
   const best = new Map;
-  const newest = [...turn.touches].sort((a, b) => b.at - a.at);
+  const newest = turn.touches.map((touch, i) => ({ touch, i })).sort((a, b) => b.touch.at - a.touch.at || b.i - a.i).map((x) => x.touch);
   for (const touch of newest) {
     const was = best.get(touch.id);
     if (was === undefined || rank[touch.role] > rank[was])
@@ -4093,7 +4093,8 @@ function fileRef(ui, o) {
   const line = o.after?.some(Boolean) ? h(Box, {
     flexDirection: "row",
     columnGap: 1,
-    flexWrap: "wrap"
+    flexWrap: "wrap",
+    alignItems: "center"
   }, name, o.after) : name;
   const card = { ...o.peek ? { peek: o.peek } : {}, ...o.isCardless ? { isCardless: true } : {}, ...o.isAbove ? { isAbove: true } : {}, ...o.ground ? { ground: o.ground } : {} };
   return withPreview(ui, { key: `${o.key}-ref`, now: o.now, children: line, ...card });

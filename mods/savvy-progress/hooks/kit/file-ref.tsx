@@ -107,7 +107,7 @@ export const baseName = (path: string): string => path.replace(/\/+$/, '').split
 export function fileRef(ui: Ui, o: FileRefOpts): RenderElement {
   const { Box, Button } = ui
   const name = <Button key={o.key} plain label={o.label ?? baseName(o.path)} {...(o.isQuiet ? { dimColor: true } : {})} onPress={o.onOpen} />
-  const line = o.after?.some(Boolean) ? <Box flexDirection="row" columnGap={1} flexWrap="wrap">{name}{o.after}</Box> : name
+  const line = o.after?.some(Boolean) ? <Box flexDirection="row" columnGap={1} flexWrap="wrap" alignItems="center">{name}{o.after}</Box> : name
   const card = { ...(o.peek ? { peek: o.peek } : {}), ...(o.isCardless ? { isCardless: true } : {}), ...(o.isAbove ? { isAbove: true } : {}), ...(o.ground ? { ground: o.ground } : {}) }
   return withPreview(ui, { key: `${o.key}-ref`, now: o.now, children: line, ...card })
 }

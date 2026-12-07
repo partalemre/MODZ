@@ -69,7 +69,10 @@ export function merged(rects: readonly FootRect[]): FootRect[] {
   })
 }
 
-const riseOf = (wide: number): number[] => Array.from({ length: Math.ceil(wide / FOOT_SAMPLE) + 1 }, (_, i) => Math.round(riseAt(i * FOOT_SAMPLE) * 2) / 2)
+// The strip's land, lower: here the tallest crab on the highest ground must stay under the conversation's last line
+// (FOOT_CEIL in foot-client.tsx), so the waves rise about six points, not twelve.
+const FOOT_RISE = 0.46
+const riseOf = (wide: number): number[] => Array.from({ length: Math.ceil(wide / FOOT_SAMPLE) + 1 }, (_, i) => Math.round(riseAt(i * FOOT_SAMPLE) * FOOT_RISE * 2) / 2)
 
 const plain = (lines: readonly CardLine[]): FootLine[] => lines.map(({ text, label, isBold }) => ({ text, ...(label === undefined ? {} : { label }), ...(isBold ? { isBold } : {}) }))
 

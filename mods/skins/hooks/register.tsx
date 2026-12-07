@@ -53,6 +53,7 @@ const usageAtom = atom({ plugin: 'skins', key: 'usage' } as const, { context: nu
 const compactingAtom = atom({ plugin: 'skins', key: 'compacting' } as const, false)
 const pinnedAtom = atom({ plugin: 'skins', key: 'pinned' } as const, false)
 const hubAtom = atom({ plugin: 'skins', key: 'hub' } as const, EMPTY_HUB)
+const customOpenAtom = atom({ plugin: 'skins', key: 'customOpen' } as const, false)
 const weatherAtom = atom({ plugin: 'skins', key: 'weather' } as const, 'unasked' as WeatherAnswer)
 
 // The prefs store's port (prefs-store.ts).
@@ -173,11 +174,13 @@ function paneOf($: EngineInterface, e: Frozen<RenderInput>): SettingsHost {
     ...storeOf($),
     ui: () => $.ui.resolve(e),
     editing: () => read($, editingAtom),
+    isCustomOpen: () => read($, customOpenAtom),
     isHubOn: async () => (await $.state.get({ plugin: 'modz', key: 'isOn' })).value === true,
     ports: {
       home: () => goHome($),
       commit: state => void commit(storeOf($), state),
       edit: slot => void update($, editingAtom, () => slot),
+      fold: isOpen => void update($, customOpenAtom, () => isOpen),
       toast: text => $.ui.toast(text),
       gallery: () => void openGallery($),
       weather: isOn => void answerWeather(storeOf($), isOn).catch((error: unknown) => $.ui.log(`skins: weather answer not kept: ${String(error)}`, { to: 'debug' })),

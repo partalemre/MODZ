@@ -15,7 +15,11 @@ export type SettingsPorts = {
   gallery: () => void
   home: () => void
   weather: (isOn: boolean) => void
+  fold: (isOpen: boolean) => void
 }
+
+// The background's three choices, as the two stored switches: the world wins over the sky (app-look.ts).
+const BACKDROP_PREFS = { none: { sky: false, world: false }, sky: { sky: true, world: false }, world: { sky: false, world: true } } as const
 
 export function settingsActions({ prefs, custom, editing }: SettingsState, ports: SettingsPorts): SettingsActions {
   const state = { prefs, custom }
@@ -23,6 +27,8 @@ export function settingsActions({ prefs, custom, editing }: SettingsState, ports
   return {
     gallery: ports.gallery,
     weather: ports.weather,
+    fold: ports.fold,
+    backdrop: kind => ports.commit({ ...state, prefs: { ...prefs, ...BACKDROP_PREFS[kind] } }),
     pick: name => ports.commit({ ...state, prefs: { ...prefs, skin: name } }),
     toggle: word => ports.commit({ ...state, prefs: { ...prefs, [TOGGLES[word]]: !prefs[TOGGLES[word]] } }),
     icons: () => ports.commit({ ...state, prefs: { ...prefs, icons: prefs.icons === 'unicode' ? 'ascii' : 'unicode' } }),
@@ -39,6 +45,13 @@ export function settingsActions({ prefs, custom, editing }: SettingsState, ports
       }
 
       ports.commit({ prefs: { ...prefs, skin: made.name }, custom: { ...custom, [made.name]: made.skin } })
+    },
+    // A made look forgets its own colour for the slot, so its base's shows again.
+    reset: () => {
+      const made = custom[prefs.skin]
+      if (made === undefined) return
+      const { [editing]: _dropped, ...palette } = made.palette
+      ports.commit({ ...state, custom: { ...custom, [prefs.skin]: { ...made, palette } } })
     },
   }
 }

@@ -352,6 +352,7 @@ test('the settings pane picks a skin, switches the rail and paints a slot', asyn
   await row.unmount()
 
   const again = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await again.press({ key: 'customise' })
   await again.input({ key: 'hex', text: '#ff0000' })
   await again.unmount()
 

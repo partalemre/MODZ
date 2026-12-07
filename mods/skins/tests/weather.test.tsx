@@ -1,4 +1,4 @@
-// The real-weather answer as a person gives it: asked once at the top of the Görünüm pane until answered, pointed
+// The real-weather answer as a person gives it: a switch under Özelleştir › Hava in the Görünüm pane, pointed
 // at once for the machine by a toast, kept in the store for every later session, and changed by a press or
 // /skin weather on|off. savvy-progress reads it as `{ plugin: 'skins', key: 'weather' }`.
 import type { On } from 'claude-code'
@@ -53,23 +53,35 @@ const begin = ($: Engine) => $.session.start({ surface: 'desktop', isInteractive
 const skin = ($: Engine, args: string) => $.command.run({ command: 'skin', args, origin: { kind: 'composer' }, presentation: { isFullscreen: false, columns: 100 } })
 const labelOf = async (ui: { find: (q: object) => Promise<unknown> }, key: string) => (await ui.find({ key })) === undefined ? undefined : String(((await ui.find({ key })) as { props?: { label?: unknown } }).props?.label)
 
-test('never answered: the pane asks at its top, says what leaves the machine, and one press answers for good', async ($, on) => {
+// The words beside an option's button: its row's text after the label.
+const stateOf = async (ui: { find: (q: object) => Promise<unknown> }, key: string) => {
+  const row = (await ui.find({ key: `row-${key}` })) as { text?: string } | undefined
+  const label = (await labelOf(ui, `toggle-${key}`)) ?? ''
+
+  return row?.text?.slice(label.length)
+}
+
+test('never answered: Özelleştir › Hava says so, says what leaves the machine, and one press answers for good', async ($, on) => {
   const world: World = { store: {}, toasts: [] }
   stubEngine(on, world)
   await begin($)
   const ui = await $.ui.mount(PANE)
 
-  expect(await ui.find({ type: 'Text', text: /Open-Meteo/ })).toBeDefined()
-  expect(await labelOf(ui, 'toggle-weather')).toBeUndefined()
-  await ui.press({ key: 'weather-yes' })
+  expect(await labelOf(ui, 'toggle-weather'), 'shut away under Özelleştir').toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Open-Meteo/ }), 'no question heads the page').toBeUndefined()
+  await ui.press({ key: 'customise' })
+  expect(await ui.find({ type: 'Text', text: /yalnız o şehrin adı çıkar, Open-Meteo/ })).toBeDefined()
+  expect(await stateOf(ui, 'weather')).toBe('Seçilmedi')
+  await ui.press({ key: 'toggle-weather' })
 
   expect(world.store.weather).toBe('on')
   expect(world.shared).toBe('on')
-  expect(await labelOf(ui, 'weather-yes'), 'never asked again').toBeUndefined()
-  expect(await labelOf(ui, 'toggle-weather')).toBe('● Gerçek hava (Open-Meteo)')
+  expect(await labelOf(ui, 'toggle-weather')).toBe('Gerçek hava')
+  expect(await stateOf(ui, 'weather')).toBe('Açık')
   await ui.press({ key: 'toggle-weather' })
   expect(world.store.weather).toBe('off')
-  expect(await labelOf(ui, 'toggle-weather')).toBe('○ Gerçek hava (Open-Meteo)')
+  expect(await labelOf(ui, 'toggle-weather'), 'the label never changes').toBe('Gerçek hava')
+  expect(await stateOf(ui, 'weather')).toBe('Kapalı')
 })
 
 test('a no is an answer too: kept, and a later session neither asks nor points at the question', async ($, on) => {
@@ -78,7 +90,8 @@ test('a no is an answer too: kept, and a later session neither asks nor points a
   await begin($)
   const ui = await $.ui.mount(PANE)
 
-  expect(await labelOf(ui, 'weather-no')).toBeUndefined()
+  await ui.press({ key: 'customise' })
+  expect(await stateOf(ui, 'weather')).toBe('Kapalı')
   expect(world.shared).toBe('off')
   expect(world.toasts.filter(text => text.includes('gerçek havayı'))).toHaveLength(0)
 })

@@ -10,7 +10,7 @@
     "band": {
       "type": "string",
       "title": "Usage line above your message box",
-      "description": "auto: only warnings in the desktop app (it shows the 5-hour and weekly percent itself), the full line in the terminal. always: the full line. alerts: only an allowance or the chat's memory that needs a look (amber or red, or close to running out), without the cost; nothing while all is calm. /hud band changes it from the message box",
+      "description": "The terminal's line; the desktop app draws nothing above the message box. auto and always: the full line. alerts: only an allowance or the chat's memory that needs a look (amber or red, or close to running out), without the cost; nothing while all is calm. /hud band changes it from the message box",
       "default": "auto",
       "options": [
         "auto",

@@ -19,6 +19,9 @@ import type { SceneSpec } from '../hooks/strip-scene'
 import { seated } from './foot-seat'
 import { test, SECOND } from './fixtures'
 
+/** The test runner's console: tools/preview/foot.py reads the scenes it prints. */
+declare const console: { log: (text: string) => void }
+
 const NOW = 10 * 3_600_000
 const MINUTE = 60 * SECOND
 const COLS = 122

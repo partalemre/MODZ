@@ -45,25 +45,7 @@ test('terminal: one text line under what others drew, 5s with reset, 7g, bağlam
   expect((await ui.find({ type: 'Text', text: '%91' }))?.props?.color).toBe('warning')
 })
 
-test('desktop: one transparent Svg line of pills with meters and pace ticks, under what others drew', ALWAYS, async ($, on) => {
-  stubSession(on)
-  await start($, 'desktop')
-
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const svg = (await ui.find({ type: 'Svg' })) as Drawn
-
-  expect(svg?.props.alt).toBe('5 saatlik hak %32, 2sa 0dk sonra yenilenir · haftalık hak %91, 3g 22sa sonra yenilenir · sohbet hafızası %41 · oturum ≈$1,23')
-  expect(svg?.props.source).toContain('class="f-hi" x=')
-  expect(svg?.props.source).not.toContain('<path')
-  expect(svg?.props.isInteractive).toBeUndefined()
-  expect(svg?.props.source).toContain('prefers-color-scheme: light')
-  expect(svg?.props.source).toContain('f-warn tab')
-  const drawn = JSON.stringify(await ui.drawn())
-  expect(theirsAt(drawn)).toBeLessThan(drawn.indexOf('"Svg"'))
-  expect(await ui.find({ key: 'compact' })).toBeUndefined()
-})
-
-test('a narrow band drops bars first, then the reset and cost; the desktop line never overflows', ALWAYS, async ($, on) => {
+test('a narrow band drops bars first, then the reset and cost', ALWAYS, async ($, on) => {
   stubSession(on)
   await start($, 'terminal')
 
@@ -77,9 +59,6 @@ test('a narrow band drops bars first, then the reset and cost; the desktop line 
   expect(await narrow.find({ type: 'Text', text: '%32' })).toBeDefined()
   expect(await narrow.find({ type: 'Text', text: '≈$1,23' })).toBeUndefined()
   await narrow.unmount()
-
-  const desk = await $.ui.mount({ ...BAND, surface: 'desktop', props: { ...BAND.props, bodyColumns: 50 } })
-  expect(((await desk.find({ type: 'Svg' })) as Drawn)?.props.width).toBeLessThanOrEqual(50 * 6.4)
 })
 
 const CRITICAL: any = {
@@ -89,27 +68,19 @@ const CRITICAL: any = {
     { kind: 'seven_day', percentUsed: 24, resetsAt: new Date(94 * MS_PER_HOUR).toISOString() },
   ],
 }
-// Columns at which every other reset has dropped from the line, on each surface.
-const NARROW_COLUMNS = { terminal: 40, desktop: 64 } as const
+// Columns at which every other reset has dropped from the line.
+const NARROW_COLUMNS = 40
 
-for (const surface of SURFACES) {
+// The line is the terminal's: the desktop draws nothing above the message box (accuracy.test.tsx).
+for (const surface of ['terminal'] as const) {
   test(`a critical window keeps its reset on a narrow band and reads Flare (${surface})`, async ($, on) => {
     stubSession(on, CRITICAL)
     await start($, surface)
 
-    const ui = await $.ui.mount({ ...BAND, surface, props: { ...BAND.props, bodyColumns: NARROW_COLUMNS[surface] } })
-    if (surface === 'terminal') {
-      expect((await ui.find({ type: 'Text', text: '%99' }))?.props?.color).toBe('error')
-      expect((await ui.find({ type: 'Text', text: '↻ 1sa 20dk' }))?.props?.color).toBe('error')
-      expect(await ui.find({ type: 'Text', text: '↻ 3g 22sa' })).toBeUndefined()
-    } else {
-      const source = ((await ui.find({ type: 'Svg' })) as Drawn)?.props.source ?? ''
-      expect(source).toContain('class="f-danger tab"')
-      expect(source).not.toContain('class="f-danger-t')
-      expect(source).toContain('↻ 1sa 20dk')
-      expect(source).not.toContain('↻ 3g 22sa')
-      expect(((await ui.find({ type: 'Svg' })) as Drawn)?.props.width).toBeLessThanOrEqual(NARROW_COLUMNS.desktop * 6.4)
-    }
+    const ui = await $.ui.mount({ ...BAND, surface, props: { ...BAND.props, bodyColumns: NARROW_COLUMNS } })
+    expect((await ui.find({ type: 'Text', text: '%99' }))?.props?.color).toBe('error')
+    expect((await ui.find({ type: 'Text', text: '↻ 1sa 20dk' }))?.props?.color).toBe('error')
+    expect(await ui.find({ type: 'Text', text: '↻ 3g 22sa' })).toBeUndefined()
   })
 
   test(`a full window reads "dolu", never past 100 (${surface})`, async ($, on) => {
@@ -117,8 +88,7 @@ for (const surface of SURFACES) {
     await start($, surface)
 
     const ui = await $.ui.mount({ ...BAND, surface })
-    if (surface === 'terminal') expect(await ui.find({ type: 'Text', text: 'dolu' })).toBeDefined()
-    else expect(((await ui.find({ type: 'Svg' })) as Drawn)?.props.alt).toContain('5 saatlik hak dolu, 1sa 20dk sonra yenilenir')
+    expect(await ui.find({ type: 'Text', text: 'dolu' })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: '%104' })).toBeUndefined()
   })
 

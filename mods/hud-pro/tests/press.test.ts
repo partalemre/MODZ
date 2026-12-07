@@ -17,8 +17,9 @@ function handlesOf(node: any, out: Record<string, number> = {}): Record<string, 
 
 test('a band redraw keeps every button’s press handle', { ...ALWAYS, timeoutMs: 20_000 }, async ($, on) => {
   const clock = stubSession(on, { ...USAGE, context: memoryAt(168_000, 84) })
-  await start($, 'desktop')
-  const band = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  // The band is the terminal's: the desktop draws nothing above the message box.
+  await start($, 'terminal')
+  const band = await $.ui.mount({ ...BAND, surface: 'terminal' })
   const before = handlesOf(await band.drawn())
   await band.redraw({ ...BAND.props, bodyColumns: BAND.props.bodyColumns + WIDER_BY })
 

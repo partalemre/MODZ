@@ -510,7 +510,7 @@ test('the foot scene stands on a flat path, so the crabs can be big under the ro
   // What lives on it goes by the hour and by whether the session works.
   expect(foot.isNight).toBe(true)
   expect(foot.isLively).toBe(true)
-  expect(footOf(scene({ mood: 'idle', sky: { phase: 'day', at: 0.5 } }), CELL.cols)).toMatchObject({ isNight: false, isLively: false })
+  expect(footOf(scene({ mood: 'sleeping', sky: { phase: 'day', at: 0.5 } }), CELL.cols)).toMatchObject({ isNight: false, isLively: false })
 })
 
 test('client: an idle scene asks for no redraw, and reduced motion stills a working one', () => {
@@ -584,19 +584,16 @@ test('desktop: the world a look names is the sky and land alone, kept while noth
   expect((await ui.find({ type: 'Svg' }))?.props?.source).toBe(before)
 })
 
-test('band: with the world on the area over the message box holds nothing of this mod; off, it is as before', SKINS, async ($: any, on: any) => {
+test('band: with the world on or off the area over the message box holds nothing of this mod; the terminal keeps its words', SKINS, async ($: any, on: any) => {
   await setup($, on)
   await spawn($, 'Run the tests')
-  await askWorld($, true)
-  const empty = await $.ui.mount(DESK)
-  expect((await empty.drawn())?.type).toBe('engine')
-  await empty.unmount()
-  // The terminal keeps its line of words.
+  for (const isOn of [true, false]) {
+    await askWorld($, isOn)
+    const empty = await $.ui.mount({ ...DESK, requestId: `band-${isOn}` })
+    expect((await empty.drawn())?.type).toBe('engine')
+    await empty.unmount()
+  }
   expect(await pageText(await $.ui.mount({ ...BAND, surface: 'terminal' }))).toContain('maliyet')
-  await askWorld($, false)
-  const band = await $.ui.mount(DESK)
-  expect(drawnByKey(await band.drawn(), 'savvy-strip')).toBeDefined()
-  expect(drawnByKey(await band.drawn(), 'savvy-band')).toBeDefined()
 })
 
 const FOOT = { plugin: 'savvy-progress', surface: 'desktop' as const, component: 'BesidePrompt' as const, requestId: 'beside', props: { maxColumns: 2, floatColumns: 97, floatRows: 14, isWorking: true, view: {} } }

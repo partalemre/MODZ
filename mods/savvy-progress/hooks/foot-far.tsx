@@ -27,7 +27,7 @@ function ink(ui: Ui, box: { key: string; x: number; lift: number; w: number; h: 
   return <Box key={box.key} position="absolute" left={cells(box.x / CELL.w)} top={cells(ROWS - (box.lift + box.h) / CELL.h)} width={cells(box.w / CELL.w)} height={cells(box.h / CELL.h)} backgroundColor={box.c} />
 }
 
-const waveOf = (range: Range, x: number): number => range.waves.reduce((sum, [tall, long, at]) => sum + tall * Math.sin(x / long + at), range.base)
+const waveOf = (range: Range, x: number): number => range.waves.reduce<number>((sum, [tall, long, at]) => sum + tall * Math.sin(x / long + at), range.base)
 
 // One range as boxes from the edge up to its line: a stretch of one height is one box.
 function hills(ui: Ui, range: Range, wide: number) {

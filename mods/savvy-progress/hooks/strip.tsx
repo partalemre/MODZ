@@ -1,20 +1,14 @@
 import type { AgentRun, CrabMood } from '../types'
 import { fmtCost, fmtTokens } from './format'
 import { t } from './i18n'
-import { FIVE_HOUR, runwayOf, SEVEN_DAY, whenText } from './runway'
+import { runwayOf, SEVEN_DAY } from './runway'
 import type { Runway } from './runway'
-import { FACT_GAP, PX_PER_CELL } from './strip-chips'
-import type { Tone } from './strip-chips'
-import { fitRow } from './strip-fit'
-import type { Slot } from './strip-fit'
-import { factsRow, PANEL, planLine, planWords } from './strip-row'
+import { planWords } from './strip-row'
 import { helpersOf, tickedOf, walkFrom, withCrew } from './strip-memory'
-import { layoutOf, SCENE_H, sceneSvg } from './strip-scene'
+import { layoutOf } from './strip-scene'
 import type { SceneSpec, Step } from './strip-scene'
-import { talkOf, teamArt, teamFrom } from './strip-team'
+import { talkOf, teamFrom } from './strip-team'
 import type { Team } from './strip-team'
-
-export { fitRow } from './strip-fit'
 import { NO_TALLY, spanText } from './strip-svg'
 import type { Tally } from './strip-svg'
 import { skyOf } from './sun'
@@ -23,10 +17,9 @@ import type { Weather } from './weather'
 import { isWorking } from './crew-state'
 import { homeKind } from './home-dress'
 
-// The session strip above the prompt (desktop): a living scene, the plan's step in words, and a row of facts. The
-// scene shows the plan as a path and the crab at work; the words say where the plan is and the session's numbers,
-// each fact's name a way in to the pane that tells the rest (the plan's steps, the Usage pane, the Agents pane); the
-// row ends with the way to the modz panel.
+// The session's facts: in words in the terminal's band above the prompt, and as the scene's plain data for the one
+// on the desktop message box's edge (foot.ts). The desktop draws nothing above the prompt: the app frames anything
+// there as a panel of its own, which the owner asked to go (2026-12-07).
 
 // What the strip asks of the engine; band.tsx builds it, since `$` is followed only inside the file that got it.
 export type StripIo = {
@@ -58,24 +51,7 @@ export type StripIo = {
 
 type Ui = Record<string, any>
 
-// Measured on the desktop (2026-11-14): 93 reported columns in an 823 px slot, 8.85 px each; a hair under, so the
-// strip never runs past its card.
-const PX_PER_COL = PX_PER_CELL
-const DEFAULT_COLS = 100
 const FULL = 100
-const WARN_AT = 70
-const DANGER_AT = 90
-// The hub's pane keys (each mod's hub.ts) and the command that opens the same pane where the hub is off.
-const PLAN_PANE = 'plan'
-const USAGE_PANE = 'usage'
-const TEAM_PANE = 'transceiver'
-const COMMAND: Readonly<Record<string, { command: string; args?: string }>> = { [PLAN_PANE]: { command: 'steps' }, [USAGE_PANE]: { command: 'hud', args: 'full' }, [TEAM_PANE]: { command: 'transceiver' } }
-// The teammate fits in the room the others leave (strip-fit.ts); of them, only the 5-hour allowance, ranked the same,
-// gives way to it.
-const TEAM_RANK = 5
-// The way to the panel is one short word now: it stays in a narrow column with the week's allowance and the cost, and
-// only where even those three do not fit does it leave before them (the column is narrow when the panel is open).
-const PANEL_RANK = 2.5
 const MINUTE_MS = 60_000
 
 type Facts = { cost: number; tally: Tally; all: readonly AgentRun[]; crew: AgentRun[]; mood: CrabMood; steps: Step[]; limits: Runway[]; now: number; isHubOn: boolean; team: Team | null }
@@ -122,67 +98,8 @@ async function factsOf(io: StripIo): Promise<Facts> {
   }
 }
 
-type Presses = { open: (pane: string) => () => unknown; onAgents: () => unknown; onHub: (() => unknown) | null }
-
 // Finished turns' time plus the turn under way, so the time moves while Claude works, not only after.
 const busyOf = (tally: Tally, now: number): number => tally.busyMs + (tally.turnAt ? Math.max(0, now - tally.turnAt) : 0)
-
-const limitTone = (run: Runway): Tone | undefined => {
-  if (run.percent >= DANGER_AT) return 'danger'
-  return run.percent >= WARN_AT || run.endsAt !== null ? 'warn' : undefined
-}
-
-function limitSlot(run: Runway, facts: Facts, presses: Presses): Slot {
-  const isWeek = run.kind === SEVEN_DAY
-  const tone = limitTone(run)
-  const base = { id: run.kind, label: isWeek ? t().stripWeek : t().stripFive, value: t().stripUsed(Math.round(run.percent)), widest: t().stripUsed(FULL), ...(tone === undefined ? {} : { tone }) }
-  // The week's allowance is what a person most needs to see; the 5-hour one ranks with the teammate.
-  const rank = isWeek ? 1 : TEAM_RANK
-  const press = presses.open(USAGE_PANE)
-  // When it starts over; a used-up allowance or a forecast run-out keeps its note, a plain reset time goes first.
-  const resets = run.resetsAt === null ? '' : t().stripResets(whenText(run.resetsAt, facts.now))
-  // "%100 kullanıldı" already says it is used up: what is left to say is when it comes back.
-  // On a tight row the note leaves before the fact: the percent alone still says it is used up.
-  if (run.percent >= FULL) return { chip: { ...base, note: resets || t().stripFull }, rank, isNoteKept: resets === '', press }
-  if (run.endsAt !== null) return { chip: { ...base, note: t().stripRunsOut(whenText(run.endsAt, facts.now)) }, rank, isNoteKept: true, press }
-
-  return resets === '' ? { chip: base, rank, press } : { chip: { ...base, note: resets }, rank, press }
-}
-
-// The longest reading each live value can show: its fact is that wide from the start, so the row holds still.
-const widest = () => ({ cost: fmtCost(8888.8), tokens: fmtTokens(888_800_000), time: spanText(3_599_000) })
-
-// `isCrewSaid`: the band above already counts the helpers, so the time chip does not say it a second time.
-function slotsOf(facts: Facts, presses: Presses, isCrewSaid: boolean): Slot[] {
-  const helpers = isCrewSaid ? 0 : facts.crew.filter(a => a.isMain !== true).length
-  const { tally: counted } = facts
-  const usage = presses.open(USAGE_PANE)
-  const windows = [SEVEN_DAY, FIVE_HOUR].flatMap(kind => facts.limits.find(run => run.kind === kind) ?? [])
-  const room = widest()
-
-  return [
-    ...windows.map(run => limitSlot(run, facts, presses)),
-    { chip: { id: 'cost', label: t().stripCost, value: fmtCost(facts.cost), widest: room.cost }, rank: 2, press: usage },
-    { chip: { id: 'tokens', label: t().stripTokens, value: fmtTokens(counted.tokens), widest: room.tokens }, rank: 4, press: usage },
-    // The working time ticks by the second: last of the facts, so its moving width shifts nothing after it.
-    { chip: { id: 'time', label: t().stripTime, value: spanText(busyOf(counted, facts.now)), widest: room.time, ...(helpers > 0 ? { note: t().stripHelpers(helpers) } : {}) }, rank: 3, press: presses.onAgents },
-    ...(facts.team === null ? [] : [{ chip: { id: 'team', label: '', value: '' }, rank: TEAM_RANK, press: presses.open(TEAM_PANE), art: teamArt(facts.team, facts.now) }]),
-    ...(presses.onHub === null ? [] : [{ chip: { id: PANEL, label: PANEL, value: '' }, rank: PANEL_RANK, press: presses.onHub }]),
-  ]
-}
-
-function pressesOf(io: StripIo, facts: Facts): Presses {
-  const failed = (cause: unknown) => io.log(`a strip fact could not open its pane: ${String(cause)}`)
-  // With the hub on, it opens the pane in its one panel (modz hears `home`); else the pane's own command does.
-  const viaHub = (pane?: string) => async () => io.home(pane === undefined ? { at: await io.now() } : { at: await io.now(), pane }).catch(failed)
-  const viaCommand = (pane: string) => () => {
-    const command = COMMAND[pane]
-
-    return command === undefined ? undefined : io.run(command).catch(failed)
-  }
-
-  return { open: facts.isHubOn ? viaHub : viaCommand, onAgents: io.onAgents, onHub: facts.isHubOn ? viaHub() : null }
-}
 
 /** The strip in words, for a surface that draws no Svg. */
 function stripText(facts: Facts): string {
@@ -199,8 +116,6 @@ function stripText(facts: Facts): string {
     .filter(Boolean)
     .join(' · ')
 }
-
-export type StripSite = { isDesktop: boolean; cols: number; isCrewSaid?: boolean }
 
 // Said only when it changes, so the write wakes nothing on the strip's every draw.
 export async function sayShown(io: StripIo, roomId: string | null): Promise<void> {
@@ -251,30 +166,11 @@ export async function sceneFacts(io: StripIo, width: number): Promise<SceneSpec>
   return { ...spec, lead: leadOf(facts, spec) }
 }
 
-export async function stripOf(io: StripIo, ui: Ui, site: StripSite) {
+/** The strip in words under the terminal's band. The desktop draws none: it frames anything above the message box. */
+export async function stripOf(io: StripIo, ui: Ui) {
   const facts = await stripFacts(io)
-  if (!site.isDesktop) {
-    await sayShown(io, null)
-    const { Text } = ui
+  await sayShown(io, null)
+  const { Text } = ui
 
-    return <Text key="savvy-strip" dimColor>{stripText(facts)}</Text>
-  }
-  const { Box, Svg } = ui
-  // A width the surface did not say (0, NaN, Infinity) takes the default: an endless one never ends strip-land.ts's loops.
-  const cols = Number.isFinite(site.cols) && site.cols > 0 ? site.cols : DEFAULT_COLS
-  const width = Math.floor(cols * PX_PER_COL)
-  const spec = await sceneSpecOf(io, facts, width)
-  const scene = sceneSvg({ ...spec, lead: leadOf(facts, spec) })
-  const presses = pressesOf(io, facts)
-  // The spring between the facts and the right end takes one gap of its own.
-  const row = fitRow(slotsOf(facts, presses, site.isCrewSaid === true), width - FACT_GAP)
-  await sayShown(io, facts.team !== null && row.some(slot => slot.art !== undefined) ? facts.team.roomId : null)
-
-  return (
-    <Box key="savvy-strip" flexDirection="column">
-      <Svg key="savvy-scene" source={scene.source} alt={scene.alt} width={width} height={SCENE_H} isInteractive />
-      {planLine(ui, facts.steps, presses.open(PLAN_PANE))}
-      {factsRow(ui, row)}
-    </Box>
-  )
+  return <Text key="savvy-strip" dimColor>{stripText(facts)}</Text>
 }

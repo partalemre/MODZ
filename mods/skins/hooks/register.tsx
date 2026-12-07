@@ -3,7 +3,7 @@ import type { EngineInterface, Frozen, On, Register, RenderInput } from 'claude-
 
 import type { Prefs, SkinSlot, UsageSnap } from '../types'
 import { cachedActive, onActiveCache } from './active-cache'
-import { onAppLook, repaint } from './app-hooks'
+import { afterPress, onAppLook, repaint } from './app-hooks'
 import { DEFAULT_PREFS } from './command'
 import { resolveSkin } from './custom'
 import { DESIGN_TOOL, runDesign } from './designer'
@@ -181,7 +181,8 @@ function paneOf($: EngineInterface, e: Frozen<RenderInput>): SettingsHost {
     isHubOn: async () => (await $.state.get({ plugin: 'modz', key: 'isOn' })).value === true,
     ports: {
       home: () => goHome($),
-      commit: state => void commit(storeOf($), state),
+      // A press's write reaches none of this mod's own `state.set` hooks (app-hooks.ts, afterPress).
+      commit: state => commit(storeOf($), state).then(() => afterPress($)),
       edit: slot => void update($, editingAtom, () => slot),
       fold: isOpen => void update($, customOpenAtom, () => isOpen),
       toast: text => $.ui.toast(text),

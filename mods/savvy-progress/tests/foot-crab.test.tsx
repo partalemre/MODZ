@@ -29,6 +29,6 @@ test('crab: the shrimp`s legs stand under its middle, the everyday bib`s badge t
   expect(middle).toBe(15)
   expect(legs.every(([, , w]) => w === 2)).toBe(true)
   const bib = crabRects({ costume: 'other' }).filter(([, y, , h]) => y === 18 && h === 1)
-  const badge = bib.find(([, , w]) => w === 2) as [number, number, number]
+  const badge = bib.find(([, , w]) => w === 2)!
   expect(badge[0] + badge[2] / 2).toBe(15)
 })

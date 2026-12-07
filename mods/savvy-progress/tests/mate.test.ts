@@ -3,7 +3,7 @@ import { expect } from 'claude-code/testing'
 import { setLang } from '../hooks/i18n'
 import { MATE_W, mateX } from '../hooks/strip-mate'
 import { layoutOf, sceneSvg } from '../hooks/strip-scene'
-import { talkOf, teamArt, teamFrom } from '../hooks/strip-team'
+import { talkOf, teamFrom } from '../hooks/strip-team'
 import { test } from './fixtures'
 
 // The teammate in the strip's scene: their figure, and the one line said between them as a speech bubble.
@@ -51,13 +51,6 @@ test('mate: working breathes, away stands dim; the words are only in the bubble 
   const unread = scene(talkOf(team({ unread: 1, isAgent: true }), NOW))
   expect(unread.source).toContain('Tests pass on my side')
   expect(unread.alt).toContain("Ayla's AI wrote: Tests pass on my side")
-})
-
-test('mate: the chip says how many are new, never the words the scene says', async () => {
-  setLang('en')
-  const art = teamArt(team({ unread: 2 }), NOW)
-  expect(art.full.source).toContain('2 new')
-  expect(art.full.source).not.toContain('Tests pass')
 })
 
 test("mate: the owner's own newest line shows by his crab, alone, and he stands still while it does", async () => {

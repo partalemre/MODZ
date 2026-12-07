@@ -54,3 +54,13 @@ test('a snippet is the first line, masked and at most 40 chars', () => {
   expect(snippetOf('Add a retry with backoff to the fetch call in the client')).toBe('Add a retry with backoff to the fetch…')
   expect(snippetOf('set GITHUB_TOKEN=ghp_abcdef')).toBe('set GITHUB_TOKEN=****')
 })
+
+// The row keeps its own length cut (40 characters).
+test('a turn the app started is listed by its plain name; a row kept with its markup reads plainly too', () => {
+  setLang('tr')
+  expect(snippetOf('<task-notification>\n<summary>Background command "Testleri çalıştır" failed with exit code 1</summary>\n</task-notification>')).toBe('Arka plan işi başarısız oldu: Testleri…')
+  expect(snippetOf('<command-name>/skin</command-name>')).toBe('/skin komutu')
+  setLang('en')
+  expect(snippetOf('<task-notification>')).toBe('Automatic turn')
+  expect(snippetOf('<div> is misaligned')).toBe('<div> is misaligned')
+})

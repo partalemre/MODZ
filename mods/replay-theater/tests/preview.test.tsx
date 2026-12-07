@@ -1,4 +1,4 @@
-import { test } from 'claude-code/testing'
+import { expect, test } from 'claude-code/testing'
 
 import { newWorld, paneOf, replayCommand, said, settle, setup, startWithArchive } from './fixtures'
 
@@ -77,3 +77,45 @@ for (const [size, columns] of Object.entries(WIDTHS)) {
     })
   }
 }
+
+// A turn the app started (a helper finished) whose edit has a line wider than the pane: the page names the turn
+// plainly and the picture of the change starts under its words, as wide as the pane (bin/preview --width 450).
+const LONG = "export const greeting = (name) => `Hi ${name}, welcome back to the station; your last visit was a while ago`\n"
+const HELPER_DONE = '<task-notification>\n<task-id>a1</task-id>\n<status>completed</status>\n<summary>Agent "Köy adları dalının denetimi" finished</summary>\n</task-notification>'
+
+test('preview narrow dark: a helper turn with a long line', async ($: any, on: any) => {
+  const world = newWorld()
+  world.files = { '/w/src/long.js': LONG }
+  const clock = await setup($, on, world)
+  await $.turn.start({ text: HELPER_DONE, turnId: 't1' })
+  await $.tool.call({ tool: 'Edit', file_path: '/w/src/long.js', old_string: 'Hi ${name}', new_string: 'Hello ${name}' })
+  await $.turn.complete({ answer: 'Done.', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
+  await replayCommand($, clock, '')
+  const pane = await $.ui.mount(paneAt('desktop', WIDTHS.narrow))
+  const tree = await pane.drawn()
+  console.log('@@TREE@@narrow-long-line-dark@@' + JSON.stringify(tree))
+  const diff = (await pane.findAll({ type: 'Svg' })).at(-1)
+  const [, drawnWidth] = /^<svg[^>]* width="(\d+)"/.exec(diff.props.source) ?? []
+  expect(Number(drawnWidth)).toBe(diff.props.width)
+  expect(JSON.stringify(tree)).toContain('Yardımcı bitti: Köy adları dalının denetimi')
+  expect(JSON.stringify(tree)).not.toContain('task-notification')
+})
+
+// The same turn at 34 columns (bin/preview --width 306): the change still reads at the page's text size.
+test('preview narrow-34 dark: a helper turn with a long line', async ($: any, on: any) => {
+  const world = newWorld()
+  world.files = { '/w/src/long.js': LONG }
+  const clock = await setup($, on, world)
+  await $.turn.start({ text: HELPER_DONE, turnId: 't1' })
+  await $.tool.call({ tool: 'Edit', file_path: '/w/src/long.js', old_string: 'Hi ${name}', new_string: 'Hello ${name}' })
+  await $.turn.complete({ answer: 'Done.', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
+  await replayCommand($, clock, '')
+  const pane = await $.ui.mount(paneAt('desktop', 34))
+  const tree = await pane.drawn()
+  console.log('@@TREE@@cols34-long-line-dark@@' + JSON.stringify(tree))
+  const diff = (await pane.findAll({ type: 'Svg' })).at(-1)
+  const [, drawnWidth] = /^<svg[^>]* width="(\d+)"/.exec(diff.props.source) ?? []
+  expect(Number(drawnWidth)).toBe(diff.props.width)
+  expect(JSON.stringify(tree)).toContain('Yardımcı bitti: Köy adları dalının denetimi')
+  expect(JSON.stringify(tree)).not.toContain('task-notification')
+})

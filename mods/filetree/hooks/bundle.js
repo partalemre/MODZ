@@ -4349,7 +4349,10 @@ function HomeButton(ui, onPress, title) {
     plain: true,
     dimColor: true,
     onPress
-  }), null );
+  }), title === undefined || title === "" ? null : h(Text, {
+    key: "modz-page-title",
+    weight: "semibold"
+  }, title));
 }
 
 const PAGE = 10;
@@ -5423,10 +5426,10 @@ function onRender(on) {
     const act = filesActs(host, s.t);
     if (e.surface === "desktop") {
       const desk = $.ui.resolve(e);
-      return pinned(e, drawDesktop(desk, { s, room, home: isHubOn ? HomeButton(desk, () => void host.goHome()) : null }, act));
+      return pinned(e, drawDesktop(desk, { s, room, home: isHubOn ? HomeButton(desk, () => void host.goHome(), words().title) : null }, act));
     }
     const ui = $.ui.resolve(e);
-    return pinned(e, drawTerminal(ui, { s, room, home: isHubOn ? HomeButton(ui, () => void host.goHome()) : null }, act));
+    return pinned(e, drawTerminal(ui, { s, room, home: isHubOn ? HomeButton(ui, () => void host.goHome(), words().title) : null }, act));
   });
 }
 const register = (on, options) => {

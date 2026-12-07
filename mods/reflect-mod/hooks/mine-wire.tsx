@@ -201,6 +201,6 @@ export function wireMine(on: On, deps: MineDeps) {
     const isHubOn = (await $.state.get({ plugin: 'modz', key: 'isOn' })).value === true
     // Written when pressed, never while drawing; a failure only goes to the debug log.
     const goHome = () => void $.clock.now().then(at => $.state.set(HOME, { at })).catch(() => $.ui.log('reflect: could not go back to MODZ', { to: 'debug' }))
-    return pinned(e, withHome(ui, tree, isHubOn ? goHome : null))
+    return pinned(e, withHome(ui, tree, { onHome: isHubOn ? goHome : null, title: mineWords().title }))
   })
 }

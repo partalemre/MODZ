@@ -1,5 +1,7 @@
 import { paneMotion } from './kit/moving'
 import { ActionRow } from './kit/press'
+import { isTurnName, turnName } from './kit/turn-name'
+import { lang } from './lang'
 import type { MoveOpts } from './kit/moving'
 import type { MetaMap } from './meta'
 import { RAIL_H, RAIL_W, diffstatSvg, headSvg, railSvg } from './pane-svg'
@@ -21,7 +23,8 @@ export type PaneActions = {
 }
 
 export type PaneLook = { theme: Theme; columns: number; isRich: boolean }
-export type PaneOpts = { now: number; meta: MetaMap; look: PaneLook; actions: PaneActions }
+// `isHomed`: the hub's way back heads the pane with the page's name, so the page does not say it again.
+export type PaneOpts = { now: number; meta: MetaMap; look: PaneLook; actions: PaneActions; isHomed?: boolean }
 
 // The columns a row's mark takes (about 9 px a column on the desktop), its dot centred in the first.
 const RAIL_COLS = 2
@@ -53,8 +56,13 @@ export function notesOf(pending: PendingUndo): string[] {
 export const emptyText = (): string => `${words().emptyLead} · ${words().emptyRest}`
 
 /** What the undo goes back to: the turn when it is known, else the prompt's opening words. */
-export const targetOf = (turn: number | null | undefined, label: string, max = LABEL_MAX): string =>
-  turn === null || turn === undefined ? `"${clip(label, max)}"` : words().turn(turn)
+export function targetOf(turn: number | null | undefined, label: string, max = LABEL_MAX): string {
+  if (turn !== null && turn !== undefined) return words().turn(turn)
+  const name = turnName(label, lang())
+
+  // Only the person's words are quoted; a turn the app started is named as it is.
+  return isTurnName(name) ? clip(name, max) : `"${clip(name, max)}"`
+}
 
 const QUESTION_LABEL_MAX = 40
 
@@ -62,12 +70,13 @@ const QUESTION_LABEL_MAX = 40
 // that turn and every later one.
 export const questionOf = (pending: PendingUndo): string => words().question(targetOf(pending.turn, pending.entry.label, QUESTION_LABEL_MAX))
 
+// A label is named as it is drawn: points saved before turns were named plainly hold the engine's markup.
 export function titleOf(entry: CheckpointEntry, meta: MetaMap): { title: string; label: string } {
   const own = meta[entry.ref] ?? {}
   const prefix = SAFETY_PREFIXES.find(start => entry.label.startsWith(start))
-  if (own.isSafety === true || prefix !== undefined) return { title: words().beforeUndo, label: entry.label.slice((prefix ?? words().safetyPrefix).length) }
+  if (own.isSafety === true || prefix !== undefined) return { title: words().beforeUndo, label: turnName(entry.label.slice((prefix ?? words().safetyPrefix).length), lang()) }
 
-  return { title: own.turn === undefined ? words().saved : words().turn(own.turn), label: entry.label }
+  return { title: own.turn === undefined ? words().saved : words().turn(own.turn), label: turnName(entry.label, lang()) }
 }
 
 // What a row says: the prompt leads, since every row's kind ("Turn 12") reads alike; the kind goes dim beneath. A

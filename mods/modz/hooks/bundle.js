@@ -105,7 +105,7 @@ function setLang$6(value) {
   current$5 = langOf$6(value);
   return current$5;
 }
-const lang$1 = () => current$5;
+const lang$2 = () => current$5;
 const pick$4 = (table) => table[current$5];
 
 const count$2 = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -1918,7 +1918,7 @@ function hubIconSvg(spec) {
 }
 
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
-const DONE = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
+const DONE$1 = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
 const WIDTH$4 = /\swidth="([\d.]+)"/;
 const CLASS = /\sclass="([^"]*)"/;
 const STYLE = /\sstyle="([^"]*)"/;
@@ -1946,9 +1946,9 @@ function slideFills(before, now) {
   });
 }
 function drawDone(before, now) {
-  const had = (before.match(DONE) ?? []).length;
+  const had = (before.match(DONE$1) ?? []).length;
   let index = 0;
-  return now.replace(DONE, (tag) => index++ < had ? tag : withClass(tag, "m-draw", ' pathLength="1"'));
+  return now.replace(DONE$1, (tag) => index++ < had ? tag : withClass(tag, "m-draw", ' pathLength="1"'));
 }
 function markChanges(before, now) {
   return drawDone(before, slideFills(before, now));
@@ -2615,7 +2615,7 @@ const TURKISH = {
   words: new Set("ve bir bu şu o da de ki ile için gibi daha çok ama veya ya mi mı mu mü ne var yok olan olarak değil kadar sonra önce her en ben sen biz siz".split(" ")),
   letters: /[çğıöşü]/
 };
-const NAMED$1 = [
+const NAMED$2 = [
   { pattern: /^(en|english|ingilizce)\b/i, target: undefined },
   { pattern: /^(tr|turkish|türkçe|turkce)\b/i, target: { name: "Turkish", profile: TURKISH } }
 ];
@@ -2625,7 +2625,7 @@ const PROSE_SHARE = 0.2;
 function targetOf$1(opts) {
   if (typeof opts.setting === "string" && opts.setting.trim() !== "") {
     const name = opts.setting.trim();
-    const named = NAMED$1.find((entry) => entry.pattern.test(name));
+    const named = NAMED$2.find((entry) => entry.pattern.test(name));
     return named ? named.target : { name };
   }
   return opts.uiLang === "tr" ? { name: "Turkish", profile: TURKISH } : undefined;
@@ -2668,7 +2668,7 @@ function wireLanguageKeeper(on, options) {
     if (asksWhy)
       unasked.add(agentId ?? MAIN);
     if (agentId === undefined)
-      armed = targetOf$1({ setting: await languageSetting($), uiLang: lang$1() });
+      armed = targetOf$1({ setting: await languageSetting($), uiLang: lang$2() });
     return next(e);
   });
   on("tool.call", async (_$, e, next) => {
@@ -3333,15 +3333,15 @@ const tr = {
 };
 
 const STRINGS = { tr, en, ru };
-let lang = "en";
-const t = () => STRINGS[lang];
+let lang$1 = "en";
+const t = () => STRINGS[lang$1];
 const tradeWord = (a) => a.trade === undefined ? "" : t().trades[a.trade];
 const jobWord = (a) => a.trade === "cook" ? "" : tradeWord(a);
 const setLang$4 = (next) => {
-  lang = next;
+  lang$1 = next;
   setLang$5(next);
 };
-const plainLang = () => lang === "tr" ? "tr" : "en";
+const plainLang = () => lang$1 === "tr" ? "tr" : "en";
 const langOf$4 = (value) => {
   if (typeof value !== "string" || !value.trim())
     return null;
@@ -4326,7 +4326,7 @@ const GH_ACTS = {
   "repo delete": ["repoDelete", "delete"],
   "repo clone": ["repoClone", "github"]
 };
-const STOPPED = new Set(["merge", "rebase", "cherry-pick", "revert", "am"]);
+const STOPPED$1 = new Set(["merge", "rebase", "cherry-pick", "revert", "am"]);
 const GH_NOUNS = new Set(["pr", "issue", "run", "workflow", "release", "repo"]);
 const GH_LOOKS = new Set(["", "list", "view", "status", "checks", "diff"]);
 const WRITERS = new Set(["echo", "printf", "cat", "tee"]);
@@ -4344,9 +4344,9 @@ function gitSpecial({ verb, plain, has, letter }) {
     return { say: act[0], kind: act[1], x: base(plain[2] ?? "") };
   if ((verb === "checkout" || verb === "switch") && has("-b", "-B", "-c", "-C"))
     return { say: "newBranch", kind: "save", x: plain[1] ?? "" };
-  if (STOPPED.has(verb) && has("--abort", "--quit"))
+  if (STOPPED$1.has(verb) && has("--abort", "--quit"))
     return { say: "abortMerge", kind: "save" };
-  if (STOPPED.has(verb) && has("--continue", "--skip"))
+  if (STOPPED$1.has(verb) && has("--continue", "--skip"))
     return { say: "continueMerge", kind: "save" };
   const isBack = plain[1] !== undefined && plain[1] !== "HEAD";
   if (verb === "reset" && has("--hard", "--merge", "--keep"))
@@ -4630,25 +4630,25 @@ const namedOf$1 = (kind, args) => {
     return clip$3(base(plain.at(-1) ?? ""));
   return kind === "arg" ? clip$3(plain[0] ?? "") : "";
 };
-const say = (entry, lang, x = "") => fill(textOf$3(entry, lang), x);
+const say$1 = (entry, lang, x = "") => fill(textOf$3(entry, lang), x);
 function familySay(family, args, lang) {
   const words = args.filter((arg) => !isFlag(arg) || arg === "-m");
   const at = words.findIndex((word) => !PASS_ON.has(word));
   if (words.length === 0 && args.some((arg) => /^(--version|-v|-V)$/.test(arg)))
-    return say(VERSION, lang);
+    return say$1(VERSION, lang);
   const sub = words[at] ?? words[0] ?? (args.length === 0 ? "" : "-");
   if (SCRIPT_FILE.test(sub))
-    return say(SCRIPT, lang, clip$3(base(sub)));
+    return say$1(SCRIPT, lang, clip$3(base(sub)));
   const known = own(family.sub, sub) ?? own(family.sub, words[0] ?? "") ?? words.map((word) => own(family.sub, word)).find(Boolean);
   const entry = known ?? family.rest;
-  return say(entry, lang, entry === family.rest ? clip$3(sub) : namedOf$1(entry[2], words.slice(at + 1)));
+  return say$1(entry, lang, entry === family.rest ? clip$3(sub) : namedOf$1(entry[2], words.slice(at + 1)));
 }
 function scriptSay(call, lang) {
   const first = call.args[0] ?? "";
   const isRunner = own(COMMANDS$1, call.name) === SCRIPT;
   const isInline = call.args.length === 0 || INLINE.has(first) || first === "<<" || call.args.some((arg) => /^-[a-zA-Z]*[ce]$/.test(arg));
   if (isRunner && isInline)
-    return say(SHELL.inlineScript, lang);
+    return say$1(SHELL.inlineScript, lang);
   if (isRunner && first === "-m")
     return callSay({ ...call, name: call.args[1] ?? "", args: call.args.slice(2) }, lang);
   const isFetched = FETCHERS.has(call.name) || MANAGERS.has(call.name) && MANAGER_FETCH.has(first);
@@ -4657,7 +4657,7 @@ function scriptSay(call, lang) {
     dropOptions(rest, FETCH_VALUES);
     const [tool = "", ...args] = rest;
     const known = callSay({ name: tool, args, out: "" }, lang);
-    return known === say(SHELL.unknown, lang, clip$3(base(tool))) ? say(SHELL.fetchedTool, lang, clip$3(tool)) : known;
+    return known === say$1(SHELL.unknown, lang, clip$3(base(tool))) ? say$1(SHELL.fetchedTool, lang, clip$3(tool)) : known;
   }
   return null;
 }
@@ -4667,7 +4667,7 @@ function callSay(call, lang) {
     return null;
   const special = specialOf(call);
   if (special?.say !== undefined)
-    return say(SHELL[special.say], lang, clip$3(special.x ?? ""));
+    return say$1(SHELL[special.say], lang, clip$3(special.x ?? ""));
   const script = scriptSay({ ...call, name }, lang);
   if (script !== null)
     return script;
@@ -4676,10 +4676,10 @@ function callSay(call, lang) {
     return familySay(family, call.args, lang);
   const entry = own(COMMANDS$1, name);
   if (entry !== undefined)
-    return say(entry, lang, entry === SERVICE ? name : namedOf$1(entry[2], call.args));
+    return say$1(entry, lang, entry === SERVICE ? name : namedOf$1(entry[2], call.args));
   if (call.name.includes("/"))
-    return say(SHELL.ownScript, lang, clip$3([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
-  return name.startsWith("$") ? say(SHELL.any, lang) : say(SHELL.unknown, lang, clip$3(name));
+    return say$1(SHELL.ownScript, lang, clip$3([name, ...call.args.filter((arg) => !isFlag(arg)).slice(0, 1)].join(" ")));
+  return name.startsWith("$") ? say$1(SHELL.any, lang) : say$1(SHELL.unknown, lang, clip$3(name));
 }
 const lowerFirst = (text, lang) => PROPER.test(text) ? text : text.charAt(0).toLocaleLowerCase(lang) + text.slice(1);
 function plainShell(command, lang) {
@@ -4688,14 +4688,14 @@ function plainShell(command, lang) {
   const said = leads.map((call) => callSay(call, lang) ?? "");
   const unique = said.filter((text, i) => text !== "" && said.indexOf(text) === i);
   if (unique.length === 0)
-    return say(steps.some((pipe) => pipe.some((c) => /^cd\b/.test(c))) ? COMMANDS$1.cd : SHELL.any, lang);
+    return say$1(steps.some((pipe) => pipe.some((c) => /^cd\b/.test(c))) ? COMMANDS$1.cd : SHELL.any, lang);
   const weightiest = weightiestOf(leads);
   const heavy = weightiest === undefined ? "" : said[leads.indexOf(weightiest)] ?? "";
   const first = unique.slice(0, STEPS_SHOWN$2);
   const picked = heavy === "" || first.includes(heavy) ? first : [...first.slice(0, -1), heavy];
   const shown = picked.map((text, i) => i === 0 ? text : lowerFirst(text, lang));
   const more = unique.length - shown.length;
-  return shown.join(textOf$3(SHELL.then, lang)) + (more > 0 ? say(SHELL.more, lang, String(more)) : "");
+  return shown.join(textOf$3(SHELL.then, lang)) + (more > 0 ? say$1(SHELL.more, lang, String(more)) : "");
 }
 
 const TR$6 = {
@@ -4840,7 +4840,7 @@ const EN$6 = {
 };
 const EN_LEAD = /(^|, then |\bor |\band )([A-Za-z]+ing)(?=$|[\s,)])/g;
 const TR_VERB = /(?<![\p{L}\p{N}._/-])[\p{L}]+yor(?=$|[\s,)])/gu;
-const NAMED = /(“[^”]*”|"[^"]*"|: .*?(?=, then |, sonra |$))/;
+const NAMED$1 = /(“[^”]*”|"[^"]*"|: .*?(?=, then |, sonra |$))/;
 const withCase = (word, past) => word[0] === word[0]?.toUpperCase() ? past[0]?.toUpperCase() + past.slice(1) : past;
 const STATES$1 = { tr: [/\bsilinir\)/g, "silindi)"], en: [/\bare lost\)/g, "were lost)"] };
 function pastOfPart(text, lang) {
@@ -4853,17 +4853,17 @@ function pastOfPart(text, lang) {
   });
 }
 function doneOf(sentence, lang) {
-  const at = sentence.search(NAMED);
+  const at = sentence.search(NAMED$1);
   if (at < 0)
     return pastOfPart(sentence, lang);
-  const named = NAMED.exec(sentence.slice(at))?.[0] ?? "";
+  const named = NAMED$1.exec(sentence.slice(at))?.[0] ?? "";
   return pastOfPart(sentence.slice(0, at), lang) + named + doneOf(sentence.slice(at + named.length), lang);
 }
 
 const NAME_MAX$1 = 48;
 const EDIT$1 = [["Changing the file {x}", "{x} dosyasını değiştiriyor"], "file_path", "file"];
 const TASKS = [["Updating its to-do list", "Yapılacaklar listesini güncelliyor"]];
-const HELPER$1 = [["Handing a job to a helper agent[: {x}]", "Bir yardımcı ajana iş veriyor[: {x}]"], "description"];
+const HELPER$2 = [["Handing a job to a helper agent[: {x}]", "Bir yardımcı ajana iş veriyor[: {x}]"], "description"];
 const BACKGROUND = [["Checking on a command running in the background", "Arka planda çalışan komutun durumuna bakıyor"]];
 const STOP = [["Stopping a command running in the background", "Arka planda çalışan komutu durduruyor"]];
 const TIMER = [["Setting up work to run later", "Daha sonra çalışacak bir iş ayarlıyor"]];
@@ -4878,8 +4878,8 @@ const TOOLS = {
   LS: [["Listing the files in a folder", "Bir klasördeki dosyaları listeliyor"]],
   WebSearch: [["Searching the web for “{x}”", "İnternette “{x}” arıyor"], "query"],
   WebFetch: [["Reading a web page[: {x}]", "Bir internet sayfasını okuyor[: {x}]"], "url", "host"],
-  Agent: HELPER$1,
-  Task: HELPER$1,
+  Agent: HELPER$2,
+  Task: HELPER$2,
   SubagentHandback: [["Handing its finished report back to the chat that started it", "Bitirdiği işin raporunu kendisini başlatan sohbete teslim ediyor"]],
   SendMessage: [["Sending a message to another agent", "Başka bir ajana mesaj gönderiyor"]],
   TodoWrite: TASKS,
@@ -7115,6 +7115,7 @@ function setLang$3(value) {
   current$3 = langOf$3(value);
   return current$3;
 }
+const lang = () => current$3;
 const pick$3 = (table) => table[current$3];
 const upper$1 = (text) => text.toLocaleUpperCase(current$3);
 
@@ -7149,6 +7150,88 @@ function ActionRow(ui, o) {
     ...hotkey,
     onPress: o.onPress
   }))), o.body ?? null));
+}
+
+const ENGINE_TAGS = [
+  "task-notification",
+  "system-reminder",
+  "command-name",
+  "command-message",
+  "command-args",
+  "local-command-stdout",
+  "local-command-stderr",
+  "local-command-caveat",
+  "ci-monitor-event",
+  "side-sessions-event",
+  "scheduled-task",
+  "ide_opened_file",
+  "ide_selection",
+  "bash-input",
+  "bash-stdout",
+  "bash-stderr",
+  "user-prompt-submit-hook",
+  "persisted-output",
+  "tool_use_error"
+];
+const NOTICE_LINE = "[SYSTEM NOTIFICATION - NOT USER INPUT]";
+const ENGINE_OPEN = new RegExp(`^<(?:${ENGINE_TAGS.join("|")})(?=[\\s>/]|$)`);
+const SCAN_CHARS = 8192;
+const SUMMARY = /<summary>([^<]*)<\/summary>/;
+const COMMAND$1 = /<command-name>\s*\/?([^<\s]+)\s*<\/command-name>/;
+const HELPER$1 = /^Agent "(.+)" (?:was )?(\w+)/;
+const JOB = /^Background command "(.+)" (?:was )?(\w+)/;
+const EXIT = /exit code (\d+)/;
+const FAILED = /^(failed|errored|crashed)$/;
+const STOPPED = /^(stopped|killed|cancelled|canceled)$/;
+const DONE = /^(finished|completed|done)$/;
+const ENTITIES$2 = { "&lt;": "<", "&gt;": ">", "&amp;": "&", "&quot;": '"', "&#39;": "'" };
+const SAID = {
+  helperDone: ["Helper finished: {x}", "Yardımcı bitti: {x}"],
+  helperFailed: ["Helper failed: {x}", "Yardımcı başarısız oldu: {x}"],
+  helperStopped: ["Helper stopped: {x}", "Yardımcı durduruldu: {x}"],
+  helperNews: ["News from a helper: {x}", "Yardımcıdan haber: {x}"],
+  jobDone: ["Background job finished: {x}", "Arka plan işi bitti: {x}"],
+  jobFailed: ["Background job failed: {x}", "Arka plan işi başarısız oldu: {x}"],
+  jobStopped: ["Background job stopped: {x}", "Arka plan işi durduruldu: {x}"],
+  command: ["{x} command", "{x} komutu"],
+  automatic: ["Automatic turn", "Otomatik tur"]
+};
+const say = (entry, lang, name = "") => entry[lang === "tr" ? 1 : 0].replace("{x}", name.trim());
+const decoded = (text) => text.replace(/&(lt|gt|amp|quot|#39);/g, (code) => ENTITIES$2[code] ?? code);
+const NAMED = new RegExp(`^(?:${Object.values(SAID).flatMap((entry) => [...entry]).map((form) => form.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace("\\{x\\}", ".+")).join("|")})$`);
+const hasEngineTag = (text) => ENGINE_OPEN.test(text.trimStart());
+const isMachineText = (text) => hasEngineTag(text) || text.trimStart().startsWith(NOTICE_LINE);
+const isTurnName = (name) => NAMED.test(name);
+function helperEntry(verb) {
+  if (FAILED.test(verb))
+    return SAID.helperFailed;
+  if (STOPPED.test(verb))
+    return SAID.helperStopped;
+  return DONE.test(verb) ? SAID.helperDone : SAID.helperNews;
+}
+function jobEntry(verb, summary) {
+  const code = summary.match(EXIT)?.[1];
+  if (FAILED.test(verb) || code !== undefined && code !== "0")
+    return SAID.jobFailed;
+  return STOPPED.test(verb) ? SAID.jobStopped : SAID.jobDone;
+}
+function summaryName(summary, lang) {
+  const helper = summary.match(HELPER$1);
+  if (helper !== null)
+    return say(helperEntry(helper[2]), lang, decoded(helper[1]));
+  const job = summary.match(JOB);
+  return job === null ? null : say(jobEntry(job[2], summary), lang, decoded(job[1]));
+}
+function turnName(text, lang) {
+  if (!isMachineText(text))
+    return text;
+  const head = text.slice(0, SCAN_CHARS);
+  const command = head.match(COMMAND$1);
+  if (command !== null)
+    return say(SAID.command, lang, `/${command[1]}`);
+  const summary = head.match(SUMMARY)?.[1];
+  const named = summary === undefined ? null : summaryName(summary.trim(), lang);
+  return named ?? say(SAID.automatic, lang);
 }
 
 const AUTO$1 = { mode: "auto", isLight: false };
@@ -7637,7 +7720,7 @@ function textPane$1(ui, view, opts) {
     columnGap: 1
   }, h(Text, {
     bold: true
-  }, words$4().title), h(Text, {
+  }, opts.isHomed === true ? "" : words$4().title), h(Text, {
     dimColor: true
   }, headerMeta(view, opts.now))), h(Text, null, " "), statusRow(ui, view, opts.actions), view.pending !== null && confirmText(ui, view.pending, opts), view.pending === null && view.entries.length === 0 && h(Text, {
     dimColor: true
@@ -7659,15 +7742,20 @@ function notesOf(pending) {
   return [pending.commits > 0 ? said.commitsKept(pending.commits) : "", pending.isIndexMoved ? said.indexBack : "", said.ignoredKept].filter((note) => note !== "");
 }
 const emptyText = () => `${words$4().emptyLead} · ${words$4().emptyRest}`;
-const targetOf = (turn, label, max = LABEL_MAX) => turn === null || turn === undefined ? `"${clip$1(label, max)}"` : words$4().turn(turn);
+function targetOf(turn, label, max = LABEL_MAX) {
+  if (turn !== null && turn !== undefined)
+    return words$4().turn(turn);
+  const name = turnName(label, lang());
+  return isTurnName(name) ? clip$1(name, max) : `"${clip$1(name, max)}"`;
+}
 const QUESTION_LABEL_MAX = 40;
 const questionOf = (pending) => words$4().question(targetOf(pending.turn, pending.entry.label, QUESTION_LABEL_MAX));
 function titleOf(entry, meta) {
   const own = meta[entry.ref] ?? {};
   const prefix = SAFETY_PREFIXES.find((start) => entry.label.startsWith(start));
   if (own.isSafety === true || prefix !== undefined)
-    return { title: words$4().beforeUndo, label: entry.label.slice((prefix ?? words$4().safetyPrefix).length) };
-  return { title: own.turn === undefined ? words$4().saved : words$4().turn(own.turn), label: entry.label };
+    return { title: words$4().beforeUndo, label: turnName(entry.label.slice((prefix ?? words$4().safetyPrefix).length), lang()) };
+  return { title: own.turn === undefined ? words$4().saved : words$4().turn(own.turn), label: turnName(entry.label, lang()) };
 }
 function rowWords(entry, meta) {
   const { title, label } = titleOf(entry, meta);
@@ -7840,7 +7928,7 @@ const CP_META = { plugin: "checkpoint", key: "meta" };
 const CP_THEME = { plugin: "checkpoint", key: "theme" };
 const EMPTY_VIEW = { entries: [], status: null, isBusy: false, pending: null };
 async function checkpointsPage($, ui, site, act) {
-  setLang$3(lang$1());
+  setLang$3(lang$2());
   const [viewSet, metaSet, themeSet, now] = await Promise.all([$.state.get(CP_VIEW), $.state.get(CP_META), $.state.get(CP_THEME), $.clock.now()]);
   const view = viewSet.value ?? EMPTY_VIEW;
   const meta = metaSet.value ?? {};
@@ -9514,7 +9602,7 @@ const MIN_WIDTH = 24;
 const FEEL_DEFAULT = { glyphs: "auto", noNerd: false, pointer: true, followClaude: true, follow: true };
 const shown = { at: -1, isLoaded: false };
 async function filesPage($, ui, site, act) {
-  setLang$2(lang$1());
+  setLang$2(lang$2());
   const [tree, theme, activity, turn, reads, look, feel, staged, now] = await Promise.all([
     $.state.get(TREE),
     $.state.get(THEME$1),
@@ -12319,7 +12407,7 @@ const THEME = { plugin: "test-badge", key: "theme" };
 const CI = { plugin: "test-badge", key: "ci" };
 const COMMANDS = { plugin: "test-badge", key: "commands" };
 async function testsPage($, ui, site, act) {
-  setLang$1(lang$1());
+  setLang$1(lang$2());
   const [badgeSet, filter, theme, ci, commands, now] = await Promise.all([$.state.get(BADGE), $.state.get(FILTER), $.state.get(THEME), $.state.get(CI), $.state.get(COMMANDS), $.clock.now()]);
   const badge = badgeSet.value ?? EMPTY;
   const view = {
@@ -13620,7 +13708,7 @@ function sectionsOf(k) {
   return [...own, ...k.published.filter(isSection)];
 }
 async function usagePage($, ui, site, act) {
-  setLang(lang$1());
+  setLang(lang$2());
   const k = await kept($);
   const card = { view: k.breakdown?.view ?? null, turns: k.turns, lastCompact: k.lastCompact, isCompacting: k.isCompacting, compact: () => act("compact") };
   const choose = (range) => act("range", String(range));
@@ -14684,7 +14772,7 @@ function liveBody(kind) {
   return { body: `<g class="w-in">${glyphBody(kind, work)}</g>`, css: ENTER_CSS + workCss(work, grid) };
 }
 function kindPic(kind, state, phase = "still") {
-  const alt = kindWord(kind, lang$1());
+  const alt = kindWord(kind, lang$2());
   const moving = phase === "live" && state === "live" ? liveBody(kind) : phase === "finished" && state === "done" ? finishedBody(kind) : undefined;
   const body = moving?.body ?? glyphBody(kind);
   const source = svgOf(body, styleOf(hueOf(kind, state), moving?.css ?? ""), alt);
@@ -14927,7 +15015,7 @@ function endOf(state) {
 function stepOfCall(call) {
   const file = fileOf(call.input);
   const ids = call.tool_use_id === undefined ? [] : [call.tool_use_id];
-  return { kind: kindOf$2(call.tool, call.input), text: plainCall(call.tool, call.input, lang$1()), note: "", count: 1, state: stateOf$1(call), files: file === undefined ? [] : [file], ids, call };
+  return { kind: kindOf$2(call.tool, call.input), text: plainCall(call.tool, call.input, lang$2()), note: "", count: 1, state: stateOf$1(call), files: file === undefined ? [] : [file], ids, call };
 }
 const seenLive = new Map;
 const SEEN_MAX = 256;
@@ -14963,7 +15051,7 @@ function iconOf(draw, step, hasFrame) {
   });
 }
 const cardOf = (draw, step) => {
-  const peek = draw.isText || step.call === undefined ? null : peekOf(step.call, lang$1());
+  const peek = draw.isText || step.call === undefined ? null : peekOf(step.call, lang$2());
   return peek === null ? null : peekCard(draw.ui, peek);
 };
 const FILES_SHOWN = 3;
@@ -15025,7 +15113,7 @@ function wordsOf(draw, step, key, hasCard) {
 function stepRow(draw, said, key, opts) {
   const { Box, Text } = draw.ui;
   const { hasEnd, hasFrame, card } = opts;
-  const step = said.state === "done" ? { ...said, text: doneOf(said.text, lang$1()) } : said;
+  const step = said.state === "done" ? { ...said, text: doneOf(said.text, lang$2()) } : said;
   const tail = [step.count > 1 ? `×${step.count}` : "", hasEnd ? endOf(step.state) : ""].filter(Boolean).join(" ");
   return h(Box, {
     key,
@@ -15061,7 +15149,7 @@ function callTrail(draw, call) {
   const text = draw.isText && why !== "" ? why : step.text;
   const isSaidAbove = !draw.isText && text === why;
   const told = isSaidAbove && !hasEnd ? [] : [stepRow(draw, { ...step, text, note: "", files }, "plain-0", { hasEnd, hasFrame: true, card: cardOf(draw, step) })];
-  const result = resultLine(call, lang$1(), { isWhole: !draw.isText });
+  const result = resultLine(call, lang$2(), { isWhole: !draw.isText });
   return [...told, ...result === "" ? [] : [h(Text, {
     key: "plain-result",
     dimColor: true,
@@ -15080,7 +15168,7 @@ const isCarded = (call, carded) => isAgentCall(call.tool) && call.tool_use_id !=
 function groupTrail(draw, calls, carded) {
   const { Text } = draw.ui;
   const told = draw.isText ? calls : calls.filter((call) => !isCarded(call, carded));
-  const trail = trailOf(told, lang$1(), !draw.isText);
+  const trail = trailOf(told, lang$2(), !draw.isText);
   const framed = trail.steps.findIndex((step) => step.state === "live");
   return [
     ...trail.steps.map((step, i) => stepRow(draw, step, `plain-${i}`, { hasEnd: true, hasFrame: i === framed, card: cardOf(draw, step) })),

@@ -7,16 +7,18 @@ import type { ReplayStep } from '../types'
 export const EXPLAIN_MODEL = 'haiku'
 export const MAX_MODEL_STEPS = 20
 const NOTE_MAX = 90
+// Claude's line on an edit is native text that wraps: said whole, bounded only against a runaway reply (≈6 lines).
+export const SAID_MAX = 480
 const DIFF_PER_STEP = 600
 const TOKENS_PER_STEP = 40
 
-// One plain line from Claude's prose: the first sentence, markdown dropped, cut to fit a row.
-export function shortLine(text: string): string {
+// One plain line from Claude's prose: the first sentence, markdown dropped, cut to fit a row (or `max`).
+export function shortLine(text: string, max = NOTE_MAX): string {
   const line = text.split('\n').map(part => part.replace(/^[\s#>*-]+/, '').trim()).find(part => part !== '') ?? ''
   const plain = line.replace(/[*_`]/g, '')
   const sentence = (plain.match(/^(.+?[.!?])(\s|$)/)?.[1] ?? plain).replace(/[.:;,]+$/, '').trim()
 
-  return sentence.length > NOTE_MAX ? `${sentence.slice(0, NOTE_MAX - 1).trimEnd()}…` : sentence
+  return sentence.length > max ? `${sentence.slice(0, max - 1).trimEnd()}…` : sentence
 }
 
 function isPrompt(message: SessionMessage): boolean {
@@ -31,7 +33,7 @@ export function notesFromMessages(messages: SessionMessage[], ids: Set<string>):
   for (const message of messages) {
     if (isPrompt(message)) pending = ''
     if (message.role !== 'assistant') continue
-    if (message.text.trim() !== '') pending = shortLine(message.text)
+    if (message.text.trim() !== '') pending = shortLine(message.text, SAID_MAX)
     for (const use of message.toolUses) {
       if (ids.has(use.tool_use_id) && pending !== '') notes.set(use.tool_use_id, pending)
     }
@@ -79,7 +81,7 @@ export function parseReply(text: string, indexes: number[]): Map<number, string>
   for (const line of text.split('\n')) {
     const found = line.match(/^\s*(\d+)\s*[:.)-]\s*(.+)$/)
     const index = found === null ? undefined : indexes[Number(found[1]) - 1]
-    const note = found === null ? '' : shortLine(found[2] as string)
+    const note = found === null ? '' : shortLine(found[2] as string, SAID_MAX)
     if (index !== undefined && note !== '') notes.set(index, note)
   }
 

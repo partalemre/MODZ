@@ -100,7 +100,7 @@ const HUB = {
     addMods: 'See the mods to install',
     panel: 'modz panel',
     helpTitle: 'modz: commands and settings',
-    helpHub: '/modz opens the hub · /modz help prints this list',
+    helpHub: '/modz opens the hub · /modz help prints this list · /modz check shows what Claude Code answers the mods',
     helpNone: 'No installed mod has a command or an option.',
     helpInstall: 'Not installed:',
     village: {
@@ -155,7 +155,7 @@ const HUB = {
     addMods: 'Kurulacak modları gör',
     panel: 'modz paneli',
     helpTitle: 'modz: komutlar ve ayarlar',
-    helpHub: '/modz ana paneli açar · /modz help bu listeyi yazar',
+    helpHub: "/modz ana paneli açar · /modz help bu listeyi yazar · /modz check modların Claude Code'dan aldığı cevapları gösterir",
     helpNone: 'Kurulu hiçbir modun komutu ya da seçeneği yok.',
     helpInstall: 'Kurulu değil:',
     village: {

@@ -144,3 +144,14 @@ test("the catalog head's title leaves room for its mono meta and the gap between
   // The drawing's own gap (GAP, twice) stays whole between them.
   expect(measure(title, 16, 600) + monoWidth + 2 * 6).toBeLessThanOrEqual(width - 2 * 16)
 })
+
+test('transceiver gets a short line of its own, not its long English marketplace description', async () => {
+  const long = 'Beta. Team chat inside Claude Code. On a private GitHub repo you share with your team.'
+  setLang('tr')
+  const tr = await loadCatalog({ ...market([local('transceiver')], { transceiver: { version: '1.0.0', description: long } }) })
+  expect(byName(tr.mods, 'transceiver')?.description).toBe('Ekip mesajı (deneme): sohbet ve bilgisayar arası')
+  setLang('en')
+  const en = await loadCatalog({ ...market([local('transceiver')], { transceiver: { version: '1.0.0', description: long } }) })
+  expect(byName(en.mods, 'transceiver')?.description).toBe('Team messages (beta): across chats and computers')
+  setLang('tr')
+})

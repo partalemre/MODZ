@@ -96,7 +96,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     expect(shown).toContain('yours: deep thinking')
     // The class has a heading where the list has columns, and its own words where it has none.
     expect(shown).toMatch(/Looked|looked simple/)
-    expect(shown).toContain('opus-5-5')
+    expect(shown).toContain('Opus 5.5')
     // One turn listed is not "the last 8 turns".
     if (surface === 'terminal') expect(shown).toContain('Recent turns')
   })

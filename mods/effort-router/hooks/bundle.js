@@ -239,7 +239,14 @@ function snippetOf(text) {
   const kept = wordEnd > SNIPPET_MAX / 2 ? head.slice(0, wordEnd) : head;
   return `${kept.trimEnd()}${ELLIPSIS}`;
 }
-const shortModel = (model) => model.replace(/^claude-/u, "").replace(/-\d{8}$/u, "");
+const MODEL = /^(?:claude-)?([a-z]+)-(\d+(?:-\d{1,2})?)(?:-\d{8})?$/u;
+function shortModel(model) {
+  const found = MODEL.exec(model);
+  if (found === null)
+    return model.replace(/^claude-/u, "").replace(/-\d{8}$/u, "");
+  const family = found[1] ?? "";
+  return `${family.charAt(0).toUpperCase()}${family.slice(1)} ${(found[2] ?? "").replace("-", ".")}`;
+}
 function effortText(effort) {
   if (effort === undefined)
     return "—";

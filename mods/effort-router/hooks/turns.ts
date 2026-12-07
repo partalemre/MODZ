@@ -31,8 +31,17 @@ export function snippetOf(text: string): string {
   return `${kept.trimEnd()}${ELLIPSIS}`
 }
 
-// "claude-opus-5-5" reads as "opus-5-5"; a dated id keeps its date off.
-export const shortModel = (model: string): string => model.replace(/^claude-/u, '').replace(/-\d{8}$/u, '')
+// "claude-opus-5-5" reads as "Opus 5.5" and "claude-haiku-4-5-20251001" as "Haiku 4.5", as every MODZ mod names a
+// model (DESIGN.md §0.1); another shape keeps its id without the "claude-" and the date.
+const MODEL = /^(?:claude-)?([a-z]+)-(\d+(?:-\d{1,2})?)(?:-\d{8})?$/u
+
+export function shortModel(model: string): string {
+  const found = MODEL.exec(model)
+  if (found === null) return model.replace(/^claude-/u, '').replace(/-\d{8}$/u, '')
+  const family = found[1] ?? ''
+
+  return `${family.charAt(0).toUpperCase()}${family.slice(1)} ${(found[2] ?? '').replace('-', '.')}`
+}
 
 export function effortText(effort: StepEffort | undefined): string {
   if (effort === undefined) return '—'

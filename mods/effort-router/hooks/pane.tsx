@@ -34,7 +34,7 @@ function headlineOf(turns: readonly TurnRow[]): string {
 
 // A panel this wide lists each turn on one line in columns; a narrower one gives it two lines.
 const WIDE_COLUMNS = 72
-// Column widths in cells: "26 min", "Göründü", "en derin düşünme yerine" (the longest line), "sonnet-4-5".
+// Column widths in cells: "26 min", "Göründü", "en derin düşünme yerine" (the longest line), "Sonnet 4.5".
 const CELLS = { ago: 7, cls: 7, effort: 24, model: 10 }
 
 type RowCtx = { draw: DrawCtx; now: number; isWide: boolean; hasClass: boolean }

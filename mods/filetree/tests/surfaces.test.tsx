@@ -119,12 +119,12 @@ async function texts(ui: any): Promise<string> {
 const STAMP = /\d{1,2} (Oca|Şub|Mar|Nis|May|Haz|Tem|Ağu|Eyl|Eki|Kas|Ara)|\d{2}:\d{2}/
 const NERD = /[\u{e000}-\u{f8ff}\u{f0000}-\u{fffff}]/u
 
-test('macOS Claude Code app: desktop pane draws, selects, opens with open', { timeoutMs: 20_000 }, async ($, on) => {
+test('macOS Claude Code app: desktop pane draws, selects, opens in Antigravity', { timeoutMs: 20_000 }, async ($, on) => {
   const ran: Ran = []
   const root = '/Users/k/proj'
   const clock = world(on, {
     os: 'darwin', env: { HOME: '/Users/k', TMPDIR: '/var/folders/x/T/' }, cwd: root, top: root,
-    dirs: { [root]: [['src', 'dir'], ['README.md', 'file'], ['notes.md', 'file']], [`${root}/src`]: [['a.ts', 'file']] },
+    dirs: { [root]: [['src', 'dir'], ['README.md', 'file'], ['notes.md', 'file']], [`${root}/src`]: [['a.ts', 'file']], '/Applications': [['Antigravity.app', 'dir'], ['Xcode.app', 'dir']] },
     status: '## main...origin/main [ahead 1]\0 M src/a.ts\0?? notes.md\0', numstat: '3\t1\tsrc/a.ts\0',
   }, ran)
   await $.session.start({ cwd: root, surface: 'desktop', isInteractive: true })
@@ -145,7 +145,8 @@ test('macOS Claude Code app: desktop pane draws, selects, opens with open', { ti
   expect(JSON.stringify(later)).not.toContain(`${root}/README.md`)
   await ui.post({ press: `${root}/README.md` }, { in: 'rows' })
   await clock.settle()
-  expect(ran).toContainEqual(['open', '--', `${root}/README.md`])
+  // The owner's rule (kit/file-open.ts): the editor, never Xcode or the system default.
+  expect(ran).toContainEqual(['open', '-a', 'Antigravity', '--', `${root}/README.md`])
   expect(ran.some(a => a[0] === 'setsid' || a[0] === 'gio')).toBe(false)
   await $.tool.call({ tool: 'Bash', command: 'echo hi >> src/a.ts' } as any)
   await clock.settle()
@@ -501,7 +502,7 @@ test('opener failures show a toast instead of failing silently', { timeoutMs: 20
   await ui.post({ press: `${root}/a.xyz` }, { in: 'rows' })
   await ui.post({ press: `${root}/a.xyz` }, { in: 'rows' })
   await clock.settle()
-  expect(ran).toContainEqual(['open', '--', `${root}/a.xyz`])
+  expect(ran).toContainEqual(['open', '-t', '--', `${root}/a.xyz`])
   expect(ran.some(a => a[0] === 'toast' && (a[1] ?? '').includes('No application knows how to open a.xyz'))).toBe(true)
   await ui.unmount()
 })

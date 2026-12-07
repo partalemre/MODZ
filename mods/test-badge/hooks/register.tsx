@@ -8,6 +8,7 @@ import { hookHandoff } from './handoff'
 import { HUB_PANE, isOpenFor } from './hub'
 import { EMPTY, OPEN_TIMEOUT_MS } from './limits'
 import { openCandidates, pathOf, placeOf } from './open'
+import { openPath } from './kit/file-open'
 import { pagePressOf } from './page-act'
 import { failuresOf } from './parse'
 import { overridesOf, type Overrides } from './options'
@@ -40,14 +41,23 @@ const SWITCH_ARGS = new Map([['on', true], ['off', false]])
 
 const homeRef = { plugin: 'test-badge', key: 'home' } as const
 
+// Asked at each press, which is rare: one short command.
+const isMac = ($: EngineInterface): Promise<boolean> =>
+  $.process.run(['uname', '-s'], { timeoutMs: OPEN_TIMEOUT_MS }).then(out => out.stdout.trim() === 'Darwin', () => false)
+
 // Opens the failure's file at its line; where no opener runs, copies "file:line" instead.
 async function openFailure($: EngineInterface, failure: Failure, where: { root: string; template: string; surface: RenderSurface }): Promise<void> {
   const path = pathOf(failure, where.root)
   if (path === null) return
   const isWindows = (await $.env.get('OS').catch(() => undefined)) === 'Windows_NT'
-  for (const argv of openCandidates(where.template, { path, line: failure.line }, isWindows)) {
-    const out = await $.process.run(argv, { timeoutMs: OPEN_TIMEOUT_MS }).catch(() => null)
-    if (out !== null && out.exitCode === 0) return
+  if (where.template.trim() === '' && !isWindows && (await isMac($))) {
+    const io = { os: 'darwin' as const, run: (argv: string[], init: { timeoutMs: number }) => $.process.run(argv, init), stat: (p: string) => $.fs.stat(p), home: await $.env.get('HOME') }
+    if ((await openPath(io, { target: path, setting: await $.env.get('MODZ_OPEN_WITH') })).ok) return
+  } else {
+    for (const argv of openCandidates(where.template, { path, line: failure.line }, isWindows)) {
+      const out = await $.process.run(argv, { timeoutMs: OPEN_TIMEOUT_MS }).catch(() => null)
+      if (out !== null && out.exitCode === 0) return
+    }
   }
   const place = placeOf(failure)
   const copied = await $.ui.copy({ text: place, surface: where.surface })

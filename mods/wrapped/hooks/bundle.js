@@ -2088,6 +2088,96 @@ function linesOf(view) {
   return { title: t.idle };
 }
 
+const DEFAULT_EDITOR = "Antigravity";
+const EDITORS = ["Antigravity", "Cursor", "Visual Studio Code", "Zed", "TextEdit"];
+const BANNED = /^xcode(\.app)?$/i;
+const FILE_ONLY = new Set(["TextEdit"]);
+const WEB = /^https?:\/\//i;
+const OPEN_MS = 1e4;
+const LINUX_LAUNCH = 'setsid -f -w "$@" </dev/null >/dev/null 2>&1 & p=$!; sleep 1; kill -0 "$p" 2>/dev/null && exit 0; wait "$p"';
+const LINUX_OPEN = [
+  "set -f",
+  "f=$1",
+  "if command -v gio >/dev/null; then",
+  '  if [ -f "$f" ] && command -v file >/dev/null && encoding=$(file -b --mime-encoding -- "$f") && [ -n "$encoding" ] && [ "$encoding" != binary ]; then',
+  `    case $(gio info -a standard::content-type -- "$f" | sed -n 's/.*standard::content-type: //p') in`,
+  "      video/* | audio/*)",
+  "        app=$(xdg-mime query default text/plain)",
+  "        IFS=:",
+  '        for dir in "${XDG_DATA_HOME:-$HOME/.local/share}" ${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do',
+  '          [ -n "$app" ] && [ -f "$dir/applications/$app" ] && exec gio launch "$dir/applications/$app" "$f"',
+  "        done",
+  '        echo "No text/plain desktop application found for $f" >&2',
+  "        exit 1",
+  "        ;;",
+  "    esac",
+  "  fi",
+  '  if (exec gio open "$f"); then exit 0; fi',
+  "fi",
+  'exec xdg-open "$f"'
+].join(`
+`);
+const WIN_OPEN = "$ErrorActionPreference = 'Stop'; [Diagnostics.Process]::Start([Diagnostics.ProcessStartInfo]@{ FileName = $env:PANE_OPEN_TARGET; UseShellExecute = $true }) | Out-Null";
+function openCommand(os, target) {
+  if (os === "linux")
+    return { argv: ["sh", "-c", LINUX_LAUNCH, "sh", "sh", "-c", LINUX_OPEN, "sh", target], init: { timeoutMs: OPEN_MS } };
+  if (os === "darwin")
+    return { argv: ["open", "--", target], init: { timeoutMs: OPEN_MS } };
+  const env = { PANE_OPEN_TARGET: /^[a-z][a-z0-9+.-]*:\/\//i.test(target) ? target : target.replace(/\//g, "\\") };
+  return { argv: ["powershell", "-NoProfile", "-NonInteractive", "-Command", WIN_OPEN], init: { timeoutMs: OPEN_MS, env } };
+}
+function chosenEditor(setting) {
+  const name = typeof setting === "string" ? setting.trim().replace(/\.app$/i, "") : "";
+  return name === "" || BANNED.test(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
+}
+function editorOrder(chosen, isDir) {
+  const order = [chosen, ...EDITORS].filter((app, i, all) => all.indexOf(app) === i);
+  return isDir ? order.filter((app) => !FILE_ONLY.has(app)) : order;
+}
+function macArgv(path, plan) {
+  const app = editorOrder(plan.chosen, plan.isDir).find((name) => plan.installed.has(name));
+  if (app !== undefined)
+    return ["open", "-a", app, "--", path];
+  return plan.isDir ? ["open", "--", path] : ["open", "-t", "--", path];
+}
+const isThere = (io, path) => io.stat(path).then(() => true, () => false);
+async function installedOf(io, names) {
+  const dirs = ["/Applications", ...io.home ? [`${io.home}/Applications`] : []];
+  const found = await Promise.all(names.map(async (name) => (await Promise.all(dirs.map((dir) => isThere(io, `${dir}/${name}.app`)))).some(Boolean) ? name : ""));
+  return new Set(found.filter(Boolean));
+}
+async function openArgv(io, req) {
+  const { target } = req;
+  if (WEB.test(target))
+    return openCommand(io.os, target);
+  if (!/^([A-Za-z]:)?[/\\]/.test(target))
+    return { ok: false, why: "relative" };
+  const stat = await io.stat(target).catch(() => null);
+  if (stat === null)
+    return { ok: false, why: "missing" };
+  if (io.os !== "darwin")
+    return openCommand(io.os, target);
+  const chosen = chosenEditor(req.setting);
+  const isDir = stat.kind === "dir";
+  const installed = await installedOf(io, editorOrder(chosen, isDir));
+  return { argv: macArgv(target, { chosen, isDir, installed }), init: { timeoutMs: OPEN_MS } };
+}
+async function openPath(io, req) {
+  const cmd = await openArgv(io, req);
+  if ("ok" in cmd)
+    return cmd;
+  try {
+    const run = await io.run(cmd.argv, cmd.init);
+    if (run.exitCode === 0)
+      return { ok: true };
+    const detail = run.stderr.trim().split(`
+`)[0] ?? "";
+    return { ok: false, why: "failed", exitCode: run.exitCode, ...detail === "" ? {} : { detail } };
+  } catch (error) {
+    return { ok: false, why: "failed", detail: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 const HOME_LABEL = "‹ modz";
 function HomeButton(ui, onPress, title) {
   const { Box, Button, Text } = ui;
@@ -2486,7 +2576,10 @@ async function runFilm($, spec) {
     });
     await makeFilm(filmIo($), spec, { dir, out });
     await update($, filmAtom, () => ({ status: "ready", path: out }));
-    await $.process.run(["open", out]).catch(() => $.ui.log("wrapped: the video did not open by itself", { to: "debug" }));
+    const io = { os: "darwin", run: (argv, init) => $.process.run(argv, init), stat: (p) => $.fs.stat(p), home };
+    const opened = await openPath(io, { target: out, setting: await $.env.get("MODZ_OPEN_WITH") });
+    if (!opened.ok)
+      $.ui.log("wrapped: the video did not open by itself", { to: "debug" });
   } catch (error) {
     await update($, filmAtom, () => ({ status: "failed", reason: why(error) }));
   } finally {

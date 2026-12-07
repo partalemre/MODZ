@@ -90,7 +90,7 @@ test('presses on the hub\'s page: rerun runs the checks, a chip filters, a failu
 
   world.runs.length = 0
   await press($, clock, { action: 'open', arg: JSON.stringify([0, 'desktop']) })
-  expect(world.runs).toEqual(['code -g /w/src/a.test.ts:4'])
+  expect(world.runs.filter((line: string) => !line.startsWith('uname'))).toEqual(['code -g /w/src/a.test.ts:4'])
 })
 
 test('a press for another page, a failure nobody keeps, or a filter that does not exist does nothing', { plugins: [modz] }, async ($: any, on: any) => {

@@ -104,6 +104,17 @@ for (const surface of SURFACES) {
     expect(await band.find({ key: 'tb-details' })).toBeUndefined()
   })
 
+  test(`${surface}: on a Mac a failure row opens in Antigravity, never Xcode`, async ($: any, on: any) => {
+    const world = newWorld()
+    world.uname = 'Darwin'
+    world.existing.push('/w/src/api/user.ts', '/Applications/Antigravity.app', '/Applications/Xcode.app')
+    await editAndRun($, await setup($, on, world))
+    const pane = await $.ui.mount(paneOf(surface))
+
+    await pane.press({ key: (await openKeys(pane))[1] })
+    expect(world.runs.at(-1)).toEqual(['open', '-a', 'Antigravity', '--', '/w/src/api/user.ts'])
+  })
+
   test(`${surface}: a failure row opens the file at its line; with no opener it copies file:line`, async ($: any, on: any) => {
     const world = newWorld()
     await editAndRun($, await setup($, on, world))

@@ -54,6 +54,11 @@ export function world(on: any, o: { awk: { exitCode: number; stdout: string; std
     return { value: undefined }
   })
   on('fs.list', (_: unknown, e: any) => ({ value: e.path.endsWith('projects') ? [{ name: '-work', kind: 'dir', size: 0, mtimeMs: 0 }] : [{ name: 'abc.jsonl', kind: 'file', size: 9, mtimeMs: Date.UTC(2030, 0, 2) }] }))
+  // The finished video and the editor it opens in (kit/file-open.ts): only these are there.
+  on('fs.stat', (_: unknown, e: any) => {
+    if (!/\.mp4$|Antigravity\.app$/.test(e.path)) throw new Error(`ENOENT ${e.path}`)
+    return { value: { kind: e.path.endsWith('.app') ? 'dir' : 'file', size: 1, mtimeMs: 0, isLink: false } }
+  })
   on('fs.write', (_: unknown, e: any) => {
     written.set(e.path, e.text)
 

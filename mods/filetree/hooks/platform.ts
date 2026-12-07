@@ -1,5 +1,5 @@
 import type { Host } from './host'
-import { openCommand } from './open'
+import { openPath } from './kit/file-open'
 import { words } from './words'
 
 export type Os = 'linux' | 'darwin' | 'win32'
@@ -76,11 +76,12 @@ export async function finePointerOk(h: Host): Promise<boolean> {
 }
 
 export async function openFile(h: Host, path: string): Promise<void> {
-  const { argv, init } = openCommand(await osName(h), path)
-  try {
-    const run = await h.run(argv, init)
-    if (run.exitCode !== 0) h.toast(`${words().notOpened(path, argv[0] ?? '')}: ${run.stderr.trim().split('\n')[0] || words().exitCode(run.exitCode)}`)
-  } catch {
-    h.toast(words().notOpened(path, argv[0] ?? ''))
+  const io = { os: await osName(h), run: h.run, stat: (p: string) => h.stat(p), home: (await h.homeEnv()) ?? undefined }
+  const done = await openPath(io, { target: path, setting: await h.openWithEnv() })
+  if (done.ok) return
+  if (done.why === 'missing') h.toast(words().fileGone(path))
+  else {
+    const why = done.detail ?? (done.exitCode === undefined ? '' : words().exitCode(done.exitCode))
+    h.toast(why === '' ? words().notOpened(path) : `${words().notOpened(path)}: ${why}`)
   }
 }

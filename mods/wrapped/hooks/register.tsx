@@ -7,6 +7,7 @@ import { makeFilm } from './film'
 import { projectKinds } from './kinds'
 import { filmLine } from './film-run'
 import { linesOf, stateTree } from './states'
+import { openPath } from './kit/file-open'
 import { withHome } from './kit/home'
 import { setLang } from './kit/lang'
 import { pinned } from './kit/pin'
@@ -145,7 +146,10 @@ async function runFilm($: EngineInterface, spec: CardSpec): Promise<void> {
     })
     await makeFilm(filmIo($), spec, { dir, out })
     await update($, filmAtom, (): Film => ({ status: 'ready', path: out }))
-    await $.process.run(['open', out]).catch(() => $.ui.log('wrapped: the video did not open by itself', { to: 'debug' }))
+    // Opened by the kit's rule (kit/file-open.ts): the editor the owner chose, never Xcode.
+    const io = { os: 'darwin' as const, run: (argv: string[], init: { timeoutMs: number }) => $.process.run(argv, init), stat: (p: string) => $.fs.stat(p), home }
+    const opened = await openPath(io, { target: out, setting: await $.env.get('MODZ_OPEN_WITH') })
+    if (!opened.ok) $.ui.log('wrapped: the video did not open by itself', { to: 'debug' })
   } catch (error) {
     await update($, filmAtom, (): Film => ({ status: 'failed', reason: why(error) }))
   } finally {

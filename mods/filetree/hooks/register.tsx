@@ -96,6 +96,7 @@ function ioOf($: EngineInterface): IoHost {
     tmpdir: () => $.env.get('TMPDIR'),
     osEnv: () => $.env.get('OS'),
     homeEnv: () => $.env.get('HOME'),
+    openWithEnv: () => $.env.get('MODZ_OPEN_WITH'),
     herdrEnv: () => $.env.get('HERDR_ENV'),
     herdrBin: () => $.env.get('HERDR_BIN_PATH'),
   }

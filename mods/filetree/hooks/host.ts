@@ -49,6 +49,8 @@ export type IoHost = {
   tmpdir(): Promise<string | undefined>
   osEnv(): Promise<string | undefined>
   homeEnv(): Promise<string | undefined>
+  // The editor files open in (kit/file-open.ts): MODZ_OPEN_WITH, Antigravity when unset.
+  openWithEnv(): Promise<string | undefined>
   herdrEnv(): Promise<string | undefined>
   herdrBin(): Promise<string | undefined>
 }

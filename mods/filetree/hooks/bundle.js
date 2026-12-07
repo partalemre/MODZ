@@ -150,7 +150,8 @@ const EN$1 = {
   cutShort: (kind) => `${kind} cut short`,
   copied: (text) => `Copied: ${text}`,
   notCopied: "Could not copy the path",
-  notOpened: (path, app) => `Could not open ${path} (${app})`,
+  notOpened: (path) => `Could not open ${path}`,
+  fileGone: (path) => `${path} is no longer there`,
   exitCode: (code) => `error code ${code}`,
   notListed: (dir, why) => `Could not list ${dir}: ${why}`,
   now: "Now",
@@ -233,7 +234,8 @@ const TR$1 = {
   cutShort: (kind) => `${kind} yarıda kaldı`,
   copied: (text) => `Kopyalandı: ${text}`,
   notCopied: "Yol kopyalanamadı",
-  notOpened: (path, app) => `${path} açılamadı (${app})`,
+  notOpened: (path) => `${path} açılamadı`,
+  fileGone: (path) => `${path} artık yok`,
   exitCode: (code) => `hata kodu ${code}`,
   notListed: (dir, why) => `${dir} listelenemedi: ${why}`,
   now: "Şu an",
@@ -1231,6 +1233,12 @@ async function flash(h, tones) {
   });
 }
 
+const DEFAULT_EDITOR = "Antigravity";
+const EDITORS = ["Antigravity", "Cursor", "Visual Studio Code", "Zed", "TextEdit"];
+const BANNED = /^xcode(\.app)?$/i;
+const FILE_ONLY = new Set(["TextEdit"]);
+const WEB = /^https?:\/\//i;
+const OPEN_MS = 1e4;
 const LINUX_LAUNCH = 'setsid -f -w "$@" </dev/null >/dev/null 2>&1 & p=$!; sleep 1; kill -0 "$p" 2>/dev/null && exit 0; wait "$p"';
 const LINUX_OPEN = [
   "set -f",
@@ -1255,20 +1263,64 @@ const LINUX_OPEN = [
 ].join(`
 `);
 const WIN_OPEN = "$ErrorActionPreference = 'Stop'; [Diagnostics.Process]::Start([Diagnostics.ProcessStartInfo]@{ FileName = $env:PANE_OPEN_TARGET; UseShellExecute = $true }) | Out-Null";
-function argvOf(os, target) {
-  if (os === "linux")
-    return ["sh", "-c", LINUX_LAUNCH, "sh", "sh", "-c", LINUX_OPEN, "sh", target];
-  return os === "darwin" ? ["open", "--", target] : ["powershell", "-NoProfile", "-NonInteractive", "-Command", WIN_OPEN];
-}
 function openCommand(os, target) {
-  const argv = argvOf(os, target);
-  return {
-    argv,
-    init: {
-      timeoutMs: 1e4,
-      ...os === "win32" ? { env: { PANE_OPEN_TARGET: /^[a-z][a-z0-9+.-]*:\/\//i.test(target) ? target : target.replace(/\//g, "\\") } } : {}
-    }
-  };
+  if (os === "linux")
+    return { argv: ["sh", "-c", LINUX_LAUNCH, "sh", "sh", "-c", LINUX_OPEN, "sh", target], init: { timeoutMs: OPEN_MS } };
+  if (os === "darwin")
+    return { argv: ["open", "--", target], init: { timeoutMs: OPEN_MS } };
+  const env = { PANE_OPEN_TARGET: /^[a-z][a-z0-9+.-]*:\/\//i.test(target) ? target : target.replace(/\//g, "\\") };
+  return { argv: ["powershell", "-NoProfile", "-NonInteractive", "-Command", WIN_OPEN], init: { timeoutMs: OPEN_MS, env } };
+}
+function chosenEditor(setting) {
+  const name = typeof setting === "string" ? setting.trim().replace(/\.app$/i, "") : "";
+  return name === "" || BANNED.test(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
+}
+function editorOrder(chosen, isDir) {
+  const order = [chosen, ...EDITORS].filter((app, i, all) => all.indexOf(app) === i);
+  return isDir ? order.filter((app) => !FILE_ONLY.has(app)) : order;
+}
+function macArgv(path, plan) {
+  const app = editorOrder(plan.chosen, plan.isDir).find((name) => plan.installed.has(name));
+  if (app !== undefined)
+    return ["open", "-a", app, "--", path];
+  return plan.isDir ? ["open", "--", path] : ["open", "-t", "--", path];
+}
+const isThere = (io, path) => io.stat(path).then(() => true, () => false);
+async function installedOf(io, names) {
+  const dirs = ["/Applications", ...io.home ? [`${io.home}/Applications`] : []];
+  const found = await Promise.all(names.map(async (name) => (await Promise.all(dirs.map((dir) => isThere(io, `${dir}/${name}.app`)))).some(Boolean) ? name : ""));
+  return new Set(found.filter(Boolean));
+}
+async function openArgv(io, req) {
+  const { target } = req;
+  if (WEB.test(target))
+    return openCommand(io.os, target);
+  if (!/^([A-Za-z]:)?[/\\]/.test(target))
+    return { ok: false, why: "relative" };
+  const stat = await io.stat(target).catch(() => null);
+  if (stat === null)
+    return { ok: false, why: "missing" };
+  if (io.os !== "darwin")
+    return openCommand(io.os, target);
+  const chosen = chosenEditor(req.setting);
+  const isDir = stat.kind === "dir";
+  const installed = await installedOf(io, editorOrder(chosen, isDir));
+  return { argv: macArgv(target, { chosen, isDir, installed }), init: { timeoutMs: OPEN_MS } };
+}
+async function openPath(io, req) {
+  const cmd = await openArgv(io, req);
+  if ("ok" in cmd)
+    return cmd;
+  try {
+    const run = await io.run(cmd.argv, cmd.init);
+    if (run.exitCode === 0)
+      return { ok: true };
+    const detail = run.stderr.trim().split(`
+`)[0] ?? "";
+    return { ok: false, why: "failed", exitCode: run.exitCode, ...detail === "" ? {} : { detail } };
+  } catch (error) {
+    return { ok: false, why: "failed", detail: error instanceof Error ? error.message : String(error) };
+  }
 }
 
 const UNAME_MS = 3000;
@@ -1331,14 +1383,15 @@ async function finePointerOk(h) {
   }
 }
 async function openFile(h, path) {
-  const { argv, init } = openCommand(await osName(h), path);
-  try {
-    const run = await h.run(argv, init);
-    if (run.exitCode !== 0)
-      h.toast(`${words().notOpened(path, argv[0] ?? "")}: ${run.stderr.trim().split(`
-`)[0] || words().exitCode(run.exitCode)}`);
-  } catch {
-    h.toast(words().notOpened(path, argv[0] ?? ""));
+  const io = { os: await osName(h), run: h.run, stat: (p) => h.stat(p), home: await h.homeEnv() ?? undefined };
+  const done = await openPath(io, { target: path, setting: await h.openWithEnv() });
+  if (done.ok)
+    return;
+  if (done.why === "missing")
+    h.toast(words().fileGone(path));
+  else {
+    const why = done.detail ?? (done.exitCode === undefined ? "" : words().exitCode(done.exitCode));
+    h.toast(why === "" ? words().notOpened(path) : `${words().notOpened(path)}: ${why}`);
   }
 }
 
@@ -5242,6 +5295,7 @@ function ioOf($) {
     tmpdir: () => $.env.get("TMPDIR"),
     osEnv: () => $.env.get("OS"),
     homeEnv: () => $.env.get("HOME"),
+    openWithEnv: () => $.env.get("MODZ_OPEN_WITH"),
     herdrEnv: () => $.env.get("HERDR_ENV"),
     herdrBin: () => $.env.get("HERDR_BIN_PATH")
   };

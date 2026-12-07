@@ -4,7 +4,7 @@ import { contextView } from '../hooks/breakdown'
 import { clockText, fullAtOf, turnsLeftOf } from '../hooks/forecast'
 import { setLang } from '../hooks/lang'
 import { gaugeViews } from '../hooks/model'
-import { BAND, BREAKDOWN, ENGLISH, MS_PER_HOUR, PANE, USAGE, breakdowns, compactions, start, stubSession, withBreakdown } from './stubs'
+import { BAND, BREAKDOWN, ENGLISH, MS_PER_HOUR, PANE, USAGE, breakdowns, compactions, start, stubSession, toasts, withBreakdown } from './stubs'
 
 // The two estimates (a window's fill time, the context's turns left), the context card's breakdown
 // and its "Compact now" press.
@@ -176,6 +176,30 @@ for (const surface of SURFACES) {
     expect(compactions.count).toBe(1)
     expect(await pane.find({ type: 'Text', text: 'Özetlendi: 152k → 38k' })).toBeDefined()
     expect(await pane.find({ key: 'compact-now' })).toBeDefined()
+  })
+
+  // Seen on 2026-12-07: the press while Claude worked showed the engine's own English refusal and did nothing.
+  test(`"Şimdi özetle" while Claude works says so plainly and summarizes when the turn ends (${surface})`, async ($, on) => {
+    setLang('tr')
+    const clock = stubSession(on, withBreakdown())
+    await start($, surface)
+    await $.turn.start({ text: 'go', turnId: 't1' } as any)
+    const pane = await $.ui.mount({ ...PANE, surface })
+
+    await pane.press({ key: 'compact-now' })
+    await clock.advance(1)
+    expect(compactions.count).toBe(0)
+    expect(toasts).toEqual(['Claude şu an çalışıyor: sohbet bu tur bitince özetlenecek'])
+
+    await $.turn.complete({ answer: 'ok', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
+    await clock.advance(1)
+    expect(compactions.count).toBe(1)
+    expect(toasts).toHaveLength(1)
+
+    // Kept once: the next turn's end does not summarize again.
+    await $.turn.complete({ answer: 'ok', durationMs: 1, isAborted: false, turnId: 't2', reason: 'answer' })
+    await clock.advance(1)
+    expect(compactions.count).toBe(1)
   })
 
   test(`a compaction drops the kept breakdown: the next draw reads it again (${surface})`, async ($, on) => {

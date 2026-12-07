@@ -87,6 +87,7 @@ const EN$2 = {
   limitFull: (label) => `${label} used up`,
   limitAt: (label, value) => `${label}: ${value} used`,
   compactFailed: (message) => `Could not summarize the chat (compact): ${message}`,
+  compactQueued: "Claude is working: the chat will be summarized when this turn ends",
   contextTitle: "Chat memory (context)",
   other: "Other",
   freeSpace: "Free",
@@ -136,6 +137,7 @@ const TR$2 = {
   limitFull: (label) => `${label} doldu`,
   limitAt: (label, value) => `${label}: ${value} kullanıldı`,
   compactFailed: (message) => `Sohbet özetlenemedi (compact): ${message}`,
+  compactQueued: "Claude şu an çalışıyor: sohbet bu tur bitince özetlenecek",
   contextTitle: "Sohbet hafızası (context)",
   other: "Diğer",
   freeSpace: "Boş",
@@ -1313,6 +1315,8 @@ function memoryOf(spec) {
   const { view, context } = spec;
   if (view !== null) {
     const window = view.window ?? view.total;
+    if (context !== null && context.tokens !== view.usedTokens)
+      return { tokens: context.tokens, window, percent: Math.round(context.tokens / window * PERCENT$1) };
     return { tokens: view.usedTokens, window, percent: view.percent ?? Math.round(view.usedTokens / window * PERCENT$1) };
   }
   return context === null ? null : { tokens: context.tokens, window: null, percent: null };
@@ -2333,15 +2337,41 @@ async function breakdownView($) {
     return keepLast(nowMs);
   }
 }
-function compactNow($, then) {
-  update($, compactingAtom, () => true);
-  $.clock.after(1, () => $.session.compact().then(async (result) => {
+const TURN_RUNNING = /a turn is running/i;
+let owed = null;
+function waitForTurn($, then) {
+  owed = { then };
+  $.ui.toast(words().compactQueued);
+}
+async function compactOnce($, then) {
+  try {
+    if (await read($, liveAtom$1))
+      return waitForTurn($, then);
+    const result = await $.session.compact();
     forgetBreakdown();
     const done = compactedOf(result, await $.clock.now());
     if (done !== null)
       await update($, lastCompactAtom, () => done);
     await then?.();
-  }).catch((error) => $.ui.toast(words().compactFailed(reasonOf(error)))).finally(() => update($, compactingAtom, () => false)));
+  } catch (error) {
+    if (TURN_RUNNING.test(reasonOf(error)))
+      waitForTurn($, then);
+    else
+      $.ui.toast(words().compactFailed(reasonOf(error)));
+  } finally {
+    await update($, compactingAtom, () => false);
+  }
+}
+function compactNow($, then) {
+  update($, compactingAtom, () => true);
+  $.clock.after(1, () => void compactOnce($, then));
+}
+function compactOwed($) {
+  if (owed === null)
+    return;
+  const { then } = owed;
+  owed = null;
+  compactNow($, then);
 }
 async function goHome($) {
   try {
@@ -2820,6 +2850,7 @@ function onTurns(on) {
     const done = await next(e);
     if (e.agentId !== undefined)
       return done;
+    compactOwed($);
     await update($, liveAtom, () => false);
     const measured = await $.session.usage();
     await recordShare($, measured);

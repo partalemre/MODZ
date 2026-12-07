@@ -99,6 +99,7 @@ type Words = {
   limitFull: (label: string) => string
   limitAt: (label: string, value: string) => string
   compactFailed: (message: string) => string
+  compactQueued: string
   contextTitle: string
   other: string
   freeSpace: string
@@ -150,6 +151,7 @@ const EN: Words = {
   limitFull: label => `${label} used up`,
   limitAt: (label, value) => `${label}: ${value} used`,
   compactFailed: message => `Could not summarize the chat (compact): ${message}`,
+  compactQueued: 'Claude is working: the chat will be summarized when this turn ends',
   contextTitle: 'Chat memory (context)',
   other: 'Other',
   freeSpace: 'Free',
@@ -203,6 +205,7 @@ const TR: Words = {
   limitFull: label => `${label} doldu`,
   limitAt: (label, value) => `${label}: ${value} kullanıldı`,
   compactFailed: message => `Sohbet özetlenemedi (compact): ${message}`,
+  compactQueued: 'Claude şu an çalışıyor: sohbet bu tur bitince özetlenecek',
   contextTitle: 'Sohbet hafızası (context)',
   other: 'Diğer',
   freeSpace: 'Boş',

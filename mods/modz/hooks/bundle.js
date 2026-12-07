@@ -290,6 +290,7 @@ const CATALOG = {
     emptyTitle: "The mod list could not be read",
     emptyLine: "The list file (marketplace.json) is missing or lists no mods.",
     install: "Not installed",
+    lead: "The mods installed here: each adds one thing to Claude Code. A red line means that mod is not working.",
     installLine: "Paste a line into the message box to install that mod.",
     copy: "Copy",
     copied: "Copied. Paste it into the message box.",
@@ -317,6 +318,7 @@ const CATALOG = {
     emptyTitle: "Mod listesi okunamadı",
     emptyLine: "Liste dosyası (marketplace.json) bulunamadı ya da içinde mod yok.",
     install: "Kurulu değil",
+    lead: "Burada kurulu modlar: her biri Claude Code'a bir özellik ekler. Kırmızı satır, o modun çalışmadığını söyler.",
     installLine: "Bir satırı mesaj kutusuna yapıştır; o mod kurulur.",
     copy: "Kopyala",
     copied: "Kopyalandı. Mesaj kutusuna yapıştır.",
@@ -566,67 +568,114 @@ function pinned(site, tree) {
 }
 
 const short$2 = (tokens, point, unit) => tokens < 1000 ? String(tokens) : `${(tokens / 1000).toFixed(1).replace(".", point)}${unit}`;
+const unbroken = (name) => name.replaceAll("-", "‑");
 const LINKS = {
   en: {
-    lead: "Claude's doors to outside tools (MCP servers) in this chat.",
+    lead: "Outside tool connections (MCP) are the doors Claude uses to reach other apps and services in this chat.",
+    summary: (total, parts) => `${total} ${total === 1 ? "connection" : "connections"}: ${parts.join(" · ")}`,
     failed: "Broken",
-    failedNote: "Could not connect. Fix its address or remove it.",
-    pending: "Connecting",
+    failedNote: "What to do: type /mcp in the message box and reconnect it, or switch off the plugin that brings it if you do not use it.",
+    noUrlNote: "With no address set, reconnecting cannot help: the plugin that brings it has to be fixed (its address filled in) or switched off with /plugin.",
+    reasons: {
+      noUrl: "it has no address set",
+      notFound: "its address does not answer",
+      cooling: "it just failed; Claude tries again by itself in 15 minutes",
+      timeout: "it took too long to answer",
+      denied: "it refused the sign-in",
+      other: "it could not connect"
+    },
+    pending: "Still connecting",
+    pendingNote: "Starting up; usually ready in a few seconds.",
     waiting: "Waiting for sign-in",
-    waitingNote: "Unusable until you sign in: Claude's connector settings, or /mcp.",
+    waitingNote: "Unusable until you sign in.",
+    viaMcp: "Sign in with /mcp in the message box:",
+    viaClaudeAi: "Sign in on claude.ai, Settings › Connectors:",
     connected: "Working",
+    showAll: "Show the working ones",
+    hideAll: "Hide the working ones",
+    nameless: "unnamed connection",
+    tools: (n) => `${n} ${n === 1 ? "tool" : "tools"}`,
+    prefix: (word) => `most start with ${word}_`,
     none: "No connections in this chat.",
     unread: "Not looked at yet.",
     check: "Look again",
     failedCount: (n) => `${n} broken`,
     waitingCount: (n) => `${n} waiting for sign-in`,
+    pendingCount: (n) => `${n} connecting`,
     connectedCount: (n) => `${n} working`
   },
   tr: {
-    lead: "Claude'un bu sohbette dış araçlara açılan kapıları (MCP sunucuları).",
+    lead: "Dış araç bağlantıları (MCP), Claude'un bu sohbette başka uygulama ve servislere ulaştığı kapılardır.",
+    summary: (total, parts) => `${total} bağlantı: ${parts.join(" · ")}`,
     failed: "Bozuk",
-    failedNote: "Bağlanamadı. Adresini düzelt ya da kaldır.",
-    pending: "Bağlanıyor",
+    failedNote: "Ne yapmalı: mesaj kutusuna /mcp yazıp yeniden bağla; kullanmıyorsan onu getiren eklentiyi kapat.",
+    noUrlNote: "Adresi tanımlı olmayanı yeniden bağlamak işe yaramaz: onu getiren eklenti düzeltilmeli (adresi yazılmalı) ya da /plugin ile kapatılmalı.",
+    reasons: {
+      noUrl: "adresi tanımlı değil",
+      notFound: "adresi yanıt vermiyor",
+      cooling: "az önce bağlanamadı; Claude 15 dakika içinde kendisi yeniden dener",
+      timeout: "zamanında yanıt vermedi",
+      denied: "girişi reddetti",
+      other: "bağlanamadı"
+    },
+    pending: "Hâlâ bağlanıyor",
+    pendingNote: "Açılıyor; genelde birkaç saniyede hazır olur.",
     waiting: "Giriş bekliyor",
-    waitingNote: "Giriş yapmadan kullanılamaz: Claude'un bağlantı ayarları ya da /mcp.",
+    waitingNote: "Giriş yapmadan kullanılamaz.",
+    viaMcp: "Mesaj kutusuna /mcp yazıp giriş yap:",
+    viaClaudeAi: "claude.ai'de Ayarlar › Bağlayıcılar'dan giriş yap:",
     connected: "Çalışıyor",
+    showAll: "Çalışanları göster",
+    hideAll: "Çalışanları gizle",
+    nameless: "adsız bağlantı",
+    tools: (n) => `${n} araç`,
+    prefix: (word) => `çoğu ${word}_ ile başlıyor`,
     none: "Bu sohbette hiç bağlantı yok.",
     unread: "Henüz bakılmadı.",
     check: "Yeniden bak",
     failedCount: (n) => `${n} bozuk`,
     waitingCount: (n) => `${n} giriş bekliyor`,
+    pendingCount: (n) => `${n} bağlanıyor`,
     connectedCount: (n) => `${n} çalışıyor`
   }
 };
 const linkWords = () => pick$4(LINKS);
 const WEIGHT$1 = {
   en: {
-    lead: (days) => `Plugins and skills you have not used in ${days} days. Claude reads each one's listing in every chat.`,
-    total: (tokens) => `Without them every chat starts about ${short$2(tokens, ".", "k")} tokens lighter.`,
+    lead: (n, days, tokens) => `${n} ${n === 1 ? "plugin or skill has" : "plugins and skills have"} not been used in ${days} days. Claude still reads each one's short description at the start of every chat: about ${tokens} tokens (word pieces) each time.`,
+    what: 'You can switch off the ones you do not need: "Copy command" copies the line that switches it off, you paste it into the message box. Nothing here switches anything off by itself.',
+    heaviest: "Heaviest first",
     kinds: { plugin: "plugin", skill: "skill" },
     skills: (n) => `${n} ${n === 1 ? "skill" : "skills"}`,
     tokens: (tokens) => `~${short$2(tokens, ".", "k")} tokens`,
+    total: (tokens) => short$2(tokens, ".", "k"),
     never: "never used",
     idle: (days) => `not used for ${days} days`,
-    how: "Copy a line and paste it into the message box to switch that plugin off. Your own skills are folders under ~/.claude/skills.",
-    copy: "Copy",
-    more: (n) => `+${n} more`,
+    how: "Your own skills have no switch: they are folders under ~/.claude/skills.",
+    copy: "Copy command",
+    showAll: "Show all",
+    hideAll: "Show fewer",
+    more: (n) => `${n} more, lighter`,
     none: "No unused add-ons: everything installed gets used.",
     noneShort: "everything gets used",
     unread: "Not measured yet.",
     count: (n, tokens) => `${n} ${n === 1 ? "plugin or skill" : "plugins and skills"} unused · ~${short$2(tokens, ".", "k")} tokens in every chat`
   },
   tr: {
-    lead: (days) => `${days} gündür kullanmadığın eklentiler ve beceriler. Claude her sohbette hepsinin tanıtımını okur.`,
-    total: (tokens) => `Bunlar olmasa her sohbet yaklaşık ${short$2(tokens, ",", " bin")} token hafif başlar.`,
+    lead: (n, days, tokens) => `${n} eklenti ve beceri ${days} gündür kullanılmadı. Claude yine de her sohbetin başında hepsinin kısa tanıtımını okur: her seferinde yaklaşık ${tokens} token (kelime parçası).`,
+    what: 'İhtiyacın olmayanları kapatabilirsin: "Komutu kopyala" onu kapatan satırı kopyalar, sen mesaj kutusuna yapıştırırsın. Burada hiçbir şey kendiliğinden kapanmaz.',
+    heaviest: "En ağırlar önce",
     kinds: { plugin: "eklenti", skill: "beceri" },
     skills: (n) => `${n} beceri`,
     tokens: (tokens) => `~${short$2(tokens, ",", " bin")} token`,
+    total: (tokens) => short$2(tokens, ",", " bin"),
     never: "hiç kullanılmadı",
     idle: (days) => `${days} gündür kullanılmadı`,
-    how: "Bir satırı kopyalayıp mesaj kutusuna yapıştır; o eklenti kapanır. Kendi becerilerin ~/.claude/skills altındaki klasörlerdir.",
-    copy: "Kopyala",
-    more: (n) => `+${n} tane daha`,
+    how: "Kendi becerilerinin düğmesi yok: ~/.claude/skills altındaki klasörlerdir.",
+    copy: "Komutu kopyala",
+    showAll: "Hepsini göster",
+    hideAll: "Daha azını göster",
+    more: (n) => `${n} tane daha, daha hafif`,
     none: "Kullanılmayan eklenti yok: kurulu her şey kullanılıyor.",
     noneShort: "her şey kullanılıyor",
     unread: "Henüz ölçülmedi.",
@@ -685,6 +734,55 @@ function linkName(name) {
   return server === plugin ? String(server) : `${server} (${plugin})`;
 }
 const byName = (a, b) => linkName(a).localeCompare(linkName(b));
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isBareId = (name) => ID.test(name);
+const MIN_PREFIX_TOOLS = 2;
+const VERBS = new Set([
+  "add append apply batch cancel check close confirm copy create delete describe download edit export fetch format",
+  "generate get import insert label list mark merge move open publish query read remove rename request run save",
+  "search send set show start stop sync test trash unlabel untrash update upload web"
+].join(" ").split(" "));
+function connectorNamesOf(reply) {
+  const text = reply?.content?.[0]?.text;
+  let servers;
+  try {
+    servers = typeof text === "string" ? JSON.parse(text).servers : undefined;
+  } catch {
+    return {};
+  }
+  if (!Array.isArray(servers))
+    return {};
+  const isNamed = (one) => typeof one?.id === "string" && typeof one?.name === "string" && one.name !== "";
+  const named = servers.filter(isNamed);
+  return Object.fromEntries(named.map((one) => [one.id, one.name]));
+}
+const shortTool = (tool, server) => tool.slice(`mcp__${server}__`.length);
+function prefixOf(tools) {
+  const counts = new Map;
+  for (const tool of tools.filter((one) => one.includes("_"))) {
+    const head = tool.slice(0, tool.indexOf("_"));
+    if (!VERBS.has(head.toLowerCase()))
+      counts.set(head, (counts.get(head) ?? 0) + 1);
+  }
+  const [prefix, count] = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0] ?? ["", 0];
+  const isShared = count === tools.length && tools.length >= MIN_PREFIX_TOOLS;
+  return { prefix, count, isShared };
+}
+function tagsOf(facts, servers) {
+  const names = { ...facts.known, ...connectorNamesOf(facts.connectors) };
+  const tags = {};
+  for (const server of [...servers].filter(isBareId).sort()) {
+    const tools = (facts.tools ?? []).filter((tool) => tool.serverName === server).map((tool) => shortTool(tool.name, server));
+    const { prefix, count, isShared } = prefixOf(tools);
+    const hint = count * 2 > tools.length ? prefix : "";
+    tags[server] = { name: names[server] ?? (isShared ? prefix : null), tools: tools.length, prefix: hint };
+  }
+  return tags;
+}
+function shownName(name, tags) {
+  return isBareId(name) ? tags[name]?.name ?? null : linkName(name);
+}
+const knownNames = (links) => Object.fromEntries(Object.entries(links?.tags ?? {}).flatMap(([id, tag]) => tag.name === null ? [] : [[id, tag.name]]));
 function waitingOf$1(cache, now) {
   if (typeof cache !== "object" || cache === null)
     return [];
@@ -693,7 +791,8 @@ function waitingOf$1(cache, now) {
 function searchOf(search) {
   const result = search?.result;
   const failed = (Array.isArray(result?.failed_mcp_servers) ? result.failed_mcp_servers : []).filter((one) => typeof one?.name === "string").map((one) => ({ name: one.name, error: typeof one.error === "string" ? one.error.slice(0, ERROR_MAX$1) : "" }));
-  const pending = (Array.isArray(result?.pending_mcp_servers) ? result.pending_mcp_servers : []).filter((name) => typeof name === "string");
+  const listed = Array.isArray(result?.pending_mcp_servers) ? result.pending_mcp_servers : [];
+  const pending = listed.filter((name) => typeof name === "string");
   return { failed, pending };
 }
 function linksOf$1(facts) {
@@ -703,14 +802,366 @@ function linksOf$1(facts) {
   for (const name of connected)
     told.add(wireName(name));
   const waiting = waitingOf$1(facts.authCache, facts.now).filter((name) => !told.has(wireName(name))).sort(byName);
-  return { connected, waiting, failed: failed.sort((a, b) => byName(a.name, b.name)), pending: pending.sort(byName) };
+  const tags = tagsOf(facts, [...connected, ...waiting, ...failed.map((one) => one.name), ...pending]);
+  return { connected, waiting, failed: failed.sort((a, b) => byName(a.name, b.name)), pending: pending.sort(byName), tags };
 }
 const hasLinks = (links) => links.connected.length + links.waiting.length + links.failed.length + links.pending.length > 0;
 function linksCard(links, at) {
   const say = linkWords();
-  const parts = [links.failed.length > 0 ? say.failedCount(links.failed.length) : "", links.waiting.length > 0 ? say.waitingCount(links.waiting.length) : ""].filter((part) => part !== "");
+  const failed = links.failed.length > 0 ? say.failedCount(links.failed.length) : "";
+  const parts = [failed, links.waiting.length > 0 ? say.waitingCount(links.waiting.length) : ""].filter((part) => part !== "");
   const detail = parts.length > 0 ? parts.join(" · ") : say.connectedCount(links.connected.length);
   return { pane: LINKS_PANE, detail, tone: links.failed.length > 0 ? "warn" : "idle", at };
+}
+const REASONS = [
+  [/no url/i, "noUrl"],
+  [/recent failure|skipping connection/i, "cooling"],
+  [/not found|404|enotfound|getaddrinfo/i, "notFound"],
+  [/time(d)? ?out/i, "timeout"],
+  [/401|403|unauthori[sz]ed|forbidden/i, "denied"]
+];
+const reasonOf = (error) => REASONS.find(([pattern]) => pattern.test(error))?.[1] ?? "other";
+const isClaudeAi = (name) => isBareId(name) || name.startsWith("claude.ai ");
+const QUERY = /(https?:\/\/[^\s?#]+)[?#][^\s]*/gi;
+const KEYED = /\b(key|token|secret|password|auth|sig|signature|bearer)(\s*[=:]\s*|\s+)[^\s&,;]+/gi;
+const LONG_RUN$1 = /\b[A-Za-z0-9_\-]{32,}\b/g;
+const MASK$1 = "•••";
+const safeError = (error) => error.replace(QUERY, "$1?…").replace(KEYED, (_, word, gap) => `${word}${gap}${MASK$1}`).replace(LONG_RUN$1, MASK$1);
+
+const HOME_LABEL = "‹ modz";
+function HomeButton(ui, onPress, title) {
+  const { Box, Button, Text } = ui;
+  return h(Box, {
+    key: "modz-home-row",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    columnGap: 1
+  }, h(Button, {
+    key: "modz-home",
+    label: HOME_LABEL,
+    plain: true,
+    dimColor: true,
+    onPress
+  }), title === undefined || title === "" ? null : h(Text, {
+    key: "modz-page-title",
+    weight: "semibold"
+  }, title));
+}
+
+const isRecord$2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function parsed$1(text) {
+  if (text === undefined)
+    return;
+  try {
+    const value = JSON.parse(text);
+    return isRecord$2(value) ? value : undefined;
+  } catch {
+    return;
+  }
+}
+function remoteOf(knownText, market) {
+  const entry = parsed$1(knownText)?.[market];
+  const source = isRecord$2(entry) ? entry.source : undefined;
+  if (!isRecord$2(source))
+    return;
+  if (source.source === "github" && typeof source.repo === "string")
+    return `https://github.com/${source.repo}.git`;
+  if ((source.source === "git" || source.source === "url") && typeof source.url === "string")
+    return source.url;
+  return;
+}
+function installedCommit(installedText, key) {
+  const plugins = parsed$1(installedText)?.plugins;
+  const entries = isRecord$2(plugins) ? plugins[key] : undefined;
+  const first = Array.isArray(entries) ? entries[0] : undefined;
+  const sha = isRecord$2(first) ? first.gitCommitSha : undefined;
+  return typeof sha === "string" ? sha : undefined;
+}
+function headOf$3(lsRemote) {
+  return /^([0-9a-f]{40})\s+HEAD$/m.exec(lsRemote)?.[1];
+}
+const isNewer = (installed, head) => installed !== undefined && head !== undefined && installed !== head;
+function installedFrom(installedText, market) {
+  const plugins = parsed$1(installedText)?.plugins;
+  const suffix = `@${market}`;
+  return isRecord$2(plugins) ? Object.keys(plugins).filter((key) => key.endsWith(suffix)).map((key) => key.slice(0, -suffix.length)).sort() : [];
+}
+const updateCommands = (market, mods) => [`claude plugin marketplace update ${market}`, ...mods.map((mod) => `claude plugin update ${mod}@${market}`)].join(" && ");
+function updatesCard(updates, at) {
+  const say = updateWords();
+  if (updates.hasNew && updates.isAuto)
+    return { pane: UPDATES_PANE, detail: say.cardAutoNew, tone: "idle", at };
+  if (updates.hasNew)
+    return { pane: UPDATES_PANE, detail: say.cardNew, tone: "warn", at };
+  return { pane: UPDATES_PANE, detail: updates.isAuto ? say.cardAuto : say.cardCurrent, tone: "idle", at };
+}
+
+function headed(ui, tree, o) {
+  const { Box } = ui;
+  return h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, HomeButton(ui, o.onHome, paneWords(o.pane).title), tree);
+}
+function updatesBody(ui, view, updates) {
+  const { Box, Button, Text } = ui;
+  const say = updateWords();
+  if (!updates.isInstalled)
+    return [h(Text, {
+      key: "local"
+    }, say.local)];
+  const commands = updateCommands(updates.market, updates.mods);
+  return [
+    updates.hasNew ? h(Text, {
+      key: "state",
+      bold: true,
+      color: "warning"
+    }, say.fresh) : h(Text, {
+      key: "state",
+      color: "success"
+    }, say.current),
+    h(Box, {
+      key: "auto",
+      flexDirection: "column",
+      rowGap: 1
+    }, h(Text, null, updates.isAuto ? say.autoOn : say.autoOff), h(Box, {
+      flexDirection: "row"
+    }, updates.isAuto ? h(Button, {
+      key: "updates-auto-off",
+      label: say.turnOff,
+      variant: "secondary",
+      onPress: () => view.onAuto(false)
+    }) : h(Button, {
+      key: "updates-auto-on",
+      label: say.turnOn,
+      variant: "primary",
+      onPress: () => view.onAuto(true)
+    })), view.isFailed ? h(Text, {
+      color: "error"
+    }, say.failed) : null),
+    updates.hasNew ? h(Box, {
+      key: "hand",
+      flexDirection: "column"
+    }, h(Text, {
+      dimColor: true
+    }, say.byHand), h(Box, {
+      flexDirection: "row",
+      columnGap: 1,
+      alignItems: "center"
+    }, h(Button, {
+      key: "updates-copy",
+      label: say.copy,
+      variant: "secondary",
+      onPress: (press) => view.onCopy(commands, press)
+    }), h(Text, null, commands))) : null
+  ].filter((one) => one !== null);
+}
+function updatesTree(ui, view) {
+  const { Box, Button, Text } = ui;
+  const say = updateWords();
+  return headed(ui, h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, h(Text, {
+    dimColor: true
+  }, say.lead), view.updates === null ? [h(Text, {
+    key: "unread"
+  }, linkWords().unread)] : updatesBody(ui, view, view.updates), h(Box, {
+    flexDirection: "row"
+  }, h(Button, {
+    key: "updates-check",
+    label: say.check,
+    plain: true,
+    dimColor: true,
+    onPress: view.onCheck
+  }))), { pane: UPDATES_PANE, onHome: view.onHome });
+}
+
+const WORKING_FOLD = "links-working";
+const ID_SHOWN$1 = 4;
+function labelsOf(links) {
+  const all = [...links.failed.map((one) => one.name), ...links.waiting, ...links.pending, ...links.connected];
+  const shown = all.map((name) => [name, shownName(name, links.tags)]);
+  const seen = new Map;
+  for (const [, name] of shown)
+    if (name !== null)
+      seen.set(name, (seen.get(name) ?? 0) + 1);
+  const labels = new Map;
+  for (const [server, name] of shown) {
+    if (name === null)
+      continue;
+    labels.set(server, (seen.get(name) ?? 0) > 1 && isBareId(server) ? `${name} (${server.slice(0, ID_SHOWN$1)}…)` : name);
+  }
+  return labels;
+}
+const drawn = new WeakMap;
+function nameOf$3(name, links, say) {
+  const labels = drawn.get(links) ?? labelsOf(links);
+  drawn.set(links, labels);
+  return labels.get(name) ?? say.nameless;
+}
+const byShown = (links, say) => (a, b) => nameOf$3(a, links, say).localeCompare(nameOf$3(b, links, say));
+function title(ui, look) {
+  const { Text } = ui;
+  return h(Text, {
+    key: `${look.key}-title`,
+    bold: true,
+    color: look.color
+  }, `${look.text} · ${look.count}`);
+}
+function summary(links, say) {
+  const counts = [
+    [links.failed.length, say.failedCount],
+    [links.waiting.length, say.waitingCount],
+    [links.pending.length, say.pendingCount],
+    [links.connected.length, say.connectedCount]
+  ];
+  const parts = counts.filter(([n]) => n > 0).map(([n, word]) => word(n));
+  return say.summary(counts.reduce((sum, [n]) => sum + n, 0), parts);
+}
+function failedGroup(ui, links, say) {
+  const { Box, Text } = ui;
+  if (links.failed.length === 0)
+    return null;
+  const reasons = links.failed.map((one) => reasonOf(one.error));
+  const notes = [...reasons.some((reason) => reason !== "noUrl") ? ["other"] : [], ...reasons.includes("noUrl") ? ["noUrl"] : []];
+  const lines = links.failed.map((one) => {
+    const reason = reasonOf(one.error);
+    return h(Box, {
+      key: `failed-${one.name}`,
+      flexDirection: "column"
+    }, h(Text, null, `${nameOf$3(one.name, links, say)}: ${say.reasons[reason]}`), shownName(one.name, links.tags) === null ? h(Text, {
+      dimColor: true,
+      size: "footnote"
+    }, one.name) : null, one.error === "" ? null : h(Text, {
+      dimColor: true,
+      size: "footnote"
+    }, safeError(one.error)));
+  });
+  return h(Box, {
+    key: "failed",
+    flexDirection: "column",
+    rowGap: 1
+  }, title(ui, { key: "failed", text: say.failed, count: links.failed.length, color: "error" }), lines, notes.map((note) => h(Text, {
+    key: `failed-note-${note}`,
+    dimColor: true
+  }, note === "noUrl" ? say.noUrlNote : say.failedNote)));
+}
+function waitingGroup(ui, links, say) {
+  const { Box, Text } = ui;
+  if (links.waiting.length === 0)
+    return null;
+  const places = [
+    { key: "mcp", note: say.viaMcp, names: links.waiting.filter((name) => !isClaudeAi(name)) },
+    { key: "claude-ai", note: say.viaClaudeAi, names: links.waiting.filter(isClaudeAi) }
+  ].filter((place) => place.names.length > 0);
+  return h(Box, {
+    key: "waiting",
+    flexDirection: "column",
+    rowGap: 1
+  }, title(ui, { key: "waiting", text: say.waiting, count: links.waiting.length, color: "warning" }), h(Text, {
+    dimColor: true
+  }, say.waitingNote), places.map((place) => h(Box, {
+    key: `waiting-${place.key}`,
+    flexDirection: "column"
+  }, h(Text, {
+    dimColor: true
+  }, place.note), namesOf(ui, { key: `waiting-${place.key}`, names: place.names, links, say }))));
+}
+function pendingGroup(ui, links, say) {
+  const { Box, Text } = ui;
+  if (links.pending.length === 0)
+    return null;
+  return h(Box, {
+    key: "pending",
+    flexDirection: "column"
+  }, title(ui, { key: "pending", text: say.pending, count: links.pending.length }), h(Text, {
+    dimColor: true
+  }, say.pendingNote), namesOf(ui, { key: "pending", names: links.pending, links, say }));
+}
+function nameless(ui, id, tag, say) {
+  const { Box, Text } = ui;
+  const facts = [say.nameless, ...tag?.tools ? [say.tools(tag.tools)] : [], ...tag?.prefix ? [say.prefix(tag.prefix)] : []];
+  return h(Box, {
+    key: `nameless-${id}`,
+    flexDirection: "column"
+  }, h(Text, null, facts.join(" · ")), h(Text, {
+    dimColor: true,
+    size: "footnote"
+  }, id));
+}
+function namesOf(ui, o) {
+  const { Text } = ui;
+  const unknown = o.names.filter((name) => shownName(name, o.links.tags) === null);
+  const named = o.names.filter((name) => !unknown.includes(name)).sort(byShown(o.links, o.say));
+  return [
+    named.length === 0 ? null : h(Text, {
+      key: `${o.key}-names`
+    }, named.map((name) => unbroken(nameOf$3(name, o.links, o.say))).join(" · ")),
+    ...unknown.map((id) => nameless(ui, id, o.links.tags[id], o.say))
+  ].filter((one) => one !== null);
+}
+function workingGroup(ui, view, links, say) {
+  const { Box, Button } = ui;
+  if (links.connected.length === 0)
+    return null;
+  const isOpen = view.open.includes(WORKING_FOLD);
+  return h(Box, {
+    key: "working",
+    flexDirection: "column",
+    rowGap: 1
+  }, h(Box, {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 1,
+    alignItems: "center"
+  }, title(ui, { key: "working", text: say.connected, count: links.connected.length, color: "success" }), isOpen ? h(Button, {
+    key: "links-working-hide",
+    label: say.hideAll,
+    plain: true,
+    dimColor: true,
+    onPress: () => view.onFold(WORKING_FOLD, false)
+  }) : h(Button, {
+    key: "links-working-show",
+    label: say.showAll,
+    plain: true,
+    dimColor: true,
+    onPress: () => view.onFold(WORKING_FOLD, true)
+  })), isOpen ? namesOf(ui, { key: "working", names: links.connected, links, say }) : null);
+}
+function linksBody(ui, view, links) {
+  const { Text } = ui;
+  const say = linkWords();
+  const groups = [failedGroup(ui, links, say), waitingGroup(ui, links, say), pendingGroup(ui, links, say), workingGroup(ui, view, links, say)].filter((one) => one !== null);
+  if (groups.length === 0)
+    return [h(Text, {
+      key: "none"
+    }, say.none)];
+  return [h(Text, {
+    key: "summary",
+    bold: true
+  }, summary(links, say)), ...groups];
+}
+function linksTree(ui, view) {
+  const { Box, Button, Text } = ui;
+  const say = linkWords();
+  return headed(ui, h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, h(Text, {
+    dimColor: true
+  }, say.lead), view.links === null ? [h(Text, {
+    key: "unread"
+  }, say.unread)] : linksBody(ui, view, view.links), h(Box, {
+    flexDirection: "row"
+  }, h(Button, {
+    key: "links-check",
+    label: say.check,
+    plain: true,
+    dimColor: true,
+    onPress: view.onCheck
+  }))), { pane: LINKS_PANE, onHome: view.onHome });
 }
 
 const diskOf = ($) => ({
@@ -726,37 +1177,37 @@ const diskOf = ($) => ({
 });
 
 const LOCAL_SOURCES = new Set(["directory", "file"]);
-function isRecord$2(value) {
+function isRecord$1(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-function parsed$1(text) {
+function parsed(text) {
   if (text === undefined || text.trim() === "")
     return {};
   try {
     const value = JSON.parse(text);
-    return isRecord$2(value) ? value : undefined;
+    return isRecord$1(value) ? value : undefined;
   } catch {
     return;
   }
 }
 function isRemote(source) {
-  return isRecord$2(source) && typeof source.source === "string" && !LOCAL_SOURCES.has(source.source);
+  return isRecord$1(source) && typeof source.source === "string" && !LOCAL_SOURCES.has(source.source);
 }
 function entryOf(plan, declared) {
-  if (isRecord$2(declared)) {
+  if (isRecord$1(declared)) {
     if ("autoUpdate" in declared || !isRemote(declared.source))
       return;
     return { ...declared, autoUpdate: true };
   }
-  const known = parsed$1(plan.knownText)?.[plan.market];
-  const source = isRecord$2(known) ? known.source : undefined;
+  const known = parsed(plan.knownText)?.[plan.market];
+  const source = isRecord$1(known) ? known.source : undefined;
   return isRemote(source) ? { source, autoUpdate: true } : undefined;
 }
 function autoUpdateSettings(plan) {
-  const settings = parsed$1(plan.settingsText);
+  const settings = parsed(plan.settingsText);
   if (settings === undefined || plan.market === "")
     return;
-  const markets = isRecord$2(settings.extraKnownMarketplaces) ? settings.extraKnownMarketplaces : {};
+  const markets = isRecord$1(settings.extraKnownMarketplaces) ? settings.extraKnownMarketplaces : {};
   const entry = entryOf(plan, markets[plan.market]);
   if (entry === undefined)
     return;
@@ -764,30 +1215,30 @@ function autoUpdateSettings(plan) {
 `;
 }
 function sourceOf$1(plan, declared) {
-  if (isRecord$2(declared) && isRemote(declared.source))
+  if (isRecord$1(declared) && isRemote(declared.source))
     return declared.source;
-  const known = parsed$1(plan.knownText)?.[plan.market];
-  const source = isRecord$2(known) ? known.source : undefined;
+  const known = parsed(plan.knownText)?.[plan.market];
+  const source = isRecord$1(known) ? known.source : undefined;
   return isRemote(source) ? source : undefined;
 }
 function isAutoOn(plan) {
-  const markets = parsed$1(plan.settingsText)?.extraKnownMarketplaces;
-  const declared = isRecord$2(markets) ? markets[plan.market] : undefined;
-  if (isRecord$2(declared) && typeof declared.autoUpdate === "boolean")
+  const markets = parsed(plan.settingsText)?.extraKnownMarketplaces;
+  const declared = isRecord$1(markets) ? markets[plan.market] : undefined;
+  if (isRecord$1(declared) && typeof declared.autoUpdate === "boolean")
     return declared.autoUpdate;
-  const known = parsed$1(plan.knownText)?.[plan.market];
-  return isRecord$2(known) && known.autoUpdate === true;
+  const known = parsed(plan.knownText)?.[plan.market];
+  return isRecord$1(known) && known.autoUpdate === true;
 }
 function settingsWithAuto(plan, isOn) {
-  const settings = parsed$1(plan.settingsText);
+  const settings = parsed(plan.settingsText);
   if (settings === undefined || plan.market === "")
     return;
-  const markets = isRecord$2(settings.extraKnownMarketplaces) ? settings.extraKnownMarketplaces : {};
+  const markets = isRecord$1(settings.extraKnownMarketplaces) ? settings.extraKnownMarketplaces : {};
   const declared = markets[plan.market];
   const source = sourceOf$1(plan, declared);
   if (source === undefined)
     return;
-  const entry = { ...isRecord$2(declared) ? declared : {}, source, autoUpdate: isOn };
+  const entry = { ...isRecord$1(declared) ? declared : {}, source, autoUpdate: isOn };
   return `${JSON.stringify({ ...settings, extraKnownMarketplaces: { ...markets, [plan.market]: entry } }, null, 2)}
 `;
 }
@@ -797,54 +1248,6 @@ function installOf(root) {
   if (match?.[1] === undefined || match[2] === undefined)
     return;
   return { pluginsDir: match[1], market: match[2] };
-}
-
-const isRecord$1 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
-function parsed(text) {
-  if (text === undefined)
-    return;
-  try {
-    const value = JSON.parse(text);
-    return isRecord$1(value) ? value : undefined;
-  } catch {
-    return;
-  }
-}
-function remoteOf(knownText, market) {
-  const entry = parsed(knownText)?.[market];
-  const source = isRecord$1(entry) ? entry.source : undefined;
-  if (!isRecord$1(source))
-    return;
-  if (source.source === "github" && typeof source.repo === "string")
-    return `https://github.com/${source.repo}.git`;
-  if ((source.source === "git" || source.source === "url") && typeof source.url === "string")
-    return source.url;
-  return;
-}
-function installedCommit(installedText, key) {
-  const plugins = parsed(installedText)?.plugins;
-  const entries = isRecord$1(plugins) ? plugins[key] : undefined;
-  const first = Array.isArray(entries) ? entries[0] : undefined;
-  const sha = isRecord$1(first) ? first.gitCommitSha : undefined;
-  return typeof sha === "string" ? sha : undefined;
-}
-function headOf$3(lsRemote) {
-  return /^([0-9a-f]{40})\s+HEAD$/m.exec(lsRemote)?.[1];
-}
-const isNewer = (installed, head) => installed !== undefined && head !== undefined && installed !== head;
-function installedFrom(installedText, market) {
-  const plugins = parsed(installedText)?.plugins;
-  const suffix = `@${market}`;
-  return isRecord$1(plugins) ? Object.keys(plugins).filter((key) => key.endsWith(suffix)).map((key) => key.slice(0, -suffix.length)).sort() : [];
-}
-const updateCommands = (market, mods) => [`claude plugin marketplace update ${market}`, ...mods.map((mod) => `claude plugin update ${mod}@${market}`)].join(" && ");
-function updatesCard(updates, at) {
-  const say = updateWords();
-  if (updates.hasNew && updates.isAuto)
-    return { pane: UPDATES_PANE, detail: say.cardAutoNew, tone: "idle", at };
-  if (updates.hasNew)
-    return { pane: UPDATES_PANE, detail: say.cardNew, tone: "warn", at };
-  return { pane: UPDATES_PANE, detail: updates.isAuto ? say.cardAuto : say.cardCurrent, tone: "idle", at };
 }
 
 const GROUPS = ["look", "safety", "meter", "flow", "other"];
@@ -1181,27 +1584,6 @@ async function copy($, text, press) {
   }
 }
 
-const HOME_LABEL = "‹ modz";
-function HomeButton(ui, onPress, title) {
-  const { Box, Button, Text } = ui;
-  return h(Box, {
-    key: "modz-home-row",
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-    columnGap: 1
-  }, h(Button, {
-    key: "modz-home",
-    label: HOME_LABEL,
-    plain: true,
-    dimColor: true,
-    onPress
-  }), title === undefined || title === "" ? null : h(Text, {
-    key: "modz-page-title",
-    weight: "semibold"
-  }, title));
-}
-
 const IDLE_DAYS = 30;
 const DAY_MS$1 = 24 * 60 * 60 * 1000;
 const usageKey = (skill) => skill.name.includes(":") || skill.pluginName === undefined ? skill.name : `${skill.pluginName}:${skill.name}`;
@@ -1238,118 +1620,109 @@ function weightCard(weights, at) {
   return { pane: WEIGHT_PANE, detail, tone: "idle", at };
 }
 
-function headed(ui, tree, o) {
-  const { Box } = ui;
-  return h(Box, {
-    flexDirection: "column",
-    rowGap: 1
-  }, HomeButton(ui, o.onHome, paneWords(o.pane).title), tree);
-}
-function group(ui, look, lines) {
-  const { Box, Text } = ui;
-  if (lines.length === 0)
-    return null;
-  return h(Box, {
-    key: look.key,
-    flexDirection: "column"
-  }, h(Text, {
-    bold: true,
-    color: look.color
-  }, `${look.title} · ${lines.length}`), look.note === undefined ? null : h(Text, {
-    dimColor: true
-  }, look.note), lines.map((line) => h(Text, {
-    key: `${look.key}-${line}`
-  }, line)));
-}
-function linksBody(ui, links) {
-  const { Text } = ui;
-  const say = linkWords();
-  const failed = links.failed.map((one) => one.error === "" ? linkName(one.name) : `${linkName(one.name)}: ${one.error}`);
-  const groups = [
-    group(ui, { key: "failed", title: say.failed, color: "error", note: say.failedNote }, failed),
-    group(ui, { key: "pending", title: say.pending }, links.pending.map(linkName)),
-    group(ui, { key: "waiting", title: say.waiting, color: "warning", note: say.waitingNote }, links.waiting.map(linkName)),
-    group(ui, { key: "connected", title: say.connected, color: "success" }, links.connected.map(linkName))
-  ].filter((one) => one !== null);
-  return groups.length === 0 ? [h(Text, {
-    key: "none"
-  }, say.none)] : groups;
-}
-function linksTree(ui, view) {
+const TAIL_FOLD = "weight-tail";
+const TOP$2 = 8;
+const BAR_CELLS = 10;
+const BAR_GAP = 2;
+const BAR_COLUMN = BAR_CELLS + BAR_GAP;
+const bar$3 = (tokens, most) => {
+  const full = Math.max(1, Math.round(tokens / Math.max(most, 1) * BAR_CELLS));
+  return "▇".repeat(full);
+};
+function weightRow(ui, o) {
   const { Box, Button, Text } = ui;
-  const say = linkWords();
-  return headed(ui, h(Box, {
-    flexDirection: "column",
-    rowGap: 1
-  }, h(Text, {
-    dimColor: true
-  }, say.lead), view.links === null ? [h(Text, {
-    key: "unread"
-  }, say.unread)] : linksBody(ui, view.links), h(Box, {
-    flexDirection: "row"
-  }, h(Button, {
-    key: "links-check",
-    label: say.check,
-    plain: true,
-    dimColor: true,
-    onPress: view.onCheck
-  }))), { pane: LINKS_PANE, onHome: view.onHome });
-}
-const MAX_ITEMS = 30;
-function weightRow(ui, view, item) {
-  const { Box, Button, Text } = ui;
-  const say = weightWords();
+  const { item, say } = o;
   const key = `weight-${item.kind}-${item.name}`;
   const kind = item.kind === "plugin" ? `${say.kinds.plugin} · ${say.skills(item.skills)}` : say.kinds.skill;
-  const idle = item.lastUsedAt === null ? say.never : say.idle(idleDays(item.lastUsedAt, view.now));
+  const idle = item.lastUsedAt === null ? say.never : say.idle(idleDays(item.lastUsedAt, o.view.now));
   const { disable } = item;
   return h(Box, {
     key,
     flexDirection: "column"
   }, h(Box, {
-    flexDirection: "row",
-    columnGap: 1
+    flexDirection: "row"
+  }, h(Box, {
+    width: BAR_COLUMN,
+    flexShrink: 0
+  }, h(Text, {
+    mono: true,
+    dimColor: true
+  }, bar$3(item.tokens, o.most))), h(Box, {
+    flexShrink: 1,
+    minWidth: 0
   }, h(Text, {
     bold: true
-  }, item.name), h(Text, {
+  }, unbroken(item.name))), h(Box, {
+    flexGrow: 1,
+    minWidth: 1
+  }), h(Text, null, say.tokens(item.tokens))), h(Box, {
+    paddingLeft: BAR_COLUMN
+  }, h(Text, {
     dimColor: true
-  }, kind), h(Box, {
-    flexGrow: 1
-  }), h(Text, null, say.tokens(item.tokens))), h(Text, {
-    dimColor: true
-  }, idle), disable === null ? null : h(Box, {
+  }, `${kind} · ${idle}`)), disable === null ? null : h(Box, {
     flexDirection: "row",
+    flexWrap: "wrap",
     columnGap: 1,
-    alignItems: "center"
+    alignItems: "center",
+    paddingLeft: BAR_COLUMN
   }, h(Button, {
     key: `${key}-copy`,
     label: say.copy,
-    variant: "secondary",
-    onPress: (press) => view.onCopy(disable, press)
-  }), h(Text, null, disable)));
+    plain: true,
+    dimColor: true,
+    onPress: (press) => o.view.onCopy(disable, press)
+  }), h(Text, {
+    mono: true,
+    dimColor: true,
+    size: "footnote"
+  }, disable)));
 }
-function weightBody(ui, view) {
+function tailFold(ui, view, rest, say) {
+  const { Box, Button, Text } = ui;
+  const isOpen = view.open.includes(TAIL_FOLD);
+  return h(Box, {
+    key: "tail-fold",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 1,
+    alignItems: "center"
+  }, isOpen ? h(Button, {
+    key: "weight-tail-hide",
+    label: say.hideAll,
+    plain: true,
+    dimColor: true,
+    onPress: () => view.onFold(TAIL_FOLD, false)
+  }) : h(Button, {
+    key: "weight-tail-show",
+    label: say.showAll,
+    plain: true,
+    dimColor: true,
+    onPress: () => view.onFold(TAIL_FOLD, true)
+  }), isOpen ? null : h(Text, {
+    dimColor: true
+  }, say.more(rest)));
+}
+function weightBody(ui, view, weights) {
   const { Text } = ui;
   const say = weightWords();
-  const { weights } = view;
-  if (weights === null)
-    return [h(Text, {
-      key: "unread"
-    }, say.unread)];
-  if (weights.items.length === 0)
-    return [h(Text, {
-      key: "none"
-    }, say.none)];
-  const more = weights.items.length - MAX_ITEMS;
+  const most = weights.items[0]?.tokens ?? 0;
+  const isOpen = view.open.includes(TAIL_FOLD);
+  const shown = isOpen ? weights.items : weights.items.slice(0, TOP$2);
+  const rest = weights.items.length - TOP$2;
   return [
     h(Text, {
-      key: "total"
-    }, say.total(weights.tokens)),
-    ...weights.items.slice(0, MAX_ITEMS).map((item) => weightRow(ui, view, item)),
-    ...more > 0 ? [h(Text, {
-      key: "more",
+      key: "lead"
+    }, say.lead(weights.items.length, IDLE_DAYS, say.total(weights.tokens))),
+    h(Text, {
+      key: "what",
       dimColor: true
-    }, say.more(more))] : [],
+    }, say.what),
+    h(Text, {
+      key: "heaviest",
+      bold: true
+    }, say.heaviest),
+    ...shown.map((item) => weightRow(ui, { view, item, most, say })),
+    ...rest > 0 ? [tailFold(ui, view, rest, say)] : [],
     h(Text, {
       key: "how",
       dimColor: true
@@ -1358,91 +1731,26 @@ function weightBody(ui, view) {
 }
 function weightTree(ui, view) {
   const { Box, Text } = ui;
-  return headed(ui, h(Box, {
-    flexDirection: "column",
-    rowGap: 1
-  }, h(Text, {
-    dimColor: true
-  }, weightWords().lead(IDLE_DAYS)), weightBody(ui, view)), { pane: WEIGHT_PANE, onHome: view.onHome });
-}
-function updatesBody(ui, view, updates) {
-  const { Box, Button, Text } = ui;
-  const say = updateWords();
-  if (!updates.isInstalled)
-    return [h(Text, {
-      key: "local"
-    }, say.local)];
-  const commands = updateCommands(updates.market, updates.mods);
-  return [
-    updates.hasNew ? h(Text, {
-      key: "state",
-      bold: true,
-      color: "warning"
-    }, say.fresh) : h(Text, {
-      key: "state",
-      color: "success"
-    }, say.current),
-    h(Box, {
-      key: "auto",
-      flexDirection: "column",
-      rowGap: 1
-    }, h(Text, null, updates.isAuto ? say.autoOn : say.autoOff), h(Box, {
-      flexDirection: "row"
-    }, updates.isAuto ? h(Button, {
-      key: "updates-auto-off",
-      label: say.turnOff,
-      variant: "secondary",
-      onPress: () => view.onAuto(false)
-    }) : h(Button, {
-      key: "updates-auto-on",
-      label: say.turnOn,
-      variant: "primary",
-      onPress: () => view.onAuto(true)
-    })), view.isFailed ? h(Text, {
-      color: "error"
-    }, say.failed) : null),
-    updates.hasNew ? h(Box, {
-      key: "hand",
-      flexDirection: "column"
-    }, h(Text, {
-      dimColor: true
-    }, say.byHand), h(Box, {
-      flexDirection: "row",
-      columnGap: 1,
-      alignItems: "center"
-    }, h(Button, {
-      key: "updates-copy",
-      label: say.copy,
-      variant: "secondary",
-      onPress: (press) => view.onCopy(commands, press)
-    }), h(Text, null, commands))) : null
-  ].filter((one) => one !== null);
-}
-function updatesTree(ui, view) {
-  const { Box, Button, Text } = ui;
-  const say = updateWords();
-  return headed(ui, h(Box, {
-    flexDirection: "column",
-    rowGap: 1
-  }, h(Text, {
-    dimColor: true
-  }, say.lead), view.updates === null ? [h(Text, {
+  const say = weightWords();
+  const { weights } = view;
+  let body = [h(Text, {
     key: "unread"
-  }, linkWords().unread)] : updatesBody(ui, view, view.updates), h(Box, {
-    flexDirection: "row"
-  }, h(Button, {
-    key: "updates-check",
-    label: say.check,
-    plain: true,
-    dimColor: true,
-    onPress: view.onCheck
-  }))), { pane: UPDATES_PANE, onHome: view.onHome });
+  }, say.unread)];
+  if (weights !== null)
+    body = weights.items.length === 0 ? [h(Text, {
+      key: "none"
+    }, say.none)] : weightBody(ui, view, weights);
+  return headed(ui, h(Box, {
+    flexDirection: "column",
+    rowGap: 1
+  }, body), { pane: WEIGHT_PANE, onHome: view.onHome });
 }
 
 const cardsAtom$2 = atom({ plugin: "modz", key: "cards" }, {});
 const linksAtom = atom({ plugin: "modz", key: "links" }, null);
 const weightsAtom = atom({ plugin: "modz", key: "weights" }, null);
 const updatesAtom$1 = atom({ plugin: "modz", key: "updates" }, null);
+const foldsAtom = atom({ plugin: "modz", key: "upkeepFolds" }, []);
 const UPDATE_CHECK_MS = 1e4;
 const TOAST_MS = 12000;
 let isHeadAsked = false;
@@ -1450,6 +1758,7 @@ let isAutoFailed = false;
 const FILL_GAP_MS = 60000;
 let filledAt = 0;
 const NO_MATCH = "zzqqxxjj";
+const CONNECTORS = { server: "ccd_connectors", tool: "session_connectors_status" };
 const log = ($, what) => (cause) => $.ui.log(`modz: ${what} failed: ${String(cause)}`, { to: "debug" });
 async function placesOf$1($) {
   const named = await $.env.get("CLAUDE_CONFIG_DIR").catch(() => {
@@ -1484,18 +1793,60 @@ async function keepCard($, card) {
     return;
   await update($, cardsAtom$2, (cards) => ({ ...cards, [card.pane]: card }));
 }
-async function refreshLinks($, isAsking) {
+const CONNECTORS_WAIT_MS = 4000;
+function inTime($, ask) {
+  return new Promise((resolve) => {
+    let timer = null;
+    const done = (value) => {
+      timer?.cancel();
+      resolve(value);
+    };
+    try {
+      timer = $.clock.after(CONNECTORS_WAIT_MS, () => resolve(undefined));
+    } catch {
+      timer = null;
+    }
+    ask().then(done, () => done(undefined));
+  });
+}
+function carried(kept, servers) {
+  const back = new Set(servers);
+  const failed = (kept?.failed ?? []).filter((one) => !back.has(one.name)).map((one) => ({ name: one.name, error: one.error }));
+  return { result: { failed_mcp_servers: failed } };
+}
+async function linksNow($, asked) {
   const places = await placesOf$1($);
-  const servers = ((await breakdownOf($))?.mcpTools ?? []).map((tool) => tool.serverName);
-  const search = isAsking ? await $.tool.call({ tool: "ToolSearch", query: NO_MATCH, max_results: 1 }).catch(() => {
-    return;
-  }) : undefined;
+  const tools = (await breakdownOf($))?.mcpTools ?? [];
+  const servers = tools.map((tool) => tool.serverName);
   const now = await $.clock.now().catch(() => Date.now());
-  const links = linksOf$1({ servers, authCache: await jsonAt($, places === null ? undefined : `${places.dir}/mcp-needs-auth-cache.json`), search, now });
-  if (isSame(await read($, linksAtom), links) || !hasLinks(links) && await read($, linksAtom) === null)
+  const kept = await read($, linksAtom);
+  const authCache = await jsonAt($, places === null ? undefined : `${places.dir}/mcp-needs-auth-cache.json`);
+  const search = asked === null ? carried(kept, servers) : asked.search;
+  const links = linksOf$1({ servers, tools, authCache, search, connectors: asked?.connectors, known: knownNames(kept), now });
+  if (isSame(kept, links) || !hasLinks(links) && kept === null)
+    return;
+  if (asked === null && !isSame(await read($, linksAtom), kept))
     return;
   await update($, linksAtom, () => links);
   await keepCard($, linksCard(links, now));
+}
+let asking = null;
+function refreshLinks($, isAsking) {
+  if (asking !== null)
+    return asking;
+  if (!isAsking)
+    return linksNow($, null);
+  const ask = async () => {
+    const [search, connectors] = await Promise.all([
+      inTime($, () => $.tool.call({ tool: "ToolSearch", query: NO_MATCH, max_results: 1 })),
+      inTime($, () => $.mcp.call(CONNECTORS.server, CONNECTORS.tool, {}))
+    ]);
+    await linksNow($, { search, connectors });
+  };
+  asking = ask().finally(() => {
+    asking = null;
+  });
+  return asking;
 }
 async function refreshWeights($) {
   const config = await jsonAt($, (await placesOf$1($))?.json);
@@ -1559,14 +1910,19 @@ function fillSideRows($) {
   filledAt = now;
   fill$1($).catch(log($, "filling the side rows"));
 }
+const folder = ($) => (key, isOpen) => void update($, foldsAtom, (open) => [...open.filter((one) => one !== key), ...isOpen ? [key] : []]).catch(log($, "folding"));
 async function linksPage($, e) {
   const onHome = () => void openHub($).catch(log($, "opening the hub"));
   const onCheck = () => void refreshLinks($, true).catch(log($, "reading the connections"));
-  return pinned(e, linksTree($.ui.resolve(e), { links: await read($, linksAtom), onHome, onCheck }));
+  const view = { links: await read($, linksAtom), open: await read($, foldsAtom), onHome, onCheck, onFold: folder($) };
+  return pinned(e, linksTree($.ui.resolve(e), view));
 }
 async function weightPage($, e) {
   const onHome = () => void openHub($).catch(log($, "opening the hub"));
-  return pinned(e, weightTree($.ui.resolve(e), { weights: await read($, weightsAtom), now: await $.clock.now().catch(() => Date.now()), onHome, onCopy: (text, press) => copy($, text, press) }));
+  const now = await $.clock.now().catch(() => Date.now());
+  const onCopy = (text, press) => copy($, text, press);
+  const view = { weights: await read($, weightsAtom), now, open: await read($, foldsAtom), onHome, onCopy, onFold: folder($) };
+  return pinned(e, weightTree($.ui.resolve(e), view));
 }
 async function updatesPage($, e) {
   const onHome = () => void openHub($).catch(log($, "opening the hub"));
@@ -12479,6 +12835,7 @@ const EN$2 = {
   limitFull: (label) => `${label} used up`,
   limitAt: (label, value) => `${label}: ${value} used`,
   compactFailed: (message) => `Could not summarize the chat (compact): ${message}`,
+  compactQueued: "Claude is working: the chat will be summarized when this turn ends",
   contextTitle: "Chat memory (context)",
   other: "Other",
   freeSpace: "Free",
@@ -12528,6 +12885,7 @@ const TR$2 = {
   limitFull: (label) => `${label} doldu`,
   limitAt: (label, value) => `${label}: ${value} kullanıldı`,
   compactFailed: (message) => `Sohbet özetlenemedi (compact): ${message}`,
+  compactQueued: "Claude şu an çalışıyor: sohbet bu tur bitince özetlenecek",
   contextTitle: "Sohbet hafızası (context)",
   other: "Diğer",
   freeSpace: "Boş",
@@ -12899,6 +13257,8 @@ function memoryOf(spec) {
   const { view, context } = spec;
   if (view !== null) {
     const window = view.window ?? view.total;
+    if (context !== null && context.tokens !== view.usedTokens)
+      return { tokens: context.tokens, window, percent: Math.round(context.tokens / window * PERCENT$1) };
     return { tokens: view.usedTokens, window, percent: view.percent ?? Math.round(view.usedTokens / window * PERCENT$1) };
   }
   return context === null ? null : { tokens: context.tokens, window: null, percent: null };
@@ -14639,11 +14999,15 @@ function desktopTree(ui, view) {
   }, list.map((mod) => desktopRow(ui, mod, guideFor(guides, mod)))))));
 }
 function modzTree(ui, view) {
-  const { Box } = ui;
+  const { Box, Text } = ui;
   return h(Box, {
     flexDirection: "column",
     rowGap: 1
-  }, HomeButton(ui, view.onHome, modsTitle()), catalogTree(ui, view));
+  }, HomeButton(ui, view.onHome, modsTitle()), h(Box, {
+    ...view.surface === "desktop" ? DESKTOP_INSET : {}
+  }, h(Text, {
+    dimColor: true
+  }, catalogWords().lead)), catalogTree(ui, view));
 }
 function catalogTree(ui, view) {
   const { Box, Text } = ui;

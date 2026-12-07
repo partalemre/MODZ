@@ -49,8 +49,16 @@ export type ModzHome = { at: number; pane?: string }
 export type HubLayout = { hidden: string[]; order: string[] }
 
 // The session's connections to outside tools (MCP servers), each named once by its state. `failed` and `pending`
-// are known only after the Connections pane asked the engine (hooks/upkeep.tsx).
-export type Links = { connected: string[]; waiting: string[]; failed: Array<{ name: string; error: string }>; pending: string[] }
+// are known only after the Connections pane asked the engine (hooks/upkeep.tsx). `tags` holds what is known of a
+// server named by a bare id (a claude.ai connector): its human name (null: unknown), tool count and tool prefix.
+export type LinkTag = { name: string | null; tools: number; prefix: string }
+export type Links = {
+  connected: string[]
+  waiting: string[]
+  failed: Array<{ name: string; error: string }>
+  pending: string[]
+  tags: Record<string, LinkTag>
+}
 
 // One plugin or skill nobody used in a month: how many skills it lists, what the listing costs each conversation,
 // when it was last used (null: never) and, for a plugin the settings switch, the line that turns it off.
@@ -66,7 +74,23 @@ declare module 'claude-code' {
   interface PluginState {
     // `isOn` is true while the hub runs: a mod's pane then draws its "← MODZ" button (kit/home.tsx). `unanswered`
     // names the pane of a row whose mod did not put it up when asked.
-    modz: { open: ModzOpen; stage: ModzStage; cards: Record<string, HubCard>; layout: HubLayout; isEditing: boolean; isUpkeepOpen: boolean; isOn: boolean; unanswered: string | null; beat: number; drawn: readonly string[]; act: ModzAct; links: Links | null; weights: Weights | null; updates: Updates | null }
+    modz: {
+      open: ModzOpen
+      stage: ModzStage
+      cards: Record<string, HubCard>
+      layout: HubLayout
+      isEditing: boolean
+      isUpkeepOpen: boolean
+      isOn: boolean
+      unanswered: string | null
+      beat: number
+      drawn: readonly string[]
+      act: ModzAct
+      links: Links | null
+      weights: Weights | null
+      updates: Updates | null
+      upkeepFolds: string[]
+    }
     // Each listed mod's own hub line (hooks/hub.ts BASES), which the hub listens for and keeps.
     // The agents page the hub draws itself (hooks/pages/agents.tsx) reads what savvy-progress keeps; the village
     // (hooks/village.ts) reads `self` too, and `sky`, the sky the backdrop drew.

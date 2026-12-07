@@ -118,21 +118,21 @@ test('the card stands over every crab, never on one, with its notch over the cra
   }
 })
 
-test('the card comes in: low and quiet, then settled; at once with less motion asked for', () => {
+test('the card is whole on the draw that opens it: where it stays, its words full, the same with less motion asked for', () => {
   const foot = footOf(scene(), COLS)
   const { lead } = crew(foot)
   lead.draw()
   lead.point(onCrab(foot, 1, FOOT_ROWS.rest))
   const first = lead.draw()
   for (let i = 0; i < 8; i++) lead.tick()
-  const settled = lead.draw()
-  expect(numberAfter(first, '"key":"card"', 'bottom')).toBeLessThan(numberAfter(settled, '"key":"card"', 'bottom'))
-  expect(first.slice(first.indexOf('"key":"card"'))).toContain('"dimColor":true,"maxLines"')
+  const later = lead.draw()
+  expect(numberAfter(first, '"key":"card"', 'bottom')).toBe(numberAfter(later, '"key":"card"', 'bottom'))
+  expect(first.slice(first.indexOf('"key":"card"'))).not.toContain('"dimColor":true,"maxLines"')
   const still = crew(foot).lead
   still.surface.isMotionReduced = true
   still.draw()
   still.point(onCrab(foot, 1, FOOT_ROWS.rest))
-  expect(numberAfter(still.draw(), '"key":"card"', 'bottom')).toBe(numberAfter(settled, '"key":"card"', 'bottom'))
+  expect(numberAfter(still.draw(), '"key":"card"', 'bottom')).toBe(numberAfter(first, '"key":"card"', 'bottom'))
 })
 
 test('a card reads as a hierarchy: the name bold, its model quiet after it, the trade in colour, what it does now live', () => {

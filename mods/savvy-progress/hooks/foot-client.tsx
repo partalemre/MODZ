@@ -1,6 +1,6 @@
 import type { ClientModule, ClientPointerEvent, ClientSurface } from 'claude-code'
 
-import { SETTLED, card } from './foot-card'
+import { card } from './foot-card'
 import type { Room } from './foot-card'
 import { FOOT_CELL, INK, ink } from './foot-ink'
 import { DOT, GRID, STEP_SPOT, crabsOf, nearest, spots } from './foot-lay'
@@ -54,10 +54,9 @@ const AWAY_MS = 160
 // legs or beside its hat is still on it. Drawn by the session crab's instance, over every crab's body.
 const HIT = { c: 'rgba(0,0,0,0.01)', under: 2, over: 8 }
 
-// `stride`: which leg pair is up; `landed`: how many helpers have landed, so a landing draws again; `enter`: ticks
-// since the card opened, up to SETTLED. `lands`, `shown`: when each crab stands at its place, and whether it has been
+// `stride`: which leg pair is up; `landed`: how many helpers have landed, so a landing draws again. `lands`, `shown`: when each crab stands at its place, and whether it has been
 // drawn there. `awayAt`: when the pointer was last found off the thing whose card is open, 0 while it is on it.
-type Local = { hover: string; stride: number; landed: number; enter: number; ref: { props: FootProps; cols: number; beat: number; lands: Record<string, number>; shown: Record<string, boolean>; awayAt: number } }
+type Local = { hover: string; stride: number; landed: number; ref: { props: FootProps; cols: number; beat: number; lands: Record<string, number>; shown: Record<string, boolean>; awayAt: number } }
 // The two the types this is checked against (Claude Code 2.1.296) do not name; absent, the window is watched and moves.
 type Surface = ClientSurface<Local> & { isWindowFocused?: boolean; isMotionReduced?: boolean }
 type Ui = Record<string, any>
@@ -94,8 +93,8 @@ const isHeard = (ref: Local['ref'], key: string): boolean => {
 }
 
 // What one tick changes, if anything: the card shuts once the pointer has stayed off it, or at once when what it
-// was for has left the scene (a helper gone, a plan rewritten), so the region does not stay tall with nothing in it; an opening card takes its
-// next frame (or its last at once where nothing should move); a crab lands; the legs step.
+// was for has left the scene (a helper gone, a plan rewritten), so the region does not stay tall with nothing in it;
+// a crab lands; the legs step. A card that opens is whole at once: nothing here steps it in.
 function ticked(cur: Local, surface: Surface): Local | undefined {
   const isGone = cur.hover !== '' && !isHeard(cur.ref, cur.hover)
   if (isGone || (cur.hover !== '' && cur.ref.awayAt > 0 && footClock.now() - cur.ref.awayAt >= AWAY_MS)) {
@@ -103,7 +102,6 @@ function ticked(cur: Local, surface: Surface): Local | undefined {
 
     return { ...cur, hover: '' }
   }
-  if (cur.hover !== '' && cur.enter < SETTLED) return { ...cur, enter: isStill(surface) ? SETTLED : cur.enter + 1 }
   if (isStill(surface)) return undefined
   cur.ref.beat += 1
   const now = footClock.now()
@@ -124,12 +122,12 @@ function heard(surface: Surface, event: ClientPointerEvent): void {
   if (hover === '') cur.ref.awayAt = cur.hover === '' ? 0 : cur.ref.awayAt || footClock.now()
   else {
     cur.ref.awayAt = 0
-    if (hover !== cur.hover) surface.setState({ ...cur, hover, enter: isStill(surface) ? SETTLED : 0 })
+    if (hover !== cur.hover) surface.setState({ ...cur, hover })
   }
 }
 
 function seat(props: FootProps, surface: Surface): Local {
-  const state: Local = { hover: '', stride: 0, landed: 0, enter: SETTLED, ref: { props, cols: surface.columns, beat: 0, lands: {}, shown: {}, awayAt: 0 } }
+  const state: Local = { hover: '', stride: 0, landed: 0, ref: { props, cols: surface.columns, beat: 0, lands: {}, shown: {}, awayAt: 0 } }
   surface.setState(state)
   surface.every(TICK_MS, () => {
     frames += 1
@@ -259,7 +257,7 @@ const Foot: ClientModule<FootProps, Local> = (props, surface: Surface) => {
       })}
       {pads(ui, { rows: room.rows, spots: [...heard.crabs, ...heard.steps], isOpen: open !== undefined })}
       {props.lead.isMoving && lead !== undefined && open === undefined ? thought(ui, lead, { rows: room.rows, side: thoughtSide(all.crabs, cols), wide: cols * FOOT_CELL.w }) : null}
-      {open === undefined ? null : card(ui, open, { ...room, enter: state.enter })}
+      {open === undefined ? null : card(ui, open, room)}
     </Box>
   )
 }

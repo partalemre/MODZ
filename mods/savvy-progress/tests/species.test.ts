@@ -2,7 +2,7 @@
 import { expect } from 'claude-code/testing'
 
 import { crabRects } from '../hooks/crabs'
-import { merged } from '../hooks/foot'
+import { merged, over } from '../hooks/foot'
 import { lookAt, lookOf } from '../hooks/identity'
 import { LEAD_SIZE, familyOf, sizeOf } from '../hooks/species'
 import type { Family } from '../hooks/species'
@@ -16,6 +16,14 @@ const sizes = (family: Family): number[] => EFFORTS.map(effort => sizeOf({ model
 const picture = (rects: readonly (readonly [number, number, number, number, string, string])[]): Map<string, string> => {
   const seen = new Map<string, string>()
   for (const [x, y, wide, tall, c] of rects) for (let row = y; row < y + tall; row++) for (let col = x; col < x + wide; col++) seen.set(`${col},${row}`, c)
+
+  return seen
+}
+
+// The picture as the eye sees it: each see-through ink over what was painted before it.
+const shown = (rects: readonly (readonly [number, number, number, number, string, string])[]): Map<string, string> => {
+  const seen = new Map<string, string>()
+  for (const [x, y, wide, tall, c] of rects) for (let row = y; row < y + tall; row++) for (let col = x; col < x + wide; col++) seen.set(`${col},${row}`, over(c, seen.get(`${col},${row}`)))
 
   return seen
 }
@@ -72,7 +80,8 @@ test('merged boxes paint the same picture in few boxes, the body whole under wha
     for (const kind of [undefined, ...FAMILIES]) {
       const painted = crabRects({ costume, look: { ...lookAt(3), ...(kind === undefined ? {} : { kind }) } })
       const few = merged(painted)
-      expect([...picture(few)].sort()).toEqual([...picture(painted)].sort())
+      // See-through glass is mixed into what it covers (foot.ts `over`): a box in cells has one colour.
+      expect([...picture(few)].sort()).toEqual([...shown(painted)].sort())
       expect(few.length).toBeLessThan(130)
       expect(few[0]?.[5]).toBe('bd')
     }

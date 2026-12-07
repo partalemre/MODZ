@@ -428,7 +428,7 @@ function eyes(f, at) {
   f([left, y, 2, h], INK);
   f([left, y, at.lid, 1], at.glint);
   if (at.kind === "wink")
-    return f([19, 13, 3, 1], INK);
+    return f([19, 13, 2, 1], INK);
   f([right, y, 2, h], INK);
   f([right, y, at.lid, 1], at.glint);
 }
@@ -482,9 +482,9 @@ const BODIES = {
     stamp(f, { x: 0, y: 5, rows: ["www....", "www....", ".ww....", ".ccl...", "..ccc..", "...clc.", "....ccc", "....ccc", ".....cc", "......c"], map, cls: BACK$2 });
     holding(f, arm, [".....", ".....", "ccc..", "ccc..", "....."], map);
     core(f, tones);
-    const thin = [[8, "la"], [11, "lb"], [14, "la"], [17, "lb"], [20, "la"]];
-    for (const [x, cls] of thin)
-      f([x, 22, 1, 3], tones.lo, cls);
+    const slim = [[8, "la"], [12, "lb"], [16, "la"], [20, "lb"]];
+    for (const [x, cls] of slim)
+      f([x, 22, 2, 3], tones.lo, cls);
   }
 };
 function creature(f, arm, look) {
@@ -513,7 +513,7 @@ const eyesOf = (f, kind) => {
   const h = isTall ? 3 : 2;
   f([isWide ? 8 : 9, y, 2, h], INK);
   if (kind === "wink")
-    f([19, 13, 3, 1], INK);
+    f([19, 13, 2, 1], INK);
   else
     f([isWide ? 20 : 19, y, 2, h], INK);
 };

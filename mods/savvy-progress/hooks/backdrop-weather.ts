@@ -49,8 +49,12 @@ function cumulus(cells: number, seed: number): { body: string; belly: string; li
   return out
 }
 
-// How long a cloud takes to cross the window and come round again: slow enough to sit under words.
-export const CROSS_S = 480
+// How long a cloud takes to cross the window and come round again: slow enough to sit under words. The nearer a
+// cloud hangs (the lower it is drawn), the faster it goes, so the sky has depth: one high up takes under five minutes,
+// low scud under a deck under two and a half; slow enough to sit under words, quick enough to be seen moving.
+export const CROSS_S = 240
+const DEPTH = { base: 1.4, per: 500 }
+const roundOf = (y: number): number => Math.round(CROSS_S * (DEPTH.base - y / DEPTH.per))
 
 /** A drifting cloud: its place as a share of the width, its height, how many cells wide. */
 type Drift = readonly [at: number, y: number, cells: number]
@@ -63,7 +67,8 @@ const DRIFTS: Record<'fair' | 'low' | 'cloudy' | 'scud', readonly Drift[]> = {
 }
 
 // A cloud drifts right, leaves the window and comes back in from the left to where it is drawn: its resting place.
-// The step back happens in one stroke while it is out of sight on both sides. `seconds`: how far into its round it is.
+// The step back happens in one stroke while it is out of sight on both sides. `seconds`: the clock, which places it
+// on its own round.
 function drift(place: Drift, i: number, timing: { seconds: number; name: string; isScud: boolean }): { css: string; svg: string } {
   const x = Math.round(W * place[0])
   // The puffs reach a cell past half the cloud's cells on each side: its whole width steps out of sight.
@@ -73,9 +78,10 @@ function drift(place: Drift, i: number, timing: { seconds: number; name: string;
   const shape = cumulus(place[2], i * 7 + place[2])
 
   const name = `${timing.name}${i}`
+  const round = roundOf(place[1])
 
   return {
-    css: `.${name}{animation:${name} ${CROSS_S}s linear -${timing.seconds}s infinite}@keyframes ${name}{${out}%{transform:translateX(${W - x}px);animation-timing-function:steps(1,end)}${(Number(out) + 0.01).toFixed(2)}%{transform:translateX(${-x - width}px)}}`,
+    css: `.${name}{animation:${name} ${round}s linear -${timing.seconds % round}s infinite}@keyframes ${name}{${out}%{transform:translateX(${W - x}px);animation-timing-function:steps(1,end)}${(Number(out) + 0.01).toFixed(2)}%{transform:translateX(${-x - width}px)}}`,
     svg: `<g class="${name}${timing.isScud ? ' b-scud' : ''}"><g transform="translate(${x + reach * CELL},${place[1]})"><path class="b-cloud" d="${shape.body}"/><path class="b-cb" d="${shape.belly}"/><path class="b-ct" d="${shape.lit}"/></g></g>`,
   }
 }
@@ -94,7 +100,10 @@ const DECK_FADE = { above: 150, below: 40 }
 const PUFF = 150
 const OVERHANG = 300
 
-function deck(weather: Weather): string {
+// The deck sways slowly from side to side, well inside its overhang; placed on its round by the clock like the clouds.
+const DECK_SWAY_S = 160
+
+function deck(weather: Weather, seconds: number): string {
   const shape = DECK[weather]
   if (shape === undefined) return ''
   // How far the puff over `x` hangs below the deck's line: a half disc, cut in cells.
@@ -121,7 +130,7 @@ function deck(weather: Weather): string {
   const id = `b-dfade-${weather}`
   const fade = `<linearGradient id="${id}-g" gradientUnits="userSpaceOnUse" x1="0" y1="${shape.low - DECK_FADE.above}" x2="0" y2="${shape.low + DECK_FADE.below}"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="${id}" maskUnits="userSpaceOnUse" x="${-OVERHANG}" y="${-CELL}" width="${W + 2 * OVERHANG}" height="${shape.low + DECK_FADE.below + CELL}"><rect x="${-OVERHANG}" y="${-CELL}" width="${W + 2 * OVERHANG}" height="${shape.low + DECK_FADE.below + CELL}" fill="url(#${id}-g)"/></mask>`
 
-  return `${fade}<g mask="url(#${id})"><path class="${shape.cls}" d="${d}V-${CELL}z"/><path class="b-lip" d="${lip}"/></g>`
+  return `${fade}<g class="b-sway" style="animation-delay:-${seconds % DECK_SWAY_S}s"><g mask="url(#${id})"><path class="${shape.cls}" d="${d}V-${CELL}z"/><path class="b-lip" d="${lip}"/></g></g>`
 }
 
 // Clouds by the hour on a fair day (none by night), by the weather where it says, and under a dull sky's deck low
@@ -130,7 +139,7 @@ const FAIR: Record<Sky['phase'], readonly Drift[]> = { night: [], day: DRIFTS.fa
 const BY_WEATHER: Partial<Record<Weather, readonly Drift[]>> = { clear: [], fog: [], cloudy: DRIFTS.cloudy }
 const DULL = [...DRIFTS.scud, ...DRIFTS.low]
 
-/** The drifting clouds of `sky`: their css and their drawing, placed `seconds` into their round; `name` leads their classes. */
+/** The drifting clouds of `sky`: their css and their drawing, placed on their rounds by the clock `seconds`; `name` leads their classes. */
 export function cloudsOf(sky: Sky, seconds: number, name = 'b-c'): { css: string; svg: string } {
   const weather = sky.weather
   const places = (weather === undefined ? undefined : BY_WEATHER[weather]) ?? (isDullOf(weather) ? DULL : FAIR[sky.phase])
@@ -139,8 +148,8 @@ export function cloudsOf(sky: Sky, seconds: number, name = 'b-c'): { css: string
   return { css: drawn.map(one => one.css).join(''), svg: drawn.map(one => one.svg).join('') }
 }
 
-/** The cloud deck a dull `weather` hangs under; none for a fair sky. */
-export const deckOf = (weather: Weather | undefined): string => (weather === undefined ? '' : deck(weather))
+/** The cloud deck a dull `weather` hangs under, swaying on its round by the clock `seconds`; none for a fair sky. */
+export const deckOf = (weather: Weather | undefined, seconds = 0): string => (weather === undefined ? '' : deck(weather, seconds))
 
 // What falls through the air: a far layer, thin and faint, and a near one; sparse and slow, words lie over it.
 const FALLS: Partial<Record<Weather, { far: number; near: number; seconds: number; isSnow: boolean }>> = {
@@ -220,5 +229,6 @@ export const weatherCss = `${inks('light')}.b-lip{fill:#000;opacity:.06}
 .b-scud{opacity:.8}.b-dn{stroke-width:2.6}.b-fn{opacity:.9}.b-flake{animation-name:b-snow}
 @keyframes b-snow{0%{transform:translate(0,-70px);opacity:0}20%,80%{opacity:.9}50%{transform:translate(16px,0)}100%{transform:translate(-8px,70px);opacity:0}}
 .b-sheet{opacity:0;animation:b-sheet 13s linear infinite}@keyframes b-sheet{0%,86%,100%{opacity:0}87.5%{opacity:.55}88.5%{opacity:.1}90%{opacity:.35}}
+.b-sway{animation:b-sway ${DECK_SWAY_S}s ease-in-out infinite}@keyframes b-sway{50%{transform:translateX(-140px)}}
 .b-bank{animation:b-bank 50s ease-in-out infinite alternate}.b-haze{animation:none}@keyframes b-bank{to{transform:translateX(120px)}}
 `

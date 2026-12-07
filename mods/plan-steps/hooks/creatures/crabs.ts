@@ -43,7 +43,7 @@ ${WORK_CSS}@media (prefers-reduced-motion: reduce){.run,.run g,.act,.act g{anima
 const everyday: Costume = (f, t, look) => {
   crabBody(f, { front: -4, cls: 'it' }, look)
   stamp(f, { x: 7, y: 2, rows: ['.......ww.......', '......wwww......', '....mmmmmmmm....', '..mmdmmdmmdmmd..', '.mmdmmdmmdmmdmm.', 'mmdmmdmmdmmdmmdm', 'mmmmmmmmmmmmmmmm', 'cccccccccccccccc', 'eeeeeeeeeeeeeeee'], map: { m: FLARE.m, d: FLARE.d, w: WHITE, c: WHITE, e: EDGE } })
-  stamp(f, { x: 7, y: 14, rows: ['.ss..........ss.', '.ss..........ss.', '..ss........ss..', '...dddddddddd...', '...dllttllld...', 'dddddddddddddddd', 'dddddddddddddddd', 'llllllllllllllll'], map: { s: TIDE.d, d: TIDE.d, l: TIDE.m, t } })
+  stamp(f, { x: 7, y: 14, rows: ['.ss..........ss.', '.ss..........ss.', '..ss........ss..', '...dddddddddd...', '...dlllttllld...', 'dddddddddddddddd', 'dddddddddddddddd', 'llllllllllllllll'], map: { s: TIDE.d, d: TIDE.d, l: TIDE.m, t } })
   stamp(f, { x: 23, y: 4, rows: ['.kkkk.', 'ekkkke', 'wwwwee', 'wkkw.e', 'wwwwee', 'eeee..'], map: { k: '#6B3E1F', w: WHITE, e: EDGE }, cls: 'it' })
 }
 
@@ -71,7 +71,7 @@ const COSTUMES: Record<string, Costume> = {
   // Careful · build: a builder in an orange hard hat and a striped work vest; the wrench turns a bolt.
   careful: (f, t, look) => {
     crabBody(f, {}, look)
-    stamp(f, { x: 6, y: 2, rows: ['......mmmmmm......', '....mmmmllmmmm....', '...mmmmmllmmmmm...', '..mmmmmmllmmmmmmm.', '..mmmmmmmmmmmmmmm.', '.mmmmmmmmmmmmmmmmm', 'dddddddddddddddddd', 'dddddddddddddddddd'], map: { m: KILN.m, l: '#F6C2A6', d: KILN.d } })
+    stamp(f, { x: 6, y: 2, rows: ['......mmmmmm......', '....mmmmmllmmmm...', '...mmmmmllmmmmm...', '..mmmmmmllmmmmmmm.', '..mmmmmmmmmmmmmmm.', '.mmmmmmmmmmmmmmmmm', 'dddddddddddddddddd', 'dddddddddddddddddd'], map: { m: KILN.m, l: '#F6C2A6', d: KILN.d } })
     f([10, 6, 3, 2], t)
     stamp(f, { x: 7, y: 15, rows: ['mmmm........mmmm', 'mmmm........mmmm', 'wwww........wwww', 'mmmm........mmmm', 'mmmmm......mmmmm', 'wwwww......wwwww', 'ddddd......ddddd'], map: { m: KILN.d, w: WHITE, d: '#6E2C12' } })
     stamp(f, { x: 3, y: 7, rows: ['h..h', 'hhhh', '.ss.', '.ss.', '.ss.', '.ss.', '.dd.'], map: { h: STEEL.h, s: STEEL.s, d: STEEL.d }, cls: 'it' })

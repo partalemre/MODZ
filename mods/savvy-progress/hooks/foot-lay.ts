@@ -1,7 +1,7 @@
 // Where everything of the foot scene stands, in points (hooks/foot-client.tsx draws it, hooks/foot-land.tsx lays the
 // ground by it, hooks/foot-arrive.tsx brings the helpers to it): the plan's steps from end to end, the session crab at
 // its step, its helpers beside it, every crab inside the scene, and the flag past the last step where no crab hides it.
-import { FOOT_CELL } from './foot-ink'
+import { FOOT_CELL, half } from './foot-ink'
 import type { FootCrab, FootLine, FootProps } from './foot-client'
 
 /** The ground's shape is sampled this many points apart. */
@@ -102,7 +102,9 @@ export function spots(props: FootProps, cols: number): { crabs: Spot[]; steps: S
 
   return {
     crabs: crabsOf(props).map((crab, i) => {
-      const x = lay.crabs[i] ?? 0
+      // On a half point: a crab's every pixel is a whole or half point, so its edges then are too, each pixel as wide
+      // as the next, however its place falls.
+      const x = half(lay.crabs[i] ?? 0)
 
       return { key: `c:${crab.id}`, x, lift: groundAt(props, x), lines: crab.lines, tall: GRID.feet * DOT * crab.size, half: halfOf(crab.size), over: groundAt(props, x) + over }
     }),

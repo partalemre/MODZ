@@ -7,7 +7,6 @@ import { test } from './budget'
 import { stubWorld } from './world'
 
 declare const setTimeout: (work: () => void, ms: number) => unknown
-declare const console: { log: (text: string) => void }
 const SLOW_MS = 20
 const pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms))
 const PANE = { plugin: 'modz', component: 'Pane', requestId: 'modz', surface: 'desktop', viewport: { columns: 100, rows: 40 }, props: { bodyColumns: 50, scroll: { offset: 0, bodyRows: 40 } } } as const
@@ -76,10 +75,7 @@ for (const page of ['plan', 'agents', 'files'] as const) {
     await hub.press({ key: `open-${page}` })
     await hub.unmount()
     seen.isOn = true
-    const started = Date.now()
     const ui = await $.ui.mount(PANE)
-    const tree = JSON.stringify(await ui.drawn())
-    console.log(`@@SPEED@@${page} reads=${seen.asked} rounds=${seen.rounds} ms=${Date.now() - started} chars=${tree.length}`)
     expect(await ui.find({ key: 'modz-home' })).toBeDefined()
     expect(seen.asked).toBeGreaterThan(ROUNDS_MAX)
     expect(seen.rounds).toBeLessThanOrEqual(ROUNDS_MAX)

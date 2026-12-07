@@ -10231,7 +10231,10 @@ function metaOf$2(view) {
   const { steps } = view.plan;
   const done = steps.filter((step) => step.status === "completed").length;
   const isSeveral = steps.filter((step) => step.status === "in_progress").length > 1;
-  const count = isSeveral && done > 0 ? words$2().drawnCount(done, steps.length) : "";
+  const current = currentIndex(steps, view.tracks);
+  const named = current >= 0 ? current : steps.findIndex((step) => step.status !== "completed");
+  const isSaid = !isSeveral && named === done;
+  const count = done > 0 && done < steps.length && !isSaid ? words$2().drawnCount(done, steps.length) : "";
   return [words$2().from(view.plan.source), count, right].filter(Boolean).join(" · ");
 }
 function tickedRuns(steps, tracks) {

@@ -5,7 +5,6 @@ import { expect, test } from 'claude-code/testing'
 import { newWorld, paneOf, plannedTurn, replayCommand, setup } from './fixtures'
 
 declare const setTimeout: (work: () => void, ms: number) => unknown
-declare const console: { log: (text: string) => void }
 const SLOW_MS = 20
 const pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms))
 
@@ -26,10 +25,7 @@ test('desktop: the replay pane reads what it draws in one round', async ($: any,
   await plannedTurn($, world)
   await replayCommand($, clock, '')
   seen.isOn = true
-  const started = Date.now()
-  const pane = await $.ui.mount(paneOf('desktop'))
-  const tree = JSON.stringify(await pane.drawn())
-  console.log(`@@SPEED@@replay reads=${seen.asked} rounds=${seen.rounds} ms=${Date.now() - started} chars=${tree.length}`)
+  await $.ui.mount(paneOf('desktop'))
 
   expect(seen.asked).toBeGreaterThan(1)
   expect(seen.rounds).toBe(1)

@@ -43,7 +43,15 @@ test('desktop: the replay cascades in as frames, a step follows its edit, and it
   const back = await draw($)
   expect(await draw($)).toEqual(back)
 
+  const ageOf = async (): Promise<string> => {
+    const pane = await $.ui.mount(paneOf('desktop'))
+    const shown = (await pane.findAll({ type: 'Text' })).map((text: any) => String(text.text)).join('\n')
+    await pane.unmount()
+    return shown
+  }
+  expect(await ageOf()).toContain('az önce')
   await clock.advance(PAST_MINUTE_MS)
+  expect(await ageOf()).toContain('1 dk önce')
   expect(await draw($)).toEqual(back)
 })
 

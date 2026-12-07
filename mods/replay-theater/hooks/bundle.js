@@ -3488,7 +3488,7 @@ function desktopView(ui, model, on) {
   const diff = diffSvg({ lines: step.diff, width: model.width, theme: model.theme });
   const isWide = diff.contentWidth > model.width;
   const diffHeight = isWide ? diff.height + SCROLLBAR_ROOM : diff.height;
-  const overviewPic = motion.pic("rt-overview", { source: overview.source, alt: altOf(model), width: model.width, height: overview.height }, { shows: { index: model.index, steps: model.steps.length, width: model.width, theme: model.theme } });
+  const overviewPic = motion.pic("rt-overview", { source: overview.source, alt: altOf(model), width: model.width, height: overview.height });
   const diffPic = motion.pic(`rt-diff-${id}`, { source: diff.source, alt: words().diffAlt, width: model.width, height: diffHeight });
   return h(Box, {
     key: "rt-pane",

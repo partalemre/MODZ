@@ -47,8 +47,8 @@ function desktopView(ui: Ui, model: PaneModel, on: PaneHandlers) {
   // A wider diff scrolls sideways in its frame instead of cutting its lines, with room for the scrollbar under it.
   const isWide = diff.contentWidth > model.width
   const diffHeight = isWide ? diff.height + SCROLLBAR_ROOM : diff.height
-  // The list shows which edit is on: a step to another is a change worth a sweep, the turn's age reading on is not.
-  const overviewPic = motion.pic('rt-overview', { source: overview.source, alt: altOf(model), width: model.width, height: overview.height }, { shows: { index: model.index, steps: model.steps.length, width: model.width, theme: model.theme } })
+  // No ticking time is drawn in the list, so its own source says whether it changed.
+  const overviewPic = motion.pic('rt-overview', { source: overview.source, alt: altOf(model), width: model.width, height: overview.height })
   const diffPic = motion.pic(`rt-diff-${id}`, { source: diff.source, alt: words().diffAlt, width: model.width, height: diffHeight })
 
   return (

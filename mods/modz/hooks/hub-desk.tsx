@@ -204,7 +204,7 @@ function villageRow(ui: Ui, row: VillageRow, i: number) {
         {row.isMain ? <Text dimColor>{` · ${words.thisChatTag}`}</Text> : ''}
       </Text>
       <Text key={`village-said-${i}`} maxLines={2} dimColor={!row.isWaiting} color={row.isWaiting ? 'warning' : undefined}>{row.said}</Text>
-      {row.helpers.map((line, k) => <Text key={`village-helper-${i}-${k}`} maxLines={1} dimColor>{`  ${line}`}</Text>)}
+      {row.helpers.map((line, k) => <Text key={`village-helper-${i}-${k}`} maxLines={2} dimColor>{`  ${line}`}</Text>)}
       {more}
     </Box>
   )
@@ -218,9 +218,10 @@ function villageArea(ui: Ui, view: HubView) {
   if (!village) return null
 
   return (
-    <Box key="village-area" flexDirection="column" rowGap={1}>
+    <Box key="village-area" flexDirection="column">
       <Svg key="village" source={village.source} alt={village.alt} width={village.width} height={village.height} isInteractive />
-      {villageRows(ui, village.rows)}
+      {/* A blank line between chats only: a chat alone keeps the picture and its count together. */}
+      {village.rows.length > 0 ? <Box key="village-rows" flexDirection="column" rowGap={1}>{villageRows(ui, village.rows)}</Box> : null}
       {villageLine(ui, view, village.counts)}
     </Box>
   )

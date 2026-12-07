@@ -2274,7 +2274,7 @@ function villageRow(ui, row, i) {
     color: row.isWaiting ? "warning" : undefined
   }, row.said), row.helpers.map((line, k) => h(Text, {
     key: `village-helper-${i}-${k}`,
-    maxLines: 1,
+    maxLines: 2,
     dimColor: true
   }, `  ${line}`)), more);
 }
@@ -2286,8 +2286,7 @@ function villageArea(ui, view) {
     return null;
   return h(Box, {
     key: "village-area",
-    flexDirection: "column",
-    rowGap: 1
+    flexDirection: "column"
   }, h(Svg, {
     key: "village",
     source: village.source,
@@ -2295,7 +2294,11 @@ function villageArea(ui, view) {
     width: village.width,
     height: village.height,
     isInteractive: true
-  }), villageRows(ui, village.rows), villageLine(ui, view, village.counts));
+  }), village.rows.length > 0 ? h(Box, {
+    key: "village-rows",
+    flexDirection: "column",
+    rowGap: 1
+  }, villageRows(ui, village.rows)) : null, villageLine(ui, view, village.counts));
 }
 const motion$5 = paneMotion();
 function desktopTree$1(ui, view) {

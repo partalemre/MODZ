@@ -1,6 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, SessionUsage } from 'claude-code'
 
+import { compactOwed } from './draw-hook'
 import { addTurn } from './forecast'
 import { addShare, paceWindow, shareOf } from './pace'
 import { addUsage, toUsage } from './usage'
@@ -49,6 +50,7 @@ export function onTurns(on: On) {
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
     if (e.agentId !== undefined) return done
+    compactOwed($)
     await update($, liveAtom, () => false)
     const measured = await $.session.usage()
     await recordShare($, measured)

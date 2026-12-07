@@ -373,7 +373,7 @@ function doc(frame, body, style = "") {
 const iconSvg = (paths, size, color) => doc({ width: size, height: size }, icon(paths, { x: 0, y: 0, size }, color));
 
 const plural$1 = (n, one, many) => `${n} ${n === "1" ? one : many}`;
-const EN$1 = {
+const EN$2 = {
   name: "Re-read cost",
   headline: "Your message is on hold",
   wentCold: (ago) => `The chat stopped being kept ready ${ago} ago.`,
@@ -409,7 +409,7 @@ const EN$1 = {
   sectionEmpty: "No answer yet. After each answer Claude keeps the chat ready (cache) for an hour, so the next message costs less; once the first answer arrives this shows whether it is still ready, the time left, what a message costs once it is not, and keepwarm.",
   listPrice: "$ are estimates at list prices; on a subscription the share of your usage allowance is what counts."
 };
-const TR$1 = {
+const TR$2 = {
   name: "Baştan okuma bedeli",
   headline: "Mesajın bekletiliyor",
   wentCold: (ago) => `Sohbet ${ago} önce hazır tutulmayı bıraktı.`,
@@ -445,7 +445,7 @@ const TR$1 = {
   sectionEmpty: "Henüz yanıt yok. Claude her yanıttan sonra sohbeti bir saat hazır tutar (cache), sonraki mesaj daha ucuza gelir; ilk yanıt gelince burada hâlâ hazır mı, kalan süre, hazır değilken bir mesajın kaça geleceği ve /keepwarm durumu görünür.",
   listPrice: "$ tutarları liste fiyatıyla tahmindir; abonelikte asıl ölçü kullanım hakkından alınan paydır."
 };
-const bandWords = () => pick({ en: EN$1, tr: TR$1 });
+const bandWords = () => pick({ en: EN$2, tr: TR$2 });
 
 function timesCheaper(view) {
   return view.coldUsd && view.warmUsd ? Math.round(view.coldUsd / view.warmUsd) : null;
@@ -528,7 +528,7 @@ const MAX_WIDTH = 720;
 const ROW_ICON = 16;
 const contentWidth = (columns) => Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, (columns - CARD_CHROME) * PX_PER_COLUMN));
 const heldQuote = (view) => `“${view.held}”`;
-const keepText = (view) => bandWords().keep(view.autoWarm);
+const keepText$1 = (view) => bandWords().keep(view.autoWarm);
 function buttons(ui, actions) {
   const { Box, Button } = ui;
   const { pay, fresh, status } = bandWords();
@@ -554,7 +554,7 @@ function desktopInfo(ui, view, p) {
       Text({ wrap: "truncate-end", children: [bandWords().held, Text({ bold: true, children: [heldQuote(view)] })] })
     ]),
     view.share === null ? null : infoRow(ui, waiting, [Text({ children: [bandWords().share(view.share)] })]),
-    infoRow(ui, { paths: ICONS.shieldCheck, color: p.role.ok.fg }, [Text({ dimColor: true, children: [keepText(view)] })])
+    infoRow(ui, { paths: ICONS.shieldCheck, color: p.role.ok.fg }, [Text({ dimColor: true, children: [keepText$1(view)] })])
   ] });
 }
 function holdDesktop(ui, o) {
@@ -612,7 +612,7 @@ function holdTerminal(ui, o) {
     Text({ dimColor: true, children: [`${said.tokens(v.tokens)} ${said.rewritten(v.rate)[0]}`] }),
     v.share === null ? null : Text({ bold: true, children: [said.share(v.share)] }),
     Text({ wrap: "truncate-end", children: [Text({ dimColor: true, children: [`⏸ ${said.held}`] }), heldQuote(v)] }),
-    Text({ dimColor: true, children: [`✓ ${keepText(v)}`] }),
+    Text({ dimColor: true, children: [`✓ ${keepText$1(v)}`] }),
     buttons(ui, o.actions)
   ] });
 }
@@ -666,7 +666,7 @@ function shareOf(rate, usd) {
 }
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const EN = {
+const EN$1 = {
   rateUnknown: "the full re-read price",
   perMillion: (usd) => `$${usd} per million tokens`,
   guard: (g) => (g.share === null ? `${g.lead} This message makes Claude read up to ${g.tokens} tokens of the chat again at ${g.rate} = ${g.usd}` : `${g.lead} This message makes Claude read up to ${g.tokens} tokens of the chat again: ${g.share} (${g.usd} at list prices)`) + (g.warm === null ? "" : ` (while the chat is kept ready, a turn costs ${g.warm})`) + ".",
@@ -733,7 +733,7 @@ const EN = {
   unpricedPaid: (usd, count) => `${usd ? `${usd} and ` : ""}${count} with no price`
 };
 
-const TR = {
+const TR$1 = {
   rateUnknown: "baştan okuma fiyatı",
   perMillion: (usd) => `milyon token başına $${usd}`,
   guard: (g) => (g.share === null ? `${g.lead} Bu mesajla Claude sohbetin en fazla ${g.tokens} token'ını ${g.rate} fiyatla baştan okur = ${g.usd}` : `${g.lead} Bu mesajla Claude sohbetin en fazla ${g.tokens} token'ını baştan okur: ${g.share} (liste fiyatıyla ${g.usd})`) + (g.warm === null ? "" : ` (sohbet hazır tutulurken bir tur ${g.warm} olurdu)`) + ".",
@@ -800,7 +800,7 @@ const TR = {
   unpricedPaid: (usd, count) => `${usd ? `${usd} ve ` : ""}${count} kez fiyatsız`
 };
 
-const say = () => pick({ en: EN, tr: TR });
+const say = () => pick({ en: EN$1, tr: TR$1 });
 const autoWarm = (s) => fmtDuration(holdMs(s));
 const coldFor = (s, now) => now - s.lastRequestAt - TTL_MS;
 function rateText(s, model = s.lastModel) {
@@ -815,7 +815,7 @@ function shareText(s, usd) {
   return say().share(percent, share.isWeekly);
 }
 const HALF_POINT = 0.5;
-function guardText(s, { now, switched }) {
+function guardText$1(s, { now, switched }) {
   const model = switched?.to ?? s.lastModel;
   const warm = warmUsd(s, model);
   const usd = coldUsd(s, model);
@@ -828,9 +828,9 @@ function dropText(s, now) {
   const usd = fmtUsd(coldUsd(s, heldModel(s)));
   if (s.hasBand)
     return switched ? say().dropSwitched(usd) : say().dropHeld(usd);
-  return say().drop(guardText(s, { now, switched }));
+  return say().drop(guardText$1(s, { now, switched }));
 }
-const warnText = (s, cause) => say().warn(guardText(s, cause));
+const warnText = (s, cause) => say().warn(guardText$1(s, cause));
 const floorText = (s) => say().underFloor(fmtUsd(s.guardFloor));
 function guardSetText(s) {
   if (s.guard === "warn")
@@ -907,7 +907,7 @@ function keepwarmRow$1(s, now) {
 }
 function cardText(s, now) {
   const { labels } = say();
-  const lines = [s.lastModel ?? say().noModel, row(labels.state, stateRow(s, now)), row(labels.context, say().context(fmtInt(s.ctx)))];
+  const lines = [s.lastModel === null ? say().noModel : modelName(s.lastModel), row(labels.state, stateRow(s, now)), row(labels.context, say().context(fmtInt(s.ctx)))];
   const hasPrice = s.lastModel === null || priceOf(s.lastModel, s.ctx) !== null;
   lines.push(row(labels.cost, hasPrice ? say().cost(fmtUsd(coldUsd(s)), fmtUsd(warmUsd(s))) : say().noPrice));
   lines.push(row(labels.keepwarm, keepwarmRow$1(s, now)));
@@ -917,12 +917,15 @@ function cardText(s, now) {
     lines.push(row(labels.even, say().even(pings, { every: fmtDuration(s.every), span: fmtDuration(pings * s.every) }) + cap));
   }
   lines.push(row(labels.guard, guardRow(s)));
+  lines.push(row(labels.session, sessionText(s)));
+  return lines.join(`
+`);
+}
+function sessionText(s) {
   const priced = s.misses.filter((m) => m.usd != null);
   const paid = fmtUsd(priced.reduce((a, m) => a + (m.usd ?? 0), 0));
   const unpriced = s.misses.length - priced.length;
-  lines.push(row(labels.session, say().session(s.misses.length, unpriced ? say().unpricedPaid(priced.length ? paid : null, unpriced) : paid)));
-  return lines.join(`
-`);
+  return say().session(s.misses.length, unpriced ? say().unpricedPaid(priced.length ? paid : null, unpriced) : paid);
 }
 
 function temperature(s, now) {
@@ -1226,17 +1229,102 @@ function parseGuard(rest) {
   return isFloor(floor) ? { guard: "refuse", guardFloor: floor } : null;
 }
 
+const EN = {
+  name: "Chat kept ready",
+  noAnswer: "no answer yet",
+  restarted: "summarized · waiting for a turn",
+  ready: (left) => `ready · ${left} left`,
+  notReady: (ago) => `not ready · stopped ${ago} ago`,
+  ifPaused: (usd) => `After a break, reading it all again costs ${usd}`,
+  nextReads: (usd) => `Your next message reads it all again: ${usd}`,
+  hint: "After each answer Claude keeps the chat ready for an hour; after a longer break it reads it all again, which costs more.",
+  model: "model",
+  keepReady: "keep ready",
+  keepOff: "off",
+  guard: { warn: "only warns", refuse: "holds a costly message once", floor: (usd) => `holds a message of ${usd} or more once` },
+  keepOn: [{ text: "/keepwarm", says: "Keep the chat ready for 6 hours with small refreshes" }],
+  keepStop: [{ text: "/keepwarm off", says: "Stop keeping it ready" }],
+  toRefuse: [{ text: "/cache-tax guard refuse", says: "Hold a costly message once before it goes" }],
+  toWarn: [{ text: "/cache-tax guard warn", says: "Only warn, never hold a message" }]
+};
+const TR = {
+  name: "Hazır sohbet",
+  noAnswer: "henüz yanıt yok",
+  restarted: "özetlendi · ilk tur bekleniyor",
+  ready: (left) => `hazır · ${left} daha`,
+  notReady: (ago) => `hazır değil · ${ago} önce bıraktı`,
+  ifPaused: (usd) => `Ara verirsen baştan okumak ${usd}`,
+  nextReads: (usd) => `Sonraki mesaj sohbeti baştan okur: ${usd}`,
+  hint: "Claude her yanıttan sonra sohbeti bir saat hazır tutar; ara uzarsa sohbeti baştan okur ve sonraki mesaj daha pahalı gelir.",
+  model: "model",
+  keepReady: "hazır tutma",
+  keepOff: "kapalı",
+  guard: { warn: "yalnızca uyarır", refuse: "pahalı mesajı bir kez bekletir", floor: (usd) => `${usd} ve üstündeki mesajı bir kez bekletir` },
+  keepOn: [{ text: "/keepwarm", says: "Sohbeti küçük tazelemelerle 6 saat hazır tut" }],
+  keepStop: [{ text: "/keepwarm off", says: "Hazır tutmayı durdur" }],
+  toRefuse: [{ text: "/cache-tax guard refuse", says: "Pahalı mesajı göndermeden önce bir kez beklet" }],
+  toWarn: [{ text: "/cache-tax guard warn", says: "Yalnızca uyar, hiç bekletme" }]
+};
+const rowWords = () => pick({ en: EN, tr: TR });
+
 function toneOf(s, now) {
   const left = untilCold(s, now);
   return isCold(s, now) || left !== null && left <= SOON_MS ? "warn" : "neutral";
 }
+function stateOf(s, now) {
+  const say = rowWords();
+  const usd = coldUsd(s);
+  const cost = usd === null ? null : fmtUsd(usd);
+  if (s.compacted)
+    return { value: say.restarted };
+  if (isCold(s, now))
+    return { value: say.notReady(fmtDuration(now - s.lastRequestAt)), ...cost === null ? {} : { note: say.nextReads(cost) } };
+  return { value: say.ready(fmtDuration(untilCold(s, now) ?? 0)), ...cost === null ? {} : { note: say.ifPaused(cost) } };
+}
+function keepText(s, now) {
+  if (s.deadline)
+    return say().on(heldText(s, now));
+  if (s.stopped)
+    return say().stoppedRow(s.stopped);
+  return s.always ? say().offUntilNext(fmtDuration(s.alwaysMs)) : rowWords().keepOff;
+}
+function guardText(s) {
+  const guard = rowWords().guard;
+  if (s.guard === "warn")
+    return guard.warn;
+  return s.guardFloor ? guard.floor(fmtUsd(s.guardFloor)) : guard.refuse;
+}
+function detailsOf(s, now) {
+  const { labels } = say();
+  const hasPrice = s.lastModel === null || priceOf(s.lastModel, s.ctx) !== null;
+  const pings = breakEvenPings(s);
+  return [
+    `${rowWords().model} · ${s.lastModel === null ? say().noModel : modelName(s.lastModel)}`,
+    `${labels.state} · ${stateRow(s, now)}`,
+    `${labels.context} · ${say().context(fmtInt(s.ctx))}`,
+    `${labels.cost} · ${hasPrice ? say().cost(fmtUsd(coldUsd(s)), fmtUsd(warmUsd(s))) : say().noPrice}`,
+    `${rowWords().keepReady} · ${keepText(s, now)}`,
+    ...pings === null ? [] : [`${labels.even} · ${say().even(pings, { every: fmtDuration(s.every), span: fmtDuration(pings * s.every) })}`],
+    `${labels.guard} · ${guardText(s)}`,
+    `${labels.session} · ${sessionText(s)}`,
+    bandWords().listPrice
+  ];
+}
+function cacheRow(s, now) {
+  const say = rowWords();
+  const base = { id: "cache", name: say.name, hint: say.hint };
+  if (!s.lastRequestAt && !s.deadline)
+    return { ...base, value: say.noAnswer, commands: say.keepOn };
+  const commands = [...s.deadline ? say.keepStop : say.keepOn, ...s.guard === "warn" ? say.toRefuse : say.toWarn];
+  return { ...base, ...stateOf(s, now), tone: toneOf(s, now), details: detailsOf(s, now), commands };
+}
 function cacheSection(s, now) {
   const base = { id: "cache", title: bandWords().section, at: 0 };
   if (!s.lastRequestAt && !s.deadline)
-    return { ...base, lines: [bandWords().sectionEmpty], tone: "neutral", isEmpty: true };
+    return { ...base, lines: [bandWords().sectionEmpty], tone: "neutral", isEmpty: true, rows: [cacheRow(s, now)] };
   const rows = cardText(s, now).split(`
 `).map((row) => row.replace(/ {2,}/, " · "));
-  return { ...base, lines: [...rows, bandWords().listPrice], tone: toneOf(s, now) };
+  return { ...base, lines: [...rows, bandWords().listPrice], tone: toneOf(s, now), rows: [cacheRow(s, now)] };
 }
 
 const SECOND_MS = 1000;

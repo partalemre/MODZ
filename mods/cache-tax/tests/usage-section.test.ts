@@ -30,10 +30,26 @@ test('after a reply it lists the card\'s rows, says the dollars are list-price e
   const s = { ...freshState(), lastRequestAt: START, lastModel: 'claude-opus-5-5', ctx: 200_000 }
   const warm = cacheSection(s, START + 5 * MIN)
   expect(warm.tone).toBe('neutral')
-  expect(warm.lines[0]).toBe('claude-opus-5-5')
+  // The model as every MODZ mod names it, never the engine's id.
+  expect(warm.lines[0]).toBe('Opus 5.5')
   expect(warm.lines).toContain('kept ready · yes, 55m left')
   expect(warm.lines.at(-1)).toBe('$ are estimates at list prices; on a subscription the share of your usage allowance is what counts.')
   expect(cacheSection(s, START + 2 * HOUR).tone).toBe('warn')
+})
+
+test('its one row says if the chat is ready and what a break costs; the facts and the commands wait in its fold', () => {
+  setLang('tr')
+  const s = { ...freshState(), lastRequestAt: START, lastModel: 'claude-fable-5-2', ctx: 363_098 }
+  const [ready] = cacheSection(s, START + 5 * MIN).rows ?? []
+  expect(ready).toMatchObject({ id: 'cache', name: 'Hazır sohbet', value: expect.stringMatching(/^hazır · 55 ?dk daha$/), tone: 'neutral' })
+  expect(ready?.note).toMatch(/^Ara verirsen baştan okumak \$/)
+  expect(ready?.details?.[0]).toBe('model · Fable 5.2')
+  // Inside the fold the facts tell no command; the commands stand on their own lines, to copy.
+  expect((ready?.details ?? []).some(line => /\/(keepwarm|cache-tax)/.test(line))).toBe(false)
+  expect(ready?.commands?.map(command => command.text)).toEqual(['/keepwarm', '/cache-tax guard refuse'])
+  const [cold] = cacheSection(s, START + 2 * HOUR).rows ?? []
+  expect(cold).toMatchObject({ value: expect.stringMatching(/^hazır değil · /), tone: 'warn', note: expect.stringMatching(/^Sonraki mesaj sohbeti baştan okur: \$/) })
+  expect(cacheSection(freshState(), 0).rows?.[0]).toMatchObject({ value: 'henüz yanıt yok', commands: [{ text: '/keepwarm' }] })
 })
 
 test('the section is published at start and after each turn', { plugins: [HUD] } as any, async ($: any, on: any) => {

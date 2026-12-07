@@ -1,0 +1,46 @@
+// The words of this mod's row on the Usage view (section.ts): the chat kept ready, its state, what it is for, its
+// details and the commands that change it with what each does. Commands stay as typed.
+
+import { pick } from './lang'
+
+type Command = { text: string; says: string }
+
+const EN = {
+  name: 'Chat kept ready',
+  noAnswer: 'no answer yet',
+  restarted: 'summarized · waiting for a turn',
+  ready: (left: string): string => `ready · ${left} left`,
+  notReady: (ago: string): string => `not ready · stopped ${ago} ago`,
+  ifPaused: (usd: string): string => `After a break, reading it all again costs ${usd}`,
+  nextReads: (usd: string): string => `Your next message reads it all again: ${usd}`,
+  hint: 'After each answer Claude keeps the chat ready for an hour; after a longer break it reads it all again, which costs more.',
+  model: 'model',
+  keepReady: 'keep ready',
+  keepOff: 'off',
+  guard: { warn: 'only warns', refuse: 'holds a costly message once', floor: (usd: string): string => `holds a message of ${usd} or more once` },
+  keepOn: [{ text: '/keepwarm', says: 'Keep the chat ready for 6 hours with small refreshes' }] as Command[],
+  keepStop: [{ text: '/keepwarm off', says: 'Stop keeping it ready' }] as Command[],
+  toRefuse: [{ text: '/cache-tax guard refuse', says: 'Hold a costly message once before it goes' }] as Command[],
+  toWarn: [{ text: '/cache-tax guard warn', says: 'Only warn, never hold a message' }] as Command[],
+}
+
+const TR: typeof EN = {
+  name: 'Hazır sohbet',
+  noAnswer: 'henüz yanıt yok',
+  restarted: 'özetlendi · ilk tur bekleniyor',
+  ready: left => `hazır · ${left} daha`,
+  notReady: ago => `hazır değil · ${ago} önce bıraktı`,
+  ifPaused: usd => `Ara verirsen baştan okumak ${usd}`,
+  nextReads: usd => `Sonraki mesaj sohbeti baştan okur: ${usd}`,
+  hint: 'Claude her yanıttan sonra sohbeti bir saat hazır tutar; ara uzarsa sohbeti baştan okur ve sonraki mesaj daha pahalı gelir.',
+  model: 'model',
+  keepReady: 'hazır tutma',
+  keepOff: 'kapalı',
+  guard: { warn: 'yalnızca uyarır', refuse: 'pahalı mesajı bir kez bekletir', floor: usd => `${usd} ve üstündeki mesajı bir kez bekletir` },
+  keepOn: [{ text: '/keepwarm', says: 'Sohbeti küçük tazelemelerle 6 saat hazır tut' }],
+  keepStop: [{ text: '/keepwarm off', says: 'Hazır tutmayı durdur' }],
+  toRefuse: [{ text: '/cache-tax guard refuse', says: 'Pahalı mesajı göndermeden önce bir kez beklet' }],
+  toWarn: [{ text: '/cache-tax guard warn', says: 'Yalnızca uyar, hiç bekletme' }],
+}
+
+export const rowWords = (): typeof EN => pick({ en: EN, tr: TR })

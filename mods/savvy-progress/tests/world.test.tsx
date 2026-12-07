@@ -9,7 +9,9 @@ import type { BackdropSpec } from '../hooks/backdrop-scene'
 import { setLang } from '../hooks/i18n'
 import { crabRects } from '../hooks/crabs'
 import { footOf } from '../hooks/foot'
-import Foot, { FOOT_CEIL, FOOT_CELL, FOOT_ROWS, crabPlaces, footClock, land } from '../hooks/foot-client'
+import { FOOT_CEIL, FOOT_CELL, FOOT_ROWS, crabPlaces, land } from '../hooks/foot-client'
+import { seated } from './foot-seat'
+import { sceneOf } from '../hooks/foot-hook'
 import Arrive, { ARRIVE_MS, arriveClock } from '../hooks/foot-arrive'
 import Far from '../hooks/foot-far'
 import type { Comer } from '../hooks/foot-arrive'
@@ -79,40 +81,6 @@ test('a crab as boxes of colour stays on its grid, in every outfit a helper may 
     }
   }
 })
-
-// The client module run by hand: a surface that keeps its state, its clock's function and its pointer's.
-function seated(props: FootProps) {
-  const kept: { tick?: () => void; point?: (event: any) => void } = {}
-  const surface: any = {
-    elements: { Box: 'Box', Text: 'Text' },
-    state: undefined,
-    columns: props.cols,
-    rows: FOOT_ROWS.rest,
-    beneath: [],
-    isWindowFocused: true,
-    isMotionReduced: false,
-    setState: (next: unknown) => void (surface.state = next),
-    every: (_: number, fn: () => void) => ((kept.tick = fn), () => undefined),
-    onPointer: (fn: (event: any) => void) => ((kept.point = fn), () => undefined),
-  }
-  // The module goes by its own clock: the test's stands in for it while it draws or ticks.
-  const clock = { now: 1_000_000 }
-  const timed = <T,>(act: () => T): T => {
-    const real = footClock.now
-    footClock.now = () => clock.now
-    try {
-      return act()
-    } finally {
-      footClock.now = real
-    }
-  }
-  const draw = (now: FootProps = props) => timed(() => JSON.stringify(Foot(now as never, surface)))
-  const tick = () => timed(() => kept.tick?.())
-  // The pointer, by the same clock.
-  const point = (event: unknown) => timed(() => kept.point?.(event))
-
-  return { surface, kept, draw, clock, tick, point }
-}
 
 // The arrival module run by hand, on the same kind of clock.
 function arriving(crabs: Comer[], cols = CELL.cols) {
@@ -317,12 +285,14 @@ test('client: the fullest scene, every helper standing and a card open, stays we
   expect(drawn).toContain('"key":"m0"')
   expect(drawn).toContain('"key":"m23"')
   expect(drawn).not.toContain('"key":"helper-with-a-long-id-8-0"')
+  // The session crab's instance draws the card of whichever crab the pointer is on; a helper's draws its crab alone.
   for (const helper of foot.helpers) {
-    const one = seated({ ...foot, only: helper.id })
-    one.draw()
-    one.surface.state = { ...one.surface.state, hover: `c:${helper.id}` }
+    surface.state = { ...surface.state, hover: `c:${helper.id}` }
+    expect(draw()).toContain('"key":"card"')
+    const one = seated(sceneOf(foot, helper.id))
     const own = one.draw()
-    expect(own).toContain('"key":"card"')
+    expect(own).not.toContain('"key":"card"')
+    expect(own).not.toContain('"key":"hit-')
     expect(own).toContain(`"key":"${helper.id}-0"`)
     expect(own).not.toContain('"key":"lead-0"')
     expect(own).not.toContain('"key":"m0"')
@@ -577,15 +547,19 @@ test('world: the scene stands on the message box, a client with the plan and the
   await askWorld($, true)
   const foot = await $.ui.mount(FOOT as never)
   const clients = (await foot.findAll({ type: 'Client' })) as any[]
-  const client = clients.find(one => one.props.module === 'hooks/foot-client.tsx')
+  const client = clients.find(one => one.props.props?.only === 'lead')
   // Under the crabs, what lives on the ground: a module of its own, laid out by how far the plan has walked.
   // Behind the land the far hills, on it what lives there, then the crew, and over it the helpers on their way in:
   // each a module of its own.
   expect(clients.map(one => one.props.module)).toEqual(['hooks/foot-far.tsx', 'hooks/foot-life.tsx', 'hooks/foot-client.tsx', 'hooks/foot-client.tsx', 'hooks/foot-arrive.tsx'])
-  // A crab to an instance, the session's first: each is told every crab's place and only its own boxes.
-  expect(clients.slice(2, 4).map(one => one.props.props.only)).toEqual(['lead', 'a1'])
-  expect(clients[3].props.props.lead.rects).toEqual([])
-  expect(clients[3].props.props.helpers[0].rects.length).toBeGreaterThan(20)
+  // A crab to an instance, the session's last so it is painted over the others: each is told every crab's place and
+  // only its own boxes; the session crab's is told every crab's card, as it alone draws the one card.
+  expect(clients.slice(2, 4).map(one => one.props.props.only)).toEqual(['a1', 'lead'])
+  expect(clients[2].props.props.lead.rects).toEqual([])
+  expect(clients[2].props.props.helpers[0].rects.length).toBeGreaterThan(20)
+  expect(clients[2].props.props.helpers[0].lines).toEqual([])
+  expect(clients[3].props.props.helpers[0].rects).toEqual([])
+  expect(clients[3].props.props.helpers[0].lines.length).toBeGreaterThan(2)
   expect(clients[1].props.props.walked).toBeGreaterThan(0)
   // A helper is either on its way in or standing: the two modules are told the same of it.
   const helper = (client.props.props as FootProps).helpers[0]

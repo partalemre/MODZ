@@ -8158,7 +8158,7 @@ function factsOf(a, at) {
     facts.push([s.stepsWord, String(a.toolCount)]);
   return facts;
 }
-const metaOf = (a, at) => {
+const metaOf$1 = (a, at) => {
   const facts = factsOf(a, at);
   const [first, ...rest] = facts;
   return (first?.[0] === t().modelWord ? [...rest, first] : facts).map((f) => f.join(" ")).join(" · ");
@@ -8169,7 +8169,7 @@ function factsTree(ui, a, ctx) {
     return h(Text, {
       dimColor: true,
       wrap: "truncate-end"
-    }, metaOf(a, ctx.at));
+    }, metaOf$1(a, ctx.at));
   const facts = factsOf(a, ctx.at);
   const model = facts[0]?.[0] === t().modelWord ? facts[0] : undefined;
   return h(Box, {
@@ -9224,7 +9224,7 @@ const GRID = { w: 30, feet: 26 };
 const DOT = 1.4;
 const CRAB_PT = GRID.w * DOT;
 const GAP = 1.1;
-const CARD_OVER = 4;
+const CARD_OVER = 6;
 const INK = { ok: "#6FC593", okDeep: "#1F6E43", run: "#B19CF3" };
 const crabsOf = (props) => [props.lead, ...props.helpers];
 const riseAt = (props, x) => props.rise[Math.max(0, Math.min(props.rise.length - 1, Math.round(x / FOOT_SAMPLE)))] ?? 0;
@@ -9363,7 +9363,23 @@ function merged(rects) {
 }
 const FOOT_RISE = 0.46;
 const riseOf = (wide) => Array.from({ length: Math.ceil(wide / FOOT_SAMPLE) + 1 }, (_, i) => Math.round(riseAt$1(i * FOOT_SAMPLE) * FOOT_RISE * 2) / 2);
-const plain = (lines) => lines.map(({ text, label, isBold }) => ({ text, ...label === undefined ? {} : { label }, ...isBold ? { isBold } : {} }));
+const metaOf = (run) => run === undefined ? "" : [hasModelName(run) ? modelName(run.model) : "", run.effort === undefined ? "" : effortWord(run.effort)].filter(Boolean).join(" · ");
+function plain(lines, who = { name: "", isLive: false }) {
+  const card = t().stripCard;
+  const job = who.run === undefined ? "" : jobWord(who.run);
+  const generic = who.run === undefined ? "" : t().rowDoing[who.run.lastKind ?? "other"];
+  return lines.map(({ text, label, isBold }) => {
+    if (isBold === true) {
+      const meta = text.startsWith(`${who.name} · `) ? text.slice(who.name.length + 3) : metaOf(who.run);
+      return { text: text.startsWith(`${who.name} · `) ? who.name : text, isBold, ...meta === "" ? {} : { meta } };
+    }
+    if (label === undefined)
+      return text === job ? { text, tone: "suggestion" } : { text };
+    if (label !== card.doing || !who.isLive)
+      return { text, label };
+    return { text: text === generic || text === "" ? who.run?.lastPlain || text : text, label, isLive: true };
+  });
+}
 function footOf(spec, cols) {
   const lay = layoutOf$1(spec);
   const now = spec.now ?? 0;
@@ -9376,12 +9392,12 @@ function footOf(spec, cols) {
     isLively: spec.mood === "working",
     steps: steps.map((step, i) => ({ state: isDone$1(step) ? "done" : i === lay.standIndex && step.status === "in_progress" ? "now" : "next", lines: plain(stoneLines(step, i, lay)) })),
     stand: spec.steps.length === 0 ? -1 : lay.standIndex / Math.max(1, spec.steps.length - 1),
-    lead: { id: "lead", size: LEAD_SIZE, rects: merged(crabRects(leadDress(spec))), lines: plain(leadCard(spec)), isMoving: main !== undefined, isNew: false, isLeaving: false, landsIn: 0 },
+    lead: { id: "lead", size: LEAD_SIZE, rects: merged(crabRects(leadDress(spec))), lines: plain(leadCard(spec), { name: t().stripCard.main, run: main, isLive: main !== undefined }), isMoving: main !== undefined, isNew: false, isLeaving: false, landsIn: 0 },
     helpers: (spec.helpers ?? []).slice(-FOOT_HELPERS_MAX).map((helper) => ({
       id: helper.run.id,
       size: sizeOf$1(helper.run),
       rects: merged(crabRects({ ...dressOf(helper.run), look: lookOf$2(helper.run) })),
-      lines: plain(linesOf$1(helper, now)),
+      lines: plain(linesOf$1(helper, now), { name: lookOf$2(helper.run).name, run: helper.run, isLive: isWorking$1(helper.run) && helper.motion !== "leave" }),
       isMoving: isWorking$1(helper.run) && helper.motion !== "leave",
       isNew: helper.motion === "arrive",
       isLeaving: helper.motion === "leave",
@@ -9397,13 +9413,12 @@ const COLS_MIN = 30;
 const SPEC_PX = 720;
 const came = new Map;
 let isSeated = false;
-const bare = (crab) => ({ ...crab, rects: [], lines: [] });
-const sceneOf = (props, only) => ({
-  ...props,
-  only,
-  lead: props.lead.id === only ? props.lead : bare(props.lead),
-  helpers: props.helpers.map((crab) => crab.id === only ? crab : bare(crab))
-});
+const bare = (crab, isHeard) => ({ ...crab, rects: [], lines: isHeard ? crab.lines : [] });
+const sceneOf = (props, only) => {
+  const isHeard = only === props.lead.id;
+  const own = (crab) => crab.id === only ? { ...crab, lines: isHeard ? crab.lines : [] } : bare(crab, isHeard);
+  return { ...props, only, lead: own(props.lead), helpers: props.helpers.map(own), steps: isHeard ? props.steps : [] };
+};
 function comers(props, cols, now) {
   for (const crab of props.helpers)
     if (!came.has(crab.id))
@@ -9465,7 +9480,7 @@ function onFoot(on) {
       module: "./foot-life.tsx",
       props: life,
       width: cols
-    })), [props.lead, ...props.helpers].map((crab) => h(Box, {
+    })), [...props.helpers, props.lead].map((crab) => h(Box, {
       key: crab.id,
       position: "absolute",
       left: 0,

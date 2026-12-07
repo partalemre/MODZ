@@ -11,7 +11,10 @@ import { dressIn, restingDress } from '../../savvy-progress/hooks/home-dress'
 import { CARD_CSS, CARD_DEFS, cardSvg, hopCss, hoverPair } from '../../savvy-progress/hooks/strip-card'
 import type { CardLine } from '../../savvy-progress/hooks/strip-card'
 import { groundY, landOf } from '../../savvy-progress/hooks/strip-land'
+import { GLASS, seenOf, washOf, WEATHER_INK } from '../../savvy-progress/hooks/sky-palette'
+import type { Scheme } from '../../savvy-progress/hooks/sky-palette'
 import { skyOf } from '../../savvy-progress/hooks/sun'
+import type { Sky } from '../../savvy-progress/hooks/sun'
 import { FONT, paneSvg } from '../../savvy-progress/hooks/theme'
 import { elapsedText } from './now'
 import { hubWords } from './words'
@@ -24,7 +27,8 @@ export type Helper = { name: string; title: string }
 /** `step`: the plan's step under way, counted from 1, when the chat has a plan; `minutes`: how long in `state`, when
  *  told; `helpers`: its helper agents at work. */
 export type VillageChat = { id: string; title: string; state: ChatState; minutes: number | null; done: number; total: number; step: { at: number; subject: string } | null; isMain: boolean; dress: Dress; helpers: Helper[] }
-export type VillageFacts = { width: number; now: number; chats: readonly VillageChat[] }
+/** `sky`: the sky the backdrop behind the chat shows now (savvy-progress' `sky`), so the banner is a window onto it. */
+export type VillageFacts = { width: number; now: number; chats: readonly VillageChat[]; sky?: Sky | undefined }
 export type Counts = { chats: number; working: number; waiting: number }
 /** One chat's lines under the banner: the number its crab carries (0: none, a chat alone), in that tag's colour, its
  *  name (`isMain`: followed by a quiet "this chat"), what it is doing, and one line per helper, the rest in `more`. */
@@ -109,6 +113,19 @@ const otherOf = (chat: Obj): VillageChat => ({
   dress: dressIn(chat.dress, textOf(chat.title)) ?? restingDress(undefined),
   helpers: listOf(chat.agents).map(agent => ({ name: textOf(agent.name), title: textOf(agent.title) })),
 })
+
+const PHASES: readonly unknown[] = ['dawn', 'day', 'dusk', 'night']
+const WEATHERS: readonly unknown[] = ['clear', 'cloudy', 'overcast', 'fog', 'rain', 'snow', 'storm']
+
+/** The backdrop's sky as savvy-progress keeps it (`sky`), or none where the value is not one. */
+export function skyIn(value: unknown): Sky | undefined {
+  const sky = objOf(value)
+  const at = sky?.at
+  if (sky === null || !PHASES.includes(sky.phase) || typeof at !== 'number' || !(at >= 0 && at <= 1)) return undefined
+  if (sky.weather !== undefined && !WEATHERS.includes(sky.weather)) return undefined
+
+  return { phase: sky.phase as Sky['phase'], at, ...(sky.weather === undefined ? {} : { weather: sky.weather as Sky['weather'] }) }
+}
 
 /** The chats to draw, this one first; the others of this project as savvy-progress keeps them, waiting ones first. */
 export function chatsOf(kept: Kept, now: number): VillageChat[] {
@@ -199,6 +216,17 @@ const waitMark = (lift: number): string => `<g class="wait" transform="translate
 
 type Drawn = { body: string; hover: string }
 
+// The land's sky in the colours the backdrop's sky reaches the eye in through the app's glass (sky-palette.ts): the
+// panel has no glass, so it draws that result itself, and a cloud as faint as one seen through it.
+function skyInks(sky: Sky, scheme: Scheme): string {
+  const wash = washOf(sky, scheme)
+  const [cloud, alpha] = WEATHER_INK[scheme].cloud
+
+  return `.s0{stop-color:${seenOf(wash.top, scheme)}}.s1{stop-color:${seenOf(wash.horizon, scheme)}}.sky{opacity:1}.cloud{fill:${cloud};opacity:${(alpha * (1 - GLASS)).toFixed(2)}}`
+}
+// After the land's own style, so these win.
+const skyCss = (sky: Sky): string => `<style>${skyInks(sky, 'light')}@media (prefers-color-scheme: dark){${skyInks(sky, 'dark')}}</style>`
+
 // One crab standing on the ground at `x`, drawn in the land's coordinates; its hit area and card in the banner's.
 function crabAt(chat: VillageChat, opts: { x: number; key: string; width: number; tag: number }): Drawn {
   const { x, key } = opts
@@ -238,10 +266,11 @@ export function villageSvg(facts: VillageFacts): Banner {
   const xs = placesOf(shown.map(shareOf), span)
   const isCrowd = shown.length > 1
   const drawn = shown.map((chat, i) => crabAt(chat, { x: xs[i] ?? span.x0, key: `v${i}`, width, tag: isCrowd ? i + 1 : 0 }))
-  const land = landOf(width, skyOf(facts.now, undefined))
+  const sky = facts.sky ?? skyOf(facts.now, undefined)
+  const land = landOf(width, sky)
   // Others first, this chat last: its crab and its hit area lie on top.
   const order = [...drawn.slice(1), ...drawn.slice(0, 1)]
-  const world = `<g transform="translate(0,${-TOP})">${land.open}${land.back}${order.map(one => one.body).join('')}${land.front}${land.close}</g>`
+  const world = `<g transform="translate(0,${-TOP})">${land.open}${skyCss(sky)}${land.back}${order.map(one => one.body).join('')}${land.front}${land.close}</g>`
   const clip = `<clipPath id="vw"><rect width="${width}" height="${BANNER_H}" rx="${RADIUS}"/></clipPath>`
   const keys = drawn.map((_, i) => `v${i}`)
   // One group holds the crabs and their hit areas: a hovered area lifts its crab (hopCss) only inside a shared group.

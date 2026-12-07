@@ -29,6 +29,12 @@ const crew = {
 
       return next(e)
     })
+    // The sky the backdrop drew, exactly as given.
+    on('command.run', { command: 'sky' }, async ($: any, e: any, next: any) => {
+      await $.state.set({ plugin: 'savvy-progress', key: 'sky' }, JSON.parse(e.args))
+
+      return next(e)
+    })
     // The others exactly as given, as savvy-progress keeps them from their heartbeats.
     on('command.run', { command: 'chats-as' }, async ($: any, e: any, next: any) => {
       await $.state.set({ plugin: 'savvy-progress', key: 'self' }, { id: 's', project: 'work', title: 'Köy', isWorking: true, asks: [], since: 1 })
@@ -247,4 +253,21 @@ test('a chat alone needs no telling apart: no number over its crab, no line unde
   expect(JSON.stringify(await alone.drawn())).not.toContain('"children":["1 "]')
   expect(villageIn(await alone.findAll({ type: 'Svg' }))?.source ?? '').not.toContain('font-weight="700" fill="#1F1E1D">1</text>')
   expect(JSON.stringify(await alone.drawn())).not.toContain('village-row-')
+})
+
+test('the banner shows the sky the backdrop behind the chat shows; a value that is not a sky leaves the hour`s own', PLUGINS, async ($: any, on: any) => {
+  const own = (await villageOf($, on))?.source
+  const skyOf = async (sky: unknown) => {
+    await $.command.run({ command: 'sky', args: JSON.stringify(sky) })
+
+    return (await drawAgain($))?.source
+  }
+  const dusk = await skyOf({ phase: 'dusk', at: 1 })
+  const rainyDay = await skyOf({ phase: 'day', at: 0.5, weather: 'rain' })
+
+  expect(dusk).not.toBe(own)
+  expect(rainyDay).not.toBe(dusk)
+  expect(rainyDay).toContain('class="drop"')
+  expect(dusk).not.toContain('class="drop"')
+  expect(await skyOf({ phase: 'noon', at: 2 })).toBe(own)
 })

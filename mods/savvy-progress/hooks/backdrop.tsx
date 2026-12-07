@@ -5,6 +5,7 @@ import { stripIo } from './band-io'
 import { isMoved, SETTLE_MS } from './backdrop-change'
 import type { Was } from './backdrop-change'
 import { backdropKey, backdropSvg, SKY_SCENE, WORLD_SCENE, worldSvg } from './backdrop-scene'
+import { ARC_STEPS } from './backdrop-sky'
 import type { BackdropSpec } from './backdrop-scene'
 import { t } from './i18n'
 import { restingCrab } from './mood'
@@ -19,6 +20,12 @@ import type { Sky } from './sun'
 // the drawing made again: `crab` when the session starts or ends a turn, `skyStep` when the sun has moved on.
 const crab = atom({ plugin: 'savvy-progress', key: 'crab' } as const, restingCrab(0))
 const skyStep = atom({ plugin: 'savvy-progress', key: 'skyStep' } as const, '')
+// The chat pane's width in cells, as the app tells it beside the prompt (`floatColumns`): the world keeps its sun and
+// moon over the column the side panel leaves in view (backdrop-world.ts). Written only when it changes.
+const room = atom({ plugin: 'savvy-progress', key: 'room' } as const, 0)
+// The sky the backdrop shows (its phase, the sun's step, the weather), for the modz panel's village to show the same
+// one. Written only when it changes: a couple of times an hour.
+const shownSky = atom({ plugin: 'savvy-progress', key: 'sky' } as const, null as Sky | null)
 
 type Ui = Record<string, any>
 
@@ -31,7 +38,7 @@ const specOf = async ($: EngineInterface): Promise<BackdropSpec> => {
   const io = stripIo($)
   const at = await io.now()
 
-  return { sky: { ...skyOf(at, await io.place().catch(() => undefined)), weather: await io.weather().catch(() => undefined) }, mood: (await read($, crab)).mood, at }
+  return { sky: { ...skyOf(at, await io.place().catch(() => undefined)), weather: await io.weather().catch(() => undefined) }, mood: (await read($, crab)).mood, at, room: { cols: await read($, room) } }
 }
 
 // The drawing last made: kept while what it shows is the same, so the app keeps its frame and the loops go on.
@@ -58,7 +65,40 @@ function watch($: EngineInterface): void {
   })
 }
 
+// A drawing may not write state (it reads and answers): what it has to keep is written from the clock, at once after.
+function later($: EngineInterface, failure: string, write: () => Promise<void>): void {
+  $.clock.after(0, () => void write().catch((cause: unknown) => $.ui.log(`savvy-progress: ${failure}: ${String(cause)}`, { to: 'debug' })))
+}
+
+// The width last heard, so a redraw at the same width asks for no write.
+let heard: number | undefined
+
+// What the village is told: the sky as drawn, the sun's place in the backdrop's own steps.
+const toldOf = (sky: Sky): Sky => ({ phase: sky.phase, at: Math.round(sky.at * ARC_STEPS) / ARC_STEPS, ...(sky.weather === undefined ? {} : { weather: sky.weather }) })
+
+async function tell($: EngineInterface, sky: Sky): Promise<void> {
+  const told = toldOf(sky)
+  if (JSON.stringify(await read($, shownSky)) !== JSON.stringify(told)) await update($, shownSky, () => told)
+}
+
+// Hears the chat pane's width where the app asks what stands beside the prompt, and passes the ask on untouched:
+// registered before the foot scene's hook (register.tsx), so it hears every ask whatever that hook answers.
+function hearRoom(on: On): void {
+  on('ui.render', { component: 'BesidePrompt' } as never, async ($, e, next) => {
+    const cols = (e.props as { floatColumns?: unknown }).floatColumns
+    if (e.surface === 'desktop' && typeof cols === 'number' && cols > 0 && cols !== heard) {
+      heard = cols
+      later($, 'the chat`s width was not kept', async () => {
+        if ((await read($, room)) !== cols) await update($, room, () => cols)
+      })
+    }
+
+    return next(e)
+  }).catch(($, e, next) => next(e))
+}
+
 export function onBackdrop(on: On): void {
+  hearRoom(on)
   // `as never`: the types this is checked against (Claude Code 2.1.296) name no Backdrop.
   on('ui.render', { component: 'Backdrop' } as never, async ($, e, next) => {
     const ui = $.ui.resolve(e) as Ui
@@ -81,6 +121,7 @@ export function onBackdrop(on: On): void {
     if (drawn?.key !== key) {
       const shown = { ...spec, was: moving }
       drawn = { key, sky: spec.sky, source: isWorld ? worldSvg(shown) : backdropSvg(shown) }
+      later($, 'the panel was not told the sky', () => tell($, spec.sky))
     }
 
     return <Svg source={drawn.source} alt={t().backdropAlt} isInteractive />

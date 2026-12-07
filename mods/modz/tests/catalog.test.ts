@@ -149,7 +149,7 @@ test('transceiver gets a short line of its own, not its long English marketplace
   const long = 'Beta. Team chat inside Claude Code. On a private GitHub repo you share with your team.'
   setLang('tr')
   const tr = await loadCatalog({ ...market([local('transceiver')], { transceiver: { version: '1.0.0', description: long } }) })
-  expect(byName(tr.mods, 'transceiver')?.description).toBe('Ekip mesajı (deneme): sohbet ve bilgisayar arası')
+  expect(byName(tr.mods, 'transceiver')?.description).toBe('Deneme: sohbetler, bilgisayarlar arası ekip mesajı')
   setLang('en')
   const en = await loadCatalog({ ...market([local('transceiver')], { transceiver: { version: '1.0.0', description: long } }) })
   expect(byName(en.mods, 'transceiver')?.description).toBe('Team messages (beta): across chats and computers')

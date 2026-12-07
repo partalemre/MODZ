@@ -37,7 +37,7 @@ export const META: Record<string, Meta> = {
   'reflect-mod': { group: 'flow', summary: { en: 'Turns your corrections into CLAUDE.md rules', tr: "Düzeltmelerini CLAUDE.md kuralına çevirir" } },
   'refusal-card': { group: 'flow', summary: { en: 'Report a false safeguards flag in one press', tr: 'Yanlış güvenlik uyarısını tek basışta bildir' } },
   // Not given a group: it stays in 'other', where its row has always been.
-  transceiver: { group: 'other', summary: { en: 'Team messages (beta): across chats and computers', tr: 'Ekip mesajı (deneme): sohbet ve bilgisayar arası' } },
+  transceiver: { group: 'other', summary: { en: 'Team messages (beta): across chats and computers', tr: 'Deneme: sohbetler, bilgisayarlar arası ekip mesajı' } },
   'done-ping': { group: 'flow', summary: { en: 'A ping when a long turn ends or Claude waits', tr: "Uzun tur bitince ya da Claude beklerken bildirim" } },
 }
 

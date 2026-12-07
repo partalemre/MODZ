@@ -101,12 +101,10 @@ export function factsPic(project: Project, spec: { isWide: boolean; nowMs: numbe
 
 const HEAD_H = 28
 const HEAD_Y = 18
-// Room the way back takes at the left of the head line.
-const HEAD_RESERVE = 88
 
 // The count at the head of the list, its right edge on the rows' own.
 export function headPic(text: string, width: number): SvgPic {
-  const body = textEl({ x: width, y: HEAD_Y, text: fitText(text, width - HEAD_RESERVE, sans(12)), size: 12, paint: 'lo', anchor: 'end' })
+  const body = textEl({ x: width, y: HEAD_Y, text: fitText(text, width, sans(12)), size: 12, paint: 'lo', anchor: 'end' })
 
   return toPic({ body, width, height: HEAD_H, alt: text })
 }

@@ -238,7 +238,7 @@ export function withHome(ui: Ui, spec: { tree: RenderElement; goHome: () => void
 
   return (
     <Box flexDirection="column">
-      {HomeButton(ui, spec.goHome)}
+      {HomeButton(ui, spec.goHome, words().paneTitle)}
       {spec.tree}
     </Box>
   )

@@ -1171,7 +1171,10 @@ function HomeButton(ui, onPress, title) {
     plain: true,
     dimColor: true,
     onPress
-  }), null );
+  }), title === undefined || title === "" ? null : h(Text, {
+    key: "modz-page-title",
+    weight: "semibold"
+  }, title));
 }
 
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
@@ -2356,9 +2359,8 @@ function factsPic(project, spec) {
 }
 const HEAD_H$1 = 28;
 const HEAD_Y = 18;
-const HEAD_RESERVE = 88;
 function headPic(text, width) {
-  const body = textEl({ x: width, y: HEAD_Y, text: fitText(text, width - HEAD_RESERVE, sans(12)), size: 12, paint: "lo", anchor: "end" });
+  const body = textEl({ x: width, y: HEAD_Y, text: fitText(text, width, sans(12)), size: 12, paint: "lo", anchor: "end" });
   return toPic({ body, width, height: HEAD_H$1, alt: text });
 }
 const MAP_H = 84;
@@ -2772,16 +2774,12 @@ function headLine(ui, view, text) {
     }, text));
   return h(Box, {
     key: "line",
+    flexDirection: "column",
     alignSelf: "flex-start"
-  }, h(Svg, {
+  }, view.home, h(Svg, {
     key: "count",
     ...headPic(text, rowWidth(view.columns))
-  }), view.home === null ? null : h(Box, {
-    key: "home",
-    position: "absolute",
-    top: 0,
-    left: 0
-  }, view.home));
+  }));
 }
 function listHead(ui, view) {
   const { Box, Button, Text } = ui;
@@ -3188,7 +3186,7 @@ const register = (on) => {
       motion,
       acts: actionsOf($, snapshot),
       missing: (snapshot?.projects ?? []).filter(needsEstimate).length,
-      home: isHubOn ? HomeButton(ui, () => void goHome($)) : null,
+      home: isHubOn ? HomeButton(ui, () => void goHome($), words().title) : null,
       homeDir: kept.paths?.home ?? ""
     });
     return pinned(e, tree);

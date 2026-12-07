@@ -124,6 +124,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await $.command.run({ command: 'hub-on', args: '' })
     const pane = await $.ui.mount(paneOf(surface))
     expect(buttonsOf(await pane.drawn())[0]).toBe('modz-home')
+    expect(await pane.find({ type: 'Text', text: /^(Düşünme düzeyi|Thinking level)$/ })).toBeDefined()
     await pane.press({ key: 'modz-home' })
     expect(JSON.parse((await $.command.run({ command: 'hub-heard', args: '' })).text)).toHaveLength(1)
   })

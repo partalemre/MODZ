@@ -12,15 +12,16 @@ import type { Project } from '../types'
 
 const MAX_ROWS = 40
 
-// The way back and the count share one line, the count ending where the rows do.
+// The way back and the page's name, then the count ending where the rows do. The name made the way back too wide
+// to sit over the count's left end, as it did when it was "‹ modz" alone.
 function headLine(ui: Ui, view: PaneView, text: string) {
   const { Box, Text, Svg } = ui
   if (view.isText) return <Box key="line" flexDirection="column">{view.home as never}<Text dimColor>{text}</Text></Box>
 
   return (
-    <Box key="line" alignSelf="flex-start">
+    <Box key="line" flexDirection="column" alignSelf="flex-start">
+      {view.home as never}
       <Svg key="count" {...headPic(text, rowWidth(view.columns))} />
-      {view.home === null ? null : <Box key="home" position="absolute" top={0} left={0}>{view.home as never}</Box>}
     </Box>
   )
 }

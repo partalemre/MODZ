@@ -89,6 +89,7 @@ const pick = (table) => table[current];
 const EN = {
   eyebrow: "Handoff",
   title: "Handoff",
+  pageTitle: "Note for the next chat",
   hint: "A note for your next fresh chat",
   percent: (n) => `${n}%`,
   askHeadline: (n) => `The chat's memory is ${n}% full`,
@@ -163,6 +164,7 @@ const EN = {
 const TR = {
   eyebrow: "Devir",
   title: "Devir",
+  pageTitle: "Sonraki sohbete not",
   hint: "Bir sonraki temiz sohbet için not",
   percent: (n) => `%${n}`,
   askHeadline: (n) => `Sohbetin hafızası %${n} dolu`,
@@ -1981,16 +1983,20 @@ function HomeButton(ui, onPress, title) {
     plain: true,
     dimColor: true,
     onPress
-  }), null );
+  }), title === undefined || title === "" ? null : h(Text, {
+    key: "modz-page-title",
+    weight: "semibold"
+  }, title));
 }
-function withHome(ui, tree, onHome) {
+function withHome(ui, tree, home) {
+  const { onHome, title } = home === null || typeof home === "function" ? { onHome: home, title: undefined } : home;
   if (onHome === null)
     return tree;
   const { Box } = ui;
   return h(Box, {
     flexDirection: "column",
     rowGap: 1
-  }, HomeButton(ui, onHome), tree);
+  }, HomeButton(ui, onHome, title), tree);
 }
 
 const FIRST_PINNED = 1e9;
@@ -2312,7 +2318,7 @@ function hookPane(on, settings) {
         onDrop: (path) => pressed(io, () => drop(io, settings, path))()
       }
     });
-    return pinned(e, withHome(draw.ui, tree, isHubOn ? goHome : null));
+    return pinned(e, withHome(draw.ui, tree, { onHome: isHubOn ? goHome : null, title: words().pageTitle }));
   });
 }
 const register = (on, options) => {

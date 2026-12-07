@@ -23,7 +23,7 @@ const WAIT_GAP_MS = 15_000
 // Any two pings stand at least this far apart, so a question right before the end rings once.
 const PING_GAP_MS = 10_000
 const DISMISS_AFTER_MS = 20_000
-// What `/done-ping test` shows: a turn of 2dk 14sn that changed 3 files and passed its tests.
+// What `/done-ping test` shows: a turn of 2 dk 14 sn that changed 3 files and passed its tests.
 const SAMPLE = { durationMs: 134_000, files: 3, tests: 'pass' as const }
 // Notices that outrank this one on the shared line above the prompt.
 const cacheTaxNotice = { plugin: 'cache-tax', key: 'notice' } as const

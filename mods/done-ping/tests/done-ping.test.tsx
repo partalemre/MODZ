@@ -28,7 +28,7 @@ test('a short turn stays quiet, and the threshold is configurable', async ($, on
 
   const answer = await $.command.run({ command: 'done-ping', args: '10' } as any)
   await turn($, spy, 20_000)
-  expect(answer.text).toBe('done-ping: 10sn’den uzun süren turlarda haber verir')
+  expect(answer.text).toBe('done-ping: 10 sn’den uzun süren turlarda haber verir')
   expect(banners(spy)).toHaveLength(1)
 })
 
@@ -39,7 +39,7 @@ test('/done-ping turns it off', async ($, on) => {
   const answer = await $.command.run({ command: 'done-ping', args: '' } as any)
   await turn($, spy, 90_000)
 
-  expect(answer.text).toBe('done-ping kapalı · 60sn’den uzun turlarda')
+  expect(answer.text).toBe('done-ping kapalı · 60 sn’den uzun turlarda')
   expect(banners(spy)).toHaveLength(0)
 })
 
@@ -171,7 +171,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await turn($, spy, 75_000)
     const ui = await $.ui.mount(bandOf(surface) as any)
 
-    const line = `Tur bitti · testler ${surface === 'desktop' ? 'başarısız' : 'geçti'} · 2 dosya değişti · 1dk 15sn`
+    const line = `Tur bitti · testler ${surface === 'desktop' ? 'başarısız' : 'geçti'} · 2 dosya değişti · 1 dk 15 sn`
     const drawn = JSON.stringify(await ui.drawn())
     if (surface === 'desktop') expect(drawn).toContain(`"alt":"${line}"`)
     else expect(await ui.find({ type: 'Text', text: line })).toBeDefined()
@@ -187,7 +187,7 @@ for (const surface of ['terminal', 'desktop'] as const) {
     await turn($, spy, 75_000)
     const ui = await $.ui.mount(bandOf(surface) as any)
 
-    const line = 'Tur bitti · testler başarısız · 2 dosya değişti · 1dk 15sn'
+    const line = 'Tur bitti · testler başarısız · 2 dosya değişti · 1 dk 15 sn'
     if (surface === 'desktop') {
       const svg = (await ui.find({ type: 'Svg' })) as any
       expect(svg?.props?.alt).toBe(line)

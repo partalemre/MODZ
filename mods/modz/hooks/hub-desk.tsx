@@ -188,19 +188,29 @@ function villageLine(ui: Ui, view: HubView, counts: Counts | null) {
   )
 }
 
-// One line for each crab of the village: its number in its tag's colour, whose chat it is and what that chat is doing,
-// so the picture never has to be hovered to be read.
-function villageRows(ui: Ui, rows: readonly VillageRow[]) {
-  const { Text } = ui
+// A few lines for each crab of the village, so the picture never has to be hovered to be read: its number in its tag's
+// colour and its chat's name, then what that chat is doing (in the waiting colour when it waits on the person), then
+// each helper at work there and what it does.
+function villageRow(ui: Ui, row: VillageRow, i: number) {
+  const { Box, Text } = ui
+  const words = hubWords().village
+  const more = row.more > 0 ? [<Text key="more" dimColor>{`  ${words.moreHelpers(row.more)}`}</Text>] : []
 
-  return rows.map(row => (
-    <Text key={`village-row-${row.tag}`} maxLines={2}>
-      <Text bold color={row.color}>{`${row.tag} `}</Text>
-      <Text bold>{row.title}</Text>
-      <Text dimColor={!row.isWaiting} color={row.isWaiting ? 'warning' : undefined}>{` · ${row.said}`}</Text>
-    </Text>
-  ))
+  return (
+    <Box key={`village-row-${i}`} flexDirection="column">
+      <Text key="name" maxLines={2}>
+        {row.tag > 0 ? <Text bold color={row.color}>{`${row.tag} `}</Text> : ''}
+        <Text bold>{row.title}</Text>
+        {row.isMain ? <Text dimColor>{` · ${words.thisChatTag}`}</Text> : ''}
+      </Text>
+      <Text key="said" maxLines={2} dimColor={!row.isWaiting} color={row.isWaiting ? 'warning' : undefined}>{row.said}</Text>
+      {row.helpers.map((line, k) => <Text key={`helper-${k}`} maxLines={1} dimColor>{`  ${line}`}</Text>)}
+      {more}
+    </Box>
+  )
 }
+
+const villageRows = (ui: Ui, rows: readonly VillageRow[]) => rows.map((row, i) => villageRow(ui, row, i))
 
 function villageArea(ui: Ui, view: HubView) {
   const { Box, Svg } = ui
@@ -208,7 +218,7 @@ function villageArea(ui: Ui, view: HubView) {
   if (!village) return null
 
   return (
-    <Box key="village-area" flexDirection="column">
+    <Box key="village-area" flexDirection="column" rowGap={1}>
       <Svg key="village" source={village.source} alt={village.alt} width={village.width} height={village.height} isInteractive />
       {villageRows(ui, village.rows)}
       {villageLine(ui, view, village.counts)}

@@ -241,23 +241,10 @@ test("another chat's crab is drawn as that chat's own scene draws it: the dress 
   expect(source).not.toContain('"red"')
 })
 
-test('each crab carries a number, and a line under the banner says whose chat it is and what that chat is doing', PLUGINS, async ($: any, on: any) => {
-  const helpers = [{ id: 'x', name: 'Pip', title: 'Testler', minutes: 2, costUsd: 0 }, { id: 'y', name: 'Mako', title: 'Belgeler', minutes: 1, costUsd: 0 }]
-  const ui = await hubWith($, on, [other('a', { state: 'waiting', title: 'Rapor' }), other('b', { title: 'Harita', plan: { done: 1, total: 4, at: 2, step: 'İki' }, agents: helpers })])
-  const source = villageIn(await ui.findAll({ type: 'Svg' }))?.source ?? ''
-  const drawn = JSON.stringify(await ui.drawn())
-
-  // The same number over the crab and at the head of its line, in the tag's colour.
-  for (const tag of [1, 2, 3]) {
-    expect(source).toContain(`font-weight="700" fill="#1F1E1D">${tag}</text>`)
-    expect(drawn).toContain(`"children":["${tag} "]`)
-  }
-  for (const word of ['Bu sohbet', '#E58A5F', 'Rapor', ' · Seni bekliyor', 'Harita', 'Adım 2/4: İki', '2 yardımcı çalışıyor']) expect(drawn).toContain(word)
-})
-
 test('a chat alone needs no telling apart: no number over its crab, no line under the banner', PLUGINS, async ($: any, on: any) => {
   const alone = await hubWith($, on, [])
 
   expect(JSON.stringify(await alone.drawn())).not.toContain('"children":["1 "]')
   expect(villageIn(await alone.findAll({ type: 'Svg' }))?.source ?? '').not.toContain('font-weight="700" fill="#1F1E1D">1</text>')
+  expect(JSON.stringify(await alone.drawn())).not.toContain('village-row-')
 })

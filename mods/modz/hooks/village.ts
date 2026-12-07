@@ -4,7 +4,7 @@
 // state and its step in words. savvy-progress' own pure drawing is used, as on the Agents page (pages/agents.tsx).
 // Nothing here ticks: the clock comes in whole minutes, so the same facts give the same source and the app keeps its
 // frame. The land's sway and twinkle are left out, so a resting village is a still picture (rule D).
-import { planIn, sharedPlanOf } from '../../savvy-progress/hooks/chats'
+import { planIn, sharedOf, sharedPlanOf } from '../../savvy-progress/hooks/chats'
 import { crab } from '../../savvy-progress/hooks/crabs'
 import type { CrabOptions } from '../../savvy-progress/hooks/crabs'
 import { isWorking } from '../../savvy-progress/hooks/crew-state'
@@ -21,13 +21,16 @@ import { hubWords } from './words'
 export type ChatState = 'working' | 'waiting' | 'idle'
 /** What a chat's crab wears: this chat's as on its strip, another chat's everyday outfit in its own colours (rule G). */
 export type Dress = Pick<CrabOptions, 'costume' | 'accent' | 'look'>
+/** A helper agent at work in a chat: its name and what it was sent to do. */
+export type Helper = { name: string; title: string }
 /** `step`: the plan's step under way, counted from 1, when the chat has a plan; `minutes`: how long in `state`, when
- *  told; `helpers`: how many helper agents it has at work. */
-export type VillageChat = { id: string; title: string; state: ChatState; minutes: number | null; done: number; total: number; step: { at: number; subject: string } | null; isMain: boolean; dress: Dress; helpers: number }
+ *  told; `helpers`: its helper agents at work. */
+export type VillageChat = { id: string; title: string; state: ChatState; minutes: number | null; done: number; total: number; step: { at: number; subject: string } | null; isMain: boolean; dress: Dress; helpers: Helper[] }
 export type VillageFacts = { width: number; now: number; chats: readonly VillageChat[] }
 export type Counts = { chats: number; working: number; waiting: number }
-/** One chat's line under the banner: the number its crab carries, in that tag's colour, its name and what it is doing. */
-export type VillageRow = { tag: number; color: string; title: string; said: string; isWaiting: boolean }
+/** One chat's lines under the banner: the number its crab carries (0: none, a chat alone), in that tag's colour, its
+ *  name (`isMain`: followed by a quiet "this chat"), what it is doing, and one line per helper, the rest in `more`. */
+export type VillageRow = { tag: number; color: string; title: string; isMain: boolean; said: string; isWaiting: boolean; helpers: string[]; more: number }
 /** `counts`: what the line under the banner says (`countsOf`); `rows`: one line for each crab drawn, none for a chat alone. */
 export type Banner = { source: string; alt: string; width: number; height: number; counts: Counts | null; rows: VillageRow[] }
 /** savvy-progress' and plan-steps' values as the hub reads them: anything not in their shape is left out. */
@@ -48,7 +51,8 @@ const RADIUS = 10
 // the same number in the same colour: bright enough for a dark sky, dark enough under the number for a light one.
 const TAGS = ['#E58A5F', '#7FB6E8', '#6FC593', '#B19CF3', '#E9B949', '#E07BC0']
 const TAG = { w: 12, h: 10, over: 3, size: 8.5, ink: '#1F1E1D' }
-const ROW_TITLE_MAX = 26
+// Helper lines under a chat's row at most; the rest are counted.
+const ROW_HELPERS_MAX = 3
 const STATES: readonly ChatState[] = ['working', 'waiting', 'idle']
 const SCHEME = '<style>:root{color-scheme:light dark}</style>'
 // As the catalog pane measures it (pane.tsx): about 9 px a column; the hub's tree pads one column on each side.
@@ -93,7 +97,8 @@ function mainOf(kept: Kept, now: number): VillageChat {
   const since = self?.since
   const minutes = typeof since === 'number' ? minutesOf((now - since) / MINUTE_MS) : null
 
-  const helpers = (listOf(kept.agents) as Run[]).filter(run => run.isMain !== true && isWorking(run)).length
+  // Said as the others are told it (savvy-progress' `sharedOf`), so both kinds of chat read alike.
+  const helpers = sharedOf(listOf(kept.agents) as never).map(({ name, title }) => ({ name, title }))
 
   return { id: main?.id ?? 'main', title: textOf(self?.title), state: stateOf(self, main), minutes, ...placedBy(sharedPlanOf(kept.tasks)), isMain: true, dress, helpers }
 }
@@ -108,7 +113,7 @@ const otherOf = (chat: Obj): VillageChat => ({
   ...placedBy(planIn(chat.plan)),
   isMain: false,
   dress: dressIn(chat.dress, textOf(chat.title)) ?? restingDress(undefined),
-  helpers: listOf(chat.agents).length,
+  helpers: listOf(chat.agents).map(agent => ({ name: textOf(agent.name), title: textOf(agent.title) })),
 })
 
 /** The chats to draw, this one first; the others of this project as savvy-progress keeps them, waiting ones first. */
@@ -156,16 +161,24 @@ const nameOf = (chat: VillageChat): string => {
   return chat.title === '' ? words.thisChat : words.thisChatNamed(chat.title)
 }
 
-/** A chat's line under the banner: what it is doing and for how long, its step, its helpers at work. */
+/** A chat's lines under the banner: its name, what it is doing and for how long with its step, its helpers at work. */
 export function rowOf(chat: VillageChat, tag: number): VillageRow {
   const words = hubWords().village
   const step = chat.step === null ? [] : [words.step(chat.step.at, chat.total, chat.step.subject)]
-  const helpers = chat.helpers > 0 ? [words.helpers(chat.helpers)] : []
+  const helpers = chat.helpers.slice(0, ROW_HELPERS_MAX).map(helper => words.helperLine(helper.name, helper.title))
+  // This chat with no name yet is called what it is, and then needs no "this chat" after it.
+  const isUnnamed = chat.isMain && chat.title === ''
+  const title = isUnnamed ? words.thisChat : chat.title
 
-  // The line is short: this chat by what it is, another by the start of its name, so what it is doing fits beside it.
-  const title = chat.isMain ? words.thisChat : chat.title.length > ROW_TITLE_MAX ? `${chat.title.slice(0, ROW_TITLE_MAX - 1).trimEnd()}…` : chat.title
+  return { tag, color: tag > 0 ? TAGS[(tag - 1) % TAGS.length] ?? '' : '', title, isMain: chat.isMain && !isUnnamed, said: [stateLine(chat), ...step].join(' · '), isWaiting: chat.state === 'waiting', helpers, more: chat.helpers.length - helpers.length }
+}
 
-  return { tag, color: TAGS[(tag - 1) % TAGS.length] ?? '', title, said: [stateLine(chat), ...step, ...helpers].join(' · '), isWaiting: chat.state === 'waiting' }
+// Rows say whose crab is whose, and who helps each chat: a chat alone gets its row only for its helpers, untagged.
+function rowsOf(shown: readonly VillageChat[]): VillageRow[] {
+  const isCrowd = shown.length > 1
+  if (!isCrowd && shown.every(chat => chat.helpers.length === 0)) return []
+
+  return shown.map((chat, i) => rowOf(chat, isCrowd ? i + 1 : 0))
 }
 
 // The numbered tag over a crab's head, in the crab's own coordinates.
@@ -240,5 +253,5 @@ export function villageSvg(facts: VillageFacts): Banner {
   // One group holds the crabs and their hit areas: a hovered area lifts its crab (hopCss) only inside a shared group.
   const body = `${SCHEME}${CARD_CSS}${hopCss(keys)}<defs>${CARD_DEFS}${clip}</defs><g><g clip-path="url(#vw)">${world}${moreText(more, width)}</g>${order.map(one => one.hover).join('')}</g>`
 
-  return { source: fitted(paneSvg(width, BANNER_H, body), width), alt: altOf(shown, more), width, height: BANNER_H, counts: countsOf(facts.chats), rows: isCrowd ? shown.map((chat, i) => rowOf(chat, i + 1)) : [] }
+  return { source: fitted(paneSvg(width, BANNER_H, body), width), alt: altOf(shown, more), width, height: BANNER_H, counts: countsOf(facts.chats), rows: rowsOf(shown) }
 }

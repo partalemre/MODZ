@@ -443,18 +443,18 @@ type HubCard = { pane: string; detail: string; tone: HubTone; at: number
 | agents | savvy-progress | Ajanlar |
 | files | filetree | Dosyalar |
 | plan | plan-steps | Plan |
-| transceiver | transceiver | Transceiver (Beta) |
+| transceiver | transceiver | Ekip mesajları ("Deneme" rozetiyle) |
 | tests | test-badge | Testler |
 | checkpoints | checkpoint | Geri dönüş noktaları |
-| replay | replay-theater | Tekrar |
+| replay | replay-theater | Son turu izle |
 | usage | hud-pro | Kullanım |
 | effort | effort-router | Düşünme düzeyi |
-| handoff | handoff | Devir |
+| handoff | handoff | Sonraki sohbete not |
 | skins | skins | Görünüm |
 | modz-mods | modz | Modlar (modz'un ikinci paneli) |
 | reflect-ideas | reflect-mod | Fikirler (hub satırı yok; `/mine` açar) |
 
-`detail` tek satır, ≤40 karakter, Türkçe, ölçülmüş gerçek ("2 ajan çalışıyor", "41/42 geçti", "3/9 adım"); bilinmiyorsa
+`detail` tek satır, Türkçe, kısa; sözcükler bütün çizilir ve kayar (§10.5), hub yalnız 200 karakterde keser (hub.ts `DETAIL_MAX`), ölçülmüş gerçek ("2 ajan çalışıyor", "41/42 geçti", "3/9 adım"); bilinmiyorsa
 boş dize. Panel başlıkları tabloda yazıldığı gibidir; iki sekme aynı adı taşımaz.
 
 ## 10. Sade dil

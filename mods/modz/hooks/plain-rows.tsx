@@ -18,9 +18,6 @@ import type { Open } from './plain-open'
 import { peekOf } from './plain-peek'
 import type { Peek } from './plain-peek'
 import type { AgentFacts } from './plain-peek-agent'
-import { wireInspect } from './plain-inspect'
-import { noteRecent, scopeOf } from './plain-recent'
-import type { Recent } from './plain-recent'
 import { agentsOf, isCarded } from './plain-agents'
 import { escaped, hrefOf, stepMarkdown } from './plain-links'
 import { fileOf, isTold, stateOf, trailOf } from './plain-trail'
@@ -29,9 +26,8 @@ import type { Step, StepFile, StepState, ToldCall } from './plain-trail'
 type On = Parameters<Register>[0]
 type Options = Parameters<Register>[1]
 type Ui = Record<string, any>
-// `agents`: what savvy-progress keeps of each helper's run, by its call's id; `recent`: the cards the rows drawn now
-// hand the modz panel's inspector (plain-recent.ts).
-type Draw = { ui: Ui; isText: boolean; agents: Map<string, AgentFacts>; recent: Recent[] }
+// `agents`: what savvy-progress keeps of each helper's run, by its call's id.
+type Draw = { ui: Ui; isText: boolean; agents: Map<string, AgentFacts> }
 // A step's detail: its card's content, the call it is for, whether it is open, and what its presses do.
 type Detail = { id: string; peek: Peek; open: Open; onToggle: () => void; onKeep: () => void; onCopy?: (press: unknown) => void }
 
@@ -68,7 +64,6 @@ async function detailOf($: EngineInterface, draw: Draw, step: Step): Promise<Det
   if (draw.isText || step.call === undefined || id === undefined) return null
   const peek = peekOf(step.call, lang(), draw.agents.get(id))
   if (peek === null) return null
-  draw.recent.push({ id, peek })
   const copy = peek.copy
   const onCopy = copy === undefined ? {} : { onCopy: (press: unknown) => void copied($, copy, press) }
 
@@ -141,7 +136,7 @@ function stepLine(draw: Draw, step: Step, opts: RowOpts): RenderElement {
   const tail = [step.count > 1 ? `×${step.count}` : '', hasEnd ? endOf(step.state) : ''].filter(Boolean).join(' ')
 
   return (
-    <Box key={`${key}-line`} flexDirection="row" alignItems={draw.isText ? 'center' : 'flex-start'} columnGap={1} hover={detail === null ? undefined : { scope: scopeOf(detail.id) }}>
+    <Box key={`${key}-line`} flexDirection="row" alignItems={draw.isText ? 'center' : 'flex-start'} columnGap={1}>
       {iconOf(draw, step, hasFrame)}
       <Box flexShrink={1}>{wordsOf(draw, step, { key, detail })}</Box>
       {tail === '' ? null : <Box flexShrink={0}><Text color={MARK_KEY[step.state]} dimColor={MARK_KEY[step.state] === undefined}>{tail}</Text></Box>}
@@ -162,12 +157,11 @@ function stepRow(draw: Draw, said: Step, opts: RowOpts): RenderElement {
   )
 }
 
-// The engine's row and our lines under it; `scope`: the hover group of the row's one card, so the pointer anywhere on
-// the row, the engine's part included, shows that card in the modz panel. A Box adds no height.
-function under(draw: Draw, row: RenderElement, at: { trail: RenderElement[]; scope?: string }): RenderElement {
+// The engine's row and our lines under it. A Box adds no height.
+function under(draw: Draw, row: RenderElement, trail: RenderElement[]): RenderElement {
   const { Box } = draw.ui
 
-  return <Box flexDirection="column" hover={at.scope === undefined ? undefined : { scope: at.scope }}>{row}{at.trail}</Box>
+  return <Box flexDirection="column">{row}{trail}</Box>
 }
 
 // The output's first line is raw text, not a sentence: on the desktop it wraps, kept to a few rows.
@@ -191,7 +185,7 @@ async function callTrail($: EngineInterface, draw: Draw, call: ToldCall): Promis
   const isShown = detail === null || detail.open === '' || isSaidAbove
   const result = isShown ? resultLine(call, lang(), { isWhole: !draw.isText }) : ''
   // Where the engine's row already says the step, our line is left out; the opener then rides on the result line,
-  // and with no result line there is none (the panel's inspector still shows the card on hover).
+  // and with no result line there is none.
   const told = isSaidAbove ? [] : [stepRow(draw, { ...step, text, note: '', files }, { key: 'plain-0', hasEnd, hasFrame: true, detail })]
 
   return [...told, ...resultRow(draw, result, isSaidAbove ? detail : null)]
@@ -229,15 +223,7 @@ async function drawOf($: any, e: any, calls: readonly { tool: string }[]): Promi
   const ui = $.ui.resolve(e) as Ui
   const isText = e.surface === 'terminal' || !('Svg' in ui)
 
-  return { ui, isText, agents: isText ? new Map() : await agentsOf($, calls), recent: [] }
-}
-
-// A helper agent's call that savvy-progress draws a card for (under the row, or as a crab on the message box) gets
-// no line and no opener of ours; resting the pointer on its row still shows its card in the panel.
-async function agentScope($: EngineInterface, draw: Draw, call: ToldCall): Promise<string | undefined> {
-  const detail = await detailOf($, draw, stepOfCall(call))
-
-  return detail === null ? undefined : scopeOf(detail.id)
+  return { ui, isText, agents: isText ? new Map() : await agentsOf($, calls) }
 }
 
 export function wirePlainRows(on: On, options: Options): void {
@@ -248,12 +234,11 @@ export function wirePlainRows(on: On, options: Options): void {
     const row = await next(e)
     const draw = await drawOf($, e, [e.props])
     if (!isTold(e.props.tool)) return row
+    // A helper agent's call that savvy-progress draws a card for (under the row, or as a crab) gets no line of ours.
     const isCard = !draw.isText && isCarded(e.props, draw.agents)
     const trail = isCard ? [] : await callTrail($, draw, e.props)
-    const scope = isCard ? await agentScope($, draw, e.props) : draw.recent.map(one => scopeOf(one.id))[0]
-    noteRecent(draw.recent)
 
-    return trail.length === 0 && scope === undefined ? row : pinned(e, under(draw, row, { trail, scope }))
+    return trail.length === 0 ? row : pinned(e, under(draw, row, trail))
   }).catch(($, e, next) => next(e))
 
   // A run folded into one line tells its steps under it; unfolded, each row tells its own.
@@ -262,10 +247,7 @@ export function wirePlainRows(on: On, options: Options): void {
     if (e.props.isExpanded) return row
     const draw = await drawOf($, e, e.props.calls)
     const trail = await groupTrail($, draw, e.props.calls)
-    noteRecent(draw.recent)
 
-    return trail.length === 0 ? row : pinned(e, under(draw, row, { trail }))
+    return trail.length === 0 ? row : pinned(e, under(draw, row, trail))
   }).catch(($, e, next) => next(e))
-
-  wireInspect(on)
 }

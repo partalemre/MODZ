@@ -445,7 +445,7 @@ function candidates(cards, presence) {
   return [...known, ...guests].map((entry) => ({ entry, card: own(entry) }));
 }
 const panedOf = (rows) => rows.map((row) => ({ ...row, pane: row.entry.pane }));
-function rowsOf$3(cards, presence, layout = EMPTY_LAYOUT) {
+function rowsOf$2(cards, presence, layout = EMPTY_LAYOUT) {
   const shown = arrange(panedOf(candidates(cards, presence)), layout).filter((row) => !isHidden(layout, row.pane));
   return shown.map(({ entry, card }, i) => ({ entry, card, hotkey: HOTKEYS[i] ?? null }));
 }
@@ -2275,12 +2275,12 @@ function hubIconSvg(spec) {
 
 const FILL = /<rect\b[^>]*\bdata-m-fill\b[^>]*>/g;
 const DONE$1 = /<path\b[^>]*\bdata-m-done\b[^>]*>/g;
-const WIDTH$5 = /\swidth="([\d.]+)"/;
+const WIDTH$4 = /\swidth="([\d.]+)"/;
 const CLASS = /\sclass="([^"]*)"/;
 const STYLE = /\sstyle="([^"]*)"/;
 const MIN_RATIO_STEP = 0.02;
 const RATIO_DIGITS = 3;
-const widthOf$2 = (tag) => Number(WIDTH$5.exec(tag)?.[1] ?? 0);
+const widthOf$2 = (tag) => Number(WIDTH$4.exec(tag)?.[1] ?? 0);
 function withClass(tag, name, extra = "") {
   const tagged = CLASS.test(tag) ? tag.replace(CLASS, (_, classes) => ` class="${classes} ${name}"`) : tag.replace(/\s*\/?>$/, ` class="${name}"$&`);
   return tagged.replace(/\s*\/?>$/, `${extra}$&`);
@@ -2422,160 +2422,6 @@ function firstRun(ui, view) {
     variant: "primary",
     onPress: () => view.actions.onOpen(MODS_PANE)
   })));
-}
-
-const TONE_BG = { removed: "diffRemovedDimmed", added: "diffAddedDimmed", plain: undefined, quiet: undefined, error: undefined };
-const END_KEY = { done: "success", failed: "error", stopped: undefined, live: "claude" };
-const NUM_CELLS$1 = 4;
-const WORDS$a = {
-  en: { copy: "Copy command", keep: "Keep open", kept: "stays open", ends: { done: "✓ done", failed: "✗ did not work", stopped: "— stopped halfway", live: "● under way" } },
-  tr: { copy: "Komutu kopyala", keep: "Açık tut", kept: "açık kalacak", ends: { done: "✓ bitti", failed: "✗ başarısız oldu", stopped: "— yarıda kesildi", live: "● sürüyor" } }
-};
-function lineOf$1(ui, line, key) {
-  const { Text } = ui;
-  return h(Text, {
-    key,
-    backgroundColor: TONE_BG[line.tone],
-    color: line.tone === "error" ? "error" : undefined,
-    dimColor: line.tone === "quiet"
-  }, line.num === undefined ? null : h(Text, {
-    dimColor: true
-  }, `${String(line.num).padStart(NUM_CELLS$1)} `), line.label === undefined ? null : h(Text, {
-    dimColor: true
-  }, `${line.label}  `), line.text);
-}
-function codeOf(ui, part, key) {
-  const { Markdown } = ui;
-  const text = part.lines.map((line) => line.text).join(`
-`);
-  const fence = "`".repeat(Math.max(3, ...[...text.matchAll(/`+/g)].map((run) => run[0].length + 1)));
-  return h(Markdown, {
-    key,
-    text: `${fence}sh
-${text}
-${fence}`
-  });
-}
-function partOf(ui, part, at) {
-  const { Box, Text } = ui;
-  const isCode = part.isCode === true && !at.isPlain && ui.Markdown !== undefined;
-  return h(Box, {
-    key: at.key,
-    flexDirection: "column",
-    marginTop: 1
-  }, part.title === "" ? null : h(Text, {
-    dimColor: true
-  }, part.title), isCode ? codeOf(ui, part, `${at.key}-code`) : part.lines.map((line, i) => lineOf$1(ui, line, `${at.key}-${i}`)));
-}
-function controls(ui, at) {
-  const { Box, Button, Text } = ui;
-  const { actions, words } = at;
-  return h(Box, {
-    key: `${at.id}-acts`,
-    flexDirection: "row",
-    columnGap: 1,
-    marginTop: 1
-  }, actions.onCopy === undefined ? null : h(Button, {
-    key: `${at.id}-copy`,
-    label: words.copy,
-    plain: true,
-    dimColor: true,
-    onPress: actions.onCopy
-  }), h(Button, {
-    key: `${at.id}-keep`,
-    label: words.keep,
-    plain: true,
-    dimColor: true,
-    onPress: actions.onKeep
-  }), actions.isKept ? h(Text, {
-    dimColor: true
-  }, `· ${words.kept}`) : null);
-}
-function peekCard(ui, peek, at) {
-  const { Box, Text } = ui;
-  const endKey = END_KEY[peek.end];
-  const words = WORDS$a[at.lang];
-  return h(Box, {
-    key: `${at.id}-card`,
-    flexDirection: "column",
-    borderStyle: "round",
-    borderColor: "subtle",
-    paddingX: 1
-  }, h(Text, null, h(Text, {
-    dimColor: true
-  }, `${peek.mark} `), h(Text, {
-    bold: true
-  }, peek.head), h(Text, {
-    dimColor: true
-  }, "  "), h(Text, {
-    color: endKey,
-    dimColor: endKey === undefined
-  }, words.ends[peek.end]), peek.fact === "" ? null : h(Text, {
-    dimColor: true
-  }, ` · ${peek.fact}`)), peek.file === undefined ? null : h(Text, {
-    key: `${at.id}-file`
-  }, h(Text, {
-    bold: true
-  }, peek.file.name), h(Text, {
-    color: "diffAdded"
-  }, `  +${peek.file.added}`), h(Text, {
-    color: "diffRemoved"
-  }, ` −${peek.file.removed}`)), peek.parts.map((part, i) => partOf(ui, part, { key: `${at.id}-p${i}`, isPlain: at.actions === undefined })), at.actions === undefined ? null : controls(ui, { id: at.id, actions: at.actions, words }));
-}
-
-const RECENT_MAX = 24;
-const SCOPE_MAX = 64;
-const scopeOf = (id) => `peek-${id}`.slice(0, SCOPE_MAX);
-const kept$1 = [];
-let version = 0;
-function noteRecent(entries) {
-  for (const entry of entries) {
-    const at = kept$1.findIndex((one) => one.id === entry.id);
-    if (at < 0)
-      kept$1.push(entry);
-    else if (JSON.stringify(kept$1[at]?.peek) !== JSON.stringify(entry.peek))
-      kept$1[at] = entry;
-    else
-      continue;
-    version += 1;
-  }
-  if (kept$1.length > RECENT_MAX)
-    kept$1.splice(0, kept$1.length - RECENT_MAX);
-}
-const recentNow = () => ({ cards: kept$1, version });
-
-const INSPECT_KEY = "peek-inspector";
-const WIDTH$4 = { most: 48, least: 30, edge: 2 };
-const ROWS = { most: 30, frame: 3, part: 2 };
-const PLAIN_UI = { Box: "Box", Text: "Text" };
-const PROPS_MOST = 95000;
-const fitting = (cards) => cards.length > 0 && JSON.stringify(cards).length > PROPS_MOST ? fitting(cards.slice(1)) : cards;
-const rowsOf$2 = (peek) => ROWS.frame + (peek.file === undefined ? 0 : 1) + peek.parts.reduce((sum, part) => sum + part.lines.length + ROWS.part, 0);
-function inspectProps(columns) {
-  const { cards, version } = recentNow();
-  const width = Math.max(WIDTH$4.least, Math.min(WIDTH$4.most, columns - WIDTH$4.edge));
-  const rows = Math.min(ROWS.most, Math.max(0, ...cards.map((one) => rowsOf$2(one.peek))));
-  const drawn = cards.map((one) => ({ scope: scopeOf(one.id), tree: peekCard(PLAIN_UI, one.peek, { id: `inspect-${one.id}`, lang: lang$2() }) }));
-  return { version, width, rows, cards: fitting(drawn) };
-}
-function inspector(ui, columns) {
-  const { Client } = ui;
-  if (Client === undefined)
-    return null;
-  return h(Client, {
-    key: INSPECT_KEY,
-    module: "./plain-inspect-client.tsx",
-    props: inspectProps(columns)
-  });
-}
-function wireInspect(on) {
-  on("ui.message", { element: "peek-inspector" }, async ($, e, next) => {
-    if (typeof e.data !== "object" || e.data === null)
-      return next(e);
-    const asked = e.data;
-    const columns = typeof asked.columns === "number" && asked.columns > 0 ? asked.columns : WIDTH$4.most + WIDTH$4.edge;
-    return asked.version === recentNow().version ? {} : { props: inspectProps(columns) };
-  });
 }
 
 const TONE_COLOR = { bad: "error", warn: "warning" };
@@ -2828,7 +2674,7 @@ function desktopTree$1(ui, view) {
     ...motion$5.pic("hub-mark", mark)
   }), view.meta === "" ? null : h(Text, {
     dimColor: true
-  }, view.meta)), villageArea(ui, view), nowArea(ui, view), firstRun(ui, view), groupsOf$2(view).map((group) => section(ui, view, group)), editBar(ui, view), inspector(ui, view.columns));
+  }, view.meta)), villageArea(ui, view), nowArea(ui, view), firstRun(ui, view), groupsOf$2(view).map((group) => section(ui, view, group)), editBar(ui, view));
 }
 
 const linesOf$1 = (item) => item.more > 0 ? [...item.lines, { label: hubWords().more(item.more), value: "" }] : item.lines;
@@ -4950,7 +4796,7 @@ const KIND_ICON = {
   plan: "list",
   service: "plug"
 };
-const WORDS$9 = {
+const WORDS$a = {
   read: ["look", "inceleme"],
   search: ["search", "arama"],
   edit: ["change", "değişiklik"],
@@ -4967,7 +4813,7 @@ const WORDS$9 = {
   plan: ["plan", "plan"],
   service: ["connected service", "bağlı servis"]
 };
-const kindWord = (kind, lang) => WORDS$9[kind][lang === "tr" ? 1 : 0];
+const kindWord = (kind, lang) => WORDS$a[kind][lang === "tr" ? 1 : 0];
 const TOOL_KIND = {
   Read: "read",
   NotebookRead: "read",
@@ -5524,7 +5370,7 @@ function plainCall(tool, input, lang) {
 
 const fold = (text) => text.normalize("NFC").replace(/İ/g, "i").toLowerCase().replace(/ı/g, "i");
 const stems = (...list) => list.length === 0 ? /(?!)/ : new RegExp(`(?<![\\p{L}\\p{N}])(?:${list.map((stem) => fold(stem).replace(/\$$/, "(?![\\p{L}\\p{N}])")).join("|")})`, "u");
-const WORDS$8 = [
+const WORDS$9 = [
   ["guard", stems("secur", "güvenli", "vulnerab", "secret", "leak", "sızıntı", "sızdır", "cve$", "xss$", "csrf$", "sql injection", "prompt injection", "pentest", "exploit", "безопас", "уязвим"), stems(), stems("permission", "izin", "auth$", "gizli")],
   [
     "review",
@@ -5614,7 +5460,7 @@ const BRIEF_OPENING = 300;
 const LABEL = /^\s*([^\s:]+(?:\s+[^\s:]+)?)\s*:\s*([\s\S]*)$/;
 function addWords(score, text, share) {
   const folded = fold(text);
-  for (const [trade, ...tiers] of WORDS$8) {
+  for (const [trade, ...tiers] of WORDS$9) {
     const points = tiers.reduce((sum, words, i) => sum + (words.test(folded) ? TIERS[i] ?? 0 : 0), 0);
     if (points)
       score.set(trade, (score.get(trade) ?? 0) + points * share);
@@ -5634,7 +5480,7 @@ function tradeOfTask(who) {
 function bestOf(score) {
   let best;
   let top = 0;
-  for (const [trade] of WORDS$8) {
+  for (const [trade] of WORDS$9) {
     if ((score.get(trade) ?? 0) > top)
       [best, top] = [trade, score.get(trade) ?? 0];
   }
@@ -10293,8 +10139,8 @@ const TR$4 = {
   runningFor: (span) => `${span} sürüyor`,
   from: (source) => `Kaynak: ${source}`
 };
-const WORDS$7 = { en: EN$4, tr: TR$4 };
-const words$2 = () => pick$4(WORDS$7);
+const WORDS$8 = { en: EN$4, tr: TR$4 };
+const words$2 = () => pick$4(WORDS$8);
 
 const MARKERS = { task: "task", görev: "task", step: "step", adım: "step", phase: "phase", aşama: "phase" };
 const markerOf = (word) => MARKERS[word.toLocaleLowerCase("tr")] ?? "";
@@ -13077,8 +12923,8 @@ const TR$2 = {
   pastLine: (spec) => [`${spec.active}/${spec.range} kullanılan gün`, `${spec.sessions} oturum`, `${spec.tokens} token okunup yazıldı`, `${spec.cache} hazır tutulan`, spec.model === null ? "" : `çoğunlukla ${spec.model}`].filter((part) => part !== "").join(" · "),
   dayTokens: (day, tokens) => `${day}: ${tokens} token`
 };
-const WORDS$6 = { en: EN$2, tr: TR$2 };
-const words = () => pick(WORDS$6);
+const WORDS$7 = { en: EN$2, tr: TR$2 };
+const words = () => pick(WORDS$7);
 
 const THOUSAND = 1000;
 const MILLION = 1e6;
@@ -14059,7 +13905,7 @@ function pastSvg(spec) {
 }
 
 const LEVEL_GLYPHS = ["·", "░", "▒", "▓", "█"];
-const lineOf = (past) => words().pastLine({ active: past.activeDays, range: past.range, sessions: past.sessions, tokens: compact(past.tokens), cache: compact(past.cache), model: past.model });
+const lineOf$1 = (past) => words().pastLine({ active: past.activeDays, range: past.range, sessions: past.sessions, tokens: compact(past.tokens), cache: compact(past.cache), model: past.model });
 const stripOf = (past) => past.cells.map((cell) => LEVEL_GLYPHS[cell.level] ?? LEVEL_GLYPHS[0]).join("");
 const cacheLine = (ui, past) => {
   const { Text } = ui;
@@ -14096,7 +13942,7 @@ function terminalCard(ui, card) {
     bold: true
   }, words().pastTitle), h(Text, {
     dimColor: true
-  }, lineOf(card.past))), h(Box, {
+  }, lineOf$1(card.past))), h(Box, {
     flexDirection: "row",
     columnGap: 2,
     alignItems: "center"
@@ -15233,7 +15079,7 @@ function outputText(output) {
   return ["stdout", "stderr", "text", "content", "output", "result"].map((key) => fields[key] === undefined ? "" : outputText(fields[key])).filter(Boolean).join(`
 `);
 }
-const WORDS$5 = {
+const WORDS$6 = {
   en: { none: "found nothing", more: (n) => `(+${n} more ${n === 1 ? "line" : "lines"})` },
   tr: { none: "hiçbir şey bulamadı", more: (n) => `(+${n} satır daha)` }
 };
@@ -15241,7 +15087,7 @@ function resultLine(call, lang, opts = {}) {
   const isSearch = call.tool === "Grep" || call.tool === "Glob";
   if (call.tool !== "Bash" && !isSearch || call.output === undefined)
     return "";
-  const words = WORDS$5[lang === "tr" ? "tr" : "en"];
+  const words = WORDS$6[lang === "tr" ? "tr" : "en"];
   const lines = outputText(call.output).split(`
 `).map((line) => line.trim()).filter((line) => line !== "");
   const first = lines[0];
@@ -15249,6 +15095,105 @@ function resultLine(call, lang, opts = {}) {
     return isSearch ? `→ ${words.none}` : "";
   const shown = opts.isWhole !== true && first.length > RESULT_MAX ? `${first.slice(0, RESULT_MAX - 1)}…` : first;
   return `→ ${shown}${lines.length > 1 ? ` ${words.more(lines.length - 1)}` : ""}`;
+}
+
+const TONE_BG = { removed: "diffRemovedDimmed", added: "diffAddedDimmed", plain: undefined, quiet: undefined, error: undefined };
+const END_KEY = { done: "success", failed: "error", stopped: undefined, live: "claude" };
+const NUM_CELLS$1 = 4;
+const WORDS$5 = {
+  en: { copy: "Copy command", keep: "Keep open", kept: "stays open", ends: { done: "✓ done", failed: "✗ did not work", stopped: "— stopped halfway", live: "● under way" } },
+  tr: { copy: "Komutu kopyala", keep: "Açık tut", kept: "açık kalacak", ends: { done: "✓ bitti", failed: "✗ başarısız oldu", stopped: "— yarıda kesildi", live: "● sürüyor" } }
+};
+function lineOf(ui, line, key) {
+  const { Text } = ui;
+  return h(Text, {
+    key,
+    backgroundColor: TONE_BG[line.tone],
+    color: line.tone === "error" ? "error" : undefined,
+    dimColor: line.tone === "quiet"
+  }, line.num === undefined ? null : h(Text, {
+    dimColor: true
+  }, `${String(line.num).padStart(NUM_CELLS$1)} `), line.label === undefined ? null : h(Text, {
+    dimColor: true
+  }, `${line.label}  `), line.text);
+}
+function codeOf(ui, part, key) {
+  const { Markdown } = ui;
+  const text = part.lines.map((line) => line.text).join(`
+`);
+  const fence = "`".repeat(Math.max(3, ...[...text.matchAll(/`+/g)].map((run) => run[0].length + 1)));
+  return h(Markdown, {
+    key,
+    text: `${fence}sh
+${text}
+${fence}`
+  });
+}
+function partOf(ui, part, at) {
+  const { Box, Text } = ui;
+  const isCode = part.isCode === true && !at.isPlain && ui.Markdown !== undefined;
+  return h(Box, {
+    key: at.key,
+    flexDirection: "column",
+    marginTop: 1
+  }, part.title === "" ? null : h(Text, {
+    dimColor: true
+  }, part.title), isCode ? codeOf(ui, part, `${at.key}-code`) : part.lines.map((line, i) => lineOf(ui, line, `${at.key}-${i}`)));
+}
+function controls(ui, at) {
+  const { Box, Button, Text } = ui;
+  const { actions, words } = at;
+  return h(Box, {
+    key: `${at.id}-acts`,
+    flexDirection: "row",
+    columnGap: 1,
+    marginTop: 1
+  }, actions.onCopy === undefined ? null : h(Button, {
+    key: `${at.id}-copy`,
+    label: words.copy,
+    plain: true,
+    dimColor: true,
+    onPress: actions.onCopy
+  }), h(Button, {
+    key: `${at.id}-keep`,
+    label: words.keep,
+    plain: true,
+    dimColor: true,
+    onPress: actions.onKeep
+  }), actions.isKept ? h(Text, {
+    dimColor: true
+  }, `· ${words.kept}`) : null);
+}
+function peekCard(ui, peek, at) {
+  const { Box, Text } = ui;
+  const endKey = END_KEY[peek.end];
+  const words = WORDS$5[at.lang];
+  return h(Box, {
+    key: `${at.id}-card`,
+    flexDirection: "column",
+    borderStyle: "round",
+    borderColor: "subtle",
+    paddingX: 1
+  }, h(Text, null, h(Text, {
+    dimColor: true
+  }, `${peek.mark} `), h(Text, {
+    bold: true
+  }, peek.head), h(Text, {
+    dimColor: true
+  }, "  "), h(Text, {
+    color: endKey,
+    dimColor: endKey === undefined
+  }, words.ends[peek.end]), peek.fact === "" ? null : h(Text, {
+    dimColor: true
+  }, ` · ${peek.fact}`)), peek.file === undefined ? null : h(Text, {
+    key: `${at.id}-file`
+  }, h(Text, {
+    bold: true
+  }, peek.file.name), h(Text, {
+    color: "diffAdded"
+  }, `  +${peek.file.added}`), h(Text, {
+    color: "diffRemoved"
+  }, ` −${peek.file.removed}`)), peek.parts.map((part, i) => partOf(ui, part, { key: `${at.id}-p${i}`, isPlain: at.actions === undefined })), at.actions === undefined ? null : controls(ui, { id: at.id, actions: at.actions, words }));
 }
 
 const ROLES = ["read", "edit", "run", "search", "ok", "warn", "danger", "plan"];
@@ -16004,7 +15949,6 @@ async function detailOf($, draw, step) {
   const peek = peekOf(step.call, lang$2(), draw.agents.get(id));
   if (peek === null)
     return null;
-  draw.recent.push({ id, peek });
   const copy = peek.copy;
   const onCopy = copy === undefined ? {} : { onCopy: (press) => void copied($, copy, press) };
   return { id, peek, open: await openOf($, id), onToggle: () => void togglePeek($, id), onKeep: () => void keepPeek($, id), ...onCopy };
@@ -16066,8 +16010,7 @@ function stepLine(draw, step, opts) {
     key: `${key}-line`,
     flexDirection: "row",
     alignItems: draw.isText ? "center" : "flex-start",
-    columnGap: 1,
-    hover: detail === null ? undefined : { scope: scopeOf(detail.id) }
+    columnGap: 1
   }, iconOf(draw, step, hasFrame), h(Box, {
     flexShrink: 1
   }, wordsOf(draw, step, { key, detail })), tail === "" ? null : h(Box, {
@@ -16086,12 +16029,11 @@ function stepRow(draw, said, opts) {
     flexDirection: "column"
   }, stepLine(draw, step, opts), card);
 }
-function under(draw, row, at) {
+function under(draw, row, trail) {
   const { Box } = draw.ui;
   return h(Box, {
-    flexDirection: "column",
-    hover: at.scope === undefined ? undefined : { scope: at.scope }
-  }, row, at.trail);
+    flexDirection: "column"
+  }, row, trail);
 }
 const RESULT_ROWS = 3;
 async function callTrail($, draw, call) {
@@ -16141,11 +16083,7 @@ async function groupTrail($, draw, calls) {
 async function drawOf($, e, calls) {
   const ui = $.ui.resolve(e);
   const isText = e.surface === "terminal" || !("Svg" in ui);
-  return { ui, isText, agents: isText ? new Map : await agentsOf($, calls), recent: [] };
-}
-async function agentScope($, draw, call) {
-  const detail = await detailOf($, draw, stepOfCall(call));
-  return detail === null ? undefined : scopeOf(detail.id);
+  return { ui, isText, agents: isText ? new Map : await agentsOf($, calls) };
 }
 function wirePlainRows(on, options) {
   if (options.plainWords === false)
@@ -16157,9 +16095,7 @@ function wirePlainRows(on, options) {
       return row;
     const isCard = !draw.isText && isCarded(e.props, draw.agents);
     const trail = isCard ? [] : await callTrail($, draw, e.props);
-    const scope = isCard ? await agentScope($, draw, e.props) : draw.recent.map((one) => scopeOf(one.id))[0];
-    noteRecent(draw.recent);
-    return trail.length === 0 && scope === undefined ? row : pinned(e, under(draw, row, { trail, scope }));
+    return trail.length === 0 ? row : pinned(e, under(draw, row, trail));
   }).catch(($, e, next) => next(e));
   on("ui.render", { component: "ToolGroup" }, async ($, e, next) => {
     const row = await next(e);
@@ -16167,10 +16103,8 @@ function wirePlainRows(on, options) {
       return row;
     const draw = await drawOf($, e, e.props.calls);
     const trail = await groupTrail($, draw, e.props.calls);
-    noteRecent(draw.recent);
-    return trail.length === 0 ? row : pinned(e, under(draw, row, { trail }));
+    return trail.length === 0 ? row : pinned(e, under(draw, row, trail));
   }).catch(($, e, next) => next(e));
-  wireInspect(on);
 }
 
 const ANSWER_MS = 1500;
@@ -16241,7 +16175,7 @@ function metaOf(market, hasUpdate) {
 }
 function viewOf(parts, frame) {
   const presence = withHosted(presenceOf(parts.market), parts.isUsageHosting);
-  const rows = withUnanswered(rowsOf$3(parts.cards, presence, parts.layout), parts.unanswered, hubWords().noAnswer);
+  const rows = withUnanswered(rowsOf$2(parts.cards, presence, parts.layout), parts.unanswered, hubWords().noAnswer);
   const hidden = hiddenRowsOf(parts.cards, presence, parts.layout);
   const view = { rows, hidden, focus: focusOf(rows), now: nowOf$2(rows, parts.now), meta: metaOf(parts.market, parts.hasUpdate === true), isEditing: parts.isEditing, isUpkeepOpen: parts.isUpkeepOpen === true, ...frame };
   return withDigits(view);
@@ -16253,7 +16187,7 @@ function withDigits(view) {
   return { ...view, rows: view.rows.map(digit), now: view.now.map((item) => ({ ...item, row: digit(item.row) })) };
 }
 function plainViewOf(parts, frame) {
-  const rows = rowsOf$3(parts.cards, withHosted(presenceOf(parts.market), parts.isUsageHosting));
+  const rows = rowsOf$2(parts.cards, withHosted(presenceOf(parts.market), parts.isUsageHosting));
   return { rows, hidden: [], focus: null, now: [], meta: hubWords().plain, isEditing: false, isUpkeepOpen: true, ...frame, surface: "plain", theme: "auto" };
 }
 

@@ -3,6 +3,7 @@ import { detectRepo, refreshGit } from './gitread'
 import { type Host, patch } from './host'
 import { loadDirs } from './listing'
 import { cwdOf, reset } from './pane'
+import { openFile } from './platform'
 import { dropIndex, jump, search } from './search'
 import { mem } from './session'
 import { staleSizes, wantSizes } from './sizes'
@@ -51,5 +52,5 @@ export function actionsOf(h: Host, t: FileTree): Record<ToolKey, () => void> {
 
 // What this mod's own pane hands its drawing (FilesActs, toolbar.tsx).
 export function filesActs(h: Host, t: FileTree): FilesActs {
-  return { tool: actionsOf(h, t), find: v => void search(h, v), jump: v => void jump(h, v), sizes: dirs => wantSizes(h, dirs) }
+  return { tool: actionsOf(h, t), find: v => void search(h, v), jump: v => void jump(h, v), sizes: dirs => wantSizes(h, dirs), open: path => void openFile(h, path) }
 }

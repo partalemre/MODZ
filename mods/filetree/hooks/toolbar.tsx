@@ -15,6 +15,8 @@ export type FilesActs = {
   find: (v: string) => void
   jump: (v: string) => void
   sizes: (dirs: string[]) => void
+  // Opens a file by the kit's rule (kit/file-open.ts).
+  open: (path: string) => void
 }
 export type Toolbar = {
   t: FileTree
@@ -25,7 +27,8 @@ export type Toolbar = {
 // The tree's single-key shortcuts (rows.tsx posts every key it gets); j k h l and y are its own.
 export const TOOL_KEYS: Record<string, ToolKey> = { r: 'refresh', c: 'collapse', s: 'size', u: 'up', p: 'cwd', '.': 'hidden', x: 'unselect' }
 
-const MORE_KEYS: ToolKey[] = ['size', 'hidden', 'up', 'cwd', 'unselect']
+// Hidden files have their own switch on the tree's header (desktop.tsx).
+const MORE_KEYS: ToolKey[] = ['size', 'up', 'cwd', 'unselect']
 
 // Each label is a fixed noun; a switch shows its state by its strength (full when on, dim when off). A desktop replays
 // a press after waking only onto a button whose label did not change (kit/press.tsx).
@@ -50,7 +53,7 @@ export function drawFind(ui: ElementTable<'desktop'>, bar: Toolbar) {
   return (
     <Box flexDirection="row" gap={1} alignItems="center">
       <Box flexGrow={1} flexShrink={1}>
-        <Input key="q" placeholder={w.find} submitLabel={w.findOpen} autoFocus value={t.query} onInput={bar.search.onInput} onSubmit={bar.search.onSubmit} />
+        <Input key="q" placeholder={w.find} autoFocus value={t.query} onInput={bar.search.onInput} onSubmit={bar.search.onSubmit} />
       </Box>
       {t.query ? <Button key="clear" plain dimColor label={w.clear} onPress={() => bar.search.onInput('')} /> : null}
     </Box>

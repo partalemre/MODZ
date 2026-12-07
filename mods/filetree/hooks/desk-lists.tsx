@@ -1,0 +1,44 @@
+// The desktop Files page's lists (desk-items.ts says what is in them): a quiet heading, then one row per file, its
+// name a press that opens it (kit/file-open.ts) with its hover card (kit/file-ref.tsx), its folder and what was done
+// to it after the name, dim.
+import type { ElementTable, RenderElement } from 'claude-code'
+
+import type { FileItem } from './desk-items'
+import type { Peek } from './kit/file-peek'
+import { fileRef } from './kit/file-ref'
+
+type Ui = ElementTable<'desktop'>
+
+// What every file row on the page needs: its card, the clock its age is told by, how it opens.
+export type RefCtx = { peeks: Record<string, Peek>; now: number; isCardless: boolean; open: (path: string) => void }
+
+// The keys: one list's file is never another list's, so a file in two lists keeps two presses.
+function fileRow(ui: Ui, item: FileItem, at: { list: string; ctx: RefCtx }): RenderElement {
+  const { Text } = ui
+  const { ctx } = at
+  const diff = item.diff ? `+${item.diff[0]} −${item.diff[1]}` : ''
+  const facts = [item.dir, item.did, diff, item.cost ?? ''].filter(Boolean).join(' · ')
+  return fileRef(ui, {
+    path: item.id,
+    key: `${at.list}:${item.id}`,
+    onOpen: () => ctx.open(item.id),
+    now: ctx.now,
+    isCardless: ctx.isCardless,
+    ...(ctx.peeks[item.id] ? { peek: ctx.peeks[item.id] } : {}),
+    after: [facts === '' ? null : <Text dimColor wrap="wrap">{facts}</Text>],
+  })
+}
+
+export type ListOpts = { key: string; title: string; items: FileItem[]; empty?: string; ctx: RefCtx }
+
+/** A heading and its files; with none, the heading and the empty line, or nothing when there is no empty line. */
+export function fileList(ui: Ui, o: ListOpts): RenderElement | null {
+  const { Box, Text } = ui
+  if (o.items.length === 0 && o.empty === undefined) return null
+  return (
+    <Box key={o.key} flexDirection="column">
+      <Text bold wrap="wrap">{o.title}</Text>
+      {o.items.length === 0 ? <Text dimColor wrap="wrap">{o.empty}</Text> : o.items.map(item => fileRow(ui, item, { list: o.key, ctx: o.ctx }))}
+    </Box>
+  )
+}

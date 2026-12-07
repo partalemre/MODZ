@@ -1,0 +1,92 @@
+// The desktop Files page as the owner asked for it (2026-12-07): plain status lines, then what Claude touched and
+// what changed, each file a name that opens and a card that previews; then search, then the whole tree, drawn whole
+// so the panel scrolls it.
+import { expect, test } from 'claude-code/testing'
+
+import { world } from './world'
+
+const ROOT = '/Users/k/MODZ'
+const props = { title: 'Dosyalar', isFocused: false, bodyColumns: 50, placement: 'dock', scroll: { offset: 0, bodyRows: 20 }, view: {} } as any
+const PANE = { plugin: 'filetree', surface: 'desktop', component: 'Pane', requestId: 'filetree', props } as const
+const drawn = async (ui: any) => JSON.stringify(await ui.drawn())
+
+async function readTurn($: any, clock: any, paths: string[]) {
+  await $.turn.start({ text: 'look', turnId: 't1' })
+  for (const path of paths) await $.tool.call({ tool: 'Read', file_path: path } as any)
+  await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' } as any)
+  await clock.settle()
+  // The cards are read a moment after the turn settles (hooks/peeks.ts).
+  await clock.advance(1_000)
+  await clock.settle()
+}
+
+test('desktop: a file Claude read is a press that opens it in Antigravity, its card shows its first lines', { timeoutMs: 20_000 }, async ($, on) => {
+  const calls: string[] = []
+  const clock = world(on, {
+    root: ROOT, files: ['memory.ts', '.env'], status: '## main\0', heads: { [ROOT]: ['1111111aaaa'] }, calls,
+    texts: { [`${ROOT}/memory.ts`]: 'export const memory = 1\n// second line\n', [`${ROOT}/.env`]: 'TOKEN=abc' },
+    apps: ['/Applications/Antigravity.app', '/Applications/Xcode.app'],
+  })
+  await $.session.start({ cwd: ROOT, surface: 'desktop', isInteractive: true })
+  await clock.settle()
+  const ui = await $.ui.mount(PANE)
+  await readTurn($, clock, [`${ROOT}/memory.ts`, `${ROOT}/.env`])
+  const ref = await ui.find({ key: `touched:${ROOT}/memory.ts` })
+  expect(ref?.props).toMatchObject({ label: 'memory.ts', plain: true })
+  const page = await drawn(ui)
+  expect(page).toContain("Claude'un bu turda dokundukları")
+  expect(page).toContain('export const memory = 1')
+  expect(page).toContain('"hover":{"display":"flex"}')
+  // A secret-looking file is listed and opens, but its card shows nothing of it and it is never read.
+  expect(await ui.find({ key: `touched:${ROOT}/.env` })).toBeDefined()
+  expect(page).toContain('Gizli olabilir, önizleme yok.')
+  expect(page).not.toContain('TOKEN=abc')
+  expect(calls).not.toContain(`read ${ROOT}/.env`)
+  await ui.press({ key: `touched:${ROOT}/memory.ts` })
+  await clock.settle()
+  expect(calls).toContain(`open -a Antigravity -- ${ROOT}/memory.ts`)
+  await ui.unmount()
+})
+
+test('desktop: changed files are listed apart, the branch line is plain words, and MODZ_PREVIEW=off draws names without cards', { timeoutMs: 20_000 }, async ($, on) => {
+  const clock = world(on, {
+    root: ROOT, files: ['a.ts', 'b.ts'], status: '## main\0 M a.ts\0', heads: { [ROOT]: ['1111111aaaa'] },
+    texts: { [`${ROOT}/a.ts`]: 'const a = 1\n' }, env: { HOME: '/Users/k', MODZ_LANG: 'tr', MODZ_PREVIEW: 'off' },
+  })
+  await $.session.start({ cwd: ROOT, surface: 'desktop', isInteractive: true })
+  await clock.settle()
+  const ui = await $.ui.mount(PANE)
+  await clock.advance(1_000)
+  await clock.settle()
+  const page = await drawn(ui)
+  expect(page).toContain('Son kayıttan beri değişenler')
+  expect(page).toContain('Çalışma dalı (branch): main · 1 dosya değişti, henüz kaydedilmedi')
+  expect(await ui.find({ key: `changed:${ROOT}/a.ts` })).toBeDefined()
+  expect(page).not.toContain('"display":"none"')
+  expect(page).not.toMatch(/oturum ≈/)
+  await ui.unmount()
+})
+
+test('desktop: the tree is drawn whole and the panel scrolls it, a file that is gone says so in its card', { timeoutMs: 20_000 }, async ($, on) => {
+  const files = Array.from({ length: 60 }, (_, i) => `f${String(i).padStart(2, '0')}.ts`)
+  const w = { root: ROOT, files: [...files, 'gone.ts'], status: '## main\0', heads: { [ROOT]: ['1111111aaaa'] } }
+  const clock = world(on, w)
+  // The engine beneath: where the panel's own scroll lands when the hook lets it through.
+  const panel = { scrolled: 0 }
+  on('ui.scroll', (_$: any, e: any) => ((panel.scrolled = e.offset), {}))
+  await $.session.start({ cwd: ROOT, surface: 'desktop', isInteractive: true })
+  await clock.settle()
+  const ui = await $.ui.mount(PANE)
+  w.files.pop()
+  await readTurn($, clock, [`${ROOT}/gone.ts`])
+  const rows = ((await ui.find({ key: "rows" })) as any)?.props.props.rows as unknown[]
+  // Far more than the 20 rows the panel shows at once: none is held back for a window.
+  expect(rows.length).toBeGreaterThanOrEqual(60)
+  expect(await drawn(ui)).toContain('Bu dosya artık yok.')
+  // The wheel is the panel's: the hook lets it through instead of moving a window of rows.
+  await $.ui.scroll({ component: 'Pane', requestId: 'filetree', by: 5, offset: 5 } as any)
+  await clock.settle()
+  expect(panel.scrolled).toBe(5)
+  expect((((await ui.find({ key: "rows" })) as any)?.props.props.rows as any[])[0]).toEqual(rows[0])
+  await ui.unmount()
+})

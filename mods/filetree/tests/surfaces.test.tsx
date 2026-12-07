@@ -137,7 +137,9 @@ test('macOS Claude Code app: desktop pane draws, selects, opens in Antigravity',
   expect(NERD.test(shown)).toBe(false)
   await ui.post({ press: `${root}/README.md` }, { in: 'rows' })
   await clock.settle()
-  expect(await texts(ui)).toContain('"seçili: ","README.md"')
+  // The picked file is the tree's lit row; its facts are in its hover card, not a line at the page's foot.
+  const rowsOf = async () => JSON.stringify(await ui.find({ key: 'rows' }))
+  expect(await rowsOf()).toContain(`"active":"${root}/README.md"`)
   const sent = await $.prompt.submit({ text: 'what is this?', wait: false } as any)
   expect(JSON.stringify(sent)).toContain(`${root}/README.md`)
   // Named once: a later prompt with no new pick does not carry the old selection.
@@ -256,19 +258,20 @@ test('macOS app: every header button and the search box work on the desktop surf
   await clock.settle()
   const ui = await $.ui.mount({ plugin: 'filetree', surface: 'desktop', component: 'Pane', requestId: 'filetree', props: paneProps(60) })
   await clock.settle()
-  expect(await texts(ui)).toContain('.env')
-  expect(await texts(ui)).not.toContain('Gizli dosyalar')
+  // Hidden files wait behind their switch, which sits on the tree's header with what it shows said under it.
+  expect(await texts(ui)).not.toContain('.env')
+  expect(await texts(ui)).not.toContain('Üst klasör')
   await ui.press({ key: 'more' })
   await clock.settle()
-  expect(await texts(ui)).toContain('Gizli dosyalar')
+  expect(await texts(ui)).toContain('Üst klasör')
   // A desktop replays a press after waking only onto an unchanged label (kit/press.tsx): the switch keeps its noun
   // and shows its state by its strength.
   const hiddenOf = async () => ((await ui.find({ key: 'hidden' })) as any)?.props
-  expect(await hiddenOf()).toMatchObject({ label: 'Gizli dosyalar', dimColor: false })
+  expect(await hiddenOf()).toMatchObject({ label: 'Gizli dosyalar', dimColor: true })
   await ui.press({ key: 'hidden' })
   await clock.settle()
-  expect(await texts(ui)).not.toContain('.env')
-  expect(await hiddenOf()).toMatchObject({ label: 'Gizli dosyalar', dimColor: true })
+  expect(await texts(ui)).toContain('.env')
+  expect(await hiddenOf()).toMatchObject({ label: 'Gizli dosyalar', dimColor: false })
   await ui.press({ key: 'hidden' })
   await ui.input({ key: 'q', text: 'a.ts' })
   await clock.settle()
@@ -436,7 +439,8 @@ test('watches only git metadata, copies paths, clears search, Home and End', { t
   expect((await rowsOf()).active).toBe(`${root}/c.txt`)
   await ui.post({ key: 'home' }, { in: 'rows' })
   await clock.settle()
-  expect((await rowsOf()).active).toBe(`${root}/.git`)
+  // .git is hidden until asked for: the first row is the first file.
+  expect((await rowsOf()).active).toBe(`${root}/a.txt`)
   const before = ran.filter(a => a.includes('status')).length
   await $.classic.FileChanged({ file_path: `${root}/.git/index`, event: 'change' } as any)
   await clock.advance(400)

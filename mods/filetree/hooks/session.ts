@@ -32,6 +32,8 @@ export const mem = {
   activityId: 0,
   pointer: true,
   view: { from: 0, max: 0 },
+  // The desktop page is drawn whole and the panel scrolls it; the terminal draws a window of rows and scrolls that.
+  isPageScroll: false,
   lastSync: 0,
   noDock: false,
   home: '',

@@ -13,6 +13,10 @@ export type RowsProps = {
   pointer?: boolean
   // `isOverlay`: no track, and the thumb only while the pointer is over the tree, as a system overlay scrollbar.
   bar?: { pos: number; size: number; thumb: string; track: string; isOverlay?: boolean }
+  // A file's hover card, as lines (desk-items.ts cardLines), and the ground it is painted on: drawn over the rows
+  // under the one the pointer is on, never over that one, so the pointer stays on its row.
+  cards?: Record<string, string[]>
+  cardBg?: string
 }
 type Local = { hover: number; phase: number; drag: boolean; ref: { stop?: () => void; unpoint?: () => void } }
 
@@ -150,6 +154,23 @@ function rowBg(props: RowsProps, r: RowSpec, { i, hover }: { i: number; hover: n
   return r.id && i === hover ? props.hoverBg : undefined
 }
 
+// Rows of border around a card's lines.
+const CARD_FRAME = 2
+
+// The hovered file's card, floating on its own ground under its row, or above it near the tree's end.
+function hoverCard(props: RowsProps, hover: number, surface: Surface): RenderElement | null {
+  const lines = hover >= 0 ? props.cards?.[props.rows[hover]?.id ?? ''] : undefined
+  if (!lines?.length) return null
+  const { Box, Text } = surface.elements
+  const height = lines.length + CARD_FRAME
+  const isBelow = hover + 1 + height <= props.rows.length || hover < height
+  return (
+    <Box position="absolute" top={isBelow ? hover + 1 : hover - height} left={2} right={1} flexDirection="column" borderStyle="round" borderDimColor backgroundColor={props.cardBg} paddingX={1}>
+      {lines.map((line, i) => <Text dimColor={i === 0} wrap="truncate-end">{line}</Text>)}
+    </Box>
+  )
+}
+
 const Rows: ClientModule<RowsProps, Local> = (props, surface) => {
   const { Box, Text } = surface.elements
   const state = stateOf(surface)
@@ -177,6 +198,7 @@ const Rows: ClientModule<RowsProps, Local> = (props, surface) => {
           {props.bar && <Text color={isThumb(i) ? props.bar.thumb : props.bar.track}>{barCell(i)}</Text>}
         </Box>
       ))}
+      {hoverCard(props, state.hover, surface)}
     </Box>
   )
 }

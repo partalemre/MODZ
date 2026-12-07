@@ -46,12 +46,14 @@ for (const surface of ['desktop', 'terminal'] as const) {
     expect((await ui.find({ type: 'Client' }))?.props.module).toBe('hooks/rows.tsx')
     expect(JSON.stringify(await ui.drawn())).toContain('a.ts')
 
-    await ui.press({ key: 'refresh' })
+    // The desktop page refreshes on its own and keeps only the controls the owner uses (filetree desktop.tsx).
+    const tool = surface === 'desktop' ? 'collapse' : 'refresh'
+    await ui.press({ key: tool })
     await ui.input({ key: 'q', text: 'a.t', kind: 'change' })
     await ui.input({ key: 'q', text: 'a.ts' })
     const acts = JSON.parse((await $.command.run({ command: 'ft-acts', args: '' })).text)
     expect(acts).toEqual([
-      { page: 'files', action: 'refresh', at: expect.any(Number) },
+      { page: 'files', action: tool, at: expect.any(Number) },
       { page: 'files', action: 'find', arg: 'a.t', at: expect.any(Number) },
       { page: 'files', action: 'jump', arg: 'a.ts', at: expect.any(Number) },
     ])

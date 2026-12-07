@@ -60,14 +60,43 @@ function covered(top: Map<number, string>, part: string): FootRect[] {
   return boxes
 }
 
+const RGBA = /^rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)$/
+const HEX = /^#[0-9a-f]{6}$/i
+
+/** A see-through ink laid over a solid one, as the Svg crab shows it: the astronaut's glass over its face. A box in
+ *  cells has one colour, so the glass is mixed into the pixels under it; over nothing it stays see-through. */
+export function over(c: string, under: string | undefined): string {
+  const glass = RGBA.exec(c)
+  if (glass === null || under === undefined || !HEX.test(under)) return c
+  const alpha = Number(glass[4])
+  const part = (i: number): string => {
+    const below = Number.parseInt(under.slice(1 + i * 2, 3 + i * 2), 16)
+
+    return Math.round(Number(glass[i + 1]) * alpha + below * (1 - alpha)).toString(16).padStart(2, '0')
+  }
+
+  return `#${part(0)}${part(1)}${part(2)}`
+}
+
 /** A crab's boxes as few boxes that paint the same picture: the body first, then each moving part. */
 export function merged(rects: readonly FootRect[]): FootRect[] {
   const owner = new Map<number, string>()
-  for (const rect of rects) for (const key of pixelsOf(rect)) owner.set(key, rect[5])
+  // Each part's pixels in the colour they show, see-through inks mixed with what was painted under them.
+  const seen = new Map<number, string>()
+  const inks = new Map<string, Map<number, string>>()
+  for (const rect of rects) {
+    const mine = inks.get(rect[5]) ?? new Map<number, string>()
+    inks.set(rect[5], mine)
+    for (const key of pixelsOf(rect)) {
+      const c = over(rect[4], seen.get(key))
+      seen.set(key, c)
+      mine.set(key, c)
+      owner.set(key, rect[5])
+    }
+  }
 
   return [...new Set([BODY, ...rects.map(rect => rect[5])])].flatMap(part => {
-    const top = new Map<number, string>()
-    for (const rect of rects) if (rect[5] === part) for (const key of pixelsOf(rect)) if (part === BODY || owner.get(key) === part) top.set(key, rect[4])
+    const top = new Map([...(inks.get(part) ?? [])].filter(([key]) => part === BODY || owner.get(key) === part))
 
     return covered(top, part)
   })

@@ -46,7 +46,7 @@ const eyesOf = (f: Fill, kind: Eyes): void => {
   const y = isTall ? 11 : 12
   const h = isTall ? 3 : 2
   f([isWide ? 8 : 9, y, 2, h], INK)
-  if (kind === 'wink') f([19, 13, 3, 1], INK)
+  if (kind === 'wink') f([19, 13, 2, 1], INK)
   else f([isWide ? 20 : 19, y, 2, h], INK)
 }
 

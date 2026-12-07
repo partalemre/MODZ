@@ -2,13 +2,16 @@ import type { ContextView, Segment } from './breakdown'
 import { compact } from './format'
 import { escape, groupLabel, measure, sparkline, svgDoc } from './svg'
 import type { SvgDoc } from './svg'
+import { fillOf } from './theme'
+import type { Tone } from './theme'
 import { words } from './words'
 
-// The context section on the desktop, on the pane with no box: its label and the estimate, one segmented bar
+// The context section on the desktop, on the pane with no box: its label and its size, the percent used as large as the
+// allowance's figure (one heading, one number: memory.ts), one segmented bar
 // of the window by category in plain ink (stepped by opacity; the free space is the bare track), a legend that
 // wraps, then the last turns' fill as a sparkline beside the "~N turns left" estimate.
 
-export type ContextCardSpec = { view: ContextView | null; turns: readonly number[]; forecast: string; meta: string; width: number }
+export type ContextCardSpec = { view: ContextView | null; turns: readonly number[]; forecast: string; meta: string; width: number; value: string; tone: Tone }
 
 const PAD = 0
 const LABEL_Y = 13
@@ -19,6 +22,8 @@ const NOTE_SIZE = 11.5
 const FOOT_H = 40
 const EMPTY_H = 22
 const BOTTOM_PAD = 4
+// The percent's line under the label, as tall as an allowance figure's (svg-tiles.ts).
+const VALUE = { y: 40, size: 24, h: 34 } as const
 // Used rows step down in strength by rank; the "Other" fold is the faintest.
 const USED_OPACITY = [1, 0.72, 0.5, 0.34] as const
 const OTHER_OPACITY = 0.2
@@ -84,12 +89,19 @@ function footSvg(spec: ContextCardSpec, top: number): string {
   return spark + note + captionText
 }
 
-export function contextSvg(spec: ContextCardSpec): SvgDoc {
-  const inner = spec.width - PAD * 2
-  const head = [
+function headSvg(spec: ContextCardSpec): string {
+  const value = spec.value === '' ? '' : `<text class="${fillOf(spec.tone)} num" x="${PAD}" y="${VALUE.y}" font-size="${VALUE.size}" font-weight="650">${escape(spec.value)}</text>`
+
+  return [
     groupLabel(words().contextTitle, { x: PAD, y: LABEL_Y }),
     `<text class="f-lo num" x="${spec.width - PAD}" y="${LABEL_Y}" font-size="10.5" text-anchor="end">${escape(spec.meta)}</text>`,
+    value,
   ].join('')
+}
+
+export function contextSvg(spec: ContextCardSpec): SvgDoc {
+  const inner = spec.width - PAD * 2
+  const dy = spec.value === '' ? 0 : VALUE.h
   const legend = spec.view === null ? null : legendSvg(spec.view, inner)
   const middle =
     spec.view === null || legend === null
@@ -97,9 +109,11 @@ export function contextSvg(spec: ContextCardSpec): SvgDoc {
       : barSvg(spec.view, inner) + legend.body
   const footTop = legend === null ? BAR.y + EMPTY_H : LEGEND.top + (legend.rows - 1) * LEGEND.row + LEGEND.row
   const hasFoot = spec.turns.length > 1 || spec.forecast !== ''
-  const height = (hasFoot ? footTop + FOOT_H : footTop) + BOTTOM_PAD - LEGEND.row / 2
+  const height = (hasFoot ? footTop + FOOT_H : footTop) + BOTTOM_PAD - LEGEND.row / 2 + dy
   const foot = hasFoot ? footSvg(spec, footTop) : ''
-  const alt = [words().contextTitle, spec.meta, ...(spec.view?.segments.map(segment => `${segment.label} ${compact(segment.tokens)}`) ?? []), spec.forecast].filter(part => part !== '').join(' · ')
+  const alt = [words().contextTitle, spec.value, spec.meta, ...(spec.view?.segments.map(segment => `${segment.label} ${compact(segment.tokens)}`) ?? []), spec.forecast].filter(part => part !== '').join(' · ')
 
-  return svgDoc({ width: spec.width, height, body: head + middle + foot, alt })
+  const body = dy === 0 ? middle + foot : `<g transform="translate(0 ${dy})">${middle}${foot}</g>`
+
+  return svgDoc({ width: spec.width, height, body: headSvg(spec) + body, alt })
 }

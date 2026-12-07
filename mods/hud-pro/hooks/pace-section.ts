@@ -1,16 +1,19 @@
 import { clockText, PACE_MIN_SAMPLES, PACE_MIN_SPAN_MS } from './forecast'
-import { FIVE_HOUR, longLabelOf, percentText } from './format'
+import { FIVE_HOUR, longLabelOf, PERCENT, percentText } from './format'
 import { WEEK_MIN_EVEN_PERCENT } from './pace'
 import type { Pace } from './pace'
 import { usageWords } from './usage-words'
 import { units } from './words'
-import type { TurnShare, UsageSection } from '../types'
+import type { TurnShare, UsageTone } from '../types'
 
-// What the Usage pane's Pace section and the line above the prompt say of the pace. Pure; percent only.
+// What the Usage view says under the allowance: one verdict a person reads in a second (it lasts, it runs out first,
+// it is used up, or why there is no pace yet), and the details folded under it (the rate, each turn's share). Pure.
 
 const MINUTE_MS = 60_000
 const TENTHS = 10
 const BEFORE_SEPARATOR = ' · '
+
+export type Allowance = { verdict: string; tone: UsageTone; details: string[] }
 
 // "1.4%" under ten points an hour, where a whole number would round a weekly rate to nothing; "12%" above.
 function rateText(perHour: number): string {
@@ -21,7 +24,7 @@ function rateText(perHour: number): string {
 }
 
 // Why there is no pace yet, as it is: too few readings, readings too close together, or a week just begun.
-function whyNoPace(pace: Pace): string {
+export function whyNoPace(pace: Pace): string {
   const says = usageWords()
   const minutes = PACE_MIN_SPAN_MS / MINUTE_MS
   if (pace.gauge.id !== FIVE_HOUR && pace.gauge.resetsAt !== null) return says.weekNew(percentText(WEEK_MIN_EVEN_PERCENT))
@@ -30,15 +33,17 @@ function whyNoPace(pace: Pace): string {
   return says.tooShort(minutes)
 }
 
-function rateLines(pace: Pace, nowMs: number): string[] {
+function verdictOf(pace: Pace, nowMs: number): Pick<Allowance, 'verdict' | 'tone'> {
   const says = usageWords()
-  if (pace.perHour === null) return [whyNoPace(pace)]
-  const head = says.rate(longLabelOf(pace.gauge.id), percentText(pace.gauge.percent), rateText(pace.perHour))
+  const window = longLabelOf(pace.gauge.id)
   const resetMs = pace.gauge.resetsAt === null ? Number.NaN : Date.parse(pace.gauge.resetsAt)
-  if (Number.isNaN(resetMs)) return [head]
-  const reset = clockText(resetMs, nowMs)
+  const reset = Number.isNaN(resetMs) ? null : clockText(resetMs, nowMs)
+  if (pace.gauge.percent >= PERCENT) return { verdict: says.usedUp(window, reset ?? '—'), tone: 'danger' }
+  if (pace.perHour === null) return { verdict: whyNoPace(pace), tone: 'neutral' }
+  if (pace.fullAt === null) return { verdict: reset === null ? says.lastsAlways(window) : says.lasts(window, reset), tone: 'neutral' }
+  const time = clockText(pace.fullAt, nowMs)
 
-  return [head, pace.fullAt === null ? says.lasts(reset) : says.fills(clockText(pace.fullAt, nowMs), reset)]
+  return { verdict: reset === null ? says.fillsAlways(window, time) : says.fills(window, time, reset), tone: 'warn' }
 }
 
 function shareLines(pace: Pace, shares: readonly TurnShare[]): string[] {
@@ -52,11 +57,11 @@ function shareLines(pace: Pace, shares: readonly TurnShare[]): string[] {
   return [head, ...(before.length === 0 ? [] : [says.before(before.join(BEFORE_SEPARATOR))]), says.sharesNote]
 }
 
-export function paceSection(spec: { pace: Pace | null; shares: readonly TurnShare[]; nowMs: number }): UsageSection {
-  const base = { id: 'pace', title: usageWords().paceTitle, at: 0 }
+/** The verdict and its details for the window the pace reads; null on an account with no allowance. */
+export function allowanceOf(spec: { pace: Pace | null; shares: readonly TurnShare[]; nowMs: number }): Allowance | null {
   const pace = spec.pace
-  if (pace === null) return { ...base, lines: [usageWords().noWindow], tone: 'neutral', isEmpty: true }
-  const isEmpty = pace.perHour === null && !spec.shares.some(share => share.window === pace.gauge.id)
+  if (pace === null) return null
+  const rate = pace.perHour === null ? [] : [usageWords().rate(longLabelOf(pace.gauge.id), percentText(pace.gauge.percent), rateText(pace.perHour))]
 
-  return { ...base, lines: [...rateLines(pace, spec.nowMs), ...shareLines(pace, spec.shares)], tone: pace.fullAt === null ? 'neutral' : 'warn', isEmpty }
+  return { ...verdictOf(pace, spec.nowMs), details: [...rate, ...shareLines(pace, spec.shares)] }
 }

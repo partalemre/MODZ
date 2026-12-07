@@ -94,12 +94,16 @@ async function fullPane($: any, on: any, surface: string) {
   return $.ui.mount({ ...PANE, surface })
 }
 
-test('pane in English on the terminal: limits, resets, range and the last turn', async ($, on) => {
+test('pane in English on the terminal: the allowance, resets, range, the cost, and the last turn in its fold', async ($, on) => {
   const ui = await fullPane($, on, 'terminal')
 
-  expect(await ui.find({ type: 'Text', text: 'Current usage' })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: '2 readings · session ≈$1.23' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Usage allowance' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '2 readings' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: '· refills in 2h 0m · range 32%–64%' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '≈$1.23' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^This chat at list prices, an estimate/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^last turn: read/ })).toBeUndefined()
+  await ui.press({ key: 'fold-cost' })
   expect(await ui.find({ type: 'Text', text: /^last turn: read 12.4k · wrote 640 · 96% reused · 1 model call$/ })).toBeDefined()
   await expectNoTurkish(ui)
 })
@@ -108,13 +112,13 @@ test('pane in English on the desktop: figures with English labels, notes and cap
   const ui = await fullPane($, on, 'desktop')
   const svg = await svgOf(ui)
 
-  for (const text of ['Current usage', '5-hour allowance 64%', 'range 32%–64%', 'session cost ≈$1.23', 'last turn 13k tokens', 'estimate at list prices · this session · 2 readings']) {
+  for (const text of ['Usage allowance', '5-hour allowance 64%', 'range 32%–64%']) {
     expect(svg?.props.alt).toContain(text)
   }
-  // The free room is the context card's to say; the tile does not give a second figure for it.
-  expect(svg?.props.alt).not.toContain('room for')
-  // The cost has its tile: the title's meta does not say it again.
-  expect(svg?.props.alt).not.toContain('session ≈$')
+  // The memory has its own heading and the cost its own row: the allowance's figures say neither.
+  expect(svg?.props.alt).not.toContain('chat memory')
+  expect(svg?.props.alt).not.toContain('≈$')
+  expect(await ui.find({ type: 'Text', text: '≈$1.23' })).toBeDefined()
   expect(svg?.props.source).toContain('>5-hour allowance<')
   expect(svg?.props.source).not.toContain('letter-spacing')
   await expectNoTurkish(ui)

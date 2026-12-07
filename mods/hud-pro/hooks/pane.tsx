@@ -1,14 +1,17 @@
 import type { RenderElement } from 'claude-code'
 
 import { AHEAD_POINTS, cachePercent, compact, CONTEXT, costText, percentText, resetText, sparkText } from './format'
-import { costSeries, seriesOf } from './history'
+import { seriesOf } from './history'
 import { contextCard } from './context-card'
 import type { CardView, PaneSvg } from './context-card'
+import { rowTree, verdictTree } from './fold'
 import { HomeButton } from './home'
 import { barTree, toneText } from './line'
 import type { Ui } from './line'
 import { gaugeValue, gaugeViews } from './model'
 import type { Forecasts, GaugeView } from './model'
+import type { Allowance } from './pace-section'
+import { pageWords } from './page-words'
 import { motion } from './pane-motion'
 import { pastCard } from './past-card'
 import { ordered, sectionsTree, sectionTree } from './sections'
@@ -16,12 +19,14 @@ import type { SectionsView } from './sections'
 import type { PastView } from './past'
 import { tilesSvg } from './svg-tiles'
 import type { Tile } from './svg-tiles'
-import { usageWords } from './usage-words'
 import { words } from './words'
-import type { HudSample, HudTurn, HudUsage } from '../types'
+import type { HudSample, HudTurn, HudUsage, UsageRow } from '../types'
 
-// `/hud full`: figures with meters and sparklines on the desktop, rows with text sparklines
-// on the terminal; then the context card, the history card, and the turn's tokens under both.
+// The Usage view, the same on hud-pro's own pane and the hub's Usage page. It answers three questions first, each a
+// block read at a glance: will the allowance last (its meters and one verdict, the pace folded under it), how full is
+// this chat's memory (one heading, one true size), and what has this chat cost. Then one row each for what the other
+// meter mods publish, their details and commands folded; the history last. Svg figures on the desktop, text rows on
+// the terminal.
 
 // What the context card reads beyond the pane's own figures.
 export type CardData = Pick<CardView, 'view' | 'turns' | 'lastCompact' | 'isCompacting' | 'compact'>
@@ -38,7 +43,9 @@ export type PaneView = {
   isLive: boolean
   // The last 7 or 30 days from the transcripts; null until they have been read.
   past: PastView | null
-  // Pace and the other meter mods' sections, and the one a mod's command asked the pane to lead with.
+  // The verdict on the allowance the pace reads, and its folded details; null without an allowance.
+  allowance: Allowance | null
+  // The other meter mods' sections, the folds' state, and the one section a mod's command asked the pane to lead with.
   sections: SectionsView
   focus: string | null
   svg?: PaneSvg
@@ -50,7 +57,6 @@ const BAR_MAX = 24
 const BAR_MIN = 8
 const ROW_CHROME = 48
 const LABEL_WIDTH = 7
-const COST_HEADROOM = 1.15
 
 function rangeText(series: readonly number[]): string {
   if (series.length < 2) return ''
@@ -58,29 +64,21 @@ function rangeText(series: readonly number[]): string {
   return words().range(percentText(Math.min(...series)), percentText(Math.max(...series)))
 }
 
-// The context's free room is the card's to say (with the reserve set apart), so the tile does not say a second figure.
 function noteOf(gauge: GaugeView): { note: string; noteTone: Tile['noteTone'] } {
-  if (gauge.id !== CONTEXT && gauge.forecast !== '') return { note: gauge.forecast, noteTone: gauge.tone }
-  if (gauge.pace !== null) {
-    const ahead = Math.round(gauge.percent - gauge.pace)
-    if (ahead >= AHEAD_POINTS) return { note: words().ahead(ahead), noteTone: gauge.tone }
+  if (gauge.forecast !== '') return { note: gauge.forecast, noteTone: gauge.tone }
+  if (gauge.pace === null) return { note: '', noteTone: 'neutral' }
+  const ahead = Math.round(gauge.percent - gauge.pace)
+  if (ahead >= AHEAD_POINTS) return { note: words().ahead(ahead), noteTone: gauge.tone }
 
-    return { note: words().pace(percentText(gauge.pace)), noteTone: 'neutral' }
-  }
-  if (gauge.id === CONTEXT && gauge.tone !== 'neutral') return { note: words().timeToCompact, noteTone: gauge.tone }
-
-  return { note: '', noteTone: 'neutral' }
+  return { note: words().pace(percentText(gauge.pace)), noteTone: 'neutral' }
 }
 
 function gaugeTile(gauge: GaugeView, view: PaneView): Tile {
   const series = seriesOf(view.history, gauge.id)
-  const context = view.usage?.context ?? null
-  const reset = gauge.reset === '' ? '' : resetText(gauge.reset)
-  const meta = gauge.id === CONTEXT && context !== null ? `${compact(context.tokens)} / ${compact(context.window)}` : reset
 
   return {
     label: gauge.long,
-    meta,
+    meta: gauge.reset === '' ? '' : resetText(gauge.reset),
     value: gaugeValue(gauge),
     ...noteOf(gauge),
     tone: gauge.tone,
@@ -89,28 +87,6 @@ function gaugeTile(gauge: GaugeView, view: PaneView): Tile {
     series,
     seriesMax: 100,
     caption: rangeText(series),
-  }
-}
-
-// A limit window means a subscription: its dollars are list-price arithmetic, not a bill.
-const isSubscriber = (view: PaneView): boolean => view.usage?.gauges.some(gauge => gauge.id !== CONTEXT) === true
-
-function costTile(usd: number, view: PaneView): Tile {
-  const series = costSeries(view.history)
-  const turn = view.turn
-  const turnTokens = turn === null ? 0 : turn.input + turn.output
-
-  return {
-    label: words().sessionCost,
-    meta: '',
-    value: costText(usd),
-    note: turn === null ? '' : words().lastTurnTokens({ tokens: compact(turnTokens), count: turnTokens }),
-    noteTone: 'neutral',
-    tone: 'neutral',
-    arc: null,
-    series,
-    seriesMax: Math.max(...series, usd) * COST_HEADROOM,
-    caption: [isSubscriber(view) ? usageWords().listPrice : '', words().thisSession, series.length < 2 ? '' : words().readings(series.length)].filter(part => part !== '').join(' · '),
   }
 }
 
@@ -123,24 +99,31 @@ function stillTile(tile: Tile, gauge: GaugeView | undefined) {
   return { ...tile, meta: isCountdown ? '' : tile.meta, note: isPaceNote ? '' : tile.note, arc: tile.arc?.percent ?? null }
 }
 
-// The session's cost here only where no cost tile says it.
-function summaryText(view: PaneView, hasCostTile: boolean): string {
-  const cost = hasCostTile ? null : (view.usage?.costUsd ?? null)
+// A limit window means a subscription: its dollars are list-price arithmetic, not a bill.
+const isSubscriber = (view: PaneView): boolean => view.usage?.gauges.some(gauge => gauge.id !== CONTEXT) === true
 
-  return [words().readings(view.history.length), cost === null ? '' : words().sessionAt(costText(cost))].filter(part => part !== '').join(' · ')
-}
+const turnText = (turn: HudTurn): string =>
+  words().turn({ input: compact(turn.input), output: compact(turn.output), cache: percentText(cachePercent(turn)), requests: turn.requests })
 
-function turnText(turn: HudTurn): string {
-  return words().turn({ input: compact(turn.input), output: compact(turn.output), cache: percentText(cachePercent(turn)), requests: turn.requests })
+// The cost as one of the view's rows: the figure, what it is, and the last turn's tokens folded under it.
+function costRow(view: PaneView, usd: number): UsageRow {
+  const say = pageWords()
+  const turn = view.turn
+
+  return {
+    id: 'cost',
+    name: say.costName,
+    value: costText(usd),
+    hint: isSubscriber(view) ? say.costHintPlan : say.costHintPaid,
+    details: turn === null || turn.requests === 0 ? [] : [turnText(turn)],
+  }
 }
 
 function terminalRow(ui: Ui, gauge: GaugeView, view: PaneView) {
   const { Box, Text } = ui
   const width = Math.max(BAR_MIN, Math.min(BAR_MAX, view.columns - ROW_CHROME))
   const series = seriesOf(view.history, gauge.id)
-  // An estimate takes the range's place, so the row keeps its length.
-  const forecast = gauge.id === CONTEXT ? '' : gauge.forecast
-  const extras = [forecast, gauge.reset === '' ? '' : words().resetsIn(gauge.reset), forecast === '' ? rangeText(series) : ''].filter(part => part !== '')
+  const extras = [gauge.forecast, gauge.reset === '' ? '' : words().resetsIn(gauge.reset), gauge.forecast === '' ? rangeText(series) : ''].filter(part => part !== '')
 
   return (
     <Box key={`gauge-${gauge.id}`} flexDirection="row" columnGap={1}>
@@ -165,48 +148,52 @@ function cardOf(view: PaneView, gauges: readonly GaugeView[], width?: number): C
   }
 }
 
-function terminalBody(ui: Ui, view: PaneView, gauges: readonly GaugeView[]) {
+// The allowance's meters: Svg tiles on the desktop, a bar a window on the terminal; nothing on an account without one.
+function metersTree(ui: Ui, view: PaneView, limits: readonly GaugeView[]) {
   const { Box, Text } = ui
+  if (limits.length === 0) return null
+  const meta = words().readings(view.history.length)
+  const Svg = view.svg
+  if (Svg === undefined) {
+    return (
+      <Box key="hud-meters" flexDirection="column">
+        <Box flexDirection="row" justifyContent="space-between">
+          <Text bold>{pageWords().allowanceTitle}</Text>
+          <Text dimColor>{meta}</Text>
+        </Box>
+        {limits.map(gauge => terminalRow(ui, gauge, view))}
+      </Box>
+    )
+  }
+  const tiles = limits.map(gauge => gaugeTile(gauge, view))
+  const spec = { title: pageWords().allowanceTitle, meta, tiles, maxWidth: view.columns * PX_PER_COLUMN }
+  const shows = { ...spec, tiles: tiles.map((tile, index) => stillTile(tile, limits[index])) }
 
-  return (
-    <Box flexDirection="column">
-      <Box flexDirection="row" justifyContent="space-between">
-        <Text bold>{words().limits}</Text>
-        <Text dimColor>{summaryText(view, false)}</Text>
-      </Box>
-      <Box flexDirection="column" marginTop={1}>
-        {gauges.map(gauge => terminalRow(ui, gauge, view))}
-      </Box>
-      {sectionsTree(ui, restOf(view))}
-      {contextCard(ui, cardOf(view, gauges))}
-      {view.past !== null && pastCard(ui, view.past)}
-    </Box>
-  )
+  return <Svg key="hud-tiles" {...motion.pic('hud-tiles', tilesSvg({ ...spec, isLive: view.isLive }), { shows })} />
 }
 
 function body(ui: Ui, view: PaneView, usage: HudUsage) {
   const { Box } = ui
   const gauges = gaugeViews(usage, view.nowMs, view.forecasts)
-  if (view.svg === undefined) return terminalBody(ui, view, gauges)
-  const tiles = [...gauges.map(gauge => gaugeTile(gauge, view)), ...(usage.costUsd === null ? [] : [costTile(usage.costUsd, view)])]
-  const spec = { title: words().limits, meta: summaryText(view, usage.costUsd !== null), tiles, maxWidth: view.columns * PX_PER_COLUMN }
-  const drawn = tilesSvg({ ...spec, isLive: view.isLive })
-  const shows = { ...spec, tiles: tiles.map((tile, index) => stillTile(tile, gauges[index])) }
-  const Svg = view.svg
+  const width = view.svg === undefined ? undefined : view.columns * PX_PER_COLUMN
+  const folds = view.sections.folds
+  const allowance = view.allowance
 
   return (
     <Box flexDirection="column">
-      <Svg key="hud-tiles" {...motion.pic('hud-tiles', drawn, { shows })} />
+      {metersTree(ui, view, gauges.filter(gauge => gauge.id !== CONTEXT))}
+      {allowance !== null && verdictTree(ui, { id: 'pace', text: allowance.verdict, tone: allowance.tone, details: allowance.details, folds })}
+      {contextCard(ui, cardOf(view, gauges, width))}
+      {usage.costUsd !== null && rowTree(ui, costRow(view, usage.costUsd), folds)}
       {sectionsTree(ui, restOf(view))}
-      {contextCard(ui, cardOf(view, gauges, drawn.width))}
-      {view.past !== null && pastCard(ui, { ...view.past, width: drawn.width, svg: Svg })}
+      {view.past !== null && pastCard(ui, view.svg === undefined || width === undefined ? view.past : { ...view.past, width, svg: view.svg })}
     </Box>
   )
 }
 
 const ledOf = (view: PaneView) => view.sections.sections.find(section => section.id === view.focus)
 
-// The sections under Limits, less the one the pane leads with.
+// The sections under the three blocks, less the one the pane leads with.
 const restOf = (view: PaneView): SectionsView => ({ ...view.sections, sections: ordered(view.sections.sections).filter(section => section !== ledOf(view)) })
 
 /** Nothing measured yet: no window, no context, no cost. */
@@ -220,14 +207,9 @@ export function paneTree(ui: Ui, view: PaneView) {
 
   return (
     <Box flexDirection="column">
-      {led !== undefined && sectionTree(ui, led, view.sections.press)}
+      {led !== undefined && sectionTree(ui, led, view.sections)}
       {isUnread || usage === null ? <Text dimColor>{words().noReadings}</Text> : body(ui, view, usage)}
       {isUnread && sectionsTree(ui, restOf(view))}
-      {!isUnread && view.turn !== null && view.turn.requests > 0 && (
-        <Box marginTop={1}>
-          <Text dimColor>{turnText(view.turn)}</Text>
-        </Box>
-      )}
     </Box>
   )
 }

@@ -8,7 +8,8 @@ import { PANE } from './command'
 import { compactedOf, forecastsFrom, forgetBreakdown, freshBreakdown, keepBreakdown, keepLast, reasonOf } from './context'
 import type { Forecasts } from './model'
 import { paceOf } from './pace'
-import { paceSection } from './pace-section'
+import { allowanceOf } from './pace-section'
+import { pageWords } from './page-words'
 import { isUnreadOf, paneTree, withHome } from './pane'
 import type { CardData } from './pane'
 import { pastViewOf } from './past'
@@ -35,6 +36,7 @@ const rangeAtom = atom({ plugin: 'hud-pro', key: 'pastRange' } as const, 7)
 const sharesAtom = atom({ plugin: 'hud-pro', key: 'shares' } as const, [])
 const noticesAtom = atom({ plugin: 'hud-pro', key: 'notices' } as const, [])
 const focusAtom = atom({ plugin: 'hud-pro', key: 'focus' } as const, null as string | null)
+const openAtom = atom({ plugin: 'hud-pro', key: 'open' } as const, [] as string[])
 
 async function forecastsOf($: EngineInterface, usage: HudUsage | null): Promise<Forecasts> {
   return forecastsFrom({ history: await read($, historyAtom), turns: await read($, contextTurnsAtom), usage })
@@ -88,19 +90,19 @@ async function goHome($: EngineInterface): Promise<void> {
 // depend on another (the last turn while this one has none, the shares once there is a reading) follow in one more
 // round, so the same writes redraw the pane as before.
 async function paneFacts($: EngineInterface) {
-  const [, turn, isOn, usage, history, nowMs, view, turns, lastCompact, isCompacting, live, past, range, focus, ...published] = await Promise.all([
+  const [, turn, isOn, usage, history, nowMs, view, turns, lastCompact, isCompacting, live, past, range, focus, open, ...published] = await Promise.all([
     $.state.get({ plugin: 'hud-pro', key: 'beat' }), read($, turnAtom), $.state.get({ plugin: 'modz', key: 'isOn' }), read($, usageAtom),
     read($, historyAtom), $.clock.now(), breakdownView($), read($, contextTurnsAtom), read($, lastCompactAtom), read($, compactingAtom),
-    read($, liveAtom), read($, pastAtom), read($, rangeAtom), read($, focusAtom),
+    read($, liveAtom), read($, pastAtom), read($, rangeAtom), read($, focusAtom), read($, openAtom),
     $.state.get({ plugin: 'session-budget', key: 'section' }).then(got => got.value as unknown),
     $.state.get({ plugin: 'cache-tax', key: 'section' }).then(got => got.value as unknown),
     $.state.get({ plugin: 'effort-router', key: 'section' }).then(got => got.value as unknown),
   ])
   const [shown, shares] = await Promise.all([turn.requests > 0 ? turn : read($, lastTurnAtom), isUnreadOf(usage) ? null : read($, sharesAtom)])
-  // Before any reading the pane's own line says readings are coming; a pace section would only repeat it.
-  const own = shares === null ? [] : [paceSection({ pace: paceOf({ usage, history, nowMs }), shares, nowMs })]
+  // Before any reading the pane's own line says readings are coming; a verdict would only repeat it.
+  const allowance = shares === null ? null : allowanceOf({ pace: paceOf({ usage, history, nowMs }), shares, nowMs })
 
-  return { isHubOn: isOn.value === true, usage, history, turn: shown, nowMs, card: { view, turns, lastCompact, isCompacting }, isLive: live, past, range, focus, sections: [...own, ...published.filter(isSection)] as UsageSection[] }
+  return { isHubOn: isOn.value === true, usage, history, turn: shown, nowMs, card: { view, turns, lastCompact, isCompacting }, isLive: live, past, range, focus, open, allowance, sections: published.filter(isSection) as UsageSection[] }
 }
 
 // A section's button: written for the mod that owns the section, which hears it and acts; then drawn again, since
@@ -111,6 +113,22 @@ export async function pressSection($: EngineInterface, section: string, action: 
     $.ui.invalidate('ui.render')
   } catch {
     $.ui.log('hud-pro: a section press failed', { to: 'debug' })
+  }
+}
+
+// A fold opens or shuts: the one list of open folds, which both the pane and the hub's page read.
+export async function toggleFold($: EngineInterface, id: string): Promise<void> {
+  await update($, openAtom, open => (open.includes(id) ? open.filter(each => each !== id) : [...open, id]))
+}
+
+// A command line onto the clipboard of the surface that was pressed; a toast says whether it took.
+async function copyLine($: EngineInterface, text: string, press: unknown): Promise<void> {
+  const surface = (press as { surface?: 'desktop' | 'terminal' } | undefined)?.surface
+  try {
+    const done = await $.ui.copy(surface === undefined ? { text } : { text, surface })
+    $.ui.toast(done.isCopied ? pageWords().copied : pageWords().notCopied)
+  } catch {
+    $.ui.log('hud-pro: a command could not be copied', { to: 'debug' })
   }
 }
 
@@ -132,7 +150,12 @@ function onPane(on: On) {
       // The breakdown read first, so the forecast counts up to the compaction point it names.
       forecasts: forecastsFrom({ history: f.history, turns: f.card.turns, usage: f.usage }),
       past: pastViewOf(f.past, { range: f.range, choose: range => void update($, rangeAtom, () => range) }),
-      sections: { sections: f.sections, press: (section, action) => void pressSection($, section, action) },
+      allowance: f.allowance,
+      sections: {
+        sections: f.sections,
+        press: (section, action) => void pressSection($, section, action),
+        folds: { open: f.open, fold: id => void toggleFold($, id), copy: (text, press) => void copyLine($, text, press) },
+      },
       focus: f.focus,
       ...(e.surface !== 'terminal' && 'Svg' in ui ? { svg: ui.Svg } : {}),
     })

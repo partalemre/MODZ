@@ -1,15 +1,16 @@
 import { expect } from 'claude-code/testing'
 
-import { test, BAND, OTHERS, SURFACES, finish, modelStep, prompt, setup, spawn, threeRunning, tool } from './fixtures'
+import { test, BAND, OTHERS, finish, modelStep, prompt, setup, spawn, threeRunning, tool } from './fixtures'
 
-for (const surface of SURFACES) {
+// The band is the terminal's: the desktop frames anything above the message box, so it draws nothing there (below).
+{
+  const surface = 'terminal'
   let last: any
   const mount = async ($: any, props = {}) => {
     await last?.unmount()
     last = await $.ui.mount({ ...BAND, surface, props: { ...BAND.props, ...props } })
     return last
   }
-  // The desktop says the job in words too: Text, never a drawing.
   const shows = async (ui: any, text: string) => expect(await ui.find({ type: 'Text', text })).toBeDefined()
 
   test(`${surface}: three running agents read "3 yardımcı ajanın hepsi çalışıyor · —", not 0%`, async ($, on) => {
@@ -18,7 +19,7 @@ for (const surface of SURFACES) {
     await threeRunning($)
     const ui = await mount($)
     await shows(ui, '3 yardımcı ajanın hepsi çalışıyor')
-    if (surface === 'terminal') await shows(ui, '—')
+    await shows(ui, '—')
     await shows(ui, 'Research competitors ve 2 iş daha')
     expect(await ui.find({ type: 'Text', text: /%0\b/ })).toBeUndefined()
     // The state already counts the agents: no second count beside the button, whose label stays the same.
@@ -31,15 +32,15 @@ for (const surface of SURFACES) {
     await setup($, on)
     await threeRunning($)
     await finish($, 'a1')
-    // The desktop's one short status counts those at work; the terminal's line says the finished ones too.
-    await shows(await mount($), surface === 'terminal' ? "3 yardımcı ajandan 2'si çalışıyor, 1'i bitti" : "3 yardımcı ajandan 2'si çalışıyor")
+    // The line says the finished ones too.
+    await shows(await mount($), "3 yardımcı ajandan 2'si çalışıyor, 1'i bitti")
     await finish($, 'a2')
     await finish($, 'a3', 'error')
     const ui = await mount($)
     await shows(ui, 'Bitti · 1 başarısız')
     // A failure is said in the failure colour, as everywhere else; amber is a warning.
     expect((await ui.findAll({ type: 'Text' })).find((one: any) => String(one.text ?? '').includes('başarısız'))?.props?.color).toBe('error')
-    if (surface === 'terminal') await shows(ui, '%100')
+    await shows(ui, '%100')
   })
 
   test(`${surface}: the band stacks above the others' rows and yields to a survey`, async ($, on) => {
@@ -66,9 +67,7 @@ for (const surface of SURFACES) {
     const ui = await mount($)
     await shows(ui, 'Launch kit')
     await shows(ui, 'Görevler 2/4')
-    // The desktop says the count in words only: no bare percent beside it.
-    if (surface === 'terminal') await shows(ui, '%50')
-    else expect(await ui.find({ type: 'Text', text: '%50' })).toBeUndefined()
+    await shows(ui, '%50')
     await tool($, { tool: 'mcp__savvy-progress__progress', phase: 'review', done: 3 })
     await shows(await mount($), 'Gözden geçirme 3/4')
   })
@@ -79,8 +78,7 @@ for (const surface of SURFACES) {
     await spawn($, 'One')
     await spawn($, 'Two')
     await tool($, { tool: 'mcp__savvy-progress__step', done: 1, total: 2, note: 'Hero', agentId: 'a1' })
-    if (surface === 'terminal') await shows(await mount($), '~%25')
-    else await shows(await mount($), "2 yardımcı ajanın hepsi çalışıyor")
+    await shows(await mount($), '~%25')
   })
 
   test(`${surface}: the main task list counts when present`, async ($, on) => {
@@ -124,3 +122,29 @@ for (const surface of SURFACES) {
     expect(world.closed ?? []).toEqual([])
   })
 }
+
+// Stands for the skins mod: it owns `prefs`, whose background is one of three. A stand runs away from this file: all inline.
+const SKINS = {
+  plugins: [
+    {
+      name: 'skins',
+      register(on: any) {
+        on('command.run', { command: 'backdrop' }, async ($: any, e: any) => {
+          await $.state.set({ plugin: 'skins', key: 'prefs' }, { sky: e.args === 'sky', world: e.args === 'world' })
+          return {}
+        })
+      },
+    },
+  ],
+}
+
+test('desktop: whatever the background, nothing of this mod stands above the message box, a job running or not', SKINS, async ($, on) => {
+  await setup($, on)
+  await spawn($, 'Research')
+  for (const backdrop of ['none', 'sky', 'world']) {
+    await $.command.run({ command: 'backdrop', args: backdrop } as never)
+    const ui = await $.ui.mount({ ...BAND, requestId: `band-${backdrop}`, surface: 'desktop' })
+    expect((await ui.drawn())?.type, backdrop).toBe(OTHERS.type)
+    await ui.unmount()
+  }
+})

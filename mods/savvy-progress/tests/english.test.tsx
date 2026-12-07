@@ -68,12 +68,12 @@ for (const surface of SURFACES) {
     expect(world.toasts.some(text => text.endsWith(' got to work'))).toBe(true)
   })
 
-  test(`${surface}: the band reads all 3 helper agents working, then Done with its failures`, async ($, on) => {
+  // The desktop draws no band (band.test.tsx).
+  if (surface === 'terminal') test(`${surface}: the band reads all 3 helper agents working, then Done with its failures`, async ($, on) => {
     await setup($, on, EN)
     await threeRunning($)
     const band = async () => {
       const ui = await $.ui.mount({ ...BAND, surface })
-      // The desktop says the job in words too.
       const seen = await words(ui)
       await ui.unmount()
       return seen
@@ -82,8 +82,7 @@ for (const surface of SURFACES) {
     await finish($, 'a1')
     await finish($, 'a2')
     await finish($, 'a3', 'error')
-    // A finished job's state already says so on the desktop: no 100% beside it.
-    expectAll(await band(), surface === 'terminal' ? ['Done · 1 failed', '100%'] : ['Done · 1 failed'])
+    expectAll(await band(), ['Done · 1 failed', '100%'])
   })
 }
 

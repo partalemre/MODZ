@@ -99,10 +99,15 @@ function chunksOf(text: string): string[] | null {
 
 const isOwnRows = (chunk: string): boolean => HINT.test(chunk) && !FENCE.test(chunk)
 
-function blockOf(chunk: string, reading: Reading): Block | null {
+// An item that opens a block of its own (a heading, a quote, a table, a task box): only the app draws those.
+const BLOCK_IN_ITEM = /^\s*(?:[-*+]|\d+[.)])\s+(?:#{1,6}\s|>|\||\[[ xX]\]\s)/m
+
+// `isInRun`: an item of a spaced-out list some other item of which holds a link: drawn as rows too, so the list is
+// one drawing and counts on.
+function blockOf(chunk: string, reading: Reading, isInRun: boolean): Block | null {
   // A block that carries on a list item stands apart from it only in the app's own drawing.
   if (/^\s/.test(chunk) && !LIST_ITEM.test(chunk.split('\n')[0] ?? '')) return null
-  const rows = isOwnRows(chunk) ? rowsOf(chunk, reading) : null
+  const rows = isOwnRows(chunk) || (isInRun && !FENCE.test(chunk) && !BLOCK_IN_ITEM.test(chunk)) ? rowsOf(chunk, reading) : null
   if (rows !== null) return { kind: 'rows', rows }
   reading.open = []
 
@@ -110,6 +115,20 @@ function blockOf(chunk: string, reading: Reading): Block | null {
 }
 
 const isListChunk = (chunk: string | undefined): boolean => LIST_ITEM.test(chunk?.split('\n')[0] ?? '')
+
+// The chunks that are items of one spaced-out list (list chunks side by side) in which some item holds a link.
+function linkedRuns(chunks: readonly string[]): boolean[] {
+  const marks = chunks.map(() => false)
+  let from = 0
+  while (from < chunks.length) {
+    let to = from
+    while (to < chunks.length && isListChunk(chunks[to])) to++
+    if (to > from && chunks.slice(from, to).some(isOwnRows)) marks.fill(true, from, to)
+    from = Math.max(to, from + 1)
+  }
+
+  return marks
+}
 
 // One list cut between the skin's rows and the app's markdown: the app would count the part it draws from one again.
 function isListSplit(chunks: readonly string[], blocks: readonly Block[]): boolean {
@@ -137,7 +156,8 @@ export function linkBlocks(text: string): Block[] | null {
   const chunks = chunksOf(text)
   if (chunks === null) return null
   const reading: Reading = { open: [] }
-  const blocks = chunks.map(chunk => blockOf(chunk, reading))
+  const runs = linkedRuns(chunks)
+  const blocks = chunks.map((chunk, i) => blockOf(chunk, reading, runs[i] === true))
   if (!blocks.every((block): block is Block => block !== null) || isListSplit(chunks, blocks)) return null
 
   return blocks.some(block => block.kind === 'rows') ? joined(blocks) : null

@@ -3888,11 +3888,12 @@ function chunksOf(text) {
   return fence === null ? chunks : null;
 }
 const isOwnRows = (chunk) => HINT.test(chunk) && !FENCE.test(chunk);
-function blockOf(chunk, reading) {
+const BLOCK_IN_ITEM = /^\s*(?:[-*+]|\d+[.)])\s+(?:#{1,6}\s|>|\||\[[ xX]\]\s)/m;
+function blockOf(chunk, reading, isInRun) {
   if (/^\s/.test(chunk) && !LIST_ITEM.test(chunk.split(`
 `)[0] ?? ""))
     return null;
-  const rows = isOwnRows(chunk) ? rowsOf(chunk, reading) : null;
+  const rows = isOwnRows(chunk) || isInRun && !FENCE.test(chunk) && !BLOCK_IN_ITEM.test(chunk) ? rowsOf(chunk, reading) : null;
   if (rows !== null)
     return { kind: "rows", rows };
   reading.open = [];
@@ -3900,6 +3901,19 @@ function blockOf(chunk, reading) {
 }
 const isListChunk = (chunk) => LIST_ITEM.test(chunk?.split(`
 `)[0] ?? "");
+function linkedRuns(chunks) {
+  const marks = chunks.map(() => false);
+  let from = 0;
+  while (from < chunks.length) {
+    let to = from;
+    while (to < chunks.length && isListChunk(chunks[to]))
+      to++;
+    if (to > from && chunks.slice(from, to).some(isOwnRows))
+      marks.fill(true, from, to);
+    from = Math.max(to, from + 1);
+  }
+  return marks;
+}
 function isListSplit(chunks, blocks) {
   return blocks.some((block, i) => {
     if (block.kind !== "markdown" || !isListChunk(chunks[i]))
@@ -3925,7 +3939,8 @@ function linkBlocks(text) {
   if (chunks === null)
     return null;
   const reading = { open: [] };
-  const blocks = chunks.map((chunk) => blockOf(chunk, reading));
+  const runs = linkedRuns(chunks);
+  const blocks = chunks.map((chunk, i) => blockOf(chunk, reading, runs[i] === true));
   if (!blocks.every((block) => block !== null) || isListSplit(chunks, blocks))
     return null;
   return blocks.some((block) => block.kind === "rows") ? joined(blocks) : null;

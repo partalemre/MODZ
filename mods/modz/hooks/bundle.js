@@ -2183,13 +2183,13 @@ function paletteOf$4(isLight, inks) {
   }));
   return { ...n, roles };
 }
-const DARK$5 = paletteOf$4(false, {
+const DARK$6 = paletteOf$4(false, {
   base: "255,255,255",
   tint: 0.16,
   line: 0.36,
   alphas: { sheet: 0, card: 0.05, inset: 0.05, line: 0.14, strong: 0.24, track: 0.1, hi: 0.92, mid: 0.72, lo: 0.52 }
 });
-const LIGHT$6 = paletteOf$4(true, {
+const LIGHT$7 = paletteOf$4(true, {
   base: "0,0,0",
   tint: 0.1,
   line: 0.32,
@@ -2223,8 +2223,8 @@ const TYPE_CSS = [
 const MOTION_CSS$1 = ".breathe{animation:breathe 1.8s ease-in-out infinite}@keyframes breathe{50%{opacity:.45}}";
 const REDUCED$2 = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
 function styleOf$1() {
-  const dark = varsOf$2(DARK$5);
-  return `<style>svg{${varsOf$2(LIGHT$6)}}svg.t-dark{${dark}}@media (prefers-color-scheme: dark){svg.t-auto{${dark}}}${TYPE_CSS}${roleClasses()}${MOTION_CSS$1}${REDUCED$2}</style>`;
+  const dark = varsOf$2(DARK$6);
+  return `<style>svg{${varsOf$2(LIGHT$7)}}svg.t-dark{${dark}}@media (prefers-color-scheme: dark){svg.t-auto{${dark}}}${TYPE_CSS}${roleClasses()}${MOTION_CSS$1}${REDUCED$2}</style>`;
 }
 const SCHEME$3 = { light: "light", dark: "dark", auto: "light dark" };
 function svgDoc$5(doc) {
@@ -2248,8 +2248,8 @@ const ICON_PX = ICON$3.box + ICON_PAD * 2;
 const NAME_PX$1 = 28;
 function inkDoc(o) {
   const cls = `.fg-${o.ink}`;
-  const dark = `{fill:${DARK$5.roles[o.ink].fg}}`;
-  const css = `:root{color-scheme:${SCHEME$3[o.theme]}}${cls}{fill:${LIGHT$6.roles[o.ink].fg}}svg.t-dark ${cls}${dark}@media (prefers-color-scheme: dark){svg.t-auto ${cls}${dark}}`;
+  const dark = `{fill:${DARK$6.roles[o.ink].fg}}`;
+  const css = `:root{color-scheme:${SCHEME$3[o.theme]}}${cls}{fill:${LIGHT$7.roles[o.ink].fg}}svg.t-dark ${cls}${dark}@media (prefers-color-scheme: dark){svg.t-auto ${cls}${dark}}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" class="t-${o.theme}" width="${o.width}" height="${o.height}" viewBox="0 0 ${o.width} ${o.height}"><style>${css}${MOTION_CSS$1}${REDUCED$2}</style>${o.body}</svg>`;
 }
 function hubMarkSvg(theme) {
@@ -5922,7 +5922,7 @@ const plannedTierOf = (tier) => Object.hasOwn(TIER_MODEL$1, tier) ? tier : "othe
 
 const EYES$1 = ["dot", "tall", "wide", "wink"];
 const FAMILIES$1 = ["fable", "mythos", "opus", "sonnet", "haiku"];
-const HEX = /^#[0-9a-f]{6}$/i;
+const HEX$1 = /^#[0-9a-f]{6}$/i;
 const COSTUME = /^[a-z-]{1,24}$/;
 const homeKind = (all) => familyOf$1(all.find((a) => a.isMain === true)?.model);
 const restingDress$1 = (kind) => ({ costume: "other", look: kind === undefined ? lookAt$1(0) : { ...lookAt$1(0), kind } });
@@ -5931,10 +5931,10 @@ function dressIn(value, name) {
     return;
   const v = value;
   const eyes = EYES$1.find((one) => one === v.eyes);
-  if (typeof v.costume !== "string" || !COSTUME.test(v.costume) || typeof v.shell !== "string" || !HEX.test(v.shell) || eyes === undefined)
+  if (typeof v.costume !== "string" || !COSTUME.test(v.costume) || typeof v.shell !== "string" || !HEX$1.test(v.shell) || eyes === undefined)
     return;
   const kind = FAMILIES$1.find((one) => one === v.kind);
-  const accent = typeof v.accent === "string" && HEX.test(v.accent) ? v.accent : undefined;
+  const accent = typeof v.accent === "string" && HEX$1.test(v.accent) ? v.accent : undefined;
   return { costume: v.costume, ...accent === undefined ? {} : { accent }, look: { shell: v.shell, eyes, name, ...kind === undefined ? {} : { kind } } };
 }
 
@@ -7790,8 +7790,8 @@ function paletteOf$3(isLight) {
   const neutrals = isLight ? { card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.52) } : { card: ink(0.05), inset: ink(0.05), line: ink(0.14), strong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) };
   return { ...neutrals, ...Object.fromEntries(ROLES$4.map((role) => [role, swatch(role)])) };
 }
-const DARK$4 = paletteOf$3(false);
-const LIGHT$5 = paletteOf$3(true);
+const DARK$5 = paletteOf$3(false);
+const LIGHT$6 = paletteOf$3(true);
 const THEME_KEY$1 = {
   tide: "suggestion",
   kiln: "claude",
@@ -7806,7 +7806,7 @@ const varsOf$1 = (palette) => [
   ...ROLES$4.flatMap((role) => [`--${role}:${palette[role].fg}`, `--${role}-t:${palette[role].tint}`, `--${role}-l:${palette[role].line}`])
 ].join(";");
 function themeCss$1() {
-  return `svg,.t-dark{${varsOf$1(DARK$4)}}.t-light{${varsOf$1(LIGHT$5)}}@media (prefers-color-scheme: light){.t-auto{${varsOf$1(LIGHT$5)}}}`;
+  return `svg,.t-dark{${varsOf$1(DARK$5)}}.t-light{${varsOf$1(LIGHT$6)}}@media (prefers-color-scheme: light){.t-auto{${varsOf$1(LIGHT$6)}}}`;
 }
 function boxColor(role) {
   return THEME_KEY$1[role];
@@ -8482,7 +8482,7 @@ function mix(a, b, t) {
 }
 const DARK_LO = "#8E8A80";
 const LIGHT_LO = "#77726A";
-const DARK$3 = {
+const DARK$4 = {
   sheet: "#191917",
   card: "#1F1F1C",
   inset: "#171715",
@@ -8504,7 +8504,7 @@ const DARK$3 = {
     neutral: { fg: DARK_LO, tint: "#2A2A27", line: "#3A3935" }
   }
 };
-const LIGHT$4 = {
+const LIGHT$5 = {
   sheet: "#F4F2EC",
   card: "#FFFFFF",
   inset: "#F6F4EF",
@@ -8526,7 +8526,7 @@ const LIGHT$4 = {
     neutral: { fg: LIGHT_LO, tint: "#EFECE5", line: "#DCD7CC" }
   }
 };
-const paletteOf$2 = (isLight) => isLight ? LIGHT$4 : DARK$3;
+const paletteOf$2 = (isLight) => isLight ? LIGHT$5 : DARK$4;
 const TONE_ROLE = {
   purple: "read",
   blue: "read",
@@ -8592,7 +8592,7 @@ function fitMiddle(text, width, font) {
   }
   return `${chars[0] ?? ""}…`;
 }
-const ROLE_NAMES$1 = Object.keys(DARK$3.roles);
+const ROLE_NAMES$1 = Object.keys(DARK$4.roles);
 function rules$1(p) {
   const base = `.hi{fill:${p.hi}}.mid{fill:${p.mid}}.lo{fill:${p.lo}}.card{fill:${p.card};stroke:${p.line}}.track{fill:${p.track}}.s-mid{stroke:${p.mid}}`;
   const roles = ROLE_NAMES$1.map((r) => {
@@ -8605,7 +8605,7 @@ function style(look) {
   const fonts = `text{font-family:${FONT$2}}.num{font-family:${MONO$2};font-variant-numeric:tabular-nums}`;
   const breathe = ".breathe{animation:breathe 1.8s ease-in-out infinite}@keyframes breathe{50%{opacity:.35}}";
   const motion = "@media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}";
-  const scheme = look.isAuto ? `@media (prefers-color-scheme: light){${rules$1(LIGHT$4)}}@media (prefers-color-scheme: dark){${rules$1(DARK$3)}}` : "";
+  const scheme = look.isAuto ? `@media (prefers-color-scheme: light){${rules$1(LIGHT$5)}}@media (prefers-color-scheme: dark){${rules$1(DARK$4)}}` : "";
   return `<style>${fonts}${breathe}${rules$1(paletteOf$2(look.isLight))}${scheme}${motion}</style>`;
 }
 const svgDoc$3 = ({ width, height }, look, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${style(look)}${body}</svg>`;
@@ -10129,7 +10129,7 @@ const LOOK = { plugin: "filetree", key: "look" };
 const FEEL = { plugin: "filetree", key: "feel" };
 const STAGE$2 = { plugin: "modz", key: "stage" };
 const ACT$1 = { plugin: "modz", key: "act" };
-const PAGE = "files";
+const PAGE$1 = "files";
 const MIN_WIDTH = 24;
 const FEEL_DEFAULT = { glyphs: "auto", noNerd: false, pointer: true, followClaude: true, follow: true };
 const shown = { at: -1, isLoaded: false };
@@ -10170,10 +10170,10 @@ async function filesPage($, ui, site, act) {
   return site.surface === "desktop" ? drawDesktop(ui, frame, acts) : drawTerminal(ui, frame, acts);
 }
 async function isFilesUp($) {
-  return paneOf((await $.state.get(STAGE$2)).value) === PAGE;
+  return paneOf((await $.state.get(STAGE$2)).value) === PAGE$1;
 }
 async function handOn($, action, sent) {
-  await $.state.set(ACT$1, { page: PAGE, action, arg: JSON.stringify({ ...sent, view: mem.view }), at: Date.now() });
+  await $.state.set(ACT$1, { page: PAGE$1, action, arg: JSON.stringify({ ...sent, view: mem.view }), at: Date.now() });
 }
 function wireFilesPage(on) {
   on("ui.message", async ($, e, next) => {
@@ -10510,7 +10510,7 @@ function filesText(files) {
   return `${words$2().files(files.length)}: ${names}${more}`;
 }
 
-const NONE = { fresh: [], arrived: 0 };
+const NONE$1 = { fresh: [], arrived: 0 };
 function cueKeeper() {
   let last = null;
   return {
@@ -10521,7 +10521,7 @@ function cueKeeper() {
       if (last !== null && last.sig === sig)
         return last.cues;
       const before = last?.seen.plan === seen.plan ? last.seen : null;
-      const cues = before === null ? NONE : {
+      const cues = before === null ? NONE$1 : {
         ...before.stand !== seen.stand ? { from: before.stand } : {},
         fresh: seen.done.flatMap((isDone, i) => isDone && before.done[i] !== true ? [i] : []),
         arrived: before.stand === seen.stand ? Math.max(0, seen.helpers - before.helpers) : 0
@@ -10949,7 +10949,7 @@ function landSvg(width) {
 const CRAB_GRID = { w: 30, feet: 26 };
 const crabSvg = (dress, face = "awake") => crab(0, -CRAB_GRID.feet, { ...dress, scale: 1, ...face === "happy" ? { mood: "happy" } : {} });
 
-const DARK$2 = {
+const DARK$3 = {
   line: "rgba(255,255,255,.14)",
   lineStrong: "rgba(255,255,255,.24)",
   track: "rgba(255,255,255,.10)",
@@ -10958,7 +10958,7 @@ const DARK$2 = {
   lo: "rgba(255,255,255,.52)",
   on: "rgba(0,0,0,.72)"
 };
-const LIGHT$3 = {
+const LIGHT$4 = {
   line: "rgba(0,0,0,.14)",
   lineStrong: "rgba(0,0,0,.22)",
   track: "rgba(0,0,0,.08)",
@@ -10985,7 +10985,7 @@ const ROLE_NAMES = Object.keys(ROLES$3);
 function palette$1(isLight) {
   const mode = isLight ? "light" : "dark";
   const roles = Object.fromEntries(ROLE_NAMES.map((role) => [role, ROLES$3[role][mode]]));
-  return { ...isLight ? LIGHT$3 : DARK$2, ...roles };
+  return { ...isLight ? LIGHT$4 : DARK$3, ...roles };
 }
 function vars(p) {
   const tones = ROLE_NAMES.map((role) => `--${role}:${p[role].fg};--${role}-t:${p[role].tint};--${role}-l:${p[role].line}`);
@@ -12041,8 +12041,8 @@ function paletteOf$1(isLight) {
   const neutrals = isLight ? { on: "#FFFFFF", card: ink(0.04), inset: ink(0.04), line: ink(0.14), strong: ink(0.22), track: ink(0.08), hi: ink(0.9), mid: ink(0.68), lo: ink(0.52) } : { on: "rgba(0,0,0,.84)", card: ink(0.05), inset: ink(0.05), line: ink(0.14), strong: ink(0.24), track: ink(0.1), hi: ink(0.92), mid: ink(0.72), lo: ink(0.52) };
   return { ...neutrals, ...Object.fromEntries(ROLES$2.map((role) => [role, swatch(role)])) };
 }
-const DARK$1 = paletteOf$1(false);
-const LIGHT$2 = paletteOf$1(true);
+const DARK$2 = paletteOf$1(false);
+const LIGHT$3 = paletteOf$1(true);
 const THEME_KEY = {
   tide: "suggestion",
   kiln: "claude",
@@ -12057,7 +12057,7 @@ const varsOf = (palette) => [
   ...ROLES$2.flatMap((role) => [`--${role}:${palette[role].fg}`, `--${role}-t:${palette[role].tint}`, `--${role}-l:${palette[role].line}`])
 ].join(";");
 function themeCss() {
-  return `svg,.t-dark{${varsOf(DARK$1)}}.t-light{${varsOf(LIGHT$2)}}@media (prefers-color-scheme: light){.t-auto{${varsOf(LIGHT$2)}}}`;
+  return `svg,.t-dark{${varsOf(DARK$2)}}.t-light{${varsOf(LIGHT$3)}}@media (prefers-color-scheme: light){.t-auto{${varsOf(LIGHT$3)}}}`;
 }
 
 function countsOf$1(checks) {
@@ -15290,12 +15290,12 @@ function paletteOf(isLight) {
     roles
   };
 }
-const DARK = paletteOf(false);
-const LIGHT$1 = paletteOf(true);
-const palette = (isLight) => DARK;
+const DARK$1 = paletteOf(false);
+const LIGHT$2 = paletteOf(true);
+const palette = (isLight) => DARK$1;
 const OWN_BADGES = {
   doc: { dark: { fg: "#B8AADA", tint: alphaOf("#B8AADA", DARK_ALPHA.tint) }, light: { fg: "#5A4691", tint: alphaOf("#5A4691", LIGHT_ALPHA.tint) } },
-  misc: { dark: { fg: DARK.mid, tint: DARK.track }, light: { fg: LIGHT$1.mid, tint: LIGHT$1.track } }
+  misc: { dark: { fg: DARK$1.mid, tint: DARK$1.track }, light: { fg: LIGHT$2.mid, tint: LIGHT$2.track } }
 };
 const kebab = (name) => name.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`);
 function paintVars(isLight) {
@@ -16414,11 +16414,11 @@ const CLOUDS = {
   dull: [[0.06, 7], [0.22, 14], [0.38, 5], [0.54, 13], [0.7, 6], [0.86, 15]]
 };
 const cloudsAt = (places, width) => places.map(([at, y], i) => cloud(width * at, y, i)).join("");
-const isDullOf = (weather) => weather !== undefined && weather !== "clear" && weather !== "cloudy";
+const isDullOf$1 = (weather) => weather !== undefined && weather !== "clear" && weather !== "cloudy";
 function heavens(sky, width) {
   const { x, y } = arcAt(sky.at, width);
   const isNight = sky.phase === "night";
-  const isDull = isDullOf(sky.weather);
+  const isDull = isDullOf$1(sky.weather);
   const moon = `${glow(x, y, 20, MOON)}<path fill="${MOON}" transform="translate(${x.toFixed(1)},${y})" d="M0-7a7 7 0 1 0 7 7 5.4 5.4 0 0 1-7-7z"/>`;
   const light = isNight ? moon : sky.phase === "day" ? sun(x, y, 6, SUN) : sun(x, y, 9, LOW_SUN);
   const fair = isNight ? [] : sky.phase === "day" ? CLOUDS.day : CLOUDS.low;
@@ -16473,7 +16473,7 @@ const specks = (width) => Array.from({ length: SPECKS }, (_, i) => {
   const x = 10 + rnd(i, 10) * (width - 20);
   return `<rect class="speck" x="${x.toFixed(1)}" y="${(groundY(x) + 4 + rnd(i, 11) * 9).toFixed(1)}" width="1.6" height="1.6"/>`;
 }).join("");
-const LIGHT = { dawn: ["#FF9E6B", 0.07], dusk: ["#FF7A45", 0.1], night: ["#0A1236", 0.22] };
+const LIGHT$1 = { dawn: ["#FF9E6B", 0.07], dusk: ["#FF7A45", 0.1], night: ["#0A1236", 0.22] };
 function landOf(width, sky) {
   const { phase } = sky;
   const under = (y) => `${curve(y, 0, width)}L${width} ${SCENE_H}L0 ${SCENE_H}Z`;
@@ -16482,40 +16482,57 @@ function landOf(width, sky) {
   const decor = decorOf(width);
   const air = `<g mask="url(#skm)"><rect class="sky" width="${width}" height="${SCENE_H}" fill="url(#skc)"/>${heavens(sky, width)}<g class="pf"><path class="hill" d="${under(farY)}"/></g><g class="pn"><path class="hill2" d="${under(hillY)}"/>${pines(width)}</g></g>`;
   const ground = `<path d="${under(groundY)}" fill="url(#sof)"/>${specks(width)}<path class="turf" d="${curve(groundY, 0, width)}" fill="none" stroke-width="1.5" stroke-linecap="round"/>`;
-  const light = LIGHT[phase] === undefined ? "" : `<rect width="${width}" height="${SCENE_H}" fill="${LIGHT[phase]?.[0]}" opacity="${LIGHT[phase]?.[1]}" pointer-events="none"/>`;
+  const light = LIGHT$1[phase] === undefined ? "" : `<rect width="${width}" height="${SCENE_H}" fill="${LIGHT$1[phase]?.[0]}" opacity="${LIGHT$1[phase]?.[1]}" pointer-events="none"/>`;
   return { open: `${landCss(phase)}${defs}<g clip-path="url(#win)">${air}${ground}`, back: decor.back, front: decor.front + light + (sky.weather === "fog" ? fog(width) : "") + falling(sky.weather, width), close: "</g>" };
 }
 
+const PAGE = { dark: "#14131a", light: "#f9f7f2" };
+const GLASS = 0.66;
+const NONE = ["#000000", 0];
+const DARK = {
+  dawn: { clear: { top: ["#5D6EA6", 0.9], horizon: ["#F2A27C", 0.7], haze: NONE }, dull: { top: ["#77788E", 0.8], horizon: ["#B39A92", 0.9], haze: NONE } },
+  day: { clear: { top: ["#93AACB", 0.8], horizon: ["#CFD3DA", 0.6], haze: ["#A9B5C8", 0.32] }, dull: { top: ["#A3A2AE", 0.8], horizon: ["#B9B7C0", 0.75], haze: ["#A8A6B2", 0.2] } },
+  dusk: { clear: { top: ["#7550AD", 1], horizon: ["#FF7B3A", 1], haze: NONE }, dull: { top: ["#77708C", 0.85], horizon: ["#B88878", 0.9], haze: NONE } },
+  night: { clear: { top: ["#3243A0", 0.85], horizon: ["#5C5AA8", 0.8], haze: NONE }, dull: { top: ["#363A5E", 0.7], horizon: ["#4A4D70", 0.75], haze: NONE } }
+};
+const LIGHT = {
+  dawn: { clear: { top: ["#8FA8E6", 0.8], horizon: ["#FFA27A", 0.75], haze: NONE }, dull: { top: ["#A9A9B8", 0.8], horizon: ["#C9AFA6", 0.8], haze: NONE } },
+  day: { clear: { top: ["#7FB3EE", 0.9], horizon: ["#B9DAF6", 0.8], haze: ["#BBD5F0", 0.25] }, dull: { top: ["#9C9AA6", 0.8], horizon: ["#B4B2BC", 0.7], haze: ["#B4B2BC", 0.2] } },
+  dusk: { clear: { top: ["#8F7FD6", 0.85], horizon: ["#FF8A4C", 0.75], haze: NONE }, dull: { top: ["#A49CB8", 0.8], horizon: ["#C9A090", 0.8], haze: NONE } },
+  night: { clear: { top: ["#1E2A66", 0.8], horizon: ["#3B4A8A", 0.8], haze: NONE }, dull: { top: ["#3A3A50", 0.85], horizon: ["#55536A", 0.8], haze: NONE } }
+};
+const isDullOf = (weather) => weather !== undefined && weather !== "clear" && weather !== "cloudy";
+const washOf = (sky, scheme) => (scheme === "dark" ? DARK : LIGHT)[sky.phase][isDullOf(sky.weather) ? "dull" : "clear"];
+const WEATHER_INK = {
+  dark: { cloud: ["#ECE8E1", 0.42], rim: ["#F6F3EE", 0.25], belly: ["#B4AEC2", 0.34], deck: ["#9C97AA", 0.45], storm: ["#5E5A78", 0.85], drop: ["#CAD3E2", 0.7], flake: ["#F4F1EA", 0.9], fog: ["#C9C4CF", 0.42] },
+  light: { cloud: ["#FFFFFF", 0.9], rim: ["#FFFFFF", 1], belly: ["#C9C3D2", 0.9], deck: ["#8D8796", 0.4], storm: ["#4A4552", 0.55], drop: ["#5F7290", 0.7], flake: ["#8D96A8", 0.9], fog: ["#BFB9C4", 0.55] }
+};
+const HEX = /^#([0-9a-f]{6})$/i;
+const rgbOf = (hex) => {
+  const found = HEX.exec(hex)?.[1];
+  if (found === undefined)
+    throw new Error(`sky-palette: not a #rrggbb colour: ${hex}`);
+  const n = Number.parseInt(found, 16);
+  return [n >> 16, n >> 8 & 255, n & 255];
+};
+const hexOf = (rgb) => `#${rgb.map((v) => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, "0")).join("")}`;
+const over = (under, tint) => {
+  const a = rgbOf(under);
+  const b = rgbOf(tint[0]);
+  return hexOf(a.map((v, i) => v + tint[1] * ((b[i] ?? 0) - v)));
+};
+const seenOf = (tints, scheme) => {
+  const layers = typeof tints[0] === "string" ? [tints] : tints;
+  return over(layers.reduce(over, PAGE[scheme]), [PAGE[scheme], GLASS]);
+};
+
 const DAY_MS = 86400000;
-const RAD = Math.PI / 180;
-const J2000 = 2451545;
-const UNIX_EPOCH_JULIAN = 2440587.5;
-const RISE_ANGLE = -0.833 * RAD;
-const TILT = 23.4397 * RAD;
-function sunTimes(now, place) {
-  const turn = -place.lon / 360;
-  const days = Math.round(now / DAY_MS + UNIX_EPOCH_JULIAN - J2000 - 0.0009 - turn) + 0.0009 + turn;
-  const anomaly = RAD * (357.5291 + 0.98560028 * days);
-  const centre = RAD * (1.9148 * Math.sin(anomaly) + 0.02 * Math.sin(2 * anomaly) + 0.0003 * Math.sin(3 * anomaly));
-  const longitude = anomaly + centre + RAD * 102.9372 + Math.PI;
-  const noon = J2000 + days + 0.0053 * Math.sin(anomaly) - 0.0069 * Math.sin(2 * longitude);
-  const tilt = Math.asin(Math.sin(longitude) * Math.sin(TILT));
-  const lat = place.lat * RAD;
-  const cos = (Math.sin(RISE_ANGLE) - Math.sin(lat) * Math.sin(tilt)) / (Math.cos(lat) * Math.cos(tilt));
-  if (cos > 1)
-    return "night";
-  if (cos < -1)
-    return "day";
-  const half = Math.acos(cos) / (2 * Math.PI);
-  const toMs = (julian) => (julian - UNIX_EPOCH_JULIAN) * DAY_MS;
-  return { rise: toMs(noon - half), set: toMs(noon + half) };
-}
 const clockTimes = (now) => ({ rise: new Date(now).setHours(6, 30, 0, 0), set: new Date(now).setHours(18, 30, 0, 0) });
 const GLOW_MS = 45 * 60000;
 const STEPS = 120;
 const stepped = (at) => Math.round(Math.min(1, Math.max(0, at)) * STEPS) / STEPS;
 function skyOf(now, place) {
-  const times = place === undefined ? clockTimes(now) : sunTimes(now, place);
+  const times = clockTimes(now) ;
   if (times === "day" || times === "night")
     return { phase: times, at: 0.5 };
   const { rise, set } = times;
@@ -16583,6 +16600,17 @@ const otherOf = (chat) => ({
   dress: dressIn(chat.dress, textOf(chat.title)) ?? restingDress$1(undefined),
   helpers: listOf(chat.agents).map((agent) => ({ name: textOf(agent.name), title: textOf(agent.title) }))
 });
+const PHASES = ["dawn", "day", "dusk", "night"];
+const WEATHERS = ["clear", "cloudy", "overcast", "fog", "rain", "snow", "storm"];
+function skyIn(value) {
+  const sky = objOf(value);
+  const at = sky?.at;
+  if (sky === null || !PHASES.includes(sky.phase) || typeof at !== "number" || !(at >= 0 && at <= 1))
+    return;
+  if (sky.weather !== undefined && !WEATHERS.includes(sky.weather))
+    return;
+  return { phase: sky.phase, at, ...sky.weather === undefined ? {} : { weather: sky.weather } };
+}
 function chatsOf(kept, now) {
   const project = textOf(objOf(kept.self)?.project);
   const others = listOf(kept.chats).filter((chat) => typeof chat.id === "string" && STATES.includes(chat.state) && (project === "" || chat.project === project));
@@ -16638,6 +16666,13 @@ function cardLines(chat) {
   return [...head, ...step];
 }
 const waitMark = (lift) => `<g class="wait" transform="translate(${CRAB.w / 2},${-CRAB.feet - 3 - lift})"><path class="f-warn" d="M-6.5 -15.5h13a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 0 1-3.5 3.5h-4l-2.5 2.5l-2.5-2.5h-4a3.5 3.5 0 0 1-3.5-3.5v-6a3.5 3.5 0 0 1 3.5-3.5z"/><rect class="cbg" style="stroke:none" x="-1.1" y="-13.4" width="2.2" height="6" rx="1.1"/><circle class="cbg" style="stroke:none" cx="0" cy="-4.9" r="1.2"/></g>`;
+function skyInks(sky, scheme) {
+  const wash = washOf(sky, scheme);
+  const ink = WEATHER_INK[scheme];
+  const faint = (alpha) => (alpha * (1 - GLASS)).toFixed(2);
+  return `.s0{stop-color:${seenOf([wash.haze, wash.top], scheme)}}.s1{stop-color:${seenOf([wash.haze, wash.horizon], scheme)}}.sky{opacity:1}` + `.cloud{fill:${ink.cloud[0]};opacity:${faint(ink.cloud[1])}}.veil{fill:${ink.deck[0]};opacity:${faint(ink.deck[1])}}`;
+}
+const skyCss = (sky) => `<style>${skyInks(sky, "light")}@media (prefers-color-scheme: dark){${skyInks(sky, "dark")}}</style>`;
 function crabAt(chat, opts) {
   const { x, key } = opts;
   const tagged = opts.tag > 0 ? tagMark(opts.tag) : "";
@@ -16663,9 +16698,10 @@ function villageSvg(facts) {
   const xs = placesOf(shown.map(shareOf), span);
   const isCrowd = shown.length > 1;
   const drawn = shown.map((chat, i) => crabAt(chat, { x: xs[i] ?? span.x0, key: `v${i}`, width, tag: isCrowd ? i + 1 : 0 }));
-  const land = landOf(width, skyOf(facts.now, undefined));
+  const sky = facts.sky ?? skyOf(facts.now);
+  const land = landOf(width, sky);
   const order = [...drawn.slice(1), ...drawn.slice(0, 1)];
-  const world = `<g transform="translate(0,${-TOP})">${land.open}${land.back}${order.map((one) => one.body).join("")}${land.front}${land.close}</g>`;
+  const world = `<g transform="translate(0,${-TOP})">${land.open}${skyCss(sky)}${land.back}${order.map((one) => one.body).join("")}${land.front}${land.close}</g>`;
   const clip = `<clipPath id="vw"><rect width="${width}" height="${BANNER_H}" rx="${RADIUS}"/></clipPath>`;
   const keys = drawn.map((_, i) => `v${i}`);
   const body = `${SCHEME}${CARD_CSS}${hopCss(keys)}<defs>${CARD_DEFS}${clip}</defs><g><g clip-path="url(#vw)">${world}${moreText(more, width)}</g>${order.map((one) => one.hover).join("")}</g>`;
@@ -16745,16 +16781,17 @@ async function villageOf($, site) {
   if (prefs?.world !== true)
     return null;
   try {
-    const [self, crew, chats, tasks, clock] = await Promise.all([
+    const [self, crew, chats, tasks, clock, sky] = await Promise.all([
       valueOf($.state.get({ plugin: "savvy-progress", key: "self" })),
       valueOf($.state.get({ plugin: "savvy-progress", key: "village" })),
       valueOf($.state.get({ plugin: "savvy-progress", key: "chats" })),
       valueOf($.state.get({ plugin: "plan-steps", key: "tasks" })),
-      $.clock.now()
+      $.clock.now(),
+      valueOf($.state.get({ plugin: "savvy-progress", key: "sky" }))
     ]);
     const kept = { self, crew, chats, tasks };
     const now = Math.floor(clock / MINUTE_MS) * MINUTE_MS;
-    return villageSvg({ width: villageWidth(site.columns), now, chats: chatsOf(kept, now) });
+    return villageSvg({ width: villageWidth(site.columns), now, chats: chatsOf(kept, now), sky: skyIn(sky) });
   } catch (cause) {
     $.ui.log(`modz: the village could not be drawn: ${String(cause)}`, { to: "debug" });
     return null;

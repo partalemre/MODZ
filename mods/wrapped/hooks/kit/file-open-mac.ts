@@ -1,19 +1,24 @@
 // MODZ kit — which app opens a file on macOS (file-open.ts asks). Text and code go to an editor that really opens
 // files: an app counts only when its Info.plist declares document types (CFBundleDocumentTypes) and it is not Xcode
 // (by name or by bundle id). Antigravity 2.38 declares none and only came forward without the file (checked on the
-// owner's Mac, 2026-12-07), so it is skipped until a version that opens files comes back by itself. Pictures and
-// PDFs go to Preview, sound and video to QuickTime Player, other made-for-an-app files (office, archives, fonts, a
-// beat) to the Mac's own opener: none of those can be Xcode's. Pure: the caller hands in `run` and `stat`.
-export const EDITORS = ['Antigravity', 'Cursor', 'Visual Studio Code', 'Zed', 'TextEdit'] as const
+// owner's Mac, 2026-12-07), so it is skipped until a version that opens files comes back by itself; "Antigravity IDE"
+// is the name the owner's plan names, tried first by the same check. Pictures and PDFs go to Preview, sound and video
+// to QuickTime Player, office files, fonts and a beat to the Mac's own opener: none of those can be Xcode's. Archives,
+// app bundles and a file or folder no editor takes are shown in Finder (`open -R`, which opens nothing); installers
+// are never opened from a mod. Pure: the caller hands in `run` and `stat`.
+export const EDITORS = ['Antigravity IDE', 'Antigravity', 'Cursor', 'Visual Studio Code', 'Zed', 'TextEdit'] as const
 // TextEdit cannot open a folder; Finder shows one.
 const FILE_ONLY = new Set(['TextEdit'])
 const XCODE_NAME = /^xcode/i
 const XCODE_ID = 'com.apple.dt.Xcode'
-// Folders the Mac hands to Xcode: never to the bare opener.
-const XCODE_FOLDER = /\.(xcodeproj|xcworkspace|playground)\/?$/i
+// Folders that are one thing to the Mac (an app, a pane, Xcode's projects and catalogs): shown in Finder, as the
+// bare opener would launch them or hand them to Xcode.
+const BUNDLE = /\.(app|prefPane|saver|xcodeproj|xcworkspace|playground|xcassets|xcdatamodeld|docc)\/?$/i
 const PICTURE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp|pdf|ico|icns|psd)$/i
 const MEDIA = /\.(mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg)$/i
-const OWN_APP = /\.(zip|gz|tgz|bz2|xz|7z|rar|tar|woff2?|ttf|otf|dmg|pkg|docx?|xlsx?|pptx?|numbers|pages|key|sketch|fig|flp)$/i
+const INSTALLER = /\.(pkg|mpkg|dmg)$/i
+const ARCHIVE = /\.(zip|gz|tgz|bz2|xz|7z|rar|tar)$/i
+const OWN_APP = /\.(woff2?|ttf|otf|docx?|xlsx?|pptx?|numbers|pages|key|sketch|fig|flp)$/i
 const PLIST_BUDDY = '/usr/libexec/PlistBuddy'
 const PLIST_MS = 3_000
 // Where apps live: TextEdit, Preview and QuickTime ship under /System/Applications.
@@ -25,15 +30,19 @@ export type MacIo = {
   home?: string
 }
 
-/** What kind of opener a path wants: an editor, Preview, QuickTime Player, or the Mac's own choice. */
-export function openerKind(path: string): 'editor' | 'picture' | 'media' | 'own' {
+export type OpenerKind = 'editor' | 'picture' | 'media' | 'own' | 'archive' | 'installer'
+
+/** What kind of opener a path wants: an editor, Preview, QuickTime Player, the Mac's own choice, Finder, or none. */
+export function openerKind(path: string): OpenerKind {
   if (PICTURE.test(path)) return 'picture'
   if (MEDIA.test(path)) return 'media'
+  if (INSTALLER.test(path)) return 'installer'
+  if (ARCHIVE.test(path)) return 'archive'
   return OWN_APP.test(path) ? 'own' : 'editor'
 }
 
 export const isXcodeName = (name: string): boolean => XCODE_NAME.test(name)
-export const isXcodeFolder = (path: string): boolean => XCODE_FOLDER.test(path)
+export const isBundle = (path: string): boolean => BUNDLE.test(path)
 
 /** The apps to try in order for one path: the chosen one, then the list, without repeats or what cannot open it. */
 export function editorOrder(chosen: string, isDir: boolean): string[] {
@@ -72,18 +81,23 @@ export async function editorFor(io: MacIo, order: readonly string[]): Promise<st
   return null
 }
 
-/** The macOS command for one path, or null when no app but Xcode would take it. */
-export async function macArgv(io: MacIo, req: { path: string; chosen: string; isDir: boolean }): Promise<string[] | null> {
+// What the Mac will do with one path: run a command, show it in Finder because no editor takes it, or refuse it.
+export type MacPlan = { argv: string[] } | { argv: string[]; isShownOnly: true } | { refused: 'installer' }
+
+const reveal = (path: string): string[] => ['open', '-R', '--', path]
+
+/** The macOS plan for one path; never `open -t` (its text editor may be Xcode) and never a bare `open` of a folder. */
+export async function macArgv(io: MacIo, req: { path: string; chosen: string; isDir: boolean }): Promise<MacPlan> {
   const { path } = req
+  if (isBundle(path)) return { argv: reveal(path) }
   const kind = req.isDir ? 'editor' : openerKind(path)
-  if (kind === 'picture') return ['open', '-a', 'Preview', '--', path]
-  if (kind === 'media') return ['open', '-a', 'QuickTime Player', '--', path]
-  if (kind === 'own') return ['open', '--', path]
+  if (kind === 'installer') return { refused: 'installer' }
+  if (kind === 'archive') return { argv: reveal(path) }
+  if (kind === 'picture') return { argv: ['open', '-a', 'Preview', '--', path] }
+  if (kind === 'media') return { argv: ['open', '-a', 'QuickTime Player', '--', path] }
+  if (kind === 'own') return { argv: ['open', '--', path] }
   const app = await editorFor(io, editorOrder(req.chosen, req.isDir))
-  if (app !== null) return ['open', '-a', app, '--', path]
-  // Finder shows a plain folder; a file with no editor left (TextEdit ships with macOS, so almost never) is refused
-  // rather than handed to `open -t`, whose default text editor may be Xcode.
-  return req.isDir && !isXcodeFolder(path) ? ['open', '--', path] : null
+  return app === null ? { argv: reveal(path), isShownOnly: true } : { argv: ['open', '-a', app, '--', path] }
 }
 
 /** Forgets what was learned of the apps: for tests, and after the person installs one. */

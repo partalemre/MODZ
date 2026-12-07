@@ -1,38 +1,64 @@
-// MODZ kit — the file links inside a `Markdown` answered by the mod, so a press opens the file by the owner's rule
-// (file-open.ts, never Xcode) instead of the app's own handler, which hands it to the system default:
+// MODZ kit — the file links inside a `Markdown`: a link to a file inside the session is left to the app, which opens
+// it in Claude's own file pane; one outside it is answered by the mod and opened by the editor rule (file-open.ts,
+// never Xcode), as the app shows an empty tab for it (file-side.ts):
 //
-//   <Markdown key="report" text={text} {...fileLinkProps(text, path => open(path))} />
+//   <Markdown key={fileLinksKey(text)} text={text} {...fileLinkProps(text, { cwd, open: path => open(path) })} />
 //
-// Only `file://` links are taken (`pressableLinks`); a web link keeps the surface's own behaviour.
-const FILE_HREF = /\]\(<?(file:\/\/[^)>\s]+)>?\)/g
-const SCHEME = 'file://'
-// The engine takes at most this many pressable links in one Markdown.
+// Only `file://` links outside the session are taken (`pressableLinks`); every other link keeps the app's behaviour.
+import { fileSide } from './file-side'
+
+// `](<file:///a b.swift>)`, `](file:///a.swift)`, either with a title after it (`"…"`, `'…'` or `(…)`).
+const FILE_HREF = /\]\(\s*(?:<(file:\/\/[^>\n]+)>|(file:\/\/[^)\s]+))(?:\s+(?:"[^"\n]*"|'[^'\n]*'|\([^)\n]*\)))?\s*\)/g
+const SCHEME = /^file:\/\/(localhost)?(?=\/)/i
+// The engine takes at most this many pressable links in one Markdown, each at most this long.
 const MAX_LINKS = 256
+const MAX_HREF = 2048
 
-/** The `file://` targets a markdown text links to, as written. */
-export const fileHrefs = (text: string): string[] => [...new Set([...text.matchAll(FILE_HREF)].map(match => match[1] ?? ''))].filter(Boolean).slice(0, MAX_LINKS)
+// A link as written and as a markdown reader may hand it back (spaces escaped): either may come with the press.
+const spellings = (href: string): string[] => (href.includes(' ') ? [href, href.replace(/ /g, '%20')] : [href])
 
-/** A link's file path: the `file://` address decoded; null for anything else. */
+/** The `file://` targets a markdown text links to, as written (and escaped), each short enough to be pressable. */
+export function fileHrefs(text: string): string[] {
+  const hrefs = [...text.matchAll(FILE_HREF)].flatMap(match => spellings(match[1] ?? match[2] ?? ''))
+  return [...new Set(hrefs)].filter(href => href !== '' && href.length <= MAX_HREF).slice(0, MAX_LINKS)
+}
+
+/** A link's file path: the `file://` (or `file://localhost`) address decoded; null for anything else. */
 export function pathOfHref(href: string): string | null {
-  if (!href.startsWith(SCHEME)) return null
+  if (!SCHEME.test(href)) return null
   try {
-    const path = decodeURI(href.slice(SCHEME.length))
-    return path.startsWith('/') ? path : null
+    const path = decodeURIComponent(href.replace(SCHEME, ''))
+    return path.startsWith('/') && !path.includes('\0') ? path : null
   } catch {
     // A malformed escape: not a link this mod wrote, so it is not opened.
     return null
   }
 }
 
-/** The props that make a Markdown's file links the mod's to answer; none when it links no file. */
-export function fileLinkProps(text: string, open: (path: string) => void): { pressableLinks?: string[]; onLinkPress?: (link: { href: string }) => void } {
-  const hrefs = fileHrefs(text)
+/** A key for one Markdown of file links, from what it links: two rows never share one. */
+export function fileLinksKey(text: string): string {
+  let hash = 0
+  for (const ch of text) hash = (Math.imul(hash, 31) + ch.charCodeAt(0)) | 0
+  return `files-${(hash >>> 0).toString(36)}`
+}
+
+export type LinkAt = { cwd: string; open: (path: string) => void }
+
+/** The props that make a Markdown's links to files outside the session the mod's to answer; none when it has none. */
+export function fileLinkProps(text: string, at: LinkAt): { pressableLinks?: string[]; onLinkPress?: (link: { href: string }) => void } {
+  // Filtered before the empty check: an onLinkPress with no list would take every link, the inside ones too.
+  const hrefs = fileHrefs(text).filter(href => {
+    const path = pathOfHref(href)
+    return path !== null && fileSide(path, { cwd: at.cwd }) === 'outside'
+  })
   if (hrefs.length === 0) return {}
+  // Answered by path, so a press whose href comes back spelled another way still opens only a file the text links.
+  const paths = new Set(hrefs.map(pathOfHref).filter(path => path !== null))
   return {
     pressableLinks: hrefs,
     onLinkPress: link => {
-      const path = hrefs.includes(link.href) ? pathOfHref(link.href) : null
-      if (path !== null) open(path)
+      const path = pathOfHref(link.href)
+      if (path !== null && paths.has(path)) at.open(path)
     },
   }
 }

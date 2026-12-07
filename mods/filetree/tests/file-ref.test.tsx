@@ -3,7 +3,8 @@
 import { expect, test } from 'claude-code/testing'
 
 import { firstLines, isSecretPath, looksBinary, looksSecret, peekCard, shortMiddle, sizeText } from '../hooks/kit/file-peek'
-import { fileLinkProps } from '../hooks/kit/file-links'
+import { fileLinkProps, fileLinksKey, pathOfHref } from '../hooks/kit/file-links'
+import { fileLink, fileSide } from '../hooks/kit/file-side'
 import { cachedPeeks, peekCache, type PeekIo, PEEK_LIMITS, warmPeeks } from '../hooks/kit/file-peek-read'
 import { setLang } from '../hooks/kit/lang'
 
@@ -152,13 +153,51 @@ test('a read that fails leaves the facts and keeps the page drawing', async () =
   expect(cachedPeeks(cache, ['/w/a.ts'])['/w/a.ts']).toMatchObject({ state: 'other', size: 1 })
 })
 
-test('a Markdown\'s file links become the mod\'s to answer; a web link and a made-up target are left alone', () => {
-  const text = 'Rapor: [r.md](<file:///w/my%20r.md>) · [site](https://example.test)'
-  const props = fileLinkProps(text, path => opened.push(path))
+test('a Markdown\'s file links: inside the session left to the app, outside taken; every way a link is written', () => {
+  const cwd = '/w'
+  const text = [
+    'in: [r.md](<file:///w/my%20r.md>)', 'spaced: [a](<file:///o/a b.swift>)', 'titled: [c](file:///o/c.ts "C")',
+    'host: [d](<file://localhost/o/d%20e.md> \'t\')', 'web: [site](https://example.test)', `long: [l](file:///o/${'q'.repeat(3000)})`,
+  ].join('\n')
   const opened: string[] = []
-  expect(props.pressableLinks).toEqual(['file:///w/my%20r.md'])
-  props.onLinkPress?.({ href: 'file:///w/my%20r.md' })
-  props.onLinkPress?.({ href: 'file:///etc/passwd' })
-  expect(opened).toEqual(['/w/my r.md'])
-  expect(fileLinkProps('no links here', () => undefined)).toEqual({})
+  const props = fileLinkProps(text, { cwd, open: path => opened.push(path) })
+  // The inside link is not the mod's: the app opens it in Claude. Too long a link is never pressable.
+  expect(props.pressableLinks).toEqual(['file:///o/a b.swift', 'file:///o/a%20b.swift', 'file:///o/c.ts', 'file://localhost/o/d%20e.md'])
+  for (const href of ['file:///o/a%20b.swift', 'file://localhost/o/d e.md', 'file:///w/my%20r.md', 'file:///etc/passwd']) props.onLinkPress?.({ href })
+  expect(opened).toEqual(['/o/a b.swift', '/o/d e.md'])
+  // No outside link: no press at all (an onLinkPress with no list would take the inside ones too).
+  expect(fileLinkProps('[x](<file:///w/x.ts>)', { cwd, open: () => undefined })).toEqual({})
+  expect(fileLinkProps('no links here', { cwd, open: () => undefined })).toEqual({})
+  expect(pathOfHref('file:///x%23y')).toBe('/x#y')
+  expect(fileLinksKey('a')).not.toBe(fileLinksKey('b'))
+})
+
+test('which side of the session a file is on: folder, scratchpad, a link out, a relative path', () => {
+  const cwd = '/Users/k/MODZ'
+  expect(fileSide('/Users/k/MODZ/a.ts', { cwd })).toBe('inside')
+  expect(fileSide('src/a.ts', { cwd })).toBe('inside')
+  expect(fileSide('../other/a.ts', { cwd })).toBe('outside')
+  expect(fileSide('/Users/k/MODZ-links/a.ts', { cwd })).toBe('outside')
+  expect(fileSide('/private/tmp/claude-501/s/694/scratchpad/n.md', { cwd })).toBe('inside')
+  expect(fileSide('/tmp/claude-501/s/694/scratchpad/n.md', { cwd })).toBe('inside')
+  expect(fileSide('/tmp/other/n.md', { cwd })).toBe('outside')
+  // A name in the project whose link leads out of it is opened as outside.
+  expect(fileSide('/Users/k/MODZ/link.md', { cwd, realPath: '/etc/hosts' })).toBe('outside')
+  expect(fileLink('[id]_x.tsx', '/a/b c.ts')).toBe('[\\[id\\]\\_x.tsx](<file:///a/b c.ts>)')
+})
+
+test('the secrets table: names and lines that are refused, and the code that is not', () => {
+  // Built from parts, so the repository's own secret guard does not take the test for a key.
+  const yes = [
+    'PASS' + 'WORD=hunter22', 'api_key: abcd1234', '"apiKey": "abcd1234"', "  password: 'hunter22'", 'db_passwd=s3cr3tval',
+    '//registry.npmjs.org/:_auth' + 'Token=npm_abcdefgh', '"npmAuth' + 'Token": "abcd1234"', 'authorization: "Bearer abcdefgh"',
+    'SECRET_KEY = "x9y8z7w6"', 'Token: abcd # set me', 'gith' + 'ub_pat_' + 'A'.repeat(24), 'sk_' + 'live_' + 'a'.repeat(16),
+    'sk_' + 'test_' + 'a'.repeat(16), 'ey' + 'J' + 'a'.repeat(10) + '.' + 'b'.repeat(10) + '.' + 'c'.repeat(10),
+  ]
+  const no = ['author: Mehmet Kaya', '"author": "Mehmet"', '<Box key="tool-files">', 'key: string', 'tokens: 4096', 'keyboard: "qwerty"', 'const token = getToken()', 'maxTokens: number;', 'apiKey={props.apiKey}']
+  expect(yes.filter(line => !looksSecret(line))).toEqual([])
+  expect(no.filter(line => looksSecret(line))).toEqual([])
+  const names = ['/a/.dev.vars', '/a/terraform.tfstate', '/a/terraform.tfstate.backup', '/h/.vault-token', '/h/.claude/settings.json', '/h/.claude/settings.local.json', '/h/.CLAUDE/Settings.json', '/h/.claude.json', '/h/.SSH/id']
+  expect(names.filter(path => !isSecretPath(path))).toEqual([])
+  expect(['/h/.claude/agents/x.json', '/a/settings.json'].filter(isSecretPath)).toEqual([])
 })

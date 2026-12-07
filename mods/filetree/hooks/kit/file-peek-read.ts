@@ -88,9 +88,11 @@ async function readPeek(io: PeekIo, path: string, opts: { isThumbed: boolean }):
   const stat = await io.stat(path).catch(() => null)
   const stamp = stampOf(stat)
   if (stat === null) return { stamp, peek: { path, state: 'missing' } }
+  // Where a link really leads: a name inside the project that points out of it is opened as outside (file-side.ts).
+  const real = stat.realPath !== undefined && stat.realPath !== path ? { realPath: stat.realPath } : {}
   // Stat'ed, never read: its size and age are no secret, what it holds may be.
-  if (isSecretPath(path)) return { stamp, peek: { path, state: 'secret' } }
-  const base: Peek = { path, state: 'other', size: stat.size, mtimeMs: stat.mtimeMs }
+  if (isSecretPath(path)) return { stamp, peek: { path, state: 'secret', ...real } }
+  const base: Peek = { path, state: 'other', size: stat.size, mtimeMs: stat.mtimeMs, ...real }
   // A link to a key file is a key file.
   if (stat.realPath !== undefined && isSecretPath(stat.realPath)) return { stamp, peek: { ...base, state: 'secret' } }
   if (stat.kind === 'dir') return { stamp, peek: { ...base, state: 'folder' } }

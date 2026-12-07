@@ -7,7 +7,8 @@
 //   const io = (): GlueIo => ({ run: (argv, init) => $.process.run(argv, init), ..., save: peeks => $.state.set(PEEKS, peeks) })
 //   files.want(io(), paths, now)      // in the drawing: reads in the background, saves when new, never waits
 //   files.open(io(), path)            // in a press
-import { openPath, type OpenOs } from './file-open'
+import { chosenEditor, openPath, type OpenOs } from './file-open'
+import { editorFor, editorOrder } from './file-open-mac'
 import { cachedPeeks, type PeekCache, peekCache, type PeekIo, warmPeeks } from './file-peek-read'
 import type { Peek } from './file-peek'
 
@@ -54,6 +55,13 @@ export function fileGlue() {
   const queue: Queue = { isQueued: false, paths: [], now: 0, saved: '' }
   const once = { os: null as Promise<OpenOs> | null, thumbDir: null as Promise<string | undefined> | null }
   const os = (io: GlueIo) => (once.os ??= osOf(io))
+  // The editor the rule picks for text, learned once in the background: the cards' foot names it (file-ref.tsx).
+  const learned = { editor: undefined as string | undefined, isAsked: false }
+  async function learnEditor(io: GlueIo): Promise<void> {
+    if ((await os(io)) !== 'darwin') return
+    const mac = { run: (argv: string[], init: { timeoutMs: number }) => io.run(argv, init), stat: io.stat, home: str(await io.env.home()) || undefined }
+    learned.editor = (await editorFor(mac, editorOrder(chosenEditor(await io.env.openWith()), false))) ?? undefined
+  }
   // `$TMPDIR/modz-thumbs`, made once; none where it cannot be made, and no thumbnails then.
   const thumbDir = (io: GlueIo) => (once.thumbDir ??= makeThumbDir(io))
   const peekIo = async (io: GlueIo): Promise<PeekIo> => {
@@ -63,6 +71,10 @@ export function fileGlue() {
   return {
     /** Reads these files' cards soon, in the background; saves them once what the page would show changed. */
     want(io: GlueIo, paths: readonly string[], now: number): void {
+      if (!learned.isAsked) {
+        learned.isAsked = true
+        void learnEditor(io).catch(() => undefined)
+      }
       Object.assign(queue, { paths, now })
       if (queue.isQueued) return
       queue.isQueued = true
@@ -72,11 +84,18 @@ export function fileGlue() {
         void peekIo(io).then(peek => warmAndSave({ cache, queue }, { io, peek })).catch(() => (queue.saved = ''))
       })
     },
+    /** The editor the rule picks for text, once learned (after the first `want`). */
+    editor: (): string | undefined => learned.editor,
+    /** One file's card now, read through the cache and saved nowhere: a hover's answer, which redraws no page. */
+    async peekOne(io: GlueIo, path: string, now: number): Promise<Peek | undefined> {
+      await warmPeeks(cache, await peekIo(io), { paths: [path], now })
+      return cachedPeeks(cache, [path])[path]
+    },
     /** Opens a file by the owner's rule; says so when it is gone or would not open. */
     async open(io: GlueIo, path: string): Promise<void> {
       const target = { os: await os(io), run: io.run, stat: io.stat, home: str(await io.env.home()) || undefined }
       const done = await openPath(target, { target: path, setting: await io.env.openWith() })
-      if (!done.ok) io.say(done.why === 'missing' ? io.words.gone(path) : io.words.failed(path))
+      if (!done.ok) io.say(done.why === 'missing' ? io.words.gone(path) : (done.note ?? io.words.failed(path)))
     },
   }
 }

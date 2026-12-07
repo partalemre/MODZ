@@ -3412,7 +3412,10 @@ const shareNumber = (points) => {
   return points < ONE_DECIMAL_BELOW ? fixed(points, 1) : String(Math.round(points));
 };
 
-const homeOf$1 = (crab) => ({ mood: crab.mood });
+const homeOf$1 = (crab, list) => {
+  const kind = homeKind(list);
+  return kind === undefined ? { mood: crab.mood } : { mood: crab.mood, kind };
+};
 function paneDataOf(state) {
   const { list } = state;
   const at = Math.max(state.now, ...list.map((a) => a.startedAt), 0);
@@ -3429,7 +3432,7 @@ function paneDataOf(state) {
     limit: state.limit,
     attention: attentionOf(list, at),
     types: state.types,
-    home: homeOf$1(state.crab),
+    home: homeOf$1(state.crab, list),
     chats: state.chats,
     ...state.gone === undefined ? {} : { gone: state.gone }
   };
@@ -5228,6 +5231,14 @@ ${rulesOf(0)}
 </style>`;
 const paneSvg = (W, H, body) => `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${TIDEMARK_CSS}${CRAB_CSS}${body}</svg>`;
 
+const BAND_H = 26;
+const CRAB$3 = { w: 24, y: 2, scale: 0.8 };
+const bandCrabSvg = (mood, kind) => ({
+  source: paneSvg(CRAB$3.w, BAND_H, crab$4(0, CRAB$3.y, { ...restingDress(kind), mood, scale: CRAB$3.scale })),
+  width: CRAB$3.w,
+  height: BAND_H
+});
+
 const HOME_LOOK = lookAt(0);
 const SNOOZE$1 = { x1: 27, y1: 6, x2: 30, y2: 2.6, size1: 4.8, size2: 3.5, min1: 9, min2: 7 };
 const snoozeSvg = (x, y, scale) => {
@@ -5238,18 +5249,10 @@ const snoozeSvg = (x, y, scale) => {
 };
 const homeCrab = (x, y, opts) => {
   const { mood } = opts.home;
-  const body = crab$4(x, y, { costume: "other", look: HOME_LOOK, mood, scale: opts.scale });
+  const body = crab$4(x, y, { ...restingDress(opts.home.kind), mood, scale: opts.scale });
   return mood === "sleeping" ? body + snoozeSvg(x, y, opts.scale) : body;
 };
 const FACES = { sleeping: "(-_-) zz", working: "(•_•)", happy: "(^_^)", worried: "(°_°;)" };
-
-const BAND_H = 26;
-const CRAB$3 = { w: 24, y: 2, scale: 0.8 };
-const bandCrabSvg = (mood) => ({
-  source: paneSvg(CRAB$3.w, BAND_H, crab$4(0, CRAB$3.y, { costume: "other", look: HOME_LOOK, mood, scale: CRAB$3.scale })),
-  width: CRAB$3.w,
-  height: BAND_H
-});
 
 const FIRST_PINNED = 1e9;
 const pins = new Map;
@@ -6570,9 +6573,9 @@ function buttons(ui, $, view) {
     })
   ];
 }
-function desktopBand(ui, $, { view, mood }) {
+function desktopBand(ui, $, { view, mood, kind }) {
   const { Box, Svg, Text } = ui;
-  const face = mood === undefined ? null : bandCrabSvg(mood);
+  const face = mood === undefined ? null : bandCrabSvg(mood, kind);
   return h(Box, {
     key: "savvy-band",
     flexDirection: "row",
@@ -6687,7 +6690,8 @@ function onBand(on, opts) {
       return theirs;
     }
     const view = await viewOf($);
-    const input = view === null ? null : { view, cols: e.props.bodyColumns, mood: await bandMood($, opts.isCrabInBand) };
+    const kind = homeKind(await read($, agents$7));
+    const input = view === null ? null : { view, cols: e.props.bodyColumns, mood: await bandMood($, opts.isCrabInBand), ...kind === undefined ? {} : { kind } };
     const job = input === null ? null : isDesktop ? desktopBand(ui, $, input) : terminalBand(ui, $, input);
     const strip = await stripOf(stripIo($), ui, { isDesktop, cols: e.props.bodyColumns, isCrewSaid: job !== null });
     return h(Box, {

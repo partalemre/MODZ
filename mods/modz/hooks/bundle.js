@@ -5335,81 +5335,6 @@ const isMain = (a) => a.isMain === true;
 const crewOf = (list) => list.filter((a) => !isMain(a));
 const HANDED = /^\s*Background \(from the session that started this one\):[\s\S]*?\n\s*Task:[ \t]*\n/;
 
-const homeOf = (crab) => ({ mood: crab.mood });
-function paneDataOf(state) {
-  const { list } = state;
-  const at = Math.max(state.now, ...list.map((a) => a.startedAt), 0);
-  const ended = (a) => a.endedAt ?? a.startedAt;
-  const live = list.filter(isOpen).reverse();
-  const running = [...live.filter(isMain), ...live.filter((a) => !isMain(a))];
-  return {
-    list,
-    running,
-    finished: list.filter((a) => !isOpen(a)).sort((a, b) => ended(b) - ended(a)),
-    planned: plannedOf(state.flow, list),
-    at,
-    panel: state.panel,
-    limit: state.limit,
-    attention: attentionOf(list, at),
-    types: state.types,
-    home: homeOf(state.crab),
-    chats: state.chats,
-    ...state.gone === undefined ? {} : { gone: state.gone }
-  };
-}
-const NO_GONE = { done: 0, failed: 0, stopped: 0, ended: 0 };
-const crewCountOf = (crew, gone = NO_GONE) => {
-  const count = (kind) => crew.filter((a) => kindOf$3(a) === kind).length;
-  return {
-    total: crew.length + gone.done + gone.failed + gone.stopped + gone.ended,
-    running: count("working"),
-    waiting: count("waiting"),
-    quiet: count("silent"),
-    done: count("done") + gone.done,
-    failed: count("failed") + gone.failed,
-    stopped: count("stopped") + gone.stopped,
-    ended: count("ended") + gone.ended
-  };
-};
-const spentOf = (d, crew) => {
-  const s = t();
-  const whose = crew.length > 0 ? crew : d.list;
-  if (whose.length === 0)
-    return null;
-  const sum = totals(whose, d.at);
-  const isPricedSum = whose.some((a) => isPriced(a.model));
-  const isLeast = whose.some((a) => !isPriced(a.model) && a.tokens > 0);
-  const hedged = (text) => isLeast ? s.atLeast(text) : `≈${text}`;
-  const share = isPricedSum ? shareOf$1(sum.cost, d.limit) : null;
-  const facts = [[s.time.toLocaleLowerCase(), fmtTime(sum.time)]];
-  if (isPricedSum)
-    facts.push([s.cost.toLocaleLowerCase(), hedged(fmtCost(sum.cost))]);
-  facts.push([s.tokensWord, fmtTokens(sum.tokens)]);
-  if (share !== null)
-    facts.push(["", s.shareUsed(hedged(s.pct(shareNumber(share))))]);
-  return { lead: s.spentBy(crew.length > 0), facts };
-};
-function headOf$2(d) {
-  const s = t();
-  const crew = crewOf(d.list);
-  const title = crew.length > 0 ? s.inChat(s.crewSay(crewCountOf(crew, d.gone))) : s.soloSay(d.running.length > 0);
-  return { title, ...handedOf(crew), ...whyOf(d), spent: spentOf(d, crew) };
-}
-const WORKERS = ["chatgpt", "gemini"];
-const handedOf = (crew) => {
-  const counts = WORKERS.map((worker) => [crew.filter((a) => a.outside?.worker === worker).length, worker]).filter(([n]) => n > 0);
-  return counts.length > 0 ? { handed: t().outside.handed(counts) } : {};
-};
-const headStepOf = (d) => {
-  const steps = new Set(d.running.filter((a) => a.isMain !== true).map((a) => a.planStep?.subject));
-  const step = d.running.find((a) => a.isMain !== true && a.planStep !== undefined)?.planStep;
-  return steps.size === 1 ? step : undefined;
-};
-const whyOf = (d) => {
-  const step = headStepOf(d);
-  return step !== undefined ? { why: t().headerWhy(step.at, step.of, step.subject) } : {};
-};
-
 const TIER_COLOR = {
   fable: "#7F77DD",
   heavy: "#D85A30",
@@ -5471,6 +5396,84 @@ function dressIn(value, name) {
   const accent = typeof v.accent === "string" && HEX.test(v.accent) ? v.accent : undefined;
   return { costume: v.costume, ...accent === undefined ? {} : { accent }, look: { shell: v.shell, eyes, name, ...kind === undefined ? {} : { kind } } };
 }
+
+const homeOf = (crab, list) => {
+  const kind = homeKind(list);
+  return kind === undefined ? { mood: crab.mood } : { mood: crab.mood, kind };
+};
+function paneDataOf(state) {
+  const { list } = state;
+  const at = Math.max(state.now, ...list.map((a) => a.startedAt), 0);
+  const ended = (a) => a.endedAt ?? a.startedAt;
+  const live = list.filter(isOpen).reverse();
+  const running = [...live.filter(isMain), ...live.filter((a) => !isMain(a))];
+  return {
+    list,
+    running,
+    finished: list.filter((a) => !isOpen(a)).sort((a, b) => ended(b) - ended(a)),
+    planned: plannedOf(state.flow, list),
+    at,
+    panel: state.panel,
+    limit: state.limit,
+    attention: attentionOf(list, at),
+    types: state.types,
+    home: homeOf(state.crab, list),
+    chats: state.chats,
+    ...state.gone === undefined ? {} : { gone: state.gone }
+  };
+}
+const NO_GONE = { done: 0, failed: 0, stopped: 0, ended: 0 };
+const crewCountOf = (crew, gone = NO_GONE) => {
+  const count = (kind) => crew.filter((a) => kindOf$3(a) === kind).length;
+  return {
+    total: crew.length + gone.done + gone.failed + gone.stopped + gone.ended,
+    running: count("working"),
+    waiting: count("waiting"),
+    quiet: count("silent"),
+    done: count("done") + gone.done,
+    failed: count("failed") + gone.failed,
+    stopped: count("stopped") + gone.stopped,
+    ended: count("ended") + gone.ended
+  };
+};
+const spentOf = (d, crew) => {
+  const s = t();
+  const whose = crew.length > 0 ? crew : d.list;
+  if (whose.length === 0)
+    return null;
+  const sum = totals(whose, d.at);
+  const isPricedSum = whose.some((a) => isPriced(a.model));
+  const isLeast = whose.some((a) => !isPriced(a.model) && a.tokens > 0);
+  const hedged = (text) => isLeast ? s.atLeast(text) : `≈${text}`;
+  const share = isPricedSum ? shareOf$1(sum.cost, d.limit) : null;
+  const facts = [[s.time.toLocaleLowerCase(), fmtTime(sum.time)]];
+  if (isPricedSum)
+    facts.push([s.cost.toLocaleLowerCase(), hedged(fmtCost(sum.cost))]);
+  facts.push([s.tokensWord, fmtTokens(sum.tokens)]);
+  if (share !== null)
+    facts.push(["", s.shareUsed(hedged(s.pct(shareNumber(share))))]);
+  return { lead: s.spentBy(crew.length > 0), facts };
+};
+function headOf$2(d) {
+  const s = t();
+  const crew = crewOf(d.list);
+  const title = crew.length > 0 ? s.inChat(s.crewSay(crewCountOf(crew, d.gone))) : s.soloSay(d.running.length > 0);
+  return { title, ...handedOf(crew), ...whyOf(d), spent: spentOf(d, crew) };
+}
+const WORKERS = ["chatgpt", "gemini"];
+const handedOf = (crew) => {
+  const counts = WORKERS.map((worker) => [crew.filter((a) => a.outside?.worker === worker).length, worker]).filter(([n]) => n > 0);
+  return counts.length > 0 ? { handed: t().outside.handed(counts) } : {};
+};
+const headStepOf = (d) => {
+  const steps = new Set(d.running.filter((a) => a.isMain !== true).map((a) => a.planStep?.subject));
+  const step = d.running.find((a) => a.isMain !== true && a.planStep !== undefined)?.planStep;
+  return steps.size === 1 ? step : undefined;
+};
+const whyOf = (d) => {
+  const step = headStepOf(d);
+  return step !== undefined ? { why: t().headerWhy(step.at, step.of, step.subject) } : {};
+};
 
 const TITLE_MAX$1 = 40;
 const SECRET_LIKE = /\b(?=[A-Za-z0-9_\-]*\d)(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{20,}\b/g;
@@ -5834,7 +5837,7 @@ const snoozeSvg = (x, y, scale) => {
 };
 const homeCrab = (x, y, opts) => {
   const { mood } = opts.home;
-  const body = crab(x, y, { costume: "other", look: HOME_LOOK, mood, scale: opts.scale });
+  const body = crab(x, y, { ...restingDress(opts.home.kind), mood, scale: opts.scale });
   return mood === "sleeping" ? body + snoozeSvg(x, y, opts.scale) : body;
 };
 

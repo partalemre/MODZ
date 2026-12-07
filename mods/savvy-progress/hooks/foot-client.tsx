@@ -54,8 +54,9 @@ const STRIDE = 9
 // The kinds of work's inks the strip uses (theme.ts): done, under way, and the path walked.
 const INK = { ok: '#6FC593', okDeep: '#1F6E43', run: '#B19CF3' }
 // A card stays open this long after the pointer is found off its crab: the crab rises under the pointer and the
-// region grows as the card opens, and for a moment either can put the pointer beside it. Without the wait the card
-// shut, the crab dropped back under the pointer and the card opened again, over and over (seen in the app 2026-12-07).
+// region grows as the card opens, and for a moment either can put the pointer beside it. The owner saw a card open
+// and shut over and over under a still pointer (2026-12-07); the likely cause is that the card shut, the crab dropped
+// back under the pointer and the card opened again. The wait and the box under the crab (HIT) both stand against it.
 const AWAY_MS = 160
 // Under each crab a box no eye sees, as wide and tall as the crab with its rise: the pointer between its legs or
 // beside its hat is still on it.

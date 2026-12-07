@@ -10,6 +10,7 @@ import type { Attention } from './insight'
 import { shareNumber, shareOf } from './limit'
 import { crewOf, isMain } from './main-run'
 import { isPriced } from './pricing'
+import { homeKind } from './home-dress'
 import type { HomeMark } from './mood-svg'
 import type { CrewCount } from './strings'
 
@@ -47,7 +48,11 @@ export type PaneState = {
 }
 
 // The home crab stands still: it is the page's host, not a loop to watch.
-const homeOf = (crab: HomeCrab): HomeMark => ({ mood: crab.mood })
+const homeOf = (crab: HomeCrab, list: readonly AgentRun[]): HomeMark => {
+  const kind = homeKind(list)
+
+  return kind === undefined ? { mood: crab.mood } : { mood: crab.mood, kind }
+}
 
 export function paneDataOf(state: PaneState): PaneData {
   const { list } = state
@@ -67,7 +72,7 @@ export function paneDataOf(state: PaneState): PaneData {
     limit: state.limit,
     attention: attentionOf(list, at),
     types: state.types,
-    home: homeOf(state.crab),
+    home: homeOf(state.crab, list),
     chats: state.chats,
     ...(state.gone === undefined ? {} : { gone: state.gone }),
   }

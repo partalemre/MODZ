@@ -32,3 +32,6 @@ export async function fileRefsOf($: EngineInterface, paths: readonly string[]): 
   if (!isCardless) glue.want(ioOf($), paths, now)
   return { peeks: saved.value ?? {}, isCardless, now, open: path => void glue.open(ioOf($), path) }
 }
+
+/** Opens a file by the owner's rule, for a press that has only `$` at hand (a chat card's report link). */
+export const openFileOf = ($: EngineInterface, path: string): Promise<void> => glue.open(ioOf($), path)

@@ -87,10 +87,10 @@ test("a working helper's card does not repeat the plan step the page's head alre
   setLang('tr')
   const ui = { Box: 'Box', Text: 'Text' }
   const helper = run({ planStep: { subject: 'Formu bağla', at: 2, of: 6 } })
-  const text = (planSaid?: string) => JSON.stringify(aboutTree(ui, helper, planSaid))
+  const text = (planSaid?: string) => JSON.stringify(aboutTree(ui, helper, planSaid === undefined ? {} : { planSaid }))
   expect(text('Formu bağla')).not.toContain('Formu bağla')
   expect(text(undefined)).toContain('Formu bağla')
-  expect(JSON.stringify(aboutTree(ui, { ...helper, status: 'done' }, 'Formu bağla'))).toContain('Formu bağla')
+  expect(JSON.stringify(aboutTree(ui, { ...helper, status: 'done' }, { planSaid: 'Formu bağla' }))).toContain('Formu bağla')
 })
 
 // Rule D: no decoration loops. The land, the sky, the flag and the weather stand still; only work and breath move.

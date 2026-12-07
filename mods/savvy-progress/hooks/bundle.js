@@ -3924,7 +3924,7 @@ function stableDrawings() {
 
 const TAG_WIDTH = /^[\s\S]*?<svg\b[^>]*?\swidth="([\d.]+)"/;
 const SVG = /^([\s\S]*?<svg\b[^>]*>)([\s\S]*)(<\/svg>\s*)$/;
-const SCHEME$1 = "<style>:root{color-scheme:light dark}</style>";
+const SCHEME$2 = "<style>:root{color-scheme:light dark}</style>";
 const SAYS_SCHEME = /(^|[^-\w])color-scheme\s*:/;
 const PASS_MS = 120;
 const MAX_ORDER = 12;
@@ -3935,7 +3935,7 @@ function animate(source, spec) {
   if (parts === null)
     return source;
   const [, open, inner = "", close] = parts;
-  const scheme = SAYS_SCHEME.test(inner) ? "" : SCHEME$1;
+  const scheme = SAYS_SCHEME.test(inner) ? "" : SCHEME$2;
   const lit = `${spec.isRow === true ? WASH$1 : ""}${spec.cue.phase === "change" && spec.isLive !== true ? FLASH : ""}${inner}`;
   const body = entering(lit, spec.cue);
   const css = motionCss(body);
@@ -6277,7 +6277,7 @@ const GRID$2 = { w: 30, feet: 26 };
 const LEAD_SCALE = 1.3;
 const LEAD_W = GRID$2.w * LEAD_SCALE;
 const LEAD_HIT = { halfW: 20, halfH: 22 };
-const SCHEME = "<style>:root{color-scheme:light dark}</style>";
+const SCHEME$1 = "<style>:root{color-scheme:light dark}</style>";
 const standIndexOf = (steps) => {
   const current = steps.findIndex((step) => step.status === "in_progress");
   if (current >= 0)
@@ -6371,7 +6371,7 @@ function inner(spec) {
   const lead = leadSvg(spec, lay, x);
   const top = stoneHovers(spec.steps, lay, box) + crew.hovers + lead.hover;
   const body = `<defs>${CARD_DEFS}</defs>${land.open}${land.back}${trackSvg(spec.steps, lay, { ticked: spec.ticked ?? [], isLive: spec.crew.some((a) => a.isMain === true) })}${mate?.svg ?? ""}${crew.svg}${lead.svg}${land.front}${top}${land.close}`;
-  return { markup: SCHEME + SCENE_CSS + ROW_CSS + CARD_CSS + hopCss(["lead", ...crew.keys]) + body, mateAlt: mate?.alt ?? "" };
+  return { markup: SCHEME$1 + SCENE_CSS + ROW_CSS + CARD_CSS + hopCss(["lead", ...crew.keys]) + body, mateAlt: mate?.alt ?? "" };
 }
 
 const PX_PER_COL$1 = PX_PER_CELL;
@@ -7604,14 +7604,51 @@ function draftTree(ui, view, on) {
   })));
 }
 
+const FILE_HREF = /\]\(<?(file:\/\/[^)>\s]+)>?\)/g;
+const SCHEME = "file://";
+const MAX_LINKS = 256;
+const fileHrefs = (text) => [...new Set([...text.matchAll(FILE_HREF)].map((match) => match[1] ?? ""))].filter(Boolean).slice(0, MAX_LINKS);
+function pathOfHref(href) {
+  if (!href.startsWith(SCHEME))
+    return null;
+  try {
+    const path = decodeURI(href.slice(SCHEME.length));
+    return path.startsWith("/") ? path : null;
+  } catch {
+    return null;
+  }
+}
+function fileLinkProps(text, open) {
+  const hrefs = fileHrefs(text);
+  if (hrefs.length === 0)
+    return {};
+  return {
+    pressableLinks: hrefs,
+    onLinkPress: (link) => {
+      const path = hrefs.includes(link.href) ? pathOfHref(link.href) : null;
+      if (path !== null)
+        open(path);
+    }
+  };
+}
+
 let mainTranscript = "";
 const setMainTranscript = (path) => {
   mainTranscript = path;
 };
 const agentLogPath = (transcript, agentId) => transcript.endsWith(".jsonl") && agentId ? `${transcript.slice(0, -".jsonl".length)}/subagents/agent-${agentId}.jsonl` : "";
 const linkOf$1 = (path) => `[${path.split("/").at(-1) ?? path}](<file://${encodeURI(path)}>)`;
+function logLink(ui, o) {
+  return h(ui.Markdown, {
+    key: o.key,
+    dimColor: true,
+    text: o.text,
+    ...o.open ? fileLinkProps(o.text, o.open) : {}
+  });
+}
 const writtenOf = (a) => (a.files ?? []).filter((file) => file.edits > 0).length;
-function aboutTree(ui, a, planSaid) {
+function aboutTree(ui, a, at = {}) {
+  const { planSaid } = at;
   const { Box, Text, Markdown } = ui;
   if (a.isMain === true)
     return null;
@@ -7628,11 +7665,7 @@ function aboutTree(ui, a, planSaid) {
     key: `about-${a.id}`,
     flexDirection: "column",
     rowGap: 0
-  }, isWorking$1(a) && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why), path !== "" && Markdown ? h(Markdown, {
-    key: `about-log-${a.id}`,
-    dimColor: true,
-    text: `${s.aboutLog}: ${s.aboutLogText}: ${linkOf$1(path)}`
-  }) : null, line(s.aboutLearns, s.aboutLearnsText(writtenOf(a))));
+  }, isWorking$1(a) && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why), path !== "" && Markdown ? logLink(ui, { key: `about-log-${a.id}`, text: `${s.aboutLog}: ${s.aboutLogText}: ${linkOf$1(path)}`, open: at.open }) : null, line(s.aboutLearns, s.aboutLearnsText(writtenOf(a))));
 }
 
 const SENTENCES = 1;
@@ -8367,7 +8400,7 @@ function footTree(ui, a, ctx) {
     key: `foot-${a.id}`,
     flexDirection: "column",
     rowGap: 0
-  }, aboutTree(ui, a, ctx.planSaid), metricsTree(ui, a, ctx));
+  }, aboutTree(ui, a, { ...ctx.planSaid === undefined ? {} : { planSaid: ctx.planSaid }, ...ctx.files ? { open: ctx.files.open } : {} }), metricsTree(ui, a, ctx));
 }
 function detailTree(ui, a, ctx) {
   const { Box } = ui;
@@ -8384,16 +8417,20 @@ function detailTree(ui, a, ctx) {
 }
 
 const TONE_KEY = { work: "claude", wait: "warning", failed: "error" };
-function reportTree(ui, view, key) {
+function reportTree(ui, view, at) {
   const { Text } = ui;
+  const { key } = at;
   if (view.reportPath === undefined)
     return null;
   const link = filesMarkdown([view.reportPath]);
+  const text = `${view.reportLabel}: ${link}`;
+  const press = at.open ? fileLinkProps(text, at.open) : {};
   if (ui.Markdown && link !== "")
     return h(ui.Markdown, {
       key,
       dimColor: true,
-      text: `${view.reportLabel}: ${link}`
+      text,
+      ...press
     });
   return h(Text, {
     key,
@@ -8410,8 +8447,10 @@ function outsideState(ui, a) {
     ...tone === undefined ? {} : { color: tone }
   }, view.short);
 }
-function outsideTree(ui, a, key, isStateSaid = false) {
+function outsideTree(ui, a, at) {
   const { Box, Text } = ui;
+  const { key } = at;
+  const isStateSaid = at.isStateSaid === true;
   const view = outsideWords(a, t());
   if (view === undefined)
     return null;
@@ -8432,7 +8471,7 @@ function outsideTree(ui, a, key, isStateSaid = false) {
     dimColor: true
   }, view.hint), view.tokens === undefined ? null : h(Text, {
     dimColor: true
-  }, words.tokens(view.app, fmtTokens(view.tokens))), reportTree(ui, view, `${key}-report`));
+  }, words.tokens(view.app, fmtTokens(view.tokens))), reportTree(ui, view, { key: `${key}-report`, ...at.open ? { open: at.open } : {} }));
 }
 
 const FRAME_PX = 34;
@@ -8598,7 +8637,7 @@ function rowBody(ui, a, ctx) {
     flexShrink: 1,
     minWidth: 0,
     rowGap: 0
-  }, nameLine(ui, a, ctx, stuck), h(Text, null, a.description || a.type), outsideTree(ui, a, `outside-${a.id}`, true), sayTree(ui, a, ctx), factsTree(ui, a, ctx), ctx.selected === a.id && detailTree(ui, a, ctx)));
+  }, nameLine(ui, a, ctx, stuck), h(Text, null, a.description || a.type), outsideTree(ui, a, { key: `outside-${a.id}`, isStateSaid: true, ...ctx.files ? { open: ctx.files.open } : {} }), sayTree(ui, a, ctx), factsTree(ui, a, ctx), ctx.selected === a.id && detailTree(ui, a, ctx)));
 }
 function agentRow(ui, a, ctx) {
   const { Box } = ui;
@@ -9066,6 +9105,7 @@ async function fileRefsOf($, paths) {
     glue.want(ioOf($), paths, now);
   return { peeks: saved.value ?? {}, isCardless, now, open: (path) => void glue.open(ioOf($), path) };
 }
+const openFileOf = ($, path) => glue.open(ioOf($), path);
 
 const agents$3 = atom({ plugin: "savvy-progress", key: "agents" }, []);
 const flow$2 = atom({ plugin: "savvy-progress", key: "flow" }, null);
@@ -9783,7 +9823,8 @@ const lineOf = (ui, line, key) => {
     dimColor: true
   }, ` ×${line.count}`) : null);
 };
-const cardOf = (ui, card, run) => {
+const cardOf = (ui, card, at) => {
+  const { run } = at;
   const { Box, Svg, Text } = ui;
   return h(Box, {
     key: `agent-${run.id}`,
@@ -9811,7 +9852,7 @@ const cardOf = (ui, card, run) => {
     dimColor: true
   }, `↳ ${breakable(card.why)}`), card.result === "" ? null : h(Text, {
     color: card.isFailed ? "error" : undefined
-  }, card.isFailed ? `✗ ${breakable(card.result)}` : `→ ${breakable(card.result)}`), outsideTree(ui, run, `outside-${run.id}`)));
+  }, card.isFailed ? `✗ ${breakable(card.result)}` : `→ ${breakable(card.result)}`), outsideTree(ui, run, { key: `outside-${run.id}`, open: at.open })));
 };
 async function crewOf(ui, $, where) {
   const row = where.row ?? "";
@@ -9823,7 +9864,8 @@ async function crewOf(ui, $, where) {
       return [];
     const above = where.spots[i - 1];
     const isPlanSaid = isAtWork(spot) && isSameStep(run, above === undefined ? undefined : runs.get(above.id));
-    return [cardOf(ui, agentCard(run, { isPlanSaid, isTaskSaid: row !== "" && run.toolUseId === row, at, isStill: !spot.isMoving }), run)];
+    const open = (path) => void openFileOf($, path);
+    return [cardOf(ui, agentCard(run, { isPlanSaid, isTaskSaid: row !== "" && run.toolUseId === row, at, isStill: !spot.isMoving }), { run, open })];
   });
 }
 const nothing = (ui) => {

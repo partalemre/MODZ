@@ -62,7 +62,8 @@ const wordsOf = (node: unknown): string[] => {
 
   return (el?.children ?? []).flatMap(wordsOf)
 }
-const linksOf = (node: unknown): string[] => JSON.stringify(node).match(/file:\/\/[^>)]+/g) ?? []
+// The links as the markdown writes them (`](<file://…>)`), not the list of which a press belongs to.
+const linksOf = (node: unknown): string[] => [...JSON.stringify(node).matchAll(/\]\(<(file:\/\/[^>)]+)>\)/g)].map(m => m[1] ?? '')
 const count = (texts: string[], words: string): number => texts.filter(text => text.includes(words)).length
 
 async function drawnRow($: any, props: ReturnType<typeof call>, surface: 'terminal' | 'desktop' = 'desktop', beneath = modzRow(props.tool_use_id)) {
@@ -160,5 +161,7 @@ test('a skinned edit row carries modz’s hover card and its coloured icon, the 
   const shown = hide(drawn)
   expect(count(wordsOf(shown), 'index.js dosyasını değiştirdi')).toBe(1)
   expect(linksOf(shown)).toEqual(['file:///work/src/index.js'])
+  // A press on it opens the file by the owner's rule (kit/file-links.ts), not by the app's own handler.
+  expect(JSON.stringify(shown)).toContain('"pressableLinks":["file:///work/src/index.js"]')
   expect(JSON.stringify(shown)).toContain('--c:#E58A5F')
 })

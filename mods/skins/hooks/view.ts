@@ -24,6 +24,8 @@ export type View = {
   usage(): Promise<UsageSnap>
   isCompacting(): Promise<boolean>
   compact(): void
+  // Opens a file a row links to by the owner's rule (file-press.ts).
+  open(path: string): void
   // The width a reply was drawn at, kept for /skin list.
   drewAt(columns: number | undefined): void
 }

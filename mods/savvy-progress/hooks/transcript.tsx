@@ -7,6 +7,7 @@ import { isWorldAsked } from './band-io'
 import { isAtWork, isShortWords, sharedAt, standingAt, standingAtWords } from './crew-rows'
 import { cardsOf } from './crew-view'
 import { breakable } from './finding'
+import { openFileOf } from './file-refs'
 import { outsideTree } from './outside-view'
 import { pinned } from './pin'
 import { agentCard } from './row-crab'
@@ -63,7 +64,9 @@ const lineOf = (ui: Ui, line: CardLine, key: string) => {
 // quiet. A courier adds its outside worker: the mark beside its name, then the worker's state, tokens and report.
 // The crab never shrinks and the words' column may (minWidth 0), with long paths and commands given places to break:
 // a running card's long step ran out of its box in the chat (seen in the app, 2026-12-06).
-const cardOf = (ui: Ui, card: AgentCard, run: AgentRun) => {
+// `open`: a press on the report link opens it by the owner's rule (no hover card in a chat row).
+const cardOf = (ui: Ui, card: AgentCard, at: { run: AgentRun; open: (path: string) => void }) => {
+  const { run } = at
   const { Box, Svg, Text } = ui
 
   return (
@@ -79,7 +82,7 @@ const cardOf = (ui: Ui, card: AgentCard, run: AgentRun) => {
         {card.lines.map((line, i) => lineOf(ui, line, `line-${i}`))}
         {card.why === '' ? null : <Text dimColor>{`↳ ${breakable(card.why)}`}</Text>}
         {card.result === '' ? null : <Text color={card.isFailed ? 'error' : undefined}>{card.isFailed ? `✗ ${breakable(card.result)}` : `→ ${breakable(card.result)}`}</Text>}
-        {outsideTree(ui, run, `outside-${run.id}`)}
+        {outsideTree(ui, run, { key: `outside-${run.id}`, open: at.open })}
       </Box>
     </Box>
   )
@@ -97,7 +100,8 @@ async function crewOf(ui: Ui, $: Parameters<typeof cardsOf>[0], where: { spots: 
     if (run === undefined) return []
     const above = where.spots[i - 1]
     const isPlanSaid = isAtWork(spot) && isSameStep(run, above === undefined ? undefined : runs.get(above.id))
-    return [cardOf(ui, agentCard(run, { isPlanSaid, isTaskSaid: row !== '' && run.toolUseId === row, at, isStill: !spot.isMoving }), run)]
+    const open = (path: string) => void openFileOf($, path)
+    return [cardOf(ui, agentCard(run, { isPlanSaid, isTaskSaid: row !== '' && run.toolUseId === row, at, isStill: !spot.isMoving }), { run, open })]
   })
 }
 

@@ -2,6 +2,7 @@ import type { AgentRun } from '../types'
 import { t } from './i18n'
 import type { Ui } from './rows'
 import { isWorking } from './crew-state'
+import { fileLinkProps } from './kit/file-links'
 
 // The open card's plain answer to three questions a person asks of a helper: what is it for, where is
 // its record kept, and does it learn. Said the same for every helper, with this one's own facts.
@@ -19,11 +20,17 @@ export const agentLogPath = (transcript: string, agentId: string | undefined): s
 
 const linkOf = (path: string): string => `[${path.split('/').at(-1) ?? path}](<file://${encodeURI(path)}>)`
 
+// The helper's own record as a link; a press opens it by the owner's rule where the page gives a way (kit/file-links.ts).
+function logLink(ui: Ui, o: { key: string; text: string; open?: (path: string) => void }) {
+  return <ui.Markdown key={o.key} dimColor text={o.text} {...(o.open ? fileLinkProps(o.text, o.open) : {})} />
+}
+
 /** How many files the helper wrote or changed: what outlives it. */
 const writtenOf = (a: AgentRun): number => (a.files ?? []).filter(file => file.edits > 0).length
 
 /** `planSaid`: the step the page's head already names for the helpers at work; a working one's card does not repeat it. */
-export function aboutTree(ui: Ui, a: AgentRun, planSaid?: string) {
+export function aboutTree(ui: Ui, a: AgentRun, at: { planSaid?: string; open?: (path: string) => void } = {}) {
+  const { planSaid } = at
   const { Box, Text, Markdown } = ui
   if (a.isMain === true) return null
   const s = t()
@@ -36,7 +43,7 @@ export function aboutTree(ui: Ui, a: AgentRun, planSaid?: string) {
   return (
     <Box key={`about-${a.id}`} flexDirection="column" rowGap={0}>
       {isWorking(a) && step !== undefined && step.subject === planSaid ? null : line(s.aboutWhy, why)}
-      {path !== '' && Markdown ? <Markdown key={`about-log-${a.id}`} dimColor text={`${s.aboutLog}: ${s.aboutLogText}: ${linkOf(path)}`} /> : null}
+      {path !== '' && Markdown ? logLink(ui, { key: `about-log-${a.id}`, text: `${s.aboutLog}: ${s.aboutLogText}: ${linkOf(path)}`, open: at.open }) : null}
       {line(s.aboutLearns, s.aboutLearnsText(writtenOf(a)))}
     </Box>
   )

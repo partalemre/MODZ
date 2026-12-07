@@ -1294,6 +1294,8 @@ const EN$2 = {
   copied: "Copied",
   notCopied: "Could not copy here",
   copy: "Copy",
+  fileGone: (path) => `${path} is no longer there`,
+  fileNotOpened: (path) => `Could not open ${path}`,
   moreLines: (n) => `${count(n, "more line", "more lines")}`,
   lineAt: (n) => `line ${n}`,
   code: "code",
@@ -1383,6 +1385,8 @@ const TR$2 = {
   copied: "Kopyalandı",
   notCopied: "Burada kopyalanamadı",
   copy: "Kopyala",
+  fileGone: (path) => `${path} artık yok`,
+  fileNotOpened: (path) => `${path} açılamadı`,
   moreLines: (n) => `${n} satır daha`,
   lineAt: (n) => `satır ${n}`,
   code: "kod",
@@ -2075,14 +2079,15 @@ const ICONS = {
   }
 };
 
-const lookOf$1 = ({ ui, active, surface, copy }) => ({
+const lookOf$1 = ({ ui, active, surface, copy, open }) => ({
   ui,
   skin: active.skin,
   icons: ICONS[active.prefs.icons],
   prefs: active.prefs,
   surface,
   ...surface !== "terminal" && ui.Svg !== undefined ? { svg: ui.Svg } : {},
-  ...copy === undefined ? {} : { copy }
+  ...copy === undefined ? {} : { copy },
+  ...open === undefined ? {} : { open }
 });
 
 const SIZE$1 = (name) => new RegExp(`^<svg\\b[^>]*?\\s${name}="([\\d.]+)"`);
@@ -3970,6 +3975,34 @@ function linkBlocks(text) {
   return blocks.some((block) => block.kind === "rows") ? joined(blocks) : null;
 }
 
+const FILE_HREF = /\]\(<?(file:\/\/[^)>\s]+)>?\)/g;
+const SCHEME$3 = "file://";
+const MAX_LINKS = 256;
+const fileHrefs = (text) => [...new Set([...text.matchAll(FILE_HREF)].map((match) => match[1] ?? ""))].filter(Boolean).slice(0, MAX_LINKS);
+function pathOfHref(href) {
+  if (!href.startsWith(SCHEME$3))
+    return null;
+  try {
+    const path = decodeURI(href.slice(SCHEME$3.length));
+    return path.startsWith("/") ? path : null;
+  } catch {
+    return null;
+  }
+}
+function fileLinkProps(text, open) {
+  const hrefs = fileHrefs(text);
+  if (hrefs.length === 0)
+    return {};
+  return {
+    pressableLinks: hrefs,
+    onLinkPress: (link) => {
+      const path = hrefs.includes(link.href) ? pathOfHref(link.href) : null;
+      if (path !== null)
+        open(path);
+    }
+  };
+}
+
 const CODE_HOSTS = new Set(["github.com", "gist.github.com", "gitlab.com", "bitbucket.org", "codeberg.org"]);
 const CHANGE_PATH = /^\/[^/]+\/[^/]+(?:\/-)?\/(?:pull|pulls|issues|merge_requests|pull-requests)\/\d+/;
 const CLAUDE_HOSTS = new Set(["claude.ai", "claude.com"]);
@@ -4068,11 +4101,17 @@ function pieceView(draw, piece) {
     href: piece.href
   }, words);
 }
-function rowView(draw, row) {
-  const { Box, Markdown, Text } = draw.ui;
-  const content = row.pieces.some(isMarkdownOnly) ? h(Markdown, {
-    text: rowMarkdown(row.pieces, draw.cwd)
-  }) : h(Text, null, row.pieces.map((piece) => pieceView(draw, piece)));
+function markdownRow(draw, row, key) {
+  const text = rowMarkdown(row.pieces, draw.cwd);
+  return h(draw.ui.Markdown, {
+    key,
+    text,
+    ...draw.open ? fileLinkProps(text, draw.open) : {}
+  });
+}
+function rowView(draw, row, key) {
+  const { Box, Text } = draw.ui;
+  const content = row.pieces.some(isMarkdownOnly) ? markdownRow(draw, row, key) : h(Text, null, row.pieces.map((piece) => pieceView(draw, piece)));
   if (row.marker === "" && row.indent === 0)
     return content;
   return h(Box, {
@@ -4085,17 +4124,24 @@ function rowView(draw, row) {
     flexShrink: 1
   }, content));
 }
-const blockView = (draw, block) => block.kind === "markdown" ? h(draw.ui.Markdown, {
-  text: hardBreaks(block.text)
-}) : h(draw.ui.Box, {
-  flexDirection: "column"
-}, block.rows.map((row) => rowView(draw, row)));
+function blockView(draw, block, at) {
+  if (block.kind === "rows")
+    return h(draw.ui.Box, {
+      flexDirection: "column"
+    }, block.rows.map((row, i) => rowView(draw, row, `link-row-${at}-${i}`)));
+  const text = hardBreaks(block.text);
+  return h(draw.ui.Markdown, {
+    key: `link-block-${at}`,
+    text,
+    ...draw.open ? fileLinkProps(text, draw.open) : {}
+  });
+}
 function linkRows(draw, blocks) {
   const { Box } = draw.ui;
   return h(Box, {
     flexDirection: "column",
     gap: 1
-  }, blocks.map((block) => blockView(draw, block)));
+  }, blocks.map((block, at) => blockView(draw, block, at)));
 }
 
 const DEFAULT_COLUMNS = 100;
@@ -4123,7 +4169,7 @@ async function replyView({ view, e, pass }) {
   }
   view.drewAt(e.viewport?.columns);
   const look = view.look(active, true);
-  const own = links === null ? replyRows(look, { segments: segments ?? [], maxWidth: e.viewport?.columns ?? DEFAULT_COLUMNS, Svg: look.svg }) : linkRows({ ui: view.ui(), cwd: await view.cwd(), palette: active.skin.palette }, links);
+  const own = links === null ? replyRows(look, { segments: segments ?? [], maxWidth: e.viewport?.columns ?? DEFAULT_COLUMNS, Svg: look.svg }) : linkRows({ ui: view.ui(), cwd: await view.cwd(), palette: active.skin.palette, open: (path) => view.open(path) }, links);
   return withBeneath(look, pinned(e, own), await pass(e));
 }
 async function spinnerView({ view, e, pass }) {
@@ -5578,7 +5624,9 @@ function linkedLine(look, { call, target, meta, linked }) {
   return h(Box, {
     flexDirection: "column"
   }, h(Markdown, {
-    text: `**${linked}**`
+    key: "tool-files",
+    text: `**${linked}**`,
+    ...look.open ? fileLinkProps(`**${linked}**`, look.open) : {}
   }), withMeta(look, rest, meta));
 }
 function toolRow(look, tool) {
@@ -6485,6 +6533,157 @@ function isOffStage(value, pane) {
 }
 const shownOf = (pane, at) => ({ pane, at });
 
+const EDITORS = ["Antigravity", "Cursor", "Visual Studio Code", "Zed", "TextEdit"];
+const FILE_ONLY = new Set(["TextEdit"]);
+const XCODE_NAME = /^xcode/i;
+const XCODE_ID = "com.apple.dt.Xcode";
+const XCODE_FOLDER = /\.(xcodeproj|xcworkspace|playground)\/?$/i;
+const PICTURE = /\.(png|jpe?g|gif|webp|heic|heif|tiff?|bmp|pdf|ico|icns|psd)$/i;
+const MEDIA = /\.(mp4|mov|m4v|webm|mp3|m4a|wav|aiff?|flac|ogg)$/i;
+const OWN_APP = /\.(zip|gz|tgz|bz2|xz|7z|rar|tar|woff2?|ttf|otf|dmg|pkg|docx?|xlsx?|pptx?|numbers|pages|key|sketch|fig|flp)$/i;
+const PLIST_BUDDY = "/usr/libexec/PlistBuddy";
+const PLIST_MS = 3000;
+const APP_DIRS = ["/Applications", "/System/Applications"];
+function openerKind(path) {
+  if (PICTURE.test(path))
+    return "picture";
+  if (MEDIA.test(path))
+    return "media";
+  return OWN_APP.test(path) ? "own" : "editor";
+}
+const isXcodeName = (name) => XCODE_NAME.test(name);
+const isXcodeFolder = (path) => XCODE_FOLDER.test(path);
+function editorOrder(chosen, isDir) {
+  const order = [chosen, ...EDITORS].filter((app, i, all) => all.indexOf(app) === i && !isXcodeName(app));
+  return isDir ? order.filter((app) => !FILE_ONLY.has(app)) : order;
+}
+const ableApps = new Map;
+function opensFiles(io, app) {
+  const known = ableApps.get(app);
+  if (known)
+    return known;
+  const plist = `${app}/Contents/Info.plist`;
+  const ask = (key) => io.run([PLIST_BUDDY, "-c", `Print :${key}`, plist], { timeoutMs: PLIST_MS }).catch(() => ({ exitCode: 1, stdout: "", stderr: "" }));
+  const able = Promise.all([ask("CFBundleDocumentTypes"), ask("CFBundleIdentifier")]).then(([types, id]) => types.exitCode === 0 && (id.stdout ?? "").trim() !== XCODE_ID);
+  ableApps.set(app, able);
+  return able;
+}
+async function appPath(io, name) {
+  const dirs = [...APP_DIRS, ...io.home ? [`${io.home}/Applications`] : []];
+  for (const dir of dirs) {
+    const path = `${dir}/${name}.app`;
+    if (await io.stat(path).then(() => true, () => false))
+      return path;
+  }
+  return null;
+}
+async function editorFor(io, order) {
+  for (const name of order) {
+    const path = await appPath(io, name);
+    if (path !== null && await opensFiles(io, path))
+      return name;
+  }
+  return null;
+}
+async function macArgv(io, req) {
+  const { path } = req;
+  const kind = req.isDir ? "editor" : openerKind(path);
+  if (kind === "picture")
+    return ["open", "-a", "Preview", "--", path];
+  if (kind === "media")
+    return ["open", "-a", "QuickTime Player", "--", path];
+  if (kind === "own")
+    return ["open", "--", path];
+  const app = await editorFor(io, editorOrder(req.chosen, req.isDir));
+  if (app !== null)
+    return ["open", "-a", app, "--", path];
+  return req.isDir && !isXcodeFolder(path) ? ["open", "--", path] : null;
+}
+
+const DEFAULT_EDITOR = "Antigravity";
+const WEB = /^https?:\/\//i;
+const OPEN_MS = 1e4;
+const LINUX_LAUNCH = 'setsid -f -w "$@" </dev/null >/dev/null 2>&1 & p=$!; sleep 1; kill -0 "$p" 2>/dev/null && exit 0; wait "$p"';
+const LINUX_OPEN = [
+  "set -f",
+  "f=$1",
+  "if command -v gio >/dev/null; then",
+  '  if [ -f "$f" ] && command -v file >/dev/null && encoding=$(file -b --mime-encoding -- "$f") && [ -n "$encoding" ] && [ "$encoding" != binary ]; then',
+  `    case $(gio info -a standard::content-type -- "$f" | sed -n 's/.*standard::content-type: //p') in`,
+  "      video/* | audio/*)",
+  "        app=$(xdg-mime query default text/plain)",
+  "        IFS=:",
+  '        for dir in "${XDG_DATA_HOME:-$HOME/.local/share}" ${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do',
+  '          [ -n "$app" ] && [ -f "$dir/applications/$app" ] && exec gio launch "$dir/applications/$app" "$f"',
+  "        done",
+  '        echo "No text/plain desktop application found for $f" >&2',
+  "        exit 1",
+  "        ;;",
+  "    esac",
+  "  fi",
+  '  if (exec gio open "$f"); then exit 0; fi',
+  "fi",
+  'exec xdg-open "$f"'
+].join(`
+`);
+const WIN_OPEN = "$ErrorActionPreference = 'Stop'; [Diagnostics.Process]::Start([Diagnostics.ProcessStartInfo]@{ FileName = $env:PANE_OPEN_TARGET; UseShellExecute = $true }) | Out-Null";
+function openCommand(os, target) {
+  if (os === "linux")
+    return { argv: ["sh", "-c", LINUX_LAUNCH, "sh", "sh", "-c", LINUX_OPEN, "sh", target], init: { timeoutMs: OPEN_MS } };
+  if (os === "darwin")
+    return { argv: ["open", "--", target], init: { timeoutMs: OPEN_MS } };
+  const env = { PANE_OPEN_TARGET: /^[a-z][a-z0-9+.-]*:\/\//i.test(target) ? target : target.replace(/\//g, "\\") };
+  return { argv: ["powershell", "-NoProfile", "-NonInteractive", "-Command", WIN_OPEN], init: { timeoutMs: OPEN_MS, env } };
+}
+function chosenEditor(setting) {
+  const name = typeof setting === "string" ? setting.trim().replace(/\.app$/i, "") : "";
+  return name === "" || isXcodeName(name) || /[/\0]/.test(name) ? DEFAULT_EDITOR : name;
+}
+async function openArgv(io, req) {
+  const { target } = req;
+  if (WEB.test(target))
+    return openCommand(io.os, target);
+  if (!/^([A-Za-z]:)?[/\\]/.test(target))
+    return { ok: false, why: "relative" };
+  const stat = await io.stat(target).catch(() => null);
+  if (stat === null)
+    return { ok: false, why: "missing" };
+  if (io.os !== "darwin")
+    return openCommand(io.os, target);
+  const argv = await macArgv(io, { path: target, chosen: chosenEditor(req.setting), isDir: stat.kind === "dir" });
+  return argv === null ? { ok: false, why: "failed", detail: "no editor but Xcode would open it" } : { argv, init: { timeoutMs: OPEN_MS } };
+}
+async function openPath(io, req) {
+  const cmd = await openArgv(io, req);
+  if ("ok" in cmd)
+    return cmd;
+  try {
+    const run = await io.run(cmd.argv, cmd.init);
+    if (run.exitCode === 0)
+      return { ok: true };
+    const detail = run.stderr.trim().split(`
+`)[0] ?? "";
+    return { ok: false, why: "failed", exitCode: run.exitCode, ...detail === "" ? {} : { detail } };
+  } catch (error) {
+    return { ok: false, why: "failed", detail: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+const RUN_MS = 5000;
+async function osOf($) {
+  if (await $.env.get("OS") === "Windows_NT")
+    return "win32";
+  const out = await $.process.run(["uname", "-s"], { timeoutMs: RUN_MS }).catch(() => null);
+  return out?.stdout.trim() === "Darwin" ? "darwin" : "linux";
+}
+async function openFileOf($, path) {
+  const home = await $.env.get("HOME");
+  const io = { os: await osOf($), run: (argv, init) => $.process.run(argv, init), stat: (p) => $.fs.stat(p), ...home ? { home } : {} };
+  const done = await openPath(io, { target: path, setting: await $.env.get("MODZ_OPEN_WITH") });
+  if (!done.ok)
+    $.ui.toast(done.why === "missing" ? say$1().fileGone(path) : say$1().fileNotOpened(path));
+}
+
 const SETTINGS = "skins-settings";
 const GALLERY = "skins-gallery";
 const DESIGN_MATCH = /^mcp__skins__design$/;
@@ -6565,7 +6764,8 @@ function viewOf($, e, live) {
   return {
     active: () => cachedActive(() => activeSkin(storeOf($))),
     ui: () => $.ui.resolve(e),
-    look: (active, isCopying = false) => lookOf$1({ ui: $.ui.resolve(e), active, surface: e.surface, ...isCopying ? { copy } : {} }),
+    look: (active, isCopying = false) => lookOf$1({ ui: $.ui.resolve(e), active, surface: e.surface, open: (path) => void openFileOf($, path), ...isCopying ? { copy } : {} }),
+    open: (path) => void openFileOf($, path),
     cwd: () => $.session.cwd(),
     now: () => $.clock.now(),
     duration: () => read$1($, memberOf(durationAtom, e)),

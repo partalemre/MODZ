@@ -3,6 +3,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { firstLines, isSecretPath, looksBinary, looksSecret, peekCard, shortMiddle, sizeText } from '../hooks/kit/file-peek'
+import { fileLinkProps } from '../hooks/kit/file-links'
 import { cachedPeeks, peekCache, type PeekIo, PEEK_LIMITS, warmPeeks } from '../hooks/kit/file-peek-read'
 import { setLang } from '../hooks/kit/lang'
 
@@ -149,4 +150,15 @@ test('a read that fails leaves the facts and keeps the page drawing', async () =
   const cache = peekCache()
   await warmPeeks(cache, broken, { paths: ['/w/a.ts'], now: NOW })
   expect(cachedPeeks(cache, ['/w/a.ts'])['/w/a.ts']).toMatchObject({ state: 'other', size: 1 })
+})
+
+test('a Markdown\'s file links become the mod\'s to answer; a web link and a made-up target are left alone', () => {
+  const text = 'Rapor: [r.md](<file:///w/my%20r.md>) · [site](https://example.test)'
+  const props = fileLinkProps(text, path => opened.push(path))
+  const opened: string[] = []
+  expect(props.pressableLinks).toEqual(['file:///w/my%20r.md'])
+  props.onLinkPress?.({ href: 'file:///w/my%20r.md' })
+  props.onLinkPress?.({ href: 'file:///etc/passwd' })
+  expect(opened).toEqual(['/w/my r.md'])
+  expect(fileLinkProps('no links here', () => undefined)).toEqual({})
 })

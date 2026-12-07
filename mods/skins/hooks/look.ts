@@ -21,6 +21,8 @@ export type Look = {
   svg?: SvgElement
   // Puts text on the clipboard of the surface drawing; absent where nothing can copy.
   copy?: (text: string) => void
+  // Opens a file a row links to by the owner's rule (file-press.ts); absent, the app's own link handler.
+  open?: (path: string) => void
 }
 
 export type Call = {
@@ -41,11 +43,12 @@ export type LookSource = {
   active: Active
   surface: RenderSurface
   copy?: (text: string) => void
+  open?: (path: string) => void
 }
 
 // Every surface's element table names Svg, but the terminal draws it as nothing, so
 // vector icons are for the other surfaces only.
-export const lookOf = ({ ui, active, surface, copy }: LookSource): Look => ({
+export const lookOf = ({ ui, active, surface, copy, open }: LookSource): Look => ({
   ui,
   skin: active.skin,
   icons: ICONS[active.prefs.icons],
@@ -53,4 +56,5 @@ export const lookOf = ({ ui, active, surface, copy }: LookSource): Look => ({
   surface,
   ...(surface !== 'terminal' && ui.Svg !== undefined ? { svg: ui.Svg } : {}),
   ...(copy === undefined ? {} : { copy }),
+  ...(open === undefined ? {} : { open }),
 })

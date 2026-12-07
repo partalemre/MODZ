@@ -220,7 +220,7 @@ function rowBody(ui: Ui, a: AgentRun, ctx: RowContext) {
       <Box flexDirection="column" flexGrow={1} flexShrink={1} minWidth={0} rowGap={0}>
         {nameLine(ui, a, ctx, stuck)}
         <Text>{a.description || a.type}</Text>
-        {outsideTree(ui, a, `outside-${a.id}`, true)}
+        {outsideTree(ui, a, { key: `outside-${a.id}`, isStateSaid: true, ...(ctx.files ? { open: ctx.files.open } : {}) })}
         {sayTree(ui, a, ctx)}
         {factsTree(ui, a, ctx)}
         {ctx.selected === a.id && detailTree(ui, a, ctx)}

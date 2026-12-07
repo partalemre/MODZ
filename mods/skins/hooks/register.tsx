@@ -31,6 +31,7 @@ import { isOffStage, shownOf } from './stage'
 import { answerWeather, isNudgeDue, NUDGED_KEY } from './weather-pref'
 import type { WeatherAnswer } from './weather-pref'
 import { say } from './words'
+import { openFileOf } from './file-press'
 
 const SETTINGS = 'skins-settings'
 const GALLERY = 'skins-gallery'
@@ -143,7 +144,8 @@ function viewOf($: EngineInterface, e: Frozen<RenderInput>, live: Live): View {
   return {
     active: () => cachedActive(() => activeSkin(storeOf($))),
     ui: () => $.ui.resolve(e),
-    look: (active, isCopying = false) => lookOf({ ui: $.ui.resolve(e), active, surface: e.surface, ...(isCopying ? { copy } : {}) }),
+    look: (active, isCopying = false) => lookOf({ ui: $.ui.resolve(e), active, surface: e.surface, open: path => void openFileOf($, path), ...(isCopying ? { copy } : {}) }),
+    open: path => void openFileOf($, path),
     cwd: () => $.session.cwd(),
     now: () => $.clock.now(),
     duration: () => read($, memberOf(durationAtom, e)),

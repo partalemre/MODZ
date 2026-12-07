@@ -2,6 +2,7 @@ import type { Kind } from './skin'
 import { toolIcon } from './icons'
 import type { Call, Look, Meta, SvgElement, Ui } from './look'
 import { formatMs } from './format'
+import { fileLinkProps } from './kit/file-links'
 import { doneOf, plainCall, purposeOf } from './kit/plain'
 import { lang } from './lang'
 import { groupKindOf, mcpServer, toolLabel } from './tools'
@@ -174,7 +175,7 @@ function linkedLine(look: Look, { call, target, meta, linked }: ToolLine & { lin
 
   return (
     <Box flexDirection="column">
-      <Markdown text={`**${linked}**`} />
+      <Markdown key="tool-files" text={`**${linked}**`} {...(look.open ? fileLinkProps(`**${linked}**`, look.open) : {})} />
       {withMeta(look, rest, meta)}
     </Box>
   )

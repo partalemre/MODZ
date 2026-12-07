@@ -169,7 +169,7 @@ const GOLDEN: Record<string, string> = {
   "guard/3/still": "390fea52",
   "guard/3/walk": "c40ac883",
   "heavy/dim/scale2": "17a06d23",
-  "css": "e5769937"
+  "css": "224a30fb"
 }
 
 // The first six were drawn for the tiers and now say a job; `other` is the everyday outfit, which an unknown

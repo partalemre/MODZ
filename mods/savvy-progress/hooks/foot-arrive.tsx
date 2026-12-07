@@ -7,9 +7,9 @@ import type { ClientModule, ClientSurface } from 'claude-code'
 // smoothly. The motion goes by the clock, not by frames, so a frame that is late moves further, not later.
 
 type Rect = [x: number, y: number, wide: number, tall: number, color: string, part: string]
-/** One helper coming in: its boxes, its place and the way to the scene's nearer end (points, negative to the left),
+/** One helper coming in: its boxes and its size (1 being the grid at DOT points a pixel), its place and the way to the scene's nearer end (points, negative to the left),
  *  which way it comes (`way`, taken in turn) and for how long it has been coming (`age`, milliseconds). */
-export type Comer = { id: string; rects: Rect[]; x: number; lift: number; edge: number; way: number; age: number }
+export type Comer = { id: string; size: number; rects: Rect[]; x: number; lift: number; edge: number; way: number; age: number }
 export type ArriveProps = { cols: number; crabs: Comer[] }
 
 /** How long a helper takes to come in, in milliseconds. */
@@ -22,7 +22,6 @@ const CELL = { w: 8.4, h: 17 }
 const ROWS = 14
 const GRID = { w: 30, feet: 26 }
 const DOT = 1.4
-const CRAB_PT = GRID.w * DOT
 const FRAME_MS = 16
 const WAYS = ['glide', 'fall', 'balloon', 'hop', 'fly', 'slide', 'cloud', 'pop'] as const
 type Way = (typeof WAYS)[number] | 'rise'
@@ -38,6 +37,8 @@ type Covered = { x: number; y: number; columns: number; rows: number; kind: stri
 type Surface = ClientSurface<Local> & { isWindowFocused?: boolean; isMotionReduced?: boolean; beneath?: readonly Covered[] }
 type Ui = Record<string, any>
 type Place = { x: number; lift: number }
+// A crab's place with how tall it stands, for what hangs over it.
+type Stood = Place & { tall: number }
 
 const cells = (n: number): number => Math.round(n * 1000) / 1000
 
@@ -139,8 +140,8 @@ function arriving(way: Way, t: number, edge: number): Motion {
 }
 
 // The canopy a gliding helper hangs from: three rows of cloth and two cords, gone as it lands.
-function canopy(ui: Ui, rows: number, at: Place & { key: string }) {
-  const top = at.lift + GRID.feet * DOT + 16
+function canopy(ui: Ui, rows: number, at: Stood & { key: string }) {
+  const top = at.lift + at.tall + 16
 
   return [
     // The cloth in the scene's own violet, so it shows on a light ground as on a dark one.
@@ -178,13 +179,13 @@ function puffs(ui: Ui, rows: number, at: Place & { key: string; t: number; when:
 }
 
 // The balloon a helper comes down under: it lets go at the landing and the balloon goes up and away.
-function balloon(ui: Ui, rows: number, at: Place & { key: string; t: number }) {
+function balloon(ui: Ui, rows: number, at: Stood & { key: string; t: number }) {
   const gone = clamp((at.t - LANDED.balloon) / (1 - LANDED.balloon))
-  const top = at.lift + GRID.feet * DOT + 20 + 90 * easeIn(gone)
+  const top = at.lift + at.tall + 20 + 90 * easeIn(gone)
   const x = at.x + 14 * gone
 
   return [
-    ...(gone > 0 ? [] : [ink(ui, rows, { key: `${at.key}bs`, x: x - 0.4, lift: at.lift + GRID.feet * DOT - 4, w: 0.8, h: 22, c: 'inactive' })]),
+    ...(gone > 0 ? [] : [ink(ui, rows, { key: `${at.key}bs`, x: x - 0.4, lift: at.lift + at.tall - 4, w: 0.8, h: 22, c: 'inactive' })]),
     glyph(ui, rows, { key: `${at.key}bb`, x, lift: top, of: 'disc', c: '#E07BC0' }),
     ink(ui, rows, { key: `${at.key}bh`, x: x - 3.4, lift: top + 1.5, w: 1.6, h: 2.4, c: 'rgba(255,255,255,0.7)' }),
   ]
@@ -219,8 +220,8 @@ function soil(ui: Ui, rows: number, at: Place & { key: string; t: number }) {
   return [-2, -1, 1, 2].map(n => ink(ui, rows, { key: `${at.key}so${n}`, x: at.x + n * 9 * age, lift: at.lift + arc(age, 10 + 4 * Math.abs(n)), w: 2, h: 2, c: `rgba(150,120,96,${cells(1 - age)})` }))
 }
 
-function extras(ui: Ui, rows: number, at: Place & { key: string; way: Way; t: number; edge: number; off: Motion }) {
-  const feet = { key: at.key, x: at.x, lift: at.lift, t: at.t }
+function extras(ui: Ui, rows: number, at: Stood & { key: string; way: Way; t: number; edge: number; off: Motion }) {
+  const feet = { key: at.key, x: at.x, lift: at.lift, tall: at.tall, t: at.t }
   const body = { ...feet, x: at.x + at.off.dx, lift: at.lift + at.off.dy }
   const dust = at.way === 'slide' && at.t < LANDED.slide ? [ink(ui, rows, { key: `${at.key}sk`, x: body.x + Math.sign(at.edge) * 14 - 3, lift: at.lift + 1, w: 6, h: 3, c: `rgba(${PUFF.c},${cells(0.45 * (1 - at.t / LANDED.slide))})` })] : []
   if (at.way === 'glide' && at.t < 0.94) return [...canopy(ui, rows, body), ...puffs(ui, rows, { ...feet, when: puffsAt.glide ?? [] })]
@@ -238,11 +239,12 @@ function extras(ui: Ui, rows: number, at: Place & { key: string; way: Way; t: nu
 function coming(ui: Ui, crab: Comer, at: { way: Way; t: number }) {
   const off = at.t < 1 ? arriving(at.way, at.t, crab.edge) : STILL
   const wide = 1 / Math.sqrt(off.tall)
+  const dot = DOT * crab.size
   const body = crab.rects.map(([x, y, w, tall, c], i) =>
-    ink(ui, ROWS, { key: `${crab.id}-${i}`, x: crab.x + off.dx + (x * DOT - CRAB_PT / 2) * wide, lift: crab.lift + off.dy + (GRID.feet - y - tall) * DOT * off.tall, w: w * DOT * wide, h: tall * DOT * off.tall, c }),
+    ink(ui, ROWS, { key: `${crab.id}-${i}`, x: crab.x + off.dx + (x - GRID.w / 2) * dot * wide, lift: crab.lift + off.dy + (GRID.feet - y - tall) * dot * off.tall, w: w * dot * wide, h: tall * dot * off.tall, c }),
   )
 
-  return at.t < 1 ? [...extras(ui, ROWS, { key: crab.id, x: crab.x, lift: crab.lift, way: at.way, t: at.t, edge: crab.edge, off }), ...body] : body
+  return at.t < 1 ? [...extras(ui, ROWS, { key: crab.id, x: crab.x, lift: crab.lift, tall: GRID.feet * dot, way: at.way, t: at.t, edge: crab.edge, off }), ...body] : body
 }
 
 // Whether the person has scrolled up: lines of the conversation lie across the land's band. At the conversation's

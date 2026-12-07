@@ -109,7 +109,8 @@ const COSTUMES: Record<string, Costume> = {
   },
 }
 
-/** The home crab's mood: no turn yet or rested, a turn runs, the last one answered, or it errored or was stopped. */
+// The same moods as types/index.d.ts names: the contract file may import nothing, and the copies of this file
+// (bin/creature-sync) none of this mod's types. A mood added there and not here fails tsc where it is drawn.
 export type CrabMood = 'sleeping' | 'working' | 'happy' | 'worried'
 
 // Every crab's face in a mood: shut while it sleeps, arched when happy, lowered with a sweat drop when worried;

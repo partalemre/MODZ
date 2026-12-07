@@ -326,8 +326,8 @@ export type OtherChat = { id: string; project: string; title: string; state: Cha
 /** Another session's running agent, as the panel draws it; `minutes` is how long it has run. */
 export type OtherAgent = { id: string; name: string; title: string; minutes: number; costUsd: number }
 
-// Drawn in hooks/crabs.ts, so other mods' copies of it need no types of this mod's.
-export type { CrabMood } from '../hooks/crabs'
+/** The home crab's mood: no turn yet or rested, a turn runs, the last one answered, or it errored or was stopped. */
+export type CrabMood = 'sleeping' | 'working' | 'happy' | 'worried'
 
 /** The Agents pane's own crab: its mood, every completed turn on this machine, and when the last one ended. */
 export type HomeCrab = { mood: CrabMood; turns: number; endedAt: number }

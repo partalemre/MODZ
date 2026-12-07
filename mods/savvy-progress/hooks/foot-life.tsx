@@ -14,7 +14,7 @@ export type LifeProps = { cols: number; rise: number[]; walked: number; flag: nu
 const CELL = { w: 8.4, h: 17 }
 const SAMPLE = 4
 const ROWS = 4
-const TOP = 11
+const TOP = 7
 // The surface is asked for a frame this often; a resting scene takes one in REST_EVERY.
 const TICK_MS = 130
 const REST_EVERY = 9

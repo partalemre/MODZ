@@ -29,7 +29,7 @@ const FROM = { above: 150, side: 240, under: 52 }
 const INK = { run: '#B19CF3' }
 const DISC = { ch: '⬤', cx: 8.75, cy: 7 }
 // The land's own band over the box's edge, in points: the path, the ground at its highest and what grows on it.
-const LAND_PT = 36
+const LAND_PT = 30
 
 // `came`: for each helper, the moment it set out by this instance's clock and how it comes.
 type Local = { frame: number; ref: { props: ArriveProps; came: Record<string, { at: number; way: Way }> } }
